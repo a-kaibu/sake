@@ -1,0 +1,8 @@
+// guest/iconnone.c の資源: アイコンの組の無い資源だけ。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+STRINGTABLE
+BEGIN
+    1 "no icon"
+END

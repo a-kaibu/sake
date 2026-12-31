@@ -44,7 +44,7 @@ pub(crate) fn owned_size(format: PixelFormat, size: Size<u32>) -> Option<(u32, u
 fn add_image(state: State<'_>, plane: Plane, owned: bool, out: Va) -> Result<Answer, Halt> {
     let State { made, images, sheets, mut guest, .. } = state;
     let Some(sheet) = sheets.add(plane, Palette::of(plane.format), owned) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
-    give(Shelf { made, table: images }, &mut guest, Image { sheet }, out)
+    give(Shelf { made, table: images }, &mut guest, Image::of(sheet), out)
 }
 
 /// `GdipCreateBitmapFromScan0(幅, 高さ, 行の幅, 色の並び, 画素, 出力先)`。

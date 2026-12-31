@@ -183,17 +183,7 @@ pub(super) fn own_face_of<'a>(gdi: &'a Gdi, api: &'static str, dc: TextDc) -> Re
 /// - 後: 面が無いなら内部の不変条件の違反、大きさが決まらないなら FontSizeUndetermined、文字が無いなら UnmeasuredCharacter、
 ///   描けない輪郭なら GlyphNotScanConvertible、他は UnmeasuredSystemFont @test(sake::guests sysfont::the_default_host_matches_windows)
 pub(super) fn system_error(api: &'static str, error: system::SystemError) -> End {
-    match error {
-        system::SystemError::NoFace => sake::win::state("機械のフォントの面が無い"),
-        system::SystemError::Unsized => unsupported(api, Gdi32Case::FontSizeUndetermined),
-        system::SystemError::MissingGlyph => unsupported(api, Gdi32Case::UnmeasuredCharacter),
-        system::SystemError::Undrawable => unsupported(api, Gdi32Case::GlyphNotScanConvertible),
-        system::SystemError::Strike(strike::StrikeError::NoStrike) => unsupported(api, Gdi32Case::GlyphWithoutStrike),
-        system::SystemError::Strike(strike::StrikeError::NoGlyph) => unsupported(api, Gdi32Case::MissingStrikeGlyph),
-        system::SystemError::Strike(strike::StrikeError::Unreadable) => unsupported(api, Gdi32Case::UnreadableStrike),
-        system::SystemError::Linked => unsupported(api, Gdi32Case::LinkedFontGlyph),
-        system::SystemError::Styled | system::SystemError::Unmeasured => unsupported(api, Gdi32Case::UnmeasuredSystemFont),
-    }
+    sake::win::step::ended(api, sake_gdi32_core::lettering::system_halt(error))
 }
 
 /// 既定のフォントが選ばれているか。

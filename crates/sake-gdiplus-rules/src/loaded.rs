@@ -217,6 +217,7 @@ fn palette_has_alpha(picture: &Picture) -> bool {
 mod tests;
 
 mod formats;
+mod exif;
 
 use formats::{chunk, density, Density, png, bmp, jpeg, gif};
 pub use formats::Resolution;

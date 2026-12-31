@@ -28,17 +28,20 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 絵の関数。
-pub static APIS: [Api; 12] = [
+pub static APIS: [Api; 15] = [
+    api!(Gdiplus, "GdipBitmapSetResolution", narrow pure(view) calls::set_resolution),
     api!(Gdiplus, "GdipCloneImage", narrow pure(view) calls::clone_image),
     api!(Gdiplus, "GdipCreateBitmapFromScan0", narrow step(view) create::Create),
     api!(Gdiplus, "GdipDisposeImage", narrow step(view) create::Dispose),
     api!(Gdiplus, "GdipGetImageDimension", narrow pure(view) calls::get_image_dimension),
     api!(Gdiplus, "GdipGetImageFlags", narrow pure(view) calls::get_image_flags),
     api!(Gdiplus, "GdipGetImageHeight", narrow pure(view) calls::get_image_height),
+    api!(Gdiplus, "GdipGetImageHorizontalResolution", narrow pure(view) calls::get_horizontal_resolution),
     api!(Gdiplus, "GdipGetImagePalette", narrow pure(view) calls::get_image_palette),
     api!(Gdiplus, "GdipGetImagePaletteSize", narrow pure(view) calls::get_image_palette_size),
     api!(Gdiplus, "GdipGetImagePixelFormat", narrow pure(view) calls::get_image_pixel_format),
     api!(Gdiplus, "GdipGetImageType", narrow pure(view) calls::get_image_type),
+    api!(Gdiplus, "GdipGetImageVerticalResolution", narrow pure(view) calls::get_vertical_resolution),
     api!(Gdiplus, "GdipGetImageWidth", narrow pure(view) calls::get_image_width),
     api!(Gdiplus, "GdipSetImagePalette", narrow step(view) image_pixel::SetPalette),
 ];

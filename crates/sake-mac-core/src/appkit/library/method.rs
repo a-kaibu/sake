@@ -52,7 +52,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 187] = [
+    pub const ALL: [Self; 191] = [
         Self::Events(EventMethod::Next),
         Self::Events(EventMethod::UpdateWindows),
         Self::Events(EventMethod::Type),
@@ -67,6 +67,10 @@ impl Method {
         Self::Panel(PanelMethod::SetColor),
         Self::Panel(PanelMethod::Background),
         Self::Panel(PanelMethod::SetBackground),
+        Self::Panel(PanelMethod::SetSelectedFont),
+        Self::Panel(PanelMethod::SelectedFont),
+        Self::Panel(PanelMethod::OrderFontPanel),
+        Self::Panel(PanelMethod::ConvertFont),
         Self::Sending(Sending::Await),
         Self::Sending(Sending::SendEvent),
         Self::Sending(Sending::Post),

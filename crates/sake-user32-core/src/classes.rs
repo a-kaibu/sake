@@ -8,6 +8,7 @@ use crate::classscope;
 use crate::windowwords::calls::{exchanged, piece_at};
 
 pub mod query;
+pub mod register;
 mod usage;
 pub use usage::Usage;
 #[cfg(test)]
@@ -93,7 +94,7 @@ pub struct ClassIcons {
 }
 
 /// 登録で渡されたアイコン。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Registration {
     /// hIcon。
     pub big: u32,
