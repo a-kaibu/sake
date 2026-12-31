@@ -23,6 +23,7 @@ mod context;
 mod dc;
 mod device;
 mod draw;
+mod effects;
 mod frames;
 mod factory;
 mod figures;

@@ -66,6 +66,7 @@ fn object(device: u32, kept: Kept) -> Object {
         Kept::Pixels { image, dots, options } => Thing::Bitmap(Bitmap { options, ..Bitmap::plain(image, dots) }),
         Kept::Layer(size) => Thing::Layer(size),
         Kept::List => Thing::List(List::default()),
+        Kept::Effect(effect) => Thing::Effect(effect),
         Kept::Stops { stops, made, extend } => Thing::Stops(Stops { stops, made, extend }),
         Kept::Context { factory } => {
             Thing::Target(Box::new(Target::new(factory, Place::Context, ([0, 0], Format { code: 0, alpha: 0 }), [DPI; 2])))
