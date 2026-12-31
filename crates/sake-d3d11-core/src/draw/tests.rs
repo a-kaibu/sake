@@ -248,14 +248,6 @@ fn a_viewport_stands_on_whole_pixels() {
 }
 
 proptest! {
-    /// 口の混ぜ方は、0 番の口の位置に置かれる。
-    #[test]
-    fn a_targets_blend_moves_to_the_first_place(words in vec(any::<u32>(), 82), target in 0usize..8) {
-        let own = super::for_target(&words, target);
-        prop_assert_eq!(&own[..2], &words[..2]);
-        prop_assert_eq!(&own[2..], &words[2 + 10 * target..12 + 10 * target]);
-    }
-
     #[test]
     fn unselected_samples_write_nothing(words in proptest::option::of(vec(0u32..3, 12..13)), factor in any::<[u32; 4]>(), samples in any::<u32>()) {
         let merged = merge(words.as_deref(), factor, samples, pixels(28).expect("R8G8B8A8"));

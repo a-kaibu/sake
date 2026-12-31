@@ -294,4 +294,6 @@ pub const fn field(format: u32) -> Option<Field> {
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod blend_tests;
+#[cfg(test)]
 mod volume_tests;
