@@ -89,6 +89,11 @@ impl Table {
         self.descriptors.0.get(&fd).copied().ok_or(BAD)
     }
 
+    /// 今の記述子の表の、範囲の鍵の持ち主の番号。
+    pub(crate) const fn lock_owner(&self) -> u64 {
+        self.descriptors.2
+    }
+
     /// 記述子の指す、開いたものの番号と指す先。名前の指す所だけを開いた記述子は、断る。
     pub(crate) fn holder(&self, fd: i32) -> Answer<(u64, Target)> {
         let target = self.description(fd)?.target;
@@ -138,6 +143,9 @@ impl Table {
     pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<(u64, Target, Access)>> {
         let id = self.descriptors.0.remove(&fd).ok_or(BAD)?.description;
         self.changes = self.changes.saturating_add(1);
+        if let Some(description) = self.descriptions.get(&id) {
+            self.unlock_table(description.target);
+        }
         self.drop_holder(id)
     }
 

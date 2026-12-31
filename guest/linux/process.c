@@ -5433,6 +5433,7 @@ int start(word *stack) {
     else if (same(scene, "listings")) listings();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
+    else if (same(scene, "record_locks")) record_locks();
     else if (same(scene, "inotify_child")) inotify_child();
     else if (same(scene, "segments")) segments();
     else if (same(scene, "clock_adjustments")) clock_adjustments();

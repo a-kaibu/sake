@@ -267,6 +267,8 @@ impl Table {
             description.holders = description.holders.checked_add(1).ok_or(Failure::Broken("記述子の数が多すぎる"))?;
         }
         let mut copy = self.descriptors.clone();
+        // (始めの表は 0 なので、写した表は 1 から)
+        copy.2 = self.fresh()?.saturating_add(1);
         // (写す表の大きさは、開いている最も大きい番号から決め直す)
         copy.1 = 0;
         let last = copy.0.keys().next_back().copied();

@@ -1,0 +1,80 @@
+use proptest::prelude::*;
+
+use super::{Extent, Lock, Locked, Owner, Records, splice};
+
+fn lock() -> impl Strategy<Value = Option<Lock>> {
+    prop_oneof![Just(None), Just(Some(Lock::Shared)), Just(Some(Lock::Exclusive))]
+}
+
+fn extent() -> impl Strategy<Value = Extent> {
+    (0_u64..24, 0_u64..8).prop_map(|(first, more)| Extent { first, last: first + more })
+}
+
+fn at(ranges: &[(Extent, Lock)], byte: u64) -> Option<Lock> {
+    ranges.iter().find(|(held, _)| held.first <= byte && byte <= held.last).map(|(_, lock)| *lock)
+}
+
+proptest! {
+    // 範囲の操作は、バイトごとに書き換えたのと同じで、範囲は重ならず、同じ種類は隣り合わない。
+    #[test]
+    fn splice_is_bytewise_writing(steps in proptest::collection::vec((extent(), lock()), 0..20)) {
+        let mut ranges = Vec::new();
+        let mut bytes = [None; 40];
+        for (extent, lock) in steps {
+            splice(&mut ranges, extent, lock);
+            for byte in extent.first..=extent.last {
+                bytes[usize::try_from(byte).unwrap()] = lock;
+            }
+            for (byte, expected) in bytes.iter().enumerate() {
+                prop_assert_eq!(at(&ranges, byte as u64), *expected);
+            }
+            for pair in ranges.windows(2) {
+                prop_assert!(pair[0].0.last < pair[1].0.first);
+                prop_assert!(pair[0].1 != pair[1].1 || pair[0].0.last + 1 < pair[1].0.first);
+            }
+        }
+    }
+
+    // ぶつからないときだけ置けば、独り占めのバイトを他の持ち主は持たない。自分の鍵は自分とぶつからない。
+    #[test]
+    fn set_after_conflict_keeps_exclusive_bytes_alone(steps in proptest::collection::vec((0_u64..3, extent(), lock()), 0..30)) {
+        let mut records = Records::new();
+        let file = Locked::Anonymous;
+        for (owner, extent, lock) in steps {
+            let owner = Owner::Open(owner);
+            if let Some(lock) = lock {
+                if records.conflict(file, owner, (extent, lock)).is_some() {
+                    continue;
+                }
+                records.set(file, (owner, None), (extent, Some(lock)));
+                prop_assert_eq!(records.own(file, owner, extent).map(|found| found.lock), Some(lock));
+            } else {
+                records.set(file, (owner, None), (extent, None));
+                prop_assert_eq!(records.own(file, owner, extent), None);
+            }
+            for holding in records.files.get(&file).into_iter().flatten() {
+                for &(held, kind) in &holding.ranges {
+                    if kind == Lock::Exclusive {
+                        prop_assert!(records.conflict(file, holding.owner, (held, Lock::Shared)).is_none());
+                    }
+                }
+            }
+        }
+        for owner in 0..3 {
+            records.forget(file, Owner::Open(owner));
+        }
+        prop_assert!(records.files.is_empty());
+    }
+
+    // 待ちの輪ができる待ちだけを断る。
+    #[test]
+    fn wait_refuses_cycles(chain in 1_u64..6) {
+        let mut records = Records::new();
+        for waiter in 0..chain {
+            prop_assert!(records.wait(waiter, Owner::Table(waiter + 1)));
+        }
+        prop_assert!(!records.wait(chain, Owner::Table(0)));
+        records.stop_waiting(0);
+        prop_assert!(records.wait(chain, Owner::Table(0)));
+    }
+}

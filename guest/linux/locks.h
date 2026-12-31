@@ -118,3 +118,197 @@ static void file_locks(void) {
 #endif
     number("removed", call3(CALL_UNLINKAT, (word)-100, (word)path, 0));
 }
+
+// 範囲の鍵 (fcntl)。欄は struct flock (arm64) と struct flock64 (i386) の並び。
+#ifdef __aarch64__
+enum { ASK_LOCK = 5, TRY_LOCK = 6, WAIT_LOCK = 7, OPEN_ASK = 36, OPEN_TRY = 37, OPEN_WAIT = 38 };
+#else
+enum { ASK_LOCK = 12, TRY_LOCK = 13, WAIT_LOCK = 14, OPEN_ASK = 36, OPEN_TRY = 37, OPEN_WAIT = 38 };
+#endif
+enum { READ_LOCK = 0, WRITE_LOCK = 1, NO_LOCK = 2 };
+struct range_lock { short type, whence; long long start, length; int pid; } __attribute__((aligned(4)));
+
+#ifdef __aarch64__
+#define CALL_RECORD CALL_FCNTL
+#else
+enum { CALL_RECORD = 221 };
+#endif
+
+static sword record(sword fd, word command, short type, short whence, long long start, long long length) {
+    static struct range_lock lock;
+    lock = (struct range_lock){type, whence, start, length, 0};
+    return call3(CALL_RECORD, (word)fd, command, (word)&lock);
+}
+
+// 他の持ち主 (開いたものの鍵) から見た、`start` から `length` の書く鍵とぶつかる鍵。
+static void seen(const char *name, sword fd, word command, short type, long long start, long long length) {
+    static struct range_lock lock;
+    lock = (struct range_lock){type, 0, start, length, 0};
+    number(name, call3(CALL_RECORD, (word)fd, command, (word)&lock));
+    number("type", lock.type);
+    number("whence", lock.whence);
+    number("start", lock.start);
+    number("length", lock.length);
+    number("pid", lock.pid > 0 ? lock.pid == call3(CALL_GETPID, 0, 0, 0) ? 2 : 1 : lock.pid);
+}
+
+static void record_arguments(const char *path) {
+    sword both = opened_at(path, 2), only_read = opened_at(path, 0), only_write = opened_at(path, 1), path_only = opened_at(path, PATH_ONLY);
+    number("closed", record(99, TRY_LOCK, READ_LOCK, 0, 0, 0));
+    number("path only", record(path_only, TRY_LOCK, READ_LOCK, 0, 0, 0));
+    number("nowhere", call3(CALL_RECORD, (word)both, TRY_LOCK, 1));
+    number("ask nowhere", call3(CALL_RECORD, (word)both, ASK_LOCK, 1));
+    number("type", record(both, TRY_LOCK, 3, 0, 0, 0));
+    number("negative type", record(both, TRY_LOCK, -1, 0, 0, 0));
+    number("whence", record(both, TRY_LOCK, READ_LOCK, 3, 0, 0));
+    number("before start", record(both, TRY_LOCK, READ_LOCK, 0, -1, 0));
+    number("length before start", record(both, TRY_LOCK, READ_LOCK, 0, 5, -6));
+    number("length back", record(both, TRY_LOCK, READ_LOCK, 0, 5, -5));
+    number("overflow", record(both, TRY_LOCK, READ_LOCK, 0, 0x7fffffffffffffffLL, 2));
+    number("last byte", record(both, TRY_LOCK, READ_LOCK, 0, 0x7fffffffffffffffLL, 1));
+    number("read on write only", record(only_write, TRY_LOCK, READ_LOCK, 0, 0, 1));
+    number("write on read only", record(only_read, TRY_LOCK, WRITE_LOCK, 0, 0, 1));
+    number("unlock on read only", record(only_read, TRY_LOCK, NO_LOCK, 0, 0, 1));
+    number("ask write on read only", record(only_read, ASK_LOCK, WRITE_LOCK, 0, 0, 1));
+    number("ask unlock", record(both, ASK_LOCK, NO_LOCK, 0, 0, 1));
+    number("open ask unlock", record(both, OPEN_ASK, NO_LOCK, 0, 0, 1));
+    static struct range_lock lock;
+    lock = (struct range_lock){READ_LOCK, 0, 0, 0, 5};
+    number("open with pid", call3(CALL_RECORD, (word)both, OPEN_TRY, (word)&lock));
+    number("open ask with pid", call3(CALL_RECORD, (word)both, OPEN_ASK, (word)&lock));
+    number("process with pid", call3(CALL_RECORD, (word)both, TRY_LOCK, (word)&lock));
+#ifndef __aarch64__
+    static struct { short type, whence; int start, length, pid; } narrow;
+    narrow.type = WRITE_LOCK, narrow.whence = 0, narrow.start = 0, narrow.length = 1;
+    number("narrow", call3(CALL_FCNTL, (word)both, 6, (word)&narrow));
+    // 32 ビットの欄に入らない位置の鍵を聞くと EOVERFLOW、長さは欄の上限まで。
+    number("far", record(both, TRY_LOCK, NO_LOCK, 0, 0, 0));
+    number("far lock", record(both, OPEN_TRY, WRITE_LOCK, 0, 1LL << 40, 1));
+    narrow.type = WRITE_LOCK, narrow.whence = 0, narrow.start = 0, narrow.length = 0;
+    number("narrow ask far", call3(CALL_FCNTL, (word)both, 5, (word)&narrow));
+    number("narrow type", narrow.type);
+    record(both, OPEN_TRY, NO_LOCK, 0, 0, 0);
+    number("long lock", record(both, OPEN_TRY, WRITE_LOCK, 0, 0, 1LL << 40));
+    narrow.type = WRITE_LOCK, narrow.whence = 0, narrow.start = 0, narrow.length = 0;
+    number("narrow ask long", call3(CALL_FCNTL, (word)both, 5, (word)&narrow));
+    number("narrow type", narrow.type);
+    number("narrow length", narrow.length);
+#endif
+    call3(CALL_CLOSE, (word)path_only, 0, 0);
+    call3(CALL_CLOSE, (word)only_write, 0, 0);
+    call3(CALL_CLOSE, (word)only_read, 0, 0);
+    call3(CALL_CLOSE, (word)both, 0, 0);
+}
+
+// 同じ持ち主の鍵は、分かれ、まとまる。別に開いたものの鍵として覗く。
+static void record_ranges(const char *path) {
+    sword own = opened_at(path, 2), probe = opened_at(path, 2);
+    number("first", record(own, TRY_LOCK, WRITE_LOCK, 0, 10, 10));
+    number("touching", record(own, TRY_LOCK, WRITE_LOCK, 0, 20, 10));
+    seen("merged", probe, OPEN_ASK, WRITE_LOCK, 25, 1);
+    number("hole", record(own, TRY_LOCK, NO_LOCK, 0, 15, 2));
+    seen("left part", probe, OPEN_ASK, WRITE_LOCK, 0, 0);
+    seen("right part", probe, OPEN_ASK, WRITE_LOCK, 16, 0);
+    number("middle read", record(own, TRY_LOCK, READ_LOCK, 0, 12, 10));
+    seen("before the read", probe, OPEN_ASK, WRITE_LOCK, 0, 12);
+    seen("read part", probe, OPEN_ASK, READ_LOCK, 12, 0);
+    seen("after the read", probe, OPEN_ASK, WRITE_LOCK, 22, 0);
+    number("all", record(own, TRY_LOCK, NO_LOCK, 0, 0, 0));
+    seen("nothing", probe, OPEN_ASK, WRITE_LOCK, 0, 0);
+    call3(CALL_WRITE, (word)own, (word) "0123456789", 10);
+    number("from here", record(own, TRY_LOCK, WRITE_LOCK, 1, -4, 2));
+    seen("here", probe, OPEN_ASK, WRITE_LOCK, 0, 0);
+    number("from end", record(own, TRY_LOCK, WRITE_LOCK, 2, 5, 0));
+    seen("end", probe, OPEN_ASK, WRITE_LOCK, 9, 0);
+    // 別に開いたものを閉じると、プロセスの鍵は全て消える。
+    number("flock beside", flock_on(probe, EXCLUSIVE_LOCK | AT_ONCE));
+    call3(CALL_CLOSE, (word)opened_at(path, 0), 0, 0);
+    seen("closed another", probe, OPEN_ASK, WRITE_LOCK, 0, 0);
+    number("open lock", record(own, OPEN_TRY, WRITE_LOCK, 0, 0, 4));
+    number("process lock over open", record(own, TRY_LOCK, WRITE_LOCK, 0, 0, 1));
+    seen("open owner", own, ASK_LOCK, READ_LOCK, 0, 0);
+    seen("same description", own, OPEN_ASK, WRITE_LOCK, 0, 0);
+    seen("own locks", own, OPEN_ASK, NO_LOCK, 0, 0);
+    call3(CALL_CLOSE, (word)opened_at(path, 0), 0, 0);
+    seen("open survives", probe, OPEN_ASK, WRITE_LOCK, 0, 0);
+    sword copy = call3(CALL_DUP, (word)own, 0, 0);
+    call3(CALL_CLOSE, (word)own, 0, 0);
+    seen("copy holds", probe, OPEN_ASK, WRITE_LOCK, 0, 0);
+    call3(CALL_CLOSE, (word)copy, 0, 0);
+    seen("released", probe, OPEN_ASK, WRITE_LOCK, 0, 0);
+    call3(CALL_CLOSE, (word)probe, 0, 0);
+}
+
+static void record_processes(const char *path) {
+    sword fd = opened_at(path, 2);
+    number("parent", record(fd, TRY_LOCK, WRITE_LOCK, 0, 0, 4));
+    if (fork_process() == 0) {
+        number("child read", record(fd, TRY_LOCK, READ_LOCK, 0, 0, 1));
+        seen("child sees", fd, ASK_LOCK, READ_LOCK, 0, 0);
+        number("child unlock", record(fd, TRY_LOCK, NO_LOCK, 0, 0, 0));
+        number("child other", record(fd, TRY_LOCK, WRITE_LOCK, 0, 4, 4));
+        leave(0);
+    }
+    reap(-1);
+    seen("after child", fd, OPEN_ASK, WRITE_LOCK, 4, 4);
+    record(fd, TRY_LOCK, NO_LOCK, 0, 0, 0);
+
+    int ready[2], done[2];
+    call3(CALL_PIPE, (word)ready, 0, 0);
+    call3(CALL_PIPE, (word)done, 0, 0);
+    char byte;
+    sword child = fork_process();
+    if (child == 0) {
+        record(fd, TRY_LOCK, WRITE_LOCK, 0, 0, 1);
+        call3(CALL_WRITE, (word)ready[1], (word) "x", 1);
+        call3(CALL_READ, (word)done[0], (word)&byte, 1);
+        // 親が 1 を持ち 0 を待つので、1 を待つと行き詰まる。
+        for (int i = 0; i < 100; i++) call3(CALL_YIELD, 0, 0, 0);
+        number("deadlock", record(fd, WAIT_LOCK, WRITE_LOCK, 0, 1, 1));
+        leave(0);
+    }
+    call3(CALL_READ, (word)ready[0], (word)&byte, 1);
+    number("second byte", record(fd, TRY_LOCK, WRITE_LOCK, 0, 1, 1));
+    number("busy", record(fd, TRY_LOCK, READ_LOCK, 0, 0, 1));
+    call3(CALL_WRITE, (word)done[1], (word) "x", 1);
+    number("waited", record(fd, WAIT_LOCK, WRITE_LOCK, 0, 0, 1));
+    reap(child);
+    record(fd, TRY_LOCK, NO_LOCK, 0, 0, 0);
+    call3(CALL_CLOSE, (word)ready[0], 0, 0);
+    call3(CALL_CLOSE, (word)ready[1], 0, 0);
+    call3(CALL_CLOSE, (word)done[0], 0, 0);
+    call3(CALL_CLOSE, (word)done[1], 0, 0);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
+#ifndef __aarch64__
+static void record_interrupted(const char *path) {
+    sword held = opened_at(path, 2);
+    record(held, TRY_LOCK, WRITE_LOCK, 0, 0, 1);
+    sword child = fork_process();
+    if (child == 0) {
+        word action[5] = {(word)queue_caught, 0x04000000, (word)queue_restore, 0, 0};
+        call4(CALL_SIGACTION, 10, (word)action, 0, 8);
+        number("interrupted", record(held, WAIT_LOCK, WRITE_LOCK, 0, 0, 1));
+        leave(0);
+    }
+    pause_for(50);
+    call3(CALL_KILL, (word)child, 10, 0);
+    reap(child);
+    call3(CALL_CLOSE, (word)held, 0, 0);
+}
+#endif
+
+static void record_locks(void) {
+    static char path[] = "ranged-000000000";
+    sword own = call3(CALL_GETPID, 0, 0, 0);
+    for (word at = sizeof path - 2; own; at--, own /= 10) path[at] = (char)('0' + own % 10);
+    call3(CALL_CLOSE, (word)opened_at(path, 0101), 0, 0);
+    record_arguments(path);
+    record_ranges(path);
+    record_processes(path);
+#ifndef __aarch64__
+    record_interrupted(path);
+#endif
+    number("removed", call3(CALL_UNLINKAT, (word)-100, (word)path, 0));
+}

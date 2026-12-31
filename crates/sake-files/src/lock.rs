@@ -1,15 +1,19 @@
-//! ファイル全体の鍵 (Linux の `flock`)。持ち主は開いたもの (open file description) で、`dup` や fork で分け合う記述子は
-//! 同じ鍵を持つ。開いたものが無くなれば鍵も無くなる。
+//! ファイルの鍵。ファイル全体の鍵 (Linux の `flock`) の持ち主は開いたもの (open file description) で、`dup` や fork で
+//! 分け合う記述子は同じ鍵を持つ。開いたものが無くなれば鍵も無くなる。範囲の鍵は [`record`]。
 
 use sake_ordered::BTreeMap;
 
 use crate::table::Target;
 use crate::tree::NodeId;
-use crate::{Answer, Files};
-use crate::store::Store;
 
+pub(crate) mod record;
+mod table;
 #[cfg(test)]
 mod tests;
+
+pub use self::record::{Extent, Found};
+pub use self::table::{RecordOwner, Taken, Wanted};
+pub(crate) use self::record::Records;
 
 /// 鍵の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,28 +81,5 @@ impl Locks {
     /// 無くなった開いたもの `holder` の鍵を外す。
     pub(crate) fn forget(&mut self, file: Locked, holder: u64) {
         self.0.remove(&(file, holder));
-    }
-}
-
-impl<S: Store> Files<S> {
-    /// 記述子 `fd` の開いたものの、ファイル全体の鍵を `wanted` にする。`None` は外す。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていないか、名前の指す所だけを開いた記述子なら `Refusal::BadDescriptor`
-    /// - 後: 他の開いたものの鍵とぶつかれば偽。同じ種類を持っていなければ、前の鍵は失う @test(sake-linux::native processes_behave_like_linux)
-    pub fn flock(&mut self, fd: i32, wanted: Option<Lock>) -> Answer<bool> {
-        self.table.lock(fd, wanted)
-    }
-}
-
-impl crate::table::Table {
-    fn lock(&mut self, fd: i32, wanted: Option<Lock>) -> Answer<bool> {
-        let (holder, target) = self.holder(fd)?;
-        Ok(self.locks.set(target.locked(), holder, wanted))
-    }
-
-    /// 開いたもの `holder` が無くなったので、その鍵を外す。
-    pub(crate) fn unlock(&mut self, holder: u64, target: Target) {
-        self.locks.forget(target.locked(), holder);
     }
 }
