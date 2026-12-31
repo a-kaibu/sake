@@ -51,7 +51,7 @@ fn source(word: u32) -> Source {
 #[must_use]
 pub fn params(bytes: &[u8; SIZE]) -> Params {
     let mut words = [0u32; SIZE / 4];
-    for (word, chunk) in words.iter_mut().zip(bytes.chunks_exact(4)) {
+    for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
         for (shift, byte) in [0u32, 8, 16, 24].into_iter().zip(chunk) {
             *word |= u32::from(*byte) << shift;
         }

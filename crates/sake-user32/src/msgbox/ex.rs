@@ -1,4 +1,4 @@
-//! MessageBoxExA・W と MessageBoxIndirectA・W。箱は [`super::msgbox`] が作り、ここは引数の読み方だけを持つ。
+//! MessageBox と MessageBoxEx と MessageBoxIndirect の A 版と W 版。箱は親のモジュールが作り、ここは引数の読み方を持つ。
 //!
 //! MessageBoxEx の言語の番号は、欧米版の Windows では箱を変えない (guest/msgboxex.golden)。MSGBOXPARAMS の読み方は
 //! [`sake_user32_core::msgboxparams`]。
@@ -15,12 +15,14 @@ use sake::win::kernel32::codepage::ansi;
 use sake_user32_core::msgboxparams::{self, SIZE, Source};
 
 use crate::cases::User32Case;
-use crate::msgbox::{message_box, pointed};
+use super::message_box;
 use crate::resource::{StringApi, string_resource};
 use crate::{Encoding, User};
 
 /// 関数の表。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 6] = [
+    row!(User32, "MessageBoxA", message_box_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "MessageBoxW", message_box_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "MessageBoxExA", message_box_ex_a, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
     row!(User32, "MessageBoxExW", message_box_ex_w, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
     row!(User32, "MessageBoxIndirectA", message_box_indirect_a, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
@@ -28,7 +30,63 @@ pub static APIS: [Api; 4] = [
 ];
 
 /// 終わりに書く API。
-const API: &str = "MessageBoxIndirect";
+const API: &str = "MessageBox";
+
+/// 本文と題名の読める長さの上限 (バイト)。
+const TEXT_LIMIT: usize = 4096;
+
+/// 文字列の引数 `addr` を、既定の ANSI コードページのバイトとして読む。
+///
+/// # 契約
+/// - 拒む: 読めない、長すぎる、既定の ANSI コードページにできない文字列なら `End`
+/// - 後: 終わりの 0 を含めないバイト @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests msgboxw::the_default_host_matches_windows)
+fn read(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, addr: Va) -> Result<Vec<u8>, End> {
+    let unreadable = || unsupported(API, User32Case::UnreadableName);
+    let too_long = || unsupported(API, User32Case::ControlTextTooLong);
+    let process = ctx.process();
+    match encoding {
+        Encoding::Ansi => abi::read_c_string(process, ctx.env(), addr, TEXT_LIMIT).map_err(|_| unreadable())?.ok_or_else(too_long),
+        Encoding::Wide => {
+            let wide = abi::read_wide(process, ctx.env(), addr, TEXT_LIMIT).map_err(|_| unreadable())?.ok_or_else(too_long)?;
+            crate::wintext::ansi(ctx, API, &wide)
+        }
+    }
+}
+
+/// 番地で渡した本文と題。題の NULL は `None`。
+///
+/// # 契約
+/// - 拒む: 本文が NULL、[`read`] の拒むもの
+/// - 後: 本文と題のバイト @test(sake::guests msgbox::the_default_host_matches_windows)
+fn pointed(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (text, caption): (Va, Va)) -> Result<Texts, End> {
+    if text.get() == 0 {
+        return Err(unsupported(API, User32Case::UnreadableName));
+    }
+    let body = read(ctx, encoding, text)?;
+    let caption = if caption.get() == 0 { None } else { Some(read(ctx, encoding, caption)?) };
+    Ok((body, caption))
+}
+
+/// 本文と題 (題の NULL は `None`)。
+type Texts = (Vec<u8>, Option<Vec<u8>>);
+
+/// MessageBoxA。
+///
+/// # 契約
+/// - 後: [`message_box`] の ANSI 版 @test(sake::guests msgbox::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`message_box`] の失敗
+fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+    message_box(ctx, Encoding::Ansi, (owner, flags), |ctx| pointed(ctx, Encoding::Ansi, (text, caption)))
+}
+
+/// MessageBoxW。
+///
+/// # 契約
+/// - 後: [`message_box`] の Unicode 版 @test(sake::guests msgboxw::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — [`message_box`] の失敗
+fn message_box_w(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Handle, Va, Va, Flags)) -> Result<Reply, End> {
+    message_box(ctx, Encoding::Wide, (owner, flags), |ctx| pointed(ctx, Encoding::Wide, (text, caption)))
+}
 
 /// MessageBoxExA と MessageBoxExW の引数。
 type ExArgs = (Handle, Va, Va, Flags, Flags);
@@ -62,7 +120,7 @@ fn message_box_ex_w(ctx: &mut Ctx<'_, '_, User>, args: ExArgs) -> Result<Reply, 
 fn bytes(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, instance: u32, source: Source) -> Result<Option<Vec<u8>>, End> {
     match source {
         Source::Null => Ok(None),
-        Source::Text(at) => crate::msgbox::read(ctx, encoding, at).map(Some),
+        Source::Text(at) => read(ctx, encoding, at).map(Some),
         Source::Resource(id) => {
             if instance == 0 {
                 return Err(unsupported(API, User32Case::MessageBoxResourceWithoutModule));

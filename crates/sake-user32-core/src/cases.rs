@@ -78,7 +78,6 @@ sake_core::cases! {
         DcNotFromBeginPaint = "NULL でも渡した DC でもない DC",
         DcNotFromGetDc = "GetDC で得ていない DC",
         DefDlgNonDialog = "ダイアログでないウィンドウの DefDlgProcA",
-        DefaultOnlyOneCoordinate = "位置の片方だけの CW_USEDEFAULT",
         DerivedControlState = "まだ WM_CREATE を受けていないか、測っていない様式か見える親の、システムのクラスを引き継いだウィンドウ",
         DesktopDisplayDc = "デスクトップのウィンドウへ返す CreateDCA の表示の装置の DC (Windows で測っていない)",
         DesktopOfOtherThread = "プロセスのスレッドでない番号の GetThreadDesktop",
