@@ -48,7 +48,7 @@ use sake::end::End;
 use sake::pe::Key;
 use sake::run::CodePage;
 use sake::text::Wide;
-use sake::win::api::{Api, Dll, unsupported};
+use sake::win::api::{Api, unsupported};
 use crate::then::UserThen;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -69,17 +69,17 @@ use sake_gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 11] = [
-    row!(User32, "DialogBoxParamA", narrow step(open::none) DialogBoxParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "DialogBoxParamW", narrow step(open::none) DialogBoxParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "CreateDialogParamW", narrow step(open::none) CreateDialogParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "DialogBoxIndirectParamA", narrow step(open::none) DialogBoxIndirectParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "CreateDialogParamA", narrow step(open::none) CreateDialogParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "CreateDialogIndirectParamA", narrow step(open::none) CreateDialogIndirectParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "CreateDialogIndirectParamW", narrow step(open::none) CreateDialogIndirectParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
-    row!(User32, "DialogBoxIndirectParamW", narrow step(open::none) DialogBoxIndirectParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxParamA", step(open::none) DialogBoxParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxParamW", step(open::none) DialogBoxParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogParamW", step(open::none) CreateDialogParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxIndirectParamA", step(open::none) DialogBoxIndirectParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogParamA", step(open::none) CreateDialogParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogIndirectParamA", step(open::none) CreateDialogIndirectParamA, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "CreateDialogIndirectParamW", step(open::none) CreateDialogIndirectParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxIndirectParamW", step(open::none) DialogBoxIndirectParamW, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "EndDialog", step(end::ending) EndDialog, crate::frame::FirstUse::BOTH),
-    row!(User32, "DefDlgProcA", narrow step(defdlg::proceeding) DefDlgProcA, crate::frame::FirstUse::BOTH),
-    row!(User32, "DefDlgProcW", narrow step(defdlg::proceeding) DefDlgProcW, crate::frame::FirstUse::BOTH),
+    row!(User32, "DefDlgProcA", step(defdlg::proceeding) DefDlgProcA, crate::frame::FirstUse::BOTH),
+    row!(User32, "DefDlgProcW", step(defdlg::proceeding) DefDlgProcW, crate::frame::FirstUse::BOTH),
 ];
 
 /// RT_DIALOG。
@@ -90,12 +90,10 @@ const DS_FIXEDSYS: u32 = 0x0008;
 const WS_VISIBLE: u32 = 0x1000_0000;
 /// DWLP_MSGRESULT。
 const DWLP_MSGRESULT: usize = 0;
-/// DWLP_DLGPROC。
-const DWLP_DLGPROC: usize = 4;
 /// WM_INITDIALOG。
 const WM_INITDIALOG: u32 = 0x0110;
 pub use sake_user32_core::dialog::state::{Modal, Mode};
-use sake_user32_core::dialog::state::Dialogs;
+use sake_user32_core::dialog::state::{Dialogs, dlgproc_offset};
 use sake_user32_core::dialog::end::EndDialog;
 use sake_user32_core::dialog::open::{CreateDialogIndirectParamA, CreateDialogIndirectParamW, CreateDialogParamA, CreateDialogParamW, DialogBoxIndirectParamA, DialogBoxIndirectParamW, DialogBoxParamA, DialogBoxParamW, Opening};
 /// 覚えた基準の単位 (横, 縦)。
@@ -282,12 +280,12 @@ fn template_font(ctx: &mut Ctx<'_, '_, User>, template: &Template) -> Result<(u3
 /// W 版で作ったダイアログ `hwnd` の手続きを DefDlgProcW の入口にする。
 ///
 /// # 契約
-/// - 拒む: [`super::needs::api_gate`] の拒むもの
+/// - 拒む: [`super::control::dialog_proc_gate`] の拒むもの
 /// - 後: ダイアログの手続きが DefDlgProcW の入口 @test(sake::guests dlgwide::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 入口を足した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<(), End>)]
 fn adopt_wide_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
-    let gate = super::needs::api_gate(ctx, Dll::User32, "DefDlgProcW")?;
+    let gate = super::control::dialog_proc_gate(ctx, true)?;
     ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?.proc_addr = gate;
     Ok(())
 }
@@ -336,8 +334,8 @@ pub(crate) const fn font_case(error: BaseUnitsError) -> User32Case {
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> {
-    let Opening { instance, template, owner, dlgproc, param, mode, wide } = opening;
-    let (instance, dlgproc, param, mode, wide) = (*instance, *dlgproc, *param, *mode, *wide);
+    let Opening { instance, template, owner, dlgproc, param, width: caller, mode, wide } = opening;
+    let (instance, dlgproc, param, caller, mode, wide) = (*instance, *dlgproc, *param, *caller, *mode, *wide);
     const API: &str = "DialogBoxParamA";
     let style = template.style;
     if style & super::family::WS_CHILD != 0 {
@@ -378,17 +376,17 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         Mode::Modal => *owner,
         Mode::Modeless => None,
     };
-    let modal = Modal { font: handle, units, def_id: 0, def_chosen: false, focus: None, ended: None, param, owner: disabled, mode, wide, idle_told: false };
+    let modal = Modal { font: handle, units, def_id: 0, def_chosen: false, focus: None, ended: None, owner: disabled, mode, wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog, style: made.style, ex_style: made.ex_style, window, client, text: Wide::new(template.title.clone()),
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),
     };
     let hwnd = insert(ctx, instance, shape)?;
-    put_word(ctx.dll_mut().words.extra_mut(hwnd), DWLP_DLGPROC, dlgproc);
+    put_word(ctx.dll_mut().words.extra_mut(hwnd), dlgproc_offset(caller), dlgproc);
     if wide {
         adopt_wide_proc(ctx, hwnd)?;
     }
-    modal::register(ctx, hwnd, template.clone())?;
+    modal::register(ctx, hwnd, template.clone(), param)?;
     send_font(ctx, hwnd)
 }
 
@@ -401,10 +399,10 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
 fn init(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
-    let style = ctx.dll().dialogs.get(&hwnd).ok_or(state("ダイアログのテンプレートが無い"))?.0.style;
-    let init = plan::initial(ctx.dll(), hwnd, style).map_err(|case| unsupported(API, case))?;
+    let (style, param) = ctx.dll().dialogs.get(&hwnd).map(|(template, _, param)| (template.style, *param)).ok_or(state("ダイアログのテンプレートが無い"))?;
+    let init = plan::initial(ctx.dll(), hwnd, style, param).map_err(|case| unsupported(API, case))?;
     let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
-    control::send_dialog(ctx, own, WM_INITDIALOG, init.wparam, init.lparam, UserThen::Dialog { hwnd, step: DialogStep::Init }.then())
+    control::send_dialog_exact(ctx, own, WM_INITDIALOG, init.wparam, init.lparam, UserThen::Dialog { hwnd, step: DialogStep::Init }.then())
 }
 
 /// DialogBoxParamA の続き: 戻ってきたメッセージ `step` の答え `result` を受けて次を送る。

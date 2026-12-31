@@ -94,14 +94,15 @@ const fn same_as_window(message: u32) -> bool {
 
 /// ゲストのクラスのウィンドウの DefDlgProcA。
 fn own_class(Proceeding { thread, state }: Proceeding<'_>, letter: Letter) -> Turn {
-    let Letter { hwnd, message, wparam, .. } = letter;
+    let Letter { hwnd, message, width, .. } = letter;
+    let wparam = word(letter.wparam)?;
     if !state.windows().contains_key(&hwnd) || !state.holds_dialog_words(hwnd) {
         return Err(refused(User32Case::DefDlgNonDialog));
     }
-    if state.dlgproc(hwnd) != 0 {
+    if state.dlgproc(hwnd, width) != 0 {
         return Err(refused(User32Case::OwnClassDialogProc));
     }
-    state.clear_result(hwnd);
+    state.clear_result(hwnd, width);
     let left = state.deactivated(hwnd);
     if (0x0132..=0x0138).contains(&message) {
         return ask(DefAsk::Color { message, dc: wparam }, After::Answered);
@@ -119,7 +120,8 @@ fn own_class(Proceeding { thread, state }: Proceeding<'_>, letter: Letter) -> Tu
 
 /// ダイアログの既定の処理。
 fn default(Proceeding { thread, state }: Proceeding<'_>, wide: bool, letter: Letter) -> Turn {
-    let Letter { hwnd, message, wparam, .. } = letter;
+    let Letter { hwnd, message, .. } = letter;
+    let wparam = word(letter.wparam)?;
     let modal = *state.modal(hwnd).ok_or(refused(User32Case::DefDlgNonDialog))?;
     let activates = wparam & 0xFFFF != 0;
     let window = |font| ask(DefAsk::Window { wide, letter, font }, After::Answered);
@@ -170,12 +172,12 @@ fn defaulted(state: Proceeding<'_>, wide: bool, letter: Letter) -> Turn {
 
 /// 引数を受けてダイアログの手続きを呼ぶか、既定の処理をする。
 fn start(state: Proceeding<'_>, wide: bool, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Turn {
-    let letter = Letter { hwnd, message: message.0, wparam: word(wparam.0)?, lparam: word(lparam.value)? };
+    let letter = Letter { hwnd, message: message.0, wparam: wparam.0, lparam: lparam.value, width: lparam.width };
     if state.state.modal(hwnd).is_none() {
         return own_class(state, letter);
     }
-    state.state.clear_result(hwnd);
-    let target = state.state.dlgproc(hwnd);
+    state.state.clear_result(hwnd, lparam.width);
+    let target = state.state.dlgproc(hwnd, lparam.width);
     if target == 0 {
         return defaulted(state, wide, letter);
     }
@@ -198,7 +200,7 @@ fn resumed(state: Proceeding<'_>, after: After, reply: Option<u32>) -> Turn {
             if direct_result(letter.message) {
                 return done(result);
             }
-            done(state.state.result(letter.hwnd))
+            done(state.state.result(letter.hwnd, letter.width).ok_or(refused(User32Case::DialogWideResult))?)
         }
     }
 }

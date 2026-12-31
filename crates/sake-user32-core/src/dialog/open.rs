@@ -3,13 +3,13 @@
 use sake_save::Save;
 use sake_winapi::args::{Hinstance, Hwnd};
 use sake_winapi::guest::Va;
-use sake_winapi::portable::MessageWparam;
+use sake_winapi::portable::{CodeAt, ProcedureLparam};
+use sake_winapi::word::Word;
 use sake_winapi::step::{Ask, Halt, Operation, Step};
 
 mod row;
 
 use crate::cases::User32Case;
-use crate::dialog::keyboard::word;
 use crate::dialog::state::Mode;
 use crate::restyle::WS_CHILD;
 use crate::styles::WS_VISIBLE;
@@ -29,7 +29,9 @@ pub struct Opening {
     /// ダイアログの手続き。
     pub dlgproc: u32,
     /// WM_INITDIALOG の引数。
-    pub param: u32,
+    pub param: u64,
+    /// 呼んだプログラムの番地の幅。
+    pub width: Word,
     /// 開き方。
     pub mode: Mode,
     /// W 版の関数で開いた。
@@ -48,7 +50,9 @@ pub struct Given {
     /// ダイアログの手続き。
     pub dlgproc: u32,
     /// WM_INITDIALOG の引数。
-    pub param: u32,
+    pub param: u64,
+    /// 呼んだプログラムの番地の幅。
+    pub width: Word,
 }
 
 /// テンプレートの置き場所。
@@ -147,7 +151,7 @@ fn owned(given: Given, template: Template, owner: Option<Hwnd>) -> Turn {
     if template.style & WS_CHILD == 0 && !super::window::measured(Styles { style: template.style, ex_style: template.ex_style }) {
         return Err(refused(User32Case::UnmeasuredDialogStyle));
     }
-    let opening = Opening { instance: given.instance, template, owner, dlgproc: given.dlgproc, param: given.param, mode, wide: given.row.wide() };
+    let opening = Opening { instance: given.instance, template, owner, dlgproc: given.dlgproc, param: given.param, width: given.width, mode, wide: given.row.wide() };
     Ok(Step::Ask(OpenAsk::Create(Box::new(opening)), Opened::Creating))
 }
 
@@ -168,13 +172,13 @@ macro_rules! opening {
         pub struct $name;
 
         impl Operation for $name {
-            type Args = (Hinstance, $second, Hwnd, Va, MessageWparam);
+            type Args = (Hinstance, $second, Hwnd, CodeAt, ProcedureLparam);
             type State<'a> = ();
             type Ask = OpenAsk;
             type Next = Opened;
 
             fn start((): (), ($instance, $second_name, owner, dlgproc, param): Self::Args) -> Turn {
-                let given = Given { row: Row::$row, instance: $instance.0, owner, dlgproc: dlgproc.get(), param: word(param.0)? };
+                let given = Given { row: Row::$row, instance: $instance.0, owner, dlgproc: dlgproc.at().get(), param: param.value, width: param.width };
                 start(given, $source)
             }
 

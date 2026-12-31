@@ -5,6 +5,8 @@ use core::fmt::Debug;
 use kome::ThreadId;
 use sake::end::End;
 use sake::win::Reply;
+use sake::win::api::unsupported;
+use crate::cases::User32Case;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
@@ -13,26 +15,36 @@ use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_user32_core::dialog::proc::{DefAsk, Letter, Procedures, Proceeding};
 use sake_user32_core::le::dword;
+use sake_user32_core::dialog::state::{dlgproc_offset, sign_narrowed};
+use sake::win::word::Word;
 
 use crate::api::procedure_args;
 use crate::seq::{Check, Done, Param, Send, Step};
 use crate::{Hwnd, User};
-use super::{DWLP_DLGPROC, DWLP_MSGRESULT, own_class, put_word};
+use super::{DWLP_MSGRESULT, own_class, put_word};
 
 /// DLGWINDOWEXTRA。
 const DLGWINDOWEXTRA: usize = 30;
 
 impl Procedures for User {
-    fn dlgproc(&self, hwnd: Hwnd) -> u32 {
-        dword(self.words.extra(hwnd), DWLP_DLGPROC)
+    fn dlgproc(&self, hwnd: Hwnd, width: Word) -> u32 {
+        dword(self.words.extra(hwnd), dlgproc_offset(width))
     }
 
-    fn result(&self, hwnd: Hwnd) -> u32 {
-        dword(self.words.extra(hwnd), DWLP_MSGRESULT)
+    fn result(&self, hwnd: Hwnd, width: Word) -> Option<u32> {
+        let extra = self.words.extra(hwnd);
+        let low = dword(extra, DWLP_MSGRESULT);
+        match width {
+            Word::Narrow => Some(low),
+            Word::Wide => sign_narrowed(u64::from(dword(extra, DWLP_MSGRESULT.saturating_add(4))) << 32 | u64::from(low)),
+        }
     }
 
-    fn clear_result(&mut self, hwnd: Hwnd) {
+    fn clear_result(&mut self, hwnd: Hwnd, width: Word) {
         put_word(self.words.extra_mut(hwnd), DWLP_MSGRESULT, 0);
+        if width == Word::Wide {
+            put_word(self.words.extra_mut(hwnd), DWLP_MSGRESULT.saturating_add(4), 0);
+        }
     }
 
     fn message_box(&self, hwnd: Hwnd) -> bool {
@@ -59,21 +71,28 @@ pub(super) fn proceeding<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Proceeding<'a> {
     Proceeding { thread, state: user }
 }
 
+/// DefWindowProc と MessageBox の箱へ渡す 32 ビットの値。
+fn narrowed(value: u64) -> Result<u32, End> {
+    sign_narrowed(value).ok_or(unsupported("DefDlgProc", User32Case::DialogWideResult))
+}
+
 /// 頼み `ask` を果たす。
 fn carried<N: Save + Clone + Debug + 'static>(ask: DefAsk, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<u32>, N>, End> {
     match ask {
-        DefAsk::Call { target, letter: Letter { hwnd, message, wparam, lparam } } => {
-            let args = procedure_args(hwnd, message, Arg::Value(wparam), Arg::Value(lparam));
+        DefAsk::Call { target, letter: Letter { hwnd, message, wparam, lparam, width: _ } } => {
+            let args = procedure_args(hwnd, message, Arg::Exact(wparam), Arg::Exact(lparam));
             Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })))
         }
         DefAsk::MessageBox(Letter { hwnd, message, wparam, .. }) => {
+            let wparam = narrowed(wparam)?;
             let kind = ctx.dll().message_boxes.get(&hwnd).copied().and_then(sake_user32_core::msgbox::kind).ok_or(state("箱が無い"))?;
             Ok(match crate::msgbox::default(ctx, hwnd, kind, message, wparam)? {
                 Some(reply) => Carried::Later(reply),
                 None => Carried::Now(None, keep),
             })
         }
-        DefAsk::Window { wide, letter: Letter { hwnd, message, wparam, lparam }, font } => {
+        DefAsk::Window { wide, letter: Letter { hwnd, message, wparam, lparam, width: _ }, font } => {
+            let (wparam, lparam) = (narrowed(wparam)?, narrowed(lparam)?);
             if let Some(font) = font {
                 crate::needs::delete_font(ctx, sake_gdi32::Hgdi(font));
             }

@@ -65,7 +65,7 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32) -> Result
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn resumed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, code: u32) -> Result<Reply, End> {
     let building = match ctx.dll_mut().dialogs.get_mut(&hwnd) {
-        Some((_, building)) => building.take(),
+        Some((_, building, _)) => building.take(),
         None => None,
     };
     let Building { next, child, .. } = building.ok_or(state("作っている子が無い"))?;
@@ -80,7 +80,7 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, code: u32) -> Res
 /// - 後: 子への WM_GETDLGCODE を送る答え。戻れば [`resumed`] @test(sake::guests dlgownclass::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<Reply, End>)]
 pub(super) fn ask_code(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
-    let Building { child, .. } = ctx.dll().dialogs.get(&hwnd).and_then(|(_, building)| *building).ok_or(state("作っている子が無い"))?;
+    let Building { child, .. } = ctx.dll().dialogs.get(&hwnd).and_then(|(_, building, _)| *building).ok_or(state("作っている子が無い"))?;
     crate::api::send(ctx, child, WM_GETDLGCODE, Arg::Value(0), Arg::Value(0), UserThen::Dialog { hwnd, step: DialogStep::ItemCode }.then())
 }
 
@@ -188,7 +188,7 @@ fn guest_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, (class,
 #[must_use]
 #[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> bool)]
 fn making(user: &User, parent: Hwnd, child: Hwnd) -> bool {
-    matches!(user.dialogs.get(&parent), Some((_, Some(building))) if building.child == child)
+    matches!(user.dialogs.get(&parent), Some((_, Some(building), _)) if building.child == child)
 }
 
 /// 作り終えた子 `child` の親 `parent` へ戻る続き。
@@ -224,7 +224,7 @@ pub(crate) fn refusable(user: &User, child: Hwnd) -> Result<(), End> {
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd) -> Result<Reply, End>)]
 pub(crate) fn built(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let font = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?.font;
-    let Building { child, blocks, .. } = ctx.dll().dialogs.get(&hwnd).and_then(|(_, building)| *building).ok_or(state("作っている子が無い"))?;
+    let Building { child, blocks, .. } = ctx.dll().dialogs.get(&hwnd).and_then(|(_, building, _)| *building).ok_or(state("作っている子が無い"))?;
     ctx.heap_return(blocks.0, "ダイアログの項目のクラスの名前")?;
     ctx.heap_return(blocks.1, "ダイアログの項目の題名")?;
     if font == 0 {
