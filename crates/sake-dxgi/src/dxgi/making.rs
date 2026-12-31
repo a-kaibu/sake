@@ -21,6 +21,9 @@ use sake_winapi::wait::{Signals, Wait};
 use sake::win::kernel32::wait::deadline_after;
 use kome::{SignalMode, SignalOp, SignalSpec, WaitMode};
 use sake_save::Save;
+use sake_d3d11_core::object::sharing::nt::{Named as Found, Naming, Publishing};
+use sake_kernel32_core::sync::shares::{Published, named, publish};
+use sake::win::kernel32::Kernel32;
 
 use super::Dxgi;
 use super::object::{face, place};
@@ -172,5 +175,34 @@ impl Carry<Dxgi> for Hold {
             Arrived::Woken(woken) => Ok(Held::Woken(woken)),
             Arrived::Returned(..) => Err(state("錠の待ちの続きに、手続きの戻りが届いた")),
         }
+    }
+}
+
+impl Carry<Dxgi> for Publishing {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dxgi>, keep: Keep<N>) -> Result<Carried<Published, N>, End> {
+        let mut kernel = ctx.base::<Kernel32>();
+        let (dll, core, _) = kernel.parts();
+        let made = publish(&mut core.handles, &mut dll.objects, self.0).map_err(state)?;
+        Ok(Carried::Now(made, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Published, End> {
+        Err(state("共有のハンドルを作る頼みは後から届かない"))
+    }
+}
+
+impl Carry<Dxgi> for Naming {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dxgi>, keep: Keep<N>) -> Result<Carried<Found, N>, End> {
+        Ok(match self {
+            Naming::Find(name) => Carried::Now(Found::Key(named(&ctx.base::<Kernel32>().dll().objects, &name)), keep),
+            Naming::Show(making) => match making.carry(ctx, keep)? {
+                Carried::Now(address, keep) => Carried::Now(Found::Face(address), keep),
+                Carried::Later(reply) => Carried::Later(reply),
+            },
+        })
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Found, End> {
+        Err(state("名前で開く頼みは後から届かない"))
     }
 }
