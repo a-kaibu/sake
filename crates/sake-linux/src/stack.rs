@@ -5,6 +5,7 @@
 
 use std::ffi::CStr;
 
+use sake_linux_core::limits::StackLimit;
 use sake_mem::guest::len64;
 
 use crate::abi::Abi;
@@ -74,8 +75,6 @@ pub struct Stack {
 const TOP_GAP: usize = 8;
 /// 一つの文字列の長さの上限 (終わりの 0 を含む。MAX_ARG_STRLEN)。
 pub(crate) const STRING_LIMIT: usize = 32 * 4096;
-/// 文字列とその番地に使える合計 (スタックの上限 8 MiB の 4 分の 1)。
-const TOTAL_LIMIT: u64 = 2 * 1024 * 1024;
 /// 合計に数える、番地一つの大きさ (64 ビットのカーネルのポインタ)。
 const POINTER_COST: u64 = 8;
 /// 時刻の刻み (AT_CLKTCK)。
@@ -149,9 +148,9 @@ impl Room {
     /// # 契約
     /// - 拒む: 番地だけで上限に達すれば `None`
     /// - 後: 上限から、番地の分を引いたバイト数。引数は、無くても一つに数える @test(running_programs_match_linux)
-    pub(crate) fn new(arguments: usize, environment: usize) -> Option<Room> {
+    pub(crate) fn new(arguments: usize, environment: usize, stack: StackLimit) -> Option<Room> {
         let pointers = len64(arguments.max(1)).saturating_add(len64(environment)).saturating_mul(POINTER_COST);
-        TOTAL_LIMIT.checked_sub(pointers).filter(|left| *left > 0).map(Room)
+        stack.argument_bytes().checked_sub(pointers).filter(|left| *left > 0).map(Room)
     }
 
     /// 文字列 `text` を入れる。
@@ -178,10 +177,10 @@ impl Room {
     ///
     /// # 契約
     /// - 後: 名前と引数と環境が、一つずつの上限にも合計の上限にも収まれば真 @test(sake-linux stack::tests::too_long_arguments_are_refused)
-    pub(crate) fn holds(contents: Contents<'_>) -> bool {
+    pub(crate) fn holds(contents: Contents<'_>, stack: StackLimit) -> bool {
         let Contents { path, arguments, environment, .. } = contents;
         let mut texts = std::iter::once(&path).chain(environment).chain(arguments);
-        Room::new(arguments.len(), environment.len()).is_some_and(|mut room| texts.all(|text| room.take(text).is_some()))
+        Room::new(arguments.len(), environment.len(), stack).is_some_and(|mut room| texts.all(|text| room.take(text).is_some()))
     }
 }
 
