@@ -4,6 +4,7 @@ use crate::name::Name;
 use crate::path::{Move, Replace};
 use crate::store::Store;
 use crate::tree::{End, Last, NodeId, WRITE};
+use crate::volume::Mounted;
 use crate::{Answer, Case, Failure, Files, Path, Refusal};
 
 /// 最後の区切りの名前。名前でなければ `other` で断る。長すぎる名前の理由は、その名前を探すときまで取っておく (内側の答え)。
@@ -53,6 +54,9 @@ impl<S: Store> Files<S> {
         };
         let id = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
         self.tree.removable(found.parent, id, self.own.identity)?;
+        if self.tree.is_mount_point(found.parent, id)? {
+            return Err(Refusal::Busy.into());
+        }
         if self.tree.directory(id)?.is_empty() { Ok((found.parent, name)) } else { Err(Refusal::NotEmpty.into()) }
     }
 
@@ -60,6 +64,9 @@ impl<S: Store> Files<S> {
     pub(crate) fn moved_by_linux(&mut self, from: Path<'_>, to: Path<'_>, replace: Replace) -> Answer<Option<Move>> {
         let source = self.find(from, End::Parent)?;
         let target = self.find(to, End::Parent)?;
+        if Mounted::holding(self.tree.node(source.parent)?) != Mounted::holding(self.tree.node(target.parent)?) {
+            return Err(Refusal::CrossDevice.into());
+        }
         let old = plain(source.last, Refusal::Busy)?;
         let new = plain(target.last, match replace {
             Replace::Over => Refusal::Busy,
@@ -99,6 +106,14 @@ impl<S: Store> Files<S> {
                     (true, true) | (false, false) => {}
                 }
             }
+        }
+        if self.tree.is_mount_point(source.parent, id)? {
+            return Err(Refusal::Busy.into());
+        }
+        if let Some(over) = target.node
+            && self.tree.is_mount_point(target.parent, over)?
+        {
+            return Err(Refusal::Busy.into());
         }
         if directory && source.parent != target.parent {
             // (`..` が変わる)
