@@ -16,6 +16,24 @@ use crate::paint::cover::{Line, Strip};
 pub type Spot = (i32, i32);
 
 /// 上から下へ向けた辺。位置は 1/16 標本。
+/// 端の菱形の下の四分の一。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quadrant {
+    /// 左下。
+    LowerLeft,
+    /// 右下。
+    LowerRight,
+}
+
+/// 長さの無い線に接する両端で、端の点まで欠ける四分の一。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Cut {
+    /// 始めの端。
+    pub head: Option<Quadrant>,
+    /// 終わりの端。
+    pub tail: Option<Quadrant>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Edge {
     /// 上の端。
@@ -108,6 +126,15 @@ impl Shape {
     /// - 後: 横に長い線 (同じ長さも) は上下に、縦に長い線は左右に半画素ずつ太り、両端は菱形の角で尖る @test(sake::guests gdipdraw::the_default_host_matches_windows)
     #[must_use]
     pub fn swept(from: Spot, to: Spot, smoothing: u32) -> Shape {
+        Shape::swept_to(from, to, smoothing, Cut::default())
+    }
+
+    /// [`Shape::swept`] の、長さの無い線に接する端を `cut` で決めた形。
+    ///
+    /// # 契約
+    /// - 後: 端の下の四分の一の辺が [`Cut`] の指すものなら、その辺が端の点を通る @proptest(sake_gdiplus_rules::stroke::tests::a_cut_end_covers_no_more)
+    #[must_use]
+    pub fn swept_to(from: Spot, to: Spot, smoothing: u32, cut: Cut) -> Shape {
         const HALF: i32 = 8;
         let (across, down) = (to.0.wrapping_sub(from.0), to.1.wrapping_sub(from.1));
         let side = if across.unsigned_abs() < down.unsigned_abs() {
@@ -119,7 +146,30 @@ impl Shape {
         let moved = |spot: Spot, by: Spot| (spot.0.wrapping_add(by.0), spot.1.wrapping_add(by.1));
         let ahead = turned(side);
         let (back, other) = (turned(ahead), turned(turned(ahead)));
-        Shape::of(&[moved(from, back), moved(from, ahead), moved(from, side), moved(to, side), moved(to, other), moved(to, back)], smoothing)
+        // 長さの無い線に接する端は、下の四分の一の辺が端の点を通るように欠ける (実機のとおり、guest/gdippie.golden)
+        let lies = |quadrant: Option<Quadrant>, a: Spot, b: Spot| {
+            let edge = match quadrant {
+                Some(Quadrant::LowerLeft) => [(0, HALF), (HALF.wrapping_neg(), 0)],
+                Some(Quadrant::LowerRight) => [(HALF, 0), (0, HALF)],
+                None => return false,
+            };
+            [a, b] == edge
+        };
+        let mut corners = vec![moved(from, back)];
+        for (a, b) in [(back, ahead), (ahead, side)] {
+            if lies(cut.head, a, b) {
+                corners.push(from);
+            }
+            corners.push(moved(from, b));
+        }
+        corners.push(moved(to, side));
+        for (a, b) in [(side, other), (other, back)] {
+            if lies(cut.tail, a, b) {
+                corners.push(to);
+            }
+            corners.push(moved(to, b));
+        }
+        Shape::of(&corners, smoothing)
     }
 
     /// 一画素の標本の数。

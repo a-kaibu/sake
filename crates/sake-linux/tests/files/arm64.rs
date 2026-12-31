@@ -3,7 +3,7 @@
 use sake_linux::abi::Abi;
 
 /// 二つの 32 ビットの半分で書かれた 64 ビットの数。
-fn joined(low: &str, high: &str) -> i64 {
+pub(super) fn joined(low: &str, high: &str) -> i64 {
     let half = |text: &str| text.parse::<i64>().unwrap();
     half(high) << 32 | half(low) & 0xFFFF_FFFF
 }
@@ -14,7 +14,7 @@ fn flags(text: &str) -> u32 {
 }
 
 /// 32 ビットの語の並びを渡す引数 `<…` を、符号を広げた 64 ビットの語の並びにする。番地そのもの (`0` や `16`) は変えない。
-fn widened(argument: &str) -> String {
+pub(super) fn widened(argument: &str) -> String {
     let Some(words) = argument.strip_prefix('<') else { return argument.to_owned() };
     let wide = words.as_bytes().chunks(8).map(|word| {
         let word = std::str::from_utf8(word).unwrap();
@@ -26,14 +26,14 @@ fn widened(argument: &str) -> String {
 }
 
 /// シグナルの扱い `<処理関数・旗・戻り先・シグナルの集まり` の始めの三つの欄を 64 ビットにする。
-fn action(argument: &str) -> String {
+pub(super) fn action(argument: &str) -> String {
     let Some(words) = argument.strip_prefix('<') else { return argument.to_owned() };
     let (fields, set) = words.split_at(24);
     format!("{}{set}", widened(&format!("<{fields}")))
 }
 
 /// 書かせる所 `>8` (32 ビットの時刻) を、64 ビットの時刻の大きさにする。
-fn rest(argument: &str) -> &str {
+pub(super) fn rest(argument: &str) -> &str {
     if argument == ">8" { ">16" } else { argument }
 }
 
@@ -118,5 +118,10 @@ fn line(line: &str) -> Option<String> {
 
 /// i386 の行 `lines` の、Arm64 の行。
 pub(super) fn lines(lines: &str) -> String {
-    lines.lines().filter_map(line).flat_map(|line| [line, "\n".to_owned()]).collect()
+    translated(lines, line)
+}
+
+/// i386 の行 `lines` を、一行ずつ `each` で別の CPU の行にする。
+pub(super) fn translated(lines: &str, each: fn(&str) -> Option<String>) -> String {
+    lines.lines().filter_map(each).flat_map(|line| [line, "\n".to_owned()]).collect()
 }

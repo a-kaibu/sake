@@ -1,10 +1,12 @@
 //! プログラムの入れ替え (execve・execveat) の照合。入れ替わった guest/linux/calls.c が、渡されたものと残っているものを書く。
 
+use std::fmt::Write as _;
+
 use proptest::prelude::*;
 
 use sake_linux::abi::Abi;
 
-use crate::bench::{Bench, HERE};
+use crate::bench::{Bench, HERE, spoken};
 use crate::calls::scenes_agree;
 use crate::scenes::{operation, words};
 
@@ -110,13 +112,21 @@ fn scripts_run_as_on_linux() {
 #[test]
 fn broken_programs_match_linux() {
     // 始めの 64 バイトまでの一か所ずつを替える: 種類、CPU、版、表の位置、表の一つの長さと数。
-    let mut places = vec![(0, "00"), (4, "00"), (16, "0100"), (16, "0400")];
-    places.extend(match HERE {
-        Abi::I386 => [(18, "2800"), (18, "b700"), (28, "00000100"), (28, "ffffff7f"), (42, "2100"), (42, "0000"), (44, "0000"), (44, "ffff"), (44, "0108")],
-        Abi::Arm64 => [(18, "0300"), (18, "3e00"), (32, "00000100"), (32, "ffffff7f"), (54, "3900"), (54, "0000"), (56, "0000"), (56, "ffff"), (56, "0104")],
-    });
-    let lines: Vec<String> = places.iter().map(|(at, bytes)| format!("{COPY}\n5 'a 1 0\n19 3 {at} 0\n4 3 <{bytes} {}\n6 3\n11 'a {{x 0\n", bytes.len() / 2)).collect();
-    agree(&lines);
+    let bench = Bench::new().unwrap();
+    for abi in HERE {
+        let mut places = vec![(0, "00"), (4, "00"), (16, "0100"), (16, "0400")];
+        places.extend(match abi {
+            Abi::I386 => [(18, "2800"), (18, "b700"), (28, "00000100"), (28, "ffffff7f"), (42, "2100"), (42, "0000"), (44, "0000"), (44, "ffff"), (44, "0108")],
+            Abi::Arm64 => [(18, "0300"), (18, "3e00"), (32, "00000100"), (32, "ffffff7f"), (54, "3900"), (54, "0000"), (56, "0000"), (56, "ffff"), (56, "0104")],
+            Abi::X64 => [(18, "0300"), (18, "b700"), (32, "00000100"), (32, "ffffff7f"), (54, "3900"), (54, "0000"), (56, "0000"), (56, "ffff"), (56, "0104")],
+        });
+        let mut lines = String::new();
+        for (at, bytes) in places {
+            write!(lines, "{COPY}\n5 'a 1 0\n19 3 {at} 0\n4 3 <{bytes} {}\n6 3\n11 'a {{x 0\n", bytes.len() / 2).unwrap();
+        }
+        let wrong = bench.wrong_as(*abi, &spoken(*abi, &format!("{FIRST}{lines}"))).unwrap();
+        assert!(wrong.is_empty(), "{} 件:\n{}", wrong.len(), wrong[..wrong.len().min(6)].join("\n\n"));
+    }
 }
 
 /// 乱数の、名前の付け替えと書き込みと権限の間の入れ替え。

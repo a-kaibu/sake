@@ -37,9 +37,9 @@ fn edges(state: &mut Sheets<'_>, address: u32) -> Result<layout::Edges, sake_win
 /// ページの大きさ `template` のシートの置き場。
 ///
 /// # 契約
-/// - 後: 適用のボタンを出し、ヘルプを出さない置き場 @test(sake::guests sheetpage::the_default_host_matches_windows)
+/// - 後: 適用とヘルプのボタンをシートの指定で出す置き場 @test(sake::guests sheetpage::the_default_host_matches_windows)
 pub(super) fn plan(frame: Frame) -> layout::Sheet {
-    layout::sheet(frame.template, layout::Shown { apply: frame.sheet.apply, help: false })
+    layout::sheet(frame.template, layout::Shown { apply: frame.sheet.apply, help: frame.sheet.help })
 }
 
 /// 置き直す `step` 番目。

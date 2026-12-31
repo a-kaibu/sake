@@ -124,12 +124,12 @@ fn sibling(siblings: &[Hwnd], hwnd: Hwnd, cmd: u32) -> Result<Option<Hwnd>, NotS
 /// 他の指定、開く一覧と IME のウィンドウは扱わない。
 ///
 /// # 契約
-/// - 後: 最上位のウィンドウの兄弟はこのプログラムの最上位のウィンドウの重なりの順の最初・最後・次・前 (guest/zorder.golden)。子の兄弟は親の子の並びの最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は持ち主 (子と持ち主の無いウィンドウは NULL)。無ければ NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(get_window_walks_the_tree) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
+/// - 後: 最上位のウィンドウの兄弟はこのプログラムの最上位のウィンドウの重なりの順の最初・最後・次・前 (guest/zorder.golden)。子の兄弟は親の子の並びの最初・最後・次・前、GW_CHILD は最初の子、GW_OWNER は持ち主 (持ち主の無いウィンドウは NULL。子は SetParent で子になる前の持ち主)。無ければ NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(get_window_walks_the_tree) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
 pub fn get_window(view: View<'_>, (hwnd, cmd): (Hwnd, Number)) -> Result<Answer, Halt> {
     let Some(window) = view.windows.get(&hwnd) else { return missing(&view.strays, hwnd, 0) };
     let found = match (cmd.0, window.family) {
         (GW_CHILD, _) => window.children.first().copied(),
-        (GW_OWNER, family) => owner(family),
+        (GW_OWNER, family) => owner(family).or(window.kept_owner),
         (GW_HWNDFIRST | GW_HWNDLAST | GW_HWNDNEXT | GW_HWNDPREV, Family::Child { parent, .. }) => {
             let parent = view.windows.get(&parent).ok_or(broken("子の親が無い"))?;
             sibling(&parent.children, hwnd, cmd.0).map_err(|NotSibling| broken("親の子の並びに子が無い"))?

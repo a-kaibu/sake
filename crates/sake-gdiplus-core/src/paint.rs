@@ -4,6 +4,7 @@ pub mod calls;
 pub mod curves;
 pub mod filled;
 pub mod outlines;
+pub mod pies;
 pub mod ellipse;
 mod canvas;
 mod cover;

@@ -4,8 +4,8 @@ use sake_winapi::error::WinError;
 use sake_save::Save;
 use sake_winapi::step::Step;
 
-use super::messages::{DLGC_DEFPUSHBUTTON, DLGC_UNDEFPUSHBUTTON, DM_SETDEFID, IDOK, PSN_QUERYINITIALFOCUS, PSN_SETACTIVE, SW_SHOW, WM_GETDLGCODE, WM_NOTIFY};
-use super::{After, Export, Frame, Next, Procedure, Request, Returns, Sheets, Target, Told, allocate, apply, bytes_of, call, call_after, done, mismatched, refused, switching, value};
+use super::messages::{DLGC_DEFPUSHBUTTON, DLGC_UNDEFPUSHBUTTON, DM_SETDEFID, IDHELP, IDOK, PSN_QUERYINITIALFOCUS, PSP_HASHELP, PSN_SETACTIVE, SW_SHOW, WM_GETDLGCODE, WM_NOTIFY};
+use super::{After, Export, Frame, Next, Procedure, Request, Returns, Sheets, Target, Told, allocate, apply, bytes_of, call, call_after, done, mismatched, refused, switching, value, open_of, page_fields};
 use crate::cases::Comctl32Case;
 
 /// 呼んだ関数の戻りを待つ段。
@@ -37,6 +37,10 @@ pub enum Stage {
     Numbered { frame: Frame },
     /// ページへの DM_SETDEFID が戻った。
     Defaulted,
+    /// ヘルプのボタンの GetDlgItem が戻った。
+    Helping { frame: Frame },
+    /// ヘルプのボタンの EnableWindow が戻った。
+    Helped { frame: Frame },
     /// 今のページへ WM_ACTIVATE を送った。
     Forwarded,
 }
@@ -71,14 +75,31 @@ fn settled(after: After) -> Next {
 /// # 契約
 /// - 拒む: 測っていない形
 /// - 後: 次の呼び出し @test(sake::guests sheetpage::the_default_host_matches_windows)
-pub(super) fn resumed(_: &mut Sheets<'_>, stage: Stage, reply: Told) -> Procedure {
+pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Procedure {
     match (stage, reply) {
         // 隠れたボタンへの SetFocus は ERROR_INVALID_HANDLE を残すが、PSN_SETACTIVE の時の最後のエラーは 0 (guest/sheetpage.golden)。
         (Stage::Clearing { frame }, Told::Done) => Ok(Step::Ask(Request::SetError(WinError::SUCCESS), Stage::Cleared { frame }.into())),
         (Stage::Cleared { frame }, Told::Done) => allocate(Vec::new(), bytes_of(&[frame.hwnd, 0, PSN_SETACTIVE, 0]), Stage::Headed { frame }),
         (Stage::Clearing { .. } | Stage::Cleared { .. }, Told::Value(_)) => Err(mismatched()),
+        // ヘルプのボタンは、今のページに PSP_HASHELP があるときだけ使える (guest/sheethelp.golden)。
+        (Stage::Helping { frame }, reply) => {
+            let button = value(reply)?;
+            let enabled = u32::from(helps(state, frame)?);
+            call(Export::Enable, vec![button, enabled], Stage::Helped { frame })
+        }
         (stage, reply) => answered(stage, value(reply)?),
     }
+}
+
+/// 今のページに PSP_HASHELP があるか。
+///
+/// # 契約
+/// - 拒む: 開いていないシートと、無いページ
+/// - 後: ページの旗の PSP_HASHELP @test(sake::guests sheethelp::the_default_host_matches_windows)
+fn helps(state: &mut Sheets<'_>, frame: Frame) -> Result<bool, sake_winapi::step::Halt> {
+    let copy = open_of(state.sheets, frame.hwnd)?.pages.iter().find(|page| page.window == frame.page).map(|page| page.copy).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
+    let [_, flags, ..] = page_fields(&mut state.guest, copy)?;
+    Ok(flags & PSP_HASHELP != 0)
 }
 
 /// 値を返す呼び出しの後の段。
@@ -89,7 +110,7 @@ pub(super) fn resumed(_: &mut Sheets<'_>, stage: Stage, reply: Told) -> Procedur
 fn answered(stage: Stage, result: u32) -> Procedure {
     let unmeasured = || refused(Comctl32Case::SheetNotify);
     match stage {
-        Stage::Clearing { .. } | Stage::Cleared { .. } => Err(mismatched()),
+        Stage::Clearing { .. } | Stage::Cleared { .. } | Stage::Helping { .. } => Err(mismatched()),
         Stage::Headed { frame } => call(Export::Send, vec![frame.page, WM_NOTIFY, 0, result], Stage::Selected { frame, header: result }),
         Stage::Selected { frame, header } => {
             // ページが他の番号を答えれば別のページへ移る (測っていない)。
@@ -97,8 +118,12 @@ fn answered(stage: Stage, result: u32) -> Procedure {
                 return Err(unmeasured());
             }
             let free = vec![(header, "PSN_SETACTIVE の NMHDR")];
+            if frame.sheet.help {
+                return call_after(free, Target::Export(Export::Item), vec![frame.hwnd, IDHELP], Stage::Helping { frame }.into());
+            }
             call_after(free, Target::Export(Export::Show), vec![frame.page, SW_SHOW], Stage::Shown { frame }.into())
         }
+        Stage::Helped { frame } => call(Export::Show, vec![frame.page, SW_SHOW], Stage::Shown { frame }),
         Stage::Shown { frame } => match frame.after {
             After::Switching { closing } => call(Export::Show, vec![closing.page, 0], switching::Stage::Covered { frame }),
             After::Opening | After::Applying { .. } => choose(frame),

@@ -1,6 +1,7 @@
 //! 塊の並びと値の読み方の試験。Windows の記録は guest/wickinds.golden。
 
 mod queries;
+mod xmp;
 
 use sake_ordered::BTreeSet;
 use std::fmt::Write;
@@ -38,6 +39,7 @@ fn items(block: &Block, depth: usize, out: &mut Vec<String>) {
             Name::Text(key) => format!("{{str={}}}", shown(key.iter().copied().map(u16::from))),
             Name::Number(at) => format!("{{ushort={at}}}"),
             Name::Nothing => "{}".to_owned(),
+            Name::Property(_) | Name::Index(_) => String::from_utf8(item.name.spelled().split_off(1)).unwrap(),
         };
         if name.contains("}b") {
             // 閉じ括弧の入った名前は、並べたとおりに尋ねても読めない。
@@ -153,7 +155,7 @@ fn kinds_have_their_own_names() {
 
 #[test]
 fn kinds_have_the_guids_of_windows() {
-    let golden = concat!(include_str!("../../../../../guest/wickinds.golden"), include_str!("../../../../../guest/wicexif.golden"), include_str!("../../../../../guest/wicexthumb.golden"), include_str!("../../../../../guest/wicexnest.golden"));
+    let golden = concat!(include_str!("../../../../../guest/wickinds.golden"), include_str!("../../../../../guest/wicexif.golden"), include_str!("../../../../../guest/wicexthumb.golden"), include_str!("../../../../../guest/wicexnest.golden"), include_str!("../../../../../guest/wicxmpfile.golden"));
     let mut seen = Vec::new();
     for line in golden.lines() {
         let Some((guid, place)) = line.trim().strip_prefix("container=0x00000000 ").and_then(|rest| rest.split_once(' ')) else { continue };
@@ -164,6 +166,11 @@ fn kinds_have_the_guids_of_windows() {
             "{ushort=34853}" => "gps",
             "{ushort=1}" => "thumb",
             "{ushort=40965}" => "interop",
+            // XMP の中の塊は、場所では値の名前で書かれる。
+            "dc:title" => "xmpalt",
+            "dc:creator" => "xmpseq",
+            "dc:subject" => "xmpbag",
+            "xmp:q" => "xmpstruct",
             name => name,
         };
         if let Some(kind) = Kind::ALL.into_iter().find(|kind| kind.name() == name) {

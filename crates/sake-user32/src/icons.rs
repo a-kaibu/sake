@@ -7,107 +7,39 @@
 //! ERROR_RESOURCE_DATA_NOT_FOUND。
 
 use sake_num::{Absent, OrAbsent};
-use sake::guest::Va;
-use sake::win::args::Hinstance;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
+use sake::win::step::Guest;
 use crate::User;
-use super::Encoding;
 use super::cursor::{ARROW, Hcursor};
 use sake_user32_core::cursors::icons::{self, Iconing, SharedHandles};
 pub(super) use sake_user32_core::cursors::icons::{Copied, Standing};
-use sake::end::End;
-use sake::win::api::{Api, unsupported};
+use sake_user32_core::iconload::{self, Icons, Kind, Load, Loaded, Loading, Pointers, Tables};
+use sake::win::api::Api;
 use sake::win::error::WinError;
-use sake::win::Reply;
 
 /// アイコンの関数。
 pub static APIS: [Api; 7] = [
-    row!(User32, "LoadIconA", load_icon_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadIconW", portable load_icon_w, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadCursorA", load_cursor_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadCursorW", portable load_cursor_w, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadIconA", narrow step(loading) Load<Icons<false>>, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadIconW", step(loading) Load<Icons<true>>, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadCursorA", narrow step(loading) Load<Pointers<false>>, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadCursorW", step(loading) Load<Pointers<true>>, crate::frame::FirstUse::BOTH),
     row!(User32, "CreateIcon", pure(crate::cursor::creating) icons::create_icon, crate::frame::FirstUse::CALLED),
     row!(User32, "DestroyIcon", pure(iconing) icons::destroy_icon, crate::frame::FirstUse::CALLED),
     row!(User32, "CopyIcon", pure(iconing) icons::copy_icon, crate::frame::FirstUse::CALLED),
 ];
 
-/// LoadIconA・LoadCursorA(NULL, 番号) の測った結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Loaded {
-    /// 番号ごとに別の共有のハンドル (最後のエラーは変えない)。
-    Shared,
-    /// NULL (最後のエラーは変えない)。
-    Null,
-    /// NULL とその最後のエラー。
-    Missing(WinError),
-}
-
 include!(concat!(env!("OUT_DIR"), "/icons_table.rs"));
 
-/// 最初の共有のハンドル (奇数で、[`ARROW`] の後、作ったカーソルの前)。
-const FIRST_SHARED: u32 = 0x0001_0005;
-
-/// アイコンかカーソルか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
-    /// LoadIconA・LoadIconW。
-    Icon,
-    /// LoadCursorA・LoadCursorW。
-    Cursor,
-}
-
-impl Kind {
-    /// 関数の名前。
-    ///
-    /// # 契約
-    /// - 後: 種類と文字種の関数の名前 @test(sake::translated guest::icons::the_translated_run_matches_windows) @test(sake::guests loadiconw::the_default_host_matches_windows)
-    const fn api(self, encoding: Encoding) -> &'static str {
-        match self {
-            Kind::Icon => encoding.pick("LoadIconA", "LoadIconW"),
-            Kind::Cursor => encoding.pick("LoadCursorA", "LoadCursorW"),
-        }
-    }
-}
-
-/// 共有のハンドルの並び (アイコンの表の在る番号、続いてカーソルの表の在る番号)。
-///
-/// # 契約
-/// - 後: (種類、番号) の並び @test(sake::translated guest::icons::the_translated_run_matches_windows)
-fn shared_handles() -> Vec<(Kind, u32)> {
-    let mut entries = Vec::new();
-    for (kind, table) in [(Kind::Icon, LOADED_ICONS.as_slice()), (Kind::Cursor, LOADED_CURSORS.as_slice())] {
-        for (id, loaded) in table {
-            if *loaded == Loaded::Shared {
-                entries.push((kind, *id));
-            }
-        }
-    }
-    entries
-}
-
-/// 共有のハンドル。
-///
-/// # 契約
-/// - 拒む: 共有のハンドルの無い番号なら `None`
-/// - 後: 並びの位置から決まる奇数のハンドル @test(sake::translated guest::icons::the_translated_run_matches_windows)
-fn handle_of(kind: Kind, id: u32) -> Option<Hcursor> {
-    let mut handle = FIRST_SHARED;
-    for entry in shared_handles() {
-        if entry == (kind, id) {
-            return Some(Hcursor(handle));
-        }
-        handle = handle.saturating_add(2);
-    }
-    None
-}
+/// システムの番号ごとの結果の表。
+const TABLES: Tables = Tables { icons: &LOADED_ICONS, cursors: &LOADED_CURSORS };
 
 /// システムのカーソル LoadCursorA(NULL, `id`) の共有のハンドル (無い番号なら 0)。
 ///
 /// # 契約
 /// - 後: LoadCursorA(NULL, `id`) の返すハンドル @test(sake::guests setcurdef::the_default_host_matches_windows)
 pub(super) fn system_cursor(id: u32) -> u32 {
-    handle_of(Kind::Cursor, id).map(|handle| handle.0).absent(Absent::NotFound, 0)
+    TABLES.handle_of(Kind::Cursor, id).map(|handle| handle.0).absent(Absent::NotFound, 0)
 }
 
 /// LoadIconA(NULL, ..) と LoadCursorA(NULL, ..) の返す共有のハンドルの並び。
@@ -115,7 +47,7 @@ pub(super) fn system_cursor(id: u32) -> u32 {
 /// # 契約
 /// - 後: アイコンの並びの後にカーソルの並び @test(sake::translated guest::icons::the_translated_run_matches_windows)
 pub(super) fn shared_icons_and_cursors() -> SharedHandles {
-    SharedHandles::after(Hcursor(FIRST_SHARED), shared_handles().into_iter().map(|(kind, _)| kind == Kind::Cursor))
+    TABLES.shared()
 }
 
 /// アプリケーションの絵 (LoadIconA(NULL, IDI_APPLICATION)) の共有のハンドル。
@@ -124,76 +56,7 @@ pub(super) fn shared_icons_and_cursors() -> SharedHandles {
 /// - 後: 0 でない共有のハンドル @test(sake::guests dxsound::the_default_host_matches_windows)
 #[must_use]
 pub fn application_icon() -> u32 {
-    handle_of(Kind::Icon, 32512).map(|handle| handle.0).absent(Absent::NotFound, 0)
-}
-
-/// LoadIconA・LoadIconW・LoadCursorA・LoadCursorW。A 版と W 版は名前の読み方だけが違う (Windows 実機 guest/loadiconw.golden)。
-///
-/// # 契約
-/// - 拒む: 番号でない名前、測っていない番号、モジュールでないハンドル、[`super::rescursor::load`]・[`super::rescursor::load_icon`] の拒むものなら `End`
-/// - 後: モジュールが NULL なら測った表の結果 (共有のハンドル、NULL、NULL と最後のエラー)。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは資源のカーソル (guest/rescursor.golden) @test(sake::translated guest::icons::the_translated_run_matches_windows) @test(sake::translated guest::rescursor::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Kind, u32, u32) -> Result<Reply, End>)]
-fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
-    let api = kind.api(encoding);
-    if module != 0 {
-        let resources = ctx.core().resources_of(module).or(Err(unsupported(api, User32Case::NotImageHandle)))?;
-        return match (resources.is_some(), kind) {
-            (false, Kind::Icon | Kind::Cursor) => ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0),
-            (true, Kind::Cursor) => super::rescursor::load(ctx, encoding, api, module, name),
-            (true, Kind::Icon) => super::rescursor::load_icon(ctx, encoding, api, (Hinstance(module), Va::new(name)), super::cursor::IconSize::Default),
-        };
-    }
-    if name > u32::from(u16::MAX) {
-        return Err(unsupported(api, User32Case::NameNotNumber));
-    }
-    let table: &[(u32, Loaded)] = match kind {
-        Kind::Icon => &LOADED_ICONS,
-        Kind::Cursor => &LOADED_CURSORS,
-    };
-    let mut found = None;
-    for (id, loaded) in table {
-        if *id == name {
-            found = Some(*loaded);
-        }
-    }
-    match found {
-        None => Err(unsupported(api, User32Case::UnmeasuredIndex)),
-        Some(Loaded::Null) => Ok(Reply::Return(0)),
-        Some(Loaded::Missing(error)) => ctx.fail(error, 0),
-        Some(Loaded::Shared) => Ok(Reply::Return(handle_of(kind, name).map(|handle| handle.0).absent(Absent::NotFound, 0))),
-    }
-}
-
-/// # 契約
-/// - 拒む: `load` が拒むものなら `End`
-/// - 後: `load` のアイコン @test(sake::translated guest::icons::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
-    load(ctx, Encoding::Ansi, Kind::Icon, module.0, name.get())
-}
-
-/// # 契約
-/// - 拒む: `load` が拒むものなら `End`
-/// - 後: `load` のアイコン @test(sake::guests loadiconw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn load_icon_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
-    load(ctx, Encoding::Wide, Kind::Icon, module.0, name.get())
-}
-
-/// # 契約
-/// - 拒む: `load` が拒むものなら `End`
-/// - 後: `load` のカーソル @test(sake::translated guest::icons::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
-    load(ctx, Encoding::Ansi, Kind::Cursor, module.0, name.get())
-}
-
-/// # 契約
-/// - 拒む: `load` が拒むものなら `End`
-/// - 後: `load` のカーソル @test(sake::guests loadiconw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn load_cursor_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (Hinstance, Va)) -> Result<Reply, End> {
-    load(ctx, Encoding::Wide, Kind::Cursor, module.0, name.get())
+    TABLES.handle_of(Kind::Icon, 32512).map(|handle| handle.0).absent(Absent::NotFound, 0)
 }
 
 /// ハンドル `handle` の種類。
@@ -229,4 +92,11 @@ fn iconing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Iconing<'a> {
 }
 
 /// 始めの今のカーソルは共有のハンドルと重ならない。
-const _: () = assert!(ARROW.0 < FIRST_SHARED);
+const _: () = assert!(ARROW.0 < iconload::FIRST_SHARED);
+
+/// LoadIcon・LoadCursor・LoadImage の借りる状態。
+pub(super) fn loading<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Loading<'a> {
+    let process = ctx.process();
+    let (user, _, _, env) = ctx.layers();
+    Loading { cursors: &mut user.cursors, tables: TABLES, guest: Guest::new(env, process) }
+}

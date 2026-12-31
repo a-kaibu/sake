@@ -6,7 +6,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::{TopWindows, Tree, get_ancestor, get_top_window, is_child, parent_answer, parent_word};
 use crate::stray::{ComboLists, ImeNumbers, Strays};
-use crate::restyle::WS_POPUP;
+use crate::restyle::{WS_CHILD, WS_POPUP};
 use crate::testing::windows_in;
 use crate::window::{DESKTOP, Family};
 use crate::windows::Windows;
@@ -78,7 +78,8 @@ proptest! {
         prop_assert_eq!((parent_word(child), parent_answer(child, style)), (up, up));
         prop_assert_eq!((parent_word(Family::Top), parent_answer(Family::Top, style)), (0, 0));
         prop_assert_eq!(parent_word(owned), up);
-        prop_assert_eq!(parent_answer(owned, style), if style & WS_POPUP == 0 { 0 } else { up });
+        let expected = if style & WS_CHILD != 0 { DESKTOP } else if style & WS_POPUP != 0 { up } else { 0 };
+        prop_assert_eq!(parent_answer(owned, style), expected);
     }
 
     /// GA_PARENT は親かデスクトップ、GA_ROOT と GA_ROOTOWNER (持ち主が無いとき) は先祖の一番上。

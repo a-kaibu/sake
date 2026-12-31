@@ -8,13 +8,13 @@ use crate::shown::{pipe_number, Shown, SocketKind, SocketRow};
 use crate::tree::NodeId;
 
 use super::{Opened, READABLE_NOW, Table, Target};
-use super::kinds::{ANY_NAMES, Bound, Claim, Socket};
+use super::kinds::{ANY_NAMES, Bound, Claim, Credentials, Socket};
 use super::status::{Access, Status};
 
 impl Table {
     /// つながった流れか伝文のソケットの組を、空いている二つの記述子に開く。
-    #[flux_rs::spec(fn(&mut Self, SocketKind, Status, bool) -> Result<(i32, i32), Failure>)]
-    pub(crate) fn socket_pair(&mut self, kind: SocketKind, status: Status, close_on_exec: bool) -> Answer<(i32, i32)> {
+    #[flux_rs::spec(fn(&mut Self, SocketKind, Status, bool, Credentials) -> Result<(i32, i32), Failure>)]
+    pub(crate) fn socket_pair(&mut self, kind: SocketKind, status: Status, close_on_exec: bool, maker: Credentials) -> Answer<(i32, i32)> {
         let (first, second) = self.free_pair()?;
         self.socket(kind, status, close_on_exec)?;
         self.socket(kind, status, close_on_exec)?;
@@ -26,6 +26,10 @@ impl Table {
             self.mail.connect(Peering { from: other, to: one })?;
         } else {
             self.pairs.join(Ends { first: one, second: other }, Shut::default());
+        }
+        // (どちらの端の相手も、組を作ったプロセス)
+        for end in [one, other] {
+            self.socket_mut(end)?.peer = Some(maker);
         }
         Ok((first, second))
     }
@@ -111,13 +115,16 @@ impl Table {
     }
 
     /// `client` を、待ち受ける `server` の列につなぐ。列が一杯なら `false`。
-    pub(crate) fn queue(&mut self, client: u64, server: u64) -> Answer<bool> {
-        let kind = self.socket_state(server)?.kind;
+    pub(crate) fn queue(&mut self, client: u64, server: u64, caller: Credentials) -> Answer<bool> {
+        let listener = self.socket_state(server)?;
+        let kind = listener.kind;
         if self.listeners.full(server)? {
             return Ok(false);
         }
         let end = self.fresh()?;
-        self.sockets.insert(end, Socket::new(kind));
+        // (受け付ける側の相手はつないだプロセス、つないだ側の相手は待ち受けたプロセス)
+        self.sockets.insert(end, Socket { peer: Some(caller), ..Socket::new(kind) });
+        self.socket_mut(client)?.peer = listener.peer;
         let path = self.bound.get(&server).ok_or(Failure::Broken("待ち受けに名前が無い"))?.path.clone();
         self.bound.insert(end, Bound { path, claim: Claim::Inherited });
         let shut = self.socket_state(client)?.shut;

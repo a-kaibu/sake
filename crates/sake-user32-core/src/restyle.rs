@@ -55,6 +55,19 @@ pub enum StyleRewrite {
     Bits,
     /// WS_VISIBLE が外れて隠れる。活性化も Z 順の知らせも送らず、活性とフォーカスは残る (Windows 実機 guest/restyle.golden)。
     Hide,
+    /// 様式のビットを替えた後に、隠れた親の中の子を見せる。
+    Show,
+}
+
+/// 書き換えるウィンドウの家族の位置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tie {
+    /// 持ち主のある最上位のウィンドウ。
+    Owned,
+    /// 隠れた親の中の子。
+    UnseenChild,
+    /// 他。
+    Other,
 }
 
 /// 様式の書き換えの前と後。
@@ -75,6 +88,8 @@ pub struct Standing {
     pub menu: bool,
     /// 子があるか。
     pub children: bool,
+    /// 家族の位置。
+    pub tie: Tie,
 }
 
 /// GWL_STYLE の書き換えで起きること。
@@ -84,16 +99,22 @@ pub struct Standing {
 /// 見える、題名の欄がありメニューも子も無い ([`Standing::children`] が偽)、親の無いウィンドウの WS_VISIBLE だけを外した様式 (guest/restyle.golden) は隠す。
 /// 隠れた、題名の欄とメニューのあるポップアップから枠 (題名の欄の枠と最大化のボタン) を全て除いた様式 (体験版 4025。
 /// guest/fullpop.golden の style) もビットだけ。
+/// 隠れた、持ち主のある、メニューの無い、題名の欄のあるポップアップを WS_CHILD だけの様式にするのもビットだけ、隠れた親の中の隠れた子に
+/// WS_VISIBLE を足すのは見せる (guest/restylechild.golden)。
 ///
 /// # 契約
 /// - 拒む: 他の変化は `None` @test(only_measured_rewrites_are_taken) @kani(user_style_rewrite)
-/// - 後: 同じ様式と WS_POPUP の変化と枠を全て除く変化は `Bits`、WS_VISIBLE を外す変化は `Hide` @kani(user_style_rewrite)
+/// - 後: 同じ様式と WS_POPUP の変化と枠を全て除く変化とポップアップを子の様式にする変化は `Bits`、WS_VISIBLE を外す変化は `Hide`、隠れた親の中の子に WS_VISIBLE を足す変化は `Show` @test(sake::guests restylechild::the_default_host_matches_windows) @kani(user_style_rewrite)
 #[must_use]
-pub const fn style_rewrite(Change { old, new }: Change, Standing { visible, menu, children }: Standing) -> Option<StyleRewrite> {
+pub const fn style_rewrite(Change { old, new }: Change, Standing { visible, menu, children, tie }: Standing) -> Option<StyleRewrite> {
     let captioned = old & WS_CAPTION == WS_CAPTION && old & WS_CHILD == 0;
     let bared = !visible && old & WS_POPUP != 0 && old & !new == POPUP_FRAME && new & !old == 0;
-    if old == new || (captioned && menu && (bared || (visible && old ^ new == WS_POPUP))) {
+    let adopted = !visible && !menu && captioned && matches!(tie, Tie::Owned) && old & WS_POPUP != 0 && new == WS_CHILD | WS_CLIPSIBLINGS;
+    let shown = !visible && !menu && matches!(tie, Tie::UnseenChild) && old == WS_CHILD | WS_CLIPSIBLINGS && new == WS_CHILD | WS_VISIBLE;
+    if old == new || adopted || (captioned && menu && (bared || (visible && old ^ new == WS_POPUP))) {
         Some(StyleRewrite::Bits)
+    } else if shown {
+        Some(StyleRewrite::Show)
     } else if old ^ new == WS_VISIBLE && visible && captioned && !menu && !children {
         Some(StyleRewrite::Hide)
     } else {
