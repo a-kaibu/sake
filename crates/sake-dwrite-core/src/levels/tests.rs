@@ -54,4 +54,9 @@ proptest! {
     fn ascii_digits_are_digits_for_every_role(digit in 0x30_u32..=0x39) {
         prop_assert!(matches!(side_of(digit, Role::Space), Some(Side::Digit)));
     }
+
+    #[test]
+    fn a_level_follows_the_direction(turned in any::<Option<bool>>()) {
+        prop_assert_eq!(crate::levels::level_of(turned), turned.map_or(0, |turned| 2 - u32::from(turned)));
+    }
 }
