@@ -46,8 +46,8 @@ fn compare_regions<M: Arch>(head: &super::super::head::Head, blocks: &[Block<M>]
     let old_need = |block: &Block<M>, full| original_probe(block, full).map_or(1, u32::from);
     let mut made = false;
     for path in [super::super::MemoryPath::Guarded, super::super::MemoryPath::ImportOnly] {
-        let old = module_with_need(head, blocks, &ways, continuation, path, old_need);
-        let new = module(head, blocks, &ways, continuation, path);
+        let old = module_with_need(head, blocks, &ways, continuation, &[], path, old_need);
+        let new = module(head, blocks, &ways, continuation, &[], path);
         assert!(old == new, "{path:?}: flags demand changed the emitted module");
         made |= new.is_some();
         if let Some(bytes) = new {
