@@ -157,8 +157,14 @@ impl Walk {
     fn pick(&mut self, table: &Table) -> Result<Picked, Halt> {
         Ok(match &mut self.rest {
             Rest::Asking(_) => Picked::Screen,
-            Rest::Creatable(creatable) => creatable.next()?.map_or(Picked::End, Picked::Described),
-            Rest::Made(rest) => next_live(rest, table).map_or(Picked::End, Picked::Surface),
+            Rest::Creatable(creatable) => match creatable.next()? {
+                Some(desc) => Picked::Described(desc),
+                None => Picked::End,
+            },
+            Rest::Made(rest) => match next_live(rest, table) {
+                Some(core) => Picked::Surface(core),
+                None => Picked::End,
+            },
         })
     }
 
