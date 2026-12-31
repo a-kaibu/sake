@@ -1474,6 +1474,296 @@ ps_p_dsx
  begin=0x00000000
   report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
  end=0x80004005
+ps_vface_cmp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vface_cmp_neg
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vface_cmp_second
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000002b4 context=0x00000001 vFace register can only be used as one of the sources to if_(cond), break_(cond), setp_(cond), or the condition in a cmp.
+ end=0x80004005
+ps_vface_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vface_breakc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vface_setp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vface_add
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000002b4 context=0x00000001 vFace register can only be used as one of the sources to if_(cond), break_(cond), setp_(cond), or the condition in a cmp.
+ end=0x80004005
+ps_vface_dcl_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000003da context=0x00000001 vFace being read, but not declared. vFace must be declared if it is used:  dcl vFace
+ end=0x80004005
+ps_dcl_position1
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_color2
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vpos_in_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texldd_temps
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texldd_inputs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_depth_texld
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002f6 context=0x00000001 oDepth may not be written by the texld[b|p]* instruction.
+ end=0x80004005
+ps_depth_twice
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_depth_read
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002a7 context=0x00000001 Invalid reg type for first source param.
+ end=0x80004005
+ps_oc_sincos_mask
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_static_if
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_ifc_else
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_after_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_static_in_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_ifp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texldb_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texldp_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texldl_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texldd_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_const_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_dsy_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_dsx_input_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texkill_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_rep
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_rep_break_after
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_rep_break_before
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_rep_breakc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_loop_breakp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_after_break_rep
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_outer_of_break
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_inner_of_break
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_two
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_and_dsx
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_call
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_callnz_bool
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_callnz_pred
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000000b flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_call_in_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000000c flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_call_in_break_rep
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000000d flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_break_in_call
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_p_texld_plain
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_p_dsx_input
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_texld_r_after_if
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_pow_same_base
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_lrp_second_same
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_m4x4_wrong_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f6 context=0x00000001 M4x4 instruction must use destination writemask: .xyzw (same as not specifying mask)
+ end=0x80004005
+ps_m4x3_wrong_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f6 context=0x00000001 M4x3 instruction must use destination writemask: .xyz
+ end=0x80004005
+ps_m3x4_wrong_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f6 context=0x00000001 M3x4 instruction must use destination writemask: .xyzw (same as not specifying mask)
+ end=0x80004005
+ps_m3x3_wrong_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f6 context=0x00000001 M3x3 instruction must use destination writemask: .xyz
+ end=0x80004005
+ps_m3x2_wrong_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f6 context=0x00000001 M3x2 instruction must use destination writemask: .xy
+ end=0x80004005
+ps_setp_temp_dest
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002ca context=0x00000001 The setp instruction must write to the predicate register.
+ end=0x80004005
+ps_log_mixed_out
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000319 context=0x00000001 log requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+ps_relative_output
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000002 id=0x00000003 context=0x00000001 Reserved bit(s) set in destination parameter token!  Aborting validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_input_neg
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_bad_swizzle
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000029b context=0x00000001 Source predicate p0 must use one of the following swizzles: .x | .y | .z | .w | .xyzw (same as swizzle not present)
+ end=0x80004005
+ps_p_bad_swizzle_neg
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000029b context=0x00000001 Source predicate p0 must use one of the following swizzles: .x | .y | .z | .w | .xyzw (same as swizzle not present)
+ end=0x80004005
 ps_long_add
  create=0x00000000
  begin=0x00000000
