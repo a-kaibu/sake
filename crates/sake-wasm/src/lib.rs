@@ -43,6 +43,7 @@ mod divide;
 mod emit;
 mod fast;
 pub mod float;
+pub mod fusion;
 mod flags;
 mod lanes;
 mod ops;

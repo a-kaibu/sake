@@ -165,13 +165,15 @@ pub struct Stats {
     pub links: u64,
     /// 最適化の段で持ち上げたブロックのうち、重複ロードの削減が読み出しを除いた (簡約し直した) 数。
     pub deduped: u64,
+    /// 翻訳したブロックのうち、積和を実行器の一度丸めの命令にする仮定のもの。0 なら誤差の無い変形の道だけを通った。
+    pub fused: u64,
     /// 参照実行器へ落ちた回数の、理由ごとの内訳。
     pub fallbacks: Fallbacks,
 }
 
 impl Stats {
     /// どれも 0 の内訳 (実行の統括の始まり。const fn から作れる [`Default`])。
-    pub const ZERO: Stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, links: 0, deduped: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
+    pub const ZERO: Stats = Stats { compiled: 0, interpreted: 0, translated: 0, invalidated: 0, flushes: 0, optimized: 0, optimized_steps: 0, calls: 0, links: 0, deduped: 0, fused: 0, fallbacks: Fallbacks { cold: 0, unplaced: 0, inside: 0, short: 0 } };
 
     /// 二つの内訳の和 (32 ビットと x64 の翻訳の統括を合わせて数える)。
     ///
@@ -190,6 +192,7 @@ impl Stats {
             calls: self.calls.saturating_add(other.calls),
             links: self.links.saturating_add(other.links),
             deduped: self.deduped.saturating_add(other.deduped),
+            fused: self.fused.saturating_add(other.fused),
             fallbacks: Fallbacks {
                 cold: self.fallbacks.cold.saturating_add(other.fallbacks.cold),
                 unplaced: self.fallbacks.unplaced.saturating_add(other.fallbacks.unplaced),
@@ -204,8 +207,8 @@ impl Stats {
     /// # 契約
     /// - 後: 全ての欄と落ちた理由ごとの回数を、`jit.` か `fallback.` で始まる重ならない名前とともに @test(sake-wasm::differential metered::stats_are_named_once_each)
     #[must_use]
-    pub const fn named(&self) -> [(&'static str, u64); 14] {
-        let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, links, deduped, fallbacks } = *self;
+    pub const fn named(&self) -> [(&'static str, u64); 15] {
+        let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, links, deduped, fused, fallbacks } = *self;
         [
             ("jit.compiled", compiled),
             ("jit.interpreted", interpreted),
@@ -217,6 +220,7 @@ impl Stats {
             ("jit.calls", calls),
             ("jit.links", links),
             ("jit.deduped", deduped),
+            ("jit.fused", fused),
             ("fallback.cold", fallbacks.cold),
             ("fallback.unplaced", fallbacks.unplaced),
             ("fallback.inside", fallbacks.inside),

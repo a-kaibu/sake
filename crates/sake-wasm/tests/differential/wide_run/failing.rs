@@ -1,5 +1,6 @@
 //! 失敗する実行器と、止まり方の試験。
 
+use sake_wasm::fusion::MultiplyAdd;
 use sake_cpu::exec::BlockLimit;
 use sake_guestmem::WidePage;
 use sake_guestmem::backing::Backing;
@@ -55,6 +56,10 @@ impl Loader<Addr64> for Failing {
 
 impl Engine<X64> for Failing {
     const SHARES_GUEST: bool = false;
+
+    fn multiply_add(&mut self) -> MultiplyAdd {
+        self.0.multiply_add()
+    }
 
     fn call<B: Backing<Addr64, WidePage>>(&mut self, _: &Block, _: &mut Cpu, _: &mut B, _: u64, _: Running<Addr64, WidePage>, _: &Chain<Addr64, WidePage>) -> Result<Called, &'static str> {
         Err("呼べない")
