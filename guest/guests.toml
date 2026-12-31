@@ -13484,6 +13484,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstj422"
+about = "ゲストの作った流れの 4:2:2 の JPEG: 写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicstreamgif"
 about = "ゲストの作った流れの GIF: 作る呼び順と、写しごとの読み足し"
 golden = true
