@@ -12,13 +12,13 @@ use sake_num::{Absent, OrAbsent, host_len};
 use sake_save::Save;
 use sake_winapi::args::{DataLength, Extent, Hdc};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, OrFault as _, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::Gdi32Case;
 use crate::dc::Hgdi;
 use crate::fonted::{default_font, memfont, memfont_halt, raster};
-use crate::lettering::{Lettered, Lettering, refused, translated, written, written_true};
+use crate::lettering::{Lettered, Lettering, refused, translated, written, written_true, read_bytes};
 use crate::ruler::{Ruler, raster_ends, size};
 use crate::runs::fitting;
 use crate::smooth::bytes_trace;
@@ -44,18 +44,6 @@ impl Measured {
     }
 }
 
-/// 測る文字列 `text` の `len` バイト。
-fn read_text(guest: &mut Guest<'_>, text: Va, len: u32) -> Result<Vec<u8>, Halt> {
-    if len.cast_signed() < 0 {
-        return Err(refused(Gdi32Case::NegativeLength));
-    }
-    if len == 0 {
-        return Ok(Vec::new());
-    }
-    let len = usize::try_from(len).map_err(|_| refused(Gdi32Case::TooWide))?;
-    guest.read_vec(text, len).or_fault()?.map_err(|_fault| refused(Gdi32Case::UnreadableString))
-}
-
 /// 覚えた幅で答えられる並びか (ビットマップの書体の ASCII)。
 fn cached(fonts: &dyn Lettering, dc: u32, bytes: &[u8]) -> Result<bool, Halt> {
     Ok(memfont(fonts, dc).is_none() && bytes.is_ascii() && matches!(Ruler::of(fonts, dc)?, Some(Ruler::Raster)))
@@ -74,7 +62,7 @@ pub fn get_text_extent_point32_a(mut lent: Lettered<'_>, (dc, text, len, out): (
     if dc == 0 {
         return Ok(Answer::fail(WinError::INVALID_HANDLE, 0));
     }
-    let bytes = read_text(&mut lent.guest, text, len)?;
+    let bytes = read_bytes(&mut lent.guest, text, len)?;
     if !bytes.is_empty() {
         lent.fonts.text_used(Hgdi(dc), bytes_trace(&bytes));
     }
@@ -136,7 +124,7 @@ pub fn get_text_extent_ex_point_a(mut lent: Lettered<'_>, (dc, text, len, maxwid
     if out.get() == 0 {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
-    let text = read_text(&mut lent.guest, text, len)?;
+    let text = read_bytes(&mut lent.guest, text, len)?;
     if !text.is_empty() {
         lent.fonts.text_used(Hgdi(dc), bytes_trace(&text));
     }

@@ -10,3 +10,25 @@ pub enum Chars {
     /// UTF-16 (W 版の関数)。
     Wide,
 }
+
+/// 関数の版。
+pub trait Form {
+    /// 文字の形。
+    const CHARS: Chars;
+}
+
+/// A 版。
+#[derive(Clone, Copy, Debug)]
+pub struct Ansi;
+
+/// W 版。
+#[derive(Clone, Copy, Debug)]
+pub struct Wide;
+
+impl Form for Ansi {
+    const CHARS: Chars = Chars::Ansi;
+}
+
+impl Form for Wide {
+    const CHARS: Chars = Chars::Wide;
+}

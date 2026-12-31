@@ -90,10 +90,10 @@ fn device_line(ends: [Point; 2], dots: Real) -> ([Point; 2], (Real, Real), (Real
     ([from, to], extent(from.x, to.x), extent(from.y, to.y))
 }
 
-/// 整数の端 `ends` を、拡大 `scale` と移動 `shift` で移したもの。
+/// 端 `ends` を、拡大 `scale` と移動 `shift` で移したもの。
 #[must_use]
-pub fn moved_ends(ends: [(i32, i32); 2], (scale, shift): (Real, Point)) -> [Point; 2] {
-    ends.map(|(x, y)| Point { x: Real::from_int(x) * scale + shift.x, y: Real::from_int(y) * scale + shift.y })
+pub fn moved_ends(ends: [Point; 2], (scale, shift): (Real, Point)) -> [Point; 2] {
+    ends.map(|end| Point { x: end.x * scale + shift.x, y: end.y * scale + shift.y })
 }
 
 /// ペン `nib` で線 `ends` を引いた画素を全て含む画素の長方形。両端を囲む長方形を、太さ (一画素より細ければ一画素) だけ
@@ -142,6 +142,28 @@ pub fn stroke(ends: [Point; 2], nib: Nib, (dots, smoothing): (Real, u32), size: 
     })
 }
 
+/// 角を持つ枠線の、線分ごとに届く所 `reaches` をまとめる。形で塗る線分は一つの形に合わせ (重なる画素は一度だけ塗る)、
+/// 画素をたどる線分はそのまま並べる。
+///
+/// # 契約
+/// - 後: 塗る順の並び。形は多くて一つ @proptest(sake_gdiplus_rules::stroke::tests::outlines_hold_one_shape_at_most)
+#[must_use]
+pub fn outlined(reaches: Vec<Reach>) -> Vec<Reach> {
+    let mut apart = Vec::new();
+    let mut whole: Option<Shape> = None;
+    for reach in reaches {
+        match reach {
+            Reach::Touches(Some(Cover::Shape(shape))) => match &mut whole {
+                Some(whole) => whole.add(shape),
+                None => whole = Some(shape),
+            },
+            other @ (Reach::TooLarge | Reach::Outside | Reach::Touches(_)) => apart.push(other),
+        }
+    }
+    apart.extend(whole.map(|shape| Reach::Touches(Some(Cover::Shape(shape)))));
+    apart
+}
+
 /// 回転や傾きのある変換で移した長方形を塗る時の、角の座標の大きさの限り (2^24)。
 const WIDE: Real = Real::from_bits(0x4b80_0000);
 
@@ -161,10 +183,10 @@ pub fn turned(corners: [Point; 4], (width, height): (Real, Real), smoothing: u32
 }
 
 mod under;
-pub use under::{stretches, under};
+pub use under::{cosmetic, placed_nib, stretches, under};
 
 mod figures;
-pub use figures::{figures, polygon};
+pub use figures::{figures, is_bezier, polygon, traced};
 
 #[cfg(test)]
 mod tests;

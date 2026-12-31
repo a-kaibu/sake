@@ -91,16 +91,6 @@ pub(super) fn source_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u
     }
 }
 
-/// DC が、作ったばかりの DC の既定の 1x1 のビットマップを選んでいるか。
-///
-/// 0 の幅か高さで作るビットマップもこの標準のビットマップになる。
-///
-/// # 契約
-/// - 後: メモリ DC で、選んでいるビットマップが装置のビットマップでも DIB セクションでもなければ `true`。DC でなければ `false` @test(sake::guests bmpmake::the_default_host_matches_windows)
-pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
-    drawing::transfer::selects_default_bitmap(gdi, Hdc(handle))
-}
-
 /// 論理の点と大きさの装置の矩形 ([`signed_area`])。
 fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32) -> Result<Area, End> {
     let at = dc.shift(api)?.point(x.cast_signed(), y.cast_signed());

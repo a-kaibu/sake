@@ -53,6 +53,7 @@ mod execute;
 mod files;
 mod interrupted;
 mod listing;
+mod limits;
 mod locks;
 mod netlink;
 mod opening;
@@ -100,7 +101,7 @@ pub(crate) const NODE_NAME: &CStr = c"sake";
 /// 領域の名前 (uname の domainname)。
 pub(crate) const DOMAIN_NAME: &CStr = c"(none)";
 /// 待っているシグナルの数の上限 (RLIMIT_SIGPENDING)。
-pub(crate) const SIGNAL_QUEUE: u64 = 16_384;
+pub(crate) const SIGNAL_QUEUE: u64 = sake_linux_core::limits::SIGNALS;
 /// [`RELEASE`] の最後のシステムコールの番号 (i386 と Arm64 で同じ)。これより大きい番号は ENOSYS。
 const LAST_CALL: u32 = 461;
 /// 一度に読み書きできる長さの上限 (MAX_RW_COUNT)。

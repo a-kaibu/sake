@@ -15,12 +15,13 @@ mod called;
 mod columns;
 mod invoke;
 mod deed;
-pub use self::invoke::told;
+pub use self::invoke::{served, told};
 mod keep;
 mod memory;
 mod ported;
 mod stacked;
 mod wait;
+pub(in crate::win) mod whole;
 
 use core::fmt::Debug;
 

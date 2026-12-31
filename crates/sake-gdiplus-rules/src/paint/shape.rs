@@ -85,6 +85,14 @@ impl Shape {
         Shape { edges, ..Shape::of(&[], smoothing) }
     }
 
+    /// この形に `other` の辺を足した形。回る向きの同じ形なら、二つを合わせた所を塗る。
+    ///
+    /// # 契約
+    /// - 後: 両方の辺を持つ形 @proptest(sake_gdiplus_rules::paint::tests::one_contour_is_the_shape_of_its_corners)
+    pub(crate) fn add(&mut self, other: Shape) {
+        self.edges.extend(other.edges);
+    }
+
     /// 同じ辺で、交わりの数が奇数の所を内とする形 (`FillModeAlternate`)。
     ///
     /// # 契約
