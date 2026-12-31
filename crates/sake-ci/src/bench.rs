@@ -6,7 +6,7 @@ use std::process::Command;
 use sake_guestbuild::run;
 use sake_guestbuild::tool::{at, output, remove};
 
-use sake_ci::wasm::unfolded_maps;
+use sake_ci::wasm::unfolded_calls;
 
 /// 変更前の作業木。
 const BEFORE: &str = "target/bench/before";
@@ -127,9 +127,9 @@ pub fn node() -> Result<bool, String> {
     run(Command::new("cargo").args(["run", "-q", "--locked", "-p", "sake-testkit", "--bin", "sake-guest", "--", GUESTS]))?;
     let wasm = "target/wasm32-unknown-unknown/release/sake_node.wasm";
     built_node(wasm)?;
-    let left = unfolded_maps(&std::fs::read(wasm).map_err(|error| format!("{wasm}: {error}"))?);
+    let left = unfolded_calls(&std::fs::read(wasm).map_err(|error| format!("{wasm}: {error}"))?);
     if !left.is_empty() {
-        return Err(format!("シェーダーを回す所に、展開されていない配列の map がある。要素を書き下すこと:\n{}", left.join("\n")));
+        return Err(format!("シェーダーを回す所に、展開されていない呼び出しがある。配列の map は要素を書き下し、テクセルを混ぜる関数は #[inline] を保つこと:\n{}", left.join("\n")));
     }
     let gate = Command::new("node").args(["node/bench.mjs", wasm, GUESTS, "--against", BEFORE]).args(allowed()?).status();
     let passed = gate.map_err(|error| format!("node: {error}"))?.success();
