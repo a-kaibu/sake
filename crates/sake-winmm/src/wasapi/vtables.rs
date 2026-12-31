@@ -6,7 +6,7 @@
 use super::client::{get_buffer, get_buffer_size, get_current_padding, get_device_period, get_mix_format, get_service, get_stream_latency, initialize, is_format_supported, release_buffer, reset, start, stop};
 use super::pacer::set_event_handle;
 use super::outside::endpoints;
-use sake_winmm_core::wasapi::calls::{enumeration, unknown};
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -48,9 +48,9 @@ pub static IMMDEVICE: Interface = Interface {
         Slot::Api(api!(Winmm, "IMMDevice::AddRef", narrow step(endpoints) unknown::AddRef)),
         Slot::Api(api!(Winmm, "IMMDevice::Release", narrow step(endpoints) unknown::Release)),
         Slot::Api(api!(Winmm, "IMMDevice::Activate", narrow step(endpoints) enumeration::Activate, loads SoundClient)),
-        Slot::Api(api!(Winmm, "IMMDevice::OpenPropertyStore", narrow step(endpoints) enumeration::OpenPropertyStore)),
-        Slot::Api(api!(Winmm, "IMMDevice::GetId", narrow step(endpoints) enumeration::GetId)),
-        Slot::Api(api!(Winmm, "IMMDevice::GetState", narrow step(endpoints) enumeration::GetState)),
+        Slot::Api(api!(Winmm, "IMMDevice::OpenPropertyStore", narrow step(endpoints) properties::OpenPropertyStore)),
+        Slot::Api(api!(Winmm, "IMMDevice::GetId", narrow step(endpoints) properties::GetId)),
+        Slot::Api(api!(Winmm, "IMMDevice::GetState", narrow step(endpoints) properties::GetState)),
     ],
 };
 
@@ -62,7 +62,7 @@ pub static IMMENDPOINT: Interface = Interface {
         Slot::Api(api!(Winmm, "IMMEndpoint::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
         Slot::Api(api!(Winmm, "IMMEndpoint::AddRef", narrow step(endpoints) unknown::AddRef)),
         Slot::Api(api!(Winmm, "IMMEndpoint::Release", narrow step(endpoints) unknown::Release)),
-        Slot::Api(api!(Winmm, "IMMEndpoint::GetDataFlow", narrow step(endpoints) enumeration::GetDataFlow)),
+        Slot::Api(api!(Winmm, "IMMEndpoint::GetDataFlow", narrow step(endpoints) properties::GetDataFlow)),
     ],
 };
 
@@ -76,7 +76,7 @@ pub static IPROPERTYSTORE: Interface = Interface {
         Slot::Api(api!(Winmm, "IPropertyStore::Release", narrow step(endpoints) unknown::Release)),
         Slot::Missing("IPropertyStore::GetCount"),
         Slot::Missing("IPropertyStore::GetAt"),
-        Slot::Api(api!(Winmm, "IPropertyStore::GetValue", narrow step(endpoints) enumeration::GetValue)),
+        Slot::Api(api!(Winmm, "IPropertyStore::GetValue", narrow step(endpoints) properties::GetValue)),
         Slot::Missing("IPropertyStore::SetValue"),
         Slot::Missing("IPropertyStore::Commit"),
     ],

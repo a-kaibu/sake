@@ -1,12 +1,12 @@
 //! IMMDeviceEnumerator・IMMDeviceCollection・IMMDevice・IMMEndpoint・IPropertyStore の方法。区画とヒープは呼ぶ側に頼む。
 
 use sake_save::Save;
-use sake_winapi::args::{AccessMask, ComObject, Flags, Index, ValueType};
+use sake_winapi::args::{ComObject, Flags, Index, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
-use super::values::{ACTIVE, Asked, E_NOTFOUND, ID, Listing, Property, listed, named};
+use super::values::{Asked, E_NOTFOUND, Listing, listed, named};
 use super::{AudioCase, E_INVALIDARG, E_NOINTERFACE, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
 use crate::wasapi::objects::{Thing, Wanted};
 
@@ -60,7 +60,7 @@ pub enum Pending {
 }
 
 /// 終端 `this` の主なポインタと、使い方ごとに開いた名前の項目。
-fn device(state: &Endpoints<'_>, this: u32) -> Result<(u32, [Option<u32>; 3]), Halt> {
+pub(super) fn device(state: &Endpoints<'_>, this: u32) -> Result<(u32, [Option<u32>; 3]), Halt> {
     match thing(state.audio, this)? {
         (main, Thing::Device(store)) => Ok((main, store)),
         _ => Err(Halt::Refused(AudioCase::NotObject.into())),
@@ -153,6 +153,8 @@ macro_rules! operation {
     };
 }
 
+pub(super) use operation;
+
 operation!(
     /// IMMDeviceEnumerator::EnumAudioEndpoints。
     EnumAudioEndpoints, (ComObject, ValueType, ValueType, Va), enum_audio_endpoints
@@ -170,26 +172,6 @@ operation!(
     Activate, (ComObject, Va, Flags, Va, Va), activate
 );
 operation!(
-    /// IMMDevice::OpenPropertyStore。
-    OpenPropertyStore, (ComObject, AccessMask, Va), open_property_store
-);
-operation!(
-    /// IMMDevice::GetId。
-    GetId, (ComObject, Va), get_id
-);
-operation!(
-    /// IMMDevice::GetState。
-    GetState, (ComObject, Va), get_state
-);
-operation!(
-    /// IMMEndpoint::GetDataFlow。
-    GetDataFlow, (ComObject, Va), get_data_flow
-);
-operation!(
-    /// IPropertyStore::GetValue。
-    GetValue, (ComObject, Va, Va), get_value
-);
-operation!(
     /// IMMDeviceCollection::GetCount。
     GetCount, (ComObject, Va), get_count
 );
@@ -198,7 +180,7 @@ operation!(
     Item, (ComObject, Index, Va), item
 );
 
-const fn done(value: u32) -> Step<Wanting, Pending> {
+pub(super) const fn done(value: u32) -> Step<Wanting, Pending> {
     Step::Done(Answer::new(value))
 }
 
@@ -261,56 +243,6 @@ fn activate(mut state: Endpoints<'_>, (this, iid, context, parameters, out): (Co
         }
     }
     Ok(Step::Ask(Wanting::Make(Thing::Client), Pending::Hand { thing: Thing::Client, out: out.get(), activated: true }))
-}
-
-fn open_property_store(mut state: Endpoints<'_>, (this, access, out): (ComObject, AccessMask, Va)) -> Result<Step<Wanting, Pending>, Halt> {
-    let (main, held) = device(&state, this.0)?;
-    if out.get() == 0 {
-        return Ok(done(E_POINTER));
-    }
-    let Some(known) = usize::try_from(access.0).ok().and_then(|access| held.get(access).copied()) else {
-        return Ok(done(refused(&mut state.guest, out, E_INVALIDARG)?));
-    };
-    let Some(store) = known else { return Ok(Step::Ask(Wanting::Make(Thing::Store), Pending::Store { main, access: access.0, out: out.get() })) };
-    state.audio.things.add(store)?;
-    put(&mut state.guest, out, &store.to_le_bytes())?;
-    Ok(done(S_OK))
-}
-
-fn get_id(state: Endpoints<'_>, (this, out): (ComObject, Va)) -> Result<Step<Wanting, Pending>, Halt> {
-    device(&state, this.0)?;
-    if out.get() == 0 {
-        return Ok(done(E_POINTER));
-    }
-    Ok(Step::Ask(Wanting::Text { bytes: ID.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(), value: false }, Pending::Id { out: out.get() }))
-}
-
-/// 終端 `this` の変わらない語 `word` を `out` へ書く。
-fn told(mut state: Endpoints<'_>, (this, out): (ComObject, Va), word: u32) -> Result<Step<Wanting, Pending>, Halt> {
-    device(&state, this.0)?;
-    if out.get() == 0 {
-        return Ok(done(E_POINTER));
-    }
-    put(&mut state.guest, out, &word.to_le_bytes())?;
-    Ok(done(S_OK))
-}
-
-fn get_state(state: Endpoints<'_>, args: (ComObject, Va)) -> Result<Step<Wanting, Pending>, Halt> {
-    told(state, args, ACTIVE)
-}
-
-fn get_data_flow(state: Endpoints<'_>, args: (ComObject, Va)) -> Result<Step<Wanting, Pending>, Halt> {
-    told(state, args, RENDER)
-}
-
-fn get_value(mut state: Endpoints<'_>, (this, key, out): (ComObject, Va, Va)) -> Result<Step<Wanting, Pending>, Halt> {
-    if !matches!(thing(state.audio, this.0)?, (_, Thing::Store)) {
-        return Err(Halt::Refused(AudioCase::NotObject.into()));
-    }
-    let set = refuse_fault(state.guest.read::<16>(key), AudioCase::UnreadableArgument)?;
-    let number = refuse_fault(state.guest.read::<4>(key.wrapping_add(16)), AudioCase::UnreadableArgument)?;
-    let property = Property::of(&set, u32::from_le_bytes(number)).ok_or(Halt::Refused(AudioCase::Property.into()))?;
-    Ok(Step::Ask(Wanting::Text { bytes: property.text().encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(), value: true }, Pending::Value { out: out.get(), clears: property.error().is_some() }))
 }
 
 fn get_count(mut state: Endpoints<'_>, (this, out): (ComObject, Va)) -> Result<Step<Wanting, Pending>, Halt> {

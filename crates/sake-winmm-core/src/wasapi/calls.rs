@@ -1,6 +1,7 @@
 //! 音の終端の COM の関数: IUnknown と終端の列挙。区画の確保・後片付け・ゲストのヒープは呼ぶ側に頼む。
 
 pub mod enumeration;
+pub mod properties;
 pub mod unknown;
 pub mod values;
 
