@@ -3,6 +3,7 @@
 //!
 //! 全て Windows 実機 (guest/activate.golden) で測った。
 //! - 持ち主の組ごと動き、順が変われば組の全てを描き直して WM_WINDOWPOSCHANGED を送る。
+//! - 持ち主の持ち主がある組は、三つが一列に持つ一番下を活性にする形だけを測った (guest/dlgdeep.golden)。
 //! - 活性にする呼び出しは、後ろの窓の指定にかかわらず組を先頭へ動かす。順が変わらなくても、既定の IME のウィンドウが組の
 //!   中 (先頭でないウィンドウのすぐ上) にいれば、活性にするウィンドウだけを描き直して知らせる。
 //! - 既定の IME のウィンドウがすぐ上にいるウィンドウから見た後ろの窓は、ゲストの窓でない。
@@ -97,7 +98,7 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, to: To<W>, owner:
     if !desk.order.contains(&target) {
         return Err(Unmeasured::Unlisted);
     }
-    let group = restack::group(desk.order, target, &owner)?;
+    let group = if to == To::Active { restack::lineage(desk.order, target, &owner)? } else { restack::group(desk.order, target, &owner)? };
     let mut rest = restack::without(desk.order, &group);
     let order: Vec<W> = match to {
         To::Top | To::Active => {

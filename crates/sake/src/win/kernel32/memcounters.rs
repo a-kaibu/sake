@@ -1,69 +1,56 @@
-//! プロセスのメモリの量 (kernel32 の `K32GetProcessMemoryInfo`、psapi の `GetProcessMemoryInfo`)。
-//!
-//! Windows 実機 (guest/procmem.golden) で測った: 長さが初めの版より短ければハンドルを見る前に ERROR_INSUFFICIENT_BUFFER、疑似ハンドルでも
-//! QUERY_INFORMATION か QUERY_LIMITED_INFORMATION で開いたハンドルでもよく、プロセスでなければ ERROR_INVALID_HANDLE、
-//! どちらの権利も無ければ ERROR_ACCESS_DENIED。量は機械で違うので、比べるのは確保して触る前後の大小。
+//! プロセスのメモリの量 ([`sake_kernel32_core::memory::counters::calls`]) と、読み込まれているモジュールの一覧
+//! ([`sake_kernel32_core::modules::calls`]) の触る所を、呼び出しの文脈にする。
 //!
 //! sake は確定したページを全て使っているものとし、作業セットは実体を対応づけた量 ([`kome::Kernel::mapped_bytes`])。
-//! 最大と返した量は、ページを外す所 ([`Windows::note_returned`]) で覚える。
+//! 最大と返した量は、ページを外す所 ([`crate::win::Windows::note_returned`]) で覚える。
 
-use sake_kernel32_core::memory::counters::{Width, bytes, versions};
+use sake_kernel32_core::memory::counters::Usage;
+use sake_kernel32_core::memory::counters::calls::Counting;
+use sake_kernel32_core::modules::calls::Modules;
+use sake_winapi::args::Handle;
+use sake_winapi::guest::Guest;
+use sake_winapi::step::Halt;
 
-use crate::end::End;
-use crate::win::api::{CURRENT_PROCESS, unsupported};
-use crate::win::args::Capacity;
-use crate::win::cases::Kernel32Case;
-use crate::win::error::WinError;
-use crate::win::handles::{Handle as KernelHandle, Object};
-use crate::win::word::Word;
-use crate::win::{Env, Windows};
+use crate::win::ctx::{Ctx, DllState};
+use crate::win::handles::Object;
 
-/// PROCESS_QUERY_INFORMATION と PROCESS_QUERY_LIMITED_INFORMATION。
-const QUERY: u32 = 0x1400;
-/// ERROR_INSUFFICIENT_BUFFER
-const INSUFFICIENT: WinError = WinError::code::<122>();
+/// 呼び出しの文脈を、メモリの量の問いの触る所にする。
+pub fn counting<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> &'a mut dyn Counting {
+    ctx
+}
 
-impl Windows {
-    /// プロセスが実体を対応づけている量。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗は `End`
-    /// - 後: 対応づけているバイト数 @test(sake::guests procmem::the_default_host_matches_windows)
-    pub(in crate::win) fn mapped_bytes(&self, env: &Env<'_>) -> Result<u64, End> {
-        Ok(env.kernel.mapped_bytes(self.core.process)?)
+/// 呼び出しの文脈を、モジュールの一覧の触る所にする。
+pub fn modules<'a, D: DllState>(ctx: &'a mut Ctx<'_, '_, D>) -> &'a mut dyn Modules {
+    ctx
+}
+
+impl<D: DllState> Counting for Ctx<'_, '_, D> {
+    fn guest(&mut self) -> Guest<'_> {
+        let process = self.process();
+        Guest::new(self.env(), process)
     }
 
+    fn object(&self, handle: Handle) -> Option<Object> {
+        self.core().handles.get(handle)
+    }
 
-    /// ハンドル `handle` のプロセスの、`cb` バイトの入れ物に書くメモリの量。
-    ///
-    /// # 契約
-    /// - 拒む: 子のプロセスのハンドル (短くない入れ物のとき) は `End`
-    /// - 後: 短ければ ERROR_INSUFFICIENT_BUFFER、プロセスでなければ ERROR_INVALID_HANDLE、問い合わせの権利が
-    ///   無ければ ERROR_ACCESS_DENIED、他は書くバイト列 @test(sake::guests procmem::the_default_host_matches_windows)
-    pub fn process_memory(&self, env: &Env<'_>, api: &'static str, handle: KernelHandle, cb: Capacity) -> Result<Result<Vec<u8>, WinError>, End> {
-        let width = match self.word() {
-            Word::Narrow => Width::Four,
-            Word::Wide => Width::Eight,
-        };
-        let [smallest, ..] = versions(width);
-        if usize::try_from(cb.0).is_ok_and(|cb| cb < smallest) {
-            return Ok(Err(INSUFFICIENT));
-        }
-        let access = if handle.0 == CURRENT_PROCESS {
-            u32::MAX
-        } else {
-            match self.core.handles.get(handle) {
-                Some(Object::Process(access)) => access,
-                Some(Object::ChildProcess(_)) => return Err(unsupported(api, Kernel32Case::ChildProcessSettings)),
-                _ => return Ok(Err(WinError::INVALID_HANDLE)),
-            }
-        };
-        if access & QUERY == 0 {
-            return Ok(Err(WinError::ACCESS_DENIED));
-        }
-        let current = self.mapped_bytes(env)?;
-        let counters = self.own.kernel32.usage.counters(current);
-        Ok(bytes(counters, width, cb.0).ok_or(INSUFFICIENT))
+    fn mapped(&mut self) -> Result<u64, Halt> {
+        let process = self.process();
+        Ok(self.env().kernel.mapped_bytes(process)?)
+    }
+
+    fn usage(&self) -> Usage {
+        self.view().own.kernel32.usage
     }
 }
 
+impl<D: DllState> Modules for Ctx<'_, '_, D> {
+    fn guest(&mut self) -> Guest<'_> {
+        Counting::guest(self)
+    }
+
+    fn bases(&mut self) -> Result<Vec<u32>, Halt> {
+        let (win, env) = self.whole();
+        win.module_bases(env)
+    }
+}
