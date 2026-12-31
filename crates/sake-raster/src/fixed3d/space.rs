@@ -121,7 +121,7 @@ impl Space {
     /// # 契約
     /// - 後: 番号で選ぶ混ぜ方では、重みの数と番号の語の一つ @test(sake::guests d3d8blend::the_default_host_matches_windows)
     pub(super) fn needed(&self) -> usize {
-        self.indexed.map_or_else(|| self.worlds.len().saturating_sub(1), |count| count.saturating_add(1))
+        self.indexed.map(|count| count.saturating_add(1)).absent(Absent::Omitted, self.worlds.len().saturating_sub(1))
     }
 
     /// 混ぜる行列の番号と重み。
@@ -135,7 +135,8 @@ impl Space {
         (0..=count.min(3)).map(move |index| {
             let weight = if index == count { rest } else { weights.get(index).copied().map(f32::from_bits).absent(Absent::PastEnd, 0.0) };
             rest -= weight;
-            let number = numbers.map_or(Some(index), |numbers| numbers.get(index).copied().map(usize::from)).absent(Absent::PastEnd, 0);
+            let chosen = numbers.and_then(|numbers| numbers.get(index).copied());
+            let number = chosen.map(usize::from).absent(Absent::Omitted, index);
             (number, weight)
         })
     }
