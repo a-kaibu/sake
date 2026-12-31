@@ -103,7 +103,11 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
     let bounds = pick(runner, prop_oneof![Just([0..width, 0..height]), Just([left.min(width)..right.min(width), top.min(height)..bottom.min(height)])]);
     let (corner_x, corner_y) = pick(runner, (-4i8..4, -4i8..4));
     let depth_range = pick(runner, prop_oneof![Just([0.0f32, 1.0]), Just([0.25, 0.75]), Just([1.0, 0.0])]);
-    let merge = pick(runner, merges());
+    let mut merge = pick(runner, merges());
+    // 浮動小数の描く先へ混ぜる描画は GPU に渡さない。
+    if pixels.real().is_some() {
+        merge.mixes = None;
+    }
     let draw = Draw {
         vertex: Program::new(Rc::new(vertex()), Vec::new()),
         pixel: Program::new(Rc::clone(&code), Vec::new()),

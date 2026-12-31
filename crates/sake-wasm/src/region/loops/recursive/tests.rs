@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_ssa::lift::{Ending, Outline};
 
-use super::{forward_order, reaching};
+use super::{direct, forward_order, reaching};
 
 /// 番号 `at` のブロックの番地。
 fn start(at: usize) -> u32 {
@@ -44,7 +44,7 @@ proptest! {
     #[test]
     fn an_order_puts_every_branch_forward(parts in parts()) {
         let round = parts.iter().any(|part| part.start != 0 && leads(&parts, part.start, part.start));
-        let Some(order) = forward_order(&parts, 0) else {
+        let Some(order) = forward_order(&parts, 0, direct) else {
             prop_assert!(round, "{parts:?}");
             return Ok(());
         };
@@ -65,7 +65,7 @@ proptest! {
     #[test]
     fn reaching_blocks_end_at_the_entry_or_a_return(parts in parts()) {
         let returns: Vec<u32> = parts.iter().filter(|part| part.ending == Ending::Return).map(|part| part.start).collect();
-        let found = reaching(&parts, 0, &returns);
+        let found = reaching(&parts, 0, &returns, direct);
         let goes = |part: &Outline, seen: &[u32]| part.targets().any(|to| to == 0 || seen.contains(&to));
         for part in &parts {
             let inside = found.contains(&part.start);

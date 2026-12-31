@@ -1,9 +1,9 @@
 //! CancelIo が受けるハンドルの性質。Windows 実機との照合は guest/netmisc.c の縦断試験。
 
 use super::cancellable;
-use sake::host::Stream;
-use sake::win::cases::Kernel32Case;
-use sake::win::handles::{Object, ThreadRef};
+use sake_core::host::Stream;
+use crate::cases::Kernel32Case;
+use crate::handles::{Object, ThreadRef};
 
 /// ファイル・パイプの端・NUL を受け、コンソールと他の DLL のものは断り、無いハンドルとスレッド・プロセスはファイルでない。
 #[kani::proof]

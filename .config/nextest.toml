@@ -23,6 +23,12 @@ final-status-level = "all"
 filter = 'package(sake) & test(=fdilzx::any_working_host_matches_windows)'
 slow-timeout = { period = "10s", terminate-after = 27 }
 
+# x64 のゲストを翻訳して参照実行器と突き合わせる。手元の 4 コアで単独 80 秒ほどかかり、他の数百の試験と並ぶ main の
+# 毎時の run では 90 秒を超えた。
+[[profile.ci.overrides]]
+filter = 'package(sake) & binary(=x64translated)'
+slow-timeout = { period = "10s", terminate-after = 27 }
+
 # 多くの大きさの GDI 互換の字の幅を測るゲストを、8 通りのホストで解く。手元の 4 コアで 70 秒前後かかり、CI の
 # 遅い機械では 90 秒を超える。
 [[profile.ci.overrides]]
