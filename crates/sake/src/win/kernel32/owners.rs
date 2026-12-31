@@ -27,6 +27,10 @@ impl Owners for Ctx<'_, '_, Kernel32> {
         self.core().handles.get(handle)
     }
 
+    fn elevated(&self) -> bool {
+        self.core().start.elevated
+    }
+
     fn settings(&mut self) -> &mut Settings {
         &mut self.dll_mut().settings
     }

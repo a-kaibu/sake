@@ -23,6 +23,7 @@ use crate::thread::access::{Asking, Held, QUERY_ANY as THREAD_QUERY_ANY, SET_ANY
 use crate::thread::frames::Select;
 use crate::word::{FALSE, TRUE};
 
+pub mod class;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -47,6 +48,9 @@ pub trait Owners {
 
     /// ハンドル `handle` の指すもの。
     fn object(&self, handle: Handle) -> Option<Object>;
+
+    /// 昇格したプロセスか。
+    fn elevated(&self) -> bool;
 
     /// プロセスの設定。
     fn settings(&mut self) -> &mut Settings;
