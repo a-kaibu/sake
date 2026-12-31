@@ -50,21 +50,6 @@ const USERNAME: u32 = 25;
 /// これより大きい番号は測っていない。
 const LAST: u32 = 26;
 
-/// DIPROPHEADER の後ろの三つの語と dwSize。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Header {
-    /// dwSize。
-    pub size: u32,
-    /// dwHeaderSize。
-    pub header_size: u32,
-    /// dwObj。
-    pub object: u32,
-    /// dwHow。
-    pub how: u32,
-    /// 呼んだプログラムの番地の幅 (DIPROPPOINTER の uData の大きさ)。
-    pub pointer: u32,
-}
-
 /// GetProperty の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {
@@ -154,19 +139,6 @@ fn target(gear: Kind, shape: Option<Shape>, header: Header) -> Result<Target, Op
         BY_ID => by_id(gear, header.object).map(Target::Object).ok_or(Some(DIERR_OBJECTNOTFOUND)),
         BY_USAGE => Ok(Target::Usage),
         _ => Err(None),
-    }
-}
-
-/// プロパティ `id` の構造体の大きさ (合わないと DIERR_INVALIDPARAM)。`None` はどの大きさでも合わない。
-const fn size_of(id: u32, pointer: u32) -> Option<u32> {
-    match id {
-        11 | 21 => None,
-        // DIPROPPOINTER は番地の幅で大きさが違う。
-        APPDATA if pointer == 8 => Some(24),
-        4 | 18 | 19 => Some(24),
-        12 => Some(552),
-        13 | 14 | 16 | KEYNAME | USERNAME | 26 => Some(536),
-        _ => Some(20),
     }
 }
 
@@ -299,6 +271,11 @@ pub fn set(api: Api, gear: Kind, shape: Option<Shape>, id: u32, header: Header) 
         _ => Change::Fail(DIERR_UNSUPPORTED),
     }
 }
+
+mod shape;
+
+pub use shape::Header;
+use shape::size_of;
 
 #[cfg(test)]
 mod tests;
