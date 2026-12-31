@@ -25,6 +25,7 @@ impl Server {
                 }
                 1 => context.paint.planes = value,
                 2 => context.paint.foreground = value,
+                3 => context.paint.background = value,
                 8 => {
                     at_most(value, 3)?;
                     context.paint.solid = value == 0;
