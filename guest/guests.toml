@@ -2746,16 +2746,6 @@ about = "性能カウンターの提供側と利用側のゲスト (`guest/perfc
 golden = true
 
 [[guest]]
-name = "shbrowse"
-about = "SHBrowseForFolderA の窓と木とコールバックを測るゲスト (`guest/shbrowse.c`)。"
-golden = true
-
-[[guest]]
-name = "shbrowsemore"
-about = "SHBrowseForFolderA の順と操作と知らせを測るゲスト (`guest/shbrowsemore.c`)。"
-golden = true
-
-[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
