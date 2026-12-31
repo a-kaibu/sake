@@ -71,7 +71,9 @@ impl Level {
         }
         let Some(next) = looks.halved() else { return Ok(None) };
         let (from, to) = ([looks.width, looks.height], [next.width, next.height]);
-        let mut texels = match &self.texels {
+        let texels = match &self.texels {
+            // アルファを持たない画像の段は、アルファ 1 を持つ。
+            Texels::Bytes(texels) if matches!(looks.internal.base, Base::Rgb) => Texels::Bytes(shrunk(texels, from, to).into_iter().map(|[red, green, blue, _]| [red, green, blue, u8::MAX]).collect()),
             Texels::Bytes(texels) => Texels::Bytes(shrunk(texels, from, to)),
             Texels::Floats(texels) => {
                 let held: Vec<[u8; 4]> = texels.iter().map(|texel| texel.map(byte)).collect();
@@ -79,12 +81,6 @@ impl Level {
             }
             Texels::Indices(_) => return Err(Unmeasured),
         };
-        // アルファを持たない画像の段は、アルファ 1 を持つ。
-        if let (Base::Rgb, Texels::Bytes(texels)) = (looks.internal.base, &mut texels) {
-            for [.., alpha] in texels {
-                *alpha = u8::MAX;
-            }
-        }
         Ok(Some(Level { looks: next, texels }))
     }
 }
