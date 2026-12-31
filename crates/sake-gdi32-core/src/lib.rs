@@ -94,6 +94,7 @@ mod testing;
 pub mod textface;
 pub mod textmetrics;
 pub mod textout;
+pub mod textspan;
 pub mod window;
 pub mod windowed;
 pub mod tile;

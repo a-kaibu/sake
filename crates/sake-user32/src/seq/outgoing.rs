@@ -46,7 +46,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             Param::Value(value) => Arg::Value(value),
             Param::Msg(key) => {
                 let width = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
-                Arg::Block(key.message().to_bytes(width))
+                Arg::Block(key.message().to_bytes(width).to_vec())
             }
             Param::Pos(value) => {
                 fixed = Some((value.bytes(), Fixed::Pos));

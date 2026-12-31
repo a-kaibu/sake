@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 use sake_variant::locale::Locale;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::VariantAt;
 
 use super::{var_add, var_neg, var_sub};
 use crate::fixture::Fake;
@@ -22,6 +23,11 @@ fn number(machine: &mut Fake, at: Va) -> i32 {
     Stored::read(&mut machine.guest(), at).unwrap().data[0].cast_signed()
 }
 
+fn triple() -> (VariantAt, VariantAt, VariantAt) {
+    let (first, second, to) = PLACES;
+    (VariantAt::narrow(first), VariantAt::narrow(second), VariantAt::narrow(to))
+}
+
 fn speaking(machine: &mut Fake) -> Speaking<'_> {
     Speaking { machine, default: Locale::English }
 }
@@ -33,9 +39,9 @@ proptest! {
         let (first, second, to) = PLACES;
         put(&mut machine, first, left);
         put(&mut machine, second, right);
-        prop_assert_eq!(var_add(speaking(&mut machine), PLACES).unwrap().value, S_OK);
+        prop_assert_eq!(var_add(speaking(&mut machine), triple()).unwrap().value, S_OK);
         prop_assert_eq!(number(&mut machine, to), i32::from(left).wrapping_add(i32::from(right)));
-        var_sub(speaking(&mut machine), PLACES).unwrap();
+        var_sub(speaking(&mut machine), triple()).unwrap();
         prop_assert_eq!(number(&mut machine, to), i32::from(left).wrapping_sub(i32::from(right)));
     }
 
@@ -44,8 +50,8 @@ proptest! {
         let mut machine = Fake::new();
         let (first, second, _) = PLACES;
         put(&mut machine, first, value);
-        var_neg(speaking(&mut machine), (first, second)).unwrap();
-        var_neg(speaking(&mut machine), (second, first)).unwrap();
+        var_neg(speaking(&mut machine), (VariantAt::narrow(first), VariantAt::narrow(second))).unwrap();
+        var_neg(speaking(&mut machine), (VariantAt::narrow(second), VariantAt::narrow(first))).unwrap();
         prop_assert_eq!(number(&mut machine, first), i32::from(value));
     }
 }

@@ -6,6 +6,8 @@
 //! ブロックごとの約束は一つのブロックの module と同じ: 入口で命令の分の実行量を確かめ、無ければそのブロックの入口の状態で
 //! [`Code::Short`] で返る。途中で抜けるときは、その命令の前か後の状態を局所変数へ移し、一つだけの出口が記憶へ書く。
 //!
+//! 入口でない自分へ分岐するブロック (内側の繰り返し) は、そのブロックだけの `loop` で回る。
+//!
 //! 呼び出しを含むループは、復帰の番地が呼び出しの次と同じときだけ、復帰から継続先のブロックへ領域の中で移る
 //! ([`crate::region::Continuation`])。継続先の行き先が入口と領域の外だけなら末尾へ書いて前への `br` で移り、他は印を立てて
 //! `loop` の頭から移る。
@@ -27,6 +29,7 @@ use super::writer::{Count, Writer};
 use super::{Sketch, Target, abi, changes};
 use crate::abi::Code;
 use crate::body::Body;
+use crate::divide::Stack;
 use crate::emit::at;
 use crate::plan::{count_steps, short_of};
 use crate::region::Continuation;
@@ -112,13 +115,21 @@ pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], w
         } else {
             writer.op(Instruction::End);
         }
+        // 自分へ分岐するブロックは、自分だけの `loop` で回る (入口は領域の `loop` で回る)。
+        let again = (index != 0 && way.targets().any(|target| target == block.start())).then(|| {
+            writer.op(Instruction::Loop(BlockType::Empty));
+            writer.depth()
+        });
         // ブロックの全ての命令を実行するだけの実行量が無ければ、このブロックの入口の状態で出る。
         short_of(&mut writer, count, true);
         writer.op(Instruction::If(BlockType::Empty));
         writer.exit(None, 0, Code::Short);
         writer.op(Instruction::End);
         writer.steps()?;
-        let branches = Branches::of(blocks, index, *way, order);
+        let mut branches = Branches::of(blocks, index, *way, order);
+        if let Some(depth) = again {
+            branches = branches.again(*way, block.start(), depth);
+        }
         match *way {
             Way::To(_) => {}
             Way::Fork(value, _, _) => writer.truth(value),
@@ -127,6 +138,9 @@ pub(super) fn module<M: Target>(head: &super::head::Head, blocks: &[Block<M>], w
         writer.carry(block.steps.last()?, *full);
         count_steps(&mut writer, count);
         ways::go(&mut writer, *way, branches, Exit { next: next::<M>(), status: STATUS, inverted: false, resume: resume.filter(|_| returns(block)) });
+        if again.is_some() {
+            writer.op(Instruction::End);
+        }
         if emitted.checked_add(1) == Some(blocks.len()) {
             writer.region_exit(&shared);
         }
