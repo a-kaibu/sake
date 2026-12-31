@@ -78,7 +78,7 @@ fn x86_64_runtime_calls_match_linux() {
     let guest = place(guests::RUNTIME).unwrap();
     guest.compare64(&[], &[]).unwrap();
     // (6.19 からの Linux は EFAULT を返す。sake はそれより前の版を名乗る)
-    if older_than_6_19() {
+    if older_than_6_19().unwrap() {
         guest.compare64(&["unwritable"], &[]).unwrap();
     }
 }
