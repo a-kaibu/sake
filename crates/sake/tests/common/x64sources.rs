@@ -16,6 +16,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/cocls.c"),
     include_str!("../../../../guest/comarshal.c"),
     include_str!("../../../../guest/propclear.c"),
+    include_str!("../../../../guest/x64oautstr.c"),
     include_str!("../../../../guest/dsoundwidth.c"),
     include_str!("../../../../guest/x64call.c"),
     include_str!("../../../../guest/x64floodfill.c"),

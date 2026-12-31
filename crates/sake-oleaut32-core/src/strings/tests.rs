@@ -1,3 +1,4 @@
+use sake_winapi::portable::WordOut;
 use proptest::prelude::*;
 use sake_variant::locale::Locale;
 use sake_winapi::args::{Flags, HighHalf, LocaleNumber, LowHalf, VariantBool};
@@ -26,7 +27,7 @@ proptest! {
     fn joined_strings_hold_both_contents(left in prop::collection::vec(any::<u8>(), 0..32), right in prop::collection::vec(any::<u8>(), 0..32)) {
         let mut machine = Fake::new();
         let (first, second) = (made(&mut machine, &left).unwrap(), made(&mut machine, &right).unwrap());
-        let answer = var_bstr_cat(speaking(&mut machine), (Va::new(first), Va::new(second), OUT)).unwrap();
+        let answer = var_bstr_cat(speaking(&mut machine), (Va::new(first), Va::new(second), WordOut::narrow(OUT))).unwrap();
         prop_assert_eq!(answer.value, S_OK);
         let string = placed(&mut machine);
         prop_assert_eq!(contents(&mut machine, string).unwrap(), [left, right].concat());
@@ -35,7 +36,7 @@ proptest! {
     #[test]
     fn booleans_spell_by_their_low_half(value: u16) {
         let mut machine = Fake::new();
-        var_bstr_from_bool(speaking(&mut machine), (VariantBool(u32::from(value)), LocaleNumber(0), Flags(0), OUT)).unwrap();
+        var_bstr_from_bool(speaking(&mut machine), (VariantBool(u32::from(value)), LocaleNumber(0), Flags(0), WordOut::narrow(OUT))).unwrap();
         let string = placed(&mut machine);
         let units: Vec<u8> = if value == 0 { "False" } else { "True" }.encode_utf16().flat_map(u16::to_le_bytes).collect();
         prop_assert_eq!(contents(&mut machine, string).unwrap(), units);
