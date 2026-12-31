@@ -10,7 +10,7 @@ use sake_process::areas::{Area, Areas, Kind};
 use super::ProcessMemory;
 
 /// データとして数える所 (書ける自分だけの所で、スタックでないもの)。
-pub(super) fn is_data(area: &Area) -> bool {
+pub(super) const fn is_data(area: &Area) -> bool {
     !matches!(area.kind, Kind::Stack | Kind::Shared(_) | Kind::Shown(_)) && area.prot.allows(Access::Write)
 }
 
