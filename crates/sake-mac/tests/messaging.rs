@@ -25,6 +25,9 @@ mod notify;
 #[cfg(test)]
 #[path = "common/pump.rs"]
 mod pump;
+#[cfg(test)]
+#[path = "common/nib.rs"]
+mod nib;
 
 #[cfg(test)]
 mod messaging {

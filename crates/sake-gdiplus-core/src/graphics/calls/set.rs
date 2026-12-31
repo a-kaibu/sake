@@ -86,6 +86,15 @@ pub fn set_smoothing_mode(mut state: State<'_>, (graphics, value): (GpGraphics, 
     state.adjust(graphics, |held| held.set_smoothing(value.0))
 }
 
+/// `GdipSetPixelOffsetMode(描く先, 画素の中心のずらし方)`。
+///
+/// # 契約
+/// - 拒む: [`set_compositing_mode`] の拒むもの
+/// - 後: 描く先が NULL なら InvalidParameter。他は `Graphics::set_offset` の答え @test(sake_gdiplus_core::graphics::calls::tests::a_setting_written_is_read_back)
+pub fn set_pixel_offset_mode(mut state: State<'_>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Answer, Halt> {
+    state.adjust(graphics, |held| held.set_offset(value.0))
+}
+
 /// `GdipSetTextContrast(描く先, 文字の濃さの強め方)`。
 ///
 /// # 契約

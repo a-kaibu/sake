@@ -16,12 +16,16 @@ impl Sampling for Sheets {
     fn sample(&self, _view: usize, _sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register {
         self.texture.sample(&self.bytes, &self.sampler, at, level, reference)
     }
+
+    fn texel(&self, _view: usize, at: &Register) -> Register {
+        self.texture.texels_at(&self.bytes, at)
+    }
 }
 
 pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
     let texels = proptest::sample::select(vec![
         Texels::Octets(Octets::Rgba), Texels::Octets(Octets::Bgra), Texels::Octets(Octets::Bgrx), Texels::Octets(Octets::Alpha), Texels::Octets(Octets::Red), Texels::Octets(Octets::Pair),
-        Texels::Wide(Wide::SrgbRgba), Texels::Wide(Wide::SrgbBgra), Texels::Wide(Wide::Ten), Texels::Wide(Wide::Word1), Texels::Wide(Wide::Word2), Texels::Wide(Wide::Word4),
+        Texels::Wide(Wide::SrgbRgba), Texels::Wide(Wide::SrgbBgra), Texels::Wide(Wide::Ten), Texels::Wide(Wide::Eleven), Texels::Wide(Wide::Word1), Texels::Wide(Wide::Word2), Texels::Wide(Wide::Word4),
         Texels::Wide(Wide::Half1), Texels::Wide(Wide::Half2), Texels::Wide(Wide::Half4), Texels::Wide(Wide::Single1), Texels::Wide(Wide::Single2), Texels::Wide(Wide::Single4),
         Texels::Packed(Block::Cut), Texels::Packed(Block::Listed), Texels::Packed(Block::Mixed),
     ]);

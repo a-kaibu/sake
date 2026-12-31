@@ -1,0 +1,27 @@
+setField: NSTextField "hello"
+setWindow: NSWindow
+awakeFromNib window=1 field=1 visible=0
+made 1 objects 3
+top NSApplication
+top NSMenu
+top NSWindow
+title "Form" style 3 visible 1 releasedWhenClosed 0 firstResponder NSTextView
+window 640 117 320 232
+content NSView subviews 4
+view NSButton 20 20 80 32
+  value "0" action press: target 1
+view NSTextField 20 120 200 22
+  value "hello" action - target 0
+view NSTextField 20 160 100 17
+  value "Name" action - target 0
+view NSButton 20 70 100 18
+  value "1" action - target 0
+button title "OK" state 0
+field editable 1 selectable 1 bordered 0 bezeled 1
+check title "Check" state 1
+press: from NSButton
+main menu set 1
+menu "Main Menu"
+item "File" key "" mask 1048576 action submenuAction: target 1
+  menu "File"
+  item "Open" key "o" mask 1048576 action press: target 0

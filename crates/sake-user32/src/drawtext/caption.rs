@@ -86,16 +86,20 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result
 /// `DrawTextA(DC, 文字列, 長さ, 長方形, 旗)`。パネルの見出しを描く旗と、ラベルを測る旗と、一覧の行を描くか測る旗 ([`row`])。
 ///
 /// # 契約
-/// - 拒む: 0x44・0x45・0x46 と [`label::FLAGS`] と [`row::style_of`] の他の旗、[`label::measure`] と[`row::draw`] の拒むもの、背景を塗る DC と TA_* のある DC、空の長方形に描く文字、[`read`] と [`lines`] の拒むもの、読めない長方形
+/// - 拒む: 0x44・0x45・0x46 と [`label::FLAGS`] と大きさを測る旗 ([`super::measuring`]) と [`row::style_of`] の他の旗、[`label::measure`] と[`row::draw`] の拒むもの、背景を塗る DC と TA_* のある DC、空の長方形に描く文字、[`read`] と [`lines`] の拒むもの、読めない長方形
 /// - 後: 上の規則の答えと絵 @test(sake::guests japan::drawpanel::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
-pub(super) fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags): (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
-    let (dc, text, count, rect, flags) = (dc.0, text.get(), count.0, rect.get(), flags.0);
+pub(super) fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, args: (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
+    let (Hdc(dc), text, DataLength(count), rect, Flags(flags)) = args;
+    let (text, rect) = (text.get(), rect.get());
     if let Some(style) = row::style_of(flags) {
         return row::draw(ctx, style, (dc, text, count, rect));
     }
-    if flags == label::FLAGS {
+    if flags == label::FLAGS && label::plain(&read(ctx, text, count)?) {
         return label::measure(ctx, (dc, text, count, rect));
+    }
+    if super::measuring(flags) {
+        return super::calculate(ctx, super::Width::Ansi, args);
     }
     let align = Align::of(flags).ok_or(unsupported(API, User32Case::UnmeasuredDrawTextFlags))?;
     text_cell(ctx, API, dc)?;
