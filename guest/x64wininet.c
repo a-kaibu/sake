@@ -19,6 +19,8 @@ IMPORT BOOL WINAPI HttpSendRequestA(void *request, const char *headers, DWORD le
 IMPORT BOOL WINAPI InternetReadFile(void *request, void *buffer, DWORD length, DWORD *count);
 IMPORT BOOL WINAPI InternetQueryDataAvailable(void *request, DWORD *bytes, DWORD flags, DWORD_PTR context);
 IMPORT BOOL WINAPI InternetCloseHandle(void *handle);
+IMPORT void *WINAPI InternetOpenUrlA(void *net, const char *url, const char *headers, DWORD length, DWORD flags, DWORD_PTR context);
+IMPORT void *WINAPI InternetOpenUrlW(void *net, const WCHAR *url, const WCHAR *headers, DWORD length, DWORD flags, DWORD_PTR context);
 IMPORT BOOL WINAPI InternetSetOptionA(void *handle, DWORD option, void *buffer, DWORD length);
 IMPORT BOOL WINAPI InternetSetOptionW(void *handle, DWORD option, void *buffer, DWORD length);
 IMPORT BOOL WINAPI InternetQueryOptionA(void *handle, DWORD option, void *buffer, DWORD *length);
@@ -96,6 +98,10 @@ void entry(void) {
     static const WCHAR wagent[] = {'w', 0};
     void *wide_net = InternetOpenW(wagent, 1, NULL, NULL, 0);
     result("openW", wide_net != NULL, GetLastError());
+    static const WCHAR wbare[] = {'x', 0};
+    RESULT("openurl-null-handle", InternetOpenUrlA(NULL, "http://127.0.0.1:1/", NULL, 0, 0, 7));
+    RESULT("openurl-bad", InternetOpenUrlA(net, "localhost", NULL, 0, 0, 7));
+    RESULT("openurlW-bad", InternetOpenUrlW(wide_net, wbare, NULL, 0, 0, 7));
 
     DWORD_PTR context = 0x123456789abcdef0ull;
     void *connection = InternetConnectA(net, "example.invalid", 8080, NULL, NULL, 3, 0, context);

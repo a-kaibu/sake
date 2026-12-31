@@ -8,6 +8,8 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::time::{Moment, TICK, moment};
 
+mod adjust;
+
 use crate::abi::Abi;
 use crate::calls::Service;
 use crate::end::Case;

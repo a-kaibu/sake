@@ -15,6 +15,7 @@ use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
 use crate::ancestry::{id_word, listed, parent_answer};
+use crate::window::SHELL;
 use crate::cases::User32Case;
 use crate::dpi::metrics::SCREEN_DPI;
 use crate::stray::{Strays, missing};
@@ -69,7 +70,7 @@ pub fn is_window(view: View<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
     if view.strays.combo.combo_list(hwnd) {
         return Err(Halt::Refused(Case::from(User32Case::ComboListWindow)));
     }
-    let exists = hwnd == view.desktop || view.windows.contains_key(&hwnd) || own_ime(&view, hwnd)?;
+    let exists = hwnd == view.desktop || hwnd.0 == SHELL || view.windows.contains_key(&hwnd) || own_ime(&view, hwnd)?;
     Ok(Answer::new(u32::from(exists)))
 }
 
@@ -99,6 +100,9 @@ pub fn get_dpi_for_window(view: View<'_>, args: (Hwnd,)) -> Result<Answer, Halt>
 pub fn is_window_visible(view: View<'_>, (hwnd,): (Hwnd,)) -> Result<Answer, Halt> {
     if view.ime.ime_thread(hwnd).is_some() {
         return Ok(Answer::new(FALSE));
+    }
+    if hwnd.0 == SHELL {
+        return Ok(Answer::new(TRUE));
     }
     if !view.windows.contains_key(&hwnd) {
         return Err(Halt::Refused(Case::from(User32Case::MissingWindow)));

@@ -2278,6 +2278,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scrollask"
+about = "GetScrollInfo の fMask と大きさごとの答えのゲスト (`guest/scrollask.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64scrollask"
+about = "x64 の guest/scrollask.c (`guest/x64scrollask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "scrollwin"
 about = "ScrollWindow と ScrollWindowEx のゲスト (`guest/scrollwin.c`)。"
 golden = true
@@ -8185,6 +8200,20 @@ codepage = 1252
 [[guest]]
 name = "x64rawbuffer"
 about = "同じゲストの x64 版 (`guest/x64rawbuffer.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
+name = "shellwin"
+about = "GetShellWindow・GetPointerDevices・GetPointerInfo の答えを確かめるゲスト (`guest/shellwin.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64shellwin"
+about = "同じゲストの x64 版 (`guest/x64shellwin.c`)。"
 golden = true
 codepage = 1252
 machine = "x64"
@@ -16615,6 +16644,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "httpopenurl"
+about = "wininet の InternetOpenUrl: URL の分け方、送る要求、返るハンドル、断る URL (`guest/httpopenurl.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "gdipnt"
 about = "反転や回転の変換の下で切り出し指定をして描く"
 golden = true
@@ -16659,5 +16695,11 @@ golden = true
 [[guest]]
 name = "wicstpg"
 about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstgiff"
+about = "ゲストの作った流れの GIF: 絵を写す読みの失敗と、その後の写し"
 golden = true
 codepage = 1252

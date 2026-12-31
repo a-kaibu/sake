@@ -83,7 +83,13 @@ fn pursued(state: &mut State<'_>, copying: Copying, step: Read) -> Stepped {
             write::placed(state, &copying, picture, copying.rect)?;
             Ok(ended(0))
         }
-        (Read::Known | Read::Missing | Read::Short, None) | (Read::Ready(_), Some(_)) => Err(broken("GIF の読み手の答え")),
+        (Read::Blank, None) => {
+            let (decoding, number) = framed(state.objects, copying.this)?;
+            let format = picture(decoding, number).ok_or_else(|| broken("デコーダーの絵"))?.format;
+            write::blank(state, &copying, format, copying.rect)?;
+            Ok(ended(0))
+        }
+        (Read::Known | Read::Missing | Read::Short, None) | (Read::Ready(_) | Read::Blank, Some(_)) => Err(broken("GIF の読み手の答え")),
         (Read::Unmeasured, _) => Err(unsupported(WindowscodecsCase::UnmeasuredFile)),
     }
 }

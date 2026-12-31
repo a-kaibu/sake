@@ -47,6 +47,8 @@ pub enum Step {
     Short,
     /// 画素まで揃った、写す絵だけのファイル。
     Ready(Vec<u8>),
+    /// 画素の読みが失敗した絵の写し。写す行は全部 0。
+    Blank,
     /// 呼び順を測っていない。
     Unmeasured,
 }
@@ -98,6 +100,8 @@ pub struct Animation {
     target: u32,
     /// 塊をたどる途中。
     walking: Option<Walking>,
+    /// `target` の絵の画素の読みが失敗した。
+    failed: bool,
     /// OnLoad で作った。数え直しも塊の中身を読む。
     loading: bool,
 }
@@ -136,7 +140,7 @@ impl Animation {
     /// - 後: 画素は読んでいない @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
     #[must_use]
     pub const fn new(found: Found) -> Self {
-        Self { found, gathered: None, fetching: None, small: false, next: 0, used: false, rows: Rows { top: 0, bottom: 0 }, later: Vec::new(), counted: false, held: None, target: 0, walking: None, loading: false }
+        Self { found, gathered: None, fetching: None, small: false, next: 0, used: false, rows: Rows { top: 0, bottom: 0 }, later: Vec::new(), counted: false, held: None, target: 0, walking: None, failed: false, loading: false }
     }
 
     /// OnLoad の作成を終えたばかりの状態。

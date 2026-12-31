@@ -2,13 +2,15 @@
 
 use super::ImeWindows;
 use kome::ThreadId;
+use sake::end::End;
+use sake::win::api::unsupported;
 use sake::win::error::WinError;
 use sake_user32_core::cases::User32Case;
 use sake_user32_core::imedesk::Desk;
 use sake_user32_core::send::Windows;
 use sake_user32_core::stray::absent;
 
-use super::{Known, default_window};
+use super::{API, Known, default_window};
 use crate::{Hwnd, User};
 
 impl Windows for User {
@@ -62,4 +64,16 @@ impl sake_winapi::device::Windowing for crate::User {
         let known = super::Known { ime: &self.ime_windows, inherited: &self.inherited };
         sake_user32_core::stray::absent(&known, crate::Hwnd(handle)).map(Some).map_err(Into::into)
     }
+}
+
+/// 表に無い本当のウィンドウを拒むときの、終わりに書く API。
+pub(super) fn refused_as(case: User32Case) -> End {
+    let api = if case == User32Case::ComboListWindow {
+        "ComboLBox"
+    } else if case == User32Case::ShellWindowOtherUse {
+        "GetShellWindow"
+    } else {
+        API
+    };
+    unsupported(api, case)
 }

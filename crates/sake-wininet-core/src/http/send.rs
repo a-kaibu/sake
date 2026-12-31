@@ -3,7 +3,10 @@
 //! 全て Windows 実機で測った (docs/measured/wininet.md)。通信は通信の表の上だけで行い、表を変えた後は鈴を鳴らすように頼み ([`NetAsk::Ring`])、
 //! 進めなければ表が変わるのを待つように頼む ([`NetAsk::Wait`])。続きは要求のハンドルと引数だけで、進み具合は [`Exchanges`] が持つ。
 
+mod open_url;
 mod request;
+
+pub use open_url::{Opening, OpenUrlA, OpenUrlW};
 
 use sake_save::Save;
 use sake_winapi::args::{Flags, Number};
@@ -12,7 +15,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::SizeT;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::strings::put;
+use super::strings::{Kind, put};
 use super::transfer::{Exchanges, Goal, Line, Pumped};
 use request::Verdict;
 use super::{Entry, FALSE, Hinternet, Node, TRUE, Wire, case, done, refuse};
@@ -39,6 +42,17 @@ pub struct Sending<'a> {
     pub exchanges: &'a mut Exchanges,
     /// 通信の表。
     pub line: Line<'a>,
+}
+
+impl Sending<'_> {
+    /// 同じ状態の短い借り。
+    fn reborrow(&mut self) -> Sending<'_> {
+        Sending {
+            wire: Wire { guest: self.wire.guest.reborrow(), handles: self.wire.handles },
+            exchanges: self.exchanges,
+            line: Line { net: self.line.net, process: self.line.process, now: self.line.now, changed: self.line.changed },
+        }
+    }
 }
 
 /// 要求の接続を進めて、頼みか答えにする。答えは表を変えていないときだけ出す。
@@ -75,7 +89,7 @@ impl Operation for SendRequestA {
 
     fn start(mut state: Sending<'_>, args: Self::Args) -> Result<Step<NetAsk, Sent>, Halt> {
         let request = args.0.0;
-        if let Some(error) = request::begin(&mut state, args)? {
+        if let Some(error) = request::begin(&mut state, args, Kind::Ansi)? {
             return Ok(Step::Done(Answer::fail(error, FALSE)));
         }
         Self::resume(state, Sent { request, hops: 0, draining: false, failure: None }, ())
@@ -220,7 +234,8 @@ impl Operation for CloseHandle {
     /// # 契約
     /// - 後: ハンドルとそこから作ったハンドルを閉じ、その接続を閉じて TRUE。NULL か知らないハンドルは FALSE と ERROR_INVALID_HANDLE @test(closing_drops_the_connections) @test(sake::guests wininethandles::the_default_host_matches_windows)
     fn start(mut state: Sending<'_>, (handle,): (Hinternet,)) -> Result<Step<NetAsk, Closed>, Halt> {
-        let Some(gone) = state.wire.handles.close(handle.0) else { return Ok(Step::Done(refuse(WinError::INVALID_HANDLE))) };
+        let root = state.wire.handles.closing(handle.0);
+        let Some(gone) = state.wire.handles.close(root) else { return Ok(Step::Done(refuse(WinError::INVALID_HANDLE))) };
         for handle in gone {
             state.exchanges.drop_flight(&mut state.line, handle);
             state.exchanges.drop_session(&mut state.line, handle);
