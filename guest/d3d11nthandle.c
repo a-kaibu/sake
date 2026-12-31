@@ -23,6 +23,7 @@ IMPORT int WINAPI CloseHandle(HANDLE object);
 IMPORT int WINAPI DuplicateHandle(HANDLE from, HANDLE object, HANDLE into, HANDLE *made, DWORD access, int inherit, DWORD options);
 IMPORT HANDLE WINAPI GetCurrentProcess(void);
 IMPORT HANDLE WINAPI CreateEventA(void *security, int manual, int initial, const char *name);
+IMPORT HANDLE WINAPI OpenEventA(DWORD access, int inherit, const char *name);
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE object, DWORD milliseconds);
 IMPORT int WINAPI GetHandleInformation(HANDLE object, DWORD *flags);
 IMPORT DWORD WINAPI GetLastError(void);
@@ -179,6 +180,46 @@ static void duplicated(const char *name, void *into, HANDLE source, DWORD access
     line(name, answer);
     drop(open1(name, into, made, &IID_TEXTURE));
     CloseHandle(made);
+}
+
+static void event_of(const char *name, const char *title, int open) {
+    HANDLE made;
+    SetLastError(0x77);
+    made = open ? OpenEventA(0x1F0003, 0, title) : CreateEventA(NULL, 1, 0, title);
+    put(name);
+    put_value("null", made == NULL);
+    put_value("error", GetLastError());
+    put("\r\n");
+    if (made != NULL) {
+        CloseHandle(made);
+    }
+}
+
+/* 名前の表を他の種類と分け合う決まりと、待ち合わせ。 */
+static void names(void) {
+    static const unsigned short TITLE[] = {'s', 'a', 'k', 'e', '_', 'o', 'w', 'n', 0};
+    static const unsigned short RAISED[] = {'S', 'A', 'K', 'E', '_', 'C', 'A', 'S', 'E', 0};
+    void *resource = texture("names", 0, 0x28, 0, NT | SHARED);
+    void *sharing = sharing_of("names.query", resource);
+    HANDLE made = make("names.make", sharing, NULL, READ_ACCESS | WRITE_ACCESS, TITLE);
+    HANDLE signal = CreateEventA(NULL, 1, 0, "sake_case");
+    DWORD answer;
+    make("names.case", sharing, NULL, READ_ACCESS, RAISED);
+    CloseHandle(signal);
+    SetLastError(0x77);
+    answer = WaitForSingleObject(made, 0);
+    put("names.wait");
+    put_value("answer", answer);
+    put_value("error", GetLastError());
+    put("\r\n");
+    event_of("event.create", "sake_own", 0);
+    event_of("event.create.case", "SAKE_OWN", 0);
+    event_of("event.open", "sake_own", 1);
+    event_of("event.open.case", "SAKE_OWN", 1);
+    CloseHandle(made);
+    event_of("event.after", "sake_own", 0);
+    drop(sharing);
+    drop(resource);
 }
 
 /* 権利と名前の細部。 */
@@ -458,6 +499,7 @@ void entry(void) {
     settle();
     drop(open1("last.handle", device1, handle, &IID_TEXTURE));
     rights(device1, first1);
+    names();
     put("d3d11nthandle: end\r\n");
     ExitProcess(42);
 }
