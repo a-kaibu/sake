@@ -23,6 +23,7 @@ pub mod windowwords;
 pub mod caret;
 pub mod cases;
 pub mod batch;
+pub mod bitmapload;
 pub mod bits;
 pub mod cascade;
 pub mod changes;

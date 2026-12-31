@@ -1,0 +1,30 @@
+//! 見える子のあるウィンドウの大きさを変えられる形。
+
+use sake_geom::Point;
+use sake_gdi32::surface::Region;
+use crate::cases::User32Case;
+use crate::grow::area;
+use crate::{Hwnd, User};
+
+/// 見える子のあるウィンドウ `window` の大きさを、新しい更新の領域 `update` (クライアントの座標) で変えられるか。
+///
+/// # 契約
+/// - 拒む: 見える子があって、描き直しを待つ領域があるか、新しい更新の領域が見える子に重なるなら、その場合 (描き直しを待つ子で、親の中の見える子の列を使うものは受ける)
+/// - 後: 測った形なら `Ok(())` @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests movedirty::the_default_host_matches_windows)
+pub(super) fn children_case(user: &User, hwnd: Hwnd, update: &Region) -> Result<(), User32Case> {
+    let window = user.window(hwnd.0).ok_or(User32Case::ReshapeWhileDirty)?;
+    let on_screen = update.offset(Point { x: i64::from(window.client().left), y: i64::from(window.client().top) });
+    // 描き直しを待っていた子は、見える子も描き直す列 ([`crate::exposure::resized`]、guest/movedirty.golden の dirty) が受ける。
+    if user.dirty(hwnd) && crate::child::shift::shown::repaints(user, hwnd, window.window).is_some() {
+        return Ok(());
+    }
+    for child in window.children.iter().filter_map(|child| user.windows.get(child)).filter(|child| child.visible()) {
+        if user.dirty(hwnd) {
+            return Err(User32Case::ReshapeWhileDirty);
+        }
+        if !on_screen.intersect(area(child.window)).is_empty() {
+            return Err(User32Case::ReshapeUncoversChild);
+        }
+    }
+    Ok(())
+}

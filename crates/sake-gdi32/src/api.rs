@@ -32,7 +32,7 @@ use sake::win::ctx::Ctx;
 use crate::Gdi;
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 55] = [
+pub static APIS: [Api; 58] = [
     api!(Gdi32, "CreateCompatibleDC", pure(selection) calls_select::create_compatible_dc),
     api!(Gdi32, "DeleteDC", step(deleting) freed::dc::DeleteDc),
     api!(Gdi32, "CreateDIBSection", step(sections) CreateDibSection),
@@ -72,6 +72,9 @@ pub static APIS: [Api; 55] = [
     api!(Gdi32, "GdiTransparentBlt", pure(blitting) blend::transparent_blt),
     api!(Gdi32, "SetPixel", narrow pure(pixelwise) pixels::set_pixel),
     api!(Gdi32, "GetPixel", pure(pixelwise) pixels::get_pixel),
+    api!(Gdi32, "GetMetaRgn", narrow pure(clipping) clipping::get_meta_rgn),
+    api!(Gdi32, "GetRandomRgn", narrow pure(clipping) clipping::get_random_rgn),
+    api!(Gdi32, "SetMetaRgn", narrow pure(clipping) clipping::set_meta_rgn),
     api!(Gdi32, "GetClipBox", pure(clipping) clipping::get_clip_box),
     api!(Gdi32, "IntersectClipRect", pure(clipping) clipping::intersect_clip_rect),
     api!(Gdi32, "PtVisible", narrow pure(clipping) clipping::pt_visible),
