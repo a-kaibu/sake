@@ -905,6 +905,8 @@ Delphi の形: 見えるポップアップ app (0x94CA0000) が隠れた main �
 - 最小化してあるウィンドウへの SW_MINIMIZE と SW_SHOW は何も送らず 0x18。
 - GetWindowPlacement の ptMinPosition は、最小化する前は (-1, -1)、一度最小化すれば元に戻しても (-32000, -32000)。
 - 見せる前の最上位のウィンドウにも GetWindowPlacement は置き場を書く (guest/placehidden.golden)。
+- 子のウィンドウの GetWindowPlacement は showCmd が 1 で、rcNormalPosition は親のクライアント領域の左上からの座標。渡した length は見ない (guest/placechild.golden)。
+- 子を持つ、隠れたまま活性になったメニューのあるウィンドウへの SW_SHOWNORMAL は、活性化を送らず描いてから、WM_UAHINITMENU、WM_SIZE、WM_MOVE の順 (guest/showchildren.golden)。
 - 見えない最上位のウィンドウへの SetWindowPlacement は、SW_HIDE なら MoveWindow と同じメッセージで移すだけ、SW_SHOWNORMAL なら移した後に ShowWindow と同じに見せる。長さが 44 でなければ ERROR_INVALID_PARAMETER で FALSE (guest/placeset.golden)。
 - まだ WM_SIZE を送っていないメニューのある隠れたウィンドウへの SW_SHOWNORMAL は前面に出る (guest/showmenunormal.golden)。
 - WM_SYSCOMMAND の SC_RESTORE (タスクバーのボタンが投函する) の既定の処理は、SW_RESTORE と同じ列で元に戻して 0 を返す。タスクバーの操作そのもの (投函の前の前面化) は実機未確認。
