@@ -43,7 +43,7 @@ fn compare_regions<M: Arch>(head: &super::super::head::Head, blocks: &[Block<M>]
         compare_probe(block);
     }
     let Some(ways) = blocks.iter().map(Way::of).collect::<Option<Vec<_>>>() else { return false };
-    let old_need = |block: &Block<M>, full| original_probe(block, full).map(u32::from).unwrap_or(1);
+    let old_need = |block: &Block<M>, full| original_probe(block, full).map_or(1, u32::from);
     let mut made = false;
     for path in [super::super::MemoryPath::Guarded, super::super::MemoryPath::ImportOnly] {
         let old = module_with_need(head, blocks, &ways, continuation, path, old_need);
