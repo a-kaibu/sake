@@ -1,4 +1,4 @@
-//! 道の 17 個の関数。
+//! 道の関数。
 
 use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::path::{Node, Path};
@@ -12,10 +12,12 @@ use sake_winapi::step::{Answer, Halt};
 use crate::cases::GdiplusCase;
 use crate::objects::{Shelf, answer, give, give_nothing, held, held_mut, refused, rows, whole};
 
+mod building;
 mod shapes;
 #[cfg(test)]
 mod tests;
 
+pub use building::{start_path_figure, close_path_figure, close_path_figures, add_path_line, add_path_line_i, add_path_line2, add_path_line2_i, add_path_bezier, add_path_bezier_i, add_path_beziers, add_path_beziers_i};
 pub use shapes::{add_path_ellipse, add_path_ellipse_i, add_path_polygon, add_path_polygon_i, add_path_rectangle, add_path_rectangle_i};
 
 /// 道の関数の借りる状態。

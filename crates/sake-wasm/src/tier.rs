@@ -104,7 +104,7 @@ struct Tier<'a> {
     /// 周の前に項目の番地・頁・領域の番地を計算するのに使う局所変数の番号 (番地 2 つ分)。
     entries: [u32; 6],
     /// 周の前に計算した、周で変わらない番地のアクセスの三つ組 (周の中では変わらない)。
-    hoisted: Vec<Hoisted>,
+    hoisted: smallvec::SmallVec<[Hoisted; 2]>,
     /// `entry` に項目の番地の残っている番地の値 (1・2・4 バイトの読み書きは entry を書き換えない)。
     located: Option<Value>,
     /// レジスタ 8 つ (番号の順) のうち、最後の statepoint が入口の値のまま残すもの (領域では、どの命令の後も残すもの:

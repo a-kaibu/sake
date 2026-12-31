@@ -105,11 +105,20 @@ pub fn fold_name(name: &Wtf8) -> Wtf8 {
 /// - 後: 一単位の符号点は測った大文字の表で写した符号点、補助面の文字はそのまま @test(folding_follows_the_measured_upper_table)
 #[must_use]
 pub fn fold_code_point(code: CodePoint) -> CodePoint {
-    let mut units = Vec::with_capacity(2);
-    code.push_units(&mut units);
-    match units.as_slice() {
-        [unit] => Wtf8::from_units(&[fold_unit(*unit)]).code_points().first().copied().absent(Absent::Empty, code),
-        _ => code,
+    // 表はサロゲートを写さずサロゲートへも写さないので、写した単位が文字でなければ対になっていないサロゲート。
+    let folded = |unit: u16| {
+        let unit = fold_unit(unit);
+        match char::from_u32(u32::from(unit)) {
+            Some(c) => CodePoint::Char(c),
+            None => CodePoint::Lone(unit),
+        }
+    };
+    match code {
+        CodePoint::Char(c) => match u16::try_from(c) {
+            Ok(unit) => folded(unit),
+            Err(_) => code,
+        },
+        CodePoint::Lone(unit) => folded(unit),
     }
 }
 

@@ -65,7 +65,10 @@ impl CodePoint {
 /// 対になっていないサロゲートだけを 3 バイトで書く (同じ単位の並びはいつも同じバイトになる)。比べる順は符号点の順。
 #[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Save)]
 #[save(valid = |name: &Wtf8| wtf8(&name.0))]
-pub struct Wtf8(Vec<u8>);
+pub struct Wtf8(Bytes);
+
+/// 名前のバイトの置き場。よくある長さの名前の部分は置き場を確保しない。
+type Bytes = smallvec::SmallVec<[u8; 22]>;
 
 /// バイトの並びが WTF-8 か。
 fn wtf8(mut rest: &[u8]) -> bool {
@@ -89,7 +92,7 @@ impl Wtf8 {
     /// - 後: 対になったサロゲートは一つの符号点に、対になっていないサロゲートはそのまま 3 バイトにした WTF-8。[`Wtf8::to_units`] で `units` に戻る @test(wide_text_round_trips_through_wtf8)
     #[must_use]
     pub fn from_units(units: &[u16]) -> Wtf8 {
-        let mut out = Joined { bytes: Vec::with_capacity(units.len()), high: None };
+        let mut out = Joined { bytes: Bytes::with_capacity(units.len()), high: None };
         for &unit in units {
             out.push(unit);
         }
@@ -103,7 +106,7 @@ impl Wtf8 {
     /// - 後: `bytes` そのままの名前 @test(only_wtf8_bytes_are_names)
     #[must_use]
     pub fn from_bytes(bytes: Vec<u8>) -> Option<Wtf8> {
-        if wtf8(&bytes) { Some(Wtf8(bytes)) } else { None }
+        if wtf8(&bytes) { Some(Wtf8(Bytes::from_vec(bytes))) } else { None }
     }
 
     /// バイトの並び。
@@ -130,7 +133,7 @@ impl Wtf8 {
     /// # 契約
     /// - 後: バイトが一つも無ければ真 @test(wide_text_round_trips_through_wtf8)
     #[must_use]
-    pub const fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 }
@@ -205,7 +208,7 @@ mod tests {
         fn only_wtf8_bytes_are_names(bytes in proptest::collection::vec(any::<u8>(), 0..16)) {
             // WTF-8 の名前はちょうど、何かの単位の並びを WTF-8 にしたもの。
             match Wtf8::from_bytes(bytes.clone()) {
-                Some(name) => prop_assert_eq!(Wtf8::from_units(&name.to_units()), Wtf8(bytes)),
+                Some(name) => prop_assert_eq!(Wtf8::from_units(&name.to_units()), Wtf8(bytes.into())),
                 None => prop_assert!(std::str::from_utf8(&bytes).is_err()),
             }
         }
@@ -226,6 +229,13 @@ mod tests {
         }
 
         #[test]
+        fn reading_without_a_list_agrees_with_the_lists(units in units()) {
+            let name = Wtf8::from_units(&units);
+            prop_assert_eq!(name.codes().collect::<Vec<_>>(), name.code_points());
+            prop_assert_eq!(name.units_len(), units.len());
+        }
+
+        #[test]
         fn order_follows_code_points(a in units(), b in units()) {
             let (x, y) = (Wtf8::from_units(&a), Wtf8::from_units(&b));
             let points = |name: &Wtf8| name.code_points().into_iter().map(|code| match code { CodePoint::Char(c) => u32::from(c), CodePoint::Lone(unit) => u32::from(unit) }).collect::<Vec<u32>>();
@@ -237,6 +247,8 @@ mod tests {
     fn code_points_follow_the_units() {
         let name = Wtf8::from_units(&[0x41, 0xD800, 0xD83D, 0xDE00, 0xDC00, 0xD800]);
         let codes: Vec<CodePoint> = name.code_points();
+        assert_eq!(codes, name.codes().collect::<Vec<_>>());
+        assert_eq!(name.units_len(), name.to_units().len());
         assert_eq!(codes, [CodePoint::Char('A'), CodePoint::Lone(0xD800), CodePoint::Char('😀'), CodePoint::Lone(0xDC00), CodePoint::Lone(0xD800)]);
         assert_eq!(codes.iter().map(|code| code.ascii()).collect::<Vec<_>>(), [Some(b'A'), None, None, None, None]);
         assert_eq!(name.as_bytes(), [0x41, 0xED, 0xA0, 0x80, 0xF0, 0x9F, 0x98, 0x80, 0xED, 0xB0, 0x80, 0xED, 0xA0, 0x80]);

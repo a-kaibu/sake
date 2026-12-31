@@ -166,7 +166,7 @@ fn release_page(state: &mut Sheets<'_>, free: Returns, copy: u32, next: Stage) -
     };
     let args = invoke.args.into_iter().map(|argument| match argument {
         Argument::Value(value) => Ok(value),
-        Argument::LongPtr(_) | Argument::Block(_) => Err(mismatched()),
+        Argument::LongPtr(_) | Argument::Double(_) | Argument::Block(_) => Err(mismatched()),
     });
     call_after(free, Target::Guest(invoke.target), args.collect::<Result<_, _>>()?, next.into())
 }

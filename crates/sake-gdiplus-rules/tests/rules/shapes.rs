@@ -12,7 +12,7 @@ use super::{real, small};
 
 /// 点 `points` を直線で結んだ道。
 fn open(points: &[(i32, i32)]) -> Path {
-    Path { fill: 0, nodes: points.iter().map(|&(x, y)| Node { at: Point { x: real(x), y: real(y) }, kind: 1 }).collect() }
+    Path { fill: 0, nodes: points.iter().map(|&(x, y)| Node { at: Point { x: real(x), y: real(y) }, kind: 1 }).collect(), fresh: false }
 }
 
 proptest! {

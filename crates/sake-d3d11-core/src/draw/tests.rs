@@ -165,10 +165,9 @@ fn a_blend_state_becomes_a_merge() {
     let color = Mix { source: Weight::SourceAlpha(false), target: Weight::SourceAlpha(true), join: Join::Add };
     let alpha = Mix { source: Weight::One, target: Weight::Zero, join: Join::Max };
     assert_eq!((found.mixes, found.factor, found.mask), (Some([color, alpha]), factor, [true, false, true, false]));
-    // 浮動小数の描く先へは混ぜない。混ぜない状態なら受ける。
+    // 浮動小数の描く先へも同じ混ぜ方。
     for pixels in [Pixels::Singles, Pixels::Single, Pixels::Halves] {
-        assert_eq!(merge(Some(&mixed), [0; 4], 1, pixels), None);
-        assert_eq!(merge(Some(&words([0, 0, 0, 0, 0, 0, 0, 15])), [0; 4], 1, pixels).map(|merge| (merge.mixes, merge.mask)), Some((None, [true; 4])));
+        assert_eq!(merge(Some(&mixed), [0; 4], 1, pixels).and_then(|merge| merge.mixes), Some([color, alpha]));
     }
     // 標本の覆いの 0 番が 0 なら、どの状態でも書かない。
     assert_eq!(merge(Some(&mixed), [0; 4], 2, Pixels::Rgba).map(|merge| (merge.mixes, merge.mask)), Some((None, [false; 4])));
