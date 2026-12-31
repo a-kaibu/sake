@@ -17677,3 +17677,10 @@ about = "GDI+ の一画素の枠線 (多角形・折れ線・長方形・線) �
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdipoutc"
+about = "GDI+ の長方形の並びの塗りと、楕円・ベジエ・道の枠線"
+golden = true
+codepage = 1252
+behaviors = "none"
