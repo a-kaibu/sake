@@ -1,9 +1,14 @@
 //! 違う画素の形式の間の転送の、片側の面。
 
-use super::*;
+use sake_raster::surface::plane::{Cell, Format};
+
+use super::{Cloth, DDPF_RGB, DDPF_SMALL_PALETTES, DDPF_ZBUFFER};
+use crate::creation::{DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY};
+use crate::surface::Surface;
+use crate::wire::PixelFormat;
 
 /// 表示装置の読む、RGB でない形式の旗・ビット数・マスク: α だけ・明るさ・明るさと α・傾き・傾きと明るさ。
-pub(in crate::ddraw) const SAMPLED: [(u32, u32, [u32; 4]); 5] = [
+pub const SAMPLED: [(u32, u32, [u32; 4]); 5] = [
     (0x2, 8, [0; 4]),
     (0x2_0000, 8, [0xff, 0, 0, 0]),
     (0x2_0001, 16, [0xff, 0, 0, 0xff00]),
@@ -13,16 +18,21 @@ pub(in crate::ddraw) const SAMPLED: [(u32, u32, [u32; 4]); 5] = [
 
 /// 転送の片側の面。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::ddraw) struct Side {
-    pub(in crate::ddraw) described: PixelFormat,
-    pub(in crate::ddraw) format: Format,
-    pub(in crate::ddraw) video: bool,
-    pub(in crate::ddraw) texture: bool,
+pub struct Side {
+    /// 記述の画素の形式。
+    pub described: PixelFormat,
+    /// 画素の形式。
+    pub format: Format,
+    /// ビデオメモリにあるか。
+    pub video: bool,
+    /// テクスチャか。
+    pub texture: bool,
 }
 
 impl Side {
     /// 面 `surface` の、転送から見たところ。
-    pub(in crate::ddraw) const fn of(surface: &Surface) -> Side {
+    #[must_use]
+    pub const fn of(surface: &Surface) -> Side {
         Side { described: surface.described, format: surface.format(), video: surface.is(DDSCAPS_VIDEOMEMORY), texture: surface.is(DDSCAPS_TEXTURE) }
     }
 
@@ -30,7 +40,8 @@ impl Side {
     ///
     /// # 契約
     /// - 後: 名のある RGB と 8 ビットの色表と、[`SAMPLED`] の形式なら真 @test(sake::guests ddacross::the_default_host_matches_windows)
-    pub(in crate::ddraw) fn sampled(&self) -> bool {
+    #[must_use]
+    pub fn sampled(&self) -> bool {
         match self.format {
             Format::Rgb32 | Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Indexed8 => true,
             Format::Rgb24 | Format::Raw(Cell::Pair | Cell::Planar | Cell::Block8 | Cell::Block16) => false,
@@ -45,7 +56,8 @@ impl Side {
     ///
     /// # 契約
     /// - 後: まとまりの形か、記述の旗で決まる種類 @test(sake::guests ddblocks::the_default_host_matches_windows)
-    pub(in crate::ddraw) const fn cloth(&self) -> Cloth {
+    #[must_use]
+    pub const fn cloth(&self) -> Cloth {
         let flags = self.described.flags;
         match self.format {
             Format::Raw(Cell::Pair) => Cloth::Pair,
@@ -68,7 +80,7 @@ impl Side {
 #[cfg(kani)]
 impl Side {
     /// 任意の置き場所の、色の形式と、深度・明るさ・YUV・DXT の面。
-    pub(in crate::ddraw) fn any() -> Side {
+    pub fn any() -> Side {
         let which: usize = kani::any();
         let plain = PixelFormat { size: 32, flags: DDPF_RGB, four_cc: 0, bits: 0, masks: [0; 4] };
         let (flags, format) = match which {
