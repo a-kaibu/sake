@@ -196,7 +196,8 @@ fn to_system_time(mut state: Timing<'_>, (text, out, reserved): (Va, Va, Number)
     let Reading::Read { fields, valid } = reading else { return Ok(invalid) };
     let bytes: Vec<u8> = fields.iter().flat_map(|field| field.to_le_bytes()).collect();
     put(&mut state.guest, out, &bytes)?;
-    Ok(if valid { Answer::fail(WinError::SUCCESS, 1) } else { invalid })
+    // 成功は最後のエラーを変えない
+    Ok(if valid { Answer::new(1) } else { invalid })
 }
 
 /// `InternetTimeToSystemTimeA`。

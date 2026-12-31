@@ -35,7 +35,10 @@ secure https=1!0 size=a p=1; se=1\0
 httponly=0!10dd
 httponly ex=5!10dd
 httponly flag=1!0
-httponly overwrite=1!0
+httponly overwrite=0!10dd
+httponly overwrite ex=5!10dd
+httponly delete=0!10dd
+httponly delete ex=5!10dd
 httponly hidden=1!0 size=4 p=1\0
 httponly shown=1!0
 p=1; ho=1\0
@@ -45,9 +48,15 @@ secure flag get=1!0 size=4 p=1\0
 no scheme=0!2ee6
 ftp=0!57
 no host=0!2ee6
-null url=0!2ee6
-null data=1!0
-null data get=1!0 size=6 p=1; \0
+null url=0!57
+null data=0!57
+null data get=1!0 size=4 p=1\0
+null data named=0!57
+empty data=1!0
+empty data get=1!0 size=6 p=1; \0
+empty url=0!2ee6
+null url get=0!57 size=2000
+empty url get=0!2ee6 size=0
 no scheme get=0!2ee6 size=0
 ftp get=0!57 size=0
 no size=0!57
@@ -61,23 +70,25 @@ get wide null=1!0
 12
 time 0!57 eeee eeee eeee eeee eeee eeee eeee eeee
 time 0!57 eeee eeee eeee eeee eeee eeee eeee eeee
-time 1!0 7e5 2 1 5 0 0 0 0
-time 1!0 7e5 2 1 5 6 7 8 0
-time 1!0 7e5 2 1 5 6 7 8 0
-time 1!0 7e5 2 1 5 6 7 8 0
-time 1!0 7e5 5 1 2 0 0 0 0
-time 1!0 81f 2 1 5 0 0 0 0
-time 1!0 7bc 2 1 5 0 0 0 0
-time 1!0 7d0 2 1 5 0 0 0 0
+time 1 7e5 2 1 5 0 0 0 0
+time 1 7e5 2 1 5 6 7 8 0
+time 1 7e5 2 1 5 6 7 8 0
+time 1 7e5 2 1 5 6 7 8 0
+time 1 7e5 5 1 2 0 0 0 0
+time 1 81f 2 1 5 0 0 0 0
+time 1 7bc 2 1 5 0 0 0 0
+time 1 7d0 2 1 5 0 0 0 0
 time 0!57 7d2 4 1 5 7e5 0 0 0
 time 0!57 7e5 2 1 5 fffd 0 0 0
 time 0!57 7e5 2 1 63 0 0 0 0
-time 1!0 7e5 2 1 5 c 0 0 0
-time 1!0 7ca b 0 6 8 31 25 0
-time 1!0 7e5 2 1 5 6 7 8 0
-time 1!0 7e5 3 2 9 1 2 3 0
+time 1 7e5 2 1 5 c 0 0 0
+time 1 7ca b 0 6 8 31 25 0
+time 1 7e5 2 1 5 6 7 8 0
+time 1 7e5 3 2 9 1 2 3 0
 time reserved=0!57
 time no output=0!57
+time null=1
+1
 bind=0 listen=0
 == set
 open=1!0

@@ -100,35 +100,35 @@ pub struct Jar {
 }
 
 impl Jar {
-    /// `setting` を書く。HttpOnly を扱えない呼び出し側は、HttpOnly の Cookie を変えない。
+    /// `setting` を書く。HttpOnly を扱えない呼び出し側は、HttpOnly の Cookie を変えられず、偽を返す。
     ///
     /// # 契約
     /// - 後: 同じ (ドメイン, パス, 名前) は一つで、ドメインの数は上限まで @test(the_jar_keeps_one_cookie_per_name) @test(a_domain_keeps_the_newest)
-    pub fn store(&mut self, setting: Setting, caller: Caller) {
+    pub fn store(&mut self, setting: Setting, caller: Caller) -> bool {
         self.writes = self.writes.saturating_add(1);
         let found = self.buckets.iter().position(|bucket| bucket.domain == setting.domain && bucket.path == setting.path);
         let at = match found {
             Some(at) => at,
-            None if setting.expires == Expiry::Gone => return,
+            None if setting.expires == Expiry::Gone => return true,
             None => {
                 self.buckets.push(Bucket { domain: setting.domain.clone(), path: setting.path, cookies: Vec::new() });
                 self.buckets.len().saturating_sub(1)
             }
         };
-        let Some(bucket) = self.buckets.get_mut(at) else { return };
+        let Some(bucket) = self.buckets.get_mut(at) else { return true };
         let same = bucket.cookies.iter().position(|cookie| cookie.name == setting.name && cookie.visible(caller.process));
         if let Some(at) = same
             && !caller.http_only
             && bucket.cookies.get(at).is_some_and(|cookie| cookie.http_only)
         {
-            return;
+            return false;
         }
         let (expires, owner) = match setting.expires {
             Expiry::Gone => {
                 if let Some(at) = same {
                     bucket.cookies.remove(at);
                 }
-                return;
+                return true;
             }
             Expiry::Session => (None, Some(caller.process)),
             Expiry::Until(time) => (Some(time), None),
@@ -139,6 +139,7 @@ impl Jar {
             None => bucket.cookies.push(cookie),
         }
         self.trim(&setting.domain, caller.process);
+        true
     }
 
     /// ドメイン `domain` の呼び出し側に見える Cookie を上限まで減らす。

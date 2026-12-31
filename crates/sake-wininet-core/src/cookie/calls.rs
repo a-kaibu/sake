@@ -3,10 +3,10 @@
 //! 全て Windows 実機で測った (docs/measured/wininet.md)。`InternetGetCookie` の名前の引数は見ない。
 
 use kome::ProcessId;
-use sake_num::{Absent, OrAbsent as _};
-use sake_winapi::args::{Flags, Number};
+use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::SizeT;
 use sake_winapi::step::{Answer, Halt};
 
 use super::line::parse;
@@ -59,9 +59,10 @@ enum Written {
 
 /// `url` に `名前=データ` を書く。
 fn write(state: &mut Cookies<'_>, (url, name, data): (Va, Va, Va), flags: u32, kind: Kind) -> Result<Written, Halt> {
-    let url = read(&mut state.guest, url, kind)?.absent_default(Absent::Omitted);
     let name = read(&mut state.guest, name, kind)?;
-    let data = read(&mut state.guest, data, kind)?.absent_default(Absent::Omitted);
+    let (Some(url), Some(data)) = (read(&mut state.guest, url, kind)?, read(&mut state.guest, data, kind)?) else {
+        return Ok(Written::Failed(WinError::INVALID_PARAMETER));
+    };
     let site = match site(&url) {
         Ok(site) => site,
         // file: の Cookie は書けるが、読めない
@@ -82,8 +83,7 @@ fn write(state: &mut Cookies<'_>, (url, name, data): (Va, Va, Va), flags: u32, k
     }
     let Ok(mut setting) = line.setting(&site, state.now) else { return Ok(Written::Failed(WinError::INVALID_PARAMETER)) };
     setting.secure = setting.secure || flags & IS_SECURE != 0;
-    state.jar.store(setting, caller);
-    Ok(Written::Accepted)
+    Ok(if state.jar.store(setting, caller) { Written::Accepted } else { Written::Denied })
 }
 
 fn set(mut state: Cookies<'_>, args: (Va, Va, Va), kind: Kind) -> Result<Answer, Halt> {
@@ -94,7 +94,7 @@ fn set(mut state: Cookies<'_>, args: (Va, Va, Va), kind: Kind) -> Result<Answer,
     })
 }
 
-fn set_ex(mut state: Cookies<'_>, (url, name, data, flags): (Va, Va, Va, Flags), kind: Kind) -> Result<Answer, Halt> {
+fn set_ex(mut state: Cookies<'_>, (url, name, data, flags): (Va, Va, Va, Number), kind: Kind) -> Result<Answer, Halt> {
     Ok(match write(&mut state, (url, name, data), flags.0, kind)? {
         Written::Accepted => Answer::fail(WinError::SUCCESS, ACCEPTED),
         Written::Denied => Answer::fail(WinError::code::<4317>(), REJECTED),
@@ -110,10 +110,8 @@ struct Room {
 
 /// `url` の Cookie を入れ物へ書く。
 fn get(mut state: Cookies<'_>, url: Va, out: Room, flags: u32, kind: Kind) -> Result<Answer, Halt> {
-    let url = read(&mut state.guest, url, kind)?.absent_default(Absent::Omitted);
-    if out.size.get() == 0 {
-        return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
-    }
+    let url = read(&mut state.guest, url, kind)?;
+    let Some(url) = url.filter(|_| out.size.get() != 0) else { return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0)) };
     let found = match site(&url) {
         Ok(site) => state.jar.header(&site, Caller { process: state.process, http_only: flags & HTTP_ONLY != 0 }, state.now),
         Err(Refusal::File) => None,
@@ -175,11 +173,11 @@ entry!(
 );
 entry!(
     /// `InternetSetCookieExA(URL, 名前, データ, 旗, 予約)`。予約は見ない。
-    set_ex_a, (Va, Va, Va, Flags, Number), |state, (url, name, data, flags, _)| set_ex(state, (url, name, data, flags), Kind::Ansi)
+    set_ex_a, (Va, Va, Va, Number, SizeT), |state, (url, name, data, flags, _)| set_ex(state, (url, name, data, flags), Kind::Ansi)
 );
 entry!(
     /// `InternetSetCookieExW(URL, 名前, データ, 旗, 予約)`。予約は見ない。
-    set_ex_w, (Va, Va, Va, Flags, Number), |state, (url, name, data, flags, _)| set_ex(state, (url, name, data, flags), Kind::Wide)
+    set_ex_w, (Va, Va, Va, Number, SizeT), |state, (url, name, data, flags, _)| set_ex(state, (url, name, data, flags), Kind::Wide)
 );
 entry!(
     /// `InternetGetCookieA(URL, 名前, 入れ物, 大きさ)`。
@@ -191,9 +189,9 @@ entry!(
 );
 entry!(
     /// `InternetGetCookieExA(URL, 名前, 入れ物, 大きさ, 旗, 予約)`。予約は見ない。
-    get_ex_a, (Va, Va, Va, Va, Flags, Number), |state, (url, _, buffer, size, flags, _)| get(state, url, Room { buffer, size }, flags.0, Kind::Ansi)
+    get_ex_a, (Va, Va, Va, Va, Number, Va), |state, (url, _, buffer, size, flags, _)| get(state, url, Room { buffer, size }, flags.0, Kind::Ansi)
 );
 entry!(
     /// `InternetGetCookieExW(URL, 名前, 入れ物, 大きさ, 旗, 予約)`。予約は見ない。
-    get_ex_w, (Va, Va, Va, Va, Flags, Number), |state, (url, _, buffer, size, flags, _)| get(state, url, Room { buffer, size }, flags.0, Kind::Wide)
+    get_ex_w, (Va, Va, Va, Va, Number, Va), |state, (url, _, buffer, size, flags, _)| get(state, url, Room { buffer, size }, flags.0, Kind::Wide)
 );

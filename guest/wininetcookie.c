@@ -144,6 +144,9 @@ static void api_cookies(void) {
     set_flags("httponly ex", "http://ho.sake-cookie.test/", "ho=1; HttpOnly", 0);
     set_flags("httponly flag", "http://ho.sake-cookie.test/", "ho=1; HttpOnly", 0x2000);
     set("httponly overwrite", "http://ho.sake-cookie.test/", "ho=2");
+    set_flags("httponly overwrite ex", "http://ho.sake-cookie.test/", "ho=3", 0);
+    set("httponly delete", "http://ho.sake-cookie.test/", "ho=2; max-age=0");
+    set_flags("httponly delete ex", "http://ho.sake-cookie.test/", "ho=2; max-age=0", 0);
     get("httponly hidden", "http://ho.sake-cookie.test/");
     get_flags("httponly shown", "http://ho.sake-cookie.test/", 0x2000);
     set_flags("secure flag", "http://sf.sake-cookie.test/", "sf=1", 1);
@@ -155,6 +158,13 @@ static void api_cookies(void) {
     set("null url", NULL, "a=1");
     set("null data", "http://nd.sake-cookie.test/", NULL);
     get("null data get", "http://nd.sake-cookie.test/");
+    SetLastError(MARK);
+    result("null data named", (DWORD)set_cookie("http://nd.sake-cookie.test/", "n", NULL));
+    set("empty data", "http://nd.sake-cookie.test/", "");
+    get("empty data get", "http://nd.sake-cookie.test/");
+    set("empty url", "", "a=1");
+    get("null url get", NULL);
+    get("empty url get", "");
     get("no scheme get", "localhost");
     get("ftp get", "ftp://sake-cookie.test/");
     SetLastError(MARK);
@@ -230,6 +240,10 @@ static void times(void) {
     result("time reserved", (DWORD)to_time("Mon, 5 Feb 2021", fields, 1));
     SetLastError(MARK);
     result("time no output", (DWORD)to_time("Mon, 5 Feb 2021", NULL, 0));
+    SetLastError(MARK);
+    result("time null", (DWORD)to_time(NULL, fields, 0));
+    add_number(fields[0] >= 1601);
+    finish();
 }
 
 static void request(const char *label, const char *url, const char *headers, DWORD flags) {
