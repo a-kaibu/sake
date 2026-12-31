@@ -13,6 +13,7 @@ typedef struct { DWORD width, height, depth, mips, format, usage, bind, cpu, mis
 
 static const char SOURCE[] =
     "float4 ramp_(float4 p : SV_Position) : SV_Target { return float4(1, 0.5, 0.25, (floor(p.x) + 32 * floor(p.y)) / 255); }\n"
+    "float3 three_(float4 p : SV_Position) : SV_Target { return float3(0.5, 0.25, 1); }\n"
     "float4 given_(float4 p : SV_Position, float4 uv : TEXCOORD0) : SV_Target { return float4(0.5, 0.25, 1, uv.z); }\n"
     "struct TWO { float4 first : SV_Target0; float4 second : SV_Target1; };\n"
     "TWO two_(float4 p : SV_Position, float4 uv : TEXCOORD0) { TWO o; o.first = float4(1, 0, 0, uv.z); o.second = float4(0, 1, 0, uv.w); return o; }\n";
@@ -45,10 +46,12 @@ static void bits(const char *name, TARGET *from) {
     must("map", CTX(MAP_CALL, CONTEXT2_MAP)(context, read, 0, 1, 0, &mapped));
     put(name);
     for (y = 0; y < 32; y++) {
-        const DWORD *row = (const DWORD *)((const unsigned char *)mapped.data + y * mapped.row);
-        DWORD word = 0;
+        const unsigned char *row = (const unsigned char *)mapped.data + y * mapped.row;
+        DWORD word = 0, size = pixel_size(from->desc.format), part;
         for (x = 0; x < 32; x++) {
-            word |= (DWORD)(row[x] != 0) << x;
+            for (part = 0; part < size; part++) {
+                word |= (DWORD)(row[x * size + part] != 0) << x;
+            }
         }
         put(" ");
         put_hex(word);
@@ -141,16 +144,43 @@ void entry(void) {
     drop(&other);
     drop(&to);
     to = target(32, 32, 28);
-    for (x = 0; x < 64 * 3; x++) {
-        union { float value; DWORD word; } edge;
-        edge.value = (float)(67 + 6 * (x / 3)) / 512.0f;
-        edge.word += x % 3 - 1;
+    {
+        static const DWORD LARGE[] = {0x7149f2ca, 0x7e800000, 0x7f7fffff, 0x7f800000, 0xff800000, 0x7f800001, 0xffc00000, 0x3f000000};
+        float view[6] = {3, 5, 24, 24, 0, 1};
+        for (x = 0; x < MANY(LARGE); x++) {
+            union { DWORD word; float value; } edge;
+            edge.word = LARGE[x];
+            clear(&to, 0, 0, 0, 0);
+            paint(cover, 0xffffffffu);
+            use(given);
+            whole(0.5f, 0, 0, 1, 1, edge.value, 0);
+            bits("large", &to);
+        }
         clear(&to, 0, 0, 0, 0);
-        paint(cover, 0xffffffffu);
-        use(given);
-        whole(0.5f, 0, 0, 1, 1, edge.value, 0);
-        bits("sweep", &to);
+        CTX(RECTS_CALL, CONTEXT2_RS_SET_VIEWPORTS)(context, 1, view);
+        whole(0.5f, 0, 0, 1, 1, 0.5f, 0);
+        bits("moved", &to);
     }
+    drop(&to);
+    {
+        static const DWORD FORMATS[] = {41, 61, 2, 10};
+        for (x = 0; x < MANY(FORMATS); x++) {
+            to = target(32, 32, FORMATS[x]);
+            clear(&to, 0, 0, 0, 0);
+            paint(cover, 0xffffffffu);
+            use(given);
+            whole(0.5f, 0, 0, 1, 1, 0.5f, 0);
+            bits("format", &to);
+            drop(&to);
+        }
+    }
+    to = target(32, 32, 28);
+    clear(&to, 0, 0, 0, 0);
+    paint(cover, 0xffffffffu);
+    code = build("three_", "ps_4_0", &size);
+    use(shader(code, size));
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    bits("three", &to);
     put("d3d11a2c: end\r\n");
     ExitProcess(42);
 }
