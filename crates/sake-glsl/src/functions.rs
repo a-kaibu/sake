@@ -5,15 +5,26 @@ use crate::builtins;
 use crate::expression::spelled;
 use crate::kind::Kind;
 use crate::parse::{Parser, RESERVED};
+use crate::records::Spec;
 use crate::tokens::{Token, Version};
 use crate::tree::{Expr, Function, Node, Parameter, Passing, Variable};
 
 /// 呼び出しと、その答えの型 (`void` は無し)。
 pub(crate) struct Invocation {
+    /// 構造体の答えの型と、答えの欄を受ける変数の型。
+    pub(crate) record: Option<usize>,
+    pub(crate) receivers: Vec<Kind>,
     pub(crate) called: String,
     pub(crate) arguments: Vec<Expr>,
     pub(crate) written: Vec<bool>,
     pub(crate) gives: Option<Kind>,
+}
+
+/// 呼び出しの引数。
+pub(crate) enum Argument {
+    Plain(Expr),
+    /// 構造体の型と欄の値と、書き込み先にできるか。
+    Record(usize, Vec<Expr>, bool),
 }
 
 /// 関数の HLSL での名前。
@@ -82,18 +93,23 @@ impl Parser {
         }
     }
 
-    /// 型の並び `given` をそのまま受けるか、`int` を `float` にして受けるか。
-    fn takes(&self, function: &Function, given: &[Kind], convert: bool) -> bool {
-        let fits = |(parameter, &kind): (&Parameter, &Kind)| {
-            let wanted = parameter.variable.kind;
-            let converted = convert && self.version == Version::V120 && parameter.passing == Passing::In && kind == Kind::Int && wanted == Kind::Float;
-            wanted == kind || converted
-        };
-        function.params.len() == given.len() && function.params.iter().zip(given).all(fits)
+    /// 引数の並びをそのまま受けるか、`int` を `float` にして受けるか。
+    fn takes(&self, function: &Function, given: &[Argument], convert: bool) -> bool {
+        let convert = convert && self.version == Version::V120;
+        let mut passings = function.params.iter();
+        function.signature.len() == given.len() && function.signature.iter().zip(given).all(|(&wanted, argument)| {
+            let width = match argument {
+                Argument::Plain(_) => 1,
+                Argument::Record(_, values, _) => values.len(),
+            };
+            let passing = passings.next().map(|parameter| parameter.passing);
+            passings.by_ref().take(width.saturating_sub(1)).for_each(drop);
+            passing.is_some_and(|passing| Self::argument_fits(wanted, passing, argument, convert))
+        })
     }
 
     /// `given` を受ける関数 `name`。二つ以上あれば決まらず、コンパイルに失敗する。
-    fn only(&self, name: &[u8], given: &[Kind], convert: bool) -> Result<Option<usize>, Refused> {
+    fn only(&self, name: &[u8], given: &[Argument], convert: bool) -> Result<Option<usize>, Refused> {
         let mut found = None;
         for (index, function) in self.shader.functions.iter().enumerate() {
             if function.name == name && self.takes(function, given, convert) {
@@ -108,26 +124,49 @@ impl Parser {
 
     /// 利用者の関数 `name` の呼び出し。名前の後から。
     pub(crate) fn invocation_of(&mut self, name: &[u8], depth: u8) -> Result<Invocation, Refused> {
-        let arguments = self.arguments(depth)?;
-        let given: Vec<Kind> = arguments.iter().map(|argument| argument.kind).collect();
+        self.expect(b"(")?;
+        let mut given = Vec::new();
+        while !self.eat(b")") {
+            if !given.is_empty() {
+                self.expect(b",")?;
+            }
+            given.push(self.argument(depth)?);
+        }
         let index = match self.only(name, &given, false)? {
             Some(index) => Some(index),
             None => self.only(name, &given, true)?,
         }
         .ok_or(Refused::Invalid)?;
+        let mut arguments = Vec::new();
+        let mut settable = Vec::new();
+        for argument in given {
+            match argument {
+                Argument::Plain(value) => {
+                    settable.push(self.assignable(&value));
+                    arguments.push(value);
+                }
+                Argument::Record(_, values, named) => {
+                    for value in values {
+                        settable.push(named && self.assignable(&value));
+                        arguments.push(value);
+                    }
+                }
+            }
+        }
         let function = self.shader.functions.get(index).ok_or(Refused::Syntax)?;
-        let writable = function.params.iter().zip(&arguments).all(|(parameter, argument)| parameter.passing == Passing::In || self.assignable(argument));
-        if !writable {
+        if !function.params.iter().zip(&settable).all(|(parameter, &settable)| parameter.passing == Passing::In || settable) {
             return Err(Refused::Invalid);
         }
         let gives = function.result;
+        let record = function.record;
+        let receivers = function.params.iter().skip(arguments.len()).map(|parameter| parameter.variable.kind).collect();
         let written = function.params.iter().map(|parameter| parameter.passing != Passing::In).collect();
         self.calls.push(index);
-        Ok(Invocation { called: mangled(index, name), arguments, written, gives })
+        Ok(Invocation { record, receivers, called: mangled(index, name), arguments, written, gives })
     }
 
     /// 引数の一つの宣言。名前は原型では省ける。
-    fn parameter(&mut self) -> Result<Parameter, Refused> {
+    fn parameter(&mut self) -> Result<(Spec, Vec<Parameter>), Refused> {
         let constant = self.eat_word(b"const");
         let passing = if self.eat_word(b"out") {
             Passing::Out
@@ -141,33 +180,44 @@ impl Parser {
         if constant && passing != Passing::In {
             return Err(Refused::Invalid);
         }
+        if let Some(id) = self.peek().and_then(|token| if let Token::Word(word) = token { self.record_named(word) } else { None }) {
+            self.at = self.at.saturating_add(1);
+            // 名前の無い構造体の引数は読まない。
+            if !matches!(self.peek(), Some(Token::Word(_))) {
+                return Err(Refused::Syntax);
+            }
+            return Ok((Spec::Record(id), self.record_parameter(id, passing, constant)?));
+        }
         let kind = self.kind()?;
         let named = matches!(self.peek(), Some(Token::Word(_)));
         let variable = if named { self.declared(kind)? } else { Variable { name: Vec::new(), kind, length: None } };
         if named {
             self.declare(variable.clone(), constant);
         }
-        Ok(Parameter { passing, variable })
+        Ok((Spec::Plain(kind), vec![Parameter { passing, variable }]))
     }
 
     /// `(` の後の引数の宣言。
-    fn parameters(&mut self) -> Result<Vec<Parameter>, Refused> {
+    fn parameters(&mut self) -> Result<(Vec<Spec>, Vec<Parameter>), Refused> {
+        let mut signature = Vec::new();
         let mut params = Vec::new();
         if self.eat_word(b"void") {
             self.expect(b")")?;
-            return Ok(params);
+            return Ok((signature, params));
         }
         while !self.eat(b")") {
-            if !params.is_empty() {
+            if !signature.is_empty() {
                 self.expect(b",")?;
             }
-            params.push(self.parameter()?);
+            let (spec, parts) = self.parameter()?;
+            signature.push(spec);
+            params.extend(parts);
         }
-        Ok(params)
+        Ok((signature, params))
     }
 
     /// 型 `result` の後の、`main` でない関数の原型か定義。
-    pub(crate) fn function(&mut self, result: Option<Kind>, name: Vec<u8>) -> Result<(), Refused> {
+    pub(crate) fn function(&mut self, result: Option<Kind>, record: Option<usize>, name: Vec<u8>) -> Result<(), Refused> {
         // 組み込み関数の置き換えは読まない。
         if builtins::is_builtin(&name) || name == b"ftransform" {
             return Err(Refused::Name);
@@ -181,16 +231,19 @@ impl Parser {
         }
         self.locals.clear();
         self.expect(b"(")?;
-        let params = self.parameters()?;
-        let same = |one: &Function| one.name == name && one.params.len() == params.len() && one.params.iter().zip(&params).all(|(one, other)| one.variable.kind == other.variable.kind);
+        let (signature, mut params) = self.parameters()?;
+        if let Some(id) = record {
+            params.extend(self.record_outputs(id)?);
+        }
+        let same = |one: &Function| one.name == name && one.signature == signature;
         if let Some(function) = self.shader.functions.iter().find(|one| same(one)) {
             // 答えの型と渡し方は、宣言の間で同じ。
-            let agrees = function.result == result && function.params.iter().zip(&params).all(|(one, other)| one.passing == other.passing);
+            let agrees = function.result == result && function.record == record && function.params.iter().zip(&params).all(|(one, other)| one.passing == other.passing);
             if !agrees {
                 return Err(Refused::Invalid);
             }
         } else {
-            self.shader.functions.push(Function { name: name.clone(), params: params.clone(), result, body: None, calls: Vec::new() });
+            self.shader.functions.push(Function { name: name.clone(), params: params.clone(), result, signature: signature.clone(), record, body: None, calls: Vec::new() });
         }
         let at = self.shader.functions.iter().position(same).ok_or(Refused::Syntax)?;
         if self.eat(b";") {
@@ -198,11 +251,12 @@ impl Parser {
         }
         self.calls.clear();
         self.result = result;
+        self.gives = record;
         let (body, returned) = self.block()?;
         let calls = core::mem::take(&mut self.calls);
         let function = self.shader.functions.get_mut(at).ok_or(Refused::Syntax)?;
         // 二度の定義と、値を返す `return` の無い関数は、コンパイルに失敗する。
-        if function.body.is_some() || (result.is_some() && !returned) {
+        if function.body.is_some() || ((result.is_some() || record.is_some()) && !returned) {
             return Err(Refused::Invalid);
         }
         function.params = params;

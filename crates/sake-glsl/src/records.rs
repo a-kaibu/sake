@@ -1,6 +1,7 @@
 //! 構造体。値は持たず、欄ごとの変数に分ける。変数 `s` の欄 `color` は、名前が `s.color` の変数で、
 //! 一様変数の名前もこの形になる (guest/gl2struct)。全体の代入と組み立ては、欄ごとの代入にする。
 
+mod call;
 mod declare;
 
 use crate::Refused;
@@ -9,9 +10,9 @@ use crate::parse::{Parser, RESERVED};
 use crate::tokens::Token;
 use crate::tree::{Expr, Node};
 
-/// 欄の型。
-#[derive(Clone, Copy)]
-enum Spec {
+/// 欄と引数の型。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Spec {
     Plain(Kind),
     Record(usize),
 }
@@ -39,10 +40,10 @@ pub(crate) enum Member {
 }
 
 /// 一つの欄の変数。
-pub(super) struct Cell {
-    pub(super) name: Vec<u8>,
-    pub(super) kind: Kind,
-    pub(super) length: Option<u16>,
+pub(crate) struct Cell {
+    pub(crate) name: Vec<u8>,
+    pub(crate) kind: Kind,
+    pub(crate) length: Option<u16>,
 }
 
 /// `path` の欄 `field`。
@@ -65,7 +66,7 @@ impl Parser {
     }
 
     /// 型の欄の変数の並び。
-    pub(super) fn cells(&self, id: usize, path: &[u8], out: &mut Vec<Cell>) -> Result<(), Refused> {
+    pub(crate) fn cells(&self, id: usize, path: &[u8], out: &mut Vec<Cell>) -> Result<(), Refused> {
         for field in &self.records.get(id).ok_or(Refused::Syntax)?.fields {
             let name = joined(path, &field.name);
             match field.spec {
@@ -145,7 +146,7 @@ impl Parser {
     }
 
     /// 構造体の全体の値を、欄の順の式にする。型の組み立てか、同じ型の構造体の名前。
-    pub(super) fn record_value(&mut self, id: usize) -> Result<Vec<Expr>, Refused> {
+    pub(crate) fn record_value(&mut self, id: usize) -> Result<Vec<Expr>, Refused> {
         let word = self.word()?;
         if self.instance(&word).is_none() && self.record_named(&word) == Some(id) {
             return self.record_built(id);

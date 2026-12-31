@@ -128,6 +128,10 @@ impl Parser {
         let word = self.word()?;
         if self.calls_function(&word) {
             let invocation = self.invocation_of(&word, DEPTH)?;
+            // `for` の回の後の、構造体を返す呼び出しは読まない。
+            if invocation.record.is_some() {
+                return Err(Refused::Syntax);
+            }
             return Ok(Statement::Invoke(invocation.called, invocation.arguments, invocation.written, invocation.gives));
         }
         self.assignment(&word, None)
@@ -167,7 +171,10 @@ impl Parser {
     }
 
     /// `return` の後。
-    fn returned(&mut self) -> Result<Statement, Refused> {
+    fn returned(&mut self, out: &mut Vec<Statement>) -> Result<Statement, Refused> {
+        if let Some(id) = self.gives {
+            return self.record_returned(id, out);
+        }
         let value = if self.eat(b";") {
             None
         } else {
@@ -218,7 +225,7 @@ impl Parser {
             return self.declaration(kind, false, out);
         }
         let statement = if word == b"return" {
-            self.returned()?
+            self.returned(out)?
         } else if word == b"if" {
             self.conditional(depth)?
         } else if word == b"for" {
@@ -243,7 +250,9 @@ impl Parser {
         } else if self.calls_function(&word) {
             let invocation = self.invocation_of(&word, DEPTH)?;
             self.expect(b";")?;
-            Statement::Invoke(invocation.called, invocation.arguments, invocation.written, invocation.gives)
+            // 使わない構造体の答えも、置く所は要る。
+            self.invoked(invocation, out);
+            return Ok(());
         } else if matches!(self.peek(), Some(Token::Word(_))) {
             return Err(self.no_type(&word));
         } else if self.instance(&word).is_some() {

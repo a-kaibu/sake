@@ -71,7 +71,7 @@ impl Parser {
             self.cells(id, &name, &mut cells)?;
             // 初めの値の中では、新しい名前はまだ見えない。
             let values = if self.eat(b"=") {
-                let values = self.record_value(id)?;
+                let values = self.record_given(id, out)?;
                 if constant && !values.iter().all(|value| self.is_constant(value)) {
                     return Err(Refused::Invalid);
                 }
@@ -108,7 +108,7 @@ impl Parser {
         }
         let mut cells = Vec::new();
         self.cells(id, &path, &mut cells)?;
-        let values = self.record_value(id)?;
+        let values = self.record_given(id, out)?;
         // 右辺が左辺の欄を読むので、全ての値を取ってから書く。
         let mut writes = Vec::new();
         for (cell, value) in cells.into_iter().zip(values) {
@@ -127,7 +127,7 @@ impl Parser {
     }
 
     /// 構造体の変数の名前を見えるようにする。
-    fn declare_record(&mut self, name: Vec<u8>, id: usize) {
+    pub(crate) fn declare_record(&mut self, name: Vec<u8>, id: usize) {
         let text = spelled("record_", &name);
         self.locals.push(Local { variable: Variable { name, kind: Kind::Float, length: None }, text, constant: false, record: Some(id) });
     }
