@@ -5678,6 +5678,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rebarshow"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rebarshow6"
+about = "画面に出した ReBarWindow32 の絵を問うゲスト (`guest/rebarshow6.c`、コモンコントロール版 6)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusshow"
 about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
 golden = true
