@@ -284,6 +284,20 @@ static void techniques_of(void) {
 }
 
 /* どの名前でもない文字列、NULL のハンドル、要素より多い数と 0 個。 */
+/* 0 個の読み書き。 */
+static void empty_arrays(D3DXHANDLE at) {
+    static const DWORD SLOTS[] = {24, 25, 28, 29, 37, 40, 41, 43, 47, 49};
+    static const char *const NAMES[] = {"SetBoolArray 0", "GetBoolArray 0", "SetIntArray 0", "GetIntArray 0",
+                                        "GetVectorArray 0", "SetMatrixArray 0", "GetMatrixArray 0",
+                                        "GetMatrixPointerArray 0", "GetMatrixTransposeArray 0", "GetMatrixTransposePointerArray 0"};
+    DWORD data[WORDS];
+    DWORD i;
+    for (i = 0; i < sizeof SLOTS / sizeof *SLOTS; i++) {
+        clear_words(data);
+        read_back(NAMES[i], METHOD(effect, SLOTS[i], BYTES_AT)(effect, at, data, 0), data);
+    }
+}
+
 static void edges(void) {
     DWORD data[WORDS];
     static const char *const HANDLES[] = {"missing", NULL, "one", "v4a", "ma", "four"};
@@ -298,6 +312,7 @@ static void edges(void) {
         clear_words(data);
         read_back("GetFloatArray 0", METHOD(effect, 33, BYTES_AT)(effect, at, data, 0), data);
         said("SetFloatArray 0", METHOD(effect, 32, BYTES_AT)(effect, at, data, 0));
+        empty_arrays(at);
         clear_words(data);
         read_back("GetVectorArray 3", METHOD(effect, 37, BYTES_AT)(effect, at, data, 3), data);
         said("SetVectorArray 0", METHOD(effect, 36, BYTES_AT)(effect, at, float_in, 0));

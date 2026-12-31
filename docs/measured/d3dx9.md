@@ -378,6 +378,7 @@ guest/d3dxfxset.c で測った。sake は `sake_d3dx9_core::effect::values` と 
 - *Array の数は語の数。行列は列を先に数え、呼び出し側の配列の中の場所は行、列の順の番号。多い分は使わない。
 - *VectorArray と *MatrixArray は配列だけで、要素より多い数は D3DERR_INVALIDCALL。
 - GetMatrix は行列だけ。GetMatrixTranspose は一つの数とベクトルも、入れ替えずに 1 行目に返す。
-- SetString は中身の写しを持つ。SetTexture は新しい物を AddRef してから前の物を Release し、同じ物なら何も呼ばない。GetTexture と GetValue は AddRef する。効果を忘れるときは持っているテクスチャを Release する。
+- SetString は中身の写しを持つ。SetTexture は新しい物を AddRef してから前の物を Release し、同じ物なら何も呼ばない。GetTexture と GetValue は AddRef する。効果を忘れるときは、シェーダーを Release した後に、持っているテクスチャを Release する。
+- Get*Array の数が 0 なら、ハンドルが指すものを見ずに成功する (Set*Array は見る)。
 - SetTechnique は NULL と無い名前が D3DERR_INVALIDCALL。
 

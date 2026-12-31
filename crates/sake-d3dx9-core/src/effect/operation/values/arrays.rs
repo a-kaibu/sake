@@ -36,6 +36,11 @@ impl<T: Typed> Function for GetArray<T> {
     type Args = (ComObject, Handle, Va, Number);
 
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out, Number(count)): Self::Args) -> Result<Begun, Halt> {
+        // 0 語の読みは、ハンドルが指すものを見ずに成功する (guest/d3dxfxset.c の edges)。
+        if count == 0 {
+            screen.effect(this)?;
+            return Ok(done());
+        }
         let Some((found, from)) = target(screen, this, handle)?.as_ref().and_then(kind) else { return Ok(invalid()) };
         let values = stored(screen.effect(this)?, &found)?.to_vec();
         for index in found.shape.visited(count) {

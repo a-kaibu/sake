@@ -1609,9 +1609,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -1623,9 +1643,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -1642,6 +1682,26 @@ GetValue = 0x00000000
 GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x00000000
+SetBoolArray 0 = 0x00000000
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x00000000
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -1653,9 +1713,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -1667,9 +1747,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -1685,6 +1785,26 @@ GetValue = 0x00000000
 GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x00000000
+SetBoolArray 0 = 0x00000000
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x00000000
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -4970,9 +5090,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -4984,9 +5124,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -4998,9 +5158,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -5016,6 +5196,26 @@ GetValue = 0x00000000
 GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x00000000
+SetBoolArray 0 = 0x00000000
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x00000000
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x00000000
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x00000000
@@ -5033,6 +5233,26 @@ GetValue = 0x00000000
 GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x00000000
+SetBoolArray 0 = 0x00000000
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x00000000
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x00000000
+  
+GetMatrixArray 0 = 0x00000000
+  
+GetMatrixPointerArray 0 = 0x00000000
+  
+GetMatrixTransposeArray 0 = 0x00000000
+  
+GetMatrixTransposePointerArray 0 = 0x00000000
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -5044,9 +5264,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -5546,9 +5786,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -5560,9 +5820,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -5574,9 +5854,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -5588,9 +5888,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -5602,9 +5922,29 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
@@ -5616,18 +5956,38 @@ GetFloat = 0x8876086c
   
 GetValue = 0x8876086c
   
-GetFloatArray 0 = 0x8876086c
+GetFloatArray 0 = 0x00000000
   
 SetFloatArray 0 = 0x8876086c
+SetBoolArray 0 = 0x8876086c
+  
+GetBoolArray 0 = 0x00000000
+  
+SetIntArray 0 = 0x8876086c
+  
+GetIntArray 0 = 0x00000000
+  
+GetVectorArray 0 = 0x8876086c
+  
+SetMatrixArray 0 = 0x8876086c
+  
+GetMatrixArray 0 = 0x8876086c
+  
+GetMatrixPointerArray 0 = 0x8876086c
+  
+GetMatrixTransposeArray 0 = 0x8876086c
+  
+GetMatrixTransposePointerArray 0 = 0x8876086c
+  
 GetVectorArray 3 = 0x8876086c
   
 SetVectorArray 0 = 0x8876086c
 GetMatrixArray 3 = 0x8876086c
   
 SetTexture = 0x8876086c
-  texture second Release
   pixel Release
   vertex Release
+  texture second Release
   Release
 Release=0x00000000
 d3dxfxset: end

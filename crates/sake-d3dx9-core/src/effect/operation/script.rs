@@ -62,8 +62,8 @@ pub fn created(shaders: usize) -> Option<Vec<Item>> {
 /// @test(effect::tests::the_script_makes_and_drops_each_shader_once)
 pub fn released(shaders: usize, textures: &[u32]) -> Option<Vec<Item>> {
     let count = sake_num::len32(shaders)?;
-    let mut items: Vec<Item> = textures.iter().copied().map(Item::Unhold).collect();
-    items.extend((0..count).map(Item::Drop));
+    let mut items: Vec<Item> = (0..count).map(Item::Drop).collect();
+    items.extend(textures.iter().copied().map(Item::Unhold));
     items.push(Item::Release);
     items.reverse();
     Some(items)
