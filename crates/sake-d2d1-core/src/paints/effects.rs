@@ -27,7 +27,7 @@ pub(super) fn draw(painting: &mut dyn Painting, (this, image): (u32, u32), offse
     let effect = painting.output(image).ok_or_else(|| refused(D2d1Case::NotObject))?;
     let held = target(painting, this).map_err(refused)?;
     plain(held).map_err(|_| refused(D2d1Case::UnmeasuredEffect))?;
-    if held.queue.layered() || held.format.code != BGRA || held.format.alpha != PREMULTIPLIED || held.place.bitmap().is_some_and(|bitmap| effect.inputs().contains(&bitmap)) {
+    if held.queue.layered() || held.format.code != BGRA || held.format.alpha != PREMULTIPLIED || held.place.bitmap().is_some_and(|bitmap| effect.inputs().0 == bitmap || effect.inputs().1 == bitmap) {
         return Err(refused(D2d1Case::UnmeasuredEffect));
     }
     paint(painting, this, |painting, canvas| {

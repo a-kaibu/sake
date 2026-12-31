@@ -77,11 +77,11 @@ impl Effect {
     /// # 契約
     /// - 後: Flood は両方 0、入力が一つのエフェクトは二つ目が 0 @test(sake_d2d1_core::effects::tests::only_bound_effects_hold_inputs)
     #[must_use]
-    pub const fn inputs(&self) -> [u32; 2] {
+    pub const fn inputs(&self) -> (u32, u32) {
         match self {
-            Effect::Flood(_) => [0; 2],
-            Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } => [*input, 0],
-            Effect::Composite { inputs, .. } => *inputs,
+            Effect::Flood(_) => (0, 0),
+            Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } => (*input, 0),
+            Effect::Composite { inputs: [first, second], .. } => (*first, *second),
         }
     }
 

@@ -62,10 +62,10 @@ proptest! {
 
     #[test]
     fn only_bound_effects_hold_inputs(first in any::<u32>(), second in any::<u32>()) {
-        prop_assert_eq!(bound(first).inputs(), [first, 0]);
-        prop_assert_eq!(Effect::Crop { area: [0; 4], input: first }.inputs(), [first, 0]);
-        prop_assert_eq!(Effect::Composite { mode: Composite::Xor, inputs: [first, second] }.inputs(), [first, second]);
-        prop_assert_eq!(Effect::Flood([Real::ONE; 4]).inputs(), [0, 0]);
+        prop_assert_eq!(bound(first).inputs(), (first, 0));
+        prop_assert_eq!(Effect::Crop { area: [0; 4], input: first }.inputs(), (first, 0));
+        prop_assert_eq!(Effect::Composite { mode: Composite::Xor, inputs: [first, second] }.inputs(), (first, second));
+        prop_assert_eq!(Effect::Flood([Real::ONE; 4]).inputs(), (0, 0));
     }
 
     #[test]
@@ -78,7 +78,7 @@ proptest! {
             if let Some(input) = usize::try_from(index).ok().and_then(|index| inputs.get_mut(index)).filter(|_| slotted) {
                 *input = held;
             }
-            prop_assert_eq!(effect.inputs(), inputs);
+            prop_assert_eq!(effect.inputs(), (inputs[0], inputs[1]));
         }
     }
 
