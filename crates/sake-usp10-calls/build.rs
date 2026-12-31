@@ -1,4 +1,4 @@
-//! 測った出力 (guest/) から、usp10 が `include!` する文字の種類の表 (`OUT_DIR/scripts_table.rs`) を作る。
+//! 測った出力 (guest/) から、 `include!` する文字の種類の表 (`OUT_DIR/scripts_table.rs`) を作る。
 
 #[path = "build/scripts.rs"]
 mod scripts;
