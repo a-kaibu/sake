@@ -130,6 +130,32 @@ fn arm64_inner_blocks_loop_inside_their_region() {
     }
 }
 
+/// 入口を自分で呼ぶ再帰 (clang の作る fib) は、一つの module の中で進み、どの実行量でも参照実行器と同じに止まる。
+#[test]
+fn arm64_recursion_stays_in_one_module() {
+    // stp x29,x30,[sp,#-32]!; stp x20,x19,[sp,#16]; mov x19,x0; cmp x0,#2; mov x20,xzr; mov x29,sp; b.lo 13
+    // 7: sub x0,x19,#1; bl 0; sub x19,x19,#2; add x20,x0,x20; cmp x19,#1; b.hi 7
+    // 13: add x0,x19,x20; ldp x20,x19,[sp,#16]; ldp x29,x30,[sp],#32; ret
+    let words = [
+        0xA9BE_7BFD, 0xA901_4FF4, 0xAA00_03F3, 0xF100_081F, 0xAA1F_03F4, 0x9100_03FD, 0x5400_00E3, //
+        0xD100_0660, 0x97FF_FFF8, 0xD100_0A73, 0x8B14_0014, 0xF100_067F, 0x54FF_FF68, //
+        0x8B14_0260, 0xA941_4FF4, 0xA8C2_7BFD, 0xD65F_03C0,
+    ];
+    let mut pair = program(&words, 0);
+    let initial = pair.cpu;
+    for budget in 1..=80 {
+        pair.cpu = initial;
+        pair.cpu.set(x(0), Size::X, 6);
+        pair.run(&format!("実行量 {budget}"), None, budget);
+    }
+    let mut pair = program(&words, 0);
+    pair.cpu.set(x(0), Size::X, 15);
+    pair.run("再帰", None, 1_000_000);
+    assert_eq!(pair.cpu.get(x(0)), 610);
+    let stats = pair.jit.stats();
+    assert!(stats.translated <= 3 && stats.calls < 10, "{stats:?}");
+}
+
 /// 誤差の無い和のループは、不正確の印が立つ前も翻訳したコードの中で終わり、割り算が印を立てた後のループも、印の仮定を替えて続く。
 #[test]
 fn arm64_floats_stay_translated_before_and_after_the_first_rounding() {

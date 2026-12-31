@@ -155,3 +155,22 @@ fn a_wide_loop_calling_lower_code_is_one_module() {
     pair.write(CODE + 6, &[0x29]);
     pair.run("書き換え", None, 1000);
 }
+
+/// 入口を自分で呼ぶ再帰は、呼び出し・復帰・復帰して続くループが一つの module の中で進み、どの実行量でも参照実行器と同じに止まる。
+#[test]
+fn a_wide_recursion_is_one_module() {
+    // 0: push rbx; mov rbx,rcx; xor eax,eax; cmp rcx,2; jb 0x24
+    // 0xc: push rax; lea rcx,[rbx-1]; call 0; pop rdx; add rax,rdx; sub rbx,2; cmp rbx,1; ja 0xc
+    // 0x24: add rax,rbx; pop rbx; ret
+    let code = [
+        0x53, 0x48, 0x89, 0xCB, 0x31, 0xC0, 0x48, 0x83, 0xF9, 0x02, 0x72, 0x18, //
+        0x50, 0x48, 0x8D, 0x4B, 0xFF, 0xE8, 0xEA, 0xFF, 0xFF, 0xFF, 0x5A, 0x48, 0x01, 0xD0, //
+        0x48, 0x83, 0xEB, 0x02, 0x48, 0x83, 0xFB, 0x01, 0x77, 0xE8, //
+        0x48, 0x01, 0xD8, 0x5B, 0xC3,
+    ];
+    every_budget(&mut x64_pair(&code, 6), "再帰", 60, None);
+    let mut pair = x64_pair(&code, 15);
+    pair.run("再帰", None, 1_000_000);
+    let stats = pair.jit.stats();
+    assert!(stats.translated <= 4 && stats.calls < 10, "{stats:?}");
+}
