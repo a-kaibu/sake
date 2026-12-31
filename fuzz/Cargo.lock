@@ -992,6 +992,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "kome",
+ "sake-core",
  "sake-input-core",
  "sake-num",
  "sake-ole32-core",
