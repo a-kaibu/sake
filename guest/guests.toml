@@ -14636,6 +14636,13 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipitp"
+about = "比例の書体の灰色と三色の斜体の字 (行に割り付ける書式)"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "dlgindirect"
 about = "ゲストのメモリのテンプレートから開く DialogBoxIndirectParamA の答えとダイアログの状態を問うゲスト (`guest/dlgindirect.c`)。"
 golden = true

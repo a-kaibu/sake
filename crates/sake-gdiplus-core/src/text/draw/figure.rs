@@ -189,7 +189,9 @@ impl Text<'_> {
         let matched = match style {
             Style::Solid | Style::Bare => true,
             Style::Fine => !self.bold && matches!(self.hint, Hint::Fitted),
-            Style::Gray | Style::Split | Style::Color => false,
+            // 比例の書体の斜体は、活字の並べ方でない書式で合う。活字の並べ方は字の位置が違う。
+            Style::Gray | Style::Color => !self.bold && !self.format.typographic,
+            Style::Split => false,
         };
         if (self.bold || self.slanted) && !matched {
             return Err(GdiplusCase::DecoratedText);
