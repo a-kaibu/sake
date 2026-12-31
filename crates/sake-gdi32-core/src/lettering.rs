@@ -4,6 +4,7 @@ use sake_core::end::Broken;
 use sake_font::strike::StrikeError;
 use sake_font::sysface::{Face, FontFile};
 use sake_font::ttf::{Reader, Ttf, tables_at};
+use sake_kernel32_core::codepage::CodePage;
 use sake_winapi::guest::{Guest, OrFault as _, Va};
 use sake_winapi::step::{Answer, Halt};
 
@@ -13,7 +14,8 @@ use crate::dc::Hgdi;
 use crate::logfont::{Bound, Font, SystemFace};
 use crate::memfonts::Registered;
 use crate::runs::utf16_bytes;
-use crate::state::DcState;
+use crate::state::{Bitmap, DcState};
+use crate::stockraster::Raster;
 use crate::typeface::system::{Choice, SystemError};
 
 /// 文字の関数の引くオブジェクトの表と機械のフォント。
@@ -36,8 +38,24 @@ pub trait Lettering {
     /// 機械のフォントのファイル。
     fn files(&self) -> &[FontFile];
 
+    /// `handle` が点の文字の標準のフォントなら、そのファイルのフォント。
+    fn raster(&self, handle: Hgdi) -> Option<&Raster>;
+
+    /// DC に選んだビットマップ `handle`。
+    fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap>;
+
     /// DC `dc` のフォントを、字の形を決める関数で使った。
     fn used(&mut self, dc: Hgdi);
+}
+
+/// 文字の処理の関数の引数のほかに借りるもの。
+pub struct Lettered<'a> {
+    /// フォントの表。
+    pub fonts: &'a mut dyn Lettering,
+    /// ゲストのメモリ。
+    pub guest: Guest<'a>,
+    /// 既定の ANSI コードページ。
+    pub code_page: CodePage,
 }
 
 /// 扱わない理由で止まる。
@@ -56,7 +74,7 @@ pub fn is_no_dc(fonts: &dyn Lettering, dc: u32) -> bool {
 }
 
 /// `dc` の写像が平行移動でなければ断る (DC でなければ何もしない)。
-fn translated(fonts: &dyn Lettering, dc: u32) -> Result<(), Halt> {
+pub(crate) fn translated(fonts: &dyn Lettering, dc: u32) -> Result<(), Halt> {
     if let Some(state) = fonts.state(Hgdi(dc)) {
         shift(state)?;
     }
@@ -167,6 +185,12 @@ pub(crate) fn read_units(guest: &mut Guest<'_>, at: Va, len: u32) -> Result<Vec<
 /// 出力先に `bytes` を書く。
 pub(crate) fn written(guest: &mut Guest<'_>, out: Va, bytes: &[u8]) -> Result<(), Halt> {
     guest.write(out, bytes).or_fault()?.map_err(|_fault| refused(Gdi32Case::UnwritableOut))
+}
+
+/// 出力先に `bytes` を書いて TRUE。
+pub(crate) fn written_true(lent: &mut Lettered<'_>, out: Va, bytes: &[u8]) -> Result<Answer, Halt> {
+    written(&mut lent.guest, out, bytes)?;
+    Ok(Answer::new(1))
 }
 
 /// 数の答え。

@@ -13,6 +13,7 @@ pub mod color;
 pub mod cover;
 pub mod dash;
 pub mod dashed;
+pub mod effect;
 pub mod figure;
 pub mod fine;
 pub mod flat;

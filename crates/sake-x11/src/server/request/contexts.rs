@@ -5,6 +5,7 @@ use crate::region::Region;
 use crate::server::{Client, Code, Fail, Server, Unsupported};
 use crate::server::id::{ContextId, FontId, PixmapId};
 use crate::server::image::Paint;
+use crate::server::line::Line;
 use crate::server::resource::{Context, Function, Resource};
 use crate::wire::Fields;
 use super::{at_most, rectangles, values};
@@ -30,9 +31,17 @@ impl Server {
                     at_most(value, 3)?;
                     context.paint.solid = value == 0;
                 }
+                4 => context.line.width = value & 0xFFFF,
                 // line-style と join-style は 0 から 2、cap-style と fill-style は 0 から 3。
-                5 | 7 => at_most(value, 2)?,
-                6 => at_most(value, 3)?,
+                5 => {
+                    at_most(value, 2)?;
+                    context.line.style = value;
+                }
+                6 => {
+                    at_most(value, 3)?;
+                    context.line.cap = value;
+                }
+                7 => at_most(value, 2)?,
                 // fill-rule・graphics-exposures・arc-mode は二つに一つ。
                 9 | 22 => at_most(value, 1)?,
                 16 => {
@@ -87,7 +96,7 @@ impl Server {
         let list = values(fields, chosen, COMPONENTS)?;
         self.fresh(client, id)?;
         let (_, depth) = self.paintable(drawable)?;
-        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None, paint: Paint::default() }, &list, 55)?;
+        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None, paint: Paint::default(), line: Line::default() }, &list, 55)?;
         self.resources.insert(id, Resource::Context(context));
         Ok(())
     }

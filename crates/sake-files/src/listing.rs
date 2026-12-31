@@ -120,6 +120,7 @@ impl<S: Store> Files<S> {
         if !entries.is_empty() {
             self.tree.accessed(id, self.rules.reading)?;
         }
+        self.read_through(fd)?;
         Ok(Dirents { position, entries, end: (size >= EXTENDED).then_some(end) })
     }
 

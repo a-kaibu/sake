@@ -172,14 +172,3 @@ pub(super) fn outside(user: &User, parent: Hwnd, rect: Rect) -> Result<bool, End
     let client = user.window(parent.0).ok_or(state("親のウィンドウが無い"))?.client();
     Ok(local(rect, Point { x: 0, y: 0 }).intersect(local(client, Point { x: 0, y: 0 })).is_empty())
 }
-
-/// 画面の座標の長方形 `rect` が、ウィンドウ `parent` のクライアントに収まるか。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 収まれば真 @test(sake::guests minimize::the_default_host_matches_windows)
-pub(super) fn inside(user: &User, parent: Hwnd, rect: Rect) -> Result<bool, End> {
-    let client = user.window(parent.0).ok_or(state("親のウィンドウが無い"))?.client();
-    let area = local(rect, Point { x: 0, y: 0 });
-    Ok(area.intersect(local(client, Point { x: 0, y: 0 })) == area)
-}

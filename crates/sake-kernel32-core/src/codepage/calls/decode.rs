@@ -4,16 +4,17 @@ use crate::codepage::cp932::{self, Invalid};
 use crate::codepage::western::{self, western_unit};
 use crate::codepage::CodePage;
 use crate::counts::Room;
+use sake_winapi::guest::Short;
 
 /// 一文字ずつ書いた結果。
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Written {
     /// 全てを書けた (または大きさを問われて、要る数を数えた)。
-    Done(Vec<u16>),
+    Done(Short<u16>),
     /// 変換できない列で止まった (書いた分)。
-    Untranslatable(Vec<u16>),
+    Untranslatable(Short<u16>),
     /// 入れ物が足りずに止まった (書いた分)。
-    Short(Vec<u16>),
+    Short(Short<u16>),
 }
 
 /// MultiByteToWideChar のフラグの意味。
@@ -35,7 +36,7 @@ pub(super) struct Decoding {
 /// - 拒む: MB_COMPOSITE で分けた 932 の文字が、列の途中で入れ物の境目にかかるなら `None`
 /// - 後: 実機と同じ順 (入れ物が埋まって列が残れば次の文字を読む前に足りない、変換できない列で止まる) で書いた文字と止まった理由 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
 pub(super) fn decode_into(bytes: &[u8], page: CodePage, how: Decoding, capacity: Option<usize>) -> Option<Written> {
-    let mut out = Vec::new();
+    let mut out = Short::new();
     let mut rest = bytes;
     // 残りの切れ端の型紙 (`[first, tail @ ..]`) は Flux が扱えないので、`split_first` で分ける。
     while let Some((first, tail)) = rest.split_first() {
@@ -53,18 +54,19 @@ pub(super) fn decode_into(bytes: &[u8], page: CodePage, how: Decoding, capacity:
                 (unit, next, cp932::decompose(unit))
             }
         };
-        let parts = match split {
-            Some(parts) if how.composite => parts.to_vec(),
-            Some(_) | None => vec![unit],
+        let own = [unit];
+        let parts: &[u16] = match &split {
+            Some(parts) if how.composite => &parts[..],
+            Some(_) | None => &own,
         };
         match room {
             Some(room) if room < parts.len() => {
-                out.extend(parts.iter().take(room));
+                out.extend(parts.iter().copied().take(room));
                 if !next.is_empty() {
                     return (page == CodePage::Western).then_some(Written::Short(out));
                 }
             }
-            Some(_) | None => out.extend(parts),
+            Some(_) | None => out.extend_from_slice(parts),
         }
         rest = next;
     }

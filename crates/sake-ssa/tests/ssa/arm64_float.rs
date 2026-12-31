@@ -100,6 +100,8 @@ fn arm64_floats_match_the_reference_at_the_edges() {
     let mut inside = 0;
     for _ in 0..20_000 {
         let (ram, block, _) = float(&mut rng, Rounding::Rounded);
+        let word = u32::from_le_bytes(ram.bytes.clone().try_into().unwrap_or_default());
+        let (_, fused) = single(word, Rounding::Fused);
         for _ in 0..10 {
             let values = &edges[usize::from(rng.chance())];
             let mut cpu = steady();
@@ -112,6 +114,7 @@ fn arm64_floats_match_the_reference_at_the_edges() {
                 cpu.set(Gpr::X(index), Width::X, value);
             }
             inside += u32::from(stays(&ram, &block, &cpu));
+            stays(&ram, &fused, &cpu);
         }
     }
     assert!(inside > 40_000, "{inside}");
@@ -176,13 +179,13 @@ fn exact_arm64_floats_match_the_reference_at_the_edges() {
 /// 一度だけ丸める積和は、丸めの中間・打ち消し・大きさの離れた和・誤差が下に溢れる端で、参照実行器と同じ。不正確の印が立っていない仮定
 /// では、誤差の無い和だけが終わる。
 #[test]
-fn arm64_fused_sums_round_once() {
+fn native_fused_sums_match_the_reference() {
     let mut rng = Rng::new(0xF3A);
     // fmadd d0,d1,d2,d3; fmadd s0,s1,s2,s3; fmla v0.2d,v1.2d,v2.2d; fmla v0.4s,v1.4s,v2.4s
-    let blocks = [(0x1F42_0C20, Precision::Double), (0x1F02_0C20, Precision::Single), (0x4E62_CC20, Precision::Double), (0x4E22_CC20, Precision::Single)].map(|(word, precision)| ([Rounding::Rounded, Rounding::Exact].map(|rounding| single(word, rounding)), precision));
-    let (mut inside, mut unrounded) = (0, 0);
+    let blocks = [(0x1F42_0C20, Precision::Double), (0x1F02_0C20, Precision::Single), (0x4E62_CC20, Precision::Double), (0x4E22_CC20, Precision::Single)].map(|(word, precision)| ([Rounding::Rounded, Rounding::Exact, Rounding::Fused].map(|rounding| single(word, rounding)), precision));
+    let (mut inside, mut unrounded, mut native) = (0, 0, 0);
     for round in 0..60_000u32 {
-        for ([(ram, block), (_, exact)], precision) in &blocks {
+        for ([(ram, block), (_, exact), (_, fused)], precision) in &blocks {
             let (bits, fraction, bias, spread) = match precision {
                 Precision::Double => (64, 52, 1023, 1000),
                 Precision::Single | Precision::Half => (32, 23, 127, 90),
@@ -210,6 +213,9 @@ fn arm64_fused_sums_round_once() {
                 // 三つの大きさを一緒にずらす。
                 let moved = (rng.next() % (2 * spread)).wrapping_sub(spread).wrapping_mul(1 << fraction);
                 let (a, c) = if rng.chance() { (a.wrapping_add(moved), c.wrapping_add(moved)) } else { (a, c) };
+                // たまに、積だけが下に溢れて 0 になる大きさにして、足す値を 0 にする。
+                let tiny = (bias - 2) << fraction;
+                let (a, b, c) = if rng.next().is_multiple_of(16) { (a.wrapping_sub(moved.wrapping_mul(u64::from(a != c))) & !(!0 << fraction) | 1 << fraction, b.wrapping_sub(tiny), 0) } else { (a, b, c) };
                 let keep = u64::MAX >> (64 - bits);
                 for (slot, value) in lanes.iter_mut().zip([a, b, c]) {
                     *slot |= u128::from(value & keep) << (lane * bits);
@@ -221,9 +227,10 @@ fn arm64_fused_sums_round_once() {
                 cpu.set_vector(Vreg::new(reg), value);
             }
             inside += u32::from(stays(ram, block, &cpu));
+            native += u32::from(stays(ram, fused, &cpu));
             cpu.status = Status::from_register(0);
             unrounded += u32::from(stays(ram, exact, &cpu));
         }
     }
-    assert!(inside > 100_000 && unrounded > 5_000, "{inside} {unrounded}");
+    assert!(inside > 100_000 && unrounded > 5_000 && native > 100_000, "{inside} {unrounded} {native}");
 }

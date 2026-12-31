@@ -29,6 +29,6 @@ fn user_framed_call() {
     let front = matches!(shape, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar);
     let call = framed_call(visible, shape, command);
     assert_eq!(call == Ok(FramedCall::Already), visible && (command == SW_SHOW || shape == FramedShow::EmptyPopup && command == SW_RESTORE || shape == FramedShow::PopupWithArea && (command == SW_SHOWNORMAL || command == SW_RESTORE || command == SW_SHOWDEFAULT) || shape == FramedShow::WithoutMenuBar && command == SW_SHOWDEFAULT || front && command == SW_SHOWNOACTIVATE));
-    assert_eq!(call == Ok(FramedCall::Front), !visible && (front && command == SW_SHOW || shape == FramedShow::WithoutMenuBar && command == SW_SHOWNORMAL));
+    assert_eq!(call == Ok(FramedCall::Front), !visible && (front && command == SW_SHOW || (shape == FramedShow::WithoutMenuBar || shape == FramedShow::MenuBar) && command == SW_SHOWNORMAL));
     assert_eq!(call == Ok(FramedCall::Behind), !visible && (measured && command == SW_SHOWDEFAULT || shape == FramedShow::EmptyPopup && command == SW_SHOW));
 }

@@ -8,7 +8,9 @@ use sake::win::args::{DataLength, Extent, Hdc};
 use super::smooth::text_trace;
 use sake_gdi32_core::runs::{Pen, fitting, stepped, utf16_bytes};
 use sake_gdi32_core::typeset::Spacing;
-use super::widths::{Fonted, fonted, is_no_dc};
+use sake_gdi32_core::fonted::{Fonted, fonted};
+use sake_gdi32_core::lettering::is_no_dc;
+use sake::win::step::ended;
 use super::{control, sysfont_of, system, wire, written_true};
 use sake::end::End;
 use sake::guest::Va;
@@ -54,8 +56,8 @@ fn flat(gdi: &Gdi, dc: u32, unit: u16) -> bool {
 /// - 後: 字ごとの終わりの幅と行の高さ @test(sake::guests westfont::the_default_host_matches_windows) @test(sake::guests textspan::the_default_host_matches_windows) @test(sake::guests fonttrial::the_default_host_matches_windows)
 fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) -> Result<Measured, End> {
     let extra = dc_ref_of(ctx.dll(), api, dc)?.attributes.extra();
-    let font = fonted(ctx, api, dc)?;
-    let height = font.height(api)?;
+    let font = fonted(ctx.dll(), dc).map_err(|halt| ended(api, halt))?;
+    let height = font.height().map_err(|halt| ended(api, halt))?;
     if let Fonted::Raster(raster) = font {
         let mut ends = Vec::with_capacity(text.len());
         let mut end = Pen::default();
@@ -80,7 +82,7 @@ fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) ->
             0xD800..=0xDFFF => return Err(unsupported(api, Gdi32Case::UnmeasuredCharacter)),
             _ => {}
         }
-        let width = font.own_width(api, u32::from(*unit))?;
+        let width = font.own_width(u32::from(*unit)).map_err(|halt| ended(api, halt))?;
         end = stepped(end, Spacing { width: i64::from(width), extra: i64::from(extra) }).ok_or(unsupported(api, Gdi32Case::TooWide))?;
         ends.push(end);
     }

@@ -11,6 +11,7 @@ use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
+use sake_mac_core::thread::Destructor;
 use super::math::Libm;
 use super::super::{Service, Stop, errno};
 use crate::end::Case;
@@ -137,6 +138,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Sort | Function::Sorted => Err(Stop::End(crate::end::state("qsort の呼び出し"))),
             Function::Assert => Err(Stop::End(crate::end::state("assert の呼び出し"))),
             Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),
+            Function::TlvAddress => return self.thread_variable(first),
+            Function::TlvAtexit => {
+                self.libc.local.variables.later(Destructor { at: first, value: second });
+                Ok(0)
+            }
+            Function::NextTlvHandler => return Ok(self.next_variable_function()),
             Function::Fgetc => self.get(first),
             Function::Fgets => self.line(first, second, third),
             Function::Fread => self.fread(first, second, third, fourth),

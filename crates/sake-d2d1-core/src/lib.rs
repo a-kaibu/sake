@@ -14,6 +14,7 @@ pub mod cases;
 pub mod cleartype;
 pub mod dc;
 pub mod drawing;
+pub mod effects;
 pub mod frames;
 pub mod glyphs;
 pub mod factory;

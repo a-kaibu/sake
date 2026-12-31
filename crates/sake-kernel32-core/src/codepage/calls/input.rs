@@ -2,7 +2,7 @@
 
 use sake_num::Clamped;
 use sake_winapi::args::DataLength;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Short, Va};
 use sake_winapi::step::Halt;
 
 use super::{Conversions, refused};
@@ -52,10 +52,10 @@ fn readable<T>(read: Result<T, Halt>) -> Result<Option<T>, Halt> {
 ///
 /// # Errors
 /// kome の失敗。
-pub fn read_bytes(mut guest: Guest<'_>, at: Va, len: Length) -> Result<Option<Vec<u8>>, Halt> {
+pub fn read_bytes(mut guest: Guest<'_>, at: Va, len: Length) -> Result<Option<Short<u8>>, Halt> {
     match len {
-        Length::Counted(count) => readable(guest.read_vec(at, sake_mem::guest::host_len(count))),
-        Length::Terminated => Ok(readable(guest.c_string(at, usize::MAX))?.flatten().map(|mut bytes| {
+        Length::Counted(count) => readable(guest.short_vec(at, sake_mem::guest::host_len(count))),
+        Length::Terminated => Ok(readable(guest.short_string(at))?.flatten().map(|mut bytes| {
             bytes.push(0);
             bytes
         })),
@@ -69,13 +69,13 @@ pub fn read_bytes(mut guest: Guest<'_>, at: Va, len: Length) -> Result<Option<Ve
 ///
 /// # Errors
 /// kome の失敗。
-pub fn read_units(mut guest: Guest<'_>, at: Va, len: Length) -> Result<Option<Vec<u16>>, Halt> {
+pub fn read_units(mut guest: Guest<'_>, at: Va, len: Length) -> Result<Option<Short<u16>>, Halt> {
     match len {
         Length::Counted(count) => {
-            let bytes = readable(guest.read_vec(at, sake_mem::guest::host_len(count).saturating_mul(2)))?;
+            let bytes = readable(guest.short_vec(at, sake_mem::guest::host_len(count).saturating_mul(2)))?;
             Ok(bytes.map(|bytes| bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect()))
         }
-        Length::Terminated => Ok(readable(guest.wide_string(at, usize::MAX))?.flatten().map(|mut units| {
+        Length::Terminated => Ok(readable(guest.short_wide_string(at))?.flatten().map(|mut units| {
             units.push(0);
             units
         })),
@@ -83,13 +83,13 @@ pub fn read_units(mut guest: Guest<'_>, at: Va, len: Length) -> Result<Option<Ve
 }
 
 /// 変換の入力のバイト列と、出力の入れ物の大きさ (`None` は大きさを問う)。
-pub(super) fn multi_byte_input(state: &mut dyn Conversions, (text, text_len, wide_len): (Va, DataLength, DataLength)) -> Result<(Vec<u8>, Option<usize>), Halt> {
+pub(super) fn multi_byte_input(state: &mut dyn Conversions, (text, text_len, wide_len): (Va, DataLength, DataLength)) -> Result<(Short<u8>, Option<usize>), Halt> {
     let Some(bytes) = read_bytes(state.guest(), text, length(text_len.0)?)? else { return Err(refused(Kernel32Case::UnreadableWritableMemory)) };
     Ok((bytes, room(wide_len.0).map_err(refused)?))
 }
 
 /// 変換の入力の UTF-16 の列と、出力の入れ物の大きさ (`None` は大きさを問う)。
-pub(super) fn wide_input(state: &mut dyn Conversions, (wide, wide_len, text_len): (Va, DataLength, DataLength)) -> Result<(Vec<u16>, Option<usize>), Halt> {
+pub(super) fn wide_input(state: &mut dyn Conversions, (wide, wide_len, text_len): (Va, DataLength, DataLength)) -> Result<(Short<u16>, Option<usize>), Halt> {
     let Some(units) = read_units(state.guest(), wide, length(wide_len.0)?)? else { return Err(refused(Kernel32Case::UnreadableWritableMemory)) };
     Ok((units, room(text_len.0).map_err(refused)?))
 }

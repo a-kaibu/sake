@@ -60,4 +60,17 @@ proptest! {
         let written: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         prop_assert_eq!(memory.into_values().collect::<Vec<u8>>(), written);
     }
+
+    /// 短い列の読み出しは、置き場に収まる長さでも超える長さでも、長い読み出しと同じ列を返す。
+    #[test]
+    fn short_reads_agree_with_the_long_ones(text in prop::collection::vec(1_u8..=255, 0..300)) {
+        let mut memory: BTreeMap<u32, u8> = text.iter().copied().chain([0, 0]).zip(0_u32..).map(|(byte, at)| (at, byte)).collect();
+        let mut guest = Guest::sole(&mut memory);
+        let counted = guest.short_vec(Va::new(0), text.len()).map(|bytes| bytes.to_vec());
+        prop_assert_eq!(counted, guest.read_vec(Va::new(0), text.len()));
+        let ended = guest.short_string(Va::new(0)).map(|bytes| bytes.map(|bytes| bytes.to_vec()));
+        prop_assert_eq!(ended, guest.c_string(Va::new(0), usize::MAX));
+        let wide = guest.short_wide_string(Va::new(0)).map(|units| units.map(|units| units.to_vec()));
+        prop_assert_eq!(wide, guest.wide_string(Va::new(0), usize::MAX));
+    }
 }

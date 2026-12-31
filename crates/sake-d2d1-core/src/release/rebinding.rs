@@ -1,6 +1,6 @@
 //! 持つ物を替えて、前の物の参照を返す方法。
 
-use sake_winapi::args::ComObject;
+use sake_winapi::args::{Bool32, ComObject, Index};
 use sake_winapi::guest::Guest;
 use sake_winapi::invoke::Returned;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -10,13 +10,14 @@ use crate::References;
 use crate::bbrush::BitmapBrushes;
 use crate::cases::D2d1Case;
 use crate::drawing::refused;
+use crate::effects::{Effect, Effects};
 use crate::handing::Owed;
 
 #[cfg(test)]
 mod tests;
 
 /// ビットマップのブラシと、その持つビットマップ。
-pub trait Rebinding: Releasing + References + BitmapBrushes {
+pub trait Rebinding: Releasing + References + BitmapBrushes + Effects {
     /// 番地 `at` の装置の物の属する装置。
     fn owner(&self, at: u32) -> Option<u32>;
     /// 番地 `at` のビットマップの属する装置。
@@ -54,6 +55,38 @@ impl Operation for SetBitmap {
         }
         let brush = swapping.objects.bitmap_brush_mut(this.0).ok_or_else(not_object)?;
         let old = core::mem::replace(&mut brush.bitmap, held.0);
+        if old == 0 {
+            return Ok::<_, Halt>(Step::Done(Answer::new(0)));
+        }
+        cleaned(released(swapping.objects, old)?)
+    }
+
+    fn resume(mut swapping: Swapping<'_>, next: Owed, _returned: Returned) -> Cleaned {
+        calling(&mut swapping.guest, next.rest)
+    }
+}
+
+/// ID2D1Effect::SetInput。
+pub struct SetInput;
+
+impl Operation for SetInput {
+    type Args = (ComObject, Index, ComObject, Bool32);
+    type State<'a> = Swapping<'a>;
+    type Ask = Cleanup;
+    type Next = Owed;
+
+    /// # 契約
+    /// - 拒む: 入力を持つエフェクトでないか、0 番でない入力か、同じ装置のビットマップでない物
+    /// - 後: 新しい入力の参照を一つ持ち、前の入力の参照を返す @test(sake_d2d1_core::release::rebinding::tests::effect_inputs_are_held_once) @test(sake::guests d2deffect::the_default_host_matches_windows)
+    fn start(swapping: Swapping<'_>, (this, index, held, _invalidate): Self::Args) -> Cleaned {
+        let not_object = || refused(D2d1Case::NotObject);
+        let device = swapping.objects.owner(this.0).ok_or_else(not_object)?;
+        if index.0 != 0 || swapping.objects.bitmap_owner(held.0) != Some(device) {
+            return Err(refused(D2d1Case::UnmeasuredEffect));
+        }
+        swapping.objects.add_ref(held.0)?;
+        let Some(Effect::ColorMatrix { input, .. }) = swapping.objects.effect(this.0) else { return Err(refused(D2d1Case::UnmeasuredEffect)) };
+        let old = core::mem::replace(input, held.0);
         if old == 0 {
             return Ok::<_, Halt>(Step::Done(Answer::new(0)));
         }

@@ -28,7 +28,7 @@ pub use blocks::{Blocking, CreateDrawingStateBlock, get_desktop_dpi, reload_syst
 pub use devices::{CreateDevice, CreateDeviceAlone, DeviceProperties, MakingDevice, known_device};
 pub use pixels::CreateBitmap;
 pub use sinks::OpenSink;
-pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateImageBrush, CreateLayer, CreateCommandList};
+pub use others::{CreateBitmapBrush, CreateContextBitmapBrush, CreateImageBrush, CreateLayer, CreateCommandList, CreateEffect};
 pub use shapes::{
     Building, CreateEllipseGeometry, CreateGeometryGroup, CreatePathGeometry, CreateRectangleGeometry, CreateRoundedRectangleGeometry,
     CreateStrokeStyle, CreateStrokeStyle1, CreateTransformedGeometry, Factories, Shape, Shaper,
@@ -86,6 +86,8 @@ pub enum Kept {
     Layer([Real; 2]),
     /// 空の描画命令の記録。
     List,
+    /// エフェクト。
+    Effect(crate::effects::Effect),
     /// 道 (ポインタ) の口。装置に属さない。
     Sink(u32),
     /// 色の並び。

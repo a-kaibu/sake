@@ -86,6 +86,7 @@ IMPORT BOOL WINAPI IsWindowUnicode(HWND h);
 IMPORT HWND WINAPI CreateWindowExA(DWORD ex_style, const char *class_name, const char *title, DWORD style, int x, int y, int width, int height, HWND parent, HMENU menu, HINSTANCE instance, void *param);
 IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND h, DWORD *process);
 IMPORT BOOL WINAPI GetWindowPlacement(HWND h, WINDOWPLACEMENT *placement);
+IMPORT BOOL WINAPI SetWindowPlacement(HWND h, const WINDOWPLACEMENT *placement);
 IMPORT BOOL WINAPI SetWindowPos(HWND h, HWND after, int x, int y, int w, int height, UINT flags);
 IMPORT BOOL WINAPI AdjustWindowRectEx(RECT *r, DWORD style, BOOL menu, DWORD ex);
 IMPORT BOOL WINAPI InvalidateRect(HWND h, const RECT *r, BOOL erase);
@@ -352,6 +353,15 @@ static void state(void) {
 }
 
 static const WCHAR GOTHIC[] = {'M', 'S', ' ', 'G', 'o', 't', 'h', 'i', 'c', 0};
+
+/* 見せる前のウィンドウに、問うた置き場を SW_HIDE で置く。 */
+static void placing(void) {
+    WINDOWPLACEMENT placement = {0};
+    placement.length = 44;
+    line("placement_hidden", GetWindowPlacement(window, &placement));
+    placement.show = 0;
+    line("placed", SetWindowPlacement(window, &placement));
+}
 
 static void painting(void) {
     RECT r = {0, 0, 100, 80};
@@ -762,6 +772,7 @@ void entry(void) {
     classes(cls.instance);
     window = CreateWindowExW(0, CLASS_NAME, TITLE, 0x00cf0000u, 10, 10, 320, 240, NULL, NULL, cls.instance, NULL);
     line("window", window != NULL);
+    placing();
     painting();
     scrolling();
     state();

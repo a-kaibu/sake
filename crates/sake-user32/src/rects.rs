@@ -1,4 +1,6 @@
-//! user32 の RECT の関数の表の行 (規則は [`sake_user32_core::rects`]) と、他の関数が矩形を読み書きする入口。
+//! user32 の RECT の関数の表の行 (規則は [`sake_user32_core::rects`]) と SetWindowPlacement の行、他の関数が矩形を読み書きする入口。
+
+mod placement;
 
 use sake::end::End;
 use sake::guest::Va;
@@ -13,7 +15,8 @@ use crate::cases::User32Case;
 use crate::frame::FirstUse;
 
 /// RECT の関数。
-pub static APIS: [Api; 10] = [
+pub static APIS: [Api; 11] = [
+    row!(User32, "SetWindowPlacement", portable placement::set_window_placement),
     row!(User32, "SetRect", pure(memory) calls::set_rect, FirstUse::CALLED),
     row!(User32, "SetRectEmpty", pure(memory) calls::set_rect_empty),
     row!(User32, "CopyRect", pure(memory) calls::copy_rect),

@@ -68,11 +68,13 @@ impl<M: Machine> Processes<M> {
             Step::Over(end) => {
                 let process = task.process.number();
                 let now = since_1970(host.wall()).seconds;
+                self.seconds = now;
                 self.over(memories, disk, process, task, (end, now))?;
             }
             Step::Halt(signal) => self.halt(task, signal),
             Step::Left(code) => {
                 let now = since_1970(host.wall()).seconds;
+                self.seconds = now;
                 self.left(memories, disk, task, (code, now))?;
             }
         }

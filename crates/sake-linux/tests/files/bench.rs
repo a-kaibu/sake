@@ -74,6 +74,7 @@ impl Bench {
 
     /// この機械の CPU の行 `lines` への、Linux の tmpfs の答え。
     pub(super) fn native(&self, lines: &str) -> Tried<(Seen, Identity)> {
+        assert!(!syncs_the_disk(lines), "本物の sync は全てのディスクの書き出しを待つ。sake だけの試験で確かめる");
         let base = Scratch::under(Path::new("/dev/shm"), "files")?;
         std::fs::set_permissions(base.path(), std::fs::Permissions::from_mode(0o700))?;
         chown(base.path(), Some(self.owner.0), Some(self.owner.1))?;
@@ -148,4 +149,15 @@ fn brief(line: &str) -> String {
     }
     text.extend(rest);
     text
+}
+
+/// 行に sync (番号 36) があるか。本物の Linux の sync は、CI ではビルドの出力を全部書き出すまで 20 秒以上返らない。
+fn syncs_the_disk(lines: &str) -> bool {
+    lines.lines().any(|line| line == "36")
+}
+
+#[test]
+fn a_line_that_syncs_is_not_run_on_linux() {
+    assert!(syncs_the_disk("@\n36\n"));
+    assert!(!syncs_the_disk("@\n162 36 0\n360\n"));
 }

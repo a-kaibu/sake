@@ -32,7 +32,7 @@ use crate::fat::Slice;
 use crate::space::Space;
 
 pub use crate::bytes::{PAGE, page_after, page_of};
-pub use crate::linking::{Fixup, Import, Library, Linking, Source, Unlinkable, Value, linking};
+pub use crate::linking::{Fixup, Import, Library, Linking, Source, Template, Unlinkable, Value, linking};
 pub use crate::objc::{Category, Class, Constant, Ivar, Method, Objc, Reference, Selector, Target, Text, Unreadable, objc};
 pub use crate::image::{Main, Masks, Region, Registers, Rights};
 pub use crate::space::END;

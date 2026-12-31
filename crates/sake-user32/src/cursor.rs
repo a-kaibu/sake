@@ -2,15 +2,11 @@
 
 use sake_user32_core::cursorcalls;
 use sake_user32_core::cursors::calls::{self, Choosing, Creating};
-use sake_geom::Size;
 use sake::win::ctx::Ctx;
 use crate::User;
-use sake::win::step::{Guest, halted};
+use sake::win::step::Guest;
 
-use sake::end::End;
-use sake::guest::Va;
 use sake::win::api::Api;
-use sake::win::Reply;
 
 pub use sake_user32_core::cursors::{ARROW, Cursor, Cursors, Hcursor, IconSize, Mono, Picture, Usage, Xor, icon_usage};
 
@@ -24,23 +20,8 @@ pub static APIS: [Api; 6] = [
     row!(User32, "PtInRect", narrow pure(crate::input::api::asked::guest) sake_user32_core::inputask::pt_in_rect, crate::frame::FirstUse::UNMEASURED),
 ];
 
-/// 白黒の AND の面と XOR の面を `at` の番地から読む。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 二つの面。触れられなければ access violation の答え @test(sake::translated guest::cursor::the_translated_run_matches_windows) @test(sake::guests iconown::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 面を読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), [Va; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End>)]
-pub(super) fn read_planes(ctx: &mut Ctx<'_, '_, User>, (width, height): (u32, u32), at_planes: [Va; 2]) -> Result<Result<[Vec<u8>; 2], Reply>, End> {
-    let (at, process) = (ctx.at(), ctx.process());
-    match calls::planes(&mut Guest::new(ctx.env(), process), Size { width, height }, at_planes) {
-        Ok(planes) => Ok(Ok(planes)),
-        Err(halt) => halted("CreateIcon", at, halt).map(Err),
-    }
-}
-
 /// CreateCursor の借りる状態。
-fn creating<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Creating<'a> {
+pub(super) fn creating<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Creating<'a> {
     let process = ctx.process();
     let (user, _, _, env) = ctx.layers();
     Creating { cursors: &mut user.cursors, guest: Guest::new(env, process) }
@@ -50,7 +31,7 @@ fn creating<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Creating<'a> {
 fn choosing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Choosing<'a> {
     let thread = ctx.thread();
     let user = ctx.dll_mut();
-    Choosing { cursors: &mut user.cursors, classes: &user.local.classes, shared: super::icons::shared_cursors(), thread }
+    Choosing { cursors: &mut user.cursors, classes: &user.local.classes, shared: super::icons::shared_icons_and_cursors().cursors, thread }
 }
 
 /// ShowCursor の変える、呼んだスレッドの表示の数。

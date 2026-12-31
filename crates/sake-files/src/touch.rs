@@ -3,7 +3,7 @@
 use crate::store::Store;
 use crate::table::Target;
 use crate::times::{Times, Touch};
-use crate::tree::{NodeId, WRITE};
+use crate::tree::{Reached, WRITE};
 use crate::{Answer, Case, Failure, Files, Identity, Manner, Path, Refusal};
 
 impl<S: Store> Files<S> {
@@ -14,8 +14,8 @@ impl<S: Store> Files<S> {
     /// - 後: 時刻は `touch` の通りで、状態を変えた時刻は今 @test(touching_matches_linux)
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(touching_matches_linux)
     pub fn touch(&mut self, path: Path<'_>, follow: bool, touch: Touch) -> Answer<()> {
-        let id = self.existing(path, follow)?;
-        self.touch_node(id, touch)
+        let reached = self.reach(path, follow)?;
+        self.touch_node(&reached, touch)
     }
 
     /// 開いたものの時刻を変える。
@@ -27,7 +27,10 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, i32, Touch) -> Result<(), Failure>)]
     pub fn touch_open(&mut self, fd: i32, touch: Touch) -> Answer<()> {
         match self.table.description(fd)?.target {
-            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.touch_node(id, touch),
+            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => {
+                let reached = self.reach_open(fd, id)?;
+                self.touch_node(&reached, touch)
+            }
             // (パイプの持ち主は、いつも作ったこのプロセスの利用者)
             Target::PipeRead(id) | Target::PipeWrite(id) => {
                 if self.rules.manner == Manner::Xnu {
@@ -59,7 +62,8 @@ impl<S: Store> Files<S> {
     }
 
     /// 木の中のものの時刻を変える。
-    fn touch_node(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
+    fn touch_node(&mut self, reached: &Reached, touch: Touch) -> Answer<()> {
+        let id = reached.node;
         self.touchable()?;
         self.tree.plain(id)?;
         if self.tree.node(id)?.owner.user != self.own.identity.user {
@@ -68,7 +72,7 @@ impl<S: Store> Files<S> {
             }
             self.tree.permit(id, self.own.identity, WRITE)?;
         }
-        self.tree.touch(id, touch, self.rules.reading)
+        self.tree.touch(reached, touch, self.rules.reading)
     }
 
     /// 開いたものの時刻を見る (macOS の fstat)。残していない読んだ時刻は、ここで残る。

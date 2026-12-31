@@ -2,7 +2,7 @@
 
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::select::Timeout;
-use crate::calls::{Call, MessageCall, SemaphoreCall};
+use crate::calls::{Call, MessageCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
@@ -125,6 +125,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         1 => Call::Exit,
         142 => Call::Select(Timeout::Micros32),
         252 => Call::ExitGroup,
+        274..=276 => Call::MemoryPolicy,
         2 => Call::Fork,
         190 => Call::VirtualFork,
         7 => Call::WaitPid,
@@ -195,6 +196,10 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         96 => Call::Priority,
         97 => Call::SetPriority,
         117 => Call::Message(MessageCall::Multiplexed),
+        395 => Call::Segment(SegmentCall::Get),
+        396 => Call::Segment(SegmentCall::Control),
+        397 => Call::Segment(SegmentCall::Attach),
+        398 => Call::Segment(SegmentCall::Detach),
         399 => Call::Message(MessageCall::Get),
         393 => Call::Semaphore(SemaphoreCall::Get),
         394 => Call::Semaphore(SemaphoreCall::Control),

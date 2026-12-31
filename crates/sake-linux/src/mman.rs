@@ -10,6 +10,9 @@ use kome::{Access, Prot, Resource};
 use sake_guestmem::region::Region;
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Areas, Kind, SharedObject};
+use sake_linux_core::ipc::shm::Change;
+mod attach;
+pub(crate) use attach::{Placement, Segment as SharedSegment};
 use sake_process::demand::Growth;
 use sake_process::space::{PAGE_BYTES, Space, Allowed, granting, is_accessible};
 
@@ -126,6 +129,8 @@ pub struct Layout {
     break_now: u64,
     /// 読めるページを全て実行できるようにする (READ_IMPLIES_EXEC。スタックの印の無い実行ファイル)。
     read_executes: bool,
+    /// System V の共有メモリの対応づけの、まだ数えていない変化。
+    changes: Vec<(u32, Change)>,
 }
 
 /// `at` を `align` の境へ下げる (`align` が 0 ならそのまま)。
@@ -208,6 +213,7 @@ impl Layout {
             break_start: 0,
             break_now: 0,
             read_executes: false,
+            changes: Vec::new(),
         }
     }
 

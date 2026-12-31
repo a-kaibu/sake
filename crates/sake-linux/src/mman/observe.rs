@@ -20,7 +20,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 分け合う所の全てに内容がある @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self.space — 前の部分を置いた後で止まる
     pub(crate) fn fill_shared(&mut self) -> Result<(), End> {
-        for area in self.layout.areas.as_slice().iter().filter(|area| matches!(area.kind, Kind::Shared(_))) {
+        for area in self.layout.areas.as_slice().iter().filter(|area| matches!(area.kind, Kind::Shared(SharedObject::Anonymous { .. }))) {
             self.space.fill(&(area.start..area.end), area.prot)?;
         }
         Ok(())
@@ -45,7 +45,8 @@ impl<R: Region> ProcessMemory<'_, R> {
     pub(crate) fn shared_resident(&self) -> Result<Vec<(SharedObject, u64, u64)>, End> {
         let mut found = Vec::new();
         for area in self.layout.areas.as_slice() {
-            if let Kind::Shared(number) = area.kind {
+            // (System V の共有メモリは、組ごとに別に数える)
+            if let Kind::Shared(number @ SharedObject::Anonymous { .. }) = area.kind {
                 found.push((number, area.end.saturating_sub(area.start), self.space.resident_between(&(area.start..area.end))?));
             }
         }

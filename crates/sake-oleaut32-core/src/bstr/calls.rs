@@ -17,6 +17,7 @@ use sake_winapi::args::DataLength;
 use sake_winapi::bstr::{block_of, byte_room, write};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::{Room, Unread, room, units};
@@ -94,7 +95,7 @@ pub enum Next {
     /// 取ったブロックを新しい BSTR にして置き場所へ置き、前の BSTR を放す (SysReAllocString)。
     Replace {
         /// 置き場所。
-        place: Va,
+        place: WordOut,
         /// 前の BSTR。
         old: u32,
         /// 中身。
@@ -103,7 +104,7 @@ pub enum Next {
     /// 取り直したブロックを BSTR にして置き場所へ置く (SysReAllocStringLen)。
     Resized {
         /// 置き場所。
-        place: Va,
+        place: WordOut,
         /// 中身のバイトの数。
         bytes: u32,
         /// 中身。
@@ -152,12 +153,12 @@ fn proceed(guest: &mut Guest<'_>, next: Next, reply: Heaped) -> Result<Flow, Hal
         (Next::Replace { place, old, contents }, Heaped::Block(Some(block))) => {
             let bytes = u32::try_from(contents.len()).map_err(|_| refused(Oleaut32Case::BstrLengthUnmeasured))?;
             let string = filled(guest, block, bytes, Some(&contents))?;
-            guest.write(place, &string.to_le_bytes())?;
+            guest.write(place.at(), &place.encoded(string))?;
             Ok(release(old, TRUE, done(TRUE)))
         }
         (Next::Resized { place, bytes, contents }, Heaped::Block(Some(block))) => {
             let string = filled(guest, block, bytes, contents.as_deref())?;
-            refuse_fault(guest.write(place, &string.to_le_bytes()), Oleaut32Case::BstrUnreadable)?;
+            refuse_fault(guest.write(place.at(), &place.encoded(string)), Oleaut32Case::BstrUnreadable)?;
             Ok(Step::Done(done(TRUE)))
         }
         (Next::Resized { .. }, Heaped::Block(None)) => Err(refused(Oleaut32Case::BstrResizeFailed)),
@@ -227,10 +228,11 @@ fn alloc_string_len(guest: &mut Guest<'_>, (text, length): (Va, DataLength)) -> 
     }
 }
 
-fn re_alloc_string(guest: &mut Guest<'_>, (place, text): (Va, Va)) -> Result<Flow, Halt> {
-    let old = u32::from_le_bytes(guest.read::<4>(place)?);
+fn re_alloc_string(guest: &mut Guest<'_>, (place, text): (WordOut, Va)) -> Result<Flow, Halt> {
+    // ヒープは 4 GB より下なので、番地の幅の置き場所の下の 4 バイトが BSTR の番地。
+    let old = u32::from_le_bytes(guest.read::<4>(place.at())?);
     if text.get() == 0 {
-        guest.write(place, &[0; 4])?;
+        guest.write(place.at(), &place.encoded(0))?;
         return Ok(release(old, TRUE, Answer::new(TRUE)));
     }
     let contents = text_bytes(guest, text)?;
@@ -238,9 +240,9 @@ fn re_alloc_string(guest: &mut Guest<'_>, (place, text): (Va, Va)) -> Result<Flo
     Ok(Step::Ask(Heap::Take(size), Next::Replace { place, old, contents }))
 }
 
-fn re_alloc_string_len(guest: &mut Guest<'_>, (place, text, length): (Va, Va, DataLength)) -> Result<Flow, Halt> {
+fn re_alloc_string_len(guest: &mut Guest<'_>, (place, text, length): (WordOut, Va, DataLength)) -> Result<Flow, Halt> {
     let Some((bytes, contents)) = fitting(guest, text, length)? else { return Ok(Step::Done(Answer::new(0))) };
-    let old = u32::from_le_bytes(refuse_fault(guest.read::<4>(place), Oleaut32Case::BstrUnreadable)?);
+    let old = u32::from_le_bytes(refuse_fault(guest.read::<4>(place.at()), Oleaut32Case::BstrUnreadable)?);
     let size = byte_room(bytes).ok_or(Halt::Refused(Oleaut32Case::BstrLengthUnmeasured.into()))?;
     let ask = match block_of(old) {
         Some(block) => Heap::Resize { block, size },
@@ -270,12 +272,12 @@ bstr_operation!(
 
 bstr_operation!(
     /// `SysReAllocString(BSTR の置き場所, 元)`。元を写してから放す (元は前の BSTR の中を指せる)。
-    SysReAllocString, (Va, Va), re_alloc_string
+    SysReAllocString, (WordOut, Va), re_alloc_string
 );
 
 bstr_operation!(
     /// `SysReAllocStringLen(BSTR の置き場所, 元, 長さ)`。元を読んでから取り直す (元は前の BSTR の中を指せる)。
-    SysReAllocStringLen, (Va, Va, DataLength), re_alloc_string_len
+    SysReAllocStringLen, (WordOut, Va, DataLength), re_alloc_string_len
 );
 
 bstr_operation!(
