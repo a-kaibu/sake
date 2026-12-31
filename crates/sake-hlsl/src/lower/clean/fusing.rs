@@ -1,7 +1,7 @@
 //! 命令をまとめて短くする。
 use super::*;
 mod products;
-pub(in crate::lower) use products::fuse;
+pub(in crate::lower) use products::{fuse, gather};
 use products::maker;
 
 /// 作った値を外で使わない、外から見える働きの無い繰り返しを除く。

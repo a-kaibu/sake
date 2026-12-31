@@ -8,7 +8,7 @@ use crate::lower::code::{Base, Cell, Copies, Inst, Op, Out, Step, Target};
 mod liveness;
 pub(super) use liveness::{reads, sources, posted, needs, lists, walk, tested, fill};
 mod fusing;
-pub(super) use fusing::{still, sweep, counts, fuse, clamp, direct, signs};
+pub(super) use fusing::{still, sweep, counts, fuse, gather, clamp, direct, signs};
 
 /// 値の成分。
 type Lane = (usize, u8);

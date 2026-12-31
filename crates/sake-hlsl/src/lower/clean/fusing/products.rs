@@ -90,3 +90,80 @@ pub(in crate::lower) fn fuse(steps: &mut Vec<Step>) {
         own.retain(|step| !matches!(step, Step::Do(own) if own.outs.iter().all(Option::is_none)));
     });
 }
+
+/// 定数を足した値に定数を掛ける式を、掛けた定数を足す側へまとめた `mad` にする。
+/// Windows の作り方に合わせて、書く成分が 3 つ以下の式だけをまとめる。
+///
+/// # 契約
+/// - 後: 定数を足して定数を掛ける 3 成分以下の式を、1 つの `mad` にする @test(sake::guests d3dcfold::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Vec<Step>) -> ())]
+pub(in crate::lower) fn gather(steps: &mut Vec<Step>) {
+    let uses = counts(steps);
+    lists(steps, &mut |own| {
+        for at in 0..own.len() {
+            let Some(Step::Do(outer)) = own.get(at) else { continue };
+            let Some((from, sources)) = gathered(own, outer, &uses) else { continue };
+            if from >= at {
+                continue;
+            }
+            if let Some(Step::Do(outer)) = own.get_mut(at) {
+                outer.op = Op::MAD;
+                outer.sources = sources;
+            }
+            if let Some(Step::Do(gone)) = own.get_mut(from) {
+                gone.outs = [None, None];
+            }
+        }
+        own.retain(|step| !matches!(step, Step::Do(own) if own.outs.iter().all(Option::is_none)));
+    });
+}
+
+/// 命令 `outer` がまとめられるなら、足し算の位置と、まとめた `mad` の引数。
+///
+/// # 契約
+/// - 拒む: 当てはまるものが無ければ `None`
+/// - 後: まとめた `mad` の引数は、元の値、掛ける定数、定数の積と和 @test(sake::guests d3dcfold::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[Step], &Inst, &BTreeMap<usize, usize>) -> Option<(usize, Vec<Vec<Cell>>)>)]
+fn gathered(own: &[Step], outer: &Inst, uses: &BTreeMap<usize, usize>) -> Option<(usize, Vec<Vec<Cell>>)> {
+    let out = outer.only()?;
+    if outer.precise || !matches!(outer.op, Op::MUL | Op::MAD) || matches!(out.target, Target::Value(_)) || out.lanes.len() > 3 {
+        return None;
+    }
+    let (left, right) = outer.sources.first().zip(outer.sources.get(1))?;
+    let (value, scale) = if constants(right).is_some() { (left, right) } else { (right, left) };
+    let scales = constants(scale)?;
+    let added = match (outer.op, outer.sources.get(2)) {
+        (Op::MAD, Some(last)) => Some(constants(last)?),
+        _ => None,
+    };
+    if value.iter().any(|cell| !cell.bare()) {
+        return None;
+    }
+    let (from, parts) = factors(own, value, Op::ADD, uses)?;
+    let Some(Step::Do(made)) = own.get(from) else { return None };
+    if made.precise {
+        return None;
+    }
+    let (first, second) = parts.first().zip(parts.get(1))?;
+    let (base, offset) = if constants(second).is_some() { (first, second) } else { (second, first) };
+    let offsets = constants(offset)?;
+    let mut last = Vec::new();
+    for (lane, (&offset, &scale)) in offsets.iter().zip(scales.iter().cycle()).enumerate() {
+        let scaled = offset * scale;
+        let whole = match &added {
+            Some(added) => scaled + added.get(lane).or_else(|| added.first()).copied()?,
+            None => scaled,
+        };
+        last.push(Cell::real(whole));
+    }
+    Some((from, vec![base.clone(), scale.clone(), last]))
+}
+
+/// どの成分も書かれた小数なら、その値。
+///
+/// # 契約
+/// - 拒む: 小数でない成分があれば `None`
+#[flux_rs::spec(fn(&[Cell]) -> Option<Vec<f32>>)]
+fn constants(cells: &[Cell]) -> Option<Vec<f32>> {
+    cells.iter().map(|cell| cell.as_real()).collect()
+}
