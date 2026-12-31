@@ -1,60 +1,40 @@
-//! 画素の形式の関数 (ChoosePixelFormat など)。Windows の gdi32 と同じく、opengl32 を (載っていなければ呼び出しの間だけ) 読み込んで任せる。gdi32 の状態には触れないので、文脈は土台の kernel32 のもの。
+//! 画素の形式の関数の表と、opengl32 の入口の呼び方 ([`sake_gdi32_core::pixelformat`])。文脈は土台の kernel32 のもの。
+
+use std::fmt::Debug;
 
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
 use sake::win::api::{Api, Dll, api};
-use sake::win::args::{DataLength, Hdc, Index};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::leaf::Requests;
-
+use sake::win::step::{Arrived, Carried, Keep, Port};
+use sake::win::{Reply, state};
+use sake_gdi32_core::pixelformat::{ChoosePixelFormat, DescribePixelFormat, Forward, GetPixelFormat, SetPixelFormat, SwapBuffers};
+use sake_save::Save;
 
 /// 画素の形式の関数。
 pub static APIS: [Api; 5] = [
-    api!(Gdi32, "ChoosePixelFormat", choose_pixel_format),
-    api!(Gdi32, "DescribePixelFormat", describe_pixel_format),
-    api!(Gdi32, "GetPixelFormat", get_pixel_format),
-    api!(Gdi32, "SetPixelFormat", set_pixel_format),
-    api!(Gdi32, "SwapBuffers", swap_buffers),
+    api!(Gdi32, "ChoosePixelFormat", narrow step(nothing, via Opengl) ChoosePixelFormat),
+    api!(Gdi32, "DescribePixelFormat", narrow step(nothing, via Opengl) DescribePixelFormat),
+    api!(Gdi32, "GetPixelFormat", narrow step(nothing, via Opengl) GetPixelFormat),
+    api!(Gdi32, "SetPixelFormat", narrow step(nothing, via Opengl) SetPixelFormat),
+    api!(Gdi32, "SwapBuffers", narrow step(nothing, via Opengl) SwapBuffers),
 ];
 
-/// # 契約
-/// - 拒む: opengl32 の入口の拒むもの
-/// - 後: opengl32 の入口の答え @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hdc, Va)) -> Result<Reply, End>)]
-fn choose_pixel_format(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (dc, wanted): (Hdc, Va)) -> Result<Reply, End> {
-    requests.entry(ctx, (Dll::Opengl32, "ChoosePixelFormat"), &[dc.0, wanted.get()])
-}
+/// 借りる状態は無い。
+const fn nothing(_: &mut Ctx<'_, '_, Kernel32>) {}
 
-/// # 契約
-/// - 拒む: opengl32 の入口の拒むもの
-/// - 後: opengl32 の入口の答え @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hdc, Index, DataLength, Va)) -> Result<Reply, End>)]
-fn describe_pixel_format(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (dc, index, size, out): (Hdc, Index, DataLength, Va)) -> Result<Reply, End> {
-    requests.entry(ctx, (Dll::Opengl32, "DescribePixelFormat"), &[dc.0, index.0, size.0, out.get()])
-}
+/// opengl32 の入口。
+struct Opengl;
 
-/// # 契約
-/// - 拒む: opengl32 の入口の拒むもの
-/// - 後: opengl32 の入口の答え @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hdc,)) -> Result<Reply, End>)]
-fn get_pixel_format(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    requests.entry(ctx, (Dll::Opengl32, "GetPixelFormat"), &[dc.0])
-}
+impl Port<Kernel32, Forward> for Opengl {
+    fn carry<N: Save + Clone + Debug + 'static>(ask: Forward, ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requests<'_, '_>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let reply = requests.entry(ctx, (Dll::Opengl32, ask.entry), &ask.words)?;
+        let Reply::Return(value) = reply else { return Ok(Carried::Later(reply)) };
+        Ok(Carried::Now(value, keep))
+    }
 
-/// # 契約
-/// - 拒む: opengl32 の入口の拒むもの
-/// - 後: opengl32 の入口の答え @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hdc, Index, Va)) -> Result<Reply, End>)]
-fn set_pixel_format(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (dc, index, wanted): (Hdc, Index, Va)) -> Result<Reply, End> {
-    requests.entry(ctx, (Dll::Opengl32, "SetPixelFormat"), &[dc.0, index.0, wanted.get()])
-}
-
-/// # 契約
-/// - 拒む: opengl32 の入口の拒むもの
-/// - 後: opengl32 の入口の答え @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests pixopen::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hdc,)) -> Result<Reply, End>)]
-fn swap_buffers(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    requests.entry(ctx, (Dll::Opengl32, "SwapBuffers"), &[dc.0])
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("opengl32 の入口を待つ続きは積まない"))
+    }
 }

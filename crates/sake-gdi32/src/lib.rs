@@ -171,7 +171,7 @@ pub struct Gdi {
     /// ファイルへ書くメタファイルの DC とメタファイルが持つファイル。
     pub(crate) meta_files: BTreeMap<Hgdi, sake::svc::files::FileKey>,
     /// 閉じるメタファイルの書き込み (要求の番号ごと、[`sake::win::leaf::Reads`])。
-    pub(crate) meta_writes: BTreeMap<kome::IoId, metafile::MetaWrite>,
+    pub(crate) meta_writes: BTreeMap<kome::IoId, metafile::Writing>,
     /// DeleteDC で捨てた拡張メタファイルの DC のハンドル (GetObjectType は ERROR_INVALID_HANDLE で 0)。
     pub(crate) abandoned_dcs: BTreeSet<Hgdi>,
     /// ウィンドウの面。

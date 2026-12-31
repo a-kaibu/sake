@@ -1,0 +1,84 @@
+ex_neutral
+  box size=0x000000d8,0x0000008c def=0x534b0006 title=[Title]
+  kid id=0x00000006 text=[&Yes]
+  kid id=0x00000007 text=[&No]
+  kid id=0x0000ffff text=[Body]
+  returned=0x00000006 error=0x00000000
+ex_english
+  box size=0x000000d8,0x0000008c def=0x534b0006 title=[Title]
+  kid id=0x00000006 text=[&Yes]
+  kid id=0x00000007 text=[&No]
+  kid id=0x0000ffff text=[Body]
+  returned=0x00000007 error=0x00000000
+ex_japanese
+  box size=0x000000d8,0x0000008c def=0x534b0001 title=[Title]
+  kid id=0x00000001 text=[OK]
+  kid id=0x00000002 text=[Cancel]
+  kid id=0x0000ffff text=[Body]
+  returned=0x00000001 error=0x00000000
+ex_german
+  box size=0x000000d8,0x0000008c def=0x534b0001 title=[Error]
+  kid id=0x00000001 text=[OK]
+  kid id=0x00000002 text=[Cancel]
+  kid id=0x0000ffff text=[Body]
+  returned=0x00000002 error=0x00000000
+ex_wide
+  box size=0x00000085,0x0000008c def=0x534b0001 title=[T]
+  kid id=0x00000002 text=[OK]
+  kid id=0x0000ffff text=[Wide]
+  returned=0x00000001 error=0x00000000
+indirect
+  box size=0x000000d8,0x0000008c def=0x534b0006 title=[Params]
+  kid id=0x00000006 text=[&Yes]
+  kid id=0x00000007 text=[&No]
+  kid id=0x0000ffff text=[Indirect]
+  returned=0x00000006 error=0x00000000
+indirect_no_caption
+  box size=0x000000d8,0x0000008c def=0x534b0002 title=[Error]
+  kid id=0x00000001 text=[OK]
+  kid id=0x00000002 text=[Cancel]
+  kid id=0x0000ffff text=[Indirect]
+  returned=0x00000002 error=0x00000000
+indirect_wide
+  box size=0x00000085,0x0000008c def=0x534b0001 title=[T]
+  kid id=0x00000002 text=[OK]
+  kid id=0x0000ffff text=[Wide]
+  returned=0x00000001 error=0x00000000
+indirect_size
+  size=0x00000000
+  box size=0x00000085,0x0000008c def=0x534b0001 title=[S]
+  kid id=0x00000002 text=[OK]
+  kid id=0x0000ffff text=[Sized]
+  returned=0x00000001 error=0x00000000
+indirect_size
+  size=0x00000024
+  box size=0x00000085,0x0000008c def=0x534b0001 title=[S]
+  kid id=0x00000002 text=[OK]
+  kid id=0x0000ffff text=[Sized]
+  returned=0x00000001 error=0x00000000
+indirect_size
+  size=0x0000002c
+  box size=0x00000085,0x0000008c def=0x534b0001 title=[S]
+  kid id=0x00000002 text=[OK]
+  kid id=0x0000ffff text=[Sized]
+  returned=0x00000001 error=0x00000000
+indirect_resource
+  box size=0x00000085,0x0000008c def=0x534b0001 title=[Resource title]
+  kid id=0x00000002 text=[OK]
+  kid id=0x0000ffff text=[From resource]
+  returned=0x00000001 error=0x00000000
+indirect_resource_wide
+  box size=0x00000085,0x0000008c def=0x534b0001 title=[Resource title]
+  kid id=0x00000002 text=[OK]
+  kid id=0x0000ffff text=[From resource]
+  returned=0x00000001 error=0x00000000
+indirect_missing_text
+  box size=0x00000085,0x00000080 def=0x534b0001 title=[Resource title]
+  kid id=0x00000002 text=[OK]
+  kid id=0x0000ffff text=[]
+  returned=0x00000001 error=0x00000000
+indirect_missing_caption
+  box size=0x00000085,0x0000008c def=0x534b0001 title=[]
+  kid id=0x00000002 text=[OK]
+  kid id=0x0000ffff text=[Body]
+  returned=0x00000001 error=0x00000000

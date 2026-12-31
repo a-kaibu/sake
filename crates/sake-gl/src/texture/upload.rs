@@ -14,8 +14,10 @@ use crate::shared::Shared;
 use crate::texture::level::{Base, Internal, Keep, Level, Looks, Offered, Reading, Tried};
 use crate::texture::palette::{Palette, Shape};
 use crate::texture::{LARGEST, LEVELS, Proxy, Target};
+pub use self::sides::Sides;
 
 mod context;
+mod sides;
 
 /// 画像を渡す先。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,10 +72,10 @@ pub(super) fn numbered(level: i32) -> Result<usize, GlError> {
 /// 縁 `border` を含む一辺 `side` の、縁を除いた長さ。
 ///
 /// # 契約
-/// - 拒む: 2 の累乗でも 0 でもなければ [`GlError::InvalidValue`]
+/// - 拒む: 両側の縁より短い辺と、[`Sides::Powers`] で 2 の累乗でも 0 でもない長さは [`GlError::InvalidValue`]
 /// - 後: 両側の縁を引いた長さ @test(sake-gl texture::upload::tests::images_are_checked_in_order) @kani(gl_texture_sides)
-pub(super) fn inside(side: i32, border: u32) -> Result<u32, GlError> {
-    u32::try_from(side).ok().and_then(|side| side.checked_sub(border.saturating_mul(2))).filter(|side| *side == 0 || side.is_power_of_two()).ok_or(GlError::InvalidValue)
+pub(super) fn inside(side: i32, border: u32, sides: Sides) -> Result<u32, GlError> {
+    u32::try_from(side).ok().and_then(|side| side.checked_sub(border.saturating_mul(2))).filter(|side| sides == Sides::Any || *side == 0 || side.is_power_of_two()).ok_or(GlError::InvalidValue)
 }
 
 /// ゲストの画像の形式 `format` と型 `kind`。
@@ -121,6 +123,8 @@ pub struct Whole {
     level: usize,
     /// 大きさと形式。
     pub looks: Looks,
+    /// 段に持たずに捨てる、ゲストの画像の左右と上下の縁の画素の数。
+    pub margin: [u32; 2],
 }
 
 /// 段の大きさの引数。
@@ -153,14 +157,15 @@ impl Whole {
     }
 
     /// 画像を渡して作る段と、渡される画像。
-    pub fn given(target: Target, Spot { word, level }: Spot, internal: u32, size: Size, Elements { format, kind }: Elements) -> Result<(Whole, Image), GlError> {
+    pub fn given(target: Target, Spot { word, level }: Spot, internal: u32, size: Size, Elements { format, kind }: Elements, sides: Sides) -> Result<(Whole, Image), GlError> {
         let place = Place::new(word)?;
         if place.target() != target {
             return Err(GlError::InvalidEnum);
         }
         let (format, packing) = source(format, kind)?;
-        let whole = Whole::checked(place, level, internal, format == PixelFormat::ColorIndex, size)?;
-        let Looks { width, height, .. } = whole.looks;
+        let whole = Whole::checked(place, level, internal, format == PixelFormat::ColorIndex, size, sides)?;
+        let ([across, up], Looks { width, height, .. }) = (whole.margin, whole.looks);
+        let (width, height) = (width.saturating_add(across.saturating_mul(2)), height.saturating_add(up.saturating_mul(2)));
         Ok((whole, Image { width, height, format, packing }))
     }
 
@@ -169,7 +174,7 @@ impl Whole {
     /// # 契約
     /// - 拒む: 先・段・大き過ぎる辺・中の形式・縁・残りの大きさの順に、合わない引数の誤り。成分の数だけの中の形式は、段より先に [`GlError::InvalidEnum`]
     /// - 後: 渡し方 @test(sake-gl texture::upload::tests::images_are_checked_in_order) @test(sake::guests gltexlev::the_default_host_matches_windows)
-    pub fn copied(target: Target, Spot { word, level }: Spot, internal: u32, size: Size) -> Result<Whole, GlError> {
+    pub fn copied(target: Target, Spot { word, level }: Spot, internal: u32, size: Size, sides: Sides) -> Result<Whole, GlError> {
         only(word, target)?;
         if matches!(internal, 1..=4) {
             return Err(GlError::InvalidEnum);
@@ -178,28 +183,32 @@ impl Whole {
         if size.width.max(size.height).cast_unsigned() > LARGEST.saturating_add(2) {
             return Err(GlError::InvalidValue);
         }
-        Whole::checked(Place::Bound(target), level, internal, false, size)
+        Whole::checked(Place::Bound(target), level, internal, false, size, sides)
     }
 
     /// 段と形式と大きさの引数。
     ///
     /// # 契約
     /// - 拒む: 段・中の形式・縁・大きさの順に、合わない引数の誤り
-    /// - 後: 一次元の高さは 1 と両側の縁 @test(sake-gl texture::upload::tests::images_are_checked_in_order)
-    fn checked(place: Place, level: i32, internal: u32, from_index: bool, Size { width, height, border }: Size) -> Result<Whole, GlError> {
+    /// - 後: 一次元の高さは 1 と両側の縁。[`Sides::Any`] は縁を持たず、ゲストの画像の縁を捨てる @test(sake-gl texture::upload::tests::images_are_checked_in_order) @test(sake::guests gl2npot::the_default_host_matches_windows)
+    fn checked(place: Place, level: i32, internal: u32, from_index: bool, Size { width, height, border }: Size, sides: Sides) -> Result<Whole, GlError> {
         let level = numbered(level)?;
         let internal = Internal::new(internal, from_index)?;
         let border = u32::try_from(border).ok().filter(|border| *border <= 1).ok_or(GlError::InvalidValue)?;
-        let edges = border.saturating_mul(2);
-        let wide = inside(width, border)?;
+        let wide = inside(width, border, sides)?;
         let high = match place.target() {
             Target::Line => 1,
-            Target::Plane => inside(height, border)?,
+            Target::Plane => inside(height, border, sides)?,
         };
         if matches!(place, Place::Bound(_)) && wide.max(high) > LARGEST {
             return Err(GlError::InvalidValue);
         }
-        Ok(Whole { place, level, looks: Looks { width: wide.saturating_add(edges), height: high.saturating_add(edges), border, internal } })
+        // ドライバーのある機械は縁を捨てて、内側だけの段を作る。確かめるだけの先は渡したまま (guest/gl2npot.golden)。
+        let stripped = if sides == Sides::Any && matches!(place, Place::Bound(_)) { border } else { 0 };
+        let margin = [stripped, if place.target() == Target::Line { 0 } else { stripped }];
+        let border = border.saturating_sub(stripped);
+        let edges = border.saturating_mul(2);
+        Ok(Whole { place, level, looks: Looks { width: wide.saturating_add(edges), height: high.saturating_add(edges), border, internal }, margin })
     }
 }
 

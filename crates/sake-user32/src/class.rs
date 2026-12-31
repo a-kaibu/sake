@@ -4,7 +4,6 @@
 mod read;
 
 use sake::win::portable::WndClassIn;
-use sake_num::{Absent, OrAbsent};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::abi::{self, Guest};
@@ -32,7 +31,7 @@ use sake::win::Reply;
 /// Windows 実機 (guest/savebits.golden) で作る間と壊す間のメッセージと長方形を変えない。
 const CS_KNOWN: u32 = STYLES_WITHOUT_DC | super::paint::CS_OWNDC | super::paint::CS_CLASSDC | sake_user32_core::styles::CS_PARENTDC | CS_GLOBALCLASS;
 /// i386 の WNDCLASSEXA・WNDCLASSEXW の大きさ。
-const WNDCLASSEX_LEN: u32 = 48;
+const WNDCLASSEX_LEN: u32 = sake_user32_core::classes::query::WNDCLASSEX_LEN;
 /// ERROR_INVALID_PARAMETER になると測った、hIconSm の無い WNDCLASSEXW の大きさ。
 const WNDCLASSEX_SHORT: u32 = 44;
 /// 登録を測ったクラスの追加のバイト数の上限 (guest/classlong.golden の limit)。
@@ -258,16 +257,6 @@ pub(super) fn require_encoding(api: &'static str, encoding: Encoding, class: Enc
 
 pub(crate) mod icon;
 
-impl super::Local {
-    /// クラス `atom` の追加のバイト数。
-    ///
-    /// # 契約
-    /// - 後: 登録した追加のバイト数 (無ければ 0) @test(sake::guests classlong::the_default_host_matches_windows)
-    pub(super) fn class_extra(&self, atom: u16) -> u32 {
-        self.class_bytes.get(&atom).map(ClassExtra::length).absent(Absent::NotFound, 0)
-    }
-}
-
 impl User {
     /// アトム `atom` のクラスがモジュール `instance` から引けるならそのアトム (全体のクラスはどのモジュールからも。guest/globalclass.golden)。
     #[must_use]
@@ -287,7 +276,7 @@ impl User {
 }
 
 mod query;
-pub(super) use query::{get_class_info_ex_w, get_class_info_w};
+pub(super) use query::class_info;
 #[cfg(kani)]
 mod proofs;
 

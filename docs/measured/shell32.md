@@ -120,3 +120,11 @@
 - 空のファイル、文章のファイル、"MZ" の 2 バイトだけのファイル: 0 と 0。
 - ディレクトリ ("."): 0 と 5 (ERROR_ACCESS_DENIED)。
 - 16x16 のアイコンのファイル (名前が .txt でも): 番号 0 は 32x32 (32bpp) のアイコンと最後のエラー 6、番号 1 は 0 と 0、番号 -1 は 1 と 0。sake は絵のファイルをまだ受けず、実行を止める。
+
+## SHParseDisplayName と ILCreateFromPathW (guest/parsename.golden、CI の windows-2025、2026-12-31)
+
+- 項目は、コンピューター、C:、根からの名前の順の項目を持つ。空の名前は PC の一覧 (項目は一つ、道筋は無い)。
+- 属性の出力は、問うた印と項目の印の共通部分。失敗すると出力先は NULL、属性は 0。
+- 最後のエラーは、COM を初期化していないスレッドでは誤った名前が ERROR_NO_TOKEN。初期化していると SHParseDisplayName の `/` だけが
+  ERROR_NO_TOKEN で、他の誤った名前と ILCreateFromPathW は ERROR_MORE_DATA。成功の SHParseDisplayName は ERROR_MORE_DATA、ILCreateFromPathW は
+  ファイルとフォルダーで ERROR_INVALID_PARAMETER。無いドライブはプロセスで最初の SHParseDisplayName だけ ERROR_NO_MORE_ITEMS。
