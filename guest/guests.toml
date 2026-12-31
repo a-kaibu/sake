@@ -16919,6 +16919,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2units"
+about = "固定機能のテクスチャの単位 0 から 7 とシェーダーの単位の数を確かめるゲスト (`guest/gl2units.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
