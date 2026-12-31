@@ -45,7 +45,7 @@ pub struct Lamp {
 }
 
 /// SetNotifyWindow の宛先。
-#[derive(Clone, Copy, Debug, Save)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Window {
     /// 宛先のウィンドウ。
     pub hwnd: u32,

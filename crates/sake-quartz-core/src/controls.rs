@@ -46,7 +46,7 @@ pub(crate) fn not_graph() -> Halt {
 }
 
 /// ポインタ `this` のフィルタグラフ。
-fn graph(graphs: &mut SharedObjects<Face, Graph>, this: ComObject) -> Result<&mut Graph, Halt> {
+pub(crate) fn graph(graphs: &mut SharedObjects<Face, Graph>, this: ComObject) -> Result<&mut Graph, Halt> {
     graphs.kind_mut(this.0).ok_or(not_graph())
 }
 

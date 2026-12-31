@@ -28,7 +28,7 @@ pub(crate) struct World {
 }
 
 impl World {
-    fn new(song: bool) -> World {
+    pub(crate) fn new(song: bool) -> World {
         let mut graphs = SharedObjects::default();
         let song = song.then(|| (SoundStream(1), Playback::new(Duration::from_nanos(100))));
         graphs.insert(Face::Audio, THIS.0, Graph { song, ..Graph::default() });

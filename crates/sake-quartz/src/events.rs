@@ -5,7 +5,12 @@
 
 mod settings;
 pub(super) use self::settings::{get_event, set_notify_window};
-use sake_quartz_core::controls::NO_NOTIFY;
+use sake_quartz_core::controls::View;
+use sake_quartz_core::events::{Effect, reflect, sync, take_notice};
+use sake::host::{Output, Sound};
+use sake::win::args::ComObject;
+use sake::win::step::{Arrived, Carried, Carry, Halt, Keep, ended};
+use super::view::controls;
 use sake_quartz_core::graph::{Lamp, Window};
 use kome::{Deadline, ExitCode, Instant, Interruptible, ObjectId, SignalOp, ThreadId, WaitMode, WaitStart};
 use sake_save::Save;
@@ -24,8 +29,6 @@ use super::Quartz;
 use sake_quartz_core::cases::QuartzCase;
 use super::music::{Waiting, graph};
 use super::needs;
-use sake_quartz_core::notices::{EC_CLOCK_CHANGED, EC_COMPLETE, EC_PAUSED, Notices};
-use sake_quartz_core::playback::Completion;
 
 /// E_ABORT (期限までに出来事が無い)。
 const E_ABORT: u32 = 0x8000_4004;
@@ -43,40 +46,49 @@ pub(super) struct Out {
     pub(super) until: Option<Instant>,
 }
 
-/// フィルタグラフ `this` の出来事の列。
-fn notices<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<Option<&'c mut Notices>, End> {
-    let Some((stream, _)) = graph(ctx, api, this)?.song else { return Ok(None) };
-    Ok(Some(ctx.dll_mut().notices.entry(stream).or_default()))
+/// 純粋な形の `run` を今の状態に当て、ホストにさせることを順に果たす。
+pub(super) fn acted<T>(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, run: impl FnOnce(&mut View<'_>, &mut Vec<Effect>) -> Result<T, Halt>) -> Result<T, End> {
+    let mut effects = Vec::new();
+    let value = run(&mut controls(ctx), &mut effects).map_err(|halt| ended(api, halt))?;
+    for effect in effects {
+        perform(ctx, effect)?;
+    }
+    Ok(value)
 }
 
-/// 列に出来事 `code` を足す (通知を止めていれば足さない)。
-pub(super) fn emit(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32, code: u32) -> Result<(), End> {
-    if graph(ctx, api, this)?.flags & NO_NOTIFY == 0
-        && let Some(queue) = notices(ctx, api, this)?
-    {
-        queue.push(code);
-        announce(ctx, api, this)?;
+/// `effect` を果たす。
+fn perform(ctx: &mut Ctx<'_, '_, Quartz>, effect: Effect) -> Result<(), End> {
+    match effect {
+        Effect::Play { stream, at, from, file } => ctx.env().outputs.push(Output::Sound(Sound::Music { stream, at, from, file })),
+        Effect::Close(stream) => ctx.env().outputs.push(Output::Sound(Sound::Close { stream })),
+        Effect::Post(window) => needs::post(ctx, window.hwnd, window.message, window.data)?,
+        Effect::Lamp { lamp, waiting, due } => {
+            let process = ctx.core().process;
+            let kernel = &mut *ctx.env().kernel;
+            kernel.signal(process, lamp.object, SignalOp::Set(u64::from(waiting)))?;
+            match due {
+                Some(due) => {
+                    or_limit(kernel.arm_timer(lamp.timer, due, None))?.map_err(End::Limit)?;
+                }
+                None => {
+                    kernel.disarm_timer(lamp.timer)?;
+                }
+            }
+        }
+        Effect::Wake(wake) => ctx.raise_signal(wake)?,
     }
     Ok(())
 }
 
-/// 宛先があれば、知らせのメッセージを一つ投函する。
-fn announce(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<(), End> {
-    let window = graph(ctx, api, this)?.window;
-    if let Some(window) = window {
-        needs::post(ctx, window.hwnd, window.message, window.data)?;
+impl Carry<Quartz> for Effect {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Quartz>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        perform(ctx, self)?;
+        Ok(Carried::Now(0, keep))
     }
-    Ok(())
-}
 
-/// 再生の状態を変えた後: イベントを合わせ、投函するスレッドを起こして期限を取り直させる。
-pub(super) fn reschedule(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<(), End> {
-    reflect(ctx, api, this)?;
-    let service = graph(ctx, api, this)?.service;
-    if let Some((_, wake)) = service {
-        ctx.raise_signal(wake)?;
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(sake::win::state("quartz の出来事の頼みは待たない"))
     }
-    Ok(())
 }
 
 /// 時刻が無ければ (終わりが来ないか、待ちが無限なら) 期限の無い待ち。
@@ -111,8 +123,10 @@ fn serve(ctx: &mut Ctx<'_, '_, Quartz>, this: u32, wake: ObjectId) -> Result<Rep
         return Ok(Reply::Ended);
     }
     for _ in 0..RETRIES {
-        sync(ctx, API, this)?;
-        reflect(ctx, API, this)?;
+        acted(ctx, API, |view, effects| {
+            sync(view, ComObject(this), effects)?;
+            reflect(view, ComObject(this), effects)
+        })?;
         let due = graph(ctx, API, this)?.song.and_then(|(_, playback)| playback.due());
         let deadline = deadline_at(due);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
@@ -122,63 +136,6 @@ fn serve(ctx: &mut Ctx<'_, '_, Quartz>, this: u32, wake: ObjectId) -> Result<Rep
         }
     }
     Err(sake::win::state("知らせの待ちが何も無いのに解け続けた"))
-}
-
-/// 止まっていたグラフを動かした: 初めての一度は EC_CLOCK_CHANGED、続けて EC_PAUSED。
-pub(super) fn left_stop(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<(), End> {
-    if !graph(ctx, api, this)?.clocked {
-        emit(ctx, api, this, EC_CLOCK_CHANGED)?;
-        graph(ctx, api, this)?.clocked = true;
-    }
-    emit(ctx, api, this, EC_PAUSED)
-}
-
-/// 終わりの時刻を過ぎていれば EC_COMPLETE を列に足す。
-pub(super) fn sync(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<(), End> {
-    let now = ctx.now();
-    let reached = graph(ctx, api, this)?.song.as_mut().is_some_and(|(_, playback)| playback.completion(now) == Completion::Reached);
-    if reached {
-        emit(ctx, api, this, EC_COMPLETE)?;
-    }
-    Ok(())
-}
-
-/// 終わりの知らせが列にあるか。
-pub(super) fn completes(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<bool, End> {
-    Ok(notices(ctx, api, this)?.is_some_and(|queue| queue.completes()))
-}
-
-/// 0 ミリ秒の終わりの待ち: 一番古い出来事を一つ取り出し、それが EC_COMPLETE だったか。
-pub(super) fn poll_completion(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<bool, End> {
-    let found = notices(ctx, api, this)?.and_then(Notices::pop) == Some(EC_COMPLETE);
-    reflect(ctx, api, this)?;
-    Ok(found)
-}
-
-/// 待てる終わりの待ち: EC_COMPLETE まで取り出して捨て、あったか。
-pub(super) fn drain_to_completion(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<bool, End> {
-    let found = notices(ctx, api, this)?.is_some_and(Notices::drain_to_completion);
-    reflect(ctx, api, this)?;
-    Ok(found)
-}
-
-/// イベントを列の様子に合わせる。
-pub(super) fn reflect(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<(), End> {
-    let Some(lamp) = graph(ctx, api, this)?.lamp else { return Ok(()) };
-    let due = graph(ctx, api, this)?.song.and_then(|(_, playback)| playback.due());
-    let waiting = notices(ctx, api, this)?.is_some_and(|queue| !queue.is_empty());
-    let process = ctx.core().process;
-    let kernel = &mut *ctx.env().kernel;
-    kernel.signal(process, lamp.object, SignalOp::Set(u64::from(waiting)))?;
-    match due {
-        Some(due) if !waiting => {
-            or_limit(kernel.arm_timer(lamp.timer, due, None))?.map_err(End::Limit)?;
-        }
-        _ => {
-            kernel.disarm_timer(lamp.timer)?;
-        }
-    }
-    Ok(())
 }
 
 /// グラフ `this` の出来事をゲストのイベント `noticed` に表す。
@@ -208,15 +165,14 @@ fn told(ctx: &mut Ctx<'_, '_, Quartz>, out: Out, code: u32, result: u32) -> Resu
 
 /// 列の出来事を取り出して答える。無ければ `None`。
 fn taken(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32, out: Out) -> Result<Option<Reply>, End> {
-    let Some(code) = notices(ctx, api, this)?.and_then(Notices::pop) else { return Ok(None) };
-    reflect(ctx, api, this)?;
+    let Some(code) = acted(ctx, api, |view, effects| take_notice(view, ComObject(this), effects))? else { return Ok(None) };
     told(ctx, out, code, S_OK).map(Some)
 }
 
 /// 出来事が来るか期限まで、呼んだスレッドを止める。
 fn block(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32, out: Out) -> Result<Reply, End> {
     let lamp = graph(ctx, api, this)?.lamp.ok_or(unsupported(api, QuartzCase::NotAnEvent))?;
-    reflect(ctx, api, this)?;
+    acted(ctx, api, |view, effects| reflect(view, ComObject(this), effects))?;
     let deadline = deadline_at(out.until);
     let thread = ctx.thread();
     match or_limit(ctx.env().kernel.wait(thread, &[lamp.object], WaitMode::Any, deadline, Interruptible::No))? {
@@ -231,12 +187,12 @@ fn block(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32, out: Out) 
 
 /// 待ちが解けた後の GetEvent の答え。
 fn woken_with(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32, out: Out) -> Result<Reply, End> {
-    sync(ctx, api, this)?;
+    acted(ctx, api, |view, effects| sync(view, ComObject(this), effects))?;
     if let Some(reply) = taken(ctx, api, this, out)? {
         return Ok(reply);
     }
     if out.until.is_some_and(|until| ctx.now() >= until) {
-        reflect(ctx, api, this)?;
+        acted(ctx, api, |view, effects| reflect(view, ComObject(this), effects))?;
         return told(ctx, out, 0, E_ABORT);
     }
     block(ctx, api, this, out)
