@@ -24,7 +24,7 @@ fn credentials_must_be_the_senders_own() {
         assert_eq!(ancillary(&message(word, 1, 2, &[7, 1000]), word, SENDER), Err(Errno::Invalid));
         assert_eq!(ancillary(&message(word, 1, 99, &[]), word, SENDER), Err(Errno::Invalid));
         assert_eq!(ancillary(&message(word, 41, 99, &[]), word, SENDER), Ok(Ancillary::Nothing));
-        assert_eq!(ancillary(&message(word, 1, 1, &[3]), word, SENDER), Ok(Ancillary::Descriptors));
+        assert_eq!(ancillary(&message(word, 1, 1, &[3]), word, SENDER), Ok(Ancillary::Descriptors(vec![3])));
         let root = Sender { user: 0, ..SENDER };
         assert_eq!(ancillary(&message(word, 1, 2, &[1, 0, 100]), word, root), Ok(Ancillary::Impersonation));
     }
@@ -65,5 +65,31 @@ proptest! {
     fn any_bytes_are_accepted_or_refused(bytes in prop::collection::vec(any::<u8>(), 0..64), wide in any::<bool>()) {
         let answer = ancillary(&bytes, if wide { 8 } else { 4 }, SENDER);
         prop_assert!(matches!(answer, Ok(_) | Err(Errno::Invalid | Errno::NotPermitted)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn descriptors_are_gathered_in_order(first in prop::collection::vec(any::<u32>(), 1..130), second in prop::collection::vec(any::<u32>(), 1..130), wide in any::<bool>()) {
+        let word = if wide { 8 } else { 4 };
+        let mut bytes = message(word, 1, 1, &first);
+        bytes.extend(message(word, 1, 1, &second));
+        let all: Vec<i32> = first.iter().chain(&second).map(|fd| fd.cast_signed()).collect();
+        let wanted = if all.len() <= 253 { Ok(Ancillary::Descriptors(all)) } else { Err(Errno::Invalid) };
+        prop_assert_eq!(ancillary(&bytes, word, SENDER), wanted);
+    }
+
+    #[test]
+    fn received_descriptors_fit_the_room(room in 0u64..200, wide in any::<bool>(), asked in prop::collection::vec(any::<i32>(), 0..50)) {
+        let word = if wide { 8 } else { 4 };
+        let fds: Vec<i32> = asked.into_iter().take(descriptors_fitting(room, word)).collect();
+        let (bytes, length) = rights(&fds, word, room);
+        prop_assert!(length <= room);
+        prop_assert!(u64::try_from(bytes.len()).unwrap() <= length);
+        if fds.is_empty() {
+            prop_assert_eq!(length, 0);
+        } else {
+            prop_assert_eq!(ancillary(&bytes, word, SENDER), Ok(Ancillary::Descriptors(fds)));
+        }
     }
 }
