@@ -274,13 +274,18 @@ fn runtime_calls_match_linux() {
     assert_eq!(place(linux::RUNTIME).unwrap().compare(&[], &[]).unwrap().end, Finish::Exited(0));
 }
 
+/// この機械の Linux が 6.19 より前か。
+fn older_than_6_19() -> bool {
+    let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap();
+    let version: Vec<u32> = release.split(|c: char| !c.is_ascii_digit()).take(2).map(|part| part.parse().unwrap()).collect();
+    version < vec![6, 19]
+}
+
 /// 書けない並びを rseq へ届けると SIGSEGV で終わる。Linux 6.19 からは EFAULT を返すので、名乗る版と同じ動きの、それより前の Linux でだけ照合する
 /// (sake の答えは tests/run.rs がどの機械でも確かめる)。
 #[test]
 fn an_unwritable_section_ends_like_an_older_linux() {
-    let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap();
-    let version: Vec<u32> = release.split(|c: char| !c.is_ascii_digit()).take(2).map(|part| part.parse().unwrap()).collect();
-    if version < vec![6, 19] {
+    if older_than_6_19() {
         assert_eq!(place(linux::RUNTIME).unwrap().compare(&["unwritable"], &[]).unwrap().end, Finish::Signaled(11));
     }
 }

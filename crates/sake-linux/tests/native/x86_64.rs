@@ -14,7 +14,7 @@ use sake_x64::exec::Exit;
 
 use super::on_sake::{Seen, Start, on, reading};
 use super::real::{Finish, Tried};
-use super::{ENVIRONMENT, Placed, STEPS, compile_for, place, shuffled};
+use super::{ENVIRONMENT, Placed, STEPS, compile_for, older_than_6_19, place, shuffled};
 
 /// setarch の名乗る CPU の名前。
 const CPU: &str = "x86_64";
@@ -77,7 +77,10 @@ fn x86_64_startup_calls_match_linux() {
 fn x86_64_runtime_calls_match_linux() {
     let guest = place(guests::RUNTIME).unwrap();
     guest.compare64(&[], &[]).unwrap();
-    guest.compare64(&["unwritable"], &[]).unwrap();
+    // (6.19 からの Linux は EFAULT を返す。sake はそれより前の版を名乗る)
+    if older_than_6_19() {
+        guest.compare64(&["unwritable"], &[]).unwrap();
+    }
 }
 
 #[test]
