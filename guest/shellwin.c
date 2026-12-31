@@ -13,6 +13,8 @@ IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT int WINAPI GetClassNameA(HWND window, char *name, int size);
 IMPORT DWORD WINAPI GetWindowThreadProcessId(HWND window, DWORD *process);
 IMPORT DWORD WINAPI GetCurrentProcessId(void);
+IMPORT HWND WINAPI FindWindowA(const char *klass, const char *title);
+IMPORT BOOL WINAPI IsWindowVisible(HWND window);
 
 #define MARK 1234u
 
@@ -50,6 +52,18 @@ static void shell(void) {
         GetWindowThreadProcessId(window, &process);
         word("  own_process", process == GetCurrentProcessId());
         put("\r\n");
+        SetLastError(MARK);
+        answered("  visible", (DWORD)IsWindowVisible(window));
+        SetLastError(MARK);
+        answered("  found_by_class", FindWindowA("Progman", NULL) == window);
+        SetLastError(MARK);
+        answered("  found_by_class_lower", FindWindowA("progman", NULL) == window);
+        SetLastError(MARK);
+        answered("  found_by_title", FindWindowA(NULL, "Program Manager") == window);
+        SetLastError(MARK);
+        answered("  found_by_both", FindWindowA("Progman", "Program Manager") == window);
+        SetLastError(MARK);
+        answered("  again", GetShellWindow() == window);
     }
 }
 
@@ -72,6 +86,20 @@ static void pointers(void) {
         word(" first", room[0]);
         put("\r\n");
     }
+    count = 10;
+    for (i = 0; i < 512; i++) {
+        room[i] = 0xCCCCCCCCu;
+    }
+    SetLastError(MARK);
+    answered("devices_ten", (DWORD)GetPointerDevices(&count, room));
+    word("  count", count);
+    word(" first", room[0]);
+    put("\r\n");
+    count = 10;
+    SetLastError(MARK);
+    answered("devices_ten_query", (DWORD)GetPointerDevices(&count, NULL));
+    word("  count", count);
+    put("\r\n");
     SetLastError(MARK);
     answered("devices_null_count", (DWORD)GetPointerDevices(NULL, NULL));
     SetLastError(MARK);
