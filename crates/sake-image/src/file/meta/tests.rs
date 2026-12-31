@@ -153,7 +153,7 @@ fn kinds_have_their_own_names() {
 
 #[test]
 fn kinds_have_the_guids_of_windows() {
-    let golden = concat!(include_str!("../../../../../guest/wickinds.golden"), include_str!("../../../../../guest/wicexif.golden"));
+    let golden = concat!(include_str!("../../../../../guest/wickinds.golden"), include_str!("../../../../../guest/wicexif.golden"), include_str!("../../../../../guest/wicexthumb.golden"));
     let mut seen = Vec::new();
     for line in golden.lines() {
         let Some((guid, place)) = line.trim().strip_prefix("container=0x00000000 ").and_then(|rest| rest.split_once(' ')) else { continue };
@@ -162,6 +162,7 @@ fn kinds_have_the_guids_of_windows() {
             "{ushort=0}" => "ifd",
             "{ushort=34665}" => "exif",
             "{ushort=34853}" => "gps",
+            "{ushort=1}" => "thumb",
             name => name,
         };
         if let Some(kind) = Kind::ALL.into_iter().find(|kind| kind.name() == name) {
@@ -187,10 +188,11 @@ fn exif(tags: &[u16], next: u32) -> Entry {
 }
 
 #[test]
-fn a_thumbnail_or_a_broken_offset_is_unmeasured() {
+fn a_broken_offset_is_unmeasured() {
     assert!(matches!(exif(&[274, 296], 0), Entry::Block(_)));
     // 次の IFD、番号の順でない項目、別の読み手が読む番号、外を指す位置。
-    for entry in [exif(&[274], 8), exif(&[296, 274], 0), exif(&[700], 0), super::exif::block(b"II*\0\xff\0\0\0"), super::exif::block(b"XX")] {
+    // 次の IFD が指す先が壊れているもの。
+    for entry in [exif(&[274], 9000), exif(&[296, 274], 0), exif(&[700], 0), super::exif::block(b"II*\0\xff\0\0\0"), super::exif::block(b"XX")] {
         assert_eq!(entry, Entry::Unmeasured);
     }
 }
@@ -221,4 +223,11 @@ fn pending_parts_are_read_when_asked() {
         Entry::Broken(_) | Entry::Unmeasured => None,
     }).collect();
     assert_eq!(pending, [None, Some(0), Some(1)]);
+}
+
+#[test]
+fn thumbnails_are_read() {
+    let Entry::Block(app) = exif(&[274], 8) else { panic!("塊でない") };
+    let thumb = app.items.iter().find(|item| item.name == Name::Number(1));
+    assert!(matches!(thumb, Some(item) if matches!(&item.value, Value::Block(block) if block.kind == Kind::Thumb && block.items.len() == 1)));
 }

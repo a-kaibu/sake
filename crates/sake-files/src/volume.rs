@@ -70,7 +70,7 @@ impl<S: Store> Files<S> {
     /// - 後: [`Files::volume`] と同じで、パイプは全て 0 @test(files_match_linux)
     pub fn volume_open(&self, fd: i32) -> Answer<Counts> {
         match self.table.located(fd)?.target {
-            Target::Node(id) | Target::Fifo { node: id, .. } => self.counted(id),
+            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.counted(id),
             Target::PipeRead(_) | Target::PipeWrite(_) => Ok(Counts { mounted: Mounted::Pipes, blocks: 0, free: 0, files: 0, free_files: 0 }),
             Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Ok(Counts { mounted: Mounted::Sockets, blocks: 0, free: 0, files: 0, free_files: 0 }),
             Target::Counter(_) | Target::Watcher(_) => Ok(Counts { mounted: Mounted::Anonymous, blocks: 0, free: 0, files: 0, free_files: 0 }),

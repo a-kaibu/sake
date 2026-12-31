@@ -2839,6 +2839,11 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "shbrowse"
+about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`guest/shbrowse.c`)。"
+golden = true
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
@@ -3115,6 +3120,19 @@ name = "olestream"
 about = "HGLOBAL の上の流れ (CreateStreamOnHGlobal) の全ての方法と GetHGlobalFromStreamを確かめるゲスト (`guest/olestream.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "hstreamwidth"
+about = "ole32 の HGLOBAL の上の流れの全ての関数を、番地の幅に依らない形で呼ぶゲスト (`guest/hstreamwidth.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64hstreamwidth"
+about = "x64 の HGLOBAL の上の流れのゲスト (`guest/x64hstreamwidth.c`、hstreamwidth と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "olepicpos"
@@ -9312,6 +9330,11 @@ name = "listkeys"
 about = "隠れた SysListView32 がキーで何をするかを問うゲスト (`guest/listkeys.c`)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "treefont"
+about = "SysTreeView32 の WM_SETFONT を測るゲスト (`guest/treefont.c`)。"
+golden = true
 
 [[guest]]
 name = "treeview"
@@ -16947,5 +16970,11 @@ codepage = 1252
 [[guest]]
 name = "wicgifdemand"
 about = "OnDemand で作ったゲストの作った流れの GIF の塊を、初めて中身を尋ねたときに読む"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicexthumb"
+about = "縮小した絵の IFD を持つ Exif の JPEG のメタデータの読み手"
 golden = true
 codepage = 1252

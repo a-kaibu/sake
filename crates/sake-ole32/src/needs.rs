@@ -5,6 +5,7 @@ use sake::end::End;
 use sake::win::args::Hglobal;
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
+use sake_ole32_core::hstream::calls::HStreams;
 use sake_kernel32::global;
 
 use sake::win::ole32::Ole32;
@@ -85,6 +86,13 @@ pub(crate) fn quartz_export(ctx: &mut Ctx<'_, '_, Ole32>, name: &str) -> Result<
 pub(crate) fn guest<'a>(ctx: &'a mut Ctx<'_, '_, Ole32>) -> Guest<'a> {
     let process = ctx.process();
     Guest::new(ctx.env(), process)
+}
+
+/// HGLOBAL の上の流れの関数が借りるもの。
+pub(crate) fn streams<'a>(ctx: &'a mut Ctx<'_, '_, Ole32>) -> HStreams<'a> {
+    let process = ctx.process();
+    let (ole32, _, env) = ctx.parts();
+    HStreams { guest: Guest::new(env, process), streams: &mut ole32.streams }
 }
 
 /// 状態を借りない関数のビュー。

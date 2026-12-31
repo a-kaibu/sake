@@ -136,8 +136,10 @@ CreateBitmapFromMemory で作った 2×2 の 8bppGray を左右 1 列ずつロ�
     SBYTE は VT_I1、UNDEFINED は VT_BLOB、SSHORT は VT_I2、SLONG は VT_I4、SRATIONAL は VT_I8、FLOAT は VT_R4、DOUBLE は VT_R8。数が 2 以上なら
     VT_VECTOR。UserComment (37510) の `ASCII` は VT_LPWSTR
   - `/app1/{ushort=274}` は E_INVALIDARG、`/ifd/...` と IFD に無い番号は見つからない (0x88982f40)
-  - 測っていない形 (縮小画像の次の IFD、番号の順でない項目、別の読み手が読む番号、符号の付いた 8・16 ビットの並び、外を指す位置) の塊は
-    読まずに `Metadata` で止まる
+  - 初めの IFD に次の IFD があれば、`/app1` の番号 1 (`thumb`) が縮小した絵の IFD の塊になる (guest/wicexthumb.golden)。位置 (513) と長さ (514) が
+    あり圧縮 (259) が JPEG なら、名前の無い値が先頭に並び、その中身の JPEG を VT_BLOB で答える。位置と長さの項目も並ぶ。縮小した絵の IFD の次は読まない
+  - 測っていない形 (番号の順でない項目、別の読み手が読む番号、符号の付いた 8・16 ビットの並び、外を指す位置、圧縮が JPEG でない縮小した絵の中身、
+    縮小した絵の IFD の中の Exif・GPS の IFD) の塊は読まずに `Metadata` で止まる
 
 ## 変換器 (wicconvert・wicedge.golden)
 

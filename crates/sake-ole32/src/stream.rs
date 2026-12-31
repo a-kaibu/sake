@@ -1,36 +1,23 @@
-//! HGLOBAL の上の流れ (ole32 の `CreateStreamOnHGlobal`・`GetHGlobalFromStream` と IStream)。
-//!
-//! Windows 実機 (guest/olepicture.golden・guest/olestream.golden) で測った。流れの中身と位置の決まりは [`super::flow`]。
-//! - CreateStreamOnHGlobal: S_OK で最後のエラーを 0 にする。流れの参照は 1。NULL の HGLOBAL なら空の動かせるブロックを作る。
-//!   HGLOBAL の鍵の数は変えない。
-//! - IUnknown・ISequentialStream・IStream の面は同じポインタ。
-//! - 最後の流れが消えると、fDeleteOnRelease なら HGLOBAL を解放し、最後のエラーを (解放しなくても) 0 にする。
-//! - Commit と Revert は何もしないで S_OK、LockRegion と UnlockRegion は STG_E_INVALIDFUNCTION。
-//! - Stat は種類 (STGTY_STREAM) と大きさの他は全て 0 で、旗は見ない (名前は NULL)。
+//! HGLOBAL の上の流れ (ole32 の `CreateStreamOnHGlobal`・`GetHGlobalFromStream` と IStream) の表と、流れの関数の頼みの運び方。
+//! 決まりと計算は [`sake_ole32_core::hstream`]。
 
+use sake::win::api::{Api, api};
+use sake::win::ole32::com::{Interface, Slot};
+use sake_ole32_core::hstream::calls::{add_ref, commit, get_hglobal_from_stream, query_interface, region, revert, seek, stat};
+use sake_ole32_core::hstream::life::{Create, Release, Twin};
+use sake_ole32_core::hstream::copy::{CopyTo, SetSize};
+use sake_ole32_core::hstream::transfer::{Read, Write};
 
-use sake::win::args::{Bool32, ComObject, Hglobal};
-use sake::win::cases::Ole32Case;
-use sake::win::abi::{self, Guest};
-use sake::win::api::{Api, api, unsupported};
-use sake::win::error::WinError;
-use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, com_out, guid};
-use sake::win::Reply;
-use sake::win::ctx::Ctx;
-use sake::win::ole32::Ole32;
-use sake::end::End;
-use sake::guest::Va;
+use super::needs;
+use super::porter::Porter;
 
-use super::{flow, needs};
-
-mod data;
+pub use sake_ole32_core::hstream::calls::{IID_ISEQUENTIAL_STREAM, IID_ISTREAM};
 pub use sake_ole32_core::stat::status;
-use data::{read, write, seek, set_size, copy_to, commit, revert, lock_region, unlock_region, stat, stream_clone};
 
 /// 流れの関数。
 pub static APIS: [Api; 2] = [
-    api!(Ole32, "CreateStreamOnHGlobal", create_stream_on_hglobal),
-    api!(Ole32, "GetHGlobalFromStream", get_hglobal_from_stream),
+    api!(Ole32, "CreateStreamOnHGlobal", step(needs::streams, via Porter) Create),
+    api!(Ole32, "GetHGlobalFromStream", pure(needs::streams) get_hglobal_from_stream),
 ];
 
 /// IStream (objidl.h の宣言の順)。
@@ -38,185 +25,19 @@ pub static ISTREAM: Interface = Interface {
     module: sake::win::api::Dll::Ole32,
     name: "IStream",
     slots: &[
-        Slot::Api(api!(Ole32, "IStream::QueryInterface", query_interface)),
-        Slot::Api(api!(Ole32, "IStream::AddRef", add_ref)),
-        Slot::Api(api!(Ole32, "IStream::Release", stream_release)),
-        Slot::Api(api!(Ole32, "IStream::Read", read)),
-        Slot::Api(api!(Ole32, "IStream::Write", write)),
-        Slot::Api(api!(Ole32, "IStream::Seek", seek)),
-        Slot::Api(api!(Ole32, "IStream::SetSize", set_size)),
-        Slot::Api(api!(Ole32, "IStream::CopyTo", copy_to)),
-        Slot::Api(api!(Ole32, "IStream::Commit", commit)),
-        Slot::Api(api!(Ole32, "IStream::Revert", revert)),
-        Slot::Api(api!(Ole32, "IStream::LockRegion", lock_region)),
-        Slot::Api(api!(Ole32, "IStream::UnlockRegion", unlock_region)),
-        Slot::Api(api!(Ole32, "IStream::Stat", stat)),
-        Slot::Api(api!(Ole32, "IStream::Clone", stream_clone)),
+        Slot::Api(api!(Ole32, "IStream::QueryInterface", pure(needs::streams) query_interface)),
+        Slot::Api(api!(Ole32, "IStream::AddRef", pure(needs::streams) add_ref)),
+        Slot::Api(api!(Ole32, "IStream::Release", step(needs::streams, via Porter) Release)),
+        Slot::Api(api!(Ole32, "IStream::Read", step(needs::streams, via Porter) Read)),
+        Slot::Api(api!(Ole32, "IStream::Write", step(needs::streams, via Porter) Write)),
+        Slot::Api(api!(Ole32, "IStream::Seek", pure(needs::streams) seek)),
+        Slot::Api(api!(Ole32, "IStream::SetSize", step(needs::streams, via Porter) SetSize)),
+        Slot::Api(api!(Ole32, "IStream::CopyTo", step(needs::streams, via Porter) CopyTo)),
+        Slot::Api(api!(Ole32, "IStream::Commit", pure(needs::streams) commit)),
+        Slot::Api(api!(Ole32, "IStream::Revert", pure(needs::streams) revert)),
+        Slot::Api(api!(Ole32, "IStream::LockRegion", pure(needs::streams) region)),
+        Slot::Api(api!(Ole32, "IStream::UnlockRegion", pure(needs::streams) region)),
+        Slot::Api(api!(Ole32, "IStream::Stat", pure(needs::streams) stat)),
+        Slot::Api(api!(Ole32, "IStream::Clone", step(needs::streams, via Porter) Twin)),
     ],
 };
-
-/// E_INVALIDARG
-const E_INVALIDARG: u32 = 0x8007_0057;
-/// E_NOINTERFACE
-const E_NOINTERFACE: u32 = 0x8000_4002;
-/// STG_E_INVALIDFUNCTION
-const STG_E_INVALIDFUNCTION: u32 = 0x8003_0001;
-/// STG_E_SEEKERROR
-const STG_E_SEEKERROR: u32 = 0x8003_0019;
-
-/// IID_IStream
-pub const IID_ISTREAM: [u8; 16] = guid(0x0000000C_0000_0000_C000_000000000046);
-/// IID_ISequentialStream
-pub const IID_ISEQUENTIAL_STREAM: [u8; 16] = guid(0x0C733A30_2A1C_11CE_ADE5_00AA0044773D);
-/// IID_IMarshal
-const IID_IMARSHAL: [u8; 16] = guid(0x00000003_0000_0000_C000_000000000046);
-/// IID_IAgileObject
-const IID_IAGILE: [u8; 16] = guid(0x94EA2B94_E9CC_49E0_C0FF_EE64CA8F5B90);
-/// IID_IPersist
-const IID_IPERSIST: [u8; 16] = guid(0x0000010C_0000_0000_C000_000000000046);
-/// IID_IPersistStream
-const IID_IPERSIST_STREAM: [u8; 16] = guid(0x00000109_0000_0000_C000_000000000046);
-/// IID_IStorage
-const IID_ISTORAGE: [u8; 16] = guid(0x0000000B_0000_0000_C000_000000000046);
-/// IID_ILockBytes
-const IID_ILOCK_BYTES: [u8; 16] = guid(0x0000000A_0000_0000_C000_000000000046);
-/// IID_IDispatch
-const IID_IDISPATCH: [u8; 16] = guid(0x00020400_0000_0000_C000_000000000046);
-/// IID_IWICStream
-const IID_WIC_STREAM: [u8; 16] = guid(0x135FF860_22B7_4DDF_B0F6_218F4F299A43);
-/// IID_IWICImagingFactory
-const IID_WIC_FACTORY: [u8; 16] = guid(0xEC5EC8A9_C395_4314_9C77_54D7A935FF70);
-/// IID_IWICBitmapSource
-const IID_WIC_SOURCE: [u8; 16] = guid(0x00000120_A8F2_4877_BA0A_FD2B6645FB94);
-
-/// 流れが IID `iid` の面を持つか。
-///
-/// # 契約
-/// - 拒む: 測っていない IID は `UnmeasuredStreamInterface`
-/// - 後: IUnknown・ISequentialStream・IStream なら真。答えないと測った IID なら偽 @test(sake::guests olestream::the_default_host_matches_windows)
-const fn answers(iid: [u8; 16]) -> Result<bool, Ole32Case> {
-    match iid {
-        IID_IUNKNOWN | IID_ISEQUENTIAL_STREAM | IID_ISTREAM => Ok(true),
-        IID_IMARSHAL | IID_IAGILE | IID_IPERSIST | IID_IPERSIST_STREAM | IID_ISTORAGE | IID_ILOCK_BYTES | IID_IDISPATCH
-        | IID_WIC_STREAM | IID_WIC_FACTORY | IID_WIC_SOURCE => Ok(false),
-        _ => Err(Ole32Case::UnmeasuredStreamInterface),
-    }
-}
-
-/// 要る番地 `pointer` が NULL のときの答え。
-///
-/// # 契約
-/// - 拒む: NULL でなければ `None` (断らない)
-/// - 後: NULL なら E_INVALIDARG @kani(ole_stream_answers) @test(sake::guests olestream::the_default_host_matches_windows)
-pub(crate) const fn refused(pointer: u32) -> Option<u32> {
-    if pointer == 0 { Some(E_INVALIDARG) } else { None }
-}
-
-/// 流れの状態に触れない方法。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Still {
-    /// Commit
-    Commit,
-    /// Revert
-    Revert,
-    /// LockRegion
-    LockRegion,
-    /// UnlockRegion
-    UnlockRegion,
-}
-
-/// 流れの状態に触れない方法 `method` の答え。
-///
-/// # 契約
-/// - 後: Commit と Revert は S_OK、LockRegion と UnlockRegion は STG_E_INVALIDFUNCTION @kani(ole_stream_answers) @test(sake::guests olestream::the_default_host_matches_windows)
-pub(crate) const fn still(method: Still) -> u32 {
-    match method {
-        Still::Commit | Still::Revert => S_OK,
-        Still::LockRegion | Still::UnlockRegion => STG_E_INVALIDFUNCTION,
-    }
-}
-
-/// 出力先 `out` が NULL でなければ `bytes` を書く。
-///
-/// # 契約
-/// - 拒む: NULL でない書けない出力先なら `End` (Windows で測っていない)
-/// - 後: NULL なら何もしない。他は `bytes` を書いた @test(sake::guests olestream::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, &[u8]) -> Result<(), End>)]
-fn tell(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
-    if out == 0 { Ok(()) } else { com_out(ctx.process(), ctx.env(), api, out, bytes) }
-}
-
-/// # 契約
-/// - 拒む: Global のブロックでない手、書けない出力先なら `End` (Windows で測っていない)。区画が尽きれば `Limit`
-/// - 後: 出力先が NULL なら E_INVALIDARG。他は参照 1 の流れを作って出力先へ書き、最後のエラーを 0 にして S_OK。HGLOBAL が NULL なら、空の動かせるブロックを作る @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる (流れは残る)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Hglobal, Bool32, Va)) -> Result<Reply, End>)]
-fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out): (Hglobal, Bool32, Va)) -> Result<Reply, End> {
-    const API: &str = "CreateStreamOnHGlobal";
-    if let Some(answer) = refused(out.get()) {
-        return Ok(Reply::Return(answer));
-    }
-    let memory = if memory.0 == 0 { needs::empty_block(ctx, API)? } else { memory.0 };
-    needs::contents(ctx, API, memory)?;
-    let stream = ctx.com_object(&ISTREAM)?;
-    flow::open(ctx, API, stream, memory, delete.0 != 0)?;
-    com_out(ctx.process(), ctx.env(), API, out.get(), &stream.to_le_bytes())?;
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// # 契約
-/// - 拒む: ole32 の流れでない、書けない出力先なら `End` (Windows で測っていない)
-/// - 後: 流れか出力先が NULL なら E_INVALIDARG。他は流れの今の HGLOBAL を出力先へ書いて S_OK。最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, Va)) -> Result<Reply, End>)]
-fn get_hglobal_from_stream(ctx: &mut Ctx<'_, '_, Ole32>, (stream, out): (Va, Va)) -> Result<Reply, End> {
-    const API: &str = "GetHGlobalFromStream";
-    if let Some(answer) = refused(stream.get()).or(refused(out.get())) {
-        return Ok(Reply::Return(answer));
-    }
-    let memory = flow::memory(ctx.dll(), API, stream.get())?;
-    com_out(ctx.process(), ctx.env(), API, out.get(), &memory.to_le_bytes())?;
-    Ok(Reply::Return(S_OK))
-}
-
-/// # 契約
-/// - 拒む: 流れでない、読めない IID、測っていない IID、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら E_INVALIDARG。持つ面なら参照を一つ増やして同じ番地を書き S_OK、持たない面なら NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IStream::QueryInterface";
-    flow::length(ctx.dll(), API, this.0)?;
-    if let Some(answer) = refused(out.get()) {
-        return Ok(Reply::Return(answer));
-    }
-    let mut guid = [0u8; 16];
-    if abi::read_into(ctx.process(), ctx.env(), iid, &mut guid).or_fault()?.is_err() {
-        return Err(unsupported(API, Ole32Case::UnreadableGuid));
-    }
-    if answers(guid).map_err(|case| unsupported(API, case))? {
-        flow::retain(ctx, API, this.0)?;
-        com_out(ctx.process(), ctx.env(), API, out.get(), &this.0.to_le_bytes())?;
-        Ok(Reply::Return(S_OK))
-    } else {
-        com_out(ctx.process(), ctx.env(), API, out.get(), &0u32.to_le_bytes())?;
-        Ok(Reply::Return(E_NOINTERFACE))
-    }
-}
-
-/// # 契約
-/// - 拒む: 流れでなければ `End`。数があふれれば `Limit`
-/// - 後: 参照を一つ増やした後の数。最後のエラーは変えない @test(sake::guests olestream::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 流れの表を借りるだけで、数は増やさずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
-fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let refs = flow::retain(ctx, "IStream::AddRef", this.0)?;
-    Ok(Reply::Return(refs))
-}
-
-/// # 契約
-/// - 拒む: 流れでなければ `End`
-/// - 後: 参照を一つ減らして残りの数を返す。0 になれば流れを消し ([`flow::release`])、分け合う流れが残っていなければ最後のエラーを 0 にする @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olestream::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
-fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
-    flow::release(ctx, "IStream::Release", this.0).map(Reply::Return)
-}
