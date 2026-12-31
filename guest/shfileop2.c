@@ -327,6 +327,189 @@ static void flagged(void) {
     end();
 }
 
+/* 一回目の答えで決まらなかった形: 行き先の無い呼び出しの行き先、ワイルドカードの行き先を調べる順、
+ * 数の合わない並びの置き先、名前の対応表に入るもの。 */
+static void here_or_beside(const char *stem) {
+    there(stem);
+    put(" |");
+}
+
+static void where(const char *directory) {
+    static const char *const names[] = {"", "\\one", "\\two", "\\three", "\\one\\one", "\\two\\two"};
+    char path[100];
+    DWORD i;
+    DWORD j;
+    for (i = 0; i < COUNT(names); i++) {
+        DWORD at = 0;
+        for (j = 0; directory[j] != 0; j++) {
+            path[at++] = directory[j];
+        }
+        for (j = 0; names[i][j] != 0; j++) {
+            path[at++] = names[i][j];
+        }
+        path[at] = 0;
+        there(path);
+    }
+}
+
+static void nothing(void) {
+    CreateDirectoryA("nt", NULL);
+    CreateDirectoryA("nt\\dir", NULL);
+    make("nt\\file");
+    make("nt\\dir\\in");
+    make("rootfile");
+    operate("null to renaming", 2, "nt\\file", NULL, 8);
+    here_or_beside("nt\\file - Copy");
+    there("file");
+    there("file - Copy");
+    end();
+    operate("null to from here", 2, "rootfile", NULL, 0);
+    end();
+    operate("null to dir", 2, "nt\\dir", NULL, 0);
+    there("dir");
+    end();
+    operate("null to missing", 2, "nt\\none", NULL, 0);
+    end();
+    operate("empty to dir", 2, "nt\\dir", "", 0);
+    there("dir");
+    there("dir\\in");
+    end();
+    operate("empty to again", 2, "nt\\file", "", 0);
+    there("file");
+    end();
+    operate("empty to missing", 2, "nt\\none", "", 0);
+    end();
+    operate("empty to rename", 4, "nt\\file", "", 0);
+    there("nt\\file");
+    end();
+    operate("empty to rename here", 4, "rootfile", "", 0);
+    there("rootfile");
+    end();
+    operate("null to rename here", 4, "rootfile", NULL, 0);
+    there("rootfile");
+    end();
+    operate("empty to move", 1, "nt\\file", "", 8);
+    there("nt\\file");
+    there("file");
+    there("file - Copy");
+    end();
+    operate("empty from empty to", 2, "", "", 0);
+    end();
+    operate("delete here", 3, "rootfile|file|file - Copy|one.txt", NULL, 0);
+    end();
+    operate("clean dir", 3, "dir", NULL, 0);
+    end();
+}
+
+static void wilds(void) {
+    CreateDirectoryA("wd", NULL);
+    make("wd\\one");
+    make("wd\\two");
+    operate("wild to missing", 2, "wd\\none", "wd\\a\\*", 0);
+    there("wd\\a");
+    end();
+    operate("wild to move", 1, "wd\\one", "wd\\b\\*", 0);
+    there("wd\\b");
+    there("wd\\one");
+    end();
+    operate("wild in middle", 2, "wd\\one", "wd\\q*\\name", 0);
+    there("wd\\q");
+    end();
+    operate("wild to two", 2, "wd\\one|wd\\two", "wd\\c\\*", 0);
+    there("wd\\c");
+    end();
+    operate("wild to pairs", 2, "wd\\one|wd\\two", "wd\\p1|wd\\*", 1);
+    there("wd\\p1");
+    end();
+    operate("wild to rename missing", 4, "wd\\none", "wd\\*", 0);
+    end();
+    operate("wild to rename many", 4, "wd\\one|wd\\two", "wd\\*", 0);
+    end();
+    operate("wild source rename none", 4, "wd\\zz*", "wd\\z", 0);
+    end();
+    operate("wild to same", 2, "wd\\one", "wd\\*", 0);
+    end();
+    operate("clean wild", 3, "wd", NULL, 0);
+    end();
+}
+
+static void uneven(const char *name, DWORD function, const char *from, const char *to, DWORD flags) {
+    CreateDirectoryA("un", NULL);
+    make("un\\one");
+    make("un\\two");
+    make("un\\three");
+    operate(name, function, from, to, flags);
+    where("un\\x");
+    where("un\\y");
+    where("un\\z");
+    there("un\\one");
+    there("un\\two");
+    there("un\\three");
+    end();
+    operate("clean uneven", 3, "un", NULL, 0);
+    end();
+}
+
+static void counts(void) {
+    uneven("two three", 2, "un\\one|un\\two", "un\\x|un\\y|un\\z", 1);
+    uneven("three two", 2, "un\\one|un\\two|un\\three", "un\\x|un\\y", 1);
+    uneven("two without multi", 2, "un\\one|un\\two", "un\\x|un\\y", 0);
+    uneven("three two move", 1, "un\\one|un\\two|un\\three", "un\\x|un\\y", 1);
+    uneven("one two move", 1, "un\\one", "un\\x|un\\y", 1);
+    uneven("wild two", 2, "un\\t*", "un\\x|un\\y", 1);
+    uneven("wild and name", 2, "un\\t*|un\\one", "un\\x|un\\y", 1);
+    uneven("three two existing", 2, "un\\one|un\\two|un\\three", "un\\one|un\\two", 1);
+}
+
+static void below(void) {
+    CreateDirectoryA("bf", NULL);
+    CreateDirectoryA("bf\\dir", NULL);
+    make("bf\\dir\\in");
+    make("bf\\file");
+    make("bf\\one");
+    operate("below trailing", 2, "bf\\one", "bf\\file\\sub\\", 0);
+    end();
+    operate("below dir", 2, "bf\\dir", "bf\\file\\sub", 0);
+    end();
+    operate("below deep", 2, "bf\\one", "bf\\file\\sub\\deeper", 0);
+    end();
+    operate("below missing source", 2, "bf\\none", "bf\\file\\sub", 0);
+    end();
+    operate("below rename", 4, "bf\\one", "bf\\file\\sub", 0);
+    end();
+    operate("below dir move", 1, "bf\\dir", "bf\\file\\sub", 0);
+    end();
+    operate("clean below", 3, "bf", NULL, 0);
+    end();
+}
+
+static void tables(void) {
+    CreateDirectoryA("mp", NULL);
+    CreateDirectoryA("mp\\d", NULL);
+    CreateDirectoryA("mp\\into", NULL);
+    CreateDirectoryA("mp\\into\\d", NULL);
+    make("mp\\d\\in");
+    make("mp\\into\\d\\in");
+    make("mp\\f");
+    mapped("map same dir", 2, "mp\\d", "mp", 8);
+    there("mp\\d - Copy\\in");
+    end();
+    mapped("map dir onto dir", 2, "mp\\d", "mp\\into", 8);
+    there("mp\\into\\d - Copy");
+    there("mp\\into\\d\\in - Copy");
+    end();
+    mapped("map two", 2, "mp\\f|mp\\f", "mp|mp", 9);
+    end();
+    mapped("map then missing", 2, "mp\\f|mp\\none", "mp", 8);
+    end();
+    mapped("map rename", 4, "mp\\f", "mp\\d", 8);
+    there("mp\\d (2)");
+    there("mp\\d - Copy (2)");
+    end();
+    operate("clean map", 3, "mp", NULL, 0);
+    end();
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("shfileop2: start\r\n");
@@ -339,6 +522,14 @@ void entry(void) {
     flagged();
     operate("clean flags", 3, "fl", NULL, 0);
     there("fl");
+    end();
+    nothing();
+    operate("clean nothing", 3, "nt", NULL, 0);
+    end();
+    wilds();
+    counts();
+    below();
+    tables();
     put("\r\nshfileop2: end\r\n");
     ExitProcess(42);
 }
