@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use sake_raster::geom::Size;
 
-use super::{Draw, items, owner, paint};
+use super::{Draw, StyleRewrite, items, owner, paint};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -130,7 +130,8 @@ proptest! {
 
     #[test]
     fn only_adding_the_button_style_becomes_buttons(old in any::<u32>(), new in any::<u32>()) {
-        prop_assert_eq!(becomes_buttons(old, new), old & 0x100 == 0 && new == old | 0x100);
-        prop_assert!(becomes_buttons(old & !0x100, old | 0x100));
+        prop_assert_eq!(StyleRewrite { old, new }.becomes_buttons(), old & 0x100 == 0 && new == old | 0x100);
+        let adds = StyleRewrite { old: old & !0x100, new: old | 0x100 }.becomes_buttons();
+        prop_assert!(adds);
     }
 }

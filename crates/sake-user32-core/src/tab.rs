@@ -78,16 +78,28 @@ pub fn items(widths: &[i32], height: i32) -> Option<Vec<[i32; 4]>> {
 /// TCS_BUTTONS。
 pub const TCS_BUTTONS: u32 = 0x0100;
 
-/// 様式 `old` のタブに TCS_BUTTONS だけを足して `new` にするか。
-///
-/// # 契約
-/// - 後: 上の形なら真 @test(only_adding_the_button_style_becomes_buttons) @test(sake::guests tabown::the_default_host_matches_windows)
-#[must_use]
-pub const fn becomes_buttons(old: u32, new: u32) -> bool {
-    old != new && old | TCS_BUTTONS == new
+/// ウィンドウの様式の書き換え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StyleRewrite {
+    /// 今の様式。
+    pub old: u32,
+    /// 書く様式。
+    pub new: u32,
+}
+
+impl StyleRewrite {
+    /// TCS_BUTTONS だけを足すか。
+    ///
+    /// # 契約
+    /// - 後: 上の形なら真 @test(only_adding_the_button_style_becomes_buttons) @test(sake::guests tabown::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn becomes_buttons(self) -> bool {
+        self.old != self.new && self.old | TCS_BUTTONS == self.new
+    }
 }
 
 /// 作成で測った様式か: WS_CHILD と、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER のどれか。
+///
 /// TCS_OWNERDRAWFIXED は Common-Controls 6 の版でだけ測り ([`owner`])、そのタブは TCS_BUTTONS も持てる。
 ///
 /// # 契約

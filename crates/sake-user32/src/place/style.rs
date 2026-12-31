@@ -2,7 +2,7 @@
 
 
 use sake_user32_core::longs::Reach;
-use sake_user32_core::tab::becomes_buttons;
+use sake_user32_core::tab::StyleRewrite;
 use crate::inherited::Inherited;
 use sake_user32_core::restyle::{Change, ExStyles, Standing, StyleRewrite, edge_kept, edge_rewrite, ex_style_rewrite, kept_style, style_rewrite};
 use sake_user32_core::template::Styles;
@@ -34,7 +34,7 @@ pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hw
     let old = window.style;
     let kept = kept_style(value, old & WS_CHILD != 0);
     // 隠れた親の中のタブは、後から TCS_BUTTONS を足せる。最後のエラーは ERROR_INVALID_HANDLE (guest/tabown.golden の restyled)。
-    let buttoned = becomes_buttons(old, kept) && hidden_tab(ctx.dll(), hwnd, window);
+    let buttoned = StyleRewrite { old, new: kept }.becomes_buttons() && hidden_tab(ctx.dll(), hwnd, window);
     let change = if buttoned {
         Effect::Style { hwnd, value: kept }
     } else if offscreen::revealable(desktop_rect(ctx.dll().desktop.screen()), window, ctx.dll().bars.has(hwnd), ctx.dll().caption_icons.of(hwnd), kept) {
