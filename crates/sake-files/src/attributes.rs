@@ -7,7 +7,7 @@ mod acl;
 use self::acl::AccessList;
 use crate::store::Store;
 use crate::table::Target;
-use crate::tree::{Body, NodeId, Origin, STICKY};
+use crate::tree::{Body, NodeId, Origin, Reached, STICKY};
 use crate::{Answer, Case, Failure, Files, Refusal};
 
 /// 使う人の属性の区切り。
@@ -52,8 +52,8 @@ impl Space {
 }
 
 /// 属性を持つもの。名前か記述子をたどった結果で、[`Files::carrier`] が作る。
-#[derive(Clone, Copy, Debug)]
-pub struct Carrier(NodeId);
+#[derive(Clone, Debug)]
+pub struct Carrier(Reached);
 
 /// 置くときの、今の属性への条件 (`XATTR_CREATE`・`XATTR_REPLACE`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,7 +71,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 無いか、たどれなければ `Refusal`
     /// - 後: 名前のもの。`follow` でなければ、最後のシンボリックリンクそのもの @test(processes_behave_like_linux)
     pub fn carrier(&mut self, path: crate::Path<'_>, follow: bool) -> Answer<Carrier> {
-        self.existing(path, follow).map(Carrier)
+        self.reach(path, follow).map(Carrier)
     }
 
     /// 開いたものを、属性を持つものとして引く。
@@ -81,7 +81,7 @@ impl<S: Store> Files<S> {
     /// - 後: 開いているもの @test(processes_behave_like_linux)
     pub fn carrier_open(&self, fd: i32) -> Answer<Carrier> {
         match self.table.description(fd)?.target {
-            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => Ok(Carrier(id)),
+            Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.reach_open(fd, id).map(Carrier),
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Counter(_) | Target::Watcher(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
@@ -124,8 +124,9 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 読む権限が無ければ `Refusal::Denied`、無ければ `Refusal::NoData`、扱わない区切りや置き場所なら `Refusal::NotSupported`
     /// - 後: 置いた値 @test(user_attributes_come_back)
-    pub fn attribute(&self, of: Carrier, name: &[u8]) -> Answer<&[u8]> {
-        let Carrier(id) = of;
+    pub fn attribute(&self, of: &Carrier, name: &[u8]) -> Answer<&[u8]> {
+        let Carrier(reached) = of;
+        let id = reached.node;
         let named = match Space::of(name) {
             Space::User { named } => {
                 if !self.holds_user_attributes(id)? {
@@ -160,8 +161,9 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 置いてある全ての名前。読む権限は要らない @test(user_attributes_come_back)
-    pub fn attribute_names(&self, of: Carrier) -> Answer<Vec<u8>> {
-        let Carrier(id) = of;
+    pub fn attribute_names(&self, of: &Carrier) -> Answer<Vec<u8>> {
+        let Carrier(reached) = of;
+        let id = reached.node;
         let mut names = Vec::new();
         for name in self.tree.node(id)?.attributes.keys() {
             names.extend_from_slice(name);
@@ -188,8 +190,9 @@ impl<S: Store> Files<S> {
     /// - 拒む: 権限が無ければ `Refusal`、`placing` に合わなければ `Refusal::Exists`・`Refusal::NoData`、名指しのある ACL を置くのは `Failure::Unmeasured`
     /// - 後: [`Files::attribute`] が `value` を返し、状態を変えた時刻が残る @test(user_attributes_come_back)
     /// - 失敗: 何も変えない @test(a_refused_change_keeps_the_value)
-    pub fn set_attribute(&mut self, of: Carrier, name: &[u8], value: &[u8], placing: Placing) -> Answer<()> {
-        let Carrier(id) = of;
+    pub fn set_attribute(&mut self, of: &Carrier, name: &[u8], value: &[u8], placing: Placing) -> Answer<()> {
+        let Carrier(reached) = of;
+        let id = reached.node;
         let named = match Space::of(name) {
             Space::User { named } => {
                 self.may_change_user_attribute(id)?;
@@ -197,7 +200,7 @@ impl<S: Store> Files<S> {
             }
             Space::Trusted | Space::Security { named: true } => return Err(Refusal::NotPermitted.into()),
             Space::Security { named: false } => return Err(Refusal::Invalid.into()),
-            Space::AccessList => return self.set_access_list(id, name, value),
+            Space::AccessList => return self.set_access_list(&reached, name, value),
             Space::Other => {
                 self.tree.permit(id, self.own.identity, WRITE)?;
                 return Err(Refusal::NotSupported.into());
@@ -216,12 +219,13 @@ impl<S: Store> Files<S> {
         if placing.replace && !there {
             return Err(Refusal::NoData.into());
         }
-        self.tree.keep_attribute(id, name, Some(value))
+        self.tree.keep_attribute(&reached, name, Some(value))
     }
 
     /// ACL を置く。三つの項目だけの ACL は権限の下の 9 ビットにして、属性は残さない (Linux の `posix_acl_update_mode`)。
     /// 置くときの条件 (`XATTR_CREATE`・`XATTR_REPLACE`) は見ない。
-    fn set_access_list(&mut self, id: NodeId, name: &[u8], value: &[u8]) -> Answer<()> {
+    fn set_access_list(&mut self, reached: &Reached, name: &[u8], value: &[u8]) -> Answer<()> {
+        let id = reached.node;
         let list = acl::parse(value)?;
         let default = name == b"system.posix_acl_default";
         self.takes_access_lists(id)?;
@@ -234,7 +238,7 @@ impl<S: Store> Files<S> {
             AccessList::Empty => Ok(()),
             AccessList::Mode(rights) if !default => {
                 let mode = node.mode;
-                self.change_mode(id, (mode & !0o777) | rights)
+                self.change_mode(reached, (mode & !0o777) | rights)
             }
             AccessList::Mode(_) | AccessList::Extended => Err(Failure::Unmeasured(Case::AccessList)),
         }
@@ -246,8 +250,9 @@ impl<S: Store> Files<S> {
     /// - 拒む: 権限が無ければ `Refusal`、無ければ `Refusal::NoData`
     /// - 後: 名前は並びに無く、状態を変えた時刻が残る @test(user_attributes_come_back)
     /// - 失敗: 何も変えない @test(a_refused_change_keeps_the_value)
-    pub fn remove_attribute(&mut self, of: Carrier, name: &[u8]) -> Answer<()> {
-        let Carrier(id) = of;
+    pub fn remove_attribute(&mut self, of: &Carrier, name: &[u8]) -> Answer<()> {
+        let Carrier(reached) = of;
+        let id = reached.node;
         let named = match Space::of(name) {
             Space::User { named } => {
                 self.may_change_user_attribute(id)?;
@@ -274,6 +279,6 @@ impl<S: Store> Files<S> {
         if !self.tree.node(id)?.attributes.contains_key(name) {
             return Err(Refusal::NoData.into());
         }
-        self.tree.keep_attribute(id, name, None)
+        self.tree.keep_attribute(&reached, name, None)
     }
 }

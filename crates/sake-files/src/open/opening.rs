@@ -2,12 +2,13 @@
 
 use crate::{Answer, Failure, Files, Manner, Refusal};
 use crate::name::whole;
+use crate::notice::Change;
 use crate::path::Path;
 use crate::program::Program;
 use crate::store::Store;
 use crate::table::{Access, Opened, Status, Target};
 use crate::shown::Device;
-use crate::tree::{Body, End, Found, GROUP_RUN, Last, named, NewBody, NodeId, RIGHTS, SET_GROUP, SET_USER, STICKY};
+use crate::tree::{Body, End, Found, GROUP_RUN, Last, named, NewBody, NodeId, Reached, RIGHTS, SET_GROUP, SET_USER, STICKY};
 
 use super::{Create, LastLink, Open, stored};
 
@@ -62,7 +63,7 @@ impl<S: Store> Files<S> {
             }
             found => found?,
         };
-        let (parent, last) = (found.parent, found.last.clone());
+        let (parent, last, existed) = (found.parent, found.last.clone(), found.node.is_some());
         let (id, written) = match (found.node, how.create) {
             (Some(_), Create::New(_)) => return Err(Refusal::Exists.into()),
             (Some(id), Create::No | Create::Missing(_)) => {
@@ -73,9 +74,6 @@ impl<S: Store> Files<S> {
                     && self.show(id)?.size > largest
                 {
                     return Err(Refusal::Overflow.into());
-                }
-                if how.truncate && self.tree.node(id)?.body == Body::File {
-                    self.cut(id, 0)?;
                 }
                 (id, how.truncate)
             }
@@ -113,7 +111,22 @@ impl<S: Store> Files<S> {
             };
             self.tree.opened(description, reference);
         }
+        // (Linux は、開いた知らせの後で内容を捨てる)
+        let emptied = how.truncate && existed && self.tree.node(id)?.body == Body::File;
+        if !named {
+            self.opening_told(fd, id, emptied)?;
+        } else if emptied {
+            let reached = self.reach_open(fd, id)?;
+            self.cut(&reached, 0)?;
+        }
         Ok(fd)
+    }
+
+    /// 開いたことを知らせ、`emptied` なら内容を捨てる。
+    fn opening_told(&mut self, fd: i32, id: NodeId, emptied: bool) -> Answer<()> {
+        let reached = self.reach_open(fd, id)?;
+        self.tree.tell(&reached, Change::Opened)?;
+        if emptied { self.cut(&reached, 0) } else { Ok(()) }
     }
 
     /// 内容の変わるファイルから、実行すると持ち主やグループになる印を外す (Linux)。
@@ -130,11 +143,12 @@ impl<S: Store> Files<S> {
     }
 
     /// ファイルの長さを変える。
-    #[flux_rs::spec(fn(&mut Self, NodeId, u64) -> Result<(), Failure>)]
-    pub(crate) fn cut(&mut self, id: NodeId, size: u64) -> Answer<()> {
+    #[flux_rs::spec(fn(&mut Self, &Reached, u64) -> Result<(), Failure>)]
+    pub(crate) fn cut(&mut self, reached: &Reached, size: u64) -> Answer<()> {
+        let id = reached.node;
         self.disown(id)?;
         self.store.resize(id.get(), size).map_err(stored)?;
-        self.tree.written(id)
+        self.tree.modified(reached)
     }
 
     /// 名前の導いた、何も無い所に空のファイルを作る。
@@ -168,7 +182,13 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.store, self.table, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
     pub fn close(&mut self, fd: i32) -> Answer<()> {
-        let Some((description, target)) = self.table.close(fd)? else { return Ok(()) };
+        let Some((description, target, access)) = self.table.close(fd)? else { return Ok(()) };
+        if let Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } = target
+            && access != Access::Path
+        {
+            let reached = self.tree.reached_open(description, id)?;
+            self.tree.tell(&reached, Change::Closed { wrote: access.writes() })?;
+        }
         for freed in self.tree.closed(description)? {
             self.discard(Some(freed))?;
         }

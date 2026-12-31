@@ -1,5 +1,6 @@
 //! 名前の付け外し (リンク・削除・改名) と、今の場所。
 
+use crate::notice::{Change, Entry};
 use std::borrow::Cow;
 
 use crate::{Answer, Case, Failure, Files, Manner, Names, Refusal};
@@ -77,7 +78,11 @@ impl<S: Store> Files<S> {
                 found
             }
         };
-        self.tree.name(found.parent, named(found.last, Refusal::Exists)?, id)
+        let name = named(found.last, Refusal::Exists)?;
+        self.tree.name(found.parent, name.clone(), id)?;
+        self.tree.tell_alone(id, Change::Attributes)?;
+        self.tree.tell_entry(found.parent, &name, false, Entry::Created);
+        Ok(())
     }
 
     /// 名前を消す。
@@ -100,8 +105,7 @@ impl<S: Store> Files<S> {
             }
             Manner::Linux => self.unlinked_by_linux(path)?,
         };
-        let freed = self.tree.unname(parent, &name, self.rules.reading)?;
-        self.discard(freed)
+        self.remove_entry(parent, &name)
     }
 
     /// 空のディレクトリを消す。
@@ -132,8 +136,7 @@ impl<S: Store> Files<S> {
             }
             Manner::Linux => self.removed_by_linux(path)?,
         };
-        let freed = self.tree.unname(parent, &name, self.rules.reading)?;
-        self.discard(freed)
+        self.remove_entry(parent, &name)
     }
 
     /// 名前のファイルの長さを変える。
@@ -146,7 +149,8 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, Path, i64) -> Result<(), Failure>)]
     pub fn resize(&mut self, path: Path<'_>, size: i64) -> Answer<()> {
         let size = place(size)?;
-        let id = self.existing(path, true)?;
+        let reached = self.reach(path, true)?;
+        let id = reached.node;
         if self.tree.is_directory(id)? {
             return Err(Refusal::IsDirectory.into());
         }
@@ -154,7 +158,12 @@ impl<S: Store> Files<S> {
         self.idle(id)?;
         // (Linux の tmpfs は、名前で呼ばれて長さが同じなら、捨てる内容を置いていなければ時刻を残さない)
         let kept = self.store.size(id.get()).map_err(stored)? == size && self.store.held(id.get()).map_err(stored)? == 0;
-        if self.rules.manner == Manner::Linux && kept { self.disown(id) } else { self.cut(id, size) }
+        if self.rules.manner == Manner::Linux && kept {
+            self.disown(id)?;
+            self.tree.tell(&reached, Change::Modified)
+        } else {
+            self.cut(&reached, size)
+        }
     }
 
     /// 名前を変える。
@@ -174,8 +183,28 @@ impl<S: Store> Files<S> {
         self.replaceable(directory, over)?;
         // (Linux は、置き換えた名前の位置を引き継ぐ)
         let place = self.tree.directory(to.0)?.place(&to.1);
-        let freed = if over.is_some() { self.tree.unname(to.0, &to.1, self.rules.reading)? } else { None };
+        self.moved(Move { from, to, over, directory }, place)
+    }
+
+    /// 付け替えて知らせる。置き換えるものは、知らせ終わるまで放さない (消えた知らせは、名前の知らせの後に届く)。
+    fn moved(&mut self, Move { from, to, over, directory }: Move, place: Option<i64>) -> Answer<()> {
+        let id = self.tree.directory(from.0)?.entry(&from.1).ok_or(Failure::Broken("付け替える名前が無い"))?;
+        if let Some(over) = over {
+            self.tree.hold(over);
+            let freed = self.tree.unname(to.0, &to.1, self.rules.reading)?;
+            self.discard(freed)?;
+        }
+        let target = to.clone();
         self.tree.rename((from.0, &from.1), to, place)?;
+        let cookie = self.tree.cookie();
+        self.tree.tell_entry(from.0, &from.1, directory, Entry::MovedFrom { cookie });
+        self.tree.tell_entry(target.0, &target.1, directory, Entry::MovedTo { cookie });
+        if let Some(over) = over {
+            self.tree.tell_alone(over, Change::Attributes)?;
+        }
+        self.tree.tell_alone(id, Change::Moved)?;
+        let Some(over) = over else { return Ok(()) };
+        let freed = self.tree.release(over)?;
         self.discard(freed)
     }
 

@@ -117,7 +117,8 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         match description.target {
             Target::Node(id) if description.opened.access.writes() && self.tree.node(id)?.body == Body::File => {
-                self.cut(id, size)
+                let reached = self.reach_open(fd, id)?;
+                self.cut(&reached, size)
             }
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(self.outside(Refusal::Invalid)),
@@ -163,7 +164,8 @@ impl<S: Store> Files<S> {
         }
         .map_err(stored)?;
         self.disown(id)?;
-        self.tree.written(id)
+        let reached = self.reach_open(fd, id)?;
+        self.tree.modified(&reached)
     }
 
     /// 外の口への、ファイルにだけできる操作の断り方。
@@ -231,6 +233,6 @@ impl<S: Store> Files<S> {
     pub fn write_nothing(&mut self, fd: i32) -> Answer<()> {
         let id = self.writable(fd)?;
         self.disown(id)?;
-        self.tree.written(id)
+        self.tree.stamp_written(id)
     }
 }
