@@ -135,7 +135,7 @@ impl<'a> Guest<'a> {
     ///
     /// 触れられなければ [`Halt::Fault`]。
     pub fn write_words(&mut self, at: Va, words: &[u32]) -> Result<(), Halt> {
-        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let bytes: Short<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         self.write(at, &bytes)
     }
 

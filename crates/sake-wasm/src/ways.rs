@@ -8,7 +8,7 @@
 //! block OUT            ;; 領域の外へ出る
 //!   loop TOP           ;; 入口へ戻る
 //!     block … block    ;; 入口でないブロックごとに一つ (後に書くブロックほど外)
-//!       入口のブロック
+//!       入口のブロック (64 ビットの、自分へ分岐する他のブロックは、さらに自分だけの `loop` に入る)
 //!     end
 //!     次のブロック
 //!     …
@@ -17,12 +17,14 @@
 //! ```
 
 use sake_num::{Absent, Clamped, OrAbsent as _};
-use sake_ssa::demand::{FlagsWrite, flags_write};
 use sake_ssa::ir::{Block, Node, Value};
 use sake_ssa::isa::{Isa, Statepoint, Word};
 use wasm_encoder::{BlockType, Instruction};
 
 use crate::divide::Stack;
+
+mod flags;
+pub(crate) use flags::flags_through;
 
 /// 領域の外へ出る `block` の深さ (関数の一番外が 0)。
 const OUT: u32 = 1;
@@ -110,36 +112,6 @@ pub(crate) fn inside<M: Isa>(blocks: &[Block<M>], from: usize, target: M::Word) 
     (at == 0 || at > from).then_some(at)
 }
 
-/// ブロックごとの、入口のフラグの要るビットと、最後のフラグの値を次のブロックが読むか。`need` はブロックと、最後のフラグの値を
-/// 作るかから、入口のフラグの要るビットを返し、`status` は遅延しうるビット。`guarded` は番地を確かめて移る継続先の番号で、
-/// 要るビットの伝播では行き先として扱う。
-///
-/// # 契約
-/// - 後: 領域の中のどの道でも、要るビットを入口の局所変数が持つ組: フラグを書かないブロックは次のブロックの要るビットも要り、書くブロックは次が状態フラグを読むなら値そのものを作る @test(joined_programs_match_the_reference) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
-pub(crate) fn flags_through<M: Isa, N: Fn(&Block<M>, bool) -> u32, G: Fn(&Block<M>) -> Option<usize>>(blocks: &[Block<M>], ways: &[Way<M::Word>], status: u32, need: N, guarded: G) -> Vec<(u32, bool)> {
-    let mut through: Vec<(u32, bool)> = blocks.iter().map(|block| (need(block, false), false)).collect();
-    loop {
-        let mut changed = false;
-        for (from, (block, way)) in blocks.iter().zip(ways).enumerate().rev() {
-            let after = way.targets().filter_map(|target| inside(blocks, from, target)).chain(guarded(block)).filter_map(|at| through.get(at)).fold(0, |bits, (need, _)| bits | need & status);
-            let Some(slot) = through.get_mut(from) else { continue };
-            let unchanged = block.steps.last().is_none_or(|last| flags_write(block, last) == FlagsWrite::Unchanged);
-            let next = if unchanged {
-                (slot.0 | after, false)
-            } else if after != 0 && !slot.1 {
-                (need(block, true), true)
-            } else {
-                *slot
-            };
-            changed |= next != *slot;
-            *slot = next;
-        }
-        if !changed {
-            return through;
-        }
-    }
-}
-
 /// 領域の `loop` と、入口でないブロックごとの `block` を開く。
 pub(crate) fn open<S: Stack>(stack: &mut S, blocks: usize) {
     stack.op(Instruction::Block(BlockType::Empty));
@@ -196,6 +168,15 @@ impl Branches {
             Way::To(a) => Branches { yes: to(a), no: None },
             Way::Fork(_, a, b) => Branches { yes: to(a), no: to(b) },
             Way::Anywhere(_) => Branches { yes: None, no: None },
+        }
+    }
+
+    /// 行き先のうち `own` (このブロックの先頭) を、深さ `depth` のこのブロックだけの `loop` への分岐にする。
+    pub(crate) fn again<W: Word>(self, way: Way<W>, own: W, depth: u32) -> Branches {
+        match way {
+            Way::To(a) => Branches { yes: if a == own { Some(depth) } else { self.yes }, no: self.no },
+            Way::Fork(_, a, b) => Branches { yes: if a == own { Some(depth) } else { self.yes }, no: if b == own { Some(depth) } else { self.no } },
+            Way::Anywhere(_) => self,
         }
     }
 
