@@ -2,7 +2,7 @@
 
 use sake_glsl::Uniform;
 
-use super::uniforms::TRANSFORM;
+use super::uniforms::fixed;
 
 /// 場所の指す一様変数の要素。
 pub(super) struct Target<'a> {
@@ -43,7 +43,7 @@ pub(super) fn located(uniforms: &[Uniform], name: &[u8]) -> Option<usize> {
     };
     let mut first = 0_usize;
     for uniform in uniforms {
-        if uniform.name.as_slice() == base && base != TRANSFORM {
+        if uniform.name.as_slice() == base && !fixed(base) {
             return match element {
                 // 配列でない名前にも `[0]` は書ける。
                 Some(element) => (element < uniform.places()).then(|| first.saturating_add(element)),

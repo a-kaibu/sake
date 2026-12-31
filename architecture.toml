@@ -1062,7 +1062,7 @@ process_globals = []
 
 [component.sake-quartz-core]
 about = "DirectShow の MPEG の流れの純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-mpeg1", "sake-raster", "sake-save", "sake-num"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-host", "sake-mpeg1", "sake-ole32-core", "sake-ordered", "sake-raster", "sake-save", "sake-num", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1304,7 +1304,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 120
+calculations = 60
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

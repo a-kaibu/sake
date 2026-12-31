@@ -13,7 +13,7 @@ use sake_ordered::BTreeMap;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::unsupported;
-use crate::cases::QuartzCase;
+use sake_quartz_core::cases::QuartzCase;
 use sake::win::args::{DataLength, MovieNumber};
 use sake::win::ctx::Ctx;
 use sake::win::handles::Handle;

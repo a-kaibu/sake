@@ -115,6 +115,8 @@ pub(in crate::shading) enum Lod {
     Slopes,
     /// 渡した段。
     Given(Read),
+    /// 0 番の段。
+    Zero,
 }
 
 /// 標本する命令。
@@ -132,6 +134,8 @@ pub(in crate::shading) struct Sample {
     pub(in crate::shading) sampler: usize,
     /// 段の決め方。
     pub(in crate::shading) lod: Lod,
+    /// 比べる標本の基準の値。
+    pub(in crate::shading) reference: Option<Read>,
 }
 
 

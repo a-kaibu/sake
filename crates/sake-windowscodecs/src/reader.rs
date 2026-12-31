@@ -99,7 +99,7 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
         asked.sought = true;
         asked.reached = before.max(reached);
         if let (Some(end), false) = (source.meta.end, sought) {
-            frame::again(ctx, api, source.owner, 0, end)?;
+            frame::again(ctx, api, source.owner, 0..end)?;
         }
         let fresh = source.meta.entries.get(before..reached).absent_default(Absent::PastEnd);
         cleared |= fresh.iter().any(|entry| matches!(entry, Entry::Block(block) if block.kind == Kind::Itxt));

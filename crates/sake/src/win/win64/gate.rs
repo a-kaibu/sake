@@ -191,9 +191,11 @@ impl Windows {
         let WideTask { cpu, teb, .. } = self.task_wide(thread)?;
         let (rip, rsp, teb) = (near(cpu.rip, cpu.rip)?, cpu.reg(Reg::Rsp), *teb);
         copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(TEB64_LAST_ERROR))?;
+        // 32 ビットの関数が 64 ビットの値を返したときは、型の表の広げ方でなく、その値をそのまま返す。
+        let long = self.task_wide(thread)?.to_guest.take().filter(|long| *long == call::joined(call::Returned { eax, edx }));
         let answer = match after {
             After::Portable => Some(call::joined(call::Returned { eax, edx })),
-            After::PortableRow(spec) => portable_answer(spec, call::Returned { eax, edx }),
+            After::PortableRow(spec) => long.or_else(|| portable_answer(spec, call::Returned { eax, edx })),
             After::Start { entry } => {
                 if let Some((start, parameter)) = entry {
                     let cpu = &mut self.task_wide(thread)?.cpu;

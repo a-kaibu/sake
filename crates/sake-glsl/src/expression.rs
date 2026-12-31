@@ -13,12 +13,12 @@ use crate::tree::{Expr, Node, Stage, Storage, Place};
 pub(crate) const DEPTH: u8 = 64;
 
 /// 名前の指す値。
-struct Named {
-    text: String,
-    kind: Kind,
-    writable: bool,
+pub(crate) struct Named {
+    pub(crate) text: String,
+    pub(crate) kind: Kind,
+    pub(crate) writable: bool,
     /// 配列なら要素の数。
-    length: Option<u16>,
+    pub(crate) length: Option<u16>,
 }
 
 /// 利用者の名前の、HLSL での書き方。
@@ -27,7 +27,7 @@ pub(crate) fn spelled(prefix: &str, name: &[u8]) -> String {
 }
 
 /// 一つの組の成分の字から、`xyzw` の書き方を作る。`limit` より後の成分は指せない。
-fn swizzle(text: &[u8], limit: u8) -> Option<String> {
+pub(crate) fn swizzle(text: &[u8], limit: u8) -> Option<String> {
     if text.is_empty() || text.len() > 4 || limit > 4 {
         return None;
     }
@@ -60,8 +60,7 @@ impl Parser {
             b"gl_Position" if vertex => return found("o.gl_Position", Kind::Vec4, true),
             // 他の段の出力は無い。
             b"gl_Position" => return Err(Refused::Invalid),
-            b"gl_FragColor" if vertex => return Err(Refused::Invalid),
-            b"gl_FragColor" if !vertex => return found("o_color", Kind::Vec4, true),
+            b"gl_FragColor" | b"gl_FragData" | b"gl_FragCoord" | b"gl_FrontFacing" => return self.drawn(name),
             b"gl_Vertex" if vertex => {
                 self.shader.positioned = true;
                 return found("i.gl_Vertex", Kind::Vec4, false);
@@ -78,15 +77,19 @@ impl Parser {
                 let text = if vertex { "o.gl_TexCoord" } else { "i.gl_TexCoord" };
                 return Ok(Named { text: text.to_owned(), kind: Kind::Vec4, writable: vertex, length: Some(u16::from(self.shader.coords)) });
             }
+            b"gl_Normal" if vertex => {
+                self.shader.normal = true;
+                return found("i.gl_Normal", Kind::Vec3, false);
+            }
             b"gl_Color" if vertex => {
                 self.shader.colored = true;
                 return found("i.gl_Color", Kind::Vec4, false);
             }
-            b"gl_ModelViewProjectionMatrix" => {
-                self.shader.transformed = true;
-                return found("gl_ModelViewProjectionMatrix", Kind::Mat4, false);
-            }
             _ => {}
+        }
+        if let Some((&(matrix, kind), used)) = crate::MATRICES.iter().zip(&mut self.shader.matrices).find(|((matrix, _), _)| matrix.as_bytes() == name) {
+            *used = true;
+            return found(matrix, kind, false);
         }
         if let Some((unit, held)) = fixed::UNITS.iter().zip(&mut self.shader.multi).find(|(unit, _)| vertex && unit.as_bytes() == name) {
             *held = true;
@@ -247,8 +250,10 @@ impl Parser {
         if self.shader.stage != Stage::Vertex {
             return Err(Refused::Name);
         }
-        self.shader.transformed = true;
-        let matrix = Expr { node: Node::Name("gl_ModelViewProjectionMatrix".to_owned()), kind: Kind::Mat4 };
+        let [_, product, ..] = &mut self.shader.matrices;
+        *product = true;
+        let [_, (name, _), ..] = crate::MATRICES;
+        let matrix = Expr { node: Node::Name(name.to_owned()), kind: Kind::Mat4 };
         self.shader.positioned = true;
         let vertex = Expr { node: Node::Name("i.gl_Vertex".to_owned()), kind: Kind::Vec4 };
         Ok(Expr { node: Node::Binary(Operator::Multiply, Box::new(matrix), Box::new(vertex)), kind: Kind::Vec4 })

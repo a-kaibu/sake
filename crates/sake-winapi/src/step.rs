@@ -66,6 +66,63 @@ impl Answer {
     }
 }
 
+/// ウィンドウの手続きの答え (LRESULT)。番地の幅の値で、x64 の手続きは 64 ビットのどの値も返せる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct MessageAnswer(pub u64);
+
+impl MessageAnswer {
+    /// 32 ビットの答え `value` (LONG_PTR へは符号を広げる)。
+    ///
+    /// # 契約
+    /// - 後: 下の語が `value` で、上の語はその符号 @test(a_message_answer_keeps_its_value)
+    #[must_use]
+    pub const fn short(value: u32) -> Self {
+        let [a, b, c, d] = value.to_le_bytes();
+        let fill = if d & 0x80 == 0 { 0 } else { u8::MAX };
+        Self(u64::from_le_bytes([a, b, c, d, fill, fill, fill, fill]))
+    }
+
+    /// 下の語と上の語。置き場の大きさを抑えて覚えるときの形。
+    ///
+    /// # 契約
+    /// - 後: [`MessageAnswer::from_halves`] で戻る @test(a_message_answer_keeps_its_value)
+    #[must_use]
+    pub const fn halves(self) -> Halves {
+        let [a, b, c, d, e, f, g, h] = self.0.to_le_bytes();
+        Halves { low: u32::from_le_bytes([a, b, c, d]), high: u32::from_le_bytes([e, f, g, h]) }
+    }
+
+    /// [`MessageAnswer::halves`] の逆。
+    ///
+    /// # 契約
+    /// - 後: 下の語と上の語を並べた値 @test(a_message_answer_keeps_its_value)
+    #[must_use]
+    pub const fn from_halves(Halves { low, high }: Halves) -> Self {
+        let ([a, b, c, d], [e, f, g, h]) = (low.to_le_bytes(), high.to_le_bytes());
+        Self(u64::from_le_bytes([a, b, c, d, e, f, g, h]))
+    }
+
+    /// この答えを返す関数の答え: 32 ビットの値を符号で広げたものはその値、他は 64 ビットの値。
+    ///
+    /// # 契約
+    /// - 後: 上の通り @test(a_message_answer_keeps_its_value)
+    #[must_use]
+    pub const fn answer(self) -> Answer {
+        let [a, b, c, d, ..] = self.0.to_le_bytes();
+        let low = u32::from_le_bytes([a, b, c, d]);
+        if Self::short(low).0 == self.0 { Answer::new(low) } else { Answer::wide(None, self.0) }
+    }
+}
+
+/// [`MessageAnswer`] の下の語と上の語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Halves {
+    /// 下の 32 ビット。
+    pub low: u32,
+    /// 上の 32 ビット。
+    pub high: u32,
+}
+
 /// 答えずに止まる訳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Halt {

@@ -11,9 +11,10 @@ use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::direct::{self, Shown};
-use super::scaled;
+use super::{converted, scaled};
 use super::{Call, Next, State, Wanted};
 use crate::answering::{Stop, given};
+use crate::converting::Converter;
 use crate::foreign::Turner;
 use crate::grid::{Grid, column};
 use crate::guestly::{rect_block, failed, called, size_in, words_at};
@@ -104,6 +105,10 @@ pub(super) fn started(state: &mut State<'_>, call: Call) -> Result<Option<Step<W
             let shown = Shown { direct: *direct, rect: rect.get(), stride, bytes: size, out: out.get() };
             direct::started(state, shown)?
         }
+        Some(Object::Converter(Converter::Ready(ready))) => match ready.outside {
+            Some(size) => converted::started(state, call, size)?,
+            None => return Ok(None),
+        },
         Some(Object::GuestScaler(_)) => scaled::started(state, scaled::Asked { this, rect, buffer: Buffer { stride, size }, out: out.get() })?,
         _ => return Ok(None),
     };
@@ -111,7 +116,7 @@ pub(super) fn started(state: &mut State<'_>, call: Call) -> Result<Option<Step<W
 }
 
 /// 呼んだ側の矩形の語。NULL なら大きさ `whole` の全体。
-fn asked_words(state: &mut State<'_>, rect: Va, whole: Size) -> Result<Words, Stop> {
+pub(super) fn asked_words(state: &mut State<'_>, rect: Va, whole: Size) -> Result<Words, Stop> {
     if rect.get() == 0 {
         return Ok([0, 0, whole.width.cast_signed(), whole.height.cast_signed()]);
     }
@@ -159,7 +164,7 @@ pub(super) fn read(state: &mut State<'_>, copying: Copying) -> Stepped {
 }
 
 /// 読みの置き場を返して、`value` を答える。
-const fn freed(block: u32, value: u32) -> Step<Wanted, Next> {
+pub(super) const fn freed(block: u32, value: u32) -> Step<Wanted, Next> {
     if block == 0 { Step::Done(Answer::new(value)) } else { Step::Ask(Wanted::Free(block), Next::Freed(value)) }
 }
 

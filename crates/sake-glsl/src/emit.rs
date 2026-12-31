@@ -54,7 +54,7 @@ pub struct Linked {
     pub vertex: String,
     /// 画素の段の HLSL (入口は `main`、対象は `ps_4_0`)。
     pub pixel: String,
-    /// 一様変数。順に定数のレジスタに置き、`mat4` は 4 個、他は 1 個を使う。固定の行列は `gl_ModelViewProjectionMatrix`。
+    /// 一様変数。順に定数のレジスタに置き、`mat4` は 4 個、他は 1 個を使う。固定の行列は [`crate::MATRICES`]。
     pub uniforms: Vec<Uniform>,
     /// 頂点の入力。`ATTRIB` の番号の順。固定の位置と色は `gl_Vertex` と `gl_Color`。
     pub attributes: Vec<Vec<u8>>,
@@ -62,6 +62,10 @@ pub struct Linked {
     pub positioned: bool,
     /// 段の間に色 `gl_FrontColor` を渡すか。
     pub fronted: bool,
+    /// `gl_FragCoord` を入れる画素の段の入力のレジスタ。読まなければ無い。
+    pub located: Option<usize>,
+    /// `gl_FrontFacing` を入れる画素の段の入力のレジスタ。読まなければ無い。
+    pub sided: Option<usize>,
     /// 有効な一様変数と属性。決めきれない式があれば無い。
     pub active: Option<Active>,
 }
@@ -144,8 +148,10 @@ fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
 /// 両方の段の一様変数。同じ名前は同じ型と長さ。
 fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<Uniform>, Refused> {
     let mut all: Vec<Uniform> = Vec::new();
-    if vertex.transformed || fragment.transformed {
-        all.push(Uniform { name: b"gl_ModelViewProjectionMatrix".to_vec(), kind: Kind::Mat4, length: None });
+    for ((&(name, kind), first), second) in crate::MATRICES.iter().zip(vertex.matrices).zip(fragment.matrices) {
+        if first || second {
+            all.push(Uniform { name: name.as_bytes().to_vec(), kind, length: None });
+        }
     }
     for variable in globals(vertex, Storage::Uniform).into_iter().chain(globals(fragment, Storage::Uniform)) {
         let made = Uniform { name: variable.name.clone(), kind: variable.kind, length: variable.length };
@@ -208,6 +214,17 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         between.push_str("    float4 gl_FrontColor : VARY0;\n");
         at = 1;
     }
+    // 画素を作る側が画素ごとに入れる値。頂点の段は書かない。
+    let mut drawn = [None; 2];
+    for (made, (used, name)) in drawn.iter_mut().zip([(fragment.located, "float2 gl_FragCoord"), (fragment.sided, "float4 gl_FrontFacing")]) {
+        if used {
+            between.push_str(&format!("    {name} : VARY{at};\n"));
+            // 位置の次が段の間の値の初めのレジスタ。
+            *made = Some(at.saturating_add(1));
+            at = at.saturating_add(1);
+        }
+    }
+    let [located, sided] = drawn;
     let coords = vertex.coords.max(fragment.coords);
     if coords != 0 {
         between.push_str(&format!("    float4 gl_TexCoord[{coords}] : VARY{at};\n"));
@@ -226,6 +243,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut attributes = vec![b"gl_Vertex".to_vec()];
     let mut inputs = String::from("struct Input {\n    float4 gl_Vertex : ATTRIB0;\n");
     let colored = vertex.colored.then(|| (b"gl_Color".to_vec(), "gl_Color".to_owned(), Kind::Vec4));
+    let normal = vertex.normal.then(|| (b"gl_Normal".to_vec(), "gl_Normal".to_owned(), Kind::Vec3));
     let mut own = Vec::new();
     for variable in globals(vertex, Storage::Attribute) {
         if vertex.reads.contains(&variable.name) {
@@ -238,7 +256,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
             multi.push((unit.as_bytes().to_vec(), (*unit).to_owned(), Kind::Vec4));
         }
     }
-    for (name, text, kind) in colored.into_iter().chain(multi).chain(own) {
+    for (name, text, kind) in colored.into_iter().chain(normal).chain(multi).chain(own) {
         inputs.push_str(&format!("    {} {text} : ATTRIB{};\n", kind.hlsl(), attributes.len()));
         attributes.push(name);
     }
@@ -251,10 +269,15 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         "{prelude}{constants}{inputs}{between}static Input i;\nstatic Between o;\n{}Between main(Input input) {{\n    i = input;\n    o = (Between)0;\n    glsl_main();\n{clamped}    return o;\n}}\n",
         code(vertex)?
     );
+    let (declared, cleared, returned) = if fragment.outputs == [false, true] {
+        ("static float4 o_data[8];\n", "    o_data = (float4[8])0;\n", "o_data[0]")
+    } else {
+        ("static float4 o_color;\n", "    o_color = (float4)0;\n", "o_color")
+    };
     let second = format!(
-        "{prelude}{constants}{between}static Between i;\nstatic float4 o_color;\n{}float4 main(Between input) : SV_Target {{\n    i = input;\n    o_color = (float4)0;\n    glsl_main();\n    return o_color;\n}}\n",
+        "{prelude}{constants}{between}static Between i;\n{declared}{}float4 main(Between input) : SV_Target {{\n    i = input;\n{cleared}    glsl_main();\n    return {returned};\n}}\n",
         code(fragment)?
     );
     let active = active(vertex, fragment, &uniforms);
-    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, active })
+    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, located, sided, active })
 }

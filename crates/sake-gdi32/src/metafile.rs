@@ -20,7 +20,7 @@ use sake::win::leaf::called;
 use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_gdi32_core::metafile::{self, Drawing, Heading};
 use sake_gdi32_core::metafile::calls as reads;
-use sake_geom::{Point, Rect};
+use sake_geom::Rect;
 use sake_save::Save;
 use kome::{IoId, IoOutcome, Resource};
 
@@ -68,11 +68,6 @@ pub(crate) fn recording_format(gdi: &Gdi, dc: u32) -> Option<Format> {
         Some(Object::MetaDc(recording)) => Some(recording.format()),
         _ => None,
     }
-}
-
-/// DC `dc` がメタファイルの DC なら真。
-pub(crate) fn is_recording(gdi: &Gdi, dc: u32) -> bool {
-    recording_format(gdi, dc).is_some()
 }
 
 /// 名前を渡して作るメタファイルのファイル。
@@ -349,15 +344,6 @@ fn delete_meta_file(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (Hgdi,)) -> Result<Re
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (crate::Hgdi,)) -> Result<Reply, End>)]
 fn delete_enh_meta_file(ctx: &mut Ctx<'_, '_, Gdi>, (handle,): (Hgdi,)) -> Result<Reply, End> {
     delete(ctx, handle.0, Format::Enhanced)
-}
-
-/// LineTo をメタファイルの DC に記録する。
-pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, to: Point<i32>) -> Result<Reply, End> {
-    let Some(recording) = recording_mut(ctx.dll_mut(), dc) else {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-    };
-    recording.drawing_mut().line_to(to);
-    Ok(Reply::Return(TRUE))
 }
 
 /// メタファイルを読む関数の借りる状態。

@@ -13,9 +13,6 @@ use crate::context::Context;
 use crate::error::GlError;
 use crate::shared::Shared;
 
-/// 変換の行列を持つ一様変数の名前。値は描くときの行列で、場所は無い。
-pub(crate) const TRANSFORM: &[u8] = b"gl_ModelViewProjectionMatrix";
-
 /// 一様変数に置く値の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Shape {
@@ -30,6 +27,11 @@ pub enum Shape {
         /// 行の順。
         rows: bool,
     },
+}
+
+/// 固定の行列の名前か。値は描くときの行列で、場所は無い。
+pub(crate) fn fixed(name: &[u8]) -> bool {
+    sake_glsl::MATRICES.iter().any(|(matrix, _)| matrix.as_bytes() == name)
 }
 
 /// 読む組の数の上限。配列の一様変数はこれより長くないので、後ろの組は置く所が無い。
@@ -168,7 +170,7 @@ impl Shaders {
             Shape::Integers(count) => (*kind == Kind::Sampler2D || matches!(kind.base(), Kind::Int | Kind::Bool)) && usize::from(kind.components()) == count,
             Shape::Matrix { order, .. } => kind.order() == Some(order),
         };
-        if name.as_slice() == TRANSFORM || !fits || (length.is_none() && count > 1) {
+        if fixed(name) || !fits || (length.is_none() && count > 1) {
             return Err(GlError::InvalidOperation);
         }
         let size = usize::from(kind.components());

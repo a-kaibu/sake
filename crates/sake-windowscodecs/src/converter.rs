@@ -6,8 +6,7 @@
 //! - 源と同じ形式への変換は、ディザもしきい値もパレットも見ずに源をそのまま渡す。
 
 use sake_windowscodecs_core::object::releasing;
-use sake_num::{Absent, OrAbsent};
-use sake_image::{Converting, Dither, Errors, Format, Order, Palette, Rect, Size};
+use sake_image::{Converting, Dither, Errors, Format, Order, Palette};
 
 use std::rc::Rc;
 
@@ -19,28 +18,24 @@ use super::factory::format_at;
 use super::info::component;
 use sake_windowscodecs_core::converting::calls;
 use super::loads::{self, inked};
-use super::objects::{Halt, Object, object, object_mut, palette_at, releasing, counting};
+use super::objects::{Halt, object, palette_at, releasing, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use super::palette::sampled;
 use sake_windowscodecs_core::refusal::Refusal;
-use sake_windowscodecs_core::grid::lines;
 use sake_windowscodecs_core::words::entries;
-use super::source::{self, Rows, CopyPalette, CopyPixels, sourced};
+use super::source::{self, CopyPalette, CopyPixels, sourced};
 use sake::guest::Va;
 use sake::win::api::{Dll, api};
 use sake::win::ctx::Ctx;
 use sake::win::Core;
 use sake::win::step::Guest;
 use sake::win::ole32::com::{Interface, Slot};
-use sake::win::state;
 
 mod choice;
-mod copying;
 mod supplying;
 pub(crate) use sake_windowscodecs_core::converting::initializing::{Asked, ConvertBitmapSource, Initialize};
 
 pub(super) use choice::source_palette;
-pub(super) use copying::{converted};
 
 /// IWICFormatConverter。並びは wincodec.h の宣言の順。
 pub static IWICFORMATCONVERTER: Interface = Interface {

@@ -91,7 +91,7 @@ impl<const WIDE: bool> Call for AddCall<WIDE> {
 /// acmDriverRemove。
 ///
 /// # 契約
-/// - 後: 知らない駆動部は MMSYSERR_INVALHANDLE、開いたままなら最後のエラーを 0 にして MMSYSERR_ALLOCATED、他は外す手順を頼み、全てのプロセスの駆動部を外せば他の駆動部へ知らせる。Windows に入っている駆動部を外すこと、全てのプロセスの駆動部が二つあるときにそれを外すこと、0 と 1 でない旗は扱わない @test(prop_the_driver_additions_answer_for_any_arguments) @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 後: 知らない駆動部は MMSYSERR_INVALHANDLE (駆動部の一覧を初めて使う呼び出しなら最後のエラーを 0 にする)、開いたままなら最後のエラーを 0 にして MMSYSERR_ALLOCATED、他は外す手順を頼み、全てのプロセスの駆動部を外せば他の駆動部へ知らせる。Windows に入っている駆動部を外すこと、全てのプロセスの駆動部が二つあるときにそれを外すこと、0 と 1 でない旗は扱わない @test(prop_the_driver_additions_answer_for_any_arguments) @test(sake::guests acmuser::the_default_host_matches_windows)
 pub type Remove = Driven<RemoveCall>;
 
 /// [`Remove`] の中身。
@@ -107,7 +107,11 @@ impl Call for RemoveCall {
         }
         let handles = view.handles;
         let found = handles.own_listed(handle.0).and_then(|serial| handles.added.get(&serial).map(|added| (serial, added.whom, added.global)));
-        let Some((serial, whom, global)) = found else { return Ok(Step::Done(Answer::new(INVALHANDLE))) };
+        let Some((serial, whom, global)) = found else {
+            // 駆動部の一覧を初めて使うので、断る前に最後のエラーが 0 になる。
+            let first = !std::mem::replace(&mut handles.loaded, true);
+            return if first { quiet(INVALHANDLE) } else { Ok(Step::Done(Answer::new(INVALHANDLE))) };
+        };
         if flags.0 > 1 {
             return Err(Halt::Refused(Msacm32Case::UnmeasuredRemove.into()));
         }

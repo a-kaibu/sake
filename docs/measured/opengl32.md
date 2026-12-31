@@ -263,3 +263,22 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - 配列の一様変数の場所 (guest/gl2uniarray.golden)。`name[]` は `name[0]` と同じで、配列でない名前にも `[0]` が書ける。先頭の 0 のある番号と範囲の外の番号は -1。配列への glUniform は、後ろにはみ出す組を捨てる。
 - `texture2D` (guest/gl2texture.golden)。単位の今の 2D のテクスチャを Direct3D の標本の規則で引く。段の揃っていないテクスチャは黒で不透明。`sampler2D` の一様変数には glUniform1i だけが置け、glUniform1f は GL_INVALID_OPERATION。
 - 汎用の頂点属性 (guest/gl2attrib.golden)。番号 0 は頂点の位置と同じもので、glVertexAttrib(0, ...) は頂点を渡す。`gl_Vertex` を読まない段の属性は 0 から場所を割り当てる。
+
+## `gl_FragCoord`・`gl_FrontFacing`・`gl_FragData` (guest/gl2coord)
+
+- `gl_FragCoord.x`・`.y` は画素の中心 (左下が原点)。点と線の画素も同じ。
+- `gl_FrontFacing` は多角形の面の表裏 (点や線で塗る形も同じ)。線と大きさ 1 までの点は表、1 より大きい点は裏。
+- `gl_FragData[0]` は `gl_FragColor` と同じ面に書く。
+- `gl_FragCoord.z`・`.w` は、割る数の違う角の三角形で下の 1〜2 ulp を出す規則が分かっていない。読むシェーダーは断る。
+
+## 固定の行列 (guest/gl2builtins)
+
+- 有効な一様変数の一覧では、`gl_ModelViewProjectionMatrix`、`gl_ProjectionMatrix`、`gl_ModelViewMatrix` の順に、利用者の一様変数より先に並ぶ。場所は -1。
+- `gl_ProjectionMatrix * vec4(0.0)` のように答えに関わらない読み出しは、一覧に出ない。
+
+## `gl_Normal`・`gl_NormalMatrix` (guest/gl2normal)
+
+- `gl_Normal` は頂点ごとの今の法線そのまま (GL_NORMALIZE を掛けない)。
+- `gl_NormalMatrix` は、モデルビューの 4x4 の行列を列ごとに行を下から選び替える単精度の掃き出し法で逆にし、転置した左上の 3x3。下の行が (0, 0, 0, 1) でない行列も同じ。
+- 一覧の順は、法線の行列、投影とモデルビューの積、投影、モデルビュー。属性は、単位 1 と 0 の座標、色、法線、位置。
+- glRotatef(53, 2, -1, 1) の後に glScalef(1.7, 1.7, 1.7) を掛けた行列は、glGetFloatv の y と z の対角の値が GDI Generic の計算より 1 ulp 小さい。

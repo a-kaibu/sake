@@ -195,7 +195,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let Holder { hwnd, parent, style, visible: _ } = holder;
     let themed = super::super::derived::class::common_controls_6(ctx, API)?;
     let owner_drawn = style & TCS_OWNERDRAWFIXED != 0;
-    if !sake_user32_core::tab::measured(style & !TCS_OWNERDRAWFIXED) || (owner_drawn && !themed) {
+    if !sake_user32_core::tab::measured(sake_user32_core::control::calc::Bit { mask: TCS_OWNERDRAWFIXED, on: false }.applied(style)) || (owner_drawn && !themed) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::new(themed, owner_drawn.then(owner::Owner::default))));

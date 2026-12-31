@@ -15,6 +15,7 @@ use super::head::Broken;
 use super::response::Response;
 
 mod destination;
+mod fault;
 mod flight;
 
 pub use destination::Destination;

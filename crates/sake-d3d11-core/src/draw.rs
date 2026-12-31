@@ -10,7 +10,7 @@ use sake_raster::shading::math::short;
 use sake_raster::shading::mesh::{Cull, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, LogicOp, Merge, Mix, Side, Stencil, Test, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
-use sake_raster::shading::texture::{Octets, Reach, Sampler, Texels, Wide};
+use sake_raster::shading::texture::{Octets, Reach, Reduction, Sampler, Texels, Wide};
 use sake_raster::single::trunc_i32;
 use sake_raster::texel::encode::SIGN;
 mod areas;
@@ -107,22 +107,32 @@ pub fn test(words: Option<&[u32]>, reference: u32, depths: Depths) -> Option<Tes
 /// 標本の取り方の状態の語から、取り方。
 ///
 /// # 契約
-/// - 拒む: 比べる取り方・小さい値か大きい値を選ぶ取り方・上限が 1 から 16 でない異方性の取り方なら `None`
-/// - 後: 状態が無ければ、線形で端のテクセルに止める @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11filters::the_default_host_matches_windows) @test(sake::guests d3d11aniso::the_default_host_matches_windows)
+/// - 拒む: 名前の無い番号の取り方・上限が 1 から 16 でない異方性の取り方なら `None`
+/// - 後: 状態が無ければ、線形で端のテクセルに止める @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11filters::the_default_host_matches_windows) @test(sake::guests d3d11aniso::the_default_host_matches_windows) @test(sake::guests d3d11compare::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Option<&[u32]>) -> Option<Sampler>)]
 #[must_use]
 pub fn sampler(words: Option<&[u32]>) -> Option<Sampler> {
     let Some(words) = words else {
-        return Some(Sampler { blends: [true; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [f32::MIN, f32::MAX], border: [0.0; 4], anisotropy: 1 });
+        return Some(Sampler { reduction: Reduction::Weighted, blends: [true; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [f32::MIN, f32::MAX], border: [0.0; 4], anisotropy: 1 });
     };
     let at = |at: usize| word(words, at);
     let real = |place: usize| f32::from_bits(at(place));
     // 異方性の取り方 (0x55) は三つとも線形の取り方に、引き伸ばした向きの点を加えたもの (guest/d3d11aniso.golden)。
-    let (filter, anisotropy) = if at(0) == 0x55 { (0x15, u8::try_from(at(5)).ok().filter(|limit| (1..=16).contains(limit))?) } else { (at(0), 1) };
+    let reduction = match at(0) >> 7 {
+        0 => Reduction::Weighted,
+        1 => Reduction::Compare(Compare::of(at(6))?),
+        2 => Reduction::Minimum,
+        3 => Reduction::Maximum,
+        _ => return None,
+    };
+    // 異方性の取り方 (0x55) は三つとも線形の取り方に、引き伸ばした向きの点を加えたもの (guest/d3d11aniso.golden)。
+    let kind = at(0) & 0x7F;
+    let (filter, anisotropy) = if kind == 0x55 { (0x15, u8::try_from(at(5)).ok().filter(|limit| (1..=16).contains(limit))?) } else { (kind, 1) };
     if !matches!(filter, 0 | 1 | 4 | 5 | 0x10 | 0x11 | 0x14 | 0x15) {
         return None;
     }
     Some(Sampler {
+        reduction,
         blends: [0x10, 4, 1].map(|bit| filter & bit != 0),
         reach: [Reach::of(at(1))?, Reach::of(at(2))?],
         bias: real(4),

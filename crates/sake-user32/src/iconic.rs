@@ -161,7 +161,7 @@ pub(crate) fn unpark(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
         return Err(state("元に戻すウィンドウを最小化していない"));
     };
     let window = user.windows.get_mut(hwnd).ok_or(state("元に戻すウィンドウが無い"))?;
-    window.style &= !WS_MINIMIZE;
+    window.style = sake_user32_core::control::calc::Bit { mask: WS_MINIMIZE, on: false }.applied(window.style);
     user.placing.insert(hwnd, normal);
     Ok(())
 }
@@ -261,7 +261,7 @@ fn children_inside(user: &User, hwnd: Hwnd, client: Rect) -> Result<Vec<Hwnd>, E
     let mut inside = Vec::new();
     for child in shown_children(user, hwnd) {
         let rect = user.window(child.0).ok_or(state("子が無い"))?.window;
-        let rect = rect.wrapped(Point { x: client.left.wrapping_sub(parked.left), y: client.top.wrapping_sub(parked.top) });
+        let rect = rect.wrapped(sake_user32_core::shapes::Move { from: Point { x: parked.left, y: parked.top }, to: Point { x: client.left, y: client.top } }.offset());
         if rect.left < client.right && rect.top < client.bottom && rect.right > client.left && rect.bottom > client.top {
             inside.push(child);
         }

@@ -59,7 +59,7 @@ fn unfound(ctx: &mut Ctx<'_, '_, User>, api: &'static str, key: &[u8], (instance
 /// - 失敗: 変えうる ctx — 読むために借りる。クラスの表は変えない
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hinstance, Va) -> Result<Result<(u16, [u32; 12]), Reply>, End>)]
 fn wide_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, instance: Hinstance, class_name: Va) -> Result<Result<(u16, [u32; 12]), Reply>, End> {
-    if instance.0 == 0 || instance.0 != ctx.core().image_base || class_name.get() >> 16 == 0 {
+    if instance.0 == 0 || instance.0 != ctx.core().image_base || sake_user32_core::control::calc::high_word(class_name.get()) == 0 {
         return Err(unsupported(api, User32Case::OtherClassQuery));
     }
     let key = match read_class_name(ctx, api, Encoding::Wide, class_name.get())? {

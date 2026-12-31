@@ -1,0 +1,113 @@
+//! 線と図形の行き先: 記録の途中の DC のパスか、描ける面 (kikizake の GDI.PATH.RECORD)。
+
+use sake_raster::gdi::arc::Turn;
+use sake_raster::gdi::figure::{Segment, Spot};
+use sake_raster::gdi::map::Bits;
+use sake_raster::gdi::path::Recording;
+use sake_raster::gdi::plane::Plane;
+use sake_raster::geom::Point;
+use sake_winapi::args::Hdc;
+use sake_winapi::step::Halt;
+
+use super::{broken, refused};
+use crate::canvas::{Target, undrawable};
+use crate::clipping::{Table, current, shift};
+use crate::dc::Hgdi;
+use crate::drawing::draw_target;
+use crate::placement::Start;
+use crate::state::DcState;
+
+/// 線と図形を描ける面。パスを記録していない DC のもの。
+pub(super) struct Paper {
+    /// 描く先の DC。
+    dc: Hgdi,
+    /// 描く先。
+    target: Target,
+}
+
+impl Paper {
+    /// 描く先の DC。
+    pub(super) const fn dc(&self) -> Hgdi {
+        self.dc
+    }
+
+    /// 描く先。
+    pub(super) const fn target(&self) -> &Target {
+        &self.target
+    }
+}
+
+/// 記録の途中のパスを持つ DC。
+pub(super) struct Tape {
+    /// 記録する DC。
+    dc: Hgdi,
+    /// 領域とパスを除いた DC の状態。
+    state: DcState,
+    /// 論理の点の写し方。
+    plane: Plane,
+}
+
+impl Tape {
+    /// パスの線を今の位置 `from` ([`Sink::position`]) から続ける。位置を動かした後か、パスの最後の点が `from` でなければ、
+    /// `from` から新しい輪郭。
+    pub(super) fn extend(&self, table: &mut dyn Table, from: Spot, segments: impl IntoIterator<Item = Segment>) -> Result<(), Halt> {
+        self.record(table, |path| path.extend(from, segments))
+    }
+
+    /// DC の記録の途中のパスへ足す。
+    pub(super) fn record(&self, table: &mut dyn Table, add: impl FnOnce(&mut Recording)) -> Result<(), Halt> {
+        add(table.dc_mut(self.dc).and_then(|dc| dc.path.recording()).ok_or(broken("記録の途中のパスが無い"))?);
+        Ok(())
+    }
+}
+
+/// 線と図形の行き先。
+pub(super) enum Sink {
+    /// 記録の途中のパス。
+    Path(Tape),
+    /// 描ける面。
+    Paper(Paper),
+}
+
+impl Sink {
+    /// 領域とパスを除いた DC の状態。
+    pub(super) const fn dc(&self) -> &DcState {
+        match self {
+            Sink::Path(tape) => &tape.state,
+            Sink::Paper(paper) => &paper.target.dc,
+        }
+    }
+
+    /// 論理の点の写し方。面へ描くなら平行移動だけ、パスへの記録なら写像と DC のモードの写し方 ([`Plane::of`])。
+    pub(super) fn plane(&self) -> Result<Plane, Halt> {
+        match self {
+            Sink::Path(tape) => Ok(tape.plane),
+            Sink::Paper(paper) => shift(&paper.target.dc).map(Plane::Shift),
+        }
+    }
+
+    /// 装置の座標での今の位置。`ArcTo` の後なら弧の終わりの点、他は論理の点の画素の点。
+    pub(super) fn position(&self) -> Result<Spot, Halt> {
+        Ok(match self.dc().place().start() {
+            Start::Device(at) => at,
+            Start::Logical([x, y]) => self.plane()?.spot(Point { x, y }),
+        })
+    }
+
+    /// 図形の輪郭の向き (`SetArcDirection`)。
+    pub(super) const fn turn(&self) -> Turn {
+        if self.dc().attributes.arc_direction() == 2 { Turn::Clockwise } else { Turn::Counterclockwise }
+    }
+}
+
+/// DC `dc` の線と図形の行き先: `BeginPath` と `EndPath` の間ならパス、他は描く先。
+pub(super) fn sink(table: &dyn Table, bits: Bits, dc: Hdc) -> Result<Sink, Halt> {
+    let held = current(table, dc)?;
+    if !held.path.records() {
+        return Ok(Sink::Paper(Paper { dc: Hgdi(dc.0), target: draw_target(table, dc)? }));
+    }
+    match undrawable(held, table.standard_space()) {
+        Some(case) => Err(refused(case)),
+        None => Ok(Sink::Path(Tape { dc: Hgdi(dc.0), state: held.bare(), plane: Plane::of(held.place().map(), bits) })),
+    }
+}

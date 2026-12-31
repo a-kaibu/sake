@@ -57,6 +57,18 @@ fn what_is_outside_the_reader_is_refused() {
     assert_eq!(pair("void main() {}", "varying float v; void main() {}").err(), Some(Refused::Mismatch));
 }
 
+/// `gl_FragCoord` は `x` と `y` だけを読む。奥行きと四つ目は下の桁を出せないので断る。
+#[test]
+fn the_window_position_is_read_only_across_and_down() {
+    let drawn = "void main() { gl_Position = ftransform(); }";
+    for (kind, picked, answer) in [("float", "x", None), ("vec2", "yx", None), ("float", "z", Some(Refused::Name)), ("float", "w", Some(Refused::Name)), ("vec3", "xyz", Some(Refused::Name))] {
+        let pixel = format!("void main() {{ {kind} a = gl_FragCoord.{picked}; gl_FragColor = vec4(1.0); }}");
+        assert_eq!(pair(drawn, &pixel).err(), answer, "{picked}");
+    }
+    let whole = "void main() { gl_FragColor = gl_FragCoord; }";
+    assert_eq!(pair(drawn, whole).err(), Some(Refused::Name));
+}
+
 #[test]
 fn integers_become_floats_from_version_120() {
     let fragment = |version: &str, text: &str| read(Stage::Fragment, format!("{version}void main() {{ {text} }}").as_bytes()).err();

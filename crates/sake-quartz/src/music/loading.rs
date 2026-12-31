@@ -4,17 +4,15 @@ use sake::win::args::ComObject;
 use kome::Duration;
 use sake::end::End;
 use sake::guest::Va;
-use sake::host::SoundStream;
 use sake::win::api::{Dll, unsupported};
-use crate::cases::QuartzCase;
+use sake_quartz_core::cases::QuartzCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::leaf::Finished;
 use sake::win::kernel32::file::{Started, Unstarted, whole_bytes};
 use sake::win::ole32::com::S_OK;
 use sake::win::{Answered, Pending, Reply, Whole, state};
-use super::super::playback::{FilterState, Playback};
-use super::super::events::{self};
+use sake_quartz_core::playback::Playback;
 use sake_quartz_core::score::{self, Gap, Unread};
 use super::super::{Quartz, needs};
 use super::*;
@@ -92,23 +90,4 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Quartz>, Finished { io, file, outcom
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, expected, env.host);
     Ok(Answered { value, error: WinError::SUCCESS })
-}
-
-/// 止まっていたなら最後のエラーを 0 にして S_FALSE、他は最後のエラーを変えずに S_OK (実機は止まった所からの用意を別のスレッドで進める)。
-///
-/// # 契約
-/// - 拒む: スレッド環境に書けなければ `End`
-/// - 後: 上の答え @test(sake::guests graphmidi::the_default_host_matches_windows)
-pub(super) fn started(ctx: &mut Ctx<'_, '_, Quartz>, before: FilterState) -> Result<Reply, End> {
-    match before {
-        FilterState::Stopped => cleared(ctx, S_FALSE),
-        FilterState::Paused | FilterState::Running => Ok(Reply::Return(S_OK)),
-    }
-}
-
-/// 終わりの出来事を列に足してから、読み込んだ音楽の流れと再生の状態。
-pub(super) fn loaded<'c>(ctx: &'c mut Ctx<'_, '_, Quartz>, api: &'static str, this: u32) -> Result<(SoundStream, &'c mut Playback), End> {
-    events::sync(ctx, api, this)?;
-    let (stream, playback) = graph(ctx, api, this)?.song.as_mut().ok_or(unsupported(api, QuartzCase::EmptyGraph))?;
-    Ok((*stream, playback))
 }
