@@ -4,76 +4,15 @@
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
 mod face;
-pub(super) use face::{new_object, core_of, counted};
+pub(super) use face::{new_object, core_of};
 
 use sake_ddraw_core::release::Free;
-use sake::win::args::ComObject;
-use super::VertexBufferVersion;
 use super::{Kind, Object};
 use sake::end::End;
-use sake::win::kernel32::vm::ended;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
 use sake::win::ole32::com::Interface;
-use sake::win::state;
-
-/// 方法の名前 (扱わない使い方の報告に使う)。
-const fn method_name(kind: &Kind) -> &'static str {
-    match kind {
-        Kind::Device(_) | Kind::DrawFace { .. } => "IDirectDraw7::Release",
-        Kind::Surface(_) | Kind::SurfaceFace { .. } => "IDirectDrawSurface7::Release",
-        Kind::Palette(_) => "IDirectDrawPalette::Release",
-        Kind::Clipper(_) => "IDirectDrawClipper::Release",
-        Kind::Texture { .. } => "IDirect3DTexture2::Release",
-        Kind::Gamma { .. } => "IDirectDrawGammaControl::Release",
-        Kind::Direct3d { .. } => "IDirect3D7::Release",
-        Kind::Device7(_) | Kind::DeviceFace { .. } => "IDirect3DDevice7::Release",
-        Kind::VertexBuffer7(buffer) if matches!(buffer.version, VertexBufferVersion::First) => "IDirect3DVertexBuffer::Release",
-        Kind::VertexBuffer7(_) => "IDirect3DVertexBuffer7::Release",
-        Kind::Viewport(_) => "IDirect3DViewport3::Release",
-        Kind::Material(_) | Kind::MaterialFace { .. } => "IDirect3DMaterial3::Release",
-        Kind::Light(_) => "IDirect3DLight::Release",
-        Kind::ExecuteBuffer(_) => "IDirect3DExecuteBuffer::Release",
-    }
-}
-
-/// 参照を一つ増やす。増やした後の数を返す。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
-pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
-    retain_many(ctx, api, this, 1)
-}
-
-/// 参照を `count` 増やす。増やした後の数を返す。
-///
-/// # 契約
-/// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 参照を `count` 増やし、増やした後の数を返す @test(sake::guests ddshare::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<u32, End>)]
-pub(super) fn retain_many(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, count: u32) -> Result<u32, End> {
-    ctx.dll_mut().table.retain(ComObject(this), count).map_err(|halt| ended(api, halt))
-}
-
-/// 参照を一つ減らす。残りの数を返す。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32) -> Result<u32, End>)]
-pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, End> {
-    drop_refs(ctx, this, 1)
-}
-
-/// 参照を `count` 減らし、本体のどの版の参照も尽きたら本体を壊す。残りの数を返す。
-///
-/// # 契約
-/// - 拒む: 持っている数より多く手放すなら `End` ([`Table::release`])
-/// - 後: 表から外したものの区画・ページ・画面の DC を順に返す @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, u32) -> Result<u32, End>)]
-pub(super) fn drop_refs(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, count: u32) -> Result<u32, End> {
-    let at = counted(ctx.dll(), this);
-    let api = ctx.dll().objects.get(&at).map(|object| method_name(&object.kind)).ok_or(state("DirectDraw のオブジェクトが無い"))?;
-    let mut freed = Vec::new();
-    let left = ctx.dll_mut().table.release(ComObject(this), count, &mut freed).map_err(|halt| ended(api, halt))?;
-    free(ctx, freed)?;
-    Ok(left)
-}
 
 /// 表から外したものを順に返す。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Vec<Free>) -> Result<(), End>)]
