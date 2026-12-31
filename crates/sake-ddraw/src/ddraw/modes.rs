@@ -20,7 +20,7 @@ use super::query::DescForm;
 use sake::win::kernel32::vm::ended;
 use sake_ddraw_core::directdraw::mode::{Shown, mode_desc};
 
-pub(super) use sake_ddraw_core::cover::calls::MODES;
+pub(super) use sake_ddraw_core::cover::calls::handlers::MODES;
 const API_MODES: &str = "IDirectDraw7::EnumDisplayModes";
 
 /// 参照機のどのモードも持つリフレッシュレート (ddrate.golden の旗 1 の並び)。

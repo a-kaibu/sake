@@ -1,6 +1,6 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
-use sake_ddraw_core::cover::calls as cover_calls;
+use sake_ddraw_core::cover::calls::handlers as cover_calls;
 use sake_ddraw_core::create::lending::query as face_query;
 use sake_ddraw_core::release::calls as release_calls;
 use sake_ddraw_core::create::lending::handlers as face_calls;

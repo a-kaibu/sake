@@ -2,7 +2,8 @@ use proptest::prelude::*;
 use sake_winapi::args::{ComObject, Flags, Hwnd, Number};
 use sake_winapi::step::{Operation as _, Step};
 
-use super::{Covering, Initial, Looked, RestoreDisplayMode, Screenwise, SetCooperativeLevel, SetDisplayMode, SetDisplayModeFirst, Told};
+use super::handlers::{RestoreDisplayMode, SetCooperativeLevel, SetDisplayMode, SetDisplayModeFirst};
+use super::{Covering, Initial, Looked, Screenwise, Told};
 use crate::borrow::bench::{THIS, memory, run, table};
 use crate::cover::Extent;
 use crate::faces::{DrawVersion, Maker};
