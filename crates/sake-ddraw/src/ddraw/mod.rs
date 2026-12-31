@@ -20,7 +20,7 @@ pub(crate) mod drivers;
 mod make;
 pub(crate) mod faces;
 mod lineup;
-pub(crate) mod modes;
+pub(crate) 
 mod needs;
 pub mod d3d;
 use sake_ddraw_core::wire as desc;
@@ -62,7 +62,7 @@ impl std::ops::DerefMut for Ddraw {
     }
 }
 
-sake::win::leaf::leaf!(Ddraw, Ddraw, continues search::Walk, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
+sake::win::leaf::leaf!(Ddraw, Ddraw, over Desk, interfaces &vtables::INTERFACES, classes &classes::CLASSES);
 
 /// この DLL の関数の表。win/ddraw/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[

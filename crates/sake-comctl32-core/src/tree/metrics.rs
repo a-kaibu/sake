@@ -25,6 +25,12 @@ pub struct Metrics {
     pub indent: i32,
     /// 項目の高さ。
     pub height: i32,
+    /// 書体の tmHeight。
+    pub(super) tall: i32,
+    /// 書体だけで決まる項目の高さ。
+    pub(super) natural: i32,
+    /// TVM_SETITEMHEIGHT で高さを決めたか。決めた高さは書体と画像の一覧を替えても残る。
+    pub(super) fixed: bool,
     /// 根の項目にも線と開くボタンの場所があるか (TVS_LINESATROOT)。
     pub root_lines: bool,
     /// 開くボタンを持つか (TVS_HASBUTTONS)。
@@ -37,7 +43,7 @@ pub struct Metrics {
 
 impl Default for Metrics {
     fn default() -> Self {
-        Self { indent: INDENT, height: HEIGHT, root_lines: false, buttons: false, images: None, odd_heights: false }
+        Self { indent: INDENT, height: HEIGHT, tall: HEIGHT - 2, natural: HEIGHT, fixed: false, root_lines: false, buttons: false, images: None, odd_heights: false }
     }
 }
 
@@ -56,12 +62,13 @@ impl Metrics {
     /// - 拒む: -1 でない 2 より小さい高さは `None`
     /// - 後: 前の高さ @test(tests::metrics_follow_the_record)
     pub const fn set_height(&mut self, height: i32) -> Option<i32> {
-        let next = match height {
-            -1 => HEIGHT,
-            2.. if self.odd_heights => height,
-            2.. => height & !1,
+        let (next, fixed) = match height {
+            -1 => (self.fit(), false),
+            2.. if self.odd_heights => (height, true),
+            2.. => (height & !1, true),
             _ => return None,
         };
+        self.fixed = fixed;
         Some(core::mem::replace(&mut self.height, next))
     }
 }
@@ -95,23 +102,6 @@ pub struct Client {
     pub width: i32,
     /// 高さ。
     pub height: i32,
-}
-
-/// 引きずりとみなす、押した点からの幅 (SM_CXDRAG と SM_CYDRAG)。
-const DRAG_REACH: i32 = 4;
-
-/// `down` で押したボタンが `at` まで動いたら引きずりか。
-///
-/// # 契約
-/// - 後: `at` が `down` を幅だけ四方へ広げた矩形 (右と下の辺は含まない) の外なら真 (guest/treemouse.golden の reach) @test(tests::a_drag_leaves_the_square)
-#[must_use]
-pub const fn dragged(down: Point<i32>, at: Point<i32>) -> bool {
-    !within(down.x, at.x) || !within(down.y, at.y)
-}
-
-/// `at` が `down` の前後の幅の中 (後ろの端は含まない) か。
-const fn within(down: i32, at: i32) -> bool {
-    at >= down.saturating_sub(DRAG_REACH) && at < down.saturating_add(DRAG_REACH)
 }
 
 /// 当たりの答え。

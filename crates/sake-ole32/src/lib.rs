@@ -22,9 +22,6 @@ mod marshal;
 mod taskbar;
 mod wmi;
 
-#[cfg(kani)]
-mod proofs;
-
 sake::win::leaf::leaf!(Ole32, interfaces INTERFACES);
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。

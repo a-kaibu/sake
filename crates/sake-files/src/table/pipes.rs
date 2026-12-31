@@ -66,7 +66,7 @@ impl Table {
             // (伝文は先頭の一つの長さ。無ければ 0)
             Target::Inet(id) => (self.internet.get(&id)?.kind == SocketKind::Datagram).then(|| self.datagrams.front(id).map(|datagram| datagram.data.len()).absent(Absent::Empty, 0)),
             Target::Route(id) => Some(self.datagrams.front(id).map(|datagram| datagram.data.len()).absent(Absent::Empty, 0)),
-            Target::Node(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) => None,
+            Target::Node(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => None,
         }
     }
 
@@ -77,7 +77,7 @@ impl Table {
         let ended = access.reads() && !pipe.write && pipe.writers != quiet;
         let write = access.writes() && pipe.free(rules.pipe)? > 0;
         let unread = access.writes() && !pipe.read;
-        Ok(Ready { read, write, ended, unread, banded: false, shut: false })
+        Ok(Ready { read, write, ended, unread, banded: false, shut: false, urgent: false })
     }
 
     /// 空いている番号 `to` で、`fd` の開いたものを分け合う。
@@ -171,7 +171,7 @@ impl Table {
     /// パイプの読む側の様子。
     pub(crate) fn readable(&self, id: u64) -> Answer<Ready> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(Ready { read: pipe.waiting() > 0, write: false, ended: !pipe.write, unread: false, banded: false, shut: false })
+        Ok(Ready { read: pipe.waiting() > 0, write: false, ended: !pipe.write, unread: false, banded: false, shut: false, urgent: false })
     }
 
     /// パイプの書く側の様子。
@@ -181,7 +181,7 @@ impl Table {
     /// - 後: 空いているページがあれば書け、読む側が無ければそのことも示す @test(pipes_match_linux)
     pub(crate) fn writable(&self, id: u64, rules: &Rules) -> Answer<Ready> {
         let pipe = self.pipes.get(&id).ok_or(Failure::Broken("パイプが無い"))?;
-        Ok(Ready { read: false, write: pipe.free(rules.pipe)? > 0, ended: false, unread: !pipe.read, banded: false, shut: false })
+        Ok(Ready { read: false, write: pipe.free(rules.pipe)? > 0, ended: false, unread: !pipe.read, banded: false, shut: false, urgent: false })
     }
 
     /// パイプから読む。
