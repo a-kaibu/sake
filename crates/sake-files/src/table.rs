@@ -12,6 +12,7 @@ mod internet;
 mod remote;
 mod local;
 mod descriptors;
+mod mapped;
 mod pipes;
 
 pub use self::status::{Access, Status};
@@ -198,6 +199,7 @@ pub(crate) struct Table {
     limit: i32,
     /// 記述子の指すものが変わった回数。
     changes: u64,
+    mappings: mapped::Mappings,
 }
 
 /// パイプに内容が入ったときの起こしの旗 (`EPOLLIN | EPOLLRDNORM`)。
