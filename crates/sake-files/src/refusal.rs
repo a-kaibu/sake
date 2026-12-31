@@ -89,6 +89,8 @@ pub enum Refusal {
     ConnectionRefused,
     /// ファイルに持てる大きさを超える (`EFBIG`)。
     FileTooLarge,
+    /// プロセスのファイルの大きさの上限を超える (Linux は EFBIG と SIGXFSZ)。
+    OverFileSizeLimit,
     /// 動いているプログラムを書こうとしたか、書けるように開いたファイルを実行しようとした (`ETXTBSY`)。
     Running,
     /// 求めた拡張属性が無い (`ENODATA`)。

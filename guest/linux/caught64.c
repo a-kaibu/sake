@@ -320,6 +320,269 @@ static void interrupted(void) {
     reap(first);
 }
 
+// kill・tkill・tgkill が運ぶ siginfo と、止めている間に残るシグナル。
+enum { CALL_KILL = 62, CALL_TKILL = 200, CALL_TGKILL = 234, CALL_SIGPENDING = 127, CALL_SIGSUSPEND = 130, CALL_EXIT = 60, CALL_CLONE = 56, CALL_FUTEX = 202, CALL_ROBUST = 273 };
+enum { CALL_ALARM = 37, CALL_SETITIMER = 38, CALL_GETITIMER = 36, CALL_TIMER_CREATE = 222, CALL_TIMER_SETTIME = 223, CALL_TIMER_GETTIME = 224, CALL_TIMER_OVERRUN = 225, CALL_TIMER_DELETE = 226 };
+
+static void on_sent(int signal, struct info *info, struct user_context *user) {
+    (void)user;
+    line("got", (word)signal);
+    line("code", (word)info->code);
+    line("from me", (word)(u32)info->first == (word)call3(SYS_getpid, 0, 0, 0));
+    line("from user", (u32)(info->first >> 32) == (u32)call3(SYS_getuid, 0, 0, 0));
+}
+
+static void sent(void) {
+    word self = (word)call3(SYS_getpid, 0, 0, 0);
+    act(SIG_USR, (word)on_sent, SA_SIGINFO, 0);
+    act(35, (word)on_sent, SA_SIGINFO, 0);
+    line("self", (word)call3(CALL_KILL, self, SIG_USR, 0));
+    line("thread", (word)call3(CALL_TKILL, self, SIG_USR, 0));
+    line("group", (word)call3(CALL_TGKILL, self, self, SIG_USR));
+    line("nobody", (word)call3(CALL_KILL, 999999, 0, 0));
+    line("bad", (word)call3(CALL_KILL, self, 65, 0));
+    word set = 1ull << (SIG_USR - 1) | 1ull << 34, waiting = 0;
+    call4(SYS_rt_sigprocmask, 0, (word)&set, 0, 8);
+    call3(CALL_KILL, self, 35, 0);
+    call3(CALL_KILL, self, SIG_USR, 0);
+    call3(CALL_TKILL, self, SIG_USR, 0);
+    call3(CALL_KILL, self, 35, 0);
+    call3(CALL_SIGPENDING, (word)&waiting, 8, 0);
+    line("pending", waiting);
+    call4(SYS_rt_sigprocmask, 1, (word)&set, 0, 8);
+    // 止めた所で待ち、子の知らせで起きる。
+    act(CHLD, (word)on_child, SA_SIGINFO, 0);
+    set = 1ull << (CHLD - 1);
+    call4(SYS_rt_sigprocmask, 0, (word)&set, 0, 8);
+    sword pid = child(50, 0, 0);
+    word none = 0;
+    line("suspended", (word)call3(CALL_SIGSUSPEND, (word)&none, 8, 0));
+    line("blocked", blocked());
+    reap(pid);
+}
+
+// スレッド。
+enum { THREAD_FLAGS = 0x3D0F00, WAIT = 0, WAKE = 1, WAIT_BITSET = 9, WAKE_BITSET = 10, OWN = 128, REAL = 256, DIED = 0x40000000, WAITERS = 0x80000000u };
+
+long spawn(word flags, void *top, u32 *parent_id, void *local, u32 *child_id, int (*run)(void));
+__asm__(".globl spawn\nspawn:\n sub $8, %rsi\n mov %r9, (%rsi)\n mov %r8, %r10\n mov %rcx, %r8\n mov $56, %eax\n syscall\n"
+        " test %rax, %rax\n jnz 1f\n xor %ebp, %ebp\n pop %rax\n call *%rax\n mov %eax, %edi\n mov $60, %eax\n syscall\n1:\n ret\n");
+
+static char stacks[2][16384] __attribute__((aligned(16)));
+struct local { struct local *self; word value; };
+static struct local main_local, thread_local_;
+static volatile u32 thread_word, seen_parent, seen_number, seen_value, shared_value;
+
+static sword futex(volatile u32 *at, word op, word value, struct timespec *time, word bits) {
+    return call6(CALL_FUTEX, (word)at, op, value, (word)time, 0, bits);
+}
+
+static word own_number(void) { return (word)call3(SYS_gettid, 0, 0, 0); }
+
+static word local_value(void) {
+    struct local *self;
+    __asm__ volatile("mov %%fs:0, %0" : "=r"(self));
+    return self->value;
+}
+
+static void join_thread(void) {
+    u32 number;
+    while ((number = thread_word)) futex(&thread_word, WAIT, number, 0, 0);
+}
+
+static sword start_thread(int (*run)(void)) {
+    thread_local_.self = &thread_local_;
+    thread_local_.value = 22;
+    return spawn(THREAD_FLAGS, stacks[0] + sizeof stacks[0], (u32 *)&thread_word, &thread_local_, (u32 *)&thread_word, run);
+}
+
+static int report_thread(void) {
+    seen_parent = thread_word;
+    seen_value = (u32)local_value();
+    seen_number = (u32)own_number();
+    shared_value = seen_number;
+    line("process", (word)call3(SYS_getpid, 0, 0, 0) != own_number());
+    return 7;
+}
+
+static void set_local(void) {
+    main_local.self = &main_local;
+    main_local.value = 11;
+    if (call3(SYS_arch_prctl, 0x1002, (word)&main_local, 0)) leave(120);
+}
+
+static void threads(void) {
+    set_local();
+    sword tid = start_thread(report_thread);
+    join_thread();
+    line("started", tid > 0);
+    line("told parent", seen_parent == (u32)tid);
+    line("number", seen_number == (u32)tid);
+    line("thread local", seen_value);
+    line("main local", local_value());
+    line("shared", shared_value == (u32)tid);
+    line("cleared", thread_word);
+}
+
+static volatile u32 handled_by;
+
+static void on_mark(int signal) {
+    (void)signal;
+    handled_by = (u32)own_number();
+}
+
+static volatile u32 ready, release;
+
+static int waiting_thread(void) {
+    ready = 1;
+    futex(&ready, WAKE, 1, 0, 0);
+    while (!release) futex(&release, WAIT, 0, 0, 0);
+    return 0;
+}
+
+static void thread_signals(void) {
+    set_local();
+    act(SIG_USR, (word)on_mark, 0, 0);
+    sword tid = start_thread(waiting_thread);
+    while (!ready) futex(&ready, WAIT, 0, 0, 0);
+    word pid = (word)call3(SYS_getpid, 0, 0, 0);
+    line("sent", (word)call3(CALL_TGKILL, pid, (word)tid, SIG_USR));
+    release = 1;
+    futex(&release, WAKE, 1, 0, 0);
+    join_thread();
+    line("handled by thread", handled_by == (u32)tid);
+    line("handled by me", (word)call3(CALL_TGKILL, pid, pid, SIG_USR));
+    line("mine", handled_by == (u32)own_number());
+    line("nobody", (word)call3(CALL_TKILL, 999999, 0, 0));
+}
+
+static int exit_group_thread(void) {
+    text("thread ends all\n");
+    leave(9);
+}
+
+static void thread_ends(void) {
+    set_local();
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        start_thread(exit_group_thread);
+        for (;;) call3(SYS_nanosleep, (word)&(struct timespec){1, 0}, 0, 0);
+    }
+    reap(pid);
+}
+
+static volatile u32 own = 5;
+
+static void wake_all(const char *name, volatile u32 *at, word op, word bits) {
+    line(name, (word)futex(at, op, 100, 0, bits));
+}
+
+static void futexes(void) {
+    struct timespec soon = {0, 10000000}, none = {0, 0}, past = {0, 1}, later;
+    line("different", (word)futex(&own, WAIT | OWN, 6, 0, 0));
+    line("timed out", (word)futex(&own, WAIT | OWN, 5, &soon, 0));
+    line("no time", (word)futex(&own, WAIT, 5, &none, 0));
+    line("past", (word)futex(&own, WAIT_BITSET | OWN, 5, &past, 1));
+    line("past real", (word)futex(&own, WAIT_BITSET | OWN | REAL, 5, &past, 1));
+    call3(SYS_clock_gettime, 1, (word)&later, 0);
+    later.seconds += 0;
+    later.nanos = 0;
+    line("until", (word)futex(&own, WAIT_BITSET | OWN, 5, &later, 1));
+    line("nobody", (word)futex(&own, WAKE | OWN, 100, 0, 0));
+    line("unaligned", (word)futex((volatile u32 *)((char *)&own + 1), WAIT, 5, 0, 0));
+    line("no bits", (word)futex(&own, WAIT_BITSET, 5, 0, 0));
+    line("nowhere", (word)futex((volatile u32 *)16, WAIT, 0, 0, 0));
+    volatile u32 *shared = (volatile u32 *)map(0, 4096, 3, 0x21, (word)-1);
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        shared[1] = 1;
+        leave((int)futex(shared, WAIT_BITSET, 0, 0, 2));
+    }
+    while (!shared[1]) {}
+    sleep_for(50);
+    wake_all("no bit", shared, WAKE_BITSET, 4);
+    wake_all("own queue", shared, WAKE | OWN, 0);
+    wake_all("bit", shared, WAKE_BITSET, 2);
+    reap(pid);
+}
+
+struct robust { struct robust *next; u32 word_; };
+struct head { struct robust *next; sword offset; struct robust *pending; };
+static struct head robust_head;
+static struct robust held;
+
+static int holds_lock(void) {
+    robust_head.next = &held;
+    robust_head.offset = 8;
+    held.next = (struct robust *)&robust_head;
+    held.word_ = (u32)own_number();
+    line("registered", (word)call3(CALL_ROBUST, (word)&robust_head, sizeof robust_head, 0));
+    return 0;
+}
+
+static void robust(void) {
+    set_local();
+    line("short", (word)call3(CALL_ROBUST, (word)&robust_head, 12, 0));
+    start_thread(holds_lock);
+    join_thread();
+    line("died", held.word_ == DIED);
+}
+
+// 実時間のタイマー。
+struct spec { struct timespec every, first; };
+struct value { sword seconds, micros; };
+struct interval { struct value every, first; };
+
+static void on_alarm(int signal, struct info *info) {
+    line("alarm", (word)signal);
+    line("code", (word)info->code);
+}
+
+static void timers(void) {
+    act(14, (word)on_alarm, SA_SIGINFO, 0);
+    line("none", (word)call3(CALL_ALARM, 0, 0, 0));
+    line("set", (word)call3(CALL_ALARM, 5, 0, 0));
+    line("left", (word)call3(CALL_ALARM, 0, 0, 0));
+    struct interval wanted = {{0, 0}, {0, 100000}}, left = {{9, 9}, {9, 9}};
+    line("armed", (word)call3(CALL_SETITIMER, 0, (word)&wanted, (word)&left));
+    line("before", left.first.seconds == 0 && left.first.micros == 0);
+    line("paused", (word)call3(CALL_PAUSE, 0, 0, 0));
+    line("read", (word)call3(CALL_GETITIMER, 0, (word)&left, 0));
+    line("spent", left.first.seconds == 0 && left.first.micros == 0);
+    line("bad", (word)call3(CALL_SETITIMER, 3, (word)&wanted, 0));
+}
+
+struct sigevent { word value; int signo, notify, tid, pad[11]; };
+static volatile int ticks;
+
+static void on_tick(int signal, struct info *info, struct user_context *user) {
+    (void)user;
+    ticks++;
+    line("tick", (word)signal);
+    line("code", (word)info->code);
+    line("timer", info->first & 0xFFFFFFFF);
+    line("overrun", info->first >> 32);
+    line("value", (word)info->second | (word)info->third << 32);
+}
+
+static void posix_timers(void) {
+    act(10, (word)on_tick, SA_SIGINFO, 0);
+    struct sigevent event = {0x1122334455667788ul, 10, 0, 0, {0}};
+    int id = -1;
+    line("created", (word)call3(CALL_TIMER_CREATE, 1, (word)&event, (word)&id));
+    line("id", (word)id);
+    struct spec wanted = {{0, 0}, {0, 100000000}}, left = {{9, 9}, {9, 9}};
+    line("set", (word)call4(CALL_TIMER_SETTIME, (word)id, 0, (word)&wanted, (word)&left));
+    line("was", (word)(left.first.seconds | left.first.nanos));
+    line("running", (word)call3(CALL_TIMER_GETTIME, (word)id, (word)&left, 0));
+    line("remaining", left.first.seconds == 0 && left.first.nanos > 0);
+    line("paused", (word)call3(CALL_PAUSE, 0, 0, 0));
+    line("overruns", (word)call3(CALL_TIMER_OVERRUN, (word)id, 0, 0));
+    line("deleted", (word)call3(CALL_TIMER_DELETE, (word)id, 0, 0));
+    line("gone", (word)call3(CALL_TIMER_DELETE, (word)id, 0, 0));
+    line("bad clock", (word)call3(CALL_TIMER_CREATE, 99, 0, (word)&id));
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     word count = stack[0];
@@ -336,6 +599,14 @@ int start(word *stack) {
     else if (same(scene, "broken")) broken();
     else if (same(scene, "ended")) ended();
     else if (same(scene, "interrupted")) interrupted();
+    else if (same(scene, "sent")) sent();
+    else if (same(scene, "threads")) threads();
+    else if (same(scene, "thread_signals")) thread_signals();
+    else if (same(scene, "thread_ends")) thread_ends();
+    else if (same(scene, "futex")) futexes();
+    else if (same(scene, "robust")) robust();
+    else if (same(scene, "timers")) timers();
+    else if (same(scene, "posix")) posix_timers();
     else leave(2);
     return 0;
 }

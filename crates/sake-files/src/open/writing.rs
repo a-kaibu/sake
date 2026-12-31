@@ -41,6 +41,7 @@ impl<S: Store> Files<S> {
                 }
                 let from = if description.opened.status.has(Status::APPEND) { self.end(id)? } else { description.offset };
                 let to = after(from, data.len())?;
+                self.within_size_limit(place(to)?)?;
                 self.disown(id)?;
                 let reached = self.reach_open(fd, id)?;
                 self.store.write(content, place(from)?, data).map_err(stored)?;
@@ -136,8 +137,9 @@ impl<S: Store> Files<S> {
         // (Linux は、追記のファイルなら、頼まれた位置によらず終わりへ書く)
         let offset = if self.rules.manner == Manner::Linux && self.table.description(fd)?.opened.status.has(Status::APPEND) { self.end(id)? } else { offset };
         let at = place(offset)?;
-        after(offset, data.len())?;
+        let end = after(offset, data.len())?;
         if !data.is_empty() {
+            self.within_size_limit(place(end)?)?;
             self.disown(id)?;
             let reached = self.reach_open(fd, id)?;
             self.store.write(content, at, data).map_err(stored)?;

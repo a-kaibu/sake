@@ -12,6 +12,7 @@ mod ink;
 pub mod picture;
 pub mod polygon;
 pub mod print;
+pub mod regions;
 pub mod visible;
 mod shaped;
 #[cfg(test)]
@@ -30,6 +31,7 @@ use sake_gdiplus_rules::paint::row::{Scattered, Touched};
 use sake_gdiplus_rules::paint::sixteen::{scatter_copy, scatter_row};
 use sake_gdiplus_rules::pen::Pen;
 use sake_gdiplus_rules::pixel::plane::Plane;
+use sake_gdiplus_rules::region::Region;
 use sake_gdiplus_rules::status::Status;
 use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent as _};
@@ -58,6 +60,8 @@ pub struct State<'a> {
     pub attributes: &'a BTreeMap<u32, Attributes>,
     /// 道の表。
     pub paths: &'a BTreeMap<u32, Path>,
+    /// 領域の表。
+    pub regions: &'a mut BTreeMap<u32, Region>,
     /// GDI の DC とウィンドウ。
     pub gdi: &'a mut dyn sake_gdi32_core::letter::Screen,
 }
@@ -70,6 +74,7 @@ impl State<'_> {
             image: self.image.reborrow(),
             brushes: self.brushes,
             pens: self.pens,
+            regions: &mut *self.regions,
             attributes: self.attributes,
             paths: self.paths,
             gdi: &mut *self.gdi,

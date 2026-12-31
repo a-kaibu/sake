@@ -5,7 +5,7 @@ use sake_winapi::guest::Va;
 
 use super::{Export, Frame, Procedure, Returns, Sheets, Target, Told, activation, call, call_after, refused, value, words};
 use crate::cases::Comctl32Case;
-use crate::sheet::layout;
+use crate::sheet::{layout, wizard};
 
 /// 呼んだ関数の戻りを待つ段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -34,17 +34,33 @@ fn edges(state: &mut Sheets<'_>, address: u32) -> Result<layout::Edges, sake_win
     Ok(layout::Edges { left, top, right, bottom })
 }
 
-/// ページの大きさ `template` のシートの置き場。
+/// ページの大きさ `template` のシートのクライアントの大きさ。
 ///
 /// # 契約
-/// - 後: 適用とヘルプのボタンをシートの指定で出す置き場 @test(sake::guests sheetpage::the_default_host_matches_windows)
-pub(super) fn plan(frame: Frame) -> layout::Sheet {
+/// - 後: シートの形の置き場の大きさ @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
+fn client(frame: Frame) -> layout::Extent {
+    if frame.sheet.wizard() { wizard::layout(frame.template, frame.sheet.help).client } else { plan(frame).client }
+}
+
+/// タブのシートの置き場。
+fn plan(frame: Frame) -> layout::Sheet {
     layout::sheet(frame.template, layout::Shown { apply: frame.sheet.apply, help: frame.sheet.help })
+}
+
+/// ページに合わせてシートを置き直す順。
+///
+/// # 契約
+/// - 後: シートの形の置き直し @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
+pub(super) fn moves(frame: Frame) -> Vec<layout::Move> {
+    if frame.sheet.wizard() {
+        return wizard::moves(&wizard::layout(frame.template, frame.sheet.help), frame.window, frame.sheet.help);
+    }
+    layout::moves(&plan(frame), frame.window)
 }
 
 /// 置き直す `step` 番目。
 fn next_move(frame: Frame, step: u32) -> Option<layout::Move> {
-    layout::moves(&plan(frame), frame.window).get(sake_num::host_len(step)).copied()
+    moves(frame).get(sake_num::host_len(step)).copied()
 }
 
 /// 呼んだ関数が戻った後の `stage` を続ける。
@@ -74,7 +90,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::ClientMeasured { frame } => {
             let window = edges(state, frame.scratch)?;
             let inner = edges(state, frame.scratch.wrapping_add(16))?;
-            let client = plan(frame).client;
+            let client = client(frame);
             let free = vec![(frame.scratch, "長方形を受けるブロック")];
             place(free, Frame { window: layout::framed(window, inner, client), left: window.left, top: window.top, ..frame }, 0)
         }
@@ -96,7 +112,9 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
 /// - 後: GetDlgItem か置き直しの呼び出し @test(sake::guests sheetpage::the_default_host_matches_windows)
 fn place(free: Returns, frame: Frame, step: u32) -> Procedure {
     let Some(next) = next_move(frame, step) else {
-        return call_after(free, Target::Export(Export::Item), vec![frame.hwnd, 1], Stage::Focusing { frame }.into());
+        // 始めの焦点は OK か、ウィザードの次へのボタン。
+        let button = if frame.sheet.wizard() { wizard::NEXT_ID } else { 1 };
+        return call_after(free, Target::Export(Export::Item), vec![frame.hwnd, button], Stage::Focusing { frame }.into());
     };
     match next.target {
         layout::Target::Sheet => move_to(free, frame, step, frame.hwnd),

@@ -122,3 +122,21 @@ pub(super) const IDOK: u32 = 1;
 pub(super) const IDCANCEL: u32 = 2;
 /// タブのコントロールのクラス。
 pub(super) const TAB_CLASS: &[u8] = b"SysTabControl32\0";
+/// PSH_WIZARD。
+pub(super) const PSH_WIZARD: u32 = 0x0020;
+/// PSM_SETWIZBUTTONS。
+pub(super) const PSM_SETWIZBUTTONS: u32 = 0x0470;
+/// PSBTN_BACK。
+pub(super) const PSBTN_BACK: u32 = 0;
+/// PSBTN_NEXT。
+pub(super) const PSBTN_NEXT: u32 = 1;
+/// PSBTN_FINISH。
+pub(super) const PSBTN_FINISH: u32 = 2;
+/// PSN_WIZBACK。
+pub(super) const PSN_WIZBACK: u32 = 0xFFFF_FF32;
+/// PSN_WIZNEXT。
+pub(super) const PSN_WIZNEXT: u32 = 0xFFFF_FF31;
+/// PSN_WIZFINISH。
+pub(super) const PSN_WIZFINISH: u32 = 0xFFFF_FF30;
+/// WM_ENABLE。
+pub(super) const WM_ENABLE: u32 = 0x000A;

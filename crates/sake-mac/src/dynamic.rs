@@ -15,6 +15,7 @@ use sake_mem::guest::len64;
 use sake_geom::Span;
 use sake_num::{Absent, OrAbsent as _};
 
+use crate::calls::Signals;
 use crate::calls::Messaging;
 use crate::end::{self, End, Linkage, Name, Signal, Unsupported};
 use crate::mman::ProcessMemory;
@@ -36,6 +37,12 @@ pub(crate) struct Linked {
     writes: Vec<Write>,
     library: Library,
     objc: Option<Prepared>,
+    /// ハンドラが戻る、libSystem の番地。
+    trampoline: u64,
+    /// libSystem の `abort`。
+    abort: u64,
+    /// libdispatch がプロセスを止めるときの命令。
+    crash: u64,
     /// ずらした後の、スレッドごとの変数の始まりの値。
     thread_local: Option<Template>,
 }
@@ -63,6 +70,11 @@ impl Linked {
     /// スレッドごとの変数の始まりの値。
     pub(crate) const fn thread_local(&self) -> Option<Template> {
         self.thread_local
+    }
+
+    /// シグナルの状態の始まり (libSystem の戻り先・`abort`・停止の命令を持つ)。
+    pub(crate) fn signals(&self) -> Signals {
+        Signals { trampoline: self.trampoline, abort: self.abort, crash: self.crash, ..Signals::default() }
     }
 
     /// 標準入力の `FILE *` の値。
@@ -135,7 +147,10 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
         Some(runtime) => Some(prepare(exe, image.slide, &linking, runtime, Frameworks { foundation, appkit: application })?),
     };
     let thread_local = linking.thread_local.map(|template| Template { start: template.start.wrapping_add(image.slide), ..template });
-    Ok(Linked { writes, library, objc, thread_local })
+    let trampoline = LIBRARY.saturating_add(len64(library.find(libsystem::TRAMPOLINE).ok_or_else(|| crate::end::state("libSystem に戻り先が無い"))?));
+    let abort = LIBRARY.saturating_add(len64(library.find(b"_abort").ok_or_else(|| crate::end::state("libSystem に abort が無い"))?));
+    let crash = LIBRARY.saturating_add(len64(library.find(libsystem::CRASH).ok_or_else(|| crate::end::state("libSystem に停止の命令が無い"))?));
+    Ok(Linked { writes, library, objc, trampoline, abort, crash, thread_local })
 }
 
 const fn unhandled(messaging: end::Messaging) -> End {

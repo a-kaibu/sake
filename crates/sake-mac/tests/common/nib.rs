@@ -18,20 +18,52 @@ mod writing;
 #[path = "../../../sake-nib/src/tests/record.rs"]
 mod record;
 
-/// `name` を、束に記録の nib を置いて動かした終わり方と出力。
-fn loaded(name: &str) -> (End, String) {
+/// 走らせる前に置くファイル。
+struct Placing<'a> {
+    path: &'a [u8],
+    bytes: &'a [u8],
+}
+
+/// `name` を `program` に置き、`held` のファイルと一緒に動かした終わり方と出力。
+fn started(name: &str, program: &[u8], folders: &[&[u8]], held: &[Placing<'_>]) -> (End, String) {
     let mut host = FakeHost::new(Behavior::default());
     let mut files = crate::common::files();
-    for directory in ["/private", "/private/tmp"] {
-        files.make_directory(sake_files::Path::here(directory.as_bytes()), 0o777).unwrap();
+    for directory in [b"/private".as_slice(), b"/private/tmp"].iter().chain(folders) {
+        files.make_directory(sake_files::Path::here(directory), 0o777).unwrap();
     }
     let how = Open { access: Access::ReadWrite, status: Status::NONE, create: Create::New(0o644), link: LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
-    let fd = files.open(sake_files::Path::here(b"/private/tmp/appkit-nib.nib"), how).unwrap();
-    files.write(fd, &record::recorded().bytes()).unwrap();
-    files.close(fd).unwrap();
-    let contents = Contents { path: b"/private/tmp/a", arguments: &[b"a"], environment: &[] };
+    for Placing { path, bytes } in held {
+        let fd = files.open(sake_files::Path::here(path), how).unwrap();
+        files.write(fd, bytes).unwrap();
+        files.close(fd).unwrap();
+    }
+    let contents = Contents { path: program, arguments: &[b"a"], environment: &[] };
     let outcome = run(&mut host, &mut Whole(b""), &mut Remembering::default(), &mut files, &build(name, false), contents, Options { step_limit: 40_000_000, ..Options::default() });
     (outcome.end, String::from_utf8_lossy(host.stdout()).into_owned())
+}
+
+/// `name` を、束に記録の nib を置いて動かした終わり方と出力。
+fn loaded(name: &str) -> (End, String) {
+    let nib = record::read(include_str!("../../../sake-nib/testdata/appkit-nib.nib.txt")).bytes();
+    started(name, b"/private/tmp/a", &[], &[Placing { path: b"/private/tmp/appkit-nib.nib", bytes: &nib }])
+}
+
+/// `NSApplicationMain` で起動する束を、記録の `Info.plist` と主の nib で動かした終わり方と出力。
+fn launched() -> (End, String) {
+    let nib = record::read(include_str!("../../../sake-nib/testdata/appkit-appmain.nib.txt")).bytes();
+    let list = include_bytes!("../../../../guest/mac/appmain.plist");
+    let folders: [&[u8]; 4] = [b"/private/tmp/A.app", b"/private/tmp/A.app/Contents", b"/private/tmp/A.app/Contents/MacOS", b"/private/tmp/A.app/Contents/Resources"];
+    let held = [Placing { path: b"/private/tmp/A.app/Contents/Info.plist", bytes: list }, Placing { path: b"/private/tmp/A.app/Contents/Resources/MainMenu.nib", bytes: &nib }];
+    started("appmain", b"/private/tmp/A.app/Contents/MacOS/appmain", &folders, &held)
+}
+
+#[test]
+fn a_bundled_application_starts_as_on_macos() {
+    let golden = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/appkit-appmain.stdout");
+    let recorded = std::fs::read_to_string(golden).unwrap();
+    // (key・main・窓の数と activationPolicy は、sake がまだ持たない問いなので記録から除いて比べる)
+    let expected = recorded.replace(" key=0 main=0", "").replace(" windows=1", "").replace("policy 0 ", "");
+    assert_eq!(launched(), (End::Exited(0), expected));
 }
 
 /// 記録の読み込みの行。`setField:` の行は `setter` のときだけ。

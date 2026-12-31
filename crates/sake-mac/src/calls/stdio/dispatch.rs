@@ -13,7 +13,7 @@ use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 use sake_mac_core::thread::Destructor;
 use super::math::Libm;
-use super::super::{Service, Stop, errno};
+use super::super::{Service, Stop, errno, int};
 use crate::end::Case;
 use super::{Done, EOF, LONGEST, NO_MEMORY, Target};
 
@@ -34,6 +34,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return self.assertion(first, second, third, fourth);
         }
         let value = match function {
+            Function::Signal => match self.set_handler(int(first), second) {
+                Err(Stop::Errno(error)) => self.set_errno(error).map(|()| u64::MAX),
+                other => other,
+            },
+            Function::ThreadMask => self.thread_mask(int(first), second, third),
             Function::Printf => self.formatted(cpu, Target::Standard(1), first, &[Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9]),
             Function::Fprintf => {
                 let target = self.writable(first)?;
@@ -152,6 +157,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::MutexLock => return self.mutex_locked(first),
             Function::MutexTryLock => self.mutex_tried(first),
             Function::MutexUnlock => self.mutex_unlocked(first),
+            Function::SemaphoreCreate => self.semaphore_made(first),
+            Function::SemaphoreSignal => self.semaphore_signalled(first),
+            Function::SemaphoreWait => return self.semaphore_waited(first, second),
+            Function::DispatchTime => self.dispatched_time(first, second),
+            Function::DispatchRelease => return self.released(first),
             Function::TlvAddress => return self.thread_variable(first),
             Function::TlvAtexit => {
                 self.libc.local.variables.later(Destructor { at: first, value: second });

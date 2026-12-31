@@ -6,7 +6,7 @@ use crate::stdio::Function;
 ///
 /// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
 /// 書いてから終わる)
-pub const WRAPPERS: [(&[u8], u16); 32] = [
+pub const WRAPPERS: [(&[u8], u16); 37] = [
     (b"_exit", 1),
     (b"__exit", 1),
     (b"_read", 3),
@@ -39,6 +39,11 @@ pub const WRAPPERS: [(&[u8], u16); 32] = [
     (b"_close$NOCANCEL", 399),
     (b"_pread", 153),
     (b"_pwrite", 154),
+    (b"_kill", 37),
+    (b"_sigaction", 46),
+    (b"_sigprocmask", 48),
+    (b"_sigpending", 52),
+    (b"_sigaltstack", 53),
 ];
 
 /// `lseek` は 64 ビットの位置を返す。
@@ -80,7 +85,14 @@ pub(super) const SORT: &[u8] = b"_qsort";
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 89] = [
+pub(super) const HOSTED: [(&[u8], Function); 96] = [
+    (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
+    (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
+    (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
+    (b"_dispatch_time", Function::DispatchTime),
+    (b"_dispatch_release", Function::DispatchRelease),
+    (b"_signal", Function::Signal),
+    (b"_pthread_sigmask", Function::ThreadMask),
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
