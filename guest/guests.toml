@@ -5304,6 +5304,11 @@ about = "SHFileOperationA・SHFileOperationW の写す・移す・消す・名�
 golden = true
 
 [[guest]]
+name = "shfileop2"
+about = "SHFileOperationA の行き先の無い呼び出し・ワイルドカードの行き先・数の合わない並び・残りの旗の答えのゲスト (`guest/shfileop2.c`)。"
+golden = true
+
+[[guest]]
 name = "shmkdir"
 about = "SHCreateDirectory・SHCreateDirectoryExA・SHCreateDirectoryExW が途中ごと作るディレクトリと、在る名前・ファイル・相対の名前・悪い名前の答えのゲスト (`guest/shmkdir.c`)。"
 golden = true

@@ -25,6 +25,7 @@ SHCreateDirectoryExA@12
 SHCreateDirectoryExW@12
 SHFileOperationA@4
 SHFileOperationW@4
+SHFreeNameMappings@4
 DragQueryFileA@16
 DragQueryFileW@16
 DragQueryPoint@8
