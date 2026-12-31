@@ -1,8 +1,9 @@
 //! shcore の `SetProcessDpiAwareness`・`GetProcessDpiAwareness` の処理。意識は user32 の関数と同じ状態を使う。
 //!
-//! Windows 実機 (guest/shcoredpi.golden) で測った。どちらも HRESULT を返し、最後のエラーは変えない。
+//! Windows 実機 (guest/shcoredpi.golden) で測った。どちらも HRESULT を返し、プロセスでないハンドルの他は最後のエラーを変えない。
 
 use sake_winapi::args::{Handle, Number};
+use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
@@ -53,8 +54,8 @@ pub struct Report<'a> {
 /// `GetProcessDpiAwareness(プロセス, 受け取り先)`。NULL は呼んだプロセス。
 ///
 /// # 契約
-/// - 拒む: 書けない受け取り先
-/// - 後: プロセスでないハンドルと NULL の受け取り先は E_INVALIDARG、他は段を書いて S_OK
+/// - 拒む: NULL と書けない受け取り先 (Windows は落ちる)
+/// - 後: プロセスでないハンドルは -1 を書いて最後のエラーを ERROR_INVALID_PARAMETER にして E_INVALIDARG、他は段を書いて S_OK
 ///   @test(the_first_awareness_stays) @test(sake::guests shcoredpi::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -62,9 +63,8 @@ pub struct Report<'a> {
 /// 書けない受け取り先。
 pub fn get_awareness(report: Report<'_>, (process, out): (Handle, Va)) -> Result<Answer, Halt> {
     let Report { mut guest, process: known, level } = report;
-    if out.get() == 0 || !(known || matches!(process.0, 0 | CURRENT_PROCESS)) {
-        return Ok(Answer::new(E_INVALIDARG));
-    }
-    refuse_fault(guest.write_words(out, &[level.value()]), DpiCase::UnwritableAwareness)?;
-    Ok(Answer::new(S_OK))
+    let known = known || matches!(process.0, 0 | CURRENT_PROCESS);
+    let value = if known { level.value() } else { u32::MAX };
+    refuse_fault(guest.write_words(out, &[value]), DpiCase::UnwritableAwareness)?;
+    Ok(if known { Answer::new(S_OK) } else { Answer::fail(WinError::INVALID_PARAMETER, E_INVALIDARG) })
 }

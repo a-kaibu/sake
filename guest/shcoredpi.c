@@ -48,8 +48,6 @@ void entry(void) {
     get("get.first", NULL);
     get("get.self", GetCurrentProcess());
     get("get.bad", (HANDLE)0x1234);
-    SetLastError(MARK);
-    result("get.null", GetProcessDpiAwareness(NULL, NULL));
     set("set.three", 3);
     set("set.minus", 0xFFFFFFFFu);
     state();
