@@ -5,6 +5,7 @@
 
 pub(super) mod copy;
 
+use sake_winapi::portable::WordOut;
 use std::rc::Rc;
 use core::ops::ControlFlow;
 
@@ -32,7 +33,7 @@ const API: &str = "IWICImagingFactory::CreateDecoderFromStream";
 /// - 拒む: core の [`creating::start`] の拒むもの
 /// - 後: 流れの方法の呼び出し @test(sake::guests wicincoming::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: Va, on_load: bool) -> Result<Reply, Halt> {
+pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: WordOut, on_load: bool) -> Result<Reply, Halt> {
     let step = creating::start(lending(ctx), Request { stream, out, on_load });
     drive(ctx, step)
 }

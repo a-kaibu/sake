@@ -50,7 +50,7 @@ fn run(host: &mut Host, part: Part) -> (u32, Vec<Object>, u32) {
     memory.extend(blank_word(OUT));
     let mut objects = Objects::default();
     let mut made = Vec::new();
-    let mut step = start(holding(&mut objects, &mut memory), Start { source: SOURCE, out: OUT, part });
+    let mut step = start(holding(&mut objects, &mut memory), Start { source: SOURCE, out: sake_winapi::portable::WordOut::narrow(sake_winapi::guest::Va::new(OUT)), part });
     loop {
         match step.unwrap() {
             Step::Done(answer) => return (answer.value, made, word(&memory, OUT)),

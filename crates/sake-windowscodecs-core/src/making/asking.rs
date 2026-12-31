@@ -10,7 +10,7 @@ use super::{
 use crate::answering::foreign;
 use crate::buffer::aligned;
 use crate::cases::WindowscodecsCase;
-use crate::guestly::{queried_of, ask_format, ask_size, format_in, size_in};
+use crate::guestly::{pointed, queried_of, ask_format, ask_size, format_in, size_in};
 use crate::object::Object;
 use crate::rect::{Wish, cut};
 use crate::refusal::Refusal;
@@ -61,7 +61,7 @@ fn format_told(state: &mut State<'_>, start: Start, returned: &Returned) -> Step
     // 写していないビットマップは、0 の作り方では形式を聞いた後でそのまま返す。
     if matches!(start.part, Part::Whole(0)) && matches!(state.objects.kind_ref(start.source), Some(Object::GuestBitmap(_))) {
         state.objects.add_ref(start.source, foreign())?;
-        state.guest.write(sake_winapi::guest::Va::new(start.out), &start.source.to_le_bytes())?;
+        pointed(&mut state.guest, start.out, start.source)?;
         return Ok(done(0));
     }
     if matches!(start.part, Part::Whole(1)) {

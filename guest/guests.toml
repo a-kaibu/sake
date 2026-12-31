@@ -14373,6 +14373,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64wicmake"
+about = "x64 の windowscodecs.dll の物を作る方法と COM でない関数のゲスト (`guest/x64wicmake.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64wicproxy"
 about = "x64 の windowscodecs.dll の _Proxy の関数のゲスト (`guest/x64wicproxy.c`)。"
 golden = true

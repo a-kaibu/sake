@@ -5,12 +5,14 @@
 use sake_core::end::Broken;
 use sake_image::Size;
 use sake_save::Save;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{AccessMask, DataLength, Handle, Offset, Span};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::bitmaps::{State, format_at, answered};
+use crate::guestly::pointed;
 use crate::answering::{Stop, given};
 use crate::bitmap::{Bitmap, Held, Pixels};
 use crate::grid::Grid;
@@ -70,10 +72,10 @@ pub enum Next {
         /// 見え方の中の画素の位置。
         inner: u32,
         /// ポインタの出力先。
-        out: Va,
+        out: WordOut,
     },
     /// 物を作った。
-    Made(Va),
+    Made(WordOut),
 }
 
 /// 進む先。
@@ -88,13 +90,13 @@ struct Asked {
     stride: u32,
     offset: u32,
     access: u32,
-    out: Va,
+    out: WordOut,
 }
 
 /// 確かめて、置く頼みを出す。
 fn started(mut state: State<'_>, asked: Asked) -> Stepped {
     let mut fresh = false;
-    let planned = given(asked.out.get()).map_err(Stop::Refused).and_then(|()| {
+    let planned = given(asked.out.at().get()).map_err(Stop::Refused).and_then(|()| {
         if asked.section == u32::MAX || asked.width == 0 || asked.height == 0 {
             return Err(Refusal::InvalidArgument.into());
         }
@@ -124,7 +126,7 @@ fn resumed(state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         }
         (Next::Made(out), Supplied::Made(address)) => {
             let mut guest = state.guest;
-            guest.write(out, &address.to_le_bytes())?;
+            pointed(&mut guest, out, address)?;
             Ok(Step::Done(Answer::fail(WinError::SUCCESS, 0)))
         }
         _ => Err(Halt::Broken(Broken::State("共有メモリのビットマップの頼みと違う答えが届いた"))),
@@ -135,7 +137,7 @@ fn resumed(state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
 pub struct CreateBitmapFromSection;
 
 impl Operation for CreateBitmapFromSection {
-    type Args = (Span, Span, Va, Handle, DataLength, Offset, Va);
+    type Args = (Span, Span, Va, Handle, DataLength, Offset, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
@@ -156,7 +158,7 @@ impl Operation for CreateBitmapFromSection {
 pub struct CreateBitmapFromSectionEx;
 
 impl Operation for CreateBitmapFromSectionEx {
-    type Args = (Span, Span, Va, Handle, DataLength, Offset, AccessMask, Va);
+    type Args = (Span, Span, Va, Handle, DataLength, Offset, AccessMask, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
