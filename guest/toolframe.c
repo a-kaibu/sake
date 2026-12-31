@@ -104,8 +104,8 @@ static void shape(const char *name, DWORD style, DWORD ex_style) {
     DestroyWindow(hwnd);
 }
 
-/* DLGTEMPLATEEX (8 ポイントの MS Shell Dlg、ボタン一つと文字の無い静的な欄一つ) を作る。 */
-static void dialog(const char *name, HWND owner, unsigned short style, unsigned short ex_style) {
+/* DLGTEMPLATEEX (8 ポイントの MS Shell Dlg) を作る。子は隠れたボタン一つで、leading なら、その前に静的な欄を置く。 */
+static void dialog(const char *name, HWND owner, unsigned short style, unsigned short ex_style, int leading) {
     static unsigned int backing[128];
     unsigned short *words = (unsigned short *)backing;
     static const char face[] = "MS Shell Dlg";
@@ -120,7 +120,7 @@ static void dialog(const char *name, HWND owner, unsigned short style, unsigned 
     words[at++] = 0;
     words[at++] = style;
     words[at++] = 0x82CD;
-    words[at++] = 1;
+    words[at++] = (unsigned short)(leading ? 2 : 1);
     words[at++] = 0;
     words[at++] = 0;
     words[at++] = 0xBA;
@@ -139,6 +139,25 @@ static void dialog(const char *name, HWND owner, unsigned short style, unsigned 
     }
     words[at++] = 0;
     at += at & 1;
+    if (leading) {
+        words[at++] = 0;
+        words[at++] = 0;
+        words[at++] = 0;
+        words[at++] = 0;
+        words[at++] = 0;
+        words[at++] = 0x5000;
+        words[at++] = 0x10;
+        words[at++] = 0x1C;
+        words[at++] = 0x9C;
+        words[at++] = 0x32;
+        words[at++] = 0x404;
+        words[at++] = 0;
+        words[at++] = 0xFFFF;
+        words[at++] = 0x0082;
+        words[at++] = 0;
+        words[at++] = 0;
+        at += at & 1;
+    }
     words[at++] = 0;
     words[at++] = 0;
     words[at++] = 0;
@@ -167,6 +186,7 @@ static void dialog(const char *name, HWND owner, unsigned short style, unsigned 
     put_value(" active owner", GetActiveWindow() == owner);
     put_value(" focus dialog", GetFocus() == hwnd);
     put_value(" focus button", GetFocus() == GetDlgItem(hwnd, 0x41A));
+    put_value(" focus static", leading && GetFocus() == GetDlgItem(hwnd, 0x404));
     put_value(" focus none", GetFocus() == NULL);
     put("\r\n");
     DestroyWindow(hwnd);
@@ -188,9 +208,10 @@ void entry(void) {
     shape("tool thick", 0x80040000u, 0x80u);
     shape("plain docking", 0x82CD0000u, 0);
     owner = CreateWindowExA(0, "SakeTool", "owner", 0x00CF0000u, 100, 100, 400, 300, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    dialog("dialog", owner, 0x0240, 0x80);
-    dialog("dialog no foreground", owner, 0x0040, 0x80);
-    dialog("dialog plain", owner, 0x0240, 0);
+    dialog("dialog", owner, 0x0240, 0x80, 0);
+    dialog("dialog no foreground", owner, 0x0040, 0x80, 0);
+    dialog("dialog plain", owner, 0x0240, 0, 0);
+    dialog("dialog static first", owner, 0x0240, 0x80, 1);
     put("toolframe: end\r\n");
     ExitProcess(42);
 }
