@@ -1,0 +1,184 @@
+/* IDirect3D の最初の版の実行バッファを使うゲストの道具: 装置とビューポートを開き、命令を書き、実行して画素を書き出す。 */
+#ifndef SAKE_GUEST_D3D1RUN_H
+#define SAKE_GUEST_D3D1RUN_H
+
+#include "ddpix.h"
+#include "d3dim.h"
+
+static const GUID SOFT_RGB = {0xa4665c60u, 0x2673, 0x11cf, {0xa3, 0x1a, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56}};
+static const struct form COLOR = IS_RGB32;
+
+#define SIDE 16
+#define DEV(method) ON(DEVICE1, device, method)
+#define VIEW(method) ON(VIEWPORT1, view, method)
+#define BUFFER(method) ON(EXECUTE, buffer, method)
+
+typedef struct {
+    UNKNOWN(void);
+    METHOD(initialize, void *self, void *, void *);
+    METHOD(lock, void *self, void *);
+    METHOD(unlock, void *self);
+    METHOD(set_execute_data, void *self, void *);
+    METHOD(get_execute_data, void *self, void *);
+    METHOD(validate, void *self, void *, void *, void *, DWORD);
+    METHOD(optimize, void *self, DWORD);
+} EXECUTE_VTBL;
+
+static void *root3d;
+static void *target;
+static void *device;
+static void *view;
+static void *buffer;
+static BYTE *data;
+static DWORD at;
+
+static void say(const char *name, HRESULT hr) {
+    put("  ");
+    put(name);
+    word("hr", (DWORD)hr);
+}
+
+static void end_line(void) {
+    put("\r\n");
+}
+
+static void words_of(const DWORD *from, DWORD count) {
+    DWORD i;
+    for (i = 0; i < count; i++) {
+        put(" ");
+        put_hex(from[i]);
+    }
+}
+
+static void wipe(void) {
+    BYTE *pixels = open_pixels(target);
+    DWORD x;
+    DWORD y;
+    for (y = 0; y < SIDE; y++) {
+        for (x = 0; x < SIDE; x++) {
+            store(pixels + y * got[4] + x * 4, 4, 0x102030u);
+        }
+    }
+    close_pixels(target);
+}
+
+static void dump(void) {
+    BYTE *pixels = open_pixels(target);
+    DWORD x;
+    DWORD y;
+    for (y = 0; y < SIDE; y++) {
+        DWORD some = 0;
+        for (x = 0; x < SIDE; x++) {
+            some |= load(pixels + y * got[4] + x * 4, 4) != 0x102030u;
+        }
+        if (!some) {
+            continue;
+        }
+        put("    row");
+        word("y", y);
+        for (x = 0; x < SIDE; x++) {
+            DWORD value = load(pixels + y * got[4] + x * 4, 4);
+            put(" ");
+            digits(value >> 16 & 0xff);
+            digits(value >> 8 & 0xff);
+            digits(value & 0xff);
+        }
+        end_line();
+    }
+    close_pixels(target);
+}
+
+static void push_dword(DWORD value) {
+    *(DWORD *)(void *)(data + at) = value;
+    at += 4;
+}
+
+static void push_float(float value) {
+    push_dword(*(DWORD *)(void *)&value);
+}
+
+static void instruction(DWORD opcode, DWORD size, DWORD count) {
+    push_dword(opcode | size << 8 | count << 16);
+}
+
+/* 画面の座標の頂点 (D3DTLVERTEX)。 */
+__attribute__((unused)) static void placed(float x, float y, DWORD color) {
+    push_float(x);
+    push_float(y);
+    push_float(0.5f);
+    push_float(1.0f);
+    push_dword(color);
+    push_dword(0);
+    push_float(0.0f);
+    push_float(0.0f);
+}
+
+static void lock(const char *name) {
+    DWORD desc[5] = {20, 0, 0, 0, 0};
+    HRESULT hr = BUFFER(lock)(buffer, desc);
+    say(name, hr);
+    word("size", desc[0]);
+    word("flags", desc[1]);
+    word("caps", desc[2]);
+    word("bytes", desc[3]);
+    word("data", desc[4] != 0);
+    end_line();
+    data = (BYTE *)desc[4];
+}
+
+static void execute_data(DWORD vertices, DWORD start, DWORD length) {
+    DWORD given[12] = {48, 0, vertices, start, length, 0, 0, 0, 0, 0, 0, 0};
+    DWORD back[12] = {48, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a, 0x5a5a5a5a};
+    say("set data", BUFFER(set_execute_data)(buffer, given));
+    end_line();
+    say("get data", BUFFER(get_execute_data)(buffer, back));
+    words_of(back, 12);
+    end_line();
+}
+
+static void run(const char *name, DWORD flags) {
+    DWORD back[12] = {48, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    wipe();
+    say("begin", DEV(begin_scene)(device));
+    end_line();
+    say(name, DEV(execute)(device, buffer, view, flags));
+    end_line();
+    say("end", DEV(end_scene)(device));
+    end_line();
+    BUFFER(get_execute_data)(buffer, back);
+    put("    after");
+    words_of(back, 12);
+    end_line();
+    dump();
+}
+
+static void viewport(void) {
+    DWORD box[11] = {44, 0, 0, SIDE, SIDE, 0x41000000u, 0x41000000u, 0x3f800000u, 0x3f800000u, 0, 0x3f800000u};
+    say("viewport", (*(const DIRECT3DVTBL *const *)root3d)->create_viewport(root3d, &view, NULL));
+    word("refs", refs(view));
+    end_line();
+    say("add", DEV(add_viewport)(device, view));
+    end_line();
+    say("set", VIEW(set_viewport)(view, box));
+    end_line();
+}
+
+static void open_device(void) {
+    struct wanted wanted = {HAS_CAPS | HAS_SIZE | HAS_FORMAT, SIDE, SIDE, 0, {PLAIN | SYSTEM | 0x2000, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
+    HRESULT hr;
+    DWORD i;
+    for (i = 0; i < 7; i++) {
+        wanted.format[i] = COLOR.format[i];
+    }
+    hr = make(3, &wanted, &target);
+    if (hr == 0) {
+        hr = ((CALL3)SLOT(target, 0))(target, &SOFT_RGB, &device);
+    }
+    say("open", hr);
+    end_line();
+    if (hr != 0) {
+        ExitProcess(1);
+    }
+}
+
+#endif
