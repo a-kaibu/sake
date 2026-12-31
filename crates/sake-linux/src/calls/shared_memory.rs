@@ -1,0 +1,159 @@
+//! System V の共有メモリの呼び出し (`shmget`・`shmat`・`shmdt`・`shmctl`) と、対応づけの変化の数え方。
+
+use sake_core::host::{Clock, Console, Control};
+use sake_cpu::alu::low32;
+use sake_files::store::Store;
+use sake_guestmem::region::Region;
+use sake_linux_core::ipc::shm::{self, Command, Locking, Opening, Visit};
+use sake_linux_core::ipc::{Get, Layout};
+
+use crate::abi::Abi;
+use crate::calls::runtime::limit;
+use crate::calls::{Service, time::since_1970};
+use crate::end::End;
+use crate::errno::Errno;
+use crate::input::Input;
+use crate::mman::{Failure, MACHINE_MEMORY, Placement, SharedSegment};
+
+/// 共有メモリの呼び出し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SegmentCall {
+    /// shmget。
+    Get,
+    /// shmat。
+    Attach,
+    /// shmdt。
+    Detach,
+    /// shmctl。
+    Control,
+}
+
+/// `shmctl` の引数。
+#[derive(Clone, Copy)]
+pub(in crate::calls) struct ControlSegment {
+    pub(in crate::calls) segment: u32,
+    pub(in crate::calls) command: u32,
+    pub(in crate::calls) at: u64,
+    pub(in crate::calls) layout: Layout,
+}
+
+/// 押さえてよい量の資源の番号 (`RLIMIT_MEMLOCK`)。
+const LOCKED_MEMORY: u32 = 8;
+
+impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
+    /// 共有メモリの呼び出し `call` を行う。
+    ///
+    /// # 契約
+    /// - 拒む: [`shm::Segments`] と対応づけの通りと、触れられない番地なら EFAULT
+    /// - 後: 組の番号、対応づけた番地、他は 0 か使っている一番後ろの場所 @test(processes_behave_like_linux)
+    /// - 失敗: 変えうる self.memory, self.ipc — 答えを書けない
+    pub(in crate::calls) fn segments(&mut self, call: SegmentCall, [first, second, third, ..]: [u64; 6]) -> Result<u64, Failure> {
+        match call {
+            SegmentCall::Get => self.segment_open(low32(first), second, low32(third)),
+            SegmentCall::Attach => self.segment_attach(low32(first), second, low32(third)),
+            SegmentCall::Detach => self.segment_detach(first),
+            SegmentCall::Control => {
+                let layout = match self.abi {
+                    Abi::I386 => Layout::Narrow,
+                    Abi::Arm64 => Layout::Wide,
+                };
+                self.segment_control(ControlSegment { segment: low32(first), command: low32(second), at: third, layout })
+            }
+        }
+    }
+
+    fn visit(&mut self) -> Visit {
+        let time = since_1970(self.host.wall()).seconds;
+        Visit { process: self.identity().process, time }
+    }
+
+    pub(in crate::calls) fn segment_open(&mut self, key: u32, size: u64, flags: u32) -> Result<u64, Failure> {
+        let by = self.visit();
+        let opening = Opening { get: Get { key, flags, most: shm::MOST_SEGMENTS }, size, memory: MACHINE_MEMORY };
+        let caller = self.credentials();
+        let id = self.ipc.segments.open(opening, caller, by)?;
+        let span = self.ipc.segments.span(id)?;
+        self.memory.space.open_sparse(id, span);
+        Ok(id.into())
+    }
+
+    pub(in crate::calls) fn segment_attach(&mut self, segment: u32, at: u64, flags: u32) -> Result<u64, Failure> {
+        if segment.cast_signed() < 0 {
+            return Err(Errno::Invalid.into());
+        }
+        let placement = Placement::requested(at, flags)?;
+        let caller = self.credentials();
+        let found = self.ipc.segments.attaching(segment, placement.access(), caller)?;
+        self.memory.attach(SharedSegment { id: segment, key: found.key, span: found.span }, placement)
+    }
+
+    pub(in crate::calls) fn segment_detach(&mut self, at: u64) -> Result<u64, Failure> {
+        self.memory.detach(at)?;
+        Ok(0)
+    }
+
+    pub(in crate::calls) fn segment_control(&mut self, ControlSegment { segment, command, at, layout }: ControlSegment) -> Result<u64, Failure> {
+        if segment.cast_signed() < 0 || command.cast_signed() < 0 {
+            return Err(Errno::Invalid.into());
+        }
+        let by = self.visit();
+        let caller = self.credentials();
+        let command = Command::requested(command)?;
+        match command {
+            Command::Remove => {
+                if self.ipc.segments.remove(segment, caller)? {
+                    self.close_segment(segment)?;
+                }
+                Ok(0)
+            }
+            Command::Set => {
+                let record = self.read_all(at, shm::size(layout))?;
+                self.ipc.segments.configure(segment, layout.ownership(&record)?, caller, by.time)?;
+                Ok(0)
+            }
+            Command::Lock | Command::Unlock => {
+                let lockable = limit(LOCKED_MEMORY).is_some_and(|(now, _)| now > 0);
+                self.ipc.segments.lock(segment, Locking { locked: command == Command::Lock, lockable }, caller)?;
+                Ok(0)
+            }
+            Command::Limits => {
+                let (highest, record) = self.ipc.segments.limits(layout);
+                self.write_all(at, &record)?;
+                Ok(highest.into())
+            }
+            Command::Usage => {
+                let resident = self.memory.space.sparse_total();
+                let (highest, record) = self.ipc.segments.usage(layout, resident);
+                self.write_all(at, &record)?;
+                Ok(highest.into())
+            }
+            Command::Stat | Command::ByPlace | Command::AnyByPlace => {
+                let (answer, record) = self.ipc.segments.described(segment, command, layout, caller)?;
+                self.write_all(at, &record)?;
+                Ok(answer.into())
+            }
+        }
+    }
+
+    /// 消えた組の内容を手放す。
+    fn close_segment(&mut self, segment: u32) -> Result<(), Failure> {
+        Ok(self.memory.space.close_sparse(segment)?)
+    }
+
+    /// 呼び出しで変わった対応づけを、組ごとに数える。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 対応づけの無くなった消す印の組は無い @test(processes_behave_like_linux)
+    pub(in crate::calls) fn settle_segments(&mut self) -> Result<(), End> {
+        let changes = self.memory.layout.take_changes();
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let by = self.visit();
+        for segment in self.ipc.segments.settle(&changes, by) {
+            self.memory.space.close_sparse(segment)?;
+        }
+        Ok(())
+    }
+}
