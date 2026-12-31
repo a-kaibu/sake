@@ -28,6 +28,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Ok(Outcome::Exit(code));
             }
             Call::System => return Ok(Outcome::System(first)),
+            Call::Control => return self.device_control(first32, second32, third),
             Call::Priority => return Ok(Outcome::Schedule(SchedulerCall::Priority { which: first32, who: second32 })),
             Call::SetPriority => return Ok(Outcome::Schedule(SchedulerCall::SetPriority { which: first32, who: second32, value: third32.cast_signed() })),
             Call::IoPriority => return Ok(Outcome::Schedule(SchedulerCall::IoPriority { which: first32, who: second32 })),
@@ -117,7 +118,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 self.thread.guard(first);
                 0
             }).map_err(Failure::from),
-            Call::Control => self.device_control(first32, second32, third),
             Call::Poll => self.poll(first, second32, third32),
             Call::EpollCreate => self.epoll_create(first32.cast_signed()),
             Call::EpollOpen => self.epoll_open(first32),

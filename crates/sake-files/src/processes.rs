@@ -23,6 +23,8 @@ pub(crate) struct Own {
     pub(crate) identity: Identity,
     /// 作るものから外す権限 (umask)。
     pub(crate) mask: u16,
+    /// 持っている制御端末の番号と、持ったときのセッション。
+    pub(crate) terminal: Option<(u32, u32)>,
 }
 
 /// 居ないプロセスを指している。
@@ -86,6 +88,10 @@ impl<S: Store> Files<S> {
         }
         self.close_all()?;
         let ended = self.tree.process();
+        // (受け取られるまで、`/proc` は制御端末を見せる)
+        if let Some(terminal) = self.own.terminal {
+            self.departed.insert(ended, terminal);
+        }
         self.table.touch();
         self.switch(next)?;
         self.others.remove(&ended).ok_or(ABSENT)?;
@@ -104,7 +110,19 @@ impl<S: Store> Files<S> {
         if self.lives(process) {
             return Err(Failure::Broken("終わっていないプロセス"));
         }
+        self.departed.remove(&process);
         self.tree.hide(&self.rules, process)
+    }
+
+    /// プロセス `process` の持つ端末の番号と、持ったときのセッション。
+    pub(crate) fn terminal_held_by(&self, process: Process) -> Option<(u32, u32)> {
+        if process == self.tree.process() {
+            return self.own.terminal;
+        }
+        match self.others.get(&process) {
+            Some((own, _)) => own.terminal,
+            None => self.departed.get(&process).copied(),
+        }
     }
 
     /// 居て、終わっていないプロセスか。
