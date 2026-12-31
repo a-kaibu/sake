@@ -351,7 +351,7 @@ process_globals = []
 
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-gdi32", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered", "sake-usp10-core", "sake-num", "sake-winapi"]
+dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-tablegen", "sake-save", "sake-user32", "sake-user32-core", "sake-gdi32", "sake-gdi32-core", "sake-comdlg32-core", "sake-uxtheme-core", "sake-ordered", "sake-usp10-core", "sake-num", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []
