@@ -1,7 +1,7 @@
 /*
  * IWICMetadataQueryReader::GetMetadataByName が最後のエラーを 0 にするのは、どの塊を読んだ時か。塊を一つだけ持つ PNG ごとに、新しい
- * デコーダーで塊を問い、無い名前を問い、それぞれの呼び出しの前後の最後のエラーを出す。COM を初期化しないまま一巡した後、初期化して
- * もう一巡する。
+ * デコーダーで塊を問い、無い名前を問い、それぞれの呼び出しの前後の最後のエラーを出す。続けて COM を初期化し、ファクトリの
+ * 作り方 (Proxy の関数と CoCreateInstance) と解放の有無を変えて繰り返す。
  */
 #include "row.h"
 
@@ -14,6 +14,8 @@ IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 
 typedef HRESULT(WINAPI *CREATE)(DWORD, void **);
 typedef HRESULT(WINAPI *INITIALIZE)(void *);
+typedef HRESULT(WINAPI *CREATE_INSTANCE)(const void *, void *, DWORD, const void *, void **);
+typedef DWORD(WINAPI *RELEASE_METHOD)(void *);
 
 #define SLOT(object, index) ((*(void ***)(object))[index])
 typedef HRESULT(WINAPI *M1)(void *, Word);
@@ -127,6 +129,26 @@ static void *opened(void *factory) {
     return reader;
 }
 
+/* 新しいデコーダーを三度作って問う。`release` なら、問うた後に読み手・フレーム・デコーダー・流れを解放する。 */
+static void again(const char *shown, void *factory, const WCHAR *name, int release) {
+    DWORD i, k;
+    put(shown);
+    put("\r\n");
+    for (i = 0; i < 3; i++) {
+        void *made[4] = {0, 0, 0, 0};
+        CALL1(factory, 14, &made[3]);
+        CALL2(made[3], 16, picture, size);
+        CALL4(factory, 4, made[3], 0, 0, &made[2]);
+        CALL2(made[2], 13, 0, &made[1]);
+        CALL1(made[1], 8, &made[0]);
+        query(made[0], name, "first", 1);
+        query(made[0], name, "second", 1);
+        for (k = 0; release && k < 4; k++) {
+            ((RELEASE_METHOD)SLOT(made[k], 2))(made[k]);
+        }
+    }
+}
+
 void entry(void) {
     static const CHUNK chunks[] = {
         {0, u"/PLTE", 0, {0}},
@@ -141,7 +163,10 @@ void entry(void) {
     static const WCHAR *const missing = u"/iTXt/Keyword";
     void *factory = NULL, *reader = NULL;
     HANDLE module;
-    DWORD i, pass;
+    static const unsigned char clsid[16] = {0x62, 0xf2, 0xca, 0xca, 0x70, 0x93, 0x15, 0x46, 0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a};
+    static const unsigned char iid[16] = {0xa9, 0xc8, 0x5e, 0xec, 0x95, 0xc3, 0x14, 0x43, 0x9c, 0x77, 0x54, 0xd7, 0xa9, 0x35, 0xff, 0x70};
+    void *made = 0;
+    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("wicblocks: start\r\n");
     module = LoadLibraryA("windowscodecs.dll");
@@ -149,28 +174,30 @@ void entry(void) {
     /* 読み手の DLL を読み込む呼び出しを先に済ませる。 */
     build(&chunks[0]);
     query(opened(factory), missing, "warm", 1);
-    for (pass = 0; pass < 2; pass++) {
-        if (pass == 1) {
-            /* 同じ呼び出しを、COM を初期化したスレッドで繰り返す。 */
-            say("initialize", (DWORD)((INITIALIZE)GetProcAddress(LoadLibraryA("ole32.dll"), "CoInitialize"))(0));
-        }
-        for (i = 0; i < sizeof chunks / sizeof *chunks; i++) {
-            put(chunks[i].name ? chunks[i].name : "none");
-            put("\r\n");
-            build(&chunks[i]);
-            reader = opened(factory);
-            query(reader, chunks[i].found, "found", 1);
-            query(reader, chunks[i].found, "found", 1);
-            query(reader, missing, "missing", 1);
-            reader = opened(factory);
-            query(reader, missing, "missing", 1);
-            query(reader, missing, "missing", 1);
-            query(reader, chunks[i].found, "found", 1);
-            reader = opened(factory);
-            query(reader, chunks[i].found, "unasked", 0);
-            query(reader, missing, "missing", 1);
-        }
+    for (i = 0; i < sizeof chunks / sizeof *chunks; i++) {
+        put(chunks[i].name ? chunks[i].name : "none");
+        put("\r\n");
+        build(&chunks[i]);
+        reader = opened(factory);
+        query(reader, chunks[i].found, "found", 1);
+        query(reader, chunks[i].found, "found", 1);
+        query(reader, missing, "missing", 1);
+        reader = opened(factory);
+        query(reader, missing, "missing", 1);
+        query(reader, missing, "missing", 1);
+        query(reader, chunks[i].found, "found", 1);
+        reader = opened(factory);
+        query(reader, chunks[i].found, "unasked", 0);
+        query(reader, missing, "missing", 1);
     }
+    /* 最後のエラーを 0 にするかが、ファクトリの作り方とオブジェクトの解放で変わるか。 */
+    say("initialize", (DWORD)((INITIALIZE)GetProcAddress(LoadLibraryA("ole32.dll"), "CoInitialize"))(0));
+    build(&chunks[1]);
+    again("proxy released", factory, missing, 1);
+    say("create", (DWORD)((CREATE_INSTANCE)GetProcAddress(LoadLibraryA("ole32.dll"), "CoCreateInstance"))(&clsid, 0, 1, &iid, &made));
+    again("created released", made, missing, 1);
+    again("created kept", made, missing, 0);
+    again("proxy kept", factory, missing, 0);
     put("wicblocks: end\r\n");
     ExitProcess(42);
 }

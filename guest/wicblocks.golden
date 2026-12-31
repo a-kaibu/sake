@@ -99,100 +99,33 @@ reader=0
 unasked answer=0 error=0
 missing answer=88982f40 error=4d2
 initialize=0
-none
-reader=0
-found answer=88982f90 error=4d2
-found answer=88982f90 error=4d2
-missing answer=88982f40 error=4d2
-reader=0
-missing answer=88982f40 error=4d2
-missing answer=88982f40 error=4d2
-found answer=88982f90 error=4d2
-reader=0
-unasked answer=88982f90 error=4d2
-missing answer=88982f40 error=4d2
-gAMA
-reader=0
-found answer=0 error=4d2
-found answer=0 error=4d2
-missing answer=88982f40 error=4d2
-reader=0
-missing answer=88982f40 error=4d2
-missing answer=88982f40 error=4d2
-found answer=0 error=4d2
-reader=0
-unasked answer=0 error=4d2
-missing answer=88982f40 error=4d2
-sRGB
-reader=0
-found answer=0 error=4d2
-found answer=0 error=4d2
-missing answer=88982f40 error=4d2
-reader=0
-missing answer=88982f40 error=4d2
-missing answer=88982f40 error=4d2
-found answer=0 error=4d2
-reader=0
-unasked answer=0 error=4d2
-missing answer=88982f40 error=4d2
-cHRM
-reader=0
-found answer=0 error=4d2
-found answer=0 error=4d2
-missing answer=88982f40 error=4d2
-reader=0
-missing answer=88982f40 error=4d2
-missing answer=88982f40 error=4d2
-found answer=0 error=4d2
-reader=0
-unasked answer=0 error=4d2
-missing answer=88982f40 error=4d2
-hIST
-reader=0
-found answer=0 error=4d2
-found answer=0 error=4d2
-missing answer=88982f40 error=4d2
-reader=0
-missing answer=88982f40 error=4d2
-missing answer=88982f40 error=4d2
-found answer=0 error=4d2
-reader=0
-unasked answer=0 error=4d2
-missing answer=88982f40 error=4d2
-tIME
-reader=0
-found answer=0 error=4d2
-found answer=0 error=4d2
-missing answer=88982f40 error=4d2
-reader=0
-missing answer=88982f40 error=4d2
-missing answer=88982f40 error=4d2
-found answer=0 error=4d2
-reader=0
-unasked answer=0 error=4d2
-missing answer=88982f40 error=4d2
-bKGD
-reader=0
-found answer=0 error=4d2
-found answer=0 error=4d2
-missing answer=88982f40 error=4d2
-reader=0
-missing answer=88982f40 error=4d2
-missing answer=88982f40 error=4d2
-found answer=0 error=4d2
-reader=0
-unasked answer=0 error=4d2
-missing answer=88982f40 error=4d2
-tEXt
-reader=0
-found answer=0 error=4d2
-found answer=0 error=4d2
-missing answer=88982f40 error=4d2
-reader=0
-missing answer=88982f40 error=4d2
-missing answer=88982f40 error=4d2
-found answer=0 error=4d2
-reader=0
-unasked answer=0 error=4d2
-missing answer=88982f40 error=4d2
+proxy released
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+create=0
+created released
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+created kept
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+proxy kept
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
+first answer=88982f40 error=4d2
+second answer=88982f40 error=4d2
 wicblocks: end
