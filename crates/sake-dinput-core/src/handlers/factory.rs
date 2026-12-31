@@ -102,7 +102,7 @@ fn new_input<D: Desk>(view: &mut View<'_, D>, (instance, version, out): (Hinstan
     if instance.0 == 0 {
         return refused(view, out, Answer::fail(WinError::SUCCESS, DIERR_INVALIDPARAM));
     }
-    if !view.desk.image_base(instance.0) {
+    if view.desk.image_of(instance.0) != Some(instance.0) {
         return Err(Halt::Refused(Dinput8Case::OtherInstance.into()));
     }
     if let Some(failure) = version_failure(edition, version.0) {
