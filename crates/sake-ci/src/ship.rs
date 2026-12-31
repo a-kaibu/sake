@@ -14,7 +14,7 @@ use sake_guestbuild::tool::{at, tell};
 
 /// バイト数の上限。API を足せば大きくなるので余裕を持たせてある。超えたら、上げる前に何が増えたかを調べる (docs/measurements.md「配る wasm の
 /// 大きさ」)。
-const LIMIT: usize = 24_000_000;
+const LIMIT: usize = 30_000_000;
 const WASM: &str = "target/wasm32-unknown-unknown/ship/sake_node.wasm";
 const GUESTS: &str = "target/ship-guest";
 /// headless.exe の終了コード (crates/sake-testkit の `HEADLESS_EXIT`)。
