@@ -101,16 +101,21 @@ impl Planner<'_> {
                 found.push(state.clone());
                 continue;
             }
-            let sampler = self.table.parameters.get(sake_num::host_len(named(state))).ok_or(Refusal::Broken)?;
-            for inner in &sampler.states {
-                let into = target(inner.operation).ok_or(Refusal::Unmeasured)?;
-                if !matches!(into, Target::Sampler(_) | Target::Texture) {
-                    return Err(Refusal::Unmeasured);
-                }
-                found.push(State { index: state.index, ..inner.clone() });
-            }
+            self.sampler_states(named(state), state.index, &mut found)?;
         }
         Ok(found)
+    }
+
+    /// サンプラーの引数 `sampler` の状態を、段 `stage` に置いて `found` に足す。
+    pub(super) fn sampler_states(&self, sampler: u32, stage: u32, found: &mut Vec<State>) -> Result<(), Refusal> {
+        for inner in &self.table.parameters.get(sake_num::host_len(sampler)).ok_or(Refusal::Broken)?.states {
+            let into = target(inner.operation).ok_or(Refusal::Unmeasured)?;
+            if !matches!(into, Target::Sampler(_) | Target::Texture) {
+                return Err(Refusal::Unmeasured);
+            }
+            found.push(State { index: stage, ..inner.clone() });
+        }
+        Ok(())
     }
 
     /// `states` の順に呼び出しを作る。材質とライトは全ての欄を貯めてから、`place` の位置で一度だけ渡す。

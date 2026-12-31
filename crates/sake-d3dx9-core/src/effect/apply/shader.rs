@@ -8,7 +8,6 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::calls::{Call, Constants};
 use super::registers::Source as Packing;
-use super::targets::{Target, target};
 use super::{Planner, Refusal};
 use crate::constants::{self, Constant, SAMPLER_SET, Set};
 use crate::effect::expression::{self, Expression};
@@ -123,30 +122,22 @@ impl Planner<'_> {
                 packing.fill(one.at, one.parameter, &bound.names, &mut found).ok_or(Refusal::Unmeasured)?;
                 found.into_iter().flat_map(|register| register.words).collect()
             }
-            Set::Int => self.counts(self.parameter(one.parameter)?)?,
-            Set::Bool => self.flags(self.parameter(one.parameter)?)?,
+            // 整数の定数は、値一つごとに (値, 0, 1, 0)。
+            Set::Int => self.scalars(self.parameter(one.parameter)?, Kind::Int)?.into_iter().flat_map(|value| [value, 0, 1, 0]).collect(),
+            Set::Bool => self.scalars(self.parameter(one.parameter)?, Kind::Bool)?,
         };
         Ok(Span { start: index, count: registers, words })
     }
 
-    /// 整数の定数。整数の値一つごとに (値, 0, 1, 0)。
-    fn counts(&self, parameter: &Parameter) -> Result<Vec<u32>, Refusal> {
+    /// 整数と BOOL の定数の、値一つずつを型 `to` にした語。ベクトルと行列は、実機の BOOL が値の外の初期化していない語を
+    /// 渡すので扱わない。
+    fn scalars(&self, parameter: &Parameter, to: Kind) -> Result<Vec<u32>, Refusal> {
         let shape = Shape::of(parameter);
         if shape.rows > 1 || shape.columns > 1 {
             return Err(Refusal::Unmeasured);
         }
         let from = shape.kind.ok_or(Refusal::Unmeasured)?;
-        Ok(self.held(parameter)?.iter().flat_map(|&word| [convert(word, from, Kind::Int), 0, 1, 0]).collect())
-    }
-
-    /// BOOL の定数。ベクトルと行列は、実機が値の外の初期化していない語を渡すので扱わない。
-    fn flags(&self, parameter: &Parameter) -> Result<Vec<u32>, Refusal> {
-        let shape = Shape::of(parameter);
-        if shape.rows > 1 || shape.columns > 1 {
-            return Err(Refusal::Unmeasured);
-        }
-        let from = shape.kind.ok_or(Refusal::Unmeasured)?;
-        Ok(self.held(parameter)?.iter().map(|&word| convert(word, from, Kind::Bool)).collect())
+        Ok(self.held(parameter)?.iter().map(|&word| convert(word, from, to)).collect())
     }
 
     /// 前処理の出力の並び。
@@ -171,13 +162,7 @@ impl Planner<'_> {
             for number in 0..one.constant.registers {
                 let element = if held.children.is_empty() { one.parameter } else { *held.children.get(sake_num::host_len(number)).ok_or(Refusal::Broken)? };
                 let stage = one.constant.index.checked_add(number).and_then(|at| at.checked_add(base)).ok_or(Refusal::Broken)?;
-                for inner in &self.parameter(element)?.states {
-                    let into = target(inner.operation).ok_or(Refusal::Unmeasured)?;
-                    if !matches!(into, Target::Sampler(_) | Target::Texture) {
-                        return Err(Refusal::Unmeasured);
-                    }
-                    found.push(State { index: stage, ..inner.clone() });
-                }
+                self.sampler_states(element, stage, &mut found)?;
             }
         }
         Ok(found)
