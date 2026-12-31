@@ -70,7 +70,7 @@ void entry(void) {
     windows[0] = make(names[0], 0, NULL, 0x10CF0000u, 10);
     windows[1] = make(names[1], 1, windows[0], 0x90000000u, 40);
     windows[2] = make(names[2], 2, windows[0], 0x80000000u, 70);
-    windows[3] = make(names[3], 3, windows[0], 0x10C00000u, 100);
+    windows[3] = make(names[3], 3, windows[0], 0x10CF0000u, 100);
     windows[4] = make(names[4], 4, windows[1], 0x90000000u, 130);
     drain();
     state();
