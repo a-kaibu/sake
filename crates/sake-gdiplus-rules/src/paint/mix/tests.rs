@@ -35,7 +35,7 @@ proptest! {
         let palette = Palette::default();
         let mut mixer = Mixer::new(PixelFormat::Argb32, false, &palette);
         let colors = [color];
-        let laid = lay_row(&mut mixer, &mut row, Lay { format: PixelFormat::Argb32, count, colors: &colors, first: 0 });
+        let laid = lay_row(&mut mixer, &mut row, Lay { format: PixelFormat::Argb32, count, colors: &colors, first: 0, counts: &[] });
         prop_assert_eq!(laid, Some(()));
         let past = usize::try_from(count.wrapping_mul(4)).unwrap_or(usize::MAX);
         prop_assert_eq!(row.get(past..), before.get(past..));
@@ -44,11 +44,22 @@ proptest! {
 
 proptest! {
     #[test]
+    fn a_pixel_without_coverage_is_left_as_it_was(under in any::<[u32; 4]>(), colors in any::<[u32; 4]>()) {
+        let palette = Palette::default();
+        let mut mixer = Mixer::new(PixelFormat::Argb32, false, &palette);
+        let mut row: Vec<u8> = under.iter().flat_map(|value| value.to_le_bytes()).collect();
+        let laid = lay_row(&mut mixer, &mut row, Lay { format: PixelFormat::Argb32, count: 4, colors: &colors, first: 0, counts: &[0; 4] });
+        prop_assert_eq!(laid, Some(()));
+        let kept: Vec<u8> = under.iter().flat_map(|value| value.to_le_bytes()).collect();
+        prop_assert_eq!(row, kept);
+    }
+
+    #[test]
     fn replacing_keeps_what_is_not_painted(under in any::<[u32; 4]>(), colors in any::<[u32; 4]>(), counts in [0u32..3, 0u32..3, 0u32..3, 0u32..3], mode in any::<u32>()) {
         let palette = Palette::default();
         let mut mixer = Mixer::new(PixelFormat::Pargb32, false, &palette).composing(Compose::Copy);
         let mut row: Vec<u8> = under.iter().flat_map(|value| value.to_le_bytes()).collect();
-        let laid = replace_row(&mut mixer, &mut row, Lay { format: PixelFormat::Pargb32, count: 4, colors: &colors, first: 0 }, &counts);
+        let laid = replace_row(&mut mixer, &mut row, Lay { format: PixelFormat::Pargb32, count: 4, colors: &colors, first: 0, counts: &counts });
         prop_assert_eq!(laid, Some(()));
         let (cells, _) = row.as_chunks::<4>();
         for (((cell, under), color), count) in cells.iter().zip(under).zip(colors).zip(counts) {

@@ -42,6 +42,14 @@ impl Shape {
         }
     }
 
+    /// 組 `words` の並び。
+    pub(super) fn encode(self, abi: Abi, words: &[u64; 2]) -> Vec<u8> {
+        match self {
+            Shape::Long => abi.encode(words),
+            Shape::Wide => Abi::Arm64.encode(words),
+        }
+    }
+
     /// 並び `bytes` の組。
     ///
     /// # 契約

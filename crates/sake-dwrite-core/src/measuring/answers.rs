@@ -1,5 +1,6 @@
 //! 組んだ行の寸法と字の寸法を、ゲストへ書く。
 
+use sake_font::sysface::FontFile;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step};
@@ -14,7 +15,9 @@ use crate::hit::{Found, Map, mapped, narrowest, point, position, ranged};
 use crate::layout::state::Layout;
 use crate::levels::depth;
 use crate::place::{Across, Rise};
-use crate::sign::{boxes, flattened, overhang};
+use crate::drawing::placements;
+use crate::over::{glyph_boxes, object_box, overhang};
+use crate::sign::flattened;
 use crate::typeset::narrow;
 use crate::wrap::cluster_flags;
 
@@ -74,6 +77,19 @@ fn whole_words(sides: [u32; 2], composed: &Composed) -> Result<[u32; 9], Halt> {
 fn map_of(layout: &Layout, composed: &Composed) -> Map {
     let sign = layout.measured.as_ref().and_then(|measured| measured.sign).map(|metrics| Rise::standing(metrics.map(f32::from_bits)));
     mapped(composed, sign, u32::from(layout.format.choices.get(Choice::Reading) == 1))
+}
+
+/// レイアウト `layout` を置いた `composed` のはみ出し (単精度の語)。
+pub(super) fn overhang_of(files: &[FontFile], layout: &Layout, composed: &Composed) -> Result<[u32; 4], Halt> {
+    let (glyphs, stood) = placements(layout, composed)?;
+    let mut boxes = glyph_boxes(files, &glyphs)?;
+    for one in &stood {
+        let measured = layout.measured.as_ref();
+        let over = if one.sign { measured.map(|measured| measured.sign_overhang) } else { measured.and_then(|measured| measured.item(one.object)).map(|item| item.overhang) };
+        let over = over.absent(Absent::NotFound, [0; 4]);
+        boxes.push(object_box(one, over.map(f32::from_bits)));
+    }
+    Ok(overhang(&boxes, layout.sides.map(f32::from_bits)).map(f32::to_bits))
 }
 
 /// 測り終えたレイアウトの、頼まれた寸法を書く。
@@ -143,8 +159,18 @@ pub(super) fn written(measurer: &mut Measurer<'_>, asked: Asked) -> Result<Step<
             0
         }
         Asked::SignOverhang { out, .. } => {
-            let found = overhang(&boxes(measurer.files, &composed)?, composed.bounds().width);
+            let (glyphs, _) = placements(&layout, &composed)?;
+            let found = overhang(&glyph_boxes(measurer.files, &glyphs)?, [composed.bounds().width, 0.0]);
             put(measurer, out, &found.map(f32::to_bits))?;
+            0
+        }
+        Asked::Overhang { out, .. } => {
+            let kept = layout.measured.as_ref().and_then(|measured| measured.overhang);
+            let found = match kept {
+                Some(found) => found,
+                None => overhang_of(measurer.files, &layout, &composed)?,
+            };
+            put(measurer, out, &found)?;
             0
         }
         Asked::Draw { .. } | Asked::SignDraw { .. } => return Err(refused(DwriteCase::Unmeasured)),

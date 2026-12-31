@@ -24,13 +24,11 @@ fn refused(case: DdrawCase) -> Halt {
     Halt::Refused(case.into())
 }
 
-/// 組を始める。End の前の二度目は DD_OK で始め直す (guest/d3d6pair.golden の scene)。頂点や索引を足した後の二度目は測っていない。
+/// 組を始める。End の前の二度目は、頂点を足した後でも DD_OK で始め直す (guest/d3d6pair.golden の scene、guest/d3d6guard.golden の again)。
+/// 索引を足した後の二度目は測っていない。
 fn start(table: &mut Table, core: u32, batch: Batch) -> Result<Answer, Halt> {
     let early = table.early_mut(core)?;
-    let filled = early.batch.as_ref().is_some_and(|open| match open.picks.as_ref() {
-        Some(picks) => !picks.is_empty(),
-        None => open.count != 0,
-    });
+    let filled = early.batch.as_ref().and_then(|open| open.picks.as_ref()).is_some_and(|picks| !picks.is_empty());
     if batch.flags & !FLAGS != 0 || filled {
         return Err(refused(DdrawCase::OtherEarlyState));
     }
@@ -99,26 +97,30 @@ pub fn index(state: Surfaces<'_>, (this, value): (ComObject, Number)) -> Result<
     Ok(Answer::new(DD_OK))
 }
 
-/// IDirect3DDevice2・3::End。集めた頂点を DrawPrimitive と同じに描く。組の外と、何も集めていない組は E_INVALIDARG。
+/// IDirect3DDevice2・3::End。集めた頂点を DrawPrimitive と同じに描く。組の外、何も集めていない組、三角形に足りない索引の組は
+/// E_INVALIDARG。旗は見ない (guest/d3d6guard.golden)。
 pub struct End;
 
 impl Painting for End {
     type Args = (ComObject, Flags);
 
-    fn paint(state: &mut Surfaces<'_>, (this, flags): Self::Args, shown: &mut Shown) -> Result<u32, Halt> {
+    fn paint(state: &mut Surfaces<'_>, (this, _flags): Self::Args, shown: &mut Shown) -> Result<u32, Halt> {
         let core = state.table.core_of(this.0);
         let taken = state.table.early_mut(core)?.batch.take();
-        if flags.0 != 0 {
-            return Err(refused(DdrawCase::OtherEarlyState));
-        }
         let Some(Batch { kind, fvf, mut count, mut bytes, picks, flags: begun }) = taken else { return Ok(E_INVALIDARG) };
         let submitted = count;
         let mut unused = Vec::new();
+        // 索引の点の並びは、DD_OK で何も描かない (guest/d3d6guard.golden の end points)。
+        let mut silent = false;
         if let Some(picks) = picks {
             // 索引の並びは、索引の指す頂点を並べた描画と同じ。
             let Some(topology) = Topology::of(kind) else { return Err(refused(DdrawCase::OtherEarlyState)) };
             count = u32::clamped(picks.len());
-            if Reading::drawn(topology, count) > count || topology == Topology::Points {
+            if topology == Topology::Triangles && count < 3 {
+                return Ok(E_INVALIDARG);
+            }
+            silent = topology == Topology::Points;
+            if Reading::drawn(topology, count) > count {
                 return Err(refused(DdrawCase::OtherEarlyState));
             }
             let stride = usize::clamped(fvf_stride(fvf));
@@ -133,7 +135,7 @@ impl Painting for End {
         if let Some(error) = ready(state.table, core, (fvf, begun))? {
             return Ok(error);
         }
-        let drawn = gathered_bytes(state, core, Asked { kind, count }, Flat { fvf, bytes: &bytes, unused: &unused }, shown)?;
+        let drawn = if silent { DD_OK } else { gathered_bytes(state, core, Asked { kind, count }, Flat { fvf, bytes: &bytes, unused: &unused }, shown)? };
         counted(state.table, core, submitted, drawn)
     }
 }

@@ -25,6 +25,8 @@ use crate::measuring::{Measurer, Passed, Then, Want};
 use crate::sign::flattened;
 use crate::snap::Grid;
 use ink::{Ink, Paint, Stroke, looks, strokes};
+pub(crate) use ink::placements;
+pub use ink::{Placement, Stood};
 use painted::painted;
 
 /// IDWriteTextRenderer1 の IID (d3e0e934-22a0-427e-aae4-7d9574b59db1)。
