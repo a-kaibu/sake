@@ -153,6 +153,7 @@ pub mod unparent;
 pub mod wow;
 pub mod station;
 pub mod stray;
+pub mod tableask;
 pub mod stretched;
 pub mod styles;
 pub mod switches;

@@ -30,6 +30,8 @@ use sake::win::ctx::Ctx;
 use sake::win::{Core, Env, Reply};
 use super::{Encoding, User};
 
+mod tableask;
+
 /// RT_CURSOR。
 const RT_CURSOR: u16 = 1;
 /// RT_GROUP_CURSOR。

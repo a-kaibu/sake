@@ -1,17 +1,13 @@
 //! 雛形からメニューを作る関数の表の行と借りる状態、資源の表を引く頼み、クラスのメニュー (CreateWindowExA)。雛形の読み方は
 //! [`sake_user32_core::menu::template`]、関数の処理は [`sake_user32_core::menu::load`]。
 
-use core::fmt::Debug;
-
 use sake::end::End;
 use sake::pe::Key;
 use sake::win::api::{Api, unsupported};
 use sake::win::ctx::Ctx;
-use sake::win::state;
-use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, ended};
-use sake_save::Save;
+use sake::win::step::{Guest, ended};
 use sake_user32_core::classes::MenuName;
-use sake_user32_core::menu::load::{self, Found, LoadMenu, Loading, MenuResource};
+use sake_user32_core::menu::load::{self, LoadMenu, Loading};
 use sake_user32_core::menu::template;
 
 use crate::User;
@@ -34,19 +30,6 @@ fn loading<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Loading<'a> {
     let process = ctx.process();
     let (user, _, _, env) = ctx.layers();
     Loading { menus: &mut user.menus, guest: Guest::new(env, process) }
-}
-
-impl Carry<User> for MenuResource {
-    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<Found>, N>, End> {
-        let module = if self.module == 0 { ctx.core().image_base } else { self.module };
-        let (_, core, env) = ctx.parts();
-        let found = table_bytes(core, env, keep.api(), module, RT_MENU, &self.key)?;
-        Ok(Carried::Now(found, keep))
-    }
-
-    fn received(_: Arrived<'_>) -> Result<Option<Found>, End> {
-        Err(state("その場で済むメニューの資源の尋ねに、済んだ知らせが届いた"))
-    }
 }
 
 /// `at` から続けて読める雛形のバイト (ダイアログの雛形)。
