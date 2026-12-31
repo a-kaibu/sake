@@ -68,14 +68,14 @@ pub const fn kept_frame(frame_bits: u32) -> Option<u32> {
     if bare == MENU_POPUP || bare == THIN_POPUP { Some(WS_EX_WINDOWEDGE) } else { None }
 }
 
-/// 作るダイアログの様式と拡張の様式。`frame` は枠の様式、`template` はテンプレートの様式。
+/// 作るダイアログの様式と拡張の様式。`frame` は枠の様式、`template` はテンプレートの様式と拡張の様式。
 ///
 /// # 契約
-/// - 後: 枠の様式にテンプレートの下の語と DS_3DLOOK を足し、拡張の様式は枠の拡張に WS_EX_CONTROLPARENT と、DS_MODALFRAME・DS_CONTEXTHELP の分を足す @test(a_dialog_keeps_the_template_bits) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlghelp::the_default_host_matches_windows)
+/// - 後: 枠の様式にテンプレートの下の語と DS_3DLOOK を足し、拡張の様式は枠の拡張にテンプレートの WS_EX_TOOLWINDOW と WS_EX_CONTROLPARENT と、DS_MODALFRAME・DS_CONTEXTHELP の分を足す @test(a_dialog_keeps_the_template_bits) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlghelp::the_default_host_matches_windows)
 #[must_use]
 pub const fn created(frame: Styles, template: TemplateStyle) -> Styles {
-    let TemplateStyle(template) = template;
-    let mut ex_style = frame.ex_style | WS_EX_CONTROLPARENT;
+    let TemplateStyle(Styles { style: template, ex_style: asked }) = template;
+    let mut ex_style = frame.ex_style | (asked & WS_EX_TOOLWINDOW) | WS_EX_CONTROLPARENT;
     if template & DS_MODALFRAME != 0 {
         ex_style |= WS_EX_DLGMODALFRAME;
     }
@@ -87,7 +87,7 @@ pub const fn created(frame: Styles, template: TemplateStyle) -> Styles {
 
 /// テンプレートに書いた様式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TemplateStyle(pub u32);
+pub struct TemplateStyle(pub Styles);
 
 /// 子のダイアログの測ったテンプレートの様式: DS_SETFONT と DS_CONTROL と WS_CHILD。
 const CHILD_STYLE: u32 = 0x4000_0440;
@@ -100,7 +100,7 @@ const CHILD_OPTIONAL: u32 = WS_VISIBLE | DS_3DLOOK | 0x0001_0000;
 /// # 契約
 /// - 後: WS_VISIBLE・DS_3DLOOK・WS_TABSTOP を除くと DS_SETFONT・DS_CONTROL・WS_CHILD だけ @test(a_child_template_is_the_measured_one) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
 #[must_use]
-pub const fn child_template(TemplateStyle(template): TemplateStyle) -> bool {
+pub const fn child_template(TemplateStyle(Styles { style: template, .. }): TemplateStyle) -> bool {
     template & !CHILD_OPTIONAL == CHILD_STYLE
 }
 
@@ -109,7 +109,7 @@ pub const fn child_template(TemplateStyle(template): TemplateStyle) -> bool {
 /// # 契約
 /// - 後: WS_VISIBLE を持たず DS_3DLOOK を持ち、他の印はテンプレートのまま @test(a_child_template_is_the_measured_one) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
 #[must_use]
-pub const fn child_style(TemplateStyle(template): TemplateStyle) -> u32 {
+pub const fn child_style(TemplateStyle(Styles { style: template, .. }): TemplateStyle) -> u32 {
     (template & !WS_VISIBLE) | DS_3DLOOK
 }
 

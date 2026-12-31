@@ -29,11 +29,12 @@ proptest! {
 
     /// 枠の様式とテンプレートの下の語は、どれも作る様式に残る。
     #[test]
-    fn a_dialog_keeps_the_template_bits(style: u32, ex_style: u32, template: u32) {
-        let made = created(Styles { style, ex_style }, TemplateStyle(template));
+    fn a_dialog_keeps_the_template_bits(style: u32, ex_style: u32, template: u32, asked: u32) {
+        let made = created(Styles { style, ex_style }, TemplateStyle(Styles { style: template, ex_style: asked }));
         prop_assert_eq!(made.style, style | (template & 0xFFFF) | 4);
         prop_assert_eq!(made.ex_style & ex_style, ex_style);
-        prop_assert_eq!(made.ex_style & !ex_style & !0x0001_0401, 0);
+        prop_assert_eq!(made.ex_style & !ex_style & !0x0001_0481, 0);
+        prop_assert_eq!(made.ex_style & 0x80, (ex_style | asked) & 0x80);
         prop_assert_eq!(made.ex_style & 0x0001_0000, 0x0001_0000);
     }
 
@@ -50,7 +51,7 @@ proptest! {
     /// 子のテンプレートは、足してもよい三つの印の他が測った様式のときだけで、作る様式は WS_VISIBLE を外して DS_3DLOOK を持つ。
     #[test]
     fn a_child_template_is_the_measured_one(style in prop_oneof![any::<u32>(), Just(0x4000_0440_u32), Just(0x5001_0444_u32)]) {
-        let style_bits = TemplateStyle(style);
+        let style_bits = TemplateStyle(Styles { style, ex_style: 0 });
         prop_assert_eq!(child_template(style_bits), style & !0x1001_0004 == 0x4000_0440);
         let made = child_style(style_bits);
         prop_assert_eq!(made & 0x1000_0004, 4);

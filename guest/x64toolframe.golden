@@ -127,4 +127,36 @@ dialog static first made=0x00000001 style=0x86cd0244 exstyle=0x00010180
  window left=0x0000006c top=0x00000083 right=0x00000193 bottom=0x00000151
  client left=0x00000000 top=0x00000000 right=0x00000117 bottom=0x000000a7
  active dialog=0x00000001 active owner=0x00000000 focus dialog=0x00000000 focus button=0x00000000 focus static=0x00000001 focus none=0x00000000
+dialog static only
+  msg=0x00000030
+  msg=0x00000110
+  init wparam none=0x00000000 button=0x00000000
+  msg=0x00000046 flags=0x00000003
+  msg=0x00000046 flags=0x00000013
+  msg=0x0000001c
+  msg=0x0000001c
+  msg=0x00000086
+  msg=0x00000006
+  msg=0x00000400
+  msg=0x00000127
+dialog static only made=0x00000001 style=0x86cd0244 exstyle=0x00010180
+ window left=0x0000006c top=0x00000083 right=0x00000193 bottom=0x00000151
+ client left=0x00000000 top=0x00000000 right=0x00000117 bottom=0x000000a7
+ active dialog=0x00000001 active owner=0x00000000 focus dialog=0x00000000 focus button=0x00000000 focus static=0x00000001 focus none=0x00000000
+dialog push button
+  msg=0x00000030
+  msg=0x00000110
+  init wparam none=0x00000000 button=0x00000000
+  msg=0x00000046 flags=0x00000003
+  msg=0x00000046 flags=0x00000013
+  msg=0x0000001c
+  msg=0x0000001c
+  msg=0x00000086
+  msg=0x00000006
+  msg=0x00000400
+  msg=0x00000127
+dialog push button made=0x00000001 style=0x86cd0244 exstyle=0x00010180
+ window left=0x0000006c top=0x00000083 right=0x00000193 bottom=0x00000151
+ client left=0x00000000 top=0x00000000 right=0x00000117 bottom=0x000000a7
+ active dialog=0x00000001 active owner=0x00000000 focus dialog=0x00000000 focus button=0x00000000 focus static=0x00000001 focus none=0x00000000
 toolframe: end

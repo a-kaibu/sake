@@ -102,7 +102,7 @@ pub fn showing(windows: &Windows, behind: bool, hwnd: Hwnd) -> Vec<Act> {
     acts
 }
 
-/// 見せる前にダイアログ `hwnd` へ DM_GETDEFID を送る段。既定の番号を決めていないダイアログには送らない
+/// 見せる前にダイアログ `hwnd` へ DM_GETDEFID を送る段。既定の番号を決めていないモーダルのダイアログには送らない
 /// (Windows 実機 guest/dlgnodef.golden)。
 fn asking(modal: Option<&Modal>, hwnd: Hwnd) -> Option<Act> {
     modal.is_some_and(|modal| modal.def_chosen).then(|| send(hwnd, DM_GETDEFID, 0, 0))
@@ -130,7 +130,8 @@ const fn activation_error(code_page: CodePage) -> WinError {
 pub fn focused(stage: &dyn Stage, hwnd: Hwnd, visible: bool, code_page: CodePage) -> Result<Vec<Act>, User32Case> {
     let first = initial_focus(stage.windows(), hwnd).ok_or(User32Case::DialogWithoutTabStop)?;
     let mut acts = vec![Act::Focus(first)];
-    acts.extend(asking(stage.modal(hwnd), hwnd));
+    // 隠れたモードレスのダイアログの活性化は、既定の番号が無くても DM_GETDEFID を送る (Windows 実機 guest/toolframe.golden)。
+    acts.push(send(hwnd, DM_GETDEFID, 0, 0));
     acts.push(send(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0));
     if visible {
         acts.extend(showing(stage.windows(), stage.behind(), hwnd));
