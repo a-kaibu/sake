@@ -54,6 +54,10 @@ impl Table {
         let (object, gone) = (terminal.object, terminal.pseudo.close(end));
         if end == End::Master {
             self.unplugged.extend(terminal.name.take());
+            // (切れた端末は、セッションの長に SIGHUP と SIGCONT を送り、誰のものでもなくなる)
+            if let Some(controlling) = terminal.pseudo.set_controlling(None) {
+                self.raised.extend([Raise::Hangup, Raise::Continue].map(|signal| Raised { aim: Aim::Process(controlling.session), signal }));
+            }
         }
         if gone {
             self.terminals.remove(&number);
@@ -77,8 +81,8 @@ impl<S: Store> Files<S> {
     /// `/dev/ptmx` と、従属側の名前を置く `/dev/pts` を置く。`/dev/pts/ptmx` は誰も開けない (devpts の初めの設定)。
     pub(crate) fn show_terminals(&mut self, system: Identity) -> Answer<()> {
         self.tree.plant(&self.rules, b"/dev/pts", NewBody::Directory, system, system, DIRECTORY_RIGHTS)?;
-        for (path, mode) in [(&b"/dev/ptmx"[..], EVERYONE), (b"/dev/pts/ptmx", NO_ONE)] {
-            self.tree.plant(&self.rules, path, NewBody::Device(Device::Ptmx), system, system, mode)?;
+        for (path, device, mode) in [(&b"/dev/ptmx"[..], Device::Ptmx, EVERYONE), (b"/dev/pts/ptmx", Device::Ptmx, NO_ONE), (b"/dev/tty", Device::Tty, EVERYONE)] {
+            self.tree.plant(&self.rules, path, NewBody::Device(device), system, system, mode)?;
         }
         Ok(())
     }
@@ -139,14 +143,22 @@ impl<S: Store> Files<S> {
         let Some((number, end)) = self.terminal_of(fd)? else { return Ok(None) };
         let terminal = self.table.terminal_mut(number)?;
         let before = (terminal.pseudo.ready(End::Master), terminal.pseudo.ready(End::Slave));
+        let window = terminal.pseudo.window();
         let done = act(end, &mut terminal.pseudo);
+        let resized = window != terminal.pseudo.window();
         let (object, after) = (terminal.object, (terminal.pseudo.ready(End::Master), terminal.pseudo.ready(End::Slave)));
         if before != after {
             self.table.wake(object, Side::Both, u32::MAX);
+        }
+        if resized {
+            self.raise_foreground(number, Raise::Window);
         }
         Ok(Some(done))
     }
 }
 
+mod job;
 #[cfg(test)]
 mod tests;
+
+pub use job::{Aim, Claim, Claimant, Ending, Raise, Raised};

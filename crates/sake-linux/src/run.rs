@@ -51,6 +51,7 @@ mod reap;
 mod scheduling;
 mod pick;
 mod described;
+mod raised;
 pub(crate) mod ringing;
 mod table;
 mod dying;

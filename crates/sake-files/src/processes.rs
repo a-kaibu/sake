@@ -23,6 +23,8 @@ pub(crate) struct Own {
     pub(crate) identity: Identity,
     /// 作るものから外す権限 (umask)。
     pub(crate) mask: u16,
+    /// 持っている制御端末の番号と、持ったときのセッション。
+    pub(crate) terminal: Option<(u32, u32)>,
 }
 
 /// 居ないプロセスを指している。

@@ -133,7 +133,7 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 番号 1 のプロセスを指す呼び出しは扱わない使い方
     /// - 後: [`groups`] の判断の通り @test(groups_behave_like_linux)
-    pub(super) fn jobs(&mut self, task: &mut Task<M::Cpu>, wanted: JobCall) -> Result<u64, Case> {
+    pub(super) fn jobs<S: Store>(&mut self, task: &mut Task<M::Cpu>, disk: &mut Disk<S>, wanted: JobCall) -> Result<u64, Case> {
         let members = self.members(task);
         let caller = task.process.number();
         let found = |process: u32| {
@@ -165,10 +165,22 @@ impl<M: Machine> Processes<M> {
             JobCall::Lead => match groups::lead(&members, caller) {
                 Ok(session) => {
                     task.process.lead(session);
+                    disk.files.leave_terminal();
                     session.into()
                 }
                 Err(errno) => failure(errno),
             },
+            JobCall::Foreground { number, group } => {
+                let session = task.process.member().session;
+                match members.iter().find(|member| member.group == group) {
+                    None => failure(Errno::NoProcess),
+                    Some(member) if member.session != session => failure(Errno::NotPermitted),
+                    Some(_) => {
+                        disk.files.set_foreground(number, group);
+                        0
+                    }
+                }
+            }
         })
     }
 
