@@ -31,7 +31,7 @@ impl Windows {
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
         let input = win.standard_input(program.stdin);
-        win.load(env, image, format!("C:\\{}", program.name.get()), &command, input)?;
+        win.load(env, image, format!("C:\\{}", program.name.get()), &command, crate::win::launch::Streams::Fresh(input))?;
         Ok(win)
     }
 

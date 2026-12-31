@@ -1,17 +1,14 @@
-//! 頼まれて起こした子のことを、ShellExecuteExA の SHELLEXECUTEINFOA に答える (guest/runas.golden)。
+//! 頼まれて起こした子のことを、ShellExecuteEx の SHELLEXECUTEINFO に答える (guest/runas.golden・guest/x64runas.golden)。
 
 use kome::ProcessId;
 
 use crate::end::End;
-use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::cases::Kernel32Case;
 use crate::win::env::Env;
+use crate::win::word::Word;
+use sake_winapi::portable::ShellExecuteAt;
 
-/// hInstApp の欄の位置。
-const INSTANCE_AT: u32 = 32;
-/// hProcess の欄の位置。
-const PROCESS_AT: u32 = 56;
 /// 起こせたときの hInstApp (guest/runas.golden の plain.instance)。
 pub const STARTED_INSTANCE: u32 = 0x2A;
 /// 無いファイルの hInstApp (SE_ERR_FNF、guest/runas.golden の missing.instance)。
@@ -38,15 +35,25 @@ pub const fn answer_fields(answer: Answer) -> (u32, u32) {
     }
 }
 
-/// SHELLEXECUTEINFOA `info` に答え `answer` の hInstApp と hProcess を書く。
+/// SHELLEXECUTEINFO `info` に答え `answer` の hInstApp と hProcess を書く。どちらも番地の幅の欄。
 ///
 /// # 契約
 /// - 拒む: 書けなければ (呼び出しのときは読めた) `ShellExecuteExA` の `Unsupported`。kome の失敗は `End`
-/// - 後: [`answer_fields`] の二つを hInstApp (32) と hProcess (56) へ書く (guest/runas.golden の *.instance・*.process) @test(sake::guests runas::the_default_host_matches_windows)
-#[flux_rs::spec(fn(ProcessId, &mut Env, Va, Answer) -> Result<(), End>)]
-pub fn write_answer(process: ProcessId, env: &mut Env<'_>, info: Va, answer: Answer) -> Result<(), End> {
+/// - 後: [`answer_fields`] の二つを hInstApp (32、x64 は 56) と hProcess (56、x64 は 104) へ書く (guest/runas.golden の *.instance・*.process) @test(sake::guests runas::the_default_host_matches_windows)
+#[flux_rs::spec(fn(ProcessId, &mut Env, ShellExecuteAt, Answer) -> Result<(), End>)]
+pub fn write_answer(process: ProcessId, env: &mut Env<'_>, info: ShellExecuteAt, answer: Answer) -> Result<(), End> {
     const API: &str = "ShellExecuteExA";
     let (instance, handle) = answer_fields(answer);
-    abi::write_bytes(process, env, info.wrapping_add(INSTANCE_AT), &instance.to_le_bytes()).or_unsupported(API, Kernel32Case::UnwritableExecuteInfo)?;
-    abi::write_bytes(process, env, info.wrapping_add(PROCESS_AT), &handle.to_le_bytes()).or_unsupported(API, Kernel32Case::UnwritableExecuteInfo)
+    let (instance_at, process_at) = match info.width() {
+        Word::Narrow => (info.at().wrapping_add(32), info.at().wrapping_add(56)),
+        Word::Wide => (info.at().wrapping_add(56), info.at().wrapping_add(104)),
+    };
+    for (at, value) in [(instance_at, instance), (process_at, handle)] {
+        let bytes = match info.width() {
+            Word::Narrow => value.to_le_bytes().to_vec(),
+            Word::Wide => u64::from(value).to_le_bytes().to_vec(),
+        };
+        abi::write_bytes(process, env, at, &bytes).or_unsupported(API, Kernel32Case::UnwritableExecuteInfo)?;
+    }
+    Ok(())
 }

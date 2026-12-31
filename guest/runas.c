@@ -177,7 +177,7 @@ static void execute(const char *name, const char *verb, const char *file, const 
     put(name);
     field("returned", (DWORD)got);
     field("error", error);
-    field("instance", (DWORD)info.instance);
+    field("instance", (DWORD)(__SIZE_TYPE__)info.instance);
     field("process.nonzero", info.process != NULL && info.process != (HANDLE)FILL);
     field("process.null", info.process == NULL);
     put("\r\n");
@@ -197,7 +197,7 @@ static void copy_report(void) {
     char buffer[512];
     DWORD got = 0;
     HANDLE file = CreateFileA(report, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
-    if (file == (HANDLE)0xFFFFFFFFu) {
+    if (file == (HANDLE)(__PTRDIFF_TYPE__)-1) {
         put("report missing\r\n");
         return;
     }

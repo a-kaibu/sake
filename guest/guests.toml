@@ -8306,6 +8306,22 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64shellrun"
+about = "ShellExecute の x64 のゲスト (`guest/shellrun.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64runas"
+about = "ShellExecute の x64 のゲスト (`guest/runas.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64fdireserve"
 about = "cabinet の FDI の x64 のゲスト (`guest/fdireserve.c`)。"
 golden = true
