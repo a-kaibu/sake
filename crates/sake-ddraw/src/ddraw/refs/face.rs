@@ -1,6 +1,5 @@
 //! オブジェクトを作り、呼ばれた顔から本体とインターフェイスの版を引く。
 
-use crate::ddraw::faces::Interfaced as _;
 use super::*;
 
 /// 新しい COM の区画を作る。
@@ -41,54 +40,4 @@ pub(in crate::ddraw) fn draw_version(ddraw: &Ddraw, api: &'static str, this: u32
         Kind::DrawFace { core: _, version } => Ok(*version),
         Kind::Surface(_) | Kind::SurfaceFace { .. } | Kind::Texture { .. } | Kind::Gamma { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) | Kind::DeviceFace { .. } | Kind::Viewport(_) | Kind::Material(_) | Kind::Light(_) | Kind::MaterialFace { .. } | Kind::ExecuteBuffer(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
     }
-}
-
-/// 面 `this` の `version` のインターフェイス。まだ無ければ、参照 0 で作る。
-///
-/// # 契約
-/// - 拒む: 面のインターフェイスでなければ `End`。区画が尽きれば `Limit`
-/// - 後: 同じ面の `version` の番地。同じ版にはいつも同じ番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, SurfaceVersion) -> Result<u32, End>)]
-pub(in crate::ddraw) fn surface_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, version: SurfaceVersion) -> Result<u32, End> {
-    let core = core_of(ctx.dll(), this);
-    if let Some(known) = crate::ddraw::api::surface(ctx.dll(), api, core)?.faces.find(core, version) {
-        return Ok(known);
-    }
-    let face = new_object(ctx, version.interface(), Kind::SurfaceFace { core, version })?;
-    set_refs(ctx.dll_mut(), face, 0);
-    crate::ddraw::faces::kept(surface_mut(ctx.dll_mut(), api, core)?.faces.add(version, face))?;
-    Ok(face)
-}
-
-/// 面 `this` の `version` のテクスチャのインターフェイス。まだ無ければ作る。参照は増やさない。
-///
-/// # 契約
-/// - 拒む: 面のインターフェイスでなければ `End`。区画が尽きれば `Limit`
-/// - 後: 同じ面の `version` の番地。同じ版にはいつも同じ番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, TextureVersion) -> Result<u32, End>)]
-pub(in crate::ddraw) fn texture_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, version: TextureVersion) -> Result<u32, End> {
-    let core = core_of(ctx.dll(), this);
-    if let Some(known) = crate::ddraw::api::surface(ctx.dll(), api, core)?.textures.find(version) {
-        return Ok(known);
-    }
-    let made = new_object(ctx, version.interface(), Kind::Texture { core })?;
-    crate::ddraw::faces::kept(surface_mut(ctx.dll_mut(), api, core)?.textures.add(version, made))?;
-    Ok(made)
-}
-
-/// 面 `this` の IDirectDrawGammaControl。まだ無ければ、参照 0 で作る。
-///
-/// # 契約
-/// - 拒む: 面のインターフェイスでなければ `End`。区画が尽きれば `Limit`
-/// - 後: 同じ面にはいつも同じ番地 @test(sake::guests ddgamma::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
-pub(in crate::ddraw) fn gamma_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
-    let core = core_of(ctx.dll(), this);
-    if let Some(known) = crate::ddraw::api::surface(ctx.dll(), api, core)?.gamma.face {
-        return Ok(known);
-    }
-    let made = new_object(ctx, &crate::ddraw::vtables::IDIRECTDRAWGAMMACONTROL, Kind::Gamma { core })?;
-    set_refs(ctx.dll_mut(), made, 0);
-    surface_mut(ctx.dll_mut(), api, core)?.gamma.face = Some(made);
-    Ok(made)
 }

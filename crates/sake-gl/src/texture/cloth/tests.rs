@@ -14,6 +14,7 @@ use crate::light::Scales;
 use crate::raster::Raster;
 use crate::texture::blend::{Blend, Env};
 use crate::texture::cloth::{Coords, Quick, Worn};
+use crate::texture::cloth::Spot;
 use crate::texture::level::{Base, Internal, Looks};
 use crate::texture::object::{Object, Params, Shrink, Wrap};
 use crate::texture::weave::{Weave, between, nearest};
@@ -135,13 +136,13 @@ fn cloths_dress_their_fragments() {
     assert!(loom.context.cloth(&loom.shared).is_none());
     loom.context.groups.enables.switch(Cap::Texture2d, true);
     let cloth = loom.context.cloth(&loom.shared).unwrap();
-    let worn = |coords: [f32; 4], left: Option<f32>| cloth.dressed([0.0; 4], &Worn { coords: Coords::still(coords), left }, Figure::Area);
+    let worn = |coords: [f32; 4], left: Option<f32>| cloth.dressed([0.0; 4], &Worn { coords: Coords::still(coords), left }, Figure::Area, Spot { x: 0, y: 0, height: 1 });
     assert_eq!(worn([0.75, 0.0, 9.0, 1.0], None), [0.0, 0.0, 255.0, 255.0]);
     assert_eq!(worn([1.5, 0.0, 0.0, 2.0], None), [0.0, 0.0, 255.0, 255.0]);
     assert_eq!(worn([0.75, 0.0, 0.0, 0.0], None), [255.0, 0.0, 0.0, 255.0]);
     // 丸い点の座標は、割る数で割らない。
     let halved = [0.75, 0.0, 0.0, 2.0];
-    assert_eq!(cloth.dressed([0.0; 4], &Worn { coords: Coords::undivided(halved), left: None }, Figure::Point), [0.0, 0.0, 255.0, 255.0]);
+    assert_eq!(cloth.dressed([0.0; 4], &Worn { coords: Coords::undivided(halved), left: None }, Figure::Point, Spot { x: 0, y: 0, height: 1 }), [0.0, 0.0, 255.0, 255.0]);
     assert_eq!(worn(halved, None), [255.0, 0.0, 0.0, 255.0]);
     // 黒い霧は、アルファを変えない。
     assert_eq!(worn([0.75, 0.0, 0.0, 1.0], Some(0.5)), [0.0, 0.0, 127.5, 255.0]);
@@ -154,7 +155,7 @@ fn replacing_without_alpha_drops_it_unless_blending() {
     loom.context.groups.enables.switch(Cap::Texture2d, true);
     let alpha = |loom: &Loom| {
         let cloth = loom.context.cloth(&loom.shared).unwrap();
-        let [.., alpha] = cloth.dressed([0.0, 0.0, 0.0, 128.0], &Worn { coords: Coords::still([0.25, 0.0, 0.0, 1.0]), left: None }, Figure::Area);
+        let [.., alpha] = cloth.dressed([0.0, 0.0, 0.0, 128.0], &Worn { coords: Coords::still([0.25, 0.0, 0.0, 1.0]), left: None }, Figure::Area, Spot { x: 0, y: 0, height: 1 });
         alpha
     };
     assert_eq!(alpha(&loom), 0.0);
