@@ -252,6 +252,19 @@ static void direct(void) {
     put_value("setcursel", (DWORD)SendMessageW(ex, CB_SETCURSEL_, 1, 0));
     put("\r\n");
     report("selected", ex, owner);
+    /* 7-Zip File Manager はパスの欄に WM_SETTEXT で文字を置く。 */
+    put_value("extext.path", (DWORD)SendMessageW(ex, 0xCu, 0, (LPARAM)PATH));
+    put("\r\n");
+    report("settext.path", ex, owner);
+    put_value("extext.item", (DWORD)SendMessageW(ex, 0xCu, 0, (LPARAM)DEF));
+    put("\r\n");
+    report("settext.item", ex, owner);
+    put_value("extext.api", (DWORD)SetWindowTextW(ex, ABC));
+    put("\r\n");
+    report("settext.api", ex, owner);
+    put_value("extext.null", (DWORD)SendMessageW(ex, 0xCu, 0, 0));
+    put("\r\n");
+    report("settext.null", ex, owner);
     put_value("reset", (DWORD)SendMessageW(ex, CB_RESETCONTENT_, 0, 0));
     put("\r\n");
     report("reset", ex, owner);

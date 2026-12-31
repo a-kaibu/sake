@@ -401,6 +401,10 @@ barinfo=0x00000001
   child msg=0x00000022
 insert=0x00000001
 child.parent.rebar=0x00000001 child.parent.owner=0x00000000
+  parent command wparam=0x000503eb from.child=0x00000001
+command=0x00000000
+  parent notify wparam=0x00000009 from.child=0x00000001
+notify=0x00000055
 foreign
  window left=0x00000000 top=0x00000000 right=0x00000000 bottom=0x0000001a
  client.right=0xfffffffc client.bottom=0x00000016 style=0x56800649 exstyle=0x00000080
