@@ -60,7 +60,7 @@ static BOOL CALLBACK draw(HDC dc, LPARAM data, int count) {
     put("\r\n");
     if (shape == 0) {
         TextOutA(dc, 0, 0, TEXT, 2);
-    } else {
+    } else if (shape == 1) {
         PatBlt(dc, 0, 0, 7, 5, 0x00000042u);
     }
     return answer;
@@ -124,6 +124,13 @@ void entry(void) {
     red = CreateSolidBrush(0x000000FFu);
     answer = TRUE;
 
+    /* 最初の呼び出しで、何も描かない関数の下地と、描く面の大きさを見る。 */
+    shape = 2;
+    one("first-nothing", black, draw, 2, 2, 2, 5, 5);
+    one("then-larger", black, draw, 2, 1, 1, 38, 19);
+    one("then-smaller", black, draw, 2, 2, 2, 12, 10);
+    shape = 0;
+
     one("null-brush", NULL, NULL, 0, 2, 2, 0, 0);
     one("black", black, NULL, 0, 2, 2, 0, 0);
     one("grey", grey, NULL, 0, 2, 2, 0, 0);
@@ -144,5 +151,23 @@ void entry(void) {
     answer = FALSE;
     one("call-false", black, draw, 2, 2, 2, 12, 10);
     one("call-false-1", black, draw, -1, 2, 2, 12, 10);
+    one("call-false-1-red", red, draw, -1, 3, 2, 12, 10);
+    answer = TRUE;
+    one("call-true-1", grey, draw, -1, 2, 2, 12, 10);
+    one("call-pat", grey, draw, 2, 3, 2, 12, 10);
+    shape = 2;
+    one("call-nothing", black, draw, 2, 2, 2, 12, 10);
+    answer = FALSE;
+    one("call-nothing-false-1", black, draw, -1, 2, 2, 12, 10);
+    answer = TRUE;
+    shape = 0;
+    one("after-wide", grey, NULL, 0, 1, 1, 24, 18);
+    one("after-small", grey, NULL, 0, 2, 2, 7, 6);
+    one("after-again", grey, NULL, 0, 2, 2, 0, 0);
+    one("odd-origin", black, NULL, 0, 3, 2, 0, 0);
+    chosen_font = GetStockObject(12);
+    SelectObject(target, chosen_font);
+    one("ansi-var", black, NULL, 0, 2, 2, 0, 0);
+    one("ansi-var-call", black, draw, 2, 2, 2, 0, 0);
     ExitProcess(42);
 }
