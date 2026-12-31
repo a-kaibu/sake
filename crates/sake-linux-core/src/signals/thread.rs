@@ -6,6 +6,20 @@ use crate::signal::{DefaultAction, Signal};
 use super::{KERNEL_ONLY, ON_STACK, DISABLED, AUTO_DISARM, Standing, AltStack, Change, Queue, Waiting, Sent, STOPPING, PENDING_LIMIT, ProcessSignals, Signals};
 
 impl Signals {
+    /// 追われるか、追うのをやめられる。
+    ///
+    /// # 契約
+    /// - 後: 追われている間は、捨てる動作のシグナルも残り、配る前に [`super::Due::Reports`] になる @test(sake-linux-core signals::tests::traced_signals_are_reported)
+    pub const fn trace(&mut self, traced: bool) {
+        self.traced = traced;
+    }
+
+    /// 追われているか。
+    #[must_use]
+    pub const fn traced(&self) -> bool {
+        self.traced
+    }
+
     /// 実行するファイルが入れ替わる。動作は [`ProcessSignals::execute`] が替える。
     ///
     /// # 契約
@@ -101,7 +115,7 @@ impl Signals {
     /// # 契約
     /// - 後: 止めていないシグナルは、捨てる動作なら捨て、既定が終わりなら `Ends` (残らない)。他は [`Signals::post`] @test(handlers_run_like_linux) @test(writing_without_a_reader_matches_linux)
     pub fn send(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause, queue: Queue) -> Sent {
-        if !self.blocks(signal) && process.defaults(signal) && signal.default_action() == DefaultAction::Ends {
+        if (!self.traced || signal == Signal::KILL) && !self.blocks(signal) && process.defaults(signal) && signal.default_action() == DefaultAction::Ends {
             return Sent::Ends;
         }
         self.post(process, signal, cause, queue)
@@ -118,7 +132,7 @@ impl Signals {
         } else if STOPPING & signal.bit() != 0 {
             self.discard(process, Signal::CONTINUE);
         }
-        if !self.blocks(signal) && process.ignores(signal) {
+        if !self.traced && !self.blocks(signal) && process.ignores(signal) {
             return Sent::Passed;
         }
         let same = |waiting: &Waiting| waiting.signal == signal;

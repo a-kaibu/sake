@@ -53,6 +53,7 @@ mod scheduling;
 mod pick;
 mod described;
 mod raised;
+mod traced;
 pub(crate) mod ringing;
 mod table;
 mod dying;
@@ -253,9 +254,6 @@ fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &m
     let thread = memory.space.thread()?;
     let cpu = M::start(start.first, stack.pointer)?;
     Ok(Placed { cpu, process, thread })
-}
-
-impl<M: Machine> Processes<M> {
 }
 
 /// 子が止まったか続いたことの SIGCHLD を、`signals` が望めば残す。
