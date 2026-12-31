@@ -35,3 +35,5 @@ InternetTimeToSystemTimeA@12
 InternetTimeToSystemTimeW@12
 InternetSetStatusCallbackA@8
 InternetSetStatusCallbackW@8
+InternetCanonicalizeUrlA@16
+InternetCanonicalizeUrlW@16

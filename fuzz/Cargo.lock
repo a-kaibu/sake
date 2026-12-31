@@ -1015,12 +1015,14 @@ dependencies = [
  "sake",
  "sake-comdlg32-core",
  "sake-gdi32",
+ "sake-gdi32-core",
  "sake-kernel32",
  "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
  "sake-user32",
+ "sake-user32-core",
  "sake-usp10-core",
  "sake-uxtheme-core",
  "sake-winapi",
@@ -1894,6 +1896,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "harfrust",
+ "read-fonts",
 ]
 
 [[package]]

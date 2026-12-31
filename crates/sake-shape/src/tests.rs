@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Em, Glyph, Positioning, counts, kerned, scaled, substituted};
+use super::{Em, Glyph, Positioning, begins_pair, counts, kern_design, kerned, scaled, substituted};
 
 /// 数の並びのビッグエンディアンのバイト列。
 fn words(words: &[u16]) -> Vec<u8> {
@@ -50,11 +50,11 @@ fn pairs_move_only_the_first_glyph() {
     let em = Em { pixels: 2048, units: 2048 };
     for add in [-200, 96] {
         let table = pairs(add);
-        let tables = Positioning { gpos: &table, gdef: None };
+        let tables = Positioning { gpos: Some(&table), gdef: None, kern: None };
         assert_eq!(kerned(tables, em, &[5, 6, 5, 5, 6]), Some(vec![i32::from(add), 0, 0, i32::from(add), 0]));
         assert_eq!(kerned(tables, em, &[6, 5]), Some(vec![0, 0]));
     }
-    assert_eq!(kerned(Positioning { gpos: &[], gdef: None }, em, &[5, 6]), Some(vec![0, 0]));
+    assert_eq!(kerned(Positioning { gpos: Some(&[]), gdef: None, kern: None }, em, &[5, 6]), Some(vec![0, 0]));
 }
 
 /// 画素の半分は大きい方へ丸める (Windows の正と負の詰め幅)。
@@ -74,7 +74,7 @@ proptest! {
     fn only_listed_pairs_move(glyphs in proptest::collection::vec(4_u16..8, 0..12), add in -500_i16..500, pixels in 1_u32..3000) {
         let table = pairs(add);
         let em = Em { pixels, units: 2048 };
-        let found = kerned(Positioning { gpos: &table, gdef: None }, em, &glyphs);
+        let found = kerned(Positioning { gpos: Some(&table), gdef: None, kern: None }, em, &glyphs);
         let expected: Vec<i32> = (0..glyphs.len()).map(|at| if glyphs.get(at..at.strict_add(2)) == Some(&[5, 6]) { scaled(i32::from(add), em).expect("収まる") } else { 0 }).collect();
         prop_assert_eq!(found, Some(expected));
     }
@@ -147,4 +147,22 @@ fn characters_are_counted_by_cluster() {
     assert_eq!(counts(&[0, 0, 3, 4], 6), Some(vec![3, 0, 1, 2]));
     assert_eq!(counts(&[], 0), Some(Vec::new()));
     assert_eq!((counts(&[2, 1], 3), counts(&[4], 3)), (None, None));
+}
+
+proptest! {
+    /// 組の初めになれるのは、組の調整の範囲に入るグリフ (ここでは 5) だけ。詰め幅の設計の単位の数はその 5 の後が 6 の所にだけ付く。
+    #[test]
+    fn only_the_first_glyph_of_a_pair_begins_one(glyphs in proptest::collection::vec(4_u16..8, 0..12), add in -500_i16..500) {
+        let table = pairs(add);
+        let tables = Positioning { gpos: Some(&table), gdef: None, kern: None };
+        prop_assert_eq!(begins_pair(tables, &glyphs), Some(glyphs.contains(&5)));
+        let expected: Vec<i32> = (0..glyphs.len()).map(|at| if glyphs.get(at..at.strict_add(2)) == Some(&[5, 6]) { i32::from(add) } else { 0 }).collect();
+        prop_assert_eq!(kern_design(tables, &glyphs), Some(expected));
+    }
+}
+
+/// kern の特徴も kern の表も無い書体では、組の初めになれるグリフは無い。
+#[test]
+fn a_font_without_pairs_begins_none() {
+    assert_eq!(begins_pair(Positioning { gpos: None, gdef: None, kern: None }, &[5]), Some(false));
 }

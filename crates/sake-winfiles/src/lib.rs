@@ -13,6 +13,7 @@ pub mod marking;
 pub mod path;
 pub mod opening;
 pub mod pipes;
+pub mod protection;
 pub mod relocating;
 pub mod rework;
 pub mod searching;

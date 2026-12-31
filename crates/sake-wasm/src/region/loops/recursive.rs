@@ -9,13 +9,13 @@ use sake_ssa::lift::{Ending, Outline};
 
 use crate::region::{BLOCKS_MOST, Continuation, Finder, INSTS_MOST, Inner, Selection, joinable};
 
-/// ブロック `parts` のうち、直接の分岐をたどって `entry` への分岐か復帰 (`returns`) へ着けるものの先頭。
-fn reaching<A: Address>(parts: &[Outline<A>], entry: A, returns: &[A]) -> Vec<A> {
+/// ブロック `parts` のうち、分岐 `edges` をたどって `entry` への分岐か復帰 (`returns`) へ着けるものの先頭。
+pub(super) fn reaching<A: Address, E: Fn(&Outline<A>) -> Vec<A>>(parts: &[Outline<A>], entry: A, returns: &[A], edges: E) -> Vec<A> {
     let mut found: Vec<A> = returns.to_vec();
     loop {
         let before = found.len();
         for part in parts {
-            if !found.contains(&part.start) && part.targets().any(|to| to == entry || found.contains(&to)) {
+            if !found.contains(&part.start) && edges(part).into_iter().any(|to| to == entry || found.contains(&to)) {
                 found.push(part.start);
             }
         }
@@ -25,20 +25,25 @@ fn reaching<A: Address>(parts: &[Outline<A>], entry: A, returns: &[A]) -> Vec<A>
     }
 }
 
-/// `parts` を、`entry` と自分への分岐を除く直接の分岐がいつも後への向きになる順に並べる。最初は `entry`。並べられなければ `None`。
+/// `parts` を、`entry` と自分への分岐を除く分岐 `edges` がいつも後への向きになる順に並べる。最初は `entry`。並べられなければ `None`。
 ///
 /// # 契約
 /// - 拒む: `entry` 以外の二つ以上のブロックを回る分岐があれば `None` @test(an_order_puts_every_branch_forward)
 /// - 後: `parts` の先頭を一度ずつ並べ、`entry` と自分への分岐を除く分岐は後の番号へ向かう @test(an_order_puts_every_branch_forward)
-fn forward_order<A: Address>(parts: &[Outline<A>], entry: A) -> Option<Vec<A>> {
+pub(super) fn forward_order<A: Address, E: Fn(&Outline<A>) -> Vec<A>>(parts: &[Outline<A>], entry: A, edges: E) -> Option<Vec<A>> {
     let mut waiting: Vec<&Outline<A>> = parts.iter().collect();
     waiting.sort_unstable_by_key(|part| (part.start != entry, part.start));
     let mut order = Vec::with_capacity(waiting.len());
     while !waiting.is_empty() {
-        let next = waiting.iter().position(|part| part.start == entry || !waiting.iter().any(|other| other.start != part.start && other.targets().any(|to| to == part.start)))?;
+        let next = waiting.iter().position(|part| part.start == entry || !waiting.iter().any(|other| other.start != part.start && edges(other).contains(&part.start)))?;
         order.push(waiting.remove(next).start);
     }
     Some(order)
+}
+
+/// 直接の分岐の行き先。
+pub(super) fn direct<A: Address>(part: &Outline<A>) -> Vec<A> {
+    part.targets().collect()
 }
 
 impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F> {
@@ -63,7 +68,7 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
                 returns.push(part.start);
             }
         }
-        let found = reaching(&parts, self.entry, &returns);
+        let found = reaching(&parts, self.entry, &returns, direct);
         parts.retain(|part| found.contains(&part.start));
         if returns.is_empty() || ![self.entry, target].iter().all(|at| found.contains(at)) {
             return None;
@@ -72,8 +77,8 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
         if parts.len() > BLOCKS_MOST || insts > INSTS_MOST {
             return None;
         }
-        let starts = forward_order(&parts, self.entry)?;
-        Some(Selection { starts, continuation: Some(Continuation { target, returns }) })
+        let starts = forward_order(&parts, self.entry, direct)?;
+        Some(Selection { starts, continuation: Some(Continuation { target, returns }), guards: Vec::new() })
     }
 }
 

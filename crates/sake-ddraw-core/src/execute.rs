@@ -3,6 +3,7 @@
 //! バッファの中の命令の並びを読み、描く順の仕事に直す。画面の座標の頂点 (D3DTLVERTEX) を写す PROCESSVERTICES と、三角形・線・点と、
 //! 描画の状態を扱う。ほかの命令と形は実機の答えを測っていないので、呼び手は [`Refusal`] で実行を止める。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_num::Clamped;
 
 /// D3DTLVERTEX の大きさ。
@@ -68,6 +69,8 @@ const EXIT: u8 = 11;
 const COPY: u32 = 2;
 /// 三角形の三辺を全て描く (D3DTRIFLAG_EDGEENABLETRIANGLE)。
 const ALL_EDGES: u16 = 0x700;
+/// D3DRENDERSTATE_FILLMODE。
+const FILL_MODE: u32 = 8;
 
 /// 読めないか、実機の答えを測っていない実行バッファ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,6 +98,8 @@ pub enum Step {
         offset: u32,
         /// 描く順に並べた D3DTLVERTEX。
         bytes: Vec<u8>,
+        /// 三辺の全てを描く旗でない三角形がある。塗りの画素は旗に依らない (guest/d3d1tri.golden)。
+        partial: bool,
     },
 }
 
@@ -151,7 +156,7 @@ impl Made<'_> {
 }
 
 /// `at` から始まる記録一つを読む。描く命令の頂点は `drawn` に、状態は `steps` に足す。
-fn record(made: &mut Made<'_>, (opcode, stream): (u8, &[u8]), at: usize, (steps, drawn): (&mut Vec<Step>, &mut Vec<u8>)) -> Result<(), Refusal> {
+fn record(made: &mut Made<'_>, (opcode, stream): (u8, &[u8]), at: usize, (steps, drawn, partial): (&mut Vec<Step>, &mut Vec<u8>, &mut bool)) -> Result<(), Refusal> {
     let field = |offset: usize| half(stream, at.saturating_add(offset));
     match opcode {
         POINT => {
@@ -167,9 +172,7 @@ fn record(made: &mut Made<'_>, (opcode, stream): (u8, &[u8]), at: usize, (steps,
             made.put(usize::from(field(2)?), drawn)
         }
         TRIANGLE => {
-            if field(6)? != ALL_EDGES {
-                return Err(Refusal::Form);
-            }
+            *partial |= field(6)? != ALL_EDGES;
             made.put(usize::from(field(0)?), drawn)?;
             made.put(usize::from(field(2)?), drawn)?;
             made.put(usize::from(field(4)?), drawn)
@@ -205,6 +208,8 @@ pub fn run(stream: &[u8], source: &[u8], count: u16) -> Result<Run, Refusal> {
     let mut made = Made { source, slots: vec![None; usize::from(count)], places: Vec::new() };
     let mut steps = Vec::new();
     let mut at = 0usize;
+    // 最初に頂点を作った時の、仕事の数。
+    let mut built = None;
     loop {
         let opcode = byte(stream, at)?;
         let size = byte(stream, at.saturating_add(1))?;
@@ -216,10 +221,14 @@ pub fn run(stream: &[u8], source: &[u8], count: u16) -> Result<Run, Refusal> {
         if size != record_size(opcode)? {
             return Err(Refusal::Form);
         }
+        if opcode == PROCESS_VERTICES {
+            built.get_or_insert(steps.len());
+        }
         let mut drawn = Vec::new();
+        let mut partial = false;
         let first = u32::clamped(at);
         for _ in 0..records {
-            record(&mut made, (opcode, stream), at, (&mut steps, &mut drawn))?;
+            record(&mut made, (opcode, stream), at, (&mut steps, &mut drawn, &mut partial))?;
             at = at.saturating_add(usize::from(size));
         }
         if !drawn.is_empty() {
@@ -228,10 +237,30 @@ pub fn run(stream: &[u8], source: &[u8], count: u16) -> Result<Run, Refusal> {
                 LINE => 2,
                 _ => 4,
             };
-            steps.push(Step::Draw { kind, offset: first, bytes: drawn });
+            steps.push(Step::Draw { kind, offset: first, bytes: drawn, partial });
         }
     }
-    Ok(Run { steps, made: made.places })
+    Ok(Run { steps: deferred(steps, built.absent(Absent::Unset, 0)), made: made.places })
+}
+
+/// 頂点を作る命令より前 (`built` 番目より前) の塗り方は、この実行の描画には効かず、次の実行から効く (guest/d3d1tri.golden の order)。
+/// 後で塗り方を置き直していれば、そちらが残る。
+fn deferred(mut steps: Vec<Step>, built: usize) -> Vec<Step> {
+    let fill = |step: &Step| matches!(step, Step::State(FILL_MODE, _));
+    let replaced = steps.iter().skip(built).any(fill);
+    let mut kept = None;
+    let mut at = 0usize;
+    let mut left = built;
+    while at < left {
+        if steps.get(at).is_some_and(fill) {
+            kept = Some(steps.remove(at));
+            left = left.saturating_sub(1);
+        } else {
+            at = at.saturating_add(1);
+        }
+    }
+    steps.extend(kept.filter(|_| !replaced));
+    steps
 }
 
 pub mod calls;

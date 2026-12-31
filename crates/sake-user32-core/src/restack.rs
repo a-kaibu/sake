@@ -7,8 +7,11 @@
 //! - 既定の IME のウィンドウは、活性にしたウィンドウ (持ち主を HWND_TOP で動かすと持ち主) のすぐ上にいる。それが組にあれば、
 //!   組の一番前のウィンドウから見た後ろの窓は IME のウィンドウ (ゲストの窓ではない) になる。
 
+mod lineage;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use lineage::lineage;
 
 /// 行き先。`W` はウィンドウの名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -15,7 +15,7 @@ use sake_winapi::word::{FALSE, TRUE, Word};
 use super::Processors;
 use crate::memory::regions::At as Offset;
 use crate::processor::legacy::{self, BYTES};
-use crate::processor::{Query, Width, answer, asked};
+use crate::processor::{Query, answer, asked};
 
 /// ERROR_GEN_FAILURE
 const GEN_FAILURE: WinError = WinError::code::<31>();
@@ -63,11 +63,7 @@ pub fn get_logical_processor_information_ex(mut state: Processors<'_>, (relation
         return Ok(Answer::fail(GEN_FAILURE, FALSE));
     };
     let capacity = u32::from_le_bytes(state.guest.read(length)?);
-    let width = match state.word {
-        Word::Narrow => Width::Four,
-        Word::Wide => Width::Eight,
-    };
-    let answer = answer(Query { asked, width, capacity });
+    let answer = answer(Query { asked, width: state.word, capacity });
     if answer.fits
         && let Err(fault) = state.guest.writable(buffer, sake_num::host_len(answer.need)).or_fault()?
     {

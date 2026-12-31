@@ -10,6 +10,9 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod begins;
+pub use begins::begins_pair;
+
 use harfrust::font::{Blob, Font};
 use harfrust::{Buffer, BufferFlags, ClusterLevel, Direction, Feature, ShapeOptions, ShaperFont, Script, Tag};
 
@@ -55,7 +58,7 @@ fn numbering() -> Vec<u8> {
     made
 }
 
-/// cmap と maxp と、`others` の表 (タグの順で cmap より前の大文字のタグ) だけを持つ書体のファイル。
+/// cmap と maxp と、`others` の表だけを持つ書体のファイル。
 ///
 /// # 契約
 /// - 拒む: 全体が 32 ビットの長さに収まらなければ `None`
@@ -67,6 +70,7 @@ fn file_of(others: &[([u8; 4], Option<&[u8]>)]) -> Option<Vec<u8>> {
     let mut tables: Vec<([u8; 4], &[u8])> = others.iter().filter_map(|(tag, table)| Some((*tag, (*table)?))).collect();
     tables.push((*b"cmap", &cmap));
     tables.push((*b"maxp", &MAXP));
+    tables.sort_unstable_by_key(|(tag, _)| *tag);
     let count = u16::try_from(tables.len()).ok()?;
     let mut made = Vec::new();
     // 版 1.0。検索を速める三つの値は読まれないので 0。
@@ -128,9 +132,11 @@ fn filled(glyphs: &[u16]) -> Option<Buffer> {
 #[derive(Clone, Copy, Debug)]
 pub struct Positioning<'a> {
     /// GPOS の表。
-    pub gpos: &'a [u8],
+    pub gpos: Option<&'a [u8]>,
     /// GDEF の表。
     pub gdef: Option<&'a [u8]>,
+    /// 古い形の kern の表。GPOS に kern の特徴の無い書体で使う。
+    pub kern: Option<&'a [u8]>,
 }
 
 /// 書体を描く大きさ。
@@ -162,7 +168,19 @@ fn scaled(design: i32, em: Em) -> Option<i32> {
 /// - 後: kern を掛けた送り幅と掛けない送り幅の差を大きさに合わせた数。グリフと同じ数 @test(pairs_move_only_the_first_glyph) @test(only_listed_pairs_move) @test(sake_shape::uspkern script_place_adds_the_kern_feature)
 #[must_use]
 pub fn kerned(tables: Positioning<'_>, em: Em, glyphs: &[u16]) -> Option<Vec<i32>> {
-    let font = Font::new(Blob::from(file_of(&[(*b"GDEF", tables.gdef), (*b"GPOS", Some(tables.gpos))])?), 0)?;
+    let found = kern_design(tables, glyphs)?;
+    found.into_iter().map(|design| scaled(design, em)).collect()
+}
+
+/// グリフの並び `glyphs` の、詰め幅がグリフごとの送り幅へ足す設計の単位の数。
+///
+/// # 契約
+/// - 拒む: harfrust が組み立てられなければ `None`
+/// - 後: kern を掛けた送り幅と掛けない送り幅の差。グリフと同じ数 @test(only_the_first_glyph_of_a_pair_begins_one) @test(sake::guests dwkern::the_default_host_matches_windows)
+#[must_use]
+pub fn kern_design(tables: Positioning<'_>, glyphs: &[u16]) -> Option<Vec<i32>> {
+    let held = [(*b"GDEF", tables.gdef), (*b"GPOS", tables.gpos), (*b"kern", tables.kern)];
+    let font = Font::new(Blob::from(file_of(&held)?), 0)?;
     let shaper = ShaperFont::new(&font);
     let advances = |features: &[Feature]| {
         let mut buffer = filled(glyphs)?;
@@ -170,7 +188,7 @@ pub fn kerned(tables: Positioning<'_>, em: Em, glyphs: &[u16]) -> Option<Vec<i32
         Some(buffer.glyph_positions().iter().map(|at| at.x_advance).collect::<Vec<i32>>())
     };
     let (with, without) = (advances(&[])?, advances(&[Feature::new(Tag::new(b"kern"), 0, ..)])?);
-    (with.len() == glyphs.len()).then(|| with.iter().zip(&without).map(|(on, off)| scaled(on.saturating_sub(*off), em)).collect())?
+    (with.len() == glyphs.len()).then(|| with.iter().zip(&without).map(|(on, off)| on.saturating_sub(*off)).collect())
 }
 
 /// 一つの文字ずつのグリフの並び `glyphs` を、書体の GSUB の表 `gsub` と GDEF の表 `gdef` で組み替えた並び。
