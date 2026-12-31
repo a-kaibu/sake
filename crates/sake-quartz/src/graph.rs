@@ -14,9 +14,10 @@ use sake::win::ole32::com::{Interface, Slot};
 
 use super::Quartz;
 use super::events::{get_event, set_notify_window};
-use super::music::{pause, render_file, run, stop, wait_for_completion};
+use super::music::{render_file, wait_for_completion};
 use super::view::controls;
 use sake_quartz_core::com;
+use sake_quartz_core::transport;
 use sake_quartz_core::controls as control;
 use sake_quartz_core::graph::{Face, Graph};
 
@@ -81,9 +82,9 @@ pub static IMEDIACONTROL: Interface = Interface {
         Slot::Missing("IMediaControl::GetTypeInfo"),
         Slot::Missing("IMediaControl::GetIDsOfNames"),
         Slot::Missing("IMediaControl::Invoke"),
-        Slot::Api(api!(Quartz, "IMediaControl::Run", run)),
-        Slot::Api(api!(Quartz, "IMediaControl::Pause", pause)),
-        Slot::Api(api!(Quartz, "IMediaControl::Stop", stop)),
+        Slot::Api(api!(Quartz, "IMediaControl::Run", narrow step(controls) transport::Transport<transport::Running>)),
+        Slot::Api(api!(Quartz, "IMediaControl::Pause", narrow step(controls) transport::Transport<transport::Pausing>)),
+        Slot::Api(api!(Quartz, "IMediaControl::Stop", narrow step(controls) transport::Transport<transport::Stopping>)),
         Slot::Api(api!(Quartz, "IMediaControl::GetState", narrow pure(controls) control::get_state)),
         Slot::Missing("IMediaControl::RenderFile"),
         Slot::Missing("IMediaControl::AddSourceFilter"),
