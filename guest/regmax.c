@@ -54,7 +54,7 @@ static void set(HANDLE key, const char *name, DWORD size) {
     RegSetValueExA(key, name, 0, 3, bytes, size);
 }
 
-int main(void) {
+void entry(void) {
     HANDLE key, other, child;
     key = create(ROOT);
     information("empty", key);
@@ -97,5 +97,6 @@ int main(void) {
     information("recreated", key);
     RegCloseKey(key);
     RegDeleteKeyA(HKCU, ROOT);
-    return 0;
+    put("regmax: end\r\n");
+    ExitProcess(42);
 }
