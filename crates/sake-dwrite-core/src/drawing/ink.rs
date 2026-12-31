@@ -218,12 +218,16 @@ impl Ink {
     }
 }
 
+/// 字の並び `run` のまとまり。
+fn cells<'a>(run: &[Mark<'a>]) -> Vec<Cell<'a>> {
+    run.iter().map(|Mark { piece, .. }| Cell { length: piece.cluster.length, width: piece.cluster.width, shift: piece.shift, drawn: &piece.drawn }).collect()
+}
+
 /// 字の並び `run` を描く呼び出し。`text` は区画に置いた文字列、`face` は書体の実体。
 #[flux_rs::spec(fn(&mut Ink, &[Mark], (Place, u32), (bool, bool)) -> Result<(), Halt>)]
 fn glyphs(ink: &mut Ink, run: &[Mark<'_>], (text, face): (Place, u32), (shifted, backward): (bool, bool)) -> Result<(), Halt> {
     let Some(head) = run.first().filter(|head| head.seam.object == 0) else { return Ok(()) };
-    let cells: Vec<Cell<'_>> = run.iter().map(|Mark { piece, .. }| Cell { length: piece.cluster.length, width: piece.cluster.width, shift: piece.shift, drawn: &piece.drawn }).collect();
-    let Glyphed { numbers, advances, offsets, clusters } = glyph_run(&cells, head.seam.bare).ok_or(FULL)?;
+    let Glyphed { numbers, advances, offsets, clusters } = glyph_run(&cells(run), head.seam.bare).ok_or(FULL)?;
     let advances: Vec<Word> = advances.into_iter().map(|advance| Word::Value(advance.to_bits())).collect();
     let offsets: Vec<Word> = offsets.into_iter().flat_map(|offset| [Word::Value(offset.to_bits()), Word::Value(0)]).collect();
     let count = narrow(numbers.len())?;

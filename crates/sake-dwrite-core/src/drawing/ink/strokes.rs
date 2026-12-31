@@ -70,7 +70,7 @@ pub(super) fn is_shifted(layout: &Layout, composed: &Composed) -> bool {
 /// 行の中のオブジェクトと印の呼び出し: 同じオブジェクトの続き (間の字は数えない) ごとに、GetMetrics と、続きの全ての DrawInlineObject。
 fn objects(ink: &mut Ink, marks: &[Mark<'_>]) {
     let held: Vec<&Mark<'_>> = marks.iter().filter(|mark| mark.piece.object != 0).collect();
-    for run in held.chunk_by(|before, after| before.piece.object == after.piece.object) {
+    for run in parted_runs(&held, |before, after| before.piece.object == after.piece.object) {
         let Some(head) = run.first() else { continue };
         let object = head.piece.object;
         ink.paints.push(Paint { stroke: Stroke::Measure(object), at: head.at, effect: head.style.effect });
@@ -82,7 +82,7 @@ fn objects(ink: &mut Ink, marks: &[Mark<'_>]) {
 }
 
 /// `items` を、隣り合う二つが `same` で真の続きごとに分けたもの。
-fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<&[T]> {
+pub(super) fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<&[T]> {
     items.chunk_by(|before, after| same(before, after)).collect()
 }
 

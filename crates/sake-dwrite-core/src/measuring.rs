@@ -188,7 +188,11 @@ fn overhanging(measurer: &Measurer<'_>, this: u32, asked: Asked) -> Result<Optio
     if conflicts(layout) || layout.measured.as_ref().is_some_and(|measured| measured.overhang.is_some()) {
         return Ok(None);
     }
-    let cut = if signed(layout) { composed(&measurer.setting(), layout)?.map_or(0, |composed| composed.lines.iter().filter(|line| line.sign.is_some()).count()) } else { 0 };
+    let composed = if signed(layout) { Some(composed(&measurer.setting(), layout)?) } else { None };
+    let cut = match composed {
+        Some(Ok(composed)) => composed.lines.iter().filter(|line| line.sign.is_some()).count(),
+        Some(Err(_)) | None => 0,
+    };
     let inline = !inline_objects(layout).is_empty();
     // 行の中のオブジェクトと切り詰めの印の両方があるときの呼び出しの順は測っていない。
     if cut > 0 && inline {

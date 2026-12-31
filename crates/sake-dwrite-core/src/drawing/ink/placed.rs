@@ -3,11 +3,11 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::step::Halt;
 
-use super::strokes::is_shifted;
-use super::{FULL, Mark, marks};
+use super::strokes::{is_shifted, parted_runs};
+use super::{FULL, cells, marks};
 use crate::compose::Composed;
 use crate::fonts::Look;
-use crate::ink::{Cell, glyph_run, leftmost, slid};
+use crate::ink::{glyph_run, leftmost, slid};
 use crate::layout::state::Layout;
 
 /// 置いた字一つ。
@@ -41,10 +41,9 @@ pub(crate) fn placements(layout: &Layout, composed: &Composed) -> Result<(Vec<Pl
     let shifted = is_shifted(layout, composed);
     let marks = marks(layout, composed, [0.0; 2], shifted)?;
     let mut glyphs = Vec::new();
-    for run in marks.chunk_by(|before, after| before.seam == after.seam) {
+    for run in parted_runs(&marks, |before, after| before.seam == after.seam) {
         let Some(head) = run.first().filter(|head| head.seam.object == 0) else { continue };
-        let cells: Vec<Cell<'_>> = run.iter().map(|Mark { piece, .. }| Cell { length: piece.cluster.length, width: piece.cluster.width, shift: piece.shift, drawn: &piece.drawn }).collect();
-        let found = glyph_run(&cells, head.seam.bare).ok_or(FULL)?;
+        let found = glyph_run(&cells(run), head.seam.bare).ok_or(FULL)?;
         let [mut pen, y] = head.at;
         for ((glyph, advance), offset) in found.numbers.into_iter().zip(found.advances).zip(found.offsets) {
             // 右から並ぶ字の原点は送りの分だけ左で、ずれは左向き。
