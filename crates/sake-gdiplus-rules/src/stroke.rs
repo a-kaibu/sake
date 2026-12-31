@@ -160,5 +160,8 @@ pub fn turned(corners: [Point; 4], (width, height): (Real, Real), smoothing: u32
     near.then(|| Reach::Touches(Some(Cover::Shape(Shape::of(&corners.map(spot), smoothing)))))
 }
 
+mod under;
+pub use under::{least_stretch, under};
+
 #[cfg(test)]
 mod tests;

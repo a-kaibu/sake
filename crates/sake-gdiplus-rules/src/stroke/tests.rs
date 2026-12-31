@@ -4,7 +4,8 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{Nib, reached, stroke};
+use super::{Nib, least_stretch, reached, stroke, under};
+use crate::matrix::Matrix;
 use crate::Point;
 use crate::paint::area::Reach;
 use crate::paint::cover::Cover;
@@ -41,5 +42,22 @@ proptest! {
         for (x, y) in [from, to] {
             prop_assert!(block.left < x && x < block.right && block.top < y && y < block.bottom, "{block:?}");
         }
+    }
+
+    #[test]
+    fn the_least_stretch_of_a_scale_is_the_smaller_one(across in 1i32..100, down in 1i32..100) {
+        let [a, d] = [across, down].map(Real::from_int);
+        let by = Matrix::of([a, Real::ZERO, Real::ZERO, d, Real::ZERO, Real::ZERO]);
+        prop_assert_eq!(least_stretch(&by), a.smaller(d));
+    }
+
+    #[test]
+    fn a_thin_line_under_an_even_scale_is_the_line_of_the_moved_ends(from in (0i32..30, 0i32..30), to in (0i32..30, 0i32..30), smoothing in 0u32..6) {
+        let ends = [point(from), point(to)];
+        let same = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
+        let size = Size { width: 64, height: 64 };
+        let (place, block) = under(ends, HAIR, &same, (Real::ONE, smoothing), size);
+        prop_assert_eq!(place, stroke(ends, HAIR, (Real::ONE, smoothing), size));
+        prop_assert_eq!(block, reached(ends, HAIR, Real::ONE));
     }
 }
