@@ -2,6 +2,7 @@
 //!
 //! 規則は Windows 実機 (guest/graphmidi.golden・graphevent.golden・comgraph.golden、docs/measured/quartz.md)。
 
+use kome::Instant;
 use sake_host::SoundStream;
 use sake_ole32_core::shared::SharedObjects;
 use sake_ordered::BTreeMap;
@@ -13,12 +14,13 @@ use crate::cases::QuartzCase;
 use crate::graph::{E_FAIL, E_INVALIDARG, Face, Graph};
 use crate::notices::Notices;
 use crate::playback::FilterState;
+use crate::songs::Songs;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// S_OK。
-const S_OK: u32 = 0;
+pub(crate) const S_OK: u32 = 0;
 /// E_POINTER。
 const E_POINTER: u32 = 0x8000_4003;
 /// AM_MEDIAEVENT_NONOTIFY。
@@ -28,14 +30,18 @@ pub const NO_NOTIFY: u32 = 1;
 pub struct View<'a> {
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 仮想の時計の今。
+    pub now: Instant,
     /// フィルタグラフ。
     pub graphs: &'a mut SharedObjects<Face, Graph>,
+    /// 読み込んだ音楽。
+    pub songs: &'a mut Songs,
     /// 出来事の列 (音楽の流れごと)。
-    pub notices: &'a BTreeMap<SoundStream, Notices>,
+    pub notices: &'a mut BTreeMap<SoundStream, Notices>,
 }
 
 /// フィルタグラフでないポインタ。
-fn not_graph() -> Halt {
+pub(crate) fn not_graph() -> Halt {
     Halt::Refused(QuartzCase::NotGraph.into())
 }
 

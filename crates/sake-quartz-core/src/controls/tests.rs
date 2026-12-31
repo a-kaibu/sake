@@ -12,6 +12,7 @@ use crate::cases::QuartzCase;
 use crate::graph::{Face, Graph};
 use crate::notices::Notices;
 use crate::playback::Playback;
+use crate::songs::Songs;
 
 /// グラフのポインタ。
 const THIS: ComObject = ComObject(0x100);
@@ -19,10 +20,11 @@ const THIS: ComObject = ComObject(0x100);
 const OUT: u32 = 0x2000;
 
 /// 一つのグラフと、そのメモリ。
-struct World {
-    memory: BTreeMap<u32, u8>,
-    graphs: SharedObjects<Face, Graph>,
-    notices: BTreeMap<SoundStream, Notices>,
+pub(crate) struct World {
+    pub(crate) memory: BTreeMap<u32, u8>,
+    pub(crate) graphs: SharedObjects<Face, Graph>,
+    pub(crate) songs: Songs,
+    pub(crate) notices: BTreeMap<SoundStream, Notices>,
 }
 
 impl World {
@@ -31,14 +33,14 @@ impl World {
         let song = song.then(|| (SoundStream(1), Playback::new(Duration::from_nanos(100))));
         graphs.insert(Face::Audio, THIS.0, Graph { song, ..Graph::default() });
         let memory = (0..4).map(|at| (OUT.wrapping_add(at), 0xCC)).collect();
-        World { memory, graphs, notices: BTreeMap::new() }
+        World { memory, graphs, songs: Songs::default(), notices: BTreeMap::new() }
     }
 
-    fn view(&mut self) -> View<'_> {
-        View { guest: Guest::sole(&mut self.memory), graphs: &mut self.graphs, notices: &self.notices }
+    pub(crate) fn view(&mut self) -> View<'_> {
+        View { guest: Guest::sole(&mut self.memory), now: Instant::from_nanos(0), graphs: &mut self.graphs, songs: &mut self.songs, notices: &mut self.notices }
     }
 
-    fn word(&self) -> u32 {
+    pub(crate) fn word(&self) -> u32 {
         u32::from_le_bytes(core::array::from_fn(|at| *self.memory.get(&OUT.wrapping_add(u32::try_from(at).unwrap())).unwrap()))
     }
 }
