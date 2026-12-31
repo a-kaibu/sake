@@ -63,11 +63,13 @@ pub(super) struct Tables {
 
 /// `assembly` にメソッドの呼び口を置いて、表を返す。
 pub(super) fn tables(assembly: &mut Assembly) -> Tables {
+    // `-[NSColor set]`
+    let set = assembly.drawing();
     let mut ask = |method: DecorMethod| assembly.ask(Method::Decor(method));
     Tables {
         view: methods([(b"setWantsLayer:", ask(DecorMethod::SetWantsLayer)), (b"wantsLayer", ask(DecorMethod::WantsLayer)), (b"layer", ask(DecorMethod::Layer))]),
         tabbed: methods([(b"tabPosition", ask(DecorMethod::TabPosition)), (b"setTabPosition:", ask(DecorMethod::SetTabPosition)), (b"tabViewType", ask(DecorMethod::TabType))]),
-        color: methods([(b"CGColor", ask(DecorMethod::CgColor))]),
+        color: methods([(b"CGColor", ask(DecorMethod::CgColor)), (b"set", set)]),
         color_class: methods([
             (b"redColor", ask(DecorMethod::Color(Named::Red))),
             (b"greenColor", ask(DecorMethod::Color(Named::Green))),
