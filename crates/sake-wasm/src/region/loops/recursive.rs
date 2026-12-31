@@ -57,7 +57,12 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
             return None;
         }
         parts.push(next);
-        let returns: Vec<A> = parts.iter().filter(|part| part.ending == Ending::Return).map(|part| part.start).collect();
+        let mut returns: Vec<A> = Vec::new();
+        for part in &parts {
+            if matches!(part.ending, Ending::Return) {
+                returns.push(part.start);
+            }
+        }
         let found = reaching(&parts, self.entry, &returns);
         parts.retain(|part| found.contains(&part.start));
         if returns.is_empty() || ![self.entry, target].iter().all(|at| found.contains(at)) {
