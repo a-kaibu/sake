@@ -196,3 +196,37 @@ impl Parser {
         self.record_named(word).is_some() && self.instance(word).is_none() && matches!(self.peek(), Some(Token::Mark(mark)) if mark == b"(")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::expression::{spelled, unspelled};
+    use crate::{Refused, Stage, read};
+
+    #[test]
+    fn member_names_come_back_from_their_spelling() {
+        for name in ["plain", "a_u", "one.b_c", "one_b.c", "a._d.u_", "one.two.three"] {
+            let text = spelled("", name.as_bytes());
+            assert!(!text.contains('.'), "{text}");
+            assert_eq!(unspelled(&text), name.as_bytes(), "{text}");
+        }
+        assert_ne!(spelled("", b"one.b_c"), spelled("", b"one_b.c"));
+    }
+
+    #[test]
+    fn unsupported_or_wrong_uses_of_structures_are_refused() {
+        for (body, refused) in [
+            ("S a; S b; bool c = a == b;", Refused::Syntax),
+            ("S a[2];", Refused::Syntax),
+            ("S a; float c = a.y;", Refused::Invalid),
+            ("S a = S(1.0, 2.0);", Refused::Invalid),
+            ("T t; S a = t;", Refused::Invalid),
+            ("const S a = S(1.0); a.x = 2.0;", Refused::Invalid),
+        ] {
+            let source = format!("struct S {{ float x; }};\nstruct T {{ float y; }};\nvoid main() {{ {body} gl_Position = vec4(0.0); }}");
+            assert_eq!(read(Stage::Vertex, source.as_bytes()).err(), Some(refused), "{body}");
+        }
+        for source in ["struct S { float x; };\nvarying S s;\nvoid main() {}", "struct S { float x; };\nattribute S s;\nvoid main() {}"] {
+            assert_eq!(read(Stage::Vertex, source.as_bytes()).err(), Some(Refused::Invalid), "{source}");
+        }
+    }
+}
