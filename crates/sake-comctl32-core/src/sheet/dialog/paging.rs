@@ -65,20 +65,28 @@ pub(super) fn page_at(state: &mut Sheets<'_>, all: &[u32], index: u32) -> Result
     Ok((copy, page_fields(&mut state.guest, copy)?))
 }
 
+/// `index` 番目のページの題名の番地と、それが UTF-16 か。題名は PSP_USETITLE の pszTitle か、ひな形の題名 (UTF-16)。
+///
+/// # 契約
+/// - 拒む: 読めないページ
+/// - 後: 題名の番地 @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetres::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
+pub(super) fn title(state: &mut Sheets<'_>, sheet: Sheet, index: u32) -> Result<(u32, bool), Halt> {
+    let all = handles(&mut state.guest, sheet.list, sheet.pages)?;
+    let (_, [_, flags, _, _, _, title, ..]) = page_at(state, &all, index)?;
+    if flags & PSP_USETITLE != 0 {
+        return Ok((title, sheet.wide));
+    }
+    let [address, _] = found(state, sheet.templates, index)?;
+    Ok((caption(state, address)?, true))
+}
+
 /// `index` 番目のタブの見出しの TCITEM を置く。見出しは PSP_USETITLE の pszTitle か、ひな形の題名 (UTF-16)。
 ///
 /// # 契約
 /// - 拒む: 読めないページ
 /// - 後: TCITEM のブロックを取る @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetres::the_default_host_matches_windows)
 pub(super) fn insert_tab(state: &mut Sheets<'_>, free: Returns, sheet: Sheet, hwnd: u32, index: u32) -> Procedure {
-    let all = handles(&mut state.guest, sheet.list, sheet.pages)?;
-    let (_, [_, flags, _, _, _, title, ..]) = page_at(state, &all, index)?;
-    let (title, wide) = if flags & PSP_USETITLE != 0 {
-        (title, sheet.wide)
-    } else {
-        let [address, _] = found(state, sheet.templates, index)?;
-        (caption(state, address)?, true)
-    };
+    let (title, wide) = title(state, sheet, index)?;
     let item = super::bytes_of(&[TCIF_TEXT, 0, 0, title, 0, 0, 0]);
     allocate(free, item, opening::Stage::Itemized { sheet, hwnd, index, wide })
 }

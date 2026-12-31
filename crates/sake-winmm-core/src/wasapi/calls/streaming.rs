@@ -6,7 +6,9 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::enumeration::{Pending, done, operation, resumed};
+use super::enumeration::done;
+use super::pending::{operation, Pending, resumed};
+use super::control::{begin, halt, serve};
 use super::formats::client;
 use super::render::{give_back, lend};
 use super::{E_POINTER, Endpoints, S_OK, Wanting, put};
@@ -48,6 +50,25 @@ pub enum Then {
     Reset {
         /// クライアント。
         client: u32,
+    },
+    /// クライアント `client` を鳴らし始める。
+    Start {
+        /// クライアント。
+        client: u32,
+    },
+    /// クライアント `client` を止める。
+    Stop {
+        /// クライアント。
+        client: u32,
+    },
+    /// クライアント `client` のサービスを渡す。
+    Service {
+        /// クライアント。
+        client: u32,
+        /// IID の番地。
+        iid: u32,
+        /// 出力先。
+        out: u32,
     },
     /// クライアント `client` の区画を貸す。
     Lend {
@@ -133,6 +154,9 @@ pub(super) fn after(mut state: Endpoints<'_>, then: Then) -> Result<Step<Wanting
             Ok(done(S_OK))
         }
         Then::Reset { client } => Ok(cleared(state, client)),
+        Then::Start { client } => Ok(begin(state, client)),
+        Then::Stop { client } => Ok(halt(state, client)),
+        Then::Service { client, iid, out } => serve(state, client, Va::new(iid), Va::new(out)),
         Then::Lend { client, frames, out } => lend(state, client, frames, Va::new(out)),
         Then::Return { client, frames, flags } => give_back(state, client, frames, flags),
     }

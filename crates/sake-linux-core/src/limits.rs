@@ -18,6 +18,8 @@ pub const MOST_DESCRIPTORS: u64 = 1024 * 1024;
 /// 待っているシグナルの数の上限 (`RLIMIT_SIGPENDING`)。メモリが 4 GiB の機械の既定。
 pub const SIGNALS: u64 = 16_384;
 /// コア・置いている大きさ・ファイルの鍵の資源の番号。
+/// ファイルの大きさの資源の番号 (`RLIMIT_FSIZE`)。
+pub const FILE_SIZE: u32 = 1;
 const CORE: u32 = 4;
 const RESIDENT: u32 = 5;
 const LOCKS: u32 = 10;
@@ -181,8 +183,8 @@ impl Limits {
         if resource == DESCRIPTOR_COUNT && wanted.hard > MOST_DESCRIPTORS || wanted.hard > held.hard && !privileged {
             return Err(Declined::Errno(Errno::NotPermitted));
         }
-        // (記述子の数と、スタックと固定するメモリの大きさは守らせる。置いている大きさとファイルの鍵の数は、Linux も見ない。コアは出さないので 0 だけ)
-        let enforced = matches!(resource, STACK | DESCRIPTOR_COUNT | RESIDENT | LOCKS | LOCKED_MEMORY) || (resource == CORE && wanted.soft == 0);
+        // (ファイルとスタックと固定するメモリの大きさと記述子の数は守らせる。置いている大きさとファイルの鍵の数は、Linux も見ない。コアは出さないので 0 だけ)
+        let enforced = matches!(resource, FILE_SIZE | STACK | DESCRIPTOR_COUNT | RESIDENT | LOCKS | LOCKED_MEMORY) || (resource == CORE && wanted.soft == 0);
         if wanted.soft != held.soft && !enforced {
             return Err(Declined::Unenforced);
         }

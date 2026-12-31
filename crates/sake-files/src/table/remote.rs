@@ -11,7 +11,7 @@ use crate::Answer;
 use crate::shown::SocketKind;
 
 use super::{Opened, READABLE_NOW, Table, Target};
-use super::kinds::{Linked, Socket};
+use super::kinds::{Linked, Socket, TcpOptions};
 use super::status::{Access, Status};
 
 impl Table {
@@ -26,8 +26,8 @@ impl Table {
         }
         let end = self.fresh()?;
         // (受けた側は、待ち受ける側の設定を引き継ぐ)
-        let (reuse, keepalive) = self.internet.get(&server).map(|socket| (socket.reuse, socket.keepalive)).absent(Absent::NotFound, (false, false));
-        self.internet.insert(end, Socket { reuse, keepalive, ..Socket::new(SocketKind::Stream) });
+        let (reuse, keepalive, tcp) = self.internet.get(&server).map(|socket| (socket.reuse, socket.keepalive, socket.tcp)).absent(Absent::NotFound, (false, false, TcpOptions::default()));
+        self.internet.insert(end, Socket { reuse, keepalive, tcp, ..Socket::new(SocketKind::Stream) });
         // (ループバックへの接続の送り元は 127.0.0.1)
         let local = Endpoint { address: [127, 0, 0, 1], port: self.ports.endpoint(client).port };
         self.linked.insert(client, Linked { local, remote: to });

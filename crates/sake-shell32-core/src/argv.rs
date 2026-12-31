@@ -147,6 +147,7 @@ fn pointer(address: u64, word: Word) -> Vec<u8> {
     address.to_le_bytes().into_iter().take(if matches!(word, Word::Narrow) { 4 } else { 8 }).collect()
 }
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 

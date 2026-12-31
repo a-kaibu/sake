@@ -42,8 +42,13 @@ fn value(kind: &str, shown: &str) -> Value {
 }
 
 pub(super) fn recorded() -> Model {
+    read(RECORD)
+}
+
+/// 記録 `record` の中身の nib。
+pub(super) fn read(record: &str) -> Model {
     let (mut classes, mut keys, mut things): (Vec<String>, Vec<String>, Vec<Thing>) = (Vec::new(), Vec::new(), Vec::new());
-    for line in RECORD.lines() {
+    for line in record.lines() {
         if let Some(field) = line.strip_prefix("    ") {
             let mut parts = field.splitn(3, ' ');
             let (Some(name), Some(kind)) = (parts.next(), parts.next()) else { panic!("{line}") };

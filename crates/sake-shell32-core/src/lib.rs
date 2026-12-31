@@ -1,7 +1,7 @@
 //! shell32 の計算。
 //!
-//! この crate は `sake` を引かない。ゲストのメモリもファイルも名指せないので、試験はゲストを動かさずに済む。ゲストの引数を読み、
-//! ディレクトリを作るのは `sake-services` の shell32 である。
+//! この crate は `sake` を引かない。処理の関数はゲストのメモリとファイルを [`shell::Shell`] から借りるので、
+//! 試験はゲストを動かさずに済む。
 
 // Flux の標準ライブラリの篩型 (理由は crates/sake/src/lib.rs)。
 #[cfg(flux)]
@@ -9,7 +9,9 @@ extern crate flux_core;
 
 pub mod argv;
 pub mod browse;
+pub mod cases;
 pub mod change;
+pub mod com;
 pub mod dropfiles;
 pub mod execute;
 pub mod extract;
@@ -20,6 +22,8 @@ pub mod item;
 pub mod itemlist;
 pub mod mkdir;
 pub mod objects;
+pub mod prepare;
+pub mod shell;
 pub mod store;
 pub mod sysicons;
 

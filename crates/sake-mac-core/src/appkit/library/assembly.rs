@@ -8,6 +8,16 @@ pub(super) struct Assembly {
     pub(super) send: Send,
 }
 
+/// [`Assembly::main`] が呼ぶもの。
+pub(super) struct Main {
+    pub(super) application: u64,
+    pub(super) shared: u64,
+    pub(super) first: Method,
+    pub(super) then: Sending,
+    pub(super) run: u64,
+    pub(super) exit: u64,
+}
+
 impl Assembly {
     /// 4 番目の引数 (RCX は syscall が壊す) を R10 に移してから、ホストを呼んで戻る関数。
     pub(super) fn ask_with_fourth(&mut self, method: Method) -> u64 {
@@ -108,6 +118,31 @@ impl Assembly {
         self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x08, 0x41, 0xFF, 0xD3, 0x48, 0x89, 0xC2, 0xEB, 0xEC]);
         // mov rax, rdx ; pop rbx ; ret
         self.code.put(&[0x48, 0x89, 0xD0, 0x5B, 0xC3]);
+        at
+    }
+
+    /// `NSApplicationMain`: `shared` でアプリを作り、`first` で主の nib を読み始めて `then` の送るものを送り、`run` でアプリを
+    /// 走らせる。戻れば `exit` で 0 で終える (macOS の `NSApplicationMain` は戻らない)。
+    pub(super) fn main(&mut self, steps: Main) -> u64 {
+        let at = self.code.begin();
+        // push rbx
+        self.code.put(&[0x53]);
+        // mov rdi, imm64 (`+sharedApplication` はクラス `NSApplication` に送る)
+        self.code.put(&[0x48, 0xBF]);
+        self.code.put(&steps.application.to_le_bytes());
+        self.code.call(steps.shared);
+        // mov rbx, rax
+        self.code.put(&[0x48, 0x89, 0xC3]);
+        self.code.host(Call::App(steps.first));
+        // 次を聞き (7 バイト)、test rax, rax ; jz 抜ける ; call r11 ; mov rdx, rax ; jmp 次を聞く
+        self.code.host(Call::App(Method::Sending(steps.then)));
+        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x08, 0x41, 0xFF, 0xD3, 0x48, 0x89, 0xC2, 0xEB, 0xEC]);
+        // mov rdi, rbx
+        self.code.put(&[0x48, 0x89, 0xDF]);
+        self.code.call(steps.run);
+        // xor edi, edi
+        self.code.put(&[0x31, 0xFF]);
+        self.code.call(steps.exit);
         at
     }
 
