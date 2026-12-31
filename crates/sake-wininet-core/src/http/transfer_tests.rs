@@ -13,7 +13,7 @@ use sake_winapi::args::Number;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Operation, Step};
 
-use super::send::{CloseHandle, NetAsk, ReadFile, SendRequestA, Sending};
+use super::send::{CloseHandle, NetAsk, SendRequestA, Sending};
 use super::transfer::{Destination, Exchanges, Goal, Journey, Line, Pumped};
 use super::{Entry, Handles, Hinternet, Node, Timeouts, Wire};
 
@@ -21,6 +21,7 @@ const SERVER: Endpoint = Endpoint { address: [127, 0, 0, 1], port: 8080 };
 const BUFFER: u32 = 0x1000;
 const COUNT: u32 = 0x2000;
 mod replay;
+mod told;
 /// INTERNET_FLAG_RELOAD。
 const RELOAD: u32 = 0x8000_0000;
 
@@ -126,22 +127,6 @@ impl World {
             self.memory.get(&at).copied().absent(Absent::NotFound, 0)
         }))
     }
-
-    /// 本文を終わりまで読む。
-    fn read_all(&mut self, request: u32) -> Option<Vec<u8>> {
-        let mut body = Vec::new();
-        loop {
-            let args = (Hinternet(request), Va::new(BUFFER), Number(5), Va::new(COUNT));
-            if self.drive::<ReadFile>(args)? != 1 {
-                return None;
-            }
-            let count = self.word(COUNT);
-            if count == 0 {
-                return Some(body);
-            }
-            body.extend((BUFFER..).take(sake_num::host_len(count)).filter_map(|at| self.memory.get(&at).copied()));
-        }
-    }
 }
 
 struct Parts<'w>(&'w mut World);
@@ -157,6 +142,7 @@ impl Parts<'_> {
             vault: &mut world.vault,
             cache: &mut world.cache,
             wall: 0,
+            word: sake_winapi::word::Word::Narrow,
         }
     }
 }

@@ -1,4 +1,4 @@
-//! 見える親の中の見える子を、左上か大きさの片方だけ替える段 (Windows 実機 guest/movetree.golden・childseen.golden・minimize.golden)。
+//! 見える親の中の見える子の左上と大きさを替える段 (Windows 実機 guest/movetree.golden・childseen.golden・minimize.golden・movefocus.golden)。
 //!
 //! WM_WINDOWPOSCHANGING (と、大きさが変われば WM_NCCALCSIZE) の後、親を WM_ERASEBKGND で消して描き直しを求め、
 //! WM_WINDOWPOSCHANGED を送る。WS_CLIPCHILDREN の親の中で広げた子は、親の後に子の枠と中も消す。他の子は広がった所を
@@ -13,16 +13,15 @@ use crate::input::api::WM_NCPAINT;
 use crate::seq::{Check, Effect, Param, Send, Step};
 use crate::{Hwnd, Rect, User};
 
-/// 見える子 `hwnd` を `old` から `new` にするとき、この列で描き直す親。子を切り抜かない子の、左上か大きさの片方だけを
-/// 替える形で、大きさがあり、親に描き直しを待つ領域の無いもの。大きさの無い子は子の枠と中を描く列 (guest/rebarshow.golden)。待つ領域のある親の中の子は、子の枠と中を描き直す列 (guest/formstay.golden)。
+/// 見える子 `hwnd` を `old` から `new` にするとき、この列で描き直す親。子を切り抜かない子で、大きさがあり、描き直しを待つ子を切り抜く親の中でないもの。大きさの無い子は子の枠と中を描く列 (guest/rebarshow.golden)。子を切り抜く親に待つ領域があれば、子の枠と中を描き直す列 (guest/formstay.golden)。切り抜かない親は待つ領域があっても
+/// この列 (guest/movefocus.golden の waiting)。
 ///
 /// # 契約
 /// - 後: 上の形なら親、他は `None` @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
-pub(crate) fn repaints(user: &User, hwnd: Hwnd, old: Rect, new: Rect) -> Option<Hwnd> {
+pub(crate) fn repaints(user: &User, hwnd: Hwnd, old: Rect) -> Option<Hwnd> {
     // 子を切り抜く子 (帯を持つ ReBar) は、子の枠と中を描く列 (guest/rebarshow.golden)。
     let clipped = super::super::clips_children(user, hwnd) && user.window(hwnd.0).is_some_and(|window| !window.children.is_empty());
-    let one = (old.left, old.top) == (new.left, new.top) || old.size() == new.size();
-    user.parent_of(hwnd).filter(|parent| one && !clipped && !area(old).is_empty() && !user.dirty(*parent))
+    user.parent_of(hwnd).filter(|parent| !(clipped || area(old).is_empty() || user.dirty(*parent) && super::super::clips_children(user, *parent)))
 }
 
 /// 大きさを変えずに `old` から動かす子の段。`changed` は WM_WINDOWPOSCHANGED の段。
@@ -35,7 +34,7 @@ pub(crate) fn slid(user: &User, (hwnd, parent): (Hwnd, Hwnd), old: Rect, changed
     let mut steps = vec![Step::Effect(Effect::Slide(hwnd))];
     let shows = !user.iconics.minimized(parent);
     if shows {
-        steps.extend([Step::Effect(Effect::Slid { hwnd, old }), super::super::erase(parent)]);
+        steps.extend([Step::Effect(Effect::Resized { hwnd, old }), super::super::erase(parent)]);
         if exposure::outside(user, parent, old)? {
             let frame = Send { hwnd, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::FramePainted(hwnd) };
             steps.extend([Step::Effect(Effect::Framed(hwnd)), Step::Send(frame), super::super::erase(hwnd)]);
@@ -48,7 +47,7 @@ pub(crate) fn slid(user: &User, (hwnd, parent): (Hwnd, Hwnd), old: Rect, changed
     Ok(steps)
 }
 
-/// 左上を変えずに大きさを `old` から `new` にする子の段。`around` は WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の段。WS_CLIPCHILDREN の
+/// 大きさを `old` から `new` にする子の段 (左上も変えうる)。`around` は WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の段。WS_CLIPCHILDREN の
 /// 親の中で、広げた子か枠 (クライアントの外) のある子は、親の後に枠と中も描き直す。
 ///
 /// # 契約
@@ -86,7 +85,7 @@ pub(crate) fn resized(user: &User, (hwnd, parent): (Hwnd, Hwnd), (old, new): (Re
 /// - 後: WS_CLIPCHILDREN の親の中で、子が広がるか、子にクライアントの外があれば真
 pub(crate) fn repaints_child(user: &User, hwnd: Hwnd, parent: Hwnd, (old, new): (Rect, Rect)) -> Result<bool, End> {
     let window = user.window(hwnd.0).ok_or(state("大きさを替える子が無い"))?;
-    let grown = combine_scanline(&[area(new)], &[area(old)], Mode::Diff);
+    let grown = combine_scanline(&[area(new)], &[area(exposure::carried(old, new))], Mode::Diff);
     let framed = window.window != window.client();
     Ok(super::super::clips_children(user, parent) && (!grown.is_empty() || framed))
 }

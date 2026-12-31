@@ -78,9 +78,8 @@ pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
 
 /// 大きさ・形式・解像度の行が借りる状態。
 pub(super) fn sourced<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
-    let process = ctx.process();
-    let (windowscodecs, _, _, env) = ctx.layers();
-    calls::State { objects: &windowscodecs.objects, guest: Guest::new(env, process) }
+    let (windowscodecs, guest, word) = crate::reached(ctx);
+    calls::State { objects: &windowscodecs.objects, guest, word }
 }
 
 impl Carry<Windowscodecs> for palettes::Wanted {

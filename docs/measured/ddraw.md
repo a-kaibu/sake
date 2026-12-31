@@ -489,6 +489,7 @@
 ## 全画面でのウィンドウと画面の大きさ (guest/ddwindow.golden)
 
 - SetDisplayMode は通常の協調レベルでも決まる。画面の大きさが変わり、カーソルは画面の中央へ移り、親の無いウィンドウに幅・高さ・深さの WM_DISPLAYCHANGE が届く。
+- SetDisplayMode の周波数は 0 と 1 が既定で、EnumDisplayModes が並べる周波数はそのまま決まる。並べない周波数は E_NOTIMPL で、モードは変わらない。決めた後の GetDisplayMode と GetMonitorFrequency はその周波数を返す (guest/ddhertz.golden、CI の Windows)。
 - 排他の協調レベルにすると、ウィンドウは左上 (0,0) の画面の大きさになり (SWP_NOZORDER | SWP_NOACTIVATE)、次に最前面になる (SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)。様式は変わらない。
 - 排他の協調レベルの SetDisplayMode と RestoreDisplayMode は、画面を替え、ウィンドウを覆い直して最前面にしてから知らせる。
 - 通常の協調レベルへ戻すと最前面でなくなる。大きさはそのまま残る。
@@ -515,3 +516,10 @@
 - 下の区間へ移るとき、長い辺の列は単精度の位置から作り直し、深度は累積を引き継ぐ。下の辺が平らで高さ 1 の三角形は当たらない。
 - GetPickRecords は当たりの数を返し、渡した数が足りるときだけ {bOpcode = 3、命令の並びの始めからの位置、深度} の 12 バイトを書く。
 - 上の固定小数の形は、手元の Windows 11 の d3dim.dll の計算の順を読んで確かめた。9 個の三角形の全画素が CI の Windows の答えと一致する。
+
+## Direct3D 5・6 — 順の外れた呼び方 (guest/d3d6guard.golden、CI の Windows)
+
+- End の前の二度目の Begin は、頂点を足した後でも DD_OK で、前の頂点を捨てて始め直す。
+- End の旗は見ない (1 でも描く)。
+- 索引の組の三角形の並びは、索引が 3 本未満なら E_INVALIDARG。索引の点の並びは DD_OK で何も描かない。
+- 装置の頂点の組の外れた呼び方のうち、索引の組への Vertex は End の後で Windows が落ち、番号 0 の SetLightState も落ちる。

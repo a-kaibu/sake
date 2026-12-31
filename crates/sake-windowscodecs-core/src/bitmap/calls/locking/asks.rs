@@ -2,6 +2,7 @@
 
 use sake_image::{Format, Rect, Size};
 use sake_save::Save;
+use sake_winapi::portable::WordOut;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::Ask;
@@ -23,7 +24,7 @@ pub enum Wanted {
         /// 読み書きの旗。
         flags: u32,
         /// 出力先。
-        out: u32,
+        out: WordOut,
     },
     /// 遅れて写すビットマップ `this` の画素を今写す。源が断れば、その答えで呼び出しを終える。
     Load {
@@ -84,7 +85,7 @@ pub struct Request {
     /// 据え付ける矩形。
     pub(super) rect: Rect,
     /// 出力先。
-    pub(super) out: Va,
+    pub(super) out: WordOut,
 }
 
 /// 頼みが済んだ後の続き。
@@ -117,5 +118,5 @@ pub enum Next {
     /// ブロックを返し終えた。
     Refused(u32),
     /// 据え付けの物を作った。
-    Made(Va),
+    Made(WordOut),
 }

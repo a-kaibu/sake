@@ -163,15 +163,25 @@ impl Tree {
 
     /// カーネルがプロセスを見せるために作ったものでないことを確かめる。
     pub(crate) fn plain(&self, id: NodeId) -> Answer<()> {
-        if self.node(id)?.origin == Origin::User { Ok(()) } else { Err(Failure::Unmeasured(Case::Processes)) }
+        if matches!(self.node(id)?.origin, Origin::User | Origin::Shared) { Ok(()) } else { Err(Failure::Unmeasured(Case::Processes)) }
     }
 
-    /// 並びを答えるディレクトリか確かめる。`/proc` の下は、値を持つ名前だけを並べる。`/dev` は答えない。
+    /// 並びを答えるディレクトリか確かめる。`/proc` と `/dev` の下は、値を持つ名前だけを並べる。
     pub(crate) fn listable(&self, id: NodeId) -> Answer<()> {
         match self.node(id)?.origin {
-            Origin::User | Origin::Processes | Origin::Settings => Ok(()),
-            Origin::Devices | Origin::Descriptors(_) => Err(Failure::Unmeasured(Case::Processes)),
+            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings => Ok(()),
+            Origin::Descriptors(_) => Err(Failure::Unmeasured(Case::Processes)),
         }
+    }
+
+    /// `id` が `/dev/shm` の tmpfs の中か。
+    pub(crate) fn is_shared(&self, id: NodeId) -> Answer<bool> {
+        Ok(self.node(id)?.origin == Origin::Shared)
+    }
+
+    /// `id` が、`parent` の下に繋いだ所の根か。
+    pub(crate) fn is_mount_point(&self, parent: NodeId, id: NodeId) -> Answer<bool> {
+        Ok(self.is_shared(id)? && !self.is_shared(parent)?)
     }
 
     /// 今のプロセス。

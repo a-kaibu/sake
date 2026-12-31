@@ -1,0 +1,162 @@
+toolframe: start
+class=0x00000001
+tool caption adjust=0x00000001
+ adjusted left=0xfffffff8 top=0xffffffe1 right=0x0000006c bottom=0x0000006c
+  msg=0x00000081
+  msg=0x00000083 wparam=0x00000000 left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+  msg=0x00000001
+  msg=0x00000005 l=0x006f00b8
+  msg=0x00000003 l=0x005b003a
+tool caption made=0x00000001 style=0x84c80000 exstyle=0x00000180
+ window left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+ client left=0x00000000 top=0x00000000 right=0x000000b8 bottom=0x0000006f
+tool caption sizing adjust=0x00000001
+ adjusted left=0xfffffff8 top=0xffffffe1 right=0x0000006c bottom=0x0000006c
+  msg=0x00000024
+  msg=0x00000081
+  msg=0x00000083 wparam=0x00000000 left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+  msg=0x00000001
+  msg=0x00000005 l=0x006f00b8
+  msg=0x00000003 l=0x005b003a
+tool caption sizing made=0x00000001 style=0x84cc0000 exstyle=0x00000180
+ window left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+ client left=0x00000000 top=0x00000000 right=0x000000b8 bottom=0x0000006f
+tool docking adjust=0x00000001
+ adjusted left=0xfffffff8 top=0xffffffe1 right=0x0000006c bottom=0x0000006c
+  msg=0x00000024
+  msg=0x00000081
+  msg=0x00000083 wparam=0x00000000 left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+  msg=0x00000001
+  msg=0x00000005 l=0x006f00b8
+  msg=0x00000003 l=0x005b003a
+tool docking made=0x00000001 style=0x86cd0000 exstyle=0x00000180
+ window left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+ client left=0x00000000 top=0x00000000 right=0x000000b8 bottom=0x0000006f
+tool overlapped adjust=0x00000001
+ adjusted left=0xfffffff8 top=0xffffffe1 right=0x0000006c bottom=0x0000006c
+  msg=0x00000024
+  msg=0x00000081
+  msg=0x00000083 wparam=0x00000000 left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+  msg=0x00000001
+tool overlapped made=0x00000001 style=0x04cf0000 exstyle=0x00000180
+ window left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+ client left=0x00000000 top=0x00000000 right=0x000000b8 bottom=0x0000006f
+tool thick adjust=0x00000001
+ adjusted left=0xfffffff9 top=0xfffffff9 right=0x0000006b bottom=0x0000006b
+  msg=0x00000024
+  msg=0x00000081
+  msg=0x00000083 wparam=0x00000000 left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+  msg=0x00000001
+  msg=0x00000005 l=0x008800ba
+  msg=0x00000003 l=0x00430039
+tool thick made=0x00000001 style=0x84040000 exstyle=0x00000180
+ window left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+ client left=0x00000000 top=0x00000000 right=0x000000ba bottom=0x00000088
+plain docking adjust=0x00000001
+ adjusted left=0xfffffff8 top=0xffffffe1 right=0x0000006c bottom=0x0000006c
+  msg=0x00000024
+  msg=0x00000081
+  msg=0x00000083 wparam=0x00000000 left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+  msg=0x00000001
+  msg=0x00000005 l=0x006f00b8
+  msg=0x00000003 l=0x005b003a
+plain docking made=0x00000001 style=0x86cd0000 exstyle=0x00000100
+ window left=0x00000032 top=0x0000003c right=0x000000fa bottom=0x000000d2
+ client left=0x00000000 top=0x00000000 right=0x000000b8 bottom=0x0000006f
+dialog
+  msg=0x00000030
+  msg=0x00000110
+  init wparam none=0x00000000 button=0x00000001
+  msg=0x00000046 flags=0x00000003
+  msg=0x00000046 flags=0x00000013
+  msg=0x0000001c
+  msg=0x0000001c
+  msg=0x00000086
+  msg=0x00000006
+  msg=0x00000400
+  msg=0x00000127
+dialog made=0x00000001 style=0x86cd0244 exstyle=0x00010180
+ window left=0x0000006c top=0x00000083 right=0x00000193 bottom=0x00000151
+ client left=0x00000000 top=0x00000000 right=0x00000117 bottom=0x000000a7
+ active dialog=0x00000001 active owner=0x00000000 focus dialog=0x00000000 focus button=0x00000001 focus static=0x00000000 focus none=0x00000000
+dialog no foreground
+  msg=0x00000030
+  msg=0x00000110
+  init wparam none=0x00000000 button=0x00000001
+  msg=0x00000046 flags=0x00000003
+  msg=0x00000046 flags=0x00000013
+  msg=0x0000001c
+  msg=0x0000001c
+  msg=0x00000086
+  msg=0x00000006
+  msg=0x00000400
+  msg=0x00000127
+dialog no foreground made=0x00000001 style=0x86cd0044 exstyle=0x00010180
+ window left=0x0000006c top=0x00000083 right=0x00000193 bottom=0x00000151
+ client left=0x00000000 top=0x00000000 right=0x00000117 bottom=0x000000a7
+ active dialog=0x00000001 active owner=0x00000000 focus dialog=0x00000000 focus button=0x00000001 focus static=0x00000000 focus none=0x00000000
+dialog plain
+  msg=0x00000030
+  msg=0x00000110
+  init wparam none=0x00000000 button=0x00000001
+  msg=0x00000046 flags=0x00000003
+  msg=0x00000046 flags=0x00000013
+  msg=0x0000001c
+  msg=0x0000001c
+  msg=0x00000086
+  msg=0x00000006
+  msg=0x00000400
+  msg=0x00000127
+dialog plain made=0x00000001 style=0x86cd0244 exstyle=0x00010100
+ window left=0x0000006c top=0x00000083 right=0x00000193 bottom=0x00000151
+ client left=0x00000000 top=0x00000000 right=0x00000117 bottom=0x000000a7
+ active dialog=0x00000001 active owner=0x00000000 focus dialog=0x00000000 focus button=0x00000001 focus static=0x00000000 focus none=0x00000000
+dialog static first
+  msg=0x00000030
+  msg=0x00000110
+  init wparam none=0x00000000 button=0x00000000
+  msg=0x00000046 flags=0x00000003
+  msg=0x00000046 flags=0x00000013
+  msg=0x0000001c
+  msg=0x0000001c
+  msg=0x00000086
+  msg=0x00000006
+  msg=0x00000400
+  msg=0x00000127
+dialog static first made=0x00000001 style=0x86cd0244 exstyle=0x00010180
+ window left=0x0000006c top=0x00000083 right=0x00000193 bottom=0x00000151
+ client left=0x00000000 top=0x00000000 right=0x00000117 bottom=0x000000a7
+ active dialog=0x00000001 active owner=0x00000000 focus dialog=0x00000000 focus button=0x00000000 focus static=0x00000001 focus none=0x00000000
+dialog static only
+  msg=0x00000030
+  msg=0x00000110
+  init wparam none=0x00000000 button=0x00000000
+  msg=0x00000046 flags=0x00000003
+  msg=0x00000046 flags=0x00000013
+  msg=0x0000001c
+  msg=0x0000001c
+  msg=0x00000086
+  msg=0x00000006
+  msg=0x00000400
+  msg=0x00000127
+dialog static only made=0x00000001 style=0x86cd0244 exstyle=0x00010180
+ window left=0x0000006c top=0x00000083 right=0x00000193 bottom=0x00000151
+ client left=0x00000000 top=0x00000000 right=0x00000117 bottom=0x000000a7
+ active dialog=0x00000001 active owner=0x00000000 focus dialog=0x00000000 focus button=0x00000000 focus static=0x00000001 focus none=0x00000000
+dialog push button
+  msg=0x00000030
+  msg=0x00000110
+  init wparam none=0x00000000 button=0x00000000
+  msg=0x00000046 flags=0x00000003
+  msg=0x00000046 flags=0x00000013
+  msg=0x0000001c
+  msg=0x0000001c
+  msg=0x00000086
+  msg=0x00000006
+  msg=0x00000400
+  msg=0x00000127
+dialog push button made=0x00000001 style=0x86cd0244 exstyle=0x00010180
+ window left=0x0000006c top=0x00000083 right=0x00000193 bottom=0x00000151
+ client left=0x00000000 top=0x00000000 right=0x00000117 bottom=0x000000a7
+ active dialog=0x00000001 active owner=0x00000000 focus dialog=0x00000000 focus button=0x00000000 focus static=0x00000001 focus none=0x00000000
+toolframe: end

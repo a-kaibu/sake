@@ -79,7 +79,7 @@ pub(super) fn started(state: &mut State<'_>, call: Call, size: Size) -> Stepped 
         given(out.get())?;
         let rect = if rect.get() == 0 { rect_block([0, 0, size.width, size.height]) } else { Argument::Value(rect.get()) };
         let args = vec![rect, Argument::Value(stride), Argument::Value(bytes), Argument::Value(out.get())];
-        return called(&mut state.guest, source, COPY_PIXELS, args, Next::Passed);
+        return called(&mut state.guest, (source, state.word), COPY_PIXELS, args, Next::Passed);
     }
     given(out.get())?;
     let words = asked_words(state, rect, size)?;
@@ -129,7 +129,7 @@ fn next(state: &mut State<'_>, run: Run) -> Stepped {
         Argument::Value(block.wrapped_area(rows)),
         Argument::Value(run.block),
     ];
-    called(&mut state.guest, source, COPY_PIXELS, args, Next::Converted(run))
+    called(&mut state.guest, (source, state.word), COPY_PIXELS, args, Next::Converted(run))
 }
 
 /// 源の行を読んで戻った後: 変えて呼んだ側の置き場へ写し、次を読む。源の失敗はそのまま返し、それまでの行は残る。

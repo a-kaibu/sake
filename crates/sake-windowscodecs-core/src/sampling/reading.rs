@@ -33,20 +33,20 @@ pub(super) fn third(state: &mut State<'_>, asking: Asking, format: Format) -> St
             if matches!(format, Format::Index(_)) {
                 colored(state, asking, Colored::Passed)
             } else {
-                ask_format(&mut state.guest, source, Next::Fourth(asking))
+                ask_format(&mut state.guest, (source, state.word), Next::Fourth(asking))
             }
         }
         Path::Inked => {
             if !matches!(format, Format::Cmyk32 | Format::Bgra32) {
                 return Err(Refusal::UnsupportedPixelFormat.into());
             }
-            ask_size(&mut state.guest, asking.start.source, Next::Resized(asking))
+            ask_size(&mut state.guest, (asking.start.source, state.word), Next::Resized(asking))
         }
         Path::Converted => {
             if format == Format::Cmyk32 {
                 return Err(Refusal::UnsupportedPixelFormat.into());
             }
-            ask_size(&mut state.guest, asking.start.source, Next::Resized(asking))
+            ask_size(&mut state.guest, (asking.start.source, state.word), Next::Resized(asking))
         }
     }
 }
@@ -90,7 +90,7 @@ pub(super) fn allocated(state: &mut State<'_>, next: Next, block: Option<u32>) -
             let (step, bytes) = area(asking)?;
             let args = vec![rect_block([0, 0, width, height]), Argument::Value(step), Argument::Value(bytes), Argument::Value(block)];
             let reading = Reading { asking, block, step, row: 0 };
-            called(&mut state.guest, asking.start.source, COPY_PIXELS, args, Next::Copied(reading))
+            called(&mut state.guest, (asking.start.source, state.word), COPY_PIXELS, args, Next::Copied(reading))
         }
         Next::Rows(asking, step) => row(state, Reading { asking, block, step, row: 0 }),
         Next::First(_) | Next::Asked(..) | Next::Second(..) | Next::Made(..) | Next::Early(_) | Next::Size(_) | Next::Converting(_) | Next::Resized(_) | Next::Third(_) | Next::Palette(_) | Next::Passed(_) | Next::Fourth(_) | Next::Again(_) | Next::Resolution(_) | Next::Copied(_) | Next::Done(_) => Err(misplaced()),
@@ -103,7 +103,7 @@ fn row(state: &mut State<'_>, reading: Reading) -> Stepped {
     let stride = aligned(asking.format.row_bytes(asking.wide))?;
     let at = Grid { at: block, stride: step }.row(row);
     let args = vec![rect_block([0, row, asking.size.width, 1]), Argument::Value(stride), Argument::Value(stride), Argument::Value(at)];
-    called(&mut state.guest, asking.start.source, COPY_PIXELS, args, Next::Copied(reading))
+    called(&mut state.guest, (asking.start.source, state.word), COPY_PIXELS, args, Next::Copied(reading))
 }
 
 /// CopyPixels の後: 次の行を読むか、色を選んでパレットの中身にし、後始末を頼む。

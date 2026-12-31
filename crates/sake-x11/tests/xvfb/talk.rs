@@ -88,7 +88,8 @@ impl Request {
         while !self.bytes.len().is_multiple_of(4) {
             self.bytes.push(0);
         }
-        let units = u16::try_from(self.bytes.len() / 4).unwrap();
+        // 長い形で送る要求は、この欄を後で 0 にする。
+        let units = u16::try_from(self.bytes.len() / 4).unwrap_or(0);
         let units = match self.order {
             Order::Little => units.to_le_bytes(),
             Order::Big => units.to_be_bytes(),
@@ -144,6 +145,20 @@ impl<'a> Talk<'a> {
             _ => {}
         }
         self.target.send(&request.finish());
+    }
+
+    /// BIG-REQUESTS の形 (長さの欄が 0 で、次の 4 バイトが長さ) で送る。`units` は名乗る長さ (4 バイト単位)。
+    pub(super) fn send_long(&mut self, request: Request, units: Option<u32>) {
+        self.sent = self.sent.wrapping_add(1);
+        let mut bytes = request.finish();
+        let units = units.unwrap_or_else(|| u32::try_from(bytes.len() / 4).unwrap().wrapping_add(1));
+        bytes[2..4].fill(0);
+        let units = match self.order {
+            Order::Little => units.to_le_bytes(),
+            Order::Big => units.to_be_bytes(),
+        };
+        bytes.splice(4..4, units);
+        self.target.send(&bytes);
     }
 
     /// 返事の来る要求 (GetInputFocus) を送り、その返事までを受ける。
@@ -212,6 +227,7 @@ impl<'a> Talk<'a> {
                     29 => (&[8], 16),
                     30 => (&[8, 12], 28),
                     31 => (&[8], 24),
+                    32 => (&[4, 8], 14),
                     // `SendEvent` で送った出来事。番号があれば付け直し、中身は全部比べる。
                     0x80.. => (&[4, 8, 12], 32),
                     other => panic!("知らない出来事 {other}: {packet:?}"),
@@ -224,7 +240,7 @@ impl<'a> Talk<'a> {
                     packet[4..8].fill(0);
                 }
                 // 出来事の 2 バイト目を使わないもの。
-                if [12, 13, 14, 15, 16, 17, 18, 19, 22, 24, 28, 29, 30, 31].contains(&packet[0]) {
+                if [12, 13, 14, 15, 16, 17, 18, 19, 22, 24, 28, 29, 30, 31, 32].contains(&packet[0]) {
                     packet[1] = 0;
                 }
                 if packet[0] == 1 && self.fonts.contains(&self.order.u16(&packet[2..4])) {

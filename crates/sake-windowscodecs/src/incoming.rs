@@ -5,6 +5,7 @@
 
 pub(super) mod copy;
 
+use sake_winapi::portable::WordOut;
 use std::rc::Rc;
 use core::ops::ControlFlow;
 
@@ -13,7 +14,6 @@ use sake::win::Reply;
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake::win::state;
-use sake::win::step::Guest;
 use sake_winapi::invoke::Returned;
 use sake_winapi::step::Step as Outcome;
 use sake_windowscodecs_core::incoming::creating::{self, Extra, Found, Request, Supplied, Wanted};
@@ -33,7 +33,7 @@ const API: &str = "IWICImagingFactory::CreateDecoderFromStream";
 /// - 拒む: core の [`creating::start`] の拒むもの
 /// - 後: 流れの方法の呼び出し @test(sake::guests wicincoming::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: Va, on_load: bool) -> Result<Reply, Halt> {
+pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: WordOut, on_load: bool) -> Result<Reply, Halt> {
     let step = creating::start(lending(ctx), Request { stream, out, on_load });
     drive(ctx, step)
 }
@@ -56,9 +56,8 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: creating::Nex
 /// - 後: 次の名乗りの大きさとゲストのメモリ @test(sake::guests wicincoming::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 借りる
 fn lending<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> creating::State<'a> {
-    let process = ctx.process();
-    let (dll, _, _, env) = ctx.layers();
-    creating::State { sniffing: &mut dll.sniffing, guest: Guest::new(env, process) }
+    let (dll, guest, word) = crate::reached(ctx);
+    creating::State { sniffing: &mut dll.sniffing, guest, word }
 }
 
 /// 頼みがゲストの呼び出しになるか、呼び出しが答えるまで進める。

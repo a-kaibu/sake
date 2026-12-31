@@ -8,7 +8,7 @@ fn text(value: &str) -> Text {
     Text::new(&value.encode_utf16().collect::<Vec<_>>())
 }
 
-fn element(id: u32, kind: Role, name: &str, reach: Reach, children: Vec<Element>) -> Element {
+pub(super) fn element(id: u32, kind: Role, name: &str, reach: Reach, children: Vec<Element>) -> Element {
     Element { id: Id(id), kind, name: text(name), reach, focused: false, menu: Vec::new(), children }
 }
 

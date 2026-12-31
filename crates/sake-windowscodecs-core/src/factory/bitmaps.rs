@@ -4,11 +4,13 @@
 
 use sake_image::{Format, Palette, Size};
 use sake_save::Save;
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{ComObject, DataLength, EnumNumber, Span};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
+use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, given, settled};
 use crate::bitmap::{Bitmap, Held, Pixels};
 use crate::buffer::{Lines, aligned, cached, wide_enough};
@@ -54,7 +56,7 @@ pub enum Next {
         /// 画素を使う DLL を今読み込む。
         now: bool,
         /// ポインタの出力先。
-        out: Va,
+        out: WordOut,
     },
     /// 写す画素のブロックを取った。
     Filled {
@@ -67,17 +69,17 @@ pub enum Next {
         /// 呼んだ側の画素。
         pixels: Vec<u8>,
         /// ポインタの出力先。
-        out: Va,
+        out: WordOut,
     },
     /// DLL を読み込んだ。
     Load {
         /// 作るビットマップ。
         bitmap: Bitmap,
         /// ポインタの出力先。
-        out: Va,
+        out: WordOut,
     },
     /// 物を作った。
-    Made(Va),
+    Made(WordOut),
 }
 
 /// ビットマップを作る方法の借りる状態。
@@ -102,11 +104,11 @@ pub(super) fn answered(stop: Stop, fresh: bool) -> Result<Answer, Halt> {
 }
 
 /// 工場で、出力先が NULL でないこと。
-fn checked(state: &State<'_>, this: ComObject, out: Va) -> Result<(), Stop> {
+fn checked(state: &State<'_>, this: ComObject, out: WordOut) -> Result<(), Stop> {
     if !matches!(state.objects.kind_ref(this.0), Some(Object::Factory)) {
         return Err(Stop::Halted(foreign()));
     }
-    Ok(given(out.get())?)
+    Ok(given(out.at().get())?)
 }
 
 /// 空でない大きさ。
@@ -133,7 +135,7 @@ pub(super) fn format_at(state: &mut State<'_>, at: Va, fresh: &mut bool) -> Resu
 
 
 /// ビットマップの物を作る頼み。
-fn making(size: Size, format: Format, palette: Option<Palette>, held: Held, out: Va) -> Step<Wanted, Next> {
+fn making(size: Size, format: Format, palette: Option<Palette>, held: Held, out: WordOut) -> Step<Wanted, Next> {
     let bitmap = Bitmap { size, format, resolution: [0; 4], palette, locks: Locks::Free, pixels: Pixels::Held(held) };
     Step::Ask(Wanted::Object(Box::new(Object::Bitmap(bitmap))), Next::Made(out))
 }
@@ -157,7 +159,7 @@ fn resume(mut state: State<'_>, next: Next, reply: Option<u32>) -> Stepped {
         }
         Next::Load { bitmap, out } => Ok(Step::Ask(Wanted::Object(Box::new(Object::Bitmap(bitmap))), Next::Made(out))),
         Next::Made(out) => {
-            state.guest.write(out, &reply.to_le_bytes())?;
+            pointed(&mut state.guest, out, reply)?;
             Ok(Step::Done(Answer::new(0)))
         }
     }
@@ -167,7 +169,7 @@ fn resume(mut state: State<'_>, next: Next, reply: Option<u32>) -> Stepped {
 pub struct CreateBitmap;
 
 impl Operation for CreateBitmap {
-    type Args = (ComObject, Span, Span, Va, EnumNumber, Va);
+    type Args = (ComObject, Span, Span, Va, EnumNumber, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
@@ -200,7 +202,7 @@ impl Operation for CreateBitmap {
 pub struct CreateBitmapFromMemory;
 
 impl Operation for CreateBitmapFromMemory {
-    type Args = (ComObject, Span, Span, Va, DataLength, DataLength, Va, Va);
+    type Args = (ComObject, Span, Span, Va, DataLength, DataLength, Va, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
@@ -211,7 +213,7 @@ impl Operation for CreateBitmapFromMemory {
     fn start(mut state: State<'_>, (this, width, height, format, stride, size, data, out): Self::Args) -> Stepped {
         let mut fresh = false;
         let planned = checked(&state, this, out).and_then(|()| {
-            state.guest.write(out, &[0; 4])?;
+            pointed(&mut state.guest, out, 0)?;
             given(data.get())?;
             let picture = sized(width.0, height.0)?;
             let format = format_at(&mut state, format, &mut fresh)?;

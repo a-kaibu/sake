@@ -22,7 +22,7 @@ use crate::{Family, Hwnd, Role, User};
 use sake_user32_core::dialog::open::Opening;
 use sake_geom::Point;
 use sake_user32_core::dialog::window::{TemplateStyle, child_box, child_style, child_template};
-use sake_user32_core::template::Template;
+use sake_user32_core::template::{Styles, Template};
 use super::{DialogStep, Mode, Modal, Shape, insert, template_font, Units, base, to_pixels};
 
 /// WS_EX_CONTROLPARENT。
@@ -37,7 +37,7 @@ const WM_CREATE: u32 = 0x0001;
 /// - 後: `parent` のウィンドウ @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
 pub(super) fn parent_of(ctx: &Ctx<'_, '_, User>, api: &'static str, mode: Mode, template: &Template, parent: Hwnd) -> Result<Hwnd, End> {
     let refused = || unsupported(api, User32Case::DialogChild);
-    if mode != Mode::Modeless || !child_template(TemplateStyle(template.style)) {
+    if mode != Mode::Modeless || !child_template(TemplateStyle(Styles { style: template.style, ex_style: template.ex_style })) {
         return Err(refused());
     }
     let window = ctx.dll().window(parent.0).ok_or_else(refused)?;
@@ -68,7 +68,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     let modal = Modal { font, units, def_id: 0, def_chosen: false, focus: None, ended: None, owner: None, mode: *mode, wide: *wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog,
-        style: child_style(TemplateStyle(template.style)),
+        style: child_style(TemplateStyle(Styles { style: template.style, ex_style: template.ex_style })),
         ex_style: WS_EX_CONTROLPARENT,
         window,
         client: window,

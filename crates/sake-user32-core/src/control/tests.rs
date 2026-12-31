@@ -44,7 +44,7 @@ proptest! {
         let left = match kind {
             Kind::Progress { .. } | Kind::ThemedProgress { .. } => Some(WinError::INVALID_HANDLE),
             Kind::RichEdit { .. } => Some(WinError::ACCESS_DENIED),
-            Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::MessageText | Kind::OwnerButton | Kind::ScrollBar { .. } => None,
+            Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::MessageText | Kind::OwnerButton | Kind::ScrollBar { .. } | Kind::ListBox { .. } => None,
         };
         prop_assert_eq!(kind.created_error(), left);
         prop_assert_eq!(kind.is_radio(), matches!(kind, Kind::CheckBox { mark: Mark::Dot, .. }));

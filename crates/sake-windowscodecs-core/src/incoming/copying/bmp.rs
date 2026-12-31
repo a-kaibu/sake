@@ -18,7 +18,7 @@ pub(super) fn started(state: &mut State<'_>, mut copying: Copying) -> Stepped {
     let row = u32::try_from(row).map_err(|_| broken("BMP の行の幅"))?;
     let (lines, ask) = Lines::new(Layout { first, height, upward, stride, row }, Span { top: copying.rect.y, count: copying.rect.size.height });
     copying.lines = Some(lines);
-    asked(&mut state.guest, copying, ask)
+    asked(&mut state.guest, state.word, copying, ask)
 }
 
 /// 流れの方法の答え `answer` を受けて、次の行を読むか、読んだ行を書く。失敗なら流れの HRESULT を答える。
@@ -26,7 +26,7 @@ pub(super) fn returned(state: &mut State<'_>, mut copying: Copying, mut lines: L
     let result = match lines.step(answer) {
         Scanned::Ask(ask) => {
             copying.lines = Some(lines);
-            return asked(&mut state.guest, copying, ask);
+            return asked(&mut state.guest, state.word, copying, ask);
         }
         Scanned::Done => 0,
         Scanned::Failed(result) => result,

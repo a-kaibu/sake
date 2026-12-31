@@ -1,7 +1,6 @@
 //! 装置の COM の物を作り、引き、ゲストへ渡す。
 
 use sake_num::{Absent, OrAbsent};
-use sake_ordered::BTreeMap;
 use super::super::Winmm;
 use sake::end::End;
 use sake::guest::Va;
@@ -67,28 +66,4 @@ pub(super) fn wanted(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32)
     let mut iid = [0u8; 16];
     abi::read_into(ctx.process(), ctx.env(), Va::new(addr), &mut iid).or_unsupported(api, WinmmCase::UnreadableAudioArgument)?;
     Wanted::of(&iid).ok_or(unsupported(api, WinmmCase::AudioInterface))
-}
-
-/// `main` のオブジェクト `thing` の、もう一つのポインタ (無ければ作る)。
-///
-/// # 契約
-/// - 拒む: 区画を作れなければ `End`
-/// - 後: オブジェクトが生きている間は同じポインタ @test(sake::guests wasapiface::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Thing) -> Result<u32, End>)]
-pub(super) fn second(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<u32, End> {
-    if let Some(second) = second_of(&ctx.dll().audio.seconds, main) {
-        return Ok(second);
-    }
-    let second = ctx.com_object(second_interface_of(thing))?;
-    ctx.dll_mut().audio.seconds.insert(second, main);
-    Ok(second)
-}
-
-/// 主なポインタ `main` の、もう一つのポインタ。
-///
-/// # 契約
-/// - 拒む: 作っていなければ `None`
-/// - 後: 作ったポインタ @test(sake::guests wasapiface::the_default_host_matches_windows)
-pub(super) fn second_of(seconds: &BTreeMap<u32, u32>, main: u32) -> Option<u32> {
-    seconds.iter().find(|(_, held)| **held == main).map(|(second, _)| *second)
 }

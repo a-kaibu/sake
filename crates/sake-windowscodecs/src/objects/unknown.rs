@@ -12,9 +12,8 @@ use super::*;
 
 /// 表の行が借りる状態。
 pub(crate) fn counting<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> State<'a> {
-    let process = ctx.process();
-    let (windowscodecs, _, _, env) = ctx.layers();
-    State { objects: &mut windowscodecs.objects, guest: Guest::new(env, process) }
+    let (windowscodecs, guest, word) = crate::reached(ctx);
+    State { objects: &mut windowscodecs.objects, guest, word }
 }
 
 impl Carry<Windowscodecs> for NewFace {

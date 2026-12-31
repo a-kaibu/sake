@@ -144,6 +144,7 @@ impl Table for Dwrite {
             Kind::Factory(_) => Class::Factory,
             Kind::Format(_) => Class::Format,
             Kind::Layout(_) => Class::Layout,
+            Kind::Sign(_) => Class::Sign,
             Kind::Params(_) => Class::Params,
             Kind::Substitution => Class::Substitution,
             Kind::Fallback { .. } => Class::Fallback,
@@ -160,7 +161,7 @@ impl Table for Dwrite {
 
     fn grips(&self, this: ComObject) -> Vec<Grip> {
         match self.objects.kind_ref(this.0) {
-            Some(Kind::Layout(layout)) => released_grips(layout),
+            Some(Kind::Layout(layout) | Kind::Sign(layout)) => released_grips(layout),
             Some(Kind::Format(format)) => (format.sign != 0).then_some(Grip::Guest(format.sign)).into_iter().collect(),
             Some(Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_)) | None => Vec::new(),
         }

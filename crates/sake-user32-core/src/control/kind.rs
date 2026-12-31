@@ -10,6 +10,7 @@ use super::list::List;
 use super::style::{CBS_AUTOHSCROLL, COMBO_EDIT_STYLE, ES_AUTOHSCROLL, ETCHED_THICKNESS, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
 use super::Mouse;
 use crate::edit_frame::Frame;
+use crate::listbox::Standard;
 use crate::look::Mark;
 use crate::selection::Selection;
 use crate::template::{ItemClass, Styles};
@@ -74,6 +75,11 @@ pub enum Kind {
         /// 開いた一覧の高さ (画素)。
         dropped: i32,
     },
+    /// 普通の一覧 (所有者描画でない LISTBOX)。
+    ListBox {
+        /// 項目と選び。
+        state: Box<Standard>,
+    },
     /// msctls_progress32。
     Progress {
         /// 範囲の下端。
@@ -120,6 +126,8 @@ impl Kind {
             message
         } else if matches!(self, Self::IconStatic { .. }) {
             MessageNumber(crate::wow::icon_number(message.0))
+        } else if matches!(self, Self::ListBox { .. }) {
+            MessageNumber(crate::wow::list_number(message.0))
         } else if self.presses() {
             MessageNumber(crate::wow::button_number(message.0))
         } else {
@@ -144,7 +152,7 @@ impl Kind {
             return Mouse::Takes;
         }
         match self {
-            Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton | Self::ScrollBar { .. } => Mouse::Takes,
+            Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton | Self::ScrollBar { .. } | Self::ListBox { .. } => Mouse::Takes,
             Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
             Self::GroupBox | Self::MessageText => Mouse::Through,
             Self::TextStatic | Self::ImageStatic { .. } | Self::IconStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::ThemedProgress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
@@ -205,6 +213,7 @@ impl Kind {
             Self::Edit { multiline: false, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS,
             Self::ComboBox { .. } => DLGC_WANTCHARS | DLGC_WANTARROWS,
             Self::ScrollBar { .. } => 1,
+            Self::ListBox { .. } => DLGC_WANTARROWS | DLGC_WANTCHARS,
             Self::Progress { .. } | Self::ThemedProgress { .. } => 0,
             Self::RichEdit { .. } => return None,
         })
@@ -231,7 +240,7 @@ pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
     match kind {
         Kind::EtchedStatic { vertical: false } => Size { width: cx.saturating_sub(ETCHED_THICKNESS), height: ETCHED_THICKNESS },
         Kind::EtchedStatic { vertical: true } => Size { width: ETCHED_THICKNESS, height: cy.saturating_sub(ETCHED_THICKNESS) },
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => size,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::ListBox { .. } => size,
     }
 }
 

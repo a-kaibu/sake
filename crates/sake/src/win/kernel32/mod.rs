@@ -34,6 +34,7 @@ pub mod needs;
 pub mod apc;
 pub mod changing;
 pub use sake_kernel32_core::thread::affinity;
+pub mod affinity_of;
 pub mod child;
 pub use sake_kernel32_core::thread::class;
 pub mod clock;

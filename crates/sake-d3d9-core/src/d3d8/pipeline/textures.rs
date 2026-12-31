@@ -65,7 +65,7 @@ pub(super) fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'
 /// 段 `stage` の立方体か体積の標本の取り方が、測っていないものか。
 ///
 /// # 契約
-/// - 後: 座標を法線か位置から作るか、前の段が凹凸の演算か、段の標本の取り方が異方性か、立方体で小さい段を線形で混ぜるか、体積の形式を測っていなければ真 @test(sake::guests d3d8cube::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows)
+/// - 後: 座標を法線か位置から作るか、前の段が凹凸の演算か、段の標本の取り方が異方性か、立方体で小さい段を線形で混ぜるか、体積の形式を測っていなければ真 @test(sake::guests d3d8cube::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows) @test(sake::guests d3d8volformat::the_default_host_matches_windows)
 pub(super) fn is_unmeasured_shape(state: &State, stage: u32, held: &Held<'_>) -> bool {
     let word = |stage: u32, index: u32| state.word(Key::Stage(stage, index), 0);
     let bumped = stage.checked_sub(1).is_some_and(|before| matches!(word(before, 1), 22 | 23));
@@ -77,18 +77,15 @@ pub(super) fn is_unmeasured_shape(state: &State, stage: u32, held: &Held<'_>) ->
 /// 画素シェーダー `program` が段 `stage` の立方体か体積 `held` を読む組が、測ったものか。
 ///
 /// # 契約
-/// - 後: 段の座標か三つの内積の向きで読み、小さい段を混ぜないか、体積を段の座標で読むなら真 @test(sake::guests d3d8pscube::the_default_host_matches_windows) @test(sake::guests d3d8psvolume::the_default_host_matches_windows)
+/// - 後: 段の座標か三つの内積の向きで読み、小さい段を混ぜないか、段の座標で読むなら真 @test(sake::guests d3d8pscube::the_default_host_matches_windows) @test(sake::guests d3d8psvolume::the_default_host_matches_windows) @test(sake::guests d3d8pscubemip::the_default_host_matches_windows)
 pub(super) fn is_measured_in_shader(state: &State, stage: u32, held: &Held<'_>, program: &PixelProgram) -> bool {
     let mipped = state.word(Key::Stage(stage, 18), 0) != 0;
     let at = host_len(stage);
-    program.reads_directions(at) && match held.layout {
-        Kind::Cube => !mipped,
-        Kind::Volume => !mipped || program.samples_its_own(at),
-        Kind::Flat => false,
-    }
+    program.reads_directions(at) && held.layout != Kind::Flat && (!mipped || program.samples_its_own(at))
 }
 
-/// 画素を測った体積テクスチャの形式 (D3DFORMAT): A8R8G8B8、X8R8G8B8、R5G6B5、A1R5G5B5、A4R4G4B4、L8、A8L8。
-const SOLID_FORMATS: [u32; 7] = [21, 22, 23, 25, 26, 50, 51];
+/// 画素を測った体積テクスチャの形式 (D3DFORMAT): A8R8G8B8、X8R8G8B8、R5G6B5、A1R5G5B5、A4R4G4B4、A8、X4R4G4B4、A2B10G10R10、A8B8G8R8、
+/// G16R16、L8、A8L8、V8U8、Q8W8V8U8、V16U16。
+const SOLID_FORMATS: [u32; 15] = [21, 22, 23, 25, 26, 28, 30, 31, 32, 34, 50, 51, 60, 63, 64];
 /// 立方体の面の数。
 const FACES: usize = 6;

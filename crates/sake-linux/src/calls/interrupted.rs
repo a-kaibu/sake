@@ -33,6 +33,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.close(fd).map_err(crate::run::broken)?;
         }
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
+        // (範囲の鍵の待ちをやめたので、行き詰まりを探すときに通らない)
+        self.disk.files.stop_waiting();
         // (System V IPC の呼び出しは、動作が何であってもやり直さない)
         if matches!(call, Call::Message(_) | Call::Semaphore(_)) {
             self.ipc.forget(self.number);
@@ -52,10 +54,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let bytes = if wide { Abi::Arm64.encode(&pair) } else { self.abi.encode(&pair) };
                 self.remaining(fourth, bytes)?;
             }
-        } else if matches!(call, Call::Poll | Call::PollFor) {
+        } else if matches!(call, Call::Poll | Call::PollFor(_)) {
             self.forget_events(first, low32(second))?;
-            if matches!(call, Call::PollFor) && waits.until.is_some() {
-                self.memory.copy_out(third, &Abi::Arm64.encode(&pair))?;
+            if let Call::PollFor(shape) = call && waits.until.is_some() {
+                self.memory.copy_out(third, &shape.encode(self.abi, &pair))?;
             }
         } else if let Call::Select(form) = call {
             // (集合はそのままで、残りの時間だけを書く)

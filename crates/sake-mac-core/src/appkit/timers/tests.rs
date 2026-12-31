@@ -66,3 +66,19 @@ proptest! {
         prop_assert!(whole <= 1 || step.saturating_sub(whole) <= 1);
     }
 }
+
+proptest! {
+    #[test]
+    fn only_common_timers_fire_while_a_panel_runs(seconds in 1_u32..100) {
+        let mut timers = Timers::default();
+        for at in [1, 2] {
+            timers.make(making(at, f64::from(seconds), false, 0));
+        }
+        prop_assert_eq!(timers.add(1), Some(true));
+        prop_assert_eq!(timers.deadline_modal(), None);
+        prop_assert_eq!(timers.due_modal(u64::MAX), None);
+        prop_assert_eq!(timers.add_common(2), Some(true));
+        prop_assert_eq!(timers.deadline_modal(), Some(u64::from(seconds).saturating_mul(1_000_000_000)));
+        prop_assert_eq!(timers.due_modal(u64::MAX), Some(2));
+    }
+}

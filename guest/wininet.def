@@ -33,3 +33,5 @@ InternetGetCookieExA@24
 InternetGetCookieExW@24
 InternetTimeToSystemTimeA@12
 InternetTimeToSystemTimeW@12
+InternetSetStatusCallbackA@8
+InternetSetStatusCallbackW@8

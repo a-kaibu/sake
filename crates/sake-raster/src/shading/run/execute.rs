@@ -25,6 +25,8 @@ impl Machine<'_> {
             Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes, reference),
             Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0)), reference),
             Lod::Zero => from.sample(sample.view, sample.sampler, &at, Level::Given(&NONE), reference),
+            Lod::Biased(bias) => from.sample(sample.view, sample.sampler, &at, Level::Biased(&self.read(bias, 0)), reference),
+            Lod::Gradients(across, down) => from.sample(sample.view, sample.sampler, &at, Level::Gradients(&self.register(across), &self.register(down)), reference),
         };
         let made = sample.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
         self.write(&sample.to, &made, live);

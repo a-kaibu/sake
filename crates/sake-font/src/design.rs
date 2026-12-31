@@ -32,6 +32,15 @@ pub struct Metric {
     pub index: usize,
 }
 
+/// 面 `face` の番号 `index` のグリフの輪郭の箱。`left` は左の余白。
+fn boxed(face: &Face, tables: &Tables<'_>, index: usize, left: i16) -> Option<[i16; 4]> {
+    let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
+    let start = glyph_offset(&loca, index, face.long_offsets)?;
+    let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
+    let outline = Reader { bytes: glyf.bytes.get(start..end)? };
+    Some(if outline.bytes.is_empty() { [left, 0, left, 0] } else { [outline.i16(2)?, outline.i16(4)?, outline.i16(6)?, outline.i16(8)?] })
+}
+
 /// 表の言語ごとの文字列。
 pub type Localized = Vec<(u16, Vec<u16>)>;
 
@@ -67,12 +76,21 @@ impl FontFile {
         let index = usize::from(glyph);
         let (width, left) = long_metric(tables.get(*b"hmtx")?, Metric { whole: usize::from(tables.get(*b"hhea")?.u16(34)?), index })?;
         let (height, top) = long_metric(tables.get(*b"vmtx")?, Metric { whole: usize::from(tables.get(*b"vhea")?.u16(34)?), index })?;
-        let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
-        let start = glyph_offset(&loca, index, face.long_offsets)?;
-        let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
-        let outline = Reader { bytes: glyf.bytes.get(start..end)? };
-        let bounds = if outline.bytes.is_empty() { [left, 0, left, 0] } else { [outline.i16(2)?, outline.i16(4)?, outline.i16(6)?, outline.i16(8)?] };
+        let bounds = boxed(face, &tables, index, left)?;
         Some(Extent { width, bounds, height, top })
+    }
+
+    /// `face` 番目の面の、グリフ `glyph` の輪郭の箱 (左・下・右・上)。縦の表の無い書体でも読める。
+    ///
+    /// # 契約
+    /// - 拒む: 面かグリフを読めなければ `None`
+    /// - 後: glyf の箱。長さ 0 のグリフは、左の余白の位置の空 @test(sake::guests dwsign::the_default_host_matches_windows) @test(sake::guests dwface::the_default_host_matches_windows)
+    #[must_use]
+    pub fn ink(&self, face: usize, glyph: u16) -> Option<[i16; 4]> {
+        let (face, tables) = self.face_tables(face)?;
+        let index = usize::from(glyph);
+        let (_, left) = long_metric(tables.get(*b"hmtx")?, Metric { whole: usize::from(tables.get(*b"hhea")?.u16(34)?), index })?;
+        boxed(face, &tables, index, left)
     }
 
     /// `face` 番目の面の、グリフ `glyph` の輪郭 (制御点も、em の単位)。

@@ -1,8 +1,10 @@
 //! デコーダー作りの頼みと状態。
 
+use sake_winapi::portable::WordOut;
 use sake_image::File;
 use sake_save::Save;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::word::Word;
+use sake_winapi::guest::Guest;
 use sake_winapi::invoke::{Invoke, Returned};
 use sake_winapi::step::Ask as Asks;
 
@@ -16,7 +18,7 @@ pub struct Request {
     /// 流れ。
     pub stream: u32,
     /// 出力先。
-    pub out: Va,
+    pub out: WordOut,
     /// WICDecodeMetadataCacheOnLoad か。
     pub on_load: bool,
 }
@@ -29,7 +31,7 @@ pub struct Making {
     /// 流れ。
     pub(super) stream: u32,
     /// 出力先。
-    pub(super) out: Va,
+    pub(super) out: WordOut,
     /// 待っている答えの形。
     pub(super) waiting: Waiting,
     /// WICDecodeMetadataCacheOnLoad か。
@@ -70,7 +72,7 @@ pub struct Found {
     /// 流れ。
     pub stream: u32,
     /// 出力先。
-    pub out: Va,
+    pub out: WordOut,
     /// 呼ばれたときの流れの位置。
     pub base: u64,
     /// 読んだ中身。
@@ -145,4 +147,6 @@ pub struct State<'a> {
     pub sniffing: &'a mut Sniffing,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだプログラムの番地の幅。ゲストの物の表を読むのに使う。
+    pub word: Word,
 }
