@@ -28,7 +28,7 @@ use kome::{ObjectId, ProcessId, ThreadId};
 
 use sake::end::End;
 use sake::win::ctx::DllState as _;
-use sake::win::leaf::{Hooks, Loans, Reads, Waits, enter};
+use sake::win::leaf::{Hooks, Loans, Reads, enter};
 use sake::win::ole32::shared::SharedObjects;
 use sake::win::state;
 
@@ -39,8 +39,6 @@ pub struct Quartz {
     graphs: SharedObjects<Face, Graph>,
     /// 読み込んだ音楽。
     songs: Songs,
-    /// 音楽の終わりを待っているスレッド。
-    waiting: BTreeMap<ThreadId, music::Waiting>,
     /// 開いた動画。
     movies: Movies,
     /// フィルタグラフの出来事の列 (音楽の流れごと)。
@@ -49,7 +47,7 @@ pub struct Quartz {
     services: BTreeMap<ThreadId, (u32, ObjectId)>,
 }
 
-sake::win::leaf::leaf!(Quartz, Quartz, over Desk, reads READS, interfaces &graph::INTERFACES, hooks Hooks { waits: Some(WAITS), serve: Some(events::service), ..Hooks::NONE });
+sake::win::leaf::leaf!(Quartz, Quartz, over Desk, reads READS, interfaces &graph::INTERFACES, hooks Hooks { serve: Some(events::service), ..Hooks::NONE });
 
 /// 音楽のファイルの読み込みの続き。
 const READS: Reads = Reads {
@@ -57,15 +55,6 @@ const READS: Reads = Reads {
     resumed: None,
     forget: |loans, win, io| {
         borrowed(loans, win.process())?.forget_read(io);
-        Ok(())
-    },
-};
-
-/// 音楽の終わりの待ちの続き。
-const WAITS: Waits = Waits {
-    woken: |loans, process, at, _| music::woken(&mut enter(loans, process, at)?),
-    forget: |loans, win, thread| {
-        borrowed(loans, win.process())?.waiting.remove(&thread);
         Ok(())
     },
 };

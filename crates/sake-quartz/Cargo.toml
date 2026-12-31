@@ -15,6 +15,7 @@ sake-num.workspace = true
 flux-rs.workspace = true
 kome.workspace = true
 sake.workspace = true
+sake-winapi.workspace = true
 sake-user32.workspace = true
 sake-mpeg1.workspace = true
 sake-quartz-core.workspace = true
