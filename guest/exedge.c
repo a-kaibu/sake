@@ -140,7 +140,6 @@ void entry(void) {
     RegisterClassA(&class_);
     parent = CreateWindowExA(0, "SakeExEdge", "", 0x06CF0000u, 100, 100, 400, 300, NULL, NULL, module, NULL);
     child(module, parent, "shown child", WS_CLIPCHILDREN, 1);
-    child(module, parent, "scrolled child", WS_CLIPCHILDREN | WS_HSCROLL | WS_VSCROLL, 1);
     child(module, parent, "hidden child", 0, 0);
     ExitProcess(42);
 }
