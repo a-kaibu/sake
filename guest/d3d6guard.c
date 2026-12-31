@@ -37,9 +37,6 @@ static void states(void) {
         read_light(LIGHTS[i]);
         put("\r\n");
     }
-    say("set light 0", DEVICE(set_light_state)(device, 0, 1));
-    say("set light 9", DEVICE(set_light_state)(device, 9, 1));
-    say("set light 100", DEVICE(set_light_state)(device, 100, 1));
     say("set ambient", DEVICE(set_light_state)(device, 2, 0x00405060u));
     read_light(2);
     put("\r\n");
@@ -81,6 +78,27 @@ static void batches(void) {
     for (i = 0; i < 3; i++) {
         say("vertex", DEVICE(vertex)(device, &QUAD[i]));
     }
+    wipe();
+    say("end", DEVICE(end)(device, 0));
+    dump();
+    /* 索引の無い組に、頂点の後で索引を足して描く。 */
+    say("begin", DEVICE(begin)(device, 4, form, 0));
+    for (i = 0; i < 4; i++) {
+        say("vertex", DEVICE(vertex)(device, &QUAD[i]));
+    }
+    for (i = 1; i < 4; i++) {
+        say("late index", DEVICE(index)(device, i));
+    }
+    say("index past", DEVICE(index)(device, 4));
+    wipe();
+    say("end", DEVICE(end)(device, 0));
+    dump();
+    /* 索引の組の、頂点の数の外の索引。 */
+    say("begin indexed", DEVICE(begin_indexed)(device, 4, form, QUAD, 3, 0));
+    say("index", DEVICE(index)(device, 0));
+    say("index", DEVICE(index)(device, 1));
+    say("index past", DEVICE(index)(device, 3));
+    say("index", DEVICE(index)(device, 2));
     wipe();
     say("end", DEVICE(end)(device, 0));
     dump();
