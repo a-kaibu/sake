@@ -6328,6 +6328,11 @@ about = "画素シェーダーが体積のテクスチャを読む描画を測�
 golden = true
 
 [[guest]]
+name = "d3d8pattern"
+about = "D3DRS_LINEPATTERN を据えた描画を測る Direct3D 8 のゲスト (`guest/d3d8pattern.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
