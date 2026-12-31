@@ -364,3 +364,13 @@ GdipDrawImagePointsRectI@48
   GdipDrawPieI@32
   GdipFillPie@32
   GdipFillPieI@32
+  GdipClonePen@8
+  GdipSetPenColor@8
+  GdipGetPenColor@8
+  GdipSetPenWidth@8
+  GdipGetPenWidth@8
+  GdipSetPenUnit@8
+  GdipGetPenUnit@8
+  GdipGetPenFillType@8
+  GdipDrawBeziers@16
+  GdipDrawBeziersI@16
