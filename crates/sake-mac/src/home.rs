@@ -1,7 +1,7 @@
 //! 始めのファイルの層: 装置 (`/dev`)、普通の利用者の空の作業ディレクトリと、標準の記述子。
 
 use sake_files::store::InMemory;
-use sake_files::{Access, Failure, Files, Identity, Path, Process, Rules, Start, Time};
+use sake_files::{Access, Failure, Files, Hosted, Identity, Path, Process, Rules, Start, Time};
 
 use crate::calls::{ERROR, INPUT, OUTPUT};
 
@@ -34,4 +34,13 @@ pub fn files() -> Result<Files<InMemory>, Failure> {
         files.attach(fd, outside, access)?;
     }
     Ok(files)
+}
+
+/// ホストの渡すもの (ゲストに読ませるファイルなど) を、根からの名前 `path` に、利用者の持ち物として置く。
+///
+/// # 契約
+/// - 拒む: [`Files::host_put`] と同じ
+/// - 後: `path` は `what` のもの @test(sake-mac::home the_host_puts_files_the_user_owns)
+pub fn put(files: &mut Files<InMemory>, path: &[u8], what: Hosted<'_>) -> Result<(), Failure> {
+    files.host_put(path, HOME.identity, what)
 }

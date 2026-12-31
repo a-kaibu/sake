@@ -22,8 +22,8 @@ use sake_winapi::portable::SecurityIn;
 use sake_winapi::step::{Answer, Halt};
 
 use self::rules::{Doing, NAME_ONLY, guest_error, permits, plain_security, read_only, too_long_to_create};
-use crate::files::{Files, obstacle_error};
-use crate::marking::Marking;
+use crate::looking::stating::Stating;
+use crate::files::{obstacle_error};
 use crate::path::reading::read_path;
 use crate::stamps::Entry;
 use crate::volume::Kind;
@@ -32,27 +32,15 @@ const TRUE: u32 = 1;
 const FALSE: u32 = 0;
 
 /// ディレクトリとファイルを作る・消す関数の触る所。
-pub trait Changing: Marking {
-    /// 開いているファイルの表。
-    fn table(&mut self) -> &mut Files;
-
+pub trait Changing: Stating {
     /// 昇格したプロセスか。
     fn elevated(&self) -> bool;
-
-    /// 今のファイルの時刻 (FILETIME)。
-    fn clock(&mut self) -> u64;
 
     /// 記憶域で変える。
     ///
     /// # Errors
     /// 記憶域の失敗。
     fn apply(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError>;
-
-    /// 記憶域で開いたファイルの長さ。
-    ///
-    /// # Errors
-    /// 記憶域の失敗。
-    fn stored_length(&mut self, path: &HostPath) -> Result<u64, StorageError>;
 
     /// 名前が増えた (`kind` の種類)。
     ///

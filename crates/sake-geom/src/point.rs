@@ -21,6 +21,18 @@ pub struct Size<T> {
     pub height: T,
 }
 
+impl Point<i32> {
+    /// Windows が 1 語に詰める点 (下の語が横、上の語が縦の符号つき 16 ビット。MAKELPARAM の形)。
+    ///
+    /// # 契約
+    /// - 後: 二つの語を符号つきに読んだ組 @test(tests::a_packed_word_holds_two_signed_halves)
+    #[must_use]
+    pub fn from_words(packed: u32) -> Self {
+        let [x0, x1, y0, y1] = packed.to_le_bytes();
+        Point { x: i32::from(i16::from_le_bytes([x0, x1])), y: i32::from(i16::from_le_bytes([y0, y1])) }
+    }
+}
+
 impl<T> From<[T; 2]> for Size<T> {
     /// 並び `[幅, 高さ]` の大きさ。
     fn from([width, height]: [T; 2]) -> Self {

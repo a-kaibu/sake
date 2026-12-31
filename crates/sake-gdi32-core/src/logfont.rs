@@ -274,7 +274,7 @@ impl Font {
 /// 名前の欄 `units` の、最初の NUL の前。
 ///
 /// # 契約
-/// - 後: NUL があればその前まで、無ければ全体 @test(the_name_stops_at_the_first_nul)
+/// - 後: NUL があればその前まで、無ければ全体 @test(names_end_at_the_first_nul)
 #[must_use]
 pub fn before_nul<T: Copy + Default + PartialEq>(units: &[T]) -> &[T] {
     let end = units.iter().position(|unit| *unit == T::default());

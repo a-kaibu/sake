@@ -4,7 +4,7 @@
 use proptest::prelude::*;
 
 use crate::inet::attempts::Unreached;
-use crate::inet::outbound::{Distrust, Outbound, SecureOutbound as _, Stalled};
+use crate::inet::outbound::{Checks, Distrust, Outbound, Secure, SecureOutbound as _, Stalled};
 use crate::winsock::outside::Resolver as _;
 use crate::winsock::resolve::Found;
 use crate::inet::Endpoint;
@@ -198,30 +198,32 @@ fn a_lookup_waits_for_its_answer() {
 
 proptest! {
     #[test]
-    fn a_secure_dial_is_asked_for_with_its_name(name in "[a-z]{1,12}\\.test", why in prop::sample::select(vec![Distrust::Issuer, Distrust::Date, Distrust::Name, Distrust::Handshake])) {
+    fn a_secure_dial_is_asked_for_with_its_name(name in "[a-z]{1,12}\\.test", why in prop::sample::select(vec![Distrust::Issuer, Distrust::Date, Distrust::Name, Distrust::Handshake]), date: bool) {
+        let server_of = |name: String| Secure { name, ignored: Checks { date, ..Checks::default() } };
         let mut machine = networked();
-        prop_assert_eq!(machine.connect_secure(1, Dial { to: SERVER, now: 0 }, name.clone()), Ok(Connected::Dialing));
+        prop_assert_eq!(machine.connect_secure(1, Dial { to: SERVER, now: 0 }, server_of(name.clone())), Ok(Connected::Dialing));
         prop_assert!(machine.dials().is_empty());
         let asked = machine.secure_dials();
         prop_assert!(machine.secure_dials().is_empty());
-        let [(dialer, to, server)] = <[(u64, Endpoint, String); 1]>::try_from(asked).unwrap();
+        let [(dialer, to, server)] = <[(u64, Endpoint, Secure); 1]>::try_from(asked).unwrap();
         prop_assert_eq!(to, SERVER);
-        prop_assert_eq!(server, name.clone());
+        prop_assert_eq!(server, server_of(name.clone()));
         prop_assert_eq!(machine.distrust_of(1), None);
         machine.distrusted(dialer, why);
         prop_assert_eq!(machine.distrust_of(1), Some(why));
         prop_assert!(!machine.dialing(1));
         prop_assert_eq!(machine.failure_by_now(1, 0), Some(Failure::Refused));
-        prop_assert_eq!(machine.connect_secure(1, Dial { to: SERVER, now: 1 }, name), Ok(Connected::Dialing));
+        prop_assert_eq!(machine.connect_secure(1, Dial { to: SERVER, now: 1 }, server_of(name)), Ok(Connected::Dialing));
         prop_assert_eq!(machine.distrust_of(1), None);
     }
 
     #[test]
     fn a_secure_dial_stays_outside_the_machine(port in 1u16.., name in "[a-z]{1,12}") {
+        let server = Secure { name, ignored: Checks::default() };
         let mut machine = networked();
         let loopback = Endpoint { address: [127, 0, 0, 1], port };
-        prop_assert_eq!(machine.connect_secure(1, Dial { to: loopback, now: 0 }, name.clone()), Err(Denied::OperationNotSupported));
+        prop_assert_eq!(machine.connect_secure(1, Dial { to: loopback, now: 0 }, server.clone()), Err(Denied::OperationNotSupported));
         let mut alone: Machine<u8> = Machine::default();
-        prop_assert_eq!(alone.connect_secure(1, Dial { to: SERVER, now: 3 }, name), Ok(Connected::FailedAt { at: 3, failure: Failure::Unreachable }));
+        prop_assert_eq!(alone.connect_secure(1, Dial { to: SERVER, now: 3 }, server), Ok(Connected::FailedAt { at: 3, failure: Failure::Unreachable }));
     }
 }

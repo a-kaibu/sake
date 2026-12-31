@@ -12,11 +12,11 @@ use sake_input_core::dinput::force::{self, Callback, DIERR_DEVICENOTREG, E_POINT
 
 use super::Dinput8;
 use super::api::{core_api, device, edition, front, same_face};
-use super::cases::Dinput8Case;
-use super::create::version_failure;
-use super::device::{DI_OK, DIERR_ACQUIRED, DIERR_INPUTLOST, DIERR_INVALIDPARAM, DIERR_NOTACQUIRED, Standing};
-use super::ids::{DeviceGuid, device_of};
-use super::object::{Edition, Face, Kind};
+use sake_dinput_core::cases::Dinput8Case;
+use sake_dinput_core::create::version_failure;
+use sake_dinput_core::device::{DI_OK, DIERR_ACQUIRED, DIERR_INPUTLOST, DIERR_INVALIDPARAM, DIERR_NOTACQUIRED, Standing};
+use sake_dinput_core::ids::{DeviceGuid, device_of};
+use sake_dinput_core::object::{Edition, Face, Kind};
 
 /// Initialize に渡したモジュールと版を確かめる (悪ければ失敗の値)。
 ///

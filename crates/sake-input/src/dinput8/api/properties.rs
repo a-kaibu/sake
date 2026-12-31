@@ -1,33 +1,29 @@
 //! GetProperty と SetProperty。
 
 use sake::end::End;
-use sake::guest::{Va, host_len};
-use sake::win::{Reply, state};
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::step::ended;
+use sake_dinput_core::handlers;
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
-use crate::dinput8::cases::Dinput8Case;
+use sake_dinput_core::cases::Dinput8Case;
 use sake::win::ctx::Ctx;
 use super::super::Dinput8;
-use super::super::device::{DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, S_FALSE};
-use sake_input_core::dinput::layout::Layout;
+use sake_dinput_core::device::{DI_OK, DIERR_ACQUIRED, DIERR_INVALIDPARAM, Device, S_FALSE};
 use sake_input_core::dinput::custom::{self};
 use sake_input_core::dinput::property;
 use sake_input_core::dinput::property::{Answer, Change, Header as PropertyHeader};
 use sake_input_core::dinput::queue::Shape;
-use super::super::appdata::Slot;
+use sake_dinput_core::appdata::Slot;
 use sake_num::{Absent, OrAbsent};
-use super::super::object::Gear;
+use sake_dinput_core::object::Gear;
 use super::super::needs;
 use super::*;
 
 /// 装置の据えた形式。据えていなければ `None`。
 pub(crate) fn shape(ctx: &Ctx<'_, '_, Dinput8>, held: Device) -> Result<Option<Shape>, End> {
-    let Some(layout) = held.format() else { return Ok(None) };
-    let custom = match layout {
-        Layout::Custom { number, .. } => Some(ctx.dll().formats.get(host_len(number)).copied().ok_or(state("DirectInput のデータの形式の表に番号が無い"))?),
-        Layout::Keyboard | Layout::Mouse => None,
-    };
-    Ok(Some(Shape::new(layout, custom)))
+    handlers::shape(&ctx.dll().formats, held).map_err(|halt| ended("IDirectInputDevice8::GetProperty", halt))
 }
 
 /// プロパティの引数を読んだもの。

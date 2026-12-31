@@ -5,23 +5,31 @@
 #include "user.h"
 
 typedef unsigned char BYTE;
-typedef DWORD *STREAM;
+typedef void ***STREAM;
+typedef unsigned long long ULARGE;
 typedef DWORD GUID_[4];
 
 IMPORT STREAM WINAPI SHCreateMemStream(const BYTE *data, UINT size);
 
 /* IStream の表の番号 */
 enum { QUERY, ADDREF, RELEASE, READ, WRITE, SEEK, SETSIZE, COPYTO, COMMIT, REVERT, LOCK, UNLOCK, STAT, CLONE };
-#define SLOT(stream, at, type) ((type)((DWORD *)(stream)[0])[at])
+#define SLOT(stream, at, type) ((type)(*(stream))[at])
+/* 下の語と上の語の 64 ビットの数 */
+#define LARGE(low, high) ((ULARGE)(low) | (ULARGE)(high) << 32)
+#ifdef _WIN64
+#define STATSTG_WORDS 20
+#else
+#define STATSTG_WORDS 18
+#endif
 
 typedef DWORD(WINAPI *Unary)(STREAM);
 typedef DWORD(WINAPI *Query)(STREAM, const DWORD *, STREAM *);
 typedef DWORD(WINAPI *Move)(STREAM, void *, DWORD, DWORD *);
-typedef DWORD(WINAPI *Seek)(STREAM, DWORD, DWORD, DWORD, DWORD *);
-typedef DWORD(WINAPI *Size)(STREAM, DWORD, DWORD);
-typedef DWORD(WINAPI *Copy)(STREAM, STREAM, DWORD, DWORD, DWORD *, DWORD *);
+typedef DWORD(WINAPI *Seek)(STREAM, ULARGE, DWORD, DWORD *);
+typedef DWORD(WINAPI *Size)(STREAM, ULARGE);
+typedef DWORD(WINAPI *Copy)(STREAM, STREAM, ULARGE, DWORD *, DWORD *);
 typedef DWORD(WINAPI *Flags)(STREAM, DWORD);
-typedef DWORD(WINAPI *Region)(STREAM, DWORD, DWORD, DWORD, DWORD, DWORD);
+typedef DWORD(WINAPI *Region)(STREAM, ULARGE, ULARGE, DWORD);
 typedef DWORD(WINAPI *Stat)(STREAM, DWORD *, DWORD);
 typedef DWORD(WINAPI *Clone)(STREAM, STREAM *);
 
@@ -71,7 +79,7 @@ static void seek(STREAM s, DWORD low, DWORD high, DWORD origin) {
     value("high", high);
     value("from", origin);
     SetLastError(1234);
-    answer(SLOT(s, SEEK, Seek)(s, low, high, origin, at));
+    answer(SLOT(s, SEEK, Seek)(s, LARGE(low, high), origin, at));
     value("at", at[0]);
     value("above", at[1]);
     end();
@@ -107,21 +115,21 @@ static void set_size(STREAM s, DWORD low, DWORD high) {
     value("low", low);
     value("high", high);
     SetLastError(1234);
-    answer(SLOT(s, SETSIZE, Size)(s, low, high));
+    answer(SLOT(s, SETSIZE, Size)(s, LARGE(low, high)));
     end();
 }
 
 static void stat(STREAM s, DWORD flags) {
-    DWORD words[18];
+    DWORD words[STATSTG_WORDS];
     int i;
-    for (i = 0; i < 18; i++) {
+    for (i = 0; i < STATSTG_WORDS; i++) {
         words[i] = 0xdddddddd;
     }
     name("stat");
     value("flags", flags);
     SetLastError(1234);
     answer(SLOT(s, STAT, Stat)(s, words, flags));
-    for (i = 0; i < 18; i++) {
+    for (i = 0; i < STATSTG_WORDS; i++) {
         put(i == 0 ? " " : ",");
         put_hex(words[i]);
     }
@@ -131,11 +139,11 @@ static void stat(STREAM s, DWORD flags) {
 /* 今の位置と長さと中身の初め (位置は元へ戻す) */
 static void show(STREAM s) {
     DWORD at[2], size[2], got = 0;
-    SLOT(s, SEEK, Seek)(s, 0, 0, 1, at);
-    SLOT(s, SEEK, Seek)(s, 0, 0, 2, size);
-    SLOT(s, SEEK, Seek)(s, 0, 0, 0, NULL);
+    SLOT(s, SEEK, Seek)(s, LARGE(0, 0), 1, at);
+    SLOT(s, SEEK, Seek)(s, LARGE(0, 0), 2, size);
+    SLOT(s, SEEK, Seek)(s, LARGE(0, 0), 0, NULL);
     SLOT(s, READ, Move)(s, buffer, 4200, &got);
-    SLOT(s, SEEK, Seek)(s, at[0], at[1], 0, NULL);
+    SLOT(s, SEEK, Seek)(s, LARGE(at[0], at[1]), 0, NULL);
     put(" ");
     value("position", at[0]);
     value("length", size[0]);
@@ -200,7 +208,7 @@ static void copy(STREAM from, STREAM to, DWORD low, DWORD high) {
     value("low", low);
     value("high", high);
     SetLastError(1234);
-    answer(SLOT(from, COPYTO, Copy)(from, to, low, high, got, done));
+    answer(SLOT(from, COPYTO, Copy)(from, to, LARGE(low, high), got, done));
     value("got", got[0]);
     value("above", got[1]);
     value("done", done[0]);
@@ -244,19 +252,19 @@ void entry(void) {
     /* 動かす: 初めの位置 5 から */
     for (i = 0; i < 5; i++) {
         for (j = 0; j < 8; j++) {
-            SLOT(s, SEEK, Seek)(s, 5, 0, 0, NULL);
+            SLOT(s, SEEK, Seek)(s, LARGE(5, 0), 0, NULL);
             seek(s, offsets[j], 0, origins[i]);
             show(s);
-            SLOT(s, SEEK, Seek)(s, 5, 0, 0, NULL);
+            SLOT(s, SEEK, Seek)(s, LARGE(5, 0), 0, NULL);
             seek(s, offsets[j], 0xffffffff, origins[i]);
             show(s);
-            SLOT(s, SEEK, Seek)(s, 5, 0, 0, NULL);
+            SLOT(s, SEEK, Seek)(s, LARGE(5, 0), 0, NULL);
             seek(s, offsets[j], 1, origins[i]);
             show(s);
         }
     }
     name("seek null");
-    answer(SLOT(s, SEEK, Seek)(s, 2, 0, 0, NULL));
+    answer(SLOT(s, SEEK, Seek)(s, LARGE(2, 0), 0, NULL));
     end();
     show(s);
     /* 書く */
@@ -320,7 +328,7 @@ void entry(void) {
     copy(s, t, 0, 0);
     seek(s, 90, 0, 0);
     name("copyto null");
-    answer(SLOT(s, COPYTO, Copy)(s, t, 5, 0, NULL, NULL));
+    answer(SLOT(s, COPYTO, Copy)(s, t, 5, NULL, NULL));
     end();
     show(t);
     /* 他の関数 */
@@ -332,10 +340,10 @@ void entry(void) {
     count("revert", s, REVERT);
     for (i = 0; i < 3; i++) {
         name("lock");
-        answer(SLOT(s, LOCK, Region)(s, 0, 0, 5, 0, (DWORD)i));
+        answer(SLOT(s, LOCK, Region)(s, 0, 5, (DWORD)i));
         end();
         name("unlock");
-        answer(SLOT(s, UNLOCK, Region)(s, 0, 0, 5, 0, (DWORD)i));
+        answer(SLOT(s, UNLOCK, Region)(s, 0, 5, (DWORD)i));
         end();
     }
     for (i = 0; i < 4; i++) {

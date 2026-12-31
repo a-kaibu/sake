@@ -30,6 +30,17 @@ fn view(board: &Board<ThreadId, Hwnd>) -> View<'_> {
 
 proptest! {
     #[test]
+    fn only_one_thread_opens_the_clipboard(by_window in any::<bool>(), other in 2_u32..6) {
+        let windows = windows_in([(WINDOW, 1, Family::Top, Vec::new())]);
+        let mut board = Board::default();
+        let hwnd = if by_window { WINDOW } else { Hwnd(0) };
+        let opened = open(Opening { board: &mut board, windows: &windows, strays: no_strays(), thread: thread_of(1) }, (hwnd,));
+        prop_assert_eq!(opened, Ok(Answer::new(TRUE)));
+        let second = open(Opening { board: &mut board, windows: &windows, strays: no_strays(), thread: thread_of(other) }, (Hwnd(0),));
+        prop_assert_eq!(second, Ok(Answer::fail(WinError::ACCESS_DENIED, FALSE)));
+    }
+
+    #[test]
     fn the_queries_follow_the_board(formats in proptest::collection::btree_set(1_u32..64, 0..6), probe in 0_u32..64) {
         let list: Vec<u32> = formats.iter().copied().collect();
         let board = board_with(&list, true);

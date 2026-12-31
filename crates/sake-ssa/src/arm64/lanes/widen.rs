@@ -54,7 +54,7 @@ impl ArmExec<'_> {
     }
 
     /// 要素ごとの単項の演算。
-    pub(super) fn lane_unary(&mut self, op: LaneUnary, shape: Shape, n: V128) -> Option<V128> {
+    pub(super) fn lane_unary(&mut self, op: LaneUnary, shape: Shape, [old, n]: [V128; 2]) -> Option<V128> {
         let lane = shape.lane;
         Some(match op {
             LaneUnary::Ones => self.each(VectorUn::CountOnes, n),
@@ -89,7 +89,9 @@ impl ArmExec<'_> {
             }
             LaneUnary::LeadingZeros => self.leading_zeros(lane, n),
             LaneUnary::LeadingSigns => self.leading_signs(lane, n),
-            LaneUnary::AddMixed { .. } | LaneUnary::Reciprocal | LaneUnary::ReciprocalRoot => return None,
+            LaneUnary::AddMixed { signed } => self.add_mixed(signed, shape, old, n),
+            LaneUnary::Reciprocal => self.integer_reciprocal(n),
+            LaneUnary::ReciprocalRoot => self.integer_root(n),
         })
     }
 

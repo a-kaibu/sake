@@ -14,11 +14,28 @@ use sake_winapi::args::Hwnd;
 
 use crate::pointer::Moves;
 
+/// UI の状態 (WM_QUERYUISTATE) で隠しているもの。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Cues {
+    /// フォーカスの点線 (UISF_HIDEFOCUS)。
+    pub focus: bool,
+    /// 操作の文字の下線 (UISF_HIDEACCEL)。
+    pub accel: bool,
+}
+
+impl Cues {
+    /// 両方を `hidden` にした状態。
+    #[must_use]
+    pub const fn both(hidden: bool) -> Self {
+        Self { focus: hidden, accel: hidden }
+    }
+}
+
 /// 一つのウィンドウの印。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 struct Held {
-    /// フォーカスの点線と下線を隠す (WM_QUERYUISTATE の UISF_HIDEFOCUS | UISF_HIDEACCEL)。
-    cues_hidden: bool,
+    /// フォーカスの点線と下線を隠すか。
+    cues: Cues,
     /// 終了を止める理由を持つ (ShutdownBlockReasonCreate)。
     shutdown_reason: bool,
     /// 入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いた (開いていなければ、WM_IME_SETCONTEXT の既定の処理は得たときも
@@ -85,16 +102,16 @@ impl WindowMarks {
     /// # 契約
     /// - 後: 置いた値 @test(the_marks_follow_the_window_records)
     #[must_use]
-    pub fn cues_hidden(&self, hwnd: Hwnd) -> bool {
-        self.held(hwnd).cues_hidden
+    pub fn cues(&self, hwnd: Hwnd) -> Cues {
+        self.held(hwnd).cues
     }
 
-    /// `hwnd` が UI の状態を隠すかを `value` にする。
+    /// `hwnd` の UI の状態を `value` にする。
     ///
     /// # 契約
     /// - 後: `hwnd` のこの印だけが `value` @test(the_marks_follow_the_window_records)
-    pub fn set_cues_hidden(&mut self, hwnd: Hwnd, value: bool) {
-        self.change(hwnd, |held| held.cues_hidden = value);
+    pub fn set_cues(&mut self, hwnd: Hwnd, value: Cues) {
+        self.change(hwnd, |held| held.cues = value);
     }
 
     /// `hwnd` が終了を止める理由を持つか。

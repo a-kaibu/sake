@@ -436,7 +436,7 @@ wicjpgshort.golden、windows-2025)。
 
 ## ゲストの作った流れの JPEG
 
-段階の無い 8 ビットの JPEG (灰色、4:4:4、4:2:0) を WICDecodeMetadataCacheOnDemand で開いて写すときの呼び順 (guest/wicstreamjpg.golden、
+段階の無い 8 ビットの JPEG (灰色、4:4:4、4:2:2、4:2:0) を WICDecodeMetadataCacheOnDemand で開いて写すときの呼び順 (guest/wicstreamjpg.golden、
 windows-2025)。
 
 - 名乗りを調べる順は PNG と同じで、JPEG の読み手の番は 0 から数えて 4 番目の戻しである。失敗すると COMPONENTNOTFOUND。
@@ -450,7 +450,17 @@ windows-2025)。
 - 画素の読みの失敗は、解読できる行だけを書いて BADIMAGE。その後は読み足さず、戻る写しで初めから読み直す。
 - 流れが絵の途中で終わると、Windows は足りないビットを 0 として解読し、続く区画を灰色にする (下の「途中で切れた JPEG」)。
 - 写しの読み直しは、呼ばれたときの位置でなく流れの先頭から読む。先頭が JPEG でなければ BADHEADER。
-- 段階のある JPEG とほかの細かさは `UnmeasuredFile` で止まる。
+- 4:2:2 は前後の行を見ないので、行 `y` には `y / 8` 番目の MCU の行まで要る (guest/wicstj422.golden)。
+- ほかの細かさは `UnmeasuredFile` で止まる。
+- 段階のある JPEG (灰色、4:4:4、4:2:2、4:2:0) は作るときの呼び順は同じで、最初の写しがまず終わりの印の届くまで 4096 バイトずつ
+  読み、先頭へ戻ってから要る行まで読み直す (作るときに全部読めていても戻る)。行が解読できるのは、最後の走査 (輝度の交流の下の桁) が
+  その MCU の行まで届いたとき。4:2:0 は次の MCU の行の 1 行目まで見るので、下の端が `b` の写しには `(b + 1) / 16` 番目の MCU の
+  行まで要り、他の細かさは `(b - 1) / 8` 番目まで要る。画素は全体を解読したものと同じ (guest/wicstpg.golden)。
+- 段階のある JPEG の一度目の読みが失敗すると BADIMAGE で何も書かず、次の写しは流れを呼ばずに BADIMAGE。戻った直後の読みの失敗は
+  BADHEADER で、次の写しの画素は全体の解読と違う (読んだ値から決まりが分からないので sake は次の写しで止まる)。それより後の失敗は
+  段階の無い JPEG と同じ。
+- 段階のある JPEG を形式の変換器や大きさと向きの変換を通して写す読み順は測っていないので、`UnmeasuredFile` で止まる。再開の印のある
+  段階のある JPEG と、最後の走査が輝度の交流でない JPEG も同じ。
 
 WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
 

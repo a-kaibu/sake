@@ -5,17 +5,20 @@
 //! GetSystemMetrics と準備を共にする (guest/dpiafter2.golden・dpiafter3.golden・dpiafter4.golden)。最初の SM_CXSIZE と
 //! SPI_GETNONCLIENTMETRICS の準備の共有は [`sake_user32_core::dpi::prepared`]。
 
+use core::fmt::Debug;
+
 use sake::end::End;
+use sake_save::Save;
 use sake::win::api::{Api, unsupported};
 use sake::guest::Va;
 use sake::win::args::{Bool32, Flags, Handle, Hwnd, Index, Number};
 use sake::win::ctx::Ctx;
-use sake::win::step::{Answer, Guest, Halt, concluded};
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, concluded};
 use sake::win::{Reply, WinError};
 use sake_kernel32::whom::is_process;
-use sake_user32_core::dpi::calls::{self, Handles, View};
+use sake_user32_core::dpi::calls::{self, Aware, DeclaredManifest, Handles, View};
 use sake_user32_core::dpi::sizes::{self, Framing, System, Templates};
-use sake_user32_core::dpi::{manifest, metrics, prepared};
+use sake_user32_core::dpi::prepared;
 
 use crate::frame::Once;
 use crate::cases::User32Case;
@@ -24,90 +27,47 @@ use crate::{Encoding, User};
 /// 関数の表。
 pub static APIS: [Api; 17] = [
     row!(User32, "GetDpiForSystem", pure(crate::desktop::nothing) sake_user32_core::fixed::get_dpi_for_system, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetDpiForWindow", portable get_dpi_for_window, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetThreadDpiAwarenessContext", portable get_thread_context, crate::frame::FirstUse::BOTH),
-    row!(User32, "SetThreadDpiAwarenessContext", portable set_thread_context, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetWindowDpiAwarenessContext", portable get_window_context, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetDpiForWindow", pure(crate::place::states::window_state) sake_user32_core::windowstate::get_dpi_for_window, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetThreadDpiAwarenessContext", step(awareness) Aware<calls::GetThread>, crate::frame::FirstUse::BOTH),
+    row!(User32, "SetThreadDpiAwarenessContext", step(awareness) Aware<calls::SetThread>, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetWindowDpiAwarenessContext", step(awareness) Aware<calls::GetWindow>, crate::frame::FirstUse::BOTH),
     row!(User32, "GetAwarenessFromDpiAwarenessContext", pure(crate::desktop::nothing) calls::awareness_of, crate::frame::FirstUse::BOTH),
     row!(User32, "GetDpiFromDpiAwarenessContext", pure(crate::desktop::nothing) calls::dpi_of, crate::frame::FirstUse::BOTH),
     row!(User32, "AreDpiAwarenessContextsEqual", pure(crate::desktop::nothing) calls::equal, crate::frame::FirstUse::BOTH),
     row!(User32, "IsValidDpiAwarenessContext", pure(crate::desktop::nothing) calls::valid, crate::frame::FirstUse::BOTH),
-    row!(User32, "SetProcessDpiAwarenessContext", portable set_process_context, crate::frame::FirstUse::BOTH),
-    row!(User32, "SetProcessDPIAware", portable set_process_aware, crate::frame::FirstUse::CALLED),
-    row!(User32, "IsProcessDPIAware", portable is_process_aware, crate::frame::FirstUse::CALLED),
+    row!(User32, "SetProcessDpiAwarenessContext", step(awareness) Aware<calls::SetProcess>, crate::frame::FirstUse::BOTH),
+    row!(User32, "SetProcessDPIAware", step(awareness) Aware<calls::SetAware>, crate::frame::FirstUse::CALLED),
+    row!(User32, "IsProcessDPIAware", step(awareness) Aware<calls::IsAware>, crate::frame::FirstUse::CALLED),
     row!(User32, "GetSystemDpiForProcess", portable get_process_dpi, crate::frame::FirstUse::BOTH),
-    row!(User32, "EnableNonClientDpiScaling", portable enable_scaling, crate::frame::FirstUse::BOTH),
+    row!(User32, "EnableNonClientDpiScaling", step(awareness) Aware<calls::EnableScaling>, crate::frame::FirstUse::BOTH),
     row!(User32, "GetSystemMetricsForDpi", portable get_system_metrics_for_dpi, crate::frame::FirstUse::Metrics),
     row!(User32, "AdjustWindowRectExForDpi", portable adjust_for_dpi, crate::frame::FirstUse::Metrics),
     row!(User32, "SystemParametersInfoForDpi", portable parameters_for_dpi, crate::frame::FirstUse::Metrics),
 ];
 
-/// `GetDpiForWindow(ウィンドウ)`。
-///
-/// # 契約
-/// - 拒む: IsWindow の拒むもの (他のスレッドの既定の IME のウィンドウなど) は `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: 在るウィンドウ (デスクトップを含む) は 96 で最後のエラーは変えない。他は 0 と ERROR_INVALID_PARAMETER @test(sake::guests dpisys::the_default_host_matches_windows) @test(sake::guests x64dpi::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn get_dpi_for_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    if crate::enumerate::exists(ctx, hwnd)? {
-        return Ok(Reply::Return(metrics::SCREEN_DPI));
-    }
-    ctx.set_last_error(WinError::INVALID_PARAMETER)?;
-    Ok(Reply::Return(0))
-}
-
-/// 意識の状態を借りる処理 `handler` を呼ぶ。初めてなら manifest の意識を読む。
-fn aware<A>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handler: fn(View<'_>, A) -> Result<Answer, Halt>, args: A) -> Result<Reply, End> {
-    if ctx.dll().dpi.unread() {
-        let declared = match sake_kernel32::manifest::manifest(&mut ctx.base())? {
-            Some(found) => manifest::declared(&found.text),
-            None => Ok(None),
-        };
-        match declared {
-            Ok(declared) => ctx.dll_mut().dpi.declare(declared),
-            Err(halt) => return concluded(ctx, api, Err(halt)),
-        }
-    }
+/// 意識の状態を借りる。
+fn awareness<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
     let thread = ctx.thread();
     let user = ctx.dll_mut();
-    let view = View {
+    View {
         awareness: &mut user.dpi,
         thread,
         next_window: user.next_hwnd,
         desktop: Hwnd(crate::desktop::DESKTOP),
         windows: &user.windows,
         input_windows: &user.ime_windows,
-    };
-    let outcome = handler(view, args);
-    concluded(ctx, api, outcome)
+    }
 }
 
-fn get_thread_context(ctx: &mut Ctx<'_, '_, User>, args: ()) -> Result<Reply, End> {
-    aware(ctx, "GetThreadDpiAwarenessContext", calls::get_thread, args)
-}
+impl Carry<User> for DeclaredManifest {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Option<String>, N>, End> {
+        let found = sake_kernel32::manifest::manifest(&mut ctx.base())?;
+        Ok(Carried::Now(found.map(|found| found.text), keep))
+    }
 
-fn set_thread_context(ctx: &mut Ctx<'_, '_, User>, args: (Handle,)) -> Result<Reply, End> {
-    aware(ctx, "SetThreadDpiAwarenessContext", calls::set_thread, args)
-}
-
-fn get_window_context(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd,)) -> Result<Reply, End> {
-    aware(ctx, "GetWindowDpiAwarenessContext", calls::get_window, args)
-}
-
-fn set_process_context(ctx: &mut Ctx<'_, '_, User>, args: (Handle,)) -> Result<Reply, End> {
-    aware(ctx, "SetProcessDpiAwarenessContext", calls::set_process, args)
-}
-
-fn set_process_aware(ctx: &mut Ctx<'_, '_, User>, args: ()) -> Result<Reply, End> {
-    aware(ctx, "SetProcessDPIAware", calls::set_aware, args)
-}
-
-fn is_process_aware(ctx: &mut Ctx<'_, '_, User>, args: ()) -> Result<Reply, End> {
-    aware(ctx, "IsProcessDPIAware", calls::is_aware, args)
-}
-
-fn enable_scaling(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd,)) -> Result<Reply, End> {
-    aware(ctx, "EnableNonClientDpiScaling", calls::enable_scaling, args)
+    fn received(_: Arrived<'_>) -> Result<Option<String>, End> {
+        Err(sake::win::state("その場で済む manifest の頼みに、済んだ知らせが届いた"))
+    }
 }
 
 fn get_process_dpi(ctx: &mut Ctx<'_, '_, User>, (process,): (Handle,)) -> Result<Reply, End> {

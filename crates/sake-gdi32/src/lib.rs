@@ -146,12 +146,10 @@ pub struct Gdi {
     memory_texts: BTreeMap<Hgdi, Vec<windowed::written::Written>>,
     /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
     displays: BTreeMap<Hgdi, display::Display>,
-    /// AddFontMemResourceEx・AddFontResourceEx で登録したフォント (登録の順)。同じフォントを重ねて登録できる (登録の数だけ外す)。
-    pub(crate) memfonts: Vec<text::font::Registered>,
-    /// 登録の番号の次の値 (1 始まりで減らない。メモリのフォントはこれをハンドルにする)。
-    pub(crate) next_memfont: u32,
+    /// AddFontMemResourceEx・AddFontResourceEx で登録したフォント。
+    pub(crate) registry: sake_gdi32_core::memfonts::Registry,
     /// 読み込み中のファイルのフォントの登録 (要求の番号ごと、[`sake::win::leaf::Reads`])。
-    pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
+    pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::Reading>,
     /// 旗の無いファイルのフォントを登録したことがあるか (初めての登録だけ最後のエラーが違う)。
     pub(crate) public_font_added: bool,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
@@ -246,7 +244,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), doomed: BTreeSet::new(), memory_texts: BTreeMap::new(), displays: BTreeMap::new(), registry: sake_gdi32_core::memfonts::Registry::default(), font_reads: BTreeMap::new(), meta_files: BTreeMap::new(), meta_writes: BTreeMap::new(), abandoned_dcs: BTreeSet::new(), system: Vec::new(), rasters: text::raster::Rasters::default(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, public_font_added: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: sake::run::FontList::default(), windows: windowed::WindowSurfaces::new(sake::run::Screen::default()), local: Local::default() }
     }
 }
 

@@ -86,7 +86,9 @@ impl ArmExec<'_> {
                 };
                 self.scaled(size, value, from.fraction.cast_signed().wrapping_neg())
             }
-            FloatUnary::Reciprocal | FloatUnary::ReciprocalRoot | FloatUnary::ReciprocalExponent => return None,
+            FloatUnary::Reciprocal => self.float_reciprocal(form, n),
+            FloatUnary::ReciprocalRoot => self.float_root_reciprocal(form, n),
+            FloatUnary::ReciprocalExponent => self.float_exponent_reciprocal(form, n),
         })
     }
 

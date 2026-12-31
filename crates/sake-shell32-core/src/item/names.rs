@@ -62,27 +62,27 @@ pub enum NameError {
 }
 
 /// 表示名で隠すと測った拡張子。
-pub(super) const HIDDEN: &str = "txt log ini inf xml json htm html url lnk exe bat cmd com reg bmp png jpg jpeg gif tif wav mp3 mid avi mpg mp4 wmv \
+pub(crate) const HIDDEN: &str = "txt log ini inf xml json htm html url lnk exe bat cmd com reg bmp png jpg jpeg gif tif wav mp3 mid avi mpg mp4 wmv \
     zip cab pdf chm hlp ttf otf ttc fon msi msp scr vbs ps1 7z rar gz tar iso img vhd theme ani wma flac m4a mkv mov svg css msc pif evtx nfo mht \
     xps dib jfif emf wmf cat cer crt pfx";
 /// 表示名に出すと測った拡張子。
-pub(super) const SHOWN: &str = "dat bin tmp bak cfg csv dll sys ico ogg rtf doc sav cpl ocx drv js wsf py c h cpp md yml cur webm webp heic dmp odt \
+pub(crate) const SHOWN: &str = "dat bin tmp bak cfg csv dll sys ico ogg rtf doc sav cpl ocx drv js wsf py c h cpp md yml cur webm webp heic dmp odt \
     docx xlsx xls ppt tlb lib obj pdb manifest mui nls gmz dll2 zzq";
 
 /// 拡張子 `extension` (点を含まない) が `list` (空白で区切る) にあるか。
-pub(super) fn listed(list: &str, extension: &[u16]) -> bool {
+pub(crate) fn listed(list: &str, extension: &[u16]) -> bool {
     list.split_ascii_whitespace().any(|known| {
         known.len() == extension.len() && extension.iter().zip(known.bytes()).all(|(&unit, byte)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&byte)))
     })
 }
 
 /// 名前 `name` の拡張子の前の点の位置 (先頭の点は拡張子にしない)。
-pub(super) fn dot(name: &[u16]) -> Option<usize> {
+pub(crate) fn dot(name: &[u16]) -> Option<usize> {
     name.iter().rposition(|&unit| unit == u16::from(b'.')).filter(|&at| at > 0)
 }
 
 /// 隠した後のファイル名。
-fn file_shown(name: &[u16]) -> Result<Vec<u16>, NameError> {
+pub(crate) fn file_shown(name: &[u16]) -> Result<Vec<u16>, NameError> {
     let Some(at) = dot(name) else {
         return Ok(name.to_vec());
     };
