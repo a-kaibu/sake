@@ -24,7 +24,6 @@ use crate::{Life, Object};
 use sake::end::End;
 use sake::guest::Va;
 use sake::run::CodePage;
-use crate::object::Form;
 use super::system::Choice;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::Reply;
@@ -43,10 +42,9 @@ pub static APIS: [Api; 7] = [
 ];
 
 use sake_gdi32_core::baseunits::{Overhang, base_across, total};
-use sake_gdi32_core::faces::{Field, kept_face};
+use sake_gdi32_core::faces::kept_face;
 pub use sake_gdi32_core::logfont::{Bound, FACE_LEN, Font, Glyphs, LOGFONT_LEN, before_nul};
 use sake_gdi32_core::logfont::Plain;
-use sake_gdi32_core::logfont::written::{self, WIDE_RECORD_LEN};
 use sake_gdi32_core::logfont::calls::{self, Fonts, Making};
 
 /// 論理フォント `font` の名前 (既定の ANSI コードページ `code_page` のバイト) の対応づく実体: 名前 (ASCII の範囲で大文字と小文字を
@@ -83,35 +81,6 @@ impl Fonts for Gdi {
     fn add_font(&mut self, font: Font) -> Option<Hgdi> {
         self.insert(Object::Font(Box::new(font), Life::Live))
     }
-}
-
-/// GetObjectA・GetObjectW のフォント ([`logfont`])。
-///
-/// # 契約
-/// - 拒む: A の全体・形・文字集合の名前を ANSI にできないか、書けない出力先なら `End`
-/// - 後: 出力先が NULL なら大きさによらず A は 60、W は 92。大きさ 0 は何も書かずに 0。A は [`written::narrow_writes`]、W は ENUMLOGFONTEXDVW を大きさの分まで (356 まで) 書いて、書いた大きさを返す (最後のエラーは変えない) @test(sake::guests objectw::the_default_host_matches_windows) @test(sake::translated guest::stock::the_translated_run_matches_windows) @test(sake::translated guest::fonts::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, Form, &Font, u32, u32) -> Result<Reply, End>)]
-pub(crate) fn font_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, font: &Font, size: u32, out: u32) -> Result<Reply, End> {
-    let api = form.api();
-    if out == 0 {
-        return Ok(Reply::Return(form.logfont_len()));
-    }
-    if size == 0 {
-        return Ok(Reply::Return(0));
-    }
-    let code_page = ctx.core().code_page;
-    let written = font.written().copied().absent_with(Absent::Unset, || written::narrow_made(font.face(), code_page));
-    let (writes, answer) = match form {
-        Form::Ansi => written::narrow_writes(*font.header(), font.face(), &written, size, code_page).map_err(|case| unsupported(api, case))?,
-        Form::Wide => {
-            let len = size.min(WIDE_RECORD_LEN);
-            (vec![(0, written.record(*font.header()).into_iter().zip(0..len).map(|(byte, _)| byte).collect())], len)
-        }
-    };
-    for (at, bytes) in writes {
-        abi::write_bytes(ctx.core().process, ctx.env(), Va::new(Field { base: out, offset: at }.address()), &bytes).or_unsupported(api, Gdi32Case::UnwritableOut)?;
-    }
-    Ok(Reply::Return(answer))
 }
 
 /// GDI の AddFontMemResourceEx: メモリにあるフォントを登録する。

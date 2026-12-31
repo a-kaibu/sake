@@ -1,14 +1,12 @@
 //! 色空間の表の行と、Gdi の表の結び付け。規則と処理は [`sake_gdi32_core::colorspace`]。
 
 use sake_gdi32_core::colorspace::calls::{self, Colors, Selection, Spaces};
-pub(crate) use sake_gdi32_core::colorspace::{ColorSpace, LENGTH_A, LENGTH_W, Transform, log_bytes};
+pub(crate) use sake_gdi32_core::colorspace::{ColorSpace, Transform};
 use sake_gdi32_core::objects::Deletion;
 use super::dcattr::default_color_space;
 use super::{Gdi, Hgdi, Life, Object};
-use sake::end::End;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use sake::win::step::{Guest};
 
 /// 色空間の関数。
@@ -27,18 +25,6 @@ fn colors<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Colors<'a> {
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
     Colors { spaces: gdi, guest: Guest::new(env, process) }
-}
-
-/// sRGB のプロファイルの名前を求める。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: プロセスで初めてなら最後のエラーを 2 (ERROR_FILE_NOT_FOUND) にする。二度目からは何も変えない @test(sake::guests colorsp::the_default_host_matches_windows) @test(sake::guests colorspw::the_default_host_matches_windows)
-pub(super) fn name_profile(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
-    if ctx.dll_mut().first_profile_name() {
-        ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
-    }
-    Ok(())
 }
 
 impl Spaces for Gdi {
