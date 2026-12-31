@@ -376,3 +376,7 @@ GdipDrawImagePointsRectI@48
   GdipDrawBeziersI@16
   GdipSetPixelOffsetMode@8
   GdipGetPixelOffsetMode@8
+  GdipDrawImageRect@24
+  GdipDisposeImage@4
+  GdipSetInterpolationMode@8
+  GdipDeleteGraphics@4

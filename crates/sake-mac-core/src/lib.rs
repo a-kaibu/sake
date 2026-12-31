@@ -29,6 +29,7 @@ pub mod number;
 pub mod objc;
 pub mod path;
 pub mod pathconf;
+pub mod plist;
 pub mod reader;
 pub mod socket;
 pub mod sysconf;

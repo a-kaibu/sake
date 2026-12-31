@@ -108,8 +108,11 @@ pub(crate) fn xmm_lane(xmm: u8, lane: u8) -> u32 {
 /// V8 は表を import する Instance ごとに表の大きさの分の仕事をする (ブロックが表を import していたとき、4096 欄では
 /// ブロックの読み込みの時間が 4〜9 倍になった)。今は表を import するのはつなぎの module 一つだけなので、欄を多くしても
 /// 読み込みは重くならない。256 欄では実ゲームの数百のブロックが欄を取り合い、入るたびにつなぎ直していた
-/// (docs/measurements.md「つなぎを実行をまたいで残す」)。
-pub const LINK_SLOTS: u32 = 4096;
+/// (docs/measurements.md「つなぎを実行をまたいで残す」)。4096 欄では、ブロックが一万を超える実行 (Debian の
+/// python3 で asyncio を読み込む) で、ホストへ千万回返っていた (docs/measurements.md「つなぎの表の欄の数」)。
+pub const LINK_SLOTS: u32 = 16_384;
+/// 状態の記憶の頁の数。欄の印 ([`LINK_TAGS`] から 8 バイトずつ [`LINK_SLOTS`] 個) までが入る。
+pub const STATE_PAGES: u32 = 3;
 /// つなぎの表の欄ごとの印 (欄に置いたブロックの先頭の EIP、4 バイトずつ) の位置。状態の記憶の中。
 pub const LINK_TAGS: u32 = 1024;
 /// 何も載っていない表 (どの語も [`TLB_NEVER`])。表を持たないメモリで、ブロックの全てのアクセスを

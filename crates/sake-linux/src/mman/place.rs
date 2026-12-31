@@ -9,7 +9,7 @@ use sake_process::areas::{Area, Kind};
 use sake_process::space::{page_down, page_up};
 use kome::{Access, Prot};
 
-use super::{ProcessMemory, STACK_EXTRA, STACK_LIMIT, Strings, align_down, read_executes};
+use super::{ProcessMemory, STACK_EXTRA, Strings, align_down, read_executes};
 use crate::elf::{Addressing, Image, Malformed, Program, Segment, StackMark};
 use crate::end::{End, state};
 use crate::program::Sources;
@@ -111,7 +111,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     pub(crate) fn place_stack(&mut self, stack: &Stack, mark: StackMark) -> Result<(), End> {
         let end = self.layout.abi.task_end();
         let wanted = page_down(stack.strings).saturating_sub(STACK_EXTRA);
-        let start = wanted.max(end.saturating_sub(STACK_LIMIT)).min(page_down(stack.pointer));
+        let start = wanted.max(end.saturating_sub(self.layout.stack_limit.bytes())).min(page_down(stack.pointer));
         let runs = self.layout.read_executes || mark == StackMark::Executable;
         let prot = if runs { Prot::READ_WRITE_EXECUTE } else { Prot::READ_WRITE };
         if self.layout.areas.overlaps(&(start..end)) {
