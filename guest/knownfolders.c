@@ -37,7 +37,7 @@ IMPORT LONG WINAPI SHGetKnownFolderPath(const DWORD *id, DWORD flags, HANDLE tok
 IMPORT void WINAPI CoTaskMemFree(void *memory);
 IMPORT LONG WINAPI SHGetSpecialFolderLocation(HANDLE owner, int folder, void **list);
 IMPORT BOOL WINAPI SHGetPathFromIDListA(const void *list, char *path);
-IMPORT DWORD WINAPI SHGetFileInfoA(LPCSTR path, DWORD attributes, void *info, UINT size, UINT flags);
+IMPORT DWORD WINAPI SHGetFileInfoA(LPCSTR path, DWORD attributes, void *info, DWORD size, DWORD flags);
 
 static const int FOLDERS[] = {0x00, 0x01, 0x03, 0x04, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0D, 0x0E, 0x11, 0x13, 0x15, 0x1B, 0x1D,
                               0x1E, 0x1F, 0x20, 0x21, 0x22, 0x27, 0x2F, 0x30, 0x35, 0x36, 0x37, 0x38, 0x3B, 0x3D};
