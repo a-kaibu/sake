@@ -59,6 +59,13 @@ fn resource(objects: &Objects<Kind>, root: Id) -> Result<Option<&Resource>, Halt
     })
 }
 
+/// 面 `this` の資源の、中身を持つ資源の番号と旗。
+fn shared_of(objects: &Objects<Kind>, this: ComObject) -> Result<(Id, u32), Halt> {
+    let (_, root) = found(objects, this)?;
+    let misc = resource(objects, root)?.ok_or_else(|| Halt::Refused(D3d11CoreCase::NotResource.into()))?.misc;
+    Ok((root, misc))
+}
+
 /// IDXGIResource::GetSharedHandle。
 ///
 /// # 契約
@@ -69,8 +76,7 @@ fn resource(objects: &Objects<Kind>, root: Id) -> Result<Option<&Resource>, Halt
 ///
 /// 資源でないか書けなければ `Halt`。
 pub fn get_shared_handle(mut state: Sharing<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let (_, root) = found(state.objects, this)?;
-    let misc = resource(state.objects, root)?.ok_or_else(|| Halt::Refused(D3d11CoreCase::NotResource.into()))?.misc;
+    let (root, misc) = shared_of(state.objects, this)?;
     if misc & MISC_SHARED_NT != 0 {
         return Ok(Answer::new(E_INVALIDARG));
     }
@@ -99,7 +105,7 @@ fn refused(state: &mut Sharing<'_>, out: Va, code: u32) -> Result<Answer, Halt> 
 /// 持ち主 `owner` の装置に、資源 `root` を IID の面で開く頼み。開けなければ答え。
 ///
 /// # 契約
-/// - 拒む: Direct3D 10 の未実装の面と読めない IID
+/// - 拒む: 扱わない Direct3D 10 の面と読めない IID
 /// - 後: 答えない IID は出力先に NULL を書いて E_NOINTERFACE @test(sake::guests d3d11handle::the_default_host_matches_windows)
 fn opened(state: &mut Sharing<'_>, owner: Id, root: Id, at: Va, out: Va) -> Result<Result<Making, Answer>, Halt> {
     let found = resource(state.objects, root)?.ok_or_else(|| missing("資源でないオブジェクト"))?;
