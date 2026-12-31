@@ -824,6 +824,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprts"
+about = "回転の下で元の範囲を指定して絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiprtt"
+about = "回転の下で元の範囲を指定して絵を描く (続き)"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipvn"
 about = "GDI+ の最近傍の縦の伸び縮み"
 golden = true
