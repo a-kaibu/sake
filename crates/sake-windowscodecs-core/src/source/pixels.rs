@@ -15,7 +15,7 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use super::{Buffer, asked, facts, framed};
 use crate::answering::{Stop, given, stepped};
 use crate::grid::Grid;
-use crate::guestly::words_at;
+use crate::guestly::words_of;
 pub use crate::object::calls::State;
 
 mod converted;
@@ -29,7 +29,7 @@ mod tests;
 pub use converted::Run;
 pub use direct::Shown;
 pub use guest::{Copying, Sizing, row_len, turned_out};
-pub use paste::pasted;
+pub use paste::{laid, pasted};
 pub use scaled::{Reading, scaled_out};
 
 /// 呼び出しの引数。
@@ -147,12 +147,7 @@ fn checked(state: &mut State<'_>, call: Call) -> Result<Step<Wanted, Next>, Stop
     let Call { this, rect, stride, size, out } = call;
     let found = facts(state.objects, this)?;
     given(out.get())?;
-    let words = if rect.get() == 0 {
-        let whole = found.size;
-        [0, 0, whole.width.cast_signed(), whole.height.cast_signed()]
-    } else {
-        words_at(&mut state.guest, rect)?
-    };
+    let words = words_of(&mut state.guest, rect, found.size)?;
     let buffer = Buffer { stride, size };
     let Some(rect) = asked(state.objects, this, words, buffer)? else { return Ok(Step::Done(Answer::new(0))) };
     // JPEG は、置き場の終わりが番地の終わりを越える大きさだと、読みも書きもしない。

@@ -61,7 +61,7 @@ impl Carry<Msacm32> for Visit {
                 Carried::Now(0, keep)
             }
             Visit::Call { procedure, args } => {
-                let args = args.into_iter().map(Arg::Value).collect();
+                let args = args.into_iter().map(Arg::Pointer).collect();
                 Carried::Later(Reply::Call(Callback { target: procedure, args, then: keep.then() }))
             }
         })

@@ -3,7 +3,7 @@
 
 use sake_winapi::args::{AcmHandle, Flags};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Va;
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt, Step};
 
 use crate::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NOERROR};
@@ -31,26 +31,26 @@ pub enum OpenCall {}
 
 impl Call for OpenCall {
     type State<'a> = View<'a>;
-    type Args = (Va, AcmHandle, Flags);
+    type Args = (HandleOut, AcmHandle, Flags);
 
     fn start(mut view: View<'_>, (out, id, flags): Self::Args) -> Result<Turn, Halt> {
-        if out.get() == 0 {
+        if out.at().get() == 0 {
             return Ok(Step::Done(Answer::new(INVALPARAM)));
         }
-        put(&mut view.guest, out, &0u32.to_le_bytes())?;
+        put(&mut view.guest, out.at(), &out.encoded(0))?;
         if flags.0 != 0 {
             return Ok(Step::Done(Answer::new(INVALFLAG)));
         }
         let handles = view.handles;
         let own = handles.own_listed(id.0).and_then(|serial| handles.added.get(&serial).map(|added| (serial, added.whom)));
         if let Some((serial, whom)) = own {
-            return Ok(Step::Ask(Drive(drivers::Operation::Open { serial, whom, out: out.get() }), ()));
+            return Ok(Step::Ask(Drive(drivers::Operation::Open { serial, whom, out }), ()));
         }
         let Some((place, driver)) = Place::listed(id.0).and_then(|place| place.driver().map(|driver| (place, driver))) else {
             return Ok(Step::Done(Answer::new(INVALHANDLE)));
         };
         let handle = handles.issue_open().ok_or(Halt::Refused(Msacm32Case::DriversRunOut.into()))?;
-        put(&mut view.guest, out, &handle.to_le_bytes())?;
+        put(&mut view.guest, out.at(), &out.encoded(handle))?;
         handles.open.insert(handle, place);
         Ok(Step::Done(served(driver)))
     }

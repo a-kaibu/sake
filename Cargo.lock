@@ -2930,6 +2930,7 @@ dependencies = [
  "sake-quartz-core",
  "sake-save",
  "sake-user32",
+ "sake-winapi",
 ]
 
 [[package]]

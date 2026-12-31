@@ -9032,6 +9032,13 @@ about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・ac
 golden = true
 
 [[guest]]
+name = "x64acmedge"
+about = "音の圧縮の管理の引数の端の x64 のゲスト (`guest/acmedge.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "acmforeign"
 about = "Windows の駆動部のどれも扱わない形式の元に、音の圧縮の勧め (acmFormatSuggest) を聞くゲスト (`guest/acmforeign.c`、体験版 7766)。"
 golden = true
@@ -16180,6 +16187,12 @@ compat = true
 [[guest]]
 name = "gl2struct"
 about = "GLSL の構造体を確かめるゲスト (`guest/gl2struct.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2undef"
+about = "GLSL の初めの値の無い変数を確かめるゲスト (`guest/gl2undef.c`)。"
 golden = true
 compat = true
 

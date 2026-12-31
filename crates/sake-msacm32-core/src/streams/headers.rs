@@ -99,7 +99,9 @@ impl Call for PrepareCall {
             Err(answer) => return Ok(done(answer)),
         };
         let buffers = header.buffers;
-        if header.size < layout(at.width()).size || buffers.source == 0 || buffers.target == 0 || buffers.given == 0 {
+        // x64 は大きさ 0 の先も引数の検めで断る (32 ビットは用意する)。
+        let empty = at.width() == Word::Wide && buffers.room == 0;
+        if header.size < layout(at.width()).size || buffers.source == 0 || buffers.target == 0 || buffers.given == 0 || empty {
             return Ok(done(INVALPARAM));
         }
         if header.status & PREPARED != 0 {

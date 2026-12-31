@@ -20,7 +20,7 @@ pub enum Visit {
         /// 手続きの番地。
         procedure: u32,
         /// 引数 (左から)。
-        args: Vec<u32>,
+        args: Vec<u64>,
     },
 }
 
@@ -30,7 +30,7 @@ impl Ask for Visit {
 
 /// 駆動部 `whom` へ、並びが変わったことの知らせ。
 pub(crate) fn notify(whom: Whom) -> Visit {
-    Visit::Call { procedure: whom.procedure, args: vec![whom.instance, whom.module, NOTIFY, 0, 0] }
+    Visit::Call { procedure: whom.procedure, args: [whom.instance, whom.module, NOTIFY, 0, 0].map(u64::from).to_vec() }
 }
 
 /// 並びを確かめる。全てのプロセスの駆動部が二つあれば入れ替えて、知らせる全ての駆動部を並びの順に返す。

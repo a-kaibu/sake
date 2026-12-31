@@ -1,6 +1,7 @@
 //! ドライバの手続きへ頼む仕事の種類と、終わったもの。
 
 use sake_save::Save;
+use sake_winapi::portable::HandleOut;
 
 use super::flow::{Beginning, StreamHead};
 use super::manage::Suggestion;
@@ -48,7 +49,7 @@ pub enum Operation {
         /// 受け手。
         whom: Whom,
         /// HACMDRIVER を書く先。
-        out: u32,
+        out: HandleOut,
     },
     /// acmDriverClose。
     Close {

@@ -22,7 +22,7 @@ mod frames;
 use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
 use super::loads;
-use super::objects::{Face, Halt, Object, made, object, releasing, write, counting};
+use super::objects::{Face, Halt, Object, made, releasing, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use super::incoming;
 use super::needs;
@@ -133,18 +133,6 @@ fn parsed(api: &'static str, base: u64, data: &[u8]) -> Result<File, Halt> {
         Ok(file) => Ok(file),
         Err(Unread::Fault(fault)) => Err(faulted(fault).into()),
         Err(Unread::Unmeasured) => Err(unsupported(api, WindowscodecsCase::UnmeasuredFile).into()),
-    }
-}
-
-/// `this` のデコーダー (絵ではない)。
-///
-/// # 契約
-/// - 拒む: デコーダーのポインタでなければ `NotWicObject` で止まる
-/// - 後: デコーダーの状態を貸す @test(sake::guests wicdecoder::the_default_host_matches_windows)
-pub(super) fn decoding<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Decoding, End> {
-    match (ctx.dll().objects.face_at(this), object(ctx, api, this)?) {
-        (Some(Face::Decoder), Object::Decoder(decoding)) => Ok(decoding),
-        _ => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
     }
 }
 
