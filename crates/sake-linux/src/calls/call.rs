@@ -1,6 +1,7 @@
 //! ゲストの呼んだシステムコールの形。
 
 use super::*;
+use sake_linux_core::select::Timeout;
 
 mod schedule;
 pub use self::schedule::SchedulerCall;
@@ -90,6 +91,8 @@ pub enum Call {
     Poll,
     /// ppoll。
     PollFor,
+    /// `_newselect` と `pselect6`。値は待つ時間の形。
+    Select(Timeout),
     /// rt_sigaction。
     SignalAction,
     /// rt_sigprocmask。

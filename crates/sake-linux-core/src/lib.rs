@@ -60,6 +60,7 @@ pub mod remap;
 pub mod robust;
 pub mod sched_attr;
 pub mod schedule;
+pub mod select;
 pub mod signal;
 pub mod signals;
 pub mod socket;

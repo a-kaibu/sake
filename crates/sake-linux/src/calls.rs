@@ -50,6 +50,7 @@ mod copy;
 mod epoll;
 mod execute;
 mod files;
+mod interrupted;
 mod listing;
 mod netlink;
 mod opening;
@@ -74,7 +75,6 @@ pub use self::execute::Loaded;
 pub use self::numbers::FileCall;
 use self::attributes::{Extended, Subject};
 use self::time::Shape;
-use sake_linux_core::time::SECOND;
 
 /// 名乗るカーネルの版 (uname の release)。システムコールの表の大きさ [`LAST_CALL`] もこの版のもの。
 pub const RELEASE: &CStr = c"6.8.0";
@@ -152,56 +152,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return if number > LAST_CALL { Ok(Outcome::Answer(answer(Err(Errno::NoCall)))) } else { Err(End::Unsupported(Unsupported::Call(number))) };
         };
         settle(number, self.perform(call, request))
-    }
-
-    /// 待っていた `request` を、シグナルが中断する。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `End`
-    /// - 後: 眠りは残りの時間を書き、poll は起きたことを空にして EINTR。写し終えた分がある呼び出しはその長さ。他はやり直せる @test(handlers_run_like_linux)
-    pub(crate) fn interrupted(&mut self, request: &Request) -> Result<Interruption, End> {
-        let [first, second, third, fourth, ..] = request.arguments;
-        let interrupted = Interruption::Answer(answer(Err(Errno::Interrupted)));
-        let waits = self.resumed.absent(Absent::Unset, Waits { case: Case::EndlessSignal, done: 0, until: None, input: false, opened: None });
-        let left = waits.until.map(|until| until.nanos().saturating_sub(self.host.now().nanos())).absent(Absent::Omitted, 0);
-        let pair = [left / SECOND, left % SECOND];
-        let rest = if waits.done > 0 { Interruption::Answer(waits.done) } else { Interruption::Restartable };
-        // (相手を待っていた `open` は、記述子を閉じて、何も開かなかったことにする)
-        if let Some(fd) = waits.opened {
-            self.disk.files.close(fd).map_err(crate::run::broken)?;
-        }
-        let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
-        // (待ちの列から抜ける。期限を付けた待ちは、やり直さない)
-        if matches!(call, Call::Futex(_)) {
-            self.futexes.waiters.leave(self.number);
-            return Ok(if waits.until.is_some() { interrupted } else { rest });
-        }
-        // (残りの時間は、長さで待つ呼び出しだけが書く。書けない番地でも、答えは同じ)
-        if matches!(call, Call::Sleep) {
-            self.remaining(second, self.abi.encode(&pair))?;
-        } else if matches!(call, Call::SleepClock | Call::SleepClock64) {
-            if low32(second) & sleep::UNTIL == 0 {
-                let wide = matches!(call, Call::SleepClock64);
-                let bytes = if wide { Abi::Arm64.encode(&pair) } else { self.abi.encode(&pair) };
-                self.remaining(fourth, bytes)?;
-            }
-        } else if matches!(call, Call::Poll | Call::PollFor) {
-            self.forget_events(first, low32(second))?;
-            if matches!(call, Call::PollFor) && waits.until.is_some() {
-                self.memory.copy_out(third, &Abi::Arm64.encode(&pair))?;
-            }
-        } else if !matches!(call, Call::SignalSuspend | Call::OldSignalSuspend | Call::Pause | Call::EpollWait | Call::EpollPwait) {
-            return Ok(rest);
-        }
-        Ok(interrupted)
-    }
-
-    /// 残りの時間の並び `bytes` を `at` へ書く (`at` が 0 なら書かない)。
-    fn remaining(&mut self, at: u64, bytes: Vec<u8>) -> Result<(), End> {
-        if at != 0 {
-            self.memory.copy_out(at, &bytes)?;
-        }
-        Ok(())
     }
 
     /// clone3(2)。引数は `at` の `size` バイトの `struct clone_args`。

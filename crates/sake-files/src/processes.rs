@@ -47,6 +47,14 @@ impl<S: Store> Files<S> {
         self.tree.run(child, program).map(|_| ())
     }
 
+    /// 今のプロセスの記述子の表の大きさ (Linux の `max_fds`)。`select` は、これより上の番号を見ない。
+    ///
+    /// # 契約
+    /// - 後: 64 から始まり、開いた番号に合わせて広がった大きさ @test(select_waits_like_linux)
+    pub const fn table_size(&self) -> u32 {
+        self.table.held_size()
+    }
+
     /// プロセス `process` の、作るものから外す権限と、記述子の表の大きさ。居ないか終わっていれば `None`。
     ///
     /// # 契約

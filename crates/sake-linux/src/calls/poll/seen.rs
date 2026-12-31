@@ -1,6 +1,7 @@
 //! 見る記述子の指すものと、そこで起きていること。
 
 use sake_files::Ready;
+use sake_linux_core::select::Sets;
 
 use crate::input::Arrival;
 
@@ -29,6 +30,32 @@ pub(super) struct Watched {
     pub(super) seen: Seen,
     /// 待つこと。
     pub(super) events: u16,
+    /// `select` なら、入っている集合。
+    pub(super) selected: Option<Sets>,
+}
+
+impl Watched {
+    /// 起きたことがあるか。`select` は、入っている集合を満たすことだけを数える。
+    ///
+    /// # 契約
+    /// - 後: `poll` は起きたことの旗があるか、`select` は満たした集合があるか @test(select_waits_like_linux)
+    pub(super) const fn woken(self, arrival: Arrival) -> bool {
+        let returned = self.seen.returned(self.events, arrival);
+        match self.selected {
+            None => returned != 0,
+            Some(sets) => sets.answered(returned).any(),
+        }
+    }
+}
+
+/// 待つ記述子の一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Asking {
+    pub(super) fd: i32,
+    /// 待つこと。
+    pub(super) events: u16,
+    /// `select` なら、入っている集合。
+    pub(super) selected: Option<Sets>,
 }
 
 /// 見る記述子の指すもの。
