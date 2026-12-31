@@ -26,15 +26,6 @@ pub static APIS: [Api; 9] = [
     api!(Advapi32, "IsValidAcl", pure(guest) is_valid_acl),
 ];
 
-/// 番地 `acl` の一覧のバイト ([`memory::read_acl`])。
-///
-/// # 契約
-/// - 拒む: kome の失敗は `End`
-/// - 後: 頭の大きさのとおりのバイト。読めないか、頭の大きさが頭より小さければ `None` @test(sake::guests acls::the_default_host_matches_windows)
-pub(crate) fn read_acl(ctx: &mut Ctx<'_, '_, Advapi32>, acl: Va) -> Result<Option<Vec<u8>>, End> {
-    memory::read_acl(&mut guest(ctx), acl).map_err(|halt| ended("一覧を読む関数", halt))
-}
-
 /// 番地 `acl` の正しい一覧のバイト ([`memory::valid_acl`])。
 ///
 /// # 契約
