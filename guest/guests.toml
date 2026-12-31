@@ -17970,6 +17970,11 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "smalldc"
+about = "DC の小さな関数の答え (`guest/smalldc.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+
+[[guest]]
 name = "shellmask"
 about = "ShellExecuteExA の構造体の形・動詞・失敗の答えのゲスト (`guest/shellmask.c`)。"
 golden = true

@@ -1,5 +1,12 @@
 LIBRARY gdi32.dll
 EXPORTS
+UpdateColors@4
+SetColorAdjustment@8
+GetColorAdjustment@8
+CancelDC@4
+GetAspectRatioFilterEx@8
+SetMapperFlags@8
+FixBrushOrgEx@16
 GetRandomRgn@12
 GetMetaRgn@8
 SetMetaRgn@4
