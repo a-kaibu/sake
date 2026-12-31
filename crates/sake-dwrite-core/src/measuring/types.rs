@@ -13,12 +13,13 @@ use crate::justify::Page;
 use crate::layout;
 use crate::layout::measured::Measured;
 use crate::mapping;
+use crate::sign::Signs;
 use crate::typeset::Setting;
 
 /// 組むのに読む表と、測った値を据えるレイアウトの表。
-pub trait Table: mapping::Table + layout::calls::Table {}
+pub trait Table: mapping::Table + layout::calls::Table + Signs {}
 
-impl<T: mapping::Table + layout::calls::Table> Table for T {}
+impl<T: mapping::Table + layout::calls::Table + Signs> Table for T {}
 
 /// 方法が借りるもの。
 pub struct Measurer<'a> {
@@ -148,13 +149,38 @@ pub enum Asked {
         /// 原点の単精度の語。
         origin: [u32; 2],
     },
+    /// 印の IDWriteInlineObject::GetMetrics。
+    SignSize {
+        /// 印。
+        this: u32,
+        /// 出力先。
+        out: u32,
+    },
+    /// 印の IDWriteInlineObject::GetOverhangMetrics。
+    SignOverhang {
+        /// 印。
+        this: u32,
+        /// 出力先。
+        out: u32,
+    },
+    /// 印の IDWriteInlineObject::Draw。
+    SignDraw {
+        /// 印。
+        this: u32,
+        /// 描き手へ渡す値。
+        context: u32,
+        /// 描き手。
+        renderer: u32,
+        /// 原点の単精度の語。
+        origin: [u32; 2],
+    },
 }
 
 impl Asked {
-    /// 頼まれたレイアウト。
+    /// 頼まれたレイアウトか印。
     pub(super) const fn this(self) -> u32 {
         match self {
-            Self::Metrics { this, .. } | Self::Metrics1 { this, .. } | Self::Lines { this, .. } | Self::Clusters { this, .. } | Self::MinWidth { this, .. } | Self::Point { this, .. } | Self::Position { this, .. } | Self::Range { this, .. } | Self::Draw { this, .. } => this,
+            Self::Metrics { this, .. } | Self::Metrics1 { this, .. } | Self::Lines { this, .. } | Self::Clusters { this, .. } | Self::MinWidth { this, .. } | Self::Point { this, .. } | Self::Position { this, .. } | Self::Range { this, .. } | Self::Draw { this, .. } | Self::SignSize { this, .. } | Self::SignOverhang { this, .. } | Self::SignDraw { this, .. } => this,
         }
     }
 }

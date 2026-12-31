@@ -5,7 +5,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step};
 
 use super::types::{Asked, Measurer, Then, Want};
-use super::{layout_of, refused};
+use super::{refused, subject_of};
 use crate::cases::DwriteCase;
 use crate::compose::{Composed, Placed, composed};
 use crate::format::Choice;
@@ -13,6 +13,7 @@ use crate::hit::{Found, Map, mapped, narrowest, point, position, ranged};
 use crate::layout::state::Layout;
 use crate::levels::depth;
 use crate::place::{Across, Rise};
+use crate::sign::{boxes, flattened, overhang};
 use crate::typeset::narrow;
 use crate::wrap::cluster_flags;
 
@@ -80,8 +81,10 @@ fn map_of(layout: &Layout, composed: &Composed) -> Map {
 /// - 拒む: レイアウトでないポインタか [`composed`] の拒むもの。書けない出力先は access violation
 /// - 後: 向きの食い違いは数を 0 にして、他は何も書かずにその失敗。他は全体の寸法、行ごとの寸法、まとまりごとの寸法を書く @test(tests::conflicting_directions_count_nothing) @test(sake::guests dwlines::the_default_host_matches_windows) @test(sake::guests dwspacing::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows)
 pub(super) fn written(measurer: &mut Measurer<'_>, asked: Asked) -> Result<Step<Want, Then>, Halt> {
-    let layout = layout_of(measurer.table, asked.this())?.clone();
+    let (layout, sign) = subject_of(measurer.table, asked.this())?;
+    let layout = layout.clone();
     let composed = match composed(&measurer.setting(), &layout)? {
+        Ok(composed) if sign => flattened(composed),
         Ok(composed) => composed,
         Err(failed) => {
             if let Asked::Lines { total, .. } | Asked::Clusters { total, .. } | Asked::Range { total, .. } = asked {
@@ -134,7 +137,16 @@ pub(super) fn written(measurer: &mut Measurer<'_>, asked: Asked) -> Result<Step<
             let items: Vec<Vec<u32>> = found.into_iter().map(|found| Found { left: x + found.left, top: y + found.top, ..found }.words().to_vec()).collect();
             listed(measurer, &items, (out, room, total))?
         }
-        Asked::Draw { .. } => return Err(refused(DwriteCase::Unmeasured)),
+        Asked::SignSize { out, .. } => {
+            put(measurer, out, &[composed.bounds().width.to_bits(), 0, 0, 0])?;
+            0
+        }
+        Asked::SignOverhang { out, .. } => {
+            let found = overhang(&boxes(measurer.files, &composed)?, composed.bounds().width);
+            put(measurer, out, &found.map(f32::to_bits))?;
+            0
+        }
+        Asked::Draw { .. } | Asked::SignDraw { .. } => return Err(refused(DwriteCase::Unmeasured)),
     };
     Ok(Step::Done(Answer::new(result)))
 }

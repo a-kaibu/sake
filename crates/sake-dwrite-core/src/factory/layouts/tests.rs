@@ -58,7 +58,7 @@ proptest! {
                 prop_assert_eq!(matches!(next, Step::Ask(Laid::Sign(asked), _) if asked == sign), sign != 0);
                 prop_assert_eq!(memory.get(&OUT).copied(), Some(7));
             }
-            Step::Ask(Laid::Sign(_), _) => prop_assert!(false),
+            Step::Ask(Laid::Sign(_) | Laid::Ellipsis(_), _) => prop_assert!(false),
         }
     }
 
@@ -69,5 +69,13 @@ proptest! {
         let args = (ComObject(1), Va::new(OUT), DataLength(2), ComObject(2), width, width, SingleBits(scale), Va::new(0), Bool32(0), out());
         let step = CreateGdiCompatibleTextLayout::start(makes(&mut table, &mut memory), args).unwrap();
         prop_assert_eq!(matches!(step, Step::Done(_)), f32::from_bits(scale).is_nan());
+    }
+
+    #[test]
+    fn an_ellipsis_sign_needs_a_format(format in prop_oneof![Just(0), Just(2)]) {
+        let (mut table, mut memory) = (held(0), memory());
+        let step = CreateEllipsisTrimmingSign::start(makes(&mut table, &mut memory), (ComObject(1), ComObject(format), out())).unwrap();
+        prop_assert_eq!(matches!(step, Step::Done(answer) if answer.value == E_INVALIDARG), format == 0);
+        prop_assert_eq!(memory.get(&OUT).copied(), Some(0));
     }
 }

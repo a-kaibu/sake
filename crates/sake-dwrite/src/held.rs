@@ -43,7 +43,7 @@ fn owned(this: u32, kind: &Kind) -> Vec<Owned> {
     match kind {
         Kind::Factory(_) | Kind::Params(_) | Kind::Substitution | Kind::Loader | Kind::Strings(_) => Vec::new(),
         Kind::Format(format) => vec![Owned::Object(format.collection)],
-        Kind::Layout(layout) => {
+        Kind::Layout(layout) | Kind::Sign(layout) => {
             let mut holds = vec![Owned::Object(layout.factory), Owned::Object(layout.format.collection)];
             holds.extend(gripped(layout).iter().filter_map(|grip| match grip {
                 Grip::Collection(collection) => Some(Owned::Object(*collection)),

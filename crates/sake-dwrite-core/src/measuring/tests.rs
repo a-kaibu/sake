@@ -1,3 +1,6 @@
+use crate::cases::DwriteCase;
+use crate::sign::{Signs, get_break_conditions};
+use sake_winapi::step::Halt;
 use core::num::NonZeroU32;
 
 use kome::{InstanceId, ProcessId};
@@ -45,6 +48,12 @@ impl mapping::Table for Held {
     }
 }
 
+impl Signs for Held {
+    fn sign(&self, _: ComObject) -> Option<&Layout> {
+        None
+    }
+}
+
 impl layout::calls::Table for Held {
     fn layout(&self, this: ComObject) -> Option<&Layout> {
         self.0.layout(this)
@@ -84,5 +93,13 @@ proptest! {
         let args = (ComObject(1), Va::new(context), ComObject(0), sake_winapi::args::SingleBits(x), sake_winapi::args::SingleBits(y));
         let step = Draw::start(measurer(&mut table, &mut memory), args);
         prop_assert_eq!(step, Ok(Step::Done(Answer::new(0x8007_0057))));
+    }
+
+    #[test]
+    fn only_a_sign_has_break_conditions(this in 0_u32..4) {
+        let mut table = Held(one(3));
+        let mut memory = memory();
+        let asked = get_break_conditions(measurer(&mut table, &mut memory), (ComObject(this), Va::new(OUT), Va::new(OUT)));
+        prop_assert_eq!(asked, Err(Halt::Refused(DwriteCase::NotObject.into())));
     }
 }
