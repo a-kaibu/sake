@@ -112,7 +112,7 @@ impl Planner<'_> {
     ///
     /// 測っていない状態か、壊れた効果。
     ///
-    /// @test(sake::guests d3dxfxsave::the_default_host_matches_windows)
+    /// @test(effect::apply::tests::only_constants_and_textures_are_stated)
     pub fn stated(&self, pass: &Pass) -> Result<Vec<Call>, Refusal> {
         let mut calls = Vec::new();
         for state in self.flat(pass)? {
