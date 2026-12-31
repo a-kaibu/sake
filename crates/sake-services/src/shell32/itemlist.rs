@@ -169,8 +169,7 @@ fn bodies(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Result
 ///
 /// # 契約
 /// - 拒む: [`bodies`] の拒むものと、[`append_item`] の拒む項目は `End`
-/// - 後: 項目を順に道筋にしたもの。項目が無ければ利用者のデスクトップの道筋 @test(sake::guests knownfolders::the_default_host_matches_windows)
-///    @test(sake::guests shpaths::the_default_host_matches_windows)
+/// - 後: 項目を順に道筋にしたもの。項目が無ければ利用者のデスクトップの道筋 @test(sake::guests knownfolders::the_default_host_matches_windows) @test(sake::guests shpaths::the_default_host_matches_windows)
 fn path_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, list: Va) -> Result<Vec<u8>, End> {
     let mut path = Vec::new();
     let bodies = bodies(ctx, api, list)?;
