@@ -7,6 +7,7 @@
 use sake_save::Save;
 
 pub mod calls;
+pub mod icons;
 mod made;
 mod shapes;
 mod table;
