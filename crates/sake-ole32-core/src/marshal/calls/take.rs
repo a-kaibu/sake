@@ -2,13 +2,15 @@
 
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::{Argument, Slot};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::Halt;
 
 use super::super::{HEAD, HEAD_BYTES, Mark, OBJREF, Objref, REST_BYTES};
 use super::{Flow, NOT_INITIALIZED, Next, Purpose, Taking, call, finish, home, marshalling, mismatched, own_stream, release_all, stream};
 use crate::cases::Ole32Case;
-use crate::classobj::calls::{give, refused};
+use crate::classobj::calls::refused;
 use crate::guid::calls::{E_INVALIDARG, S_OK};
+use crate::out::give_pointer;
 use crate::registry::{Done, Registry, StreamAsk, StreamTold};
 use crate::request::Told;
 
@@ -26,16 +28,16 @@ fn read(state: &Registry<'_>, from: Va, home: super::Home, purpose: Purpose) -> 
 }
 
 /// 取り出しを始める。`release` なら読んだ流れを放す。
-fn fetch(state: &mut Registry<'_>, (from, iid, out): (Va, Va, Va), release: bool) -> Result<Flow, Halt> {
+fn fetch(state: &mut Registry<'_>, (from, iid, out): (Va, Va, WordOut), release: bool) -> Result<Flow, Halt> {
     let Some(home) = home(state)? else { return Ok(NOT_INITIALIZED) };
-    if from.get() == 0 || out.get() == 0 {
+    if from.get() == 0 || out.at().get() == 0 {
         return Ok(finish(E_INVALIDARG));
     }
-    give(&mut state.guest, out, 0)?;
+    give_pointer(&mut state.guest, out, 0)?;
     read(state, from, home, Purpose::Fetch { iid, out, release })
 }
 
-fn unmarshal(state: &mut Registry<'_>, args: (Va, Va, Va)) -> Result<Flow, Halt> {
+fn unmarshal(state: &mut Registry<'_>, args: (Va, Va, WordOut)) -> Result<Flow, Halt> {
     fetch(state, args, false)
 }
 
@@ -45,10 +47,10 @@ marshalling!(
     /// # 契約
     /// - 拒む: ole32 の流れでない流れ、ほかのアパートメントの控えは `Unsupported`
     /// - 後: 控えがあれば IID の口を尋ね、無ければ CO_E_OBJNOTCONNECTED。先頭の [`HEAD`] バイトが足りなければ STG_E_READFAULT、標準の OBJREF でなければ RPC_E_INVALID_OBJREF @test(sake::guests comarshal::the_default_host_matches_windows)
-    CoUnmarshalInterface(Va, Va, Va), unmarshal
+    CoUnmarshalInterface(Va, Va, WordOut), unmarshal
 );
 
-fn unmarshal_once(state: &mut Registry<'_>, args: (Va, Va, Va)) -> Result<Flow, Halt> {
+fn unmarshal_once(state: &mut Registry<'_>, args: (Va, Va, WordOut)) -> Result<Flow, Halt> {
     fetch(state, args, true)
 }
 
@@ -57,7 +59,7 @@ marshalling!(
     ///
     /// # 契約
     /// - 後: [`CoUnmarshalInterface`] と同じに取り出し、読んだ流れを放す @test(sake::guests comarshal::the_default_host_matches_windows)
-    CoGetInterfaceAndReleaseStream(Va, Va, Va), unmarshal_once
+    CoGetInterfaceAndReleaseStream(Va, Va, WordOut), unmarshal_once
 );
 
 fn discard(state: &Registry<'_>, (from,): (Va,)) -> Result<Flow, Halt> {
@@ -122,7 +124,7 @@ pub(super) fn concluded(state: &mut Registry<'_>, taking: Taking, mark: Result<M
             release_all(state, gone, S_OK)
         }
         Purpose::Fetch { iid, out, release: _ } => match identity {
-            Some(identity) => call(state, identity, Slot::QUERY_INTERFACE, vec![Argument::Value(iid.get()), Argument::Value(out.get())], Next::Unmarshaled(mark)),
+            Some(identity) => call(state, identity, Slot::QUERY_INTERFACE, vec![Argument::Value(iid.get()), Argument::Value(out.at().get())], Next::Unmarshaled(mark)),
             None => Ok(finish(CO_E_OBJNOTCONNECTED)),
         },
     }

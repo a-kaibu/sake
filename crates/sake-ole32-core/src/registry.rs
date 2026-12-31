@@ -71,7 +71,7 @@ impl Registry<'_> {
 
     /// オブジェクト `object` に口 `iid` を尋ねる頼み。IID と書き戻し先は呼ぶ側の場所で渡し、戻った 2 番目の中身が口。
     pub(crate) fn query(&mut self, object: u32, iid: Clsid) -> Result<Request, Halt> {
-        self.method(object, Slot::QUERY_INTERFACE, vec![Argument::Block(iid.to_vec()), Argument::Block(vec![0; 4])])
+        self.method(object, Slot::QUERY_INTERFACE, vec![Argument::Block(iid.to_vec()), Argument::Block(vec![0; if self.word == Word::Wide { 8 } else { 4 }])])
     }
 }
 

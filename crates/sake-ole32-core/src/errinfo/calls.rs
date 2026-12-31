@@ -4,6 +4,7 @@ use kome::ThreadId;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Reserved};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::invoke::{Argument, Invoke, Slot};
 use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt, KeepError, Operation, Step};
@@ -27,6 +28,8 @@ const IID_ERROR_INFO: [u8; 16] = [0x20, 0xB1, 0xF2, 0x1C, 0x7D, 0x54, 0x1B, 0x10
 pub struct Informed<'a> {
     /// 呼んだプロセスのメモリ。
     pub guest: Guest<'a>,
+    /// プログラムの番地の幅。
+    pub word: Word,
     /// スレッドごとの情報。
     pub errors: &'a mut Errors,
     /// 呼んだスレッド。
@@ -44,7 +47,7 @@ pub enum Next {
     /// 初めて触れたスレッドの最後のエラーを 0 にした。持つ情報を渡す。
     Get {
         /// 出力先。
-        out: Va,
+        out: WordOut,
     },
     /// 前の情報を Release した。新しい情報を AddRef する。
     Released {
@@ -56,7 +59,7 @@ pub enum Next {
         /// 頼んだ情報。
         object: u32,
         /// 出力先。
-        out: Va,
+        out: WordOut,
     },
     /// 情報の数え上げか手放しが済んだ。S_OK を返す。
     Counted,
@@ -66,19 +69,19 @@ pub enum Next {
 type Flow = Step<Request, Next>;
 
 /// 情報 `object` の表の `slot` 番目を呼び、`next` へ進む。
-fn call(guest: &mut Guest<'_>, object: u32, slot: Slot, rest: Vec<Argument>, next: Next) -> Result<Flow, Halt> {
-    Ok(Step::Ask(Request::Call(Invoke::method(guest, (ComObject(object), Word::Narrow), slot, rest)?), next))
+fn call((guest, word): (&mut Guest<'_>, Word), object: u32, slot: Slot, rest: Vec<Argument>, next: Next) -> Result<Flow, Halt> {
+    Ok(Step::Ask(Request::Call(Invoke::method(guest, (ComObject(object), word), slot, rest)?), next))
 }
 
-/// 番地 `out` へ NULL を書いて `answer` を返す。
-fn nothing(guest: &mut Guest<'_>, out: Va, answer: u32) -> Result<Flow, Halt> {
-    guest.write(out, &[0; 4])?;
+/// 出力先 `out` へ番地の幅の NULL を書いて `answer` を返す。
+fn nothing(guest: &mut Guest<'_>, out: WordOut, answer: u32) -> Result<Flow, Halt> {
+    guest.write(out.at(), &out.encoded(0))?;
     Ok(Step::Done(Answer::new(answer)))
 }
 
 /// 新しい情報 `new` を AddRef する。
-fn keep(guest: &mut Guest<'_>, new: u32) -> Result<Flow, Halt> {
-    if new == 0 { Ok(Step::Done(Answer::new(S_OK))) } else { call(guest, new, Slot::ADD_REF, Vec::new(), Next::Counted) }
+fn keep((guest, word): (&mut Guest<'_>, Word), new: u32) -> Result<Flow, Halt> {
+    if new == 0 { Ok(Step::Done(Answer::new(S_OK))) } else { call((guest, word), new, Slot::ADD_REF, Vec::new(), Next::Counted) }
 }
 
 /// 頼みが済んだ後の一手。
@@ -86,25 +89,25 @@ fn keep(guest: &mut Guest<'_>, new: u32) -> Result<Flow, Halt> {
 /// # Errors
 ///
 /// 触れられない番地と、読めない関数の表は access violation。
-fn proceed(Informed { mut guest, errors, thread }: Informed<'_>, next: Next, told: Told) -> Result<Flow, Halt> {
+fn proceed(Informed { mut guest, word, errors, thread }: Informed<'_>, next: Next, told: Told) -> Result<Flow, Halt> {
     let slot = errors.0.entry(thread).or_default();
     match (next, told) {
         (Next::Set { new }, Told::Kept) => match slot.replace(new) {
-            0 => keep(&mut guest, new),
-            old => call(&mut guest, old, Slot::RELEASE, Vec::new(), Next::Released { new }),
+            0 => keep((&mut guest, word), new),
+            old => call((&mut guest, word), old, Slot::RELEASE, Vec::new(), Next::Released { new }),
         },
         (Next::Get { out }, Told::Kept) => match slot.held {
             0 => nothing(&mut guest, out, S_FALSE),
             object => {
-                let rest = vec![Argument::Block(IID_ERROR_INFO.to_vec()), Argument::Value(out.get())];
-                call(&mut guest, object, Slot::QUERY_INTERFACE, rest, Next::Asked { object, out })
+                let rest = vec![Argument::Block(IID_ERROR_INFO.to_vec()), Argument::Value(out.at().get())];
+                call((&mut guest, word), object, Slot::QUERY_INTERFACE, rest, Next::Asked { object, out })
             }
         },
-        (Next::Released { new }, Told::Returned(_)) => keep(&mut guest, new),
+        (Next::Released { new }, Told::Returned(_)) => keep((&mut guest, word), new),
         (Next::Asked { out, .. }, Told::Returned(result)) if result.value.cast_signed() < 0 => nothing(&mut guest, out, result.value),
         (Next::Asked { object, .. }, Told::Returned(_)) => {
             if slot.give(object) {
-                call(&mut guest, object, Slot::RELEASE, Vec::new(), Next::Counted)
+                call((&mut guest, word), object, Slot::RELEASE, Vec::new(), Next::Counted)
             } else {
                 Ok(Step::Done(Answer::new(S_OK)))
             }
@@ -123,12 +126,12 @@ fn touched(state: Informed<'_>, next: Next) -> Result<Flow, Halt> {
 
 /// エラーの情報の関数を、始め方 `$start` で作る。
 macro_rules! information {
-    ($(#[$doc:meta])* $name:ident, $start:path) => {
+    ($(#[$doc:meta])* $name:ident, $args:ty, $start:path) => {
         $(#[$doc])*
         pub struct $name;
 
         impl Operation for $name {
-            type Args = (Reserved, Va);
+            type Args = $args;
             type State<'a> = Informed<'a>;
             type Ask = Request;
             type Next = Next;
@@ -148,16 +151,16 @@ fn set(state: Informed<'_>, (reserved, new): (Reserved, Va)) -> Result<Flow, Hal
     if reserved.0 == 0 { touched(state, Next::Set { new: new.get() }) } else { Ok(Step::Done(Answer::new(E_INVALIDARG))) }
 }
 
-fn get(mut state: Informed<'_>, (reserved, out): (Reserved, Va)) -> Result<Flow, Halt> {
+fn get(mut state: Informed<'_>, (reserved, out): (Reserved, WordOut)) -> Result<Flow, Halt> {
     if reserved.0 == 0 { touched(state, Next::Get { out }) } else { nothing(&mut state.guest, out, E_INVALIDARG) }
 }
 
 information!(
     /// `SetErrorInfo(予約, 情報)`。
-    SetErrorInfo, set
+    SetErrorInfo, (Reserved, Va), set
 );
 
 information!(
     /// `GetErrorInfo(予約, 情報の出力先)`。
-    GetErrorInfo, get
+    GetErrorInfo, (Reserved, WordOut), get
 );
