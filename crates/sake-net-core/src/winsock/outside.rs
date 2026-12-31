@@ -8,7 +8,7 @@ use sake_save::Save;
 
 use crate::inet::Endpoint;
 use crate::inet::attempts::Unreached;
-use crate::inet::outbound::{Distrust, Letter, Outbound, SecureOutbound, Stalled};
+use crate::inet::outbound::{Distrust, Letter, Outbound, Secure, SecureOutbound, Stalled};
 use crate::local::{Ends, Shut, Trouble};
 
 use super::Machine;
@@ -22,12 +22,12 @@ pub(super) struct Dialing {
     to: Endpoint,
     /// 呼ぶ側に頼んだか。
     asked: bool,
-    /// TLS で包むなら、証明書を照らす相手の名前。
-    server: Option<String>,
+    /// TLS で包むなら、相手に求めること。
+    server: Option<Secure>,
 }
 
 impl Dialing {
-    pub(super) const fn new(to: Endpoint, server: Option<String>) -> Dialing {
+    pub(super) const fn new(to: Endpoint, server: Option<Secure>) -> Dialing {
         Dialing { to, asked: false, server }
     }
 }
@@ -182,7 +182,7 @@ impl<O: Copy + Ord> Machine<O> {
 }
 
 impl<O: Copy + Ord> SecureOutbound for Machine<O> {
-    fn secure_dials(&mut self) -> Vec<(u64, Endpoint, String)> {
+    fn secure_dials(&mut self) -> Vec<(u64, Endpoint, Secure)> {
         let mut asked = Vec::new();
         for (&number, dialing) in &mut self.outside.dials {
             if let Some(server) = &dialing.server

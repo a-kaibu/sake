@@ -159,15 +159,6 @@ fn text_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<
     abi::read_name(ctx.core().process, ctx.env(), Va::new(addr), LIMIT, unsupported(api, User32Case::ControlTextTooLong)).or_raise(at)
 }
 
-/// `hwnd` が、引き継いだコンボボックスの開く一覧 (ComboLBox) の番号か。
-///
-/// # 契約
-/// - 後: 一覧の番号なら真 @test(sake::guests qlieconf::the_default_host_matches_windows)
-#[must_use]
-pub(super) fn is_list(user: &User, hwnd: Hwnd) -> bool {
-    lists(&user.inherited, hwnd)
-}
-
 /// 引き継いだ部品 `inherited` のコンボボックスの開く一覧の番号か。
 pub(super) fn lists(inherited: &sake_ordered::BTreeMap<Hwnd, Inherited>, hwnd: Hwnd) -> bool {
     inherited.combo_list(hwnd)
@@ -180,18 +171,6 @@ impl ListOwner for Inherited {
             Inherited::Tab(_) | Inherited::List(_) | Inherited::Wide => None,
         }
     }
-}
-
-/// ウィンドウの番号 `hwnd` が、コンボボックスの開く一覧なら止める。一覧は Windows では本当のウィンドウだが、中身を測っていない。
-///
-/// # 契約
-/// - 拒む: 引き継いだコンボボックスの一覧の番号なら `End`
-/// - 後: 他の番号なら何もしない @test(sake::guests qlieconf::the_default_host_matches_windows)
-pub(super) fn refuse_list(user: &User, hwnd: Hwnd) -> Result<(), End> {
-    if is_list(user, hwnd) {
-        return Err(unsupported("ComboLBox", User32Case::ComboListWindow));
-    }
-    Ok(())
 }
 
 /// 引き継いだコンボボックスの開く一覧のウィンドウがあるか。

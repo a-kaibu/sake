@@ -436,7 +436,7 @@ wicjpgshort.golden、windows-2025)。
 
 ## ゲストの作った流れの JPEG
 
-段階の無い 8 ビットの JPEG (灰色、4:4:4、4:2:0) を WICDecodeMetadataCacheOnDemand で開いて写すときの呼び順 (guest/wicstreamjpg.golden、
+段階の無い 8 ビットの JPEG (灰色、4:4:4、4:2:2、4:2:0) を WICDecodeMetadataCacheOnDemand で開いて写すときの呼び順 (guest/wicstreamjpg.golden、
 windows-2025)。
 
 - 名乗りを調べる順は PNG と同じで、JPEG の読み手の番は 0 から数えて 4 番目の戻しである。失敗すると COMPONENTNOTFOUND。
@@ -450,6 +450,7 @@ windows-2025)。
 - 画素の読みの失敗は、解読できる行だけを書いて BADIMAGE。その後は読み足さず、戻る写しで初めから読み直す。
 - 流れが絵の途中で終わると、Windows は足りないビットを 0 として解読し、続く区画を灰色にする (下の「途中で切れた JPEG」)。
 - 写しの読み直しは、呼ばれたときの位置でなく流れの先頭から読む。先頭が JPEG でなければ BADHEADER。
+- 4:2:2 は前後の行を見ないので、行 `y` には `y / 8` 番目の MCU の行まで要る (guest/wicstj422.golden)。
 - 段階のある JPEG とほかの細かさは `UnmeasuredFile` で止まる。
 
 WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):

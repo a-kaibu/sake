@@ -5,9 +5,10 @@ use std::net::{SocketAddr, TcpStream};
 use std::sync::Arc;
 
 use rustls::pki_types::ServerName;
-use rustls::{CertificateError, ClientConfig, ClientConnection, RootCertStore, StreamOwned};
+use rustls::{CertificateError, ClientConfig, ClientConnection, StreamOwned};
 use sake_files::Stalled;
 use sake_net_core::inet::outbound::{Distrust, SecureOutbound};
+use sake_tls::Trust;
 
 use super::link::{Link, Secured};
 use super::peer::Peer;
@@ -22,24 +23,6 @@ pub(super) enum Failed {
     Distrusted(Distrust),
 }
 
-/// `roots` を信じる設定。
-///
-/// # Errors
-///
-/// TLS の版を選べなければ rustls の失敗。
-pub(crate) fn trusting(roots: RootCertStore) -> Result<Arc<ClientConfig>, rustls::Error> {
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    let config = ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions()?.with_root_certificates(roots).with_no_client_auth();
-    Ok(Arc::new(config))
-}
-
-/// このプロセスの OS の信頼する根。読めない証明書は信じる根に入らない。
-pub(crate) fn operating_system_roots() -> RootCertStore {
-    let mut roots = RootCertStore::empty();
-    roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
-    roots
-}
-
 /// rustls の失敗を、信じられない訳にする。
 fn distrust(error: &io::Error) -> Distrust {
     let certificate = match error.get_ref().and_then(|inner| inner.downcast_ref::<rustls::Error>()) {
@@ -49,6 +32,8 @@ fn distrust(error: &io::Error) -> Distrust {
     };
     if matches!(certificate, CertificateError::UnknownIssuer) {
         Distrust::Issuer
+    } else if matches!(certificate, CertificateError::InvalidPurpose | CertificateError::InvalidPurposeContext { .. }) {
+        Distrust::Usage
     } else if matches!(certificate, CertificateError::Expired | CertificateError::ExpiredContext { .. } | CertificateError::NotValidYet | CertificateError::NotValidYetContext { .. }) {
         Distrust::Date
     } else if matches!(certificate, CertificateError::NotValidForName | CertificateError::NotValidForNameContext { .. }) {
@@ -78,15 +63,18 @@ impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K, 
     /// # Errors
     ///
     /// 内部の表の食い違いは [`Stalled::Broken`]。
-    pub(super) fn secure<O: SecureOutbound<Dialer = D, Socket = K, Sender = S>>(&mut self, wire: &mut O, config: &Arc<ClientConfig>) -> Result<bool, Stalled>
+    pub(super) fn secure<O: SecureOutbound<Dialer = D, Socket = K, Sender = S>>(&mut self, wire: &mut O, trust: &mut Trust) -> Result<bool, Stalled>
     where
         D: 'static,
     {
         for (dialer, endpoint, server) in wire.secure_dials() {
             let connect = self.connect.clone();
-            let config = Arc::clone(config);
+            let Ok(config) = trust.config(server.ignored) else {
+                wire.distrusted(dialer, Distrust::Handshake);
+                continue;
+            };
             let to = self.alias.outward(endpoint);
-            self.securing.push(Calling::start(dialer, move || handshake(connect(to).map_err(Failed::Unreached)?, server, config)));
+            self.securing.push(Calling::start(dialer, move || handshake(connect(to).map_err(Failed::Unreached)?, server.name, config)));
         }
         let mut moved = false;
         for (dialer, answered) in arrived(&mut self.securing, || Err(Failed::Unreached(io::ErrorKind::Other.into()))) {
