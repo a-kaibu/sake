@@ -74,7 +74,8 @@ const fn pages(bytes: u32, wanted: Wanted) -> Built7 {
 
 /// `form` の頂点の中身のページを頼む。
 fn sized(form: Vertices) -> Built7 {
-    let bytes = Run { count: form.numverts, stride: fvf_stride(form.fvf) }.bytes().filter(|bytes| *bytes != 0);
+    // 位置の無い FVF (大きさ 0) も作る (実機: d3d7vb.golden)。
+    let bytes = Run { count: form.numverts, stride: fvf_stride(form.fvf) }.bytes();
     pages(bytes.ok_or(Halt::Refused(DdrawCase::VertexBufferTooLarge.into()))?, Wanted::Vertices(form))
 }
 
@@ -114,7 +115,7 @@ fn next(mut state: Surfaces<'_>, buffering: Buffering, built: &Built) -> Built7 
 /// IDirect3D7::CreateVertexBuffer。頂点の数 0 と、IDirectDraw・2 から求めた IDirect3D7 は E_INVALIDARG。
 ///
 /// # 契約
-/// - 拒む: IDirect3D7 でない、読めない記述、大きさが 0 か 32 ビットに収まらないなら扱わない使い方
+/// - 拒む: IDirect3D7 でない、読めない記述、大きさが 32 ビットに収まらないなら扱わない使い方
 /// - 後: 参照 1 の頂点バッファを作り、IDirect3D7 の持ち主の参照を一つ増やして番地を書き DD_OK @test(ddraw_vertex_buffers_ask_for_their_bytes) @test(sake::guests d3d7vb::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 pub struct CreateVertexBuffer7;
 

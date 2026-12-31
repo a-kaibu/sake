@@ -28,8 +28,20 @@ proptest! {
             (_, false) => prop_assert!(matches!(step, Step::Done(answer) if answer.value == D3DERR_INVALIDVERTEXFORMAT)),
             (_, true) => prop_assert!(matches!(step, Step::Ask(Build::Pages(bytes), _) if bytes == count.wrapping_mul(32))),
         }
+        if let Some(Kind::Direct3d { version, .. }) = table.objects.get_mut(&THIS.0).map(|object| &mut object.kind) {
+            *version = Direct3dVersion::Seventh;
+        }
+        if let Some(Kind::Device(device)) = table.objects.get_mut(&DRAW).map(|object| &mut object.kind) {
+            **device = Device::new(DrawVersion::Seventh, Maker::Ex);
+        }
         let seventh = run(&mut table, &mut memory, |state| CreateVertexBuffer7::start(state, (THIS, DATA, OUT, ComObject(0))));
-        prop_assert!(seventh.map(drop).is_err());
+        // 頂点があれば、位置の無い FVF でも大きさ 0 のページを頼む。
+        if count == 0 {
+            prop_assert!(matches!(seventh, Ok(Step::Done(answer)) if answer.value == E_INVALIDARG));
+        } else {
+            let bytes = count.wrapping_mul(if tl { 32 } else { 0 });
+            prop_assert!(matches!(seventh, Ok(Step::Ask(Build::Pages(asked), _)) if asked == bytes));
+        }
     }
 
     #[test]
