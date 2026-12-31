@@ -12,9 +12,11 @@ use sake_winapi::args::{ComObject, EnumNumber};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{DONE, Painter, Painting, paint, ready, target};
+use super::{DONE, Painter, Painting, canvas_of, paint, queued, ready, target};
 use crate::cases::{D2d1Case, E_INVALIDARG};
 use crate::drawing::{refused, words};
+use crate::lists::{Replay, placed, plain};
+use sake_vector::scene::WRONG_STATE;
 use crate::image::{Asked, Numbers, Placement, aligned, asked, exact_when_aligned, one_to_one};
 
 /// D2DERR_BITMAP_BOUND_AS_TARGET。
@@ -111,6 +113,27 @@ pub fn draw_interpolated_bitmap(mut painter: Painter<'_>, (this, bitmap, place, 
     draw_bitmap(painter, (this, bitmap, place, opacity, mode, source))
 }
 
+/// 記録 `list` の塗りを、描画先 `this` にずれ `offset` で描く。
+fn replay(painting: &mut dyn Painting, (this, list): (u32, u32), offset: Option<[Real; 2]>) -> Result<Answer, Halt> {
+    let held = target(painting, this).map_err(refused)?;
+    plain(held).map_err(refused)?;
+    if held.queue.layered() {
+        return Err(refused(D2d1Case::UnmeasuredList));
+    }
+    let taken = painting.list(list).ok_or_else(|| refused(D2d1Case::NotObject))?;
+    if !taken.replayable() {
+        target(painting, this).map_err(refused)?.record(WRONG_STATE);
+        return DONE;
+    }
+    let commands = taken.commands.clone();
+    let canvas = canvas_of(painting, this).map_err(refused)?;
+    for command in commands {
+        let step = placed(&command, Replay { canvas, offset }).map_err(refused)?;
+        queued(painting, this, step).map_err(refused)?;
+    }
+    DONE
+}
+
 /// DrawBitmap の置く所 `place` と元の所 `source` で、ビットマップ `bitmap` の画素が描画先の画素にちょうど重なるか。
 fn overlaps(painter: &mut Painter<'_>, (this, bitmap): (ComObject, ComObject), [place, source]: [Va; 2]) -> Result<bool, Halt> {
     let place = optional::<4>(&mut painter.guest, place)?;
@@ -132,6 +155,13 @@ pub fn draw_image(mut painter: Painter<'_>, (this, image, offset, rectangle, int
     let painting = painter.painting;
     if !ready(painting, this.0, Some(image.0)).map_err(refused)? {
         return DONE;
+    }
+    if painting.list(image.0).is_some() {
+        // 記録は、元の所を渡さない SOURCE_OVER と、最も近い画素か線形の引き方を測った (guest/d2dlist.golden)。
+        if rectangle.is_some() || composite.0 != 0 || interpolation.0 > LAST_SAMPLING {
+            return Err(refused(D2d1Case::UnmeasuredList));
+        }
+        return replay(painting, (this.0, image.0), offset);
     }
     let how = match asked(Numbers { interpolation: interpolation.0, composite: composite.0 }) {
         Asked::Draw(how) => how,

@@ -1,3 +1,4 @@
+use crate::lists::{List, Lists};
 use crate::cases::E_INVALIDARG;
 use sake_d3d11_core::lives::{Kind, Objects};
 use sake_ordered::BTreeMap;
@@ -44,6 +45,14 @@ impl Factories for World {
     fn geometry_factory(&self, _at: u32) -> Option<u32> {
         None
     }
+}
+
+impl Lists for World {
+    fn list(&mut self, _at: u32) -> Option<&mut List> {
+        None
+    }
+
+    fn unpin(&mut self, _at: u32) {}
 }
 
 impl Surfaces for World {

@@ -1,3 +1,5 @@
+use crate::lists::{List, Lists};
+use sake_vector::image::Pixel;
 use proptest::prelude::*;
 use sake_winapi::args::EnumNumber;
 use sake_ordered::BTreeMap;
@@ -48,7 +50,19 @@ impl Targets for World {
     }
 }
 
+impl Lists for World {
+    fn list(&mut self, _at: u32) -> Option<&mut List> {
+        None
+    }
+
+    fn unpin(&mut self, _at: u32) {}
+}
+
 impl Painting for World {
+    fn colored(&self, brush: u32) -> Result<Pixel, D2d1Case> {
+        if brush == BRUSH.0 { Ok(blend::solid([Real::ONE; 4], Real::ONE)) } else { Err(D2d1Case::UnmeasuredList) }
+    }
+
     fn device_of(&self, at: u32) -> Option<u32> {
         (1..=5).contains(&at).then_some(if at == FOREIGN.0 { 11 } else { 10 })
     }

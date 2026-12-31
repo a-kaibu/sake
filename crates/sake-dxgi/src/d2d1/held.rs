@@ -43,14 +43,14 @@ impl Owners for D2d1 {
     fn window(&self, at: u32) -> Option<u32> {
         match self.held_target(at)?.place {
             Place::Window { hwnd, .. } => Some(hwnd),
-            Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Dc { .. } | Place::Wic { .. } => None,
+            Place::Bitmap(_) | Place::Context | Place::Recording(_) | Place::Bound(_) | Place::Dc { .. } | Place::Wic { .. } => None,
         }
     }
 
     fn target_bitmap(&self, at: u32) -> Option<u32> {
         match self.held_target(at)?.place {
             Place::Bitmap(bitmap) => Some(bitmap),
-            Place::Window { .. } | Place::Context | Place::Bound(_) | Place::Dc { .. } | Place::Wic { .. } => None,
+            Place::Window { .. } | Place::Context | Place::Recording(_) | Place::Bound(_) | Place::Dc { .. } | Place::Wic { .. } => None,
         }
     }
 
