@@ -13,6 +13,7 @@ typedef struct { DWORD width, height, depth, mips, format, usage, bind, cpu, mis
 
 static const char SOURCE[] =
     "float4 ramp_(float4 p : SV_Position) : SV_Target { return float4(1, 0.5, 0.25, (floor(p.x) + 32 * floor(p.y)) / 255); }\n"
+    "float4 cells_(float4 p : SV_Position) : SV_Target { return float4(1, 0.5, 0.25, (floor(p.x / 4) + 16 * floor(p.y / 4)) / 255); }\n"
     "float4 given_(float4 p : SV_Position, float4 uv : TEXCOORD0) : SV_Target { return float4(0.5, 0.25, 1, uv.z); }\n"
     "struct TWO { float4 first : SV_Target0; float4 second : SV_Target1; };\n"
     "TWO two_(float4 p : SV_Position, float4 uv : TEXCOORD0) { TWO o; o.first = float4(1, 0, 0, uv.z); o.second = float4(0, 1, 0, uv.w); return o; }\n";
@@ -111,6 +112,15 @@ void entry(void) {
         show("first", &to, 1);
         show("second", &other, 1);
     }
+    drop(&other);
+    drop(&to);
+    to = target(64, 64, 28);
+    clear(&to, 0, 0, 0, 0);
+    paint(cover, 0xffffffffu);
+    code = build("cells_", "ps_4_0", &size);
+    use(shader(code, size));
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    show("cells", &to, 1);
     put("d3d11a2c: end\r\n");
     ExitProcess(42);
 }
