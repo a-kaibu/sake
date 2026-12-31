@@ -1684,3 +1684,7 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 ## 見える子の大きさと位置を替える
 
 親は WM_ERASEBKGND で消して描き直す。WS_CLIPCHILDREN の親の中で広げた子は、親の後に子の WM_NCPAINT と WM_ERASEBKGND も送る。他の親の中で広げた子は次の WM_PAINT で枠と中を描く。縮めた子と、大きさを変えずに動かした子は WM_PAINT を受けない。孫は何も受けない (`guest/movetree.golden`)。
+
+## 見える一番外の窓の大きさと位置を替える
+
+MoveWindow と SetWindowPos は同じ列で、子と孫は何も受け取らずに共に動く。大きさを替えると WM_NCCALCSIZE・WM_NCPAINT・WM_ERASEBKGND を送り、広げた窓だけが後で WM_PAINT を受ける。位置だけなら描かない (`guest/topsize.golden`)。
