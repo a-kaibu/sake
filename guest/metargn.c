@@ -198,5 +198,21 @@ void entry(void) {
     ANSWER("set.complex.over.simple", SetMetaRgn(dc));
     state("after.set.complex.over.simple");
     RestoreDC(dc, -1);
+
+    /* 面の外にはみ出す切り抜きを meta にする。 */
+    SelectClipRgn(dc, NULL);
+    ANSWER("save.outside", SaveDC(dc));
+    clip(100, 100, 120, 120);
+    ANSWER("set.off.surface", SetMetaRgn(dc));
+    state("after.set.off.surface");
+    RestoreDC(dc, -1);
+    ANSWER("save.partly", SaveDC(dc));
+    two = CreateRectRgn(2, 2, 6, 6);
+    SetRectRgn(other, 30, 30, 40, 40);
+    CombineRgn(two, two, other, 2);
+    SelectClipRgn(dc, two);
+    ANSWER("set.partly.off", SetMetaRgn(dc));
+    state("after.set.partly.off");
+    RestoreDC(dc, -1);
     ExitProcess(42);
 }
