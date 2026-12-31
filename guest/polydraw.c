@@ -10,6 +10,8 @@ IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, POINT *old);
 IMPORT BOOL WINAPI PolylineTo(HDC dc, const POINT *points, DWORD count);
 IMPORT BOOL WINAPI PolyBezierTo(HDC dc, const POINT *points, DWORD count);
 IMPORT BOOL WINAPI ArcTo(HDC dc, int left, int top, int right, int bottom, int x1, int y1, int x2, int y2);
+IMPORT BOOL WINAPI Polyline(HDC dc, const POINT *points, int count);
+IMPORT BOOL WINAPI Polygon(HDC dc, const POINT *points, int count);
 IMPORT BOOL WINAPI LineTo(HDC dc, int x, int y);
 IMPORT HGDIOBJ WINAPI CreatePen(int style, int width, COLORREF color);
 IMPORT BOOL WINAPI BeginPath(HDC dc);
@@ -185,6 +187,33 @@ static void follows(void) {
     }
 }
 
+/* 不透明の点線が自分に重なる所: 一つの呼び出しの中で、消える画素が先に灯った画素を背景で塗るか。 */
+static void overlap(void) {
+    static const POINT LOOP[5] = { { 4, 2 }, { 8, 8 }, { 12, 2 }, { 1, 10 }, { 14, 9 } };
+    static const POINT CROSS[4] = { { 1, 1 }, { 14, 10 }, { 14, 1 }, { 1, 10 } };
+    static const POINT BACKWARD[3] = { { 1, 5 }, { 14, 5 }, { 1, 5 } };
+    reset();
+    ANSWER("overlap.polyline", Polyline(dc, LOOP, 5));
+    picture();
+    reset();
+    ANSWER("overlap.polygon", Polygon(dc, LOOP, 4));
+    picture();
+    reset();
+    ANSWER("overlap.cross", Polyline(dc, CROSS, 4));
+    picture();
+    reset();
+    ANSWER("overlap.backward", Polyline(dc, BACKWARD, 3));
+    picture();
+    reset();
+    ANSWER("overlap.polylineto", PolylineTo(dc, LOOP, 5));
+    picture();
+    reset();
+    MoveToEx(dc, 1, 5, NULL);
+    LineTo(dc, 14, 5);
+    ANSWER("overlap.lineto", LineTo(dc, 1, 5));
+    picture();
+}
+
 static void all(void) {
     draw("lines", ZIG, LINES, 4);
     draw("closed", ZIG, CLOSED, 4);
@@ -256,6 +285,13 @@ void entry(void) {
     put("dotted\r\n");
     SelectObject(dc, CreatePen(2, 1, INK));
     phases();
+    put("overlap.dotted\r\n");
+    SelectObject(dc, GetStockObject(5));
+    SelectObject(dc, CreatePen(2, 1, INK));
+    overlap();
+    put("overlap.dashed\r\n");
+    SelectObject(dc, CreatePen(1, 1, INK));
+    overlap();
     put("wide\r\n");
     SelectObject(dc, CreatePen(0, 3, INK));
     all();
