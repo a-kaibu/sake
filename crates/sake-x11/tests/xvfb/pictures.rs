@@ -142,16 +142,26 @@ fn bitmap_contents_match_xvfb() {
 }
 
 /// 幅 0 の線分を、八分円の全部と、誤差が丁度半分になる傾きで描いて読み戻す。
-fn segments(talk: &mut Talk<'_>) {
+/// 40×40 の pixmap と、それに描く GC を作る。GC は欄 `mask` の三つの値 (function・foreground と、もう一つ) を持つ。
+/// 答えは pixmap と GC の番号。
+fn canvas<const N: usize>(talk: &mut Talk<'_>, mask: u32, inks: [[u32; 3]; N]) -> (u32, [u32; N]) {
     let root = talk.root;
     pixmap(talk, 1, 24, root, (40, 40));
     let first = talk.id(1);
-    // 白の地の GC、xor の線の GC (cap-style は Butt と NotLast)。
-    for (number, function, foreground, cap) in [(2, 3, 0, 1), (3, 6, 0x00FF_00FF, 1), (4, 6, 0x0000_FF00, 0)] {
-        let request = talk.request(55, 0).u32(talk.id(number)).u32(first).u32(0x45).u32(function).u32(foreground).u32(cap);
+    // GC の番号は 2 から。
+    let mut numbers = 2..;
+    let contexts = inks.map(|[function, foreground, last]| {
+        let context = talk.id(numbers.next().unwrap());
+        let request = talk.request(55, 0).u32(context).u32(first).u32(mask).u32(function).u32(foreground).u32(last);
         talk.send(request);
-    }
-    let [blank, butt, open] = [2, 3, 4].map(|number| talk.id(number));
+        context
+    });
+    (first, contexts)
+}
+
+fn segments(talk: &mut Talk<'_>) {
+    // 白の地の GC、xor の線の GC (cap-style は Butt と NotLast)。
+    let (first, [blank, butt, open]) = canvas(talk, 0x45, [[3, 0, 1], [6, 0x00FF_00FF, 1], [6, 0x0000_FF00, 0]]);
     let reaches: [(i16, i16); 16] = [(0, 0), (8, 0), (8, 4), (6, 6), (4, 8), (0, 8), (-4, 8), (-6, 6), (-8, 4), (-8, 0), (-8, -4), (-6, -6), (-4, -8), (0, -8), (4, -8), (8, -4)];
     for context in [butt, open] {
         for (across, down) in reaches.into_iter().chain([(13, 5), (5, 13), (-11, 3), (-3, -11), (17, -2)]) {
@@ -168,6 +178,77 @@ fn segments(talk: &mut Talk<'_>) {
     ask_image(talk, first, (0, 0), (40, 40), u32::MAX);
     let request = talk.request(66, 0).u32(first).u32(butt).i16(1).i16(1);
     talk.send(request);
+}
+
+fn points(talk: &mut Talk<'_>) {
+    let root = talk.root;
+    pixmap(talk, 1, 24, root, (40, 40));
+    let first = talk.id(1);
+    // 白の地の GC と xor の点の GC。
+    for (number, function, foreground) in [(2, 3, 0), (3, 6, 0x00FF_00FF)] {
+        let request = talk.request(55, 0).u32(talk.id(number)).u32(first).u32(0x5).u32(function).u32(foreground);
+        talk.send(request);
+    }
+    let [blank, mix] = [2, 3].map(|number| talk.id(number));
+    for mode in [0, 1] {
+        let request = talk.request(70, 0).u32(first).u32(blank).i16(0).i16(0).u16(40).u16(40);
+        talk.send(request);
+        // 同じ点の二度打ち、画の外の点、16 bit で回り込む前の点からの座標。
+        let request = talk.request(64, mode).u32(first).u32(mix).i16(3).i16(4).i16(3).i16(4).i16(5).i16(6).i16(-9).i16(2).i16(100).i16(1);
+        talk.send(request);
+        ask_image(talk, first, (0, 0), (40, 40), u32::MAX);
+        let request = talk.request(64, mode).u32(first).u32(mix).i16(32000).i16(32000).i16(32000).i16(32000).i16(1541).i16(1541);
+        talk.send(request);
+        ask_image(talk, first, (0, 0), (40, 40), u32::MAX);
+    }
+    let request = talk.request(64, 2).u32(first).u32(mix).i16(1).i16(1);
+    talk.send(request);
+}
+
+fn polygons(talk: &mut Talk<'_>) {
+    // 白の地の GC と、EvenOdd と Winding の xor の GC。
+    let (first, [blank, even, winding]) = canvas(talk, 0x205, [[3, 0, 0], [6, 0x00FF_00FF, 0], [6, 0x0000_FF00, 1]]);
+    // 三角形、傾いた四角形、星、同じ向きに二周する四角形、横の辺を持つ凹、はみ出る形、点が足りない形。
+    let shapes: [&[(i16, i16)]; 8] = [
+        &[(2, 3), (31, 9), (11, 33)],
+        &[(20, 1), (37, 17), (19, 38), (3, 14)],
+        &[(20, 2), (31, 36), (2, 14), (38, 14), (9, 36)],
+        &[(5, 5), (30, 5), (30, 30), (5, 30), (5, 5), (30, 5), (30, 30), (5, 30)],
+        &[(4, 4), (36, 4), (36, 36), (24, 36), (24, 16), (16, 16), (16, 36), (4, 36)],
+        &[(-10, 7), (55, 13), (7, 61)],
+        &[(1, 1), (38, 2), (2, 3)],
+        &[(9, 9), (20, 20)],
+    ];
+    for context in [even, winding] {
+        for shape in shapes {
+            let request = talk.request(70, 0).u32(first).u32(blank).i16(0).i16(0).u16(40).u16(40);
+            talk.send(request);
+            let mut request = talk.request(69, 0).u32(first).u32(context).u32(0);
+            for &(x, y) in shape {
+                request = request.i16(x).i16(y);
+            }
+            talk.send(request);
+            ask_image(talk, first, (0, 0), (40, 40), u32::MAX);
+        }
+    }
+    // 前の点からの座標 (Convex と言った三角形) と、形と座標の読み方の誤り。
+    for (shape, mode) in [(2, 1), (3, 0), (0, 2)] {
+        let request = talk.request(69, 0).u32(first).u32(even).u8(shape).u8(mode).u16(0).i16(5).i16(5).i16(20).i16(3).i16(-9).i16(25);
+        talk.send(request);
+        ask_image(talk, first, (0, 0), (40, 40), u32::MAX);
+    }
+}
+
+#[test]
+fn polygons_match_xvfb() {
+    compare(Order::Little, polygons);
+    compare(Order::Big, polygons);
+}
+
+#[test]
+fn points_match_xvfb() {
+    compare(Order::Little, points);
+    compare(Order::Big, points);
 }
 
 #[test]
