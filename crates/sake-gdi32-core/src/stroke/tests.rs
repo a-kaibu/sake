@@ -8,7 +8,7 @@ use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
 use super::*;
-use crate::brushing::Pattern;
+use crate::brushing::Inside;
 use crate::canvas::fake::{Fake, dc};
 use crate::canvas::target;
 use crate::colorref::ColorRef;
@@ -89,7 +89,7 @@ proptest! {
     fn rows_are_filled_where_they_say(top in 0i64..8, left in 0i64..8, length in 0i64..8) {
         let right = left.saturating_add(length).min(8);
         let rows = vec![(top, vec![(left, right)])];
-        let pat = Pattern::Solid(0x00FF_0000);
+        let pat = Inside::pen(0x00FF_0000);
         let (answer, found) = drawn(pen(0, 1), |board| board.fill_rows(&rows, &pat, Mixing::Alone));
         prop_assert_eq!(answer, Ok(()));
         prop_assert_eq!(&found, &picture(|x, y| y == top && x >= left && x < right));

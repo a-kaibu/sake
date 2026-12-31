@@ -4,6 +4,7 @@
 
 mod exif;
 mod gif;
+pub use self::gif::GifPart;
 mod jpeg;
 mod number;
 mod png;
@@ -114,6 +115,15 @@ pub struct Meta {
 }
 
 impl Meta {
+    /// GIF の流れから読んだ画面の見出し `head` と区画 `parts` からの、`picture` の塊。
+    ///
+    /// # 契約
+    /// - 後: ファイルから読んだときと同じ並び @test(blocks_match_windows) @test(unread_parts_are_unmeasured)
+    #[must_use]
+    pub fn gif<'a>(head: [u8; 13], parts: impl Iterator<Item = GifPart<'a>>, picture: Option<u32>) -> Meta {
+        Meta { container: Container::Gif, entries: gif::assembled(head, parts, picture), end: None }
+    }
+
     /// `picture` 番目の絵 (`None` ならファイル全体) の塊。
     ///
     /// # 契約

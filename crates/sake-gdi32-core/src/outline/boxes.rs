@@ -11,7 +11,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::arcs::reach;
 use super::sink::{Paper, Sink, sink};
 use super::{Drawn, FALSE, Lay, TRUE, lay, on};
-use crate::brushing::{fill_shape, pattern};
+use crate::brushing::{Inside, fill_shape};
 use crate::clipping::{drawn, shift};
 use crate::dash::Phase;
 use crate::drawing::{Drawing, selected_brush};
@@ -111,7 +111,7 @@ fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl Fn
                     let rows = inside_rows(target, &figure);
                     on(lent.table, &mut lent.guest, paper, |board| board.enclose(frame.as_ref(), Phase::Afresh, &[figure], &rows))?;
                 }
-            } else if let Some(pat) = pattern(lent.table, brush, target).map_err(drawn)? {
+            } else if let Some(pat) = Inside::of(lent.table, brush, target).map_err(drawn)? {
                 on(lent.table, &mut lent.guest, paper, |board| inside(area).points().areas().iter().try_for_each(|&part| board.fill_scanned(part, &pat, Mixing::Alone)))?;
             }
         }
