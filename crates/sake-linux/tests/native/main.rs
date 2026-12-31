@@ -7,7 +7,7 @@ use std::borrow::Cow;
 
 use sake_core::exec::{Executor, Reference};
 use sake_harness::Scratch;
-use sake_linux::machine::I386;
+use sake_linux::machine::{I386, Machine};
 use sake_linux::stack::Identity;
 use sake_testkit::linux;
 
@@ -23,6 +23,7 @@ mod memory;
 mod programs;
 mod segments;
 mod signals;
+mod x86_64;
 
 use self::on_sake::{Seen, Start, jit, on, reading, sliced};
 use self::program::fixed;
@@ -46,6 +47,11 @@ struct Placed {
     _scratch: Scratch,
 }
 
+/// 0 から `count` までを混ぜた数を、一行ずつ。
+fn shuffled(count: u32) -> String {
+    (0..count).map(|n| (n.wrapping_mul(2_654_435_761) % 100_003).to_string()).collect::<Vec<_>>().join("\n")
+}
+
 /// `exe` を、この機械で動かせるように置く。
 fn place(exe: &'static [u8]) -> Tried<Placed> {
     use std::os::unix::fs::PermissionsExt as _;
@@ -59,9 +65,14 @@ fn place(exe: &'static [u8]) -> Tried<Placed> {
 
 /// guest/linux/<名前>.rs を、musl と標準ライブラリを静的に結合した i386 の実行ファイルにして置く。
 fn compile(name: &str) -> Tried<Placed> {
+    compile_for("i686-unknown-linux-musl", name)
+}
+
+/// guest/linux/<名前>.rs を、`target` の実行ファイルにして置く。
+fn compile_for(target: &str, name: &str) -> Tried<Placed> {
     let scratch = Scratch::new("linux")?;
     let path = scratch.path().join("guest");
-    let exe = Cow::Owned(program::compile("i686-unknown-linux-musl", name, &path)?);
+    let exe = Cow::Owned(program::compile(target, name, &path)?);
     let path = path.to_str().ok_or("一時ディレクトリの名前が UTF-8 でない")?.to_owned();
     Ok(Placed { path, exe, libraries: Vec::new(), _scratch: scratch })
 }
@@ -69,13 +80,23 @@ fn compile(name: &str) -> Tried<Placed> {
 impl Placed {
     /// この機械の Linux で動かした結果と、そのときの識別。
     fn native(&self, arguments: &[&str], input: &[u8]) -> Tried<(Seen, Identity)> {
-        program::ended(CPU, &self.path, arguments, &ENVIRONMENT, input).map(Seen::of)
+        self.native_as(CPU, arguments, input)
+    }
+
+    /// setarch の名乗る CPU を `cpu` にして、この機械の Linux で動かす。
+    fn native_as(&self, cpu: &str, arguments: &[&str], input: &[u8]) -> Tried<(Seen, Identity)> {
+        program::ended(cpu, &self.path, arguments, &ENVIRONMENT, input).map(Seen::of)
     }
 
     /// sake で動かした結果。
     fn sake<X: Executor>(&self, mut executor: X, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
+        self.on(I386::new(&mut executor), identity, arguments, input)
+    }
+
+    /// CPU `machine` の sake で動かした結果。
+    fn on<M: Machine>(&self, machine: M, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
         let libraries: Vec<(&str, &[u8])> = self.libraries.iter().map(|(name, contents)| (name.as_str(), contents.as_slice())).collect();
-        on(I386::new(&mut executor), &Start { path: &self.path, exe: &self.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &libraries }, reading()?, STEPS)
+        on(machine, &Start { path: &self.path, exe: &self.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &libraries }, reading()?, STEPS)
     }
 
     /// 三つの結果が同じことを確かめ、その結果を返す。
@@ -170,7 +191,7 @@ const SLICES: [u64; 3] = [17, 257, 4_099];
 fn processes_do_not_depend_on_where_the_turns_change() {
     let process = place(linux::PROCESS).unwrap();
     let mut plain: Vec<&[&str]> = vec![&["basic"], &["memory"], &["tree"], &["many"], &["killed"], &["orphan"], &["held"], &["vfork"], &["piped"], &["broken"], &["sleepers"], &["timed"]];
-    plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["personas"], &["io_priorities"], &["attributes"], &["advices"], &["memories"], &["events"], &["socket_events"], &["inet_events"], &["maps"], &["paths"], &["mount_table"], &["internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names"], &["reports_on"], &["networks"], &["privileged"], &["device_commands"], &["terminals"], &["terminal_jobs"], &["message_queues"], &["semaphores"], &["segments"], &["inotify"], &["listings"], &["shared_volume"], &["file_locks"], &["record_locks"], &["timed_polls"], &["resource_limits"], &["system_files"], &["route_tables"], &["interface_requests"]]);
+    plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["personas"], &["io_priorities"], &["attributes"], &["advices"], &["memories"], &["events"], &["socket_events"], &["inet_events"], &["maps"], &["paths"], &["mount_table"], &["internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names"], &["reports_on"], &["networks"], &["privileged"], &["device_commands"], &["terminals"], &["terminal_jobs"], &["message_queues"], &["semaphores"], &["segments"], &["inotify"], &["listings"], &["rights"], &["peer_credentials"], &["shared_volume"], &["file_locks"], &["record_locks"], &["timed_polls"], &["resource_limits"], &["stack_limit"], &["system_files"], &["route_tables"], &["interface_requests"]]);
     let mut scenes: Vec<(&[&str], &[u8])> = plain.into_iter().map(|scene| (scene, &[][..])).collect();
     scenes.push((&["fed"], b"abcde"));
     for (arguments, input) in scenes {
@@ -199,7 +220,7 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "schedules", "clock_adjustments", "io_priorities", "personas", "attributes", "advices", "memories", "events", "socket_events", "inet_events", "maps", "paths", "mount_table", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names", "networks", "privileged", "device_commands", "terminals", "terminal_jobs", "message_queues", "semaphores", "segments", "inotify", "listings", "shared_volume", "file_locks", "record_locks", "timed_polls", "resource_limits", "system_files", "route_tables", "interface_requests"] {
+        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "schedules", "clock_adjustments", "io_priorities", "personas", "attributes", "advices", "memories", "events", "socket_events", "inet_events", "maps", "paths", "mount_table", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names", "networks", "privileged", "device_commands", "terminals", "terminal_jobs", "message_queues", "semaphores", "segments", "inotify", "listings", "rights", "peer_credentials", "shared_volume", "file_locks", "record_locks", "timed_polls", "resource_limits", "stack_limit", "system_files", "route_tables", "interface_requests"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }
@@ -258,13 +279,18 @@ fn runtime_calls_match_linux() {
     assert_eq!(place(linux::RUNTIME).unwrap().compare(&[], &[]).unwrap().end, Finish::Exited(0));
 }
 
+/// この機械の Linux が 6.19 より前か。
+fn older_than_6_19() -> Tried<bool> {
+    let release = std::fs::read_to_string("/proc/sys/kernel/osrelease")?;
+    let version = release.split(|c: char| !c.is_ascii_digit()).take(2).map(str::parse).collect::<Result<Vec<u32>, _>>()?;
+    Ok(version < vec![6, 19])
+}
+
 /// 書けない並びを rseq へ届けると SIGSEGV で終わる。Linux 6.19 からは EFAULT を返すので、名乗る版と同じ動きの、それより前の Linux でだけ照合する
 /// (sake の答えは tests/run.rs がどの機械でも確かめる)。
 #[test]
 fn an_unwritable_section_ends_like_an_older_linux() {
-    let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap();
-    let version: Vec<u32> = release.split(|c: char| !c.is_ascii_digit()).take(2).map(|part| part.parse().unwrap()).collect();
-    if version < vec![6, 19] {
+    if older_than_6_19().unwrap() {
         assert_eq!(place(linux::RUNTIME).unwrap().compare(&["unwritable"], &[]).unwrap().end, Finish::Signaled(11));
     }
 }

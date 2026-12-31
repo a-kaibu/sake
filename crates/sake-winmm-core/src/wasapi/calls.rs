@@ -3,10 +3,12 @@
 pub mod enumeration;
 pub mod formats;
 pub mod properties;
+pub mod render;
+pub mod streaming;
 pub mod unknown;
 pub mod values;
 
-use kome::ObjectId;
+use kome::{Instant, ObjectId};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::guest::{Guest, Va};
@@ -26,6 +28,7 @@ sake_core::cases! {
         States = "測っていない終端の状態の組",
         EndpointName = "終端の番号の形でない、波括弧で始まる名前",
         Property = "測っていない音の終端の項目",
+        ReleaseFlags = "測っていない旗の IAudioRenderClient::ReleaseBuffer",
         Exclusive = "排他モードの音の流れ",
         Format = "測っていない形の WAVEFORMATEX",
         Activation = "CLSCTX_INPROC_SERVER・CLSCTX_LOCAL_SERVER・CLSCTX_ALL の他の文脈か、引数の付いた IMMDevice::Activate",
@@ -49,6 +52,8 @@ pub struct Endpoints<'a> {
     pub audio: &'a mut Audio,
     /// 仮想の音の装置があるか。
     pub speakers: bool,
+    /// 今の時刻。
+    pub now: Instant,
 }
 
 /// 参照の無くなった物一つの後片付け。
@@ -80,6 +85,15 @@ pub enum Wanting {
     },
     /// 参照の無くなった物を片付ける。
     Dispose(Vec<Gone>),
+    /// クライアント `client` の流れから装置が取ったフレームをホストへ渡す。
+    Play {
+        /// クライアント。
+        client: u32,
+        /// 取った時刻。
+        at: Instant,
+        /// PCM のバイト。
+        bytes: Vec<u8>,
+    },
 }
 
 /// ゲストのヒープに作るブロックの種類。

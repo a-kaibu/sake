@@ -16,9 +16,11 @@ use crate::signals::{AltStack, Caught, Cause};
 
 mod arm64;
 mod i386;
+mod x64;
 
 pub use self::arm64::Arm64;
 pub use self::i386::I386;
+pub use self::x64::X64;
 
 /// 実行が止まった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,6 +80,13 @@ pub enum Resumed {
     Whole(Restored),
     /// 枠を読めないか、戻せない値がある (Linux は SIGSEGV を送る)。
     Broken,
+}
+
+/// x86 のページの失敗の誤りの符号。利用者のアクセス (4) に、書き込み (2) と命令の取り出し (0x10)、在るページ (1) を足す。
+fn page_error(present: bool, access: kome::Access) -> u8 {
+    let write = if access == kome::Access::Write { 2 } else { 0 };
+    let fetch = if access == kome::Access::Execute { 0x10 } else { 0 };
+    4 | write | fetch | u8::from(present)
 }
 
 /// 一つのスレッドの CPU と、その命令を実行するもの。
@@ -154,7 +163,10 @@ pub trait Machine {
     ///
     /// # 契約
     /// - 後: 次に配る SIGSEGV の枠は、この番地と触れ方を書く @test(handlers_run_like_linux)
-    fn faulted(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, at: u64, access: kome::Access) -> Result<(), End>;
+    fn faulted(_: &mut Self::Cpu, _: &mut ProcessMemory<'_, Self::Region>, _: u64, _: kome::Access) -> Result<(), End> {
+        // (枠に例外を書かない CPU は、覚えるものが無い)
+        Ok(())
+    }
 
     /// 枠を置いて、`caught` の関数から続ける。`cause` はシグナルの原因で、`None` は直前の命令の例外。
     ///
@@ -162,7 +174,9 @@ pub trait Machine {
     /// - 拒む: kome の失敗と資源の上限なら `End`
     /// - 後: 置けたなら、CPU は Linux が関数へ入るときの状態 @test(handlers_run_like_linux)
     /// - 失敗: 変えうる cpu, memory — 枠の一部を書いた後で置けない
-    fn deliver(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End>;
+    fn deliver(_: &mut Self::Cpu, _: &mut ProcessMemory<'_, Self::Region>, _: &Caught, _: Option<Cause>) -> Result<Delivered, End> {
+        Ok(Delivered::Refused)
+    }
 
     /// システムコールの番号 `number` が関数から戻るものなら、その形。
     fn returning(number: u32) -> Option<Return>;

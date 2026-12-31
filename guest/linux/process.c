@@ -1632,6 +1632,8 @@ static sword polled(sword fd) {
 }
 #include "inotify.h"
 #include "listings.h"
+#include "rights.h"
+#include "peers.h"
 #include "locks.h"
 #include "ppoll.h"
 #include "limits.h"
@@ -5486,12 +5488,17 @@ int start(word *stack) {
     else if (same(scene, "semaphores")) semaphores();
     else if (same(scene, "inotify")) inotify();
     else if (same(scene, "listings")) listings();
+    else if (same(scene, "rights")) rights();
     else if (same(scene, "namespaces")) namespaces();
+    else if (same(scene, "peer_credentials")) peer_credentials();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
     else if (same(scene, "record_locks")) record_locks();
     else if (same(scene, "timed_polls")) timed_polls();
     else if (same(scene, "resource_limits")) resource_limits();
+    else if (same(scene, "stack_limit")) stack_limit();
+    else if (same(scene, "placed")) placed();
+    else if (same(scene, "quiet")) text("ran\n");
     else if (same(scene, "inotify_child")) inotify_child();
     else if (same(scene, "segments")) segments();
     else if (same(scene, "clock_adjustments")) clock_adjustments();

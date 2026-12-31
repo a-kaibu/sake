@@ -21,7 +21,7 @@ use sake_ordered::BTreeMap;
 use crate::{Format, Palette, Size};
 
 pub use self::jpeg::consume::{Consumed, Plan, Planned, Reached};
-pub use self::jpeg::{Groups, Reading, Shrink};
+pub use self::jpeg::{Groups, Reading, Shrink, Thumb, thumbnail};
 pub use self::inflate::Tally;
 pub use self::png::{Stream, Needed, Partial};
 pub use self::meta::{Answer, Block, Entry, Found, GifPart, Item, Kind, Label, Meta, Miss, Name, Place, Value};
@@ -67,6 +67,14 @@ pub enum Fault {
     Memory,
     /// 絵の扱いの長さの前で終わる GIF (WINCODEC_ERR_VALUEOUTOFRANGE)。
     Range,
+    /// 根が違うか XML の宣言のある XMP (WINCODEC_ERR_BADMETADATAHEADER)。
+    MetadataHeader,
+    /// x:xmpmeta の中の形の違う XMP (HRESULT 0x88982F8F)。
+    MetadataShape,
+    /// rdf:RDF の中か既定の名前空間で読めない XMP (E_FAIL)。
+    Failed,
+    /// x:xmpmeta の中がコメントだけの XMP (E_NOINTERFACE)。
+    Interface,
 }
 
 /// ファイルを読めない訳。

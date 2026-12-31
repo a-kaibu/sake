@@ -36,11 +36,16 @@ pub(super) fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'
         }
         Kind::Volume => Body::Volume(Solid { levels, address: Address::of(word(25))? }),
     };
-    let filter = Filter::eight(FilterCodes { mag: word(16), min: word(17), most: word(21) });
+    // 立方体と体積の ANISOTROPIC は LINEAR と同じ (D3D8.CUBE.ANISO)。
+    let chosen = |codes: FilterCodes| match (Filter::eight(codes), held.layout) {
+        (Filter::Anisotropic(_), Kind::Cube | Kind::Volume) => Filter::Linear,
+        (filter, Kind::Flat | Kind::Cube | Kind::Volume) => filter,
+    };
+    let filter = chosen(FilterCodes { mag: word(16), min: word(17), most: word(21) });
     let mips = match word(18) {
         0 => None,
         code @ (1 | 2) => Some(Mips {
-            filter: Filter::eight(FilterCodes { mag: word(17), min: word(17), most: word(21) }),
+            filter: chosen(FilterCodes { mag: word(17), min: word(17), most: word(21) }),
             blends: code == 2,
             bias: real(state, Key::Stage(stage, 19), 0),
             least: narrow(f64::from(word(20))),
@@ -65,13 +70,13 @@ pub(super) fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'
 /// 段 `stage` の立方体か体積の標本の取り方が、測っていないものか。
 ///
 /// # 契約
-/// - 後: 座標を法線か位置から作るか、前の段が凹凸の演算か、段の標本の取り方が異方性か、立方体で小さい段を線形で混ぜるか、体積の形式を測っていなければ真 @test(sake::guests d3d8cube::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows) @test(sake::guests d3d8volformat::the_default_host_matches_windows)
+/// - 後: 座標を法線か位置から作るか、前の段が凹凸の演算か、立方体で小さい段を線形で混ぜるか、体積の形式を測っていなければ真 @test(sake::guests d3d8cube::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows) @test(sake::guests d3d8volformat::the_default_host_matches_windows) @test(sake::guests d3d8cubeaniso::the_default_host_matches_windows)
 pub(super) fn is_unmeasured_shape(state: &State, stage: u32, held: &Held<'_>) -> bool {
     let word = |stage: u32, index: u32| state.word(Key::Stage(stage, index), 0);
     let bumped = stage.checked_sub(1).is_some_and(|before| matches!(word(before, 1), 22 | 23));
     // 座標の作り方は、頂点の座標 (0) と反射の向き (3) だけを測った。
     let generated = matches!(word(stage, 11) >> 16, 1 | 2);
-    bumped || generated || word(stage, 16) == 3 || word(stage, 17) == 3 || held.layout == Kind::Cube && word(stage, 18) == 2 || held.layout == Kind::Volume && !SOLID_FORMATS.contains(&held.format)
+    bumped || generated || held.layout == Kind::Cube && word(stage, 18) == 2 || held.layout == Kind::Volume && !SOLID_FORMATS.contains(&held.format)
 }
 
 /// 画素シェーダー `program` が段 `stage` の立方体か体積 `held` を読む組が、測ったものか。

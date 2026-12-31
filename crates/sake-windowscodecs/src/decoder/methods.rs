@@ -19,15 +19,6 @@ impl calls::Decoders for Windowscodecs {
         }
     }
 
-    fn thumbnail(&self, at: u32) -> Option<calls::Thumbnail> {
-        let (Some(Face::Frame(_)), Some(Object::Decoder(decoding))) = (self.objects.face_at(at), self.objects.kind_ref(at)) else { return None };
-        Some(match (decoding.file.container, decoding.file.extras.thumbnail) {
-            (Container::Jpeg, true) => calls::Thumbnail::Present,
-            (Container::Jpeg, false) => calls::Thumbnail::Missing,
-            (Container::Bmp | Container::Gif | Container::Png, _) => calls::Thumbnail::Formless,
-        })
-    }
-
     fn palette(&self, at: u32) -> Option<Option<sake_image::Palette>> {
         match (self.objects.face_at(at), self.objects.kind_ref(at)) {
             (Some(Face::Decoder), Some(Object::Decoder(decoding))) => Some(decoding.file.palette.clone()),

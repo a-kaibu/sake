@@ -16,7 +16,8 @@ use sake::win::{Reply, access_violation, state};
 use sake_gdi32::Hgdi;
 use sake_gdi32::regions::complexity;
 use sake_gdi32::surface::Area;
-use sake_user32_core::shift::{Scrolled, scrolled, Stride, copy_within};
+use sake_user32_core::shift::{Clipping, Scrolled, scrolled, Stride, copy_within};
+use sake_gdi32::surface::Region;
 
 use crate::cases::User32Case;
 use crate::desktop::desktop_rect;
@@ -42,7 +43,7 @@ const SW_ERASE: u32 = 0b100;
 /// 見えるウィンドウの中身を動かして、描き直しの要る所を返す。見えないウィンドウでは何もしない。
 ///
 /// # 契約
-/// - 拒む: 子か見える子のあるウィンドウ、キャレットを持つウィンドウ、画面の外へ出たウィンドウ、kome の失敗なら `End`
+/// - 拒む: 見える子のあるウィンドウ、[`seen`] の拒む子、キャレットを持つウィンドウ、画面の外へ出たウィンドウ、kome の失敗なら `End`
 /// - 後: クライアントの画素を動かしてホストへ見せ、前の更新の領域と合わせた答え @test(sake::guests scrollwin::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 画素を動かした後で止まる
 fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (i64, i64), part: Option<Area>, clip: Option<Area>) -> Result<Scrolled, End> {
@@ -52,7 +53,7 @@ fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (
     }
     let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
     let child_shown = window.children.iter().any(|child| user.window(child.0).is_some_and(crate::Window::visible));
-    if window.style & family::WS_CHILD != 0 || child_shown {
+    if child_shown {
         return Err(unsupported(api, User32Case::ScrollWindowFamily));
     }
     if user.carets.owned_by(hwnd) {
@@ -62,9 +63,9 @@ fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (
     if client.left < screen.left || client.top < screen.top || client.right > screen.right || client.bottom > screen.bottom {
         return Err(unsupported(api, User32Case::ScrollWindowOffScreen));
     }
-    let (width, height) = client.size();
-    let bounds = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
-    let done = scrolled(bounds, part, clip, sake_geom::Point { x: by.0, y: by.1 }, &user.paints.get(hwnd).ok_or(state("ずらすウィンドウが無い"))?.update);
+    let (width, _) = client.size();
+    let visible = seen(user, api, hwnd)?;
+    let done = scrolled(&visible, part, clip, sake_geom::Point { x: by.0, y: by.1 }, &user.paints.get(hwnd).ok_or(state("ずらすウィンドウが無い"))?.update);
     if !done.copy.is_empty() {
         let (_, surfaces, _) = needs::surfaces(ctx);
         let drawn: Option<Result<(), End>> = surfaces.draw(hwnd, |canvas| {
@@ -75,6 +76,42 @@ fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (
         needs::present(ctx, hwnd);
     }
     Ok(done)
+}
+
+/// 兄弟の並び `siblings` (Z 順の上から) で `hwnd` より上の見える兄弟が、長方形 `client` に重なるか。
+///
+/// # 契約
+/// - 後: 重なる兄弟があれば真 @test(sake::guests scrollkid::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&User, &[Hwnd], (Hwnd, Rect)) -> bool)]
+fn covered(user: &User, siblings: &[Hwnd], (hwnd, client): (Hwnd, Rect)) -> bool {
+    for &sibling in siblings {
+        if sibling == hwnd {
+            break;
+        }
+        if user.window(sibling.0).is_some_and(|window| window.visible() && !window.window.intersect(client).is_empty()) {
+            return true;
+        }
+    }
+    false
+}
+
+/// ウィンドウ `hwnd` のクライアントの見える所 (クライアントの座標)。
+///
+/// # 契約
+/// - 拒む: 子の親も子であるか、子が上の見える兄弟に重なる形 (子の DC の描画は兄弟を切り抜かない)
+/// - 後: 子でなければクライアントの全体、子は [`Clipping::visible`] @test(sake::guests scrollkid::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&User, &str, Hwnd) -> Result<Region, End>)]
+fn seen(user: &User, api: &'static str, hwnd: Hwnd) -> Result<Region, End> {
+    let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+    let client = window.client();
+    let family::Family::Child { parent, .. } = window.family else {
+        return Ok(Clipping { client, parent: client }.visible());
+    };
+    let holder = user.window(parent.0).ok_or(state("子の親が無い"))?;
+    if holder.style & family::WS_CHILD != 0 || covered(user, &holder.children, (hwnd, client)) {
+        return Err(unsupported(api, User32Case::ScrollWindowFamily));
+    }
+    Ok(Clipping { client, parent: holder.client() }.visible())
 }
 
 /// 呼んだスレッドのウィンドウ `hwnd` と、部分と切り抜きの RECT (NULL は `None`)。

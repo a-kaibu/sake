@@ -13,7 +13,7 @@ type Flags = TypedFunc<(i32, i32, i32, i32), i32>;
 fn flags_function() -> (Store<()>, Flags) {
     let engine = Engine::default();
     let mut store = Store::new(&engine, ());
-    let memory = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();
+    let memory = Memory::new(&mut store, MemoryType::new(sake_wasm::abi::STATE_PAGES, None)).unwrap();
     let slots = sake_wasm::abi::LINK_SLOTS;
     let links = Table::new(&mut store, TableType::new(RefType::Func, slots, Some(slots)), Ref::Func(wasmi::Nullable::Null)).unwrap();
     let mut linker = Linker::new(&engine);

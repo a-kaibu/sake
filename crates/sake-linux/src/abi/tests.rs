@@ -32,3 +32,12 @@ fn words_read_back() {
     assert_eq!([Abi::I386, Abi::Arm64].map(|abi| (abi.word(), abi.encode(&words).len())), [(4, 12), (8, 24)]);
     assert_eq!(Abi::Arm64.decode(&[1; 15]).len(), 1);
 }
+
+#[test]
+fn x86_64_keeps_the_addresses_and_flags_as_given() {
+    let end = Abi::X64.task_end();
+    assert_eq!([(end - 1, 1), (end - 1, 2), (1 << 56, 1), (0, u64::MAX)].map(|(at, len)| Abi::X64.reaches(at, len)), [true, false, false, false]);
+    let flags = 0o1_747_777;
+    assert_eq!((Abi::X64.open_flags(flags), Abi::X64.untagged(u64::MAX)), (flags, u64::MAX));
+    assert_eq!((Abi::X64.word(), Abi::X64.signed(u64::MAX), Abi::X64.longest(Abi::X64.lowest())), (8, -1, end));
+}

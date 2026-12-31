@@ -62,7 +62,7 @@ pub const fn size(layout: Layout) -> usize {
     match layout {
         Layout::Old => 48,
         Layout::Narrow => 84,
-        Layout::Wide => 112,
+        Layout::Wide | Layout::Padded => 112,
     }
 }
 
@@ -104,7 +104,7 @@ fn state(layout: Layout, entry: &Entry<Segment>) -> Vec<u8> {
                 put(to, at, &value.to_le_bytes());
             }
         }
-        Layout::Wide => {
+        Layout::Wide | Layout::Padded => {
             put(to, 48, &segment.size.to_le_bytes());
             for (at, value) in [56, 64, 72].into_iter().zip(times) {
                 put(to, at, &value.to_le_bytes());
@@ -147,7 +147,7 @@ impl Segments {
         let length = match layout {
             Layout::Old => 20,
             Layout::Narrow => 36,
-            Layout::Wide => 72,
+            Layout::Wide | Layout::Padded => 72,
         };
         let mut record = Vec::with_capacity(length);
         if layout == Layout::Wide {

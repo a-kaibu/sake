@@ -30,7 +30,7 @@ use sake_cpu::inst::MemRef;
 use sake_cpu::Reg;
 use wasm_encoder::{BlockType, Instruction, MemArg, MemoryType};
 
-use crate::abi::{Code, Import};
+use crate::abi::{Code, Import, STATE_PAGES};
 
 mod registers;
 mod flags;
@@ -230,7 +230,7 @@ impl Emit {
     }
 }
 
-/// ブロックと受け口が import する記憶 (状態の記憶・ゲストの記憶) の型: 1 頁から、上限なし。
+/// ブロックと受け口が import するゲストの記憶の型: 1 頁から、上限なし。
 pub(crate) const SHARED_MEMORY: MemoryType = MemoryType { minimum: 1, maximum: None, memory64: false, shared: false, page_size_log2: None };
 
 /// 状態の記憶 (記憶 0) とゲストの記憶 (記憶 1) の import を足す。
@@ -238,7 +238,9 @@ pub(crate) const SHARED_MEMORY: MemoryType = MemoryType { minimum: 1, maximum: N
 /// # 契約
 /// - 後: `env.state` と `env.guest` をこの順に足す @test(a_block_module_is_the_head_and_a_code_section_like_wasm_encoder)
 pub(crate) fn import_memories(imports: &mut wasm_encoder::ImportSection) {
-    for name in ["state", "guest"] {
-        imports.import("env", name, wasm_encoder::EntityType::Memory(SHARED_MEMORY));
+    // 状態の記憶は [`STATE_PAGES`] 頁から、上限なし。
+    let state = MemoryType { minimum: u64::from(STATE_PAGES), ..SHARED_MEMORY };
+    for (name, memory) in [("state", state), ("guest", SHARED_MEMORY)] {
+        imports.import("env", name, wasm_encoder::EntityType::Memory(memory));
     }
 }

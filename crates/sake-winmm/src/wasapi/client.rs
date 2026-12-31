@@ -3,13 +3,10 @@
 //! 流れの数え方は [`super::stream`]、形式の受け入れは [`super::format`]。用意 (Initialize) の前は、形式と周期の問い合わせの他は
 //! AUDCLNT_E_NOT_INITIALIZED。
 
-mod render;
-pub(super) use self::render::{get_buffer, release_buffer};
-mod queries;
-pub(super) use self::queries::{get_buffer_size, get_stream_latency, get_current_padding};
 use sake::win::args::{ComObject, Flags, Offset, ValueType};
 use sake_winmm_core::wasapi::Halves;
 use sake_winmm_core::wasapi::calls::formats;
+pub(super) use sake_winmm_core::wasapi::calls::streaming::NOT_INITIALIZED;
 use sake_winmm_core::wasapi::request::{self, Flagged};
 use sake_winmm_core::wasapi::convert;
 use sake_winmm_core::wasapi::format::{self, Converted, Layout, Verdict};
@@ -30,32 +27,18 @@ use sake::win::{Env, Reply, state};
 
 /// S_FALSE。
 const S_FALSE: u32 = 1;
-/// AUDCLNT_E_NOT_INITIALIZED。
-pub(super) const NOT_INITIALIZED: u32 = 0x8889_0001;
 /// AUDCLNT_E_ALREADY_INITIALIZED。
 const ALREADY_INITIALIZED: u32 = 0x8889_0002;
 /// AUDCLNT_E_WRONG_ENDPOINT_TYPE。
 const WRONG_ENDPOINT_TYPE: u32 = 0x8889_0003;
-/// AUDCLNT_E_DEVICE_INVALIDATED (二度目の Initialize を断った後の GetStreamLatency)。
-const DEVICE_INVALIDATED: u32 = 0x8889_0004;
 /// AUDCLNT_E_NOT_STOPPED。
 const NOT_STOPPED: u32 = 0x8889_0005;
 /// AUDCLNT_E_EVENTHANDLE_NOT_SET。
 const HANDLE_NOT_SET: u32 = 0x8889_0014;
-/// AUDCLNT_E_BUFFER_TOO_LARGE。
-const BUFFER_TOO_LARGE: u32 = 0x8889_0006;
-/// AUDCLNT_E_OUT_OF_ORDER。
-const OUT_OF_ORDER: u32 = 0x8889_0007;
 /// AUDCLNT_E_UNSUPPORTED_FORMAT。
 const UNSUPPORTED_FORMAT: u32 = 0x8889_0008;
-/// AUDCLNT_E_INVALID_SIZE。
-const INVALID_SIZE: u32 = 0x8889_0009;
-/// AUDCLNT_E_BUFFER_OPERATION_PENDING。
-const OPERATION_PENDING: u32 = 0x8889_000B;
 /// AUDCLNT_SHAREMODE_EXCLUSIVE。
 const EXCLUSIVE: u32 = 1;
-/// AUDCLNT_BUFFERFLAGS_SILENT。
-const SILENT: u32 = 2;
 
 /// クライアント `this` の主なポインタ。
 ///
@@ -200,31 +183,6 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Resul
         pacer::turn(ctx, client, Turn::Stop)?;
     }
     Ok(Reply::Return(answer))
-}
-
-/// IAudioClient::Reset。
-///
-/// # 契約
-/// - 拒む: クライアントでないポインタなら `End`
-/// - 後: 用意していなければ AUDCLNT_E_NOT_INITIALIZED、鳴っていれば AUDCLNT_E_NOT_STOPPED、区画を貸してあれば AUDCLNT_E_BUFFER_OPERATION_PENDING (プロセスで初めなら最後のエラーは 0)。他は溜まりを捨てて S_OK @test(sake::guests wasapirender::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn reset(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let client = client(ctx, "IAudioClient::Reset", this.0)?;
-    catch_up(ctx, client);
-    Ok(Reply::Return(match current(ctx, client) {
-        None => NOT_INITIALIZED,
-        Some(stream) if stream.is_running() => NOT_STOPPED,
-        Some(stream) if stream.is_lent() => {
-            if !core::mem::replace(&mut ctx.dll_mut().audio.pending, true) {
-                ctx.set_last_error(WinError::SUCCESS)?;
-            }
-            OPERATION_PENDING
-        }
-        Some(stream) => {
-            stream.clear();
-            S_OK
-        }
-    }))
 }
 
 /// IAudioClient::GetService。

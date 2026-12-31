@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use sake_harness::Scratch;
 use sake_testkit::linux;
-use crate::{Placed, place, compile};
+use crate::{Placed, compile, place, shuffled};
 use crate::real::{Finish, Tried};
 
 #[test]
@@ -24,7 +24,7 @@ fn cat_copies_like_linux() {
 #[test]
 fn sort_orders_like_linux() {
     let sort = place(linux::SORT).unwrap();
-    let lines = (0..20_000u32).map(|n| (n.wrapping_mul(2_654_435_761) % 100_003).to_string()).collect::<Vec<_>>().join("\n") + "\n";
+    let lines = shuffled(20_000) + "\n";
     let mut wanted: Vec<&str> = lines.lines().collect();
     wanted.sort_unstable();
     assert_eq!(sort.compare(&[], lines.as_bytes()).unwrap().out, wanted.join("\n") + "\n");
@@ -82,42 +82,72 @@ fn transfers_fail_and_stop_where_linux_does() {
 #[test]
 fn a_command_on_a_real_runtime_runs_like_linux() {
     let command = compile("runtime").unwrap();
-    let lines = (0..2_000u32).map(|n| (n.wrapping_mul(2_654_435_761) % 100_003).to_string()).collect::<Vec<_>>().join("\n");
+    let lines = shuffled(2_000);
     let seen = command.compare(&["one", "", "とても長い引数"], lines.as_bytes()).unwrap();
     assert_eq!((seen.end, seen.out.ends_with("捕まえた true\n")), (Finish::Exited(7), true), "{}", seen.out);
     assert_eq!(command.compare(&[], b"b\n\na").unwrap().end, Finish::Exited(7));
 }
 
+/// 一つの CPU の、動的リンカの試験のゲスト。
+pub(super) struct Guests {
+    pub loader: &'static [u8],
+    /// PT_INTERP に場所取りを持つ実行ファイル。
+    pub dynamic: &'static [u8],
+    /// 同じもので動的リンカを使わないもの。
+    pub still: &'static [u8],
+}
+
+/// 動的リンカを持つ実行ファイルと、execve で試すファイルを置いた所。
+pub(super) struct Dynamic {
+    /// 動かす実行ファイル。
+    pub placed: Placed,
+    /// 動的リンカを持つ別の実行ファイル。
+    pub good: String,
+    pub still: String,
+    /// 動的リンカが無い (ENOENT)、ディレクトリ (EACCES)、ELF でない (ELIBBAD) 実行ファイル。
+    pub missing: String,
+    pub directory: String,
+    pub unreadable: String,
+}
+
+impl Dynamic {
+    pub(super) fn place(guests: &Guests) -> Tried<Dynamic> {
+        use std::os::unix::fs::PermissionsExt as _;
+        let scratch = Scratch::new("linux")?;
+        let name = |file: &str| scratch.path().join(file).to_str().map(str::to_owned).ok_or("一時ディレクトリの名前が UTF-8 でない");
+        let mut libraries = Vec::new();
+        let mut put = |file: &str, contents: Vec<u8>| -> Tried<String> {
+            let path = name(file)?;
+            std::fs::write(&path, &contents)?;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
+            libraries.push((path.clone(), contents));
+            Ok(path)
+        };
+        let interpreted = |loader: &str| linux::interpreted(guests.dynamic, loader).ok_or("動的リンカの名前が場所取りに入らない");
+        let loader = put("loader", guests.loader.to_vec())?;
+        let text = put("text", b"not an ELF file, but long enough to be read as a header of one.......".to_vec())?;
+        let program = interpreted(&loader)?;
+        let good = put("good", program.clone())?;
+        let missing = put("missing", interpreted(&name("nothing")?)?)?;
+        let directory = put("directory", interpreted(scratch.path().to_str().ok_or("一時ディレクトリの名前が UTF-8 でない")?)?)?;
+        let unreadable = put("unreadable", interpreted(&text)?)?;
+        let still = put("still", guests.still.to_vec())?;
+        let path = put("guest", program.clone())?;
+        libraries.retain(|(at, _)| *at != path);
+        let placed = Placed { path, exe: Cow::Owned(program), libraries, _scratch: scratch };
+        Ok(Dynamic { placed, good, still, missing, directory, unreadable })
+    }
+}
+
 #[test]
 fn dynamic_programs_start_like_linux() {
-    use std::os::unix::fs::PermissionsExt as _;
-    let scratch = Scratch::new("linux").unwrap();
-    let name = |file: &str| scratch.path().join(file).to_str().unwrap().to_owned();
-    let mut libraries = Vec::new();
-    let mut put = |file: &str, contents: Vec<u8>, mode: u32| {
-        let path = name(file);
-        std::fs::write(&path, &contents).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
-        libraries.push((path.clone(), contents));
-        path
-    };
-    let loader = put("loader", linux::LOADER.to_vec(), 0o755);
-    let text = put("text", b"not an ELF file, but long enough to be read as a header of one.......".to_vec(), 0o755);
-    let program = linux::interpreted(linux::DYNAMIC, &loader).unwrap();
-    let good = put("good", program.clone(), 0o755);
-    let missing = put("missing", linux::interpreted(linux::DYNAMIC, &name("nothing")).unwrap(), 0o755);
-    let directory = put("directory", linux::interpreted(linux::DYNAMIC, scratch.path().to_str().unwrap()).unwrap(), 0o755);
-    let unreadable = put("unreadable", linux::interpreted(linux::DYNAMIC, &text).unwrap(), 0o755);
-    let still = put("still", linux::STATIC_PIE.to_vec(), 0o755);
-    let path = put("guest", program.clone(), 0o755);
-    libraries.retain(|(at, _)| *at != path);
-    let placed = Placed { path, exe: Cow::Owned(program), libraries, _scratch: scratch };
-    let seen = placed.compare(&[], b"").unwrap();
+    let dynamic = Dynamic::place(&Guests { loader: linux::LOADER, dynamic: linux::DYNAMIC, still: linux::STATIC_PIE }).unwrap();
+    let seen = dynamic.placed.compare(&[], b"").unwrap();
     assert_eq!(seen.end, Finish::Exited(42));
     assert!(seen.out.contains("image 56555000\n"), "{}", seen.out);
     // 断られた理由は順に ENOENT、EACCES、ELIBBAD。最後の引数で入れ替わる。
-    for next in [&good, &still] {
-        let seen = placed.compare(&[&missing, &directory, &unreadable, next], b"").unwrap();
+    for next in [&dynamic.good, &dynamic.still] {
+        let seen = dynamic.placed.compare(&[&dynamic.missing, &dynamic.directory, &dynamic.unreadable, next], b"").unwrap();
         assert!(seen.out.starts_with("base ") && seen.out.contains("execve fffffffe\nexecve fffffff3\nexecve ffffffb0\n"), "{}", seen.out);
     }
 }

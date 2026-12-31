@@ -1,16 +1,21 @@
 //! 実行ファイルを起こす (shell32 の `ShellExecuteA`・`ShellExecuteW`・`ShellExecuteExA`・`ShellExecuteExW`)。
 //!
-//! Windows 実機で測った規則 (guest/shellrun.golden、guest/runas.golden):
-//! - 動詞は NULL か `open` (`Ex` は `runas` も)。名前は引用符で囲めて、拡張子が無ければ `.exe` を足す。
+//! Windows 実機で測った規則 (guest/shellrun.golden、guest/runas.golden、guest/shellmask.golden):
+//! - 動詞は NULL・空・`open` (`Ex` は `runas` も)。名前は引用符で囲めて、拡張子が無ければ `.exe` を足す。
 //! - 作業のディレクトリは、在るディレクトリなら lpDirectory (相対なら今のディレクトリから)、NULL・空・無い名前なら
 //!   今のディレクトリ。子の現在のディレクトリもこれになる。
 //! - `X:\` から書いた名前と区切りのある名前は作業のディレクトリから読む。区切りの無い名前は作業のディレクトリ、システムの
 //!   ディレクトリ、`PATH` の順に探す (親の実行ファイルのディレクトリは探さない)。
-//! - 子のコマンド行は `"完全な名前" 引数`。子の起動の情報は STARTF_USESHOWWINDOW と nShow。
-//! - 起こせれば `ShellExecute` は 42 と最後のエラー 0、`Ex` は TRUE、hInstApp 0x2A と子のハンドル。無ければ
-//!   `ShellExecute` は 2、`Ex` は FALSE、hInstApp 2 と hProcess NULL で、どちらも ERROR_FILE_NOT_FOUND。
+//! - 子のコマンド行は `"完全な名前" 引数`。子の起動の情報は STARTF_USESHOWWINDOW と nShow の下位 16 ビット。
+//! - 起こせれば `ShellExecute` は 42 と最後のエラー 0、`Ex` は TRUE と hInstApp 0x2A。hProcess は SEE_MASK_NOCLOSEPROCESS
+//!   があれば子のハンドル、無ければ NULL。SEE_MASK_NOASYNC の無い SEE_MASK_ASYNCOK は最後のエラーが E_PENDING。
+//! - 無いファイルは `ShellExecute` が 2、`Ex` は FALSE と hInstApp 2 と hProcess NULL で ERROR_FILE_NOT_FOUND。有る実行
+//!   ファイルの登録の無い動詞は 31 と ERROR_NO_ASSOCIATION。
+//! - `Ex` の cbSize が構造体の大きさでなければ、FALSE と hInstApp 5 と ERROR_ACCESS_DENIED で、hProcess は書かない。
+//! - `Ex` の SEE_MASK_DOENVSUBST は lpFile と lpDirectory の `%名前%` を展開する (lpParameters はそのまま)。
 //!
-//! 測っていない形 (他の fMask・クラス・ITEMIDLIST・他の動詞・`.exe` でない有るファイル・URL) は `Unsupported`。
+//! Windows が窓や関連付けのアプリを開く使い方 (.exe でない有るファイル、ディレクトリ、URL、SEE_MASK_FLAG_NO_UI の無い失敗、
+//! open と runas でない登録のある動詞) は `Unsupported`。
 
 use sake::end::End;
 use sake::guest::Va;
@@ -21,14 +26,17 @@ use sake::win::api::{Api, FALSE, api, unsupported};
 use sake::win::args::Number;
 use sake_winapi::portable::ShellExecuteAt;
 use sake::win::ctx::Ctx;
+use sake::win::step::ended;
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
 use sake::win::kernel32::child::Answer;
-use sake::win::kernel32::child::shell::{Answer as Written, MISSING_INSTANCE, write_answer};
+use sake::win::kernel32::child::shell::{Answer as Written, MISSING_INSTANCE, UNASSOCIATED_INSTANCE, write_answer};
+use sake::win::kernel32::child::Given;
 use sake::win::kernel32::look::Kind;
 use sake_kernel32::child::{Shown, shell_launch, system_dirs};
 use sake_kernel32::folders::{Chars, read_text};
 use sake_kernel32::shellfile::{current, look, resolve_from};
+use sake_shell32_core::execute::info::Mask;
 use sake_shell32_core::execute::{Program, Reach, Verb, command_line, info, program_of, shown, verb_of};
 
 use crate::shell32::Shell32;
@@ -55,6 +63,8 @@ struct Asked {
     parameters: u32,
     directory: u32,
     show: u32,
+    /// lpFile と lpDirectory の `%名前%` を展開するか。
+    expands: bool,
 }
 
 /// 起こそうとした結果。
@@ -63,6 +73,8 @@ enum Outcome {
     Started(Reply),
     /// ファイルが無い。
     Missing,
+    /// ファイルは在るが、動詞の登録が無い。
+    Unassociated,
 }
 
 /// `ShellExecuteA(窓, 動詞, ファイル, 引数, ディレクトリ, 表示)`。
@@ -73,14 +85,14 @@ enum Outcome {
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Handle, Va, Va, Va, Va, Number)) -> Result<Reply, End>)]
 fn shell_execute_a(ctx: &mut Ctx<'_, '_, Shell32>, (_window, verb, file, parameters, directory, show): (Handle, Va, Va, Va, Va, Number)) -> Result<Reply, End> {
-    let asked = Asked { answer: Answer::Instance, chars: Chars::Ansi, verb: verb.get(), file: file.get(), parameters: parameters.get(), directory: directory.get(), show: show.0 };
+    let asked = Asked { answer: Answer::Instance, chars: Chars::Ansi, verb: verb.get(), file: file.get(), parameters: parameters.get(), directory: directory.get(), show: show.0, expands: false };
     instance(ctx, asked)
 }
 
 /// `ShellExecuteW`。`ShellExecuteA` と同じで、文字列は UTF-16。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Handle, Va, Va, Va, Va, Number)) -> Result<Reply, End>)]
 fn shell_execute_w(ctx: &mut Ctx<'_, '_, Shell32>, (_window, verb, file, parameters, directory, show): (Handle, Va, Va, Va, Va, Number)) -> Result<Reply, End> {
-    let asked = Asked { answer: Answer::InstanceWide, chars: Chars::Wide, verb: verb.get(), file: file.get(), parameters: parameters.get(), directory: directory.get(), show: show.0 };
+    let asked = Asked { answer: Answer::InstanceWide, chars: Chars::Wide, verb: verb.get(), file: file.get(), parameters: parameters.get(), directory: directory.get(), show: show.0, expands: false };
     instance(ctx, asked)
 }
 
@@ -90,44 +102,71 @@ fn instance(ctx: &mut Ctx<'_, '_, Shell32>, asked: Asked) -> Result<Reply, End> 
     match execute(ctx, asked, false)? {
         Outcome::Started(reply) => Ok(reply),
         Outcome::Missing => ctx.fail(WinError::FILE_NOT_FOUND, MISSING_INSTANCE),
+        Outcome::Unassociated => ctx.fail(WinError::NO_ASSOCIATION, UNASSOCIATED_INSTANCE),
     }
 }
 
 /// `ShellExecuteExA(SHELLEXECUTEINFOA)`。
 ///
 /// # 契約
-/// - 拒む: 読めない SHELLEXECUTEINFOA、測っていない形 ([`info::read`])、[`execute`] の拒むもの
-/// - 後: 起こせば hInstApp 0x2A と hProcess を書いて TRUE と最後のエラー 0 (runas は管理者に上げた子)。無ければ hInstApp 2 と
-///   hProcess NULL を書いて FALSE と ERROR_FILE_NOT_FOUND (guest/shellrun.golden、guest/runas.golden) @test(sake::guests runas::the_default_host_matches_windows)
+/// - 拒む: 読めない SHELLEXECUTEINFOA、測っていない旗 ([`info::read`])、SEE_MASK_FLAG_NO_UI の無い失敗、[`execute`] の拒むもの
+/// - 後: 起こせば hInstApp 0x2A と hProcess を書いて TRUE (runas は管理者に上げた子)。起こせなければ hInstApp と hProcess を書いて FALSE
+///   (guest/shellrun.golden、guest/runas.golden、guest/shellmask.golden) @test(sake::guests shellmask::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (ShellExecuteAt,)) -> Result<Reply, End>)]
 fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (ShellExecuteAt,)) -> Result<Reply, End> {
-    extended(ctx, info, Answer::Shell(info), Chars::Ansi)
+    extended(ctx, info, Chars::Ansi)
 }
 
 /// `ShellExecuteExW`。`ShellExecuteExA` と同じで、文字列は UTF-16。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (ShellExecuteAt,)) -> Result<Reply, End>)]
 fn shell_execute_ex_w(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (ShellExecuteAt,)) -> Result<Reply, End> {
-    extended(ctx, info, Answer::ShellWide(info), Chars::Wide)
+    extended(ctx, info, Chars::Wide)
 }
 
 /// `ShellExecuteEx` の A 版と W 版の本体。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, ShellExecuteAt, Answer, Chars) -> Result<Reply, End>)]
-fn extended(ctx: &mut Ctx<'_, '_, Shell32>, info: ShellExecuteAt, answer: Answer, chars: Chars) -> Result<Reply, End> {
-    let api = answer.api();
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, ShellExecuteAt, Chars) -> Result<Reply, End>)]
+fn extended(ctx: &mut Ctx<'_, '_, Shell32>, info: ShellExecuteAt, chars: Chars) -> Result<Reply, End> {
+    let api = match chars {
+        Chars::Ansi => "ShellExecuteExA",
+        Chars::Wide => "ShellExecuteExW",
+    };
     let word = info.width();
     let mut bytes = vec![0u8; sake_num::host_len(info::size(word))];
     abi::read_into(ctx.process(), ctx.env(), info.at(), &mut bytes).or_unsupported(api, Shell32Case::UnreadableExecuteInfo)?;
-    let fields = info::read(&bytes, word).ok_or(unsupported(api, Shell32Case::UnmeasuredExecute))?;
-    let info::Info { verb, file, parameters, directory, show } = fields;
-    match execute(ctx, Asked { answer, chars, verb, file, parameters, directory, show }, true)? {
-        Outcome::Started(reply) => Ok(reply),
-        Outcome::Missing => {
-            let process = ctx.process();
-            write_answer(process, ctx.env(), info, Written::Missing)?;
-            ctx.fail(WinError::FILE_NOT_FOUND, FALSE)
+    let fields = match info::read(&bytes, word).ok_or(unsupported(api, Shell32Case::UnmeasuredExecute))? {
+        info::Read::WrongSize => {
+            write_answer(ctx.process(), ctx.env(), info, Written::Denied)?;
+            return ctx.fail(WinError::ACCESS_DENIED, FALSE);
         }
+        info::Read::Asked(fields) => fields,
+    };
+    let info::Info { mask, verb, file, parameters, directory, show } = fields;
+    let given = Given { process: mask.keeps_process(), pending: mask.pending() };
+    let answer = match chars {
+        Chars::Ansi => Answer::Shell(info, given),
+        Chars::Wide => Answer::ShellWide(info, given),
+    };
+    let asked = Asked { answer, chars, verb, file, parameters, directory, show, expands: mask.expands() };
+    match execute(ctx, asked, true)? {
+        Outcome::Started(reply) => Ok(reply),
+        Outcome::Missing => refused(ctx, info, mask, (Written::Missing, WinError::FILE_NOT_FOUND)),
+        Outcome::Unassociated => refused(ctx, info, mask, (Written::Unassociated, WinError::NO_ASSOCIATION)),
     }
+}
+
+/// 起こせなかった `ShellExecuteEx` の答え。
+///
+/// # 契約
+/// - 拒む: SEE_MASK_FLAG_NO_UI が無ければ (Windows は知らせの窓を出す) `Unsupported`
+/// - 後: `written` を書いて FALSE と最後のエラー `error`
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, ShellExecuteAt, Mask, (Written, WinError)) -> Result<Reply, End>)]
+fn refused(ctx: &mut Ctx<'_, '_, Shell32>, info: ShellExecuteAt, mask: Mask, (written, error): (Written, WinError)) -> Result<Reply, End> {
+    if !mask.quiet() {
+        return Err(unsupported("ShellExecuteEx", Shell32Case::UnmeasuredExecuteDialog));
+    }
+    write_answer(ctx.process(), ctx.env(), info, written)?;
+    ctx.fail(error, FALSE)
 }
 
 /// 指定 `asked` を読み、実行ファイルを探して起こす。`raises` は runas を受けるか。
@@ -144,23 +183,29 @@ fn execute(ctx: &mut Ctx<'_, '_, Shell32>, asked: Asked, raises: bool) -> Result
         Err(reply) => return Ok(Outcome::Started(reply)),
     };
     let verb = match verb_of(verb_text.as_deref()) {
-        Some(Verb::Default) => Verb::Default,
-        Some(Verb::RunAs) if raises => Verb::RunAs,
-        Some(Verb::RunAs) | None => return Err(unsupported(api, Shell32Case::UnmeasuredVerb)),
+        Some(Verb::RunAs) if !raises => return Err(unsupported(api, Shell32Case::UnmeasuredVerb)),
+        Some(verb) => verb,
+        None => return Err(unsupported(api, Shell32Case::UnmeasuredVerb)),
     };
     let file = match text_of(ctx, api, asked.file, asked.chars)? {
-        Ok(file) => file,
+        Ok(file) => expanded(ctx, api, file, asked.expands)?,
         Err(reply) => return Ok(Outcome::Started(reply)),
     };
     let program = file.as_deref().and_then(program_of).ok_or(unsupported(api, Shell32Case::UnmeasuredFile))?;
-    let show = shown(asked.show).ok_or(unsupported(api, Shell32Case::UnmeasuredExecute))?;
+    let show = shown(asked.show);
     let directory = match text_of(ctx, api, asked.directory, asked.chars)? {
-        Ok(directory) => working(ctx, api, directory.as_deref())?,
+        Ok(directory) => {
+            let directory = expanded(ctx, api, directory, asked.expands)?;
+            working(ctx, api, directory.as_deref())?
+        }
         Err(reply) => return Ok(Outcome::Started(reply)),
     };
     let Some(path) = found(ctx, api, &program, &directory)? else {
         return Ok(Outcome::Missing);
     };
+    if verb == Verb::Unregistered {
+        return Ok(Outcome::Unassociated);
+    }
     let parameters = parameters_of(ctx, api, asked.parameters, asked.chars)?;
     let parts: Option<Vec<&str>> = path.parts().iter().map(sake::text::Wtf8::as_str).collect();
     let command = command_line(&parts.ok_or(unsupported(api, Shell32Case::UnmeasuredFile))?, &parameters);
@@ -169,6 +214,15 @@ fn execute(ctx: &mut Ctx<'_, '_, Shell32>, asked: Asked, raises: bool) -> Result
         Some(reply) => Outcome::Started(reply),
         None => Outcome::Missing,
     })
+}
+
+/// `expands` なら `text` の `%名前%` を展開する。
+#[flux_rs::spec(fn(&Ctx<Shell32>, &str, Option<Vec<u16>>, bool) -> Result<Option<Vec<u16>>, End>)]
+fn expanded(ctx: &Ctx<'_, '_, Shell32>, api: &'static str, text: Option<Vec<u16>>, expands: bool) -> Result<Option<Vec<u16>>, End> {
+    match text {
+        Some(units) if expands => ctx.expand_environment(&units).map(Some).map_err(|halt| ended(api, halt)),
+        text => Ok(text),
+    }
 }
 
 /// 作業のディレクトリ: `directory` が在るディレクトリならそれ、他は今のディレクトリ。

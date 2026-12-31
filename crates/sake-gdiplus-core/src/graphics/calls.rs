@@ -19,11 +19,11 @@ mod world;
 
 pub use get::{
     get_compositing_mode, get_compositing_quality, get_interpolation_mode, get_page_scale, get_page_unit, get_rendering_origin,
-    get_smoothing_mode, get_text_contrast, get_text_rendering_hint,
+    get_pixel_offset_mode, get_smoothing_mode, get_text_contrast, get_text_rendering_hint,
 };
 pub use set::{
     set_compositing_mode, set_compositing_quality, set_interpolation_mode, set_page_scale, set_page_unit, set_rendering_origin,
-    set_smoothing_mode, set_text_contrast, set_text_rendering_hint,
+    set_pixel_offset_mode, set_smoothing_mode, set_text_contrast, set_text_rendering_hint,
 };
 pub use states::{begin_container, begin_rect_container, begin_rect_container_i, end_container, restore_graphics, save_graphics};
 pub use world::{

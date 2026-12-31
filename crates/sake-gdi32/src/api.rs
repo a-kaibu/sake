@@ -75,7 +75,7 @@ pub static APIS: [Api; 58] = [
     api!(Gdi32, "GetMetaRgn", narrow pure(clipping) clipping::get_meta_rgn),
     api!(Gdi32, "GetRandomRgn", narrow pure(clipping) clipping::get_random_rgn),
     api!(Gdi32, "SetMetaRgn", narrow pure(clipping) clipping::set_meta_rgn),
-    api!(Gdi32, "GetClipBox", narrow pure(clipping) clipping::get_clip_box),
+    api!(Gdi32, "GetClipBox", pure(clipping) clipping::get_clip_box),
     api!(Gdi32, "IntersectClipRect", pure(clipping) clipping::intersect_clip_rect),
     api!(Gdi32, "PtVisible", narrow pure(clipping) clipping::pt_visible),
     api!(Gdi32, "RectVisible", pure(clipping) clipping::rect_visible),

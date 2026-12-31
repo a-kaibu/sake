@@ -217,9 +217,9 @@ proptest::proptest! {
         let mut arrays = Arrays::START;
         arrays.enable(Array::Coord, on);
         let pointed = arrays.point_unit(word);
-        proptest::prop_assert_eq!(pointed.is_ok(), word == 0x84c0 || word == 0x84c1);
-        // 単位 1 の配列は、単位 0 の入り切りと別。
-        proptest::prop_assert_eq!(arrays.get(Array::Coord).enabled, on && word != 0x84c1);
+        proptest::prop_assert_eq!(pointed.is_ok(), (0x84c0..0x84c8).contains(&word));
+        // 他の単位の配列は、単位 0 の入り切りと別。拒んだ語は向きを変えない。
+        proptest::prop_assert_eq!(arrays.get(Array::Coord).enabled, on && !(0x84c1..0x84c8).contains(&word));
     }
 }
 

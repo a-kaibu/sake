@@ -17,6 +17,7 @@ use crate::file::Fault;
 mod directory;
 mod path;
 mod walk;
+mod xmp;
 
 use path::step;
 use super::exif;
@@ -69,6 +70,10 @@ pub enum Place {
     Xmp(usize),
     /// 番目の塊の中の Exif の IFD の一つ。
     Directory(usize, Nest),
+    /// 番目の XMP の塊の中の、深さ優先の順で数えた入れ子の塊。
+    Nested(usize, u32),
+    /// 番目の XMP の塊の中の、塊 (0 は初めの塊、ほかは `Nested` の番目の次) の値の一つ。開いた値を覚える。
+    Item(usize, u32, u32),
 }
 
 /// Exif の塊の中の IFD。
@@ -126,9 +131,8 @@ enum Word {
 }
 
 /// 塊の名前のうち、このファイルの入れ物に現れないもの。
-const ELSEWHERE: [&str; 21] = [
-    "app13", "interop", "thumb", "irb", "8bimiptc", "8bimiptcdigest", "8bimresinfo", "iptc", "xmpbag", "xmpseq", "xmpalt", "xmpstruct",
-    "dds", "heif", "heifhdr", "heifprops", "anim", "anmf", "tiff", "text", "xmp",
+const ELSEWHERE: [&str; 17] = [
+    "app13", "interop", "thumb", "irb", "8bimiptc", "8bimiptcdigest", "8bimresinfo", "iptc", "dds", "heif", "heifhdr", "heifprops", "anim", "anmf", "tiff", "text", "xmp",
 ];
 
 /// 塊の名前か。

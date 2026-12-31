@@ -21,6 +21,18 @@ fn shifted(corner: i32, offset: u32) -> Option<u32> {
 
 proptest! {
     #[test]
+    fn a_centred_span_maps_pixel_centres(corner in 1i32..500, side in 1u32..2000, offset in 0u32..2000) {
+        let laid = Laid { start: Real::from_int(corner), length: Real::from_int(side.cast_signed()) };
+        let Some(centred) = Span::centred(laid, Taken { origin: 0, length: side }) else { return Ok(()) };
+        let (first, end) = centred.pixels();
+        prop_assert_eq!((first, end), (i64::from(corner), i64::from(corner).saturating_add(i64::from(side))));
+        // 同じ大きさなら、ずらしても画素をそのまま写す。
+        let Some(pixel) = shifted(corner, offset) else { return Ok(()) };
+        prop_assert_eq!(centred.nearest(pixel), (offset < side).then_some(i64::from(offset)));
+        prop_assert_eq!(centred.blend(pixel), (offset < side).then_some(Blend { first: i64::from(offset), weight: 0 }));
+    }
+
+    #[test]
     fn the_same_size_copies_each_pixel(corner in 0i32..500, side in 1u32..5000, offset in 0u32..5000) {
         let Some(pixel) = shifted(corner, offset) else { return Ok(()) };
         let want = (offset < side).then_some(i64::from(offset));

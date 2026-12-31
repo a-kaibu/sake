@@ -1,7 +1,8 @@
 //! `ShellExecute` の動詞・名前の形・表示の指定と、子のコマンド行 (guest/shellrun.golden、guest/runas.golden)。
 //!
 //! Windows 実機で測った規則:
-//! - 動詞は NULL か `open` (大文字小文字を区別しない)。`ShellExecuteEx` の `runas` は管理者に上げる。
+//! - 動詞は NULL・空・`open` (大文字小文字を区別しない)。`ShellExecuteEx` の `runas` は管理者に上げる。実行ファイルに
+//!   登録の無い動詞は ERROR_NO_ASSOCIATION。
 //! - 名前は引用符で囲めて、拡張子が無ければ `.exe` を足す。
 //! - 子のコマンド行は引用符つきの完全な名前、空白一つ、引数 (引数が無くても空でも空白は残る)。
 
@@ -20,6 +21,8 @@ pub enum Verb {
     Default,
     /// `runas` (管理者に上げる)。
     RunAs,
+    /// 実行ファイルに登録の無い動詞。
+    Unregistered,
 }
 
 /// 名前の探し方。
@@ -50,18 +53,29 @@ const fn unit(byte: u8) -> u16 {
     u16::from_le_bytes([byte, 0])
 }
 
+/// Windows が実行ファイルに持つか、どの種類にも足す動詞。起こす動作が `open` と違う。
+const HANDLED: [&str; 14] = [
+    "compatibility", "copy", "cut", "delete", "explore", "find", "link", "openas", "pintohome", "pintostartscreen", "print_to", "properties", "rename", "runasuser",
+];
+
 /// 動詞の単位 (NULL なら `None`) を読み分ける。
 ///
 /// # 契約
-/// - 拒む: NULL でも `open` でも `runas` でもなければ `None`
-/// - 後: NULL と `open` は [`Verb::Default`]、`runas` は [`Verb::RunAs`]
+/// - 拒む: [`HANDLED`] の動詞は `None`
+/// - 後: NULL・空・`open` は [`Verb::Default`]、`runas` は [`Verb::RunAs`]、他は [`Verb::Unregistered`] @test(verbs_are_read_in_any_case)
 #[must_use]
 pub fn verb_of(verb: Option<&[u16]>) -> Option<Verb> {
-    match verb {
-        None => Some(Verb::Default),
-        Some(text) if is_word(text, "open") => Some(Verb::Default),
-        Some(text) if is_word(text, "runas") => Some(Verb::RunAs),
-        Some(_) => None,
+    let Some(text) = verb.filter(|text| !text.is_empty()) else {
+        return Some(Verb::Default);
+    };
+    if is_word(text, "open") {
+        Some(Verb::Default)
+    } else if is_word(text, "runas") {
+        Some(Verb::RunAs)
+    } else if HANDLED.iter().any(|handled| is_word(text, handled)) {
+        None
+    } else {
+        Some(Verb::Unregistered)
     }
 }
 
@@ -104,17 +118,14 @@ pub fn program_of(file: &[u16]) -> Option<Program> {
     Some(Program { name, extensionless: Some(text.to_vec()), reach, executable: true })
 }
 
-/// 子の起動の情報へ渡すと測った表示の指定 (SW_HIDE・SW_SHOWNORMAL・SW_SHOWMAXIMIZED・SW_SHOWNOACTIVATE・SW_SHOWDEFAULT)。
+/// 子の起動の情報の表示の指定: nShow の下位 16 ビット (STARTUPINFO の wShowWindow の大きさ)。
+///
+/// # 契約
+/// - 後: 下位 16 ビット @test(the_low_half_of_the_show_value_reaches_the_child)
 #[must_use]
-pub const fn shown(show: u32) -> Option<u16> {
-    match show {
-        0 => Some(0),
-        1 => Some(1),
-        3 => Some(3),
-        4 => Some(4),
-        10 => Some(10),
-        _ => None,
-    }
+pub const fn shown(show: u32) -> u16 {
+    let [low, high, ..] = show.to_le_bytes();
+    u16::from_le_bytes([low, high])
 }
 
 /// 子のコマンド行: 引用符つきの完全な名前 (`C:` と道筋の部分)、空白一つ、引数。

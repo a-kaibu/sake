@@ -88,7 +88,7 @@ pub fn crypt_sign_hash(crypto: Crypto<'_>, args: Sign) -> Result<Answer, Halt> {
 
 /// [`crypt_sign_hash`] の中身。
 fn sign(mut crypto: Crypto<'_>, (hash, number, description, flags, signature, size): Sign) -> Result<Answer, Stop> {
-    let (provider, hashing) = crypto.state.hash(hash)?;
+    let (provider, hashing) = crypto.state.keyed_hash(hash)?;
     let named = hashing.algorithm().hash();
     if size.get() == 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));

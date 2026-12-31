@@ -3,7 +3,6 @@
 use sake::end::End;
 use sake_geom::Point;
 use sake::win::api::{Api, api};
-use sake::win::args::{Coord, Hdc};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Guest, ended};
 use sake_gdi32_core::textdraw::{self, Writing};
@@ -12,7 +11,7 @@ use crate::Gdi;
 use crate::draw::Target;
 use crate::surface::Rgb;
 
-pub use sake_gdi32_core::textdraw::{Behind, Frame, Smoothing};
+pub use sake_gdi32_core::textdraw::Smoothing;
 
 /// GDI のテキスト描画の API。
 pub static APIS: [Api; 4] = [
@@ -45,13 +44,4 @@ pub(crate) fn label_size(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8]) -> 
 /// - 後: 文字の画素だけを書く @test(sake::guests dxmenu::the_default_host_matches_windows)
 pub(crate) fn label(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, target: &Target, at: (i64, i64), text: &[u8], look: (Rgb, Smoothing)) -> Result<(), End> {
     textdraw::label(writing(ctx), dc, target, Point { x: at.0, y: at.1 }, text, look).map_err(|halt| ended(api, halt))
-}
-
-/// 位置 `at` に、グリフの列 `glyphs` を進みの列 `steps` で描く (usp10 の描画)。
-///
-/// # 契約
-/// - 拒む: [`textdraw::glyph_run`] の拒むもの
-/// - 後: [`textdraw::glyph_run`] の描画 @test(sake::guests uspdraw::the_default_host_matches_windows) @test(sake::guests uspdrawp::the_default_host_matches_windows)
-pub fn glyph_run(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, at: (Coord, Coord), run: (Vec<u16>, Vec<i32>), frame: Frame) -> Result<(), End> {
-    textdraw::glyph_run(writing(ctx), dc, at, run, frame).map_err(|halt| ended(api, halt))
 }

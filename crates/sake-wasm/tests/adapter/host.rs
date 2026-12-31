@@ -116,7 +116,7 @@ const HOST_AT: u32 = 0x1234;
 pub(super) fn instance() -> (Store<Data>, Instance, Memory) {
     let engine = Engine::default();
     let mut store = Store::new(&engine, Data { ram: vec![0; 0x100], ..Data::default() });
-    let memory = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();
+    let memory = Memory::new(&mut store, MemoryType::new(sake_wasm::abi::STATE_PAGES, None)).unwrap();
     let guest = Memory::new(&mut store, MemoryType::new(1, None)).unwrap();
     let mut linker = Linker::<Data>::new(&engine);
     linker.define("env", "state", memory).unwrap();

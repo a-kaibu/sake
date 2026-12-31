@@ -88,6 +88,10 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
     if lengths && !resolution.is_screen() {
         return Err(Halt::Refused(GdiplusCase::ImageUnit.into()));
     }
+    // 画素の中心をずらす描き方は、世界の変換も反転も色の変え方も元の範囲の指定も無い、最近傍と双線形の絵を測った。
+    if held.shifted() && (part.is_some() || adjust.is_some() || slant.is_some() || !held.placing().is_identity() || !resolution.is_screen() || !matches!(held.interpolation, NEAREST | BILINEAR)) {
+        return Err(Halt::Refused(GdiplusCase::ShiftedPixels.into()));
+    }
     // 元の範囲の幅や高さが負なら、その向きに裏返して描く。
     let taken = match part {
         Some(part) => {
@@ -157,14 +161,18 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
     let straight = target.straight(&placing).filter(|_| !backward);
     let spans = match straight {
         Some([along, upright]) => {
-            let across = Span::new(along, Taken { origin: origin[0], length: extent[0] });
-            let down = Span::new(upright, Taken { origin: origin[1], length: extent[1] });
+            let span = if held.shifted() { Span::centred } else { Span::new };
+            let across = span(along, Taken { origin: origin[0], length: extent[0] });
+            let down = span(upright, Taken { origin: origin[1], length: extent[1] });
             let (Some(across), Some(down)) = (across, down) else { return Err(Halt::Refused(GdiplusCase::TransformedDrawing.into())) };
             Some((across, down))
         }
         // 回転や傾きや反転は、描く画素ごとに元の画素を引く (guest/gdiprt.golden)。
         None => None,
     };
+    if held.shifted() && spans.is_none() {
+        return Err(Halt::Refused(GdiplusCase::ShiftedPixels.into()));
+    }
     // 双三次と高品質の補間は、変換後の位置と大きさが整数で、色の行列とキーの無い形を測った。
     let device = straight.and_then(onto_pixels);
     let whole = !backward && origin == [0, 0] && extent == [plane.width, plane.height];

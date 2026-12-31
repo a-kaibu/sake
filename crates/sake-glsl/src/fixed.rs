@@ -1,5 +1,5 @@
 //! 固定の機能の名前のうち、段の間と頂点の入力を通るもの: `gl_FrontColor` と画素の段の `gl_Color`、`gl_TexCoord`、
-//! `gl_MultiTexCoord0` と `gl_MultiTexCoord1`。
+//! `gl_MultiTexCoord0` から `gl_MultiTexCoord7`。
 
 use crate::Refused;
 use crate::arrays::value;
@@ -9,7 +9,7 @@ use crate::tokens::Token;
 const COORDS: u32 = 8;
 
 /// 単位ごとのテクスチャの座標の名前。単位の数 (`sake_gl::state::UNITS`) だけある。
-pub(crate) const UNITS: [&str; 2] = ["gl_MultiTexCoord0", "gl_MultiTexCoord1"];
+pub(crate) const UNITS: [&str; 8] = ["gl_MultiTexCoord0", "gl_MultiTexCoord1", "gl_MultiTexCoord2", "gl_MultiTexCoord3", "gl_MultiTexCoord4", "gl_MultiTexCoord5", "gl_MultiTexCoord6", "gl_MultiTexCoord7"];
 
 /// 語 `token` が名前 `word` か。
 fn is_word(token: Option<&Token>, word: &[u8]) -> bool {

@@ -17,6 +17,8 @@ fn grains_join_marks_to_their_base() {
     let ended = [(1, Role::Plain, false, 1), (1, Role::Return, false, 1), (1, Role::Newline, true, 1), (1, Role::Tab, false, 1), (1, Role::SoftHyphen, false, 1), (1, Role::Newline, true, 1)];
     assert_eq!(shown(&[0x61, 0x0D, 0x0A, 0x09, 0xAD, 0x0D]), ended);
     assert_eq!(shown(&[]), []);
+    // ゼロ幅非接合子は前の文字と分かれる。
+    assert_eq!(grains(&[0x61, 0x200C, 0x62], &[]).len(), 3);
     let split: Vec<_> = grains(&[0x61, 0x591, 0x301, 0x62], &[0, 1, 3]).iter().map(|grain| (grain.length, grain.wraps)).collect();
     assert_eq!(split, [(1, false), (2, false), (1, true)]);
 }

@@ -135,7 +135,7 @@ pub fn get_clip_plane(mut state: View<'_>, (GlEnum(plane), at): (GlEnum, Va)) ->
 /// # 契約
 /// - 後: テクスチャの合わせ方の値を型 `T` で書く @test(sake-gl query::calls::tests::values_are_written_in_the_asked_type)
 pub fn get_tex_env<T: Written>(mut state: View<'_>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Answer, Halt> {
-    let values = state.act(|context, _| context.groups.env.get(Ask { of: target, name }));
+    let values = state.act(|context, _| context.env_value(Ask { of: target, name }));
     state.store::<T>(at, values)
 }
 
@@ -144,7 +144,7 @@ pub fn get_tex_env<T: Written>(mut state: View<'_>, (GlEnum(target), GlEnum(name
 /// # 契約
 /// - 後: 座標の作り方の値を型 `T` で書く @test(sake-gl query::calls::tests::values_are_written_in_the_asked_type)
 pub fn get_tex_gen<T: Written>(mut state: View<'_>, (GlEnum(axis), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Answer, Halt> {
-    let values = state.act(|context, _| context.groups.gens.get(Ask { of: axis, name }));
+    let values = state.act(|context, _| context.gen_value(Ask { of: axis, name }));
     state.store::<T>(at, values)
 }
 

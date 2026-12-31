@@ -13,6 +13,7 @@
 #[cfg(kani)]
 mod proofs;
 mod enumerate;
+pub mod scale;
 
 pub use self::enumerate::{EnumDisplayMonitors, Visit};
 #[cfg(test)]
