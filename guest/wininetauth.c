@@ -18,6 +18,7 @@ typedef BOOL(WINAPI *Read)(void *request, void *buffer, DWORD length, DWORD *cou
 typedef BOOL(WINAPI *Option)(void *handle, DWORD option, void *buffer, DWORD *size);
 typedef BOOL(WINAPI *SetOption)(void *handle, DWORD option, const void *buffer, DWORD length);
 typedef void *(WINAPI *OpenUrl)(void *net, const char *url, const char *headers, DWORD length, DWORD flags, DWORD context);
+typedef BOOL(WINAPI *Shut)(void *handle);
 typedef BOOL(WINAPI *SetCookie)(const char *url, const char *name, const char *data);
 
 static Open internet_open;
@@ -30,6 +31,7 @@ static Option query_option;
 static SetOption set_option;
 static OpenUrl open_url;
 static SetCookie set_cookie;
+static Shut shut;
 static void *net;
 static char text[4096];
 
@@ -140,8 +142,14 @@ static void send(const char *label, void *request) {
     send_with(label, request, NULL, NULL);
 }
 
+/* 401 を返した要求のハンドルは接続を持ち続けるので、読んだら閉じる。 */
+static void send_once(const char *label, void *request) {
+    send(label, request);
+    shut(request);
+}
+
 static void get(const char *label, void *from, const char *path) {
-    send(label, request_on(from, path));
+    send_once(label, request_on(from, path));
 }
 
 static void option(const char *label, void *handle, DWORD id) {
@@ -195,8 +203,7 @@ static void remembering(void) {
     get("restored", again, "/b/dir/9");
     get("user only", connection("bob", NULL), "/c/y/1");
 
-    void *r = request_on(connection("bob", "pw"), "/nf/a/1");
-    send("not found", r);
+    get("not found", connection("bob", "pw"), "/nf/a/1");
     get("after not found", nobody, "/nf/a/2");
     get("denied twice", connection("bob", "pw"), "/again/a/1");
     get("after denial", nobody, "/again/a/2");
@@ -218,7 +225,7 @@ static void handles(void) {
         add_bytes(text, size);
         finish();
     }
-    send("lazy resent", request);
+    send_once("lazy resent", request);
 
     void *later = connection(NULL, NULL);
     void *second = request_on(later, "/l/b/1");
@@ -226,7 +233,7 @@ static void handles(void) {
     set_login("connection set password", later, 29, "pw");
     option("inherited user", second, 28);
     option("inherited password", second, 29);
-    send("set on connection", second);
+    send_once("set on connection", second);
 }
 
 static void variants(void) {
@@ -234,11 +241,16 @@ static void variants(void) {
     void *request = open_request(bob, "POST", "/b/post/1", NULL, NULL, NULL, FRESH, 0);
     send_with("post", request, NULL, "abc");
     send_with("post again", request, NULL, "abc");
-    send_with("own header", request_on(bob, "/b/post/2"), "Authorization: Basic eDp5\r\nX-A: 1", NULL);
-    send_with("own header alone", request_on(connection(NULL, NULL), "/own/1"), "Authorization: Basic eDp5", NULL);
+    shut(request);
+    void *own = request_on(bob, "/b/post/2");
+    send_with("own header", own, "Authorization: Basic eDp5\r\nX-A: 1", NULL);
+    shut(own);
+    own = request_on(connection(NULL, NULL), "/own/1");
+    send_with("own header alone", own, "Authorization: Basic eDp5", NULL);
+    shut(own);
     void *silent = open_request(bob, "GET", "/b/post/3", NULL, NULL, NULL, FRESH | NO_AUTH, 0);
     send("no auth", silent);
-    send("no auth again", silent);
+    send_once("no auth again", silent);
     set_cookie("http://127.0.0.1:38885/b/post/", NULL, "c=1");
     get("cookie order", bob, "/b/post/4");
 }
@@ -267,6 +279,7 @@ static void by_url(void) {
         finish();
         requests();
         option("url user", opened, 28);
+        shut(opened);
     }
 }
 
@@ -283,6 +296,7 @@ static void load(void) {
     set_option = (SetOption)proc(web, "InternetSetOptionA");
     open_url = (OpenUrl)proc(web, "InternetOpenUrlA");
     set_cookie = (SetCookie)proc(web, "InternetSetCookieA");
+    shut = (Shut)proc(web, "InternetCloseHandle");
 }
 
 void entry(void) {
