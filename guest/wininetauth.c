@@ -1,6 +1,7 @@
 /*
  * wininet の HTTP の認証: Basic と Digest の問いへの答え、覚えた利用者と合言葉、先に付ける道、ハンドルの利用者と合言葉。
  */
+#define CONCURRENT
 #include "httpserver.h"
 
 #define PORT 38885
@@ -94,7 +95,9 @@ static void requests(void) {
             received[at] = 'x';
         }
     }
-    add_text("request=");
+    add_text("connection=");
+    add_number(received_used != 0 ? served : 0);
+    add_text(" request=");
     add_bytes(received, received_used);
     finish();
     received_used = 0;
