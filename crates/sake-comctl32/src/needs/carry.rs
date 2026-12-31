@@ -15,6 +15,7 @@ pub(crate) const fn dll_of(library: sake_comctl32_core::outside::Library) -> sak
         Library::Uxtheme => Dll::Uxtheme,
         Library::Sakeuser32 => Dll::Sakeuser32,
         Library::Comctl32 => Dll::Comctl32,
+        Library::Kernel32 => Dll::Kernel32,
     }
 }
 
