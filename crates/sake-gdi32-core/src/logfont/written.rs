@@ -3,27 +3,26 @@
 //! Windows の論理フォントの実体は ENUMLOGFONTEXDVW (LOGFONTW の前の 28 バイト、名前の欄 4 つ、軸の無い DESIGNVECTOR)
 //! の 356 バイトで、A の関数はそれを ENUMLOGFONTEXDVA に直して書く。全て Windows 実機 guest/objectw.golden で測った。
 
-use super::font::before_nul;
+use super::before_nul;
 use sake_num::{Absent, OrAbsent};
 use crate::cases::Gdi32Case;
-use sake::run::CodePage;
-use sake::win::kernel32::codepage::{self, cp932::Invalid};
+use sake_kernel32_core::codepage::{self, CodePage, cp932::Invalid};
 use sake_save::Save;
 
 /// LOGFONTA の大きさ。
-pub(crate) const NARROW_LEN: u32 = 60;
+pub const NARROW_LEN: u32 = 60;
 /// LOGFONTW の大きさ。
-pub(crate) const WIDE_LEN: u32 = 92;
+pub const WIDE_LEN: u32 = 92;
 /// ENUMLOGFONTEXA の大きさ (LOGFONTA と全体の名前 64・形の名前 32・文字集合の名前 32)。
 const NARROW_EXTENDED_LEN: u32 = 188;
 /// ENUMLOGFONTEXDVA の大きさ (軸の無い DESIGNVECTOR の 8 バイトまで)。
 const NARROW_RECORD_LEN: u32 = 260;
 /// ENUMLOGFONTEXDVW の大きさ (軸の無い DESIGNVECTOR の 8 バイトまで)。
-pub(super) const WIDE_RECORD_LEN: u32 = 356;
+pub const WIDE_RECORD_LEN: u32 = 356;
 /// 名前の欄 4 つ (32・64・32・32) の UTF-16 の単位の数。
-pub(super) const NAME_UNITS: usize = 160;
+pub const NAME_UNITS: usize = 160;
 /// DESIGNVECTOR の印 (STAMP_DESIGNVECTOR)。
-pub(super) const DESIGN_STAMP: u32 = 0x0800_7664;
+pub const DESIGN_STAMP: u32 = 0x0800_7664;
 
 /// W の関数が作ったフォントの、名前の欄 4 つと DESIGNVECTOR の印。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -52,7 +51,7 @@ impl Written {
     /// # 契約
     /// - 後: `units` (多くても 160) と後ろの 0、印 `stamp` @test(sake::guests objectw::the_default_host_matches_windows)
     #[must_use]
-    pub(super) fn new(units: impl IntoIterator<Item = u16>, stamp: u32) -> Written {
+    pub fn new(units: impl IntoIterator<Item = u16>, stamp: u32) -> Written {
         let mut names = [0u16; NAME_UNITS];
         for (slot, unit) in names.iter_mut().zip(units) {
             *slot = unit;
@@ -71,7 +70,7 @@ impl Written {
     /// # 契約
     /// - 後: 7 語 `header`、名前の欄、印、軸の数 0 @test(sake::guests objectw::the_default_host_matches_windows)
     #[must_use]
-    pub(super) fn record(&self, header: [u32; 7]) -> Vec<u8> {
+    pub fn record(&self, header: [u32; 7]) -> Vec<u8> {
         header
             .iter()
             .flat_map(|word| word.to_le_bytes())
@@ -83,14 +82,14 @@ impl Written {
 }
 
 /// 出力先の中の書く場所とバイト。
-pub(super) type Writes = Vec<(u32, Vec<u8>)>;
+pub type Writes = Vec<(u32, Vec<u8>)>;
 
 /// ANSI の名前の欄 `face` の A の関数で作ったフォントの欄。
 ///
 /// # 契約
 /// - 後: NUL の前のバイトを UTF-16 にした名前 (変換できない組は置き換える) と、空の他の欄 @test(sake::guests objectw::the_default_host_matches_windows)
 #[must_use]
-pub(super) fn narrow_made(face: &[u8], code_page: CodePage) -> Written {
+pub fn narrow_made(face: &[u8], code_page: CodePage) -> Written {
     let name = before_nul(face);
     // 置き換える変換は全ての列に単位を返す (`widen` の契約)。
     let units = codepage::widen(name, code_page, Invalid::Replace).into_iter().flatten();
@@ -107,7 +106,7 @@ pub(super) fn narrow_made(face: &[u8], code_page: CodePage) -> Written {
 /// # 契約
 /// - 拒む: 全体・形・文字集合の名前が ANSI にできないか欄に NUL を含めて収まらなければ `Err`
 /// - 後: 上の書く場所とバイトと、返す値 @test(sake::guests objectw::the_default_host_matches_windows)
-pub(super) fn narrow_writes(header: [u32; 7], face: &[u8], written: &Written, size: u32, code_page: CodePage) -> Result<(Writes, u32), Gdi32Case> {
+pub fn narrow_writes(header: [u32; 7], face: &[u8], written: &Written, size: u32, code_page: CodePage) -> Result<(Writes, u32), Gdi32Case> {
     let head = || header.iter().flat_map(|word| word.to_le_bytes());
     // 名前と NUL (欄を埋めた名前は欄の長さで切る)。
     let shown = face.iter().position(|&byte| byte == 0).map(|end| end.saturating_add(1)).absent(Absent::NotFound, face.len());
@@ -147,8 +146,8 @@ mod tests {
     fn sizes_stop_at_the_records() {
         let written = narrow_made(b"Kz\0", CodePage::Western);
         let header = [0; 7];
-        assert_eq!(written.record(header).len(), sake::guest::host_len(WIDE_RECORD_LEN));
-        assert_eq!(28 + NAME_UNITS * 2 + 8, sake::guest::host_len(WIDE_RECORD_LEN));
+        assert_eq!(written.record(header).len(), sake_num::host_len(WIDE_RECORD_LEN));
+        assert_eq!(28 + NAME_UNITS * 2 + 8, sake_num::host_len(WIDE_RECORD_LEN));
         for (size, answer) in [(1, 1), (60, 60), (92, 60), (188, 188), (260, 260), (261, 260), (u32::MAX, 260)] {
             let (_, got) = narrow_writes(header, b"Kz\0", &written, size, CodePage::Western).unwrap();
             assert_eq!(got, answer, "{size}");
@@ -170,7 +169,7 @@ mod tests {
         #[test]
         fn a_record_keeps_what_was_written(header: [u32; 7], units in proptest::collection::vec(any::<u16>(), 0..=NAME_UNITS), stamp: u32) {
             let record = Written::new(units.iter().copied(), stamp).record(header);
-            prop_assert_eq!(record.len(), sake::guest::host_len(WIDE_RECORD_LEN));
+            prop_assert_eq!(record.len(), sake_num::host_len(WIDE_RECORD_LEN));
             let words: Vec<u32> = record.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
             prop_assert_eq!(&words[..7], &header);
             let kept: Vec<u16> = record[28..348].as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect();

@@ -16,7 +16,7 @@ use system::Depths;
 
 pub mod calls;
 #[cfg(test)]
-mod model;
+pub(crate) mod model;
 pub mod system;
 
 #[cfg(kani)]

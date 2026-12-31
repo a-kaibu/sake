@@ -1,8 +1,8 @@
 //! CreateFontIndirectW の名前の欄 (`padded`) の、長さ 0..33 の任意の ANSI の名前についての性質と、CreateFont の引数の並べ方 (`header_of`)。
 //! UTF-16 から ANSI への変換と Windows 実機との照合は guest/fontw.c の縦断試験。
 
-use sake::guest::Va;
-use sake::win::args::{Bool32, Extent, Number};
+use sake_winapi::args::{Bool32, Extent, Number};
+use sake_winapi::guest::Va;
 
 use super::{FACE_LEN, header_of, padded};
 

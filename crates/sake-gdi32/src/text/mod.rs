@@ -31,7 +31,6 @@ pub(crate) mod tables;
 pub(crate) mod glyphform;
 pub mod shaping;
 pub mod leading;
-pub mod logfont;
 
 use sake::run::CodePage;
 use crate::cases::Gdi32Case;
