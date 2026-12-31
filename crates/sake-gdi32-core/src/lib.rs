@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod advances;
+pub mod ansispan;
 pub mod baseunits;
 pub mod bitmapbits;
 pub mod blend;
@@ -76,6 +77,7 @@ pub mod progress;
 pub mod queries;
 pub mod regions;
 pub mod rows;
+pub mod ruler;
 pub mod runs;
 pub mod scaling;
 pub mod sectioned;

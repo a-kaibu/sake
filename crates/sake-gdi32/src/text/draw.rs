@@ -14,6 +14,7 @@
 
 use crate::text::TextDc;
 use sake::guest::Va;
+use sake::win::abi::{self, Guest as _};
 use sake::win::args::{Coord, DataLength, Hdc};
 use crate::cases::Gdi32Case;
 use crate::api::dc_ref_of;
@@ -28,7 +29,8 @@ use super::ttf::{self, Ttf};
 use sake_gdi32_core::lettering::is_no_dc;
 use super::rasters::raster_of;
 use super::smooth::{Trace, bytes_trace, text_trace};
-use super::{memfont_of, sysfont_of, system, system_codes, system_error};
+use super::{memfont_of, sysfont_of, system, system_error};
+use sake_gdi32_core::ruler::system_codes;
 use self::ext::{ext_text_out_a, ext_text_out_w};
 use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
 use crate::{Brush, Hgdi, SYSTEM_FONT, mapping::Mapped as _};
@@ -145,7 +147,7 @@ fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>,
 /// - 後: 文字ごとの符号位置か番号 @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows)
 fn system_letters(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, text: &Text) -> Result<Vec<system::Letter>, End> {
     match text {
-        Text::Ansi(bytes) => Ok(system_codes(gdi, api, face, logical, bytes)?.into_iter().map(system::Letter::Code).collect()),
+        Text::Ansi(bytes) => Ok(system_codes(&gdi.system, face, logical, bytes).map_err(|halt| sake::win::step::ended(api, halt))?.into_iter().map(system::Letter::Code).collect()),
         Text::Wide(units) => {
             let mut letters = Vec::with_capacity(units.len());
             for &unit in units {
@@ -340,7 +342,14 @@ fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32
     if memfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && sysfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && raster_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?).is_none() && !selects_default_bitmap(ctx.dll(), dc) {
         return Err(unsupported(api, Gdi32Case::DrawNonMemoryFont));
     }
-    super::read_text(ctx, api, text, len)
+    if len.cast_signed() < 0 {
+        return Err(unsupported(api, Gdi32Case::NegativeLength));
+    }
+    if len == 0 {
+        return Ok(Vec::new());
+    }
+    let len = usize::try_from(len).map_err(|_| unsupported(api, Gdi32Case::TooWide))?;
+    abi::read_vec(ctx.core().process, ctx.env(), sake::guest::Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)
 }
 
 /// GDI の TextOutA: 文字列を描く。
