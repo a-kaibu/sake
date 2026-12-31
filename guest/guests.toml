@@ -6385,6 +6385,11 @@ about = "混ぜる重みが四つ以上の頂点の形の描画を測る Direct3
 golden = true
 
 [[guest]]
+name = "d3d8cubeaniso"
+about = "立方体と体積のテクスチャの異方性を測る Direct3D 8 のゲスト (`guest/d3d8cubeaniso.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -6772,6 +6777,11 @@ golden = true
 [[guest]]
 name = "d3d9flow"
 about = "シェーダーの分岐の命令を、検査と CreateVertexShader・CreatePixelShader に渡すゲスト (`guest/d3d9flow.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9sm3"
+about = "3.0 の頂点シェーダーを、検査と CreateVertexShader に渡すゲスト (`guest/d3d9sm3.c`)。"
 golden = true
 
 [[guest]]
@@ -7613,6 +7623,19 @@ golden = true
 [[guest]]
 name = "x64dispcfg"
 about = "guest/dispcfg.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "dcex"
+about = "GetDCEx の旗と領域のゲスト (`guest/dcex.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dcex"
+about = "guest/dcex.c の x64 版。"
 golden = true
 exit = 42
 machine = "x64"
@@ -11472,6 +11495,21 @@ codepage = 1252
 name = "menuradio"
 about = "メニューの丸の印と判定 (CheckMenuRadioItem・SetMenuItemBitmaps・IsMenu・GetMenuCheckMarkDimensions)を確かめるゲスト (`guest/menuradio.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "menulazy"
+about = "並べた後で項目を足したメニューの行が DrawMenuBar なしでいつ並び直るかを問うゲスト (`guest/menulazy.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64menulazy"
+about = "guest/menulazy.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -15876,6 +15914,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgdeep"
+about = "モーダルのダイアログを持ち主にもう一つのモーダルのダイアログを開く二段重ねで、送るメッセージの順と前後の並びを問うゲスト (`guest/dlgdeep.c`、Castle of the Winds のキャラクター作成)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgsibling"
 about = "活性のウィンドウが持ち主の持つ別のポップアップのときのモーダルのダイアログの順を問うゲスト (`guest/dlgsibling.c`)。"
 golden = true
@@ -15982,6 +16026,12 @@ golden = true
 name = "uxdark"
 about = "uxtheme の名前の無いダークモードの関数のゲスト (`guest/uxdark.c`、Notepad++)。"
 golden = true
+
+[[guest]]
+name = "sheethelp"
+about = "comctl32 の PropertySheetA の、題名の形、右上の疑問符、ヘルプのボタンを問うゲスト (`guest/sheethelp.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "sheetinit"
@@ -17253,6 +17303,20 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "canonurl"
+about = "wininet: InternetCanonicalizeUrlA・W の書き換え (`guest/canonurl.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "x64canonurl"
+about = "x64 の wininet: InternetCanonicalizeUrlA・W (`guest/x64canonurl.c`)。"
+golden = true
+exit = 0
+machine = "x64"
+
+[[guest]]
 name = "crackurl"
 about = "wininet: InternetCrackUrlA の分解 (`guest/crackurl.c`)。"
 golden = true
@@ -17803,6 +17867,27 @@ behaviors = "none"
 [[guest]]
 name = "gdippthb"
 about = "GDI+ の道へ線とベジエを足し図形を区切る関数"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiparc"
+about = "GDI+ の道への円弧と扇形"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippie"
+about = "GDI+ の弧と扇形の枠線と扇形の塗り"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipjoin"
+about = "GDI+ の長さの無い線をはさむ滑らかな線の継ぎ目"
 golden = true
 codepage = 1252
 behaviors = "none"

@@ -45,6 +45,8 @@ static HWND owner;
 static BOOL without_callback, as_array;
 /* ページの旗。resources なら、ひな形は資源の 100 + ページの番号 */
 static DWORD page_flags = 0x89;
+/* 0 でなければ、二番目のページの旗 */
+static DWORD second_flags;
 static BOOL resources;
 static DWORD resource_base = 100;
 #endif
@@ -639,7 +641,7 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
         pages[i] = NULL;
         page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), i == 1 && other != NULL ? other : body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};
 #ifdef SHEET_VARIANTS
-        page[i].flags = page_flags;
+        page[i].flags = i == 1 && second_flags != 0 ? second_flags : page_flags;
         if (resources) {
             page[i].template_ = (const void *)(DWORD)(resource_base + i);
         }

@@ -150,3 +150,38 @@ proptest! {
         prop_assert_eq!(path.nodes.len(), if status == Status::Ok { at.len() } else { 0 });
     }
 }
+
+fn arc(at: (i32, i32, i32, i32), start: i32, sweep: i32) -> super::arc::Arc {
+    let (x, y, width, height) = at;
+    super::arc::Arc { rect: [x, y, width, height].map(Real::from_int), start: Real::from_int(start), sweep: Real::from_int(sweep) }
+}
+
+proptest! {
+    #[test]
+    fn a_full_turn_closes_the_arc(start in -720i32..720, sweep in -720i32..720) {
+        prop_assert_eq!(arc((0, 0, 10, 10), start, sweep).closes(), sweep.unsigned_abs() >= 360);
+    }
+
+    #[test]
+    fn an_arc_has_whole_beziers(width in -3i32..40, height in -3i32..40, start in -720i32..720, sweep in -720i32..720) {
+        let points = arc((0, 0, width, height), start, sweep).points();
+        prop_assert_eq!(points.is_some(), width > 0 && height > 0);
+        let count = points.map_or(0, |points| points.len());
+        prop_assert!(count == 0 || (count.checked_rem(3) == Some(1) && count <= 13));
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_pie_starts_at_the_center(width in 0i32..40, height in 1i32..40, start in -720i32..720, sweep in -359i32..360) {
+        let mut pie = Path::new(0);
+        let status = if width > 0 { Status::Ok } else { Status::InvalidParameter };
+        prop_assert_eq!(pie.add_pie(&arc((0, 0, width, height), start, sweep)), status);
+        let center = Point { x: Real::from_int(width) * Real::HALF, y: Real::from_int(height) * Real::HALF };
+        prop_assert_eq!(pie.nodes.first().map(|node| node.at), Some(center));
+        prop_assert!(pie.is_closed());
+        let mut bare = Path::new(0);
+        prop_assert_eq!(bare.add_arc(&arc((0, 0, width, height), start, sweep)), status);
+        prop_assert_eq!(bare.is_closed(), false);
+    }
+}

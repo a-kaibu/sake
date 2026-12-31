@@ -88,6 +88,7 @@ pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) ->
     let ended = modal(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogDestroyedWhileCreating))?.ended;
     if let Some(value) = ended {
         if let Some(acts) = sake_user32_core::dialog::end::release_owner(ctx.layers().0, hwnd) {
+            let acts = acts.map_err(|case| unsupported(API, case))?;
             return seq::run(ctx, thread, acts.into_iter().map(super::end::step).collect(), Done::Modal(hwnd));
         }
         ctx.dll_mut().dialogs.remove(&hwnd);

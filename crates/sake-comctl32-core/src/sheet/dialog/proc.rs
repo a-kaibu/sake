@@ -5,7 +5,7 @@ use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::Operation;
 
 use super::messages::{
-    IDCANCEL, IDOK, PSBTN_APPLYNOW, PSBTN_CANCEL, PSBTN_OK, PSM_CHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
+    IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_CANCEL, PSBTN_OK, PSM_CHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
 };
 use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, opening, placing, refused, switching, words};
 use crate::cases::Comctl32Case;
@@ -24,11 +24,10 @@ impl Operation for SheetProc {
         let (hwnd, value, pointer) = (hwnd.0, sake_num::low_word(wparam.0), sake_num::low_word(lparam.0));
         match number.0 {
             WM_INITDIALOG => {
-                let [instance, caption, callback, page, list, pages, wide, start, larger, apply, owned, templates, resources, parent] = words::<14>(&mut state.guest, pointer)?;
-                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0, apply: apply != 0, owned, templates, resources: resources != 0, parent };
-                call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, caption], opening::Stage::Titled { sheet, hwnd })
+                let [instance, caption, callback, page, list, pages, wide, start, larger, apply, owned, templates, resources, parent, options, help] = words::<16>(&mut state.guest, pointer)?;
+                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0, apply: apply != 0, owned, templates, resources: resources != 0, parent, options, help: help != 0 };
+                opening::title(&mut state, sheet, hwnd)
             }
-            // ページの見せ隠しの間の背景の消去は、WM_CTLCOLORDLG を送らずに 0 を答える (guest/sheettabs.golden の erased 0)。
             WM_DESTROY => {
                 state.sheets.remove(&hwnd);
                 done(0)
@@ -38,6 +37,7 @@ impl Operation for SheetProc {
                 Some(page) => call(Export::Send, vec![page, WM_ACTIVATE, value, pointer], activation::Stage::Forwarded),
                 None => done(0),
             },
+            // ページの見せ隠しの間の背景の消去は、WM_CTLCOLORDLG を送らずに 0 を答える (guest/sheettabs.golden の erased 0)。
             WM_ERASEBKGND if state.sheets.get(&hwnd).is_some_and(|open| open.switching) => done(1),
             // 切り替えで隠したページには、次の描画の消去の前に WM_NCPAINT が届く (guest/sheettabs.golden)。
             WM_PAINT if state.sheets.get(&hwnd).is_some_and(|open| open.hidden != 0) => switching::uncovered(&mut state, hwnd),
@@ -50,6 +50,7 @@ impl Operation for SheetProc {
             PSM_FIRST..=PSM_LAST => Err(refused(Comctl32Case::SheetMessage)),
             // ボタンの BN_CLICKED は、同じボタンの PSM_PRESSBUTTON と同じ順で閉じる。
             WM_COMMAND if value == IDOK => closing::begin(&state, hwnd, closing::Intent::Accept),
+            WM_COMMAND if value == IDHELP => closing::begin(&state, hwnd, closing::Intent::Help),
             WM_COMMAND if value == IDCANCEL => closing::begin(&state, hwnd, closing::Intent::Cancel),
             _ => done(0),
         }

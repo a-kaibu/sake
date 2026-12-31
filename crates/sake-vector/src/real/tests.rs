@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use sake_cpu::f80::F80;
 use sake_cpu::ieee::{self, Mode, Size};
 
-use super::{Double, FAR_TURNS, Real, bell, displayed, heading, light, shown};
+use super::{Double, FAR_TURNS, Real, bearing, bell, displayed, heading, light, shown};
 
 /// 数のビット列。0・無限大・NaN・非正規化数・境の数がよく出る。
 fn bits() -> impl Strategy<Value = u32> {
@@ -110,5 +110,15 @@ proptest! {
     #[test]
     fn the_two_halves_of_a_bell_add_to_one(step in any::<u8>()) {
         prop_assert!(((bell(step) + bell(255_u8.strict_sub(step))) - Real::ONE).abs().below(Real::of(1e-4)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn an_angle_points_back(degrees in -179i32..180) {
+        let radians = f64::from(degrees) * core::f64::consts::PI / 180.0;
+        let (sin, cos) = Double::exact(radians).sin_cos();
+        let back = bearing(cos, sin);
+        prop_assert!((f64::from(f32::from_bits(back.bits())) - radians).abs() < 1e-6);
     }
 }

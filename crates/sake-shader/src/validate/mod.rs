@@ -7,6 +7,7 @@ mod pixel;
 mod pixel11;
 mod registers;
 mod vertex;
+mod vertex3;
 
 #[cfg(kani)]
 mod proofs;
@@ -54,6 +55,8 @@ pub enum Model {
     Vertex11,
     /// vs_2_0。
     Vertex20,
+    /// vs_3_0。
+    Vertex30,
     /// ps_1_1。
     Pixel11,
     /// ps_2_0。
@@ -84,6 +87,7 @@ pub const fn version(word: u32) -> Option<Version> {
     match word {
         0xFFFE_0101 => Some(Version::Known(Model::Vertex11)),
         0xFFFE_0200 => Some(Version::Known(Model::Vertex20)),
+        0xFFFE_0300 => Some(Version::Known(Model::Vertex30)),
         0xFFFF_0101 => Some(Version::Known(Model::Pixel11)),
         0xFFFF_0200 => Some(Version::Known(Model::Pixel20)),
         _ if word >> 16 == 0xFFFF && word >> 8 & 0xFF > 3 => Some(Version::AbsentPixel { major: word >> 8 & 0xFF, minor: word & 0xFF }),
@@ -102,8 +106,8 @@ pub const fn operands(model: Model, head: u32) -> Option<u32> {
         return Some(head >> 16);
     }
     match model {
-        Model::Vertex20 | Model::Pixel20 if head & 0xF0FF_0000 == 0 => Some(head >> 24),
-        Model::Vertex20 | Model::Pixel20 => None,
+        Model::Vertex20 | Model::Vertex30 | Model::Pixel20 if head & 0xF0FF_0000 == 0 => Some(head >> 24),
+        Model::Vertex20 | Model::Vertex30 | Model::Pixel20 => None,
         Model::Vertex11 => match head {
             DEF | DEFI => Some(5),
             DCL | 0x01 | 0x06 | 0x07 | 0x0E | 0x0F => Some(2),

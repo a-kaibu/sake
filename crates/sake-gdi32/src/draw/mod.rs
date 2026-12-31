@@ -14,7 +14,9 @@ mod rect;
 mod strip;
 pub(crate) mod texts;
 
-pub use self::blend::{alpha_blend, fill_gradient, over, transparent_blt};
+pub(crate) use self::blend::alpha_blend;
+pub use self::blend::over;
+pub use self::dib_blit::blitting_of;
 use self::blit::blit;
 pub use self::dib_blit::stretch_di_bits;
 pub(super) use self::clip::*;
