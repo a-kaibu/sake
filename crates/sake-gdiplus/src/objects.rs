@@ -35,6 +35,7 @@ pub(super) struct Drawn<'a> {
     pub(super) brushes: &'a BTreeMap<u32, Brush>,
     pub(super) pens: &'a BTreeMap<u32, Pen>,
     pub(super) attributes: &'a BTreeMap<u32, Attributes>,
+    pub(super) paths: &'a BTreeMap<u32, Path>,
     pub(super) fonts: &'a BTreeMap<u32, Font>,
     pub(super) formats: &'a BTreeMap<u32, Format>,
     pub(super) families: &'a mut BTreeMap<u32, Family>,
@@ -121,7 +122,7 @@ impl Objects {
     /// 描く・文章・ビットマップの関数が使う表: 絵の操作が借りる表と、描くのに読む表。
     pub(super) const fn drawing_shelf(&mut self) -> (Painted<'_>, Drawn<'_>) {
         let painted = Painted { made: &mut self.made, images: &mut self.images, graphics: &self.graphics };
-        let drawn = Drawn { brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes, fonts: &self.fonts, formats: &self.formats, families: &mut self.families, regions: &mut self.regions };
+        let drawn = Drawn { brushes: &self.brushes, pens: &self.pens, attributes: &self.attributes, paths: &self.paths, fonts: &self.fonts, formats: &self.formats, families: &mut self.families, regions: &mut self.regions };
         (painted, drawn)
     }
 

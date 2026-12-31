@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{Nib, curved, polygon, reached, stretches, stroke, under};
+use super::{Nib, figures, polygon, reached, stretches, stroke, under};
 use crate::matrix::Matrix;
 use crate::Point;
 use crate::paint::area::Reach;
@@ -69,6 +69,6 @@ proptest! {
 
     #[test]
     fn a_curve_far_from_the_picture_is_refused(far in 20_000_000i32..30_000_000, smoothing in 0u32..6) {
-        prop_assert_eq!(curved(&[point((far, 0)), point((0, 0)), point((0, 1)), point((1, 1))], smoothing), None);
+        prop_assert_eq!(figures(&[(point((far, 0)), 0), (point((0, 0)), 3), (point((0, 1)), 3), (point((1, 1)), 3)], false, smoothing), None);
     }
 }

@@ -1,11 +1,60 @@
 //! 要素ごとに違う量のシフト (SSHL・USHL と、丸め・飽和の付くもの)。量は二つ目の元の要素の下位 8 ビットの符号つきの値で、負なら右へ。
 
-use sake_arm64::inst::{Lane, Shape};
-use sake_cpu::inst::sse::Shift;
-use crate::ir::V128;
+use sake_arm64::inst::{Lane, MemSize, Shape};
+use sake_cpu::inst::sse::{Lane as Width, Shift};
+use crate::ir::{Bin, Node, V128, Value};
 use crate::ir::vector::{Packed, VectorBin, VectorUn};
-use crate::arm64::exec::ArmExec;
-use crate::arm64::vector::width;
+use crate::arm64::{Arm64, exec::ArmExec};
+use crate::build::Builder;
+use crate::isa::Isa;
+use crate::arm64::vector::{full, width};
+
+/// 同じ幅の splat の元の一語。節を読むだけで builder の状態は変えない。
+fn splat_count<M: Isa<Lanes = Packed>>(builder: &Builder<M>, value: V128, wanted: Width) -> Option<Value> {
+    let Node::Packed(Packed::Splat(source, count)) = builder.nodes.get(value.0.index())? else { return None };
+    (*source == wanted).then_some(*count)
+}
+
+/// 一様なシフトの式を builder に置く。命令の他の状態は変えない。
+fn pack(builder: &mut Builder<Arm64>, op: Packed) -> V128 {
+    V128(builder.intern(Node::Packed(op)))
+}
+
+/// 幅の外までずらしたとき 0 になる、全ての要素で量が同じシフト。
+fn shift_or_zero(builder: &mut Builder<Arm64>, direction: Shift, lane: Lane, value: V128, count: Value, limit: Value) -> V128 {
+    let inside = builder.bin(Bin::Ult, count, limit);
+    let zero = builder.c(0);
+    let mask = builder.bin(Bin::Sub, zero, inside);
+    let mask = pack(builder, Packed::Splat(Width::Q, mask));
+    let moved = pack(builder, Packed::Shift(direction, width(lane), value, count));
+    pack(builder, Packed::Bin(VectorBin::And, [moved, mask]))
+}
+
+/// 同じ幅の DUP が全ての要素を作ったとき、量の下位 8 ビットは一語から取り出せる。
+/// 算術右シフトは幅を超えたら符号だけになるように量を止める。左と論理右は幅の外を 0 にする。
+/// DUP の形でなければ builder に節を足さない。
+fn try_uniform_shift(builder: &mut Builder<Arm64>, signed: bool, lane: Lane, value: V128, source: V128) -> Option<V128> {
+    let count = splat_count(builder, source, width(lane))?;
+    let amount = builder.sign_extend(MemSize::B1, count);
+    let limit = builder.c(u64::from(lane.bits()));
+    let zero = builder.c(0);
+    let down = builder.bin(Bin::Sub, zero, amount);
+    let left = shift_or_zero(builder, Shift::Left, lane, value, amount, limit);
+    let result = if signed {
+        let inside = builder.bin(Bin::Ult, down, limit);
+        let last = builder.c(u64::from(lane.bits().wrapping_sub(1)));
+        let clamped = builder.select(inside, down, last);
+        let right = pack(builder, Packed::Shift(Shift::Arithmetic, width(lane), value, clamped));
+        let negative = builder.bin_n(Bin::Sar, amount, 63);
+        let mask = pack(builder, Packed::Splat(Width::Q, negative));
+        pack(builder, Packed::Pick(mask, [right, left]))
+    } else {
+        // 量が 0 のときは両方とも元の値、それ以外では片方が幅の外になって 0。
+        let right = shift_or_zero(builder, Shift::Right, lane, value, down, limit);
+        pack(builder, Packed::Bin(VectorBin::Or, [left, right]))
+    };
+    Some(result)
+}
 
 impl ArmExec<'_> {
     /// 要素ごとに `count` (0 から 127) だけずらす。要素の幅以上なら、全ての値を出し切った結果にする。
@@ -30,9 +79,14 @@ impl ArmExec<'_> {
     /// レジスタで量を決めるシフト。
     ///
     /// # 契約
-    /// - 後: 参照実行器の shift_by と同じ値と QC @test(arm64_vector_shifts_by_register_match_the_reference)
+    /// - 後: 参照実行器の shift_by と同じ値と QC @test(arm64_vector_shifts_by_register_match_the_reference) @test(arm64_uniform_vector_shifts_match_the_reference)
     pub(super) fn variable_shift(&mut self, signed: bool, shape: Shape, (round, saturate): (bool, bool), n: V128, m: V128) -> V128 {
         let lane = shape.lane;
+        if !round && !saturate && shape.count == u32::from(full(lane))
+            && let Some(result) = try_uniform_shift(self.b, signed, lane, n, m)
+        {
+            return result;
+        }
         let spare = lane.bits().wrapping_sub(8);
         let raised = self.moved(Shift::Left, lane, m, spare);
         let amount = self.right(true, lane, raised, spare, false);
