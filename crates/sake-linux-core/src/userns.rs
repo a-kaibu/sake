@@ -10,6 +10,7 @@ use sake_num::{Absent, OrAbsent as _};
 use crate::errno::Errno;
 
 pub mod parse;
+pub mod places;
 pub mod table;
 
 /// 対応の無い番号を見せる値 (`/proc/sys/kernel/overflowuid`・`overflowgid`)。

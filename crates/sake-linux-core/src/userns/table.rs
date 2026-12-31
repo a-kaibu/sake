@@ -1,4 +1,4 @@
-//! 利用者の名前空間と、どのプロセスがどこに居るかの表。
+//! 利用者の名前空間と、どのプロセスがどこに居るかの表。他の名前空間の持ち主として指すのは [`super::places`]。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -6,8 +6,6 @@ use sake_ordered::BTreeMap;
 use super::{Global, Ids, Mapping, Setgroups, Target, View, Writer, map, setgroups_change, setgroups_word};
 use crate::errno::Errno;
 
-/// 作れる深さ。
-const DEEPEST: u32 = 32;
 /// 作った名前空間の、初めの nsfs の inode の番号。
 const FIRST_NUMBER: u32 = 0xF000_1000;
 
@@ -49,16 +47,16 @@ pub struct Touching {
 
 /// 作った名前空間。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Space {
+pub(super) struct Space {
     /// 親。`None` は始めの名前空間。
-    parent: Option<usize>,
-    owner: Global,
+    pub(super) parent: Option<usize>,
+    pub(super) owner: Global,
     users: Option<Mapping>,
     groups: Option<Mapping>,
     setgroups: bool,
     creator_capable: bool,
     level: u32,
-    number: u32,
+    pub(super) number: u32,
 }
 
 /// 作った名前空間に居るプロセス。始めの名前空間に居るものは表に無い。
@@ -72,7 +70,7 @@ struct Member {
 /// 利用者の名前空間の表。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Users {
-    spaces: Vec<Space>,
+    pub(super) spaces: Vec<Space>,
     members: BTreeMap<u32, Member>,
     /// 作った名前空間の数。
     made: u32,
@@ -80,16 +78,16 @@ pub struct Users {
 
 impl Users {
     /// プロセス `process` の居る名前空間。始めのものは `None`。
-    fn space_of(&self, process: u32) -> Option<usize> {
+    pub(super) fn space_of(&self, process: u32) -> Option<usize> {
         self.members.get(&process).map(|member| member.space)
     }
 
-    fn space(&self, at: Option<usize>) -> Option<&Space> {
+    pub(super) fn space(&self, at: Option<usize>) -> Option<&Space> {
         at.and_then(|at| self.spaces.get(at))
     }
 
     /// 深さ。始めの名前空間は 0。
-    fn level(&self, at: Option<usize>) -> u32 {
+    pub(super) fn level(&self, at: Option<usize>) -> u32 {
         self.space(at).map(|space| space.level).absent(Absent::NotFound, 0)
     }
 
@@ -150,7 +148,7 @@ impl Users {
     }
 
     /// `process` が、名前空間 `target` の権限を持つか (Linux の `cap_capable`)。
-    fn has_capability(&self, process: u32, user: Global, target: Option<usize>) -> bool {
+    pub(super) fn has_capability(&self, process: u32, user: Global, target: Option<usize>) -> bool {
         let own = self.space_of(process);
         let level = |at: Option<usize>| self.level(at);
         let mut at = target;
@@ -175,14 +173,9 @@ impl Users {
     /// - 拒む: 今の利用者かグループに対応が無ければ EPERM、深さの上限を超えれば ENOSPC
     /// - 後: 対応の無い新しい名前空間に居て、その権限を全て持つ @test(sake-linux-core userns::tests::a_new_space_is_empty_and_capable)
     pub fn create(&mut self, process: u32, own: Credentials) -> Result<(), Errno> {
-        if self.ids(process, Side::User).inside(own.user).is_none() || self.ids(process, Side::Group).inside(own.group).is_none() {
-            return Err(Errno::NotPermitted);
-        }
+        self.may_create(process, own)?;
         let parent = self.space_of(process);
         let level = self.level(parent);
-        if level > DEEPEST {
-            return Err(Errno::NoSpace);
-        }
         let creator_capable = if parent.is_none() { own.user.number() == 0 } else { self.capable(process) };
         let setgroups = self.open(parent);
         let number = FIRST_NUMBER.saturating_add(self.made);
@@ -195,10 +188,7 @@ impl Users {
 
     /// `child` は `parent` の名前空間と権限を継ぐ。
     pub fn fork(&mut self, Fork { parent, child }: Fork) {
-        match self.members.get(&parent).copied() {
-            Some(member) => self.members.insert(child, member),
-            None => self.members.remove(&child),
-        };
+        super::places::inherit(&mut self.members, Fork { parent, child });
     }
 
     /// プロセスが無くなった。

@@ -105,6 +105,11 @@ impl Thread {
         self.user
     }
 
+    /// 実効のグループ (始めの名前空間の番号)。
+    pub(crate) const fn group(&self) -> Global {
+        self.group
+    }
+
     /// このスレッドを写したプロセスの、0 を書く番地が `cleared_at` のスレッド。
     ///
     /// # 契約

@@ -32,13 +32,19 @@ impl<S: Store> Files<S> {
     /// - 後: `/proc/<番号>/ns/user` は `number` を指し、許しの判断は `overridden` を使う @test(sake-linux::native processes_behave_like_linux)
     pub fn join_user_namespace(&mut self, process: Process, number: u32, overridden: Option<Identity>, system: Identity) -> Answer<()> {
         if process == self.tree.process() {
-            self.own.join(number, overridden);
+            self.own.overridden = overridden;
         } else {
-            self.others.get_mut(&process).ok_or(Failure::Broken("居ないプロセス"))?.0.join(number, overridden);
+            self.others.get_mut(&process).ok_or(Failure::Broken("居ないプロセス"))?.0.overridden = overridden;
         }
-        let namespace = Namespace { space: Space::User, number };
+        self.join_namespace(process, Namespace { space: Space::User, number }, system)
+    }
+
+    /// `/proc/<番号>/ns` の `namespace` の種類のリンクの指すものを `namespace` にする。
+    ///
+    /// # 契約
+    /// - 後: 名前空間の節があり、リンクはそれを指す @test(namespaces_look_like_linux)
+    pub fn join_namespace(&mut self, process: Process, namespace: Namespace, system: Identity) -> Answer<()> {
         self.tree.found_namespace(namespace, system)?;
-        self.tree.move_user_namespace(&self.rules, process, namespace)?;
-        Ok(())
+        self.tree.move_namespace(&self.rules, process, namespace)
     }
 }

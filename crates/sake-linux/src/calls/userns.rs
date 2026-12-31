@@ -17,7 +17,7 @@ use crate::input::Input;
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 呼んだプロセスの実効の利用者とグループ。
-    const fn effective(&self) -> Credentials {
+    pub(super) const fn effective(&self) -> Credentials {
         let identity = self.identity();
         Credentials { user: identity.user, group: identity.group }
     }
@@ -25,21 +25,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 呼んだプロセスが、作った名前空間の権限を持つか。
     pub(super) fn capable(&self) -> bool {
         self.disk.users.capable(self.process.number())
-    }
-
-    /// `unshare(CLONE_NEWUSER)`。
-    ///
-    /// # 契約
-    /// - 拒む: スレッドが他にもあれば EINVAL、他は利用者の表の通り
-    /// - 後: 対応の無い新しい名前空間に居る @test(processes_behave_like_linux)
-    pub(super) fn unshare_user(&mut self) -> Result<u64, Failure> {
-        if !self.sole {
-            return Err(Errno::Invalid.into());
-        }
-        let (process, own) = (self.process.number(), self.effective());
-        self.disk.users.create(process, own)?;
-        self.disk.settle_user(process).map_err(failure)?;
-        Ok(0)
     }
 
     /// プロセス `target` の `uid_map`・`gid_map`・`setgroups` へ `pieces` を書く。塊ごとに一度の書き込みになる。

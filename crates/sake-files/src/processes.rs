@@ -27,16 +27,6 @@ pub(crate) struct Own {
     pub(crate) terminal: Option<(u32, u32)>,
     /// 利用者の名前空間の権限で、許しを越えられる持ち主 (Linux の `capable_wrt_inode_uidgid`)。
     pub(crate) overridden: Option<Identity>,
-    /// 始めのものでない利用者の名前空間の番号。
-    pub(crate) user_namespace: Option<u32>,
-}
-
-impl Own {
-    /// 利用者の名前空間 `number` に入る。`overridden` はその権限で許しを越えられる持ち主。
-    pub(crate) const fn join(&mut self, number: u32, overridden: Option<Identity>) {
-        self.overridden = overridden;
-        self.user_namespace = Some(number);
-    }
 }
 
 /// 居ないプロセスを指している。

@@ -24,6 +24,7 @@
 //! | [`stat`] | `/proc/<番号>/stat` の一行 |
 //! | [`time`] | 時刻と待ち時間の判断と換算 |
 //! | [`userns`] | 利用者の名前空間の番号の対応と、対応を書くときの判断 |
+//! | [`uts`] | 機械の名前の名前空間の表と、名前の長さの判断 |
 //! | [`waiting`] | `waitid` の引数と `siginfo` の欄 |
 //! | [`volume`] | `statfs` の並びと、`/proc/mounts` の内容 |
 
@@ -78,6 +79,7 @@ pub mod time;
 pub mod ttyctl;
 pub mod timer;
 pub mod userns;
+pub mod uts;
 pub mod volume;
 pub mod waiting;
 pub mod xattr;

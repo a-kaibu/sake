@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::parse::extents;
+use super::places::{Asker, Place};
 use super::table::{Credentials, Fork, Side, Touching, Users};
 use super::*;
 
@@ -114,5 +115,44 @@ proptest! {
         prop_assert_eq!(map_line(None, ids), Vec::<u8>::new());
         let line = format!("{inside:>10} {inside:>10}          1\n");
         prop_assert_eq!(map_line(Some(Mapping { inside, outside: SOMEONE.user }), ids), line.into_bytes());
+    }
+
+    #[test]
+    fn capability_reaches_only_downwards(depth in 1_u32..6) {
+        let mut users = Users::default();
+        let outer = Asker { process: 1, user: SOMEONE.user };
+        let mut places = vec![Place::INITIAL];
+        for level in 0..depth {
+            let (parent, child) = (level.saturating_add(10), level.saturating_add(11));
+            users.fork(Fork { parent, child });
+            if level > 0 {
+                users.write_setgroups(Touching { actor: parent, target: parent }, SOMEONE, b"deny").unwrap();
+                for side in [Side::User, Side::Group] {
+                    users.write_map(Touching { actor: parent, target: parent }, SOMEONE, side, b"1000 1000 1").unwrap();
+                }
+            }
+            users.create(child, SOMEONE).unwrap();
+            places.push(users.place(child));
+        }
+        let last = depth.saturating_add(10);
+        let deepest = users.place(last);
+        for &place in &places {
+            prop_assert!(users.within(deepest, place));
+            prop_assert_eq!(users.within(place, deepest), place == deepest);
+            let inside = Asker { process: last, user: SOMEONE.user };
+            prop_assert_eq!(users.capable_in(inside, place), place == deepest);
+        }
+        let stranger = Asker { process: 2, user: Global::new(1001) };
+        prop_assert!(!users.capable_in(stranger, deepest));
+        let root = Asker { process: 2, user: Global::new(0) };
+        prop_assert!(users.capable_in(root, deepest));
+        prop_assert!(users.capable_in(outer, places[1]));
+        prop_assert_eq!(users.parent(deepest), places.iter().rev().nth(1).copied());
+        prop_assert_eq!(users.parent(Place::INITIAL), None);
+        prop_assert_eq!(users.owner_of(Place::INITIAL), Global::new(0));
+        prop_assert_eq!(users.owner_of(deepest), SOMEONE.user);
+        prop_assert_eq!(users.number_of(deepest).and_then(|number| users.numbered(number)), Some(deepest));
+        prop_assert_eq!(users.may_create(last, SOMEONE), Err(Errno::NotPermitted));
+        prop_assert_eq!(users.may_create(2, SOMEONE), Ok(()));
     }
 }

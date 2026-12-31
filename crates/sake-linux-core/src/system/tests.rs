@@ -129,3 +129,18 @@ proptest! {
 fn the_version_is_one_line() {
     assert_eq!(version(c"6.8.0", c"#1 SMP"), b"Linux version 6.8.0 (sake@sake) #1 SMP\n");
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_name_ends_at_the_first_nul(shown in proptest::collection::vec(1_u8..=255, 0..=64), hidden in proptest::option::of(proptest::collection::vec(any::<u8>(), 0..8))) {
+        let mut name = shown.clone();
+        if let Some(hidden) = hidden {
+            name.push(0);
+            name.extend(hidden);
+        }
+        let text = name_setting(&name);
+        prop_assert_eq!(text.split_last(), Some((&b'\n', shown.as_slice())));
+    }
+}

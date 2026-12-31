@@ -37,11 +37,12 @@ impl Tree {
         self.namespaces.values().copied()
     }
 
-    /// `/proc/<番号>/ns/user` の指す名前空間を `namespace` にする。`/proc` に見せていないプロセスは何もしない。
-    pub(crate) fn move_user_namespace(&mut self, rules: &Rules, process: Process, namespace: Namespace) -> Answer<()> {
+    /// `/proc/<番号>/ns` の `namespace` の種類のリンクの指すものを `namespace` にする。`/proc` に見せていないプロセスは何もしない。
+    pub(crate) fn move_namespace(&mut self, rules: &Rules, process: Process, namespace: Namespace) -> Answer<()> {
         let number = process.name();
+        let (link, _) = LINKS.iter().find(|(_, space)| *space == namespace.space).ok_or(Failure::Broken("名前空間の種類が無い"))?;
         let mut at = Tree::ROOT;
-        for text in [&b"proc"[..], &number, b"ns", b"user"] {
+        for text in [&b"proc"[..], &number, b"ns", link] {
             let Some(Step { part: Part::Named(name), .. }) = parts(rules, text)?.pop() else { return Err(Refusal::Invalid.into()) };
             let Some(next) = self.directory(at)?.entry(&name) else { return Ok(()) };
             at = next;

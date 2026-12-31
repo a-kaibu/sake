@@ -4,6 +4,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::Path;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_linux_core::uts::Field;
 use sake_linux_core::privileged::{Privileged, Unshared, swap_flags, unmount_follows, unshared};
 
 use super::{Failure, Service, low32};
@@ -64,11 +65,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Unshared::Done => Ok(0),
                     Unshared::Refused(Errno::NotPermitted) if self.capable() => Err(Failure::Unsupported(Case::Administration)),
                     Unshared::Refused(error) => Err(error.into()),
-                    Unshared::UserNamespace { alone: false } => Err(Failure::Unsupported(Case::Administration)),
-                    Unshared::UserNamespace { alone: true } => self.unshare_user(),
+                    Unshared::New(wanted) => self.unshare_namespaces(wanted),
                 };
             }
-            Privileged::PivotRoot | Privileged::SwapOff | Privileged::Reboot | Privileged::HostName | Privileged::DomainName | Privileged::InitModule | Privileged::DeleteModule => {}
+            Privileged::HostName => return self.set_host_name(Field::Node, first, low32(second)),
+            Privileged::DomainName => return self.set_host_name(Field::Domain, first, low32(second)),
+            Privileged::PivotRoot | Privileged::SwapOff | Privileged::Reboot | Privileged::InitModule | Privileged::DeleteModule => {}
         }
         Err(Errno::NotPermitted.into())
     }

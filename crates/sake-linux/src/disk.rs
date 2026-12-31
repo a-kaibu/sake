@@ -1,6 +1,7 @@
 //! プロセスから見えるファイル。意味は [`sake_files`] が持ち、ここは Linux の規則と標準の入出力を決める。
 
 use sake_linux_core::userns::table::Users;
+use sake_linux_core::uts::Hosts;
 use sake_files::{HostListener, HostSocket, SocketName, Wire};
 use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
@@ -62,6 +63,8 @@ pub struct Disk<S> {
     pub(crate) fed: Fed,
     /// 利用者の名前空間。
     pub(crate) users: Users,
+    /// 機械の名前の名前空間。
+    pub(crate) hosts: Hosts,
 }
 
 /// メモリの中のファイルの内容の大きさの上限 (バイト)。
@@ -224,7 +227,7 @@ impl<S: Store> Disk<S> {
         files.attach(0, INPUT, Access::Read)?;
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
-        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default() })
+        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default() })
     }
 
     /// 名前解決の設定 (`/etc/resolv.conf`) を置く。外への口を引き受ける呼ぶ側が、その内容を持つ。
@@ -252,5 +255,6 @@ impl<S: Store> Disk<S> {
 }
 
 mod users;
+pub(crate) use self::users::Entry;
 #[cfg(test)]
 mod tests;

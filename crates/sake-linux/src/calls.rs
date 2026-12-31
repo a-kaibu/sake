@@ -37,6 +37,7 @@ use crate::thread::{ProcessState, Thread};
 
 mod call;
 mod userns;
+mod uts;
 mod values;
 mod outcome;
 mod perform;
@@ -192,6 +193,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         let read = clone::arguments(&text, self.identity().user.number() == 0).map_err(unmade)?;
+        self.may_enter(read.cloning.entering)?;
         Ok(spawned(read.cloning, read.stack, read.parent_id_at, read.child_id_at, read.tls))
     }
 
@@ -251,9 +253,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
     fn name(&mut self, at: u64) -> Result<u64, Failure> {
         let mut names = Vec::with_capacity(UTS_FIELD.saturating_mul(6));
-        for name in [SYSTEM_NAME, NODE_NAME, RELEASE, BUILD, self.abi.platform(), DOMAIN_NAME] {
+        let host = self.disk.host_names(self.process.number());
+        for name in [SYSTEM_NAME.to_bytes(), &host.node, RELEASE.to_bytes(), BUILD.to_bytes(), self.abi.platform().to_bytes(), &host.domain] {
             let end = names.len().saturating_add(UTS_FIELD);
-            names.extend_from_slice(name.to_bytes());
+            names.extend_from_slice(name);
             names.resize(end, 0);
         }
         if self.memory.copy_out(at, &names)? < names.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }

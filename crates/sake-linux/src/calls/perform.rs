@@ -51,7 +51,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Abi::X64 => [fourth, fifth],
                     Abi::I386 | Abi::Arm64 => [fifth, fourth],
                 };
-                return clone::combined(first32).map(|cloning| Outcome::Spawn(spawned(cloning, second, third, child, local))).map_err(unmade);
+                let cloning = clone::combined(first32).map_err(unmade)?;
+                self.may_enter(cloning.entering)?;
+                return Ok(Outcome::Spawn(spawned(cloning, second, third, child, local)));
             }
             Call::CloneWith => return self.clone_with(first, second).map(Outcome::Spawn),
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
