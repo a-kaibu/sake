@@ -3,7 +3,7 @@
 //! 途中で止まった関数の続きは関数ごとに型が違う。どの型も同じ場所に積めるように型を隠し、書くのは保存するときだけにする。
 
 use core::any::Any;
-use core::fmt::Debug;
+use core::fmt::{Debug, Formatter};
 
 use sake_save::{LoadError, Save};
 
@@ -11,7 +11,7 @@ use sake_save::{LoadError, Save};
 mod tests;
 
 /// 隠せる値。
-trait Value: Any + Debug {
+trait Value: Any {
     /// 書いた形。
     fn written(&self) -> Vec<u8>;
 
@@ -22,7 +22,7 @@ trait Value: Any + Debug {
     fn into_any(self: Box<Self>) -> Box<dyn Any>;
 }
 
-impl<N: Save + Clone + Debug + 'static> Value for N {
+impl<N: Save + Clone + 'static> Value for N {
     fn written(&self) -> Vec<u8> {
         sake_save::write(self)
     }
@@ -37,8 +37,14 @@ impl<N: Save + Clone + Debug + 'static> Value for N {
 }
 
 /// 型を隠した値。取り出すには、入れたときの型を名指す。
-#[derive(Debug)]
 pub struct Kept(Box<dyn Value>);
+
+/// 型は隠れているので、書いた形を出す。型ごとの表示を持たせると、続きの型の分だけ配る wasm が大きくなる。
+impl Debug for Kept {
+    fn fmt(&self, out: &mut Formatter<'_>) -> core::fmt::Result {
+        out.debug_tuple("Kept").field(&self.written()).finish()
+    }
+}
 
 impl Kept {
     /// 値 `value` を持つ。
