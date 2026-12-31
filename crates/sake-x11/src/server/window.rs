@@ -50,6 +50,8 @@ pub(super) struct Window {
     pub(super) mapped: bool,
     pub(super) override_redirect: bool,
     pub(super) kept: Kept,
+    /// 色の表の番号。`InputOnly` と、表を捨てられたウィンドウは 0。
+    pub(super) colormap: u32,
     /// 接続ごとの、選んだ出来事。
     pub(super) selected: Map<Client, EventMask>,
     pub(super) do_not_propagate: EventMask,
@@ -116,6 +118,7 @@ impl Windows {
                 mapped: true,
                 override_redirect: false,
                 kept: Kept::default(),
+                colormap: super::COLORMAP,
                 selected: Map::new(),
                 do_not_propagate: EventMask::default(),
                 properties: Map::new(),
