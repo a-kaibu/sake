@@ -10111,6 +10111,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dlist"
+about = "Direct2D の描画命令の記録 (command list) を DrawImage で再生するゲスト (`guest/d2dlist.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dinterp"
 about = "Direct2D の補間の方式 2 から 5 で、画素にちょうど重ねて描くゲスト (`guest/d2dinterp.c`)。"
 golden = true
