@@ -172,5 +172,15 @@ void entry(void) {
         shapes("opaque.xor");
         SetROP2(dc, 13);
     }
+    /* 16 ビットの面の R2_NOTCOPYPEN の領域の塗り。偶数と奇数の列で値が変わるかを見る。 */
+    section(16);
+    SelectObject(dc, CreateSolidBrush(PAINT));
+    SetROP2(dc, 4);
+    reset();
+    ANSWER("fillrgn.notcopy", FillRgn(dc, region, CreateSolidBrush(PAINT)));
+    picture();
+    reset();
+    ANSWER("paintrgn.notcopy", PaintRgn(dc, region));
+    picture();
     ExitProcess(42);
 }
