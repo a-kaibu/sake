@@ -89,6 +89,33 @@ impl Table {
         self.descriptors.0.get(&fd).copied().ok_or(BAD)
     }
 
+    /// 記述子の番号の上限。
+    pub(crate) fn descriptor_limit(&self) -> u32 {
+        match u32::try_from(self.descriptors.3) {
+            Ok(limit) => limit,
+            Err(std::num::TryFromIntError { .. }) => 0,
+        }
+    }
+
+    /// 記述子の番号の上限を決める。`i32` に入らない値は、番号の全て。
+    pub(crate) fn set_descriptor_limit(&mut self, limit: u64) {
+        self.descriptors.3 = match i32::try_from(limit) {
+            Ok(limit) => limit,
+            Err(std::num::TryFromIntError { .. }) => i32::MAX,
+        };
+    }
+
+    /// 今の記述子の表の、範囲の鍵の持ち主の番号。
+    pub(crate) const fn lock_owner(&self) -> u64 {
+        self.descriptors.2
+    }
+
+    /// 記述子の指す、開いたものの番号と指す先。名前の指す所だけを開いた記述子は、断る。
+    pub(crate) fn holder(&self, fd: i32) -> Answer<(u64, Target)> {
+        let target = self.description(fd)?.target;
+        Ok((self.descriptor(fd)?.description, target))
+    }
+
     /// 記述子の指す、開いたもの。名前の指す所だけを開いた記述子は、断る。
     pub(crate) fn description(&self, fd: i32) -> Answer<Description> {
         let description = self.located(fd)?;
@@ -132,6 +159,9 @@ impl Table {
     pub(crate) fn close(&mut self, fd: i32) -> Answer<Option<(u64, Target, Access)>> {
         let id = self.descriptors.0.remove(&fd).ok_or(BAD)?.description;
         self.changes = self.changes.saturating_add(1);
+        if let Some(description) = self.descriptions.get(&id) {
+            self.unlock_table(description.target);
+        }
         self.drop_holder(id)
     }
 
@@ -146,6 +176,7 @@ impl Table {
         let (target, access) = (description.target, description.opened.access);
         self.descriptions.remove(&id);
         self.kept.remove(&id);
+        self.unlock(id, target);
         for interests in self.watchers.values_mut() {
             interests.forget(id);
         }

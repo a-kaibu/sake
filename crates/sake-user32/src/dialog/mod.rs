@@ -32,7 +32,7 @@ use sake_user32_core::dialog::begin as plan;
 pub(super) mod items;
 pub(crate) mod modal;
 mod end;
-pub(crate) use end::finish_dialog;
+pub(crate) use end::{finish_dialog, sheet_dialog};
 pub(crate) mod show;
 pub(crate) use self::show::painted;
 pub use sake_user32_core::dialog::{Base, Units, to_pixels};
@@ -371,9 +371,9 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     .map_err(|case| unsupported(API, case))?;
     let window = placed(at, outer);
     let client = insets.inner(window);
-    let made = created(Styles { style: frame_style, ex_style: frame_ex }, TemplateStyle(style));
+    let made = created(Styles { style: frame_style, ex_style: frame_ex }, TemplateStyle(Styles { style, ex_style: template.ex_style }));
     let disabled = match mode {
-        Mode::Modal => *owner,
+        Mode::Modal | Mode::Sheet => *owner,
         Mode::Modeless => None,
     };
     let modal = Modal { font: handle, units, def_id: 0, def_chosen: false, focus: None, ended: None, owner: disabled, mode, wide, idle_told: false };

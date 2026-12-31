@@ -2,6 +2,7 @@
 
 use sake_core::end::Broken;
 use sake_kernel32_core::files::chars::Chars;
+pub use sake_kernel32_core::files::chars::{Ansi, Form, Wide};
 use sake_kernel32_core::handles::key::{KeyId, KeyRights};
 use sake_kernel32_core::handles::{Handles, Object};
 use sake_num::host_len;
@@ -26,28 +27,6 @@ pub const HKEY_LOCAL_MACHINE: u32 = 0x8000_0002;
 pub const PREDEFINED_FIRST: u32 = 0x8000_0000;
 /// 名前の長さの上限 (A 版はバイト、W 版は UTF-16 の単位。終わりの 0 を除く)。
 const MAX_NAME: usize = 255;
-
-/// 関数の版。
-pub trait Form {
-    /// 文字の形。
-    const CHARS: Chars;
-}
-
-/// A 版。
-#[derive(Clone, Copy, Debug)]
-pub struct Ansi;
-
-/// W 版。
-#[derive(Clone, Copy, Debug)]
-pub struct Wide;
-
-impl Form for Ansi {
-    const CHARS: Chars = Chars::Ansi;
-}
-
-impl Form for Wide {
-    const CHARS: Chars = Chars::Wide;
-}
 
 /// 処理がそこで終わる理由。
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,7 +1,7 @@
 //! 文字の描画と、消すこと。画面は画素でなく、見えている文字の並びとして持つ。
 
 use sake_geom::{Point, Rect};
-use sake_num::Clamped as _;
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_ordered::BTreeMap as Map;
 
 use super::id::{ContextId, PixmapId, WindowId};
@@ -81,6 +81,8 @@ impl Server {
         if self.seen(window, drawn).is_empty() {
             return;
         }
+        // 描く画素を持つ呼び手は、この後で `ink` か背景の塗りで書く。
+        self.smudge(window, drawn);
         if let Some(window) = self.windows.get_mut(window) {
             keep_uncovered(&mut window.written, drawn);
         }
@@ -93,6 +95,8 @@ impl Server {
         if text.is_empty() || self.seen(window, &drawn).is_empty() {
             return;
         }
+        // 字の画素は持たない。
+        self.smudge(window, &drawn);
         if let Some(window) = self.windows.get_mut(window) {
             keep_uncovered(&mut window.written, &drawn);
             window.written.push(Written { area, text: text.to_vec() });
@@ -118,6 +122,10 @@ impl Server {
             let visible = self.windows.visible(window);
             let visible = self.local(window, &visible);
             erased = Region::covering(&local).intersection(&Region::covering(&visible)).rects().to_vec();
+        }
+        // 背景の塗りは、画面の大きさの中に納まる塗りなので失敗しない。
+        if self.lay_background(window, &Region::covering(&erased).moved(self.windows.origin(window))).is_err() {
+            self.smudge(window, &Region::covering(&erased));
         }
         if let Some(window) = self.windows.get_mut(window) {
             window.written.retain(|written| !erased.iter().any(|rect| !Region::new(*rect).intersection(&Region::new(written.area)).is_empty()));
@@ -171,6 +179,12 @@ impl Server {
         }
     }
 
+    /// 画面の上の、縁を除いた長方形。
+    fn placement(&self, window: WindowId) -> Rect<i32> {
+        let size = self.windows.get(window).map(|window| window.size).absent_default(Absent::NotFound);
+        Rect { left: 0, top: 0, right: size.width, bottom: size.height }.wrapped(self.windows.origin(window))
+    }
+
     /// `change` の前後で見えるようになった所に `Expose` を送る。
     pub(super) fn repaint(&mut self, change: impl FnOnce(&mut Server)) {
         self.repaint_preserving(|server| {
@@ -182,29 +196,37 @@ impl Server {
     /// [`Server::repaint`] で、`change` が中身の残る所 (画面の座標) を返すウィンドウは、その他を見えるようになった所にする。
     /// 返さないウィンドウの中身は、ウィンドウと一緒に動く。
     pub(super) fn repaint_preserving(&mut self, change: impl FnOnce(&mut Server) -> Map<WindowId, Region>) {
-        let before: Vec<(WindowId, Region)> = self
+        let before: Vec<(WindowId, Region, Rect<i32>)> = self
             .windows
             .subtree(super::ROOT)
             .into_iter()
             .map(|id| {
                 let origin = self.windows.origin(id);
                 // ウィンドウの中の座標で覚える。
-                (id, self.windows.visible(id).moved(Point { x: origin.x.saturating_neg(), y: origin.y.saturating_neg() }))
+                (id, self.windows.visible(id).moved(Point { x: origin.x.saturating_neg(), y: origin.y.saturating_neg() }), self.placement(id))
             })
             .collect();
         let preserved = change(self);
         self.release_unviewable();
+        self.revert_focus();
         // Xorg は、覆われ方を全て知らせてから `Expose` を送る。
         for id in self.windows.subtree(super::ROOT) {
             self.notice_visibility(id);
         }
+        let mut moved = Vec::new();
+        for (id, _, placed) in &before {
+            if preserved.contains_key(id) || self.placement(*id) != *placed {
+                moved.push(*id);
+            }
+        }
+        self.forget_pixels(&moved);
         for id in self.windows.subtree(super::ROOT) {
             let now = self.windows.visible(id);
             let exposed = if let Some(kept) = preserved.get(&id) {
                 now.subtract(kept)
             } else {
-                match before.iter().find(|(known, _)| *known == id) {
-                    Some((_, before)) => now.subtract(&before.moved(self.windows.origin(id))),
+                match before.iter().find(|(known, _, _)| *known == id) {
+                    Some((_, before, _)) => now.subtract(&before.moved(self.windows.origin(id))),
                     None => now,
                 }
             };

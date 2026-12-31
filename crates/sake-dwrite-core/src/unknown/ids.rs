@@ -37,6 +37,8 @@ pub enum Class {
     Format,
     /// テキストのレイアウト。
     Layout,
+    /// 切り詰めの印 (IDWriteInlineObject)。
+    Sign,
     /// 描画の設定。
     Params,
     /// 数字の置き換え。
@@ -60,6 +62,9 @@ pub enum Class {
     /// 地域ごとの文字列。
     Strings,
 }
+
+/// IDWriteInlineObject。
+pub const INLINE_OBJECT: [[u8; 16]; 1] = [guid(0x8339FDE3_106F_47AB_8373_1C6295EB10B3)];
 
 /// IDWriteFactory から IDWriteFactory7。
 pub const FACTORY: [[u8; 16]; 8] = [
@@ -264,6 +269,7 @@ pub fn face_of(class: Class, wanted: [u8; 16]) -> Result<Face, u32> {
         Class::FontFace => return font_face_face(wanted).ok_or(E_NOTIMPL),
         Class::Format => (&TEXT_FORMAT, Face::Unknown),
         Class::Layout => return or_none(layout_face(wanted)),
+        Class::Sign => (&INLINE_OBJECT, Face::Main),
         Class::Params => (&RENDERING_PARAMS, Face::Main),
         Class::Substitution => (&NUMBER_SUBSTITUTION, Face::Main),
         Class::Fallback => (&FONT_FALLBACK, Face::Unknown),

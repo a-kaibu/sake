@@ -31,7 +31,7 @@ proptest! {
     #[test]
     fn a_refused_preparation_breaks_the_converter(refused in 1_u32..) {
         let (mut objects, mut memory) = (placed(), blank_word(OUT));
-        let args = (ComObject(THIS), ComObject(UNDER), Va::new(8), EnumNumber(0), EnumNumber(0), Offset(0), Offset(0), ValueType(0));
+        let args = (ComObject(THIS), ComObject(UNDER), Va::new(8), EnumNumber(0), EnumNumber(0), sake_winapi::portable::DoubleBits(0), ValueType(0));
         let Ok(Step::Ask(Wanted::Prepare { under, .. }, next)) = Initialize::start(holding(&mut objects, &mut memory), args) else { panic!("用意を頼まない") };
         prop_assert_eq!(under, UNDER);
         let resumed = Initialize::resume(holding(&mut objects, &mut memory), next, Supplied::Prepared(Err(refused)));
@@ -44,7 +44,7 @@ proptest! {
     fn a_failed_conversion_drops_its_converter(refused in 1_u32.., null in any::<bool>()) {
         let (mut objects, mut memory) = (placed(), blank_word(OUT));
         let under = if null { 0 } else { UNDER };
-        let args = (Va::new(8), ComObject(under), Va::new(OUT));
+        let args = (Va::new(8), ComObject(under), sake_winapi::portable::WordOut::narrow(Va::new(OUT)));
         let Ok(Step::Ask(Wanted::Greet, next)) = ConvertBitmapSource::start(holding(&mut objects, &mut memory), args) else { panic!("最後のエラーを扱わない") };
         let greeted = ConvertBitmapSource::resume(holding(&mut objects, &mut memory), next, Supplied::Done);
         if null {

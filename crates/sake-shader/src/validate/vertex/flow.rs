@@ -1,15 +1,18 @@
-//! 分岐と計算の命令の検査。
+//! 繰り返しと分岐の検査。
 
 use sake_save::Save;
 
 use super::*;
 use crate::validate::registers::Register;
+use crate::validate::{CALL, ENDLOOP, LOOP, LOOP_COUNTER};
 
 /// 閉じていない流れの一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Flow {
     /// rep。
     Repeat,
+    /// loop。
+    Counted,
     /// else の前の if。
     Then,
     /// else の後。
@@ -29,9 +32,8 @@ impl Vertex {
         let Some(source) = Source::from_word(word).filter(|source| source.register.file == File::Integer && source.straight() && !source.relative && !source.negated) else {
             return Step::Unmeasured;
         };
-        if self.open.contains(&Flow::Repeat) {
-            let text = "Compiled code results in loop nesting depth that exceeds limit of 1 for target (vs_2_0). ".to_owned();
-            return Step::Stop(Fault::limit(Place::Instruction, 0x35E, text));
+        if self.looping() {
+            return nested_loop();
         }
         // 16 段の分岐と繰り返しを合わせた深さの限りは測っていない。
         if self.ifs() >= MOST_IFS {
@@ -64,12 +66,125 @@ impl Vertex {
     }
 
     /// 閉じていない分岐の数。
-    fn ifs(&self) -> usize {
+    pub(super) fn ifs(&self) -> usize {
         let mut count: usize = 0;
         for flow in &self.open {
-            count = count.saturating_add(usize::from(*flow != Flow::Repeat));
+            count = count.saturating_add(usize::from(matches!(flow, Flow::Then | Flow::Else)));
         }
         count
+    }
+
+    /// 流れの命令 `opcode`。
+    ///
+    /// # 契約
+    /// - 後: 命令ごとの答え @test(sake::guests d3d9flow::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Step)]
+    pub(super) fn control(&mut self, opcode: u32, operands: &[u32]) -> Step {
+        match opcode {
+            REP => self.open(operands),
+            ENDREP => self.close(operands),
+            LOOP => self.open_loop(operands),
+            ENDLOOP => self.close_loop(operands),
+            IF => self.branch(operands),
+            ELSE => self.otherwise(operands),
+            ENDIF => self.join(operands),
+            CALL => self.call(operands),
+            CALLNZ => self.call_if(operands),
+            LABEL => self.label(operands),
+            _ => self.ret(operands),
+        }
+    }
+
+    /// 繰り返しの中か (呼び出し先は、呼び出した所の繰り返しを引き継ぐ)。
+    pub(super) fn looping(&self) -> bool {
+        self.open.iter().any(|flow| matches!(flow, Flow::Repeat | Flow::Counted)) || self.subroutines.inside_loop()
+    }
+
+    /// 閉じていない繰り返しと分岐の誤り。
+    ///
+    /// # 契約
+    /// - 後: rep か loop が残ればその誤り、if が残ればその誤り @test(sake::guests d3d9flow::the_default_host_matches_windows)
+    pub(super) fn unclosed(&self) -> [Vec<Fault>; 2] {
+        let (mut repeat, mut branch) = (Vec::new(), Vec::new());
+        if self.open.contains(&Flow::Repeat) {
+            repeat.push(Fault::shader(0x38B, "End of shader reached and 'rep' construct was not completed with a 'endrep'. ".to_owned()));
+        }
+        if self.open.contains(&Flow::Counted) {
+            repeat.push(Fault::shader(0x38B, "End of shader reached and 'loop' construct was not completed with a 'endloop'. ".to_owned()));
+        }
+        if self.ifs() > 0 {
+            branch.push(Fault::shader(0x38C, "End of shader reached and 'if' construct was not completed with 'else'/'endif'. ".to_owned()));
+        }
+        [repeat, branch]
+    }
+
+    /// aL を読む所の誤り。
+    ///
+    /// # 契約
+    /// - 拒む: 呼び出し先に loop の中の呼び出しと外の呼び出しがあれば (報告を測っていないので) `None`
+    /// - 後: loop の中でも、全ての呼び出しが loop の中の呼び出し先でもなければその誤り @test(sake::guests d3d9flow::the_default_host_matches_windows)
+    pub(super) fn counter(&self) -> Option<Vec<Fault>> {
+        if self.open.contains(&Flow::Counted) || self.subroutines.counted()? {
+            return Some(Vec::new());
+        }
+        let text = "aL can only be referenced in the following scenarios: (1) inside a loop/endloop block, or (2) in a subroutine for which in all cases some call below in the stack is in a loop/endloop block. ";
+        Some(vec![Fault::new(0x2C1, text.to_owned())])
+    }
+
+    /// loop aL, i#。元に誤りがあっても繰り返しは始まる (loop_swapped)。
+    ///
+    /// # 契約
+    /// - 後: 繰り返しの中ならやめ、一つ目が aL でないか二つ目が整数の定数でないか番号が範囲の外ならその誤り @test(sake::guests d3d9flow::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, &[u32]) -> Step)]
+    pub(super) fn open_loop(&mut self, operands: &[u32]) -> Step {
+        let &[counter, word] = operands else {
+            return Step::Unmeasured;
+        };
+        // aL を二つ目に書いた形は、整数の定数でない元 (loop_swapped)。
+        let integer = if word == LOOP_COUNTER {
+            None
+        } else {
+            let Some(source) = Source::from_word(word).filter(|source| source.straight() && !source.relative && !source.negated) else {
+                return Step::Unmeasured;
+            };
+            (source.register.file == File::Integer).then_some(source.register.index)
+        };
+        if self.looping() {
+            return nested_loop();
+        }
+        if self.ifs() >= MOST_IFS {
+            return Step::Unmeasured;
+        }
+        let mut faults = Vec::new();
+        if counter != LOOP_COUNTER {
+            faults.push(Fault::new(0x39C, "loop requires first parameter to be loop counter (aL). ".to_owned()));
+        }
+        match integer {
+            None => faults.push(Fault::new(0x3A8, "loop requires second parameter to be integer constant register (i#). ".to_owned())),
+            Some(index) if index > 15 && faults.is_empty() => faults = second_out_of_range(index),
+            Some(index) if index > 15 => return Step::Unmeasured,
+            Some(_) => {}
+        }
+        self.open.push(Flow::Counted);
+        // loop と endloop で五つの枠を使う (cost_loop)。
+        self.slots = self.slots.saturating_add(5);
+        Step::Go(faults)
+    }
+
+    /// endloop。
+    ///
+    /// # 契約
+    /// - 後: 一番内側が loop でなければやめる @test(sake::guests d3d9flow::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, &[u32]) -> Step)]
+    pub(super) fn close_loop(&mut self, operands: &[u32]) -> Step {
+        if !operands.is_empty() {
+            return Step::Unmeasured;
+        }
+        if self.open.last() != Some(&Flow::Counted) {
+            return Step::Stop(Fault::new(0x33F, "'endloop' instruction does not match up to an 'loop'. Aborting shader validation. ".to_owned()));
+        }
+        self.open.pop();
+        Step::fits(true)
     }
 
     /// 分岐の始まり (if b#)。誤りがあれば分岐は始まらない (後の endif は対が無い)。
@@ -81,32 +196,17 @@ impl Vertex {
         let &[word] = operands else {
             return Step::Unmeasured;
         };
-        let Some(register) = Register::from_word(word).filter(|_| word & 0x8000_E000 == 0x8000_0000) else {
+        let mixed = Fault::new(0x3BA, "Const bool (b#) parameter to if instruction must specify default swizzle (.xyzw, or none specified.) ".to_owned());
+        let other = Fault::new(0x399, "if requires parameter (the branch condition) to be boolean constant register (b#). ".to_owned());
+        let Some(step) = boolean_condition(word, |index| out_of_range(index, 15), "if", mixed, other) else {
             return Step::Unmeasured;
         };
-        let (modifier, swizzle) = (word >> 24 & 0xF, word >> 16 & 0xFF);
-        let rules = if register.file == File::Boolean {
-            let range = if register.index > 15 { out_of_range(register.index, 15) } else { Vec::new() };
-            let negate = match modifier {
-                0 | 0xD => Vec::new(),
-                1 => vec![Fault::new(0x2B6, "Cannot use negate on source parameter(s) to if instruction.".to_owned())],
-                _ => return Step::Unmeasured,
-            };
-            let mixed = if swizzle == 0xE4 {
-                Vec::new()
-            } else {
-                vec![Fault::new(0x3BA, "Const bool (b#) parameter to if instruction must specify default swizzle (.xyzw, or none specified.) ".to_owned())]
-            };
-            vec![range, negate, mixed]
-        } else {
-            vec![vec![Fault::new(0x399, "if requires parameter (the branch condition) to be boolean constant register (b#). ".to_owned())]]
-        };
-        let step = Step::gather(rules);
         if step != Step::Go(Vec::new()) {
             return step;
         }
         let depth = self.ifs().saturating_add(1);
-        if depth >= MOST_IFS && self.open.contains(&Flow::Repeat) {
+        // 繰り返しや呼び出しと合わせた 16 段の限りは測っていない。
+        if depth.saturating_add(self.subroutines.branches()) >= MOST_IFS && (self.looping() || self.subroutines.section.is_some()) {
             return Step::Unmeasured;
         }
         self.deepest = self.deepest.max(depth);
@@ -132,7 +232,7 @@ impl Vertex {
                 return Step::fits(true);
             }
             Some(Flow::Else) => (0x383, "'else' already used for current 'if' construct. Aborting shader validation. "),
-            Some(Flow::Repeat) | None => (0x382, "'else' instruction does not match up to an 'if'. Aborting shader validation. "),
+            Some(Flow::Repeat | Flow::Counted) | None => (0x382, "'else' instruction does not match up to an 'if'. Aborting shader validation. "),
         };
         Step::Stop(Fault::new(text.0, text.1.to_owned()))
     }
@@ -153,95 +253,30 @@ impl Vertex {
         self.slots = self.slots.saturating_add(1);
         Step::fits(true)
     }
+}
 
-    /// 真偽の定数の定義 (defb) を覚える。
-    ///
-    /// # 契約
-    /// - 後: 番号が範囲の外か、値が 0 と 1 でないか、二度目ならその誤り @test(sake::guests d3d9flow::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Step)]
-    pub(super) fn define_boolean(&mut self, word: u32, value: u32) -> Step {
-        let Some(Target { register, mask: 15, saturate: false }) = Target::from_word(word) else {
-            return Step::Unmeasured;
-        };
-        if register.file != File::Boolean {
-            return Step::Unmeasured;
-        }
-        if register.index > 15 {
-            return Step::fault(Fault::new(0x3F1, format!("Invalid constant bool (b#) register num: {}. Max allowed is 15.", register.index)));
-        }
-        let wrong = if value > 1 {
-            vec![Fault::new(0x3E8, format!("b{} must only be defined as true (0x00000001) or false (0x00000000). ", register.index))]
-        } else {
-            Vec::new()
-        };
-        let twice = if self.booleans >> register.index & 1 == 0 {
-            Vec::new()
-        } else {
-            vec![Fault::new(0x258, format!("b{} already def'd in the shader. ", register.index))]
-        };
-        self.booleans |= 1 << register.index;
-        Step::gather(vec![wrong, twice])
-    }
+/// 繰り返しの中の繰り返し (呼び出し先を含む) の誤り。
+fn nested_loop() -> Step {
+    let text = "Compiled code results in loop nesting depth that exceeds limit of 1 for target (vs_2_0). ".to_owned();
+    Step::Stop(Fault::limit(Place::Instruction, 0x35E, text))
+}
 
-    /// 算術の命令。
-    ///
-    /// # 契約
-    /// - 拒む: 規則を持たない命令か書き方なら `None`
-    /// - 後: 使った枠と書いた成分を覚え、破った決まりの誤り @test(sake::guests d3d9rule::the_default_host_matches_windows) @test(sake::guests d3d9perf::the_default_host_matches_windows) @test(every_broken_rule_is_not_valid)
-    /// - 失敗: 変えうる self — 途中まで覚える (呼び出し元は止まる)
-    #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Option<Step>)]
-    pub(super) fn arithmetic(&mut self, opcode: u32, operands: &[u32]) -> Option<Step> {
-        let shape = self.edition.shape(opcode)?;
-        let (target, sources) = parts(operands, shape.sources, self.edition == Edition::Two)?;
-        self.slots = self.slots.saturating_add(shape.slots);
-        self.beyond |= sources.iter().any(|source| source.register.file == File::Constant && !source.relative && source.register.index > 255);
-        if target.saturate {
-            let text = "Reserved bit(s) set in destination parameter token!  Aborting validation.".to_owned();
-            let stop = Step::Stop(Fault { place: Place::Word, limit: false, id: 0x133, text });
-            return (self.edition == Edition::Two).then_some(stop);
-        }
-        let [same, mask] = macro_faults(MACROS, opcode, target, &sources);
-        let mut rules = vec![same, mask, self.ports(&sources)?, self.scalars(opcode, &sources)?];
-        let mut reads = Vec::new();
-        for (at, source) in sources.iter().enumerate() {
-            reads.extend(self.reads(source, at, shape.reads, target.mask)?);
-        }
-        rules.push(reads);
-        rules.push(self.write(opcode, target, &sources)?);
-        Some(Step::gather(rules))
+/// 分岐の条件の語 `word` の答え。条件の語の形でないか、測っていない修飾なら `None`。
+///
+/// # 契約
+/// - 拒む: レジスタの語でないか、符号の逆転と ! の他の修飾なら `None`
+/// - 後: 真偽の定数なら番号の範囲、符号の逆転、入れ替えの順の誤り。他は `other` @test(sake::guests d3d9flow::the_default_host_matches_windows)
+pub(super) fn boolean_condition(word: u32, range: fn(u32) -> Vec<Fault>, instruction: &str, mixed: Fault, other: Fault) -> Option<Step> {
+    let register = Register::from_word(word).filter(|_| word & 0x8000_E000 == 0x8000_0000)?;
+    if register.file != File::Boolean {
+        return Some(Step::Go(vec![other]));
     }
-
-    /// 一つの命令が読む定数と入力の数の決まり。
-    ///
-    /// # 契約
-    /// - 拒む: vs_1_1 で二つ以上の違うものを読むか、相対の番地と別の定数を一緒に読めば `None`
-    /// - 後: 二つ以上の違う定数か入力を読めばその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    fn ports(&self, sources: &[Source]) -> Option<Vec<Fault>> {
-        let (constants, inputs) = (distinct(sources, |file| file == File::Constant), distinct(sources, |file| file == File::Input));
-        let relative = sources.iter().filter(|source| source.relative).count();
-        let direct = sources.iter().filter(|source| source.register.file == File::Constant && !source.relative).count();
-        if relative > 0 && (direct > 0 || constants > 1) {
-            return None;
-        }
-        match (constants > 1, inputs > 1, self.edition) {
-            (false, false, _) => Some(Vec::new()),
-            (true, false, Edition::Two) => Some(vec![Fault::new(0x189, format!("{constants} different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. (There is one exception: this rule does not apply to the SINCOS instruction.)"))]),
-            (false, true, Edition::Two) => Some(vec![Fault::new(0x188, format!("{inputs} different input registers (v#) read by instruction.  Max. different input registers readable per instruction is 1. "))]),
-            (true, true, _) | (_, _, Edition::One) => None,
-        }
-    }
-
-    /// 一つの成分を読む命令の元の決まり。
-    ///
-    /// # 契約
-    /// - 拒む: vs_1_1 で破れば `None`、二つの元が破っても (測っていないので) `None`
-    /// - 後: 一つの成分を並べたのでない元があればその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    fn scalars(&self, opcode: u32, sources: &[Source]) -> Option<Vec<Fault>> {
-        let mixed = sources.iter().filter(|source| !source.replicated()).count();
-        match (Edition::scalar_name(opcode), mixed, self.edition) {
-            (None, _, _) | (Some(_), 0, _) => Some(Vec::new()),
-            (Some(name), 1, Edition::Two) => Some(vec![Fault::new(0x31A, format!("{name} requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)"))]),
-            (Some(_), _, _) => None,
-        }
-    }
+    let range = if register.index > 15 { range(register.index) } else { Vec::new() };
+    let negate = match word >> 24 & 0xF {
+        0 | 0xD => Vec::new(),
+        1 => vec![Fault::new(0x2B6, format!("Cannot use negate on source parameter(s) to {instruction} instruction."))],
+        _ => return None,
+    };
+    let mixed = if word >> 16 & 0xFF == 0xE4 { Vec::new() } else { vec![mixed] };
+    Some(Step::gather(vec![range, negate, mixed]))
 }

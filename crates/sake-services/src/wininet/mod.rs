@@ -4,12 +4,13 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_save::Save;
+use sake_winapi::word::Word;
 use crate::sakenet::Web;
 use sake_wininet_core::cookie::calls::{self, Cookies};
 use sake_wininet_core::time::{self, Timing};
-use sake_wininet_core::http::send::{CloseHandle, OpenUrlA, OpenUrlW, QueryDataAvailable, ReadFile, SendRequestA, Sending};
+use sake_wininet_core::http::send::{Jobs, Sending, ToldCloseHandle, ToldConnectA, ToldConnectW, ToldOpenRequestA, ToldOpenRequestW, ToldOpenUrlA, ToldOpenUrlW, ToldQueryDataAvailable, ToldReadFile, ToldSendRequestA};
 use sake_wininet_core::http::transfer::{Exchanges, Line};
-use sake_wininet_core::http::{Handles, Wire, handles, headers, options, query};
+use sake_wininet_core::http::{Handles, Wire, handles, headers, options, query, status};
 
 use crate::sakenet::Sakenet;
 
@@ -25,11 +26,13 @@ pub struct Wininet {
     handles: Handles,
     /// 要求の接続。
     exchanges: Exchanges,
+    /// 非同期の仕事。
+    jobs: Jobs,
     /// 通信で止まったことのあるスレッドごとの鈴。スレッドの終わりに返す。
     bells: sake_ordered::BTreeMap<kome::ThreadId, kome::ObjectId>,
 }
 
-sake::win::leaf::leaf!(Wininet, Wininet, beside Sakenet, hooks sake::win::leaf::Hooks { thread_ended: Some(net::thread_ended), ..sake::win::leaf::Hooks::NONE });
+sake::win::leaf::leaf!(Wininet, Wininet, beside Sakenet, hooks sake::win::leaf::Hooks { serve: Some(net::serve), thread_ended: Some(net::thread_ended), ..sake::win::leaf::Hooks::NONE });
 
 /// この DLL の関数の表。src/wininet/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[Api]] = &[&url::APIS, &HTTP, &COOKIES];
@@ -47,19 +50,21 @@ static COOKIES: [Api; 10] = [
     api!(Wininet, "InternetTimeToSystemTimeW", pure(timing) time::time_w),
 ];
 
-static HTTP: [Api; 20] = [
+static HTTP: [Api; 22] = [
     api!(Wininet, "InternetOpenA", pure(wire) handles::open_a),
     api!(Wininet, "InternetOpenW", pure(wire) handles::open_w),
-    api!(Wininet, "InternetConnectA", pure(wire) handles::connect_a),
-    api!(Wininet, "InternetConnectW", pure(wire) handles::connect_w),
-    api!(Wininet, "HttpOpenRequestA", pure(wire) handles::open_request_a),
-    api!(Wininet, "HttpOpenRequestW", pure(wire) handles::open_request_w),
-    api!(Wininet, "InternetCloseHandle", step(sending) CloseHandle),
-    api!(Wininet, "HttpSendRequestA", step(sending) SendRequestA),
-    api!(Wininet, "InternetOpenUrlA", step(sending) OpenUrlA),
-    api!(Wininet, "InternetOpenUrlW", step(sending) OpenUrlW),
-    api!(Wininet, "InternetReadFile", step(sending) ReadFile),
-    api!(Wininet, "InternetQueryDataAvailable", step(sending) QueryDataAvailable),
+    api!(Wininet, "InternetConnectA", step(sending) ToldConnectA),
+    api!(Wininet, "InternetConnectW", step(sending) ToldConnectW),
+    api!(Wininet, "HttpOpenRequestA", step(sending) ToldOpenRequestA),
+    api!(Wininet, "HttpOpenRequestW", step(sending) ToldOpenRequestW),
+    api!(Wininet, "InternetCloseHandle", step(sending) ToldCloseHandle),
+    api!(Wininet, "HttpSendRequestA", step(sending) ToldSendRequestA),
+    api!(Wininet, "InternetOpenUrlA", step(sending) ToldOpenUrlA),
+    api!(Wininet, "InternetOpenUrlW", step(sending) ToldOpenUrlW),
+    api!(Wininet, "InternetReadFile", step(sending) ToldReadFile),
+    api!(Wininet, "InternetQueryDataAvailable", step(sending) ToldQueryDataAvailable),
+    api!(Wininet, "InternetSetStatusCallbackA", pure(wire) status::set_a),
+    api!(Wininet, "InternetSetStatusCallbackW", pure(wire) status::set_w),
     api!(Wininet, "HttpAddRequestHeadersA", pure(wire) headers::add_a),
     api!(Wininet, "HttpAddRequestHeadersW", pure(wire) headers::add_w),
     api!(Wininet, "HttpQueryInfoA", pure(asking) query::query_a),
@@ -83,17 +88,20 @@ fn wire<'a>(ctx: &'a mut Ctx<'_, '_, Wininet>) -> Wire<'a> {
 fn sending<'a>(ctx: &'a mut Ctx<'_, '_, Wininet>) -> Sending<'a> {
     let process = ctx.process();
     let now = ctx.now().nanos();
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
     let (wininet, net, env) = ctx.neighbours();
     let wall = env.host.wall().utc;
     let Web { machine: net, jar, vault, cache } = net.web();
     Sending {
         wire: Wire { guest: Guest::new(env, process), handles: &mut wininet.handles },
         exchanges: &mut wininet.exchanges,
+        jobs: &mut wininet.jobs,
         line: Line { net, process, now, changed: false },
         jar,
         vault,
         cache,
         wall,
+        word,
     }
 }
 

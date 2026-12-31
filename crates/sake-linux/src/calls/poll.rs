@@ -2,7 +2,7 @@
 
 use kome::Instant;
 use sake_num::{Absent, OrAbsent as _};
-use sake_mem::guest::{host_len, le_bytes};
+use sake_mem::guest::host_len;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::Ready;
 use sake_files::store::Store;
@@ -10,9 +10,10 @@ use sake_guestmem::region::Region;
 use sake_linux_core::time::{self, SECOND};
 
 use crate::calls::Service;
+use crate::calls::time::Shape;
 use crate::calls::files::failure;
 use crate::calls::signal::SET;
-use crate::disk::{DESCRIPTORS, Port};
+use crate::disk::Port;
 use crate::end::{Case, End};
 use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
@@ -33,8 +34,6 @@ const RETURNED: u64 = 6;
 const NOW: Span = Span::from_nanos(0);
 /// 1 ミリ秒のナノ秒。
 const MILLISECOND: u64 = 1_000_000;
-/// timespec のバイト数 (秒とナノ秒が 64 ビットずつ)。
-const TIMESPEC: usize = 16;
 
 /// 待ち方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,16 +52,6 @@ pub(super) enum Wait {
 /// - 後: 負なら `None` @test(polling_matches_linux)
 pub(super) fn milliseconds(timeout: u32) -> Option<u64> {
     u64::try_from(timeout.cast_signed()).ok().map(|millis| millis.saturating_mul(MILLISECOND))
-}
-
-/// timespec の並び `bytes` の秒と、符号なしで読んだナノ秒。
-///
-/// # 契約
-/// - 拒む: 長さが 16 でなければ `None`
-/// - 後: 秒とナノ秒 @test(sake-linux::arm64 arm64::programs_end_like_linux)
-fn timespec(bytes: &[u8]) -> Option<(i64, u64)> {
-    let (seconds, nanos) = bytes.split_first_chunk::<8>()?;
-    Some((i64::from_le_bytes(*seconds), u64::from_le_bytes(*nanos.as_array()?)))
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -84,11 +73,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 触れられない番地なら EFAULT、時間が負か 1 秒以上のナノ秒を持つか、止めるシグナルの並びの長さが 8 でなければ EINVAL、[`Service::watch`] が断ればその理由
     /// - 後: [`Service::poll`] と同じ。待つ時間が 0 でなければ、残りの時間を `timeout` へ書く (書けなくても断らない)。待つ間は `mask` のシグナルを止める @test(sake-linux::arm64 arm64::programs_end_like_linux)
     /// - 失敗: 変えうる self.host, self.input, self.memory, self.signals — 待った後で断る
-    #[flux_rs::spec(fn(&mut Self, u64, u32, u64, u64, u64) -> Result<u64, Failure>)]
-    pub(super) fn poll_for(&mut self, at: u64, count: u32, timeout: u64, mask: u64, len: u64) -> Result<u64, Failure> {
-        let limit = match self.given(timeout, TIMESPEC)? {
+    pub(super) fn poll_for(&mut self, (at, count): (u64, u32), (timeout, shape): (u64, Shape), (mask, len): (u64, u64)) -> Result<u64, Failure> {
+        let limit = match self.given(timeout, shape.size(self.abi))? {
             None => None,
-            Some(bytes) => Some(time::wait(timespec(&bytes).ok_or(Errno::Invalid)?)?),
+            Some(bytes) => Some(time::wait(shape.pair(self.abi, &bytes))?),
         };
         let mask = self.waiting_mask(mask, len)?;
         // 数え切れない時間 (584 年) は、限りなしと同じ。
@@ -97,7 +85,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let answer = self.under_mask(mask, |service| service.watch(at, count, wait));
         if let Wait::Until(until) = wait && matches!(answer, Ok(_) | Err(Failure::Errno(_))) {
             let left = until.nanos().saturating_sub(self.host.now().nanos());
-            self.memory.copy_out(timeout, &le_bytes(&[left / SECOND, left % SECOND]))?;
+            self.memory.copy_out(timeout, &shape.encode(self.abi, &[left / SECOND, left % SECOND]))?;
         }
         answer
     }
@@ -105,7 +93,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// `at` の `count` 個の pollfd の、起きたことの欄を 0 にする (シグナルが中断した poll の答え)。
     pub(super) fn forget_events(&mut self, at: u64, count: u32) -> Result<(), End> {
         let mut field = at.wrapping_add(RETURNED);
-        for _ in 0..count.min(DESCRIPTORS) {
+        for _ in 0..count.min(self.disk.files.descriptor_limit()) {
             self.memory.copy_out(field, &[0, 0])?;
             field = field.wrapping_add(RECORD);
         }
@@ -149,7 +137,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.host, self.input, self.memory — 待った後で断る
     #[flux_rs::spec(fn(&mut Self, u64, u32, Wait) -> Result<u64, Failure>)]
     fn watch(&mut self, at: u64, count: u32, wait: Wait) -> Result<u64, Failure> {
-        if count > DESCRIPTORS {
+        if count > self.disk.files.descriptor_limit() {
             return Err(Errno::Invalid.into());
         }
         let mut table = vec![0u8; host_len(count).saturating_mul(8)];

@@ -10,10 +10,12 @@ pub const MATRICES: [(&str, Kind); 4] = [("gl_NormalMatrix", Kind::Mat3), ("gl_M
 pub const TEXTURE_MATRIX: (&str, u16) = ("gl_TextureMatrix", 8);
 
 mod active;
+mod algebra;
 mod build;
 mod arrays;
 mod builtins;
 mod construct;
+mod declared;
 mod emit;
 mod expression;
 mod fixed;
@@ -43,7 +45,7 @@ mod tests;
 
 pub use self::active::{Active, Listed};
 pub use self::build::Built;
-pub use self::emit::{Linked, Uniform, link};
+pub use self::emit::{Backed, Linked, Uniform, link};
 pub use self::kind::Kind;
 pub use self::parse::read;
 pub use self::tree::{Shader, Stage};

@@ -7,7 +7,8 @@ pub(crate) use crate::spelling::{spelled, unspelled};
 use crate::Refused;
 use crate::builtins;
 use crate::fixed;
-use crate::kind::{Kind, Operator};
+use crate::algebra::Operator;
+use crate::kind::Kind;
 use crate::parse::Parser;
 use crate::records::Member;
 use crate::tokens::Token;
@@ -67,6 +68,10 @@ impl Parser {
             b"gl_FrontColor" if vertex => {
                 self.shader.fronted = true;
                 return found("o.gl_FrontColor", Kind::Vec4, true);
+            }
+            b"gl_BackColor" if vertex => {
+                self.shader.backed = true;
+                return found("o.gl_BackColor", Kind::Vec4, true);
             }
             b"gl_Color" if !vertex => {
                 self.shader.fronted = true;

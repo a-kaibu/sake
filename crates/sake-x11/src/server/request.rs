@@ -93,12 +93,8 @@ impl Server {
             }
             38 => self.query_pointer(client, fields),
             40 => self.translate_coordinates(client, fields),
-            43 => {
-                fields.done()?;
-                // Xorg の始めの入力の焦点は PointerRoot (1) で、戻し先は None (0)。
-                self.reply(client, 0, |out| out.u32(1));
-                Ok(())
-            }
+            42 => self.set_input_focus(head.data, fields),
+            43 => self.get_input_focus(client, fields),
             45 => self.open_font(client, fields),
             46 => {
                 self.free(fields, |resource| matches!(resource, Resource::Font(_)), Code::Font)
@@ -115,24 +111,21 @@ impl Server {
             59 => self.set_clip_rectangles(head.data, fields),
             61 => self.clear_area(head.data, fields),
             62 => self.copy_area(client, fields),
+            64 => self.poly_point(head.data, fields),
             66 => self.poly_segment(fields),
+            69 => self.fill_polygon(fields),
             70 => self.fill_rectangles(fields),
             72 => self.put_image(head.data, fields),
             73 => self.get_image(client, head.data, fields),
             74 => self.poly_text(fields),
             76 => self.image_text(head.data, fields),
+            78 => self.create_colormap(client, head.data, fields),
+            79 => self.free_colormap(fields),
             93 => self.create_cursor(client, fields),
             94 => self.create_glyph_cursor(client, fields),
             95 => self.free(fields, |resource| matches!(resource, Resource::Cursor), Code::Cursor),
-            98 => {
-                let length = usize::from(fields.u16()?);
-                fields.skip(2)?;
-                fields.skip(length)?;
-                fields.end()?;
-                // 拡張は一つも無い。
-                self.reply(client, 0, |out| out.u32(0));
-                Ok(())
-            }
+            98 => self.query_extension(client, fields),
+            crate::server::extension::BIG_REQUESTS => self.big_requests(client, head.data, fields),
             101 => self.get_keyboard_mapping(client, fields),
             119 => {
                 fields.done()?;
@@ -141,8 +134,8 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            5..=7 | 11 | 13 | 21 | 28..=30 | 33..=35 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=65 | 67..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
-            0 | 120..=126 | 128..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
+            5..=7 | 11 | 13 | 21 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 57..=58 | 63..=65 | 67..=69 | 71 | 75 | 77 | 80..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
 

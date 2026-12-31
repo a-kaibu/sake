@@ -134,6 +134,9 @@ proptest! {
         let Exchange { .. } = pipeline.exchange(slot, Some(1));
         prop_assert_eq!(pipeline.writes_nothing(), !writes);
         prop_assert_eq!(pipeline.bound(), vec![(slot, 1)]);
+        prop_assert!(!pipeline.writes_views());
+        let Exchange { .. } = pipeline.exchange(Slot::OutputView(at), Some(2));
+        prop_assert!(pipeline.writes_views());
     }
 
     /// 範囲は、16 個ずつの組の数で、4096 個までのときだけ受ける。
@@ -191,17 +194,17 @@ fn targets_and_views_share_the_numbers() {
         settle(pipeline, &mut counts, placed);
     };
     output(&mut pipeline, drawn(vec![target(0), target(1), target(2)]), None);
-    assert!(pipeline.several_outputs());
+    assert!(!pipeline.writes_views() && pipeline.at(Slot::Target(2)).is_some());
     output(&mut pipeline, None, Some(vec![(1, view(10))]));
     assert_eq!(pipeline.bound, BTreeMap::from([(Slot::Target(0), target(0).expect("ある").0), (Slot::OutputView(1), view(10).expect("ある").0)]));
-    assert!(pipeline.several_outputs());
+    assert!(pipeline.writes_views());
     // 描く先が 1 番に届かなければ、見え方は残る。
     output(&mut pipeline, drawn(vec![target(1)]), None);
     assert!(pipeline.at(Slot::OutputView(1)).is_some());
     output(&mut pipeline, drawn(vec![target(1), target(2)]), None);
     assert_eq!(pipeline.at(Slot::OutputView(1)), None);
     output(&mut pipeline, drawn(vec![target(1)]), None);
-    assert!(!pipeline.several_outputs());
+    assert!(!pipeline.writes_views());
 }
 
 /// 見え方の無い番号が書く口にあれば、黙って進めない。
@@ -258,12 +261,12 @@ fn the_first_mismatch_is_the_reason() {
 
 proptest! {
     #[test]
-    fn several_outputs_need_a_second_target_or_a_view(at in 0usize..4, id in 1u32..9) {
+    fn only_unordered_views_count_as_views(at in 0usize..4, id in 1u32..9) {
         let mut pipeline: Pipeline<u32> = Pipeline::default();
         let slot = [Slot::Target(0), Slot::Depth, Slot::Target(1), Slot::OutputView(0)][at];
-        prop_assert!(!pipeline.several_outputs());
+        prop_assert!(!pipeline.writes_views());
         let _exchange = pipeline.exchange(slot, Some(id));
-        prop_assert_eq!(pipeline.several_outputs(), at >= 2);
+        prop_assert_eq!(pipeline.writes_views(), at == 3);
     }
 }
 

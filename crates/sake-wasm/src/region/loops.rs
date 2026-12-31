@@ -10,11 +10,15 @@ use sake_ssa::lift::{Ending, Outline};
 
 use super::{BLOCKS_MOST, Continuation, Finder, INSTS_MOST, Inner, Selection, WIDE_FORWARD_MOST, chosen, joinable, reachable};
 
+mod recursive;
+
 /// [`chosen`] の領域のうち、入口を回るループのブロック: 入口と、直接の分岐か検査した継続先への復帰で入口へ戻れるもの。周が無ければ
 /// 入口の先のブロックを少しまとめる ([`Finder::ahead`])。
 ///
 /// ループがあるときに戻らないブロックまで一つの module にすると、入口ごとに同じ命令を何度も翻訳する。出口は領域のどれかのブロックが
 /// 変える欄の全てを書くので、ループの外へ出る所も遅くなる。
+///
+/// 入口を自分で呼ぶ再帰は、復帰して続く所と復帰のブロックもまとめる ([`Finder::recursive`])。
 ///
 /// 呼び出し先が入口より低い番地にある周は、番地の順ではない並びで返す (呼び出し先の低い周)。
 ///
@@ -27,6 +31,12 @@ pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Out
         seen.push(part);
         Some(part)
     }, Inner::Looped);
+    if continuation.is_none() {
+        let mut finder = Finder::<A, P, _> { entry, page: P::holding(entry), gate, outline: &mut outline };
+        if let Some(selection) = finder.recursive() {
+            return selection;
+        }
+    }
     let mut back = vec![entry];
     // 一回で一つ以上増えなければ、もう戻れるブロックは無い。
     for _ in 0..starts.len() {

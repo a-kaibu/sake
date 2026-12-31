@@ -62,6 +62,13 @@ fn the_ssa_census_tells_flag_work_from_the_rest() {
     assert_eq!(load_store.effects, 3);
 }
 
+/// DEC の後の JNZ は、書き戻す結果を 0 と比べる。減らす前の値と 1 を比べると、毎周の命令が増える。
+#[test]
+fn a_decrement_branch_compares_its_result_with_zero() {
+    let listing = generate(find("count-loop").unwrap()).unwrap().wasm.listing;
+    assert!(listing.lines().all(|line| !line.ends_with("I32Eq")), "{listing}");
+}
+
 #[test]
 fn measured_rows_cover_every_kind() {
     let mut table = Table::new();

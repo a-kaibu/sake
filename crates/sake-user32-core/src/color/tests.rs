@@ -3,9 +3,9 @@
 use proptest::prelude::*;
 use sake_winapi::args::Index;
 use sake_winapi::error::WinError;
-use sake_winapi::step::Answer;
+use sake_winapi::step::{Answer, Operation, Step};
 
-use super::{Color, SYSTEM_COLORS, get_sys_color};
+use super::{Color, GetSysColorBrush, SYSTEM_COLORS, SystemBrush, get_sys_color};
 
 /// 番号は winuser.h の COLOR_* で、色ごとに違う。
 #[test]
@@ -23,5 +23,13 @@ proptest! {
             None => Answer::fail(WinError::INVALID_PARAMETER, 0),
         };
         prop_assert_eq!(get_sys_color((), (Index(index),)), Ok(expected));
+    }
+
+    #[test]
+    fn only_table_numbers_have_brushes(index in prop_oneof![0_u32..64, any::<u32>()], brush in any::<u32>()) {
+        let known = SYSTEM_COLORS.get(sake_num::host_len(index)).and_then(|_| u8::try_from(index).ok());
+        let expected = known.map_or(Step::Done(Answer::new(0)), |index| Step::Ask(SystemBrush(index), ()));
+        prop_assert_eq!(GetSysColorBrush::start((), (Index(index),)).ok(), Some(expected));
+        prop_assert_eq!(GetSysColorBrush::resume((), (), brush).ok(), Some(Step::Done(Answer::new(brush))));
     }
 }

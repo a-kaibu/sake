@@ -49,6 +49,18 @@ macro_rules! out_types {
                 Self { at, width: Word::Narrow }
             }
 
+            /// 番地の幅が `width` のプログラムの構造体の、番地 `at` の欄。
+            #[must_use]
+            pub const fn field(width: Word, at: Va) -> Self {
+                Self { at, width }
+            }
+
+            /// ここから幅ごとに並ぶ配列の `index` 番目の書き戻し先。
+            #[must_use]
+            pub const fn element(self, index: u32) -> Self {
+                Self { at: Va::new(self.at.get().wrapping_add(index.wrapping_mul(self.width.size()))), width: self.width }
+            }
+
             /// 書き戻し先の番地。
             #[must_use]
             pub const fn at(self) -> Va {

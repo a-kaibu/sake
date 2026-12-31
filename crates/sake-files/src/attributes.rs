@@ -90,7 +90,7 @@ impl<S: Store> Files<S> {
     fn keeps_attributes(&self, id: NodeId) -> Answer<bool> {
         Ok(match self.tree.node(id)?.origin {
             Origin::User | Origin::Shared | Origin::Devices => true,
-            Origin::Processes | Origin::Settings | Origin::Descriptors(_) => false,
+            Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Namespaces => false,
         })
     }
 
@@ -99,7 +99,7 @@ impl<S: Store> Files<S> {
         Ok(match self.tree.node(id)?.body {
             // (`/proc` の内容を作るファイルも、普通のファイル)
             Body::File | Body::Directory(_) | Body::Told(..) => true,
-            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket => false,
+            Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Namespace(_) => false,
         })
     }
 
@@ -127,6 +127,10 @@ impl<S: Store> Files<S> {
     pub fn attribute(&self, of: &Carrier, name: &[u8]) -> Answer<&[u8]> {
         let Carrier(reached) = of;
         let id = reached.node;
+        // (nsfs には属性を扱う口が無い)
+        if self.immutable(id)? {
+            return Err(Refusal::NotSupported.into());
+        }
         let named = match Space::of(name) {
             Space::User { named } => {
                 if !self.holds_user_attributes(id)? {
@@ -193,6 +197,9 @@ impl<S: Store> Files<S> {
     pub fn set_attribute(&mut self, of: &Carrier, name: &[u8], value: &[u8], placing: Placing) -> Answer<()> {
         let Carrier(reached) = of;
         let id = reached.node;
+        if self.immutable(id)? {
+            return Err(Refusal::NotPermitted.into());
+        }
         let named = match Space::of(name) {
             Space::User { named } => {
                 self.may_change_user_attribute(id)?;
@@ -253,6 +260,9 @@ impl<S: Store> Files<S> {
     pub fn remove_attribute(&mut self, of: &Carrier, name: &[u8]) -> Answer<()> {
         let Carrier(reached) = of;
         let id = reached.node;
+        if self.immutable(id)? {
+            return Err(Refusal::NotPermitted.into());
+        }
         let named = match Space::of(name) {
             Space::User { named } => {
                 self.may_change_user_attribute(id)?;

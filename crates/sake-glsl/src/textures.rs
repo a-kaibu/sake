@@ -1,7 +1,8 @@
 //! `texture2D` と `texture2DProj`。読むのは画素の段の、一様変数の `sampler2D` を引く形。
 
 use crate::Refused;
-use crate::kind::{Kind, Operator};
+use crate::algebra::Operator;
+use crate::kind::Kind;
 use crate::lower::invokes;
 use crate::parse::Parser;
 use crate::tree::{Expr, Node, Stage, Storage};

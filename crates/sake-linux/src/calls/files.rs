@@ -7,6 +7,7 @@ use sake_files::store::Store;
 use sake_files::{Path, Status};
 use sake_guestmem::region::Region;
 use sake_linux_core::socket::Asked;
+use crate::calls::locks::record_command;
 use crate::calls::socket::Side;
 use sake_process::space::within_page;
 
@@ -160,7 +161,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::WriteSetting => self.write_setting(fd, (second32, third32), (fourth, fifth32)),
             FileCall::SocketCall => self.socket_call(first32, second),
             FileCall::SocketPair => self.socket_pair(Asked { domain: first32, kind: second32, protocol: third32 }, fourth),
-            FileCall::DescriptorControl => self.descriptor_control(fd, second32, third32),
+            FileCall::DescriptorControl => match record_command(self.abi, second32) {
+                Some(command) => self.record_lock(fd, command, third),
+                None => self.descriptor_control(fd, second32, third32),
+            },
             FileCall::Mask => Ok(self.disk.files.umask(low_half(first32)).into()),
             FileCall::MakeLink => self.make_link(first, AT_CURRENT, second),
             FileCall::MakeLinkAt => self.make_link(first, second32, third),
@@ -188,6 +192,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::Volume => self.volume(first, second),
             FileCall::VolumeSized => self.volume_sized(first, second, third),
             FileCall::Flush => self.flush(fd),
+            FileCall::Lock => self.file_lock(fd, second32),
             FileCall::FlushVolume => self.flush_volume(fd),
             FileCall::VolumeOpen => self.volume_open(fd, second),
             FileCall::VolumeOpenSized => self.volume_open_sized(fd, second, third),

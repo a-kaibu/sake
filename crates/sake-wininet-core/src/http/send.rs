@@ -3,9 +3,16 @@
 //! 全て Windows 実機で測った (docs/measured/wininet.md)。通信は通信の表の上だけで行い、表を変えた後は鈴を鳴らすように頼み ([`NetAsk::Ring`])、
 //! 進めなければ表が変わるのを待つように頼む ([`NetAsk::Wait`])。続きは要求のハンドルと引数だけで、進み具合は [`Exchanges`] が持つ。
 
+mod jobs;
+mod made;
 mod open_url;
 mod reading;
 mod request;
+mod told;
+
+pub use jobs::{Jobs, Turn, Work, Worker, turn};
+pub use made::{ConnectA, ConnectW, Made, OpenRequestA, OpenRequestW};
+pub use told::{Request, Telling, ToldCloseHandle, ToldConnectA, ToldConnectW, ToldOpenRequestA, ToldOpenRequestW, ToldOpenUrlA, ToldOpenUrlW, ToldQueryDataAvailable, ToldReadFile, ToldSendRequestA};
 
 pub use open_url::{Opening, OpenUrlA, OpenUrlW};
 pub use reading::{QueryDataAvailable, ReadFile, Reading, Waiting};
@@ -15,6 +22,7 @@ use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+use sake_winapi::word::Word;
 
 use super::cache::Cache;
 use super::strings::Kind;
@@ -26,12 +34,14 @@ use super::{FALSE, Hinternet, Wire, case, done, refuse};
 use crate::WininetCase;
 
 /// 通信の頼み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum NetAsk {
     /// 通信の表を変えたので、待っている全てのスレッドを起こす。
     Ring,
     /// 通信の表が変わるか、期限 (ナノ秒) まで待つ。
     Wait(Option<u64>),
+    /// 非同期の仕事を足したか取り消した。裏のスレッドを (無ければ作って) 起こす。
+    Wake,
 }
 
 impl Ask for NetAsk {
@@ -44,6 +54,8 @@ pub struct Sending<'a> {
     pub wire: Wire<'a>,
     /// 要求の接続。
     pub exchanges: &'a mut Exchanges,
+    /// 非同期の仕事。
+    pub jobs: &'a mut Jobs,
     /// 通信の表。
     pub line: Line<'a>,
     /// Cookie の保管庫。
@@ -54,6 +66,8 @@ pub struct Sending<'a> {
     pub cache: &'a mut Cache,
     /// 今 (FILETIME)。
     pub wall: u64,
+    /// プログラムの番地の幅。
+    pub word: Word,
 }
 
 impl Sending<'_> {
@@ -62,11 +76,22 @@ impl Sending<'_> {
         Sending {
             wire: Wire { guest: self.wire.guest.reborrow(), handles: self.wire.handles },
             exchanges: self.exchanges,
+            jobs: self.jobs,
             line: Line { net: self.line.net, process: self.line.process, now: self.line.now, changed: self.line.changed },
             jar: self.jar,
             vault: self.vault,
             cache: self.cache,
             wall: self.wall,
+            word: self.word,
+        }
+    }
+}
+
+impl Sending<'_> {
+    /// 要求 `request` の接続で起きたことを知らせに溜める。
+    fn tell_events(&mut self, request: u32) {
+        for event in self.exchanges.take_events(request) {
+            self.wire.handles.tell(request, event);
         }
     }
 }
@@ -74,6 +99,7 @@ impl Sending<'_> {
 /// 要求の接続を進めて、頼みか答えにする。答えは表を変えていないときだけ出す。
 fn driven<N>(state: &mut Sending<'_>, request: u32, goal: Goal, next: N) -> Result<Result<Pumped, Step<NetAsk, N>>, Halt> {
     let pumped = state.exchanges.pump(&mut state.line, request, goal).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
+    state.tell_events(request);
     let pumped = pumped.map_err(|_| case(WininetCase::UnmeasuredResponse))?;
     Ok(match pumped {
         _ if state.line.changed => Err(Step::Ask(NetAsk::Ring, next)),
@@ -189,10 +215,18 @@ impl Operation for CloseHandle {
     /// - 後: ハンドルとそこから作ったハンドルを閉じ、その接続を閉じて TRUE。NULL か知らないハンドルは FALSE と ERROR_INVALID_HANDLE @test(closing_drops_the_connections) @test(sake::guests wininethandles::the_default_host_matches_windows)
     fn start(mut state: Sending<'_>, (handle,): (Hinternet,)) -> Result<Step<NetAsk, Closed>, Halt> {
         let root = state.wire.handles.closing(handle.0);
+        let gone = state.wire.handles.subtree(root);
+        let cancelled = jobs::cancel(&mut state, &gone);
         let Some(gone) = state.wire.handles.close(root) else { return Ok(Step::Done(refuse(WinError::INVALID_HANDLE))) };
         for handle in gone {
             state.exchanges.drop_flight(&mut state.line, handle);
             state.exchanges.drop_session(&mut state.line, handle);
+        }
+        if cancelled {
+            // 待っていた操作のあるハンドルは、裏のスレッドが閉じたことまで知らせる
+            let mut told = state.wire.handles.take_notices();
+            state.jobs.outbox.append(&mut told);
+            return Ok(Step::Ask(NetAsk::Wake, Closed));
         }
         if state.line.changed { Ok(Step::Ask(NetAsk::Ring, Closed)) } else { Ok(Step::Done(done())) }
     }

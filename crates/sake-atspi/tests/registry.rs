@@ -50,7 +50,7 @@ mod startup {
 
     #[test]
     fn an_application_registers_as_it_does_with_the_real_registry() {
-        let mut found = Accessibility::new(1000, 1).unwrap();
+        let mut found = Accessibility::new(1000, 1, "unix:path=/bus").unwrap();
         let app = joined(&mut found);
         // 登録先は `:1.0`、アプリは `:1.1`。
         send(&mut found, app, &call(2, "org.a11y.atspi.Registry", ROOT, "org.a11y.atspi.Socket", "Embed", vec![Value::Struct(vec![string(":1.1"), object(ROOT)])]));
@@ -82,9 +82,27 @@ mod startup {
 
     #[test]
     fn a_call_the_registry_does_not_handle_stops() {
-        let mut found = Accessibility::new(1000, 1).unwrap();
+        let mut found = Accessibility::new(1000, 1, "unix:path=/bus").unwrap();
         let app = joined(&mut found);
         let unknown = call(2, "org.a11y.atspi.Registry", ROOT, "org.a11y.atspi.Socket", "Embedded", vec![string("/")]);
         assert!(found.receive(app, &unknown.encode(Endian::Little).unwrap()).is_err());
+    }
+
+    /// Qt は部品の木を出す前に、セッションバスの `org.a11y.Bus` に性質と番地を聞く。
+    #[test]
+    fn the_session_bus_tells_qt_to_show_its_tree() {
+        let mut found = Accessibility::new(1000, 1, "unix:path=/bus").unwrap();
+        let app = joined(&mut found);
+        send(&mut found, app, &call(2, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", vec![string("org.a11y.Bus")]));
+        for (serial, property) in [(3, "IsEnabled"), (4, "ScreenReaderEnabled")] {
+            send(&mut found, app, &call(serial, "org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties", "Get", vec![string("org.a11y.Status"), string(property)]));
+        }
+        send(&mut found, app, &call(5, "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress", Vec::new()));
+        let answers = taken(&mut found, app);
+        let answer = |value: bool| vec![Value::Variant(Box::new(Value::Atom(Atom::Boolean(value))))];
+        assert_eq!(reply(&answers, 2).body, vec![Value::Atom(Atom::Boolean(true))]);
+        assert_eq!(reply(&answers, 3).body, answer(true));
+        assert_eq!(reply(&answers, 4).body, answer(false));
+        assert_eq!(reply(&answers, 5).body, vec![string("unix:path=/bus")]);
     }
 }

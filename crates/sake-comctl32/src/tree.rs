@@ -134,13 +134,10 @@ impl Carry<Comctl32> for Call {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Replied, End> {
-        match arrived {
-            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
-            Arrived::Returned(result, blocks) => Ok(match blocks.first() {
-                Some(block) => Replied::Told { result, block: block.clone() },
-                None => Replied::Value(result),
-            }),
-            Arrived::Woken(_) => Err(state("手続きの戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
+        let (result, blocks) = arrived.returned()?;
+        Ok(match blocks.first() {
+            Some(block) => Replied::Told { result, block: block.clone() },
+            None => Replied::Value(result),
+        })
     }
 }

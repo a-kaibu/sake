@@ -12,6 +12,9 @@ use crate::real::Real;
 #[cfg(test)]
 mod tests;
 
+pub mod colors;
+pub mod shapes;
+
 /// 一バイトの最も大きい値。
 const FULL: Real = Real::of(255.0);
 
@@ -84,43 +87,6 @@ impl Recolor {
 pub fn flood(color: [Real; 4]) -> Pixel {
     let [red, green, blue, alpha] = color.map(|value| byte(share(value)));
     [blue, green, red, alpha]
-}
-
-/// Crop の長方形の値を画素の左、上、右、下にする。切り抜かない印の ±FLT_MAX はそのまま端にする。整数でない値は測っていないので `None`。
-///
-/// # 契約
-/// - 後: 左右と上下は小さい方が先 @test(sake_vector::effect::tests::crop_areas_are_sorted_whole_pixels) @test(sake::guests d2dcompose::the_default_host_matches_windows)
-#[must_use]
-pub fn cropping(rect: [Real; 4]) -> Option<[i32; 4]> {
-    let [left, top, right, bottom] = rect.map(edge);
-    let (left, top, right, bottom) = (left?, top?, right?, bottom?);
-    Some([left.min(right), top.min(bottom), left.max(right), top.max(bottom)])
-}
-
-/// 長方形の一つの辺の画素。
-fn edge(value: Real) -> Option<i32> {
-    let far = Real::of(f32::MAX);
-    if value.equals(far) {
-        return Some(i32::MAX);
-    }
-    if value.equals(far.minus()) {
-        return Some(i32::MIN);
-    }
-    let whole = value.floored();
-    (value.is_finite() && value.abs().at_most(Real::of(WHOLE_LIMIT)) && Real::from_int(whole).equals(value)).then_some(whole)
-}
-
-/// 整数の辺として受ける大きさの限り。`f32` が全ての整数を表せる範囲。
-const WHOLE_LIMIT: f32 = 16_777_216.0;
-
-/// 二つの範囲の重なり。
-///
-/// # 契約
-/// - 後: 両方の中の画素だけを含む。重ならなければ空 @test(sake_vector::effect::tests::overlaps_are_inside_both)
-#[must_use]
-pub fn overlap(first: [i32; 4], second: [i32; 4]) -> [i32; 4] {
-    let ([a, b, c, d], [e, f, g, h]) = (first, second);
-    [a.max(e), b.max(f), c.min(g), d.min(h)]
 }
 
 /// Composite の上の入力。

@@ -5,22 +5,28 @@
 
 use sake_num::{Absent, OrAbsent as _};
 mod configure;
+mod colormap;
 mod crossing;
 mod focus;
 mod grab;
 mod draw;
+mod extension;
 mod fail;
 mod id;
 mod image;
 mod line;
+mod point;
+mod polygon;
 mod input;
 mod property;
 mod query;
 mod request;
 mod resource;
 mod scene;
+mod screen;
 mod selection;
 mod send;
+mod serve;
 mod setup;
 mod window;
 
@@ -32,7 +38,7 @@ use self::id::WindowId;
 use self::resource::Resources;
 use self::window::{Window, Windows};
 use crate::atom::Atoms;
-use crate::wire::{Fields, Order, Writer, pad};
+use crate::wire::{Order, Writer, pad};
 
 /// 一番上のウィンドウの番号。
 const ROOT: WindowId = WindowId(0x0000_0100);
@@ -88,17 +94,24 @@ struct Connection {
     held: bool,
     /// 掴まれている間に閉じた。放されたら後始末をする。
     leaving: bool,
+    /// BIG-REQUESTS を有効にした。
+    long_requests: bool,
+    /// 上限を超えた要求の、まだ届いていない捨てるバイト数。
+    discarding: usize,
 }
 
 /// X サーバー。
 #[derive(Debug)]
 pub struct Server {
     screen: Size<u16>,
+    /// 画面の画素。
+    pixels: image::Picture,
     atoms: Atoms,
     clients: Map<Client, Connection>,
     windows: Windows,
     resources: Resources,
     pointer: input::Pointer,
+    focus: focus::InputFocus,
     /// ポインタとキーボードの掴み。
     grabs: grab::Grabs,
     /// `GrabServer` でサーバーを掴んでいる接続。他の接続の要求は、放されるまで実行しない。
@@ -112,13 +125,13 @@ impl Server {
     /// 画面の大きさ `screen` のサーバー。
     #[must_use]
     pub fn new(screen: Size<u16>) -> Server {
-        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), selections: selection::Selections::default(), grab: None, grabs: grab::Grabs::default(), time: 0 }
+        Server { screen, pixels: screen::blank(screen), atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), focus: focus::InputFocus::default(), selections: selection::Selections::default(), grab: None, grabs: grab::Grabs::default(), time: 0 }
     }
 
     /// 新しい接続。接続の数が上限なら `None`。
     pub fn connect(&mut self) -> Option<Client> {
         let number = (1..=CLIENTS).find(|number| !self.clients.contains_key(&Client(*number)))?;
-        self.clients.insert(Client(number), Connection { phase: Phase::Greeting, pending: Vec::new(), outgoing: Vec::new(), sequence: 0, held: false, leaving: false });
+        self.clients.insert(Client(number), Connection { phase: Phase::Greeting, pending: Vec::new(), outgoing: Vec::new(), sequence: 0, held: false, leaving: false, long_requests: false, discarding: 0 });
         Some(Client(number))
     }
 
@@ -145,6 +158,9 @@ impl Server {
         self.release_grabs(client);
         self.clients.remove(&client);
         self.selections.drop_client(client);
+        for colormap in self.resources.colormaps(client) {
+            self.drop_colormap(colormap);
+        }
         self.resources.forget(client);
         self.windows.forget(client);
         for id in self.windows.made_by(client) {
@@ -187,50 +203,6 @@ impl Server {
         connection.pending.extend_from_slice(bytes);
         let done = self.serve(client)?;
         Ok(done.and_then(|()| self.resume()))
-    }
-
-    /// `client` の届いた要求を、そろった順に実行する。
-    fn serve(&mut self, client: Client) -> Result<Result<(), Unsupported>, Gone> {
-        loop {
-            let held = self.grab.is_some_and(|grabber| grabber != client);
-            let connection = self.clients.get_mut(&client).ok_or(Gone)?;
-            if held {
-                connection.held = true;
-                return Ok(Ok(()));
-            }
-            match connection.phase {
-                Phase::Greeting => match setup::read(&connection.pending) {
-                    setup::Greeting::Partial => return Ok(Ok(())),
-                    setup::Greeting::Unreadable => {
-                        self.discard(client);
-                        return Err(Gone);
-                    }
-                    setup::Greeting::Read { order, length } => {
-                        connection.pending.drain(..length);
-                        connection.phase = Phase::Open(order);
-                        connection.outgoing.extend(setup::accept(order, client, self.screen));
-                    }
-                },
-                Phase::Open(order) => {
-                    let Some(&[opcode, data, first, second]) = connection.pending.first_chunk::<4>() else { return Ok(Ok(())) };
-                    let units = order.u16([first, second]);
-                    // (長さ 0 は BIG-REQUESTS の形。拡張を持たないので、長さの誤りにして 4 バイトだけ捨てる)
-                    let length = usize::from(units.max(1)).saturating_mul(4);
-                    if connection.pending.len() < length {
-                        return Ok(Ok(()));
-                    }
-                    let request: Vec<u8> = connection.pending.drain(..length).collect();
-                    connection.sequence = connection.sequence.wrapping_add(1);
-                    let body = request.get(4..).absent(Absent::PastEnd, &[]);
-                    let done = if units == 0 { Err(Fail::Error(Code::Length, 0)) } else { self.request(client, request::Head { opcode, data }, Fields::new(order, body)) };
-                    match done {
-                        Ok(()) => {}
-                        Err(Fail::Error(code, value)) => self.error(client, code, value, opcode),
-                        Err(Fail::Unsupported(what)) => return Ok(Err(what)),
-                    }
-                }
-            }
-        }
     }
 
     /// 返事を送る。`data` は 2 バイト目、`fixed` は 8 バイト目から 32 バイト目まで、`extra` はその後ろ (4 の倍数)。

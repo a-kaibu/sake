@@ -244,7 +244,7 @@ impl Operation for GetMetadataByName {
             }
             (Next::Text { out, left, mut placed }, Supplied::Placed(address)) => {
                 placed.push(address);
-                strung(out, left, placed)
+                strung((out, state.word), left, placed)
             }
             (Next::Loaded(query), Supplied::Loaded) => match query.outcome {
                 Outcome::Block(place) if query.out.get() != 0 => {

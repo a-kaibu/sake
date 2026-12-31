@@ -351,3 +351,18 @@ sake は、値を書いていない小数か、道によって書かない整数
 - 固定の行列は一様変数の場所を使わない。利用者の一様変数の場所は 0 から。
 - `mat2x2`・`mat3x3`・`mat4x4` は 1.20 の `mat2`・`mat3`・`mat4`。1.10 ではコンパイルに失敗する。
 - 互換パックの GL_MAX_TEXTURE_UNITS と GL_MAX_TEXTURE_COORDS は 8、GL_MAX_TEXTURE_IMAGE_UNITS は 32。sake の固定機能の単位は 2 個で、単位 2 から先の行列は変えられないので単位行列を読む。
+
+## gl_BackColor と両面の色 (guest/gl2backcolor.golden、互換パック)
+
+- `GL_VERTEX_PROGRAM_TWO_SIDE` (0x8643) は `glEnable`・`glIsEnabled` が受け付ける。
+- 両面の色が入っているときは、裏の面の図形が `gl_BackColor` を使う。表の面の図形、線、点は `gl_FrontColor`。
+- 頂点の段が `gl_BackColor` だけを書くときは、どの面もそれを使う。`gl_FrontColor` だけを書くときは、裏の面も表の色。
+- 両面の色の入り切りは、`glEnable` しただけでは効かず、`glFrontFace` か `glShadeModel` を変えた後の描画で効く。`glUseProgram` では変わらない。
+- 線の端が画素の中心より左の角 (窓の座標 x = 16.0) にある左向きの線は、Windows はその画素を塗る。sake は塗らない (別に直す)。
+
+## 正方でない行列と glUniformMatrix*x*fv (guest/gl2rect.golden、互換パック)
+
+- `matCxR` は C 列 R 行。一様変数の型の語は 0x8B65 (`mat2x3`) から 0x8B6A (`mat4x3`) で、列ごとに一つのレジスタを持つ。
+- `glUniformMatrixCxRfv` は型と形が合うときだけ置ける。`transpose` が真なら値は行の順。
+- 一様変数の場所は、有効な一覧にあるものだけに、宣言の順に振る。
+- 行列の属性はコンパイルできる (sake は読まずに断る)。

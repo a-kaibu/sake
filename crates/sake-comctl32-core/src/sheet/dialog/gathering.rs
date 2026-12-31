@@ -28,6 +28,8 @@ pub struct Given {
     pub apply: bool,
     /// PropertySheetW か。
     pub wide: bool,
+    /// hwndParent。持ち主が無ければ 0。
+    pub parent: u32,
 }
 
 /// 呼んだ関数の戻りを待つ段。
@@ -175,7 +177,7 @@ fn record(state: &mut Sheets<'_>, block: u32, index: u32, address: u32, copied: 
 /// - 拒む: 読めないひな形
 /// - 後: 枠のひな形のブロックを取る @test(sake::guests sheetpages::the_default_host_matches_windows)
 fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources }: Place) -> Procedure {
-    let Given { instance, caption, callback, list, pages, start, apply, wide } = given;
+    let Given { instance, caption, callback, list, pages, start, apply, wide, parent } = given;
     // シートの大きさは全てのページの大きい方の幅と高さで決まる (guest/sheetpages.golden の wider second)。
     let size = paging::extent(state, block, start)?;
     let mut largest = size;
@@ -185,6 +187,6 @@ fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources }: Place
     let larger = if largest == size { 0 } else { largest };
     let all = handles(&mut state.guest, list, pages)?;
     let (page, _) = paging::page_at(state, &all, start)?;
-    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources };
+    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources, parent };
     allocate(Vec::new(), template::frame(), opening::Stage::Framed { sheet })
 }

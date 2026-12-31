@@ -5,17 +5,19 @@
 
 use sake_core::end::Broken;
 use sake_image::clear_below;
-use sake_winapi::args::{ComObject, EnumNumber, Offset, ValueType};
+use sake_winapi::portable::DoubleBits;
+use sake_winapi::portable::WordOut;
+use sake_winapi::args::{ComObject, EnumNumber, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::Converter;
+use crate::guestly::pointed;
 use crate::answering::{Stop, foreign, given, settled, stepped};
 use crate::object::Object;
 pub use crate::object::calls::State;
 use crate::refusal::Refusal;
 use crate::source::{guest_source, own_facts};
-use crate::words::Halves;
 
 mod asks;
 #[cfg(test)]
@@ -84,7 +86,7 @@ fn concluded(state: &mut State<'_>, start: Start, value: u32) -> Stepped {
     if value != 0 {
         return Ok(Step::Ask(Wanted::Drop(start.this), Next::Dropped(value)));
     }
-    state.guest.write(out, &start.this.to_le_bytes())?;
+    pointed(&mut state.guest, out, start.this)?;
     Ok(Step::Done(Answer::new(0)))
 }
 
@@ -121,7 +123,7 @@ fn resumed(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
 pub struct Initialize;
 
 impl Operation for Initialize {
-    type Args = (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType);
+    type Args = (ComObject, ComObject, Va, EnumNumber, EnumNumber, DoubleBits, ValueType);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;
@@ -129,9 +131,8 @@ impl Operation for Initialize {
     /// # 契約
     /// - 拒む: 変換器でない物、WIC の物でない源とパレットは止まる
     /// - 後: ゲストの作った源は聞きながら初期化することを頼む。他は、初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL と 0〜100 でないしきい値は E_INVALIDARG で、変換器は前のまま。初期化していない源はその源の答えで、その源の参照を一つ持つが、もう一度初期化できる (前に断った源の参照は減らさない)。その後の拒み (知らない形式・範囲の外のディザかパレットの種類・要るパレットが無い) は変換器を使えなくする。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows) @test(sake_windowscodecs_core::converting::initializing::tests::a_refused_preparation_breaks_the_converter)
-    fn start(mut state: State<'_>, (this, under, format, dither, palette, low, high, kind): Self::Args) -> Stepped {
-        let threshold = Halves { low: low.0, high: high.0 }.double();
-        let asked = Asked { dither: dither.0, palette: palette.0, threshold, kind: kind.0 };
+    fn start(mut state: State<'_>, (this, under, format, dither, palette, threshold, kind): Self::Args) -> Stepped {
+        let asked = Asked { dither: dither.0, palette: palette.0, threshold: f64::from_bits(threshold.0), kind: kind.0 };
         if guest_source(state.objects, under.0) {
             return Ok(Step::Ask(Wanted::Guest { this: this.0, under: under.0, format, asked }, Next::Forwarded));
         }
@@ -147,7 +148,7 @@ impl Operation for Initialize {
 pub struct ConvertBitmapSource;
 
 impl Operation for ConvertBitmapSource {
-    type Args = (Va, ComObject, Va);
+    type Args = (Va, ComObject, WordOut);
     type State<'a> = State<'a>;
     type Ask = Wanted;
     type Next = Next;

@@ -13,6 +13,7 @@ use sake_winapi::error::WinError;
 use super::Timeouts;
 use super::head::Broken;
 use super::response::Response;
+use super::status::Event;
 
 mod destination;
 mod fault;
@@ -40,6 +41,8 @@ pub struct Exchanges {
     idle: Vec<Idle>,
     /// 配った接続の番号の数。
     made: u32,
+    /// 名前を引いたことのある相手。
+    known: BTreeMap<Vec<u8>, ()>,
 }
 
 /// 進めた結果。
@@ -127,10 +130,10 @@ impl Exchanges {
         let Some(socket) = reused.or_else(|| self.number()) else { return false };
         let mut flight = Flight {
             socket, session, target, addresses: Vec::new(), request: bytes, written: 0, stage: Stage::Writing, response: Response::new(headless), headless,
-            reused: reused.is_some(), retried: false, deadline: None, timeouts, asked: false, held: false, keeping: None,
+            reused: reused.is_some(), retried: false, deadline: None, timeouts, asked: false, held: false, keeping: None, events: Vec::new(), announcing: false,
         };
         if reused.is_none() {
-            flight.depart(line);
+            flight.depart(line, &mut self.known);
         }
         self.flights.insert(request, flight);
         true
@@ -160,20 +163,29 @@ impl Exchanges {
             } else if flight.keeps() {
                 self.idle.push(idle);
             } else {
-                line.close(idle.socket);
+                flight.shut(line);
             }
         }
         Some(pumped)
     }
 
-    /// 要求 `request` の接続を捨てる。受け取り終えていなければ閉じる。
-    pub fn drop_flight(&mut self, line: &mut Line<'_>, request: u32) {
-        let Some(flight) = self.flights.remove(&request) else { return };
+    /// 要求 `request` の接続の、まだ知らせていないことを取り出す。
+    pub(crate) fn take_events(&mut self, request: u32) -> Vec<Event> {
+        match self.flights.get_mut(&request) {
+            Some(flight) => core::mem::take(&mut flight.events),
+            None => Vec::new(),
+        }
+    }
+
+    /// 要求 `request` の接続を捨てる。受け取り終えていなければ閉じる。閉じるまでに起きたことでまだ知らせていないものを返す。
+    pub fn drop_flight(&mut self, line: &mut Line<'_>, request: u32) -> Vec<Event> {
+        let Some(mut flight) = self.flights.remove(&request) else { return Vec::new() };
         if flight.stage != Stage::Released {
             flight.abandon(line);
         } else if flight.held {
             line.close(flight.socket);
         }
+        flight.events
     }
 
     /// 要求 `request` の接続を使い回しに出さず、要求が捨てるまで持つ。

@@ -37,6 +37,8 @@ pub enum Stage {
     Numbered { frame: Frame },
     /// ページへの DM_SETDEFID が戻った。
     Defaulted,
+    /// 今のページへ WM_ACTIVATE を送った。
+    Forwarded,
 }
 
 /// 今のページに PSN_SETACTIVE を送る。`free` のブロックを先に返す。
@@ -126,6 +128,6 @@ fn answered(stage: Stage, result: u32) -> Procedure {
         }
         Stage::Numbered { frame } => call(Export::Send, vec![frame.page, DM_SETDEFID, result, 0], settled(frame.after)),
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
-        Stage::Defaulted => done(0),
+        Stage::Defaulted | Stage::Forwarded => done(0),
     }
 }

@@ -9,12 +9,10 @@
 //! - 集まりは終端の、終端は開いた名前の項目の、出力の面はクライアントの参照を一つ持つ。
 
 mod objects;
-use self::objects::{thing, make, put, refuse, wanted, second, second_of};
-mod unknown;
-use self::unknown::{query_interface, add_ref, release};
+use self::objects::{thing, make, put, refuse, wanted};
+mod outside;
 mod client;
 pub(crate) mod pacer;
-mod device;
 pub mod vtables;
 
 

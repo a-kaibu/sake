@@ -208,6 +208,7 @@ macro_rules! api {
         $crate::win::api::Api { widths: $crate::win::api::Widths::BothAddressAnswer, ..$crate::win::api::api!($dll, $name, pure($view) $handler) }
     };
     ($dll:ident, $name:literal, address_answer $handler:expr $(, loads $deed:ident)?) => { $crate::win::api::Api { widths: $crate::win::api::Widths::BothAddressAnswer, ..$crate::win::api::api!($dll, $name, portable $handler $(, loads $deed)?) } };
+    ($dll:ident, $name:literal, wide pure($view:expr) $handler:expr) => { $crate::win::api::Api { widths: $crate::win::api::Widths::Wide, ..$crate::win::api::api!($dll, $name, pure($view) $handler) } };
     ($dll:ident, $name:literal, wide $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api { widths: $crate::win::api::Widths::Wide, ..$crate::win::api::api!($dll, $name, portable $handler $(, loads $deed)?) }
     };

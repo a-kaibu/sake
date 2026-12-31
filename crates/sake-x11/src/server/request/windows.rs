@@ -1,5 +1,6 @@
 //! ウィンドウを作る・変える・出し入れする・捨てる要求と、木を聞く要求。
 
+use crate::server::screen::Background;
 use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent as _};
 use crate::server::{Client, Code, Fail, ROOT, Server, Unsupported, VISUAL};
@@ -45,6 +46,7 @@ impl Server {
             return Err(mismatch);
         }
         let found = attributes(&self.resources, &list, 1)?;
+        let colormap = if input_only { 0 } else { self.colormap_of(Some(parent), found.colormap.absent(Absent::Omitted, 0))? };
         let mut selected = Map::new();
         if let Some(events) = found.events.filter(|events| !events.is_empty()) {
             selected.insert(client, events);
@@ -60,6 +62,8 @@ impl Server {
             mapped: false,
             override_redirect: found.override_redirect == Some(true),
             kept: found.kept.iter().fold(Kept::default(), |kept, keep| keep.apply(kept)),
+            background: found.background.absent(Absent::Omitted, Background::None),
+            colormap,
             selected,
             do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, EventMask::default()),
             properties: Map::new(),
@@ -111,6 +115,10 @@ impl Server {
                 return Err(Fail::Error(Code::Access, 0));
             }
         }
+        let colormap = match found.colormap {
+            Some(chosen) => Some(self.colormap_of(window.parent, chosen)?),
+            None => None,
+        };
         let Some(window) = self.windows.get_mut(id) else { return Ok(()) };
         match found.events {
             Some(events) if events.is_empty() => {
@@ -128,6 +136,12 @@ impl Server {
             window.override_redirect = redirect;
         }
         window.kept = found.kept.iter().fold(window.kept, |kept, keep| keep.apply(kept));
+        if let Some(background) = found.background {
+            window.background = background;
+        }
+        if let Some(colormap) = colormap {
+            self.set_colormap(id, colormap);
+        }
         Ok(())
     }
 

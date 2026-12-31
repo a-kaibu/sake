@@ -1,6 +1,7 @@
 //! ポインタとキーボードの能動の掴み (`GrabPointer`・`UngrabPointer`・`GrabKeyboard`・`UngrabKeyboard`)。順と答えは Xorg の
 //! `dix/events.c` に合わせる。
 
+use super::focus::Focus;
 use super::crossing::{Crossing, Mode};
 use super::id::WindowId;
 use super::selection::later;
@@ -97,10 +98,8 @@ impl Server {
         }
         let status = self.status(self.grabs.keyboard, &wanted, self.grabs.keyboard_since);
         if status == SUCCESS {
-            let from = self.grabs.keyboard.map(|held| held.window);
-            if from != Some(window) {
-                self.focus_change(from, Some(window), Mode::Grab);
-            }
+            let from = self.grabs.keyboard.map_or(self.focus.at, |held| Focus::Window(held.window));
+            self.focus_change(from, Focus::Window(window), Mode::Grab);
             self.grabs.keyboard = Some(wanted.held);
             self.grabs.keyboard_since = wanted.time;
         }
@@ -165,7 +164,8 @@ impl Server {
 
     fn release_keyboard(&mut self) {
         if let Some(held) = self.grabs.keyboard.take() {
-            self.focus_change(Some(held.window), None, Mode::Ungrab);
+            let back = self.focus.at;
+            self.focus_change(Focus::Window(held.window), back, Mode::Ungrab);
         }
     }
 

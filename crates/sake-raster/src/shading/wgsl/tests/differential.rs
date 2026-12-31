@@ -197,9 +197,14 @@ fn coordinates() -> impl Strategy<Value = u32> {
     prop_oneof![(-40i16..72).prop_map(|step| (f32::from(step) / 32.0).to_bits()), (-2.0f32..3.0).prop_map(f32::to_bits)]
 }
 
-/// 標本一つの並び。
-fn sampling(given: bool) -> Vec<Step> {
-    let lod = if given { Lod::Given(register(Place::Input(1), [0; 4])) } else { Lod::Slopes };
+/// 標本一つの並び。`kind` は段の決め方: 座標の差、渡した段、足す値、渡した傾き。
+fn sampling(kind: usize) -> Vec<Step> {
+    let lod = match kind {
+        0 => Lod::Given(register(Place::Input(1), [0; 4])),
+        1 => Lod::Slopes,
+        2 => Lod::Biased(register(Place::Input(1), [0; 4])),
+        _ => Lod::Gradients(register(Place::Input(1), [0, 1, 2, 3]), register(Place::Input(2), [0, 1, 2, 3])),
+    };
     let sample = Sample { to: to(Place::Output(0), [true; 4]), at: register(Place::Input(0), [0, 1, 2, 3]), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod, reference: None };
     vec![Step::Sample(sample), Step::Return]
 }
@@ -231,7 +236,7 @@ fn print_cases(stack: &Deep) {
     let out = to(Place::Output(0), all);
     let singles = UNARY.iter().map(|op| Step::One(*op, out, source(0))).chain(BINARY.iter().map(|op| Step::Two(*op, out, source(0), source(1))));
     let recipe = |steps: Vec<Step>| Recipe {
-        stage: Stage::Pixel, steps, temps: TEMPS, arrays: vec![ARRAY; 2], inputs: REGISTERS, outputs: REGISTERS, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(),
+        stage: Stage::Pixel, steps, temps: TEMPS, arrays: vec![ARRAY; 2], inputs: REGISTERS, outputs: REGISTERS, declared: (1 << REGISTERS) - 1, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(),
         position: None, table: Vec::new(), buffers: vec![(0, 3), (1, 3)], pickers: Vec::new(), views: Vec::new(), forms: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new(),
     };
     // 整数の積と商。二つ目の書く先は出力 1。引数の符号の印も試す。
@@ -257,7 +262,7 @@ fn print_cases(stack: &Deep) {
         let from = sheets().new_tree(&mut runner).unwrap().current();
         let inputs: Vec<u32> = (0..REGISTERS * 4 * LANES).map(|_| coordinates().new_tree(&mut runner).unwrap().current()).collect();
         let bound = Bindings::new(&[Viewed { slot: 0, texture: &from.texture, bytes: &from.bytes }], &[(0, from.sampler)]);
-        cases.push(case(&recipe(sampling(at % 2 == 0)), &constants, &inputs, &from, TEXTURE, Some(&bound)));
+        cases.push(case(&recipe(sampling(at % 4)), &constants, &inputs, &from, TEXTURE, Some(&bound)));
     }
     for _ in 0..MERGED {
         cases.push(merged(&mut runner));

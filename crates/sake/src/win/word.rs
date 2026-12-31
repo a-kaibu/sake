@@ -9,7 +9,8 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: PE32+ のプロセスなら広い語 @test(sake::guests x64locks::the_default_host_matches_windows)
-    pub(in crate::win) const fn word(&self) -> Word {
+    #[must_use]
+    pub const fn word(&self) -> Word {
         if self.is_wide() { Word::Wide } else { Word::Narrow }
     }
 }

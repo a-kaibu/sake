@@ -13,7 +13,7 @@ use sake_winapi::args::Number;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Operation, Step};
 
-use super::send::{CloseHandle, NetAsk, ReadFile, SendRequestA, Sending};
+use super::send::{CloseHandle, NetAsk, SendRequestA, Sending};
 use super::transfer::{Destination, Exchanges, Goal, Journey, Line, Pumped};
 use super::{Entry, Handles, Hinternet, Node, Timeouts, Wire};
 
@@ -21,6 +21,8 @@ const SERVER: Endpoint = Endpoint { address: [127, 0, 0, 1], port: 8080 };
 const BUFFER: u32 = 0x1000;
 const COUNT: u32 = 0x2000;
 mod replay;
+mod queued;
+mod told;
 /// INTERNET_FLAG_RELOAD。
 const RELOAD: u32 = 0x8000_0000;
 
@@ -37,6 +39,7 @@ struct World {
     memory: BTreeMap<u32, u8>,
     handles: Handles,
     exchanges: Exchanges,
+    jobs: crate::http::send::Jobs,
     net: Machine<NetOwner>,
     now: u64,
     /// 受け付けた接続の数。
@@ -57,7 +60,7 @@ impl World {
         net.bind(peer(0), Transport::Stream, SERVER).ok()?;
         net.listen(peer(0), Transport::Stream, 4).ok()?;
         let memory = (BUFFER..COUNT.wrapping_add(16)).map(|at| (at, 0)).collect();
-        Some(Self { memory, handles: Handles::default(), exchanges: Exchanges::default(), net, now: 0, accepted: 0, reply: Vec::new(), later: Vec::new(), pieces: Vec::new(), jar: crate::cookie::Jar::default(), vault: crate::auth::Vault::default(), cache: super::cache::Cache::default() })
+        Some(Self { memory, handles: Handles::default(), exchanges: Exchanges::default(), jobs: crate::http::send::Jobs::default(), net, now: 0, accepted: 0, reply: Vec::new(), later: Vec::new(), pieces: Vec::new(), jar: crate::cookie::Jar::default(), vault: crate::auth::Vault::default(), cache: super::cache::Cache::default() })
     }
 
     /// InternetOpen から HttpOpenRequest までのハンドルを作る。
@@ -126,22 +129,6 @@ impl World {
             self.memory.get(&at).copied().absent(Absent::NotFound, 0)
         }))
     }
-
-    /// 本文を終わりまで読む。
-    fn read_all(&mut self, request: u32) -> Option<Vec<u8>> {
-        let mut body = Vec::new();
-        loop {
-            let args = (Hinternet(request), Va::new(BUFFER), Number(5), Va::new(COUNT));
-            if self.drive::<ReadFile>(args)? != 1 {
-                return None;
-            }
-            let count = self.word(COUNT);
-            if count == 0 {
-                return Some(body);
-            }
-            body.extend((BUFFER..).take(sake_num::host_len(count)).filter_map(|at| self.memory.get(&at).copied()));
-        }
-    }
 }
 
 struct Parts<'w>(&'w mut World);
@@ -152,11 +139,13 @@ impl Parts<'_> {
         Sending {
             wire: Wire { guest: Guest::sole(&mut world.memory), handles: &mut world.handles },
             exchanges: &mut world.exchanges,
+            jobs: &mut world.jobs,
             line: Line { net: &mut world.net, process: process(), now: world.now, changed: false },
             jar: &mut world.jar,
             vault: &mut world.vault,
             cache: &mut world.cache,
             wall: 0,
+            word: sake_winapi::word::Word::Narrow,
         }
     }
 }

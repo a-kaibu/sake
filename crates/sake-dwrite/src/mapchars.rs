@@ -14,7 +14,6 @@ use sake::win::args::ComObject;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_dwrite_core::factory::system::Asked;
 use sake_dwrite_core::fallback::{Fallbacks, JAPANESE_FALLBACK, Tongue, WESTERN_FALLBACK};
@@ -54,14 +53,14 @@ impl Table for Dwrite {
     fn fallback_factory(&self, this: ComObject) -> Option<u32> {
         match self.objects.kind_ref(this.0)? {
             Kind::Fallback { factory } => Some(*factory),
-            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
 
     fn renewed(&self, factory: u32) -> Option<bool> {
         match self.objects.kind_ref(factory)? {
             Kind::Factory(body) => Some(body.system.renewed()),
-            Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
 }
@@ -116,10 +115,7 @@ impl Carry<Dwrite> for Seek {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Sought, End> {
-        match arrived {
-            Arrived::Long(..) => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
-            Arrived::Returned(result, contents) => Ok(Sought::Answered { result, contents: contents.to_vec() }),
-            Arrived::Woken(_) => Err(state("渡し手の戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
+        let (result, blocks) = arrived.returned()?;
+        Ok(Sought::Answered { result, contents: blocks.to_vec() })
     }
 }

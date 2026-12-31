@@ -1,6 +1,9 @@
 //! 規則を Windows 実機の格子 (guest/gdippath.golden) と照らす。
 
-use super::{Path, admits};
+use super::{CLOSE, KIND, Path, START, admits, ellipse_points};
+use crate::Point;
+use crate::status::Status;
+use proptest::prelude::*;
 use sake_vector::real::Real;
 
 const GOLDEN: &str = include_str!("../../../../guest/gdippath.golden");
@@ -81,4 +84,69 @@ fn the_shapes_match_the_windows_grid() {
         rows += 1;
     }
     assert_eq!(rows, 2 * (66 + 8));
+}
+
+proptest! {
+    #[test]
+    fn an_ellipse_starts_and_ends_at_the_right_middle(x in -100i32..100, y in -100i32..100, width in 0i32..100, height in 0i32..100) {
+        let points = ellipse_points([x, y, width, height].map(Real::from_int));
+        prop_assert_eq!(points.first(), points.last());
+    }
+}
+
+fn points(at: &[(i32, i32)]) -> Vec<Point> {
+    at.iter().map(|&(x, y)| Point { x: Real::from_int(x), y: Real::from_int(y) }).collect()
+}
+
+fn started(path: &Path) -> usize {
+    path.nodes.iter().filter(|node| node.kind & KIND == START).count()
+}
+
+proptest! {
+    #[test]
+    fn a_started_figure_begins_anew(at in proptest::collection::vec((-9i32..9, -9i32..9), 1..5)) {
+        let mut path = Path::new(0);
+        prop_assert_eq!(path.add_lines(&points(&at)), Status::Ok);
+        path.start_figure();
+        prop_assert_eq!(path.add_lines(&points(&at)), Status::Ok);
+        prop_assert_eq!(started(&path), 2);
+    }
+
+    #[test]
+    fn a_closed_path_starts_the_next_figure(at in proptest::collection::vec((-9i32..9, -9i32..9), 1..5)) {
+        let mut path = Path::new(0);
+        prop_assert_eq!(path.add_lines(&points(&at)), Status::Ok);
+        path.close_figure();
+        prop_assert!(path.is_closed());
+        prop_assert_eq!(path.add_lines(&points(&at)), Status::Ok);
+        prop_assert_eq!(path.nodes.len(), at.len().wrapping_mul(2));
+        prop_assert_eq!(started(&path), 2);
+    }
+
+    #[test]
+    fn closing_all_closes_every_figure(figures in 1usize..4, at in proptest::collection::vec((-9i32..9, -9i32..9), 2..5)) {
+        let mut path = Path::new(0);
+        for _ in 0..figures {
+            path.start_figure();
+            prop_assert_eq!(path.add_lines(&points(&at)), Status::Ok);
+        }
+        path.close_figures();
+        prop_assert_eq!(path.nodes.iter().filter(|node| node.kind & CLOSE != 0).count(), figures);
+    }
+
+    #[test]
+    fn lines_keep_their_points(at in proptest::collection::vec((-9i32..9, -9i32..9), 0..6)) {
+        let mut path = Path::new(0);
+        let status = path.add_lines(&points(&at));
+        prop_assert_eq!(status == Status::Ok, !at.is_empty());
+        prop_assert_eq!(path.points(), points(&at));
+    }
+
+    #[test]
+    fn beziers_come_in_threes(at in proptest::collection::vec((-9i32..9, -9i32..9), 0..11)) {
+        let mut path = Path::new(0);
+        let status = path.add_beziers(&points(&at));
+        prop_assert_eq!(status == Status::Ok, at.len() >= 4 && at.len().checked_rem(3) == Some(1));
+        prop_assert_eq!(path.nodes.len(), if status == Status::Ok { at.len() } else { 0 });
+    }
 }

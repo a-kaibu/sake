@@ -29,7 +29,7 @@ proptest! {
     /// 写した列挙のポインタを出力先へ書く。NULL は作らずに E_INVALIDARG。
     #[test]
     fn a_clone_writes_the_copy(address in any::<u32>(), given in any::<bool>()) {
-        let out = Va::new(if given { OUT } else { 0 });
+        let out = sake_winapi::portable::WordOut::narrow(sake_winapi::guest::Va::new(if given { OUT } else { 0 }));
         let mut memory: BTreeMap<u32, u8> = (OUT..OUT + 4).map(|at| (at, 0xcc)).collect();
         let started = CloneListing::start(state(&mut memory), (THIS, out)).unwrap();
         let answered = match started {

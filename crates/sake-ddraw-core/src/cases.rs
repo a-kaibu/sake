@@ -59,7 +59,6 @@ sake_core::cases! {
         PrimaryDirectAccess = "主面の画素への直のアクセス",
         PrimaryWithoutClipper = "クリッパの無い主面への転送",
         QueryBeforeCooperativeLevel = "協調レベルを決める前の問い合わせ",
-        RefreshRate = "refresh のあるモード",
         RegionDataWrongHeaderOrType = "RGNDATAHEADER でない大きさか RECTANGLES でない種類のリスト",
         ReleaseWithoutReference = "持っていない参照の解放",
         ReplaceDescription = "記述の差し替え",

@@ -10,7 +10,7 @@ use sake_winapi::args::Hwnd;
 use crate::cases::User32Case;
 use crate::dialog::centered;
 use crate::dialog::end::Session;
-use crate::dialog::proc::first_tab_stop;
+use crate::dialog::proc::{first_tab_stop, initial_focus};
 use crate::dialog::state::Mode;
 use crate::dialog::window::{DS_ABSALIGN, DS_CENTER};
 use crate::insets::fits;
@@ -60,7 +60,7 @@ pub fn position(spot: Spot) -> Result<Point<i32>, User32Case> {
 /// WM_INITDIALOG の引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Initial {
-    /// 最初の WS_TABSTOP の子 (子のダイアログは 0)。
+    /// 初めのフォーカスの行き先の子 (子のダイアログは 0)。
     pub wparam: u32,
     /// 作る関数へ渡した引数。
     pub lparam: u64,
@@ -69,11 +69,11 @@ pub struct Initial {
 /// 子を全て作ったダイアログ `hwnd` (テンプレートの様式 `style`) の WM_INITDIALOG の引数。
 ///
 /// # 契約
-/// - 拒む: 子のダイアログでないのに WS_TABSTOP の子が無ければ `DialogWithoutTabStop`
+/// - 拒む: 子のダイアログでないのに [`initial_focus`] の行き先が無ければ `DialogWithoutTabStop`
 /// - 後: 子のダイアログ (DS_CONTROL) はフォーカスの行き先を持たず wParam は 0 @test(the_first_tab_stop_is_passed) @test(a_child_dialog_passes_no_focus)
 pub fn initial(session: &impl Session, hwnd: Hwnd, style: u32, param: u64) -> Result<Initial, User32Case> {
     let wparam = if style & WS_CHILD == 0 {
-        first_tab_stop(session.windows(), hwnd).ok_or(User32Case::DialogWithoutTabStop)?.0
+        initial_focus(session.windows(), hwnd).ok_or(User32Case::DialogWithoutTabStop)?.0
     } else {
         0
     };
@@ -105,7 +105,7 @@ pub enum AfterInit {
 pub fn after_init(session: &mut impl Session, hwnd: Hwnd, result: u32) -> Result<AfterInit, User32Case> {
     let destroyed = User32Case::DialogDestroyedWhileCreating;
     let mode = session.modal(hwnd).ok_or(destroyed)?.mode;
-    if result != 0 && mode == Mode::Modal {
+    if result != 0 && mode != Mode::Modeless {
         let focus = first_tab_stop(session.windows(), hwnd);
         session.modal_mut(hwnd).ok_or(destroyed)?.focus = focus;
     }
@@ -115,7 +115,7 @@ pub fn after_init(session: &mut impl Session, hwnd: Hwnd, result: u32) -> Result
     let ended = session.modal(hwnd).ok_or(destroyed)?.ended.is_some();
     Ok(match (mode, ended) {
         (Mode::Modeless, ended) => AfterInit::Modeless { asked: result != 0 && !ended },
-        (Mode::Modal, false) => AfterInit::Show,
-        (Mode::Modal, true) => AfterInit::Ended,
+        (Mode::Modal | Mode::Sheet, false) => AfterInit::Show,
+        (Mode::Modal | Mode::Sheet, true) => AfterInit::Ended,
     })
 }

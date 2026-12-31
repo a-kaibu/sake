@@ -47,3 +47,16 @@ fn a_box_without_a_tab_stop_cannot_be_focused() {
     let fake = Fake::new(0);
     assert_eq!(focused(&fake, DIALOG, true, CodePage::Western), Err(User32Case::DialogWithoutTabStop));
 }
+
+#[test]
+fn only_a_push_button_target_skips_the_default_id_without_one() {
+    let asked = Act::Send { hwnd: DIALOG, message: DM_GETDEFID, wparam: 0, lparam: 0 };
+    let mut fake = Fake::new(1);
+    for push in [false, true] {
+        if push {
+            fake.buttons.insert(child(0), false);
+        }
+        let acts = focused(&fake, DIALOG, false, CodePage::Western);
+        assert_eq!(acts.map(|acts| acts.contains(&asked)), Ok(!push));
+    }
+}

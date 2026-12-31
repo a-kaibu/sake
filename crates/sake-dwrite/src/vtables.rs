@@ -19,7 +19,10 @@ use sake_dwrite_core::touching::Touching;
 use sake_dwrite_core::format::{GetFontCollection, GetTrimming, SetTrimming, get_font_fallback, get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_vertical_glyph_orientation, set_word_wrapping};
 use super::text::{formats, memory};
 use super::textlayout::made_layouts;
-use sake_dwrite_core::factory::layouts::{CreateGdiCompatibleTextLayout, CreateTextLayout};
+use sake_dwrite_core::factory::layouts::{CreateEllipsisTrimmingSign, CreateGdiCompatibleTextLayout, CreateTextLayout};
+use sake_dwrite_core::measuring::{DrawSign, GetSignMetrics, GetSignOverhang};
+use sake_dwrite_core::sign::get_break_conditions;
+use super::measuring::measurer;
 use sake::win::api::{Dll, api};
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -48,7 +51,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory::GetGdiInterop"),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextLayout", step(made_layouts) CreateTextLayout)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateGdiCompatibleTextLayout", step(made_layouts) CreateGdiCompatibleTextLayout)),
-        Slot::Missing("IDWriteFactory::CreateEllipsisTrimmingSign"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::CreateEllipsisTrimmingSign", step(made_layouts) CreateEllipsisTrimmingSign)),
         Slot::Missing("IDWriteFactory::CreateTextAnalyzer"),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateNumberSubstitution", step(makers) CreateNumberSubstitution)),
         Slot::Missing("IDWriteFactory::CreateGlyphRunAnalysis"),
@@ -169,6 +172,21 @@ pub static IDWRITENUMBERSUBSTITUTION: Interface = Interface {
     ],
 };
 
+/// IDWriteFactory::CreateEllipsisTrimmingSign の IDWriteInlineObject。
+pub static IDWRITEINLINEOBJECT: Interface = Interface {
+    module: Dll::Dwrite,
+    name: "IDWriteInlineObject",
+    slots: &[
+        Slot::Api(api!(Dwrite, "IDWriteInlineObject::QueryInterface", step(owners) QueryInterface)),
+        Slot::Api(api!(Dwrite, "IDWriteInlineObject::AddRef", step(owners) AddRef)),
+        Slot::Api(api!(Dwrite, "IDWriteInlineObject::Release", step(owners) Release)),
+        Slot::Api(api!(Dwrite, "IDWriteInlineObject::Draw", step(measurer) DrawSign)),
+        Slot::Api(api!(Dwrite, "IDWriteInlineObject::GetMetrics", step(measurer) GetSignMetrics)),
+        Slot::Api(api!(Dwrite, "IDWriteInlineObject::GetOverhangMetrics", step(measurer) GetSignOverhang)),
+        Slot::Api(api!(Dwrite, "IDWriteInlineObject::GetBreakConditions", pure(measurer) get_break_conditions)),
+    ],
+};
+
 /// IDWriteFactory の IUnknown。
 pub static IDWRITEFACTORY_UNKNOWN: Interface = Interface {
     module: Dll::Dwrite,
@@ -192,12 +210,13 @@ pub static IDWRITETEXTFORMAT_UNKNOWN: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 22] = [
+pub static INTERFACES: [&Interface; 23] = [
     &IDWRITEFACTORY7,
     &IDWRITETEXTFORMAT3,
     &IDWRITERENDERINGPARAMS3,
     &IDWRITENUMBERSUBSTITUTION,
     &IDWRITEFACTORY_UNKNOWN,
+    &IDWRITEINLINEOBJECT,
     &IDWRITETEXTFORMAT_UNKNOWN,
     &super::layoutvtables::IDWRITETEXTLAYOUT4,
     &super::layoutvtables::IDWRITETEXTLAYOUT_UNKNOWN,

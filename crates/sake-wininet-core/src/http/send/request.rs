@@ -18,6 +18,7 @@ use super::super::security::Mask;
 use super::super::redirect::{Place, Server};
 use super::super::cache::Lookup;
 use super::super::head::Head;
+use super::super::status::Event;
 use super::super::response::Response;
 use super::super::strings::{Kind, read, read_counted};
 use super::super::transfer::{Destination, Journey};
@@ -25,7 +26,7 @@ use super::super::{Entry, Header, Hinternet, Node, case};
 use super::Sending;
 use crate::WininetCase;
 use crate::auth::Authority;
-use crate::cookie::Caller;
+use crate::cookie::{Caller, Expiry};
 use crate::cookie::line::parse;
 use crate::cookie::site::{Site, directory};
 
@@ -80,6 +81,13 @@ impl Plan {
         Authority { process: state.line.process, host: self.place.server.host.to_ascii_lowercase(), port: self.place.server.port }
     }
 
+    /// 移り先を知らせる URL。スキームの初めのポートは書かない。
+    fn shown_url(&self) -> Vec<u8> {
+        let (scheme, usual): (&[u8], u16) = if self.place.secure { (b"https://", 443) } else { (b"http://", 80) };
+        let port = if self.place.server.port == usual { Vec::new() } else { [b":".as_slice(), self.place.server.port.to_string().as_bytes()].concat() };
+        [scheme, &self.place.server.host, &port, &self.place.path].concat()
+    }
+
     /// URL (キャッシュの鍵)。相手の名前は大文字小文字を区別しない。
     fn url(&self) -> Vec<u8> {
         let scheme: &[u8] = if self.place.secure { b"https://" } else { b"http://" };
@@ -101,7 +109,6 @@ fn plan(state: &Sending<'_>, request: u32) -> Result<Result<Plan, WinError>, Hal
         _ => return Err(case(WininetCase::UnmeasuredSend)),
     };
     let agent = match state.wire.handles.get(session) {
-        Some(Entry { node: Node::Internet { asynchronous: true, .. }, .. }) => return Err(case(WininetCase::AsynchronousSession)),
         Some(Entry { node: Node::Internet { agent, .. }, .. }) => agent.clone(),
         _ => return Err(case(WininetCase::UnmeasuredSend)),
     };
@@ -124,12 +131,23 @@ fn remember(state: &mut Sending<'_>, request: u32, head: &Head) -> Result<(), Ha
     let place = plan(state, request)?.map_err(|_| case(WininetCase::UnmeasuredSend))?.place;
     let site = site_of(&place);
     let caller = browser(state);
+    let (mut sessions, mut persistent) = (0_u32, 0_u32);
     for header in &head.headers {
         if header.name.eq_ignore_ascii_case(b"set-cookie")
             && let Ok(setting) = parse(&header.value).setting(&site, state.wall)
         {
-            state.jar.store(setting, caller);
+            let kept = setting.expires;
+            if state.jar.store(setting, caller) {
+                match kept {
+                    Expiry::Session => sessions = sessions.saturating_add(1),
+                    Expiry::Until(_) => persistent = persistent.saturating_add(1),
+                    Expiry::Gone => {}
+                }
+            }
         }
+    }
+    if sessions != 0 || persistent != 0 {
+        state.wire.handles.tell(request, Event::CookiesReceived { sessions, persistent });
     }
     Ok(())
 }
@@ -170,6 +188,17 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
     let timeouts = state.wire.handles.get(request).map(|entry| entry.timeouts).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
     let journey = Journey { session, target, headless: verb.eq_ignore_ascii_case(b"HEAD"), bytes: bytes.clone(), timeouts };
     let asking = matches!(lookup, Lookup::Revalidate(_));
+    match &lookup {
+        Lookup::Fetch | Lookup::Revalidate(_) => {
+            state.wire.handles.tell(request, Event::Detecting);
+            if let Some(Some(value)) = &cookie {
+                let count = sake_num::len32(value.split(|&byte| byte == b';').count()).ok_or_else(|| case(WininetCase::LongText))?;
+                state.wire.handles.tell(request, Event::CookiesSent(count));
+            }
+        }
+        Lookup::Serve(..) if flags & NO_COOKIES == 0 => state.wire.handles.tell(request, Event::FromCache),
+        Lookup::Serve(..) | Lookup::Miss => {}
+    }
     let (report, failure) = match lookup {
         Lookup::Serve(head, body) => {
             state.exchanges.replay(&mut state.line, request, journey, Response::replayed(Some((head, body))));
@@ -183,6 +212,7 @@ fn depart(state: &mut Sending<'_>, request: u32, plan: Plan, body: &[u8], leg: L
             if !state.exchanges.start(&mut state.line, request, journey) {
                 return Err(case(WininetCase::HandlesRunOut));
             }
+            state.tell_events(request);
             (report, None)
         }
     };
@@ -240,5 +270,6 @@ pub(super) fn again(state: &mut Sending<'_>, request: u32, body: Va, length: u32
 pub(super) fn follow(state: &mut Sending<'_>, request: u32) -> Result<Option<WinError>, Halt> {
     let plan = plan(state, request)?.map_err(|_| case(WininetCase::UnmeasuredSend))?;
     let leg = Leg::Followed { host_moved: plan.place.server != plan.origin };
+    state.wire.handles.tell(request, Event::Redirect(plan.shown_url()));
     depart(state, request, plan, &[], leg)
 }

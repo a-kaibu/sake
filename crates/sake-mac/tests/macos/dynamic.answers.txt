@@ -1723,4 +1723,37 @@ end
 case calls_files
 run exit 0 303b363b343b303b313b6532323b303b39373b303b2d313b65393b303b2d313b65393b
 end
+case calls_given
+run exit 0 303b313b313b303b313b303b313b
+end
+case calls_self
+run exit 0 303b303b383338383630383b303b313b303b303b343239343936373239353b6536333b
+end
+case calls_sysconf
+run exit 0 343039363b3130303b313034383537363b343039363b383139323b2d313b6532323b
+end
+case calls_entropy
+run exit 0 303b303b303b2d313b6532323b2d313b6531343b
+end
+case mutex_normal
+run exit 0 303b303b31363b303b303b303b31363b303b303b32323b32323b32323b32323b
+end
+case mutex_static
+run exit 0 303b31363b303b303b
+end
+case mutex_errorcheck
+run exit 0 303b303b303b303b31313b31363b303b313b303b
+end
+case mutex_recursive
+run exit 0 303b303b303b303b303b303b303b303b303b303b313b303b
+end
+case mutex_attributes
+run exit 0 303b32323b32323b303b32323b32323b303b303b303b303b
+end
+case mutex_threads
+run exit 0 303b31363b313b6d3b743b303b303b303b
+end
+case mutex_threads_normal
+run exit 0 303b31363b303b743b6d3b303b303b303b
+end
 done

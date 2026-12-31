@@ -19,7 +19,7 @@ use sake::win::kernel32::look::Kind;
 use crate::look::kind_of;
 use crate::names::name_page;
 use sake::win::kernel32::path::{Ending, decode, matches};
-use crate::path::{ntfs_order, resolve_wide, search_units};
+use crate::path::{ntfs_order, current_units, resolve_wide, search_units};
 use crate::relocate::{Pair, copy_pair, move_pair};
 
 /// 0 で終わる名前を並べ、空の名前で終わる並び (番地 `list` から) を UTF-16 で読む。
@@ -81,6 +81,12 @@ pub fn resolve(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]
 /// - 後: 道筋 @test(sake::guests shellrun::the_default_host_matches_windows)
 pub fn resolve_from(api: &'static str, units: &[u16], base: &HostPath) -> Result<HostPath, End> {
     resolve_wide(&Wide::new(units.to_vec()), base).map_err(|error| refused(api, error))
+}
+
+/// 道筋の、ドライブから書いた名前の UTF-16 の単位。
+#[must_use]
+pub fn full_name(path: &HostPath) -> Vec<u16> {
+    current_units(path)
 }
 
 /// 今のディレクトリ。
