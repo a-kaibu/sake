@@ -6,6 +6,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::{
@@ -155,7 +156,7 @@ pub struct Making {
     /// 作るもの。
     pub made: Made,
     /// 番地を書く先。
-    pub out: Va,
+    pub out: WordOut,
 }
 
 /// ポインタ `pointer` を `out` に書く。
@@ -163,8 +164,8 @@ pub struct Making {
 /// # Errors
 ///
 /// 書けなければ拒む。
-fn give(view: &mut Buffers<'_>, out: Va, pointer: u32) -> Result<(), Halt> {
-    refuse_fault(view.guest.write(out, &pointer.to_le_bytes()), DsoundCase::UnwritableOut)
+fn give(view: &mut Buffers<'_>, out: WordOut, pointer: u32) -> Result<(), Halt> {
+    refuse_fault(view.guest.write(out.at(), &out.encoded(pointer)), DsoundCase::UnwritableOut)
 }
 
 /// `QueryInterface`。
@@ -175,7 +176,7 @@ fn give(view: &mut Buffers<'_>, out: Va, pointer: u32) -> Result<(), Halt> {
 pub struct QueryInterface;
 
 impl Operation for QueryInterface {
-    type Args = (ComObject, Va, Va);
+    type Args = (ComObject, Va, WordOut);
     type State<'a> = Buffers<'a>;
     type Ask = Lifecycle;
     type Next = Making;

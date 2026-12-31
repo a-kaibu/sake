@@ -4489,6 +4489,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dsoundwidth"
+about = "DirectSound の全ての関数を、番地の幅で形の変わる構造体で呼ぶゲスト (`guest/dsoundwidth.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dsoundwidth"
+about = "x64 の DirectSound のゲスト (`guest/x64dsoundwidth.c`、dsoundwidth と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "swpmove"
 about = "見せた題名の欄のあるポップアップを SetWindowPos (SWP_NOZORDER) で動かして大きさを変えるゲスト (`guest/swpmove.c`、体験版 f5b8)。"
 golden = true
