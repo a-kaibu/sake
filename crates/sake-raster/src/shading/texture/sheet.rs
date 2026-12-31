@@ -96,6 +96,10 @@ impl Sheet<'_> {
         let (top, bottom) = (downward.index(y >> 8, height), downward.index((y >> 8).saturating_add(1), height));
         // 一つしかテクセルの無い向きは、隣が縁の色でなければ混ぜない。他は端数が 0 でも混ぜる。
         let mix = (height > 1 || top != bottom).then_some((reduction, y & 255));
+        // 横にも混ぜるか。広げるときに両方の向きを混ぜる場合だけ、縦の混ぜは差の側から足す (guest/d3d11nanmix.golden)。
+        // 幅が 1 の面では順が変わらない (guest/d3d11texels.golden)。
+        let beside = width > 1 || left != right;
+        let widening = blend == Blend::Widening && beside;
         // 列の、上の行のテクセル。`mix` があれば下の行と混ぜる。クロージャや関数にすると展開されず、テクセルを読むたびに
         // 呼び出しが残るので、マクロで書き下す。
         macro_rules! down {
@@ -103,14 +107,14 @@ impl Sheet<'_> {
                 let column = $column;
                 let above = load(self, place(column, top));
                 match mix {
-                    Some((reduction, share)) if blend == Blend::Widening => across_from_step(reduction, above, load(self, place(column, bottom)), share),
+                    Some((reduction, share)) if widening => across_from_step(reduction, above, load(self, place(column, bottom)), share),
                     Some((reduction, share)) => across(reduction, above, load(self, place(column, bottom)), share),
                     None => above,
                 }
             }};
         }
         let near = down!(left);
-        if width > 1 || left != right { across(reduction, near, down!(right), x & 255) } else { near }
+        if beside { across(reduction, near, down!(right), x & 255) } else { near }
     }
 }
 
