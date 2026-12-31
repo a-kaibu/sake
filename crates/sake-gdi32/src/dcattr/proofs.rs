@@ -1,7 +1,8 @@
 //! 描画を止める設定の証明。
 
 use sake_gdi32_core::dc::Value;
-use super::undrawable;
+use super::default_color_space;
+use sake_gdi32_core::canvas::undrawable;
 use crate::cases::Gdi32Case;
 use crate::{Attributes, DcState, Hgdi, Surface, stock};
 use sake_gdi32_core::state::{ChosenFont, Made};
@@ -22,5 +23,5 @@ fn gdi_undrawable() {
     } else {
         None
     };
-    assert_eq!(undrawable(&dc), expected);
+    assert_eq!(undrawable(&dc, default_color_space()), expected);
 }

@@ -1,5 +1,7 @@
 //! 原点と clip の状態を使う: クリップ領域の関数の借りるもの・GdiFlush と背景の消去。
 
+use sake_gdi32_core::outline::lines::{Recorder, Recording};
+use sake_raster::geom::Point;
 use sake_gdi32_core::clipping::{self, Clipping};
 use sake_gdi32_core::windowed::WindowSurfaces;
 use super::*;
@@ -76,4 +78,19 @@ pub fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: ClassBrush, 
     .ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
     let [(x0, y0), (x1, y1)] = target.dc.shift(API)?.points([(0, 0), (width, height)]);
     fill(ctx, API, &target, Area { left: x0, top: y0, right: x1, bottom: y1 }, brush, PATCOPY)
+}
+
+/// `LineTo` の借りるもの: メタファイルへ記録できる表と、ゲストのメモリ。
+pub(crate) fn recording<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Recording<'a> {
+    let (process, bits) = (ctx.core().process, crate::mapping::bits(ctx));
+    let (gdi, _, _, env) = ctx.layers();
+    Recording { table: gdi, guest: sake::win::step::Guest::new(env, process), bits }
+}
+
+impl Recorder for Gdi {
+    fn record_line_to(&mut self, dc: Hgdi, to: Point<i32>) -> bool {
+        let Some(recording) = crate::metafile::recording_mut(self, dc.0) else { return false };
+        recording.drawing_mut().line_to(to);
+        true
+    }
 }
