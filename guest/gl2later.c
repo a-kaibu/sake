@@ -263,6 +263,11 @@ static void strings(void) {
     value("string bad name", string_at(0x1234, 0) == 0);
     value("string of the version", string_at(0x1F02, 0) == 0);
     value("extension far", string_at(0x1F03, 100000) == 0);
+    value("extension first", string_at(0x1F03, 0) != 0);
+    int count = -1;
+    glGetIntegerv(0x821D, &count);
+    value("extension count", count > 0);
+    value("extension past", string_at(0x1F03, (DWORD)count) == 0);
 }
 
 static void sampled(const char *name, int samples, DWORD format) {

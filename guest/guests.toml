@@ -16107,6 +16107,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2alias"
+about = "2.x の OpenGL の関数の ARB と EXT の名前を確かめるゲスト (`guest/gl2alias.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2program"
 about = "OpenGL のシェーダーとプログラムの呼び出しを確かめるゲスト (`guest/gl2program.c`)。"
 golden = true
