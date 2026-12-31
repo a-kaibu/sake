@@ -45,6 +45,36 @@ impl SharedCursors {
     }
 }
 
+/// システムの共有のアイコンとカーソルのハンドルの並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SharedHandles {
+    /// LoadIconA(NULL, ..) のハンドル。
+    pub icons: SharedCursors,
+    /// LoadCursorA(NULL, ..) のハンドル。
+    pub cursors: SharedCursors,
+}
+
+impl SharedHandles {
+    /// `first` から一つおきに並ぶ共有のハンドル `handles` (カーソルなら真。アイコンが全て先) の、アイコンとカーソルの並び。
+    ///
+    /// # 契約
+    /// - 後: アイコンの並びは `first` から、カーソルの並びはその後 @test(the_shared_icons_come_before_the_cursors)
+    #[must_use]
+    pub fn after(first: Hcursor, handles: impl Iterator<Item = bool>) -> SharedHandles {
+        let none = SharedCursors { first: first.0, count: 0 };
+        handles.fold(SharedHandles { icons: none, cursors: none }, |shared, cursor| {
+            if cursor {
+                let cursors = SharedCursors { count: shared.cursors.count.saturating_add(1), ..shared.cursors };
+                SharedHandles { cursors, ..shared }
+            } else {
+                let icons = SharedCursors { count: shared.icons.count.saturating_add(1), ..shared.icons };
+                let cursors = SharedCursors { first: shared.cursors.first.saturating_add(2), ..shared.cursors };
+                SharedHandles { icons, cursors }
+            }
+        })
+    }
+}
+
 /// CreateCursor の借りる状態。
 pub struct Creating<'a> {
     /// カーソルの表。
