@@ -1,4 +1,4 @@
-//! 順番の決め方の呼び出し。
+//! 扱わない使い方で止まる呼び出し。
 
 use sake_linux::end::{Case, End, Unsupported};
 use sake_linux::run::Options;
@@ -12,4 +12,16 @@ fn another_scheduling_policy_stops_with_its_name() {
     let code = [0x83, 0xEC, 56, 0xC7, 0x04, 0x24, 56, 0, 0, 0, 0xC7, 0x44, 0x24, 4, 3, 0, 0, 0, 0xB8, 0x5F, 1, 0, 0, 0x31, 0xDB, 0x89, 0xE1, 0x31, 0xD2, 0xCD, 0x80];
     let (outcome, _) = start(&image(&code), &mut Whole(&[]), Options::default());
     assert_eq!(outcome.end, End::Unsupported(Unsupported::Use { call: 351, case: Case::Scheduling }));
+}
+
+#[test]
+fn pipe_controls_without_an_answer_stop_with_their_name() {
+    // mov eax, 54; mov ebx, 1; mov ecx, 命令; int 0x80
+    for command in [0x541Bu32, 0x5421, 0x5452, 0x5460, 0x5400, 0, u32::MAX] {
+        let mut code = vec![0xB8, 54, 0, 0, 0, 0xBB, 1, 0, 0, 0, 0xB9];
+        code.extend(command.to_le_bytes());
+        code.extend([0xCD, 0x80]);
+        let (outcome, _) = start(&image(&code), &mut Whole(&[]), Options::default());
+        assert_eq!(outcome.end, End::Unsupported(Unsupported::Use { call: 54, case: Case::PipeControl }), "{command:#x}");
+    }
 }

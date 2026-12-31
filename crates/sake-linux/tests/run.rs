@@ -22,8 +22,8 @@ use self::pieces::Pieces;
 
 #[path = "run/clock.rs"]
 mod clock;
-#[path = "run/scheduling.rs"]
-mod scheduling;
+#[path = "run/stops.rs"]
+mod stops;
 #[path = "run/watched.rs"]
 mod watched;
 
@@ -129,18 +129,6 @@ fn empty_selectors_come_back_from_a_system_call_as_zero() {
     let (outcome, out) = start(linux::SEGMENT, &mut Whole(&input), Options::default());
     let out = String::from_utf8(out).unwrap();
     assert_eq!((outcome.end, out.ends_with("es-cs 002b0023\nss-ds 002b002b\nfs-gs 00000000\n")), (End::Exited(0), true), "{out}");
-}
-
-#[test]
-fn pipe_controls_without_an_answer_stop_with_their_name() {
-    // mov eax, 54; mov ebx, 1; mov ecx, 命令; int 0x80
-    for command in [0x541Bu32, 0x5421, 0x5452, 0x5460, 0x5400, 0, u32::MAX] {
-        let mut code = vec![0xB8, 54, 0, 0, 0, 0xBB, 1, 0, 0, 0, 0xB9];
-        code.extend(command.to_le_bytes());
-        code.extend([0xCD, 0x80]);
-        let (outcome, _) = start(&image(&code), &mut Whole(&[]), Options::default());
-        assert_eq!(outcome.end, End::Unsupported(Unsupported::Use { call: 54, case: Case::PipeControl }), "{command:#x}");
-    }
 }
 
 /// 書けない所 (命令のページ) に区間の並びを届けると、名乗る版の Linux と同じく SIGSEGV で終わる。
