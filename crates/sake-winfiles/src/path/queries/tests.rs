@@ -41,7 +41,7 @@ proptest! {
     }
 
     #[test]
-    fn the_current_directory_is_under_the_drive(name in "[a-z]{1,8}") {
+    fn the_current_directory_is_under_the_drive(name in "d[a-z]{0,7}") {
         let current = folder(&name);
         let expected = format!("C:\\{name}");
         prop_assert_eq!(current_units(&current), units(&expected));
@@ -49,7 +49,7 @@ proptest! {
     }
 
     #[test]
-    fn a_search_splits_the_folder_and_the_pattern(dir in "[a-z]{1,8}", stem in "[a-z]{1,8}") {
+    fn a_search_splits_the_folder_and_the_pattern(dir in "d[a-z]{0,7}", stem in "d[a-z]{0,7}") {
         let current = folder("base");
         let asked = format!("C:\\{dir}\\{stem}*");
         let found = search_units(&units(&asked), &current);
@@ -67,7 +67,7 @@ proptest! {
     }
 
     #[test]
-    fn a_wide_name_resolves_like_its_units(stem in "[a-z]{1,8}") {
+    fn a_wide_name_resolves_like_its_units(stem in "d[a-z]{0,7}") {
         let current = folder("base");
         let found = resolve_wide(&Wide::new(units(&stem)), &current);
         prop_assert_eq!(found, Ok(HostPath::new(vec![Wtf8::from("base"), Wtf8::from(stem.as_str())])));

@@ -42,8 +42,6 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "SetCurrentDirectoryW", pure(changing_view) set_current_directory_w),
 ];
 
-/// 根 (C:\) の属性: 隠し・システム・ディレクトリ (guest/widefiles.golden の attr.root・attr.root_a)。
-pub(super) use sake_winfiles::looking::ROOT_ATTRIBUTES;
 
 /// ゲストの名前を読んで記憶域の道筋にした結果。
 pub enum Named {

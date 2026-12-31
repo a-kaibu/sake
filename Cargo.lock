@@ -2364,10 +2364,13 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-core",
+ "sake-host",
  "sake-num",
  "sake-ordered",
  "sake-pe",
+ "sake-text",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]
