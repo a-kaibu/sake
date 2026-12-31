@@ -72,8 +72,8 @@ static void ask(const char *name, LPCSTR file, DWORD attributes, UINT flags) {
             put(info.type);
             put("]");
         }
-        put("\r\n");
     }
+    put("\r\n");
 }
 
 static unsigned char image[1024];
