@@ -55,8 +55,8 @@ impl Row for Creating {
 impl Row for CreatingEnhanced {
     type Args = (Hdc, Va, Va, Va);
 
-    fn begin(mut state: Making<'_>, (reference, name, frame, text): Self::Args, wide: bool) -> Result<Step<Wanted, Next>, Halt> {
-        creating::enhanced(&mut state, [reference.0, name.get(), frame.get(), text.get()], wide)
+    fn begin(mut state: Making<'_>, args: Self::Args, wide: bool) -> Result<Step<Wanted, Next>, Halt> {
+        creating::enhanced(&mut state, args, wide)
     }
 }
 

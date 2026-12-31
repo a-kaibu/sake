@@ -36,12 +36,13 @@ pub(super) fn windows(state: &mut Making<'_>, (name, wide): (Va, bool)) -> Resul
 
 /// 参照の DC の値 `reference` を使えるか。DC でも GDI のオブジェクトでもない値は偽。画面とウィンドウの DC の他は断る。
 fn usable_reference(state: &Making<'_>, reference: Hgdi) -> Result<bool, Halt> {
-    match state.files.surface(reference) {
-        Some(Surface::Screen | Surface::Window(_)) => Ok(true),
-        Some(Surface::Bitmap(_) | Surface::Frame(_)) => Err(refused(Gdi32Case::OtherReferenceDc)),
-        None if state.files.is_object(reference) => Err(refused(Gdi32Case::OtherReferenceDc)),
-        None => Ok(false),
+    let Some(surface) = state.files.surface(reference) else {
+        return if state.files.is_object(reference) { Err(refused(Gdi32Case::OtherReferenceDc)) } else { Ok(false) };
+    };
+    if matches!(surface, Surface::Bitmap(_)) || matches!(surface, Surface::Frame(_)) {
+        return Err(refused(Gdi32Case::OtherReferenceDc));
     }
+    Ok(true)
 }
 
 /// CreateEnhMetaFile に渡した枠 (NULL なら無し)。
@@ -82,19 +83,18 @@ fn description(state: &mut Making<'_>, at: Va, wide: bool) -> Result<Vec<u16>, H
 
 /// `CreateEnhMetaFileA` と `CreateEnhMetaFileW`: DC でない値を参照に渡すと、最後のエラーを変えずに NULL (guest/gdimeta.golden の
 /// badreference)。逆向きの枠は ERROR_INVALID_PARAMETER で NULL。
-pub(super) fn enhanced(state: &mut Making<'_>, [reference, name, frame, text]: [u32; 4], wide: bool) -> Result<Step<Wanted, Next>, Halt> {
-    let reference = Hdc(reference);
+pub(super) fn enhanced(state: &mut Making<'_>, (reference, name, frame, text): (Hdc, Va, Va, Va), wide: bool) -> Result<Step<Wanted, Next>, Halt> {
     if reference.0 != 0 && !usable_reference(state, Hgdi(reference.0))? {
         return Ok(Step::Done(Answer::new(0)));
     }
-    let frame = asked_frame(state, Va::new(frame))?;
+    let frame = asked_frame(state, frame)?;
     if frame.is_some_and(|frame| !metafile::accepts(frame)) {
         return Ok(Step::Done(Answer::fail(WinError::INVALID_PARAMETER, 0)));
     }
-    let described = if text == 0 { Vec::new() } else { description(state, Va::new(text), wide)? };
+    let described = if text.get() == 0 { Vec::new() } else { description(state, text, wide)? };
     if state.screen != metafile::MEASURED.pixels {
         return Err(refused(Gdi32Case::MetafileOtherScreen));
     }
     let heading = Heading { frame, description: described, device: metafile::MEASURED };
-    create(state, (Va::new(name), wide), Recording::Enhanced(Drawing::default(), heading))
+    create(state, (name, wide), Recording::Enhanced(Drawing::default(), heading))
 }
