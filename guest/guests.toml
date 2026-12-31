@@ -2803,6 +2803,11 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "shbrowse"
+about = "SHBrowseForFolderA の窓と木とコールバックのゲスト (`guest/shbrowse.c`)。"
+golden = true
+
+[[guest]]
 name = "shellrun"
 about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
 golden = true
@@ -9240,6 +9245,11 @@ name = "listkeys"
 about = "隠れた SysListView32 がキーで何をするかを問うゲスト (`guest/listkeys.c`)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "treefont"
+about = "SysTreeView32 の WM_SETFONT を測るゲスト (`guest/treefont.c`)。"
+golden = true
 
 [[guest]]
 name = "treeview"
