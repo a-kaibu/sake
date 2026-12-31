@@ -5,7 +5,7 @@
 use super::api::owners;
 use sake_dwrite_core::unknown::{AddRef, QueryInterface, Release};
 use super::measuring::measurer;
-use sake_dwrite_core::measuring::{Draw, GetClusterMetrics, GetLayoutMetrics, GetLayoutMetrics1, GetLineMetrics, GetLineMetrics1};
+use sake_dwrite_core::measuring::{DetermineMinWidth, Draw, GetClusterMetrics, GetLayoutMetrics, GetLayoutMetrics1, GetLineMetrics, GetLineMetrics1, HitTestPoint, HitTestTextPosition, HitTestTextRange};
 use sake_dwrite_core::format::{GetFontCollection, GetTrimming, SetTrimming, get_font_fallback, get_automatic_font_axes, get_flow_direction, get_font_axis_value_count, get_font_family_name, get_font_family_name_length, get_font_size, get_font_stretch, get_font_style, get_font_weight, get_incremental_tab_stop, get_last_line_wrapping, get_line_spacing, get_line_spacing_2, get_locale_name, get_locale_name_length, get_optical_alignment, get_paragraph_alignment, get_reading_direction, get_text_alignment, get_vertical_glyph_orientation, get_word_wrapping, set_automatic_font_axes, set_flow_direction, set_font_fallback, set_incremental_tab_stop, set_last_line_wrapping, set_line_spacing, set_line_spacing_2, set_optical_alignment, set_paragraph_alignment, set_reading_direction, set_text_alignment, set_vertical_glyph_orientation, set_word_wrapping};
 use super::text::{formats, memory};
 use super::textlayout::layouts;
@@ -83,10 +83,10 @@ pub static IDWRITETEXTLAYOUT4: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetMetrics", step(measurer) GetLayoutMetrics)),
         Slot::Missing("IDWriteTextLayout::GetOverhangMetrics"),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout::GetClusterMetrics", step(measurer) GetClusterMetrics)),
-        Slot::Missing("IDWriteTextLayout::DetermineMinWidth"),
-        Slot::Missing("IDWriteTextLayout::HitTestPoint"),
-        Slot::Missing("IDWriteTextLayout::HitTestTextPosition"),
-        Slot::Missing("IDWriteTextLayout::HitTestTextRange"),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::DetermineMinWidth", step(measurer) DetermineMinWidth)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::HitTestPoint", step(measurer) HitTestPoint)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::HitTestTextPosition", step(measurer) HitTestTextPosition)),
+        Slot::Api(api!(Dwrite, "IDWriteTextLayout::HitTestTextRange", step(measurer) HitTestTextRange)),
         Slot::Missing("IDWriteTextLayout1::SetPairKerning"),
         Slot::Missing("IDWriteTextLayout1::GetPairKerning"),
         Slot::Api(api!(Dwrite, "IDWriteTextLayout1::SetCharacterSpacing", step(layouts) Touching<SetSpacing>)),
