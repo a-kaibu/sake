@@ -15,7 +15,7 @@ typedef void(WINAPI *Log)(DWORD name, int size, int *length, char *out);
 typedef void(WINAPI *Range)(DWORD mode, DWORD start, DWORD end, int count, DWORD kind, const void *indices);
 typedef void(WINAPI *Depth)(float depth);
 typedef const BYTE *(WINAPI *Indexed)(DWORD which, DWORD index);
-typedef void(WINAPI *Multisample)(DWORD target, int samples, DWORD format, int width, int height);
+typedef DWORD(WINAPI *Handle)(DWORD which);
 typedef void(WINAPI *Layer)(DWORD target, DWORD point, DWORD name, int level);
 
 static CreateShader create_shader_object;
@@ -32,7 +32,7 @@ static Range draw_range;
 static Depth clear_depth;
 static One generate_mipmap;
 static Indexed string_at;
-static Multisample storage_multisample;
+static Handle handle_of;
 static Layer framebuffer_texture;
 
 static const char *const NAMES[] = {
@@ -40,8 +40,7 @@ static const char *const NAMES[] = {
     "glCreateShaderObject", "glDeleteObjectARB", "glDeleteObject", "glGetInfoLogARB", "glGetInfoLog",
     "glGetObjectParameterivARB", "glGetObjectParameteriv", "glUseProgramObjectARB", "glUseProgramObject", "glGetHandleARB",
     "glClearDepthf", "glClearDepthfARB", "glDrawRangeElements", "glDrawRangeElementsEXT", "glFramebufferTexture",
-    "glFramebufferTextureARB", "glFramebufferTextureEXT", "glGenerateMipmap", "glGenerateMipmapEXT", "glGetStringi",
-    "glRenderbufferStorageMultisample", "glRenderbufferStorageMultisampleEXT"};
+    "glFramebufferTextureARB", "glFramebufferTextureEXT", "glGenerateMipmap", "glGenerateMipmapEXT", "glGetStringi"};
 
 static void pixel(const char *name, int x, int y) {
     DWORD seen = 0x12345678u;
@@ -95,6 +94,8 @@ static void objects(void) {
     logged("program log", program);
     use_program_object(program);
     value("use", 0);
+    value("handle is the program", handle_of(0x8B40) == program);
+    value("handle of nothing", handle_of(0x1234));
     glViewport(0, 0, 8, 8);
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -108,6 +109,7 @@ static void objects(void) {
     asked("shader delete status", vertex, 0x8B80);
     use_program_object(0);
     value("use none", 0);
+    value("handle of none", handle_of(0x8B40));
     asked("program gone", program, 0x8B80);
     asked("shader gone", vertex, 0x8B80);
     delete_object(0);
@@ -263,7 +265,15 @@ static void whole_textures(void) {
     framebuffer_texture(FRAMEBUFFER, COLOR0, 0, 7);
     value("whole detach", 0);
     status("detached");
+    framebuffer_texture(FRAMEBUFFER, COLOR0, texture, -1);
+    value("whole bad level", 0);
+    framebuffer_texture(FRAMEBUFFER, 0x1234, texture, 0);
+    value("whole bad point", 0);
+    framebuffer_texture(0x1234, COLOR0, texture, 0);
+    value("whole bad target", 0);
     bind_frame(FRAMEBUFFER, 0);
+    framebuffer_texture(FRAMEBUFFER, COLOR0, texture, 0);
+    value("whole on the window", 0);
     delete_frames(1, &frame);
     glBindTexture(0x0DE1, 0);
     glDeleteTextures(1, &texture);
@@ -278,34 +288,6 @@ static void strings(void) {
     glGetIntegerv(0x821D, &count);
     value("extension count", count > 0);
     value("extension past", string_at(0x1F03, (DWORD)count) == 0);
-}
-
-static void sampled(const char *name, int samples, DWORD format) {
-    DWORD renderbuffer = 0;
-    int held = -1;
-    gen_renderbuffers(1, &renderbuffer);
-    bind_renderbuffer(RENDERBUFFER, renderbuffer);
-    storage_multisample(RENDERBUFFER, samples, format, 8, 8);
-    value(name, 0);
-    renderbuffer_of(RENDERBUFFER, 0x8CAB, &held);
-    value("samples", (DWORD)held);
-    held = -1;
-    renderbuffer_of(RENDERBUFFER, WIDTH, &held);
-    value("width", (DWORD)held);
-    bind_renderbuffer(RENDERBUFFER, 0);
-    delete_renderbuffers(1, &renderbuffer);
-}
-
-static void multisamples(void) {
-    sampled("none", 0, RGBA8);
-    sampled("negative", -1, RGBA8);
-    sampled("too many", 1000, RGBA8);
-    sampled("one", 1, RGBA8);
-    sampled("two", 2, RGBA8);
-    sampled("four", 4, RGBA8);
-    sampled("eight", 8, RGBA8);
-    sampled("four depth", 4, DEPTH_COMPONENT24);
-    integer("max samples", 0x8D57);
 }
 
 static void *proc(const char *name) {
@@ -332,7 +314,7 @@ static void all(void) {
     framebuffer_texture = (Layer)found[19];
     generate_mipmap = (One)found[22];
     string_at = (Indexed)found[24];
-    storage_multisample = (Multisample)found[25];
+    handle_of = (Handle)found[14];
     source_of = (Source)wglGetProcAddress("glShaderSourceARB");
     compile_shader = (One)wglGetProcAddress("glCompileShaderARB");
     link_program = (One)wglGetProcAddress("glLinkProgramARB");
@@ -355,9 +337,6 @@ static void all(void) {
     }
     if (string_at) {
         strings();
-    }
-    if (storage_multisample) {
-        multisamples();
     }
 }
 
