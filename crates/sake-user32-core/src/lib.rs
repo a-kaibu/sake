@@ -43,6 +43,7 @@ pub mod desktop_window;
 pub mod dialog;
 pub mod dde;
 pub mod derived;
+pub mod displayconfig;
 pub mod displaydevices;
 pub mod dpi;
 pub mod drawtext; pub mod drawtextex;

@@ -162,20 +162,48 @@ static void source_name(void) {
 
 static UINT32 raw[128];
 
-static void dump(const char *name, const UINT32 *words, int count) {
-    int index;
-    put(name);
-    for (index = 0; index < count; index++) {
-        put_value(" ", words[index]);
-    }
-    put("\r\n");
-}
-
 static void paint(void) {
     int index;
     for (index = 0; index < 128; index++) {
         raw[index] = 0x5a5a5a5au;
     }
+}
+
+static void words(const char *name, const UINT32 *from, int count) {
+    int index;
+    put(name);
+    for (index = 0; index < count; index++) {
+        put_value(" ", from[index]);
+    }
+    put("\r\n");
+}
+
+/* アダプターの LUID の語 (起動ごとに違う) を除いた、経路の語。 */
+static void steady(const char *name) {
+    const UINT32 *from = (const UINT32 *)path;
+    int index;
+    put(name);
+    for (index = 2; index < 18; index++) {
+        if (index != 5 && index != 6) {
+            put_value(" ", from[index]);
+        }
+    }
+    put("\r\n");
+}
+
+/* 入れ物の中の UTF-16 の文字列。 */
+static void text(const char *name, const UINT32 *from, int room) {
+    const unsigned short *units = (const unsigned short *)from;
+    char narrow[140];
+    int index;
+    for (index = 0; index < room && index < 139 && units[index] != 0; index++) {
+        narrow[index] = (char)units[index];
+    }
+    narrow[index] = 0;
+    put(name);
+    put(" [");
+    put(narrow);
+    put("]\r\n");
 }
 
 static void count(const char *name, UINT32 flags, int with_paths, int with_modes) {
@@ -218,7 +246,7 @@ static void filled(const char *name, UINT32 flags, UINT32 paths, UINT32 modes, U
     put("\r\n");
 }
 
-static void asked(const char *name, UINT32 type, UINT32 size, UINT32 id, int shown_words, LUID adapter) {
+static LONG asked(const char *name, UINT32 type, UINT32 size, UINT32 id, LUID adapter) {
     Header *header = (Header *)raw;
     LONG answer;
     paint();
@@ -232,11 +260,11 @@ static void asked(const char *name, UINT32 type, UINT32 size, UINT32 id, int sho
     put_value(" answer", (DWORD)answer);
     put_value(" error", GetLastError());
     put("\r\n");
-    dump(name, raw + 5, shown_words);
+    return answer;
 }
 
-static void probe(void) {
-    UINT32 one = 1, topology = 0x77;
+static void others(void) {
+    UINT32 one = 1;
     LUID adapter, other;
     query("probe.active", 2, 8, 16, NULL);
     adapter = path[0].source.adapter;
@@ -250,32 +278,43 @@ static void probe(void) {
     count("count.no.modes", 2, 1, 0);
     count("count.high", 0x22, 1, 1);
     filled("fill.active", 2, 8, 16, NULL);
+    words("mode.target", (const UINT32 *)&mode[0] + 4, 12);
+    words("mode.source", (const UINT32 *)&mode[1] + 4, 12);
+    steady("path.full");
     filled("fill.all", 1, 8, 16, NULL);
     filled("fill.all.aware", 0x11, 8, 16, NULL);
-    filled("fill.database", 4, 8, 16, &topology);
-    filled("fill.database.aware", 0x14, 8, 16, &topology);
+    filled("fill.database", 4, 8, 16, NULL);
     filled("fill.short.paths", 2, 0, 16, NULL);
     filled("fill.short.modes", 2, 8, 1, NULL);
+    steady("path.short");
     filled("fill.no.modes", 2, 8, 0, NULL);
+    steady("path.none");
     filled("fill.aware.exact", 0x12, 1, 2, NULL);
-    filled("fill.short.modes.again", 2, 8, 1, NULL);
-    dump("short.path", (const UINT32 *)path, 18);
-    filled("fill.no.modes.again", 2, 8, 0, NULL);
-    dump("none.path", (const UINT32 *)path, 18);
-    asked("info.source", 1, 84, 0, 18, adapter);
-    asked("info.source.long", 1, 100, 0, 22, adapter);
-    asked("info.source.luid", 1, 84, 0, 2, other);
-    asked("info.source.small", 1, 20, 0, 2, adapter);
-    asked("info.target.short", 2, 419, path[0].target.id, 2, adapter);
-    asked("info.target.unknown", 2, 420, 0, 2, adapter);
-    asked("info.target.luid", 2, 420, path[0].target.id, 2, other);
-    asked("info.target", 2, 420, path[0].target.id, 100, adapter);
-    asked("info.preferred", 3, 80, path[0].target.id, 16, adapter);
-    asked("info.adapter", 4, 276, 0x777, 66, adapter);
-    asked("info.adapter.luid", 4, 276, 0, 2, other);
-    asked("info.base", 6, 24, path[0].target.id, 2, adapter);
-    asked("info.color", 9, 32, path[0].target.id, 4, adapter);
-    asked("info.white", 11, 24, path[0].target.id, 2, adapter);
+    steady("path.aware");
+    asked("info.source", 1, 84, 0, adapter);
+    words("info.source.tail", raw + 21, 1);
+    asked("info.source.long", 1, 100, 0, adapter);
+    asked("info.source.luid", 1, 84, 0, other);
+    asked("info.source.small", 1, 20, 0, adapter);
+    asked("info.target.short", 2, 419, path[0].target.id, adapter);
+    asked("info.target.luid", 2, 420, path[0].target.id, other);
+    asked("info.target", 2, 420, path[0].target.id, adapter);
+    words("info.target.head", raw + 5, 4);
+    text("info.target.name", raw + 9, 64);
+    text("info.target.path", raw + 41, 128);
+    words("info.target.end", raw + 104, 2);
+    asked("info.preferred", 3, 80, path[0].target.id, adapter);
+    words("info.preferred.words", raw + 5, 16);
+    asked("info.adapter", 4, 276, 0x777, adapter);
+    text("info.adapter.path", raw + 5, 128);
+    words("info.adapter.tail", raw + 68, 1);
+    asked("info.adapter.luid", 4, 276, 0, other);
+    asked("info.base", 6, 24, path[0].target.id, adapter);
+    words("info.base.words", raw + 5, 2);
+    asked("info.color", 9, 32, path[0].target.id, adapter);
+    words("info.color.words", raw + 5, 4);
+    asked("info.white", 11, 24, path[0].target.id, adapter);
+    words("info.white.words", raw + 5, 2);
     put_value("null.path answer", (DWORD)QueryDisplayConfig(2, &one, NULL, &one, mode, NULL));
     put("\r\n");
     one = 8;
@@ -283,15 +322,12 @@ static void probe(void) {
     put("\r\n");
     put_value("info.null answer", (DWORD)DisplayConfigGetDeviceInfo(NULL));
     put("\r\n");
-    put_value("null.modes.count answer", (DWORD)QueryDisplayConfig(2, &one, path, NULL, mode, NULL));
-    put("\r\n");
-    put_value("null.paths.count answer", (DWORD)QueryDisplayConfig(2, NULL, path, &one, mode, NULL));
-    put("\r\n");
 }
 
 void entry(void) {
     UINT32 topology = 0x77, np = 1;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    GetSystemMetrics(0);
     put("dispcfg: start\r\n");
     sizes("sizes.active", 2);
     sizes("sizes.all.none", 0);
@@ -312,7 +348,7 @@ void entry(void) {
     put_value("topology", topology);
     put("\r\n");
     query("query.database.null", 4, 8, 16, NULL);
-    probe();
+    others();
     put("dispcfg: end\r\n");
     ExitProcess(42);
 }
