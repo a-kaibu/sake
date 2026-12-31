@@ -1,6 +1,8 @@
 //! `sched_getattr`・`sched_setattr` の `struct sched_attr` の形と判断 (Linux 6.8 の kernel/sched/syscalls.c)。順番の決め方は
 //! `SCHED_NORMAL` だけで、値は nice 値。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use crate::errno::Errno;
 use crate::priority::{Holder, Niceness};
 
@@ -46,11 +48,11 @@ mod offset {
 }
 
 fn word(bytes: &[u8], at: usize) -> u32 {
-    bytes.get(at..).and_then(<[u8]>::first_chunk).map_or(0, |held| u32::from_le_bytes(*held))
+    bytes.get(at..).and_then(<[u8]>::first_chunk).map(|held| u32::from_le_bytes(*held)).absent(Absent::PastEnd, 0)
 }
 
 fn long(bytes: &[u8], at: usize) -> u64 {
-    bytes.get(at..).and_then(<[u8]>::first_chunk).map_or(0, |held| u64::from_le_bytes(*held))
+    bytes.get(at..).and_then(<[u8]>::first_chunk).map(|held| u64::from_le_bytes(*held)).absent(Absent::PastEnd, 0)
 }
 
 fn put(bytes: &mut [u8], at: usize, value: &[u8]) {

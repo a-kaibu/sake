@@ -55,7 +55,7 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 拒む: `SCHED_NORMAL` の他の順番の決め方と旗は扱わない使い方。他の誤りは Linux と同じ errno で、大きさの誤りは先頭に 56 を書く
-    /// - 後: 指すスレッドの nice 値を付けて 0 @test(processes_behave_like_linux) @test(sake-linux::run another_scheduling_policy_stops_with_its_name)
+    /// - 後: 指すスレッドの nice 値を付けて 0 @test(processes_behave_like_linux) @test(sake-linux::run scheduling::another_scheduling_policy_stops_with_its_name)
     /// - 失敗: 変えうる self, task — 大きさの欄を書いた後で断る
     pub(super) fn set_attributes(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, Setting { process, at, flags, call }: Setting) -> Result<u64, End> {
         if at == 0 || process.cast_signed() < 0 || flags != 0 {

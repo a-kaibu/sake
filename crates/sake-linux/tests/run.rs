@@ -22,6 +22,8 @@ use self::pieces::Pieces;
 
 #[path = "run/clock.rs"]
 mod clock;
+#[path = "run/scheduling.rs"]
+mod scheduling;
 #[path = "run/watched.rs"]
 mod watched;
 
@@ -182,15 +184,6 @@ fn only_touched_pages_take_room() {
     assert_eq!(outcome.end, End::Exited(0));
     assert!(out.ends_with(b"answer 87ffe000\nanswer 00000001\n"), "{}", String::from_utf8_lossy(&out));
     assert!(outcome.peak_guest_bytes < 0x10_0000, "{}", outcome.peak_guest_bytes);
-}
-
-/// `SCHED_NORMAL` の他の決め方 (SCHED_BATCH) を求める `sched_setattr` は、扱わない使い方で止まる。
-#[test]
-fn another_scheduling_policy_stops_with_its_name() {
-    // sub esp, 56; mov dword [esp], 56; mov dword [esp + 4], 3; mov eax, 351; xor ebx, ebx; mov ecx, esp; xor edx, edx; int 0x80
-    let code = [0x83, 0xEC, 56, 0xC7, 0x04, 0x24, 56, 0, 0, 0, 0xC7, 0x44, 0x24, 4, 3, 0, 0, 0, 0xB8, 0x5F, 1, 0, 0, 0x31, 0xDB, 0x89, 0xE1, 0x31, 0xD2, 0xCD, 0x80];
-    let (outcome, _) = start(&image(&code), &mut Whole(&[]), Options::default());
-    assert_eq!(outcome.end, End::Unsupported(Unsupported::Use { call: 351, case: Case::Scheduling }));
 }
 
 #[test]
