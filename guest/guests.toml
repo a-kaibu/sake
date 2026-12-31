@@ -7662,6 +7662,13 @@ about = "shlwapi の SHCreateMemStream と、その流れの IStream の全て�
 golden = true
 
 [[guest]]
+name = "x64memstream"
+about = "x64 の SHCreateMemStream の流れのゲスト (`guest/x64memstream.c`、memstream と同じ内容)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "loadcdlg"
 about = "comdlg32.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loadcdlg.c`)。"
 golden = true

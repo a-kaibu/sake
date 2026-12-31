@@ -1,8 +1,10 @@
 //! SHCreateMemStream の流れの、その場で済む IStream の方法。
 
-use sake_winapi::args::{ComObject, DataLength, Flags, Offset, SeekOrigin};
+use sake_winapi::args::{ComObject, DataLength, Flags, SeekOrigin};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{LargeInteger, StatStgAt, WordOut};
 use sake_winapi::step::{Answer, Halt, refuse_fault};
+use sake_winapi::word::Word;
 
 use super::face::{E_NOINTERFACE, Face, Plain, face};
 use super::streams::MemStreams;
@@ -50,9 +52,9 @@ pub(super) fn take_bytes(view: &mut Streams<'_>, this: u32, count: u32) -> Resul
 /// # Errors
 ///
 /// この流れでないポインタ、IMarshal と IAgileObject、NULL の出力先は扱わない。触れない番地は access violation。
-pub fn query_interface(mut view: Streams<'_>, (this, iid, out): (ComObject, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_interface(mut view: Streams<'_>, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Answer, Halt> {
     view.streams.now(this.0)?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Err(Halt::Refused(ShlwapiCase::NullStreamOut.into()));
     }
     let wanted = view.guest.read::<16>(iid)?;
@@ -64,7 +66,7 @@ pub fn query_interface(mut view: Streams<'_>, (this, iid, out): (ComObject, Va, 
         Face::Marshaled => return Err(Halt::Refused(ShlwapiCase::MarshaledStream.into())),
         Face::Unknown => (0, E_NOINTERFACE),
     };
-    view.guest.write_optional_words(out, &[found])?;
+    view.guest.write(out.at(), &out.encoded(found))?;
     Ok(Answer::new(answer))
 }
 
@@ -92,14 +94,14 @@ pub fn read(mut view: Streams<'_>, (this, buffer, count, done): (ComObject, Va, 
     Ok(Answer::new(if count.0 != 0 && got == 0 { S_FALSE } else { S_OK }))
 }
 
-/// `IStream::Seek(this, dlibMove, dwOrigin, plibNewPosition)`。移動の上の 32 ビットは見ない。
+/// `IStream::Seek(this, dlibMove, dwOrigin, plibNewPosition)`。移動の上の 32 ビットは見ない。dlibMove は 32 ビットの呼び出しでは二語。
 ///
 /// # Errors
 ///
 /// この流れでないポインタは扱わない。書けない出力先は access violation。
-pub fn seek(mut view: Streams<'_>, (this, by, _above, origin, out): (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Answer, Halt> {
+pub fn seek(mut view: Streams<'_>, (this, by, origin, out): (ComObject, LargeInteger, SeekOrigin, Va)) -> Result<Answer, Halt> {
     let now = view.streams.now(this.0)?;
-    match now.cursor().sought(Seek { by: by.0, origin: origin.0 }) {
+    match now.cursor().sought(Seek { by: sake_num::low_word(by.0), origin: origin.0 }) {
         Ok(position) => {
             view.streams.seek_to(this.0, position)?;
             view.guest.write_optional_words(out, &[position, 0])?;
@@ -107,6 +109,20 @@ pub fn seek(mut view: Streams<'_>, (this, by, _above, origin, out): (ComObject, 
         }
         Err(answer) => Ok(Answer::new(answer)),
     }
+}
+
+/// 長さ `length` の流れの STATSTG の語。pwcsName が番地の幅なので、x64 はその分の語と cbSize の前の詰め物が増える。
+fn statstg(width: Word, length: u32) -> Vec<u32> {
+    let (name, padding): (&[u32], &[u32]) = match width {
+        Word::Narrow => (&[0], &[]),
+        Word::Wide => (&[0, 0], &[0]),
+    };
+    let mut words = name.to_vec();
+    words.push(STGTY_STREAM);
+    words.extend_from_slice(padding);
+    // cbSize (2 語)、3 つの時刻 (6 語)、grfMode、grfLocksSupported、clsid (4 語)、grfStateBits、reserved。
+    words.extend_from_slice(&[length, 0, 0, 0, 0, 0, 0, 0, STGM_READWRITE, 0, 0, 0, 0, 0, 0, 0]);
+    words
 }
 
 /// 流れ `this` を確かめて、決まった答え `plain` を返す。
@@ -138,7 +154,7 @@ pub fn revert(view: Streams<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> 
 /// # Errors
 ///
 /// この流れでないポインタは扱わない。
-pub fn lock_region(view: Streams<'_>, (this, _at, _at_above, _size, _size_above, _kind): (ComObject, Offset, Offset, DataLength, Offset, Flags)) -> Result<Answer, Halt> {
+pub fn lock_region(view: Streams<'_>, (this, _at, _size, _kind): (ComObject, LargeInteger, LargeInteger, Flags)) -> Result<Answer, Halt> {
     plain(&view, this, Plain::LockRegion)
 }
 
@@ -147,7 +163,7 @@ pub fn lock_region(view: Streams<'_>, (this, _at, _at_above, _size, _size_above,
 /// # Errors
 ///
 /// この流れでないポインタは扱わない。
-pub fn unlock_region(view: Streams<'_>, (this, _at, _at_above, _size, _size_above, _kind): (ComObject, Offset, Offset, DataLength, Offset, Flags)) -> Result<Answer, Halt> {
+pub fn unlock_region(view: Streams<'_>, (this, _at, _size, _kind): (ComObject, LargeInteger, LargeInteger, Flags)) -> Result<Answer, Halt> {
     plain(&view, this, Plain::UnlockRegion)
 }
 
@@ -156,13 +172,12 @@ pub fn unlock_region(view: Streams<'_>, (this, _at, _at_above, _size, _size_abov
 /// # Errors
 ///
 /// この流れでないポインタと NULL の出力先は扱わない。書けない出力先は access violation。
-pub fn stat(mut view: Streams<'_>, (this, out, _flags): (ComObject, Va, Flags)) -> Result<Answer, Halt> {
+pub fn stat(mut view: Streams<'_>, (this, out, _flags): (ComObject, StatStgAt, Flags)) -> Result<Answer, Halt> {
     let now = view.streams.now(this.0)?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Err(Halt::Refused(ShlwapiCase::NullStreamOut.into()));
     }
-    let words = [0, STGTY_STREAM, now.data.length, 0, 0, 0, 0, 0, 0, 0, STGM_READWRITE, 0, 0, 0, 0, 0, 0, 0];
-    view.guest.write_optional_words(out, &words)?;
+    view.guest.write_optional_words(out.at(), &statstg(out.width(), now.data.length))?;
     Ok(Answer::new(S_OK))
 }
 
