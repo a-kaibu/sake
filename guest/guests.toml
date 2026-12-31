@@ -6370,6 +6370,11 @@ about = "画素シェーダーが小さい段のある立方体を読む描画�
 golden = true
 
 [[guest]]
+name = "d3d8volformat"
+about = "体積テクスチャのほかの形式を描く Direct3D 8 のゲスト (`guest/d3d8volformat.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
