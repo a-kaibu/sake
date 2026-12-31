@@ -37,7 +37,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 待たない印があれば EAGAIN、無ければ他のプロセスが進むのを待つ @test(pipes_match_linux) @test(processes_behave_like_linux)
     pub(in crate::calls) fn blocked(&self, fd: i32, done: u64) -> Result<Failure, Failure> {
         let status = self.disk.files.opened(fd).map_err(failure)?.status;
-        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false, opened: None }) })
+        Ok(if status.has(Status::NONBLOCK) { Errno::Again.into() } else { Failure::Waits(Waits { case: Case::EndlessPipe, done, until: None, input: false, opened: None, queued: 0 }) })
     }
 
     /// `pieces` の内容を、`limit` バイトまで順に集める。
@@ -137,6 +137,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(in crate::calls) fn write(&mut self, descriptor: u32, pieces: &[Piece]) -> Result<u64, Failure> {
         let sink = self.sink(descriptor)?;
         self.reach(pieces)?;
+        if let Sink::Device(Device::Ptmx | Device::Terminal(_)) = sink {
+            return self.terminal_write(descriptor.cast_signed(), pieces);
+        }
         if let Sink::Device(device) = sink {
             return self.write_device(device, pieces);
         }
@@ -257,6 +260,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Sink::Name(_) => return Err(Errno::Invalid.into()),
             Sink::Device(Device::Null | Device::Zero | Device::Random | Device::Urandom) => data.len(),
             Sink::Device(Device::Full) => return Err(Errno::NoSpace.into()),
+            Sink::Device(Device::Ptmx | Device::Terminal(_)) => self.terminal_send(fd, data)?,
             Sink::Host(_) if data.is_empty() => 0,
             Sink::Host(stream) => {
                 match self.host.write(stream, data).map_err(|error| Failure::End(End::Host(error)))? {

@@ -1,7 +1,7 @@
 //! 疑似端末: `/dev/ptmx` を開いて作り、`/dev/pts/N` で従属側を開く。端末の振る舞いは [`Pseudo`] が持ち、ここは
 //! 名前と記述子につなぐ。
 
-use sake_tty_core::{End, Pseudo, Readiness, Stall};
+use sake_tty_core::{End, Opener, Pseudo, Readiness, Refused};
 
 use sake_net_core::local::Ready;
 
@@ -94,11 +94,13 @@ impl<S: Store> Files<S> {
         Ok(Target::Terminal { node, number, end: End::Master })
     }
 
-    /// 端末 `number` の従属側 (節 `node`) を開く。錠がかかっているか、元側が閉じていれば `Refusal::Io`。
+    /// 端末 `number` の従属側 (節 `node`) を開く。錠がかかっているか、元側が閉じていれば `Refusal::Io`、`TIOCEXCL` の後で特権が無ければ `Refusal::Busy`。
     pub(crate) fn join_terminal(&mut self, node: NodeId, number: u32) -> Answer<Target> {
+        let opener = if self.own.identity.user == 0 { Opener::Privileged } else { Opener::Ordinary };
         let terminal = self.table.terminal_mut(number)?;
-        terminal.pseudo.open_slave().map_err(|stall| match stall {
-            Stall::Wait | Stall::Broken => Refusal::Io,
+        terminal.pseudo.open_slave(opener).map_err(|refused| match refused {
+            Refused::Closed => Refusal::Io,
+            Refused::Exclusive => Refusal::Busy,
         })?;
         let object = terminal.object;
         self.table.wake(object, Side::Both, u32::MAX);

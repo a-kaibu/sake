@@ -101,6 +101,8 @@ pub struct Waits {
     pub input: bool,
     /// 名前つきパイプの相手を待っている `open` の、開き終えた記述子。
     pub opened: Option<i32>,
+    /// 端末の読みを待ち始めたときに届いていた長さ (`VTIME` の字と字の間の時間は、増えるたびに測り直す)。
+    pub queued: usize,
 }
 
 impl From<Errno> for Failure {

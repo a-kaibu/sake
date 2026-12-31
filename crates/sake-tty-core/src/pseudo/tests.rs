@@ -2,13 +2,13 @@
 
 use proptest::prelude::*;
 
-use super::{End, Flow, Pseudo, Queue, Readiness, Stall, Urgency, Wait};
+use super::{End, Flow, Opener, Pseudo, Refused, Queue, Readiness, Stall, Urgency, Wait};
 use crate::{Control, Local, Termios};
 
 fn opened() -> Pseudo {
     let mut pseudo = Pseudo::default();
     pseudo.set_locked(false);
-    pseudo.open_slave().unwrap();
+    pseudo.open_slave(Opener::Ordinary).unwrap();
     pseudo
 }
 
@@ -24,11 +24,11 @@ fn raw(minimum: u8, time: u8) -> Termios {
 #[test]
 fn the_ends_open_and_close_like_linux() {
     let mut pseudo = Pseudo::default();
-    assert_eq!(pseudo.open_slave(), Err(Stall::Broken));
+    assert_eq!(pseudo.open_slave(Opener::Ordinary), Err(Refused::Closed));
     assert_eq!(pseudo.master_read(10), Err(Stall::Wait));
     assert_eq!(pseudo.master_write(b"ab"), Ok((2, Vec::new())));
     pseudo.set_locked(false);
-    pseudo.open_slave().unwrap();
+    pseudo.open_slave(Opener::Ordinary).unwrap();
     assert_eq!(pseudo.master_read(100), Ok(b"ab".to_vec()));
     assert_eq!(pseudo.slave_read(100, Urgency::Waiting), Err(Stall::Wait));
     pseudo.master_write(b"cd\n").unwrap();
@@ -39,7 +39,7 @@ fn the_ends_open_and_close_like_linux() {
     assert_eq!(pseudo.master_read(100), Ok(b"cd\r\nout\r\n".to_vec()));
     assert_eq!(pseudo.master_read(100), Err(Stall::Broken));
     assert_eq!(pseudo.master_write(b"x\n"), Ok((2, Vec::new())));
-    pseudo.open_slave().unwrap();
+    pseudo.open_slave(Opener::Ordinary).unwrap();
     assert_eq!(pseudo.slave_read(100, Urgency::Waiting), Ok(b"x\n".to_vec()));
     assert!(!pseudo.close(End::Master));
     assert_eq!(pseudo.ready(End::Slave), Readiness { readable: true, writable: true, hung_up: true, error: true, urgent: false });
@@ -150,6 +150,7 @@ proptest! {
 #[derive(Clone, Debug)]
 enum Step {
     Open,
+    Exclusive(bool),
     Close(End),
     Type(Vec<u8>),
     Show(usize),
@@ -169,6 +170,7 @@ fn step() -> impl Strategy<Value = Step> {
     let text = "[a\n\x03\x13\x11]{0,6}".prop_map(String::into_bytes);
     prop_oneof![
         Just(Step::Open),
+        any::<bool>().prop_map(Step::Exclusive),
         end.clone().prop_map(Step::Close),
         text.clone().prop_map(Step::Type),
         (0_usize..6).prop_map(Step::Show),
@@ -192,7 +194,17 @@ proptest! {
         let (mut master, mut slaves) = (true, 1_u32);
         for step in steps {
             match step {
-                Step::Open => slaves = slaves.saturating_add(u32::from(pseudo.open_slave().is_ok())),
+                Step::Open => slaves = slaves.saturating_add(u32::from(pseudo.open_slave(Opener::Ordinary).is_ok())),
+                Step::Exclusive(exclusive) => {
+                    let other = pseudo.exclusive(End::Master);
+                    pseudo.set_exclusive(End::Slave, exclusive);
+                    prop_assert_eq!(pseudo.exclusive(End::Slave), exclusive);
+                    prop_assert_eq!(pseudo.exclusive(End::Master), other);
+                    if exclusive && pseudo.connected() && !pseudo.locked() {
+                        prop_assert_eq!(pseudo.clone().open_slave(Opener::Ordinary), Err(Refused::Exclusive));
+                        prop_assert_eq!(pseudo.clone().open_slave(Opener::Privileged), Ok(()));
+                    }
+                }
                 Step::Close(End::Master) if master => {
                     master = false;
                     prop_assert_eq!(pseudo.close(End::Master), slaves == 0);

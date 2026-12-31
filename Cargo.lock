@@ -2507,6 +2507,7 @@ dependencies = [
  "sake-runner",
  "sake-ssa",
  "sake-testkit",
+ "sake-tty-core",
  "sake-wasm",
  "sake-wasmi",
 ]
@@ -2520,6 +2521,7 @@ dependencies = [
  "sake-net-core",
  "sake-num",
  "sake-ordered",
+ "sake-tty-core",
 ]
 
 [[package]]
