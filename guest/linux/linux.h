@@ -1,4 +1,4 @@
-// Linux のシステムコールを直に呼ぶ、C のランタイムの無いゲストの土台 (i386 と Arm64)。
+// Linux のシステムコールを直に呼ぶ、C のランタイムの無いゲストの土台 (i386・x86-64・Arm64)。
 #ifndef SAKE_GUEST_LINUX_H
 #define SAKE_GUEST_LINUX_H
 
@@ -32,6 +32,34 @@ static inline sword call6(word n, word a, word b, word c, word d, word e, word f
     register word x5 __asm__("x5") = f;
     __asm__ volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5) : "memory", "cc");
     return (sword)x0;
+}
+
+static inline sword call3(word n, word a, word b, word c) { return call6(n, a, b, c, 0, 0, 0); }
+static inline sword call4(word n, word a, word b, word c, word d) { return call6(n, a, b, c, d, 0, 0); }
+static inline sword call5(word n, word a, word b, word c, word d, word e) { return call6(n, a, b, c, d, e, 0); }
+
+#elif defined(__x86_64__)
+
+enum {
+    SYS_exit = 60, SYS_read = 0, SYS_write = 1, SYS_open = 2, SYS_close = 3, SYS_chdir = 80, SYS_getpid = 39, SYS_getuid = 102, SYS_brk = 12,
+    SYS_getgid = 104, SYS_geteuid = 107, SYS_getegid = 108, SYS_getppid = 110, SYS_munmap = 11, SYS_uname = 63, SYS_mprotect = 10, SYS_readv = 19,
+    SYS_writev = 20, SYS_getuid32 = 102, SYS_getgid32 = 104, SYS_geteuid32 = 107, SYS_getresuid32 = 118, SYS_getresgid32 = 120, SYS_getegid32 = 108,
+    SYS_gettid = 186, SYS_set_thread_area = 205, SYS_get_thread_area = 211, SYS_exit_group = 231, SYS_ioctl = 16, SYS_poll = 7, SYS_rt_sigaction = 13,
+    SYS_rt_sigprocmask = 14, SYS_sigaltstack = 131, SYS_mkdir = 83, SYS_umask = 95, SYS_dup2 = 33, SYS_fchdir = 81, SYS_nanosleep = 35, SYS_time = 201,
+    SYS_setuid = 105, SYS_setgid = 106, SYS_getrlimit = 97, SYS_gettimeofday = 96, SYS_prctl = 157, SYS_sendfile = 40, SYS_ugetrlimit = 97,
+    SYS_setuid32 = 105, SYS_setgid32 = 106, SYS_sendfile64 = 40, SYS_clock_gettime = 228, SYS_clock_getres = 229, SYS_prlimit64 = 302,
+    SYS_getrandom = 318, SYS_rseq = 334, SYS_execve = 59, SYS_fcntl = 72, SYS_readlink = 89, SYS_lseek = 8, SYS_pread64 = 17, SYS_pwrite64 = 18,
+    SYS_openat = 257, SYS_unlinkat = 263, SYS_execveat = 322, SYS_close_range = 436, SYS_set_tid_address = 218, SYS_set_robust_list = 273,
+    SYS_mmap = 9, SYS_arch_prctl = 158, SYS_fstat = 5, SYS_newfstatat = 262,
+};
+
+static inline sword call6(word n, word a, word b, word c, word d, word e, word f) {
+    register word r10 __asm__("r10") = d;
+    register word r8 __asm__("r8") = e;
+    register word r9 __asm__("r9") = f;
+    sword result;
+    __asm__ volatile("syscall" : "=a"(result) : "0"(n), "D"(a), "S"(b), "d"(c), "r"(r10), "r"(r8), "r"(r9) : "memory", "rcx", "r11", "cc");
+    return result;
 }
 
 static inline sword call3(word n, word a, word b, word c) { return call6(n, a, b, c, 0, 0, 0); }
@@ -119,6 +147,8 @@ static inline void hex(const char *name, word value) {
 static inline void drop_vdso(word *stack) {
 #ifdef __aarch64__
     const word top = 0xfffff8000000;
+#elif defined(__x86_64__)
+    const word top = 0x7ffff7fff000;
 #else
     const word top = 0xf7ffe000;
 #endif
@@ -133,7 +163,7 @@ static inline void drop_vdso(word *stack) {
 
 // 0 のページを置く (mmap2 か mmap。位置は 0)。
 static inline word map(word at, word len, word prot, word flags, word file) {
-#ifdef __aarch64__
+#ifndef __i386__
     return (word)call6(SYS_mmap, at, len, prot, flags, file, 0);
 #else
     // mmap2 の 6 番目の引数 (位置) は ebp で渡すので、0 にして呼ぶ。
@@ -147,6 +177,8 @@ static inline word map(word at, word len, word prot, word flags, word file) {
 int start(word *stack);
 #ifdef __aarch64__
 __asm__(".globl _start\n_start:\n mov x29, xzr\n mov x30, xzr\n mov x0, sp\n b begin\n");
+#elif defined(__x86_64__)
+__asm__(".globl _start\n_start:\n xor %ebp, %ebp\n mov %rsp, %rdi\n and $-16, %rsp\n call begin\n hlt\n");
 #else
 __asm__(".globl _start\n_start:\n xor %ebp, %ebp\n mov %esp, %eax\n and $-16, %esp\n sub $12, %esp\n push %eax\n call begin\n hlt\n");
 #endif

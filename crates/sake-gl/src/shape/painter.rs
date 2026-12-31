@@ -2,6 +2,7 @@
 
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
+use crate::state::unit_coords;
 use crate::shape::programmed::parts::{Part, parts};
 use crate::names::PolygonMode;
 use crate::enable::Cap;
@@ -50,11 +51,12 @@ impl<'a> Painter<'a> {
     /// # 契約
     /// - 後: 窓は今の glViewport のもの @test(sake-gl shape::tests::shapes_join_their_vertices)
     #[must_use]
-    pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups, [cloth, over]: [Option<Cloth<'a>>; 2], slopes: &'a mut Slopes) -> Painter<'a> {
+    pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups, cloths: Vec<Cloth<'a>>, slopes: &'a mut Slopes) -> Painter<'a> {
         let (wide, high) = frame.size();
         let visible = frame.bounds().within(groups.viewport.area);
-        let mut pen = Pen::new(frame, groups, cloth);
-        pen.cover(over);
+        let mut cloths = cloths.into_iter();
+        let mut pen = Pen::new(frame, groups, cloths.next());
+        pen.cover(cloths);
         Painter { pen, format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default(), slopes, ties: if groups.exact { Ties::Direct3d { upper: true } } else { Ties::Generic } }
     }
 
@@ -71,7 +73,12 @@ impl<'a> Painter<'a> {
     /// # 契約
     /// - 後: 作ったときに貼るものがあれば真 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     pub(super) fn is_dressed(&self) -> bool {
-        matches!(self.pen.cloth(), Some(cloth) if !cloth.leaves() || self.pen.over().is_some_and(|over| !over.leaves()))
+        matches!(self.pen.cloth(), Some(cloth) if !cloth.leaves() || self.pen.over().any(|over| !over.leaves()))
+    }
+
+    /// 先に貼るテクスチャの単位。貼るものが無ければ 0。
+    pub(super) fn first_unit(&self) -> usize {
+        self.pen.cloth().map(|cloth| cloth.unit).absent(Absent::Unset, 0)
     }
 
     /// 角 `corner` の、画素ごとに変わらない所。
@@ -79,7 +86,7 @@ impl<'a> Painter<'a> {
     /// # 契約
     /// - 後: 角の座標と、角の霧 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     pub(super) fn worn(&self, corner: &Corner) -> Worn {
-        Worn { coords: Coords::still(corner.coords), left: self.has(Cap::Fog).then_some(corner.fog) }
+        Worn { coords: Coords::still(unit_coords(&corner.coords, self.first_unit())), left: self.has(Cap::Fog).then_some(corner.fog) }
     }
 
     /// 平らに塗るか。
@@ -207,7 +214,7 @@ impl<'a> Painter<'a> {
     /// - 後: 角の座標を割る数で割った平面 @test(sake::guests gl2multi::the_default_host_matches_windows)
     pub(super) fn lay_across(&mut self, corners: [&Corner; 3]) {
         let window = &self.window;
-        self.pen.lay(|| Sheeted::across(corners.map(|corner| window.spot(corner.clip)), corners.map(Corner::woven_second)));
+        self.pen.lay(|unit| Sheeted::across(corners.map(|corner| window.spot(corner.clip)), corners.map(|corner| corner.woven(unit))));
         self.pen.weigh(|| Sheeted::across(corners.map(|corner| window.spot(corner.clip)), corners.map(Corner::weights)));
     }
 
@@ -217,7 +224,7 @@ impl<'a> Painter<'a> {
     /// - 後: 端の座標を割る数で割った平面 @test(sake::guests gl2multi::the_default_host_matches_windows)
     pub(super) fn lay_along(&mut self, ends: &[Corner; 2]) {
         let window = &self.window;
-        self.pen.lay(|| Sheeted::along(ends.map(|corner| window.spot(corner.clip)), ends.map(|corner| corner.woven_second())));
+        self.pen.lay(|unit| Sheeted::along(ends.map(|corner| window.spot(corner.clip)), ends.map(|corner| corner.woven(unit))));
         self.pen.weigh(|| Sheeted::along(ends.map(|corner| window.spot(corner.clip)), ends.map(|corner| corner.weights())));
     }
 
@@ -229,7 +236,7 @@ impl<'a> Painter<'a> {
     pub(super) fn point(&mut self, corner: &Corner, lift: f32) {
         let [_, _, z] = Window::divide(corner.clip);
         let worn = self.worn(corner);
-        self.pen.lay(|| Sheeted::still(corner.second));
+        self.pen.lay(|unit| Sheeted::still(unit_coords(&corner.coords, unit)));
         self.pen.weigh(|| {
             let [first, second, inverse] = corner.weights();
             Sheeted::still([first, second, 0.0, inverse])
@@ -238,7 +245,7 @@ impl<'a> Painter<'a> {
         let [red, green, blue, alpha] = corner.color;
         if self.has(Cap::PointSmooth) {
             // 丸い点は、実機では割る数で割らずに拾う。
-            let worn = Worn { coords: Coords::undivided(corner.coords), ..worn };
+            let worn = Worn { coords: Coords::undivided(unit_coords(&corner.coords, self.first_unit())), ..worn };
             let disc = Disc::new(self.window.spot(corner.clip), size);
             let [columns, rows] = disc.reach();
             for y in held(rows.clone(), bounds.bottom..bounds.top) {

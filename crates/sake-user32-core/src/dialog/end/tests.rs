@@ -1,6 +1,7 @@
 //! EndDialog の性質の試験。
 
 use proptest::prelude::*;
+use proptest::prelude::TestCaseError;
 use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_geom::Rect;
 use sake_host::screen::Screen;
@@ -64,6 +65,10 @@ impl Session for One {
     fn holds_focus(&self, _: Hwnd) -> bool {
         false
     }
+
+    fn push_default(&self, _: Hwnd) -> Option<bool> {
+        None
+    }
 }
 
 proptest! {
@@ -108,7 +113,8 @@ proptest! {
         let mut session = One { windows, modal, active: active.then_some(dialog) };
         let first = release_owner(&mut session, dialog);
         prop_assert_eq!(first.is_some(), sheet);
-        if let Some(acts) = first {
+        if let Some(returned) = first {
+            let acts = returned.map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
             prop_assert!(acts.contains(&Act::Undisable(owner)));
             prop_assert_eq!(acts.contains(&Act::Activate(owner)), visible && active);
         }

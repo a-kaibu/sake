@@ -49,8 +49,11 @@ impl<S: Store> Files<S> {
     /// - 後: 読んだ長さ。相手が閉じて何も無ければ 0 @test(sake-files hosted::tests::a_host_answers_a_guest)
     pub fn host_receive(&mut self, socket: &HostSocket, out: &mut [u8]) -> Answer<usize> {
         let taken = self.table.pairs_mut().take(socket.0, out)?;
-        self.table.drained(socket.0, taken);
-        Ok(taken)
+        self.table.drained(socket.0, taken.count);
+        // (ホストの相手は、記述子を受け取らない)
+        self.table.orphan(taken.carried);
+        self.discard_released()?;
+        Ok(taken.count)
     }
 
     /// 相手へ送る。

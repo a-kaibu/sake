@@ -280,7 +280,7 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 
 - `gl_Normal` は頂点ごとの今の法線そのまま (GL_NORMALIZE を掛けない)。
 - `gl_NormalMatrix` は、モデルビューの 4x4 の行列を列ごとに行を下から選び替える単精度の掃き出し法で逆にし、転置した左上の 3x3。下の行が (0, 0, 0, 1) でない行列も同じ。
-- 一覧の順は、法線の行列、投影とモデルビューの積、投影、モデルビュー。属性は、単位 1 と 0 の座標、色、法線、位置。
+- 一覧の順は、法線の行列、投影とモデルビューの積、投影、モデルビュー。属性は、座標 (後の単位から)、色、法線、位置。
 - glRotatef(53, 2, -1, 1) の後に glScalef(1.7, 1.7, 1.7) を掛けた行列は、glGetFloatv の y と z の対角の値が GDI Generic の計算より 1 ulp 小さい。
 
 ## `texture2DProj` (guest/gl2proj)
@@ -350,7 +350,7 @@ sake は、値を書いていない小数か、道によって書かない整数
 - `gl_TextureMatrix` は 8 個の `mat4` の配列。有効な一覧には `gl_TextureMatrix[0]` の名前で、長さは読む一番後ろの番号まで (番号が数で書けないときは 8)。固定の行列より前に並ぶ。
 - 固定の行列は一様変数の場所を使わない。利用者の一様変数の場所は 0 から。
 - `mat2x2`・`mat3x3`・`mat4x4` は 1.20 の `mat2`・`mat3`・`mat4`。1.10 ではコンパイルに失敗する。
-- 互換パックの GL_MAX_TEXTURE_UNITS と GL_MAX_TEXTURE_COORDS は 8、GL_MAX_TEXTURE_IMAGE_UNITS は 32。sake の固定機能の単位は 2 個で、単位 2 から先の行列は変えられないので単位行列を読む。
+- 互換パックの GL_MAX_TEXTURE_UNITS と GL_MAX_TEXTURE_COORDS は 8、GL_MAX_TEXTURE_IMAGE_UNITS は 32。sake も同じ (下の「テクスチャの単位」)。
 
 ## gl_BackColor と両面の色 (guest/gl2backcolor.golden、互換パック)
 
@@ -366,3 +366,10 @@ sake は、値を書いていない小数か、道によって書かない整数
 - `glUniformMatrixCxRfv` は型と形が合うときだけ置ける。`transpose` が真なら値は行の順。
 - 一様変数の場所は、有効な一覧にあるものだけに、宣言の順に振る。
 - 行列の属性はコンパイルできる (sake は読まずに断る)。
+
+## テクスチャの単位 (guest/gl2units.golden、互換パック)
+
+- glActiveTexture は GL_TEXTURE0 から 160 個 (GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS)、glClientActiveTexture は 8 個を受ける。外は GL_INVALID_ENUM。glMultiTexCoord は単位の外の語を黙って捨てる。`sampler2D` の番号は 160 からが GL_INVALID_VALUE。
+- 状態を持つ固定機能の単位は 8 個。束ね、テクスチャの行列、GLSL の標本は単位ごと。8 個の単位すべてが固定機能の色の合わせに順に掛かる。
+- 9 個目から先の単位では、テクスチャの入り切りと glTexEnv は誤り無しで変わらず、glGetTexEnv の合わせ方は何も書かず、色は GL_INVALID_OPERATION。座標の作り方 (glTexGen、その glGet、GL_TEXTURE_GEN_*) と、今の座標・今のラスタの座標・テクスチャの行列とその深さの問い合わせは GL_INVALID_OPERATION。行列の呼び出しと束ねは使える。
+- 上限の問い合わせ: GL_MAX_TEXTURE_UNITS・COORDS は 8、IMAGE_UNITS と VERTEX_TEXTURE_IMAGE_UNITS は 32、COMBINED は 160、VARYING_FLOATS は 124、FRAGMENT_UNIFORM_COMPONENTS は 16380、VERTEX_UNIFORM_COMPONENTS は 16352、DRAW_BUFFERS は 8。

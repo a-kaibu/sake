@@ -50,7 +50,7 @@ impl Context {
         if self.saved.len() >= ATTRIB_DEPTH {
             return Err(GlError::StackOverflow);
         }
-        self.saved.push(Pushed { mask, groups: self.groups, held: self.textures.held, other: self.textures.other_bound().held });
+        self.saved.push(Pushed { mask, groups: self.groups, held: self.textures.all_held() });
         Ok(())
     }
 
@@ -61,20 +61,15 @@ impl Context {
     /// - 後: 積んだときの `mask` の組だけが戻る @test(attributes_come_back_in_order)
     /// - 失敗: 変えうる self, shared — 別の種類のテクスチャになった名前は、名前と値だけが戻る @test(sake-gl texture::tests::popped_attributes_bind_again)
     pub(crate) fn pop_attributes(&mut self, shared: &mut Shared) -> Result<(), GlError> {
-        let Pushed { mask, groups, held, other } = self.saved.pop().ok_or(GlError::StackUnderflow)?;
+        let Pushed { mask, groups, held } = self.saved.pop().ok_or(GlError::StackUnderflow)?;
         if !mask.has(Group::Texture) {
             self.groups.restore(&groups, mask);
             return Ok(());
         }
-        // 積んだときの単位に替えてから戻し、両方の単位の名前を束ね直す。
-        self.activate(groups.other.active);
+        // 積んだときの単位に替えてから戻し、全ての単位の名前を束ね直す。
+        self.activate(groups.units.active);
         self.groups.restore(&groups, mask);
-        let mut bound = self.textures.give_back(shared, &held);
-        self.textures.switch_unit();
-        bound = bound.and(self.textures.give_back(shared, &other));
-        self.textures.switch_unit();
-        bound?;
-        Ok(())
+        self.textures.give_back_all(shared, &held)
     }
 
     /// 描く前に状態を確かめる。
@@ -83,24 +78,14 @@ impl Context {
     /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gltexown::the_default_host_matches_windows)
     pub fn settle(&mut self, shared: &mut Shared) {
         self.settle_transfer();
-        let dressed = self.cloths(shared).map(|cloth| cloth.is_some());
-        let active = self.groups.other.active;
-        for (unit, dressed) in [0, 1].into_iter().zip(dressed) {
-            if !dressed {
-                continue;
-            }
-            let other = unit != active;
-            if other {
-                self.textures.switch_unit();
-            }
-            let mut groups = self.groups;
-            if other {
-                groups.switch_unit();
-            }
-            self.textures.settle(shared, Cloth::target(&groups));
-            if other {
-                self.textures.switch_unit();
-            }
+        let dressed: Vec<usize> = self.cloths(shared).iter().map(|cloth| cloth.unit).collect();
+        let active = self.groups.units.active;
+        for unit in dressed {
+            let Some(own) = self.groups.unit(unit) else { continue };
+            let Ok(unit) = u32::try_from(unit) else { continue };
+            self.textures.switch_unit(unit);
+            self.textures.settle(shared, Cloth::target(own.enables));
         }
+        self.textures.switch_unit(active);
     }
 }

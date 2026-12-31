@@ -68,10 +68,9 @@ pub(super) fn file_name(module: &str) -> Cow<'_, str> {
     if dotted && !module.bytes().any(|byte| byte.is_ascii_uppercase()) {
         return Cow::Borrowed(module);
     }
-    let mut name = module.to_ascii_lowercase();
-    if !dotted {
-        name.push_str(DLL_SUFFIX);
-    }
+    let suffix = if dotted { "" } else { DLL_SUFFIX };
+    let mut name = [module, suffix].concat();
+    name.make_ascii_lowercase();
     name.into()
 }
 

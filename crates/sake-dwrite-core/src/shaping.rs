@@ -37,15 +37,48 @@ pub struct Em {
     pub bold: bool,
 }
 
-impl Em {
-    /// 設計の送り幅 `width` の、大きさ `size` での送り幅。太く模倣した書体は em の 1/50 の単位 (偶数へ丸める) だけ広い。
+/// グリフに輪郭があるか。太く模倣しても、輪郭の無いグリフ (空白) の送り幅は広がらない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outline {
+    /// 輪郭がある。
+    Inked,
+    /// 輪郭が無い。
+    Blank,
+}
+
+/// グリフの輪郭の箱 (em の単位)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Edges {
+    /// 左の端。
+    pub left: i16,
+    /// 下の端。
+    pub bottom: i16,
+    /// 右の端。
+    pub right: i16,
+    /// 上の端。
+    pub top: i16,
+}
+
+impl Outline {
+    /// グリフの輪郭の箱から。
     ///
     /// # 契約
-    /// - 後: (幅 + 太さの足し分) * 大きさ / em の単位 @test(a_simulated_bold_is_wider) @test(sake::guests dwbold::the_default_host_matches_windows)
+    /// - 後: 幅か高さのある箱は `Inked`、他は `Blank` @test(a_box_with_no_area_is_blank)
     #[must_use]
-    pub fn advance(self, width: u16, size: f32) -> f32 {
+    pub const fn of(Edges { left, bottom, right, top }: Edges) -> Outline {
+        if left < right || bottom < top { Outline::Inked } else { Outline::Blank }
+    }
+}
+
+impl Em {
+    /// 設計の送り幅 `width` の、大きさ `size` での送り幅。太く模倣した書体は、輪郭のあるグリフが em の 1/50 の単位 (偶数へ丸める) だけ広い。
+    ///
+    /// # 契約
+    /// - 後: (幅 + 太さの足し分) * 大きさ / em の単位 @test(a_simulated_bold_is_wider) @test(sake::guests dwbold::the_default_host_matches_windows) @test(sake::guests dwblank::the_default_host_matches_windows)
+    #[must_use]
+    pub fn advance(self, width: u16, size: f32, outline: Outline) -> f32 {
         let unit = f32::from(self.unit);
-        let bolder = if self.bold { (unit / 50.0).round_ties_even() } else { 0.0 };
+        let bolder = if self.bold && outline == Outline::Inked { (unit / 50.0).round_ties_even() } else { 0.0 };
         (f32::from(width) + bolder) * size / unit
     }
 }

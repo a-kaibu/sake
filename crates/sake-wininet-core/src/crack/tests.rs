@@ -11,7 +11,7 @@ use sake_winapi::word::Word;
 use super::{Mode, Parsed, crack, file_name, in_place, lenient, strict};
 
 /// URL らしい並び: 区切りの字と `%` を多く含む。
-fn url() -> impl Strategy<Value = Vec<u8>> {
+pub(crate) fn url() -> impl Strategy<Value = Vec<u8>> {
     let word = prop_oneof![
         Just("http"), Just("file"), Just("mailto"), Just("news"), Just("x"), Just("ftp"),
         Just(":"), Just("//"), Just("/"), Just("\\"), Just("@"), Just("?"), Just("#"), Just("["), Just("]"), Just("%"),

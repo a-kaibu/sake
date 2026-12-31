@@ -140,7 +140,7 @@ static void resolution(word number, u32 clock) {
 }
 
 static void clocks(void) {
-#ifdef __aarch64__
+#ifndef __i386__
     const word wide = SYS_clock_gettime;
     const word wide_resolution = SYS_clock_getres;
 #else
@@ -166,7 +166,7 @@ static void clocks(void) {
     clock_at(SYS_clock_gettime, 0, &now);
     word told = (word)(now / 1000000000);
 #ifndef __aarch64__
-    static u32 seconds;
+    static word seconds;
     word before = (word)call3(SYS_time, 0, 0, 0);
     told = (word)call3(SYS_time, (word)&seconds, 0, 0);
     hex("time", told == seconds && before <= told && before > 1600000000);
@@ -201,10 +201,10 @@ static void files(void) {
     }
 }
 
-#ifdef __aarch64__
-enum { SET_USER = SYS_setuid32, SET_GROUP = SYS_setgid32 };
-#else
+#ifdef __i386__
 enum { SET_USER = SYS_setuid, SET_GROUP = SYS_setgid };
+#else
+enum { SET_USER = SYS_setuid32, SET_GROUP = SYS_setgid32 };
 #endif
 
 // 特権があれば替わり、無ければ断られる。
@@ -228,7 +228,7 @@ static void identities(void) {
 static void triples(void) {
     static u32 ids[3];
     // i386 には 16 ビットの番号 (165・171) もあり、下の半分だけを書く。
-#ifdef __aarch64__
+#ifndef __i386__
     const word calls[] = {SYS_getresuid32, SYS_getresgid32};
 #else
     const word calls[] = {SYS_getresuid32, SYS_getresgid32, 165, 171};

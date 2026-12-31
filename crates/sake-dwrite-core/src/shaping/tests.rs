@@ -1,6 +1,6 @@
 use crate::grains::Grain;
 use crate::wrap::Role;
-use super::{Em, ahead, drawn_units, follow, gathered, grains_within, rise, spread, text_points, units_in};
+use super::{Edges, Em, Outline, ahead, drawn_units, follow, gathered, grains_within, rise, spread, text_points, units_in};
 use crate::grains::grains;
 use crate::ink::is_bare;
 use proptest::prelude::*;
@@ -28,9 +28,18 @@ proptest! {
     fn a_simulated_bold_is_wider(width in 0..4000_u16, fifties in 1..80_u16) {
         let unit = fifties.strict_mul(50);
         let size = f32::from(unit);
-        let (plain, bold) = (Em { unit, bold: false }.advance(width, size), Em { unit, bold: true }.advance(width, size));
+        let (plain, bold) = (Em { unit, bold: false }.advance(width, size, Outline::Inked), Em { unit, bold: true }.advance(width, size, Outline::Inked));
         prop_assert_eq!(plain, f32::from(width));
         prop_assert_eq!(bold - plain, f32::from(fifties));
+        prop_assert_eq!(Em { unit, bold: true }.advance(width, size, Outline::Blank), plain);
+    }
+
+    /// 面積の無い箱は輪郭の無いグリフ。
+    #[test]
+    fn a_box_with_no_area_is_blank(x in -100_i16..100, y in -100_i16..100, wide in 1_i16..100) {
+        prop_assert_eq!(Outline::of(Edges { left: x, bottom: y, right: x, top: y }), Outline::Blank);
+        prop_assert_eq!(Outline::of(Edges { left: x, bottom: y, right: x.strict_add(wide), top: y }), Outline::Inked);
+        prop_assert_eq!(Outline::of(Edges { left: x, bottom: y, right: x, top: y.strict_add(wide) }), Outline::Inked);
     }
 
     /// 前のグリフに入る文字は、その位置の文字を持つグリフにだけ足る。

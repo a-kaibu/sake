@@ -9,7 +9,7 @@ use sake_shader::validate::{Program, Stage, Step, Version, operands, version};
 /// 終わりの語。
 const END: u32 = 0xFFFF;
 /// 一つのシェーダーの語の数の限り。規則の許す命令とコメントの長さの限りより多い。
-const MOST: usize = 0x1_0000;
+const MOST: usize = 0x4_0000;
 
 /// 作ったシェーダー。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]

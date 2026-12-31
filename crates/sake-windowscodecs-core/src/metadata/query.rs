@@ -6,7 +6,7 @@
 use std::rc::Rc;
 
 use sake_core::end::Broken;
-use sake_image::{Found, Miss, Place, Value};
+use sake_image::{Found, Kind, Miss, Place, Value};
 use sake_save::Save;
 use super::fetching::{self, Delivered, Demand, Fetching, Progress};
 use sake_winapi::{args::ComObject, guest::{Guest, Va}, word::Word};
@@ -186,7 +186,7 @@ fn found(state: State<'_>, query: Query) -> Stepped {
         Outcome::Value(value) if query.out.get() != 0 => varied(state, query.out, value),
         Outcome::Value(_) => Ok(Step::Done(Answer::new(0))),
         Outcome::Block(place) => {
-            let xmp = query.out.get() != 0 && matches!(place, Place::Xmp(_));
+            let xmp = query.out.get() != 0 && (matches!(place, Place::Xmp(_) | Place::Nested(..)) || query.reader.source.meta.block(place).is_some_and(|block| block.kind == Kind::Xmp));
             Ok(Step::Ask(Wanted::LoadReader { xmp }, Next::Loaded(query)))
         }
         Outcome::Missing { photo: true, code } => Ok(Step::Ask(Wanted::Photo, Next::Photo(code))),

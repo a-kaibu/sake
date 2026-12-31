@@ -2,11 +2,12 @@
 
 mod address;
 mod control;
-pub use self::control::{ancillary, control_length, Ancillary, Sender};
+pub use self::control::{ancillary, control_length, descriptors_fitting, rights, Ancillary, Sender, MOST_CARRIED};
 pub use self::address::{internet_binding, internet_peer, internet_destination, unspecified, internet_address};
 mod names;
 pub use self::names::{Name, Peer, peer, Accepting, accepting, Message, message, Receiving, receiving, binding, name};
 use crate::errno::Errno;
+use sake_num::{Absent, OrAbsent as _};
 
 /// AF_UNIX。
 pub const LOCAL: u32 = 1;
@@ -178,6 +179,8 @@ pub enum Setting {
     KeepAlive,
     /// `IP_RECVERR`: 届かなかった知らせを、相手を決めていなくても受ける。
     Reports,
+    /// `SO_PEERCRED`。
+    Peer,
 }
 
 /// 設定の番号の意味。扱わない番号は `None`。
@@ -189,6 +192,7 @@ pub const fn setting(level: Level, name: u32) -> Option<Setting> {
     match (level, name) {
         (Level::Socket, 2) => Some(Setting::Reuse),
         (Level::Socket, 9) => Some(Setting::KeepAlive),
+        (Level::Socket, 17) => Some(Setting::Peer),
         (Level::Socket, 3) => Some(Setting::Kind),
         (Level::Socket, 4) => Some(Setting::Error),
         (Level::Socket, 30) => Some(Setting::Listening),
@@ -197,6 +201,28 @@ pub const fn setting(level: Level, name: u32) -> Option<Setting> {
         (Level::Internet, 11) => Some(Setting::Reports),
         _ => None,
     }
+}
+
+/// 相手の資格 `struct ucred` のバイト列。`process`・`user`・`group` の順で、相手が無ければ番号 0 と、無い利用者とグループ (-1)。
+///
+/// # 契約
+/// - 後: 12 バイト @test(a_peer_without_credentials_is_nobody)
+pub fn peer_record(peer: Option<(u32, u32, u32)>) -> [u8; 12] {
+    let (process, user, group) = peer.absent(Absent::NotFound, (0, u32::MAX, u32::MAX));
+    let mut record = [0; 12];
+    for (slot, byte) in record.iter_mut().zip([process, user, group].into_iter().flat_map(u32::to_le_bytes)) {
+        *slot = byte;
+    }
+    record
+}
+
+/// `SO_PEERCRED` が書く長さ。呼び手の置き場の長さ `room` と 12 の短い方。
+///
+/// # 契約
+/// - 拒む: 長さが負なら EINVAL
+/// - 後: 12 以下 @test(the_peer_record_is_cut_to_the_room)
+pub fn peer_length(room: i32) -> Result<usize, Errno> {
+    usize::try_from(room).map(|room| room.min(12)).map_err(|_| Errno::Invalid)
 }
 
 /// `getsockopt` が書く長さ。呼び手の置き場の長さ `room` と値の 4 バイトの短い方。IPv4 の階層は、4 バイトに

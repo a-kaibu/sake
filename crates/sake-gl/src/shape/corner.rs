@@ -3,6 +3,7 @@
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::enable::{Cap, Enables};
+use crate::state::{UNITS, unit_coords};
 
 /// 切り取る面の数 (GL_MAX_CLIP_PLANES)。
 const PLANES: usize = 6;
@@ -21,35 +22,23 @@ pub struct Corner {
     pub eye: f32,
     /// 霧に残る色の割合 (霧が無ければ 1)。
     pub fog: f32,
-    /// 行列を掛けたテクスチャの座標。
-    pub coords: [f32; 4],
+    /// 単位ごとの、行列を掛けたテクスチャの座標。
+    pub coords: [[f32; 4]; UNITS],
     /// 入っている切り取る面の、内側への長さ (切れている面は 0)。
     pub inner: [f32; PLANES],
     /// ここから次の頂点への辺が、多角形の縁か。
     pub edge: bool,
-    /// 単位 1 の、行列を掛けたテクスチャの座標。
-    pub second: [f32; 4],
 }
 
 impl Corner {
-    /// 切り取りの座標の割る数で割った、テクスチャの横・縦・割る数。
+
+    /// 切り取りの座標の割る数で割った、単位 `unit` のテクスチャの横・縦・割る数。
     ///
     /// # 契約
     /// - 後: 逆数を掛けた値 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     #[must_use]
-    pub(crate) const fn woven(&self) -> [f32; 3] {
-        let ([s, t, _, q], [_, _, _, w]) = (self.coords, self.clip);
-        let inverse = 1.0 / w;
-        [s * inverse, t * inverse, q * inverse]
-    }
-
-    /// 切り取りの座標の割る数で割った、単位 1 のテクスチャの横・縦・割る数。
-    ///
-    /// # 契約
-    /// - 後: 逆数を掛けた値 @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    #[must_use]
-    pub(crate) const fn woven_second(&self) -> [f32; 3] {
-        let ([s, t, _, q], [_, _, _, w]) = (self.second, self.clip);
+    pub(crate) fn woven(&self, unit: usize) -> [f32; 3] {
+        let ([s, t, _, q], [_, _, _, w]) = (unit_coords(&self.coords, unit), self.clip);
         let inverse = 1.0 / w;
         [s * inverse, t * inverse, q * inverse]
     }
@@ -80,7 +69,7 @@ impl Corner {
     #[must_use]
     fn toward(&self, outside: &Corner, t: f32) -> Corner {
         let mix = |inside: f32, outside: f32| inside + t * (outside - inside);
-        Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), fog: mix(self.fog, outside.fog), coords: zip(self.coords, outside.coords, mix), second: zip(self.second, outside.second, mix), inner: zip6(self.inner, outside.inner, mix), edge: self.edge }
+        Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), fog: mix(self.fog, outside.fog), coords: core::array::from_fn(|unit| zip(unit_coords(&self.coords, unit), unit_coords(&outside.coords, unit), mix)), inner: zip6(self.inner, outside.inner, mix), edge: self.edge }
     }
 }
 

@@ -120,19 +120,15 @@ pub fn delete(contexts: &mut Contexts, groups: &mut Groups, handle: ContextHandl
 /// 写し先の欄に、写し元の状態の組 `mask` と単位ごとのテクスチャの値 `held` を置く。
 ///
 /// 文脈を丸ごと借りずに欄ごとに受けるのは、Flux が `Box` の中身の借り直しを検査できないため。
-fn place(groups: &mut State, textures: &mut Textures, matrices: &mut Matrices, copied: &State, mask: Mask, held: [Pair<Texture>; 2]) {
+fn place(groups: &mut State, textures: &mut Textures, matrices: &mut Matrices, copied: &State, mask: Mask, held: &[Pair<Texture>]) {
     let texture = mask.has(Group::Texture);
     if texture {
-        Context::trade_to(groups, textures, matrices, copied.other.active);
+        Context::trade_to(groups, textures, matrices, copied.units.active);
     }
     groups.restore(copied, mask);
     if texture {
         // 名前と値だけが写る。写し先の今のテクスチャは替わらない。
-        let [first, second] = held;
-        textures.held = first;
-        textures.switch_unit();
-        textures.held = second;
-        textures.switch_unit();
+        textures.place_held(held);
     }
 }
 
@@ -142,7 +138,7 @@ fn place(groups: &mut State, textures: &mut Textures, matrices: &mut Matrices, c
 /// - 拒む: 一度も今のものにしていない `from` は [`NeverCurrent`]
 /// - 後: 写し先の状態の組は写し元と同じ。テクスチャは名前と値だけが写る @test(copies_are_placed_when_first_made_current)
 pub fn copy(contexts: &mut Contexts, from: ContextHandle, to: ContextHandle, mask: Mask) -> Result<(), NeverCurrent> {
-    let (copied, first, second) = contexts.get(&from).and_then(|source| source.state.as_ref()).map(|state| (state.groups, state.textures.held, state.textures.other_bound().held)).ok_or(NeverCurrent)?;
+    let (copied, held) = contexts.get(&from).and_then(|source| source.state.as_ref()).map(|state| (state.groups, state.textures.all_held())).ok_or(NeverCurrent)?;
     if let Some(target) = contexts.get_mut(&to) {
         let format = target.format.format();
         target.unplaced |= target.state.is_none();
@@ -151,7 +147,7 @@ pub fn copy(contexts: &mut Contexts, from: ContextHandle, to: ContextHandle, mas
         }
         // 上で必ず置いている。`if let` で書くと Flux が合流点を検査できない。
         for state in target.state.as_mut_slice() {
-            place(&mut state.groups, &mut state.textures, &mut state.matrices, &copied, mask, [first, second]);
+            place(&mut state.groups, &mut state.textures, &mut state.matrices, &copied, mask, &held);
         }
     }
     Ok(())

@@ -83,7 +83,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             MessageCall::Control => {
                 let way = match self.abi {
                     Abi::I386 => Way::Direct,
-                    Abi::Arm64 => Way::Wide,
+                    Abi::Arm64 | Abi::X64 => Way::Wide,
                 };
                 self.message_control(ControlRequest { queue: low32(first), command: low32(second), at: third, way })
             }

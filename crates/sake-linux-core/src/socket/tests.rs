@@ -121,3 +121,22 @@ fn the_descriptor_flag_comes_back() {
     assert_eq!(receiving(0x4000_0040), Receiving { flags: 0x40, returned: 0x4000_0000 });
     assert_eq!(receiving(2), Receiving { flags: 2, returned: 0 });
 }
+
+proptest! {
+    #[test]
+    fn a_peer_without_credentials_is_nobody(peer in proptest::option::of(any::<(u32, u32, u32)>())) {
+        let record = peer_record(peer);
+        let (process, user, group) = peer.unwrap_or((0, u32::MAX, u32::MAX));
+        prop_assert_eq!(&record[..4], process.to_le_bytes());
+        prop_assert_eq!(&record[4..8], user.to_le_bytes());
+        prop_assert_eq!(&record[8..], group.to_le_bytes());
+    }
+
+    #[test]
+    fn the_peer_record_is_cut_to_the_room(room in any::<i32>()) {
+        match peer_length(room) {
+            Ok(length) => prop_assert!(room >= 0 && length <= 12 && (length == 12 || Ok(length) == usize::try_from(room))),
+            Err(error) => prop_assert!(room < 0 && error == Errno::Invalid),
+        }
+    }
+}
