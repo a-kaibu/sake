@@ -10596,6 +10596,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dmove"
+about = "Direct2D の拡大縮小、切り出し、ずらしのエフェクトを DrawImage するゲスト (`guest/d2dmove.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
