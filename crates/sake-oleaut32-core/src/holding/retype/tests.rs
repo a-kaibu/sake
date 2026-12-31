@@ -2,6 +2,7 @@ use proptest::prelude::*;
 use sake_variant::locale::Locale;
 use sake_winapi::args::{Flags, ValueType};
 use sake_winapi::guest::Va;
+use sake_winapi::portable::VariantAt;
 use sake_winapi::step::Operation;
 use sake_winapi::word::Word;
 
@@ -27,8 +28,8 @@ proptest! {
         let words = [LONG, 0, number.cast_unsigned(), 0];
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         machine.guest().write(AT, &bytes).unwrap();
-        VariantChangeType::start(calling(&mut machine), (AT, AT, Flags(0), ValueType(TEXT))).unwrap();
-        VariantChangeType::start(calling(&mut machine), (AT, AT, Flags(0), ValueType(LONG))).unwrap();
+        VariantChangeType::start(calling(&mut machine), (VariantAt::narrow(AT), VariantAt::narrow(AT), Flags(0), ValueType(TEXT))).unwrap();
+        VariantChangeType::start(calling(&mut machine), (VariantAt::narrow(AT), VariantAt::narrow(AT), Flags(0), ValueType(LONG))).unwrap();
         prop_assert_eq!(machine.read(AT.wrapping_add(8), 4), number.to_le_bytes().to_vec());
         prop_assert!(machine.blocks.is_empty());
     }

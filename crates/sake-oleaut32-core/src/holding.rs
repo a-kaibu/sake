@@ -10,6 +10,7 @@
 use sake_winapi::guest::Va;
 use sake_winapi::portable::VariantAt;
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::Word;
 
 use crate::address::Shifted;
 use crate::bstr::shared;
@@ -113,6 +114,13 @@ fn store(state: &mut Calling<'_>, to: u32, kind: u16, bytes: &[u8]) -> Result<()
     Ok(())
 }
 
+/// 中身の無いレコード (中身と IRecordInfo の番地が 0) を番地 `to` の空の VARIANT へ書く。
+fn record(state: &mut Calling<'_>, to: u32, kind: u16) -> Result<(), Fail> {
+    let mut bytes = state.word.address(0);
+    bytes.extend(state.word.address(0));
+    store(state, to, kind, &bytes)
+}
+
 /// 番地 `to` の空の VARIANT へ、番地 `from` の VARIANT を写す手順を積む。
 pub(crate) fn place(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: u32) -> Result<(), Fail> {
     let value = stored(state, from)?;
@@ -122,7 +130,7 @@ pub(crate) fn place(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: u
         return Err(unmeasured(Oleaut32Case::RecordVariant));
     }
     if value.kind == RECORD_REFERENCE {
-        return if low == 0 { store(state, to, value.kind, &[0; 8]) } else { Err(Fail::Code(E_INVALIDARG)) };
+        return if low == 0 { record(state, to, value.kind) } else { Err(Fail::Code(E_INVALIDARG)) };
     }
     match held {
         Held::Plain | Held::Object => {
@@ -134,13 +142,14 @@ pub(crate) fn place(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: u
         }
         Held::Text => {
             let copy = duplicate(state, low)?;
-            store(state, to, value.kind, &copy.to_le_bytes())?;
+            let bytes = state.word.address(copy);
+            store(state, to, value.kind, &bytes)?;
         }
         Held::Array => {
             work.next(&[Op::Kind { at: to, kind: value.kind }]);
             copy::duplicate(state, work, low, after(to, DATA))?;
         }
-        Held::Record => store(state, to, value.kind, &[0; 8])?,
+        Held::Record => record(state, to, value.kind)?,
     }
     Ok(())
 }
@@ -170,12 +179,14 @@ pub(crate) fn follow(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: 
         Target::Text => {
             let string = word_at(&mut state.memory(), from.at)?;
             let copy = duplicate(state, string)?;
-            store(state, to, kind, &copy.to_le_bytes())
+            let bytes = state.word.address(copy);
+            store(state, to, kind, &bytes)
         }
         Target::Object => {
             let object = word_at(&mut state.memory(), from.at)?;
             work.next(&[Op::Keep(object)]);
-            store(state, to, kind, &object.to_le_bytes())
+            let bytes = state.word.address(object);
+            store(state, to, kind, &bytes)
         }
         Target::Array => {
             let array = word_at(&mut state.memory(), from.at)?;
@@ -192,7 +203,7 @@ pub(crate) fn follow(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: 
             }]);
             Ok(())
         }
-        Target::Record if from.info == 0 => store(state, to, kind, &[0; 8]),
+        Target::Record if from.info == 0 => record(state, to, kind),
         Target::Record => Err(unmeasured(Oleaut32Case::RecordVariant)),
     }
 }
@@ -200,14 +211,17 @@ pub(crate) fn follow(state: &mut Calling<'_>, work: &mut Errand, to: u32, from: 
 /// `VariantInit(VARIANT)`。
 ///
 /// # 契約
-/// - 後: 16 バイト全てを 0 にして S_OK @test(an_initialized_variant_is_zero)
+/// - 後: 全体 (32 ビットは 16 バイト、64 ビットは 24 バイト) を 0 にして S_OK @test(an_initialized_variant_is_zero)
 ///
 /// # Errors
 ///
 /// 触れられない番地。
-pub fn variant_init(state: Calling<'_>, (value,): (Va,)) -> Result<Answer, Halt> {
+pub fn variant_init(state: Calling<'_>, (value,): (VariantAt,)) -> Result<Answer, Halt> {
     let mut state = state;
-    state.memory().write(value, &[0; 16])?;
+    match value.width() {
+        Word::Narrow => state.memory().write(value.at(), &[0; 16])?,
+        Word::Wide => state.memory().write(value.at(), &[0; 24])?,
+    }
     Ok(Answer::new(0))
 }
 
@@ -220,7 +234,8 @@ fn assigned(state: &mut Calling<'_>, work: &mut Errand, (to, from): (VariantAt, 
 }
 
 /// 参照でなければ [`assign`]、参照なら行き先を空にしてから [`follow`]。
-fn followed(state: &mut Calling<'_>, work: &mut Errand, (to, from): (Va, Va)) -> Result<(), Fail> {
+fn followed(state: &mut Calling<'_>, work: &mut Errand, (to, from): (VariantAt, VariantAt)) -> Result<(), Fail> {
+    let (to, from) = (to.at(), from.at());
     let value = stored(state, from.get())?;
     if value.kind & BYREF == 0 {
         return assign(state, work, to.get(), from.get());
@@ -239,5 +254,5 @@ errand!(
 );
 errand!(
     /// `VariantCopyInd(行き先, 元)`。
-    VariantCopyInd((Va, Va)) => followed
+    VariantCopyInd((VariantAt, VariantAt)) => followed
 );

@@ -126,7 +126,7 @@ fn step(state: &mut Calling<'_>, work: &mut Errand, op: Op) -> Result<Option<Inv
         Op::Drop(words) => holding::release(state, work, words)?,
         Op::Ask { object, kind, to } => {
             work.asked = Some((kind, to));
-            let rest = vec![Argument::Block(crate::change::interface(kind).to_vec()), Argument::Block(vec![0; 4])];
+            let rest = vec![Argument::Block(crate::change::interface(kind).to_vec()), Argument::Block(state.word.address(0))];
             return Ok(Some(ask(state, object, Slot::QUERY_INTERFACE, rest)?));
         }
         Op::Elements(elements) => elements::step(state, work, elements)?,
