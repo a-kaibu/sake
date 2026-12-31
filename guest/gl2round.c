@@ -183,6 +183,52 @@ static void mipmapped(void) {
     }
 }
 
+/* 画素の中心を辺が通る四角を、二つの三角形に分けて塗る。どちらの三角形が画素を持つかを色で読む。 */
+static void split(int rising) {
+    static const float low = -0.484375f, high = -0.234375f; /* 16.5 と 24.5 の画素の位置 */
+    static const int at[] = {15, 16, 17, 20, 23, 24, 25};
+    int i;
+    int j;
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBegin(4);
+    glColor3f(1.0f, 0.0f, 0.0f);
+    glVertex2f(low, low);
+    glVertex2f(high, low);
+    glVertex2f(rising ? high : low, high);
+    glColor3f(0.0f, 1.0f, 0.0f);
+    glVertex2f(high, rising ? low : high);
+    glVertex2f(high, high);
+    glVertex2f(low, high);
+    glEnd();
+    for (i = 0; i < 7; i++) {
+        for (j = 0; j < 7; j++) {
+            pixel("edge", at[i], at[j]);
+        }
+    }
+}
+
+IMPORT void *WINAPI wglGetProcAddress(const char *name);
+
+/* 画面の上下を返さないフレームバッファーでも同じ辺を読む。 */
+static void edges(void) {
+    void(WINAPI * generate)(int count, DWORD *names) = (void(WINAPI *)(int, DWORD *))wglGetProcAddress("glGenFramebuffers");
+    void(WINAPI * bind)(DWORD target, DWORD name) = (void(WINAPI *)(DWORD, DWORD))wglGetProcAddress("glBindFramebuffer");
+    void(WINAPI * attach)(DWORD target, DWORD point, DWORD kind, DWORD name, int level) =
+        (void(WINAPI *)(DWORD, DWORD, DWORD, DWORD, int))wglGetProcAddress("glFramebufferTexture2D");
+    DWORD frame = 0, texture = 0;
+    split(1);
+    split(0);
+    generate(1, &frame);
+    bind(0x8D40, frame);
+    glGenTextures(1, &texture);
+    glBindTexture(0x0DE1, texture);
+    glTexImage2D(0x0DE1, 0, 0x1908, 64, 64, 0, 0x1908, 0x1401, NULL);
+    attach(0x8D40, 0x8CE0, 0x0DE1, texture, 0);
+    split(1);
+    split(0);
+    bind(0x8D40, 0);
+}
+
 static void cleared(void) {
     static const float values[] = {0.1f, 0.3f, 0.5f, 0.7f, 0.9f, 0.002f};
     int i;
@@ -219,6 +265,7 @@ void entry(void) {
     mipmapped();
     glDisable(0x0DE1);
     cleared();
+    edges();
     line("error", glGetError());
     wglMakeCurrent(NULL, NULL);
     put("gl2round: exit\r\n");
