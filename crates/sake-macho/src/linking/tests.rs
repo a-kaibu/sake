@@ -5,7 +5,7 @@ mod file;
 pub(crate) use file::{Chained, command, put, segment};
 use proptest::prelude::*;
 
-use super::{Fixup, Import, Library, Linking, Source, Unlinkable, Value, linking};
+use super::{Fixup, Import, Library, Linking, Section, Source, Template, Unlinkable, Value, linking, template};
 
 const BASE: u64 = 0x1_0000_0000;
 const PAGE: usize = 0x1000;
@@ -137,7 +137,7 @@ fn expected(plan: &Plan) -> Linking<'_> {
             fixups.push(Fixup { at, value });
         }
     }
-    Linking { libraries, imports, fixups }
+    Linking { libraries, imports, fixups, thread_local: None }
 }
 
 fn plan() -> impl Strategy<Value = Plan> {
@@ -256,7 +256,7 @@ fn a_chain_stays_in_its_page() {
 /// 動的リンカが何かをするセクションは、その種類で断る。何もしない種類 (文字列の定数や遅い束縛の番地) は読む。
 #[test]
 fn a_section_that_needs_work_is_refused() {
-    for (kind, refused) in [(0x2, false), (0x7, false), (0x9, true), (0xA, true), (0x13, true), (0x15, true), (0x16, true)] {
+    for (kind, refused) in [(0x2, false), (0x7, false), (0x9, true), (0xA, true), (0x11, false), (0x12, false), (0x13, false), (0x15, true), (0x16, true)] {
         let commands = sectioned(BASE, 0, u64::try_from(PAGE).unwrap(), kind);
         let mut file = vec![0; PAGE];
         for (at, value) in [0xFEED_FACF, 0x0100_0007, 3, 2, 1, short(commands.len()), 4].into_iter().enumerate() {
@@ -264,5 +264,20 @@ fn a_section_that_needs_work_is_refused() {
         }
         put(&mut file, 32, &commands);
         assert_eq!(linking(&file).err(), refused.then_some(Unlinkable::Section(kind)), "{kind}");
+    }
+}
+
+proptest! {
+    /// スレッドごとの変数の始まりの値は、種類 0x11 と 0x12 のセクションの全てを覆い、他のセクションは含めない。
+    #[test]
+    fn the_template_covers_the_thread_sections(sections in prop::collection::vec((prop_oneof![Just(0x11_u8), Just(0x12), Just(0x13), Just(0)], 0_u64..1 << 20, 0_u64..1 << 12, 0_u32..8), 0..6)) {
+        let built: Vec<Section> = sections.iter().map(|&(kind, address, size, align)| Section { name: [0; 16], address, size, kind, align }).collect();
+        let held: Vec<_> = sections.iter().filter(|(kind, ..)| *kind == 0x11 || *kind == 0x12).collect();
+        let expected = (!held.is_empty()).then(|| {
+            let start = held.iter().map(|(_, address, ..)| *address).min().unwrap();
+            let end = held.iter().map(|(_, address, size, _)| address.saturating_add(*size)).max().unwrap();
+            Template { start, len: end.saturating_sub(start), align: 1 << held.iter().map(|(.., align)| *align).max().unwrap() }
+        });
+        prop_assert_eq!(template(&built), Ok(expected));
     }
 }

@@ -2,7 +2,7 @@
 
 use sake_winapi::args::{CodePageNumber, DataLength, Flags};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Short, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::decode::{Decoding, Written, decode_into};
@@ -89,7 +89,8 @@ pub fn multi_byte_to_wide_char(
         Written::Short(units) => (units, Some(WinError::INSUFFICIENT_BUFFER)),
     };
     if capacity.is_some() {
-        write_text(&mut state.guest(), (text, bytes.len()), wide, &sake_mem::guest::le_bytes(&units))?;
+        let bytes_written: Short<u8> = units.iter().flat_map(|unit| unit.to_le_bytes()).collect();
+        write_text(&mut state.guest(), (text, bytes.len()), wide, &bytes_written)?;
     }
     match error {
         Some(error) => Ok(failed(error)),

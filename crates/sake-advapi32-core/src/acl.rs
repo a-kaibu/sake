@@ -2,7 +2,9 @@
 //!
 //! 一覧は頭の 8 バイト (版・空き・大きさ・項目の数・空き) と、大きさを持つ項目の並び。ゲストのメモリの読み書きは `sake-advapi32` が行う。
 
+pub mod calls;
 mod edit;
+pub mod memory;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

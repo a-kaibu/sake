@@ -4,6 +4,7 @@ use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_geom::Span;
 use sake_guestmem::region::Region;
+use sake_mac_core::locals::{Variables, asked};
 use sake_mac_core::thread::{Destructor, Specific};
 use sake_mac_core::threads::{GUARD, Id, Joined, Refused, STACK};
 use sake_process::input::Input;
@@ -27,6 +28,8 @@ pub struct Local {
     pub(super) id: Id,
     /// 鍵の値と後始末の進み。
     pub(super) specific: Specific,
+    /// スレッドごとの変数。
+    pub(super) variables: Variables,
     /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
     pub(super) sorts: Vec<sorting::Sorting>,
 }
@@ -71,6 +74,35 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
     }
 
+    /// `descriptor` (`{thunk, key, offset}`) の変数の、今のスレッドでの番地。最初に使うときに、始まりの値の写しを作る。
+    /// 変数の無いと言うファイルの記述子は、呼ぶと `abort` する。
+    pub(super) fn thread_variable(&mut self, descriptor: u64) -> Result<Done, Stop> {
+        let offset = self.word(descriptor.wrapping_add(16))?;
+        if let Some(at) = self.libc.local.variables.address(offset) {
+            return Ok(Done::Value(at));
+        }
+        let Some(template) = self.libc.template else { return Ok(Done::Abort) };
+        let length = usize::try_from(template.len).map_err(|_| Stop::Unmeasured(Case::Heap))?;
+        let raw = self.allocate(asked(&template))?;
+        if raw == 0 {
+            return Err(Stop::Unmeasured(Case::Heap));
+        }
+        let at = self.libc.local.variables.place(raw, &template).ok_or(Stop::Unmeasured(Case::Heap))?;
+        let initial = self.take(template.start, length)?;
+        if initial.len() < length || self.memory.copy_out(self.files, at, &initial)? < initial.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(Done::Value(at.wrapping_add(offset)))
+    }
+
+    /// 今のスレッドが終わるときに次に呼ぶ `_tlv_atexit` の関数。無ければ 0。
+    pub(super) fn next_variable_function(&mut self) -> Done {
+        match self.libc.local.variables.next_function() {
+            Some(Destructor { at, value }) => Done::Destroy { at, value },
+            None => Done::Value(0),
+        }
+    }
+
     /// `NSLog` の行に書く今のスレッドの番号。最初のスレッドはプロセスの番号と同じ。他は、スタックの上端の頁の番号。
     pub(in crate::calls) fn thread_number(&self, process: u32) -> u64 {
         let id = self.libc.local.id.0;
@@ -79,6 +111,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 今のスレッドが `value` を返して終わる。
     pub(super) fn thread_over(&mut self, value: u64) -> Done {
+        if let Some(raw) = self.libc.local.variables.release() {
+            self.libc.heap.release(raw);
+        }
         self.libc.threads.finish(self.libc.local.id, value);
         Done::Over
     }

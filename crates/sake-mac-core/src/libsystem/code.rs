@@ -65,12 +65,19 @@ pub(super) fn wrapper(code: &mut Vec<u8>, number: u16) {
 pub(super) fn exit(code: &mut Vec<u8>) {
     // push rbx ; mov ebx, edi
     code.extend_from_slice(&[0x53, 0x89, 0xFB]);
-    // 繰り返し: 次の関数を受け取る ; test rax, rax ; jz 抜ける ; call rax ; jmp 繰り返し
-    host(code, Function::NextHandler);
-    code.extend_from_slice(&[0x48, 0x85, 0xC0, 0x74, 0x04, 0xFF, 0xD0, 0xEB, 0xF0]);
+    until_none(code, Function::NextTlvHandler);
+    until_none(code, Function::NextHandler);
     host(code, Function::Flush);
     // mov edi, ebx
     code.extend_from_slice(&[0x89, 0xDF]);
+}
+
+/// ホストの `next` が 0 を返すまで、返した関数を呼び続ける (関数の引数は `next` が置く)。
+#[flux_rs::spec(fn(&mut Vec<u8>, Function))]
+pub(super) fn until_none(code: &mut Vec<u8>, next: Function) {
+    // 繰り返し: 次の関数を受け取る ; test rax, rax ; jz 抜ける ; call rax ; jmp 繰り返し
+    host(code, next);
+    code.extend_from_slice(&[0x48, 0x85, 0xC0, 0x74, 0x04, 0xFF, 0xD0, 0xEB, 0xF0]);
 }
 
 /// `qsort`: 並べる順と入れ替えは実行の側が持ち、比較関数はここから呼ぶ (RBX は積むだけで、呼び出しの時の RSP を 16 の

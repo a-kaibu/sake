@@ -11,7 +11,9 @@ use sake::win::portable::{MessageWparam, ProcedureLparam};
 use sake::win::word::Word;
 use sake::win::{Reply, access_violation, state};
 use sake_user32_core::message::narrow;
-use sake_user32_core::message::passing::{Pointee, Raw, Shape, pointee, read_by_user32, shape};
+use sake_user32_core::message::passing::{Pointee, Raw, Receiver, Shape, pointee, read_by_user32, shape};
+use sake_user32_core::control::SystemClass;
+use crate::Hwnd;
 use sake_save::Save;
 use sake::win::abi::{self, Guest};
 
@@ -95,7 +97,7 @@ fn word(api: &'static str, value: u64) -> Result<u32, End> {
 /// - 拒む: 64 ビットの呼び出しの LPARAM の構造体を読めなければ `Ok(Err(返事))`、写せなければ `End`
 /// - 後: 32 ビットの呼び出しは値のまま。64 ビットの呼び出しは 64 ビットの手続きには値のまま、32 ビットの手続きには [`pointee`]
 ///   の形で写した中身 @test(sake::guests x64user::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
-pub fn procedure_words(ctx: &mut Ctx<'_, '_, User>, api: &'static str, number: MessageNumber, wparam: MessageWparam, lparam: ProcedureLparam) -> Result<Result<Passing, Reply>, End> {
+pub fn procedure_words(ctx: &mut Ctx<'_, '_, User>, api: &'static str, to: Option<Hwnd>, number: MessageNumber, wparam: MessageWparam, lparam: ProcedureLparam) -> Result<Result<Passing, Reply>, End> {
     if lparam.width == Word::Narrow {
         let (wparam, lparam) = (word(api, wparam.0)?, word(api, lparam.value)?);
         return Ok(Ok(Passing { wparam: Arg::Value(wparam), lparam: Arg::Value(lparam), narrow: Ok((Wparam(wparam), Lparam(lparam))) }));
@@ -103,7 +105,7 @@ pub fn procedure_words(ctx: &mut Ctx<'_, '_, User>, api: &'static str, number: M
     let raw = Raw { message: number.0, wparam: wparam.0, lparam: lparam.value };
     let themed = read_by_user32(raw).map_err(|_| state("x64 から渡すメッセージの中身の形"))?;
     let unread = || Err(state("x64 から渡すメッセージの中身の形"));
-    let (passed, read) = match pointee(raw) {
+    let (passed, read) = match pointee(receiver(ctx.dll(), to), raw) {
         Pointee::Same => (Arg::Exact(lparam.value), word(api, themed.lparam).map(Lparam)),
         Pointee::Copied(shape) => match narrowed(ctx, api, lparam.value, shape)? {
             Ok(bytes) => (Arg::Shaped { wide: lparam.value, narrow: Some(bytes) }, unread()),
@@ -113,6 +115,12 @@ pub fn procedure_words(ctx: &mut Ctx<'_, '_, User>, api: &'static str, number: M
     };
     let narrow = read.and_then(|lparam| Ok((Wparam(word(api, themed.wparam)?), lparam)));
     Ok(Ok(Passing { wparam: Arg::Exact(wparam.0), lparam: passed, narrow }))
+}
+
+/// メッセージを受けるウィンドウ `to` (無ければ IME) のクラス。
+fn receiver(user: &User, to: Option<Hwnd>) -> Receiver {
+    let class = to.and_then(|hwnd| user.window(hwnd.0)).and_then(|window| user.local.classes.get(&window.atom));
+    if class.is_some_and(|class| class.name == SystemClass::StatusBar.name()) { Receiver::StatusBar } else { Receiver::Other }
 }
 
 /// 番地 `at` の 64 ビットの構造体を、32 ビットの形で読む。
@@ -139,7 +147,11 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, ask: SendAsk) -> Result<Reply, End> {
     let (api, letter) = match ask {
         SendAsk::Ime { api, letter } | SendAsk::Window { api, letter, .. } => (api, letter),
     };
-    let words = match procedure_words(ctx, api, letter.message, letter.wparam, letter.lparam)? {
+    let to = match ask {
+        SendAsk::Ime { .. } => None,
+        SendAsk::Window { hwnd, .. } => Some(hwnd),
+    };
+    let words = match procedure_words(ctx, api, to, letter.message, letter.wparam, letter.lparam)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
@@ -167,8 +179,8 @@ impl Carry<User> for SendAsk {
 }
 
 /// 送るものを手続きの幅へ写して、`act` で送る。写せなければその答え。
-fn lettered<N>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, letter: Letter, act: impl FnOnce(&mut Ctx<'_, '_, User>, Passing) -> Result<Reply, End>) -> Result<Carried<LResultReply, N>, End> {
-    match procedure_words(ctx, api, letter.message, letter.wparam, letter.lparam)? {
+fn lettered<N>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (to, letter): (Hwnd, Letter), act: impl FnOnce(&mut Ctx<'_, '_, User>, Passing) -> Result<Reply, End>) -> Result<Carried<LResultReply, N>, End> {
+    match procedure_words(ctx, api, Some(to), letter.message, letter.wparam, letter.lparam)? {
         Ok(words) => act(ctx, words),
         Err(reply) => Ok(reply),
     }
@@ -178,7 +190,7 @@ fn lettered<N>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, letter: Letter, a
 impl Carry<User> for Deliver {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<LResultReply, N>, End> {
         let message = self.letter.message.0;
-        lettered(ctx, self.api, self.letter, |ctx, words| {
+        lettered(ctx, self.api, (self.hwnd, self.letter), |ctx, words| {
             if self.owner == ctx.thread() {
                 return send(ctx, self.hwnd, message, words.wparam, words.lparam, Then::Value(TRUE));
             }
@@ -195,7 +207,7 @@ impl Carry<User> for Deliver {
 impl Carry<User> for Call {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<LResultReply, N>, End> {
         let then = keep.then();
-        lettered(ctx, self.api, self.letter, |ctx, words| send(ctx, self.hwnd, self.letter.message.0, words.wparam, words.lparam, then))
+        lettered(ctx, self.api, (self.hwnd, self.letter), |ctx, words| send(ctx, self.hwnd, self.letter.message.0, words.wparam, words.lparam, then))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<LResultReply, End> {
