@@ -26,7 +26,7 @@ const API: &str = "IWICPalette::InitializeFromBitmap";
 /// - 拒む: core の [`sampling::start`] の拒むもの
 /// - 後: 始めの源の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, begin: Start, converting: Option<convert::Resume>) -> Result<Reply, Halt> {
+pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, begin: Start, converting: Option<convert::Next>) -> Result<Reply, Halt> {
     let step = sampling::start(counting(ctx), begin);
     drive(ctx, converting, step)
 }
@@ -37,7 +37,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, begin: Start, converti
 /// - 拒む: [`start`] の拒むもの
 /// - 後: GetResolution の呼び出し @test(sake::guests wicguestcut::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-pub(super) fn inked_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, begin: Start, size: Size, converting: convert::Resume) -> Result<Reply, Halt> {
+pub(super) fn inked_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, begin: Start, size: Size, converting: convert::Next) -> Result<Reply, Halt> {
     let step = sampling::inked(counting(ctx), begin, size);
     drive(ctx, Some(converting), step)
 }
@@ -48,7 +48,7 @@ pub(super) fn inked_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, begin: Start, siz
 /// - 前: `contents` は渡した場所の今の中身 @caller
 /// - 拒む: core の [`sampling::resume`] の拒むもの
 /// - 後: 次の呼び出しか、始めた方法の答え @test(sake::guests wicguestpal::the_default_host_matches_windows)
-pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: Next, converting: Option<convert::Resume>, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
+pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: Next, converting: Option<convert::Next>, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let supplied = Supplied::Returned(Returned { value: result, blocks: contents.to_vec() });
     let step = sampling::resume(counting(ctx), next, supplied);
     drive(ctx, converting, step)
@@ -59,7 +59,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, next: Next, convert
 /// # 契約
 /// - 拒む: 頼みの拒むもの
 /// - 後: ゲストの呼び出しか、始めた方法の答え @test(sake::guests wicguestcut::the_default_host_matches_windows)
-fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, converting: Option<convert::Resume>, mut step: Result<Step<Wanted, Next>, sake_winapi::step::Halt>) -> Result<Reply, Halt> {
+fn drive(ctx: &mut Ctx<'_, '_, Windowscodecs>, converting: Option<convert::Next>, mut step: Result<Step<Wanted, Next>, sake_winapi::step::Halt>) -> Result<Reply, Halt> {
     loop {
         let (wanted, next) = match step {
             Ok(Step::Ask(wanted, next)) => (wanted, next),

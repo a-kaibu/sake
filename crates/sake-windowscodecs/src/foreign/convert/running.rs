@@ -2,46 +2,6 @@
 
 use super::*;
 
-/// 聞き終えた後で変換器を作る。
-///
-/// # 契約
-/// - 拒む: 変換の拒みは [`broke`]
-/// - 後: 源の参照を三つ持つ変換器と S_OK @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`converter::converting`] の通り
-pub(super) fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, size: Size, (from, to): (Format, Format), read: Option<&Palette>) -> Result<Reply, Halt> {
-    let clear = clear_below(init.asked.threshold).ok_or(Refusal::InvalidArgument)?;
-    let picked = if init.chosen == 0 { None } else { Some(palette_at(ctx, API, init.chosen)?) };
-    dropped(ctx, init.chosen)?;
-    let init = Init { chosen: 0, ..init };
-    let order = Order { from, source: None, to, target: None, dither: Dither::None, clear: 0 };
-    let built = if from == to {
-        Converting::new(order).map_err(|refused| Halt::from(converter::refusal(refused))).map(|conversion| (Rc::new(conversion), Shown::Source(init.source)))
-    } else {
-        match converter::chosen_dither(from, to, init.asked) {
-            Ok(dither) => converter::converting(ctx, API, init.source, converter::order_of(order, dither, clear), init.asked, (read, picked)),
-            Err(refused) => Err(refused.into()),
-        }
-    };
-    // JPEG の絵を違う形式へ変えるとき、Windows は流れを先頭から解読し直す。
-    if from != to
-        && source::streamed(ctx, init.source) == Some(Container::Jpeg)
-        && let Some(scan) = frame::settle(ctx, API, init.source)?.scan.as_mut()
-    {
-        scan.rewind();
-    }
-    match built {
-        Ok((conversion, palette)) => {
-            let ready = Ready { source: init.source, kind: Kind::Filter, conversion, errors: Errors::default(), palette, outside: Some(size) };
-            let next = Converter::Ready(ready);
-            for held in next.holds() {
-                crate::objects::retain(ctx, API, held)?;
-            }
-            kept(ctx, init.this, next, (init.source, converter::OUTSIDE_HOLDS), S_OK)
-        }
-        Err(halt) => broke(ctx, init, halt),
-    }
-}
-
 /// ゲストの作った源の上の変換器の方法 `call` の答え。初期化していないか、WIC の物の上の変換器なら `None`。
 ///
 /// # 契約
@@ -86,7 +46,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size,
     // ゲームの流れの PNG の絵は、ビットマップと同じに、要る行を一度に頼む (途中の失敗は、絵が揃った行だけを書いて S_OK を
     // 返す)。BMP の絵は 1 行ずつ頼む (途中の失敗はその行で止まり、前の行だけが変わって残る)。
     let at_once = source::locks(ctx, source) || source::streamed(ctx, source) == Some(Container::Png);
-    let wanted = Wanted { y, height: extent.height, lead };
+    let wanted = Rows { y, height: extent.height, lead };
     let (row, room) = if at_once {
         let row = aligned(from, extent.width)?;
         (row, wanted.room(row).ok_or(Refusal::ValueOverflow)?)

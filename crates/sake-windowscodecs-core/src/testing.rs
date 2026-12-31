@@ -102,3 +102,12 @@ pub(crate) fn source_answered(invoke: &sake_winapi::invoke::Invoke, asked: &mut 
     });
     sake_winapi::invoke::Returned { value, blocks: lengths.enumerate().map(|(at, len)| filled(slot, at, len)).collect() }
 }
+
+/// GetSize に `size`、GetPixelFormat に bgr32 と答える源の、呼び先 `slot` の `at` 番目の置き場の中身。
+pub(crate) fn sized_bgr(size: sake_image::Size, slot: u32, at: usize, len: usize) -> Vec<u8> {
+    match slot {
+        3 => (if at == 0 { size.width } else { size.height }).to_le_bytes().to_vec(),
+        4 => crate::format::guid_of(sake_image::Format::Bgr32).to_vec(),
+        _ => vec![0; len],
+    }
+}
