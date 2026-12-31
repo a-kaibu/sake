@@ -89,6 +89,22 @@ impl Table {
         self.descriptors.0.get(&fd).copied().ok_or(BAD)
     }
 
+    /// 記述子の番号の上限。
+    pub(crate) fn descriptor_limit(&self) -> u32 {
+        match u32::try_from(self.descriptors.3) {
+            Ok(limit) => limit,
+            Err(std::num::TryFromIntError { .. }) => 0,
+        }
+    }
+
+    /// 記述子の番号の上限を決める。`i32` に入らない値は、番号の全て。
+    pub(crate) fn set_descriptor_limit(&mut self, limit: u64) {
+        self.descriptors.3 = match i32::try_from(limit) {
+            Ok(limit) => limit,
+            Err(std::num::TryFromIntError { .. }) => i32::MAX,
+        };
+    }
+
     /// 今の記述子の表の、範囲の鍵の持ち主の番号。
     pub(crate) const fn lock_owner(&self) -> u64 {
         self.descriptors.2
