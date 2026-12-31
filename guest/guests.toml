@@ -16612,3 +16612,8 @@ safeseh = false
 name = "d3d8clip"
 about = "描く先をはみ出す三角形を頂点の順を変えて描く Direct3D 8 のゲスト (`guest/d3d8clip.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d11layers"
+about = "Direct3D 11 の枚の並び・立方体・立体の描く先のゲスト (`guest/d3d11layers.c`)。"
+golden = true
