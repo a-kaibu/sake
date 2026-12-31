@@ -91,8 +91,7 @@ impl Sampler {
         let [least, most] = self.range;
         let last = f32::from(count.saturating_sub(1));
         let lod = (lod + self.bias).max(least).min(most);
-        // 段の端数は 1/256 の最も近い値 (guest/d3d11volume.golden の flat_)。
-        let step = floor(lod.max(0.0).min(last) * 256.0 + 0.5);
+        let step = floor(lod.max(0.0).min(last) * 256.0);
         let [_, _, between] = self.blends;
         let (level, share) = if between { (step >> 8, step & 255) } else { (step.saturating_add(STEPS / 2) >> 8, 0) };
         Chosen { larger: lod <= 0.0, level: host_len(level.unsigned_abs()), share }
@@ -135,7 +134,8 @@ impl Texture {
         let deep = self.surfaces.depth().map(|depth| f32::from(u16::clamped(depth))).absent(Absent::Omitted, 0.0);
         let lods = match level {
             Level::Slopes => slopes(at, [f32::from(first.width), f32::from(first.height), deep]),
-            Level::Given(lods) => lods.map(f32::from_bits),
+            // 渡した段は、足す値を足す前に 1/256 の最も近い値にする (guest/d3d11volume.golden の flat_。足す値は切り捨て)。
+            Level::Given(lods) => lods.map(|lod| (f32::from_bits(lod) * 256.0 + 0.5).floor() / 256.0),
         };
         let count = u16::clamped(self.surfaces.count());
         let [u, v, w, _] = at;

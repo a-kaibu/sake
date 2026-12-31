@@ -388,7 +388,7 @@ fn sample_one(view: View, picker: Picker, u: f32, v: f32, w: f32, lod: f32) -> v
     if clipped > last {
         clipped = last;
     }
-    let step = floored_int(clipped * 256.0 + 0.5);
+    let step = floored_int(clipped * 256.0);
     let larger = bounded <= 0.0;
     var level = (step + 128) >> 8u;
     var share = 0;
@@ -477,6 +477,14 @@ fn sample(view: u32, sampler_index: u32, at: Reg, given: bool, level: vec4<u32>)
         last_layer = 0.0;
     }
     var lods = level;
+    if given {
+        // 渡した段は 1/256 の最も近い値にする。数でない値と無限大はそのまま。
+        for (var lane = 0u; lane < 4u; lane++) {
+            if (level[lane] & 0x7fffffffu) < 0x7f800000u {
+                lods[lane] = bitcast<u32>(floor(bitcast<f32>(level[lane]) * 256.0 + 0.5) / 256.0);
+            }
+        }
+    }
     if !given {
         let width = f32(sheet_of(found, 0u).width);
         let height = f32(sheet_of(found, 0u).height);
