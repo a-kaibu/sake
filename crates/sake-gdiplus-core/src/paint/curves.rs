@@ -11,7 +11,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use crate::cases::GdiplusCase;
-use crate::objects::{held, rows};
+use crate::objects::{Listed, held, rows};
 use crate::paint::calls::{Order, drawing};
 use crate::paint::outlines::{Stroking, lay, stroking};
 use crate::paint::shaped::device;
@@ -104,10 +104,10 @@ drawing! {
 
 /// ゲストの点の並びを、ベジエの鎖として引く呼び出し。`real` は一つの座標の読み方。
 fn chain(state: &mut State<'_>, (graphics, pen, at): (u32, u32, Va), count: i32, real: fn(u32) -> Real) -> Result<Result<Order, Status>, Halt> {
-    let Ok(count) = usize::try_from(count) else { return Ok(Err(Status::InvalidParameter)) };
-    if graphics == 0 || pen == 0 || at.get() == 0 || count == 0 {
-        return Ok(Err(Status::InvalidParameter));
-    }
+    let count = match (Listed { graphics, tool: pen, at, count }).items() {
+        Ok(count) => count,
+        Err(status) => return Ok(Err(status)),
+    };
     // 4 点より少ないと何も描かずに Ok (実機のとおり)
     if count < 4 {
         return Ok(curve(graphics, pen, []));

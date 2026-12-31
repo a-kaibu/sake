@@ -139,3 +139,12 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn a_list_needs_every_part(first in 0u32..2, second in 0u32..2, at in 0u32..2, count in -3i32..8) {
+        let found = Listed { graphics: first, tool: second, at: Va::new(at), count }.items();
+        let expected = usize::try_from(count).ok().filter(|count| first != 0 && second != 0 && at != 0 && *count > 0);
+        prop_assert_eq!(found, expected.ok_or(Status::InvalidParameter));
+    }
+}
