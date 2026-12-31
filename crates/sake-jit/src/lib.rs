@@ -143,7 +143,8 @@ impl<E: Engine, W: WideEngine<X64>> Executor for Dual<E, W> {
     type Region = E::Region;
 
     fn begin(&mut self) -> E::Region {
-        self.x64.0.forget();
+        use sake_wasm::wide::MemoryPath;
+        self.x64.0.forget_with_memory(if W::SHARES_GUEST { MemoryPath::Guarded } else { MemoryPath::ImportOnly });
         self.narrow.begin()
     }
 
