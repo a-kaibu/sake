@@ -26,9 +26,9 @@ pub struct Scroll {
     pub toggled: bool,
 }
 
-/// ウィンドウから、そのスクロールバーの覚えへ。
+/// ウィンドウから、そのスクロールバーの覚えへ。二つ目は、プロセスでスクロールバーのある子の縁を付け外ししたか。
 #[derive(Debug, Default, Save)]
-pub struct Scrolls(BTreeMap<Hwnd, Scroll>);
+pub struct Scrolls(BTreeMap<Hwnd, Scroll>, bool);
 
 /// 頭にある棒の範囲。最小か位置が 0 でないか、最大が負なら `None`。
 fn extent(range: Range) -> Option<Extent> {
@@ -55,6 +55,12 @@ impl Scrolls {
         if style & (WS_HSCROLL | WS_VSCROLL) != 0 {
             self.keep(window, Scroll { memory: Memory::Held(Ranges::DEFAULT), ..Scroll::default() });
         }
+    }
+
+    /// スクロールバーのある子の縁の付け外しを覚える。プロセスの初めの一度なら真 (Windows はこの時だけ最後のエラーを 0 にする。
+    /// guest/exedge.golden)。
+    pub const fn edge_barred(&mut self) -> bool {
+        !core::mem::replace(&mut self.1, true)
     }
 
     /// 手続きが自分で置いた範囲を覚える。次の SetScrollInfo は測っていないので断る跡 ([`Trail::Disabled`]) が残る。
