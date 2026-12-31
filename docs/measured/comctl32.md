@@ -199,11 +199,23 @@ ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND �
 - 消すのは帰りがけの順。選んでいた項目を消すと、次の兄弟へ SELCHANGING と SELCHANGED (移る前は無し)。全てを消すときは選び直さない。
 - TVI_SORT は名前の順で最初に大きい兄弟の前。TVM_SORTCHILDREN は子があれば 1。
 - WM_GETDLGCODE は 0x81。WM_KEYDOWN は先に TVN_KEYDOWN を知らせ (答えが 0 でなくても動く)、0 を返す。左右は畳み・展開と親子の移り、+ - * は展開と畳み、
-  PageUp と PageDown は一度に見える数より一つ少なく移る。Ctrl と上下は送るだけ。Enter は NM_RETURN。
+  PageUp と PageDown は一度に見える数より一つ少なく移る。Enter は NM_RETURN。
 - 項目の矩形の幅はクライアントの幅、名前の左端は字下げ × (深さ + TVS_LINESATROOT)。
 - 名前の欄の幅は、画面の書体で測った幅に 4 を足したもの。行が一度に見える数を超えると WS_VSCROLL を付ける (クライアントは 200 から 183 になる)。
 - クラスの様式は CS_GLOBALCLASS | CS_DBLCLKS。作成のときに親へ WM_NOTIFYFORMAT (NF_QUERY) を送る。
 - 別の親を持つ項目の選びは、SELCHANGING の後で前の項目の選びの印を下ろしてから、畳んだ親を開く。最後の一つを消すときは選びの知らせが無い。
 - 子があると申告した子の無い項目は、右キーでも TVN_ITEMEXPANDING を出す。
-- WM_CHAR は、焦点が無ければ 1、あれば打った字を足して名前の始まりが合う項目を選び 0。前の字から 900 ミリ秒なら続き、1100 ミリ秒なら打ち直し
+- WM_CHAR は打った字を足し、名前の始まりが合う項目を選んで 0。焦点の有無に依らない。前の字から 900 ミリ秒なら続き、1100 ミリ秒なら打ち直し
   (投函したメッセージの時刻で数え、送ったメッセージでは時刻が進まないので打ち直さない)。間の 920〜1100 ミリ秒は測っていないので止める。
+
+## SysTreeView32 のマウス・キー・送り (guest/treemouse.golden、CI の windows-2025、2026-12-30)
+
+- 押しは名前の上の左ボタンか右ボタンで SetCapture して待つ。離しや他のボタンの押しで終わり、押した点の前後 4 (右と下の端は含まない) の矩形を
+  移動が出れば TVN_BEGINDRAGA か BEGINRDRAGA。移動の点は MSG の pt で、投函したマウスのメッセージ (0x200〜0x20E) の pt は lParam の点になる。
+- 右の押しは、離した後に焦点を移して NM_RCLICK を知らせ、0 なら WM_CONTEXTMENU を GetMessagePos の点で既定の手続きへ渡す。
+- WM_KEYDOWN と WM_SYSKEYDOWN は、VK_MENU の他はどのキーでも後で親へ WM_CHANGEUISTATE (UIS_CLEAR と UISF_HIDEFOCUS) を送る。WM_CHAR も同じ。
+- 動くキーは Back・PageUp・PageDown・End・Home・左・上・右・下・テンキーの * + - だけで、他は何も変えない。Shift は変えない。Ctrl は上下・
+  PageUp・PageDown・Home・End が送るだけで、他は何もしない。
+- Ctrl でない Back・* + - は、続く WM_CHAR を一つ捨てて 1 を返す。TVN_KEYDOWN に 0 でない値を返したキーも一つ捨てる。一つのキーで捨てるのは一つ。
+- 開いた項目の下の最後の行が見えなければ、項目の行と、最後の行が下の端に入る行の小さい方まで送る。畳んだ中の項目を開くと末尾まで送る。
+- WM_MOUSEWHEEL の回しは 120 で 3 行、余りは覚えて、覚えはプロセスの全ての木で一つ。

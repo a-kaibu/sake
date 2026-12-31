@@ -1,6 +1,6 @@
 //! 表の DLL の、Windows が覚えているパス (GetModuleFileNameA が書くもの) の規則 (guest/loadexw.golden)。
 
-use sake::win::kernel32::dynamic::paths::{ClassDll, SetIndex, TablePath, named_dll};
+use sake::win::kernel32::dynamic::paths::{ClassDll, SetIndex, named_dll};
 
 /// 表がある DLL のうち、名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 のもの (KnownDLLs に無い DLL、
 /// guest/loadusp.golden・loaddmo.golden・toolmod.golden)。
@@ -29,32 +29,6 @@ pub(super) fn named_path(stem: &str, text: &str, version6: bool) -> String {
     };
     let tail = if text.contains('.') { "" } else { ".DLL" };
     [directory, text, tail].concat()
-}
-
-/// GetModuleFileNameA が書くパスの出どころ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PathSource {
-    /// 実行ファイルかゲストの DLL のパス。
-    Image,
-    /// 表の DLL の、Windows が覚えているパス。
-    Table,
-    /// 表の DLL のパスを測っていない。
-    Unmeasured,
-    /// どのモジュールでもない (ERROR_MOD_NOT_FOUND)。
-    Missing,
-}
-
-/// GetModuleFileNameA が書くパスの出どころを決める。
-///
-/// # 契約
-/// - 後: 実行ファイルかゲストの DLL のパスがあればそれ、無ければ表の DLL のパス (測っていなければ測っていない)、どれでもなければ無い @kani(module_lookup_decisions)
-pub(crate) const fn path_source(image: bool, table: TablePath<'_>) -> PathSource {
-    match (image, table) {
-        (true, _) => PathSource::Image,
-        (false, TablePath::Known(_)) => PathSource::Table,
-        (false, TablePath::Unmeasured) => PathSource::Unmeasured,
-        (false, TablePath::NotTable) => PathSource::Missing,
-    }
 }
 
 /// `C:\Windows\system32\` の長さ。
