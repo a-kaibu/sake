@@ -1,5 +1,6 @@
 //! IDirectDraw とパレット・クリッパー・ガンマの表。
 
+use sake_ddraw_core::palette::effects as palette_effects;
 use sake_ddraw_core::cover::calls::handlers as cover_calls;
 use sake_ddraw_core::create::lending::query as face_query;
 use sake_ddraw_core::release::calls as release_calls;
@@ -11,14 +12,12 @@ use sake_ddraw_core::gamma::calls as gamma_calls;
 use sake_ddraw_core::clippers as clip_calls;
 use sake_ddraw_core::palette::calls as pal_calls;
 use super::super::surface::surfaces;
-use super::super::gamma::set_gamma_ramp;
 use super::super::ask::query_interface_surface;
 use super::super::make::create_surface;
 use super::super::api::restore_all_surfaces;
 use super::super::search::enum_surfaces;
 use super::super::modes::enum_display_modes;
 use super::super::query::duplicate_surface;
-use super::super::palettes::set_entries;
 use super::super::clippers::set_hwnd;
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
@@ -171,7 +170,7 @@ pub static IDIRECTDRAWPALETTE: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::GetCaps", narrow pure(surfaces) pal_calls::get_caps)),
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::GetEntries", narrow pure(surfaces) pal_calls::get_entries)),
         Slot::Api(api!(Ddraw, "IDirectDrawPalette::Initialize", narrow pure(surfaces) pal_calls::initialize_palette)),
-        Slot::Api(api!(Ddraw, "IDirectDrawPalette::SetEntries", set_entries)),
+        Slot::Api(api!(Ddraw, "IDirectDrawPalette::SetEntries", narrow step(surfaces) palette_effects::SetPaletteEntries)),
     ],
 };
 
@@ -201,6 +200,6 @@ pub static IDIRECTDRAWGAMMACONTROL: Interface = Interface {
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::AddRef", narrow pure(surfaces) directdraw::add_ref)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::Release", narrow step(surfaces) release_calls::Release)),
         Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::GetGammaRamp", narrow pure(surfaces) gamma_calls::get_gamma_ramp)),
-        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::SetGammaRamp", set_gamma_ramp)),
+        Slot::Api(api!(Ddraw, "IDirectDrawGammaControl::SetGammaRamp", narrow step(surfaces) sake_ddraw_core::effects::Effected<gamma_calls::SetGammaRamp>)),
     ],
 };

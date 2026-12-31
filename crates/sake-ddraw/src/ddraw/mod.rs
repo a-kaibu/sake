@@ -16,7 +16,7 @@ pub mod api;
 mod ask;
 mod attach;
 mod between;
-mod clippers; mod cover; mod flip; mod gamma; mod lock; mod palettes; mod screen;
+mod clippers; mod cover; mod effects; mod flip; mod lock; mod screen;
 mod create;
 pub(crate) mod drivers;
 mod formats;
