@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Pointee, Raw, pointee, read_by_user32};
+use super::{Pointee, Raw, Receiver, pointee, read_by_user32};
 
 const WM_CREATE: u32 = 0x0001;
 const WM_SETTEXT: u32 = 0x000C;
