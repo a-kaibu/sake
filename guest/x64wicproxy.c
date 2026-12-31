@@ -1,7 +1,7 @@
 /*
  * x64 の windowscodecs.dll の、COM のメソッドを関数にしたもの (名前の終わりが _Proxy) の測定。guest/wicproxy.c の x64 版で、
  * 呼ばれたメソッドの番号と引数を書くだけの物を作って渡す。引数は全て 8 バイトのレジスターと積み場で渡る。
- * IWICBitmapFrameEncode_SetResolution_Proxy は引数が double なので、ここでは呼ばない。
+ * 引数に double がある IWICBitmapFrameEncode_SetResolution_Proxy・IWICBitmap_SetResolution_Proxy・IWICFormatConverter_Initialize_Proxy は x64 から呼べない関数で、ここでは呼ばない。
  */
 #include "row.h"
 
@@ -223,7 +223,6 @@ void entry(void) {
     measure(found(module, "IWICBitmapSource_GetSize_Proxy"), "IWICBitmapSource_GetSize_Proxy", 3);
     measure(found(module, "IWICBitmap_Lock_Proxy"), "IWICBitmap_Lock_Proxy", 4);
     measure(found(module, "IWICBitmap_SetPalette_Proxy"), "IWICBitmap_SetPalette_Proxy", 2);
-    measure(found(module, "IWICBitmap_SetResolution_Proxy"), "IWICBitmap_SetResolution_Proxy", 5);
     measure(found(module, "IWICColorContext_InitializeFromMemory_Proxy"), "IWICColorContext_InitializeFromMemory_Proxy", 3);
     measure(found(module, "IWICComponentFactory_CreateMetadataWriterFromReader_Proxy"), "IWICComponentFactory_CreateMetadataWriterFromReader_Proxy", 4);
     measure(found(module, "IWICComponentFactory_CreateQueryWriterFromBlockWriter_Proxy"), "IWICComponentFactory_CreateQueryWriterFromBlockWriter_Proxy", 3);
@@ -234,7 +233,6 @@ void entry(void) {
     measure(found(module, "IWICComponentInfo_GetVersion_Proxy"), "IWICComponentInfo_GetVersion_Proxy", 4);
     measure(found(module, "IWICFastMetadataEncoder_Commit_Proxy"), "IWICFastMetadataEncoder_Commit_Proxy", 1);
     measure(found(module, "IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy"), "IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy", 2);
-    measure(found(module, "IWICFormatConverter_Initialize_Proxy"), "IWICFormatConverter_Initialize_Proxy", 8);
     measure(found(module, "IWICImagingFactory_CreateBitmapClipper_Proxy"), "IWICImagingFactory_CreateBitmapClipper_Proxy", 2);
     measure(found(module, "IWICImagingFactory_CreateBitmapFlipRotator_Proxy"), "IWICImagingFactory_CreateBitmapFlipRotator_Proxy", 2);
     measure(found(module, "IWICImagingFactory_CreateBitmapFromHBITMAP_Proxy"), "IWICImagingFactory_CreateBitmapFromHBITMAP_Proxy", 5);

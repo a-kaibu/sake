@@ -496,24 +496,6 @@ IWICBitmap_SetPalette_Proxy
   zero=2
     slot=9 room0 0
     answer=87654321 error=4d
-IWICBitmap_SetResolution_Proxy
-  zero=0
-    slot=a room0 room10 room20 room30 room40
-    answer=87654321 error=4d
-  zero=1
-    answer=80070057 error=4d2
-  zero=2
-    slot=a room0 0 room20 room30 room40
-    answer=87654321 error=4d
-  zero=3
-    slot=a room0 room10 0 room30 room40
-    answer=87654321 error=4d
-  zero=4
-    slot=a room0 room10 room20 0 room40
-    answer=87654321 error=4d
-  zero=5
-    slot=a room0 room10 room20 room30 0
-    answer=87654321 error=4d
 IWICColorContext_InitializeFromMemory_Proxy
   zero=0
     slot=4 room0 room10 room20
@@ -636,33 +618,6 @@ IWICFastMetadataEncoder_GetMetadataQueryWriter_Proxy
     answer=80070057 error=4d2
   zero=2
     slot=4 room0 0
-    answer=87654321 error=4d
-IWICFormatConverter_Initialize_Proxy
-  zero=0
-    slot=8 room0 room10 room20 room30 room40 room50 room60 room70
-    answer=87654321 error=4d
-  zero=1
-    answer=80070057 error=4d2
-  zero=2
-    slot=8 room0 0 room20 room30 room40 room50 room60 room70
-    answer=87654321 error=4d
-  zero=3
-    slot=8 room0 room10 0 room30 room40 room50 room60 room70
-    answer=87654321 error=4d
-  zero=4
-    slot=8 room0 room10 room20 0 room40 room50 room60 room70
-    answer=87654321 error=4d
-  zero=5
-    slot=8 room0 room10 room20 room30 0 room50 room60 room70
-    answer=87654321 error=4d
-  zero=6
-    slot=8 room0 room10 room20 room30 room40 0 room60 room70
-    answer=87654321 error=4d
-  zero=7
-    slot=8 room0 room10 room20 room30 room40 room50 0 room70
-    answer=87654321 error=4d
-  zero=8
-    slot=8 room0 room10 room20 room30 room40 room50 room60 0
     answer=87654321 error=4d
 IWICImagingFactory_CreateBitmapClipper_Proxy
   zero=0
