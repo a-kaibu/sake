@@ -56,7 +56,7 @@ fn gatherer<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Gatherer<'a> {
 }
 
 /// 合図してから待つ関数の借りる状態。
-fn signaler<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Signaler<'a> {
+pub(crate) fn signaler<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Signaler<'a> {
     let process = ctx.process();
     let (waiter, env) = split(ctx);
     Signaler { waiter, kernel: env.kernel, process }

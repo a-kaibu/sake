@@ -79,11 +79,15 @@ impl<H: Clock + Console + Control, S: Store> Running<'_, H, S> {
         while self.accessibility.protocol.busy() {
             // 呼び出しを運んで、アプリが返事を書くまで進める。
             self.pump()?;
+            let deadline = after(since, PATIENCE);
             if let Rest::Waiting(wake) = self.step()? {
-                let deadline = after(since, PATIENCE);
+                // 期限まで待っても全てが待っているなら、アプリはもう返事を書かない。
+                if self.time >= deadline {
+                    return Ok(false);
+                }
                 self.sleep(wake.map_or(deadline, |at| at.min(deadline)));
             }
-            if self.time > after(since, PATIENCE) {
+            if self.time > deadline {
                 return Ok(false);
             }
         }

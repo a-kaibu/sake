@@ -106,6 +106,24 @@ impl Planner<'_> {
         Ok(found)
     }
 
+    /// パスの状態のうち、定数とサンプラーとテクスチャを書く呼び出し。
+    ///
+    /// # Errors
+    ///
+    /// 測っていない状態か、壊れた効果。
+    ///
+    /// @test(effect::apply::tests::only_constants_and_textures_are_stated)
+    pub fn stated(&self, pass: &Pass) -> Result<Vec<Call>, Refusal> {
+        let mut calls = Vec::new();
+        for state in self.flat(pass)? {
+            let found = target(state.operation).ok_or(Refusal::Unmeasured)?;
+            if matches!(found, Target::Constant { .. } | Target::Sampler(_) | Target::Texture) {
+                calls.push(self.call(&state)?);
+            }
+        }
+        Ok(calls)
+    }
+
     /// サンプラーの引数 `sampler` の状態を、段 `stage` に置いて `found` に足す。
     pub(super) fn sampler_states(&self, sampler: u32, stage: u32, found: &mut Vec<State>) -> Result<(), Refusal> {
         for inner in &self.table.parameters.get(sake_num::host_len(sampler)).ok_or(Refusal::Broken)?.states {

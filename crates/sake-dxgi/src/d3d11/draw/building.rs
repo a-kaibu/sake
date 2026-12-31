@@ -80,7 +80,7 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
             layers.push(levels);
         }
         let memory = store::contents(ctx, view.resource)?;
-        textures.push((slot, Texture { memory, texels, layers }));
+        textures.push((slot, Texture { memory, texels, layers, truncates: false }));
     }
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;

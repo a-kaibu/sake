@@ -1,8 +1,9 @@
 //! 種類ごとの構造体の書き方。
 
+use crate::lettering::written as put;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Guest, OrFault as _, Va};
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::{BITMAP_LEN, DIBSECTION_LEN, Describing, Form, LOGBRUSH_LEN, LOGPEN_LEN, Objects, OBJECT_LEN, refused};
@@ -20,11 +21,6 @@ use crate::tools::pen::Pen;
 const MEASURED_BRUSH: u32 = 8;
 /// 色空間の GetObjectA で測った大きさ (NULL の 0 と 124)。
 const MEASURED_COLORSPACE: [u32; 2] = [0, 124];
-
-/// `bytes` をゲストの `out` へ書く。
-fn put(guest: &mut Guest<'_>, out: Va, bytes: &[u8]) -> Result<(), Halt> {
-    guest.write(out, bytes).or_fault()?.map_err(|_fault| refused(Gdi32Case::UnwritableOut))
-}
 
 /// LOGFONTA か LOGFONTW の大きさ。
 pub(super) const fn logfont_len(form: Form) -> u32 {

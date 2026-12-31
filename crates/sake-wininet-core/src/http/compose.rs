@@ -5,6 +5,8 @@
 //! - 呼んだ側のヘッダーを足した順に並べ、後ろに `User-Agent` (名乗りが空でなく、呼んだ側に無ければ)、`Host` (呼んだ側に無ければ。ポート 80 は
 //!   付けない)、`Content-Length` (本文があるか、方法が GET でも HEAD でもなければ)、`Connection: Keep-Alive` (INTERNET_FLAG_KEEP_CONNECTION)、
 //!   `Cache-Control: no-cache` (INTERNET_FLAG_RELOAD) の順に足す。
+//! - GET でない要求には、INTERNET_FLAG_RELOAD が無くても `Cache-Control: no-cache` を付ける。
+//! - 覚えた返事を確かめる条件 (`If-Modified-Since`・`If-None-Match`) は Cookie の前に付ける。
 //! - 呼んだ側の `Connection: close` は `Connection: Close` にする。
 //! - リダイレクトでたどる要求は `Connection: Keep-Alive` を最後に足し、相手が変われば `Host` をその前に回す。
 //! - 同じ要求のハンドルで送り直す要求も、INTERNET_FLAG_KEEP_CONNECTION が無ければ `Connection: Keep-Alive` を最後に足す。
@@ -46,6 +48,8 @@ pub struct Composed<'a> {
     pub cookies: Cookies<'a>,
     /// こちらで付ける `Authorization` の値。あれば呼んだ側の `Authorization` は送らない。
     pub authorization: Option<&'a [u8]>,
+    /// 覚えた返事を確かめる条件のヘッダー。
+    pub conditions: &'a [Header],
 }
 
 /// `Cookie` ヘッダーの付け方。
@@ -151,7 +155,7 @@ pub fn compose(request: &Composed<'_>) -> Result<Vec<u8>, Unmeasured> {
     if request.keep_connection {
         line(&mut out, b"Connection", b"Keep-Alive");
     }
-    if request.reload {
+    if request.reload || request.verb != b"GET" {
         line(&mut out, b"Cache-Control", b"no-cache");
     }
     if moved {
@@ -160,6 +164,9 @@ pub fn compose(request: &Composed<'_>) -> Result<Vec<u8>, Unmeasured> {
     let closes = request.headers.iter().any(|header| header.name.eq_ignore_ascii_case(b"connection"));
     if followed || (request.resent && !request.keep_connection && !closes) {
         line(&mut out, b"Connection", b"Keep-Alive");
+    }
+    for condition in request.conditions {
+        line(&mut out, &condition.name, &condition.value);
     }
     if let Cookies::Jar(Some(value)) = request.cookies
         && !value.is_empty()

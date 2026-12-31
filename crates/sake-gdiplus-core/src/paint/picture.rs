@@ -4,7 +4,6 @@
 //! 移動と拡大の変換の下でも扱い、回転や傾きや反転の下では元の範囲を色を変えずに置く (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden・gdipia.golden・gdipxf.golden・gdiprt.golden)。
 
 use sake_winapi::step::Halt;
-use sake_gdiplus_rules::loaded::Resolution;
 use sake_gdiplus_rules::paint::wrap::Wrap;
 use sake_gdiplus_rules::paint::fraction::Aim;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
@@ -33,7 +32,7 @@ use sake_gdiplus_rules::attributes::Adjust;
 use crate::cases::GdiplusCase;
 use sake_gdiplus_rules::graphics::Target;
 use crate::paint::ink::Ink;
-use crate::image::calls::keyed;
+use crate::image::calls::{keyed, resolution_of};
 use crate::paint::{Drawn as Painted, State, canvas_of, cover_ink};
 use sake_gdiplus_rules::status::Status;
 
@@ -77,12 +76,16 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
         Ok(held) => held.clone(),
         Err(status) => return Ok(Painted::Done(status)),
     };
-    let (plane, busy, loaded, resolution, colors) = match keyed(state.image.images, state.image.sheets, image)? {
-        Ok((_, sheet)) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), sheet.resolution, if sheet.plane.format.indexed() { sheet.palette.colors.clone() } else { Vec::new() }),
+    let resolution = match resolution_of(state.image.images, state.image.sheets, image)? {
+        Ok(found) => found,
+        Err(status) => return Ok(Painted::Done(status)),
+    };
+    let (plane, busy, loaded, colors) = match keyed(state.image.images, state.image.sheets, image)? {
+        Ok((_, sheet)) => (sheet.plane, sheet.loan.map(|_| sheet.busy), sheet.source.is_some(), if sheet.plane.format.indexed() { sheet.palette.colors.clone() } else { Vec::new() }),
         Err(status) => return Ok(Painted::Done(status)),
     };
     // 長さの単位の画素の数は絵の解像度で変わる。
-    if lengths && resolution != Resolution::Screen {
+    if lengths && !resolution.is_screen() {
         return Err(Halt::Refused(GdiplusCase::ImageUnit.into()));
     }
     // 元の範囲の幅や高さが負なら、その向きに裏返して描く。
@@ -94,7 +97,7 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
         None => Boxed { x: 0, y: 0, width: plane.width.cast_signed(), height: plane.height.cast_signed() },
     };
     // 大きさを省いた、画面と違う解像度の絵は、元を装置へ写す行列から画素の位置を求める。
-    let natural = size.is_none() && slant.is_none() && resolution != Resolution::Screen;
+    let natural = size.is_none() && slant.is_none() && !resolution.is_screen();
     // 平行四辺形の描く先は、元の範囲をそのままの大きさで置いて、平行四辺形へ写す変換を世界の変換の前に掛ける。
     let (x, y, width, height, placing) = if let Some(slant) = slant {
         let [wide, tall] = [taken.width, taken.height].map(Real::from_int);
@@ -104,7 +107,7 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
                 Some(size) => size,
                 // 大きさを省くと解像度で大きさが決まる。読み込んだ絵と画面と違う解像度の絵は、恒等の変換で描く形だけを測った。
                 None => match resolution.drawn_size(Size { width: plane.width, height: plane.height }) {
-                    Some([width, height]) if !(loaded || resolution != Resolution::Screen) || held.placing().is_identity() => (width, height),
+                    Some([width, height]) if (!loaded && resolution.is_screen()) || held.placing().is_identity() => (width, height),
                     _ => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
                 },
             };
@@ -124,8 +127,8 @@ fn draw(state: &mut State<'_>, (graphics, image): (u32, u32), Place { at: (x, y)
     if size.is_none() {
         // 描く先の絵の解像度でも大きさが変わる。
         if let Target::Image(onto) = held.target {
-            match keyed(state.image.images, state.image.sheets, onto)?.map(|(_, sheet)| sheet) {
-                Ok(sheet) if sheet.resolution != Resolution::Screen => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
+            match resolution_of(state.image.images, state.image.sheets, onto)? {
+                Ok(resolution) if !resolution.is_screen() => return Err(Halt::Refused(GdiplusCase::ImageDpi.into())),
                 Ok(_) => {}
                 Err(status) => return Ok(Painted::Done(status)),
             }

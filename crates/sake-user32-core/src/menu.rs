@@ -5,8 +5,10 @@ pub mod calls;
 mod handle;
 pub mod item;
 mod kind;
+pub mod load;
 pub mod radio;
 pub mod system;
+pub mod template;
 #[cfg(test)]
 mod tests;
 mod tree;

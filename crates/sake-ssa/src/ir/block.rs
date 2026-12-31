@@ -3,8 +3,8 @@
 use super::Lanes as _;
 use alloc::vec::Vec;
 use sake_num::{Absent, OrAbsent as _};
-use crate::isa::{Action, Entry, Isa, Statepoint, X86};
-use super::{EffectId, Kind, Lazy, Node, Step, Stop, Value, position};
+use crate::isa::{Action, Entry, FlagRecipe, Isa, LazyFlags, Statepoint, X86};
+use super::{EffectId, Kind, Lazy, LazyKind, Node, Step, Stop, Value, position};
 
 /// 一つのブロック。`M` は CPU の種類 (既定は 32 ビットの x86)。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -236,6 +236,15 @@ impl<M: Isa> Block<M> {
             }
             if !step.after.values().chain(step.lazy.into_iter().flat_map(Lazy::values)).all(|value| time(value).is_some_and(|t| t <= step.end)) {
                 return false;
+            }
+            // 定数の非零シフトだけが遅延できる (全ての状態フラグを決めることを需要が仮定する)。
+            if let Some(lazy) = step.lazy
+                && let FlagRecipe::X86(LazyKind::Shl | LazyKind::Shr | LazyKind::Sar, bits) = lazy.op.recipe()
+            {
+                let max = M::Word::from(if bits == 64 { 63 } else { 31 });
+                if !self.constant(lazy.b).is_some_and(|count| count > M::Word::from(0) && count <= max) {
+                    return false;
+                }
             }
             expected = step.end;
         }

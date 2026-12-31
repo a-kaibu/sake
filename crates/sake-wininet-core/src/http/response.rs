@@ -1,7 +1,7 @@
 //! 返事を受け取りながら読む。受け取ったバイトをどこで区切って渡しても同じ答えになる。
 //!
 //! 本文の区切り方は Windows 実機で測った (docs/measured/wininet.md)。
-//! - HEAD への返事と 204 は本文が無い。
+//! - HEAD への返事と 204 と 304 は本文が無い。
 //! - `Transfer-Encoding: chunked` は `Content-Length` より優先し、大きさの行の `;` の後ろと終わりの後ろの行は使わない。
 //! - `Content-Length` より先に閉じれば、届いた分が本文。長さより後ろのバイトは捨てる。
 //! - どちらも無ければ、閉じるまでが本文。
@@ -47,13 +47,32 @@ pub struct Response {
     framed: bool,
     /// 返事の終わりの後ろにもバイトが届いた。
     surplus: bool,
+    /// 決まった終わりの前に閉じた。
+    truncated: bool,
 }
 
 impl Response {
     /// `headless` は要求が HEAD。
     #[must_use]
     pub const fn new(headless: bool) -> Self {
-        Self { pending: Vec::new(), stage: Stage::Head, head: None, body: Vec::new(), headless, framed: false, surplus: false }
+        Self { pending: Vec::new(), stage: Stage::Head, head: None, body: Vec::new(), headless, framed: false, surplus: false, truncated: false }
+    }
+
+    /// 通信せずに、覚えた見出しと本文を返す返事。見出しが無ければ何も返さない。
+    #[must_use]
+    pub fn replayed(answer: Option<(Head, Vec<u8>)>) -> Self {
+        let mut response = Self { stage: Stage::Done, framed: true, ..Self::new(false) };
+        if let Some((head, body)) = answer {
+            response.head = Some(head);
+            response.body = body;
+        }
+        response
+    }
+
+    /// 本文を欠けずに受け取り、全て読み出した。
+    #[must_use]
+    pub const fn drained(&self) -> bool {
+        self.finished() && !self.truncated && self.body.is_empty()
     }
 
     /// 見出し。
@@ -118,6 +137,7 @@ impl Response {
     /// 読めない返事。
     pub fn close(&mut self) -> Result<(), Broken> {
         self.advance(true)?;
+        self.truncated |= !matches!(self.stage, Stage::Close | Stage::Done);
         self.stage = Stage::Done;
         Ok(())
     }
@@ -208,11 +228,8 @@ impl Response {
 
     /// 見出し `head` の後の本文の区切り方。
     fn framing(&self, head: &Head) -> Result<Stage, Broken> {
-        if self.headless || head.status == 204 {
+        if self.headless || matches!(head.status, 204 | 304) {
             return Ok(Stage::Done);
-        }
-        if head.status == 304 {
-            return Err(Broken::Unmeasured);
         }
         if let Some(coding) = head.value(b"transfer-encoding") {
             return if coding.eq_ignore_ascii_case(b"chunked") { Ok(Stage::ChunkSize) } else { Err(Broken::Unmeasured) };

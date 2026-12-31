@@ -11,19 +11,10 @@
 //! 合図を 1 にする)、次に持つスレッドへ一度だけ WAIT_ABANDONED を返す (guest/mutex.golden)。
 
 
-use sake_kernel32_core::wait::mutex::{Gave, Refused};
-use kome::{ObjectId, SignalOp};
 use sake::win::kernel32::namespace::namespace;
 use sake_kernel32_core::sync::creators::{create_mutex_a, create_mutex_w, create_mutex_ex_a, create_mutex_ex_w, open_mutex_a, open_mutex_w};
-use sake::win::api::{Api, FALSE, TRUE, api, pseudo};
-use sake::win::error::WinError;
-use sake::win::kernel32::needs::id_of;
-use sake::win::{state, Reply};
-use sake::end::End;
-use sake::win::ctx::Ctx;
-use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::mutex::MutexKey;
-use sake::win::handles::{Handle, Object};
+use sake::win::api::{Api, api};
+use sake_kernel32_core::wait::calls::single::release_mutex;
 
 /// mutex の関数。
 pub static APIS: [Api; 7] = [
@@ -33,55 +24,5 @@ pub static APIS: [Api; 7] = [
     api!(Kernel32, "CreateMutexExW", pure(namespace) create_mutex_ex_w),
     api!(Kernel32, "OpenMutexA", pure(namespace) open_mutex_a),
     api!(Kernel32, "OpenMutexW", pure(namespace) open_mutex_w),
-    api!(Kernel32, "ReleaseMutex", portable release_mutex),
+    api!(Kernel32, "ReleaseMutex", pure(crate::wait::signaler) release_mutex),
 ];
-
-/// `ReleaseMutex(mutex)`。ハンドルの権利は見ない (SYNCHRONIZE だけのハンドルでも放せる)。
-///
-/// # 契約
-/// - 拒む: 現在のプロセスとスレッドの疑似ハンドルは止める
-/// - 後: 持ち主なら数を一つ減らして TRUE。持ち主でなければ ERROR_NOT_OWNER、mutex でないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 合図を変えられなければ止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
-fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
-    pseudo("ReleaseMutex", handle.0)?;
-    let Some(Object::Mutex(mutex)) = ctx.core().handles.get(handle) else {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-    };
-    match give(ctx, mutex.key)? {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(error) => ctx.fail(error, FALSE),
-    }
-}
-
-/// 呼び出したスレッドが `key` の mutex を一度放す (ReleaseMutex)。
-///
-/// # 契約
-/// - 拒む: 持ち主でなければ ERROR_NOT_OWNER。mutex の状態が無ければ `state` の失敗
-/// - 後: 持った数が一つ減り、0 になれば持ち主を外して合図を 1 にする @test(sake::guests mutex::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 合図を変えられなければ止まる
-pub fn give(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Result<(), WinError>, End> {
-    let process = ctx.process();
-    let me = id_of(ctx, ctx.thread())?;
-    let mutex = ctx.dll_mut().mutexes.get_mut(key).ok_or(state("mutex のハンドルに状態が無い"))?;
-    match mutex.release(me) {
-        Ok(Gave::Held) => {}
-        Ok(Gave::Freed) => {
-            let signal = mutex.signal();
-            ctx.env().kernel.signal(process, signal, SignalOp::Add(1))?;
-        }
-        Err(Refused::NotOwner) => return Ok(Err(WinError::NOT_OWNER)),
-        Err(Refused::NoCount) => return Err(state("mutex を持った回数")),
-    }
-    Ok(Ok(()))
-}
-
-/// `key` の mutex の合図 (持ち主が無いときだけ 1)。
-///
-/// # 契約
-/// - 拒む: mutex の状態が無ければ `state` の失敗
-/// - 後: 合図の資源 @test(sake::guests waitmany::the_default_host_matches_windows)
-pub fn signal_of(kernel32: &Kernel32, key: MutexKey) -> Result<ObjectId, End> {
-    Ok(kernel32.mutexes.get(key).ok_or(state("mutex のハンドルに状態が無い"))?.signal())
-}
-

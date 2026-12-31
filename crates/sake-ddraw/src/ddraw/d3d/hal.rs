@@ -13,7 +13,7 @@ use super::super::api::{DD_OK, read_in, surface};
 use super::super::transfer::{Band, read_surface_band, write_band};
 use super::super::{DDSCAPS_LOCALVIDMEM, DDSCAPS_TEXTURE, Rasterizer, Surface};
 use super::any_device7;
-use super::render::hal_depth;
+use sake_ddraw_core::draw::depths::hal_depth;
 use sake_ddraw_core::creation::DDSCAPS_MIPMAP;
 use sake_ddraw_core::creation::DDPF_STENCILBUFFER;
 use sake_ddraw_core::depth::HalDepth;

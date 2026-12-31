@@ -36,25 +36,36 @@ proptest! {
     #[test]
     fn only_a_screen_resolution_keeps_the_pixel_size(across in 3770_u32..3790, down in prop::sample::select(vec![0_u32, 2835, 3779, 3780])) {
         let loaded = load(&bitmap(across, down)).unwrap_or_else(|_| panic!("BMP は読める"));
-        prop_assert_eq!(loaded.resolution == Resolution::Screen, (3778..=3781).contains(&across) && (3778..=3781).contains(&down));
+        // 片方でも 0 なら解像度は無い (guest/gdipres.golden の bx0 と by0)。
+        prop_assert_eq!(loaded.resolution.is_screen(), down == 0 || (3778..=3781).contains(&across) && (3778..=3781).contains(&down));
     }
 }
 
 #[test]
 fn a_file_without_a_resolution_keeps_the_pixel_size() {
-    assert!(load(&bitmap(0, 0)).is_ok_and(|loaded| loaded.resolution == Resolution::Screen));
+    assert!(load(&bitmap(0, 0)).is_ok_and(|loaded| loaded.resolution == Resolution::SCREEN));
 }
 
 proptest! {
     #[test]
     fn a_drawn_size_scales_with_the_resolution(side in 1_u32..2000, meter in 100_u32..20000) {
         let pixels = sake_geom::Size { width: side, height: side };
-        let drawn = Resolution::Meters([meter, meter]).drawn_size(pixels);
+        let resolution = Resolution::of_meters([meter, meter]);
+        let drawn = resolution.drawn_size(pixels);
         let dots = f64::from(meter) * 0.0254;
-        let close = drawn.is_some_and(|[width, _]| (f64::from(f32::from_bits(width.bits())) - f64::from(side) * 96.0 / dots).abs() <= f64::from(side) * 96.0 / dots * 1e-6);
+        let wanted = if resolution.is_screen() { f64::from(side) } else { f64::from(side) * 96.0 / dots };
+        let close = drawn.is_some_and(|[width, _]| (f64::from(f32::from_bits(width.bits())) - wanted).abs() <= wanted * 1e-6);
         prop_assert!(close);
-        prop_assert_eq!(Resolution::Unmeasured.drawn_size(pixels), None);
-        let dots = Resolution::Dots([sake_vector::real::Real::of(192.0).bits(); 2]).drawn_size(pixels);
-        prop_assert_eq!(dots, Some([sake_vector::real::Real::of(0.5) * sake_vector::real::Real::from_int(side.cast_signed()); 2]));
+        let tiny = Resolution::of_dots([sake_vector::real::Real::of(0.5); 2]);
+        prop_assert_eq!(tiny.drawn_size(pixels), None);
+    }
+
+    #[test]
+    fn a_meter_count_is_a_resolution(meter in 1_u32..100_000) {
+        let [across, down] = Resolution::of_meters([meter, meter]).dots();
+        let dots = f64::from(meter) * 0.0254;
+        prop_assert!((f64::from(f32::from_bits(across.bits())) - dots).abs() <= dots * 1e-6);
+        prop_assert_eq!(across, down);
+        prop_assert_eq!(Resolution::of_meters([meter, meter]).is_screen(), (3778..=3781).contains(&meter));
     }
 }

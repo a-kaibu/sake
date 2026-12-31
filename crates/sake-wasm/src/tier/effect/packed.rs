@@ -155,6 +155,12 @@ impl Tier<'_> {
         self.op(Instruction::LocalSet(r));
         // 入力の条件は、この周のパックの計算が作った XMM と、一つ目と同じ二つ目なら確かめない。
         self.guard(Shape::Packed(size), op, Operands { a, b, r, a_known, b_known, same }, before, step);
+        // 確かめを抜けた実行では、確かめた二つ目の入力は全ての欄が正規化数か 0。次に同じ XMM を読むとき
+        // 確かめ直さなくて済むように記す (一つ目はこの計算が書き直すので記さない)。確かめは周の中で
+        // 読むたびに最初の一度だけ出るので、周を繰り返しても使う前に必ず確かめている。
+        if !b_known && (matches!(op, Arith::Sqrt) || !same) && let Some(reg) = reg && let Some(slot) = self.vec_known.get_mut(usize::from(reg & 7)) {
+            *slot = Some(size);
+        }
         self.op(Instruction::LocalGet(r));
         self.set_vector(dst, (!mask).then_some(size));
     }

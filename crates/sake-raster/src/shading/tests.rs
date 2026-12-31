@@ -178,7 +178,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert!(!half.covers());
     let source = over(Contents::of(vec![7; 32]), false, Action::Draw(Rc::new(half)));
     let expected = [vec![7; 4], [255, 0, 51, 255].repeat(3), vec![7; 16]].concat();
-    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), layers: vec![vec![surface(4, 2)]] };
+    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), layers: vec![vec![surface(4, 2)]], truncates: false };
     let copy = Rc::new(square(parse(Stage::Pixel, &words(0, &samples())).unwrap(), vec![(0, texture)], Vec::new(), [4, 2]));
     assert!(copy.covers());
     let made = over(Contents::of(vec![0; 32]), copy.covers(), Action::Draw(Rc::clone(&copy)));
@@ -227,7 +227,7 @@ proptest! {
     #[test]
     fn a_layer_is_rounded_to_even_and_kept_inside(count in 1usize..6, step in -40i16..40) {
         let layers: Vec<Vec<Slab>> = (0..count).map(|at| vec![Slab { offset: at, row: 4, width: 1, height: 1 }]).collect();
-        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), layers };
+        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), layers, truncates: false };
         let at = f32::from(step) / 4.0;
         let found = texture.layer(at).first().map(|slab| slab.offset);
         // 四分の一ずつの座標の偶数丸め。

@@ -25,6 +25,8 @@ pub enum File {
     Depth,
     /// 標本化 s。
     Sampler,
+    /// 真偽の定数 b。
+    Boolean,
 }
 
 /// 種類と番号。
@@ -55,6 +57,7 @@ impl Register {
             8 => File::Pixel,
             9 => File::Depth,
             10 => File::Sampler,
+            14 => File::Boolean,
             _ => return None,
         };
         Some(Register { file, index: word & 0x7FF })

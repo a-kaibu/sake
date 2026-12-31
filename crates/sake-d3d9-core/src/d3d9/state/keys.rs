@@ -65,6 +65,14 @@ pub(super) fn listed(lists: &[&[(u32, u32)]], kind: u32, number: u32) -> bool {
     host_len(kind).checked_sub(1).and_then(|at| lists.get(at)).is_some_and(|ranges| ranges.iter().any(|(from, to)| *from <= number && number < *to))
 }
 
+/// 標本の番号 `number` を測ったか。画素の 16 個と、D3DDMAPSAMPLER と頂点の 4 個 (guest/d3d9vsampler.golden)。
+///
+/// # 契約
+/// - 後: 16 より小さいか 256 から 260 なら真 @test(tests::known_numbers_end_where_the_hardware_ends)
+const fn sampled(number: u32) -> bool {
+    number < SAMPLERS || matches!(number, DISPLACEMENT..=LAST_VERTEX_SAMPLER)
+}
+
 impl Key {
     /// 番号を測ったか。
     ///
@@ -75,8 +83,8 @@ impl Key {
         match self {
             Key::Render(state) => RENDER_STATES.get(host_len(state)).is_some(),
             Key::Stage(stage, state) => TEXTURE_STAGES.get(host_len(stage)).is_some_and(|states| states.get(host_len(state)).is_some()),
-            Key::Sampler(sampler, state) => sampler < SAMPLERS && SAMPLER_STATE.get(host_len(state)).is_some(),
-            Key::Texture(sampler) => sampler < SAMPLERS,
+            Key::Sampler(sampler, state) => sampled(sampler) && SAMPLER_STATE.get(host_len(state)).is_some(),
+            Key::Texture(sampler) => sampled(sampler),
             Key::Stream(stream) | Key::Frequency(stream) => stream < STREAMS,
             Key::Transform(state) => is_transform(state),
             Key::Plane(plane) => plane < 8,
