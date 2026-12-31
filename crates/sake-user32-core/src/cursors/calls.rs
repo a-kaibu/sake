@@ -35,17 +35,6 @@ pub struct SharedCursors {
 }
 
 impl SharedCursors {
-    /// `first` から一つおきに並ぶ共有のハンドル `handles` (カーソルなら真。アイコンが全て先) の、カーソルの並び。
-    ///
-    /// # 契約
-    /// - 後: 最初のハンドルは `first` のアイコンの数だけ先で、個数はカーソルの数 @test(the_cursors_follow_the_icons)
-    #[must_use]
-    pub fn after(first: Hcursor, handles: impl Iterator<Item = bool>) -> SharedCursors {
-        handles.fold(SharedCursors { first: first.0, count: 0 }, |shared, cursor| {
-            if cursor { SharedCursors { count: shared.count.saturating_add(1), ..shared } } else { SharedCursors { first: shared.first.saturating_add(2), ..shared } }
-        })
-    }
-
     /// `handle` が並びのハンドルか。
     ///
     /// # 契約
@@ -53,6 +42,36 @@ impl SharedCursors {
     #[must_use]
     pub fn contains(self, handle: Hcursor) -> bool {
         handle.0.checked_sub(self.first).is_some_and(|ahead| ahead % 2 == 0 && ahead / 2 < self.count)
+    }
+}
+
+/// システムの共有のアイコンとカーソルのハンドルの並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SharedHandles {
+    /// LoadIconA(NULL, ..) のハンドル。
+    pub icons: SharedCursors,
+    /// LoadCursorA(NULL, ..) のハンドル。
+    pub cursors: SharedCursors,
+}
+
+impl SharedHandles {
+    /// `first` から一つおきに並ぶ共有のハンドル `handles` (カーソルなら真。アイコンが全て先) の、アイコンとカーソルの並び。
+    ///
+    /// # 契約
+    /// - 後: アイコンの並びは `first` から、カーソルの並びはその後 @test(the_shared_icons_come_before_the_cursors)
+    #[must_use]
+    pub fn after(first: Hcursor, handles: impl Iterator<Item = bool>) -> SharedHandles {
+        let none = SharedCursors { first: first.0, count: 0 };
+        handles.fold(SharedHandles { icons: none, cursors: none }, |shared, cursor| {
+            if cursor {
+                let cursors = SharedCursors { count: shared.cursors.count.saturating_add(1), ..shared.cursors };
+                SharedHandles { cursors, ..shared }
+            } else {
+                let icons = SharedCursors { count: shared.icons.count.saturating_add(1), ..shared.icons };
+                let cursors = SharedCursors { first: shared.cursors.first.saturating_add(2), ..shared.cursors };
+                SharedHandles { icons, cursors }
+            }
+        })
     }
 }
 

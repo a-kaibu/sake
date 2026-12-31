@@ -24,6 +24,7 @@ sake_core::cases! {
         UnmeasuredSource = "WIC の源が、実機の答えを測っていないインターフェイスを答えた",
         UnmeasuredSupport = "IsSupported の、使い方か機能の度合いの指定と、合わせた描画先",
         UnmeasuredList = "測っていない描画命令の記録の使い方 (塗りと Clear の他の描画、変えた点の数や混ぜ方、DrawImage の範囲と重ね方)",
+        UnmeasuredEffect = "測っていないエフェクトとその使い方 (Flood と ColorMatrix の 0 番の値と入力、そのままの DrawImage の他)",
         UnmeasuredModes = "混ぜ方か長さの単位を変えた描画先に描く方法",
         UnmeasuredOptions = "作れるか測っていない文脈とビットマップの選択肢",
         UnmeasuredInterface = "オブジェクトが答えるか測っていない IID",

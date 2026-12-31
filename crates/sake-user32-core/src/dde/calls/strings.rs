@@ -119,7 +119,7 @@ pub fn query(view: View<'_>, strings: Strings, (instance, string, out, room, cod
     let Some(units) = dde.strings.name(atom) else {
         return if asking { Ok(Answer::new(0)) } else { Err(refused(DdeCase::QueryBuffer)) };
     };
-    let encoded: Vec<u8> = if unicode { units.iter().flat_map(|unit| unit.to_le_bytes()).collect() } else { encode_into(units, strings.page, true, b'?', None).bytes };
+    let encoded: Vec<u8> = if unicode { units.iter().flat_map(|unit| unit.to_le_bytes()).collect() } else { encode_into(units, strings.page, true, b'?', None).bytes.into_vec() };
     let length = if unicode { units.len() } else { encoded.len() };
     if asking {
         return Ok(Answer::new(word(length)?));
