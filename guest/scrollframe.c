@@ -117,6 +117,25 @@ static void pair(HINSTANCE module, HWND parent, const char *name, UINT mask, int
     set(" vertical again", 1, 3u, 0, 50, 5, 0, TRUE);
 }
 
+/* 最大が最小より小さい範囲と、長さが 31 ビットに収まらない範囲。前に置いた範囲があるバーと無いバーで、何が残るかを見る。 */
+static void reversed(HINSTANCE module, HWND parent) {
+    put("reversed\r\n");
+    watched = made(module, parent);
+    set("reversed new", 1, 3u, 0, -1, 0, 0, TRUE);
+    set("reversed new again", 1, 3u, 0, -1, 0, 0, TRUE);
+    set("movable", 1, 0x17u, 0, 100, 10, 40, TRUE);
+    set("reversed over movable", 1, 3u, 0, -1, 0, 0, TRUE);
+    set("movable", 1, 0x17u, 0, 100, 10, 40, TRUE);
+    set("reversed far", 1, 0x17u, 5, 2, 3, 4, TRUE);
+    set("movable", 1, 0x17u, 0, 100, 10, 40, TRUE);
+    set("reversed position only", 1, 4u, 5, 2, 3, 70, TRUE);
+    set("reversed range only", 1, 1u, 9, -9, 0, 0, TRUE);
+    set("movable", 1, 0x17u, 0, 100, 10, 40, TRUE);
+    set("too long", 1, 3u, (int)0x80000000u, 0x7FFFFFFF, 10, 0, TRUE);
+    set("movable", 1, 0x17u, 0, 100, 10, 40, TRUE);
+    set("longest", 1, 3u, 0, 0x7FFFFFFF, 10, 0, TRUE);
+}
+
 void entry(void) {
     HINSTANCE module = (HINSTANCE)GetModuleHandleA(NULL);
     WNDCLASSA class_ = {0};
@@ -146,5 +165,6 @@ void entry(void) {
     pair(module, parent, "flat", 3u, 5, 5, 0, 5, 5, 0);
     pair(module, parent, "all fields", 0x17u, 0, 1, 2, 0, 1, 2);
     pair(module, parent, "range only", 1u, 0, 0, 0, 0, 0, 0);
+    reversed(module, parent);
     ExitProcess(42);
 }
