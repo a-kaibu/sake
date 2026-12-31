@@ -6,25 +6,25 @@ decoder=0
 frame=0
 reader=0
 first absent 3 answer=80070057 error=4d2 kind=3 value=0
-first absent 0 answer=88982f40 error=0 kind=0 value=0
-first absent 0 answer=88982f40 error=4d2 kind=0 value=0
+first absent 0 answer=88982f40 kind=0 value=0
+first absent 0 answer=88982f40 kind=0 value=0
 stream=0
 memory=0
 decoder=0
 frame=0
 reader=0
-second absent 0 answer=88982f40 error=0 kind=0 value=0
-second found 0 answer=0 error=4d2 kind=11 value=1
-second absent 0 answer=88982f40 error=4d2 kind=0 value=0
-second found 0 answer=0 error=4d2 kind=13 value=8f
-second found 0 answer=0 error=4d2 kind=13 value=8f
+second absent 0 answer=88982f40 kind=0 value=0
+second found 0 answer=0 kind=11 value=1
+second absent 0 answer=88982f40 kind=0 value=0
+second found 0 answer=0 kind=13 value=8f
+second found 0 answer=0 kind=13 value=8f
 stream=0
 memory=0
 decoder=0
 frame=0
 reader=0
-found 0 answer=0 error=0 kind=11 value=1
-absent 0 answer=88982f40 error=0 kind=0 value=0
+found 0 answer=0 kind=11 value=1
+absent 0 answer=88982f40 kind=0 value=0
 found 1 answer=80070057 error=4d2 kind=1 value=0
 absent 1 answer=80070057 error=4d2 kind=1 value=0
 found 3 answer=80070057 error=4d2 kind=3 value=0

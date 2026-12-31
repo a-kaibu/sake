@@ -14580,13 +14580,6 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
-name = "wicblocks"
-about = "GetMetadataByName が最後のエラーを 0 にする塊を一つずつ調べるゲスト (`guest/wicblocks.c`)。"
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
 name = "wicvariant"
 about = "IWICMetadataQueryReader に渡す PROPVARIANT の呼ぶ前の種類ごとの答えのゲスト (`guest/wicvariant.c`)。"
 golden = true

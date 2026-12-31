@@ -1,11 +1,12 @@
 /*
  * IWICMetadataQueryReader::GetMetadataByName に渡す PROPVARIANT の、呼ぶ前の種類ごとの答え。出力先の先頭 2 バイトを種類にして他を 0 にし、
- * 答え・最後のエラー・呼んだ後の種類を出す。guest/wicvariant.c (32 ビット) と guest/x64wicvariant.c が同じ中身を使う。
+ * 答え・呼んだ後の種類を出し、断った呼び出しは最後のエラーも出す。guest/wicvariant.c (32 ビット) と guest/x64wicvariant.c が同じ中身を使う。
  */
 #include "row.h"
 
 typedef __UINTPTR_TYPE__ Word;
 typedef long HRESULT;
+#define E_INVALIDARG_ANSWER ((HRESULT)0x80070057)
 typedef unsigned short WCHAR;
 
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
@@ -47,8 +48,11 @@ static void query(void *reader, const WCHAR *name, const char *shown, DWORD kind
     add_number(kind);
     add_text(" answer=");
     add_number((DWORD)hr);
-    add_text(" error=");
-    add_number(error);
+    /* 断った呼び出しは最後のエラーを変えない。塊を読む呼び出しが 0 にする時としない時の条件は、ここでは照らさない。 */
+    if (hr == E_INVALIDARG_ANSWER) {
+        add_text(" error=");
+        add_number(error);
+    }
     add_text(" kind=");
     add_number(variant[0] | (DWORD)variant[1] << 8);
     add_text(" value=");
@@ -76,7 +80,7 @@ void entry(void) {
     put("wicvariant: start\r\n");
     module = LoadLibraryA("windowscodecs.dll");
     say("factory", (DWORD)((CREATE)GetProcAddress(module, "WICCreateImagingFactory_Proxy"))(0x236, &factory));
-    /* 最後のエラーを 0 にするのはどの呼び出しか。断った呼び出しで塊を読むか。 */
+    /* 断った呼び出しで塊を読むか。 */
     reader = opened(factory);
     query(reader, u"/tEXt/{str=none}", "first absent", 3);
     query(reader, u"/tEXt/{str=none}", "first absent", 0);

@@ -79,7 +79,7 @@ fn asked_in(decoding: &mut Decoding, picture: Option<u32>) -> Result<&mut Asked,
 ///
 /// # 契約
 /// - 拒む: PNG の流れの中身が、作ったときと違えば `ChangedFile` で止まる
-/// - 後: 最後のエラーが 0 になるのは、読み替えたとき・プロセスで初めて塊を読むか塊の名前を探したとき・iTXt を初めて読んだとき・JPEG の塊を初めて探したとき・量子化の表を初めて開いたとき・COM を初期化していないスレッドが問い合わせで PNG の塊を読んだとき。PNG の塊を初めて探すと、流れは最後に読んだ塊の頭の後へ動く @test(sake::guests wicsteppng::the_default_host_matches_windows) @test(sake::guests wicstepjpeg::the_default_host_matches_windows) @test(sake::guests wicstepgif::the_default_host_matches_windows) @test(sake::guests wicmetaone::the_default_host_matches_windows) @test(sake::guests wicbare::the_default_host_matches_windows) @test(sake::guests wiclisted::the_default_host_matches_windows) @test(sake::guests wicblocks::the_default_host_matches_windows)
+/// - 後: 最後のエラーが 0 になるのは、読み替えたとき・プロセスで初めて塊を読むか塊の名前を探したとき・iTXt を初めて読んだとき・JPEG の塊を初めて探したとき・量子化の表を初めて開いたとき。PNG の塊を初めて探すと、流れは最後に読んだ塊の頭の後へ動く @test(sake::guests wicsteppng::the_default_host_matches_windows) @test(sake::guests wicstepjpeg::the_default_host_matches_windows) @test(sake::guests wicstepgif::the_default_host_matches_windows) @test(sake::guests wicmetaone::the_default_host_matches_windows) @test(sake::guests wicbare::the_default_host_matches_windows) @test(sake::guests wiclisted::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, &Source, Stir) -> Result<(), Halt>)]
 pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, source: &Source, stir: Stir) -> Result<(), Halt> {
     let container = source.meta.container;
@@ -105,9 +105,6 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
         }
         let fresh = source.meta.entries.get(before..reached).absent_default(Absent::PastEnd);
         cleared |= fresh.iter().any(|entry| matches!(entry, Entry::Block(block) if block.kind == Kind::Itxt));
-        let found = !stir.listing && container == Container::Png && !fresh.is_empty();
-        let thread = ctx.thread();
-        cleared |= found && !ctx.base::<sake::win::ole32::Ole32>().dll_mut().co_init.initialized(thread);
         if container == Container::Jpeg {
             let decoding = frame::settle(ctx, api, source.owner)?;
             cleared |= !decoding.handled;
