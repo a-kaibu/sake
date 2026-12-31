@@ -3465,6 +3465,7 @@ dependencies = [
  "sake-ssa",
  "sake-wasmi",
  "sake-x64",
+ "smallvec",
  "wasm-encoder",
  "wasmi",
  "wasmparser 0.263.0",
