@@ -1,4 +1,4 @@
-//! アクセラレータ: 表の関数の借りる状態と表の行、資源の表を読む LoadAcceleratorsA・W、キーのメッセージを表に合わせて送る
+//! アクセラレータ: 表の関数の借りる状態と表の行、キーのメッセージを表に合わせて送る
 //! TranslateAcceleratorA・TranslateAcceleratorW。表、行の読み書き、合い方、メニューの段は [`sake_user32_core::accel`]。
 //!
 //! Windows 実機 (guest/translateaccel.golden・accelkeys.golden・accelansi.golden・accelinit.golden、日本語版は accelkeys.ja-golden・
@@ -6,11 +6,8 @@
 //! でも消した表でも) 0。ここまで最後のエラーは変えない。次に、壊したウィンドウは ERROR_INVALID_WINDOW_HANDLE、表でない値は
 //! ERROR_INVALID_ACCEL_HANDLE で 0。
 
-mod load;
-
 pub use sake_user32_core::accel::Accels;
 pub(crate) use sake_user32_core::accel::route::{Route, Stage, WM_COMMAND, WM_INITMENU, WM_INITMENUPOPUP, WM_UNINITMENUPOPUP};
-use self::load::{load_accelerators_a, load_accelerators_w};
 use crate::User;
 use crate::cases::User32Case;
 use crate::seq::{self, Done, Send, Step, Words};
@@ -18,6 +15,7 @@ use crate::text::Text;
 
 use sake_kernel32_core::codepage::CodePage;
 use sake_user32_core::accel::calls::{self, Accelerating};
+use sake_user32_core::accel::load::{LoadAccelerators, Loading};
 use sake_user32_core::accel::keys::{Input, first_match, typed, typed_bytes};
 use sake_user32_core::accel::route::{Act, FROM_ACCELERATOR, Lost, Target, place, searches_system_menu, stage};
 use sake_user32_core::accel::{FALT, FCONTROL, FSHIFT};
@@ -51,12 +49,19 @@ fn accelerating<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Accelerating<'a> {
     Accelerating { accels: &mut user.accels, guest: Guest::new(env, process), pages }
 }
 
+/// LoadAcceleratorsA・W の借りる状態。
+fn loading<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Loading<'a> {
+    let (user, core, env) = ctx.parts();
+    let (process, image_base) = (core.process, core.image_base);
+    Loading { accels: &mut user.accels, guest: Guest::new(env, process), image_base }
+}
+
 /// アクセラレータの表の関数。
 pub static APIS: [Api; 9] = [
     row!(User32, "CreateAcceleratorTableA", pure(accelerating) calls::create_accelerator_table_a, FirstUse::CALLED),
     row!(User32, "CreateAcceleratorTableW", pure(accelerating) calls::create_accelerator_table_w, FirstUse::CALLED),
-    row!(User32, "LoadAcceleratorsA", load_accelerators_a, FirstUse::CALLED),
-    row!(User32, "LoadAcceleratorsW", load_accelerators_w, FirstUse::CALLED),
+    row!(User32, "LoadAcceleratorsA", narrow step(loading) LoadAccelerators<false>, FirstUse::CALLED),
+    row!(User32, "LoadAcceleratorsW", narrow step(loading) LoadAccelerators<true>, FirstUse::CALLED),
     row!(User32, "CopyAcceleratorTableA", pure(accelerating) calls::copy_accelerator_table_a, FirstUse::CALLED),
     row!(User32, "CopyAcceleratorTableW", pure(accelerating) calls::copy_accelerator_table_w, FirstUse::CALLED),
     row!(User32, "DestroyAcceleratorTable", pure(accelerating) calls::destroy_accelerator_table, FirstUse::CALLED),
