@@ -180,3 +180,20 @@ fn x64_zero_equality_uses_eqz_and_matches_the_reference() {
         }
     }
 }
+
+/// 32 ビットの積の結果は両方の引数の幅に収まり、書き戻す前にもう一度幅を切らない。
+#[test]
+fn x64_dword_and_needs_no_result_mask() {
+    use sake_ssa::ir::{Bin, Node};
+    // and eax,ecx; jmp +0
+    let bytes = [0x21, 0xc8, 0xeb, 0];
+    for (a, b) in [(0, u64::MAX), (u64::MAX, 0xFFFF_FFFF_8000_0001), (0xA5A5_A5A5_FF00_FF00, 0x5A5A_5A5A_00FF_00FF)] {
+        let mut case = program(&bytes, b);
+        case.cpu.set_reg(Reg::Rax, a);
+        let block = simplify(&lifted::<X64>(&case));
+        let result = block.steps[0].after.regs[0];
+        let Some(Node::Bin(Bin::And, left, right)) = block.node(result) else { panic!("結果は積である") };
+        assert!(block.constant(left).is_none() && block.constant(right).is_none());
+        super::wide_module::check_standalone_budget::<X64>(&case);
+    }
+}
