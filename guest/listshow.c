@@ -414,6 +414,7 @@ static void run(void) {
     scene("empty", parent, 0x46010241u, font);
     rows_at("hidden plain", parent, 0x46010241u, 0, 1, font);
     rows_at("hidden extended", parent, 0x46010241u, 0x10, 1, font);
+    listed("items", parent, 0x46010241u, images, font, 0);
     listed("no images", parent, 0x46010241u, NULL, font, 0);
 }
 

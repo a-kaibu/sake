@@ -98,6 +98,8 @@ pub enum Step {
         /// 前の知らせの答え。
         answer: u32,
     },
+    /// 一覧の項目の像を comctl32 の ImageList_Draw で描く。
+    Image(Picture),
     /// 列の結果をこの値にする。
     Finish(u32),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。
@@ -130,6 +132,21 @@ impl Step {
     pub const fn tell(hwnd: Hwnd, words: Words) -> Step {
         Step::Send(Send::values(hwnd, words))
     }
+}
+
+/// ウィンドウの DC に描く像リストの一つの像。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Picture {
+    /// ウィンドウ。
+    pub window: Hwnd,
+    /// 像のリスト。
+    pub images: u32,
+    /// 像の番号。
+    pub index: u32,
+    /// 左上の横の位置。
+    pub x: i32,
+    /// 左上の縦の位置。
+    pub y: i32,
 }
 
 /// 送り終えたときの続き。
