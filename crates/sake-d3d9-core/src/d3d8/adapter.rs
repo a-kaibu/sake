@@ -30,7 +30,7 @@ pub struct Tables {
     /// `types` の列の形式。
     pub display_formats: &'static [u32],
     /// CheckDeviceFormat と CheckDepthStencilMatch の答え。
-    pub columns: Columns<17, 7>,
+    pub columns: Columns<84, 7>,
     /// 装置の種類ごとの GetDeviceCaps。
     pub adapter_caps: &'static [Caps],
     /// CheckDeviceType の、装置の種類とアダプターの形式ごとの、全画面と窓の答え。

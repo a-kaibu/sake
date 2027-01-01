@@ -41,6 +41,9 @@ impl<M: Machine> Processes<M> {
     /// - 後: 子のプロセスは親のメモリ (写すなら、分け合う所の他は写し)・記述子・シグナルの設定で、スレッドは親のプロセスのまま、0 の答えから続ける @test(processes_behave_like_linux) @test(threads_behave_like_linux)
     /// - 失敗: 変えうる self, disk, parent — 途中まで作って止まる (実行は終わる)
     pub(super) fn spawn<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, parent: &mut Task<M::Cpu>, disk: &mut Disk<S>, spawn: Spawn, now: u64) -> Result<Result<u32, crate::mman::Failure>, End> {
+        if !self.admits(parent) {
+            return Ok(Err(crate::mman::Failure::Errno(crate::errno::Errno::Again)));
+        }
         let mut cpu = parent.placed.cpu.clone();
         M::answer(&mut cpu, 0);
         M::returned(&mut cpu);

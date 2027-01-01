@@ -6,8 +6,8 @@
 //! - 像は初めの列の左端から 2 画素、行の高さの真ん中。
 //! - フォーカスの無い一覧は、LVS_SHOWSELALWAYS なら選んだ項目の文字の後ろ (LVIR_SELECTBOUNDS の像の右) を COLOR_3DFACE で塗り、
 //!   他は選びを描かない。
-//! - フォーカスのある一覧の、選びとフォーカスの両方のある項目は、同じ矩形を COLOR_HIGHLIGHT で塗って点線で囲み、文字を
-//!   COLOR_HIGHLIGHTTEXT で描く。像は ILD_SELECTED で描く。
+//! - フォーカスのある一覧の選んだ項目は、同じ矩形を COLOR_HIGHLIGHT で塗り、文字を COLOR_HIGHLIGHTTEXT で描く。像は
+//!   ILD_SELECTED で描く。フォーカスの項目は同じ矩形を点線で囲む (選んでいない項目は塗らない)。
 
 use sake_gdi32_core::look::Smoothing;
 use sake_geom::{Point, Size};
@@ -58,14 +58,13 @@ pub struct Painting {
 /// 一覧が描く枡を、描く順に。
 ///
 /// # 契約
-/// - 拒む: 親に像の番号を問う項目、フォーカスのある一覧の選びとフォーカスの片方だけの項目、行全体を選ぶ一覧の描く選び、他の状態の項目、並べ替えた列の順、罫線は描き方を測っていないので `VisibleControlRepaint` @test(only_plain_rows_are_painted)
+/// - 拒む: 親に像の番号を問う項目、行全体を選ぶ一覧の描く選びと点線、他の状態の項目、並べ替えた列の順、罫線は描き方を測っていないので `VisibleControlRepaint` @test(only_plain_rows_are_painted)
 /// - 後: 先頭の行から、上の端がクライアントに入る行の全ての列 @test(the_cells_of_the_visible_rows) @test(sake::guests listshow::the_default_host_matches_windows)
 pub fn cells(list: &ListView, painting: Painting) -> Result<Vec<Cell>, User32Case> {
     let Painting { height, focused, keeps_selection } = painting;
     let plain = list.rows.iter().all(|row| row.image != ASKED_IMAGE) && list.order.leads_with_the_first() && !list.extended.gridlines() && list.rows.iter().all(|row| {
-        let shown = (focused || keeps_selection) && row.state & SELECTED != 0;
-        let both = row.state == 0 || row.state == SELECTED | FOCUSED;
-        row.state & !(SELECTED | FOCUSED) == 0 && (!focused || both) && !(shown && list.extended.full_row())
+        let shown = (focused || keeps_selection) && row.state & SELECTED != 0 || focused && row.state & FOCUSED != 0;
+        row.state & !(SELECTED | FOCUSED) == 0 && !(shown && list.extended.full_row())
     });
     if !plain {
         return Err(User32Case::VisibleControlRepaint);
@@ -102,6 +101,8 @@ pub struct Place {
     pub icon: Size<u32>,
     /// 初めの列の選びの描き方。
     pub mark: Mark,
+    /// 初めの列を点線で囲むか。
+    pub caret: bool,
 }
 
 /// 選びの描き方。
@@ -111,7 +112,7 @@ pub enum Mark {
     Plain,
     /// フォーカスの無い一覧に残す選び。
     Kept,
-    /// フォーカスのある一覧の選びとフォーカス。
+    /// フォーカスのある一覧の選び。
     Lit,
 }
 
@@ -132,12 +133,13 @@ impl ListView {
             _ => Size { width: 0, height: 0 },
         };
         let selected = first && self.row(cell.item).is_some_and(|row| row.state & SELECTED != 0);
+        let caret = first && focused && self.row(cell.item).is_some_and(|row| row.state & FOCUSED != 0);
         let mark = match (selected, focused, keeps_selection) {
             (true, true, _) => Mark::Lit,
             (true, false, true) => Mark::Kept,
             _ => Mark::Plain,
         };
-        Some(Place { left, width: column.width, top, first, format: column.format, row: self.line, icon, mark })
+        Some(Place { left, width: column.width, top, first, format: column.format, row: self.line, icon, mark, caret })
     }
 }
 
@@ -159,18 +161,21 @@ pub fn image_at(place: Place) -> Option<Point<i64>> {
 ///
 /// # 契約
 /// - 拒む: 左寄せと右寄せの他の書式と、列の内側に入らない文字は省き方を測っていないので `VisibleControlRepaint` @test(a_text_stays_inside_its_column)
-/// - 後: 選んだ枡の面 (フォーカスがあれば点線も)、行の真ん中の、寄せた位置の文字 (空の文字は描かない) @test(a_text_stays_inside_its_column) @test(a_chosen_cell_is_filled_behind_the_text) @test(sake::guests listshow::the_default_host_matches_windows)
+/// - 後: 選んだ枡の面とフォーカスの点線、行の真ん中の、寄せた位置の文字 (空の文字は描かない) @test(a_text_stays_inside_its_column) @test(a_chosen_cell_is_filled_behind_the_text) @test(sake::guests listshow::the_default_host_matches_windows)
 pub fn cell_ops<B>(place: Place, text: Vec<u8>, extent: Size<u32>) -> Result<Vec<Draw<B>>, User32Case> {
-    let Place { left, width, top, first, format, icon, row, mark } = place;
+    let Place { left, width, top, first, format, icon, row, mark, caret } = place;
     let mut draws = Vec::new();
-    if mark != Mark::Plain {
+    if mark != Mark::Plain || caret {
         let label = Label { text: i32::clamped(extent.width), column: width, icon: icon.width };
         let (from, to) = (i64::from(label.start()), i64::from(label.right()));
         let area = Area { left: left.saturating_add(from), top, right: left.saturating_add(to), bottom: top.saturating_add(i64::from(row)) };
-        let back = if mark == Mark::Lit { Color::Highlight } else { Color::Face3d };
-        draws.push(Draw::Fill(area, Ink::System(back)));
-        if mark == Mark::Lit {
-            // 点線は下の色との排他的論理和なので、白で COLOR_HIGHLIGHT と重ねる。
+        match mark {
+            Mark::Plain => {}
+            Mark::Kept => draws.push(Draw::Fill(area, Ink::System(Color::Face3d))),
+            Mark::Lit => draws.push(Draw::Fill(area, Ink::System(Color::Highlight))),
+        }
+        if caret {
+            // 点線は下の色との排他的論理和なので、白で描く (COLOR_WINDOW の上は黒、COLOR_HIGHLIGHT の上は橙になる)。
             draws.push(Draw::Dots(area, Ink::System(Color::HighlightText)));
         }
     }

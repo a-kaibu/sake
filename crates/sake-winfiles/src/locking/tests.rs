@@ -33,7 +33,7 @@ pub(crate) struct World {
     waits: LockWaits,
     woken: Vec<ThreadId>,
     done: Vec<FileKey>,
-    memory: BTreeMap<u32, u8>,
+    pub(crate) memory: BTreeMap<u32, u8>,
     /// ハンドルを閉じる試験の覚え。
     pub(crate) handles: sake_kernel32_core::handles::Handles,
     pub(crate) closed: Vec<FileKey>,
