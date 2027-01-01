@@ -18059,6 +18059,11 @@ about = "Direct3D 11 のアルファから覆いを作る混ぜの状態を調�
 golden = true
 
 [[guest]]
+name = "d3d11ignored"
+about = "Direct3D 11 の働かない GenerateMips と ResolveSubresource を調べるゲスト (`guest/d3d11ignored.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
