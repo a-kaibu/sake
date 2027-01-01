@@ -19,7 +19,14 @@ impl Texture<'_> {
             return keyed(snapped(across), snapped(down));
         }
         let ((left, far), (top, below)) = (step(across, self.subtexel), step(down, self.subtexel));
-        let shared = |first: i32, weight: i32| [(first, STEPS.saturating_sub(weight)), (first.saturating_add(1), weight)];
-        shared(left, far).into_iter().filter(|(_, weight)| *weight != 0).all(|(column, _)| shared(top, below).into_iter().filter(|(_, weight)| *weight != 0).all(|(row, _)| keyed(column, row)))
+        let (right, bottom) = (left.saturating_add(1), top.saturating_add(1));
+        let (near, above) = (STEPS.saturating_sub(far), STEPS.saturating_sub(below));
+        let parts = [(left, top, [near, above]), (right, top, [far, above]), (left, bottom, [near, below]), (right, bottom, [far, below])];
+        for (column, row, weights) in parts {
+            if !weights.contains(&0) && !keyed(column, row) {
+                return false;
+            }
+        }
+        true
     }
 }

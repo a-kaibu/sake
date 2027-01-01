@@ -128,7 +128,7 @@ pub const fn color_key(picture: PixelMasks, low: u32) -> Option<Key> {
     }
     let alpha = if flags & DDPF_ALPHAPIXELS == 0 { 0 } else { alpha };
     let measured = matches!((bits, red, green, blue, alpha), (16, 0xf800, 0x07e0, 0x1f, 0) | (16, 0x7c00, 0x03e0, 0x1f, 0 | 0x8000) | (32, 0x00ff_0000, 0xff00, 0xff, 0 | 0xff00_0000));
-    if !measured || low & alpha != 0 {
+    if !measured || (flags & DDPF_ALPHAPIXELS != 0 && alpha == 0) || low & alpha != 0 {
         return None;
     }
     Some(Key { value: low & (red | green | blue), mask: red | green | blue | alpha })
