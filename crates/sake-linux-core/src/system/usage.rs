@@ -16,6 +16,8 @@ pub struct Usage {
     pub mapped: u64,
     /// 約束した量 (書ける対応づけと共有の対応づけの大きさ)。
     pub committed: u64,
+    /// メモリに固定した量。固定した内容は、追い出せない側に数える。
+    pub locked: u64,
 }
 
 impl Usage {
@@ -33,14 +35,14 @@ impl Usage {
             ("Buffers", 0),
             ("Cached", self.shared),
             ("SwapCached", 0),
-            ("Active", resident),
+            ("Active", resident.saturating_sub(self.locked)),
             ("Inactive", 0),
-            ("Active(anon)", resident),
+            ("Active(anon)", resident.saturating_sub(self.locked)),
             ("Inactive(anon)", 0),
             ("Active(file)", 0),
             ("Inactive(file)", 0),
-            ("Unevictable", 0),
-            ("Mlocked", 0),
+            ("Unevictable", self.locked),
+            ("Mlocked", self.locked),
             ("SwapTotal", 0),
             ("SwapFree", 0),
             ("Dirty", 0),

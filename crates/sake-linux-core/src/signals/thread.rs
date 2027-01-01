@@ -12,6 +12,17 @@ impl Signals {
     /// - 後: 追われている間は、捨てる動作のシグナルも残り、配る前に [`super::Due::Reports`] になる @test(sake-linux-core signals::tests::traced_signals_are_reported)
     pub const fn trace(&mut self, traced: bool) {
         self.traced = traced;
+        if !traced {
+            self.trap = None;
+        }
+    }
+
+    /// 追われているスレッドに、`signal` のグループの停止に加わらせる。
+    ///
+    /// # 契約
+    /// - 後: 次に [`Signals::due`] が [`super::Due::Traps`] を返し、待っている呼び出しは中断する @test(sake-linux-core signals::tests::a_joined_stop_comes_first)
+    pub const fn join_stop(&mut self, signal: Signal) {
+        self.trap = Some(signal);
     }
 
     /// 追われているか。

@@ -3,12 +3,15 @@
 //!
 //! 溜め方と確保の失敗と戻り値と errno は macOS の答え (kikizake の組 `dynamic`)。確かめていない形は対応範囲の外で止まる。
 
+
 use sake_core::host::{Clock, Console, Written};
 use sake_files::store::Store;
 use sake_files::Refusal;
 use sake_guestmem::region::Region;
 use sake_mac_core::format;
 use sake_mac_core::heap::Heap;
+use sake_ordered::BTreeMap;
+use sake_mac_core::semaphore::Semaphore;
 use sake_mac_core::locale::Locale;
 use sake_mac_core::thread::Keys;
 use sake_mac_core::threads::Threads;
@@ -26,6 +29,7 @@ mod threads;
 pub use threads::{Local, Spawned};
 mod standard;
 mod mutexes;
+mod semaphores;
 mod program;
 mod state;
 use state::Done;
@@ -33,6 +37,7 @@ mod streams;
 mod system;
 mod runtime;
 mod time;
+pub(crate) use time::BOOTED;
 mod variadic;
 
 
@@ -68,6 +73,8 @@ pub struct Libc {
     pub(crate) local: Local,
     /// 作ったスレッド。
     threads: Threads,
+    /// `dispatch_semaphore_create` の作った semaphore (番地ごと)。
+    semaphores: BTreeMap<u64, Semaphore>,
     /// `pthread_key_create` の鍵と値。
     keys: Keys,
     /// `setlocale` の地域。
@@ -132,11 +139,17 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 cpu.rip = self.signals.abort;
                 Ok(Outcome::Continue)
             }
+            // (例外を起こす命令へ移る。ハンドラがあれば呼ばれる)
+            Ok(Done::Trap) => {
+                cpu.rip = self.signals.crash;
+                Ok(Outcome::Continue)
+            }
             Ok(Done::Spawn(spawned)) => {
                 cpu.set_reg(Reg::Rax, 0);
                 Ok(Outcome::Spawn(spawned))
             }
             Ok(Done::Blocked) => Ok(Outcome::Blocked),
+            Ok(Done::Until(deadline)) => Ok(Outcome::Sleeping(deadline)),
             Ok(Done::Over) => Ok(Outcome::Over),
             Ok(Done::Yield) => {
                 cpu.set_reg(Reg::Rax, 0);
