@@ -9,6 +9,7 @@ use sake_winapi::args::{ComObject, Flags, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::portable::WordOut;
+use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt};
 use sake_winfiles::path::terminated;
 
@@ -22,6 +23,10 @@ use crate::shell::{Known, Shell, guest, heap_copy, refused};
 
 /// IID_IShellItem。
 const IID_ISHELLITEM: [u8; 16] = guid(0x43826D1E_E718_42EE_BC55_A1E261C37BFE);
+/// IID_IShellFolder (BHID_SFObject で測った IID)。
+const IID_ISHELLFOLDER: [u8; 16] = guid(0x000214E6_0000_0000_C000_000000000046);
+/// IID_IStream (BHID_Stream で測った IID)。
+const IID_ISTREAM: [u8; 16] = guid(0x0000000C_0000_0000_C000_000000000046);
 /// IID_IDataObject (項目が答えないと測った IID)。
 const IID_IDATAOBJECT: [u8; 16] = guid(0x0000010E_0000_0000_C000_000000000046);
 /// BHID_SFObject。
@@ -98,8 +103,8 @@ pub fn sh_create_item_from_parsing_name(state: &mut dyn Shell, (name, context, i
 
 /// 有った項目 `item` のオブジェクトを作り、IID `iid` のポインタを書く。
 fn create(state: &mut dyn Shell, item: Item, iid: [u8; 16], out: WordOut) -> Result<Answer, Halt> {
-    // PC の他の項目を作ると、最後のエラーは ERROR_MORE_DATA になる (IID を断るときも)。
-    let error = if item == Item::Computer { WinError::SUCCESS } else { WinError::MORE_DATA };
+    // PC の他の項目を作ると、32 ビットの最後のエラーは ERROR_MORE_DATA になる (IID を断るときも)。x64 では 0。
+    let error = if item == Item::Computer || state.word() == Word::Wide { WinError::SUCCESS } else { WinError::MORE_DATA };
     let Some(face) = Items::wanted(iid).map_err(refused)? else {
         return put_pointer(state, out, 0, Answer::fail(error, E_NOINTERFACE));
     };
@@ -171,7 +176,12 @@ pub fn get_parent(state: &mut dyn Shell, (this, out): (ComObject, WordOut)) -> R
         return put_pointer(state, out, 0, Answer::new(MK_E_NOOBJECT));
     };
     let created = open::<Items>(state, parent)?;
-    put_pointer(state, out, created, Answer::new(S_OK))
+    // x64 の実機は最後のエラーを 0 にする (32 ビットでは変えない)。
+    let answered = match state.word() {
+        Word::Narrow => Answer::new(S_OK),
+        Word::Wide => Answer::fail(WinError::SUCCESS, S_OK),
+    };
+    put_pointer(state, out, created, answered)
 }
 
 /// `IShellItem::GetAttributes(this, 問う印, 出力先)`。
@@ -211,11 +221,11 @@ pub fn compare(state: &mut dyn Shell, (this, other, hint, out): (ComObject, ComO
 ///
 /// # 契約
 /// - 拒む: 結合の文脈、測っていない組、NULL の出力先
-/// - 後: ファイルの BHID_SFObject とフォルダーの BHID_Stream は NULL で E_FAIL @test(only_the_measured_handler_is_refused_with_a_result) @test(sake::guests shellitem::the_default_host_matches_windows)
+/// - 後: ファイルの BHID_SFObject と IShellFolder、フォルダーの BHID_Stream と IStream は NULL で E_FAIL @test(only_the_measured_handler_is_refused_with_a_result) @test(sake::guests shellitem::the_default_host_matches_windows)
 ///
 /// # Errors
 /// 上の拒むものと、触れられない番地。
-pub fn bind_to_handler(state: &mut dyn Shell, (this, context, handler, _, out): (ComObject, Va, Va, Va, WordOut)) -> Result<Answer, Halt> {
+pub fn bind_to_handler(state: &mut dyn Shell, (this, context, handler, iid, out): (ComObject, Va, Va, Va, WordOut)) -> Result<Answer, Halt> {
     let item = item_of(state, this)?;
     if context.get() != 0 {
         return Err(refused(Shell32Case::ItemBindContext));
@@ -224,8 +234,9 @@ pub fn bind_to_handler(state: &mut dyn Shell, (this, context, handler, _, out): 
         return Err(refused(Shell32Case::NullItemOutput));
     }
     let handler: [u8; 16] = guest(state).read(handler)?;
+    let iid: [u8; 16] = guest(state).read(iid)?;
     let measured = match kind(state, &item)? {
-        Kind::Node(node) => handler == if node.folder { BHID_STREAM } else { BHID_SFOBJECT },
+        Kind::Node(node) => (handler, iid) == if node.folder { (BHID_STREAM, IID_ISTREAM) } else { (BHID_SFOBJECT, IID_ISHELLFOLDER) },
         Kind::Desktop | Kind::Computer | Kind::Drive => false,
     };
     if !measured {

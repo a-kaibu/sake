@@ -9,12 +9,14 @@ use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
 use sake_winfiles::searching::sole::path;
 
-use super::{BHID_SFOBJECT, BHID_STREAM, bind_to_handler, get_attributes, get_display_name, IID_ISHELLITEM, compare, get_parent, sh_create_item_from_parsing_name};
+use super::{BHID_SFOBJECT, BHID_STREAM, IID_ISHELLFOLDER, IID_ISTREAM, bind_to_handler, get_attributes, get_display_name, IID_ISHELLITEM, compare, get_parent, sh_create_item_from_parsing_name};
 use crate::item::{E_FAIL, S_FALSE, CO_E_NOTINITIALIZED, MK_E_NOOBJECT, S_OK};
 use crate::shell::testing::{Alone, OUT, TEXT};
 
 /// IID を置く番地。
 const IID: u32 = 0x5000;
+/// 問う IID を置く番地。
+const WANTED: u32 = 0x5100;
 
 /// 道筋 `text` の項目。
 fn item(state: &mut Alone, text: &str) -> ComObject {
@@ -53,7 +55,8 @@ proptest! {
         state.tree.place(&path(&["dir", "file"]));
         let this = item(&mut state, if folder { "C:\\dir" } else { "C:\\dir\\file" });
         let handler = state.put(IID, if stream { &BHID_STREAM } else { &BHID_SFOBJECT });
-        let answer = bind_to_handler(&mut state, (this, Va::new(0), handler, Va::new(0), WordOut::narrow(Va::new(OUT))));
+        let wanted = state.put(WANTED, if stream { &IID_ISTREAM } else { &IID_ISHELLFOLDER });
+        let answer = bind_to_handler(&mut state, (this, Va::new(0), handler, wanted, WordOut::narrow(Va::new(OUT))));
         if folder == stream {
             prop_assert_eq!(answer, Ok(Answer::fail(WinError::SUCCESS, E_FAIL)));
             prop_assert_eq!(state.number(OUT), 0);

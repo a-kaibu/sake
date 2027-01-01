@@ -20,6 +20,8 @@ IMPORT DWORD WINAPI SHCreateItemFromParsingName(const WCHAR *name, void *context
 static const unsigned char IID_ITEM[16] = {0x1e, 0x6d, 0x82, 0x43, 0x18, 0xe7, 0xee, 0x42, 0xbc, 0x55, 0xa1, 0xe2, 0x61, 0xc3, 0x7b, 0xfe};
 static const unsigned char IID_UNKNOWN[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x46};
 static const unsigned char IID_DATA[16] = {0x0e, 0x01, 0, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x46};
+static const unsigned char IID_STREAM[16] = {0x0c, 0, 0, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x46};
+static const unsigned char IID_FOLDER[16] = {0xe6, 0x14, 0x02, 0, 0, 0, 0, 0, 0xc0, 0, 0, 0, 0, 0, 0, 0x46};
 static const unsigned char BHID_OBJECT[16] = {0x24, 0xe2, 0x81, 0x39, 0x59, 0xf5, 0xd3, 0x11, 0x8e, 0x3a, 0x00, 0xc0, 0x4f, 0x68, 0x37, 0xd5};
 static const unsigned char BHID_STREAM[16] = {0xab, 0xb3, 0xeb, 0x1c, 0x10, 0x7c, 0x9a, 0x49, 0xa4, 0x17, 0x92, 0xca, 0x16, 0xc4, 0xcb, 0x83};
 
@@ -75,7 +77,7 @@ static void wide(const WCHAR *text) {
     put("\r\n");
 }
 
-static void item(const char *title, void *made, const void *handler) {
+static void item(const char *title, void *made, const void *handler, const void *wanted) {
     static const DWORD FORMS[] = {0, 0x80018001u, 0x80028000u, 0x80058000u};
     DWORD i, result, found;
     int order;
@@ -110,7 +112,7 @@ static void item(const char *title, void *made, const void *handler) {
     line("  release", ((COUNT)VT(unknown)[2])(unknown));
     line("  release", ((COUNT)VT(unknown)[2])(unknown));
     pointed("query.data", ((QI)VT(made)[0])(made, IID_DATA, fresh()));
-    pointed("bind", ((BIND)VT(made)[3])(made, NULL, handler, IID_UNKNOWN, fresh()));
+    pointed("bind", ((BIND)VT(made)[3])(made, NULL, handler, wanted, fresh()));
     result = ((PARENT)VT(made)[4])(made, fresh());
     pointed("parent", result);
     if (result == 0) {
@@ -131,6 +133,7 @@ void entry(void) {
 
     SetLastError(1234);
     list = ILCreateFromPathW(DIR);
+    line("il.error", GetLastError());
     line("il.made", list != NULL);
     line("  path", SHGetPathFromIDListW(list, path));
     put("  text");
@@ -155,13 +158,13 @@ void entry(void) {
     result = SHCreateItemFromParsingName(DIR, NULL, IID_ITEM, fresh());
     pointed("create", result);
     made = (void *)slot;
-    item("folder", made, BHID_STREAM);
+    item("folder", made, BHID_STREAM, IID_STREAM);
     line("release", ((COUNT)VT(made)[2])(made));
     CloseHandle(CreateFileW(FILE_NAME, 0x40000000, 0, NULL, 2, 0x80, NULL));
     result = SHCreateItemFromParsingName(FILE_NAME, NULL, IID_ITEM, fresh());
     pointed("create.file", result);
     made = (void *)slot;
-    item("file", made, BHID_OBJECT);
+    item("file", made, BHID_OBJECT, IID_FOLDER);
     line("release", ((COUNT)VT(made)[2])(made));
     DeleteFileW(FILE_NAME);
     RemoveDirectoryW(DIR);
