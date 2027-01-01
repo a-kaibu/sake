@@ -158,9 +158,10 @@ static void rooms(HANDLE root) {
 }
 
 static void limits(HANDLE root) {
-    static const DWORD sizes[] = {0x3fff, 0x4000, 0x7fff, 0x8000, 0xffff, 0x10000};
+    static const DWORD sizes[] = {0xff, 0x100, 0x3fff, 0x4000, 0x7ffd, 0x7ffe, 0x7fff, 0x8000, 0xffff, 0x10000};
     static char huge[0x10001];
-    for (int at = 0; at < 6; at++) {
+    char small[16];
+    for (int at = 0; at < 10; at++) {
         HANDLE key = 0;
         DWORD disposition = UNSET, length = 0;
         for (DWORD i = 0; i < sizes[at]; i++) huge[i] = 'h';
@@ -173,11 +174,49 @@ static void limits(HANDLE root) {
         if (result == 0) {
             number("query", (DWORD)RegQueryInfoKeyA(key, 0, &length, 0, 0, 0, 0, 0, 0, 0, 0, 0));
             number("length", length);
+            length = 16;
+            number("null", (DWORD)RegQueryInfoKeyA(key, 0, &length, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+            number("length", length);
+            length = 16;
+            fill(small, 16);
+            number("small", (DWORD)RegQueryInfoKeyA(key, small, &length, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+            number("length", length);
+            narrow(small);
             RegCloseKey(key);
             number("delete", (DWORD)RegDeleteKeyA(root, "h"));
         }
         put("\r\n");
     }
+}
+
+/* 入れ物が足りないときに書く物は、クラスの長さで変わる。境目を探す。 */
+static void thresholds(HANDLE root) {
+    static const DWORD lengths[] = {12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 100, 110, 120, 127, 128, 160, 200, 255, 256};
+    static char text[301];
+    HANDLE under = 0, key = 0;
+    made("edge.make", root, "e", 0, &under);
+    for (int at = 0; at < 21; at++) {
+        DWORD size = lengths[at];
+        for (DWORD i = 0; i < size; i++) text[i] = 'e';
+        text[size] = 0;
+        RegCreateKeyExA(under, "t", 0, text, 0, KEY_ALL, 0, &key, 0);
+        put("edge");
+        number("size", size);
+        put("\r\n");
+        query(" query.a", key, 5, 1);
+        query(" query.a.exact", key, size, 1);
+        query_wide(" query.w", key, 5, 1);
+        query_wide(" query.w.exact", key, size, 1);
+        list(" list.a", under, 0, 5, 1);
+        list(" list.a.exact", under, 0, size, 1);
+        list_wide(" list.w", under, 0, 5, 1);
+        query(" query.a.zero", key, 0, 0);
+        query_wide(" query.w.null", key, 0, 0);
+        RegCloseKey(key);
+        RegDeleteKeyA(under, "t");
+    }
+    RegCloseKey(under);
+    RegDeleteKeyA(root, "e");
 }
 
 void entry(void) {
@@ -255,6 +294,7 @@ void entry(void) {
     query("empty.parent", root, 16, 1);
     rooms(root);
     limits(root);
+    thresholds(root);
     RegCloseKey(root);
     RegDeleteKeyA(HKCU, ROOT);
     put("regclass: end\r\n");
