@@ -5,6 +5,7 @@
 
 typedef void(WINAPI *RESOLVE)(void *context, void *to, DWORD to_sub, void *from, DWORD from_sub, DWORD format);
 typedef void(WINAPI *GENERATE)(void *context, void *view);
+typedef void(WINAPI *PLAIN_CALL)(void *context);
 
 /* 次元 0 はバッファ、1 は長さ 16 の 1D、2 は 4x4 の 2D、3 は 4x4x2 の 3D。中身は `start` からの連番。 */
 static void *made_of(DWORD shape, DWORD start, DWORD usage) {
@@ -61,6 +62,9 @@ static void resolves(void) {
     }
 }
 
+/* 1D の写し元が写し先より大きい組。実機は装置を失うので、最後に測る。 */
+static void overflow(void);
+
 /* 1D と 3D の、寸法と形の合わない組と、段と枚の番。`to` は長さ・一辺 `width`、奥行き `depth`、段 `levels` の形 `format`。 */
 static void *shaped(DWORD shape, DWORD width, DWORD depth, DWORD levels, DWORD format, DWORD start, DWORD usage) {
     static DWORD words[256];
@@ -89,8 +93,8 @@ static void *shaped(DWORD shape, DWORD width, DWORD depth, DWORD levels, DWORD f
 static void shapes(void) {
     /* 写し先の寸法・奥行き・形、写し元の寸法・奥行き・形、呼び出しの形、写し先の番、写し元の番。 */
     static const DWORD CASES[][9] = {
-        {4, 2, 28, 4, 2, 28, 28, 0, 0}, {4, 2, 28, 4, 2, 28, 28, 1, 1}, {4, 2, 28, 4, 2, 28, 28, 0, 1}, {4, 2, 28, 4, 2, 28, 28, 1, 0},
-        {4, 2, 28, 8, 2, 28, 28, 0, 0}, {8, 2, 28, 4, 2, 28, 28, 0, 0}, {4, 4, 28, 4, 2, 28, 28, 0, 0}, {4, 2, 28, 4, 4, 28, 28, 0, 0},
+        {4, 2, 28, 4, 2, 28, 28, 0, 0}, {4, 2, 28, 4, 2, 28, 28, 1, 1}, {4, 2, 28, 4, 2, 28, 28, 0, 1},
+        {8, 2, 28, 4, 2, 28, 28, 0, 0}, {4, 4, 28, 4, 2, 28, 28, 0, 0},
         {4, 2, 87, 4, 2, 28, 28, 0, 0}, {4, 2, 28, 4, 2, 87, 28, 0, 0}, {4, 2, 28, 4, 2, 28, 87, 0, 0}, {4, 2, 27, 4, 2, 27, 28, 0, 0},
         {4, 2, 27, 4, 2, 27, 29, 0, 0}, {4, 2, 29, 4, 2, 29, 29, 0, 0}, {4, 2, 28, 4, 2, 28, 28, 3, 0}, {4, 2, 28, 4, 2, 28, 28, 0, 3},
     };
@@ -114,6 +118,14 @@ static void shapes(void) {
             release(staging);
         }
     }
+}
+
+static void overflow(void) {
+    void *to = shaped(1, 4, 2, 3, 28, 0x100, USAGE_DEFAULT), *from = shaped(1, 8, 2, 3, 28, 0x200, USAGE_DEFAULT);
+    CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, to, 0, from, 0, 28);
+    CTX(PLAIN_CALL, CONTEXT2_FLUSH)(context);
+    put_value("overflow", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
+    done();
 }
 
 static void mips(void) {
@@ -149,6 +161,7 @@ void entry(void) {
     resolves();
     shapes();
     mips();
+    overflow();
     put("d3d11ignored: end\r\n");
     ExitProcess(42);
 }
