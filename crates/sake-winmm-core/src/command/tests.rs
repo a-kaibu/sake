@@ -14,7 +14,7 @@ fn asked(words: [u32; 4], command: u32, flags: u32) -> Result<Result<Asked, Code
     let mut memory = Window::default();
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     Guest::sole(&mut memory).write(Va::new(Window::BASE), &bytes).expect("構造体を書く");
-    wave_command(&mut Guest::sole(&mut memory), Params { width: Word::Narrow, at: Va::new(Window::BASE) }, (command, flags))
+    wave_command(&mut Guest::sole(&mut memory), Params { width: Word::Narrow, at: Va::new(Window::BASE) }, Message { number: command, flags })
 }
 
 /// 測った命令の番号と、受ける旗。

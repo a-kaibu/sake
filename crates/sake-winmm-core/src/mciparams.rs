@@ -116,6 +116,25 @@ mod tests {
 
     use super::*;
     use crate::testing::Window;
+    use kome::ProcessId;
+    use sake_winapi::guest::{Access, Cause, MemFault, Memory};
+
+    /// どの番地も読めないメモリ。
+    struct Unmapped;
+
+    impl Memory for Unmapped {
+        fn load(&mut self, _: ProcessId, at: Va, _: &mut [u8]) -> Result<(), Halt> {
+            Err(Halt::Fault(MemFault { addr: at.get(), access: Access::Read, cause: Cause::NotPresent }))
+        }
+
+        fn store(&mut self, _: ProcessId, at: Va, _: &[u8]) -> Result<(), Halt> {
+            Err(Halt::Fault(MemFault { addr: at.get(), access: Access::Write, cause: Cause::NotPresent }))
+        }
+
+        fn writable(&mut self, _: ProcessId, at: Va, _: usize) -> Result<(), Halt> {
+            Err(Halt::Fault(MemFault { addr: at.get(), access: Access::Write, cause: Cause::NotPresent }))
+        }
+    }
 
     proptest! {
         /// 番地の欄は x64 では 8 バイトで、後ろの欄はその分ずれて読める。読めない構造体は扱わない。
@@ -133,8 +152,7 @@ mod tests {
             Guest::sole(&mut memory).write(Va::new(Window::BASE), &bytes).unwrap();
             let params = Params { width, at: Va::new(Window::BASE) };
             prop_assert_eq!(params.read::<3>(&mut Guest::sole(&mut memory), &PLAY).ok(), Some(values));
-            let outside = Params { width, at: Va::new(4) };
-            let refused = outside.read::<3>(&mut Guest::sole(&mut memory), &PLAY);
+            let refused = params.read::<3>(&mut Guest::sole(&mut Unmapped), &PLAY);
             prop_assert_eq!(refused, Err(Halt::Refused(MciCase::UnreadableMciStruct.into())));
         }
 

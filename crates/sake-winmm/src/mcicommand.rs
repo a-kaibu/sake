@@ -15,7 +15,7 @@ use super::mci::{ALL_DEVICES, MciCase, fail, play, settle};
 use super::mciparams;
 use sake_winapi::portable::{MciParamsAt, SizeT};
 use sake::win::step::{Guest, ended};
-use sake_winmm_core::command::{self, Asked, WaveCommand};
+use sake_winmm_core::command::{self, Asked, Message, WaveCommand};
 use sake_winmm_core::mciparams::{CAPABILITY, STATUS};
 use sake_winmm_core::code::Code;
 use super::mciwave::{self};
@@ -75,7 +75,7 @@ fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (
 fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (message, flags, param): (u32, u32, MciParamsAt)) -> Result<Reply, End> {
     let process = ctx.process();
     let mut guest = Guest::new(ctx.env(), process);
-    let asked = command::wave_command(&mut guest, mciparams::places(param), (message, flags)).map_err(|halt| ended(api, halt))?;
+    let asked = command::wave_command(&mut guest, mciparams::places(param), Message { number: message, flags }).map_err(|halt| ended(api, halt))?;
     let Asked { command, wait, notify } = match asked {
         Ok(asked) => asked,
         Err(code) => return fail(ctx, code),

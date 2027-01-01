@@ -83,6 +83,15 @@ pub enum WaveCommand {
     Capability(u32),
 }
 
+/// 命令の番号と旗。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Message {
+    /// 命令の番号 (uMsg)。
+    pub number: u32,
+    /// 旗 (fdwCommand)。
+    pub flags: u32,
+}
+
 /// 読んだ命令。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Asked {
@@ -115,7 +124,7 @@ fn known(command: u32) -> Result<Option<u32>, Halt> {
     }))
 }
 
-/// 番号 `command` と旗 `flags` の構造体の命令を読む。
+/// 番号と旗 `message` の構造体の命令を読む。
 ///
 /// # 契約
 /// - 拒む: 測っていない命令・旗・能力の項目と、読めない構造体
@@ -125,7 +134,7 @@ fn known(command: u32) -> Result<Option<u32>, Halt> {
 /// # Errors
 ///
 /// 読めない構造体か、扱わない命令。
-pub fn wave_command(guest: &mut Guest<'_>, params: Params, (command, flags): (u32, u32)) -> Result<Result<Asked, Code>, Halt> {
+pub fn wave_command(guest: &mut Guest<'_>, params: Params, Message { number: command, flags }: Message) -> Result<Result<Asked, Code>, Halt> {
     let Some(known) = known(command)? else { return Ok(Err(Code::UnrecognizedCommand)) };
     if flags & !known != 0 {
         return Err(refused(MciCase::UnmeasuredMciFlags));
