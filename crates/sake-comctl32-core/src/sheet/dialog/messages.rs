@@ -114,6 +114,14 @@ pub(super) const PSM_SETFINISHTEXTW: u32 = 0x0479;
 pub(super) const ID_PSRESTARTWINDOWS: u32 = 2;
 /// ID_PSREBOOTSYSTEM。
 pub(super) const ID_PSREBOOTSYSTEM: u32 = 3;
+/// PSM_REMOVEPAGE。
+pub(super) const PSM_REMOVEPAGE: u32 = 0x0466;
+/// PSM_ADDPAGE。
+pub(super) const PSM_ADDPAGE: u32 = 0x0467;
+/// PSM_INSERTPAGE。
+pub(super) const PSM_INSERTPAGE: u32 = 0x0477;
+/// TCM_DELETEITEM。
+pub(super) const TCM_DELETEITEM: u32 = 0x1308;
 /// PSM_HWNDTOINDEX。
 pub(super) const PSM_HWNDTOINDEX: u32 = 0x0481;
 /// 適用のボタンの番号。
