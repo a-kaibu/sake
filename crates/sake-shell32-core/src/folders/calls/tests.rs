@@ -11,7 +11,8 @@ use sake_winapi::word::Word;
 use sake_winfiles::searching::sole::path;
 use sake_winfiles::volume::Kind;
 
-use super::{UNKNOWN_ID, NOT_FOUND, is_user_an_admin, sh_get_known_folder_path, CREATE, E_FAIL, E_INVALIDARG, FALSE, FolderPath, SpecialPath, TRUE, folder_path, special_path};
+use crate::folders::flags::CREATE;
+use super::{UNKNOWN_ID, NOT_FOUND, is_user_an_admin, sh_get_known_folder_path, E_FAIL, E_INVALIDARG, FALSE, FolderPath, SpecialPath, TRUE, folder_path, special_path};
 use crate::folders::Folder;
 use crate::folders::standing::{Place, place};
 use crate::shell::testing::{Alone, OUT, TEXT};

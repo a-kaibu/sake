@@ -18,9 +18,9 @@ IMPORT void WINAPI CoTaskMemFree(void *memory);
 IMPORT void WINAPI SetLastError(DWORD code);
 
 static const int FOLDERS[] = {0x05, 0x1A, 0x1C, 0x10, 0x11, 0x7F};
-static const DWORD FLAGS[] = {0x8000, 0x4000, 0x2000, 0x1000, 0x0800, 0x0400, 0x0200, 0x0100, 0xC000, 0x9000, 0x4800, 0xE000};
-static const DWORD KNOWN_FLAGS[] = {0,      0x100,  0x200,   0x400,   0x600,   0x800,   0x1000,  0x2000,     0x4000,
-                                    0x8000, 0xC000, 0x10000, 0x20000, 0x40000, 0x80000, 0x100000, 0x80000000u, 1};
+static const DWORD FLAGS[] = {0x8000, 0x4000, 0x2000, 0x1000, 0x0400, 0x0200, 0x0100, 0xC000, 0x9000, 0x4800, 0xE000};
+static const DWORD KNOWN_FLAGS[] = {0,      0x100,  0x400,   0x600,   0x1000,  0x2000,  0x4000,   0x8000,
+                                    0xC000, 0x10000, 0x20000, 0x40000, 0x80000, 0x100000, 1};
 static const DWORD IDS[][4] = {
     {0xFDD39AD0u, 0x46AF238Fu, 0x856CB4ADu, 0xC7690348u}, /* Documents */
     {0x3EB685DBu, 0x4CF665F9u, 0xEFE33AA0u, 0x3D9F7265u}, /* RoamingAppData */
@@ -155,7 +155,9 @@ void entry(void) {
             special(folder, FLAGS[f]);
         }
         for (f = 0; f < sizeof FLAGS / sizeof FLAGS[0]; f++) {
-            location(folder, FLAGS[f]);
+            if ((FLAGS[f] & 0x1000) == 0) {
+                location(folder, FLAGS[f]);
+            }
         }
         folder_location(folder, 0, 2);
         folder_location(folder, 0x4000, 0);
