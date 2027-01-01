@@ -1,5 +1,6 @@
 //! 描く命令を丸ごと、CPU の `Draw::paint` と GPU で比べる。
 
+use crate::shading::bias::{Bias, Step};
 use std::rc::Rc;
 
 use proptest::prelude::*;
@@ -127,6 +128,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
         cull,
         counter,
         clips,
+        bias: pick(runner, prop_oneof![Just(Bias::default()), Just(Bias { units: 1000, clamp: 0.0, slope: 1.5, step: Step::Floating })]),
         colors: vec![Coloring { register: 0, plane: 0, surface, pixels, merge }],
         deep,
         numbering: crate::shading::paint::Numbering::default(),
