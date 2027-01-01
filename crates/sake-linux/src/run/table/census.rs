@@ -234,9 +234,14 @@ impl<C> Table<C> {
     /// 途中で待っている呼び出しが、待っているもの。止められたプロセスの呼び出しは数えない。
     ///
     /// # 契約
-    /// - 後: 全ての待っている呼び出しから決めた、待つもの @test(processes_behave_like_linux)
-    pub(in crate::run) fn awaited(&self) -> Idle<Instant> {
+    /// - 後: 全ての待っている呼び出しから決めた、待つもの。`alarm` は記述子のタイマーの次の時刻で、呼び出しが何を待っていても起こす @test(processes_behave_like_linux)
+    pub(in crate::run) fn awaited(&self, alarm: Option<Instant>) -> Idle<Instant> {
         let mut waits = Vec::new();
+        if let Some(at) = alarm
+            && self.blocked()
+        {
+            waits.push((Some(at), false));
+        }
         for slot in self.0.values() {
             if let Slot::Live(process) = slot {
                 let halted = process.state.job.halted().is_some();

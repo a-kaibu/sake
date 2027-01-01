@@ -3,6 +3,7 @@
 
 mod buffers;
 mod chain;
+mod expect;
 mod enter;
 mod perform;
 mod polling;

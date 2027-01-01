@@ -1,5 +1,4 @@
-// x64 のゲストとしてビルドするソース (ほかの .c をそのまま含むだけのものは、中身の .c を挙げる)。x64 から呼べる関数を、どれかの
-// ゲストが呼ぶことを確かめる試験 (sake の win64 と sake-windows の shelf) が取り込む。
+// x64 のゲストとしてビルドするソース (ほかの .c をそのまま含むだけのものは中身を挙げる)。x64 から呼べる関数をゲストが呼ぶことを、sake の win64 と sake-windows の shelf の試験が確かめる。
 const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dcex.c"),
     include_str!("../../../../guest/windowrgn.c"),
@@ -17,13 +16,14 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/hstreamwidth.c"),
     include_str!("../../../../guest/taskbar.c"),
     include_str!("../../../../guest/x64call.c"),
+    include_str!("../../../../guest/tabtext.c"),
     include_str!("../../../../guest/x64floodfill.c"),
     include_str!("../../../../guest/uuid.c"),
     include_str!("../../../../guest/x64sfc.c"),
     include_str!("../../../../guest/crackurl.h"),
     include_str!("../../../../guest/x64canonurl.c"),
     include_str!("../../../../guest/x64undname.c"), include_str!("../../../../guest/x64shcoredpi.c"),
-    include_str!("../../../../guest/x64crtbegin.c"), include_str!("../../../../guest/x64crtstrf.c"), include_str!("../../../../guest/x64crtmktime.c"),
+    include_str!("../../../../guest/x64crtbegin.c"), include_str!("../../../../guest/x64crtstrf.c"), include_str!("../../../../guest/x64crtmktime.c"), include_str!("../../../../guest/x64crtfind.c"),
     include_str!("../../../../guest/x64windowrgn.c"),
     include_str!("../../../../guest/x64wininet.c"),
     include_str!("../../../../guest/x64dns.c"),
@@ -296,5 +296,4 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/rawbuffer.c"),
     include_str!("../../../../guest/shellwin.c"),
 ];
-
 include!("x64sources/media.rs");

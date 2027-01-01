@@ -61,7 +61,7 @@ proptest! {
     fn polls_are_taken_newest_first(events in proptest::collection::vec(0_u16..4, 0..8), happened in 0_u16..4, quiet in any::<bool>()) {
         let mut polls = Polls::default();
         for (at, &events) in events.iter().enumerate() {
-            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events, description: 1, held: true, quiet, chain: None, thread: 7, then: None });
+            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events, description: 1, held: true, quiet, chain: None, thread: 7, orphaned: false, then: None });
         }
         prop_assert_eq!(polls.is_empty(), events.is_empty());
         let newest: Vec<u64> = polls.newest_first().map(|poll| poll.user_data).collect();

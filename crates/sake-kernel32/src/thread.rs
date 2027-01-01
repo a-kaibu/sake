@@ -17,7 +17,7 @@ use sake::win::kernel32::cases::Kernel32Case;
 use crate::priority::QUERY_ANY;
 use sake_kernel32_core::thread::access::thread_object;
 use crate::settings::{Held, granted};
-use sake::win::stack::{Asked, reservation};
+use sake_kernel32_core::thread::stack::{Asked, reservation};
 
 /// 関数の表。
 pub static APIS: [Api; 4] = [

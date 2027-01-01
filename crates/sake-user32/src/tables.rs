@@ -1,6 +1,6 @@
 //! この DLL の関数の表の一覧。
 
-use crate::{accel, ancestry, api, atoms, bitmap, bytemap, caret, charstep, chartype, childpoint, classlong, clipboard, curfile, cursor, dde, defer, desktop, dialog, display, dpi, drawtext, edge, enumerate, family, filter, flash, frame, frompoint, ghosting, hook, hotkey, hung, iconic, iconinfo, iconmake, icons, ime, input, longs, menu, monitors, msgbox, msgstate, msgw, msgwait, notices, picture, place, printf, props, rawinput, rects, resource, scroll, sent, shift, shutdown, spi, station, syscolor, threadinfo, touch, validate, wintext, words};
+use crate::{accel, ancestry, api, atoms, bitmap, bytemap, caret, charstep, chartype, childpoint, classlong, clipboard, curfile, cursor, dde, defer, desktop, dialog, display, dpi, drawtext, edge, tabbed, enumerate, family, filter, flash, frame, frompoint, ghosting, hook, hotkey, hung, iconic, iconinfo, iconmake, icons, ime, input, longs, menu, monitors, msgbox, msgstate, msgw, msgwait, notices, picture, place, printf, props, rawinput, rects, resource, scroll, sent, shift, shutdown, spi, station, syscolor, threadinfo, touch, validate, wintext, words};
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
@@ -78,6 +78,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &syscolor::APIS,
     &wintext::APIS,
     &picture::APIS,
+    &tabbed::APIS,
     &flash::APIS,
     &notices::APIS,
     &rawinput::APIS,

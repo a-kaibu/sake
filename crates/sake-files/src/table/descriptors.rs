@@ -61,7 +61,7 @@ impl Table {
                 Target::PipeRead(pipe) | Target::PipeWrite(pipe) => Held::Unnamed(Unnamed::Pipe(pipe)),
                 Target::Outside(number) => Held::Unnamed(Unnamed::Outside { number, access }),
                 Target::Socket(id) | Target::Inet(id) | Target::Route(id) => Held::Unnamed(Unnamed::Socket(id)),
-                Target::Counter(_) => Held::Unnamed(Unnamed::Counter),
+                Target::Counter(id) => Held::Unnamed(self.counter_state(id)?.unnamed()),
                 Target::Watcher(_) => Held::Unnamed(Unnamed::Watcher),
                 Target::Notifier(_) => Held::Unnamed(Unnamed::Notifier),
                 Target::Ring(id) => Held::Unnamed(Unnamed::Ring(id)),

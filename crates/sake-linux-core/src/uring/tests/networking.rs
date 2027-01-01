@@ -54,11 +54,11 @@ proptest! {
     }
 
     #[test]
-    fn requests_of_ended_threads_are_taken(threads in proptest::collection::vec(1_u32..4, 0..8), gone in 1_u32..4, done in 0_u32..3) {
+    fn requests_of_ended_threads_are_canceled_when_woken(threads in proptest::collection::vec(1_u32..4, 0..8), gone in 1_u32..4, done in 0_u32..3) {
         let operation = Operation::Shutdown { descriptor: 5, how: 0 };
         let mut polls = Polls::default();
         for (at, &thread) in threads.iter().enumerate() {
-            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events: 1, description: 1, held: true, quiet: false, chain: None, thread, then: Some(Then { operation, done: 0 }) });
+            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events: 1, description: 1, held: true, quiet: false, chain: None, thread, orphaned: false, then: Some(Then { operation, done: 0 }) });
         }
         let first = polls.newest_first().next().copied();
         if let Some(first) = first {
@@ -68,10 +68,14 @@ proptest! {
             prop_assert_eq!(advanced.opcode(), 34);
             prop_assert_eq!(advanced.canceled().result, if done == 0 { -125 } else { i32::try_from(done).unwrap() });
         }
-        let taken = polls.orphaned(|thread| thread != gone);
-        prop_assert!(taken.iter().all(|poll| poll.thread == gone));
-        prop_assert_eq!(taken.len(), threads.iter().filter(|&&thread| thread == gone).count());
+        polls.orphan(|thread| thread != gone);
+        prop_assert!(polls.newest_first().all(|poll| poll.orphaned == (poll.thread == gone)));
+        prop_assert!(polls.fire(|_| Ok::<u16, std::convert::Infallible>(0)).unwrap().is_empty());
+        let fired = polls.fire(|_| Ok::<u16, std::convert::Infallible>(1)).unwrap();
+        // (起こされた順は古い順。操作を残した要求も取り消す)
+        prop_assert!(fired.windows(2).all(|pair| pair[0].0.user_data < pair[1].0.user_data));
+        prop_assert_eq!(fired.len(), threads.iter().filter(|&&thread| thread == gone).count());
+        prop_assert!(fired.iter().all(|(poll, answer)| poll.thread == gone && *answer == Some(poll.canceled())));
         prop_assert!(polls.newest_first().all(|poll| poll.thread != gone));
-        prop_assert!(polls.fire(|_| Ok::<u16, std::convert::Infallible>(1)).unwrap().is_empty());
     }
 }
