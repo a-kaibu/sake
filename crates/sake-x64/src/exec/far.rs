@@ -6,7 +6,7 @@ use sake_cpu::segment::{CodeReach, CodeSegment, DescriptorTable};
 use sake_isa::{Addr64, Bus, MemFault};
 
 use super::operand::widened;
-use super::{Ctx, Done, Exit, Segment, address_of, reach};
+use super::{Ctx, Done, Exit, Segment, Store, address_of, reach};
 use crate::inst::{FarOp, MemRef, Trap};
 use crate::state::{Cpu, Reg, Width, canonical};
 
@@ -43,14 +43,18 @@ fn load<B: Bus<Addr64>>(bus: &mut B, width: Width, addr: Addr64) -> Result<u64, 
     widened(width, |out| bus.load(addr, out).map_err(FarStop::Fault))
 }
 
-/// `exit` の例外。番地を確かめる関数が返すのは例外だけ。
-const fn trapped(exit: Exit) -> FarStop {
-    if let Exit::Trap(trap) = exit { FarStop::Trap(trap) } else { FarStop::Trap(Trap::Protection) }
+/// 番地を確かめる関数の例外か、書き込みの失敗。他の理由では止まらない。
+const fn stopped(exit: Exit) -> FarStop {
+    match exit {
+        Exit::Fault(fault) => FarStop::Fault(fault),
+        Exit::Trap(trap) => FarStop::Trap(trap),
+        Exit::Budget | Exit::Gate(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) | Exit::Far(_) => FarStop::Trap(Trap::Protection),
+    }
 }
 
 /// スタックの `at` の幅 `width` の語の番地。
 fn slot(at: u64, width: Width) -> Result<Addr64, FarStop> {
-    reach(at, width.bytes(), Segment::Stack).map_err(trapped)
+    reach(at, width.bytes(), Segment::Stack).map_err(stopped)
 }
 
 /// `selector` の先が 64 ビットのコードであることを確かめる。
@@ -99,10 +103,7 @@ impl Cpu {
                 let mut rsp = self.reg(Reg::Rsp);
                 for value in [u64::from(self.selectors.get(sake_cpu::segmented::SegReg::Cs)), request.next] {
                     rsp = rsp.wrapping_sub(u64::from(width.bytes()));
-                    let addr = slot(rsp, width)?;
-                    let bytes = value.to_le_bytes();
-                    let (written, _) = bytes.split_at(usize::from(width.bytes()));
-                    bus.store(addr, written).map_err(FarStop::Fault)?;
+                    Store::value(slot(rsp, width)?, width, value).write(bus).map_err(stopped)?;
                 }
                 self.rip = landing(target)?;
                 self.set_reg(Reg::Rsp, rsp);
@@ -143,10 +144,10 @@ impl Cpu {
 
     /// 遠いポインタのセレクタとオフセット。
     fn far_pointer<B: Bus<Addr64>>(&self, bus: &mut B, width: Width, src: MemRef, next: u64) -> Result<(u16, u64), FarStop> {
-        let addr = address_of(self, next, src, width.bytes()).map_err(trapped)?;
+        let addr = address_of(self, next, src, width.bytes()).map_err(stopped)?;
         let offset = load(bus, width, addr)?;
         let after = MemRef { disp: src.disp.wrapping_add(u64::from(width.bytes())), ..src };
-        let addr = address_of(self, next, after, Width::W16.bytes()).map_err(trapped)?;
+        let addr = address_of(self, next, after, Width::W16.bytes()).map_err(stopped)?;
         Ok((word(load(bus, Width::W16, addr)?), offset))
     }
 
