@@ -2,18 +2,20 @@
 
 use sake_linux_core::ptrace::{Mode, Options, Asked, Request, Stop, Tracee};
 use sake_mem::guest::len64;
+use sake_num::{Absent, OrAbsent as _};
 
 use crate::calls::Tracing;
-use crate::end::{Case, End, state};
+use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::machine::Machine;
 use crate::signals::Cause;
 use super::super::options::Memories;
-use super::super::table::{Run, Task};
+use super::super::table::{self, Run, Task};
 use super::super::{Processes, failure};
 use super::release;
 
 mod access;
+mod attach;
 
 /// 頼みを断る理由。
 pub(super) enum Refusal {
@@ -57,21 +59,35 @@ impl<M: Machine> Processes<M> {
         if wanted == Some(Request::TraceMe) {
             return Ok(self.trace_me(task));
         }
+        if wanted == Some(Request::Attach) {
+            return self.attach(task, thread, None);
+        }
+        if wanted == Some(Request::Seize) {
+            return self.attach(task, thread, Some((address, data)));
+        }
         let Some(tracee) = self.tasks.tracee_of(thread, caller) else { return Ok(Ok(failure(Errno::NoProcess))) };
         let cause = Cause::Sent { process: caller, user: task.own.user() };
         if wanted == Some(Request::Kill) {
             self.kill_tracee(thread, cause);
             return Ok(Ok(0));
         }
-        let Some(stop) = tracee.stopped() else { return Ok(Ok(failure(Errno::NoProcess))) };
+        if wanted == Some(Request::Interrupt) {
+            return Ok(Ok(match self.interrupt(thread, tracee) {
+                Ok(()) => 0,
+                Err(errno) => failure(errno),
+            }));
+        }
+        // (出来事を待っている間は、止まっていないのと同じ)
+        let Some(stop) = tracee.answering() else { return Ok(Ok(failure(Errno::NoProcess))) };
         let Some(wanted) = wanted else { return Ok(Err(Case::Trace)) };
         let asking = Asking { thread, address, data, tracee, stop };
         let answer = match wanted {
-            Request::TraceMe | Request::Kill => return Err(state("先に扱う頼み")),
+            Request::TraceMe | Request::Attach | Request::Seize | Request::Interrupt | Request::Kill => return Err(state("先に扱う頼み")),
             Request::Continue => self.go_on(memories, asking, (Mode::Run, cause))?,
             Request::Calls => self.go_on(memories, asking, (Mode::Calls, cause))?,
             Request::Step => self.go_on(memories, asking, (Mode::Step, cause))?,
             Request::Detach => self.detach(asking, cause)?,
+            Request::Listen => self.listen(asking)?,
             Request::Peek => self.peek_word(memories, task, asking)?,
             Request::Poke => self.poke_word(memories, asking)?,
             Request::Registers => self.get_registers(memories, task, asking)?,
@@ -121,6 +137,28 @@ impl<M: Machine> Processes<M> {
         Ok(Ok(0))
     }
 
+    /// PTRACE_INTERRUPT。止まっていても、次に走り出すときに止まる。
+    fn interrupt(&mut self, thread: u32, tracee: Tracee) -> Result<(), Errno> {
+        if !tracee.seized() {
+            return Err(Errno::Io);
+        }
+        let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(thread) else { return Err(Errno::NoProcess) };
+        // (グループの停止の中の割り込みは、その停止をもう一度知らせる)
+        entry.strand.signals.join_stop(held.job.halted().absent(Absent::Omitted, Signal::TRAP));
+        Ok(())
+    }
+
+    /// PTRACE_LISTEN。
+    fn listen(&mut self, asking: Asking) -> Answer {
+        let mut listening = asking.tracee;
+        if let Err(errno) = listening.listen() {
+            return Ok(Err(errno.into()));
+        }
+        let Some(held) = self.tasks.thread_mut(asking.thread) else { return Err(state("追われているスレッドが無い")) };
+        held.entry.strand.own.trace = Some(listening);
+        Ok(Ok(0))
+    }
+
     /// PTRACE_SETOPTIONS。
     fn set_options(&mut self, asking: Asking) -> Result<u64, Refusal> {
         match Options::parsed(asking.data)? {
@@ -152,10 +190,6 @@ impl<M: Machine> Processes<M> {
     fn trace_me(&self, task: &mut Task<M::Cpu>) -> Result<u64, Case> {
         if task.own.trace.is_some() {
             return Ok(failure(Errno::NotPermitted));
-        }
-        // (長でないスレッドを追うのは扱わない)
-        if task.thread != task.process.number() {
-            return Err(Case::Trace);
         }
         let parent = task.process.member().parent;
         // (実行の外の親は、追えない)

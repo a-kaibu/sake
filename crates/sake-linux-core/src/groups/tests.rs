@@ -139,7 +139,9 @@ proptest! {
                     pid if pid > 0 => pid.cast_unsigned() == process,
                     negative => negative.unsigned_abs() == group,
                 };
-            prop_assert_eq!(wanted.covers(&member, Waiter { process: waiter, group: own }), expected);
+            let waiting = Waiter { process: waiter, group: own };
+            prop_assert_eq!(wanted.covers(&member, waiting), expected);
+            prop_assert_eq!(wanted.covers(&member, waiting), parent == waiter && wanted.names(&member, waiting));
         }
     }
 }

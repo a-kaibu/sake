@@ -526,7 +526,7 @@ sake_core::cases! {
         UnmeasuredDialogStyle = "測っていないダイアログの様式",
         UnmeasuredDrawIcon = "測った形 (段とブラシの無い、アイコンの大きさのままの DI_NORMAL・DI_MASK・DI_IMAGE) でない DrawIconEx",
         UnmeasuredDrawTextDc = "背景を塗るか、TA_* で揃えた DC への DrawTextA",
-        UnmeasuredDrawTextFlags = "大きさを測る旗の他の DrawTextW と DrawTextEx の旗か、折り返す長さ -1 の空の文字列か、ラベルを測る 0x440 と見出しを描く 0x44・0x45・0x46 の他の DrawTextA の旗か、0x440 の空か制御文字か & のある文字列",
+        UnmeasuredDrawTextFlags = "大きさを測る旗の他の DrawTextW と DrawTextEx の旗か、折り返す長さ -1 の空の文字列か、ラベルを測る 0x440 と見出しを描く 0x44・0x45・0x46 と折り返して描く 0x50 の他の DrawTextA の旗か、0x440 の空か制御文字か & のある文字列",
         UnmeasuredDrawTextMark = "文字の前でないか、二つ目の、下線の印",
         UnmeasuredDrawTextRoom = "空の長方形に文字を描く DrawTextA",
         UnmeasuredExtendedStyleFrame = "測っていない拡張の様式の枠",

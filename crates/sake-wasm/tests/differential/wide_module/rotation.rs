@@ -16,8 +16,8 @@ use super::{Loaded, Table, compare, lifted};
 const VALUES: [u64; 7] = [0, 1, 0x80, 0x8000_0000, 1 << 63, u64::MAX, 0x8123_4567_89AB_CDEF];
 const COUNTS: [u64; 9] = [0, 1, 13, 31, 32, 63, 64, 65, u64::MAX];
 
-/// module のバイト数、命令数、回転の数。
-fn metrics<I: Arch<Word = u64>>(head: &Head, block: &Block<I>) -> [usize; 3] {
+/// module のバイト数、命令数と、指定された一バイトの命令の数。
+pub(super) fn counted_operators<I: Arch<Word = u64>>(head: &Head, block: &Block<I>, selected: impl Fn(&Operator<'_>) -> bool) -> [usize; 3] {
     let wasm = module::<I>(head, core::slice::from_ref(block)).unwrap();
     wasmparser::Validator::new().validate_all(&wasm).unwrap();
     let mut tally = [wasm.len(), 0, 0];
@@ -28,13 +28,18 @@ fn metrics<I: Arch<Word = u64>>(head: &Head, block: &Block<I>) -> [usize; 3] {
             let start = reader.original_position();
             let op = reader.read().unwrap();
             tally[1] = tally[1].strict_add(1);
-            if matches!(op, Operator::I64Rotl | Operator::I64Rotr) {
+            if selected(&op) {
                 assert_eq!(reader.original_position().strict_sub(start), 1);
                 tally[2] = tally[2].strict_add(1);
             }
         }
     }
     tally
+}
+
+/// module のバイト数、命令数、回転の数。
+fn metrics<I: Arch<Word = u64>>(head: &Head, block: &Block<I>) -> [usize; 3] {
+    counted_operators(head, block, |op| matches!(op, Operator::I64Rotl | Operator::I64Rotr))
 }
 
 fn check<I: Arch<Word = u64, Cpu: Guest>>(case: &mut Case<I::Cpu>, expected: usize, steps: u64, set: impl Fn(&mut I::Cpu, u64, u64)) {
@@ -72,7 +77,7 @@ fn x64_word_rotates_match_the_reference() {
     }
 }
 
-fn registers(cpu: &mut sake_arm64::Cpu, value: u64, count: u64) {
+pub(super) fn registers(cpu: &mut sake_arm64::Cpu, value: u64, count: u64) {
     for (index, word) in [(1, value), (3, count)] {
         cpu.set(Gpr::X(Index::new(index).unwrap()), Size::X, word);
     }

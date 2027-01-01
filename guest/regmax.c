@@ -56,6 +56,7 @@ static void set(HANDLE key, const char *name, DWORD size) {
 
 void entry(void) {
     HANDLE key, other, child;
+    out = GetStdHandle((DWORD)-11);
     key = create(ROOT);
     information("empty", key);
 

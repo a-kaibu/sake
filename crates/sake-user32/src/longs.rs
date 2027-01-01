@@ -3,6 +3,9 @@
 
 use core::fmt::Debug;
 
+use sake_user32_core::callproc::{Call, CallView};
+use sake::win::Reply;
+use sake::win::callback::{Arg, Callback};
 use sake::end::End;
 use sake::win::api::{Api, Dll};
 use sake::win::ctx::Ctx;
@@ -89,5 +92,22 @@ impl Carry<User> for LongAsk {
 
     fn received(_: Arrived<'_>) -> Result<Described, End> {
         Err(state("その場で済むか列で終わる頼みに、済んだ知らせが届いた"))
+    }
+}
+
+/// CallWindowProc の借りる状態。
+pub(crate) fn calling<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> CallView<'a> {
+    let user: &User = ctx.dll();
+    CallView { classes: &user.local.classes, windows: &user.windows, roles: user }
+}
+
+impl Carry<User> for Call {
+    fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        let args = crate::api::procedure_args(self.hwnd, self.message, Arg::Value(self.wparam), Arg::Value(self.lparam));
+        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args, then: keep.then() })))
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<u32, End> {
+        arrived.result()
     }
 }

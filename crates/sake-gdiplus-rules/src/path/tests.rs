@@ -1,5 +1,6 @@
 //! 規則を Windows 実機の格子 (guest/gdippath.golden) と照らす。
 
+use super::spline::{Spline, Stretch};
 use super::{CLOSE, KIND, Path, START, admits, ellipse_points};
 use crate::Point;
 use crate::status::Status;
@@ -87,6 +88,28 @@ fn the_shapes_match_the_windows_grid() {
 }
 
 proptest! {
+    #[test]
+    fn a_spline_passes_through_its_points(raw in proptest::collection::vec((-1000i32..1000, -1000i32..1000), 0..8), half in 0u32..4) {
+        let points: Vec<Point> = raw.iter().map(|&(x, y)| Point { x: Real::from_int(x), y: Real::from_int(y) }).collect();
+        let spline = Spline { points: &points, tension: Real::from_int(half.cast_signed()) * Real::HALF };
+        let same = |made: &Point, want: &Point| made.x.bits() == want.x.bits() && made.y.bits() == want.y.bits();
+        prop_assert_eq!(Stretch::whole(points.len()).is_some(), points.len() >= 2);
+        if let Some(made) = Stretch::whole(points.len()).and_then(|stretch| spline.open(stretch)) {
+            prop_assert_eq!(made.len(), points.len().saturating_sub(1).saturating_mul(3).saturating_add(1));
+            prop_assert!(made.iter().step_by(3).zip(&points).all(|(made, want)| same(made, want)));
+        }
+        let closed = spline.closed();
+        prop_assert_eq!(closed.is_some(), points.len() >= 3);
+        if let Some(made) = closed {
+            prop_assert_eq!(made.len(), points.len().saturating_mul(3).saturating_add(1));
+            prop_assert!(made.iter().step_by(3).zip(points.iter().chain(&points)).all(|(made, want)| same(made, want)));
+        }
+        let mut path = Path::new(0);
+        let added = Stretch::whole(points.len()).map_or(Status::InvalidParameter, |stretch| path.add_curve(&spline, stretch));
+        prop_assert_eq!(added == Status::Ok, points.len() >= 2);
+        prop_assert_eq!(path.add_closed_curve(&spline) == Status::Ok, points.len() >= 3);
+    }
+
     #[test]
     fn an_ellipse_starts_and_ends_at_the_right_middle(x in -100i32..100, y in -100i32..100, width in 0i32..100, height in 0i32..100) {
         let points = ellipse_points([x, y, width, height].map(Real::from_int));
