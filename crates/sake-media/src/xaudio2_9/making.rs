@@ -1,117 +1,68 @@
-//! 声を作る IXAudio2 の方法と、送り先の列の読み込み。
+//! 声を作る IXAudio2 の方法。引数の確かめと読み取りは `sake_xaudio2_core::making` が行い、ここは区画と効果の列を作る。
 
-mod mastering;
-pub(super) use self::mastering::{create_mastering_voice, create_mastering_voice_legacy, mastered};
-pub(super) use sake_xaudio2_core::voice::{NO_PITCH, NO_SRC, USE_FILTER};
-use sake_xaudio2_core::args::{ChannelCount, EngineRef, ProcessingStage, SampleRate, VoiceCallbackRef, VoiceFlags};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::{Interface, guid, with_data1};
-use sake_xaudio2_core::engine::Sender;
-use sake_xaudio2_core::adpcm::Adpcm;
-use sake_xaudio2_core::format::{Compression, EXTENSIBLE, Format, Speakers, Verdict, Wave, Wide};
-use sake_xaudio2_core::units::{Channels, Rate, Ratio};
-use sake_xaudio2_core::voice::{Kind, Listener, Send, Source, Voice, VoiceId};
+use sake::win::ole32::com::Interface;
+use sake::win::state;
+use sake::win::step::halted;
+use sake_winapi::step::Halt;
+use sake_xaudio2_core::control::Controlling;
+use sake_xaudio2_core::effects::Leaving;
+use sake_xaudio2_core::making::{self, LegacyMasteringArgs, MasteringArgs, Plan, Planned, SourceArgs, SubmixArgs};
+use sake_xaudio2_core::voice::{Kind, Voice, VoiceId};
 
 use super::cases::Xaudio2Case;
-use sake::win::step::Guest;
-use sake_xaudio2_core::control::routing::sends_at;
 use super::chain::{self, After};
-use super::effects;
-use sake_xaudio2_core::effects::Leaving;
-use super::state::{Generation, Xaudio2, caller, owner, time};
-use super::{REFUSED, S_OK, vtables};
-use sake_xaudio2_core::engine::Caller;
+use super::state::{Generation, Xaudio2, controlling, sharpen_clock, time};
+use super::{S_OK, effects, legacy_vtables, service, vtables};
+use sake::win::api::unsupported;
 
-/// 混ぜる声の、説明の無い旗。
-const SUBMIX_MORE: u32 = 0x400;
-/// 主の声の、音の種類 (AUDIO_STREAM_CATEGORY) の数。
-const CATEGORIES: u32 = 12;
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
-
-/// 番地の WAVEFORMATEX と、WAVE_FORMAT_EXTENSIBLE ならその後ろの欄。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, Va) -> Result<Result<Wave, Reply>, End>)]
-fn wave_at(ctx: &mut Ctx<'_, '_, Xaudio2>, at: Va) -> Result<Result<Wave, Reply>, End> {
-    let [t0, t1, c0, c1, r0, r1, r2, r3, a0, a1, a2, a3, l0, l1, b0, b1, x0, x1] = match ctx.read_or_raise::<[u8; 18]>(at)? {
-        Ok(bytes) => bytes,
-        Err(reply) => return Ok(Err(reply)),
-    };
-    let mut wave = Wave {
-        tag: u16::from_le_bytes([t0, t1]),
-        channels: u16::from_le_bytes([c0, c1]),
-        rate: u32::from_le_bytes([r0, r1, r2, r3]),
-        average: u32::from_le_bytes([a0, a1, a2, a3]),
-        align: u16::from_le_bytes([l0, l1]),
-        bits: u16::from_le_bytes([b0, b1]),
-        extra: u16::from_le_bytes([x0, x1]),
-        wide: None,
-        adpcm: None,
-    };
-    // Microsoft ADPCM (wFormatTag 2) の後ろの欄。
-    if wave.tag == 2 && wave.extra == 32 {
-        let [f0, f1, n0, n1] = match ctx.read_or_raise::<[u8; 4]>(at.wrapping_add(18))? {
-            Ok(bytes) => bytes,
-            Err(reply) => return Ok(Err(reply)),
-        };
-        let pairs = match ctx.read_or_raise::<[u8; 28]>(at.wrapping_add(22))? {
-            Ok(bytes) => bytes,
-            Err(reply) => return Ok(Err(reply)),
-        };
-        wave.adpcm = Some(Adpcm { frames: u16::from_le_bytes([f0, f1]), count: u16::from_le_bytes([n0, n1]), pairs: pairs_of(pairs) });
-    }
-    if wave.tag == EXTENSIBLE {
-        let ([_, _, v0, v1, m0, m1, m2, m3], subtype) = match extension_at(ctx, at)? {
-            Ok(extension) => extension,
-            Err(reply) => return Ok(Err(reply)),
-        };
-        wave.wide = Some(Wide { valid: u16::from_le_bytes([v0, v1]), mask: u32::from_le_bytes([m0, m1, m2, m3]), kind: tag_of(subtype) });
-    }
-    Ok(Ok(wave))
+/// IXAudio2::CreateSourceVoice。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, SourceArgs) -> Result<Reply, End>)]
+pub(super) fn create_source_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, args: SourceArgs) -> Result<Reply, End> {
+    make(ctx, "IXAudio2::CreateSourceVoice", |calls| making::source(calls, args))
 }
 
-/// WAVEFORMATEXTENSIBLE の後ろの欄: cbSize から配置までの 8 バイトと、形式の GUID。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, Va) -> Result<Result<([u8; 8], [u8; 16]), Reply>, End>)]
-pub(super) fn extension_at(ctx: &mut Ctx<'_, '_, Xaudio2>, at: Va) -> Result<Result<([u8; 8], [u8; 16]), Reply>, End> {
-    let head = match ctx.read_or_raise::<[u8; 8]>(at.wrapping_add(16))? {
-        Ok(bytes) => bytes,
-        Err(reply) => return Ok(Err(reply)),
-    };
-    Ok(match ctx.read_or_raise::<[u8; 16]>(at.wrapping_add(24))? {
-        Ok(subtype) => Ok((head, subtype)),
-        Err(reply) => Err(reply),
-    })
+/// IXAudio2::CreateSubmixVoice。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, SubmixArgs) -> Result<Reply, End>)]
+pub(super) fn create_submix_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, args: SubmixArgs) -> Result<Reply, End> {
+    make(ctx, "IXAudio2::CreateSubmixVoice", |calls| making::submix(calls, args))
 }
 
-/// 並んだ 7 組の係数。
-fn pairs_of(bytes: [u8; 28]) -> [[i16; 2]; 7] {
-    let mut pairs = [[0i16; 2]; 7];
-    let halves = bytes.as_chunks::<2>().0.iter().map(|two| i16::from_le_bytes(*two));
-    for (half, value) in pairs.iter_mut().flatten().zip(halves) {
-        *half = value;
-    }
-    pairs
+/// IXAudio2::CreateMasteringVoice。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, MasteringArgs) -> Result<Reply, End>)]
+pub(super) fn create_mastering_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, args: MasteringArgs) -> Result<Reply, End> {
+    make(ctx, "IXAudio2::CreateMasteringVoice", |calls| making::mastering(calls, args))
 }
 
-/// 形式の番号の GUID (KSDATAFORMAT_SUBTYPE: {番号-0000-0010-8000-00AA00389B71}) なら、その番号。
-fn tag_of(subtype: [u8; 16]) -> Option<u16> {
-    let [low, high, ..] = subtype;
-    let tag = u16::from_le_bytes([low, high]);
-    (subtype == with_data1(guid(0x00000000_0000_0010_8000_00AA00389B71), u32::from(tag))).then_some(tag)
+/// IXAudio2::CreateMasteringVoice (2.7)。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, LegacyMasteringArgs) -> Result<Reply, End>)]
+pub(super) fn create_mastering_voice_legacy(ctx: &mut Ctx<'_, '_, Xaudio2>, args: LegacyMasteringArgs) -> Result<Reply, End> {
+    make(ctx, "IXAudio2::CreateMasteringVoice", |calls| making::mastering_legacy(calls, args))
 }
 
-/// 送り先の列 `list` を読んで確かめる ([`sends_at`])。読めない番地は例外の答え。
-fn sends_of(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, list: Va, engine: u32, sender: Sender) -> Result<Result<Option<Vec<Send>>, Reply>, End> {
-    let process = ctx.process();
+/// `plan` の決めた通りに、答えるか声を作る。
+fn make(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, plan: impl FnOnce(Controlling<'_>) -> Result<Plan, Halt>) -> Result<Reply, End> {
     let at = ctx.at();
-    let (audio, _, env) = ctx.parts();
-    let held = audio.instance(engine)?;
-    match sends_at(&mut Guest::new(env, process), &held.engine, list, sender) {
-        Ok(sends) => Ok(Ok(sends)),
-        Err(halt) => sake::win::step::halted(api, at, halt).map(Err),
+    let planned = match plan(controlling(ctx)) {
+        Ok(Plan::Answer(answer)) => return Ok(Reply::Return(answer)),
+        Ok(Plan::Make(planned)) => planned,
+        Err(halt) => return halted(api, at, halt),
+    };
+    finish_voice(ctx, api, planned)
+}
+
+/// 版と声の種類の仮想関数の表。
+fn interface_for(generation: Generation, kind: &Kind) -> &'static Interface {
+    match (generation, kind) {
+        (Generation::Current, Kind::Source(_)) => &vtables::IXAUDIO2SOURCEVOICE,
+        (Generation::Current, Kind::Submix { .. }) => &vtables::IXAUDIO2SUBMIXVOICE,
+        (Generation::Current, Kind::Master) => &vtables::IXAUDIO2MASTERINGVOICE,
+        (Generation::Legacy { .. }, Kind::Source(_)) => &legacy_vtables::IXAUDIO2SOURCEVOICE,
+        (Generation::Legacy { .. }, Kind::Submix { .. }) => &legacy_vtables::IXAUDIO2SUBMIXVOICE,
+        (Generation::Legacy { .. }, Kind::Master) => &legacy_vtables::IXAUDIO2MASTERINGVOICE,
     }
 }
 
@@ -128,81 +79,48 @@ fn keep(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, out: Va, interface: &'stati
     Ok(Ok(made))
 }
 
-/// IXAudio2::CreateSourceVoice。知らせの中と、受けない引数は XAUDIO2_E_INVALID_CALL で出力先を残す。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (EngineRef, Va, Va, VoiceFlags, f32, VoiceCallbackRef, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_source_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(this), out, wave, VoiceFlags(flags), most, VoiceCallbackRef(callback), list, chain): (EngineRef, Va, Va, VoiceFlags, f32, VoiceCallbackRef, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IXAudio2::CreateSourceVoice";
-    let engine = owner(ctx, API, this)?;
-    // 比の上限は 1/1024 から 1024 (XAUDIO2_MIN_FREQ_RATIO、XAUDIO2_MAX_FREQ_RATIO)。
-    let most = Ratio::new(most);
-    let Some(most) = most.filter(|_| caller(ctx, engine) == Ok(Caller::Other) && out.get() != 0 && wave.get() != 0 && flags & !(NO_PITCH | NO_SRC | USE_FILTER) == 0) else {
-        return Ok(Reply::Return(REFUSED));
-    };
-    let legacy = ctx.dll().instance(engine)?.generation != Generation::Current;
-    if legacy && ctx.dll().instance(engine)?.engine.master().is_none() {
-        return Err(unsupported(API, Xaudio2Case::SourceWithoutMaster));
+/// 主の声を足した後に、時計を細かくし、鳴らすスレッドを用意する。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32) -> Result<(), End>)]
+pub(super) fn mastered(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32) -> Result<(), End> {
+    sharpen_clock(ctx)?;
+    if ctx.dll().instance(engine)?.service.is_none() {
+        begin_service(ctx, engine)?;
     }
-    let wave = match wave_at(ctx, wave)? {
-        Ok(wave) => wave,
-        Err(reply) => return Ok(reply),
-    };
-    let format: Format = match wave.verdict() {
-        Verdict::Accepted(format) => format,
-        Verdict::Refused if legacy => return Err(unsupported(API, Xaudio2Case::LegacyFormat)),
-        Verdict::Refused => return Ok(Reply::Return(REFUSED)),
-        Verdict::Compressed(Compression::Wma) => return Err(unsupported(API, Xaudio2Case::WmaSource)),
-    };
-    let sender = Sender { stage: None, channels: format.channels(), speakers: format.speakers(), fixed: (flags & NO_SRC != 0).then_some(format.rate()) };
-    let sends = match sends_of(ctx, API, list, engine, sender)? {
-        Ok(Some(sends)) => sends,
-        Ok(None) => return Ok(Reply::Return(REFUSED)),
-        Err(reply) => return Ok(reply),
-    };
-    let listener = (callback != 0).then_some(Listener(callback));
-    let kind = Kind::Source(Box::new(Source::new(format, most, listener)));
-    let voice = Voice::new(flags, format.channels(), format.rate(), sends, kind);
-    let interface = if legacy { &super::legacy_vtables::IXAUDIO2SOURCEVOICE } else { &vtables::IXAUDIO2SOURCEVOICE };
-    finish_voice(ctx, API, (engine, out, chain), interface, voice)
+    service::poke(ctx, engine)
 }
 
-/// IXAudio2::CreateSubmixVoice。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (EngineRef, Va, ChannelCount, SampleRate, VoiceFlags, ProcessingStage, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_submix_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, (EngineRef(this), out, ChannelCount(channels), SampleRate(rate), VoiceFlags(flags), ProcessingStage(stage), list, chain): (EngineRef, Va, ChannelCount, SampleRate, VoiceFlags, ProcessingStage, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IXAudio2::CreateSubmixVoice";
-    let engine = owner(ctx, API, this)?;
-    let asked = Channels::new(channels).zip(Rate::new(rate));
-    let Some((channels, rate)) = asked.filter(|_| caller(ctx, engine) == Ok(Caller::Other) && out.get() != 0 && flags & !(USE_FILTER | SUBMIX_MORE) == 0) else {
-        return Ok(Reply::Return(REFUSED));
-    };
-    if flags & SUBMIX_MORE != 0 {
-        return Err(unsupported(API, Xaudio2Case::SubmixFlag));
-    }
-    let sends = match sends_of(ctx, API, list, engine, Sender { stage: Some(stage), channels, speakers: Speakers::Usual, fixed: None })? {
-        Ok(Some(sends)) => sends,
-        Ok(None) => return Ok(Reply::Return(REFUSED)),
-        Err(reply) => return Ok(reply),
-    };
-    let rate = ctx.dll().instance(engine)?.engine.quantum().rate(rate);
-    let voice = Voice::new(flags, channels, rate, sends, Kind::Submix { stage });
-    let interface = match ctx.dll().instance(engine)?.generation {
-        Generation::Current => &vtables::IXAUDIO2SUBMIXVOICE,
-        Generation::Legacy { .. } => &super::legacy_vtables::IXAUDIO2SUBMIXVOICE,
-    };
-    finish_voice(ctx, API, (engine, out, chain), interface, voice)
+/// エンジン `engine` を鳴らすスレッドを、音の通知の入口 (winmm・dsound と同じ入口) から作って覚える。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32) -> Result<(), End>)]
+fn begin_service(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    let gate = sake::win::Windows::wave_service_gate();
+    let (thread, wake) = win.start_service(env, sake::guest::Va::new(gate), engine)?;
+    let process = ctx.process();
+    let rested = sake::end::or_limit(ctx.env().kernel.create_object(process, kome::SignalSpec::new(kome::SignalMode::Keep, 1)))?.map_err(End::Limit)?;
+    ctx.dll_mut().services.insert(thread, super::state::Service { engine: Some(engine), wake, rested });
+    ctx.dll_mut().engines.get_mut(&engine).ok_or(state("XAudio2 のエンジンが無い"))?.service = Some(thread);
+    Ok(())
 }
 
-/// 作る声を覚える。効果の列があれば、先に列を作る。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, &str, (u32, Va, Va), &Interface, Voice) -> Result<Reply, End>)]
-fn finish_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, (engine, out, list): (u32, Va, Va), interface: &'static Interface, voice: Voice) -> Result<Reply, End> {
-    if list.get() == 0 {
-        return Ok(Reply::after(keep(ctx, engine, out, interface, voice)?, Reply::Return(S_OK)));
+/// 決めた声を作る。効果の列があれば、先に列を作る。
+fn finish_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, Planned { engine, out, chain, voice }: Planned) -> Result<Reply, End> {
+    let interface = interface_for(ctx.dll().instance(engine)?.generation, voice.kind());
+    if chain.get() == 0 {
+        let main = matches!(voice.kind(), Kind::Master);
+        if let Err(reply) = keep(ctx, engine, out, interface, *voice)? {
+            return Ok(reply);
+        }
+        if main {
+            mastered(ctx, engine)?;
+        }
+        return Ok(Reply::Return(S_OK));
     }
     effects::supported(ctx, api, engine)?;
-    let listed = match chain::listed(ctx, api, list, voice.channels().count())? {
+    let listed = match chain::listed(ctx, api, chain, voice.channels().count())? {
         Ok(listed) => listed.ok_or(unsupported(api, Xaudio2Case::EffectAnswer))?,
         Err(reply) => return Ok(reply),
     };
     let made = ctx.com_object(interface)?;
-    let after = After::Create { out: out.get(), voice: Box::new(voice) };
+    let after = After::Create { out: out.get(), voice };
     chain::start(ctx, (engine, made), (Leaving::Replaced, Vec::new()), Some(listed), after)
 }

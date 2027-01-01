@@ -10,13 +10,6 @@ sake::cases! {
         EffectFrames = "標本の数を変える効果",
         FilteredSound = "無音でない標本を、音を変えるフィルタに通す声",
         LastReleaseInCallback = "知らせの中での最後の Release",
-        NamedDevice = "Windows で測っていない、番号の文字列で選ぶ出力の終端",
-        SubmixFlag = "混ぜる声の、説明の無い旗 0x400",
         AdpcmPredictor = "表の分からない係数の番号の ADPCM のブロック",
-        WmaSource = "WMA の形式のソース声",
-        SourceWithoutMaster = "主の声の無い 2.7 のエンジンのソース声 (実機は落ちる)",
-        SecondMaster = "2.7 のエンジンの二つ目の主の声 (実機は受ける)",
-        LegacyMasterFlags = "2.7 の主の声の 0 でない旗 (実機は受ける)",
-        LegacyFormat = "2.9 が断る形式の 2.7 のソース声 (nBlockAlign が合わなくても実機は受ける)",
     }
 }
