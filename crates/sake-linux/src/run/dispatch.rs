@@ -131,6 +131,10 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
+            calls::Outcome::Peer(moving) => match self.move_memory(memories, task, &moving)? {
+                Ok(value) => return Self::answer(memories, task, value),
+                Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
+            },
             calls::Outcome::Told(read) => {
                 let clocks = clocks(host);
                 let value = self.tell(memories, task, disk, read, clocks)?;
