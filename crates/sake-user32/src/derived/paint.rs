@@ -130,7 +130,9 @@ fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> R
 pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<Step>), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     let paint = ctx.dll().paints.get(hwnd).ok_or(state("描くコントロールが無い"))?;
-    if *paint.update != whole {
+    // 領域は分け方が違っても同じ所なら同じ (大きさを替えた後の更新の領域は前の長方形と増えた帯の和)。
+    let left = paint.update.areas().iter().fold(whole.clone(), |left, part| left.without(*part));
+    if !left.is_empty() {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
     let erase = Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) });

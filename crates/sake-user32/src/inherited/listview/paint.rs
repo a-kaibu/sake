@@ -8,6 +8,7 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::Op;
 use sake_user32_core::listview::face::{self, Canvas};
+use sake::guest::le_bytes;
 use sake_user32_core::listview::notice::{Note, Sender};
 
 use super::{API, Inherited, notify, state::state_of};
@@ -30,6 +31,17 @@ pub(super) fn erase(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: u32) -> Result<
     Ok(Reply::Return(TRUE))
 }
 
+/// `hwnd` が見せてから WM_NCPAINT を受けていなければ、それを送る段。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 上の通り @test(sake::guests listgrow::the_default_host_matches_windows)
+pub(super) fn framing(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
+    let unpainted = ctx.dll_mut().paints.get_mut(hwnd).ok_or(sake::win::state("描くウィンドウが無い"))?.border.painted();
+    let send = Send { hwnd, message: crate::input::api::WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::Nothing };
+    Ok(if unpainted { vec![Step::Send(send)] } else { Vec::new() })
+}
+
 /// 見える一覧の WM_PAINT: 消去を求められていれば自分へ WM_ERASEBKGND を送り、親に描く前の NM_CUSTOMDRAW を送る。項目の無い一覧は
 /// 初めの描画で LVN_GETEMPTYTEXT も送る。どちらも親は 0 を返す。
 ///
@@ -38,11 +50,16 @@ pub(super) fn erase(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: u32) -> Result<
 /// - 後: 上の順の列を始めて 0 @test(sake::guests listshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 問うたことを覚えた後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
-    let (_, mut steps) = crate::derived::paint::begin(ctx, hwnd)?;
+    let (_, painted) = crate::derived::paint::begin(ctx, hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     if !list.rows.is_empty() {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
+    // 見出しは一覧より先に描く (guest/listgrow.golden の WM_PAINT の中の見出し)。
+    let mut steps = vec![Step::Paint(Hwnd(list.head))];
+    steps.extend(framing(ctx, hwnd)?);
+    steps.extend(painted);
+    let list = state_of(ctx.dll_mut(), hwnd)?;
     let prepaint = Send { hwnd: Hwnd(list.parent), message: crate::defproc::WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::ListPrepaint(hwnd), check: Check::Equals(0) };
     steps.push(Step::Send(prepaint));
     if !list.asked_empty {
@@ -54,16 +71,22 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
     seq::run(ctx, thread, steps, Done::Value(0))
 }
 
-/// 一覧 `hwnd` が DC `dc` に項目を描く前の NMLVCUSTOMDRAW。
+/// 一覧 `hwnd` が DC `dc` に項目を描く前の NMLVCUSTOMDRAW か、一覧の見出し `hwnd` が描く前の NMCUSTOMDRAW。
 ///
 /// # 契約
-/// - 拒む: 一覧の無いウィンドウは `End`
-/// - 後: [`face::prepaint_bytes`] @test(sake::guests listshow::the_default_host_matches_windows)
+/// - 拒む: 一覧でも見出しでもないウィンドウは `End`
+/// - 後: [`face::prepaint_bytes`] か [`face::header_prepaint`] @test(sake::guests listshow::the_default_host_matches_windows) @test(sake::guests listgrow::the_default_host_matches_windows)
 pub(crate) fn prepaint_bytes(user: &User, hwnd: Hwnd, dc: Hgdi) -> Result<Vec<u8>, End> {
-    let (Some(Inherited::List(list)), Some(window)) = (user.inherited.get(&hwnd), user.window(hwnd.0)) else {
-        return Err(unsupported(API, User32Case::DerivedControlState));
-    };
+    let window = user.window(hwnd.0).ok_or(unsupported(API, User32Case::DerivedControlState))?;
     let (width, height) = window.client().size();
+    let Some(Inherited::List(list)) = user.inherited.get(&hwnd) else {
+        let heads = |list| matches!(user.inherited.get(&list), Some(Inherited::List(state)) if state.head == hwnd.0);
+        if !user.parent_of(hwnd).is_some_and(heads) {
+            return Err(unsupported(API, User32Case::DerivedControlState));
+        }
+        let at = face::HeaderCanvas { header: hwnd.0, dc: dc.0, client: sake_geom::Size { width, height } };
+        return Ok(le_bytes(&face::header_prepaint(at)));
+    };
     let sender = Sender { hwnd: hwnd.0, id: list.id, unicode: list.unicode, rows: &list.rows };
     Ok(face::prepaint_bytes(&sender, Canvas { dc: dc.0, client: sake_geom::Size { width, height }, header: list.header }))
 }

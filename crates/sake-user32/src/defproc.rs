@@ -247,9 +247,22 @@ fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, co
         Ok(flags) => flags,
         Err(raise) => return Ok(raise),
     };
+    let steps = position_steps(ctx.dll(), handle, flags, client_rect)?;
+    if steps.is_empty() {
+        return Ok(Reply::Return(0));
+    }
+    seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// WM_WINDOWPOSCHANGED の旗 `flags` の既定の処理が送る WM_MOVE と WM_SIZE の段。
+///
+/// # 契約
+/// - 拒む: ウィンドウか子の親が無ければ内部の不変条件の違反
+/// - 後: クライアントが動けば WM_MOVE、大きさが変われば WM_SIZE @test(sake::guests listgrow::the_default_host_matches_windows)
+pub(crate) fn position_steps(user: &User, handle: Hwnd, flags: u32, client_rect: Rect) -> Result<Vec<Step>, End> {
     let (width, height) = client_rect.size();
-    let zoomed = ctx.dll().window(handle.0).is_some_and(|window| window.style & crate::frame::WS_MAXIMIZE != 0);
-    let kind = if ctx.dll().iconics.minimized(handle) {
+    let zoomed = user.window(handle.0).is_some_and(|window| window.style & crate::frame::WS_MAXIMIZE != 0);
+    let kind = if user.iconics.minimized(handle) {
         SIZE_MINIMIZED
     } else if zoomed {
         SIZE_MAXIMIZED
@@ -257,16 +270,16 @@ fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, co
         SIZE_RESTORED
     };
     let size = Send::values(handle, Words { message: WM_SIZE, wparam: kind, lparam: point_lparam(Point { x: width.cast_signed(), y: height.cast_signed() }) });
-    let family = ctx.dll().window(handle.0).ok_or(state("位置の変わったウィンドウが無い"))?.family;
-    let corner = super::family::relative(ctx.dll(), family, client_rect).ok_or(state("子の親が無い"))?;
+    let family = user.window(handle.0).ok_or(state("位置の変わったウィンドウが無い"))?.family;
+    let corner = super::family::relative(user, family, client_rect).ok_or(state("子の親が無い"))?;
     let origin = Send::values(handle, Words { message: WM_MOVE, wparam: 0, lparam: point_lparam(corner) });
     let steps = match (flags & SWP_NOCLIENTMOVE != 0, flags & SWP_NOCLIENTSIZE != 0) {
-        (true, true) => return Ok(Reply::Return(0)),
+        (true, true) => Vec::new(),
         (true, false) => vec![Step::Send(size)],
         (false, false) => vec![Step::Send(origin), Step::Send(size)],
         (false, true) => vec![Step::Send(origin)],
     };
-    seq::run(ctx, thread, steps, Done::Value(0))
+    Ok(steps)
 }
 
 /// # 契約
