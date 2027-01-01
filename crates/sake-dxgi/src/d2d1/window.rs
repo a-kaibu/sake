@@ -59,9 +59,9 @@ fn make(ctx: &mut Ctx<'_, '_, D2d1>, Plan { factory, canvas, format, dots }: Pla
 
 /// 親と同じ装置の、新しいビットマップに描く描画先を作る。
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Child) -> Result<u32, End>)]
-fn child(ctx: &mut Ctx<'_, '_, D2d1>, Child { parent, pixels, scale, dots, format }: Child) -> Result<u32, End> {
+fn child(ctx: &mut Ctx<'_, '_, D2d1>, Child { parent, pixels, scale, dots, format, gdi }: Child) -> Result<u32, End> {
     let held = target(ctx.dll(), CREATE, parent)?;
-    let (factory, support) = (held.factory, held.support.map(Support::child));
+    let (factory, support) = (held.factory, held.support.map(|support| support.child(gdi)));
     let image = Image::new(pixels, format).ok_or(unsupported(CREATE, D2d1Case::HugeImage))?;
     let device = thing(ctx.dll(), CREATE, parent)?.0;
     let bitmap = create(ctx, CREATE, Object::Owned(device, Thing::Bitmap(Bitmap { image, scale, dots, options: None })))?;

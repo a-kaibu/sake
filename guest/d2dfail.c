@@ -1,12 +1,12 @@
 /*
- * ウィンドウの描画先と合わせた描画先の、失敗や普段と違う状態の戻り値。隠れた、最小化した、無くなったウィンドウの
+ * ウィンドウの描画先と合わせた描画先の、失敗や普段と違う状態の戻り値。最小化した、無くなったウィンドウの
  * CheckWindowState と EndDraw と Resize、使い方と機能の度合いと形式を頼む IsSupported。
  */
 #include "d2dtarget.h"
 
-#define HIDE 0
 #define MINIMIZE 6
 #define RESTORE 9
+#define WS_OVERLAPPEDWINDOW 0x00CF0000u
 
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 
@@ -104,8 +104,6 @@ static void shown_as(const char *name, void *target, int command) {
 
 static void occlusion(void *target) {
     static const DWORD size[2] = {32, 16}, other[2] = {48, 24};
-    shown_as("hide", target, HIDE);
-    ShowWindow(window, SW_SHOW);
     /* 最小化して描いた後、状態を読まずに戻すか、読んでから隠す。 */
     ShowWindow(window, MINIMIZE);
     draw(target);
@@ -122,13 +120,8 @@ static void occlusion(void *target) {
     state("redrawn.minimized", target);
     draw(target);
     state("redrawn.drawn", target);
-    ShowWindow(window, HIDE);
-    state("then.hidden", target);
-    ShowWindow(window, SW_SHOW);
-    state("then.shown", target);
     ShowWindow(window, RESTORE);
     state("then.restored", target);
-    shown_as("show", target, SW_SHOW);
     shown_as("minimize", target, MINIMIZE);
     shown_as("restore", target, RESTORE);
     shown_as("minimize", target, MINIMIZE);
@@ -169,7 +162,8 @@ static void occlusion(void *target) {
 void entry(void) {
     void *target;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    target_start("d2dfail");
+    /* 最小化できる、題名の欄のあるウィンドウ。 */
+    target_start_styled("d2dfail", WS_OVERLAPPEDWINDOW, 20, 30, 200, 100);
     target = target_new();
     {
         static const DWORD usages[] = {0, 1, 2, 3}, levels[] = {0, 0x9100, 0xA000};

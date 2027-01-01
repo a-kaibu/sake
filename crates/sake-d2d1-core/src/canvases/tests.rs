@@ -54,7 +54,8 @@ proptest! {
     fn dc_and_child_targets_change_the_usage(kind in 0u32..3, usage in 0u32..4) {
         let held = Support { kind, usage };
         prop_assert_eq!(held.dc(), Support { kind, usage: usage | 2 });
-        prop_assert_eq!(held.child(), Support { kind, usage: usage & 1 });
+        prop_assert_eq!(held.child(false), Support { kind, usage: usage & 1 });
+        prop_assert_eq!(held.child(true), Support { kind, usage: usage & 1 | 2 });
     }
 
     #[test]

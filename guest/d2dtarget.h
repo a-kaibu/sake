@@ -166,8 +166,8 @@ static LRESULT CALLBACK target_window(HWND hwnd, UINT message, WPARAM wparam, LP
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
-/* 位置 (x, y) に、クライアントが width x height 画素の枠の無いウィンドウを作って見せ、工場を作る。 */
-static inline void target_start_at(const char *name, int x, int y, int width, int height) {
+/* 位置 (x, y) に、大きさ width x height で様式 style のウィンドウを作って見せ、工場を作る。 */
+static inline void target_start_styled(const char *name, DWORD style, int x, int y, int width, int height) {
     HINSTANCE instance = GetModuleHandleA(NULL);
     WNDCLASSA wc;
     put(name);
@@ -183,10 +183,15 @@ static inline void target_start_at(const char *name, int x, int y, int width, in
     wc.menu_name = NULL;
     wc.class_name = "SakeD2dTarget";
     line("class", RegisterClassA(&wc) != 0);
-    window = CreateWindowExA(0, "SakeD2dTarget", "d2dtarget", WS_POPUP, x, y, width, height, NULL, NULL, instance, NULL);
+    window = CreateWindowExA(0, "SakeD2dTarget", "d2dtarget", style, x, y, width, height, NULL, NULL, instance, NULL);
     ShowWindow(window, SW_SHOW);
     line("window", window != NULL);
     line("factory", D2D1CreateFactory(0, d2d_faces[1].iid, NULL, &factory));
+}
+
+/* 位置 (x, y) に、クライアントが width x height 画素の枠の無いウィンドウを作って見せ、工場を作る。 */
+static inline void target_start_at(const char *name, int x, int y, int width, int height) {
+    target_start_styled(name, WS_POPUP, x, y, width, height);
 }
 
 /* 200 x 100 画素のクライアントを持つ枠の無いウィンドウと、工場を作る。 */

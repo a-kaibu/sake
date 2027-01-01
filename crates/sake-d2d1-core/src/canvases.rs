@@ -125,13 +125,14 @@ impl Support {
         Support { usage: self.usage | GDI, ..self }
     }
 
-    /// 合わせた描画先は、ビットマップを送る使い方だけを親から受け継ぐ。
+    /// 合わせた描画先は、ビットマップを送る使い方を親から受け継ぎ、GDI と合わせることは自分で頼む (`gdi`)。
     ///
     /// # 契約
-    /// - 後: 使い方は親のビットマップを送る旗だけ @test(sake_d2d1_core::canvases::tests::dc_and_child_targets_change_the_usage) @test(sake::guests d2dfail::the_default_host_matches_windows)
+    /// - 後: 使い方は親のビットマップを送る旗と、`gdi` なら GDI と合わせる旗 @test(sake_d2d1_core::canvases::tests::dc_and_child_targets_change_the_usage) @test(sake::guests d2dfail::the_default_host_matches_windows)
     #[must_use]
-    pub const fn child(self) -> Support {
-        Support { usage: self.usage & REMOTING, ..self }
+    pub const fn child(self, gdi: bool) -> Support {
+        let child = Support { usage: self.usage & REMOTING, ..self };
+        if gdi { child.dc() } else { child }
     }
 }
 

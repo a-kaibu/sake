@@ -90,6 +90,8 @@ pub struct Child {
     pub dots: [Real; 2],
     /// 画素の形式。
     pub format: Format,
+    /// GDI と合わせることを頼んだか。
+    pub gdi: bool,
 }
 
 /// ホストへの頼み。
