@@ -2,6 +2,7 @@
 
 use core::fmt::Debug;
 
+use sake_gl::format::List;
 use sake_gl::driver::calls::{self, AimOf, Aimed, CreateContext, MakeCurrent, Wgl};
 use sake_gl::driver::surfacing::{Surfaced, Surfacing};
 use sake_save::Save;
@@ -34,6 +35,7 @@ pub(super) fn wgl<'a>(ctx: &'a mut Ctx<'_, '_, Opengl32>) -> Wgl<'a> {
     let (thread, process, exact) = (ctx.thread(), ctx.process(), ctx.core().opengl == OpenGl::Driver);
     let loaded = ctx.view().table_loaded("opengl32");
     let (dll, _, _, env) = ctx.layers();
+    dll.driver.list = List::of(exact);
     Wgl { driver: &mut dll.driver, thread, exact, loaded, guest: Guest::new(env, process) }
 }
 

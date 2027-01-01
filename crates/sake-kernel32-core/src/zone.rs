@@ -5,6 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_variant::calendar::{DAY_SECONDS, Month, month_length};
 
 use crate::clock::{LARGEST, SECOND, calendar};
+use crate::codepage::CodePage;
 use crate::files::dostime::{days_before, from_fields};
 
 /// TIME_ZONE_INFORMATION の大きさ。
@@ -260,14 +261,14 @@ impl Zone {
 /// # 契約
 /// - 後: [`zone_info`] と、[`FIXED_ZONES`] の鍵の名前 (表に無ければ空) と、夏時間を使わない旗 (名前が空のときだけ 1) @test(sake::guests zones::the_default_host_matches_windows)
 #[must_use]
-pub fn dynamic_info(bias: i32) -> Vec<u8> {
+pub fn dynamic_info(bias: i32, page: CodePage) -> Vec<u8> {
     let mut key = "";
     for (zone, name) in FIXED_ZONES {
         if zone == bias {
             key = name;
         }
     }
-    let mut info = zone_info(bias).to_vec();
+    let mut info = zone_info(bias, page).to_vec();
     info.extend(key.encode_utf16().flat_map(u16::to_le_bytes));
     info.resize(DYNAMIC_LEN.saturating_sub(4), 0);
     info.extend(u32::from(key.is_empty()).to_le_bytes());

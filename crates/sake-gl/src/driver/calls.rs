@@ -73,6 +73,7 @@ pub const fn win_error(refused: Refused) -> WinError {
 pub fn unmeasured(what: Unmeasured) -> Halt {
     Halt::Refused(match what {
         Unmeasured::EndedDc => GlCase::EndedDc,
+        Unmeasured::UndrawnFormat => GlCase::UndrawnFormat,
         Unmeasured::CopyFromOtherThread => GlCase::CopyFromOtherThread,
         Unmeasured::ShareWithItself => GlCase::ShareWithItself,
     }.into())
