@@ -1,6 +1,7 @@
-//! 数を数える口 (Linux の eventfd と timerfd): 書いた数か来た時刻の数を足し、読むと取り出す。
+//! 名前の無い口 (Linux の eventfd・timerfd・signalfd): 書いた数か来た時刻の数を足して読み出す口と、シグナルを読む口。
 
 mod alarm;
+mod signals;
 mod timed;
 
 pub use alarm::{Arming, Due, Moment, Remaining, Timeline};
@@ -41,6 +42,13 @@ pub(crate) enum Counter {
     },
     /// 時刻の来た数を足すもの (timerfd)。
     Alarm(Alarm),
+    /// 残っているシグナルを読むもの (signalfd)。読み出しは OS の層が行う。
+    Signals {
+        /// 読むシグナル。番号 1 が最下位のビット。
+        mask: u64,
+        /// 前に調べたときに残っていた、読むシグナル。増えたら見張る epoll を起こす。
+        seen: u64,
+    },
 }
 
 impl Counter {
@@ -54,6 +62,7 @@ impl Counter {
         match self {
             Counter::Event { .. } => Unnamed::Counter,
             Counter::Alarm(_) => Unnamed::Alarm,
+            Counter::Signals { .. } => Unnamed::Signals,
         }
     }
 
@@ -69,11 +78,12 @@ impl Counter {
                 taken
             }
             Counter::Alarm(alarm) => alarm.take(),
+            Counter::Signals { .. } => return Err(Refusal::Invalid),
         };
         if taken == 0 { Err(Refusal::WouldBlock) } else { Ok(taken) }
     }
 
-    /// `value` を足す。時刻の口と `u64::MAX` は `Refusal::Invalid`、足すと持てる数を超えるなら `Refusal::WouldBlock`。
+    /// `value` を足す。時刻の口とシグナルの口と `u64::MAX` は `Refusal::Invalid`、足すと持てる数を超えるなら `Refusal::WouldBlock`。
     pub(crate) const fn add(&mut self, value: u64) -> Result<(), Refusal> {
         let Counter::Event { count, .. } = self else { return Err(Refusal::Invalid) };
         if value > MOST {
@@ -95,15 +105,16 @@ impl Counter {
                 *count = count.saturating_add(1);
                 true
             }
-            Counter::Event { .. } | Counter::Alarm(_) => false,
+            Counter::Event { .. } | Counter::Alarm(_) | Counter::Signals { .. } => false,
         }
     }
 
-    /// 待たずにできること。数があれば読め、足すものは 1 を足せれば書ける。
-    pub(crate) const fn ready(self) -> Ready {
+    /// 待たずにできること。数があれば読め、足すものは 1 を足せれば書ける。シグナルの口は、呼んだ側に残るシグナル `pending` に読むものがあれば読める。
+    pub(crate) const fn ready(self, pending: u64) -> Ready {
         let (read, write) = match self {
             Counter::Event { count, .. } => (count > 0, count < MOST),
             Counter::Alarm(alarm) => (alarm.ticks() > 0, false),
+            Counter::Signals { mask, .. } => (mask & pending != 0, false),
         };
         Ready { read, write, ended: false, unread: false, banded: false, shut: false, urgent: false }
     }
@@ -161,7 +172,9 @@ impl<S: Store> Files<S> {
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、数を数える口でなければ `Refusal::Invalid`
     /// - 後: 持った開いたものの番号 @test(uring::rings_signal_event_counters_like_linux)
     pub fn hold_counter(&mut self, fd: i32) -> Answer<u64> {
-        if !self.adds(fd) {
+        // (閉じた記述子は EBADF で、足せない口の EINVAL より先)
+        let id = self.counter_number(fd)?;
+        if !matches!(self.table.counter_state(id)?, Counter::Event { .. }) {
             return Err(Refusal::Invalid.into());
         }
         let description = self.description_number(fd)?;

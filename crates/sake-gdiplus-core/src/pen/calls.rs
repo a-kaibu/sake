@@ -12,6 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 use crate::cases::GdiplusCase;
 use crate::objects::{Shelf, answer, give, held, held_mut, refused};
 
+pub mod dash;
 pub mod ends;
 #[cfg(test)]
 mod tests;
@@ -85,7 +86,7 @@ pub fn delete_pen(state: State<'_>, (pen,): (GpPen,)) -> Result<Answer, Halt> {
 /// - 後: ペンか出力先が NULL なら InvalidParameter、他は同じ値の新しいペンを書いて Ok @proptest(sake_gdiplus_core::pen::calls::tests::a_pen_is_read_and_changed)
 pub fn clone_pen(mut state: State<'_>, (pen, out): (GpPen, Va)) -> Result<Answer, Halt> {
     let copy = match held(state.pens, pen.0)? {
-        Ok(found) => *found,
+        Ok(found) => found.clone(),
         Err(status) => return Ok(answer(status)),
     };
     if out.get() == 0 {

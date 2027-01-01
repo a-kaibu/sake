@@ -5,6 +5,7 @@ mod delivery;
 mod process;
 mod cause;
 mod timers;
+pub mod descriptor;
 
 pub mod frame64;
 pub mod frame_a64;

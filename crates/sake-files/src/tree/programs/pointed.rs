@@ -55,6 +55,7 @@ impl Tree {
             Magic::Descriptor(Held::Unnamed(Unnamed::Socket(id))) => Ok(format!("socket:[{}]", pipe_number(id)).into_bytes()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Counter)) => Ok(b"anon_inode:[eventfd]".to_vec()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Alarm)) => Ok(b"anon_inode:[timerfd]".to_vec()),
+            Magic::Descriptor(Held::Unnamed(Unnamed::Signals)) => Ok(b"anon_inode:[signalfd]".to_vec()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Watcher)) => Ok(b"anon_inode:[eventpoll]".to_vec()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Notifier)) => Ok(b"anon_inode:inotify".to_vec()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Ring(_))) => Ok(b"anon_inode:[io_uring]".to_vec()),

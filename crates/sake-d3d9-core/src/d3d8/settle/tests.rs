@@ -31,6 +31,12 @@ proptest! {
     }
 
     #[test]
+    fn a_zero_refresh_is_the_listed_one(words in words()) {
+        let shown = mode_refresh(words);
+        prop_assert_eq!(shown, if words[11] == 0 { 64 } else { words[11] });
+    }
+
+    #[test]
     fn only_a_full_screen_565_request_is_replaced(words in words()) {
         let expected = (words[7] == 0 && words[2] == R5G6B5).then_some(X8R8G8B8);
         prop_assert_eq!(replaced_format(words), expected);

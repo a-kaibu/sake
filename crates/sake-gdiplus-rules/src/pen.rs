@@ -1,5 +1,6 @@
 //! 線を引くペン (GpPen) の状態と、線の形を決める値 (guest/gdippen.golden、guest/gdipdraw.golden)。
 
+pub mod dash;
 pub mod ends;
 #[cfg(kani)]
 mod proofs;
@@ -10,11 +11,12 @@ use sake_save::Save;
 use sake_vector::real::Real;
 
 use crate::page::Length;
+use crate::pen::dash::Dash;
 use crate::pen::ends::Ends;
 use crate::stroke::Nib;
 
 /// 線を引くペン。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Pen {
     /// 色 (ARGB)。
     color: u32,
@@ -24,6 +26,8 @@ pub struct Pen {
     unit: u32,
     /// 線の端と継ぎ目。
     pub ends: Ends,
+    /// 点線。
+    pub dash: Dash,
 }
 
 /// 作るペンの指定。
@@ -54,7 +58,7 @@ impl Pen {
     /// - 後: 色と太さをそのまま持つ @test(sake_gdiplus_rules::pen::tests::a_pen_answers_from_its_color_width_and_unit)
     #[must_use]
     pub const fn of(Spec { color, width, unit }: Spec) -> Option<Pen> {
-        if unit <= LAST_UNIT && unit != DISPLAY { Some(Pen { color, width, unit, ends: Ends::INITIAL }) } else { None }
+        if unit <= LAST_UNIT && unit != DISPLAY { Some(Pen { color, width, unit, ends: Ends::INITIAL, dash: Dash::SOLID }) } else { None }
     }
 
     /// 長さ 1 が `dots` 画素の描く先で、線の形を決める値。
