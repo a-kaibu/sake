@@ -18855,3 +18855,9 @@ name = "regwowhandle"
 about = "開いた取っ手を親にした WOW64 の見え方の印のゲスト (`guest/regwowhandle.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "regempty"
+about = "`RegOpenKeyEx` と `RegCreateKeyExA` の空と NULL の名前のゲスト (`guest/regempty.c`)。"
+golden = true
+codepage = 1252
