@@ -107,6 +107,8 @@ pub(crate) struct Runtime<H: Host, X: Executor, L: Leaves> {
     images: Vec<(u32, u32)>,
     /// 時系列の計測の途中の状態 ([`Executor::METERED`] が偽なら使わない)。
     observed: observe::Observed,
+    /// 保存に書く、機械のフォントの中身の SHA-256。
+    font_digests: saved::FontDigests,
 }
 
 /// 出力の渡し方。
@@ -173,6 +175,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             delivery,
             images: Vec::new(),
             observed: observe::Observed::default(),
+            font_digests: saved::FontDigests::default(),
         };
         let open = runtime.enter(Frame::Phase(Phase::Start));
         let started = runtime.start(image, program, options);
