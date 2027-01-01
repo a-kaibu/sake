@@ -17,6 +17,7 @@ pub mod pipes;
 pub mod profile;
 pub mod protection;
 pub mod relocating;
+pub mod resupdate;
 pub mod rework;
 pub mod searching;
 pub mod searchpath;

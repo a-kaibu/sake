@@ -29,8 +29,8 @@ mod tests;
 /// プロセスの shell32 の覚え: 前の呼び出しで見たもの (後の呼び出しの最後のエラーを変える) と、作ったオブジェクト。
 #[derive(Debug, Default, Save)]
 pub struct Known {
-    /// SHPathPrepareForWriteA を呼んだか (プロセスで最初の呼び出しだけ、最後のエラーが違う)。
-    pub path_prepared: bool,
+    /// SHPathPrepareForWriteA が無い道筋で失敗したか (プロセスで最初のその呼び出しだけ、最後のエラーが違う)。
+    pub missing_prepared: bool,
     /// 無いドライブの名前を ITEMIDLIST の呼び出しが読んだか (プロセスで最初の呼び出しだけ、最後のエラーが違う)。
     pub drive_missed: bool,
     /// 尋ねた利用者のフォルダー。

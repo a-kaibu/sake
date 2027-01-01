@@ -223,3 +223,9 @@
 - 元や中のファイルを FILE_SHARE_DELETE なしで開いていると、消す・写す・移す・名前を変えるは 0x20 で、fAnyOperationsAborted は 0。順に処理して最初の衝突で止まり、前に済んだ分は戻さない (ディレクトリを写すと、作ったディレクトリは残る)。
 - 写し先のファイルを開いていれば 0x7C、移す先か名前を変える先のファイルを開いていれば 0x78。
 - 元を読みの共有で開いていれば写せる。
+
+## SHPathPrepareForWriteA の旗 (guest/shprepare.golden、CI の windows-2025)
+
+- IGNOREFILENAME (4) は最後の `\` より後を除いてから扱い、ドライブの根の `\` は残す。DIRCREATE (1) は無いフォルダーを途中も作る。NOWRITECHECK (8) と持ち主は答えを変えない。
+- 空は S_OK と ERROR_PATH_NOT_FOUND、在るフォルダーと作ったフォルダーは S_OK と ERROR_INVALID_PARAMETER、ファイルは 0x8007010b、使えない名前は 0x8007007b。
+- 無い道筋と相対の道筋は 0x80070003 (作らない)。プロセスで最初のその失敗だけ最後のエラーが 0。
