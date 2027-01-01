@@ -116,7 +116,7 @@ impl Coverage {
             let banks = match group {
                 Group::Vertex => &mut self.vertex,
                 Group::Pixel => &mut self.pixel,
-                Group::VertexSamplers | Group::PixelSamplers | Group::Rest => continue,
+                Group::VertexSamplers | Group::PixelSamplers | Group::Rest | Group::Probe => continue,
             };
             for (covered, recorded) in banks.ends.iter().zip(&mut banks.recorded) {
                 *recorded |= *covered != 0;
@@ -136,6 +136,7 @@ impl Coverage {
             Group::VertexSamplers => samplers(VERTEX_SAMPLERS, self.vertex_stages),
             Group::PixelSamplers => samplers(0, self.pixel_stages),
             Group::Rest => rest.to_vec(),
+            Group::Probe => Vec::new(),
         }
     }
 }

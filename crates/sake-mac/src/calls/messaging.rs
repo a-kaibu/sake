@@ -23,6 +23,7 @@ mod app;
 mod info;
 mod selectors;
 use selectors::Place;
+mod sends;
 mod text;
 use crate::end::{self, Case, End, Name, Signal, Unsupported};
 
@@ -182,25 +183,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn message(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, call: Call) -> Result<(), Stop> {
         let first = cpu.reg(Reg::Rdi);
         match call {
-            Call::Send => {
-                let isa = self.pointer(first)?;
-                let selector = self.string(cpu.reg(Reg::Rsi), LONGEST)?;
-                let imp = self.found(messaging, messaging.runtime.lookup(isa, &selector), &self.sent(isa, first, &selector))?;
-                cpu.set_reg(Reg::R11, imp);
-            }
-            Call::SendSuper => {
-                let receiver = self.pointer(first)?;
-                let current = self.pointer(first.wrapping_add(8))?;
-                // (0 の受け手への `super` は、翻訳されたプログラムには現れない)
-                if receiver == 0 {
-                    return Err(unhandled(end::Messaging::Receiver));
-                }
-                let selector = self.string(cpu.reg(Reg::Rsi), LONGEST)?;
-                let isa = self.pointer(receiver)?;
-                let imp = self.found(messaging, messaging.runtime.lookup_super(current, &selector), &self.sent(isa, receiver, &selector))?;
-                cpu.set_reg(Reg::Rdi, receiver);
-                cpu.set_reg(Reg::R11, imp);
-            }
+            Call::Send(returns) => self.send_message(messaging, cpu, returns)?,
+            Call::SendSuper(returns) => self.send_super(messaging, cpu, returns)?,
             Call::SendNamed(named) => self.send_named(messaging, cpu, named)?,
             Call::ReturnAutoreleased => {
                 // (送る形の関数が RAX と RCX を積んでいるので、戻り先はその上)

@@ -27,6 +27,9 @@ sake_core::cases! {
         UnreadableMciStruct = "読めない MCI の命令の構造体",
         UnmeasuredAnsiName = "1252 の制御文字かサロゲートのある UTF-16 の名前",
         UnwritableAnswerBuffer = "書けない答えの入れ物",
+        UnmeasuredAutoOpen = "開いていない WAVE のファイルの名前への、測っていない命令",
+        UnmeasuredMciNotify = "測っていない MCI の命令への知らせ",
+        UnmeasuredMciWord = "測っていない MCI の命令の語",
     }
 }
 

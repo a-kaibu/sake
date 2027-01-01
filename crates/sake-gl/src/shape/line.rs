@@ -6,7 +6,6 @@ use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::frame::indexed;
 use crate::frame::pen::{Distance, Fragment, Rounding, Figure};
-use crate::light::Scales;
 use crate::names::{DestFactor, HintMode, HintTarget, SourceFactor};
 use crate::number::{narrow, octet, unsigned};
 use crate::shape::corner::{Corner, within_planes, within_view};
@@ -82,7 +81,7 @@ impl Painter<'_> {
     pub(super) fn segment(&mut self, ends: [Corner; 2], fresh: bool, lift: f32) {
         self.lay_along(&ends);
         let Some(cut) = within_planes(ends) else { return };
-        if self.is_threaded() {
+        if self.sample.is_none() && self.is_threaded() {
             let (scales, [_, last]) = (self.scales(), ends);
             let seam = self.is_dressed().then(|| Seam::new(&within_view(cut).absent(Absent::Omitted, cut), (&self.window, self.first_unit()), None, self.has(Cap::Fog), self.slopes.up));
             self.keep(seam.as_ref());
@@ -98,6 +97,10 @@ impl Painter<'_> {
         } else {
             cut
         };
+        if self.sample.is_some() {
+            self.strand([first, second], flat);
+            return;
+        }
         let colors = [self.fogged(&first), self.fogged(&second)];
         let [one, other] = colors;
         let course = (flat || self.has(Cap::LineSmooth)).then(|| self.course());
@@ -174,7 +177,12 @@ impl Painter<'_> {
             // 横切る向きに隠れた画素も、破線の数と色の歩みに入る。
             let (true, Ok(at)) = (self.is_dashed_on(), u32::try_from(run.at)) else { continue };
             let worn = seam.map(|seam| seam.at(run.at));
-            let (color, rounding) = if mixed { (stroke.color([from.color, to.color], Along { from: begun, at: run.at }), Rounding::Floor) } else { (to.color, plain) };
+            let colors = [from.color, to.color];
+            let (color, rounding) = match (mixed, self.ties) {
+                (false, _) => (to.color, plain),
+                (true, Ties::Generic) => (stroke.color(colors, Along { from: begun, at: run.at }), Rounding::Floor),
+                (true, Ties::Direct3d { .. }) => (stroke.centred(colors, run.at), Rounding::Floor),
+            };
             let distance = if slanted { Distance::Stored(stroke.depth(depths, Along { from: begun, at: run.at }, self.format.depth)) } else { Distance::Window(depth) };
             for pixel in held(run.first..run.end, across.0..across.1) {
                 let (x, y) = if stroke.upright { (pixel, at) } else { (at, pixel) };
@@ -215,14 +223,6 @@ impl Painter<'_> {
                 }
             }
         }
-    }
-
-    /// 滑らかな形の色に掛ける、成分の倍率。
-    ///
-    /// # 契約
-    /// - 後: 番号の形式では 1 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
-    pub(super) fn scales(&self) -> [f32; 4] {
-        Scales::drawn(self.format).get()
     }
 
     /// 細い滑らかな線の速い道を通るか。

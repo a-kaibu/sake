@@ -53,6 +53,12 @@ impl Dc {
         self.saved.iter().chain([&self.state])
     }
 
+    /// `SaveDC` で積んである状態の数。
+    #[must_use]
+    pub const fn depth(&self) -> usize {
+        self.saved.len()
+    }
+
     /// 現在の状態を積み、積んだ数を返す。
     pub fn save(&mut self) -> u32 {
         self.saved.push(self.state.clone());

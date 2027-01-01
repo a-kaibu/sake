@@ -7,6 +7,7 @@ use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke, Returned, Slot};
+use sake_winapi::portable::WordOut;
 use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Ask, Halt, Step};
 
@@ -105,7 +106,7 @@ pub enum Job {
     /// 関数の集まりの対象を断る前の、誤りの文の ID3DBlob。
     Library {
         /// 誤りの文の出力先。
-        errors: Va,
+        errors: WordOut,
     },
 }
 
@@ -132,7 +133,7 @@ impl Job {
             Self::Compile(filing) => filing.resume(&mut guest, got),
             Self::Library { errors } => {
                 let blob = got.word()?.ok_or(broken("誤りの文の ID3DBlob"))?;
-                guest.write(errors, &blob.to_le_bytes())?;
+                guest.write(errors.at(), &errors.encoded(blob))?;
                 done(super::INVALID_CALL)
             }
         }

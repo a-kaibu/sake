@@ -2,6 +2,7 @@
 //!
 //! 次に何をするかは、user32 の状態だけを見る [`turn`] が決める。ここは、決まったことを、手続きを呼ぶ・列を送る・知らせることで実行する。
 
+mod heir;
 mod turn;
 
 pub use self::turn::Destruction;

@@ -7,6 +7,7 @@ use crate::shape::programmed::parts::{Part, parts};
 use crate::names::PolygonMode;
 use crate::enable::Cap;
 use crate::format::Format;
+use crate::light::Scales;
 use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
 use crate::frame::{Bounds, Frame, indexed};
 use crate::names::{Primitive, Shade};
@@ -43,6 +44,10 @@ pub struct Painter<'a> {
     pub(super) slopes: &'a mut Slopes,
     /// 辺の上の画素の持ち主。
     pub(super) ties: Ties,
+    /// 多角形の模様 (glPolygonStipple) を掛けるか。線と点を四角形にして塗る間は掛けない。
+    pub(super) patterned: bool,
+    /// 複数の標本の面の一枚を描くなら、その標本の画素の中心からの位置 (1/16 画素)。
+    pub(super) sample: Option<[i8; 2]>,
 }
 
 impl<'a> Painter<'a> {
@@ -54,10 +59,12 @@ impl<'a> Painter<'a> {
     pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups, cloths: Vec<Cloth<'a>>, slopes: &'a mut Slopes) -> Painter<'a> {
         let (wide, high) = frame.size();
         let visible = frame.bounds().within(groups.viewport.area);
+        // GL_MULTISAMPLE を切ると、全ての標本が画素の中心で決まる。
+        let sample = frame.sample().filter(|_| groups.enables.has(Cap::Multisample));
         let mut cloths = cloths.into_iter();
         let mut pen = Pen::new(frame, groups, cloths.next());
         pen.cover(cloths);
-        Painter { pen, format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default(), slopes, ties: if groups.exact { Ties::Direct3d { upper: true } } else { Ties::Generic } }
+        Painter { pen, format, groups, window: Window::new(&groups.viewport, high).driven(groups.exact), size: [wide, high], visible, counted: 0, phase: Phase::default(), slopes, ties: if groups.exact { Ties::Direct3d { upper: true } } else { Ties::Generic }, sample, patterned: true }
     }
 
     /// 機能 `cap` が入っているか。
@@ -182,7 +189,7 @@ impl<'a> Painter<'a> {
     /// # 契約
     /// - 後: 分けた三角形を、平らな色を決める頂点を先頭の印にして描いた @test(sake::guests gl2round::the_default_host_matches_windows)
     fn split_as_the_driver_does(&mut self, primitive: Primitive, vertices: &[Vertex]) -> bool {
-        let filled = self.groups.polygon.modes == [PolygonMode::Fill; 2] && !self.has(Cap::PolygonSmooth);
+        let filled = self.groups.polygon.modes == [PolygonMode::Fill; 2] && !self.is_softened();
         if !(self.groups.exact && filled && matches!(primitive, Primitive::Quads | Primitive::QuadStrip | Primitive::Polygon)) {
             return false;
         }
@@ -228,12 +235,24 @@ impl<'a> Painter<'a> {
         self.pen.weigh(|| Sheeted::along(ends.map(|corner| window.spot(corner.clip)), ends.map(|corner| corner.weights())));
     }
 
+    /// 滑らかな形の色に掛ける、成分の倍率。
+    ///
+    /// # 契約
+    /// - 後: 番号の形式では 1 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
+    pub(super) fn scales(&self) -> [f32; 4] {
+        Scales::drawn(self.format).get()
+    }
+
     /// 点を描く。色は霧を掛けたもの。奥行きに `lift` を足す。
     ///
     /// # 契約
     /// - 後: GL_POINT_SMOOTH なら円 (テクスチャの座標は割る数で割らない)、他は四角 @test(sake-gl shape::tests::points_are_squares_or_discs)
     #[flux_rs::spec(fn(&mut Self, &Corner, f32))]
     pub(super) fn point(&mut self, corner: &Corner, lift: f32) {
+        if self.sample.is_some() {
+            self.square(corner, lift);
+            return;
+        }
         let [_, _, z] = Window::divide(corner.clip);
         let worn = self.worn(corner);
         self.pen.lay(|unit| Sheeted::still(unit_coords(&corner.coords, unit)));

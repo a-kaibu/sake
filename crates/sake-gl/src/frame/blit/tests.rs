@@ -50,3 +50,17 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn flipped_rectangles_are_not_scaled(left in -50i32..50, bottom in -50i32..50, width in 0i32..20, height in 0i32..20, shift in -30i32..30, more in 1i32..9) {
+        let (right, top) = (left.wrapping_add(width), bottom.wrapping_add(height));
+        let moved = |at: i32| at.wrapping_add(shift);
+        let flipped = [moved(right), moved(top), moved(left), moved(bottom)];
+        let from = corners([left, bottom, right, top]);
+        let blit = |to| Blit { from, to: corners(to), mask: 0x4000, filter: NEAREST };
+        prop_assert!(!blit(flipped).is_scaled());
+        let [a, b, c, d] = flipped;
+        prop_assert!(blit([a, b, c, d.wrapping_sub(more)]).is_scaled());
+    }
+}

@@ -17,12 +17,11 @@ use sake::win::api::{Api, At, unsupported};
 use crate::desktop;
 use sake_user32_core::cascade::{Area, Asked, Cascade, Corner, Extent};
 use sake_user32_core::template::{self, Styles};
-use sake::win::error::WinError;
 use sake::win::{Reply, access_violation};
 
 /// 枠の大きさの関数。
 pub static APIS: [Api; 8] = [
-    row!(User32, "GetSystemMetrics", portable get_system_metrics, FirstUse::Metrics, loads Metrics),
+    row!(User32, "GetSystemMetrics", pure(metrics) sysmetrics::get_system_metrics, FirstUse::Metrics, loads Metrics),
     row!(User32, "AdjustWindowRectEx", pure(adjusting) adjust::adjust_window_rect_ex, FirstUse::CALLED),
     row!(User32, "AdjustWindowRect", narrow pure(adjusting) adjust::adjust_window_rect, FirstUse::CALLED),
     row!(User32, "GetWindowRect", pure(rects) windowrects::get_window_rect, FirstUse::BOTH),
@@ -37,19 +36,9 @@ pub(super) use sake_user32_core::styles::WS_MAXIMIZE;
 pub use sake_user32_core::winframe::WS_EX_WINDOWEDGE;
 pub(super) use sake_user32_core::winframe::WS_EX_TOPMOST;
 use sake_user32_core::winframe::{FRAME_NEUTRAL_EX, Frames, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, window_frame};
-/// GetSystemMetrics の番号の続き (`first` から `last`、両端を含む) の値と最後のエラー (`None` は変えない)。
-#[derive(Clone, Copy, Debug)]
-struct Metric {
-    first: i32,
-    last: i32,
-    value: i32,
-    error: Option<WinError>,
-}
-
-include!(concat!(env!("OUT_DIR"), "/metrics_table.rs"));
-
-pub(crate) use self::once::get_system_metrics;
-pub use self::once::{FirstUse, MetricsOnce, Once, dialog};
+use sake_user32_core::sysmetrics::{self, SM_CXBORDER, SM_CXEDGE, SM_CXMAXTRACK, SM_CXMINTRACK, SM_CXVSCROLL, SM_CYCAPTION, SM_CYHSCROLL, SM_CYMAXTRACK, SM_CYMENU, SM_CYMINTRACK};
+pub use sake_user32_core::spi::Once;
+pub use sake_user32_core::sysmetrics::{FirstUse, FrameEra, MetricsOnce};
 
 /// SM_CYCAPTION。
 const CAPTION: i32 = SM_CYCAPTION;
@@ -145,6 +134,13 @@ pub(super) fn write_rect(ctx: &mut Ctx<'_, '_, User>, at: At, addr: u32, rect: R
         Ok(()) => Ok(Reply::Return(value)),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
     }
+}
+
+/// GetSystemMetrics の借りる状態。
+pub(crate) fn metrics<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> sysmetrics::View<'a> {
+    let screen = screen::size(ctx.dll().desktop.screen());
+    let era = FrameEra::of(ctx.core().subsystem_version);
+    sysmetrics::View { once: &mut ctx.dll_mut().local.metrics, screen, era }
 }
 
 /// AdjustWindowRect と AdjustWindowRectEx の借りる状態。
@@ -283,12 +279,11 @@ pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
 }
 
 pub(super) mod bars;
-mod era;
-pub use self::era::FrameEra;
-mod once;
+#[cfg(kani)]
+mod proofs;
 mod screen;
 pub use self::screen::{min_max, tracked};
-pub(crate) use self::screen::{measured_metric, min_max_within, on_screen};
+pub(crate) use self::screen::min_max_within;
 pub use sake_user32_core::winframe::{modal_window, tool_window};
 mod styles;
 pub(crate) use self::styles::popup_frame;

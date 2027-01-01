@@ -393,7 +393,24 @@ sake は、値を書いていない小数か、道によって書かない整数
 互換パックの `GL_MAX_CLIP_PLANES` は 8。`GL_CLIP_PLANE6`・`GL_CLIP_PLANE7` は `glEnable`・`glClipPlane`・`glGetClipPlane`・
 `glPushAttrib` (transform) で 0 から 5 と同じに動く。GDI Generic は 6 (`guest/gl2clip.c`)。
 
-同じゲストを色の付いた形で測ると、切り取る面が無くても次の画素が sake と違った (ドライバーの色の補間の別の仕事)。
-- 滑らかな四角の内側で、緑がちょうど 0.5 の境にある画素を Windows は切り上げ、sake は 1 小さい。
-- 線の色は Windows が画素の中央の値、sake は半画素手前の値 (赤 0xF7 と 0xFF)。
-- 画素の中央が切り取る面の辺にちょうど乗る列 (x = -0.8125) を Windows は塗り、sake は塗らない行がある。
+## 色の補間の位置 (ドライバー)
+
+ドライバーの窓の座標は、半分の大きさをそのまま掛けて 1/256 画素の最も近い所へ寄せる (GDI Generic の 1/256 の引き算は
+しない)。四角の色も切り取る面の辺もこの座標で決まる。色の違う両端を持つ太さ 1 の線は、画素の中央が始点から進んだ長さの
+割合の色になる (`guest/gl2shade.c`)。
+
+ちょうど 0.5 の境にある成分 (例えば長さ 13.5 の四角の左から 1/6 の所) は、丸めの向きが画素ごとに 1 違うことがある。
+補間の中の誤差で決まる向きの決まりはまだ分かっていないので、ゲストは境に当たらない大きさで測る。
+
+## 複数の標本のレンダーバッファー (guest/gl2msaa.golden と guest/gl2msaa2.golden、互換パック)
+
+- 標本の数は、0 はそのまま、1 と 2 は 2、3 と 4 は 4、5 から 8 は 8、9 から 16 は 16。負は GL_INVALID_VALUE。17 以上は
+  GL_INVALID_OPERATION で、何も変えない。1000 だけは誤りにならず 0 になる (999 と 1024 は誤り)。GL_MAX_SAMPLES は 16。
+- 付けた画像の標本の数が違うと GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE。
+- 標本の位置は Direct3D の標準の並び。奥行きとステンシルと混ぜは標本ごと、色は画素の中心で一度決める。
+- 解いた色は標本の平均で、半分は上へ丸める。
+- 線は幅 1.4 画素の四角形で、glLineWidth の値によらない。滑らかな線と点は滑らかにならない。点は一辺が点の大きさの四角形。
+- 複数の標本から glReadPixels・glCopyPixels・glCopyTexImage・大きさを変える glBlitFramebuffer は GL_INVALID_OPERATION。
+  裏返すだけ、ずらすだけの glBlitFramebuffer はできる。
+- GL_MULTISAMPLE を切ると、全ての標本が画素の中心で決まり、線と点は一つの標本の面と同じ形になる。
+- glSampleCoverage と GL_SAMPLE_ALPHA_TO_COVERAGE は masu に無く、sake も持たない (sake の wglGetProcAddress は NULL)。

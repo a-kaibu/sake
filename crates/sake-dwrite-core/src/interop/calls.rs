@@ -7,7 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use super::{chosen, logfont, measured};
+use super::{chosen, logfont};
 use crate::cases::DwriteCase;
 use crate::collections;
 use crate::fonts::{Collections, Look};
@@ -45,8 +45,7 @@ pub struct Interop<'a> {
 
 impl Interop<'_> {
     fn factory(&self, this: ComObject) -> Result<u32, Halt> {
-        let factory = self.table.interop(this).ok_or(Halt::Refused(DwriteCase::NotObject.into()))?;
-        if measured(self.machine) { Ok(factory) } else { Err(Halt::Refused(DwriteCase::GdiNames.into())) }
+        self.table.interop(this).ok_or(Halt::Refused(DwriteCase::NotObject.into()))
     }
 }
 
@@ -84,7 +83,7 @@ impl Operation for CreateFontFromLogfont {
         let (units, _) = face.as_chunks::<2>();
         let name: Vec<u16> = units.iter().map(|unit| u16::from_le_bytes(*unit)).take_while(|&unit| unit != 0).collect();
         let [a, b, c, d] = [log[WEIGHT], log[WEIGHT + 1], log[WEIGHT + 2], log[WEIGHT + 3]];
-        Ok(match chosen(&name, i32::from_le_bytes([a, b, c, d]), log[ITALIC] != 0) {
+        Ok(match chosen(interop.machine, &name, i32::from_le_bytes([a, b, c, d]), log[ITALIC] != 0) {
             Some(look) => Step::Ask(Made { factory, look }, out),
             None => Step::Done(Answer::new(DWRITE_E_NOFONT)),
         })
@@ -97,8 +96,8 @@ impl Operation for CreateFontFromLogfont {
 }
 
 /// 書体 `look` の LOGFONTW のバイト。
-fn encoded(look: Look) -> Result<[u8; LOGFONT], Halt> {
-    let found = logfont(look).ok_or(Halt::Refused(DwriteCase::StrangeFace.into()))?;
+fn encoded(machine: &Collections, look: Look) -> Result<[u8; LOGFONT], Halt> {
+    let found = logfont(machine, look).ok_or(Halt::Refused(DwriteCase::StrangeFace.into()))?;
     let mut bytes = [0; LOGFONT];
     for (to, from) in bytes[WEIGHT..].iter_mut().zip(found.weight.to_le_bytes()) {
         *to = from;
@@ -115,7 +114,7 @@ fn encoded(look: Look) -> Result<[u8; LOGFONT], Halt> {
 /// IDWriteGdiInterop::ConvertFontToLOGFONT。NULL の書体は LOGFONT を 0 にして E_INVALIDARG、システムの書体の印は FALSE。
 ///
 /// # Errors
-/// GDI との行き来でないか、書体でないポインタ。日本語版の設定。書けない出力先。
+/// GDI との行き来でないか、書体でないポインタ。書けない出力先。
 ///
 /// # 契約
 /// - 後: 書体の LOGFONT を書き、システムの書体の印を TRUE にして S_OK。最後のエラーは変えない @test(tests::a_font_is_written_as_a_logfont) @test(sake::guests dwgdi::the_default_host_matches_windows)
@@ -127,7 +126,7 @@ pub fn convert_font(mut interop: Interop<'_>, (this, font, log, system): (ComObj
         return Ok(Answer::new(E_INVALIDARG));
     }
     let look = interop.table.font(font).ok_or(Halt::Refused(DwriteCase::NotObject.into()))?;
-    interop.guest.write(log, &encoded(look)?)?;
+    interop.guest.write(log, &encoded(interop.machine, look)?)?;
     interop.guest.write(system, &1_u32.to_le_bytes())?;
     Ok(Answer::new(S_OK))
 }
@@ -135,7 +134,7 @@ pub fn convert_font(mut interop: Interop<'_>, (this, font, log, system): (ComObj
 /// IDWriteGdiInterop::ConvertFontFaceToLOGFONT。NULL の実体は LOGFONT を 0 にして E_INVALIDARG。
 ///
 /// # Errors
-/// GDI との行き来でないか、書体の実体でないポインタ。日本語版の設定。書けない出力先。
+/// GDI との行き来でないか、書体の実体でないポインタ。書けない出力先。
 ///
 /// # 契約
 /// - 後: 実体の書体の LOGFONT を書いて S_OK。最後のエラーは変えない @test(tests::a_font_is_written_as_a_logfont) @test(sake::guests dwgdi::the_default_host_matches_windows)
@@ -146,7 +145,7 @@ pub fn convert_face(mut interop: Interop<'_>, (this, face, log): (ComObject, Com
         return Ok(Answer::new(E_INVALIDARG));
     }
     let look = interop.table.face(face).ok_or(Halt::Refused(DwriteCase::NotObject.into()))?;
-    interop.guest.write(log, &encoded(look)?)?;
+    interop.guest.write(log, &encoded(interop.machine, look)?)?;
     Ok(Answer::new(S_OK))
 }
 

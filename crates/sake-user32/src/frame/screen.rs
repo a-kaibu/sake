@@ -1,31 +1,12 @@
 //! 画面の大きさに付いて動く GetSystemMetrics の値と、WM_GETMINMAXINFO の初めの値。
 
-use super::{FrameEra, Insets, Rect, MAX_TRACK, MEASURED_METRICS, MIN_TRACK, VARYING_METRICS};
+use super::{Insets, Rect, MAX_TRACK, MIN_TRACK};
 use sake_geom::Size;
-use sake_user32_core::screen::{self as core, Metric};
+use sake_user32_core::screen as core;
 use sake::run::Screen;
 
-/// 既定の画面で測った GetSystemMetrics の番号 `index` の値の、画面 `screen` での値 ([`core::on_screen`])。
-///
-/// # 契約
-/// - 後: 画面の幅か高さに付いて動く番号は差だけ動かした値 @test(sake::guests screenhd::the_default_host_matches_windows)
-pub(crate) fn on_screen(screen: Screen, metric: Metric) -> i32 {
-    core::on_screen(size(screen), metric)
-}
-
-/// 画面 `screen` と決まり方 `era` での GetSystemMetrics の番号 `index` の値。実行ごとに変わる番号と測っていない番号は `None`。
-///
-/// # 契約
-/// - 後: GetSystemMetrics の答える値 @test(sake::guests dpimetrics::the_default_host_matches_windows)
-pub(crate) fn measured_metric(screen: Screen, era: FrameEra, index: u32) -> Option<u32> {
-    let index = i32::try_from(index).ok()?;
-    let found = MEASURED_METRICS.partition_point(|metric| metric.last < index);
-    let metric = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index && !VARYING_METRICS.contains(&index))?;
-    Some(on_screen(screen, Metric { index, value: era.metric(Metric { index, value: metric.value }) }).cast_unsigned())
-}
-
 /// 画面の大きさ。
-const fn size(screen: Screen) -> Size<i32> {
+pub(super) const fn size(screen: Screen) -> Size<i32> {
     let (width, height) = screen.size();
     Size { width, height }
 }

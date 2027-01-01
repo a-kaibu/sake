@@ -2,7 +2,7 @@
 
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
 
-use super::{Desk, Plan, To, plan, trailing};
+use super::{Desk, Plan, To, heir, plan, trailing};
 use crate::showing::{Behind, Told};
 
 /// 記録のウィンドウ: c は b が持つ。
@@ -76,5 +76,21 @@ proptest! {
         let members: Vec<u8> = order.iter().copied().filter(|window| member(*window)).collect();
         prop_assert_eq!(chain.iter().map(|(window, _)| *window).collect::<Vec<_>>(), members.clone());
         prop_assert_eq!(chain.iter().map(|(_, above)| *above).collect::<Vec<_>>(), std::iter::once(99).chain(members.iter().copied()).take(members.len()).collect::<Vec<_>>());
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_heir_is_the_frontmost_window_not_owned_by_the_gone((order, shown, gone) in (proptest::collection::vec(0_u8..8, 0..8), 0_u8..=u8::MAX, 0_u8..8)) {
+        // 番号の大きいウィンドウは、一つ小さい番号のウィンドウに持たれる (4 を除く)。
+        let owner = |window: u8| window.checked_sub(1).filter(|_| window != 4);
+        let seen = |window: u8| shown.checked_shr(u32::from(window)).is_some_and(|bits| bits & 1 != 0);
+        let under = |window: u8| window >= gone && (window < 4) == (gone < 4);
+        let want = order.iter().copied().find(|window| seen(*window) && !under(*window));
+        // 持ち主の鎖は並びより長く辿らないので、鎖の全部が入る並びで比べる。
+        let mut whole = order.clone();
+        whole.extend(0..8);
+        let want = want.or_else(|| (0..8).find(|window| seen(*window) && !under(*window)));
+        prop_assert_eq!(heir(&whole, gone, seen, owner), want);
     }
 }

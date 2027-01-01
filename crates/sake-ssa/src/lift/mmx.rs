@@ -50,7 +50,7 @@ pub(crate) const fn carried(op: Mmx) -> bool {
         | Mmx::ExtractWord { .. }
         | Mmx::InsertWord { .. }
         | Mmx::Empty => true,
-        Mmx::MaskedStore { .. } | Mmx::ToXmm { .. } | Mmx::FromXmm { .. } | Mmx::FromInts { .. } | Mmx::ToInts { .. } => false,
+        Mmx::MaskedStore { .. } | Mmx::ToXmm { .. } | Mmx::FromXmm { .. } | Mmx::FromInts { .. } | Mmx::ToInts { .. } | Mmx::Ssse3 { .. } => false,
     }
 }
 
@@ -88,6 +88,7 @@ const fn conversion(op: Mmx) -> Option<Conversion> {
         | Mmx::MaskedStore { .. }
         | Mmx::ToXmm { .. }
         | Mmx::FromXmm { .. }
+        | Mmx::Ssse3 { .. }
         | Mmx::Empty => None,
     }
 }
@@ -121,6 +122,7 @@ const fn source_of(op: Mmx) -> Source {
         | Mmx::FromXmm { .. }
         | Mmx::FromInts { .. }
         | Mmx::ToInts { .. }
+        | Mmx::Ssse3 { .. }
         | Mmx::Empty => Source::None,
     }
 }
@@ -172,6 +174,7 @@ impl Exec<'_> {
             | Mmx::FromXmm { .. }
             | Mmx::FromInts { .. }
             | Mmx::ToInts { .. }
+            | Mmx::Ssse3 { .. }
             | Mmx::Empty => zero,
         };
         let [low, high] = src;

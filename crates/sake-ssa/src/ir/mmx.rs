@@ -77,7 +77,7 @@ impl LiftedMmx {
             Mmx::Move { way: Way::Load, other: src, .. } | Mmx::Shuffle { src, .. } | Mmx::FromInts { src, .. } => mm(src),
             Mmx::Move { way: Way::Store, mm: src, .. } | Mmx::MoveFromMm { mm: src, .. } | Mmx::MoveMask { src, .. } | Mmx::ExtractWord { src, .. } | Mmx::ToXmm { mm: src, .. } => bit(src),
             Mmx::MaskedStore { src, mask, .. } => bit(src) | bit(mask),
-            Mmx::MoveToMm { .. } | Mmx::FromXmm { .. } | Mmx::ToInts { .. } | Mmx::Empty => 0,
+            Mmx::MoveToMm { .. } | Mmx::FromXmm { .. } | Mmx::ToInts { .. } | Mmx::Ssse3 { .. } | Mmx::Empty => 0,
         }
     }
 
@@ -107,6 +107,7 @@ impl LiftedMmx {
             | Mmx::MaskedStore { .. }
             | Mmx::ToXmm { .. }
             | Mmx::FromInts { .. }
+            | Mmx::Ssse3 { .. }
             | Mmx::Empty => None,
         }
     }
@@ -138,6 +139,7 @@ impl LiftedMmx {
             | Mmx::FromXmm { .. }
             | Mmx::FromInts { .. }
             | Mmx::ToInts { .. }
+            | Mmx::Ssse3 { .. }
             | Mmx::Empty => None,
         }
     }
@@ -165,6 +167,7 @@ impl LiftedMmx {
             | Mmx::FromXmm { .. }
             | Mmx::FromInts { .. }
             | Mmx::ToInts { .. }
+            | Mmx::Ssse3 { .. }
             | Mmx::Empty => None,
         }
     }

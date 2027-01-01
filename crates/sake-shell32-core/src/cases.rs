@@ -12,7 +12,7 @@ sake_core::cases! {
         FileOperationDialog = "旗で答えの決まっていない窓 (確かめか誤り) を出す SHFileOperation",
         ForeignNameMappings = "名前の対応表でない番地の SHFreeNameMappings",
         FileOperationShape = "根そのものを行き先にするか、重ねる先のディレクトリの中でファイルが道を塞ぐか、行き先の並びより二つ以上多い元の SHFileOperation",
-        FileOperationRefused = "ファイルの操作が断られた SHFileOperation (Windows で測っていない)",
+        FileOperationRefused = "開いているファイルの衝突でない理由で操作が断られた SHFileOperation (Windows で測っていない)",
         UnreadableFileOperation = "読めない SHFILEOPSTRUCT",
         ForeignItemList = "sake が作っていない ITEMIDLIST",
         HeapExhausted = "答えのブロックを取れないヒープ",

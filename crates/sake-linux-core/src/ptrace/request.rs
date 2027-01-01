@@ -1,7 +1,7 @@
 //! `ptrace` の頼みの番号と旗。
 
 use crate::errno::Errno;
-use super::{Events, Regset};
+use super::{Events, Layout, Regset};
 
 /// 旗: システムコールの停止に印を付ける。
 const SYSGOOD: u64 = 1;
@@ -101,16 +101,27 @@ pub enum Request {
     Floats(Regset),
     /// PTRACE_SETFPREGS・PTRACE_SETFPXREGS。
     SetFloats(Regset),
+    /// その形のプロセスには無い頼み (x86-64 の PTRACE_GETFPXREGS・PTRACE_SETFPXREGS)。止まっている相手には EIO。
+    Absent,
 }
 
 impl Request {
-    /// 番号 `number` の頼み。
+    /// `layout` のプロセスへの、番号 `number` の頼み。
     ///
     /// # 契約
     /// - 拒む: sake の行わない番号は `None`
     /// - 後: 番号の頼み @test(ptrace_behaves_like_linux)
     #[must_use]
-    pub const fn numbered(number: u32) -> Option<Request> {
+    pub const fn numbered(layout: Layout, number: u32) -> Option<Request> {
+        if matches!(layout, Layout::X64) {
+            // (x86-64 の FPREGS は FXSAVE の形で、FPXREGS は無い)
+            match number {
+                14 => return Some(Request::Floats(Regset::Extended)),
+                15 => return Some(Request::SetFloats(Regset::Extended)),
+                18 | 19 => return Some(Request::Absent),
+                _ => {}
+            }
+        }
         Some(match number {
             0 => Request::TraceMe,
             1 | 2 => Request::Peek,

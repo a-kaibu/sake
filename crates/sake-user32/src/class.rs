@@ -111,6 +111,6 @@ mod tests {
     fn unmeasured_first_calls_stop_window_creation() {
         let mut metrics = super::super::frame::MetricsOnce::default();
         metrics.saw(super::super::frame::FirstUse::UNMEASURED);
-        assert!(metrics.first("CreateWindowExA").is_err());
+        assert!(metrics.first().is_err());
     }
 }

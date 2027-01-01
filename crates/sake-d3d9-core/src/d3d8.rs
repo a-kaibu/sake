@@ -46,4 +46,5 @@ pub mod surfaces;
 pub mod targets;
 pub mod texture;
 pub mod update;
+pub mod video;
 mod words;

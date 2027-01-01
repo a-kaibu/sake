@@ -5,8 +5,8 @@ use sake_image::Container;
 
 use super::{Rooms, container_guid};
 
-/// 四つの入れ物。
-const ALL: [Container; 4] = [Container::Bmp, Container::Gif, Container::Jpeg, Container::Png];
+/// すべての入れ物。
+const ALL: [Container; 5] = [Container::Bmp, Container::Gif, Container::Ico, Container::Jpeg, Container::Png];
 
 /// どれか一つの入れ物。
 fn any_container() -> Container {

@@ -15,7 +15,7 @@ impl Table {
             }
         }
         for (id, description) in &self.descriptions {
-            let holders = every.iter().filter(|used| used.1 == *id).count().saturating_add(self.mappings_of(*id)).saturating_add(self.pairs.in_flight(*id)).saturating_add(self.orphaned.iter().filter(|used| *used == id).count());
+            let holders = every.iter().filter(|used| used.1 == *id).count().saturating_add(self.mappings_of(*id)).saturating_add(self.pairs.in_flight(*id)).saturating_add(self.orphaned.iter().filter(|used| *used == id).count()).saturating_add(self.held.iter().filter(|used| *used == id).count());
             if holders == 0 || holders != description.holders || description.offset < 0 {
                 return Err(Failure::Broken("開いたものの、記述子の数か位置"));
             }

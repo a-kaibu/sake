@@ -108,6 +108,19 @@ pub enum Extended {
     /// INSERTPS: 二つ目の 32 ビットの欄一つ (即値の上の 2 ビット。メモリのオペランドでは 0) を一つ目の欄 (次の 2 ビット) に置き、
     /// 下の 4 ビットが立つ欄を 0 にする。
     InsertSingle(u8),
+    /// AESENC・AESENCLAST・AESDEC・AESDECLAST: 一つ目を状態、二つ目を段の鍵とする AES の一段。
+    AesRound {
+        /// 復号の段。
+        decrypting: bool,
+        /// 列を混ぜない最後の段。
+        last: bool,
+    },
+    /// AESIMC: 二つ目に InvMixColumns を掛ける。
+    AesInverseMix,
+    /// AESKEYGENASSIST: 二つ目と即値の段の定数から、鍵の拡張の語を作る。
+    AesKeyAssist(u8),
+    /// PCLMULQDQ: 即値が選ぶ 64 ビット同士の、桁上がりの無い積。
+    CarrylessMultiply(u8),
 }
 
 impl Extended {
@@ -137,7 +150,11 @@ impl Extended {
             | Extended::PackUnsignedWords
             | Extended::MinPosition
             | Extended::Blend(..)
-            | Extended::SumsOfDifferences(_) => 16,
+            | Extended::SumsOfDifferences(_)
+            | Extended::AesRound { .. }
+            | Extended::AesInverseMix
+            | Extended::AesKeyAssist(_)
+            | Extended::CarrylessMultiply(_) => 16,
         }
     }
 }

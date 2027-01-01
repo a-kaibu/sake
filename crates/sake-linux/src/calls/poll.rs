@@ -19,7 +19,7 @@ use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
 use crate::mman::{Failure, Waits};
 
-mod seen;
+pub(in crate::calls) mod seen;
 mod select;
 
 pub(super) use self::seen::happened;

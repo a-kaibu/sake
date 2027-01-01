@@ -33,6 +33,7 @@ pub mod wasapi;
 
 use sake_user32::desk::Desk;
 use sake_save::Save;
+use sake_winmm_core::effect::Effects;
 use sake_ordered::BTreeMap;
 
 use kome::{ProcessId, ThreadId};
@@ -134,7 +135,7 @@ const READS: Reads = Reads {
     forget: |loans, win, io| {
         let winmm = borrowed(loans, win.process())?;
         drop(winmm.decks.take_load(io));
-        winmm.movies.forget_read(io);
+        winmm.movies.reads.remove(&io);
         Ok(())
     },
 };
@@ -186,7 +187,9 @@ fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread
 /// - 後: 開いている音の流れを一度だけ閉じる知らせを出す @test(a_step_limit_anywhere_returns_every_host_file)
 fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
     let Some((winmm, _, _)) = Winmm::lend(loans, process) else { return };
-    winmm.movies.release(env);
+    let mut effects = Effects::default();
+    winmm.movies.release(&mut effects);
+    mciwave::release_sounds(env, effects);
     wasapi::close(&mut winmm.audio, env);
     mciwave::release(&mut winmm.decks, env);
     for (handle, wave) in &mut winmm.waves {

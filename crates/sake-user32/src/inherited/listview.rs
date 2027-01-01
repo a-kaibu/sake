@@ -159,7 +159,8 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             header::lay_out(ctx, hwnd)?;
             fallback(ctx, (hwnd, message, wparam, lparam))
         }
-        WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_STYLECHANGED | WM_MOVE | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_SHOWWINDOW | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW => {
+        WM_WINDOWPOSCHANGED if holder.visible => header::placing::placed(ctx, (hwnd, message, wparam, lparam)),
+        WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_STYLECHANGED | WM_MOVE | WM_SIZE | WM_NOTIFY | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_SHOWWINDOW | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW => {
             fallback(ctx, (hwnd, message, wparam, lparam))
         }
         WM_CREATE => create(ctx, holder),
