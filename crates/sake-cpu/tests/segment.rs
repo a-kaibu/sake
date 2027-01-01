@@ -156,4 +156,13 @@ fn long_mode_selectors_follow_the_linux_table() {
         assert!(!loads_in_long_mode(SegReg::Cs, selector));
     }
 }
+
+proptest::proptest! {
+    /// SS でも CS でもないレジスタは、読み込めるセレクタなら空か、表の 4・5・6・15 番を指す。
+    #[test]
+    fn loadable_selectors_are_empty_or_user_entries(selector in proptest::prelude::any::<u16>()) {
+        let loaded = loads_in_long_mode(SegReg::Gs, selector);
+        proptest::prop_assert_eq!(loaded, selector <= 3 || [4, 5, 6, 15].iter().any(|entry| selector & !3 == entry * 8));
+    }
+}
 }

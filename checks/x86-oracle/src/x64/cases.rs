@@ -108,12 +108,11 @@ const fn memory(op: Op) -> Option<MemRef> {
         | Op::Cmpxchg { dst, .. }
         | Op::Setcc { dst, .. }
         | Op::Stack(Stack::Pop { dst, .. })
+        | Op::Selector(SelectorMove::Store { dst, .. })
         | Op::Bit { base: dst, .. } => dst,
-        Op::MovExtend { src, .. } | Op::MulDiv { src, .. } | Op::BitScan { src, .. } | Op::Popcnt { src, .. } | Op::Cmov { src, .. } => src,
+        Op::MovExtend { src, .. } | Op::MulDiv { src, .. } | Op::BitScan { src, .. } | Op::Popcnt { src, .. } | Op::Cmov { src, .. } | Op::Selector(SelectorMove::Load { src, .. }) => src,
         Op::Stack(Stack::Push { src: Value::Place(place), .. }) | Op::Branch(Branch::Call { target: Target::Indirect(place) } | Branch::Jmp { target: Target::Indirect(place) }) => place,
         Op::CmpxchgPair { mem, .. } => Place::Mem(mem),
-        Op::Selector(SelectorMove::Store { dst, .. }) => dst,
-        Op::Selector(SelectorMove::Load { src, .. }) => src,
         Op::Sse(op) => return op.memory(),
         Op::X87 { mem, .. } | Op::Mmx { mem, .. } => return mem,
         _ => return None,

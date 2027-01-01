@@ -202,7 +202,7 @@ fn a_segment_load_stops_before_the_instruction_and_is_finished_outside() {
         assert_eq!((cpu, completed(Exit::LoadSegment(load))), (before, 0));
         assert_eq!((load.register(), load.selector()), (dst, 0x2B));
         assert_eq!(cpu.load_segment(load), (dst != SegReg::Ss).then_some(Trap::SingleStep));
-        assert_eq!((cpu.selectors.get(dst), cpu.rip, cpu.reg(Reg::Rsp)), (0x2B, BASE + code.len() as u64, STACK - 8 + popped));
+        assert_eq!((cpu.selectors.get(dst), cpu.rip, cpu.reg(Reg::Rsp)), (0x2B, BASE + u64::try_from(code.len()).unwrap(), STACK - 8 + popped));
         assert_eq!(cpu.fs_base, if dst == SegReg::Fs { 0 } else { 0x1000 });
         assert_eq!(cpu.gs_base, if dst == SegReg::Gs { 0 } else { 0x2000 });
     }
@@ -261,6 +261,21 @@ proptest::proptest! {
             proptest::prop_assert_eq!(remembered, plain);
             proptest::prop_assert_eq!(right.bytes, left.bytes);
         }
+    }
+}
+
+proptest::proptest! {
+    /// OS が基底を与えるとセレクタは空になり、読み込みを終えると基底は 0 になる。他のセグメントは変わらない。
+    #[test]
+    fn a_segment_keeps_either_a_base_or_a_selector(base in proptest::prelude::any::<u64>(), selector in proptest::prelude::any::<u16>()) {
+        let mut ram = memory(&[0x8E, 0xE8]);
+        let mut cpu = fresh();
+        cpu.set_segment_base(SegReg::Gs, base);
+        proptest::prop_assert_eq!((cpu.gs_base, cpu.selectors.get(SegReg::Gs), cpu.selectors.get(SegReg::Fs)), (base, 0, 0x53));
+        cpu.set_reg(Reg::Rax, u64::from(selector));
+        let Err(Exit::LoadSegment(load)) = step(&mut cpu, &mut ram) else { panic!("mov gs, eax") };
+        proptest::prop_assert_eq!(cpu.load_segment(load), None);
+        proptest::prop_assert_eq!((cpu.gs_base, cpu.selectors.get(SegReg::Gs), cpu.rip), (0, selector, BASE + 2));
     }
 }
 }

@@ -1,13 +1,36 @@
-//! ENTER と、セグメントレジスタのセレクタの読み書き。
+//! セグメントに依る命令: XLAT、ENTER、セレクタの読み書き。
 
 use sake_cpu::segmented::SegReg;
 use sake_isa::{Addr64, Bus};
 
-use super::{Ctx, Done, Exit, Segment, reach};
-use crate::inst::{Place, SelectorMove};
+use super::{Ctx, Done, Exit, Segment, reach, segment_base};
+use sake_cpu::inst::Seg;
+use crate::inst::{AddrSize, Place, SelectorMove, Stack};
 use crate::state::{Reg, RegRef, SegmentLoad, Width};
 
+/// 累算器。
+const ACC: RegRef = RegRef::Low(Reg::Rax);
+
 impl<B: Bus<Addr64>> Ctx<'_, B> {
+    /// XLAT: セグメントの中の RBX+AL の番地の 1 バイトを AL に読む。
+    pub(super) fn xlat(&mut self, seg: Seg, addr: AddrSize) -> Result<Done, Exit> {
+        let al = self.old.part(Width::W8, ACC);
+        let offset = self.old.reg(Reg::Rbx).wrapping_add(al) & addr.width().mask();
+        let addr = reach(segment_base(self.old, seg).wrapping_add(offset), 1, Segment::Data)?;
+        let value = self.load(Width::W8, addr)?;
+        self.put(Width::W8, Place::Reg(ACC), value)
+    }
+
+    /// ENTER と、セグメントレジスタのセレクタの積み下ろし。
+    pub(super) fn frame_stack(&mut self, op: Stack) -> Result<Done, Exit> {
+        match op {
+            Stack::Enter { width, size, level } => self.enter(width, size, level),
+            Stack::PushSelector { width, src } => self.push_selector(width, src),
+            Stack::PopSelector { width, dst } => self.pop_selector(width, dst),
+            Stack::Push { .. } | Stack::Pop { .. } | Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Leave { .. } => Ok(Done::NOTHING),
+        }
+    }
+
     /// ENTER。積む語は一つずつ書き、外の枠の番地はその都度読む (積んだ語を読み直す重なりも CPU と同じになる)。最後の RSP が
     /// 書けなければ、積んだ語を残して #PF になる。
     pub(super) fn enter(&mut self, width: Width, size: u16, level: u8) -> Result<Done, Exit> {
@@ -73,7 +96,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     }
 
     /// 読んだ値の下の 16 ビットをセレクタとして、`dst` への読み込みで止まる理由。
-    fn load_selector(&self, dst: SegReg, value: u64) -> Exit {
+    const fn load_selector(&self, dst: SegReg, value: u64) -> Exit {
         let [low, high, ..] = value.to_le_bytes();
         Exit::LoadSegment(SegmentLoad { dst, selector: u16::from_le_bytes([low, high]), next: self.next.rip, stack: self.next.reg(Reg::Rsp) })
     }
