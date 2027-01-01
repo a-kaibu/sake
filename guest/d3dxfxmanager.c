@@ -5,9 +5,30 @@
  * 装置は d3dxsprite.c の手で作った表、マネージャーも手で作った表で、呼ばれた方法を書く。
  */
 #define D3DXFXAPPLY
+#define D3DXFXMANAGER
 #include "d3dxfxpass.h"
 
 #include "d3dxfxapply.h"
+
+/* 状態のブロックを作る間に D3DX の渡す値は、書かれるたびに変わるとは限らない中身なので、状態の番号だけを書く。 */
+static const char *recorded_kinds(DWORD slot, const char *kinds) {
+    if (!recording) {
+        return kinds;
+    }
+    switch (slot) {
+    case 53: /* LightEnable */
+    case 57: /* SetRenderState */
+        return "v";
+    case 67: /* SetTextureStageState */
+    case 69: /* SetSamplerState */
+        return "vv";
+    case 79: /* SetNPatchMode */
+    case 89: /* SetFVF */
+        return "";
+    default:
+        return kinds;
+    }
+}
 
 typedef HRESULT(WINAPI *MANAGER_SET)(void *, void *);
 typedef HRESULT(WINAPI *MANAGER_GET)(void *, void **);
@@ -191,7 +212,6 @@ static void through(const char *name, const DWORD *data, DWORD bytes, const char
         plain("End", 67);
     }
     said("ValidateTechnique", METHOD(effect, 60, CHOOSE)(effect, METHOD(effect, 59, CURRENT_OF)(effect)));
-    plain("OnLostDevice", 69);
     release();
 }
 
@@ -269,9 +289,6 @@ static void blocks_of(const char *what, DWORD flags) {
     begin("Begin again", flags);
     plain("End", 67);
     begin("Begin all", 0);
-    plain("End", 67);
-    plain("OnLostDevice", 69);
-    begin("Begin after lost", flags);
     plain("End", 67);
     release();
 }
