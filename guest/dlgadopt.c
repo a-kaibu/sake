@@ -113,6 +113,7 @@ static void put_value(const char *name, DWORD value) {
 }
 
 static void log_message(const char *who, UINT msg, WPARAM wparam, LPARAM lparam) {
+    DWORD error = GetLastError();
     if (!logging)
         return;
     put("  ");
@@ -129,7 +130,10 @@ static void log_message(const char *who, UINT msg, WPARAM wparam, LPARAM lparam)
         const DWORD *pos = (const DWORD *)lparam;
         put_value(" flags", pos[sizeof(HWND) == 8 ? 8 : 6]);
     }
+    /* 手続きに入った時の最後のエラー。次のメッセージまでに何が消すかが分かるように、印を置き直す。 */
+    put_value(" error", error);
     put("\r\n");
+    SetLastError(0x4d2);
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
