@@ -73,7 +73,7 @@ proptest! {
 
     #[test]
     fn the_texts_can_be_read_back(total in 0..1_u64 << 44, committed in any::<u64>(), up in 0..1_u64 << 60, busy in 0..1_u64 << 60, loads in [0..1_u64 << 30, 0..1 << 30, 0..1 << 30]) {
-        let usage = Usage { total, free: total / 3, shared: 4096, private: 8192, mapped: 12288, committed };
+        let usage = Usage { total, free: total / 3, shared: 4096, private: 8192, mapped: 12288, committed, locked: 0 };
         let text = String::from_utf8(usage.meminfo()).unwrap();
         let field = |name: &str| text.lines().find_map(|line| line.strip_prefix(name)?.strip_prefix(':')?.strip_suffix(" kB")?.trim().parse::<u64>().ok());
         prop_assert_eq!(field("MemTotal"), Some(total / 1024));

@@ -84,6 +84,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
+            Call::LockMemory => self.lock_memory(first, second, 0),
+            Call::LockMemoryWith => self.lock_memory(first, second, third32),
+            Call::UnlockMemory => self.unlock_memory(first, second),
+            Call::UnlockAllMemory => {
+                self.memory.unlock_all_memory();
+                Ok(0)
+            }
             Call::MemoryAdvise => self.memory.advise_memory(first, second, third32),
             Call::MemorySync => self.memory.sync_memory(first, second, third32),
             Call::Remap => self.memory.remap(Asked { old: Stretch { at: first, length: second }, length: third, flags: fourth, to: fifth }),

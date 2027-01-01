@@ -57,6 +57,7 @@ pub mod locks;
 pub mod net;
 pub mod limits;
 pub mod maps;
+pub mod memory_lock;
 pub mod namespace;
 pub mod netlink;
 pub mod persona;
