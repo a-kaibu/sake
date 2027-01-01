@@ -228,6 +228,93 @@ static void settings(HCRYPT key) {
     shown("set.null", CryptSetKeyParam(key, 1, NULL, 0));
 }
 
+static const unsigned char bad_zero[] = {0x65,0x2f,0xf9,0x29,0xdd,0xaf,0xea,0x7f,0x77,0x12,0xb9,0x29,0xea,0x31,0xe3,0x85};
+static const unsigned char bad_over[] = {0x99,0x4d,0xe4,0xaf,0x63,0x78,0x39,0x0c,0x45,0x9d,0x7e,0x55,0x85,0x56,0x2a,0xc8};
+static const unsigned char bad_big[] = {0x73,0xc4,0xcf,0xad,0x0b,0xa5,0x44,0xdf,0x8c,0x04,0x3c,0x50,0xc0,0xd6,0x02,0x29};
+static const unsigned char bad_mismatch[] = {0xfc,0x64,0xa6,0xf3,0x14,0x8c,0xd9,0x5d,0xc8,0xee,0xa0,0x1d,0x82,0x41,0x44,0x56};
+static const unsigned char bad_full[] = {0xbb,0xae,0xb9,0x48,0xc0,0x3e,0x03,0xe3,0x03,0xd9,0xb9,0xbd,0x1f,0x0f,0xa7,0x08};
+static const unsigned char bad_ff[] = {0xab,0x8e,0x3f,0xab,0x39,0x2f,0x07,0x9e,0xa9,0x6f,0x9a,0x77,0x16,0x13,0xef,0x87};
+static const unsigned char bad_two[] = {0x4d,0xa8,0x99,0xad,0x91,0x83,0x6c,0x1f,0x9c,0x3e,0x51,0x89,0xc6,0x7e,0x40,0xc1,0x63,0x62,0xf5,0x43,0x74,0xaa,0x0e,0xd1,0x9a,0x6d,0xac,0xa9,0x5b,0xa1,0x32,0xcb};
+
+/* 詰め物の崩れた暗号文 (鍵は SHA1 の AES-128) を復号して、書かれる大きさと中身を見る。 */
+static void padded(HCRYPT key, const char *name, const unsigned char *cipher, DWORD length) {
+    unsigned char data[64];
+    DWORD i;
+    for (i = 0; i < 64; i++) {
+        data[i] = i < length ? cipher[i] : 0xAA;
+    }
+    decrypt(name, key, 1, length, data);
+}
+
+static void rest(void) {
+    static const DWORD flags[] = {0, 4, 0x10, 0x400, 0x00800004u};
+    static const DWORD modes[] = {2, 4};
+    unsigned char data[64];
+    HCRYPT key, other = 0;
+    int i;
+    key = derive("pad.derive", CALG_AES_128, CALG_SHA1, 0);
+    padded(key, "pad.zero", bad_zero, sizeof(bad_zero));
+    padded(key, "pad.over", bad_over, sizeof(bad_over));
+    padded(key, "pad.big", bad_big, sizeof(bad_big));
+    padded(key, "pad.mismatch", bad_mismatch, sizeof(bad_mismatch));
+    padded(key, "pad.full", bad_full, sizeof(bad_full));
+    padded(key, "pad.ff", bad_ff, sizeof(bad_ff));
+    padded(key, "pad.two", bad_two, sizeof(bad_two));
+    CryptDestroyKey(key);
+    for (i = 0; i < 5; i++) {
+        put("flags ");
+        put_hex(flags[i]);
+        put("\r\n");
+        key = derive(" derive", CALG_AES_128, CALG_SHA1, flags[i]);
+        fill64(data);
+        encrypt(" encrypt", key, 0, 1, 20, 64, data);
+        param(" salt", key, 2);
+        param(" permissions", key, 6);
+        CryptDestroyKey(key);
+    }
+    for (i = 0; i < 2; i++) {
+        put("blocks ");
+        put_hex(modes[i]);
+        put("\r\n");
+        key = derive(" derive", CALG_AES_128, CALG_SHA1, 0);
+        SetLastError(MARK);
+        shown(" set", CryptSetKeyParam(key, 4, (const unsigned char *)&modes[i], 0));
+        param(" mode", key, 4);
+        fill64(data);
+        encrypt(" first", key, 0, 0, 16, 64, data);
+        fill64(data);
+        encrypt(" last", key, 0, 1, 16, 64, data);
+        decrypt(" back", key, 1, 32, data);
+        fill64(data);
+        encrypt(" whole", key, 0, 1, 20, 64, data);
+        decrypt(" again", key, 1, 32, data);
+        CryptDestroyKey(key);
+    }
+    key = derive("provider.rc4", 0x6801, CALG_SHA1, 0);
+    fill64(data);
+    encrypt(" encrypt", key, 0, 1, 20, 64, data);
+    param(" keylen", key, 9);
+    CryptDestroyKey(key);
+    SetLastError(MARK);
+    shown("full.acquire", CryptAcquireContextW(&other, 0, 0, 1, CRYPT_VERIFYCONTEXT));
+    {
+        HCRYPT hash = 0, made = 0xEEEEEEEEu;
+        CryptCreateHash(other, CALG_SHA1, 0, 0, &hash);
+        SetLastError(MARK);
+        answer("full.derive", CryptDeriveKey(other, CALG_AES_128, hash, 0, &made));
+        put(" key=");
+        put_hex(made == 0 ? 0u : (made == 0xEEEEEEEEu ? 2u : 1u));
+        put("\r\n");
+        SetLastError(MARK);
+        answer("full.hash", CryptDeriveKey(prov, CALG_AES_128, hash, 0, &made));
+        put(" key=");
+        put_hex(made == 0 ? 0u : (made == 0xEEEEEEEEu ? 2u : 1u));
+        put("\r\n");
+        CryptDestroyHash(hash);
+    }
+    CryptReleaseContext(other, 0);
+}
+
 void entry(void) {
     static const DWORD algorithms[] = {CALG_AES_128, CALG_AES_192, CALG_AES_256};
     static const DWORD digests[] = {CALG_MD5, CALG_SHA1, CALG_SHA256};
@@ -271,6 +358,7 @@ void entry(void) {
     derive("flags.bits.256", CALG_AES_256, CALG_SHA256, 0x01000000u);
     derive("flags.server", CALG_AES_128, CALG_SHA1, 0x400);
     derive("flags.unknown", CALG_AES_128, CALG_SHA1, 2);
+    rest();
     CryptReleaseContext(prov, 0);
     put("cryptaes: end\r\n");
     ExitProcess(42);
