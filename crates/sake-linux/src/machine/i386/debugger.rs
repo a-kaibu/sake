@@ -128,6 +128,10 @@ impl Debuggee for State {
         })
     }
 
+    fn rollback(&mut self) {
+        self.cpu.set_reg(Reg::Eax, self.original);
+    }
+
     fn enter_call(&mut self) {
         // (-ENOSYS)
         self.cpu.set_reg(Reg::Eax, 38_u32.wrapping_neg());

@@ -554,6 +554,218 @@ static void executing(const char *path) {
     call3(SYS_execve, (word)path, (word)arguments, 0);
     number("returned", 1);
 }
+// 追う側: SECCOMP_RET_TRACE の知らせと、追う側が替えた呼び出し。
+#ifdef __aarch64__
+enum { CALL_PTRACE = 117, CALL_DUP = 23, REGISTER_ARGUMENT = 0, REGISTER_RESULT = 0, REGISTER_NUMBER = -1 };
+#elif defined(__x86_64__)
+enum { CALL_PTRACE = 101, CALL_DUP = 32, REGISTER_ARGUMENT = 14, REGISTER_RESULT = 10, REGISTER_NUMBER = 15 };
+#else
+enum { CALL_PTRACE = 26, CALL_DUP = 41, REGISTER_ARGUMENT = 0, REGISTER_RESULT = 6, REGISTER_NUMBER = 11 };
+#endif
+enum { TRACE_ME = 0, CONTINUE = 7, SYSCALLS = 24, SET_OPTIONS = 0x4200, EVENT_MESSAGE = 0x4201, SIGNAL_INFORMATION = 0x4202, GET_REGSET = 0x4204, SET_REGSET = 0x4205, CALL_INFORMATION = 0x420e };
+enum { PRSTATUS = 1, ARM_CALL = 0x404, OPTION_GOOD = 1, OPTION_SECCOMP = 0x80, OPTION_SUSPEND = 0x200000, SIGSTOP = 19 };
+
+static sword ptrace(word request, sword thread, word address, word data) { return call4(CALL_PTRACE, request, (word)thread, address, data); }
+static word registers[40];
+struct range { void *base; word length; };
+static void read_registers(sword child) {
+    struct range range = { registers, sizeof registers };
+    ptrace(GET_REGSET, child, PRSTATUS, (word)&range);
+}
+static void write_register(sword child, int at, word value) {
+    struct range range = { registers, sizeof registers };
+    ptrace(GET_REGSET, child, PRSTATUS, (word)&range);
+    registers[at] = value;
+    ptrace(SET_REGSET, child, PRSTATUS, (word)&range);
+}
+static void write_number(sword child, int value) {
+#ifdef __aarch64__
+    struct range range = { &value, sizeof value };
+    ptrace(SET_REGSET, child, ARM_CALL, (word)&range);
+#else
+    write_register(child, REGISTER_NUMBER, (word)(sword)value);
+#endif
+}
+static int stopped(sword child) {
+    int status = -1;
+    call4(CALL_WAIT4, (word)child, (word)&status, 0, 0);
+    number("status", status);
+    return status;
+}
+// `get_syscall_info` の中身。番地と引数の他の値は、命令の番地に依らないものだけを書く。
+static void inform(sword child) {
+    static u8 bytes[88];
+    memset(bytes, 0, sizeof bytes);
+    number("information", ptrace(CALL_INFORMATION, child, sizeof bytes, (word)bytes));
+    number("op", bytes[0]);
+    if (bytes[0] == 3 || bytes[0] == 1) {
+        number("call", *(u64 *)(bytes + 24) == CALL_GETPPID);
+        number("argument", (sword)*(u64 *)(bytes + 32));
+    }
+    if (bytes[0] == 3) number("data", *(u32 *)(bytes + 80));
+    // (`getppid` の答えは追う側の番号で、走らせるたびに替わる)
+    if (bytes[0] == 2) {
+        sword value = (sword)*(u64 *)(bytes + 24);
+        int tracer = value == call3(CALL_GETPID, 0, 0, 0);
+        number("tracer", tracer);
+        if (!tracer) number("value", value);
+    }
+}
+static void event(sword child) {
+    word message = 0;
+    number("message got", ptrace(EVENT_MESSAGE, child, 0, (word)&message));
+    number("message", (sword)message);
+    // (siginfo は 128 バイト)
+    static union { struct information information; u8 bytes[128]; } got;
+    memset(&got, 0, sizeof got);
+    ptrace(SIGNAL_INFORMATION, child, 0, (word)&got);
+    number("signo", got.information.signo);
+    number("code", got.information.code);
+}
+static void trace_me(void) {
+    ptrace(TRACE_ME, 0, 0, 0);
+    call3(CALL_KILL, (word)pid(), SIGSTOP, 0);
+}
+
+static void child_of_traced(void) {
+    trace_me();
+    prctl(SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+    struct instruction filter[] = {
+        STATEMENT(LOAD, NR),
+        JUMP(EQUAL, CALL_GETPPID, 0, 1), STATEMENT(RETURN, TRACE | 23),
+        JUMP(EQUAL, CALL_DUP, 0, 1), STATEMENT(RETURN, TRACE | 22),
+        JUMP(EQUAL, SYS_close, 0, 1), STATEMENT(RETURN, TRACE | 21),
+        JUMP(EQUAL, SYS_umask, 0, 1), STATEMENT(RETURN, ERRNO | 5),
+        STATEMENT(RETURN, ALLOW),
+    };
+    number("install", INSTALL(filter, 0));
+    number("continued", call3(CALL_GETPPID, 55, 0, 0) > 0);
+    number("rewritten argument", call3(CALL_DUP, 100, 0, 0) >= 0);
+    number("skipped with value", call3(CALL_GETPPID, 55, 0, 0));
+    number("skipped", call3(CALL_GETPPID, 55, 0, 0));
+    number("into refused", call3(CALL_GETPPID, 55, 0, 0));
+    number("into traced", call3(CALL_GETPPID, 55, 0, 0));
+    number("stepped", call3(CALL_GETPPID, 55, 0, 0) > 0);
+    number("by calls", call3(CALL_GETPPID, 55, 0, 0) > 0);
+    number("unasked", call3(CALL_GETPPID, 55, 0, 0));
+}
+
+static void traced(void) {
+    sword child = fork_process();
+    if (child == 0) {
+        child_of_traced();
+        leave(0);
+    }
+    stopped(child);
+    number("unknown option", ptrace(SET_OPTIONS, child, 0, 0x400000));
+    number("options", ptrace(SET_OPTIONS, child, 0, OPTION_SECCOMP | OPTION_GOOD));
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    event(child);
+    inform(child);
+    read_registers(child);
+    number("result register", registers[REGISTER_RESULT] == (word)-38);
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    write_register(child, REGISTER_ARGUMENT, 0);
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    write_number(child, -1);
+    write_register(child, REGISTER_RESULT, (word)-5);
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    write_number(child, -1);
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    write_number(child, SYS_umask);
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    write_number(child, SYS_close);
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    // 呼び出しの停止では、入り、seccomp の知らせ、出の順に止まる。
+    ptrace(SYSCALLS, child, 0, 0);
+    for (int i = 0; i < 8; i++) {
+        int status = stopped(child);
+        if ((status & 0xff) != 0x7f) return;
+        inform(child);
+        if (status >> 16 == 7) {
+            ptrace(SYSCALLS, child, 0, 0);
+            stopped(child);
+            inform(child);
+            break;
+        }
+        ptrace(SYSCALLS, child, 0, 0);
+    }
+    number("options", ptrace(SET_OPTIONS, child, 0, 0));
+    ptrace(CONTINUE, child, 0, 0);
+    for (int i = 0; i < 4 && (stopped(child) & 0xff) == 0x7f; i++) ptrace(CONTINUE, child, 0, 0);
+}
+
+static void child_of_trapped(void) {
+    trace_me();
+    prctl(SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+    answers(CALL_GETPID, TRAP, 0);
+    number("trapped", call3(CALL_GETPID, 55, 0, 0));
+}
+
+static void child_of_suspended(void) {
+    trace_me();
+    prctl(SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+    answers(SYS_umask, ERRNO | 5, 0);
+    number("refused", call3(SYS_umask, 022, 0, 0));
+    call3(CALL_KILL, (word)call3(CALL_GETPID, 0, 0, 0), SIGSTOP, 0);
+    number("suspended", call3(SYS_umask, 022, 0, 0) >= 0);
+    call3(CALL_KILL, (word)call3(CALL_GETPID, 0, 0, 0), SIGSTOP, 0);
+    number("resumed", call3(SYS_umask, 022, 0, 0));
+}
+
+static void confined_tracer(void) {
+    prctl(SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+    struct instruction allow[] = { STATEMENT(RETURN, ALLOW) };
+    INSTALL(allow, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        trace_me();
+        leave(0);
+    }
+    stopped(child);
+    number("suspend by confined", ptrace(SET_OPTIONS, child, 0, OPTION_SUSPEND));
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+}
+
+// 追う側から見た TRAP と、seccomp を止める旗。
+static void suspended(void) {
+    sword child = fork_process();
+    if (child == 0) {
+        child_of_trapped();
+        leave(0);
+    }
+    stopped(child);
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    read_registers(child);
+    number("result register", (sword)registers[REGISTER_RESULT]);
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    child = fork_process();
+    if (child == 0) {
+        child_of_suspended();
+        leave(0);
+    }
+    stopped(child);
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    number("suspend", ptrace(SET_OPTIONS, child, 0, OPTION_SUSPEND));
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    number("again", ptrace(SET_OPTIONS, child, 0, 0));
+    ptrace(CONTINUE, child, 0, 0);
+    stopped(child);
+    forked(confined_tracer);
+}
+
 static void executed(void) {
     number("refused", pid());
     lines();
@@ -565,7 +777,7 @@ int start(word *stack) {
     if (same(scene, "executing")) executing(path);
     static const struct { const char *name; void (*run)(void); } scenes[] = {
         { "queries", queries }, { "errors", errors }, { "data", data }, { "traps", traps }, { "pointer", pointer }, { "killing", killing },
-        { "strict", strict }, { "threads", threads }, { "unprivileged", unprivileged }, { "executed", executed },
+        { "strict", strict }, { "threads", threads }, { "unprivileged", unprivileged }, { "executed", executed }, { "traced", traced }, { "suspended", suspended },
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
         if (same(scene, scenes[i].name)) scenes[i].run();
