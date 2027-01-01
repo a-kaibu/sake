@@ -106,8 +106,7 @@ proptest! {
         let fills = child_fills(style, memory, whole, Inks { frame: WINDOW, window: WINDOW });
         let drawn = match (bordered, across, down) {
             (true, false, false) => true,
-            (true, true, false | true) => held && pos <= max,
-            (false | true, false, true) => held && pos <= max,
+            (true, true, false | true) | (false | true, false, true) => held && pos <= max,
             (false, true, _) | (false, false, false) => false,
         };
         prop_assert_eq!(fills.is_some(), drawn);
