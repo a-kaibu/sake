@@ -9,18 +9,20 @@ const SNAPSHOT: u32 = 4;
 /// 項目の番地。
 const ENTRY: u32 = 0x3_0000;
 
-struct World {
-    memory: Bytes,
+pub(in crate::process::toolhelp) struct World {
+    pub(in crate::process::toolhelp) memory: Bytes,
     process: ProcessId,
-    snapshots: Snapshots,
+    pub(in crate::process::toolhelp) snapshots: Snapshots,
     key: SnapshotKey,
+    /// 最後に作った写し。
+    pub(in crate::process::toolhelp) latest: Option<SnapshotKey>,
 }
 
 impl World {
-    fn new(processes: Vec<Running>, modules: Vec<Loaded>) -> Self {
+    pub(in crate::process::toolhelp) fn new(processes: Vec<Running>, modules: Vec<Loaded>) -> Self {
         let mut snapshots = Snapshots::default();
         let key = snapshots.take(processes, modules).unwrap();
-        Self { memory: Bytes::default(), process: process().1, snapshots, key }
+        Self { memory: Bytes::default(), process: process().1, snapshots, key, latest: None }
     }
 
     fn sized(&mut self, size: u32) {
