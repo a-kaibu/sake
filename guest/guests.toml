@@ -18971,6 +18971,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scaleshape"
+about = "整数倍でない写像の下の図形の画素を書くゲスト (`guest/scaleshape.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "dwhdc"
 about = "DirectWrite: CreateFontFaceFromHdc が DC の GDI の書体から作る実体 (`guest/dwhdc.c`)。"
 golden = true
