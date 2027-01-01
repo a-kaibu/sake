@@ -281,6 +281,91 @@ static void edges(void) {
     end_effect();
 }
 
+static D3DXHANDLE one_block(const char *what, float value) {
+    begin_block();
+    set_float("one", value);
+    return end_block(what);
+}
+
+static void after(const char *what, D3DXHANDLE block) {
+    float zero = 0;
+    said("SetFloat", METHOD(effect, 30, FLOAT_OF)(effect, named("one"), zero));
+    apply(what, block);
+    values_of("one", 1);
+}
+
+/* 消すと他のハンドルが何を指すか。 */
+static void positions(void) {
+    D3DXHANDLE a, b, c, d;
+    a = one_block("a", 1);
+    b = one_block("b", 2);
+    c = one_block("c", 3);
+    delete_block("b", b);
+    after("a", a);
+    after("b", b);
+    after("c", c);
+    d = one_block("d", 4);
+    after("a", a);
+    after("b", b);
+    after("c", c);
+    after("d", d);
+    delete_block("a", a);
+    after("a", a);
+    after("b", b);
+    after("c", c);
+    after("d", d);
+    delete_block("d", d);
+    after("c", c);
+    delete_block("c", c);
+    after("c", c);
+}
+
+/* 記録の途中の Begin。 */
+static void begun_while_recording(void) {
+    D3DXHANDLE block, second;
+    float zero = 0;
+    said("SetFloat", METHOD(effect, 30, FLOAT_OF)(effect, named("one"), zero));
+    begin_block();
+    set_float("one", 5);
+    begin_effect(1);
+    set_float("one", 6);
+    values_of("one", 1);
+    end_effect();
+    set_float("one", 7);
+    values_of("one", 1);
+    begin_block();
+    set_float("one", 8);
+    block = end_block("after begin");
+    values_of("one", 1);
+    apply("after begin", block);
+    values_of("one", 1);
+    /* Begin だけで End しない。 */
+    begin_block();
+    set_float("one", 9);
+    begin_effect(1);
+    second = end_block("ended inside");
+    values_of("one", 1);
+    end_effect();
+    apply("ended inside", second);
+    values_of("one", 1);
+}
+
+static void strings(void) {
+    D3DXHANDLE block;
+    begin_block();
+    said("SetString", METHOD(effect, 50, STRING_SET)(effect, named("name"), "first"));
+    said("SetString", METHOD(effect, 50, STRING_SET)(effect, named("name"), "second"));
+    block = end_block("string");
+    string_now();
+    apply("string", block);
+    string_now();
+    said("SetString", METHOD(effect, 50, STRING_SET)(effect, named("name"), "third"));
+    apply("string", block);
+    string_now();
+    delete_block("string", block);
+    string_now();
+}
+
 static void techniques(void) {
     D3DXHANDLE block, current;
     void *errors = NULL;
@@ -318,6 +403,14 @@ void entry(void) {
     said("D3DXCreateEffect", D3DXCreateEffect(&device, MORE_EFFECT, sizeof MORE_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
     if (effect != NULL) {
         edges();
+        line("Release", METHOD(effect, 2, COUNTED)(effect));
+    }
+    effect = NULL;
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, MORE_EFFECT, sizeof MORE_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
+    if (effect != NULL) {
+        positions();
+        strings();
+        begun_while_recording();
         line("Release", METHOD(effect, 2, COUNTED)(effect));
     }
     techniques();
