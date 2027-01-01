@@ -92,6 +92,7 @@ impl Server {
             27 => self.ungrab_pointer(client, fields),
             28 => self.grab_button(client, head.data, fields),
             29 => self.ungrab_passive(client, (Source::Button, head.data), fields),
+            30 => self.change_active_pointer_grab(client, fields),
             31 => self.grab_keyboard(client, head.data, fields),
             32 => self.ungrab_keyboard(client, fields),
             33 => self.grab_key(client, head.data, fields),
@@ -112,6 +113,7 @@ impl Server {
             41 => self.warp_pointer(fields),
             42 => self.set_input_focus(head.data, fields),
             43 => self.get_input_focus(client, fields),
+            44 => self.query_keymap(client, fields),
             45 => self.open_font(client, fields),
             46 => {
                 self.free(fields, |resource| matches!(resource, Resource::Font(_)), Code::Font)
@@ -162,9 +164,13 @@ impl Server {
             93 => self.create_cursor(client, fields),
             94 => self.create_glyph_cursor(client, fields),
             95 => self.free(fields, |resource| matches!(resource, Resource::Cursor), Code::Cursor),
+            96 => self.recolor_cursor(fields),
             97 => self.query_best_size(client, head.data, fields),
             98 => self.query_extension(client, fields),
             crate::server::extension::BIG_REQUESTS => self.big_requests(client, head.data, fields),
+            99 => self.list_extensions(client, fields),
+            116 => self.set_pointer_mapping(client, head.data, fields),
+            117 => self.get_pointer_mapping(client, fields),
             101 => self.get_keyboard_mapping(client, fields),
             119 => {
                 fields.done()?;
@@ -182,9 +188,24 @@ impl Server {
             114 => self.rotate_properties(fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6 | 30 | 39 | 44 | 50..=52 | 58 | 63 | 96 | 99..=100 | 109..=113 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 39 | 50..=52 | 58 | 63 | 100 | 109..=113 | 118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
+    }
+
+    /// `QueryKeymap`。キーは一打ちごとに押して離すので、要求の間で押されたキーは無い。
+    fn query_keymap(&mut self, client: Client, fields: &Fields<'_>) -> Result<(), Fail> {
+        fields.done()?;
+        self.reply(client, 0, |out| out.zeros(32));
+        Ok(())
+    }
+
+    /// `RecolorCursor`。カーソルの絵は画面に出さないので、色の欄を読んで番号を確かめる。
+    fn recolor_cursor(&self, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let cursor = fields.u32()?;
+        fields.skip(12)?;
+        fields.done()?;
+        if self.resources.cursor(cursor) { Ok(()) } else { Err(Fail::Error(Code::Cursor, cursor)) }
     }
 
     fn get_keyboard_mapping(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
