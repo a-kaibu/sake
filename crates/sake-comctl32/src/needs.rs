@@ -30,7 +30,7 @@ use super::Comctl32;
 /// - 拒む: [`sake_user32::iconinfo::copied`] の拒むハンドルは `api` の `Unsupported`
 /// - 後: 面。無いハンドルなら `None` @test(sake::guests iconlist::the_default_host_matches_windows)
 pub(super) fn icon_planes(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, icon: Hcursor) -> Result<Option<Planes>, End> {
-    sake_user32::iconinfo::copied(&ctx.under().user, icon).map_err(|case| unsupported(api, case))
+    sake_user32::iconinfo::listed(&ctx.under().user, icon).map_err(|case| unsupported(api, case))
 }
 
 /// user32 に、プロセスで一度だけの準備の前置きとして測っていないウィンドウの手続きを呼んだと伝える。

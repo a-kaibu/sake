@@ -51,6 +51,7 @@ int _fltused = 0;
 #include "msvcrt/control.c"
 #include "msvcrt/time.c"
 #include "msvcrt/strftime.c"
+#include "msvcrt/clock.c"
 #include "msvcrt/math.c"
 #include "msvcrt/folder.c"
 #include "msvcrt/files.c"
@@ -77,6 +78,7 @@ BOOL WINAPI DllMain(HANDLE instance, DWORD reason, LPVOID reserved) {
         locks_start();
         mbctype_start();
         lowio_start();
+        clock_start();
         return threads_start() && startup_start() && stdio_start() ? TRUE : FALSE;
     }
     if (reason == DLL_THREAD_ATTACH) {

@@ -12,7 +12,7 @@ use sake_kernel32_core::counts::Halves32;
 use sake_num::{Absent, OrAbsent as _};
 use kome::{IoId, ObjectId, SignalOp};
 use sake::end::End;
-use sake::svc::files::{FileKey, OpenFile, Span, Usage};
+use sake::svc::files::{FileKey, Span, Usage};
 use sake::win::{Reply, abi, state, Outgoing, Pending};
 use sake::win::abi::Guest;
 use sake::win::api::{FALSE, TRUE, unsupported};
@@ -190,23 +190,6 @@ const fn answer(asynchronous: bool, reading: bool, status: Status) -> Option<Win
 /// - 後: FILE_SKIP_COMPLETION_PORT_ON_SUCCESS のファイルは、すぐに成功した (ERROR_IO_PENDING で答えない) 転送を知らせない。他は知らせる @kani(overlapped_answers) @test(sake::guests iocp::the_default_host_matches_windows)
 const fn reports(quiet: bool, answered: Option<WinError>) -> bool {
     !(quiet && answered.is_none())
-}
-
-/// ゲストがファイル `key` のハンドルを一つ閉じた。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 写したハンドルが残れば何もしない。[`AsyncFile`] なら忘れて合図を放す。進んでいる転送は、結んだポートへ済んだことを知らせる @test(sake::guests iocp::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 忘れた後で放せずに止まる
-pub(super) fn closed(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<(), End> {
-    if ctx.core().files.get(key).is_some_and(OpenFile::held) {
-        return Ok(());
-    }
-    let process = ctx.process();
-    if let Some(file) = needs::async_files_mut(ctx).remove(&key) {
-        ctx.env().kernel.release_object(process, file.signal)?;
-    }
-    Ok(())
 }
 
 /// 合図 `signal` を立てる (`up`) か下ろす。

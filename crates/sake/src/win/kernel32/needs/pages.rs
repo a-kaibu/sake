@@ -162,8 +162,7 @@ pub fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), End> {
     if win.is_wide() {
         return win.wide_stack_span(env, thread);
     }
-    let (_, high) = win.stack_limits(env, thread)?;
-    Ok((low, high))
+    Ok((low, win.stack_limits(env, thread)?.base))
 }
 
 /// 見え方 `view` を置く ([`crate::win::Windows::map_view`])。

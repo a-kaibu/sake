@@ -2,6 +2,7 @@
 //!
 //! Windows 実機 (guest/wasapiflags.golden) で測った。
 
+use super::audio::Chosen;
 use super::convert::Quality;
 
 /// AUDCLNT_STREAMFLAGS_EVENTCALLBACK。
@@ -68,6 +69,84 @@ pub const fn flags(flags: u32) -> Flagged {
         (true, true) => Some(Quality::Default),
     };
     Flagged::Accepted { evented: flags & EVENT_CALLBACK != 0, converting }
+}
+
+/// AUDCLNT_E_ENDPOINT_OFFLOAD_NOT_CAPABLE。
+const OFFLOAD_NOT_CAPABLE: u32 = 0x8889_0022;
+/// AUDCLNT_E_RAW_MODE_UNSUPPORTED。
+const RAW_UNSUPPORTED: u32 = 0x8889_0027;
+/// 受ける AUDIO_STREAM_CATEGORY の最も大きい値。
+pub const LAST_CATEGORY: u32 = 14;
+/// 用意を受ける AUDIO_STREAM_CATEGORY の最も大きい値 (より大きい値は E_INVALIDARG)。
+const LAST_PLAYED: u32 = 11;
+/// AUDCLNT_STREAMOPTIONS_RAW。
+const RAW: u32 = 1;
+/// AUDCLNT_STREAMOPTIONS_POST_VOLUME_LOOPBACK。
+const POST_VOLUME_LOOPBACK: u32 = 8;
+/// 定義のある AUDCLNT_STREAMOPTIONS。
+const OPTIONS: u32 = 0xF;
+/// AudioClientProperties の長さ (Options の無い形と有る形)。
+pub const PROPERTY_SIZES: [u32; 2] = [12, 16];
+/// InitializeSharedAudioStream の受ける旗: EVENTCALLBACK とセッションの旗。
+const SHARED_FLAGS: u32 = EVENT_CALLBACK | 0x7000_0000;
+/// 装置の周期のフレームの数。
+pub const PERIOD_FRAMES: u32 = 480;
+
+/// SetClientProperties に渡した性質。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Properties {
+    /// cbSize。
+    pub size: u32,
+    /// bIsOffload。
+    pub offload: u32,
+    /// eCategory。
+    pub category: u32,
+    /// Options (12 バイトの形では 0)。
+    pub options: u32,
+}
+
+/// 用意の前の SetClientProperties の答え (guest/wasapiclient3.golden)。
+///
+/// # 契約
+/// - 後: 大きさが 12 と 16 の他・14 を超える種類・定義の無い旗は E_INVALIDARG、次に RAW は RAW_MODE_UNSUPPORTED、次にオフロードは ENDPOINT_OFFLOAD_NOT_CAPABLE、他は S_OK @test(properties_follow_the_measured_table)
+#[must_use]
+pub const fn properties(asked: Properties) -> u32 {
+    let Properties { size, offload, category, options } = asked;
+    if !matches!(size, 12 | 16) || category > LAST_CATEGORY || options & !OPTIONS != 0 {
+        return INVALID_ARGUMENT;
+    }
+    if options & RAW != 0 {
+        return RAW_UNSUPPORTED;
+    }
+    if offload != 0 {
+        return OFFLOAD_NOT_CAPABLE;
+    }
+    0
+}
+
+/// 性質 `chosen` を据えたクライアントの用意を断る番号。
+///
+/// # 契約
+/// - 後: POST_VOLUME_LOOPBACK は AUDCLNT_E_INVALID_STREAM_FLAG、次に 11 を超える種類は E_INVALIDARG、他は `None` @test(properties_follow_the_measured_table)
+#[must_use]
+pub const fn unplayable(chosen: Chosen) -> Option<u32> {
+    let Chosen { category, options } = chosen;
+    if options & POST_VOLUME_LOOPBACK != 0 {
+        Some(INVALID_STREAM_FLAG)
+    } else if category > LAST_PLAYED {
+        Some(INVALID_ARGUMENT)
+    } else {
+        None
+    }
+}
+
+/// InitializeSharedAudioStream の旗を断る番号。
+///
+/// # 契約
+/// - 後: EVENTCALLBACK とセッションの旗の他があれば AUDCLNT_E_INVALID_STREAM_FLAG @test(properties_follow_the_measured_table)
+#[must_use]
+pub const fn shared_flags(flags: u32) -> Option<u32> {
+    if flags & !SHARED_FLAGS != 0 { Some(INVALID_STREAM_FLAG) } else { None }
 }
 
 /// 二つの語を並べた長さ `length` が、負の REFERENCE_TIME か。

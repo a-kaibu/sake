@@ -12,7 +12,7 @@ use super::{Queued, Threads, View, get_gui_thread_info, with_queue};
 use crate::caret::Caret;
 use crate::cases::User32Case;
 use crate::focus::Focused;
-use crate::testing::{guest_of, memory_at, thread_of, windows_in};
+use crate::testing::{guest_of, memory_at, numbered_thread, thread_of, windows_in};
 use crate::window::Family;
 
 const INFO: u32 = 0x0001_0000;
@@ -22,7 +22,7 @@ struct One;
 
 impl ThreadIds for One {
     fn thread_with_id(&self, id: u32) -> Option<ThreadId> {
-        (id == 1 || id == 2).then(|| thread_of(id))
+        numbered_thread(id)
     }
 }
 

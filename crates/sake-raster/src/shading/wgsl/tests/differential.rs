@@ -205,7 +205,7 @@ fn sampling(kind: usize) -> Vec<Step> {
         2 => Lod::Biased(register(Place::Input(1), [0; 4])),
         _ => Lod::Gradients(register(Place::Input(1), [0, 1, 2, 3]), register(Place::Input(2), [0, 1, 2, 3])),
     };
-    let sample = Sample { to: to(Place::Output(0), [true; 4]), at: register(Place::Input(0), [0, 1, 2, 3]), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod, reference: None, moved: [0; 3] };
+    let sample = Sample { form: crate::shading::program::Form::Plane, to: to(Place::Output(0), [true; 4]), at: register(Place::Input(0), [0, 1, 2, 3]), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod, reference: None, moved: [0; 3] };
     vec![Step::Sample(sample), Step::Return]
 }
 
