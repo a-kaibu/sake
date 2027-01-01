@@ -4,7 +4,7 @@ use sake_advapi32_core::inherit::Node;
 use sake_host::{Relocate, Relocation, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::files::attributes::{self, Marks};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Flags;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -118,7 +118,7 @@ pub fn move_pair(state: &mut dyn Relocating, pair: &Pair, replace: bool) -> Resu
 }
 
 /// 二つの名前を読んで移す。
-fn move_names(state: &mut dyn Relocating, chars: Chars, (from, to): (Va, Va), replace: bool) -> Result<Answer, Halt> {
+fn move_names(state: &mut dyn Relocating, chars: Encoding, (from, to): (Va, Va), replace: bool) -> Result<Answer, Halt> {
     match read_pair(state, chars, from, to)? {
         Ok(pair) => move_pair(state, &pair, replace),
         Err(error) => Ok(answer(error)),
@@ -130,7 +130,7 @@ fn move_names(state: &mut dyn Relocating, chars: Chars, (from, to): (Va, Va), re
 ///
 /// # Errors
 /// 測っていない旗と、[`move_pair`] の拒むもの。
-pub fn move_file_ex(state: &mut dyn Relocating, chars: Chars, (from, to, flags): (Va, Va, Flags)) -> Result<Answer, Halt> {
+pub fn move_file_ex(state: &mut dyn Relocating, chars: Encoding, (from, to, flags): (Va, Va, Flags)) -> Result<Answer, Halt> {
     let replace = move_flags(flags.0).ok_or_else(|| refused(Kernel32Case::MoveFlagsUnmeasured))?;
     move_names(state, chars, (from, to), replace)
 }
@@ -140,7 +140,7 @@ pub fn move_file_ex(state: &mut dyn Relocating, chars: Chars, (from, to, flags):
 /// # Errors
 /// [`move_pair`] の拒むもの。
 pub fn move_file_a(state: &mut dyn Relocating, names: (Va, Va)) -> Result<Answer, Halt> {
-    move_names(state, Chars::Ansi, names, false)
+    move_names(state, Encoding::Ansi, names, false)
 }
 
 /// `MoveFileW`。
@@ -148,7 +148,7 @@ pub fn move_file_a(state: &mut dyn Relocating, names: (Va, Va)) -> Result<Answer
 /// # Errors
 /// [`move_pair`] の拒むもの。
 pub fn move_file_w(state: &mut dyn Relocating, names: (Va, Va)) -> Result<Answer, Halt> {
-    move_names(state, Chars::Wide, names, false)
+    move_names(state, Encoding::Wide, names, false)
 }
 
 /// `MoveFileWithProgressA(元, 先, 進み具合の関数, 渡す値, 旗)`。進み具合の関数は、ボリュームをまたいで写すときだけ呼ぶ。
@@ -157,7 +157,7 @@ pub fn move_file_w(state: &mut dyn Relocating, names: (Va, Va)) -> Result<Answer
 /// # Errors
 /// [`move_file_ex`] の拒むもの。
 pub fn move_file_with_progress_a(state: &mut dyn Relocating, (from, to, _progress, _data, flags): (Va, Va, CodeAt, Va, Flags)) -> Result<Answer, Halt> {
-    move_file_ex(state, Chars::Ansi, (from, to, flags))
+    move_file_ex(state, Encoding::Ansi, (from, to, flags))
 }
 
 /// `MoveFileWithProgressW`。
@@ -165,5 +165,5 @@ pub fn move_file_with_progress_a(state: &mut dyn Relocating, (from, to, _progres
 /// # Errors
 /// [`move_file_ex`] の拒むもの。
 pub fn move_file_with_progress_w(state: &mut dyn Relocating, (from, to, _progress, _data, flags): (Va, Va, CodeAt, Va, Flags)) -> Result<Answer, Halt> {
-    move_file_ex(state, Chars::Wide, (from, to, flags))
+    move_file_ex(state, Encoding::Wide, (from, to, flags))
 }

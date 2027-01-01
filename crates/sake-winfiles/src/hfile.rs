@@ -10,7 +10,7 @@ mod tests;
 mod proofs;
 
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::files::hfile::{Opening, SHARE_READ, SHARE_WRITE, created_attributes, open_mode};
 use sake_kernel32_core::files::open::{CREATE_ALWAYS, GENERIC_READ, GENERIC_WRITE, OPEN_EXISTING};
 use sake_winapi::args::{AccessMask, Flags, Handle, Hfile, Number, Offset, SeekOrigin};
@@ -36,7 +36,7 @@ const HFILE_ERROR: u32 = u32::MAX;
 /// [`create_file`] の拒むもの。
 pub fn lopen(state: &mut dyn Creating, (name, mode): (Va, Flags)) -> Result<Answer, Halt> {
     let Opening { access, share } = open_mode(mode.0);
-    create_file(state, Chars::Ansi, (name, AccessMask(access), Flags(share), SecurityIn::narrow(Va::new(0)), Number(OPEN_EXISTING), Flags(NORMAL), Handle(0)))
+    create_file(state, Encoding::Ansi, (name, AccessMask(access), Flags(share), SecurityIn::narrow(Va::new(0)), Number(OPEN_EXISTING), Flags(NORMAL), Handle(0)))
 }
 
 /// `_lcreat(名前, 属性)`: ファイルを作るか空にして、読み書きに開く。MS-DOS のラベルのビットは読み捨てる。
@@ -45,7 +45,7 @@ pub fn lopen(state: &mut dyn Creating, (name, mode): (Va, Flags)) -> Result<Answ
 /// 測っていない属性と、[`create_file`] の拒むもの。
 pub fn lcreat(state: &mut dyn Creating, (name, attributes): (Va, Flags)) -> Result<Answer, Halt> {
     let attributes = created_attributes(attributes.0).ok_or_else(|| Halt::Refused(Kernel32Case::OtherFileAttributes.into()))?;
-    create_file(state, Chars::Ansi, (name, AccessMask(GENERIC_READ | GENERIC_WRITE), Flags(SHARE_READ | SHARE_WRITE), SecurityIn::narrow(Va::new(0)), Number(CREATE_ALWAYS), Flags(attributes), Handle(0)))
+    create_file(state, Encoding::Ansi, (name, AccessMask(GENERIC_READ | GENERIC_WRITE), Flags(SHARE_READ | SHARE_WRITE), SecurityIn::narrow(Va::new(0)), Number(CREATE_ALWAYS), Flags(attributes), Handle(0)))
 }
 
 /// `_llseek(ファイル, 距離, 起点)`。起点が 0 から 2 でなければ、最後のエラーを変えずに HFILE_ERROR。

@@ -3,7 +3,7 @@
 //! 規則は Windows 実機 (guest/mciwave.golden・mcistring.golden)。
 
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_num::host_len;
 use sake_winapi::guest::{Guest, OrFault, Va};
 use sake_winapi::step::Halt;
@@ -90,7 +90,7 @@ pub const fn status_answer(unit: Option<Unit>, Reading { item, value }: Reading)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Buffer {
     /// 文字の形。
-    pub chars: Chars,
+    pub chars: Encoding,
     /// 入れ物の番地 (NULL は無い)。
     pub at: Va,
     /// 入れ物の文字数。
@@ -106,23 +106,23 @@ impl Buffer {
     /// `text` の、終わりの 0 を除く長さ。
     fn length(self, text: &str, code_page: CodePage) -> Result<usize, Halt> {
         match self.chars {
-            Chars::Ansi => Ok(encoded(text, code_page)?.len()),
-            Chars::Wide => Ok(text.encode_utf16().count()),
+            Encoding::Ansi => Ok(encoded(text, code_page)?.len()),
+            Encoding::Wide => Ok(text.encode_utf16().count()),
         }
     }
 
     /// `text` と終わりの 0 を、NULL でなく、A 版で大きさ 0 でもない入れ物へ書く。
     fn put(self, guest: &mut Guest<'_>, code_page: CodePage, text: &str) -> Result<(), Halt> {
-        if self.at.get() == 0 || self.chars == Chars::Ansi && self.size == 0 {
+        if self.at.get() == 0 || self.chars == Encoding::Ansi && self.size == 0 {
             return Ok(());
         }
         let bytes = match self.chars {
-            Chars::Ansi => {
+            Encoding::Ansi => {
                 let mut bytes = encoded(text, code_page)?;
                 bytes.push(0);
                 bytes
             }
-            Chars::Wide => text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(),
+            Encoding::Wide => text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect(),
         };
         write(guest, self.at, &bytes)
     }
@@ -172,7 +172,7 @@ impl Buffer {
             return Err(refused(MciCase::UnmeasuredAnsiName));
         };
         self.put(guest, code_page, kept)?;
-        if said.informs() && self.chars == Chars::Wide {
+        if said.informs() && self.chars == Encoding::Wide {
             write(guest, Va::new(WideBuffer { at: self.at.get(), last }.last_at()), &[0, 0])?;
         }
         Ok(if cut && matches!(said, Said::File(_)) { Err(Code::AnswerOverflow) } else { Ok(()) })

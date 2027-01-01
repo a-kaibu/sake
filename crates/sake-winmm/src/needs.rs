@@ -19,7 +19,8 @@ use sake::text::{Wide, Wtf8};
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
-use sake_kernel32::folders::{Chars, Named, read_name, read_name_units};
+use sake_winapi::encoding::Encoding;
+use sake_kernel32::folders::{Named, read_name, read_name_units};
 use sake::win::kernel32::path::PathError;
 use sake::win::kernel32::vm::Origin;
 use sake::win::kernel32::codepage::wide;
@@ -120,7 +121,7 @@ pub(super) fn post_to_thread(ctx: &mut Ctx<'_, '_, Winmm>, number: u32, message:
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Result<HostPath, Reply>, End>)]
 pub(super) fn movie_path(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: u32) -> Result<Result<HostPath, Reply>, End> {
-    match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)? {
+    match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Encoding::Ansi)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(unsupported(api, MciCase::UnopenableMovie)),
@@ -133,16 +134,16 @@ pub(super) fn movie_path(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: 
 /// - 拒む: NULL か MAX_PATH を超える文字列、変換できないバイト、サロゲートの片割れは `End`
 /// - 後: 既定の ANSI のコードページか UTF-16 から読んだ文字。読めなければ access violation の答え @test(sake::guests mciwave::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 文字列を読む途中の kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, Chars) -> Result<Result<String, Reply>, End>)]
-pub(super) fn command_text(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text: u32, chars: Chars) -> Result<Result<String, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, Encoding) -> Result<Result<String, Reply>, End>)]
+pub(super) fn command_text(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text: u32, chars: Encoding) -> Result<Result<String, Reply>, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     let units = match chars {
-        Chars::Ansi => match read_name(win.core.process, env, at, api, text)? {
+        Encoding::Ansi => match read_name(win.core.process, env, at, api, text)? {
             Ok(bytes) => wide(&bytes, win.core.code_page),
             Err(reply) => return Ok(Err(reply)),
         },
-        Chars::Wide => match read_name_units(&mut Ctx::new(win, env, at), api, text)? {
+        Encoding::Wide => match read_name_units(&mut Ctx::new(win, env, at), api, text)? {
             Ok(units) => Some(units.into_units()),
             Err(reply) => return Ok(Err(reply)),
         },

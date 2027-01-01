@@ -13,7 +13,7 @@ use sake_core::end::Broken;
 use sake_host::HostPath;
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::counts::Cells;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_text::Wide;
 use sake_winapi::args::DataLength;
@@ -173,15 +173,15 @@ pub fn find(state: &mut dyn SearchPaths, name: &[u8]) -> Result<Result<Vec<u8>, 
 }
 
 /// 文字列の引数 `at` を UTF-16 の単位にして読む (NULL は `None`。A 版は受け取る名前のコードページで読む)。
-fn optional(state: &mut dyn SearchPaths, chars: Chars, at: Va) -> Result<Option<Vec<u16>>, Halt> {
+fn optional(state: &mut dyn SearchPaths, chars: Encoding, at: Va) -> Result<Option<Vec<u16>>, Halt> {
     if at.get() == 0 {
         return Ok(None);
     }
     let too_long = || refused(Kernel32Case::TextTooLong);
     let limit = MAX_TEXT.saturating_add(1);
     match chars {
-        Chars::Wide => Ok(Some(state.guest().wide_string(at, limit)?.ok_or_else(too_long)?)),
-        Chars::Ansi => {
+        Encoding::Wide => Ok(Some(state.guest().wide_string(at, limit)?.ok_or_else(too_long)?)),
+        Encoding::Ansi => {
             let bytes = state.guest().c_string(at, limit)?.ok_or_else(too_long)?;
             Ok(Some(decode(&bytes, state.name_page()).map_err(refused_path)?))
         }
@@ -195,16 +195,16 @@ struct Written {
     part: u32,
 }
 
-fn written(state: &dyn SearchPaths, chars: Chars, found: &Located) -> Result<Written, Halt> {
+fn written(state: &dyn SearchPaths, chars: Encoding, found: &Located) -> Result<Written, Halt> {
     let counted = |count: usize| u32::try_from(count).map_err(|_| refused(Kernel32Case::TextTooLong));
     let head = found.text.get(..found.part).absent_default(Absent::PastEnd);
     match chars {
-        Chars::Wide => Ok(Written {
+        Encoding::Wide => Ok(Written {
             bytes: terminated(&found.text),
             units: counted(found.text.len().saturating_add(1))?,
             part: counted(Cells { count: head.len(), width: 2 }.bytes())?,
         }),
-        Chars::Ansi => {
+        Encoding::Ansi => {
             let mut bytes = encode_units(&found.text, state.code_page()).map_err(refused_path)?;
             bytes.push(0);
             Ok(Written { units: counted(bytes.len())?, bytes, part: counted(encode_units(head, state.code_page()).map_err(refused_path)?.len())? })
@@ -213,8 +213,8 @@ fn written(state: &dyn SearchPaths, chars: Chars, found: &Located) -> Result<Wri
 }
 
 /// `SearchPath` の共通の手順。
-fn search_path(state: &mut dyn SearchPaths, chars: Chars, (places, name, extension, size, buffer, part): Args) -> Result<Answer, Halt> {
-    let wide = chars == Chars::Wide;
+fn search_path(state: &mut dyn SearchPaths, chars: Encoding, (places, name, extension, size, buffer, part): Args) -> Result<Answer, Halt> {
+    let wide = chars == Encoding::Wide;
     if wide && part.at().get() != 0 {
         state.guest().write(part.at(), &part.encoded(0))?;
     }
@@ -250,7 +250,7 @@ fn search_path(state: &mut dyn SearchPaths, chars: Chars, (places, name, extensi
 /// # Errors
 /// 扱わない名前、長すぎる文字列、記憶域の失敗、読み書きできない番地。
 pub fn search_path_a(state: &mut dyn SearchPaths, args: Args) -> Result<Answer, Halt> {
-    search_path(state, Chars::Ansi, args)
+    search_path(state, Encoding::Ansi, args)
 }
 
 /// `SearchPathW(所の並び, 名前, 拡張子, 大きさ, 入れ物, 最後の部分)`。
@@ -258,19 +258,19 @@ pub fn search_path_a(state: &mut dyn SearchPaths, args: Args) -> Result<Answer, 
 /// # Errors
 /// [`search_path_a`] と同じ。
 pub fn search_path_w(state: &mut dyn SearchPaths, args: Args) -> Result<Answer, Halt> {
-    search_path(state, Chars::Wide, args)
+    search_path(state, Encoding::Wide, args)
 }
 
 /// `NeedCurrentDirectoryForExePath` の共通の手順。
-fn need_current_directory(state: &mut dyn SearchPaths, chars: Chars, name: Va) -> Result<Answer, Halt> {
+fn need_current_directory(state: &mut dyn SearchPaths, chars: Encoding, name: Va) -> Result<Answer, Halt> {
     if name.get() == 0 {
         return Err(refused(Kernel32Case::NullName));
     }
     let limit = crate::path::MAX_PATH_CHARS.saturating_add(1);
     let over = || refused(Kernel32Case::NameOverMaxPath);
     let units = match chars {
-        Chars::Wide => state.guest().wide_string(name, limit)?.ok_or_else(over)?,
-        Chars::Ansi => {
+        Encoding::Wide => state.guest().wide_string(name, limit)?.ok_or_else(over)?,
+        Encoding::Ansi => {
             let bytes = state.guest().c_string(name, limit)?.ok_or_else(over)?;
             decode(&bytes, state.name_page()).map_err(refused_path)?
         }
@@ -285,7 +285,7 @@ fn need_current_directory(state: &mut dyn SearchPaths, chars: Chars, name: Va) -
 /// # Errors
 /// NULL の名前、MAX_PATH を超える名前、読めない名前。
 pub fn need_current_directory_for_exe_path_a(state: &mut dyn SearchPaths, (name,): (Va,)) -> Result<Answer, Halt> {
-    need_current_directory(state, Chars::Ansi, name)
+    need_current_directory(state, Encoding::Ansi, name)
 }
 
 /// `NeedCurrentDirectoryForExePathW(名前)`。
@@ -293,5 +293,5 @@ pub fn need_current_directory_for_exe_path_a(state: &mut dyn SearchPaths, (name,
 /// # Errors
 /// [`need_current_directory_for_exe_path_a`] と同じ。
 pub fn need_current_directory_for_exe_path_w(state: &mut dyn SearchPaths, (name,): (Va,)) -> Result<Answer, Halt> {
-    need_current_directory(state, Chars::Wide, name)
+    need_current_directory(state, Encoding::Wide, name)
 }

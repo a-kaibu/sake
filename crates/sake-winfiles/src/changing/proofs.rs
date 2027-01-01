@@ -3,7 +3,6 @@
 use sake_host::{Change, StorageError};
 use sake_kernel32_core::files::attributes::{Attributes, Marks};
 use sake_winapi::error::WinError;
-use sake_winapi::word::Word;
 
 use super::rules::{guest_error, read_only, wide_directory_error};
 

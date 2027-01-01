@@ -1512,6 +1512,7 @@ dependencies = [
  "sake-pe",
  "sake-save",
  "sake-variant",
+ "sake-winapi",
  "sake-winfiles",
  "sake-winload",
 ]
