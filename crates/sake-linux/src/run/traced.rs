@@ -15,6 +15,7 @@ use super::options::{Options, Memories, Step};
 use super::table::Task;
 use super::{Processes, failure};
 
+mod follow;
 mod requests;
 mod tracing;
 
@@ -36,7 +37,7 @@ impl<M: Machine> Processes<M> {
         // (PTRACE_SEIZE で追う相手のグループの停止は、PTRACE_EVENT_STOP になる)
         let stop = match stop {
             Stop::Group(signal) if tracee.seized() => Stop::Event(signal),
-            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) => stop,
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => stop,
         };
         tracee.halt(stop);
         Ok(Step::Traced(stop))
@@ -82,6 +83,9 @@ impl<M: Machine> Processes<M> {
             && tracee.listening()
         {
             tracee.wake();
+        }
+        if let Some(step) = self.answer_told(memories, task)? {
+            return Ok(Some(step));
         }
         let Some(tracee) = &mut task.own.trace else {
             task.own.stepped = false;
@@ -211,17 +215,6 @@ impl<M: Machine> Processes<M> {
         task.own.resumable = None;
     }
 
-    /// 実行するファイルを入れ替えた、追われているスレッドに、SIGTRAP を残す。
-    pub(super) fn trace_executed(task: &mut Task<M::Cpu>) {
-        if task.own.trace.is_none() {
-            return;
-        }
-        if let Some(debuggee) = M::debuggee(&mut task.placed.cpu) {
-            debuggee.executed();
-        }
-        let cause = Cause::Sent { process: task.thread, user: task.own.user() };
-        let _sent = task.signals.post(&mut task.process.handlers, Signal::TRAP, cause, Queue::Thread);
-    }
 }
 
 /// `strand` を追うのをやめる。`stop` はやめる前に止まっていた理由。入りで止まっていた呼び出しは、この後で行う。
