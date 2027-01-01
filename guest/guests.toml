@@ -18112,6 +18112,11 @@ about = "Direct3D 11 の端数のある表示範囲で描いた画素を調べ�
 golden = true
 
 [[guest]]
+name = "d3d11bias"
+about = "Direct3D 11 の深さの偏りを調べるゲスト (`guest/d3d11bias.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
