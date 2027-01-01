@@ -77,13 +77,13 @@ pub enum Made {
     Checked,
 }
 
-/// 作るときに呼ぶもの (次に呼ぶ順の逆)。装置の AddRef、シェーダーを作り、作った順に読み戻して、そのたびに装置を一つ Release する。
+/// 作るときに呼ぶもの (次に呼ぶ順の逆)。装置の AddRef、シェーダーを `creation` の順に作り、番号の順に読み戻して、そのたびに装置を一つ Release する。
 ///
 /// @test(effect::tests::the_script_makes_and_drops_each_shader_once)
-pub fn created(shaders: usize) -> Option<Vec<Item>> {
-    let count = sake_num::len32(shaders)?;
+pub fn created(creation: &[u32]) -> Option<Vec<Item>> {
+    let count = sake_num::len32(creation.len())?;
     let mut items = vec![Item::AddRef];
-    items.extend((0..count).map(Item::Create));
+    items.extend(creation.iter().copied().map(Item::Create));
     for index in 0..count {
         items.extend([Item::FunctionSize(index), Item::Device(index), Item::Function(index), Item::Release]);
     }
