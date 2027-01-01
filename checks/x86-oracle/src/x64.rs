@@ -29,6 +29,7 @@ mod three_byte;
 mod model;
 use model::{Model, stop};
 mod cases;
+mod system;
 use cases::{XMM, Rng, bytes, PATTERN, x87_state, state};
 mod peer;
 pub use peer::{vendor, Peer};
@@ -125,6 +126,8 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         let inst = decode(&bytes, CODE.at);
         match inst {
             Err(DecodeError::Unsupported | DecodeError::Short) => continue,
+            // 0F 01 のレジスタの形で sake-x64 が #UD にするのは拡張の命令で、CPU の機能と仮想機械かどうかで答えが替わる。
+            Err(DecodeError::Invalid) if peer::register_extension(&bytes) => continue,
             Ok(inst) if differs_by_cpu(inst.op, &bytes, peer) => continue,
             Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) => {}
         }
@@ -170,6 +173,10 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
                     Stop::Protection
                 }
             }
+            Err(Exit::System(request)) => match system::finish(&mut ours, &mut model, traced.page(0), peer, request) {
+                Some(want) => want,
+                None => continue,
+            },
             other => match stop(other.err()) {
                 Some(want) => want,
                 None => continue,

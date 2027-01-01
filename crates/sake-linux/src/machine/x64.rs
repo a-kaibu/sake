@@ -29,6 +29,7 @@ mod delivery;
 pub(crate) mod vsyscall;
 mod exception;
 mod segment;
+mod system;
 
 use self::exception::{Exception, recorded, signal};
 
@@ -130,7 +131,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
             let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
-                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Why::Trap,
+                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) => Why::Trap,
             };
             Ok(Ran { exit, why, steps })
         })?;
@@ -153,6 +154,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
                 Stop::Resume
             }
             Exit::LoadSegment(load) => segment::finish(cpu, load, exception),
+            Exit::System(request) => system::finish(cpu, memory, request, exception)?,
             Exit::Trap(trap) => {
                 let failed = signal(trap, cpu.rip)?;
                 *exception = recorded(cpu, trap, *exception);

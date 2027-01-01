@@ -170,7 +170,7 @@ pub(super) fn trap(e: &mut Emit, eip: u32, next: u32, trap: Trap) {
         e.trap(trap);
         e.exit(Code::Trap, eip);
     }
-    Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {
+    Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep | Trap::Int1 => {
         e.commit();
         e.trap(trap);
         e.exit(Code::Trap, next);
