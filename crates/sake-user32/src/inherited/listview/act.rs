@@ -50,7 +50,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             }
         }
         Act::Copy { buffer, room, wanted, wide, lent } => vec![Step::Finish(fetch::deliver(ctx, hwnd, answer, (buffer, room, wanted, wide, lent))?)],
-        Act::Lay(buffer) => header::moved(ctx, hwnd, buffer)?,
+        Act::Lay(buffer) => header::placing::moved(ctx, hwnd, buffer)?,
         Act::DrawHeader(head) => header::draw(ctx, Hwnd(head))?,
         Act::Pressed { vk, held } => pressed_key(state_of(ctx.dll_mut(), hwnd)?, hwnd, Keyed { vk, held, taken: answer != 0, height }),
         // 親がフォーカスを手放すのを拒んで移らなかった項目は、見えるようにしない。
