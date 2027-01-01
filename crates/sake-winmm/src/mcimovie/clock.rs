@@ -1,10 +1,10 @@
 //! 動画を仮想の時計に沿って進めるスレッド。
 
-use sake_winmm_core::movie::device::Stuck;
+use sake::win::step::ended;
+use sake_winmm_core::effect::Effects;
+use sake_winmm_core::movie::run;
 use kome::{Deadline, Instant, ObjectId, SignalOp, ThreadId};
 use sake::end::End;
-use sake::win::api::unsupported;
-use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 use super::super::needs::{self, Service};
@@ -19,13 +19,11 @@ use super::*;
 /// - 拒む: 復号できない所に来れば `Unsupported`、絵を映せないか知らせを積めなければ `End`
 /// - 後: 進んでいれば今の時刻まで進めて次に進める時刻。装置が無いか、止まっているか、今終わったなら `None` @test(sake::guests mcivideo::the_default_host_matches_windows)
 pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
-    if ctx.dll().movies.player.is_none() {
-        return Ok(None);
-    }
-    operate(ctx, Device::advance)?.map_err(|stuck| match stuck {
-        Stuck::Broken => unsupported(API, WinmmCase::BrokenMovie),
-        Stuck::ClockEnd => state("動画の次の時刻"),
-    })
+    let now = ctx.now();
+    let mut effects = Effects::default();
+    let next = run::advance(&mut ctx.dll_mut().movies, now, &mut effects).map_err(|halt| ended(API, halt))?;
+    mciwave::apply(ctx, effects)?;
+    Ok(next)
 }
 
 /// 映像と音のスレッド。まだ無ければ作る。
