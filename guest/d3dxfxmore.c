@@ -223,12 +223,6 @@ static void objects(void) {
     void *shader = &vertex_shader;
     void *got = (void *)0x12345678;
     const char *string = NULL;
-    raw_to("t object", named("t"), &texture, 0, 4);
-    said("GetTexture", METHOD(effect, 53, POOL_OF_HANDLE)(effect, named("t"), &got));
-    line("texture", got == texture ? 1 : got == NULL ? 0 : 2);
-    if (got == texture) {
-        unreferenced(got);
-    }
     raw_to("name object", named("name"), &word, 0, 4);
     said("GetString", METHOD(effect, 51, STRING_OF)(effect, named("name"), &string));
     text("string", string);
@@ -237,6 +231,12 @@ static void objects(void) {
     said("GetVertexShader", METHOD(effect, 55, SHADER_OF)(effect, named("vsv"), &got));
     line("shader", got == shader ? 1 : got == NULL ? 0 : 2);
     if (got != NULL && got != (void *)0x12345678) {
+        unreferenced(got);
+    }
+    raw_to("t object", named("t"), &texture, 0, 4);
+    said("GetTexture", METHOD(effect, 53, POOL_OF_HANDLE)(effect, named("t"), &got));
+    line("texture", got == texture ? 1 : got == NULL ? 0 : 2);
+    if (got == texture) {
         unreferenced(got);
     }
 }
@@ -363,7 +363,6 @@ void entry(void) {
         pass_over("first");
         raws();
         pass_over("after raw");
-        objects();
         ranges();
         line("Release", METHOD(effect, 2, COUNTED)(effect));
     }
@@ -372,6 +371,11 @@ void entry(void) {
     if (effect != NULL) {
         shaped();
         line("Release", METHOD(effect, 2, COUNTED)(effect));
+    }
+    effect = NULL;
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, MORE_EFFECT, sizeof MORE_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
+    if (effect != NULL) {
+        objects();
     }
     put("d3dxfxmore: end\r\n");
     ExitProcess(42);
