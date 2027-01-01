@@ -6016,6 +6016,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listshow"
+about = "画面に出した空のレポート表示の SysListView32 と見出しの大きさと絵と親への知らせを問うゲスト (`guest/listshow.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarshow"
 about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow.c`、コモンコントロール版 5.82)。"
 golden = true

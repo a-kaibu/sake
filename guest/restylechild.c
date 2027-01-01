@@ -14,6 +14,7 @@ IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT HWND WINAPI SetParent(HWND child, HWND parent);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
+IMPORT HWND WINAPI GetDesktopWindow(void);
 IMPORT HWND WINAPI GetAncestor(HWND hwnd, UINT flags);
 IMPORT HWND WINAPI GetWindow(HWND hwnd, UINT command);
 IMPORT BOOL WINAPI IsChild(HWND parent, HWND hwnd);
@@ -51,6 +52,8 @@ static const char *whose(HWND hwnd, HWND popup) {
         return "none";
     if (hwnd == owner)
         return "owner";
+    if (hwnd == GetDesktopWindow())
+        return "desktop";
     return hwnd == popup ? "popup" : "other";
 }
 
@@ -106,18 +109,23 @@ static void state(const char *label, HWND popup) {
     put(whose(GetParent(popup), popup));
     put(" ancestor=");
     put(whose(GetAncestor(popup, 1), popup));
+    /* 2 は GA_ROOT、3 は GA_ROOTOWNER。 */
+    put(" root=");
+    put(whose(GetAncestor(popup, 2), popup));
+    put(" rootowner=");
+    put(whose(GetAncestor(popup, 3), popup));
     put(" owned=");
     put(whose(GetWindow(popup, 4), popup));
     put_value(" child", (DWORD)IsChild(owner, popup));
     put("\r\n");
 }
 
-static void restyle(HWND popup, DWORD style) {
+static void restyle(HWND popup, int index, DWORD style) {
     LONG_PTR before;
-    put("restyle\r\n");
+    put(index == GWL_STYLE_INDEX ? "restyle\r\n" : "restyle extended\r\n");
     logging = 1;
     SetLastError(0x4d2);
-    before = SET_LONG(popup, GWL_STYLE_INDEX, (LONG)style);
+    before = SET_LONG(popup, index, (LONG)style);
     logging = 0;
     put_value("  before", (DWORD)before);
     put_value(" error", GetLastError());
@@ -152,11 +160,14 @@ void entry(void) {
     for (i = 0; i < 3; i++)
         CreateWindowExA(0, "BUTTON", "b", 0x50010000u, 4, 4 + i * 24, 60, 20, popup, NULL, wc.instance, NULL);
     state("made", popup);
-    restyle(popup, 0x40000000u);
+    restyle(popup, GWL_STYLE_INDEX, 0x40000000u);
     state("restyled", popup);
+    /* -20 は GWL_EXSTYLE。 */
+    restyle(popup, -20, 0);
+    state("plain", popup);
     reparent(popup, owner);
     state("reparented", popup);
-    restyle(popup, 0x50000000u);
+    restyle(popup, GWL_STYLE_INDEX, 0x50000000u);
     state("shown by style", popup);
     put("restylechild: end\r\n");
     ExitProcess(42);

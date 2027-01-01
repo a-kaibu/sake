@@ -27,7 +27,7 @@ use super::fetch::{ask_image, fetch};
 use sake_user32_core::listview::act::Wanted as Receive;
 use sake_user32_core::listview::notice::Note;
 use sake_user32_core::listview::act::Act;
-use super::{API, LVIF_IMAGE, LVIF_PARAM, LVIF_STATE, LVIF_TEXT, text, notify, state::state_of, then};
+use super::{header, API, LVIF_IMAGE, LVIF_PARAM, LVIF_STATE, LVIF_TEXT, text, notify, state::state_of, then};
 
 /// LVITEMA の測った欄の語の数。
 const ITEM_WORDS: usize = 9;
@@ -87,6 +87,7 @@ pub(super) fn insert_column(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32,
     }
     list.columns.insert(at, Column { text, width, format });
     list.order.add(Added { column: place, position });
+    header::relaid(ctx, hwnd)?;
     Ok(Reply::Return(place))
 }
 
@@ -118,6 +119,8 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encoding)
     let image = if mask & LVIF_IMAGE != 0 { image } else { 0 };
     list.rows.insert(at, Row { cells: vec![cell], state: 0, param, image });
     list.mark = model::mark_inserted(list.mark, item);
+    header::relaid(ctx, hwnd)?;
+    let list = state_of(ctx.dll_mut(), hwnd)?;
     let mut steps = Vec::new();
     let initial = requests::initial_state(mask, Wanted { mask: state_mask, bits }).map_err(|case| unsupported(API, case))?;
     if let Some(wanted) = initial {
