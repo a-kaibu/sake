@@ -63,8 +63,7 @@ mod poll;
 mod signals;
 mod socket;
 mod stdio;
-pub(crate) use stdio::images::Loaded;
-pub(crate) use stdio::Launch;
+pub(crate) use stdio::{Launch, images::Loaded};
 mod stop;
 mod xmm;
 pub use stdio::{Libc, Local, Spawned};
@@ -81,7 +80,6 @@ pub use sake_mac_core::appkit::views::Refused;
 
 /// RAX と RDX の答え。
 type Answer = Result<(u64, u64), Stop>;
-
 /// 値の無い成功。
 const DONE: (u64, u64) = (0, 0);
 

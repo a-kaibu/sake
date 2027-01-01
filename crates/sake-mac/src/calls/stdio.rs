@@ -6,7 +6,7 @@
 
 use sake_core::host::{Clock, Console, Written};
 use sake_files::store::Store;
-use sake_files::{Refusal, Shown};
+use sake_files::Refusal;
 use sake_guestmem::region::Region;
 use sake_mac_core::format;
 use sake_mac_core::heap::Heap;
@@ -262,22 +262,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(Stop::Unmeasured(Case::Address));
         }
         Ok(())
-    }
-
-    /// 最初に標準出力へ書くとき、macOS は記述子の `fstat` で入れ物を決める。閉じていれば errno に EBADF が残る。
-    fn prepare(&mut self) -> Result<(), Stop> {
-        if self.libc.made {
-            return Ok(());
-        }
-        self.libc.made = true;
-        match self.outside(1) {
-            Ok(Some(OUTPUT)) => Ok(()),
-            // (`pipe` の作ったパイプは、始めの標準出力と同じ大きさのページで溜める)
-            Ok(None) if matches!(self.files.stat_open(1), Ok(Shown::Pipe { .. })) => Ok(()),
-            Ok(_) => Err(Stop::Unmeasured(Case::Buffering)),
-            Err(Stop::Errno(error)) if error == errno(Refusal::BadDescriptor) => self.set_errno(error),
-            Err(other) => Err(other),
-        }
     }
 
     /// 記述子 `fd` の標準のストリームへ `data` (stdio の受け取る一つ分) を書く。標準出力は溜め、標準エラー出力はすぐに書く。
