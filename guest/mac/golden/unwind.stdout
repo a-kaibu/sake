@@ -1,0 +1,18 @@
+personality 1 1 53414b4554455354 1 13 0 0
+personality 1 1 53414b4554455354 1 15 1 0
+personality 1 2 53414b4554455354 1 13 0 0
+set 1 42
+cleaned 1 42 2222
+personality 1 2 53414b4554455354 1 38 0 0
+personality 1 6 53414b4554455354 1 15 1 0
+set 1 42
+landed 1 42 1111
+raised 5
+personality 1 1 53414b4554455354 1 13 0 0
+returned 5 2222
+frame 1 0 1
+frame 2 1 1
+backtrace 4 2
+walked 5
+discarded 1 1
+done
