@@ -18512,8 +18512,8 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
-name = "d3dxfxmoresrc"
-about = "効果の残りの方法を測る効果をコンパイルするゲスト (`guest/d3dxfxmoresrc.c`)。"
+name = "d3dxfxmore"
+about = "ID3DXEffect の残りの方法のゲスト (`guest/d3dxfxmore.c`)。"
 golden = true
 behaviors = "none"
 safeseh = false

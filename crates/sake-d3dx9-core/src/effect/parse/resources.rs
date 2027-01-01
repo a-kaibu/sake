@@ -3,6 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 
 use super::{Holder, Parser, Reader, Refusal, VERTEX_SHADER};
+use crate::effect::lookup::Scope;
 use crate::effect::{Compiled, Parameter, Pass, Shader, Source, Technique};
 
 /// リソースの使い方: 中身そのもの。
@@ -73,10 +74,10 @@ pub(super) struct Parameters<'p> {
 }
 
 impl Parameters<'_> {
-    /// `name` (NUL で終わる) の一番上の引数。
+    /// `name` (NUL で終わる) の引数。シェーダーの状態は `psa[0]` のように要素や欄も指す (guest/d3dxfxmore.golden)。
     fn named(&self, name: &[u8]) -> Result<u32, Refusal> {
         let name = name.split(|byte| *byte == 0).next().absent(Absent::PastEnd, &[]);
-        let found = self.top.iter().copied().find(|&index| self.all.get(sake_num::host_len(index)).is_some_and(|one| one.name == name));
+        let found = Scope { parameters: self.all, top: self.top }.path(None, name);
         found.ok_or(Refusal::Broken)
     }
 
