@@ -6,6 +6,7 @@ use sake::win::step::Guest;
 use sake_save::Save;
 use sake_winapi::word::Word;
 use crate::sakenet::Web;
+use sake_wininet_core::crack::api::Scratch;
 use sake_wininet_core::cookie::calls::{self, Cookies};
 use sake_wininet_core::time::{self, Timing};
 use sake_wininet_core::http::send::{Jobs, Sending, ToldCloseHandle, ToldConnectA, ToldConnectW, ToldOpenRequestA, ToldOpenRequestW, ToldOpenUrlA, ToldOpenUrlW, ToldQueryDataAvailable, ToldReadFile, ToldSendRequestA};
@@ -20,8 +21,8 @@ mod url;
 /// wininet の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
 #[derive(Debug, Default, Save)]
 pub struct Wininet {
-    /// InternetCrackUrl がフラグのあるときにポインタを返す入れ物の番地と大きさ。
-    scratch: Option<(u32, u32)>,
+    /// InternetCrackUrl がフラグのあるときにポインタを返す入れ物。
+    scratch: Option<Scratch>,
     /// InternetOpen から HttpOpenRequest までのハンドル。
     handles: Handles,
     /// 要求の接続。
