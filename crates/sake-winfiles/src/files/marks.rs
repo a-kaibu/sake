@@ -39,6 +39,7 @@ impl Files {
             self.securities.removed(self.linked.head(path));
         }
         self.stamps.forget(path, entry, now);
+        self.forget_pins(path);
     }
 
     /// 道筋 `path` の名前の覚えている属性。
@@ -82,7 +83,7 @@ impl Files {
         }
         let file = self.open.values().any(|file| file.held() && same(file) && file.opening.clashes(opening));
         let directory = self.directories.values().any(|directory| directory.path == *path && directory.opening().clashes(opening));
-        (file || directory).then_some(Obstacle::Sharing)
+        (file || directory || self.pinned(path, opening)).then_some(Obstacle::Sharing)
     }
 
     /// 道筋 `path` のファイルが、消えると決まって残りのハンドルを待っているか。
