@@ -3,7 +3,7 @@
 use sake_guestmem::region::Region;
 use sake_files::Files;
 use sake_files::store::Store;
-use sake_linux_core::uring::{Completion, Part, Polls, Ring, Shared, Timers};
+use sake_linux_core::uring::{Part, Polls, Ring, Shared, Timers};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_process::abort::Abort;
 use sake_process::space::{Object, Space, Spaces};
@@ -70,7 +70,15 @@ impl Rings {
 
     /// 使えるようになったら行う要求を出したスレッド。
     pub(crate) fn submitters(&self) -> BTreeSet<u32> {
-        self.instances().flat_map(|(_, instance)| instance.polls.newest_first()).filter(|poll| poll.then.is_some()).map(|poll| poll.thread).collect()
+        let mut threads = BTreeSet::new();
+        for (_, instance) in self.instances() {
+            for poll in instance.polls.newest_first() {
+                if poll.then.is_some() {
+                    threads.insert(poll.thread);
+                }
+            }
+        }
+        threads
     }
 
     /// 出したスレッドが `alive` でない要求を取り消し、取り消した答えを置いて、持っていた開いたものを放す。取り消せば `true`。
@@ -82,11 +90,18 @@ impl Rings {
         let mut canceled = false;
         for (number, instance) in self.instances_mut() {
             let gone = instance.polls.orphaned(&alive);
-            let answers: Vec<Completion> = gone.iter().filter(|poll| !poll.quiet).map(|poll| poll.canceled()).collect();
+            let mut answers = Vec::new();
+            for poll in &gone {
+                if !poll.quiet {
+                    answers.push(poll.canceled());
+                }
+            }
             canceled |= !gone.is_empty();
             instance.publish(&mut Window { space: &mut *space, number }, &answers, &[])?;
-            for poll in gone.iter().filter(|poll| poll.held) {
-                files.unhold(poll.description).map_err(crate::run::broken)?;
+            for poll in &gone {
+                if poll.held {
+                    files.unhold(poll.description).map_err(crate::run::broken)?;
+                }
             }
         }
         Ok(canceled)

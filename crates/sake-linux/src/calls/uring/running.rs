@@ -46,6 +46,52 @@ const fn awaited(operation: &Operation) -> u16 {
     }
 }
 
+/// 移した長さを、答えの値にする。
+fn answer(moved: u64) -> Result<i32, Failure> {
+    i32::try_from(moved).map_err(|_| state("輪の答えの長さ").into())
+}
+
+/// 待たずに終わる答え。
+const fn finished(result: i32) -> Attempt {
+    Attempt::Done { result, flags: 0, killed: None }
+}
+
+/// `operation` が `failure` で終わらなかったときの扱い。`done` は前に移し終えた長さ。
+fn unfinished(operation: Operation, failure: Failure, done: u32, resumed: bool) -> Result<Attempt, Failure> {
+    let (mut dont_wait, mut continues, mut message) = (false, false, false);
+    if let Operation::Message { sending, manner, .. } = operation {
+        (dont_wait, continues, message) = (manner.dont_wait, manner.wait_all && !sending.receives(), true);
+    }
+    if let Operation::Transfer { direction, .. } = operation {
+        continues = direction == Direction::Write;
+    }
+    let connecting = matches!(operation, Operation::Connect { .. });
+    match failure {
+        Failure::Waits(waits) => {
+            if dont_wait {
+                return Ok(finished(negative(Errno::Again)));
+            }
+            // (送りの途中で待つことになれば、全てを送る指定が無ければ送れた分が答え)
+            if waits.done > 0 && !continues && message {
+                Ok(finished(answer(waits.done)?))
+            } else {
+                Ok(Attempt::Blocked(u32::try_from(waits.done).map_err(|_| state("移した長さ"))?))
+            }
+        }
+        Failure::Errno(Errno::Again) if dont_wait => Ok(finished(negative(Errno::Again))),
+        Failure::Errno(Errno::Again) => Ok(Attempt::Blocked(done)),
+        Failure::Errno(Errno::InProgress) if connecting => Ok(Attempt::Blocked(0)),
+        Failure::Errno(Errno::AlreadyConnected) if connecting && resumed => Ok(finished(0)),
+        Failure::Errno(_) if done > 0 => Ok(finished(done.cast_signed())),
+        Failure::Errno(refused) => Ok(finished(negative(refused))),
+        // (SIGPIPE の既定は、EPIPE を答えに置いてから終わる)
+        Failure::Killed(signal) if signal == Signal::PIPE => Ok(Attempt::Done { result: negative(Errno::NoReader), flags: 0, killed: Some(signal) }),
+        Failure::Killed(signal) => Err(Failure::Killed(signal)),
+        Failure::Unsupported(case) => Err(Failure::Unsupported(case)),
+        Failure::End(end) => Err(Failure::End(end)),
+    }
+}
+
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 輪 `number` の要求の `operation` を行う。待つことになれば待たせる。
     ///
@@ -83,37 +129,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.resumed = resumed.map(|done| Waits { case: Case::EndlessPipe, done: done.into(), until: None, input: false, opened: None, queued: 0 });
         let outcome = self.ring_call(operation, fd);
         self.resumed = before;
-        let (dont_wait, continues) = match operation {
-            Operation::Message { sending, manner, .. } => (manner.dont_wait, manner.wait_all && !sending.receives()),
-            Operation::Transfer { direction, .. } => (false, direction == Direction::Write),
-            Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => (false, false),
-        };
-        let connecting = matches!(operation, Operation::Connect { .. });
-        let finished = |result| Attempt::Done { result, flags: 0, killed: None };
-        let length = |moved: u64| u32::try_from(moved).map_err(|_| state("移した長さ"));
-        Ok(match outcome {
+        match outcome {
             Ok(moved) => {
                 let flags = self.ring_received(operation, fd);
-                Attempt::Done { result: i32::try_from(moved).map_err(|_| state("輪の答えの長さ"))?, flags, killed: None }
+                Ok(Attempt::Done { result: answer(moved)?, flags, killed: None })
             }
-            Err(Failure::Waits(_) | Failure::Errno(Errno::Again)) if dont_wait => finished(negative(Errno::Again)),
-            Err(Failure::Waits(waits)) => {
-                // (送りの途中で待つことになれば、全てを送る指定が無ければ送れた分が答え)
-                if waits.done > 0 && !continues && matches!(operation, Operation::Message { .. }) {
-                    finished(i32::try_from(waits.done).map_err(|_| state("輪の答えの長さ"))?)
-                } else {
-                    Attempt::Blocked(length(waits.done)?)
-                }
-            }
-            Err(Failure::Errno(Errno::Again)) => Attempt::Blocked(done),
-            Err(Failure::Errno(Errno::InProgress)) if connecting => Attempt::Blocked(0),
-            Err(Failure::Errno(Errno::AlreadyConnected)) if connecting && resumed.is_some() => finished(0),
-            Err(Failure::Errno(_)) if done > 0 => finished(done.cast_signed()),
-            Err(Failure::Errno(refused)) => finished(negative(refused)),
-            // (SIGPIPE の既定は、EPIPE を答えに置いてから終わる)
-            Err(Failure::Killed(signal @ Signal::PIPE)) => Attempt::Done { result: negative(Errno::NoReader), flags: 0, killed: Some(signal) },
-            Err(other) => return Err(other),
-        })
+            Err(failure) => unfinished(operation, failure, done, resumed.is_some()),
+        }
     }
 
     /// 同じ働きのシステムコールを行う。
@@ -151,7 +173,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let thread = self.number;
         let mut wanted = Vec::new();
         for (number, instance) in self.rings.instances() {
-            wanted.extend(instance.polls.newest_first().filter(|poll| poll.thread == thread && poll.then.is_some()).map(|&poll| (number, poll)));
+            for &poll in instance.polls.newest_first() {
+                if poll.thread == thread && poll.then.is_some() {
+                    wanted.push((number, poll));
+                }
+            }
         }
         // (接続は、ほかの要求の後で起きる)
         wanted.sort_by_key(|(_, poll)| poll.then.is_some_and(|then| matches!(then.operation, Operation::Connect { .. })));
