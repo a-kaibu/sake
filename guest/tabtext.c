@@ -15,6 +15,9 @@ IMPORT UINT WINAPI SetTextAlign(HDC dc, UINT align);
 IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, POINT *old);
 IMPORT BOOL WINAPI GetCurrentPositionEx(HDC dc, POINT *point);
 
+IMPORT BOOL WINAPI ExtTextOutA(HDC dc, int x, int y, UINT options, const RECT *rect, LPCSTR text, UINT count, const int *pace);
+IMPORT BOOL WINAPI TextOutA(HDC dc, int x, int y, LPCSTR text, int count);
+
 #define WIDE 176
 #define HIGH 20
 
@@ -22,10 +25,8 @@ static BITMAPINFO256 info;
 static DWORD *pixels;
 static HDC memory;
 
-static void draw_at(int start, const char *name, const char *text, int count, int tabs, const int *stops, int origin, UINT align, int mode) {
-    POINT at;
-    DWORD result, error;
-    int x, y;
+static void cleared(UINT align, int mode) {
+    int x;
     for (x = 0; x < WIDE * HIGH; x++) {
         pixels[x] = 0x00408080u;
     }
@@ -33,8 +34,12 @@ static void draw_at(int start, const char *name, const char *text, int count, in
     SetTextAlign(memory, align);
     MoveToEx(memory, 9, 1, 0);
     SetLastError(1234);
-    result = TabbedTextOutA(memory, start, 2, text, count, tabs, stops, origin);
-    error = GetLastError();
+}
+
+static void dumped(const char *name, DWORD result) {
+    POINT at;
+    DWORD error = GetLastError();
+    int x, y;
     GetCurrentPositionEx(memory, &at);
     GdiFlush();
     put(name);
@@ -56,6 +61,22 @@ static void draw_at(int start, const char *name, const char *text, int count, in
         }
         put("\r\n");
     }
+}
+
+static void draw_at(int start, const char *name, const char *text, int count, int tabs, const int *stops, int origin, UINT align, int mode) {
+    cleared(align, mode);
+    dumped(name, TabbedTextOutA(memory, start, 2, text, count, tabs, stops, origin));
+}
+
+/* ETO_OPAQUE の ExtTextOutA (`width` が 0 でなければ) か TextOutA で同じ字を描く。 */
+static void single(const char *name, const char *text, int count, int width) {
+    RECT rect;
+    rect.left = 40;
+    rect.top = 2;
+    rect.right = 40 + width;
+    rect.bottom = 15;
+    cleared(0, 2);
+    dumped(name, width ? ExtTextOutA(memory, 40, 2, 2, &rect, text, count, 0) : TextOutA(memory, 40, 2, text, count));
 }
 
 static void draw(const char *name, const char *text, int count, int tabs, const int *stops, int origin, UINT align, int mode) {
@@ -118,6 +139,11 @@ void entry(void) {
     SelectObject(memory, GetStockObject(17));
     draw("gui", "a\tb\tc", 5, 0, 0, 40, 0, 2);
     draw("gui.two", "a\tb\tc", 5, 2, two, 40, 0, 2);
+    single("gui.ext.a", "a", 1, 6);
+    single("gui.text.a", "a", 1, 0);
+    single("gui.ext.b", "b", 1, 6);
+    single("gui.text.b", "b", 1, 0);
+    single("gui.text.j", "j", 1, 0);
     SelectObject(memory, GetStockObject(13));
     draw("fit", "aa\t12", 5, 2, fit, 40, 0, 2);
     draw("short", "aa\t12", 5, 2, short_of, 40, 0, 2);
