@@ -7,6 +7,8 @@ use super::{Form, Lod, PARTS, Read, Write};
 /// 標本する命令。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::shading) struct Sample {
+    /// 資源の口の宣言した次元。
+    pub(in crate::shading) form: Form,
     /// 書く先。
     pub(in crate::shading) to: Write,
     /// 座標。
