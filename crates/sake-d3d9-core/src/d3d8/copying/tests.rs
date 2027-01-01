@@ -8,7 +8,7 @@ use super::*;
 use crate::common::table::Object;
 use crate::d3d8::fixed::tests::Thing;
 use crate::d3d8::image::{POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM};
-use crate::d3d8::lock::tests::{Face, Own, PIXELS, SURFACE, TEXTURE, answer, own, put, world};
+use crate::d3d8::lock::tests::{Face, LEVEL, Own, PIXELS, SURFACE, TEXTURE, answer, own, put, world};
 use crate::d3d8::resource::tests::{AT, World};
 use crate::d3d8::update::Layout;
 
@@ -67,6 +67,23 @@ proptest! {
         put(&mut world, RECTS, &[0, 0, 9, 9]);
         let outside = (DEVICE, OTHER, Va::new(RECTS), DataLength(count), SURFACE, Va::new(0));
         prop_assert_eq!(answer(copy_rects(world.lent(), outside)), INVALIDCALL);
+    }
+
+    #[test]
+    fn only_followed_levels_take_a_copy(pool in 0u32..4, index in 0usize..4, layout in proptest::sample::select(vec![Layout::Flat, Layout::Cube])) {
+        let flat = layout == Layout::Flat;
+        let expected = pool == POOL_DEFAULT || pool == POOL_SYSTEMMEM && flat || pool == POOL_MANAGED && flat && index == 0;
+        prop_assert_eq!(is_followed(layout, pool, index), expected);
+    }
+
+    #[test]
+    fn a_copy_marks_the_whole_system_level(right in 1u32..8, count in 0u32..2) {
+        let mut world = copies();
+        put(&mut world, RECTS, &[0, 0, right, 1]);
+        let asked = (DEVICE, OTHER, Va::new(RECTS), DataLength(count), LEVEL, Va::new(0));
+        prop_assert_eq!(answer(copy_rects(world.lent(), asked)), D3D_OK);
+        let marked = world.objects.get_mut(&TEXTURE.0).and_then(|object| object.kind.marks()).and_then(|marks| marks.first()).map(|dirty| dirty.parts().to_vec());
+        prop_assert_eq!(marked, Some(vec![Area { rect: Rect { left: 0, top: 0, right: 8, bottom: 8 }, front: 0, back: 1 }]));
     }
 
     #[test]

@@ -22,7 +22,7 @@ use crate::d3d8::fixed::tests::Thing;
 use crate::d3d8::fixed::{Deviced, Parts};
 
 pub(in crate::d3d8) const TEXTURE: ComObject = ComObject(2);
-const LEVEL: ComObject = ComObject(3);
+pub(in crate::d3d8) const LEVEL: ComObject = ComObject(3);
 pub(in crate::d3d8) const SURFACE: ComObject = ComObject(4);
 const OUT: u32 = AT.wrapping_add(0x200);
 const PART: u32 = AT.wrapping_add(0x100);
