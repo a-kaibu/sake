@@ -23,6 +23,33 @@ impl Tier<'_> {
         self.op(Instruction::Call(self.flags));
     }
 
+    /// SUB か論理演算の遅延した形 `lazy` の CF を引数から作り、前の EFLAGS の CF をそれに替えた値を積む。ほかの
+    /// ビットは前の EFLAGS のまま。
+    ///
+    /// # 契約
+    /// - 前: 形の引数 (a・b と、書くなら prior) は計算してある。演算は SUB か論理演算で CF を残さない @caller
+    /// - 後: 値を積む命令を足す @test(a_loop_that_reads_only_the_carry_matches_the_reference)
+    pub(super) fn with_carry(&mut self, lazy: sake_ssa::ir::Lazy<sake_ssa::ir::LazyOp>) {
+        if writes_prior(self.block, lazy) {
+            self.value(lazy.prior);
+        } else {
+            self.op(Instruction::LocalGet(ENTRY_FLAGS));
+        }
+        self.konst(!sake_cpu::Flags::CF);
+        self.op(Instruction::I32And);
+        if lazy.op.kind == sake_ssa::ir::LazyKind::Sub {
+            let mask = lazy.op.width.mask();
+            for value in [lazy.a, lazy.b] {
+                self.value(value);
+                self.konst(mask);
+                self.op(Instruction::I32And);
+            }
+            // CF は借り: a < b (符号なし)。真は 1 で、CF はビット 0。
+            self.op(Instruction::I32LtU);
+            self.op(Instruction::I32Or);
+        }
+    }
+
     /// 命令 `step` の後の EFLAGS を書き方 ([`flags_write`]) のとおりに記憶へ書く: 入口のままなら書かず (周を
     /// 繰り返すブロックでは周の入口の EFLAGS を書く)、
     /// 遅延した形なら演算と引数 (と、要るなら前の EFLAGS) を、値なら値と「遅延していない」を書く。値は

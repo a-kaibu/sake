@@ -29,6 +29,8 @@ use crate::ways::{self, Order, Resume, Way, flags_through, inside};
 
 mod parts;
 
+use parts::Carried;
+
 /// 領域の全てのブロックが共に使う局所変数と、領域について分かっていること。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Shared {
@@ -61,7 +63,7 @@ pub(super) const LOCALS: u32 = 5;
 struct Finish {
     way: Way<u32>,
     count: u32,
-    full: bool,
+    carried: Carried,
     guarded: bool,
     order: Order,
 }
@@ -80,8 +82,8 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
     let through = flags_through(blocks, &ways, sake_cpu::Flags::STATUS, entry_need, guarded);
     // 成功すればブロックごとに一つの見通しを使う。Option の collect で大きな Sketch の列を何度も伸ばさない。
     let mut sketches = Vec::with_capacity(blocks.len());
-    for ((block, way), (need, full)) in blocks.iter().zip(&ways).zip(&through) {
-        sketches.push(Sketch::within(block, form, *need, *full, way.chooser())?);
+    for ((block, way), through) in blocks.iter().zip(&ways).zip(&through) {
+        sketches.push(Sketch::within(block, form, through.need, through.full, way.chooser())?);
     }
     // 見通しの全てを作った後、必要な広さの最大だけを持つ。
     let mut rooms = sketches.iter().map(Room::of);
@@ -110,13 +112,14 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
         resume,
     };
     let style = Style { compact_exits, shared_bases: true, region: Some(shared) };
-    let need = through.first()?.0;
+    let need = through.first()?.need;
     let mut code = Body::with_capacity(blocks.iter().map(|block| block.nodes.len()).sum::<usize>().saturating_mul(16));
     let mut last = None;
     for (emitted, sketch) in sketches.into_iter().enumerate() {
         let index = order.original(emitted, blocks.len());
         let way = *ways.get(index)?;
-        let (count, full) = (sketch.count, sketch.full);
+        let (count, flags) = (sketch.count, through.get(index)?);
+        let carried = if flags.full { Carried::Value { live: flags.live } } else { Carried::Form };
         let Drawn { mut tier, times, size } = sketch.draw(head, room, code, style);
         if index == 0 {
             let mut loaded = [false; 8];
@@ -133,7 +136,7 @@ pub(super) fn module(head: &Head, blocks: &[Block], continuation: Option<&crate:
         }
         tier.part(shared, count, &times)?;
         let guarded = continuation.is_some_and(|plan| plan.returns.contains(&tier.block.start()));
-        tier.part_end(shared, blocks, index, Finish { way, count, full, guarded, order });
+        tier.part_end(shared, blocks, index, Finish { way, count, carried, guarded, order });
         code = core::mem::take(&mut tier.code);
         if emitted.checked_add(1) == Some(blocks.len()) {
             tier.code = code;
@@ -211,7 +214,7 @@ impl Tier<'_> {
             Some(step) => {
                 self.settle_state(step);
                 self.value(step.after().eip);
-                self.carry(shared, step, false);
+                self.carry(shared, step, Carried::Form);
             }
             None => self.konst(self.block.start()),
         }

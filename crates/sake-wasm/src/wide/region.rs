@@ -78,8 +78,8 @@ fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head
     // フラグの値は一つのまとまりとして読むので、要るビットは 0 か 1。
     let through = flags_through(blocks, ways, 1, need, |block| resume_at.filter(|_| returns(block)).into_iter().chain(guarded(blocks, guards, block).into_iter().map(|(_, at)| at)).collect::<Vec<_>>());
     let shared = Shared::of(blocks);
-    let mut sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).zip(&through).map(|((block, way), (_, full))| Sketch::new(block, way.chooser(), *full, None)).collect::<Option<_>>()?;
-    let reads_flags = through.first()?.0 != 0;
+    let mut sketches: Vec<Sketch<'_, M>> = blocks.iter().zip(ways).zip(&through).map(|((block, way), through)| Sketch::new(block, way.chooser(), through.full, None)).collect::<Option<_>>()?;
+    let reads_flags = through.first()?.need != 0;
     let needs = |input: M::Input| if input == M::Input::FLAGS { shared.flags || reads_flags } else { shared.changed.contains(&input) || sketches.iter().any(|sketch| sketch.reads(input)) };
     let entries: Vec<M::Input> = M::Input::all().filter(|input| needs(*input)).collect();
     let room = sketches.iter().fold(Room::new::<M>(needs), |room, sketch| room.with(sketch.values));
@@ -102,7 +102,7 @@ fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head
     };
     for (emitted, sketch) in sketches.into_iter().enumerate() {
         let index = order.original(emitted, blocks.len());
-        let (way, (_, full)) = (ways.get(index)?, through.get(index)?);
+        let (way, through) = (ways.get(index)?, through.get(index)?);
         let (block, count) = (sketch.block, sketch.count);
         let mut writer = sketch.draw(&room, code, Some(&shared), path)?;
         if emitted == 0 {
@@ -139,7 +139,7 @@ fn module_with_need<M: Target, N: Fn(&Block<M>, bool) -> u32>(head: &super::head
             Way::Fork(value, _, _) => writer.truth(value),
             Way::Anywhere(value) => writer.value(value),
         }
-        writer.carry(block.steps.last()?, *full);
+        writer.carry(block.steps.last()?, through.full);
         count_steps(&mut writer, count);
         if matches!(way, Way::Anywhere(_)) {
             guards::compare(&mut writer, &guarded(blocks, guards, block), blocks.len(), order);
