@@ -57,7 +57,7 @@ impl<'a> Painter<'a> {
         let mut cloths = cloths.into_iter();
         let mut pen = Pen::new(frame, groups, cloths.next());
         pen.cover(cloths);
-        Painter { pen, format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default(), slopes, ties: if groups.exact { Ties::Direct3d { upper: true } } else { Ties::Generic } }
+        Painter { pen, format, groups, window: Window::new(&groups.viewport, high).driven(groups.exact), size: [wide, high], visible, counted: 0, phase: Phase::default(), slopes, ties: if groups.exact { Ties::Direct3d { upper: true } } else { Ties::Generic } }
     }
 
     /// 機能 `cap` が入っているか。

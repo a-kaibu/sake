@@ -36,8 +36,8 @@ static void joined(float x0, float y0, float x1, float y1) {
 static void lines(void) {
     static const float ENDS[10][4] = {
         {0.0f, 2.5f, 16.0f, 2.5f},   {16.0f, 4.5f, 0.0f, 4.5f},    {3.5f, 0.0f, 3.5f, 16.0f},    {5.5f, 16.0f, 5.5f, 0.0f},
-        {1.25f, 6.5f, 13.75f, 6.5f}, {2.75f, 8.5f, 11.125f, 8.5f}, {0.0f, 3.25f, 16.0f, 9.75f},  {15.5f, 12.25f, 1.0f, 1.5f},
-        {4.25f, 0.0f, 9.75f, 16.0f}, {0.5f, 14.5f, 14.5f, 0.5f},
+        {1.25f, 6.5f, 13.25f, 6.5f}, {2.75f, 8.5f, 11.125f, 8.5f}, {0.0f, 3.25f, 16.0f, 9.75f},  {15.5f, 12.25f, 0.0f, 2.25f},
+        {4.25f, 0.0f, 9.75f, 16.0f}, {0.5f, 14.5f, 13.5f, 1.5f},
     };
     int i;
     for (i = 0; i < 10; i++) {
@@ -66,7 +66,7 @@ static void quads(void) {
     static const float RAMP[4][3] = {{0.0f, 0.0f, 0.0f}, {1.0f, 0.5f, 0.25f}, {1.0f, 0.5f, 0.25f}, {0.0f, 0.0f, 0.0f}};
     quad(0.0f, 0.0f, 16.0f, 16.0f, CORNERS);
     quad(0.0f, 0.0f, 16.0f, 16.0f, RAMP);
-    quad(1.25f, 2.5f, 14.75f, 13.125f, CORNERS);
+    quad(1.25f, 2.5f, 14.5f, 13.125f, CORNERS);
     quad(0.0f, 0.0f, 10.0f, 12.0f, CORNERS);
 }
 
