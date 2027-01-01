@@ -6,7 +6,6 @@ fragment	crates/sake-files/tests/macos/answers.rs#number crates/sake-linux/tests
 fragment	crates/sake-files/tests/macos/answers.rs#number crates/sake-mac/tests/calls/lines.rs#number_of	記録された列の数の読み方。片方は符号のある値、片方はレジスタのビットの並びにする。意図した写し
 fragment	crates/sake-arm64/src/exec.rs#run crates/sake-x64/src/exec/run.rs#drive	一命令ずつ進める骨格だけが同じで、止まる理由 (Exit) と、完了した命令を数える決まりが CPU ごとに違う。意図した写し
 exact	crates/sake-arm64/src/bits.rs#wide crates/sake-x64/src/alu.rs#wide	const fn で u32 を u64 に広げる 2 文 (From は const fn で呼べない)。CPU の crate は互いを知らず、共通の語彙 (sake-isa) は番地とメモリだけを持つ。意図した写し
-shaped	crates/sake-d3d9/build/d3d8.rs#generate crates/sake-d3d9/build/d3d9.rs#generate	表の名前と行を並べて書き出す骨格だけが並行し、読む golden の書き方と表の中身は版ごとに違う。共通の書き出しは put_subjects と put_tables
 exact	crates/sake-harness/src/flat.rs#Flat::fetch crates/sake-wasm/tests/differential/wide_ram.rs#Paged<R>::fetch checks/x86-oracle/src/x64/model.rs#Model::fetch	Bus の約束の関数を、そのメモリの read へ渡す一行だけが同じ。領域の持ち方 (一つの続いた領域と、実 CPU の頁ごとの許可) は別。意図した写し
 exact	crates/sake-harness/src/flat.rs#Flat::load checks/x86-oracle/src/x64/model.rs#Model::load	Bus の約束の関数を、そのメモリの read へ渡す一行だけが同じ。領域の持ち方 (一つの続いた領域と、実 CPU の頁ごとの許可) は別。意図した写し
 shaped	crates/sake-ssa/tests/ssa/arm64.rs#arm64_blocks_and_their_rewrites_match_the_reference crates/sake-ssa/tests/ssa/x64.rs#x64_blocks_and_their_rewrites_match_the_reference	場合を作って照合し数える骨格は wide::sweep に抽出済み。残りは CPU ごとの、確かめる偏りと命令の種類の表。意図した写し
@@ -49,3 +48,4 @@ exact	crates/sake-windowscodecs-core/src/incoming/copying.rs#Copying::reserved c
 shaped	crates/sake-ssa/src/ir/lazy.rs#LazyOp::code crates/sake-ssa/src/x64.rs#LazyOp<Width>::code	遅延した演算の番号は、同じ種類の並びを幅ごとの歩幅 (x86 は 3 幅で 6、x64 は 4 幅で 8) で稠密に並べる。歩幅と幅の型が違うので形が並行するだけ。意図した写し
 fragment	crates/sake-linux/src/machine/x64.rs#X64<'_,X>::turn crates/sake-mac/src/run.rs#Process::execute	x86-64 の実行一回分で、CPU の止まり方を sake-process の Why にする数行だけが同じ。Why は CPU を知らない crate、Exit は空間を知らない sake-x64 にあり、Linux と Mac の crate は互いに依存しない。意図した写し
 renamed	crates/sake-linux/src/machine/arm64.rs#Arm64<'_,X>::deliver crates/sake-linux/src/machine/x64.rs#X64<'_,X>::deliver	Machine の trait の実装で、それぞれの CPU の delivery モジュールへ渡すだけの 1 行。中身は CPU の枠ごとに別
+exact	crates/sake-windowscodecs/src/encoder.rs#Wanted::carry crates/sake-windowscodecs/src/stream/transfer.rs#Wanted::carry	頼みごとの型に書く Carry の決まった形 (その場で運んで、後からは届かない)。違いは止まるときの言葉だけ

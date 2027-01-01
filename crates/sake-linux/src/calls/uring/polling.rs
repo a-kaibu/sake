@@ -75,7 +75,7 @@ pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, d
     loop {
         let mut happened = Vec::new();
         for (number, instance) in rings.instances() {
-            for poll in instance.polls.newest_first().filter(|poll| poll.then.is_none()) {
+            for poll in instance.polls.newest_first().filter(|poll| poll.then.is_none() || poll.orphaned) {
                 let sensed = sense(rings, (&mut *space, &mut *disk, &mut *input), poll.description, poll.events)?;
                 happened.push(((number, poll.description, poll.events), sensed.map(|sensed| sensed.happened)));
             }
@@ -144,7 +144,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if waits {
             let thread = self.number;
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
-            instance.polls.arm(Poll { user_data: tag.user_data, events, description, held, quiet: tag.quiet, chain: tag.chain, thread, then: None });
+            instance.polls.arm(Poll { user_data: tag.user_data, events, description, held, quiet: tag.quiet, chain: tag.chain, thread, orphaned: false, then: None });
             return Ok(Performed::Armed);
         }
         let result = if sensed.happened == 0 { negative(Errno::Invalid) } else { sensed.happened.into() };

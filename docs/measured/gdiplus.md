@@ -782,3 +782,17 @@ GdipCreateHICONFromBitmap は、絵の大きさの、熱点が幅と高さの半
 ## 資源のビットマップから作る絵 (guest/gdipbres.golden)
 
 GdipCreateBitmapFromResource は RT_BITMAP の資源の画素と色の並びのままの絵を、行の幅が負 (下の行から) で作る。印は HBITMAP から作る絵と同じで、解像度は見出しの値を使わず 96。高さの符号は見ない (上から下の DIB も下の行から並ぶと読む)。索引の色表で足りない色は黒。16 ビットは 555、565 の BI_BITFIELDS は 565、32 ビットの 888 の BI_BITFIELDS は InvalidParameter。無い資源とモジュールが NULL の場合は InvalidParameter で最後のエラーは 1814、モジュールでないハンドルは 1812。RLE の圧縮の資源も Windows は索引の絵にするが、sake は断る。他の見出し (V4・V5、色表のある OS/2) と他のマスクは測っていないので断る。
+
+## BMP の保存 (guest/gdipsave.golden)
+
+`GdipSaveImageToFile` の BMP の符号化器は、まずファイルを CREATE_ALWAYS で作る。作れなければ Win32Error で、最後のエラーは CreateFileW のまま (開いている絵の元のファイルなら 32)。知らない符号化器は FileNotFound、個数が 0 の引数は InvalidParameter、16bppGrayScale は GenericError で、どれも空のファイルが残る。NULL の引数は InvalidParameter で何も作らない。ロックしている絵も保存でき、持っている画素を書く。
+
+ファイルは BITMAPINFOHEADER と下から並ぶ行で、biSizeImage は 0、解像度は dpi を 1 メートルあたりの画素の数に丸める。32・24・16 ビットの色と番号の絵、64bppARGB は持っている画素をそのまま書き、行の余りも持っているバイトのまま。16bppRGB565 は覆いを三つ持つ BI_BITFIELDS、16bppARGB1555 は不透明度を捨てた 24bpp になる。ARGB1555 と 48bppRGB の行の余りは実行ごとに中身が変わるので、余りの出る幅の ARGB1555 と、48bppRGB、64bppPARGB は断る。
+
+BMP の符号化器をプロセスで初めて使った呼び出しの後は、最後のエラーが 203 (ERROR_ENVVAR_NOT_FOUND) で、後の呼び出しの後は 0。GdiplusShutdown をはさんでも二度目からは 0。
+
+## ペンの点線の設定 (guest/gdipdash.golden)
+
+`GdipSetPenDashStyle` の 0〜4 は決まった長さの並び (太さが単位) になり、0 は並びが空。5 は並びを変えない (実線から 5 にすると空)。他の数は Ok で何も変えない。`GdipSetPenDashArray` は数が 0 以下か 0 以下の長さがあれば InvalidParameter で、NaN と無限大は受け取り、形は 5 になる。`GdipGetPenDashArray` は数が持っている数より多ければ InvalidParameter、少なければ始めの分だけ書く。始めの位置は確かめずに持つ。写しは点線も写す。
+
+点線のペンで線を引くのは断る (描き方は次の作業)。負の数の読み出しは Windows が落ちるので断る。

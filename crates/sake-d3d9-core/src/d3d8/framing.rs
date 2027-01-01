@@ -27,7 +27,7 @@ use super::create::Storage;
 use super::equipment::{Framed, Layout, layout};
 use super::image::Shape;
 use super::release::Full;
-use super::settle::{Frame, PRESENT, Verdict, replaced_format};
+use super::settle::{Frame, PRESENT, Verdict, replaced_format, MODE_REFRESH};
 use super::state::Values;
 use super::switch::{ScreenCall, Switch};
 use super::words::{read_words, write_words};
@@ -120,6 +120,11 @@ pub enum Job {
         frame: Frame,
         /// 頼みの番地。
         present: Va,
+    },
+    /// Reset の、画面の設定を戻した後の拒み。
+    Unreset {
+        /// 装置。
+        device: u32,
     },
     /// CreateDevice の、画面の設定を戻した後の拒み。
     Refused {
@@ -233,7 +238,7 @@ fn covering(windows: &Windows, screen: [u32; 2], window: u32, previous: Option<F
     };
     let home = previous.map(|full| full.home).absent(Absent::Unset, screen);
     let presented = previous.is_some_and(|full| full.presented);
-    Ok(Full { window, style: 0, ex_style, home, presented })
+    Ok(Full { window, style: 0, ex_style, home, presented, refresh: MODE_REFRESH })
 }
 
 /// 装置 `built` の面を作る頼み。
@@ -252,6 +257,7 @@ fn switching<K: Framed>(state: Framing<'_, K>, mut switch: Switch, job: Job) -> 
         Job::Create { factory, creation, .. } => Ok(Step::Ask(Request::Device { factory, creation }, Next::Opening(job, switch.covered()))),
         Job::Reset { device, frame, present } => reset::stripping(state, switch.covered(), Built { device, frame, present, out: None, covered: switch.covered().is_some() }),
         Job::Refused { out } => create::declined(state, out),
+        Job::Unreset { device } => reset::unreset(state, device),
     }
 }
 

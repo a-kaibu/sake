@@ -1648,6 +1648,7 @@ static sword polled(sword fd) {
 #include "memlimit.h"
 #include "uring_buffers.h"
 #include "uring_links.h"
+#include "uring_waitall.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -5471,6 +5472,9 @@ static void path_opens(void) {
 
 #include "pidfd.h"
 #include "cpulimit.h"
+#include "processcount.h"
+#include "timerfd.h"
+#include "signalfd.h"
 
 int start(word *stack) {
     word count = stack[0];
@@ -5526,6 +5530,10 @@ int start(word *stack) {
     else if (same(scene, "unnamed_files")) unnamed_files();
     else if (same(scene, "shared_files")) shared_files();
     else if (same(scene, "cpu_limits")) cpu_limits();
+    else if (same(scene, "descriptor_timers")) descriptor_timers();
+    else if (same(scene, "signal_descriptors")) signal_descriptors();
+    else if (same(scene, "process_counts")) process_counts();
+    else if (same(scene, "process_counts_as_root")) process_counts_as_root();
     else if (same(scene, "placed")) placed();
     else if (same(scene, "quiet")) text("ran\n");
     else if (same(scene, "inotify_child")) inotify_child();
@@ -5596,7 +5604,9 @@ int start(word *stack) {
     else if (same(scene, "ring_files")) ring_registered_files();
     else if (same(scene, "ring_buffers")) ring_registered_buffers();
     else if (same(scene, "ring_links")) ring_links();
+    else if (same(scene, "ring_waitall")) ring_wait_all();
     else if (same(scene, "ring_orphans")) ring_orphans();
+    else if (same(scene, "ring_chain_orphans")) ring_chain_orphans();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

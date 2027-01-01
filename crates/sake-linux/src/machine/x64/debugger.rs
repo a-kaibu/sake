@@ -144,6 +144,7 @@ impl Debuggee for State {
             number: low32(self.original),
             arguments: self.arguments(),
             pointer: self.cpu.reg(Reg::Rsp),
+            counter: self.cpu.rip,
         })
     }
 

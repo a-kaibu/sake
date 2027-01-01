@@ -78,7 +78,7 @@ pub(super) fn access<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: *mut (), l
 /// 書いたブロックの先頭 `running` の命令: 入口のブロックか、つないだブロック。どちらでもなければ
 /// `None` (生成したコードか受け口の誤り)。
 pub(super) fn running<A: Linked, P: PageOf<A>>(lent: Lent<A, P>, running: A) -> Option<Running<A, P>> {
-    if running == lent.code.span.start {
+    if running == lent.code.span.first.start {
         return Some(lent.code);
     }
     // SAFETY: `chain` は JsEngine::call が受け取った `&Chain` から作り、その呼び出しが返る前に

@@ -103,6 +103,29 @@ impl Gdi {
         Some((text, back))
     }
 
+    /// DC `dc` が文字の背景を塗る (OPAQUE) かと、TA_* の印。
+    ///
+    /// # 契約
+    /// - 拒む: DC でなければ `None`
+    /// - 後: DC の今の属性 @test(sake::guests tabtext::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Option<(bool, u32)>)]
+    #[must_use]
+    pub fn text_mode(&self, dc: Hgdi) -> Option<(bool, u32)> {
+        let attributes = &self.dc_ref(dc)?.attributes;
+        Some((attributes.mode() == super::OPAQUE, attributes.align()))
+    }
+
+    /// DC `dc` の TA_* の印を `align` にする。
+    ///
+    /// # 契約
+    /// - 後: DC があれば TA_* の印が `align` @test(sake::guests tabtext::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, Hgdi, u32))]
+    pub fn set_text_mode(&mut self, dc: Hgdi, align: u32) {
+        if let Some(state) = self.dc_state_mut(dc) {
+            state.attributes.replace(Value::Align, align);
+        }
+    }
+
     /// DC `dc` が文字の背景を塗らないようにする。
     ///
     /// # 契約

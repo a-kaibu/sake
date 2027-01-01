@@ -22,6 +22,9 @@ const SURFACE: u32 = 1;
 /// - 後: 大きさが 0 でなく、CheckDeviceFormat と CheckDeviceMultiSampleType が受ければ真。描く先の標本の数 2 はどの描ける形式でも受ける @test(super::tests::only_a_makeable_thing_is_asked_for)
 fn plain_creatable(tables: &Tables, shape: Shape) -> Result<bool, Halt> {
     let unmeasured = || Halt::Refused(D3d8Case::SurfaceShape.into());
+    if super::textures::unformed(shape.format) {
+        return Err(unmeasured());
+    }
     let known = tables.creatable(Wanted { usage: shape.usage, resource: SURFACE, format: shape.format }).ok_or_else(unmeasured)?;
     if !known || shape.width == 0 || shape.height == 0 {
         return Ok(false);

@@ -7,9 +7,6 @@
 static void *device, *context;
 static void *texture, *target;
 
-#define DXGI_A8 65
-#define DXGI_BGRX 88
-
 static void made(DWORD options, DWORD format, DWORD alpha, DWORD data, DWORD dots, DWORD width, DWORD height) {
     static const DWORD pixels[8] = {0xFF102030u, 0x80402010u, 0x00FFFFFFu, 0xC0604020u, 0xFF0000FFu, 0xFF00FF00u, 0xFFFF0000u, 0x40404040u};
     static const DWORD black[4] = {ZERO, ZERO, ZERO, ONE};
@@ -42,7 +39,7 @@ static void made(DWORD options, DWORD format, DWORD alpha, DWORD data, DWORD dot
             release_line("  surface.release", surface);
         }
     }
-    if ((options & 2) == 0 && format != DXGI_A8 && format != DXGI_BGRX && width == 4 && height == 2) {
+    if ((options & 2) == 0 && width == 4 && height == 2) {
         SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, (DWORD)target);
         begin(context);
         SLOT(CALL1, context, TARGET_CLEAR)(context, (DWORD)black);

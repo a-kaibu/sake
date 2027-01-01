@@ -7,6 +7,7 @@
 //! - 頂点の位置は w で割って描く範囲へ写し、1/256 画素へ、半分は偶数へ丸める。画素の値の平面は丸めた位置から求める。
 //! - 頂点の値は 1/w を掛けて平面にし、画素ごとに 1/w の平面で割る。
 //! - 深さの偏り ([`Bias`]) は、切った後の三角形ごとに深さの平面へ足す。
+//! - 辺だけの塗り方は [`super::wire`] が辺ごとの線にする。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -14,6 +15,8 @@ use crate::drawing::{Outline, Plane};
 use crate::geom::edge;
 use super::bias::Bias;
 use super::math;
+use super::wire::{self, Cover};
+pub use super::wire::FillMode;
 use crate::single::{narrow, nearest_f32, trunc_i32};
 
 /// 1 画素の分け方。
@@ -52,13 +55,13 @@ pub(super) struct Corner<'a> {
 
 /// 切る多角形の頂点。
 #[derive(Clone, Debug)]
-struct Point {
+pub(super) struct Point {
     /// 同次の座標の位置。
-    position: [f32; 4],
+    pub(super) position: [f32; 4],
     /// 端までの、内を正とする隔たり。
-    depths: [f32; 6],
+    pub(super) depths: [f32; 6],
     /// 値。
-    values: Vec<f32>,
+    pub(super) values: Vec<f32>,
 }
 
 impl Point {
@@ -66,7 +69,7 @@ impl Point {
     ///
     /// # 契約
     /// - 後: 手前・奥・左・右・上・下の順の隔たりを持つ @test(cut_faces_cover_the_same_pixels)
-    fn of(corner: &Corner<'_>) -> Self {
+    pub(super) fn of(corner: &Corner<'_>) -> Self {
         let position @ [x, y, z, w] = corner.position;
         Point { position, depths: [z, w - z, w + x, w - x, w - y, w + y], values: corner.values.to_vec() }
     }
@@ -76,7 +79,7 @@ impl Point {
     /// # 契約
     /// - 前: 自らは端の内か上、`outer` は端の外 @caller
     /// - 後: 座標・隔たり・値を同じ割合で補間した点 @test(cut_faces_cover_the_same_pixels)
-    fn cut(&self, outer: &Self, side: usize) -> Self {
+    pub(super) fn cut(&self, outer: &Self, side: usize) -> Self {
         let depth = |point: &Self| point.depths.get(side).copied().absent(Absent::PastEnd, 0.0);
         let inside = depth(self);
         let (share, whole) = (f64::from(inside), f64::from(inside - depth(outer)));
@@ -115,15 +118,15 @@ fn within(points: &[Point], side: usize) -> Vec<Point> {
 
 /// 描く範囲へ写した頂点。
 #[derive(Clone, Debug)]
-struct Spot {
+pub(super) struct Spot {
     /// 画素の角を整数とする、丸めた位置 (1/[`GRID`] 画素)。
-    grid: [f32; 2],
+    pub(super) grid: [f32; 2],
     /// w の逆数。
-    inverse: f32,
+    pub(super) inverse: f32,
     /// 深さ。
-    depth: f32,
+    pub(super) depth: f32,
     /// w の逆数を掛けた値。
-    values: Vec<f32>,
+    pub(super) values: Vec<f32>,
 }
 
 impl Spot {
@@ -131,7 +134,7 @@ impl Spot {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の位置と値 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    fn of(point: &Point, view: &Viewport) -> Self {
+    pub(super) fn of(point: &Point, view: &Viewport) -> Self {
         let [x, y, z, w] = point.position;
         let ([left, top], [width, height], [near, far]) = (view.corner, view.size, view.depths);
         let (across, down) = (width * 0.5, height * 0.5);
@@ -149,7 +152,7 @@ impl Spot {
     ///
     /// # 契約
     /// - 後: 半画素ずらした整数の位置 @test(cut_faces_cover_the_same_pixels)
-    fn at(&self) -> [i64; 2] {
+    pub(super) fn at(&self) -> [i64; 2] {
         self.grid.map(|at| i64::from(trunc_i32(at)).saturating_sub(GRID / 2))
     }
 }
@@ -158,7 +161,7 @@ impl Spot {
 #[derive(Clone, Debug)]
 pub(super) struct Face {
     /// 覆う画素。
-    pub(super) outline: Outline,
+    pub(super) outline: Cover,
     /// w の逆数の平面。どの画素でも 1 なら `None`。
     pub(super) inverse: Option<Plane>,
     /// 深さの平面。
@@ -192,7 +195,7 @@ impl Face {
             depth.lift(amount);
         }
         Some(Face {
-            outline: Outline(spots.map(Spot::at)),
+            outline: Cover::Area(Outline(spots.map(Spot::at))),
             inverse: (!flat).then(|| plane(spots.map(|spot| spot.inverse))),
             depth,
             values: (0..a.values.len()).map(|at| plane(spots.map(|spot| math::real(spot.values.get(at).copied().absent(Absent::PastEnd, 0.0).to_bits())))).collect(),
@@ -209,11 +212,28 @@ fn leads([x, y]: [f32; 2], [left, bottom]: [f32; 2]) -> bool {
     x < left || (x == left && y > bottom)
 }
 
-/// 頂点 `corners` の三角形を、範囲 `view` で切って塗る三角形に分けたもの。`raster` は塗らない向き・手前と奥でも切るか・深さの偏り。
+/// 三角形の面の扱い。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Facing<'a> {
+    /// 塗らない向き。
+    pub(super) cull: Cull,
+    /// 手前と奥の外を切るか。
+    pub(super) clips: bool,
+    /// 深さの偏り。
+    pub(super) bias: &'a Bias,
+    /// 塗り方。
+    pub(super) fill: FillMode,
+}
+
+/// 頂点 `corners` の三角形を、範囲 `view` で切って塗る三角形に分けたもの。`facing` は面の扱いで、辺だけなら線に分ける。
 ///
 /// # 契約
 /// - 後: 冒頭の規則の三角形。全ての頂点が同じ端の外か、位置が数でなければ無い @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, (cull, clips, bias): (Cull, bool, &Bias)) -> Vec<Face> {
+pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, facing: Facing<'_>) -> Vec<Face> {
+    let Facing { cull, clips, bias, fill } = facing;
+    if fill == FillMode::Edges {
+        return wire::edges(corners, view, cull, clips);
+    }
     let first = if clips { 0 } else { 2 };
     let mut points: Vec<Point> = corners.iter().map(Point::of).collect();
     if points.iter().flat_map(|point| point.depths).any(f32::is_nan) {
@@ -242,7 +262,7 @@ pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, (cull, clips, bi
 
 #[cfg(test)]
 mod tests {
-    use super::{Bias, Corner, Cull, Viewport, faces};
+    use super::{Bias, Corner, Cull, Facing, FillMode, Viewport, faces};
 
     /// 切った三角形は、切らない大きな範囲の三角形の、範囲の中の画素をちょうど一度ずつ覆う。
     #[test]
@@ -256,7 +276,7 @@ mod tests {
             let corners = |scale: f32| positions.map(|[x, y, z, w]| Corner { position: [x / scale, y / scale, z, w], values: &[] });
             let covered = |view: &Viewport, scale: f32, shift: i64| {
                 let mut count = [[0u8; 16]; 16];
-                for face in faces(&corners(scale), view, (Cull::None, true, &Bias::default())) {
+                for face in faces(&corners(scale), view, Facing { cull: Cull::None, clips: true, bias: &Bias::default(), fill: FillMode::Solid }) {
                     for (row, y) in count.iter_mut().zip(0..) {
                         let span = face.outline.span(y - shift, 48);
                         for (cell, x) in row.iter_mut().zip(0..) {

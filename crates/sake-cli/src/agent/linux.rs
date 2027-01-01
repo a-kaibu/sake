@@ -10,7 +10,7 @@ use std::path::Path;
 use kome::Instant;
 use crate::mount::Mount;
 use sake::host::{Clock, Console, Control, WallClock};
-use sake::run::Reference;
+use sake::run::Cached;
 use sake_files::store::InMemory;
 use sake_files::store::Store;
 use sake_geom::Point;
@@ -41,7 +41,7 @@ mod port;
 /// ゲストの利用者。
 const IDENTITY: Identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
 
-type Cpu = I386<'static, Reference>;
+type Cpu = I386<'static, Cached>;
 
 impl Ended {
     /// このプロセスの終了コード。
@@ -120,7 +120,7 @@ pub(crate) fn start<'a, H: Clock + Console + Control, S: Store>(
     let environment = [c"DISPLAY=:0", accessibility::ADDRESS, accessibility::SESSION, accessibility::GTK2_MODULES];
     let contents = Contents { path: name, arguments: &words, environment: &environment, identity: IDENTITY };
     // 実行器は実行の終わりまで使う。大きさの無い型なので、確保しない。
-    let mut machine = I386::new(Box::leak(Box::new(Reference)));
+    let mut machine = I386::new(Box::leak(Box::new(Cached::default())));
     let mut spaces = match spaces(host, machine.begin(), options.limits) {
         Ok(spaces) => spaces,
         Err(end) => return Ok(Err(Box::new(Ended::Guest(end)))),

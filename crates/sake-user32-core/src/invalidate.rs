@@ -15,7 +15,7 @@ mod tests;
 use sake_core::end::{Broken, Case};
 use sake_geom::{Point, Rect, Size};
 use sake_raster::gdi::region::{Area, Mode, combine_scanline};
-use sake_winapi::args::{Bool32, Hwnd};
+use sake_winapi::args::{Bool32, Flags, Hrgn, Hwnd};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
@@ -178,6 +178,35 @@ impl View<'_> {
         }
         Ok(Some(upright(Rect::from_bytes(self.guest.read::<16>(at)?))))
     }
+}
+
+/// 測った、隠れたウィンドウの全体への RedrawWindow の旗: RDW_INVALIDATE | RDW_ERASE (Windows 実機 guest/qlieconf.golden の redraw) と、
+/// それに RDW_ALLCHILDREN | RDW_FRAME を足したものと、さらに RDW_UPDATENOW を足したもの (guest/flatsb.golden の redraw)。
+const REDRAW_FLAGS: [u32; 3] = [0x0005, 0x0485, 0x0585];
+
+/// RedrawWindow が何もしないと測った形か: 隠れた (`visible` が偽) ウィンドウの全体 (`whole`) への [`REDRAW_FLAGS`]。
+///
+/// # 契約
+/// - 後: 測った形なら真 @test(sake::guests flatsb::the_default_host_matches_windows) @test(only_a_hidden_whole_window_redraws_nothing) @kani(user_redraw_hidden)
+const fn redraws_nothing(visible: bool, whole: bool, flags: u32) -> bool {
+    let [client, plain, now] = REDRAW_FLAGS;
+    !visible && whole && (flags == client || flags == plain || flags == now)
+}
+
+/// `RedrawWindow`。
+///
+/// # Errors
+///
+/// 呼んだスレッドのでないウィンドウ、[`redraws_nothing`] でない形。
+///
+/// # 契約
+/// - 後: 何も変えずに TRUE @test(only_a_hidden_whole_window_redraws_nothing) @test(sake::guests flatsb::the_default_host_matches_windows)
+pub fn redraw_window(view: View<'_>, (hwnd, rect, region, flags): (Hwnd, Va, Hrgn, Flags)) -> Result<Answer, Halt> {
+    view.own(hwnd)?;
+    if !redraws_nothing(view.windows.shown(hwnd), rect.get() == 0 && region.0 == 0, flags.0) {
+        return Err(refused(User32Case::RedrawForm));
+    }
+    Ok(Answer::new(TRUE))
 }
 
 /// `InvalidateRect`。

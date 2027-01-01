@@ -160,11 +160,10 @@ fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: 
                 steps.push(Step::Effect(Effect::Raise(hwnd)));
             }
             steps.push(Step::Effect(Effect::Hide(hwnd)));
-            // 下にあった見えるウィンドウの、隠れていた所を描き直す。持ち主は描き直さない (guest/showowned.golden)。
-            let holder = owner(hwnd);
+            // 下にあった見えるウィンドウの、隠れていた所を描き直す。持ち主を辿った先は描き直さない (guest/showchain.golden)。
             let mut below = false;
             for other in order {
-                if below && holder != Some(*other) && visible.contains(other) && overlapping(user, hwnd, *other) {
+                if below && !crate::group::above(user, hwnd, *other) && visible.contains(other) && overlapping(user, hwnd, *other) {
                     steps.push(Step::Effect(Effect::Uncover { hwnd: *other, rect }));
                 }
                 below = below || *other == hwnd;

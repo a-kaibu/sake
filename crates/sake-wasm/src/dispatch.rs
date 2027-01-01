@@ -28,7 +28,8 @@ use sake_cpu::exec::MemFault;
 use sake_cpu::segment::{Empty, Selectors};
 use sake_cpu::Cpu;
 
-use crate::abi::{Running, Span};
+use crate::abi::{Running, Span, Spans};
+use sake_num::{Absent, OrAbsent as _};
 pub use crate::cache::Limits;
 use crate::shelf::{Placed, Shelf};
 pub use crate::shelf::Loader;
@@ -69,6 +70,11 @@ impl Placed<u32> for Content {
 
     fn span(&self) -> Span {
         Span { start: self.block.start, bytes: self.block.bytes }
+    }
+
+    fn spans(&self) -> Spans {
+        // 挟む呼び出し先は [`crate::abi::CALLEES_MOST`] 個まで。
+        self.block.callees.iter().fold(Spans::one(self.span()), |spans, callee| spans.with(*callee).absent(Absent::PastEnd, spans))
     }
 
     fn wasm(&self) -> &[u8] {

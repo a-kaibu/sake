@@ -114,11 +114,38 @@ fn byte(model: &Model, addr: u64) -> Option<u8> {
     MAPS.iter().zip(&model.0).find_map(|(map, page)| map.offset(addr).map(|at| page[at]))
 }
 
+/// AMD の CPU が読む遠い復帰と IRET の枠が全て読めるか。
+///
+/// AMD の CPU は CS と SS を幅の語のまま読み (Intel は下の 16 ビット)、戻り先の CS の RPL が 3 でない復帰は、セレクタを
+/// 調べる前に引数の先の SS と RSP を読む。読み出しの順も Intel と違いうるので、どれかが読めない場合は比べない
+/// (読めない場合は Intel の CPU で比べる)。
+fn amd_frame_readable(op: FarOp, rsp: u64, model: &Model) -> bool {
+    let (width, words): (Width, [u64; 5]) = match op {
+        FarOp::Jump { .. } | FarOp::Call { .. } => return true,
+        FarOp::Return { width, release } => {
+            let size = u64::from(width.bytes());
+            let outer = 2 * size + u64::from(release);
+            (width, [0, size, outer, outer + size, 0])
+        }
+        FarOp::InterruptReturn { width } => {
+            let size = u64::from(width.bytes());
+            (width, [0, size, 2 * size, 3 * size, 4 * size])
+        }
+    };
+    words.iter().all(|word| (0..u64::from(width.bytes())).all(|at| byte(model, rsp.wrapping_add(*word).wrapping_add(at)).is_some()))
+}
+
 /// Linux の実行の統括と同じように終えた、参照実行器の止まった理由。32 ビットのコードへ移る命令は比べない。
 ///
 /// RSP がオペランドの幅に揃っていず、積んである RFLAGS の AC が立っている IRET も比べない。CPU はフラグを載せた後の
 /// RSP と SS の読み出しで #AC を起こすが、仮想機械はこの #AC を利用者へ届けられず、命令を繰り返し続ける。
-pub(super) fn finish(inst: Option<Inst>, ours: &mut Cpu, model: &mut Model, request: FarRequest) -> Option<Stop> {
+pub(super) fn finish(inst: Option<Inst>, peer: Peer, ours: &mut Cpu, model: &mut Model, request: FarRequest) -> Option<Stop> {
+    if let Some(Inst { op: Op::Far(op), .. }) = inst
+        && peer == Peer::Cpu(Vendor::Amd)
+        && !amd_frame_readable(op, ours.reg(Reg::Rsp), model)
+    {
+        return None;
+    }
     if let Some(Inst { op: Op::Far(FarOp::InterruptReturn { width }), .. }) = inst
         && ours.reg(Reg::Rsp) & u64::from(width.bytes() - 1) != 0
         && byte(model, ours.reg(Reg::Rsp).wrapping_add(2 * u64::from(width.bytes()) + 2)).is_some_and(|flags| flags & 4 != 0)

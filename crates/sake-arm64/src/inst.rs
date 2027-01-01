@@ -5,6 +5,7 @@
 
 mod arrange;
 mod branch;
+mod crypto;
 mod data;
 mod float;
 mod memory;
@@ -15,6 +16,7 @@ mod vector_memory;
 
 pub use self::arrange::Arrange;
 pub use self::branch::{Branch, JumpKind};
+pub use self::crypto::{AesOp, Crypto, Sha, ShaPair};
 pub use self::data::{CompareWith, Data, Otherwise, Unary};
 pub use self::float::{Float, FloatOp, FloatUnary};
 pub use self::memory::{Address, AtomicOp, Memory, Order, Pair, Widen, Writeback};
@@ -38,6 +40,8 @@ pub enum Inst {
     Arrange(Arrange),
     /// 浮動小数点の命令。
     Float(Float),
+    /// 暗号の命令。
+    Crypto(Crypto),
     /// SIMD のレジスタとメモリの間の命令。
     VectorMemory(VectorMemory),
     /// システムの命令。

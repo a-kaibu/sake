@@ -11,7 +11,7 @@ use super::Latch;
 use crate::common::INVALIDCALL;
 use crate::common::table::Table;
 use crate::d3d8::cases::D3d8Case;
-use crate::d3d8::image::{Manner, POOL_MANAGED, POOL_SYSTEMMEM, Shape, Span};
+use crate::d3d8::image::{Manner, POOL_MANAGED, POOL_SYSTEMMEM, Shape, Span, Held};
 use crate::d3d8::query::{Pictured, Textured};
 use crate::d3d8::texture::{Mips, Subresource};
 use crate::d3d8::update::Layout;
@@ -68,17 +68,20 @@ pub(in crate::d3d8) fn spot<K: Latching>(objects: &Table<K>, this: ComObject) ->
 ///
 /// # 契約
 /// - 拒む: 面でもテクスチャでもないか、無い段なら止まる
-/// - 後: 立体はボックスの作法、他のテクスチャは緩い作法、自分の中身を持つ面は厳しい作法 @test(super::tests::a_surface_wants_a_lock_before_unlocking)
-pub(in crate::d3d8) fn latch<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<(Latch<'_>, Manner), Halt> {
+/// - 後: 立体はボックスの作法、他のテクスチャは緩い作法、自分の中身を持つ面は厳しい作法。`Held` は平らか否かと初めの段か @test(super::tests::a_surface_wants_a_lock_before_unlocking)
+pub(in crate::d3d8) fn latch<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<(Latch<'_>, Manner, Held), Halt> {
     match spot {
         Spot::Own(this) => {
             let found = objects.get_mut(&this).and_then(|object| object.kind.latch(None)).ok_or_else(not_object)?;
-            Ok((found, Manner::Strict))
+            Ok((found, Manner::Strict, Held::Own))
         }
         Spot::Level { texture, index } => {
-            let manner = if mips(objects, texture)?.layout == Layout::Volume { Manner::Boxed } else { Manner::Loose };
+            let layout = mips(objects, texture)?.layout;
+            let manner = if layout == Layout::Volume { Manner::Boxed } else { Manner::Loose };
+            let first = index == 0;
+            let held = if layout == Layout::Flat { Held::Flat { first } } else { Held::Solid { first } };
             let found = objects.get_mut(&texture).and_then(|object| object.kind.latch(Some(index))).ok_or_else(no_level)?;
-            Ok((found, manner))
+            Ok((found, manner, held))
         }
     }
 }
