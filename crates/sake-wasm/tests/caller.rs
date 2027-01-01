@@ -96,6 +96,7 @@ struct World {
     warm: wasmi::TypedFunc<i32, i32>,
     run: Func,
     probe: Func,
+    chain: wasmi::TypedFunc<(i64, i32), i32>,
 }
 
 /// 状態の記憶の初めのバイト (ブロックが入る前に写されなければ残る)。
@@ -146,7 +147,20 @@ fn world() -> Outcome<World> {
     let run = block.get_func(&store, "run").ok_or("ブロックに run が無い")?;
     let probed = instantiate(&mut store, &probe(), &[("state", state.into())])?;
     let probe = probed.get_func(&store, "run").ok_or("探りのブロックに run が無い")?;
-    Ok(World { store, state, guest, blocks, call, warm, run, probe })
+    let chain = caller.get_typed_func::<(i64, i32), i32>(&store, chain::EXPORT).map_err(|error| format!("{error:?}"))?;
+    Ok(World { store, state, guest, blocks, call, warm, run, probe, chain })
+}
+
+/// ブロックを置いていない欄に印だけが合っても (外した後に残った印)、つなぎは Next で返る。
+#[test]
+fn an_unlinked_slot_with_a_stale_tag_answers_next() -> Outcome<()> {
+    let mut world = world()?;
+    // 状態の記憶は全て STALE なので、番地 STALE の語の欄の印はその番地と同じ。
+    let code = world.chain.call(&mut world.store, (1, i32::from_le_bytes([STALE; 4]))).map_err(|error| format!("{error:?}"))?;
+    if code != sake_wasm::abi::Code::Next.number() {
+        return Err(format!("返る理由の番号 {code}"));
+    }
+    Ok(())
 }
 
 /// 欄のブロックを呼ぶと、状態の記憶をホストの記憶から写してから呼び、返った後に全て写し戻す。

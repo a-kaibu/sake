@@ -132,8 +132,8 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Absent(number), locked: false });
         }
         // (ファイルの終わりより後のページも、対応の並びではそのファイルの所)
-        if let Some(Source { file, shown }) = mapped {
-            self.layout.backings.set(&(start..end), Backing { file, offset: request.offset, shown });
+        if let Some(Source { file }) = mapped {
+            self.layout.backings.set(&(start..end), Backing { file, offset: request.offset });
         }
         Ok(start)
     }
@@ -144,7 +144,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 内容の無いファイルのページで、権限がある番地なら真 @test(file_mappings_match_linux)
     #[must_use]
     pub(crate) fn past_file(&self, at: u64, access: Access) -> bool {
-        self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Absent(_)) && area.prot.allows(access))
+        self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Absent(_)) && area.prot.allows(access)) || self.past_view(at, access)
     }
 
     /// `start` から `end` までと、その上のスタックの下の隙間が空いているか。

@@ -120,6 +120,22 @@ impl Resources {
         in_directory_order(names)
     }
 
+    /// 内容と葉の位置を `to` で写した表。
+    ///
+    /// # 契約
+    /// - 拒む: `to` が写せない位置があれば `None`
+    /// - 後: 他は同じで、`rva` と `entry` が写した位置の表 @test(sake::guests datafile::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn moved(mut self, to: impl Fn(u32) -> Option<u32>) -> Option<Resources> {
+        for languages in self.entries.values_mut() {
+            for data in languages {
+                data.rva = to(data.rva)?;
+                data.entry = to(data.entry)?;
+            }
+        }
+        Some(self)
+    }
+
     /// 全ての資源 (種類、名前、言語ごとの在りか)。
     ///
     /// # 契約

@@ -5,7 +5,7 @@
 //! (モジュール + 葉の OffsetToData)。LockResource はそれをそのまま返す。
 
 use sake_winapi::encoding::Encoding;
-use sake_num::Clamped as _;
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_pe::{Data, Key, Resources};
 use sake_winapi::args::{Hglobal, Hinstance, Hrsrc, Number};
 use sake_winapi::error::WinError;
@@ -32,7 +32,7 @@ pub trait Images {
     /// 既定の ANSI コードページ。
     fn code_page(&self) -> CodePage;
 
-    /// 基底が `module` のイメージの資源 (無いイメージは `None`、資源のディレクトリが無ければ中が `None`)。
+    /// ハンドル `module` のイメージの資源 (無いイメージは `None`、資源のディレクトリが無ければ中が `None`)。
     fn resources_of(&self, module: u32) -> Option<Option<&Resources>>;
 }
 
@@ -60,6 +60,11 @@ impl Found {
     pub const fn content(self) -> u32 {
         Offset { base: self.module, offset: self.data.rva }.address()
     }
+}
+
+/// ハンドル `module` のイメージを置いた基底 (データファイルのハンドルは印を除く)。
+fn origin(module: u32) -> u32 {
+    crate::datafile::base(module).absent(Absent::Omitted, module)
 }
 
 /// NULL を実行ファイルの基底にする。
@@ -120,7 +125,7 @@ pub fn lookup(images: &dyn Images, module: u32, (kind, name): (&Key, &Key), want
     let languages: Vec<u16> = found.iter().map(|data| data.language).collect();
     match pick(&languages, wanted, screen) {
         Picked::At(at) => {
-            let data = found.get(at).map(|data| Found { module, data: *data });
+            let data = found.get(at).map(|data| Found { module: origin(module), data: *data });
             Ok(data.ok_or(WinError::RESOURCE_LANG_NOT_FOUND))
         }
         Picked::Missing => Ok(Err(WinError::RESOURCE_LANG_NOT_FOUND)),
@@ -135,8 +140,9 @@ pub fn lookup(images: &dyn Images, module: u32, (kind, name): (&Key, &Key), want
 /// - 後: その資源の在りか @test(sake::guests findres::the_default_host_matches_windows)
 fn located(images: &dyn Images, module: u32, info: u32) -> Option<Data> {
     let module = based(images, module);
-    let entry = (info >= module).then(|| Offset { base: info, offset: module }.back())?;
     let resources = images.resources_of(module).flatten()?;
+    let start = origin(module);
+    let entry = (info >= start).then(|| Offset { base: info, offset: start }.back())?;
     resources.all().flat_map(|(_, languages)| languages).find(|data| data.entry == entry).copied()
 }
 
@@ -200,7 +206,7 @@ pub fn load_resource(state: &mut dyn Modules, (module, info): (Hinstance, Hrsrc)
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
     let data = located(state, module.0, info.0).ok_or(refused(Kernel32Case::NotResourceLeaf))?;
-    Ok(Answer::new(Found { module: based(state, module.0), data }.content()))
+    Ok(Answer::new(Found { module: origin(based(state, module.0)), data }.content()))
 }
 
 /// # 契約

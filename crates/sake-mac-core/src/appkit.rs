@@ -12,6 +12,7 @@ pub mod nib;
 pub mod notifications;
 pub mod range;
 pub mod scene;
+pub mod screen;
 pub mod timers;
 pub mod views;
 

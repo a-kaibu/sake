@@ -42,6 +42,7 @@ use crate::thread::{ProcessState, Thread};
 use crate::usage::TICK_NANOS;
 
 mod turns;
+mod synced;
 mod dispatch;
 mod control;
 mod told;
@@ -64,7 +65,7 @@ mod dying;
 mod options;
 mod report;
 pub use self::options::{Options, Progress, Outcome};
-use self::options::Memories;
+pub(crate) use self::options::Memories;
 use crate::run::table::{Lease, Pending, Placed, Strand, Table};
 
 /// シグナルを送れない理由の、扱わない使い方。
@@ -90,6 +91,8 @@ pub struct Processes<M: Machine> {
     futexes: Futexes,
     /// System V IPC の列と組。
     ipc: Ipc,
+    /// ファイルを映す `MAP_SHARED` の内容。
+    pages: crate::pagecache::PageCache,
     notify: calls::Notifiers,
     rings: calls::Rings,
     /// 次に進めるスレッドを選ぶ順。
@@ -200,13 +203,13 @@ impl<M: Machine> Processes<M> {
             return Err(End::ArgumentsTooLong);
         }
         let mut layouts = BTreeMap::new();
-        let placed = place(&mut Memories { spaces, layouts: &mut layouts }, input, &machine, loaded, contents, (options, 0, &Resources::default()))?;
+        let placed = place(&mut Memories { spaces, layouts: &mut layouts, orphans: Vec::new() }, input, &machine, loaded, contents, (options, 0, &Resources::default()))?;
         let (first, own) = (contents.identity.process, Thread::new(contents.path, contents.identity));
         let mut process = ProcessState::new(contents.identity);
         process.started = host.now().nanos();
         let load = Load::new(process.started);
         let tasks = Table::of(first, process, Strand { placed, own, signals: Signals::default(), lease: Lease::Own });
-        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Ipc::default(), notify: calls::Notifiers::default(), rings: calls::Rings::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), mourned: Vec::new(), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Ipc::default(), pages: crate::pagecache::PageCache::default(), notify: calls::Notifiers::default(), rings: calls::Rings::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), mourned: Vec::new(), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
 
     /// 次の番地の使い方の通し番号。
