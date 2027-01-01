@@ -5,15 +5,13 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{File, Register, starred};
-use super::{COMMENT, DCL, DEF, DEFI, Fault, Stage, Step};
+use super::blocks::Blocks;
+use super::{Dialect, COMMENT, DCL, DEF, DEFI, Fault, Stage, Step};
 
 mod arithmetic;
-mod blocks;
 mod flow;
-mod labels;
 mod predicate;
 mod compute;
-mod dynamic;
 mod pixel;
 mod vertex;
 mod declare;
@@ -94,7 +92,7 @@ pub struct Shader3 {
     /// 装置の持つ定数の外を、相対の番地でなく読んだか。
     wide: bool,
     /// 繰り返しと分岐と呼び出し。
-    blocks: blocks::Blocks,
+    blocks: Blocks,
     /// 宣言した vPos の成分。
     vpos: u32,
     /// vFace を宣言したか。
@@ -107,7 +105,10 @@ impl Shader3 {
     /// # 契約
     /// - 後: 何も書いても宣言してもいない @test(sake::guests d3d9sm3::the_default_host_matches_windows)
     pub const fn new(stage: Stage) -> Shader3 {
-        Shader3 { stage, inputs: Declared::new(), outputs: Declared::new(), sizes: 0, samplers: 0, constants: Vec::new(), integers: 0, booleans: 0, body: false, doubtful: false, moves: 0, others: 0, wide: false, blocks: blocks::Blocks::new(stage), vpos: 0, vface: false }
+        Shader3 { stage, inputs: Declared::new(), outputs: Declared::new(), sizes: 0, samplers: 0, constants: Vec::new(), integers: 0, booleans: 0, body: false, doubtful: false, moves: 0, others: 0, wide: false, blocks: Blocks::new(match stage {
+            Stage::Vertex => Dialect::Vertex3,
+            Stage::Pixel => Dialect::Pixel3,
+        }), vpos: 0, vface: false }
     }
 
     /// 段。

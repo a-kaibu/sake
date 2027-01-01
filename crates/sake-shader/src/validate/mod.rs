@@ -8,6 +8,9 @@ mod pixel11;
 mod registers;
 mod vertex;
 mod sm3;
+mod blocks;
+mod extended;
+mod defines;
 
 #[cfg(kani)]
 mod proofs;
@@ -23,7 +26,7 @@ use macros::{address_component, LRP, POW, CRS, NRM, MacroIds, macro_faults, dist
 mod program;
 pub use program::Program;
 mod stage;
-pub use stage::Stage;
+pub use stage::{Dialect, Stage};
 
 /// 規則を持つシェーダーの版。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +35,10 @@ pub enum Model {
     Vertex11,
     /// vs_2_0。
     Vertex20,
+    /// vs_2_x。
+    Vertex2x,
+    /// ps_2_x。
+    Pixel2x,
     /// vs_3_0。
     Vertex30,
     /// ps_3_0。
@@ -66,6 +73,8 @@ pub const fn version(word: u32) -> Option<Version> {
     match word {
         0xFFFE_0101 => Some(Version::Known(Model::Vertex11)),
         0xFFFE_0200 => Some(Version::Known(Model::Vertex20)),
+        0xFFFE_0201 => Some(Version::Known(Model::Vertex2x)),
+        0xFFFF_0201 => Some(Version::Known(Model::Pixel2x)),
         0xFFFE_0300 => Some(Version::Known(Model::Vertex30)),
         0xFFFF_0300 => Some(Version::Known(Model::Pixel30)),
         0xFFFF_0101 => Some(Version::Known(Model::Pixel11)),
@@ -87,9 +96,9 @@ pub const fn operands(model: Model, head: u32) -> Option<u32> {
     }
     match model {
         Model::Vertex20 | Model::Pixel20 if head & 0xF0FF_0000 == 0 => Some(head >> 24),
-        Model::Vertex30 if head & reserved(Stage::Vertex, head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
-        Model::Pixel30 if head & reserved(Stage::Pixel, head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
-        Model::Vertex20 | Model::Vertex30 | Model::Pixel20 | Model::Pixel30 => None,
+        Model::Vertex2x | Model::Vertex30 if head & reserved(Stage::Vertex, head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
+        Model::Pixel2x | Model::Pixel30 if head & reserved(Stage::Pixel, head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
+        Model::Vertex20 | Model::Vertex2x | Model::Vertex30 | Model::Pixel20 | Model::Pixel2x | Model::Pixel30 => None,
         Model::Vertex11 => match head {
             DEF | DEFI => Some(5),
             DCL | 0x01 | 0x06 | 0x07 | 0x0E | 0x0F => Some(2),
@@ -107,7 +116,7 @@ pub const fn operands(model: Model, head: u32) -> Option<u32> {
     }
 }
 
-/// 3.0 の命令 `opcode` の語で 0 のビット。比較の命令は比較の種類を持ち、算術の命令は述語の印を持てる。
+/// 2.x と 3.0 の命令 `opcode` の語で 0 のビット。比較の命令は比較の種類を持ち、算術の命令は述語の印を持てる。
 const fn reserved(stage: Stage, opcode: u32) -> u32 {
     match opcode {
         // ピクセルの texld は投影と偏りを持てる。
@@ -117,6 +126,8 @@ const fn reserved(stage: Stage, opcode: u32) -> u32 {
         _ => 0xE0FF_0000,
     }
 }
+/// 述語の誤りの文の成分の名前。
+const NAMES_PREDICATE: [&str; 4] = ["x/0", "y/1", "z/2", "w/3"];
 /// コメントの命令。
 const COMMENT: u32 = 0xFFFE;
 /// 宣言の命令 dcl。

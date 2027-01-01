@@ -11,22 +11,33 @@ impl Pixel20 {
     /// - 失敗: 変えうる self — 途中まで覚える (呼び出し元は止まる)
     #[flux_rs::spec(fn(&mut Self, u32, &[u32]) -> Option<Step>)]
     pub(super) fn compute(&mut self, opcode: u32, operands: &[u32]) -> Option<Step> {
-        let shape = shape(opcode)?;
+        let shape = shape(self.profile, opcode)?;
         let (target, sources) = parts(operands, shape.sources, false)?;
         self.arithmetic = self.arithmetic.saturating_add(shape.slots);
         let [same, mask] = macro_faults(MACROS, opcode, target, &sources);
-        let mut rules = vec![same, mask, ports(&sources), scalars(opcode, &sources)?];
+        let mut ported = ports(&sources);
+        let mut rules = vec![same, mask, scalars(opcode, &sources)?];
         let mut reads = Vec::new();
         for (at, source) in sources.iter().enumerate() {
             if source.relative {
                 return None;
             }
             reads.extend(self.reads(source, shape.reads, target.mask, position(sources.len(), at))?);
-            rules.push(swizzle(source, position(sources.len(), at))?);
+            // ps_2_x はどの入れ替えも読める (source_swizzle)。
+            if self.profile == Profile::Two {
+                rules.push(swizzle(source, position(sources.len(), at))?);
+            }
         }
+        // ps_2_x は、読めない成分の誤りに二つの入力の誤りを続ける (two_inputs)。
+        if self.profile == Profile::Extended && !reads.is_empty() && ported.iter().all(|fault| fault.id == 0xD4) {
+            reads.append(&mut ported);
+        }
+        rules.push(ported);
         rules.push(reads);
         let depth = sources.iter().map(|source| self.depth(source)).max().absent(Absent::Empty, 0);
-        rules.push(if target.register.file == File::Pixel { self.write_color(opcode, target, &sources)? } else { self.write(target, depth)? });
+        rules.push(if self.profile == Profile::Extended && target.register.file == File::Depth {
+            write_depth(opcode, target, &sources)?
+        } else if target.register.file == File::Pixel { self.write_color(opcode, target, &sources)? } else { self.write(target, depth)? });
         Some(Step::gather(rules))
     }
 
@@ -90,7 +101,7 @@ impl Pixel20 {
 ///
 /// # 契約
 /// - 後: 二つ以上の違う入力か、二つ以上の違う定数か、三つ以上の定数の元があればその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-fn ports(sources: &[Source]) -> Vec<Fault> {
+pub(super) fn ports(sources: &[Source]) -> Vec<Fault> {
     let inputs = distinct(sources, |file| matches!(file, File::Address | File::Input));
     let constants = distinct(sources, |file| file == File::Constant);
     let reads = sources.iter().filter(|source| source.register.file == File::Constant).count();
@@ -140,4 +151,18 @@ fn swizzle(source: &Source, position: Option<&'static str>) -> Option<Vec<Fault>
         return Some(Vec::new());
     }
     Some(vec![Fault::new(0xCA, format!("{} Invalid source selector: {}. The only available source swizzles in this shader version are: .rgba/xyzw (same as not specifying swizzle), .r/x, .g/y, .b/z, .a/w, .gbra/yzxw, .brga/zxyw and .abgr/wzyx. ", position?, source.swizzle_text()))])
+}
+
+/// `count` 個の元のうち `at` 番目を指す、誤りの文の初め。
+///
+/// # 契約
+/// - 拒む: 測っていない位置なら `None`
+/// - 後: 元が一つなら "(Source param)"、二つ以上なら一つ目と二つ目の書き方 @test(sake::guests d3d9rule::the_default_host_matches_windows)
+pub(super) const fn position(count: usize, at: usize) -> Option<&'static str> {
+    match (count, at) {
+        (1, 0) => Some("(Source param)"),
+        (_, 0) => Some("(First source param)"),
+        (_, 1) => Some("(Second source param)"),
+        _ => None,
+    }
 }
