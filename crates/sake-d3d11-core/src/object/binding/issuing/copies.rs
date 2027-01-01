@@ -101,15 +101,25 @@ fn replicate(binding: &Binding<'_>, (this, to, from): (ComObject, ComObject, Com
 /// ResolveSubresource の引数。文脈・写し先・番・写し元・番・形。
 type Resolved = (ComObject, ComObject, Index, ComObject, Index, DxgiFormat);
 
-/// 標本の多い面をまとめる命令を出す。
+/// 標本の多い面をまとめる命令を出す。1D と 3D の資源は標本が一つで、写し元の番の全体を写し先の番の始めへ写す (guest/d3d11ignored.golden)。
 fn resolve(binding: &Binding<'_>, (this, to, to_sub, from, from_sub, format): Resolved) -> Told {
     let Some(context) = live(binding.objects, this.0)? else { return told() };
     let ((to, target), (from, source)) = (resource(binding.objects, to.0)?, resource(binding.objects, from.0)?);
-    if target.shape != Shape::Plane || source.shape != Shape::Plane {
-        return Err(refused(D3d11CoreCase::ResolveShape));
-    }
-    let fits = target.part(to_sub.0).zip(source.part(from_sub.0)).is_some() && to != from && resolves(target, source, format.0);
-    if fits { tell(context, vec![Command::Resolve { to, to_sub: to_sub.0, from, from_sub: from_sub.0, format: format.0 }]) } else { told() }
+    let parts = target.part(to_sub.0).zip(source.part(from_sub.0)).filter(|_| to != from && target.shape == source.shape && resolves(target, source, format.0));
+    let Some((into, part)) = parts else { return told() };
+    let command = match target.shape {
+        Shape::Buffer => return told(),
+        Shape::Plane => Command::Resolve { to, to_sub: to_sub.0, from, from_sub: from_sub.0, format: format.0 },
+        Shape::Line | Shape::Volume => {
+            let whole = ([0; 3], part.level.size);
+            // 写し元が写し先の番より大きいと、実機は装置を失う。
+            if !inside(whole, into.level.size, target.unit.block) {
+                return Err(refused(D3d11CoreCase::OutsideResource));
+            }
+            Command::Copy { to, to_sub: to_sub.0, place: whole.into(), from, from_sub: from_sub.0, region: whole.into() }
+        }
+    };
+    tell(context, vec![command])
 }
 
 /// 見え方の見る段の下を作る命令を出す。
@@ -121,8 +131,9 @@ fn shrink(binding: &Binding<'_>, (this, view): (ComObject, ComObject)) -> Told {
     let (_, found) = view_as(binding.objects, view.0, Role::Shader)?;
     let (id, format, volume) = (found.resource, found.format, found.dimension == Dimension::Volume);
     let made = held(binding.objects, id)?;
+    // 旗の無い資源は何も作らない (guest/d3d11ignored.golden)。
     if made.misc & MISC_MIPS == 0 {
-        return Err(refused(D3d11CoreCase::MipFlag));
+        return told();
     }
     if support(format) & AUTOGEN == 0 || fields(format).is_none() {
         return Err(refused(D3d11CoreCase::MipFormat));
@@ -169,13 +180,13 @@ issuing! {
     /// ID3D11DeviceContext::ResolveSubresource。
     ///
     /// # 契約
-    /// - 拒む: 文脈と資源でない、2D でない資源
-    /// - 後: まとめられる組なら命令を出す。まとめられない形・使い方・標本の多い写し先・同じ資源と、無い番は何も変えない @test(sake_d3d11_core::object::binding::tests::issuing::a_resource_is_not_resolved_into_a_buffer) @test(sake::guests d3d11resolve::the_default_host_matches_windows)
+    /// - 拒む: 文脈と資源でない、写し元が写し先の番より大きい 1D か 3D の組
+    /// - 後: まとめられる組なら命令を出す (1D と 3D は写し)。まとめられない形・使い方・次元の違う組・バッファ・標本の多い写し先・同じ資源と、無い番は何も変えない @test(sake_d3d11_core::object::binding::tests::issuing::a_resource_is_not_resolved_into_a_buffer) @test(sake::guests d3d11resolve::the_default_host_matches_windows) @test(sake::guests d3d11ignored::the_default_host_matches_windows)
     ResolveSubresource(Resolved) = |binding: Binding<'_>, args| resolve(&binding, args);
     /// ID3D11DeviceContext::GenerateMips。
     ///
     /// # 契約
-    /// - 拒む: 文脈とシェーダの見え方でない、縮小した段を作る旗の無い資源、作れない形、次の枚に届く見え方
-    /// - 後: 見える段を順に作る命令を出す。NULL の見え方は何もしない @test(sake_d3d11_core::object::binding::tests::issuing::a_null_view_makes_no_levels) @test(sake::guests d3d11mips::the_default_host_matches_windows)
+    /// - 拒む: 文脈とシェーダの見え方でない、作れない形、次の枚に届く見え方
+    /// - 後: 見える段を順に作る命令を出す。NULL の見え方と旗の無い資源は何もしない @test(sake_d3d11_core::object::binding::tests::issuing::a_null_view_makes_no_levels) @test(sake::guests d3d11ignored::the_default_host_matches_windows) @test(sake::guests d3d11mips::the_default_host_matches_windows)
     GenerateMips((ComObject, ComObject)) = |binding: Binding<'_>, args| shrink(&binding, args);
 }

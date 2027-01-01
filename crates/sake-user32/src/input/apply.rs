@@ -29,6 +29,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
             show::put_out(user, surfaces, hwnd, Reach::Hidden);
         }
         Effect::Uncover { hwnd, rect } => exposure::uncovered(user, hwnd, rect)?,
+        Effect::Rebarred { hwnd, old } => exposure::rebarred(user, hwnd, old)?,
         Effect::ReleaseUnder(hwnd) => release_under(user, hwnd)?,
         Effect::Framed(hwnd) => {
             if let Some(paint) = user.paints.get_mut(hwnd) {

@@ -45,7 +45,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn outside(&self, fd: i32) -> Result<Option<u32>, Stop> {
         Ok(match self.files.stat_open(fd)? {
             Shown::Outside(outside) => Some(outside),
-            Shown::Node(_) | Shown::Pipe { .. } | Shown::Socket { .. } | Shown::Anonymous => None,
+            Shown::Node(_) | Shown::Pipe { .. } | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => None,
         })
     }
 
@@ -65,7 +65,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let ready = match self.files.stat_open(fd)? {
             Shown::Node(stat) => stat.size,
             Shown::Pipe { waiting, .. } => sake_mem::guest::len64(waiting),
-            Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous => 0,
+            Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => 0,
         };
         let mut out = Vec::new();
         room(&mut out, length(count.min(ready.max(1)))?)?;
@@ -181,7 +181,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             _ => match self.files.stat_open(fd)? {
                 Shown::Node(_) if command > COMMANDS => Err(Stop::Errno(NOT_TERMINAL)),
                 Shown::Pipe { .. } if command > COMMANDS => Err(Refusal::BadDescriptor.into()),
-                Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous => Err(Stop::Unmeasured(Case::Command)),
+                Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => Err(Stop::Unmeasured(Case::Command)),
             },
         }
     }

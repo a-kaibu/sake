@@ -23,18 +23,16 @@ pub(crate) const HOOKS: Hooks = Hooks {
 /// ファイル全体の読み込みが終わった。
 fn read(ctx: &mut Ctx<'_, '_, Kernel32>, reader: Whole, finished: Finished<'_>) -> Result<Answered, End> {
     match reader {
-        Whole::Profile => crate::inifile::settled(ctx, finished),
         Whole::Section => crate::mapping::backed::settled(ctx, finished),
         Whole::Update => crate::resupdate::settled(ctx, finished),
-        Whole::Library | Whole::Image | Whole::Step | Whole::Opened(_) | Whole::Leaf(_) => Err(state("kernel32 の関数の読み込みでない")),
+        Whole::Library | Whole::Image | Whole::Step | Whole::Stored | Whole::Opened(_) | Whole::Leaf(_) => Err(state("kernel32 の関数の読み込みでない")),
     }
 }
 
 /// ファイル全体の読み込みの待ちが解けた。
 fn reread(ctx: &mut Ctx<'_, '_, Kernel32>, reader: Whole, io: IoId) -> Result<Option<Reply>, End> {
     match reader {
-        Whole::Profile => crate::inifile::write::resumed(ctx, io),
         Whole::Update => crate::resupdate::resumed(ctx, io),
-        Whole::Section | Whole::Library | Whole::Image | Whole::Step | Whole::Opened(_) | Whole::Leaf(_) => Ok(None),
+        Whole::Section | Whole::Library | Whole::Image | Whole::Step | Whole::Stored | Whole::Opened(_) | Whole::Leaf(_) => Ok(None),
     }
 }

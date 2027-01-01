@@ -1,5 +1,8 @@
 //! 呼び出しの列を、属性を語で持つ小さなモデルに同じ順に当てて比べる。
 
+use std::num::NonZeroU32;
+
+use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_geom::Point;
 use sake_ordered::BTreeMap;
@@ -16,7 +19,7 @@ use crate::placement::Placement;
 use super::*;
 
 /// DC 1 だけがある表。
-pub(in crate::dc) struct One(pub(in crate::dc) Attributes);
+pub(crate) struct One(pub(crate) Attributes);
 
 impl Dcs for One {
     fn attributes(&self, dc: Hdc) -> Option<&Attributes> {
@@ -139,4 +142,9 @@ proptest! {
         prop_assert_eq!(table.0.replace(Value::Layout, 0), layout);
         prop_assert_eq!(get_layout(&mut table, (Hdc(1),)), Ok(Answer::new(0)));
     }
+}
+
+/// `dcs` と `memory` を借りた状態。
+pub(crate) fn lent<'a>(dcs: &'a mut One, memory: &'a mut BTreeMap<u32, u8>) -> Origin<'a> {
+    Origin { dcs, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
 }
