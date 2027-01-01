@@ -106,6 +106,14 @@ void entry(void) {
         for (at = 0; at < MANY(PICKED); at++) {
             more(PICKED[at], PLANES[0], &into, &deep);
         }
+        /* 深さを結び付けないで描いたときの、PS が読んだ位置。 */
+        use(place);
+        CTX(RECTS_CALL, CONTEXT2_RS_SET_VIEWPORTS)(context, 1, (const float[]){0, 0, 4, 4, 0, 1});
+        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &into.view, NULL);
+        put("alone\r\n");
+        for (at = 0; at < MANY(PICKED); at++) {
+            more(PICKED[at], PLANES[0], &into, &deep);
+        }
     }
     ExitProcess(42);
 }
