@@ -20,7 +20,11 @@ use sake::win::report::Report;
 use sake_cpu::exec::Access;
 use sake_winfiles::hfile as winfiles;
 
-use crate::file::resize;
+use sake::win::kernel32::seeking::truncating;
+use sake::win::step::concluded;
+use sake::win::step::truncating::truncated;
+use sake::win::step::Step;
+use sake_winfiles::truncating::{Answering, truncate};
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [
@@ -39,11 +43,16 @@ pub static APIS: [Api; 8] = [
 /// # 契約
 /// - 拒む: `resize` と `transfer` の拒むもの
 /// - 後: 長さ 0 はファイルの長さを今の位置にして 0、他は書いた数。失敗は HFILE_ERROR @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `resize` か `transfer` の失敗
+/// - 失敗: 変えうる ctx — 長さを変える要求か `transfer` の失敗
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Hfile, Va, DataLength)) -> Result<Reply, End>)]
 fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (file, buffer, bytes): (Hfile, Va, DataLength)) -> Result<Reply, End> {
     if bytes.0 == 0 {
-        return resize(ctx, api, file.0, Report::Returned);
+        let step = truncate(truncating(ctx), Handle(file.0), Answering::Returned);
+        return match step {
+            Ok(Step::Done(answer)) => concluded(ctx, api, Ok(answer)),
+            Ok(Step::Ask(asked, ())) => truncated(ctx, asked),
+            Err(halt) => concluded(ctx, api, Err(halt)),
+        };
     }
     transfer(ctx, api, Asked { handle: Handle(file.0), buffer, len: bytes.0 }, Access::Read, Report::Returned)
 }
