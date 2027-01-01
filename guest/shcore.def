@@ -1,3 +1,6 @@
 LIBRARY shcore.dll
 EXPORTS
 GetDpiForMonitor@16
+GetScaleFactorForMonitor@8
+SetProcessDpiAwareness@4
+GetProcessDpiAwareness@8

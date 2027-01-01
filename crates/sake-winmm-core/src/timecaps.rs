@@ -1,8 +1,24 @@
 //! `timeGetDevCaps`: 時計の分解能の範囲 1..1000000 を書く (guest/timecaps.golden)。
 
+use kome::Instant;
+use sake_kernel32_core::ticks::time_millis;
 use sake_winapi::args::DataLength;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, refuse_fault};
+
+
+/// x64 のプログラムの timeGetTime: 実行を始めてからのミリ秒で、最後のエラーを変えない。32 ビットのプログラムのものは kernelbase.dll の
+/// コードが持つ。
+///
+/// # Errors
+///
+/// 止まらない。
+///
+/// # 契約
+/// - 後: 時刻のミリ秒の下の 32 ビット @test(sake::guests x64tickcount::the_default_host_matches_windows)
+pub fn time_get_time(now: Instant, (): ()) -> Result<Answer, Halt> {
+    Ok(Answer::wide(None, u64::from(time_millis(now))))
+}
 
 #[cfg(test)]
 mod tests;

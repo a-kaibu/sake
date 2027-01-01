@@ -4,9 +4,9 @@ use core::fmt::Debug;
 
 use super::Dwrite;
 use super::api::aimed;
-use super::collection::{family_made, font_made, machine as collections, system_collection};
-use super::held::{dropped, referenced};
-use super::object::{Home, Kind};
+use super::collection::{lone_font, machine as collections, system_collection};
+use super::held::referenced;
+use super::object::Kind;
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::Reply;
@@ -53,14 +53,14 @@ impl Table for Dwrite {
     fn fallback_factory(&self, this: ComObject) -> Option<u32> {
         match self.objects.kind_ref(this.0)? {
             Kind::Fallback { factory } => Some(*factory),
-            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
 
     fn renewed(&self, factory: u32) -> Option<bool> {
         match self.objects.kind_ref(factory)? {
             Kind::Factory(body) => Some(body.system.renewed()),
-            Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
 }
@@ -104,11 +104,7 @@ impl Carry<Dwrite> for Seek {
                 } else {
                     system_collection(ctx, API, factory, Asked::USUAL)?
                 };
-                let family = family_made(ctx, API, collection, row)?;
-                let font = font_made(ctx, API, (Home { collection, family }, look))?;
-                dropped(ctx, API, family)?;
-                dropped(ctx, API, collection)?;
-                font
+                lone_font(ctx, API, collection, (row, look))?
             }
         };
         Ok(Carried::Now(Sought::Made(made), keep))
