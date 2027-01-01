@@ -169,9 +169,9 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
         (true, false) => steps.extend([show(true), Step::Effect(Effect::ShowChild(child))]),
         (false, _) => {}
     }
-    // 持ち主の子にしたダイアログでは、送り終えた後の最後のエラーが 0 になる (Windows 実機 guest/dlgadopt.golden。ゲストの
-    // クラスのウィンドウは変えない: guest/restylechild.golden)。
-    if matches!((user.roles.of(child), window.family), (Role::Dialog(_), Family::Owned { .. })) {
+    // 中にフォーカスのあるダイアログを持ち主の子にすると、送り終えた後の最後のエラーが 0 になる。フォーカスが外にあれば
+    // 変わらない (Windows 実機 guest/dlgadopt.golden)。
+    if matches!((user.roles.of(child), window.family), (Role::Dialog(_), Family::Owned { .. })) && family::holds_focus(user, child) {
         steps.push(Step::Succeed);
     }
     seq::run(ctx, thread, steps, Done::Value(old.absent(Absent::Unset, Hwnd(sake_user32_core::window::DESKTOP)).0))
