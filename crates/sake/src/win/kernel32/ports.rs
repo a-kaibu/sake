@@ -5,17 +5,21 @@
 
 pub use sake_kernel32_core::ports::{Binding, Handed, Packet, Port, PortKey, Ports, Want, Worker};
 
-use kome::{ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId};
+use kome::{ObjectId, ProcessId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId};
+use sake_kernel32_core::handles::{EndKey, FileKey};
+use sake_kernel32_core::pipe::table::types::Open;
+use sake_kernel32_core::ports::attach::{AsyncFile, Attaching};
 use sake_kernel32_core::ports::calls::{self, Announce, Receiving};
 use sake_kernel32_core::wait::calls::Clock;
 use sake_winapi::guest::Memory as _;
 use sake_winapi::step::Halt;
 
-use crate::end::{Broken, End};
+use crate::end::{Broken, End, or_limit};
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::handles::{Handle, Object};
-use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::{Kernel32, needs};
+use crate::win::step::stopped;
 use crate::win::kernel32::vm::ended;
 use crate::win::{Env, state};
 
@@ -181,4 +185,37 @@ pub fn close(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey) -> Result<(), End> 
 /// - 後: [`calls::post`] と同じ @test(sake::guests iocp::the_default_host_matches_windows)
 pub fn post(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey, packet: Packet) -> Result<(), End> {
     calls::post(ctx, port, packet).map_err(|halt| ended("完了ポート", halt))
+}
+
+/// 結ぶ関数の触る所は呼び出しの文脈。
+#[must_use]
+pub fn attaching<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Attaching {
+    ctx
+}
+
+impl Attaching for Ctx<'_, '_, Kernel32> {
+    fn object(&self, handle: Handle) -> Option<Object> {
+        self.core().handles.get(handle)
+    }
+
+    fn process(&self) -> ProcessId {
+        Ctx::process(self)
+    }
+
+    fn async_file(&mut self, file: FileKey) -> Option<&mut AsyncFile> {
+        needs::async_files_mut(self).get_mut(&file)
+    }
+
+    fn pipe_end(&mut self, end: EndKey) -> Option<&mut Open> {
+        self.dll_mut().pipes.ends.get_mut(&end)
+    }
+
+    fn new_port(&mut self, limit: u32) -> Result<(Handle, PortKey), Halt> {
+        let process = Ctx::process(self);
+        let made = or_limit(self.env().kernel.create_object(process, SignalSpec::new(SignalMode::Keep, 1))).map_err(stopped)?;
+        let ready = made.map_err(Halt::Exhausted)?;
+        let port = self.dll_mut().ports.insert(limit, ready);
+        let handle = self.parts().1.handles.insert(Object::Port(port)).ok_or(Halt::Exhausted(Resource::HostMemory))?;
+        Ok((handle, port))
+    }
 }
