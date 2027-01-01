@@ -387,3 +387,13 @@ sake は、値を書いていない小数か、道によって書かない整数
 - 場所を決めていない属性は、列の多い順 (同じなら宣言の順) に、空きが列の数だけ続く一番小さい場所。
 - `glBindAttribLocation` で決めた範囲が 16 を越えればリンクが失敗する。決めた範囲どうしが重なってもリンクは成功する。
 - `wglGetProcAddress("glDrawArrays")` は Windows では番地を返し、sake では NULL (1.1 の関数の答えは別の話)。
+
+## 切り取る面の数 (ドライバー)
+
+互換パックの `GL_MAX_CLIP_PLANES` は 8。`GL_CLIP_PLANE6`・`GL_CLIP_PLANE7` は `glEnable`・`glClipPlane`・`glGetClipPlane`・
+`glPushAttrib` (transform) で 0 から 5 と同じに動く。GDI Generic は 6 (`guest/gl2clip.c`)。
+
+同じゲストを色の付いた形で測ると、切り取る面が無くても次の画素が sake と違った (ドライバーの色の補間の別の仕事)。
+- 滑らかな四角の内側で、緑がちょうど 0.5 の境にある画素を Windows は切り上げ、sake は 1 小さい。
+- 線の色は Windows が画素の中央の値、sake は半画素手前の値 (赤 0xF7 と 0xFF)。
+- 画素の中央が切り取る面の辺にちょうど乗る列 (x = -0.8125) を Windows は塗り、sake は塗らない行がある。

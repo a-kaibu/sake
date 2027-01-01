@@ -44,7 +44,7 @@ sake_core::cases! {
 }
 
 /// 列を作り終えた後で行うこと。
-#[derive(Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub enum After {
     /// 作る声を足し、出力先に書く。
     Create {
@@ -62,7 +62,7 @@ pub enum After {
 }
 
 /// 作っている途中の効果の列。
-#[derive(Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub struct Build {
     /// エンジン。
     pub engine: u32,
@@ -85,7 +85,7 @@ pub struct Build {
 }
 
 /// ゲストから読んだ、効果の列の記述。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Listed {
     /// 効果の番地 (NULL は `None`)。
     pub effects: Vec<Option<Object>>,

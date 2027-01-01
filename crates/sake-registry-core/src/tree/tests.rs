@@ -13,13 +13,13 @@ proptest! {
         for (name, content) in steps {
             let at = model.iter().position(|(held, _)| held.eq_ignore_ascii_case(&name));
             if let Some(byte) = content {
-                node.store(units(&name), Data::Bytes(REG_DWORD, vec![byte]));
+                node.values.store(units(&name), Data::Bytes(REG_DWORD, vec![byte]));
                 match at {
                     Some(at) => model[at].1 = byte,
                     None => model.push((name, byte)),
                 }
             } else {
-                prop_assert_eq!(node.forget(&units(&name)), at.is_some());
+                prop_assert_eq!(node.values.forget(&units(&name)), at.is_some());
                 at.map(|at| model.remove(at));
             }
             let held: Vec<(Vec<u16>, Data)> = node.values.iter().map(|value| (value.name.clone(), value.data.clone())).collect();

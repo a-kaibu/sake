@@ -15,7 +15,8 @@ use sake_xaudio2_core::voice::VoiceId;
 
 use super::cases::Xaudio2Case;
 use super::output;
-use super::state::{Resting, Service, Xaudio2, time};
+use super::state::{Xaudio2, time};
+use sake_xaudio2_core::state::Service;
 use sake::win::api::unsupported;
 
 /// 鳴らすスレッドの一回分。XAudio2 の鳴らすスレッドでなければ `None`。
@@ -94,7 +95,7 @@ fn step(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, service: Service) -> Result
     match next {
         Step::Tell(tell) => call(ctx, tell, Then::Service).map(Some),
         Step::Read { voice, at, bytes } => read(ctx, engine, voice, Va::new(at.0), bytes),
-        Step::Effect(job) => super::chain::process(ctx, engine, job).map(Some),
+        Step::Effect(job) => super::processing::process(ctx, engine, job).map(Some),
         Step::Play(pieces) => {
             output::play(ctx, engine, pieces)?;
             Ok(None)
@@ -124,54 +125,4 @@ fn read(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, voice: VoiceId, at: Va, byt
         return Err(unsupported("IXAudio2SourceVoice の ADPCM の復号", Xaudio2Case::AdpcmPredictor));
     }
     Ok(None)
-}
-
-/// 眠っている鳴らすスレッドを、することができていれば起こす。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32) -> Result<(), End>)]
-pub(super) fn poke(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32) -> Result<(), End> {
-    let now = time(ctx);
-    let found = ctx.dll_mut().instance_mut(engine)?;
-    if !found.engine.poke(now) {
-        return Ok(());
-    }
-    let thread = found.service.ok_or(state("眠るスレッドが無い"))?;
-    let wake = ctx.dll().services.get(&thread).ok_or(state("眠るスレッドの控えが無い"))?.wake;
-    ctx.raise_signal(wake)
-}
-
-/// 行っている拍が終わっていれば `false`。途中なら、終わるまで待つスレッドとして `then` を覚えて、待つ答えを返す。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32, Resting) -> Result<Option<Reply>, End>)]
-pub(super) fn wait_rest(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, then: Resting) -> Result<Option<Reply>, End> {
-    let found = ctx.dll().instance(engine)?;
-    if !found.engine.passing() {
-        return Ok(None);
-    }
-    let (first, thread) = (!found.awaited, found.service.ok_or(state("拍を行うスレッドが無い"))?);
-    let rested = ctx.dll().services.get(&thread).ok_or(state("拍を行うスレッドの控えが無い"))?.rested;
-    let (current, process) = (ctx.thread(), ctx.process());
-    if first {
-        ctx.env().kernel.signal(process, rested, SignalOp::Set(0))?;
-        ctx.dll_mut().instance_mut(engine)?.awaited = true;
-    }
-    match or_limit(ctx.env().kernel.wait(current, &[rested], WaitMode::Any, Deadline::Never, Interruptible::No))?.map_err(End::Limit)? {
-        WaitStart::Blocked => {
-            ctx.dll_mut().resting.insert(current, then);
-            Ok(Some(Reply::Block(Pending::Leaf(sake::win::api::Dll::Xaudio2_9))))
-        }
-        WaitStart::Done(_) => Err(state("下ろした拍の終わりの印が立っていた")),
-    }
-}
-
-/// 拍の終わりを待っていたスレッドが起きた。
-pub(super) fn woken(ctx: &mut Ctx<'_, '_, Xaudio2>) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    let then = ctx.dll_mut().resting.remove(&thread).ok_or(state("覚えていない拍の終わりの待ち"))?;
-    match then {
-        Resting::Release { engine } => super::engine::drop_engine(ctx, engine),
-        Resting::Destroy { engine, voice } => super::voice::destroy(ctx, engine, voice),
-        Resting::Chain { engine: _ } => {
-            let build = ctx.dll_mut().building.remove(&thread).ok_or(state("覚えていない効果の列"))?;
-            super::chain::advance(ctx, build)
-        }
-    }
 }

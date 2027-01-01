@@ -21,11 +21,11 @@ pub static ID3DBLOB: Interface = Interface {
     module: sake::win::api::Dll::D3dcompiler,
     name: "ID3DBlob",
     slots: &[
-        Slot::Api(api!(D3dcompiler, "ID3DBlob::QueryInterface", narrow pure(calls) query_interface)),
-        Slot::Api(api!(D3dcompiler, "ID3DBlob::AddRef", narrow pure(blobs) add_ref)),
-        Slot::Api(api!(D3dcompiler, "ID3DBlob::Release", narrow step(blobs) Release)),
-        Slot::Api(api!(D3dcompiler, "ID3DBlob::GetBufferPointer", narrow pure(blobs) get_buffer_pointer)),
-        Slot::Api(api!(D3dcompiler, "ID3DBlob::GetBufferSize", narrow pure(blobs) get_buffer_size)),
+        Slot::Api(api!(D3dcompiler, "ID3DBlob::QueryInterface", pure(calls) query_interface)),
+        Slot::Api(api!(D3dcompiler, "ID3DBlob::AddRef", pure(blobs) add_ref)),
+        Slot::Api(api!(D3dcompiler, "ID3DBlob::Release", step(blobs) Release)),
+        Slot::Api(api!(D3dcompiler, "ID3DBlob::GetBufferPointer", pure(blobs) get_buffer_pointer)),
+        Slot::Api(api!(D3dcompiler, "ID3DBlob::GetBufferSize", pure(blobs) get_buffer_size)),
     ],
 };
 
