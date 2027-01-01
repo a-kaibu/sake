@@ -5723,6 +5723,21 @@ codepage = 1252
 
 
 [[guest]]
+name = "imageview"
+about = "DLL を像として写像する CreateFileMappingW (SEC_IMAGE) と dbghelp の ImageNtHeader"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64imageview"
+machine = "x64"
+about = "x64 の DLL の像の写像と ImageNtHeader"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "datafile"
 about = "LoadLibraryExW でデータとして読み込んだモジュールの、ハンドルと資源の引き方と放し方を確かめるゲスト (`guest/datafile.c`、Notepad++)。"
 golden = true

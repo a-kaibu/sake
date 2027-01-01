@@ -1,0 +1,181 @@
+/*
+ * DLL を像として写像する CreateFileMappingW (PAGE_READONLY | SEC_IMAGE) と、dbghelp の ImageNtHeader を確かめる
+ * ゲスト。Notepad++ は plugins の DLL をこう写像して、ImageNtHeader で機械の種類を読む。
+ *
+ * 資源の DLL (guest/datares.c) を img.bin へ書き出して像として写像し、見出し、節の置き場と中身、VirtualQuery の
+ * 答え、書く見え方、PE でないファイルを書く。アドレスは書かず、見え方の先頭からの差だけを書く。
+ */
+#include "out.h"
+
+typedef const unsigned short *LPCWSTR;
+
+IMPORT HANDLE WINAPI FindResourceA(HANDLE module, LPCSTR name, LPCSTR type);
+IMPORT HANDLE WINAPI LoadResource(HANDLE module, HANDLE info);
+IMPORT void *WINAPI LockResource(HANDLE data);
+IMPORT DWORD WINAPI SizeofResource(HANDLE module, HANDLE info);
+IMPORT HANDLE WINAPI CreateFileW(LPCWSTR name, DWORD access, DWORD share, void *security, DWORD create, DWORD flags, HANDLE template_file);
+IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
+IMPORT HANDLE WINAPI CreateFileMappingW(HANDLE file, void *security, DWORD protect, DWORD high, DWORD low, LPCWSTR name);
+IMPORT void *WINAPI MapViewOfFile(HANDLE mapping, DWORD access, DWORD high, DWORD low, SIZE_T size);
+IMPORT BOOL WINAPI UnmapViewOfFile(const void *base);
+IMPORT SIZE_T WINAPI VirtualQuery(const void *address, void *info, SIZE_T size);
+IMPORT HANDLE WINAPI GetModuleHandleW(LPCWSTR name);
+IMPORT void *WINAPI ImageNtHeader(void *base);
+
+#define MARK 1234u
+#define INVALID ((HANDLE)(__INTPTR_TYPE__)-1)
+
+typedef struct {
+    void *base;
+    void *allocation;
+    DWORD allocation_protect;
+#ifdef _WIN64
+    DWORD partition;
+#endif
+    SIZE_T size;
+    DWORD state;
+    DWORD protect;
+    DWORD type;
+} INFO;
+
+static unsigned char file_bytes[65536];
+
+static void value(const char *name, DWORD got) {
+    DWORD error = GetLastError();
+    put("  ");
+    put(name);
+    put("=");
+    put_hex(got);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+    SetLastError(MARK);
+}
+
+static DWORD word(const unsigned char *p) {
+    return (DWORD)p[0] | (DWORD)p[1] << 8;
+}
+
+static DWORD dword(const unsigned char *p) {
+    return word(p) | word(p + 2) << 16;
+}
+
+static void save(LPCWSTR name, const void *bytes, DWORD size) {
+    DWORD done = 0;
+    HANDLE file = CreateFileW(name, 0x40000000u, 0, NULL, 2, 0x80, NULL);
+    WriteFile(file, bytes, size, &done, NULL);
+    CloseHandle(file);
+}
+
+static void region(const char *name, const void *at, const unsigned char *view) {
+    INFO info;
+    put(name);
+    put(":\r\n");
+    SetLastError(MARK);
+    value("query", VirtualQuery(at, &info, sizeof info) != 0);
+    value("base", (DWORD)((const unsigned char *)info.base - view));
+    value("allocation", (DWORD)((const unsigned char *)info.allocation - view));
+    value("allocation_protect", info.allocation_protect);
+    value("size", (DWORD)info.size);
+    value("state", info.state);
+    value("protect", info.protect);
+    value("type", info.type);
+}
+
+static HANDLE map_file(LPCWSTR name, DWORD protect) {
+    HANDLE file = CreateFileW(name, 0x80000000u, 1, NULL, 3, 0x80, NULL);
+    HANDLE mapping;
+    SetLastError(MARK);
+    mapping = CreateFileMappingW(file, NULL, protect, 0, 0, NULL);
+    value("mapping", mapping != NULL);
+    CloseHandle(file);
+    SetLastError(MARK);
+    return mapping;
+}
+
+static void look(const unsigned char *view, DWORD file_size) {
+    const unsigned char *nt = view + dword(view + 0x3C);
+    const unsigned char *optional = nt + 24;
+    const unsigned char *section = optional + word(nt + 20);
+    DWORD sections = word(nt + 6);
+    DWORD headers = dword(optional + 60);
+    DWORD i, j;
+    const unsigned char *header;
+    value("magic", word(view));
+    value("machine", word(nt + 4));
+    value("sections", sections);
+    value("image_size", dword(optional + 56));
+    value("headers_size", headers);
+    value("image_base_is_view", dword(optional + 28) == (DWORD)(__UINTPTR_TYPE__)view);
+    value("file_size", file_size);
+    header = ImageNtHeader((void *)view);
+    value("nt_header", (DWORD)(header - view));
+    for (i = 0; i < headers && view[i] == file_bytes[i]; i++) {
+    }
+    value("headers_same_until", i);
+    for (i = 0; i < sections; i++) {
+        const unsigned char *s = section + 40 * i;
+        DWORD virtual_size = dword(s + 8);
+        DWORD rva = dword(s + 12);
+        DWORD raw_size = dword(s + 16);
+        DWORD raw = dword(s + 20);
+        DWORD different = 0, tail = 0;
+        char name[9];
+        for (j = 0; j < 8; j++) {
+            name[j] = (char)s[j];
+        }
+        name[8] = 0;
+        put("section ");
+        put(name);
+        put(":\r\n");
+        for (j = 0; j < virtual_size && j < raw_size; j++) {
+            different += view[rva + j] != file_bytes[raw + j];
+        }
+        for (j = virtual_size < raw_size ? virtual_size : raw_size; j < ((virtual_size + 0xFFF) & ~0xFFFu); j++) {
+            tail += view[rva + j] != 0;
+        }
+        value("rva", rva);
+        value("different", different);
+        value("tail_nonzero", tail);
+        region("region", view + rva, view);
+    }
+}
+
+void entry(void) {
+    HANDLE info, mapping;
+    const unsigned char *bytes, *view, *second;
+    DWORD size, i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("imageview: start\r\n");
+    info = FindResourceA(NULL, (LPCSTR)1, (LPCSTR)10);
+    size = SizeofResource(NULL, info);
+    bytes = LockResource(LoadResource(NULL, info));
+    for (i = 0; i < size && i < sizeof file_bytes; i++) {
+        file_bytes[i] = bytes[i];
+    }
+    save(L"img.bin", bytes, size);
+    save(L"text.bin", "not an image", 12);
+    put("image:\r\n");
+    mapping = map_file(L"img.bin", 0x1000002u);
+    view = MapViewOfFile(mapping, 4, 0, 0, 0);
+    value("view", view != NULL);
+    if (view != NULL) {
+        look(view, size);
+        region("headers", view, view);
+        value("module", GetModuleHandleW(L"img.bin") != NULL);
+        second = MapViewOfFile(mapping, 4, 0, 0, 0);
+        value("second", second != NULL);
+        value("second_same", second == view);
+        if (second != NULL) {
+            value("second_unmapped", UnmapViewOfFile(second));
+        }
+        value("write_view", MapViewOfFile(mapping, 2, 0, 0, 0) != NULL);
+        value("closed", CloseHandle(mapping));
+        value("magic_after_close", word(view));
+        value("unmapped", UnmapViewOfFile(view));
+    }
+    put("text:\r\n");
+    map_file(L"text.bin", 0x1000002u);
+    put("imageview: end\r\n");
+    ExitProcess(42);
+}
