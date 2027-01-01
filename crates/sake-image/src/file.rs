@@ -5,6 +5,7 @@
 mod bmp;
 mod colors;
 mod gif;
+mod ico;
 mod inflate;
 mod jpeg;
 mod meta;
@@ -40,6 +41,8 @@ pub enum Container {
     Bmp,
     /// GIF。
     Gif,
+    /// ICO と CUR。
+    Ico,
     /// JPEG。
     Jpeg,
     /// PNG。
@@ -67,6 +70,8 @@ pub enum Fault {
     Overflow,
     /// GIF の符号の長さが 8 を超える (E_OUTOFMEMORY)。
     Memory,
+    /// 一つ目より小さいアイコンの PNG の画素を写すとき (WINCODEC_ERR_INSUFFICIENTBUFFER)。
+    Buffer,
     /// 絵の扱いの長さの前で終わる GIF (WINCODEC_ERR_VALUEOUTOFRANGE)。
     Range,
     /// 根が違うか XML の宣言のある XMP (WINCODEC_ERR_BADMETADATAHEADER)。
@@ -200,6 +205,25 @@ pub fn shrunk(data: &[u8], shrink: Shrink) -> Result<Picture, Unread> {
 }
 
 impl File {
+    /// ICO か CUR の名乗りで始まるか。
+    ///
+    /// # 契約
+    /// - 後: 真なら [`File::icon`] で読む @test(only_icons_and_cursors_are_read_as_icons)
+    #[must_use]
+    pub fn names_icon(data: &[u8]) -> bool {
+        ico::named(data)
+    }
+
+    /// ICO か CUR を読む。[`File::read`] は読まない (WIC のほかの読み手は ICO を測っていない)。
+    ///
+    /// # 契約
+    /// - 拒む: 絵が 0 なら `Empty`、読める絵が無ければ `Pixels`、測っていない作りは `Unmeasured` @test(broken_icons_answer_as_windows)
+    /// - 後: Windows の順の絵 @test(icons_are_decoded_to_bgra)
+    pub fn icon(data: &[u8]) -> Result<File, Unread> {
+        let pictures = ico::read(data)?;
+        Ok(File { container: Container::Ico, pictures, palette: None, rest: None, scan: None, extras: Extras::default() })
+    }
+
     /// ファイルを読む。
     ///
     /// # 契約
