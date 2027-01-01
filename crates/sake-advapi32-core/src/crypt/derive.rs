@@ -71,7 +71,7 @@ fn derive(mut crypto: Crypto<'_>, (provider, algorithm, hash, flags, out): (Hcry
     let hashing = crypto.state.hash_for(suite, hash)?;
     let digest = hashing.value();
     let key = match wanted {
-        Wanted::Rc4(shape) => Symmetric::Rc4(Rc4Key::derive(shape, &digest)),
+        Wanted::Rc4(shape) => Symmetric::Rc4(Box::new(Rc4Key::derive(shape, &digest))),
         Wanted::Aes(bits, exportable) => Symmetric::Aes(AesKey::derive(bits, exportable, (hashing.algorithm().hash(), &digest))),
     };
     crypto.hand_out(out, Held::Key { provider: provider.0, key: Box::new(key) })

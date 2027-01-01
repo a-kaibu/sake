@@ -25,9 +25,9 @@ impl Cipher {
     /// `length` バイトの平文の CryptEncrypt。受け取り先の大きさは `room`。
     ///
     /// 途中の塊で塊の倍数でない長さは、切り上げた大きさを書いて NTE_BAD_DATA。足りない受け取り先は要る大きさを書いて
-    /// ERROR_MORE_DATA。どちらも連鎖を進めない。
+    /// ERROR_MORE_DATA で、最後の塊なら連鎖を初期の並びに戻す。大きさの問い合わせ (データが NULL) は何も変えない。
     pub(super) fn seal_blocks(self, crypto: &mut Crypto<'_>, length: u32, room: u32) -> Result<Answer, Stop> {
-        let whole = length / BLOCK * BLOCK;
+        let whole = length & !BLOCK.wrapping_sub(1);
         if !self.last && length != whole {
             crypto.guest.write_words(self.size, &[whole.saturating_add(BLOCK)])?;
             return Err(Stop::Told(WinError::BAD_DATA));
@@ -43,6 +43,9 @@ impl Cipher {
         if room < need {
             if self.hash.0 != 0 {
                 return Err(unmeasured(Advapi32Case::OtherAesUse));
+            }
+            if self.last {
+                self.aes(crypto)?.rewind();
             }
             crypto.guest.write_words(self.size, &[need])?;
             return Err(Stop::Told(WinError::MORE_DATA));
@@ -61,8 +64,8 @@ impl Cipher {
     /// `length` バイトの暗号文の CryptDecrypt。
     ///
     /// 大きさ 0 の最後の塊は NTE_BAD_LEN、塊の倍数でない長さは CBC と ECB では NTE_BAD_DATA で、CFB の塊より短い最後の塊では
-    /// ERROR_MORE_DATA。どれもデータと大きさを変えない。CFB の他の長さは復号する。最後の塊の詰め物は [`unpadded`] の答えの
-    /// とおりに書く。
+    /// ERROR_MORE_DATA。どれもデータと大きさを変えず、大きさ 0 の他は最後の塊なら連鎖を初期の並びに戻す。CFB の他の長さは
+    /// 復号する。最後の塊の詰め物は [`unpadded`] の答えのとおりに書く。
     pub(super) fn open_blocks(self, crypto: &mut Crypto<'_>, length: u32) -> Result<Answer, Stop> {
         if self.data.get() == 0 {
             return Err(unmeasured(Advapi32Case::CryptNullArgument));
@@ -70,12 +73,18 @@ impl Cipher {
         if length == 0 && self.last {
             return Err(Stop::Told(WinError::BAD_LEN));
         }
-        let whole = length.is_multiple_of(BLOCK);
-        if !whole {
-            match self.aes(crypto)?.mode() {
-                Mode::Cbc | Mode::Ecb => return Err(Stop::Told(WinError::BAD_DATA)),
-                Mode::Cfb if self.last && length < BLOCK => return Err(Stop::Told(WinError::MORE_DATA)),
-                Mode::Cfb => {}
+        if !length.is_multiple_of(BLOCK) {
+            let key = self.aes(crypto)?;
+            let refused = match key.mode() {
+                Mode::Cbc | Mode::Ecb => Some(WinError::BAD_DATA),
+                Mode::Cfb if self.last && length < BLOCK => Some(WinError::MORE_DATA),
+                Mode::Cfb => None,
+            };
+            if let Some(error) = refused {
+                if self.last {
+                    key.rewind();
+                }
+                return Err(Stop::Told(error));
             }
         }
         let mut bytes = crypto.bytes(self.data, length)?;
@@ -86,9 +95,6 @@ impl Cipher {
             return Ok(Answer::fail(WinError::SUCCESS, TRUE));
         }
         let plain = unpadded(&bytes);
-        if plain.good && !whole {
-            return Err(unmeasured(Advapi32Case::OtherAesUse));
-        }
         bytes.truncate(host_len(plain.written));
         crypto.guest.write(self.data, &bytes)?;
         crypto.guest.write_words(self.size, &[plain.size])?;

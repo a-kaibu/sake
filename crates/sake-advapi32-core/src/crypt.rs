@@ -1,11 +1,12 @@
 //! 暗号のサービス (advapi32 の `CryptAcquireContext`・`CryptCreateHash`・`CryptDeriveKey`・`CryptGenKey` と、その仲間)。
 //!
 //! 規則は Windows 実機 (guest/crypta.golden・guest/cryptgen.golden・guest/cryptmd5.golden・guest/cryptrc4.golden・guest/cryptrsa.golden・
-//! guest/cryptw.golden) で測った。ハンドルの値は Windows では確保したメモリの番地で、開いていない値を渡す使い方 (閉じた後の値も) は
+//! guest/cryptw.golden・guest/cryptaes.golden) で測った。ハンドルの値は Windows では確保したメモリの番地で、開いていない値を渡す使い方 (閉じた後の値も) は
 //! Windows の答えが決まらないので止める。
 //!
 //! 開いているもの ([`state`]) と、渡し方 (このファイル) の上に、関数ごとの処理を並べる: 提供者と乱数 ([`provider`])・ハッシュ
-//! ([`hashes`])・RC4 の鍵 ([`cipher`])・RSA の鍵の組 ([`pairs`])・公開鍵 ([`public`])。
+//! ([`hashes`])・共通の鍵を作る ([`derive`]) と使う ([`cipher`]、AES の塊は `blocks`)・鍵の項目 ([`params`])・RSA の鍵の組
+//! ([`pairs`])・公開鍵 ([`public`])。
 
 use sake_core::end::Broken;
 use sake_num::host_len;

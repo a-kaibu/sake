@@ -20,7 +20,7 @@ use crate::public_key::RsaPublic;
 #[derive(Clone, Debug, Save)]
 pub(super) enum Symmetric {
     /// RC4 の鍵と暗号の列。
-    Rc4(Rc4Key),
+    Rc4(Box<Rc4Key>),
     /// AES の鍵と連鎖。
     Aes(AesKey),
 }

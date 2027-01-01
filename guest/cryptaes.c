@@ -501,7 +501,6 @@ void entry(void) {
     rest();
     mixed();
     resets();
-    CryptReleaseContext(prov, 0);
     put("cryptaes: end\r\n");
     ExitProcess(42);
 }

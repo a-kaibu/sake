@@ -65,14 +65,20 @@ fn padding_is_removed_as_windows_does() {
         let told = unpadded(plain);
         (told.size, told.written, told.good)
     };
-    assert_eq!(told(&block(&[0])), (16, 0, false));
-    assert_eq!(told(&block(&[0x11])), (0xFFFF_FFFF, 15, false));
-    assert_eq!(told(&block(&[0x20])), (0xFFFF_FFF0, 0, false));
-    assert_eq!(told(&block(&[7, 2])), (14, 14, false));
-    assert_eq!(told(&block(&[0xFF])), (0xFFFF_FF11, 1, false));
-    assert_eq!(told(&[16; 16]), (0, 0, true));
-    assert_eq!(told(&[[0; 16].as_slice(), &block(&[0x11])].concat()), (15, 31, false));
-    assert_eq!(told(&[[0; 16].as_slice(), &[0x51]].concat()), (0xFFFF_FFC0, 16, false));
+    let two = |last: &[u8]| [&[0; 16], last].concat();
+    for (plain, want) in [
+        (block(&[0]), (16, 0, false)),
+        (block(&[0x11]), (0xFFFF_FFFF, 15, false)),
+        (block(&[0x20]), (0xFFFF_FFF0, 0, false)),
+        (block(&[7, 2]), (14, 14, false)),
+        (block(&[0xFF]), (0xFFFF_FF11, 1, false)),
+        (vec![16; 16], (0, 0, true)),
+        (two(&block(&[0x11])), (15, 31, false)),
+        (two(&[0x51]), (0xFFFF_FFC0, 16, false)),
+        ([&[0; 15][..], &[2, 2]].concat(), (15, 15, true)),
+    ] {
+        assert_eq!(told(&plain), want, "{plain:02x?}");
+    }
 }
 
 /// 連鎖のしかたの一つ。
@@ -104,7 +110,7 @@ proptest! {
         prop_assert_eq!(&pieces, &whole);
         let told = unpadded(&pieces);
         prop_assert!(told.good);
-        prop_assert_eq!(told.size as usize, message.len());
+        prop_assert_eq!(u32::try_from(message.len()), Ok(told.size));
         prop_assert_eq!(told.written, told.size);
     }
 }

@@ -142,7 +142,7 @@ impl AesKey {
     ///
     /// # 契約
     /// - 後: 帰還の並びはそのまま @test(messages_round_trip)
-    pub fn set_mode(&mut self, mode: Mode) {
+    pub const fn set_mode(&mut self, mode: Mode) {
         self.mode = mode;
     }
 
@@ -150,7 +150,7 @@ impl AesKey {
     ///
     /// # 契約
     /// - 後: 新しい並びから連鎖する @test(messages_round_trip)
-    pub fn set_iv(&mut self, iv: Block) {
+    pub const fn set_iv(&mut self, iv: Block) {
         self.iv = iv;
         self.rewind();
     }
@@ -159,7 +159,7 @@ impl AesKey {
     ///
     /// # 契約
     /// - 後: 次の塊は作ったときや [`AesKey::set_iv`] の直後と同じ並びから連鎖する @test(messages_round_trip)
-    pub fn rewind(&mut self) {
+    pub const fn rewind(&mut self) {
         self.chain = self.iv;
     }
 
@@ -208,10 +208,8 @@ impl AesKey {
         match self.mode {
             Mode::Cfb => fed_back(&schedule, way, &mut self.chain, data),
             Mode::Cbc | Mode::Ecb => {
-                for chunk in data.chunks_exact_mut(BLOCK) {
-                    let mut block = [0; BLOCK];
-                    block.copy_from_slice(chunk);
-                    chunk.copy_from_slice(&self.block(&schedule, way, block));
+                for chunk in data.as_chunks_mut::<BLOCK>().0 {
+                    *chunk = self.block(&schedule, way, *chunk);
                 }
             }
         }

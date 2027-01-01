@@ -6,7 +6,7 @@
 //! - 始めは CBC で初期の並びは 0、詰め物は PKCS #5。CRYPT_MODE_ECB と CRYPT_MODE_CFB (1 バイトずつ) に変えられる。
 //! - 暗号化と復号は連鎖を別々に持ち、最後の塊で初期の並びに戻る。
 
-use sake_num::{Absent, OrAbsent};
+use sake_num::{Absent, Clamped, OrAbsent};
 use sake_save::Save;
 
 use crate::key::Refused;
@@ -146,15 +146,15 @@ pub struct Unpadded {
 ///
 /// # 契約
 /// - 前: `plain` は空でない
-/// - 後: 大きさは長さから最後のバイトを引いた値で、書くのは最後の (端の) 塊より手前の全部と、その値の下位 4 ビットの分。
-///   長さが塊の倍数で詰め物が正しい (1 から 16 の同じ値がその数だけ) なら、どちらも詰め物を除いた長さ @test(padding_is_removed_as_windows_does)
+/// - 後: 大きさは長さから最後のバイトを引いた値。詰め物が正しい (1 から 16 の同じ値がその数だけ) なら書くのもその長さ。
+///   崩れていれば、書くのは最後の (端の) 塊より手前の全部と、大きさの下位 4 ビットの分 @test(padding_is_removed_as_windows_does)
 #[must_use]
 pub fn unpadded(plain: &[u8]) -> Unpadded {
-    let length = u32::try_from(plain.len()).unwrap_or(u32::MAX);
+    let length = u32::clamped(plain.len());
     let last = *plain.last().absent(Absent::PastEnd, &0);
     let size = length.wrapping_sub(u32::from(last));
-    let written = (length.saturating_sub(1) / 16).saturating_mul(16).saturating_add(size & 15);
     let good = (1..=16).contains(&last) && plain.iter().rev().take(usize::from(last)).all(|&byte| byte == last);
+    let written = if good { size } else { (length.saturating_sub(1) / 16).saturating_mul(16).saturating_add(size & 15) };
     Unpadded { size, written, good }
 }
 
@@ -165,7 +165,7 @@ pub fn unpadded(plain: &[u8]) -> Unpadded {
 #[must_use]
 pub fn padded(mut plain: Vec<u8>) -> Vec<u8> {
     let add = BLOCK.saturating_sub(plain.len() % BLOCK);
-    let byte = u8::try_from(add).unwrap_or(u8::MAX);
+    let byte = u8::clamped(add);
     plain.extend(core::iter::repeat_n(byte, add));
     plain
 }
