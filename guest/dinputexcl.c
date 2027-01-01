@@ -2,7 +2,7 @@
  * DirectInput 8 の排他の前面の取得 (DISCL_EXCLUSIVE | DISCL_FOREGROUND、全画面のゲームのマウスとキーボード): 取得の前・間・後の
  * カーソル (ShowCursor の数、GetCursorInfo、GetCursorPos、GetClipCursor)、ウィンドウに届く入力のメッセージ、GetAsyncKeyState、
  * 装置の状態を書く。同じ装置をもう一つ排他と非排他で取得した答えも書く。取得したまま前面を失ったとき、枠のあるウィンドウで
- * 取得したとき、取得したまま放したときのカーソルも書く。
+ * 取得したとき、取得したまま放したときのカーソルも書く。raw.*: マウスの生の入力を登録しているとき。
  *
  * 入力を送る前に前面がこのプロセスのウィンドウであることを確かめ、違えば送らずに終える。
  */
@@ -35,8 +35,19 @@ static HWND window;
 static HANDLE idle;
 static BOOL recording;
 
+#define WM_INPUT 0x00FFu
+
+typedef struct {
+    WORD page;
+    WORD usage;
+    DWORD flags;
+    HWND target;
+} RAWDEVICE;
+
+IMPORT BOOL WINAPI RegisterRawInputDevices(const RAWDEVICE *devices, UINT count, UINT size);
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (recording && ((msg >= WM_KEYFIRST && msg <= WM_KEYLAST) || (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_SETCURSOR || msg == WM_NCHITTEST)) {
+    if (recording && ((msg >= WM_KEYFIRST && msg <= WM_KEYLAST) || (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_SETCURSOR || msg == WM_NCHITTEST || msg == WM_INPUT)) {
         line("  message", msg);
         line("    wparam", (DWORD)wparam);
     }
@@ -157,7 +168,7 @@ static void play_mouse(const char *name, void *device) {
     put(name);
     put(":\r\n");
     recording = TRUE;
-    send_mouse(7, 3, 0, 0x0001u);
+    send_mouse(3, 2, 0, 0x0001u);
     send_mouse(0, 0, 0, MOUSEEVENTF_LEFTDOWN);
     line("  async.left", (GetAsyncKeyState(1) & 0x8000) != 0);
     mouse_state("  state.down", device);
@@ -271,6 +282,18 @@ static void framed(HINSTANCE instance, void *device) {
     acquire("framed.again", device);
 }
 
+/* アプリが生の入力を登録しているときの排他の取得。 */
+static void raw(void *device) {
+    RAWDEVICE wanted = {1, 2, 0, NULL};
+    wanted.target = window;
+    line("raw.register", (DWORD)RegisterRawInputDevices(&wanted, 1, sizeof wanted));
+    play_mouse("raw.exclusive", device);
+    unacquire("raw.unacquire", device);
+    play_mouse("raw.after", device);
+    acquire("raw.acquire", device);
+    play_mouse("raw.again", device);
+}
+
 void entry(void) {
     WNDCLASSA wc = {0};
     void *input = NULL;
@@ -307,8 +330,11 @@ void entry(void) {
     mouse_state("first.state", mouse);
     play_mouse("exclusive", mouse);
     cursor("played");
+    recording = TRUE;
+    put("set_cursor:\r\n");
     SetCursorPos(200, 180);
     settle();
+    recording = FALSE;
     cursor("moved");
     mouse_state("moved.state", mouse);
 
@@ -321,9 +347,11 @@ void entry(void) {
     unacquire("second.unacquire", second);
     cursor("second.unacquired");
 
+    recording = TRUE;
     unacquire("unacquire", mouse);
     cursor("unacquired");
     settle();
+    recording = FALSE;
     cursor("unacquired.pumped");
     play_mouse("after", shared);
 
@@ -336,6 +364,7 @@ void entry(void) {
 
     lose(mouse);
     framed(wc.instance, mouse);
+    raw(mouse);
     line("release", SLOT(mouse, 2, REFFN)(mouse));
     cursor("released");
     leave_keyboard_last();
