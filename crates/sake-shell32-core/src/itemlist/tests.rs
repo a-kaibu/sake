@@ -86,7 +86,7 @@ proptest! {
         let located = Located { creating, first, network, desktop };
         let [narrow, wide] = [Word::Narrow, Word::Wide].map(|word| located.error(word));
         prop_assert_eq!(narrow == wide, creating || !first || !network || desktop);
-        prop_assert_eq!(narrow == WinError::SUCCESS, !creating && first && !desktop);
+        prop_assert_eq!(narrow == WinError::SUCCESS, first && !desktop && !(creating && network));
         prop_assert_eq!(narrow == WinError::MOD_NOT_FOUND, !creating && first && desktop);
     }
 }

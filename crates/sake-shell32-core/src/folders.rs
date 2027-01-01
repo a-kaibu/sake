@@ -2,6 +2,7 @@
 //! guest/oncepairs.golden・guest/oncemarks.golden・guest/knownfolders.golden で測った)。
 
 pub mod calls;
+pub(crate) mod flags;
 mod groups;
 mod lookups;
 mod numbers;
