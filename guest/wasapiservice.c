@@ -8,6 +8,7 @@
 int _fltused = 0;
 
 typedef unsigned long long WIDE;
+typedef DWORD(WINAPI *BUFFER)(void *object, DWORD frames, void **out);
 typedef DWORD(WINAPI *SERVICE)(void *object, const GUID *iid, void **out);
 typedef DWORD(WINAPI *WIDE_OUT)(void *object, WIDE *out);
 typedef DWORD(WINAPI *POSITION)(void *object, WIDE *position, WIDE *time);
@@ -132,7 +133,7 @@ static void clock(void) {
     SLOT(SERVICE, client, CLIENT_GET_SERVICE)(client, &IID_RENDER, &render);
     if (usable(render)) {
         void *buffer = NULL;
-        SLOT(PICK, render, RENDER_GET_BUFFER)(render, 4800, 0, &buffer);
+        line("buffer", SLOT(BUFFER, render, RENDER_GET_BUFFER)(render, 4800, &buffer));
         SLOT(RELEASED, render, RENDER_RELEASE_BUFFER)(render, 4800, 2);
         position("filled", object, &last);
         line("start", SLOT(PLAIN, client, CLIENT_START)(client));
