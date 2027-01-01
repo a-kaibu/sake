@@ -91,7 +91,7 @@ impl Tab {
     /// 覚えた像の一覧で、受けていないタブは 0 (guest/sheeticon.golden の list none)。
     pub(super) fn reference(&mut self, message: u32, value: u32) -> u32 {
         if message == TCM_GETIMAGELIST {
-            return self.owner.map(super::owner::Owner::images).absent(Absent::Omitted, 0);
+            return self.owner.map(|owner| owner.images).absent(Absent::Omitted, 0);
         }
         if message == TCM_SETTOOLTIPS {
             self.tooltips = value;

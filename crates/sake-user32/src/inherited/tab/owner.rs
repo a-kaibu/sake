@@ -39,7 +39,7 @@ pub struct Owner {
     /// TCM_SETITEMSIZE の幅と高さ。
     size: (u16, u16),
     /// 像の一覧 (0 は無い)。
-    images: u32,
+    pub(super) images: u32,
     /// 像の幅と高さ。
     icon: Option<(u32, u32)>,
     /// 決め直した見出しの幅の下限と高さ。
@@ -71,11 +71,6 @@ impl Owner {
     /// 様式 `style` のタブの見出し一つの高さ (まだ決めていなければ `None`)。
     pub(super) fn row(self, style: u32) -> Option<i32> {
         self.height().and_then(|height| self.strip(style).row(height))
-    }
-
-    /// 像の一覧 (0 は無い)。
-    pub(super) const fn images(self) -> u32 {
-        self.images
     }
 
     const fn pad(self) -> Padding {
