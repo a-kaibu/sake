@@ -209,6 +209,7 @@ impl Movie {
 mod tests;
 pub mod device;
 pub mod motion;
+pub mod run;
 pub mod query;
 mod streams;
 use self::streams::{Pictures, Sounds};

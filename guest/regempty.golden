@@ -1,0 +1,21 @@
+a.user-empty answer=0x00000000 handle=0x00000003
+a.user-null answer=0x00000000 handle=0x00000003
+a.user-read answer=0x00000000 handle=0x00000003
+a.machine-empty answer=0x00000000 handle=0x00000003
+a.opened-empty answer=0x00000000 handle=0x00000001 write=0x00000000 close=0x00000000 again=0x00000006
+a.opened-null answer=0x00000000 handle=0x00000001 write=0x00000000 close=0x00000000 again=0x00000006
+a.reader-more answer=0x00000000 handle=0x00000001 write=0x00000000 close=0x00000000 again=0x00000006
+w.user-empty answer=0x00000000 handle=0x00000003
+w.user-null answer=0x00000000 handle=0x00000003
+w.opened-empty answer=0x00000000 handle=0x00000001 write=0x00000000 close=0x00000000 again=0x00000006
+w.opened-null answer=0x00000000 handle=0x00000001 write=0x00000000 close=0x00000000 again=0x00000006
+create.user-empty disposition=0x00000002 answer=0x00000000 handle=0x00000001 close=0x00000000 again=0x00000006
+create.opened-empty disposition=0x00000002 answer=0x00000000 handle=0x00000001 write=0x00000000 close=0x00000000 again=0x00000006
+create.reader-empty disposition=0x00000002 answer=0x00000000 handle=0x00000001 write=0x00000000 close=0x00000000 again=0x00000006
+create.opened-null disposition=0xeeeeeeee answer=0x000003f2 handle=0x00000002
+create.user-null disposition=0xeeeeeeee answer=0x000003f2 handle=0x00000002
+create.w.user-empty disposition=0x00000002 answer=0x00000000 handle=0x00000001 close=0x00000000 again=0x00000006
+create.w.opened-empty disposition=0x00000002 answer=0x00000000 handle=0x00000001 write=0x00000000 close=0x00000000 again=0x00000006
+create.w.opened-null disposition=0xeeeeeeee answer=0x000003f2 handle=0x00000002
+create.w.user-null disposition=0xeeeeeeee answer=0x000003f2 handle=0x00000002
+regempty: end

@@ -1,7 +1,7 @@
 //! レジストリの関数の試験で共に使う、一つのプロセスの模型。
 
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::{Handles, key::MAXIMUM_ALLOWED};
 use sake_winapi::alloc::SoleHeap;
 use sake_winapi::args::{AccessMask, Hkey, Options, Reserved, ValueType, Capacity};
@@ -63,11 +63,11 @@ impl Machine {
     }
 
     /// 文字列 `text` を版 `chars` の文字で `at` に置く。終わりの 0 を含むバイトの数。
-    pub(crate) fn spell(&mut self, chars: Chars, at: Va, text: &str) -> u32 {
+    pub(crate) fn spell(&mut self, chars: Encoding, at: Va, text: &str) -> u32 {
         let units: Vec<u16> = text.encode_utf16().chain([0]).collect();
         let bytes: Vec<u8> = match chars {
-            Chars::Ansi => units.iter().map(|unit| u8::try_from(*unit).unwrap()).collect(),
-            Chars::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
+            Encoding::Ansi => units.iter().map(|unit| u8::try_from(*unit).unwrap()).collect(),
+            Encoding::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
         };
         self.heap.guest().write(at, &bytes).unwrap();
         u32::try_from(bytes.len()).unwrap()
@@ -80,7 +80,7 @@ impl Machine {
 
     /// キー `under` の下の `name` を権利 `access` で作るか開いたハンドルと、作ったか。
     pub(crate) fn create(&mut self, under: Hkey, name: &str, access: u32) -> (Hkey, u32) {
-        self.spell(Chars::Ansi, NAME, name);
+        self.spell(Encoding::Ansi, NAME, name);
         let args = (under, NAME, Reserved(0), NULL, Options(0), AccessMask(access), SecurityIn::narrow(NULL), HandleOut::narrow(OUT), SIZE);
         assert_eq!(reg_create_key_ex::<Ansi>(self.keys(), args).unwrap().value, 0);
         (Hkey(self.word(OUT)), self.word(SIZE))
@@ -88,8 +88,8 @@ impl Machine {
 
     /// キー `key` に種類 `kind` の文字列の値を書く。
     pub(crate) fn store(&mut self, key: Hkey, name: &str, (kind, text): (u32, &str)) -> u32 {
-        self.spell(Chars::Wide, NAME, name);
-        let size = self.spell(Chars::Wide, DATA, text);
+        self.spell(Encoding::Wide, NAME, name);
+        let size = self.spell(Encoding::Wide, DATA, text);
         reg_set_value_ex::<Wide>(self.keys(), (key, NAME, Reserved(0), ValueType(kind), DATA, Capacity(size))).unwrap().value
     }
 }

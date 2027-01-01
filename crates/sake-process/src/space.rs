@@ -17,9 +17,11 @@ mod held;
 mod pages;
 mod fork;
 mod shared;
+mod pinned;
 mod sparse;
 pub use self::pages::{Allowed, PAGE_BYTES, granting, is_accessible, page_down, page_up, within_page};
 pub use self::shared::Shared;
+pub use self::pinned::Pinned;
 pub use self::sparse::{Object, Window};
 
 const WORKER: WorkerId = WorkerId::new(0);
@@ -30,6 +32,7 @@ pub struct Spaces<R> {
     backings: Backings,
     region: R,
     sparse: sparse::Sparse,
+    pins: pinned::Pins,
 }
 
 /// [`Spaces`] の中の、一つのプロセスのアドレス空間。
@@ -74,7 +77,7 @@ impl<R: Region> Spaces<R> {
     pub fn new(mut kernel: Kernel, region: R) -> Result<Spaces<R>, Abort> {
         let capacity = kernel.limits().backing_bytes();
         let backings = Backings::new(&mut kernel, capacity)?;
-        Ok(Spaces { kernel, backings, region, sparse: sparse::Sparse::default() })
+        Ok(Spaces { kernel, backings, region, sparse: sparse::Sparse::default(), pins: pinned::Pins::default() })
     }
 
     /// プロセスが一つの実行。番地の幅は `width`。

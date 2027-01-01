@@ -33,7 +33,8 @@ mod map;
 mod listed;
 mod request;
 mod place;
-mod refresh;
+mod views;
+pub(crate) use views::{Shared as SharedFile, Views, Written, Opened};
 mod growing;
 mod lock;
 use self::growing::Growing;
@@ -50,8 +51,6 @@ const STACK_EXTRA: u64 = 128 * 1024;
 /// 使われている範囲の数の上限の既定 (vm.max_map_count)。
 const AREA_LIMIT: usize = 65_530;
 
-/// mremap が一度に写す大きさ。
-const MOVED_PIECE: u64 = 0x10_0000;
 
 /// この機械のメモリの量 (16 GiB。スワップは無い)。Linux は既定 (vm.overcommit_memory = 0) で、一度に書けるようにするページがこれを
 /// 超えるときだけ断る。
@@ -126,6 +125,8 @@ pub struct Layout {
     memory_limit: MemoryLimit,
     /// 固定してよい量。スタックと同じく、順番の来たプロセスの値を入れる。
     allowance: Allowance,
+    /// ファイルを映す所の様子。
+    views: Views,
     /// 引数と環境の文字列を置いた所。
     strings: Strings,
     /// 実行ファイルの命令とデータの所と、最初のスタックポインタ。
@@ -214,6 +215,7 @@ impl Layout {
             stack_limit,
             memory_limit: MemoryLimit::default(),
             allowance: Allowance { limit: 0, privileged: false },
+            views: Views::default(),
             strings: Strings::default(),
             code: Span::default(),
             data: Span::default(),

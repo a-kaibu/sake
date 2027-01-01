@@ -1,9 +1,10 @@
-//! 幅 0 の線の画素 (Xorg の `miZeroLine` の並び) と、それを描く要求 (`PolySegment`・`PolyRectangle`)。
+//! 幅 0 の線の画素 (Xorg の `miZeroLine` の並び) と、それを描く要求 (`PolyLine`・`PolySegment`・`PolyRectangle`)。
 
 use sake_geom::{Point, Rect};
 
 use super::draw::{Drawable, clipped};
 use super::id::{ContextId, PixmapId};
+use super::point::{Sum, points};
 use super::resource::Context;
 use super::{Fail, Server, Unsupported};
 use crate::wire::Fields;
@@ -80,6 +81,22 @@ impl Server {
         self.paint(asked.target, asked.drawable, &asked.context, &areas, POLY_SEGMENT)
     }
 
+    pub(super) fn poly_line(&mut self, mode: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        const POLY_LINE: u8 = 65;
+        // 座標の読み方は、原点から (0) と前の点から (1)。
+        if mode > 1 {
+            return Err(Fail::Error(super::Code::Value, u32::from(mode)));
+        }
+        let drawable = fields.u32()?;
+        let id = ContextId(fields.u32()?);
+        let (target, context) = self.thin(drawable, id, POLY_LINE)?;
+        let fast = self.fast_clip(target, drawable, &context);
+        // 速い描き方は座標を 16 bit に直してから描く。
+        let points = points(mode, if fast.is_some() { Sum::Wraps } else { Sum::Widens }, fields)?;
+        let areas = connected(&points, context.line.cap != 0, fast);
+        self.paint(target, drawable, &context, &areas, POLY_LINE)
+    }
+
     pub(super) fn poly_rectangle(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
         const POLY_RECTANGLE: u8 = 67;
         let asked = self.lined(fields, POLY_RECTANGLE, |fields| {
@@ -93,7 +110,7 @@ impl Server {
         self.paint(asked.target, asked.drawable, &asked.context, &areas, POLY_RECTANGLE)
     }
 
-    /// 線を描く要求の、描く先と GC と、8 バイトずつの図形の並びを読む。幅のある線と破線の画素は、幅 0 の実線とは別の決まりで決まる。
+    /// 線を描く要求の、描く先と GC と、8 バイトずつの図形の並びを読む。
     fn lined<T>(&self, fields: &mut Fields<'_>, opcode: u8, read: fn(&mut Fields<'_>) -> Result<T, Fail>) -> Result<Lined<T>, Fail> {
         let drawable = fields.u32()?;
         let id = ContextId(fields.u32()?);
@@ -104,11 +121,17 @@ impl Server {
         while fields.remaining() > 0 {
             items.push(read(fields)?);
         }
+        let (target, context) = self.thin(drawable, id, opcode)?;
+        Ok(Lined { target, drawable, context, items })
+    }
+
+    /// 描く先と、幅 0 の実線の GC。幅のある線と破線の画素は、幅 0 の実線とは別の決まりで決まる。
+    pub(super) fn thin(&self, drawable: u32, id: ContextId, opcode: u8) -> Result<(Drawable, Context), Fail> {
         let (target, context) = self.drawing(drawable, id)?;
         if context.line.width != 0 || context.line.style != 0 {
             return Err(Fail::Unsupported(Unsupported::Argument(opcode)));
         }
-        Ok(Lined { target, drawable, context, items })
+        Ok((target, context))
     }
 
     /// Xorg が折れ線を速い描き方 (`fbPolyline32`) で描くときの切り抜きの箱。速い描き方は、実線の塗りで、画素が 8 bit 以上で、切り抜きが一つの長方形のときだけ使う。
@@ -135,21 +158,29 @@ impl Server {
     }
 }
 
-/// 幅 0 の線で `outline` の輪郭を描く画素。
-///
-/// 閉じた折れ線なので、各辺の終わりの点は次の辺の始めの点として描く。Xorg は最後の辺を速い描き方で描けないとき、cap-style が `NotLast` でなければ、描き始めの角をもう一度描く (`fbZeroLine`・`fbPolyline32`)。
+/// 幅 0 の線で `outline` の輪郭を描く画素。閉じた折れ線と同じ。
 fn outlined(outline: Rect<i16>, capped: bool, fast: Option<Rect<i32>>) -> Vec<Rect<i32>> {
     let at = |x: i16, y: i16| Point { x: i32::from(x), y: i32::from(y) };
     let first = at(outline.left, outline.top);
-    let last = at(outline.left, outline.bottom);
-    let corners = [first, at(outline.right, outline.top), at(outline.right, outline.bottom), last, first];
+    let corners = [first, at(outline.right, outline.top), at(outline.right, outline.bottom), at(outline.left, outline.bottom), first];
+    connected(&corners, capped, fast)
+}
+
+/// 幅 0 の線で `points` を順に結ぶ折れ線の画素。
+///
+/// 各辺の終わりの点は次の辺の始めの点として描く。折れ線の終わりの点は cap-style が `NotLast` でなければ描く。ただし始めの点と
+/// 同じなら、Xorg は最後の辺を速い描き方で描けるときだけ描かない (`fbZeroLine`・`fbPolyline32`)。
+fn connected(points: &[Point<i32>], capped: bool, fast: Option<Rect<i32>>) -> Vec<Rect<i32>> {
     let mut areas = Vec::new();
-    for (&from, &to) in corners.iter().zip(corners.iter().skip(1)) {
+    for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
         areas.extend(segment(from, to, false));
     }
     let inside = |point: Point<i32>| fast.is_some_and(|clip| clip.contains(point));
-    if capped && !(inside(first) && inside(last)) {
-        areas.extend(segment(first, first, true));
+    if capped
+        && let (Some(&first), [.., before, end]) = (points.first(), points)
+        && (*end != first || !(inside(*before) && inside(*end)))
+    {
+        areas.extend(segment(*end, *end, true));
     }
     areas
 }

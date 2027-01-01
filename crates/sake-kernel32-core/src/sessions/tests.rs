@@ -1,14 +1,15 @@
+use sake_winapi::encoding::Encoding;
 use sake_winapi::word::Word;
 use proptest::prelude::*;
 
 use super::calls::Processes;
-use super::{Asked, CONSOLE, CURRENT, Clock, Form, Listing, Names, Refusal, SERVICES, Server, Session, query};
+use super::{Asked, CONSOLE, CURRENT, Clock, Listing, Names, Refusal, SERVICES, Server, Session, query};
 
 const NAMES: Names<'static> = Names { user: "sake", computer: "SAKE" };
 const CLOCK: Clock = Clock { started: 1, now: 2 };
 
-fn forms() -> impl Strategy<Value = Form> {
-    prop_oneof![Just(Form::Ansi), Just(Form::Wide)]
+fn forms() -> impl Strategy<Value = Encoding> {
+    prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)]
 }
 
 proptest! {
@@ -29,8 +30,8 @@ proptest! {
     fn answers_have_the_sizes_of_their_structures(session in prop_oneof![Just(SERVICES), Just(CONSOLE)], form in forms()) {
         let len = |kind| query(Asked { session, kind, form }, &NAMES, &CLOCK).map(|answer| answer.bytes.len());
         let sizes = match form {
-            Form::Ansi => [0x4B0, 144, 160, 0x350],
-            Form::Wide => [0x900, 216, 232, 0x684],
+            Encoding::Ansi => [0x4B0, 144, 160, 0x350],
+            Encoding::Wide => [0x900, 216, 232, 0x684],
         };
         for (kind, size) in (23..=26).zip(sizes) {
             prop_assert_eq!(len(kind), Ok(size));
@@ -44,7 +45,7 @@ proptest! {
         for (at, session) in [(4, Session::Services), (16, Session::Console)] {
             let word = bytes.get(at..).and_then(|rest| rest.first_chunk::<4>()).unwrap();
             let offset = usize::try_from(u32::from_le_bytes(*word).checked_sub(base).unwrap()).unwrap();
-            let found = bytes.get(offset..).is_some_and(|rest| rest.starts_with(&form.text(session.station())));
+            let found = bytes.get(offset..).is_some_and(|rest| rest.starts_with(&form.spelled(session.station())));
             prop_assert!(found);
         }
     }

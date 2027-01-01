@@ -1646,7 +1646,9 @@ static sword polled(sword fd) {
 #include "tcpoptions.h"
 #include "filesize.h"
 #include "memlimit.h"
+#include "uring_buffers.h"
 #include "tmpfile.h"
+#include "sharedfile.h"
 
 // 長さ `length` の番地で `fd` をつなぐ。
 static void joined(const char *name, sword fd, int family, const char *path, int length) {
@@ -5520,6 +5522,7 @@ int start(word *stack) {
     else if (same(scene, "file_size_limit")) file_size_limit();
     else if (same(scene, "memory_limit")) memory_limit();
     else if (same(scene, "unnamed_files")) unnamed_files();
+    else if (same(scene, "shared_files")) shared_files();
     else if (same(scene, "placed")) placed();
     else if (same(scene, "quiet")) text("ran\n");
     else if (same(scene, "inotify_child")) inotify_child();
@@ -5588,6 +5591,7 @@ int start(word *stack) {
     else if (same(scene, "ring_sockets")) ring_sockets();
     else if (same(scene, "ring_events")) ring_events();
     else if (same(scene, "ring_files")) ring_registered_files();
+    else if (same(scene, "ring_buffers")) ring_registered_buffers();
     else if (same(scene, "ring_orphans")) ring_orphans();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();

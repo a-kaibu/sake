@@ -1,3 +1,4 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_winapi::alloc::SoleHeap;
 use sake_winapi::args::Capacity;
@@ -7,7 +8,6 @@ use sake_winapi::portable::{ExplicitAccessAt, WordOut};
 use sake_winapi::step::Answer;
 
 use super::{NONE_MAPPED, set_entries_in_acl_a, set_entries_in_acl_w};
-use crate::account::text::Chars;
 use crate::account::{Account, USER_NAME};
 use crate::acl::{Plain, entries, verdict, Verdict};
 
@@ -21,7 +21,7 @@ fn placed(masks: &[(u32, bool)], wide: bool) -> SoleHeap {
     let mut heap = SoleHeap::new();
     let mut guest = heap.guest();
     guest.write(Va::new(SID), &Account::by_name(USER_NAME).unwrap().sid()).unwrap();
-    guest.write(Va::new(NAME), &if wide { Chars::Wide } else { Chars::Ansi }.bytes(USER_NAME)).unwrap();
+    guest.write(Va::new(NAME), &if wide { Encoding::Wide } else { Encoding::Ansi }.spelled(USER_NAME)).unwrap();
     let words: Vec<u32> = masks.iter().flat_map(|&(mask, named)| [mask, 1, 0, 0, 0, u32::from(named), 0, if named { NAME } else { SID }]).collect();
     guest.write_words(Va::new(LIST), &words).unwrap();
     heap
@@ -66,7 +66,7 @@ proptest! {
     fn bad_entries_leave_no_list(mode in 7u32.., known: bool, wide: bool) {
         let mut heap = placed(&[(1, true)], wide);
         if known {
-            heap.guest().write(Va::new(NAME), &if wide { Chars::Wide } else { Chars::Ansi }.bytes("nobody at all")).unwrap();
+            heap.guest().write(Va::new(NAME), &if wide { Encoding::Wide } else { Encoding::Ansi }.spelled("nobody at all")).unwrap();
         } else {
             heap.guest().write_words(Va::new(LIST + 4), &[mode]).unwrap();
         }

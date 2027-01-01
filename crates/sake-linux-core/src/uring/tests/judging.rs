@@ -6,7 +6,7 @@ use super::index;
 use crate::uring::{Buffer, Completion, Direction, Entry, Offset, Operation, TransferFlags, Verdict, judge, probe, supported};
 
 /// 行える操作。
-const HELD: [u8; 19] = [0, 1, 2, 3, 6, 7, 9, 10, 11, 12, 13, 14, 16, 19, 22, 23, 26, 27, 34];
+const HELD: [u8; 21] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 19, 22, 23, 26, 27, 34];
 
 proptest! {
     #[test]

@@ -16,6 +16,7 @@
 
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
+IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT BOOL WINAPI InitCommonControlsEx(const void *controls);
 
 #define LVM_FIRST 0x1000u
@@ -59,7 +60,7 @@ static void notified(const DWORD *words) {
         return;
     }
     number(" code=", (int)words[2]);
-    if (words[2] == (DWORD)-160 || words[2] == (DWORD)-161) {
+    if (words[2] == (DWORD)-160 || words[2] == (DWORD)-161 || words[2] == (DWORD)-150) {
         number(" mask=", (int)words[3]);
         number(" item=", (int)words[4]);
         number(" sub=", (int)words[5]);
@@ -76,6 +77,19 @@ __declspec(dllimport) int WINAPI MoveWindow(HWND hwnd, int x, int y, int width, 
 
 static int unicode;
 
+static int answering;
+static char answers[3][3][4];
+
+/* LVN_GETDISPINFOA に、問われた項目と列の文字と像の番号を答える。 */
+static void answered(DWORD *words) {
+    char *text = answers[words[4] % 3][words[5] % 3];
+    text[0] = (char)('a' + words[4]);
+    text[1] = (char)('0' + words[5]);
+    text[2] = 0;
+    if (words[3] & 1u) words[8] = (DWORD)text;
+    if (words[3] & 2u) words[10] = words[4] & 1u;
+}
+
 static LRESULT WINAPI parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (unicode && msg == 0x0055u) return 2;
     if (watching && (msg == 0x004Eu || msg == 0x0014u || msg == 0x000Fu || msg == 0x0138u)) {
@@ -86,6 +100,7 @@ static LRESULT WINAPI parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
         }
         put("\r\n");
     }
+    if (answering && msg == 0x004Eu && ((const DWORD *)lparam)[2] == (DWORD)-150) answered((DWORD *)lparam);
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
@@ -174,8 +189,8 @@ static void header_at(const char *label, HWND list) {
     put("\r\n");
 }
 
-/* `items` 個の項目の一覧。`chosen` が真なら二つ目を選ぶ。 */
-static void scene(const char *name, HWND parent, DWORD style, int items, int chosen, void *images, HGDIOBJ font) {
+/* 項目の無い一覧。 */
+static void scene(const char *name, HWND parent, DWORD style, HGDIOBJ font) {
     HWND list;
     put("== ");
     put(name);
@@ -185,20 +200,8 @@ static void scene(const char *name, HWND parent, DWORD style, int items, int cho
     SendMessageA(list, LVM_FIRST + 54u, 0, 0x10);
     /* 字形が同じになるように、埋め込みの白黒のフォントで描かせる。 */
     SendMessageA(list, 0x0030u, (WPARAM)font, 0);
-    if (items > 0) SendMessageA(list, LVM_FIRST + 3u, 1, (LPARAM)images);
     column(list, 0, "Name", 140, 0);
     column(list, 1, "Size", 80, 1);
-    if (items > 0) {
-        add(list, 0, "Docs", "10", 0);
-        add(list, 1, "Test", "2 048", 1);
-        add(list, 2, "Add", "", 0);
-    }
-    if (chosen) {
-        Item state = {0};
-        state.state = 3;
-        state.state_mask = 3;
-        SendMessageA(list, LVM_FIRST + 43u, 1, (LPARAM)&state);
-    }
     watching = 1;
     put("show\r\n");
     ShowWindow(list, 5);
@@ -260,6 +263,111 @@ static void sized(const char *name, HWND top, int fonted, int late, HGDIOBJ font
     DestroyWindow(parent);
 }
 
+#define SELECTED 1
+#define FOCUSED 2
+#define LONG 4
+#define CALLBACKS 8
+
+static void rects(HWND list) {
+    int item;
+    int code;
+    for (item = 0; item < 2; item++) {
+        for (code = 0; code < 4; code++) {
+            RECT rect = {0, 0, 0, 0};
+            int got;
+            rect.left = code;
+            got = (int)SendMessageA(list, LVM_FIRST + 14u, (WPARAM)item, (LPARAM)&rect);
+            number(" rect item=", item);
+            number(" code=", code);
+            number(" got=", got);
+            number(" left=", (int)rect.left);
+            number(" top=", (int)rect.top);
+            number(" right=", (int)rect.right);
+            number(" bottom=", (int)rect.bottom);
+            put("\r\n");
+        }
+    }
+}
+
+/* 項目 `item` の三つ目の列の文字 (LVM_SETITEMTEXTA)。 */
+static void sub(HWND list, int item, const char *text) {
+    Item entry = {0};
+    entry.mask = 0x0001u;
+    entry.subitem = 2;
+    entry.text = text;
+    SendMessageA(list, LVM_FIRST + 46u, (WPARAM)item, (LPARAM)&entry);
+}
+
+/* 項目を置いてから見せる一覧。`flags` で二つ目を選び、フォーカスを置き、長い文字にする。 */
+static void listed(const char *name, HWND parent, DWORD style, void *images, HGDIOBJ font, int flags) {
+    HWND list;
+    put("== ");
+    put(name);
+    put("\r\n");
+    list = CreateWindowExA(0, "SysListView32", "", style, 0, 0, WIDTH, HEIGHT, parent, NULL, GetModuleHandleA(NULL), NULL);
+    ShowWindow(list, 0);
+    SendMessageA(list, LVM_FIRST + 54u, 0, 0x10);
+    SendMessageA(list, 0x0030u, (WPARAM)font, 0);
+    if (images != NULL) SendMessageA(list, LVM_FIRST + 3u, 1, (LPARAM)images);
+    column(list, 0, "Name", 100, 0);
+    column(list, 1, "Size", 70, 1);
+    column(list, 2, "Kind", 70, 0);
+    if (flags & CALLBACKS) {
+        int item;
+        for (item = 0; item < 3; item++) {
+            Item entry = {0};
+            entry.mask = 0x0003u;
+            entry.item = item;
+            entry.text = (const char *)(LPARAM)-1;
+            entry.image = -1;
+            SendMessageA(list, LVM_FIRST + 7u, 0, (LPARAM)&entry);
+            sub(list, item, (const char *)(LPARAM)-1);
+        }
+    } else {
+    add(list, 0, "Docs", "10", 0);
+    add(list, 1, (flags & LONG) != 0 ? "A file with a very long name.txt" : "Test", (flags & LONG) != 0 ? "123 456 789 012 345" : "2 048", 1);
+    add(list, 2, "Add", "", 0);
+    sub(list, 0, "dir");
+    sub(list, 1, (flags & LONG) != 0 ? "a very long kind of file" : "text");
+    }
+    if (flags & SELECTED) {
+        Item state = {0};
+        state.state = 3;
+        state.state_mask = 3;
+        SendMessageA(list, LVM_FIRST + 43u, 1, (LPARAM)&state);
+    }
+    watching = 1;
+    put("show\r\n");
+    ShowWindow(list, 5);
+    if (flags & FOCUSED) SetFocus(list);
+    header_at("shown", list);
+    UpdateWindow(list);
+    watching = 0;
+    rects(list);
+    dumped(name, list);
+    DestroyWindow(list);
+}
+
+/* 隠れた一覧 (見せるまで見出しを置かない) と WS_VISIBLE の一覧の、拡張様式とフォントの順ごとの行の場所。 */
+static void rows_at(const char *name, HWND parent, DWORD style, DWORD extended, int fonted, HGDIOBJ font) {
+    HWND list;
+    put("== ");
+    put(name);
+    put("\r\n");
+    list = CreateWindowExA(0, "SysListView32", "", style, 0, 0, WIDTH, HEIGHT, parent, NULL, GetModuleHandleA(NULL), NULL);
+    if (extended != 0) SendMessageA(list, LVM_FIRST + 54u, 0, (LPARAM)extended);
+    if (fonted) SendMessageA(list, 0x0030u, (WPARAM)font, 0);
+    column(list, 0, "Name", 140, 0);
+    add(list, 0, "Docs", "", 0);
+    add(list, 1, "Test", "", 0);
+    rects(list);
+    ShowWindow(list, 5);
+    header_at("shown", list);
+    UpdateWindow(list);
+    rects(list);
+    DestroyWindow(list);
+}
+
 static void run(void) {
     static const DWORD controls[2] = {8, 0x00000001u};
     BITMAPINFOHEADER header = {0};
@@ -303,7 +411,11 @@ static void run(void) {
     unicode = 1;
     sized("wide parent", parent, 1, 0, font);
     unicode = 0;
-    scene("empty", parent, 0x46010241u, 0, 0, images, font);
+    scene("empty", parent, 0x46010241u, font);
+    rows_at("hidden plain", parent, 0x46010241u, 0, 1, font);
+    rows_at("hidden extended", parent, 0x46010241u, 0x10, 1, font);
+    listed("items", parent, 0x46010241u, images, font, 0);
+    listed("no images", parent, 0x46010241u, NULL, font, 0);
 }
 
 void entry(void) {

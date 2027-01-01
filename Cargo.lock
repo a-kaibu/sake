@@ -2081,6 +2081,7 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-font",
+ "sake-gdi32-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
@@ -2492,6 +2493,7 @@ dependencies = [
  "proptest",
  "sake-num",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -3854,10 +3856,12 @@ name = "sake-x11"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-geom",
  "sake-num",
  "sake-ordered",
+ "sake-raster",
  "sake-scene",
 ]
 

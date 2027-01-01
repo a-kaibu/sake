@@ -5,7 +5,7 @@
 use std::ops::Range;
 use kome::Prot;
 
-pub use self::shared::{Attachment, Queued, SharedObject};
+pub use self::shared::{Attachment, Queued, SharedObject, View};
 pub use self::gaps::{Wanted, highest_gap, lowest_gap};
 
 #[cfg(kani)]
@@ -74,8 +74,8 @@ pub struct Area {
 impl Area {
     /// この範囲が、すぐ下の `below` と一つの範囲か。
     fn continues(&self, below: &Area) -> bool {
-        // (System V の共有メモリは、分けた範囲を Linux がまとめ直さない)
-        let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_) | SharedObject::Queue(_)));
+        // (System V の共有メモリと輪は、分けた範囲を Linux がまとめ直さない。ファイルの対応づけは、内容を置いた区切りを範囲の中で揃えるためにまとめない)
+        let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_) | SharedObject::Queue(_) | SharedObject::File(_)));
         joins && below.end == self.start && below.prot == self.prot && below.kind == self.kind && below.locked == self.locked
     }
 

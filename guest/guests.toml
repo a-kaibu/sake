@@ -1146,6 +1146,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphbi"
+about = "GDI+ の絵から作るアイコン (GdipCreateHICONFromBitmap) の欄と二つの面を測るゲスト (`guest/gdiphbi.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiplg"
 about = "GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。"
 golden = true
@@ -2670,6 +2676,12 @@ about = "実行ファイルの資源のアイコンのゲスト (`guest/resicon.
 golden = true
 codepage = 1252
 translated = "Western"
+
+[[guest]]
+name = "iconcolor"
+about = "色のある資源のアイコンの DrawIcon のゲスト (`guest/iconcolor.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "oemchar"
@@ -6536,6 +6548,11 @@ golden = true
 [[guest]]
 name = "d3d8copycube"
 about = "立方体と SCRATCH のテクスチャの段への CopyRects の後の描画と UpdateTexture を測る Direct3D 8 のゲスト (`guest/d3d8copycube.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8update"
+about = "元の段が少ない組や Lock している段の UpdateTexture を測る Direct3D 8 のゲスト (`guest/d3d8update.c`)。"
 golden = true
 
 [[guest]]
@@ -10803,6 +10820,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dmake1"
+about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmove"
 about = "Direct2D の拡大縮小と切り出しのエフェクトを DrawImage するゲスト (`guest/d2dmove.c`)。"
 golden = true
@@ -14457,6 +14480,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wictifce"
+about = "TIFF の絵の色のコンテキストの答えのゲスト (`guest/wictifce.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wictifp"
+about = "面を分けた TIFF と 2 ビットの TIFF のデコーダーの答えのゲスト (`guest/wictifp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wictiff"
 about = "TIFF のファイルのデコーダーの答えのゲスト (`guest/wictiff.c`)。"
 golden = true
@@ -15671,6 +15706,22 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawdiag"
+about = "DrawEdge の対角線の縁のゲスト (`guest/drawdiag.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "drawslope"
+about = "DrawEdge の対角線の縁の、大きな長方形のゲスト (`guest/drawslope.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "drawedge"
 about = "DrawEdge の縁・辺・塗り方の全ての組のゲスト (`guest/drawedge.c`)。"
 golden = true
@@ -16628,6 +16679,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheeticon"
+about = "comctl32 の PropertySheetA の、シートのアイコンの指定を問うゲスト (`guest/sheeticon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetone"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の OK で閉じる流れを問うゲスト (`guest/sheetone.c`)。"
 golden = true
@@ -17577,6 +17634,12 @@ compat = true
 [[guest]]
 name = "gl2msaa2"
 about = "複数の標本のレンダーバッファーへの線・点・形と、解き方と写しを確かめるゲスト (`guest/gl2msaa2.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2formats"
+about = "ドライバーが挙げる画素の形式の一覧と選ぶ番号を確かめるゲスト (`guest/gl2formats.c`)。"
 golden = true
 compat = true
 
@@ -18688,6 +18751,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "verlangpick"
+about = "版の情報の言語の選び方と、読めないファイルの版の情報の問い合わせのゲスト (`guest/verlangpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64verlangpick"
+about = "guest/verlangpick.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18827,6 +18905,14 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
+name = "d3dxfxblock"
+about = "ID3DXEffect のパラメーターブロックのゲスト (`guest/d3dxfxblock.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
 golden = true
@@ -18954,8 +19040,27 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scaleshape"
+about = "整数倍でない写像の下の図形の画素を書くゲスト (`guest/scaleshape.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "dwhdc"
 about = "DirectWrite: CreateFontFaceFromHdc が DC の GDI の書体から作る実体 (`guest/dwhdc.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "regempty"
+about = "`RegOpenKeyEx` と `RegCreateKeyExA` の空と NULL の名前のゲスト (`guest/regempty.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dwgdi1"
+about = "DirectWrite: IDWriteGdiInterop1 の CreateFontFromLOGFONT と GetFontSignature (`guest/dwgdi1.c`)。"
 golden = true
 exit = 42
 codepage = 1252

@@ -5,6 +5,7 @@
 
 use sake_num::host_len;
 use sake_winapi::args::{DataLength, ErrorCode};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -63,15 +64,6 @@ const TEXTS: [(u32, &str); 25] = [
     (35, "Cannot open the device without using the WAVE_ALLOWSYNC flag.  Use the flag, and then try again."),
 ];
 
-/// 文の字の幅。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Chars {
-    /// 1 バイトずつ。
-    Ansi,
-    /// UTF-16。
-    Wide,
-}
-
 /// 番号の文。
 ///
 /// # 契約
@@ -93,13 +85,13 @@ fn kept(len: usize, room: u32) -> usize {
 ///
 /// # 契約
 /// - 後: 文の先頭の `room` - 1 文字までと 0 を、`chars` の文字で並べたもの @test(sake::guests wavetext::the_default_host_matches_windows) @test(sake::guests mcierror::the_default_host_matches_windows) @test(sake::guests waveinfo::the_default_host_matches_windows)
-fn clipped(message: &str, room: u32, chars: Chars) -> Vec<u8> {
+fn clipped(message: &str, room: u32, chars: Encoding) -> Vec<u8> {
     let mut text = message.as_bytes().to_vec();
     text.truncate(kept(message.len(), room));
     text.push(0);
     match chars {
-        Chars::Ansi => text,
-        Chars::Wide => text.into_iter().flat_map(|byte| u16::from(byte).to_le_bytes()).collect(),
+        Encoding::Ansi => text,
+        Encoding::Wide => text.into_iter().flat_map(|byte| u16::from(byte).to_le_bytes()).collect(),
     }
 }
 
@@ -114,7 +106,7 @@ pub struct Texts<'a> {
 }
 
 /// waveOutGetErrorTextA/W の処理。
-fn wave_error_text(Texts { mut guest, counted, next }: Texts<'_>, (error, text, size): (ErrorCode, Va, DataLength), chars: Chars) -> Result<Answer, Halt> {
+fn wave_error_text(Texts { mut guest, counted, next }: Texts<'_>, (error, text, size): (ErrorCode, Va, DataLength), chars: Encoding) -> Result<Answer, Halt> {
     if size.0 == 0 {
         return Ok(Answer::new(MMSYSERR_NOERROR));
     }
@@ -140,7 +132,7 @@ fn wave_error_text(Texts { mut guest, counted, next }: Texts<'_>, (error, text, 
 ///
 /// 書けなければ [`Halt::Fault`]。
 pub fn wave_out_get_error_text_a(texts: Texts<'_>, args: (ErrorCode, Va, DataLength)) -> Result<Answer, Halt> {
-    wave_error_text(texts, args, Chars::Ansi)
+    wave_error_text(texts, args, Encoding::Ansi)
 }
 
 /// waveOutGetErrorTextW。
@@ -152,7 +144,7 @@ pub fn wave_out_get_error_text_a(texts: Texts<'_>, args: (ErrorCode, Va, DataLen
 ///
 /// 書けなければ [`Halt::Fault`]。
 pub fn wave_out_get_error_text_w(texts: Texts<'_>, args: (ErrorCode, Va, DataLength)) -> Result<Answer, Halt> {
-    wave_error_text(texts, args, Chars::Wide)
+    wave_error_text(texts, args, Encoding::Wide)
 }
 
 /// mciGetErrorStringA の番号 `error` の文。
@@ -179,7 +171,7 @@ fn missing_error(error: u32) -> Option<WinError> {
 /// # 契約
 /// - 後: 大きさ 0 なら終わりの 0 の無い文の全体 (Windows は入れ物の大きさを調べない)、他は大きさ - 1 バイトまでの文と 0 @test(sake::guests mcierror::the_default_host_matches_windows)
 fn mci_bytes(message: &str, size: u32) -> Vec<u8> {
-    if size == 0 { message.as_bytes().to_vec() } else { clipped(message, size, Chars::Ansi) }
+    if size == 0 { message.as_bytes().to_vec() } else { clipped(message, size, Encoding::Ansi) }
 }
 
 /// mciGetErrorStringA。
@@ -220,6 +212,6 @@ pub fn mci_get_error_string_a(mut guest: Guest<'_>, (error, text, size): (ErrorC
 /// 拒むものは [`Halt::Refused`]、書けなければ [`Halt::Fault`]。
 pub fn mci_get_error_string_w(mut guest: Guest<'_>, (error, text, size): (ErrorCode, Va, DataLength)) -> Result<Answer, Halt> {
     let message = mci_text_of(error.0).filter(|_| text.get() != 0 && size.0 >= 2).ok_or(Halt::Refused(TextCase::UnmeasuredMciText.into()))?;
-    guest.write(text, &clipped(message, size.0, Chars::Wide))?;
+    guest.write(text, &clipped(message, size.0, Encoding::Wide))?;
     Ok(Answer::new(TRUE))
 }

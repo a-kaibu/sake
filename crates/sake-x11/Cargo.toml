@@ -9,9 +9,11 @@ description = "X11 のサーバー。接続ごとのバイト列を受けてバ�
 
 [dependencies]
 flux-rs.workspace = true
+libm.workspace = true
 sake-geom.workspace = true
 sake-num.workspace = true
 sake-ordered.workspace = true
+sake-raster.workspace = true
 sake-scene.workspace = true
 
 [dev-dependencies]

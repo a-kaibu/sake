@@ -5,8 +5,9 @@
 
 use crate::cases::User32Case;
 use crate::cursors::{ARROW, Cursor, Hcursor, Picture, Xor};
-use crate::icon::expanded;
+use crate::icon::{expanded, plane_bit, plane_len};
 use crate::iconinfo::Reading;
+use crate::iconres::{Made, Plane};
 
 #[cfg(test)]
 mod tests;
@@ -52,6 +53,28 @@ fn pictured(picture: &Picture) -> Result<Shown, User32Case> {
         return Ok(Shown::Plain);
     }
     Err(User32Case::SystemCursorPlanes)
+}
+
+/// 画素 `pargb` (上の行から順の、不透明度を掛けた 32 ビット) のアイコンの像 (GdipCreateHICONFromBitmap、guest/gdiphbi.golden)。
+/// 熱点は幅と高さの半分で、不透明度が 255 でない画素は AND の面が 1 になる。
+///
+/// # 契約
+/// - 後: 色の面は渡した画素 @proptest(tests::an_icon_made_from_pixels_shows_the_opaque_ones)
+#[must_use]
+pub fn made_of(size: sake_geom::Size<u32>, pargb: Vec<u32>) -> Made {
+    let mut and = vec![0u8; plane_len(size)];
+    let mut texels = pargb.iter();
+    for y in 0..size.height {
+        for x in 0..size.width {
+            let (at, shift) = plane_bit(size.width, sake_geom::Point { x, y });
+            let clear = texels.next().is_some_and(|texel| texel.to_be_bytes()[0] != 0xff);
+            if let (true, Some(byte), Some(bit)) = (clear, and.get_mut(sake_num::host_len(at)), 1u8.checked_shl(shift)) {
+                *byte |= bit;
+            }
+        }
+    }
+    let hot = ((size.width / 2).cast_signed(), (size.height / 2).cast_signed());
+    Made { hot, size: (size.width, size.height), and, xor: Plane::Alpha(pargb) }
 }
 
 /// ハンドル `handle` の指すもの。

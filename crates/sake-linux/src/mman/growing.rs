@@ -17,7 +17,9 @@ const PAGE_LEN: usize = 0x1000;
 const _: () = assert!(PAGE_BYTES == 0x1000);
 
 /// スタックの伸びと、カーネルが置くページの内容。
-pub(super) struct Growing {
+pub(super) struct Growing<'a> {
+    /// ファイルを映す所の様子。
+    pub(super) views: &'a mut super::Views,
     /// 伸びられる最も低い番地。
     pub(super) raised: u64,
     /// スタックの大きさの上限。
@@ -30,7 +32,7 @@ pub(super) struct Growing {
     pub(super) entry: &'static [u8],
 }
 
-impl Growth for Growing {
+impl Growth for Growing<'_> {
     /// スタック `area` を、すぐ下の空きの `to` まで伸ばす。伸ばせたかを返す。
     ///
     /// # 契約
@@ -48,12 +50,13 @@ impl Growth for Growing {
         true
     }
 
-    /// カーネルが置くページに、触れたところで内容を置く。命令の区画の先頭のページは戻る命令で始まり、他は 0。
+    /// カーネルが置くページとファイルを映す所に、触れたところで内容を置く。命令の区画の先頭のページは戻る命令で始まり、他は 0。
     ///
     /// # 契約
-    /// - 後: カーネルが置くページなら内容を置いて真、他は偽 @test(handlers_run_like_linux)
-    fn fill<R: Region>(&mut self, space: &mut Space<R>, area: Area, page: u64, _: Access) -> Result<bool, Abort> {
-        let Kind::Kernel(kind) = area.kind else { return Ok(false) };
+    /// - 後: カーネルが置くページかファイルを映す所なら内容を置いて真、他は偽 @test(handlers_run_like_linux)
+    fn fill<R: Region>(&mut self, space: &mut Space<R>, area: Area, page: u64, access: Access) -> Result<bool, Abort> {
+        // (他の内容を持つ所は、ファイルを映す所だけ)
+        let Kind::Kernel(kind) = area.kind else { return self.views.fill(space, area, page, access) };
         let mut contents = if kind == KernelPage::Code && page == area.start { self.entry.to_vec() } else { Vec::new() };
         contents.resize(PAGE_LEN, 0);
         space.place(&(page..page.saturating_add(PAGE_BYTES)), area.prot, &contents)?.map_err(Abort::Limit)?;

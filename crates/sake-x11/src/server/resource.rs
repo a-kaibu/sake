@@ -53,6 +53,8 @@ pub(super) struct Context {
     pub(super) line: Line,
     /// fill-rule が Winding。偽なら EvenOdd。
     pub(super) winding: bool,
+    /// arc-mode が `PieSlice`。偽なら `Chord`。
+    pub(super) pie: bool,
 }
 
 impl Context {
@@ -76,6 +78,7 @@ impl Context {
             17 => self.clip_origin.x = from.clip_origin.x,
             18 => self.clip_origin.y = from.clip_origin.y,
             19 => self.clip.clone_from(&from.clip),
+            22 => self.pie = from.pie,
             _ => {}
         }
     }

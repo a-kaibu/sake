@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, Clamped, OrAbsent};
 use sake_winapi::error::{Side, WinError};
 use sake_winapi::guest::{Guest, Va};

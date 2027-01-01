@@ -37,7 +37,10 @@ impl Function for SetString {
         let Some(at) = slot(screen, this, handle, Sort::Text)? else { return Ok(invalid()) };
         let text = screen.guest.c_string(pointed(text)?, LONGEST)?.ok_or(refused(EffectCase::UnmeasuredArgument))?;
         let at = sake_num::len32(at).ok_or(refused(EffectCase::BrokenEffect))?;
-        Ok(Begun::Keep(Copied { effect: this.0, at, text }))
+        Ok(match screen.effect(this)?.values.text(at, text) {
+            Some(text) => Begun::Keep(Copied { effect: this.0, at, text }),
+            None => done(),
+        })
     }
 }
 
