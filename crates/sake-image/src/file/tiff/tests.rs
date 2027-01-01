@@ -137,3 +137,12 @@ fn tiff_pages_list_their_colors() {
         assert_eq!(colors(Container::Tiff, &data, frame), held);
     }
 }
+
+proptest! {
+    #[test]
+    fn a_repeated_color_tag_is_not_read(tag in prop_oneof![Just(34665_u16), Just(34675)], times in 0_usize..4) {
+        let mut tags: Vec<(u16, u16, &[u32])> = vec![(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8]), (262, 3, &[1])];
+        tags.extend(std::iter::repeat_n((tag, 3, &[1_u32][..]), times));
+        prop_assert_eq!(read(&tiff(&tags, &[1, 2])).is_ok(), times < 2);
+    }
+}

@@ -141,7 +141,7 @@ pub(super) fn pages(data: &[u8]) -> Result<Vec<Page>, Unread> {
         let first = at.saturating_add(2);
         let end = first.saturating_add(count.saturating_mul(ENTRY));
         let entries = data.get(first..end).ok_or(Unread::Unmeasured)?.as_chunks::<ENTRY>().0.iter().map(|entry| entry_of(data, order, entry)).collect::<Result<Vec<_>, _>>()?;
-        if [ICC_PROFILE, EXIF_IFD].iter().any(|&one| entries.iter().filter(|(tag, _)| *tag == one).nth(1).is_some()) {
+        if repeated(&entries, ICC_PROFILE) || repeated(&entries, EXIF_IFD) {
             return Err(Unread::Unmeasured);
         }
         pages.push(Page { at, order, entries });
@@ -151,6 +151,23 @@ pub(super) fn pages(data: &[u8]) -> Result<Vec<Page>, Unread> {
         return Err(Unread::Unmeasured);
     }
     Ok(pages)
+}
+
+/// 札 `one` が二つ以上あるか。
+///
+/// # 契約
+/// - 後: 二つ目があれば真 @test(a_repeated_color_tag_is_not_read)
+fn repeated(entries: &[(u16, Value)], one: u16) -> bool {
+    let mut held = false;
+    for (tag, _) in entries {
+        if *tag == one {
+            if held {
+                return true;
+            }
+            held = true;
+        }
+    }
+    false
 }
 
 /// 目録の一つ。
