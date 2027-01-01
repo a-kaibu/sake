@@ -17,7 +17,7 @@ impl<S: Store> Files<S> {
     pub fn link_open(&mut self, fd: i32, to: Path<'_>) -> Answer<()> {
         match self.table.description(fd)?.target {
             Target::Node(id) | Target::Fifo { node: id, .. } => self.link_node(id, to),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(Refusal::CrossDevice.into()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Process(_) => Err(Refusal::CrossDevice.into()),
         }
     }
 
