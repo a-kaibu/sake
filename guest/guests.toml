@@ -10704,6 +10704,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dfail"
+about = "Direct2D の描画先の失敗や普段と違う状態の戻り値のゲスト (`guest/d2dfail.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
