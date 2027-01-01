@@ -225,6 +225,12 @@ impl Font {
         self.header[5].to_le_bytes()[3] == 0x80
     }
 
+    /// W の関数が書いた名前 (NUL の前まで)。A の関数で作ったフォントは `None`。
+    #[must_use]
+    pub fn wide_face(&self) -> Option<Vec<u16>> {
+        self.written.map(|written| written.face())
+    }
+
     /// LOGFONTA の 60 バイト (名前の NUL の後ろは 0)。
     ///
     /// # 契約

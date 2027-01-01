@@ -4,6 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::ifd::{Order, Page};
 use super::packed::Compression;
+use super::pieces::{Coding, Shape, lines};
 use crate::file::{Picture, Reads, Rows, Unread};
 use crate::{Depth, Format, Palette, Size};
 
@@ -154,63 +155,26 @@ fn resolution(page: &Page) -> Result<[f64; 2], Unread> {
 /// ページの絵。
 ///
 /// # 契約
-/// - 拒む: タイル、帯の数の違うページ、足りない帯、測っていない予測は `Unmeasured` @test(unmeasured_tiffs_are_not_read)
-/// - 後: 上の行から並ぶ画素 @test(tiff_pages_are_decoded)
+/// - 拒む: 帯やタイルの数の違うページ、足りない中身、測っていない予測は `Unmeasured` @test(unmeasured_tiffs_are_not_read)
+/// - 後: 上の行から並ぶ画素 @test(tiff_pages_are_decoded) @test(tiles_are_placed_side_by_side)
 pub(super) fn picture(data: &[u8], page: &Page) -> Result<Picture, Unread> {
     let layout = layout(page)?;
     let compression = Compression::of(page.single(259, Some(1))?)?;
-    // 圧縮しない帯の予測の札は使わない。
+    // 圧縮しない中身の予測の札は使わない。
     let differenced = match (compression, page.single(317, Some(1))?) {
         (Compression::Stored, 1 | 2) | (Compression::Lzw | Compression::Deflate | Compression::PackBits, 1) => false,
         (Compression::Lzw | Compression::Deflate, 2) if layout.bits == 8 => true,
         _ => return Err(Unread::Unmeasured),
     };
-    let row = layout.size.width.checked_mul(layout.samples).and_then(|values| values.checked_mul(layout.bits)).map(|bits| bits.div_ceil(8)).ok_or(Unread::Unmeasured)?;
-    let row = usize::try_from(row).map_err(|_| Unread::Unmeasured)?;
-    let starts = page.numbers(273)?.ok_or(Unread::Unmeasured)?;
-    let counts = page.numbers(279)?;
-    let each = page.single(278, Some(layout.size.height))?.min(layout.size.height);
-    if each == 0 || usize::try_from(layout.size.height.div_ceil(each)).ok() != Some(starts.len()) {
-        return Err(Unread::Unmeasured);
-    }
     let samples = usize::try_from(layout.samples).map_err(|_| Unread::Unmeasured)?;
-    let mut rows = Rows::new(vec![0; row]);
-    let mut y = 0_u32;
-    for (index, &start) in starts.iter().enumerate() {
-        let lines = layout.size.height.saturating_sub(y).min(each);
-        let need = usize::try_from(lines).ok().and_then(|lines| lines.checked_mul(row)).ok_or(Unread::Unmeasured)?;
-        let from = usize::try_from(start).ok().and_then(|start| data.get(start..)).ok_or(Unread::Unmeasured)?;
-        // 圧縮しない帯の長さの札は使わない。
-        let strip = if compression == Compression::Stored {
-            from
-        } else {
-            let length = counts.and_then(|counts| counts.get(index)).and_then(|&count| usize::try_from(count).ok());
-            length.and_then(|length| from.get(..length)).ok_or(Unread::Unmeasured)?
-        };
-        for line in compression.unpacked(strip, need)?.chunks(row) {
-            let mut line = line.to_vec();
-            if differenced {
-                summed(&mut line, samples);
-            }
-            layout.turned.turn(&mut line);
-            rows.put(y, line);
-            y = y.saturating_add(1);
-        }
+    let coding = Coding { compression, differenced: differenced.then_some(samples) };
+    let shape = Shape { size: layout.size, pixel: layout.samples.checked_mul(layout.bits).ok_or(Unread::Unmeasured)? };
+    let mut rows = Rows::new(vec![0; shape.row(layout.size.width)?]);
+    for (y, mut line) in (0..).zip(lines(data, page, shape, coding)?) {
+        layout.turned.turn(&mut line);
+        rows.put(y, line);
     }
     Ok(Picture { size: layout.size, format: layout.format, resolution: resolution(page)?, palette: layout.palette, pixels: Ok(rows), reads: Reads::Once })
-}
-
-/// 左の画素との差で書いた行を戻す。`step` は一つの画素のバイト数。
-///
-/// # 契約
-/// - 後: 左から順に足した値 @test(tiff_pages_are_decoded)
-fn summed(row: &mut [u8], step: usize) {
-    for at in step..row.len() {
-        let left = at.checked_sub(step).and_then(|left| row.get(left)).copied().absent(Absent::PastEnd, 0);
-        if let Some(byte) = row.get_mut(at) {
-            *byte = byte.wrapping_add(left);
-        }
-    }
 }
 
 #[cfg(test)]

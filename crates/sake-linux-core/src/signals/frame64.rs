@@ -164,6 +164,7 @@ pub fn info(number: u8, cause: Cause, users: Ids) -> [u8; INFO_LEN] {
         // (ptrace の停止は、止まったプロセスの番号と利用者)
         Cause::Trapped { code, process, user } => (code, [pair(process, users.seen(user)), 0, 0, 0]),
         Cause::Fault { code, address } => (code, [address, 0, 0, 0]),
+        Cause::Rewritten { info, .. } => return info.image(),
         // (SI_TIMER は -2)
         Cause::Timer { stamp, value, overrun } => (2_u32.wrapping_neg(), [pair(stamp.id, overrun), value, 0, 0]),
     };

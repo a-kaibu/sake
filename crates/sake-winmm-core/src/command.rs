@@ -16,9 +16,12 @@ use crate::wave::status::capability;
 use crate::words::{Goal, Reach, Track};
 
 pub mod movie;
+pub mod route;
 #[cfg(test)]
 mod tests;
 
+/// MCI_OPEN。
+const MCI_OPEN: u32 = 0x0803;
 /// MCI_CLOSE。
 pub const MCI_CLOSE: u32 = 0x0804;
 /// MCI_PLAY。

@@ -1,5 +1,6 @@
 //! SetScrollRange・SetScrollPos・ShowScrollBar の相手のウィンドウ。
 
+use sake_user32_core::template::Styles;
 use super::*;
 use crate::frame::{WS_HSCROLL, WS_VSCROLL};
 
@@ -38,7 +39,7 @@ pub(super) fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, se
     let shown = window.visible()
         && !open
         && !(seen == Seen::Child
-            && crate::child::nonclient::captioned_child(window.style, window.ex_style)
+            && crate::child::nonclient::captioned_child(Styles { style: window.style, ex_style: window.ex_style })
             && matches!(window.family, crate::Family::Child { parent, .. } if !ctx.dll().windows.shown(parent)));
     if !crate::frame::captioned(window.style) && !child || shown || crate::frame::modal_window(Styles { style: sake_user32_core::styles::without_bars(window.style), ex_style: window.ex_style }) {
         return Err(unsupported(api, User32Case::ScrollOtherWindow));
@@ -56,7 +57,7 @@ pub(super) fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, se
 /// - 後: 子は描き直し無し、題名の欄のある子は最後のエラーも 0 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests childscroll::the_default_host_matches_windows)
 pub(super) fn for_child(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, settled: Settled) -> Settled {
     let Some(window) = ctx.dll().window(hwnd.0).filter(|window| window.style & WS_CHILD != 0) else { return settled };
-    let error = if crate::child::nonclient::captioned_child(window.style, window.ex_style) {
+    let error = if crate::child::nonclient::captioned_child(Styles { style: window.style, ex_style: window.ex_style }) {
         Some(LastError::Success)
     } else {
         let barred = crate::child::nonclient::barred(ctx.dll(), hwnd);
