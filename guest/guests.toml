@@ -11785,6 +11785,21 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dlgmade"
+about = "子にした活性のダイアログの後に次のダイアログを作る (`guest/dlgmade.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dlgmade"
+about = "guest/dlgmade.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlgafter"
 about = "子にした活性のダイアログの後のフォーカス移動 (`guest/dlgafter.c`、Notepad++)。"
 golden = true
