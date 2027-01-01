@@ -27,6 +27,16 @@ pub(super) fn create(talk: &mut Talk<'_>, (number, parent, x, y, width, height, 
     talk.send(request);
 }
 
+/// `windows` を作って、`mapped` の順に出す。
+pub(super) fn opened(talk: &mut Talk<'_>, windows: &[Made], mapped: &[u32]) {
+    for &window in windows {
+        create(talk, window);
+    }
+    for &number in mapped {
+        on(talk, 8, number);
+    }
+}
+
 pub(super) fn on(talk: &mut Talk<'_>, opcode: u8, number: u32) {
     let request = talk.request(opcode, 0).u32(talk.id(number));
     talk.send(request);

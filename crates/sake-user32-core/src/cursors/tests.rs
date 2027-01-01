@@ -90,7 +90,7 @@ proptest! {
         let shared = cursors.insert_icon(module, name.clone(), IconSize::Default);
         prop_assert_eq!(cursors.shared_icon(module, &name, IconSize::Default), shared);
         prop_assert_eq!(cursors.shared_icon(module, &name, IconSize::Small), None);
-        prop_assert_eq!(shared.and_then(|icon| cursors.icon_group(icon)), Some((module, name)));
+        prop_assert_eq!(shared.and_then(|icon| cursors.icon_group(icon)), Some((module, name, IconSize::Default)));
         prop_assert!(shared.is_some_and(|icon| cursors.is_shared_icon(icon) && cursors.undrawn(icon) && !cursors.is_loaded(icon)));
         let Some(created) = cursors.create_icon(Picture::Folder) else { return Err(TestCaseError::fail("作らない")) };
         prop_assert_eq!(cursors.picture(created).and_then(Picture::size), Some((32, 32)));

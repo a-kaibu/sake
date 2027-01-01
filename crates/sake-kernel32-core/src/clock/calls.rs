@@ -10,6 +10,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::codepage::CodePage;
 use crate::ticks::return_words_64;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -40,6 +41,8 @@ pub struct Wall {
 pub struct Clocked<'a> {
     /// 壁時計の今。
     pub wall: Wall,
+    /// 表示の言語 (ANSI コードページ)。
+    pub page: CodePage,
     /// 呼んだプログラムのメモリ。
     pub guest: Guest<'a>,
 }
@@ -136,7 +139,7 @@ pub fn get_local_time(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, H
 /// # 契約
 /// - 後: 上の通り。成功は最後のエラーを 0 にする (guest/clock.golden の zone.id) @test(the_wall_clock_is_written_in_each_form) @test(sake::guests clock::the_default_host_matches_windows)
 pub fn get_time_zone_information(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
-    let info = zone_info(state.wall.bias);
+    let info = zone_info(state.wall.bias, state.page);
     state.guest.write(out, &info)?;
     Ok(Answer::fail(WinError::SUCCESS, TIME_ZONE_ID_UNKNOWN))
 }

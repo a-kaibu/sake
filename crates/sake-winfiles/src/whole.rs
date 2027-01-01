@@ -1,9 +1,12 @@
 //! ファイル全体を読む頼み。読む間は土台が呼んだスレッドを待たせ、読み終えたファイルを閉じてから中身を渡す。
 
-use sake_host::HostPath;
+use sake_host::{FoldedPath, HostPath, Opened};
 use sake_kernel32_core::handles::FileKey;
 use sake_save::Save;
-use sake_winapi::step::Ask;
+use sake_winapi::step::{Ask, Step};
+
+use crate::files::Opening;
+use crate::opening::Creating;
 
 /// ファイル全体を読むあいだの、ほかの書き手の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,4 +71,15 @@ pub enum Unread {
     NoResources,
     /// 読む要求が失敗したか、読む間に長さが変わった。
     Changed,
+}
+
+/// `path` を、ほかの書き手がいても全体を読む頼み。
+pub(crate) const fn reading<N>(path: HostPath, next: N) -> Step<Transfer, N> {
+    Step::Ask(Transfer::Read(ReadWhole { path, writers: Writers::Allowed }), next)
+}
+
+/// 空にして開いた `opened` を表に `path` の名前で入れ、`data` を書くのを頼む。
+pub(crate) fn storing<N>(state: &mut dyn Creating, (opened, path, opening): (Opened, FoldedPath, Opening), data: Vec<u8>, next: N) -> Step<Transfer, N> {
+    let file = state.table().insert(opened.file, path, opening, opened.len);
+    Step::Ask(Transfer::Store(Store { file, data }), next)
 }

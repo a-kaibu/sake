@@ -17,19 +17,22 @@ use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::{Coord, Extent, Flags, Hbrush, Hdc, Hicon, Index};
 use sake_winapi::error::WinError;
 use sake_winapi::portable::PortableArgs;
-use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::word::{FALSE, TRUE};
 
 use crate::captionicons::CaptionIcons;
 use crate::cases::User32Case;
 use crate::cursors::calls::SharedHandles;
 use crate::cursors::icons::{Standing, standing};
-use crate::cursors::{Cursors, Hcursor, Picture};
+use crate::cursors::{Cursors, Hcursor, IconSize, Picture};
 use crate::icon::mono_bit;
-use crate::stretched::{Cells, DRAWN, Side, folded, source};
+use crate::stretched::{Cells, DRAWN, folded};
 
+mod request;
 #[cfg(test)]
 mod tests;
+
+pub use self::request::{Art, Paint};
 
 /// 黒。
 const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
@@ -147,42 +150,6 @@ fn stretched(picture: &Picture, cells: Cells, old: Rgb) -> Option<Rgb> {
     Some(mono_pixel(Part::Normal, Bits { and: plane(and)?, xor: plane(xor)? }, old))
 }
 
-/// 描く頼み。DC `dc` の (`x`, `y`) から大きさ `size` に、絵を描く。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Paint {
-    /// DC。
-    pub dc: u32,
-    /// 左。
-    pub x: i32,
-    /// 上。
-    pub y: i32,
-    /// 描く大きさ。
-    pub size: Size<u32>,
-    /// 絵。
-    pub picture: Picture,
-    /// 描き方。
-    pub method: Method,
-}
-
-impl Paint {
-    /// 描く範囲の (`at.x`, `at.y`) の、元の色 `old` の上に描いた色。絵の無い画素は `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 絵の無い画素は `None` @test(the_paint_draws_the_planes)
-    /// - 後: [`Method::Exact`] は面の画素、[`Method::Stretched`] は元の区間を畳んだ画素 @test(the_paint_draws_the_planes) @test(sake::guests drawsize::the_default_host_matches_windows)
-    #[must_use]
-    pub fn pixel(&self, at: Point<u32>, old: Rgb) -> Option<Rgb> {
-        match self.method {
-            Method::Exact { part } => drawn(&self.picture, part, at, old),
-            Method::Stretched { width, height } => stretched(&self.picture, Cells { columns: source(at.x, Side(width)), lines: source(at.y, Side(height)) }, old),
-        }
-    }
-}
-
-impl Ask for Paint {
-    type Reply = ();
-}
-
 /// DrawIcon と DrawIconEx の借りる状態。
 pub struct View<'a> {
     /// アイコンとカーソル。
@@ -233,7 +200,8 @@ pub trait Form {
     fn asked(view: &View<'_>, args: Self::Args) -> Walk;
 }
 
-/// `DrawIcon(dc, x, y, icon)`。32x32 に [`source`] の区間で引き伸ばして DI_NORMAL と同じに描き TRUE。
+/// `DrawIcon(dc, x, y, icon)`。覚えている絵は 32x32 に [`crate::stretched::source`] の区間で引き伸ばして DI_NORMAL と同じに描き、LoadIcon で読んだ
+/// 資源のアイコンは色の一番多い 32x32 の像を描いて TRUE (Windows 実機 guest/iconcolor.golden)。
 pub struct Plain;
 
 /// `DrawIconEx(DC, x, y, アイコン, 幅, 高さ, 段, ブラシ, 旗)`。
@@ -246,11 +214,19 @@ impl Form for Plain {
         if dc.0 == 0 {
             return no_dc();
         }
-        let Some(picture) = picture_of(view, Hcursor(icon.0))? else {
+        let handle = Hcursor(icon.0);
+        let paint = |art, method| Ok(Step::Ask(Paint { dc: dc.0, x: x.0, y: y.0, size: Size { width: DRAWN, height: DRAWN }, art, method }, ()));
+        if standing(view.cursors, view.made, view.shared, handle) == Standing::Loaded {
+            let Some((module, name, IconSize::Default)) = view.cursors.icon_group(handle) else {
+                return Err(refused(User32Case::UnmeasuredIconPicture));
+            };
+            return paint(Art::Loaded { module, name }, Method::Exact { part: Part::Normal });
+        }
+        let Some(picture) = picture_of(view, handle)? else {
             return no_icon();
         };
         let (width, height) = picture.size().ok_or(refused(User32Case::UnmeasuredIconPicture))?;
-        Ok(Step::Ask(Paint { dc: dc.0, x: x.0, y: y.0, size: Size { width: DRAWN, height: DRAWN }, picture, method: Method::Stretched { width, height } }, ()))
+        paint(Art::Kept(picture), Method::Stretched { width, height })
     }
 }
 
@@ -270,7 +246,7 @@ impl Form for Sizing {
         if step.0 != 0 || brush.0 != 0 || !sized(width, size.0) || !sized(height, size.1) || (picture == Picture::Folder && part != Part::Normal) {
             return Err(refused(User32Case::UnmeasuredDrawIcon));
         }
-        Ok(Step::Ask(Paint { dc: dc.0, x: x.0, y: y.0, size: Size { width: size.0, height: size.1 }, picture, method: Method::Exact { part } }, ()))
+        Ok(Step::Ask(Paint { dc: dc.0, x: x.0, y: y.0, size: Size { width: size.0, height: size.1 }, art: Art::Kept(picture), method: Method::Exact { part } }, ()))
     }
 }
 

@@ -93,7 +93,7 @@ proptest! {
         let pc = 0x1000u64.saturating_add(into);
         let before = Registers { general, ip: pc };
         let found = Section { data: &data, address: 0 }.find(Sought::Address(pc)).unwrap().unwrap();
-        let done = found.stepped(pc, &before, |at| Some(memory(at)));
+        let done = found.stepped(pc, &before, |at| Some(memory(at))).map(|stepped| stepped.caller);
         // (覚えていない行へ戻す表は、どちらも断る)
         prop_assert_eq!(done, reference(&data, pc, &before));
     }
