@@ -14,7 +14,7 @@ use super::{Painting, Shown};
 use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
 use crate::codes::{D3DERR_VIEWPORTDATANOTSET, DD_OK};
-use crate::devices::{Edition, Rasterizer};
+use crate::devices::Edition;
 use crate::objects::{Kind, Table};
 use crate::states::state_default;
 use crate::view::{LIGHT2_WORDS, lamp, material_words};
