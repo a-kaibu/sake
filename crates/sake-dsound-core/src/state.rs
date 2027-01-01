@@ -3,6 +3,7 @@
 use kome::{Instant, ObjectId, ThreadId};
 use sake_save::Save;
 
+use crate::creation::desc::Fallback;
 use crate::object::{Stage, Version};
 use crate::wave::Wave;
 use crate::{clock, cursor, frame, lock};
@@ -58,6 +59,8 @@ pub struct Buffer {
     pub wave: Wave,
     /// データの番地と確保した長さ。一次バッファは持たない。
     pub memory: Option<(u32, u32)>,
+    /// 頼まれた算法を使えないことの知らせ方。
+    pub fallback: Fallback,
     /// 音量 (100 分の 1 デシベル、0 から -10000)。
     pub volume: i32,
     /// パン (100 分の 1 デシベル、-10000 から 10000)。
