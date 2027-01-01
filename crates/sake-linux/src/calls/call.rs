@@ -154,6 +154,10 @@ pub enum Call {
     Scheduling(sake_linux_core::sched_policy::Query),
     /// ptrace。
     Trace,
+    /// process_vm_readv。
+    PeerRead,
+    /// process_vm_writev。
+    PeerWrite,
     /// kill。
     Kill,
     /// getcpu。

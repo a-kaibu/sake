@@ -2,6 +2,7 @@
 
 mod limits;
 mod map;
+mod peers;
 mod positioned;
 mod read;
 mod special;
