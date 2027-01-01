@@ -426,6 +426,7 @@ SetWindowsHookExA@16
 ShowCaret@4
 ShowCursor@4
 ShowScrollBar@12
+ShowOwnedPopups@8
 ShowWindow@8
 ShowWindowAsync@8
 ShutdownBlockReasonCreate@8
