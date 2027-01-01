@@ -194,7 +194,11 @@ impl super::Layout {
         if !prot.allows(Access::Write) {
             return None;
         }
-        let sealed = |area: &&Area| view(area).is_some_and(|view| !view.writable) && area.start < range.end && range.start < area.end;
-        self.areas.as_slice().iter().find(sealed).map(|area| area.start.max(range.start))
+        for area in self.areas.as_slice() {
+            if view(area).is_some_and(|view| !view.writable) && area.start < range.end && range.start < area.end {
+                return Some(area.start.max(range.start));
+            }
+        }
+        None
     }
 }
