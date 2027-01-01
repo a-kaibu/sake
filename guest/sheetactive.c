@@ -3,6 +3,7 @@
  * シートを問うゲスト (中身は guest/sheet.h、資源は guest/sheetactive.rc)。
  */
 #define SHEET_VARIANTS
+#define DUMP_SELECTION
 #include "sheet.h"
 
 #define PSH_WIZARD 0x20u
@@ -20,6 +21,7 @@ void entry(void) {
     static const int shown[] = {195, CANCEL, -1};
     static const int walked[] = {182, 195, NEXT, 195, BACK, 195, CANCEL, -1};
     static const int ended[] = {182, 195, NEXT, 195, NEXT, 195, CANCEL, -1};
+    static const int applied[] = {197, 193, APPLY, 195, CANCEL, -1};
     static const int chosen[] = {195, 101, 195, CANCEL, -1};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     answer = -1;
@@ -39,6 +41,8 @@ void entry(void) {
     run("wizard skip", PSH_WIZARD, 3, 0, walked);
     skipper = 2;
     run("wizard skip last", PSH_WIZARD, 3, 0, ended);
+    skipper = -1;
+    run("apply skip", 0, 3, 0, applied);
     resources = TRUE;
     page_flags = 0x88;
     skipper = 1;

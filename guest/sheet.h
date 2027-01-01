@@ -179,6 +179,11 @@ static void dump(void) {
     put("\r\n");
     each(sheet, 0);
     EnumChildWindows(sheet, each, 0);
+#ifdef DUMP_SELECTION
+    put("  selected ");
+    number((LONG)SendMessageA(GetDlgItem(sheet, 12320), 0x130b, 0, 0));
+    put("\r\n");
+#endif
     SetLastError(now);
 }
 
@@ -468,7 +473,9 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
 #ifdef WATCH_CLOSE
         watching = TRUE;
 #endif
-        if (now == 199) {
+        if (now == 193) {
+            skipper = (int)ask(HWNDTOINDEX, (WPARAM)ask(CURRENTPAGE, 0, 0), 0);
+        } else if (now == 199) {
             veto = (int)ask(HWNDTOINDEX, (WPARAM)ask(CURRENTPAGE, 0, 0), 0);
         } else if (now == 198) {
             veto = -1;
