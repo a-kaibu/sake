@@ -7,7 +7,8 @@ impl Deed {
     ///
     /// # 契約
     /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows) @test(sake::guests deedmods::the_default_host_matches_windows) @test(sake::guests spimods::the_default_host_matches_windows) @test(sake::guests delaymods::the_default_host_matches_windows)
-    pub(super) const fn loads(self) -> &'static [&'static str] {
+    #[must_use]
+    pub const fn loads(self) -> &'static [&'static str] {
         match self {
             Deed::Window => &["combase", "msctf", "msvcrt", "rpcrt4", "ucrtbase", "uxtheme"],
             Deed::Show => &["bcryptprimitives", "kernel.appcore", "oleacc", "oleaut32", "sechost", "textinputframework"],

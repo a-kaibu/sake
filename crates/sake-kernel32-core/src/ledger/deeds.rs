@@ -1,6 +1,10 @@
-//! 読み込みの跡の種類。
+//! DLL を読み込む動作と、プロセスのした動作の印。
 
-use super::*;
+use sake_save::Save;
+
+use crate::counts::Without;
+
+mod loads;
 
 /// DLL を読み込む動作。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,7 +108,7 @@ pub enum Deed {
 
 impl Deed {
     /// 全ての動作。
-    pub(super) const ALL: [Deed; 47] = [
+    pub const ALL: [Deed; 47] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
@@ -173,16 +177,7 @@ impl Deed {
 
 /// プロセスのした動作。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Deeds(pub(super) u64);
-
-/// 表の行の、終わりに書いた動作の印 (書かなければ何もしていない)。
-#[macro_export]
-macro_rules! deeds {
-    () => { $crate::win::companions::Deeds::NONE };
-    ($deed:ident) => { $crate::win::companions::Deeds::of($crate::win::companions::Deed::$deed) };
-}
-
-pub use deeds;
+pub struct Deeds(u64);
 
 impl Deeds {
     /// 何もしていない。
@@ -243,7 +238,7 @@ impl Deeds {
     ///
     /// # 契約
     /// - 後: `others` の動作もしたことになり、他は変わらない @kani(companion_deeds)
-    pub(in crate::win) const fn join(&mut self, others: Deeds) {
+    pub const fn join(&mut self, others: Deeds) {
         self.0 |= others.0;
     }
 
@@ -256,3 +251,6 @@ impl Deeds {
         self.0 & deed.bit() != 0
     }
 }
+
+#[cfg(kani)]
+mod proofs;

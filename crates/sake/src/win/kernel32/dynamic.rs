@@ -14,73 +14,21 @@
 //! 測った行き先の DLL (kernelbase・kernel.appcore・combase を含む) として読み込み、行き先が初めて読み込まれた
 //! ときの最後のエラーも測ったとおりにする (guest/loadexw.golden・guest/winrtinit.golden)。
 
-use crate::win::companions::closure;
-use sake_save::Save;
-use sake_ordered::BTreeMap;
+use sake_kernel32_core::ledger::names::{compared, module_stem};
+use sake_kernel32_core::ledger::present::{Entry, STAYS};
+use sake_winapi::args::Hinstance;
 
-use crate::win::kernel32::library::{compared, module_stem};
 use crate::win::{Env, Windows};
 use crate::end::End;
-
-/// 表の DLL 一つの状態。
-#[derive(Debug, Default, Save)]
-pub struct TableModule {
-    /// 置いたページ (ハンドル)。まだ置いていなければ `None`。
-    pub base: Option<u32>,
-    /// import に書かれたか、一度読み込むと放さない DLL (プロセスの終わりまで読み込んだまま)。
-    pub imported: bool,
-    /// 名前を GetProcAddress で一度でも引き当てたか ([`forwarding::FORWARDING`] の DLL の最初だけ最後のエラーが変わる)。
-    pub resolved: bool,
-    /// `LoadLibraryA` の数から `FreeLibrary` の数を引いた数。
-    pub loads: u32,
-    /// Windows が覚えている DLL のパス (GetModuleFileNameA が書くもの)。読み込むたびに、その読み込み方で決まる。
-    /// import に書かれた DLL は測っていないので `None`。
-    pub path: Option<String>,
-    /// クラスだけの DLL ([`CLASS_DLLS`]) を初めて読み込んだときに使った測った組の位置。
-    pub measured_set: Option<paths::SetIndex>,
-}
-
-/// 測った組の位置の無い [`TableModule`] の欄 (base・imported・loads・path) を並べた形。大きさを比べるためだけに使う。
-type TableModuleWithoutSet = (Option<u32>, bool, u32, Option<String>);
-
-// 表の DLL の状態は起動のときから表に並ぶので、大きくすると全ての実行の確保が増える (bench の起動の alloc_bytes)。
-// 測った組の位置は詰め物に収める (どのポインタの幅でも、位置の無い形と同じ大きさ)。
-const _: () = assert!(core::mem::size_of::<TableModule>() == core::mem::size_of::<TableModuleWithoutSet>(), "TableModule の測った組の位置が詰め物に収まらない (起動の確保が増える)");
-
-/// 表の DLL: ".dll" を外した小文字の名前から状態へ。
-pub type TableModules = BTreeMap<String, TableModule>;
-
-/// 初めの表の DLL: どのプロセスにも読み込まれている DLL を、プロセスの終わりまで読み込んだままのものとして持つ。
-///
-/// # 契約
-/// - 後: [`RESIDENT`] の DLL を import に書かれたものとして持つ表 @test(sake::guests loadexw::the_default_host_matches_windows)
-pub(in crate::win) fn resident_modules() -> TableModules {
-    RESIDENT.iter().map(|&(stem, path)| (stem.to_owned(), TableModule { base: None, imported: true, resolved: false, loads: 0, path: Some(path.to_owned()), measured_set: None })).collect()
-}
 
 impl Windows {
     /// import に書かれた表の DLL を覚える。
     ///
     /// # 契約
     /// - 後: 互換層が作る DLL `module` は (表に関数が一つも無くても) 読み込んだものになる。Windows は import した DLL を
-    ///   全て読み込むので、GetModuleHandleA がハンドルを返す (guest/delphiapp.golden の module.comctl32・module.ole32)。[`KEPT`] の DLL が一緒に読み込む DLL も読み込んだものになる @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests delphiapp::the_default_host_matches_windows)
+    ///   全て読み込むので、GetModuleHandleA がハンドルを返す (guest/delphiapp.golden の module.comctl32・module.ole32)。決まりは [`sake_kernel32_core::ledger::Ledger::import`] @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests delphiapp::the_default_host_matches_windows)
     pub(in crate::win) fn imported_table(&mut self, module: &str) {
-        let stem = module_stem(&compared(module)).to_owned();
-        for &(_, companion, companion_path) in KEPT.iter().filter(|(kept, _, _)| *kept == stem) {
-            let other = self.own.kernel32.table_modules.entry(companion.to_owned()).or_default();
-            if !other.imported && other.loads == 0 {
-                other.path = Some(companion_path.to_owned());
-            }
-            other.imported = true;
-        }
-        if brings_user32(&stem) {
-            keep_user32(&mut self.own.kernel32.table_modules);
-        }
-        together::keep_stays(&mut self.own.kernel32.table_modules, &stem);
-        forwarding::keep(&mut self.own.kernel32.table_modules, &stem);
-        let module = self.own.kernel32.table_modules.entry(stem).or_default();
-        module.imported = true;
-        module.resolved = true;
+        self.own.kernel32.ledger.import(module_stem(&compared(module)));
     }
 
     /// 表の DLL `stem` を import したか読み込んだままか (ページは置かない)。
@@ -89,7 +37,7 @@ impl Windows {
     /// - 後: import に書かれたか、読み込まれたままなら真 @test(sake::guests dialog::the_default_host_matches_windows)
     #[must_use]
     pub fn table_loaded(&self, stem: &str) -> bool {
-        self.own.kernel32.loaded(stem)
+        self.own.kernel32.ledger.loaded(stem)
     }
 
     /// 読み込んだ表の DLL のハンドル (初めてならページを置く)。読み込んでいなければ `None`。
@@ -114,49 +62,19 @@ impl Windows {
     /// - 後: その名前にいつも同じページ @test(sake::guests dynamic::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<u32, End>)]
     pub(in crate::win) fn table_page(&mut self, env: &mut Env<'_>, stem: &str) -> Result<u32, End> {
-        if let Some(base) = self.own.kernel32.table_modules.get(stem).and_then(|module| module.base) {
-            return Ok(base);
+        if let Some(base) = self.own.kernel32.ledger.page(stem) {
+            return Ok(base.0);
         }
         let page = self.place_table_header(env)?.map_err(End::Limit)?.get();
-        self.own.kernel32.table_modules.entry(stem.to_owned()).or_default().base = Some(page);
+        self.own.kernel32.ledger.place(stem, Hinstance(page));
         Ok(page)
     }
 
-    /// ハンドル `base` の表の DLL の名前。
-    ///
-    /// # 契約
-    /// - 後: `base` にページを置いた表の DLL の名前、無ければ `None` @test(sake::guests dynamic::the_default_host_matches_windows)
-    pub(in crate::win) fn table_named(&self, base: u32) -> Option<String> {
-        self.own.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)).map(|(stem, _)| stem.clone())
-    }
-
-    /// ハンドル `base` の読み込んだ表の DLL の、Windows が覚えているパス。
-    ///
-    /// # 契約
-    /// - 後: `base` にページを置いた読み込んだ表の DLL があればそのパス (import に書かれた DLL は測っていない)、無ければ表の DLL でない @test(sake::guests loadexw::the_default_host_matches_windows)
-    pub(in crate::win) fn table_path(&self, base: u32) -> TablePath<'_> {
-        match self.own.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)) {
-            Some((_, TableModule { path: Some(path), imported, loads, .. })) if *imported || *loads != 0 => TablePath::Known(path),
-            Some((stem, _)) if !self.table_loaded(stem) && self.companion(stem) => match together::brought(&self.own.kernel32.table_modules, stem) {
-                Some(path) => TablePath::Known(path),
-                None => TablePath::Unmeasured,
-            },
-            Some((_, module)) if module.imported || module.loads != 0 => TablePath::Unmeasured,
-            Some(_) | None => TablePath::NotTable,
-        }
-    }
-}
-
-
-/// プロセスの終わりまで放さないモジュールの参照の数 (Toolhelp の GlblcntUsage・ProccntUsage。guest/toolmod.golden)。
-const STAYS: u32 = 0xFFFF;
-
-impl Windows {
     /// 基底 `base` のモジュール (実行ファイルか読み込んだ DLL) の、Windows が覚えているパス (ANSI) と参照の数。
     ///
     /// # 契約
     /// - 拒む: そのパスを測っていない表の DLL か、`base` のモジュールが無ければ `None`
-    /// - 後: 実行ファイルと放さない DLL の数は [`STAYS`]、読み込んだ DLL は読み込んだ数、他の DLL と一緒に読み込まれた DLL は、import に書いた DLL が連れてきたなら [`STAYS`]、実行中に読み込んだ DLL が連れてきたなら 1 (guest/toolmod.golden) @test(sake::guests toolmod::the_default_host_matches_windows)
+    /// - 後: 実行ファイルと放さない DLL の数は [`STAYS`]、読み込んだゲストの DLL は読み込んだ数、表の DLL は [`sake_kernel32_core::ledger::present::Present::entry`] @test(sake::guests toolmod::the_default_host_matches_windows)
     pub(in crate::win) fn module_entry(&self, base: u32) -> Option<(&[u8], u32)> {
         if base == self.core.image_base {
             return Some((self.module_path(base)?, STAYS));
@@ -164,43 +82,15 @@ impl Windows {
         if let Some(module) = self.core.modules.iter().find(|module| module.base == base) {
             return Some((module.path.as_bytes(), if module.pinned { STAYS } else { module.loads }));
         }
-        let (stem, module) = self.own.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base))?;
-        if paths::RESIDENT.iter().any(|(name, _)| name == stem) {
-            return Some((paths::measured(stem)?.as_bytes(), STAYS));
-        }
-        // 読み込んだ DLL は読み込み方で決まるパス、一緒に読み込まれただけの DLL はそのファイルの測ったパス。
-        let path = match self.table_path(base) {
-            TablePath::Known(path) => path,
-            TablePath::Unmeasured | TablePath::NotTable if !module.imported && module.loads == 0 => paths::measured(stem)?,
-            TablePath::Unmeasured | TablePath::NotTable => return None,
-        };
-        let brought_by_import = self.own.kernel32.table_modules.iter().any(|(name, other)| other.imported && closure(name).is_some_and(|loads| loads.contains(&stem.as_str())));
-        let usage = match (module.imported, module.loads) {
-            (true, _) => STAYS,
-            (false, 0) => if brought_by_import { STAYS } else { 1 },
-            (false, loads) => loads,
-        };
+        let Entry { path, usage } = self.present().entry(Hinstance(base))?;
         Some((path.as_bytes(), usage))
     }
 }
 
-pub mod forwarding;
-pub mod together;
 pub mod leave;
 pub(in crate::win) mod lock;
 pub mod plug;
 pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};
-pub mod paths;
-pub use self::paths::TablePath;
-use self::paths::{KEPT, RESIDENT, brings_user32, keep_user32};
-#[cfg(test)]
-pub(in crate::win) use self::paths::NAMED_DLLS;
-pub use self::paths::{CLASS_DLLS, named_dll, resident};
-pub mod routes;
-pub(in crate::win) use self::routes::apiset_host;
 
 #[cfg(kani)]
 mod proofs;
-
-#[cfg(test)]
-mod tests;

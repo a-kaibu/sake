@@ -1,5 +1,7 @@
 //! DLL を探して読み、番号を付ける。
 
+use sake_kernel32_core::ledger::names::module_stem;
+
 use super::*;
 
 impl Windows {
@@ -80,7 +82,7 @@ impl Windows {
             return Err(End::Unsupported(Unsupported::ImportCycle(name)));
         }
         let library = self.core.libraries.get(&name).ok_or(state("読み込む DLL の中身が無い"))?;
-        if matches!(library.bytes, Contents::Runtime(_)) && self.own.kernel32.handed_out(kernel32::library::module_stem(&name)) {
+        if matches!(library.bytes, Contents::Runtime(_)) && self.own.kernel32.ledger.page(module_stem(&name)).is_some() {
             return Err(api::unsupported("LoadLibraryA", crate::win::cases::Kernel32Case::RuntimeAfterHandle));
         }
         let image = match crate::pe::parse_dll::<A>(library.bytes.bytes()) {
@@ -98,12 +100,12 @@ impl Windows {
             self.load_library(env, dependency, chain)?;
         }
         chain.pop();
-        let before = table_runtime(&name).then(|| self.own.kernel32.imported_tables());
+        let before = table_runtime(&name).then(|| self.own.kernel32.ledger.imported());
         let module = self.place_module(env, image, bind, name.clone(), path)?;
         if let Some(before) = before {
-            // sake の DLL が何を import するかは Windows の DLL と違う。Windows で一緒に読み込まれる DLL は、名前から決まる ([`super::companions::closure`])。
-            let own = self.own.kernel32.release_imports(&before);
-            self.own.kernel32.drop_tables(&own);
+            // sake の DLL が何を import するかは Windows の DLL と違う。Windows で一緒に読み込まれる DLL は、名前から決まる ([`sake_kernel32_core::ledger::closures::closure`])。
+            let own = self.own.kernel32.ledger.release_imports(&before);
+            self.own.kernel32.ledger.drop_loads(&own);
             self.imported_table(&name);
         }
         self.core.modules.push(Module { needs: needed, ..module });

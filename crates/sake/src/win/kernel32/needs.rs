@@ -18,7 +18,7 @@ use crate::win::kernel32::vm::Look;
 use crate::win::word::Word;
 use crate::win::{GateTarget, Lifespan, Reply, Start, ThreadState, TlsReason, state};
 use super::Kernel32;
-use super::dynamic::TablePath;
+use sake_kernel32_core::process::info::TablePath;
 mod pages;
 pub use pages::{allocate, system_block, Reserving, reserve_committing, release, virtual_free, virtual_query, virtual_alloc, virtual_protect, look, readable, hold_pages, allocated_bytes, stack_span};
 mod modules;

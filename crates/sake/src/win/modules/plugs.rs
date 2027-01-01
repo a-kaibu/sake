@@ -20,14 +20,14 @@ impl Windows {
         let brought: Vec<String> = found.keys().cloned().collect();
         usable.extend(found.into_iter().map(|(name, plug)| (name, Library { path: plug.path, bytes: Contents::Beside(plug.bytes) })));
         self.core.libraries = usable;
-        let before: Vec<String> = self.own.kernel32.imported_tables();
+        let before: Vec<String> = self.own.kernel32.ledger.imported();
         self.load_library(env, root, &mut Vec::new())?;
         self.number_placed(std::iter::once(root))?;
         for name in &brought {
             self.core.libraries.remove(name);
         }
         self.core.libraries.append(&mut aside);
-        let tables = self.own.kernel32.release_imports(&before);
+        let tables = self.own.kernel32.ledger.release_imports(&before);
         let mut placed = Vec::new();
         for module in self.core.modules.iter_mut().skip(first) {
             module.pinned = runtime(&module.name).is_some() && !table_runtime(&module.name);
@@ -49,7 +49,7 @@ impl Windows {
     pub(in crate::win) fn remove_plug(&mut self, env: &mut Env<'_>, name: &str) -> Result<(), End> {
         let index = self.core.modules.iter().position(|loaded| loaded.name == name).ok_or(state("外す DLL が無い"))?;
         let module = self.core.modules.remove(index);
-        self.own.kernel32.drop_tables(&module.tables);
+        self.own.kernel32.ledger.drop_loads(&module.tables);
         let end = Region { base: module.base, len: module.size }.pages().end;
         self.core.patched_pages.retain(|page| !(module.base..end).contains(page));
         self.release(env, Va::new(module.base))

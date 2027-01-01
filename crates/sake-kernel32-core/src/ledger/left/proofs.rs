@@ -1,8 +1,7 @@
 //! 読み込んだ後の最後のエラーの証明。
 
-use super::{Left, Witness, answer, named_rule, rule};
-use crate::win::api::Dll;
-use crate::win::WinError;
+use super::{Left, Witness, answer, named_rule};
+use crate::error::WinError;
 
 /// 書く値は決まり方と答えを分ける DLL だけで決まり、要る DLL の有無が分からないときだけ拒む。
 #[kani::proof]
@@ -57,19 +56,17 @@ fn load_errors_left() {
     }
 }
 
-/// user32 を一緒に読み込む d3dx9_35 と d3dx9_43 は、user32 がまだのときだけ ERROR_SXS_KEY_NOT_FOUND を書き、有れば変えず、分からなければ拒む。
+/// user32 を一緒に読み込む d3dx9_43 は、user32 がまだのときだけ ERROR_SXS_KEY_NOT_FOUND を書き、有れば変えず、分からなければ拒む。
 #[kani::proof]
 #[kani::unwind(11)]
 fn load_error_with_user32() {
     let user32: Option<bool> = kani::any();
     let others: Option<bool> = kani::any();
     let loaded = |witness| if witness == Witness::User32 { user32 } else { others };
-    for left in [Some(rule(Dll::D3dx9)), named_rule("d3dx9_43")] {
-        let Some(left) = left else { unreachable!() };
-        match answer(left, loaded) {
-            Ok(None) => assert_eq!(user32, Some(true)),
-            Ok(Some(error)) => assert!(user32 == Some(false) && error == WinError::SXS_KEY_NOT_FOUND),
-            Err(_) => assert!(user32.is_none()),
-        }
+    let Some(left) = named_rule("d3dx9_43") else { unreachable!() };
+    match answer(left, loaded) {
+        Ok(None) => assert_eq!(user32, Some(true)),
+        Ok(Some(error)) => assert!(user32 == Some(false) && error == WinError::SXS_KEY_NOT_FOUND),
+        Err(_) => assert!(user32.is_none()),
     }
 }

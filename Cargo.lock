@@ -2921,6 +2921,7 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-geom",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-save",

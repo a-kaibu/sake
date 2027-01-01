@@ -976,7 +976,7 @@ process_globals = []
 
 [component.sake-ole32-core]
 about = "ole32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-geom", "sake-num", "sake-ordered", "sake-save", "sake-variant", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-geom", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-variant", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

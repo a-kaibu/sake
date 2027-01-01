@@ -1,11 +1,11 @@
 //! DLL と、一緒に読まれる DLL の表。
 
 /// 一覧の、実行ファイルの次の三つ (実機でいつもこの順)。
-pub(super) const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
+pub const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-pub(super) static CLOSURES: &[(&str, &[&str])] = &[
+pub static CLOSURES: &[(&str, &[&str])] = &[
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -152,3 +152,14 @@ pub(super) static CLOSURES: &[(&str, &[&str])] = &[
     ("xinput1_4", &["cfgmgr32", "combase", "devobj", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "ucrtbase", "user32", "win32u"]),
     ("xinput9_1_0", &["msvcrt"]),
 ];
+
+/// 表の DLL `stem` と一緒に読み込まれる DLL。
+///
+/// # 契約
+/// - 拒む: 測っていない DLL は `None`
+/// - 後: 測った集まり @test(the_closures_are_sorted_and_name_real_modules)
+#[must_use]
+pub fn closure(stem: &str) -> Option<&'static [&'static str]> {
+    let at = CLOSURES.binary_search_by_key(&stem, |(name, _)| *name).ok()?;
+    CLOSURES.get(at).map(|(_, loads)| *loads)
+}

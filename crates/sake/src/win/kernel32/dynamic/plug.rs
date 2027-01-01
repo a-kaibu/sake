@@ -206,7 +206,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, _io: IoId, file: 
         Ok(imports) => {
             let shown = shown(&path).ok_or(unsupported(api, Kernel32Case::NonAsciiName))?;
             for import in &imports {
-                let needed = crate::win::modules::file_name(&import.module).into_owned();
+                let needed = sake_kernel32_core::ledger::names::file_name(&import.module).into_owned();
                 if needed != name && !fetch.needs.contains(&needed) && !fetch.found.contains_key(&needed) {
                     fetch.needs.push(needed);
                 }

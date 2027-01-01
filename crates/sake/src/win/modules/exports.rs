@@ -26,7 +26,7 @@ impl Windows {
             // COM はクラスの登録にあるパスで読み込む。
             held.path = [SYSTEM_DIR, module].concat();
         }
-        self.own.kernel32.drop_tables(&tables);
+        self.own.kernel32.ledger.drop_loads(&tables);
         self.export(module, &Symbol::Name(symbol.to_owned()))
     }
 

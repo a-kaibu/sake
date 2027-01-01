@@ -5,7 +5,9 @@
 //! 外す。見つからなければ NULL と ERROR_MOD_NOT_FOUND。互換層が関数の表で作る DLL (kernel32 など) は
 //! ゲストのメモリに像が無いので、その名前は扱わない (guest/modules.golden)。
 
-use std::borrow::Cow;
+use sake_kernel32_core::ledger::classes::CLASS_DLLS;
+pub use sake_kernel32_core::ledger::names::{compared, module_file, module_stem};
+use sake_kernel32_core::ledger::paths::named_dll;
 
 use sake_num::{Absent, OrAbsent as _};
 
@@ -14,28 +16,15 @@ use sake_kernel32_core::modules::names;
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{At, unsupported};
 use crate::win::error::WinError;
-use crate::win::modules::{file_name, runtime};
+use crate::win::modules::runtime;
 use crate::win::{Env, Reply, Windows};
 use crate::end::End;
-
-/// 名前を、比べるファイルの名前 (小文字) にする。
-///
-/// # 契約
-/// - 後: 終わりが "." ならそれを外した小文字の名前 (拡張子を足さない)、そうでなければ [`file_name`] の名前 @test(sake::guests modules::the_default_host_matches_windows)
-#[must_use]
-pub fn compared(name: &str) -> Cow<'_, str> {
-    match name.strip_suffix('.') {
-        Some(bare) if bare.bytes().any(|byte| byte.is_ascii_uppercase()) => bare.to_ascii_lowercase().into(),
-        Some(bare) => bare.into(),
-        None => file_name(name),
-    }
-}
 
 impl Windows {
     /// 名前のモジュールの基底。
     ///
     /// # 契約
-    /// - 拒む: [`settled_path`] でないパスを含む名前と、読み込んだ表の DLL が測った組 ([`Kernel32::unloaded_is_absent`]) でなく、読み込まれている DLL の集まり ([`Windows::present_modules`]) も分からないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前、
+    /// - 拒む: [`settled_path`] でないパスを含む名前と、読み込んだ表の DLL が測った組 ([`Ledger::unloaded_is_absent`]) でなく、読み込まれている DLL の集まり ([`Windows::present_modules`]) も分からないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前、
     ///   クラスだけの DLL を読み込んだ後の、読み込まれないと測っていないシステムの DLL の名前は `Unsupported`
     /// - 後: 完全な名前なら [`Windows::module_at`]。名前だけなら、実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ (読み込んでいない表の DLL も) `None` @test(sake::guests modules::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str, &str) -> Result<Option<u32>, End>)]
@@ -48,7 +37,7 @@ impl Windows {
         }
         let mut space = names::Folded::new();
         let wanted = names::folded(name, &mut space);
-        if self.own.kernel32.class_dll_runtime(module_stem(&wanted)) {
+        if self.own.kernel32.ledger.class_dll_runtime(module_stem(&wanted)) {
             return Err(unsupported(api, Kernel32Case::ClassDllCompanionLookup));
         }
         if self.exe_file_name().eq_ignore_ascii_case(&wanted) {
@@ -58,28 +47,28 @@ impl Windows {
         // 他の DLL や動作と一緒に読み込まれた DLL (guest/procmods.golden の user32 の後の gdi32 など)。
         // C のランタイム (msvcrt.dll など) は、Windows では実行ファイルと同じ所でなく OS のディレクトリのものが一緒に読み込まれる。
         let system = runtime(&wanted).is_some() || !self.beside_exe(&wanted);
-        if system && !self.table_loaded(stem) && self.companion(stem) {
+        if system && !self.table_loaded(stem) && self.present().companion(stem) {
             return self.present_handle(env, stem).map(Some);
         }
-        if !self.beside_exe(&wanted) && (served(stem) || self.own.kernel32.table_modules.contains_key(stem)) {
+        if !self.beside_exe(&wanted) && (served(stem) || self.own.kernel32.ledger.known(stem)) {
             // 読み込んだ後に全て放した表の DLL は、読み込んでいない。
-            if self.own.kernel32.table_modules.contains_key(stem) {
+            if self.own.kernel32.ledger.known(stem) {
                 return self.table_handle(env, stem);
             }
             // 読み込んでいない DLL は、読み込んだ表の DLL が測った組だけか、読み込まれている DLL の集まりが分かれば無い
             // (guest/loadexw.golden の start.user32.dll、guest/procmods.golden の start など)。
-            return match unloaded(self.own.kernel32.unloaded_is_absent(stem) || self.present_modules().is_ok()) {
+            return match unloaded(self.own.kernel32.ledger.unloaded_is_absent(stem) || self.present_modules().is_ok()) {
                 Unloaded::Absent => Ok(None),
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll)),
             };
         }
         if !self.beside_exe(&wanted) && Self::known_dll(&wanted) {
-            return match unloaded(self.own.kernel32.unloaded_is_absent(stem) || self.present_modules().is_ok()) {
+            return match unloaded(self.own.kernel32.ledger.unloaded_is_absent(stem) || self.present_modules().is_ok()) {
                 Unloaded::Absent => Ok(None),
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::BuiltinDllName)),
             };
         }
-        if !self.beside_exe(&wanted) && Self::absent_dll(&wanted).is_none() && self.own.kernel32.class_dll_may_load(stem) {
+        if !self.beside_exe(&wanted) && Self::absent_dll(&wanted).is_none() && self.own.kernel32.ledger.class_dll_may_load(stem) {
             return Err(unsupported(api, Kernel32Case::ClassDllCompanionLookup));
         }
         Ok(None)
@@ -161,41 +150,21 @@ pub const fn unloaded(only_measured: bool) -> Unloaded {
 }
 
 /// 互換層が名前 `module` の DLL を作るか ([`crate::win::api::Dll`] にあるか、読み込みとウィンドウのクラスだけを作る
-/// [`super::dynamic::CLASS_DLLS`] の DLL か、読み込みと名前だけを作る [`super::dynamic::NAMED_DLLS`] の DLL か)。
+/// [`CLASS_DLLS`] の DLL か、読み込みと名前だけを作る [`NAMED_DLLS`] の DLL か)。
 ///
 /// # 契約
 /// - 後: `module` が関数かインターフェイスを作る DLL か、クラスだけの DLL か、名前だけの DLL なら true @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows)
 #[must_use]
 pub fn served(module: &str) -> bool {
     crate::win::api::Dll::named(module).is_some()
-        || super::dynamic::CLASS_DLLS.iter().any(|class| class.name == module)
-        || super::dynamic::named_dll(module).is_some()
-}
-
-/// ".dll" を外した名前 (互換層の関数の表の DLL の名前)。
-///
-/// # 契約
-/// - 後: 終わりの ".dll" を外した名前。無ければそのまま @test(sake::guests modules::the_default_host_matches_windows)
-#[must_use]
-pub fn module_stem(name: &str) -> &str {
-    name.strip_suffix(".dll").absent(Absent::NotFound, name)
-}
-
-/// [`module_stem`] の逆: 表の DLL の名前 `stem` のファイルの名前。拡張子が .dll でない DLL ([`super::dynamic::NAMED_DLLS`] の
-/// ksproxy.ax) の名前は拡張子を持ったまま、他 (kernel.appcore など) は ".dll" を外してある。
-///
-/// # 契約
-/// - 後: .ax で終わる名前はそのまま、他は ".dll" を足した名前 @test(module_files_are_the_inverse_of_stems)
-#[must_use]
-pub fn module_file(stem: &str) -> String {
-    match stem.rsplit_once('.') {
-        Some((_, "ax")) => stem.to_owned(),
-        _ => [stem, ".dll"].concat(),
-    }
+        || CLASS_DLLS.iter().any(|class| class.name == module)
+        || named_dll(module).is_some()
 }
 
 #[cfg(test)]
 mod tests {
+    use sake_kernel32_core::ledger::paths::NAMED_DLLS;
+
     use super::module_file;
     use super::module_stem;
     use super::served;
@@ -210,7 +179,7 @@ mod tests {
         }
         assert_eq!(module_file("ksproxy.ax"), "ksproxy.ax");
         assert_eq!(module_file("kernel.appcore"), "kernel.appcore.dll");
-        for stem in crate::win::kernel32::dynamic::NAMED_DLLS.map(|dll| dll.name) {
+        for stem in NAMED_DLLS.map(|dll| dll.name) {
             assert!(served(stem), "{stem}");
             assert!(crate::win::api::Dll::named(stem).is_none(), "{stem} は関数の表を持つ");
             assert_eq!(crate::win::exports::exported(stem, "sake_no_such_function"), Some(false), "{stem} の名前を測っていない");

@@ -9,7 +9,6 @@
 use sake_kernel32_core::memory::regions::{At, Region};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
-use std::borrow::Cow;
 
 use super::*;
 use crate::pe::{Export, Exports};
@@ -17,7 +16,8 @@ mod known;
 use known::{KNOWN_DLLS, SYSTEM_DLLS, SYSTEM_MODULES, LISTED_EXTENSIONS, Contents, Embedded, SYSTEM_DIR, SEARCHED_DIR, WEB_BROWSER_DLL};
 pub use known::{AbsentDll, Module, Plug};
 pub(super) use known::{Libraries, Library};
-pub(in crate::win) use known::KERNELBASE_PATH;
+use sake_kernel32_core::ledger::names::file_name;
+use sake_kernel32_core::ledger::paths::KERNELBASE_PATH;
 mod load;
 mod exports;
 mod plugs;
@@ -54,24 +54,6 @@ pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
         libraries.insert(name.to_owned(), Library { path, bytes: Contents::Runtime(Embedded::Built(bytes)) });
     }
     libraries
-}
-
-/// 拡張子の無いモジュールの名前に足す拡張子。
-pub(super) const DLL_SUFFIX: &str = ".dll";
-
-/// import に書かれたモジュールの名前を、探すときの名前 (小文字、拡張子が無ければ `.dll`) にする。
-///
-/// # 契約
-/// - 後: 小文字にし、拡張子が無ければ `.dll` を足した名前。もうその形なら `module` を借りる (文字列を確保しない) @test(a_search_name_is_borrowed_when_already_in_shape)
-pub(super) fn file_name(module: &str) -> Cow<'_, str> {
-    let dotted = module.contains('.');
-    if dotted && !module.bytes().any(|byte| byte.is_ascii_uppercase()) {
-        return Cow::Borrowed(module);
-    }
-    let suffix = if dotted { "" } else { DLL_SUFFIX };
-    let mut name = [module, suffix].concat();
-    name.make_ascii_lowercase();
-    name.into()
 }
 
 /// アドレス `at` を含む最初のイメージの基底・RVA・記録。範囲は [基底, 基底 + 大きさ)。
@@ -185,16 +167,6 @@ mod tests {
         for extension in ["exe", "xyz"] {
             assert!(crate::win::Windows::absent_dll(&format!("sake_no_such_library.{extension}")).is_none(), "{extension}");
             assert!(!crate::win::Windows::present_dll(&format!("sake_no_such_library.{extension}")), "{extension}");
-        }
-    }
-
-    /// 探す名前は小文字で拡張子つき。もうその形の名前は写さない。
-    #[test]
-    fn a_search_name_is_borrowed_when_already_in_shape() {
-        for (written, name) in [("KERNEL32.dll", "kernel32.dll"), ("User32", "user32.dll"), ("gdi32", "gdi32.dll"), ("Winspool.DRV", "winspool.drv"), ("sake.dll", "sake.dll")] {
-            let found = super::file_name(written);
-            assert_eq!(found, name);
-            assert_eq!(matches!(found, super::Cow::Borrowed(_)), written == name, "{written}");
         }
     }
 

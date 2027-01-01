@@ -34,7 +34,7 @@ impl ProcessFacts for Ctx<'_, '_, Kernel32> {
     }
 
     fn table_path(&self, module: Hinstance) -> TablePath<'_> {
-        self.view().table_path(module.0)
+        self.view().present().path(module)
     }
 
     fn image_base(&self) -> u32 {

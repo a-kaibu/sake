@@ -141,6 +141,3 @@ pub(super) const SEARCHED_DIR: &str = "C:\\Windows\\SYSTEM32\\";
 
 /// WebBrowser の部品 (CLSID Shell.Explorer) を持つ Windows の DLL の名前。
 pub(super) const WEB_BROWSER_DLL: &str = "ieframe.dll";
-
-/// Windows が覚えている kernelbase.dll のパス (大文字の綴り、guest/loadexw.golden の start.kernelbase.dll)。
-pub(in crate::win) const KERNELBASE_PATH: &str = r"C:\Windows\System32\KERNELBASE.dll";
