@@ -78,7 +78,7 @@ static void map(void) {
 static void configure(void) {
     static const enum zFeature present[] = {
         zFEAT_AA64EL0, zFEAT_AA64EL1, zFEAT_AA64EL2, zFEAT_AA64EL3, zFEAT_EL0, zFEAT_EL1, zFEAT_EL2, zFEAT_EL3,
-        zFEAT_AdvSIMD, zFEAT_FP, zFEAT_CRC32, zFEAT_LSE,
+        zFEAT_AdvSIMD, zFEAT_FP, zFEAT_CRC32, zFEAT_LSE, zFEAT_AES, zFEAT_PMULL, zFEAT_SHA1, zFEAT_SHA256,
     };
     /* z__InitSystem は機能の表も作り直すので、機能はその後で決める。 */
     z__InitSystem(UNIT);

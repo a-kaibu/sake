@@ -10,7 +10,7 @@ use sake_winapi::portable::{IconInfoOut, Portable};
 use sake_winapi::step::{Operation, Step};
 use sake_winapi::word::{FALSE, TRUE, Word};
 
-use super::{Colors, GetIconInfo, Planes, Reading, View, Writing, copied, listed, planes_of};
+use super::{Colors, GetIconInfo, Planes, Reading, View, Writing, copied, listed, planes_of, resource};
 use crate::captionicons::CaptionIcons;
 use crate::cases::User32Case;
 use crate::cursors::calls::{SharedCursors, SharedHandles};
@@ -107,5 +107,33 @@ proptest! {
         let written: Vec<u8> = (INFO..INFO + 20).filter_map(|at| memory.get(&at).copied()).collect();
         let expected: Vec<u8> = [0, x.cast_unsigned(), y.cast_unsigned(), mask, color].iter().flat_map(|word| word.to_le_bytes()).collect();
         prop_assert_eq!(written, expected);
+    }
+}
+
+/// 幅と高さ 16 の 1 ビットの像 (見出し、色の表 2 色、XOR の面、AND の面)。
+fn icon_image(plane: u8) -> Vec<u8> {
+    let mut image = Vec::new();
+    for word in [40_u32, 16, 32] {
+        image.extend(word.to_le_bytes());
+    }
+    image.extend(1_u16.to_le_bytes());
+    image.extend(1_u16.to_le_bytes());
+    image.resize(40, 0);
+    image.extend([0, 0, 0, 0, 255, 255, 255, 0]);
+    image.resize(image.len().saturating_add(128), plane);
+    image
+}
+
+#[test]
+fn a_short_image_is_refused() {
+    assert_eq!(resource(&[40, 0, 0, 0], 16), Err(User32Case::CursorImageForm));
+}
+
+proptest! {
+    #[test]
+    fn a_resource_icon_is_listed_at_the_asked_side(plane in any::<u8>(), side in prop_oneof![Just(16_u32), Just(32)]) {
+        let planes = resource(&icon_image(plane), side).map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
+        prop_assert_eq!(planes.size, (side, side));
+        prop_assert!(planes.icon);
     }
 }

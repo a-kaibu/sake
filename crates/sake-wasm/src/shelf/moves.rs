@@ -79,7 +79,7 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
         }
         self.remove(start);
         let pages = &mut self.pages;
-        let Some(kept) = self.parked.take(start, gate, assumed, |span| pages.read(bus, span)) else { return false };
+        let Some(kept) = self.parked.take(start, gate, assumed, |spans| pages.read_all(bus, spans)) else { return false };
         self.make_room(bus, 0, meter);
         self.insert(bus, kept.content, kept.module, kept.gate)
     }
