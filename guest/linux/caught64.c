@@ -720,7 +720,6 @@ static void system_instructions(void) {
     TRIED("str (%1)", "r"((word)0xffff800000000000));
     TRIED("smsw (%1)", "r"((word)0x8000000000000000));
     TRIED("sldt (%1)", "r"((word)-1));
-    TRIED(".byte 0x26, 0x36, 0x0f, 0x01, 0x07", "D"(table));
     TRIED(".byte 0x48, 0x26, 0x0f, 0x00, 0xc8", "c"((word)0));
     TRIED("verr (%1)", "r"((word)0));
     TRIED("cli", "r"((word)0));

@@ -98,7 +98,8 @@ pub(super) fn control_move(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8
 
 /// 接頭辞 `prefixes` の付いた SGDT・SIDT・SLDT・STR・SMSW を、Linux が #GP の中で解読して肩代わりできる形でなければ、
 /// #GP のままにする。カーネルの解読器は、REX を番号の直前の一つだけ読み、違う接頭辞は 4 種類まで覚え、メモリの形では覚えた中の
-/// セグメントの接頭辞が二つあると断る (実機の Linux で測った)。
+/// セグメントの接頭辞が二つあると断る (Linux 6.18 で測った)。7.0 はセグメントの接頭辞を数える繰り返しが壊れていて
+/// (CVE-2026-99186)、FS と GS の基底を無視し、CS の接頭辞で戻らなくなる。sake は直った Linux に合わせる。
 pub(super) fn emulated(prefixes: &[u8], op: Op) -> Op {
     let memory = if let Op::System(SystemOp::StoreTable { .. }) = op {
         true

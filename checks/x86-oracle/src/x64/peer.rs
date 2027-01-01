@@ -73,6 +73,15 @@ pub(super) fn register_extension(bytes: &[u8]) -> bool {
     matches!(opcode.copied().take(3).collect::<Vec<_>>()[..], [0x0F, 0x01, 0xC0..=0xFF])
 }
 
+/// セグメントの接頭辞の付いた、0F 00 か 0F 01 のメモリの形か。#GP を肩代わりする Linux の接頭辞の扱いは版で替わり、
+/// 7.0 は CS の接頭辞でカーネルから戻らなくなる (CVE-2026-99186) ので、実 CPU では動かさない。
+pub(super) fn segment_prefixed_system(bytes: &[u8]) -> bool {
+    let is_prefix = |byte: &&u8| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3);
+    let segment = bytes.iter().take_while(is_prefix).any(|byte| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x64 | 0x65));
+    let opcode: Vec<u8> = bytes.iter().skip_while(is_prefix).copied().take(3).collect();
+    segment && matches!(opcode[..], [0x0F, 0x00 | 0x01, 0x00..=0xBF])
+}
+
 /// CPU の作り手や機能で意味の変わる命令か。sake-x64 は Intel の意味に従い、機能は CPUID で名乗るものだけを持つ。
 pub(super) fn differs_by_cpu(op: Op, bytes: &[u8], peer: Peer) -> bool {
     let intel = peer.intel();
