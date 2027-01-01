@@ -3,12 +3,9 @@
 use crate::program::Program;
 use crate::store::Store;
 use crate::table::{Access, Opened, Status, Target};
-use core::ops::Range;
 use sake_ordered::BTreeSet;
 
-use sake_num::len64;
-
-use crate::{Answer, Change, Failure, FileId, Files};
+use crate::{Answer, Change, Failure, Files};
 
 /// 写したファイル一つの、今の様子。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,7 +27,6 @@ impl<S: Store> Files<S> {
         self.tree.hold(node);
         let (description, number) = self.table.map_unnamed(Target::Node(node), Opened { access: Access::Read, status: Status::NONE, written: false, kept: 0 })?;
         self.tree.opened(description, reference.clone());
-        self.tree.count_changes(node);
         let reached = self.tree.reached_open(description, node)?;
         self.tree.tell(&reached, Change::Opened)?;
         self.tree.tell(&reached, Change::Accessed)?;
@@ -58,7 +54,6 @@ impl<S: Store> Files<S> {
     pub fn keep_mapped_open(&mut self, fd: i32) -> Answer<Option<u32>> {
         let description = self.table.description_id(fd)?;
         let Some(node) = self.tree.opening(description).map(|reference| reference.node) else { return Ok(None) };
-        self.tree.count_changes(node);
         self.table.map(description).map(Some)
     }
 
@@ -81,36 +76,6 @@ impl<S: Store> Files<S> {
             self.ended(ended)?;
         }
         Ok(())
-    }
-
-    /// 覚えた番号 `file` のファイルの内容の版。内容を変えるたびに違う値になる。
-    ///
-    /// # 契約
-    /// - 拒む: 覚えの無い番号なら `Failure::Broken`
-    /// - 後: 覚えてから内容を変えた回数 @test(sake-files::mapped a_mapped_file_keeps_showing_its_contents)
-    pub fn mapped_version(&self, file: u32) -> Answer<u64> {
-        Ok(self.tree.mapped_changes(self.table.mapping(file)?)?.1)
-    }
-
-    /// 覚えた番号 `file` のファイルの内容のうち、位置の範囲 `range` の所。名前や記述子が無くなっても読める。
-    ///
-    /// # 契約
-    /// - 拒む: 覚えの無い番号なら `Failure::Broken`、読めなければ `Refusal::Io`
-    /// - 後: ファイルの終わりより手前の内容 @test(sake-files::mapped a_mapped_file_keeps_showing_its_contents)
-    pub fn mapped_part(&mut self, file: u32, range: Range<u64>) -> Answer<Vec<u8>> {
-        let node = self.tree.mapped_changes(self.table.mapping(file)?)?.0;
-        let length = self.length(FileId(node))?.min(range.end).saturating_sub(range.start);
-        let mut part = vec![0; usize::try_from(length).map_err(|_| Failure::Broken("写す長さがホストの番地を超える"))?];
-        let mut done = 0;
-        while let Some(rest) = part.get_mut(done..).filter(|rest| !rest.is_empty()) {
-            let count = self.contents(FileId(node), range.start.saturating_add(len64(done)), rest)?;
-            if count == 0 {
-                break;
-            }
-            done = done.saturating_add(count);
-        }
-        part.truncate(done);
-        Ok(part)
     }
 
     /// 覚えた番号 `file` のファイルの今の様子。
