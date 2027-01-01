@@ -1,5 +1,4 @@
 //! i386 の番号の表。
-
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::{sched_policy::Query, select::Timeout};
 use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
