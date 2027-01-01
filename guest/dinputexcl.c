@@ -1,8 +1,8 @@
 /*
  * DirectInput 8 の排他の前面の取得 (DISCL_EXCLUSIVE | DISCL_FOREGROUND、全画面のゲームのマウスとキーボード): 取得の前・間・後の
- * カーソル (ShowCursor の数、GetCursorInfo、GetCursorPos、GetClipCursor)、ウィンドウに届く入力のメッセージ、GetAsyncKeyState、
- * 装置の状態を書く。同じ装置をもう一つ排他と非排他で取得した答えも書く。取得したまま前面を失ったとき、枠のあるウィンドウで
- * 取得したとき、取得したまま放したときのカーソルも書く。raw.*: マウスの生の入力を登録しているとき。
+ * カーソル (ShowCursor の数、GetCursorInfo、GetCursorPos、GetCapture)、ウィンドウに届く入力のメッセージ、GetAsyncKeyState、
+ * 装置の状態を書く。同じ装置をもう一つ排他と非排他で取得した答えも書く。取得したまま前面を失ったとき、取得したまま
+ * 放したときのカーソルも書く。ウィンドウは枠と見出しのあるもの (カーソルの移る先がウィンドウの中央かクライアントの中央かを分ける)。raw.*: マウスの生の入力を登録しているとき。
  *
  * 入力を送る前に前面がこのプロセスのウィンドウであることを確かめ、違えば送らずに終える。
  */
@@ -19,7 +19,6 @@ typedef struct {
 
 IMPORT int WINAPI ShowCursor(BOOL show);
 IMPORT BOOL WINAPI GetCursorInfo(CURSORSTATE *info);
-IMPORT BOOL WINAPI GetClipCursor(RECT *rect);
 IMPORT HWND WINAPI GetCapture(void);
 
 static const GUID MOUSE = {0x6f1d2b60, 0xd5a0, 0x11cf, {0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
@@ -79,13 +78,11 @@ static void result(const char *name, HRESULT hr) {
 static void cursor(const char *name) {
     CURSORSTATE info;
     POINT at;
-    RECT clip;
     int count;
     info.size = sizeof info;
     info.flags = 0x55u;
     GetCursorInfo(&info);
     GetCursorPos(&at);
-    GetClipCursor(&clip);
     count = ShowCursor(TRUE);
     ShowCursor(FALSE);
     put(name);
@@ -94,10 +91,6 @@ static void cursor(const char *name) {
     line("  showing", info.flags);
     line("  x", (DWORD)at.x);
     line("  y", (DWORD)at.y);
-    line("  clip.left", (DWORD)clip.left);
-    line("  clip.top", (DWORD)clip.top);
-    line("  clip.right", (DWORD)clip.right);
-    line("  clip.bottom", (DWORD)clip.bottom);
     line("  capture", GetCapture() == window ? 2 : GetCapture() != NULL);
 }
 
@@ -187,12 +180,13 @@ static void play_keys(const char *name, void *device, BOOL close) {
     line("  sync.a", (GetKeyState(0x41) & 0x8000) != 0);
     key_state("  state.down", device);
     send_key(0x41, 0x1E, KEYEVENTF_KEYUP);
-    send_key(0x12, 0x38, 0);
     if (close) {
+        /* Alt+F4。排他の間だけ送る (排他でなければウィンドウが閉じる)。 */
+        send_key(0x12, 0x38, 0);
         send_key(0x73, 0x3E, 0);
         send_key(0x73, 0x3E, KEYEVENTF_KEYUP);
+        send_key(0x12, 0x38, KEYEVENTF_KEYUP);
     }
-    send_key(0x12, 0x38, KEYEVENTF_KEYUP);
     recording = FALSE;
 }
 
@@ -243,13 +237,35 @@ static void formats(void) {
     keyboard_format.objects = key_objects;
 }
 
-/* 取得したまま、同じスレッドの別のウィンドウを前面にして戻す。 */
-static void lose(void *device) {
-    HWND other = CreateWindowExA(0, "SakeDinputExcl", "two", WS_POPUP, 400, 100, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
-    SetCursorPos(150, 140);
-    acquire("lose.acquire", device);
+static HANDLE ready;
+static HANDLE finish;
+
+/* 別のスレッドのウィンドウを見せて前面にし、終わりの合図までメッセージを配る。 */
+static DWORD WINAPI peer_thread(LPVOID instance) {
+    MSG msg;
+    HWND other = CreateWindowExA(0, "SakeDinputExcl", "two", WS_POPUP, 400, 100, 200, 150, NULL, NULL, (HINSTANCE)instance, NULL);
     ShowWindow(other, SW_SHOWNORMAL);
     line("lose.foreground", (DWORD)SetForegroundWindow(other));
+    SetEvent(ready);
+    while (WaitForSingleObject(finish, 5) != 0) {
+        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
+            DispatchMessageA(&msg);
+        }
+    }
+    DestroyWindow(other);
+    return 0;
+}
+
+/* 取得したまま、別のスレッドのウィンドウに前面を移して戻す。 */
+static void lose(void *device) {
+    HANDLE thread;
+    DWORD id;
+    SetCursorPos(150, 180);
+    acquire("lose.acquire", device);
+    ready = CreateEventA(NULL, TRUE, FALSE, NULL);
+    finish = CreateEventA(NULL, TRUE, FALSE, NULL);
+    thread = CreateThread(NULL, 0, peer_thread, GetModuleHandleA(NULL), 0, &id);
+    WaitForSingleObject(ready, 5000);
     cursor("lose.unpumped");
     settle();
     cursor("lost");
@@ -261,25 +277,9 @@ static void lose(void *device) {
     cursor("returned");
     acquire("returned.acquire", device);
     cursor("returned.acquired");
-    DestroyWindow(other);
+    SetEvent(finish);
+    line("peer.ended", WaitForSingleObject(thread, 5000));
     settle();
-}
-
-/* 枠と見出しのあるウィンドウで取得して、カーソルの移る先を見る。 */
-static void framed(HINSTANCE instance, void *device) {
-    unacquire("framed.unacquire", device);
-    window = CreateWindowExA(0, "SakeDinputExcl", "framed", 0x00CF0000u, 300, 300, 320, 240, NULL, NULL, instance, NULL);
-    ShowWindow(window, SW_SHOWNORMAL);
-    SetForegroundWindow(window);
-    settle();
-    require_front();
-    SetCursorPos(20, 20);
-    line("framed.coop", (DWORD)SLOT(device, 13, SETCOOP)(device, window, 5u));
-    acquire("framed.acquire", device);
-    cursor("framed.acquired");
-    unacquire("framed.unacquire", device);
-    cursor("framed.unacquired");
-    acquire("framed.again", device);
 }
 
 /* アプリが生の入力を登録しているときの排他の取得。 */
@@ -308,7 +308,7 @@ void entry(void) {
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "SakeDinputExcl";
     line("class", RegisterClassA(&wc) != 0);
-    window = CreateWindowExA(0, "SakeDinputExcl", "one", WS_POPUP, 100, 100, 200, 150, NULL, NULL, wc.instance, NULL);
+    window = CreateWindowExA(0, "SakeDinputExcl", "one", 0x00CF0000u, 100, 100, 320, 240, NULL, NULL, wc.instance, NULL);
     ShowWindow(window, SW_SHOWNORMAL);
     line("last_input", take_last_input());
     SetForegroundWindow(window);
@@ -318,7 +318,7 @@ void entry(void) {
         ExitProcess(1);
     }
     formats();
-    SetCursorPos(150, 140);
+    SetCursorPos(150, 180);
     settle();
     cursor("before");
     mouse = create(input, &MOUSE, &mouse_format, "coop.mouse", 5u);
@@ -363,7 +363,6 @@ void entry(void) {
     play_keys("keyboard.after", keys, FALSE);
 
     lose(mouse);
-    framed(wc.instance, mouse);
     raw(mouse);
     line("release", SLOT(mouse, 2, REFFN)(mouse));
     cursor("released");

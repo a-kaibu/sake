@@ -16,7 +16,7 @@ fn by_bits(flags: u32, windowless: bool) -> Cooperative {
         (true, _, _) => Cooperative::Windowless,
         (false, false, _) => Cooperative::Foreground,
         (false, true, true) => Cooperative::Unsupported,
-        (false, true, false) => Cooperative::Unmeasured,
+        (false, true, false) => Cooperative::Exclusive,
     }
 }
 

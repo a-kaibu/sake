@@ -457,6 +457,9 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     if ctx.dll().window(send.hwnd.0).is_some() {
                         let now = ctx.dll_mut().marks.deactivated(send.hwnd, moves).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
                         let alarms = ctx.dll().desktop.feeds.lost(send.hwnd, now);
+                        for number in ctx.dll().desktop.feeds.grabbed_by(send.hwnd) {
+                            ctx.dll_mut().release_grab(number);
+                        }
                         input::ring(ctx.env(), alarms)?;
                     }
                 }

@@ -69,6 +69,8 @@ pub struct Listening {
     pub window: Option<(Hwnd, u32)>,
     /// 立てるイベント。
     pub event: Option<ObjectId>,
+    /// 排他の取得か (その装置の入力を普通のメッセージにしない)。
+    pub exclusive: bool,
 }
 
 /// 出来事の行き先が受ける装置。

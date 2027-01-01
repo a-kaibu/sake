@@ -2,7 +2,7 @@
 //!
 //! 装置が持つのは行き先の番号だけで、中身 ([`Feed`]) はここにある。出来事の通し番号は全ての装置で一つ。
 
-use kome::{ObjectId, ProcessId};
+use kome::{ObjectId, ProcessId, ThreadId};
 use sake_input_core::dinput::queue::{Arrival, Feed, Stamp};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -41,13 +41,15 @@ pub struct Watch {
     active: bool,
     /// 立てるイベント。
     alarm: Option<Alarm>,
+    /// 排他に取得している間の、ウィンドウのスレッド。
+    grab: Option<ThreadId>,
 }
 
 impl Watch {
     /// 取得したばかりの装置の行き先。
     #[must_use]
     pub const fn new(feed: Feed, listener: Listener, window: Option<(Hwnd, u32)>, alarm: Option<Alarm>) -> Watch {
-        Watch { feed, listener, window, active: true, alarm }
+        Watch { feed, listener, window, active: true, alarm, grab: None }
     }
 
     /// 出来事を受けるのをやめる (バッファは残す)。
@@ -111,6 +113,39 @@ impl Feeds {
     /// 番号 `number` の行き先。
     pub fn get_mut(&mut self, number: u32) -> Option<&mut Watch> {
         self.watches.get_mut(&number)
+    }
+
+    /// 番号 `number` の行き先を、スレッド `thread` の排他の取得にする。
+    pub(crate) fn take_grab(&mut self, number: u32, thread: ThreadId) -> Option<Listener> {
+        let watch = self.watches.get_mut(&number)?;
+        watch.grab = Some(thread);
+        Some(watch.listener)
+    }
+
+    /// 番号 `number` の行き先の排他の取得をやめ、していたならその装置の種類とスレッドを返す。
+    pub(crate) fn give_grab(&mut self, number: u32) -> Option<(Listener, ThreadId)> {
+        let watch = self.watches.get_mut(&number)?;
+        watch.grab.take().map(|thread| (watch.listener, thread))
+    }
+
+    /// ウィンドウ `hwnd` に結び付いた排他の取得の行き先の番号。
+    pub(crate) fn grabbed_by(&self, hwnd: Hwnd) -> Vec<u32> {
+        let mut numbers = Vec::new();
+        for (number, watch) in &self.watches {
+            if watch.grab.is_some() && watch.window.is_some_and(|(bound, _)| bound == hwnd) {
+                numbers.push(*number);
+            }
+        }
+        numbers
+    }
+
+    /// キーボード (`keyboard`) かマウスを排他に取得している行き先があるか。
+    ///
+    /// # 契約
+    /// - 後: その種類の装置の排他の取得があるときだけ真 @test(grabs_are_told_apart_by_kind)
+    #[must_use]
+    pub fn grabbed(&self, keyboard: bool) -> bool {
+        self.watches.values().any(|watch| watch.grab.is_some() && (watch.listener == Listener::Keyboard) == keyboard)
     }
 
     /// ウィンドウ `hwnd` が `now` 回目に活性でなくなったときに、取得を失う行き先の立てるイベント。
@@ -201,6 +236,20 @@ mod tests {
         feeds.get_mut(classic).unwrap().stop();
         feeds.report(Report::Button(0, false), 5, |_| Some(0));
         assert_eq!(read(&mut feeds, classic), []);
+    }
+
+    #[test]
+    fn grabs_are_told_apart_by_kind() {
+        let mut feeds = Feeds::default();
+        let mouse = feeds.open(watch(Listener::Mouse, Some((Hwnd(5), 0))));
+        assert!(!feeds.grabbed(false));
+        let thread = kome::ThreadId::saved(3, core::num::NonZeroU32::MIN, kome::InstanceId::new(1));
+        assert_eq!(feeds.take_grab(mouse, thread), Some(Listener::Mouse));
+        assert_eq!((feeds.grabbed(false), feeds.grabbed(true)), (true, false));
+        assert_eq!(feeds.grabbed_by(Hwnd(5)), [mouse]);
+        assert_eq!(feeds.give_grab(mouse), Some((Listener::Mouse, thread)));
+        assert_eq!(feeds.give_grab(mouse), None);
+        assert!(!feeds.grabbed(false));
     }
 
     #[test]

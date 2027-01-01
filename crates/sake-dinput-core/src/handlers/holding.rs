@@ -24,7 +24,7 @@ pub fn acquired<D: Desk>(view: &mut View<'_, D>, this: u32) -> Result<bool, Halt
 ///
 /// # Errors
 ///
-/// 装置でないポインタ、[`level`] の測っていない旗、無いウィンドウは拒む。
+/// 装置でないポインタ、無いウィンドウは拒む。
 ///
 /// # 契約
 /// - 後: 取得していれば (旗とウィンドウに依らず) DIERR_ACQUIRED、[`level`] の失敗の値、子ウィンドウなら E_HANDLE、他は据えて DI_OK。最後のエラーは変えない @test(the_level_is_set_while_idle) @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
@@ -36,7 +36,6 @@ pub fn set_cooperative_level<D: Desk>(mut view: View<'_, D>, (this, hwnd, flags)
     let wanted = match level(hwnd, flags.0) {
         LevelAnswer::Set(wanted) => wanted,
         LevelAnswer::Fail(result) => return Ok(Answer::new(result)),
-        LevelAnswer::Unmeasured => return Err(Halt::Refused(Dinput8Case::OtherCooperativeFlags.into())),
     };
     if hwnd.0 != 0 && !view.desk.attachable(hwnd).ok_or(Halt::Refused(Dinput8Case::MissingWindow.into()))? {
         return Ok(Answer::new(E_HANDLE));
@@ -75,7 +74,7 @@ fn listen<D: Desk>(view: &mut View<'_, D>, this: u32) -> Result<(), Halt> {
     let absolute = held.absolute().absent(Absent::Unset, shape.is_absolute());
     let carried = held.carried();
     let feed = Feed::new(shape, kept.absent_with(Absent::NotFound, || Buffer::new(held.buffer())), absolute, [carried.x, carried.y, carried.wheel]);
-    let number = view.desk.open(Listening { feed, listener, window: held.watched(), event: held.event() });
+    let number = view.desk.open(Listening { feed, listener, window: held.watched(), event: held.event(), exclusive: held.exclusive() });
     device(view.objects, this)?.listen(number);
     Ok(())
 }

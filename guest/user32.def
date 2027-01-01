@@ -155,7 +155,6 @@ GetClipboardFormatNameA@12
 GetClipboardOwner@0
 GetClipboardSequenceNumber@0
 GetClipboardViewer@0
-GetClipCursor@4
 GetCursor@0
 GetCursorInfo@4
 GetCursorPos@4

@@ -150,6 +150,7 @@ impl Desk for UserDesk<'_> {
     }
 
     fn stop(&mut self, feed: u32) {
+        self.user.release_grab(feed);
         if let Some(watch) = self.user.desktop.feeds.get_mut(feed) {
             watch.stop();
         }
@@ -160,10 +161,11 @@ impl Desk for UserDesk<'_> {
     }
 
     fn close(&mut self, feed: u32) {
+        self.user.release_grab(feed);
         self.user.desktop.feeds.close(feed);
     }
 
-    fn open(&mut self, Listening { feed, listener, window, event }: Listening) -> u32 {
+    fn open(&mut self, Listening { feed, listener, window, event, exclusive }: Listening) -> u32 {
         let listener = match listener {
             Heard::Keyboard => Listener::Keyboard,
             Heard::ClassicMouse => Listener::ClassicMouse,
@@ -171,7 +173,11 @@ impl Desk for UserDesk<'_> {
         };
         let process = self.process;
         let alarm = event.map(|event| Alarm { process, event });
-        self.user.desktop.feeds.open(Watch::new(feed, listener, window, alarm))
+        let number = self.user.desktop.feeds.open(Watch::new(feed, listener, window, alarm));
+        if exclusive && let Some((hwnd, _)) = window {
+            self.user.grab(number, hwnd);
+        }
+        number
     }
 
     fn read(&mut self, feed: u32, want: u32, peek: bool) -> Option<Read> {

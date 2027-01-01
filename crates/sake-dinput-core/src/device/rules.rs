@@ -16,6 +16,8 @@ pub enum Level {
     Background,
     /// DISCL_NONEXCLUSIVE | DISCL_FOREGROUND とそのウィンドウ。
     Foreground(Hwnd),
+    /// DISCL_EXCLUSIVE | DISCL_FOREGROUND とそのウィンドウ。
+    Exclusive(Hwnd),
 }
 
 /// 前面のウィンドウと、装置の協調レベルのウィンドウが活性でなくなった回数。
@@ -85,14 +87,12 @@ pub enum LevelAnswer {
     Set(Level),
     /// 失敗の値。
     Fail(u32),
-    /// Windows で測っていない。
-    Unmeasured,
 }
 
 /// SetCooperativeLevel(`hwnd`, `flags`) の答え (取得している装置は別に断る)。
 ///
 /// # 契約
-/// - 拒む: DISCL_EXCLUSIVE と DISCL_FOREGROUND の組は `Unmeasured`
+/// - 拒む: 無し
 /// - 後: 排他の二つの旗のちょうど一つと、前面の二つの旗のちょうど一つと、DISCL_NOWINKEY の有無だけでなければ DIERR_INVALIDPARAM。DISCL_NONEXCLUSIVE | DISCL_BACKGROUND の他の NULL のウィンドウは E_HANDLE。DISCL_BACKGROUND と DISCL_EXCLUSIVE か DISCL_NOWINKEY の組は E_NOTIMPL。他はその協調レベルで、DISCL_NOWINKEY は装置の状態にもウィンドウに届くキーにも出ない (止めるのはシェルのキーで、ゲストから見えない) @test(sake::guests dinputlevel::the_default_host_matches_windows) @kani(dinput_cooperative_level)
 #[must_use]
 pub const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
@@ -102,6 +102,6 @@ pub const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
         Cooperative::Invalid => LevelAnswer::Fail(DIERR_INVALIDPARAM),
         Cooperative::Windowless => LevelAnswer::Fail(E_HANDLE),
         Cooperative::Unsupported => LevelAnswer::Fail(DIERR_UNSUPPORTED),
-        Cooperative::Unmeasured => LevelAnswer::Unmeasured,
+        Cooperative::Exclusive => LevelAnswer::Set(Level::Exclusive(hwnd)),
     }
 }
