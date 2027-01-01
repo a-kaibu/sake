@@ -102,7 +102,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     if delta != 0 {
         for (places, bytes) in [(&relocations, A::BYTES), (&low_relocations, u32::BYTES)] {
             for &at in places {
-                crate::pe::add_at(&mut contents, (at, bytes), delta).ok_or(state("イメージの外の場所"))?;
+                crate::pe::add_at(&mut contents, crate::pe::Slot { at, bytes }, delta).ok_or(state("イメージの外の場所"))?;
                 if !image.dynamic_base {
                     touch(&mut copies, &mut patched, Loaded { base, pages: &pages }, Patch { at, bytes });
                 }

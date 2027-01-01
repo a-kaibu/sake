@@ -77,6 +77,7 @@ impl Files {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
     use sake_host::{FoldedPath, HostPath};
 
     use super::super::Files;
@@ -99,20 +100,22 @@ mod tests {
         assert!(files.name_obstacle(&path, writer).is_none());
     }
 
-    #[test]
-    fn an_image_refuses_writers_until_released() {
-        let path: FoldedPath = HostPath::new(vec!["a.dll".into()]).folded();
-        let moved: FoldedPath = HostPath::new(vec!["b.dll".into()]).folded();
-        let mut files = Files::default();
-        let mut writer = kept(false);
-        writer.access.write = true;
-        files.image(1, path.clone());
-        assert!(files.imaged(&path));
-        assert!(files.name_obstacle(&path, writer).is_some());
-        assert!(files.name_obstacle(&path, kept(false)).is_none());
-        files.image_moved(&path, &moved);
-        assert!(files.imaged(&moved) && !files.imaged(&path));
-        files.unimage(1);
-        assert!(!files.imaged(&moved));
+    proptest! {
+        #[test]
+        fn an_image_refuses_writers_until_released(image in any::<u32>(), exclusive: bool) {
+            let path: FoldedPath = HostPath::new(vec!["a.dll".into()]).folded();
+            let moved: FoldedPath = HostPath::new(vec!["b.dll".into()]).folded();
+            let mut files = Files::default();
+            let mut writer = kept(exclusive);
+            writer.access.write = true;
+            files.image(image, path.clone());
+            prop_assert!(files.imaged(&path));
+            prop_assert!(files.name_obstacle(&path, writer).is_some());
+            prop_assert!(files.name_obstacle(&path, kept(false)).is_none());
+            files.image_moved(&path, &moved);
+            prop_assert!(files.imaged(&moved) && !files.imaged(&path));
+            files.unimage(image);
+            prop_assert!(!files.imaged(&moved));
+        }
     }
 }

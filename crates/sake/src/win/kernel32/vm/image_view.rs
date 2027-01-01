@@ -18,7 +18,7 @@ impl Windows {
     ///
     /// # Errors
     /// 写像の一部と先頭を指定した見え方は測っていない。kome の失敗。
-    pub(super) fn map_image_view(&mut self, env: &mut Env<'_>, api: &'static str, (section, offset, len): (SectionKey, u32, u32), base: u32) -> Result<Result<u32, WinError>, End> {
+    pub(in crate::win) fn map_image_view(&mut self, env: &mut Env<'_>, api: &'static str, (section, offset, len): (SectionKey, u32, u32), base: u32) -> Result<Result<u32, WinError>, End> {
         let shown = self.own.kernel32.mappings.get(section).ok_or(state("見え方の写像が無い"))?;
         let backing = shown.backing;
         let image = shown.image.as_ref().ok_or(state("像の写像でない"))?;
@@ -38,7 +38,15 @@ impl Windows {
         };
         let copies = unwritten(&pages);
         map_pages(env, &RECORDING, self.core.process, Pages { base, backing, pages: &pages }, copies)?;
-        self.own.kernel32.space.allocations.insert(base, Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::ImageView(section) });
+        self.record_view(section, base, Allocation { len, protect: PAGE_EXECUTE_WRITECOPY, origin: Origin::ImageView(section) })
+    }
+
+    /// `base` の見え方を確保として記録し、写像 `section` の見え方を数えて `base` を返す。
+    ///
+    /// # Errors
+    /// 写像が無いか、見え方の数が尽きた。
+    pub(super) fn record_view(&mut self, section: SectionKey, base: u32, allocation: Allocation) -> Result<Result<u32, WinError>, End> {
+        self.own.kernel32.space.allocations.insert(base, allocation);
         let counted = self.own.kernel32.mappings.get_mut(section).ok_or(state("見え方の写像が無い"))?;
         counted.views = counted.views.checked_add(1).ok_or(state("写像の見え方の数"))?;
         Ok(Ok(base))

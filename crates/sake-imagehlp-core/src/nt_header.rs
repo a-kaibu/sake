@@ -28,3 +28,6 @@ fn found(guest: &mut Guest<'_>, base: Va) -> Result<u32, Halt> {
     let at = base.wrapping_add(offset);
     Ok(if guest.read::<4>(at)? == *b"PE\0\0" { at.get() } else { 0 })
 }
+
+#[cfg(test)]
+mod tests;

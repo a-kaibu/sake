@@ -165,9 +165,6 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str, View, u32, u32) -> Result<Result<u32, WinError>, End>)]
     pub(in crate::win) fn map_view(&mut self, env: &mut Env<'_>, api: &'static str, view: View, len: u32, base: u32) -> Result<Result<u32, WinError>, End> {
         let View { section, offset, kind } = view;
-        if self.own.kernel32.mappings.get(section).is_some_and(|shown| shown.image.is_some()) {
-            return self.map_image_view(env, api, (section, offset, len), base);
-        }
         let base = if base == 0 {
             match self.with_vm(env, api, |vm| vm.find_user(len))? {
                 Some(base) => base,
@@ -203,10 +200,7 @@ impl Windows {
             }
             at = run.next;
         }
-        self.own.kernel32.space.allocations.insert(base, Allocation { len, protect: kind.value(), origin: Origin::View(view) });
-        let counted = self.own.kernel32.mappings.get_mut(section).ok_or(state("見え方の写像が無い"))?;
-        counted.views = counted.views.checked_add(1).ok_or(state("写像の見え方の数"))?;
-        Ok(Ok(base))
+        self.record_view(section, base, Allocation { len, protect: kind.value(), origin: Origin::View(view) })
     }
 
     /// `addr` を含む確保の種類・先頭・長さ (確保の外なら 0)。

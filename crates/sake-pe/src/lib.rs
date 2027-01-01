@@ -32,7 +32,7 @@ mod resources;
 mod datafile;
 pub use datafile::datafile_resources;
 mod mapped;
-pub use mapped::{PageRights, add_at, has_shared_section, parse_mapped, rebased};
+pub use mapped::{PageRights, Slot, add_at, has_shared_section, parse_mapped, rebased};
 mod seh;
 mod unwind;
 pub mod update;

@@ -61,16 +61,25 @@ pub fn has_shared_section(file: &[u8]) -> Option<bool> {
     Some(false)
 }
 
-/// 内容の `at` にある幅 `bytes` (8 以下) の番地に `delta` を足す。内容の外なら `None` (何も変えない)。
+/// 内容の中の番地一つの場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Slot {
+    /// 内容の先頭からの位置。
+    pub at: u32,
+    /// 番地の幅 (8 以下)。
+    pub bytes: u32,
+}
+
+/// 内容の `slot` の番地に `delta` を足す。内容の外なら `None` (何も変えない)。
 #[must_use]
-#[spec(fn(&mut [u8], (u32, u32), u64) -> Option<()>)]
-pub fn add_at(contents: &mut [u8], (at, bytes): (u32, u32), delta: u64) -> Option<()> {
+#[spec(fn(&mut [u8], Slot, u64) -> Option<()>)]
+pub fn add_at(contents: &mut [u8], slot: Slot, delta: u64) -> Option<()> {
     let mut value = [0; 8];
-    let len = host_len(bytes);
+    let len = host_len(slot.bytes);
     if len > value.len() {
         return None;
     }
-    let place = contents.get_mut(host_len(at)..).and_then(|tail| tail.get_mut(..len))?;
+    let place = contents.get_mut(host_len(slot.at)..).and_then(|tail| tail.get_mut(..len))?;
     value.iter_mut().zip(place.iter()).for_each(|(to, from)| *to = *from);
     let moved = u64::from_le_bytes(value).wrapping_add(delta);
     place.iter_mut().zip(moved.to_le_bytes()).for_each(|(to, from)| *to = from);
@@ -92,7 +101,7 @@ pub fn rebased<A: Width>(image: Image<A>, base: u32) -> Option<(Vec<u8>, Vec<Opt
     }
     for (places, bytes) in [(&relocations, A::BYTES), (&low_relocations, u32::BYTES)] {
         for &at in places {
-            add_at(&mut contents, (at, bytes), delta)?;
+            add_at(&mut contents, Slot { at, bytes }, delta)?;
         }
     }
     // ImageBase は任意ヘッダの 28 バイト目 (PE32) か 24 バイト目 (PE32+)。任意ヘッダは "PE\0\0" の 24 バイト後。

@@ -174,6 +174,9 @@ pub fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), End> {
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, View, u32, Va) -> Result<Result<u32, WinError>, End>)]
 pub fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, view: View, len: u32, base: Va) -> Result<Result<u32, WinError>, End> {
     let (win, env) = ctx.whole();
+    if win.own.kernel32.mappings.get(view.section).is_some_and(|shown| shown.image.is_some()) {
+        return win.map_image_view(env, api, (view.section, view.offset, len), base.get());
+    }
     win.map_view(env, api, view, len, base.get())
 }
 
