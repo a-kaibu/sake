@@ -6,7 +6,7 @@
 //! 語へはみ出す)、D3D8.PROCESS.FOG (霧の割合は、行き先の反射の色の所の一番上のバイト)。
 
 use sake_num::{Absent, OrAbsent as _};
-use super::color::{byte, color};
+use super::color::{byte, color, each_byte};
 use super::layout::Layout;
 use super::space::{Frames, Seat, Space};
 use super::texgen::flow::Course;
@@ -139,7 +139,7 @@ const GUARD_BAND: f32 = 1.0e8;
 /// # 契約
 /// - 後: 8 ビットへ丸めた値を、アルファ・赤・緑・青の順に上から並べた語 @test(sake::guests d3d8process::the_default_host_matches_windows)
 fn packed([red, green, blue, alpha]: [f32; 4]) -> u32 {
-    u32::from_le_bytes([blue, green, red, alpha].map(byte))
+    u32::from_le_bytes(each_byte([blue, green, red, alpha]))
 }
 
 impl Process {
