@@ -19416,3 +19416,10 @@ about = "IWICBitmapFrameEncode::WriteSource のゲスト (`guest/wicencsrc.c`)�
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "facepick"
+about = "太さと斜体で選ぶ書体を書くゲスト (`guest/facepick.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
