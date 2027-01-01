@@ -15,11 +15,13 @@ static const char INPUTS[] =
     " dcl_texcoord v4; dcl_texcoord3 v5; dcl_blendweight v6; dcl_blendindices v7; dcl_psize v8; dcl_tangent v9;"
     " dcl_binormal v10; dcl_fog v11; dcl_depth v12; dcl_position1 v13; dcl_normal1 v14; mov oPos, v0 }; } }"
     "technique mixed { pass p { VertexShader = asm { vs_3_0 dcl_texcoord2 v5; dcl_normal v3.xy; dcl_position v1.xyz;"
-    " dcl_color v0.x; dcl_tessfactor v2; dcl_sample v4; dcl_position o0; mov o0, v1 }; } }"
+    " dcl_color v0.x; dcl_tessfactor v2; dcl_sample v4; dcl_position o0; def c0, 0, 0, 0, 1; mov o0, c0 }; } }"
     "technique positiont { pass p { VertexShader = asm { vs_1_1 dcl_positiont v0; mov oPos, v0 }; } }"
     "technique none { pass p { VertexShader = asm { vs_1_1 def c0, 0, 0, 0, 1; mov oPos, c0 }; } }"
     "technique two { pass p0 { VertexShader = asm { vs_1_1 dcl_position v0; mov oPos, v0 }; }"
-    " pass p1 { VertexShader = asm { vs_1_1 dcl_normal v1; dcl_position v0; mov oPos, v0 }; } pass p2 { VertexShader = null; } }";
+    " pass p1 { VertexShader = asm { vs_1_1 dcl_normal v1; dcl_position v0; mov oPos, v0 }; } pass p2 { VertexShader = null; } }"
+    "texture t0; texture t1;"
+    "technique textures { pass p0 { Texture[0] = <t0>; Texture[3] = <t1>; } pass p1 { Texture[1] = <t1>; } }";
 
 static void compiled(const char *name, const char *source) {
     void *compiler = NULL, *errors = NULL, *made = NULL;
