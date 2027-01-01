@@ -147,7 +147,7 @@ fn threads_behave_like_linux() {
     let caught = place(linux::CAUGHT).unwrap();
     // 特権の利用者の execve は、sake が本物の答えを確かめていない使い方として止まる。
     let privileged = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) == 0;
-    for (scene, executes) in [("threads", false), ("thread_signals", false), ("thread_ends", false), ("thread_executed", true)] {
+    for (scene, executes) in [("threads", false), ("thread_signals", false), ("thread_ends", false), ("thread_names", false), ("thread_executed", true)] {
         if !(executes && privileged) {
             caught.compare(&[scene], &[]).unwrap();
         }
