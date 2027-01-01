@@ -10667,6 +10667,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dnoise"
+about = "Direct2D のノイズのエフェクトを DrawImage するゲスト (`guest/d2dnoise.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
