@@ -32,6 +32,8 @@ pub(crate) mod created;
 
 use created::factories;
 use sake_windowscodecs_core::factory::calls;
+use sake_windowscodecs_core::encoder::calls as encoders;
+use super::encoder::encoding;
 use sake_windowscodecs_core::factory::bitmaps as creating;
 
 /// 二つの工場に共通の並び (wincodec.h の宣言の順)。
@@ -46,7 +48,7 @@ macro_rules! factory_slots {
             Slot::Missing("IWICImagingFactory::CreateDecoderFromFileHandle"),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateComponentInfo", step(informing) components::CreateComponentInfo)),
             Slot::Missing("IWICImagingFactory::CreateDecoder"),
-            Slot::Missing("IWICImagingFactory::CreateEncoder"),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateEncoder", step(encoding) encoders::CreateEncoder)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreatePalette", step(factories) calls::CreatePalette)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateFormatConverter", step(factories) calls::CreateFormatConverter)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapScaler", step(factories) calls::CreateBitmapScaler)),

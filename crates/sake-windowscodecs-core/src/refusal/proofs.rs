@@ -42,6 +42,8 @@ fn wic_refusals_are_failures() {
         Refusal::InvalidQueryCharacter,
         Refusal::TypeMismatch,
         Refusal::TypeOverflow,
+        Refusal::UnexpectedSize,
+        Refusal::TooManyLines,
     ];
     let (a, b): (usize, usize) = (kani::any(), kani::any());
     kani::assume(a < all.len() && b < all.len());

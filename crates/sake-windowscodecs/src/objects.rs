@@ -179,7 +179,7 @@ pub(super) fn palette_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, ad
 }
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 18] = [
+pub static INTERFACES: [&Interface; 21] = [
     &super::color::IWICCOLORCONTEXT,
     &super::bitmap::IWICBITMAP,
     &super::bitmap::IWICBITMAPLOCK,
@@ -198,5 +198,8 @@ pub static INTERFACES: [&Interface; 18] = [
     &super::scaler::IWICBITMAPSCALER,
     &super::frame::IWICBITMAPFRAMEDECODE,
     &super::stream::IWICSTREAM,
+    &super::encoder::IWICBITMAPENCODER,
+    &super::encoder::IWICBITMAPFRAMEENCODE,
+    &super::encoder::IPROPERTYBAG2,
 ];
 

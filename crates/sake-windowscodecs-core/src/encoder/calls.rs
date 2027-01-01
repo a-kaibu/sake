@@ -1,0 +1,214 @@
+//! IWICImagingFactory::CreateEncoder と IWICBitmapEncoder の方法。物を作ること、流れを持つこと、最後のエラーは殻で、
+//! [`Wanted`] で頼む。
+//!
+//! 全て Windows 実機 (guest/wicencbmp.golden) で測った。
+
+use sake_num::guid;
+use sake_winapi::args::{ComObject, DataLength, EnumNumber};
+use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
+use sake_winapi::step::{Answer, Halt, Operation, Step};
+
+use crate::answering::{Stop, foreign, given, put, settled, stepped};
+use crate::cases::WindowscodecsCase;
+use crate::guestly::pointed;
+use crate::object::Object;
+use crate::refusal::Refusal;
+
+use super::Setup;
+use super::asking::{Stepped, finished, mismatched, only_null, unmeasured};
+
+pub use super::asking::{Next, Notice, Noticed, State, Supplied, Wanted};
+
+#[cfg(test)]
+mod tests;
+
+/// GUID_ContainerFormatBmp。
+const BMP: [u8; 16] = guid(0x0AF1D87E_FCFE_4188_BDEB_A7906471CBE3);
+/// 書き手が在りうる、ほかの入れ物 (PNG・JPEG・GIF・TIFF・ICO・WMP・DDS・HEIF・WebP)。
+const OTHER_CONTAINERS: [[u8; 16]; 9] = [
+    guid(0x1B7CFAF4_713F_473C_BBCD_6137425FAEAF),
+    guid(0x19E4A5AA_5662_4FC5_A0C0_1758028E1057),
+    guid(0x1F8A5601_7D4D_4CBD_9C82_1BC8D4EEB9A5),
+    guid(0x163BCC30_E2E9_4F0B_961D_A3E9FDB788A3),
+    guid(0xA3A860C4_338F_4C17_919A_FBA4B5628F21),
+    guid(0x57A37CAA_367A_4540_916B_F183C5093A4B),
+    guid(0x9967CB95_2E85_4AC8_8CA2_83D7CCD425C9),
+    guid(0xE1E62521_6787_405B_A339_500715B5763F),
+    guid(0xE094B0E2_67F2_45B3_B0EA_115337CA7CF3),
+];
+
+/// IWICImagingFactory::CreateEncoder。
+pub struct CreateEncoder;
+
+impl Operation for CreateEncoder {
+    type Args = (ComObject, Va, Va, WordOut);
+    type State<'a> = State<'a>;
+    type Ask = Wanted;
+    type Next = Next;
+
+    /// # 契約
+    /// - 拒む: 工場でない物は `NotWicObject`、BMP のほかの書き手の在りうる入れ物は `UnmeasuredEncoder` で止まる
+    /// - 後: 出力先と入れ物の NULL は E_INVALIDARG、知らない入れ物は COMPONENTNOTFOUND。作り手の指定は選ぶのに使わない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_bitmap_container_gets_an_encoder)
+    fn start(mut state: State<'_>, (this, container, _vendor, out): Self::Args) -> Stepped {
+        if !matches!(state.objects.kind_ref(this.0), Some(Object::Factory)) {
+            return Err(foreign());
+        }
+        if container.get() == 0 || out.at().get() == 0 {
+            return settled(Err(Stop::Refused(Refusal::InvalidArgument))).map(Step::Done);
+        }
+        let container = state.guest.read::<16>(container)?;
+        if OTHER_CONTAINERS.contains(&container) {
+            return Err(Halt::Refused(WindowscodecsCase::UnmeasuredEncoder.into()));
+        }
+        if container != BMP {
+            return settled(Err(Stop::Refused(Refusal::ComponentNotFound))).map(Step::Done);
+        }
+        Ok(Step::Ask(Wanted::Notice(Notice::Encoder), Next::Making(out)))
+    }
+
+    /// # 契約
+    /// - 拒む: 出力先へ書けなければ access violation
+    /// - 後: エンコーダーを作り、そのポインタを書いて S_OK @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_bitmap_container_gets_an_encoder)
+    fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
+        match (next, supplied) {
+            (Next::Making(out), Supplied::Done) => Ok(Step::Ask(Wanted::Encoder, Next::Made(out))),
+            (Next::Made(out), Supplied::Made(address)) => {
+                pointed(&mut state.guest, out, address)?;
+                Ok(finished())
+            }
+            _ => Err(mismatched()),
+        }
+    }
+}
+
+/// IWICBitmapEncoder::Initialize。
+pub struct Initialize;
+
+impl Operation for Initialize {
+    type Args = (ComObject, ComObject, EnumNumber);
+    type State<'a> = State<'a>;
+    type Ask = Wanted;
+    type Next = Next;
+
+    /// # 契約
+    /// - 拒む: エンコーダーでない物は `NotWicObject` で止まる
+    /// - 後: [`Encoding::admit`] で断るか、流れを持つことを頼む @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::the_stream_is_attached_once)
+    fn start(mut state: State<'_>, (this, stream, cache): Self::Args) -> Stepped {
+        let admitted = state.encoding(this.0)?.admit(stream, cache);
+        match admitted {
+            Ok(()) => Ok(Step::Ask(Wanted::Attach { stream: stream.0 }, Next::Attached(this.0))),
+            Err(refusal) => settled(Err(Stop::Refused(refusal))).map(Step::Done),
+        }
+    }
+
+    /// # 契約
+    /// - 後: 持った流れを書き先にして S_OK @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::the_stream_is_attached_once)
+    fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
+        let (Next::Attached(this), Supplied::Attached(tap)) = (next, supplied) else { return Err(mismatched()) };
+        state.encoding(this)?.setup = Setup::Writing(tap);
+        Ok(finished())
+    }
+}
+
+/// IWICBitmapEncoder::CreateNewFrame。
+pub struct CreateNewFrame;
+
+impl Operation for CreateNewFrame {
+    type Args = (ComObject, WordOut, WordOut);
+    type State<'a> = State<'a>;
+    type Ask = Wanted;
+    type Next = Next;
+
+    /// # 契約
+    /// - 拒む: エンコーダーでない物は `NotWicObject` で止まる
+    /// - 後: 絵の出力先の NULL は E_INVALIDARG、[`Encoding::room_for_frame`] の拒みはその答え。断るときは出力先を変えない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::one_frame_is_made)
+    fn start(mut state: State<'_>, (this, frame, bag): Self::Args) -> Stepped {
+        let room = state.encoding(this.0)?.room_for_frame();
+        stepped((|| {
+            given(frame.at().get())?;
+            room?;
+            Ok(Step::Ask(Wanted::Notice(Notice::Frame), Next::Framing { encoder: this.0, frame, bag }))
+        })())
+    }
+
+    /// # 契約
+    /// - 拒む: 出力先へ書けなければ access violation
+    /// - 後: 絵と、出力先が NULL でなければ入れ物を作って書き、S_OK @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::one_frame_is_made)
+    fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
+        match (next, supplied) {
+            (Next::Framing { encoder, frame, bag }, Supplied::Done) => Ok(Step::Ask(Wanted::Frame { encoder, bag: bag.at().get() != 0 }, Next::Framed { frame, bag })),
+            (Next::Framed { frame, bag }, Supplied::Framed { frame: made, bag: options }) => {
+                pointed(&mut state.guest, frame, made)?;
+                if bag.at().get() != 0 {
+                    pointed(&mut state.guest, bag, options)?;
+                }
+                Ok(finished())
+            }
+            _ => Err(mismatched()),
+        }
+    }
+}
+
+/// IWICBitmapEncoder::Commit。
+///
+/// # 契約
+/// - 拒む: エンコーダーでない物は `NotWicObject` で止まる
+/// - 後: [`Encoding::commit`] の答え。何も書かない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
+pub fn commit(mut state: State<'_>, (this,): (ComObject,)) -> Result<Answer, Halt> {
+    let committed = state.encoding(this.0)?.commit();
+    settled(committed.map_err(Stop::Refused))
+}
+
+/// IWICBitmapEncoder::GetContainerFormat。
+///
+/// # 契約
+/// - 拒む: エンコーダーでない物は `NotWicObject` で止まる。書けなければ access violation
+/// - 後: 出力先の NULL は E_INVALIDARG、ほかは BMP の GUID を書いて S_OK @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
+pub fn get_container_format(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
+    state.encoding(this.0)?;
+    settled(put(&mut state.guest, out, &BMP))
+}
+
+/// IWICBitmapEncoder::SetColorContexts。
+///
+/// # 契約
+/// - 拒む: エンコーダーでない物は `NotWicObject`、0 個と NULL のほかは `EncoderArgument` で止まる
+/// - 後: E_INVALIDARG @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
+pub fn set_color_contexts(mut state: State<'_>, (this, count, contexts): (ComObject, DataLength, Va)) -> Result<Answer, Halt> {
+    state.encoding(this.0)?;
+    if count.0 != 0 {
+        return Err(unmeasured());
+    }
+    only_null(contexts.get())
+}
+
+/// IWICBitmapEncoder::SetPalette。BMP のパレットは絵が持つ。
+///
+/// # 契約
+/// - 拒む: エンコーダーでない物は `NotWicObject` で止まる
+/// - 後: NULL は E_INVALIDARG、ほかは UNSUPPORTEDOPERATION @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
+pub fn set_palette(mut state: State<'_>, (this, palette): (ComObject, ComObject)) -> Result<Answer, Halt> {
+    state.encoding(this.0)?;
+    settled(given(palette.0).and(Err(Refusal::UnsupportedOperation)).map_err(Stop::Refused))
+}
+
+/// IWICBitmapEncoder::SetThumbnail と SetPreview。
+///
+/// # 契約
+/// - 拒む: エンコーダーでない物は `NotWicObject`、NULL でない源は `EncoderArgument` で止まる
+/// - 後: E_INVALIDARG @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
+pub fn set_picture(mut state: State<'_>, (this, source): (ComObject, ComObject)) -> Result<Answer, Halt> {
+    state.encoding(this.0)?;
+    only_null(source.0)
+}
+
+/// IWICBitmapEncoder::GetMetadataQueryWriter。
+///
+/// # 契約
+/// - 拒む: エンコーダーでない物は `NotWicObject` で止まる
+/// - 後: UNSUPPORTEDOPERATION。出力先は変えない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::plain_answers)
+pub fn get_metadata_query_writer(mut state: State<'_>, (this, _out): (ComObject, Va)) -> Result<Answer, Halt> {
+    state.encoding(this.0)?;
+    settled(Err(Stop::Refused(Refusal::UnsupportedOperation)))
+}

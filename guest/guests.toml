@@ -6307,6 +6307,12 @@ about = "IAudioClient::Initialize の旗・周期・長さ・セッションの�
 golden = true
 
 [[guest]]
+name = "wasapiservice"
+about = "IAudioClient::GetService の時計と音量のゲスト (`guest/wasapiservice.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wasapiclient3"
 about = "IAudioClient2 と IAudioClient3 の照会・性質・共有の周期のゲスト (`guest/wasapiclient3.c`)。"
 golden = true
@@ -17811,6 +17817,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2slant"
+about = "傾いた線の画素を確かめるゲスト (`guest/gl2slant.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true
@@ -19248,6 +19260,13 @@ codepage = 1252
 [[guest]]
 name = "regdead"
 about = "消したレジストリのキーの取っ手 (`guest/regdead.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencbmp"
+about = "IWICBitmapEncoder の BMP のゲスト (`guest/wicencbmp.c`)。"
 golden = true
 exit = 42
 codepage = 1252
