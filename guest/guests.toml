@@ -18741,12 +18741,12 @@ about = "辺だけを描く塗り方の遠近と切り取りを調べるゲス�
 golden = true
 
 [[guest]]
-name = "d3d11lines"
+name = "d3d11topology"
 about = "Direct3D 11 の点と線のつなぎ方の塗る画素と値と描く順"
 golden = true
 
 [[guest]]
-name = "d3d11lines2"
+name = "d3d11topology2"
 about = "Direct3D 11 の点と線の向きと塗り方の状態と画素の位置"
 golden = true
 

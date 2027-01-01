@@ -7,7 +7,7 @@ use sake_raster::fixed3d::Block;
 use sake_raster::shading::bias::{Bias, Step};
 use sake_raster::shading::indices::Width;
 use sake_raster::shading::math::short;
-use sake_raster::shading::mesh::{Cull, FillMode, Viewport};
+use sake_raster::shading::mesh::{Cull, FillMode, Shape, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, LogicOp, Merge, Mix, Side, Stencil, Test, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
 use sake_raster::shading::texture::{Octets, Reach, Reduction, Sampler, Texels, Wide};
@@ -232,17 +232,34 @@ pub fn listed(width: Width, bytes: &[u8], count: usize, more: u32) -> Vec<u32> {
     found
 }
 
-/// つなぎ方 `topology` で並ぶ頂点の番号 `listed` を、三つずつの三角形にする。
+/// つなぎ方で組む図形の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Assembly {
+    /// 三角形。
+    Triangles,
+    /// 線。
+    Lines,
+    /// 点。
+    Points,
+}
+
+/// つなぎ方 `topology` で並ぶ頂点の番号 `listed` を、図形ごとに並べたものにする。
 ///
 /// # 契約
-/// - 拒む: 三角形の並び (4) と帯 (5) でないつなぎ方と、番号のバッファから来る (`indexed`) 帯は `None`
-/// - 後: 並びは三つに足りない終わりを捨てる。帯の奇数番目の三角形は後の二つを入れ替える @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 拒む: 点・線の並びと帯・三角形の並びと帯 (1 から 5) でないつなぎ方と、番号のバッファから来る (`indexed`) 帯は `None`
+/// - 後: 並びは足りない終わりを捨てる。帯の線は隣り合う二つ。三角形の帯の奇数番目は後の二つを入れ替える @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11topology::the_default_host_matches_windows) @test(assembled_shapes_have_whole_corners)
 #[must_use]
-pub fn triangles(topology: u32, indexed: bool, mut listed: Vec<u32>) -> Option<Vec<u32>> {
+pub fn assembled(topology: u32, indexed: bool, mut listed: Vec<u32>) -> Option<(Vec<u32>, Assembly)> {
     match topology {
+        1 => Some((listed, Assembly::Points)),
+        2 => {
+            listed.truncate(listed.as_chunks::<2>().0.as_flattened().len());
+            Some((listed, Assembly::Lines))
+        }
+        3 if !indexed => Some((listed.windows(2).flatten().copied().collect(), Assembly::Lines)),
         4 => {
             listed.truncate(listed.as_chunks::<3>().0.as_flattened().len());
-            Some(listed)
+            Some((listed, Assembly::Triangles))
         }
         5 if !indexed => {
             let turned = |(at, corners): (usize, &[u32])| match *corners {
@@ -250,7 +267,7 @@ pub fn triangles(topology: u32, indexed: bool, mut listed: Vec<u32>) -> Option<V
                 [a, b, c] => [a, c, b],
                 _ => [0; 3],
             };
-            Some(listed.windows(3).enumerate().flat_map(turned).collect())
+            Some((listed.windows(3).enumerate().flat_map(turned).collect(), Assembly::Triangles))
         }
         _ => None,
     }

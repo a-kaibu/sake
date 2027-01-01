@@ -1,6 +1,7 @@
-//! 辺だけの塗り方の三角形を、辺ごとの線にする。実機 (guest/d3d11wire.golden・d3d11wire2.golden):
+//! 線と点、辺だけの塗り方の三角形の辺の線。実機 (guest/d3d11wire.golden・d3d11wire2.golden・d3d11topology.golden・d3d11topology2.golden):
 //! - 線の光らせる画素は Direct3D 9 の線と同じ規則。切った多角形の切り口の辺は描かず、三角形の三つの辺を、それぞれ範囲の端で切って描く。
 //! - 辺は (第 1 → 第 2)、(第 2 → 第 3)、(第 3 → 第 1) の順に描く (深さの試しがあれば、重なる画素は先の辺が残る)。値は両端の間で、長い向きだけに遠近を戻して補間する。
+//! - 線と点の並びの線と点は、捨てる向きと塗り方によらず、いつも表。
 //! - 向きは三角形の向き。面積の無い三角形は裏 (反時計回り) として扱う。
 
 use sake_num::{Absent, OrAbsent as _};
@@ -11,6 +12,7 @@ use super::bias::Bias;
 use super::mesh::{self, Corner, Cull, Face, Facing, Point, Spot, Viewport};
 use crate::drawing::{Outline, Plane};
 use crate::fixed3d::Line;
+use crate::single::trunc_i32;
 
 /// 三角形の塗り方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -21,13 +23,26 @@ pub enum FillMode {
     Edges,
 }
 
-/// 画素ごとの覆い: 三角形の内側か、線。
+/// 頂点の番号の並びの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Shape {
+    /// 三つずつの三角形。
+    Triangles(FillMode),
+    /// 二つずつの線。
+    Lines,
+    /// 一つずつの点。
+    Points,
+}
+
+/// 画素ごとの覆い: 三角形の内側か、線か、点。
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Cover {
     /// 三角形の内側。
     Area(Outline),
-    /// 線と、線の掛かりうる範囲を含む面の大きさ。
+    /// 線。
     Edge(Line),
+    /// 一つの画素 (列、行)。
+    Dot([u16; 2]),
 }
 
 /// 面の一辺の画素の数の上限。
@@ -52,6 +67,9 @@ impl Cover {
                 let end = across.clone().rev().find(lit).map(|last| i64::from(last).saturating_add(1)).absent(Absent::NotFound, 0);
                 i64::from(first)..end
             }
+            Cover::Dot([x, y]) => {
+                if row == i64::from(*y) && i64::from(*x) < width { i64::from(*x)..i64::from(*x).saturating_add(1) } else { 0..0 }
+            }
         }
     }
 
@@ -67,6 +85,7 @@ impl Cover {
                 let [_, down] = line.reach(MOST, height);
                 i64::from(down.start)..i64::from(down.end)
             }
+            Cover::Dot([_, y]) => i64::from(*y).min(height)..i64::from(*y).saturating_add(1).min(height),
         }
     }
 }
@@ -117,6 +136,49 @@ fn stroke([from, to]: [&Spot; 2], clockwise: bool) -> Option<Face> {
     })
 }
 
+/// 線と点を切る端の番号。
+const fn sides(clips: bool) -> std::ops::Range<usize> {
+    if clips { 0..6 } else { 2..6 }
+}
+
+/// 二つの頂点 `ends` を結ぶ線。値の向きは `clockwise` (線と点はいつも表)。
+///
+/// # 契約
+/// - 拒む: 全てが範囲の外か、位置が数でないか、何も光らせないなら `None`
+/// - 後: 冒頭の規則の線 @test(sake::guests d3d11topology::the_default_host_matches_windows) @test(sake::guests d3d11topology2::the_default_host_matches_windows)
+pub(super) fn segment(ends: [&Corner<'_>; 2], view: &Viewport, clips: bool, clockwise: bool) -> Option<Face> {
+    let points = ends.map(Point::of);
+    if points.iter().flat_map(|point| point.depths).any(f32::is_nan) {
+        return None;
+    }
+    let ends = clipped(points, sides(clips))?.map(|point| Spot::of(&point, view));
+    let [from, to] = &ends;
+    stroke([from, to], clockwise)
+}
+
+/// 頂点 `at` の点。
+///
+/// # 契約
+/// - 拒む: 範囲の外か、位置が数でないか、画素が面の左か上の外なら `None`
+/// - 後: 丸めた位置を切り上げた値の一つ手前の画素 @test(sake::guests d3d11topology::the_default_host_matches_windows)
+pub(super) fn dot(at: &Corner<'_>, view: &Viewport, clips: bool, clockwise: bool) -> Option<Face> {
+    let point = Point::of(at);
+    if point.position.last().is_some_and(|w| *w <= 0.0) || !sides(clips).all(|side| point.depths.get(side).is_some_and(|depth| *depth >= 0.0)) {
+        return None;
+    }
+    let spot = Spot::of(&point, view);
+    let pixel = spot.grid.map(|at| u16::try_from(trunc_i32((at / 256.0).ceil()).saturating_sub(1)));
+    let [Ok(x), Ok(y)] = pixel else { return None };
+    let flat = |value: f32| Plane::new([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]], 1.0, [value; 3]);
+    Some(Face {
+        outline: Cover::Dot([x, y]),
+        inverse: (spot.inverse != 1.0).then(|| flat(spot.inverse)),
+        depth: flat(spot.depth),
+        values: spot.values.iter().map(|value| flat(math::real(value.to_bits()))).collect(),
+        clockwise,
+    })
+}
+
 /// 頂点 `corners` の三角形の辺の線。
 ///
 /// # 契約
@@ -127,7 +189,7 @@ pub(super) fn edges(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clip
     if points.iter().flat_map(|point| point.depths).any(f32::is_nan) {
         return Vec::new();
     }
-    let sides = if clips { 0..6 } else { 2..6 };
+    let sides = sides(clips);
     let [a, b, c] = points;
     let cut: Vec<[Spot; 2]> = [[a.clone(), b.clone()], [b, c.clone()], [c, a]]
         .into_iter()
