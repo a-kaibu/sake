@@ -119,8 +119,8 @@ impl<M: Machine> Processes<M> {
             // (汚れは無く、記憶の約束しすぎの方針は Linux の始めの値の 0: 目安で判断する)
             Told::Fixed(Fixed::Tainted | Fixed::Overcommit) => Some(b"0\n".to_vec()),
             Told::Fixed(Fixed::LogRestriction) => Some(b"1\n".to_vec()),
-            Told::Fixed(Fixed::NodeName) => Some(system::name_setting(&disk.host_names(task.process.number()).node)),
-            Told::Fixed(Fixed::DomainName) => Some(system::name_setting(&disk.host_names(task.process.number()).domain)),
+            Told::Fixed(Fixed::NodeName) => Some(system::name_setting(&disk.host_names(task.thread).node)),
+            Told::Fixed(Fixed::DomainName) => Some(system::name_setting(&disk.host_names(task.thread).domain)),
             Told::Fixed(Fixed::SystemName) => Some(system::setting(calls::SYSTEM_NAME)),
             Told::Fixed(Fixed::Release) => Some(system::setting(calls::RELEASE)),
             Told::Fixed(Fixed::Build) => Some(system::setting(calls::BUILD)),

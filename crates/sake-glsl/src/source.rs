@@ -62,6 +62,16 @@ fn extension(rest: &[u8]) -> Result<bool, Refused> {
     Err(if everything { Refused::Invalid } else { Refused::Directive })
 }
 
+/// `#extension GL_ARB_shader_texture_lod` の行なら、使うか。互換パックはこの拡張を持つ (guest/gl2vtexture)。
+fn lod_extension(rest: &[u8]) -> Option<bool> {
+    for (behavior, wanted) in [(&b"require"[..], true), (b"enable", true), (b"warn", true), (b"disable", false)] {
+        if asked(rest, behavior) == Some(&b"GL_ARB_shader_texture_lod"[..]) {
+            return Some(wanted);
+        }
+    }
+    None
+}
+
 /// 行を順に読んでいる途中。
 #[derive(Default)]
 struct Reading {
@@ -70,6 +80,8 @@ struct Reading {
     begun: bool,
     /// 開いている条件の指令の深さ。
     depth: usize,
+    /// `GL_ARB_shader_texture_lod` を使う指令があった。
+    lod: bool,
 }
 
 impl Reading {
@@ -96,7 +108,13 @@ impl Reading {
                 };
                 Ok(false)
             }
-            b"extension" => extension(rest),
+            b"extension" => {
+                if let Some(wanted) = lod_extension(rest) {
+                    self.lod = wanted;
+                    return Ok(false);
+                }
+                extension(rest)
+            }
             b"version" | b"pragma" => Ok(false),
             // 行の番号の付け替えは、C と数え方が違う。
             b"line" => Err(Refused::Directive),
@@ -117,8 +135,16 @@ impl Reading {
     }
 }
 
-/// ソースの版と、前処理に渡すソース。
-pub(crate) fn prepared(source: &[u8]) -> Result<(Version, Vec<u8>), Refused> {
+/// 指令の決めること。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Header {
+    pub(crate) version: Version,
+    /// 画素の段でも `texture2DLod` などを読める (`GL_ARB_shader_texture_lod`)。
+    pub(crate) lod: bool,
+}
+
+/// 指令の行と、前処理に渡すソース。
+pub(crate) fn prepared(source: &[u8]) -> Result<(Header, Vec<u8>), Refused> {
     if source.contains(&0) {
         return Err(Refused::Name);
     }
@@ -141,5 +167,5 @@ pub(crate) fn prepared(source: &[u8]) -> Result<(Version, Vec<u8>), Refused> {
         kept.append(&mut line);
     }
     // 閉じていない条件の指令は、コンパイルに失敗する。
-    if reading.depth == 0 { Ok((reading.version, kept)) } else { Err(Refused::Invalid) }
+    if reading.depth == 0 { Ok((Header { version: reading.version, lod: reading.lod }, kept)) } else { Err(Refused::Invalid) }
 }

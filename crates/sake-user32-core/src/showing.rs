@@ -208,7 +208,7 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
     match command {
         Command::Hide if shown && active => {
             let unowned = if owner(target).is_none() { HIDDEN_UNOWNED } else { 0 };
-            let members = restack::group(desk.order, target, &owner)?;
+            let members = restack::tree(desk.order, target, &owner);
             plan.changing = told_all(&members, &members, target, HIDE_ACTIVE, STILL);
             plan.raise = !desk.order.starts_with(&members);
             let kept = if plan.raise { 0 } else { NO_ORDER };
@@ -235,7 +235,7 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
                 Some(from) if !active => from,
                 Some(_) | None => return Err(Unmeasured::Unlisted),
             };
-            let members = restack::group(desk.order, target, &owner)?;
+            let members = restack::tree(desk.order, target, &owner);
             let order = raised(desk.order, &members);
             let moved = order != desk.order;
             if moved && seen_others(desk, &members, target) != 0 {

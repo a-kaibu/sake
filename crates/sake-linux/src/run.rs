@@ -62,6 +62,7 @@ mod traced;
 pub(crate) mod ringing;
 mod table;
 mod uring;
+mod crowd;
 mod dying;
 mod options;
 mod report;

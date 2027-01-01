@@ -133,8 +133,10 @@ pub struct Poll {
     pub quiet: bool,
     /// 終われば先へ進む鎖の番号。
     pub chain: Option<u64>,
-    /// 出したスレッド。終われば要求は取り消される。
+    /// 出したスレッド。
     pub thread: u32,
+    /// 出したスレッドは終わった。起こされると取り消される。
+    pub orphaned: bool,
     /// 使えるようになったら行う操作。
     pub then: Option<Then>,
 }
@@ -191,16 +193,14 @@ impl Polls {
         Some(self.0.remove(at))
     }
 
-    /// 出したスレッドが `alive` でない要求を取り出す。
+    /// 出したスレッドが `alive` でない要求に、終わった印を付ける。Linux と同じく、起こされるまでは残る。
     ///
     /// # 契約
-    /// - 後: 残る要求のスレッドは全て `alive`。取り出したものは新しい順 @test(sake-linux-core uring::tests::polling::polls_are_taken_newest_first)
-    pub fn orphaned(&mut self, alive: impl Fn(u32) -> bool) -> Vec<Poll> {
-        let mut gone = Vec::new();
-        while let Some(poll) = self.take(|poll| !alive(poll.thread)) {
-            gone.push(poll);
+    /// - 後: 印の無い要求のスレッドは全て `alive` @test(sake-linux-core uring::tests::polling::polls_are_taken_newest_first)
+    pub fn orphan(&mut self, alive: impl Fn(u32) -> bool) {
+        for poll in &mut self.0 {
+            poll.orphaned |= !alive(poll.thread);
         }
-        gone
     }
 
     /// 要求を入れ替える (移し終えた長さを覚える)。並びは変えない。
@@ -212,19 +212,29 @@ impl Polls {
         }
     }
 
-    /// 新しい順に `ready` に尋ね、起きたことのある要求を取り出して、置く答えにする。
+    /// `ready` に尋ね、起きたことのある要求を取り出して、置く答えにする。終わったスレッドの要求は、操作を残していても
+    /// 取り消した答えになる (古い順)。他は新しい順。
     ///
     /// # 契約
     /// - 拒む: `ready` の失敗
-    /// - 後: 起きたことが 0 でないものは待たず、答えはその旗。`quiet` のものは置かない。取り出したものの全て
-    ///   @test(sake-linux-core uring::tests::polling::polls_are_taken_newest_first)
+    /// - 後: 起きたことが 0 でないものは待たない。答えはその旗か取り消し。起きただけの `quiet` のものは置かない。
+    ///   取り出したものの全て @test(sake-linux-core uring::tests::polling::polls_are_taken_newest_first)
     pub fn fire<E>(&mut self, mut ready: impl FnMut(&Poll) -> Result<u16, E>) -> Result<Vec<(Poll, Option<Completion>)>, E> {
         let mut fired = Vec::new();
+        let mut at = 0;
+        while let Some(poll) = self.0.get(at) {
+            if poll.orphaned && ready(poll)? != 0 {
+                let poll = self.0.remove(at);
+                fired.push((poll, Some(poll.canceled())));
+            } else {
+                at = at.saturating_add(1);
+            }
+        }
         let mut at = self.0.len();
         while let Some(before) = at.checked_sub(1) {
             at = before;
             // (後で操作を行う要求は、行う側が取り出す)
-            let Some(poll) = self.0.get(at).filter(|poll| poll.then.is_none()) else { continue };
+            let Some(poll) = self.0.get(at).filter(|poll| !poll.orphaned && poll.then.is_none()) else { continue };
             let happened = ready(poll)?;
             if happened != 0 {
                 let poll = self.0.remove(at);

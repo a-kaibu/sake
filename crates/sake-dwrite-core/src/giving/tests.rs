@@ -9,6 +9,7 @@ use sake_winapi::args::{EnumNumber, Index};
 use sake_winapi::guest::Va;
 
 use super::calls::*;
+use super::faces::{FamilyNamesOfFace, NamesOfFace};
 use crate::collections::{Model, rows};
 use crate::fonts::texts;
 use crate::fonts::WESTERN;
@@ -16,7 +17,7 @@ use crate::fonts::WESTERN;
 const OUT: u32 = 0x2000;
 const FACE: u32 = 0x2100;
 
-/// 集まり 1、家族 2、書体 3、番地 [`FACE`] の実体を持つ表。
+/// 集まり 1、家族 2、書体 3、実体 6、番地 [`FACE`] の実体を持つ表。
 struct Held {
     row: &'static FamilyRow,
     look: Look,
@@ -33,8 +34,8 @@ impl collections::Table for Held {
         None
     }
 
-    fn face(&self, _: ComObject) -> Option<Look> {
-        None
+    fn face(&self, ComObject(this): ComObject) -> Option<Look> {
+        (this == 6).then_some(self.look)
     }
 }
 
@@ -127,6 +128,17 @@ proptest! {
         prop_assert_eq!(collection, Some(Wanted::Held(1)));
         let (font, _) = chosen::<FontOfList>(&table, (ComObject(2), Index(index), out())).unwrap();
         prop_assert_eq!(font.is_some(), usize::try_from(index).unwrap() < fonts);
+    }
+
+    #[test]
+    fn a_face_gives_its_names(at in any::<prop::sample::Index>()) {
+        let table = held(at.index(families()));
+        let (names, _) = chosen::<NamesOfFace>(&table, (ComObject(6), out())).unwrap();
+        prop_assert_eq!(names, Some(Wanted::Strings(table.look.names())));
+        let (family, _) = chosen::<FamilyNamesOfFace>(&table, (ComObject(6), out())).unwrap();
+        prop_assert!(matches!(family, Some(Wanted::Strings(texts)) if !texts.is_empty()));
+        prop_assert!(chosen::<NamesOfFace>(&table, (ComObject(3), out())).is_err());
+        prop_assert!(chosen::<FamilyNamesOfFace>(&table, (ComObject(3), out())).is_err());
     }
 
     #[test]

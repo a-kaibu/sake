@@ -17,7 +17,8 @@ pub(crate) fn invokes(value: &Expr) -> bool {
         Node::Invoke(..) => true,
         Node::Literal(_) | Node::Name(_) => false,
         Node::Build(parts) | Node::Call(_, parts) | Node::Columns(parts) | Node::Componentwise(parts) => parts.iter().any(invokes),
-        Node::Element(_, one) | Node::Sample(_, one) | Node::Pick(one, _) | Node::Negate(one) | Node::Not(one) => invokes(one),
+        Node::Element(_, one) | Node::Pick(one, _) | Node::Negate(one) | Node::Not(one) => invokes(one),
+        Node::Sample(_, one, level) => invokes(one) || level.as_deref().is_some_and(invokes),
         Node::Binary(_, left, right) => invokes(left) || invokes(right),
         Node::Select(condition, then, other) => invokes(condition) || invokes(then) || invokes(other),
     }
@@ -111,7 +112,11 @@ impl Lowering {
                 Node::Binary(operator, Box::new(left), Box::new(right))
             }
             Node::Select(condition, then, other) => Node::Select(Box::new(self.expr(*condition)), Box::new(self.expr(*then)), Box::new(self.expr(*other))),
-            Node::Sample(name, at) => Node::Sample(name, Box::new(self.expr(*at))),
+            Node::Sample(name, at, None) => Node::Sample(name, Box::new(self.expr(*at)), None),
+            Node::Sample(name, at, Some(level)) => {
+                let (at, level) = self.both(*at, *level);
+                Node::Sample(name, Box::new(at), Some(Box::new(level)))
+            }
             Node::Element(array, index) => Node::Element(array, Box::new(self.expr(*index))),
             Node::Pick(one, letters) => Node::Pick(Box::new(self.expr(*one)), letters),
             Node::Negate(one) => Node::Negate(Box::new(self.expr(*one))),
