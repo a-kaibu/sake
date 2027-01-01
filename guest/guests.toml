@@ -7871,6 +7871,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "showchain"
+about = "持ち主の持ち主がある組を ShowOwnedPopups で隠して見せるゲスト (`guest/showchain.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "showowned"
 about = "持たれたウィンドウを ShowOwnedPopups で隠して見せるゲスト (`guest/showowned.c`)。"
 golden = true
