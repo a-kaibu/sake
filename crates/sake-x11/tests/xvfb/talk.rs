@@ -122,7 +122,7 @@ impl<'a> Talk<'a> {
         let formats = usize::from(setup[29]);
         let screen = vendor.next_multiple_of(4).saturating_add(formats.saturating_mul(8)).saturating_add(40);
         let root = order.u32(&setup[screen..]);
-        let colormap = order.u32(&setup[screen + 4..]);
+        let colormap = order.u32(&setup[screen.saturating_add(4)..]);
         Talk { target, order, base, mask, root, colormap, sent: 0, heard: Vec::new(), interned: BTreeSet::new(), fonts: BTreeSet::new() }
     }
 

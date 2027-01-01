@@ -65,6 +65,11 @@ fn subwindows_and_property_names_match_xvfb() {
     compare(Order::Big, managed);
 }
 
+fn copy_context(talk: &mut Talk<'_>, (source, destination): (u32, u32), chosen: u32) {
+    let request = talk.request(57, 0).u32(source).u32(destination).u32(chosen);
+    talk.send(request);
+}
+
 /// GC の属性を写して描く。深さの違う GC と、無い旗は誤り。
 fn copied_context(talk: &mut Talk<'_>) {
     let root = talk.root;
@@ -79,15 +84,13 @@ fn copied_context(talk: &mut Talk<'_>) {
     let request = talk.request(56, 0).u32(from).u32(0x5).u32(6).u32(0x0012_3456);
     talk.send(request);
     for chosen in [0x4_u32, 0x1, 0x7F_FFFF] {
-        let request = talk.request(57, 0).u32(from).u32(into).u32(chosen);
-        talk.send(request);
+        copy_context(talk, (from, into), chosen);
         let request = talk.request(70, 0).u32(picture).u32(into).i16(1).i16(1).u16(9).u16(5);
         talk.send(request);
         ask_image(talk, picture, (0, 0), (16, 8), u32::MAX);
     }
     for (source, destination, chosen) in [(from, shallow, 4), (from, into, 0x80_0000), (from, 5, 4), (5, into, 4)] {
-        let request = talk.request(57, 0).u32(source).u32(destination).u32(chosen);
-        talk.send(request);
+        copy_context(talk, (source, destination), chosen);
     }
 }
 
