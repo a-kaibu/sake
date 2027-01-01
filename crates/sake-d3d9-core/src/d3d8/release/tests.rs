@@ -28,7 +28,7 @@ proptest! {
     #[test]
     fn the_last_release_of_a_full_screen_device_restores_it(refs in 1u32..5, window in any::<u32>(), presented in any::<bool>()) {
         let mut objects: Table<Plain> = core::iter::once((DEVICE.0, Object::new(refs, None, Plain))).collect();
-        let restored = Full { window, style: 1, ex_style: 2, home: [640, 480], presented };
+        let restored = Full { window, style: 1, ex_style: 2, home: [640, 480], presented, refresh: 64 };
         let mut full: BTreeMap<u32, Full> = core::iter::once((DEVICE.0, restored)).collect();
         for left in (0..refs).rev() {
             let step = Release::<Plain>::start(Releasable { objects: &mut objects, full: &mut full }, (DEVICE,));
