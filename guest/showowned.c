@@ -94,6 +94,7 @@ void entry(void) {
     owned("popup.hide", windows[1], 0);
     owned("popup.show", windows[1], 1);
     logging = 0;
+    name_next(5, "lone");
     lone = CreateWindowExA(0, "SakeOwned", "lone", 0x10CF0000u, 300, 10, 120, 90, NULL, NULL, module, NULL);
     drain();
     logging = 1;
