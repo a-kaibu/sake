@@ -1,9 +1,5 @@
-// guest/datafile.c の資源: データとして読み込んで引く TEXTINCLUDE。
+// guest/datafile.c の資源: 書き出して読み込む DLL (sake-testkit の build.rs が先にビルドする)。
 #pragma code_page(65001)
 
 LANGUAGE 0, 0
-
-7 TEXTINCLUDE
-BEGIN
-    "sake datafile resource\0"
-END
+1 RCDATA "datares.dll"
