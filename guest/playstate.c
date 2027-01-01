@@ -86,7 +86,14 @@ static HMETAFILE made(const char *name, UINT bytes) {
 static void accepted(const char *name, UINT bytes) {
     HMETAFILE handle = made(name, bytes);
     if (handle != NULL) {
+        static DWORD got[32];
+        DWORD i;
+        for (i = 0; i < 32; i++) {
+            got[i] = 0;
+        }
         ANSWER(" size", GetMetaFileBitsEx(handle, 0, NULL));
+        GetMetaFileBitsEx(handle, sizeof got, got);
+        words(" bytes", got, 14);
         DeleteMetaFile(handle);
     }
 }
@@ -140,8 +147,22 @@ static void shapes(void) {
     file[6] = 0;
     file[7] = 0;
     accepted("largest.0", used * 2);
-    SetLastError(MARK);
-    answered("null", SetMetaFileBitsEx(40, NULL) != NULL);
+    simple();
+    file[used] = 0x1234;
+    file[used + 1] = 0x5678;
+    accepted("tail", used * 2 + 4);
+    simple();
+    file[9] = 2;
+    accepted("record.2", used * 2);
+    simple();
+    file[9] = 0;
+    accepted("record.0", used * 2);
+    simple();
+    file[9] = 100;
+    accepted("record.past", used * 2);
+    simple();
+    file[9] = 4;
+    accepted("record.short", used * 2);
 }
 
 static HDC fresh(void) {
