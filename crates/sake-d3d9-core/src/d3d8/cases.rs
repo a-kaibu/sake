@@ -9,7 +9,6 @@ sake_core::cases! {
         ConstantIndex = "定数の数を超えるシェーダーの定数",
         CopyHeld = "Lock している面の UpdateTexture",
         CopyShape = "写し先より大きい元の全体の写し (実機はヒープを壊す)、または深度の面の写し",
-        CopyLevel = "立方体の段か SCRATCH の段への写し",
         DeviceBehavior = "測っていない装置の振る舞いの旗",
         DrawShader = "頂点シェーダーか画素シェーダーの描画",
         DrawState = "画素を測っていない状態の描画",

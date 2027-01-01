@@ -1,0 +1,23 @@
+hookchain: start
+both
+second code=0x00000000 removed=0x00000001 message=0x00008001 wparam=0x00000005 lparam=0xfffffffe
+first code=0x0000ffff removed=0x00000001 message=0x00008001 wparam=0x00000005 lparam=0xfffffffe
+  first next=0x00000000
+  second next=0x00000007
+  got=0x00000005 error=0x000004d2
+wide code
+second code=0x00000000 removed=0x00000001 message=0x00008001 wparam=0x00000005 lparam=0xfffffffe
+first code=0x00008001 removed=0x00000001 message=0x00008001 wparam=0x00000005 lparam=0xfffffffe
+  first next=0x00000000
+  second next=0x00000007
+  got=0x00000005 error=0x000004d2
+second unhooked=0x00000001 error=0x000004d2
+first only
+first code=0x00000000 removed=0x00000001 message=0x00008001 wparam=0x00000005 lparam=0xfffffffe
+  first next=0x00000000
+  got=0x00000005 error=0x000004d2
+first unhooked=0x00000001 error=0x000004d2
+again unhooked=0x00000000 error=0x0000057c
+none
+  got=0x00000005 error=0x000004d2
+hookchain: end

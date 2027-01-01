@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
-use super::Pt;
+use super::{Diameter, Pt};
 use crate::division::floor_div;
 use crate::gdi::bezier;
 
@@ -85,10 +85,21 @@ impl Ring {
         let table = usize::try_from(width.max(1).saturating_sub(1)).ok().and_then(|at| HOBBY.get(at));
         let half: Vec<Pt> = match table {
             Some(half) => half.iter().map(|&(x, y)| (i128::from(x), i128::from(y))).collect(),
-            None => round_half(i128::from(width)),
+            None => round_half(mul(i128::from(width), 8), mul(i128::from(width), 8)),
         };
         let spots = half.iter().copied().chain(half.iter().copied().map(opposite)).collect();
         Ring { spots, hobby: table.is_some() }
+    }
+
+    /// 横と縦の直径が `across` と `down` (1/16 画素) の楕円のペンの輪。半径は直径の半分を切り上げる。
+    ///
+    /// # 契約
+    /// - 後: 頂点は偶数個で、半周先が反対側の点 @test(oval_rings_are_symmetric_and_convex)
+    pub(super) fn oval(Diameter { across, down }: Diameter) -> Ring {
+        let radius = |diameter: u32| floor_div(add(i128::from(diameter), 1), 2);
+        let half = round_half(radius(across), radius(down));
+        let spots = half.iter().copied().chain(half.iter().copied().map(opposite)).collect();
+        Ring { spots, hobby: false }
     }
 
     /// 頂点。
@@ -185,21 +196,20 @@ impl Ring {
     }
 }
 
-/// 直径 `width` 画素の円を折れ線にした輪の半分。上の端から左の端を通り、下の端の前まで。
-fn round_half(width: i128) -> Vec<Pt> {
-    let radius = mul(width, 8);
+/// 横の半径 `rx`、縦の半径 `ry` (1/16 画素) の楕円を折れ線にした輪の半分。上の端から左の端を通り、下の端の前まで。
+fn round_half(rx: i128, ry: i128) -> Vec<Pt> {
     // 制御点のずれは 1/16 画素へ、左と右の端からは切り捨て、上と下の端からは切り上げる。
-    let near = floor_div(mul(mul(width, 16), QUARTER.0), QUARTER.1);
-    let far = add(near, 1);
+    let quarter = |radius: i128| floor_div(mul(mul(radius, 2), QUARTER.0), QUARTER.1);
+    let (near, far) = (quarter(ry), add(quarter(rx), 1));
     // 端と端の間の点。
     let between = |curve: [Pt; 4]| {
         let mut spots = bezier::flatten(curve.map(|(x, y)| (i64::clamped(x), i64::clamped(y))));
         spots.pop();
         spots.into_iter().rev().map(|(x, y)| (i128::from(x), i128::from(y)))
     };
-    let (left, top) = ((radius.saturating_neg(), 0), (0, radius.saturating_neg()));
+    let (left, top) = ((rx.saturating_neg(), 0), (0, ry.saturating_neg()));
     let rising = between([left, (left.0, near.saturating_neg()), (far.saturating_neg(), top.1), top]);
-    let falling = between([top, (far, top.1), (radius, near.saturating_neg()), opposite(left)]);
+    let falling = between([top, (far, top.1), (rx, near.saturating_neg()), opposite(left)]);
     std::iter::once(top).chain(rising).chain([left]).chain(falling.map(opposite)).collect()
 }
 

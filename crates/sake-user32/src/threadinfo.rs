@@ -42,7 +42,16 @@ impl User {
         while let Some(Family::Owned { owner }) = self.windows.get(&root).map(|window| window.family) {
             root = owner;
         }
-        self.desktop.ime_host = Some(hwnd);
+        // 活性にしたウィンドウの持たれるウィンドウのすぐ上にいる IME のウィンドウは、そこに残る (guest/showowned.golden)。
+        let mut held = self.desktop.ime_host.filter(|host| *host != hwnd).and_then(|host| self.windows.get(&host));
+        let mut above = false;
+        while let Some(Family::Owned { owner }) = held.map(|window| window.family) {
+            above = above || owner == hwnd;
+            held = self.windows.get(&owner);
+        }
+        if !above {
+            self.desktop.ime_host = Some(hwnd);
+        }
         let noted = self.desktop.popups.activated(root, hwnd);
         if behind {
             self.desktop.activation.activate_behind(noted);
