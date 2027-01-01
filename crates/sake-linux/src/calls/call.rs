@@ -152,6 +152,10 @@ pub enum Call {
     SetSchedulingAttributes,
     /// ptrace。
     Trace,
+    /// process_vm_readv。
+    PeerRead,
+    /// process_vm_writev。
+    PeerWrite,
     /// kill。
     Kill,
     /// getcpu。
