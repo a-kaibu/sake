@@ -18181,6 +18181,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "penmap"
+about = "写像を変えた DC のペンの線 (`guest/penmap.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "gdippr"
 about = "GDI+ の元の範囲を指定して位置だけ決める絵の描き込み (DrawImagePointRect)"
 golden = true
