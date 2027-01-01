@@ -1730,3 +1730,20 @@ guest/drawframe.c (x64 は guest/x64drawframe.c) の記録。
 - 描けた矢印は LastError を 0 にする。押しボタンは、プロセスの最初の呼び出しの後は LastError を変えない。
 - DFCS_SCROLLSIZEGRIP と DFCS_SCROLLSIZEGRIPRIGHT の絵は文字の形のように大きさごとに違う。一辺ごとに測る必要がある。
   sake はこの二つ、一辺が 18 以上の矢印、他の種類と状態を `FrameControlState` で拒む。
+
+## SetWindowRgn と GetWindowRgn
+
+guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
+
+- SetWindowRgn は WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED を送る。旗は 0x01001837 (描き直さないときと、
+  隠れたウィンドウの WM_NCCALCSIZE から後は SWP_NOREDRAW を足した 0x0100183F)。
+- 見えるウィンドウを描き直すと、新しく見える所があるときだけ、その前に WM_NCPAINT (領域は古い領域と新しい領域の違う所。
+  ウィンドウの全体なら 1) と WM_ERASEBKGND を送り、新しく見える所を更新の領域にする。最上位のウィンドウを空の領域にすると全体を描き直す。
+  InvalidateRect の更新の領域は領域で狭めない。
+- 子では、違う所を親の更新の領域にして、親へ先に WM_ERASEBKGND を送る。子に領域を置くと最後のエラーは 6 になる (外すと変わらない)。
+- 成功すると渡した領域のオブジェクトは消える。領域でないハンドルは 0 で最後のエラーを変えない。無いウィンドウは 0 と 1400。
+- GetWindowRgn は置いた領域をそのまま写して種類を返し、領域の無いウィンドウは ERROR (0) で最後のエラーを変えない。
+- DC の描ける所と WindowFromPoint は領域で切れる。子は親の領域の外に出ない。WS_CLIPCHILDREN の親は子の領域だけを除く。
+  領域はウィンドウの左上からの座標で、移しても大きさを変えても残る。
+- 扱わない: ゲストのクラスでないウィンドウ、クライアントの外のあるウィンドウ、隠れた子、子を切り抜かない親の子、見える兄弟か子の
+  ある子、見える子のある最上位のウィンドウの描き直し、子の空の領域、一部だけの領域から空の領域への描き直し。

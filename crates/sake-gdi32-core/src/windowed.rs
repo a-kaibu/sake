@@ -22,6 +22,7 @@ use sake_winapi::args::Hwnd;
 mod area;
 mod borrow;
 mod frame;
+mod outline;
 mod pixels;
 mod present;
 pub mod refresh;
@@ -93,13 +94,15 @@ pub struct WindowSurfaces {
     refresh: Refresh,
     /// GetWindowDC を得たウィンドウの枠の層 (得ていないウィンドウには場所を取らない)。
     frames: BTreeMap<Hwnd, FrameLayer>,
+    /// 領域 (SetWindowRgn) のあるいちばん上のウィンドウの、画面に在る所 (クライアントの座標)。
+    shapes: BTreeMap<Hwnd, Region>,
 }
 
 impl WindowSurfaces {
     /// 大きさ `screen` の画面の、ウィンドウの無い表。
     #[must_use]
     pub fn new(screen: Screen) -> WindowSurfaces {
-        WindowSurfaces { screen, windows: BTreeMap::new(), refresh: Refresh::default(), frames: BTreeMap::new() }
+        WindowSurfaces { screen, windows: BTreeMap::new(), refresh: Refresh::default(), frames: BTreeMap::new(), shapes: BTreeMap::new() }
     }
 
     /// 今の画面の大きさ。
@@ -129,6 +132,7 @@ impl WindowSurfaces {
     pub fn close(&mut self, hwnd: Hwnd) {
         self.windows.remove(&hwnd);
         self.frames.remove(&hwnd);
+        self.shapes.remove(&hwnd);
     }
 
     /// ウィンドウ `hwnd` のクライアントを `client` へ移した。描いてある画素は左上をそろえて残し、様式の書き換えで隠したウィンドウの前に得た

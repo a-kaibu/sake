@@ -245,7 +245,7 @@ mod tests {
     #[test]
     fn screens_may_be_added_but_not_lost() {
         let of = |window: u32, shade: u8| {
-            Output::Frame(sake::host::Frame { window, left: 0, top: 0, width: 1, height: 1, at: kome::Instant::ZERO, shown: Shown::Pixels(vec![shade; 4]) })
+            Output::Frame(sake::host::Frame { window, left: 0, top: 0, width: 1, height: 1, at: kome::Instant::ZERO, shown: Shown::Pixels(vec![shade; 4]), shape: None })
         };
         let frame = |shade: u8| of(1, shade);
         assert!(same_screens(&[frame(1), frame(1), frame(2)], &[frame(1), frame(2), frame(2)]));

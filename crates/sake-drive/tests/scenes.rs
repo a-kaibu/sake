@@ -15,7 +15,7 @@ mod scenes {
 
     /// 一色の画面。
     fn plain(window: u32, (left, top): (i32, i32), color: u8, ms: u64) -> Frame {
-        Frame { window, left, top, width: 64, height: 48, at: at(ms), shown: Shown::Pixels(vec![color; 64 * 48 * 4]) }
+        Frame { window, left, top, width: 64, height: 48, at: at(ms), shown: Shown::Pixels(vec![color; 64 * 48 * 4]), shape: None }
     }
 
     fn arrive(name: &str, color: u8, still: u64, within: u64) -> String {

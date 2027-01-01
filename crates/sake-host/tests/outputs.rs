@@ -60,7 +60,7 @@ mod outputs {
     /// 一色の画面。
     fn frame((left, top): (i32, i32), (width, height): (u32, u32), color: u8) -> Frame {
         let bytes = usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap();
-        Frame { window: 1, left, top, width, height, at: at(5), shown: Shown::Pixels(vec![color; bytes]) }
+        Frame { window: 1, left, top, width, height, at: at(5), shown: Shown::Pixels(vec![color; bytes]), shape: None }
     }
 
     fn output() -> impl Strategy<Value = Output> {

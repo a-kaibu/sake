@@ -77,10 +77,18 @@ impl Windows {
             Some(area) => region.intersect(area),
             None => region,
         };
+        if let Some(shape) = self.client_shape(hwnd) {
+            left = left.intersect_region(&shape);
+        }
         let Some(window) = self.0.get(&hwnd).filter(|window| window.style & WS_CLIPCHILDREN != 0) else { return left };
         let origin = Point { x: window.client().left, y: window.client().top };
-        for child in window.children.iter().filter_map(|child| self.0.get(child)).filter(|child| child.visible()) {
-            left = combine_scanline(left.areas(), &[local(child.window, origin)], Mode::Diff);
+        for (at, child) in window.children.iter().filter_map(|&at| self.0.get(&at).map(|child| (at, child))).filter(|(_, child)| child.visible()) {
+            let whole = local(child.window, origin);
+            let taken = match self.shape(at) {
+                Some(shape) => shape.offset(Point { x: whole.left, y: whole.top }).intersect(whole),
+                None => Region::rect(whole),
+            };
+            left = combine_scanline(left.areas(), taken.areas(), Mode::Diff);
         }
         left
     }
@@ -113,8 +121,11 @@ impl Windows {
         }
         let origin = Point { x: window.client().left, y: window.client().top };
         let outer = self.0.get(&parent)?;
-        let area = self.within_family(local(outer.client(), origin), parent, origin);
-        Some(Region::rect(area))
+        let area = Region::rect(self.within_family(local(outer.client(), origin), parent, origin));
+        Some(match self.client_shape(hwnd) {
+            Some(shape) => area.intersect_region(&shape),
+            None => area,
+        })
     }
 
     /// ウィンドウ `hwnd` のクライアントのうち描ける所。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。
@@ -126,7 +137,7 @@ impl Windows {
     pub fn visible_part(&self, hwnd: Hwnd) -> Option<Region> {
         let window = self.0.get(&hwnd)?;
         let clipped = window.style & WS_CLIPCHILDREN != 0 && window.children.iter().any(|child| self.0.get(child).is_some_and(Window::visible));
-        if !clipped && self.child_area(hwnd).is_none() {
+        if !clipped && self.child_area(hwnd).is_none() && self.client_shape(hwnd).is_none() {
             return None;
         }
         let (width, height) = window.client().size();

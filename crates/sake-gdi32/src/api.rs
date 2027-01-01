@@ -77,7 +77,7 @@ pub static APIS: [Api; 58] = [
     api!(Gdi32, "SetMetaRgn", narrow pure(clipping) clipping::set_meta_rgn),
     api!(Gdi32, "GetClipBox", pure(clipping) clipping::get_clip_box),
     api!(Gdi32, "IntersectClipRect", pure(clipping) clipping::intersect_clip_rect),
-    api!(Gdi32, "PtVisible", narrow pure(clipping) clipping::pt_visible),
+    api!(Gdi32, "PtVisible", pure(clipping) clipping::pt_visible),
     api!(Gdi32, "RectVisible", pure(clipping) clipping::rect_visible),
     api!(Gdi32, "OffsetClipRgn", narrow pure(clipping) clipping::offset_clip_rgn),
     api!(Gdi32, "ExcludeClipRect", pure(clipping) clipping::exclude_clip_rect),

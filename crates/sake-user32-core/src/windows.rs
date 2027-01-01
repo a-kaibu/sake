@@ -7,6 +7,7 @@ mod owned;
 #[cfg(kani)]
 mod proofs;
 mod area;
+mod shape;
 #[cfg(test)]
 mod tests;
 
@@ -22,7 +23,7 @@ use crate::window::{Family, NewWindow, Window};
 
 /// ウィンドウの表。読むのは普通の表と同じ。
 #[derive(Debug, Default, Save)]
-pub struct Windows(BTreeMap<Hwnd, Window>);
+pub struct Windows(BTreeMap<Hwnd, Window>, shape::Shapes);
 
 impl core::ops::Deref for Windows {
     type Target = BTreeMap<Hwnd, Window>;
@@ -103,6 +104,7 @@ impl Windows {
     pub fn close(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Option<Window> {
         surfaces.close(hwnd);
         let closed = self.0.remove(&hwnd)?;
+        self.1.forget(hwnd);
         if let Family::Child { parent, .. } = closed.family {
             self.see_family(surfaces, parent);
         }
@@ -175,7 +177,7 @@ impl Windows {
 
     /// ウィンドウ `hwnd` の席の変化が描ける所を変えうるウィンドウ (子なら親とその子孫、他は自分と子孫) の描ける所を、面の表へ書き直す。
     /// 前に得た DC も、これで後から変わる子を切り抜く (Windows 実機 guest/dcclip.golden)。
-    fn see_family(&self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) {
+    pub fn see_family(&self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) {
         let top = self.parent_of(hwnd).absent(Absent::NotFound, hwnd);
         for at in core::iter::once(top).chain(self.descendants(top)) {
             // 親の面を借りている子は、様式が借りない形になれば自分の面に戻す。

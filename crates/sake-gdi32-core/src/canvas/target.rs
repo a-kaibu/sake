@@ -114,6 +114,7 @@ pub fn clipped(surfaces: &WindowSurfaces, dc: &DcState, bounds: Area) -> Region 
     let mut clip = Region::rect(bounds);
     let seen = match (dc.narrowing, dc.surface()) {
         (Narrowing::Follows, Surface::Window(hwnd)) => surfaces.seen(hwnd),
+        (_, Surface::Frame(hwnd)) => surfaces.shaped(hwnd),
         (Narrowing::Follows | Narrowing::Fixed, _) => None,
     };
     for limit in dc.system.iter().chain(seen).chain(dc.clip.as_ref().map(Held::points)).chain(dc.meta.as_ref().map(Held::points)) {

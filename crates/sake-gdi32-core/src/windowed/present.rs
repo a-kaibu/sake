@@ -53,7 +53,7 @@ impl WindowSurfaces {
         let Some(client) = self.windows.get(&root).map(|window| window.client) else { return };
         if let Some(layout) = layout_of(client) {
             let shown = shown.sized(host_len(layout.bytes()));
-            viewer.outputs.push(Output::Frame(Frame { window: root.0, left: client.left, top: client.top, width: layout.width(), height: layout.height(), at: viewer.now, shown }));
+            viewer.outputs.push(Output::Frame(Frame { window: root.0, left: client.left, top: client.top, width: layout.width(), height: layout.height(), at: viewer.now, shown, shape: self.outline(root) }));
         }
         if let Some(layer) = self.frames.get_mut(&root) {
             let (rect, shown) = (layer.rect, layer.take_unshown());

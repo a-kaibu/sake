@@ -5,7 +5,9 @@
 #include "winlog.h"
 #include "gdi.h"
 
+#ifndef _WIN64
 IMPORT HWND WINAPI WindowFromPoint(POINT point);
+#endif
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 IMPORT int WINAPI SetWindowRgn(HWND hwnd, HRGN region, BOOL redraw);
 IMPORT int WINAPI GetWindowRgn(HWND hwnd, HRGN region);
@@ -92,6 +94,14 @@ static void window_clips(const char *name, HWND hwnd) {
     put("\r\n");
 }
 
+#ifdef _WIN64
+/* WindowFromPoint は点を値で受けるので、sake は 32bit の形だけを持つ。 */
+static void at(const char *name, int x, int y) {
+    (void)name;
+    (void)x;
+    (void)y;
+}
+#else
 static void at(const char *name, int x, int y) {
     POINT point;
     HWND found;
@@ -102,6 +112,7 @@ static void at(const char *name, int x, int y) {
     put_window(" window", found);
     put("\r\n");
 }
+#endif
 
 static void updates(const char *name) {
     RECT rect;
@@ -162,8 +173,10 @@ void entry(void) {
     clips("clips-hidden", front);
     updates("after-hidden-set");
     set("hidden-quiet", front, rect_region(10, 10, 60, 50), FALSE);
-    call_begin("show");
-    call_end("show", (DWORD)ShowWindow(front, 1));
+    /* 見せるときのメッセージは、前面を取れるかで変わるので書かない (guest/showframed)。 */
+    logging = 0;
+    ShowWindow(front, 1);
+    logging = 1;
     window_region("shown", front);
     clips("clips-shown", front);
     window_clips("window-shown", front);
