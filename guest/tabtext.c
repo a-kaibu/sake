@@ -67,6 +67,8 @@ static const int zero[2] = {0, 90};
 static const int unordered[3] = {90, 50, 120};
 static const int narrow[2] = {-30, -120};
 static const int minus[1] = {-30};
+static const int fit[2] = {-32, -120};
+static const int short_of[2] = {-31, -120};
 static const int twenty[1] = {20};
 static const int two[2] = {50, 90};
 static const int one[1] = {30};
@@ -116,5 +118,10 @@ void entry(void) {
     SelectObject(memory, GetStockObject(17));
     draw("gui", "a\tb\tc", 5, 0, 0, 40, 0, 2);
     draw("gui.two", "a\tb\tc", 5, 2, two, 40, 0, 2);
+    SelectObject(memory, GetStockObject(13));
+    draw("fit", "aa\t12", 5, 2, fit, 40, 0, 2);
+    draw("short", "aa\t12", 5, 2, short_of, 40, 0, 2);
+    draw("one.negative.wide", "a\twwwww\t1", 9, 1, minus, 40, 0, 2);
+    draw("one.negative.fit", "aa\t12\t3", 7, 1, fit, 40, 0, 2);
     ExitProcess(42);
 }
