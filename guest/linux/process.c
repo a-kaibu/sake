@@ -888,18 +888,24 @@ static void owners(void) {
 #endif
 }
 
+// Arm64 が `PER_LINUX32` を受け付けるかは CPU が 32 ビットのプログラムを動かせるかで決まるので、Arm64 では置かない。
+#ifdef __aarch64__
+enum { OTHER_PERSONA = 0, CHILD_PERSONA = 0 };
+#else
+enum { OTHER_PERSONA = 0x40008, CHILD_PERSONA = 8 };
+#endif
+
 // nice 値と、動ける CPU の集まり。
 // 始めの旗は起こし方で違うので、置いた後の値だけを出す。
 static void personas(void) {
     call3(CALL_PERSONALITY, 0x40000, 0, 0);
-    // 32 ビットの振る舞いは、32 ビットのプログラムを動かさない機械が断る。
-    number("set", call3(CALL_PERSONALITY, 0x40008, 0, 0));
+    number("set", call3(CALL_PERSONALITY, OTHER_PERSONA, 0, 0));
     number("asked", call3(CALL_PERSONALITY, -1, 0, 0));
     number("changed", call3(CALL_PERSONALITY, 0x40000, 0, 0));
-    number("back", call3(CALL_PERSONALITY, 0x40008, 0, 0));
+    number("back", call3(CALL_PERSONALITY, OTHER_PERSONA, 0, 0));
     sword child = call5(CALL_CLONE, 17, 0, 0, 0, 0);
     if (child == 0) {
-        number("child", call3(CALL_PERSONALITY, 8, 0, 0));
+        number("child", call3(CALL_PERSONALITY, CHILD_PERSONA, 0, 0));
         leave(0);
     }
     call4(CALL_WAIT4, (word)child, 0, 0, 0);
