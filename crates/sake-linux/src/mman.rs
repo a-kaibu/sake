@@ -51,8 +51,6 @@ const STACK_EXTRA: u64 = 128 * 1024;
 /// 使われている範囲の数の上限の既定 (vm.max_map_count)。
 const AREA_LIMIT: usize = 65_530;
 
-/// mremap が一度に写す大きさ。
-const MOVED_PIECE: u64 = 0x10_0000;
 
 /// この機械のメモリの量 (16 GiB。スワップは無い)。Linux は既定 (vm.overcommit_memory = 0) で、一度に書けるようにするページがこれを
 /// 超えるときだけ断る。
@@ -135,6 +133,8 @@ pub struct Layout {
     code: Span,
     data: Span,
     stack: u64,
+    /// 戻る関数を指定しないシグナルの関数が戻る命令の番地。置かない CPU は 0。
+    trampoline: u64,
     /// これまでの対応づけた量と置いた量の最大 (減らす前に残す)。
     largest: u64,
     most: u64,
@@ -220,6 +220,7 @@ impl Layout {
             code: Span::default(),
             data: Span::default(),
             stack: 0,
+            trampoline: 0,
             largest: 0,
             most: 0,
             break_start: 0,

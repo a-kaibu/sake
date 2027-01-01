@@ -1,6 +1,7 @@
 //! 力の返りを持たない装置 (システムのキーボードとマウス) の、効果の方法の答え。Windows 実機の値は
 //! guest/dinputmethods.golden (A と W、dinput.dll と dinput8.dll、取得の有無で同じ)。
 
+use sake_winapi::encoding::Encoding;
 use super::property::{DIERR_INVALIDPARAM, DIERR_UNSUPPORTED};
 
 /// DI_OK。
@@ -9,38 +10,23 @@ const DI_OK: u32 = 0;
 pub const DIERR_DEVICENOTREG: u32 = 0x8004_0154;
 /// E_POINTER。
 pub const E_POINTER: u32 = 0x8000_4003;
+/// DIEFFECTINFO の大きさ (名前の欄は 260 文字)。
+const fn effect_info_size(text: Encoding) -> u32 {
+    text.pick(292, 552)
+}
+
 /// DIEFFESCAPE の大きさ。
 const ESCAPE_SIZE: u32 = 24;
 /// SendForceFeedbackCommand の命令 (DISFFC_RESET から DISFFC_SETACTUATORSOFF までの 6 ビット)。
 const COMMANDS: u32 = 0x3F;
-
-/// 呼ばれたインターフェイスの文字の幅。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Text {
-    /// IDirectInputDevice8A。
-    Ansi,
-    /// IDirectInputDevice8W。
-    Wide,
-}
-
-impl Text {
-    /// DIEFFECTINFO の大きさ (名前の欄は 260 文字)。
-    #[must_use]
-    pub const fn effect_info_size(self) -> u32 {
-        match self {
-            Text::Ansi => 292,
-            Text::Wide => 552,
-        }
-    }
-}
 
 /// GetEffectInfo の答え (構造体には書かない)。
 ///
 /// # 契約
 /// - 後: dwSize がその幅の DIEFFECTINFO の大きさでなければ DIERR_INVALIDPARAM、合えば効果が無いので DIERR_DEVICENOTREG @test(only_the_own_size_reaches_the_lookup)
 #[must_use]
-pub const fn effect_info(text: Text, size: u32) -> u32 {
-    if size == text.effect_info_size() { DIERR_DEVICENOTREG } else { DIERR_INVALIDPARAM }
+pub const fn effect_info(text: Encoding, size: u32) -> u32 {
+    if size == effect_info_size(text) { DIERR_DEVICENOTREG } else { DIERR_INVALIDPARAM }
 }
 
 /// Escape の答え。
@@ -87,7 +73,7 @@ pub const fn enumerate(callback: Callback, flags: u32) -> u32 {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{COMMANDS, Callback, DI_OK, DIERR_DEVICENOTREG, DIERR_INVALIDPARAM, DIERR_UNSUPPORTED, ESCAPE_SIZE, Text, command, effect_info, enumerate, escape};
+    use super::{COMMANDS, Callback, DI_OK, DIERR_DEVICENOTREG, DIERR_INVALIDPARAM, DIERR_UNSUPPORTED, ESCAPE_SIZE, Encoding, effect_info_size, command, effect_info, enumerate, escape};
 
     /// 端の値を多めに引く 32 ビットの値。
     fn word() -> impl Strategy<Value = u32> {
@@ -98,8 +84,8 @@ mod tests {
         /// 効果を探すのは、その幅の構造体の大きさのときだけ。
         #[test]
         fn only_the_own_size_reaches_the_lookup(size in word()) {
-            for text in [Text::Ansi, Text::Wide] {
-                let expected = if size == text.effect_info_size() { DIERR_DEVICENOTREG } else { DIERR_INVALIDPARAM };
+            for text in [Encoding::Ansi, Encoding::Wide] {
+                let expected = if size == effect_info_size(text) { DIERR_DEVICENOTREG } else { DIERR_INVALIDPARAM };
                 prop_assert_eq!(effect_info(text, size), expected);
             }
         }

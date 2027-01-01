@@ -11,6 +11,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{DataLength, Flags, LocaleNumber};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -68,15 +69,6 @@ enum What {
     Date,
     /// 時刻。
     Time,
-}
-
-/// 文字の形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Chars {
-    /// A 版。
-    Ansi,
-    /// W 版。
-    Wide,
 }
 
 /// 旗と書式から決まる、文字の作り方。
@@ -165,7 +157,7 @@ fn moment(state: &mut dyn DateTexts, what: What, at: Va) -> Result<[u64; 8], Hal
 }
 
 /// 四つの関数の手順。成功は書いた長さ (終わりの 0 を含む) で、大きさ 0 なら書かずに長さだけを返す。
-fn format(state: &mut dyn DateTexts, what: What, chars: Chars, (locale, flags, when, format, text, size): Args) -> Result<Answer, Halt> {
+fn format(state: &mut dyn DateTexts, what: What, chars: Encoding, (locale, flags, when, format, text, size): Args) -> Result<Answer, Halt> {
     if size.0.cast_signed() < 0 || (text.get() == 0 && size.0 != 0) {
         return Ok(failed(WinError::INVALID_PARAMETER));
     }
@@ -175,18 +167,18 @@ fn format(state: &mut dyn DateTexts, what: What, chars: Chars, (locale, flags, w
         Err(error) => return Ok(failed(error)),
     };
     let narrow = match chars {
-        Chars::Ansi => ansi_format(state, code_page, format)?,
-        Chars::Wide => None,
+        Encoding::Ansi => ansi_format(state, code_page, format)?,
+        Encoding::Wide => None,
     };
     let given = format.get() != 0;
     let plan = match what {
-        What::Date => date_flags(flags.0, Call { given, wide: chars == Chars::Wide }).map(Plan::Date),
+        What::Date => date_flags(flags.0, Call { given, wide: chars == Encoding::Wide }).map(Plan::Date),
         What::Time => time_flags(flags.0, given).map(|(omit, twenty_four)| Plan::Time(omit, twenty_four)),
     };
     let Some(plan) = plan else { return Ok(failed(WinError::INVALID_FLAGS)) };
     let pattern = match chars {
-        Chars::Wide => wide_format(state, format)?,
-        Chars::Ansi => narrow,
+        Encoding::Wide => wide_format(state, format)?,
+        Encoding::Ansi => narrow,
     };
     let [year, month, _, day, hour, minute, second, milliseconds] = moment(state, what, when)?;
     let length = match &pattern {
@@ -213,7 +205,7 @@ fn format(state: &mut dyn DateTexts, what: What, chars: Chars, (locale, flags, w
     }
     let first_eras = eras && !*state.eras_read();
     *state.eras_read() |= eras;
-    let cleared = first_eras || (chars == Chars::Ansi && answer.len() >= HEAP_ANSWER);
+    let cleared = first_eras || (chars == Encoding::Ansi && answer.len() >= HEAP_ANSWER);
     let written = write(state, chars, code_page, &answer, (text, size))?;
     Ok(match (cleared, written.error) {
         (true, None) => Answer { error: Some(WinError::SUCCESS), ..written },
@@ -224,13 +216,13 @@ fn format(state: &mut dyn DateTexts, what: What, chars: Chars, (locale, flags, w
 /// 作った文字 `text` を入れ物 `out` (大きさは文字の形の単位) に書いて答える。
 ///
 /// 大きさ 0 なら終わりの 0 を含む長さだけを返す。収まらなければ 0 と ERROR_INSUFFICIENT_BUFFER で、A 版は収まるバイトまで書く。
-fn write(state: &mut dyn DateTexts, chars: Chars, code_page: CodePage, text: &[u16], (out, size): (Va, DataLength)) -> Result<Answer, Halt> {
+fn write(state: &mut dyn DateTexts, chars: Encoding, code_page: CodePage, text: &[u16], (out, size): (Va, DataLength)) -> Result<Answer, Halt> {
     let (bytes, count) = match chars {
-        Chars::Wide => {
+        Encoding::Wide => {
             let bytes: Vec<u8> = text.iter().copied().chain([0]).flat_map(u16::to_le_bytes).collect();
             (bytes, text.len().saturating_add(1))
         }
-        Chars::Ansi => {
+        Encoding::Ansi => {
             let mut bytes = match code_page {
                 CodePage::Western => text.iter().map(|unit| western_fit(*unit)).collect::<Vec<u8>>(),
                 CodePage::Japanese => cp932_bytes(text),
@@ -246,7 +238,7 @@ fn write(state: &mut dyn DateTexts, chars: Chars, code_page: CodePage, text: &[u
     }
     if needed > size.0 {
         let room = usize::try_from(size.0).map_err(|_| refused(Kernel32Case::TextTooLong))?;
-        if chars == Chars::Ansi {
+        if chars == Encoding::Ansi {
             state.guest().write(out, bytes.get(..room).absent_default(Absent::PastEnd))?;
         }
         return Ok(failed(WinError::INSUFFICIENT_BUFFER));
@@ -260,7 +252,7 @@ fn write(state: &mut dyn DateTexts, chars: Chars, code_page: CodePage, text: &[u
 /// # Errors
 /// 読み書きできない番地はアクセス違反、測っていない地域と読めない書式は扱わない使い方。
 pub fn get_date_format_a(state: &mut dyn DateTexts, args: Args) -> Result<Answer, Halt> {
-    format(state, What::Date, Chars::Ansi, args)
+    format(state, What::Date, Encoding::Ansi, args)
 }
 
 /// `GetDateFormatW(地域, 旗, 日付, 書式, 入れ物, 大きさ)`。
@@ -268,7 +260,7 @@ pub fn get_date_format_a(state: &mut dyn DateTexts, args: Args) -> Result<Answer
 /// # Errors
 /// [`get_date_format_a`] と同じ。
 pub fn get_date_format_w(state: &mut dyn DateTexts, args: Args) -> Result<Answer, Halt> {
-    format(state, What::Date, Chars::Wide, args)
+    format(state, What::Date, Encoding::Wide, args)
 }
 
 /// `GetTimeFormatA(地域, 旗, 時刻, 書式, 入れ物, 大きさ)`。
@@ -276,7 +268,7 @@ pub fn get_date_format_w(state: &mut dyn DateTexts, args: Args) -> Result<Answer
 /// # Errors
 /// [`get_date_format_a`] と同じ。
 pub fn get_time_format_a(state: &mut dyn DateTexts, args: Args) -> Result<Answer, Halt> {
-    format(state, What::Time, Chars::Ansi, args)
+    format(state, What::Time, Encoding::Ansi, args)
 }
 
 /// `GetTimeFormatW(地域, 旗, 時刻, 書式, 入れ物, 大きさ)`。
@@ -284,5 +276,5 @@ pub fn get_time_format_a(state: &mut dyn DateTexts, args: Args) -> Result<Answer
 /// # Errors
 /// [`get_date_format_a`] と同じ。
 pub fn get_time_format_w(state: &mut dyn DateTexts, args: Args) -> Result<Answer, Halt> {
-    format(state, What::Time, Chars::Wide, args)
+    format(state, What::Time, Encoding::Wide, args)
 }

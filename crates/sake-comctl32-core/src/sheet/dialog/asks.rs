@@ -39,6 +39,11 @@ pub enum Export {
     WindowRect,
     /// GetClientRect。
     ClientRect,
+    /// LoadImageA か LoadImageW。
+    LoadImage {
+        /// W の関数か。
+        wide: bool,
+    },
     /// GetDlgItem。
     Item,
     /// MoveWindow。
@@ -107,6 +112,8 @@ impl Export {
             Self::WindowRect => "GetWindowRect",
             Self::ClientRect => "GetClientRect",
             Self::Item => "GetDlgItem",
+            Self::LoadImage { wide: false } => "LoadImageA",
+            Self::LoadImage { wide: true } => "LoadImageW",
             Self::Move => "MoveWindow",
             Self::Show => "ShowWindow",
             Self::Position => "SetWindowPos",
@@ -150,6 +157,7 @@ impl Export {
             | Self::WindowRect
             | Self::ClientRect
             | Self::Item
+            | Self::LoadImage { .. }
             | Self::Move
             | Self::Show
             | Self::Position

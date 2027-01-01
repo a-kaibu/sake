@@ -14,6 +14,8 @@ use sake_cpu::alu::low32;
 
 #[cfg(kani)]
 mod proofs;
+mod kernel_pages;
+pub use self::kernel_pages::KernelPages;
 
 /// 実行ファイルの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

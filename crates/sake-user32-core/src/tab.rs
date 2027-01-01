@@ -20,11 +20,8 @@ mod tests;
 
 /// 最初の見出しの左と、見出しの上。
 const ORIGIN: i32 = 2;
-/// 文字の幅に足す余白と、見出しの幅の下限。
+/// 文字の幅に足す余白。
 const PADDING: i32 = 12;
-const NARROWEST: i32 = 48;
-/// tmHeight に足す、見出しの高さ。
-const HEIGHT_EXTRA: i32 = 5;
 /// 選んだ見出しが左右と上へ広がる幅。
 const GROWTH: i32 = 2;
 /// 文字の左と上の余白。
@@ -61,17 +58,17 @@ pub enum Draw {
     Within([i32; 4]),
 }
 
-/// 文字の幅 `widths` の見出しの長方形 (左・上・右・下)。`height` はフォントの tmHeight。
+/// 文字の幅 `widths` の見出しの長方形 (左・上・右・下)。`cell` は書体と余白の幅の下限と高さ ([`owner::cell`])。
 ///
 /// # 契約
 /// - 拒む: 座標が 32 ビットを超えれば `None`
-/// - 後: 左の 2 画素目から隙間なく並ぶ、幅が文字の幅 + 12 と 48 の大きい方、高さが `height` + 5 の長方形 @test(items_touch_and_keep_the_narrowest_width) @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 後: 左の 2 画素目から隙間なく並ぶ、幅が文字の幅 + 12 と下限の大きい方の長方形 @test(items_touch_and_keep_the_narrowest_width) @test(sake::guests tabpaint::the_default_host_matches_windows) @test(sake::guests sheeticon::the_default_host_matches_windows)
 #[must_use]
-pub fn items(widths: &[i32], height: i32) -> Option<Vec<[i32; 4]>> {
-    let bottom = ORIGIN.checked_add(height)?.checked_add(HEIGHT_EXTRA)?;
+pub fn items(widths: &[i32], cell: owner::Cell) -> Option<Vec<[i32; 4]>> {
+    let bottom = ORIGIN.checked_add(cell.height)?;
     let mut left = ORIGIN;
     widths.iter().map(|&width| {
-        let right = left.checked_add(width.checked_add(PADDING)?.max(NARROWEST))?;
+        let right = left.checked_add(width.checked_add(PADDING)?.max(cell.narrowest))?;
         let item = [left, ORIGIN, right, bottom];
         left = right;
         Some(item)

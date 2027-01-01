@@ -1646,6 +1646,7 @@ static sword polled(sword fd) {
 #include "tcpoptions.h"
 #include "filesize.h"
 #include "memlimit.h"
+#include "uring_buffers.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -5590,6 +5591,7 @@ int start(word *stack) {
     else if (same(scene, "ring_sockets")) ring_sockets();
     else if (same(scene, "ring_events")) ring_events();
     else if (same(scene, "ring_files")) ring_registered_files();
+    else if (same(scene, "ring_buffers")) ring_registered_buffers();
     else if (same(scene, "ring_orphans")) ring_orphans();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();

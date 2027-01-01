@@ -104,6 +104,8 @@ pub(super) struct Talk<'a> {
     pub(super) base: u32,
     pub(super) mask: u32,
     pub(super) root: u32,
+    /// 画面の始めの色の表。
+    pub(super) colormap: u32,
     pub(super) sent: u16,
     pub(super) heard: Vec<Vec<u8>>,
     /// `InternAtom` の要求の番号。返事の名前の番号は、前から決まった 68 の後ではサーバーが選ぶ。
@@ -120,7 +122,8 @@ impl<'a> Talk<'a> {
         let formats = usize::from(setup[29]);
         let screen = vendor.next_multiple_of(4).saturating_add(formats.saturating_mul(8)).saturating_add(40);
         let root = order.u32(&setup[screen..]);
-        Talk { target, order, base, mask, root, sent: 0, heard: Vec::new(), interned: BTreeSet::new(), fonts: BTreeSet::new() }
+        let colormap = order.u32(&setup[screen.saturating_add(4)..]);
+        Talk { target, order, base, mask, root, colormap, sent: 0, heard: Vec::new(), interned: BTreeSet::new(), fonts: BTreeSet::new() }
     }
 
     pub(super) fn id(&self, number: u32) -> u32 {
@@ -205,6 +208,7 @@ impl<'a> Talk<'a> {
                     13 => (&[4], 21),
                     16 => (&[4, 8], 23),
                     9 | 10 | 15 => (&[4], 9),
+                    21 => (&[4, 8, 12], 21),
                     22 => (&[4, 8, 12], 27),
                     24 => (&[4, 8], 16),
                     17 => (&[4, 8], 12),
@@ -226,7 +230,7 @@ impl<'a> Talk<'a> {
                     packet[4..8].fill(0);
                 }
                 // 出来事の 2 バイト目を使わないもの。
-                if [12, 13, 14, 15, 16, 17, 18, 19, 22, 24, 28, 29, 30, 31, 32].contains(&packet[0]) {
+                if [12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 24, 28, 29, 30, 31, 32].contains(&packet[0]) {
                     packet[1] = 0;
                 }
                 if packet[0] == 1 && self.fonts.contains(&self.order.u16(&packet[2..4])) {

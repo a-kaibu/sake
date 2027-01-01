@@ -1,6 +1,6 @@
 //! WNDCLASSEXW の欄の並べ替え。
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Hinstance;
 
 use super::wide_info;

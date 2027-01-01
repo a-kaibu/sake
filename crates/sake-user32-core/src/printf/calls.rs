@@ -4,7 +4,7 @@
 mod tests;
 
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;

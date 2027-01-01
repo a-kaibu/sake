@@ -6533,6 +6533,11 @@ about = "立方体と SCRATCH のテクスチャの段への CopyRects の後の
 golden = true
 
 [[guest]]
+name = "d3d8update"
+about = "元の段が少ない組や Lock している段の UpdateTexture を測る Direct3D 8 のゲスト (`guest/d3d8update.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -8344,6 +8349,12 @@ golden = true
 name = "delaymods"
 about = "遅れて DLL を読み込む関数 (SHCreateMemStream・PathRemoveFileSpecA・GetFileTitleW・CreatePropertySheetPageA) を初めて呼んだ後の、最後のエラーと読み込まれている DLL のゲスト (`guest/delaymods.c`)。"
 golden = true
+
+[[guest]]
+name = "dinputexcl"
+about = "DirectInput 8 のマウスとキーボードを排他の前面で取得したときのカーソルとメッセージのゲスト (`guest/dinputexcl.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "dinputwheel"
@@ -10811,6 +10822,12 @@ exit = 42
 [[guest]]
 name = "d2dfail"
 about = "Direct2D の描画先の失敗や普段と違う状態の戻り値のゲスト (`guest/d2dfail.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dchild"
+about = "Direct2D の装置の文脈の合わせた描画先のゲスト (`guest/d2dchild.c`)。"
 golden = true
 exit = 42
 
@@ -14439,6 +14456,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wictifce"
+about = "TIFF の絵の色のコンテキストの答えのゲスト (`guest/wictifce.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wictiff"
 about = "TIFF のファイルのデコーダーの答えのゲスト (`guest/wictiff.c`)。"
 golden = true
@@ -16610,6 +16633,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheeticon"
+about = "comctl32 の PropertySheetA の、シートのアイコンの指定を問うゲスト (`guest/sheeticon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetone"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の OK で閉じる流れを問うゲスト (`guest/sheetone.c`)。"
 golden = true
@@ -16701,6 +16730,19 @@ golden = true
 [[guest]]
 name = "x64crtbegin"
 about = "x64 の msvcrt の _beginthread と _endthread のゲスト (`guest/x64crtbegin.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "crtstrf"
+about = "msvcrt の strftime・wcsftime のゲスト (`guest/crtstrf.c`)。時間帯の名前は、地域の名前がある時差 (実在の Windows) でだけ決まる。"
+behaviors = "none"
+golden = true
+
+[[guest]]
+name = "x64crtstrf"
+about = "x64 の msvcrt の strftime のゲスト (`guest/x64crtstrf.c`)。時間帯の名前は、地域の名前がある時差 (実在の Windows) でだけ決まる。"
+behaviors = "none"
 golden = true
 machine = "x64"
 
@@ -18925,6 +18967,13 @@ codepage = 1252
 [[guest]]
 name = "dwhdc"
 about = "DirectWrite: CreateFontFaceFromHdc が DC の GDI の書体から作る実体 (`guest/dwhdc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwgdi1"
+about = "DirectWrite: IDWriteGdiInterop1 の CreateFontFromLOGFONT と GetFontSignature (`guest/dwgdi1.c`)。"
 golden = true
 exit = 42
 codepage = 1252

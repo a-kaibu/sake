@@ -244,6 +244,7 @@ fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &m
     let (start, mark) = memory.place_program(loaded.program, loaded.sources)?;
     let stack = stack::initial(abi, start, contents, machine.features(), random).ok_or(End::ArgumentsTooLong)?;
     memory.place_stack(&stack, mark)?;
+    memory.place_kernel_pages()?;
     let thread = memory.space.thread()?;
     let cpu = M::start(start.first, stack.pointer)?;
     Ok(Placed { cpu, process, thread })

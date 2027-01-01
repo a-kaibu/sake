@@ -11,7 +11,7 @@ use crate::atoms::FIRST_STRING_ATOM;
 use crate::cases::Kernel32Case;
 use crate::codepage;
 use crate::counts::{Cells, Word};
-use crate::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 
 /// 名前を読む関数の書き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

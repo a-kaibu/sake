@@ -10,6 +10,7 @@
 //!   NULL のハンドルの SHLockShared は NULL、SHFreeShared は 1。
 //! - 他は最後のエラーを変えない。
 
+use sake_winapi::encoding::Encoding;
 use core::marker::PhantomData;
 
 use sake_kernel32_core::codepage::{cp932::Invalid, widen};
@@ -22,7 +23,6 @@ use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use crate::cases::ShlwapiCase;
-use crate::family::Family;
 use crate::heap::Heap;
 use crate::view::Texts;
 
@@ -115,7 +115,7 @@ fn unreadable() -> Halt {
 /// 文字列の写しの一つ。
 pub trait Copied {
     /// 引数の文字列の族。
-    const FAMILY: Family;
+    const FAMILY: Encoding;
 }
 
 /// `SHStrDupA`。
@@ -124,11 +124,11 @@ pub struct Narrow;
 pub struct Wide;
 
 impl Copied for Narrow {
-    const FAMILY: Family = Family::Ansi;
+    const FAMILY: Encoding = Encoding::Ansi;
 }
 
 impl Copied for Wide {
-    const FAMILY: Family = Family::Wide;
+    const FAMILY: Encoding = Encoding::Wide;
 }
 
 /// 写しのブロックを待つ間に覚えること。
@@ -162,13 +162,13 @@ impl<F: Copied> Operation for StrDup<F> {
             return Ok(Step::Done(Answer::new(E_INVALIDARG)));
         }
         let units = match F::FAMILY {
-            Family::Ansi => {
+            Encoding::Ansi => {
                 let bytes = refuse_fault(state.guest.c_string(text, usize::MAX), ShlwapiCase::UnreadableText)?.ok_or_else(unreadable)?;
                 widen(&bytes, state.code_page, Invalid::Replace).ok_or_else(unreadable)?
             }
-            Family::Wide => refuse_fault(state.guest.wide_string(text, usize::MAX), ShlwapiCase::UnreadableText)?.ok_or_else(unreadable)?,
+            Encoding::Wide => refuse_fault(state.guest.wide_string(text, usize::MAX), ShlwapiCase::UnreadableText)?.ok_or_else(unreadable)?,
         };
-        let size = Family::Wide.terminated(units.len()).ok_or_else(too_large)?;
+        let size = Encoding::Wide.terminated(units.len()).ok_or_else(too_large)?;
         Ok(Step::Ask(Heap::Block(size), Writing { out: out.at().get(), wide: !out.is_narrow(), units }))
     }
 

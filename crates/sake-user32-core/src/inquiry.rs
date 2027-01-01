@@ -12,7 +12,7 @@ mod tests;
 use sake_core::end::{Broken, Case};
 use sake_host::screen::Screen;
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_winapi::args::{DataLength, Hwnd, Number};
 use sake_winapi::guest::{Guest, Va};

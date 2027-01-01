@@ -36,7 +36,7 @@ pub(super) use sake_user32_core::styles::WS_MAXIMIZE;
 pub use sake_user32_core::winframe::WS_EX_WINDOWEDGE;
 pub(super) use sake_user32_core::winframe::WS_EX_TOPMOST;
 use sake_user32_core::winframe::{FRAME_NEUTRAL_EX, Frames, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, window_frame};
-use sake_user32_core::sysmetrics::{self, SM_CXBORDER, SM_CXEDGE, SM_CXMAXTRACK, SM_CXMINTRACK, SM_CXVSCROLL, SM_CYCAPTION, SM_CYHSCROLL, SM_CYMAXTRACK, SM_CYMENU, SM_CYMINTRACK};
+use sake_user32_core::sysmetrics::{self, SM_CXBORDER, SM_CXEDGE, SM_CXMAXTRACK, SM_CXMINTRACK, SM_CYCAPTION, SM_CYMAXTRACK, SM_CYMENU, SM_CYMINTRACK};
 pub use sake_user32_core::spi::Once;
 pub use sake_user32_core::sysmetrics::{FirstUse, FrameEra, MetricsOnce};
 
@@ -269,7 +269,6 @@ pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
     }
 }
 
-pub(super) mod bars;
 #[cfg(kani)]
 mod proofs;
 mod screen;

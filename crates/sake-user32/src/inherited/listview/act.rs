@@ -15,7 +15,8 @@ use sake_user32_core::listview::act::{Act, Stuck, Table, Todo, advance};
 use sake_user32_core::listview::edits;
 use sake_user32_core::listview::keyboard::Keyed;
 use sake_user32_core::listview::notice::Note;
-use super::{API, LVIF_TEXT, items::cell_at, fetch, header, view::height_of, notify, keyboard::pressed_key, state::state_of, then, notify_from_header};
+use super::{API, LVIF_TEXT, items::cell_at, cells, fetch, header, view::height_of, notify, keyboard::pressed_key, state::state_of, then, notify_from_header};
+use sake_user32_core::listview::items_face::Cell;
 
 /// 親の答え `answer` を受けて段 `act` を行い、続きの段を返す。
 ///
@@ -50,6 +51,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             }
         }
         Act::Copy { buffer, room, wanted, wide, lent } => vec![Step::Finish(fetch::deliver(ctx, hwnd, answer, (buffer, room, wanted, wide, lent))?)],
+        Act::Cell { item, column, lent } => cells::draw(ctx, hwnd, answer, Cell { item, column }, lent)?,
         Act::Lay(buffer) => header::placing::moved(ctx, hwnd, buffer)?,
         Act::DrawHeader(head) => header::draw(ctx, Hwnd(head))?,
         Act::Pressed { vk, held } => pressed_key(state_of(ctx.dll_mut(), hwnd)?, hwnd, Keyed { vk, held, taken: answer != 0, height }),

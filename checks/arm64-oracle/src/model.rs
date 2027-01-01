@@ -190,7 +190,7 @@ fn exception(word: u32, esr: u64, far: u64) -> Exit {
             match esr & 0x3F {
                 0b00_0100..=0b00_0111 => Exit::Fault(MemFault { addr: at, access, cause: Cause::NotPresent }),
                 0b00_1100..=0b00_1111 => Exit::Fault(MemFault { addr: at, access, cause: Cause::Protection }),
-                0b10_0001 => Exit::Trap(Trap::DataAlignment(raw)),
+                0b10_0001 => Exit::Trap(Trap::DataAlignment(raw, access)),
                 other => panic!("{word:08x}: 知らない失敗の番号 {other:#x}"),
             }
         }

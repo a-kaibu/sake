@@ -130,10 +130,10 @@ fn an_unmasked_x87_exception_waits_with_wide_pointers() {
 
 #[test]
 fn unsupported_and_undefined_instructions_are_different() {
-    // lss rax, [rax] は扱わない命令、06 (64 ビットでは無い PUSH ES) は定義されていない命令。
-    let mut ram = memory(&[0x0F, 0xB2, 0x00]);
+    // F3 の無い 0F B8 (JMPE) は扱わない命令、06 (64 ビットでは無い PUSH ES) は定義されていない命令。
+    let mut ram = memory(&[0x0F, 0xB8, 0x00]);
     let Err(Exit::Unsupported(found)) = step(&mut fresh(), &mut ram) else { panic!("扱わない命令で止まらない") };
-    assert_eq!((found.rip, found.len, &found.bytes[..3]), (BASE, 15, &[0x0F, 0xB2, 0x00][..]));
+    assert_eq!((found.rip, found.len, &found.bytes[..3]), (BASE, 15, &[0x0F, 0xB8, 0x00][..]));
     assert_eq!(step(&mut fresh(), &mut memory(&[0x06])), Err(Exit::Trap(Trap::InvalidOpcode)));
 }
 

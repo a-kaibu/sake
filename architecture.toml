@@ -443,7 +443,7 @@ process_globals = []
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-core", "sake-kernel32-core", "kome", "sake-ordered", "sake-shape"]
+dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-core", "sake-kernel32-core", "kome", "sake-ordered", "sake-shape", "sake-gdi32-core"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -694,7 +694,7 @@ process_globals = []
 
 [component.sake-input-core]
 about = "入力の DLL の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -800,6 +800,17 @@ process_globals = []
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
 dependencies = ["libm", "sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-nib", "sake-ordered", "sake-scene", "sake-tablegen"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-mac-unwind]
+about = "x86-64 の Mach-O の巻き戻しの表を読み、呼んだ側のレジスタを求める純粋な計算"
+dependencies = []
+optional = []
 unsafe = false
 host_io = []
 io_paths = []

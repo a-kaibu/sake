@@ -1,7 +1,9 @@
 //! waveOut の装置の番号・説明の大きさ・メッセージの性質。Windows 実機との照合は guest/waveinfo.c の縦断試験。
 
 use super::Named;
-use super::capabilities::{Chars, Wish};
+use sake_winapi::encoding::Encoding;
+
+use super::capabilities::Wish;
 use super::messages::{Told, told};
 use crate::wave::open::Route;
 
@@ -10,7 +12,7 @@ use crate::wave::open::Route;
 #[kani::unwind(1)]
 fn wave_caps_sizes() {
     let (size, caps): (u32, u32) = (kani::any(), kani::any());
-    let (chars, len) = if kani::any() { (Chars::Ansi, 52) } else { (Chars::Wide, 84) };
+    let (chars, len) = if kani::any() { (Encoding::Ansi, 52) } else { (Encoding::Wide, 84) };
     match Wish::of(chars, size, caps) {
         Wish::Nothing => assert_eq!(size, 0),
         Wish::NoRoom => assert!(size != 0 && caps == 0),

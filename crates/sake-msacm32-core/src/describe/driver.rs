@@ -2,12 +2,13 @@
 //!
 //! ANSI と UTF-16 の構造体は、語と HICON の後ろに同じ数の文字の欄が並ぶ。
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::CodePage;
 use sake_mem::guest::le_bytes;
 use sake_num::host_len;
 use sake_winapi::word::Word;
 
-use super::{Fields, Text, narrowed, text};
+use super::{Fields, narrowed, text};
 use crate::builtin::AcmDriver;
 use crate::host::Layout;
 
@@ -46,8 +47,8 @@ const fn head(width: Word) -> u32 {
 /// # 契約
 /// - 後: 語と HICON と、文字の欄 @kani(acm_details_sizes)
 #[must_use]
-pub const fn size(text: Text, width: Word) -> u32 {
-    Layout { head: head(width), letters: LETTERS }.full(matches!(text, Text::Wide))
+pub const fn size(text: Encoding, width: Word) -> u32 {
+    Layout { head: head(width), letters: LETTERS }.full(matches!(text, Encoding::Wide))
 }
 
 /// 駆動部 `driver` の説明の全てのバイト。cbStruct は `size`。
@@ -56,7 +57,7 @@ pub const fn size(text: Text, width: Word) -> u32 {
 /// - 拒む: 既定のコードページに直せない文字列なら `None`
 /// - 後: cbStruct、語、HICON、五つの文字列。文字列の後ろは 0 @test(prop_the_descriptions_have_their_sizes) @test(sake::guests dxsound::the_default_host_matches_windows) @test(prop_the_descriptions_have_their_sizes) @test(sake::guests acmadmin::the_default_host_matches_windows)
 #[must_use]
-pub fn details(code_page: CodePage, driver: &AcmDriver, kind: Text, Head { size, icon, width }: Head) -> Option<Vec<u8>> {
+pub fn details(code_page: CodePage, driver: &AcmDriver, kind: Encoding, Head { size, icon, width }: Head) -> Option<Vec<u8>> {
     let icon = if driver.icon { icon } else { 0 };
     let mut bytes = le_bytes(&[size]);
     bytes.extend(le_bytes(&driver.words));
@@ -75,8 +76,8 @@ pub fn details(code_page: CodePage, driver: &AcmDriver, kind: Text, Head { size,
 /// - 拒む: 既定のコードページに直せない文字列なら `None`
 /// - 後: 語と HICON はそのまま。文字の欄は初めの 0 までを直し、後ろは 0 @test(prop_the_descriptions_have_their_sizes) @test(sake::guests acmuser::the_default_host_matches_windows)
 #[must_use]
-pub fn converted(code_page: CodePage, block: Vec<u8>, kind: Text, width: Word) -> Option<Vec<u8>> {
-    if kind == Text::Wide {
+pub fn converted(code_page: CodePage, block: Vec<u8>, kind: Encoding, width: Word) -> Option<Vec<u8>> {
+    if kind == Encoding::Wide {
         return Some(block);
     }
     narrowed(code_page, &block, Fields { words: host_len(head(width)), rooms: &ROOMS })

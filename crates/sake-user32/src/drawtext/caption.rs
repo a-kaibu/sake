@@ -149,7 +149,7 @@ pub(super) fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, args: (Hdc, Va, DataLengt
         return label::measure(ctx, (dc, text, count, rect));
     }
     if super::measuring(flags) {
-        return super::calculate(ctx, super::Width::Ansi, args);
+        return super::calculate(ctx, super::Encoding::Ansi, args);
     }
     let layout = match wrapped::style_of(flags) {
         Some(style) => Layout::Wrapped(style),

@@ -2,8 +2,8 @@
 
 use sake_cpu::segmented::SegReg;
 
-use super::Place;
-use crate::state::Width;
+use super::{MemRef, Place};
+use crate::state::{Reg, Width};
 
 /// セレクタの読み書き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,5 +24,17 @@ pub enum SelectorMove {
         dst: SegReg,
         /// 読む場所。
         src: Place,
+    },
+    /// LSS・LFS・LGS: 幅 `width` のオフセットと、続く 16 ビットのセレクタを読む。セグメントは [`Self::Load`] と同じに止まって
+    /// 終え、終えるときにオフセットを `register` へ書く。
+    LoadFar {
+        /// 書くセグメントレジスタ (SS・FS・GS)。
+        dst: SegReg,
+        /// オフセットを書くレジスタ。
+        register: Reg,
+        /// オフセットの幅。
+        width: Width,
+        /// 遠いポインタの番地。
+        src: MemRef,
     },
 }

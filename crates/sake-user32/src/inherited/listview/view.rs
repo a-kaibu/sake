@@ -6,6 +6,8 @@ use crate::User;
 use crate::cases::User32Case;
 use crate::inherited::text_at;
 use sake::end::End;
+use sake_user32_core::look::Draw;
+use crate::seq;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi;
@@ -29,7 +31,7 @@ const DEFAULT_HEIGHT: i32 = -12;
 
 /// 当たり判定の欄。
 const fn probed(list: &ListView) -> spot::Probed {
-    spot::Probed { full: list.extended.full_row(), icon: list.images.icon.is_some(), header: list.header }
+    spot::Probed { full: list.extended.full_row(), icon: list.images.icon.is_some(), header: list.rows_top() }
 }
 
 /// 一覧のフォント。WM_SETFONT の無い一覧は Segoe UI 9 ポイントで描く (guest/listfont.golden の default)。
@@ -192,4 +194,21 @@ pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Re
     state_of(ctx.dll_mut(), hwnd)?.line = line.0;
     super::header::relaid(ctx, hwnd)?;
     Ok(Reply::Return(0))
+}
+
+/// ウィンドウ `window` の DC に、一覧 `list` のフォントで `draws` を描いて画面に出す。
+///
+/// # 契約
+/// - 拒む: DC を作れないか描けなければ `End`
+/// - 後: 上の通り @test(sake::guests listshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — DC を作った後で止まる
+pub(super) fn drawn(ctx: &mut Ctx<'_, '_, User>, window: Hwnd, list: Hwnd, draws: Vec<Draw<Hgdi>>) -> Result<(), End> {
+    let font = font_of(ctx, list)?;
+    let whole = sake_gdi32::surface::Region::rect(seq::window_bounds(ctx, window)?);
+    let dc = crate::needs::window_dc(ctx, window, Some(whole))?;
+    crate::needs::select_font(ctx, dc, font.0);
+    crate::needs::draw_look(ctx, dc, &crate::control::look::all(draws))?;
+    crate::needs::discard_dc(ctx, dc);
+    crate::needs::present(ctx, window);
+    Ok(())
 }
