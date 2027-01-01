@@ -274,6 +274,7 @@ static void early(void) {
 }
 
 void entry(void) {
+    out = GetStdHandle((DWORD)-11);
     CoInitialize(NULL);
     put("wasapiservice: start\r\n");
     SetLastError(1234u);
