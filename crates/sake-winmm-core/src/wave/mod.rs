@@ -19,5 +19,6 @@ pub mod queue;
 #[cfg(kani)]
 mod proofs;
 pub mod status;
+pub mod transport;
 #[cfg(test)]
 mod tests;

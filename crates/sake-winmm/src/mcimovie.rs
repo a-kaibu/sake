@@ -28,6 +28,7 @@ use sake::win::args::Hwnd;
 use sake::win::{Env, Reply};
 
 use sake_winmm_core::movie::Movie;
+pub(super) use sake_winmm_core::mci::Notice;
 use super::Winmm;
 use super::mciwave;
 
@@ -68,31 +69,6 @@ const PUT_FLAGS: u32 = 0x0005_0000;
 
 /// 閉じた装置への MCI_STOP の答え。
 const CLOSED_DEVICE: u32 = 0x0112;
-
-/// 知らせの理由 (MM_MCINOTIFY の wParam)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Notice {
-    /// 命令を終えた (MCI_NOTIFY_SUCCESSFUL)。
-    Finished,
-    /// 途中で止めた (MCI_NOTIFY_ABORTED)。
-    Aborted,
-    /// 別の命令の知らせに置き換えた (MCI_NOTIFY_SUPERSEDED)。
-    Superseded,
-}
-
-impl Notice {
-    /// wParam の値。
-    ///
-    /// # 契約
-    /// - 後: MCI_NOTIFY_SUCCESSFUL か MCI_NOTIFY_ABORTED か MCI_NOTIFY_SUPERSEDED @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcipause::the_default_host_matches_windows)
-    pub(super) const fn word(self) -> u32 {
-        match self {
-            Notice::Finished => 1,
-            Notice::Superseded => 2,
-            Notice::Aborted => 4,
-        }
-    }
-}
 
 /// 映す所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

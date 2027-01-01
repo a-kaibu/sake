@@ -157,9 +157,7 @@ pub fn open_empty(ctx: &mut Ctx<'_, '_, Winmm>, name: String) -> Result<u32, End
 /// - 後: 待っていた知らせを中断として届け、終わりを待つスレッドを起こし、装置が無い @test(sake::guests mciwave::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
 pub fn drop_deck(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
-    advance(ctx, id)?;
-    let at = position(ctx, id)?;
-    halt(ctx, id, at)?;
+    operate(ctx, id, |mut playing, now, effects| playing.close(now, effects))?;
     let gone = ctx.dll_mut().decks.remove(id).ok_or(state("WAVE の装置が無い"))?;
     if let Some(ended) = gone.ended {
         let process = ctx.process();

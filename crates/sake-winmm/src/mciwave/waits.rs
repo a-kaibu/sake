@@ -10,20 +10,6 @@ use super::super::Winmm;
 use super::super::mci;
 use super::*;
 
-/// 再生の終わりを待つスレッドを起こす。
-///
-/// # 契約
-/// - 拒む: 印を立てられなければ `End`
-/// - 後: 待つ資源があれば立っている @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
-pub(super) fn finish_waits(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
-    let ended = deck(ctx, id)?.ended;
-    let process = ctx.process();
-    let Some(ended) = ended else { return Ok(()) };
-    ctx.env().kernel.signal(process, ended, SignalOp::Set(1))?;
-    Ok(())
-}
-
 /// 番号 `id` の装置の再生の終わりを待つ。
 ///
 /// # 契約
