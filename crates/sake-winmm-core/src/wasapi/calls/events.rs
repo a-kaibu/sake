@@ -13,6 +13,8 @@ use crate::wasapi::objects::Thing;
 
 /// E_HANDLE。
 const E_HANDLE: u32 = 0x8007_0006;
+/// HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)。
+const FILE_NOT_FOUND: u32 = 0x8007_0002;
 /// E_UNEXPECTED (二度目の SetEventHandle)。
 const E_UNEXPECTED: u32 = 0x8000_FFFF;
 /// AUDCLNT_E_EVENTHANDLE_NOT_EXPECTED。
@@ -63,6 +65,10 @@ fn set_event_handle(state: &Listening<'_>, (this, event): (ComObject, Handle)) -
         (None | Some(false), None) => return Err(Halt::Refused(AudioCase::Event.into())),
         (Some(true), Some(object)) => object,
     };
+    // 二度目の用意を断った流れは、知らせのイベントを受けない (guest/wasapiclient3.golden の later.again と later.classic)。
+    if state.audio.streams.get(&client).is_some_and(|stream| stream.refused_again) {
+        return Ok(done(FILE_NOT_FOUND));
+    }
     if state.audio.pacers.values().any(|pacer| pacer.serves(client)) {
         return Ok(done(E_UNEXPECTED));
     }

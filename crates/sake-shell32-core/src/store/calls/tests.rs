@@ -4,12 +4,14 @@ use proptest::prelude::*;
 use sake_winapi::args::{ComObject, Hwnd, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
 
 use super::{APP_USER_MODEL, E_INVALIDARG, IID_IPERSIST, IID_IPROPERTYSTORE, S_OK, Stored, VT_BOOL, VT_EMPTY, VT_LPWSTR, commit, get_at, get_count, get_value, set_value, sh_get_property_store_for_window, variant};
 use crate::com::release;
 use crate::item::E_NOINTERFACE;
+use crate::shell::Shell;
 use crate::shell::testing::{Alone, DESKTOP, OUT, TEXT};
 use crate::store::{E_FAIL, E_INVALID_WINDOW};
 
@@ -23,7 +25,7 @@ const WINDOW: Hwnd = Hwnd(0x77);
 /// ウィンドウ `window` の新しい保管所。
 fn store(state: &mut Alone, window: Hwnd) -> ComObject {
     let iid = state.put(KEY, &IID_IPROPERTYSTORE);
-    assert_eq!(sh_get_property_store_for_window(state, (window, iid, Va::new(OUT))).unwrap().value, S_OK);
+    assert_eq!(sh_get_property_store_for_window(state, (window, iid, WordOut::narrow(Va::new(OUT)))).unwrap().value, S_OK);
     ComObject(state.number(OUT))
 }
 
@@ -35,10 +37,11 @@ fn key(state: &mut Alone, id: u32) -> Va {
 
 /// 番号 `id` の鍵へ、文字列 `text` か真偽 (`None` は `VT_EMPTY`) を書く。
 fn write(state: &mut Alone, this: ComObject, id: u32, text: Option<&str>) -> Answer {
+    let width = state.word();
     let bytes = match text {
-        None => variant(VT_EMPTY, 0),
-        Some(_) if id >= 8 => variant(VT_BOOL, 0xFFFF),
-        Some(text) => variant(VT_LPWSTR, state.put_wide(TEXT, text).get()),
+        None => variant(VT_EMPTY, 0, width),
+        Some(_) if id >= 8 => variant(VT_BOOL, 0xFFFF, width),
+        Some(text) => variant(VT_LPWSTR, state.put_wide(TEXT, text).get(), width),
     };
     let value = state.put(VALUE, &bytes);
     let key = key(state, id);
@@ -52,7 +55,7 @@ proptest! {
         state.windows.push(WINDOW.0);
         state.put(OUT, &[0xCC; 4]);
         let iid = state.put(KEY, if answered { &IID_IPROPERTYSTORE } else { &IID_IPERSIST });
-        let answer = sh_get_property_store_for_window(&mut state, (Hwnd(window), iid, Va::new(OUT)));
+        let answer = sh_get_property_store_for_window(&mut state, (Hwnd(window), iid, WordOut::narrow(Va::new(OUT))));
         let made = state.made.first().copied();
         if window == 0 {
             prop_assert_eq!((answer, state.number(OUT)), (Ok(Answer::new(E_INVALIDARG)), 0xCCCC_CCCC));
@@ -68,8 +71,8 @@ proptest! {
     }
 
     #[test]
-    fn what_is_written_reads_back(steps in prop::collection::vec((prop::sample::select(vec![2_u32, 3, 4, 5, 8, 9]), prop::option::of("[a-z]{1,8}")), 0..12)) {
-        let mut state = Alone::new(Word::Narrow);
+    fn what_is_written_reads_back(wide in any::<bool>(), steps in prop::collection::vec((prop::sample::select(vec![2_u32, 3, 4, 5, 8, 9]), prop::option::of("[a-z]{1,8}")), 0..12)) {
+        let mut state = Alone::new(if wide { Word::Wide } else { Word::Narrow });
         state.windows.push(WINDOW.0);
         let (writer, reader) = (store(&mut state, WINDOW), store(&mut state, WINDOW));
         let mut model: Vec<(u32, String)> = Vec::new();

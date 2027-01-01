@@ -96,7 +96,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if matches!(file, Some(Direction::Regular { .. })) {
             match request.mapping() {
                 Mapping::PrivateFile => return self.map_regular(request),
-                Mapping::SharedFile => return self.map_shown(request),
+                Mapping::SharedFile => return self.map_shared(request),
                 Mapping::Other => {}
             }
         }

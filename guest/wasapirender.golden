@@ -93,7 +93,7 @@ start=0x00000000 error=0x000004d2
 rose=0x00000000
 odd=0x00000000
 fell=0x00000001
-left=0x00000000
+left.as-time-says=0x00000001
 empty=0x00000000
 start.empty=0x88890005 error=0x000004d2
 borrow.late=0x00000000 error=0x000004d2

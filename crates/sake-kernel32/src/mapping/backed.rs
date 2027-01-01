@@ -15,7 +15,7 @@ use sake::win::kernel32::Kernel32;
 pub use sake::win::kernel32::mapping::shell::{held, held_below};
 pub use sake_winfiles::relocating::rules::USER_MAPPED_FILE;
 use sake::win::kernel32::file::{whole_bytes, issue};
-use sake::win::kernel32::mapping::backed::SectionRead;
+use sake::win::kernel32::mapping::backed::{Purpose, SectionRead};
 use sake::win::kernel32::mapping::sections;
 use sake::win::leaf::{Finished, called};
 use sake::win::step::ended;
@@ -36,7 +36,7 @@ pub(super) fn load_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, fi
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Read { file: token, offset: 0, len: asked }), Some(key))? else {
         return Err(unsupported(api, Kernel32Case::FileMappingOutOfResources));
     };
-    ctx.dll_mut().section_reads.insert(io, SectionRead { api: called(crate::TABLES, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
+    ctx.dll_mut().section_reads.insert(io, SectionRead { purpose: Purpose::Mapping, api: called(crate::TABLES, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
     Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Section, answer: None }))
 }
 
@@ -44,7 +44,7 @@ pub(super) fn load_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, fi
 ///
 /// # 契約
 /// - 拒む: 覚えていない要求、読み込みの失敗か取消、実体を作れない、鍵かハンドルが尽きれば `End`
-/// - 後: 中身と、読む間に同じファイルへ書いた内容を実体に入れ、新しい写像のハンドルと最後のエラー 0。読む間に同じ名前のオブジェクトができていればその答え @test(sake::guests filemapro::the_default_host_matches_windows)
+/// - 後: データファイルは [`crate::dynamic::datafile::placed`] の答え @test(sake::guests datafile::the_default_host_matches_windows)。他は中身と、読む間に同じファイルへ書いた内容を実体に入れ、新しい写像のハンドルと最後のエラー 0。読む間に同じ名前のオブジェクトができていればその答え @test(sake::guests filemapro::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読み込みの記録を外した後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Finished) -> Result<Answered, End>)]
 pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, finished: Finished<'_>) -> Result<Answered, End> {
@@ -52,16 +52,29 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, finished: Finished<'_>) -
     let read = ctx.dll_mut().section_reads.remove(&io).ok_or(state("写像の無いファイルの読み込み"))?;
     {
         let (_, core, env) = ctx.parts();
-        core.files.end(file, 0, None, env.host);
+        match read.purpose {
+            Purpose::Mapping => core.files.end(file, 0, None, env.host),
+            // データファイルのために開いたファイルは読み終えたら閉じる。
+            Purpose::Datafile { .. } => core.files.finish_reading(file, u64::from(read.asked), env.host),
+        }
     }
     let Some(bytes) = whole_bytes(outcome, u64::from(read.asked), data)? else {
         return Err(unsupported(read.api.name, Kernel32Case::FileMappingReadFailed));
+    };
+    // データファイルの資源は、写像に入れる中身から引く。
+    let datafile = match read.purpose {
+        Purpose::Mapping => None,
+        Purpose::Datafile { exclusive } => Some((crate::dynamic::datafile::resources(read.api.name, bytes)?, exclusive)),
     };
     let load = Load { len: read.len, asked: read.asked, protect: read.protect, name: read.name };
     let written = std::iter::once((0, bytes)).chain(read.writes.iter().map(|(offset, data)| (*offset, data.bytes())));
     let (answer, made) = create::backed(sections(ctx), load, written).map_err(|halt| ended(read.api.name, halt))?;
     if let Some(key) = made {
-        ctx.dll_mut().mappings.get_mut(key).ok_or(state("作った写像が無い"))?.file = read.path;
+        ctx.dll_mut().mappings.get_mut(key).ok_or(state("作った写像が無い"))?.file.clone_from(&read.path);
+        if let Some((resources, exclusive)) = datafile {
+            let path = read.path.ok_or(state("データファイルの道筋が無い"))?;
+            return crate::dynamic::datafile::placed(ctx, read.api.name, (answer.value, key), (resources, path, exclusive, read.len));
+        }
     }
     Ok(Answered { value: answer.value, error: answer.error.ok_or(state("写像の答えの最後のエラーが無い"))? })
 }

@@ -1,5 +1,6 @@
 //! IAudioClient の用意 (Initialize)。装置を今まで進めてから、形式を確かめて区画を確保し、流れを開く。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Flags, Offset, ValueType};
 use sake_winapi::error::WinError;
@@ -84,6 +85,10 @@ pub(super) fn prepare(mut state: Endpoints<'_>, client: u32, request: Request) -
         Flagged::Refused(code) => return Ok(done(code)),
         Flagged::Unmeasured => return Err(Halt::Refused(AudioCase::Initialize.into())),
     };
+    let chosen = state.audio.chosen.get(&client).copied().absent_default(Absent::Unset);
+    if let Some(code) = request::unplayable(chosen) {
+        return Ok(done(code));
+    }
     if request.session != 0 {
         refuse_fault(state.guest.read::<16>(Va::new(request.session)), AudioCase::UnreadableArgument)?;
     }

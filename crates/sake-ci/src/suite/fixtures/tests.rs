@@ -138,3 +138,11 @@ fn editing_translated_fixture_policy_runs_the_entire_translated_binary() {
         assert_eq!(picked.fresh.contains(&whole), !path.ends_with("scope.rs"), "{path}");
     }
 }
+
+/// フォントの一覧を変えた PR は、並ぶ族を確かめる試験を走らせる (#3442 の後、main で落ちた)。
+#[test]
+fn a_new_font_reaches_the_family_listing() {
+    for path in ["crates/sake-ci/src/fonts.rs", "crates/sake-guestbuild/src/fonts.rs"] {
+        assert!(chosen(&[path]).fresh.contains(&("sake::guests".to_owned(), Part::Module("listed".to_owned()))), "{path}");
+    }
+}

@@ -1,21 +1,12 @@
 //! SetScrollRange・SetScrollPos・ShowScrollBar の相手のウィンドウ。
 
-use sake_user32_core::template::Styles;
+use sake_user32_core::scroll::aimed::{self, other_window};
+pub(super) use sake_user32_core::scroll::aimed::Seen;
 use super::*;
-use crate::frame::{WS_HSCROLL, WS_VSCROLL};
 
 /// 枠を変えた後の、位置も大きさも変わらない WM_WINDOWPOSCHANGED の旗。題名の欄のある子はこの旗から枠を測り直す
 /// (guest/childscroll.golden)。
 pub(super) const FRAMED_UNMOVED: u32 = 0x183F;
-
-/// 見える印のあるウィンドウを受けるか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Seen {
-    /// 受けない。
-    Refused,
-    /// 隠れた親の中の、題名の欄と大きさの枠のある子 (guest/childscroll.golden) と、見える棒のある子 (guest/paneshown.golden) は受ける。
-    Child,
-}
 
 /// 範囲やバーを置くウィンドウの覚えと様式。無いウィンドウは `None`。
 ///
@@ -35,13 +26,7 @@ pub(super) fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, se
         crate::menu::set::own_frame(ctx, api, at, hwnd.0)?;
     }
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
-    let child = window.style & WS_CHILD != 0;
-    let shown = window.visible()
-        && !open
-        && !(seen == Seen::Child
-            && crate::child::nonclient::captioned_child(Styles { style: window.style, ex_style: window.ex_style })
-            && matches!(window.family, crate::Family::Child { parent, .. } if !ctx.dll().windows.shown(parent)));
-    if !crate::frame::captioned(window.style) && !child || shown || crate::frame::modal_window(Styles { style: sake_user32_core::styles::without_bars(window.style), ex_style: window.ex_style }) {
+    if other_window(&ctx.dll().windows, window, seen, open) {
         return Err(unsupported(api, User32Case::ScrollOtherWindow));
     }
     if crate::menu::init::has_row(ctx.dll(), hwnd) {
@@ -56,15 +41,8 @@ pub(super) fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, se
 /// # 契約
 /// - 後: 子は描き直し無し、題名の欄のある子は最後のエラーも 0 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests childscroll::the_default_host_matches_windows)
 pub(super) fn for_child(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, settled: Settled) -> Settled {
-    let Some(window) = ctx.dll().window(hwnd.0).filter(|window| window.style & WS_CHILD != 0) else { return settled };
-    let error = if crate::child::nonclient::captioned_child(Styles { style: window.style, ex_style: window.ex_style }) {
-        Some(LastError::Success)
-    } else {
-        let barred = crate::child::nonclient::barred(ctx.dll(), hwnd);
-        // 見える子の最後のバーを消した呼び出しは ERROR_NO_SCROLLBARS (guest/paneadd.golden)。
-        if barred && settled.style & (WS_HSCROLL | WS_VSCROLL) == 0 { Some(LastError::NoScrollBars) } else { settled.error.filter(|_| !barred) }
-    };
-    Settled { draws: 0, error, ..settled }
+    let barred = crate::child::nonclient::barred(ctx.dll(), hwnd);
+    aimed::for_handle(&ctx.dll().windows, hwnd, settled, barred)
 }
 
 /// 子の置いた結果 `settled` を [`put`] で覚える。見える棒のある子は様式を変えず、`redraw` なら棒を描き直す (guest/paneshown.golden)。

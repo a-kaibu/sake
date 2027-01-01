@@ -86,6 +86,13 @@ pub enum Kind {
         /// `startAnimation:` の後で、`stopAnimation:` の前。
         animating: bool,
     },
+    /// `NSTextView`: 打てて選べる、書式のある文章の欄。
+    Text {
+        /// 中の文字。
+        value: Vec<u16>,
+        /// `drawsBackground`。
+        background: bool,
+    },
     /// `NSLevelIndicator`。
     Level {
         /// 形と値。

@@ -1648,6 +1648,7 @@ static sword polled(sword fd) {
 #include "memlimit.h"
 #include "uring_buffers.h"
 #include "tmpfile.h"
+#include "sharedfile.h"
 
 // 長さ `length` の番地で `fd` をつなぐ。
 static void joined(const char *name, sword fd, int family, const char *path, int length) {
@@ -5468,6 +5469,7 @@ static void path_opens(void) {
 #include "ipcns.h"
 
 #include "pidfd.h"
+#include "cpulimit.h"
 
 int start(word *stack) {
     word count = stack[0];
@@ -5521,6 +5523,8 @@ int start(word *stack) {
     else if (same(scene, "file_size_limit")) file_size_limit();
     else if (same(scene, "memory_limit")) memory_limit();
     else if (same(scene, "unnamed_files")) unnamed_files();
+    else if (same(scene, "shared_files")) shared_files();
+    else if (same(scene, "cpu_limits")) cpu_limits();
     else if (same(scene, "placed")) placed();
     else if (same(scene, "quiet")) text("ran\n");
     else if (same(scene, "inotify_child")) inotify_child();

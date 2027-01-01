@@ -152,6 +152,7 @@ impl Function for Begin {
         let effect = screen.effect(this)?;
         let count = passes(effect);
         effect.run = Run { begun: true, flags, ..Run::default() };
+        effect.values.abandon();
         let items = saving(effect, Moment::Begin)?;
         script(effect, items);
         if out.get() != 0 {

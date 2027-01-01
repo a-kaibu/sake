@@ -82,9 +82,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Method::Range(method) => Self::range(messaging, cpu, method)?,
             Method::Manager(method) => self.manager(messaging, cpu, method)?,
             Method::Color(ColorMethod::Srgb) => self.srgb(messaging, cpu)?,
-            Method::Window(method) => self.window(messaging, this, method, value)?,
+            Method::Window(method) => self.window(messaging, cpu, method)?,
+            Method::Text(method) => self.text_view_call(messaging, cpu, method)?,
             Method::View(method) => self.view(messaging, this, method, value)?,
             Method::Menu(method) => return self.menu_call(messaging, cpu, method),
+            Method::Screen(method) => return self.screen_call(messaging, cpu, method),
             Method::Array(method) => {
                 let array = app(messaging)?.arrays.get(&this).ok_or_else(receiver)?;
                 match method {

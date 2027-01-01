@@ -11,8 +11,17 @@ use super::window::{EventMask, mask};
 use crate::keyboard::{Motion, Press, Stroke};
 use super::{Client, ROOT, Server, Unsupported};
 
-/// 押している最初のボタン (左) の状態の旗。
-const BUTTON1: u16 = 0x100;
+/// ボタン `button` を押している間の状態の旗。旗があるのは 1 から 5 まで。
+const fn held(button: u8) -> u16 {
+    match button {
+        1 => 0x100,
+        2 => 0x200,
+        3 => 0x400,
+        4 => 0x800,
+        5 => 0x1000,
+        _ => 0,
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pointer {
@@ -46,12 +55,12 @@ impl Server {
     }
 
     /// 受け身の掴みを働かせて押し、離して放す。押したことは掴んだウィンドウに届く。
-    fn click_passively(&mut self, grab: Held, target: WindowId) {
-        self.cross(target, grab.window, Crossing { mode: Mode::Grab, state: BUTTON1 });
+    fn click_passively(&mut self, grab: Held, target: WindowId, button: u8) {
+        self.cross(target, grab.window, Crossing { mode: Mode::Grab, state: held(button) });
         self.grabs.pointer = Some(grab);
         let child = self.child_towards(grab.window, target);
-        self.pointer_event(grab.client, (4, 1), Delivery { event: grab.window, child, state: 0 });
-        self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, 1), BUTTON1);
+        self.pointer_event(grab.client, (4, button), Delivery { event: grab.window, child, state: 0 });
+        self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, button), held(button));
         self.release_pointer();
     }
 
@@ -64,26 +73,31 @@ impl Server {
         if at != self.pointer.at {
             self.move_pointer(at)?;
         }
+        // 左のボタンを割り当てから外していれば、押しても何も起きない。
+        let button = self.controls.buttons.first();
+        if button == 0 {
+            return Ok(());
+        }
         // 掴んでいる間は、押しても新しく掴まない。
         if self.grabs.pointer.is_none()
-            && let Some(grab) = self.passive(Source::Button, &self.path(target), (1, 0))
+            && let Some(grab) = self.passive(Source::Button, &self.path(target), (button, 0))
         {
-            self.click_passively(grab, target);
+            self.click_passively(grab, target, button);
             return Ok(());
         }
         if self.grabs.pointer.is_some() {
-            self.grabbable(Device::Pointer, target, mask::BUTTON_PRESS, (4, 1), 0);
-            self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, 1), BUTTON1);
+            self.grabbable(Device::Pointer, target, mask::BUTTON_PRESS, (4, button), 0);
+            self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, button), held(button));
             return Ok(());
         }
         let Some((event, child)) = self.receiver(target, mask::BUTTON_PRESS, None) else { return Ok(()) };
         // 押している間は、押した接続が押したウィンドウを掴む。離したことは、その接続が選んでいれば送る。
         for client in self.listeners(event, mask::BUTTON_PRESS) {
-            self.pointer_event(client, (4, 1), Delivery { event, child, state: 0 });
+            self.pointer_event(client, (4, button), Delivery { event, child, state: 0 });
             // 掴みの始めと終わりには、ポインタが掴んだウィンドウへ移って戻ったのと同じ出入りを知らせる。
-            self.cross(target, event, Crossing { mode: Mode::Grab, state: BUTTON1 });
+            self.cross(target, event, Crossing { mode: Mode::Grab, state: held(button) });
             if self.listeners(event, mask::BUTTON_RELEASE).contains(&client) {
-                self.pointer_event(client, (5, 1), Delivery { event, child, state: BUTTON1 });
+                self.pointer_event(client, (5, button), Delivery { event, child, state: held(button) });
             }
             self.cross(event, target, Crossing { mode: Mode::Ungrab, state: 0 });
         }

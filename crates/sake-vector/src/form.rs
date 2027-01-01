@@ -11,6 +11,10 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 
 #[cfg(kani)]
 mod proofs;
+mod reading;
+pub use reading::BGRX;
+#[cfg(test)]
+mod tests;
 
 /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
 const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
