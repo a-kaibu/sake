@@ -105,12 +105,12 @@ proptest! {
     }
 
     #[test]
-    fn a_page_fault_names_its_level(address in 0_u64..1 << 48, high in 1_u64 << 48.., write: bool) {
+    fn a_page_fault_names_its_level(address in 0_u64..1 << 48, high in 1_u64 << 48..) {
         for (level, status) in [(Level::Refused, 0x0F), (Level::Zero, 4), (Level::One, 5), (Level::Two, 6), (Level::Three, 7)] {
-            let writing = if write { 0x40 } else { 0 };
-            prop_assert_eq!(page(address, level, false, write), Fault { address, syndrome: Some(0x9200_0000 | writing | status) });
-            prop_assert_eq!(page(address, level, true, write), Fault { address, syndrome: Some(0x8200_0000 | status) });
-            prop_assert_eq!(page(high, level, false, write), Fault { address: high, syndrome: Some(0x9200_0004) });
+            for (touch, base, kernel) in [(Touch::Read, 0x9200_0000, 0x9200_0004), (Touch::Write, 0x9200_0040, 0x9200_0004), (Touch::Fetch, 0x8200_0000, 0x8200_0004)] {
+                prop_assert_eq!(page(address, level, touch), Fault { address, syndrome: Some(base | status) });
+                prop_assert_eq!(page(high, level, touch), Fault { address: high, syndrome: Some(kernel) });
+            }
         }
     }
 

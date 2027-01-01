@@ -12,7 +12,7 @@ use sake_num::{Absent, OrAbsent as _};
 use super::{AltStack, words};
 
 pub use self::records::{EXTRA_MOST, Math, Parsed, RECORDS_LEN, Records, parse};
-pub use self::syndrome::{Fault, Level, data_alignment, page, pc_alignment, sp_alignment};
+pub use self::syndrome::{Fault, Level, Touch, data_alignment, page, pc_alignment, sp_alignment};
 
 /// rt_sigframe のバイト数。
 pub const FRAME: u64 = 4688;
@@ -50,10 +50,7 @@ pub struct Place {
 /// - 後: 番地はどちらも 16 の倍数で、記録は rt_sigframe のすぐ上 @test(a_frame_sits_below_the_stack_it_is_given)
 #[must_use]
 pub const fn place(pointer: u64, alternate: bool, stack: AltStack) -> Place {
-    let top = match stack.entered(alternate, pointer) {
-        Some(end) => end,
-        None => pointer,
-    };
+    let top = if stack.enters(alternate, pointer) { stack.end() } else { pointer };
     let record = top.wrapping_sub(RECORD) & !15;
     Place { frame: record.wrapping_sub(FRAME), record }
 }

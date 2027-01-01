@@ -3,6 +3,7 @@
 use sake_arm64::fp::{Control, Status};
 use sake_arm64::{Gpr, Index, Nzcv, Size, Vreg};
 use sake_guestmem::region::Region;
+use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::signals::frame_a64::{self, CONTEXT_AT, Context, GENERAL, HEAD_LEN, Head, MACHINE_AT, MACHINE_LEN, Math, Parsed, RECORDS_AT, RECORDS_LEN, Records};
 use sake_linux_core::signals::siginfo;
 
@@ -76,10 +77,8 @@ fn stack_record(stack: AltStack) -> [u8; 24] {
 /// 枠を置いて、CPU を関数の入口にする。枠を置けなければ `Overflowed`。
 #[flux_rs::spec(fn<R>(&mut State, &mut ProcessMemory<R>, &Caught, Option<Cause>) -> Result<Delivered, End>)]
 pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_, R>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End> {
-    let cause = match cause {
-        Some(cause) => cause,
-        None => Cause::Fault { code: state.code, address: state.at },
-    };
+    // (原因を持たないのは、直前の命令の例外)
+    let cause = cause.absent(Absent::Omitted, Cause::Fault { code: state.code, address: state.at });
     let pointer = state.cpu.sp;
     let place = frame_a64::place(pointer, caught.alternate, caught.stack);
     // (戻り先の記録は、割り込んだ所の x29 と x30)
@@ -97,10 +96,7 @@ pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_,
     if !fits {
         return Ok(Delivered::Overflowed);
     }
-    let restorer = match caught.restorer {
-        Some(restorer) => restorer,
-        None => memory.trampoline(),
-    };
+    let restorer = caught.restorer.absent(Absent::Omitted, memory.trampoline());
     let arguments = if caught.detailed { Some([(1, place.frame), (2, place.frame.wrapping_add(CONTEXT_AT))]) } else { None };
     let entry = [(0, u64::from(caught.number)), (29, place.record), (30, restorer)];
     let cpu = &mut state.cpu;

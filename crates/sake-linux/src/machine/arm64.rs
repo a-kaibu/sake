@@ -1,7 +1,7 @@
 //! Arm64: SVC の X8 の番号と、X0 から X5 の引数。答えは X0 に戻る。SVC の中の番号は見ない。
 
 use sake_linux_core::cpuinfo::{ARM_FEATURES, Processor};
-use sake_linux_core::signals::frame_a64::{self, Fault, Level};
+use sake_linux_core::signals::frame_a64::{self, Fault, Level, Touch};
 use kome::{Access, ThreadId};
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Work};
@@ -182,7 +182,12 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     fn faulted(state: &mut State, memory: &mut ProcessMemory<'_, X::Region>, at: u64, access: Access) -> Result<(), End> {
         let (mapped, present) = memory.presence(at)?;
         let level = if present { Level::Refused } else { memory.table_level(at)? };
-        state.fault = frame_a64::page(at, level, access == Access::Execute, access == Access::Write);
+        let touch = match access {
+            Access::Read => Touch::Read,
+            Access::Write => Touch::Write,
+            Access::Execute => Touch::Fetch,
+        };
+        state.fault = frame_a64::page(at, level, touch);
         // (SEGV_MAPERR は 1、SEGV_ACCERR は 2。ファイルの終わりより先の SIGBUS は BUS_ADRERR の 2)
         state.code = if mapped { 2 } else { 1 };
         state.at = at;

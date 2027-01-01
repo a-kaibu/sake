@@ -265,7 +265,6 @@ proptest! {
         let stack = AltStack { start, flags: if disarm { AUTO_DISARM } else { 0 }, size };
         let pointer = start - 0x8000 + offset;
         let on_it = pointer > start && pointer - start <= size && !disarm;
-        let expected = (alternate && size != 0 && !on_it).then(|| start + size);
-        prop_assert_eq!(stack.entered(alternate, pointer), expected);
+        prop_assert_eq!(stack.enters(alternate, pointer), alternate && size != 0 && !on_it);
     }
 }

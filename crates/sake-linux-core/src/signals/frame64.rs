@@ -59,12 +59,8 @@ impl Stacking {
     pub const fn place(self) -> Option<Place> {
         let below = self.pointer.wrapping_sub(REDZONE);
         let nested = self.stack.holds(self.pointer);
-        let switched = self.stack.entered(self.alternate, below);
-        let entering = switched.is_some();
-        let top = match switched {
-            Some(end) => end,
-            None => below,
-        };
+        let entering = self.stack.enters(self.alternate, below);
+        let top = if entering { self.stack.end() } else { below };
         let math = top.wrapping_sub(MATH) & !(MATH_ALIGN - 1);
         let frame = (math.wrapping_sub(FRAME) & !15).wrapping_sub(8);
         if (nested || entering) && !self.stack.covers(frame) { None } else { Some(Place { math, frame }) }

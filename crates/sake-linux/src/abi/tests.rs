@@ -41,3 +41,12 @@ fn x86_64_keeps_the_addresses_and_flags_as_given() {
     assert_eq!((Abi::X64.open_flags(flags), Abi::X64.untagged(u64::MAX)), (flags, u64::MAX));
     assert_eq!((Abi::X64.word(), Abi::X64.signed(u64::MAX), Abi::X64.longest(Abi::X64.lowest())), (8, -1, end));
 }
+
+proptest! {
+    #[test]
+    fn only_arm64_places_a_return_page(abi in prop::sample::select(vec![Abi::I386, Abi::X64, Abi::Arm64])) {
+        // (`mov x8, #139` と `svc #0`)
+        let words = abi.trampoline().map(|code| code.chunks(4).map(|word| u32::from_le_bytes(word.try_into().unwrap())).collect::<Vec<_>>());
+        prop_assert_eq!(words, (abi == Abi::Arm64).then(|| vec![0xD280_1168, 0xD400_0001]));
+    }
+}

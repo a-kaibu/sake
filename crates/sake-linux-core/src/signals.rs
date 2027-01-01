@@ -117,13 +117,13 @@ impl AltStack {
         self.size != 0
     }
 
-    /// `SA_ONSTACK` の指定 `alternate` の動作を配るときに移る、このスタックの末尾の次の番地。`pointer` のまま置くなら `None`。
+    /// `SA_ONSTACK` の指定 `alternate` の動作を `pointer` から配るとき、このスタックの末尾へ移るか。
     ///
     /// # 契約
-    /// - 後: 指定があり、使うスタックがあって、`pointer` がその上に無いときだけ末尾 @test(an_alternate_stack_is_entered_only_from_outside)
+    /// - 後: 指定があり、使うスタックがあって、`pointer` がその上に無いときだけ `true` @test(an_alternate_stack_is_entered_only_from_outside)
     #[must_use]
-    pub const fn entered(self, alternate: bool, pointer: u64) -> Option<u64> {
-        if alternate && self.enabled() && !self.holds(pointer) { Some(self.end()) } else { None }
+    pub const fn enters(self, alternate: bool, pointer: u64) -> bool {
+        alternate && self.enabled() && !self.holds(pointer)
     }
 
     /// `pointer` が先頭より上でバイト数以内にあるか。

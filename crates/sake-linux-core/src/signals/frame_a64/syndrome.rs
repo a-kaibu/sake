@@ -37,6 +37,17 @@ impl Level {
     }
 }
 
+/// 失敗した触れ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Touch {
+    /// 読み出し。
+    Read,
+    /// 書き込み。
+    Write,
+    /// 命令の読み出し。
+    Fetch,
+}
+
 /// 最後の失敗。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Fault {
@@ -46,21 +57,19 @@ pub struct Fault {
     pub syndrome: Option<u64>,
 }
 
-/// 利用者の番地 `address` のページを、`level` の段で触れなかった失敗。`fetch` は命令の読み出し、`write` は書き込み。
+/// 番地 `address` のページを、`level` の段で触れなかった失敗。
 ///
 /// # 契約
 /// - 後: 利用者の空間の外の番地は、段と書き込みを隠した値 @test(a_page_fault_names_its_level)
 #[must_use]
-pub const fn page(address: u64, level: Level, fetch: bool, write: bool) -> Fault {
-    let base = if fetch { INSTRUCTION_ABORT } else { DATA_ABORT };
-    let syndrome = if address >= USER_END {
-        // (カーネルの番地の失敗は、一律に 0 段目の変換の失敗にする)
-        base | Level::Zero.status()
-    } else if write && !fetch {
-        base | WRITING | level.status()
-    } else {
-        base | level.status()
+pub const fn page(address: u64, level: Level, touch: Touch) -> Fault {
+    let (base, writing) = match touch {
+        Touch::Read => (DATA_ABORT, 0),
+        Touch::Write => (DATA_ABORT, WRITING),
+        Touch::Fetch => (INSTRUCTION_ABORT, 0),
     };
+    // (カーネルの番地の失敗は、一律に 0 段目の変換の失敗にする)
+    let syndrome = if address >= USER_END { base | Level::Zero.status() } else { base | writing | level.status() };
     Fault { address, syndrome: Some(syndrome) }
 }
 
