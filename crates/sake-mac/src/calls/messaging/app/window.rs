@@ -47,7 +47,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok(0)
             }
             Window::OrderFront => {
-                Self::shown(messaging, this)?;
+                Self::hold(messaging, this)?;
                 app(messaging)?.screen.order_front(this);
                 Ok(0)
             }
@@ -67,6 +67,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 if !yes(value) {
                     return Err(argument());
                 }
+                Self::hold(messaging, this)?;
                 app(messaging)?.screen.show(this);
                 Ok(0)
             }
@@ -116,9 +117,24 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Self::end_sheet(messaging, at)?;
         }
+        let held = std::mem::take(&mut Self::shown(messaging, at)?.held);
+        if held {
+            messaging.objects.autorelease(at);
+        }
         let state = app(messaging)?;
         if state.screen.close(at) {
             state.lifecycle.closed_last_window();
+        }
+        Ok(())
+    }
+
+    /// 画面に出す窓 `at` を持つ。出ている窓を `release` しても解放しないのは macOS の記録
+    /// (`guest/mac/golden/appkit-screen-cover.stdout`)。
+    fn hold(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
+        let window = Self::shown(messaging, at)?;
+        if !window.held {
+            window.held = true;
+            messaging.objects.retain(at);
         }
         Ok(())
     }

@@ -50,8 +50,9 @@ pub use notifications::{CenterMethod, NoteMethod};
 use assembly::{Assembly, Main};
 pub use method::Method;
 pub use tabs::TabMethod;
+pub use text::TextMethod;
 pub use sending::Sending;
-pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Setting, TextMethod, TimerMethod, View, Window};
+pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Setting, TimerMethod, View, Window};
 
 use crate::appkit::Notice;
 use crate::libsystem::PAGE;

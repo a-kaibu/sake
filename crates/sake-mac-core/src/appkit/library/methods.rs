@@ -154,23 +154,6 @@ pub enum Window {
     SetFrameAnimated,
 }
 
-/// `NSText` と `NSTextView` のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextMethod {
-    /// `-[NSText string]`
-    String,
-    /// `-[NSText drawsBackground]`
-    DrawsBackground,
-    /// `-[NSText setDrawsBackground:]`
-    SetDrawsBackground,
-    /// `-[NSText isEditable]`
-    IsEditable,
-    /// `-[NSText isSelectable]`
-    IsSelectable,
-    /// `-[NSTextView insertText:]`
-    Insert,
-}
-
 /// `NSView` と下のクラスのメソッド。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {

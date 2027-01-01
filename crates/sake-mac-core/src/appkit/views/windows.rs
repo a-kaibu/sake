@@ -21,6 +21,8 @@ pub struct Window {
     pub keyable: bool,
     /// `level`。大きい窓ほど前。
     pub level: i64,
+    /// 画面に出したので、AppKit が持っている。閉じると手放す。
+    pub held: bool,
 }
 
 /// 開く窓と、その中身の部品の番地。
@@ -66,7 +68,7 @@ impl Screen {
         let Opening { window, content, style } = opening;
         self.place(content, Kind::View);
         let serial = self.number();
-        self.windows.insert(window, Window { serial, raised: 0, content, title: Vec::new(), visible: false, closable: style & CLOSABLE != 0, keyable: style & KEYABLE != 0, level: 0 });
+        self.windows.insert(window, Window { serial, raised: 0, content, title: Vec::new(), visible: false, closable: style & CLOSABLE != 0, keyable: style & KEYABLE != 0, level: 0, held: false });
     }
 
     /// 窓 `at` を出して前に置く。入力先は変えない (`setIsVisible:`)。
