@@ -28,7 +28,9 @@ static char letter(DWORD color) {
     return color == 0x00FF00FFu ? '.' : '?';
 }
 
-IMPORT BOOL WINAPI SetSysColors(int count, const int *indices, const DWORD *values);
+IMPORT void *WINAPI GetProcAddress(HMODULE module, const char *name);
+IMPORT HMODULE WINAPI LoadLibraryA(const char *name);
+typedef BOOL(WINAPI *SetColors)(int count, const int *indices, const DWORD *values);
 
 static void one(HDC dc, HBRUSH ground, UINT type, UINT state, int left, int width, int height) {
     RECT all = {0, 0, SIDE, SIDE};
@@ -72,7 +74,7 @@ void entry(void) {
     ground = CreateSolidBrush(0x00FF00FFu);
     {
         static const DWORD OWN[9] = {0x000000C0, 0x0000C000, 0x00C00000, 0x0000C0C0, 0x00C000C0, 0x00C0C000, 0x00404080, 0x00408040, 0x00804040};
-        SetSysColors(9, INDICES, OWN);
+        ((SetColors)GetProcAddress(LoadLibraryA("user32.dll"), "SetSysColors"))(9, INDICES, OWN);
     }
     for (i = 0; i < 9; i++) {
         colors[i] = GetSysColor(INDICES[i]);
