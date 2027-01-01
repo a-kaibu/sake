@@ -4,7 +4,7 @@ use super::operation::Kept;
 use super::lookup::{Child, Item, PassAt};
 use super::operation::script::{self, Item as Called};
 use super::parse::{self, Refusal, TAG};
-use super::{Compiled, Effect, Parameter, Pass, Table, Technique, image};
+use super::{Compiled, Effect, Effects, Parameter, Pass, Table, Technique, image};
 
 fn named(name: &[u8], children: Vec<u32>, elements: u32) -> Parameter {
     Parameter { name: name.to_vec(), semantic: name.to_ascii_uppercase(), children, elements, ..Parameter::default() }
@@ -82,6 +82,17 @@ proptest! {
         prop_assert_eq!(table.is_array(index), index == 2);
         let effect = Effect { image: image::build(&table).map_or_else(image::Offsets::default, |(_, offsets)| offsets), table, ..Effect::default() };
         prop_assert_eq!(effect.parameter_desc(index).is_some(), index < 7);
+    }
+
+    #[test]
+    fn only_a_string_copy_is_taken_from_the_script(text in proptest::collection::vec(1_u8..=255, 0..8), at in 0_u32..16) {
+        let mut effects = Effects::default();
+        let effect = Effect { script: vec![Called::Keep { at, text: text.clone() }, Called::AddRef], ..Effect::default() };
+        effects.each.insert(1, effect);
+        prop_assert!(script::copy(&mut effects, 1).is_none());
+        prop_assert!(effects.each.get_mut(&1).and_then(|effect| effect.script.pop()) == Some(Called::AddRef));
+        prop_assert_eq!(script::copy(&mut effects, 1).map(|copied| (copied.at, copied.text)), Some((at, text)));
+        prop_assert!(script::copy(&mut effects, 1).is_none());
     }
 
     #[test]

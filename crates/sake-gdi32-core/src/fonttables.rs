@@ -18,6 +18,7 @@ use crate::lettering::{Lettering, Source, count, is_no_dc, read_units, refused, 
 pub use self::naming::{get_text_charset, get_text_charset_info, get_text_face_w};
 
 mod naming;
+pub use naming::signature as font_signature;
 
 /// GetFontData と GetGlyphIndicesW の失敗の答え (GDI_ERROR)。
 const GDI_ERROR: u32 = u32::MAX;

@@ -149,22 +149,25 @@ pub(super) fn contents(dll: &Windowscodecs, number: u32) -> Result<Rc<[u8]>, End
 /// 流れ `tap` の大きさ (IStream::Stat)。
 ///
 /// # 契約
-/// - 拒む: 初期化の前は `NotInitialized`、終わりより先から始まる一部は `ValueOverflow`。ファイルの流れは時刻も答えるので、呼び出し元が `times` を見て断る
-/// - 後: 大きさと、時刻のある流れか @test(sake::guests wicstream::the_default_host_matches_windows)
-pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<(u64, bool), Halt> {
+/// - 拒む: 初期化の前は `NotInitialized`、終わりより先から始まる一部は `ValueOverflow`
+/// - 後: 大きさと、下がファイルの流れならそのファイル @test(sake::guests wicstream::the_default_host_matches_windows)
+pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> Result<(u64, Option<FileKey>), Halt> {
     let number = match tap {
         Tap::Inner(number) => number,
-        Tap::Outer(addr) => return Ok((u64::from(needs::outer_length(ctx, api, addr)?), false)),
+        Tap::Outer(addr) => return Ok((u64::from(needs::outer_length(ctx, api, addr)?), None)),
         Tap::Guest(_) => return Err(unsupported(api, WindowscodecsCase::ForeignStream).into()),
     };
     match flow(ctx.dll(), number)? {
         Flow::New => Err(Refusal::NotInitialized.into()),
-        Flow::Memory { size, .. } => Ok((u64::from(size), false)),
+        Flow::Memory { size, .. } => Ok((u64::from(size), None)),
         Flow::Over(under) => extent(ctx, api, self::tap(ctx, api, under)?),
         Flow::Region { under, start, size, .. } => {
             let (whole, times) = extent(ctx, api, self::tap(ctx, api, under)?)?;
             Ok((Stretch { start, size }.present(whole).ok_or(Refusal::ValueOverflow)?, times))
         }
-        Flow::File(_) => Ok((u64::try_from(contents(ctx.dll(), number)?.len()).map_err(|_| Refusal::ValueOverflow)?, true)),
+        Flow::File(_) => {
+            let held = ctx.dll().held.get(&number).ok_or(state("流れのファイルの中身が無い"))?;
+            Ok((u64::try_from(held.bytes.len()).map_err(|_| Refusal::ValueOverflow)?, Some(held.key)))
+        }
     }
 }

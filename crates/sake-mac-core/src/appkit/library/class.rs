@@ -17,6 +17,10 @@ pub enum Class {
     Control,
     /// `NSTextField`
     TextField,
+    /// `NSText`
+    Text,
+    /// `NSTextView`
+    TextView,
     /// `NSButton`
     Button,
     /// `NSArray`
@@ -77,11 +81,13 @@ pub enum Class {
     OpenPanel,
     /// `NSURL` (Foundation)
     Url,
+    /// `NSScreen`
+    Screen,
 }
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    pub(super) const ALL: [Self; 37] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem, Self::NotificationCenter, Self::Event, Self::Date, Self::ColorPanel, Self::FontPanel, Self::SavePanel, Self::OpenPanel, Self::Url];
+    pub(super) const ALL: [Self; 40] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView, Self::TabView, Self::TabViewItem, Self::ComboBox, Self::ImageView, Self::Image, Self::Layer, Self::Menu, Self::MenuItem, Self::NotificationCenter, Self::Event, Self::Date, Self::ColorPanel, Self::FontPanel, Self::SavePanel, Self::OpenPanel, Self::Url, Self::Screen, Self::Text, Self::TextView];
 
     pub(super) const fn name(self) -> &'static [u8] {
         match self {
@@ -92,6 +98,8 @@ impl Class {
             Self::View => b"NSView",
             Self::Control => b"NSControl",
             Self::TextField => b"NSTextField",
+            Self::Text => b"NSText",
+            Self::TextView => b"NSTextView",
             Self::Button => b"NSButton",
             Self::Array => b"NSArray",
             Self::Font => b"NSFont",
@@ -122,15 +130,17 @@ impl Class {
             Self::SavePanel => b"NSSavePanel",
             Self::OpenPanel => b"NSOpenPanel",
             Self::Url => b"NSURL",
+            Self::Screen => b"NSScreen",
         }
     }
 
     /// 上のクラス。`None` は `NSObject`。
     pub(super) const fn superclass(self) -> Option<Self> {
         match self {
-            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert | Self::TabViewItem | Self::Image | Self::Layer | Self::Menu | Self::MenuItem | Self::NotificationCenter | Self::Event | Self::Date | Self::Url => None,
+            Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert | Self::TabViewItem | Self::Image | Self::Layer | Self::Menu | Self::MenuItem | Self::NotificationCenter | Self::Event | Self::Date | Self::Url | Self::Screen => None,
             Self::Application | Self::Window | Self::View => Some(Self::Responder),
-            Self::Control | Self::ProgressIndicator | Self::Box | Self::ScrollView | Self::TabView => Some(Self::View),
+            Self::Control | Self::ProgressIndicator | Self::Box | Self::ScrollView | Self::TabView | Self::Text => Some(Self::View),
+            Self::TextView => Some(Self::Text),
             Self::ComboBox => Some(Self::TextField),
             Self::ColorPanel | Self::FontPanel | Self::SavePanel => Some(Self::Window),
             Self::OpenPanel => Some(Self::SavePanel),
@@ -147,6 +157,8 @@ impl Class {
             Self::View => Some([b"_OBJC_CLASS_$_NSView", b"_OBJC_METACLASS_$_NSView"]),
             Self::Control => Some([b"_OBJC_CLASS_$_NSControl", b"_OBJC_METACLASS_$_NSControl"]),
             Self::TextField => Some([b"_OBJC_CLASS_$_NSTextField", b"_OBJC_METACLASS_$_NSTextField"]),
+            Self::Text => Some([b"_OBJC_CLASS_$_NSText", b"_OBJC_METACLASS_$_NSText"]),
+            Self::TextView => Some([b"_OBJC_CLASS_$_NSTextView", b"_OBJC_METACLASS_$_NSTextView"]),
             Self::Button => Some([b"_OBJC_CLASS_$_NSButton", b"_OBJC_METACLASS_$_NSButton"]),
             Self::Font => Some([b"_OBJC_CLASS_$_NSFont", b"_OBJC_METACLASS_$_NSFont"]),
             Self::FontManager => Some([b"_OBJC_CLASS_$_NSFontManager", b"_OBJC_METACLASS_$_NSFontManager"]),
@@ -174,6 +186,7 @@ impl Class {
             Self::SavePanel => Some([b"_OBJC_CLASS_$_NSSavePanel", b"_OBJC_METACLASS_$_NSSavePanel"]),
             Self::OpenPanel => Some([b"_OBJC_CLASS_$_NSOpenPanel", b"_OBJC_METACLASS_$_NSOpenPanel"]),
             Self::Url => Some([b"_OBJC_CLASS_$_NSURL", b"_OBJC_METACLASS_$_NSURL"]),
+            Self::Screen => Some([b"_OBJC_CLASS_$_NSScreen", b"_OBJC_METACLASS_$_NSScreen"]),
             Self::Array => Some([b"_OBJC_CLASS_$_NSArray", b"_OBJC_METACLASS_$_NSArray"]),
             Self::Notification | Self::Layer | Self::FontPanel => None,
         }

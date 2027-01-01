@@ -3,8 +3,9 @@
 use proptest::prelude::*;
 
 use super::packed::Compression;
+use super::widen::widened;
 use super::{named, read};
-use crate::file::{Container, File, Unread};
+use crate::file::{Color, Container, File, Profiles, Unread, colors};
 use crate::{Depth, Format};
 
 /// 札 (番号, 種類, 値) の並び。
@@ -56,7 +57,7 @@ fn only_tiffs_are_read_as_tiffs() {
 
 /// 一つ目の絵の形式、解像度と `y` 行目。
 fn first_row(file: &[u8], y: u32) -> (Format, [f64; 2], Vec<u8>) {
-    let picture = read(file).unwrap().remove(0);
+    let picture = read(file).unwrap().0.remove(0);
     (picture.format, picture.resolution, picture.pixels.unwrap().row(y).to_vec())
 }
 
@@ -64,7 +65,7 @@ fn first_row(file: &[u8], y: u32) -> (Format, [f64; 2], Vec<u8>) {
 fn indexed_colors() -> (Format, Vec<u32>) {
     let colors = [0_u32, 0x1234, 0, 0xffff, 0xabcd, 0];
     let file = tiff(&[(256, 3, &[8]), (257, 3, &[1]), (262, 3, &[3]), (320, 3, &colors)], &[0x0f]);
-    let picture = read(&file).unwrap().remove(0);
+    let picture = read(&file).unwrap().0.remove(0);
     (picture.format, picture.palette.unwrap().colors().to_vec())
 }
 
@@ -108,7 +109,7 @@ fn unmeasured_tiffs_are_not_read() {
     let tags: &[(u16, u16, &[u32])] = &[(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8]), (262, 3, &[1])];
     let with = |more: (u16, u16, &'static [u32])| tiff(&[tags, &[more]].concat(), &[1, 2]);
     assert!(read(&tiff(tags, &[1, 2])).is_ok());
-    for file in [with((259, 3, &[7])), with((322, 3, &[8])), with((322, 3, &[16])), with((284, 3, &[2])), with((34675, 3, &[1])), with((259, 3, &[5])), b"II*\0\0\0\0\0".to_vec(), b"II*\0\xff\0\0\0".to_vec()] {
+    for file in [with((259, 3, &[7])), with((322, 3, &[8])), with((322, 3, &[16])), with((284, 3, &[3])), with((259, 3, &[5])), b"II*\0\0\0\0\0".to_vec(), b"II*\0\xff\0\0\0".to_vec()] {
         assert_eq!(read(&file), Err(Unread::Unmeasured), "{file:?}");
     }
 }
@@ -121,6 +122,49 @@ proptest! {
         prop_assert_eq!(read.is_some(), !head.starts_with(b"BM"));
         if let Some(Ok(file)) = read {
             prop_assert!(matches!(file.container, Container::Tiff | Container::Ico) && !file.pictures.is_empty());
+        }
+    }
+}
+
+#[test]
+fn tiff_pages_list_their_colors() {
+    // 帯の場所に、色の空間 1 の Exif の目録を置く。
+    let space: &[u8] = &[1, 0, 0x01, 0xa0, 3, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
+    let tags: Tags = &[(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8]), (262, 3, &[1]), (34665, 4, &[8]), (34675, 7, &[7])];
+    let data = tiff(tags, space);
+    let file = File::decoded_alone(&data).unwrap().unwrap();
+    for (frame, held) in [(0, vec![Color::Profile(vec![7]), Color::Exif(1)]), (1, Vec::new())] {
+        assert_eq!(file.extras.profiles(frame), Profiles::Listed(u32::try_from(held.len()).unwrap()), "{frame}");
+        assert_eq!(colors(Container::Tiff, &data, frame), held);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_repeated_color_tag_is_not_read(tag in prop_oneof![Just(34665_u16), Just(34675)], times in 0_usize..4) {
+        let mut tags: Vec<(u16, u16, &[u32])> = vec![(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8]), (262, 3, &[1])];
+        tags.extend(std::iter::repeat_n((tag, 3, &[1_u32][..]), times));
+        prop_assert_eq!(read(&tiff(&tags, &[1, 2])).is_ok(), times < 2);
+    }
+}
+
+#[test]
+fn planes_are_woven_into_pixels() {
+    // 幅 2 の RGB。赤、緑、青の面の順の帯。
+    let file = tiff(&[(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8, 8, 8]), (262, 3, &[2]), (277, 3, &[3]), (278, 3, &[1]), (284, 3, &[2]), (273, 4, &[8, 10, 12])], &[1, 2, 3, 4, 5, 6]);
+    assert_eq!(first_row(&file, 0).2, [5, 3, 1, 6, 4, 2]);
+}
+
+proptest! {
+    #[test]
+    fn two_bit_rows_are_widened(row in proptest::collection::vec(any::<u8>(), 2..4), width in 1_usize..9, scale in prop_oneof![Just(1_u8), Just(5)]) {
+        let wide = widened(&row, width, scale);
+        prop_assert_eq!(wide.len(), width.saturating_mul(4).div_ceil(8));
+        // 元の値の並びと広げた値の並び。
+        let values = row.iter().flat_map(|&byte| [byte >> 6, (byte >> 4) & 3, (byte >> 2) & 3, byte & 3]);
+        let mut held = wide.iter().flat_map(|&byte| [byte >> 4, byte & 0xf]);
+        for value in values.take(width) {
+            prop_assert_eq!(held.next(), Some(value.saturating_mul(scale)));
         }
     }
 }

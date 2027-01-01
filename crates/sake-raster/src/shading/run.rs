@@ -3,6 +3,7 @@
 //! 画素の並びは横に [`ACROSS`] 個、縦に 2 個で、2×2 の組ごとに座標の差が求まる。
 
 mod execute;
+mod textures;
 mod machine;
 
 pub(super) use self::machine::Machine;
@@ -18,7 +19,7 @@ use sake_num::{Absent, OrAbsent as _, host_len};
 
 use super::compute::Bank;
 use super::math;
-use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source, Space, Atomic, Exit, TexelLoad, Form, SizeAsk};
+use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source, Space, Atomic, Exit, TexelLoad, Form, SizeAsk, Gather, Shift};
 use super::sizes::Extent;
 mod access;
 mod bits;
@@ -59,6 +60,12 @@ pub(super) trait Sampling {
     /// # 契約
     /// - 後: 結び付けていない口はすべて 0 で段は無い
     fn extent(&self, view: usize, level: u32) -> Extent;
+
+    /// 資源 `view` の一番大きい段の、座標 `at` を囲む四つのテクセルの一つの要素。
+    ///
+    /// # 契約
+    /// - 後: 左下、右下、右上、左上の順の値
+    fn gather(&self, view: usize, sampler: usize, at: &Register, pick: &Pick) -> Register;
 }
 
 /// 標本する段。
@@ -72,4 +79,15 @@ pub(super) enum Level<'a> {
     Biased(&'a Lane),
     /// 画素ごとの横と縦の傾き。
     Gradients(&'a Register, &'a Register),
+}
+
+/// 四つのテクセルをまとめて読むときの、画素ごとの値。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Pick {
+    /// 読む要素。
+    pub(super) channel: usize,
+    /// 比べる読みの基準の値。
+    pub(super) reference: Option<Lane>,
+    /// 画素ごとの、列と行の番号に足すずれ。
+    pub(super) shift: [[i32; LANES]; 2],
 }

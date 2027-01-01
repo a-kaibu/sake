@@ -214,8 +214,8 @@ impl Parser {
             let kind = invocation.gives.ok_or(Refused::Invalid)?;
             return Ok(Expr { node: Node::Invoke(invocation.called, invocation.arguments, invocation.written), kind });
         }
-        if (word == b"texture2D" || word == b"texture2DProj") && self.calls_unhidden(word) {
-            return self.sampled(depth, word == b"texture2DProj");
+        if let Some((sampler, projected)) = crate::textures::lookup(word) && self.calls_unhidden(word) {
+            return self.sampled(depth, sampler, projected);
         }
         if self.calls_builtin(word) {
             return self.invocation(word, depth);
@@ -233,7 +233,7 @@ impl Parser {
 
     /// 変数の値か、配列の要素。`sampler2D` の値は、`texture2D` の引数の他では読まない。
     fn valued(&mut self, named: Named, depth: u8) -> Result<Expr, Refused> {
-        if named.kind == Kind::Sampler2D {
+        if named.kind.is_sampler() {
             return Err(Refused::Syntax);
         }
         match named.length {

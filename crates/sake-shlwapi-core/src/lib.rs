@@ -4,7 +4,6 @@ pub mod autocomplete;
 pub mod blocks;
 pub mod cases;
 pub mod color;
-pub mod family;
 pub mod fdsa;
 pub mod find;
 pub mod heap;

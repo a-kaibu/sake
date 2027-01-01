@@ -42,3 +42,13 @@ A と W、dinput.dll (版 0x700) と dinput8.dll、キーボードとマウス�
 
 - Initialize が受ける版は作るときと同じ (DLL の世代ごと)。装置の Initialize は別のシステムの装置の GUID を渡しても装置を変えない。
 - SendDeviceData が扱う記録の大きさは、dinput8.dll が 20、dinput.dll が 16。他の大きさは取得を見ずに DI_OK。
+
+## 排他の前面の取得 (guest/dinputexcl.golden)
+
+DISCL_EXCLUSIVE | DISCL_FOREGROUND。
+
+- 取得している装置の入力は、ウィンドウの普通のメッセージにならない (マウスは WM_NCHITTEST と WM_SETCURSOR も来ない)。GetAsyncKeyState は変わる。キーボードでは GetKeyState は変わらず、Alt+F4 でウィンドウは閉じない。
+- マウスの取得は、ウィンドウのスレッドの表示の数を 2 減らし、カーソルをウィンドウ (クライアントでなく) の中央へ置く。やめると数を戻し、カーソルをその取得の前の位置へ戻す (二つ取得していれば、取得ごとの前の位置)。排他のマウスが無くなると WM_MOUSEMOVE が届く。SetCursorPos は取得中も動かせる。
+- 前面を失うと取得を失い、数と位置はすぐ戻る。装置の Release でも戻る。
+- 前面に結び付いた他の装置を取得している間の、二度目より後の FOREGROUND の Acquire は、最後のエラーを変えない。
+- 取得は、プロセスのその装置の生の入力の登録を置き換え、やめると登録は無くなる。取得している間にアプリが RegisterRawInputDevices で登録すると、入力は普通のメッセージと WM_INPUT になり、装置の状態は 0。登録を取り消しても、取り直すまで状態は 0 のまま。

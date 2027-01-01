@@ -46,7 +46,7 @@ pub(in crate::d2d1) fn fault(dll: &D2d1, this: u32) -> Result<Option<u32>, D2d1C
         return Ok(Some(E_INVALIDARG));
     }
     Ok(match owned(dll, brush.bitmap)?.1 {
-        Thing::Bitmap(held) if held.image.format().order().is_none() => Some(UNSUPPORTED_FORMAT),
+        Thing::Bitmap(held) if held.image.format().read_order().is_none() => Some(UNSUPPORTED_FORMAT),
         Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => None,
     })
 }

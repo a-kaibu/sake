@@ -1096,6 +1096,7 @@ dependencies = [
  "kome",
  "sake-core",
  "sake-font",
+ "sake-gdi32-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
@@ -1442,6 +1443,7 @@ dependencies = [
  "flux-rs",
  "sake-num",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1495,6 +1497,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-variant",
+ "sake-win64",
  "sake-winapi",
  "smallvec",
 ]
@@ -1825,6 +1828,7 @@ dependencies = [
  "sake-pe",
  "sake-save",
  "sake-win64",
+ "sake-winapi",
  "sha2",
 ]
 

@@ -4,8 +4,11 @@
 //! 返事・誤り・出来事は接続ごとに溜まり、[`Server::take`] で取り出す。
 
 use sake_num::{Absent, OrAbsent as _};
+mod arc;
 mod configure;
+mod controls;
 mod colormap;
+mod named;
 mod crossing;
 mod focus;
 mod grab;
@@ -117,6 +120,8 @@ pub struct Server {
     /// `GrabServer` でサーバーを掴んでいる接続。他の接続の要求は、放されるまで実行しない。
     grab: Option<Client>,
     selections: selection::Selections,
+    controls: controls::Controls,
+    colormaps: colormap::Colormaps,
     /// 出来事の時刻 (ミリ秒)。
     time: u32,
 }
@@ -125,7 +130,7 @@ impl Server {
     /// 画面の大きさ `screen` のサーバー。
     #[must_use]
     pub fn new(screen: Size<u16>) -> Server {
-        Server { screen, pixels: screen::blank(screen), atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), focus: focus::InputFocus::default(), selections: selection::Selections::default(), grab: None, grabs: grab::Grabs::default(), time: 0 }
+        Server { screen, pixels: screen::blank(screen), atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), focus: focus::InputFocus::default(), selections: selection::Selections::default(), grab: None, controls: controls::Controls::default(), colormaps: colormap::Colormaps::default(), grabs: grab::Grabs::default(), time: 0 }
     }
 
     /// 新しい接続。接続の数が上限なら `None`。
@@ -158,6 +163,7 @@ impl Server {
         self.release_grabs(client);
         self.clients.remove(&client);
         self.selections.drop_client(client);
+        self.colormaps.cells.drop_client(client);
         for colormap in self.resources.colormaps(client) {
             self.drop_colormap(colormap);
         }

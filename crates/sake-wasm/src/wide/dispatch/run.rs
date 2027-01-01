@@ -120,6 +120,8 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
             }
             // 参照実行器へ任せるなら、その区切り。
             let mut fallback = None;
+            // 任せると決める前に解読した今の番地の命令 (参照実行器でもう一度は解読しない)。
+            let mut decoded = None;
             if I::traps_after_each(cpu) {
                 fallback = Some(Bounds { limit: BlockLimit::ONE, why: Fallback::Inside, ..bounds });
             } else if !self.shelf.available(bus, at, gate, (), meter) {
@@ -127,6 +129,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
                     Ok(inst) => inst,
                     Err(exit) => break exit,
                 };
+                decoded = Some(inst);
                 if matches!(I::reach(inst), Reach::Before(_)) {
                     fallback = Some(Bounds { limit: BlockLimit::ONE, why: Fallback::Unplaced, ..bounds });
                 } else if self.shelf.cold.entered(at, heat) {
@@ -136,6 +139,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
                 }
             }
             if fallback.is_none() {
+                decoded = None;
                 self.shelf.link(bus, at, meter).map_err(Broken::Engine)?;
                 let left = budget.saturating_sub(steps);
                 let (code, done) = self.enter_block(cpu, bus, at, left, meter)?;
@@ -149,16 +153,26 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
                 }
             }
             let Some(bounds) = fallback else { continue };
-            let from = I::pc(cpu);
-            let stopped = match I::decode(bus, from) {
-                Ok(inst) => interpret::<I, B, R>(cpu, bus, inst, bounds, &mut steps, &mut self.shelf.stats, meter),
-                Err(exit) => Some(exit),
+            // 生成したコードを呼んだ後は番地とメモリが変わっているので、解読し直す。
+            let inst = match decoded {
+                Some(inst) => inst,
+                None => match I::decode(bus, I::pc(cpu)) {
+                    Ok(inst) => inst,
+                    Err(exit) => {
+                        self.follow(cpu);
+                        break exit;
+                    }
+                },
             };
-            if matches!(bounds.why, Fallback::Cold) && stopped.is_none() {
-                notice::<I, B>(bus, from, I::pc(cpu), bounds, &mut self.seen, heat.most);
+            let ran = interpret::<I, B, R>(cpu, bus, inst, bounds, &mut steps, &mut self.shelf.stats, meter);
+            if let Some(block) = ran.branched
+                && matches!(bounds.why, Fallback::Cold)
+                && ran.stopped.is_none()
+            {
+                notice::<I, B>(bus, block, I::pc(cpu), bounds, &mut self.seen, heat.most);
             }
             self.follow(cpu);
-            if let Some(exit) = stopped {
+            if let Some(exit) = ran.stopped {
                 break exit;
             }
         };

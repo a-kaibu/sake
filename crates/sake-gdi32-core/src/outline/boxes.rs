@@ -1,6 +1,8 @@
 //! 箱に入る図形: `Rectangle`・`Ellipse`・`RoundRect` (guest/gdiline.golden・guest/gdicurve.golden・guest/gdiround.golden)。
 
+use sake_num::Clamped as _;
 use sake_raster::gdi::arc::{Reach, Turn};
+use sake_raster::gdi::map::Tip;
 use sake_raster::gdi::figure::Figure;
 use sake_raster::gdi::plane::{Corners, Frame};
 use sake_raster::gdi::round;
@@ -10,8 +12,9 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::arcs::reach;
 use super::sink::{Paper, Sink, sink};
-use super::{figure_lay, Drawn, FALSE, Lay, TRUE, lay, on};
+use super::{figure_lay, refused, Drawn, FALSE, Lay, TRUE, lay, on};
 use crate::brushing::{Inside, fill_shape};
+use crate::cases::Gdi32Case;
 use crate::clipping::drawn;
 use crate::dash::Phase;
 use crate::drawing::{Drawing, selected_brush};
@@ -24,6 +27,18 @@ use crate::tools::Brush;
 /// API の引数の並び (左・上・右・下) の、論理の対角の二点。
 pub(super) const fn opposite(left: Coord, top: Coord, right: Coord, bottom: Coord) -> Corners {
     Corners(Point { x: left.0, y: top.0 }, Point { x: right.0, y: bottom.0 })
+}
+
+/// 論理の大きさ `size` の、装置の上の大きさ。整数倍でない写像の PS_NULL の角の丸め方は測っていない。
+fn device_size(lay: Lay, Size { width, height }: Size<i32>) -> Result<Size<i32>, Halt> {
+    if let Lay::Mapped(map, _) = lay
+        && map.magnification().is_none()
+    {
+        return Err(refused(Gdi32Case::MappedDrawing));
+    }
+    let (origin, far) = (lay.point(0, 0), lay.point(width, height));
+    let span = |from: i64, to: i64| i32::clamped(to.saturating_sub(from));
+    Ok(Size { width: span(origin.x, far.x), height: span(origin.y, far.y) })
 }
 
 /// 対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。幅か高さが 0 なら `None`。
@@ -62,6 +77,10 @@ fn draw_rectangle(lent: &mut Drawing<'_>, paper: &Paper, turn: Turn, corners: Co
     let pen = pen_draw(lent.table, paper.dc(), target)?;
     let Some(area) = boxed(lay(paper, lent.bits, Drawn::Frame(&pen))?, corners) else { return Ok(()) };
     let Some(figure) = Frame::of_pixels(area, Reach::Framed, turn).map(|frame| Figure::rectangle(&frame)) else { return Ok(()) };
+    // 楕円の先の矩形の枠と、整数倍でない写像の太い PS_INSIDEFRAME の矩形は測っていない (guest/scaleshape.golden と合わない)。
+    if matches!(pen.tip, Some(Tip::Oval(_))) || (pen.style & 0xF == 6 && pen.tip.is_some() && !pen.magnified) {
+        return Err(refused(Gdi32Case::MappedDrawing));
+    }
     if pen.style & 0xF == 6 && stroke::nib(target, &pen)?.is_some() {
         return on(lent.table, &mut lent.guest, paper, |board| board.insideframe_rectangle(area, &pen));
     }
@@ -92,18 +111,19 @@ fn draw_rectangle(lent: &mut Drawing<'_>, paper: &Paper, turn: Turn, corners: Co
 
 /// 箱に入る図形を描いて TRUE。枠のペンがあれば輪郭 `outline` の中を塗って枠を引き、無ければ領域 `inside` を塗る。
 /// 記録の途中なら輪郭をパスへ足す。
-fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl FnOnce(Area) -> Held, outline: impl FnOnce(&Frame) -> Option<Figure>) -> Result<Answer, Halt> {
+fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl FnOnce(Area, Lay) -> Result<Held, Halt>, outline: impl FnOnce(&Frame) -> Option<Figure>) -> Result<Answer, Halt> {
     if dc.0 == 0 {
         return Ok(Answer::new(FALSE));
     }
     let sink = sink(lent.table, lent.bits, dc)?;
-    let Some(boxed_in) = sink.plane()?.frame(corners, reach(lent.table, &sink), sink.turn()) else { return Ok(Answer::new(TRUE)) };
+    let Some(boxed_in) = sink.corner_plane()?.frame(corners, reach(lent.table, &sink), sink.turn()) else { return Ok(Answer::new(TRUE)) };
     let figure = outline(&boxed_in);
     match &sink {
         Sink::Path(tape) => tape.record(lent.table, |path| path.add(figure))?,
         Sink::Paper(paper) => {
             let target = paper.target();
-            let Some(area) = boxed(figure_lay(&target.dc, lent.bits)?, corners) else { return Ok(Answer::new(TRUE)) };
+            let placed = figure_lay(&target.dc, lent.bits)?;
+            let Some(area) = boxed(placed, corners) else { return Ok(Answer::new(TRUE)) };
             let frame = shape_frame(lent.table, paper.dc(), target)?;
             let brush = selected_brush(lent.table, &target.dc)?;
             if frame.is_some() {
@@ -112,7 +132,8 @@ fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl Fn
                     on(lent.table, &mut lent.guest, paper, |board| board.enclose(frame.as_ref(), Phase::Afresh, &[figure], &rows))?;
                 }
             } else if let Some(pat) = Inside::of(lent.table, brush, target).map_err(drawn)? {
-                on(lent.table, &mut lent.guest, paper, |board| inside(area).points().areas().iter().try_for_each(|&part| board.fill_scanned(part, &pat, Mixing::Alone)))?;
+                let inside = inside(area, placed)?;
+                on(lent.table, &mut lent.guest, paper, |board| inside.points().areas().iter().try_for_each(|&part| board.fill_scanned(part, &pat, Mixing::Alone)))?;
             }
         }
     }
@@ -132,7 +153,7 @@ fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl Fn
 ///
 /// DC でないハンドル、測っていないペンとブラシ、描けない面。
 pub fn ellipse(lent: Drawing<'_>, (dc, left, top, right, bottom): (Hdc, Coord, Coord, Coord, Coord)) -> Result<Answer, Halt> {
-    draw_figure(lent, dc, opposite(left, top, right, bottom), round::elliptic, Figure::ellipse)
+    draw_figure(lent, dc, opposite(left, top, right, bottom), |area, _| Ok(round::elliptic(area)), Figure::ellipse)
 }
 
 /// `RoundRect`: 丸い角の矩形の中をブラシで塗り、枠をペンで引く。
@@ -148,5 +169,5 @@ pub fn round_rect(lent: Drawing<'_>, (dc, left, top, right, bottom, corner_w, co
         return rectangle(lent, (dc, left, top, right, bottom));
     }
     let corner = Size { width: corner_w.0, height: corner_h.0 };
-    draw_figure(lent, dc, opposite(left, top, right, bottom), |area| round::round_rect(area, corner), |frame| Figure::round_rect(frame, corner))
+    draw_figure(lent, dc, opposite(left, top, right, bottom), |area, placed| Ok(round::round_rect(area, device_size(placed, corner)?)), |frame| Figure::round_rect(frame, corner))
 }

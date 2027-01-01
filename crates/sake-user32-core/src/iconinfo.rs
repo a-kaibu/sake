@@ -157,6 +157,20 @@ pub fn copied(view: &Reading<'_>, handle: Hcursor) -> Result<Option<Planes>, Use
     Ok(None)
 }
 
+/// ハンドル `handle` の、画像の並びが読む写し。CreateIcon の白黒のアイコンは AND の面と XOR の面を重ね、他は [`copied`]。
+///
+/// # 契約
+/// - 拒む: [`copied`] の拒むもの。ただし消える印の無い CreateIcon のアイコンは拒まない @test(a_created_icon_is_listed_but_not_shown_by_get_icon_info)
+/// - 後: CreateIcon のアイコンは hbmColor の無いアイコンの写し @proptest(a_listed_created_icon_stacks_both_planes) @test(sake::guests tabicon::the_default_host_matches_windows)
+pub fn listed(view: &Reading<'_>, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
+    if !view.cursors.doomed.contains(&handle) && let Some(Picture::Mono(mono)) = view.cursors.picture(handle) {
+        let [and, xor] = mono.planes.clone();
+        let stacked = planes_of(&Cursor { hot: (0, 0), size: mono.size, and, xor: Xor::Mono(xor), odd: false });
+        return Ok(Some(Planes { icon: true, ..stacked }));
+    }
+    copied(view, handle)
+}
+
 /// 写し取った面からビットマップを作る頼み。答えは hbmMask と hbmColor (白黒のカーソルは 0)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MakeBitmaps {

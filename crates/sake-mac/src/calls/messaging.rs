@@ -24,6 +24,7 @@ mod info;
 mod selectors;
 use selectors::Place;
 mod sends;
+mod values;
 mod text;
 use crate::end::{self, Case, End, Name, Signal, Unsupported};
 
@@ -51,6 +52,8 @@ pub struct Messaging {
     object: u64,
     /// 作った文字列の、番地から UTF-16。
     strings: BTreeMap<u64, Vec<u16>>,
+    /// 作った辞書と属性つきの文字列の中身。
+    values: values::Values,
     /// Foundation の `NSString` と定数の文字列のクラス。読み込まなければ `None`。
     text: Option<text::Classes>,
     /// AppKit のアプリ。読み込まなければ `None`。
@@ -78,7 +81,7 @@ impl Messaging {
             selectors.insert(named.name(), slot.absent(Absent::NotFound, Place::Literal(*at)));
         }
         let used = used.into_iter().collect();
-        Messaging { runtime, objects: Objects::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default() }
+        Messaging { runtime, objects: Objects::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), values: values::Values::default(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default() }
     }
 }
 
@@ -261,9 +264,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             Call::Text(method) => self.text_call(messaging, cpu, method)?,
             Call::Info(method) => self.info_call(messaging, cpu, method)?,
+            Call::Value(method) => self.value_call(messaging, cpu, method)?,
             Call::App(method) => self.app_call(messaging, cpu, method)?,
             Call::Free => {
                 messaging.strings.remove(&first);
+                messaging.values.forget(first, &mut messaging.objects);
                 if let Some(app) = &mut messaging.app {
                     app.forget(first, &mut messaging.objects)?;
                 }

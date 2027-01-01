@@ -5,6 +5,7 @@ mod tests;
 
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::Shell32Case;
@@ -22,6 +23,10 @@ pub enum Interface {
     Item,
     /// 項目の IUnknown。
     ItemUnknown,
+    /// IPropertyStore。
+    Store,
+    /// 保管所の IUnknown。
+    StoreUnknown,
 }
 
 /// 答えるインターフェイス。
@@ -54,6 +59,24 @@ pub trait Class {
     fn wanted(iid: [u8; 16]) -> Result<Option<Face>, Shell32Case>;
 }
 
+/// 語 `value` を `out` に書いて `answer` を返す。
+pub(crate) fn put(state: &mut dyn Shell, out: Va, value: u32, answer: Answer) -> Result<Answer, Halt> {
+    guest(state).write_words(out, &[value])?;
+    Ok(answer)
+}
+
+/// ポインタ `value` を `out` に番地の幅で書いて `answer` を返す。
+pub(crate) fn put_pointer(state: &mut dyn Shell, out: WordOut, value: u32, answer: Answer) -> Result<Answer, Halt> {
+    guest(state).write(out.at(), &out.encoded(value))?;
+    Ok(answer)
+}
+
+/// 中身が `value` の、参照が 1 の新しいオブジェクトの、インターフェイス `face` のポインタ。
+pub(crate) fn created<C: Class>(state: &mut dyn Shell, value: C::Value, face: Face) -> Result<u32, Halt> {
+    let object = open::<C>(state, value)?;
+    pointer::<C>(state, object, face)
+}
+
 /// 中身が `value` の、参照が 1 の新しいオブジェクト。
 pub(crate) fn open<C: Class>(state: &mut dyn Shell, value: C::Value) -> Result<u32, Halt> {
     let created = state.create(C::MAIN)?;
@@ -70,7 +93,7 @@ pub(crate) fn object<C: Class>(state: &mut dyn Shell, this: ComObject) -> Result
 ///
 /// # 契約
 /// - 後: IUnknown のポインタは、初めて問われたときに一度だけ作る @test(references_balance)
-pub(crate) fn pointer<C: Class>(state: &mut dyn Shell, object: u32, face: Face) -> Result<u32, Halt> {
+fn pointer<C: Class>(state: &mut dyn Shell, object: u32, face: Face) -> Result<u32, Halt> {
     if face == Face::Main {
         return Ok(object);
     }
@@ -90,7 +113,7 @@ pub(crate) fn pointer<C: Class>(state: &mut dyn Shell, object: u32, face: Face) 
 ///
 /// # Errors
 /// 上の拒むものと、触れられない番地。
-pub fn query_interface<C: Class>(state: &mut dyn Shell, (this, iid, out): (ComObject, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_interface<C: Class>(state: &mut dyn Shell, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Answer, Halt> {
     let object = object::<C>(state, this)?;
     let iid = guest(state).read(iid)?;
     let (address, result) = match C::wanted(iid).map_err(refused)? {
@@ -100,8 +123,7 @@ pub fn query_interface<C: Class>(state: &mut dyn Shell, (this, iid, out): (ComOb
         }
         None => (0, E_NOINTERFACE),
     };
-    guest(state).write_words(out, &[address])?;
-    Ok(Answer::new(result))
+    put_pointer(state, out, address, Answer::new(result))
 }
 
 /// `IUnknown::AddRef(this)`。増やした後の数を返す。

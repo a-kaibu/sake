@@ -4,12 +4,12 @@ use super::surface::Surface;
 use super::{Refused, Unmeasured};
 use sake_d3d11_core::resource::BIND_SHADER;
 use sake_vector::form::{BGRA, Format, IGNORED, PREMULTIPLIED, RGBA};
+/// DXGI_FORMAT_B8G8R8X8_UNORM は描画先にできない面の形式。
+pub use sake_vector::form::BGRX;
 use sake_vector::real::Real;
 
 /// D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE。
 const GDI_COMPATIBLE: u32 = 2;
-/// DXGI_FORMAT_B8G8R8X8_UNORM: 描画先にできない面の形式。
-pub const BGRX: u32 = 88;
 
 /// 描画先の記述 (D2D1_RENDER_TARGET_PROPERTIES) の、種類・形式・透けの扱い・使い方・機能の度合い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

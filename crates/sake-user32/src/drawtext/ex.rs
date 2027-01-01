@@ -15,6 +15,7 @@ use sake_geom::{Point, Size};
 use sake_user32_core::drawtextex::{self, DRAWN_AT, SIZE};
 use sake_user32_core::extents::{box_at, width_between};
 
+use sake_winapi::encoding::Encoding;
 use super::{Measured, caption, draw_text_w, measure, measure_wrapped, read_text};
 use crate::cases::User32Case;
 use crate::needs::{self, text_cell};
@@ -29,38 +30,21 @@ pub static APIS: [Api; 2] = [
 /// 二つの関数の引数。
 type Args = (Hdc, Va, DataLength, Va, Flags, Va);
 
-/// A 版か W 版か。
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Width {
-    Ansi,
-    Wide,
-}
-
-impl Width {
-    /// 終わりに書く API。
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Ansi => "DrawTextExA",
-            Self::Wide => "DrawTextExW",
-        }
-    }
-}
-
 /// 長さ `count` の文字列の UTF-16 の並び。
 ///
 /// # 契約
 /// - 拒む: 読めないか長すぎる文字列、932 の ASCII でない A 版の文字列なら `End`
 /// - 後: 長さが -1 なら 0 の前まで、他は長さの分 @test(sake::guests drawtextex::the_default_host_matches_windows)
-pub(super) fn units(ctx: &mut Ctx<'_, '_, User>, width: Width, text: u32, count: u32) -> Result<Vec<u16>, End> {
+pub(super) fn units(ctx: &mut Ctx<'_, '_, User>, width: Encoding, text: u32, count: u32) -> Result<Vec<u16>, End> {
     match width {
-        Width::Wide => read_text(ctx, text, count),
-        Width::Ansi => {
+        Encoding::Wide => read_text(ctx, text, count),
+        Encoding::Ansi => {
             let bytes = caption::read(ctx, text, count)?;
             let code_page = ctx.core().code_page;
             if code_page == CodePage::Japanese && !bytes.is_ascii() {
-                return Err(unsupported(width.name(), User32Case::Cp932DoubleByteOrUnmapped));
+                return Err(unsupported(width.pick("DrawTextExA", "DrawTextExW"), User32Case::Cp932DoubleByteOrUnmapped));
             }
-            codepage::wide(&bytes, code_page).ok_or(unsupported(width.name(), User32Case::UnreadableDrawText))
+            codepage::wide(&bytes, code_page).ok_or(unsupported(width.pick("DrawTextExA", "DrawTextExW"), User32Case::UnreadableDrawText))
         }
     }
 }
@@ -70,8 +54,8 @@ pub(super) fn units(ctx: &mut Ctx<'_, '_, User>, width: Width, text: u32, count:
 /// # 契約
 /// - 拒む: 測っていない旗、読めない構造体か長方形、書けない長方形か構造体、負の iTabLength、32 ビットに収まらない大きさ、[`units`] と [`measure`] の拒むもの
 /// - 後: [`sake_user32_core::drawtextex`] の規則の答えと長方形と uiLengthDrawn @test(sake::guests drawtextex::the_default_host_matches_windows)
-fn with_params(ctx: &mut Ctx<'_, '_, User>, width: Width, (dc, text, count, rect, flags, at): Args) -> Result<Reply, End> {
-    let api = width.name();
+fn with_params(ctx: &mut Ctx<'_, '_, User>, width: Encoding, (dc, text, count, rect, flags, at): Args) -> Result<Reply, End> {
+    let api = width.pick("DrawTextExA", "DrawTextExW");
     let (dc, text, count, rect) = (dc.0, text.get(), count.0, rect.get());
     let read = drawtextex::flags(flags.0).ok_or(unsupported(api, User32Case::UnmeasuredDrawTextFlags))?;
     let mut raw = [0u8; SIZE];
@@ -81,7 +65,7 @@ fn with_params(ctx: &mut Ctx<'_, '_, User>, width: Width, (dc, text, count, rect
     };
     let (line, average) = text_cell(ctx, api, dc)?;
     if count == 0 {
-        return Ok(Reply::Return(u32::from(width == Width::Wide)));
+        return Ok(Reply::Return(u32::from(width == Encoding::Wide)));
     }
     let too_long = || unsupported(api, User32Case::DrawTextTooLong);
     let margins = params.margins.ok_or_else(too_long)?;
@@ -125,7 +109,7 @@ fn draw_text_ex_a(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags, pa
     if params.get() == 0 {
         return caption::draw_text_a(ctx, (dc, text, count, rect, flags));
     }
-    with_params(ctx, Width::Ansi, (dc, text, count, rect, flags, params))
+    with_params(ctx, Encoding::Ansi, (dc, text, count, rect, flags, params))
 }
 
 /// DrawTextExW。
@@ -136,5 +120,5 @@ fn draw_text_ex_w(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags, pa
     if params.get() == 0 {
         return draw_text_w(ctx, (dc, text, count, rect, flags));
     }
-    with_params(ctx, Width::Wide, (dc, text, count, rect, flags, params))
+    with_params(ctx, Encoding::Wide, (dc, text, count, rect, flags, params))
 }

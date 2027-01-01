@@ -33,7 +33,7 @@ impl Fonts {
     }
 
     pub(super) fn machine() -> Result<Self, String> {
-        Self::checked(Path::new(FOLDER), &MACHINE_FONTS)
+        Self::checked(Path::new(FOLDER), &MACHINE_FONTS.map(|(name, _, sum)| (name, sum)))
     }
 }
 

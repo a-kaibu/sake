@@ -3,6 +3,7 @@
 use crate::thread::Departure;
 use kome::Instant;
 use super::*;
+use crate::mman::Opened;
 
 /// 実行の設定。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,9 +74,11 @@ pub(super) fn clocks<H: Clock>(host: &mut H) -> Clocks {
 }
 
 /// アドレス空間の内容と、空間ごとの区画。同じ空間を使うプロセスは、同じ区画を見る。
-pub(super) struct Memories<'a, R> {
-    pub(super) spaces: &'a mut Spaces<R>,
-    pub(super) layouts: &'a mut BTreeMap<ProcessId, Layout>,
+pub(crate) struct Memories<'a, R> {
+    pub(crate) spaces: &'a mut Spaces<R>,
+    pub(crate) layouts: &'a mut BTreeMap<ProcessId, Layout>,
+    /// 手放した空間が、ファイルを映す所に書いてまだ戻していないページ。
+    pub(crate) orphans: Vec<crate::mman::Written>,
 }
 
 impl<R: sake_guestmem::region::Region> Memories<'_, R> {
@@ -85,8 +88,32 @@ impl<R: sake_guestmem::region::Region> Memories<'_, R> {
         Ok(ProcessMemory { space: self.spaces.of(process), layout })
     }
 
+    /// 全ての空間の、ファイルを映す所に書いたページを取り出す。
+    pub(crate) fn take_written(&mut self, after: Opened) -> Result<Vec<crate::mman::Written>, End> {
+        let mut written = std::mem::take(&mut self.orphans);
+        for (process, layout) in self.layouts.iter_mut() {
+            let mut memory = ProcessMemory { space: self.spaces.of(*process), layout };
+            memory.take_written(&mut written, after).map_err(|_| state("映す所の権限を戻せない"))?;
+        }
+        Ok(written)
+    }
+
+    /// 全ての空間で、長さの変わったファイル `lengths` (内容を持つものの番号と長さ) を映す所を置き直す。
+    pub(crate) fn resize_views(&mut self, lengths: &[(u32, u64)]) -> Result<(), End> {
+        for (process, layout) in self.layouts.iter_mut() {
+            let mut memory = ProcessMemory { space: self.spaces.of(*process), layout };
+            for (object, length) in lengths {
+                memory.resize_views(*object, *length).map_err(|_| state("映す所を置き直せない"))?;
+            }
+        }
+        Ok(())
+    }
+
     /// 空間 `process` を、その区画と一緒に手放す。
     pub(super) fn finish(&mut self, process: ProcessId) -> Result<(), End> {
+        let mut orphans = std::mem::take(&mut self.orphans);
+        self.of(process)?.take_written(&mut orphans, Opened::Closed).map_err(|_| state("映す所の権限を戻せない"))?;
+        self.orphans = orphans;
         self.layouts.remove(&process);
         // (残る空間も持つ写したファイルかを、数え直す)
         for layout in self.layouts.values_mut() {

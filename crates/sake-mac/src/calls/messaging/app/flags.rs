@@ -16,6 +16,6 @@ pub(super) const fn answer(flag: Flag, kind: &Kind) -> Result<bool, Stop> {
         (Flag::Bezeled, Kind::Field { style, .. }) => Ok(style.bezeled),
         // (`isFlipped` を測ったのは素の部品だけで、スイッチの真偽は測っていない)
         (Flag::Flipped, Kind::View) => Ok(false),
-        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) | (Flag::Flipped | Flag::Bezeled, Kind::Combo { .. }) | (_, Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Image { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) => Err(receiver()),
+        (Flag::Flipped, Kind::Field { .. } | Kind::Button { .. }) | (Flag::Enabled, Kind::View) | (Flag::Editable | Flag::Selectable | Flag::Bezeled, Kind::View | Kind::Button { .. }) | (Flag::Flipped | Flag::Bezeled, Kind::Combo { .. }) | (_, Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Image { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Text { .. } | Kind::Level { .. }) => Err(receiver()),
     }
 }

@@ -20,7 +20,7 @@ mod focus;
 mod outgoing;
 mod param;
 mod place;
-mod step;
+pub(crate) mod step;
 
 pub use outgoing::Words;
 
@@ -29,17 +29,17 @@ pub(super) use self::focus::{focus_after_activation, refocus, release};
 pub use self::effect::{Effect, Hold};
 pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
 pub use sake_user32_core::focus::Focus;
-pub use self::step::{Done, Step};
+pub use self::step::{Done, Picture, Step};
+use self::param::Lent;
 use sake_user32_core::longs::sign_extended;
 use sake_save::Save;
 use sake_num::{Absent, OrAbsent};
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
 pub use self::outgoing::position;
 use self::outgoing::send_now;
-use crate::cases::User32Case;
+use crate::{User, cases::User32Case};
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use crate::User;
 use std::collections::VecDeque;
 
 use kome::ThreadId;
@@ -188,18 +188,6 @@ struct Sent {
     /// 送る間だけの GDI のもの (手続きが戻ったら消す)。
     lent: Option<Lent>,
 }
-
-/// 送る間だけの GDI のもの。一つのメッセージが渡すのは、どちらか一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Lent {
-    /// DC。
-    Dc(Hgdi),
-    /// 領域。
-    Region(Hgdi),
-}
-
-// 種類を持っても、送った記録 (列の積み重ねに毎回確保される) はハンドル一つのときより大きくならない。
-const _: () = assert!(size_of::<Option<Lent>>() == size_of::<Option<Hgdi>>());
 
 /// 手続きが変えてはいけない中身の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -439,7 +427,7 @@ fn bare(user: &User, hwnd: Hwnd) -> bool {
 }
 
 /// 次の段を処理する。送る段で止まり、尽きたら続きへ進む。
-fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
+pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     loop {
         let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
         let Some(step) = sequence.steps.pop_front() else {
@@ -456,7 +444,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     let moves = ctx.dll().desktop.pointer.moves();
                     if ctx.dll().window(send.hwnd.0).is_some() {
                         let now = ctx.dll_mut().marks.deactivated(send.hwnd, moves).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
-                        let alarms = ctx.dll().desktop.feeds.lost(send.hwnd, now);
+                        let alarms = ctx.dll_mut().deactivate_feeds(send.hwnd, now);
                         input::ring(ctx.env(), alarms)?;
                     }
                 }
@@ -486,6 +474,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::Dialog { act, answer } => super::dialog::message::keyed(ctx, act, answer)?,
             Step::List { list, act, answer } => super::inherited::listview::act(ctx, list, act, answer)?,
             Step::Tab { tab, act, answer } => super::inherited::tab::input::act(ctx, tab, act, answer)?,
+            Step::TabDraw { hwnd, dc, from } => if let Some(reply) = super::inherited::tab::draw_step(ctx, thread, (hwnd, dc, from))? { return Ok(reply) } else { Vec::new() },
             Step::Finish(value) => {
                 let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
                 sequence.done = Done::Value(value);
@@ -527,6 +516,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 input::apply(user, surfaces, env, effect)?;
                 Vec::new()
             }
+            Step::Image(image) => return outgoing::picture(ctx, thread, image),
             Step::Quiet(hwnd) => {
                 super::control::paint::quiet(ctx, hwnd)?;
                 Vec::new()

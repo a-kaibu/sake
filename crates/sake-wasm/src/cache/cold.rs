@@ -1,6 +1,5 @@
 //! まだ翻訳していない番地の熱さ。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_isa::Address;
 
@@ -35,16 +34,24 @@ impl<A: Address> Cold<A> {
     /// # 契約
     /// - 後: 入口 `at` に参照実行器で入った回数が translate_after に届いていなければ数えて `true` (数えた回数が batch_after に届いたら warm に入れる)、届いたら数えるのをやめて `false`。数える入口が上限に届いたら全て忘れる @test(warm_entries_are_loaded_in_one_module)
     pub(crate) fn entered(&mut self, at: A, heat: Heat) -> bool {
-        let runs = self.counts.get(&at).copied().absent(Absent::NotFound, 0);
-        if runs >= heat.translate_after {
-            self.forget(at);
-            return false;
-        }
-        if self.counts.len() >= heat.most && !self.counts.contains_key(&at) {
-            self.clear();
-        }
-        let runs = runs.saturating_add(1);
-        self.counts.insert(at, runs);
+        // 数えている入口は、表を一度だけ探して数える (解釈するブロックのたびに通る)。
+        let runs = if let Some(count) = self.counts.get_mut(&at) {
+            if *count >= heat.translate_after {
+                self.forget(at);
+                return false;
+            }
+            *count = count.saturating_add(1);
+            *count
+        } else {
+            if heat.translate_after == 0 {
+                return false;
+            }
+            if self.counts.len() >= heat.most {
+                self.clear();
+            }
+            self.counts.insert(at, 1);
+            1
+        };
         if runs >= heat.batch_after {
             self.warm.insert(at);
         }

@@ -14,3 +14,4 @@ pub mod sole;
 pub mod turn;
 pub mod sheets;
 pub mod stream;
+pub mod to_icon;

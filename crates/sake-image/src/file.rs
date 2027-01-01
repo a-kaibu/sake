@@ -215,14 +215,14 @@ impl File {
     /// - 後: ICO は Windows の順の絵、TIFF はページの順の絵 @test(icons_are_decoded_to_bgra) @test(tiff_pages_are_decoded)
     #[must_use]
     pub fn decoded_alone(data: &[u8]) -> Option<Result<File, Unread>> {
-        let (container, pictures) = if ico::named(data) {
-            (Container::Ico, ico::read(data))
+        let (container, read) = if ico::named(data) {
+            (Container::Ico, ico::read(data).map(|pictures| (pictures, Vec::new())))
         } else if tiff::named(data) {
             (Container::Tiff, tiff::read(data))
         } else {
             return None;
         };
-        Some(pictures.map(|pictures| File { container, pictures, palette: None, rest: None, scan: None, extras: Extras::default() }))
+        Some(read.map(|(pictures, profiles)| File { container, pictures, palette: None, rest: None, scan: None, extras: Extras::new(profiles) }))
     }
 
     /// ファイルを読む。

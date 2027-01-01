@@ -192,7 +192,7 @@ pub fn plane_len(size: Size<u32>) -> usize {
 ///
 /// # 契約
 /// - 後: 行の中では上のビットから左の画素。面の中の別の画素は別のビット @kani(user_icon_plane_bit)
-const fn plane_bit(width: u32, at: Point<u32>) -> (u32, u32) {
+pub(crate) const fn plane_bit(width: u32, at: Point<u32>) -> (u32, u32) {
     (at.y.saturating_mul(plane_row(width)).saturating_add(at.x / 8), 7u32.saturating_sub(at.x % 8))
 }
 

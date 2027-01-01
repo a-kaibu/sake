@@ -14,7 +14,7 @@ impl Core {
     /// # 契約
     /// - 後: [`crate::svc::stamps::Stamps::clock`] の、今の時刻 @test(sake::guests filetimes::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> u64)]
-    pub(in crate::win) fn file_time(&mut self, env: &mut Env<'_>) -> u64 {
+    pub fn file_time(&mut self, env: &mut Env<'_>) -> u64 {
         self.files.clock(env.kernel.now(), || env.host.wall().utc)
     }
 }
