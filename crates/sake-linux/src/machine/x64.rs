@@ -88,6 +88,7 @@ pub struct State {
 
 impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
     const ABI: Abi = Abi::X64;
+    const RESTART_CALL: u32 = debugger::RESTART_SYSCALL;
     type Region = X::Region;
     type Cpu = State;
 

@@ -113,7 +113,7 @@ impl Request {
     /// - 後: 番号の頼み @test(ptrace_behaves_like_linux)
     #[must_use]
     pub const fn numbered(layout: Layout, number: u32) -> Option<Request> {
-        if let Layout::X64 = layout {
+        if matches!(layout, Layout::X64) {
             // (x86-64 の FPREGS は FXSAVE の形で、FPXREGS は無い)
             match number {
                 14 => return Some(Request::Floats(Regset::Extended)),

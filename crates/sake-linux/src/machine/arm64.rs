@@ -61,6 +61,7 @@ fn signal(trap: Trap, pc: u64) -> Result<Signal, End> {
 
 impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     const ABI: Abi = Abi::Arm64;
+    const RESTART_CALL: u32 = 128;
     type Region = X::Region;
     type Cpu = Cpu;
 

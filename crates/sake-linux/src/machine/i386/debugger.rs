@@ -6,15 +6,16 @@ use sake_cpu::segmented::SegReg;
 use sake_cpu::{Flags, Masked, Reg};
 use sake_linux_core::ptrace::Layout;
 
-use crate::abi::Abi;
 use crate::calls::Request;
-use crate::machine::{Debuggee, Interrupted, UserField};
+use crate::machine::{placed, Debuggee, Interrupted, UserField};
 use crate::signals::Cause;
 
 use super::{State, frame};
 
 /// 呼び出しの中に居ないことを示す `orig_eax` (-1)。
 pub(super) const NO_CALL: u32 = u32::MAX;
+/// restart_syscall の番号。
+pub(super) const RESTART_SYSCALL: u32 = 0;
 /// execve の番号。
 const EXECVE: u32 = 11;
 /// `struct user32` のレジスタの後ろの欄のうち、デバッグレジスタの位置。
@@ -45,24 +46,12 @@ const FLAGS: usize = 14;
 impl State {
     /// `struct user_regs_struct` の語。
     fn words(&self) -> [u32; WORDS] {
-        let mut words = [0; WORDS];
-        let mut put = |at: usize, value: u32| {
-            if let Some(word) = words.get_mut(at) {
-                *word = value;
-            }
-        };
-        for (at, reg) in GENERAL {
-            put(at, self.cpu.reg(reg));
-        }
-        for (at, segment) in SEGMENTS {
-            put(at, self.cpu.selectors.get(segment).into());
-        }
-        put(ORIGINAL, self.original);
-        put(POINTER, self.cpu.eip);
         // (追う側の頼んだ TF は見せない)
         let hidden = if self.stepping { Flags::TF } else { 0 };
-        put(FLAGS, self.cpu.flags.bits() & !hidden);
-        words
+        let general = GENERAL.map(|(at, reg)| (at, self.cpu.reg(reg)));
+        let segments = SEGMENTS.map(|(at, segment)| (at, self.cpu.selectors.get(segment).into()));
+        let others = [(ORIGINAL, self.original), (POINTER, self.cpu.eip), (FLAGS, self.cpu.flags.bits() & !hidden)];
+        placed(general.into_iter().chain(segments).chain(others))
     }
 
     /// 位置 `at` の欄を `value` にする。置けないセレクタなら偽。
@@ -216,7 +205,7 @@ impl Debuggee for State {
     }
 
     fn call_rest(&mut self) {
-        self.cpu.set_reg(Reg::Eax, Abi::I386.restart_number());
+        self.cpu.set_reg(Reg::Eax, RESTART_SYSCALL);
         self.cpu.eip = self.cpu.eip.wrapping_sub(INTERRUPT_LEN);
     }
 

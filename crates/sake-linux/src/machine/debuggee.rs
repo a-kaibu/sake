@@ -43,6 +43,17 @@ pub enum UserField {
     Outside,
 }
 
+/// 位置と値の組 `entries` を並べた `N` 語。挙げない位置は 0。
+pub(crate) fn placed<T: Copy + Default, const N: usize>(entries: impl IntoIterator<Item = (usize, T)>) -> [T; N] {
+    let mut words = [T::default(); N];
+    for (at, value) in entries {
+        if let Some(word) = words.get_mut(at) {
+            *word = value;
+        }
+    }
+    words
+}
+
 /// 追う側が扱える CPU の状態。
 pub trait Debuggee {
     /// レジスタにある、次に行う呼び出し。追う側が番号を -1 にしていれば `None`。

@@ -52,19 +52,6 @@ impl Abi {
         }
     }
 
-    /// restart_syscall の番号。
-    ///
-    /// # 契約
-    /// - 後: ABI の番号 @test(ptrace_behaves_like_linux)
-    #[must_use]
-    pub const fn restart_number(self) -> u32 {
-        match self {
-            Abi::I386 => 0,
-            Abi::Arm64 => 128,
-            Abi::X64 => 219,
-        }
-    }
-
     /// 利用者の番地の終わり (含まない)。最初のスタックもここで終わる (TASK_SIZE)。
     ///
     /// # 契約

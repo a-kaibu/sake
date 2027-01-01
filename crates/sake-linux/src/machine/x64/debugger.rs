@@ -8,15 +8,16 @@ use sake_linux_core::signals::frame64;
 use sake_x64::context::{self, FX_BYTES};
 use sake_x64::Reg;
 
-use crate::abi::Abi;
 use crate::calls::Request;
-use crate::machine::{Debuggee, Interrupted, UserField};
+use crate::machine::{placed, Debuggee, Interrupted, UserField};
 use crate::signals::Cause;
 
 use super::{State, TASK_END};
 
 /// 呼び出しの中に居ないことを示す `orig_rax` (-1)。
 pub(super) const NO_CALL: u64 = u64::MAX;
+/// restart_syscall の番号。
+pub(super) const RESTART_SYSCALL: u32 = 219;
 /// execve の番号。
 const EXECVE: u64 = 59;
 /// `struct user_regs_struct` の語の数。
@@ -75,28 +76,20 @@ fn placeable(segment: SegReg, selector: u16) -> bool {
 impl State {
     /// `struct user_regs_struct` の語。
     fn words(&self) -> [u64; WORDS] {
-        let mut words = [0; WORDS];
-        let mut put = |at: usize, value: u64| {
-            if let Some(word) = words.get_mut(at) {
-                *word = value;
-            }
-        };
-        for (at, reg) in GENERAL {
-            put(at, self.cpu.reg(reg));
-        }
-        for (at, segment) in SEGMENTS {
-            put(at, self.cpu.selectors.get(segment).into());
-        }
-        let [(fs, _), (gs, _)] = BASES;
-        put(fs, self.cpu.fs_base);
-        put(gs, self.cpu.gs_base);
-        put(ORIGINAL, self.original);
-        put(POINTER, self.cpu.rip);
-        put(STACK, self.cpu.reg(Reg::Rsp));
         // (追う側の頼んだ TF は見せない)
         let hidden = if self.stepping { Flags::TF } else { 0 };
-        put(FLAGS, (self.cpu.flags.bits() & !hidden).into());
-        words
+        let general = GENERAL.map(|(at, reg)| (at, self.cpu.reg(reg)));
+        let segments = SEGMENTS.map(|(at, segment)| (at, u64::from(self.cpu.selectors.get(segment))));
+        let [(fs, _), (gs, _)] = BASES;
+        let others = [
+            (fs, self.cpu.fs_base),
+            (gs, self.cpu.gs_base),
+            (ORIGINAL, self.original),
+            (POINTER, self.cpu.rip),
+            (STACK, self.cpu.reg(Reg::Rsp)),
+            (FLAGS, u64::from(self.cpu.flags.bits() & !hidden)),
+        ];
+        placed(general.into_iter().chain(segments).chain(others))
     }
 
     /// 位置 `at` の欄を `value` にする。置けない値なら偽。
@@ -243,7 +236,7 @@ impl Debuggee for State {
     }
 
     fn call_rest(&mut self) {
-        self.cpu.set_reg(Reg::Rax, Abi::X64.restart_number().into());
+        self.cpu.set_reg(Reg::Rax, u64::from(RESTART_SYSCALL));
         self.cpu.rip = self.cpu.rip.wrapping_sub(SYSCALL_LEN);
     }
 
