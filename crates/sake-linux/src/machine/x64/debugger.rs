@@ -65,7 +65,7 @@ const BASES: [(usize, SegReg); 2] = [(21, SegReg::Fs), (22, SegReg::Gs)];
 const SEGMENTS: [(usize, SegReg); 6] = [(17, SegReg::Cs), (20, SegReg::Ss), (23, SegReg::Ds), (24, SegReg::Es), (25, SegReg::Fs), (26, SegReg::Gs)];
 
 /// セグメントレジスタ `segment` に置けるセレクタか。CS と SS は空でない利用者のもの、他は空か利用者のもの。
-fn placeable(segment: SegReg, selector: u16) -> bool {
+const fn placeable(segment: SegReg, selector: u16) -> bool {
     let user = selector & 3 == 3;
     match segment {
         SegReg::Cs | SegReg::Ss => user,
