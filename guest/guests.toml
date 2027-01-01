@@ -10698,6 +10698,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dfraction"
+about = "画素の境に重ならない DrawImage のゲスト (`guest/d2dfraction.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
