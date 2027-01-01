@@ -9,7 +9,7 @@ use super::streams::Stream;
 use super::{EOF, Service, Stop, Target};
 
 /// 標準出力と標準エラー出力の印。記述子 1 と 2 の順。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Standard {
     failed: [bool; 2],
     closed: [bool; 2],

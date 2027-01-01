@@ -64,6 +64,7 @@ mod signals;
 mod socket;
 mod stdio;
 pub(crate) use stdio::images::Loaded;
+pub(crate) use stdio::Launch;
 mod stop;
 mod xmm;
 pub use stdio::{Libc, Local, Spawned};
@@ -183,6 +184,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Ok((first, second)) => (0, first, second),
             // (失敗は RDX を変えない)
             Err(Stop::Wait) => return Ok(Outcome::Wait),
+            Err(Stop::Blocked) => return Ok(Outcome::Blocked),
+            Err(Stop::Sleeping(until)) => return Ok(Outcome::Sleeping(until)),
             Err(Stop::Errno(error)) => (Flags::CF, u64::from(error), cpu.reg(Reg::Rdx)),
             Err(Stop::Unmeasured(case)) => return Err(End::Unsupported(Unsupported::Use(number, case))),
             Err(Stop::End(end)) => return Err(end),
@@ -218,7 +221,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             15 => self.named(a, |files, path| files.set_mode(path, mode(b))),
             // getpid(2)・getppid(2)・getuid(2)・geteuid(2)・getgid(2)・getegid(2)
             20 => Ok((self.files.process().0.into(), 0)),
-            39 => Ok((PARENT.into(), 0)),
+            39 => Ok((self.libc.kin.parent.absent(Absent::Omitted, PARENT).into(), 0)),
             23 | 80 | 82 | 181 => self.switch(number, low32(a), low32(b)),
             24 | 25 => Ok((self.files.identity().user.into(), 0)),
             43 | 47 => Ok((self.files.identity().group.into(), 0)),

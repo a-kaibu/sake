@@ -67,6 +67,10 @@ pub(super) const fn errno(refusal: Refusal) -> u8 {
 pub(super) enum Stop {
     /// 標準入力か外との通信を待つ。
     Wait,
+    /// 他のスレッドかプロセスが進むのを待つ。
+    Blocked,
+    /// この時刻 (起動からのナノ秒) まで待つ。
+    Sleeping(u64),
     /// errno を返す。
     Errno(u8),
     /// 確かめていない使い方。

@@ -6,7 +6,7 @@
 
 use sake_core::host::{Clock, Console, Written};
 use sake_files::store::Store;
-use sake_files::Refusal;
+use sake_files::{Refusal, Shown};
 use sake_guestmem::region::Region;
 use sake_mac_core::format;
 use sake_mac_core::heap::Heap;
@@ -36,6 +36,8 @@ mod utility;
 mod directories;
 pub(crate) mod images;
 mod program;
+mod process;
+pub(crate) use process::{Kinship, Launch};
 mod state;
 use state::Done;
 mod streams;
@@ -104,6 +106,8 @@ pub struct Libc {
     parent: u64,
     /// 実行ファイルのスレッドごとの変数の始まりの値。
     template: Option<Template>,
+    /// 親と子の帳簿。
+    pub(crate) kin: Kinship,
     /// libobjc を読み込むコマンドの、Objective-C のランタイムの状態。
     pub(super) messaging: Option<Messaging>,
 }
@@ -167,7 +171,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 cpu.set_reg(Reg::Rax, 0);
                 Ok(Outcome::Spawn(spawned))
             }
-            Ok(Done::Blocked) => Ok(Outcome::Blocked),
+            Ok(Done::Blocked) | Err(Stop::Blocked) => Ok(Outcome::Blocked),
+            Ok(Done::Launch) => Ok(Outcome::Launch),
+            Ok(Done::Fork) => Ok(Outcome::Fork),
+            Err(Stop::Sleeping(until)) => Ok(Outcome::Sleeping(until)),
             Ok(Done::Until(deadline)) => Ok(Outcome::Sleeping(deadline)),
             Ok(Done::Over) => Ok(Outcome::Over),
             Ok(Done::Yield) => {
@@ -265,6 +272,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         self.libc.made = true;
         match self.outside(1) {
             Ok(Some(OUTPUT)) => Ok(()),
+            // (`pipe` の作ったパイプは、始めの標準出力と同じ大きさのページで溜める)
+            Ok(None) if matches!(self.files.stat_open(1), Ok(Shown::Pipe { .. })) => Ok(()),
             Ok(_) => Err(Stop::Unmeasured(Case::Buffering)),
             Err(Stop::Errno(error)) if error == errno(Refusal::BadDescriptor) => self.set_errno(error),
             Err(other) => Err(other),

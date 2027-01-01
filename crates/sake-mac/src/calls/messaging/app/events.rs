@@ -34,7 +34,7 @@ struct Happening {
 }
 
 /// 自分でイベントを取り出すアプリの状態。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Pumping {
     /// 続いている取り出し (知らせの中でさらに取り出せば、後ろに積む)。
     requests: Vec<Request>,

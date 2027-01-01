@@ -284,6 +284,11 @@ impl Table {
         std::mem::replace(&mut self.descriptors, descriptors)
     }
 
+    /// 開いている記述子の番号。
+    pub(crate) fn numbers(&self) -> Vec<i32> {
+        self.descriptors.0.keys().copied().collect()
+    }
+
     /// 実行するファイルを替えるときに閉じる記述子。
     pub(crate) fn closing(&self) -> Vec<i32> {
         let mut closing = Vec::new();

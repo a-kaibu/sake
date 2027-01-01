@@ -104,7 +104,7 @@ enum State {
 }
 
 /// 整列の途中。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Sort {
     span: Span,
     later: Vec<Span>,
