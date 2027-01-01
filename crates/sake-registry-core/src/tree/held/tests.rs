@@ -13,19 +13,16 @@ proptest! {
         let mut names = BTreeSet::new();
         let (mut name_mark, mut data_mark) = (0, 0);
         for (name, size) in steps {
-            match size {
-                Some(size) => {
-                    values.store(units(&name), Data::Bytes(3, vec![0; size]));
-                    names.insert(name.clone());
-                    name_mark = name_mark.max(name.len());
-                    data_mark = data_mark.max(size);
-                }
-                None => {
-                    values.forget(&units(&name));
-                    names.remove(&name);
-                    if names.is_empty() {
-                        (name_mark, data_mark) = (0, 0);
-                    }
+            if let Some(size) = size {
+                values.store(units(&name), Data::Bytes(3, vec![0; size]));
+                names.insert(name.clone());
+                name_mark = name_mark.max(name.len());
+                data_mark = data_mark.max(size);
+            } else {
+                values.forget(&units(&name));
+                names.remove(&name);
+                if names.is_empty() {
+                    (name_mark, data_mark) = (0, 0);
                 }
             }
             prop_assert_eq!((values.len(), values.longest_name(), values.longest_data()), (names.len(), name_mark, data_mark));
