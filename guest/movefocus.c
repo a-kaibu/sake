@@ -151,6 +151,32 @@ static void crowded(const char *name, int above, const RECT *at, int width, int 
     drain();
 }
 
+/* 大きくした子が兄弟の上に重なる (7-Zip File Manager は一覧を状態の帯の上へ伸ばしてから帯を置き直す)。`above` は兄弟が子の上か、
+   `style` は子の様式、`other` は兄弟の様式。重ねた後で兄弟を子の下へ外す。 */
+static void onto(const char *name, int above, DWORD style, DWORD other) {
+    HWND top, bar;
+    put(name);
+    put("\r\n");
+    top = make("top", 0, NULL, 0x00CF0000u, 60, 60, 400, 260);
+    if (above) {
+        sibling = make("other", 2, top, other, 0, 100, 300, 23);
+    }
+    bar = make("bar", 1, top, style, 0, 20, 300, 80);
+    if (!above) {
+        sibling = make("other", 2, top, other, 0, 100, 300, 23);
+    }
+    ShowWindow(top, 5);
+    SetFocus(bar);
+    drain();
+    logging = 1;
+    move("grow", bar, 0, 20, 304, 140);
+    move("push", sibling, 0, 160, 300, 23);
+    logging = 0;
+    sibling = NULL;
+    DestroyWindow(top);
+    drain();
+}
+
 void entry(void) {
     WNDCLASSA wc;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -189,5 +215,10 @@ void entry(void) {
         crowded("waiting.apart", 1, &aside, 340, 120);
         waiting = 0;
     }
+    onto("onto.over", 1, 0x50000000u, 0x50000000u);
+    onto("onto.under", 0, 0x50000000u, 0x50000000u);
+    onto("onto.over.clip", 1, 0x54000000u, 0x50000000u);
+    onto("onto.under.clip", 0, 0x54000000u, 0x50000000u);
+    onto("onto.over.both", 1, 0x56000000u, 0x54000000u);
     ExitProcess(42);
 }
