@@ -2999,6 +2999,12 @@ about = "画像の一覧を付けた SysTreeView32 を測るゲスト (`guest/tr
 golden = true
 
 [[guest]]
+name = "x64treeimage"
+about = "x64 の SysTreeView32 のゲスト (`guest/x64treeimage.c`、場面は treeimage と同じ)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "parsename"
 about = "SHParseDisplayName と ILCreateFromPathW の ITEMIDLIST のゲスト (`guest/parsename.c`)。"
 golden = true
@@ -10009,10 +10015,24 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "x64treeview"
+about = "x64 の SysTreeView32 のゲスト (`guest/x64treeview.c`、場面は treeview と同じ)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "treepaint"
 about = "SysTreeView32 が何を描くかを問うゲスト (`guest/treepaint.c`)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "x64treepaint"
+about = "x64 の SysTreeView32 のゲスト (`guest/x64treepaint.c`、場面は treepaint と同じ)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "treemouse"

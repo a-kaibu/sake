@@ -1,11 +1,15 @@
-//! 32 ビットの ANSI の構造体の語の並び (TVITEMA・TVINSERTSTRUCTA・NMTREEVIEWA・NMTVDISPINFOA・NMTVKEYDOWN)。
+//! 木の一覧の ANSI の構造体の並び (TVITEMA・TVINSERTSTRUCTA・NMTREEVIEWA・NMTVDISPINFOA・NMTVKEYDOWN)。番地の欄 (ハンドル、
+//! 文字列、LPARAM) は、プログラムの幅 ([`Word`]) で 4 か 8 バイト。
 
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
+use sake_winapi::word::Word;
+
 use super::ItemId;
 
-/// TVITEMA の語の数。
-pub const ITEM_WORDS: usize = 10;
+mod layout;
+
+pub use layout::ItemLayout;
 
 /// TVIF_TEXT。
 pub const MASK_TEXT: u32 = 0x0001;
@@ -22,10 +26,10 @@ pub const MASK_SELECTED_IMAGE: u32 = 0x0020;
 /// TVIF_CHILDREN。
 pub const MASK_CHILDREN: u32 = 0x0040;
 
-/// LPSTR_TEXTCALLBACK。
+/// LPSTR_TEXTCALLBACK (下の 32 ビット)。
 pub const TEXT_CALLBACK: u32 = u32::MAX;
 
-/// TVITEMA。
+/// TVITEMA。番地と大きさの欄は下の 32 ビットで、`param` だけは全ての幅を持つ。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Item {
     /// mask。
@@ -47,33 +51,10 @@ pub struct Item {
     /// cChildren。
     pub children: u32,
     /// lParam。
-    pub param: u32,
+    pub param: u64,
 }
 
-impl Item {
-    /// # 契約
-    /// - 後: 10 語を欄の順に @test(tests::items_round_trip)
-    #[must_use]
-    pub const fn from_words(words: [u32; ITEM_WORDS]) -> Self {
-        let [mask, item, state, state_mask, text, room, image, selected_image, children, param] = words;
-        Self { mask, item, state, state_mask, text, room, image, selected_image, children, param }
-    }
-
-    /// # 契約
-    /// - 後: [`Item::from_words`] の逆 @test(tests::items_round_trip)
-    #[must_use]
-    pub const fn words(self) -> [u32; ITEM_WORDS] {
-        [self.mask, self.item, self.state, self.state_mask, self.text, self.room, self.image, self.selected_image, self.children, self.param]
-    }
-}
-
-/// 知らせの項目。`None` は全ての欄が 0。
-#[must_use]
-fn shown(item: Option<Item>) -> [u32; ITEM_WORDS] {
-    item.map(Item::words).absent(Absent::Omitted, [0; ITEM_WORDS])
-}
-
-/// NMHDR。
+/// NMHDR と、送り先の幅。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header {
     /// hwndFrom。
@@ -82,61 +63,100 @@ pub struct Header {
     pub id: u32,
     /// code。
     pub code: u32,
+    /// 送り先の番地の幅。
+    pub word: Word,
 }
 
-/// 語の並びをリトルエンディアンのバイトにする。
-fn bytes(words: &[u32]) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(words.len().saturating_mul(4));
-    for word in words {
-        bytes.extend_from_slice(&word.to_le_bytes());
+/// 構造体を欄の順に組む。番地の欄は、幅の境目に揃える。
+struct Builder {
+    bytes: Vec<u8>,
+    word: Word,
+}
+
+impl Builder {
+    const fn new(word: Word) -> Self {
+        Self { bytes: Vec::new(), word }
     }
-    bytes
+
+    fn word32(mut self, value: u32) -> Self {
+        self.bytes.extend_from_slice(&value.to_le_bytes());
+        self
+    }
+
+    /// 番地の欄のバイト数。
+    const fn width(&self) -> usize {
+        match self.word {
+            Word::Narrow => 4,
+            Word::Wide => 8,
+        }
+    }
+
+    /// 番地の幅の欄。
+    fn pointer(mut self, value: u64) -> Self {
+        self = self.aligned();
+        let bytes = value.to_le_bytes();
+        let width = self.width();
+        self.bytes.extend(bytes.iter().take(width));
+        self
+    }
+
+    /// 番地の幅の境目まで 0 を足す。
+    fn aligned(mut self) -> Self {
+        while !self.bytes.len().is_multiple_of(self.width()) {
+            self.bytes.push(0);
+        }
+        self
+    }
+
+    fn item(self, item: Option<Item>) -> Self {
+        let item = item.absent(Absent::Omitted, Item::default());
+        let next = self.aligned().word32(item.mask).pointer(u64::from(item.item)).word32(item.state).word32(item.state_mask);
+        next.pointer(u64::from(item.text)).word32(item.room).word32(item.image).word32(item.selected_image).word32(item.children).pointer(item.param)
+    }
+
+    fn header(self, header: Header) -> Self {
+        self.pointer(u64::from(header.from)).pointer(u64::from(header.id)).word32(header.code).aligned()
+    }
+
+    fn done(self) -> Vec<u8> {
+        self.bytes
+    }
 }
 
 /// NMTREEVIEWA (ptDrag は 0)。
 ///
 /// # 契約
-/// - 後: ヘッダー、action、移る前と移る先の項目、点の 26 語 @test(tests::notifications_have_the_documented_size)
+/// - 後: ヘッダー、action、移る前と移る先の項目、点 @test(tests::notifications_have_the_documented_size)
 #[must_use]
 pub fn tree_notice(header: Header, action: u32, old: Option<Item>, new: Option<Item>) -> Vec<u8> {
-    let mut words = vec![header.from, header.id, header.code, action];
-    words.extend_from_slice(&shown(old));
-    words.extend_from_slice(&shown(new));
-    words.extend_from_slice(&[0, 0]);
-    bytes(&words)
+    Builder::new(header.word).header(header).word32(action).item(old).item(new).word32(0).word32(0).aligned().done()
 }
 
 /// 引きずりの始まりの NMTREEVIEWA: 移る先の欄に引きずる項目、点に押した所。
 ///
 /// # 契約
-/// - 後: 26 語で、最後の 2 語が点 @test(tests::notifications_have_the_documented_size)
+/// - 後: 大きさは [`tree_notice`] と同じで、点は ptDrag @test(tests::notifications_have_the_documented_size)
 #[must_use]
 pub fn drag_notice(header: Header, item: Item, at: Point<i32>) -> Vec<u8> {
-    let mut words = vec![header.from, header.id, header.code, 0];
-    words.extend_from_slice(&shown(None));
-    words.extend_from_slice(&item.words());
-    words.extend_from_slice(&[at.x.cast_unsigned(), at.y.cast_unsigned()]);
-    bytes(&words)
+    Builder::new(header.word).header(header).word32(0).item(None).item(Some(item)).word32(at.x.cast_unsigned()).word32(at.y.cast_unsigned()).aligned().done()
 }
 
 /// NMTVDISPINFOA。
 ///
 /// # 契約
-/// - 後: ヘッダーと項目の 13 語 @test(tests::notifications_have_the_documented_size)
+/// - 後: ヘッダーと項目 @test(tests::notifications_have_the_documented_size)
 #[must_use]
 pub fn display_notice(header: Header, item: Item) -> Vec<u8> {
-    let mut words = vec![header.from, header.id, header.code];
-    words.extend_from_slice(&item.words());
-    bytes(&words)
+    Builder::new(header.word).header(header).item(Some(item)).done()
 }
 
 /// NMTVKEYDOWN (ヘッダーの後に wVKey と flags を詰めて置く)。
 ///
 /// # 契約
-/// - 後: 18 バイト @test(tests::notifications_have_the_documented_size)
+/// - 後: ヘッダーと 6 バイト @test(tests::notifications_have_the_documented_size)
 #[must_use]
 pub fn key_notice(header: Header, key: u16) -> Vec<u8> {
-    let mut bytes = bytes(&[header.from, header.id, header.code]);
+    let mut bytes = plain_notice(header);
     bytes.extend_from_slice(&key.to_le_bytes());
     bytes.extend_from_slice(&0_u32.to_le_bytes());
     bytes
@@ -145,10 +165,10 @@ pub fn key_notice(header: Header, key: u16) -> Vec<u8> {
 /// NMHDR だけの知らせ (NM_SETFOCUS など)。
 ///
 /// # 契約
-/// - 後: 3 語 @test(tests::notifications_have_the_documented_size)
+/// - 後: NMHDR (32 ビットは 12 バイト、x64 は 24 バイト) @test(tests::notifications_have_the_documented_size)
 #[must_use]
 pub fn plain_notice(header: Header) -> Vec<u8> {
-    bytes(&[header.from, header.id, header.code])
+    Builder::new(header.word).header(header).done()
 }
 
 /// NM_CUSTOMDRAW の描き始めの段階。
@@ -169,11 +189,13 @@ pub struct Prepaint {
 /// クライアントの幅を置く。
 ///
 /// # 契約
-/// - 後: 15 語 @test(tests::notifications_have_the_documented_size)
+/// - 後: 32 ビットは 60 バイト、x64 は 96 バイト @test(tests::notifications_have_the_documented_size)
 #[must_use]
 pub fn custom_draw(header: Header, prepaint: Prepaint) -> Vec<u8> {
     let (width, height) = (prepaint.width.cast_unsigned(), prepaint.height.cast_unsigned());
-    bytes(&[header.from, header.id, header.code, CDDS_PREPAINT, prepaint.dc, 0, 0, width, height, header.from, 0, 0, 0, 0, width])
+    let head = Builder::new(header.word).header(header).word32(CDDS_PREPAINT).pointer(u64::from(prepaint.dc));
+    let rect = head.word32(0).word32(0).word32(width).word32(height);
+    rect.pointer(u64::from(header.from)).word32(0).pointer(0).word32(0).word32(0).word32(width).aligned().done()
 }
 
 /// 項目の番号をハンドルの語にする (無い項目は 0)。
