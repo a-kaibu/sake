@@ -27,20 +27,26 @@ static void number(const char *name, DWORD value) {
     put_hex(value);
 }
 
+#define SENTINEL ((HANDLE)0x5a5a5a5au)
+/* 0: NULL を書いた、1: 取っ手を書いた、2: 何も書いていない。 */
+static DWORD handle_kind(HANDLE key) {
+    return key == SENTINEL ? 2 : key != 0;
+}
+
 static HANDLE create(const char *label, HANDLE under, const char *name, DWORD reserved, DWORD options, ATTRIBUTES *security) {
-    HANDLE key = 0;
+    HANDLE key = SENTINEL;
     DWORD disposition = 0xeeeeeeeeu, flags = 0xeeeeeeeeu;
     LONG result = RegCreateKeyExA(under, name, reserved, 0, options, KEY_ALL, security, &key, &disposition);
     put(label);
     number("answer", (DWORD)result);
     number("disposition", disposition);
-    number("handle", key != 0);
-    if (key != 0) {
+    number("handle", handle_kind(key));
+    if (handle_kind(key) == 1) {
         GetHandleInformation(key, &flags);
     }
     number("flags", flags);
     put("\r\n");
-    return key;
+    return handle_kind(key) == 1 ? key : 0;
 }
 
 static void open(const char *label, const char *name, DWORD options) {
@@ -73,11 +79,11 @@ void entry(void) {
     RegCloseKey(create("volatile.plain-deep", root, "volatile\\a\\b", 0, 0, 0));
     RegCloseKey(create("volatile.volatile-child", volatile_key, "child", 0, 1, 0));
     RegCloseKey(create("volatile.existing-child", volatile_key, "child", 0, 0, 0));
-    other = 0;
+    other = SENTINEL;
     result = RegCreateKeyA(volatile_key, "old", &other);
     put("volatile.create-old");
     number("answer", (DWORD)result);
-    number("handle", other != 0);
+    number("handle", handle_kind(other));
     put("\r\n");
 
     kept = create("kept", root, "kept", 0, 0, 0);
