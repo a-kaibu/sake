@@ -4,7 +4,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Device, Kind, Shown, Stat};
 use sake_guestmem::region::Region;
-use sake_linux_core::maps::Tracked;
+use sake_process::space::page_up;
 
 use crate::calls::Service;
 use crate::calls::files::failure;
@@ -12,7 +12,7 @@ use crate::disk::Port;
 use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::{Direction, Failure, FileMap, MACHINE_MEMORY, PROT_WRITE, Source};
+use crate::mman::{Direction, Failure, FileMap, MACHINE_MEMORY, PROT_WRITE, SharedFile, Source};
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 記述子 `descriptor` を対応づけるときの、指すもの。
@@ -60,27 +60,32 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let mapped = self.disk.files.keep_mapped_open(fd).map_err(failure)?;
         let part = self.part(&request)?;
-        self.memory.map_file(request, mapped.map(|file| Source { file, shown: None }), &part)
+        self.memory.map_file(request, mapped.map(|file| Source { file }), &part)
     }
 
-    /// 普通のファイルの `MAP_SHARED` のうち、書けない権限のもの。後のファイルの変更は [`ProcessMemory::refresh`] が映す。
+    /// 普通のファイルの `MAP_SHARED`。内容は映すプロセスの全てで一つで、書いた所はファイルへ戻る ([`crate::pagecache`])。
     ///
     /// # 契約
-    /// - 拒む: 書ける権限を書けないファイルに求めるか、読めるように開いていなければ EACCES。書ける権限と、引いた名前の
-    ///   無いものは扱わない使い方。他は [`ProcessMemory::map_file`] と同じ
+    /// - 拒む: 書ける権限を書けないファイルに求めるか、読めるように開いていなければ EACCES。引いた名前の無いものは扱わない
+    ///   使い方。他は [`ProcessMemory::map_view`] と同じ
     /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
-    pub(in crate::calls) fn map_shown(&mut self, request: FileMap) -> Result<u64, Failure> {
-        let fd = request.descriptor.cast_signed();
+    pub(in crate::calls) fn map_shared(&mut self, request: FileMap) -> Result<u64, Failure> {
+        let FileMap { len, bits, descriptor, offset, .. } = request;
+        let fd = descriptor.cast_signed();
         let access = self.disk.files.opened(fd).map_err(failure)?.access;
-        if !access.writes() && request.bits & PROT_WRITE != 0 || !access.reads() {
+        if !access.writes() && bits & PROT_WRITE != 0 || !access.reads() {
             return Err(Errno::Access.into());
         }
-        let Some(file) = self.disk.files.keep_mapped_open(fd).map_err(failure)?.filter(|_| request.bits & PROT_WRITE == 0) else {
-            return Err(Failure::Unsupported(Case::FileMapping));
-        };
-        let shown = Some(Tracked { version: self.disk.files.mapped_version(file).map_err(failure)?, writable: access.writes() });
-        let part = self.part(&request)?;
-        self.memory.map_file(request, Some(Source { file, shown }), &part)
+        let mapped = self.disk.files.keep_mapped_open(fd).map_err(failure)?;
+        let (Some(mapped), Some(file)) = (mapped, self.disk.files.file(fd).map_err(failure)?) else { return Err(Failure::Unsupported(Case::FileMapping)) };
+        // (機械のメモリより多くは置けない)
+        if len > MACHINE_MEMORY {
+            return Err(Errno::NoMemory.into());
+        }
+        let part = offset..offset.saturating_add(page_up(len));
+        let (object, length) = self.pages.open(&mut self.disk.files, &mut self.memory.space, (file, part))?;
+        self.disk.files.notice(fd).map_err(failure)?;
+        self.memory.map_view(request, Some(mapped), SharedFile { object, length, writable: access.writes() })
     }
 
     /// `request` の指す位置からのファイルの内容 (長さまで)。

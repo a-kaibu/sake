@@ -13,7 +13,9 @@ use super::GUARD_GAP;
 use super::limited::{EVERYWHERE, held};
 
 /// スタックの伸び。
-pub(super) struct Growing {
+pub(super) struct Growing<'a> {
+    /// ファイルを映す所の様子。
+    pub(super) views: &'a mut super::Views,
     /// 伸びられる最も低い番地。
     pub(super) raised: u64,
     /// スタックの大きさの上限。
@@ -24,7 +26,7 @@ pub(super) struct Growing {
     pub(super) allowance: Allowance,
 }
 
-impl Growth for Growing {
+impl Growth for Growing<'_> {
     /// スタック `area` を、すぐ下の空きの `to` まで伸ばす。伸ばせたかを返す。
     ///
     /// # 契約
@@ -42,8 +44,8 @@ impl Growth for Growing {
         true
     }
 
-    /// 内容を置く所は無い。
-    fn fill<R: Region>(&mut self, _: &mut Space<R>, _: Area, _: u64, _: Access) -> Result<bool, Abort> {
-        Ok(false)
+    /// 内容を置くのは、ファイルを映す所だけ。
+    fn fill<R: Region>(&mut self, space: &mut Space<R>, area: Area, page: u64, access: Access) -> Result<bool, Abort> {
+        self.views.fill(space, area, page, access)
     }
 }

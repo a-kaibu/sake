@@ -93,7 +93,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             let kind = Kind::Object(self.layout.number());
             self.layout.areas.insert(Area { start, end: middle, prot, kind, locked: false });
             if let Some(file) = file {
-                self.layout.backings.set(&(start..middle), Backing { file, offset: segment.offset, shown: None });
+                self.layout.backings.set(&(start..middle), Backing { file, offset: segment.offset });
             }
         }
         if middle < end {

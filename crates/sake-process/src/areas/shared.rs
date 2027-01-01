@@ -14,6 +14,19 @@ pub enum SharedObject {
     Segment(Attachment),
     /// 利用者とカーネルが分け合う輪の対応づけ。
     Queue(Queued),
+    /// ファイルの内容の対応づけ。
+    File(View),
+}
+
+/// ファイルの内容を一度対応づけたもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct View {
+    /// ファイルの内容を持つものの番号。
+    pub object: u32,
+    /// ファイルの先頭に当たる番地 (番地の空間で一周する)。
+    pub base: u64,
+    /// 書けるように開いた記述子で対応づけた。
+    pub writable: bool,
 }
 
 /// 輪の一つの部分を対応づけたもの。

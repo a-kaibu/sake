@@ -33,7 +33,8 @@ mod map;
 mod listed;
 mod request;
 mod place;
-mod refresh;
+mod views;
+pub(crate) use views::{Shared as SharedFile, Views, Written, Opened};
 mod growing;
 mod lock;
 use self::growing::Growing;
@@ -126,6 +127,8 @@ pub struct Layout {
     memory_limit: MemoryLimit,
     /// 固定してよい量。スタックと同じく、順番の来たプロセスの値を入れる。
     allowance: Allowance,
+    /// ファイルを映す所の様子。
+    views: Views,
     /// 引数と環境の文字列を置いた所。
     strings: Strings,
     /// 実行ファイルの命令とデータの所と、最初のスタックポインタ。
@@ -212,6 +215,7 @@ impl Layout {
             stack_limit,
             memory_limit: MemoryLimit::default(),
             allowance: Allowance { limit: 0, privileged: false },
+            views: Views::default(),
             strings: Strings::default(),
             code: Span::default(),
             data: Span::default(),

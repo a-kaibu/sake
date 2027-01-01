@@ -152,7 +152,7 @@ impl Layout {
     pub(crate) fn mapped_queues(&self) -> impl Iterator<Item = u64> + '_ {
         self.areas.as_slice().iter().filter_map(|area| match area.kind {
             Kind::Shared(SharedObject::Queue(mapped)) => Some(mapped.number),
-            Kind::Shared(SharedObject::Anonymous { .. } | SharedObject::Segment(_)) | Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Absent(_) | Kind::Shown(_) => None,
+            Kind::Shared(SharedObject::Anonymous { .. } | SharedObject::Segment(_) | SharedObject::File(_)) | Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Absent(_) | Kind::Shown(_) => None,
         })
     }
 
