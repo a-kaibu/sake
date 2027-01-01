@@ -1,5 +1,6 @@
 //! 移す・写す処理の性質。Windows との照合は guest/movecopy.c・guest/movecopyw.c の縦断試験。
 
+use crate::relocating::Move;
 use proptest::prelude::*;
 use sake_host::{FileIdentity, FoldedPath, HostPath, Relocation, StorageError};
 use sake_winapi::encoding::Encoding;
@@ -48,7 +49,7 @@ impl Relocating for World {
 
     fn moved_mapping(&mut self, _: &FoldedPath, _: &FoldedPath) {}
 
-    fn told_move(&mut self, _: (&FoldedPath, &FoldedPath), _: Kind, _: bool, _: bool) -> Result<(), Halt> {
+    fn told_move(&mut self, _: (&FoldedPath, &FoldedPath), _: Kind, _: Move) -> Result<(), Halt> {
         Ok(())
     }
 

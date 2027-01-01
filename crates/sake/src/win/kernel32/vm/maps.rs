@@ -1,5 +1,7 @@
 //! 仮想メモリとヒープの処理に渡す、一つのプロセスの kome とメモリの口。
 
+use sake_kernel32_core::memory::space::Gap;
+use core::ops::Range;
 use kome::{BackingId, BackingOffset, GuestRange, MapSource, PageSize, ProcessId, ProcessPhase, Prot, Resource};
 use sake_kernel32_core::memory::counters::{Shrink, Usage};
 use sake_kernel32_core::memory::regions::Region;
@@ -46,7 +48,7 @@ impl<'a, 'e> Maps<'a, 'e> {
 sake_winapi::forward_memory!(Maps<'_, '_>, env);
 
 impl Mapper for Maps<'_, '_> {
-    fn find_free(&mut self, len: u32, align: u32, within: Region) -> Result<Option<u32>, Halt> {
+    fn find_free(&mut self, Gap { len, align, within }: Gap) -> Result<Option<u32>, Halt> {
         let align = PageSize::new(u64::from(align)).ok_or(Halt::Broken(Broken::State("確保の境")))?;
         self.env.kernel.find_free(self.process, u64::from(len), align, range_of(within)?)?.map(narrow).transpose()
     }
@@ -103,7 +105,7 @@ impl Mapper for Maps<'_, '_> {
         })
     }
 
-    fn unwritten(&mut self, at: u32, end: u32) -> (bool, u32) {
-        self.env.copies().unwritten_run(self.process, &(at..end))
+    fn unwritten(&mut self, pages: Range<u32>) -> (bool, u32) {
+        self.env.copies().unwritten_run(self.process, &pages)
     }
 }

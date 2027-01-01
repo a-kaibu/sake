@@ -1,9 +1,10 @@
 //! 世界の中のファイルの置き場所: 台本の回の書き換えが、空きの不足か失敗になる。
 
+use std::ops::Range;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use sake_files::store::{Side, Space, Store, StoreError};
+use sake_files::store::{ContentId, Side, Space, Store, StoreError};
 
 /// 何回目の書き換え (作る、読む、書く、長さを変える、取っておく、穴を開ける、捨てる) を失敗させるか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,45 +67,45 @@ impl<S> Faulty<S> {
 }
 
 impl<S: Store> Store for Faulty<S> {
-    fn create(&mut self, file: u64) -> Result<(), StoreError> {
+    fn create(&mut self, file: ContentId) -> Result<(), StoreError> {
         self.change()?;
         self.inner.create(file)
     }
 
-    fn size(&self, file: u64) -> Result<u64, StoreError> {
+    fn size(&self, file: ContentId) -> Result<u64, StoreError> {
         self.inner.size(file)
     }
 
-    fn read(&mut self, file: u64, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
+    fn read(&mut self, file: ContentId, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
         self.change()?;
         self.inner.read(file, at, out)
     }
 
-    fn write(&mut self, file: u64, at: u64, data: &[u8]) -> Result<(), StoreError> {
+    fn write(&mut self, file: ContentId, at: u64, data: &[u8]) -> Result<(), StoreError> {
         self.change()?;
         self.inner.write(file, at, data)
     }
 
-    fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
+    fn resize(&mut self, file: ContentId, size: u64) -> Result<(), StoreError> {
         self.change()?;
         self.inner.resize(file, size)
     }
 
-    fn reserve(&mut self, file: u64, at: u64, end: u64, grow: bool) -> Result<(), StoreError> {
+    fn reserve(&mut self, file: ContentId, span: Range<u64>, grow: bool) -> Result<(), StoreError> {
         self.change()?;
-        self.inner.reserve(file, at, end, grow)
+        self.inner.reserve(file, span, grow)
     }
 
-    fn punch(&mut self, file: u64, at: u64, end: u64) -> Result<(), StoreError> {
+    fn punch(&mut self, file: ContentId, span: Range<u64>) -> Result<(), StoreError> {
         self.change()?;
-        self.inner.punch(file, at, end)
+        self.inner.punch(file, span)
     }
 
-    fn held(&self, file: u64) -> Result<u64, StoreError> {
+    fn held(&self, file: ContentId) -> Result<u64, StoreError> {
         self.inner.held(file)
     }
 
-    fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
+    fn next(&self, file: ContentId, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
         self.inner.next(file, at, side)
     }
 
@@ -112,7 +113,7 @@ impl<S: Store> Store for Faulty<S> {
         self.inner.space()
     }
 
-    fn remove(&mut self, file: u64) -> Result<(), StoreError> {
+    fn remove(&mut self, file: ContentId) -> Result<(), StoreError> {
         self.change()?;
         self.inner.remove(file)
     }
@@ -126,11 +127,11 @@ mod tests {
     #[test]
     fn only_the_named_change_after_arming_fails() {
         let (mut store, arm) = Faulty::new(InMemory::new(1 << 16), vec![StoreFault { nth: 1, error: StoreError::Full }]);
-        assert_eq!(store.create(1), Ok(()));
+        assert_eq!(store.create(ContentId::new(1)), Ok(()));
         arm.arm();
-        assert_eq!(store.write(1, 0, b"a"), Ok(()));
-        assert_eq!(store.write(1, 1, b"b"), Err(StoreError::Full));
-        assert_eq!(store.write(1, 1, b"b"), Ok(()));
-        assert_eq!(store.size(1), Ok(2));
+        assert_eq!(store.write(ContentId::new(1), 0, b"a"), Ok(()));
+        assert_eq!(store.write(ContentId::new(1), 1, b"b"), Err(StoreError::Full));
+        assert_eq!(store.write(ContentId::new(1), 1, b"b"), Ok(()));
+        assert_eq!(store.size(ContentId::new(1)), Ok(2));
     }
 }

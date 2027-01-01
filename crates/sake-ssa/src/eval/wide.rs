@@ -136,7 +136,7 @@ pub fn eval_watched<M: Guest, B: Bus<Addr64>>(block: &Block<M>, cpu: &M::Cpu, bu
         // 遅延したフラグがある statepoint のフラグは、その形が作る値である (statepoint の値は使わない)。
         if let Some(lazy) = step.lazy() {
             let prior = u32::try_from(machine.value(lazy.prior)?).map_err(|_| BROKEN)?;
-            let flags = lazy.op.flags(machine.value(lazy.a)?, machine.value(lazy.b)?, prior);
+            let flags = lazy.op.flags(sake_isa::Operands { a: machine.value(lazy.a)?, b: machine.value(lazy.b)? }, prior);
             now = M::with_flags(now, flags);
         }
         if changed {

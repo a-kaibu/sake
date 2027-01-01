@@ -1,3 +1,4 @@
+use sake_geom::Size;
 use proptest::prelude::*;
 use sake_winapi::args::Flags;
 use sake_winapi::guest::Va;
@@ -9,7 +10,7 @@ use crate::testing::{guest_of, memory_at};
 const AT: u32 = 0x100;
 
 fn view(memory: &mut sake_ordered::BTreeMap<u32, u8>) -> View<'_> {
-    View { now: (800, 600), home: (1024, 768), guest: guest_of(memory) }
+    View { now: Size { width: 800, height: 600 }, home: Size { width: 1024, height: 768 }, guest: guest_of(memory) }
 }
 
 proptest! {

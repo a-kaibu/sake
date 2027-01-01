@@ -1,5 +1,8 @@
 //! 仮想メモリの関数の入口の性質。
 
+use sake_winapi::args::Protection;
+use sake_winapi::portable::ByteSize;
+use sake_winapi::args::Number;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{DataLength, Handle};
@@ -30,7 +33,7 @@ impl VirtualMemory for One {
         Ok(Ok(asked.addr))
     }
 
-    fn free(&mut self, _: Va, _: u32, _: u32) -> Result<Result<(), WinError>, Halt> {
+    fn free(&mut self, _: Va, _: ByteSize, _: Number) -> Result<Result<(), WinError>, Halt> {
         Ok(Ok(()))
     }
 
@@ -38,8 +41,8 @@ impl VirtualMemory for One {
         Ok(Ok(BasicInfo { base: addr, allocation: 0, allocation_protect: 0, size: 0, state: 0, protect: 0, kind: 0 }))
     }
 
-    fn protect(&mut self, _: Va, _: u32, protect: u32) -> Result<Result<u32, Unprotected>, Halt> {
-        self.protected.push(protect);
+    fn protect(&mut self, _: Va, _: ByteSize, protect: Protection) -> Result<Result<u32, Unprotected>, Halt> {
+        self.protected.push(protect.0);
         Ok(Ok(self.old))
     }
 

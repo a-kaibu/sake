@@ -28,6 +28,15 @@ use crate::volume::Kind;
 const TRUE: u32 = 1;
 const FALSE: u32 = 0;
 
+/// 名前を移したときに、先で起きたこと。
+#[derive(Clone, Copy, Debug)]
+pub struct Move {
+    /// 置き換えたファイルがあったか。
+    pub replaced: bool,
+    /// ARCHIVE が新しく付いたか。
+    pub archived: bool,
+}
+
 /// 移す・写す関数の触る所。
 pub trait Relocating: Changing {
     /// 記憶域で移すか写す。写したファイルの長さを返す。
@@ -67,7 +76,7 @@ pub trait Relocating: Changing {
     ///
     /// # Errors
     /// 合図を送れない。
-    fn told_move(&mut self, names: (&FoldedPath, &FoldedPath), kind: Kind, replaced: bool, archived: bool) -> Result<(), Halt>;
+    fn told_move(&mut self, names: (&FoldedPath, &FoldedPath), kind: Kind, seen: Move) -> Result<(), Halt>;
 
     /// ファイルへ `len` バイトを写した変化を知らせる。`before` は在った先の長さ。
     ///

@@ -23,7 +23,7 @@ use sake_x64::inst::Trap;
 use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{End, Signal, Unsupported, state};
-use crate::machine::{page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
+use crate::machine::{Beginning, page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
 use crate::machine::watching;
@@ -116,7 +116,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
     }
 
     #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
-    fn start(entry: u64, pointer: u64) -> Result<State, End> {
+    fn start(Beginning { entry, pointer }: Beginning) -> Result<State, End> {
         let mut cpu = Cpu::new(entry);
         cpu.selectors = Selectors::LONG_LINUX;
         cpu.set_reg(Reg::Rsp, pointer);

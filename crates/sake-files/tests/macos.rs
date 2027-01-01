@@ -16,7 +16,7 @@ mod macos {
     use std::fmt::Write as _;
 
     use proptest::prelude::*;
-    use sake_files::store::{InMemory, Side, Space, Store, StoreError};
+    use sake_files::store::{ContentId, InMemory, Side, Space, Store, StoreError};
     use sake_files::{Access, Case, Answer, Create, Failure, Files, From, Identity, Kind, LastLink, Open, Path, Process, Refusal, Replace, Rules, Shown, Start, Stamp, Stat, Status, Time, Times, Touch, Watched, Whence};
 
     const SUITES: [&str; 5] = [

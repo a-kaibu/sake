@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod vmfail {
     use std::cell::Cell;
+    use std::ops::Range;
     use std::rc::Rc;
 
     use sake::end::End;
@@ -45,8 +46,8 @@ mod vmfail {
         fn write(&mut self, at: u64, data: &[u8]) -> bool {
             self.inner.write(at, data)
         }
-        fn zero(&mut self, at: u64, len: u64) -> bool {
-            self.inner.zero(at, len)
+        fn zero(&mut self, span: Range<u64>) -> bool {
+            self.inner.zero(span)
         }
     }
 

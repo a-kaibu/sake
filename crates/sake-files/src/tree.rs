@@ -6,6 +6,7 @@ mod report;
 
 mod node;
 
+use crate::store::ContentId;
 pub(crate) use self::notices::Reached;
 pub(crate) use self::node::{Body, End, Found, Held, Last, Magic, Node, Origin};
 use sake_num::len64;
@@ -69,6 +70,11 @@ const THREAD_LINKS: u64 = 7;
 
 impl NodeId {
     /// 内容の置き場所での番号。
+    pub(crate) const fn content(self) -> ContentId {
+        ContentId::new(self.0)
+    }
+
+    /// inode の番号。
     pub(crate) const fn get(self) -> u64 {
         self.0
     }

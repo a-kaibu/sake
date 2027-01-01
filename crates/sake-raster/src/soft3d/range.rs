@@ -8,6 +8,15 @@ use sake_num::{Absent, OrAbsent as _};
 use super::vertex::Vertex;
 use super::clip::Screen;
 
+/// 頂点の色。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Colors {
+    /// 色。
+    pub color: u32,
+    /// 鏡面の色 (アルファは霧の係数)。
+    pub specular: u32,
+}
+
 /// 図形の頂点。画面の座標のものと、投影する前のもの。
 pub trait Corner: Copy {
     /// 切り口が描画先の左右の外にあると、描画先の外へも書くか。
@@ -35,11 +44,11 @@ pub trait Corner: Copy {
     fn shown(&self) -> bool;
 
     /// 色と鏡面の色 (アルファは霧の係数)。
-    fn colors(&self) -> (u32, u32);
+    fn colors(&self) -> Colors;
 
     /// 色と鏡面の色を替えた頂点。
     #[must_use]
-    fn colored(self, color: u32, specular: u32) -> Self;
+    fn colored(self, colors: Colors) -> Self;
 
     /// 画面の座標にした頂点。
     ///
@@ -144,11 +153,11 @@ impl Corner for Vertex {
         !Self::unseen(&[*self]) && x >= 0.0 && y >= 0.0
     }
 
-    fn colors(&self) -> (u32, u32) {
-        (self.color, self.specular)
+    fn colors(&self) -> Colors {
+        Colors { color: self.color, specular: self.specular }
     }
 
-    fn colored(self, color: u32, specular: u32) -> Self {
+    fn colored(self, Colors { color, specular }: Colors) -> Self {
         Self { color, specular, ..self }
     }
 
@@ -159,10 +168,10 @@ impl Corner for Vertex {
 
 /// 平たんな陰影の図形の頂点。色と鏡面の色を第一の頂点のものにし、霧の係数 (鏡面の色のアルファ) は頂点ごとに残す。
 pub fn shaded<T: Corner, const N: usize>(corners: [T; N], smooth: bool) -> [T; N] {
-    let Some((color, first)) = corners.first().map(Corner::colors).filter(|_| !smooth) else { return corners };
+    let Some(Colors { color, specular: first }) = corners.first().map(Corner::colors).filter(|_| !smooth) else { return corners };
     corners.map(|vertex| {
-        let (_, own) = vertex.colors();
-        vertex.colored(color, (first & 0x00ff_ffff) | (own & 0xff00_0000))
+        let own = vertex.colors().specular;
+        vertex.colored(Colors { color, specular: (first & 0x00ff_ffff) | (own & 0xff00_0000) })
     })
 }
 

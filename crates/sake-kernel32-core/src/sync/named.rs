@@ -4,6 +4,7 @@
 //! ERROR_INVALID_HANDLE になり、別の種類の名前を開くのも同じ (guest/namedmutex.golden の `kind.*`)。名前は大文字と小文字を
 //! 区別する。ハンドルは合図を一つずつ保持し、最後のハンドルが閉じると名前が消える。
 
+use kome::SignalSpec;
 use kome::{ObjectId, Resource, SignalMode};
 use sake_core::end::Broken;
 use sake_winapi::args::{AccessMask, Handle};
@@ -44,7 +45,7 @@ pub trait Namespace {
     ///
     /// # Errors
     /// kome の失敗。
-    fn create_signal(&mut self, mode: SignalMode, most: u64, start: u64) -> Result<Option<ObjectId>, Halt>;
+    fn create_signal(&mut self, spec: SignalSpec) -> Result<Option<ObjectId>, Halt>;
 
     /// mutex を作る。`held` なら呼んだスレッドが持つ。取れなければ `None`。
     ///
@@ -151,8 +152,8 @@ pub fn another(space: &mut dyn Namespace, shared: Shared, rights: Rights) -> Res
 
 fn made(space: &mut dyn Namespace, recipe: Recipe) -> Result<Option<Shared>, Halt> {
     Ok(match recipe {
-        Recipe::Event { mode, set } => space.create_signal(mode, 1, u64::from(set))?.map(Shared::Event),
-        Recipe::Semaphore { first, most } => space.create_signal(SignalMode::Consume, u64::from(most), u64::from(first))?.map(Shared::Semaphore),
+        Recipe::Event { mode, set } => space.create_signal(SignalSpec::new(mode, 1).starting_at(u64::from(set)))?.map(Shared::Event),
+        Recipe::Semaphore { first, most } => space.create_signal(SignalSpec::new(SignalMode::Consume, u64::from(most)).starting_at(u64::from(first)))?.map(Shared::Semaphore),
         Recipe::Mutex { held } => space.make_mutex(held)?.map(Shared::Mutex),
         Recipe::Timer { mode, fine } => space.make_timer(mode, fine)?.map(Shared::Timer),
     })

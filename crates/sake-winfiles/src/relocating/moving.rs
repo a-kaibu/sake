@@ -1,5 +1,6 @@
 //! 移す関数 (`MoveFileA`・`MoveFileExA`・`MoveFileWithProgressA` と W 版)。
 
+use crate::relocating::Move;
 use sake_advapi32_core::inherit::Node;
 use sake_host::{Relocate, Relocation, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
@@ -113,7 +114,7 @@ pub fn move_pair(state: &mut dyn Relocating, pair: &Pair, replace: bool) -> Resu
         archived = marks != marks.archived();
         state.keep(to.clone(), Marks::File(marks.archived()));
     }
-    state.told_move((&from, &to), kind, over, archived)?;
+    state.told_move((&from, &to), kind, Move { replaced: over, archived })?;
     Ok(Answer::new(TRUE))
 }
 

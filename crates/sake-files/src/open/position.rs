@@ -14,7 +14,7 @@ impl<S: Store> Files<S> {
     /// 木の中のものの `stat`。
     pub(crate) fn show(&self, id: NodeId) -> Answer<Stat> {
         let (size, held) = match self.tree.node(id)?.body {
-            Body::File => (self.store.size(id.get()).map_err(stored)?, self.store.held(id.get()).map_err(stored)?),
+            Body::File => (self.store.size(id.content()).map_err(stored)?, self.store.held(id.content()).map_err(stored)?),
             Body::Directory(_) | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => (0, 0),
         };
         let mut stat = self.tree.stat(&self.rules, id, size, held)?;
@@ -82,7 +82,7 @@ impl<S: Store> Files<S> {
         if !(0..size).contains(&offset) {
             return Ok(None);
         }
-        let found = self.store.next(id.get(), place(offset)?, side).map_err(stored)?.and_then(|at| i64::try_from(at).ok());
+        let found = self.store.next(id.content(), place(offset)?, side).map_err(stored)?.and_then(|at| i64::try_from(at).ok());
         Ok(match side {
             Side::Data => found,
             Side::Gap => Some(found.absent(Absent::PastEnd, size)),
@@ -168,9 +168,9 @@ impl<S: Store> Files<S> {
                 if grow {
                     self.within_growth(id, end)?;
                 }
-                self.store.reserve(id.get(), at, end, grow)
+                self.store.reserve(id.content(), at..end, grow)
             }
-            Allocation::Punch => self.store.punch(id.get(), at, end),
+            Allocation::Punch => self.store.punch(id.content(), at..end),
         }
         .map_err(stored)?;
         self.disown(id)?;
@@ -180,7 +180,7 @@ impl<S: Store> Files<S> {
 
     /// ファイル `id` の長さを `size` にすることを、上限が許すか。縮めるのと同じ長さは、上限より上でも許す。
     pub(crate) fn within_growth(&self, id: NodeId, size: u64) -> Answer<()> {
-        if size > self.store.size(id.get()).map_err(stored)? { self.within_size_limit(size) } else { Ok(()) }
+        if size > self.store.size(id.content()).map_err(stored)? { self.within_size_limit(size) } else { Ok(()) }
     }
 
     /// 外の口への、ファイルにだけできる操作の断り方。

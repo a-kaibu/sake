@@ -15,7 +15,7 @@ mod region {
                 let mut all = vec![0xAA; usize::try_from(len).unwrap()];
                 region.reserve(len).unwrap();
                 assert!(region.read(0, &mut all) && all.iter().all(|byte| *byte == 0), "{len:#x}");
-                assert!(!region.read(len, &mut [0]) && !region.write(len, &[0]) && !region.zero(len, 1), "{len:#x} の外");
+                assert!(!region.read(len, &mut [0]) && !region.write(len, &[0]) && !region.zero(len..len.saturating_add(1)), "{len:#x} の外");
             }
             assert!(region.write(0, &vec![0xFF; usize::try_from(LONG).unwrap()]));
         }
