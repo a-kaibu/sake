@@ -18,6 +18,10 @@ typedef struct {
     DWORD count;
     /* この欄の呼び出しは失敗する。 */
     DWORD failing;
+    /* この欄の呼び出しは、別の答えで失敗する。 */
+    DWORD refusing;
+    /* この欄の呼び出しは S_FALSE を答える。 */
+    DWORD doubting;
 } Manager;
 
 static HRESULT called(Manager *self, DWORD slot, const char *name, DWORD a, DWORD b) {
@@ -30,7 +34,7 @@ static HRESULT called(Manager *self, DWORD slot, const char *name, DWORD a, DWOR
     put(" ");
     put_hex(b);
     put("\r\n");
-    return slot == self->failing ? (HRESULT)0x80004005u : 0;
+    return slot == self->failing ? (HRESULT)0x80004005u : slot == self->refusing ? (HRESULT)0x80070057u : slot == self->doubting ? 1 : 0;
 }
 
 static HRESULT WINAPI manager_query(Manager *self, const void *iid, void **out_object) {
@@ -136,8 +140,8 @@ static void *const MANAGER_TABLE[21] = {
     manager_vertex_f, manager_vertex_i, manager_vertex_b, manager_pixel, manager_pixel_f, manager_pixel_i, manager_pixel_b,
 };
 
-static Manager first = {MANAGER_TABLE, "first", 1, 0};
-static Manager second = {MANAGER_TABLE, "second", 1, 0};
+static Manager first = {MANAGER_TABLE, "first", 1, 0, 0, 0};
+static Manager second = {MANAGER_TABLE, "second", 1, 0, 0, 0};
 
 static void set_manager(const char *what, Manager *manager) {
     put(what);
@@ -227,6 +231,34 @@ static void failing(DWORD slot, const DWORD *data, DWORD bytes) {
     release();
 }
 
+/* どの失敗の答えが返るかと、CommitChanges と成功の答え。 */
+static void answered(DWORD failing_slot, DWORD refusing_slot, DWORD doubting_slot, int after) {
+    if (!created("answered", PASS_STATES, sizeof PASS_STATES)) {
+        return;
+    }
+    set_manager("answered", &first);
+    begin("Begin", 1);
+    if (!after) {
+        first.failing = failing_slot;
+        first.refusing = refusing_slot;
+        first.doubting = doubting_slot;
+    }
+    pass(0);
+    first.failing = failing_slot;
+    first.refusing = refusing_slot;
+    first.doubting = doubting_slot;
+    set_float("fog", 2.0f);
+    plain("CommitChanges", 65);
+    plain("CommitChanges again", 65);
+    said("BeginPass inside", METHOD(effect, 64, PASS)(effect, 1));
+    plain("EndPass", 66);
+    plain("End", 67);
+    first.failing = 0;
+    first.refusing = 0;
+    first.doubting = 0;
+    release();
+}
+
 void entry(void) {
     (void)plain_font;
     (void)parameter;
@@ -246,6 +278,12 @@ void entry(void) {
     failing(7, PASS_STATES, sizeof PASS_STATES);
     failing(14, PASS_SHADERS, sizeof PASS_SHADERS);
     failing(13, PASS_SHADERS, sizeof PASS_SHADERS);
+    /* 7 は描画の状態、8 はテクスチャ、9 は段の状態。 */
+    answered(7, 8, 0, 0);
+    answered(8, 7, 0, 0);
+    answered(9, 8, 0, 0);
+    answered(0, 0, 7, 0);
+    answered(7, 0, 0, 1);
     put("d3dxfxmanager: end\r\n");
     ExitProcess(42);
 }
