@@ -2,12 +2,13 @@
 
 use sake_winapi::args::{Hwnd, MessageNumber};
 use sake_winapi::portable::{MessageLparam, MessageWparam};
+use sake_winapi::guest::Va;
 use sake_winapi::step::Operation;
 
 use super::messages::{
-    ID_PSREBOOTSYSTEM, ID_PSRESTARTWINDOWS, IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_APPLY, PSM_CANCELTOCLOSE, PSM_CHANGED, PSM_GETTABCONTROL, PSM_QUERYSIBLINGS, PSM_REBOOTSYSTEM, PSM_RESTARTWINDOWS, PSM_SETCURSELID, PSM_SETFINISHTEXTA, PSM_SETFINISHTEXTW, PSM_SETTITLEA, PSM_SETTITLEW, PSM_UNCHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
+    ID_PSREBOOTSYSTEM, ID_PSRESTARTWINDOWS, IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_ADDPAGE, PSM_APPLY, PSM_INSERTPAGE, PSM_REMOVEPAGE, PSM_CANCELTOCLOSE, PSM_CHANGED, PSM_GETTABCONTROL, PSM_QUERYSIBLINGS, PSM_REBOOTSYSTEM, PSM_RESTARTWINDOWS, PSM_SETCURSELID, PSM_SETFINISHTEXTA, PSM_SETFINISHTEXTW, PSM_SETTITLEA, PSM_SETTITLEW, PSM_UNCHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
 };
-use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, placing, posted, premature, refused, stepping, switching, words};
+use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, pagelist, placing, posted, premature, refused, stepping, switching, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::wizard::{BACK_ID, FINISH_ID, NEXT_ID};
 
@@ -26,13 +27,13 @@ impl Operation for SheetProc {
         match number.0 {
             WM_INITDIALOG => {
                 let [instance, caption, callback, page, list, pages, wide, start, larger, apply, owned, templates, resources, parent, options, help] = words::<16>(&mut state.guest, pointer)?;
+                // 閉じた後にシートを引けるように、欄の始め (読み終えた hInstance) にウィンドウを置く。
+                state.guest.write(Va::new(pointer), &hwnd.to_le_bytes()).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
                 let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0, apply: apply != 0, owned, templates, resources: resources != 0, parent, options, help: help != 0 };
                 opening::title(&mut state, sheet, hwnd)
             }
-            WM_DESTROY => {
-                state.sheets.remove(&hwnd);
-                done(0)
-            }
+            // 開いているシートの覚えは、閉じた後にページを解き終えてから捨てる。
+            WM_DESTROY => done(0),
             // シートの非活性の知らせは今のページへ送り (活性の知らせは送らない)、続きは DefDlgProc に任せる (guest/sheetowned.golden の page1 0x00000006)。
             WM_ACTIVATE if value == 0 => match state.sheets.get(&hwnd).map(|open| open.page) {
                 Some(page) => call(Export::Send, vec![page, WM_ACTIVATE, value, pointer], activation::Stage::Forwarded),
@@ -62,6 +63,9 @@ impl Operation for SheetProc {
             PSM_QUERYSIBLINGS => posted::siblings(&state, hwnd, (value, pointer)),
             PSM_RESTARTWINDOWS => posted::restart(&mut state, hwnd, ID_PSRESTARTWINDOWS),
             PSM_REBOOTSYSTEM => posted::restart(&mut state, hwnd, ID_PSREBOOTSYSTEM),
+            PSM_ADDPAGE => pagelist::add(&mut state, hwnd, pointer),
+            PSM_INSERTPAGE => pagelist::insert(&mut state, hwnd, value, pointer),
+            PSM_REMOVEPAGE => pagelist::remove(&mut state, hwnd, value, pointer),
             PSM_SETCURSELID if value == 0 => posted::select_id(&mut state, hwnd, pointer),
             PSM_GETCURRENTPAGEHWND => apply::current(&state, hwnd),
             PSM_HWNDTOINDEX => apply::index_of(&state, hwnd, value),
@@ -112,5 +116,6 @@ pub(super) fn resumed(mut state: Sheets<'_>, next: Next, reply: Told) -> Procedu
         Next::Stepping(stage) => stepping::resumed(&mut state, stage, reply),
         Next::Premature(stage) => premature::resumed(&mut state, stage, reply),
         Next::Posted(stage) => posted::resumed(&state, stage, reply),
+        Next::Pages(stage) => pagelist::resumed(&mut state, stage, reply),
     }
 }

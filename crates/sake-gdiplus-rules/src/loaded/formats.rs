@@ -156,7 +156,7 @@ pub(super) fn density(container: Container, data: &[u8]) -> Result<Density, Refu
             _ => unstated,
         },
         Container::Jpeg => exif::density(data)?,
-        Container::Ico => return Err(Refusal::Unmeasured),
+        Container::Ico | Container::Tiff => return Err(Refusal::Unmeasured),
     })
 }
 

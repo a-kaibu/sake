@@ -11799,6 +11799,21 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dlgmade"
+about = "子にした活性のダイアログの後に次のダイアログを作る (`guest/dlgmade.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dlgmade"
+about = "guest/dlgmade.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlgafter"
 about = "子にした活性のダイアログの後のフォーカス移動 (`guest/dlgafter.c`、Notepad++)。"
 golden = true
@@ -14360,6 +14375,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wictiff"
+about = "TIFF のファイルのデコーダーの答えのゲスト (`guest/wictiff.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicico"
 about = "アイコンのファイル (ICO と CUR) のデコーダーの答えのゲスト (`guest/wicico.c`)。"
 golden = true
@@ -16514,6 +16535,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpagelist"
+about = "comctl32 の PropertySheetA の、開いた後のページの追加と削除を問うゲスト (`guest/sheetpagelist.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetone"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の OK で閉じる流れを問うゲスト (`guest/sheetone.c`)。"
 golden = true
@@ -18321,6 +18348,11 @@ golden = true
 [[guest]]
 name = "d3d11sm5"
 about = "シェーダー模型 5.0 のシェーダーでの Direct3D 11 の描画を調べるゲスト (`guest/d3d11sm5.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11offset"
+about = "ずれのある標本を調べるゲスト (`guest/d3d11offset.c`)。"
 golden = true
 
 [[guest]]

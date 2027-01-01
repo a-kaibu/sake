@@ -190,8 +190,8 @@ impl Draw {
         // `draw.wgsl` が書くのは、出力の 0 番の描く先の一つ。ほかの組み合わせは CPU で塗る。
         let Coloring { surface, pixels, merge, .. } = self.single()?;
         let kind = gpu_kind(*pixels)?;
-        // `draw.wgsl` は整数の番地でテクセルを読まない。
-        if self.loads() {
+        // `draw.wgsl` は書き直していない命令のある画素シェーダーを走らせない。
+        if !self.translatable() {
             return None;
         }
         // `draw.wgsl` はアルファから覆いを作らない。
