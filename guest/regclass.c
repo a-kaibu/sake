@@ -52,9 +52,9 @@ static void made(const char *label, HANDLE parent, LPCSTR name, LPCSTR class_nam
 }
 
 static void query(const char *label, HANDLE key, DWORD room, int buffered) {
-    char buffer[16];
+    static char buffer[320];
     DWORD length = room, subkeys = UNSET, longest = UNSET;
-    fill(buffer, 16);
+    fill(buffer, 320);
     LONG result = RegQueryInfoKeyA(key, buffered ? buffer : 0, &length, 0, &subkeys, 0, &longest, 0, 0, 0, 0, 0);
     put(label);
     number("answer", (DWORD)result);
@@ -66,9 +66,9 @@ static void query(const char *label, HANDLE key, DWORD room, int buffered) {
 }
 
 static void query_wide(const char *label, HANDLE key, DWORD room, int buffered) {
-    unsigned short buffer[16];
+    static unsigned short buffer[320];
     DWORD length = room, longest = UNSET;
-    fill((char *)buffer, 32);
+    fill((char *)buffer, 640);
     LONG result = RegQueryInfoKeyW(key, buffered ? buffer : 0, &length, 0, 0, 0, &longest, 0, 0, 0, 0, 0);
     put(label);
     number("answer", (DWORD)result);
@@ -79,10 +79,11 @@ static void query_wide(const char *label, HANDLE key, DWORD room, int buffered) 
 }
 
 static void list(const char *label, HANDLE key, DWORD index, DWORD room, int buffered) {
-    char name[16], buffer[16];
+    char name[16];
+    static char buffer[320];
     DWORD name_length = 16, length = room;
     fill(name, 16);
-    fill(buffer, 16);
+    fill(buffer, 320);
     LONG result = RegEnumKeyExA(key, index, name, &name_length, 0, buffered ? buffer : 0, &length, 0);
     put(label);
     number("answer", (DWORD)result);
@@ -94,10 +95,11 @@ static void list(const char *label, HANDLE key, DWORD index, DWORD room, int buf
 }
 
 static void list_wide(const char *label, HANDLE key, DWORD index, DWORD room, int buffered) {
-    unsigned short name[16], buffer[16];
+    unsigned short name[16];
+    static unsigned short buffer[320];
     DWORD name_length = 16, length = room;
     fill((char *)name, 32);
-    fill((char *)buffer, 32);
+    fill((char *)buffer, 640);
     LONG result = RegEnumKeyExW(key, index, name, &name_length, 0, buffered ? buffer : 0, &length, 0);
     put(label);
     number("answer", (DWORD)result);
