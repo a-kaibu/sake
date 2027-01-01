@@ -28,7 +28,6 @@ fn step(talk: &mut Talk<'_>, window: u32, request: Request) {
 
 /// 地の色のウィンドウに描いて読み戻す。子、背景の塗り直し、pixmap からの写し、はみ出る読み。
 fn shown(talk: &mut Talk<'_>) {
-    let root = talk.root;
     let [window, child, ink] = built(talk);
     let stock = talk.id(3);
     // 出ていないウィンドウは読めない。
@@ -119,16 +118,16 @@ fn copied(talk: &Talk<'_>, copy: Copy, (from, to): ((i16, i16), (i16, i16)), (wi
 /// ウィンドウから写す: 中の重なる写し (巻き上げ)、子に覆われた写し元、はみ出る写し元、pixmap への写し、`GraphicsExposure` を
 /// 求めない GC、背景の無いウィンドウ。
 fn scrolled(talk: &mut Talk<'_>) {
-    let root = talk.root;
     let [window, child, ink] = built(talk);
     let [stock, quiet] = [3, 5].map(|number| talk.id(number));
     mapped(talk, &[window, child]);
     // GXcopy の GC (知らせない)。
     let request = talk.request(55, 0).u32(quiet).u32(window).u32(0x1_0000).u32(0);
     talk.send(request);
+    // 写し元の pixmap を先に作って、ウィンドウに xor で重ねる長方形を描く。
+    stocked(talk, ink, (60, 40));
     let request = talk.request(70, 0).u32(window).u32(ink).i16(5).i16(5).u16(40).u16(30);
     step(talk, window, request);
-    stocked(talk, ink, (60, 40));
     // 上への巻き上げ、右下への写し、子の下から・ウィンドウの外からの写し。
     for (from, to, size) in [((0, 8), (0, 0), (60, 32)), ((2, 2), (9, 7), (30, 20)), ((25, 25), (2, 2), (30, 15)), ((-5, -5), (20, 20), (20, 20)), ((50, 30), (1, 1), (30, 30))] {
         let request = copied(talk, Copy { source: window, destination: window, context: ink }, (from, to), size);
