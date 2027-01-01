@@ -11,7 +11,7 @@ typedef void *(WINAPI *BLOB_DATA)(void *blob);
 typedef DWORD(WINAPI *BLOB_SIZE)(void *blob);
 
 static const char SOURCE[] =
-    "Texture2D t : register(t0); Texture2DArray a : register(t1); TextureCube c : register(t2);\n"
+    "Texture2D t : register(t0); Texture2DArray a : register(t1); TextureCube c : register(t2); Texture2D<float> d : register(t3);\n"
     "SamplerState s : register(s0); SamplerComparisonState k : register(s1);\n"
     "struct IN { float4 p : SV_Position; float4 a : TEXCOORD0; };\n"
     "float4 red_(IN i) : SV_Target { return t.Gather(s, i.a.xy); }\n"
@@ -23,9 +23,9 @@ static const char SOURCE[] =
     "float4 alpha_(IN i) : SV_Target { return t.GatherAlpha(s, i.a.xy); }\n"
     "float4 given_(IN i) : SV_Target { return t.Gather(s, i.a.xy, int2(i.p.xy) * 9 - 30); }\n"
     "float4 four_(IN i) : SV_Target { return t.GatherRed(s, i.a.xy, int2(0, 0), int2(2, 0), int2(0, 3), int2(-4, -5)); }\n"
-    "float4 less_(IN i) : SV_Target { return t.GatherCmp(k, i.a.xy, 0.5); }\n"
-    "float4 lessmoved_(IN i) : SV_Target { return t.GatherCmpRed(k, i.a.xy, i.a.y, int2(2, -1)); }\n"
-    "float4 lessgiven_(IN i) : SV_Target { return t.GatherCmp(k, i.a.xy, 0.4, int2(i.p.xy) - 4); }\n";
+    "float4 less_(IN i) : SV_Target { return d.GatherCmp(k, i.a.xy, 0.5); }\n"
+    "float4 lessmoved_(IN i) : SV_Target { return d.GatherCmpRed(k, i.a.xy, i.a.y, int2(2, -1)); }\n"
+    "float4 lessgiven_(IN i) : SV_Target { return d.GatherCmp(k, i.a.xy, 0.4, int2(i.p.xy) - 4); }\n";
 
 /* 名前と、それを作れる一番古い版。 */
 static const char *const PIXELS[] = {"red_", "moved_", "array_", "cube_", "green_", "blue_", "alpha_", "given_", "four_", "less_", "lessmoved_", "lessgiven_"};
@@ -45,6 +45,9 @@ void entry(void) {
     /* 折り返し・端・鏡・外の色。 */
     static const DWORD MODES[] = {1, 3, 2, 4};
     static DWORD texels[64 * 2], faces[64 * 6];
+    static float depths[64];
+    TEXTURE2 real = {8, 8, 1, 1, SMALL_REAL, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
+    INITIAL lone[1] = {{depths, 32, 0}};
     TEXTURE2 flat = {8, 8, 1, 1, BYTES, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
     TEXTURE2 many = {8, 8, 1, 2, BYTES, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
     TEXTURE2 cube = {8, 8, 1, 6, BYTES, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, MISC_CUBE};
@@ -52,7 +55,7 @@ void entry(void) {
     INITIAL two[2] = {{texels, 32, 0}, {texels + 64, 32, 0}};
     INITIAL six[6];
     TARGET into;
-    void *memory[3], *views[3], *pickers[2];
+    void *memory[4], *views[4], *pickers[2];
     DWORD at, mode, version, size;
     HANDLE library;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -65,6 +68,9 @@ void entry(void) {
     for (at = 0; at < MANY(faces); at++) {
         faces[at] = next() ^ (next() << 16);
     }
+    for (at = 0; at < MANY(depths); at++) {
+        depths[at] = (float)(next() & 0xFF) / 255.0f;
+    }
     for (at = 0; at < 6; at++) {
         six[at].memory = faces + 64 * at;
         six[at].pitch = 32;
@@ -73,11 +79,12 @@ void entry(void) {
     memory[0] = texture(&flat, one);
     memory[1] = texture(&many, two);
     memory[2] = texture(&cube, six);
-    for (at = 0; at < 3; at++) {
+    memory[3] = texture(&real, lone);
+    for (at = 0; at < 4; at++) {
         must("srv", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, memory[at], NULL, &views[at]));
     }
     into = target(8, 8, FLOATS);
-    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 3, views);
+    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 4, views);
     for (mode = 0; mode < MANY(MODES); mode++) {
         DWORD address = MODES[mode];
         /* 外の色は赤 0.25、緑 0.5、青 0.75、アルファ 1。比べ方は小さい (D3D11_COMPARISON_LESS)。 */
