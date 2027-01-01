@@ -1,11 +1,14 @@
 //! 16 ビットのプログラムのメタファイル: 大域の塊に書いた WMF を SetMetaFileBits でハンドルにし、PlayMetaFile で描く
 //! (Castle of the Winds の地図の絵の順)。
 
-use self::common::passes;
+use self::bitmap16::select_small_bitmap;
+use self::common::{kept, passes};
 use sake_testkit::ne::{Program, Word};
 
 #[path = "common/win16.rs"]
 mod common;
+#[path = "common/bitmap16.rs"]
+mod bitmap16;
 
 /// (0, 0) から (8, 8) の長方形を描くレコード一つの WMF。
 fn picture() -> Vec<u8> {
@@ -40,15 +43,7 @@ fn a_metafile_in_a_global_block_plays_onto_a_bitmap() {
     program.push(0);
     program.call("GDI", "CREATECOMPATIBLEDC");
     program.store(Word::Ax, dc);
-    for side in [16, 16, 1, 1] {
-        program.push(side);
-    }
-    program.push_long(0);
-    program.call("GDI", "CREATEBITMAP");
-    program.store(Word::Ax, bitmap);
-    program.push_at(dc);
-    program.push_at(bitmap);
-    program.call("GDI", "SELECTOBJECT");
+    select_small_bitmap(&mut program, dc, bitmap);
     // GlobalAlloc(GMEM_MOVEABLE, 長さ)
     program.push(2);
     program.push_long(u32::from(length));
@@ -65,8 +60,7 @@ fn a_metafile_in_a_global_block_plays_onto_a_bitmap() {
     program.push_at(block);
     program.call("KERNEL", "GLOBALUNLOCK");
     program.push_at(block);
-    program.call("GDI", "SETMETAFILEBITS");
-    program.store(Word::Ax, metafile);
+    kept(&mut program, "GDI", "SETMETAFILEBITS", metafile);
     program.push_at(dc);
     program.push_at(metafile);
     program.call("GDI", "PLAYMETAFILE");
