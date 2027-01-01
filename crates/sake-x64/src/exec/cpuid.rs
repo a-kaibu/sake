@@ -2,7 +2,7 @@
 //!
 //! 実機の CPU の型は真似ず、実装した命令だけを機能として名乗る決まった表を返す。製造者の名前だけは実在のもの ("GenuineIntel")
 //! を名乗る。64 ビットの glibc は Intel・AMD などの知っている製造者でなければ番号 1 の機能を読まず、x86-64 の基本の命令が
-//! 無いとみなして共有ライブラリを読み込まない。番号 0 は最大の番号 1 と製造者の名前、番号 1 は family 6 と CLFLUSH の行の大きさの他に、機能の FPU・TSC・CX8・CMOV・MMX・FXSR・SSE・SSE2 (EDX のビット 0・4・8・15・23 から 26) と
+//! 無いとみなして共有ライブラリを読み込まない。番号 0 は最大の番号 1 と製造者の名前、番号 1 は family 6 と CLFLUSH の行の大きさの他に、機能の FPU・TSC・CX8・CMOV・CLFSH・MMX・FXSR・SSE・SSE2 (EDX のビット 0・4・8・15・19・23 から 26) と
 //! CX16・POPCNT (ECX のビット 13・23)。拡張の番号 0x80000001 は LAHF (ECX のビット 0) と SYSCALL・64 ビット (EDX の
 //! ビット 11・29)、0x80000008 は番地の幅 (物理も線形も 48 ビット)。他の番号は Intel の CPU と同じく、基本の最大の番号
 //! (1) の表を返す。
@@ -17,8 +17,8 @@ const SIGNATURE: u32 = 0x0000_0600;
 const CLFLUSH_LINE: u32 = 8 << 8;
 /// 番号 1 の ECX: CX16・POPCNT。
 const FEATURES_C: u32 = 1 << 13 | 1 << 23;
-/// 番号 1 の EDX: FPU・TSC・CX8・CMOV・MMX・FXSR・SSE・SSE2。
-const FEATURES_D: u32 = 1 | 1 << 4 | 1 << 8 | 1 << 15 | 0xF << 23;
+/// 番号 1 の EDX: FPU・TSC・CX8・CMOV・CLFSH・MMX・FXSR・SSE・SSE2。
+const FEATURES_D: u32 = 1 | 1 << 4 | 1 << 8 | 1 << 15 | 1 << 19 | 0xF << 23;
 /// 番号 0x80000001 の ECX: 64 ビットモードの LAHF・SAHF。
 const EXTENDED_C: u32 = 1;
 /// 番号 0x80000001 の EDX: SYSCALL・64 ビット。
@@ -54,7 +54,7 @@ mod tests {
         // EBX・EDX・ECX の順に読むと製造者の名前になる。
         let word = |name: &[u8; 4]| u32::from_le_bytes(*name);
         assert_eq!(leaf(0), [1, word(b"Genu"), word(b"ntel"), word(b"ineI")]);
-        assert_eq!(leaf(1), [0x600, 0x800, 0x0080_2000, 0x0780_8111]);
+        assert_eq!(leaf(1), [0x600, 0x800, 0x0080_2000, 0x0788_8111]);
         assert_eq!(leaf(2), leaf(1));
         assert_eq!(leaf(0x7FFF_FFFF), leaf(1));
         assert_eq!(leaf(0x8000_0000), [0x8000_0008, 0, 0, 0]);

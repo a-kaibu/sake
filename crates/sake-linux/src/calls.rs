@@ -72,6 +72,7 @@ mod shared_memory;
 pub use shared_memory::SegmentCall;
 mod inotify;
 mod pidfd;
+mod processor;
 use self::pidfd::process_descriptor;
 pub use inotify::NotifyCall;
 pub(crate) use inotify::Notifiers;

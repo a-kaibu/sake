@@ -1,7 +1,7 @@
 // x86-64 のシグナルを関数で受ける場面を引数の名前で一つ動かし、番地に依らない事実を書く。
 #include "linux.h"
 
-enum { CALL_PIPE = 22, CALL_CLOSE = 3, CALL_PAUSE = 34, CALL_FORK = 57, CALL_WAIT4 = 61, CALL_SIGRETURN = 15 };
+enum { CALL_READ_MAPS = 0, CALL_PIPE = 22, CALL_CLOSE = 3, CALL_PAUSE = 34, CALL_FORK = 57, CALL_WAIT4 = 61, CALL_SIGRETURN = 15 };
 enum { SIGILL = 4, SIGTRAP = 5, SIGBUS = 7, SIGFPE = 8, SIGSEGV = 11, SIGPIPE = 13, CHLD = 17, SIG_USR = 10 };
 enum { SA_SIGINFO = 4, SA_RESTORER = 0x04000000, SA_ONSTACK = 0x08000000, SA_NODEFER = 0x40000000, SA_RESTART = 0x10000000 };
 #define SA_RESETHAND 0x80000000u
@@ -583,6 +583,55 @@ static void posix_timers(void) {
     line("bad clock", (word)call3(CALL_TIMER_CREATE, 99, 0, (word)&id));
 }
 
+// 決まった番地の呼び出し (vsyscall)。カーネルの番地の場面は、CR2 などの記録が前の例外のまま残るので、シグナルの番号と原因と番地と RAX を見る。
+#define VSYSCALL 0xffffffffff600000ul
+
+static void on_refused(int signal, struct info *info, struct user_context *user) {
+    line("refused", (word)signal);
+    line("code", (word)info->code);
+    line("address", info->first);
+    line("ip", user->machine.ip);
+    line("ax", user->machine.ax);
+    // 呼び出しは戻り先を積んだまま失敗するので、呼んだ所へ戻る。
+    user->machine.ip = *(word *)user->machine.sp;
+    user->machine.sp += 8;
+}
+
+static void refused_call(word entry, word first, word second) { ((long (*)(word, word))entry)(first, second); }
+
+// `/proc/self/maps` の最後の行 (決まった番地のページ) を書く。
+static void last_mapping(void) {
+    static char text[65536];
+    long fd = call3(2, (word) "/proc/self/maps", 0, 0), total = 0, got = 0;
+    while ((got = call3(CALL_READ_MAPS, (word)fd, (word)(text + total), sizeof(text) - total)) > 0) total += got;
+    long at = total - 1;
+    while (at > 0 && text[at - 1] != '\n') at--;
+    put(text + at, (word)(total - at));
+}
+
+static void vsyscall(void) {
+    act(SIGSEGV, (word)on_refused, SA_SIGINFO | SA_NODEFER, 0);
+    static long seconds, time[2];
+    static unsigned processor = 9, node = 9;
+    long (*now)(long *) = (long (*)(long *))(VSYSCALL + 0x400);
+    long (*day)(void *, void *) = (long (*)(void *, void *))VSYSCALL;
+    long (*where)(unsigned *, unsigned *, void *) = (long (*)(unsigned *, unsigned *, void *))(VSYSCALL + 0x800);
+    line("time", now(&seconds) == seconds && seconds > 1000000000);
+    line("time without room", now(0) >= seconds);
+    line("day", (word)day(time, 0));
+    line("day agrees", time[0] >= seconds && time[1] < 1000000);
+    line("processor", (word)where(&processor, &node, 0));
+    line("node", node);
+    line("numbered", processor < 4096);
+    refused_call(VSYSCALL + 0x400, 8, 0);
+    refused_call(VSYSCALL, 0, 8);
+    refused_call(VSYSCALL + 0x800, 8, 0);
+    refused_call(VSYSCALL + 0x400, 0xffff800000000000ul, 0);
+    refused_call(VSYSCALL + 4, 0, 0);
+    refused_call(VSYSCALL + 0xc00, 0, 0);
+    last_mapping();
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     word count = stack[0];
@@ -607,6 +656,7 @@ int start(word *stack) {
     else if (same(scene, "robust")) robust();
     else if (same(scene, "timers")) timers();
     else if (same(scene, "posix")) posix_timers();
+    else if (same(scene, "vsyscall")) vsyscall();
     else leave(2);
     return 0;
 }
