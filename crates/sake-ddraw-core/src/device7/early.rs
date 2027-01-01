@@ -12,7 +12,7 @@ use crate::codes::{DD_OK, E_INVALIDARG, E_NOTIMPL};
 use super::broken;
 use crate::devices::Edition;
 use crate::held::Early;
-use crate::legacy::{LATER, followed, has_light_state};
+use crate::legacy::{LATER, has_light_state, is_followed};
 use crate::objects::{Kind, Table};
 use crate::texels::Put;
 use crate::tracking::STATS_BYTES;
@@ -155,6 +155,10 @@ pub fn set_render_state_early(state: Surfaces<'_>, (this, index, value): (ComObj
     if index == 0 {
         return Ok(Answer::new(E_INVALIDARG));
     }
+    const TEXTUREMAPBLEND: usize = 21;
+    if index == TEXTUREMAPBLEND && !state.table.any_device7(core)?.rasterizer.draws_in_software() && !(1..=8).contains(&value.0) {
+        return Err(refused());
+    }
     if index == TEXTUREHANDLE && !bound {
         return Err(refused());
     }
@@ -166,7 +170,9 @@ pub fn set_render_state_early(state: Surfaces<'_>, (this, index, value): (ComObj
     if old != value.0 {
         let rasterizer = state.table.any_device7(core)?.rasterizer;
         let put = Put { index: u32::try_from(index).map_err(|_| refused())?, value: value.0 };
-        state.table.early_of_mut(core)?.texels.follow(index, followed(rasterizer, put));
+        if is_followed(rasterizer, put) {
+            state.table.early_of_mut(core)?.texels.follow(index, value.0);
+        }
     }
     Ok(Answer::new(DD_OK))
 }

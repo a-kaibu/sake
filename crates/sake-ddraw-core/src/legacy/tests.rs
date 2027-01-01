@@ -48,11 +48,11 @@ proptest! {
         prop_assert_eq!(stage_default_sixth(state), (state == 24).then_some(u32::MAX));
     }
 
-    /// 描くときの混ぜ方が変わるのは、HAL の装置の DECALMASK だけ。
+    /// 描き方を変えない書き込みは、HAL の装置の DECALMASK と MODULATEMASK だけ。
     #[test]
-    fn only_the_hardware_decal_mask_is_modulated(index in 0u32..256, value: u32, hardware: bool) {
+    fn only_the_hardware_masks_are_ignored(index in 0u32..256, value: u32, hardware: bool) {
         let rasterizer = if hardware { Rasterizer::Hal } else { Rasterizer::Rgb };
-        let changed = followed(rasterizer, crate::texels::Put { index, value });
-        prop_assert_eq!(changed, if hardware && index == 21 && value == 5 { 2 } else { value });
+        let followed = is_followed(rasterizer, crate::texels::Put { index, value });
+        prop_assert_eq!(followed, !(hardware && index == 21 && (value == 5 || value == 6)));
     }
 }

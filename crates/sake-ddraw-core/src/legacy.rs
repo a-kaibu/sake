@@ -27,14 +27,14 @@ pub fn first_state(edition: Edition, index: usize) -> Option<u32> {
     }
 }
 
-/// 段の状態へ移すレンダーステートの値。HAL の装置の TEXTUREMAPBLEND の DECALMASK (5) は MODULATE (2) と同じに描く
-/// (guest/d3d6hal.golden)。
+/// レンダーステートの書き込みが、テクスチャの段 0 の状態へ移るか。HAL の装置の TEXTUREMAPBLEND の DECALMASK (5) と
+/// MODULATEMASK (6) は、覚えるだけで描き方を変えない (guest/d3d6hal.golden)。
 ///
 /// # 契約
-/// - 後: ラスタライザが画面の外で描くもので、混ぜ方が 5 なら 2、ほかは `value` @test(sake_ddraw_core::legacy::tests::only_the_hardware_decal_mask_is_modulated)
+/// - 後: 画面の外で描くラスタライザで混ぜ方が 5 か 6 なら偽、ほかは真 @test(sake_ddraw_core::legacy::tests::only_the_hardware_masks_are_ignored)
 #[must_use]
-pub const fn followed(rasterizer: Rasterizer, Put { index, value }: Put) -> u32 {
-    if !rasterizer.draws_in_software() && index == 21 && value == 5 { 2 } else { value }
+pub const fn is_followed(rasterizer: Rasterizer, Put { index, value }: Put) -> bool {
+    rasterizer.draws_in_software() || index != 21 || !matches!(value, 5 | 6)
 }
 
 /// 光の状態 `index` を持つか。1 から 7 と、Direct3D 6 の COLORVERTEX (8)。
