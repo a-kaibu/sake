@@ -5,7 +5,7 @@ use sake_image::{Container, Reading, Shrink};
 use super::state::{IID_BLOCKS, IID_FRAME, IID_TRANSFORM, Progress, Turn, denied, turn_of};
 
 /// すべての入れ物。
-const ALL: [Container; 5] = [Container::Bmp, Container::Gif, Container::Ico, Container::Jpeg, Container::Png];
+const ALL: [Container; 6] = [Container::Bmp, Container::Gif, Container::Ico, Container::Jpeg, Container::Png, Container::Tiff];
 
 /// どれか一つの入れ物。
 fn any_container() -> Container {
@@ -20,7 +20,7 @@ fn any_container() -> Container {
 fn wic_blocks_are_refused() {
     let (container, frame) = (any_container(), kani::any::<bool>());
     let blocks = if kani::any() { IID_BLOCKS } else { IID_TRANSFORM };
-    let measured = if frame { container == Container::Bmp } else { !matches!(container, Container::Gif | Container::Ico) };
+    let measured = if frame { container == Container::Bmp } else { !matches!(container, Container::Gif | Container::Ico | Container::Tiff) };
     assert_eq!(denied(container, frame, blocks).ok(), measured.then_some(true));
     assert_eq!(denied(container, frame, IID_FRAME).ok(), (frame || measured).then_some(false));
     let iid: [u8; 16] = kani::any();
