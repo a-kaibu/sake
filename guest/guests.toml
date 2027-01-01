@@ -6957,6 +6957,11 @@ about = "3.0 のピクセルシェーダーを、検査と CreatePixelShader に
 golden = true
 
 [[guest]]
+name = "d3d9ps3coord"
+about = "ps_3_0 の標本の命令が座標のどの成分の宣言を求めるかを測るゲスト (`guest/d3d9ps3coord.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9sm2x"
 about = "2.x の頂点とピクセルのシェーダーを、検査と作る関数に渡すゲスト (`guest/d3d9sm2x.c`)。"
 golden = true
