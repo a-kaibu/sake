@@ -40,4 +40,4 @@ sake_winapi::word_args! {
     ByteCount,
 }
 
-sake_winapi::portable_low!(VoiceRef, ChannelCount, StateFlags, PlayFlags, OperationArg, SampleRate, EffectIndex, ByteCount, EngineRef, ListenerRef, CreateFlags, Processor, DeviceIndex, NtdiVersion);
+sake_winapi::portable_low!(VoiceRef, ChannelCount, StateFlags, PlayFlags, OperationArg, SampleRate, EffectIndex, ByteCount, EngineRef, ListenerRef, CreateFlags, Processor, DeviceIndex, NtdiVersion, VoiceCallbackRef, VoiceFlags, ProcessingStage, StreamCategory);
