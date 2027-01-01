@@ -8,6 +8,31 @@ IMPORT int WINAPI DescribePixelFormat(HDC dc, int number, UINT size, PIXELFORMAT
 
 static const BYTE COLORS[] = {16, 24, 32};
 static const BYTE DEPTHS[] = {0, 16, 24, 32};
+/* 二枚、一枚、ビットマップと GDI、二枚はどちらでも、交換、写し。 */
+static const DWORD FLAGS[] = {0x25u, 0x24u, 0x38u, 0x40000025u, 0x225u, 0x425u};
+static const BYTE ASKED_COLORS[] = {0, 24, 32};
+
+/* 望み `flags`・型・色・アルファ・累積・奥行き・ステンシルで選ぶ番号を書く。 */
+static void asked(HDC dc, DWORD flags, BYTE type, DWORD bits) {
+    static PIXELFORMATDESCRIPTOR held;
+    int i;
+    for (i = 0; i < (int)sizeof held; i++) {
+        ((volatile BYTE *)&held)[i] = 0;
+    }
+    held.size = sizeof held;
+    held.version = 1;
+    held.flags = flags;
+    held.pixel_type = type;
+    held.color_bits = (BYTE)(bits >> 24);
+    held.alpha_bits = (BYTE)((bits >> 20) & 15);
+    held.accum_bits = (BYTE)((bits >> 16) & 15 ? 64 : 0);
+    held.depth_bits = (BYTE)(bits >> 8);
+    held.stencil_bits = (BYTE)bits;
+    line("asked", flags);
+    line("type", type);
+    line("bits", bits);
+    line("chosen", (DWORD)ChoosePixelFormat(dc, &held));
+}
 
 void entry(void) {
     static PIXELFORMATDESCRIPTOR held;
@@ -42,6 +67,24 @@ void entry(void) {
                 line("chosen", (DWORD)ChoosePixelFormat(dc, &held));
             }
         }
+    }
+    for (i = 0; i < 6; i++) {
+        for (c = 0; c < 3; c++) {
+            for (d = 0; d < 32; d++) {
+                DWORD bits = (DWORD)ASKED_COLORS[c] << 24;
+                bits |= d & 1 ? 8u << 20 : 0;
+                bits |= d & 2 ? 1u << 16 : 0;
+                bits |= d & 4 ? 32u << 8 : 0;
+                bits |= d & 8 ? 8u : 0;
+                bits |= d & 16 ? 16u << 8 : 0;
+                if ((d & 20) != 20) {
+                    asked(dc, FLAGS[i], 0, bits);
+                }
+            }
+        }
+        asked(dc, FLAGS[i], 1, 8u << 24);
+        asked(dc, FLAGS[i], 0, 16u << 24);
+        asked(dc, FLAGS[i], 0, 64u << 24);
     }
     put("gl2formats: exit\r\n");
     ExitProcess(42);
