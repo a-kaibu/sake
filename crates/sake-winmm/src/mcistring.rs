@@ -21,7 +21,7 @@ use sake::win::args::Hwnd;
 use sake::win::Reply;
 
 use super::Winmm;
-use super::mci::{ALL, STATUS_FORMAT, STATUS_MEDIA, STATUS_MODE, STATUS_READY, settle};
+use super::mci::{ALL, MciCase, STATUS_FORMAT, STATUS_MEDIA, STATUS_MODE, STATUS_READY, settle};
 use sake_winmm_core::code::Code;
 use sake_winmm_core::{layout::WideBuffer, unit::Unit};
 use sake_winmm_core::words::{Line, Order, Wrong};
@@ -220,7 +220,7 @@ fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (c
             Ok(ref order) => device(ctx, Talk { silent: ctx.dll().decks.auto_opened(id), ..talk }, id, order, line.ending.wait, line.ending.notify.then_some(Hwnd(callback.0))),
             Err(wrong) => talk.wrong(ctx, wrong),
         },
-        Some(_) => Err(unsupported(api, WinmmCase::MciOfOtherThread)),
+        Some(_) => Err(unsupported(api, MciCase::MciOfOtherThread)),
         None => unopened(ctx, talk, line),
     }
 }

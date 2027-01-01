@@ -12,7 +12,7 @@ void *memset(void *to, int value, unsigned int count) {
 }
 
 enum { CALL_FORK = 2, CALL_EXECVE = 11, CALL_PTRACE = 26, CALL_KILL = 37, CALL_PIPE = 42, CALL_WAIT4 = 114, CALL_CLONE = 120, CALL_NANOSLEEP = 162, CALL_TGKILL = 270, CALL_WAITID = 284 };
-enum { TRACEME = 0, PEEKTEXT = 1, PEEKDATA = 2, PEEKUSER = 3, POKETEXT = 4, POKEDATA = 5, POKEUSER = 6, CONT = 7, KILL = 8, SINGLESTEP = 9, GETREGS = 12, SETREGS = 13, ATTACH = 16, DETACH = 17, SYSCALL = 24, SETOPTIONS = 0x4200, GETEVENTMSG = 0x4201, GETSIGINFO = 0x4202 };
+enum { TRACEME = 0, PEEKTEXT = 1, PEEKDATA = 2, PEEKUSER = 3, POKETEXT = 4, POKEDATA = 5, POKEUSER = 6, CONT = 7, KILL = 8, SINGLESTEP = 9, GETREGS = 12, SETREGS = 13, ATTACH = 16, DETACH = 17, SYSCALL = 24, SETOPTIONS = 0x4200, GETEVENTMSG = 0x4201, GETSIGINFO = 0x4202, SEIZE = 0x4206, INTERRUPT = 0x4207, LISTEN = 0x4208 };
 enum { SIGINT = 2, SIGTRAP = 5, SIGKILL = 9, SIGUSR1 = 10, SIGUSR2 = 12, SIGCHLD = 17, SIGCONT = 18, SIGSTOP = 19 };
 enum { TRACESYSGOOD = 1, EXITKILL = 0x100000, WNOHANG = 1, WUNTRACED = 2, WEXITED = 4, WNOWAIT = 0x1000000, P_PID = 1 };
 
@@ -748,6 +748,105 @@ static void threads(void) {
     waited(pid);
 }
 
+static volatile int child_code, child_status;
+static void child_handler(int signal, struct information *told, void *context) {
+    (void)signal, (void)context;
+    child_code = told->code;
+    child_status = told->fields[2];
+}
+
+// 追う側の受け取った SIGCHLD を書く。
+static void announced(void) {
+    number("child code", child_code);
+    number("child status", child_status);
+    child_code = child_status = 0;
+}
+
+static void waited_now(sword pid) {
+    int status = -1;
+    nap();
+    number("now", call4(CALL_WAIT4, (word)pid, (word)&status, WNOHANG, 0) == pid);
+}
+
+static void event(sword pid) {
+    report(pid, pid);
+    word message = 99;
+    ptrace(GETEVENTMSG, pid, 0, (word)&message);
+    number("message", (sword)message);
+}
+
+static void seizing(void) {
+    struct { void (*handler)(int, struct information *, void *); word flags; void (*restorer)(void); word mask[2]; } action = { child_handler, 0x14000004, restorer, { 0, 0 } };
+    call4(SYS_rt_sigaction, SIGCHLD, (word)&action, 0, 8);
+    number("self", ptrace(SEIZE, me(), 0, 0));
+    number("nobody", ptrace(SEIZE, 4000000, 0, 0));
+    sword pid = fork_process();
+    if (pid == 0) {
+        for (;;) nap();
+    }
+    nap();
+    number("address", ptrace(SEIZE, pid, 1, 0));
+    number("options", ptrace(SEIZE, pid, 0, 0x1000000));
+    number("untraced", ptrace(INTERRUPT, pid, 0, 0));
+    number("seize", ptrace(SEIZE, pid, 0, TRACESYSGOOD));
+    number("twice", ptrace(SEIZE, pid, 0, 0));
+    waited_now(pid);
+    number("cont running", ptrace(CONT, pid, 0, 0));
+    number("interrupt", ptrace(INTERRUPT, pid, 0, 0));
+    waited(pid);
+    announced();
+    event(pid);
+    // 止まっている間の割り込みは、再開した後にもう一度止める。
+    number("interrupt stopped", ptrace(INTERRUPT, pid, 0, 0));
+    number("cont", ptrace(CONT, pid, 0, 0));
+    waited(pid);
+    number("cont", ptrace(CONT, pid, 0, 0));
+    call3(CALL_KILL, (word)pid, SIGSTOP, 0);
+    waited(pid);
+    announced();
+    event(pid);
+    number("listen at signal", ptrace(LISTEN, pid, 0, 0));
+    number("cont stop", ptrace(CONT, pid, 0, SIGSTOP));
+    waited(pid);
+    announced();
+    event(pid);
+    int told[32] = { 0 };
+    number("listen", ptrace(LISTEN, pid, 0, 0));
+    waited_now(pid);
+    word space = 0;
+    number("peek listening", ptrace(PEEKDATA, pid, (word)&space, (word)&space));
+    number("detach listening", ptrace(DETACH, pid, 0, 0));
+    number("interrupt listening", ptrace(INTERRUPT, pid, 0, 0));
+    number("waitid", call5(CALL_WAITID, P_PID, (word)pid, (word)told, 2 | WNOWAIT, 0));
+    number("code", told[2]);
+    number("status", told[5]);
+    waited(pid);
+    number("listen", ptrace(LISTEN, pid, 0, 0));
+    call3(CALL_KILL, (word)pid, SIGCONT, 0);
+    waited(pid);
+    event(pid);
+    number("cont", ptrace(CONT, pid, 0, 0));
+    waited(pid);
+    report(pid, me());
+    number("cont", ptrace(CONT, pid, 0, 0));
+    number("interrupt", ptrace(INTERRUPT, pid, 0, 0));
+    waited(pid);
+    number("detach", ptrace(DETACH, pid, 0, 0));
+    call3(CALL_KILL, (word)pid, SIGKILL, 0);
+    waited(pid);
+    // ATTACH で追う相手に INTERRUPT と LISTEN は使えない。
+    pid = fork_process();
+    if (pid == 0) {
+        for (;;) nap();
+    }
+    ptrace(ATTACH, pid, 0, 0);
+    waited(pid);
+    number("interrupt attached", ptrace(INTERRUPT, pid, 0, 0));
+    number("listen attached", ptrace(LISTEN, pid, 0, 0));
+    ptrace(KILL, pid, 0, 0);
+    waited(pid);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -755,6 +854,7 @@ int start(word *stack) {
         { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
         { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
+        { "seizing", seizing },
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
         if (same(scene, scenes[i].name)) scenes[i].run();

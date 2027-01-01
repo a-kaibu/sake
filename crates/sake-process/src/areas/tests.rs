@@ -7,13 +7,15 @@ use proptest::prelude::*;
 const PAGES: usize = 24;
 const PAGE: u64 = crate::space::PAGE_BYTES;
 
-type Model = [Option<(Prot, Kind)>; PAGES];
+type Model = [Option<(Prot, Kind, bool)>; PAGES];
 
 #[derive(Clone, Debug)]
 enum Step {
     Remove(usize, usize),
     Insert(usize, usize, Prot, Kind),
     Protect(usize, usize, Prot),
+    Lock(usize, usize, bool),
+    UnlockAll,
     ExtendDown(usize, usize),
 }
 
@@ -29,6 +31,8 @@ fn step() -> impl Strategy<Value = Step> {
         range.clone().prop_map(|(start, end)| Step::Remove(start, end)),
         (range.clone(), prot.clone(), kind).prop_map(|((start, end), prot, kind)| Step::Insert(start, end, prot, kind)),
         (range.clone(), prot).prop_map(|((start, end), prot)| Step::Protect(start, end, prot)),
+        (range.clone(), any::<bool>()).prop_map(|((start, end), locked)| Step::Lock(start, end, locked)),
+        Just(Step::UnlockAll),
         range.prop_map(|(to, start)| Step::ExtendDown(start, to)),
     ]
 }
@@ -41,7 +45,7 @@ fn pages(areas: &Areas) -> Model {
         assert!(area.start < area.end && below.is_none_or(|below| below.end <= area.start && !area.continues(&below)), "{areas:?}");
         for (page, held) in pages.iter_mut().enumerate() {
             if (area.start..area.end).contains(&at(page)) {
-                *held = Some((area.prot, area.kind));
+                *held = Some((area.prot, area.kind, area.locked));
             }
         }
         below = Some(*area);
@@ -62,8 +66,8 @@ fn follow(steps: Vec<Step>) -> (Areas, Model) {
             Step::Insert(start, end, prot, kind) => {
                 assert_eq!(areas.overlaps(&(at(start)..at(end))), model[start..end].iter().any(Option::is_some));
                 if !areas.overlaps(&(at(start)..at(end))) {
-                    areas.insert(Area { start: at(start), end: at(end), prot, kind });
-                    model[start..end].fill(Some((prot, kind)));
+                    areas.insert(Area { start: at(start), end: at(end), prot, kind, locked: false });
+                    model[start..end].fill(Some((prot, kind, false)));
                 }
             }
             Step::Protect(start, end, prot) => {
@@ -71,6 +75,21 @@ fn follow(steps: Vec<Step>) -> (Areas, Model) {
                 assert_eq!(areas.protect(&(at(start)..at(end)), prot), at(covered));
                 for held in model[start..covered].iter_mut().flatten() {
                     held.0 = prot;
+                }
+            }
+            Step::Lock(start, end, locked) => {
+                let covered = (start..end).find(|page| model[*page].is_none()).unwrap_or(end);
+                assert_eq!(areas.lock(&(at(start)..at(end)), locked), at(covered));
+                for held in model[start..covered].iter_mut().flatten() {
+                    held.2 = locked;
+                }
+                let held = model[start..end].iter().filter(|page| page.is_some_and(|held| held.2)).count();
+                assert_eq!(areas.locked_within(&(at(start)..at(end))), at(held));
+            }
+            Step::UnlockAll => {
+                areas.unlock_all();
+                for held in model.iter_mut().flatten() {
+                    held.2 = false;
                 }
             }
             Step::ExtendDown(start, to) => {
@@ -90,7 +109,7 @@ fn follow(steps: Vec<Step>) -> (Areas, Model) {
 /// 無ければ、伸びる範囲から隙間だけ離れる。
 #[test]
 fn only_the_nearest_area_above_keeps_its_gap() {
-    let area = |start, end, kind| Area { start: at(start), end: at(end), prot: Prot::READ, kind };
+    let area = |start, end, kind| Area { start: at(start), end: at(end), prot: Prot::READ, kind, locked: false };
     let stack = area(20, 24, Kind::Stack);
     let object = area(16, 17, Kind::Object(1));
     for (areas, end) in [(&[stack][..], 12), (&[object, stack][..], 16)] {
@@ -122,7 +141,7 @@ proptest! {
         // 置く範囲は空いていて、そのすぐ上の使われているページがスタックなら `gap` ページだけ離れている。
         let fits = |start: &usize| {
             let end = start.saturating_add(len);
-            let above = (end..PAGES).find_map(|page| model[page].map(|(_, kind)| (page, kind)));
+            let above = (end..PAGES).find_map(|page| model[page].map(|(_, kind, _)| (page, kind)));
             end <= high
                 && model[*start..end.min(PAGES)].iter().all(Option::is_none)
                 && above.is_none_or(|(page, kind)| kind != Kind::Stack || end.saturating_add(gap) <= page)
