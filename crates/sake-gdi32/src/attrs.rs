@@ -16,6 +16,7 @@ use sake_kernel32_core::word::Word;
 use sake_gdi32_core::dc::{Dcs, Value};
 use sake_gdi32_core::dc::calls;
 use sake_gdi32_core::dc::small;
+use sake_gdi32_core::printing;
 use sake_gdi32_core::dc::position::{self, Positions};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
@@ -24,7 +25,21 @@ use sake::win::ctx::Ctx;
 use crate::Gdi;
 
 /// DC の属性とブラシの関数。
-pub static APIS: [Api; 33] = [
+pub static APIS: [Api; 47] = [
+    api!(Gdi32, "StartDocA", narrow pure(origin) printing::start_doc),
+    api!(Gdi32, "StartDocW", narrow pure(origin) printing::start_doc),
+    api!(Gdi32, "SetAbortProc", narrow pure(origin) printing::start_doc),
+    api!(Gdi32, "StartPage", narrow pure(origin) printing::page),
+    api!(Gdi32, "EndPage", narrow pure(origin) printing::page),
+    api!(Gdi32, "EndDoc", narrow pure(origin) printing::page),
+    api!(Gdi32, "AbortDoc", narrow pure(origin) printing::page),
+    api!(Gdi32, "GdiComment", narrow pure(origin) printing::comment),
+    api!(Gdi32, "Escape", narrow pure(origin) printing::escape),
+    api!(Gdi32, "ExtEscape", narrow pure(origin) printing::ext_escape),
+    api!(Gdi32, "SetDeviceGammaRamp", narrow pure(origin) printing::set_device_gamma_ramp),
+    api!(Gdi32, "ColorMatchToTarget", narrow pure(origin) printing::color_match_to_target),
+    api!(Gdi32, "ResetDCA", narrow pure(origin) printing::reset_dc),
+    api!(Gdi32, "ResetDCW", narrow pure(origin) printing::reset_dc),
     api!(Gdi32, "FixBrushOrgEx", narrow pure(origin) small::fix_brush_org_ex),
     api!(Gdi32, "SetMapperFlags", narrow pure(origin) small::set_mapper_flags),
     api!(Gdi32, "GetAspectRatioFilterEx", narrow pure(origin) small::get_aspect_ratio_filter_ex),
