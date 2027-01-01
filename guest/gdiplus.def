@@ -428,3 +428,10 @@ GdipDrawImagePointsRectI@48
   GdipCreateBitmapFromHICON@8
   GdipCreateHICONFromBitmap@8
   GdipCreateBitmapFromResource@12
+GdipSetPenDashStyle@8
+GdipGetPenDashStyle@8
+GdipSetPenDashArray@12
+GdipGetPenDashArray@12
+GdipGetPenDashCount@8
+GdipSetPenDashOffset@8
+GdipGetPenDashOffset@8
