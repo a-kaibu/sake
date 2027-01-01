@@ -47,7 +47,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: Linux の順に、EINVAL・EBADF・EOPNOTSUPP・EEXIST・EFAULT。持たない操作と、答えの足りない待ちは扱わない使い方
     /// - 後: 受け付けた要求の数。無ければ 0 @test(uring::rings_behave_like_linux) @test(uring::rings_move_bytes_like_linux)
-    pub(super) fn ring_enter(&mut self, [descriptor, submit, wait, given, argument, size]: [u64; 6]) -> Result<u64, Failure> {
+    pub(super) fn ring_enter(&mut self, arguments: [u64; 6]) -> Result<u64, Failure> {
+        let answered = self.ring_entering(arguments);
+        // (待ちやシグナルで終わる呼び出しも、置いた答えは知らせる)
+        self.rings.announce((&mut self.memory.space, &mut self.disk.files))?;
+        answered
+    }
+
+    /// [`Service::ring_enter`] の、知らせる前まで。
+    fn ring_entering(&mut self, [descriptor, submit, wait, given, argument, size]: [u64; 6]) -> Result<u64, Failure> {
         let (fd, submit, wait, given) = (low32(descriptor), low32(submit), low32(wait), low32(given));
         if given & !KNOWN != 0 {
             return Err(Errno::Invalid.into());

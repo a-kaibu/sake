@@ -1122,6 +1122,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfdc"
+about = "GdipCreateFontFromDC でできるフォントを、GDI のフォントごとに測るゲスト (`guest/gdipfdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphfb"
 about = "GdipCreateBitmapFromHBITMAP でできる絵の大きさ・色の並び・画素・色表を、GDI のビットマップの種類ごとに測るゲスト (`guest/gdiphfb.c`)。"
 golden = true
@@ -3267,6 +3273,14 @@ golden = true
 name = "gdigone"
 about = "消した GDI のオブジェクトの GetObjectA を種類ごとに読むゲスト (`guest/gdigone.c`)。"
 golden = true
+
+[[guest]]
+name = "x64olepic"
+about = "x64 の OleLoadPicture と IPicture のゲスト (`guest/x64olepic.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "olebmp"
@@ -14380,6 +14394,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wictifft"
+about = "タイルに分けた TIFF のファイルのデコーダーの答えのゲスト (`guest/wictifft.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wictiff"
 about = "TIFF のファイルのデコーダーの答えのゲスト (`guest/wictiff.c`)。"
 golden = true
@@ -17486,6 +17506,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2depthbits"
+about = "レンダーバッファーの奥行きの形式ごとの読み出す値と比べ方を確かめるゲスト (`guest/gl2depthbits.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2shade"
 about = "頂点の色が違う線と四角の画素ごとの色を確かめるゲスト (`guest/gl2shade.c`)。"
 golden = true
@@ -18561,6 +18587,21 @@ codepage = 1252
 [[guest]]
 name = "x64shlocked"
 about = "SHFileOperationA の断られる操作のx64 のゲスト (`guest/shlocked.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "shprepare"
+about = "SHPathPrepareForWriteA の旗と持ち主のゲスト (`guest/shprepare.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shprepare"
+about = "SHPathPrepareForWriteA の旗と持ち主のx64 のゲスト (`guest/shprepare.c`)。"
 golden = true
 exit = 42
 machine = "x64"

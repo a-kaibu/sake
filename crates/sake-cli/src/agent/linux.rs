@@ -22,6 +22,7 @@ use sake_linux::run::{Options, Processes, spaces};
 use sake_linux::Spaces;
 use sake_linux::stack::{Contents, Identity};
 use sake_scene::{Id, Scene};
+use sake_scene::keys::Chord;
 use sake_x11::keyboard::Stroke;
 use sake_x11::{Client, Server};
 use sake_dbus::bus::Peer;
@@ -191,6 +192,13 @@ impl<H: Clock + Console + Control, S: Store> Screen for Running<'_, H, S> {
             let time = self.stamp();
             self.display.protocol.type_stroke(stroke, time);
         }
+        self.deliver()
+    }
+
+    fn key(&mut self, chord: Chord) -> Result<(), String> {
+        let stroke = Stroke::pressing(chord).ok_or_else(|| format!("打てないキー: {chord:?}"))?;
+        let time = self.stamp();
+        self.display.protocol.type_stroke(stroke, time);
         self.deliver()
     }
 

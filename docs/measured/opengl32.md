@@ -414,3 +414,12 @@ sake は、値を書いていない小数か、道によって書かない整数
   裏返すだけ、ずらすだけの glBlitFramebuffer はできる。
 - GL_MULTISAMPLE を切ると、全ての標本が画素の中心で決まり、線と点は一つの標本の面と同じ形になる。
 - glSampleCoverage と GL_SAMPLE_ALPHA_TO_COVERAGE は masu に無く、sake も持たない (sake の wglGetProcAddress は NULL)。
+
+## 奥行きのレンダーバッファー
+
+guest/gl2depthbits.c を Windows の互換パックで測った。
+
+- GL_DEPTH_COMPONENT16 は 65535 倍、GL_DEPTH_COMPONENT・24・32 と GL_DEPTH24_STENCIL8 は 16777215 倍を四捨五入した整数で持つ。32 を頼んでも GL_RENDERBUFFER_DEPTH_SIZE は 24。
+- GL_FLOAT で読むと整数を最も大きい値で割った単精度の値。GL_UNSIGNED_INT で読むと上のビットを下へ繰り返した 32 ビット。
+- sake は型 `Depth::Unorm16`・`Depth::Unorm24` で持つ。
+- ウィンドウの面: 互換パックは cDepthBits 0 を頼んでも 24 ビットの形式 (一覧の 39 番) を選ぶ。sake のドライバーの形式の一覧は GDI Generic のもので、16 ビットの形式を選ぶ。形式の一覧を測って持つのは別の変更。

@@ -35,7 +35,7 @@ impl Pen<'_> {
             let depth = self.frame.format.depth;
             let value = match (distance, depth) {
                 (Distance::Fixed(value), Depth::Bits32) | (Distance::Stored(value), _) => value,
-                (Distance::Fixed(value), Depth::Bits16) => fixed_depth(crate::frame::depth_value(value, Depth::Bits32), depth),
+                (Distance::Fixed(value), Depth::Bits16 | Depth::Unorm16 | Depth::Unorm24) => fixed_depth(crate::frame::depth_value(value, Depth::Bits32), depth),
                 (Distance::Window(value), _) => fixed_depth(value, depth),
             };
             if !passes(self.groups.depth.compare, value, self.frame.depth_at(at)) {

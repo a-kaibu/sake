@@ -80,7 +80,7 @@ fn the_supplied_fonts_are_the_installed_families() {
     let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == "gdiplist").unwrap();
     let golden = include_str!("../../../../guest/gdiplist.ja-golden");
     let listed = |text: &str| text.lines().filter(|line| line.starts_with("family ")).map(str::to_owned).collect::<Vec<_>>();
-    let families = ["Meiryo", "Meiryo UI", "MS Gothic", "MS PGothic", "MS UI Gothic", "Microsoft Sans Serif", "Segoe UI", "Verdana", "Yu Gothic UI", "Yu Gothic Medium"].map(|name| name.bytes().fold(String::from("family "), |line, byte| format!("{line}00{byte:02x}")) + " ");
+    let families = ["Meiryo", "Meiryo UI", "MS Gothic", "MS PGothic", "MS UI Gothic", "Microsoft Sans Serif", "Segoe UI", "Verdana", "Yu Gothic Medium", "Yu Gothic UI"].map(|name| name.bytes().fold(String::from("family "), |line, byte| format!("{line}00{byte:02x}")) + " ");
     let shown = super::machine_fonts::with_machine_fonts(|fonts| {
         let mut host = sake_host_fake::FakeHost::new(sake_host_fake::Behavior::default());
         host.run(sake::run::Program::exe(guest.exe).with_fonts(fonts), sake::run::Options { code_page: sake::run::CodePage::Japanese, ..sake::run::Options::default() });

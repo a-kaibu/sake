@@ -16,6 +16,8 @@ impl Painter<'_> {
         let units = self.groups.polygon.offset_units;
         match self.format.depth {
             Depth::Bits32 => Distance::Window(depth + units * f32::EPSILON),
+            Depth::Unorm16 => Distance::Window(depth + units / 65535.0),
+            Depth::Unorm24 => Distance::Window(depth + units / 16_777_215.0),
             Depth::Bits16 => {
                 let value = (depth * 32767.0 + units).floor();
                 Distance::Stored(if value < 32768.0 { wide(f64::from(value)) << 1 } else { 0 })
@@ -31,6 +33,8 @@ impl Painter<'_> {
         let least = match self.format.depth {
             Depth::Bits32 => f32::EPSILON,
             Depth::Bits16 => 1.0 / 32767.0,
+            Depth::Unorm16 => 1.0 / 65535.0,
+            Depth::Unorm24 => 1.0 / 16_777_215.0,
         };
         Lift { factor: self.groups.polygon.offset_factor, units: self.groups.polygon.offset_units * least }
     }

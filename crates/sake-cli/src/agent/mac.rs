@@ -18,6 +18,7 @@ use sake_mac::calls::Refused;
 use sake_mac::end::End;
 use sake_mac::input::Whole;
 use sake_mac::run::{self, Cpu, Options, Process, Program, Progress, Spaces};
+use sake_scene::keys::Chord;
 use sake_scene::{Id, Scene};
 
 use super::{Press, Screen, after, millis};
@@ -145,6 +146,10 @@ impl<H: Clock + Console + Control> Screen for Running<H> {
 
     fn type_text(&mut self, units: &[u16]) -> Result<(), String> {
         self.process.type_text(units).map_err(|refused| reason(refused).to_owned())
+    }
+
+    fn key(&mut self, _: Chord) -> Result<(), String> {
+        Err("AppKit の画面はキーを打てない (文字は type、部品は click と menu で操作する)".to_owned())
     }
 
     fn set(&mut self, id: Id, units: &[u16]) -> Result<(), String> {

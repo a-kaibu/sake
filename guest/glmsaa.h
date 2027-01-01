@@ -32,7 +32,7 @@ static void buffer_asked(const char *name, DWORD which) {
     value(name, (DWORD)held[0]);
 }
 
-static void seen_pixels(void) {
+static inline void seen_pixels(void) {
     static DWORD seen[SIDE * SIDE];
     int i;
     for (i = 0; i < SIDE * SIDE; i++) {
@@ -45,7 +45,7 @@ static void seen_pixels(void) {
 static DWORD color_of[3], depth_of[3], frame_of[3];
 
 /* 番号 `which` のフレームバッファーに、標本 `samples` の色と奥行きを付ける。 */
-static void target(int which, int samples) {
+static inline void target(int which, int samples) {
     bind_frame(0x8D40, frame_of[which]);
     bind_buffer(0x8D41, color_of[which]);
     store_many(0x8D41, samples, 0x8058, SIDE, SIDE);

@@ -46,6 +46,12 @@ const STYLE: Field = Field { start: 96, units: 32 };
 const SCRIPT: Field = Field { start: 128, units: 32 };
 
 impl Written {
+    /// lfFaceName の NUL の前の単位。
+    #[must_use]
+    pub fn face(&self) -> Vec<u16> {
+        self.field(FACE).to_vec()
+    }
+
     /// 名前の欄の始めの単位を `units` にし、後ろを 0 にする。
     ///
     /// # 契約
@@ -163,6 +169,16 @@ mod tests {
             let end = writes.iter().map(|(at, bytes)| at.saturating_add(u32::try_from(bytes.len()).unwrap())).max().unwrap();
             prop_assert!(end <= answer.max(size.min(answer)));
             prop_assert!(answer <= NARROW_RECORD_LEN);
+        }
+
+        /// A の関数で作ったフォントに W の名前は無く、書いた名前は NUL の前までの 32 単位。
+        #[test]
+        fn a_face_ends_at_the_nul(bytes: [u8; 32], units in proptest::collection::vec(any::<u16>(), 0..=NAME_UNITS)) {
+            let mut logfont = [0; 60];
+            logfont[28..].copy_from_slice(&bytes);
+            prop_assert_eq!(crate::logfont::Font::from_logfont(&logfont).wide_face(), None);
+            let face = Written::new(units.iter().copied(), 0).face();
+            prop_assert_eq!(face, units.iter().copied().take(FACE.units).take_while(|unit| *unit != 0).collect::<Vec<u16>>());
         }
 
         /// ENUMLOGFONTEXDVW は見出し、名前の欄、印、軸の数 0 を順に持つ。
