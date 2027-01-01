@@ -16798,6 +16798,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "imageflags"
+about = "comctl32 の ImageList_Create の、下の 8 ビットの他の ILC_* の印を問うゲスト (`guest/imageflags.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true
