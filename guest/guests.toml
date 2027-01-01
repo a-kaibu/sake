@@ -6228,7 +6228,6 @@ name = "avrttasks"
 about = "時間を守る仕事の、Pro Audio と Audio の他の登録のある名前の優先度を確かめるゲスト (`guest/avrttasks.c`)。"
 golden = true
 codepage = 1252
-measured_only = true
 
 [[guest]]
 name = "avrtset"
