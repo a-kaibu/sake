@@ -17,8 +17,9 @@ const STACK: u64 = BASE + 0x800;
 fn stopped(code: &[u8], words: &[u64]) -> (Cpu, Flat, FarRequest) {
     let mut bytes = vec![0; 0x1000];
     bytes.get_mut(..code.len()).expect("命令は 1 頁より短い").copy_from_slice(code);
-    for (at, word) in words.iter().enumerate() {
-        bytes.get_mut(0x800 + at * 8..0x808 + at * 8).expect("語は頁の中").copy_from_slice(&word.to_le_bytes());
+    let (slots, _) = bytes.get_mut(0x800..).expect("頁の中").as_chunks_mut::<8>();
+    for (slot, word) in slots.iter_mut().zip(words) {
+        *slot = word.to_le_bytes();
     }
     let mut ram = Flat { base: BASE, read_only: BASE + 0x1000, bytes };
     let mut cpu = Cpu::new(BASE);
