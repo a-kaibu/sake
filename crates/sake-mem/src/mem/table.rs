@@ -18,12 +18,12 @@ pub(super) struct Table<W: TlbWord> {
 pub(super) trait Word: TlbWord + 'static {
     /// この幅の番地の、表が引く範囲の最後。
     const LAST: u64;
-    /// 項目 `entry` の読み・書き・足す値の 3 語を小さい端で `out` へ並べる。
+    /// 項目 `entries` の読み・書き・足す値の 3 語ずつを小さい端で `out` へ並べる。
     ///
     /// # 契約
-    /// - 後: `out` がちょうど 3 語の長さなら、`entry` の 3 語の小さい端の並びにして真。違えば何も書かずに偽 @test(sake::memory memory::a_table_copied_entry_by_entry_equals_the_whole_copy)
-    #[flux_rs::spec(fn(&TlbEntry<Self>, &mut [u8]) -> bool)]
-    fn write(entry: &TlbEntry<Self>, out: &mut [u8]) -> bool;
+    /// - 後: `out` がちょうど項目の 3 語ずつの長さなら、その並びにして真。違えば何も書かずに偽 @test(sake::memory memory::a_table_copied_entry_by_entry_equals_the_whole_copy)
+    #[flux_rs::spec(fn(&[TlbEntry<Self>], &mut [u8]) -> bool)]
+    fn lay(entries: &[TlbEntry<Self>], out: &mut [u8]) -> bool;
     /// `process` の、この幅の表。
     fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<Self>>;
     /// [`Word::table`] を書き換えられる形で貸す。
@@ -32,23 +32,27 @@ pub(super) trait Word: TlbWord + 'static {
     fn insert(tlbs: &mut Tlbs, process: ProcessId, table: Table<Self>);
 }
 
-/// 項目の語 `words` を小さい端で並べる。
-#[flux_rs::spec(fn(&[[u8; N]; 3], &mut [u8]) -> bool)]
-fn write_words<const N: usize>(words: &[[u8; N]; 3], out: &mut [u8]) -> bool {
-    let bytes = words.as_flattened();
-    if out.len() != bytes.len() {
+/// `entries` の項目ごとの語 `words` を `out` へ並べる。表の全体を写すので、項目ごとの呼び出しと長さの確かめを
+/// 残さない (起動の命令の数に出る)。
+#[flux_rs::spec(fn(&[T], &mut [u8], fn(&T) -> [[u8; N]; 3]) -> bool)]
+fn lay_words<T, const N: usize>(entries: &[T], out: &mut [u8], words: impl Fn(&T) -> [[u8; N]; 3]) -> bool {
+    let (chunks, rest) = out.as_chunks_mut::<N>();
+    let (rows, odd) = chunks.as_chunks_mut::<3>();
+    if !rest.is_empty() || !odd.is_empty() || rows.len() != entries.len() {
         return false;
     }
-    out.copy_from_slice(bytes);
+    for (row, entry) in rows.iter_mut().zip(entries) {
+        *row = words(entry);
+    }
     true
 }
 
 impl Word for u32 {
     const LAST: u64 = 0xFFFF_FFFF;
 
-    #[flux_rs::spec(fn(&TlbEntry<u32>, &mut [u8]) -> bool)]
-    fn write(entry: &TlbEntry<u32>, out: &mut [u8]) -> bool {
-        write_words(&[entry.read().to_le_bytes(), entry.write().to_le_bytes(), entry.addend().to_le_bytes()], out)
+    #[flux_rs::spec(fn(&[TlbEntry<u32>], &mut [u8]) -> bool)]
+    fn lay(entries: &[TlbEntry<u32>], out: &mut [u8]) -> bool {
+        lay_words(entries, out, |entry| [entry.read().to_le_bytes(), entry.write().to_le_bytes(), entry.addend().to_le_bytes()])
     }
 
     fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<u32>> {
@@ -69,9 +73,9 @@ impl Word for u32 {
 impl Word for u64 {
     const LAST: u64 = u64::MAX;
 
-    #[flux_rs::spec(fn(&TlbEntry<u64>, &mut [u8]) -> bool)]
-    fn write(entry: &TlbEntry<u64>, out: &mut [u8]) -> bool {
-        write_words(&[entry.read().to_le_bytes(), entry.write().to_le_bytes(), entry.addend().to_le_bytes()], out)
+    #[flux_rs::spec(fn(&[TlbEntry<u64>], &mut [u8]) -> bool)]
+    fn lay(entries: &[TlbEntry<u64>], out: &mut [u8]) -> bool {
+        lay_words(entries, out, |entry| [entry.read().to_le_bytes(), entry.write().to_le_bytes(), entry.addend().to_le_bytes()])
     }
 
     fn table(tlbs: &Tlbs, process: ProcessId) -> Option<&Table<u64>> {
@@ -180,16 +184,14 @@ impl<W: Word> sake_guestmem::backing::FastTable for Table<W> {
     /// 各項目の読み・書き・足す値の 3 語を小さい端で `out` へ並べ、`out` がちょうどその長さなら真。違えば何も書かずに偽。
     #[flux_rs::spec(fn(&Self, &mut [u8]) -> bool)]
     fn copy_to(&self, out: &mut [u8]) -> bool {
-        let entries = self.tlb.entries();
-        let size = size_of::<TlbEntry<W>>();
-        out.len() == entries.len().saturating_mul(size) && out.chunks_exact_mut(size).zip(entries).all(|(out, entry)| W::write(entry, out))
+        W::lay(self.tlb.entries(), out)
     }
 
     /// 番号 `slot` の項目があれば、copy_to がその項目に書くバイトを `out` へ書いて真。項目が無いか `out` の長さが違えば偽。
     #[flux_rs::spec(fn(&Self, u32, &mut [u8]) -> bool)]
     fn copy_entry(&self, slot: u32, out: &mut [u8]) -> bool {
         let Some(entry) = usize::try_from(slot).ok().and_then(|slot| self.tlb.entries().get(slot)) else { return false };
-        W::write(entry, out)
+        W::lay(core::slice::from_ref(entry), out)
     }
 
     /// 変更の番号: 表の項目を変えた回数 (SoftTlb::edits)。
