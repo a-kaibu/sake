@@ -208,12 +208,6 @@ pub fn probe(process: ProcessId, env: &mut Env<'_>, addr: Va, len: usize, access
     env.mem(process, |mem| mem.probe(addr, len, access))?.map_err(GuestError::Fault)
 }
 
-/// `pieces` の番地へ、それぞれのバイトを前から順に書く。
-#[flux_rs::spec(fn(ProcessId, &mut Env, &[(u32, &[u8])]) -> Result<(), GuestError>)]
-pub(crate) fn write_pieces(process: ProcessId, env: &mut Env<'_>, pieces: &[(u32, &[u8])]) -> Result<(), GuestError> {
-    pieces.iter().try_for_each(|(at, bytes)| write_bytes(process, env, Va::new(*at), bytes))
-}
-
 /// 一度借りたゲストのメモリで続けて読み書きする所 ([`batch`])。一バイトずつ読んでは書くような、
 /// 呼ぶたびに借り直すと重い手順に使う。
 pub struct Batch<'a, 'm> {

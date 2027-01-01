@@ -11,7 +11,7 @@
 
 use sake_cpu::context::{FX_BYTES, SAVE_BYTES, fx_saved, restore, saved};
 use sake_cpu::{Cpu, Flags, Reg};
-use sake_kernel32_core::thread::context::{Slot, guest_eflags, low_half};
+use crate::thread::context::{Slot, guest_eflags, low_half};
 use sake_num::{Absent, OrAbsent as _};
 
 /// CONTEXT のバイト数。
@@ -48,7 +48,6 @@ const _: () = assert!(EXTENDED + FX_BYTES == 0x2CC);
 const INTEGER_ORDER: [Reg; 6] = [Reg::Edi, Reg::Esi, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
 
 /// `bytes` の `at` バイト目に語を書く。
-#[flux_rs::spec(fn(&mut [u8], usize, u32))]
 fn put(bytes: &mut [u8], at: usize, value: u32) {
     if let Some(slot) = bytes.get_mut(at..at.saturating_add(4)) {
         slot.copy_from_slice(&value.to_le_bytes());
@@ -100,7 +99,6 @@ pub fn encode(cpu: &Cpu, eip: u32) -> [u8; 716] {
 /// - 後: 制御の部分 (EBP・EIP・EFLAGS をゲストが書けるビットに割り込みの許しを立てて・ESP)、整数の部分、拡張の部分 (FXSAVE の形の x87・MXCSR・XMM)、拡張の部分が無ければ x87 の部分 (FNSAVE の形) を読み戻す。セグメントとデバッグの部分は読まない @test(sake::guests seh::the_default_host_matches_windows) @test(a_context_round_trips_the_thread_state) @test(sake::guests sse::the_default_host_matches_windows)
 /// - 失敗: 変えうる cpu — 制御と整数の部分は読み戻したまま
 #[must_use]
-#[flux_rs::spec(fn(&mut Cpu, &[u8; 716]) -> Option<()>)]
 pub(super) fn decode(cpu: &mut Cpu, bytes: &[u8; 716]) -> Option<()> {
     let flags = word(bytes, 0);
     if flags & CONTEXT_CONTROL == CONTEXT_CONTROL {

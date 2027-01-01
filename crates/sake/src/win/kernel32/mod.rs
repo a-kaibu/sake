@@ -97,6 +97,7 @@ pub mod notify;
 pub use sake_kernel32_core::codepage;
 pub mod seh;
 
+use sake_kernel32_core::exception::vectored::Vectored;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -177,7 +178,7 @@ pub struct Kernel32 {
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     pub top_filter: u32,
     /// ベクタ化された例外のハンドラと続ける時のハンドラ。
-    pub vectored: seh::vectored::Vectored,
+    pub vectored: Vectored,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
     pub heaps: sake_kernel32_core::memory::heaps::Heaps,
     /// ヒープごとの錠 (HeapLock)。
@@ -247,7 +248,7 @@ impl Default for Kernel32 {
             console: sake_kernel32_core::console::Console::default(),
             consoles: sake_kernel32_core::console::Consoles::default(),
             top_filter: 0,
-            vectored: seh::vectored::Vectored::new(),
+            vectored: Vectored::new(),
             heaps: sake_kernel32_core::memory::heaps::Heaps::default(),
             heap_locks: sake_ordered::BTreeMap::new(),
             globals: sake_kernel32_core::memory::globals::Globals::default(),
@@ -262,7 +263,7 @@ impl Default for Kernel32 {
 
 /// この DLL の関数の表。win/kernel32/ の下の `static APIS` を全て並べる。
 pub(in crate::win) static TABLES: &[&[crate::win::api::Api]] = &[
-    &seh::unwind::APIS,
+    &seh::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Kernel32 {}
