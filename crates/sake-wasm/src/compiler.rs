@@ -202,7 +202,12 @@ fn whole(blocks: &[sake_ssa::ir::Block], inlined: Option<&crate::region::Inlined
     let start = blocks.first()?.start();
     // 番地は 32 ビットで回るので、終わりは入口からの長さで比べる。
     let copied = |at: usize| inlined.and_then(|inlined| inlined.callee.get(at).copied()).absent(Absent::PastEnd, false);
-    let bytes = blocks.iter().enumerate().filter(|(at, _)| !copied(*at)).map(|(_, block)| block.end().wrapping_sub(start)).max()?;
+    let mut bytes = 0;
+    for (at, block) in blocks.iter().enumerate() {
+        if !copied(at) {
+            bytes = bytes.max(block.end().wrapping_sub(start));
+        }
+    }
     // 続いて並ぶ写しが一つの呼び出し先。先頭が一番低い。
     let mut callees: Vec<crate::abi::Span> = Vec::new();
     let mut inside = false;
