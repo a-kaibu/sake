@@ -10815,6 +10815,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dchild"
+about = "Direct2D の装置の文脈の合わせた描画先のゲスト (`guest/d2dchild.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
