@@ -6,6 +6,7 @@
 //!   余りの中身が決まらないので測っていないものにする。
 //! - 番号の絵はパレットの色を全て並べ、biClrUsed と biClrImportant はその数。
 
+use sake_image::bmp_write::{Info, header as written};
 use sake_num::Clamped;
 use sake_vector::real::Real;
 
@@ -14,8 +15,8 @@ use crate::pixel::format::PixelFormat;
 use crate::pixel::palette::Palette;
 use crate::pixel::spot::pixel;
 
-/// BITMAPFILEHEADER と BITMAPINFOHEADER の大きさ。
-const HEADERS: u32 = 54;
+pub use sake_image::bmp_write::{Row, row_bytes};
+
 /// BI_BITFIELDS。
 const BITFIELDS: u32 = 3;
 /// RGB565 の赤・緑・青の覆い。
@@ -56,22 +57,6 @@ pub const fn saving(format: PixelFormat, width: u32) -> Saving {
         PixelFormat::Gray16 => Saving::Failed,
         PixelFormat::Argb1555 | PixelFormat::Rgb48 | PixelFormat::Pargb64 | PixelFormat::Cmyk32 | PixelFormat::Undefined => Saving::Unmeasured,
     }
-}
-
-/// 行の画素。
-#[derive(Clone, Copy, Debug)]
-pub struct Row {
-    /// 画素の数。
-    pub width: u32,
-    /// 1 画素のビット数。
-    pub bits: u32,
-}
-
-/// 行 `row` の、4 バイトの倍数にした幅。32 ビットを超えれば `None`。
-#[must_use]
-pub fn row_bytes(Row { width, bits }: Row) -> Option<u32> {
-    let words = u64::from(width).saturating_mul(u64::from(bits)).div_ceil(32);
-    u32::try_from(words.saturating_mul(4)).ok()
 }
 
 /// 1 インチあたり `dpi` 画素の、1 メートルあたりの画素の数。
@@ -118,28 +103,20 @@ pub fn header(heading: &Heading<'_>) -> Option<Vec<u8>> {
     let (compression, masks): (u32, &[u32]) = if heading.format == PixelFormat::Rgb565 { (BITFIELDS, &MASKS_565) } else { (0, &[]) };
     let colors = if heading.format.indexed() { heading.colors } else { &[] };
     let used = u32::try_from(colors.len()).ok()?;
-    let table = u32::try_from(masks.len()).ok()?.checked_add(used)?.checked_mul(4)?;
-    let offset = HEADERS.checked_add(table)?;
-    let total = offset.checked_add(heading.pixels)?;
-    let mut bytes = Vec::from(*b"BM");
-    bytes.extend(total.to_le_bytes());
-    bytes.extend(0_u32.to_le_bytes());
-    for word in [offset, 40, heading.size.0, heading.size.1] {
-        bytes.extend(word.to_le_bytes());
-    }
-    bytes.extend(1_u16.to_le_bytes());
-    bytes.extend(u16::try_from(heading.bits).ok()?.to_le_bytes());
     let [across, down] = heading.dpi;
-    for word in [compression, 0, per_meter(across), per_meter(down), used, used] {
-        bytes.extend(word.to_le_bytes());
-    }
-    for mask in masks {
-        bytes.extend(mask.to_le_bytes());
-    }
-    for color in colors {
-        bytes.extend(color);
-    }
-    Some(bytes)
+    let info = Info {
+        width: heading.size.0,
+        height: heading.size.1,
+        bits: u16::try_from(heading.bits).ok()?,
+        compression,
+        image_size: 0,
+        per_meter: [per_meter(across), per_meter(down)],
+        used,
+        important: used,
+        masks,
+        colors,
+    };
+    written(&info, heading.pixels)
 }
 
 #[cfg(test)]

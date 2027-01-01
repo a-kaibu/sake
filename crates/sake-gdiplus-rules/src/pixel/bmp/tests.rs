@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
-use super::{Heading, Row, Saving, dropped_row, header, per_meter, row_bytes, saving};
+use super::{Heading, Saving, dropped_row, Row, header, per_meter, row_bytes, saving};
 use crate::pixel::format::PixelFormat;
 
 /// 保存を測った色の並び。
@@ -25,16 +25,6 @@ proptest! {
         let offset = bytes.get(10..14).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes);
         prop_assert_eq!(total, u32::try_from(bytes.len()).ok().and_then(|head| head.checked_add(pixels)));
         prop_assert_eq!(offset, u32::try_from(bytes.len()).ok());
-    }
-
-    #[test]
-    fn rows_are_whole_words_holding_the_pixels(width in 0_u32..100_000, bits in prop_oneof![Just(1_u32), Just(4), Just(8), Just(16), Just(24), Just(32), Just(64)]) {
-        let row = row_bytes(Row { width, bits }).ok_or_else(|| TestCaseError::fail("行の幅"))?;
-        let needed = u64::from(width).saturating_mul(u64::from(bits));
-        let held = u64::from(row).saturating_mul(8);
-        prop_assert_eq!(row % 4, 0);
-        prop_assert!(held >= needed);
-        prop_assert!(held < needed.saturating_add(32));
     }
 
     #[test]
