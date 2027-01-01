@@ -111,26 +111,35 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             call(Export::Enable, vec![button, enabled], Stage::Helped { frame })
         }
         // ウィザードの題名は今のページの題名 (guest/sheetwizard.golden)。
-        (Stage::Selected { frame, header }, reply) if redirected(state, frame, value(reply)?)?.is_some() => {
-            let turn = redirected(state, frame, value(reply)?)?.ok_or_else(mismatched)?;
-            let free = vec![(header, "PSN_SETACTIVE の NMHDR")];
-            // 適用の後の見せ直しは、今のページを先に隠す (guest/sheetactive.golden の apply skip)。
-            if matches!(frame.after, After::Applying { .. }) {
-                return call_after(free, Target::Export(Export::Show), vec![frame.page, 0], Stage::Hidden { turn }.into());
-            }
-            Ok(switching::turned(free, turn))
-        }
-        (Stage::Hidden { turn }, Told::Value(_)) => Ok(switching::turned(Vec::new(), turn)),
         // 切り替えの前のページをそのまま見せる時は、隠すページが無い。
         (Stage::Shown { frame }, Told::Value(_)) if stays(frame) => switching::covered(state, frame),
-        (Stage::Selected { frame, header }, Told::Value(_)) if frame.sheet.wizard() => {
-            let index = open_of(state.sheets, frame.hwnd)?.pages.iter().position(|page| page.window == frame.page).and_then(|found| u32::try_from(found).ok()).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
-            let (title, wide) = paging::title(state, frame.sheet, index)?;
-            let free = vec![(header, "PSN_SETACTIVE の NMHDR")];
-            call_after(free, Target::Export(Export::SetWindowText { wide }), vec![frame.hwnd, title], Stage::Retitled { frame }.into())
-        }
+        (Stage::Selected { frame, header }, reply) => selected(state, frame, header, value(reply)?),
+        (Stage::Hidden { turn }, Told::Value(_)) => Ok(switching::turned(Vec::new(), turn)),
         (stage, reply) => answered(stage, value(reply)?),
     }
+}
+
+/// PSN_SETACTIVE が `result` を答えた後: 別のページを指せばそこへ移り、他は今のページを見せる。`header` は NMHDR。
+///
+/// # 契約
+/// - 拒む: [`redirected`] の拒む形
+/// - 後: 次の呼び出し @test(sake::guests sheetactive::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
+fn selected(state: &mut Sheets<'_>, frame: Frame, header: u32, result: u32) -> Procedure {
+    let free = vec![(header, "PSN_SETACTIVE の NMHDR")];
+    if let Some(turn) = redirected(state, frame, result)? {
+        // 適用の後の見せ直しは、今のページを先に隠す (guest/sheetactive.golden の apply skip)。
+        if matches!(frame.after, After::Applying { .. }) {
+            return call_after(free, Target::Export(Export::Show), vec![frame.page, 0], Stage::Hidden { turn }.into());
+        }
+        return Ok(switching::turned(free, turn));
+    }
+    // ウィザードの題名は今のページの題名 (guest/sheetwizard.golden)。
+    if frame.sheet.wizard() {
+        let index = open_of(state.sheets, frame.hwnd)?.pages.iter().position(|page| page.window == frame.page).and_then(|found| u32::try_from(found).ok()).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
+        let (title, wide) = paging::title(state, frame.sheet, index)?;
+        return call_after(free, Target::Export(Export::SetWindowText { wide }), vec![frame.hwnd, title], Stage::Retitled { frame }.into());
+    }
+    shown(free, frame)
 }
 
 /// PSN_SETACTIVE に `answer` を答えたページの代わりに見せるページ。0 と、指すページの無い答えはそのページを見せる。
@@ -191,13 +200,8 @@ fn shown(free: Returns, frame: Frame) -> Procedure {
 fn answered(stage: Stage, result: u32) -> Procedure {
     let unmeasured = || refused(Comctl32Case::SheetNotify);
     match stage {
-        Stage::Clearing { .. } | Stage::Cleared { .. } | Stage::Helping { .. } | Stage::Hidden { .. } => Err(mismatched()),
+        Stage::Clearing { .. } | Stage::Cleared { .. } | Stage::Helping { .. } | Stage::Selected { .. } | Stage::Hidden { .. } => Err(mismatched()),
         Stage::Headed { frame } => call(Export::Send, vec![frame.page, WM_NOTIFY, 0, result], Stage::Selected { frame, header: result }),
-        // 別のページを指す答えは上で振り分ける。
-        Stage::Selected { frame, header } => {
-            let free = vec![(header, "PSN_SETACTIVE の NMHDR")];
-            shown(free, frame)
-        }
         Stage::Retitled { frame } => shown(Vec::new(), frame),
         Stage::Helped { frame } => call(Export::Show, vec![frame.page, SW_SHOW], Stage::Shown { frame }),
         Stage::Shown { frame } => match frame.after {

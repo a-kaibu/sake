@@ -112,6 +112,21 @@ fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
     bare.then_some(true)
 }
 
+/// 兄弟の並び `siblings` (上から) で `hwnd` より上に見える兄弟があるか。
+fn under_visible(user: &User, siblings: &[Hwnd], hwnd: Hwnd) -> bool {
+    for sibling in siblings {
+        if *sibling == hwnd {
+            return false;
+        }
+        if let Some(other) = user.window(sibling.0)
+            && other.visible()
+        {
+            return true;
+        }
+    }
+    false
+}
+
 /// 親 `parent` の子 `hwnd` の SetWindowPos。`request` は後ろの窓・x・y・cx・cy・旗。
 ///
 /// # 契約
@@ -156,7 +171,7 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
         Arrangement::Reorder(_) | Arrangement::Sink if inside && window.visible() => return Err(refuse(User32Case::ChildInShownParent)),
         // 見える親の中でも、上に見える兄弟の無い子を上げる形は画面が替わらない (プロパティシートの適用 guest/sheetapply.golden と、
         // 隠れたページを飛ばして前のページへ戻る形 guest/sheetactive.golden)。
-        Arrangement::Raise if inside && window.visible() && siblings.iter().take_while(|&&sibling| sibling != hwnd).any(|sibling| user.window(sibling.0).is_some_and(sake_user32_core::window::Window::visible)) => return Err(refuse(User32Case::ChildInShownParent)),
+        Arrangement::Raise if inside && window.visible() && under_visible(user, siblings, hwnd) => return Err(refuse(User32Case::ChildInShownParent)),
         Arrangement::Reorder(slot) => reordering(siblings, hwnd, slot).map_err(refuse)?,
         Arrangement::Raise => {
             steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHILDACTIVATE, wparam: 0, lparam: 0 })));
