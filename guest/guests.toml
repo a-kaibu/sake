@@ -18524,6 +18524,11 @@ about = "テクスチャの大きさの読み方を調べるゲスト (`guest/d3
 golden = true
 
 [[guest]]
+name = "d3d11gather"
+about = "四つのテクセルをまとめて読む標本を調べるゲスト (`guest/d3d11gather.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true

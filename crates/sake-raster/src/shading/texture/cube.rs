@@ -138,7 +138,7 @@ pub(super) fn stepped(direction: [f32; 3], steps: [[f32; 3]; 2], half: f32) -> f
 ///
 /// # 契約
 /// - 後: 出た向きの面の、縁の一列の中のテクセル @test(crossed_texels_stay_inside)
-fn across_edge(face: Face, column: i32, row: i32, edge: i32) -> (Face, i32, i32) {
+pub(super) fn across_edge(face: Face, column: i32, row: i32, edge: i32) -> (Face, i32, i32) {
     // 面の一辺を `edge` 倍した座標で、テクセルの中心は奇数。外へ出る成分は面の端 (±edge)、法線は一つ内側。
     let centre = |index: i32| index.saturating_mul(2).saturating_add(1).saturating_sub(edge);
     let outer = |index: i32| if index < 0 { edge.wrapping_neg() } else { edge };
@@ -177,27 +177,27 @@ fn across_edge(face: Face, column: i32, row: i32, edge: i32) -> (Face, i32, i32)
 }
 
 /// 一つの段の立方体。
-struct Level<'a> {
+pub(super) struct Level<'a> {
     /// 資源のバイト。
-    bytes: &'a [u8],
+    pub(super) bytes: &'a [u8],
     /// 6 面。
-    faces: &'a [Vec<Slab>; 6],
+    pub(super) faces: &'a [Vec<Slab>; 6],
     /// テクセルの並び。
-    kind: Octets,
+    pub(super) kind: Octets,
     /// 段の番号。
-    level: usize,
+    pub(super) level: usize,
 }
 
 impl Level<'_> {
     /// 面 `face` の段。
-    fn sheet(&self, face: Face) -> Sheet<'_> {
+    pub(super) fn sheet(&self, face: Face) -> Sheet<'_> {
         let levels = self.faces.get(face.index()).absent(Absent::PastEnd, &self.faces[0]);
         let surface = levels.get(self.level).or(levels.last()).copied().absent(Absent::PastEnd, Slab { offset: 0, row: 0, width: 1, height: 1 });
         Sheet { bytes: self.bytes, surface }
     }
 
     /// 面 `face` の面の中のテクセル。
-    fn texel(&self, face: Face, column: i32, row: i32) -> [u8; 4] {
+    pub(super) fn texel(&self, face: Face, column: i32, row: i32) -> [u8; 4] {
         self.sheet(face).octets(self.kind, column.unsigned_abs(), row.unsigned_abs())
     }
 
