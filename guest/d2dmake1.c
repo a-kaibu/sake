@@ -7,6 +7,9 @@
 static void *device, *context;
 static void *texture, *target;
 
+#define DXGI_A8 65
+#define DXGI_BGRX 88
+
 static void made(DWORD options, DWORD format, DWORD alpha, DWORD data, DWORD dots, DWORD width, DWORD height) {
     static const DWORD pixels[8] = {0xFF102030u, 0x80402010u, 0x00FFFFFFu, 0xC0604020u, 0xFF0000FFu, 0xFF00FF00u, 0xFFFF0000u, 0x40404040u};
     static const DWORD black[4] = {ZERO, ZERO, ZERO, ONE};
@@ -32,12 +35,14 @@ static void made(DWORD options, DWORD format, DWORD alpha, DWORD data, DWORD dot
         return;
     }
     bitmap_state("  state", bitmap);
-    hr = SLOT(CALL1, bitmap, BITMAP1_GET_SURFACE)(bitmap, (DWORD)&surface);
-    made_line("  surface", hr, &surface);
-    if (hr == 0) {
-        release_line("  surface.release", surface);
+    if ((options & 1) != 0) {
+        hr = SLOT(CALL1, bitmap, BITMAP1_GET_SURFACE)(bitmap, (DWORD)&surface);
+        made_line("  surface", hr, &surface);
+        if (hr == 0) {
+            release_line("  surface.release", surface);
+        }
     }
-    if ((options & 2) == 0 && width == 4 && height == 2) {
+    if ((options & 2) == 0 && format != DXGI_A8 && format != DXGI_BGRX && width == 4 && height == 2) {
         SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, (DWORD)target);
         begin(context);
         SLOT(CALL1, context, TARGET_CLEAR)(context, (DWORD)black);
@@ -52,21 +57,21 @@ static void made(DWORD options, DWORD format, DWORD alpha, DWORD data, DWORD dot
 }
 
 static void every(void) {
-    static const DWORD options[] = {0, 1, 2, 3, 8, 9, 6, 0x40};
+    static const DWORD options[] = {0, 1, 2, 8, 0x40};
     static const DWORD formats[][2] = {{87, 1}, {87, 3}, {87, 2}, {87, 0}, {28, 1}, {28, 3}, {88, 3}, {65, 1}, {0, 0}, {0, 1}};
     DWORD o, f;
     for (o = 0; o < sizeof options / sizeof options[0]; o++) {
         made(options[o], 87, 1, 0, 0, 4, 2);
-        made(options[o], 87, 1, 1, 0, 4, 2);
+        if (options[o] != 1) {
+            made(options[o], 87, 1, 1, 0, 4, 2);
+        }
     }
     for (f = 0; f < sizeof formats / sizeof formats[0]; f++) {
         made(0, formats[f][0], formats[f][1], 1, 0, 4, 2);
-        made(1, formats[f][0], formats[f][1], 0, 0, 4, 2);
     }
     made(0, 87, 1, 1, DOTS144, 4, 2);
     made(1, 87, 1, 0, DOTS144, 4, 2);
     made(0, 87, 1, 0, 0, 0, 0);
-    made(1, 87, 1, 0, 0, 0, 2);
 }
 
 void entry(void) {

@@ -15,6 +15,7 @@ use sake_save::Save;
 
 use super::D2d1;
 use super::cases::D2d1Case;
+use super::bitmap::Bitmap;
 use super::image::Image;
 use super::needs;
 use super::object::{Object, Thing, create, release, stranger, thing};
@@ -80,6 +81,11 @@ impl Carry<D2d1> for Wanting {
             }
             Self::Own { source, pixels, format } => Replied::Surface(needs::own_surface(ctx, API, source, pixels, format)?),
             Self::Make { maker, held, retain } => Replied::Word(make(ctx, maker, held, retain)?),
+            Self::Plain { maker, image, dots } => {
+                let device = thing(ctx.dll(), API, maker)?.0;
+                let bitmap = Bitmap { options: Some(0), ..Bitmap::plain(image, dots) };
+                Replied::Word(create(ctx, API, Object::Owned(device, Thing::Bitmap(bitmap)))?)
+            }
             Self::Source(surface) => Replied::Source(needs::surface_source(ctx, API, ComObject(surface))?),
             Self::Build(made) => Replied::Word(super::straight::straight(ctx, API, made)?),
             Self::Hand(surface) => Replied::Word(needs::hand_surface(ctx, surface)?),
