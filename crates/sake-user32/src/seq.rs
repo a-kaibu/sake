@@ -36,10 +36,9 @@ use sake_num::{Absent, OrAbsent};
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
 pub use self::outgoing::position;
 use self::outgoing::send_now;
-use crate::cases::User32Case;
+use crate::{User, cases::User32Case};
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use crate::User;
 use std::collections::VecDeque;
 
 use kome::ThreadId;
