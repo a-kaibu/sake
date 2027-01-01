@@ -7,6 +7,8 @@ extern crate flux_core;
 mod cfi;
 mod compact;
 mod dwarf;
+mod image;
+mod phases;
 mod reader;
 mod step;
 mod table;
@@ -16,6 +18,9 @@ mod written;
 pub use compact::{Entry, Malformed, find};
 pub use dwarf::{Described, Section, Sought};
 pub use reader::Reader;
+pub use image::{HEADER, Place, Sections, described_size, sections};
+pub use phases::{Next, Phase, reason};
+pub use cfi::Stepped;
 pub use step::{Function, Order, permutation, stepped};
 pub use table::{Frame, Personality, Tables};
 
