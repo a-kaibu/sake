@@ -14,7 +14,7 @@ use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_a
 use sake_raster::fixed3d::Block;
 use sake_raster::shading::bias::Bias;
 use sake_raster::shading::indices::Width;
-use sake_raster::shading::mesh::{Cull, Viewport};
+use sake_raster::shading::mesh::{Cull, FillMode, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, Mix, Side, Stencil, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
 use sake_raster::shading::texture::{Reach, Reduction, Sampler, Octets, Texels, Wide};

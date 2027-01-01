@@ -4,12 +4,22 @@
 //! - 向きは三角形の向き。面積の無い三角形は裏 (反時計回り) として扱う。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_save::Save;
 
 use super::math;
 use super::bias::Bias;
-use super::mesh::{self, Corner, Cull, Face, Facing, FillMode, Point, Spot, Viewport};
+use super::mesh::{self, Corner, Cull, Face, Facing, Point, Spot, Viewport};
 use crate::drawing::{Outline, Plane};
 use crate::fixed3d::Line;
+
+/// 三角形の塗り方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum FillMode {
+    /// 面を塗る。
+    Solid,
+    /// 辺の線だけを描く (D3D11_FILL_WIREFRAME)。
+    Edges,
+}
 
 /// 画素ごとの覆い: 三角形の内側か、線。
 #[derive(Clone, Copy, Debug)]

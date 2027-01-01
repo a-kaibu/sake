@@ -16,6 +16,7 @@ use crate::geom::edge;
 use super::bias::Bias;
 use super::math;
 use super::wire::{self, Cover};
+pub use super::wire::FillMode;
 use crate::single::{narrow, nearest_f32, trunc_i32};
 
 /// 1 画素の分け方。
@@ -209,15 +210,6 @@ impl Face {
 /// - 後: 左か、同じ左で下なら `true` @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
 fn leads([x, y]: [f32; 2], [left, bottom]: [f32; 2]) -> bool {
     x < left || (x == left && y > bottom)
-}
-
-/// 三角形の塗り方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum FillMode {
-    /// 面を塗る。
-    Solid,
-    /// 辺の線だけを描く (D3D11_FILL_WIREFRAME)。
-    Edges,
 }
 
 /// 三角形の面の扱い。
