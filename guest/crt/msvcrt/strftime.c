@@ -52,7 +52,22 @@ static void emit_number(Written *out, int value, int width, int plain) {
     }
 }
 
-/* 時間帯の名前 (夏時間の欄が 0 でなければ夏時間の名前)。 */
+/* 日付と時刻をまとめた字 (c・x) の数は、欄を検めずに下の width 桁を書く (msvcrt の _store_num)。負の数は '0' より
+ * 前の字になる。 */
+static void emit_digits(Written *out, int value, int width) {
+    char digits[4];
+    int count;
+    for (count = 0; count < width; count++) {
+        digits[count] = (char)('0' + value % 10);
+        value /= 10;
+    }
+    while (count > 0) {
+        emit(out, (unsigned char)digits[--count]);
+    }
+}
+
+/* 時間帯の名前 (夏時間の欄が 0 でなければ夏時間の名前)。広い字の形は入れ物に入る所まで書き、狭い字の形と違って
+ * 失敗にしない。 */
 static void emit_zone(Written *out, int daylight) {
     TIME_ZONE_INFORMATION zone;
     const WCHAR *name;
@@ -65,7 +80,7 @@ static void emit_zone(Written *out, int daylight) {
     GetTimeZoneInformation(&zone);
     name = daylight != 0 ? zone.daylight_name : zone.standard_name;
     if (out->wide) {
-        while (*name != 0) {
+        while (*name != 0 && out->used + 1 < out->room) {
             emit(out, *name++);
         }
         return;
@@ -140,8 +155,7 @@ static int emit_field(Written *out, unsigned int letter, int plain, const int *t
         emit_text(out, tm[2] < 12 ? "AM" : "PM", 2);
         return 1;
     case 'S':
-        /* 60 と 61 は閏秒。 */
-        if (!WITHIN(tm[0], 0, 61)) {
+        if (!WITHIN(tm[0], 0, 59)) {
             return 0;
         }
         emit_number(out, tm[0], 2, plain);
@@ -160,35 +174,35 @@ static int emit_field(Written *out, unsigned int letter, int plain, const int *t
         emit_number(out, tm[6], 1, plain);
         return 1;
     case 'x':
-        if (!WITHIN(tm[3], 1, 31) || !WITHIN(tm[4], 0, 11) || !WITHIN(tm[5], -1900, 8099) || !WITHIN(tm[6], 0, 6)) {
+        /* 短い日付は MM/dd/yy、'#' は長い日付 dddd, MMMM dd, yyyy。どちらも数は 0 詰めのまま。 */
+        if (!WITHIN(tm[3], 1, 31) || !WITHIN(tm[4], 0, 11) || (plain && !WITHIN(tm[6], 0, 6))) {
             return 0;
         }
-        /* '#' は長い日付 (dddd, MMMM dd, yyyy) の 0 詰めの無い形。 */
         if (plain) {
             emit_text(out, DAY_NAMES[tm[6]], 9);
             emit_text(out, ", ", 2);
             emit_text(out, MONTH_NAMES[tm[4]], 9);
             emit(out, ' ');
-            emit_number(out, tm[3], 2, 1);
+            emit_digits(out, tm[3], 2);
             emit_text(out, ", ", 2);
-            emit_number(out, tm[5] + 1900, 4, 1);
+            emit_digits(out, tm[5] + 1900, 4);
             return 1;
         }
-        emit_number(out, tm[4] + 1, 2, 0);
+        emit_digits(out, tm[4] + 1, 2);
         emit(out, '/');
-        emit_number(out, tm[3], 2, 0);
+        emit_digits(out, tm[3], 2);
         emit(out, '/');
-        emit_number(out, (tm[5] + 1900) % 100, 2, 0);
+        emit_digits(out, (tm[5] + 1900) % 100, 2);
         return 1;
     case 'X':
-        if (!WITHIN(tm[2], 0, 23) || !WITHIN(tm[1], 0, 59) || !WITHIN(tm[0], 0, 61)) {
+        if (!WITHIN(tm[2], 0, 23) || !WITHIN(tm[1], 0, 59) || !WITHIN(tm[0], 0, 59)) {
             return 0;
         }
-        emit_number(out, tm[2], 2, plain);
+        emit_digits(out, tm[2], 2);
         emit(out, ':');
-        emit_number(out, tm[1], 2, plain);
+        emit_digits(out, tm[1], 2);
         emit(out, ':');
-        emit_number(out, tm[0], 2, plain);
+        emit_digits(out, tm[0], 2);
         return 1;
     case 'y':
     case 'Y':

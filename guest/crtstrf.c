@@ -62,7 +62,7 @@ static void wide(const unsigned short *format, const struct tm *tm, SIZE_T room)
 }
 
 /* %z と %Z は実行する機械の時間帯の名前なので、GetTimeZoneInformation の名前と同じかだけを書く。 */
-static void zone_names(int daylight, const char *format) {
+static void zone_names(int daylight, const char *format, SIZE_T room) {
     TIME_ZONE_INFORMATION zone;
     struct tm at = {0, 0, 0, 1, 0, 100, 6, 0, 0};
     const unsigned short *name;
@@ -73,7 +73,7 @@ static void zone_names(int daylight, const char *format) {
     GetTimeZoneInformation(&zone);
     name = daylight > 0 ? zone.daylight_name : zone.standard_name;
     *_errno() = 0;
-    count = strftime(text, sizeof(text), format, &at);
+    count = strftime(text, room, format, &at);
     while (units < 32 && name[units] != 0) {
         units++;
     }
@@ -86,15 +86,39 @@ static void zone_names(int daylight, const char *format) {
     line("  errno", (DWORD)*_errno());
 }
 
+/* 時間帯の名前の途中で入れ物が尽きる時。 */
+static void zone_cut(void) {
+    static const unsigned short format[] = {'a', 'b', '%', 'Z', 0};
+    static const struct tm at = {0, 0, 0, 1, 0, 100, 6, 0, 0};
+    unsigned short units[16];
+    SIZE_T count;
+    SIZE_T room;
+    for (room = 3; room < 7; room++) {
+        text[0] = '?';
+        *_errno() = 0;
+        count = strftime(text, room, "ab%Z", &at);
+        line("narrow", (DWORD)count);
+        line("  errno", (DWORD)*_errno());
+        line("  first", (DWORD)(unsigned char)text[0]);
+        units[0] = '?';
+        *_errno() = 0;
+        count = wcsftime(units, room, format, &at);
+        line("wide", (DWORD)count);
+        line("  errno", (DWORD)*_errno());
+        line("  first", units[0]);
+    }
+}
+
 void entry(void) {
     static const struct tm early = {5, 4, 3, 2, 0, 95, 1, 1, 0};
     static const struct tm late = {59, 59, 23, 31, 11, 8099, 0, 364, 0};
     static const struct tm first = {0, 0, 0, 1, 0, -1900, 0, 0, 0};
-    static const struct tm noon = {61, 0, 12, 14, 2, 100, 2, 73, 0};
-    static const unsigned short whole[] = {'%', 'c', '|', '%', '#', 'c', '|', 0x3042, '%', 'Z', 0};
+    static const struct tm noon = {59, 0, 12, 14, 2, 100, 2, 73, 0};
+    static const unsigned short whole[] = {'%', 'c', '|', '%', '#', 'c', '|', 0x3042, 0};
     static const unsigned short bad[] = {'a', '%', 'Q', 'b', 0};
-    static const char *const wrong[] = {"%a %A %w %U %W", "%b %B %m", "%d %x", "%H %I %p %X", "%M", "%S", "%j", "%y %Y", "%%", "%"};
+    static const char *const wrong[] = {"%a %A %w %U %W", "%b %B %m", "%d %x", "%H %I %p %X", "%M", "%S", "%j", "%y %Y", "%%", "%", "%x", "%#x", "%#c"};
     struct tm broken;
+    struct tm leap = {0, 0, 0, 1, 0, 100, 6, 0, 0};
     int field;
     int at;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -107,12 +131,16 @@ void entry(void) {
     put("first\r\n");
     try_with("%c|%#c|%y|%#y|%Y|%#Y|%I|%#I|%p", &first, sizeof(text));
     put("zone\r\n");
-    zone_names(0, "%z");
-    zone_names(0, "%Z");
-    zone_names(1, "%Z");
-    zone_names(0, "%#z");
+    zone_names(0, "%z", sizeof(text));
+    zone_names(0, "%Z", sizeof(text));
+    zone_names(1, "%Z", sizeof(text));
+    zone_names(0, "%#z", sizeof(text));
+    zone_cut();
     put("noon\r\n");
     try_with("%c|%I|%p|%S", &noon, sizeof(text));
+    leap.sec = 60;
+    try_with("%S", &leap, sizeof(text));
+    try_with("%X", &leap, sizeof(text));
     put("rooms\r\n");
     for (at = 0; at < 8; at++) {
         try_with("ab%Y", &early, (SIZE_T)at);
@@ -130,7 +158,7 @@ void entry(void) {
             ((int *)&broken)[field] = outside[field][side];
             put_hex((DWORD)field);
             put("\r\n");
-            for (at = 0; at < 10; at++) {
+            for (at = 0; at < 13; at++) {
                 try_with(wrong[at], &broken, sizeof(text));
             }
         }
