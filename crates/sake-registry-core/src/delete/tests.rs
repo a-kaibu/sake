@@ -1,3 +1,4 @@
+use crate::keys::{Need, Unusable};
 use proptest::prelude::*;
 
 use super::*;
@@ -12,7 +13,7 @@ fn deleted(machine: &mut Machine, under: Hkey, name: &str) -> u32 {
 }
 
 proptest! {
-    /// 子のあるキーは一つでは消えず、子から順に消せば消える。消したキーのハンドルは測っていない。
+    /// 子のあるキーは一つでは消えず、子から順に消せば消える。消したキーのハンドルは使えない。
     #[test]
     fn only_a_leaf_is_deleted_alone(path in prop::collection::vec("[a-c]{1,3}", 1..4)) {
         let mut machine = Machine::new();
@@ -25,7 +26,7 @@ proptest! {
             prop_assert_eq!(deleted(&mut machine, base, &path[..depth].join("\\")), 0);
             prop_assert_eq!(deleted(&mut machine, base, &path[..depth].join("\\")), WinError::FILE_NOT_FOUND.number());
         }
-        prop_assert!(matches!(machine.keys().resolve(leaf), Err(Halt::Refused(_))));
+        prop_assert!(matches!(machine.keys().lookup(leaf, Need::Nothing), Ok(Err(Unusable::Refused(_)))));
         prop_assert_eq!(reg_delete_key::<Ansi>(machine.keys(), (base, NULL)).unwrap().value, WinError::INVALID_PARAMETER.number());
     }
 
@@ -43,14 +44,14 @@ proptest! {
         let (key, _) = machine.create(base, "top", rights);
         machine.spell(Encoding::Ansi, NAME, "top");
         let done = reg_delete_tree::<Ansi>(machine.keys(), if named { (base, NAME) } else { (key, NULL) }).unwrap().value;
-        let user = machine.keys().resolve(base).unwrap().unwrap().id;
+        let user = machine.keys().lookup(base, Need::Nothing).unwrap().unwrap().id;
         let left = machine.registry.child(user, &crate::tree::units("top"));
         if named {
             prop_assert_eq!((done, left), (0, None));
         } else {
             let kept = usize::from(rights == 1);
             prop_assert_eq!(done, if rights == 1 { WinError::ACCESS_DENIED.number() } else { 0 });
-            let Opened { id, .. } = machine.keys().resolve(top).unwrap().unwrap();
+            let Opened { id, .. } = machine.keys().lookup(top, Need::Nothing).unwrap().unwrap();
             let node = machine.registry.node(id).unwrap();
             prop_assert_eq!((node.children.len(), node.values.len()), (0, kept));
         }
