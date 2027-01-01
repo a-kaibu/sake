@@ -22,7 +22,7 @@ static BITMAPINFO256 info;
 static DWORD *pixels;
 static HDC memory;
 
-static void draw(const char *name, const char *text, int count, int tabs, const int *stops, int origin, UINT align, int mode) {
+static void draw_at(int start, const char *name, const char *text, int count, int tabs, const int *stops, int origin, UINT align, int mode) {
     POINT at;
     DWORD result, error;
     int x, y;
@@ -33,7 +33,7 @@ static void draw(const char *name, const char *text, int count, int tabs, const 
     SetTextAlign(memory, align);
     MoveToEx(memory, 9, 1, 0);
     SetLastError(1234);
-    result = TabbedTextOutA(memory, 40, 2, text, count, tabs, stops, origin);
+    result = TabbedTextOutA(memory, start, 2, text, count, tabs, stops, origin);
     error = GetLastError();
     GetCurrentPositionEx(memory, &at);
     GdiFlush();
@@ -58,6 +58,16 @@ static void draw(const char *name, const char *text, int count, int tabs, const 
     }
 }
 
+static void draw(const char *name, const char *text, int count, int tabs, const int *stops, int origin, UINT align, int mode) {
+    draw_at(40, name, text, count, tabs, stops, origin, align, mode);
+}
+
+static const int equal[2] = {16, 50};
+static const int zero[2] = {0, 90};
+static const int unordered[3] = {90, 50, 120};
+static const int narrow[2] = {-30, -120};
+static const int minus[1] = {-30};
+static const int twenty[1] = {20};
 static const int two[2] = {50, 90};
 static const int one[1] = {30};
 static const int right[2] = {-60, -110};
@@ -90,5 +100,21 @@ void entry(void) {
     draw("update", "a\tbc\td", 6, 2, two, 9, 1, 2);
     draw("right.align", "a\tbc\td", 6, 2, two, 40, 2, 2);
     draw("center.align", "a\tbc\td", 6, 2, two, 40, 6, 2);
+    draw("equal", "ab\tc", 4, 2, equal, 40, 0, 2);
+    draw("equal.default", "aaaaaaaa\tb", 10, 0, 0, 40, 0, 2);
+    draw("equal.right", "aa\t12", 5, 2, narrow, 40, 0, 2);
+    draw("right.wide", "a\twwww\tb", 8, 2, narrow, 40, 0, 2);
+    draw("zero", "a\tb\tc", 5, 2, zero, 40, 0, 2);
+    draw("unordered", "a\tb\tc\td", 7, 3, unordered, 40, 0, 2);
+    draw("one.negative", "a\t12\t3", 6, 1, minus, 40, 0, 2);
+    draw("one.equal", "aaaaa\tb", 7, 1, twenty, 40, 0, 2);
+    draw("origin.after", "a\tb\tc", 5, 1, twenty, 100, 0, 2);
+    draw("origin.negative", "a\tb", 3, 0, 0, -10, 0, 2);
+    draw_at(100, "update.far", "a\tb", 3, 2, two, 40, 1, 2);
+    draw_at(100, "update.plain", "abc", 3, 0, 0, 0, 1, 2);
+    draw_at(5, "update.left", "a\tb\t", 4, 2, two, 40, 3, 2);
+    SelectObject(memory, GetStockObject(17));
+    draw("gui", "a\tb\tc", 5, 0, 0, 40, 0, 2);
+    draw("gui.two", "a\tb\tc", 5, 2, two, 40, 0, 2);
     ExitProcess(42);
 }
