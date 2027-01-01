@@ -157,6 +157,20 @@ pub enum Function {
     Closedir,
     /// `getcwd`
     Getcwd,
+    /// `uname`
+    Uname,
+    /// `gethostname`
+    Gethostname,
+    /// `_dyld_image_count`
+    ImageCount,
+    /// `_dyld_get_image_header`
+    ImageHeader,
+    /// `_dyld_get_image_name`
+    ImageName,
+    /// `_dyld_get_image_vmaddr_slide`
+    ImageSlide,
+    /// `dlsym`
+    Dlsym,
     /// `signal`
     Signal,
     /// `pthread_sigmask`
