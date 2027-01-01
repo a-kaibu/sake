@@ -51,6 +51,6 @@ proptest! {
                 prop_assert_eq!((name, Some(*imp)), (same, shifted(*from)));
             }
         }
-        prop_assert_eq!(moved.classes.each_ref().map(|class| class.superclass), [Some(object), Some(moved.classes[0].at), Some(object), Some(object), Some(object)]);
+        prop_assert_eq!(moved.classes.each_ref().map(|class| class.superclass), [Some(object), Some(moved.classes[0].at), Some(object), Some(object), Some(object), Some(object), Some(object)]);
     }
 }
