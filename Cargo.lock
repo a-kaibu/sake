@@ -2647,7 +2647,6 @@ dependencies = [
  "sake-guestbuild",
  "sake-guestmem",
  "sake-host-fake",
- "sake-isa",
  "sake-jit",
  "sake-mac-core",
  "sake-mac-unwind",

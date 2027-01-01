@@ -25,7 +25,6 @@ sake-net-core.workspace = true
 sake-mac-unwind.workspace = true
 sake-macho.workspace = true
 sake-process.workspace = true
-sake-isa.workspace = true
 sake-x64.workspace = true
 sake-cpu.workspace = true
 

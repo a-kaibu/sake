@@ -20,7 +20,6 @@ use sake_x64::Reg;
 mod load;
 mod screen;
 mod signals;
-mod far;
 mod trap;
 use trap::trapped;
 mod threads;
@@ -246,7 +245,7 @@ impl Process {
         let cpu = &mut self.cpu;
         let ran = spaces.of(self.process).turn(self.thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
-            let exit = far::settled(cpu, memory, exit);
+            let exit = cpu.settle_untabled_far(memory, exit);
             let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
