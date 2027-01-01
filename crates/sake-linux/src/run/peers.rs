@@ -1,5 +1,8 @@
 //! process_vm_readv・process_vm_writev: 二つのプロセスのメモリの間で写す。追っていなくてもよい。
 
+use sake_linux_core::userns::places::Asker;
+use sake_linux_core::userns::table::Users;
+
 use crate::calls::PeerMemory;
 use crate::end::{Case, End};
 use crate::errno::Errno;
@@ -40,7 +43,7 @@ impl<'a> Cursor<'a> {
 
 impl<M: Machine> Processes<M> {
     /// 相手のスレッドの番号 `thread` の空間。呼んだプロセスが写してよい相手だけ。
-    fn peer(&self, task: &Task<M::Cpu>, thread: u32) -> Result<Result<kome::ProcessId, Errno>, Case> {
+    fn peer(&self, task: &Task<M::Cpu>, thread: u32, users: &Users) -> Result<Result<kome::ProcessId, Errno>, Case> {
         let pid = task.process.number();
         if thread == pid || thread == task.thread || self.tasks.sibling(pid, thread).is_some() {
             return Ok(Ok(task.placed.process));
@@ -48,10 +51,12 @@ impl<M: Machine> Processes<M> {
         let mine = task.own.credentials();
         // (実行の外のプロセスのメモリは持たない)
         if thread == self.outer.process || self.outsiders.iter().any(|holder| holder.process == thread) {
-            return if mine.user == 0 { Err(Case::OtherProcess) } else { Ok(Err(Errno::NotPermitted)) };
+            return if mine.user.number() == 0 { Err(Case::OtherProcess) } else { Ok(Err(Errno::NotPermitted)) };
         }
-        let Some((_, entry)) = self.tasks.thread(thread) else { return Ok(Err(Errno::NoProcess)) };
-        if !mine.may_attach(entry.strand.own.credentials()) {
+        let Some((held, entry)) = self.tasks.thread(thread) else { return Ok(Err(Errno::NoProcess)) };
+        // (追い始めと同じ判断。利用者の名前空間の権限が届かない相手は読めない)
+        let reach = users.reach(Asker { process: pid, user: mine.user }, held.number());
+        if !mine.may_attach(entry.strand.own.credentials(), reach) {
             return Ok(Err(Errno::NotPermitted));
         }
         Ok(Ok(entry.strand.placed.process))
@@ -63,8 +68,8 @@ impl<M: Machine> Processes<M> {
     /// - 拒む: いない相手は ESRCH、追えない資格の相手は EPERM、一つも写せなければ EFAULT
     /// - 後: 読めて書けた長さ。触れられない番地に当たれば、その前まで @test(ptrace_behaves_like_linux)
     /// - 失敗: 変えうる self, memories — 途中まで写して止まる
-    pub(super) fn move_memory(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, moving: &PeerMemory) -> Result<Result<u64, Case>, End> {
-        let other = match self.peer(task, moving.process) {
+    pub(super) fn move_memory(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, moving: &PeerMemory, users: &Users) -> Result<Result<u64, Case>, End> {
+        let other = match self.peer(task, moving.process, users) {
             Ok(Ok(other)) => other,
             Ok(Err(errno)) => return Ok(Ok(failure(errno))),
             Err(case) => return Ok(Err(case)),

@@ -9,7 +9,6 @@ use sake_winapi::portable::{HandleOut, SecurityIn};
 use sake_winapi::security::inherits;
 use sake_winapi::step::{Answer, Halt};
 
-use crate::answers::view_of;
 use crate::cases::RegistryCase;
 use crate::keys::{Form, Keys, PREDEFINED_FIRST, Stop, finish, refused};
 use crate::names::{Spelling, child, parts};
@@ -69,10 +68,10 @@ pub(crate) fn create_path(registry: &mut Registry, from: KeyId, name: &[u16], (n
 /// `RegCreateKeyEx(キー, 名前, reserved, クラス, options, access, セキュリティ, 結果, 作ったか)`。
 ///
 /// # 契約
-/// - 拒む: REG_OPTION_VOLATILE のほかの options、クラスの名前、[`inherits`] の拒むセキュリティ属性、[`view_of`] の拒む WOW64 の見え方、空の名前、
+/// - 拒む: REG_OPTION_VOLATILE のほかの options、クラスの名前、[`inherits`] の拒むセキュリティ属性、[`Keys::view_start`] の拒む WOW64 の見え方、空の名前、
 ///   読めない引数、[`parts`]・[`child`] の拒む名前、書けない受け取り先
 /// - 後: 名前の先のキーを (無ければ途中も) 作って `access` の権利で開き、`*result` にハンドル、最後の引数に REG_CREATED_NEW_KEY か
-///   REG_OPENED_EXISTING_KEY を書いて 0。属性の継承の印はハンドルの印にする。0 でない reserved は何も書かずに ERROR_INVALID_PARAMETER。WOW64 の見え方は [`view_of`] の通りで、両方の印は `*result` を NULL にして
+///   REG_OPENED_EXISTING_KEY を書いて 0。属性の継承の印はハンドルの印にする。0 でない reserved は何も書かずに ERROR_INVALID_PARAMETER。WOW64 の見え方は [`Keys::view_start`] の通りで、両方の印は `*result` を NULL にして
 ///   ERROR_INVALID_PARAMETER @test(sake::guests regwowcreate::the_default_host_matches_windows)。
 ///   揮発のキーの下に残るキーを作る呼び出しは ERROR_CHILD_MUST_BE_VOLATILE で `*result` を NULL にする (途中のキーが在ったときだけ最後の
 ///   引数に REG_OPENED_EXISTING_KEY を書く) @test(sake::guests regvolatile::the_default_host_matches_windows)。
@@ -100,13 +99,12 @@ fn create_ex(keys: &mut Keys<'_>, chars: Encoding, (key, name, reserved, class, 
         return Err(refused(RegistryCase::ClassName).into());
     }
     let inherit = !security.is_null() && inherits(keys.guest.reborrow(), security)?;
-    let view = view_of(key, access).ok_or_else(|| refused(RegistryCase::Wow64KeyView))?;
     let name = keys.name(chars, name)?;
     if name.is_empty() {
         return Err(refused(RegistryCase::EmptyName).into());
     }
     let from = keys.opened(key)?.id;
-    let from = match keys.viewed(view, from) {
+    let from = match keys.view_start(key, from, (&name, access))? {
         Ok(from) => from,
         Err(error) => return Err(keys.cleared(result, error)),
     };
