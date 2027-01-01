@@ -1,0 +1,48 @@
+verlangpick: start
+own.size=0x00000274 error=0x00000000 handle=0x00000000
+own.info=0x00000001 error=0x00000000 version=0x00000001
+en_ja.size=0x00000274 error=0x00000000 handle=0x00000000
+en_ja.info=0x00000001 error=0x00000000 version=0x00000001
+de_ja.size=0x00000274 error=0x00000000 handle=0x00000000
+de_ja.info=0x00000001 error=0x00000000 version=0x00000001
+de_fr.size=0x00000274 error=0x00000000 handle=0x00000000
+de_fr.info=0x00000001 error=0x00000000 version=0x00000001
+fr_ja.size=0x00000274 error=0x00000000 handle=0x00000000
+fr_ja.info=0x00000001 error=0x00000000 version=0x00000001
+neutral_de.size=0x00000274 error=0x00000000 handle=0x00000000
+neutral_de.info=0x00000001 error=0x00000000 version=0x00000001
+neutral_en.size=0x00000274 error=0x00000000 handle=0x00000000
+neutral_en.info=0x00000001 error=0x00000000 version=0x00000001
+de_gb.size=0x00000274 error=0x00000000 handle=0x00000000
+de_gb.info=0x00000001 error=0x00000000 version=0x00000001
+gb_au.size=0x00000274 error=0x00000000 handle=0x00000000
+gb_au.info=0x00000001 error=0x00000000 version=0x00000001
+de_user.size=0x00000274 error=0x00000000 handle=0x00000000
+de_user.info=0x00000001 error=0x00000000 version=0x00000001
+de_system.size=0x00000274 error=0x00000000 handle=0x00000000
+de_system.info=0x00000001 error=0x00000000 version=0x00000001
+english_de.size=0x00000274 error=0x00000000 handle=0x00000000
+english_de.info=0x00000001 error=0x00000000 version=0x00000001
+german_english.size=0x00000274 error=0x00000000 handle=0x00000000
+german_english.info=0x00000001 error=0x00000000 version=0x00000002
+no_type.size=0x00000000 error=0x00000715 handle=0x00000000
+no_type.info=0x00000000 error=0x00000715
+other_name.size=0x00000000 error=0x00000715 handle=0x00000000
+other_name.info=0x00000000 error=0x00000715
+nodir.size=0x00000000 error=0x00000002 handle=0x00000000
+nodir.info=0x00000000 error=0x00000002
+directory.size=0x00000000 error=0x00000714 handle=0x00000000
+directory.info=0x00000000 error=0x00000714
+trailing.size=0x00000000 error=0x00000714 handle=0x00000000
+trailing.info=0x00000000 error=0x00000714
+invalid.size=0x00000000 error=0x00000002 handle=0x00000000
+invalid.info=0x00000000 error=0x00000002
+empty.size=0x00000000 error=0x00000714 handle=0x00000000
+empty.info=0x00000000 error=0x00000714
+missing.size=0x00000000 error=0x00000002 handle=0x00000000
+missing.info=0x00000000 error=0x00000002
+unshared.size=0x00000000 error=0x00000714 handle=0x00000000
+unshared.info=0x00000000 error=0x00000714
+writing.size=0x00000000 error=0x00000714 handle=0x00000000
+writing.info=0x00000000 error=0x00000714
+verlangpick: exit

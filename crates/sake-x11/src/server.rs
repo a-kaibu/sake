@@ -4,9 +4,11 @@
 //! 返事・誤り・出来事は接続ごとに溜まり、[`Server::take`] で取り出す。
 
 use sake_num::{Absent, OrAbsent as _};
+mod arc;
 mod configure;
 mod controls;
 mod colormap;
+mod named;
 mod crossing;
 mod focus;
 mod grab;

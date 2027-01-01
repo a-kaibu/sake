@@ -7,7 +7,9 @@
 //!   外の一重は塗る。中は塗らず、矩形も返さない。
 //! - 縁の形があるのに辺も BF_MIDDLE も無ければ失敗する。
 
+mod diagonal;
 mod draw;
+pub use self::diagonal::{LONGEST, diagonal};
 pub(crate) use self::draw::{read_sides, write_sides};
 pub use self::draw::{DrawEdge, Drawing, Fills, Rest};
 
@@ -22,6 +24,8 @@ pub const TOP: u32 = 0x0002;
 pub const RIGHT: u32 = 0x0004;
 /// BF_BOTTOM。
 pub const BOTTOM: u32 = 0x0008;
+/// BF_DIAGONAL。
+pub const DIAGONAL: u32 = 0x0010;
 /// BF_MIDDLE。
 pub const MIDDLE: u32 = 0x0800;
 /// BF_SOFT。
@@ -89,6 +93,13 @@ fn layers(shape: u8, flags: u32) -> [Option<(u8, u8)>; 2] {
     }
 }
 
+/// 縁の形が正しいかと、描く形。
+const fn shaped(shape: u8, flags: u32) -> (bool, u8) {
+    let valid = flags & (FLAT | MONO) != 0 || (shape & 0b1100 != 0b1100 && shape & 0b11 != 0b11);
+    // 外の形だけの番号には内の色が無く、両方立った 3 には色が無い。
+    (valid, if valid { shape } else { shape & 0b11 })
+}
+
 /// `rect` (左・上・右・下) に、縁の形 `shape` と旗 `flags` で DrawEdge をする。
 ///
 /// # 契約
@@ -96,9 +107,7 @@ fn layers(shape: u8, flags: u32) -> [Option<(u8, u8)>; 2] {
 /// - 後: 上の決まりの塗りと矩形と答え @test(a_valid_edge_keeps_its_paint_inside_the_rect) @test(sake::guests drawedge::the_default_host_matches_windows) @test(sake::guests drawsmall::the_default_host_matches_windows)
 #[must_use]
 pub fn edge(rect: [i32; 4], shape: u8, flags: u32) -> Edge {
-    let valid = flags & (FLAT | MONO) != 0 || (shape & 0b1100 != 0b1100 && shape & 0b11 != 0b11);
-    // 外の形だけの番号には内の色が無く、両方立った 3 には色が無い。
-    let shown = if valid { shape } else { shape & 0b11 };
+    let (valid, shown) = shaped(shape, flags);
     let mut fills = Vec::new();
     let [mut left, mut top, mut right, mut bottom] = rect;
     for (lit, shaded) in layers(shown, flags).into_iter().flatten() {

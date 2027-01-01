@@ -106,8 +106,11 @@ fn an_own_bitmap_is_measured_only_as_a_target() {
     let surface = Replied::Surface(world.source);
     let made = CreateOwnBitmap::resume(surfacing(&mut world, &mut memory), next, surface);
     assert!(matches!(made, Ok(Step::Ask(Wanting::Make { retain: false, .. }, _))));
-    put(&mut memory, 0x110, &[0]);
+    put(&mut memory, 0x110, &[4]);
     assert!(CreateOwnBitmap::start(surfacing(&mut world, &mut memory), args).is_err());
+    put(&mut memory, 0x110, &[0]);
+    let plain = CreateOwnBitmap::start(surfacing(&mut world, &mut memory), args);
+    assert!(matches!(plain, Ok(Step::Ask(Wanting::Plain { maker: 1, .. }, _))));
 }
 
 #[test]

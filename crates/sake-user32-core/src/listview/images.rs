@@ -40,15 +40,13 @@ pub struct Images {
     pub shared: bool,
 }
 
-/// LVM_SETIMAGELIST の引数と一覧のフォント。
+/// LVM_SETIMAGELIST の引数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Given {
     /// LVSIL_*。
     pub kind: u32,
     /// 像のリスト。
     pub handle: u32,
-    /// 一覧に WM_SETFONT があったか。
-    pub own_font: bool,
 }
 
 /// LVM_SETIMAGELIST の次。
@@ -66,13 +64,13 @@ pub enum Set {
 /// 像のリストを受ける。
 ///
 /// # 契約
-/// - 拒む: 状態の像のリストと他の種類と、WM_SETFONT の後の小さい像 (行の高さを測っていない) は `ListItemForm` @test(a_list_is_kept_and_the_old_answered)
+/// - 拒む: 状態の像のリストと他の種類は `ListItemForm` @test(a_list_is_kept_and_the_old_answered)
 /// - 後: 大きい像と小さい像の 0 は覚えて前のもの、他の小さい像は大きさを問う @test(sake::guests listimages::the_default_host_matches_windows)
-pub const fn set_list(images: &mut Images, Given { kind, handle, own_font }: Given) -> Result<Set, User32Case> {
+pub const fn set_list(images: &mut Images, Given { kind, handle }: Given) -> Result<Set, User32Case> {
     match kind {
         NORMAL => Ok(Set::Answer(core::mem::replace(&mut images.large, handle))),
         SMALL if handle == 0 => Ok(Set::Answer(core::mem::replace(&mut images.small, 0))),
-        SMALL if !own_font => Ok(Set::Measure { old: images.small }),
+        SMALL => Ok(Set::Measure { old: images.small }),
         _ => Err(User32Case::ListItemForm),
     }
 }
@@ -105,15 +103,15 @@ pub const fn destroyed(Images { small, large, shared, .. }: Images) -> Option<(u
     Some((first, rest))
 }
 
-/// 小さい像のリスト `handle` の大きさを覚えて、行の高さを返す。
+/// 小さい像のリスト `handle` の大きさを覚えて、文字の行が `text` の一覧の行の高さを返す。
 ///
 /// # 契約
 /// - 後: 行は [`row_for_icon`] @test(a_sized_icon_sets_the_row)
 #[must_use]
-pub fn sized(images: &mut Images, handle: u32, icon: Icon) -> RowHeight {
+pub fn sized(images: &mut Images, handle: u32, icon: Icon, text: RowHeight) -> RowHeight {
     images.small = handle;
     images.icon = Some(icon);
-    row_for_icon(icon.height)
+    row_for_icon(icon.height, text)
 }
 
 /// 一覧の像の幅 (像が無ければ 0)。
