@@ -19266,6 +19266,20 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "kernpair"
+about = "DrawTextW の字の組の詰めを書くゲスト (`guest/kernpair.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
+name = "kernmore"
+about = "DrawTextW の字の組の詰めの境目を書くゲスト (`guest/kernmore.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "regclass"
 about = "レジストリのキーのクラスの名前 (`guest/regclass.c`)。"
 golden = true

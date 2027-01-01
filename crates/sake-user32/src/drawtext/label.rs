@@ -14,6 +14,7 @@ use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{read_rect_16, unsupported};
 use crate::cases::User32Case;
+use sake::win::kernel32::codepage;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
@@ -34,7 +35,7 @@ pub(super) fn plain(text: &[u8]) -> bool {
 ///
 /// # 契約
 /// - 拒む: [`read`] と [`needs::text_extent`] の拒むもの、読めないか書けない長方形
-/// - 後: 長方形を [`wrapped`] にして tmHeight を返し、最後のエラーを 0 にする @test(sake::guests drawtext::the_default_host_matches_windows)
+/// - 後: 幅に詰めをかけ、長方形を [`wrapped`] にして tmHeight を返し、最後のエラーを 0 にする @test(sake::guests drawtext::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 長方形を書いた後で最後のエラーを書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn measure(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -43,6 +44,8 @@ pub(super) fn measure(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect): (u32
     let Ok([left, top, _, _]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, User32Case::UnreadableRect)) };
     let size = needs::text_extent(ctx, API, dc, &bytes)?;
     let (width, height) = size;
+    let units = codepage::wide(&bytes, ctx.core().code_page).ok_or(unsupported(API, User32Case::UnreadableDrawText))?;
+    let width = super::kerns(ctx, API, dc, &units, false)?.total(width);
     let found = wrapped(Point { x: left, y: top }, Size { width, height });
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &found.bytes()).or_unsupported(API, User32Case::UnwritableRect)?;
     ctx.set_last_error(WinError::SUCCESS)?;
