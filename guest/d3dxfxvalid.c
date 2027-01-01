@@ -9,6 +9,7 @@
 #include "d3dxfx.c"
 
 #include "d3dxfxvaliddata.h"
+#include "d3dxfxpassdata.h"
 
 typedef HRESULT(WINAPI *CHOOSE)(void *, D3DXHANDLE);
 typedef HRESULT(WINAPI *NEXT)(void *, D3DXHANDLE, D3DXHANDLE *);
@@ -25,6 +26,21 @@ int _fltused = 1;
 
 /* 失敗させる呼び出し: 装置の方法の番号と、見る引数の番号と値。番号 0 は何も失敗させない。 */
 static DWORD fail_slot, fail_argument, fail_value, fail_result;
+
+/* BeginStateBlock の入れ子の深さ。記録の中の呼び出しの値は装置に残らないので書かない。 */
+static DWORD recording;
+
+static DWORD fx_hidden(DWORD slot) {
+    if (slot == 60) {
+        recording++;
+        return 1;
+    }
+    if (slot == 61) {
+        recording--;
+        return 1;
+    }
+    return recording != 0;
+}
 
 static void fx_data(DWORD slot, const DWORD *a) {
     if (slot == 70) { /* ValidateDevice */
@@ -175,6 +191,8 @@ static void usage(void) {
                                              "flag", "power", "samp", "arr[0]", "arr[2]"};
     static const char *const TECHNIQUES[] = {"used", "states", "nothing"};
     DWORD i, j;
+    D3DXHANDLE technique;
+    UINT passes = 0;
     if (!opened("usage", USAGE_EFFECT, sizeof USAGE_EFFECT)) {
         return;
     }
@@ -198,10 +216,50 @@ static void usage(void) {
         used("null technique power", "power", NULL);
         used("null technique unused", "unused", NULL);
     }
+    /* ValidateTechnique の前に、状態を保存する Begin がパスで呼ぶものを見る。 */
+    for (j = 0; j < 2; j++) {
+        technique = technique_named(TECHNIQUES[j]);
+        said("SetTechnique", METHOD(effect, 58, CHOOSE)(effect, technique));
+        said("Begin", METHOD(effect, 63, BEGIN)(effect, &passes, 0));
+        said("BeginPass", METHOD(effect, 64, PASS)(effect, 0));
+        said("EndPass", METHOD(effect, 66, EFFECT_PLAIN)(effect));
+        said("End", METHOD(effect, 67, EFFECT_PLAIN)(effect));
+    }
     for (j = 0; j < 3; j++) {
         validate(TECHNIQUES[j], technique_named(TECHNIQUES[j]));
     }
+    for (j = 0; j < 2; j++) {
+        validate(TECHNIQUES[j], technique_named(TECHNIQUES[j]));
+    }
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
+}
+
+/* プレシェーダー、サンプラーの状態、式の参照を持つ効果 (d3dxfxpass.h の記録) の引数の使われ方。 */
+static void referenced(const char *name, const DWORD *data, DWORD bytes) {
+    DWORD i, j;
+    if (!opened(name, data, bytes)) {
+        return;
+    }
+    for (i = 0; i < 40; i++) {
+        D3DXHANDLE at = METHOD(effect, 8, ELEMENT_OF)(effect, NULL, i);
+        if (at == NULL) {
+            break;
+        }
+        for (j = 0; j < 4; j++) {
+            D3DXHANDLE technique = technique_at(j);
+            if (technique == NULL) {
+                break;
+            }
+            line("used", (DWORD)METHOD(effect, 62, USED)(effect, at, technique));
+        }
+    }
+    line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
+}
+
+static void shared_effects(void) {
+    referenced("states", PASS_STATES, sizeof PASS_STATES);
+    referenced("fixed", PASS_FIXED, sizeof PASS_FIXED);
+    referenced("shaders", PASS_SHADERS, sizeof PASS_SHADERS);
 }
 
 void entry(void) {
@@ -212,6 +270,7 @@ void entry(void) {
     put("d3dxfxvalid: start\r\n");
     usage();
     validation();
+    shared_effects();
     put("d3dxfxvalid: end\r\n");
     ExitProcess(42);
 }

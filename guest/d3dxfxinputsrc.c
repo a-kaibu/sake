@@ -1,0 +1,66 @@
+/*
+ * 効果の文を D3DXCreateEffectCompiler で中身にして、語を書き出す。d3dxfxvalid の効果の中身を作るための一時のゲスト。
+ */
+#define D3DXFXSET
+#include "d3dxfx.c"
+
+IMPORT HRESULT WINAPI D3DXCreateEffectCompiler(const char *source, UINT length, const void *defines, void *include, DWORD flags, void **compiler, void **errors);
+
+typedef HRESULT(WINAPI *COMPILE_EFFECT)(void *, DWORD, void **, void **);
+typedef const void *(WINAPI *BUFFER_POINTER)(void *);
+typedef DWORD(WINAPI *BUFFER_SIZE)(void *);
+
+static const char INPUTS[] =
+    "technique all { pass p { VertexShader = asm { vs_1_1 dcl_position v0; dcl_normal v1; dcl_color v2; dcl_color1 v3;"
+    " dcl_texcoord v4; dcl_texcoord3 v5; dcl_blendweight v6; dcl_blendindices v7; dcl_psize v8; dcl_tangent v9;"
+    " dcl_binormal v10; dcl_fog v11; dcl_depth v12; dcl_position1 v13; dcl_normal1 v14; mov oPos, v0 }; } }"
+    "technique mixed { pass p { VertexShader = asm { vs_3_0 dcl_texcoord2 v5; dcl_normal v3.xy; dcl_position v1.xyz;"
+    " dcl_color v0.x; dcl_tessfactor v2; dcl_sample v4; dcl_position o0; mov o0, v1 }; } }"
+    "technique positiont { pass p { VertexShader = asm { vs_1_1 dcl_positiont v0; mov oPos, v0 }; } }"
+    "technique none { pass p { VertexShader = asm { vs_1_1 def c0, 0, 0, 0, 1; mov oPos, c0 }; } }"
+    "technique two { pass p0 { VertexShader = asm { vs_1_1 dcl_position v0; mov oPos, v0 }; }"
+    " pass p1 { VertexShader = asm { vs_1_1 dcl_normal v1; dcl_position v0; mov oPos, v0 }; } pass p2 { VertexShader = null; } }";
+
+static void compiled(const char *name, const char *source) {
+    void *compiler = NULL, *errors = NULL, *made = NULL;
+    UINT length = 0, i, count;
+    const DWORD *data;
+    while (source[length] != 0) {
+        length++;
+    }
+    put(name);
+    put("\r\n");
+    said("compiler", D3DXCreateEffectCompiler(source, length, NULL, NULL, 0, &compiler, &errors));
+    if (errors != NULL) {
+        put((const char *)METHOD(errors, 3, BUFFER_POINTER)(errors));
+    }
+    if (compiler == NULL) {
+        return;
+    }
+    errors = NULL;
+    said("CompileEffect", METHOD(compiler, 59, COMPILE_EFFECT)(compiler, 0, &made, &errors));
+    if (errors != NULL) {
+        put((const char *)METHOD(errors, 3, BUFFER_POINTER)(errors));
+    }
+    if (made == NULL) {
+        return;
+    }
+    data = (const DWORD *)METHOD(made, 3, BUFFER_POINTER)(made);
+    count = METHOD(made, 4, BUFFER_SIZE)(made) / 4;
+    line("bytes", count * 4);
+    for (i = 0; i < count; i++) {
+        put(i % 8 == 0 ? "\r\n   " : " ");
+        put_hex(data[i]);
+    }
+    put("\r\n");
+}
+
+void entry(void) {
+    (void)plain_font;
+    (void)queried;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    page = 4;
+    compiled("INPUTS", INPUTS);
+    put("d3dxfxinputsrc: end\r\n");
+    ExitProcess(42);
+}

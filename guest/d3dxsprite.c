@@ -20,7 +20,8 @@ static void fx_shader(DWORD slot, const DWORD *code, void **out);
 static void fx_data(DWORD slot, const DWORD *a);
 #endif
 #ifdef D3DXFXVALID
-/* d3dxfxvalid.c の選ぶ、装置の呼び出しの戻り値。 */
+/* d3dxfxvalid.c の選ぶ、書かない呼び出しと、装置の呼び出しの戻り値。 */
+static DWORD fx_hidden(DWORD slot);
 static DWORD fx_result(DWORD slot, const DWORD *a);
 #endif
 static DWORD called_block(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
@@ -63,13 +64,7 @@ typedef struct {
 
 #define BUFFERS 2
 static Object device = {device_table, 0};
-/* 状態ブロックを使い回すと番号が混ざるので、テクニックを多く通す d3dxfxvalid.c は多く持つ。 */
-#ifdef D3DXFXVALID
-#define BLOCKS 128
-#else
-#define BLOCKS 8
-#endif
-static Object blocks[BLOCKS];
+static Object blocks[8];
 static DWORD block_made;
 static DWORD quiet;
 static Object factory = {factory_table, 0};
@@ -225,9 +220,12 @@ static void caps(DWORD *to) {
 }
 
 static Object *new_block(void) {
-    Object *made = &blocks[block_made % BLOCKS];
+    Object *made = &blocks[block_made % 8];
     made->table = block_table;
     made->number = ++block_made;
+    if (quiet) {
+        return made;
+    }
     put("    made block ");
     put_hex(made->number);
     put("\r\n");
@@ -237,6 +235,9 @@ static Object *new_block(void) {
 static DWORD called_device(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a) {
     DWORD *to;
     (void)self;
+#ifdef D3DXFXVALID
+    quiet = fx_hidden(slot);
+#endif
     traced("", 0, name, kinds, a);
 #ifdef D3DXFXPASS
     fx_data(slot, a);
@@ -418,7 +419,15 @@ static DWORD counted(DWORD slot) {
 }
 
 static DWORD called_block(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a) {
+#ifdef D3DXFXVALID
+    /* ブロックの呼び出しの並びは d3dxfxsave.c が実機の装置で見るので、ここでは書かない。 */
+    (void)self;
+    (void)name;
+    (void)kinds;
+    (void)a;
+#else
     traced("block ", ((const Object *)self)->number, name, kinds, a);
+#endif
     return counted(slot);
 }
 
