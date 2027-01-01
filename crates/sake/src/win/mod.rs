@@ -15,7 +15,7 @@ pub mod callback;
 pub mod calls;
 pub mod ctx;
 pub mod companions;
-pub use sake_kernel32_core::encoding;
+pub use sake_winapi::encoding;
 pub mod env;
 pub use sake_kernel32_core::error;
 pub use sake_kernel32_core::locale::ThreadLocale;

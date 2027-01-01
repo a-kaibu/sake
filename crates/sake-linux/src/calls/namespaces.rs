@@ -62,7 +62,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let owner = match of.space {
             Space::User => held.and_then(|place| users.parent(place)),
             Space::Uts => Some(self.disk.hosts.owner_numbered(of.number).absent(Absent::NotFound, Place::INITIAL)),
-            Space::Cgroup | Space::Ipc | Space::Mount | Space::Network | Space::Pid | Space::Time => Some(Place::INITIAL),
+            Space::Ipc => Some(self.ipc.owner_numbered(of.number).absent(Absent::NotFound, Place::INITIAL)),
+            Space::Cgroup | Space::Mount | Space::Network | Space::Pid | Space::Time => Some(Place::INITIAL),
         };
         let caller = users.place(self.process.number());
         let visible = owner.is_some_and(|owner| users.within(owner, caller));

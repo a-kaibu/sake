@@ -7,7 +7,7 @@
 
 use kome::ThreadId;
 use sake_core::end::Case;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Hwnd, Lresult, MessageNumber};
 use sake_winapi::portable::{MessageWparam, ProcedureLparam};
 use sake_winapi::step::{Answer, Halt, Operation, Step};

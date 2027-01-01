@@ -5,6 +5,7 @@
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_mac_core::accounts::{self, Lookup, Room};
 use sake_mac_core::identity;
 use sake_process::input::Input;
 
@@ -64,6 +65,30 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn host_name(&mut self, at: u64, length: u64) -> Result<u64, Stop> {
         self.store(at, &identity::hostname(length))?;
         Ok(0)
+    }
+
+    /// `getpwuid_r(uid, pwd, buffer, size, result)`: 利用者が居なければ `result` に 0 を置いて 0 を返し、入れ物が
+    /// 小さければ ERANGE を返す。
+    pub(super) fn password_entry(&mut self, uid: u64, (entry, buffer): (u64, u64), (size, result): (u64, u64)) -> Result<u64, Stop> {
+        let identity = self.files.identity();
+        let found = accounts::account(Lookup { asked: sake_num::Clamped::clamped(uid & 0xFFFF_FFFF), user: identity.user, group: identity.group });
+        let written = found.map(|account| accounts::written(&account, Room { at: buffer, size }));
+        match written {
+            Some(Some(done)) => {
+                self.store(buffer, &done.strings)?;
+                self.store(entry, &done.entry)?;
+                self.store(result, &entry.to_le_bytes())?;
+                Ok(0)
+            }
+            Some(None) => {
+                self.store(result, &0u64.to_le_bytes())?;
+                Ok(accounts::TOO_SMALL.into())
+            }
+            None => {
+                self.store(result, &0u64.to_le_bytes())?;
+                Ok(0)
+            }
+        }
     }
 
     /// `uname(name)`。

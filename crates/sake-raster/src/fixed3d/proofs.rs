@@ -3,7 +3,7 @@
 use super::blend::product;
 use super::block::{Block, mixed, mixed_alpha, texel, widened};
 use super::clip::fan;
-use super::color::{bounded, byte, bytes, color, quantized, share};
+use super::color::{bounded, byte, bytes, color, each_byte, quantized, share};
 use super::shape::Shape;
 use super::pixel::Grain;
 use super::mip::{Mips, PARTS};
@@ -43,6 +43,7 @@ fn fixed3d_bounds() {
     assert!(!(0.0..=1.0).contains(&value) || made == value);
     assert!(!value.is_nan() || made == 0.0);
     assert_eq!(u32::from(byte(value)), quantized(value, 8));
+    assert!(matches!(each_byte([value, 1.0, 0.0, value]), [first, 255, 0, last] if first == byte(value) && last == first));
 }
 
 /// 塊の色とアルファの間の値は両端の間にあり、番号 0 と 1 は端。塊の画素の番号は並びの順の桁。

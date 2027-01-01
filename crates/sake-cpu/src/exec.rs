@@ -126,7 +126,7 @@ pub struct Stepped {
 #[flux_rs::spec(fn(Exit) -> u64{v: v <= 1})]
 pub const fn completed(exit: Exit) -> u64 {
     match exit {
-        Exit::Trap(Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep) => 1,
+        Exit::Trap(Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep | Trap::Int1) => 1,
         Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Protection)
         | Exit::Budget
         | Exit::Gate(_)

@@ -5,7 +5,7 @@ use crate::bits::{low64, sign_extend, wide128};
 use crate::exec::{Exit, Trap, load_data, store_data};
 use crate::inst::{Address, AtomicOp, MemSize, Memory, Pair, Widen, Writeback};
 use crate::state::{Cpu, Gpr, Reservation, Size, Span};
-use sake_isa::{Addr64, Bus};
+use sake_isa::{Access, Addr64, Bus};
 
 /// メモリに触れる命令を実行する (PC は変えない)。
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Memory) -> Result<(), Exit>)]
@@ -35,12 +35,12 @@ pub(super) fn execute<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Memory) 
             at.write_back(cpu);
         }
         Memory::LoadAcquire { size, rt, rn } => {
-            let at = aligned(cpu, rn, size.span())?;
+            let at = aligned(cpu, rn, size.span(), Access::Read)?;
             let value = load(bus, at, size.span())?;
             cpu.set(rt, Size::X, low64(value));
         }
         Memory::StoreRelease { size, rt, rn } => {
-            let at = aligned(cpu, rn, size.span())?;
+            let at = aligned(cpu, rn, size.span(), Access::Write)?;
             store(bus, at, size.span(), wide128(cpu.get(rt)))?;
         }
         Memory::LoadExclusive { size, order: _, rt, rn } => {
@@ -59,18 +59,18 @@ pub(super) fn execute<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Memory) 
             store_exclusive(cpu, bus, rs, rn, pair_span(size), join(size, cpu.get(rt), cpu.get(rt2)))?;
         }
         Memory::Atomic { op, size, order: _, rs, rt, rn } => {
-            let at = aligned(cpu, rn, size.span())?;
+            let at = aligned(cpu, rn, size.span(), Access::Read)?;
             let old = low64(load(bus, at, size.span())?);
             store(bus, at, size.span(), wide128(combine(op, size, old, cpu.get(rs))))?;
             cpu.set(rt, Size::X, old);
         }
         Memory::CompareSwap { size, order: _, rs, rt, rn } => {
-            let at = aligned(cpu, rn, size.span())?;
+            let at = aligned(cpu, rn, size.span(), Access::Read)?;
             let old = compare_swap(bus, at, size.span(), wide128(cpu.get(rs)), wide128(cpu.get(rt)))?;
             cpu.set(rs, Size::X, low64(old));
         }
         Memory::CompareSwapPair { size, order: _, rs, rt, rn } => {
-            let at = aligned(cpu, rn, pair_span(size))?;
+            let at = aligned(cpu, rn, pair_span(size), Access::Read)?;
             let old = compare_swap(bus, at, pair_span(size), pair_value(cpu, size, rs), pair_value(cpu, size, rt))?;
             let (low, high) = split(size, old);
             cpu.set(rs.low, Size::X, low);
@@ -132,10 +132,10 @@ fn base(cpu: &Cpu, rn: Gpr) -> Result<Addr64, Exit> {
 }
 
 /// 大きさの倍数でなければならないアクセスの番地。
-fn aligned(cpu: &Cpu, rn: Gpr, span: Span) -> Result<Addr64, Exit> {
+fn aligned(cpu: &Cpu, rn: Gpr, span: Span, access: Access) -> Result<Addr64, Exit> {
     let at = base(cpu, rn)?;
     if !at.get().is_multiple_of(span.bytes()) {
-        return Err(Exit::Trap(Trap::DataAlignment(at)));
+        return Err(Exit::Trap(Trap::DataAlignment(at, access)));
     }
     Ok(at)
 }
@@ -255,7 +255,7 @@ fn compare_swap<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, expected: u
 /// 読んで、排他の印をつける。
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Gpr, Span) -> Result<u128, Exit>)]
 fn load_exclusive<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, rn: Gpr, span: Span) -> Result<u128, Exit> {
-    let at = aligned(cpu, rn, span)?;
+    let at = aligned(cpu, rn, span, Access::Read)?;
     let value = load(bus, at, span)?;
     cpu.reservation = Some(Reservation { addr: at.get(), span });
     Ok(value)
@@ -264,7 +264,7 @@ fn load_exclusive<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, rn: Gpr, span: Spa
 /// 同じ番地と大きさの排他の印が残っていれば書く。
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Gpr, Gpr, Span, u128) -> Result<(), Exit>)]
 fn store_exclusive<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, rs: Gpr, rn: Gpr, span: Span, value: u128) -> Result<(), Exit> {
-    let at = aligned(cpu, rn, span)?;
+    let at = aligned(cpu, rn, span, Access::Write)?;
     let held = cpu.reservation == Some(Reservation { addr: at.get(), span });
     if held {
         store(bus, at, span, value)?;

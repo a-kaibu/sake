@@ -225,6 +225,7 @@ impl Process {
             },
             Exit::Unsupported(unsupported) => return Err(End::Unsupported(Unsupported::Instruction(unsupported))),
             Exit::LoadSegment(load) => return Err(End::Unsupported(Unsupported::Segment(load.selector()))),
+            Exit::System(_) => return Err(End::Unsupported(Unsupported::Descriptor)),
             Exit::Gate(_) => return Err(state("境界の無い実行が境界で止まった")),
         };
         self.finish(spaces, host, files, end)
@@ -247,7 +248,7 @@ impl Process {
             let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
-                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Why::Trap,
+                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) => Why::Trap,
             };
             Ok(Ran { exit, why, steps })
         })?;

@@ -102,7 +102,7 @@ impl<M: Machine> Processes<M> {
         };
         self.tasks.remove(pid);
         // (終わるプロセスのセマフォの操作を戻す)
-        self.ipc.semaphores.exit(pid, now);
+        self.ipc.exit_semaphores(pid, now);
         let attached = self.attached_groups(Some(task.process.member()));
         // (終わるセッションの長は、制御端末を手放す)
         if pid == task.process.member().session {

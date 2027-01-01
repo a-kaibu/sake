@@ -38,7 +38,12 @@ pub enum Fonted<'a> {
 }
 
 /// DC `dc` に選んだ生きた論理フォント。
-fn selected(fonts: &dyn Lettering, dc: u32) -> Option<&Font> {
+///
+/// # 契約
+/// - 拒む: DC でないか、選んだフォントが生きていなければ `None`
+/// - 後: 選んである論理フォント @test(sake::guests dwhdc::the_default_host_matches_windows)
+#[must_use]
+pub fn selected(fonts: &dyn Lettering, dc: u32) -> Option<&Font> {
     let state = fonts.state(Hgdi(dc))?;
     fonts.font(state.font.handle())
 }

@@ -88,8 +88,8 @@ pub(super) const fn remove(entry: &Entry) -> Result<Operation, Unprepared> {
     Ok(Operation::PollRemove { target: entry.address, update })
 }
 
-/// 取り消しの欄を確かめる。
-pub(super) const fn cancel(entry: &Entry) -> Result<Operation, Unprepared> {
+/// 取り消しの欄を確かめる。`marked` は要求の `IOSQE_FIXED_FILE` で、記述子を登録した表の枠にする。
+pub(super) const fn cancel(entry: &Entry, marked: bool) -> Result<Operation, Unprepared> {
     let flags = entry.operation_flags;
     if entry.offset != 0 || entry.file_index != 0 || flags & !(ALL | BY_DESCRIPTOR | ANY | FIXED_DESCRIPTOR | BY_USER_DATA | BY_OPERATION) != 0 {
         return Err(Unprepared::Invalid);
@@ -105,7 +105,7 @@ pub(super) const fn cancel(entry: &Entry) -> Result<Operation, Unprepared> {
         descriptor: if flags & BY_DESCRIPTOR != 0 { Some(entry.descriptor) } else { None },
         opcode: if flags & BY_OPERATION != 0 { Some(opcode) } else { None },
         all: flags & (ALL | ANY) != 0,
-        fixed: flags & FIXED_DESCRIPTOR != 0,
+        fixed: marked || flags & FIXED_DESCRIPTOR != 0,
     }))
 }
 

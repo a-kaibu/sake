@@ -9,7 +9,7 @@ use self::channels::{Lane, Channel, Shape, lane, signed, BGR, BGRA, FIVES, FOURS
 
 use sake_num::{Absent, OrAbsent as _};
 use super::block::{Block, texel};
-use super::color::{Rgba, byte, color, quantized, share};
+use super::color::{Rgba, byte, color, each_byte, quantized, share};
 use crate::geom::Rect;
 use crate::single::floor_i32;
 use sake_mem::guest::host_len;
@@ -196,7 +196,7 @@ impl Format {
                 let place = index(y).saturating_mul(into.pitch).saturating_add(index(x).saturating_mul(4));
                 let (Some(cell), Some(place)) = (raw.bytes.get(cell..cell.saturating_add(self.bytes)), into.bytes.get_mut(place..place.saturating_add(4))) else { continue };
                 let at = y.checked_rem(side).absent(Absent::DividedByZero, 0).saturating_mul(side).saturating_add(x.checked_rem(side).absent(Absent::DividedByZero, 0));
-                let [red, green, blue, alpha] = self.real(cell, at, &[]).map(byte);
+                let [red, green, blue, alpha] = each_byte(self.real(cell, at, &[]));
                 place.copy_from_slice(&[blue, green, red, alpha]);
             }
         }

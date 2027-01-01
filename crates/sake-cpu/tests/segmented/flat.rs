@@ -78,7 +78,7 @@ fn stop_of(exit: Exit) -> Option<Stop> {
             Trap::Breakpoint => Some(Stop::Interrupt(3)),
             Trap::Overflow => Some(Stop::Interrupt(4)),
             Trap::Interrupt(vector) => Some(Stop::Interrupt(vector)),
-            Trap::SingleStep => Some(Stop::SingleStep),
+            Trap::SingleStep | Trap::Int1 => Some(Stop::SingleStep),
         },
     }
 }

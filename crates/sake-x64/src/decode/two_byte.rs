@@ -7,11 +7,12 @@ use sake_cpu::decode::sse::Mandatory;
 
 use sake_cpu::segmented::SegReg;
 use crate::inst::Stack;
-use crate::inst::{BitIndex, BitOp, Branch, Count, Op, Place, Rep, Trap, Value};
+use crate::inst::{BitIndex, BitOp, Branch, Count, Op, Place, Rep, SelectorMove, Trap, Value};
 use crate::state::{Reg, Width};
 
 use super::mmx::{mmx, ssse3};
 use super::sse::sse;
+use super::system::{access_or_limit, control_move, group6, group7};
 use super::three_byte::escaped;
 use super::{DecodeError, Prefixes, Rm, imm32, modrm, relative};
 
@@ -26,8 +27,21 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
         return mmx(cur, prefixes, prefix, opcode);
     }
     Ok(match opcode {
+        0x00 => group6(cur, prefixes)?,
+        0x01 => group7(cur, prefixes)?,
+        0x02 | 0x03 => access_or_limit(cur, prefixes, opcode)?,
         0x05 => Op::Syscall,
+        // CLTS・SYSRET・INVD・WBINVD・WRMSR・RDMSR・RDPMC・SYSEXIT。
+        0x06..=0x09 | 0x30 | 0x32 | 0x33 | 0x35 => Op::Trap(Trap::Privileged),
+        0x20..=0x23 => control_move(cur, prefixes, opcode)?,
+        // 定義されていない番号と、UD0・UD1・RSM・GETSEC・VMREAD・VMWRITE・3DNow! (CPUID で名乗らない)。
+        0x04 | 0x0A | 0x0C | 0x0E | 0x0F | 0x24..=0x27 | 0x36 | 0x37 | 0x39 | 0x3B..=0x3F | 0x78 | 0x79 | 0xA6 | 0xA7 | 0xAA => return Err(DecodeError::Invalid),
         0x0B => Op::Trap(Trap::InvalidOpcode),
+        // UD1・UD0 は、ModRM (と変位) を読んでから #UD になる命令。
+        0xB9 | 0xFF => {
+            modrm(cur, prefixes)?;
+            Op::Trap(Trap::InvalidOpcode)
+        }
         // 先読み (PREFETCHW、PREFETCHh) と、何もしないと決まった番号 (19 から 1F。F3 0F 1E FA は ENDBR64)。
         0x0D | 0x18..=0x1F => {
             let modrm = modrm(cur, prefixes)?;
@@ -132,23 +146,16 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
             }
             Op::Bswap { width: wide, reg: Reg::from_bits(prefixes.low(opcode)) }
         }
-        0x00..=0x04
-        | 0x06..=0x0A
-        | 0x0C
-        | 0x0E
-        | 0x0F
-        | 0x20..=0x27
-        | 0x30
-        | 0x32..=0x3F
-        | 0x77
-        | 0xA6
-        | 0xA7
-        | 0xAA
-        | 0xB2
-        | 0xB4
-        | 0xB5
-        | 0xB8
-        | 0xB9
-        | 0xFF => return Err(DecodeError::Unsupported),
+        // LSS・LFS・LGS。
+        0xB2 | 0xB4 | 0xB5 => {
+            let modrm = modrm(cur, prefixes)?;
+            let dst = match opcode {
+                0xB2 => SegReg::Ss,
+                0xB4 => SegReg::Fs,
+                _ => SegReg::Gs,
+            };
+            Op::Selector(SelectorMove::LoadFar { dst, register: modrm.full(), width: prefixes.wide(), src: modrm.memory()? })
+        }
+        0x34 | 0x77 | 0xB8 => return Err(DecodeError::Unsupported),
     })
 }

@@ -4,15 +4,19 @@ use sake_guestmem::region::Region;
 use sake_linux_core::limits::{MemoryLimit, StackLimit};
 use sake_linux_core::memory_lock::Allowance;
 use sake_process::abort::Abort;
-use sake_process::areas::{Area, Areas, Kind};
+use sake_process::areas::{Area, Areas, KernelPage, Kind};
 use sake_process::demand::Growth;
-use sake_process::space::{Space, is_accessible};
+use sake_process::space::{PAGE_BYTES, Space, is_accessible};
 use kome::Access;
 
 use super::GUARD_GAP;
 use super::limited::{EVERYWHERE, held};
 
-/// スタックの伸び。
+/// ページのバイト数。
+const PAGE_LEN: usize = 0x1000;
+const _: () = assert!(PAGE_BYTES == 0x1000);
+
+/// スタックの伸びと、カーネルが置くページの内容。
 pub(super) struct Growing {
     /// 伸びられる最も低い番地。
     pub(super) raised: u64,
@@ -22,6 +26,8 @@ pub(super) struct Growing {
     pub(super) memory: MemoryLimit,
     /// 固定してよい量。固定したスタックは、伸びる分もこれに数える。
     pub(super) allowance: Allowance,
+    /// カーネルの命令のページの先頭に置く命令。
+    pub(super) entry: &'static [u8],
 }
 
 impl Growth for Growing {
@@ -42,8 +48,15 @@ impl Growth for Growing {
         true
     }
 
-    /// 内容を置く所は無い。
-    fn fill<R: Region>(&mut self, _: &mut Space<R>, _: Area, _: u64, _: Access) -> Result<bool, Abort> {
-        Ok(false)
+    /// カーネルが置くページに、触れたところで内容を置く。命令の区画の先頭のページは戻る命令で始まり、他は 0。
+    ///
+    /// # 契約
+    /// - 後: カーネルが置くページなら内容を置いて真、他は偽 @test(handlers_run_like_linux)
+    fn fill<R: Region>(&mut self, space: &mut Space<R>, area: Area, page: u64, _: Access) -> Result<bool, Abort> {
+        let Kind::Kernel(kind) = area.kind else { return Ok(false) };
+        let mut contents = if kind == KernelPage::Code && page == area.start { self.entry.to_vec() } else { Vec::new() };
+        contents.resize(PAGE_LEN, 0);
+        space.place(&(page..page.saturating_add(PAGE_BYTES)), area.prot, &contents)?.map_err(Abort::Limit)?;
+        Ok(true)
     }
 }

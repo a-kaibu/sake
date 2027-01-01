@@ -4,6 +4,9 @@
 mod proofs;
 #[cfg(test)]
 mod tests;
+mod drawing;
+
+pub use drawing::{Painter, barred, edged_field, frame_style, framed_itself, open_frame};
 
 use sake_winapi::error::WinError;
 

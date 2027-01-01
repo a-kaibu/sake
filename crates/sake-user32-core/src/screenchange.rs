@@ -8,6 +8,7 @@ mod calls;
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use kome::ThreadId;
 use sake_core::end::Case;
 use sake_gdi32_core::windowed::WindowSurfaces;
@@ -17,7 +18,7 @@ use sake_winapi::guest::{Guest, OrFault as _, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step};
 
 use crate::cases::User32Case;
-use crate::screenmode::{Screens, Text};
+use crate::screenmode::Screens;
 
 pub use asked::{Asked, Now, available};
 pub use calls::{ChangeDisplaySettingsA, ChangeDisplaySettingsExA, ChangeDisplaySettingsExW, ChangeDisplaySettingsW};
@@ -107,7 +108,7 @@ type Changed = Result<Step<Announce, Answer>, Halt>;
 
 /// 呼び出し。
 struct Call {
-    text: Text,
+    text: Encoding,
     /// Ex でない ChangeDisplaySettingsA か (dmSize を変えた形を測ったのはこれだけ)。
     old: bool,
     devmode: Va,
@@ -119,18 +120,18 @@ const fn done(value: u32) -> Changed {
 }
 
 /// DEVMODE の欄の位置: dmSize と dmBitsPerPel。
-const fn places(text: Text) -> (u32, u32) {
+const fn places(text: Encoding) -> (u32, u32) {
     match text {
-        Text::Narrow => (36, 104),
-        Text::Wide => (68, 168),
+        Encoding::Ansi => (36, 104),
+        Encoding::Wide => (68, 168),
     }
 }
 
 /// DEVMODE の全体の大きさ。
-const fn whole(text: Text) -> u32 {
+const fn whole(text: Encoding) -> u32 {
     match text {
-        Text::Narrow => 156,
-        Text::Wide => 220,
+        Encoding::Ansi => 156,
+        Encoding::Wide => 220,
     }
 }
 

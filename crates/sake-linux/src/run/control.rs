@@ -112,7 +112,7 @@ impl<M: Machine> Processes<M> {
         }
         // (System V の共有メモリは、置いた量と約束した量を組の側で数える)
         mapped = mapped.saturating_add(memories.spaces.sparse_total());
-        size = size.saturating_add(self.ipc.segments.reserved());
+        size = size.saturating_add(self.ipc.reserved());
         let held = memories.spaces.held_bytes();
         Ok(Usage {
             total: MACHINE_MEMORY,

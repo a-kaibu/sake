@@ -42,7 +42,7 @@ __attribute__((unused)) static DWORD bits_of(float value) {
 }
 
 /* 版 `EDITIONS[version]` の入口と、`side` 四方の描画先の RGB Emulation の装置。 */
-static void open_version(DWORD version, DWORD side) {
+__attribute__((unused)) static void open_version(DWORD version, DWORD side) {
     struct wanted wanted = {HAS_CAPS | HAS_SIZE | HAS_FORMAT, 0, 0, 0, {PLAIN | SYSTEM | 0x2000, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
     HRESULT hr;
     DWORD i;

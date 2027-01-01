@@ -5,7 +5,7 @@ use sake_isa::{Addr64, Bus};
 
 use super::{Ctx, Done, Exit, Segment, reach, segment_base};
 use sake_cpu::inst::Seg;
-use crate::inst::{AddrSize, Place, SelectorMove, Stack};
+use crate::inst::{AddrSize, MemRef, Place, SelectorMove, Stack};
 use crate::state::{Reg, RegRef, SegmentLoad, Width};
 
 /// 累算器。
@@ -92,12 +92,19 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let value = self.read(Width::W16, src)?;
                 Err(self.load_selector(dst, value))
             }
+            SelectorMove::LoadFar { dst, register, width, src } => {
+                let offset = self.read(width, Place::Mem(src))?;
+                let after = MemRef { disp: src.disp.wrapping_add(u64::from(width.bytes())), ..src };
+                let [low, high, ..] = self.read(Width::W16, Place::Mem(after))?.to_le_bytes();
+                let selector = u16::from_le_bytes([low, high]);
+                Err(Exit::LoadSegment(SegmentLoad { dst, selector, next: self.next.rip, stack: self.next.reg(Reg::Rsp), register: Some((register, width, offset)) }))
+            }
         }
     }
 
     /// 読んだ値の下の 16 ビットをセレクタとして、`dst` への読み込みで止まる理由。
     const fn load_selector(&self, dst: SegReg, value: u64) -> Exit {
         let [low, high, ..] = value.to_le_bytes();
-        Exit::LoadSegment(SegmentLoad { dst, selector: u16::from_le_bytes([low, high]), next: self.next.rip, stack: self.next.reg(Reg::Rsp) })
+        Exit::LoadSegment(SegmentLoad { dst, selector: u16::from_le_bytes([low, high]), next: self.next.rip, stack: self.next.reg(Reg::Rsp), register: None })
     }
 }

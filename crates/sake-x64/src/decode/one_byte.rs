@@ -179,6 +179,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
         }
         0xC9 => Op::Stack(Stack::Leave { width: prefixes.stack() }),
         0xCC => Op::Trap(Trap::Breakpoint),
+        0xF1 => Op::Trap(Trap::Int1),
         0xCD => Op::Trap(Trap::Interrupt(cur.u8()?)),
         0xD7 => Op::Xlat { seg, addr: prefixes.addr },
         // 近い分岐の幅は常に 64 ビットで、0x66 は働かない (Intel の CPU。変位も 32 ビットのまま)。
@@ -251,8 +252,8 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
         0x06 | 0x07 | 0x0E | 0x16 | 0x17 | 0x1E | 0x1F | 0x27 | 0x2F | 0x37 | 0x3F | 0x60 | 0x61 | 0x82 | 0x9A | 0xCE | 0xD4 | 0xD5 | 0xD6 | 0xEA => {
             return Err(DecodeError::Invalid);
         }
-        // EVEX・VEX の接頭辞、遠い復帰、IRET、INT1。
-        0x62 | 0xC4 | 0xC5 | 0xCA | 0xCB | 0xCF | 0xF1 => return Err(DecodeError::Unsupported),
+        // EVEX・VEX の接頭辞、遠い復帰、IRET。
+        0x62 | 0xC4 | 0xC5 | 0xCA | 0xCB | 0xCF => return Err(DecodeError::Unsupported),
         // 接頭辞と 2 バイト命令の先頭は、ここへ来る前に読み終えている。
         0x0F | 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3 => return Err(DecodeError::Invalid),
     })

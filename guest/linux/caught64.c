@@ -663,6 +663,21 @@ static void segments(void) {
         __asm__ volatile("mov %%ds, %0" : "=r"(value)); line("data", value);
         __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n mov %1, %%ss\n1:\n mov $0x2b, %%eax\n mov %%eax, %%ss\n" : "=m"(resume_at) : "r"(selector) : "rax", "memory");
     }
+    // LSS・LFS・LGS は、読み込めるセレクタならレジスタへオフセットも書く。
+    static const word far_selectors[] = {0, 3, 0x2b, 0x33, 0x23, 0x10, 0x4};
+    for (word at = 0; at < sizeof(far_selectors) / sizeof(*far_selectors); at++) {
+        struct __attribute__((packed)) { u32 offset; unsigned short selector; } far32 = {0x55667788, (unsigned short)far_selectors[at]};
+        struct __attribute__((packed)) { word offset; unsigned short selector; } far64 = {0x1122334455667788, (unsigned short)far_selectors[at]};
+        word loaded = 0xaaaaaaaaaaaaaaaa;
+        __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n lgsq %2, %1\n1:\n" : "=m"(resume_at), "+r"(loaded) : "m"(far64) : "rax", "memory");
+        line("far gs", loaded);
+        loaded = 0xaaaaaaaaaaaaaaaa;
+        __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n lfsl %2, %k1\n1:\n" : "=m"(resume_at), "+r"(loaded) : "m"(far32) : "rax", "memory");
+        line("far fs", loaded);
+        loaded = 0xaaaaaaaaaaaaaaaa;
+        __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n lssl %2, %k1\n1:\n mov $0x2b, %%eax\n mov %%eax, %%ss\n" : "=m"(resume_at), "+r"(loaded) : "m"(far32) : "rax", "memory");
+        line("far ss", loaded);
+    }
     word pushed = 0;
     __asm__ volatile("push $0x2b\n pop %%fs\n push %%fs\n pop %0" : "=r"(pushed) : : "memory");
     line("popped", pushed);
@@ -672,6 +687,66 @@ static void segments(void) {
     line("balanced", saved);
     line("first", first);
     line("second", nested);
+}
+
+// 表の番地・システムのレジスタ・記述子を調べる命令と、利用者のコードに許されない命令。値は Linux が決める。
+#define TRIED(text, ...) __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n " text "\n1:\n" : "=m"(resume_at) : __VA_ARGS__ : "rax", "memory")
+
+static void system_instructions(void) {
+    act(SIGSEGV, (word)on_fault, SA_SIGINFO, 0);
+    act(SIGILL, (word)on_fault, SA_SIGINFO, 0);
+    act(SIGTRAP, (word)on_fault, SA_SIGINFO, 0);
+    fault_page = 0;
+    resume_at = 0;
+    static u8 table[16];
+    __asm__ volatile("sgdt %0" : "=m"(table));
+    line("global limit", (word)table[0] | (word)table[1] << 8);
+    line("global base", *(volatile word *)(table + 2));
+    __asm__ volatile("sidt %0" : "=m"(table));
+    line("interrupt base", *(volatile word *)(table + 2));
+    static const word selectors[] = {0, 0x23, 0x2b, 0x33, 0x3b, 0x10, 0x53, 0x4, 0x2f, 0x7b};
+    word value;
+    __asm__ volatile("str %0" : "=r"(value)); line("task", value);
+    __asm__ volatile("sldt %0" : "=r"(value)); line("local", value);
+    __asm__ volatile("smsw %0" : "=r"(value)); line("status", value);
+    value = ~(word)0;
+    __asm__ volatile("str %w0" : "+r"(value)); line("narrow task", value);
+    value = ~(word)0;
+    __asm__ volatile("smsw %k0" : "+r"(value)); line("double status", value);
+    for (word at = 0; at < sizeof(selectors) / sizeof(*selectors); at++) {
+        word selector = selectors[at], access = 5, limit = 5;
+        u8 allowed, readable, writable;
+        __asm__ volatile("lar %1, %0\n setz %2" : "+r"(access), "+r"(selector), "=q"(allowed));
+        line("access", access);
+        line("allowed", allowed);
+        __asm__ volatile("lsl %1, %0\n setz %2" : "+r"(limit), "+r"(selector), "=q"(allowed));
+        // 番号 15 の限界は CPU の番号。
+        line("limit", selector >> 3 == 15 ? allowed : limit);
+        unsigned short short_selector = (unsigned short)selector;
+        __asm__ volatile("verr %1\n setz %0\n verw %1\n setz %2" : "=q"(readable), "+m"(short_selector), "=q"(writable));
+        line("readable", readable);
+        line("writable", writable);
+    }
+    word page = map(0, 8192, 3, 0x22, (word)-1);
+    if (call3(SYS_mprotect, page + 4096, 4096, 1)) leave(105);
+    TRIED("sgdt (%1)", "r"(page + 4090));
+    line("partly written", *(volatile word *)(page + 4088));
+    TRIED("sidt (%1)", "r"(page + 4096));
+    TRIED("str (%1)", "r"((word)0xffff800000000000));
+    TRIED("smsw (%1)", "r"((word)0x8000000000000000));
+    TRIED("sldt (%1)", "r"((word)-1));
+    TRIED(".byte 0x48, 0x26, 0x0f, 0x00, 0xc8", "c"((word)0));
+    TRIED("verr (%1)", "r"((word)0));
+    TRIED("cli", "r"((word)0));
+    TRIED("hlt", "r"((word)0));
+    TRIED("lgdt (%1)", "r"(table));
+    TRIED("lldt %w1", "r"((word)0));
+    TRIED("wbinvd", "r"((word)0));
+    TRIED("mov %%cr0, %%rax", "r"((word)0));
+    TRIED(".byte 0x0f, 0x20, 0xc8", "r"((word)0));
+    TRIED("ud1 %%eax, %%eax", "r"((word)0));
+    TRIED(".byte 0xf1", "r"((word)0));
+    line("finished", 1);
 }
 
 int start(word *stack) {
@@ -700,6 +775,7 @@ int start(word *stack) {
     else if (same(scene, "posix")) posix_timers();
     else if (same(scene, "vsyscall")) vsyscall();
     else if (same(scene, "segments")) segments();
+    else if (same(scene, "system")) system_instructions();
     else leave(2);
     return 0;
 }

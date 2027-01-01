@@ -36,10 +36,10 @@ proptest! {
         let base = machine.base();
         let (key, _) = machine.create(base, "k", 0x3);
         machine.create(key, &name, 0);
-        machine.spell(Chars::Ansi, NAME, &name);
+        machine.spell(Encoding::Ansi, NAME, &name);
         prop_assert_eq!(reg_query_value_a(machine.keys(), (key, NAME, NULL, SIZE)).unwrap().value, 0);
         prop_assert_eq!(machine.word(SIZE), 1);
-        let size = machine.spell(Chars::Ansi, DATA, &text);
+        let size = machine.spell(Encoding::Ansi, DATA, &text);
         prop_assert_eq!(reg_set_value_a(machine.keys(), (key, NAME, ValueType(REG_SZ), DATA, Capacity(0))).unwrap().value, 0);
         machine.set(SIZE, size);
         prop_assert_eq!(reg_query_value_a(machine.keys(), (key, NAME, COUNTS, SIZE)).unwrap().value, 0);

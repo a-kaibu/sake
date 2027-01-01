@@ -16,6 +16,9 @@ use sake_d3dx9_core::effect::operation::queries::{
     GetPassDesc, GetTechnique, GetTechniqueByName, GetTechniqueDesc,
 };
 use sake_d3dx9_core::effect::operation::run::{Begin, BeginPass, CommitChanges, End as EndEffect, EndPass, OnLostDevice, OnResetDevice};
+use sake_d3dx9_core::effect::operation::parameters::{
+    GetFunction, GetFunctionByName, GetFunctionDesc, GetPixelShader, GetPool, GetVertexShader, QueryInterface, SetArrayRange, SetRawValue,
+};
 use sake_d3dx9_core::effect::operation::objects::{GetCurrentTechnique, GetDevice, GetString, GetTexture, SetString, SetTechnique, SetTexture};
 use sake_d3dx9_core::effect::operation::validate::{FindNextValidTechnique, IsParameterUsed, ValidateTechnique};
 use sake_d3dx9_core::effect::operation::values::{
@@ -50,14 +53,14 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
     module: sake::win::api::Dll::D3dx9,
     name: "ID3DXEffect",
     slots: &[
-        Slot::Missing("ID3DXEffect::QueryInterface"),
+        Slot::Api(narrow!("ID3DXEffect::QueryInterface", Scripted<QueryInterface>)),
         Slot::Api(narrow!("ID3DXEffect::AddRef", Scripted<AddRef>)),
         Slot::Api(narrow!("ID3DXEffect::Release", Scripted<Release>)),
         Slot::Api(narrow!("ID3DXEffect::GetDesc", Scripted<GetDesc>)),
         Slot::Api(narrow!("ID3DXEffect::GetParameterDesc", Scripted<GetParameterDesc>)),
         Slot::Api(narrow!("ID3DXEffect::GetTechniqueDesc", Scripted<GetTechniqueDesc>)),
         Slot::Api(narrow!("ID3DXEffect::GetPassDesc", Scripted<GetPassDesc>)),
-        Slot::Missing("ID3DXEffect::GetFunctionDesc"),
+        Slot::Api(narrow!("ID3DXEffect::GetFunctionDesc", Scripted<GetFunctionDesc>)),
         Slot::Api(narrow!("ID3DXEffect::GetParameter", Scripted<GetParameter>)),
         Slot::Api(narrow!("ID3DXEffect::GetParameterByName", Scripted<GetParameterByName>)),
         Slot::Api(narrow!("ID3DXEffect::GetParameterBySemantic", Scripted<GetParameterBySemantic>)),
@@ -66,8 +69,8 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
         Slot::Api(narrow!("ID3DXEffect::GetTechniqueByName", Scripted<GetTechniqueByName>)),
         Slot::Api(narrow!("ID3DXEffect::GetPass", Scripted<GetPass>)),
         Slot::Api(narrow!("ID3DXEffect::GetPassByName", Scripted<GetPassByName>)),
-        Slot::Missing("ID3DXEffect::GetFunction"),
-        Slot::Missing("ID3DXEffect::GetFunctionByName"),
+        Slot::Api(narrow!("ID3DXEffect::GetFunction", Scripted<GetFunction>)),
+        Slot::Api(narrow!("ID3DXEffect::GetFunctionByName", Scripted<GetFunctionByName>)),
         Slot::Api(narrow!("ID3DXEffect::GetAnnotation", Scripted<GetAnnotation>)),
         Slot::Api(narrow!("ID3DXEffect::GetAnnotationByName", Scripted<GetAnnotationByName>)),
         Slot::Api(narrow!("ID3DXEffect::SetValue", Scripted<SetValue>)),
@@ -104,10 +107,10 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
         Slot::Api(narrow!("ID3DXEffect::GetString", Scripted<GetString>)),
         Slot::Api(narrow!("ID3DXEffect::SetTexture", Scripted<SetTexture>)),
         Slot::Api(narrow!("ID3DXEffect::GetTexture", Scripted<GetTexture>)),
-        Slot::Missing("ID3DXEffect::GetPixelShader"),
-        Slot::Missing("ID3DXEffect::GetVertexShader"),
-        Slot::Missing("ID3DXEffect::SetArrayRange"),
-        Slot::Missing("ID3DXEffect::GetPool"),
+        Slot::Api(narrow!("ID3DXEffect::GetPixelShader", Scripted<GetPixelShader>)),
+        Slot::Api(narrow!("ID3DXEffect::GetVertexShader", Scripted<GetVertexShader>)),
+        Slot::Api(narrow!("ID3DXEffect::SetArrayRange", Scripted<SetArrayRange>)),
+        Slot::Api(narrow!("ID3DXEffect::GetPool", Scripted<GetPool>)),
         Slot::Api(narrow!("ID3DXEffect::SetTechnique", Scripted<SetTechnique>)),
         Slot::Api(narrow!("ID3DXEffect::GetCurrentTechnique", Scripted<GetCurrentTechnique>)),
         Slot::Api(narrow!("ID3DXEffect::ValidateTechnique", Scripted<ValidateTechnique>)),
@@ -128,7 +131,7 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
         Slot::Missing("ID3DXEffect::ApplyParameterBlock"),
         Slot::Missing("ID3DXEffect::DeleteParameterBlock"),
         Slot::Missing("ID3DXEffect::CloneEffect"),
-        Slot::Missing("ID3DXEffect::SetRawValue"),
+        Slot::Api(narrow!("ID3DXEffect::SetRawValue", Scripted<SetRawValue>)),
     ],
 };
 
