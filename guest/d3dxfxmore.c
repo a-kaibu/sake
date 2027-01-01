@@ -17,6 +17,8 @@ typedef HRESULT(WINAPI *SHADER_OF)(void *, D3DXHANDLE, void **);
 typedef HRESULT(WINAPI *FUNCTION_DESC)(void *, D3DXHANDLE, void *);
 typedef D3DXHANDLE(WINAPI *FUNCTION_AT)(void *, UINT);
 typedef D3DXHANDLE(WINAPI *FUNCTION_NAMED)(void *, const char *);
+typedef HRESULT(WINAPI *POOL_OF_HANDLE)(void *, D3DXHANDLE, void **);
+typedef HRESULT(WINAPI *STRING_OF)(void *, D3DXHANDLE, const char **);
 typedef HRESULT(WINAPI *RAW)(void *, D3DXHANDLE, const void *, UINT, UINT);
 typedef HRESULT(WINAPI *VALUE_OF)(void *, D3DXHANDLE, void *, UINT);
 typedef HRESULT(WINAPI *RANGE)(void *, D3DXHANDLE, UINT, UINT);
@@ -213,6 +215,32 @@ static void raws(void) {
     raw_to("vsv", named("vsv"), INTS, 0, 4);
 }
 
+/* オブジェクトの引数に中身を書いた時に、取り出せるものが変わるか。 */
+static void objects(void) {
+    static const char *const OTHER = "other";
+    void *texture = &textures[0];
+    const char *word = OTHER;
+    void *shader = &vertex_shader;
+    void *got = (void *)0x12345678;
+    const char *string = NULL;
+    raw_to("t object", named("t"), &texture, 0, 4);
+    said("GetTexture", METHOD(effect, 53, POOL_OF_HANDLE)(effect, named("t"), &got));
+    line("texture", got == texture ? 1 : got == NULL ? 0 : 2);
+    if (got == texture) {
+        unreferenced(got);
+    }
+    raw_to("name object", named("name"), &word, 0, 4);
+    said("GetString", METHOD(effect, 51, STRING_OF)(effect, named("name"), &string));
+    text("string", string);
+    raw_to("vsv object", named("vsv"), &shader, 0, 4);
+    got = (void *)0x12345678;
+    said("GetVertexShader", METHOD(effect, 55, SHADER_OF)(effect, named("vsv"), &got));
+    line("shader", got == shader ? 1 : got == NULL ? 0 : 2);
+    if (got != NULL && got != (void *)0x12345678) {
+        unreferenced(got);
+    }
+}
+
 static void pass_over(const char *what) {
     UINT passes = 0;
     put(what);
@@ -301,6 +329,10 @@ static void shaped(void) {
     raw_to("inside", named("v"), FLOATS, 0, 4);
     said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
     said("CommitChanges again", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    raw_to("inside zero", named("v"), FLOATS, 0, 0);
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    raw_to("inside past", named("v"), FLOATS, 64, 4);
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
     range("inside", named("v"), 0, 3);
     said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
     said("EndPass", METHOD(effect, 66, EFFECT_PLAIN)(effect));
@@ -331,6 +363,7 @@ void entry(void) {
         pass_over("first");
         raws();
         pass_over("after raw");
+        objects();
         ranges();
         line("Release", METHOD(effect, 2, COUNTED)(effect));
     }
