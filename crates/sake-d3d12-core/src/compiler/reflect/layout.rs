@@ -1,5 +1,6 @@
 //! 反映の答える構造体の並び。番地の欄は番地の幅で、番地の幅の境界に置く。
 
+use sake_num::host_len;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
@@ -27,7 +28,21 @@ fn placed(fields: &[Field], word: Word) -> impl Iterator<Item = (u32, Field)> + 
     })
 }
 
-/// 構造体 `fields` を `out` へ書いて S_OK を返す。詰め物には書かない。
+/// x64 の構造体のバイト列。詰め物 (末尾の 8 バイトの境界までを含む) は 0。
+fn wide_bytes(fields: &[Field]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for (at, field) in placed(fields, Word::Wide) {
+        bytes.resize(host_len(at), 0);
+        match field {
+            Field::Value(value) => bytes.extend(value.to_le_bytes()),
+            Field::Address(value) => bytes.extend(u64::from(value).to_le_bytes()),
+        }
+    }
+    bytes.resize(bytes.len().next_multiple_of(8), 0);
+    bytes
+}
+
+/// 構造体 `fields` を `out` へ書いて S_OK を返す。x64 の実機は詰め物を 0 にして構造体をまるごと写す。
 ///
 /// # Errors
 /// 書けない。
@@ -36,13 +51,7 @@ pub(crate) fn answer(guest: &mut Guest<'_>, out: Va, word: Word, fields: &[Field
         let words: Vec<u32> = fields.iter().map(|&(Field::Value(value) | Field::Address(value))| value).collect();
         return guest.answer_words(out, &words);
     }
-    for (at, field) in placed(fields, word) {
-        let target = Va::new(out.get().wrapping_add(at));
-        match field {
-            Field::Value(value) => guest.write(target, &value.to_le_bytes())?,
-            Field::Address(value) => guest.write(target, &u64::from(value).to_le_bytes())?,
-        }
-    }
+    guest.write(out, &wide_bytes(fields))?;
     Ok(Answer::new(0))
 }
 

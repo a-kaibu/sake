@@ -42,6 +42,16 @@ static void string(const char *text) {
     put("\"");
 }
 
+/* 署名の要素の欄の、二つの BYTE の後ろの詰め物と末尾の詰め物は、実機では不定のことがある。書かれていれば 0 にして出す。 */
+static void settle(void) {
+    if (desc[6] != 0xddddddddu) {
+        desc[6] &= 0xffffu;
+    }
+    if (desc[9] != 0xddddddddu) {
+        desc[9] = 0;
+    }
+}
+
 /* 構造体 `count` 語を出す。`addresses` の立った語から 8 バイトは文字列の番地。`blob` の立った語からは番地の有無だけ。 */
 static void show(const char *what, DWORD result, DWORD count, unsigned long long addresses, unsigned long long blobs) {
     DWORD i;
@@ -94,7 +104,7 @@ static void kind(void *type, DWORD depth) {
 }
 
 static void shader(const char *title) {
-    DWORD size = 0, i, k, buffers, variables, bound, inputs, outputs, patches;
+    DWORD size = 0, i, k, result, buffers, variables, bound, inputs, outputs, patches;
     const unsigned char *code = code_of(title, &size);
     void *made, *other, *nobuffer, *novariable, *notype;
     unsigned long long slot = 0xddddddddddddddddull, flags;
@@ -153,14 +163,20 @@ static void shader(const char *title) {
     }
     for (i = 0; i <= inputs; i++) {
         clear();
-        show("input", (DWORD)M2(made, 7, i, desc), 12, 1, 0);
+        result = (DWORD)M2(made, 7, i, desc);
+        settle();
+        show("input", result, 12, 1, 0);
     }
     for (i = 0; i <= outputs; i++) {
         clear();
-        show("output", (DWORD)M2(made, 8, i, desc), 12, 1, 0);
+        result = (DWORD)M2(made, 8, i, desc);
+        settle();
+        show("output", result, 12, 1, 0);
     }
     clear();
-    show("patch", (DWORD)M2(made, 9, 0, desc), 12, 1, 0);
+    result = (DWORD)M2(made, 9, 0, desc);
+    settle();
+    show("patch", result, 12, 1, 0);
     put("counts");
     for (i = 12; i <= 17; i++) {
         value((DWORD)M0(made, i));
