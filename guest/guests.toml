@@ -6484,6 +6484,11 @@ about = "MANAGED の立体テクスチャ、離れた二つの書き換えた所
 golden = true
 
 [[guest]]
+name = "d3d8mbuf"
+about = "頂点と番号のバッファの、Lock した範囲の外の書き込みが描画に出るかを測る Direct3D 8 のゲスト (`guest/d3d8mbuf.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
