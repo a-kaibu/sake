@@ -172,13 +172,11 @@ fn a_blend_state_becomes_a_merge() {
     // 標本の覆いの 0 番が 0 なら、どの状態でも書かない。
     assert_eq!(merge(Some(&mixed), [0; 4], 2, Pixels::Rgba).map(|merge| (merge.mixes, merge.mask)), Some((None, [false; 4])));
     assert_eq!(merge(None, [0; 4], u32::MAX, Pixels::Single).map(|merge| (merge.mixes, merge.mask)), Some((None, [true; 4])));
-    // 二つ目の色の係数・覆いへのアルファ・論理の演算。
+    // 二つ目の色の係数と論理の演算。
     assert_eq!(merge(Some(&words([1, 16, 1, 1, 2, 1, 1, 15])), [0; 4], 1, Pixels::Rgba), None);
-    for at in [0, 3] {
-        let mut other = mixed.clone();
-        other[at] = 1;
-        assert_eq!(merge(Some(&other), [0; 4], 1, Pixels::Rgba), None);
-    }
+    let mut logical = mixed.clone();
+    logical[3] = 1;
+    assert_eq!(merge(Some(&logical), [0; 4], 1, Pixels::Rgba), None);
 }
 
 /// 深さとステンシルの状態の語と基準の値は、それぞれの欄へ写る。

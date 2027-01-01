@@ -47,7 +47,7 @@ impl<E, M> Translator<E, M> {
         if block.wasm.len() > self.shelf.blocks.limits().bytes {
             return Ok(false);
         }
-        let mut batch = vec![Content { block, tier }];
+        let mut batch = vec![Content { block, tier, empty: self.empty }];
         if shared {
             self.add_warm(bus, gate, shape, &mut batch, meter);
         }
