@@ -5468,6 +5468,7 @@ static void path_opens(void) {
 #include "userns.h"
 #include "uts.h"
 #include "ipcns.h"
+#include "chroot.h"
 
 #include "pidfd.h"
 #include "cpulimit.h"
@@ -5513,6 +5514,7 @@ int start(word *stack) {
     else if (same(scene, "peer_credentials")) peer_credentials();
     else if (same(scene, "uts")) uts();
     else if (same(scene, "ipcns")) ipcns();
+    else if (same(scene, "chroot")) chroot_scene();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
     else if (same(scene, "record_locks")) record_locks();

@@ -222,7 +222,7 @@ impl<S: Store> Files<S> {
             self.expose(&[&inner, name].concat(), NewBody::Told(told), (self.own.identity, rights), system)?;
         }
         self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
-        self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root), (self.own.identity, RIGHTS), system)?;
+        self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root(process)), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
         for (name, told, rights) in [
             (&b"/maps"[..], Told::Maps(process), TOLD_RIGHTS),

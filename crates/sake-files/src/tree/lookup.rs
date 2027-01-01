@@ -15,7 +15,8 @@ impl Tree {
     #[flux_rs::spec(fn(&mut Self, &Rules, Own, NodeId, &[u8], End) -> Result<Found, Failure>)]
     pub(crate) fn find(&mut self, rules: &Rules, who: Own, start: NodeId, path: &[u8], end: End) -> Answer<Found> {
         let mut rest = parts(rules, path)?;
-        let mut at = if path.starts_with(b"/") { Tree::ROOT } else { start };
+        let root = self.root();
+        let mut at = if path.starts_with(b"/") { root } else { start };
         let mut links = 0_u32;
         while let Some(Step { part, slash }) = rest.pop() {
             let is_last = rest.is_empty();
@@ -23,7 +24,8 @@ impl Tree {
             self.permit(at, who, SEARCH)?;
             let (last, node) = match part {
                 Part::Here => (Last::Here, Some(at)),
-                Part::Up => (Last::Up, Some(directory.parent)),
+                // (根より上へは上がらない。根の外から引き始めた名前は、本当の根まで上がれる)
+                Part::Up => (Last::Up, Some(if at == root { root } else { directory.parent })),
                 Part::Named(name) => {
                     let node = directory.entry(&name);
                     // (`/proc` の居ないプロセスの番号は、たどると無い)
@@ -80,7 +82,14 @@ impl Tree {
                         let node = self.namespace_node(*namespace)?;
                         return if is_last && !slash { Ok(Found { parent: Tree::ROOT, node: Some(node), last: Last::Here, slash }) } else { Err(Refusal::NotDirectory.into()) };
                     }
-                    Body::Magic(Magic::Root) => Some(Cow::Borrowed(b"/".as_slice())),
+                    Body::Magic(Magic::Root(process)) => {
+                        let top = self.root_of(*process);
+                        if is_last {
+                            return Ok(Found { parent: self.directory(top)?.parent, node: Some(top), last: Last::Here, slash });
+                        }
+                        at = top;
+                        continue;
+                    }
                     Body::Magic(Magic::Descriptor(Held::Unnamed(what))) => {
                         return if is_last && !slash { Err(Failure::Unnamed(*what)) } else { Err(Refusal::NotDirectory.into()) };
                     }
@@ -126,7 +135,7 @@ impl Tree {
                 }
                 rest.append(&mut target);
                 if to.starts_with(b"/") {
-                    at = Tree::ROOT;
+                    at = root;
                 }
                 // (Linux は、たどれなくても、通ったリンクを読んだことにする)
                 if rules.manner == Manner::Linux {

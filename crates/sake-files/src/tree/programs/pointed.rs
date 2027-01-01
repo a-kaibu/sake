@@ -48,7 +48,7 @@ impl Tree {
                 }
                 Ok(path)
             }
-            Magic::Root => Ok(b"/".to_vec()),
+            Magic::Root(process) => self.way(self.root_of(process), true),
             Magic::Namespace(namespace) => Ok(namespace.text()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Pipe(id))) => Ok(format!("pipe:[{}]", pipe_number(id)).into_bytes()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Outside { number, .. })) => Ok(format!("pipe:[{}]", outside_number(number)).into_bytes()),

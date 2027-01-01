@@ -223,7 +223,7 @@ impl Tree {
 
     /// プロセスの居る所。
     pub(crate) fn places(&self) -> Vec<NodeId> {
-        let mut places = Vec::new();
+        let mut places: Vec<NodeId> = self.roots().collect();
         for place in self.places.values() {
             places.push(*place);
         }

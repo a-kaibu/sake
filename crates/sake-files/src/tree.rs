@@ -27,6 +27,7 @@ mod unnamed;
 mod descriptors;
 mod mapped;
 mod programs;
+mod root;
 mod told;
 mod namespaces;
 mod notices;
@@ -81,6 +82,8 @@ pub(crate) struct Tree {
     process: Process,
     /// プロセスの今のディレクトリ。
     places: BTreeMap<Process, NodeId>,
+    /// `chroot` したプロセスの根。無いプロセスの根は [`Tree::ROOT`]。
+    roots: BTreeMap<Process, NodeId>,
     /// プロセスの動かしているプログラム。
     programs: BTreeMap<Process, Program>,
     /// `/proc` に見せないが、居ないとも答えないプロセス。
@@ -107,7 +110,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, adoptable: false, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), roots: BTreeMap::new(), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
     }
 
     /// 番号のもの。
