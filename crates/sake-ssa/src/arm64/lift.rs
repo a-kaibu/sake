@@ -44,6 +44,7 @@ pub const fn reach(inst: Inst) -> Reach {
         Inst::System(
             System::InvalidateCode(_),
         )
+        | Inst::Crypto(_)
         | Inst::SupervisorCall(_)
         | Inst::Breakpoint(_) => Reach::Before(Stop::Unlifted),
         Inst::Float(inst) => inside(float::lifted(inst)),
@@ -123,6 +124,7 @@ const fn atomicity(inst: Inst) -> Atomicity {
         | Inst::Arrange(_)
         | Inst::Float(_)
         | Inst::VectorMemory(_)
+        | Inst::Crypto(_)
         | Inst::SupervisorCall(_)
         | Inst::Breakpoint(_) => Atomicity::Plain,
     }
