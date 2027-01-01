@@ -182,6 +182,8 @@ pub(in crate::shading) struct Sample {
     pub(in crate::shading) lod: Lod,
     /// 比べる標本の基準の値。
     pub(in crate::shading) reference: Option<Read>,
+    /// 列・行・奥行きの、テクセルの番号に足すずれ。
+    pub(in crate::shading) moved: [i32; 3],
 }
 
 

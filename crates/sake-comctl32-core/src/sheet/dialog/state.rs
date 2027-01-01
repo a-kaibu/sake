@@ -100,6 +100,13 @@ pub enum Asked {
     Back,
     /// ウィザードの次へ。0 を答える。
     Next,
+    /// PSM_REMOVEPAGE が今のページを消す。新しいページを見せた後に消したページを壊し、0 を答える。`handle` と `template` (写しでなければ 0) は消したページのもの。
+    Removal {
+        /// 消したページのハンドル。
+        handle: u32,
+        /// 返すひな形の写し。
+        template: u32,
+    },
 }
 
 /// シートの一つのページ。
@@ -109,6 +116,10 @@ pub struct Slot {
     pub copy: u32,
     /// ページのウィンドウ。作る前は 0。
     pub window: u32,
+    /// ページのひな形の番地。
+    pub template: u32,
+    /// ひな形が資源の写しで、ページを解く時に返すか。
+    pub copied: bool,
     /// PSM_CHANGED で変わったとされ、適用も PSM_UNCHANGED もされていないか。
     pub changed: bool,
     /// シートの中の置き場へ置いたか。前もって作ったページは、初めて見せる時に置く。
@@ -148,6 +159,9 @@ pub struct Open {
     pub applied: bool,
     /// 全てのページ。
     pub pages: Vec<Slot>,
+    /// 閉じる・適用・切り替えの知らせを送る先のページの番号。切り替えで先の番号になり、番号の前へ挿すと後ろへずれ、削除ではずれないので、
+    /// 今のページと違うことがある (guest/sheetpagelist.golden の removed earlier)。
+    pub active: u32,
     /// ページを切り替えている間か。この間の WM_ERASEBKGND は何も塗らずに 0 を答える。
     pub switching: bool,
     /// 切り替えで隠し、次のシートの WM_PAINT で WM_NCPAINT を送るページ。無ければ 0。
@@ -156,6 +170,16 @@ pub struct Open {
     pub restart: u32,
     /// 今の適用は PSM_APPLY が頼んだものか。適用のボタンと違い、適用の後の知らせを送らず TRUE を答える。
     pub asked: bool,
+}
+
+impl Open {
+    /// `active` 番目の作ったページのウィンドウ。作っていないか番号にページが無ければ 0 で、知らせは送らない。
+    pub(super) fn notified(&self) -> u32 {
+        match self.pages.get(sake_num::host_len(self.active)) {
+            Some(page) => page.window,
+            None => 0,
+        }
+    }
 }
 
 /// ページへ知らせを送っているシート。

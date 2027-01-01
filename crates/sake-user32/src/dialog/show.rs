@@ -6,7 +6,7 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake_user32_core::dialog::show::{self as plan, Activating, Stage, Start};
+use sake_user32_core::dialog::show::{self as plan, Activating, Stage, Start, Woken};
 
 use super::end::step;
 use super::modal;
@@ -48,7 +48,12 @@ pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
             Some(Family::Owned { owner }) => Some(owner),
             Some(Family::Top | Family::Child { .. }) | None => None,
         };
-        return crate::input::focus::activate_hidden(ctx, hwnd, (owner, Behind::OtherApp), Done::DialogFocus { hwnd, visible });
+        // 活性のダイアログが持ち主の子になっていれば、同じ組の間の移り (Windows 実機 guest/dlgmade.golden)。見えるテンプレートでは
+        // 測っていないので、その形にしない ([`crate::input::focus::activate_hidden`] が拒む)。
+        return match crate::input::focus::hidden::shape(ctx.dll(), hwnd).filter(|_| !visible) {
+            Some(shape) => crate::input::focus::hidden::start(ctx, shape, Done::DialogFocus { hwnd, visible, woken: Woken::WithinGroup }),
+            None => crate::input::focus::activate_hidden(ctx, hwnd, (owner, Behind::OtherApp), Done::DialogFocus { hwnd, visible, woken: Woken::FromOtherApp }),
+        };
     }
     if visible {
         return Err(unsupported("CreateDialogParamA", User32Case::ModelessVisible));
@@ -62,9 +67,9 @@ pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
 /// - 拒む: WS_TABSTOP の子の無いダイアログなら `End`
 /// - 後: 列を始め、終われば `hwnd` を返す @test(sake::guests dlgmodeless::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, visible: bool) -> Result<Reply, End> {
+pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, visible: bool, woken: Woken) -> Result<Reply, End> {
     let code_page = ctx.core().code_page;
-    let acts = plan::focused(ctx.dll(), hwnd, visible, code_page).map_err(|case| unsupported("CreateDialogParamA", case))?;
+    let acts = plan::focused(ctx.dll(), hwnd, visible, woken, code_page).map_err(|case| unsupported("CreateDialogParamA", case))?;
     seq::run(ctx, thread, steps(acts), Done::Value(hwnd.0))
 }
 
