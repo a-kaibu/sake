@@ -428,11 +428,9 @@ static void ring_moves(void) {
     ring_batches(RING_SUBMIT_ALL);
 }
 
-// 空のパイプの読みは、io_uring では待たない印があっても後で終わる。
+// 輪の記述子の読みは、Linux では終わらない。
 static void ring_blocks(void) {
     struct ring_view ring;
-    int ends[2];
     ring_open_view(&ring, 2, 0);
-    call3(CALL_PIPE, (word)ends, 0, 0);
-    ring_one("empty pipe", &ring, REQUEST(OP_READ, .fd = ends[0], .address = (word)ring_buffer, .length = 1));
+    ring_one("own ring", &ring, REQUEST(OP_READ, .fd = ring.fd, .address = (word)ring_buffer, .length = 1));
 }

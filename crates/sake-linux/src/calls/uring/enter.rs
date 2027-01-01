@@ -104,10 +104,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             let (completion, stop) = match judge(&entry) {
                 Verdict::Done { completion, quiet } => ((!quiet).then_some(completion), false),
                 Verdict::Perform { operation, user_data, quiet } => match self.ring_perform(number, operation, (user_data, quiet))? {
-                    Performed::Done { result, later: after, killed: signal } => {
+                    Performed::Done { result, flags, later: after, killed: signal } => {
                         killed = killed.or(signal);
                         later.extend(after);
-                        ((!quiet || result < 0).then_some(Completion { user_data, result, flags: 0 }), false)
+                        ((!quiet || result < 0).then_some(Completion { user_data, result, flags }), false)
                     }
                     Performed::Refused(result) => (Some(Completion { user_data, result, flags: 0 }), !keep_going),
                     Performed::Armed => (None, false),
