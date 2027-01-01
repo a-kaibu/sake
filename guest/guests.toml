@@ -19277,13 +19277,15 @@ exit = 42
 codepage = 1252
 
 [[guest]]
-<<<<<<< HEAD
-name = "cryptaes"
-about = "暗号のサービスの AES の鍵 (`guest/cryptaes.c`)。"
-=======
 name = "wicencbmp"
 about = "IWICBitmapEncoder の BMP のゲスト (`guest/wicencbmp.c`)。"
->>>>>>> origin/main
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "cryptaes"
+about = "暗号のサービスの AES の鍵 (`guest/cryptaes.c`)。"
 golden = true
 exit = 42
 codepage = 1252
