@@ -57,3 +57,9 @@ fn rings_signal_event_counters_like_linux() {
 fn rings_use_registered_files_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["ring_files"], &[]).unwrap();
 }
+
+/// バッファの登録と、固定の読み書き。
+#[test]
+fn rings_use_registered_buffers_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_buffers"], &[]).unwrap();
+}

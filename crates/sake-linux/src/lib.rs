@@ -38,6 +38,7 @@ pub use sake_process::input;
 pub use sake_process::space::Spaces;
 pub mod machine;
 pub mod mman;
+mod pagecache;
 pub mod run;
 pub mod segments;
 pub mod signals;

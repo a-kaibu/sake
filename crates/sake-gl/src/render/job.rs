@@ -146,14 +146,16 @@ impl Job {
             Job::Copy { area: [x, y, width, height], source, apart } => {
                 let passed = checked(context, |_| Copy::new(Point { x: *x, y: *y }, Size { width: *width, height: *height }, *source).map(drop));
                 *apart = context.framebuffers.bound(Way::Draw) != context.framebuffers.bound(Way::Read);
-                passed
+                // GL_STENCIL (0x1802) は、読む面と描く面の両方にステンシルが要る。
+                passed.and_then(|()| stencil_kept(context, *source == 0x1802, &[Way::Read, Way::Draw]))
             }
             Job::Blit(blit) => checked(context, |_| blit.planes().map(drop)),
-            Job::Pixels(picture, _) => checked(context, |context| drawn(context, *picture).map(drop)),
+            Job::Pixels(picture, _) => checked(context, |context| drawn(context, *picture).map(drop))
+                .and_then(|()| stencil_kept(context, picture.format == 0x1901, &[Way::Draw])),
             Job::Bits(bitmap, _) => checked(context, |_| bits_of(bitmap.size).map(drop)),
             Job::Read(reading) => checked(context, |context| read_image(context, *reading).map(drop)).and_then(|()| match read_image(context, *reading) {
                 Ok(image) => match context.framebuffers.readable(shared, image.format) {
-                    Ok(()) => Some(()),
+                    Ok(()) => stencil_kept(context, image.format == crate::image::PixelFormat::StencilIndex, &[Way::Read]),
                     Err(error) => {
                         context.record(error);
                         None
@@ -200,4 +202,14 @@ fn part(context: &mut Context, shared: &Shared, OldLevel { target, word, level, 
     let Some(part) = checked(context, |context| context.copied_part(shared, target, word, level, rect)) else { return Ok(None) };
     context.colored(None, Size { width: part.width, height: part.height }).map_err(|halt| refusal(api, halt))?;
     Ok(Some(()))
+}
+
+/// ステンシルに触れる画素の関数 (`needed`) の、`ways` の面にステンシルがあるかの確かめ。無ければ GL_INVALID_OPERATION を残して `None`。
+/// ステンシルが無いのは、ドライバーのステンシルの無い形式のウィンドウだけ。
+fn stencil_kept(context: &mut Context, needed: bool, ways: &[Way]) -> Option<()> {
+    let missing = needed && context.format.stencil_bits() == 0 && ways.iter().any(|&way| context.framebuffers.bound(way) == 0);
+    if missing {
+        context.record(GlError::InvalidOperation);
+    }
+    (!missing).then_some(())
 }

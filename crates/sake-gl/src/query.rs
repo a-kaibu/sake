@@ -10,7 +10,7 @@ use crate::command::LightVector;
 use crate::context::{ATTRIB_DEPTH, Context, MODELVIEW_DEPTH, OTHER_DEPTH};
 use crate::enable::Cap;
 use crate::error::GlError;
-use crate::format::{Buffers, Format, Kind, STENCIL_BITS};
+use crate::format::{Buffers, Format, Kind};
 use crate::light::{LIGHTS, LightScalar, MaterialColor, Scales};
 use crate::maps::MapName;
 use crate::matrix::Matrix;

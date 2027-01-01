@@ -1,38 +1,15 @@
-//! winmm の MCI の動画の装置 (`mpegvideo`)。構造体の命令の入口は [`super::mcicommand`]。
+//! winmm の MCI の動画の装置 (`mpegvideo`)。命令は [`sake_winmm_core::send`]。
 //!
 //! 規則は Windows 実機 (guest/mcistop.golden・mcivideo.golden)。装置は一つ。動画のファイルは開くときに全体を読み、
 //! 絵と音は映像のスレッドが仮想の時計に沿って進める ([`super::movie`])。そのスレッドは、映すウィンドウ (クラス VideoRenderer) の
 //! 持ち主でもある。待っている知らせは、再生し直す・止める・閉じるときに中断 (MCI_NOTIFY_ABORTED) として届く。
 
 mod clock;
-pub(super) use self::clock::{wake, serve};
-mod opening;
-pub(super) use self::opening::{open, settled};
-mod commands;
-pub(super) use self::commands::{command};
+pub(super) use self::clock::{serve, service_thread, wake};
 
-use sake::end::End;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::Reply;
+pub use sake_winmm_core::table::Movies;
 
-use super::Winmm;
-
-const API: &str = "mciSendCommandA";
-
-/// 動画の装置の種類の名前。
-pub(super) const MPEGVIDEO: &str = "mpegvideo";
 /// MM_MCINOTIFY。
 pub(super) const MM_MCINOTIFY: u32 = 0x03B9;
-
-pub use sake_winmm_core::table::{MovieRead, Movies};
-
-/// 最後のエラーを `error` にして 0 (MCI の成功) を返す。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 最後のエラーが `error` で、答えが 0 @test(sake::guests mcistop::the_default_host_matches_windows)
-fn succeed(ctx: &mut Ctx<'_, '_, Winmm>, error: WinError) -> Result<Reply, End> {
-    ctx.set_last_error(error)?;
-    Ok(Reply::Return(0))
-}
+/// 時刻を進めるときの関数の名前。
+const API: &str = "mciSendCommandA";

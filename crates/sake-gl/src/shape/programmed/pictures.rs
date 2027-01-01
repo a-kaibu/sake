@@ -1,4 +1,4 @@
-//! プログラムの `sampler2D` が引くテクスチャ。単位の今の 2D のテクスチャを、Direct3D と同じ標本の規則で引く
+//! プログラムの `sampler1D`・`sampler2D` が引くテクスチャ。単位の今の 1D・2D のテクスチャを、Direct3D と同じ標本の規則で引く
 //! (互換パックは Direct3D の上で描く)。読むのは段を選ばない見つけ方で、縮めると広げるが同じもの。
 
 use sake_geom::Size;
@@ -55,11 +55,11 @@ fn sampler(params: &Params) -> Option<Sampler> {
 }
 
 impl Context {
-    /// 単位 `unit` の 2D のテクスチャ。描けない形は `None`。
-    fn picture(&self, shared: &Shared, unit: u32) -> Option<Picture> {
+    /// 単位 `unit` の、型 `kind` が引くテクスチャ。描けない形は `None`。
+    fn picture(&self, shared: &Shared, (unit, kind): (u32, Kind)) -> Option<Picture> {
         let bound = self.textures.bound_at(unit);
-        let object = self.textures.object_of(shared, &bound, Target::Plane);
-        let params = bound.held.plane.params;
+        let (target, params) = if kind == Kind::Sampler1D { (Target::Line, bound.held.line.params) } else { (Target::Plane, bound.held.plane.params) };
+        let object = self.textures.object_of(shared, &bound, target);
         let Some(chain) = object.chain(&params) else { return Some(black()) };
         let [level] = chain.as_slice() else { return None };
         let looks = level.looks();
@@ -70,17 +70,39 @@ impl Context {
         plain.then(|| Picture::new(rgba(level), Size { width, height }, sampler))
     }
 
-    /// 命令 `built` の `sampler2D` ごとのテクスチャ。`values` は一様変数の値。描けない形があれば `None`。
+    /// 命令 `built` の標本の型の一様変数ごとのテクスチャ。`values` は一様変数の値。描けない形があれば `None`。
     pub(super) fn pictures(&self, shared: &Shared, built: &Built, values: &[[u32; 4]]) -> Option<Vec<Picture>> {
         let mut start = 0_usize;
         let mut made = Vec::new();
         for uniform in &built.uniforms {
-            if uniform.kind == Kind::Sampler2D {
+            if uniform.kind.is_sampler() {
                 let unit = values.get(start).map(|[unit, ..]| *unit).absent(Absent::PastEnd, 0);
-                made.push(self.picture(shared, unit)?);
+                made.push(self.picture(shared, (unit, uniform.kind))?);
             }
             start = start.saturating_add(uniform.registers());
         }
         Some(made)
+    }
+
+    /// 今のプログラムの型の違う標本の変数が、同じ単位を指すか。指していれば描く呼び出しは GL_INVALID_OPERATION。
+    ///
+    /// # 契約
+    /// - 後: プログラムが無ければ偽 @test(sake::guests gl2texture1d::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn samplers_clash(&self, shared: &Shared) -> bool {
+        let Some((built, values)) = shared.shaders.built(self.program) else { return false };
+        let mut start = 0_usize;
+        let mut seen: Vec<(u32, Kind)> = Vec::new();
+        for uniform in &built.uniforms {
+            if uniform.kind.is_sampler() {
+                let unit = values.get(start).map(|[unit, ..]| *unit).absent(Absent::PastEnd, 0);
+                if seen.iter().any(|&(other, kind)| other == unit && kind != uniform.kind) {
+                    return true;
+                }
+                seen.push((unit, uniform.kind));
+            }
+            start = start.saturating_add(uniform.registers());
+        }
+        false
     }
 }

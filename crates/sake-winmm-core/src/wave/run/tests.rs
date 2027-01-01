@@ -15,7 +15,7 @@ proptest! {
     #[test]
     fn prop_commands_act_on_the_deck(id in 1_u32..50, item in 1_u32..8, value: u32, window in proptest::option::of(1_u32..9)) {
         let thread = ThreadId::saved(1, NonZeroU32::MIN, InstanceId::new(1));
-        let mut decks: WaveDecks<u8> = WaveDecks::default();
+        let mut decks: WaveDecks = WaveDecks::default();
         let mut opened = Deck::new(thread, String::from("se"), None);
         opened.ended = Some(ObjectId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
         decks.insert(id, opened);

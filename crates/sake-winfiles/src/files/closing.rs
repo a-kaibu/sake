@@ -126,7 +126,7 @@ impl Files {
     /// - 順序: 鍵の順に閉じる @test(open_files_follow_the_model)
     pub fn close_all<N: Namespace + ?Sized>(&mut self, storage: &mut N) {
         // 欄を全て挙げる: 欄を足したら、閉じたときに残すかをここで決めないとコンパイルできない。
-        let Self { open, next: _, lengths, marks: _, locks, stamps: _, vanishing, linked: _, listed: _, directories, securities: _ } = self;
+        let Self { open, next: _, lengths, marks: _, locks, stamps: _, vanishing, linked: _, listed: _, directories, securities: _, pins: _ } = self;
         directories.clear();
         locks.clear();
         lengths.clear();

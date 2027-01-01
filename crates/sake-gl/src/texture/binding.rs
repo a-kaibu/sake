@@ -2,6 +2,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use super::{Held, Pair, Target, Textures};
+use super::object::Params;
 use crate::error::GlError;
 use crate::shared::Shared;
 
@@ -19,8 +20,31 @@ impl Textures {
         if let Some(old) = core::mem::replace(self.keys.get_mut(target), key) {
             shared.textures.leave(old);
         }
-        *self.held.get_mut(target) = Held { name, params: self.object(shared, target).params };
+        // 他の単位が同じ名前を束ねていれば、値はそこにある (テクスチャへ戻るのは束ね直すとき)。
+        let params = self.held_elsewhere(target).absent_with(Absent::NotFound, || self.object(shared, target).params);
+        *self.held.get_mut(target) = Held { name, params };
         Ok(())
+    }
+
+    /// 今の単位でない単位が、今の単位と同じ名前のテクスチャに持っている値。
+    fn held_elsewhere(&self, target: Target) -> Option<Params> {
+        let key = self.keys.get(target).as_ref()?;
+        let active = crate::number::index(self.active);
+        let (_, other) = self.parked.iter().enumerate().find(|&(unit, other)| unit != active && other.keys.get(target).as_ref() == Some(key))?;
+        Some(other.held.get(target).params)
+    }
+
+    /// 今の単位の値を、同じ名前のテクスチャを束ねた他の単位にも持たせる (glTexParameter の後)。
+    ///
+    /// # 契約
+    /// - 後: 同じ名前を束ねた単位は、同じ値を持つ @test(sake-gl texture::tests::units_share_the_values_of_one_name)
+    pub(crate) fn shared_values(&mut self, target: Target) {
+        let (Some(key), held, active) = (*self.keys.get(target), *self.held.get(target), crate::number::index(self.active)) else { return };
+        for (unit, other) in self.parked.iter_mut().enumerate() {
+            if unit != active && *other.keys.get(target) == Some(key) {
+                *other.held.get_mut(target) = held;
+            }
+        }
     }
 
     /// 名前 `names` のテクスチャを消す (glDeleteTextures)。

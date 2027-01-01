@@ -29,7 +29,8 @@ pub(super) use self::focus::{focus_after_activation, refocus, release};
 pub use self::effect::{Effect, Hold};
 pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
 pub use sake_user32_core::focus::Focus;
-pub use self::step::{Done, Step};
+pub use self::step::{Done, Picture, Step};
+use self::param::Lent;
 use sake_user32_core::longs::sign_extended;
 use sake_save::Save;
 use sake_num::{Absent, OrAbsent};
@@ -187,18 +188,6 @@ struct Sent {
     /// 送る間だけの GDI のもの (手続きが戻ったら消す)。
     lent: Option<Lent>,
 }
-
-/// 送る間だけの GDI のもの。一つのメッセージが渡すのは、どちらか一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-enum Lent {
-    /// DC。
-    Dc(Hgdi),
-    /// 領域。
-    Region(Hgdi),
-}
-
-// 種類を持っても、送った記録 (列の積み重ねに毎回確保される) はハンドル一つのときより大きくならない。
-const _: () = assert!(size_of::<Option<Lent>>() == size_of::<Option<Hgdi>>());
 
 /// 手続きが変えてはいけない中身の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -527,6 +516,7 @@ pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Repl
                 input::apply(user, surfaces, env, effect)?;
                 Vec::new()
             }
+            Step::Image(image) => return outgoing::picture(ctx, thread, image),
             Step::Quiet(hwnd) => {
                 super::control::paint::quiet(ctx, hwnd)?;
                 Vec::new()

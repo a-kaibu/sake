@@ -3,6 +3,7 @@ use sake_geom::Rect;
 use sake_winapi::args::Hwnd;
 
 use super::WindowMenus;
+use crate::menu::{Item, Menu, Menus};
 
 #[derive(Clone, Copy, Debug)]
 enum Call {
@@ -59,5 +60,18 @@ proptest! {
                 prop_assert_eq!(menus.holds(menu), held);
             }
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_row_shows_only_when_its_menu_has_items(items in 0usize..4, placed in any::<bool>()) {
+        let mut menus = Menus::default();
+        let menu = Menu { items: vec![Item::default(); items], ..Menu::default() };
+        let handle = menus.insert(menu).map(core::num::NonZeroU32::get);
+        prop_assert!(handle.is_some());
+        let mut rows = WindowMenus::default();
+        prop_assert_eq!(rows.put(Hwnd(1), handle.filter(|_| placed)), None);
+        prop_assert_eq!(rows.drawn(&menus, Hwnd(1)), placed && items > 0);
     }
 }

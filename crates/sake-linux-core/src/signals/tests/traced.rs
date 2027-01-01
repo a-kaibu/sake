@@ -1,6 +1,7 @@
 //! 追われているスレッドのシグナルの性質。
 
 
+use crate::userns::Global;
 use super::*;
 
 proptest! {
@@ -56,5 +57,40 @@ proptest! {
         prop_assert_eq!(signals.post(&mut process, Signal::KILL, Cause::Kernel, Queue::Process), Sent::Passed);
         prop_assert!(signals.killed(&process));
         prop_assert_eq!(signals.due(&mut process), Some(Due::Ends(Signal::KILL)));
+    }
+
+    #[test]
+    fn a_tracer_sees_and_replaces_the_mask(first: u64, during: u64, given: u64) {
+        let kept = !(Signal::KILL.bit() | Signal::STOP.bit());
+        let mut signals = Signals::default();
+        signals.block(Change::Replace, first);
+        prop_assert_eq!(signals.mask(), first & kept);
+        signals.suspend(during);
+        prop_assert_eq!((signals.mask(), signals.blocked()), (first & kept, during & kept));
+        signals.set_mask(given);
+        prop_assert_eq!((signals.mask(), signals.blocked()), (given & kept, given & kept));
+        signals.unsuspend();
+        prop_assert_eq!(signals.blocked(), given & kept);
+    }
+
+    #[test]
+    fn a_tracer_peeks_the_queues_in_order(numbers in prop::collection::vec((34_u32..=40, any::<bool>()), 0..8)) {
+        let (mut process, mut signals) = (ProcessSignals::default(), Signals::default());
+        signals.trace(true);
+        let mut expected = [Vec::new(), Vec::new()];
+        for (sender, (number, shared)) in (0_u32..).zip(numbers) {
+            let Some(signal) = Signal::numbered(number) else { return Ok(()) };
+            let cause = Cause::Sent { process: sender, user: Global::new(0) };
+            let queue = if shared { Queue::Process } else { Queue::Thread };
+            let _sent = signals.post(&mut process, signal, cause, queue);
+            if let Some(list) = expected.get_mut(usize::from(shared)) {
+                list.push((signal, cause));
+            }
+        }
+        for (queue, list) in [Queue::Thread, Queue::Process].into_iter().zip(expected) {
+            for at in 0..=list.len() {
+                prop_assert_eq!(signals.waiting(&process, queue, at), list.get(at).copied());
+            }
+        }
     }
 }

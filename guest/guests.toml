@@ -1146,6 +1146,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphbi"
+about = "GDI+ の絵から作るアイコン (GdipCreateHICONFromBitmap) の欄と二つの面を測るゲスト (`guest/gdiphbi.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiplg"
 about = "GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。"
 golden = true
@@ -2672,6 +2678,12 @@ codepage = 1252
 translated = "Western"
 
 [[guest]]
+name = "iconcolor"
+about = "色のある資源のアイコンの DrawIcon のゲスト (`guest/iconcolor.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "oemchar"
 about = "OEM の文字と ANSI の文字の変換のゲスト (`guest/oemchar.c`)。"
 golden = true
@@ -2976,6 +2988,14 @@ name = "winprops"
 about = "ウィンドウのプロパティの保管所 (SHGetPropertyStoreForWindow) のゲスト (`guest/winprops.c`)。"
 golden = true
 exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shellitem"
+about = "x64 の道筋からの項目と ITEMIDLIST のゲスト (`guest/x64shellitem.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -5709,6 +5729,21 @@ about = "特権の名前と調整のゲスト (`guest/privilege.c`、7-Zip)。"
 golden = true
 codepage = 1252
 
+
+[[guest]]
+name = "datafile"
+about = "LoadLibraryExW でデータとして読み込んだモジュールの、ハンドルと資源の引き方と放し方を確かめるゲスト (`guest/datafile.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64datafile"
+about = "LoadLibraryExW でデータとして読み込んだモジュールの、ハンドルと資源の引き方と放し方を確かめるゲスト (`guest/datafile.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "loadplug"
@@ -10802,6 +10837,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dmake1"
+about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmove"
 about = "Direct2D の拡大縮小と切り出しのエフェクトを DrawImage するゲスト (`guest/d2dmove.c`)。"
 golden = true
@@ -14462,6 +14503,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wictifp"
+about = "面を分けた TIFF と 2 ビットの TIFF のデコーダーの答えのゲスト (`guest/wictifp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wictiff"
 about = "TIFF のファイルのデコーダーの答えのゲスト (`guest/wictiff.c`)。"
 golden = true
@@ -15674,6 +15721,22 @@ name = "wclass"
 about = "W の GetWindowTextLengthW と UnregisterClassW のゲスト (`guest/wclass.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "drawdiag"
+about = "DrawEdge の対角線の縁のゲスト (`guest/drawdiag.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "drawslope"
+about = "DrawEdge の対角線の縁の、大きな長方形のゲスト (`guest/drawslope.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+behaviors = "none"
 
 [[guest]]
 name = "drawedge"
@@ -17598,6 +17661,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2formats"
+about = "ドライバーが挙げる画素の形式の一覧と選ぶ番号を確かめるゲスト (`guest/gl2formats.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2depthbits"
 about = "レンダーバッファーの奥行きの形式ごとの読み出す値と比べ方を確かめるゲスト (`guest/gl2depthbits.c`)。"
 golden = true
@@ -17636,6 +17705,12 @@ compat = true
 [[guest]]
 name = "gl2texture"
 about = "sampler2D と texture2D のゲスト (`guest/gl2texture.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2texture1d"
+about = "sampler1D と texture1D・texture1DProj のゲスト (`guest/gl2texture1d.c`)。"
 golden = true
 compat = true
 
@@ -18484,6 +18559,11 @@ about = "テクスチャの大きさの読み方を調べるゲスト (`guest/d3
 golden = true
 
 [[guest]]
+name = "d3d11gather"
+about = "四つのテクセルをまとめて読む標本を調べるゲスト (`guest/d3d11gather.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -18705,6 +18785,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "verlangpick"
+about = "版の情報の言語の選び方と、読めないファイルの版の情報の問い合わせのゲスト (`guest/verlangpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64verlangpick"
+about = "guest/verlangpick.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18798,17 +18893,6 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
-name = "dwcover"
-about = "DirectWrite: 機械に置かない書体の持つ文字を実機で測るゲスト (`guest/dwcover.c`)。"
-golden = true
-exit = 42
-codepage = 1252
-own = true
-measured_only = true
-tests = "dwfallmap"
-safeseh = false
-
-[[guest]]
 name = "printdc"
 about = "印刷機でない DC への印刷などの関数の答え (`guest/printdc.c`)。引数は固定の場面なので、性質試験は作らない。"
 golden = true
@@ -18838,6 +18922,14 @@ codepage = 1252
 [[guest]]
 name = "d3dxfxmore"
 about = "ID3DXEffect の残りの方法のゲスト (`guest/d3dxfxmore.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "d3dxfxblock"
+about = "ID3DXEffect のパラメーターブロックのゲスト (`guest/d3dxfxblock.c`)。"
 golden = true
 behaviors = "none"
 safeseh = false
@@ -18971,10 +19063,22 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scaleshape"
+about = "整数倍でない写像の下の図形の画素を書くゲスト (`guest/scaleshape.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "dwhdc"
 about = "DirectWrite: CreateFontFaceFromHdc が DC の GDI の書体から作る実体 (`guest/dwhdc.c`)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "regempty"
+about = "`RegOpenKeyEx` と `RegCreateKeyExA` の空と NULL の名前のゲスト (`guest/regempty.c`)。"
+golden = true
 codepage = 1252
 
 [[guest]]

@@ -16,6 +16,7 @@ fn image() -> Vec<u8> {
     put(0, b"MZ");
     put(0x3C, &0x80u32.to_le_bytes());
     put(0x80, b"PE\0\0");
+    put(0x84, &0x14Cu16.to_le_bytes());
     put(0x86, &2u16.to_le_bytes());
     put(0x94, &0xE0u16.to_le_bytes());
     put(0x98, &0x10Bu16.to_le_bytes());
@@ -78,6 +79,23 @@ proptest! {
             prop_assert_eq!(&read, &tree);
             let again = update::rewrite(&file, &tree).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
             prop_assert_eq!(again, file.clone());
+        }
+    }
+
+    /// データとして読む資源の在りかは、ファイルのその位置に書いた内容を指す。
+    #[test]
+    fn datafile_resources_point_at_the_written_bytes(sets in prop::collection::vec((id(), prop::collection::vec(any::<u8>(), 0..0x900)), 1..6)) {
+        let mut tree = Tree::default();
+        for (id, data) in sets {
+            tree.set(id, data);
+        }
+        let file = update::rewrite(&image(), &tree).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+        let resources = sake_pe::datafile_resources(&file).map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+        let resources = resources.ok_or_else(|| TestCaseError::fail("資源が無い"))?;
+        for (id, data) in tree.all() {
+            let found = resources.languages(&id.kind, &id.name).iter().find(|found| found.language == id.language);
+            let bytes = found.and_then(|found| file.get(usize::try_from(found.rva).ok()?..)?.get(..usize::try_from(found.size).ok()?));
+            prop_assert_eq!(bytes, Some(data));
         }
     }
 

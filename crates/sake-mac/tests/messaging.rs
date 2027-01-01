@@ -28,6 +28,9 @@ mod pump;
 #[cfg(test)]
 #[path = "common/nib.rs"]
 mod nib;
+#[cfg(test)]
+#[path = "common/covering.rs"]
+mod covering;
 
 #[cfg(test)]
 mod messaging {
