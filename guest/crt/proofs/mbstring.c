@@ -36,6 +36,22 @@ size_t strlen(const char *s) {
     return n;
 }
 
+void *memcpy(void *to, const void *from, size_t n) {
+    size_t at;
+    for (at = 0; at < n; at++) {
+        ((char *)to)[at] = ((const char *)from)[at];
+    }
+    return to;
+}
+
+void *memset(void *to, int value, size_t n) {
+    size_t at;
+    for (at = 0; at < n; at++) {
+        ((char *)to)[at] = (char)value;
+    }
+    return to;
+}
+
 #include "../msvcrt/mbstring.c"
 #include "../msvcrt/mbstring2.c"
 
