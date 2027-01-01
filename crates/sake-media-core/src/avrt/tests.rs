@@ -15,7 +15,8 @@ use sake_winapi::error::WinError;
 fn task_names_are_told_apart() {
     assert_eq!(task_of(b"pro audio"), Name::Known(Task::ProAudio));
     assert_eq!(task_of(b"AUDIO"), Name::Known(Task::Audio));
-    assert_eq!(task_of(b"games"), Name::Registered);
+    assert_eq!(task_of(b"games"), Name::Known(Task::Games));
+    assert_eq!(task_of(b"low latency"), Name::Registered);
     for absent in [&b""[..], b"No Such Task", b"Pro Audio "] {
         assert_eq!(task_of(absent), Name::Absent);
     }
@@ -69,10 +70,11 @@ fn groups_follow_windows() -> Result<(), AvrtCase> {
     assert_eq!(tasks.entry(1, known, 0, alive)?, (Entry::Joins { group: 1, fresh: true }, task));
     let first = tasks.join(1, Task::ProAudio, 1)?;
     assert_eq!(tasks.entry(1, known, 1, alive)?, (Entry::Fails(WinError::THREAD_ALREADY_IN_TASK), task));
-    assert_eq!(tasks.entry(1, Name::Absent, 0, alive), Err(AvrtCase::SecondTaskRefused));
+    assert_eq!(tasks.entry(1, Name::Absent, 0, alive)?, (Entry::Fails(WinError::INVALID_TASK_NAME), None));
+    assert_eq!(tasks.entry(1, known, 9, alive)?, (Entry::Fails(WinError::INVALID_TASK_INDEX), task));
     assert_eq!(tasks.entry(2, known, 1, alive)?, (Entry::Joins { group: 1, fresh: false }, task));
-    assert_eq!(tasks.entry(2, known, 1, |_| false), Err(AvrtCase::EmptiedGroup));
-    assert_eq!(tasks.entry(2, Name::Known(Task::Audio), 1, alive), Err(AvrtCase::GroupOfOtherTask));
+    assert_eq!(tasks.entry(2, known, 1, |_| false)?, (Entry::Fails(WinError::INVALID_TASK_INDEX), task));
+    assert_eq!(tasks.entry(2, Name::Known(Task::Audio), 1, alive)?, (Entry::Fails(WinError::INVALID_TASK_INDEX), Some(Task::Audio)));
     assert_eq!(tasks.entry(2, known, 0, alive)?, (Entry::Joins { group: 2, fresh: true }, task));
     assert_eq!(tasks.entry(2, Name::Registered, 0, alive), Err(AvrtCase::RegisteredTask));
     let second = tasks.join(2, Task::ProAudio, 1)?;
@@ -104,7 +106,7 @@ proptest::proptest! {
         memory.extend((0x200..).zip([0_u8; 4]));
         let mut tasks = Tasks::default();
         let set = call::<SetCharacteristics>(&mut memory, &mut tasks, thread, (TextIn::from_arg(0x100), WordInOut::from_arg(0x200))).unwrap();
-        let priority = if audio { Priority::AudioTask } else { Priority::TimeCritical };
+        let priority = if audio { Priority::Mmcss13 } else { Priority::TimeCritical };
         let Step::Ask(lend, handle) = set else { panic!("仕事に入らない") };
         proptest::prop_assert_eq!(lend, Lend { thread, priority });
         proptest::prop_assert_eq!(memory.get(&0x200), Some(&1));
