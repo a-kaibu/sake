@@ -147,6 +147,19 @@ impl Windows {
         self.0.insert(id, window);
     }
 
+    /// `id` を `parent` の子の一番上に移して、親の中の `at` に置く。`parent` は `id` の子孫ではないこと。
+    pub(super) fn adopt(&mut self, id: WindowId, (parent, at): (WindowId, Point<i32>)) {
+        let Some(window) = self.0.get_mut(&id) else { return };
+        window.at = at;
+        let old = window.parent.replace(parent);
+        if let Some(old) = old.and_then(|old| self.0.get_mut(&old)) {
+            old.children.retain(|child| *child != id);
+        }
+        if let Some(parent) = self.0.get_mut(&parent) {
+            parent.children.push(id);
+        }
+    }
+
     /// `id` とその子孫を木から外して、子孫から順の番号を返す。
     pub(super) fn remove(&mut self, id: WindowId) -> Vec<WindowId> {
         let mut removed = Vec::new();

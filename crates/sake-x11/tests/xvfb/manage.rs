@@ -103,3 +103,62 @@ fn copied_contexts_match_xvfb() {
     compare(Order::Little, copied_context);
     compare(Order::Big, copied_context);
 }
+
+/// 出ているウィンドウと隠れたウィンドウを移す。移せない組み合わせは誤り。
+fn reparented(talk: &mut Talk<'_>) {
+    const EVENTS: u32 = 0x2_0000 | 0x8_0000 | 0x8000;
+    let request = talk.request(2, 0).u32(talk.root).u32(0x800).u32(0x8_0000);
+    talk.send(request);
+    create(talk, (1, 0, 10, 10, 100, 80, 2, EVENTS));
+    create(talk, (2, 0, 60, 40, 120, 90, 0, EVENTS));
+    create(talk, (3, 1, 5, 5, 40, 30, 1, EVENTS));
+    create(talk, (4, 3, 2, 2, 10, 10, 0, EVENTS));
+    for number in [1, 2, 4, 3] {
+        on(talk, 8, number);
+    }
+    // 別の親、同じ親、根へ。
+    for (window, parent) in [(3, 2), (3, 2), (3, 0)] {
+        reparent(talk, (window, parent), (7, -3));
+        tree(talk);
+    }
+    // 隠れているウィンドウは出さない。
+    on(talk, 10, 3);
+    reparent(talk, (3, 1), (20, 20));
+    tree(talk);
+    // `InputOnly` の親には描けるウィンドウを置けない。`InputOnly` は置ける。
+    for number in [5, 6] {
+        let request = talk.request(1, 0).u32(talk.id(number)).u32(talk.root).i16(0).i16(0).u16(9).u16(9).u16(0).u16(2).u32(0).u32(0);
+        talk.send(request);
+    }
+    reparent(talk, (2, 5), (0, 0));
+    reparent(talk, (6, 5), (1, 1));
+    // 自分と子孫、根、無いウィンドウ。
+    for (window, parent) in [(1, 1), (1, 4), (9, 1), (1, 9)] {
+        reparent(talk, (window, parent), (0, 0));
+    }
+    let request = talk.request(7, 0).u32(talk.root).u32(talk.id(1)).i16(0).i16(0);
+    talk.send(request);
+    let request = talk.request(7, 0).u32(talk.id(1)).u32(talk.root);
+    talk.send(request);
+    tree(talk);
+}
+
+/// `window` を `parent` (0 は根) の中の位置に移す。
+fn reparent(talk: &mut Talk<'_>, (window, parent): (u32, u32), (x, y): (i16, i16)) {
+    let parent = if parent == 0 { talk.root } else { talk.id(parent) };
+    let request = talk.request(7, 0).u32(talk.id(window)).u32(parent).i16(x).i16(y);
+    talk.send(request);
+}
+
+/// 二つのウィンドウの子の並び。
+fn tree(talk: &mut Talk<'_>) {
+    for number in [1, 2] {
+        on(talk, 15, number);
+    }
+}
+
+#[test]
+fn reparenting_matches_xvfb() {
+    compare(Order::Little, reparented);
+    compare(Order::Big, reparented);
+}
