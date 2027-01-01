@@ -15,7 +15,7 @@ use sake::win::step::{MessageAnswer, Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_user32_core::dialog::proc::{DefAsk, Letter, Procedures, Proceeding};
 use sake_user32_core::le::dword;
-use sake_user32_core::dialog::state::{dlgproc_offset, sign_narrowed};
+use sake_user32_core::dialog::state::{dlgproc_offset, procedure_word};
 use sake::win::word::Word;
 
 use crate::api::procedure_args;
@@ -75,8 +75,8 @@ pub(super) fn proceeding<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Proceeding<'a> {
 }
 
 /// DefWindowProc と MessageBox の箱へ渡す 32 ビットの値。
-fn narrowed(value: u64) -> Result<u32, End> {
-    sign_narrowed(value).ok_or(unsupported("DefDlgProc", User32Case::DialogWideResult))
+fn narrowed(value: u64, width: Word) -> Result<u32, End> {
+    procedure_word(value, width).ok_or(unsupported("DefDlgProc", User32Case::DialogWideResult))
 }
 
 /// 頼み `ask` を果たす。
@@ -86,16 +86,16 @@ fn carried<N: Save + Clone + Debug + 'static>(ask: DefAsk, ctx: &mut Ctx<'_, '_,
             let args = procedure_args(hwnd, message, Arg::Exact(wparam), Arg::Exact(lparam));
             Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() })))
         }
-        DefAsk::MessageBox(Letter { hwnd, message, wparam, .. }) => {
-            let wparam = narrowed(wparam)?;
+        DefAsk::MessageBox(Letter { hwnd, message, wparam, width, .. }) => {
+            let wparam = narrowed(wparam, width)?;
             let kind = ctx.dll().message_boxes.get(&hwnd).copied().and_then(sake_user32_core::msgbox::kind).ok_or(state("箱が無い"))?;
             Ok(match crate::msgbox::default(ctx, hwnd, kind, message, wparam)? {
                 Some(reply) => Carried::Later(reply),
                 None => Carried::Now(None, keep),
             })
         }
-        DefAsk::Window { wide, letter: Letter { hwnd, message, wparam, lparam, width: _ }, font } => {
-            let (wparam, lparam) = (narrowed(wparam)?, narrowed(lparam)?);
+        DefAsk::Window { wide, letter: Letter { hwnd, message, wparam, lparam, width }, font } => {
+            let (wparam, lparam) = (narrowed(wparam, width)?, narrowed(lparam, width)?);
             if let Some(font) = font {
                 crate::needs::delete_font(ctx, sake_gdi32::Hgdi(font));
             }

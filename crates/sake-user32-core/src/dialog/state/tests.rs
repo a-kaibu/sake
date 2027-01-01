@@ -13,7 +13,7 @@ use sake_winapi::guest::{Guest, Va};
 
 use sake_winapi::word::Word;
 
-use super::{Dialogs, Mapping, Modal, Mode, dlgproc_offset, map_dialog_rect, sign_narrowed};
+use super::{Dialogs, Mapping, Modal, Mode, dlgproc_offset, map_dialog_rect, procedure_word};
 use crate::dialog::{Base, Units, to_pixels};
 use crate::stray::Handles;
 use crate::testing::thread_of;
@@ -72,8 +72,15 @@ proptest! {
     #[test]
     fn a_value_that_fits_32_bits_comes_back(low in any::<u32>(), high in 1u32..u32::MAX) {
         let widened = u64::from_le_bytes(i64::from(low.cast_signed()).to_le_bytes());
-        prop_assert_eq!(sign_narrowed(widened), Some(low));
-        prop_assert_eq!(sign_narrowed(widened ^ (u64::from(high) << 32)), None);
+        for width in [Word::Narrow, Word::Wide] {
+            prop_assert_eq!(procedure_word(widened, width), Some(low));
+        }
+        // 32 ビットのプログラムの引数は、上の位が 0 で届く。
+        prop_assert_eq!(procedure_word(u64::from(low), Word::Narrow), Some(low));
+        prop_assert_eq!(procedure_word(u64::from(low), Word::Wide), (low < 0x8000_0000).then_some(low));
+        let far = widened ^ (u64::from(high) << 32);
+        prop_assert_eq!(procedure_word(far, Word::Wide), None);
+        prop_assert_eq!(procedure_word(far, Word::Narrow), (far >> 32 == 0).then_some(low));
     }
 
     #[test]

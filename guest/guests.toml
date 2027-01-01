@@ -11658,6 +11658,21 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dlgadopt"
+about = "隠れたダイアログを子の様式にして持ち主の子にするゲスト (`guest/dlgadopt.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dlgadopt"
+about = "guest/dlgadopt.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "menuright"
 about = "右寄せの項目を持つメニューの行を並べるゲスト (`guest/menuright.c`)。"
 golden = true

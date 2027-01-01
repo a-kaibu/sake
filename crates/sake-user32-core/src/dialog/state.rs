@@ -18,12 +18,23 @@ use crate::dialog::{Base, Units, to_pixels};
 use crate::stray::{Handles, absent};
 use crate::windows::Windows;
 
-/// 64 ビットの値が 32 ビットの値を符号で広げたものなら、その 32 ビット。
+/// 番地の幅 `width` のプログラムのメッセージの引数 `value` を、32 ビットで受ける関数へ渡す値。
+///
+/// 32 ビットのプログラムの引数は 32 ビットなので、上の位が 0 でも符号の広がりでも下の 32 ビットがそのまま引数になる (負の番号
+/// GWL_STYLE や 2 GiB を超える番地は上の位が 0 で届く)。x64 のプログラムの引数は符号の広がりだけを収まる値とする。
 ///
 /// # 契約
-/// - 後: 広げて戻る値だけを返す @test(a_value_that_fits_32_bits_comes_back)
+/// - 後: 元の引数に戻せる値だけを返す @test(a_value_that_fits_32_bits_comes_back)
 #[must_use]
-pub const fn sign_narrowed(value: u64) -> Option<u32> {
+pub fn procedure_word(value: u64, width: Word) -> Option<u32> {
+    match width {
+        Word::Narrow => u32::try_from(value).ok().or_else(|| sign_narrowed(value)),
+        Word::Wide => sign_narrowed(value),
+    }
+}
+
+/// 64 ビットの値が 32 ビットの値を符号で広げたものなら、その 32 ビット。
+const fn sign_narrowed(value: u64) -> Option<u32> {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
     let high = u32::from_le_bytes([e, f, g, h]);
     let extension = if d & 0x80 == 0 { 0 } else { u32::MAX };
