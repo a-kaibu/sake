@@ -9,6 +9,7 @@ use sake_winapi::guest::Guest;
 use super::*;
 use crate::testing::Window;
 use crate::wave::deck::Deck;
+use crate::wave::decks::Waited;
 
 /// 番号 1 のスレッド。
 fn thread() -> ThreadId {
@@ -46,7 +47,7 @@ proptest! {
     #[test]
     fn a_wait_for_the_end_makes_its_signal_once(id in 1_u32..20) {
         let mut held = Held::default();
-        let mut memory = Window::new(64);
+        let mut memory = Window::default();
         let mut deck = Deck::new(thread(), String::from("se"), None);
         deck.travel = crate::wave::play::Travel::Playing { anchor: Instant::ZERO, base: 0 };
         held.waves.insert(id, deck);

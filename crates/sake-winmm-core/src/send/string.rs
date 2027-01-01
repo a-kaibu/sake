@@ -2,6 +2,7 @@
 
 use sake_core::end::Broken;
 use sake_kernel32_core::files::chars::Chars;
+use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Va;
 use sake_winapi::args::DataLength;
@@ -76,10 +77,7 @@ fn miss(desk: &mut Desk<'_>, talk: Talk) -> Move {
 /// `open` の命令。
 fn open_text(desk: &mut Desk<'_>, talk: Talk, file: String, Opening { kind, alias }: Opening) -> Move {
     let explicit = alias.is_some();
-    let name = match alias {
-        Some(alias) => alias,
-        None => file.clone(),
-    };
+    let name = alias.absent(Absent::Omitted, file.clone());
     if let Some(code) = taken(&*desk.waves, &name, explicit) {
         return Ok(Step::Done(talk.reject(desk, code)?));
     }

@@ -17,7 +17,6 @@ use crate::effect::Effects;
 use crate::mci::MciCase;
 use crate::table::{self, Mci, Movies};
 use crate::wave::decks::WaveDecks;
-use crate::wave::decks::Waited;
 
 mod ask;
 mod command;

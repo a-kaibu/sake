@@ -1,6 +1,7 @@
 //! 構造体の命令 (`mciSendCommandA`・`W`)。装置は WAVE と動画。
 
 use sake_kernel32_core::files::chars::Chars;
+use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::{DeviceNumber, MessageNumber};
 use sake_winapi::portable::{MciParamsAt, SizeT};
 use sake_winapi::step::{Answer, Operation, Step};
@@ -105,10 +106,7 @@ pub(super) fn file_known(desk: &mut Desk<'_>, call: OpenCall, kind: Option<Strin
 /// 別名が分かった。名前が使われていなければ、ファイルを開き始める。
 pub(super) fn alias_known(desk: &Desk<'_>, call: OpenCall, file: String, alias: Option<String>) -> Move {
     let explicit = alias.is_some();
-    let name = match alias {
-        Some(alias) => alias,
-        None => file.clone(),
-    };
+    let name = alias.absent(Absent::Omitted, file.clone());
     if let Some(code) = taken(&*desk.waves, &name, explicit) {
         return Ok(Step::Done(Answer::new(code.word())));
     }
