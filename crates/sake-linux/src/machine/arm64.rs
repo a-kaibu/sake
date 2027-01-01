@@ -23,6 +23,7 @@ use crate::signals::{Caught, Cause};
 
 mod debugger;
 mod delivery;
+mod seen;
 
 /// CPU の機能の語 (AT_HWCAP): 浮動小数点 (FP)、SIMD (ASIMD)、CRC32、一命令の原子的な読み書き (ATOMICS)。
 const FEATURES: u64 = 1 | 1 << 1 | 1 << 7 | 1 << 8;
@@ -45,7 +46,7 @@ pub struct State {
     /// 直前の例外の si_addr。
     at: u64,
     /// `ptrace` に見える呼び出しの状態。
-    trace: debugger::Seen,
+    trace: seen::Seen,
 }
 
 /// Arm64 の CPU を動かす実行器 `X`。
@@ -124,7 +125,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     fn start(entry: u64, pointer: u64) -> Result<State, End> {
         let mut cpu = Cpu::new(entry);
         cpu.sp = pointer;
-        Ok(State { cpu, fault: Fault::default(), code: 0, at: 0, trace: debugger::Seen::default() })
+        Ok(State { cpu, fault: Fault::default(), code: 0, at: 0, trace: seen::Seen::default() })
     }
 
     #[flux_rs::spec(fn(&mut State, u64) -> Result<(), End>)]

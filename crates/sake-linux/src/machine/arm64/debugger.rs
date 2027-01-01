@@ -14,10 +14,9 @@ use crate::machine::{asm_generic_information, Debuggee, Interrupted, UserField};
 use crate::run::failure;
 use crate::signals::Cause;
 
+use super::seen::NO_CALL;
 use super::{delivery::x, State};
 
-/// 呼び出しの中に居ないことを示す番号 (-1)。
-const NO_CALL: u32 = u32::MAX;
 /// execve の番号。
 const EXECVE: u32 = 221;
 /// restart_syscall の番号。
@@ -46,64 +45,6 @@ const CONDITIONS: u64 = 0xF000_0000;
 const SINGLE_STEP: u64 = 1 << 21;
 /// `struct user_fpsimd_state` のバイト数。
 const SIMD_BYTES: usize = 528;
-
-/// 中断した呼び出しを、やり直す状態に戻したこと。
-#[derive(Clone, Copy, Debug)]
-struct Rewound {
-    kind: Interrupted,
-    /// やり直すときに実行する `svc` の番地。
-    restart: u64,
-}
-
-/// CPU に無い、`ptrace` に見える状態。
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Seen {
-    /// 実行している呼び出しの番号 (`syscallno`)。呼び出しの中に居なければ `NO_CALL`。
-    number: u32,
-    /// 呼び出しに入ったときの x0 (`orig_x0`)。
-    original: u64,
-    /// システムコールの停止の向き。
-    direction: Option<u64>,
-    /// 一命令ごとに止まるか。
-    stepping: bool,
-    rewound: Option<Rewound>,
-    /// 追う側が書いた、CPU の持たない pstate のビット (BTYPE・SSBS・DIT・TCO)。
-    held: u64,
-    /// 追う側が書いた FPSIMD の状態の末尾の予約の語。
-    reserved: [u8; 8],
-    /// 追う側が書いた FPSR と FPCR。走るまでは、書いた値のまま読める。
-    written: Option<[u32; 2]>,
-}
-
-impl Default for Seen {
-    fn default() -> Seen {
-        Seen { number: NO_CALL, original: 0, direction: None, stepping: false, rewound: None, held: 0, reserved: [0; 8], written: None }
-    }
-}
-
-impl Seen {
-    /// 進められる命令の数。一命令ごとに止まるなら 1。走れば、書いた FPSR と FPCR は CPU のものになる。
-    pub(super) fn budget(&mut self, left: u64) -> u64 {
-        self.written = None;
-        if self.stepping { left.min(1) } else { left }
-    }
-
-    /// 一命令ごとに止まるか。
-    pub(super) const fn stepping(&self) -> bool {
-        self.stepping
-    }
-
-    /// 呼び出しでない例外でカーネルに入った。
-    pub(super) const fn excepted(&mut self) {
-        self.number = NO_CALL;
-    }
-
-    /// `svc` でカーネルに入った。
-    pub(super) const fn called(&mut self, number: u32, x0: u64) {
-        self.number = number;
-        self.original = x0;
-    }
-}
 
 impl State {
     /// レジスタ `number` の値。
@@ -296,7 +237,7 @@ impl Debuggee for State {
             let restart = self.cpu.pc.wrapping_sub(SVC_LEN);
             self.write(0, self.trace.original);
             self.cpu.pc = restart;
-            self.trace.rewound = Some(Rewound { kind, restart });
+            self.trace.rewind(kind, restart);
         }
         self.trace.number = NO_CALL;
     }
