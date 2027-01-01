@@ -46,3 +46,16 @@ impl Thread {
         Ok(0)
     }
 }
+
+/// 利用者を替えた時の、プロセスの数の上限との関係。超えた利用者に替わったスレッドは、超えている間は実行するファイルを入れ替えられない。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Crowding {
+    /// 超えていない。
+    #[default]
+    Within,
+    /// 替わった時に超えていた。`over` は今も超えているか。
+    Flagged {
+        /// 今の呼び出しの時点で超えているか。
+        over: bool,
+    },
+}
