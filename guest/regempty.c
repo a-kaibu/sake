@@ -89,6 +89,7 @@ void entry(void) {
     create("create.opened-empty", root, "", KEY_ALL);
     create("create.reader-empty", reader, "", KEY_ALL);
     create("create.opened-null", root, 0, KEY_ALL);
+    create("create.user-null", HKCU, 0, KEY_ALL);
 
     RegCloseKey(reader);
     RegCloseKey(root);
