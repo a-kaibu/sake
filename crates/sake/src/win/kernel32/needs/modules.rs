@@ -1,6 +1,7 @@
 //! 読んだ DLL の表の借り方。
 
 use sake_winapi::args::Hinstance;
+use sake_winload::loading::Placing;
 
 use super::*;
 use crate::win::step::ended;
@@ -11,12 +12,6 @@ pub fn exe_file_name<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a str {
     ctx.view().exe_file_name()
 }
 
-/// ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか。
-#[must_use]
-pub fn beside_exe(ctx: &Ctx<'_, '_, Kernel32>, module: &str) -> bool {
-    ctx.view().beside_exe(module)
-}
-
 /// DLL `stem` が、読み込んだ表の DLL か動作と一緒に読み込まれているか。
 ///
 /// # 契約
@@ -24,15 +19,6 @@ pub fn beside_exe(ctx: &Ctx<'_, '_, Kernel32>, module: &str) -> bool {
 #[must_use]
 pub fn companion(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
     ctx.view().present().companion(stem)
-}
-
-/// 表の DLL `stem` を名前で読み込むと最後のエラーに書かれる値 (読み込んだと数える前に尋ねる)。
-///
-/// # 契約
-/// - 拒む: [`crate::win::Windows::left_by_load`] の拒むもの
-/// - 後: 書く値、変えないなら `None` @test(sake::guests loadpairs::the_default_host_matches_windows)
-pub fn left_by_load(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
-    ctx.view().left_by_load(api, stem)
 }
 
 /// ハンドル `base` の表の DLL の名前。
@@ -130,13 +116,13 @@ pub fn loader_leave(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
 }
 
 /// 読んだゲストの DLL を置く ([`crate::win::Windows::place_plugs`])。
-pub(in crate::win::kernel32) fn place_plugs(ctx: &mut Ctx<'_, '_, Kernel32>, root: &str, found: sake_ordered::BTreeMap<String, crate::win::modules::Plug>, altered: bool) -> Result<Vec<String>, End> {
+pub fn place_plugs(ctx: &mut Ctx<'_, '_, Kernel32>, Placing { root, found, altered }: Placing) -> Result<Vec<String>, End> {
     let (win, env) = ctx.whole();
-    win.place_plugs(env, root, found, altered)
+    win.place_plugs(env, &root, found, altered)
 }
 
 /// 置いたゲストの DLL を外す ([`crate::win::Windows::remove_plug`])。
-pub(in crate::win::kernel32) fn remove_plug(ctx: &mut Ctx<'_, '_, Kernel32>, name: &str) -> Result<(), End> {
+pub fn remove_plug(ctx: &mut Ctx<'_, '_, Kernel32>, name: &str) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.remove_plug(env, name)
 }

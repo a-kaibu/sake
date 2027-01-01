@@ -5,7 +5,7 @@
 
 use sake_kernel32_core::ledger::closures::FIRST;
 pub use sake_kernel32_core::ledger::deeds::{Deed, Deeds};
-use sake_kernel32_core::ledger::left::named_rule;
+use sake_kernel32_core::ledger::left::{Left, named_rule};
 use sake_kernel32_core::ledger::names::module_stem;
 use sake_kernel32_core::ledger::present::Present;
 use sake_ordered::BTreeSet;
@@ -26,6 +26,11 @@ macro_rules! deeds {
 }
 
 pub use deeds;
+
+/// 表の DLL `stem` を初めて読み込むと最後のエラーに残る値の決まり。
+pub(in crate::win) fn left_rule(stem: &str) -> Option<Left> {
+    Dll::named(stem).map(rules::rule).or_else(|| named_rule(stem))
+}
 
 impl Windows {
     /// プロセスに読み込まれている、互換層が作る DLL の集まり。
@@ -96,8 +101,7 @@ impl Windows {
     /// - 拒む: [`Present::left_by_load`] の拒むものは `api` の `Unsupported`
     /// - 後: 書く値、変えないなら `None` @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
     pub(in crate::win) fn left_by_load(&self, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
-        let rule = Dll::named(stem).map(rules::rule).or_else(|| named_rule(stem));
-        self.present().left_by_load(stem, rule).map_err(|case| unsupported(api, case))
+        self.present().left_by_load(stem, left_rule(stem)).map_err(|case| unsupported(api, case))
     }
 
     /// 関数 `api` が動作 `deed` で遅れて DLL を読み込む。答えは、そのうち `stem` の初期化が最後のエラーに書く値。

@@ -143,8 +143,6 @@ pub enum Whole {
     Stored,
     /// 純粋な形の関数が、ゲストの開いたファイルに頼んだこと ([`sake_winfiles::rework::Rework`])。ファイルはゲストのもの。
     Opened(Doing),
-    /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
-    Library,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
     Image,
 }

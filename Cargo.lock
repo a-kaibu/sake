@@ -3796,9 +3796,15 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-pe",
  "sake-save",
+ "sake-text",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]

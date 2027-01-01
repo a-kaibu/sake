@@ -88,8 +88,7 @@ impl Windows {
 }
 
 pub(in crate::win) mod lock;
-pub mod plug;
-pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};
+mod loads;
 
 #[cfg(kani)]
 mod proofs;

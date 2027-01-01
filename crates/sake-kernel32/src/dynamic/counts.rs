@@ -9,6 +9,7 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
 use sake_winload::modules::Counting;
 use sake::win::leaf::Requests;
+use sake::win::step::ended;
 use sake::win::Reply;
 
 /// 終わるスレッドが放すモジュール `handle` の読み込んだ数を一つ減らす (FreeLibraryAndExitThread)。
@@ -20,7 +21,7 @@ use sake::win::Reply;
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &mut Requests, &str, u32) -> Result<Option<Reply>, End>)]
 pub fn release(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requests<'_, '_>, api: &'static str, handle: u32) -> Result<Option<Reply>, End> {
     if needs::modules(ctx).based(Hinstance(handle)).is_some() {
-        return crate::dynamic::plug::release(ctx, api, handle);
+        return release_guest(ctx, api, handle);
     }
     release_table(ctx, requests, api, handle).map(|_| None)
 }
@@ -58,7 +59,7 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requ
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Counting) -> Result<Option<Reply>, End>)]
 pub fn count_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<Option<Reply>, End> {
     if needs::modules(ctx).based(Hinstance(base)).is_some() {
-        return crate::dynamic::plug::count(ctx, api, base, counting);
+        return count_guest(ctx, api, base, counting);
     }
     let Some(stem) = needs::table_named(ctx, base) else { return Ok(None) };
     match counting {
@@ -67,4 +68,31 @@ pub fn count_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32
         Counting::Pinned if ctx.dll().ledger.pinned(&stem) => Ok(None),
         Counting::Pinned => Err(unsupported(api, Kernel32Case::PinnedLoadedDll)),
     }
+}
+
+/// 見つけたゲストの DLL `base` を GetModuleHandleExW が数える。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Counting) -> Result<Option<Reply>, End>)]
+fn count_guest(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<Option<Reply>, End> {
+    if counting == Counting::Unchanged {
+        return Ok(None);
+    }
+    if let Some(reply) = needs::loader_enter(ctx)? {
+        return Ok(Some(reply));
+    }
+    needs::modules_mut(ctx).count(Hinstance(base), counting).map_err(|halt| ended(api, halt))?;
+    needs::loader_leave(ctx)?;
+    Ok(None)
+}
+
+/// 終わるスレッドが放すゲストの DLL `base` の数を一つ減らす (FreeLibraryAndExitThread)。
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Reply>, End>)]
+fn release_guest(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Result<Option<Reply>, End> {
+    if let Some(reply) = needs::loader_enter(ctx)? {
+        return Ok(Some(reply));
+    }
+    if !needs::modules_mut(ctx).release(Hinstance(base)).map_err(|halt| ended(api, halt))?.names().is_empty() {
+        return Err(unsupported(api, Kernel32Case::GuestDllUnloadedByExit));
+    }
+    needs::loader_leave(ctx)?;
+    Ok(None)
 }

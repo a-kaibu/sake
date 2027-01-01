@@ -8,6 +8,7 @@
 use sake_kernel32_core::ledger::classes::CLASS_DLLS;
 pub use sake_kernel32_core::ledger::names::{compared, module_file, module_stem};
 use sake_kernel32_core::ledger::paths::named_dll;
+use sake_winload::spelling::with_extension;
 
 use sake_num::{Absent, OrAbsent as _};
 
@@ -100,19 +101,6 @@ impl Windows {
     }
 }
 
-/// 名前の最後の部分に `.` が無ければ `.DLL` を足し、`.` で終わればそれを外した名前。
-///
-/// # 契約
-/// - 後: 上のとおり (最後の部分は最後の `\` か `/` の後) @test(settled_paths_name_one_file) @test(sake::guests loadplug::the_default_host_matches_windows)
-#[must_use]
-pub fn with_extension(text: &str) -> String {
-    if let Some(bare) = text.strip_suffix('.') {
-        return bare.to_owned();
-    }
-    let last = text.rsplit(['\\', '/']).next().absent(Absent::Empty, text);
-    if last.contains('.') { text.to_owned() } else { format!("{text}.DLL") }
-}
-
 /// 名前が、これ以上たどらずに一つのファイルを指す完全な名前か: `C:\` で始まり、区切りは `\` だけで、空・`.`・`..` の部分も
 /// `.` か空白で終わるディレクトリも無く、システムのディレクトリ (`C:\Windows`) の外にある。
 ///
@@ -169,7 +157,6 @@ mod tests {
     use super::module_stem;
     use super::served;
     use super::settled_path;
-    use super::with_extension;
 
     /// 名前を測ったどの DLL も、名前からファイルの名前を作って戻せる。関数の無い DLL は名前を測ったものだけを作る。
     #[test]
@@ -195,9 +182,6 @@ mod tests {
         for name in ["a.dll", "dir\\a.dll", "C:", "C:\\", "C:\\dir\\", "D:\\a.dll", "C:\\dir/a.dll", "C:\\.\\a.dll", "C:\\..\\a.dll", "C:\\\\a.dll", "C:\\dir.\\a.dll", "C:\\dir \\a.dll", "C:\\..", "C:\\WINDOWS\\a.dll", "\\\\?\\C:\\a.dll"] {
             assert!(!settled_path(name), "{name}");
         }
-        assert_eq!(with_extension("C:\\dir.x\\a"), "C:\\dir.x\\a.DLL");
-        assert_eq!(with_extension("C:\\dir\\a."), "C:\\dir\\a");
-        assert_eq!(with_extension("a.bin"), "a.bin");
     }
 
 }

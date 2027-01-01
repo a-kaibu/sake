@@ -22,8 +22,8 @@ use sake_kernel32_core::process::info::TablePath;
 mod pages;
 pub use pages::{allocate, system_block, Reserving, reserve_committing, release, virtual_free, virtual_query, virtual_alloc, virtual_protect, look, readable, hold_pages, allocated_bytes, stack_span};
 mod modules;
-pub use modules::{exe_file_name, beside_exe, companion, left_by_load, table_named, table_present, find_image_export, find_export, guest_entry, wide_entry, Entry, gate_address, loader_enter, loader_leave, module_named, module_reply, module_path, module_bases, module_entry, table_path};
-pub(super) use modules::{place_plugs, remove_plug};
+pub use modules::{exe_file_name, companion, table_named, table_present, find_image_export, find_export, guest_entry, wide_entry, Entry, gate_address, loader_enter, loader_leave, module_named, module_reply, module_path, module_bases, module_entry, table_path};
+pub use modules::{place_plugs, remove_plug};
 mod threads;
 pub use threads::{release_exit, foreign_thread, busy_nanos, running_processes, exit_process, expand_slots, clear_slot, spawn, end_thread, current_thread_id, thread_count, seen_registers, process_life, thread_life, thread_description, describe_thread, count_thread_handle, id_of, own_thread, threads, teb, begin_at_gate, records, records_mut};
 

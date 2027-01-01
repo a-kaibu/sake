@@ -1,0 +1,232 @@
+//! 読み込みと解放の関数。
+
+use core::marker::PhantomData;
+
+use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::ledger::names::{compared, module_stem};
+use sake_kernel32_core::ledger::naming::system32_file;
+use sake_kernel32_core::ledger::routes::{measured_flags, route_of};
+use sake_text::Wide;
+use sake_winapi::args::{Flags, Handle, Hinstance};
+use sake_winapi::encoding::Encoding;
+use sake_winapi::guest::Va;
+use sake_winapi::portable::PortableArgs;
+use sake_winapi::step::{Answer, Halt, Operation, Step};
+use sake_winfiles::path::reading::read_path;
+use sake_winfiles::whole::Writers;
+
+use super::{Errand, Loading, Next, Reply, Turn, datafile, done, fetch, proceed, refused, tables, tell};
+use crate::known::known;
+use crate::spelling::{inside, shown, split_file};
+
+/// LOAD_LIBRARY_AS_DATAFILE
+const LOAD_LIBRARY_AS_DATAFILE: u32 = 0x2;
+
+/// LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE
+const LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE: u32 = 0x40;
+
+/// LOAD_WITH_ALTERED_SEARCH_PATH
+const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 0x8;
+
+/// 名前の長さの上限 (MAX_PATH、0 を含まない)。
+const MAX_NAME: usize = 260;
+
+/// 読み込みか解放の関数の、引数から初めの一手まで。続きはどの関数も [`proceed`]。
+pub trait Request {
+    /// 引数。
+    type Args: PortableArgs;
+
+    /// 初めの一手。
+    ///
+    /// # Errors
+    ///
+    /// 名前に触れられないか、扱わない使い方なら止まる。
+    fn request(loads: &mut dyn Loading, args: Self::Args) -> Result<Step<Errand, Next>, Halt>;
+}
+
+/// 関数 `R` の処理。
+#[derive(Debug)]
+pub struct Loads<R>(PhantomData<R>);
+
+impl<R: Request> Operation for Loads<R> {
+    type Args = R::Args;
+    type State<'a> = &'a mut dyn Loading;
+    type Ask = Errand;
+    type Next = Next;
+
+    fn start(loads: &mut dyn Loading, args: R::Args) -> Result<Step<Errand, Next>, Halt> {
+        R::request(loads, args)
+    }
+
+    fn resume(loads: &mut dyn Loading, next: Next, reply: Reply) -> Result<Step<Errand, Next>, Halt> {
+        proceed(loads, next, reply)
+    }
+}
+
+/// `LoadLibraryA(名前)`。
+#[derive(Debug)]
+pub struct LoadLibraryA;
+
+impl Request for LoadLibraryA {
+    type Args = (Va,);
+
+    fn request(loads: &mut dyn Loading, (name,): (Va,)) -> Turn {
+        load(loads, (name, Encoding::Ansi), false)
+    }
+}
+
+/// `LoadLibraryW(名前)`。
+#[derive(Debug)]
+pub struct LoadLibraryW;
+
+impl Request for LoadLibraryW {
+    type Args = (Va,);
+
+    fn request(loads: &mut dyn Loading, (name,): (Va,)) -> Turn {
+        load(loads, (name, Encoding::Wide), false)
+    }
+}
+
+/// `LoadLibraryExA(名前, 予約, 旗)`。旗 0 は `LoadLibraryA` と同じ。LOAD_LIBRARY_AS_DATAFILE はファイルをデータとして置く (guest/datafile.golden)。
+#[derive(Debug)]
+pub struct LoadLibraryExA;
+
+impl Request for LoadLibraryExA {
+    type Args = (Va, Handle, Flags);
+
+    fn request(loads: &mut dyn Loading, (name, file, flags): (Va, Handle, Flags)) -> Turn {
+        if file.0 != 0 {
+            return Err(refused(Kernel32Case::NonzeroReservedArg));
+        }
+        match flags.0 {
+            0 => load(loads, (name, Encoding::Ansi), false),
+            LOAD_WITH_ALTERED_SEARCH_PATH => load(loads, (name, Encoding::Ansi), true),
+            LOAD_LIBRARY_AS_DATAFILE => {
+                let text = read_text(loads, name, Encoding::Ansi)?;
+                datafile::open(loads, &text, (name, Encoding::Ansi), Writers::Allowed)
+            }
+            _ => Err(refused(Kernel32Case::OtherLoadFlags)),
+        }
+    }
+}
+
+/// `LoadLibraryExW(名前, 予約, 旗)`。名前だけなら、測った API の集まりの名前と行き先 (guest/loadexw.golden) だけを扱う。
+#[derive(Debug)]
+pub struct LoadLibraryExW;
+
+impl Request for LoadLibraryExW {
+    type Args = (Va, Handle, Flags);
+
+    fn request(loads: &mut dyn Loading, (name, file, flags): (Va, Handle, Flags)) -> Turn {
+        if file.0 != 0 {
+            return Err(refused(Kernel32Case::NonzeroReservedArg));
+        }
+        let text = read_text(loads, name, Encoding::Wide)?;
+        if text.contains(['\\', '/']) {
+            return match flags.0 {
+                0 => load(loads, (name, Encoding::Wide), false),
+                LOAD_WITH_ALTERED_SEARCH_PATH => load(loads, (name, Encoding::Wide), true),
+                LOAD_LIBRARY_AS_DATAFILE => datafile::open(loads, &text, (name, Encoding::Wide), Writers::Allowed),
+                LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE => datafile::open(loads, &text, (name, Encoding::Wide), Writers::Refused),
+                _ => Err(refused(Kernel32Case::NameWithPath)),
+            };
+        }
+        if !measured_flags(flags.0) {
+            return Err(refused(Kernel32Case::OtherLoadFlags));
+        }
+        let wanted = compared(&text).into_owned();
+        let stem = module_stem(&wanted);
+        if let Some(route) = route_of(stem) {
+            return tables::routed(loads, route, text);
+        }
+        if stem.starts_with("api-ms-") || stem.starts_with("ext-ms-") {
+            return Err(refused(Kernel32Case::ApisetUnmeasured));
+        }
+        if let Some(turn) = guest_module(loads, &wanted)? {
+            return Ok(turn);
+        }
+        if loads.served(stem) || known(&wanted) && !loads.runtime(&wanted) {
+            return Err(refused(Kernel32Case::LoadExUnmeasuredModule));
+        }
+        tables::missing(&wanted)
+    }
+}
+
+/// `FreeLibrary(ハンドル)`。実行ファイルは何もせずに TRUE、どのモジュールでもなければ FALSE と ERROR_MOD_NOT_FOUND。
+#[derive(Debug)]
+pub struct FreeLibrary;
+
+impl Request for FreeLibrary {
+    type Args = (Hinstance,);
+
+    fn request(loads: &mut dyn Loading, (handle,): (Hinstance,)) -> Turn {
+        tell::free(loads, handle)
+    }
+}
+
+/// 0 で終わる名前を読む。NULL・260 文字を超える名前・ASCII でない名前は扱わない。
+fn read_text(loads: &mut dyn Loading, name: Va, chars: Encoding) -> Result<String, Halt> {
+    if name.get() == 0 {
+        return Err(refused(Kernel32Case::NullName));
+    }
+    let limit = MAX_NAME.saturating_add(1);
+    let bytes = match chars {
+        Encoding::Ansi => Some(loads.guest().c_string(name, limit)?.ok_or(refused(Kernel32Case::NameOver260Bytes))?),
+        Encoding::Wide => Wide::new(loads.guest().wide_string(name, limit)?.ok_or(refused(Kernel32Case::NameOver260Chars))?).ascii(),
+    };
+    bytes.and_then(|bytes| String::from_utf8(bytes).ok()).filter(|text| text.is_ascii()).ok_or(refused(Kernel32Case::NonAsciiName))
+}
+
+/// 名前 `name` の DLL を読み込む。`altered` は LOAD_WITH_ALTERED_SEARCH_PATH。
+fn load(loads: &mut dyn Loading, (name, chars): (Va, Encoding), altered: bool) -> Turn {
+    let text = read_text(loads, name, chars)?;
+    if text.contains(['\\', '/']) {
+        let Some(file) = system32_file(&text) else { return at_path(loads, (name, chars), altered) };
+        let wanted = compared(file).into_owned();
+        return tables::full_name(loads, (module_stem(&wanted), &wanted), &text);
+    }
+    let wanted = compared(&text).into_owned();
+    match guest_module(loads, &wanted)? {
+        Some(turn) => Ok(turn),
+        None => tables::bare(loads, (module_stem(&wanted), &wanted), text),
+    }
+}
+
+/// 読み込んだゲストの DLL か、実行ファイルか、実行ファイルと同じ所の DLL の名前なら、その一手。
+fn guest_module(loads: &dyn Loading, wanted: &str) -> Result<Option<Step<Errand, Next>>, Halt> {
+    if loads.placed(wanted).is_some() {
+        return Ok(Some(Step::Ask(Errand::Enter, Next::Again(wanted.to_owned()))));
+    }
+    let exe = loads.exe();
+    if exe.file.eq_ignore_ascii_case(wanted) {
+        return Ok(Some(Step::Done(Answer::new(exe.base.0))));
+    }
+    if !loads.beside_exe(wanted) {
+        return Ok(None);
+    }
+    if exe.unsearched {
+        return Err(refused(Kernel32Case::ExeDirUnsearched));
+    }
+    // 表の DLL でもあるランタイムは、Windows で一緒に読み込まれる DLL の初期化が残す値を最後のエラーに書く。
+    let stem = module_stem(wanted);
+    let left = if loads.table_runtime(wanted) { loads.ledger().after(loads.deeds()).left_by_load(stem, loads.left_rule(stem)).map_err(refused)? } else { None };
+    Ok(Some(Step::Ask(Errand::Enter, Next::Seek(fetch::named(wanted.to_owned(), left)))))
+}
+
+/// パスを含む名前 `name` のゲストの DLL を読み込む。同じファイルを読み込んであれば数を一つ増やす。
+fn at_path(loads: &mut dyn Loading, (name, chars): (Va, Encoding), altered: bool) -> Turn {
+    let path = match read_path(loads, name, chars)? {
+        Ok((path, _)) => path,
+        Err(error) => return done(Answer::fail(error, 0)),
+    };
+    let (dir, file) = split_file(&path).ok_or(refused(Kernel32Case::NonAsciiName))?;
+    let path = inside(&dir, &file);
+    let full = shown(&path).ok_or(refused(Kernel32Case::NonAsciiName))?;
+    let wanted = file.to_ascii_lowercase();
+    let next = match loads.placed(&wanted) {
+        Some(loaded) if !loaded.path.eq_ignore_ascii_case(&full) => return Err(refused(Kernel32Case::SameNameOtherFile)),
+        Some(_) => Next::Again(wanted),
+        None => Next::Open(fetch::at_path(wanted, path, altered.then_some(dir))),
+    };
+    Ok(Step::Ask(Errand::Enter, next))
+}
