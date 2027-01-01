@@ -132,6 +132,21 @@ impl Hosts {
         Ok(())
     }
 
+    /// nsfs の inode の番号が `number` の、作った名前空間に `thread` を入れる。`None` は始めの名前空間。
+    ///
+    /// # 契約
+    /// - 後: 入った名前空間の名前を見る @test(sake-linux-core uts::tests::a_joined_space_shows_its_names)
+    pub fn join(&mut self, thread: u32, number: Option<u32>) {
+        match number.and_then(|number| self.spaces.iter().position(|space| space.number == number)) {
+            Some(at) => {
+                self.members.insert(thread, at);
+            }
+            None => {
+                self.members.remove(&thread);
+            }
+        }
+    }
+
     /// `child` は `parent` の名前空間を継ぐ。
     pub fn fork(&mut self, Fork { parent, child }: Fork) {
         inherit(&mut self.members, Fork { parent, child });

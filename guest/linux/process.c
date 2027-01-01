@@ -5489,6 +5489,7 @@ static void path_opens(void) {
 #include "chroot.h"
 
 #include "pidfd.h"
+#include "setns.h"
 #include "cpulimit.h"
 #include "processcount.h"
 #include "timerfd.h"
@@ -5536,6 +5537,7 @@ int start(word *stack) {
     else if (same(scene, "uts")) uts();
     else if (same(scene, "ipcns")) ipcns();
     else if (same(scene, "chroot")) chroot_scene();
+    else if (same(scene, "setns")) setns_scene();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
     else if (same(scene, "record_locks")) record_locks();

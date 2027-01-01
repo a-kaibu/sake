@@ -32,6 +32,11 @@ impl Tree {
         self.namespaces.get(&namespace).copied().ok_or(Failure::Broken("名前空間の節が無い"))
     }
 
+    /// 節の他に使うもの (開いた記述子) のある名前空間。
+    pub(crate) fn opened_namespaces(&self) -> impl Iterator<Item = Namespace> {
+        self.namespaces.iter().filter(|(_, id)| self.nodes.get(id).is_some_and(|node| node.holds > 1)).map(|(namespace, _)| *namespace)
+    }
+
     /// 木の使い続けている名前空間の節。
     pub(crate) fn namespace_nodes(&self) -> impl Iterator<Item = NodeId> {
         self.namespaces.values().copied()

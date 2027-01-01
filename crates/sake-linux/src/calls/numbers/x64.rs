@@ -145,6 +145,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         270 => Call::Select(Timeout::Nanos64),
         271 => Call::PollFor(Shape::Long),
         272 => Call::Privileged(Privileged::Unshare),
+        308 => Call::SetNamespace,
         273 => Call::RobustList,
         281 => Call::EpollPwait,
         291 => Call::EpollOpen,

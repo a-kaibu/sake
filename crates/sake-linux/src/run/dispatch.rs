@@ -21,6 +21,7 @@ use crate::input::Input;
 use crate::machine::Machine;
 use crate::mman::Waits;
 use crate::errno::Errno;
+use super::joining;
 use super::options::{Options, clocks, Memories, Step};
 use crate::run::table::{Pending, Task};
 use super::scheduling::{Asked, Setting};
@@ -79,6 +80,8 @@ impl<M: Machine> Processes<M> {
         };
         self.deliver_raised(Some(task), disk);
         self.switched(task, user);
+        // (呼び出しが記述子を閉じるか名前空間を移ると、使われなくなる名前空間がある)
+        self.reap_namespaces(memories, disk)?;
         if !others {
             self.load.advance(Passed { now: host.now().nanos(), active: 0 });
         }
@@ -132,6 +135,11 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
+            calls::Outcome::Join { fd, flags } => {
+                let now = self.seconds;
+                let value = self.join_namespaces(task, disk, joining::Joining { fd, flags, alone: sole }, now)?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::OpenProcess { process, nonblocking } => {
                 let value = self.open_process(task, disk, (process, nonblocking))?;
                 return Self::answer(memories, task, value);
