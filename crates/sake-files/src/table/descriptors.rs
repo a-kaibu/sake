@@ -4,7 +4,6 @@ use sake_net_core::inet::attempts::{Attempt, Unreached};
 use sake_net_core::inet::streams::{Arrived, Parting};
 
 use crate::{Answer, Failure};
-use crate::counter::Counter;
 use crate::descriptors::Unnamed;
 use crate::interest::Side;
 use crate::tree::Held;
@@ -62,10 +61,7 @@ impl Table {
                 Target::PipeRead(pipe) | Target::PipeWrite(pipe) => Held::Unnamed(Unnamed::Pipe(pipe)),
                 Target::Outside(number) => Held::Unnamed(Unnamed::Outside { number, access }),
                 Target::Socket(id) | Target::Inet(id) | Target::Route(id) => Held::Unnamed(Unnamed::Socket(id)),
-                Target::Counter(id) => Held::Unnamed(match self.counter_state(id)? {
-                    Counter::Event { .. } => Unnamed::Counter,
-                    Counter::Alarm(_) => Unnamed::Alarm,
-                }),
+                Target::Counter(id) => Held::Unnamed(self.counter_state(id)?.unnamed()),
                 Target::Watcher(_) => Held::Unnamed(Unnamed::Watcher),
                 Target::Notifier(_) => Held::Unnamed(Unnamed::Notifier),
                 Target::Ring(id) => Held::Unnamed(Unnamed::Ring(id)),

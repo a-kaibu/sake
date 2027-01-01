@@ -8,6 +8,7 @@ pub(crate) use alarm::Alarm;
 
 use sake_net_core::local::Ready;
 
+use crate::descriptors::Unnamed;
 use crate::interest::Side;
 use crate::store::Store;
 use crate::table::{Status, Target};
@@ -46,6 +47,14 @@ impl Counter {
     /// `initial` を持つ口。
     pub(crate) const fn new(initial: u64, counting: Counting) -> Counter {
         Counter::Event { count: initial, counting }
+    }
+
+    /// `/proc/self/fd` に出る種類。
+    pub(crate) const fn unnamed(self) -> Unnamed {
+        match self {
+            Counter::Event { .. } => Unnamed::Counter,
+            Counter::Alarm(_) => Unnamed::Alarm,
+        }
     }
 
     /// 取り出した数。持っている数が 0 なら `Refusal::WouldBlock`。

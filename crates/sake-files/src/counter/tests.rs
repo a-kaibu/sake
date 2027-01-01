@@ -37,7 +37,7 @@ proptest! {
             now = now.saturating_add(step);
             alarm.pass(at(now));
             counted = counted.saturating_add(alarm.take());
-            let wanted = if now < first { 0 } else { (now - first).checked_div(every).map_or(1, |whole| whole + 1) };
+            let wanted = if now < first { 0 } else { now.saturating_sub(first).checked_div(every).map_or(1, |whole| whole.saturating_add(1)) };
             prop_assert_eq!(counted, wanted);
             let left = alarm.remaining(at(now)).value;
             prop_assert_eq!(left == 0, now >= first && every == 0);
