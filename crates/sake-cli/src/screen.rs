@@ -52,11 +52,13 @@ pub(crate) struct Launched {
 impl Launched {
     /// ゲストの始めのファイルの層に、`mounts` の物と束を写したもの。
     pub(crate) fn files(&self, mounts: &[Mount]) -> Result<Files<InMemory>, ExitCode> {
-        let mut files = crate::mac::files(mounts)?;
+        let mut files = crate::mac::files(&[])?;
+        let mut mounts = mounts.to_vec();
         if let Some(bundle) = &self.bundle {
             crate::mac::folder(&mut files, APPLICATIONS)?;
-            crate::mac::mount(&mut files, bundle)?;
+            mounts.push(bundle.clone());
         }
+        crate::mac::mount(&mut files, &mounts)?;
         Ok(files)
     }
 }

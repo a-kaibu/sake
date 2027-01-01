@@ -20,7 +20,7 @@ use crate::processes::{Own, Process};
 use crate::program::Program;
 use crate::shown::{Device, Kind};
 use crate::store::PAGE;
-use crate::times::{Time, Times};
+use crate::times::{Time, Times, Touch};
 
 mod names;
 mod unnamed;
@@ -121,6 +121,13 @@ impl Tree {
     }
 
     /// 番号のものを変えるために借りる。
+    /// 番号のものの時刻を `touch` の通りにする (ホストが置く時。権限は確かめず、知らせない)。
+    pub(crate) fn set_times(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
+        let now = self.now();
+        self.node_mut(id)?.times.touch(touch, now);
+        Ok(())
+    }
+
     fn node_mut(&mut self, id: NodeId) -> Answer<&mut Node> {
         self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))
     }
