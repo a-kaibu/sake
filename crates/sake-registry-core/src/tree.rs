@@ -85,6 +85,8 @@ pub(crate) struct Node {
     pub parent: Option<KeyId>,
     /// 中身をどこまで知っているか。
     pub known: Known,
+    /// 揮発 (REG_OPTION_VOLATILE) のキーか。揮発のキーの子は全て揮発。
+    pub volatile: bool,
     /// 子のキー。
     pub children: Children,
     /// 値。
@@ -108,6 +110,15 @@ pub(crate) fn folded(name: &[u16]) -> Vec<u16> {
 /// ASCII の決まった名前の UTF-16 の単位。
 pub(crate) fn units(name: &str) -> Vec<u16> {
     name.encode_utf16().collect()
+}
+
+/// キーを、再起動の後まで残すか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Lasting {
+    /// 残す (REG_OPTION_NON_VOLATILE)。
+    Kept,
+    /// 残さない (REG_OPTION_VOLATILE)。
+    Volatile,
 }
 
 /// 予め決まったキー。
@@ -187,15 +198,26 @@ impl Registry {
         self.nodes.get_mut(&id)
     }
 
-    /// 子のキーを足す (親が無ければ根のように親の無いキーになる)。
+    /// 子のキーを足す (親が無ければ根のように親の無いキーになる)。揮発のキーの子は揮発になる。
     pub(crate) fn add(&mut self, parent: KeyId, name: &[u16], known: Known) -> KeyId {
+        self.add_lasting(parent, name, (known, Lasting::Kept))
+    }
+
+    /// `lasting` を選んで子のキーを足す。揮発のキーの子は `lasting` に関わらず揮発。
+    pub(crate) fn add_lasting(&mut self, parent: KeyId, name: &[u16], (known, lasting): (Known, Lasting)) -> KeyId {
+        let volatile = lasting == Lasting::Volatile || self.is_volatile(parent);
         self.next = self.next.saturating_add(1);
         let id = KeyId(self.next);
-        self.nodes.insert(id, Node::new(name.to_owned(), Some(parent), known));
+        self.nodes.insert(id, Node { volatile, ..Node::new(name.to_owned(), Some(parent), known) });
         if let Some(node) = self.nodes.get_mut(&parent) {
             node.children.insert(name, id);
         }
         id
+    }
+
+    /// 揮発のキーか。
+    pub(crate) fn is_volatile(&self, id: KeyId) -> bool {
+        self.node(id).is_some_and(|node| node.volatile)
     }
 
     /// キーを時刻 `now` に書いたと覚える。
@@ -219,7 +241,7 @@ impl Registry {
 impl Node {
     /// 子も値も無いキー。
     fn new(name: Vec<u16>, parent: Option<KeyId>, known: Known) -> Self {
-        Self { name, parent, known, children: Children::default(), values: Values::default(), absent: Vec::new(), missing: Vec::new(), written: None }
+        Self { name, parent, known, volatile: false, children: Children::default(), values: Values::default(), absent: Vec::new(), missing: Vec::new(), written: None }
     }
 
     /// 名前の値 (大文字と小文字を区別しない)。

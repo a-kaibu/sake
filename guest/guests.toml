@@ -18570,3 +18570,9 @@ own = true
 measured_only = true
 tests = "dwfallmap"
 safeseh = false
+
+[[guest]]
+name = "regvolatile"
+about = "`RegCreateKeyExA` の揮発のキーとセキュリティ属性、`RegOpenKeyExA` の options のゲスト (`guest/regvolatile.c`)。"
+golden = true
+codepage = 1252
