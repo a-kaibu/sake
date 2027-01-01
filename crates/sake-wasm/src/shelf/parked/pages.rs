@@ -42,7 +42,7 @@ impl<P: Ord + Copy> Pages<P> {
     where
         P: PageOf<A>,
     {
-        let mut image = Vec::new();
+        let mut image = SmallVec::new();
         for span in spans.iter() {
             image.extend(self.read(bus, span)?.0);
         }
