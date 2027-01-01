@@ -1648,6 +1648,7 @@ static sword polled(sword fd) {
 #include "memlimit.h"
 #include "uring_buffers.h"
 #include "uring_links.h"
+#include "uring_waitall.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -5601,7 +5602,9 @@ int start(word *stack) {
     else if (same(scene, "ring_files")) ring_registered_files();
     else if (same(scene, "ring_buffers")) ring_registered_buffers();
     else if (same(scene, "ring_links")) ring_links();
+    else if (same(scene, "ring_waitall")) ring_wait_all();
     else if (same(scene, "ring_orphans")) ring_orphans();
+    else if (same(scene, "ring_chain_orphans")) ring_chain_orphans();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

@@ -8,6 +8,7 @@ use crate::bits::{field, flag};
 use crate::inst::{Arrange, Inst, Lane, Shape};
 use crate::state::Vreg;
 
+mod crypto;
 mod element;
 mod float;
 mod integer;
@@ -95,6 +96,9 @@ const fn in_half(lane: Lane) -> u32 {
 
 /// SIMD の計算の命令。
 pub(super) const fn decode(word: u32) -> Option<Inst> {
+    if let Some(inst) = crypto::decode(word) {
+        return Some(Inst::Crypto(inst));
+    }
     let fields = Fields::new(word);
     if flag(word, 31) || (fields.scalar && !fields.full) {
         return None;

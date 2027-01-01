@@ -255,3 +255,10 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - 日本語版の設定では、日本語版 Windows で測った表 (guest/dwgdiname.ja-golden) を引く。lfFaceName は日本語の名前がある家族ではその名前になる。
 - CreateFontFaceFromHdc は DC に選んだ GDI の書体の実体を渡す (guest/dwhdc.golden)。太字の模倣は lfWeight 600 以上 (550 はそのまま)、斜体の模倣は lfItalic で、家族に本物の書体があればそれを選ぶ。NULL の DC は E_INVALIDARG、DC でないハンドルは E_FAIL、ビットマップの書体は DWRITE_E_FILEFORMAT。書体を引いた呼び出しは最後のエラーを 0 にする。
 - IDWriteGdiInterop1 の CreateFontFromLOGFONT は NULL の集まりをシステムの集まりとして同じように引く。GetFontSignature は書体の OS/2 の表の ulUnicodeRange1〜4 と ulCodePageRange1・2 を書き、模倣の有無で変わらない。NULL の引数は 24 バイトを 0 にして E_INVALIDARG (guest/dwgdi1.golden)。
+
+## 新しい版のインターフェイス (guest/dwnewer)
+
+- 新しい版の呼び出し (Collection1・2 の GetFontFamily、Family1 と FontList1 の GetFont、Font3 の CreateFontFace) は、古い版と同じオブジェクトと結果 (並びの外は E_FAIL) を返す。Font3::CreateFontFace は CreateFontFace と同じ実体。
+- DWRITE_FONT_METRICS1 の 10 語の後は、head の箱 (左・上・右・下)、OS/2 の下付きと上付きの位置と大きさ (下付きの縦は ySubscriptYOffset の符号を返す)、活字の寸法を持つか (fsSelection の bit 7)。斜体の模倣は、箱の左は下端の高さ、右は上端の高さ、添字の横は添字の縦の 87/256 (切り下げ) だけずらす。太字の模倣は変えない。
+- 模倣した実体の書体の名前は、書体の名前と同じ作り (en-us だけの "Bold" や "Oblique")。家族の名前は模倣の前と同じ。
+- IsMonospacedFont は post の isFixedPitch と PANOSE の字幅の型が同じことを言う書体だけを測った (機械の全ての面で同じ)。

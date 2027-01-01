@@ -2,6 +2,7 @@
 
 mod setup;
 mod transfer;
+mod all;
 mod message;
 mod passing;
 mod tcp;

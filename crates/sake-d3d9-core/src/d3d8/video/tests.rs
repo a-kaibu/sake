@@ -32,7 +32,7 @@ fn world(pool: u32) -> World<Face> {
 }
 
 fn copies(world: &mut World<Face>) -> [Option<Vec<u8>>; 2] {
-    [0, 1].map(|index| latch(&mut world.objects, Spot::Level { texture: TEXTURE.0, index }).ok().and_then(|(found, _)| found.seen.clone()))
+    [0, 1].map(|index| latch(&mut world.objects, Spot::Level { texture: TEXTURE.0, index }).ok().and_then(|(found, ..)| found.seen.clone()))
 }
 
 fn seen(world: &mut World<Face>) {

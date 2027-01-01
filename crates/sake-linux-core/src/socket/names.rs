@@ -65,6 +65,8 @@ pub struct Message {
     pub quiet: bool,
     /// 切り詰めても全体の長さを答える (伝文のソケットだけ)。
     pub whole: bool,
+    /// 流れは、頼んだ長さが揃うまで受ける。
+    pub wait_all: bool,
 }
 
 /// MSG_PEEK。
@@ -72,6 +74,9 @@ pub(super) const PEEK: u32 = 2;
 
 /// MSG_TRUNC。
 pub(super) const TRUNCATE: u32 = 0x20;
+
+/// MSG_WAITALL。
+pub(super) const WAIT_ALL: u32 = 0x100;
 
 /// MSG_DONTWAIT。
 pub(super) const DONT_WAIT: u32 = 0x40;
@@ -106,13 +111,13 @@ pub const fn receiving(flags: u32) -> Receiving {
 /// `send`・`recv` の旗を読む。他の旗があれば `None`。
 ///
 /// # 契約
-/// - 後: 読むのは MSG_PEEK・MSG_TRUNC・MSG_DONTWAIT・MSG_NOSIGNAL で、MSG_MORE は何も変えない @test(sake-linux-core socket::tests::the_type_carries_the_flags)
+/// - 後: 読むのは MSG_PEEK・MSG_TRUNC・MSG_DONTWAIT・MSG_WAITALL・MSG_NOSIGNAL で、MSG_MORE は何も変えない @test(sake-linux-core socket::tests::the_type_carries_the_flags)
 #[must_use]
 pub const fn message(flags: u32) -> Option<Message> {
-    if flags & !(PEEK | TRUNCATE | DONT_WAIT | NO_SIGNAL | MORE) != 0 {
+    if flags & !(PEEK | TRUNCATE | DONT_WAIT | NO_SIGNAL | MORE | WAIT_ALL) != 0 {
         return None;
     }
-    Some(Message { peek: flags & PEEK != 0, nonblocking: flags & DONT_WAIT != 0, quiet: flags & NO_SIGNAL != 0, whole: flags & TRUNCATE != 0 })
+    Some(Message { peek: flags & PEEK != 0, nonblocking: flags & DONT_WAIT != 0, quiet: flags & NO_SIGNAL != 0, whole: flags & TRUNCATE != 0, wait_all: flags & WAIT_ALL != 0 })
 }
 
 /// `bind` の番地の指す名前。`None` は、使っていない名前を選ぶ。
