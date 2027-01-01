@@ -217,9 +217,10 @@ impl Keys<'_> {
     }
 
     /// キー `id` を権利 `access` で開いたハンドルを作り、`out` に書く。
-    pub(crate) fn hand_out(&mut self, id: KeyId, access: AccessMask, out: HandleOut) -> Result<(), Halt> {
+    pub(crate) fn hand_out(&mut self, id: KeyId, access: AccessMask, out: HandleOut) -> Result<Handle, Halt> {
         let handle = self.handles.insert(Object::Key(id, KeyRights::of(access.0))).ok_or(Halt::Exhausted(kome::Resource::Objects))?;
-        self.put_handle(out, handle.0)
+        self.put_handle(out, handle.0)?;
+        Ok(handle)
     }
 }
 

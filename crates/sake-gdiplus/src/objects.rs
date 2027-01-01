@@ -141,9 +141,9 @@ impl Objects {
         (&mut self.made, &mut self.brushes, &mut self.images, &self.attributes)
     }
 
-    /// ペンを渡す先: これまでに渡した物の数と、ペンの表。
-    pub(super) const fn pen_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Pen>) {
-        (&mut self.made, &mut self.pens)
+    /// ペンを渡す先: これまでに渡した物の数、ペンの表、筆の表。
+    pub(super) const fn pen_shelf(&mut self) -> (&mut u32, &mut BTreeMap<u32, Pen>, &BTreeMap<u32, Brush>) {
+        (&mut self.made, &mut self.pens, &self.brushes)
     }
 
     /// 領域の関数が使う表: これまでに渡した物の数、領域の表、描く先の表。

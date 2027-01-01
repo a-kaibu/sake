@@ -1,9 +1,11 @@
 //! ビットマップを描く方法 (DrawBitmap、DrawImage) と PopLayer。DrawImage の判定は [`crate::image`]、画素の重ね方は [`sake_vector::blit`]。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_vector::between::{Between, between};
 use sake_vector::blit::{Blit, Composite};
 use sake_vector::form::{Format, PREMULTIPLIED};
-use sake_vector::image::Area;
+use sake_vector::image::{Area, Image};
+use sake_vector::matrix::IDENTITY;
 use sake_vector::paint::{Canvas, Placed, Source};
 use sake_vector::picture::{Drawing, Extend};
 use sake_vector::queue::Step;
@@ -17,7 +19,7 @@ use crate::cases::{D2d1Case, E_INVALIDARG};
 use crate::drawing::{refused, words};
 use crate::lists::{Replay, plain, steps};
 use sake_vector::scene::WRONG_STATE;
-use crate::image::{Asked, Numbers, Placement, aligned, asked, exact_when_aligned, one_to_one};
+use crate::image::{Asked, Numbers, Placement, aligned, asked, exact_when_aligned, one_to_one, Aligned};
 
 /// D2DERR_BITMAP_BOUND_AS_TARGET。
 const BOUND_AS_TARGET: u32 = 0x8899_0025;
@@ -181,7 +183,12 @@ pub fn draw_image(mut painter: Painter<'_>, (this, image, offset, rectangle, int
         return DONE;
     }
     let offset = offset.absent(Absent::Omitted, [Real::ZERO; 2]);
-    blit(painting, this.0, Call { image: image.0, offset, rectangle, how })
+    let linear = match interpolation.0 {
+        0 => Some(false),
+        LAST_SAMPLING => Some(true),
+        _ => None,
+    };
+    blit(painting, this.0, Call { image: image.0, offset, rectangle, how, linear })
 }
 
 /// 描くと決まった DrawImage。
@@ -190,6 +197,8 @@ struct Call {
     offset: [Real; 2],
     rectangle: Option<[Real; 4]>,
     how: Composite,
+    /// 最も近い画素 (偽) か線形 (真) の引き方。他は `None`。
+    linear: Option<bool>,
 }
 
 /// 画素を重ねる命令を積む。
@@ -227,8 +236,21 @@ fn blitted(painting: &dyn Painting, canvas: &Canvas, onto: Onto, call: &Call) ->
         return Err(D2d1Case::UnmeasuredOptions);
     }
     let placement = Placement { matrix: canvas.matrix, scale, offset: call.offset, rectangle: call.rectangle, pixels: image.pixels() };
-    let placed = aligned(placement).ok_or(D2d1Case::UnmeasuredOptions)?;
-    Ok(Step::Blit(Box::new(Blit { image: image.clone(), origin: placed.origin, part: placed.part, composite: ranged(call.how, call.rectangle), area: canvas.area })))
+    let (image, placed) = match aligned(placement) {
+        Some(placed) => (image.clone(), placed),
+        None => resampled(image, placement, call)?,
+    };
+    Ok(Step::Blit(Box::new(Blit { image, origin: placed.origin, part: placed.part, composite: ranged(call.how, call.rectangle), area: canvas.area })))
+}
+
+/// 画素に重ならない位置の DrawImage の画。96 点で変換の無い描き先に、元の所を渡さず、最も近い画素か線形で引き、
+/// SOURCE_OVER、SOURCE_IN、SOURCE_COPY で重ねるものを測った (guest/d2dfraction.golden)。
+fn resampled(image: &Image, placement: Placement, call: &Call) -> Result<(Image, Aligned), D2d1Case> {
+    let measured = placement.rectangle.is_none() && placement.matrix == IDENTITY && placement.scale.iter().all(|scale| scale.equals(Real::ONE)) && matches!(call.how, Composite::Over | Composite::SourceIn | Composite::SourceCopy);
+    let linear = call.linear.filter(|_| measured).ok_or(D2d1Case::UnmeasuredOptions)?;
+    let Between { image, origin } = between(image, placement.offset, linear).ok_or(D2d1Case::UnmeasuredOptions)?;
+    let [width, height] = image.pixels().map(u32::cast_signed);
+    Ok((image, Aligned { origin, part: [0, 0, width, height] }))
 }
 
 /// ID2D1RenderTarget::PopLayer。

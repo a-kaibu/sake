@@ -45,14 +45,15 @@ impl Keys<'_> {
     /// 名前の先のキーを権利 `access` で開いて `result` に書く。無ければ `result` を NULL にして ERROR_FILE_NOT_FOUND。
     fn open_named(&mut self, from: KeyId, name: &[u16], (access, result): (AccessMask, HandleOut)) -> Result<(), Stop> {
         let Some(id) = walk(self.registry, from, name, Spelling::Open)? else { return Err(self.cleared(result, WinError::FILE_NOT_FOUND)) };
-        Ok(self.hand_out(id, access, result)?)
+        self.hand_out(id, access, result)?;
+        Ok(())
     }
 }
 
 /// `RegOpenKeyEx(キー, 名前, options, access, 結果)`。
 ///
 /// # 契約
-/// - 拒む: 0 でない options、[`view_of`] の拒む WOW64 の見え方、A 版で空の名前で予め決まったキーを開く、W 版の先頭が `\` の名前
+/// - 拒む: 0・REG_OPTION_VOLATILE・REG_OPTION_OPEN_LINK のほかの options、[`view_of`] の拒む WOW64 の見え方、A 版で空の名前で予め決まったキーを開く、W 版の先頭が `\` の名前
 ///   (どちらも Windows で測っていない)、読めない名前、[`walk`] の拒む名前、書けない受け取り先
 /// - 後: 名前の先のキーを `access` の権利で開いて `*result` にハンドルを書き 0 (終わりの `\` と続いた `\\` は飛ばす。空か NULL の名前は、
 ///   予め決まったキーならそのハンドルをそのまま、開いたキーなら同じキーの新しいハンドル)。失敗は `*result` を NULL にして、名前が無ければ
@@ -69,8 +70,9 @@ pub fn reg_open_key_ex<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va, Options, Ac
 
 /// [`reg_open_key_ex`] の中身。
 fn open_ex(keys: &mut Keys<'_>, chars: Encoding, (key, name, options, access, result): (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<(), Stop> {
-    if options.0 != 0 {
-        return Err(refused(RegistryCase::NonzeroOptions).into());
+    // REG_OPTION_VOLATILE (1) と REG_OPTION_OPEN_LINK (8) は、リンクでないキーを開くのに何も変えない (guest/regvolatile.golden)。
+    if !matches!(options.0, 0 | 1 | 8) {
+        return Err(refused(RegistryCase::UnmeasuredOpenOptions).into());
     }
     let view = view_of(key, access).ok_or_else(|| refused(RegistryCase::Wow64KeyView))?;
     let name = keys.name(chars, name)?;

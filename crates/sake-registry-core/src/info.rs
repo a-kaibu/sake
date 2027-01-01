@@ -13,9 +13,9 @@ use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use crate::answers::{Buffer, Reading, read_as, unit_of};
 use crate::cases::RegistryCase;
-use crate::create::create_path;
+use crate::create::{CHILD_MUST_BE_VOLATILE, Path, create_path};
 use crate::keys::{Form, Keys, Opened, Stop, finish, len32, lost, refused};
-use crate::tree::{Data, Node, REG_SZ, TextKind};
+use crate::tree::{Data, Lasting, Node, REG_SZ, TextKind};
 use crate::values::found;
 
 /// 既定の値の文字列の長さの上限 (バイト)。
@@ -152,7 +152,7 @@ fn query_default(keys: &mut Keys<'_>, (key, name, data, size): (Hkey, Va, Va, Va
 ///
 /// # 契約
 /// - 拒む: 読めない引数、変換できない文字列、[`create_path`] の拒む副キー
-/// - 後: 既定の値が REG_SZ の文字列 (終わりの 0 を含む) になる。REG_SZ でない種類と NULL の文字列は ERROR_INVALID_PARAMETER @test(the_default_value_is_kept_under_a_name) @test(sake::guests reginfo::the_default_host_matches_windows)
+/// - 後: 既定の値が REG_SZ の文字列 (終わりの 0 を含む) になる。揮発のキーの下に副キーを作ることになるときは ERROR_CHILD_MUST_BE_VOLATILE @test(sake::guests regvolatile::the_default_host_matches_windows)。REG_SZ でない種類と NULL の文字列は ERROR_INVALID_PARAMETER @test(the_default_value_is_kept_under_a_name) @test(sake::guests reginfo::the_default_host_matches_windows)
 ///
 /// # Errors
 ///
@@ -173,7 +173,14 @@ fn set_default(keys: &mut Keys<'_>, (key, name, kind, data, _size): (Hkey, Va, V
     if name.is_empty() && !rights.set() {
         return Err(Stop::Told(WinError::ACCESS_DENIED));
     }
-    let at = if name.is_empty() { from } else { create_path(keys.registry, from, &name, keys.now)?.0 };
+    let at = if name.is_empty() {
+        from
+    } else {
+        let Path::Reached(at, _) = create_path(keys.registry, from, &name, (keys.now, Lasting::Kept))? else {
+            return Err(Stop::Told(CHILD_MUST_BE_VOLATILE));
+        };
+        at
+    };
     let units = text.into_iter().chain([0]).collect();
     keys.registry.node_mut(at).ok_or(lost())?.values.store(Vec::new(), Data::Text(TextKind::Plain, units));
     keys.registry.touch(at, keys.now);
