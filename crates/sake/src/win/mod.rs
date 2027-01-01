@@ -210,6 +210,8 @@ pub struct Core {
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
     pub(in crate::win) image_resources: crate::win::resources::ModuleResources,
+    /// データとして読み込んだモジュール (置いた基底ごと)。
+    pub datafiles: BTreeMap<u32, crate::win::resources::Datafile>,
     /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
     pub(in crate::win) image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。
