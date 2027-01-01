@@ -1,7 +1,9 @@
 //! 開いている輪の全てと、分け合うメモリへの窓。
 
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Part, Ring, Shared, Timers};
+use sake_files::Files;
+use sake_files::store::Store;
+use sake_linux_core::uring::{Part, Polls, Ring, Shared, Timers};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_process::abort::Abort;
 use sake_process::space::{Object, Space, Spaces};
@@ -18,6 +20,8 @@ pub(super) struct Instance {
     pub(super) submitter: u32,
     /// 待っている時間切れ。
     pub(super) timers: Timers,
+    /// 使えるのを待っている要求。
+    pub(super) polls: Polls,
     /// 答えを待っている `enter`。鍵はスレッドの番号。
     pub(super) waiters: BTreeMap<u32, Waiter>,
 }
@@ -64,6 +68,45 @@ impl Rings {
         self.instances().find(|(_, instance)| instance.waiters.contains_key(&thread)).map(|(number, _)| number)
     }
 
+    /// 使えるようになったら行う要求を出したスレッド。
+    pub(crate) fn submitters(&self) -> BTreeSet<u32> {
+        let mut threads = BTreeSet::new();
+        for (_, instance) in self.instances() {
+            for poll in instance.polls.newest_first() {
+                if poll.then.is_some() {
+                    threads.insert(poll.thread);
+                }
+            }
+        }
+        threads
+    }
+
+    /// 出したスレッドが `alive` でない要求を取り消し、取り消した答えを置いて、持っていた開いたものを放す。取り消せば `true`。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 残る要求のスレッドは全て `alive` @test(uring::rings_talk_over_sockets_like_linux)
+    pub(crate) fn cancel_orphans<R: Region, S: Store>(&mut self, (space, files): (&mut Space<'_, R>, &mut Files<S>), alive: impl Fn(u32) -> bool) -> Result<bool, End> {
+        let mut canceled = false;
+        for (number, instance) in self.instances_mut() {
+            let gone = instance.polls.orphaned(&alive);
+            let mut answers = Vec::new();
+            for poll in &gone {
+                if !poll.quiet {
+                    answers.push(poll.canceled());
+                }
+            }
+            canceled |= !gone.is_empty();
+            instance.publish(&mut Window { space: &mut *space, number }, &answers, &[])?;
+            for poll in &gone {
+                if poll.held {
+                    files.unhold(poll.description).map_err(crate::run::broken)?;
+                }
+            }
+        }
+        Ok(canceled)
+    }
+
     /// 開いている輪が無いか。
     pub(crate) const fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -74,7 +117,8 @@ impl Rings {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 残る輪は `open` か `mapped` にある @test(uring::rings_behave_like_linux)
-    pub(crate) fn release<R: Region>(&mut self, spaces: &mut Spaces<R>, open: &[u64], mapped: &BTreeSet<u64>) -> Result<(), End> {
+    pub(crate) fn release<R: Region, S: Store>(&mut self, (spaces, files): (&mut Spaces<R>, &mut Files<S>), mapped: &BTreeSet<u64>) -> Result<(), End> {
+        let open = files.rings();
         let mut gone = Vec::new();
         for number in self.0.keys() {
             if !open.contains(number) && !mapped.contains(number) && self.0.get(number).is_some_and(|instance| instance.waiters.is_empty()) {
@@ -82,7 +126,10 @@ impl Rings {
             }
         }
         for number in gone {
-            self.0.remove(&number);
+            // (待っていた要求は取り消し、持っていた開いたものを放す)
+            for poll in self.0.remove(&number).iter().flat_map(|instance| instance.polls.newest_first()).filter(|poll| poll.held) {
+                files.unhold(poll.description).map_err(crate::run::broken)?;
+            }
             for part in [Part::Rings, Part::Entries] {
                 spaces.discard_sparse(Object::Queue { number, part: part.index() })?;
             }

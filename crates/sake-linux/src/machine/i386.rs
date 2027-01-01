@@ -88,6 +88,7 @@ impl<X: Executor> I386<'_, X> {
 
 impl<X: Executor> Machine for I386<'_, X> {
     const ABI: Abi = Abi::I386;
+    const RESTART_CALL: u32 = debugger::RESTART_SYSCALL;
     type Region = X::Region;
     type Cpu = State;
 

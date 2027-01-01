@@ -1,5 +1,7 @@
 LIBRARY gdi32.dll
 EXPORTS
+PlayMetaFile@8
+SetMetaFileBitsEx@8
 ResetDCA@8
 ColorMatchToTarget@12
 SetDeviceGammaRamp@8

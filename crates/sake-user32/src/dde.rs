@@ -5,16 +5,9 @@
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_user32_core::dde::calls::{self, MetricsPreparation, View};
+use sake_user32_core::dde::calls::{self, View};
 
 use crate::User;
-use crate::frame::MetricsOnce;
-
-impl MetricsPreparation for MetricsOnce {
-    fn first_instance(&mut self) {
-        self.done(false);
-    }
-}
 
 /// DDEML の関数の借りる状態。
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {

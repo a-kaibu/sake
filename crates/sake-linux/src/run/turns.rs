@@ -8,7 +8,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_process::abort::{Spent, remaining};
 use sake_process::space::Spaces;
-use crate::calls::{self, smallest_stack, since_1970, Interruption};
+use crate::calls::{smallest_stack, since_1970, Interruption};
 use crate::disk::Disk;
 use sake_linux_core::priority::Niceness;
 use crate::end::{End, Signal, Unsupported, state};
@@ -29,26 +29,17 @@ impl<M: Machine> Processes<M> {
     /// - 後: 進めた結果。`Waiting` は [`Options::yields`] のときだけ
     /// - 失敗: 変えうる self, spaces, host, input, disk — 途中まで処理して止まる
     pub fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Progress, End> {
-        self.settle_rings(spaces, host)?;
         let mut layouts = std::mem::take(&mut self.layouts);
-        let progress = self.turn(&mut Memories { spaces, layouts: &mut layouts }, host, input, disk, options);
+        let mut memories = Memories { spaces, layouts: &mut layouts };
+        let progress = match self.settle_rings(&mut memories, host, input, disk) {
+            Ok(_) => self.turn(&mut memories, host, input, disk, options),
+            Err(end) => Err(end),
+        };
         self.layouts = layouts;
         let progress = progress?;
         self.release_mapped(disk)?;
         self.release_rings(spaces, disk)?;
         Ok(progress)
-    }
-
-    /// io_uring の終わった時間切れの答えを置く。
-    fn settle_rings<H: Clock + Console + Control>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H) -> Result<(), End> {
-        if !self.rings.timing() {
-            return Ok(());
-        }
-        // (分け合うメモリはどの空間からも同じに読み書きできる)
-        let Some(&process) = self.layouts.keys().next() else { return Ok(()) };
-        let monotonic = host.now().nanos();
-        let now = calls::instants(monotonic, host.wall());
-        Ok(self.rings.settle(&mut spaces.of(process), now)?)
     }
 
     /// どの空間も写さなくなったファイルを手放し、閉じたことを見張りに知らせる。
@@ -66,12 +57,12 @@ impl<M: Machine> Processes<M> {
     }
 
     /// どの記述子も指さず、どの番地にも置いていない io_uring の輪を手放す。
-    fn release_rings<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, disk: &Disk<S>) -> Result<(), End> {
+    fn release_rings<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, disk: &mut Disk<S>) -> Result<(), End> {
         if self.rings.is_empty() {
             return Ok(());
         }
         let mapped: sake_ordered::BTreeSet<u64> = self.layouts.values().flat_map(Layout::mapped_queues).collect();
-        self.rings.release(spaces, &disk.files.rings(), &mapped)
+        self.rings.release((spaces, &mut disk.files), &mapped)
     }
 
     /// [`Processes::advance`] の中身。区画は `self` の外に置いて、`self` と別に借りる。

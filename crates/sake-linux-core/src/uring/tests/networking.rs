@@ -1,0 +1,77 @@
+use proptest::prelude::*;
+
+use crate::uring::{Completion, Entry, Manner, Operation, Poll, Polls, Sending, Then, Verdict, judge};
+
+fn entry(opcode: u8, priority: u16, [offset, file_index]: [u32; 2], operation_flags: u32) -> Entry {
+    Entry { opcode, flags: 0, priority, descriptor: 5, offset: offset.into(), address: 0x1000, length: 0, operation_flags, user_data: 9, buffer_index: 0, personality: 0, file_index }
+}
+
+fn perform(operation: Operation) -> Verdict {
+    Verdict::Perform { operation, user_data: 9, quiet: false }
+}
+
+fn refused() -> Verdict {
+    Verdict::Refused(Completion { user_data: 9, result: -22, flags: 0 })
+}
+
+proptest! {
+    #[test]
+    fn sends_and_receives_read_their_fields(receives in any::<bool>(), priority in 0_u16..16, offset in 0_u32..2, file_index in prop_oneof![Just(0_u32), Just(16), Just(1 << 16)], flags in prop_oneof![Just(0_u32), Just(0x40), Just(0x100)]) {
+        let opcode = if receives { 27 } else { 26 };
+        let known = if receives { priority & !7 == 0 } else { priority & !1 == 0 };
+        let fields = if receives { offset == 0 && file_index == 0 } else { file_index >> 16 == 0 };
+        let expected = if !fields || !known || priority & 2 != 0 {
+            refused()
+        } else if priority & 4 != 0 {
+            Verdict::Unheld(opcode)
+        } else {
+            let flags = if receives { flags } else { flags | 0x4000 };
+            let sending = if receives { Sending::Receive } else { Sending::Send { to: offset.into(), to_length: u16::try_from(file_index).unwrap() } };
+            let manner = Manner { poll_first: priority & 1 != 0, dont_wait: flags & 0x40 != 0, wait_all: flags & 0x100 != 0 };
+            perform(Operation::Message { sending, descriptor: 5, address: 0x1000, length: 0, flags, manner })
+        };
+        prop_assert_eq!(judge(&entry(opcode, priority, [offset, file_index], flags)), expected);
+    }
+
+    #[test]
+    fn accepts_connects_and_shutdowns_read_their_fields(priority in 0_u16..3, offset in 0_u32..40, flags in prop_oneof![Just(0_u32), Just(1), Just(0o4000), Just(0o2_000_000)]) {
+        let accepted = if priority > 1 {
+            refused()
+        } else if priority == 1 {
+            Verdict::Unheld(13)
+        } else if flags == 1 {
+            refused()
+        } else {
+            perform(Operation::Accept { descriptor: 5, at: 0x1000, size: offset.into(), flags })
+        };
+        prop_assert_eq!(judge(&entry(13, priority, [offset, 0], flags)), accepted);
+        let connected = if priority != 0 || flags != 0 { refused() } else { perform(Operation::Connect { descriptor: 5, at: 0x1000, length: offset }) };
+        prop_assert_eq!(judge(&entry(16, priority, [offset, 0], flags)), connected);
+        // (shutdown は番地を使わない)
+        let shut = Entry { address: 0, ..entry(34, priority, [offset, 0], flags) };
+        let expected = if priority != 0 || offset != 0 || flags != 0 { refused() } else { perform(Operation::Shutdown { descriptor: 5, how: 0 }) };
+        prop_assert_eq!(judge(&shut), expected);
+    }
+
+    #[test]
+    fn requests_of_ended_threads_are_taken(threads in proptest::collection::vec(1_u32..4, 0..8), gone in 1_u32..4, done in 0_u32..3) {
+        let operation = Operation::Shutdown { descriptor: 5, how: 0 };
+        let mut polls = Polls::default();
+        for (at, &thread) in threads.iter().enumerate() {
+            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events: 1, description: 1, held: true, quiet: false, thread, then: Some(Then { operation, done: 0 }) });
+        }
+        let first = polls.newest_first().next().copied();
+        if let Some(first) = first {
+            polls.advance(&first, done);
+            let advanced = polls.newest_first().next().copied().unwrap();
+            prop_assert_eq!(advanced.then, Some(Then { operation, done }));
+            prop_assert_eq!(advanced.opcode(), 34);
+            prop_assert_eq!(advanced.canceled().result, if done == 0 { -125 } else { i32::try_from(done).unwrap() });
+        }
+        let taken = polls.orphaned(|thread| thread != gone);
+        prop_assert!(taken.iter().all(|poll| poll.thread == gone));
+        prop_assert_eq!(taken.len(), threads.iter().filter(|&&thread| thread == gone).count());
+        prop_assert!(polls.newest_first().all(|poll| poll.thread != gone));
+        prop_assert!(polls.fire(|_| Ok::<u16, std::convert::Infallible>(1)).unwrap().is_empty());
+    }
+}
