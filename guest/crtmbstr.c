@@ -167,16 +167,19 @@ static void one(const u8 *s) {
             value("nbicmp", (DWORD)_mbsnbicmp(s, samples[j], n));
         }
     }
-    bytes("upr", _mbsupr(fresh(room, s)));
-    bytes("lwr", _mbslwr(fresh(room, s)));
-    bytes("rev", _mbsrev(fresh(room, s)));
-    bytes("set", _mbsset(fresh(room, s), '-'));
-    bytes("set2", _mbsset(fresh(room, s), 0x82a4));
-    for (n = 1; n <= 3; n += 2) {
-        bytes("nset", _mbsnset(fresh(room, s), '-', n));
-        bytes("nset2", _mbsnset(fresh(room, s), 0x82a4, n));
-        bytes("nbset", _mbsnbset(fresh(room, s), '-', n));
-        bytes("nbset2", _mbsnbset(fresh(room, s), 0x82a4, n));
+    /* 後ろの無い先行バイトの文字列を書き換える関数は、実機が終わりの 0 を越えて落ちるので呼ばない。 */
+    if (s != samples[4]) {
+        bytes("upr", _mbsupr(fresh(room, s)));
+        bytes("lwr", _mbslwr(fresh(room, s)));
+        bytes("rev", _mbsrev(fresh(room, s)));
+        bytes("set", _mbsset(fresh(room, s), '-'));
+        bytes("set2", _mbsset(fresh(room, s), 0x82a4));
+        for (n = 1; n <= 3; n += 2) {
+            bytes("nset", _mbsnset(fresh(room, s), '-', n));
+            bytes("nset2", _mbsnset(fresh(room, s), 0x82a4, n));
+            bytes("nbset", _mbsnbset(fresh(room, s), '-', n));
+            bytes("nbset2", _mbsnbset(fresh(room, s), 0x82a4, n));
+        }
     }
     fresh(other, (const u8 *)"");
     _mbccpy(other, s);

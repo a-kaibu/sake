@@ -95,41 +95,62 @@ mbchar *_mbscat(mbchar *to, const mbchar *from) {
     return to;
 }
 
-/* count 文字を写し、足りない文字の数だけ 0 を書く (終わりの 0 は足りないときだけ)。 */
-mbchar *_mbsncpy(mbchar *to, const mbchar *from, size_t count) {
-    mbchar *out = to;
-    size_t width;
-    while (count != 0 && mb_read(from, &width) != 0) {
-        memcpy(out, from, width);
-        out += width;
-        from += width;
+/* from を out へ count 文字 (by_bytes なら count バイト) まで写し、書いた末尾を返して、残りの数を left に置く。終わりの 0 も
+ * 写す。半分になる二バイトの文字 (バイトが足りないか、後ろが 0) は、そのバイトを 0 にして終わる。 */
+static mbchar *copy_run(mbchar *out, const mbchar *from, size_t count, int by_bytes, size_t *left) {
+    while (count != 0) {
         count--;
+        if (_ismbblead(*from)) {
+            if (by_bytes) {
+                if (count == 0) {
+                    *out++ = 0;
+                    break;
+                }
+                count--;
+            }
+            if (from[1] == 0) {
+                *out++ = 0;
+                *out++ = 0;
+                break;
+            }
+            *out++ = *from++;
+            *out++ = *from++;
+        } else if ((*out++ = *from++) == 0) {
+            break;
+        }
     }
-    memset(out, 0, count);
+    *left = count;
+    return out;
+}
+
+/* 写した後、残りの数だけ 0 を書く。 */
+mbchar *_mbsncpy(mbchar *to, const mbchar *from, size_t count) {
+    size_t left;
+    mbchar *end = copy_run(to, from, count, 0, &left);
+    memset(end, 0, left);
     return to;
 }
 
-/* count バイトを写し、残りは 0。二バイトの文字を半分にしない。 */
 mbchar *_mbsnbcpy(mbchar *to, const mbchar *from, size_t count) {
-    size_t used = bytes_of(from, chars_in(from, count));
-    memcpy(to, from, used);
-    memset(to + used, 0, count - used);
+    size_t left;
+    mbchar *end = copy_run(to, from, count, 1, &left);
+    memset(end, 0, left);
     return to;
 }
 
-static mbchar *append(mbchar *to, const mbchar *from, size_t bytes) {
-    mbchar *end = to + strlen((const char *)to);
-    memcpy(end, from, bytes);
-    end[bytes] = 0;
+/* つないだ後ろには、写した 0 があっても、もう一つ 0 を書く。 */
+static mbchar *append(mbchar *to, const mbchar *from, size_t count, int by_bytes) {
+    size_t left;
+    *copy_run(to + strlen((const char *)to), from, count, by_bytes, &left) = 0;
     return to;
 }
 
 mbchar *_mbsncat(mbchar *to, const mbchar *from, size_t count) {
-    return append(to, from, bytes_of(from, count));
+    return append(to, from, count, 0);
 }
 
 mbchar *_mbsnbcat(mbchar *to, const mbchar *from, size_t count) {
-    return append(to, from, bytes_of(from, chars_in(from, count)));
+    return append(to, from, count, 1);
 }
 
 mbchar *_mbsdup(const mbchar *s) {
@@ -179,22 +200,26 @@ mbchar *_mbslwr(mbchar *s) {
     return recase(s, mb_lower);
 }
 
-/* 先頭から limit バイトまでの文字を c にする。c が二バイトで入りきらないバイトは空白にする。 */
+/* 先頭から chars 文字 (limit が限られていれば limit バイト) を c にする。二バイトの c が入りきらないバイトは空白にする。
+ * 文字を途中で切る書き方で残るバイトも空白にする (バイトで数えて一バイトの c を書くときは残す)。 */
 static mbchar *fill(mbchar *s, unsigned int c, size_t chars, size_t limit) {
     mbchar *at = s;
     size_t width = c > 0xFF ? 2 : 1;
-    while (chars-- != 0 && *at != 0 && limit != 0) {
-        if (width == 2 && (at[1] == 0 || limit < 2)) {
-            *at = ' ';
-            break;
-        }
-        /* 二バイトの文字を一バイトで潰すと、残りのバイトは空白になる。 */
-        if (width == 1 && _ismbblead(*at) && at[1] != 0) {
+    while (chars-- != 0 && limit != 0 && *at != 0) {
+        if (width == 2) {
+            if (at[1] == 0 || limit < 2) {
+                *at = ' ';
+                break;
+            }
+            if (!_ismbblead(at[0]) && _ismbblead(at[1]) && at[2] != 0) {
+                at[2] = ' ';
+            }
+        } else if (limit == (size_t)-1 && _ismbblead(*at) && at[1] != 0) {
             at[1] = ' ';
         }
         write_char(at, c, width);
         at += width;
-        limit -= width;
+        limit -= limit == (size_t)-1 ? 0 : width;
     }
     return s;
 }

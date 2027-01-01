@@ -28,7 +28,7 @@ mbchar *_mbsinc(const mbchar *s) {
     return (mbchar *)s + _mbclen(s);
 }
 
-/* at の前の文字の先頭。先行バイトの連なりの偶奇で決まる。 */
+/* at の前の文字の先頭。at の手前に続く先行バイトの数の偶奇で決まる。 */
 mbchar *_mbsdec(const mbchar *start, const mbchar *at) {
     const mbchar *back;
     if (start == NULL || at == NULL) {
@@ -39,10 +39,6 @@ mbchar *_mbsdec(const mbchar *start, const mbchar *at) {
         return NULL;
     }
     back = at - 1;
-    if (_ismbblead(*back)) {
-        /* 後ろのバイトの位置。実機と同じく、start の直前になることがある (番地は整数で作る)。 */
-        return (mbchar *)((size_t)at - 2);
-    }
     while (back > start && _ismbblead(back[-1])) {
         back--;
     }
@@ -79,8 +75,9 @@ size_t _mbslen(const mbchar *s) {
     return chars_in(s, (size_t)-1);
 }
 
+/* _mbstrlen は _setmbcp ではなくロケールのコードページで数える。"C" のロケールではバイトの数。 */
 size_t _mbstrlen(const char *s) {
-    return _mbslen((const mbchar *)s);
+    return strlen(s);
 }
 
 size_t _mbsnccnt(const mbchar *s, size_t bytes) {
@@ -122,6 +119,7 @@ mbchar *_mbschr(const mbchar *s, unsigned int c) {
     }
 }
 
+/* 後ろの無い先行バイトで終わる文字列は、まだ見つかっていなければ終わりの 0 を返す (実機)。 */
 mbchar *_mbsrchr(const mbchar *s, unsigned int c) {
     const mbchar *found = NULL;
     size_t width;
@@ -132,6 +130,9 @@ mbchar *_mbsrchr(const mbchar *s, unsigned int c) {
     }
     do {
         at = mb_read(s, &width);
+        if (_ismbblead(*s) && s[1] == 0) {
+            return (mbchar *)(found != NULL ? found : s + 1);
+        }
         if (at == c) {
             found = s;
         }
@@ -159,7 +160,7 @@ mbchar *_mbsstr(const mbchar *s, const mbchar *part) {
     return NULL;
 }
 
-/* 文字 c が set の文字のどれかか。 */
+/* 文字 c が set の文字のどれかか。set の終わりの後ろの無い先行バイトは、どの文字にも合う。 */
 static int mb_among(unsigned int c, const mbchar *set) {
     size_t width;
     unsigned int at;
@@ -168,16 +169,20 @@ static int mb_among(unsigned int c, const mbchar *set) {
             return 1;
         }
     }
-    return 0;
+    return *set != 0;
 }
 
-/* 先頭から、set の文字である (inside) か、でない文字が続くバイト数。 */
+/* 先頭から、set の文字である (inside) か、でない文字が続くバイト数。でない文字を数えるときは、終わりの後ろの無い先行バイトも
+ * 数える (実機)。 */
 static size_t span(const mbchar *s, const mbchar *set, int inside) {
     size_t at = 0;
     size_t width;
     unsigned int c;
     while ((c = mb_read(s + at, &width)) != 0 && mb_among(c, set) == inside) {
         at += width;
+    }
+    if (!inside && c == 0 && s[at] != 0) {
+        at++;
     }
     return at;
 }
