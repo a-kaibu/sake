@@ -3,13 +3,15 @@
  *
  * guest/showmax.c の最大化の後に、見える子の無いときと、見える枠線だけの子があるときに DrawMenuBar を呼び、届くメッセージ
  * (guest/winlog.h) と長方形とスタイルを書く。続けて、無効にしたとき (モーダルの箱の持ち主) の DrawMenuBar を、最大化した
- * ウィンドウで呼ぶ (最大化していないウィンドウは guest/disbar.c)。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ * ウィンドウで呼ぶ (最大化していないウィンドウは guest/disbar.c)。最後に、持ち主にした箱が前面にある間の、後ろの
+ * 本体の DrawMenuBar を呼ぶ。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #define AFTER_MAXIMIZE draw_bar_when_zoomed
 #include "showmax.c"
 
 IMPORT BOOL WINAPI DrawMenuBar(HWND hwnd);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
+IMPORT LRESULT WINAPI CallWindowProcA(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
 static void draw_bar(const char *when, HWND window) {
     BOOL drawn;
@@ -20,6 +22,40 @@ static void draw_bar(const char *when, HWND window) {
     drain();
     logging = 0;
     state(when, window);
+}
+
+static WNDPROC plain_proc;
+
+/* WM_UAHDRAWMENU の旗と、WM_UAHDRAWMENUITEM の項目の状態 (非活性の色で描くか) を書く。 */
+static LRESULT CALLBACK menu_state_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (logging && msg == 0x0091u) {
+        put_value("    menu_flags", ((const DWORD *)lparam)[2]);
+        put("\r\n");
+    }
+    if (logging && msg == 0x0092u) {
+        put_value("    item_state", ((const DWORD *)lparam)[4]);
+        put("\r\n");
+    }
+    return CallWindowProcA(plain_proc, hwnd, msg, wparam, lparam);
+}
+
+/* 箱が前面にある間に、持ち主を押せるようにして枠を描き直させる (Castle of the Winds の遊びの画面の順)。 */
+static LRESULT CALLBACK box_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    static HWND owner;
+    (void)wparam;
+    if (msg == 0x0110u) {
+        owner = (HWND)lparam;
+        SetTimer(hwnd, 1, 200, NULL);
+        return TRUE;
+    }
+    if (msg == 0x0113u) {
+        EnableWindow(owner, TRUE);
+        plain_proc = (WNDPROC)SetWindowLongA(owner, -4, (LONG)menu_state_proc);
+        draw_bar("behind_box", owner);
+        EndDialog(hwnd, 1);
+        return TRUE;
+    }
+    return FALSE;
 }
 
 static void draw_bar_when_zoomed(HWND window, HINSTANCE module) {
@@ -36,4 +72,7 @@ static void draw_bar_when_zoomed(HWND window, HINSTANCE module) {
     EnableWindow(window, FALSE);
     drain();
     draw_bar("disabled_zoomed", window);
+    EnableWindow(window, TRUE);
+    drain();
+    DialogBoxIndirectParamA(module, built, window, box_proc, (LPARAM)window);
 }
