@@ -32,7 +32,7 @@ impl<'a> Cursor<'a> {
         Some((self.at, self.left))
     }
 
-    fn take(&mut self, len: u64) {
+    const fn take(&mut self, len: u64) {
         self.at = self.at.wrapping_add(len);
         self.left = self.left.saturating_sub(len);
     }
@@ -63,7 +63,7 @@ impl<M: Machine> Processes<M> {
     /// - 拒む: いない相手は ESRCH、追えない資格の相手は EPERM、一つも写せなければ EFAULT
     /// - 後: 読めて書けた長さ。触れられない番地に当たれば、その前まで @test(ptrace_behaves_like_linux)
     /// - 失敗: 変えうる self, memories — 途中まで写して止まる
-    pub(super) fn move_memory(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, moving: &PeerMemory) -> Result<Result<u64, Case>, End> {
+    pub(super) fn move_memory(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, moving: &PeerMemory) -> Result<Result<u64, Case>, End> {
         let other = match self.peer(task, moving.process) {
             Ok(Ok(other)) => other,
             Ok(Err(errno)) => return Ok(Ok(failure(errno))),
