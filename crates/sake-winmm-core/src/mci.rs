@@ -4,7 +4,7 @@
 
 use kome::ThreadId;
 use sake_kernel32_core::codepage::{self, CodePage};
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_text::Wtf8;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};

@@ -2492,6 +2492,7 @@ dependencies = [
  "proptest",
  "sake-num",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

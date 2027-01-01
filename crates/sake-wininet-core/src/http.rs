@@ -40,7 +40,6 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Halt};
 
-pub use strings::Kind;
 
 use crate::auth::{Auth, Login};
 
