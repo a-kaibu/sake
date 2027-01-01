@@ -4,7 +4,6 @@
 //! 96 DPI の Windows 実機で、題名の欄のある枠は左右と下が 8、上が 8 + 題名の欄の 23。
 //! WS_THICKFRAME だけの枠は 7。点の移動と枠の拡張は 32 ビットで回る。
 
-use sake::win::args::{Bool32, Flags};
 use sake_geom::Size;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -14,7 +13,7 @@ use sake::win::abi::{self, Guest};
 use super::{Point, Rect, Window};
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::api::{Api, At, TRUE, unsupported};
+use sake::win::api::{Api, At, unsupported};
 use crate::desktop;
 use sake_user32_core::cascade::{Area, Asked, Cascade, Corner, Extent};
 use sake_user32_core::template::{self, Styles};
@@ -24,8 +23,8 @@ use sake::win::{Reply, access_violation};
 /// 枠の大きさの関数。
 pub static APIS: [Api; 8] = [
     row!(User32, "GetSystemMetrics", portable get_system_metrics, FirstUse::Metrics, loads Metrics),
-    row!(User32, "AdjustWindowRectEx", portable adjust_window_rect_ex, FirstUse::CALLED),
-    row!(User32, "AdjustWindowRect", adjust_window_rect, FirstUse::CALLED),
+    row!(User32, "AdjustWindowRectEx", pure(adjusting) adjust::adjust_window_rect_ex, FirstUse::CALLED),
+    row!(User32, "AdjustWindowRect", narrow pure(adjusting) adjust::adjust_window_rect, FirstUse::CALLED),
     row!(User32, "GetWindowRect", pure(rects) windowrects::get_window_rect, FirstUse::BOTH),
     row!(User32, "GetClientRect", pure(rects) windowrects::get_client_rect, crate::frame::FirstUse::SIZED),
     row!(User32, "ClientToScreen", pure(rects) windowrects::client_to_screen),
@@ -35,22 +34,9 @@ pub static APIS: [Api; 8] = [
 
 pub(super) use sake_user32_core::styles::{WS_CLIPCHILDREN, WS_CLIPSIBLINGS};
 pub(super) use sake_user32_core::styles::WS_MAXIMIZE;
-/// 枠の幅を決める様式と、枠に関わらない様式 (これら以外の様式の枠は測っていない)。
-const KNOWN_STYLES: u32 = WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX;
-/// WS_EX_WINDOWEDGE。
-pub const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
-/// WS_EX_CLIENTEDGE。
-const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
-/// WS_EX_TOOLWINDOW (枠の無いポップアップでは作るときのメッセージも長方形も変えない。Windows 実機 guest/toolpopup.golden)。
-const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
-/// 枠の大きさを変えない拡張の様式: WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW (Windows 実機 guest/exbits.golden:
-/// AdjustWindowRectEx の長方形も、作った重なるウィンドウの長方形も拡張の様式 0 と同じで、GetWindowLongA はそのまま返す) と
-/// WS_EX_TOPMOST (guest/bootdlg.golden の made.win)。
-const FRAME_NEUTRAL_EX: u32 = WS_EX_TOPMOST | 0x0000_0010 | 0x0001_0000 | WS_EX_APPWINDOW;
-/// WS_EX_APPWINDOW。
-const WS_EX_APPWINDOW: u32 = 0x0004_0000;
-/// WS_EX_TOPMOST。
-pub(super) const WS_EX_TOPMOST: u32 = 0x0000_0008;
+pub use sake_user32_core::winframe::WS_EX_WINDOWEDGE;
+pub(super) use sake_user32_core::winframe::WS_EX_TOPMOST;
+use sake_user32_core::winframe::{FRAME_NEUTRAL_EX, Frames, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, window_frame};
 /// GetSystemMetrics の番号の続き (`first` から `last`、両端を含む) の値と最後のエラー (`None` は変えない)。
 #[derive(Clone, Copy, Debug)]
 struct Metric {
@@ -81,7 +67,8 @@ pub use sake_user32_core::minmax::track;
 use sake::win::step::Guest as Caller;
 use sake_user32_core::stray::Strays;
 use sake_user32_core::windowrects;
-use sake_user32_core::insets::{Widths, framed, placed};
+use sake_user32_core::insets::{Widths, placed};
+use sake_user32_core::winframe::calls as adjust;
 use sake_user32_core::styles as style_bits;
 pub use sake_user32_core::styles::{WS_POPUP, is_captioned_popup};
 pub(super) use sake_user32_core::styles::{CAPTIONED_POPUP_BODY, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU};
@@ -95,15 +82,16 @@ pub(crate) use sake_user32_core::styles::{WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS
 /// - 後: 96 DPI で題名つきは [`FrameEra::captioned`] (版 6.0 からは 8、前は 3)、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] と枠の無い様式の WS_EX_TOOLWINDOW は幅を変えない @test(sake::guests toolpopup::the_default_host_matches_windows) @test(sake::translated guest::frame::the_translated_run_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows) @test(sake::guests framever400::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(sake::translated guest::frame::the_translated_run_matches_windows)
 pub fn insets(api: &'static str, era: FrameEra, styles: Styles, menu: bool) -> Result<Insets, End> {
-    let Styles { style, ex_style } = styles;
-    if style & !(KNOWN_STYLES | self::styles::CLASS_STYLES) != 0 {
-        return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
-    }
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | self::styles::WS_EX_LAYERED | FRAME_NEUTRAL_EX | WS_EX_TOOLWINDOW) != 0 && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
-        return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
-    }
+    window_frame(frames(era), styles, menu).map_err(|case| unsupported(api, case))
+}
+
+/// 枠の太さの決まり方 `era` での枠の幅の数値。
+///
+/// # 契約
+/// - 後: 題名の欄・メニュー・縁の高さと幅は GetSystemMetrics の値 @test(sake::guests framever400::the_default_host_matches_windows)
+const fn frames(era: FrameEra) -> Frames {
     let widths = Widths { border: SM_CXBORDER, dialog: FrameEra::dialog(), captioned: era.captioned(), sizing: FrameEra::sizing(), caption: CAPTION, menu: MENU };
-    Ok(Insets { edge: if ex_style & WS_EX_CLIENTEDGE != 0 { EDGE } else { 0 }, ..framed(style, menu, widths) })
+    Frames { widths, edge: EDGE }
 }
 
 /// 縁の幅が `border` の、題名の欄のあるウィンドウの枠 (メニューの行は含まない)。
@@ -146,17 +134,6 @@ pub(crate) fn restored_insets(api: &'static str, era: FrameEra, window: &Window)
     insets(api, era, Styles { style: style_bits::restored(window.style), ex_style: window.ex_style }, false)
 }
 
-/// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, Insets) -> Result<Reply, End>)]
-fn grow(ctx: &mut Ctx<'_, '_, User>, addr: u32, insets: Insets) -> Result<Reply, End> {
-    let rect = match ctx.read_or_raise::<Rect>(Va::new(addr))? {
-        Ok(rect) => rect,
-        Err(reply) => return Ok(reply),
-    };
-    let at = ctx.at();
-    write_rect(ctx, at, addr, insets.window(rect), TRUE)
-}
-
 /// `addr` へ長方形 `rect` を書き、`value` を返す。書けなければ `at` の呼び出しの例外。
 ///
 /// # 契約
@@ -170,36 +147,12 @@ pub(super) fn write_rect(ctx: &mut Ctx<'_, '_, User>, at: At, addr: u32, rect: R
     }
 }
 
-/// # 契約
-/// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
-/// - 後: 長方形をその様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備がまだなら済ませて 0 にし、他は変えない。読み書きできなければ access violation @test(sake::guests onceadjustex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags, Bool32, Flags)) -> Result<Reply, End>)]
-fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_style): (Va, Flags, Bool32, Flags)) -> Result<Reply, End> {
-    let at = ctx.at();
-    adjust("AdjustWindowRectEx", ctx, at, [rect.get(), style.0, menu.0, ex_style.0])
-}
-
-/// # 契約
-/// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
-/// - 後: 拡張の様式を 0 にした AdjustWindowRectEx と同じ。ただしプロセスで最初の GetSystemMetrics の準備がまだなら済ませて、最後のエラーを 0 にする @test(sake::guests onceadjust::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags, Bool32)) -> Result<Reply, End>)]
-fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (Va, Flags, Bool32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    adjust("AdjustWindowRect", ctx, at, [rect.get(), style.0, menu.0, 0])
-}
-
-/// AdjustWindowRect・AdjustWindowRectEx (`api`) の共通の処理。
-///
-/// # 契約
-/// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
-/// - 後: プロセスで最初の GetSystemMetrics の準備がまだなら済ませて最後のエラーを 0 にし、長方形をその様式の枠だけ広げて TRUE。読み書きできなければ access violation @test(sake::guests onceadjust::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&str, &mut Ctx<User>, At, [u32; 4]) -> Result<Reply, End>)]
-fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
-    let insets = insets(api, era(api, ctx.core())?, Styles { style, ex_style }, menu != 0)?;
-    if ctx.dll_mut().local.metrics.first(api)? {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    grow(ctx, rect, insets)
+/// AdjustWindowRect と AdjustWindowRectEx の借りる状態。
+fn adjusting<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> adjust::View<'a> {
+    let process = ctx.process();
+    let frames = FrameEra::of(ctx.core().subsystem_version).map(frames);
+    let (user, _, _, env) = ctx.layers();
+    adjust::View { once: &mut user.local.metrics, frames, guest: Caller::new(env, process) }
 }
 
 fn rects<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> windowrects::View<'a> {
@@ -336,8 +289,7 @@ mod once;
 mod screen;
 pub use self::screen::{min_max, tracked};
 pub(crate) use self::screen::{measured_metric, min_max_within, on_screen};
-mod tool;
-pub use self::tool::{modal_window, tool_window};
+pub use sake_user32_core::winframe::{modal_window, tool_window};
 mod styles;
 pub(crate) use self::styles::popup_frame;
 pub use self::styles::{VisiblePopup, overlapped_style, visible_popup};
