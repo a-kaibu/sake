@@ -18,7 +18,7 @@ fn source(kind: u32, index: u32, swizzle: u32) -> u32 {
 fn words(model: Model, opcode: u32, operands: &[u32]) -> Vec<u32> {
     let length = match model {
         Model::Vertex11 | Model::Pixel11 => 0,
-        Model::Vertex20 | Model::Vertex30 | Model::Pixel20 | Model::Pixel30 => u32::try_from(operands.len()).expect("短い命令"),
+        Model::Vertex20 | Model::Vertex2x | Model::Vertex30 | Model::Pixel20 | Model::Pixel2x | Model::Pixel30 => u32::try_from(operands.len()).expect("短い命令"),
     };
     let mut words = vec![length << 24 | opcode];
     words.extend_from_slice(operands);
@@ -32,8 +32,8 @@ const FINE: Step = Step::Go(Vec::new());
 fn started(model: Model) -> Program {
     let mut program = Program::new(model);
     let declared = match model {
-        Model::Vertex11 | Model::Vertex20 | Model::Vertex30 => [[0x8000_0000, target(1, 0, 15)], [0x8000_0003, target(1, 1, 15)]],
-        Model::Pixel20 | Model::Pixel30 => [[0x8000_0000, target(3, 0, 3)], [0x9000_0000, target(10, 0, 15)]],
+        Model::Vertex11 | Model::Vertex20 | Model::Vertex2x | Model::Vertex30 => [[0x8000_0000, target(1, 0, 15)], [0x8000_0003, target(1, 1, 15)]],
+        Model::Pixel20 | Model::Pixel2x | Model::Pixel30 => [[0x8000_0000, target(3, 0, 3)], [0x9000_0000, target(10, 0, 15)]],
         Model::Pixel11 => return program,
     };
     for one in declared {
@@ -64,7 +64,7 @@ fn the_operand_counts_follow_the_version() {
     assert_eq!(operands(Model::Pixel11, 0x0000_0042), Some(1));
     assert_eq!(operands(Model::Pixel20, 0x1300_0002), None, "条件付きの命令");
     assert_eq!(operands(Model::Pixel11, 0x0012_FFFE), Some(0x12), "コメント");
-    for model in [Model::Vertex11, Model::Vertex20, Model::Vertex30, Model::Pixel11, Model::Pixel20, Model::Pixel30] {
+    for model in [Model::Vertex11, Model::Vertex20, Model::Vertex2x, Model::Vertex30, Model::Pixel11, Model::Pixel20, Model::Pixel2x, Model::Pixel30] {
         assert_eq!(Program::new(model).model(), model);
     }
 }

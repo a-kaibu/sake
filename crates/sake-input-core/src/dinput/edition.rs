@@ -1,6 +1,8 @@
 //! dinput.dll (DirectInput 3〜7) と dinput8.dll の、同じ方法の違い。Windows 実機の値は guest/dinput5data.golden と
 //! guest/dinputdata.golden。
 
+use super::keyboard::Sizes;
+
 /// 装置を作った DLL。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Api {
@@ -42,17 +44,17 @@ impl Record {
     }
 }
 
-/// `api` の装置に、大きさ `size` の DIDEVICEOBJECTDATA を頼んだときの扱い。
+/// `api` の装置に、構造体の大きさが `sizes` のプログラムが大きさ `size` の DIDEVICEOBJECTDATA を頼んだときの扱い。
 ///
 /// # 契約
-/// - 後: dinput.dll は 16 だけを書き、他は何もしない。dinput8.dll は 20 だけを書き、他は断る @test(only_one_size_is_written)
+/// - 後: dinput.dll は 16 だけを書き、他は何もしない。dinput8.dll は uAppData が番地の幅の大きさ (32 ビットは 20、x64 は 24) だけを書き、他は断る @test(only_one_size_is_written)
 #[must_use]
-pub const fn records(api: Api, size: u32) -> Records {
-    match (api, size) {
-        (Api::Classic, 16) => Records::Write(Record(16)),
-        (Api::Classic, _) => Records::Ignore,
-        (Api::Eight, 20) => Records::Write(Record(20)),
-        (Api::Eight, _) => Records::Refuse,
+pub const fn records(api: Api, size: u32, sizes: Sizes) -> Records {
+    match api {
+        Api::Classic if size == 16 => Records::Write(Record(16)),
+        Api::Classic => Records::Ignore,
+        Api::Eight if size == sizes.record => Records::Write(Record(sizes.record)),
+        Api::Eight => Records::Refuse,
     }
 }
 
@@ -60,7 +62,7 @@ pub const fn records(api: Api, size: u32) -> Records {
 mod tests {
     use proptest::prelude::*;
 
-    use super::{Api, Record, Records, records};
+    use super::{Api, Record, Records, Sizes, records};
 
     proptest! {
         /// 次の記録までの隔たりは記録の大きさ。
@@ -73,8 +75,8 @@ mod tests {
         /// 書くのは版ごとの一つの大きさだけで、書くバイト数は頼まれた大きさ。
         #[test]
         fn only_one_size_is_written(size in any::<u32>()) {
-            for (api, own) in [(Api::Classic, 16), (Api::Eight, 20)] {
-                match records(api, size) {
+            for (api, sizes, own) in [(Api::Classic, Sizes::NARROW, 16), (Api::Eight, Sizes::NARROW, 20), (Api::Eight, Sizes::WIDE, 24)] {
+                match records(api, size, sizes) {
                     Records::Write(record) => prop_assert_eq!((record.bytes(), size), (own, own)),
                     Records::Ignore | Records::Refuse => prop_assert!(size != own),
                 }

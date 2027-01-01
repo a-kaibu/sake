@@ -197,6 +197,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         147 => Call::SessionOf,
         238 => Call::ThreadKill,
         270 => Call::ThreadGroupKill,
+        424 => Call::SignalDescriptor,
+        434 => Call::ProcessDescriptor,
         116 => Call::System,
         96 => Call::Priority,
         97 => Call::SetPriority,

@@ -52,3 +52,40 @@ impl Stage {
         }
     }
 }
+
+/// 流れの命令を持つ版と段。誤りの番号は四つで違う。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Dialect {
+    /// vs_3_0。
+    Vertex3,
+    /// ps_3_0。
+    Pixel3,
+    /// vs_2_x。
+    Vertex2x,
+    /// ps_2_x。
+    Pixel2x,
+}
+
+impl Dialect {
+    /// vs_3_0・ps_3_0・vs_2_x・ps_2_x の順の値から、この版の値。
+    ///
+    /// # 契約
+    /// - 後: 版に合う値 @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn pick<T: Copy>(self, [vertex3, pixel3, vertex2x, pixel2x]: [T; 4]) -> T {
+        match self {
+            Dialect::Vertex3 => vertex3,
+            Dialect::Pixel3 => pixel3,
+            Dialect::Vertex2x => vertex2x,
+            Dialect::Pixel2x => pixel2x,
+        }
+    }
+
+    /// 誤りの文に出る版の名前。
+    ///
+    /// # 契約
+    /// - 後: 版の名前 @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
+    pub(super) const fn target(self) -> &'static str {
+        self.pick(["vs_3_0", "ps_3_0", "vs_2_x", "ps_2_x"])
+    }
+}

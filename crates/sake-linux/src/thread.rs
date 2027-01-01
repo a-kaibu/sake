@@ -16,9 +16,11 @@ use crate::errno::Errno;
 use crate::usage::Usage;
 use crate::stack::Identity;
 
+mod answering;
 mod process;
 
 pub(crate) use self::process::ProcessState;
+pub(crate) use self::answering::Answering;
 
 /// スレッドの名前の長さ (終わりの 0 を含む。TASK_COMM_LEN)。
 pub(crate) const NAME: usize = 16;
@@ -72,6 +74,8 @@ pub(crate) struct Thread {
     pub(crate) entered: bool,
     /// 中断した時間の待ちを `restart_syscall` で続けるときの、元の呼び出し。
     pub(crate) resumable: Option<(Request, Waits)>,
+    /// 追う側への知らせで止まる呼び出しの、戻す前の答え。
+    pub(crate) answering: Option<Answering>,
 }
 
 /// `text` を名前の欄に収める。
@@ -108,7 +112,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: identity.user, group: identity.group, dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, resumable: None }
+        Thread { user: identity.user, group: identity.group, dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, resumable: None, answering: None }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -148,7 +152,7 @@ impl Thread {
         thread.robust = 0;
         thread.used = Usage::default();
         // (子は追われない)
-        (thread.trace, thread.onward, thread.interrupted, thread.stepped, thread.entered, thread.resumable) = (None, None, false, false, false, None);
+        (thread.trace, thread.onward, thread.interrupted, thread.stepped, thread.entered, thread.resumable, thread.answering) = (None, None, false, false, false, None, None);
         thread
     }
 

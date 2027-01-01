@@ -56,9 +56,17 @@ struct Content {
     block: Block,
     /// 段。
     tier: Tier,
+    /// 翻訳したときの、空のセグメント。
+    empty: Empty,
 }
 
 impl Placed<u32> for Content {
+    type Assumed = Empty;
+
+    fn assumed(&self) -> Empty {
+        self.empty
+    }
+
     fn span(&self) -> Span {
         Span { start: self.block.start, bytes: self.block.bytes }
     }

@@ -194,6 +194,10 @@ impl Draw {
         if self.loads() {
             return None;
         }
+        // `draw.wgsl` はアルファから覆いを作らない。
+        if self.alpha_coverage {
+            return None;
+        }
         // `draw.wgsl` は浮動小数の描く先へ混ぜない。
         if merge.mixes.is_some() && pixels.real().is_some() {
             return None;

@@ -4,8 +4,10 @@ use sake_winapi::error::WinError;
 use sake_save::Save;
 use sake_winapi::step::Step;
 
+use super::super::redirect::{Direction, Skipping};
+use super::super::wizard::{BACK_ID, NEXT_ID};
 use super::messages::{DLGC_DEFPUSHBUTTON, DLGC_UNDEFPUSHBUTTON, DM_SETDEFID, IDHELP, IDOK, PSN_QUERYINITIALFOCUS, PSP_HASHELP, PSN_SETACTIVE, SW_SHOW, WM_GETDLGCODE, WM_NOTIFY};
-use super::{After, Export, Frame, Next, Procedure, Request, Returns, Sheets, Target, Told, allocate, apply, bytes_of, call, call_after, done, mismatched, paging, refused, switching, value, open_of, page_fields};
+use super::{After, Asked, Export, Frame, Next, Procedure, Request, Returns, Sheets, Target, Told, Turn, allocate, apply, bytes_of, call, call_after, done, mismatched, paging, refused, switching, value, open_of, page_fields, templates_of};
 use crate::cases::Comctl32Case;
 
 /// 呼んだ関数の戻りを待つ段。
@@ -29,6 +31,10 @@ pub enum Stage {
     Asking { frame: Frame, control: u32 },
     /// PSN_QUERYINITIALFOCUS が戻った。`header` は PSHNOTIFY。
     Queried { frame: Frame, control: u32, header: u32 },
+    /// ページの答えた行き先がページの部品かの IsChild が戻った。`control` は候補。
+    Offered { frame: Frame, control: u32, offered: u32 },
+    /// 適用の後に別のページを答えたページを隠した。
+    Hidden { turn: Turn },
     /// 候補へ SetFocus した。
     Held { frame: Frame, control: u32 },
     /// フォーカスの移った後の WM_GETDLGCODE が戻った。
@@ -63,6 +69,21 @@ pub(super) fn choose(frame: Frame) -> Procedure {
     call(Export::NextTabItem, vec![frame.page, 0, 0], Stage::Chosen { frame })
 }
 
+/// 切り替えの前のページをそのまま見せる切り替えか。
+const fn stays(frame: Frame) -> bool {
+    matches!(frame.after, After::Switching { closing, .. } if closing.page == frame.page)
+}
+
+/// 既定のままのボタンへ戻る時の、シートの既定のボタン。ウィザードの戻る・次へで前のページをそのまま見せる時は押されたボタン
+/// (guest/sheetactive.golden の wizard skip last と wizard named)、他は OK。
+const fn home(frame: Frame) -> u32 {
+    match frame.after {
+        After::Switching { closing, answer: Asked::Back } if closing.page == frame.page => BACK_ID,
+        After::Switching { closing, answer: Asked::Next } if closing.page == frame.page => NEXT_ID,
+        After::Opening | After::Applying { .. } | After::Switching { .. } => IDOK,
+    }
+}
+
 /// 既定のボタンを置いた後に続ける段。
 fn settled(after: After) -> Next {
     match after {
@@ -90,18 +111,66 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             call(Export::Enable, vec![button, enabled], Stage::Helped { frame })
         }
         // ウィザードの題名は今のページの題名 (guest/sheetwizard.golden)。
-        (Stage::Selected { frame, header }, reply) if frame.sheet.wizard() => {
-            // ページが他の番号を答えれば別のページへ移る (測っていない)。
-            if value(reply)? != 0 {
-                return Err(refused(Comctl32Case::SheetNotify));
-            }
-            let index = open_of(state.sheets, frame.hwnd)?.pages.iter().position(|page| page.window == frame.page).and_then(|found| u32::try_from(found).ok()).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
-            let (title, wide) = paging::title(state, frame.sheet, index)?;
-            let free = vec![(header, "PSN_SETACTIVE の NMHDR")];
-            call_after(free, Target::Export(Export::SetWindowText { wide }), vec![frame.hwnd, title], Stage::Retitled { frame }.into())
-        }
+        // 切り替えの前のページをそのまま見せる時は、隠すページが無い。
+        (Stage::Shown { frame }, Told::Value(_)) if stays(frame) => switching::covered(state, frame),
+        (Stage::Selected { frame, header }, reply) => selected(state, frame, header, value(reply)?),
+        (Stage::Hidden { turn }, Told::Value(_)) => Ok(switching::turned(Vec::new(), turn)),
         (stage, reply) => answered(stage, value(reply)?),
     }
+}
+
+/// PSN_SETACTIVE が `result` を答えた後: 別のページを指せばそこへ移り、他は今のページを見せる。`header` は NMHDR。
+///
+/// # 契約
+/// - 拒む: [`redirected`] の拒む形
+/// - 後: 次の呼び出し @test(sake::guests sheetactive::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
+fn selected(state: &mut Sheets<'_>, frame: Frame, header: u32, result: u32) -> Procedure {
+    let free = vec![(header, "PSN_SETACTIVE の NMHDR")];
+    if let Some(turn) = redirected(state, frame, result)? {
+        // 適用の後の見せ直しは、今のページを先に隠す (guest/sheetactive.golden の apply skip)。
+        if matches!(frame.after, After::Applying { .. }) {
+            return call_after(free, Target::Export(Export::Show), vec![frame.page, 0], Stage::Hidden { turn }.into());
+        }
+        return Ok(switching::turned(free, turn));
+    }
+    // ウィザードの題名は今のページの題名 (guest/sheetwizard.golden)。
+    if frame.sheet.wizard() {
+        let index = open_of(state.sheets, frame.hwnd)?.pages.iter().position(|page| page.window == frame.page).and_then(|found| u32::try_from(found).ok()).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
+        let (title, wide) = paging::title(state, frame.sheet, index)?;
+        return call_after(free, Target::Export(Export::SetWindowText { wide }), vec![frame.hwnd, title], Stage::Retitled { frame }.into());
+    }
+    shown(free, frame)
+}
+
+/// PSN_SETACTIVE に `answer` を答えたページの代わりに見せるページ。0 と、指すページの無い答えはそのページを見せる。
+///
+/// # 契約
+/// - 拒む: 開いていないシート、読めないページ、答えたページ自身を指す答え
+/// - 後: 見せる先 @test(sake::guests sheetactive::the_default_host_matches_windows)
+fn redirected(state: &mut Sheets<'_>, frame: Frame, answer: u32) -> Result<Option<Turn>, sake_winapi::step::Halt> {
+    if answer == 0 {
+        return Ok(None);
+    }
+    let lost = || refused(Comctl32Case::SheetPages);
+    let pages = open_of(state.sheets, frame.hwnd)?.pages.clone();
+    let position = |window: u32| pages.iter().position(|page| page.window == window).ok_or_else(lost);
+    let (fallback, direction) = match frame.after {
+        After::Opening => (0, Direction::Forward),
+        After::Switching { closing, answer } => (position(closing.page)?, match answer {
+            Asked::Back => Direction::Back,
+            Asked::Next | Asked::Selection => Direction::Forward,
+        }),
+        After::Applying { .. } => (position(frame.page)?, Direction::Forward),
+    };
+    let templates = templates_of(&mut state.guest, &pages)?;
+    let asked = position(frame.page)?;
+    let Some(found) = (Skipping { answer, asked, fallback, direction, templates: &templates }).target() else { return Ok(None) };
+    // 自身を指す答えは Windows で測っていない。
+    if found == asked {
+        return Err(refused(Comctl32Case::SheetNotify));
+    }
+    let index = u32::try_from(found).map_err(|_| lost())?;
+    Ok(Some(Turn { hwnd: frame.hwnd, index, after: frame.after }))
 }
 
 /// 今のページに PSP_HASHELP があるか。
@@ -126,21 +195,13 @@ fn shown(free: Returns, frame: Frame) -> Procedure {
 /// 値を返す呼び出しの後の段。
 ///
 /// # 契約
-/// - 拒む: ページの切り替えの答え、フォーカスの行き先の選び直し、押しボタンでない行き先
+/// - 拒む: 押しボタンでない行き先
 /// - 後: 次の呼び出し @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheettabs::the_default_host_matches_windows)
 fn answered(stage: Stage, result: u32) -> Procedure {
     let unmeasured = || refused(Comctl32Case::SheetNotify);
     match stage {
-        Stage::Clearing { .. } | Stage::Cleared { .. } | Stage::Helping { .. } => Err(mismatched()),
+        Stage::Clearing { .. } | Stage::Cleared { .. } | Stage::Helping { .. } | Stage::Selected { .. } | Stage::Hidden { .. } => Err(mismatched()),
         Stage::Headed { frame } => call(Export::Send, vec![frame.page, WM_NOTIFY, 0, result], Stage::Selected { frame, header: result }),
-        Stage::Selected { frame, header } => {
-            // ページが他の番号を答えれば別のページへ移る (測っていない)。
-            if result != 0 {
-                return Err(unmeasured());
-            }
-            let free = vec![(header, "PSN_SETACTIVE の NMHDR")];
-            shown(free, frame)
-        }
         Stage::Retitled { frame } => shown(Vec::new(), frame),
         Stage::Helped { frame } => call(Export::Show, vec![frame.page, SW_SHOW], Stage::Shown { frame }),
         Stage::Shown { frame } => match frame.after {
@@ -151,12 +212,16 @@ fn answered(stage: Stage, result: u32) -> Procedure {
         Stage::Coded { frame, control } => allocate(Vec::new(), bytes_of(&[frame.hwnd, 0, PSN_QUERYINITIALFOCUS, control]), Stage::Asking { frame, control }),
         Stage::Asking { frame, control } => call(Export::Send, vec![frame.page, WM_NOTIFY, 0, result], Stage::Queried { frame, control, header: result }),
         Stage::Queried { frame, control, header } => {
-            // ページがフォーカスの行き先を選び直す形は測っていない。
-            if result != 0 {
-                return Err(unmeasured());
-            }
             let free = vec![(header, "PSN_QUERYINITIALFOCUS の PSHNOTIFY")];
+            // ページが行き先を答えれば、そのページの部品のときだけそこへ焦点を置く (guest/sheetactive.golden の chosen focus と outside focus)。
+            if result != 0 {
+                return call_after(free, Target::Export(Export::IsChild), vec![frame.page, result], Stage::Offered { frame, control, offered: result }.into());
+            }
             call_after(free, Target::Export(Export::Focus), vec![control], Stage::Held { frame, control }.into())
+        }
+        Stage::Offered { frame, control, offered } => {
+            let target = if result == 0 { control } else { offered };
+            call(Export::Focus, vec![target], Stage::Held { frame, control })
         }
         Stage::Held { frame, control } => call(Export::Send, vec![control, WM_GETDLGCODE, 0, 0], Stage::Recoded { frame, control }),
         Stage::Recoded { frame, control } => {
@@ -168,7 +233,7 @@ fn answered(stage: Stage, result: u32) -> Procedure {
                 return Err(unmeasured());
             }
             // 既定のままのボタンへ戻る時は、シートの既定を OK へ戻す (guest/sheettabs.golden)。
-            call(Export::Send, vec![frame.hwnd, DM_SETDEFID, IDOK, 0], settled(frame.after))
+            call(Export::Send, vec![frame.hwnd, DM_SETDEFID, home(frame), 0], settled(frame.after))
         }
         Stage::Numbered { frame } => call(Export::Send, vec![frame.page, DM_SETDEFID, result, 0], settled(frame.after)),
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。

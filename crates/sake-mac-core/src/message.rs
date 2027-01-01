@@ -149,5 +149,34 @@ pub fn line(prefix: Option<&[u8]>, message: &Message) -> Vec<u8> {
     line
 }
 
+/// `strerror_r(number, buffer, length)` の書くバイト列と戻り値。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Copied {
+    /// 入れ物の始めに書くもの (長さが 0 なら空)。
+    pub bytes: Vec<u8>,
+    /// 戻り値 (0、EINVAL、ERANGE)。
+    pub answer: u8,
+}
+
+/// `length` バイトの入れ物に `message` を書く。知らない番号で入れ物も足りない形は、確かめていないので `None`。
+///
+/// # 契約
+/// - 後: 入れ物を超えず、書けば 0 で終わる。足りなければ ERANGE (34)、知らない番号は EINVAL (22) @test(a_message_never_overruns_its_buffer)
+#[must_use]
+pub fn copied(message: &Message, length: usize) -> Option<Copied> {
+    let short = message.text.len() >= length;
+    let answer = match (short, message.unknown) {
+        (true, true) => return None,
+        (true, false) => 34,
+        (false, true) => 22,
+        (false, false) => 0,
+    };
+    let mut bytes: Vec<u8> = message.text.iter().copied().take(length.saturating_sub(1)).collect();
+    if length > 0 {
+        bytes.push(0);
+    }
+    Some(Copied { bytes, answer })
+}
+
 #[cfg(test)]
 mod tests;

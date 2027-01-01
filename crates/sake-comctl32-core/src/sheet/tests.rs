@@ -1,5 +1,6 @@
 //! プロパティシートのページの欄の形の性質。
 
+use super::redirect::{Direction, Skipping};
 use super::{AT_HEADING, AT_TEMPLATE, Counted, Duties, Header, acceptable, narrowed, recounted, text_fields};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest};
 
@@ -39,6 +40,19 @@ proptest! {
     #[test]
     fn wide_copies_keep_the_low_flags(flags: u32) {
         prop_assert_eq!(narrowed(flags), flags % 0x4000);
+    }
+
+    #[test]
+    fn skipping_picks_the_named_or_neighbouring_page(answer in prop_oneof![0u32..6, proptest::strategy::Just(u32::MAX)], templates in proptest::collection::vec(0u32..6, 1..5), asked in 0usize..5, fallback in 0usize..5, back: bool) {
+        let direction = if back { Direction::Back } else { Direction::Forward };
+        let found = Skipping { answer, asked, fallback, direction, templates: &templates }.target();
+        if answer == u32::MAX {
+            let beside = if back { asked.checked_sub(1) } else { asked.checked_add(1) };
+            let beside = beside.filter(|&index| index < templates.len());
+            prop_assert_eq!(found, beside.or(Some(fallback)));
+        } else {
+            prop_assert_eq!(found, templates.iter().position(|&template| template == answer));
+        }
     }
 
     #[test]

@@ -1,4 +1,5 @@
-use super::{Area, Block, Combine, covering, surface};
+use super::{Area, Block, Combine, covering, path, surface};
+use crate::Point;
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
@@ -21,6 +22,15 @@ fn has(area: &Area, x: i32, y: i32) -> usize {
 }
 
 proptest! {
+    #[test]
+    fn a_rectangle_path_clips_its_pixels(left in 0i32..40, top in 0i32..40, width in 1i32..30, height in 1i32..30) {
+        let at = |x: i32, y: i32| Point { x: Real::from_int(x), y: Real::from_int(y) };
+        let (right, bottom) = (left.saturating_add(width), top.saturating_add(height));
+        let nodes = [(at(left, top), 0), (at(right, top), 1), (at(right, bottom), 1), (at(left, bottom), 0x81)];
+        let found = path::covered(&nodes, true);
+        prop_assert_eq!(found.and_then(|area| area.bounds()), Some(Block { left, top, right, bottom }));
+    }
+
     #[test]
     fn every_combine_matches_its_truth_table(old in area(), new in area()) {
         for how in MODES {

@@ -197,6 +197,23 @@ impl Alternate {
     }
 }
 
+/// `sigaddset(set, signo)` の後の集まり。32 より大きい番号 (負の値は符号の無い大きな番号) は EINVAL で、0 は何も
+/// 足さない。
+///
+/// # 契約
+/// - 拒む: 32 より大きい番号は [`INVALID`] @test(a_signal_is_added_to_a_set_as_macos_did)
+/// - 後: 番号のビットを足す (0 は足さない) @test(a_signal_is_added_to_a_set_as_macos_did)
+///
+/// # Errors
+/// [`INVALID`]。
+pub const fn added(set: u32, signo: i32) -> Result<u32, u8> {
+    match signo.cast_unsigned() {
+        0 => Ok(set),
+        number @ 1..=32 => Ok(set | 1_u32.wrapping_shl(number.wrapping_sub(1))),
+        _ => Err(INVALID),
+    }
+}
+
 /// `sigprocmask` と `pthread_sigmask` に渡す変え方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Change {

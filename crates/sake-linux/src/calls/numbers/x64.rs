@@ -130,6 +130,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         234 => Call::ThreadGroupKill,
         237..=239 => Call::MemoryPolicy,
         247 => Call::WaitId,
+        424 => Call::SignalDescriptor,
+        434 => Call::ProcessDescriptor,
         251 => Call::SetIoPriority,
         252 => Call::IoPriority,
         253 => Call::Notify(NotifyCall::Init),

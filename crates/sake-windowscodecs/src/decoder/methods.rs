@@ -42,6 +42,15 @@ impl calls::Decoders for Windowscodecs {
         })
     }
 
+    fn colors(&self, at: u32) -> Option<Vec<sake_image::Color>> {
+        let (decoding, _) = sake_windowscodecs_core::source::framed(&self.objects, at).ok()?;
+        Some(sake_image::colors(decoding.file.container, &decoding.data))
+    }
+
+    fn color_mut(&mut self, at: u32) -> Option<&mut sake_windowscodecs_core::color::ColorContext> {
+        sake_windowscodecs_core::color::Colors::color_mut(self, at)
+    }
+
     fn answered_contexts(&mut self, at: u32) {
         if let Some(Object::Decoder(decoding)) = self.objects.kind_mut(at) {
             decoding.profiled = true;

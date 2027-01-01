@@ -55,9 +55,9 @@ pub struct Asked {
 /// 種類と番号が指す子と、旗の頼み。
 ///
 /// # 契約
-/// - 拒む: 知らない旗か種類、知らせる状態の無い旗、その種類に無い番号は EINVAL。pidfd は作れないので、番号があっても EBADF
+/// - 拒む: 知らない旗か種類、知らせる状態の無い旗、その種類に無い番号は EINVAL。`P_PIDFD` の番号が pidfd でなければ (`held` が無ければ) EBADF
 /// - 後: 指す子と旗の頼み @test(sake-linux-core waiting::tests::kinds_name_children)
-pub const fn wanting(Asked { kind, id, options }: Asked) -> Result<Wanting, Errno> {
+pub const fn wanting(Asked { kind, id, options }: Asked, held: Option<u32>) -> Result<Wanting, Errno> {
     let known = NO_HANG | STOPPED | EXITED | CONTINUED | KEPT | OWN_THREAD | ALL | CLONED;
     if options & !known != 0 || options & (STOPPED | EXITED | CONTINUED) == 0 {
         return Err(Errno::Invalid);
@@ -68,7 +68,10 @@ pub const fn wanting(Asked { kind, id, options }: Asked) -> Result<Wanting, Errn
         1 if !negative && id != 0 => Wanted::Child(id),
         2 if id == 0 => Wanted::OwnGroup,
         2 if !negative => Wanted::Group(id),
-        3 if !negative => return Err(Errno::BadDescriptor),
+        3 if !negative => match held {
+            Some(process) => Wanted::Child(process),
+            None => return Err(Errno::BadDescriptor),
+        },
         _ => return Err(Errno::Invalid),
     };
     Ok(Wanting { child, at_once: options & NO_HANG != 0, exited: options & EXITED != 0, stops: options & STOPPED != 0, continues: options & CONTINUED != 0, kept: options & KEPT != 0, cloned_only: options & CLONED != 0 && options & ALL == 0 })

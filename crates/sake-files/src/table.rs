@@ -72,6 +72,8 @@ pub(crate) enum Target {
     Watcher(u64),
     /// ファイルの見張り (inotify)。知らせの列は OS の層が持つ。
     Notifier(u64),
+    /// プロセスを指す記述子 (pidfd)。
+    Process(u64),
     /// 疑似端末の片側。
     Terminal {
         /// 開いた名前の指すもの。
@@ -178,6 +180,8 @@ pub(crate) struct Table {
     counters: BTreeMap<u64, Counter>,
     /// ファイルの見張りと、読める知らせがあるか。
     notifiers: BTreeMap<u64, bool>,
+    /// プロセスを指す記述子の相手。
+    pub(crate) watched_processes: BTreeMap<u64, crate::pidfd::Watched>,
     /// 疑似端末。
     pub(crate) terminals: BTreeMap<u32, Terminal>,
     /// 元側が閉じて、外す従属側の名前。

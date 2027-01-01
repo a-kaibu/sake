@@ -79,7 +79,7 @@ impl<S: Store> Files<S> {
             Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.counted(id),
             Target::PipeRead(_) | Target::PipeWrite(_) => Ok(Counts { mounted: Mounted::Pipes, blocks: 0, free: 0, files: 0, free_files: 0 }),
             Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Ok(Counts { mounted: Mounted::Sockets, blocks: 0, free: 0, files: 0, free_files: 0 }),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => Ok(Counts { mounted: Mounted::Anonymous, blocks: 0, free: 0, files: 0, free_files: 0 }),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => Ok(Counts { mounted: Mounted::Anonymous, blocks: 0, free: 0, files: 0, free_files: 0 }),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }

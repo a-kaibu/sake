@@ -1,6 +1,7 @@
 //! 読んだファイルで答える、デコーダーと絵の方法。
 
-use sake_image::{Palette, Profiles};
+use sake_image::{Color, Palette, Profiles};
+use sake_winapi::portable::WordOut;
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -8,6 +9,8 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::answering::{Stop, foreign, given, settled, told_guid};
 use crate::cases::WindowscodecsCase;
+use crate::color::ColorContext;
+use crate::guestly::pointer_at;
 use crate::refusal::{Refusal, faulted};
 
 #[cfg(test)]
@@ -39,6 +42,10 @@ pub trait Decoders {
     fn contexts(&self, at: u32) -> Option<Contexts>;
     /// 番地 `at` の JPEG の絵が色のコンテキストを答えた。
     fn answered_contexts(&mut self, at: u32);
+    /// 番地 `at` の絵の持つ色を並び順に。絵でなければ `None`。
+    fn colors(&self, at: u32) -> Option<Vec<Color>>;
+    /// 番地 `at` の色のコンテキスト。色のコンテキストでなければ `None`。
+    fn color_mut(&mut self, at: u32) -> Option<&mut ColorContext>;
 }
 
 /// デコーダーと絵の方法の借りる状態。
@@ -116,12 +123,28 @@ pub fn copy_palette(mut state: State<'_>, (this, out): (ComObject, ComObject)) -
     }
 }
 
+/// 絵の色を、ゲストの並び `contexts` の先頭から `room` 個の色のコンテキストへ入れる。
+fn handed(state: &mut State<'_>, this: u32, room: u32, contexts: WordOut) -> Result<(), Stop> {
+    let colors = state.decoders.colors(this).ok_or_else(foreign)?;
+    for (index, color) in (0..room).zip(colors) {
+        let at = pointer_at(&mut state.guest, contexts.element(index))?;
+        given(at)?;
+        let held = state.decoders.color_mut(at).ok_or_else(foreign)?;
+        match color {
+            Color::Profile(profile) => held.load(profile.into())?,
+            Color::Exif(space) => held.name(space)?,
+            Color::Unheld => return Err(Stop::Halted(Halt::Refused(WindowscodecsCase::ColorProfile.into()))),
+        }
+    }
+    Ok(())
+}
+
 /// IWICBitmapFrameDecode::GetColorContexts。
 ///
 /// # 契約
-/// - 拒む: 絵でなければ `NotWicObject` で止まる。色のコンテキストを持つ絵の 0 でない数の受け取りは `ColorProfile` で、測っていない Exif は `UnmeasuredFile` で止まる。書けなければ access violation
-/// - 後: BMP と GIF は引数を見ずに UNSUPPORTEDOPERATION。PNG と JPEG は数の出力先の NULL が E_INVALIDARG で、他は持つ数を書いて S_OK (受け取る数が 0 なら渡した物は触らない)。Exif の読めない JPEG は 0 を書いて読み手の答え。JPEG は初めて答えるときに最後のエラーを 0 にする @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicjpeg::the_default_host_matches_windows) @test(sake_windowscodecs_core::decoder::calls::tests::a_fresh_jpeg_frame_clears_the_error_once)
-pub fn get_frame_color_contexts(mut state: State<'_>, (this, room, _, count): (ComObject, DataLength, Va, Va)) -> Result<Answer, Halt> {
+/// - 拒む: 絵と、渡した物が色のコンテキストでなければ `NotWicObject` で、中身を持たない色の受け取りは `ColorProfile` で、測っていない Exif は `UnmeasuredFile` で止まる。読み書きできなければ access violation
+/// - 後: BMP と GIF は引数を見ずに UNSUPPORTEDOPERATION。PNG と JPEG は数の出力先の NULL が E_INVALIDARG で、他は持つ数 (並びに入れるときは受け取る数まで) を書き、渡した並びがあれば先頭から色を入れる (並びの NULL の物は E_INVALIDARG、種類の違う物は WINCODEC_ERR_WRONGSTATE)。Exif の読めない JPEG は 0 を書いて読み手の答え。JPEG は初めて答えるときに最後のエラーを 0 にする @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicjpeg::the_default_host_matches_windows) @test(sake_windowscodecs_core::decoder::calls::tests::a_fresh_jpeg_frame_clears_the_error_once) @test(sake::guests wiccc::the_default_host_matches_windows)
+pub fn get_frame_color_contexts(mut state: State<'_>, (this, room, contexts, count): (ComObject, DataLength, WordOut, Va)) -> Result<Answer, Halt> {
     let Contexts::Listed { profiles, fresh } = state.decoders.contexts(this.0).ok_or_else(foreign)? else {
         return settled(Err(Stop::Refused(Refusal::UnsupportedOperation)));
     };
@@ -132,15 +155,16 @@ pub fn get_frame_color_contexts(mut state: State<'_>, (this, room, _, count): (C
             Profiles::Broken(fault) => (0, Some(fault)),
             Profiles::Unmeasured => return Err(Stop::Halted(Halt::Refused(WindowscodecsCase::UnmeasuredFile.into()))),
         };
-        if listed != 0 && room.0 != 0 {
-            return Err(Stop::Halted(Halt::Refused(WindowscodecsCase::ColorProfile.into())));
-        }
         if fresh {
             state.decoders.answered_contexts(this.0);
         }
-        state.guest.write(count, &listed.to_le_bytes())?;
+        let filled = contexts.at().get() != 0 && room.0 != 0;
+        // 並びに入れるときは、入れた数。
+        let told = if filled { listed.min(room.0) } else { listed };
+        state.guest.write(count, &told.to_le_bytes())?;
         match fault {
             Some(fault) => Err(Stop::Refused(faulted(fault))),
+            None if filled => handed(&mut state, this.0, room.0, contexts),
             None => Ok(()),
         }
     })())?;

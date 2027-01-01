@@ -120,6 +120,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         435 => Call::CloneWith,
         260 => Call::Wait,
         95 => Call::WaitId,
+        424 => Call::SignalDescriptor,
+        434 => Call::ProcessDescriptor,
         96 => Call::ThreadAddress,
         99 => Call::RobustList,
         101 => Call::Sleep,
