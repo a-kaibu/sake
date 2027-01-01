@@ -87,6 +87,12 @@ impl<S: Store> Files<S> {
         Ok(())
     }
 
+    /// 今のプロセス。
+    #[must_use]
+    pub fn current_process(&self) -> Process {
+        self.tree.process()
+    }
+
     /// 今のプロセスを終え、使っていたものを全て放し、`next` を今のプロセスにする。`/proc` には、[`Files::forget`] まで残る。
     ///
     /// # 契約

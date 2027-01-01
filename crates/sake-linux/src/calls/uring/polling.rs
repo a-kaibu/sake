@@ -23,9 +23,9 @@ const TIMEOUT: u8 = 11;
 
 /// 開いたものに起きていること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Sensed {
+pub(super) struct Sensed {
     /// `events` のうち起きたことと、いつも知らせること。
-    happened: u16,
+    pub(super) happened: u16,
     /// 待てるものか。
     waitable: bool,
 }
@@ -35,7 +35,7 @@ struct Sensed {
 /// # 契約
 /// - 拒む: kome かホストの失敗なら `End`
 /// - 後: `poll` と同じ旗 @test(uring::rings_poll_like_linux)
-fn sense<R: Region, S: Store, I: Input>(rings: &Rings, (space, disk, input): (&mut Space<'_, R>, &mut Disk<S>, &mut I), description: u64, events: u16) -> Result<Option<Sensed>, End> {
+pub(super) fn sense<R: Region, S: Store, I: Input>(rings: &Rings, (space, disk, input): (&mut Space<'_, R>, &mut Disk<S>, &mut I), description: u64, events: u16) -> Result<Option<Sensed>, End> {
     let seen = |seen: Seen, arrival, waitable| Some(Sensed { happened: seen.returned(events, arrival), waitable });
     let nothing = crate::input::Arrival::Nothing;
     Ok(match disk.files.holding(description).map_err(crate::run::broken)? {
@@ -61,16 +61,19 @@ fn sense<R: Region, S: Store, I: Input>(rings: &Rings, (space, disk, input): (&m
 ///
 /// # 契約
 /// - 拒む: kome かホストの失敗なら `End`
-/// - 後: 終わったものは待たない @test(uring::rings_time_out_like_linux) @test(uring::rings_poll_like_linux)
-pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, disk, input): (&mut Space<'_, R>, &mut Disk<S>, &mut I), now: Instants) -> Result<(), End> {
+/// - 後: 終わったものは待たない。終わったものがあれば `true` @test(uring::rings_time_out_like_linux) @test(uring::rings_poll_like_linux)
+pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, disk, input): (&mut Space<'_, R>, &mut Disk<S>, &mut I), now: Instants) -> Result<bool, End> {
+    let mut progressed = false;
     for (number, instance) in rings.instances_mut() {
+        let before = instance.timers.ended();
         instance.expire(&mut Window { space: &mut *space, number }, now)?;
+        progressed |= instance.timers.ended() != before;
     }
     // (放した開いたものが閉じれば、ほかの待ちが起きうるので、何も起きなくなるまで繰り返す)
     loop {
         let mut happened = Vec::new();
         for (number, instance) in rings.instances() {
-            for poll in instance.polls.newest_first() {
+            for poll in instance.polls.newest_first().filter(|poll| poll.then.is_none()) {
                 let sensed = sense(rings, (&mut *space, &mut *disk, &mut *input), poll.description, poll.events)?;
                 happened.push(((number, poll.description, poll.events), sensed.map(|sensed| sensed.happened)));
             }
@@ -87,8 +90,9 @@ pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, d
                 }
             }
         }
+        progressed |= moved;
         if !moved {
-            return Ok(());
+            return Ok(progressed);
         }
     }
 }
@@ -103,7 +107,7 @@ impl Rings {
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// [`settle`] を今の様子で行う。
     pub(super) fn ring_settle(&mut self, now: Instants) -> Result<(), End> {
-        settle(self.rings, (&mut self.memory.space, self.disk, self.input), now)
+        settle(self.rings, (&mut self.memory.space, self.disk, self.input), now).map(drop)
     }
 
     /// 輪 `number` の待っている要求が、標準入力を待つか。
@@ -135,8 +139,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.unhold(description).map_err(crate::calls::files::failure)?;
         }
         if waits {
+            let thread = self.number;
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
-            instance.polls.arm(Poll { user_data, events, description, held, quiet });
+            instance.polls.arm(Poll { user_data, events, description, held, quiet, thread, then: None });
             return Ok(Performed::Armed);
         }
         let result = if sensed.happened == 0 { negative(Errno::Invalid) } else { sensed.happened.into() };
@@ -150,7 +155,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 取り消したか、付け直した @test(uring::rings_poll_like_linux)
     pub(super) fn ring_poll_remove(&mut self, number: u64, target: u64, update: Option<Repoll>) -> Result<Performed, Failure> {
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
-        let Some(mut poll) = instance.polls.take(|poll| poll.user_data == target) else { return Ok(Performed::answered(negative(Errno::NoEntry))) };
+        let Some(mut poll) = instance.polls.take(|poll| poll.user_data == target && poll.then.is_none()) else { return Ok(Performed::answered(negative(Errno::NoEntry))) };
         if let Some(Repoll { events, user_data }) = update {
             if let Some(events) = events {
                 poll.events = events;
@@ -164,7 +169,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if poll.held {
             self.disk.files.unhold(poll.description).map_err(crate::calls::files::failure)?;
         }
-        Ok(Performed::Done { result: 0, later: vec![poll.canceled()], killed: None })
+        Ok(Performed::Done { result: 0, flags: 0, later: vec![poll.canceled()], killed: None })
     }
 
     /// `IORING_OP_ASYNC_CANCEL`。使えるのを待つ要求、時間切れの順に探す。
@@ -182,11 +187,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
         };
         let timers = description.is_none() && criteria.opcode.is_none_or(|opcode| opcode == TIMEOUT);
-        let polls = criteria.opcode.is_none_or(|opcode| opcode == POLL_ADD);
-        let (mut later, mut released) = (Vec::new(), Vec::new());
+                let (mut later, mut released) = (Vec::new(), Vec::new());
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         loop {
-            let poll = instance.polls.take(|poll| polls && criteria.user_data.is_none_or(|wanted| poll.user_data == wanted) && description.is_none_or(|wanted| poll.description == wanted));
+            let poll = instance.polls.take(|poll| criteria.opcode.is_none_or(|opcode| poll.opcode() == opcode) && criteria.user_data.is_none_or(|wanted| poll.user_data == wanted) && description.is_none_or(|wanted| poll.description == wanted));
             let canceled = match poll {
                 Some(poll) => {
                     released.extend(poll.held.then_some(poll.description));
@@ -205,6 +209,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.unhold(description).map_err(crate::calls::files::failure)?;
         }
         let result = if criteria.all { i32::try_from(later.len()).map_err(|_| state("取り消した数"))? } else if later.is_empty() { negative(Errno::NoEntry) } else { 0 };
-        Ok(Performed::Done { result, later, killed: None })
+        Ok(Performed::Done { result, flags: 0, later, killed: None })
     }
 }
