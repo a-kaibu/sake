@@ -37,12 +37,15 @@ impl<M: Machine> Processes<M> {
                 moved |= self.ring(thread, now)?;
                 moved |= self.stop_sleeper(thread);
                 let (ready, process) = match self.tasks.thread(thread) {
-                    Some((held, _)) if held.job.halted().is_some() => continue,
+                    // (追われているスレッドは、グループの停止の中でも追う側が進める)
+                    Some((held, entry)) if held.job.halted().is_some() && entry.strand.own.trace.is_none() => continue,
                     Some((held, entry)) => (
                         match entry.run {
                             Run::Ready | Run::Blocked(_) => true,
                             Run::Waiting(wanted) => entry.strand.signals.interrupting(&held.handlers).is_some() || self.reap(held.number(), held.member().group, wanted) != Reap::Wait,
                             Run::Suspended => false,
+                            // (追う側を待つスレッドは、SIGKILL だけが起こす)
+                            Run::Traced => entry.strand.signals.killed(&held.handlers),
                         },
                         held.number(),
                     ),
@@ -58,7 +61,7 @@ impl<M: Machine> Processes<M> {
                 self.running = thread;
                 self.used = 0;
                 match self.tasks.take(thread) {
-                    Some((task, Run::Ready)) => {
+                    Some((task, Run::Ready | Run::Traced)) => {
                         self.tasks.put(task, Run::Ready);
                         return Ok(Progress::Ran);
                     }
@@ -88,7 +91,7 @@ impl<M: Machine> Processes<M> {
                             self.seconds = now;
                             self.over(memories, disk, process, task, (end, now))?;
                         }
-                        Step::Wait(_) | Step::Suspend | Step::Halt(_) | Step::Left(_) => return Err(state("続けた呼び出しが子を待ったか、止まったか、終わった")),
+                        Step::Wait(_) | Step::Suspend | Step::Halt(_) | Step::Traced(_) | Step::Left(_) => return Err(state("続けた呼び出しが子を待ったか、止まったか、終わった")),
                     },
                     Some((_, Run::Suspended)) | None => return Err(state("進められないプロセスを選んだ")),
                 }
@@ -179,6 +182,7 @@ impl<M: Machine> Processes<M> {
     pub(super) fn replace<I: Input>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<(), End> {
         let Loaded { program, path, arguments, environment } = loaded;
         // (他のスレッドは終わり、呼んだスレッドが長の番号になる)
+        self.mourn_siblings(task, &End::Exited(0))?;
         self.dismiss(memories, task)?;
         let number = task.process.number();
         if self.running == task.thread {
@@ -191,6 +195,7 @@ impl<M: Machine> Processes<M> {
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.process.identity(&task.own) };
         let serial = self.serial()?;
         task.placed = place(memories, input, &self.machine, program, contents, (options, serial, task.process.limits.stack()))?;
+        Self::trace_executed(task);
         Ok(())
     }
 }

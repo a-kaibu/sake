@@ -132,7 +132,8 @@ impl<C> Table<C> {
             let halted = slot.state().is_some_and(|state| state.job.halted().is_some());
             if let Some(threads) = slot.entries() {
                 for entry in threads.values() {
-                    if wanted(entry.run, halted) {
+                    // (追われているスレッドは、グループの停止の中でも追う側が進める)
+                    if wanted(entry.run, halted && entry.strand.own.trace.is_none()) {
                         count = count.saturating_add(1);
                     }
                 }
@@ -167,22 +168,46 @@ impl<C> Table<C> {
         None
     }
 
-    /// 番号 `pid` のプロセスの子のうち、`wanted` が指すものの番号と、知らせることのある様子。
+    /// 番号 `pid` (グループ `own_group`) のプロセスの子と追っている相手のうち、`wanted` が指すものの番号と、知らせることのある様子。
     pub(in crate::run) fn children(&self, pid: u32, own_group: u32, wanted: Await) -> Vec<(u32, bool)> {
+        let waiter = Waiter { process: pid, group: own_group };
+        // (終わった子を知らせない頼みには、終わった子は当たらない)
+        let exits = wanted.information.is_none_or(|information| information.exited);
         let mut children = Vec::new();
         for (child, slot) in &self.0 {
             // (受け取れるかは、終わったか、頼む変化があるか)
-            let (member, ended, changed) = match slot {
-                Slot::Live(process) => (process.state.member(), false, process.state.job.unreported(Asked { stops: wanted.stops, continues: wanted.continues }).is_some()),
-                Slot::Zombie(zombie) => (zombie.process.member(), true, false),
+            let found = match slot {
+                Slot::Live(process) => {
+                    let traced = process.tracee(pid);
+                    let changed = process.state.job.unreported(Asked { stops: wanted.stops, continues: wanted.continues }).is_some() || traced.is_some_and(|tracee| tracee.unreported().is_some());
+                    let cloned = !wanted.cloned_only || traced.is_some();
+                    (wanted.child.covers(&process.state.member(), waiter) && cloned).then_some(changed)
+                }
+                Slot::Zombie(zombie) => {
+                    let member = zombie.process.member();
+                    let own = wanted.child.covers(&member, waiter) && !wanted.cloned_only;
+                    match zombie.tracer {
+                        // (追う側が受け取るまで、親には終わっていないように見える)
+                        Some(tracer) if tracer != pid => own.then_some(false),
+                        Some(_) => (exits && wanted.child.names(&member, waiter)).then_some(true),
+                        None => (own && exits).then_some(true),
+                    }
+                }
                 // (順番の来ているプロセスは、自分の子ではない)
-                Slot::Lent(_) => continue,
+                Slot::Lent(_) => None,
             };
-            // (終わった子を知らせない頼みには、終わった子は当たらない)
-            let shown = !ended || wanted.information.is_none_or(|information| information.exited);
-            if wanted.child.covers(&member, Waiter { process: pid, group: own_group }) && !wanted.cloned_only && shown {
-                children.push((*child, ended || changed));
+            if let Some(changed) = found {
+                children.push((*child, changed));
             }
+        }
+        // (子でないか、長でないスレッドの、追っている相手)
+        for thread in self.tracees(pid) {
+            let Some((held, entry)) = self.thread(thread) else { continue };
+            let member = Member { process: thread, ..held.member() };
+            if children.iter().any(|(child, _)| *child == thread) || !wanted.child.names(&member, waiter) {
+                continue;
+            }
+            children.push((thread, entry.strand.own.trace.is_some_and(|tracee| tracee.unreported().is_some())));
         }
         children
     }
@@ -198,7 +223,7 @@ impl<C> Table<C> {
                 let halted = process.state.job.halted().is_some();
                 for entry in process.threads.values() {
                     if let Run::Blocked(pending) = entry.run
-                        && !halted
+                        && !(halted && entry.strand.own.trace.is_none())
                     {
                         waits.push((pending.waits.until, pending.waits.input));
                     }

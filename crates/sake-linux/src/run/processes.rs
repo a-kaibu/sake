@@ -101,7 +101,7 @@ impl<M: Machine> Processes<M> {
                 }
                 let child = Strand { placed, own, signals: parent.signals.forked(), lease };
                 disk.fork(sake_files::Process(pid)).map_err(broken)?;
-                self.tasks.insert(pid, Slot::Live(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) }));
+                self.tasks.insert(pid, Slot::Live(Box::new(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) })));
             }
         }
         Ok(Ok(pid))
@@ -201,6 +201,7 @@ impl<M: Machine> Processes<M> {
         if task.thread == pid {
             task.process.departed = Some(task.own);
         }
+        self.mourn(task.thread, &task.own, (pid, task.process.member().group), &End::Exited(code))?;
         self.release(memories, task.leaving())?;
         self.tasks.rejoin(task.process);
         Ok(())

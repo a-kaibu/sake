@@ -1,0 +1,106 @@
+use proptest::prelude::*;
+
+use super::*;
+
+const TRACER: Cause = Cause::Sent { process: 7, user: 1000 };
+
+fn signal() -> impl Strategy<Value = Signal> {
+    (1_u32..=64).prop_filter_map("番号", Signal::numbered)
+}
+
+fn stop() -> impl Strategy<Value = Stop> {
+    prop_oneof![
+        Just(Stop::Entry),
+        Just(Stop::Exit),
+        signal().prop_map(|signal| Stop::Signal(signal, Origin::Queued(Cause::Kernel))),
+        signal().prop_map(Stop::Group),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn only_the_same_identity_attaches(mine in (0_u32..3, 0_u32..3, any::<bool>()), theirs in (0_u32..3, 0_u32..3, any::<bool>())) {
+        let tracer = Credentials { user: mine.0, group: mine.1, dumpable: mine.2 };
+        let target = Credentials { user: theirs.0, group: theirs.1, dumpable: theirs.2 };
+        let same = mine.0 == theirs.0 && mine.1 == theirs.1 && theirs.2;
+        prop_assert_eq!(tracer.may_attach(target), mine.0 == 0 || same);
+    }
+
+    #[test]
+    fn a_stop_is_reported_once(stop in stop()) {
+        let mut tracee = Tracee::new(3);
+        prop_assert_eq!((tracee.tracer(), tracee.stopped(), tracee.unreported(), tracee.phase()), (3, None, None, Phase::Outside));
+        tracee.halt(stop);
+        prop_assert_eq!((tracee.stopped(), tracee.unreported()), (Some(stop), Some(stop)));
+        tracee.reported();
+        prop_assert_eq!((tracee.stopped(), tracee.unreported()), (Some(stop), None));
+    }
+
+    #[test]
+    fn signals_go_on_only_from_a_stop(stop in stop(), data in prop_oneof![0_u64..=70, any::<u64>()]) {
+        let mut tracee = Tracee::new(3);
+        prop_assert_eq!(tracee.resume(Mode::Run, data, TRACER), Err(Errno::NoProcess));
+        tracee.halt(stop);
+        let before = tracee;
+        match tracee.resume(Mode::Step, data, TRACER) {
+            Err(errno) => {
+                prop_assert_eq!((errno, data > 64), (Errno::Io, true));
+                prop_assert_eq!(tracee, before);
+            }
+            Ok(onward) => {
+                prop_assert_eq!((tracee.stopped(), tracee.unreported(), tracee.mode()), (None, None, Mode::Step));
+                let wanted = u32::try_from(data).ok().and_then(Signal::numbered);
+                let expected = match (wanted, stop) {
+                    (None, _) | (Some(_), Stop::Group(_)) => Onward::Nothing,
+                    (Some(wanted), Stop::Entry | Stop::Exit) => Onward::Queue(wanted, Cause::Kernel),
+                    (Some(wanted), Stop::Signal(stopped, origin)) => Onward::Deliver(wanted, if wanted == stopped { origin } else { Origin::Queued(TRACER) }),
+                };
+                prop_assert_eq!(onward, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn call_stops_are_marked(stop in stop(), marked: bool) {
+        let number = stop.number(marked);
+        let call = matches!(stop, Stop::Entry | Stop::Exit);
+        prop_assert_eq!(number & 0x80 != 0, call && marked);
+        prop_assert_eq!(stop.word(marked) & 0xFF, 0x7F);
+        prop_assert_eq!(stop.word(marked) >> 8, number);
+        let code = if matches!(stop, Stop::Group(_)) { 5 } else { 4 };
+        prop_assert_eq!(stop.child(marked), (code, number % 0x80));
+        prop_assert_eq!(stop.waited(marked), (4, number));
+        let message = match stop {
+            Stop::Entry => 1,
+            Stop::Exit => 2,
+            Stop::Signal(..) | Stop::Group(_) => 0,
+        };
+        prop_assert_eq!(stop.message(), message);
+        if let Stop::Signal(_, origin) = stop {
+            prop_assert_eq!(origin.cause(), Cause::Kernel);
+        }
+    }
+
+    #[test]
+    fn unknown_options_are_refused(bits in prop_oneof![Just(0_u64), Just(1), Just(0x10_0000), 0_u64..=0x30_00FF, any::<u64>()]) {
+        let known = bits & !0x30_00FF == 0;
+        match Options::parsed(bits) {
+            Err(errno) => prop_assert_eq!((errno, known), (Errno::Invalid, false)),
+            Ok(Asked::Unmeasured) => prop_assert!(known && bits & !0x10_0001 != 0),
+            Ok(Asked::Options(options)) => prop_assert_eq!(u64::from(options.marks_calls) | u64::from(options.kills_on_exit) << 20, bits),
+        }
+    }
+
+    #[test]
+    fn only_popf_and_iret_load_the_trap_flag(prefixes in proptest::collection::vec(prop_oneof![Just(0x66_u8), Just(0x67), Just(0xF3), Just(0x2E), Just(0x64)], 0..5), opcode in any::<u8>().prop_filter("接頭辞でない命令", |byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)), rest: Vec<u8>) {
+        let mut code = prefixes.clone();
+        code.push(opcode);
+        code.extend(rest);
+        let loads = loads_flags(&code);
+        prop_assert_eq!(loads, opcode == 0x9D || opcode == 0xCF);
+        let cut = loads_flags(&prefixes);
+        prop_assert!(!cut);
+    }
+}
