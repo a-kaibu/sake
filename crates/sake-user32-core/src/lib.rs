@@ -143,6 +143,7 @@ pub mod imestatus;
 pub mod keyboard;
 pub mod keys;
 pub mod cursorcalls;
+pub mod curfile;
 pub mod cursors;
 pub mod lastpopup;
 pub mod layout;

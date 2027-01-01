@@ -27,7 +27,7 @@ const fn transposed(words: [u32; 16]) -> [u32; 16] {
 }
 
 /// 状態の値を持つ引数の番号。
-pub(super) const fn named(state: &State) -> u32 {
+pub(crate) const fn named(state: &State) -> u32 {
     match state.source {
         Source::Parameter(named) => named,
         Source::Own | Source::Expression(_) | Source::Selector(_) => state.value,
@@ -167,7 +167,7 @@ impl Planner<'_> {
     }
 }
 
-pub(super) const fn refused(refusal: expression::Refusal) -> Refusal {
+pub(crate) const fn refused(refusal: expression::Refusal) -> Refusal {
     match refusal {
         expression::Refusal::Broken => Refusal::Broken,
         expression::Refusal::Unmeasured => Refusal::Unmeasured,

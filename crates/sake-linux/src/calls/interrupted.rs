@@ -35,6 +35,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             self.disk.files.close(fd).map_err(crate::run::broken)?;
         }
         let Some(call) = numbers::numbered(self.abi, request.number) else { return Ok(rest) };
+        // (答えを待っていた `enter` は、受け付けた数か、答えがあれば 0。無ければやり直さずに EINTR)
+        if matches!(call, Call::Ring(_)) {
+            let ready = self.ring_leave()?;
+            return Ok(if waits.done > 0 || ready { Interruption::Answer(waits.done) } else { interrupted });
+        }
         // (範囲の鍵の待ちをやめたので、行き詰まりを探すときに通らない)
         self.disk.files.stop_waiting();
         // (System V IPC の呼び出しは、動作が何であってもやり直さない)

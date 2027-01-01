@@ -15,7 +15,7 @@ use super::script::Item;
 use super::values::{done, invalid};
 use super::{Begun, EffectCase, Function, Screen, refused};
 use crate::effect::apply::calls::Call;
-use crate::effect::apply::{Lighting, Planner, Refusal};
+use crate::effect::apply::{Grouping, Lighting, Planner, Refusal};
 use crate::effect::{Effect, Pass};
 
 /// Begin のフラグの全て (状態、シェーダー、サンプラーを保存しない)。
@@ -28,21 +28,33 @@ pub struct Run {
     /// Begin のフラグ。
     flags: u32,
     pass: Option<u32>,
-    lighting: Lighting,
+    pub(super) lighting: Lighting,
+}
+
+impl Run {
+    /// テクニックを確かめる時の、状態を保存する Begin の後。
+    pub(super) fn validating() -> Self {
+        Self { begun: true, ..Self::default() }
+    }
+
+    /// Begin と End の間か。
+    pub(super) const fn begun(&self) -> bool {
+        self.begun
+    }
 }
 
 /// 今のテクニックのパスの数。
-fn passes(effect: &Effect) -> u32 {
+pub(super) fn passes(effect: &Effect) -> u32 {
     let found = effect.table.techniques.get(sake_num::host_len(effect.technique));
     found.and_then(|technique| sake_num::len32(technique.passes.len())).absent(Absent::NotFound, 0)
 }
 
 /// 今のテクニックの `number` 番のパス。
-fn pass(effect: &Effect, number: u32) -> Option<Pass> {
+pub(super) fn pass(effect: &Effect, number: u32) -> Option<Pass> {
     effect.table.techniques.get(sake_num::host_len(effect.technique))?.passes.get(sake_num::host_len(number)).cloned()
 }
 
-fn broken(refusal: Refusal) -> Halt {
+pub(super) fn broken(refusal: Refusal) -> Halt {
     refused(match refusal {
         Refusal::Broken => EffectCase::BrokenEffect,
         Refusal::Unmeasured => EffectCase::UnmeasuredState,
@@ -56,7 +68,7 @@ fn script(effect: &mut Effect, items: Vec<Item>) {
 
 /// 今のテクニックの、パスの状態の書く所と、残りの組の中身。
 fn covered(effect: &Effect) -> Result<(Coverage, Vec<Call>), Halt> {
-    let planner = Planner { table: &effect.table, values: &effect.values, created: &effect.created };
+    let planner = Planner { table: &effect.table, values: &effect.values, created: &effect.created, grouping: Grouping::Passing };
     let technique = effect.table.techniques.get(sake_num::host_len(effect.technique)).ok_or(refused(EffectCase::BrokenEffect))?;
     let mut coverage = Coverage::default();
     let mut rest = Vec::new();
@@ -74,13 +86,13 @@ fn covered(effect: &Effect) -> Result<(Coverage, Vec<Call>), Halt> {
 
 /// ブロックを扱う時。
 #[derive(Clone, Copy)]
-enum Moment {
+pub(super) enum Moment {
     Begin,
     End,
 }
 
 /// 今の Begin のフラグで、ブロックを扱う呼び出し (呼ぶ順)。
-fn saving(effect: &mut Effect, moment: Moment) -> Result<Vec<Item>, Halt> {
+pub(super) fn saving(effect: &mut Effect, moment: Moment) -> Result<Vec<Item>, Halt> {
     let (initial, rest) = covered(effect)?;
     let technique = effect.technique;
     let coverage = effect.coverage.get(&technique).copied().absent(Absent::Unset, initial);
@@ -97,7 +109,7 @@ fn saving(effect: &mut Effect, moment: Moment) -> Result<Vec<Item>, Halt> {
 fn apply(screen: &mut Screen<'_>, this: ComObject, number: u32, commit: bool) -> Result<Begun, Halt> {
     let effect = screen.effect(this)?;
     let found = pass(effect, number).ok_or(refused(EffectCase::BrokenEffect))?;
-    let planner = Planner { table: &effect.table, values: &effect.values, created: &effect.created };
+    let planner = Planner { table: &effect.table, values: &effect.values, created: &effect.created, grouping: Grouping::Passing };
     let calls = if commit { planner.commit(&found, &mut effect.run.lighting) } else { planner.pass(&found, &mut effect.run.lighting) };
     let calls = calls.map_err(broken)?;
     effect.values.settle();
@@ -108,7 +120,7 @@ fn apply(screen: &mut Screen<'_>, this: ComObject, number: u32, commit: bool) ->
 }
 
 /// BeginPass の呼び出し `calls` がブロックの範囲の外を書くなら、ブロックを作り直す呼び出し。
-fn grown(effect: &mut Effect, calls: &[Call]) -> Result<Vec<Item>, Halt> {
+pub(super) fn grown(effect: &mut Effect, calls: &[Call]) -> Result<Vec<Item>, Halt> {
     let technique = effect.technique;
     let Some(mut coverage) = effect.coverage.get(&technique).copied().filter(|_| effect.run.begun) else { return Ok(Vec::new()) };
     let groups = coverage.grow(calls);
@@ -134,7 +146,7 @@ impl Function for Begin {
         }
         let effect = screen.effect(this)?;
         let count = passes(effect);
-        effect.run = Run { begun: true, flags, pass: None, lighting: Lighting::default() };
+        effect.run = Run { begun: true, flags, ..Run::default() };
         let items = saving(effect, Moment::Begin)?;
         script(effect, items);
         if out.get() != 0 {

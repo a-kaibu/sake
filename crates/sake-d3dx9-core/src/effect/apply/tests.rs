@@ -1,3 +1,4 @@
+use super::Grouping;
 use super::calls::Call;
 use super::{Lighting, Planner};
 use crate::effect::written::Values;
@@ -18,7 +19,7 @@ fn state(operation: u32, index: u32, value: u32) -> State {
 fn material_and_lights_go_out_at_their_last_state() {
     let table = table();
     let values = Values::new(vec![1.0_f32.to_bits(), 2.0_f32.to_bits(), 3.0_f32.to_bits(), 4.0_f32.to_bits(), 3]);
-    let planner = Planner { table: &table, values: &values, created: &[] };
+    let planner = Planner { table: &table, values: &values, created: &[], grouping: Grouping::Passing };
     // MaterialDiffuse, PointSize, LightDiffuse[2], MaterialPower。
     let states = vec![state(127, 0, 0), state(60, 0, 1), state(133, 2, 0), state(131, 0, 1)];
     let mut lighting = Lighting::default();
@@ -39,7 +40,7 @@ fn commit_goes_parameter_by_parameter_in_reverse() {
     let pass = Pass { states: planner_states, ..Pass::default() };
     values.write(4..5).unwrap().copy_from_slice(&[7]);
     values.write(0..4).unwrap().copy_from_slice(&[1; 4]);
-    let planner = Planner { table: &table, values: &values, created: &[] };
+    let planner = Planner { table: &table, values: &values, created: &[], grouping: Grouping::Passing };
     let calls = planner.commit(&pass, &mut Lighting::default()).unwrap();
     let kinds: Vec<u32> = calls.iter().map(|call| call.method(0).slot).collect();
     // 7 を書いた引数の材質と点の大きさ、次にもう一方のライトと材質。
@@ -54,7 +55,7 @@ proptest::proptest! {
         let values = Values::new(vec![0, 0, 0, 0, 3]);
         // PointSize、PixelShaderConstantF。
         let states: Vec<State> = picks.iter().map(|&pick| [state(60, 0, 1), state(160, 2, 0)][pick].clone()).collect();
-        let planner = Planner { table: &table, values: &values, created: &[] };
+        let planner = Planner { table: &table, values: &values, created: &[], grouping: Grouping::Passing };
         let calls = planner.stated(&Pass { states, ..Pass::default() }).unwrap();
         proptest::prop_assert_eq!(calls.len(), picks.iter().filter(|&&pick| pick != 0).count());
     }
@@ -68,7 +69,7 @@ proptest::proptest! {
             values.write(*at..at.saturating_add(1)).unwrap().copy_from_slice(&[1]);
         }
         let states = vec![state(127, 0, 0), state(60, 0, 1), state(133, 2, 0), state(131, 0, 1)];
-        let planner = Planner { table: &table, values: &values, created: &[] };
+        let planner = Planner { table: &table, values: &values, created: &[], grouping: Grouping::Passing };
         let calls = planner.commit(&Pass { states, ..Pass::default() }, &mut Lighting::default()).unwrap();
         let (color, size) = (writes.iter().any(|&at| at < 4), writes.contains(&4));
         proptest::prop_assert_eq!(calls.len(), usize::from(color).saturating_add(usize::from(size)).saturating_mul(2));
