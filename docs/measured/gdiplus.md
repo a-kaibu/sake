@@ -790,3 +790,9 @@ GdipCreateBitmapFromResource は RT_BITMAP の資源の画素と色の並びの�
 ファイルは BITMAPINFOHEADER と下から並ぶ行で、biSizeImage は 0、解像度は dpi を 1 メートルあたりの画素の数に丸める。32・24・16 ビットの色と番号の絵、64bppARGB は持っている画素をそのまま書き、行の余りも持っているバイトのまま。16bppRGB565 は覆いを三つ持つ BI_BITFIELDS、16bppARGB1555 は不透明度を捨てた 24bpp になる。ARGB1555 と 48bppRGB の行の余りは実行ごとに中身が変わるので、余りの出る幅の ARGB1555 と、48bppRGB、64bppPARGB は断る。
 
 BMP の符号化器をプロセスで初めて使った呼び出しの後は、最後のエラーが 203 (ERROR_ENVVAR_NOT_FOUND) で、後の呼び出しの後は 0。GdiplusShutdown をはさんでも二度目からは 0。
+
+## ペンの点線の設定 (guest/gdipdash.golden)
+
+`GdipSetPenDashStyle` の 0〜4 は決まった長さの並び (太さが単位) になり、0 は並びが空。5 は並びを変えない (実線から 5 にすると空)。他の数は Ok で何も変えない。`GdipSetPenDashArray` は数が 0 以下か 0 以下の長さがあれば InvalidParameter で、NaN と無限大は受け取り、形は 5 になる。`GdipGetPenDashArray` は数が持っている数より多ければ InvalidParameter、少なければ始めの分だけ書く。始めの位置は確かめずに持つ。写しは点線も写す。
+
+点線のペンで線を引くのは断る (描き方は次の作業)。負の数の読み出しは Windows が落ちるので断る。
