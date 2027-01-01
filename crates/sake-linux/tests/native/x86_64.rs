@@ -226,4 +226,12 @@ fn x86_64_ptrace_behaves_like_linux() {
     for scene in super::ptrace::SCENES.into_iter().chain(["wide"]) {
         guest.compare64(&[scene], &[]).unwrap();
     }
+    // 番地の終わりは、4 段の Linux の答えを sake が持つ。
+    if five_levels().unwrap() {
+        let identity = guest.native_as(CPU, &["errors"], &[]).unwrap().1;
+        let seen = guest.sake64(Reference, identity, &["edge"], &[]).unwrap();
+        assert!(seen.out.contains("fs edge -5\n") && seen.out.contains("gs edge -5\n"), "{}", seen.out);
+    } else {
+        guest.compare64(&["edge"], &[]).unwrap();
+    }
 }
