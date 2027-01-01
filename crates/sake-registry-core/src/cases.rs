@@ -4,7 +4,6 @@ sake_core::cases! {
     /// レジストリの関数の、扱わない使い方。
     RegistryCase {
         SecurityDescriptorSize = "RegQueryInfoKey のセキュリティ記述子の大きさ",
-        ClassName = "クラスの名前",
         DeletedKeyHandle = "消したキーのハンドル",
         KeyNameEmptySegment = "空の区切りのあるキーの名前",
         KeyNameLeadingBackslash = "RegOpenKeyExA の他の関数の、先頭が \\ のキーの名前",

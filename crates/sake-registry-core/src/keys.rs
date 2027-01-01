@@ -15,11 +15,16 @@ use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use crate::cases::RegistryCase;
+use crate::answers::{le_bytes, unit_of};
+use crate::class::{Class, LONGEST, Written};
 use crate::machine::Processor;
 use crate::tree::{Known, Node, Registry, Root};
 
 #[cfg(test)]
 mod tests;
+
+/// A 版のクラスを 0 まで読むバイト数。これより長いものは UNICODE_STRING に変換できない。
+const LONGEST_ANSI_BYTES: usize = 0xFFFF;
 
 /// HKEY_CURRENT_USER
 pub const HKEY_CURRENT_USER: u32 = 0x8000_0001;
@@ -180,6 +185,48 @@ impl Keys<'_> {
             Encoding::Wide => refuse_fault(self.guest.wide_string(at, room), RegistryCase::UnreadableName)?,
         };
         name.ok_or_else(|| refused(RegistryCase::NameOver255))
+    }
+
+    /// 番地 `at` のクラスの名前 (NULL は空)。
+    ///
+    /// # Errors
+    ///
+    /// 読めないか変換できなければ [`Halt`]。長すぎれば、A 版は 32767 単位からで ERROR_INVALID_PARAMETER、65535 バイトから (W 版は 32767
+    /// 単位から) は ERROR_FILENAME_EXCED_RANGE。
+    pub(crate) fn class(&mut self, chars: Encoding, at: Va) -> Result<Class, Stop> {
+        if at.get() == 0 {
+            return Ok(Class::default());
+        }
+        let units = match chars {
+            Encoding::Ansi => match refuse_fault(self.guest.c_string(at, LONGEST_ANSI_BYTES), RegistryCase::UnreadableName)? {
+                Some(bytes) => Some(codepage::wide(&bytes, self.code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleName))?),
+                None => None,
+            },
+            Encoding::Wide => refuse_fault(self.guest.wide_string(at, LONGEST.saturating_add(1)), RegistryCase::UnreadableName)?,
+        };
+        let units = units.ok_or(Stop::Told(WinError::FILENAME_EXCED_RANGE))?;
+        Class::new(units).ok_or(Stop::Told(WinError::INVALID_PARAMETER))
+    }
+
+    /// クラスの入れ物 `at` に、クラス `units` の `written` の分と終わりの 0 を版の文字で書く。
+    ///
+    /// # Errors
+    ///
+    /// A 版で一文字が一バイトにならないクラス (複数バイトのコードページの長さは測っていない) と、書けない入れ物。
+    pub(crate) fn put_class(&mut self, chars: Encoding, at: Va, units: &[u16], written: Written) -> Result<(), Halt> {
+        let kept = match written {
+            Written::Nothing => return Ok(()),
+            Written::Whole => units.len(),
+            Written::Cut(kept) => host_len(kept),
+        };
+        let letters = match chars {
+            Encoding::Ansi => {
+                let bytes = codepage::ansi(units, self.code_page).filter(|bytes| bytes.len() == units.len()).ok_or_else(|| refused(RegistryCase::UnconvertibleString))?;
+                bytes.into_iter().take(kept).collect()
+            }
+            Encoding::Wide => le_bytes(units.get(..kept).unwrap_or(units)),
+        };
+        self.put_bytes(at, &unit_of(chars).terminated(&letters))
     }
 
     /// 番地 `at` の 32 ビットの引数。
