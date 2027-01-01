@@ -4,7 +4,7 @@
  * 時間を守る仕事のスレッド (体験版 35b2 の音の部品 FMOD): avrt.dll を読み込み、AvSetMmThreadCharacteristicsA でスレッドを仕事の組に
  * 入れ、AvRevertMmThreadCharacteristics で外す。組の番号とハンドルの値は書かない (実行のたびに変わる)。
  *
- * - modules.*: 前の行の後に増えたモジュール。
+ * - modules.*: 一つ前の行の後に増えたモジュール。
  * - first・twice: 呼んだスレッドを "Pro Audio" に入れる、もう一度入れる。thread.*: 別のスレッドを同じ組と新しい組に入れる。
  *   ended: 入ったまま終わったスレッドの優先度。
  * - lower・audio・unknown・empty・stranger: 小文字の名前、"Audio"、登録の無い名前、空の名前、渡されていない組の番号。
