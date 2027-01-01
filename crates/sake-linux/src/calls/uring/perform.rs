@@ -12,14 +12,14 @@ use crate::errno::Errno;
 use crate::input::Input;
 
 /// 操作を行った結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Performed {
     /// 完了の答えが出た (成功は 0 以上、失敗は負の errno)。`later` は、この答えの後で置く答え。
     Done {
         /// 答え。
         result: i32,
         /// 続けて置く答え。
-        later: Option<Completion>,
+        later: Vec<Completion>,
         /// 操作がプロセスを終わらせるシグナルを送った。答えを置いた後、呼び出しから戻る所で終わる。
         killed: Option<Signal>,
     },
@@ -29,8 +29,15 @@ pub(super) enum Performed {
     Armed,
 }
 
+impl Performed {
+    /// 答えが一つだけ出た。
+    pub(super) const fn answered(result: i32) -> Performed {
+        Performed::Done { result, later: Vec::new(), killed: None }
+    }
+}
+
 /// 失敗の答え。
-const fn negative(errno: Errno) -> i32 {
+pub(super) const fn negative(errno: Errno) -> i32 {
     errno.number().cast_signed().wrapping_neg()
 }
 
@@ -54,6 +61,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Transfer { direction, descriptor, offset, buffer, flags } => self.ring_transfer(direction, descriptor, offset, buffer, flags),
             Operation::Sync { descriptor, ranged } => self.ring_sync(descriptor, ranged),
             Operation::Close { descriptor } => self.ring_close(descriptor),
+            Operation::Poll { descriptor, events } => return self.ring_poll(number, descriptor, events, asked),
+            Operation::PollRemove { target, update } => return self.ring_poll_remove(number, target, update),
+            Operation::Cancel(criteria) => return self.ring_cancel(number, criteria),
             Operation::Timeout(request) => {
                 return match self.ring_timeout(number, request, asked) {
                     Ok(()) => Ok(Performed::Armed),
@@ -63,14 +73,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Operation::TimeoutRemove { target, update } => {
                 return match self.ring_timeout_remove(number, target, update) {
-                    Ok(Ok(later)) => Ok(Performed::Done { result: 0, later, killed: None }),
-                    Ok(Err(missing)) => Ok(Performed::Done { result: negative(missing), later: None, killed: None }),
+                    Ok(Ok(later)) => Ok(Performed::Done { result: 0, later: later.into_iter().collect(), killed: None }),
+                    Ok(Err(missing)) => Ok(Performed::answered(negative(missing))),
                     Err(Failure::Errno(refused)) => Ok(Performed::Refused(negative(refused))),
                     Err(other) => Err(other),
                 };
             }
         };
-        let answered = |result, killed| Performed::Done { result, later: None, killed };
+        let answered = |result, killed| Performed::Done { result, later: Vec::new(), killed };
         match done {
             // (io_uring は待たない印があっても待つので、EAGAIN は答えにしない)
             Err(Failure::Errno(Errno::Again) | Failure::Waits(_)) => Err(Failure::Unsupported(Case::RingBlocked)),

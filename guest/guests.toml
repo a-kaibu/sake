@@ -1122,6 +1122,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphfb"
+about = "GdipCreateBitmapFromHBITMAP でできる絵の大きさ・色の並び・画素・色表を、GDI のビットマップの種類ごとに測るゲスト (`guest/gdiphfb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphfc"
+about = "画素を作り直した後の絵の印を、流れから読んだ BMP と GDI のビットマップの絵で測るゲスト (`guest/gdiphfc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiplg"
 about = "GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。"
 golden = true
@@ -4921,6 +4933,14 @@ machine = "x64"
 [[guest]]
 name = "x64d3dfiles"
 about = "x64 の D3DDisassemble・D3DReadFileToBlob・D3DWriteBlobToFile のゲスト (`guest/x64d3dfiles.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64d3dcomp"
+about = "x64 の D3DPreprocess・D3DCompile・D3DCompile2・D3DCompileFromFile のゲスト (`guest/x64d3dcomp.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -14294,6 +14314,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicico"
+about = "アイコンのファイル (ICO と CUR) のデコーダーの答えのゲスト (`guest/wicico.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicguest"
 about = "ゲストの作った源 (IWICBitmapSource) の上の切り抜きと向きの変換の、源への要求の順と答えのゲスト (`guest/wicguest.c`)。"
 golden = true
@@ -15709,6 +15735,11 @@ golden = true
 [[guest]]
 name = "d3d6load"
 about = "IDirect3DTexture2::Load の、大きさ・形式・場所・パレット・色のキー・ミップマップの違いを確かめるゲスト (`guest/d3d6load.c`)。"
+golden = true
+
+[[guest]]
+name = "ddtexdxt"
+about = "IDirect3DTexture2::Load の DXT テクスチャのゲスト (`guest/ddtexdxt.c`)。"
 golden = true
 
 [[guest]]
@@ -18611,6 +18642,7 @@ exit = 42
 codepage = 1252
 own = true
 measured_only = true
+japanese = "own"
 tests = "dwfallmap"
 safeseh = false
 
