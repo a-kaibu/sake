@@ -17823,6 +17823,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2inverse"
+about = "gl_NormalMatrix の値を行列の作り方ごとに確かめるゲスト (`guest/gl2inverse.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true
