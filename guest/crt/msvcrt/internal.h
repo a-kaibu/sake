@@ -67,6 +67,8 @@ int strncmp(const char *a, const char *b, size_t n);
 size_t strnlen(const char *s, size_t most);
 size_t wcsnlen(const WCHAR *s, size_t most);
 char *strchr(const char *s, int c);
+char *strrchr(const char *s, int c);
+char *strncat(char *to, const char *from, size_t n);
 
 /* 文字の種類 (ctype.c)。 */
 int isspace(int c);

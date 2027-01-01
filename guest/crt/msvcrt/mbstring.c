@@ -2,7 +2,8 @@
 
 /* ---- 多バイトの文字列 (_mbs*) ------------------------------------------------------------------
  * 文字は一バイトか、先行バイトと次のバイトの二バイト (値は先行バイトが上)。先行バイトは _setmbcp のコード
- * ページ (mbctype.c) で、後ろが 0 の先行バイトは文字列の終わりに数える。 */
+ * ページ (mbctype.c) で、後ろが 0 の先行バイトは文字列の終わりに数える。一バイトだけのコードページ (_getmbcp が 0) では、
+ * 実機は str* に任せる: 探す字は下位 8 ビット、_mbsncmp は差を返し、_mbsncat は 0 を一つだけ書く。 */
 
 typedef unsigned char mbchar;
 
@@ -108,6 +109,9 @@ mbchar *_mbschr(const mbchar *s, unsigned int c) {
         invalid_parameter();
         return NULL;
     }
+    if (_getmbcp() == 0) {
+        return (mbchar *)strchr((const char *)s, (int)c);
+    }
     for (;; s += width) {
         at = mb_read(s, &width);
         if (at == c) {
@@ -127,6 +131,9 @@ mbchar *_mbsrchr(const mbchar *s, unsigned int c) {
     if (s == NULL) {
         invalid_parameter();
         return NULL;
+    }
+    if (_getmbcp() == 0) {
+        return (mbchar *)strrchr((const char *)s, (int)c);
     }
     do {
         at = mb_read(s, &width);
@@ -228,6 +235,7 @@ mbchar *_mbstok(mbchar *s, const mbchar *set) {
     ThreadData *data = thread_data();
     mbchar *start;
     size_t width;
+    unsigned int c;
     if (set == NULL) {
         invalid_parameter();
         return NULL;
@@ -239,14 +247,17 @@ mbchar *_mbstok(mbchar *s, const mbchar *set) {
         return NULL;
     }
     start = s + span(s, set, 1);
-    s = start + span(start, set, 0);
-    if (mb_read(s, &width) != 0) {
+    for (s = start; (c = mb_read(s, &width)) != 0 && !mb_among(c, set); s += width) {
+    }
+    if (c != 0) {
         size_t i;
         for (i = 0; i < width; i++) {
             s[i] = 0;
         }
         data->mb_token = s + width;
     } else {
+        /* 終わりの後ろの無い先行バイトは 0 にする (実機)。 */
+        *s = 0;
         data->mb_token = s;
     }
     return mb_read(start, &width) == 0 ? NULL : start;

@@ -215,6 +215,9 @@ void entry(void) {
                 one(samples[i]);
             }
         }
+        /* 数が写す字より多いつなぎ。 */
+        bytes("ncat long", _mbsncat(fresh(room, (const u8 *)"q"), samples[1], 9));
+        bytes("nbcat long", _mbsnbcat(fresh(room, (const u8 *)"q"), samples[1], 9));
     }
     *_errno() = 0;
     flush();

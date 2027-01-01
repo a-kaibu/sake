@@ -67,8 +67,16 @@ int _mbsicmp(const mbchar *a, const mbchar *b) {
     return compare(a, b, (size_t)-1, (size_t)-1, 1);
 }
 
+/* 一バイトだけのコードページでは、文字の数もバイトの数も strncmp。 */
+static int counted(const mbchar *a, const mbchar *b, size_t chars, size_t bytes) {
+    if (_getmbcp() == 0 && a != NULL && b != NULL) {
+        return strncmp((const char *)a, (const char *)b, chars < bytes ? chars : bytes);
+    }
+    return compare(a, b, chars, bytes, 0);
+}
+
 int _mbsncmp(const mbchar *a, const mbchar *b, size_t count) {
-    return count == 0 ? 0 : compare(a, b, count, (size_t)-1, 0);
+    return count == 0 ? 0 : counted(a, b, count, (size_t)-1);
 }
 
 int _mbsnicmp(const mbchar *a, const mbchar *b, size_t count) {
@@ -76,7 +84,7 @@ int _mbsnicmp(const mbchar *a, const mbchar *b, size_t count) {
 }
 
 int _mbsnbcmp(const mbchar *a, const mbchar *b, size_t bytes) {
-    return bytes == 0 ? 0 : compare(a, b, (size_t)-1, bytes, 0);
+    return bytes == 0 ? 0 : counted(a, b, (size_t)-1, bytes);
 }
 
 int _mbsnbicmp(const mbchar *a, const mbchar *b, size_t bytes) {
@@ -141,7 +149,11 @@ mbchar *_mbsnbcpy(mbchar *to, const mbchar *from, size_t count) {
 /* つないだ後ろには、写した 0 があっても、もう一つ 0 を書く。 */
 static mbchar *append(mbchar *to, const mbchar *from, size_t count, int by_bytes) {
     size_t left;
-    *copy_run(to + strlen((const char *)to), from, count, by_bytes, &left) = 0;
+    if (_getmbcp() == 0) {
+        strncat((char *)to, (const char *)from, count);
+    } else {
+        *copy_run(to + strlen((const char *)to), from, count, by_bytes, &left) = 0;
+    }
     return to;
 }
 
@@ -204,7 +216,11 @@ mbchar *_mbslwr(mbchar *s) {
  * 文字を途中で切る書き方で残るバイトも空白にする (バイトで数えて一バイトの c を書くときは残す)。 */
 static mbchar *fill(mbchar *s, unsigned int c, size_t chars, size_t limit) {
     mbchar *at = s;
-    size_t width = c > 0xFF ? 2 : 1;
+    size_t width;
+    if (_getmbcp() == 0) {
+        c &= 0xFF;
+    }
+    width = c > 0xFF ? 2 : 1;
     while (chars-- != 0 && limit != 0 && *at != 0) {
         if (width == 2) {
             if (at[1] == 0 || limit < 2) {
