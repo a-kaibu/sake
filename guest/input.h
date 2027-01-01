@@ -13,7 +13,7 @@ typedef struct {
     DWORD mouse_data;
     DWORD flags;
     DWORD time;
-    DWORD extra;
+    UINT_PTR extra; /* x64 の Windows は INPUT の大きさを 40 バイトでしか受けない。 */
 } MOUSEINPUT;
 
 typedef struct {
@@ -21,7 +21,7 @@ typedef struct {
     WORD scan;
     DWORD flags;
     DWORD time;
-    DWORD extra;
+    UINT_PTR extra; /* x64 の Windows は INPUT の大きさを 40 バイトでしか受けない。 */
     DWORD pad[2];
 } KEYBDINPUT;
 

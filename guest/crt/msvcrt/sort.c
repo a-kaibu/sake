@@ -10,6 +10,18 @@
 #define STACK_SIZE (8 * sizeof(void *) - 2)
 
 typedef int(__cdecl *Compare)(const void *, const void *);
+typedef int(__cdecl *ContextCompare)(void *, const void *, const void *);
+
+/* 比べる関数。qsort と bsearch は plain、qsort_s と bsearch_s は文脈を先に渡す told。 */
+typedef struct {
+    Compare plain;
+    ContextCompare told;
+    void *context;
+} Comparing;
+
+static int compared(const Comparing *by, const void *a, const void *b) {
+    return by->plain != NULL ? by->plain(a, b) : by->told(by->context, a, b);
+}
 
 static void swap(char *a, char *b, size_t width) {
     char t;
@@ -22,13 +34,13 @@ static void swap(char *a, char *b, size_t width) {
     }
 }
 
-static void short_sort(char *lo, char *hi, size_t width, Compare compare) {
+static void short_sort(char *lo, char *hi, size_t width, const Comparing *by) {
     char *p;
     char *max;
     while (hi > lo) {
         max = lo;
         for (p = lo + width; p <= hi; p += width) {
-            if (compare(p, max) > 0) {
+            if (compared(by, p, max) > 0) {
                 max = p;
             }
         }
@@ -38,15 +50,15 @@ static void short_sort(char *lo, char *hi, size_t width, Compare compare) {
 }
 
 /* 並べる物が無いか。引数の誤りはここで知らせる。 */
-static int nothing_to_sort(const void *base, size_t count, size_t width, Compare compare) {
-    if ((base == NULL && count != 0) || width == 0 || compare == NULL) {
+static int nothing_to_sort(const void *base, size_t count, size_t width, int comparable) {
+    if ((base == NULL && count != 0) || width == 0 || !comparable) {
         invalid_parameter();
         return 1;
     }
     return count < 2;
 }
 
-void qsort(void *base, size_t count, size_t width, Compare compare) {
+static void sorted(void *base, size_t count, size_t width, const Comparing *by) {
     char *lo;
     char *hi;
     char *mid;
@@ -56,24 +68,21 @@ void qsort(void *base, size_t count, size_t width, Compare compare) {
     char *lo_stack[STACK_SIZE];
     char *hi_stack[STACK_SIZE];
     int top = 0;
-    if (nothing_to_sort(base, count, width, compare)) {
-        return;
-    }
     lo = (char *)base;
     hi = (char *)base + width * (count - 1);
     for (;;) {
         size = (size_t)(hi - lo) / width + 1;
         if (size <= CUTOFF) {
-            short_sort(lo, hi, width, compare);
+            short_sort(lo, hi, width, by);
         } else {
             mid = lo + (size / 2) * width;
-            if (compare(lo, mid) > 0) {
+            if (compared(by, lo, mid) > 0) {
                 swap(lo, mid, width);
             }
-            if (compare(lo, hi) > 0) {
+            if (compared(by, lo, hi) > 0) {
                 swap(lo, hi, width);
             }
-            if (compare(mid, hi) > 0) {
+            if (compared(by, mid, hi) > 0) {
                 swap(mid, hi, width);
             }
             loguy = lo;
@@ -82,16 +91,16 @@ void qsort(void *base, size_t count, size_t width, Compare compare) {
                 if (mid > loguy) {
                     do {
                         loguy += width;
-                    } while (loguy < mid && compare(loguy, mid) <= 0);
+                    } while (loguy < mid && compared(by, loguy, mid) <= 0);
                 }
                 if (mid <= loguy) {
                     do {
                         loguy += width;
-                    } while (loguy <= hi && compare(loguy, mid) <= 0);
+                    } while (loguy <= hi && compared(by, loguy, mid) <= 0);
                 }
                 do {
                     higuy -= width;
-                } while (higuy > mid && compare(higuy, mid) > 0);
+                } while (higuy > mid && compared(by, higuy, mid) > 0);
                 if (higuy < loguy) {
                     break;
                 }
@@ -104,12 +113,12 @@ void qsort(void *base, size_t count, size_t width, Compare compare) {
             if (mid < higuy) {
                 do {
                     higuy -= width;
-                } while (higuy > mid && compare(higuy, mid) == 0);
+                } while (higuy > mid && compared(by, higuy, mid) == 0);
             }
             if (mid >= higuy) {
                 do {
                     higuy -= width;
-                } while (higuy > lo && compare(higuy, mid) == 0);
+                } while (higuy > lo && compared(by, higuy, mid) == 0);
             }
             if (higuy - lo >= hi - loguy) {
                 if (lo < higuy) {
@@ -142,11 +151,25 @@ void qsort(void *base, size_t count, size_t width, Compare compare) {
     }
 }
 
+void qsort(void *base, size_t count, size_t width, Compare compare) {
+    Comparing by = {compare, NULL, NULL};
+    if (!nothing_to_sort(base, count, width, compare != NULL)) {
+        sorted(base, count, width, &by);
+    }
+}
+
+void qsort_s(void *base, size_t count, size_t width, ContextCompare compare, void *context) {
+    Comparing by = {NULL, compare, context};
+    if (!nothing_to_sort(base, count, width, compare != NULL)) {
+        sorted(base, count, width, &by);
+    }
+}
+
 /* Windows の msvcrt の bsearch と同じ手順 (比べる要素の順と、等しい要素が並ぶときに見つける位置が同じになる): 残りが偶数なら
  * 前寄りの中央を見る。要素が無くても、比べる関数と幅は確かめる。 */
-void *bsearch(const void *key, const void *base, size_t count, size_t width, Compare compare) {
+static void *searched(const void *key, const void *base, size_t count, size_t width, const Comparing *by, int comparable) {
     const char *lo = (const char *)base;
-    if ((base == NULL && count != 0) || width == 0 || compare == NULL) {
+    if ((base == NULL && count != 0) || width == 0 || !comparable) {
         invalid_parameter();
         return NULL;
     }
@@ -154,7 +177,7 @@ void *bsearch(const void *key, const void *base, size_t count, size_t width, Com
         size_t half = count / 2;
         size_t before = count % 2 != 0 ? half : half - 1;
         const char *middle = lo + before * width;
-        int order = compare(key, middle);
+        int order = compared(by, key, middle);
         if (order == 0) {
             return (void *)middle;
         }
@@ -166,4 +189,49 @@ void *bsearch(const void *key, const void *base, size_t count, size_t width, Com
         }
     }
     return NULL;
+}
+
+void *bsearch(const void *key, const void *base, size_t count, size_t width, Compare compare) {
+    Comparing by = {compare, NULL, NULL};
+    return searched(key, base, count, width, &by, compare != NULL);
+}
+
+void *bsearch_s(const void *key, const void *base, size_t count, size_t width, ContextCompare compare, void *context) {
+    Comparing by = {NULL, compare, context};
+    return searched(key, base, count, width, &by, compare != NULL);
+}
+
+/* ---- 順に探す (_lfind・_lsearch) ----------------------------------------------------------- */
+
+void *_lfind(const void *key, const void *base, unsigned int *count, unsigned int width, Compare compare) {
+    unsigned int index;
+    if (key == NULL || count == NULL || (base == NULL && *count != 0) || width == 0 || compare == NULL) {
+        invalid_parameter();
+        return NULL;
+    }
+    for (index = 0; index < *count; index++) {
+        const char *element = (const char *)base + (size_t)index * width;
+        if (compare(key, element) == 0) {
+            return (void *)element;
+        }
+    }
+    return NULL;
+}
+
+/* 無ければ末尾に写して数を増やし、写した所を返す。 */
+void *_lsearch(const void *key, void *base, unsigned int *count, unsigned int width, Compare compare) {
+    void *found;
+    char *end;
+    if (key == NULL || count == NULL || base == NULL || width == 0 || compare == NULL) {
+        invalid_parameter();
+        return NULL;
+    }
+    found = _lfind(key, base, count, width, compare);
+    if (found != NULL) {
+        return found;
+    }
+    end = (char *)base + (size_t)*count * width;
+    memcpy(end, key, width);
+    *count += 1u;
+    return end;
 }

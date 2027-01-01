@@ -12,14 +12,14 @@ pub(super) static IPROPERTYSTORE: Interface = Interface {
     module: Dll::Shell32,
     name: "IPropertyStore",
     slots: &[
-        Slot::Api(api!(Shell32, "IPropertyStore::QueryInterface", narrow pure(mut lent) query_interface::<Stored>)),
-        Slot::Api(api!(Shell32, "IPropertyStore::AddRef", narrow pure(mut lent) add_ref::<Stored>)),
-        Slot::Api(api!(Shell32, "IPropertyStore::Release", narrow pure(mut lent) release::<Stored>)),
-        Slot::Api(api!(Shell32, "IPropertyStore::GetCount", narrow pure(mut lent) get_count)),
-        Slot::Api(api!(Shell32, "IPropertyStore::GetAt", narrow pure(mut lent) get_at)),
-        Slot::Api(api!(Shell32, "IPropertyStore::GetValue", narrow pure(mut lent) get_value)),
-        Slot::Api(api!(Shell32, "IPropertyStore::SetValue", narrow pure(mut lent) set_value)),
-        Slot::Api(api!(Shell32, "IPropertyStore::Commit", narrow pure(mut lent) commit)),
+        Slot::Api(api!(Shell32, "IPropertyStore::QueryInterface", pure(mut lent) query_interface::<Stored>)),
+        Slot::Api(api!(Shell32, "IPropertyStore::AddRef", pure(mut lent) add_ref::<Stored>)),
+        Slot::Api(api!(Shell32, "IPropertyStore::Release", pure(mut lent) release::<Stored>)),
+        Slot::Api(api!(Shell32, "IPropertyStore::GetCount", pure(mut lent) get_count)),
+        Slot::Api(api!(Shell32, "IPropertyStore::GetAt", pure(mut lent) get_at)),
+        Slot::Api(api!(Shell32, "IPropertyStore::GetValue", pure(mut lent) get_value)),
+        Slot::Api(api!(Shell32, "IPropertyStore::SetValue", pure(mut lent) set_value)),
+        Slot::Api(api!(Shell32, "IPropertyStore::Commit", pure(mut lent) commit)),
     ],
 };
 
@@ -28,8 +28,8 @@ pub(super) static IUNKNOWN: Interface = Interface {
     module: Dll::Shell32,
     name: "IPropertyStore の IUnknown",
     slots: &[
-        Slot::Api(api!(Shell32, "IPropertyStore::QueryInterface", narrow pure(mut lent) query_interface::<Stored>)),
-        Slot::Api(api!(Shell32, "IPropertyStore::AddRef", narrow pure(mut lent) add_ref::<Stored>)),
-        Slot::Api(api!(Shell32, "IPropertyStore::Release", narrow pure(mut lent) release::<Stored>)),
+        Slot::Api(api!(Shell32, "IPropertyStore::QueryInterface", pure(mut lent) query_interface::<Stored>)),
+        Slot::Api(api!(Shell32, "IPropertyStore::AddRef", pure(mut lent) add_ref::<Stored>)),
+        Slot::Api(api!(Shell32, "IPropertyStore::Release", pure(mut lent) release::<Stored>)),
     ],
 };

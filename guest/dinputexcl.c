@@ -45,8 +45,27 @@ typedef struct {
 
 IMPORT BOOL WINAPI RegisterRawInputDevices(const RAWDEVICE *devices, UINT count, UINT size);
 
+/* Windows はカーソルが動かなくても移動の通知を足して送ることがあり、その回数は実行のたびに違う。once の間は同じ
+   メッセージを初めの一度だけ書く。 */
+static BOOL once;
+static UINT told[8];
+static int tellings;
+
+static BOOL repeated(UINT msg) {
+    int i;
+    for (i = 0; once && i < tellings; i++) {
+        if (told[i] == msg) {
+            return TRUE;
+        }
+    }
+    if (once && tellings < 8) {
+        told[tellings++] = msg;
+    }
+    return FALSE;
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (recording && ((msg >= WM_KEYFIRST && msg <= WM_KEYLAST) || (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_SETCURSOR || msg == WM_NCHITTEST || msg == WM_INPUT)) {
+    if (recording && ((msg >= WM_KEYFIRST && msg <= WM_KEYLAST) || (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_SETCURSOR || msg == WM_NCHITTEST || msg == WM_INPUT) && !repeated(msg)) {
         line("  message", msg);
         /* WM_SETCURSOR の wparam はウィンドウのハンドル (値は環境で違う) なので、このウィンドウかを書く。 */
         line("    wparam", msg == WM_SETCURSOR ? (DWORD)((HWND)wparam == window) : (DWORD)wparam);
@@ -384,10 +403,12 @@ void entry(void) {
     unacquire("with.keyboard.unacquire", keys);
 
     recording = TRUE;
+    once = TRUE;
     unacquire("unacquire", mouse);
     cursor("unacquired");
     settle();
     recording = FALSE;
+    once = FALSE;
     cursor("unacquired.pumped");
     play_mouse("after", shared);
 

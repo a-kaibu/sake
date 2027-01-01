@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 use sake_cpu::exec::{Bus, MemFault};
-use sake_wasm::abi::{Import, Running, SCRATCH, Span, Stored, Watch};
+use sake_wasm::abi::{Import, Running, SCRATCH, Span, Spans, Stored, Watch};
 use sake_guestmem::backing::Backing;
 use sake_guestmem::backing::Generation;
 use sake_guestmem::backing::Space;
@@ -40,7 +40,7 @@ pub(super) fn range(addr: i32, len: i32) -> Option<core::ops::Range<usize>> {
 pub(super) fn stored(ok: bool, addr: i32, len: i32) -> i32 {
     let written: Result<(), ()> = if ok { Ok(()) } else { Err(()) };
     let watch = Watch::new(&[(sake_guestmem::Page::of(0), Generation::default())]).unwrap();
-    Stored::of(&written, addr.cast_unsigned(), len.cast_unsigned(), Running { span: CODE, watch }, &Unchanged).number()
+    Stored::of(&written, addr.cast_unsigned(), len.cast_unsigned(), Running { span: Spans::one(CODE), watch }, &Unchanged).number()
 }
 
 /// 世代が変わらないメモリ (この試験は実行中のブロックの範囲だけを確かめる)。

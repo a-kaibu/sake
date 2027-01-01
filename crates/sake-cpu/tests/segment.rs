@@ -6,7 +6,7 @@
 mod contract {
 use sake_cpu::exec::{Bus, Exit, MemFault, step};
 use sake_cpu::inst::{Seg, Trap};
-use sake_cpu::segment::{Selectors, is_empty, loads_in_long_mode};
+use sake_cpu::segment::{CodeReach, CodeSegment, DescriptorTable, LinuxTable, Selectors, is_empty, loads_in_long_mode};
 use sake_cpu::segmented::SegReg;
 use sake_cpu::{Cpu, Flags, Reg};
 
@@ -163,6 +163,23 @@ proptest::proptest! {
     fn loadable_selectors_are_empty_or_user_entries(selector in proptest::prelude::any::<u16>()) {
         let loaded = loads_in_long_mode(SegReg::Gs, selector);
         proptest::prop_assert_eq!(loaded, selector <= 3 || [4, 5, 6, 15].iter().any(|entry| selector & !3 == entry * 8));
+    }
+}
+
+proptest::proptest! {
+    /// 遠く移れるコードは利用者の 32 ビット (0x20) と 64 ビット (0x30) の記述子だけで、復帰と IRET は RPL 3 を求める。SS は
+    /// 0x2B だけ。
+    #[test]
+    fn far_transfers_follow_the_linux_table(selector in proptest::prelude::any::<u16>()) {
+        let kind = match selector & !3 {
+            0x20 => CodeSegment::Compatibility,
+            0x30 => CodeSegment::Long,
+            _ => CodeSegment::Refused,
+        };
+        proptest::prop_assert_eq!(LinuxTable.code(CodeReach::Transfer, selector), kind);
+        let returned = if selector & 3 == 3 { kind } else { CodeSegment::Refused };
+        proptest::prop_assert_eq!(LinuxTable.code(CodeReach::Return, selector), returned);
+        proptest::prop_assert_eq!(LinuxTable.stack(selector), selector == 0x2B);
     }
 }
 }

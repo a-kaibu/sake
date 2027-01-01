@@ -4,8 +4,6 @@ sake_core::cases! {
     /// レジストリの関数の、扱わない使い方。
     RegistryCase {
         SecurityDescriptorSize = "RegQueryInfoKey のセキュリティ記述子の大きさ",
-        ClassName = "クラスの名前",
-        DeletedKeyHandle = "消したキーのハンドル",
         KeyNameEmptySegment = "空の区切りのあるキーの名前",
         KeyNameLeadingBackslash = "RegOpenKeyExA の他の関数の、先頭が \\ のキーの名前",
         NameOver255 = "255 文字 (A 版はバイト) を超える名前",
@@ -15,7 +13,6 @@ sake_core::cases! {
         OtherPredefinedKey = "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー",
         Reserved = "reserved",
         SizelessOut = "大きさの無い受け取り先",
-        UnmeasuredKeyRights = "その使い方の権利の無いキーのハンドル (値を書くのは測った)",
         UnmeasuredWindowsSubkey = "Windows の持つキーの、中身を測っていない子",
         UnreadableArgs = "読めない引数",
         UnreadableName = "読めない名前",

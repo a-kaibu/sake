@@ -23,6 +23,7 @@ use crate::cases::User32Case;
 use crate::cursors::{ARROW, Cursor, Cursors, Hcursor, Picture, Xor};
 use crate::cursors::calls::SharedHandles;
 use crate::icon::{expanded, plane_len, tinted};
+use crate::iconres::{Desired, Made, header, made};
 
 #[cfg(test)]
 mod tests;
@@ -155,6 +156,37 @@ pub fn copied(view: &Reading<'_>, handle: Hcursor) -> Result<Option<Planes>, Use
         return Err(User32Case::SystemCursorPlanes);
     }
     Ok(None)
+}
+
+/// ハンドル `handle` の、画像の並びが読む写し。CreateIcon の白黒のアイコンは AND の面と XOR の面を重ね、他は [`copied`]。
+///
+/// # 契約
+/// - 拒む: [`copied`] の拒むもの。ただし消える印の無い CreateIcon のアイコンは拒まない @test(a_created_icon_is_listed_but_not_shown_by_get_icon_info)
+/// - 後: CreateIcon のアイコンは hbmColor の無いアイコンの写し @proptest(a_listed_created_icon_stacks_both_planes) @test(sake::guests tabicon::the_default_host_matches_windows)
+pub fn listed(view: &Reading<'_>, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
+    if !view.cursors.doomed.contains(&handle) && let Some(Picture::Mono(mono)) = view.cursors.picture(handle) {
+        let [and, xor] = mono.planes.clone();
+        let stacked = planes_of(&Cursor { hot: (0, 0), size: mono.size, and, xor: Xor::Mono(xor), odd: false });
+        return Ok(Some(Planes { icon: true, ..stacked }));
+    }
+    copied(view, handle)
+}
+
+/// 読み込んだ資源のアイコン (LoadIcon・LoadImage の共有ハンドル) の写し。`image` はその大きさに選んだ RT_ICON の内容で、幅と高さが
+/// `side` のアイコンは CreateIconFromResourceEx と同じに作る (Windows 実機 guest/listresicon.golden)。
+///
+/// # 契約
+/// - 拒む: BITMAPINFOHEADER の DIB でない像と、[`made`] の拒むもの @test(a_short_image_is_refused)
+/// - 後: 熱点が中央の、幅と高さが `side` のアイコンの写し @proptest(a_resource_icon_is_listed_at_the_asked_side)
+pub fn resource(image: &[u8], side: u32) -> Result<Planes, User32Case> {
+    let form = User32Case::CursorImageForm;
+    let head: [u8; 40] = image.get(..40).and_then(|head| head.try_into().ok()).ok_or(form)?;
+    let header = header(&head)?.ok_or(form)?;
+    let made = made(image, header, Desired(Size { width: side, height: side }), false)?;
+    let middle = (made.size.0 / 2, made.size.1 / 2);
+    let hot = (middle.0.cast_signed(), middle.1.cast_signed());
+    let cursor = Cursor::from(Made { hot, ..made });
+    Ok(Planes { icon: true, ..planes_of(&cursor) })
 }
 
 /// 写し取った面からビットマップを作る頼み。答えは hbmMask と hbmColor (白黒のカーソルは 0)。

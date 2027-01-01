@@ -60,7 +60,7 @@ pub(crate) fn placed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (mappin
     let placed = calls::read_view(sections(ctx), Handle(mapping), Span { start: 0, len }).map_err(|halt| ended(api, halt))?;
     let Ok(base) = placed else { return Err(unsupported(api, Kernel32Case::DatafileUnopenable)) };
     ctx.parts().1.handles.remove(Handle(mapping)).ok_or(state("作った写像のハンドルが無い"))?;
-    crate::mapping::close(ctx, key)?;
+    calls::close(sections(ctx), key).map_err(|halt| ended("CloseHandle", halt))?;
     let (_, core, _) = ctx.parts();
     core.files.pin(base, path, exclusive);
     core.datafiles.insert(base, Datafile::hold(resources));

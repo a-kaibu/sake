@@ -181,7 +181,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert!(!half.covers(0));
     let source = over(Contents::of(vec![7; 32]), false, Action::Draw(Rc::new(half)));
     let expected = [vec![7; 4], [255, 0, 51, 255].repeat(3), vec![7; 16]].concat();
-    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![vec![surface(4, 2)]]), truncates: false };
+    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![vec![surface(4, 2)]]), truncates: false, line: false };
     let copy = Rc::new(square(parse(Stage::Pixel, &words(0, &samples())).unwrap(), vec![(0, texture)], Vec::new(), [4, 2]));
     assert!(copy.covers(0));
     let made = over(Contents::of(vec![0; 32]), copy.covers(0), Action::Draw(Rc::clone(&copy)));

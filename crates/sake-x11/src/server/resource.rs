@@ -7,7 +7,7 @@ use sake_ordered::BTreeMap as Map;
 
 use super::id::{ContextId, FontId, PixmapId};
 use super::image::{Paint, Picture};
-use super::line::Line;
+use super::line::{Dashes, Line};
 use super::{Client, owner};
 use crate::font::Face;
 use crate::region::Region;
@@ -51,6 +51,7 @@ pub(super) struct Context {
     pub(super) clip: Option<Region>,
     pub(super) paint: Paint,
     pub(super) line: Line,
+    pub(super) dashes: Dashes,
     /// fill-rule が Winding。偽なら EvenOdd。
     pub(super) winding: bool,
     /// arc-mode が `PieSlice`。偽なら `Chord`。
@@ -71,6 +72,8 @@ impl Context {
             4 => self.line.width = from.line.width,
             5 => self.line.style = from.line.style,
             6 => self.line.cap = from.line.cap,
+            20 => self.dashes.offset = from.dashes.offset,
+            21 => self.dashes.take_lengths(&from.dashes),
             8 => self.paint.solid = from.paint.solid,
             9 => self.winding = from.winding,
             14 => self.font = from.font,

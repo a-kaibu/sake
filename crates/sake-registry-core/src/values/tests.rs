@@ -1,3 +1,4 @@
+use crate::keys::Need;
 use proptest::prelude::*;
 
 use super::*;
@@ -47,7 +48,7 @@ proptest! {
         let (writer, _) = machine.create(base, "k", 0x3);
         machine.store(writer, "v", (REG_SZ, &text));
         let (reader, _) = machine.create(base, "k", 0x1);
-        let id = machine.keys().resolve(reader).unwrap().unwrap().id;
+        let id = machine.keys().lookup(reader, Need::Nothing).unwrap().unwrap().id;
         let before = machine.registry.node(id).unwrap().values.clone();
         prop_assert_eq!(machine.store(reader, "v", (REG_SZ, "other")), WinError::ACCESS_DENIED.number());
         machine.spell(Encoding::Ansi, NAME, "v");

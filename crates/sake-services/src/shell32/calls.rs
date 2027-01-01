@@ -37,7 +37,7 @@ pub(super) static APIS: [Api; 24] = [
     api!(Shell32, "SHGetKnownFolderPath", pure(mut lent) folders::calls::sh_get_known_folder_path, loads FolderPath),
     api!(Shell32, "SHGetPathFromIDListA", pure(mut lent) itemlist::calls::sh_get_path_from_id_list_a),
     api!(Shell32, "SHGetPathFromIDListW", pure(mut lent) itemlist::calls::sh_get_path_from_id_list_w),
-    api!(Shell32, "SHGetPropertyStoreForWindow", narrow pure(mut lent) store::calls::sh_get_property_store_for_window, loads Unmeasured),
+    api!(Shell32, "SHGetPropertyStoreForWindow", pure(mut lent) store::calls::sh_get_property_store_for_window, loads Unmeasured),
     api!(Shell32, "SHGetSpecialFolderLocation", pure(mut lent) itemlist::calls::sh_get_special_folder_location, loads FolderList),
     api!(Shell32, "SHGetSpecialFolderPathA", pure(mut lent) folders::calls::sh_get_special_folder_path_a, loads FolderPath),
     api!(Shell32, "SHGetSpecialFolderPathW", pure(mut lent) folders::calls::sh_get_special_folder_path_w, loads FolderPath),

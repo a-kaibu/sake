@@ -11,10 +11,11 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
-use crate::answers::{Buffer, Reading, read_as, unit_of};
+use crate::answers::{Buffer, Reading, read_as};
 use crate::cases::RegistryCase;
+use crate::class::{Class, Queried, Written, queried};
 use crate::create::{CHILD_MUST_BE_VOLATILE, Path, create_path};
-use crate::keys::{Form, Keys, Opened, Stop, finish, len32, lost, refused};
+use crate::keys::{Form, Keys, Need, Opened, Stop, finish, len32, lost, refused};
 use crate::tree::{Data, Lasting, Node, REG_SZ, TextKind};
 use crate::values::found;
 
@@ -25,6 +26,7 @@ const LONGEST: usize = 0x1_0000;
 struct Totals {
     keys: u32,
     longest_key: u32,
+    longest_class: u32,
     values: u32,
     longest_value: u32,
     longest_data: u32,
@@ -33,7 +35,7 @@ struct Totals {
 /// `node` の子と値の数と、[`crate::tree`] が持つ長さの最大。
 fn totals(node: &Node) -> Result<Totals, Halt> {
     let (children, values) = (&node.children, &node.values);
-    Ok(Totals { keys: len32(children.len())?, longest_key: len32(children.longest_name())?, values: len32(values.len())?, longest_value: len32(values.longest_name())?, longest_data: len32(values.longest_data())? })
+    Ok(Totals { keys: len32(children.len())?, longest_key: len32(children.longest_name())?, longest_class: len32(children.longest_class())?, values: len32(values.len())?, longest_value: len32(values.longest_name())?, longest_data: len32(values.longest_data())? })
 }
 
 /// `RegQueryInfoKey` の引数。
@@ -43,7 +45,7 @@ type InfoArgs = (Hkey, Va, Va, Va, Va, Va, Va, Va, Va, Va, Va, Va);
 ///
 /// # 契約
 /// - 拒む: 記述子の大きさ、Windows の持つキー、書けない受け取り先
-/// - 後: クラスは空 (クラスのあるキーは作れない)。値の中身の最大は、どちらの版も UTF-16 で持つ大きさ。長さの最大は、空でなかった間の最大 @test(sake::guests regmax::the_default_host_matches_windows)。キーでないハンドルは、NULL でなければ
+/// - 後: クラスの返し方は [`queried`] の通りで、断るときもほかの受け取り先は書く。クラスの入れ物が NULL なら、子のクラスの最大の受け取り先があるときだけ長さを返す @test(sake::guests regclass::the_default_host_matches_windows)。値の中身の最大は、どちらの版も UTF-16 で持つ大きさ。長さの最大は、空でなかった間の最大 @test(sake::guests regmax::the_default_host_matches_windows)。キーでないハンドルは、NULL でなければ
 ///   受け取り先の全てを 0 にして ERROR_INVALID_HANDLE @test(the_totals_count_every_child_and_value) @test(sake::guests reginfo::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -62,31 +64,38 @@ fn query_info(keys: &mut Keys<'_>, chars: Encoding, (key, class, class_len, rese
         return Err(refused(RegistryCase::SecurityDescriptorSize).into());
     }
     let counted = [children, longest_key, longest_class, values, longest_value, longest_data];
-    let Some(Opened { id, rights }) = keys.resolve(key)? else {
-        if key.0 != 0 {
-            keys.put(class_len, 0)?;
-            for receiver in counted {
-                keys.put(receiver, 0)?;
+    let Opened { id, .. } = match keys.lookup(key, Need::Query)? {
+        Ok(opened) => opened,
+        Err(unusable) => {
+            if key.0 != 0 {
+                keys.put(class_len, 0)?;
+                for receiver in counted {
+                    keys.put(receiver, 0)?;
+                }
+                keys.put_time(time, Some(0))?;
             }
-            keys.put_time(time, Some(0))?;
+            return Err(Stop::Told(unusable.error()));
         }
-        return Err(Stop::Told(WinError::INVALID_HANDLE));
     };
     let node = keys.whole(id)?;
-    if !rights.query() {
-        return Err(Stop::Told(WinError::ACCESS_DENIED));
-    }
     let written = node.written;
     let totals = totals(node)?;
-    if class.get() != 0 && keys.argument(class_len)? > 0 {
-        keys.put_bytes(class, &unit_of(chars).terminated(&[]))?;
-    }
-    keys.put(class_len, 0)?;
-    let counts = [totals.keys, totals.longest_key, 0, totals.values, totals.longest_value, totals.longest_data];
+    let units = node.class.units().to_vec();
+    let length = len32(units.len())?;
+    // クラスの入れ物が無ければ、子のクラスの最大を受け取るときだけ長さを返す。
+    let reply = if class.get() == 0 {
+        Queried { status: Ok(()), length: if longest_class.get() == 0 { 0 } else { length }, written: Written::Nothing }
+    } else {
+        queried(chars, length, keys.argument(class_len)?)
+    };
+    keys.put_class(chars, class, &units, reply.written)?;
+    keys.put(class_len, reply.length)?;
+    let counts = [totals.keys, totals.longest_key, totals.longest_class, totals.values, totals.longest_value, totals.longest_data];
     for (receiver, count) in counted.into_iter().zip(counts) {
         keys.put(receiver, count)?;
     }
-    Ok(keys.put_time(time, written)?)
+    keys.put_time(time, written)?;
+    reply.status.map_err(Stop::Told)
 }
 
 impl Keys<'_> {
@@ -123,11 +132,15 @@ fn query_default(keys: &mut Keys<'_>, (key, name, data, size): (Hkey, Va, Va, Va
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
     let name = keys.name(Encoding::Ansi, name)?;
-    let Some(opened) = keys.resolve(key)? else {
-        if data.get() == 0 {
-            keys.put(size, 0)?;
+    let need = if name.is_empty() { Need::Query } else { Need::Nothing };
+    let opened = match keys.lookup(key, need)? {
+        Ok(opened) => opened,
+        Err(unusable) => {
+            if data.get() == 0 {
+                keys.put(size, 0)?;
+            }
+            return Err(Stop::Told(unusable.error()));
         }
-        return Err(Stop::Told(WinError::INVALID_HANDLE));
     };
     let (Reading { bytes, under, .. }, done) = match found(keys.below(opened, &name)?, &[])? {
         None => (Reading { kind: REG_SZ, bytes: vec![0], under: None }, Ok(())),
@@ -169,14 +182,12 @@ fn set_default(keys: &mut Keys<'_>, (key, name, kind, data, _size): (Hkey, Va, V
     let name = keys.name(Encoding::Ansi, name)?;
     let text = refuse_fault(keys.guest.c_string(data, LONGEST), RegistryCase::UnreadableArgs)?.ok_or_else(|| refused(RegistryCase::UnreadableArgs))?;
     let text = codepage::wide(&text, keys.code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleString))?;
-    let Opened { id: from, rights } = keys.opened(key)?;
-    if name.is_empty() && !rights.set() {
-        return Err(Stop::Told(WinError::ACCESS_DENIED));
-    }
+    let need = if name.is_empty() { Need::Set } else { Need::Nothing };
+    let from = keys.opened(key, need)?.id;
     let at = if name.is_empty() {
         from
     } else {
-        let Path::Reached(at, _) = create_path(keys.registry, from, &name, (keys.now, Lasting::Kept))? else {
+        let Path::Reached(at, _) = create_path(keys.registry, from, &name, (keys.now, Lasting::Kept, &Class::default()))? else {
             return Err(Stop::Told(CHILD_MUST_BE_VOLATILE));
         };
         at

@@ -81,6 +81,8 @@ pub struct Texture {
     pub surfaces: Surfaces,
     /// 8 ビットの線形の標本の端数を切り捨てるか ([`Recipe::passes_through`] のシェーダーが、混ぜずに 8 ビットの描く先へ書くとき)。
     pub truncates: bool,
+    /// 1D のテクスチャか。異方性の取り方でも跡を引かない (guest/d3d11line.golden)。
+    pub line: bool,
 }
 
 /// テクスチャの見える面。
