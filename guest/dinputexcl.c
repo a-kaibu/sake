@@ -245,6 +245,7 @@ void entry(void) {
     line("class", RegisterClassA(&wc) != 0);
     window = CreateWindowExA(0, "SakeDinputExcl", "one", WS_POPUP, 100, 100, 200, 150, NULL, NULL, wc.instance, NULL);
     ShowWindow(window, SW_SHOWNORMAL);
+    line("last_input", take_last_input());
     SetForegroundWindow(window);
     settle();
     require_front();
@@ -289,6 +290,7 @@ void entry(void) {
     unacquire("keyboard.unacquire", keys);
     play_keys("keyboard.after", keys);
 
+    leave_keyboard_last();
     put("dinputexcl: end\r\n");
     ExitProcess(42);
 }
