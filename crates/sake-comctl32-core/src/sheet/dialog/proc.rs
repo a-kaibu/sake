@@ -111,6 +111,6 @@ pub(super) fn resumed(mut state: Sheets<'_>, next: Next, reply: Told) -> Procedu
         Next::Switching(stage) => switching::resumed(&mut state, stage, reply),
         Next::Stepping(stage) => stepping::resumed(&mut state, stage, reply),
         Next::Premature(stage) => premature::resumed(&mut state, stage, reply),
-        Next::Posted(stage) => posted::resumed(&mut state, stage, reply),
+        Next::Posted(stage) => posted::resumed(&state, stage, reply),
     }
 }

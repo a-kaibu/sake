@@ -189,7 +189,7 @@ pub(super) fn title(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedur
 ///
 /// # 契約
 /// - 拒む: 読めない文字列
-/// - 後: 元の文字と " Properties" と NUL @test(sake::guests sheettitle::the_default_host_matches_windows)
+/// - 後: 元の文字と " Properties" と NUL @test(sake::guests sheethelp::the_default_host_matches_windows)
 pub(super) fn composed(state: &mut Sheets<'_>, caption: u32, wide: bool) -> Result<Vec<u8>, sake_winapi::step::Halt> {
     let mut bytes = Vec::new();
     let mut at = caption;

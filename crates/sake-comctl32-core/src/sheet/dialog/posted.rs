@@ -42,7 +42,7 @@ pub enum Stage {
 /// # 契約
 /// - 拒む: 測っていない形
 /// - 後: 次の呼び出し @test(sake::guests sheetmsg::the_default_host_matches_windows)
-pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Procedure {
+pub(super) fn resumed(state: &Sheets<'_>, stage: Stage, reply: Told) -> Procedure {
     if stage == Stage::Finished {
         return done(0);
     }
@@ -51,11 +51,10 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     }
     let result = value(reply)?;
     match stage {
-        Stage::Unchanging => call(Export::Enable, vec![result, 0], Stage::Finished),
+        Stage::Unchanging | Stage::Disabling => call(Export::Enable, vec![result, 0], Stage::Finished),
         Stage::Named { hwnd } => call(Export::Item, vec![hwnd, IDOK], Stage::Captioning { hwnd, block: result }),
         Stage::Captioning { hwnd, block } => call(Export::SetWindowText { wide: false }, vec![result, block], Stage::Captioned { hwnd, block }),
         Stage::Captioned { hwnd, block } => call_after(vec![(block, "シートの閉じるの文字のブロック")], Target::Export(Export::Item), vec![hwnd, IDCANCEL], Stage::Disabling.into()),
-        Stage::Disabling => call(Export::Enable, vec![result, 0], Stage::Finished),
         Stage::Titling { hwnd, wide } => call(Export::SetWindowText { wide }, vec![hwnd, result], Stage::Titled { block: result }),
         Stage::Tabbed { hwnd } => call(Export::SetLong, vec![hwnd, DWLP_MSGRESULT, result], Stage::Answered),
         Stage::Queried { hwnd, index, wparam, lparam } => {
