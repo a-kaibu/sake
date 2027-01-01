@@ -11,6 +11,7 @@ use crate::state::{Core, Cpu, Reg, SegmentLoad, Vector, Width, canonical};
 
 pub mod cpuid;
 mod execute;
+mod far;
 mod frame;
 mod memory;
 mod mmx;
@@ -23,6 +24,7 @@ mod system;
 mod x87;
 
 pub use crate::decoded::Decoded;
+pub use far::{FarRequest, FarStop};
 pub use run::{run, run_remembering};
 pub use system::SystemRequest;
 
@@ -63,6 +65,9 @@ pub enum Exit {
     LoadSegment(SegmentLoad),
     /// システムのレジスタや記述子を調べる命令。値は OS が決めるので、状態は命令の前のままで、実行の統括が終える。
     System(SystemRequest),
+    /// コードセグメントをまたいで移る命令。記述子の表は OS が持つので、状態は命令の前のままで、実行の統括が
+    /// [`Cpu::transfer_far`] で終える。
+    Far(FarRequest),
 }
 
 /// [`run`] の結果。
@@ -239,7 +244,7 @@ const fn commit(cpu: &mut Cpu, next: &Core, vector: Option<&Vector>) {
 fn reported(op: Op, exit: Exit) -> Exit {
     match exit {
         Exit::Fault(fault) => Exit::Fault(op.reported(fault)),
-        Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) => exit,
+        Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) | Exit::Far(_) => exit,
     }
 }
 
@@ -259,7 +264,8 @@ pub const fn completed(exit: Exit) -> u64 {
         | Exit::Unsupported(_)
         | Exit::TimeStamp
         | Exit::LoadSegment(_)
-        | Exit::System(_) => 0,
+        | Exit::System(_)
+        | Exit::Far(_) => 0,
     }
 }
 

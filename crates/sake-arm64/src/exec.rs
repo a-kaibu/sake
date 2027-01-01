@@ -8,6 +8,7 @@ use sake_isa::{Access, Addr64, Bus, Gate, MemFault, Interpreted};
 
 pub(crate) mod data;
 mod arrange;
+mod crypto;
 mod float;
 mod memory;
 mod vector;
@@ -113,6 +114,7 @@ pub fn step_inst<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> Resu
         Inst::Vector(inst) => vector::execute(cpu, inst),
         Inst::Arrange(inst) => arrange::execute(cpu, inst),
         Inst::Float(inst) => float::execute(cpu, inst),
+        Inst::Crypto(inst) => crypto::execute(cpu, inst),
         Inst::Memory(inst) => memory::execute(cpu, bus, inst)?,
         Inst::VectorMemory(inst) => vector_memory::execute(cpu, bus, inst)?,
         Inst::System(inst) => {

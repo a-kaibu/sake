@@ -214,8 +214,8 @@ impl Parser {
             let kind = invocation.gives.ok_or(Refused::Invalid)?;
             return Ok(Expr { node: Node::Invoke(invocation.called, invocation.arguments, invocation.written), kind });
         }
-        if let Some((sampler, projected)) = crate::textures::lookup(word) && self.calls_unhidden(word) {
-            return self.sampled(depth, sampler, projected);
+        if let Some(form) = crate::textures::lookup(word) && self.calls_unhidden(word) {
+            return self.sampled(depth, form);
         }
         if self.calls_builtin(word) {
             return self.invocation(word, depth);

@@ -263,7 +263,7 @@ mod matrices;
 #[test]
 fn samplers_are_told_apart() {
     assert_eq!([Kind::Sampler1D, Kind::Sampler2D, Kind::Float].map(Kind::is_sampler), [true, true, false]);
-    assert_eq!(crate::textures::lookup(b"texture1DProj"), Some((Kind::Sampler1D, true)));
+    assert_eq!(crate::textures::lookup(b"texture1DProj"), Some(crate::textures::Form { kind: Kind::Sampler1D, projected: true, levelled: false }));
     assert_eq!(crate::textures::lookup(b"texture3D"), None);
 }
 

@@ -111,6 +111,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         15 => Call::RemoveLinkAttribute,
         16 => Call::RemoveOpenAttribute,
         92 => Call::Personality,
+        117 => Call::Trace,
         124 => Call::Yield,
         223 => Call::Advise,
         285 => Call::CopyRange,

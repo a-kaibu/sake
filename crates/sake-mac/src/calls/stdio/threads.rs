@@ -32,6 +32,8 @@ pub struct Local {
     pub(super) variables: Variables,
     /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
     pub(super) sorts: Vec<sorting::Sorting>,
+    /// 途中の `_Unwind_*`。後始末の中の呼び出しは後ろに積む。
+    pub(super) unwinds: Vec<super::unwinding::Unwinding>,
     /// 途中の `nanosleep` が起きる時刻。
     pub(super) sleeping: Option<u64>,
 }

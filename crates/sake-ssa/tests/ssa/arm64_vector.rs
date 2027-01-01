@@ -25,6 +25,26 @@ fn edges(n: u128, exponent: u32) -> u128 {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
+    /// AES・SHA・PMULL (1Q) の全ての命令の持ち上げは、簡約の後も参照実行器と同じ値になる。
+    #[test]
+    fn arm64_crypto_matches_the_reference(d in any::<u128>(), n in any::<u128>(), m in any::<u128>()) {
+        // v0 へ、v1 (と v2) から。
+        let pairs = [0x4E28_4820u32, 0x4E28_5820, 0x4E28_6820, 0x4E28_7820, 0x5E28_0820, 0x5E28_1820, 0x5E28_2820];
+        let triples = [0x5E02_0020u32, 0x5E02_1020, 0x5E02_2020, 0x5E02_3020, 0x5E02_4020, 0x5E02_5020, 0x5E02_6020, 0x0EE2_E020, 0x4EE2_E020];
+        for word in pairs.into_iter().chain(triples) {
+            let ram = program(&[word]);
+            let lifted = simplify(&block(&mut ram.clone(), CODE, BlockLimit::ONE));
+            prop_assert_eq!(lifted.steps.len(), 1, "{:#010x}", word);
+            let mut cpu = Cpu::new(CODE);
+            for (index, value) in [d, n, m].into_iter().enumerate() {
+                cpu.set_vector(Vreg::new(u8::try_from(index).unwrap()), value);
+            }
+            let entry = cpu;
+            step(&mut cpu, &mut ram.clone()).unwrap();
+            prop_assert_eq!(eval_watched(&lifted, &entry, &mut ram.clone(), |_| false).unwrap().cpu, cpu, "{:#010x}", word);
+        }
+    }
+
     /// ベクトルの CLZ・CLS・PMUL・PMULL の全ての幅の持ち上げは、簡約の後も参照実行器と同じ値になる。
     #[test]
     fn arm64_vector_bit_operations_match_the_reference(old in any::<u128>(), n in any::<u128>(), m in any::<u128>()) {

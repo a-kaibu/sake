@@ -1647,6 +1647,7 @@ static sword polled(sword fd) {
 #include "filesize.h"
 #include "memlimit.h"
 #include "uring_buffers.h"
+#include "uring_links.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -5470,6 +5471,7 @@ static void path_opens(void) {
 
 #include "pidfd.h"
 #include "cpulimit.h"
+#include "processcount.h"
 
 int start(word *stack) {
     word count = stack[0];
@@ -5525,6 +5527,8 @@ int start(word *stack) {
     else if (same(scene, "unnamed_files")) unnamed_files();
     else if (same(scene, "shared_files")) shared_files();
     else if (same(scene, "cpu_limits")) cpu_limits();
+    else if (same(scene, "process_counts")) process_counts();
+    else if (same(scene, "process_counts_as_root")) process_counts_as_root();
     else if (same(scene, "placed")) placed();
     else if (same(scene, "quiet")) text("ran\n");
     else if (same(scene, "inotify_child")) inotify_child();
@@ -5594,6 +5598,7 @@ int start(word *stack) {
     else if (same(scene, "ring_events")) ring_events();
     else if (same(scene, "ring_files")) ring_registered_files();
     else if (same(scene, "ring_buffers")) ring_registered_buffers();
+    else if (same(scene, "ring_links")) ring_links();
     else if (same(scene, "ring_orphans")) ring_orphans();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();

@@ -3,8 +3,8 @@
 use sake_geom::Rect;
 
 use self::zero::pixels;
-use super::id::ContextId;
-use super::{Code, Fail, Server, Unsupported};
+use super::point::shapes;
+use super::{Fail, Server, Unsupported};
 use crate::wire::Fields;
 
 mod angle;
@@ -27,18 +27,8 @@ const LARGEST: u16 = 800;
 const POLY_ARC: u8 = 68;
 const FILL_ARC: u8 = 71;
 
-/// drawable と GC の番号と、12 バイトずつの弧の並び。
-fn arcs(fields: &mut Fields<'_>) -> Result<(u32, ContextId, Vec<Arc>), Fail> {
-    let drawable = fields.u32()?;
-    let context = ContextId(fields.u32()?);
-    if !fields.remaining().is_multiple_of(12) {
-        return Err(Fail::Error(Code::Length, 0));
-    }
-    let mut arcs = Vec::with_capacity(fields.remaining() / 12);
-    while fields.remaining() > 0 {
-        arcs.push(Arc { x: fields.i16()?, y: fields.i16()?, width: fields.u16()?, height: fields.u16()?, start: fields.i16()?, sweep: fields.i16()? });
-    }
-    Ok((drawable, context, arcs))
+fn arc(fields: &mut Fields<'_>) -> Result<Arc, Fail> {
+    Ok(Arc { x: fields.i16()?, y: fields.i16()?, width: fields.u16()?, height: fields.u16()?, start: fields.i16()?, sweep: fields.i16()? })
 }
 
 /// 高さ 1 の横の区間。
@@ -49,7 +39,7 @@ fn run(left: i64, y: i64, width: i64) -> Rect<i32> {
 
 impl Server {
     pub(super) fn poly_arc(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let (drawable, id, arcs) = arcs(fields)?;
+        let (drawable, id, arcs) = shapes(fields, 12, arc)?;
         let (target, context) = self.thin(drawable, id, POLY_ARC)?;
         if arcs.iter().any(|arc| arc.width != arc.height && (arc.width > LARGEST || arc.height > LARGEST)) {
             return Err(Fail::Unsupported(Unsupported::Argument(POLY_ARC)));
@@ -62,7 +52,7 @@ impl Server {
     }
 
     pub(super) fn poly_fill_arc(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let (drawable, id, arcs) = arcs(fields)?;
+        let (drawable, id, arcs) = shapes(fields, 12, arc)?;
         let (target, context) = self.drawing(drawable, id)?;
         for arc in &arcs {
             let areas: Vec<Rect<i32>> = fill::spans(arc, context.pie).into_iter().map(|(left, y, width)| run(left, y, width)).collect();

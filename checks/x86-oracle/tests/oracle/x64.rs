@@ -2,7 +2,7 @@
 
 use x86_oracle::PAGE;
 use x86_oracle::traced::{CODE, State, Stop, Traced};
-use x86_oracle::x64::{Peer, agree, beyond_48_bits, vendor};
+use x86_oracle::x64::{Peer, agree, agree_far, beyond_48_bits, vendor};
 
 /// 子は、親が低い番地に作った頁を引き継がない (引き継ぐと、無いはずの番地への読み書きが成功する)。
 #[test]
@@ -72,4 +72,10 @@ fn only_addresses_beyond_48_bits_excuse_a_different_stop() {
 #[test]
 fn random_instructions_match_the_cpu() {
     agree(Traced::new, Peer::Cpu(vendor()));
+}
+
+/// 無作為な遠い分岐、呼び出し、復帰、IRET を、試験を動かしている CPU と比べる。
+#[test]
+fn random_far_transfers_match_the_cpu() {
+    agree_far(Traced::new, Peer::Cpu(vendor()));
 }
