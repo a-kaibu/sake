@@ -17,7 +17,7 @@ use crate::{Hwnd, Role, User};
 
 /// 活性を移す組。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Hidden {
+pub(crate) enum Hidden {
     /// 持ち主の子になった活性のダイアログから、同じ持ち主の持つ隠れたダイアログ `popup` へ。
     FromAdopted { child: Hwnd, popup: Hwnd, owner: Hwnd },
     /// 活性の隠れたダイアログ `popup` から、持ち主 `owner` へ。
@@ -27,8 +27,8 @@ pub(super) enum Hidden {
 /// 活性のウィンドウから `to` への移りが、測った二つの形のどちらかなら、その組。
 ///
 /// # 契約
-/// - 後: 上の形なら組、他は `None` @test(sake::guests dlgafter::the_default_host_matches_windows)
-pub(super) fn shape(user: &User, to: Hwnd) -> Option<Hidden> {
+/// - 後: 上の形なら組、他は `None` @test(sake::guests dlgafter::the_default_host_matches_windows) @test(sake::guests dlgmade::the_default_host_matches_windows)
+pub(crate) fn shape(user: &User, to: Hwnd) -> Option<Hidden> {
     let activation = &user.desktop.activation;
     let from = activation.active().filter(|_| activation.focused() && activation.behind())?;
     if user.windows.values().any(|window| crate::family::listed(window.family) && window.visible()) {
@@ -51,7 +51,7 @@ pub(super) fn shape(user: &User, to: Hwnd) -> Option<Hidden> {
 ///
 /// # 契約
 /// - 後: モジュールの初めの順の列を始める @test(sake::guests dlgafter::the_default_host_matches_windows)
-pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, shape: Hidden, then: Done) -> Result<Reply, End> {
+pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, shape: Hidden, then: Done) -> Result<Reply, End> {
     let (from, to, order) = match shape {
         Hidden::FromAdopted { child, popup, owner } => {
             (child, popup, [positioning(popup, OTHER_APP_WINDOW, input::SWP_ZORDER), positioning(owner, OTHER_APP_WINDOW, SWP_OWNER_RAISE)])

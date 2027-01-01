@@ -135,6 +135,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         424 => Call::SignalDescriptor,
         434 => Call::ProcessDescriptor,
         309 => Call::CurrentProcessor,
+        310 => Call::PeerRead,
+        311 => Call::PeerWrite,
         251 => Call::SetIoPriority,
         252 => Call::IoPriority,
         253 => Call::Notify(NotifyCall::Init),

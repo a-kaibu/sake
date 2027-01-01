@@ -22,8 +22,8 @@ impl Frame {
     /// # 契約
     /// - 後: [`Frame::images`] が同じ中身を返す @test(images_go_in_and_out)
     #[must_use]
-    pub(crate) fn offscreen([width, height]: [u32; 2], images: &Images) -> Frame {
-        let mut frame = Frame::new(OFFSCREEN, Size { width, height });
+    pub(crate) fn offscreen(([width, height], depth): ([u32; 2], Depth), images: &Images) -> Frame {
+        let mut frame = Frame::new(Format { depth, ..OFFSCREEN }, Size { width, height });
         let channels = frame.channels();
         for (to, &[red, green, blue, _]) in frame.front.iter_mut().zip(&images.color) {
             *to = channels.pack([red, green, blue]);

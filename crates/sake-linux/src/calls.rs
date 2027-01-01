@@ -43,7 +43,7 @@ mod outcome;
 mod perform;
 mod process;
 pub use self::call::{Call, Request, SchedulerCall};
-pub use self::outcome::{Outcome, ToldRead, JobCall, Sending, Tracing, Await, Information};
+pub use self::outcome::{Outcome, ToldRead, JobCall, Sending, Tracing, Await, Information, PeerMemory};
 pub use self::process::Spawn;
 use self::process::{kill, thread_kill, spawned, unmade, await_child};
 use self::values::{answer, narrow, transfer, widen};

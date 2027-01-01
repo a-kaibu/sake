@@ -66,6 +66,8 @@ struct Spot<'a> {
     at: [f32; 2],
     /// 異方性の取り方の跡。
     found: Option<stretched::Footprint>,
+    /// テクセルの番号に足すずれ。
+    moved: [i32; 3],
 }
 
 /// 比べる標本の相手。
@@ -112,7 +114,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の四つの要素。無い要素は 0・0・0・1、段が無ければ 0 @test(texels_are_mixed_in_order) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    pub(super) fn sample(&self, bytes: &[u8], sampler: &Sampler, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register {
+    pub(super) fn sample(&self, bytes: &[u8], sampler: &Sampler, at: &Register, level: Level<'_>, reference: Option<&Lane>, moved: [i32; 3]) -> Register {
         let mut made = [NONE; PARTS];
         let Some(first) = self.surfaces.first() else { return made };
         let count = u16::clamped(self.surfaces.count());
@@ -127,7 +129,7 @@ impl Texture {
                 Some(found) => found.lod,
                 None => lod,
             }, count);
-            let spot = Spot { stack, at, found };
+            let spot = Spot { stack, at, found, moved };
             let value = match (sampler.reduction, reference.and_then(|reference| reference.get(lane).copied())) {
                 (Reduction::Compare(compare), Some(word)) => self.compared(bytes, sampler, spot, chosen, Against { compare, reference: f32::from_bits(word) }),
                 _ => self.lane(bytes, sampler, spot, chosen),
@@ -145,7 +147,7 @@ impl Texture {
         let count = u16::clamped(self.surfaces.count());
         let [u, v] = at;
         let (stack, at) = self.surfaces.spot([u, v, 0.0]);
-        self.lane(bytes, sampler, Spot { stack, at, found: None }, sampler.choose(lod, count))
+        self.lane(bytes, sampler, Spot { stack, at, found: None, moved: [0; 3] }, sampler.choose(lod, count))
     }
 
     /// 一つの座標の標本。
@@ -225,20 +227,20 @@ impl Texture {
     /// # 契約
     /// - 後: 端数が 0 なら一つの段の標本。無い段は一番小さい段 @test(texels_are_mixed_in_order)
     #[inline]
-    fn mixed<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(bytes: &[u8], sampler: &Sampler, Spot { stack, at, found }: Spot, chosen: Chosen, load: F) -> Four<T> {
+    fn mixed<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(bytes: &[u8], sampler: &Sampler, Spot { stack, at, found, moved }: Spot, chosen: Chosen, load: F) -> Four<T> {
         let blend = sampler.blend(chosen);
         let level = |level: usize| {
             let flat = |surface: Option<Slab>| Sheet { bytes, surface: surface.absent(Absent::PastEnd, Slab { offset: 0, row: 0, width: 1, height: 1 }) };
             let levels = match stack {
                 Stack::Flat(levels) => levels,
-                Stack::Deep(levels, depth) => return volume::sample(bytes, levels.get(level).or(levels.last()).map(Vec::as_slice).absent(Absent::PastEnd, &[]), depth, at, blend, sampler, &load),
+                Stack::Deep(levels, depth) => return volume::sample(bytes, levels.get(level).or(levels.last()).map(Vec::as_slice).absent(Absent::PastEnd, &[]), (depth, at, moved), blend, sampler, &load),
                 // 立方体は `lane` が先に分ける。
                 Stack::Cube(_, faces, face) => faces.get(face.index()).map(Vec::as_slice).absent(Absent::PastEnd, &[]),
             };
             let sheet = flat(levels.get(level).or(levels.last()).copied());
             match &found {
-                Some(found) => found.gathered(sampler.reduction, [f32::from(sheet.surface.width), f32::from(sheet.surface.height)], at, |at| sheet.sample(at, blend, sampler, &load)),
-                None => sheet.sample(at, blend, sampler, &load),
+                Some(found) => found.gathered(sampler.reduction, [f32::from(sheet.surface.width), f32::from(sheet.surface.height)], at, |at| sheet.sample(at, moved, blend, sampler, &load)),
+                None => sheet.sample(at, moved, blend, sampler, &load),
             }
         };
         let near = level(chosen.level);

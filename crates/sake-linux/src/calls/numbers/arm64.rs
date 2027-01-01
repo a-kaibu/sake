@@ -181,6 +181,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         189 => Call::Message(MessageCall::Send),
         171 => Call::AdjustTime(Layout::Wide),
         266 => Call::AdjustClock(Layout::Wide),
+        270 => Call::PeerRead,
+        271 => Call::PeerWrite,
         31 => Call::IoPriority,
         140 => Call::SetPriority,
         141 => Call::Priority,
