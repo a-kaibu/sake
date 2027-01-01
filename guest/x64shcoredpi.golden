@@ -1,0 +1,5 @@
+set=0x00000000
+get=0x00000000
+ awareness=0x00000002
+scale=0x00000000
+ factor=0x00000064

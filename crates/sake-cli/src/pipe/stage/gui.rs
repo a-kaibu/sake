@@ -10,7 +10,7 @@ use sake::run::{FontList, PopupMenus};
 use sake_host_native::{NativeHost, Pipe};
 
 use super::super::gui::{self, Gui, Output};
-use super::{Stage, failed};
+use super::Stage;
 use crate::mount::Mount;
 use crate::{USAGE, read};
 
@@ -60,14 +60,15 @@ pub(super) fn gui<'r>(words: &[String], output: Option<Rc<RefCell<Pipe>>>) -> Re
         let started = crate::agent::linux::start(host, disk, &words, crate::agent::linux::options()).map_err(usage)?;
         return Ok(Stage::GuiLinux(Box::new(Gui::new(started, script, output))));
     }
-    if crate::agent::mac::is_macho(&path) {
+    if crate::agent::mac::is_macho(&path) || crate::agent::mac::is_bundle(&path) {
         no_fonts()?;
         no_mounts()?;
-        let contents = read(&path)?;
-        let words: Vec<&[u8]> = script.command.iter().map(String::as_bytes).collect();
-        let Some(name) = words.first().copied() else { return Err(ExitCode::from(USAGE)) };
-        let files = sake_mac::home::files().map_err(|why| failed("標準の記述子", &why))?;
-        let program = sake_mac::run::Program { exe: &contents, contents: sake_mac::stack::Contents { path: name, arguments: &words, environment: &[] } };
+        let launched = crate::screen::launched(&path)?;
+        let name = launched.path.as_bytes();
+        let mut words: Vec<&[u8]> = vec![name];
+        words.extend(arguments.iter().map(String::as_bytes));
+        let files = launched.files(&[])?;
+        let program = sake_mac::run::Program { exe: &launched.contents, contents: sake_mac::stack::Contents { path: name, arguments: &words, environment: &[] } };
         let started = crate::agent::mac::start(screen_host(PathBuf::new()), files, program, sake_mac::run::Options::default());
         return Ok(Stage::GuiMac(Box::new(Gui::new(started, script, output))));
     }

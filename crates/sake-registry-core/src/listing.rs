@@ -79,8 +79,8 @@ fn child_at(keys: &mut Keys<'_>, key: Hkey, index: Index) -> Result<(Vec<u16>, O
     if !rights.enumerate() {
         return Err(Stop::Told(WinError::ACCESS_DENIED));
     }
-    let child = node.children.values().nth(host_len(index.0)).ok_or(Stop::Told(NO_MORE_ITEMS))?;
-    let node = keys.node(*child)?;
+    let child = node.children.ids().nth(host_len(index.0)).ok_or(Stop::Told(NO_MORE_ITEMS))?;
+    let node = keys.node(child)?;
     Ok((node.name.clone(), node.written))
 }
 

@@ -176,6 +176,7 @@ pub mod stretched;
 pub mod styles;
 pub mod switches;
 pub mod tab;
+pub mod theme;
 pub mod tabbing;
 pub mod track;
 pub mod zoomed;
