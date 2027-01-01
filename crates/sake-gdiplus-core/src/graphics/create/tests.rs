@@ -28,6 +28,10 @@ impl DeviceContexts for Dcs {
         }
     }
 
+    fn chosen_font(&self, _: u32) -> Option<sake_winapi::device::ChosenFont> {
+        None
+    }
+
     fn program_clip(&self, handle: u32) -> Option<Vec<[i64; 4]>> {
         (handle == 0x10).then(|| vec![[1, 2, 3, 4]])
     }

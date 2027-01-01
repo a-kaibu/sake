@@ -765,3 +765,8 @@ MS Gothic の 11〜36px、滑らかさ 5 通り、並べ方 2 通りで、`Hotke
 - `GdipCreateBitmapFromHBITMAP` は、1・4・8 ビットの DIB をその色の番号の並びに、555・565・24・32 ビットをそれぞれの色の並びにする。画面の装置のビットマップは 32 ビット (上の 8 ビットは画素に残り、色を読むと不透明)、白黒は 1 ビットの黒と白。解像度は 96。行の幅は負の数 (下の行から並ぶ) で、画素の使わないビットは 0。
 - ビットマップでないハンドルは NULL を書いて Win32Error。
 - 絵の印は 0x52010 に画素の並びの印を足した数。写して書くと画素の並びの印だけになり、流れから読んだ絵の印は変わらない。回したり裏返したりした絵は、どの絵も画素の並びの印だけになる。
+
+## DC のフォントから作るフォント (guest/gdipfdc.golden)
+
+- `GdipCreateFontFromDC` は DC に選んであるフォントの LOGFONT を `GdipCreateFontFromLogfontW` に渡したのと同じ。DC が NULL なら InvalidParameter、DC でなければ NULL を書いて NotTrueTypeFont。
+- MM_TWIPS の DC では -320 の高さが 315 になり、装置の画素に直した大きさを論理の単位に戻している。sake は MM_TEXT で世界の変換が単位の DC のほかは拒む (LOGFONT からの作成も同じ)。
