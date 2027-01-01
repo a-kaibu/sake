@@ -42,7 +42,7 @@ pub(crate) fn ring(process: &mut ProcessState, signals: &mut Signals, suspended:
 ///
 /// # 契約
 /// - 拒む: 残せなければ、内部の食い違い
-/// - 後: 今の上限を超えるたびに SIGXCPU を一つ残して今の上限を 1 秒上げ、上げられる上限を超えれば SIGKILL @test(processes_behave_like_linux)
+/// - 後: 今の上限を超えるたびに SIGXCPU を一つ残して今の上限を 1 秒上げ、上げられる上限を超えれば SIGKILL @test(cpu_time_is_limited_like_linux)
 pub(super) fn overran(process: &mut ProcessState, signals: &mut Signals) -> Result<Option<Signal>, End> {
     match process.limits.charge(process.account.own.time) {
         None => Ok(None),
