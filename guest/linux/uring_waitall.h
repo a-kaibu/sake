@@ -111,9 +111,30 @@ static void ring_chain_left(struct ring_view *ring) {
     ring_shut(ends);
 }
 
+// 操作を残した要求も、起こされると取り消される。
+static void ring_receive_left(struct ring_view *ring) {
+    int ends[2];
+    ring_pair(ends, 1);
+    sword child = fork_process();
+    if (child == 0) {
+        ring_timed(ring, ring_recv_of(ends[1], 8, 0), 321);
+        number("submitted", ring_enter(ring->fd, 1, 0, 0));
+        leave(0);
+    }
+    reap(child);
+    ring_pause(20);
+    ring_drain(ring);
+    number("write", call3(CALL_WRITE, (word)ends[0], (word) "k", 1));
+    ring_pause(20);
+    ring_drain(ring);
+    number("left for the next", call5(CALL_RECVFROM, (word)ends[1], (word)ring_buffer, 4, DONT_WAIT_NOW, 0));
+    ring_shut(ends);
+}
+
 static void ring_chain_orphans(void) {
     struct ring_view ring;
     ring_open_view(&ring, 8, 0);
     ring_chain_left(&ring);
+    ring_receive_left(&ring);
     call3(CALL_CLOSE, (word)ring.fd, 0, 0);
 }

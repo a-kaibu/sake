@@ -75,7 +75,7 @@ pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, d
     loop {
         let mut happened = Vec::new();
         for (number, instance) in rings.instances() {
-            for poll in instance.polls.newest_first().filter(|poll| poll.then.is_none()) {
+            for poll in instance.polls.newest_first().filter(|poll| poll.then.is_none() || poll.orphaned) {
                 let sensed = sense(rings, (&mut *space, &mut *disk, &mut *input), poll.description, poll.events)?;
                 happened.push(((number, poll.description, poll.events), sensed.map(|sensed| sensed.happened)));
             }
