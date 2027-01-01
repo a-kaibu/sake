@@ -54,6 +54,69 @@ static void ask(const char *label, DWORD size, BOOL unicode) {
     put("\r\n");
 }
 
+static unsigned char whole[ROOM];
+
+static void dump(const char *label, DWORD count) {
+    static const char digits[] = "0123456789abcdef";
+    char line[65];
+    DWORD i, at = 0;
+    for (i = 0; i < count; i++) {
+        line[at++] = digits[block[i] >> 4];
+        line[at++] = digits[block[i] & 15];
+        if (at == 64 || i + 1 == count) {
+            line[at] = 0;
+            put(label);
+            put(" ");
+            put(line);
+            put("\r\n");
+            at = 0;
+        }
+    }
+}
+
+/* 大きさを 1 から full まで変えて、書いた範囲の終わりか、全ての大きさの結果との違いが変わる所を書く。 */
+static void sweep(void) {
+    DWORD size, i, last_end = 0xFFFFFFFFu, last_count = 0xFFFFFFFFu, last_first = 0, last_ok = 2;
+    for (size = 0; size <= full; size++) {
+        DWORD end = 0, count = 0, first = 0xFFFFFFFFu;
+        BOOL ok;
+        for (i = 0; i < ROOM; i++) {
+            block[i] = 0xCC;
+        }
+        ok = GetFileVersionInfoA(path, 0, size, block);
+        for (i = 0; i < ROOM; i++) {
+            if (block[i] != 0xCC) {
+                end = i + 1;
+            }
+        }
+        for (i = 0; i < end; i++) {
+            if (block[i] != whole[i]) {
+                count++;
+                if (first == 0xFFFFFFFFu) {
+                    first = i;
+                }
+            }
+        }
+        if (end != last_end || count != last_count || first != last_first || (DWORD)ok != last_ok) {
+            put("at=");
+            put_hex(size);
+            put(" ok=");
+            put_hex((DWORD)ok);
+            put(" end=");
+            put_hex(end);
+            put(" differ=");
+            put_hex(count);
+            put(" first=");
+            put_hex(first);
+            put("\r\n");
+            last_end = end;
+            last_count = count;
+            last_first = first;
+            last_ok = (DWORD)ok;
+        }
+    }
+}
+
 static void sizes(BOOL unicode) {
     DWORD len = (full - 4) / 2;
     ask("len", len, unicode);
@@ -82,8 +145,20 @@ void entry(void) {
     put(" size.w=");
     put_hex(GetFileVersionInfoSizeW(wide, &handle));
     put("\r\n");
+    for (i = 0; i < ROOM; i++) {
+        whole[i] = 0xCC;
+    }
+    GetFileVersionInfoA(path, 0, full, whole);
     sizes(FALSE);
     sizes(TRUE);
+    sweep();
+    for (i = 0; i < ROOM; i++) {
+        block[i] = 0xCC;
+    }
+    GetFileVersionInfoA(path, 0, full, block);
+    dump("full", (full - 4) / 2 + 4);
+    GetFileVersionInfoA(path, 0, 200, block);
+    dump("200", 112);
     put("verroom: exit\r\n");
     ExitProcess(42);
 }
