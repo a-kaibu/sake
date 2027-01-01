@@ -15977,6 +15977,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "disbar"
+about = "無効にしたウィンドウの DrawMenuBar を呼ぶゲスト (`guest/disbar.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "nullfocus"
 about = "SetFocus(NULL) で前面の見えるウィンドウと子からフォーカスを外すゲスト (`guest/nullfocus.c`)。"
 golden = true
