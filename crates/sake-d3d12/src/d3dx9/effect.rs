@@ -16,6 +16,7 @@ use sake_d3dx9_core::effect::operation::queries::{
     GetPassDesc, GetTechnique, GetTechniqueByName, GetTechniqueDesc,
 };
 use sake_d3dx9_core::effect::operation::run::{Begin, BeginPass, CommitChanges, End as EndEffect, EndPass, OnLostDevice, OnResetDevice};
+use sake_d3dx9_core::effect::operation::block::{ApplyParameterBlock, BeginParameterBlock, DeleteParameterBlock, EndParameterBlock};
 use sake_d3dx9_core::effect::operation::parameters::{
     GetFunction, GetFunctionByName, GetFunctionDesc, GetPixelShader, GetPool, GetVertexShader, QueryInterface, SetArrayRange, SetRawValue,
 };
@@ -126,10 +127,10 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
         Slot::Api(narrow!("ID3DXEffect::OnResetDevice", Scripted<OnResetDevice>)),
         Slot::Missing("ID3DXEffect::SetStateManager"),
         Slot::Missing("ID3DXEffect::GetStateManager"),
-        Slot::Missing("ID3DXEffect::BeginParameterBlock"),
-        Slot::Missing("ID3DXEffect::EndParameterBlock"),
-        Slot::Missing("ID3DXEffect::ApplyParameterBlock"),
-        Slot::Missing("ID3DXEffect::DeleteParameterBlock"),
+        Slot::Api(narrow!("ID3DXEffect::BeginParameterBlock", Scripted<BeginParameterBlock>)),
+        Slot::Api(narrow!("ID3DXEffect::EndParameterBlock", Scripted<EndParameterBlock>)),
+        Slot::Api(narrow!("ID3DXEffect::ApplyParameterBlock", Scripted<ApplyParameterBlock>)),
+        Slot::Api(narrow!("ID3DXEffect::DeleteParameterBlock", Scripted<DeleteParameterBlock>)),
         Slot::Missing("ID3DXEffect::CloneEffect"),
         Slot::Api(narrow!("ID3DXEffect::SetRawValue", Scripted<SetRawValue>)),
     ],
