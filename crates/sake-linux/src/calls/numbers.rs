@@ -6,6 +6,7 @@ use crate::calls::Call;
 mod arm64;
 mod file_call;
 mod i386;
+mod i386_files;
 mod x64;
 mod x64_files;
 

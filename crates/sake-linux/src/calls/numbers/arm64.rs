@@ -18,6 +18,7 @@ impl FileCall {
         Some(match number {
             17 => FileCall::Current,
             19 => FileCall::Counter,
+            74 => FileCall::SignalFile,
             23 => FileCall::Duplicate,
             24 => FileCall::DuplicateWith,
             25 => FileCall::DescriptorControl,
