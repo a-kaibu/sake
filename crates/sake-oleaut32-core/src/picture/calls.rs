@@ -8,6 +8,7 @@ use sake_winapi::args::{ComObject, Coord, DataLength, Extent, Hdc, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::WordOut;
+use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
 use super::{Dib, Gallery, Picture, at, bmp, bottom_up, himetric, jpeg};
@@ -218,20 +219,27 @@ impl Operation for Release {
     }
 }
 
+/// Render の描き終わりを待つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Drawn {
+    /// プログラムの番地の幅。
+    word: Word,
+}
+
 /// `IPicture::Render(自分, DC, x, y, cx, cy, 転送元の x, y, cx, cy, メタファイルの範囲)`。
 ///
 /// # 契約
 /// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、[`placement`] の拒む形は `Unsupported`
-/// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは、32 ビットでは変えず、x64 では 0 にする @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests x64olepic::the_default_host_matches_windows)
 pub struct Render;
 
 impl Operation for Render {
     type Args = (ComObject, Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va);
     type State<'a> = Gallery<'a>;
     type Ask = PictureAsk;
-    type Next = Answering;
+    type Next = Drawn;
 
-    fn start(state: Self::State<'_>, (this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds): Self::Args) -> Result<Step<PictureAsk, Answering>, Halt> {
+    fn start(state: Self::State<'_>, (this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds): Self::Args) -> Result<Step<PictureAsk, Drawn>, Halt> {
         let picture = state.pictures.picture(this.0).map_err(refused)?;
         if bounds.get() != 0 {
             return Err(refused(Oleaut32Case::MetafileBounds));
@@ -239,10 +247,13 @@ impl Operation for Render {
         let asked = render::Asked { x: x.0, y: y.0, cx: cx.0, cy: cy.0, src_x: src_x.0, src_y: src_y.0, src_cx: src_cx.0, src_cy: src_cy.0 };
         let (pixels, himetric) = picture.sizes();
         let origin = placement(pixels, himetric, asked).ok_or(refused(Oleaut32Case::RenderPartOrFlipped))?;
-        Ok(Step::Ask(PictureAsk::Draw { dc: dc.0, origin: at(origin), bitmap: picture.bitmap }, Answering(S_OK)))
+        Ok(Step::Ask(PictureAsk::Draw { dc: dc.0, origin: at(origin), bitmap: picture.bitmap }, Drawn { word: state.word }))
     }
 
-    fn resume(_: Self::State<'_>, Answering(value): Answering, _: Pictured) -> Result<Step<PictureAsk, Answering>, Halt> {
-        Ok(Step::Done(Answer::new(value)))
+    fn resume(_: Self::State<'_>, Drawn { word }: Drawn, _: Pictured) -> Result<Step<PictureAsk, Drawn>, Halt> {
+        Ok(Step::Done(match word {
+            Word::Narrow => Answer::new(S_OK),
+            Word::Wide => Answer::fail(WinError::SUCCESS, S_OK),
+        }))
     }
 }
