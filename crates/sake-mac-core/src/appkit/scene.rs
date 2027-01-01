@@ -57,6 +57,8 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
         Kind::Tabs { .. } => (Role::Tab, Text::new(&[]), Reach::Inert),
         Kind::Combo { list, .. } => (Role::ComboBox { value: Text::new(&list.value) }, Text::new(&[]), Reach::Press),
         Kind::Field { value, style: Style { editable: true, .. }, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),
+        // (キーウィンドウで打つ形は測っていないので、読むだけ)
+        Kind::Text { value, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Inert),
         Kind::Field { value, .. } => (Role::Label, Text::new(value), Reach::Inert),
         Kind::Button { title, look: Look::Push, .. } => (Role::Button { default: false }, Text::new(title), Reach::Press),
         Kind::Button { title, look: Look::CheckBox | Look::Toggle, toggle, .. } => (Role::CheckBox { check: mark(*toggle) }, Text::new(title), Reach::Press),
@@ -101,7 +103,7 @@ fn dialog(screen: &Screen, sheet: &Sheet) -> Element {
 #[must_use]
 pub fn scene(screen: &Screen) -> Scene {
     let mut shown: Vec<_> = screen.windows.iter().filter(|(_, window)| window.visible).collect();
-    shown.sort_by_key(|(_, window)| core::cmp::Reverse(window.raised));
+    shown.sort_by_key(|(_, window)| core::cmp::Reverse(window.depth()));
     // (メニューの行は一番前の窓に付ける)
     let mut bar = menu::bar(&screen.menus);
     let mut windows: Vec<Element> = shown.into_iter().map(|(at, window)| {

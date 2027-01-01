@@ -2,13 +2,19 @@
 //! 範囲、CONTEXT の読み書き。Windows の RtlDispatchException・RtlUnwind・RtlpExceptionHandler・
 //! RtlpUnwindHandler の扱いを、実装とは別に表に書いて比べる。
 
-use super::bottom::{Verdict, verdict};
-use super::context::{EXTENDED, decode, encode};
-use super::dispatch::{Next, after_exception, on_stack};
-use super::unwind::after_unwind;
-use super::*;
 use proptest::prelude::*;
 use sake_cpu::{Cpu, Flags, Reg};
+
+use super::answers::{Disposition, Nested, Next, Verdict, after_exception, after_unwind, verdict};
+use super::block::{Block, Kind, Stage};
+use super::context::{EXTENDED, decode, encode};
+use super::guard::guard_at;
+use super::record::{EXCEPTION_EXIT_UNWIND, EXCEPTION_NESTED_CALL, EXCEPTION_NONCONTINUABLE, EXCEPTION_STACK_INVALID, EXCEPTION_UNWIND, EXCEPTION_UNWINDING, ExceptionRecord, STATUS_INVALID_DISPOSITION, STATUS_NONCONTINUABLE_EXCEPTION};
+use super::thread::Stack;
+
+mod called;
+mod delivery;
+mod program;
 
 /// 全ての答え。
 const DISPOSITIONS: [Disposition; 5] = [Disposition::ContinueExecution, Disposition::ContinueSearch, Disposition::Nested, Disposition::Collided, Disposition::Invalid];
@@ -47,12 +53,28 @@ proptest! {
         prop_assert_eq!(Block::from_bytes(&block.bytes(at), other), None);
     }
 
-    /// 登録はスタックの中の 4 バイトの境にあり、二つの語が収まる。未処理の例外の関数の答えは、負なら続け、
-    /// 他は底まで巻き戻す。
+    /// 登録はスタックの中の 4 バイトの境にあり、語が全て収まる。
     #[test]
-    fn each_disposition_leads_where_windows_goes(reg: u32, limit: u32, base: u32, value: u32) {
-        let inside = reg >= limit && reg % 4 == 0 && u64::from(reg).wrapping_add(8) <= u64::from(base);
-        prop_assert_eq!(on_stack(reg, limit, base), inside);
+    fn a_registration_lies_inside_the_stack(limit: u32, size in 0u32..64, offset in 0u32..80, words in 1u32..4) {
+        let (base, at) = (limit.saturating_add(size), limit.saturating_add(offset));
+        let inside = at % 4 == 0 && u64::from(at).saturating_add(u64::from(words).saturating_mul(4)) <= u64::from(base);
+        prop_assert_eq!(Stack { base, limit }.holds(at, words), inside);
+        let above = Stack { base, limit: at.saturating_add(1) };
+        prop_assert!(!above.holds(at, words));
+    }
+
+    /// 呼び返しの登録は、呼び出しの ESP のすぐ下の 4 バイトの境に収まる。
+    #[test]
+    fn a_guard_sits_below_the_stack_pointer(esp in 16u32..) {
+        let reg = guard_at(esp);
+        prop_assert_eq!(reg % 4, 0);
+        let gap = reg.checked_add(8).and_then(|end| esp.checked_sub(end));
+        prop_assert!(gap.is_some_and(|gap| gap < 4));
+    }
+
+    /// 未処理の例外の関数の答えは、負なら続け、他は底まで巻き戻す。ハンドラの答えは Windows の表の通りに進む。
+    #[test]
+    fn each_disposition_leads_where_windows_goes(reg: u32, base: u32, value: u32) {
         let continues = i32::from_le_bytes(value.to_le_bytes()) < 0;
         prop_assert_eq!(verdict(value), if continues { Verdict::Continue } else { Verdict::Final });
         for disposition in DISPOSITIONS {

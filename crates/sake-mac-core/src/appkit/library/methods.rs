@@ -138,6 +138,20 @@ pub enum Window {
     IsMain,
     /// `-makeFirstResponder:`
     MakeFirstResponder,
+    /// `-initWithContentRect:styleMask:backing:defer:screen:`
+    InitOnScreen,
+    /// `-setContentView:`
+    SetContentView,
+    /// `-level`
+    Level,
+    /// `-setLevel:`
+    SetLevel,
+    /// `-canBecomeKeyWindow`
+    CanBecomeKey,
+    /// `-display`
+    Display,
+    /// `-setFrame:display:animate:`
+    SetFrameAnimated,
 }
 
 /// `NSView` と下のクラスのメソッド。
@@ -169,6 +183,8 @@ pub enum View {
     TextColor,
     /// `-[NSScrollView borderType]`
     Border,
+    /// `-[NSView setBounds:]`
+    SetBounds,
 }
 
 /// 部品の持ち物を決めるメソッド。

@@ -19,6 +19,7 @@ sake-ordered.workspace = true
 sake-pe.workspace = true
 sake-save.workspace = true
 sake-variant.workspace = true
+sake-win64.workspace = true
 sake-winapi.workspace = true
 sake-core.workspace = true
 sake-cpu.workspace = true
