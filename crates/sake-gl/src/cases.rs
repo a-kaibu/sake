@@ -12,6 +12,7 @@ sake_core::cases! {
         TableTooWide = "色の数が 2 の 24 乗を超える glColorTableEXT",
         EndedDc = "消した DC か、破棄したウィンドウの DC の画素の形式の選びと入れ替え",
         WholeWindowDc = "GetWindowDC の DC を OpenGL の描く先にする",
+        UndrawnFormat = "ドライバーの複数の標本か 8 ビットより深い色の画素の形式を描く先に選ぶ",
         ContextOfOtherSurface = "ウィンドウの DC で作った文脈をメモリ DC で、またはメモリ DC で作った文脈をウィンドウの DC で使う",
         CopyFromUnusedContext = "一度も今のものにしていない文脈からの wglCopyContext",
         CopyFromOtherThread = "別のスレッドの今の文脈からの wglCopyContext",

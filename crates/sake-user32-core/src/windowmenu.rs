@@ -11,6 +11,8 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 
+use crate::menu::Menus;
+
 /// ウィンドウのメニューと、並べた最上段の項目。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct WindowMenu {
@@ -50,6 +52,16 @@ impl WindowMenus {
     #[must_use]
     pub fn handle(&self, hwnd: Hwnd) -> Option<u32> {
         self.of(hwnd).map(|placed| placed.handle)
+    }
+
+    /// ウィンドウ `hwnd` にメニューの行が見えるか。項目の無いメニューは行を作らない (Windows 実機 guest/vclform.golden の
+    /// nccreate.setmenu.empty・menu.empty: クライアントは題名の欄のすぐ下から始まり、WM_UAHINITMENU も来ない)。
+    ///
+    /// # 契約
+    /// - 後: 行のメニューがあって項目があれば真。壊されたメニューも、行に残した項目があれば真 @test(a_row_shows_only_when_its_menu_has_items) @test(sake::guests vclform::the_default_host_matches_windows) @test(sake::guests formbar::the_default_host_matches_windows)
+    #[must_use]
+    pub fn drawn(&self, menus: &Menus, hwnd: Hwnd) -> bool {
+        self.handle(hwnd).is_some_and(|menu| menus.bar(menu).is_some_and(|found| !found.items.is_empty()))
     }
 
     /// どれかのウィンドウがメニュー `menu` を行に持つか。

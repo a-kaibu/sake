@@ -25,7 +25,7 @@ impl Pen<'_> {
     #[flux_rs::spec(fn(&mut Self, usize, Distance) -> bool)]
     pub(super) fn buffers_pass(&mut self, at: usize, distance: Distance) -> bool {
         let state = &self.groups.stencil;
-        let tested = self.groups.enables.has(Cap::StencilTest);
+        let tested = self.groups.enables.has(Cap::StencilTest) && self.frame.format.stencil_bits() > 0;
         let [failed, behind, passed] = state.operations;
         if tested && !passes(state.compare, u64::from(state.reference & state.mask), u64::from(self.frame.stencil_at(at) & state.mask)) {
             self.frame.step_stencil(at, failed, *state);

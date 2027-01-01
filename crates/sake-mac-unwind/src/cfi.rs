@@ -9,6 +9,15 @@ const COLUMNS: usize = 17;
 /// `remember_state` の深さの上限。
 const DEPTH: usize = 64;
 
+/// 一つの枠を戻った結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stepped {
+    /// 呼んだ側のレジスタ。
+    pub caller: Registers,
+    /// その枠の番地で積んである呼び出しの引数の大きさ (`DW_CFA_GNU_args_size`)。着地へ移るとき rsp に足す。
+    pub arguments: u64,
+}
+
 /// 一つのレジスタの戻し方。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Rule {
@@ -31,6 +40,7 @@ struct Row {
     register: u64,
     offset: i64,
     rules: [Rule; COLUMNS],
+    arguments: u64,
 }
 
 impl Row {
@@ -128,10 +138,7 @@ impl Machine {
                         self.row.offset = self.factored(program.signed()?);
                     }
                     0x13 => self.row.offset = self.factored(program.signed()?),
-                    // (`GNU_args_size` は、着地の前に rsp を戻す量で、行の規則ではない)
-                    0x2E => {
-                        program.unsigned()?;
-                    }
+                    0x2E => self.row.arguments = program.unsigned()?,
                     _ => return Err(Malformed),
                 },
             }
@@ -147,7 +154,7 @@ impl Described<'_> {
     /// - 拒む: 扱わない命令と読めない番地は `None`
     /// - 後: 保存したレジスタ・rsp (CFA)・命令の番地が呼んだ側のもの。戻り番地の規則が無ければ命令の番地は 0
     ///   @test(a_described_function_is_unwound) @test(instructions_give_the_rows_they_describe)
-    pub fn stepped<R: FnMut(u64) -> Option<u64>>(&self, pc: u64, registers: &Registers, mut read: R) -> Option<Registers> {
+    pub fn stepped<R: FnMut(u64) -> Option<u64>>(&self, pc: u64, registers: &Registers, mut read: R) -> Option<Stepped> {
         let common = &self.common;
         let mut machine = Machine { row: Row::default(), initial: Row::default(), saved: Vec::new(), location: 0, code_factor: common.code_factor, data_factor: common.data_factor };
         machine.run(common.instructions, common.end, 0).ok()?;
@@ -173,7 +180,7 @@ impl Described<'_> {
                 caller.set(column, found);
             }
         }
-        Some(caller)
+        Some(Stepped { caller, arguments: row.arguments })
     }
 }
 

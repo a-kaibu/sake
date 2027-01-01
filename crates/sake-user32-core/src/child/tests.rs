@@ -1,5 +1,5 @@
 use proptest::prelude::*;
-use sake_geom::Point;
+use sake_geom::{Point, Rect};
 
 use super::*;
 
@@ -54,5 +54,18 @@ proptest! {
             prop_assert_eq!(client.right.saturating_sub(inner.right), if vertical && !empty && width >= 17 { 17 } else { 0 });
             prop_assert_eq!(client.bottom.saturating_sub(inner.bottom), if horizontal && !empty && height > 17 { 17 } else { 0 });
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_child_keeps_small_clients_and_others_refuse_them(size in 0i32..40, vertical in any::<bool>(), horizontal in any::<bool>()) {
+        let client = Rect { left: 0, top: 0, right: size, bottom: size };
+        let style = if vertical { 0x0020_0000 } else { 0 } | if horizontal { 0x0010_0000 } else { 0 };
+        let child = client_after_bars(client, style, true);
+        prop_assert!(child.is_some());
+        let other = client_after_bars(client, style, false);
+        prop_assert_eq!(other, without_bars(client, style));
+        prop_assert_eq!(other.is_none(), (vertical || horizontal) && size <= 17);
     }
 }
