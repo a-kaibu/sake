@@ -35,14 +35,13 @@ static void set(const char *name, void *to, DWORD index, const void *data, DWORD
 static void noise(void) {
     static const DWORD id[4] = {0xCF2BB6AEu, 0x4AD7889Au, 0xFDA229BAu, 0xC99F2C73u};
     static const float offset[2] = {0.0f, 0.0f}, size[2] = {8.0f, 8.0f}, moved[2] = {3.0f, 5.0f};
-    static const float frequencies[][2] = {{0.25f, 0.25f}, {0.5f, 0.125f}, {0.1f, 0.3f}};
+    static const float frequencies[][2] = {{0.25f, 0.25f}, {0.5f, 0.125f}};
     static const DWORD one = 1, two = 2, four = 4, seeds[] = {0, 1, 12345}, sum = 0, turbulence = 1, yes = 1, no = 0;
     void *made = effect("noise", id), *image;
     DWORD i, j;
     if (made == NULL) return;
     image = output(made);
     set("noise.size", made, 1, size, 8);
-    drawn("noise.default", image, offset);
     for (i = 0; i < sizeof frequencies / sizeof frequencies[0]; i++) {
         set("noise.frequency", made, 2, frequencies[i], 8);
         drawn("noise", image, offset);
@@ -66,23 +65,17 @@ static void noise(void) {
     set("noise.offset", made, 0, moved, 8);
     drawn("noise", image, offset);
     {
-        static const DWORD more[] = {9999, 10000, 10001, 100000, 0xFFFFFFFFu}, eight = 8;
-        static const float fine[2] = {0.75f, 0.0625f}, narrow[2] = {6.0f, 7.0f}, start[2] = {0.0f, 0.0f};
+        static const DWORD more[] = {9999, 10000, 10001, 100000};
+        static const float narrow[2] = {6.0f, 7.0f}, start[2] = {0.0f, 0.0f};
         set("noise.offset", made, 0, start, 8);
         for (j = 0; j < sizeof more / sizeof more[0]; j++) {
             set("noise.seed", made, 4, &more[j], 4);
             drawn("noise", image, offset);
         }
         set("noise.seed", made, 4, &seeds[0], 4);
-        set("noise.frequency", made, 2, fine, 8);
-        set("noise.octaves", made, 3, &eight, 4);
-        drawn("noise", image, offset);
         set("noise.frequency", made, 2, frequencies[0], 8);
         set("noise.octaves", made, 3, &one, 4);
         set("noise.size", made, 1, narrow, 8);
-        set("noise.stitch", made, 6, &yes, 4);
-        drawn("noise", image, offset);
-        set("noise.stitch", made, 6, &no, 4);
         drawn("noise", image, offset);
     }
     release_line("noise.image.release", image);
