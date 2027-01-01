@@ -3,7 +3,7 @@
 use sake_save::Save;
 
 use super::messages::{APPLY_ID, BM_SETSTYLE, DM_SETDEFID, DWLP_MSGRESULT, IDOK, SWP_NOMOVE, SWP_NOSIZE};
-use super::{Closing, Export, Notice, Procedure, Sheets, Told, activation, call, closing, created_before, created_from, done, open_of, refused, value};
+use super::{Closing, Export, Notice, Procedure, Sheets, Target, Told, activation, call, call_after, closing, created_before, created_from, done, open_of, refused, value};
 use super::{After, Frame};
 use crate::cases::Comctl32Case;
 
@@ -24,6 +24,8 @@ pub enum Stage {
     Kept { closing: Closing, index: u32 },
     /// PSHNOTIFY を返した。
     Returned,
+    /// 再起動の求められたシートを FinishDialog で閉じた。`asked` は PSM_APPLY が頼んだか。
+    Restarting { hwnd: u32, asked: bool },
     /// PSM_APPLY の適用を終えて PSHNOTIFY を返した。
     Accepted { hwnd: u32 },
     /// PSM_CHANGED の適用のボタンの GetDlgItem が戻った。
@@ -48,6 +50,9 @@ pub enum Stage {
 pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Procedure {
     if stage == Stage::Returned {
         return done(0);
+    }
+    if let Stage::Restarting { hwnd, asked } = stage {
+        return if asked { call(Export::SetLong, vec![hwnd, DWLP_MSGRESULT, 1], Stage::Answered) } else { done(0) };
     }
     if let Stage::Accepted { hwnd } = stage {
         return call(Export::SetLong, vec![hwnd, DWLP_MSGRESULT, 1], Stage::Answered);
@@ -84,7 +89,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             applied_before(state, closing, end)
         }
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
-        Stage::Changed | Stage::Returned | Stage::Accepted { .. } => done(0),
+        Stage::Changed | Stage::Returned | Stage::Accepted { .. } | Stage::Restarting { .. } => done(0),
     }
 }
 
@@ -102,6 +107,13 @@ fn commit_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure
         for page in &mut open.pages {
             page.changed = false;
         }
+    }
+    let Some(open) = state.sheets.get_mut(&closing.hwnd) else { return Err(refused(Comctl32Case::SheetMessage)) };
+    if open.restart != 0 {
+        // 再起動の求められたシートは、適用したら見せ直さずに閉じる (guest/sheetmsg.golden の restart applied then cancelled)。
+        let stage = Stage::Restarting { hwnd: closing.hwnd, asked: std::mem::take(&mut open.asked) };
+        let free = vec![(closing.header, "適用の PSHNOTIFY")];
+        return call_after(free, Target::Export(Export::FinishDialog), vec![closing.hwnd, open.restart], stage.into());
     }
     call(Export::Item, vec![closing.hwnd, APPLY_ID], Stage::Settling { closing })
 }

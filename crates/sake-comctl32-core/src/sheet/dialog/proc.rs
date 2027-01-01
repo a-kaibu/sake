@@ -48,7 +48,7 @@ impl Operation for SheetProc {
                 closing::begin(&state, hwnd, intent)
             }
             PSM_SETWIZBUTTONS if wizard(&state, hwnd)? => stepping::set_buttons(hwnd, stepping::Plan::Flags(pointer)),
-            PSM_SETFINISHTEXTA | PSM_SETFINISHTEXTW if wizard(&state, hwnd)? => stepping::set_buttons(hwnd, stepping::Plan::Finish { text: pointer, wide: number.0 == PSM_SETFINISHTEXTW }),
+            PSM_SETFINISHTEXTA | PSM_SETFINISHTEXTW if wizard(&state, hwnd)? => stepping::set_finish_text(hwnd, pointer, number.0 == PSM_SETFINISHTEXTW),
             PSM_PRESSBUTTON if value == PSBTN_OK => closing::begin(&state, hwnd, closing::Intent::Accept),
             PSM_PRESSBUTTON if value == PSBTN_CANCEL => closing::begin(&state, hwnd, closing::Intent::Cancel),
             PSM_SETCURSEL if pointer == 0 => switching::switch(&state, hwnd, value),

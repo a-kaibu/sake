@@ -98,7 +98,9 @@ void entry(void) {
         static const int finish_first[] = {182, 195, NEXT, 305, 195, CANCEL, -1};
         static const int finish_back[] = {182, 195, NEXT, 183, 195, 305, 195, CANCEL, -1};
         static const int applied_cancel[] = {197, 310, 306, 195, CANCEL, -1};
+        static const int applied_button[] = {197, 310, APPLY, 195, CANCEL, -1};
         run("restart applied then cancelled", 0, 1, 0, applied_cancel);
+        run("restart then apply button", 0, 1, 0, applied_button);
         run("reboot then restart", 0, 1, 0, both);
         run("restart then reboot", 0, 1, 0, reversed);
         run("restart unchanged", 0, 1, 0, unchanged_restart);

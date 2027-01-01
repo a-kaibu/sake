@@ -156,14 +156,15 @@ fn query(state: &Sheets<'_>, hwnd: u32, from: u32, (wparam, lparam): (u32, u32))
     }
 }
 
-/// PSM_RESTARTWINDOWS と PSM_REBOOTSYSTEM: 閉じる時の答え `code` を覚える。
+/// PSM_RESTARTWINDOWS と PSM_REBOOTSYSTEM: 閉じる時の答え `code` を覚える。両方が求められれば大きい方の ID_PSREBOOTSYSTEM が勝つ
+/// (guest/sheetmsg.golden の reboot then restart)。
 ///
 /// # 契約
 /// - 拒む: 開いていないシート
 /// - 後: 0 @test(sake::guests sheetmsg::the_default_host_matches_windows)
 pub(super) fn restart(state: &mut Sheets<'_>, hwnd: u32, code: u32) -> Procedure {
     let open = state.sheets.get_mut(&hwnd).ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
-    open.restart = code;
+    open.restart = open.restart.max(code);
     done(0)
 }
 
