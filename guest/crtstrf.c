@@ -1,12 +1,11 @@
 #include "out.h"
 
-/* msvcrt の strftime・wcsftime・_strftime_l: 全ての書式の字と '#'、範囲の外の欄、入れ物の大きさ。 */
+/* msvcrt の strftime・wcsftime: 全ての書式の字と '#'、範囲の外の欄、入れ物の大きさ。 */
 
 struct tm {
     int sec, min, hour, mday, mon, year, wday, yday, isdst;
 };
 IMPORT SIZE_T __cdecl strftime(char *to, SIZE_T room, const char *format, const struct tm *tm);
-IMPORT SIZE_T __cdecl _strftime_l(char *to, SIZE_T room, const char *format, const struct tm *tm, void *locale);
 IMPORT SIZE_T __cdecl wcsftime(unsigned short *to, SIZE_T room, const unsigned short *format, const struct tm *tm);
 IMPORT int *__cdecl _errno(void);
 
@@ -140,8 +139,5 @@ void entry(void) {
     wide(whole, &early, 64);
     wide(bad, &early, 64);
     wide(whole, &early, 5);
-    *_errno() = 0;
-    put("locale ");
-    shown(_strftime_l(text, sizeof(text), "%x %X", &early, NULL));
     ExitProcess(42);
 }

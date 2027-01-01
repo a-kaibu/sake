@@ -16596,7 +16596,7 @@ machine = "x64"
 
 [[guest]]
 name = "crtstrf"
-about = "msvcrt の strftime・wcsftime・_strftime_l のゲスト (`guest/crtstrf.c`)。"
+about = "msvcrt の strftime・wcsftime のゲスト (`guest/crtstrf.c`)。"
 golden = true
 
 [[guest]]

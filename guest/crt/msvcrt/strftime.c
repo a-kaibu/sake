@@ -257,11 +257,6 @@ size_t strftime(char *to, size_t room, const char *format, const int *tm) {
     return formatted_time(to, room, format, tm, 0);
 }
 
-size_t _strftime_l(char *to, size_t room, const char *format, const int *tm, const void *locale) {
-    c_locale_only("_strftime_l", locale);
-    return formatted_time(to, room, format, tm, 0);
-}
-
 size_t wcsftime(WCHAR *to, size_t room, const WCHAR *format, const int *tm) {
     return formatted_time(to, room, format, tm, 1);
 }
