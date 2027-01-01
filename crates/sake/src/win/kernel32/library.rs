@@ -9,10 +9,12 @@ use std::borrow::Cow;
 
 use sake_num::{Absent, OrAbsent as _};
 
+use sake_kernel32_core::modules::names;
+
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{At, unsupported};
 use crate::win::error::WinError;
-use crate::win::modules::{DLL_SUFFIX, file_name, runtime};
+use crate::win::modules::{file_name, runtime};
 use crate::win::{Env, Reply, Windows};
 use crate::end::End;
 
@@ -29,42 +31,6 @@ pub fn compared(name: &str) -> Cow<'_, str> {
     }
 }
 
-/// [`compared`] した名前を置く所。MAX_PATH の名前に拡張子を足してもたいてい収まる。
-type Folded = smallvec::SmallVec<[u8; 64]>;
-
-/// [`compared`] と同じ名前。64 バイトまでの名前は `folded` に作り、確保しない。
-///
-/// # 契約
-/// - 後: `compared(name)` と同じ文字列 @test(a_stored_name_matches_exactly_the_compared_name)
-fn compared_into<'a>(name: &'a str, folded: &'a mut Folded) -> Cow<'a, str> {
-    let (bare, suffix) = split_name(name);
-    folded.clear();
-    folded.extend(bare.bytes().chain(suffix.bytes()).map(|byte| byte.to_ascii_lowercase()));
-    match core::str::from_utf8(folded) {
-        Ok(text) => Cow::Borrowed(text),
-        // ASCII の大文字を小文字にしても UTF-8 は崩れないので、来ない。
-        Err(_) => compared(name),
-    }
-}
-
-/// 書かれた名前を、残す部分と足す拡張子に分ける。
-fn split_name(written: &str) -> (&str, &'static str) {
-    match written.strip_suffix('.') {
-        Some(bare) => (bare, ""),
-        None => (written, if written.contains('.') { "" } else { DLL_SUFFIX }),
-    }
-}
-
-/// 覚えている名前 `stored` が、書かれた名前 `written` の [`compared`] と同じか。名前の文字列は作らない。
-///
-/// # 契約
-/// - 後: `stored == compared(written)` @test(a_stored_name_matches_exactly_the_compared_name)
-#[must_use]
-fn names_module(stored: &str, written: &str) -> bool {
-    let (bare, suffix) = split_name(written);
-    stored.len() == bare.len().saturating_add(suffix.len()) && stored.bytes().eq(bare.bytes().chain(suffix.bytes()).map(|byte| byte.to_ascii_lowercase()))
-}
-
 impl Windows {
     /// 名前のモジュールの基底。
     ///
@@ -77,11 +43,11 @@ impl Windows {
         if name.contains(['\\', '/']) {
             return if settled_path(name) { Ok(self.module_at(&with_extension(name))) } else { Err(unsupported(api, Kernel32Case::NameWithPath)) };
         }
-        if let Some(loaded) = self.core.modules.iter().find(|loaded| names_module(&loaded.name, name)) {
+        if let Some(loaded) = self.core.modules.iter().find(|loaded| names::names_module(&loaded.name, name)) {
             return Ok(Some(loaded.base));
         }
-        let mut folded = Folded::new();
-        let wanted = compared_into(name, &mut folded);
+        let mut space = names::Folded::new();
+        let wanted = names::folded(name, &mut space);
         if self.own.kernel32.class_dll_runtime(module_stem(&wanted)) {
             return Err(unsupported(api, Kernel32Case::ClassDllCompanionLookup));
         }
@@ -230,9 +196,6 @@ pub fn module_file(stem: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use proptest::prelude::*;
-
-    use super::{compared, compared_into, names_module};
     use super::module_file;
     use super::module_stem;
     use super::served;
@@ -253,16 +216,6 @@ mod tests {
             assert_eq!(crate::win::exports::exported(stem, "sake_no_such_function"), Some(false), "{stem} の名前を測っていない");
         }
         assert!(!served("ksproxy"));
-    }
-
-    proptest! {
-        /// 名前の文字列を作らない比べ方は、[`compared`] した名前との一致と同じ答えを返す。
-        #[test]
-        fn a_stored_name_matches_exactly_the_compared_name(stored in "[a-cA-C.é]{0,8}", written in "[a-cA-C.é]{0,8}") {
-            prop_assert_eq!(names_module(&stored, &written), stored == compared(&written).as_ref());
-            prop_assert!(names_module(&compared(&written), &written));
-            prop_assert_eq!(compared_into(&written, &mut super::Folded::new()), compared(&written));
-        }
     }
 
     #[test]
