@@ -1,0 +1,71 @@
+//! 記述子とは別に、開いたものを持ち続けること (終わっていない io_uring の要求は、記述子を閉じても開いたものを持つ)。
+
+use sake_net_core::local::Ready;
+
+use crate::store::Store;
+use crate::table::Target;
+use crate::{Answer, Failure, Files};
+
+/// 持っている開いたものの今の様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Holding {
+    /// 待てるもの。
+    Waitable(Ready),
+    /// 数を数える口。
+    Counter(Ready),
+    /// 木の中のもの。いつも読み書きでき、待つことはできない。
+    Plain(Ready),
+    /// 外の口。
+    Outside(u32),
+    /// io_uring の輪。
+    Ring(u64),
+    /// epoll。
+    Epoll,
+}
+
+impl<S: Store> Files<S> {
+    /// 記述子 `fd` の指す開いたものの番号。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていないか、名前の指す所だけを開いた記述子なら `Refusal::BadDescriptor`
+    /// - 後: 同じ開いたものを指す記述子は同じ番号 @test(uring::rings_poll_like_linux)
+    pub fn description_number(&self, fd: i32) -> Answer<u64> {
+        self.table.description(fd)?;
+        self.table.description_id(fd)
+    }
+
+    /// 開いたもの `id` を持つものを一つ増やす。
+    ///
+    /// # 契約
+    /// - 拒む: そのようなものが無ければ `Failure::Broken`
+    /// - 後: [`Files::unhold`] するまで、記述子を閉じても開いたものは残る @test(uring::rings_poll_like_linux)
+    pub fn hold(&mut self, id: u64) -> Answer<()> {
+        self.table.hold(id)
+    }
+
+    /// [`Files::hold`] した開いたものを放す。
+    ///
+    /// # 契約
+    /// - 後: 持つものが一つ減り、無くなれば片付く @test(uring::rings_poll_like_linux)
+    pub fn unhold(&mut self, id: u64) -> Answer<()> {
+        self.table.unhold(id)?;
+        self.discard_orphaned()
+    }
+
+    /// 持っている開いたもの `id` の今の様子。
+    ///
+    /// # 契約
+    /// - 拒む: そのようなものが無ければ `Failure::Broken`、空きの分からないパイプなら `Failure::Unmeasured`
+    /// - 後: 種類と、待たずに読み書きできるか @test(uring::rings_poll_like_linux)
+    pub fn holding(&self, id: u64) -> Answer<Holding> {
+        let description = self.table.lent(id).ok_or(Failure::Broken("持っているものが無い"))?;
+        Ok(match description.target {
+            Target::Node(_) => Holding::Plain(self.ready_of(&description)?),
+            Target::Counter(_) => Holding::Counter(self.ready_of(&description)?),
+            Target::Outside(outside) => Holding::Outside(outside),
+            Target::Ring(number) => Holding::Ring(number),
+            Target::Watcher(_) => Holding::Epoll,
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Notifier(_) | Target::Terminal { .. } => Holding::Waitable(self.ready_of(&description)?),
+        })
+    }
+}
