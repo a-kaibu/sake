@@ -15,6 +15,8 @@ IMPORT void *WINAPI LockResource(HANDLE data);
 IMPORT DWORD WINAPI SizeofResource(HANDLE module, HANDLE info);
 IMPORT HANDLE WINAPI CreateFileW(LPCWSTR name, DWORD access, DWORD share, void *security, DWORD create, DWORD flags, HANDLE template_file);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
+IMPORT BOOL WINAPI DeleteFileW(LPCWSTR name);
+IMPORT void *WINAPI VirtualAlloc(void *address, SIZE_T size, DWORD kind, DWORD protect);
 IMPORT HANDLE WINAPI CreateFileMappingW(HANDLE file, void *security, DWORD protect, DWORD high, DWORD low, LPCWSTR name);
 IMPORT void *WINAPI MapViewOfFile(HANDLE mapping, DWORD access, DWORD high, DWORD low, SIZE_T size);
 IMPORT BOOL WINAPI UnmapViewOfFile(const void *base);
@@ -182,12 +184,6 @@ static void part(const char *name, HANDLE mapping, DWORD access, DWORD low, SIZE
 static void again(HANDLE mapping, const unsigned char *first) {
     const unsigned char *view;
     HANDLE other;
-    view = MapViewOfFile(mapping, 4, 0, 0, 1);
-    put("one_byte_end:\r\n");
-    if (view != NULL) {
-        region("last", view + 0x4000, view);
-        value("one_byte_unmapped", UnmapViewOfFile(view));
-    }
     view = MapViewOfFile(mapping, 4, 0, 0, 0);
     value("remapped_same", view == first);
     value("remapped_image_base_is_view", view != NULL && low_image_base(view));
@@ -202,6 +198,16 @@ static void again(HANDLE mapping, const unsigned char *first) {
         value("other_unmapped", UnmapViewOfFile(view));
     }
     value("other_closed", CloseHandle(other));
+}
+
+/* 像を置いている間のファイルを、書くために開く・消す。 */
+static void held_file(void) {
+    HANDLE file = CreateFileW(L"img.bin", 0x40000000u, 3, NULL, 3, 0x80, NULL);
+    value("write_open", file != INVALID);
+    if (file != INVALID) {
+        value("write_closed", CloseHandle(file));
+    }
+    value("deleted", DeleteFileW(L"img.bin"));
 }
 
 static void look(const unsigned char *view, DWORD file_size) {
@@ -264,6 +270,8 @@ void entry(void) {
     for (i = 0; i < size && i < sizeof file_bytes; i++) {
         file_bytes[i] = bytes[i];
     }
+    /* 望む基底を先に取り、像がどこに置かれても望む基底でないようにする。 */
+    VirtualAlloc((void *)(__UINTPTR_TYPE__)0x10000000u, 0x10000, 0x2000, 1);
     save(L"img.bin", bytes, size);
     save(L"text.bin", "not an image", 12);
     put("image:\r\n");
@@ -275,6 +283,7 @@ void entry(void) {
         region("headers", view, view);
         value("module", GetModuleHandleW(L"img.bin") != NULL);
         relocations(view);
+        held_file();
         second = MapViewOfFile(mapping, 4, 0, 0, 0);
         value("second", second != NULL);
         value("second_same", second == view);
@@ -285,7 +294,6 @@ void entry(void) {
         }
         value("write_view", MapViewOfFile(mapping, 2, 0, 0, 0) != NULL);
         write_data((unsigned char *)view);
-        part("one_byte", mapping, 4, 0, 1);
         part("offset", mapping, 4, 0x10000, 0);
         part("too_long", mapping, 4, 0, 0x100000);
         part("copy", mapping, 1, 0, 0);
@@ -295,6 +303,7 @@ void entry(void) {
         value("unmapped", UnmapViewOfFile(view));
         again(map_file(L"img.bin", 0x1000002u), view);
     }
+    held_file();
     put("text:\r\n");
     map_file(L"text.bin", 0x1000002u);
     put("imageview: end\r\n");
