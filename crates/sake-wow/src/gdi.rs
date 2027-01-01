@@ -41,6 +41,9 @@ pub(crate) static GDI: &[Api16] = &[
     thunk("SETMAPMODE", &[Handle, Int], "SetMapMode", Outcome::Plain),
     thunk("LINETO", &[Handle, Int, Int], "LineTo", Outcome::Plain),
     thunk("SETPIXEL", &[Handle, Int, Int, Long], "SetPixel", Outcome::Plain),
+    thunk("PLAYMETAFILE", &[Handle, Handle], "PlayMetaFile", Outcome::Plain),
+    thunk("DELETEMETAFILE", &[Handle], "DeleteMetaFile", Outcome::Frees(0)),
+    Api16 { module: "GDI", name: "SETMETAFILEBITS", params: &[Word], call: Call::Own(Handler16(set_meta_file_bits)) },
     thunk("INTERSECTCLIPRECT", &[Handle, Int, Int, Int, Int], "IntersectClipRect", Outcome::Plain),
     thunk("CREATEPEN", &[Int, Int, Long], "CreatePen", Outcome::Handle),
     thunk("CREATESOLIDBRUSH", &[Long], "CreateSolidBrush", Outcome::Handle),
@@ -84,6 +87,20 @@ fn previous(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16, to: &'static str) -> Re
     let [dc, x, y] = call.args[..] else { return Err(state("引数の数")) };
     let args = vec![Arg::Value(guest::wide(ctx, dc)?), Arg::Value(int(x)), Arg::Value(int(y)), Arg::Bytes(vec![0; 8])];
     Ok(Reply16::Flat(Flat { dll: Gdi32, name: to, args, back: AfterFlat::Extent, keep: Vec::new() }))
+}
+
+/// 大域の塊のバイト列を `SetMetaFileBitsEx` に渡す。16 ビットでは塊がそのままメタファイルになり、GDI が持つので、錠をかけたままにする。
+///
+/// # 契約
+/// - 拒む: 引数の数が違うか、kome の失敗なら `End`
+/// - 後: 作ったメタファイルのハンドル。塊でなければ 0 @test(sake::win16meta a_metafile_in_a_global_block_plays_onto_a_bitmap)
+#[flux_rs::spec(fn(&mut Ctx<Win16>, &Call16) -> Result<Reply16, End>)]
+fn set_meta_file_bits(ctx: &mut Ctx<'_, '_, Win16>, call: &Call16) -> Result<Reply16, End> {
+    let handle = call.only()?;
+    let global = &mut ctx.dll_mut().running()?.global;
+    let (Some(piece), Some(far)) = (global.get(handle), global.lock(handle)) else { return Ok(Reply16::Return(0)) };
+    let args = vec![Arg::Value(piece.size), Arg::Value(guest::far(ctx, far)?)];
+    Ok(Reply16::Flat(Flat { dll: Gdi32, name: "SetMetaFileBitsEx", args, back: AfterFlat::Handle, keep: Vec::new() }))
 }
 
 /// 16 ビットの POINT の並びを広げて Polyline を呼ぶ。
