@@ -64,7 +64,8 @@ impl Table {
                 Target::Counter(_) => Held::Unnamed(Unnamed::Counter),
                 Target::Watcher(_) => Held::Unnamed(Unnamed::Watcher),
                 Target::Notifier(_) => Held::Unnamed(Unnamed::Notifier),
-                Target::Ring(_) | Target::Process(_) => Held::Unnamed(Unnamed::Process),
+                Target::Ring(id) => Held::Unnamed(Unnamed::Ring(id)),
+                Target::Process(_) => Held::Unnamed(Unnamed::Process),
             };
             list.push((*fd, held, access));
         }
@@ -197,12 +198,7 @@ impl Table {
                 self.notifiers.remove(&id);
                 return;
             }
-            Target::Watcher(id) | Target::Ring(id) => {
-                // (開いたものの番号は種類をまたいで重ならない)
-                self.watchers.remove(&id);
-                self.rings.remove(&id);
-                return;
-            }
+            Target::Watcher(id) | Target::Ring(id) => return self.unlist(id),
             Target::Process(id) => return self.unwatch(id),
             Target::Route(id) => {
                 self.routes.remove(&id);

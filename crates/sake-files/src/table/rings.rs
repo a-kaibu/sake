@@ -27,4 +27,10 @@ impl Table {
         let owner = *self.rings.get(&id).ok_or(Failure::Broken("輪が無い"))?;
         Ok(Shown::Ring { number: id, owner })
     }
+
+    /// 見張りと輪を表から外す。開いたものの番号は種類をまたいで重ならない。
+    pub(super) fn unlist(&mut self, id: u64) {
+        self.watchers.remove(&id);
+        self.rings.remove(&id);
+    }
 }
