@@ -67,10 +67,10 @@ impl Peer {
     }
 }
 
-/// 0F 01 で ModRM の mod が 3 の命令か (接頭辞を飛ばして見る)。
-pub(super) fn register_extension(bytes: &[u8]) -> bool {
+/// 0F 01 で ModRM の mod が 3 の命令か、0F 78・79 (仮想化の VMREAD・VMWRITE と、AMD の SSE4a) か。接頭辞は飛ばして見る。
+pub(super) fn machine_extension(bytes: &[u8]) -> bool {
     let opcode = bytes.iter().skip_while(|byte| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3));
-    matches!(opcode.copied().take(3).collect::<Vec<_>>()[..], [0x0F, 0x01, 0xC0..=0xFF])
+    matches!(opcode.copied().take(3).collect::<Vec<_>>()[..], [0x0F, 0x01, 0xC0..=0xFF] | [0x0F, 0x78 | 0x79, ..])
 }
 
 /// セグメントの接頭辞の付いた、0F 00 か 0F 01 のメモリの形か。#GP を肩代わりする Linux の接頭辞の扱いは版で替わり、
@@ -85,12 +85,11 @@ pub(super) fn segment_prefixed_system(bytes: &[u8]) -> bool {
 /// 接頭辞を除いた 0F の命令のうち、AMD の CPU が Intel と違う答えを返すもの。
 /// - LOCK の付いた 0F 00 から 03 は無視して実行し、0F 20・22 は CR8 を指す (#UD でなく実行か #GP)。
 /// - 64 ビットの SYSEXIT (0F 35) は #GP でなく #UD。
-/// - 66 か F2 の付いた 0F 78・79 は SSE4a の命令 (sake-x64 は名乗らない)。
 pub(super) fn amd_system(bytes: &[u8]) -> bool {
     let is_prefix = |byte: &&u8| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3);
     let locked = bytes.iter().take_while(is_prefix).any(|byte| *byte == 0xF0);
     let opcode: Vec<u8> = bytes.iter().skip_while(is_prefix).copied().take(2).collect();
-    matches!(opcode[..], [0x0F, 0x35 | 0x78 | 0x79]) || locked && matches!(opcode[..], [0x0F, 0x00..=0x03 | 0x20 | 0x22])
+    matches!(opcode[..], [0x0F, 0x35]) || locked && matches!(opcode[..], [0x0F, 0x00..=0x03 | 0x20 | 0x22])
 }
 
 /// CPU の作り手や機能で意味の変わる命令か。sake-x64 は Intel の意味に従い、機能は CPUID で名乗るものだけを持つ。

@@ -126,8 +126,8 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         let inst = decode(&bytes, CODE.at);
         match inst {
             Err(DecodeError::Unsupported | DecodeError::Short) => continue,
-            // 0F 01 のレジスタの形で sake-x64 が #UD にするのは拡張の命令で、CPU の機能と仮想機械かどうかで答えが替わる。
-            Err(DecodeError::Invalid) if peer::register_extension(&bytes) => continue,
+            // sake-x64 が #UD にする拡張の命令は、CPU の機能と仮想機械かどうかで答えが替わる。
+            Err(DecodeError::Invalid) if peer::machine_extension(&bytes) => continue,
             Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) if !peer.model() && peer::segment_prefixed_system(&bytes) => continue,
             Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) if !peer.intel() && peer::amd_system(&bytes) => continue,
             Ok(inst) if differs_by_cpu(inst.op, &bytes, peer) => continue,
