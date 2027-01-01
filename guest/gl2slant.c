@@ -5,36 +5,45 @@
 #include "glcalls.h"
 #include "gl2program.h"
 
-/* 画素 (24, 24) の中心から (ox, oy) / 256 の点を終わりの端とする、向き (dx, dy) の線を描いて、その画素が点くかを出す。 */
-static int lit(int ox, int oy, int dx, int dy) {
-    static DWORD seen;
-    float x1 = (float)(24 * 256 + 128 + ox) / 256.0f;
-    float y1 = (float)(24 * 256 + 128 + oy) / 256.0f;
+#define SIDE 48
+
+static void drawn(float x0, float y0, float x1, float y1) {
+    static DWORD seen[SIDE * SIDE];
+    DWORD count = 0;
+    int i;
     glClear(GL_COLOR_BUFFER_BIT);
     glBegin(1);
-    glVertex2f((x1 - (float)dx) / 32.0f - 1.0f, (y1 - (float)dy) / 32.0f - 1.0f);
+    glVertex2f(x0 / 32.0f - 1.0f, y0 / 32.0f - 1.0f);
     glVertex2f(x1 / 32.0f - 1.0f, y1 / 32.0f - 1.0f);
     glEnd();
-    glReadPixels(24, 24, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &seen);
-    return (seen & 0x00FFFFFFu) != 0;
+    glReadPixels(0, 0, SIDE, SIDE, GL_RGBA, GL_UNSIGNED_BYTE, seen);
+    for (i = 0; i < SIDE * SIDE; i++) {
+        if (seen[i] & 0x00FFFFFFu) {
+            line("lit", (DWORD)((i % SIDE) * 100 + i / SIDE));
+            count++;
+        }
+    }
+    line("count", count);
 }
 
-/* 終わりの端を画素の中で 1/16 ずつ動かし、その画素が点くかの図を向きごとに出す。行は下から。 */
+static DWORD state = 1;
+
+static int below(DWORD bound) {
+    state = state * 1664525u + 1013904223u;
+    return (int)((state >> 16) % bound);
+}
+
+/* 菱形の辺と頂点に重なる 1/4 と 1/2 画素の格子。 */
 static void all(void) {
-    static const int WAY[12][2] = {{6, 2}, {6, -2}, {-6, 2}, {-6, -2}, {2, 6}, {-2, 6}, {2, -6}, {-2, -6}, {4, 4}, {4, -4}, {-4, 4}, {-4, -4}};
-    static char row[19];
-    int way, x, y;
-    for (way = 0; way < 12; way++) {
-        line("way", (DWORD)way);
-        for (y = 0; y < 16; y++) {
-            for (x = 0; x < 16; x++) {
-                row[x] = lit(x * 16 - 128, y * 16 - 128, WAY[way][0], WAY[way][1]) ? '#' : '.';
-            }
-            row[16] = '\r';
-            row[17] = '\n';
-            row[18] = 0;
-            put(row);
-        }
+    int at;
+    for (at = 0; at < 384; at++) {
+        int step = (at & 1) ? 64 : 128;
+        int x0 = (3072 + below(6144)) / step * step;
+        int y0 = (3072 + below(6144)) / step * step;
+        int x1 = x0 + (below(4096) - 2048) / step * step;
+        int y1 = y0 + (below(4096) - 2048) / step * step;
+        line("case", (DWORD)at);
+        drawn((float)x0 / 256.0f, (float)y0 / 256.0f, (float)x1 / 256.0f, (float)y1 / 256.0f);
     }
 }
 
