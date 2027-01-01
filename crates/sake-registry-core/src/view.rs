@@ -45,7 +45,11 @@ impl Keys<'_> {
             && other_width
             && let Some(mut path) = below_user
         {
-            path.extend(name.split(|unit| *unit == BACKSLASH).filter(|part| !part.is_empty()).map(folded));
+            for part in name.split(|unit| *unit == BACKSLASH) {
+                if !part.is_empty() {
+                    path.push(folded(part));
+                }
+            }
             if path.starts_with(&[folded(&units("Software")), folded(&units("Classes"))]) {
                 return Err(refused(RegistryCase::Wow64KeyView));
             }
