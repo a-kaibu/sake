@@ -17,7 +17,7 @@ fn sample() -> Table {
     let parameters = vec![named(b"a", vec![1], 0), named(b"b", Vec::new(), 0), named(b"list", vec![3, 4], 2), named(b"list", Vec::new(), 0), named(b"list", Vec::new(), 0), named(b"n", Vec::new(), 0), c];
     let passes = vec![Pass { name: b"p0".to_vec(), annotations: vec![5], ..Pass::default() }, Pass::default()];
     let techniques = vec![Technique { name: b"t".to_vec(), annotations: Vec::new(), passes }, Technique::default()];
-    Table { values: Vec::new(), texts: Vec::new(), parameters, top: vec![0, 2, 6], techniques, shaders: vec![Compiled { vertex: true, code: vec![1, 2, 3] }, Compiled { vertex: false, code: vec![4; 8] }] }
+    Table { values: Vec::new(), texts: Vec::new(), bound: Vec::new(), creation: vec![0, 1], parameters, top: vec![0, 2, 6], techniques, shaders: vec![Compiled { vertex: true, code: vec![1, 2, 3] }, Compiled { vertex: false, code: vec![4; 8] }] }
 }
 
 #[test]
@@ -86,7 +86,7 @@ proptest! {
 
     #[test]
     fn the_script_makes_and_drops_each_shader_once(count in 0_usize..20) {
-        let made = script::created(count).unwrap_or_default();
+        let made = script::created(&(0..u32::try_from(count).unwrap()).collect::<Vec<_>>()).unwrap_or_default();
         let dropped = script::released(count, &[], Vec::new()).unwrap_or_default();
         for index in 0..u32::try_from(count).unwrap_or_default() {
             prop_assert_eq!(made.iter().filter(|item| **item == Called::Create(index)).count(), 1);

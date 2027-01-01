@@ -1,6 +1,7 @@
 //! ペンの色と線の種類と、画素の線 (ROP2 と破線)。
 
 use sake_num::Clamped as _;
+use sake_raster::gdi::map::{Mapping, Tip};
 use sake_raster::gdi::styled::UserRuns;
 use sake_winapi::step::Halt;
 
@@ -12,6 +13,7 @@ use crate::cases::Gdi32Case;
 use crate::colorref::ColorRef;
 use crate::dash::{Phase, dash_pattern, lit_after};
 use crate::dc::{Hgdi, OPAQUE};
+use crate::extpen::PS_GEOMETRIC;
 use crate::ink::{Inked, rop2, style_kind};
 use crate::surface::Area;
 
@@ -28,8 +30,10 @@ pub struct PenDraw {
     pub ext: bool,
     /// PS_USERSTYLE の長さの並び。
     pub user: UserRuns,
-    /// 写像の拡大で `width` を装置の太さにしたペンか。点を写すだけで描ける。
+    /// 写像の整数倍の拡大で `width` を装置の太さにしたペンか。図形も点を写すだけで描ける。
     pub magnified: bool,
+    /// 伸縮する写像で形の決まったペンの先。`width` は丸い先なら装置の太さ、楕円の先なら論理の太さ。
+    pub tip: Option<Tip>,
 }
 
 impl PenDraw {
@@ -42,7 +46,7 @@ impl PenDraw {
     /// 太さが写像で変わらず、画素の線を引く化粧のペンか。
     #[must_use]
     pub const fn cosmetic(&self) -> bool {
-        self.width <= 1 && self.style & 0x0001_0000 == 0
+        self.tip.is_none() && self.width <= 1 && self.style & 0x0001_0000 == 0
     }
 
     /// 画素の線を引く実線か。太さ 1 の幾何のペンは形を塗るので入らない。
@@ -60,16 +64,48 @@ impl PenDraw {
 pub fn pen_draw(canvas: &mut dyn Canvas, dc: Hgdi, target: &Target) -> Result<PenDraw, Halt> {
     canvas.state_mut(dc).ok_or(broken("DC が無い"))?.pen.apply();
     let Some(pen) = canvas.pen_on(&target.dc) else {
-        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE, magnified: false });
+        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE, magnified: false, tip: None });
     };
     let color = raw(canvas, target, pen.color)?;
-    // CreatePen の太さのあるペンは、整数倍の拡大の下では装置の太さのペン。
-    let times = target.dc.place().map().magnification().filter(|_| !pen.ext && pen.width > 0);
-    let width = match times {
-        Some(times) => pen.width.checked_mul(times.get()).ok_or(refused(Gdi32Case::MappedDrawing))?,
-        None => pen.width,
+    let map = target.dc.place().map();
+    let tip = mapped_tip(map, Pen { style: pen.style, width: pen.width, ext: pen.ext });
+    // 装置の太さが 1 画素になる CreatePen の実線のペンは、太らせた形でなく画素の線を引く (guest/scaledraw.golden)。
+    if !pen.ext && tip == Some(Tip::Width(1)) && matches!(style_kind(pen.style), 0 | 6) {
+        return Ok(PenDraw { color, style: pen.style, width: 1, ext: false, user: pen.user, magnified: false, tip: None });
+    }
+    let width = match tip {
+        Some(Tip::Width(pixels)) => pixels,
+        Some(Tip::Oval(_)) | None => pen.width,
     };
-    Ok(PenDraw { color, style: pen.style, width, ext: pen.ext, user: pen.user, magnified: times.is_some() })
+    Ok(PenDraw { color, style: pen.style, width, ext: pen.ext, user: pen.user, magnified: tip.is_some() && map.magnification().is_some(), tip })
+}
+
+/// ペンの線の種類、論理の太さ、ExtCreatePen で作ったかどうか。
+#[derive(Clone, Copy)]
+pub struct Pen {
+    /// 線の種類。
+    pub style: u32,
+    /// 論理の太さ。
+    pub width: u32,
+    /// ExtCreatePen で作ったか。
+    pub ext: bool,
+}
+
+/// 伸縮する写像の下の太いペン `pen` の装置の先。平行移動だけの写像と、測っていないペンや写像なら `None`。
+///
+/// CreatePen は太さ 1 以上、ExtCreatePen は丸い端と継ぎの実線の幾何のペンで太さ 1 以上
+/// (guest/penmap.golden・scalepen.golden・scaledraw.golden)。
+#[must_use]
+pub fn mapped_tip(map: &Mapping, Pen { style, width, ext }: Pen) -> Option<Tip> {
+    if map.shift().is_some() {
+        return None;
+    }
+    let measured = if ext {
+        style & PS_GEOMETRIC != 0 && matches!(style_kind(style), 0 | 6) && style & 0xFF00 == 0 && width >= 1
+    } else {
+        width >= 1
+    };
+    if measured { map.pen_tip(width) } else { None }
 }
 
 /// COLORREF の、描く先の画素の値。

@@ -7,6 +7,7 @@ mod polling;
 mod running;
 mod mapping;
 mod register;
+mod registered;
 mod state;
 mod timing;
 
@@ -84,7 +85,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let ring = Ring::new(setup.layout);
         ring.prepare(&mut Window { space: &mut self.memory.space, number })?;
-        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), waiters: BTreeMap::new() });
+        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), waiters: BTreeMap::new(), eventfd: None, files: None });
         Ok(u64::from(fd.cast_unsigned()))
     }
 

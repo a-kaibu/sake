@@ -44,7 +44,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.disk.files.stop_waiting();
         // (System V IPC の呼び出しは、動作が何であってもやり直さない)
         if matches!(call, Call::Message(_) | Call::Semaphore(_)) {
-            self.ipc.forget(self.number);
+            self.ipc.of_mut(self.number).forget(self.number);
             // (伝文の列の待ちはハンドラが無ければやり直すが、セマフォの待ちは EINTR)
             return Ok(if matches!(call, Call::Message(_)) { unhandled } else { interrupted });
         }

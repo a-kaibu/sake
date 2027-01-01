@@ -183,6 +183,7 @@ pub(super) fn info(number: u8, cause: Cause, users: Ids) -> Vec<u8> {
         Cause::Trapped { code, process, user } => (code, [process, users.seen(user), 0, 0, 0]),
         Cause::Child { code, process, user, status, ticks } => (code, [process, users.seen(user), status, ticks, 0]),
         Cause::Fault { code, address } => (code, [low32(address), 0, 0, 0, 0]),
+        Cause::Rewritten { info, .. } => return info.image().to_vec(),
         // (SI_TIMER は -2)
         Cause::Timer { stamp, value, overrun } => (2_u32.wrapping_neg(), [stamp.id, overrun, low32(value), 0, 0]),
     };

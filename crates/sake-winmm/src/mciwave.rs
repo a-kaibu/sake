@@ -7,7 +7,7 @@
 mod transport;
 use self::transport::operate;
 pub(super) use self::transport::apply;
-pub(super) use self::transport::{play, stop, pause, resume, seek, set_unit, status};
+pub(super) use self::transport::command;
 mod loading;
 pub(super) use self::loading::{open, settled, resumed, open_empty, drop_deck};
 mod waits;
@@ -90,7 +90,7 @@ pub(super) fn release(table: &mut WaveDecks, env: &mut Env<'_>) {
 pub(super) fn release_sounds(env: &mut Env<'_>, Effects(effects): Effects) {
     env.outputs.extend(effects.into_iter().filter_map(|effect| match effect {
         Effect::Sound(sound) => Some(Output::Sound(sound)),
-        Effect::Ended(_) | Effect::Notify { .. } | Effect::Picture { .. } | Effect::Wake => None,
+        Effect::Ended(_) | Effect::Notify { .. } | Effect::Picture { .. } | Effect::Wake | Effect::Release(_) => None,
     }));
 }
 
