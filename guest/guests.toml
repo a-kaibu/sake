@@ -2672,6 +2672,12 @@ codepage = 1252
 translated = "Western"
 
 [[guest]]
+name = "iconcolor"
+about = "色のある資源のアイコンの DrawIcon のゲスト (`guest/iconcolor.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "oemchar"
 about = "OEM の文字と ANSI の文字の変換のゲスト (`guest/oemchar.c`)。"
 golden = true
