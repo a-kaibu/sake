@@ -11,15 +11,15 @@ typedef const void *(WINAPI *BUFFER_POINTER)(void *);
 typedef DWORD(WINAPI *BUFFER_SIZE)(void *);
 
 static const char ALL_SOURCE[] =
-    "technique all { pass p { VertexShader = asm { vs_1_1 dcl_position v0; dcl_normal v1; dcl_color v2; dcl_color1 v3; dcl_texcoord v4; dcl_texcoord3 v5; dcl_blendweight v6; dcl_blendindices v7; dcl_psize v8; dcl_tangent v9; dcl_binormal v10; dcl_fog v11; dcl_depth v12; dcl_position1 v13; dcl_normal1 v14; mov oPos, v0 }; } }";
+    "technique all { pass p { VertexShader = asm { vs_1_1 dcl_position v0\ndcl_normal v1\ndcl_color v2\ndcl_color1 v3\ndcl_texcoord v4\ndcl_texcoord3 v5\ndcl_blendweight v6\ndcl_blendindices v7\ndcl_psize v8\ndcl_tangent v9\ndcl_binormal v10\ndcl_fog v11\ndcl_depth v12\ndcl_position1 v13\ndcl_normal1 v14\nmov oPos, v0 }; } }";
 static const char MIXED_SOURCE[] =
-    "technique mixed { pass p { VertexShader = asm { vs_3_0 dcl_texcoord2 v5; dcl_normal v3.xy; dcl_position v1.xyz; dcl_color v0.x; dcl_tessfactor v2; dcl_sample v4; dcl_position o0; def c0, 0, 0, 0, 1; mov o0, c0 }; } }";
+    "technique mixed { pass p { VertexShader = asm { vs_3_0 dcl_texcoord2 v5\ndcl_normal v3.xy\ndcl_position v1.xyz\ndcl_color v0.x\ndcl_tessfactor v2\ndcl_sample v4\ndcl_position o0\ndef c0, 0, 0, 0, 1\nmov o0, c0 }; } }";
 static const char POSITIONT_SOURCE[] =
-    "technique positiont { pass p { VertexShader = asm { vs_1_1 dcl_positiont v0; mov oPos, v0 }; } }";
+    "technique positiont { pass p { VertexShader = asm { vs_1_1 dcl_positiont1 v0\nmov oPos, v0 }; } }";
 static const char NONE_SOURCE[] =
-    "technique none { pass p { VertexShader = asm { vs_1_1 def c0, 0, 0, 0, 1; mov oPos, c0 }; } }";
+    "technique none { pass p { VertexShader = asm { vs_1_1 def c0, 0, 0, 0, 1\nmov oPos, c0 }; } }";
 static const char TWO_SOURCE[] =
-    "technique two { pass p0 { VertexShader = asm { vs_1_1 dcl_position v0; mov oPos, v0 }; } pass p1 { VertexShader = asm { vs_1_1 dcl_normal v1; dcl_position v0; mov oPos, v0 }; } pass p2 { VertexShader = null; } }";
+    "technique two { pass p0 { VertexShader = asm { vs_1_1 dcl_position v0\nmov oPos, v0 }; } pass p1 { VertexShader = asm { vs_1_1 dcl_normal v1\ndcl_position v0\nmov oPos, v0 }; } pass p2 { VertexShader = null; } }";
 static const char TEXTURES_SOURCE[] =
     "texture t0; texture t1;technique textures { pass p0 { Texture[0] = <t0>; Texture[3] = <t1>; } pass p1 { Texture[1] = <t1>; } }";
 
