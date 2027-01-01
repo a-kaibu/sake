@@ -1,5 +1,7 @@
 //! `ptrace` が読み書きする、一つのスレッドの CPU。
 
+use sake_linux_core::ptrace::Layout;
+
 use crate::calls::Request;
 use crate::signals::Cause;
 
@@ -33,6 +35,8 @@ pub enum UserField {
     Register,
     /// 読めば 0 で、書いても捨てる欄。
     Unused,
+    /// 読めば 0 で、書くと EIO の欄。
+    ReadOnly,
     /// デバッグレジスタ。
     Debug,
     /// 欄の外。
@@ -71,8 +75,8 @@ pub trait Debuggee {
     /// x87 と SSE を FXSAVE の形の像にする。像の長さが違うか、MXCSR の予約のビットがあれば、何も変えずに偽。
     fn set_extended(&mut self, bytes: &[u8]) -> bool;
 
-    /// AUDIT_ARCH の番号。
-    fn architecture(&self) -> u32;
+    /// CPU の形。
+    fn layout(&self) -> Layout;
 
     /// 呼び出しの番号 (`orig_eax` を符号を広げたもの)。
     fn number(&self) -> u64;

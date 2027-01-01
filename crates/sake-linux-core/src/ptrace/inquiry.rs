@@ -1,6 +1,7 @@
 //! PTRACE_GETREGSET と PTRACE_SETREGSET の頼みと、PTRACE_GET_SYSCALL_INFO の答えの形。
 
 use crate::errno::Errno;
+use super::Layout;
 
 /// 一般のレジスタの組 (NT_PRSTATUS)。
 const GENERAL: u32 = 1;
@@ -10,11 +11,13 @@ const FLOAT: u32 = 2;
 const EXTENDED: u32 = 0x46E6_2B7F;
 /// XSAVE の組 (NT_X86_XSTATE)。区切りは 8 バイト。
 const STATE: u32 = 0x202;
-/// i386 の Linux が持つ、スレッドの局所の場所と入出力の許可の組 (NT_386_TLS・NT_386_IOPERM)。
-const OTHERS: [u32; 2] = [0x200, 0x201];
+/// i386 のスレッドの局所の場所の組 (NT_386_TLS)。
+const THREAD_LOCAL: u32 = 0x200;
+/// 入出力の許可の組 (NT_386_IOPERM)。
+const PORTS: u32 = 0x201;
 /// 組の中の、一つのレジスタのバイト数。
 const SLOT: u64 = 4;
-/// XSAVE の組の区切りのバイト数。
+/// x86-64 の組と XSAVE の組の区切りのバイト数。
 const WIDE_SLOT: u64 = 8;
 /// FNSAVE の形のバイト数。
 const FLOAT_BYTES: usize = 108;
@@ -26,9 +29,9 @@ const EXTENDED_BYTES: usize = 512;
 pub enum Regset {
     /// `struct user_regs_struct`。
     General,
-    /// `struct user_i387_struct` (FNSAVE の形)。
+    /// i386 の `struct user_i387_struct` (FNSAVE の形)。
     Float,
-    /// `struct user_fpxregs_struct` (FXSAVE の形)。
+    /// i386 の `struct user_fpxregs_struct` と x86-64 の `struct user_fpregs_struct` (FXSAVE の形)。
     Extended,
     /// Linux にはあるが、sake の読み書きしない組。
     Unmeasured,
@@ -43,22 +46,24 @@ pub struct Range {
     pub length: u64,
 }
 
-/// `wanted` の組を読み書きするときの、組と写すバイト数。`general` は一般の組のバイト数。
+/// `layout` のプロセスの `wanted` の組を読み書きするときの、組と写すバイト数。`general` は一般の組のバイト数。
 ///
 /// # 契約
-/// - 拒む: Linux の知らない番号と、レジスタの区切りでない長さは EINVAL、XSAVE の無い CPU の XSAVE の組は ENODEV
+/// - 拒む: Linux の知らない番号と、レジスタの区切りでない長さは EINVAL、XSAVE の無い CPU の XSAVE の組は ENODEV、x86-64 の入出力の許可の組は ENXIO
 /// - 後: 写すのは `length` と組の大きさの小さい方 @test(sake-linux-core ptrace::tests::register_sets_are_bounded)
-pub fn register_set(wanted: Range, general: usize) -> Result<(Regset, usize), Errno> {
+pub fn register_set(layout: Layout, wanted: Range, general: usize) -> Result<(Regset, usize), Errno> {
     let Range { kind, length } = wanted;
     let Ok(kind) = u32::try_from(kind) else { return Err(Errno::Invalid) };
-    if OTHERS.contains(&kind) {
-        return Ok((Regset::Unmeasured, 0));
-    }
-    let (set, size, slot) = match kind {
-        GENERAL => (Regset::General, general, SLOT),
-        FLOAT => (Regset::Float, FLOAT_BYTES, SLOT),
-        EXTENDED => (Regset::Extended, EXTENDED_BYTES, SLOT),
-        STATE => (Regset::Unmeasured, 0, WIDE_SLOT),
+    let (set, size, slot) = match (layout, kind) {
+        (Layout::I386, THREAD_LOCAL | PORTS) => return Ok((Regset::Unmeasured, 0)),
+        // (入出力の許可を持つプロセスは無い)
+        (Layout::X64, PORTS) => return Err(Errno::NothingThere),
+        (Layout::I386, GENERAL) => (Regset::General, general, SLOT),
+        (Layout::I386, FLOAT) => (Regset::Float, FLOAT_BYTES, SLOT),
+        (Layout::I386, EXTENDED) => (Regset::Extended, EXTENDED_BYTES, SLOT),
+        (Layout::X64, GENERAL) => (Regset::General, general, WIDE_SLOT),
+        (Layout::X64, FLOAT) => (Regset::Extended, EXTENDED_BYTES, WIDE_SLOT),
+        (_, STATE) => (Regset::Unmeasured, 0, WIDE_SLOT),
         _ => return Err(Errno::Invalid),
     };
     if !length.is_multiple_of(slot) {
