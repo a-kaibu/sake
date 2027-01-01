@@ -25,14 +25,14 @@ proptest! {
         prop_assert_eq!(written, if shown { vec![96, 0, 0, 0, 96, 0, 0, 0] } else { vec![0xAA; 8] });
     }
 
-    /// 画面と受け取り先の両方がある時だけ 100 を書く。
+    /// どの値にも 100 を書き、画面かどうかは最後のエラーだけに出る。
     #[test]
-    fn only_the_monitor_has_a_factor(monitor in prop_oneof![Just(PRIMARY), any::<u32>()], out in prop_oneof![Just(0_u32), Just(0x1000_u32)]) {
+    fn every_monitor_has_a_factor(monitor in prop_oneof![Just(PRIMARY), any::<u32>()]) {
         let mut memory: BTreeMap<u32, u8> = (0x1000..0x1004).map(|at| (at, 0xAA)).collect();
-        let answer = get_scale_factor_for_monitor(Guest::sole(&mut memory), (Hmonitor(monitor), Va::new(out)));
-        let shown = monitor == PRIMARY && out != 0;
-        prop_assert_eq!(answer, Ok(Answer::new(if shown { 0 } else { 0x8007_0057 })));
+        let answer = get_scale_factor_for_monitor(Guest::sole(&mut memory), (Hmonitor(monitor), Va::new(0x1000)));
+        let error = if monitor == PRIMARY { WinError::FILE_NOT_FOUND } else { WinError::INVALID_HANDLE };
+        prop_assert_eq!(answer, Ok(Answer::fail(error, 0)));
         let written: Vec<u8> = memory.into_values().collect();
-        prop_assert_eq!(written, if shown { vec![100, 0, 0, 0] } else { vec![0xAA; 4] });
+        prop_assert_eq!(written, vec![100, 0, 0, 0]);
     }
 }

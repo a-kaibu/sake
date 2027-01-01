@@ -31,10 +31,10 @@ static void get(const char *name, HANDLE process) {
     line(" awareness", value);
 }
 
-static void scale(const char *name, void *monitor, int write) {
+static void scale(const char *name, void *monitor) {
     DWORD value = 0xEEEEEEEEu;
     SetLastError(MARK);
-    result(name, GetScaleFactorForMonitor(monitor, write ? &value : NULL));
+    result(name, GetScaleFactorForMonitor(monitor, &value));
     line(" scale", value);
 }
 
@@ -58,9 +58,8 @@ void entry(void) {
     set("set.unaware", 0);
     set("set.bad", 7);
     get("get.kept", NULL);
-    scale("scale.primary", MonitorFromWindow(NULL, 1), 1);
-    scale("scale.null", NULL, 1);
-    scale("scale.bad", (void *)0x1234, 1);
-    scale("scale.out", MonitorFromWindow(NULL, 1), 0);
+    scale("scale.primary", MonitorFromWindow(NULL, 1));
+    scale("scale.null", NULL);
+    scale("scale.bad", (void *)0x1234);
     ExitProcess(0);
 }

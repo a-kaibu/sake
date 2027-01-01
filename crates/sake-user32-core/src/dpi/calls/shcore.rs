@@ -1,6 +1,6 @@
 //! shcore の `SetProcessDpiAwareness`・`GetProcessDpiAwareness` の処理。意識は user32 の関数と同じ状態を使う。
 //!
-//! Windows 実機 (guest/shcoredpi.golden) で測った。どちらも HRESULT を返し、プロセスでないハンドルの他は最後のエラーを変えない。
+//! Windows 実機 (guest/shcoredpi.golden) で測った。どちらも HRESULT を返し、成功では最後のエラーを変えず、失敗では対応する Win32 のエラーにする。
 
 use sake_winapi::args::{Handle, Number};
 use sake_winapi::error::WinError;
@@ -21,7 +21,7 @@ const E_ACCESSDENIED: u32 = 0x8007_0005;
 /// `SetProcessDpiAwareness(PROCESS_DPI_AWARENESS)`。
 ///
 /// # 契約
-/// - 後: 0 から 2 でなければ E_INVALIDARG、意識が決まっていれば E_ACCESSDENIED、他は決めて S_OK
+/// - 後: 0 から 2 でなければ E_INVALIDARG と ERROR_INVALID_PARAMETER、意識が決まっていれば E_ACCESSDENIED と ERROR_ACCESS_DENIED、他は決めて S_OK
 ///   @test(the_first_awareness_stays) @test(sake::guests shcoredpi::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -32,10 +32,10 @@ pub const fn set_awareness(mut view: View<'_>, (value,): (Number,)) -> Result<An
         0 => Context::UNAWARE,
         1 => Context::SYSTEM,
         2 => Context::PER_MONITOR,
-        _ => return Ok(Answer::new(E_INVALIDARG)),
+        _ => return Ok(Answer::fail(WinError::INVALID_PARAMETER, E_INVALIDARG)),
     };
     if view.process().is_some() {
-        return Ok(Answer::new(E_ACCESSDENIED));
+        return Ok(Answer::fail(WinError::ACCESS_DENIED, E_ACCESSDENIED));
     }
     view.choose(context);
     Ok(Answer::new(S_OK))
