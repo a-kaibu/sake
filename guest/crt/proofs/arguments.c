@@ -24,6 +24,7 @@
 #include "../msvcrt/locale.c"
 #include "../msvcrt/signal.c"
 #include "../msvcrt/time.c"
+#include "../msvcrt/clock.c"
 #include "../msvcrt/folder.c"
 
 DWORD nondet_dword(void);
