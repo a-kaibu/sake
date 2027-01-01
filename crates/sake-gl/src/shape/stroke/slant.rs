@@ -28,7 +28,7 @@ struct Course {
 
 impl Course {
     /// 長い向きの画素 `at` の中心を通る所の、短い向きの画素。
-    fn row(self, at: i128) -> i128 {
+    const fn row(self, at: i128) -> i128 {
         let center = at.saturating_mul(256).saturating_add(REACH);
         let value = self.side.saturating_mul(self.along).saturating_add(center.saturating_sub(self.from).saturating_mul(self.drift));
         value.saturating_mul(self.along.signum()).div_euclid(self.along.saturating_abs().saturating_mul(256))
@@ -108,13 +108,12 @@ impl Stroke {
         let gone = finished.past(began);
         let (step, length) = (gone.signum(), gone.saturating_abs());
         let narrowed = |at: i128| i64::try_from(at).ok();
-        let (start, stop) = match (begun, ended) {
-            (Some(begun), Some(ended)) => (narrowed(back(begun))?, narrowed(back(ended))?.saturating_add(step)),
-            // 点く画素が無い。
-            (Some(_) | None, Some(_) | None) => {
-                let start = narrowed(back(first))?;
-                (start, start)
-            }
+        // どちらかが無ければ点く画素は無い。
+        let (start, stop) = if let (Some(begun), Some(ended)) = (begun, ended) {
+            (narrowed(back(begun))?, narrowed(back(ended))?.saturating_add(step))
+        } else {
+            let start = narrowed(back(first))?;
+            (start, start)
         };
         let travelled = Sub::center(start).past(began).saturating_mul(step);
         let across = side.0.saturating_mul(length).saturating_add(travelled.saturating_mul(drift));
