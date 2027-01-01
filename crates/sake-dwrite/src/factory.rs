@@ -2,7 +2,7 @@
 
 use super::api::{created, works};
 use super::first::Work;
-use super::held::referenced;
+use super::held::{factory_mut, referenced};
 use super::object::{Face, Kind};
 use super::{Dwrite, needs};
 use sake::end::End;
@@ -32,6 +32,19 @@ impl Table for Dwrite {
     }
 }
 
+/// 工場 `factory` の GDI との行き来に参照を一つ足して返す。無ければ作る。
+fn interop_of(ctx: &mut Ctx<'_, '_, Dwrite>, factory: u32) -> Result<u32, End> {
+    const API: &str = "IDWriteFactory::GetGdiInterop";
+    if let Some(interop) = factory_mut(ctx, API, factory)?.interop {
+        referenced(ctx, API, interop)?;
+        return Ok(interop);
+    }
+    referenced(ctx, API, factory)?;
+    let interop = created(ctx, Face::Main, Kind::Interop { factory })?;
+    factory_mut(ctx, API, factory)?.interop = Some(interop);
+    Ok(interop)
+}
+
 impl Carry<Dwrite> for Wanted {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dwrite>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let address = match self {
@@ -45,6 +58,7 @@ impl Carry<Dwrite> for Wanted {
                 referenced(ctx, "IDWriteFactory::GetSystemFontFallback", factory)?;
                 created(ctx, Face::Main, Kind::Fallback { factory })?
             }
+            Self::Interop(ComObject(factory)) => interop_of(ctx, factory)?,
             Self::Thrown(error) => {
                 if let Some(error) = error {
                     ctx.set_last_error(error)?;

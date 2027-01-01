@@ -32,6 +32,7 @@ pub const fn lifted(op: Sse) -> bool {
         Sse::Binary { op, .. } => match op {
             Binary::Float(op, _) => !matches!(op, Float::Rcp | Float::Rsqrt),
             Binary::Bits(_) | Binary::Int(..) | Binary::Mix(_) | Binary::Shift(..) | Binary::Shuffle(..) | Binary::Resize(_) | Binary::Convert(_) => true,
+            Binary::Sse3(_) => false,
         },
         Sse::Move { .. }
         | Sse::MoveScalar { .. }

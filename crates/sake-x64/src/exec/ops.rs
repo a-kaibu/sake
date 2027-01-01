@@ -10,7 +10,7 @@ use sake_isa::Operands;
 use crate::inst::{AddrSize, BitIndex, BitOp, MemRef, Place, Rep, Seg, StrOp, Trap};
 use crate::state::{Reg, RegRef, Width, halves};
 
-use super::{Ctx, Done, Exit, Segment, Store, address_of, reach, segment_base};
+use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach, segment_base};
 
 impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// ビット検査 (BT・BTS・BTR・BTC): CF に選んだビットを入れ、書き換える形なら書き換えた値の書き込みを返す。メモリが相手でレジスタの番号なら、符号つきの番号が指す語まで進む。
@@ -43,10 +43,11 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         let low = |reg| RegRef::Low(reg);
         let mut bytes = [0; 16];
         let len = if half == Width::W64 { 16 } else { 8u8 };
-        let addr = address_of(self.old, self.next.rip, mem, len)?;
-        if len == 16 && addr.get() & 15 != 0 {
+        // 揃っていない番地の #GP は、正準でない番地の #GP・#SS より先。
+        if len == 16 && linear(self.old, self.next.rip, mem) & 15 != 0 {
             return Err(Exit::Trap(Trap::Protection));
         }
+        let addr = address_of(self.old, self.next.rip, mem, len)?;
         self.load_bytes(addr, bytes.get_mut(..usize::from(len)).absent_default(Absent::PastEnd))?;
         let pair = alu::split(u128::from_le_bytes(bytes));
         let found = if half == Width::W64 {

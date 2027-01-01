@@ -8,7 +8,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_process::abort::{Spent, remaining};
 use sake_process::space::Spaces;
-use crate::calls::{smallest_stack, since_1970, Interruption};
+use crate::calls::{self, smallest_stack, since_1970, Interruption};
 use crate::disk::Disk;
 use sake_linux_core::priority::Niceness;
 use crate::end::{End, Signal, Unsupported, state};
@@ -29,6 +29,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 進めた結果。`Waiting` は [`Options::yields`] のときだけ
     /// - 失敗: 変えうる self, spaces, host, input, disk — 途中まで処理して止まる
     pub fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Progress, End> {
+        self.settle_rings(spaces, host)?;
         let mut layouts = std::mem::take(&mut self.layouts);
         let progress = self.turn(&mut Memories { spaces, layouts: &mut layouts }, host, input, disk, options);
         self.layouts = layouts;
@@ -36,6 +37,18 @@ impl<M: Machine> Processes<M> {
         self.release_mapped(disk)?;
         self.release_rings(spaces, disk)?;
         Ok(progress)
+    }
+
+    /// io_uring の終わった時間切れの答えを置く。
+    fn settle_rings<H: Clock + Console + Control>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H) -> Result<(), End> {
+        if !self.rings.timing() {
+            return Ok(());
+        }
+        // (分け合うメモリはどの空間からも同じに読み書きできる)
+        let Some(&process) = self.layouts.keys().next() else { return Ok(()) };
+        let monotonic = host.now().nanos();
+        let now = calls::instants(monotonic, host.wall());
+        Ok(self.rings.settle(&mut spaces.of(process), now)?)
     }
 
     /// どの空間も写さなくなったファイルを手放し、閉じたことを見張りに知らせる。
@@ -73,7 +86,8 @@ impl<M: Machine> Processes<M> {
         };
         let slice = task.own.niceness.slice(options.slice);
         let left = remaining(host, Spent { steps: self.steps, limit: options.step_limit })?.min(slice.saturating_sub(self.used).max(1));
-        match self.step(memories, &mut task, host, input, disk, (options, left))? {
+        let step = self.step(memories, &mut task, host, input, disk, (options, left))?;
+        match self.part(&mut task, step)? {
             Step::Again => {
                 if self.used >= slice && self.tasks.count(|run, _| run == Run::Ready) > 0 {
                     task.spend(Used { involuntary: 1, ..Used::default() });
@@ -103,10 +117,10 @@ impl<M: Machine> Processes<M> {
             }
             Step::Halt(signal) => self.halt(task, signal),
             Step::Traced(stop) => self.trace_halt(task, stop),
-            Step::Left(code) => {
+            Step::Left(departure) => {
                 let now = since_1970(host.wall()).seconds;
                 self.seconds = now;
-                self.left(memories, disk, task, (code, now))?;
+                self.left(memories, disk, task, (departure.end(), now))?;
             }
         }
         self.schedule(memories, host, input, disk, options, pid)

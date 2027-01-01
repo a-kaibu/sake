@@ -36,7 +36,7 @@ impl calls::Decoders for Windowscodecs {
         let (decoding, _) = sake_windowscodecs_core::source::framed(&self.objects, at).ok()?;
         let profiles = decoding.file.extras.profiles;
         Some(match decoding.file.container {
-            Container::Bmp | Container::Gif => calls::Contexts::Formless,
+            Container::Bmp | Container::Gif | Container::Ico => calls::Contexts::Formless,
             Container::Jpeg => calls::Contexts::Listed { profiles, fresh: !decoding.profiled },
             Container::Png => calls::Contexts::Listed { profiles, fresh: false },
         })

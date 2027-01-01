@@ -18,6 +18,8 @@ pub struct Again {
     pub guests: BTreeSet<String>,
     /// 篩型の検査が落ちたので、全てを検査し直す。
     pub flux: bool,
+    /// kikizake の照合が落ちたので、全てのスイートを照らし直す。
+    pub kikizake: bool,
 }
 
 /// sake の単体試験を走らせる実行ファイル。選ぶときの名前は `sake`。
@@ -64,6 +66,10 @@ impl Again {
             self.guests.extend(found);
             // 途中の誤りで道具が止まると、残りのゲストは走っていない。
             (self.guests.len() > before || said(" が記録と違う")) && !said("native-guest: ")
+        } else if job == "trials" {
+            // 照合の違いのほかで落ちたもの (作れない、体験版) は読めない。
+            self.kikizake |= said("出力か終了コードが記録と違う");
+            said("出力か終了コードが記録と違う") && !said("could not compile")
         } else if job == "test" || job.starts_with("test (") {
             let found: Vec<Test> = lines.iter().filter_map(|line| failed_test(line)).collect();
             let all = !found.is_empty() && !said("could not compile") && !said("doctest failed");
@@ -77,7 +83,7 @@ impl Again {
     /// 足すものが無いか。
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.tests.is_empty() && self.guests.is_empty() && !self.flux
+        self.tests.is_empty() && self.guests.is_empty() && !self.flux && !self.kikizake
     }
 
     /// ジョブの間で渡す一行。
@@ -85,7 +91,7 @@ impl Again {
     pub fn written(&self) -> String {
         let tests = self.tests.iter().map(|test| format!("test {} {}", test.binary, test.name));
         let guests = self.guests.iter().map(|name| format!("guest {name}"));
-        tests.chain(guests).chain(self.flux.then(|| "flux".to_owned())).collect::<Vec<_>>().join(";")
+        tests.chain(guests).chain(self.flux.then(|| "flux".to_owned())).chain(self.kikizake.then(|| "kikizake".to_owned())).collect::<Vec<_>>().join(";")
     }
 
     /// [`Again::written`] の一行を読む。
@@ -101,6 +107,7 @@ impl Again {
                     found.guests.insert((*name).to_owned());
                 }
                 ["flux"] => found.flux = true,
+                ["kikizake"] => found.kikizake = true,
                 _ => {}
             }
         }
@@ -144,6 +151,8 @@ mod tests {
         assert!(again.read("test (1)", nextest));
         assert!(again.read("windows", "Z Windows 実機 の flashw が記録と違う\nZ Windows 実機 の childback が記録と違う\n"));
         assert!(again.read("flux", "internal compiler error"));
+        assert!(again.read("trials", "Z target/kikizake/opengl/9: 出力か終了コードが記録と違う (0 / 0)\n"));
+        assert!(again.kikizake && !Again::default().read("trials", "error: could not compile `sake`\n"));
         assert_eq!(again.tests, BTreeSet::from([test("sake::x64exports every_x"), test("sake win::menu::draws")]));
         assert_eq!(again.guests.iter().map(String::as_str).collect::<Vec<_>>(), ["childback", "flashw"]);
         assert_eq!(Again::parsed(&again.written()), again);

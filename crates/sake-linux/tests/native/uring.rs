@@ -2,7 +2,7 @@
 
 use super::*;
 
-/// io_uring の輪を作り、番号の列から取って、完了を並べる。
+/// 輪を作り、番号の列から取って、完了を並べる。
 #[test]
 fn rings_behave_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["rings"], &[]).unwrap();
@@ -12,6 +12,12 @@ fn rings_behave_like_linux() {
 #[test]
 fn rings_move_bytes_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["ring_moves"], &[]).unwrap();
+}
+
+/// 時間切れと、その取り消し・付け直し、`enter` の待ち。
+#[test]
+fn rings_time_out_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_times"], &[]).unwrap();
 }
 
 /// 待たないと終わらない操作は、誤った答えを返さずに止まる。

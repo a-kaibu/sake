@@ -157,7 +157,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
                 shown.window = result;
                 shown.placed = true;
             }
-            state.sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, switching: false, hidden: 0 });
+            state.sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, switching: false, hidden: 0, restart: 0, asked: false });
             allocate(Vec::new(), vec![0; 32], Stage::Scratched { sheet, hwnd, page: result })
         }
         Stage::Scratched { sheet, hwnd, page } => {
@@ -181,11 +181,21 @@ pub(super) fn title(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedur
     if sheet.options & PSH_PROPTITLE == 0 {
         return call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, sheet.caption], Stage::Titled { sheet, hwnd });
     }
+    let bytes = composed(state, sheet.caption, sheet.wide)?;
+    allocate(Vec::new(), bytes, Stage::Composed { sheet, hwnd })
+}
+
+/// PSH_PROPTITLE の題名: `caption` の文字に " Properties" を足した NUL 終端の文字列 (`wide` は UTF-16)。
+///
+/// # 契約
+/// - 拒む: 読めない文字列
+/// - 後: 元の文字と " Properties" と NUL @test(sake::guests sheethelp::the_default_host_matches_windows)
+pub(super) fn composed(state: &mut Sheets<'_>, caption: u32, wide: bool) -> Result<Vec<u8>, sake_winapi::step::Halt> {
     let mut bytes = Vec::new();
-    let mut at = sheet.caption;
+    let mut at = caption;
     let mut units = Vec::new();
     loop {
-        let unit = if sheet.wide {
+        let unit = if wide {
             u16::from_le_bytes(state.guest.read::<2>(Va::new(at)).map_err(|_| refused(Comctl32Case::SheetShape))?)
         } else {
             u16::from(u8::from_le_bytes(state.guest.read::<1>(Va::new(at)).map_err(|_| refused(Comctl32Case::SheetShape))?))
@@ -194,16 +204,16 @@ pub(super) fn title(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedur
             break;
         }
         units.push(unit);
-        at = at.wrapping_add(if sheet.wide { 2 } else { 1 });
+        at = at.wrapping_add(if wide { 2 } else { 1 });
     }
     for unit in units.into_iter().chain(" Properties".encode_utf16()).chain([0]) {
         let [low, high] = unit.to_le_bytes();
         bytes.push(low);
-        if sheet.wide {
+        if wide {
             bytes.push(high);
         }
     }
-    allocate(Vec::new(), bytes, Stage::Composed { sheet, hwnd })
+    Ok(bytes)
 }
 
 /// 始めのページの PSPCB_CREATE の前に最後のエラーを消す (guest/sheetres.golden の call0 2 0 e=0)。
@@ -278,8 +288,8 @@ fn precreated(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
 fn slots(state: &mut Sheets<'_>, sheet: Sheet) -> Result<Vec<Slot>, sake_winapi::step::Halt> {
     // ページが一つのシートは始めのページの写しだけを持てばよい。
     if sheet.pages == 1 {
-        return Ok(vec![Slot { copy: sheet.page, window: 0, placed: false }]);
+        return Ok(vec![Slot { copy: sheet.page, window: 0, changed: false, placed: false }]);
     }
     let found = handles(&mut state.guest, sheet.list, sheet.pages)?;
-    found.into_iter().map(|handle| copy_of(state.pages, handle).map(|copy| Slot { copy, window: 0, placed: false })).collect()
+    found.into_iter().map(|handle| copy_of(state.pages, handle).map(|copy| Slot { copy, window: 0, changed: false, placed: false })).collect()
 }

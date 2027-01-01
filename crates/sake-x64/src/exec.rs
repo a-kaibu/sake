@@ -7,10 +7,11 @@ use sake_isa::{Addr64, Bus, MemFault, Interpreted};
 
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Count, Inst, MemRef, Op, Place, Target, Trap, Value};
-use crate::state::{Core, Cpu, Reg, Vector, Width, canonical};
+use crate::state::{Core, Cpu, Reg, SegmentLoad, Vector, Width, canonical};
 
 pub mod cpuid;
 mod execute;
+mod frame;
 mod memory;
 mod mmx;
 mod narrow;
@@ -55,6 +56,9 @@ pub enum Exit {
     /// RDTSC (2 バイト) に当たった。時計は実行器の外にあるので、状態は命令の前のままで、実行の統括が EDX:EAX を書いて
     /// RIP を 2 進める。
     TimeStamp,
+    /// セグメントレジスタへの読み込み。記述子の表は OS が持つので、状態は命令の前のままで、実行の統括がセレクタを調べて
+    /// [`Cpu::load_segment`] で終える。
+    LoadSegment(SegmentLoad),
 }
 
 /// [`run`] の結果。
@@ -172,8 +176,8 @@ fn fetch_with<B: Bus<Addr64>>(bus: &mut B, rip: u64, decode: impl FnOnce(&[u8; 1
 ///
 /// # 契約
 /// - 拒む: 止まる理由 (fault、扱わない命令、CPU の例外、ソフトウェア割り込み、SYSCALL、一命令ごとのトラップ)
-/// - 後: 命令を一つ (文字列命令では一回の繰り返し) 実行し、書き込みは他の全ての読み出しの後に一度だけ行い、未定義にしたフラグのビットを返す @test(random_instructions_match_the_cpu) @test(sake-x64::exec contract::a_rep_instruction_runs_one_element_per_step)
-/// - 失敗: 変えうる cpu, bus — [`completed`] が 1 の理由 (INT3・INT n・SYSCALL・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。CALL の分岐先が正準でないときは戻る番地だけを、#XM では MXCSR のフラグを、MMX の命令は x87 から MMX の状態への移りを書く。他では何も変えない @test(sake-x64::exec contract::a_refused_instruction_changes_nothing)
+/// - 後: 命令を一つ (文字列命令では一回の繰り返し) 実行し、書き込みは他の全ての読み出しの後に一度だけ行い (ENTER は CPU と同じく一語ずつ積みながら読む)、未定義にしたフラグのビットを返す @test(random_instructions_match_the_cpu) @test(sake-x64::exec contract::a_rep_instruction_runs_one_element_per_step)
+/// - 失敗: 変えうる cpu, bus — [`completed`] が 1 の理由 (INT3・INT n・SYSCALL・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。CALL の分岐先が正準でないときは戻る番地だけを、#XM では MXCSR のフラグを、MMX の命令は x87 から MMX の状態への移りを書く。ENTER は途中の例外の前に積んだ語をメモリに残す。他では何も変えない @test(sake-x64::exec contract::a_refused_instruction_changes_nothing)
 pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let inst = fetch_decode(bus, cpu.rip)?;
     step_inst(cpu, bus, inst)
@@ -231,7 +235,7 @@ const fn commit(cpu: &mut Cpu, next: &Core, vector: Option<&Vector>) {
 fn reported(op: Op, exit: Exit) -> Exit {
     match exit {
         Exit::Fault(fault) => Exit::Fault(op.reported(fault)),
-        Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp => exit,
+        Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => exit,
     }
 }
 
@@ -249,7 +253,8 @@ pub const fn completed(exit: Exit) -> u64 {
         | Exit::Gate(_)
         | Exit::Fault(_)
         | Exit::Unsupported(_)
-        | Exit::TimeStamp => 0,
+        | Exit::TimeStamp
+        | Exit::LoadSegment(_) => 0,
     }
 }
 

@@ -8,7 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::calls::{Call, Constants};
 use super::registers::Source as Packing;
-use super::{Planner, Refusal};
+use super::{Grouping, Planner, Refusal};
 use crate::constants::{self, Constant, SAMPLER_SET, Set};
 use crate::effect::expression::{self, Expression};
 use crate::effect::values::{Kind, Shape, convert};
@@ -48,6 +48,15 @@ impl Span {
 fn whole_or_each(mut spans: Vec<Span>) -> Vec<Span> {
     spans.sort_by_key(|span| span.start);
     match Span::joined(&spans) {
+        Some(found) => vec![found],
+        None => spans,
+    }
+}
+
+/// ValidateTechnique の定数の並び。c0 から切れ目なく並べば一度で、他は一つずつ。
+fn from_first(mut spans: Vec<Span>) -> Vec<Span> {
+    spans.sort_by_key(|span| span.start);
+    match Span::joined(&spans).filter(|found| found.start == 0) {
         Some(found) => vec![found],
         None => spans,
     }
@@ -170,7 +179,12 @@ impl Planner<'_> {
         for one in self.matched(bound)?.iter().filter(|one| one.constant.set == SAMPLER_SET) {
             let held = self.parameter(one.parameter)?;
             let base = if bound.vertex { VERTEX_SAMPLERS } else { 0 };
-            for number in 0..one.constant.registers {
+            // ValidateTechnique は、サンプラーの配列の初めの要素だけを置く。
+            let placed = match self.grouping {
+                Grouping::Passing => one.constant.registers,
+                Grouping::Validating => one.constant.registers.min(1),
+            };
+            for number in 0..placed {
                 let element = if held.children.is_empty() { one.parameter } else { *held.children.get(sake_num::host_len(number)).ok_or(Refusal::Broken)? };
                 let stage = one.constant.index.checked_add(number).and_then(|at| at.checked_add(base)).ok_or(Refusal::Broken)?;
                 self.sampler_states(element, stage, &mut found)?;
@@ -199,9 +213,11 @@ impl Planner<'_> {
         let matched = self.matched(&bound)?;
         for set in [Set::Float, Set::Int, Set::Bool] {
             let spans = self.spans(&bound, &matched, set, None)?;
-            let spans = match set {
-                Set::Float => floats(self.prepared(&bound)?, spans),
-                Set::Int | Set::Bool => whole_or_each(spans),
+            let prepared = if set == Set::Float { self.prepared(&bound)? } else { None };
+            let spans = match self.grouping {
+                Grouping::Passing if set == Set::Float => floats(prepared, spans),
+                Grouping::Passing => whole_or_each(spans),
+                Grouping::Validating => prepared.into_iter().chain(from_first(spans)).collect(),
             };
             Self::sent(&bound, set, spans, &mut calls);
         }

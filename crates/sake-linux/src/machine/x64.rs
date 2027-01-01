@@ -8,6 +8,8 @@ use sake_core::end::Broken;
 use sake_core::exec::WideExecutor;
 use sake_core::host::{Clock, Work};
 use sake_cpu::alu::low32;
+use sake_cpu::segment::Selectors;
+use sake_cpu::segmented::SegReg;
 use sake_linux_core::cpuinfo::Processor;
 use sake_mem::mem::wanted;
 use sake_num::{Absent, OrAbsent as _};
@@ -26,6 +28,7 @@ mod arch;
 mod delivery;
 pub(crate) mod vsyscall;
 mod exception;
+mod segment;
 
 use self::exception::{Exception, recorded, signal};
 
@@ -98,6 +101,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
     #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
     fn start(entry: u64, pointer: u64) -> Result<State, End> {
         let mut cpu = Cpu::new(entry);
+        cpu.selectors = Selectors::LONG_LINUX;
         cpu.set_reg(Reg::Rsp, pointer);
         Ok(State { cpu, exception: Exception::default() })
     }
@@ -110,7 +114,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
 
     #[flux_rs::spec(fn(&mut State, &mut ProcessMemory<X::Region>, u64) -> Result<(), Failure>)]
     fn set_thread_local(registers: &mut State, _: &mut ProcessMemory<'_, X::Region>, value: u64) -> Result<(), Failure> {
-        registers.cpu.fs_base = arch::base(value)?;
+        registers.cpu.set_segment_base(SegReg::Fs, arch::base(value)?);
         Ok(())
     }
 
@@ -126,7 +130,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
             let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
-                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp => Why::Trap,
+                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Why::Trap,
             };
             Ok(Ran { exit, why, steps })
         })?;
@@ -148,6 +152,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
                 cpu.rip = cpu.rip.wrapping_add(TIME_STAMP_LEN);
                 Stop::Resume
             }
+            Exit::LoadSegment(load) => segment::finish(cpu, load, exception),
             Exit::Trap(trap) => {
                 let failed = signal(trap, cpu.rip)?;
                 *exception = recorded(cpu, trap, *exception);

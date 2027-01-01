@@ -62,6 +62,11 @@ const fn without_immediate(number: u8) -> Option<Arithmetic> {
         0x3F => Lanes(Int::MaxUnsigned, Lane::D),
         0x40 => Lanes(Int::MulLow, Lane::D),
         0x41 => New(Extended::MinPosition),
+        0xDB => New(Extended::AesInverseMix),
+        0xDC => New(Extended::AesRound { decrypting: false, last: false }),
+        0xDD => New(Extended::AesRound { decrypting: false, last: true }),
+        0xDE => New(Extended::AesRound { decrypting: true, last: false }),
+        0xDF => New(Extended::AesRound { decrypting: true, last: true }),
         _ => return None,
     })
 }
@@ -80,7 +85,7 @@ impl ModRm {
 /// 0x0F に続く `escape` (0x38 か 0x3A) の後の番号の命令を最後まで読み進め、その作用を返す。
 ///
 /// # 契約
-/// - 拒む: 読めなければ `TooLong` か `Short`、0x66 の無い形 (MMX の SSSE3、CRC32 など) と扱わない番号は `Unsupported`、MOVNTDQA のレジスタの形は `Invalid`
+/// - 拒む: 読めなければ `TooLong` か `Short`、0x66 の無い形 (CRC32 など。接頭辞の無い SSSE3 は [`super::mmx::ssse3`]) と扱わない番号は `Unsupported`、MOVNTDQA のレジスタの形は `Invalid`
 /// - 後: SSSE3・SSE4.1 の命令 @test(sake-x64::iced any_bytes_agree_with_iced) @test(random_instructions_match_the_cpu)
 /// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, escape: u8) -> Result<Sse, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
@@ -117,7 +122,7 @@ const fn whole(modrm: &ModRm, prefixes: &Prefixes) -> Place {
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 fn immediate(cur: &mut Cursor<'_>, prefixes: &Prefixes, modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> {
     // 扱わない番号は、即値が足りなくても `Unsupported`。
-    if !matches!(number, 0x08..=0x0F | 0x14..=0x17 | 0x20..=0x22 | 0x40..=0x42) {
+    if !matches!(number, 0x08..=0x0F | 0x14..=0x17 | 0x20..=0x22 | 0x40..=0x42 | 0x44 | 0xDF) {
         return Err(DecodeError::Unsupported);
     }
     let control = cur.u8()?;
@@ -153,6 +158,8 @@ fn immediate(cur: &mut Cursor<'_>, prefixes: &Prefixes, modrm: &ModRm, number: u
         })),
         0x22 => insert(wide),
         0x42 => binary(Extended::SumsOfDifferences(control)),
+        0x44 => binary(Extended::CarrylessMultiply(control)),
+        0xDF => binary(Extended::AesKeyAssist(control)),
         _ => return Err(DecodeError::Unsupported),
     })
 }

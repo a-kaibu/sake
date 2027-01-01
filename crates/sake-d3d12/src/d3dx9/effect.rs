@@ -17,6 +17,7 @@ use sake_d3dx9_core::effect::operation::queries::{
 };
 use sake_d3dx9_core::effect::operation::run::{Begin, BeginPass, CommitChanges, End as EndEffect, EndPass, OnLostDevice, OnResetDevice};
 use sake_d3dx9_core::effect::operation::objects::{GetCurrentTechnique, GetDevice, GetString, GetTexture, SetString, SetTechnique, SetTexture};
+use sake_d3dx9_core::effect::operation::validate::{FindNextValidTechnique, IsParameterUsed, ValidateTechnique};
 use sake_d3dx9_core::effect::operation::values::{
     Boolean, GetArray, GetMatrix, GetMatrixArray, GetMatrixPointerArray, GetScalar, GetValue, GetVector, GetVectorArray, Integer, ReadArray, Real, SetArray, SetBool, SetFloat,
     SetInt, SetMatrix, SetMatrixArray, SetMatrixPointerArray, SetValue, SetVector, SetVectorArray, Straight, Transposed,
@@ -109,9 +110,9 @@ pub(in crate::d3dx9) static ID3DXEFFECT: Interface = Interface {
         Slot::Missing("ID3DXEffect::GetPool"),
         Slot::Api(narrow!("ID3DXEffect::SetTechnique", Scripted<SetTechnique>)),
         Slot::Api(narrow!("ID3DXEffect::GetCurrentTechnique", Scripted<GetCurrentTechnique>)),
-        Slot::Missing("ID3DXEffect::ValidateTechnique"),
-        Slot::Missing("ID3DXEffect::FindNextValidTechnique"),
-        Slot::Missing("ID3DXEffect::IsParameterUsed"),
+        Slot::Api(narrow!("ID3DXEffect::ValidateTechnique", Scripted<ValidateTechnique>)),
+        Slot::Api(narrow!("ID3DXEffect::FindNextValidTechnique", Scripted<FindNextValidTechnique>)),
+        Slot::Api(narrow!("ID3DXEffect::IsParameterUsed", Scripted<IsParameterUsed>)),
         Slot::Api(narrow!("ID3DXEffect::Begin", Scripted<Begin>)),
         Slot::Api(narrow!("ID3DXEffect::BeginPass", Scripted<BeginPass>)),
         Slot::Api(narrow!("ID3DXEffect::CommitChanges", Scripted<CommitChanges>)),

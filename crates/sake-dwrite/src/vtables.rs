@@ -12,7 +12,7 @@ use sake_dwrite_core::color::{translate_color_glyph_run, translate_color_glyph_r
 use super::factory::makers;
 use sake_dwrite_core::factory::makers::{CreateCustom, CreateMonitorRenderingParams, CreateRenderingParams, Downsampled, First, Gray, Grid};
 use sake_dwrite_core::factory::substitution::CreateNumberSubstitution;
-use sake_dwrite_core::factory::makers::GetSystemFontFallback;
+use sake_dwrite_core::factory::makers::{GetGdiInterop, GetSystemFontFallback};
 use super::params::rendering;
 use sake_dwrite_core::rendering::{get_clear_type_level, get_enhanced_contrast, get_gamma, get_grayscale_enhanced_contrast, get_grid_fit_mode, get_pixel_geometry, get_rendering_mode, get_rendering_mode_1};
 use sake_dwrite_core::touching::Touching;
@@ -48,7 +48,7 @@ pub static IDWRITEFACTORY7: Interface = Interface {
         Slot::Missing("IDWriteFactory::UnregisterFontFileLoader"),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextFormat", step(system) CreateTextFormat)),
         Slot::Missing("IDWriteFactory::CreateTypography"),
-        Slot::Missing("IDWriteFactory::GetGdiInterop"),
+        Slot::Api(api!(Dwrite, "IDWriteFactory::GetGdiInterop", step(makers) GetGdiInterop)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateTextLayout", step(made_layouts) CreateTextLayout)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateGdiCompatibleTextLayout", step(made_layouts) CreateGdiCompatibleTextLayout)),
         Slot::Api(api!(Dwrite, "IDWriteFactory::CreateEllipsisTrimmingSign", step(made_layouts) CreateEllipsisTrimmingSign)),
@@ -210,11 +210,12 @@ pub static IDWRITETEXTFORMAT_UNKNOWN: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 23] = [
+pub static INTERFACES: [&Interface; 24] = [
     &IDWRITEFACTORY7,
     &IDWRITETEXTFORMAT3,
     &IDWRITERENDERINGPARAMS3,
     &IDWRITENUMBERSUBSTITUTION,
+    &super::interop::IDWRITEGDIINTEROP1,
     &IDWRITEFACTORY_UNKNOWN,
     &IDWRITEINLINEOBJECT,
     &IDWRITETEXTFORMAT_UNKNOWN,

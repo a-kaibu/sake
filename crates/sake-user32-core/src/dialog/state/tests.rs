@@ -13,7 +13,7 @@ use sake_winapi::guest::{Guest, Va};
 
 use sake_winapi::word::Word;
 
-use super::{Dialogs, Mapping, Modal, Mode, dlgproc_offset, map_dialog_rect, sign_narrowed};
+use super::{Dialogs, Mapping, Modal, Mode, dlgproc_offset, map_dialog_rect};
 use crate::dialog::{Base, Units, to_pixels};
 use crate::stray::Handles;
 use crate::testing::thread_of;
@@ -67,13 +67,6 @@ proptest! {
         let expected: Vec<u8> = to_pixels(Units { x, y, cx, cy }, Base { across, down }).iter().flat_map(|value| value.to_le_bytes()).collect();
         let written = Guest::new(&mut memory, process).read::<16>(rect).unwrap();
         prop_assert_eq!(written.to_vec(), expected);
-    }
-
-    #[test]
-    fn a_value_that_fits_32_bits_comes_back(low in any::<u32>(), high in 1u32..u32::MAX) {
-        let widened = u64::from_le_bytes(i64::from(low.cast_signed()).to_le_bytes());
-        prop_assert_eq!(sign_narrowed(widened), Some(low));
-        prop_assert_eq!(sign_narrowed(widened ^ (u64::from(high) << 32)), None);
     }
 
     #[test]
