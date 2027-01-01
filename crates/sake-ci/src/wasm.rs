@@ -202,8 +202,9 @@ mod tests {
         let down = "_RNCINvMNtNtNtCs1_11sake_raster7shading7texture5sheetNtB5_5Sheet6samplelE0Bb_";
         assert_eq!(unfolded_calls(format!("\x01{down}").as_bytes()), vec![down.to_owned()]);
         let mapped = "_RINvMsm_NtCs1_4core5arrayAlj4_7try_mapfNCINvMs_NtNtCs1_11sake_raster7shading7textureNtB5_7Texture5bytesE0EB2_";
-        assert_eq!(unfolded_calls(format!("\x01{mapped}").as_bytes()), vec![mapped.to_owned()]);
         let bytes = "_RINvMsm_NtCs1_4core5arrayAfj4_7try_mapfNCINvMs_NtNtCs1_11sake_raster7fixed3d5color4byteE0EB2_";
-        assert_eq!(unfolded_calls(format!("\x01{bytes}").as_bytes()), vec![bytes.to_owned()]);
+        for mapped in [mapped, bytes] {
+            assert_eq!(unfolded_calls(format!("\x01{mapped}").as_bytes()), vec![mapped.to_owned()]);
+        }
     }
 }
