@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{AccessMask, Hkey, Reserved};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -23,7 +23,7 @@ use crate::names::{Spelling, walk};
 ///
 /// 上の拒むもの。
 pub fn reg_delete_key_ex<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va, AccessMask, Reserved)) -> Result<Answer, Halt> {
-    finish(delete(&mut keys, F::CHARS, args))
+    finish(delete(&mut keys, F::ENCODING, args))
 }
 
 /// `RegDeleteKey(キー, 名前)`: 印の無い [`reg_delete_key_ex`] と同じ。
@@ -40,7 +40,7 @@ pub fn reg_delete_key<F: Form>(keys: Keys<'_>, (key, name): (Hkey, Va)) -> Resul
 }
 
 /// [`reg_delete_key_ex`] の中身。
-fn delete(keys: &mut Keys<'_>, chars: Chars, (key, name, access, reserved): (Hkey, Va, AccessMask, Reserved)) -> Result<(), Stop> {
+fn delete(keys: &mut Keys<'_>, chars: Encoding, (key, name, access, reserved): (Hkey, Va, AccessMask, Reserved)) -> Result<(), Stop> {
     if name.get() == 0 || reserved.0 != 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
@@ -66,11 +66,11 @@ fn delete(keys: &mut Keys<'_>, chars: Chars, (key, name, access, reserved): (Hke
 ///
 /// 上の拒むもの。
 pub fn reg_delete_tree<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va)) -> Result<Answer, Halt> {
-    finish(delete_tree(&mut keys, F::CHARS, args))
+    finish(delete_tree(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_delete_tree`] の中身。
-fn delete_tree(keys: &mut Keys<'_>, chars: Chars, (key, name): (Hkey, Va)) -> Result<(), Stop> {
+fn delete_tree(keys: &mut Keys<'_>, chars: Encoding, (key, name): (Hkey, Va)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
     let Opened { id: from, rights } = keys.opened(key)?;
     let top = walk(keys.registry, from, &name, Spelling::Strict)?.ok_or(Stop::Told(WinError::FILE_NOT_FOUND))?;

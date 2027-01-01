@@ -39,6 +39,7 @@ use super::{Inherited, Holder, application, holder};
 mod header;
 mod note;
 mod act;
+mod cells;
 mod fetch;
 mod columns;
 mod images;

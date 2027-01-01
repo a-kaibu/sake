@@ -12,9 +12,9 @@ impl Table for Held {
     }
 }
 
-fn interop<'a>(table: &'a Held, memory: &'a mut BTreeMap<u32, u8>) -> Interop<'a> {
+pub(in crate::interop) fn interop<'a>(table: &'a Held, memory: &'a mut BTreeMap<u32, u8>) -> Interop<'a> {
     let process = kome::ProcessId::saved(1, core::num::NonZeroU32::MIN, kome::InstanceId::new(1));
-    Interop { table, guest: Guest::new(memory, process), machine: &WESTERN }
+    Interop { table, guest: Guest::new(memory, process), machine: &WESTERN, files: &[] }
 }
 
 proptest! {

@@ -8,7 +8,7 @@
 mod tests;
 
 use kome::ThreadId;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Guest;

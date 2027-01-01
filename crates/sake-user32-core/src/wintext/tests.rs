@@ -4,7 +4,7 @@ use core::num::NonZeroU32;
 
 use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{DataLength, Hwnd};
 use sake_winapi::guest::{Guest, Va};

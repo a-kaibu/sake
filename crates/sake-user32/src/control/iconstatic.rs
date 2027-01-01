@@ -13,11 +13,9 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 use sake_gdi32::Hgdi;
-use sake_gdi32::surface::Depth;
 use sake_geom::{Point, Size};
 use sake_kernel32::resname::{Hash, ascii_key};
-use sake_user32_core::icon::{Faces, MEASURED_SIDE, dib_faces, icon_image, shaded, static_extent, static_origin};
-use sake_user32_core::control::calc::dib_bit_count;
+use sake_user32_core::icon::{MEASURED_SIDE, shaded, static_extent, static_origin};
 use crate::syscolor::{Color, rgb};
 use super::super::cursor::{Hcursor, IconSize};
 use super::super::{Hwnd, Role, needs};
@@ -25,12 +23,11 @@ use super::look::{self, Look, Paints};
 use super::paint::BLANK;
 use super::{Control, Kind, SS_CENTERIMAGE, STM_GETICON};
 use crate::User;
+use crate::picture::loaded_faces;
 use crate::cases::User32Case;
 
 /// 呼び出しの名前。
 const API: &str = "ControlProc";
-/// RT_ICON。
-const RT_ICON: u16 = 3;
 /// RT_GROUP_ICON。
 const RT_GROUP_ICON: u16 = 14;
 
@@ -58,35 +55,10 @@ pub(crate) fn resolve(ctx: &mut Ctx<'_, '_, User>, module: u32, resource: Option
     Ok(handle.0)
 }
 
-/// 共有の資源のアイコン `icon` の面。
-///
-/// # 契約
-/// - 拒む: 資源のアイコンでないハンドル、32x32 の像の無い組、読めない像、白黒・16 色・256 色でない DIB なら `End`
-/// - 後: 色の一番多い 32x32 の像の面 @test(sake::guests staticicon::the_default_host_matches_windows)
-fn faces(ctx: &mut Ctx<'_, '_, User>, icon: u32) -> Result<Faces, End> {
-    let refuse = || unsupported(API, User32Case::UnmeasuredStaticImage);
-    let (module, name) = ctx.dll().cursors.icon_group(Hcursor(icon)).ok_or_else(refuse)?;
-    let group = bytes(ctx, module, RT_GROUP_ICON, &name)?.ok_or_else(refuse)?;
-    let id = icon_image(&group).map_err(|_| refuse())?;
-    let image = bytes(ctx, module, RT_ICON, &Key::Id(id))?.ok_or_else(refuse)?;
-    let depth = dib_bit_count(&image).and_then(Depth::from_bits).ok_or_else(refuse)?;
-    dib_faces(&image, depth).map_err(|_| refuse())
-}
-
-/// モジュール `module` の資源の内容。
-///
-/// # 契約
-/// - 拒む: [`crate::rescursor::table_bytes`] の拒むものなら `End`
-/// - 後: 在れば内容、無ければ `None` @test(sake::guests staticicon::the_default_host_matches_windows)
-fn bytes(ctx: &mut Ctx<'_, '_, User>, module: u32, kind: u16, name: &Key) -> Result<Option<Vec<u8>>, End> {
-    let (_, core, env) = ctx.parts();
-    Ok(crate::rescursor::table_bytes(core, env, API, module, kind, name)?.map(|(_, bytes)| bytes))
-}
-
 /// 背景をブラシ `brush` で塗り、アイコン `icon` を描いて画面へ見せる。
 ///
 /// # 契約
-/// - 拒む: [`faces`] の拒むもの、SS_CENTERIMAGE で 32x32 より小さいクライアント、[`needs::merge`] の拒む面なら `End`
+/// - 拒む: [`loaded_faces`] の拒むもの、SS_CENTERIMAGE で 32x32 より小さいクライアント、[`needs::merge`] の拒む面なら `End`
 /// - 後: 透明でない画素はアイコンの色、他はブラシの色 @test(sake::guests staticicon::the_default_host_matches_windows)
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: Hgdi, icon: u32) -> Result<(), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("アイコンの Static が無い"))?;
@@ -94,7 +66,9 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: Hg
     let centered = window.style & SS_CENTERIMAGE != 0;
     needs::draw_look(ctx, dc, &look::ops(Look::EditBack, Size { width, height }, &BLANK, Paints { brush, text: rgb(Color::WindowText) }))?;
     if icon != 0 {
-        let faces = faces(ctx, icon)?;
+        let refuse = || unsupported(API, User32Case::UnmeasuredStaticImage);
+        let (module, name, _) = ctx.dll().cursors.icon_group(Hcursor(icon)).ok_or_else(refuse)?;
+        let faces = loaded_faces(ctx, API, (module, &name), User32Case::UnmeasuredStaticImage)?;
         let origin = static_origin(Size { width, height }, centered).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
         needs::merge(ctx, API, dc, ((origin.x, origin.y), (MEASURED_SIDE, MEASURED_SIDE)), |(x, y), old| shaded(&faces, Point { x, y }, old))?;
     }

@@ -15,7 +15,7 @@ mod proofs;
 mod tests;
 
 use sake_core::end::Case;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::{Flags, Index};
 use sake_winapi::guest::{Guest, Va};

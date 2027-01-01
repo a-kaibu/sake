@@ -155,7 +155,7 @@ fn look(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (at, height): (Cursor, u32), bu
             } else {
                 buffer
             };
-            let ask = Ask { item, subitem: 0, buffer, room: ROOM, text: true, image: 0 };
+            let ask = Ask { item, subitem: 0, buffer, room: ROOM, text: true, image: 0, number: 0 };
             let send = Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam: Param::ListAsk { list: hwnd, ask }, check: Check::ListText(0, true) });
             Ok(vec![send, then(hwnd, Act::Typing(Typing::Answered { rank, focus: at.focus, height, buffer }))])
         }

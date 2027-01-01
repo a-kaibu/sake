@@ -69,16 +69,16 @@ impl Cursors {
         self.cursors.get(&handle)
     }
 
-    /// 共有の資源のアイコン `handle` の組 (モジュールと名前)。
+    /// 共有の資源のアイコン `handle` の組 (モジュールと名前と読んだ大きさ)。
     ///
     /// # 契約
     /// - 拒む: [`Cursors::insert_icon`] の振っていないハンドルなら `None`
     /// - 後: 振ったときの組 @test(sake::guests copyrest::the_default_host_matches_windows)
     #[must_use]
-    pub fn icon_group(&self, handle: Hcursor) -> Option<(u32, sake_pe::Key)> {
-        for ((module, name, _), shared) in &self.icons {
+    pub fn icon_group(&self, handle: Hcursor) -> Option<(u32, sake_pe::Key, IconSize)> {
+        for ((module, name, size), shared) in &self.icons {
             if *shared == handle {
-                return Some((*module, name.clone()));
+                return Some((*module, name.clone(), *size));
             }
         }
         None

@@ -3,13 +3,14 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::word::Word;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::args::{Handle, Number};
 use sake_winapi::guest::{Guest, Ptr, Va};
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use super::blocks::{Field, Width};
+use super::blocks::Field;
 use super::by_name::{MOST, NONE, Outs, UNKNOWN_USE, Tally, mapped};
 use super::call::{Block, INVALID_HANDLE, Lsa, Pending, access, finish, give, point, unknown, width};
 use super::domains::{Domain, domain_of, index_of, list, parent};
@@ -136,10 +137,10 @@ pub fn translate(subjects: &[Subject]) -> (Vec<Domain>, Vec<Named>) {
 }
 
 /// `count` 個の SID の番地の並びを読み、指すものを調べる。
-fn read_subjects(guest: &mut Guest<'_>, at: Va, count: u32, pointers: Width) -> Result<Vec<Subject>, Halt> {
+fn read_subjects(guest: &mut Guest<'_>, at: Va, count: u32, pointers: Word) -> Result<Vec<Subject>, Halt> {
     let size = match pointers {
-        Width::Narrow => 4_u32,
-        Width::Wide => 8,
+        Word::Narrow => 4_u32,
+        Word::Wide => 8,
     };
     let unmeasured = || Halt::Refused(LsaCase::AccountDomain.into());
     let mut subjects = Vec::new();

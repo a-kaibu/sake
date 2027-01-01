@@ -1,5 +1,6 @@
 //! 手順の性質: 駆動部が何を答えても、手順は限られた数の知らせで終わり、同じ答えには同じ終わりになる。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
 use sake_winapi::guest::Va;
@@ -7,7 +8,6 @@ use sake_winapi::portable::HandleOut;
 use sake_winapi::word::Word;
 
 use super::{Beginning, Done, OpenArgs, Operation, StreamHead, Suggestion, walk};
-use crate::describe::Text;
 use crate::script::{Answer, Script, Stop, Want, Whom};
 use crate::state::{Begun, Buffers, Candidate};
 
@@ -23,8 +23,8 @@ fn others(seed: u32) -> Vec<Whom> {
     (0..seed % 3).map(whom).collect()
 }
 
-fn text(seed: u32) -> Text {
-    if seed.is_multiple_of(2) { Text::Ansi } else { Text::Wide }
+fn text(seed: u32) -> Encoding {
+    if seed.is_multiple_of(2) { Encoding::Ansi } else { Encoding::Wide }
 }
 
 fn begun(seed: u32) -> Begun {

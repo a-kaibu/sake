@@ -10,6 +10,8 @@ const BYTE: u16 = 1;
 /// Windows に組み込みのプロファイルになる色の空間。
 const ADOBE: u32 = 2;
 const EXIF: u16 = 0x8769;
+const UNDEFINED: u16 = 7;
+const ICC_PROFILE: u16 = 34675;
 const COLOR_SPACE: u16 = 0xa001;
 
 /// TIFF の塊と、数の並び。
@@ -73,6 +75,23 @@ fn space(tiff: Tiff<'_>, ifd: usize) -> Option<Color> {
         Some(ADOBE) | None => Color::Unheld,
         Some(number) => Color::Exif(number),
     })
+}
+
+/// TIFF のファイルの、位置 `ifd` のページの持つ色を並び順に。ICC プロファイル (型 UNDEFINED) の次に Exif の色の空間。
+///
+/// # 契約
+/// - 後: 型の違う札と、読めない Exif の IFD の色は持たない @test(tiff_pages_list_their_colors) @test(sake::guests wictifce::the_default_host_matches_windows)
+pub fn page_colors(data: &[u8], ifd: usize) -> Vec<Color> {
+    let Some(tiff) = Tiff::ordered(data) else { return Vec::new() };
+    let profile = tiff.entry(ifd, ICC_PROFILE, UNDEFINED).and_then(|entry| {
+        let length = tiff.size(entry.saturating_add(4))?;
+        let value = entry.saturating_add(8);
+        let start = if length <= 4 { value } else { tiff.size(value)? };
+        data.get(start..start.checked_add(length)?)
+    });
+    let exif = tiff.entry(ifd, EXIF, LONG).and_then(|entry| tiff.size(entry.saturating_add(8)));
+    let space = exif.filter(|&at| at != 0).and_then(|at| space(tiff, at));
+    profile.map(|bytes| Color::Profile(bytes.to_vec())).into_iter().chain(space).collect()
 }
 
 /// `Exif` の後の TIFF の塊の、Exif の IFD の色の空間。

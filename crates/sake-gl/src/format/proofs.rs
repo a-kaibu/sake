@@ -19,7 +19,7 @@ fn gl_format_numbers() {
 #[kani::unwind(1)]
 fn gl_format_choice() {
     let (flags, pixel_type, color, alpha, accum, depth) = kani::any();
-    let wanted = Wanted { flags, pixel_type, color, alpha, accum, depth };
+    let wanted = Wanted { flags, pixel_type, color, alpha, accum, depth, stencil: kani::any() };
     let (deep, number): (u32, u32) = kani::any();
     if let Some(number) = Number::new(number) {
         assert!(wanted.distance(number.format()) <= 17);

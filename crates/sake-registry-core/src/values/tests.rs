@@ -15,7 +15,7 @@ proptest! {
         let base = machine.base();
         let (key, _) = machine.create(base, "k", 0x3);
         prop_assert_eq!(machine.store(key, &name, (kind, &text)), 0);
-        let chars = if wide { Chars::Wide } else { Chars::Ansi };
+        let chars = if wide { Encoding::Wide } else { Encoding::Ansi };
         machine.spell(chars, NAME, &name.to_ascii_uppercase());
         let query = |machine: &mut Machine, data| {
             machine.set(SIZE, room);
@@ -32,7 +32,7 @@ proptest! {
         let read = machine.heap.guest().read_vec(READ, length).unwrap();
         let written = machine.heap.guest().read_vec(DATA, length).unwrap();
         prop_assert_eq!(read, if fits { written } else { vec![0xCC; length] });
-        machine.spell(Chars::Ansi, NAME, &name);
+        machine.spell(Encoding::Ansi, NAME, &name);
         prop_assert_eq!(reg_delete_value::<Ansi>(machine.keys(), (key, NAME)).unwrap().value, 0);
         prop_assert_eq!(reg_delete_value::<Ansi>(machine.keys(), (key, NAME)).unwrap().value, WinError::FILE_NOT_FOUND.number());
         machine.spell(chars, NAME, &name);
@@ -50,7 +50,7 @@ proptest! {
         let id = machine.keys().resolve(reader).unwrap().unwrap().id;
         let before = machine.registry.node(id).unwrap().values.clone();
         prop_assert_eq!(machine.store(reader, "v", (REG_SZ, "other")), WinError::ACCESS_DENIED.number());
-        machine.spell(Chars::Ansi, NAME, "v");
+        machine.spell(Encoding::Ansi, NAME, "v");
         prop_assert_eq!(reg_delete_value::<Ansi>(machine.keys(), (reader, NAME)).unwrap().value, WinError::ACCESS_DENIED.number());
         prop_assert_eq!(&machine.registry.node(id).unwrap().values, &before);
     }

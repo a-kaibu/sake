@@ -25,7 +25,7 @@ proptest! {
     fn a_text_question_names_the_item_and_the_buffer(item in 0u32..4, buffer: u32, room: u32, unicode: bool, text: bool, image: u32) {
         let rows = Row::blank(2);
         let list = Sender { hwnd: 1, id: 2, unicode, rows: &rows };
-        let block = ask_bytes(&list, Ask { item, subitem: 0, buffer, room, text, image });
+        let block = ask_bytes(&list, Ask { item, subitem: 0, buffer, room, text, image, number: 0 });
         prop_assert_eq!(block.is_some(), item < 2);
         if let Some(block) = block {
             prop_assert_eq!((word(&block, 4), word(&block, 8), word(&block, 9)), (Some(item), Some(buffer), Some(room)));

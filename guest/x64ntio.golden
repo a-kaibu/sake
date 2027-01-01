@@ -15,8 +15,8 @@ file.read.rest: 0x00000000 block=0x00000000,0x00000005 error=0x000004d2
 file.read.unmapped: 0xc0000005 block=0x000004d2,0x000004d2 error=0x000004d2
 readonly.write: 0xc0000022 block=0x000004d2,0x000004d2 error=0x000004d2
 writeonly.read: 0xc0000022 block=0x000004d2,0x000004d2 error=0x000004d2
-locked.read: 0xc0000054 block=0xc0000054,0x00000000 error=0x000004d2
-locked.write: 0xc0000054 block=0x000004d2,0x000004d2 error=0x000004d2
+locked.read: 0xc0000054 block=kept-or-written error=0x000004d2
+locked.write: 0xc0000054 block=kept-or-written error=0x000004d2
 overlapped.write: 0xc000000d block=0x000004d2,0x000004d2 error=0x000004d2
 overlapped.read: 0xc000000d block=0x000004d2,0x000004d2 error=0x000004d2
 bad.write: 0xc0000008 block=0x000004d2,0x000004d2 error=0x000004d2

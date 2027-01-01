@@ -5,9 +5,13 @@ use sake::win::word::Word;
 use sake_user32::User;
 use sake::end::End;
 use sake::pe::{Key, Resources};
-use sake_kernel32::folders::{Chars, Named};
+use sake::win::encoding::Encoding;
+use sake_kernel32::folders::Named;
 use crate::shell32::cases::Shell32Case;
+use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
+use sake_shell32_core::dropfiles::calls::AcceptFiles;
+use sake_shell32_core::shell::Window;
 use sake_ole32::malloc;
 
 use super::Shell32;
@@ -22,14 +26,14 @@ pub(super) fn the_malloc(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, End> {
     malloc::the_malloc(&mut ctx.base())
 }
 
-/// user32 にウィンドウ `hwnd` の WS_EX_ACCEPTFILES を `accept` にさせる (DragAcceptFiles)。
+/// user32 にウィンドウの WS_EX_ACCEPTFILES を合わせさせる (DragAcceptFiles)。
 ///
 /// # 契約
 /// - 拒む: [`sake_user32::caption::accept_files`] の拒むもの
-/// - 後: ウィンドウが無ければ `None`。他は WM_STYLECHANGING・WM_STYLECHANGED を送る列を始める答え @test(sake::guests dragaccept::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, u32, bool) -> Result<Option<sake::win::Reply>, End>)]
-pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32, accept: bool) -> Result<Option<sake::win::Reply>, End> {
-    sake_user32::caption::accept_files(&mut ctx.on::<User>(), hwnd, accept)
+/// - 後: ウィンドウの表に無いデスクトップなどは `None`。他は WM_STYLECHANGING・WM_STYLECHANGED を送る列を始める答え @test(sake::guests dragaccept::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, AcceptFiles) -> Result<Option<sake::win::Reply>, End>)]
+pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, AcceptFiles { window, accept }: AcceptFiles) -> Result<Option<sake::win::Reply>, End> {
+    sake_user32::caption::accept_files(&mut ctx.on::<User>(), window.0, accept)
 }
 
 /// 実行ファイル自身の資源の表。資源のディレクトリが無ければ `None`。
@@ -75,7 +79,7 @@ pub(super) fn file_icon(ctx: &mut Ctx<'_, '_, Shell32>, planes: Option<[Vec<u8>;
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる (ゲストのメモリは読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Named, End>)]
 pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32) -> Result<Named, End> {
-    sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)
+    sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Encoding::Ansi)
 }
 
 /// 実行ファイルのパスの ANSI のバイト。
@@ -133,14 +137,15 @@ pub(super) fn com_initialized(ctx: &mut Ctx<'_, '_, Shell32>) -> bool {
     ctx.base::<sake::win::ole32::Ole32>().dll_mut().co_init.initialized(thread)
 }
 
-/// ウィンドウ `hwnd` が user32 に在るか。
-pub(super) fn window_exists(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32) -> bool {
-    ctx.under_mut().user.window(hwnd).is_some()
-}
-
-/// デスクトップのウィンドウか。
-pub(super) const fn is_desktop(hwnd: u32) -> bool {
-    hwnd == sake_user32::desktop::DESKTOP
+/// ハンドル `hwnd` の指すもの。
+pub(super) fn window(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: Hwnd) -> Window {
+    if hwnd.0 == sake_user32::desktop::DESKTOP {
+        Window::Desktop
+    } else if ctx.under_mut().user.window(hwnd.0).is_some() {
+        Window::Alive
+    } else {
+        Window::Absent
+    }
 }
 
 /// ゲストのメモリだけを借りるビュー。

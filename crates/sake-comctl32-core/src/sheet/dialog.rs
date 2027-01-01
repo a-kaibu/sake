@@ -19,6 +19,7 @@ mod asks;
 mod closing;
 mod entry;
 mod gathering;
+mod icon;
 mod messages;
 mod notifying;
 mod next;

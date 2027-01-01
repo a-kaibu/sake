@@ -5,6 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_variant::calendar::{DAY_SECONDS, Month, month_length};
 
 use crate::clock::{LARGEST, SECOND, calendar};
+use crate::codepage::CodePage;
 use crate::files::dostime::{days_before, from_fields};
 
 /// TIME_ZONE_INFORMATION の大きさ。
@@ -196,19 +197,6 @@ pub const fn cut_day(CutDay { weekday, week, first, length }: CutDay) -> Option<
     Some(if day > length { day.saturating_sub(7) } else { day })
 }
 
-/// Bias だけの TIME_ZONE_INFORMATION。
-///
-/// # 契約
-/// - 後: 始めの 4 バイトが `bias`、他は 0 @kani(zone_fields_are_read_in_place)
-#[must_use]
-pub fn plain_info(bias: i32) -> [u8; ZONE_INFO_LEN] {
-    let mut info = [0_u8; ZONE_INFO_LEN];
-    for (slot, byte) in info.iter_mut().zip(bias.to_le_bytes()) {
-        *slot = byte;
-    }
-    info
-}
-
 /// 鍵の名前 `key` (大文字と小文字を区別しない) の地域の時差。
 ///
 /// # 契約
@@ -271,16 +259,16 @@ impl Zone {
 /// GetDynamicTimeZoneInformation が書く、時差 `bias` のホストの決まり。
 ///
 /// # 契約
-/// - 後: [`plain_info`] と、[`FIXED_ZONES`] の鍵の名前 (表に無ければ空) と、夏時間を使わない旗 (名前が空のときだけ 1) @test(sake::guests zones::the_default_host_matches_windows)
+/// - 後: [`zone_info`] と、[`FIXED_ZONES`] の鍵の名前 (表に無ければ空) と、夏時間を使わない旗 (名前が空のときだけ 1) @test(sake::guests zones::the_default_host_matches_windows)
 #[must_use]
-pub fn dynamic_info(bias: i32) -> Vec<u8> {
+pub fn dynamic_info(bias: i32, page: CodePage) -> Vec<u8> {
     let mut key = "";
     for (zone, name) in FIXED_ZONES {
         if zone == bias {
             key = name;
         }
     }
-    let mut info = plain_info(bias).to_vec();
+    let mut info = zone_info(bias, page).to_vec();
     info.extend(key.encode_utf16().flat_map(u16::to_le_bytes));
     info.resize(DYNAMIC_LEN.saturating_sub(4), 0);
     info.extend(u32::from(key.is_empty()).to_le_bytes());
@@ -297,7 +285,10 @@ pub fn key_name(bytes: &[u8; DYNAMIC_LEN]) -> Vec<u16> {
     units.iter().map(|pair| u16::from_le_bytes(*pair)).take(KEY_UNITS).take_while(|unit| *unit != 0).collect()
 }
 pub mod calls;
+mod names;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
+
+pub use names::{plain_info, zone_info, zone_names};

@@ -9,6 +9,7 @@ proptest! {
         let named = mask == 0 || mask >> bit & 1 == 1;
         prop_assert_eq!(new.flags >> bit & 1, if named { value >> bit & 1 } else { old >> bit & 1 });
         prop_assert_eq!(new.full_row(), new.flags >> 5 & 1 == 1);
+        prop_assert_eq!(new.gridlines(), new.flags & 1 == 1);
         prop_assert_eq!(new.measured(), (0..32).all(|at| new.flags >> at & 1 == 0 || [0, 4, 5].contains(&at)));
     }
 }

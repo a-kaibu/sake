@@ -15,7 +15,7 @@ use super::errors::NO_MORE_ITEMS;
 use super::found::{Sought, desktop, facts, seek};
 use super::{CO_E_NOTINITIALIZED, E_FAIL, E_FILE_NOT_FOUND, E_INVALIDARG, E_NO_DRIVE, E_NOINTERFACE, Form, Hint, Item, Kind, MK_E_NOOBJECT, Mask, NameError, S_OK, answer, attributes, display_name, order};
 use crate::cases::Shell32Case;
-use crate::com::{Class, Face, IID_IUNKNOWN, Interface, object, open, pointer};
+use crate::com::{Class, Face, IID_IUNKNOWN, Interface, created, object, open, put};
 use crate::objects::Objects;
 use crate::shell::{Known, Shell, guest, heap_copy, refused};
 
@@ -49,12 +49,6 @@ impl Class for Items {
             _ => Err(Shell32Case::ItemInterface),
         }
     }
-}
-
-/// 語 `value` を `out` に書いて `answer` を返す。
-fn put(state: &mut dyn Shell, out: Va, value: u32, answer: Answer) -> Result<Answer, Halt> {
-    guest(state).write_words(out, &[value])?;
-    Ok(answer)
 }
 
 /// `SHCreateItemFromParsingName(名前, 結合の文脈, IID, 出力先)`。
@@ -96,8 +90,7 @@ fn create(state: &mut dyn Shell, item: Item, iid: [u8; 16], out: Va) -> Result<A
     let Some(face) = Items::wanted(iid).map_err(refused)? else {
         return put(state, out, 0, Answer::fail(error, E_NOINTERFACE));
     };
-    let created = open::<Items>(state, item)?;
-    let address = pointer::<Items>(state, created, face)?;
+    let address = created::<Items>(state, item, face)?;
     put(state, out, address, Answer::fail(error, S_OK))
 }
 

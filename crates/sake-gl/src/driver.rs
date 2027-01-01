@@ -8,7 +8,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use crate::context::Context;
-use crate::format::Number;
+use crate::format::{List, Number};
 use crate::frame::{Frame, Plane};
 use crate::held::{ContextHandle, Held};
 use crate::hint::HintRect;
@@ -69,6 +69,8 @@ pub struct Driver {
     next: u32,
     /// 形式の並びを使ったか (初めての成功だけが最後のエラーを残す)。
     pub listed: bool,
+    /// 画素の形式の一覧。
+    pub list: List,
     /// 描く先ごとの、次の入れ替えに知らせた四角 (glAddSwapHintRectWIN)。
     hints: BTreeMap<Target, Vec<HintRect>>,
     /// gdi32 の SetPixelFormat を呼んだか。opengl32 を放しても残る。
@@ -77,7 +79,7 @@ pub struct Driver {
 
 impl Default for Driver {
     fn default() -> Driver {
-        Driver { formats: BTreeMap::new(), hints: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false }
+        Driver { formats: BTreeMap::new(), hints: BTreeMap::new(), surfaces: BTreeMap::new(), contexts: BTreeMap::new(), shared: BTreeMap::new(), current: BTreeMap::new(), next: FIRST_CONTEXT, listed: false, asked: false, list: List::Generic }
     }
 }
 

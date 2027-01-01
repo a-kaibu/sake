@@ -7,7 +7,7 @@
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
-use super::ex::{ExChange, Extended, HEADER, HEADLESS, row_for_icon};
+use super::ex::{ExChange, Extended, HEADER, row_for_icon};
 use super::scroll::RowHeight;
 use crate::cases::User32Case;
 
@@ -145,5 +145,5 @@ pub const fn restyled(Styled { old, own_font, headless }: Styled, change: ExChan
     if !new.measured() || own_font != headless {
         return Err(User32Case::UnmeasuredControlStyle);
     }
-    Ok((new, if headless { HEADLESS.0 } else { HEADER.0 }))
+    Ok((new, if headless { 0 } else { HEADER.0 }))
 }

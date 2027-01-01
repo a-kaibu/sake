@@ -2,11 +2,15 @@
 
 mod basics;
 mod configure;
+mod controls;
+mod measure;
+mod movement;
 mod events;
 mod focus;
 mod fonts;
 mod grabs;
 mod input;
+mod manage;
 mod outlines;
 mod pictures;
 mod pixmaps;
