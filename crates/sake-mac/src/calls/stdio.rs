@@ -33,6 +33,7 @@ mod semaphores;
 mod attributes;
 mod utility;
 mod directories;
+pub(crate) mod images;
 mod program;
 mod state;
 use state::Done;
@@ -74,6 +75,8 @@ pub struct Libc {
     handlers: Vec<u64>,
     /// 今のスレッドだけのもの。
     pub(crate) local: Local,
+    /// 読み込んだ像。
+    pub(crate) loaded: images::Loaded,
     /// 開いている `DIR`。
     listings: Vec<directories::Listing>,
     /// 作ったスレッド。

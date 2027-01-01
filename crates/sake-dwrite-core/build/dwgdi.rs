@@ -1,4 +1,4 @@
-//! IDWriteGdiInterop の表を、測った出力 (guest/dwgdiname.golden) から作る。
+//! IDWriteGdiInterop の表を、機械ごとに測った出力 (guest/dwgdiname.golden と .ja-golden) から作る。
 //!
 //! 出力の行 (書き方は guest/dwgdiname.c):
 //! - font F N hr=0 lf=太さ 傾き "GDI の家族の名前": 家族 F の N 番目の書体の LOGFONT。
@@ -79,13 +79,13 @@ fn read(golden: &str) -> Result<(Vec<Vec<String>>, BTreeMap<Vec<u16>, Steps>), S
 }
 
 /// 測った出力 `golden` の表の Rust のソース。
-pub(crate) fn generate(golden: &str) -> Result<String, String> {
+pub(crate) fn generate(machine: &str, golden: &str) -> Result<String, String> {
     let (converted, names) = read(golden)?;
-    let mut source = String::from("/// 家族と書体の順の、LOGFONT の (太さ, 傾き, GDI の家族の名前)。\nconst CONVERTED: &[&[(u32, u8, &str)]] = &[\n");
+    let mut source = format!("/// 家族と書体の順の、LOGFONT の (太さ, 傾き, GDI の家族の名前)。\nconst CONVERTED_{machine}: &[&[(u32, u8, &str)]] = &[\n");
     for family in converted {
         source.push_str(&format!("    &[{}],\n", family.join(", ")));
     }
-    source.push_str("];\n/// GDI の名前ごとの、傾き無しと有りの変わり目。\nconst NAMES: &[(&str, [&[Step]; 2])] = &[\n");
+    source.push_str(&format!("];\n/// GDI の名前ごとの、傾き無しと有りの変わり目。\nconst NAMES_{machine}: &[(&str, [&[Step]; 2])] = &[\n"));
     for (name, [upright, italic]) in names.into_values() {
         source.push_str(&format!("    ({name:?}, [&[{}], &[{}]]),\n", upright.join(", "), italic.join(", ")));
     }

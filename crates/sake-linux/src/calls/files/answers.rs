@@ -1,5 +1,7 @@
 //! ファイルの層の答えと旗を、呼び出しの形にする。
 
+use sake_num::{Absent, OrAbsent as _};
+use sake_linux_core::userns::{Global, Ids, View};
 use sake_files::{Ownership, From, Refusal, Status};
 use crate::end::{Case, state};
 use crate::errno::Errno;
@@ -89,11 +91,10 @@ pub(in crate::calls) fn done(answer: sake_files::Answer<()>) -> Result<u64, Fail
     answer.map(|()| 0).map_err(failure)
 }
 
-/// 持ち主とグループの引数。`-1` は変えない。
-pub(super) const fn ownership(user: u32, group: u32) -> Ownership {
-    let user = if user == u32::MAX { None } else { Some(user) };
-    let group = if group == u32::MAX { None } else { Some(group) };
-    Ownership { user, group }
+/// 持ち主とグループの引数。`-1` は変えない。`view` から見て対応の無い番号は、後で断る値にする。
+pub(super) fn ownership(view: View, user: u32, group: u32) -> Ownership {
+    let global = |ids: Ids, number: u32| (number != u32::MAX).then(|| ids.global(number).map(Global::number).absent(Absent::NotFound, Ownership::UNMAPPED));
+    Ownership { user: global(view.users, user), group: global(view.groups, group) }
 }
 
 /// 16 ビットの識別の引数を、32 ビットに広げる。`-1` は `-1` のまま。

@@ -84,6 +84,16 @@ fn around(at: f64, size: u32) -> [(u32, f64); 2] {
 }
 
 impl Blit {
+    /// 読む矩形と書く矩形の、幅か高さが違うか (向きは問わない)。
+    ///
+    /// # 契約
+    /// - 後: 裏返しただけなら偽 @test(sake::guests gl2msaa::the_default_host_matches_windows)
+    #[must_use]
+    pub fn is_scaled(&self) -> bool {
+        let spans = |held: Corners| [held.left.abs_diff(held.right), held.bottom.abs_diff(held.top)];
+        spans(self.from) != spans(self.to)
+    }
+
     /// 引数を確かめた、写す面。
     ///
     /// # 契約

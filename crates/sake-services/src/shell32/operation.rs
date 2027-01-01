@@ -23,7 +23,7 @@ mod mappings;
 mod rename;
 mod run;
 mod transfer;
-use run::Run;
+use run::{Run, Stop};
 
 /// ファイルの操作の関数。
 pub static APIS: [Api; 3] = [
@@ -56,6 +56,10 @@ const DIRECTORY_ONTO_FILE: u32 = 0x06;
 const MOVE_ONTO_FILE: u32 = 0x7E;
 /// 名前を避ける旗で、ディレクトリを自分の中へ移すとき。
 const MOVE_INTO_ITSELF: u32 = 0x85;
+/// 写しの先を開いたハンドルが塞いでいるとき (DE_INVALIDFILES)。
+const HELD_TARGET: u32 = 0x7C;
+/// 移す先の置き換えるファイルを開いたハンドルが塞いでいるとき (DE_ACCESSDENIEDSRC)。
+const HELD_REPLACED: u32 = 0x78;
 
 /// `SHFileOperationA(操作)` (名前は既定の ANSI コードページ)。
 ///
@@ -82,7 +86,7 @@ fn sh_file_operation_w(ctx: &mut Ctx<'_, '_, Shell32>, (operation,): (FileOpAt,)
 /// 読んだ操作を行い、戻り値を返す。
 ///
 /// # 契約
-/// - 拒む: 読めないか書けない構造体、窓を出して尋ねるか知らせる場面の操作、断られた操作は `Unsupported`
+/// - 拒む: 読めないか書けない構造体、窓を出して尋ねるか知らせる場面の操作、開いているファイルの衝突でない断られた操作は `Unsupported`
 /// - 後: 元の無い (NULL) 呼び出しと知らない機能は 0x57 で最後のエラーを変えない。他は aborted を 0 にし、
 ///   mappings を避けて作った名前の対応表か 0 にし、最後のエラーを 0 にして操作の番号を返す
 ///   @test(sake::guests shfileop2::the_default_host_matches_windows)
@@ -116,7 +120,10 @@ fn operate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, operation: FileOpA
             Err(reply) => return Ok(reply),
         }
     };
-    let code = run.run(ctx, function, &from, to)?;
+    let code = match run.run(ctx, function, &from, to) {
+        Ok(code) | Err(Stop::Refused(code)) => code,
+        Err(Stop::End(end)) => return Err(end),
+    };
     let table = if code == 0 {
         run.mappings(ctx, word)?
     } else {

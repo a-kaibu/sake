@@ -101,6 +101,8 @@ pub mod arm64 {
 
 /// x86-64 の Linux のゲスト。i386 のものと同じ元の、x86-64 の実行ファイル。
 pub mod x64 {
+    /// 引数の名前の ptrace の場面を動かす (guest/linux/ptrace.c)。
+    pub const PTRACE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-ptrace.elf"));
     /// [`super::ECHO`] の x86-64 の実行ファイル。
     pub const ECHO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-echo.elf"));
     /// [`super::CAT`] の x86-64 の実行ファイル。

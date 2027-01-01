@@ -436,6 +436,73 @@ fn slope_down(a: vec4<u32>) -> vec4<u32> {
     return added(a.zzzz, a.xxxx ^ vec4<u32>(0x80000000u));
 }
 
+fn reciprocal_of(a: vec4<u32>) -> vec4<u32> {
+    return divided(vec4<u32>(0x3f800000u), a);
+}
+
+fn to_half_one(word: u32) -> u32 {
+    let sign = (word >> 16u) & 0x8000u;
+    let size = word & 0x7fffffffu;
+    if (size > 0x7f800000u) {
+        return sign | 0x7fffu;
+    }
+    if (size == 0x7f800000u) {
+        return sign | 0x7c00u;
+    }
+    if (size >= 0x47800000u) {
+        return sign | 0x7bffu;
+    }
+    if (size >= 0x38800000u) {
+        return sign | ((size >> 13u) - (112u << 10u));
+    }
+    if (size >= 0x33800000u) {
+        return sign | (((size & 0x007fffffu) | 0x00800000u) >> (126u - (size >> 23u)));
+    }
+    return sign;
+}
+
+fn to_half(a: vec4<u32>) -> vec4<u32> {
+    return vec4<u32>(to_half_one(a.x), to_half_one(a.y), to_half_one(a.z), to_half_one(a.w));
+}
+
+fn from_half_one(word: u32) -> u32 {
+    let sign = (word & 0x8000u) << 16u;
+    let power = (word >> 10u) & 31u;
+    let rest = word & 0x3ffu;
+    if (power == 31u) {
+        return sign | 0x7f800000u | (rest << 13u);
+    }
+    if (power != 0u) {
+        return sign | ((power + 112u) << 23u) | (rest << 13u);
+    }
+    if (rest == 0u) {
+        return sign;
+    }
+    // 非正規化数は一番上の 1 を暗黙の位置へ寄せる。
+    let top = firstLeadingBit(rest);
+    return sign | ((top + 103u) << 23u) | ((rest << (23u - top)) & 0x007fffffu);
+}
+
+fn from_half(a: vec4<u32>) -> vec4<u32> {
+    return vec4<u32>(from_half_one(a.x), from_half_one(a.y), from_half_one(a.z), from_half_one(a.w));
+}
+
+fn first_high(a: vec4<u32>) -> vec4<u32> {
+    return select(31u - firstLeadingBit(a), vec4<u32>(0xffffffffu), a == vec4<u32>(0u));
+}
+
+fn first_high_signed(a: vec4<u32>) -> vec4<u32> {
+    return first_high(select(a, ~a, (a & vec4<u32>(0x80000000u)) != vec4<u32>(0u)));
+}
+
+fn slope_across_fine(a: vec4<u32>) -> vec4<u32> {
+    return added(a.yyww, a.xxzz ^ vec4<u32>(0x80000000u));
+}
+
+fn slope_down_fine(a: vec4<u32>) -> vec4<u32> {
+    return added(a.zwzw, a.xyxy ^ vec4<u32>(0x80000000u));
+}
+
 fn fraction(a: vec4<u32>) -> vec4<u32> {
     let value = real(a);
     return stored_word(value - floor(value));

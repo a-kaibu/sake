@@ -89,6 +89,8 @@ fprintf
 vfprintf
 _beginthreadex
 _endthreadex
+_beginthread
+_endthread
 _setjmp3
 longjmp
 setlocale

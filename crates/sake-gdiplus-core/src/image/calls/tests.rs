@@ -64,7 +64,7 @@ proptest! {
         let Some(format) = PixelFormat::of(code) else { return Err(TestCaseError::fail("並びが無い")) };
         let plane = Plane { format, width, height, stride: 400, scan0: 0x4000 };
         let palette = Palette { flags, colors: colors.clone() };
-        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned: true, flags: format.image_flags(), source: None, resolution: Resolution::SCREEN };
+        let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: Some(0), flags: format.image_flags(), source: None, resolution: Resolution::SCREEN };
         let mut sheets = Sheets::default();
         sheets.held.insert(3, held);
         let mut world = World { graphics: BTreeMap::new(), running: true, pixels: BTreeSet::new(), made: 0, images: BTreeMap::from([(9, Image::of(3))]), sheets, memory: Mapped::new(&[7; PLACES]) };
@@ -139,7 +139,7 @@ proptest! {
         let Some(key) = world.images.get(&image).map(|image| image.sheet) else { return Err(TestCaseError::fail("絵が無い")) };
         let owned = scan0 == 0;
         let expected = if owned { block } else { scan0 };
-        prop_assert_eq!(world.sheets.held.get(&key).map(|sheet| (sheet.plane.scan0, sheet.owned, sheet.users)), Some((expected, owned, 1)));
+        prop_assert_eq!(world.sheets.held.get(&key).map(|sheet| (sheet.plane.scan0, sheet.block.is_some(), sheet.users)), Some((expected, owned, 1)));
         prop_assert_eq!(world.pixels.contains(&block), owned);
 
         let source = (holds > 0).then_some(Source { stream: 0x44, holds, file: None });
@@ -208,7 +208,7 @@ proptest! {
         let Ok(Step::Ask(ask, next)) = step else { return Err(TestCaseError::fail("確保を頼まない")) };
         prop_assert_eq!(ask.0.len(), 1);
         prop_assert_eq!(<CreateFromGraphics as Operation>::resume(world.state(), next, Some(vec![block])), Ok(Step::Done(status(Status::Ok))));
-        prop_assert_eq!(world.sheets.held.get(&0).map(|sheet| (sheet.plane.scan0, sheet.plane.format, sheet.owned)), Some((block, PixelFormat::Pargb32, true)));
+        prop_assert_eq!(world.sheets.held.get(&0).map(|sheet| (sheet.plane.scan0, sheet.plane.format, sheet.block)), Some((block, PixelFormat::Pargb32, Some(block))));
     }
 }
 

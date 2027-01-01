@@ -9,6 +9,7 @@ use crate::end::{End, Signal, state};
 use crate::input::Input;
 use crate::machine::{Debuggee, Interrupted, Machine};
 use crate::signals::{Cause, Due, Fate, Queue, Signals};
+use sake_linux_core::userns::Ids;
 use crate::errno::Errno;
 use crate::thread::Thread;
 use super::options::{Options, Memories, Step};
@@ -78,8 +79,9 @@ impl<M: Machine> Processes<M> {
         if task.signals.killed(&task.process.handlers) {
             return Ok(None);
         }
+        let users = disk.users.view(task.process.number()).users;
         if let Some(onward) = task.own.onward.take()
-            && let Some(step) = self.onward(memories, task, onward)?
+            && let Some(step) = self.onward(memories, task, onward, users)?
         {
             return Ok(Some(step));
         }
@@ -129,7 +131,7 @@ impl<M: Machine> Processes<M> {
     }
 
     /// 追う側の再開が注ぎ込んだシグナルを扱う。
-    fn onward(&self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, onward: Onward) -> Result<Option<Step>, End> {
+    fn onward(&self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, onward: Onward, users: Ids) -> Result<Option<Step>, End> {
         let (signal, origin) = match onward {
             Onward::Nothing => return Ok(None),
             Onward::Queue(signal, cause) => {
@@ -161,7 +163,7 @@ impl<M: Machine> Processes<M> {
                     Origin::Instruction(_) => None,
                     Origin::Queued(cause) => Some(cause),
                 };
-                if let Some(end) = Self::signalled(memories, task, signal, cause)? {
+                if let Some(end) = Self::signalled(memories, task, signal, cause, users)? {
                     return Ok(Some(Step::Over(end)));
                 }
                 // (一命令ごとの実行は、関数の最初の命令の前でも止まる)
@@ -176,9 +178,9 @@ impl<M: Machine> Processes<M> {
     }
 
     /// 命令の失敗のシグナル `signal`。追われていれば、配る前に止まる。
-    pub(super) fn faulted(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, signal: Signal) -> Result<Step, End> {
+    pub(super) fn faulted(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, signal: Signal, users: Ids) -> Result<Step, End> {
         if !task.signals.traced() {
-            return Self::failed(memories, task, signal);
+            return Self::failed(memories, task, signal, users);
         }
         // (止めているか無視している例外は、動作を既定に戻して止めるのをやめる)
         if task.signals.fate(&task.process.handlers, signal) == Fate::Ends && !task.process.handlers.defaults(signal) {

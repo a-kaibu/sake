@@ -3,6 +3,7 @@
 //! 値は、番地の無作為化を切った Linux (`setarch -R`) のもの。i386 は x86-64 のカーネルの 32 ビットのプロセス、Arm64 は 4 KiB の
 //! ページと 48 ビットの番地のカーネルのプロセス。x86-64 は 47 ビットの番地のプロセス。
 
+use sake_linux_core::ptrace::Layout;
 use sake_linux_core::limits::{StackLimit, Unlimited};
 use sake_linux_core::{epoll, robust};
 use std::ffi::CStr;
@@ -37,6 +38,19 @@ impl Abi {
         match self {
             Abi::I386 => AddrWidth::Bits32,
             Abi::Arm64 | Abi::X64 => AddrWidth::Bits64,
+        }
+    }
+
+    /// ptrace の見る CPU の形。sake が Arm64 のプロセスを追うことはできないので `None`。
+    ///
+    /// # 契約
+    /// - 後: i386 と x86-64 はその形 @test(ptrace_behaves_like_linux)
+    #[must_use]
+    pub const fn layout(self) -> Option<Layout> {
+        match self {
+            Abi::I386 => Some(Layout::I386),
+            Abi::X64 => Some(Layout::X64),
+            Abi::Arm64 => None,
         }
     }
 

@@ -104,10 +104,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             let (completion, stop) = match judge(&entry) {
                 Verdict::Done { completion, quiet } => ((!quiet).then_some(completion), false),
                 Verdict::Perform { operation, user_data, quiet } => match self.ring_perform(number, operation, (user_data, quiet))? {
-                    Performed::Done { result, later: after, killed: signal } => {
+                    Performed::Done { result, flags, later: after, killed: signal } => {
                         killed = killed.or(signal);
                         later.extend(after);
-                        ((!quiet || result < 0).then_some(Completion { user_data, result, flags: 0 }), false)
+                        ((!quiet || result < 0).then_some(Completion { user_data, result, flags }), false)
                     }
                     Performed::Refused(result) => (Some(Completion { user_data, result, flags: 0 }), !keep_going),
                     Performed::Armed => (None, false),
@@ -124,7 +124,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         let mut window = Window { space: &mut self.memory.space, number };
         instance.publish(&mut window, &inline, &later)?;
-        instance.expire(&mut window, now)?;
+        self.ring_settle(now)?;
         // (シグナルで終わるのは、受け付けた要求を全て行ってから)
         match killed {
             Some(signal) => Err(Failure::Killed(signal)),
@@ -148,7 +148,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         let mut window = Window { space: &mut self.memory.space, number };
         instance.ring.flush(&mut window)?;
-        instance.expire(&mut window, now)?;
+        self.ring_settle(now)?;
+        let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
+        let mut window = Window { space: &mut self.memory.space, number };
         let wanted = wanted.min(instance.ring.layout().completions());
         let ready = instance.ring.ready(&mut window)?;
         let waiter = instance.waiters.get(&self.number).copied();
@@ -174,12 +176,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return if accepted == 0 && ready == 0 { Err(Errno::Expired.into()) } else { Ok(accepted) };
         }
         instance.waiters.insert(self.number, waiter);
+        let input = self.ring_hears_input(number)?;
+        let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         let timer = instance.timers.soonest(now).map(|left| now.monotonic.saturating_add(left));
         let until = match (waiter.deadline, timer) {
             (Some(deadline), Some(timer)) => Some(deadline.min(timer)),
             (deadline, timer) => deadline.or(timer),
         };
-        Err(Failure::Waits(Waits { case: Case::RingWait, done: accepted, until: until.map(Instant::from_nanos), input: false, opened: None, queued: 0 }))
+        Err(Failure::Waits(Waits { case: Case::RingWait, done: accepted, until: until.map(Instant::from_nanos), input, opened: None, queued: 0 }))
     }
 
     /// `enter` の追加の引数。止めるシグナルの並びの番地と長さと、待つ時間の番地。

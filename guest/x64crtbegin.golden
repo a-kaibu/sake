@@ -1,0 +1,20 @@
+returns
+  made=0x00000001
+  argument=0x00000001
+  wait=0x00000000
+  code=0x00000000
+  stopped=0x00000001
+  closed=0xffffffff
+  error=0x00000006
+ends
+  made=0x00000001
+  argument=0x00000002
+  wait=0x00000000
+  code=0x00000000
+  stopped=0x00000001
+  closed=0xffffffff
+  error=0x00000006
+no start
+  made=0xffffffff
+  errno=0x00000016
+  error=0x00001234

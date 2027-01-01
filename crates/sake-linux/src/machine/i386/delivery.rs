@@ -1,5 +1,6 @@
 //! シグナルの関数へ入る枠を作ることと、枠から戻すこと。
 
+use sake_linux_core::userns::Ids;
 use sake_cpu::alu::low32;
 use sake_cpu::{context, Reg};
 use sake_cpu::segmented::SegReg;
@@ -61,8 +62,8 @@ pub(super) fn saved_context(registers: &State, blocked: u64, fpstate: u32) -> [u
 }
 
 /// 枠を置いて、CPU を関数の入口にする。枠を置けなければ偽。
-#[flux_rs::spec(fn<R>(&mut State, &mut ProcessMemory<R>, &Caught, (u32, u32), Option<Cause>) -> Result<bool, End>)]
-pub(super) fn enter<R: Region>(registers: &mut State, memory: &mut ProcessMemory<'_, R>, caught: &Caught, (handler, restorer): (u32, u32), cause: Option<Cause>) -> Result<bool, End> {
+#[flux_rs::spec(fn<R>(&mut State, &mut ProcessMemory<R>, &Caught, (u32, u32), (Option<Cause>, Ids)) -> Result<bool, End>)]
+pub(super) fn enter<R: Region>(registers: &mut State, memory: &mut ProcessMemory<'_, R>, caught: &Caught, (handler, restorer): (u32, u32), (cause, users): (Option<Cause>, Ids)) -> Result<bool, End> {
     let shape = if caught.detailed { frame::Shape::Detailed } else { frame::Shape::Plain };
     let pointer = registers.cpu.reg(Reg::Esp);
     let Some(place) = frame::place(pointer, shape, caught.alternate, caught.stack) else { return Ok(false) };
@@ -73,7 +74,7 @@ pub(super) fn enter<R: Region>(registers: &mut State, memory: &mut ProcessMemory
     };
     registers.exception.faulting = faulting;
     let context = saved_context(registers, caught.blocked, place.state);
-    let written = frame::Frame { number: caught.number, restorer, cause, blocked: caught.blocked, stack: caught.stack, context };
+    let written = frame::Frame { number: caught.number, restorer, cause, blocked: caught.blocked, stack: caught.stack, context, users };
     if !write(memory, place.state, &frame::state(&registers.cpu.fpu, &registers.cpu.sse))? {
         return Ok(false);
     }

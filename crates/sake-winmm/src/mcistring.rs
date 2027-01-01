@@ -4,7 +4,7 @@
 //! 初めてのものだけが 0 にする (guest/mcistring.golden・mciwave.golden)。
 
 mod orders;
-use self::orders::{all, unopened, open_text};
+use self::orders::{auto_open, close_all, miss, open_text};
 pub(super) use self::orders::{device};
 use sake_save::Save;
 use sake::end::End;
@@ -13,18 +13,18 @@ use sake::win::step::{Guest, ended};
 use sake_winmm_core::answer::Buffer;
 pub(super) use sake_winmm_core::answer::{Reading, Said, status_answer, truth};
 use sake::win::leaf::called;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, api};
 use sake::win::args::DataLength;
-use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake_kernel32::folders::Chars;
 use sake::win::args::Hwnd;
 use sake::win::Reply;
 
 use super::Winmm;
-use super::mci::{ALL, MciCase, settle};
+use super::mci::settle;
 use sake_winmm_core::code::Code;
-use sake_winmm_core::words::{Line, Order, Wrong};
+use sake_winmm_core::words::Line;
+use sake_winmm_core::route::{Devices, Route, route};
 use super::needs;
 
 /// 実装している MCI の文字列の関数。
@@ -114,18 +114,6 @@ impl Talk {
         };
         Ok(Reply::Return(word))
     }
-
-    /// 旗の語の誤りを答える。
-    ///
-    /// # 契約
-    /// - 拒む: 測っていない語は `Unsupported`、書けない入れ物も `Unsupported`
-    /// - 後: [`Talk::reject`] の答え @test(sake::guests mciwave::the_default_host_matches_windows)
-    fn wrong(self, ctx: &mut Ctx<'_, '_, Winmm>, wrong: Wrong) -> Result<Reply, End> {
-        match wrong {
-            Wrong::Code(code) => self.reject(ctx, code),
-            Wrong::Unmeasured => Err(unsupported(self.api.name, WinmmCase::UnmeasuredMciWord)),
-        }
-    }
 }
 
 /// mciSendStringA・W の処理。
@@ -140,26 +128,15 @@ fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (c
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let line = match Line::read(&text) {
-        Ok(line) => line,
-        Err(wrong) => return talk.wrong(ctx, wrong),
-    };
-    if let Ok(Order::Open(opening)) = line.order {
-        if line.ending.notify {
-            return Err(unsupported(api, WinmmCase::UnmeasuredMciNotify));
-        }
-        return open_text(ctx, talk, line.name, opening);
-    }
-    if line.name.eq_ignore_ascii_case(ALL) {
-        return all(ctx, talk, &line);
-    }
-    match ctx.dll().decks.named(&line.name) {
-        Some((id, owner)) if owner == ctx.thread() => match line.order {
-            Ok(ref order) => device(ctx, Talk { silent: ctx.dll().decks.auto_opened(id), ..talk }, id, order, line.ending.wait, line.ending.notify.then_some(Hwnd(callback.0))),
-            Err(wrong) => talk.wrong(ctx, wrong),
-        },
-        Some(_) => Err(unsupported(api, MciCase::MciOfOtherThread)),
-        None => unopened(ctx, talk, line),
+    let winmm = ctx.dll();
+    let devices = Devices { waves: &winmm.decks, movie_open: winmm.movies.any_open(), thread: ctx.thread() };
+    match route(devices, Line::read(&text)).map_err(|halt| ended(api, halt))? {
+        Route::Reject(code) => talk.reject(ctx, code),
+        Route::Open { name, opening } => open_text(ctx, talk, name, opening),
+        Route::CloseAll(ids) => close_all(ctx, talk, ids),
+        Route::Device { id, opened_itself, order, wait, notify } => device(ctx, Talk { silent: opened_itself, ..talk }, id, &order, wait, notify.then_some(Hwnd(callback.0))),
+        Route::AutoOpen { name, order, wait } => auto_open(ctx, talk, name, order, wait),
+        Route::Miss => miss(ctx, talk),
     }
 }
 

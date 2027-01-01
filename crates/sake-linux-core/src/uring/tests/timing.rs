@@ -79,8 +79,9 @@ proptest! {
         prop_assert_eq!((expired.ended(), expired.is_empty(), expired.soonest(now(0))), (2, true, None));
         // 取り消しは数えない。
         let mut removed = timers.clone();
-        prop_assert_eq!(removed.cancel(2), Some(done(2, -125)));
-        prop_assert_eq!(removed.cancel(2), None);
+        prop_assert_eq!(removed.cancel(Some(2)), Some(done(2, -125)));
+        prop_assert_eq!(removed.cancel(Some(2)), None);
+        prop_assert_eq!(removed.clone().cancel(None), Some(done(1, -125)));
         prop_assert_eq!((removed.ended(), removed.soonest(now(0))), (0, Some(later)));
         // 付け直せば、数では終わらない。
         let mut moved = timers;

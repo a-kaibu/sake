@@ -6,6 +6,7 @@ use sake_guestmem::region::Region;
 use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::signals::frame_a64::{self, CONTEXT_AT, Context, GENERAL, HEAD_LEN, Head, MACHINE_AT, MACHINE_LEN, Math, Parsed, RECORDS_AT, RECORDS_LEN, Records};
 use sake_linux_core::signals::siginfo;
+use sake_linux_core::userns::Ids;
 
 use crate::abi::Abi;
 use crate::end::End;
@@ -70,8 +71,8 @@ fn stack_record(stack: AltStack) -> [u8; 24] {
 }
 
 /// 枠を置いて、CPU を関数の入口にする。枠を置けなければ `Overflowed`。
-#[flux_rs::spec(fn<R>(&mut State, &mut ProcessMemory<R>, &Caught, Option<Cause>) -> Result<Delivered, End>)]
-pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_, R>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End> {
+#[flux_rs::spec(fn<R>(&mut State, &mut ProcessMemory<R>, &Caught, Option<Cause>, Ids) -> Result<Delivered, End>)]
+pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_, R>, caught: &Caught, cause: Option<Cause>, users: Ids) -> Result<Delivered, End> {
     // (原因を持たないのは、直前の命令の例外)
     let cause = cause.absent(Absent::Omitted, Cause::Fault { code: state.code, address: state.at });
     let pointer = state.cpu.sp;
@@ -87,7 +88,7 @@ pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_,
         && memory.writes(place.frame.wrapping_add(CONTEXT_AT), &head.bytes())?
         && memory.writes(place.frame.wrapping_add(MACHINE_AT), &saved_context(state).bytes())?
         && memory.writes(place.frame.wrapping_add(RECORDS_AT), &saved_records(state).bytes())?
-        && (!caught.detailed || memory.writes(place.frame, &siginfo::info(caught.number, cause))?);
+        && (!caught.detailed || memory.writes(place.frame, &siginfo::info(caught.number, cause, users))?);
     if !fits {
         return Ok(Delivered::Overflowed);
     }

@@ -1,5 +1,7 @@
 //! `semctl` の命令と構造体の性質。
 
+use crate::userns::View;
+use crate::userns::Global;
 use proptest::prelude::*;
 
 use super::*;
@@ -7,7 +9,7 @@ use crate::ipc::{Credentials, Get, Layout, Ownership};
 use crate::ipc::Want;
 use crate::ipc::sem::{Actor, Applied, Operating, Operation, Queues};
 
-const OWNER: Credentials = Credentials { user: 1000, group: 1000 };
+const OWNER: Credentials = Credentials { user: Global::new(1000), group: Global::new(1000) };
 
 fn by(thread: u32) -> Actor {
     Actor { thread, process: thread, caller: OWNER, time: 5 }
@@ -39,13 +41,13 @@ fn commands_follow_the_way() {
 fn owners_alone_configure_a_set() {
     let mut queues = Queues::default();
     let id = queues.open(Get { key: 9, flags: 0o1600, most: 4 }, 3, OWNER, 3).unwrap();
-    let other = Credentials { user: 5, group: 5 };
-    assert_eq!(queues.described(id, Command::Stat(Layout::Narrow), other), Err(Errno::Access));
-    assert_eq!(queues.described(id, Command::Stat(Layout::Wide), OWNER).map(|(found, record)| (found, record.len())), Ok((0, 88)));
+    let other = Credentials { user: Global::new(5), group: Global::new(5) };
+    assert_eq!(queues.described(id, Command::Stat(Layout::Narrow), other, View::INITIAL), Err(Errno::Access));
+    assert_eq!(queues.described(id, Command::Stat(Layout::Wide), OWNER, View::INITIAL).map(|(found, record)| (found, record.len())), Ok((0, 88)));
     assert_eq!((queues.count(id, Want::Read, OWNER), queues.count(id, Want::Write, other)), (Ok(3), Err(Errno::Access)));
-    let ownership = Ownership { owner: OWNER, mode: 0o640 };
-    assert_eq!(queues.configure(id, ownership, other, 4), Err(Errno::NotPermitted));
-    assert_eq!(queues.configure(id, ownership, OWNER, 4), Ok(()));
+    let ownership = Ownership { user: 1000, group: 1000, mode: 0o640 };
+    assert_eq!(queues.configure(id, ownership, other, View::INITIAL, 4), Err(Errno::NotPermitted));
+    assert_eq!(queues.configure(id, ownership, OWNER, View::INITIAL, 4), Ok(()));
     assert_eq!(queues.limits(false).1[28..32], 20_u32.to_le_bytes());
     assert_eq!(queues.limits(true).1[36..40], 3_u32.to_le_bytes());
 }
@@ -57,13 +59,13 @@ proptest! {
     #[test]
     fn settings_round_trip_through_every_layout(mode in 0_u32..0o1000, user in 0_u32..60_000, count in 1_u32..5) {
         let mut queues = Queues::default();
-        let caller = Credentials { user, group: user };
+        let caller = Credentials { user: Global::new(user), group: Global::new(user) };
         let id = queues.open(Get { key: 0, flags: mode, most: 4 }, count, caller, 3).unwrap();
         for layout in [Layout::Old, Layout::Narrow, Layout::Wide, Layout::Padded] {
-            let record = state(layout, queues.table.get(id).unwrap());
+            let record = state(layout, queues.table.get(id).unwrap(), View::INITIAL);
             prop_assert_eq!(record.len(), size(layout));
-            prop_assert_eq!(layout.ownership(&record), Ok(Ownership { owner: caller, mode }));
-                        prop_assert_eq!(queues.described(id, Command::AnyByPlace(layout), caller), Ok((id, record)));
+            prop_assert_eq!(layout.ownership(&record), Ok(Ownership { user, group: user, mode }));
+                        prop_assert_eq!(queues.described(id, Command::AnyByPlace(layout), caller, View::INITIAL), Ok((id, record)));
         }
         prop_assert_eq!(queues.limits(true).0, id);
     }

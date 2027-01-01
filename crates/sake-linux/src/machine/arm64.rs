@@ -2,6 +2,7 @@
 
 use sake_linux_core::cpuinfo::{ARM_FEATURES, Processor};
 use sake_linux_core::signals::frame_a64::{self, Fault, Level, Touch};
+use sake_linux_core::userns::Ids;
 use kome::{Access, ThreadId};
 use sake_core::end::Broken;
 use sake_core::host::{Clock, Work};
@@ -99,6 +100,7 @@ fn signal(state: &mut State, trap: Trap) -> Result<Signal, End> {
 
 impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     const ABI: Abi = Abi::Arm64;
+    const RESTART_CALL: u32 = 128;
     type Region = X::Region;
     type Cpu = State;
 
@@ -194,8 +196,8 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         Ok(())
     }
 
-    fn deliver(state: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End> {
-        delivery::enter(state, memory, caught, cause)
+    fn deliver(state: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>, users: Ids) -> Result<Delivered, End> {
+        delivery::enter(state, memory, caught, cause, users)
     }
 
     #[flux_rs::spec(fn(&mut State, u64))]

@@ -4,6 +4,7 @@ use sake_num::low_word;
 
 use super::{Command, Member, state};
 use crate::errno::Errno;
+use crate::userns::View;
 use crate::ipc::sem::queues::{Actor, Queues, Waiting};
 use crate::ipc::sem::{LARGEST, MOST_IN_SET, MOST_OPERATIONS, MOST_SEMAPHORES, MOST_SETS, Semaphore, Tried};
 use crate::ipc::record::put;
@@ -15,7 +16,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、`AnyByPlace` の他は読めなければ EACCES
     /// - 後: `Stat` は 0、場所で引けば番号と、構造体 @test(sake-linux-core ipc::sem::control::tests::commands_follow_the_way)
-    pub fn described(&self, id: u32, command: Command, caller: Credentials) -> Result<(u32, Vec<u8>), Errno> {
+    pub fn described(&self, id: u32, command: Command, caller: Credentials, reader: View) -> Result<(u32, Vec<u8>), Errno> {
         let (answer, entry, layout) = match command {
             Command::Stat(layout) => (0, self.table.get(id)?, layout),
             Command::ByPlace(layout) | Command::AnyByPlace(layout) => {
@@ -27,7 +28,7 @@ impl Queues {
         if !matches!(command, Command::AnyByPlace(_)) {
             entry.permission.check(caller, Want::Read)?;
         }
-        Ok((answer, state(layout, entry)))
+        Ok((answer, state(layout, entry, reader)))
     }
 
     /// `IPC_SET`。
@@ -35,10 +36,10 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、持ち主でも特権でもなければ EPERM、無い利用者は EINVAL
     /// - 後: 持ち主と権限を替える @test(sake-linux-core ipc::sem::control::tests::commands_follow_the_way)
-    pub fn configure(&mut self, id: u32, ownership: Ownership, caller: Credentials, now: u64) -> Result<(), Errno> {
+    pub fn configure(&mut self, id: u32, ownership: Ownership, caller: Credentials, reader: View, now: u64) -> Result<(), Errno> {
         let entry = self.table.get_mut(id)?;
         entry.permission.governs(caller)?;
-        entry.permission.hand_over(ownership)?;
+        entry.permission.hand_over(ownership, reader)?;
         entry.object.changed = now;
         Ok(())
     }

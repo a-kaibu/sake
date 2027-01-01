@@ -3,19 +3,22 @@
 
 mod enter;
 mod perform;
+mod polling;
+mod running;
 mod mapping;
 mod register;
 mod state;
 mod timing;
 
 pub(crate) use self::state::Rings;
+pub(crate) use self::polling::settle;
 pub(crate) use self::timing::instants;
 
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{self, PARAMETERS, Part, Rejected, Ring, Timers, flags};
+use sake_linux_core::uring::{self, PARAMETERS, Part, Rejected, Ring, Polls, Timers, flags};
 use sake_ordered::BTreeMap;
 use sake_process::space::Object;
 
@@ -81,7 +84,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let ring = Ring::new(setup.layout);
         ring.prepare(&mut Window { space: &mut self.memory.space, number })?;
-        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), waiters: BTreeMap::new() });
+        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), waiters: BTreeMap::new() });
         Ok(u64::from(fd.cast_unsigned()))
     }
 

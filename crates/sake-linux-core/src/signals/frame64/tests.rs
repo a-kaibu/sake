@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::userns::{Global, Ids};
 
 proptest! {
     #[test]
