@@ -70,12 +70,12 @@ pub fn load_language_names<D: DllState>(ctx: &mut Ctx<'_, '_, D>) -> bool {
 
 /// 読み込んだゲストの DLL。
 #[must_use]
-pub const fn modules<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a Vec<crate::win::modules::Module> {
+pub const fn modules<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a sake_winload::modules::Modules<crate::win::modules::Image> {
     &ctx.core().modules
 }
 
 /// 書き換える読み込んだゲストの DLL。
-pub fn modules_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut Vec<crate::win::modules::Module> {
+pub fn modules_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut sake_winload::modules::Modules<crate::win::modules::Image> {
     &mut ctx.parts().1.modules
 }
 

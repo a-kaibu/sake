@@ -1431,6 +1431,7 @@ dependencies = [
  "sake-winapi",
  "sake-windows",
  "sake-winfiles",
+ "sake-winload",
  "sake-winmm",
  "sake-x64",
  "sha2",
@@ -2551,6 +2552,7 @@ dependencies = [
  "sake-save",
  "sake-variant",
  "sake-winfiles",
+ "sake-winload",
 ]
 
 [[package]]
@@ -3784,6 +3786,18 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-text",
+ "sake-winapi",
+]
+
+[[package]]
+name = "sake-winload"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-core",
+ "sake-kernel32-core",
+ "sake-save",
  "sake-winapi",
 ]
 

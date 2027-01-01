@@ -62,7 +62,7 @@ impl Windows {
     /// - 後: ゲストの DLL はその基底、他はその名前にいつも同じページ @test(sake::guests procmods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<u32, End>)]
     pub(in crate::win) fn present_handle(&mut self, env: &mut Env<'_>, stem: &str) -> Result<u32, End> {
-        for module in &self.core.modules {
+        for module in self.core.modules.iter() {
             if module_stem(&module.name) == stem {
                 return Ok(module.base);
             }

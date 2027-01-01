@@ -68,7 +68,7 @@ impl Windows {
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::BuiltinDllName)),
             };
         }
-        if !self.beside_exe(&wanted) && Self::absent_dll(&wanted).is_none() && self.own.kernel32.ledger.class_dll_may_load(stem) {
+        if !self.beside_exe(&wanted) && sake_winload::known::absent(&wanted).is_none() && self.own.kernel32.ledger.class_dll_may_load(stem) {
             return Err(unsupported(api, Kernel32Case::ClassDllCompanionLookup));
         }
         Ok(None)

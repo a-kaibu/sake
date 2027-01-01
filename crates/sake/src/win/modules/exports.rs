@@ -11,7 +11,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 置いた後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str, &str) -> Result<u32, End>)]
     pub fn runtime_export(&mut self, env: &mut Env<'_>, module: &str, symbol: &str) -> Result<u32, End> {
-        let fresh = !self.core.modules.iter().any(|loaded| loaded.name == module);
+        let fresh = self.core.modules.named(module).is_none();
         if fresh {
             let placed = self.place_plugs(env, module, BTreeMap::new(), false)?;
             if self.core.modules.iter().any(|loaded| placed.contains(&loaded.name) && loaded.entry.is_some()) {
@@ -19,13 +19,8 @@ impl Windows {
             }
         }
         // COM が持つので、ゲストが FreeLibrary で放しても外れない。何が読み込まれているかは COM の動作の印 ([`super::companions::Deed`]) が表す。
-        let held = self.core.modules.iter_mut().find(|loaded| loaded.name == module).ok_or(state("置いたランタイムが無い"))?;
-        held.pinned = true;
-        let tables = if fresh { core::mem::take(&mut held.tables) } else { Vec::new() };
-        if fresh {
-            // COM はクラスの登録にあるパスで読み込む。
-            held.path = [SYSTEM_DIR, module].concat();
-        }
+        // COM はクラスの登録にあるパスで読み込む。
+        let tables = self.core.modules.adopt(module, fresh.then(|| [SYSTEM_DIR, module].concat())).ok_or(state("置いたランタイムが無い"))?;
         self.own.kernel32.ledger.drop_loads(&tables);
         self.export(module, &Symbol::Name(symbol.to_owned()))
     }
@@ -63,8 +58,8 @@ impl Windows {
         let name = file_name(module);
         let loaded = self.core.modules.iter().find(|loaded| loaded.name == name).ok_or(state("読み込んでいない DLL の export"))?;
         let found = match symbol {
-            Symbol::Name(text) => loaded.exports.by_name(text),
-            Symbol::Ordinal(ordinal) => loaded.exports.by_ordinal(u32::from(*ordinal)),
+            Symbol::Name(text) => loaded.image.exports.by_name(text),
+            Symbol::Ordinal(ordinal) => loaded.image.exports.by_ordinal(u32::from(*ordinal)),
         };
         match found.cloned() {
             None => Ok(None),

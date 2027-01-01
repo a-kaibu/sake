@@ -8,7 +8,7 @@
 //! 3. 呼び終えたら基底を返す。DllMain が FALSE を返したら、終わりの知らせをして外し、断る。
 //!
 //! `FreeLibrary` は読み込んだ数を減らし、どの読み込みからも import を辿って着かなくなった DLL に、放した DLL から import を
-//! 深さ優先に辿る順 ([`super::leave`]) で DLL_PROCESS_DETACH を知らせてから外す。
+//! 深さ優先に辿る順 ([`sake_winload::modules::leaving`]) で DLL_PROCESS_DETACH を知らせてから外す。
 //!
 //! Windows のローダは一つの錠の中で動く。他のスレッドが DllMain の途中の読み込み・解放は、錠が空くまで待つ ([`super::lock`])。
 
@@ -21,11 +21,14 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::{Kernel32, needs};
-use crate::folders::{Chars, Named, read_path_in};
-use crate::library::Counting;
+use sake::win::encoding::Encoding;
+use crate::folders::{Named, read_path_in};
 use sake::win::kernel32::library::{module_stem, with_extension};
 use sake::win::modules::table_runtime;
-use sake::win::kernel32::dynamic::leave::{Leaving, leaving};
+use sake::win::args::Hinstance;
+use sake::win::step::ended;
+use sake_winload::modules::Counting;
+use sake_winload::modules::leaving::Leaving;
 use sake::win::{Reply, state};
 use sake::win::kernel32::dynamic::plug::{Done, Fetch, Phase, Search, Work, advance, detach, inside, open, shown};
 
@@ -42,8 +45,8 @@ fn split_file(path: &HostPath) -> Option<(HostPath, String)> {
 /// - 拒む: [`read_path_in`] の拒む名前、ASCII でないファイルの名前、同じ名前で別のファイルの DLL が読み込んで
 ///   あるとき、[`advance`] の拒むものなら `End`
 /// - 後: 同じファイルを読み込んであれば数を一つ増やしてその基底 (最後のエラーは変えない)。なければ読み込みを始め、[`advance`] の答え @test(sake::guests loadplug::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, bool) -> Result<Reply, End>)]
-pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, altered: bool) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Encoding, bool) -> Result<Reply, End>)]
+pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Encoding, altered: bool) -> Result<Reply, End> {
     let path = match read_path_in(ctx, api, name, chars)? {
         Named::Path(path) => path,
         Named::Fail(error) => return ctx.fail(error, 0),
@@ -53,7 +56,7 @@ pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
     let path = inside(&dir, &file);
     let full = shown(&path).ok_or(unsupported(api, Kernel32Case::NonAsciiName))?;
     let wanted = file.to_ascii_lowercase();
-    if let Some(loaded) = needs::modules(ctx).iter().find(|loaded| loaded.name == wanted) {
+    if let Some(loaded) = needs::modules(ctx).named(&wanted) {
         if !loaded.path.eq_ignore_ascii_case(&full) {
             return Err(unsupported(api, Kernel32Case::SameNameOtherFile));
         }
@@ -61,22 +64,6 @@ pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name
     }
     let search = if altered { Search::Altered(dir) } else { Search::Standard };
     begin(ctx, api, wanted, search, Some(path))
-}
-
-/// GetModuleHandleExW が見つけた後の、ゲストの DLL の (読み込んだ数, 放しても外れないか)。
-///
-/// # 契約
-/// - 拒む: 数があふれれば `None`
-/// - 後: [`Counting::Added`] は外れない DLL の他の数を一つ増やし、[`Counting::Pinned`] は外れない印を付け、[`Counting::Unchanged`] は何も変えない @kani(plug_counts)
-pub(super) const fn counted(loads: u32, pinned: bool, counting: Counting) -> Option<(u32, bool)> {
-    match (counting, pinned) {
-        (Counting::Unchanged, _) | (Counting::Added, true) => Some((loads, pinned)),
-        (Counting::Pinned, _) => Some((loads, true)),
-        (Counting::Added, false) => match loads.checked_add(1) {
-            Some(loads) => Some((loads, false)),
-            None => None,
-        },
-    }
 }
 
 /// 見つけたゲストの DLL `base` を GetModuleHandleExW が数える。
@@ -88,8 +75,7 @@ pub(super) fn count(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u3
     if let Some(reply) = needs::loader_enter(ctx)? {
         return Ok(Some(reply));
     }
-    let module = needs::modules_mut(ctx).iter_mut().find(|loaded| loaded.base == base).ok_or(state("読み込んだ DLL が無い"))?;
-    (module.loads, module.pinned) = counted(module.loads, module.pinned, counting).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?;
+    needs::modules_mut(ctx).count(Hinstance(base), counting).map_err(|halt| ended(api, halt))?;
     needs::loader_leave(ctx)?;
     Ok(None)
 }
@@ -100,7 +86,7 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: 
     if let Some(reply) = needs::loader_enter(ctx)? {
         return Ok(Some(reply));
     }
-    if dropped(ctx, api, base)?.is_some() {
+    if !dropped(ctx, api, base)?.names().is_empty() {
         return Err(unsupported(api, Kernel32Case::GuestDllUnloadedByExit));
     }
     needs::loader_leave(ctx)?;
@@ -118,9 +104,8 @@ pub(super) fn again(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: 
     if let Some(reply) = needs::loader_enter(ctx)? {
         return Ok(reply);
     }
-    let module = needs::modules_mut(ctx).iter_mut().find(|loaded| loaded.name == wanted).ok_or(state("読み込んだ DLL が無い"))?;
-    module.loads = module.loads.checked_add(1).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?;
-    let base = module.base;
+    let base = needs::modules(ctx).named(wanted).ok_or(state("読み込んだ DLL が無い"))?.base;
+    needs::modules_mut(ctx).count(Hinstance(base), Counting::Added).map_err(|halt| ended(api, halt))?;
     needs::loader_leave(ctx)?;
     Ok(Reply::Return(base))
 }
@@ -159,30 +144,16 @@ fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, sea
     advance(ctx)
 }
 
-/// 基底 `base` の読み込んだゲストの DLL の数を一つ減らし、着かなくなって外れる DLL を返す。
-///
-/// # 契約
-/// - 拒む: 読み込んでいなければ内部の不変条件の違反、[`leaving`] の拒むもの
-/// - 後: 外れない DLL と数が 0 の DLL は変えない。外れる DLL が無ければ `None` @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 数を減らした後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Leaving>, End>)]
-fn dropped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Result<Option<Leaving>, End> {
-    let modules = needs::modules_mut(ctx);
-    let first = modules.iter().position(|loaded| loaded.base == base).ok_or(state("読み込んだ DLL が無い"))?;
-    let module = modules.get_mut(first).ok_or(state("読み込んだ DLL が無い"))?;
-    if module.pinned || module.loads == 0 {
-        return Ok(None);
-    }
-    module.loads = module.loads.saturating_sub(1);
-    let dying = leaving(modules, api, first)?;
-    Ok((!dying.names().is_empty()).then_some(dying))
+/// [`sake_winload::modules::Modules::release`]。止まった所は `api`。
+fn dropped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Result<Leaving, End> {
+    needs::modules_mut(ctx).release(Hinstance(base)).map_err(|halt| ended(api, halt))
 }
 
 /// 基底 `base` の読み込んだゲストの DLL を一つ放す。
 ///
 /// # 契約
 /// - 拒む: [`dropped`]・[`detach`] の拒むもの
-/// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`leaving`] の順に外して TRUE。[`table_runtime`] の DLL (quartz.dll) が外れれば最後のエラーは ERROR_CLASS_DOES_NOT_EXIST @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests loadquartz::the_default_host_matches_windows)
+/// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`sake_winload::modules::Modules::release`] の順に外して TRUE。[`table_runtime`] の DLL (quartz.dll) が外れれば最後のエラーは ERROR_CLASS_DOES_NOT_EXIST @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests loadquartz::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 数を減らした後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
 pub(super) fn free(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, End> {
@@ -191,10 +162,11 @@ pub(super) fn free(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, 
     if let Some(reply) = needs::loader_enter(ctx)? {
         return Ok(reply);
     }
-    let Some(dying) = dropped(ctx, API, base)? else {
+    let dying = dropped(ctx, API, base)?;
+    if dying.names().is_empty() {
         needs::loader_leave(ctx)?;
         return Ok(Reply::Return(TRUE));
-    };
+    }
     // Windows の quartz.dll は外れるときに登録していないクラスを消そうとする (guest/loadquartz.golden の free)。
     let error = dying.names().iter().any(|name| table_runtime(name)).then_some(WinError::CLASS_DOES_NOT_EXIST);
     let phase = Phase::Detach { dying, next: 0, done: Done { value: TRUE, error } };

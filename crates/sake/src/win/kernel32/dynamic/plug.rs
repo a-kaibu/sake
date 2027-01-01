@@ -8,10 +8,11 @@
 //! 3. 呼び終えたら基底を返す。DllMain が FALSE を返したら、終わりの知らせをして外し、断る。
 //!
 //! `FreeLibrary` は読み込んだ数を減らし、どの読み込みからも import を辿って着かなくなった DLL に、放した DLL から import を
-//! 深さ優先に辿る順 ([`super::leave`]) で DLL_PROCESS_DETACH を知らせてから外す。
+//! 深さ優先に辿る順 ([`sake_winload::modules::leaving`]) で DLL_PROCESS_DETACH を知らせてから外す。
 //!
 //! Windows のローダは一つの錠の中で動く。他のスレッドが DllMain の途中の読み込み・解放は、錠が空くまで待つ ([`super::lock`])。
 
+use sake_winapi::args::Hinstance;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -35,8 +36,9 @@ use crate::win::kernel32::needs;
 use crate::win::kernel32::names::NamePage;
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::win::modules::{Plug, runtime};
+use crate::win::step::ended;
 use crate::win::word::Word;
-use super::leave::{Leaving, leaving};
+use sake_winload::modules::leaving::Leaving;
 use crate::win::{Answered, Pending, Reply, TlsReason, Whole, Windows, state};
 
 /// 依存の DLL を探す所。
@@ -236,7 +238,7 @@ enum Place {
 /// - 後: 読み込んだ DLL・KnownDLLs・C のランタイムは探さない。他は、`search` のディレクトリ、OS のディレクトリ、現在のディレクトリ、`PATH` の順。
 ///   OS にある DLL は OS のディレクトリの番でそれになる @test(sake::guests loadplug::the_default_host_matches_windows)
 fn place(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Search) -> Result<Place, End> {
-    if ctx.core().modules.iter().any(|loaded| loaded.name == name) || Windows::known_dll(name) || runtime(name).is_some() {
+    if ctx.core().modules.named(name).is_some() || Windows::known_dll(name) || runtime(name).is_some() {
         return Ok(Place::Known);
     }
     let root = HostPath::new(Vec::new());
@@ -250,7 +252,7 @@ fn place(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Se
         Search::Altered(dir) => dir,
     };
     let mut tries = vec![inside(first, name)];
-    if Windows::absent_dll(name).is_none() || served(module_stem(name)) {
+    if sake_winload::known::absent(name).is_none() || served(module_stem(name)) {
         // OS のディレクトリより先の所にあればそれ、無ければ OS のもの。
         return Ok(Place::Try(tries));
     }
@@ -300,7 +302,7 @@ pub fn advance(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
                 break;
             }
         }
-        let in_system = Windows::absent_dll(&name).is_none() || served(module_stem(&name));
+        let in_system = sake_winload::known::absent(&name).is_none() || served(module_stem(&name));
         let fetch = fetching(ctx, thread)?;
         if fetch.refused.is_none() && (!in_system || name == fetch.root) {
             fetch.refused = Some(WinError::MOD_NOT_FOUND);
@@ -330,7 +332,7 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, 
 /// `names` の `next` 番目から後で、初期化の関数を持つ最初の DLL の番号・関数・基底。
 fn next_entry(ctx: &Ctx<'_, '_, Kernel32>, names: &[String], next: usize) -> Option<(usize, u32, u32)> {
     names.iter().enumerate().skip(next).find_map(|(index, name)| {
-        let module = ctx.core().modules.iter().find(|loaded| loaded.name == *name)?;
+        let module = ctx.core().modules.named(name)?;
         Some((index, module.entry?, module.base))
     })
 }
@@ -357,7 +359,7 @@ fn attach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
     }
     ctx.dll_mut().loader.pop(thread)?;
     needs::loader_leave(ctx)?;
-    let base = ctx.core().modules.iter().find(|loaded| loaded.name == root).ok_or(state("読み込んだ DLL が無い"))?.base;
+    let base = ctx.core().modules.named(&root).ok_or(state("読み込んだ DLL が無い"))?.base;
     Ok(Reply::Return(base))
 }
 
@@ -390,7 +392,7 @@ pub fn detach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 拒む: DllMain を呼ぶ段でなければ内部の不変条件の違反。[`attach`]・[`detach`] の拒むもの
-/// - 後: 初めの知らせに FALSE を返したら、読み込みで増やした数を戻し、着かなくなった DLL のうち知らせたものに [`leaving`] の順に終わりを知らせ、全て外して NULL と ERROR_DLL_INIT_FAILED。他は次の知らせ @test(sake::guests loadplug::the_default_host_matches_windows)
+/// - 後: 初めの知らせに FALSE を返したら、読み込みで増やした数を戻し、着かなくなった DLL のうち知らせたものに [`sake_winload::modules::Modules::release`] の順に終わりを知らせ、全て外して NULL と ERROR_DLL_INIT_FAILED。他は次の知らせ @test(sake::guests loadplug::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
 pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, result: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -402,11 +404,8 @@ pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, result: u32) -> 
             let root = root.clone();
             let told: Vec<String> = placed.iter().take(*next).cloned().collect();
             let modules = &mut ctx.parts().1.modules;
-            let first = modules.iter().position(|loaded| loaded.name == root).ok_or(state("読み込んだ DLL が無い"))?;
-            if let Some(module) = modules.get_mut(first) {
-                module.loads = module.loads.saturating_sub(1);
-            }
-            let (dying, unseen) = leaving(modules, api.name, first)?.told(&told);
+            let base = modules.named(&root).ok_or(state("読み込んだ DLL が無い"))?.base;
+            let (dying, unseen) = modules.release(Hinstance(base)).map_err(|halt| ended(api.name, halt))?.told(&told);
             ctx.dll_mut().loader.top(thread)?.phase = Phase::Detach { dying, next: 0, done: Done { value: 0, error: Some(WinError::DLL_INIT_FAILED) } };
             for name in &unseen {
                 needs::remove_plug(ctx, name)?;

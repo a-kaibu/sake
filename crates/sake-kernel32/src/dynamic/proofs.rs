@@ -42,20 +42,6 @@ fn thread_calls_decision() {
     }
 }
 
-/// GetModuleHandleExW の数え方: 外れない DLL は何も変わらず、数えるなら一つ増え、あふれるときだけ断る。留めれば数はそのままで外れない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn plug_counts() {
-    use crate::library::Counting;
-    let (loads, pinned): (u32, bool) = (kani::any(), kani::any());
-    assert_eq!(crate::dynamic::plug::counted(loads, pinned, Counting::Unchanged), Some((loads, pinned)));
-    assert_eq!(crate::dynamic::plug::counted(loads, pinned, Counting::Pinned), Some((loads, true)));
-    match crate::dynamic::plug::counted(loads, pinned, Counting::Added) {
-        Some((after, still)) => assert!(still == pinned && u64::from(after) == u64::from(loads) + u64::from(!pinned)),
-        None => assert!(loads == u32::MAX && !pinned),
-    }
-}
-
 /// GetModuleHandle は読み込んでいない DLL を、読み込んだ表の DLL が測った組のときだけ無いと答える。
 #[kani::proof]
 #[kani::unwind(1)]

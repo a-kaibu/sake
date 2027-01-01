@@ -4,9 +4,10 @@ use sake_kernel32_core::ledger::releasing::Released;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::cases::Kernel32Case;
+use sake::win::args::Hinstance;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
-use crate::library::Counting;
+use sake_winload::modules::Counting;
 use sake::win::leaf::Requests;
 use sake::win::Reply;
 
@@ -18,7 +19,7 @@ use sake::win::Reply;
 /// - 失敗: 変えうる ctx, requests — 数を減らした後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &mut Requests, &str, u32) -> Result<Option<Reply>, End>)]
 pub fn release(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requests<'_, '_>, api: &'static str, handle: u32) -> Result<Option<Reply>, End> {
-    if needs::modules(ctx).iter().any(|loaded| loaded.base == handle) {
+    if needs::modules(ctx).based(Hinstance(handle)).is_some() {
         return crate::dynamic::plug::release(ctx, api, handle);
     }
     release_table(ctx, requests, api, handle).map(|_| None)
@@ -56,7 +57,7 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requ
 /// - 失敗: 変えうる ctx, requests — ゲストの DLL の数を数えるために錠に入った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Counting) -> Result<Option<Reply>, End>)]
 pub fn count_found(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<Option<Reply>, End> {
-    if needs::modules(ctx).iter().any(|loaded| loaded.base == base) {
+    if needs::modules(ctx).based(Hinstance(base)).is_some() {
         return crate::dynamic::plug::count(ctx, api, base, counting);
     }
     let Some(stem) = needs::table_named(ctx, base) else { return Ok(None) };

@@ -79,15 +79,14 @@ impl Windows {
         if base == self.core.image_base {
             return Some((self.module_path(base)?, STAYS));
         }
-        if let Some(module) = self.core.modules.iter().find(|module| module.base == base) {
-            return Some((module.path.as_bytes(), if module.pinned { STAYS } else { module.loads }));
+        if let Some(module) = self.core.modules.based(Hinstance(base)) {
+            return Some((module.path.as_bytes(), module.usage()));
         }
         let Entry { path, usage } = self.present().entry(Hinstance(base))?;
         Some((path.as_bytes(), usage))
     }
 }
 
-pub mod leave;
 pub(in crate::win) mod lock;
 pub mod plug;
 pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};

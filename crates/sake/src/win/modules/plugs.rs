@@ -1,6 +1,7 @@
 //! DLL の入口の、差し込みと知らせ。
 
 use super::*;
+use crate::win::step::ended;
 
 impl Windows {
     /// 実行中に読んだゲストの DLL `found` と、`root` が import する読み込んでいないゲストの DLL を、依存の先から置く。`altered` なら実行ファイルと同じ所の DLL は使わない。
@@ -22,22 +23,13 @@ impl Windows {
         self.core.libraries = usable;
         let before: Vec<String> = self.own.kernel32.ledger.imported();
         self.load_library(env, root, &mut Vec::new())?;
-        self.number_placed(std::iter::once(root))?;
+        self.core.modules.number_from(vec![root.to_owned()]).map_err(|halt| ended("LoadLibraryA", halt))?;
         for name in &brought {
             self.core.libraries.remove(name);
         }
         self.core.libraries.append(&mut aside);
         let tables = self.own.kernel32.ledger.release_imports(&before);
-        let mut placed = Vec::new();
-        for module in self.core.modules.iter_mut().skip(first) {
-            module.pinned = runtime(&module.name).is_some() && !table_runtime(&module.name);
-            if module.name == root {
-                module.loads = 1;
-                module.tables.clone_from(&tables);
-            }
-            placed.push(module.name.clone());
-        }
-        Ok(placed)
+        Ok(self.core.modules.brought(first, root, &tables, |name| runtime(name).is_some() && !table_runtime(name)))
     }
 
     /// 実行中に置いたゲストの DLL `name` を外す。
@@ -47,10 +39,9 @@ impl Windows {
     /// - 後: イメージのマッピングと確保の記録と書き換えたページの記録を消し、モジュールの並びから外し、新しく読み込んだ表の DLL の数を戻す @test(sake::guests loadplug::the_default_host_matches_windows)
     /// - 失敗: 変えうる env, self — 並びから外した後で止まる
     pub(in crate::win) fn remove_plug(&mut self, env: &mut Env<'_>, name: &str) -> Result<(), End> {
-        let index = self.core.modules.iter().position(|loaded| loaded.name == name).ok_or(state("外す DLL が無い"))?;
-        let module = self.core.modules.remove(index);
-        self.own.kernel32.ledger.drop_loads(&module.tables);
-        let end = Region { base: module.base, len: module.size }.pages().end;
+        let module = self.core.modules.remove(name).ok_or(state("外す DLL が無い"))?;
+        self.own.kernel32.ledger.drop_loads(module.tables());
+        let end = Region { base: module.base, len: module.image.size }.pages().end;
         self.core.patched_pages.retain(|page| !(module.base..end).contains(page));
         self.release(env, Va::new(module.base))
     }
@@ -66,16 +57,17 @@ impl Windows {
             TlsReason::ThreadAttach | TlsReason::ThreadDetach => 0,
         };
         let thread = matches!(reason, TlsReason::ThreadAttach | TlsReason::ThreadDetach);
+        let mut told: Vec<&Module> = self.core.modules.iter().collect();
+        if reason == TlsReason::ThreadAttach {
+            told.sort_by_key(|loaded| loaded.number());
+        }
         let mut dlls: Vec<(u32, u32, u32)> = Vec::new();
-        for loaded in &self.core.modules {
+        for loaded in told {
             if let Some(entry) = loaded.entry
-                && (!thread || loaded.thread_calls)
+                && (!thread || loaded.thread_calls())
             {
                 dlls.push((entry, loaded.base, reserved));
             }
-        }
-        if reason == TlsReason::ThreadAttach {
-            dlls.sort_by_key(|(_, base, _)| self.core.modules.iter().find(|loaded| loaded.base == *base).map(|loaded| loaded.placed));
         }
         let tls: Vec<(u32, u32, u32)> = match self.exe_tls() {
             Some(dir) => self.tls_callbacks(env, dir)?.into_iter().map(|callback| (callback, self.core.image_base, 0)).collect(),

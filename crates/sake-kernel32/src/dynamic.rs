@@ -244,7 +244,7 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
     if let Some(route) = route_of(&stem) {
         // 行き先が sake のゲストの DLL (kernelbase.dll) なら、その DLL (GetModuleHandleA と同じハンドル)。
         let guest = [route.target, ".dll"].concat();
-        if let Some(base) = needs::modules(ctx).iter().find(|loaded| loaded.name == guest).map(|loaded| loaded.base) {
+        if let Some(base) = needs::modules(ctx).named(&guest).map(|loaded| loaded.base) {
             return Ok(Reply::Return(base));
         }
         let error = match first_load(route.target) {
@@ -295,7 +295,7 @@ fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (text, name, ch
 /// - 後: 読み込んだゲストの DLL は数を増やしてその基底、実行ファイルはその基底、実行ファイルと同じ所の読み込んでいない DLL は読み込みを始めた答え、どれでもなければ `None` @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadexw::the_default_host_matches_windows)
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Option<Reply>, End>)]
 fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Option<Reply>, End> {
-    if needs::modules(ctx).iter().any(|loaded| loaded.name == wanted) {
+    if needs::modules(ctx).named(wanted).is_some() {
         return crate::dynamic::plug::again(ctx, api, wanted).map(Some);
     }
     if needs::exe_file_name(ctx).eq_ignore_ascii_case(wanted) {
@@ -376,7 +376,7 @@ fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>,
     if let Some(base) = sake_kernel32_core::datafile::base(handle.0) {
         return datafile::free(ctx, base);
     }
-    if needs::modules(ctx).iter().any(|loaded| loaded.base == handle.0) {
+    if needs::modules(ctx).based(handle).is_some() {
         return crate::dynamic::plug::free(ctx, handle.0);
     }
     if release_table(ctx, &mut requests, "FreeLibrary", handle.0)? { Ok(Reply::Return(TRUE)) } else { ctx.fail(WinError::MOD_NOT_FOUND, FALSE) }
@@ -421,7 +421,7 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance,
     }
     let loaded_table = |ctx: &Ctx<'_, '_, Kernel32>, stem: &str| needs::table_present(ctx, stem);
     let wide = needs::word(ctx) == Word::Wide;
-    let stem = if let Some(loaded) = needs::modules(ctx).iter().find(|loaded| loaded.base == handle.0) {
+    let stem = if let Some(loaded) = needs::modules(ctx).based(handle) {
         // x64 のプロセスでは、x64 の DLL (プログラムの DLL と msvcrt.dll) の export はそのまま引ける。32 ビットの版の DLL の番地は渡さない。
         let (module, callable) = (loaded.name.clone(), loaded.wide == wide);
         if callable && let Some(addr) = needs::find_export(ctx, &module, &symbol)? {
@@ -543,15 +543,13 @@ const fn lookup<S: Copy>(exported: Option<bool>, spec: Option<S>) -> Lookup<S> {
 fn disable_thread_library_calls(ctx: &mut Ctx<'_, '_, Kernel32>, (module,): (Va,)) -> Result<Reply, End> {
     let module = module.get();
     let exe = module != 0 && module == ctx.core().image_base;
-    let guest = needs::modules(ctx).iter().position(|loaded| loaded.base == module);
+    let guest = needs::modules(ctx).based(Hinstance(module)).is_some();
     let loaded_table = needs::table_named(ctx, module).is_some_and(|stem| needs::table_present(ctx, &stem));
-    match thread_calls_answer(HandleKind { null: module == 0, exe, exe_tls: ctx.view().exe_tls().is_some(), guest: guest.is_some(), loaded_table }) {
+    match thread_calls_answer(HandleKind { null: module == 0, exe, exe_tls: ctx.view().exe_tls().is_some(), guest, loaded_table }) {
         ThreadCalls::Unmeasured => Err(unsupported("DisableThreadLibraryCalls", Kernel32Case::ExeWithTlsCallbacks)),
         ThreadCalls::Done => Ok(Reply::Return(TRUE)),
         ThreadCalls::StopGuest => {
-            if let Some(loaded) = guest.and_then(|index| needs::modules_mut(ctx).get_mut(index)) {
-                loaded.thread_calls = false;
-            }
+            needs::modules_mut(ctx).silence(Hinstance(module)).map_err(|halt| sake::win::step::ended("DisableThreadLibraryCalls", halt))?;
             Ok(Reply::Return(TRUE))
         }
         ThreadCalls::NotFound => ctx.fail(WinError::MOD_NOT_FOUND, FALSE),
