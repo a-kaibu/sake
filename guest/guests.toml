@@ -10843,6 +10843,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dclipswap"
+about = "Direct2D の切り抜きを積んだままの SetTarget のゲスト (`guest/d2dclipswap.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmake1"
 about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
 golden = true
