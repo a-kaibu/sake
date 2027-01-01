@@ -7896,6 +7896,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "showchain"
+about = "持ち主の持ち主がある組を ShowOwnedPopups で隠して見せるゲスト (`guest/showchain.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "showowned"
 about = "持たれたウィンドウを ShowOwnedPopups で隠して見せるゲスト (`guest/showowned.c`)。"
 golden = true
@@ -19176,6 +19182,13 @@ codepage = 1252
 [[guest]]
 name = "regclass"
 about = "レジストリのキーのクラスの名前 (`guest/regclass.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwnewer"
+about = "DirectWrite: 新しい版のインターフェイスの書体と書体の実体の呼び出し (`guest/dwnewer.c`)。"
 golden = true
 exit = 42
 codepage = 1252
