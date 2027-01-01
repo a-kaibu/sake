@@ -1,5 +1,7 @@
 //! DrawText の字の組の詰め: 詰める単位の並びと、字ごとの詰め幅の足し方 (guest/kernpair.golden)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::Piece;
 
 #[cfg(test)]
@@ -39,7 +41,7 @@ impl Kerns {
     /// # 契約
     /// - 後: 並びの順の値 @test(kerns_widen_in_order)
     pub fn take(&mut self) -> i32 {
-        self.0.next().unwrap_or_default()
+        self.0.next().absent(Absent::PastEnd, 0)
     }
 
     /// 次の字の幅 `width` にその詰め幅を足したもの。
