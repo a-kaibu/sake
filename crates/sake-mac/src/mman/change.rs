@@ -16,6 +16,9 @@ use super::{Failure, MAP_SHARED, MAP_TPRO, MS_ASYNC, MS_SYNC, PROT_ANY, PROT_REF
 use crate::end::Case;
 use crate::shares::unused;
 
+const NO_MEMORY: u8 = 12;
+const INVALID: u8 = 22;
+
 impl<R: Region> ProcessMemory<'_, R> {
     /// page zero の番地を求める使い方は、本物で確かめていない。
     pub(super) const fn above_page_zero(&self, at: u64) -> Result<(), Failure> {
@@ -36,6 +39,31 @@ impl<R: Region> ProcessMemory<'_, R> {
             found.push(area);
         }
         Ok(found)
+    }
+
+    /// `madvise` の範囲。受けるなら `None`、断るなら errno。
+    ///
+    /// # 契約
+    /// - 後: 長さ 0 と全部が対応する範囲は受け、page zero は ENOMEM、対応の外へ出る範囲は EINVAL @test(advice_is_taken_over_mapped_pages)
+    ///
+    /// # Errors
+    /// 対応の無い所から始まる範囲は確かめていない。
+    pub fn advisable(&self, Span { start: at, len: size }: Span<u64>) -> Result<Option<u8>, Failure> {
+        if size == 0 {
+            return Ok(None);
+        }
+        if at < self.layout.lowest {
+            return Ok(Some(NO_MEMORY));
+        }
+        let start = at & !PAGE_BYTES.wrapping_sub(1);
+        let end = range_end(start, size.saturating_add(at.wrapping_sub(start))).ok_or(Refusal::Invalid)?;
+        if self.mapped(start, end).is_ok() {
+            Ok(None)
+        } else if self.mapped(start, start.saturating_add(PAGE_BYTES)).is_ok() {
+            Ok(Some(INVALID))
+        } else {
+            Err(Failure::Unmeasured(Case::Address))
+        }
     }
 
     /// `start` から `end` までを空ける。

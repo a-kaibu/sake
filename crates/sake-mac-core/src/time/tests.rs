@@ -55,3 +55,13 @@ proptest! {
         prop_assert_eq!(microseconds, u128::from(ticks / 10));
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn a_sleep_lasts_its_seconds_and_nanoseconds(seconds: i64, nanoseconds: i64) {
+        let length = super::asleep(super::Timespec { seconds, nanoseconds });
+        let expected = (seconds >= 0 && (0..1_000_000_000).contains(&nanoseconds))
+            .then(|| u64::try_from(i128::from(seconds).saturating_mul(1_000_000_000).saturating_add(i128::from(nanoseconds)).min(i128::from(u64::MAX))).unwrap());
+        proptest::prop_assert_eq!(length, expected);
+    }
+}

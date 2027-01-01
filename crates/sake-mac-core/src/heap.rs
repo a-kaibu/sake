@@ -9,6 +9,10 @@ use sake_ordered::{BTreeMap, BTreeSet};
 /// 塊の番地と長さの倍数 (macOS の `malloc` の返す番地は 16 の倍数)。
 pub const ALIGNMENT: u64 = 16;
 
+/// 塊の始まりの揃え方 (2 のべき乗)。
+#[derive(Clone, Copy, Debug)]
+pub struct Alignment(pub u64);
+
 /// 確保の帳簿。
 #[derive(Debug, Default)]
 pub struct Heap {
@@ -77,6 +81,29 @@ impl Heap {
         }
         self.used.insert(start, size);
         Some(start)
+    }
+
+    /// `size` バイトの塊を、`alignment` (2 のべき乗) の倍数の番地から切り出す。空いた所が無ければ None。
+    ///
+    /// # 契約
+    /// - 後: 他の塊と重ならない、`alignment` の倍数から始まる塊 @test(aligned_blocks_never_overlap)
+    pub fn allocate_aligned(&mut self, size: u64, Alignment(alignment): Alignment) -> Option<u64> {
+        let size = Heap::rounded(size)?;
+        let (length, start, at) = self.sizes.range((size, 0)..).find_map(|&(length, start)| {
+            let at = start.checked_next_multiple_of(alignment.max(ALIGNMENT))?;
+            (at.checked_add(size)? <= start.checked_add(length)?).then_some((length, start, at))
+        })?;
+        self.take(start);
+        let before = at.saturating_sub(start);
+        if before > 0 {
+            self.put(start, before);
+        }
+        let after = length.saturating_sub(before).saturating_sub(size);
+        if after > 0 {
+            self.put(at.saturating_add(size), after);
+        }
+        self.used.insert(at, size);
+        Some(at)
     }
 
     /// 渡してある塊の長さ。塊の始まりでなければ None。

@@ -67,7 +67,7 @@ impl Process {
         return Err(End::Signaled(Signal::Kill));
     }
     let signals = linked.as_ref().map(crate::dynamic::Linked::signals).absent_with(Absent::Omitted, Signals::default);
-    let libc = linked.as_mut().map(|linked| Libc::new(linked.streams(), linked.input(), linked.messaging().map(|messaging| messaging.named(contents.path)), linked.thread_local())).absent_with(Absent::Omitted, Libc::default);
+    let libc = linked.as_mut().map(|linked| Libc::new(contents.path, linked.streams(), linked.input(), linked.messaging().map(|messaging| messaging.named(contents.path)), linked.thread_local())).absent_with(Absent::Omitted, Libc::default);
     let (registers, pointer) = match linked {
         Some(linked) => linked.apply(&mut memory, files, &image, &contents, stack.pointer)?,
         None => (image.registers, stack.pointer),

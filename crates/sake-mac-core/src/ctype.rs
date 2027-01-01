@@ -62,5 +62,17 @@ pub fn locale() -> Vec<u8> {
     locale
 }
 
+/// `__tolower(c)` (C の地域): 英大文字だけ小文字にする。
+///
+/// # 契約
+/// - 後: `A` から `Z` は小文字、ほか (負の値と 127 より大きい値も) はそのまま @test(only_capitals_are_lowered)
+#[must_use]
+pub const fn lowered(c: i32) -> i32 {
+    match c {
+        65..=90 => c.wrapping_add(32),
+        _ => c,
+    }
+}
+
 #[cfg(test)]
 mod tests;

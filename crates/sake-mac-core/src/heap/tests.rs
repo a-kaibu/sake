@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{ALIGNMENT, Heap, Span};
+use super::{ALIGNMENT, Alignment, Heap, Span};
 
 #[derive(Clone, Copy, Debug)]
 enum Op {
@@ -80,5 +80,27 @@ proptest! {
             prop_assert!(heap.release(at));
         }
         prop_assert_eq!(heap.allocate(SIZE), Some(START));
+    }
+}
+
+proptest! {
+    #[test]
+    fn aligned_blocks_never_overlap(requests in proptest::collection::vec((0u64..600, 0u32..10), 1..40)) {
+        let mut heap = Heap::default();
+        heap.add(Span { start: 0x1000, len: 0x10000 });
+        let mut taken: Vec<(u64, u64)> = Vec::new();
+        for (size, shift) in requests {
+            let alignment = 1u64 << shift;
+            let Some(at) = heap.allocate_aligned(size, Alignment(alignment)) else { continue };
+            prop_assert!(at.is_multiple_of(alignment));
+            let end = at.wrapping_add(size.max(1));
+            prop_assert!(at >= 0x1000 && end <= 0x11000);
+            prop_assert!(taken.iter().all(|&(from, to)| end <= from || at >= to));
+            taken.push((at, end));
+        }
+        for (at, _) in taken {
+            prop_assert!(heap.release(at));
+        }
+        prop_assert_eq!(heap.allocate(0x10000), Some(0x1000));
     }
 }

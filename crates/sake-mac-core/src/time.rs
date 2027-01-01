@@ -50,5 +50,26 @@ pub const fn moment(ticks: u64) -> Moment {
     Moment::from_unix_time(Duration::from_micros(ticks / 10))
 }
 
+/// `struct timespec`。
+#[derive(Clone, Copy, Debug)]
+pub struct Timespec {
+    /// 秒。
+    pub seconds: i64,
+    /// ナノ秒。
+    pub nanoseconds: i64,
+}
+
+/// `nanosleep` の `timespec` の長さ (ナノ秒)。秒が負か、ナノ秒が 0 から 999,999,999 の外なら `None` (EINVAL)。
+///
+/// # 契約
+/// - 後: 受ける値は秒とナノ秒の和 (あふれは最大) @test(a_sleep_lasts_its_seconds_and_nanoseconds)
+#[must_use]
+pub const fn asleep(Timespec { seconds, nanoseconds }: Timespec) -> Option<u64> {
+    if seconds < 0 || nanoseconds < 0 || nanoseconds >= 1_000_000_000 {
+        return None;
+    }
+    Some(seconds.cast_unsigned().saturating_mul(1_000_000_000).saturating_add(nanoseconds.cast_unsigned()))
+}
+
 #[cfg(test)]
 mod tests;

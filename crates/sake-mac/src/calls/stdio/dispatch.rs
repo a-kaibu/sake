@@ -1,5 +1,6 @@
 //! 番号で呼ばれた関数を、引数を渡して実行する。
 
+use sake_mac_core::advice::Call;
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_files::Refusal;
@@ -157,6 +158,20 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::MutexLock => return self.mutex_locked(first),
             Function::MutexTryLock => self.mutex_tried(first),
             Function::MutexUnlock => self.mutex_unlocked(first),
+            Function::ClockGettime => self.clock_time(first, second),
+            Function::Nanosleep => return self.slept(first),
+            Function::PosixMemalign => self.aligned_block(first, second, third),
+            Function::Madvise => self.advised(Call::Madvise, first, second, third),
+            Function::PosixMadvise => self.advised(Call::Posix, first, second, third),
+            Function::SigEmptySet => self.set_emptied(first),
+            Function::SigAddSet => self.set_added(first, second),
+            Function::StrerrorR => self.described_into(first, second, third),
+            Function::ToLower => Ok(Self::lower(first)),
+            Function::ExecutablePath => self.executable_path(first, second),
+            Function::ThreadAttrInit => self.thread_attributes_made(first),
+            Function::ThreadAttrDestroy => self.thread_attributes_gone(first),
+            Function::ThreadAttrStackSize => self.stack_sized(first, second),
+            Function::ThreadDetach => self.detach_thread(first),
             Function::SemaphoreCreate => self.semaphore_made(first),
             Function::SemaphoreSignal => self.semaphore_signalled(first),
             Function::SemaphoreWait => return self.semaphore_waited(first, second),
@@ -188,7 +203,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::ThreadCreate => return self.create_thread(cpu, first, second),
             Function::ThreadJoin => return self.join_thread(first, second),
             Function::ThreadDestructor => return Ok(self.destructor()),
-            Function::ThreadOver => return Ok(self.thread_over(first)),
+            Function::ThreadOver => return self.thread_over(first),
             Function::ThreadYield => return Ok(Done::Yield),
             Function::Gmtime => self.broken_down(first, second),
             Function::Timegm => self.summed(first),

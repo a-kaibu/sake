@@ -3,6 +3,7 @@
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_mac_core::heap::Alignment;
 use sake_mem::guest::len64;
 use sake_geom::Span;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
@@ -26,27 +27,54 @@ const ANONYMOUS: u32 = 0x1002;
 
 const READ_WRITE: u32 = 3;
 
+const INVALID: u8 = 22;
+
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `size` バイトの塊。置けなければ errno を書いて NULL (0)。
     pub(in crate::calls) fn allocate(&mut self, size: u64) -> Result<u64, Stop> {
+        self.allocate_at_multiple(size, 1)
+    }
+
+    /// `posix_memalign(&block, alignment, size)`。errno は残さず、戻り値で答える。
+    pub(super) fn aligned_block(&mut self, out: u64, alignment: u64, size: u64) -> Result<u64, Stop> {
+        // (0 の揃え方と、大きすぎる揃え方は確かめていない)
+        if alignment == 0 || alignment > MOST {
+            return Err(Stop::Unmeasured(Case::Heap));
+        }
+        if !alignment.is_power_of_two() || !alignment.is_multiple_of(8) {
+            return Ok(u64::from(INVALID));
+        }
+        if size >= NEVER {
+            return Ok(u64::from(NO_MEMORY));
+        }
+        let at = self.allocate_at_multiple(size, alignment)?;
+        if at == 0 {
+            return Ok(u64::from(NO_MEMORY));
+        }
+        self.store(out, &at.to_le_bytes())?;
+        Ok(0)
+    }
+
+    /// `alignment` の倍数の番地の塊。置けなければ errno を書いて NULL (0)。
+    fn allocate_at_multiple(&mut self, size: u64, alignment: u64) -> Result<u64, Stop> {
         if size >= NEVER {
             return self.set_errno(NO_MEMORY).map(|()| 0);
         }
         if size > MOST {
             return Err(Stop::Unmeasured(Case::Heap));
         }
-        if let Some(at) = self.libc.heap.allocate(size) {
+        if let Some(at) = self.libc.heap.allocate_aligned(size, Alignment(alignment)) {
             return Ok(at);
         }
         // (長さは MOST 以下なので、頁に切り上げられる)
-        let arena = size.max(ARENA).next_multiple_of(0x1000);
+        let arena = size.saturating_add(alignment).max(ARENA).next_multiple_of(0x1000);
         let request = Request { at: 0, size: arena, protection: READ_WRITE, flags: ANONYMOUS, fd: -1, offset: 0 };
         match self.memory.map(self.files, request) {
             Ok(at) => self.libc.heap.add(Span { start: at, len: arena }),
             Err(Unmapped::Refused(_)) => return self.set_errno(NO_MEMORY).map(|()| 0),
             Err(other) => return Err(other.into()),
         }
-        self.libc.heap.allocate(size).ok_or(Stop::Unmeasured(Case::Heap))
+        self.libc.heap.allocate_aligned(size, Alignment(alignment)).ok_or(Stop::Unmeasured(Case::Heap))
     }
 
     /// `at` から `size` バイトを 0 にする。

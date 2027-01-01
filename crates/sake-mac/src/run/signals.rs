@@ -70,7 +70,7 @@ impl Process {
             None => self.signals.thread.post(&self.signals.actions, number),
             Some(other) => {
                 // (読み取りを待つスレッドに届くと、やり直しを頼まないハンドラは呼び出しを EINTR で失敗させる。確かめていない)
-                if other.waits && action.handler > IGNORE && action.flags & handling::RESTART == 0 {
+                if (other.waits || other.sleeps()) && action.handler > IGNORE && action.flags & handling::RESTART == 0 {
                     return Err(End::Unsupported(Unsupported::Use(37, Case::Signal)));
                 }
                 other.signals.post(&self.signals.actions, number);
