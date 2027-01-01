@@ -6,6 +6,9 @@ use proptest::prelude::*;
 use super::*;
 use crate::errno::Errno;
 
+/// 要求の判断と probe の性質。
+mod judging;
+
 /// 列の中の位置。
 fn index(at: impl TryInto<usize>) -> usize {
     at.try_into().ok().unwrap()
@@ -153,54 +156,6 @@ proptest! {
         prop_assert_eq!(&bytes[..8], &user_data.to_le_bytes());
         prop_assert_eq!(&bytes[8..12], &result.to_le_bytes());
         prop_assert_eq!(&bytes[12..], &flags.to_le_bytes());
-    }
-
-    #[test]
-    fn entries_are_read_from_their_fields(bytes in proptest::collection::vec(any::<u8>(), 64)) {
-        let bytes: [u8; 64] = bytes.try_into().unwrap();
-        let entry = Entry::read(&bytes);
-        prop_assert_eq!((entry.opcode, entry.flags), (bytes[0], bytes[1]));
-        prop_assert_eq!(entry.priority.to_le_bytes(), [bytes[2], bytes[3]]);
-        prop_assert_eq!(&entry.descriptor.to_le_bytes(), &bytes[4..8]);
-        prop_assert_eq!(&entry.offset.to_le_bytes(), &bytes[8..16]);
-        prop_assert_eq!(&entry.address.to_le_bytes(), &bytes[16..24]);
-        prop_assert_eq!(&entry.length.to_le_bytes(), &bytes[24..28]);
-        prop_assert_eq!(&entry.operation_flags.to_le_bytes(), &bytes[28..32]);
-        prop_assert_eq!(&entry.user_data.to_le_bytes(), &bytes[32..40]);
-        prop_assert_eq!(&entry.personality.to_le_bytes(), &bytes[42..44]);
-    }
-
-    #[test]
-    fn entries_are_judged_as_linux_does(opcode in any::<u8>(), flags in any::<u8>(), priority in 0_u16..2, personality in 0_u16..2, user_data in any::<u64>()) {
-        let entry = Entry { opcode, flags, priority, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data, personality };
-        let refused = |number: i32| Verdict::Refused(Completion { user_data, result: number.wrapping_neg(), flags: 0 });
-        let expected = if opcode >= 55 || flags & 0x80 != 0 {
-            refused(22)
-        } else if opcode != 0 {
-            Verdict::Unheld(opcode)
-        } else if flags & 0x20 != 0 {
-            refused(95)
-        } else if flags & 0x0E != 0 {
-            Verdict::Unheld(0)
-        } else if priority != 0 || personality != 0 {
-            refused(22)
-        } else {
-            Verdict::Done { completion: Completion { user_data, result: 0, flags: 0 }, quiet: flags & 0x40 != 0 }
-        };
-        prop_assert_eq!(judge(&entry), expected);
-        prop_assert_eq!(supported(opcode), opcode == 0);
-    }
-
-    #[test]
-    fn the_probe_lists_what_can_be_done(wanted in 0_u32..300) {
-        let bytes = probe(wanted);
-        let listed = index(wanted.min(55));
-        prop_assert_eq!(bytes.len(), listed.saturating_mul(8).saturating_add(16));
-        prop_assert_eq!((bytes[0], usize::from(bytes[1])), (54, listed));
-        for (opcode, entry) in bytes[16..].chunks(8).enumerate() {
-            prop_assert_eq!(usize::from(entry[0]), opcode);
-            prop_assert_eq!(entry[2], u8::from(opcode == 0));
-        }
     }
 
     #[test]

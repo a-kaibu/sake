@@ -4,8 +4,9 @@ use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Taken, Verdict, flags, judge};
+use sake_linux_core::uring::{Completion, Taken, Verdict, flags, judge};
 
+use super::perform::Performed;
 use super::state::Window;
 use crate::calls::{Failure, Service};
 use crate::end::{Case, state};
@@ -30,7 +31,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: Linux の順に、EINVAL・EBADF・EOPNOTSUPP・EEXIST・EFAULT。持たない操作と、答えの足りない待ちは扱わない使い方
-    /// - 後: 受け付けた要求の数。無ければ 0 @test(uring::rings_behave_like_linux)
+    /// - 後: 受け付けた要求の数。無ければ 0 @test(uring::rings_behave_like_linux) @test(uring::rings_move_bytes_like_linux)
     pub(super) fn ring_enter(&mut self, [descriptor, submit, wait, given, argument, size]: [u64; 6]) -> Result<u64, Failure> {
         let (fd, submit, wait, given) = (low32(descriptor), low32(submit), low32(wait), low32(given));
         if given & !KNOWN != 0 {
@@ -45,33 +46,41 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         let single = instance.flags & flags::SINGLE_ISSUER != 0;
         let mut accepted = 0_u32;
+        let mut killed = None;
         if submit > 0 {
             if single && instance.submitter != caller {
                 return Err(Errno::Exists.into());
             }
             let keep_going = instance.flags & flags::SUBMIT_ALL != 0;
-            let mut window = Window { space: &mut self.memory.space, number };
-            let count = submit.min(instance.ring.waiting(&mut window)?);
+            let count = submit.min(instance.ring.waiting(&mut Window { space: &mut self.memory.space, number })?);
             while accepted < count {
-                let entry = match instance.ring.take(&mut window)? {
+                let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
+                let entry = match instance.ring.take(&mut Window { space: &mut self.memory.space, number })? {
                     Taken::Entry(entry) => entry,
                     Taken::Dropped => break,
                 };
                 accepted = accepted.saturating_add(1);
-                match judge(&entry) {
-                    Verdict::Done { completion, quiet } => {
-                        if !quiet {
-                            instance.ring.post(&mut window, completion)?;
-                        }
+                let (completion, stop) = match judge(&entry) {
+                    Verdict::Done { completion, quiet } => ((!quiet).then_some(completion), false),
+                    Verdict::Perform { operation, user_data, quiet } => {
+                        let Performed { result, killed: signal } = self.ring_perform(operation)?;
+                        killed = killed.or(signal);
+                        ((!quiet || result < 0).then_some(Completion { user_data, result, flags: 0 }), false)
                     }
-                    Verdict::Refused(completion) => {
-                        instance.ring.post(&mut window, completion)?;
-                        if !keep_going {
-                            break;
-                        }
-                    }
+                    Verdict::Refused(completion) => (Some(completion), !keep_going),
                     Verdict::Unheld(opcode) => return Err(Failure::Unsupported(Case::RingOperation(opcode))),
+                };
+                if let Some(completion) = completion {
+                    let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
+                    instance.ring.post(&mut Window { space: &mut self.memory.space, number }, completion)?;
                 }
+                if stop {
+                    break;
+                }
+            }
+            // (シグナルで終わるのは、受け付けた要求を全て行ってから)
+            if let Some(signal) = killed {
+                return Err(Failure::Killed(signal));
             }
             if accepted != submit {
                 return Ok(accepted.into());

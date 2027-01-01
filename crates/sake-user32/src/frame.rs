@@ -117,10 +117,10 @@ pub fn era(api: &'static str, core: &sake::win::Core) -> Result<FrameEra, End> {
 ///
 /// # 契約
 /// - 拒む: スクロールバーの様式を除いて [`insets`] の拒む様式は `api` の `End`
-/// - 後: スクロールバーの様式を除いた様式の枠の幅 @test(sake::translated guest::frame::the_translated_run_matches_windows)
+/// - 後: [`style_bits::framing`] の様式の枠の幅 @test(sake::translated guest::frame::the_translated_run_matches_windows)
 /// - 失敗: 何も変えない @test(sake::translated guest::frame::the_translated_run_matches_windows)
 pub fn window_insets(api: &'static str, era: FrameEra, window: &Window, role: &crate::Role) -> Result<Insets, End> {
-    let style = style_bits::without_bars(window.style);
+    let style = style_bits::framing(window.style);
     let styles = Styles { style, ex_style: window.ex_style };
     let styles = match role {
         crate::Role::Dialog(_) => if captioned(style) { template::framing(styles) } else { template::unframed(styles) },
