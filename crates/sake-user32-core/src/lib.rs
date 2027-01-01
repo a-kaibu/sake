@@ -68,6 +68,7 @@ pub mod mapping;
 pub mod marks;
 pub mod window;
 pub mod winframe;
+pub mod windowrgn;
 pub mod windows;
 pub mod wintext;
 pub mod border;

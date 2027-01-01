@@ -5,7 +5,7 @@ use std::ops::Range;
 use kome::{Access, Prot};
 use sake_guestmem::region::Region;
 use sake_linux_core::ipc::shm::Change;
-use sake_process::areas::{Area, Attachment, Kind, SharedObject};
+use sake_process::areas::{Area, Attachment, Kind, Queued, SharedObject};
 use sake_process::space::page_down;
 
 use super::{Layout, PROT_EXEC, PROT_READ, PROT_WRITE, ProcessMemory};
@@ -94,6 +94,22 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(start)
     }
 
+    /// 輪 `number` の部分 `part` を、空いた所に `len` バイト置く。内容は触れた時に置く。
+    ///
+    /// # 契約
+    /// - 拒む: 空きが無ければ ENOMEM
+    /// - 後: 置いた番地 @test(uring::rings_behave_like_linux)
+    pub(crate) fn attach_queue(&mut self, number: u64, part: u8, len: u64, bits: u32) -> Result<u64, Failure> {
+        if self.layout.areas.count() > self.layout.area_limit {
+            return Err(Errno::NoMemory.into());
+        }
+        let start = self.place_for(0, len, false)?;
+        let kind = Kind::Shared(SharedObject::Queue(Queued { number, part, base: start }));
+        let prot = self.asked(bits);
+        self.layout.areas.insert(Area { start, end: start.saturating_add(len), prot, kind, locked: false });
+        Ok(start)
+    }
+
     /// `shmdt`。番地 `at` に先頭を置いた対応づけの、残っている範囲を全て外す。
     ///
     /// # 契約
@@ -127,6 +143,14 @@ impl Layout {
             }
         }
         found
+    }
+
+    /// 対応づけている輪の番号。
+    pub(crate) fn mapped_queues(&self) -> impl Iterator<Item = u64> + '_ {
+        self.areas.as_slice().iter().filter_map(|area| match area.kind {
+            Kind::Shared(SharedObject::Queue(mapped)) => Some(mapped.number),
+            Kind::Shared(SharedObject::Anonymous { .. } | SharedObject::Segment(_)) | Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Absent(_) | Kind::Shown(_) => None,
+        })
     }
 
     /// この区画を写したプロセスで開く対応づけ。

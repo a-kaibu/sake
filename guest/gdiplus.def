@@ -409,3 +409,4 @@ GdipDrawImagePointsRectI@48
   GdipFillPath@12
   GdipGetClipBounds@8
   GdipSetClipRegion@12
+  GdipImageRotateFlip@8

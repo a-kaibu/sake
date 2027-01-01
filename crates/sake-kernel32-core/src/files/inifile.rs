@@ -23,13 +23,13 @@
 
 use sake_num::{Absent, OrAbsent as _, host_len};
 
+pub mod answer;
 mod write;
 
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
-
 pub use self::write::{Change, rewrite};
 
 /// 測っていない形。
