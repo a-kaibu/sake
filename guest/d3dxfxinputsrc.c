@@ -13,7 +13,7 @@ typedef DWORD(WINAPI *BUFFER_SIZE)(void *);
 static const char ALL_SOURCE[] =
     "technique all { pass p { VertexShader = asm { vs_1_1 dcl_position v0\ndcl_normal v1\ndcl_color v2\ndcl_color1 v3\ndcl_texcoord v4\ndcl_texcoord3 v5\ndcl_blendweight v6\ndcl_blendindices v7\ndcl_psize v8\ndcl_tangent v9\ndcl_binormal v10\ndcl_fog v11\ndcl_depth v12\ndcl_position1 v13\ndcl_normal1 v14\nmov oPos, v0 }; } }";
 static const char MIXED_SOURCE[] =
-    "technique mixed { pass p { VertexShader = asm { vs_3_0 dcl_texcoord2 v5\ndcl_normal v3.xy\ndcl_position v1.xyz\ndcl_color v0.x\ndcl_tessfactor v2\ndcl_sample v4\ndcl_position o0\ndef c0, 0, 0, 0, 1\nmov o0, c0 }; } }";
+    "technique mixed { pass p { VertexShader = asm { vs_3_0 dcl_texcoord2 v5\ndcl_normal v3.xy\ndcl_position v1.xyz\ndcl_color v0.x\ndcl_sample v4\ndcl_position o0\ndef c0, 0, 0, 0, 1\nmov o0, c0 }; } }";
 static const char POSITIONT_SOURCE[] =
     "technique positiont { pass p { VertexShader = asm { vs_1_1 dcl_positiont1 v0\nmov oPos, v0 }; } }";
 static const char NONE_SOURCE[] =
