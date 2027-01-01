@@ -167,6 +167,8 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64menulazy.c"),
     include_str!("../../../../guest/x64restylechild.c"),
     include_str!("../../../../guest/x64shownfocus.c"),
+    include_str!("../../../../guest/showowned.c"),
+    include_str!("../../../../guest/x64showowned.c"),
     include_str!("../../../../guest/x64dlgadopt.c"),
     include_str!("../../../../guest/tabbottom.c"),
     include_str!("../../../../guest/x64tabbottom.c"),
