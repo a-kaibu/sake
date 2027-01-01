@@ -3,6 +3,8 @@
 //! 実機 (guest/d3d7haltri.golden・d3d7halcopy.golden、CI の Windows Server 2025): 画面座標の頂点の三角形・線・点の画素は、
 //! Direct3D 8 の装置と同じ規則で決まる。測っていない状態のある描画は `None` で止める。
 
+pub mod early;
+
 use sake_num::{Absent, OrAbsent as _};
 use crate::depth::{HalDepth, stencil_of};
 use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Body, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Generation, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
@@ -14,7 +16,7 @@ use crate::texels::texstate_default;
 /// 値を測ったレンダーステートと、測った値。一覧に無いステートは既定でなければ描かない。
 const fn state_is_measured(index: usize, value: u32) -> bool {
     match index {
-        7 | 14 | 15 | 26..=29 | 52 => value <= 1,
+        4 | 7 | 14 | 15 | 26..=29 | 52 => value <= 1,
         8 => matches!(value, 2 | 3),
         9 => matches!(value, 1 | 2),
         19 | 20 => matches!(value, 1..=11),
@@ -35,7 +37,10 @@ const fn stage_is_measured(index: u32, value: u32) -> bool {
         3 => matches!(value, 0..=3),
         5 => matches!(value, 0 | 2),
         6 => matches!(value, 0..=2),
-        12..=14 | 18 => matches!(value, 1..=3),
+        13 | 14 => matches!(value, 1..=4),
+        12 => matches!(value, 1..=4),
+        18 => matches!(value, 1..=3),
+        15 => true,
         16 | 17 => matches!(value, 1 | 2),
         _ => false,
     }
@@ -191,7 +196,7 @@ pub fn pipeline<'a>(scene: &Scene<'a>) -> Option<Pipeline<'a>> {
             format,
             palette: &[],
             address: [Address::of(scene.word(13))?, Address::of(scene.word(14))?],
-            border: 0,
+            border: scene.word(15),
             filter: Filter::eight(FilterCodes { mag: scene.word(16), min: scene.word(17), most: 1 }),
             mips: None,
             body: Body::Flat,

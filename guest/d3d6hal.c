@@ -58,7 +58,7 @@ static void open_hardware(DWORD version) {
     }
 }
 
-static void fill_texture(void) {
+static void fill_texture(const DWORD *format) {
     static const DWORD TEXELS[16] = {
         0xff102030u, 0x80f04080u, 0x40a0c0e0u, 0xff3060f0u, 0x00ff8040u, 0xffffffffu, 0xc0208060u, 0x20c01010u,
         0xffe0e020u, 0x9040a0ffu, 0xff000000u, 0x7090d050u, 0xff6010b0u, 0x30ffc080u, 0xff20f0a0u, 0xe0807060u,
@@ -66,7 +66,7 @@ static void fill_texture(void) {
     static const GUID TEXTURE2 = {0x93281502u, 0x8cf8, 0x11d0, {0x89, 0xab, 0x00, 0xa0, 0xc9, 0x05, 0x41, 0x29}};
     BYTE *pixels;
     DWORD i;
-    texture_surface = video(TEXTURE, TEXELS_FORM.format, 4);
+    texture_surface = video(TEXTURE, format, 4);
     pixels = open_pixels(texture_surface);
     for (i = 0; i < 16; i++) {
         store(pixels + i / 4 * got[4] + i % 4 * 4, 4, TEXELS[i]);
@@ -199,6 +199,45 @@ static void shapes(void) {
     cleared("tex-linear", 5, PERSPECTIVE, 4);
 }
 
+/* 境の色と、遠近の有無と、透明さを持たないテクスチャの混ぜ方。 */
+static void edges(void) {
+    static const DWORD BLENDS[] = {2, 3, 4, 5, 6, 8};
+    DWORD i;
+    if (version_now == 0) {
+        STATE(43, 0x80204060u);
+        STATE(44, 4);
+        STATE(45, 4);
+    } else {
+        STAGE(15, 0x80204060u);
+        STAGE(12, 4);
+    }
+    cleared("border", 5, PERSPECTIVE, 4);
+    if (version_now == 0) {
+        STATE(44, 1);
+        STATE(45, 1);
+    } else {
+        STAGE(12, 1);
+    }
+    STATE(4, 0);
+    cleared("affine", 5, PERSPECTIVE, 4);
+    STATE(4, 1);
+    cleared("perspective", 5, PERSPECTIVE, 4);
+    word("end", release(texture));
+    word("end", release(texture_surface));
+    fill_texture(SOFT_COLOR.format);
+    textured(1);
+    STATE(27, 1);
+    STATE(19, 5);
+    STATE(20, 6);
+    for (i = 0; i < sizeof BLENDS / 4; i++) {
+        STATE(21, 1);
+        STATE(21, BLENDS[i]);
+        cleared("opaque", 5, PERSPECTIVE, 4);
+    }
+    STATE(27, 0);
+    textured(0);
+}
+
 /* v2 は TEXTUREMAPBLEND、v3 は段の演算。 */
 static void blends(void) {
     DWORD i;
@@ -226,7 +265,6 @@ static void blends(void) {
             cleared("address", 5, PERSPECTIVE, 4);
         }
     }
-    textured(0);
 }
 
 void entry(void) {
@@ -239,9 +277,10 @@ void entry(void) {
         put(at->name);
         put("\r\n");
         open_view();
-        fill_texture();
+        fill_texture(TEXELS_FORM.format);
         shapes();
         blends();
+        edges();
         word("end", release(view));
         word("end", release(texture));
         word("end", release(texture_surface));

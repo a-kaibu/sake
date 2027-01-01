@@ -12,8 +12,9 @@ use crate::codes::{DD_OK, E_INVALIDARG, E_NOTIMPL};
 use super::broken;
 use crate::devices::Edition;
 use crate::held::Early;
-use crate::legacy::{LATER, has_light_state};
+use crate::legacy::{LATER, followed, has_light_state};
 use crate::objects::{Kind, Table};
+use crate::texels::Put;
 use crate::tracking::STATS_BYTES;
 
 impl Table {
@@ -163,7 +164,9 @@ pub fn set_render_state_early(state: Surfaces<'_>, (this, index, value): (ComObj
     };
     let old = core::mem::replace(slot.ok_or_else(refused)?, value.0);
     if old != value.0 {
-        state.table.early_of_mut(core)?.texels.follow(index, value.0);
+        let rasterizer = state.table.any_device7(core)?.rasterizer;
+        let put = Put { index: u32::try_from(index).map_err(|_| refused())?, value: value.0 };
+        state.table.early_of_mut(core)?.texels.follow(index, followed(rasterizer, put));
     }
     Ok(Answer::new(DD_OK))
 }

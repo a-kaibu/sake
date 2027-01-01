@@ -2,6 +2,7 @@
 
 use crate::devices::{Edition, Rasterizer};
 use crate::states::state_default;
+use crate::texels::Put;
 
 /// Direct3D 7 から在るレンダーステートの初め。Direct3D 6 までの装置では、覚えるだけで何にも効かない。
 pub const LATER: usize = 136;
@@ -24,6 +25,16 @@ pub fn first_state(edition: Edition, index: usize) -> Option<u32> {
         1 | 5 | 6 | 11 | 31 | 32 | 39 | 43 | 46 => Some(0),
         2 | 7..=10 | 14..=16 | 19 | 20 | 22..=28 | 30 | 33..=38 | 40..=42 | 47 | 48 | 52..=57 | 64..=95 | 128..LATER => state_default(Rasterizer::Rgb, index),
     }
+}
+
+/// 段の状態へ移すレンダーステートの値。HAL の装置の TEXTUREMAPBLEND の DECALMASK (5) は MODULATE (2) と同じに描く
+/// (guest/d3d6hal.golden)。
+///
+/// # 契約
+/// - 後: ラスタライザが画面の外で描くもので、混ぜ方が 5 なら 2、ほかは `value` @test(sake_ddraw_core::legacy::tests::only_the_hardware_decal_mask_is_modulated)
+#[must_use]
+pub const fn followed(rasterizer: Rasterizer, Put { index, value }: Put) -> u32 {
+    if !rasterizer.draws_in_software() && index == 21 && value == 5 { 2 } else { value }
 }
 
 /// 光の状態 `index` を持つか。1 から 7 と、Direct3D 6 の COLORVERTEX (8)。

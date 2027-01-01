@@ -59,9 +59,7 @@ pub(super) fn ready_with(table: &mut Table, (core, current): (u32, u32), (fvf, f
     let early = table.early_of(core)?;
     let [_, handle, ambient, ..] = early.light_states;
     let colorvertex = early.light_states[8];
-    if !device.rasterizer.draws_in_software() {
-        return Err(refused(DdrawCase::OtherEarlyState));
-    }
+    let rasterizer = device.rasterizer;
     let Some(Kind::Viewport(view)) = table.objects.get(&current).map(|object| &object.kind) else { return Err(refused(DdrawCase::OtherDirectDrawKind)) };
     let Some(window) = view.window else { return Ok(Some(D3DERR_VIEWPORTDATANOTSET)) };
     let material = match table.objects.get(&handle).map(|object| &object.kind) {
@@ -97,7 +95,7 @@ pub(super) fn ready_with(table: &mut Table, (core, current): (u32, u32), (fvf, f
             145 => 1,
             146 => 2,
             147 | 148 => 0,
-            _ => state_default(Rasterizer::Rgb, index).absent(Absent::Unset, 0),
+            _ => state_default(rasterizer, index).absent(Absent::Unset, 0),
         };
     }
     Ok(None)
