@@ -10,6 +10,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::super::cases::D3dcompilerCase;
 use super::super::container::E_FAIL;
 use super::buffers::describe_piece;
+use super::layout::Field;
 use super::objects::{Lookup, Missing, Piece, named};
 use super::queries::read_label;
 use super::{Held, Reflections, S_FALSE, S_OK, State};
@@ -22,12 +23,12 @@ use super::{Held, Reflections, S_FALSE, S_OK, State};
 /// # Errors
 /// 型のオブジェクトでないポインタ。出力先に書けない。
 pub fn get_desc(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let words = state.reflections.kind(this.0)?.map(|(held, _, found)| {
-        let mut words = found.shape.to_vec();
-        words.extend([found.offset, address(held.block, found.name.as_ref().map(|name| name.place))]);
-        words
+    let fields = state.reflections.kind(this.0)?.map(|(held, _, found)| {
+        let mut fields = found.shape.map(Field::Value).to_vec();
+        fields.extend([Field::Value(found.offset), Field::Address(address(held.block, found.name.as_ref().map(|name| name.place)))]);
+        fields
     });
-    describe_piece(&mut state.guest, out, words)
+    describe_piece(&mut state.guest, out, state.word, fields)
 }
 
 /// ID3D11ShaderReflectionType::GetMemberTypeByIndex の引き方: 番号の持つ変数の型。
