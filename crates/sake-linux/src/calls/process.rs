@@ -101,5 +101,5 @@ pub(super) const fn await_child(who: u32, status_at: u64, options: u32, usage_at
         Ok(child) => child,
         Err(errno) => return Err(Failure::Errno(errno)),
     };
-    Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, stops: options & UNTRACED != 0, continues: options & CONTINUED != 0, cloned_only: options & CLONED != 0 && options & ALL == 0, information: None })
+    Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, would_block: false, stops: options & UNTRACED != 0, continues: options & CONTINUED != 0, cloned_only: options & CLONED != 0 && options & ALL == 0, information: None })
 }

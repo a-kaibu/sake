@@ -231,6 +231,7 @@ impl<M: Machine> Processes<M> {
         let queue = if directed { Queue::Thread } else { Queue::Process };
         let mut answer = 0;
         let mut continued = Vec::new();
+        let mut signalled = Vec::new();
         for recipient in recipients {
             let own = recipient == sender.process;
             let thread = if directed {
@@ -244,6 +245,9 @@ impl<M: Machine> Processes<M> {
             };
             if thread == task.thread {
                 answer = schedule::post(&mut task.process.handlers, &mut task.signals, false, signal, cause, queue).map_err(unsendable)?;
+                if signal == Signal::CONTINUE {
+                    signalled.push(recipient);
+                }
                 continue;
             }
             // (先に終わった長のスレッドにも、何も残さない)
@@ -256,12 +260,18 @@ impl<M: Machine> Processes<M> {
             let suspended = entry.run == Run::Suspended;
             answer = schedule::post(&mut held.handlers, &mut entry.strand.signals, suspended, signal, cause, queue).map_err(unsendable)?;
             // (続けるシグナルと SIGKILL は、止めていても無視していても、止まったプロセスを進める)
+            if signal == Signal::CONTINUE {
+                signalled.push(recipient);
+            }
             if signal == Signal::CONTINUE || signal == Signal::KILL {
                 let resumed = held.job.resume();
                 if resumed && signal == Signal::CONTINUE {
                     continued.push(recipient);
                 }
             }
+        }
+        for process in signalled {
+            self.trap_continued(process, Some(task));
         }
         for process in continued {
             self.tell_parent(Some(task), process, jobcontrol::Change::Continued);

@@ -22,6 +22,7 @@ sake_core::cases! {
         PlaneIndex = "測っていない切り取りの面の番号",
         NotDirect3dObject = "Direct3D 8 のオブジェクトでないポインタか、種類の違うオブジェクト",
         PackedWeight = "番号の語を重みとして読む頂点の混ぜ",
+        ShaderPlane = "切り取りの面を掛ける頂点シェーダーの描画",
         PaletteUnset = "据えていないパレットの読み出し",
         PresentFlip = "測っていない表への出し方か旗の頼み",
         PrivateObject = "インターフェイスを持つ私有のデータ",

@@ -42,7 +42,7 @@ impl<S: Store> Files<S> {
     pub fn notifier_of(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Notifier(id) => Ok(id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
         }
     }
 

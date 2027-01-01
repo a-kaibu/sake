@@ -46,7 +46,7 @@ impl<M: Machine> Processes<M> {
                             Run::Waiting(wanted) => entry.strand.signals.interrupting(&held.handlers).is_some() || self.reap(held.number(), held.member().group, wanted) != Reap::Wait,
                             Run::Suspended => false,
                             // (追う側を待つスレッドは、SIGKILL だけが起こす)
-                            Run::Traced => entry.strand.signals.killed(&held.handlers),
+                            Run::Traced => entry.strand.signals.killed(&held.handlers) || (entry.strand.signals.trapped() && entry.strand.own.trace.is_some_and(|tracee| tracee.listening())),
                         },
                         held.number(),
                     ),

@@ -6016,6 +6016,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listshow"
+about = "画面に出した空のレポート表示の SysListView32 と見出しの大きさと絵と親への知らせを問うゲスト (`guest/listshow.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarshow"
 about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow.c`、コモンコントロール版 5.82)。"
 golden = true
@@ -6364,11 +6370,6 @@ golden = true
 [[guest]]
 name = "d3d8pscube"
 about = "画素シェーダーが立方体のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8pscube.c`)。"
-golden = true
-
-[[guest]]
-name = "d3d8vsclip"
-about = "頂点シェーダーの出力を切り取りの面で切る描画を測る Direct3D 8 のゲスト (`guest/d3d8vsclip.c`)。"
 golden = true
 
 [[guest]]
@@ -17996,6 +17997,11 @@ golden = true
 [[guest]]
 name = "d3d11nanmix"
 about = "Direct3D 11 の非数と無限大を含むテクスチャの標本を調べるゲスト (`guest/d3d11nanmix.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11a2c"
+about = "Direct3D 11 のアルファから覆いを作る混ぜの状態を調べるゲスト (`guest/d3d11a2c.c`)。"
 golden = true
 
 [[guest]]

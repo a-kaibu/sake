@@ -34,6 +34,11 @@ impl<M: Machine> Processes<M> {
     pub(super) fn trace_stop(task: &mut Task<M::Cpu>, stop: Stop) -> Result<Step, End> {
         Self::debuggee(&mut task.placed.cpu)?.step(None);
         let Some(tracee) = &mut task.own.trace else { return Err(state("追われていないスレッドが追う側を待つ")) };
+        // (PTRACE_SEIZE で追う相手のグループの停止は、PTRACE_EVENT_STOP になる)
+        let stop = match stop {
+            Stop::Group(signal) if tracee.seized() => Stop::Event(signal),
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) => stop,
+        };
         tracee.halt(stop);
         Ok(Step::Traced(stop))
     }
@@ -73,6 +78,12 @@ impl<M: Machine> Processes<M> {
             && let Some(step) = self.onward(memories, task, onward, users)?
         {
             return Ok(Some(step));
+        }
+        // (出来事を待っていたスレッドは、出来事が起きたので走り出す)
+        if let Some(tracee) = &mut task.own.trace
+            && tracee.listening()
+        {
+            tracee.wake();
         }
         let Some(tracee) = &mut task.own.trace else {
             task.own.stepped = false;
@@ -220,7 +231,9 @@ impl<M: Machine> Processes<M> {
 /// # 契約
 /// - 後: グループの停止に居たスレッドは、止まったまま @test(ptrace_behaves_like_linux)
 pub(super) fn release(own: &mut Thread, signals: &mut Signals, stop: Option<Stop>) {
-    if let Some(Stop::Group(signal)) = stop {
+    if let Some(Stop::Group(signal) | Stop::Event(signal)) = stop
+        && signal != Signal::TRAP
+    {
         own.onward = Some(Onward::Deliver(signal, Origin::Queued(Cause::Kernel)));
     }
     if let Some(tracee) = own.trace.take() {

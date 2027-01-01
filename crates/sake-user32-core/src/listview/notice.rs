@@ -83,6 +83,8 @@ pub enum Note {
         /// uChanged。
         changed: u32,
     },
+    /// LVN_GETEMPTYTEXT ([`super::face::empty_text_bytes`])。
+    EmptyText,
     /// LVN_INSERTITEM。
     Inserted(u32),
     /// LVN_DELETEITEM。
@@ -211,6 +213,7 @@ pub fn bytes(list: &Sender<'_>, note: Note) -> Option<Vec<u8>> {
             block.resize(HEADING_LENGTH, 0);
             block
         }
+        Note::EmptyText => super::face::empty_text_bytes(list),
         Note::Return => words(&[hwnd, id, NM_RETURN]),
         Note::Plain(code) => words(&[hwnd, id, code]),
         // 実機の uNewState・uOldState・lParam は定まらない値で、ここでは 0。

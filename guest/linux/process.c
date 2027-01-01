@@ -5457,6 +5457,8 @@ static void path_opens(void) {
 #include "userns.h"
 #include "uts.h"
 
+#include "pidfd.h"
+
 int start(word *stack) {
     word count = stack[0];
     char **words = (char **)(stack + 1);
@@ -5504,6 +5506,7 @@ int start(word *stack) {
     else if (same(scene, "resource_limits")) resource_limits();
     else if (same(scene, "stack_limit")) stack_limit();
     else if (same(scene, "tcp_options")) tcp_options();
+    else if (same(scene, "pidfds")) pidfds();
     else if (same(scene, "file_size_limit")) file_size_limit();
     else if (same(scene, "placed")) placed();
     else if (same(scene, "quiet")) text("ran\n");
