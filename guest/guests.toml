@@ -19157,3 +19157,10 @@ about = "レジストリのキーのクラスの名前 (`guest/regclass.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "regdead"
+about = "消したレジストリのキーの取っ手 (`guest/regdead.c`)。"
+golden = true
+exit = 42
+codepage = 1252
