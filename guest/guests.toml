@@ -6538,6 +6538,11 @@ about = "元の段が少ない組や Lock している段の UpdateTexture を�
 golden = true
 
 [[guest]]
+name = "d3d8newtex"
+about = "動的なテクスチャの Lock の旗を測る Direct3D 8 のゲスト (`guest/d3d8newtex.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
