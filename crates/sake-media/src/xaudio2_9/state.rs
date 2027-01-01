@@ -71,14 +71,7 @@ pub(super) const fn time(ctx: &Ctx<'_, '_, Xaudio2>) -> Time {
     Time(ctx.now().nanos())
 }
 
-/// `this` のエンジンの IXAudio2 の番地 (IUnknown ならその持ち主)。2.7 の Initialize 前のエンジンは、実機が落ちるので止める
-/// (呼べる方法は [`any_owner`] を使う)。
-pub(super) fn owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<u32, End> {
-    let audio = ctx.dll();
-    sake_xaudio2_core::control::engine::owner(&audio.engines, &audio.unknowns, this).map_err(|case| unsupported(api, case))
-}
-
-/// Initialize の前でも呼べる方法の `this` のエンジン。
+/// Initialize の前でも呼べる方法の `this` のエンジン (IUnknown ならその持ち主)。
 pub(super) fn any_owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<u32, End> {
     let audio = ctx.dll();
     sake_xaudio2_core::control::engine::any_owner(&audio.engines, &audio.unknowns, this).map_err(|case| unsupported(api, case))

@@ -1,7 +1,7 @@
 //! マウスのデータの形式 (dinput.lib の `c_dfDIMouse`) と状態 (DIMOUSESTATE)。
 
 use super::guids::AXES;
-use super::keyboard::{FORMAT_SIZE, OBJECT_SIZE};
+use super::keyboard::Sizes;
 use super::layout::Moves;
 
 /// 状態の大きさ (三つの軸の 4 バイトずつと、四つのボタンの 1 バイトずつ)。
@@ -22,9 +22,9 @@ const OPTIONAL: u32 = 0x8000_0000;
 /// # 契約
 /// - 後: `c_dfDIMouse` と同じ大きさ・旗・数なら真 @kani(dinput_mouse_format)
 #[must_use]
-pub const fn is_mouse(words: [u32; 6]) -> bool {
+pub const fn is_mouse(words: [u32; 6], sizes: Sizes) -> bool {
     let [size, object_size, flags, data_size, count, _objects] = words;
-    size == FORMAT_SIZE && object_size == OBJECT_SIZE && flags == DIDF_RELAXIS && data_size == STATE_LEN && count == OBJECTS
+    size == sizes.format && object_size == sizes.object && flags == DIDF_RELAXIS && data_size == STATE_LEN && count == OBJECTS
 }
 
 /// `index` 番目の DIOBJECTDATAFORMAT の、種類の GUID (`None` は NULL) と後ろの三つの語 (dwOfs・dwType・dwFlags) が `c_dfDIMouse` のものか。

@@ -1,10 +1,11 @@
 //! ページの切り替え (PSM_SETCURSEL) と、切り替えの後の描き直し。
 
 use sake_save::Save;
+use sake_winapi::step::Step;
 
 use super::messages::{DWLP_MSGRESULT, PSP_USECALLBACK, PSPCB_CREATE, SWP_NOMOVE, SWP_NOSIZE, TCM_SETCURSEL, WM_NCPAINT};
 use super::{
-    After, Asked, Closing, Export, Frame, Procedure, Sheet, Sheets, Slot, Switch, Target, Told, activation, apply, call, call_after, closing, done, guest_call, open_of, page_fields, paging, placing, refused, value,
+    After, Asked, Closing, Export, Frame, Next, Procedure, Request, Returns, Sheet, Sheets, Slot, Switch, Target, Told, Turn, activation, apply, call, closing, done, guest_call, open_of, page_fields, paging, placing, refused, value,
 };
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
@@ -15,13 +16,13 @@ pub enum Stage {
     /// 切り替えの前のページの PSN_KILLACTIVE が戻った。
     Deselecting { switch: Switch },
     /// 切り替えのタブの GetDlgItem が戻った。
-    Tab { switch: Switch },
+    Tab { turn: Turn },
     /// TCM_SETCURSEL が戻った。
-    Selecting { switch: Switch },
+    Selecting { turn: Turn },
     /// 初めて見せるページの PSPCB_CREATE が戻った。
-    Permitted { switch: Switch },
+    Permitted { turn: Turn },
     /// 初めて見せるページを CreateDialogIndirectParam が作った。
-    Added { switch: Switch },
+    Added { turn: Turn },
     /// 切り替える先のページを SetWindowPos で置いて一番上にした。
     Fronted { frame: Frame },
     /// 前のページを ShowWindow で隠した。
@@ -63,43 +64,45 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     match stage {
         Stage::Deselecting { switch } => {
             closing::accepted(result)?;
-            let free = vec![(switch.closing.header, "切り替えの PSHNOTIFY")];
-            call_after(free, Target::Export(Export::Item), vec![switch.closing.hwnd, template::TAB_ID], Stage::Tab { switch }.into())
+            let Switch { closing, index, answer } = switch;
+            let turn = Turn { hwnd: closing.hwnd, index, after: After::Switching { closing, answer } };
+            Ok(turned(vec![(closing.header, "切り替えの PSHNOTIFY")], turn))
         }
-        Stage::Tab { switch } => {
-            if let Some(open) = state.sheets.get_mut(&switch.closing.hwnd) {
-                open.switching = true;
+        Stage::Tab { turn } => {
+            // 開く間の選び直しは、見えないシートなので消去を止めない。
+            if let Some(open) = state.sheets.get_mut(&turn.hwnd) {
+                open.switching = matches!(turn.after, After::Switching { .. });
             }
-            call(Export::Send, vec![result, TCM_SETCURSEL, switch.index, 0], Stage::Selecting { switch })
+            call(Export::Send, vec![result, TCM_SETCURSEL, turn.index, 0], Stage::Selecting { turn })
         }
-        Stage::Selecting { switch } => {
-            let next = slot(state, switch.closing.hwnd, switch.index)?.ok_or_else(pages)?;
+        Stage::Selecting { turn } => {
+            let next = slot(state, turn.hwnd, turn.index)?.ok_or_else(pages)?;
             if next.window != 0 {
-                return front(state, switch, next.window, false);
+                return front(state, turn, next.window, false);
             }
             let [_, flags, _, _, _, _, _, _, callback, _] = page_fields(&mut state.guest, next.copy)?;
             if flags & PSP_USECALLBACK == 0 {
-                return create_shown(state, switch, next.copy);
+                return create_shown(state, turn, next.copy);
             }
-            guest_call(callback, vec![0, PSPCB_CREATE, next.copy], Stage::Permitted { switch })
+            guest_call(callback, vec![0, PSPCB_CREATE, next.copy], Stage::Permitted { turn })
         }
-        Stage::Permitted { switch } => {
+        Stage::Permitted { turn } => {
             if result == 0 {
                 return Err(refused(Comctl32Case::SheetRefusedPage));
             }
-            let next = slot(state, switch.closing.hwnd, switch.index)?.ok_or_else(pages)?;
-            create_shown(state, switch, next.copy)
+            let next = slot(state, turn.hwnd, turn.index)?.ok_or_else(pages)?;
+            create_shown(state, turn, next.copy)
         }
-        Stage::Added { switch } => {
+        Stage::Added { turn } => {
             if result == 0 {
                 return Err(refused(Comctl32Case::SheetRefusedPage));
             }
-            if let Some(open) = state.sheets.get_mut(&switch.closing.hwnd)
-                && let Some(page) = open.pages.get_mut(sake_num::host_len(switch.index))
+            if let Some(open) = state.sheets.get_mut(&turn.hwnd)
+                && let Some(page) = open.pages.get_mut(sake_num::host_len(turn.index))
             {
                 page.window = result;
             }
-            front(state, switch, result, true)
+            front(state, turn, result, true)
         }
         Stage::Fronted { frame } => {
             if let Some(open) = state.sheets.get_mut(&frame.hwnd) {
@@ -108,27 +111,36 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             }
             activation::activate(Vec::new(), frame)
         }
-        Stage::Covered { frame } => {
-            if let (Some(open), After::Switching { closing, .. }) = (state.sheets.get_mut(&frame.hwnd), frame.after) {
-                open.switching = false;
-                open.hidden = closing.page;
-            }
-            // 見せ隠しの間に 0 と答えた消去は、次のシートの WM_PAINT でもう一度届く (guest/sheettabs.golden の erased 1)。
-            call(Export::EraseAgain, vec![frame.hwnd], Stage::Exposed { frame })
-        }
+        Stage::Covered { frame } => covered(state, frame),
         Stage::Exposed { frame } => activation::choose(frame),
-        // PSM_SETCURSEL の答えは TRUE。
-        Stage::Switched { closing, answer: Asked::Selection } => call(Export::SetLong, vec![closing.hwnd, DWLP_MSGRESULT, 1], apply::Stage::Answered),
+        Stage::Switched { closing, answer } => switched(closing, answer),
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
-        // ウィザードの戻る・次への切り替えの答えも 0。
-        Stage::Framed | Stage::Switched { answer: Asked::Button, .. } => done(0),
+        Stage::Framed => done(0),
     }
 }
 
+/// `free` のブロックを返してタブを探し、`turn` の番号のページを見せる先にする。
+pub(super) fn turned(free: Returns, turn: Turn) -> Step<Request, Next> {
+    Step::Ask(Request::Call { free, target: Target::Export(Export::Item), args: vec![turn.hwnd, template::TAB_ID] }, Stage::Tab { turn }.into())
+}
+
+/// 前のページを隠し終えた (隠すページが無い) 切り替え: 消去を求め直す。
+///
+/// # 契約
+/// - 後: EraseAgain の呼び出し @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetactive::the_default_host_matches_windows)
+pub(super) fn covered(state: &mut Sheets<'_>, frame: Frame) -> Procedure {
+    if let (Some(open), After::Switching { closing, .. }) = (state.sheets.get_mut(&frame.hwnd), frame.after) {
+        open.switching = false;
+        open.hidden = if closing.page == frame.page { 0 } else { closing.page };
+    }
+    // 見せ隠しの間に 0 と答えた消去は、次のシートの WM_PAINT でもう一度届く (guest/sheettabs.golden の erased 1)。
+    call(Export::EraseAgain, vec![frame.hwnd], Stage::Exposed { frame })
+}
+
 /// 写しが `copy` の切り替える先のページを作る。
-fn create_shown(state: &mut Sheets<'_>, switch: Switch, copy: u32) -> Procedure {
-    let shown = open_of(state.sheets, switch.closing.hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
-    paging::create_page(state, Sheet { page: copy, ..shown.sheet }, switch.closing.hwnd, switch.index, Stage::Added { switch })
+fn create_shown(state: &mut Sheets<'_>, turn: Turn, copy: u32) -> Procedure {
+    let shown = open_of(state.sheets, turn.hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+    paging::create_page(state, Sheet { page: copy, ..shown.sheet }, turn.hwnd, turn.index, Stage::Added { turn })
 }
 
 /// 切り替える先のページのウィンドウ `window` を置いて一番上にする。`first` は作ったばかりか。
@@ -136,9 +148,9 @@ fn create_shown(state: &mut Sheets<'_>, switch: Switch, copy: u32) -> Procedure 
 /// # 契約
 /// - 拒む: 開き終えていないシート
 /// - 後: SetWindowPos の呼び出し @test(sake::guests sheettabs::the_default_host_matches_windows)
-fn front(state: &Sheets<'_>, switch: Switch, window: u32, first: bool) -> Procedure {
-    let shown = open_of(state.sheets, switch.closing.hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
-    let frame = Frame { page: window, after: After::Switching { closing: switch.closing, answer: switch.answer }, ..shown };
+fn front(state: &Sheets<'_>, turn: Turn, window: u32, first: bool) -> Procedure {
+    let shown = open_of(state.sheets, turn.hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+    let frame = Frame { page: window, after: turn.after, ..shown };
     let args = if first {
         let area = placing::moves(frame)
             .iter()
@@ -166,4 +178,15 @@ pub(super) fn uncovered(state: &mut Sheets<'_>, hwnd: u32) -> Procedure {
         return done(0);
     }
     call(Export::Send, vec![page, WM_NCPAINT, 1, 0], Stage::Framed)
+}
+
+/// 切り替えを頼んだものへの答え。PSM_SETCURSEL は TRUE、ウィザードの戻る・次へは 0。
+///
+/// # 契約
+/// - 後: DWLP_MSGRESULT への SetWindowLongA か 0 @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
+fn switched(closing: Closing, answer: Asked) -> Procedure {
+    match answer {
+        Asked::Selection => call(Export::SetLong, vec![closing.hwnd, DWLP_MSGRESULT, 1], apply::Stage::Answered),
+        Asked::Back | Asked::Next => done(0),
+    }
 }
