@@ -17179,6 +17179,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2matattr"
+about = "行列の頂点属性の場所と値を確かめるゲスト (`guest/gl2matattr.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
@@ -18115,6 +18121,21 @@ about = "GDI+ の長さの無い線をはさむ滑らかな線の継ぎ目"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "shexe"
+about = "SHGetFileInfoA の実行形式の種類のゲスト (`guest/shexe.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shexe"
+about = "SHGetFileInfoA の実行形式の種類のx64 のゲスト (`guest/shexe.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "shinfo"

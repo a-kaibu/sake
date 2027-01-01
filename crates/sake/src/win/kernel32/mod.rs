@@ -27,6 +27,7 @@ pub mod reasons;
 pub mod roster;
 pub mod slot_owner;
 pub mod standard_handles;
+pub mod othermemory;
 pub mod spaces;
 pub mod spent;
 pub mod namespace;

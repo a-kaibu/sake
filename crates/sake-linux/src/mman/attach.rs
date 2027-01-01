@@ -89,7 +89,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         }
         let kind = Kind::Shared(SharedObject::Segment(Attachment { segment: id, key, base: start, writable }));
         let prot = self.asked(bits);
-        self.layout.areas.insert(Area { start, end, prot, kind });
+        self.layout.areas.insert(Area { start, end, prot, kind, locked: false });
         self.layout.changes.push((id, Change { opened: 1, closed: 0 }));
         Ok(start)
     }
