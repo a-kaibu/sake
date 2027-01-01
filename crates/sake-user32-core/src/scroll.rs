@@ -14,6 +14,7 @@ mod child;
 #[cfg(kani)]
 mod proofs;
 mod store;
+pub mod aimed;
 #[cfg(test)]
 mod tests;
 
