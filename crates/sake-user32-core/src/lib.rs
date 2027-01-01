@@ -157,6 +157,7 @@ pub mod iconinfo;
 pub mod iconload;
 pub mod iconmake;
 pub mod iconres;
+pub mod iconshown;
 pub mod le;
 pub mod listview;
 pub mod loadstring;
