@@ -6,7 +6,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use super::queries::{Given, given};
-use super::script::Item;
+use super::objects::handed;
 use super::values::{done, invalid, named, pointed, write};
 use super::{Begun, EffectCase, Function, Screen, refused};
 use crate::effect::lookup;
@@ -67,31 +67,26 @@ impl Function for GetFunctionDesc {
     }
 }
 
-/// ID3DXEffect::GetFunction。
-#[derive(Debug)]
-pub struct GetFunction;
+/// 関数を持たない効果の、NULL を返す方法。
+macro_rules! no_function {
+    ($name:ident, $argument:ty, $about:literal) => {
+        #[doc = $about]
+        #[derive(Debug)]
+        pub struct $name;
 
-impl Function for GetFunction {
-    type Args = (ComObject, Index);
+        impl Function for $name {
+            type Args = (ComObject, $argument);
 
-    fn begin(screen: &mut Screen<'_>, (this, _): Self::Args) -> Result<Begun, Halt> {
-        screen.effect(this)?;
-        Ok(Begun::Answer(0))
-    }
+            fn begin(screen: &mut Screen<'_>, (this, _): Self::Args) -> Result<Begun, Halt> {
+                screen.effect(this)?;
+                Ok(Begun::Answer(0))
+            }
+        }
+    };
 }
 
-/// ID3DXEffect::GetFunctionByName。
-#[derive(Debug)]
-pub struct GetFunctionByName;
-
-impl Function for GetFunctionByName {
-    type Args = (ComObject, Va);
-
-    fn begin(screen: &mut Screen<'_>, (this, _): Self::Args) -> Result<Begun, Halt> {
-        screen.effect(this)?;
-        Ok(Begun::Answer(0))
-    }
-}
+no_function!(GetFunction, Index, "ID3DXEffect::GetFunction。");
+no_function!(GetFunctionByName, Va, "ID3DXEffect::GetFunctionByName。");
 
 /// `kind` のシェーダー一つの引数が指すシェーダーを、AddRef して返す。
 fn shader(screen: &mut Screen<'_>, this: ComObject, handle: u32, out: Va, kind: u32) -> Result<Begun, Halt> {
@@ -114,12 +109,7 @@ fn shader(screen: &mut Screen<'_>, this: ComObject, handle: u32, out: Va, kind: 
         Some(&(_, shader)) => *effect.created.get(sake_num::host_len(shader)).ok_or(refused(EffectCase::BrokenEffect))?,
         None => 0,
     };
-    write(screen, out, 0, object)?;
-    if object == 0 {
-        return Ok(done());
-    }
-    screen.effect(this)?.script.push(Item::Hold(object));
-    Ok(Begun::Run { effect: this.0, answer: 0 })
+    handed(screen, this, out, object)
 }
 
 /// ID3DXEffect::GetPixelShader。

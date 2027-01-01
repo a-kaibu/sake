@@ -27,7 +27,9 @@ impl Table {
                 return None;
             }
             if parameter.elements != 0 || parameter.class == CLASS_STRUCT {
-                pending.extend(parameter.children.iter().rev().copied());
+                for &child in parameter.children.iter().rev() {
+                    pending.push(child);
+                }
                 continue;
             }
             leaf(parameter, &mut found)?;

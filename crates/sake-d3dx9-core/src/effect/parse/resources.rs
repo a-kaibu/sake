@@ -187,7 +187,7 @@ pub(super) fn resources<'a>(
         let shader = match source {
             None => keep(&mut shaders, kind, blob)?,
             Some(Source::Parameter(named)) => match parameters.all.get(sake_num::host_len(named)).and_then(|one| parameters.shader_object(one)) {
-                Some(object) => made.get(&object).cloned().unwrap_or(Shader::Null),
+                Some(object) => made.get(&object).cloned().absent(Absent::NotFound, Shader::Null),
                 None => Shader::Computed,
             },
             Some(_) => Shader::Computed,
@@ -201,7 +201,7 @@ pub(super) fn resources<'a>(
             continue;
         }
         let [technique, pass, _] = *key;
-        assign(found.pass(technique, pass)?, *kind, made.get(object).cloned().unwrap_or(Shader::Null));
+        assign(found.pass(technique, pass)?, *kind, made.get(object).cloned().absent(Absent::NotFound, Shader::Null));
     }
     let bound = (0..).zip(parameters.all.iter()).filter_map(|(index, parameter)| match made.get(&parameters.shader_object(parameter)?) {
         Some(Shader::Code(shader)) => Some((index, *shader)),
