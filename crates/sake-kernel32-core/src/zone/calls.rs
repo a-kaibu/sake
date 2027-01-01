@@ -17,7 +17,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{DYNAMIC_LEN, Way, ZONE_INFO_LEN, Zone, cut_at, dynamic_info, key_name, named_bias, plain_info};
+use super::{DYNAMIC_LEN, Way, ZONE_INFO_LEN, Zone, cut_at, dynamic_info, key_name, named_bias, zone_info};
 use crate::cases::Kernel32Case;
 use crate::clock::calendar;
 use crate::clock::calls::TIME_ZONE_ID_UNKNOWN;
@@ -124,6 +124,6 @@ pub fn get_time_zone_information_for_year(state: &mut dyn Zoned, (_year, zone, o
         }
         bias
     };
-    state.guest().write(out, &plain_info(bias))?;
+    state.guest().write(out, &zone_info(bias))?;
     Ok(if first { Answer::fail(WinError::SUCCESS, TRUE) } else { Answer::new(TRUE) })
 }

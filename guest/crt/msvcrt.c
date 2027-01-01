@@ -50,6 +50,7 @@ int _fltused = 0;
 #endif
 #include "msvcrt/control.c"
 #include "msvcrt/time.c"
+#include "msvcrt/strftime.c"
 #include "msvcrt/math.c"
 #include "msvcrt/folder.c"
 #include "msvcrt/files.c"

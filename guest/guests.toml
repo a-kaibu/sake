@@ -16580,6 +16580,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "crtstrf"
+about = "msvcrt の strftime・wcsftime・_strftime_l のゲスト (`guest/crtstrf.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtstrf"
+about = "x64 の msvcrt の strftime のゲスト (`guest/x64crtstrf.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "dpisys"
 about = "user32 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/dpisys.c`、Notepad++)。"
 golden = true

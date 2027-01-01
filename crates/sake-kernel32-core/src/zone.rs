@@ -271,7 +271,7 @@ impl Zone {
 /// GetDynamicTimeZoneInformation が書く、時差 `bias` のホストの決まり。
 ///
 /// # 契約
-/// - 後: [`plain_info`] と、[`FIXED_ZONES`] の鍵の名前 (表に無ければ空) と、夏時間を使わない旗 (名前が空のときだけ 1) @test(sake::guests zones::the_default_host_matches_windows)
+/// - 後: [`zone_info`] と、[`FIXED_ZONES`] の鍵の名前 (表に無ければ空) と、夏時間を使わない旗 (名前が空のときだけ 1) @test(sake::guests zones::the_default_host_matches_windows)
 #[must_use]
 pub fn dynamic_info(bias: i32) -> Vec<u8> {
     let mut key = "";
@@ -280,7 +280,7 @@ pub fn dynamic_info(bias: i32) -> Vec<u8> {
             key = name;
         }
     }
-    let mut info = plain_info(bias).to_vec();
+    let mut info = zone_info(bias).to_vec();
     info.extend(key.encode_utf16().flat_map(u16::to_le_bytes));
     info.resize(DYNAMIC_LEN.saturating_sub(4), 0);
     info.extend(u32::from(key.is_empty()).to_le_bytes());
@@ -297,7 +297,10 @@ pub fn key_name(bytes: &[u8; DYNAMIC_LEN]) -> Vec<u16> {
     units.iter().map(|pair| u16::from_le_bytes(*pair)).take(KEY_UNITS).take_while(|unit| *unit != 0).collect()
 }
 pub mod calls;
+mod names;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
+
+pub use names::{zone_info, zone_names};
