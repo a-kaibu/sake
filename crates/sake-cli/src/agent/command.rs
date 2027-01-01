@@ -1,6 +1,7 @@
 //! 一行の命令の読み取り。
 
 use kome::Duration;
+use sake_scene::keys::Chord;
 use sake_scene::{Selector, Text};
 
 use super::millis;
@@ -19,6 +20,7 @@ pub(crate) enum Line {
 pub(crate) enum Action {
     Click(Selector),
     Type(Vec<u16>),
+    Key(Chord),
     Set(Selector, Vec<u16>),
     Menu(Vec<Text>),
     Wait(Duration),
@@ -40,11 +42,12 @@ pub(crate) fn parse(line: &str) -> Result<Line, String> {
     match (word, rest.trim()) {
         ("tree", "") => Ok(Line::Tree),
         ("quit", "") => Ok(Line::Quit),
+        ("key", chord) => chord.parse().map(|chord| Line::Act(Action::Key(chord))).map_err(|_| format!("キーを読めない: {chord} (Enter・ctrl+s・shift+Tab)")),
         ("menu", path) => names(path).map(|path| Line::Act(Action::Menu(path))),
         ("click", target) => selector(target).map(|target| Line::Act(Action::Click(target))),
         ("read", target) => selector(target).map(Line::Read),
         ("wait", time) => time.parse().map(|count| Line::Act(Action::Wait(millis(count)))).map_err(|error| format!("ミリ秒の値 {time}: {error}")),
-        _ => Err(format!("知らない命令: {line} (tree・click <名指し>・menu <名前>…・type <文字>・set <名指し> <文字>・read <名指し>・wait <ミリ秒>・quit)")),
+        _ => Err(format!("知らない命令: {line} (tree・click <名指し>・menu <名前>…・type <文字>・key <キー>・set <名指し> <文字>・read <名指し>・wait <ミリ秒>・quit)")),
     }
 }
 

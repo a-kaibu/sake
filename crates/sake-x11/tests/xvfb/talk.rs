@@ -190,6 +190,14 @@ impl<'a> Talk<'a> {
         self.sync();
     }
 
+    /// キーの組 (`ctrl+a`) を順に打つ。
+    pub(super) fn press(&mut self, chords: &[&str]) {
+        for chord in chords {
+            self.target.type_stroke(Stroke::pressing(chord.parse().unwrap()).unwrap());
+        }
+        self.sync();
+    }
+
     /// サーバーの選ぶ番号を置き換え、使わない欄と時刻を 0 にした形。
     pub(super) fn normalized(&self) -> Vec<Vec<u8>> {
         let rename = |packet: &mut Vec<u8>, at: usize| {

@@ -1,3 +1,4 @@
+use sake_scene::keys::Chord;
 use sake_scene::{Element, Id, Kind, Text};
 
 use super::*;
@@ -35,6 +36,10 @@ impl Screen for Fake {
 
     fn type_text(&mut self, _: &[u16]) -> Result<(), String> {
         Err("打つ欄が無い".to_owned())
+    }
+
+    fn key(&mut self, _: Chord) -> Result<(), String> {
+        Err("打つキーが無い".to_owned())
     }
 
     fn set(&mut self, _: Id, _: &[u16]) -> Result<(), String> {

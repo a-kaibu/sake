@@ -1,9 +1,10 @@
-// X11 のプロトコルを直に話す小さな GUI アプリ。名前の欄に打って Greet を押すと挨拶を書き、Quit で終了コード 42 で終わる。
+// X11 のプロトコルを直に話す小さな GUI アプリ。名前の欄に打って (Backspace で一文字、Ctrl+U で全部消える) Greet を押すか Enter を打つと挨拶を書き、Quit で終了コード 42 で終わる。
 #include "x11.h"
 
 enum { KEY_PRESS = 1, BUTTON_PRESS = 4, BUTTON_RELEASE = 8, EXPOSURE = 0x8000 };
 enum { WINDOW = 1, FIELD, GREET, QUIT, PEN, LETTERS };
 enum { PER_MOST = 8, KEYS = 248, NAME_MOST = 16 };
+enum { CONTROL_HELD = 4, XK_BACKSPACE = 0xff08, XK_RETURN = 0xff0d };
 
 static u8 symbols[KEYS * PER_MOST * 4];
 static int per;
@@ -70,24 +71,34 @@ static void read_keyboard(void) {
     receive(symbols, word_at(answer + 4) * 4);
 }
 
+static void greet(void) {
+    u8 line[64];
+    greeted = typed;
+    u32 count = greeting_line(line);
+    line[count] = '\n';
+    call3(SYS_write, 1, (word)line, count + 1);
+    clear(WINDOW);
+    draw_window();
+}
+
 static void press_key(u8 code, u32 state) {
     u32 symbol = word_at(symbols + ((u32)(code - 8) * (u32)per + (state & 1)) * 4);
-    if (symbol >= 0x20 && symbol <= 0x7e && typed < NAME_MOST) {
+    if (symbol == XK_RETURN) {
+        greet();
+    } else if (symbol == XK_BACKSPACE && typed > 0) {
+        typed--;
+        draw_field();
+    } else if ((state & CONTROL_HELD) != 0 && symbol == 'u') {
+        typed = 0;
+        draw_field();
+    } else if ((state & CONTROL_HELD) == 0 && symbol >= 0x20 && symbol <= 0x7e && typed < NAME_MOST) {
         name[typed++] = (u8)symbol;
         draw_field();
     }
 }
 
 static void release_button(u32 window) {
-    if (window == id(GREET)) {
-        u8 line[64];
-        greeted = typed;
-        u32 count = greeting_line(line);
-        line[count] = '\n';
-        call3(SYS_write, 1, (word)line, count + 1);
-        clear(WINDOW);
-        draw_window();
-    }
+    if (window == id(GREET)) greet();
     if (window == id(QUIT)) leave(42);
 }
 
