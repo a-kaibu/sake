@@ -1,6 +1,6 @@
 //! 時差の決まりの、地域の表示の名前 (英語版 Windows)。
 
-use super::{FIXED_ZONES, ZONE_INFO_LEN, plain_info};
+use super::{FIXED_ZONES, ZONE_INFO_LEN};
 
 /// TIME_ZONE_INFORMATION の中の StandardName と DaylightName の位置。
 const STANDARD_AT: usize = 4;
@@ -29,6 +29,19 @@ pub fn zone_names(bias: i32) -> Option<(&'static str, String)> {
         }
     }
     found
+}
+
+/// Bias だけの TIME_ZONE_INFORMATION。
+///
+/// # 契約
+/// - 後: 始めの 4 バイトが `bias`、他は 0 @kani(zone_fields_are_read_in_place)
+#[must_use]
+pub fn plain_info(bias: i32) -> [u8; ZONE_INFO_LEN] {
+    let mut info = [0_u8; ZONE_INFO_LEN];
+    for (slot, byte) in info.iter_mut().zip(bias.to_le_bytes()) {
+        *slot = byte;
+    }
+    info
 }
 
 /// GetTimeZoneInformation が書く、時差 `bias` の夏時間の無い決まり: Bias と名前 (表に無い時差では空)。

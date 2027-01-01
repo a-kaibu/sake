@@ -196,19 +196,6 @@ pub const fn cut_day(CutDay { weekday, week, first, length }: CutDay) -> Option<
     Some(if day > length { day.saturating_sub(7) } else { day })
 }
 
-/// Bias だけの TIME_ZONE_INFORMATION。
-///
-/// # 契約
-/// - 後: 始めの 4 バイトが `bias`、他は 0 @kani(zone_fields_are_read_in_place)
-#[must_use]
-pub fn plain_info(bias: i32) -> [u8; ZONE_INFO_LEN] {
-    let mut info = [0_u8; ZONE_INFO_LEN];
-    for (slot, byte) in info.iter_mut().zip(bias.to_le_bytes()) {
-        *slot = byte;
-    }
-    info
-}
-
 /// 鍵の名前 `key` (大文字と小文字を区別しない) の地域の時差。
 ///
 /// # 契約
@@ -303,4 +290,4 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-pub use names::{zone_info, zone_names};
+pub use names::{plain_info, zone_info, zone_names};
