@@ -3,9 +3,11 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
-use super::super::{Fault, Place, Stage};
-use super::dynamic::Looping;
-use super::labels::Label;
+use super::{Dialect, Fault, Place};
+mod dynamic;
+mod labels;
+use dynamic::Looping;
+use labels::Label;
 
 /// 繰り返し (rep と loop) の入れ子の限り。
 const MOST_LOOPS: usize = 4;
@@ -34,7 +36,7 @@ pub enum Block {
 /// 流れの覚え。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Blocks {
-    pub(super) stage: Stage,
+    pub(super) dialect: Dialect,
     pub(super) open: Vec<Block>,
     pub(super) labels: Vec<Label>,
     /// 今の呼び出し先の番号 (本体なら無い)。
@@ -60,8 +62,8 @@ pub(super) fn stop(id: u32, text: &str) -> Moved {
     Moved::Stop(Fault::new(id, text.to_owned()))
 }
 
-pub(super) fn too_deep(stage: Stage, id: u32, what: &str, most: usize) -> Moved {
-    let target = stage.pick("vs_3_0", "ps_3_0");
+pub(super) fn too_deep(dialect: Dialect, ids: [u32; 4], what: &str, most: usize) -> Moved {
+    let (id, target) = (dialect.pick(ids), dialect.target());
     let text = format!("Compiled code results in {what} depth that exceeds limit of {most} for target ({target}). ");
     Moved::Stop(Fault::limit(Place::Instruction, id, text))
 }
@@ -71,8 +73,8 @@ impl Blocks {
     ///
     /// # 契約
     /// - 後: 本体の中で、何も開いていない @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
-    pub(super) const fn new(stage: Stage) -> Blocks {
-        Blocks { stage, open: Vec::new(), labels: Vec::new(), section: None, returned: false, loops_open: Vec::new() }
+    pub(super) const fn new(dialect: Dialect) -> Blocks {
+        Blocks { dialect, open: Vec::new(), labels: Vec::new(), section: None, returned: false, loops_open: Vec::new() }
     }
 
     /// ret の直後か。
@@ -113,7 +115,7 @@ impl Blocks {
     /// - 後: 呼び出した所と合わせて四段を超えればやめる @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
     pub(super) fn repeat(&mut self, block: Block) -> Moved {
         if self.loops() >= MOST_LOOPS {
-            return too_deep(self.stage, self.stage.pick(0x36A, 0x354), "loop nesting", MOST_LOOPS);
+            return too_deep(self.dialect, [0x36A, 0x354, 0x35E, 0x34C], "loop nesting", MOST_LOOPS);
         }
         self.open.push(block);
         self.loops_open.push(Looping::default());
@@ -132,7 +134,8 @@ impl Blocks {
                 return Moved::Unmeasured;
             }
             let what = if dynamic { "dynamic 'if'/'endif' nesting" } else { "static 'if'/'endif' nesting" };
-            return too_deep(self.stage, if dynamic { self.stage.pick(0x18C, 0x359) } else { self.stage.pick(0x36D, 0x357) }, what, MOST_IFS);
+            let ids = if dynamic { [0x18C, 0x359, 0x366, 0x350] } else { [0x36D, 0x357, 0x363, 0x3FE] };
+            return too_deep(self.dialect, ids, what, MOST_IFS);
         }
         self.open.push(Block::Branch { dynamic, other: false });
         Moved::Done
@@ -148,8 +151,12 @@ impl Blocks {
                 *other = true;
                 Moved::Done
             }
-            Some(Block::Branch { .. }) => Moved::Unmeasured,
-            Some(Block::Repeat | Block::Counted) | None => stop(self.stage.pick(0x385, 0x37F), "'else' instruction does not match up to an 'if'. Aborting shader validation. "),
+            // 3.0 の二度目の else は測っていない。
+            Some(Block::Branch { .. }) => match self.dialect {
+                Dialect::Vertex3 | Dialect::Pixel3 => Moved::Unmeasured,
+                Dialect::Vertex2x | Dialect::Pixel2x => stop(self.dialect.pick([0, 0, 0x383, 0x37D]), "'else' already used for current 'if' construct. Aborting shader validation. "),
+            },
+            Some(Block::Repeat | Block::Counted) | None => stop(self.dialect.pick([0x385, 0x37F, 0x382, 0x1FA]), "'else' instruction does not match up to an 'if'. Aborting shader validation. "),
         }
     }
 
@@ -162,7 +169,7 @@ impl Blocks {
             self.open.pop();
             return Moved::Done;
         }
-        stop(self.stage.pick(0x34A, 0x348), "'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. ")
+        stop(self.dialect.pick([0x34A, 0x348, 0x349, 0x1F1]), "'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. ")
     }
 
     /// endrep か endloop で `block` を閉じる。
@@ -176,9 +183,9 @@ impl Blocks {
             return Moved::Done;
         }
         if block == Block::Repeat {
-            stop(self.stage.pick(0x347, 0x345), "'endrep' instruction does not match up to a 'rep'. Aborting shader validation. ")
+            stop(self.dialect.pick([0x347, 0x345, 0x346, 0x344]), "'endrep' instruction does not match up to a 'rep'. Aborting shader validation. ")
         } else {
-            stop(self.stage.pick(0x340, 0x1EE), "'endloop' instruction does not match up to an 'loop'. Aborting shader validation. ")
+            stop(self.dialect.pick([0x340, 0x1EE, 0x33F, 0x1EE]), "'endloop' instruction does not match up to an 'loop'. Aborting shader validation. ")
         }
     }
 
@@ -208,34 +215,44 @@ impl Blocks {
     /// - 拒む: 閉じていない rep があるか、呼んで無い番号・呼ばない番号が二つ以上なら (測っていないので) `None`
     /// - 後: 閉じていない loop、閉じていない if、呼び出し先の誤り @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
     pub(super) fn unclosed(&self) -> Option<Vec<Vec<Fault>>> {
-        if self.open.contains(&Block::Repeat) || (self.section == Some(UNNAMED) && !self.returned) {
+        let repeating = self.open.contains(&Block::Repeat);
+        if self.section == Some(UNNAMED) && !self.returned {
             return None;
         }
         let shader = |id: u32, text: String| Fault::shader(id, text);
         let mut counted = Vec::new();
+        if repeating {
+            // 3.0 の閉じていない rep は測っていない。
+            let (id, text) = match self.dialect {
+                Dialect::Vertex3 | Dialect::Pixel3 => return None,
+                Dialect::Vertex2x => (0x38B, "End of shader reached and 'rep' construct was not completed with a 'endrep'. "),
+                Dialect::Pixel2x => (0x1FB, "End of shader reached and rep construct was not completed with an endrep. "),
+            };
+            counted.push(shader(id, text.to_owned()));
+        }
         if self.open.contains(&Block::Counted) {
-            counted.push(shader(self.stage.pick(0x38D, 0x389), "End of shader reached and 'loop' construct was not completed with a 'endloop'. ".to_owned()));
+            counted.push(shader(self.dialect.pick([0x38D, 0x389, 0x38B, 0x38B]), "End of shader reached and 'loop' construct was not completed with a 'endloop'. ".to_owned()));
         }
         let mut branch = Vec::new();
         if self.open.iter().any(|block| matches!(block, Block::Branch { .. })) {
-            branch.push(shader(self.stage.pick(0x38E, 0x38A), "End of shader reached and 'if' construct was not completed with 'else'/'endif'. ".to_owned()));
+            branch.push(shader(self.dialect.pick([0x38E, 0x38A, 0x38C, 0x388]), "End of shader reached and 'if' construct was not completed with 'else'/'endif'. ".to_owned()));
         }
         let mut calls = Vec::new();
         let (mut missing, mut unused) = (0_usize, 0_usize);
         for label in &self.labels {
             if !label.defined {
                 missing = missing.saturating_add(1);
-                calls.push(shader(self.stage.pick(0x376, 0x374), format!("Subroutine with label #{} called, but never defined.", label.number)));
+                calls.push(shader(self.dialect.pick([0x376, 0x374, 0x375, 0x1F7]), format!("Subroutine with label #{} called, but never defined.", label.number)));
             }
         }
         for label in &self.labels {
             if !label.called && label.number != UNNAMED {
                 unused = unused.saturating_add(1);
-                calls.push(shader(self.stage.pick(0x379, 0x377), format!("Subroutine label #{} never referenced.", label.number)));
+                calls.push(shader(self.dialect.pick([0x379, 0x377, 0x378, 0x1F8]), format!("Subroutine label #{} never referenced.", label.number)));
             }
         }
         if self.section.is_some() && !self.returned {
-            calls.push(shader(self.stage.pick(0x37C, 0x37A), "End of shader reached without 'ret' to terminate subroutine.".to_owned()));
+            calls.push(shader(self.dialect.pick([0x37C, 0x37A, 0x37B, 0x1F9]), "End of shader reached without 'ret' to terminate subroutine.".to_owned()));
         }
         (missing < 2 && unused < 2).then(|| vec![counted, branch, calls])
     }

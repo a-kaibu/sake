@@ -39,7 +39,7 @@ impl<E, M> Translator<E, M> {
             let Some(total) = bytes.checked_add(block.wasm.len()).filter(|total| *total <= self.shelf.blocks.limits().bytes) else { continue };
             bytes = total;
             self.shelf.cold.forget(next);
-            batch.push(Content { block, tier: Tier::Optimized(shape) });
+            batch.push(Content { block, tier: Tier::Optimized(shape), empty: self.empty });
         }
     }
 

@@ -122,8 +122,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
             let mut fallback = None;
             if I::traps_after_each(cpu) {
                 fallback = Some(Bounds { limit: BlockLimit::ONE, why: Fallback::Inside, ..bounds });
-            } else if !self.shelf.blocks.current(bus, at, gate) {
-                self.shelf.remove(at);
+            } else if !self.shelf.available(bus, at, gate, (), meter) {
                 let inst = match I::decode(bus, at) {
                     Ok(inst) => inst,
                     Err(exit) => break exit,
