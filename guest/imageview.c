@@ -67,6 +67,16 @@ static void save(LPCWSTR name, const void *bytes, DWORD size) {
     CloseHandle(file);
 }
 
+/* 見出しの ImageBase が見え方の先頭か。 */
+static int low_image_base(const unsigned char *view) {
+    const unsigned char *optional = view + dword(view + 0x3C) + 24;
+    __UINTPTR_TYPE__ base = dword(optional + 28);
+    if (word(optional) == 0x20B) {
+        base = (__UINTPTR_TYPE__)((unsigned long long)dword(optional + 24) | (unsigned long long)dword(optional + 28) << 32);
+    }
+    return base == (__UINTPTR_TYPE__)view;
+}
+
 static void region(const char *name, const void *at, const unsigned char *view) {
     INFO info;
     put(name);
@@ -98,9 +108,10 @@ static void relocations(const unsigned char *view) {
     const unsigned char *nt = file_bytes + dword(file_bytes + 0x3C);
     const unsigned char *optional = nt + 24;
     const unsigned char *section = optional + word(nt + 20);
-    DWORD preferred = dword(optional + 28);
-    DWORD table = dword(optional + 96 + 5 * 8);
-    DWORD table_size = dword(optional + 96 + 5 * 8 + 4);
+    DWORD wide = word(optional) == 0x20B;
+    DWORD preferred = dword(optional + (wide ? 24 : 28));
+    DWORD table = dword(optional + (wide ? 112 : 96) + 5 * 8);
+    DWORD table_size = dword(optional + (wide ? 112 : 96) + 5 * 8 + 4);
     DWORD total = 0, moved = 0, kept = 0, done = 0, i, j;
     for (i = 0; i < word(nt + 6); i++) {
         const unsigned char *s = section + 40 * i;
@@ -112,7 +123,7 @@ static void relocations(const unsigned char *view) {
                 for (j = 8; j < length; j += 2) {
                     DWORD entry = word(at + done + j);
                     DWORD rva, k;
-                    if (entry >> 12 != 3) {
+                    if (entry >> 12 != (wide ? 10u : 3u)) {
                         continue;
                     }
                     rva = page + (entry & 0xFFF);
@@ -121,6 +132,7 @@ static void relocations(const unsigned char *view) {
                         if (rva >= dword(t + 12) && rva < dword(t + 12) + dword(t + 16)) {
                             DWORD old = dword(file_bytes + dword(t + 20) + (rva - dword(t + 12)));
                             DWORD now = dword(view + rva);
+                            /* 64bit の番地は下の 32bit だけを比べる (望む基底の下の 32bit を引く)。 */
                             total++;
                             moved += now == old - preferred + (DWORD)(__UINTPTR_TYPE__)view;
                             kept += now == old;
@@ -166,6 +178,32 @@ static void part(const char *name, HANDLE mapping, DWORD access, DWORD low, SIZE
     }
 }
 
+/* 大きさ 1 の見え方が置く範囲、外して置き直したとき・別の写像の番地。 */
+static void again(HANDLE mapping, const unsigned char *first) {
+    const unsigned char *view;
+    HANDLE other;
+    view = MapViewOfFile(mapping, 4, 0, 0, 1);
+    put("one_byte_end:\r\n");
+    if (view != NULL) {
+        region("last", view + 0x4000, view);
+        value("one_byte_unmapped", UnmapViewOfFile(view));
+    }
+    view = MapViewOfFile(mapping, 4, 0, 0, 0);
+    value("remapped_same", view == first);
+    value("remapped_image_base_is_view", view != NULL && low_image_base(view));
+    if (view != NULL) {
+        value("remapped_unmapped", UnmapViewOfFile(view));
+    }
+    other = map_file(L"img.bin", 0x1000002u);
+    view = MapViewOfFile(other, 4, 0, 0, 0);
+    value("other_same", view == first);
+    value("other_image_base_is_view", view != NULL && low_image_base(view));
+    if (view != NULL) {
+        value("other_unmapped", UnmapViewOfFile(view));
+    }
+    value("other_closed", CloseHandle(other));
+}
+
 static void look(const unsigned char *view, DWORD file_size) {
     const unsigned char *nt = view + dword(view + 0x3C);
     const unsigned char *optional = nt + 24;
@@ -179,7 +217,7 @@ static void look(const unsigned char *view, DWORD file_size) {
     value("sections", sections);
     value("image_size", dword(optional + 56));
     value("headers_size", headers);
-    value("image_base_is_view", dword(optional + 28) == (DWORD)(__UINTPTR_TYPE__)view);
+    value("image_base_is_view", low_image_base(view));
     value("file_size", file_size);
     header = ImageNtHeader((void *)view);
     value("nt_header", (DWORD)(header - view));
@@ -241,7 +279,7 @@ void entry(void) {
         value("second", second != NULL);
         value("second_same", second == view);
         if (second != NULL) {
-            value("second_image_base_is_view", dword(second + dword(second + 0x3C) + 24 + 28) == (DWORD)(__UINTPTR_TYPE__)second);
+            value("second_image_base_is_view", low_image_base(second));
             relocations(second);
             value("second_unmapped", UnmapViewOfFile(second));
         }
@@ -255,6 +293,7 @@ void entry(void) {
         value("closed", CloseHandle(mapping));
         value("magic_after_close", word(view));
         value("unmapped", UnmapViewOfFile(view));
+        again(map_file(L"img.bin", 0x1000002u), view);
     }
     put("text:\r\n");
     map_file(L"text.bin", 0x1000002u);

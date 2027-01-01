@@ -2,4 +2,4 @@
 #pragma code_page(65001)
 
 LANGUAGE 0, 0
-1 RCDATA "imagedll.dll"
+1 RCDATA "x64imagedll.dll"
