@@ -1152,6 +1152,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdsd"
+about = "GDI+ の太いペンの点線の画素を測るゲスト (`guest/gdipdsd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdash"
 about = "GDI+ のペンの点線の形・長さの並び・始めの位置の設定と読み出しを測るゲスト (`guest/gdipdash.c`)。"
 golden = true
@@ -15836,6 +15842,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawcheck"
+about = "DrawFrameControl のチェックボックスを描くゲスト (`guest/drawcheck.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+codepage = 1252
+
+[[guest]]
 name = "drawdiag"
 about = "DrawEdge の対角線の縁のゲスト (`guest/drawdiag.c`)。"
 golden = true
@@ -19315,6 +19329,13 @@ codepage = 1252
 [[guest]]
 name = "wicencbmp"
 about = "IWICBitmapEncoder の BMP のゲスト (`guest/wicencbmp.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwadvance"
+about = "DirectWrite: IDWriteFontFace1 の送り幅と字詰めと、設計の寸法 (`guest/dwadvance.c`)。"
 golden = true
 exit = 42
 codepage = 1252
