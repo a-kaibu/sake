@@ -12,17 +12,17 @@ use sake_shell32_core::com::Interface;
 use sake_shell32_core::extract::calls::{ExtractIconA, Extracted};
 use sake_shell32_core::fileinfo::calls::ShGetFileInfoA;
 use sake_shell32_core::shell::{Known, Shell, Window};
-use sake_shell32_core::{argv, dropfiles, folders, item, itemlist, mkdir, prepare, store};
+use sake_shell32_core::{argv, dropfiles, fileop, folders, item, itemlist, mkdir, prepare, store};
 use sake_user32::picture::{Picture, extracted, mono32};
 use sake_winapi::alloc::Blocks;
 use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::step::Halt;
-use sake_winfiles::searching::Searching;
+use sake_winfiles::arranging::Arranging;
 
 use super::{Shell32, needs};
 
 /// この表の関数。
-pub(super) static APIS: [Api; 26] = [
+pub(super) static APIS: [Api; 29] = [
     api!(Shell32, "CommandLineToArgvW", address_answer pure(mut lent) argv::calls::command_line_to_argv_w, loads CommandLine),
     api!(Shell32, "DragFinish", pure(mut lent) dropfiles::calls::drag_finish, loads ShellMalloc),
     api!(Shell32, "DragQueryFileA", pure(mut lent) dropfiles::calls::drag_query_file_a, loads ShellMalloc),
@@ -36,6 +36,9 @@ pub(super) static APIS: [Api; 26] = [
     api!(Shell32, "SHCreateDirectoryExA", pure(mut lent) mkdir::calls::sh_create_directory_ex_a),
     api!(Shell32, "SHCreateDirectoryExW", pure(mut lent) mkdir::calls::sh_create_directory_ex_w),
     api!(Shell32, "SHCreateItemFromParsingName", pure(mut lent) item::calls::sh_create_item_from_parsing_name, loads Unmeasured),
+    api!(Shell32, "SHFileOperationA", pure(mut lent) fileop::calls::sh_file_operation_a),
+    api!(Shell32, "SHFileOperationW", pure(mut lent) fileop::calls::sh_file_operation_w),
+    api!(Shell32, "SHFreeNameMappings", pure(mut lent) fileop::calls::sh_free_name_mappings),
     api!(Shell32, "SHGetFileInfoA", step(mut lent) ShGetFileInfoA),
     api!(Shell32, "SHGetFolderLocation", pure(mut lent) itemlist::calls::sh_get_folder_location, loads FolderList),
     api!(Shell32, "SHGetFolderPathA", pure(mut lent) folders::calls::sh_get_folder_path_a, loads FolderPath),
@@ -60,7 +63,7 @@ pub(super) const fn lent<'a, 'w, 'e>(ctx: &'a mut Ctx<'w, 'e, Shell32>) -> Lent<
 }
 
 impl Shell for Lent<'_, '_, '_> {
-    fn files(&mut self) -> &mut dyn Searching {
+    fn files(&mut self) -> &mut dyn Arranging {
         self.0
     }
 

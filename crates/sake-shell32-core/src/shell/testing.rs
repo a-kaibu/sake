@@ -11,7 +11,7 @@ use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 use sake_winapi::word::Word;
-use sake_winfiles::searching::Searching;
+use sake_winfiles::arranging::Arranging;
 use sake_winfiles::searching::sole::SoleTree;
 
 use super::{Known, Shell, Window};
@@ -92,7 +92,7 @@ impl Alone {
 }
 
 impl Shell for Alone {
-    fn files(&mut self) -> &mut dyn Searching {
+    fn files(&mut self) -> &mut dyn Arranging {
         &mut self.tree
     }
 

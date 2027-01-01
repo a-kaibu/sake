@@ -15,7 +15,6 @@ pub(super) mod execute;
 mod item;
 mod store;
 mod sysicons;
-pub(super) mod operation;
 
 /// shell32 の状態。他に触れるのはプロセスの核と他の DLL への口 (`needs.rs`) だけ。
 #[derive(Debug, Default, Save)]
@@ -39,7 +38,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &malloc::APIS,
     &drag::APIS,
     &execute::APIS,
-    &operation::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Shell32 {}

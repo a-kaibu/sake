@@ -187,15 +187,6 @@ pub fn change(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, cha
     step::concluded(ctx, api, outcome)
 }
 
-/// 道筋 `path` を `change` で変える ([`changing::change_path`])。
-///
-/// # Errors
-/// [`changing::change_path`] の拒むもの。
-pub fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: HostPath, change: Change) -> Result<Reply, End> {
-    let outcome = changing::change_path(changing_view(ctx), &path, change);
-    step::concluded(ctx, api, outcome)
-}
-
 /// 道筋 `path` のファイルが記憶域から消えたことを伝える ([`changing::file_removed`])。
 ///
 /// # Errors

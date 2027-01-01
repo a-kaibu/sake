@@ -1,5 +1,7 @@
 //! 性質の試験の模型が使う、記憶域がメモリの上の木である一つのプロセス ([`SoleDirectories`] に木を足したもの)。
 
+mod relocating;
+
 use sake_host::{Change, FoldedPath, HostPath, Listed, ListedKind, StorageError};
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::environ::Environment;
@@ -210,6 +212,7 @@ impl<M: Memory> Changing for SoleTree<M> {
                     Some(Kind::File) => {}
                 }
                 self.placed.remove(&folded);
+                self.marks.remove(&folded);
             }
             Change::RemoveDirectory => {
                 match kind {
@@ -221,6 +224,7 @@ impl<M: Memory> Changing for SoleTree<M> {
                     return Err(StorageError::NotEmpty);
                 }
                 self.placed.remove(&folded);
+                self.marks.remove(&folded);
             }
         }
         Ok(())

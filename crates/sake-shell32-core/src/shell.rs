@@ -12,7 +12,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Halt, refuse_fault};
 use sake_winapi::word::Word;
-use sake_winfiles::searching::Searching;
+use sake_winfiles::arranging::Arranging;
 
 use crate::cases::Shell32Case;
 use crate::change::Namespace;
@@ -63,7 +63,7 @@ pub enum Window {
 /// 処理の関数の触る所。
 pub trait Shell {
     /// 呼んだプロセスのファイル。
-    fn files(&mut self) -> &mut dyn Searching;
+    fn files(&mut self) -> &mut dyn Arranging;
     /// 呼んだプロセスのメモリとヒープ。
     fn heap(&mut self) -> &mut dyn Blocks;
     /// プロセスの shell32 の覚え。
