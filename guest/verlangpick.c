@@ -72,6 +72,19 @@ static void patch(DWORD first, DWORD second) {
     image[languages + 25] = (unsigned char)(second >> 8);
 }
 
+/* 版の情報の種類の番号を type に、名前の番号を name にする。 */
+static void rename(DWORD type, DWORD name) {
+    DWORD base = resources();
+    DWORD entry = base + 16;
+    DWORD names;
+    while (dword_at(image + entry) != 16) {
+        entry += 8;
+    }
+    names = base + (dword_at(image + entry + 4) & 0x7FFFFFFFu);
+    image[entry] = (unsigned char)type;
+    image[names + 16] = (unsigned char)name;
+}
+
 static void ask(const char *label, const char *name) {
     DWORD handle = 0x5A5A5A5Au;
     DWORD size, error;
@@ -136,6 +149,22 @@ void entry(void) {
     pair("de_system", 0x407, 0x800);
     pair("english_de", 0x009, 0x407);
     pair("german_english", 0x007, 0x009);
+    patch(0x409, 0x411);
+    rename(15, 1);
+    save("pick.tmp");
+    ask("no_type", "pick.tmp");
+    DeleteFileA("pick.tmp");
+    file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    ReadFile(file, image, MOST, &got, NULL);
+    CloseHandle(file);
+    patch(0x409, 0x411);
+    rename(16, 2);
+    save("pick.tmp");
+    ask("other_name", "pick.tmp");
+    DeleteFileA("pick.tmp");
+    file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    ReadFile(file, image, MOST, &got, NULL);
+    CloseHandle(file);
     ask("nodir", "C:\\sake-verpick\\none\\a.dll");
     ask("directory", "C:\\sake-verpick");
     ask("trailing", "C:\\sake-verpick\\");
