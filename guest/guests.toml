@@ -18339,6 +18339,11 @@ about = "シェーダー模型 5.0 のシェーダーでの Direct3D 11 の描�
 golden = true
 
 [[guest]]
+name = "d3d11offset"
+about = "ずれのある標本を調べるゲスト (`guest/d3d11offset.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
