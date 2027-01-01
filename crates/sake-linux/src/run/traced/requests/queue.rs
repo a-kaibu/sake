@@ -23,7 +23,7 @@ const SHARED: u32 = 1;
 
 impl<M: Machine> Processes<M> {
     /// PTRACE_GETSIGMASK。呼び出しの間だけ替えた並びは、前の並びを答える。
-    pub(super) fn get_mask(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking) -> Answer {
+    pub(super) fn get_mask(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking) -> Answer {
         if asking.address != len64(SET) {
             return Ok(Err(Errno::Invalid.into()));
         }

@@ -176,11 +176,8 @@ impl Signals {
     /// # 契約
     /// - 後: [`Signals::suspend`] の後は、その前の並び @test(sake-linux-core signals::tests::a_tracer_sees_and_replaces_the_mask)
     #[must_use]
-    pub const fn mask(&self) -> u64 {
-        match self.saved {
-            Some(saved) => saved,
-            None => self.blocked,
-        }
+    pub fn mask(&self) -> u64 {
+        self.saved.absent(Absent::Unset, self.blocked)
     }
 
     /// 追う側が止めるシグナルを `set` にする。
