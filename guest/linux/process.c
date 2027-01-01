@@ -891,7 +891,9 @@ static void owners(void) {
 // nice 値と、動ける CPU の集まり。
 // 始めの旗は起こし方で違うので、置いた後の値だけを出す。
 static void personas(void) {
-    call3(CALL_PERSONALITY, 0x40008, 0, 0);
+    call3(CALL_PERSONALITY, 0x40000, 0, 0);
+    // 32 ビットの振る舞いは、32 ビットのプログラムを動かさない機械が断る。
+    number("set", call3(CALL_PERSONALITY, 0x40008, 0, 0));
     number("asked", call3(CALL_PERSONALITY, -1, 0, 0));
     number("changed", call3(CALL_PERSONALITY, 0x40000, 0, 0));
     number("back", call3(CALL_PERSONALITY, 0x40008, 0, 0));

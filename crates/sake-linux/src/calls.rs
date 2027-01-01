@@ -25,6 +25,7 @@ pub use sake_linux_core::clone::Kind;
 use sake_linux_core::waiting::{self, Wanting};
 pub use sake_linux_core::clone::Sharing;
 use crate::abi::Abi;
+use sake_linux_core::persona::{self, ThirtyTwo};
 pub use self::runtime::Futexes;
 use crate::disk::Disk;
 use crate::end::{Case, End, Signal, Unsupported};
@@ -249,12 +250,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// personality(2)。
     ///
     /// # 契約
-    /// - 拒む: uname の答えや番地の割り当てを変える旗は扱わない使い方
+    /// - 拒む: uname の答えや番地の割り当てを変える旗は扱わない使い方。Arm64 の `PER_LINUX32` は EINVAL
     /// - 後: 呼ぶ前の旗。尋ねる値でなければ、旗は `asked` @test(processes_behave_like_linux)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Failure>)]
     fn personality(&mut self, asked: u32) -> Result<u64, Failure> {
         let before = self.thread.persona;
-        self.thread.persona = before.asked(asked).ok_or(Failure::Unsupported(Case::Personality))?;
+        let thirty_two = match self.abi {
+            Abi::I386 | Abi::X64 => ThirtyTwo::Available,
+            Abi::Arm64 => ThirtyTwo::Absent,
+        };
+        match before.asked(asked, thirty_two) {
+            persona::Asked::Kept(kept) => self.thread.persona = kept,
+            persona::Asked::Refused => return Err(Errno::Invalid.into()),
+            persona::Asked::Beyond => return Err(Failure::Unsupported(Case::Personality)),
+        }
         Ok(before.value().into())
     }
 

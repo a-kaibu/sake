@@ -62,7 +62,7 @@ static void ring_buffer_transfers(struct ring_view *ring) {
     ring_one("read before the buffer", ring, ring_fixed_read(file, page + 199, 4, 2));
     ring_one("empty slot", ring, ring_fixed_read(file, page, 1, 1));
     ring_one("outside the table", ring, ring_fixed_read(file, page, 1, 3));
-    ring_one("closed descriptor", ring, ring_fixed_read(999, page, 1000, 0));
+    ring_one("closed descriptor", ring, ring_fixed_read(999, page, 1, 0));
     ring_one("third buffer", ring, ring_fixed_read(file, page + 200, 11, 2));
     ring_seen("got", page + 200, 11);
     int ends[2];
