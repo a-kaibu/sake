@@ -1,0 +1,203 @@
+#include "wasapi.h"
+/*
+ * IAudioClient2 と IAudioClient3: 照会と Activate の答え、分け合う参照の数、IsOffloadCapable・SetClientProperties・
+ * GetBufferSizeLimits と、共有モードの周期 (GetSharedModeEnginePeriod・GetCurrentSharedModeEnginePeriod・
+ * InitializeSharedAudioStream)。混ぜる形式は 48000 Hz・2 チャンネル・32 ビットの浮動小数点。
+ */
+
+IMPORT HANDLE WINAPI CreateEventA(void *attributes, BOOL manual, BOOL initial, const char *name);
+IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
+
+typedef DWORD(WINAPI *SET_HANDLE)(void *object, HANDLE handle);
+typedef DWORD(WINAPI *CAPABLE)(void *object, DWORD category, BOOL *out);
+typedef DWORD(WINAPI *LIMITS)(void *object, const FORMAT *format, BOOL evented, long long *least, long long *most);
+typedef DWORD(WINAPI *PERIODS)(void *object, const FORMAT *format, DWORD *usual, DWORD *step, DWORD *least, DWORD *most);
+typedef DWORD(WINAPI *CURRENT)(void *object, FORMAT **format, DWORD *frames);
+typedef DWORD(WINAPI *SHARED)(void *object, DWORD flags, DWORD period, const FORMAT *format, const GUID *session);
+
+typedef struct { DWORD size; BOOL offload; DWORD category; DWORD options; } PROPERTIES;
+
+enum { CLIENT2_IS_OFFLOAD_CAPABLE = 15, CLIENT2_SET_CLIENT_PROPERTIES, CLIENT2_GET_BUFFER_SIZE_LIMITS };
+enum { CLIENT3_GET_SHARED_MODE_ENGINE_PERIOD = 18, CLIENT3_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM };
+
+static const GUID IID_CLIENT2 = {0x726778cdu, 0xf60a, 0x4eda, {0x82, 0xde, 0xe4, 0x76, 0x10, 0xcd, 0x78, 0xaa}};
+static const GUID IID_CLIENT3 = {0x7ed4ee07u, 0x8e67, 0x4cd4, {0x8c, 0x1a, 0x2b, 0x7a, 0x59, 0x87, 0xad, 0x42}};
+static FORMAT *mix;
+
+/* 既定の出力の終端の、`iid` のクライアント。 */
+static void *activate(const char *name, const GUID *iid) {
+    void *enumerator = NULL, *device = NULL, *client = KEPT;
+    CoCreateInstance(&ENUMERATOR, NULL, 0x17, &IID_ENUMERATOR, &enumerator);
+    SLOT(PICK, enumerator, ENUMERATOR_GET_DEFAULT_AUDIO_ENDPOINT)(enumerator, 0, 0, &device);
+    SetLastError(1234u);
+    answer(name, SLOT(ACTIVATE, device, DEVICE_ACTIVATE)(device, iid, 0x17, NULL, &client));
+    pointer("made", client);
+    release(device);
+    release(enumerator);
+    SetLastError(1234u);
+    return client;
+}
+
+/* `object` の `iid` の面: 同じポインタか、参照の数を分け合うか、そこから IAudioClient へ戻れるか。 */
+static void *face(const char *name, void *object, const GUID *iid) {
+    void *found = KEPT, *back = KEPT;
+    SetLastError(1234u);
+    answer(name, SLOT(QUERY, object, QUERY_INTERFACE)(object, iid, &found));
+    pointer(found == object ? "itself" : "other", found);
+    if (!usable(found)) {
+        return NULL;
+    }
+    line("  add", SLOT(PLAIN, object, ADD_REF)(object));
+    line("  release", release(object));
+    SLOT(QUERY, found, QUERY_INTERFACE)(found, &IID_CLIENT, &back);
+    line("  back", back == object);
+    if (usable(back)) {
+        release(back);
+    }
+    SetLastError(1234u);
+    return found;
+}
+
+static void offload(void *client, DWORD category) {
+    BOOL capable = 0x55;
+    line("category", category);
+    line("  capable", SLOT(CAPABLE, client, CLIENT2_IS_OFFLOAD_CAPABLE)(client, category, &capable));
+    line("  value", (DWORD)capable);
+}
+
+static void properties(void *client, const char *name, DWORD size, BOOL hardware, DWORD category, DWORD options) {
+    PROPERTIES wanted;
+    wanted.size = size;
+    wanted.offload = hardware;
+    wanted.category = category;
+    wanted.options = options;
+    put(name);
+    put("\r\n");
+    line("  category", category);
+    line("  options", options);
+    line("  set", SLOT(WORD_OUT, client, CLIENT2_SET_CLIENT_PROPERTIES)(client, &wanted));
+}
+
+static void limits(void *client, BOOL evented) {
+    long long least = 0x55, most = 0x66;
+    line("limits.evented", (DWORD)evented);
+    line("  answer", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, mix, evented, &least, &most));
+    line("  least", (DWORD)least);
+    line("  most", (DWORD)most);
+}
+
+static void periods(const char *name, void *client, const FORMAT *format) {
+    DWORD usual = 0x55, step = 0x55, least = 0x55, most = 0x55;
+    put(name);
+    put("\r\n");
+    line("  periods", SLOT(PERIODS, client, CLIENT3_GET_SHARED_MODE_ENGINE_PERIOD)(client, format, &usual, &step, &least, &most));
+    line("  usual", usual);
+    line("  step", step);
+    line("  least", least);
+    line("  most", most);
+}
+
+static void current(const char *name, void *client) {
+    FORMAT *format = NULL;
+    DWORD frames = 0x55;
+    put(name);
+    put("\r\n");
+    line("  current", SLOT(CURRENT, client, CLIENT3_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD)(client, &format, &frames));
+    line("  frames", frames);
+    if (format != NULL) {
+        line("  rate", format->rate);
+        line("  channels", format->channels);
+        line("  bits", format->bits);
+        CoTaskMemFree(format);
+    }
+}
+
+/* 周期 `frames` の共有の流れを用意して、区画の大きさと、知らせの間隔を見る。 */
+static void stream(const char *name, DWORD flags, DWORD frames) {
+    void *client = activate(name, &IID_CLIENT3);
+    DWORD words[2] = {0x55, 0x66};
+    if (!usable(client)) {
+        return;
+    }
+    line("  period", frames);
+    line("  flags", flags);
+    line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, flags, frames, mix, NULL));
+    if (SLOT(WORD_OUT, client, CLIENT_GET_BUFFER_SIZE)(client, words) == 0) {
+        line("  size", words[0]);
+        line("  again", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, flags, frames, mix, NULL));
+        current("  after", client);
+        if (flags & 0x40000u) {
+            HANDLE event = CreateEventA(NULL, FALSE, FALSE, NULL);
+            line("  set", SLOT(SET_HANDLE, client, CLIENT_SET_EVENT_HANDLE)(client, event));
+            line("  start", SLOT(PLAIN, client, CLIENT_START)(client));
+            line("  signaled", WaitForSingleObject(event, 1000));
+            line("  stop", SLOT(PLAIN, client, CLIENT_STOP)(client));
+        }
+    }
+    release(client);
+    SetLastError(1234u);
+}
+
+void entry(void) {
+    static const DWORD CATEGORIES[] = {0, 1, 2, 3, 6, 11, 12, 13};
+    static const DWORD FRAMES[] = {0, 1, 128, 479, 480, 481, 960, 4800};
+    void *client, *second, *third;
+    FORMAT other;
+    DWORD i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("wasapiclient3: start\r\n");
+    line("initialize", CoInitialize(NULL));
+
+    client = activate("client", &IID_CLIENT);
+    second = face("client2", client, &IID_CLIENT2);
+    third = face("client3", client, &IID_CLIENT3);
+    answer("mix", SLOT(WORD_OUT, client, CLIENT_GET_MIX_FORMAT)(client, &mix));
+    for (i = 0; i < sizeof CATEGORIES / sizeof CATEGORIES[0]; i++) {
+        offload(second, CATEGORIES[i]);
+    }
+    limits(second, FALSE);
+    limits(second, TRUE);
+    periods("periods", third, mix);
+    other = *mix;
+    other.rate = 44100;
+    other.average = 44100u * other.align;
+    periods("periods.other", third, &other);
+    current("current.before", third);
+
+    properties(second, "small", 12, FALSE, 6, 0);
+    properties(second, "large", 20, FALSE, 6, 0);
+    properties(second, "offload", 16, TRUE, 6, 0);
+    properties(second, "unknown.category", 16, FALSE, 99, 0);
+    properties(second, "unknown.options", 16, FALSE, 6, 0x100);
+    properties(second, "raw", 16, FALSE, 6, 1);
+    properties(second, "match", 16, FALSE, 6, 2);
+    properties(second, "ordinary", 16, FALSE, 6, 0);
+    line("initialize.client", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0, 400000, 0, mix, NULL));
+    properties(second, "after.initialize", 16, FALSE, 6, 0);
+    current("current.after", third);
+    release(second);
+    release(third);
+    line("release", release(client));
+
+    client = activate("direct2", &IID_CLIENT2);
+    if (usable(client)) {
+        face("direct2.client", client, &IID_CLIENT);
+        release(client);
+        line("release", release(client));
+    }
+    client = activate("direct3", &IID_CLIENT3);
+    if (usable(client)) {
+        line("release", release(client));
+    }
+    for (i = 0; i < sizeof FRAMES / sizeof FRAMES[0]; i++) {
+        stream("stream", 0, FRAMES[i]);
+        stream("stream.evented", 0x40000u, FRAMES[i]);
+    }
+    stream("stream.convert", 0x80000000u, 480);
+    stream("stream.loopback", 0x20000u, 480);
+
+    CoTaskMemFree(mix);
+    CoUninitialize();
+    put("wasapiclient3: end\r\n");
+    ExitProcess(42);
+}

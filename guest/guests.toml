@@ -6231,6 +6231,12 @@ about = "IAudioClient::Initialize の旗・周期・長さ・セッションの�
 golden = true
 
 [[guest]]
+name = "wasapiclient3"
+about = "IAudioClient2 と IAudioClient3 の照会・性質・共有の周期のゲスト (`guest/wasapiclient3.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wasapiconvert"
 about = "IAudioClient の、変換の要る形式の受け方と区画の大きさと取るフレームの数"
 golden = true
