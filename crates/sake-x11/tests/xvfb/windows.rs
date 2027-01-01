@@ -26,6 +26,12 @@ fn step(talk: &mut Talk<'_>, window: u32, request: Request) {
     whole(talk, window);
 }
 
+/// ウィンドウの中ほどに xor の長方形を重ねて読み戻す。
+fn inked(talk: &mut Talk<'_>, window: u32, ink: u32) {
+    let request = talk.request(70, 0).u32(window).u32(ink).i16(5).i16(5).u16(40).u16(30);
+    step(talk, window, request);
+}
+
 /// 地の色のウィンドウに描いて読み戻す。子、背景の塗り直し、pixmap からの写し、はみ出る読み。
 fn shown(talk: &mut Talk<'_>) {
     let [window, child, ink] = built(talk);
@@ -36,8 +42,7 @@ fn shown(talk: &mut Talk<'_>) {
         let request = talk.request(8, 0).u32(id);
         step(talk, window, request);
     }
-    let request = talk.request(70, 0).u32(window).u32(ink).i16(5).i16(5).u16(40).u16(30);
-    step(talk, window, request);
+    inked(talk, window, ink);
     // pixmap から写す。
     stocked(talk, ink, (16, 16));
     let request = talk.request(62, 0).u32(stock).u32(window).u32(ink).i16(0).i16(0).i16(20).i16(2).u16(30).u16(20);
@@ -126,8 +131,7 @@ fn scrolled(talk: &mut Talk<'_>) {
     talk.send(request);
     // 写し元の pixmap を先に作って、ウィンドウに xor で重ねる長方形を描く。
     stocked(talk, ink, (60, 40));
-    let request = talk.request(70, 0).u32(window).u32(ink).i16(5).i16(5).u16(40).u16(30);
-    step(talk, window, request);
+    inked(talk, window, ink);
     // 上への巻き上げ、右下への写し、子の下から・ウィンドウの外からの写し。
     for (from, to, size) in [((0, 8), (0, 0), (60, 32)), ((2, 2), (9, 7), (30, 20)), ((25, 25), (2, 2), (30, 15)), ((-5, -5), (20, 20), (20, 20)), ((50, 30), (1, 1), (30, 30))] {
         let request = copied(talk, Copy { source: window, destination: window, context: ink }, (from, to), size);
