@@ -60,3 +60,28 @@ fn best_sizes_match_xvfb() {
     compare(Order::Little, best_sizes);
     compare(Order::Big, best_sizes);
 }
+
+/// 2 バイトの字の要求の誤り。
+fn wide_text(talk: &mut Talk<'_>) {
+    let (window, context) = (talk.id(1), talk.id(2));
+    create(talk, (1, 0, 0, 0, 40, 40, 0, 0));
+    on(talk, 8, 1);
+    let request = talk.request(55, 0).u32(context).u32(window).u32(0);
+    talk.send(request);
+    for (drawable, context, length) in [(window, context, 1), (9, context, 1), (window, 9, 1), (window, context, 9)] {
+        let request = talk.request(77, length).u32(drawable).u32(context).i16(0).i16(20).u16(65);
+        let request = request.u16(0);
+        talk.send(request);
+        let request = talk.request(75, 0).u32(drawable).u32(context).i16(0).i16(20).u8(length).u8(0).u16(65);
+        talk.send(request);
+    }
+    // 無い字形に切り替える項目。
+    let request = talk.request(75, 0).u32(window).u32(context).i16(0).i16(20).u8(255).u8(0).u8(0).u8(0).u8(9).u8(0).u8(0).u8(0);
+    talk.send(request);
+}
+
+#[test]
+fn two_byte_text_errors_match_xvfb() {
+    compare(Order::Little, wide_text);
+    compare(Order::Big, wide_text);
+}

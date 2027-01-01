@@ -1,5 +1,7 @@
 //! 要求の読み取りと実行 (X11 の中核の要求)。
 
+use self::drawing::Width;
+
 mod attributes;
 mod contexts;
 mod drawing;
@@ -127,8 +129,10 @@ impl Server {
             70 => self.fill_rectangles(fields),
             72 => self.put_image(head.data, fields),
             73 => self.get_image(client, head.data, fields),
-            74 => self.poly_text(fields),
-            76 => self.image_text(head.data, fields),
+            74 => self.poly_text(Width::One, fields),
+            75 => self.poly_text(Width::Two, fields),
+            76 => self.image_text(Width::One, head.data, fields),
+            77 => self.image_text(Width::Two, head.data, fields),
             78 => self.create_colormap(client, head.data, fields),
             79 => self.free_colormap(fields),
             84 => self.alloc_color(client, fields),
@@ -155,7 +159,7 @@ impl Server {
             115 => super::controls::force_screen_saver(head.data, fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 50..=52 | 58 | 63 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96 | 99..=100 | 109..=114 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 50..=52 | 58 | 63 | 68..=69 | 71 | 80..=83 | 85..=90 | 92 | 96 | 99..=100 | 109..=114 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
