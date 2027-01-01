@@ -17,6 +17,10 @@ impl Sampling for Sheets {
         self.texture.sample(&self.bytes, &self.sampler, at, level, reference, moved)
     }
 
+    fn gather(&self, _view: usize, _sampler: usize, at: &Register, pick: &crate::shading::run::Pick) -> Register {
+        self.texture.gather(&self.bytes, &self.sampler, at, pick)
+    }
+
     fn extent(&self, _view: usize, level: u32) -> crate::shading::sizes::Extent {
         self.texture.surfaces.extent(level)
     }

@@ -1,7 +1,6 @@
 //! 命令を一つずつ読んで段を作る。
 
 use super::*;
-use super::super::{Form, TexelLoad, SizeAsk, Answer};
 
 impl Reader {
     /// 一番内の開いた命令 `at` の飛び先を、今の次の命令にする。
@@ -183,35 +182,7 @@ impl Reader {
                     }
                     Step::Store(slot, integer(words)?, integer(words)?)
                 }
-                45 if self.code.stage != Stage::Compute => {
-                    let to = write(words, saturate)?;
-                    let at = integer(words)?;
-                    let resource = Operand::read(words)?;
-                    let view = resource.slot()?;
-                    let form = self.code.form(u32::try_from(view).ok()?);
-                    if matches!(form, Form::Cube | Form::Line | Form::Lines) {
-                        return None;
-                    }
-                    Step::Texel(TexelLoad { to, at, view, parts: resource.parts()?, offset: self.offsets, form })
-                }
-                61 if self.code.stage != Stage::Compute => {
-                    let to = write(words, saturate)?;
-                    let level = integer(words)?;
-                    let resource = Operand::read(words)?;
-                    let view = resource.slot()?;
-                    let slot = u32::try_from(view).ok()?;
-                    // 宣言した口だけが次元を持つ。
-                    if !self.code.views.contains(&slot) {
-                        return None;
-                    }
-                    let answer = match bits(token, 11, 2) {
-                        0 => Answer::Float,
-                        1 => Answer::Reciprocal,
-                        2 => Answer::Integer,
-                        _ => return None,
-                    };
-                    Step::Size(SizeAsk { to, level, view, parts: resource.parts()?, form: self.code.form(slot), answer })
-                }
+                45 | 61 | 69..=74 | 109 | 126..=128 if self.code.stage != Stage::Compute => self.textured(token, saturate, words)?,
                 45 => {
                     let to = write(words, saturate)?;
                     let element = integer(words)?;
@@ -259,22 +230,6 @@ impl Reader {
                         return Some(());
                     }
                     Step::Meet
-                }
-                69..=74 if self.code.stage != Stage::Compute => {
-                    let to = write(words, saturate)?;
-                    let at = read(words)?;
-                    let resource = Operand::read(words)?;
-                    let sampler = Operand::read(words)?;
-                    let (view, slot) = (resource.slot()?, sampler.slot()?);
-                    let (lod, reference) = match opcode {
-                        69 => (Lod::Slopes, None),
-                        70 => (Lod::Slopes, Some(read(words)?)),
-                        71 => (Lod::Zero, Some(read(words)?)),
-                        73 => (Lod::Gradients(read(words)?, read(words)?), None),
-                        74 => (Lod::Biased(read(words)?), None),
-                        _ => (Lod::Given(read(words)?), None),
-                    };
-                    Step::Sample(Sample { to, at, view, parts: resource.parts()?, sampler: slot, lod, reference, moved: self.offsets })
                 }
                 _ => return None,
             }

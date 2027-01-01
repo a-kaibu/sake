@@ -16,6 +16,7 @@
 
 pub mod absent;
 pub mod counts;
+pub(crate) mod datafile;
 pub mod forwarding;
 pub mod fullname;
 pub mod ordinal;
@@ -35,13 +36,11 @@ use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{Flags, Hinstance};
 use sake::win::cases::Kernel32Case;
 use sake::win::{Reply, Windows, abi, state};
+use sake::win::kernel32::file::Writers;
 use sake::win::abi::Guest;
 use sake::win::handles::Handle;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::folders::{Chars, read_name as read_file_name};
-use crate::names::name_page;
-use sake::win::kernel32::path::{PathError, resolve};
-use sake::host::{Create, OpenHow, StorageError};
+use crate::folders::{Chars, Named, read_path_in};
 use sake::win::error::WinError;
 use sake::win::kernel32::library::{compared, module_file, module_stem, served};
 use crate::library::read_wide_name;
@@ -249,6 +248,9 @@ const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 0x8;
 /// LOAD_LIBRARY_AS_DATAFILE
 const LOAD_LIBRARY_AS_DATAFILE: u32 = 0x2;
 
+/// LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE
+const LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE: u32 = 0x40;
+
 /// DLL を旗つきで読み込む。
 ///
 /// # 契約
@@ -263,7 +265,10 @@ fn load_library_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
     match flags.0 {
         0 => load(ctx, API, name.get(), Chars::Ansi, false),
         LOAD_WITH_ALTERED_SEARCH_PATH => load(ctx, API, name.get(), Chars::Ansi, true),
-        LOAD_LIBRARY_AS_DATAFILE => data_file(ctx, name.get()),
+        LOAD_LIBRARY_AS_DATAFILE => match read_name(ctx, API, name.get())? {
+            Ok(text) => data_file(ctx, API, (&text, name.get(), Chars::Ansi), Writers::Allowed),
+            Err(reply) => Ok(reply),
+        },
         _ => Err(unsupported(API, Kernel32Case::OtherLoadFlags)),
     }
 }
@@ -292,6 +297,8 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
         return match flags.0 {
             0 => load(ctx, API, name.get(), Chars::Wide, false),
             LOAD_WITH_ALTERED_SEARCH_PATH => load(ctx, API, name.get(), Chars::Wide, true),
+            LOAD_LIBRARY_AS_DATAFILE => data_file(ctx, API, (&text, name.get(), Chars::Wide), Writers::Allowed),
+            LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE => data_file(ctx, API, (&text, name.get(), Chars::Wide), Writers::Refused),
             _ => Err(unsupported(API, Kernel32Case::NameWithPath)),
         };
     }
@@ -330,36 +337,20 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
     crate::dynamic::absent::unserved_or_missing(ctx, API, &wanted)
 }
 
-/// データファイルとして読み込む (無いファイルだけを扱う)。
+/// データとして読み込む ([`datafile::start`])。`text` は読んだ名前、`name` はその番地。
 ///
 /// # 契約
-/// - 拒む: パスの無い名前、在るファイル、ディレクトリ、[`resolve`] の扱わない名前は `Unsupported`、記憶域の失敗は `End`
-/// - 後: 無いファイル (無いディレクトリの中も) は NULL と ERROR_FILE_NOT_FOUND @test(sake::guests loadex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
-fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, name: u32) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "LoadLibraryExA";
-    let text = match read_file_name(ctx.process(), ctx.env(), at, API, name)? {
-        Ok(text) => text,
-        Err(reply) => return Ok(reply),
-    };
-    if !text.iter().any(|&byte| byte == b'\\' || byte == b'/') {
+/// - 拒む: 区切りの無い名前、[`read_path_in`] の拒む名前は `Unsupported`
+/// - 後: 読めないパスはそのエラーで NULL、他は [`datafile::start`] の答え @test(sake::guests loadex::the_default_host_matches_windows) @test(sake::guests datafile::the_default_host_matches_windows)
+fn data_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (text, name, chars): (&str, u32, Chars), writers: Writers) -> Result<Reply, End> {
+    if !text.contains(['\\', '/']) {
         // 区切りの無い名前は DLL を探す所を順に探すので、無いことを一つのパスでは決められない。
-        return Err(unsupported(API, Kernel32Case::DatafileWithoutPath));
+        return Err(unsupported(api, Kernel32Case::DatafileWithoutPath));
     }
-    let path = match resolve(&text, name_page(ctx), &ctx.dll().current_dir) {
-        Ok(path) => path,
-        Err(PathError::Guest(error)) => return ctx.fail(error, 0),
-        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-    };
-    match ctx.env().host.open(&path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
-        Ok(opened) => {
-            ctx.env().host.close(opened.file);
-            Err(unsupported(API, Kernel32Case::ExistingFileAsDatafile))
-        }
-        Err(StorageError::NotFound | StorageError::PathNotFound) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
-        Err(StorageError::IsDirectory) => Err(unsupported(API, Kernel32Case::DirectoryAsDatafile)),
-        Err(error @ (StorageError::AccessDenied | StorageError::AlreadyExists | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => Err(End::Host(error)),
+    match read_path_in(ctx, api, name, chars)? {
+        Named::Path(path) => datafile::start(ctx, api, &path, writers),
+        Named::Fail(error) => ctx.fail(error, 0),
+        Named::Raise(reply) => Ok(reply),
     }
 }
 
@@ -447,6 +438,9 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
 fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (handle,): (Hinstance,)) -> Result<Reply, End> {
     if handle.0 == ctx.core().image_base {
         return Ok(Reply::Return(TRUE));
+    }
+    if let Some(base) = sake_kernel32_core::datafile::base(handle.0) {
+        return datafile::free(ctx, base);
     }
     if needs::modules(ctx).iter().any(|loaded| loaded.base == handle.0) {
         return crate::dynamic::plug::free(ctx, handle.0);

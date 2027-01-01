@@ -961,3 +961,9 @@ PR の作り方 (sake は最適化しない) で `the_default_host_matches_windo
 保存 1 回は 35 から 40 ms、読み直しは 45 から 55 ms で、330 KB の小さい保存でも同じだった。機械のフォント
 (35 MB) の SHA-256 が、保存でも読み直しでも約 27 ms を占める。値は実行ごとに一度だけ取るようにした
 (`run/saved/digests.rs`)。読み直しは渡されたフォントを確かめるので、毎回取る。
+
+## つなぎの表の欄は空にしない (2027-01-02)
+
+`perf record` で Debian の i386 の python3 (asyncio) を測ると、V8 の `Builtins_WasmTableGetFuncRef` が全サンプルの 6.7% だった。つなぎ (`chain`) が、移るたびに `table.get` と `ref.is_null` で欄が空かを確かめていた。ブロックを置いていない欄には何もせずに Next を返す関数を置くことにして、確かめを無くした。実行時間の中央値は asyncio が約 37 秒から 34 秒 (5 回ずつ)、sqlite3 の 30 万行が約 19.9 秒から 18.0 秒 (3 回ずつ) になった。gcc の hello は約 7 秒で変わらない。
+
+`node --cpu-prof` では、この時間は呼んだ側の Wasm の関数の自分の時間に入り、どこが重いか分からなかった。V8 の中の関数を見るには `perf record` と `node --perf-basic-prof` を使う。
