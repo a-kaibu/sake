@@ -2,10 +2,10 @@
 
 use super::{Call, Named, Returns};
 use crate::appkit::library::Method;
-use crate::foundation::library::{Info, Text, Value};
+use crate::foundation::library::{Collection, Info, Text, Value};
 
 /// 番号の順。
-pub(super) const CALLS: [Call; 42] = [
+pub(super) const CALLS: [Call; 64] = [
     Call::Send(Returns::Registers),
     Call::SendSuper(Returns::Registers),
     Call::Send(Returns::Memory),
@@ -44,10 +44,32 @@ pub(super) const CALLS: [Call; 42] = [
     Call::Info(Info::ProcessName),
     Call::Info(Info::MainBundle),
     Call::Info(Info::Localized),
-    Call::Value(Value::DictionaryWithObject),
     Call::Value(Value::InitAttributed),
     Call::Value(Value::AttributedString),
     Call::Value(Value::AttributedLength),
+    Call::Collection(Collection::NewArray),
+    Call::Collection(Collection::InitArray),
+    Call::Collection(Collection::ArrayWithObject),
+    Call::Collection(Collection::ArrayWithObjects),
+    Call::Collection(Collection::NewDictionary),
+    Call::Collection(Collection::InitDictionary),
+    Call::Collection(Collection::DictionaryWithObject),
+    Call::Collection(Collection::Count),
+    Call::Collection(Collection::ObjectAt),
+    Call::Collection(Collection::First),
+    Call::Collection(Collection::Last),
+    Call::Collection(Collection::Add),
+    Call::Collection(Collection::Insert),
+    Call::Collection(Collection::Replace),
+    Call::Collection(Collection::SetAt),
+    Call::Collection(Collection::RemoveAt),
+    Call::Collection(Collection::RemoveLast),
+    Call::Collection(Collection::RemoveAll),
+    Call::Collection(Collection::Lookup),
+    Call::Collection(Collection::Set),
+    Call::Collection(Collection::SetKeyed),
+    Call::Collection(Collection::RemoveKey),
+    Call::Collection(Collection::Dropped),
 ];
 
 /// 全ての呼び出し (番号の順): libobjc と Foundation の後に AppKit。

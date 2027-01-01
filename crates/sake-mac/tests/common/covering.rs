@@ -30,3 +30,12 @@ fn a_covering_window_answers_as_on_macos() {
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/appkit-screen-cover.stdout");
     assert_eq!(String::from_utf8(out).unwrap(), std::fs::read_to_string(golden).unwrap_or_default());
 }
+
+/// 可変の配列と辞書 (kikizake の `mac/objc/appkit-collections.m` と同じ源)。
+#[test]
+fn the_collections_answer_as_on_macos() {
+    let (end, out) = runs::execute(&build("appkit-collections", false), b"/private/tmp/a", &[b"a"], &[]);
+    assert_eq!(end, End::Exited(0), "{}", String::from_utf8_lossy(&out));
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/appkit-collections.stdout");
+    assert_eq!(String::from_utf8(out).unwrap(), std::fs::read_to_string(golden).unwrap_or_default());
+}
