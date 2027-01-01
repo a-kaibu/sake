@@ -28,7 +28,8 @@ impl<E, M> Translator<E, M> {
         self.run_metered(cpu, bus, gate, budget, &mut Off)
     }
 
-    /// 空のセグメントが、置いたブロックを翻訳したときと違えば、置き場を空にする。
+    /// 空のセグメントが、置いたブロックを翻訳したときと違えば、置き場を空にする (ブロックは置き場の外に残し、同じ状態に
+    /// 戻れば訳し直さない)。
     ///
     /// # 契約
     /// - 後: 空のセグメントが `empty` でなければ、置き場と形の覚えを空にしてコードの頁を外す。同じなら何も変えない @test(an_access_through_an_empty_segment_faults_in_every_tier)
@@ -37,7 +38,7 @@ impl<E, M> Translator<E, M> {
         E: Engine<Module = M>,
     {
         if self.empty != empty {
-            self.shelf.forget();
+            self.shelf.park();
             bus.release_code();
             self.shapes.clear();
             self.empty = empty;
@@ -72,8 +73,7 @@ impl<E, M> Translator<E, M> {
                 break Ran { exit: Exit::Budget, steps };
             }
             let eip = cpu.eip;
-            if !self.shelf.blocks.current(bus, eip, gate) {
-                self.shelf.remove(eip);
+            if !self.shelf.available(bus, eip, gate, self.empty, meter) {
                 // 一つか二つの冷たい入口を回る周のほか、境界へ戻らずに計算が続く所も早く訳す。
                 // 一部だけを訳している間、訳していない続きへ移るたびに実行器を呼び直すため。
                 let threshold = if self.profile.tiering == Tiering::Adaptive && (steps >= 256 || recent.contains(&Some(eip))) {

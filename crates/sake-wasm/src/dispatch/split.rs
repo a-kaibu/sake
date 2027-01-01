@@ -32,7 +32,8 @@ impl<E, M> Translator<E, M> {
         let Some(block) = baseline(bus, eip, gate, self.empty, single, &self.heads.get_or_insert_with(|| Heads::new(profile)).baseline, meter) else { return Ok(()) };
         self.shelf.discard(eip);
         self.shelf.stats.translated = self.shelf.stats.translated.saturating_add(1);
-        self.load_one(bus, Content { block, tier: Tier::Settled }, gate, meter)?;
+        let empty = self.empty;
+        self.load_one(bus, Content { block, tier: Tier::Settled, empty }, gate, meter)?;
         Ok(())
     }
 
@@ -97,7 +98,8 @@ impl<E, M> Translator<E, M> {
         }
         self.shelf.discard(block.start);
         self.shelf.stats.optimized = self.shelf.stats.optimized.saturating_add(1);
-        self.load_one(bus, Content { block, tier: Tier::Optimized(shape) }, gate, meter)?;
+        let empty = self.empty;
+        self.load_one(bus, Content { block, tier: Tier::Optimized(shape), empty }, gate, meter)?;
         Ok(true)
     }
 
