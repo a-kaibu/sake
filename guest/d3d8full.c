@@ -216,12 +216,14 @@ void entry(void) {
         {0, 0, 22, 1, 1, 0, 0, 0},     {640, 480, 22, 4, 1, 0, 0, 0},  {640, 480, 22, 1, 1, 0, 7, 0},
         {640, 480, 22, 1, 1, 0, 0, 5}, {640, 480, 22, 1, 0, 0, 0, 0},
         {641, 480, 21, 1, 1, 0, 0, 0}, {641, 480, 23, 1, 1, 0, 0, 0},  {640, 480, 23, 1, 1, 0, 7, 0},
+        {640, 480, 22, 1, 1, 0, 0, 3}, {640, 480, 22, 1, 1, 0, 0, 16}, {640, 480, 22, 1, 1, 0, 63, 0},
     };
     static const ASKED ACCEPTED[] = {
         {640, 480, 22, 0, 1, 0, 0, 0}, {640, 480, 23, 1, 2, 0, 60, 1}, {640, 480, 22, 1, 3, 0, 0, 0x80000000u},
         {640, 480, 23, 1, 1, 0, 0, 0}, {640, 480, 22, 1, 2, 0, 0, 0},  {640, 480, 22, 1, 1, 0, 64, 0},
         {640, 480, 22, 1, 1, 0, 0, 1}, {640, 480, 22, 1, 1, 0, 60, 0},
         {640, 480, 22, 1, 4, 0, 0, 0},
+        {640, 480, 22, 1, 1, 0, 65, 2}, {640, 480, 22, 1, 1, 0, 75, 4}, {640, 480, 22, 1, 1, 0, 0, 8},
     };
     static const ASKED FULL = {640, 480, 22, 1, 1, 0, 0, 0};
     static const ASKED LARGE = {800, 600, 22, 1, 1, 0, 0, 0};
@@ -257,6 +259,24 @@ void entry(void) {
         reset("again", &FULL);
         front(1);
         release("release");
+    }
+    create("between", &WINDOW);
+    if (dev != NULL) {
+        static const ASKED THIRD = {640, 480, 22, 1, 1, 0, 0, 3};
+        static const ASKED FIFTH = {640, 480, 22, 1, 1, 0, 75, 5};
+        static const ASKED ODD_WINDOW = {320, 240, 22, 1, 1, 1, 60, 5};
+        static const ASKED NARROW = {641, 480, 22, 1, 1, 0, 0, 0};
+        static const ASKED SLOW = {640, 480, 22, 1, 1, 0, 60, 0};
+        reset("between.third", &THIRD);
+        reset("between.full", &FULL);
+        reset("between.fifth", &FIFTH);
+        reset("between.window", &ODD_WINDOW);
+        reset("between.unmoded.windowed", &NARROW);
+        reset("between.back", &FULL);
+        reset("between.unmoded.full", &NARROW);
+        reset("between.slow", &SLOW);
+        reset("between.recovered", &FULL);
+        release("between.release");
     }
     for (i = 0; i < sizeof STYLES / sizeof STYLES[0]; i++) {
         line("style", STYLES[i]);
