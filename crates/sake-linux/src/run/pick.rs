@@ -30,7 +30,7 @@ impl<M: Machine> Processes<M> {
         loop {
             let order = self.turns.rotated(schedule::turns(self.tasks.threads().into_iter(), after));
             // 順番を渡せなくても、何かが進んだか。
-            let mut moved = false;
+            let mut moved = self.settle_rings(memories, host, input, disk)?;
             let now = host.now().nanos();
             for thread in order {
                 self.tasks.defer(thread);

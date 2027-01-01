@@ -36,6 +36,8 @@ static void shown_locks(word at, word pages) {
 }
 
 // 特権の無い子で、固定してよい量を 64 KiB にして固定する。
+#include "scheduling.h"
+
 static void memory_locks(void) {
     if (fork_process() == 0) {
         if (call3(CALL_GETUID, 0, 0, 0) == 0) number("leave root", call3(CALL_SETRESUID, 65534, 65534, 65534));
@@ -157,6 +159,7 @@ static void resource_limits(void) {
     number("stack hard down", set_limit(LIMIT_STACK, before.soft, 1ULL << 30));
     number("stack hard", got_limit(LIMIT_STACK).hard);
     memory_locks();
+    scheduling_policies();
 }
 
 // スタックの上限を替える場面。
