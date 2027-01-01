@@ -15,7 +15,8 @@ const KEEP: u64 = 4;
 
 /// `MS_ASYNC`・`MS_INVALIDATE`・`MS_SYNC`。
 const ASYNCHRONOUS: u32 = 1;
-const INVALIDATE: u32 = 2;
+/// `MS_INVALIDATE`。
+pub const INVALIDATE: u32 = 2;
 const SYNCHRONOUS: u32 = 4;
 
 /// madvise の番号がメモリにすること。
