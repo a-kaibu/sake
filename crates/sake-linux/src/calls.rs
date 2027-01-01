@@ -37,6 +37,8 @@ use crate::thread::{ProcessState, Thread};
 
 mod call;
 mod userns;
+mod sandbox;
+pub use self::sandbox::{Confining, Unsynchronized};
 mod uts;
 mod values;
 mod outcome;

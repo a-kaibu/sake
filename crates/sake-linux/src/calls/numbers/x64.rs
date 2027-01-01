@@ -159,6 +159,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         147 => Call::Scheduling(Query::Lowest),
         314 => Call::SetSchedulingAttributes,
         315 => Call::SchedulingAttributes,
+        317 => Call::Seccomp,
         318 => Call::Random,
         322 => Call::ExecuteAt,
         326 => Call::CopyRange,

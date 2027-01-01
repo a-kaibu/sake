@@ -182,6 +182,8 @@ pub(crate) struct Table {
     /// 問い合わせのソケット。
     routes: BTreeMap<u64, Route>,
     pub(crate) counters: BTreeMap<u64, Counter>,
+    /// 呼んでいるスレッドに残っているシグナル。シグナルを読む口が読めるかを決める。
+    pub(crate) pending_signals: u64,
     /// ファイルの見張りと、読める知らせがあるか。
     notifiers: BTreeMap<u64, bool>,
     /// 輪の番号と、作った利用者。

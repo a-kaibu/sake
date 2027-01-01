@@ -124,6 +124,7 @@ impl Debuggee for State {
             number: self.original,
             arguments: self.arguments(),
             pointer: self.cpu.reg(Reg::Esp).into(),
+            counter: self.cpu.eip.into(),
         })
     }
 

@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use super::*;
 
 fn full(window: u32) -> Full {
-    Full { window, style: 1, ex_style: 2, home: [640, 480], presented: false }
+    Full { window, style: 1, ex_style: 2, home: [640, 480], presented: false, refresh: 64 }
 }
 
 proptest! {

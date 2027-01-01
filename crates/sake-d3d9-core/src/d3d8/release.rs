@@ -29,6 +29,8 @@ pub struct Full {
     pub home: [u32; 2],
     /// 全画面で Present したか。
     pub presented: bool,
+    /// 画面の更新の速さ ([`mode_refresh`](super::settle::mode_refresh))。
+    pub refresh: u32,
 }
 
 /// Release の借りる状態。

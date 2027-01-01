@@ -37,12 +37,13 @@ pub(crate) fn lines(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool)
     let (height, average) = text_cell(ctx, API, dc)?;
     let step = TabStep::of(average).ok_or_else(|| refused(API, Refusal::TooLong))?;
     let mut lines = Lines::new(step);
+    let mut kerns = super::kerns(ctx, API, dc, text, marks)?;
     for next in pieces(text, marks) {
         let next = match next {
             Piece::Break => Laid::Break,
             Piece::Tab => Laid::Tab,
             Piece::Mark => Laid::Mark,
-            Piece::Letter(letter) => Laid::Letter { letter, width: text_letter(ctx, API, dc, letter)? },
+            Piece::Letter(letter) => Laid::Letter { letter, width: text_letter(ctx, API, dc, letter)?, kern: kerns.take() },
         };
         lines.put(next).map_err(|why| refused(API, why))?;
     }

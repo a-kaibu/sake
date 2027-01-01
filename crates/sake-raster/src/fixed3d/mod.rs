@@ -20,6 +20,7 @@ mod layout;
 mod length;
 mod light;
 mod line;
+pub(crate) use self::line::Line;
 pub mod lines;
 mod mip;
 mod pixel;

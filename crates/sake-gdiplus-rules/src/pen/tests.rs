@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use super::dash::Dash;
 use super::ends::Ends;
 
 proptest! {
@@ -53,5 +54,52 @@ proptest! {
         (ends.start, ends.finish, ends.join) = (start, finish, join);
         let plain = start == 0 && finish == 0 && join == 0 && ends.miter.equals(Real::of(10.0));
         prop_assert_eq!(ends.drawable(thin), plain || thin && start < 4 && finish < 4 && join < 4);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_dash_style_carries_its_lengths(styles in proptest::collection::vec(0_u32..8, 1..6)) {
+        let mut dash = Dash::SOLID;
+        for style in styles {
+            let before = dash.clone();
+            dash.set_style(style);
+            match style {
+                0..=4 => {
+                    prop_assert_eq!(dash.style(), style);
+                    prop_assert_eq!(dash.dashed(), style != 0);
+                    prop_assert_eq!(dash.lengths().is_empty(), style == 0);
+                }
+                5 => prop_assert_eq!(dash.lengths(), before.lengths()),
+                _ => prop_assert_eq!(&dash, &before),
+            }
+        }
+    }
+
+    #[test]
+    fn only_positive_dashes_are_taken(lengths in proptest::collection::vec(-2.0_f32..4.0, 0..5), offset in any::<u32>()) {
+        let mut dash = Dash::SOLID;
+        let bits: Vec<u32> = lengths.iter().map(|length| length.to_bits()).collect();
+        let taken = dash.set_lengths(bits.clone());
+        prop_assert_eq!(taken, !lengths.is_empty() && lengths.iter().all(|&length| length > 0.0));
+        prop_assert_eq!(dash.lengths(), if taken { bits.as_slice() } else { &[] });
+        prop_assert_eq!(dash.style(), if taken { 5 } else { 0 });
+        dash.set_offset(offset);
+        prop_assert_eq!(dash.offset(), offset);
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_spans_stay_inside_the_line(style in 1_u32..5, width in 1.6_f32..8.0, length in 0.0_f32..500.0, offset in -9.0_f32..9.0) {
+        let mut dash = Dash::SOLID;
+        dash.set_style(style);
+        dash.set_offset(offset.to_bits());
+        let spans = dash.spans(Real::of(width), Real::of(length)).ok_or_else(|| TestCaseError::fail("区間"))?;
+        let mut last = Real::ZERO;
+        for [start, end] in spans {
+            prop_assert!(last.at_most(start) && start.below(end) && end.at_most(Real::of(length)));
+            last = end;
+        }
     }
 }

@@ -15,7 +15,7 @@ const NUDGE: f32 = 1.0 / 256.0;
 
 /// 光らせる画素を決める線。
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Line {
+pub(crate) struct Line {
     /// 始まり (画素の中心を 0.5 とする)。
     start: [f32; 2],
     /// 始まりから終わりまでの差。
@@ -63,7 +63,16 @@ impl Line {
     /// - 拒む: 両端が一つの画素の菱形の中で、何も光らせなければ `None`
     /// - 後: 端を動かした線 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn new(from: Point<i32>, to: Point<i32>) -> Option<Self> {
-        let [[x0, y0], [x1, y1]] = [from, to].map(|end| places(end).map(|at| at + 0.5));
+        let [from, to] = [from, to].map(|end| places(end).map(|at| at + 0.5));
+        Self::between(from, to)
+    }
+
+    /// 画素の単位の位置 (画素の中心を 0.5 とする) の端 `from` から `to` への線。
+    ///
+    /// # 契約
+    /// - 拒む: 両端が一つの画素の菱形の中で、何も光らせなければ `None`
+    /// - 後: 端を動かした線 @test(a_row_of_a_line_is_one_run) @test(sake::guests d3d11wire::the_default_host_matches_windows)
+    pub(crate) fn between([x0, y0]: [f32; 2], [x1, y1]: [f32; 2]) -> Option<Self> {
         if [x0, y0] == [x1, y1] {
             return None;
         }
@@ -89,7 +98,7 @@ impl Line {
     ///
     /// # 契約
     /// - 後: 線が中心の列か行を、中心から半画素の内で横切れば真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    pub(super) fn lights(&self, x: u16, y: u16) -> bool {
+    pub(crate) fn lights(&self, x: u16, y: u16) -> bool {
         let ([left, top], [dx, dy]) = (self.start, self.run);
         let (across, down) = (left - (f32::from(x) + 0.5), top - (f32::from(y) + 0.5));
         let crosses = |at: f32, slope: f32, off: f32, most: f32| {
@@ -104,7 +113,7 @@ impl Line {
     ///
     /// # 契約
     /// - 後: 光らせる画素を全て含む範囲 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    pub(super) fn reach(&self, width: u16, height: u16) -> [Range<u16>; 2] {
+    pub(crate) fn reach(&self, width: u16, height: u16) -> [Range<u16>; 2] {
         let ([left, top], [dx, dy]) = (self.start, self.run);
         let along = |from: f32, run: f32, len: u16| {
             let edge = |at: f32| {
