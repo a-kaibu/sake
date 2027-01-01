@@ -15,6 +15,12 @@ use super::state::Window;
 const BY_REGISTERED: u32 = 1 << 31;
 /// 6.8 の登録の操作の数 (`IORING_REGISTER_LAST`)。
 const OPERATIONS: u32 = 27;
+/// `IORING_REGISTER_FILES`。
+const FILES: u32 = 2;
+/// `IORING_UNREGISTER_FILES`。
+const NO_FILES: u32 = 3;
+/// `IORING_REGISTER_FILES_UPDATE`。
+const UPDATE_FILES: u32 = 6;
 /// `IORING_REGISTER_EVENTFD`。
 const EVENTFD: u32 = 4;
 /// `IORING_UNREGISTER_EVENTFD`。
@@ -46,6 +52,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         match operation {
             PROBE => self.probe(argument, count),
+            FILES => self.register_files(number, argument, count),
+            NO_FILES => self.unregister_files(number, argument, count),
+            UPDATE_FILES => self.update_files(number, argument, count),
             EVENTFD => self.register_eventfd(number, argument, count),
             NO_EVENTFD => self.unregister_eventfd(number, argument, count),
             other => Err(Failure::Unsupported(Case::RingRegister(other))),

@@ -30,7 +30,7 @@ proptest! {
     ) {
         let entry = Entry { opcode: 11, flags: 0, priority: 0, descriptor: -1, offset, address: 64, length, operation_flags: flags, user_data: 9, buffer_index, personality: 0, file_index };
         let refused = Verdict::Refused(done(9, -22));
-        let perform = |operation| Verdict::Perform { operation, user_data: 9, quiet: false };
+        let perform = |operation| Verdict::Perform { operation, user_data: 9, quiet: false, fixed: false };
         let expected = if buffer_index != 0 || file_index != 0 || length != 1 || flags & !0x6D != 0 || flags & 0x0C == 0x0C {
             refused
         } else if flags & 0x40 != 0 {

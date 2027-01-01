@@ -269,7 +269,7 @@ pub(super) const fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unp
         }
         poll::ADD => poll::add(entry),
         poll::REMOVE => poll::remove(entry),
-        poll::CANCEL => poll::cancel(entry),
+        poll::CANCEL => poll::cancel(entry, fixed),
         timeout::TIMEOUT => timeout::timeout(entry),
         network::SEND => network::send(entry),
         network::RECEIVE => network::receive(entry),

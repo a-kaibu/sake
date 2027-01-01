@@ -1,0 +1,134 @@
+//! 登録した記述子の表 (`IORING_REGISTER_FILES`)。枠ごとに、輪が持つ開いたものの番号。
+
+use super::operation::Operation;
+use crate::errno::Errno;
+
+/// 表の枠の最も多い数 (`IORING_MAX_FIXED_FILES`)。
+const MOST_FILES: u32 = 1 << 20;
+
+/// 登録を頼む大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asking {
+    /// 枠の数。
+    pub count: u32,
+    /// 呼んだプロセスの記述子の番号の上限。
+    pub limit: u32,
+}
+
+/// 置き換える範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Span {
+    /// 始めの枠。
+    pub offset: u32,
+    /// 枠の数。
+    pub count: u32,
+}
+
+/// 頼んだ大きさの表を作れるか。
+///
+/// # 契約
+/// - 拒む: 枠が無ければ EINVAL、`IORING_MAX_FIXED_FILES` か記述子の上限より多ければ EMFILE
+/// - 後: 作れる大きさ @test(sake-linux-core uring::tests::registering::the_table_keeps_what_it_is_given)
+///
+/// # Errors
+///
+/// 上の条件。
+pub const fn admits(asked: Asking) -> Result<(), Errno> {
+    if asked.count == 0 {
+        return Err(Errno::Invalid);
+    }
+    if asked.count > MOST_FILES || asked.count > asked.limit {
+        return Err(Errno::TooManyOpen);
+    }
+    Ok(())
+}
+
+/// 登録した記述子の表。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Registered(Vec<Option<u64>>);
+
+impl Registered {
+    /// 枠ごとに持つものを `slots` にした表。
+    #[must_use]
+    pub const fn new(slots: Vec<Option<u64>>) -> Registered {
+        Registered(slots)
+    }
+
+    /// 枠 `index` の持つもの。枠の外か空なら `None`。
+    ///
+    /// # 契約
+    /// - 後: 置いたもの @test(sake-linux-core uring::tests::registering::the_table_keeps_what_it_is_given)
+    #[must_use]
+    pub fn get(&self, index: i32) -> Option<u64> {
+        let at = usize::try_from(index).ok()?;
+        self.0.get(at).copied().flatten()
+    }
+
+    /// 範囲 `asked` を置き換えられるか。
+    ///
+    /// # 契約
+    /// - 拒む: 終わりが 32 ビットを超えれば EOVERFLOW、表の外なら EINVAL
+    /// - 後: 範囲の全ての枠がある @test(sake-linux-core uring::tests::registering::the_table_keeps_what_it_is_given)
+    ///
+    /// # Errors
+    ///
+    /// 上の条件。
+    pub fn check(&self, asked: Span) -> Result<(), Errno> {
+        let end = asked.offset.checked_add(asked.count).ok_or(Errno::Overflow)?;
+        match usize::try_from(end) {
+            Ok(end) if end <= self.0.len() => Ok(()),
+            Ok(_) | Err(_) => Err(Errno::Invalid),
+        }
+    }
+
+    /// 枠 `slot` の持つものを `value` にして、前に持っていたものを返す。枠が無ければ `value` を返す。
+    ///
+    /// # 契約
+    /// - 後: 持つものは一つずつ表か答えにある @test(sake-linux-core uring::tests::registering::the_table_keeps_what_it_is_given)
+    pub fn replace(&mut self, slot: u32, value: Option<u64>) -> Option<u64> {
+        match usize::try_from(slot).ok().and_then(|at| self.0.get_mut(at)) {
+            Some(held) => std::mem::replace(held, value),
+            None => value,
+        }
+    }
+
+    /// 持っているものの全て。
+    ///
+    /// # 契約
+    /// - 後: 空でない枠の中身 @test(sake-linux-core uring::tests::registering::the_table_keeps_what_it_is_given)
+    #[must_use]
+    pub fn held(&self) -> Vec<u64> {
+        let mut held = Vec::new();
+        for slot in self.0.iter().flatten() {
+            held.push(*slot);
+        }
+        held
+    }
+}
+
+impl Operation {
+    /// 指す記述子。記述子の指すものに対して行わない操作は `None`。
+    ///
+    /// # 契約
+    /// - 後: 置き換えた番号 @test(sake-linux-core uring::tests::registering::an_operation_can_be_pointed_elsewhere)
+    #[must_use]
+    pub const fn descriptor(&self) -> Option<i32> {
+        match self {
+            Operation::Transfer { descriptor, .. } | Operation::Sync { descriptor, .. } | Operation::Poll { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => Some(*descriptor),
+            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => None,
+        }
+    }
+
+    /// 記述子の指すものに対して行う操作の、記述子を `fd` にしたもの。他の操作は変わらない。
+    ///
+    /// # 契約
+    /// - 後: 指す記述子は `fd` @test(sake-linux-core uring::tests::registering::an_operation_can_be_pointed_elsewhere)
+    #[must_use]
+    pub const fn redirected(mut self, fd: i32) -> Operation {
+        match &mut self {
+            Operation::Transfer { descriptor, .. } | Operation::Sync { descriptor, .. } | Operation::Poll { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => *descriptor = fd,
+            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => {}
+        }
+        self
+    }
+}
