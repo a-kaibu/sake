@@ -4,6 +4,8 @@ use proptest::prelude::*;
 
 use super::*;
 
+mod traced;
+
 /// シグナルの設定への操作一つ。
 #[derive(Clone, Copy, Debug)]
 enum Operation {
@@ -82,7 +84,7 @@ fn apply(handlers: &mut ProcessSignals, signals: &mut Signals, operation: Operat
 /// 配るシグナルと、その番号。
 fn delivered(due: Due) -> Signal {
     match due {
-        Due::Ends(signal) | Due::Catch(signal, _) | Due::Stops(signal) | Due::Reports(signal, _) => signal,
+        Due::Ends(signal) | Due::Catch(signal, _) | Due::Stops(signal) | Due::Reports(signal, _) | Due::Traps(signal) => signal,
     }
 }
 
@@ -117,6 +119,7 @@ proptest! {
                 Due::Stops(_) => prop_assert!(handler == DEFAULT && signal.default_action() == DefaultAction::Stops),
                 Due::Catch(..) => prop_assert!(handler != DEFAULT && handler != IGNORE),
                 Due::Reports(..) => prop_assert!(signals.traced()),
+                Due::Traps(_) => prop_assert!(signals.traced()),
             }
         }
         prop_assert!(waiting(&handlers.forked(), &signals.forked()).is_empty());
@@ -253,33 +256,5 @@ proptest! {
         prop_assert_eq!(other.interrupting(&process).is_some(), blocked);
         prop_assert_eq!(other.due(&mut process).is_some(), blocked);
         prop_assert_eq!(leader.due(&mut process).is_some(), !blocked);
-    }
-
-    #[test]
-    fn traced_signals_are_reported(number in 1_u32..=64, blocked: bool) {
-        let signal = Signal::numbered(number).filter(|signal| *signal != Signal::KILL && *signal != Signal::STOP).unwrap_or(Signal::CHILD);
-        let mut process = ProcessSignals::default();
-        let mut signals = Signals::default();
-        signals.trace(true);
-        prop_assert!(signals.traced());
-        if blocked {
-            signals.block(Change::Block, signal.bit());
-        }
-        // (追われていれば、捨てる動作や終わらせる動作でも残る)
-        prop_assert_eq!(signals.send(&mut process, signal, Cause::Kernel, Queue::Thread), Sent::Passed);
-        prop_assert_eq!(signals.take_stop(&mut process), None);
-        prop_assert_eq!(signals.interrupting(&process).is_some(), !blocked);
-        prop_assert_eq!(signals.due(&mut process), (!blocked).then_some(Due::Reports(signal, Cause::Kernel)));
-        let wanted = match signal.default_action() {
-            _ if blocked || signal.default_action() == DefaultAction::Ignored => None,
-            DefaultAction::Stops => Some(Due::Stops(signal)),
-            DefaultAction::Ends | DefaultAction::Ignored => Some(Due::Ends(signal)),
-        };
-        prop_assert_eq!(signals.inject(&mut process, signal, Cause::Kernel), wanted);
-        prop_assert!(!signals.killed(&process));
-        prop_assert!(!Signals::restarts(&process, signal));
-        prop_assert_eq!(signals.post(&mut process, Signal::KILL, Cause::Kernel, Queue::Process), Sent::Passed);
-        prop_assert!(signals.killed(&process));
-        prop_assert_eq!(signals.due(&mut process), Some(Due::Ends(Signal::KILL)));
     }
 }

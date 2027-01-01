@@ -23,6 +23,7 @@ use crate::cases::Kernel32Case;
 use crate::memory::globals::Globals;
 use crate::memory::moveable::{Alloc, AllocRefused, Asked, Block, Family, Moveable, Resize, ResizeRefused};
 
+pub mod entry;
 mod query;
 
 const ERROR_DISCARDED: WinError = WinError::code::<157>();

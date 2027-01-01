@@ -1,6 +1,7 @@
 //! vs_3_0 の流れの命令と述語。
 
 use super::blocks::{self, Block, Moved};
+use super::compute::{Reading, dependent};
 use super::operand::{Operand, ports, sources};
 use super::*;
 
@@ -73,17 +74,18 @@ const fn past_labels(word: u32) -> bool {
 }
 
 /// 一つの成分を並べたのでない元ごとの誤り。
-fn unreplicated(name: &str, found: &[Operand]) -> Vec<Fault> {
+fn unreplicated(stage: Stage, name: &str, found: &[Operand]) -> Vec<Fault> {
     let mut faults = Vec::new();
     for source in found {
-        if !source.replicated() {
-            faults.push(Fault::new(0x31B, format!("{name} requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)")));
+        // vFace は成分を一つだけ持つ (vface_ifc)。
+        if !source.replicated() && source.register.file != File::Misc {
+            faults.push(Fault::new(stage.pick(0x31B, 0x319), format!("{name} requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)")));
         }
     }
     faults
 }
 
-impl Vertex3 {
+impl Shader3 {
     /// 流れの命令 `opcode` (比較の種類は `compare`)。
     ///
     /// # 契約
@@ -101,16 +103,17 @@ impl Vertex3 {
             (BREAKC, _) if (1..=6).contains(&compare) => return self.compared(operands, "break_cmp", false),
             (ELSE, []) => self.blocks.otherwise(),
             (ENDIF, []) => self.blocks.end_branch(),
-            (BREAK, []) => return Step::Go(self.outside()),
+            (BREAK, []) => return self.leave(Vec::new()),
             (BREAKP, [word]) => return self.break_if(*word),
-            (CALL, [word]) if past_labels(*word) => return Step::fault(Fault::new(0x3AB, "call requires first parameter to be label (l#). ".to_owned())),
+            (CALL, [word]) if past_labels(*word) => return Step::fault(Fault::new(self.stage.pick(0x3AB, 0x3A3), "call requires first parameter to be label (l#). ".to_owned())),
             (LABEL, [word]) if past_labels(*word) => return self.unnamed(),
             (CALL, [word]) => match label_number(*word) {
-                Some(number) => self.blocks.call(number),
+                Some(number) => self.blocks.call(number, false),
                 None => Moved::Unmeasured,
             },
             (CALLNZ, [word, by]) => match (label_number(*word), condition(*by)) {
-                (Some(number), Some(Condition::Fixed | Condition::Predicate(0x00 | 0x55 | 0xAA | 0xFF))) => self.blocks.call(number),
+                (Some(number), Some(Condition::Fixed)) => self.blocks.call(number, false),
+                (Some(number), Some(Condition::Predicate(0x00 | 0x55 | 0xAA | 0xFF))) => self.blocks.call(number, true),
                 _ => Moved::Unmeasured,
             },
             (LABEL, [word]) => match label_number(*word) {
@@ -130,7 +133,7 @@ impl Vertex3 {
     /// 番号が l2047 を超えた label。呼び出し先は始まるが、番号は無い (label_2048)。
     fn unnamed(&mut self) -> Step {
         match self.blocks.start(blocks::UNNAMED) {
-            Moved::Done => Step::fault(Fault::new(0x3A9, "label instruction requires parameter to be label (l#). ".to_owned())),
+            Moved::Done => Step::fault(Fault::new(self.stage.pick(0x3A9, 0x3A1), "label instruction requires parameter to be label (l#). ".to_owned())),
             Moved::Stop(_) | Moved::Unmeasured => Step::Unmeasured,
         }
     }
@@ -142,8 +145,7 @@ impl Vertex3 {
         let faults = if fits {
             Vec::new()
         } else {
-            let text = format!("Invalid reg num: {} for first source param. Max allowed for this type is 15.", word & 0x7FF);
-            vec![Fault::new(0x2AB, text.clone()), Fault::new(0x2AF, text)]
+            self.stage.out_of_range(word & 0x7FF, "first", 15)
         };
         match self.blocks.repeat(Block::Repeat) {
             Moved::Done => Step::Go(faults),
@@ -158,7 +160,7 @@ impl Vertex3 {
             Some(Condition::Predicate(0x00 | 0x55 | 0xAA | 0xFF)) => true,
             // 入れ替えの無い p0 の分岐は始まらない (if_pred_full)。
             Some(Condition::Predicate(0xE4)) => {
-                return Step::fault(Fault::new(0x3C0, "Predicate register (p0) parameter to if instruction must specify replicate swizzle in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)".to_owned()));
+                return Step::fault(Fault::new(self.stage.pick(0x3C0, 0x3B5), "Predicate register (p0) parameter to if instruction must specify replicate swizzle in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)".to_owned()));
             }
             Some(Condition::Predicate(_)) | None => return Step::Unmeasured,
         };
@@ -174,10 +176,10 @@ impl Vertex3 {
         let Some(found) = sources(operands, 2) else {
             return Step::Unmeasured;
         };
-        let Some(mut faults) = self.flow_reads(&found) else {
+        let Some(mut faults) = self.flow_reads(if opens { IFC } else { BREAKC }, &found) else {
             return Step::Unmeasured;
         };
-        let mut all = unreplicated(name, &found);
+        let mut all = unreplicated(self.stage, name, &found);
         all.append(&mut faults);
         if opens {
             match self.blocks.branch(true) {
@@ -187,17 +189,29 @@ impl Vertex3 {
             }
             return Step::Go(all);
         }
-        Step::gather(vec![all, self.outside()])
+        self.leave(all)
+    }
+
+    /// break。繰り返しの外の誤りと、前の勾配を使う命令の誤り。
+    fn leave(&mut self, read: Vec<Fault>) -> Step {
+        match self.blocks.broken() {
+            Ok(false) => Step::gather(vec![read, self.outside()]),
+            Ok(true) => Step::gather(vec![read, self.outside(), vec![dependent()]]),
+            Err(_) => Step::Unmeasured,
+        }
     }
 
     /// 元の読みと、定数と入力の数の誤り。
-    fn flow_reads(&mut self, found: &[Operand]) -> Option<Vec<Fault>> {
-        let mut rules = vec![ports(found)?];
+    fn flow_reads(&mut self, opcode: u32, found: &[Operand]) -> Option<Vec<Fault>> {
+        let mut rules = vec![ports(self.stage, found)?];
         for source in found {
             if source.relative {
                 return None;
             }
-            rules.push(self.reads(MOV, source, 15)?);
+            rules.push(match self.stage {
+                Stage::Vertex => self.reads(MOV, source, 15)?,
+                Stage::Pixel => self.source(opcode, 0, &Reading { operand: *source, modifier: 0 }, 15)?,
+            });
         }
         match Step::gather(rules) {
             Step::Go(faults) => Some(faults),
@@ -210,13 +224,13 @@ impl Vertex3 {
         if self.blocks.breakable() {
             return Vec::new();
         }
-        vec![Fault::new(0x387, "'break' instruction not within a local loop/rep construct. Aborting shader validation. ".to_owned())]
+        vec![Fault::new(self.stage.pick(0x387, 0x381), "'break' instruction not within a local loop/rep construct. Aborting shader validation. ".to_owned())]
     }
 
-    fn break_if(&self, word: u32) -> Step {
+    fn break_if(&mut self, word: u32) -> Step {
         match condition(word) {
-            Some(Condition::Predicate(0x00 | 0x55 | 0xAA | 0xFF)) => Step::Go(self.outside()),
-            Some(Condition::Predicate(0xE4)) if self.blocks.breakable() => Step::fault(Fault::new(0x31B, "breakp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)".to_owned())),
+            Some(Condition::Predicate(0x00 | 0x55 | 0xAA | 0xFF)) => self.leave(Vec::new()),
+            Some(Condition::Predicate(0xE4)) if self.blocks.breakable() => Step::fault(Fault::new(self.stage.pick(0x31B, 0x319), "breakp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)".to_owned())),
             _ => Step::Unmeasured,
         }
     }

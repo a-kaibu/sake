@@ -37,7 +37,8 @@ impl<M: Machine> Processes<M> {
                 moved |= self.ring(thread, now)?;
                 moved |= self.stop_sleeper(thread);
                 let (ready, process) = match self.tasks.thread(thread) {
-                    Some((held, _)) if held.job.halted().is_some() => continue,
+                    // (追われているスレッドは、グループの停止の中でも追う側が進める)
+                    Some((held, entry)) if held.job.halted().is_some() && entry.strand.own.trace.is_none() => continue,
                     Some((held, entry)) => (
                         match entry.run {
                             Run::Ready | Run::Blocked(_) => true,
@@ -181,6 +182,7 @@ impl<M: Machine> Processes<M> {
     pub(super) fn replace<I: Input>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<(), End> {
         let Loaded { program, path, arguments, environment } = loaded;
         // (他のスレッドは終わり、呼んだスレッドが長の番号になる)
+        self.mourn_siblings(task, &End::Exited(0))?;
         self.dismiss(memories, task)?;
         let number = task.process.number();
         if self.running == task.thread {

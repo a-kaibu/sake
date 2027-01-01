@@ -27,6 +27,8 @@ pub(super) struct Label {
     pub(super) inside: bool,
     /// loop の外からの呼び出しがあるか。
     pub(super) outside: bool,
+    /// 実行で決まる呼び出しがあるか。
+    pub(super) varying: bool,
 }
 
 impl Blocks {
@@ -34,17 +36,17 @@ impl Blocks {
     ///
     /// # 契約
     /// - 後: 前の番号を呼ぶか、四段を超えればやめる @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
-    pub(super) fn call(&mut self, number: u32) -> Moved {
+    pub(super) fn call(&mut self, number: u32, dynamic: bool) -> Moved {
         let (depth, loops) = (self.current().map(|label| label.depth).absent(Absent::Omitted, 0).saturating_add(1), self.loops());
         let ((held, count), (moving, moved)) = (self.ifs(false), self.ifs(true));
         let inside = self.open.contains(&Block::Counted) || self.current().is_some_and(|label| label.inside);
         let outside = !self.open.contains(&Block::Counted) && self.current().is_none_or(|label| label.outside);
         if self.labels.iter().any(|label| label.number == number && label.defined) {
             let text = format!("Cannot call subroutine label defined earlier in shader (label #{number} in this case).  Subroutine call must reference label defined later in shader. Aborting shader validation. ");
-            return Moved::Stop(Fault::new(0x33A, text));
+            return Moved::Stop(Fault::new(self.stage.pick(0x33A, 0x338), text));
         }
         if depth > MOST_CALLS {
-            return too_deep(0x368, "subroutine call nesting", MOST_CALLS);
+            return too_deep(self.stage, self.stage.pick(0x368, 0x352), "subroutine call nesting", MOST_CALLS);
         }
         let label = self.label_of(number);
         let Some(label) = label else {
@@ -57,12 +59,13 @@ impl Blocks {
         label.dynamic = label.dynamic.max(moving.saturating_add(moved));
         label.inside |= inside;
         label.outside |= outside;
+        self.called_from(number, dynamic);
         Moved::Done
     }
 
     fn label_of(&mut self, number: u32) -> Option<&mut Label> {
         if !self.labels.iter().any(|label| label.number == number) {
-            self.labels.push(Label { number, defined: false, called: false, depth: 0, loops: 0, fixed: 0, dynamic: 0, inside: false, outside: false });
+            self.labels.push(Label { number, defined: false, called: false, depth: 0, loops: 0, fixed: 0, dynamic: 0, inside: false, outside: false, varying: false });
         }
         self.labels.iter_mut().find(|label| label.number == number)
     }
@@ -74,7 +77,7 @@ impl Blocks {
     /// - 後: ret の直後でなければやめる @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
     pub(super) fn start(&mut self, number: u32) -> Moved {
         if !self.returned {
-            return stop(0x330, "'label' is only permitted directly after a 'ret' instruction. Aborting shader validation. ");
+            return stop(self.stage.pick(0x330, 0x32D), "'label' is only permitted directly after a 'ret' instruction. Aborting shader validation. ");
         }
         let Some(label) = self.label_of(number) else {
             return Moved::Unmeasured;
@@ -94,7 +97,7 @@ impl Blocks {
     /// - 後: 繰り返しか分岐の中ならやめる @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
     pub(super) fn ret(&mut self) -> Moved {
         if !self.open.is_empty() {
-            return stop(0x343, "'ret' instruction not permitted from inside any flow control block. Aborting shader validation. ");
+            return stop(self.stage.pick(0x343, 0x341), "'ret' instruction not permitted from inside any flow control block. Aborting shader validation. ");
         }
         self.returned = true;
         Moved::Done
