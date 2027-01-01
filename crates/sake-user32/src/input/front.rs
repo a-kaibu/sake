@@ -24,6 +24,9 @@ use crate::group::yield_steps;
 use crate::seq::{self, Check, Done, Effect, ISC_SHOWUIALL, Param, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS, WindowPos};
 use crate::{Hwnd, User};
 
+/// SWP_NOREDRAW。
+const SWP_NOREDRAW: u32 = 0x0008;
+
 /// 常に手前の見えるウィンドウがあるか。
 pub(crate) fn topmost_shown(user: &User) -> bool {
     let mut found = false;
@@ -108,7 +111,58 @@ pub(crate) const fn placed(one: &Told<Hwnd>) -> Step {
 // Flux は知らせるウィンドウの繰り返しの閉包で内部の誤りになるので、本体は信じる。
 pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, call: Call, then: Done) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let user = ctx.dll();
+    let steps = steps(ctx.dll(), api, hwnd, call)?;
+    seq::run(ctx, thread, steps, then)
+}
+
+/// 壊す活性のウィンドウ `gone` から `next` へ活性を移す段。[`SetActiveWindow`](Call::Activate) と同じ列 (guest/twotop.golden)。
+/// 扱う形でなければ `None`。
+///
+/// # 契約
+/// - 後: 前面のアプリで、常に手前の見えるウィンドウが無く、`next` がメニューと子の無い見える最上位のウィンドウで、その持ち主の組の
+///   全てにメニューと子が無ければ、活性を移す段 @test(sake::guests twotop::the_default_host_matches_windows)
+pub(crate) fn handover(user: &User, api: &'static str, gone: Hwnd, next: Hwnd) -> Result<Option<Vec<Step>>, End> {
+    let activation = &user.desktop.activation;
+    let Some(window) = user.window(next.0) else { return Ok(None) };
+    let root = crate::family::owner(window.family).absent(Absent::NotFound, next);
+    let usable = activation.focused() && !activation.behind() && activation.active() == Some(gone) && !topmost_shown(user);
+    if !usable || !plain(window, user.bars.has(next)) || !bare_group(user, root) {
+        return Ok(None);
+    }
+    steps(user, api, next, Call::Activate).map(Some)
+}
+
+/// `root` と、その持たれるウィンドウの全てに、メニューと子が無いか。
+fn bare_group(user: &User, root: Hwnd) -> bool {
+    let mut all = true;
+    for handle in user.desktop.stack.front_first() {
+        if let Some(window) = user.windows.get(handle)
+            && (*handle == root || crate::family::owner(window.family) == Some(root))
+        {
+            all = all && !user.bars.has(*handle) && window.children.is_empty();
+        }
+    }
+    all
+}
+
+/// 組 `group` のウィンドウ `hwnd` に、組の外の見えるウィンドウが重なっているか。
+// Flux はウィンドウの表の繰り返しで内部の誤りになるので、本体は信じる。形は guest/twotop.golden と guest/activate.golden の試験で守る。
+pub(crate) fn covered(user: &User, group: &[Hwnd], hwnd: Hwnd) -> bool {
+    let Some(rect) = user.window(hwnd.0).map(|window| window.window) else { return false };
+    let mut met = false;
+    for other in user.desktop.stack.front_first() {
+        let overlaps = user.window(other.0).is_some_and(|other| other.visible() && !other.window.intersect(rect).is_empty());
+        met = met || (overlaps && *other != hwnd && !group.contains(other));
+    }
+    met
+}
+
+/// `hwnd` への呼び出し `call` の段。
+///
+/// # 契約
+/// - 拒む: 活性のウィンドウが無ければ内部の不変条件の違反。並びの形が測ったもの以外なら `OtherZOrder`
+/// - 後: 呼び出しの段 @test(sake::guests activate::the_default_host_matches_windows)
+fn steps(user: &User, api: &'static str, hwnd: Hwnd, call: Call) -> Result<Vec<Step>, End> {
     let active = user.desktop.activation.active().ok_or(state("活性のウィンドウが無い"))?;
     let to = match call {
         Call::Order { to, .. } => to,
@@ -142,11 +196,18 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
     let mut drawn = Vec::new();
     let mut changed = Vec::new();
     for one in &plan.changed {
-        let rect = user.window(one.window.0).ok_or(state("描き直すウィンドウが無い"))?.window;
+        let window = user.window(one.window.0).ok_or(state("描き直すウィンドウが無い"))?;
+        // 隠れたウィンドウは描き直さないことも知らせる (guest/twotop.golden の destroy.active の a)。
+        let hidden = if window.visible() { 0 } else { SWP_NOREDRAW };
+        changed.push(placed(&Told { flags: one.flags | hidden, ..*one }));
+        // 他の組のウィンドウと重なっていなければ描き直さない (guest/twotop.golden の activate.a、guest/activate.golden の bottom)。
+        if !covered(user, &plan.group, one.window) {
+            continue;
+        }
+        let rect = window.window;
         drawn.push(Step::Effect(Effect::Uncover { hwnd: one.window, rect }));
         drawn.push(Step::Send(Send { hwnd: one.window, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::Nothing }));
         drawn.push(Step::Send(Send { hwnd: one.window, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(one.window) }));
-        changed.push(placed(one));
     }
     // 活性にする呼び出しと、活性のウィンドウを動かす呼び出しは、最後のエラーを 0 にする。
     let mut steps = if to == To::Active || active == hwnd { vec![Step::Succeed] } else { Vec::new() };
@@ -187,5 +248,5 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
         }
     }
     steps.push(Step::Effect(Effect::Arranged));
-    seq::run(ctx, thread, steps, then)
+    Ok(steps)
 }

@@ -109,6 +109,7 @@ pub(super) fn reveal(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd)
         return Err(unsupported("ShowWindow", User32Case::ClippedChildren));
     }
     reveal_family(user, surfaces, hwnd)?;
+    user.marks.set_shown(hwnd);
     // ShowWindow で見せたゲストのクラスの子孫は、最初の WM_PAINT の始めに WM_NCPAINT を受ける (guest/showtree.golden)。
     for child in user.windows.descendants(hwnd) {
         if *user.roles.of(child) == crate::Role::Guest
