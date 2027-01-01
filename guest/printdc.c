@@ -67,6 +67,37 @@ static void all(HDC dc, HDC other) {
     ANSWER("reset.null", (DWORD)(UINT)ResetDCA(dc, NULL));
 }
 
+/* QUERYESCSUPPORT で全部の番号を聞き、0 でない番号を書く。次に 0 から 4200 の番号を呼び、0 でない答えを書く。 */
+static void sweep(HDC dc) {
+    static DWORD in[64], got[256];
+    int code;
+    for (code = 0; code <= 0xFFFF; code++) {
+        DWORD asked = (DWORD)code;
+        int answer = Escape(dc, 8, 4, (const char *)&asked, NULL);
+        if (answer != 0) {
+            line("supported", asked);
+            line(" answer", (DWORD)answer);
+        }
+    }
+    for (code = 0; code <= 4200; code++) {
+        int plain, extended;
+        SetLastError(MARK);
+        plain = Escape(dc, code, 0, NULL, got);
+        if (plain != 0 || GetLastError() != MARK) {
+            line("plain", (DWORD)code);
+            line(" answer", (DWORD)plain);
+            line(" error", GetLastError());
+        }
+        SetLastError(MARK);
+        extended = ExtEscape(dc, code, 0, (const char *)in, sizeof(got), (char *)got);
+        if (extended != 0 || GetLastError() != MARK) {
+            line("extended", (DWORD)code);
+            line(" answer", (DWORD)extended);
+            line(" error", GetLastError());
+        }
+    }
+}
+
 void entry(void) {
     HDC memory, screen;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -80,5 +111,9 @@ void entry(void) {
     all(NULL, NULL);
     put("== brush\r\n");
     all((HDC)GetStockObject(0), memory);
+    put("== sweep.memory\r\n");
+    sweep(memory);
+    put("== sweep.screen\r\n");
+    sweep(screen);
     ExitProcess(42);
 }
