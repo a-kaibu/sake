@@ -596,8 +596,14 @@ static int CALLBACK sheet_call(HWND hwnd, UINT message, LPARAM lparam) {
     put(" sheet call ");
     number((LONG)message);
     put(hwnd == NULL ? " none" : " window");
-    put(" e=");
-    number((LONG)now);
+#ifdef HIDE_RESOURCE_ERROR
+    /* 資源のひな形のシートの初期化の呼び返しでの最後のエラーは、機械の MUI の状態で 0 か 15106 になる */
+    if (!(resources && message == 1))
+#endif
+    {
+        put(" e=");
+        number((LONG)now);
+    }
     put("\r\n");
     if (message == 1) {
         sheet = hwnd;

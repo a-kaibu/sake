@@ -4,6 +4,7 @@
  */
 #define SHEET_VARIANTS
 #define DUMP_SELECTION
+#define HIDE_RESOURCE_ERROR
 #include "sheet.h"
 
 #define PSH_WIZARD 0x20u
