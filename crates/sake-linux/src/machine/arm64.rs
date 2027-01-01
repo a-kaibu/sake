@@ -26,8 +26,8 @@ mod delivery;
 mod seen;
 mod simd;
 
-/// CPU の機能の語 (AT_HWCAP): 浮動小数点 (FP)、SIMD (ASIMD)、CRC32、一命令の原子的な読み書き (ATOMICS)。
-const FEATURES: u64 = 1 | 1 << 1 | 1 << 7 | 1 << 8;
+/// CPU の機能の語 (AT_HWCAP): 浮動小数点 (FP)、SIMD (ASIMD)、AES、PMULL、SHA1、SHA2、CRC32、一命令の原子的な読み書き (ATOMICS)。
+const FEATURES: u64 = 1 | 1 << 1 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 6 | 1 << 7 | 1 << 8;
 /// 1 秒のナノ秒。時計の刻みも同じ細かさなので、ホストの時計の値がそのまま答えになる。
 const SECOND: u64 = 1_000_000_000;
 // (呼び名の無い機能を名乗ると、`cpuinfo` から落ちる)

@@ -60,12 +60,15 @@ impl<M: Machine> Processes<M> {
         task.process.orphaned = disk.files.controlling_terminal().is_some() && groups::orphaned(&self.members_alive(Some(task.process.member())), task.process.member().group);
         let mut memory = memories.of(task.placed.process)?;
         let sole = self.tasks.population(task.process.number()) == 0;
+        self.recount(task);
+        let user = task.own.user();
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
             Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, others, sole }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
         self.deliver_raised(Some(task), disk);
+        self.switched(task, user);
         if !others {
             self.load.advance(Passed { now: host.now().nanos(), active: 0 });
         }

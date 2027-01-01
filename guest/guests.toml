@@ -6593,6 +6593,11 @@ about = "元の段が少ない組や Lock している段の UpdateTexture を�
 golden = true
 
 [[guest]]
+name = "d3d8newtex"
+about = "動的なテクスチャの Lock の旗を測る Direct3D 8 のゲスト (`guest/d3d8newtex.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -7887,6 +7892,12 @@ machine = "x64"
 [[guest]]
 name = "twotop"
 about = "同じスレッドの二つ目のトップのウィンドウを見せ、活性を移すゲスト (`guest/twotop.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "showchain"
+about = "持ち主の持ち主がある組を ShowOwnedPopups で隠して見せるゲスト (`guest/showchain.c`)。"
 golden = true
 exit = 42
 
@@ -19171,6 +19182,13 @@ codepage = 1252
 [[guest]]
 name = "regclass"
 about = "レジストリのキーのクラスの名前 (`guest/regclass.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwnewer"
+about = "DirectWrite: 新しい版のインターフェイスの書体と書体の実体の呼び出し (`guest/dwnewer.c`)。"
 golden = true
 exit = 42
 codepage = 1252
