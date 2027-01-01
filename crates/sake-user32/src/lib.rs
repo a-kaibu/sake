@@ -58,7 +58,7 @@ pub mod host;
 pub mod ime;
 pub mod imewnd;
 pub(crate) mod rescursor;
-pub(crate) mod bitmap;
+pub mod bitmap;
 pub(crate) mod accel;
 pub(crate) mod hit;
 pub(crate) mod menu;

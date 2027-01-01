@@ -1,12 +1,17 @@
-//! 幅 0 の線の画素 (Xorg の `miZeroLine` の並び) と、それを描く要求 (`PolyLine`・`PolySegment`・`PolyRectangle`)。
+//! 幅 0 の線の画素 (Xorg の `miZeroLine` の並び) と、それを描く要求 (`PolyLine`・`PolySegment`・`PolyRectangle`・`SetDashes`)。
 
 use sake_geom::{Point, Rect};
 
 use super::draw::{Drawable, clipped};
 use super::id::{ContextId, PixmapId};
-use super::point::{Sum, points};
-use super::resource::Context;
-use super::{Fail, Server, Unsupported};
+use super::point::{Sum, points, positioned, shapes};
+use super::resource::{Context, Resource};
+use super::{Code, Fail, Server, Unsupported};
+
+pub(super) use self::dash::Dashes;
+use self::dash::{Ink, Runs, dashed};
+
+mod dash;
 use crate::wire::Fields;
 
 /// GC の、線の形を決める属性。
@@ -33,10 +38,18 @@ struct Lined<T> {
     items: Vec<T>,
 }
 
-/// `from` から `to` への幅 0 の線の画素を、横に続く所をまとめた長方形にする。`last` が偽なら `to` の画素を含まない。
+/// 一本の辺。`last` が偽なら `to` の画素を含まない。
+#[derive(Clone, Copy, Debug)]
+struct Step {
+    from: Point<i32>,
+    to: Point<i32>,
+    last: bool,
+}
+
+/// 幅 0 の線の画素を、始めから順に並べる。
 ///
 /// 誤差が丁度半分になる所は、どの向きでも副の向きへ進む (Xvfb の画面は線の偏りを設定しない)。
-fn segment(from: Point<i32>, to: Point<i32>, last: bool) -> Vec<Rect<i32>> {
+fn walk(Step { from, to, last }: Step) -> Vec<Point<i32>> {
     let (across, down) = (to.x.saturating_sub(from.x), to.y.saturating_sub(from.y));
     let (width, height) = (i64::from(across.unsigned_abs()), i64::from(down.unsigned_abs()));
     let (step_x, step_y) = (if across < 0 { -1 } else { 1 }, if down < 0 { -1 } else { 1 });
@@ -46,15 +59,10 @@ fn segment(from: Point<i32>, to: Point<i32>, last: bool) -> Vec<Rect<i32>> {
     let fall = rise.saturating_sub(major.saturating_mul(2));
     let mut error = rise.saturating_sub(major);
     let mut at = from;
-    let mut rects: Vec<Rect<i32>> = Vec::new();
+    let mut pixels = Vec::new();
     let count = if last { major.saturating_add(1) } else { major };
     for _ in 0..count {
-        let pixel = Rect { left: at.x, top: at.y, right: at.x.saturating_add(1), bottom: at.y.saturating_add(1) };
-        match rects.last_mut() {
-            Some(run) if run.top == pixel.top && run.right == pixel.left => run.right = pixel.right,
-            Some(run) if run.top == pixel.top && run.left == pixel.right => run.left = pixel.left,
-            _ => rects.push(pixel),
-        }
+        pixels.push(at);
         let turn = error >= 0;
         error = error.saturating_add(if turn { fall } else { rise });
         if tall {
@@ -69,32 +77,37 @@ fn segment(from: Point<i32>, to: Point<i32>, last: bool) -> Vec<Rect<i32>> {
             }
         }
     }
-    rects
+    pixels
+}
+
+/// 画素 `at` を、横に続く所をまとめた長方形の並びに足す。
+fn joined(rects: &mut Vec<Rect<i32>>, at: Point<i32>) {
+    let pixel = Rect { left: at.x, top: at.y, right: at.x.saturating_add(1), bottom: at.y.saturating_add(1) };
+    match rects.last_mut() {
+        Some(run) if run.top == pixel.top && run.right == pixel.left => run.right = pixel.right,
+        Some(run) if run.top == pixel.top && run.left == pixel.right => run.left = pixel.left,
+        _ => rects.push(pixel),
+    }
 }
 
 impl Server {
     pub(super) fn poly_segment(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
         const POLY_SEGMENT: u8 = 66;
         let asked = self.lined(fields, POLY_SEGMENT, |fields| Ok((fields.point()?, fields.point()?)))?;
-        let capped = asked.context.line.cap != 0;
-        let areas: Vec<Rect<i32>> = asked.items.into_iter().flat_map(|(from, to)| segment(from, to, capped)).collect();
-        self.paint(asked.target, asked.drawable, &asked.context, &areas, POLY_SEGMENT)
+        let last = asked.context.line.cap != 0;
+        let paths: Vec<Vec<Step>> = asked.items.iter().map(|&(from, to)| vec![Step { from, to, last }]).collect();
+        self.stroke(&asked, &paths, POLY_SEGMENT)
     }
 
     pub(super) fn poly_line(&mut self, mode: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
         const POLY_LINE: u8 = 65;
-        // 座標の読み方は、原点から (0) と前の点から (1)。
-        if mode > 1 {
-            return Err(Fail::Error(super::Code::Value, u32::from(mode)));
-        }
-        let drawable = fields.u32()?;
-        let id = ContextId(fields.u32()?);
-        let (target, context) = self.thin(drawable, id, POLY_LINE)?;
+        let (drawable, id) = positioned(mode, fields)?;
+        let (target, context) = self.stroking(drawable, id, POLY_LINE)?;
         let fast = self.fast_clip(target, drawable, &context);
         // 速い描き方は座標を 16 bit に直してから描く。
         let points = points(mode, if fast.is_some() { Sum::Wraps } else { Sum::Widens }, fields)?;
-        let areas = connected(&points, context.line.cap != 0, fast);
-        self.paint(target, drawable, &context, &areas, POLY_LINE)
+        let paths = [connected(&points, context.line.cap != 0, fast)];
+        self.stroke(&Lined { target, drawable, context, items: Vec::<()>::new() }, &paths, POLY_LINE)
     }
 
     pub(super) fn poly_rectangle(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
@@ -106,27 +119,73 @@ impl Server {
         })?;
         let capped = asked.context.line.cap != 0;
         let fast = self.fast_clip(asked.target, asked.drawable, &asked.context);
-        let areas: Vec<Rect<i32>> = asked.items.into_iter().flat_map(|outline| outlined(outline, capped, fast)).collect();
-        self.paint(asked.target, asked.drawable, &asked.context, &areas, POLY_RECTANGLE)
+        let paths: Vec<Vec<Step>> = asked.items.iter().map(|&outline| outlined(outline, capped, fast)).collect();
+        self.stroke(&asked, &paths, POLY_RECTANGLE)
     }
 
     /// 線を描く要求の、描く先と GC と、8 バイトずつの図形の並びを読む。
     fn lined<T>(&self, fields: &mut Fields<'_>, opcode: u8, read: fn(&mut Fields<'_>) -> Result<T, Fail>) -> Result<Lined<T>, Fail> {
-        let drawable = fields.u32()?;
-        let id = ContextId(fields.u32()?);
-        if !fields.remaining().is_multiple_of(8) {
-            return Err(Fail::Error(super::Code::Length, 0));
-        }
-        let mut items = Vec::with_capacity(fields.remaining() / 8);
-        while fields.remaining() > 0 {
-            items.push(read(fields)?);
-        }
-        let (target, context) = self.thin(drawable, id, opcode)?;
+        let (drawable, id, items) = shapes(fields, 8, read)?;
+        let (target, context) = self.stroking(drawable, id, opcode)?;
         Ok(Lined { target, drawable, context, items })
     }
 
+    /// 一続きの線の並び `paths` を、GC の line-style で描く。破線は一続きごとに並びの始めから数える。
+    fn stroke<T>(&mut self, lined: &Lined<T>, paths: &[Vec<Step>], opcode: u8) -> Result<(), Fail> {
+        let Lined { target, drawable, ref context, .. } = *lined;
+        if context.line.style == 0 {
+            let mut areas = Vec::new();
+            for &step in paths.iter().flatten() {
+                let mut rects = Vec::new();
+                for at in walk(step) {
+                    joined(&mut rects, at);
+                }
+                areas.append(&mut rects);
+            }
+            return self.paint(target, drawable, context, &areas, opcode);
+        }
+        let mut runs = Runs::new();
+        for path in paths {
+            dashed(&mut runs, path, &context.dashes, context.line.style == 2);
+        }
+        let mut behind = context.clone();
+        behind.paint.foreground = context.paint.background;
+        for (ink, areas) in runs {
+            let chosen = if ink == Ink::Foreground { context } else { &behind };
+            self.paint(target, drawable, chosen, &areas, opcode)?;
+        }
+        Ok(())
+    }
+
+    /// 描く先と、幅 0 の線の GC。幅のある線の画素は、別の決まりで決まる。
+    fn stroking(&self, drawable: u32, id: ContextId, opcode: u8) -> Result<(Drawable, Context), Fail> {
+        let (target, context) = self.drawing(drawable, id)?;
+        if context.line.width != 0 {
+            return Err(Fail::Unsupported(Unsupported::Argument(opcode)));
+        }
+        Ok((target, context))
+    }
+
+    pub(super) fn set_dashes(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let id = ContextId(fields.u32()?);
+        let offset = fields.u16()?;
+        let count = usize::from(fields.u16()?);
+        let lengths = fields.bytes(count)?;
+        fields.end()?;
+        if count == 0 {
+            return Err(Fail::Error(Code::Value, 0));
+        }
+        let mut context = self.resources.context(id).cloned().ok_or(Fail::Error(Code::GContext, id.0))?;
+        if !context.dashes.set(lengths) {
+            return Err(Fail::Error(Code::Value, 0));
+        }
+        context.dashes.offset = offset;
+        self.resources.insert(id.0, Resource::Context(context));
+        Ok(())
+    }
+
     /// 描く先と、幅 0 の実線の GC。幅のある線と破線の画素は、幅 0 の実線とは別の決まりで決まる。
-    fn thin(&self, drawable: u32, id: ContextId, opcode: u8) -> Result<(Drawable, Context), Fail> {
+    pub(super) fn thin(&self, drawable: u32, id: ContextId, opcode: u8) -> Result<(Drawable, Context), Fail> {
         let (target, context) = self.drawing(drawable, id)?;
         if context.line.width != 0 || context.line.style != 0 {
             return Err(Fail::Unsupported(Unsupported::Argument(opcode)));
@@ -137,7 +196,7 @@ impl Server {
     /// Xorg が折れ線を速い描き方 (`fbPolyline32`) で描くときの切り抜きの箱。速い描き方は、実線の塗りで、画素が 8 bit 以上で、切り抜きが一つの長方形のときだけ使う。
     fn fast_clip(&self, target: Drawable, drawable: u32, context: &Context) -> Option<Rect<i32>> {
         const EVERYWHERE: Rect<i32> = Rect { left: -0x1_0000, top: -0x1_0000, right: 0x2_0000, bottom: 0x2_0000 };
-        if !context.paint.solid {
+        if !context.paint.solid || context.line.style != 0 {
             return None;
         }
         let clip = match target {
@@ -158,29 +217,26 @@ impl Server {
     }
 }
 
-/// 幅 0 の線で `outline` の輪郭を描く画素。閉じた折れ線と同じ。
-fn outlined(outline: Rect<i16>, capped: bool, fast: Option<Rect<i32>>) -> Vec<Rect<i32>> {
+/// 幅 0 の線で `outline` の輪郭を描く辺。閉じた折れ線と同じ。
+fn outlined(outline: Rect<i16>, capped: bool, fast: Option<Rect<i32>>) -> Vec<Step> {
     let at = |x: i16, y: i16| Point { x: i32::from(x), y: i32::from(y) };
     let first = at(outline.left, outline.top);
     let corners = [first, at(outline.right, outline.top), at(outline.right, outline.bottom), at(outline.left, outline.bottom), first];
     connected(&corners, capped, fast)
 }
 
-/// 幅 0 の線で `points` を順に結ぶ折れ線の画素。
+/// 幅 0 の線で `points` を順に結ぶ折れ線の辺。
 ///
 /// 各辺の終わりの点は次の辺の始めの点として描く。折れ線の終わりの点は cap-style が `NotLast` でなければ描く。ただし始めの点と
 /// 同じなら、Xorg は最後の辺を速い描き方で描けるときだけ描かない (`fbZeroLine`・`fbPolyline32`)。
-fn connected(points: &[Point<i32>], capped: bool, fast: Option<Rect<i32>>) -> Vec<Rect<i32>> {
-    let mut areas = Vec::new();
-    for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
-        areas.extend(segment(from, to, false));
-    }
+fn connected(points: &[Point<i32>], capped: bool, fast: Option<Rect<i32>>) -> Vec<Step> {
+    let mut steps: Vec<Step> = points.iter().zip(points.iter().skip(1)).map(|(&from, &to)| Step { from, to, last: false }).collect();
     let inside = |point: Point<i32>| fast.is_some_and(|clip| clip.contains(point));
     if capped
         && let (Some(&first), [.., before, end]) = (points.first(), points)
         && (*end != first || !(inside(*before) && inside(*end)))
     {
-        areas.extend(segment(*end, *end, true));
+        steps.push(Step { from: *end, to: *end, last: true });
     }
-    areas
+    steps
 }

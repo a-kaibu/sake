@@ -1,3 +1,4 @@
+use crate::class::Class;
 use proptest::prelude::*;
 
 use super::*;
@@ -37,7 +38,7 @@ proptest! {
         let mut made = vec![base];
         for (name, volatile) in steps {
             let lasting = if volatile { Lasting::Volatile } else { Lasting::Kept };
-            if let Path::Reached(at, _) = create_path(&mut registry, base, &units(&name), (0, lasting)).unwrap() {
+            if let Path::Reached(at, _) = create_path(&mut registry, base, &units(&name), (0, lasting, &Class::default())).unwrap() {
                 made.push(at);
             }
         }

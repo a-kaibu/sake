@@ -15,7 +15,7 @@ proptest! {
 
     #[test]
     fn buttons_end_at_the_right_edge(width in 0i32..2000, height in 0i32..2000, apply in any::<bool>(), help in any::<bool>()) {
-        let found = sheet(Extent { width, height }, Shown { apply, help });
+        let found = sheet(Extent { width, height }, Shown { apply, help, icons: false });
         let visible: Vec<_> = found.buttons.iter().filter(|button| button.visible).collect();
         prop_assert_eq!(visible.len(), [true, true, apply, help].iter().filter(|&&flag| flag).count());
         let right = visible.last().map(|button| button.area.x.saturating_add(button.area.size.width));
@@ -38,7 +38,7 @@ fn the_measured_sheets_are_placed() {
         (Extent { width: 300, height: 195 }, (true, true), (338, 264), [14, 95]),
     ];
     for (template, (apply, help), (width, height), [ok, cancel]) in cases {
-        let found = sheet(template, Shown { apply, help });
+        let found = sheet(template, Shown { apply, help, icons: false });
         assert_eq!(found.client, Extent { width, height });
         assert_eq!(found.buttons.map(|button| button.area.x)[..2], [ok, cancel]);
     }
@@ -63,11 +63,26 @@ proptest! {
 
     #[test]
     fn the_page_is_placed_last(width in 0i32..2000, height in 0i32..2000, help in any::<bool>()) {
-        let layout = sheet(Extent { width, height }, Shown { apply: true, help });
+        let layout = sheet(Extent { width, height }, Shown { apply: true, help, icons: false });
         let found = moves(&layout, layout.client);
         prop_assert_eq!(found.first().map(|one| one.target), Some(Target::Sheet));
         prop_assert_eq!(found.iter().any(|one| one.act == Act::Hide && one.target == Target::Item(9)), !help);
         prop_assert_eq!(found.iter().rev().take(2).map(|one| one.target).collect::<Vec<_>>(), vec![Target::Page, Target::Item(12320)]);
         prop_assert_eq!(found.last().map(|one| one.act), Some(Act::Raise(layout.page)));
+    }
+}
+
+proptest! {
+    /// 像の一覧のあるシートは、ページから下が 1 下がり、クライアントが 1 高い。
+    #[test]
+    fn a_picture_row_moves_everything_below_the_tabs_down_by_one(width in 0i32..2000, height in 0i32..2000, apply: bool, help: bool) {
+        let plain = sheet(Extent { width, height }, Shown { apply, help, icons: false });
+        let pictured = sheet(Extent { width, height }, Shown { apply, help, icons: true });
+        prop_assert_eq!(Some(pictured.client.height), plain.client.height.checked_add(1));
+        prop_assert_eq!(Some(pictured.page.y), plain.page.y.checked_add(1));
+        prop_assert_eq!(pictured.page.size, plain.page.size);
+        for (below, above) in pictured.buttons.iter().zip(plain.buttons) {
+            prop_assert_eq!(Some(below.area.y), above.area.y.checked_add(1));
+        }
     }
 }

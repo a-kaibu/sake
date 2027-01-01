@@ -19,6 +19,13 @@ pub(super) fn table(assembly: &mut Assembly) -> Methods {
         (b"makeKeyWindow", assembly.ask(Method::Window(Window::MakeMain))),
         (b"isMainWindow", assembly.ask(Method::Window(Window::IsMain))),
         (b"makeFirstResponder:", assembly.ask(Method::Window(Window::MakeFirstResponder))),
+        (b"initWithContentRect:styleMask:backing:defer:screen:", assembly.ask(Method::Window(Window::InitOnScreen))),
+        (b"setContentView:", assembly.ask(Method::Window(Window::SetContentView))),
+        (b"level", assembly.ask(Method::Window(Window::Level))),
+        (b"setLevel:", assembly.ask(Method::Window(Window::SetLevel))),
+        (b"canBecomeKeyWindow", assembly.ask(Method::Window(Window::CanBecomeKey))),
+        (b"display", assembly.ask(Method::Window(Window::Display))),
+        (b"setFrame:display:animate:", assembly.ask(Method::Window(Window::SetFrameAnimated))),
         (b"performClose:", assembly.closing()),
     ])
 }

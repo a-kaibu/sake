@@ -1,5 +1,6 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
+use sake_kernel32_core::exception::answers::Nested;
 use sake_kernel32_core::thread::frames::Popping;
 use sake_kernel32_core::thread::records::Finish;
 use sake_kernel32_core::ticks::return_words_64;
@@ -92,8 +93,8 @@ impl Windows {
             }
             GateTarget::CallbackReturn => return self.callback_returned(loans, env, thread),
             GateTarget::ExceptionReturn => return self.exception_returned(env, thread, addr),
-            GateTarget::NestedException => return self.nested_called(env, thread, addr, kernel32::seh::Nested::Exception),
-            GateTarget::NestedUnwind => return self.nested_called(env, thread, addr, kernel32::seh::Nested::Unwind),
+            GateTarget::NestedException => return self.nested_called(env, thread, addr, Nested::Exception),
+            GateTarget::NestedUnwind => return self.nested_called(env, thread, addr, Nested::Unwind),
             GateTarget::BottomHandler => return self.bottom_called(env, thread, addr),
             GateTarget::GuardHandler => return self.guard_called(env, thread, addr),
             GateTarget::WaveService | GateTarget::TimerService => {

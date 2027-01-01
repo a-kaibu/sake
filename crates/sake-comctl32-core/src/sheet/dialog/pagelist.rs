@@ -157,7 +157,7 @@ pub(super) fn placed(state: &mut Sheets<'_>, Pending { hwnd, handle, index }: Pe
         open.active = open.active.saturating_add(1);
     }
     open.pages.insert(at, Slot { copy, window: 0, template, copied, changed: false, placed: false });
-    allocate(Vec::new(), paging::item(title), Stage::Itemized { hwnd, index, wide })
+    allocate(Vec::new(), paging::item(title, None), Stage::Itemized { hwnd, index, wide })
 }
 
 /// PSM_REMOVEPAGE(`index`, `handle`): ハンドルがあればそのページ、無ければ番号のページを消す。無いページは何もしないで 0。今のページは、前のページ

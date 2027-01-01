@@ -774,3 +774,11 @@ MS Gothic の 11〜36px、滑らかさ 5 通り、並べ方 2 通りで、`Hotke
 ## アイコンから作る絵 (guest/gdiphic.golden)
 
 色の面を持つアイコン (CreateIconIndirect、CreateIconFromResourceEx) は、アイコンの大きさの 32 ビット ARGB の絵になる。AND の面が 0 の画素は色の面の色に不透明の印を足したもの、1 の画素は全て 0。色の面の上の 8 ビット (アルファ) は使わない。絵の印は 0x52010 で、写して画素を書くか回すと 2 になる。カーソル (fIcon が偽のもの、システムの矢印を含む)、白黒のアイコン (CreateIcon を含む)、無いハンドル、NULL の出力先は InvalidParameter で、出力先があれば NULL を書く。作れた後の最後のエラーは 1、無いハンドルの後は 1402 で、他は変えない。システムのアイコンと像を読んでいないアイコンは画素を持たないので断る。
+
+## 絵から作るアイコン (guest/gdiphbi.golden)
+
+GdipCreateHICONFromBitmap は、絵の大きさの、熱点が幅と高さの半分のアイコン (fIcon が真) を作る。色の面は画素を不透明度を掛けた 32 ビット (PARGB) に直したもので (PARGB の絵はそのまま)、AND の面は不透明度が 255 でない画素が 1。貸し出し中の絵は WrongState、絵か出力先が NULL なら InvalidParameter。成功しても最後のエラーは変えない。測ったのは索引の並び、16 ビットの 555・565・ARGB1555、24・32 ビット、ARGB、PARGB、64 ビットの ARGB で、他の並びは断る。
+
+## 資源のビットマップから作る絵 (guest/gdipbres.golden)
+
+GdipCreateBitmapFromResource は RT_BITMAP の資源の画素と色の並びのままの絵を、行の幅が負 (下の行から) で作る。印は HBITMAP から作る絵と同じで、解像度は見出しの値を使わず 96。高さの符号は見ない (上から下の DIB も下の行から並ぶと読む)。索引の色表で足りない色は黒。16 ビットは 555、565 の BI_BITFIELDS は 565、32 ビットの 888 の BI_BITFIELDS は InvalidParameter。無い資源とモジュールが NULL の場合は InvalidParameter で最後のエラーは 1814、モジュールでないハンドルは 1812。RLE の圧縮の資源も Windows は索引の絵にするが、sake は断る。他の見出し (V4・V5、色表のある OS/2) と他のマスクは測っていないので断る。

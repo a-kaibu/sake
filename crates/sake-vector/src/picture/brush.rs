@@ -13,7 +13,7 @@ impl Drawing {
     /// - 拒む: 16.16 で歩けない位置は `WideSampling`、描画先の変換とブラシの変換が共に傾けるなら `CompoundShear`、色を 1 バイトずつ持たない形式は `UnpaintedFormat`
     /// - 後: 描く先の画素をビットマップの画素へ戻す引き方。長方形を向きを保つか入れ替える行列で塗るときは横と縦を別々に歩き、他は画素ごとに移す。横と縦を混ぜる行列で混ぜるとき、描画先の変換が傾けるのでなければ横から混ぜる。逆の行列が無ければ `None` @test(sake::guests d2dbbrushfill::the_default_host_matches_windows)
     pub fn brushed(self, canvas: &Canvas, placed: &Placed, transform: Matrix) -> Result<Option<Picture>, Refusal> {
-        if self.image.format().order().is_none() {
+        if self.image.format().read_order().is_none() {
             return Err(Refusal::UnpaintedFormat);
         }
         let ([across, down], [wide, tall]) = (self.scale, self.image.pixels());

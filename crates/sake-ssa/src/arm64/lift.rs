@@ -78,6 +78,7 @@ pub const fn reach(inst: Inst) -> Reach {
         | Inst::Memory(_)
         | Inst::Vector(_)
         | Inst::Arrange(_)
+        | Inst::Crypto(_)
         | Inst::System(
             System::Hint(_)
             | System::Barrier(_)
@@ -123,6 +124,7 @@ const fn atomicity(inst: Inst) -> Atomicity {
         | Inst::Arrange(_)
         | Inst::Float(_)
         | Inst::VectorMemory(_)
+        | Inst::Crypto(_)
         | Inst::SupervisorCall(_)
         | Inst::Breakpoint(_) => Atomicity::Plain,
     }

@@ -18,6 +18,8 @@ pub const MOST_DESCRIPTORS: u64 = 1024 * 1024;
 /// 待っているシグナルの数の上限 (`RLIMIT_SIGPENDING`)。メモリが 4 GiB の機械の既定。
 pub const SIGNALS: u64 = 16_384;
 /// コア・置いている大きさ・ファイルの鍵の資源の番号。
+mod cpu;
+pub use cpu::{CPU_TIME, Overrun};
 mod memory;
 pub use memory::{DATA, MemoryLimit, SPACE};
 
@@ -26,6 +28,8 @@ pub const FILE_SIZE: u32 = 1;
 const CORE: u32 = 4;
 const RESIDENT: u32 = 5;
 const LOCKS: u32 = 10;
+/// 同じ利用者のプロセスとスレッドの数の資源の番号 (`RLIMIT_NPROC`)。
+pub const PROCESS_COUNT: u32 = 6;
 /// 固定してよいメモリの量の資源の番号 (`RLIMIT_MEMLOCK`)。
 pub const LOCKED_MEMORY: u32 = 8;
 /// スタックの上限の既定 (`_STK_LIM`)。
@@ -171,6 +175,13 @@ impl Limits {
         MemoryLimit::new(space.soft, data)
     }
 
+    /// 利用者の持てるプロセスとスレッドの数の今の上限。
+    #[must_use]
+    pub const fn processes(&self) -> u64 {
+        let [.., count, _, _, _, _, _, _, _, _, _] = self.0;
+        count.soft
+    }
+
     /// 固定してよいメモリの今の上限。
     #[must_use]
     pub const fn locked_memory(&self) -> u64 {
@@ -193,8 +204,8 @@ impl Limits {
         if resource == DESCRIPTOR_COUNT && wanted.hard > MOST_DESCRIPTORS || wanted.hard > held.hard && !privileged {
             return Err(Declined::Errno(Errno::NotPermitted));
         }
-        // (ファイルとデータとスタックと番地の範囲と固定するメモリの大きさと、記述子の数は守らせる。置いている大きさとファイルの鍵の数は、Linux も見ない。コアは出さないので 0 だけ)
-        let enforced = matches!(resource, FILE_SIZE | DATA | SPACE | STACK | DESCRIPTOR_COUNT | RESIDENT | LOCKS | LOCKED_MEMORY) || (resource == CORE && wanted.soft == 0);
+        // (CPU の時間とプロセスの数とファイルとデータとスタックと番地の範囲と固定するメモリの大きさと、記述子の数は守らせる。置いている大きさとファイルの鍵の数は、Linux も見ない。コアは出さないので 0 だけ)
+        let enforced = matches!(resource, CPU_TIME | PROCESS_COUNT | FILE_SIZE | DATA | SPACE | STACK | DESCRIPTOR_COUNT | RESIDENT | LOCKS | LOCKED_MEMORY) || (resource == CORE && wanted.soft == 0);
         if wanted.soft != held.soft && !enforced {
             return Err(Declined::Unenforced);
         }

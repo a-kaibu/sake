@@ -28,6 +28,8 @@ mod volume;
 
 mod fetching;
 
+mod gathering;
+
 mod cube;
 pub(in crate::shading) use self::cube::Face;
 
@@ -120,6 +122,7 @@ impl Texture {
         let count = u16::clamped(self.surfaces.count());
         let [u, v, w, _] = at;
         let (lods, footprints) = leveled::leveled(&self.surfaces, &first, sampler, at, level);
+        let footprints = footprints.filter(|_| !self.line);
         let [red, green, blue, alpha] = &mut made;
         let into = red.iter_mut().zip(green).zip(blue.iter_mut().zip(alpha));
         for (lane, ((((u, v), w), lod), ((red, green), (blue, alpha)))) in u.iter().zip(v).zip(w).zip(lods).zip(into).enumerate() {
@@ -195,17 +198,24 @@ impl Texture {
             Texels::Octets(_) | Texels::Packed(_) => return [0.0; PARTS],
         };
         let Against { compare, reference } = against;
-        // UNORM の形では、基準の値も同じ範囲に切り詰める。
-        let reference = match kind {
-            Wide::Word1 | Wide::Deep24 if reference.is_nan() => 0.0,
-            Wide::Word1 | Wide::Deep24 => reference.clamp(0.0, 1.0),
-            Wide::Single1 | Wide::Single2 | Wide::Single4 | Wide::Half1 | Wide::Half2 | Wide::Half4 | Wide::Word2 | Wide::Word4 | Wide::Ten | Wide::Eleven | Wide::SrgbRgba | Wide::SrgbBgra | Wide::DeepSingle => reference,
-        };
+        let reference = self.bounded(reference);
         let [edge, ..] = sampler.border;
         Self::mixed(bytes, sampler, at, chosen, |sheet, place| {
             let texel = place.map(|(x, y)| sheet.wide(kind, x, y)[0]).absent(Absent::Omitted, edge);
             [if compare.holds(reference, texel) { 1.0f32 } else { 0.0 }; PARTS]
         })
+    }
+
+    /// 比べる基準の値。UNORM の深さの形では、基準の値も同じ範囲に切り詰める。
+    ///
+    /// # 契約
+    /// - 後: `R16_UNORM` と `R24_UNORM` は 0 から 1 (NaN は 0)、他はそのまま @test(only_unorm_depths_bound_the_reference)
+    const fn bounded(&self, reference: f32) -> f32 {
+        match self.texels {
+            Texels::Wide(Wide::Word1 | Wide::Deep24) if reference.is_nan() => 0.0,
+            Texels::Wide(Wide::Word1 | Wide::Deep24) => reference.clamp(0.0, 1.0),
+            Texels::Wide(_) | Texels::Octets(_) | Texels::Packed(_) => reference,
+        }
     }
 
     /// 四つの 8 ビットのテクセルを `load` で読む標本。

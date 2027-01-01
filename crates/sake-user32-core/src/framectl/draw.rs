@@ -42,7 +42,7 @@ pub struct Rest {
     pub rect: [i32; 4],
 }
 
-/// `DrawFrameControl(DC, 矩形, 種類, 状態)`。測っていない種類と状態と、大きすぎる矢印は扱わない。
+/// `DrawFrameControl(DC, 矩形, 種類, 状態)`。測っていない種類と状態と、大きすぎる矢印とつまみは扱わない。
 pub struct DrawFrameControl;
 
 impl Operation for DrawFrameControl {
@@ -57,7 +57,7 @@ impl Operation for DrawFrameControl {
         let sides = read_sides(&mut view.guest, at)?;
         let drawn = frame(control, sides).ok_or_else(refused)?;
         let adjust = control.adjusts().then_some(at.get());
-        let rest = Rest { done: drawn.done, clears: drawn.done && control.is_arrow(), adjust, rect: drawn.rect };
+        let rest = Rest { done: drawn.done, clears: drawn.done && control.is_scroll(), adjust, rect: drawn.rect };
         Ok(Step::Ask(Picture { dc: dc.0, fills: drawn.fills, checker: drawn.checker, glyphs: drawn.glyphs }, rest))
     }
 

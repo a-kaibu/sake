@@ -6,7 +6,7 @@ use super::page::{CONSTANT_STRINGS, CONSTANTS};
 const CONSTANT_FLAGS: u64 = 0x07C8;
 
 /// 変数の名前と中身。始めの二つは実行ループのモード。
-pub(super) const TAKEN: [(&[u8], &[u8]); 8] = [
+pub(super) const TAKEN: [(&[u8], &[u8]); 9] = [
     (b"_NSDefaultRunLoopMode", b"kCFRunLoopDefaultMode"),
     (b"_NSRunLoopCommonModes", b"kCFRunLoopCommonModes"),
     (b"_NSWindowDidEnterFullScreenNotification", b"NSWindowDidEnterFullScreenNotification"),
@@ -15,6 +15,7 @@ pub(super) const TAKEN: [(&[u8], &[u8]); 8] = [
     (b"_NSWindowDidResizeNotification", b"NSWindowDidResizeNotification"),
     (b"_NSWindowDidMiniaturizeNotification", b"NSWindowDidMiniaturizeNotification"),
     (b"_NSWindowDidDeminiaturizeNotification", b"NSWindowDidDeminiaturizeNotification"),
+    (b"_NSForegroundColorAttributeName", b"NSColor"),
 ];
 
 /// データの頁の番地と、定数の文字列のクラス。

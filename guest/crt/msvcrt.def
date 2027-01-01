@@ -120,6 +120,17 @@ gmtime
 localtime
 strftime
 wcsftime
+asctime
+ctime
+_wasctime
+_wctime
+mktime
+difftime
+clock
+_strdate
+_strtime
+_wstrdate
+_wstrtime
 tan
 acos
 asin

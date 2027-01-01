@@ -85,7 +85,7 @@ pub(super) fn serve(mut state: Endpoints<'_>, client: u32, iid: Va, out: Va) -> 
         Wanted::Render => None,
         Wanted::Capture => Some(WRONG_ENDPOINT_TYPE),
         Wanted::Unknown | Wanted::Client => Some(E_NOINTERFACE),
-        Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store => return Err(Halt::Refused(AudioCase::Interface.into())),
+        Wanted::Client2 | Wanted::Client3 | Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store => return Err(Halt::Refused(AudioCase::Interface.into())),
     };
     if let Some(answer) = answer {
         return Ok(done(refused(&mut state.guest, out, answer)?));

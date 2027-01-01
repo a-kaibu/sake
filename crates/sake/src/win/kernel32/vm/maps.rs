@@ -1,10 +1,10 @@
 //! 仮想メモリとヒープの処理に渡す、一つのプロセスの kome とメモリの口。
 
-use kome::{GuestRange, MapSource, PageSize, ProcessId, ProcessPhase, Prot, Resource};
+use kome::{BackingId, BackingOffset, GuestRange, MapSource, PageSize, ProcessId, ProcessPhase, Prot, Resource};
 use sake_kernel32_core::memory::counters::{Shrink, Usage};
 use sake_kernel32_core::memory::regions::Region;
 use sake_kernel32_core::memory::space::{Mapped, Mapper};
-use sake_winapi::guest::Memory;
+use sake_kernel32_core::memory::views::Source;
 use sake_winapi::step::Halt;
 
 use super::RECORDING;
@@ -43,19 +43,7 @@ impl<'a, 'e> Maps<'a, 'e> {
     }
 }
 
-impl Memory for Maps<'_, '_> {
-    fn load(&mut self, process: ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
-        Memory::load(self.env, process, at, into)
-    }
-
-    fn store(&mut self, process: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-        Memory::store(self.env, process, at, bytes)
-    }
-
-    fn writable(&mut self, process: ProcessId, at: Va, len: usize) -> Result<(), Halt> {
-        Memory::writable(self.env, process, at, len)
-    }
-}
+sake_winapi::forward_memory!(Maps<'_, '_>, env);
 
 impl Mapper for Maps<'_, '_> {
     fn find_free(&mut self, len: u32, align: u32, within: Region) -> Result<Option<u32>, Halt> {
@@ -95,6 +83,24 @@ impl Mapper for Maps<'_, '_> {
 
     fn protect(&mut self, region: Region, prot: Prot) -> Result<Result<(), Resource>, Halt> {
         Ok(or_limit(self.env.protect(self.process, range_of(region)?, prot)).map_err(halted)?.map(|_| ()))
+    }
+
+    fn show(&mut self, process: ProcessId, region: Region, source: Source, prot: Prot) -> Result<Result<(), Resource>, Halt> {
+        let source = MapSource::Backing { backing: source.backing, offset: BackingOffset::new(u64::from(source.offset)) };
+        Ok(or_limit(self.env.map(&RECORDING, process, range_of(region)?, source, prot)).map_err(halted)?.map(|_| ()))
+    }
+
+    fn uncover(&mut self, process: ProcessId, region: Region) -> Result<(), Halt> {
+        self.env.unmap(&RECORDING, process, range_of(region)?)?;
+        Ok(())
+    }
+
+    fn shown(&mut self, page: u32) -> Result<Option<BackingId>, Halt> {
+        let mapping = self.env.kernel.mapping_at(self.process, Va::new(page).kome())?.ok_or(Halt::Broken(Broken::State("見え方の中に穴がある")))?;
+        Ok(match mapping.source() {
+            MapSource::Reserved => None,
+            MapSource::Backing { backing, .. } => Some(backing),
+        })
     }
 
     fn unwritten(&mut self, at: u32, end: u32) -> (bool, u32) {

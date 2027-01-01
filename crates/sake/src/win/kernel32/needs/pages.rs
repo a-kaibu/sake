@@ -1,7 +1,6 @@
 //! ページの借り方。
 
 use super::*;
-use crate::win::kernel32::vm::View;
 
 /// 利用者の範囲に `len` の読み書きできる確保を取り、`origin` として記録する。
 ///
@@ -162,37 +161,5 @@ pub fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), End> {
     if win.is_wide() {
         return win.wide_stack_span(env, thread);
     }
-    let (_, high) = win.stack_limits(env, thread)?;
-    Ok((low, high))
-}
-
-/// 見え方 `view` を置く ([`crate::win::Windows::map_view`])。
-///
-/// # 契約
-/// - 拒む: [`crate::win::Windows::map_view`] の拒むもの
-/// - 後: [`crate::win::Windows::map_view`] の答え @test(sake::guests filemap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, View, u32, Va) -> Result<Result<u32, WinError>, End>)]
-pub fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, view: View, len: u32, base: Va) -> Result<Result<u32, WinError>, End> {
-    let (win, env) = ctx.whole();
-    win.map_view(env, api, view, len, base.get())
-}
-
-/// `addr` から `size` バイトを見え方として書き出せるか ([`crate::win::Windows::view_flushes`])。
-///
-/// # 契約
-/// - 後: [`crate::win::Windows::view_flushes`] の答え @test(sake::guests flushview::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32) -> bool)]
-pub fn view_flushes(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: u32) -> bool {
-    ctx.whole().0.view_flushes(addr.get(), size)
-}
-
-/// `addr` を含む見え方を外す ([`crate::win::Windows::unmap_view`])。
-///
-/// # 契約
-/// - 拒む: [`crate::win::Windows::unmap_view`] の拒むもの
-/// - 後: [`crate::win::Windows::unmap_view`] の答え @test(sake::guests filemap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<(), WinError>, End>)]
-pub fn unmap_view(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<(), WinError>, End> {
-    let (win, env) = ctx.whole();
-    win.unmap_view(env, addr)
+    Ok((low, win.stack_limits(env, thread)?.base))
 }

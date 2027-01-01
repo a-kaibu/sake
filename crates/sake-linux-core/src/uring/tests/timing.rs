@@ -5,11 +5,11 @@ use proptest::prelude::*;
 use crate::uring::{Completion, Entry, Instants, Operation, Schedule, Timebase, TimeoutRequest, Timer, Timers, Timespec, Update, Verdict, judge, nanoseconds};
 
 fn done(user_data: u64, result: i32) -> Completion {
-    Completion { user_data, result, flags: 0 }
+    Completion { user_data, result, flags: 0, chain: None, hidden: false }
 }
 
 fn timer(user_data: u64, deadline: u64, remaining: Option<u32>, (expiry_succeeds, quiet): (bool, bool)) -> Timer {
-    Timer { user_data, clock: Timebase::Monotonic, absolute: false, deadline, remaining, expiry_succeeds, quiet }
+    Timer { user_data, clock: Timebase::Monotonic, absolute: false, deadline, remaining, expiry_succeeds, quiet, chain: None }
 }
 
 proptest! {

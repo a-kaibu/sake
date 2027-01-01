@@ -6,7 +6,6 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::word::Word;
 
 use super::*;
-use crate::coverage::measured;
 use crate::faces::calls::tests::{OUT, glyphs, held, memory, read};
 
 fn out() -> WordOut {
@@ -17,19 +16,13 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
-    fn a_missing_file_answers_only_what_was_measured(at in any::<prop::sample::Index>(), point: u32, this in 0_u32..7) {
+    fn a_missing_file_is_refused(at in any::<prop::sample::Index>(), point: u32, this in 0_u32..7) {
         let table = held(at);
         let mut memory = memory();
         let asked = has_character(glyphs(&table, &[], &mut memory), (ComObject(this), Number(point), Va::new(OUT)));
-        let known = if this == 5 { measured(table.0, point) } else { None };
-        if let Some(has) = known {
-            prop_assert_eq!(asked, Ok(Answer::new(0)));
-            prop_assert_eq!(read(&memory, OUT, 4), u32::from(has).to_le_bytes().to_vec());
-        } else {
-            let refused = if this == 5 { DwriteCase::AbsentFontFile } else { DwriteCase::NotObject };
-            prop_assert_eq!(asked, Err(Halt::Refused(refused.into())));
-            prop_assert_eq!(read(&memory, OUT, 4), vec![if this == 5 { 0 } else { 0xAA }; 4]);
-        }
+        let refused = if this == 5 { DwriteCase::AbsentFontFile } else { DwriteCase::NotObject };
+        prop_assert_eq!(asked, Err(Halt::Refused(refused.into())));
+        prop_assert_eq!(read(&memory, OUT, 4), vec![if this == 5 { 0 } else { 0xAA }; 4]);
     }
 
     #[test]
@@ -43,5 +36,15 @@ proptest! {
         let done = GetInformationalStrings::resume(glyphs(&table, &[], &mut memory), out(), id);
         prop_assert!(matches!(done, Ok(Step::Done(answer)) if answer == Answer::new(0)));
         prop_assert_eq!(read(&memory, OUT, 4), id.to_le_bytes().to_vec());
+    }
+}
+
+/// 機械に一部の書体だけがあると、太さや傾きを頼むレイアウトが拒まれる。
+#[test]
+fn every_real_font_of_segoe_ui_and_verdana_is_placed_on_the_machine() {
+    let families = crate::fonts::WESTERN.shapes.iter().filter(|family| family.names.iter().any(|(_, name)| *name == "Segoe UI" || *name == "Verdana"));
+    for font in families.flat_map(|family| family.real) {
+        let file = font.path.rsplit('\\').next().unwrap().to_ascii_lowercase();
+        assert!(sake_testkit::machine_font(&file).is_ok(), "{file}");
     }
 }

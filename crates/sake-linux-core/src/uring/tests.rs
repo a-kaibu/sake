@@ -12,6 +12,7 @@ mod networking;
 mod polling;
 mod registering;
 mod buffering;
+mod chaining;
 mod timing;
 
 /// 列の中の位置。
@@ -157,7 +158,7 @@ proptest! {
 
     #[test]
     fn completions_are_laid_out_as_linux_does(user_data in any::<u64>(), result in any::<i32>(), flags in any::<u32>()) {
-        let bytes = Completion { user_data, result, flags }.bytes();
+        let bytes = Completion { user_data, result, flags, chain: None, hidden: false }.bytes();
         prop_assert_eq!(&bytes[..8], &user_data.to_le_bytes());
         prop_assert_eq!(&bytes[8..12], &result.to_le_bytes());
         prop_assert_eq!(&bytes[12..], &flags.to_le_bytes());
@@ -212,7 +213,7 @@ proptest! {
                             Taken::Entry(entry) => {
                                 prop_assert!(!outside);
                                 prop_assert_eq!(entry.user_data, user_data);
-                                ring.post(&mut memory, Completion { user_data: posted, result: 0, flags: 0 }).unwrap();
+                                ring.post(&mut memory, Completion { user_data: posted, result: 0, flags: 0, chain: None, hidden: false }).unwrap();
                                 posted = posted.wrapping_add(1);
                             }
                             Taken::Dropped => {
@@ -270,7 +271,7 @@ proptest! {
                 // (ゲストは読んだことにして、輪を空にする)
                 let tail = memory.word(12);
                 memory.set(8, tail);
-                ring.post(&mut memory, Completion { user_data: 0, result: 0, flags: 0 }).unwrap();
+                ring.post(&mut memory, Completion { user_data: 0, result: 0, flags: 0, chain: None, hidden: false }).unwrap();
             }
             prop_assert_eq!(ring.announce(&mut memory).unwrap(), count > 0 && !disabled);
             prop_assert!(!ring.announce(&mut memory).unwrap());

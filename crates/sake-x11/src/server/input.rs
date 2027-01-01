@@ -5,13 +5,23 @@ use sake_geom::Size;
 
 use super::focus::Focus;
 use super::crossing::{Crossing, Mode};
+use super::grab::{Held, Source};
 use super::id::WindowId;
 use super::window::{EventMask, mask};
 use crate::keyboard::{Motion, Press, Stroke};
 use super::{Client, ROOT, Server, Unsupported};
 
-/// 押している最初のボタン (左) の状態の旗。
-const BUTTON1: u16 = 0x100;
+/// ボタン `button` を押している間の状態の旗。旗があるのは 1 から 5 まで。
+const fn held(button: u8) -> u16 {
+    match button {
+        1 => 0x100,
+        2 => 0x200,
+        3 => 0x400,
+        4 => 0x800,
+        5 => 0x1000,
+        _ => 0,
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Pointer {
@@ -37,6 +47,23 @@ enum Device {
 impl Server {
     /// ポインタを `at` に動かして、左のボタンを押して離す。`time` は出来事の時刻 (ミリ秒)。
     ///
+    /// 根から `target` までの並び。
+    fn path(&self, target: WindowId) -> Vec<WindowId> {
+        let mut path = self.windows.lineage(target);
+        path.reverse();
+        path
+    }
+
+    /// 受け身の掴みを働かせて押し、離して放す。押したことは掴んだウィンドウに届く。
+    fn click_passively(&mut self, grab: Held, target: WindowId, button: u8) {
+        self.cross(target, grab.window, Crossing { mode: Mode::Grab, state: held(button) });
+        self.grabs.pointer = Some(grab);
+        let child = self.child_towards(grab.window, target);
+        self.pointer_event(grab.client, (4, button), Delivery { event: grab.window, child, state: 0 });
+        self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, button), held(button));
+        self.release_pointer();
+    }
+
     /// 動きの知らせを間引くと選んだウィンドウ (PointerMotionHint) があれば、出来事を起こせないので [`Unsupported`] で止め、
     /// 何も送らない。
     pub fn click(&mut self, at: Point<i32>, time: u32) -> Result<(), Unsupported> {
@@ -46,20 +73,31 @@ impl Server {
         if at != self.pointer.at {
             self.move_pointer(at)?;
         }
+        // 左のボタンを割り当てから外していれば、押しても何も起きない。
+        let button = self.controls.buttons.first();
+        if button == 0 {
+            return Ok(());
+        }
         // 掴んでいる間は、押しても新しく掴まない。
+        if self.grabs.pointer.is_none()
+            && let Some(grab) = self.passive(Source::Button, &self.path(target), (button, 0))
+        {
+            self.click_passively(grab, target, button);
+            return Ok(());
+        }
         if self.grabs.pointer.is_some() {
-            self.grabbable(Device::Pointer, target, mask::BUTTON_PRESS, (4, 1), 0);
-            self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, 1), BUTTON1);
+            self.grabbable(Device::Pointer, target, mask::BUTTON_PRESS, (4, button), 0);
+            self.grabbable(Device::Pointer, target, mask::BUTTON_RELEASE, (5, button), held(button));
             return Ok(());
         }
         let Some((event, child)) = self.receiver(target, mask::BUTTON_PRESS, None) else { return Ok(()) };
         // 押している間は、押した接続が押したウィンドウを掴む。離したことは、その接続が選んでいれば送る。
         for client in self.listeners(event, mask::BUTTON_PRESS) {
-            self.pointer_event(client, (4, 1), Delivery { event, child, state: 0 });
+            self.pointer_event(client, (4, button), Delivery { event, child, state: 0 });
             // 掴みの始めと終わりには、ポインタが掴んだウィンドウへ移って戻ったのと同じ出入りを知らせる。
-            self.cross(target, event, Crossing { mode: Mode::Grab, state: BUTTON1 });
+            self.cross(target, event, Crossing { mode: Mode::Grab, state: held(button) });
             if self.listeners(event, mask::BUTTON_RELEASE).contains(&client) {
-                self.pointer_event(client, (5, 1), Delivery { event, child, state: BUTTON1 });
+                self.pointer_event(client, (5, button), Delivery { event, child, state: held(button) });
             }
             self.cross(event, target, Crossing { mode: Mode::Ungrab, state: 0 });
         }
@@ -101,7 +139,22 @@ impl Server {
             Motion::Up => (3, mask::KEY_RELEASE),
         };
         let source = self.windows.at(self.pointer.at);
+        if motion == Motion::Down
+            && self.grabs.keyboard.is_none()
+            && let Some(grab) = self.passive(Source::Key, &self.key_path(source), (code, state))
+        {
+            let from = self.focus.at;
+            self.focus_change(from, Focus::Window(grab.window), Mode::Grab);
+            self.grabs.keyboard = Some(grab);
+            self.grabs.until_release = Some(code);
+            let child = self.child_towards(grab.window, source);
+            self.pointer_event(grab.client, (number, code), Delivery { event: grab.window, child, state });
+            return;
+        }
         self.grabbable(Device::Keyboard, source, events, (number, code), state);
+        if motion == Motion::Up && self.grabs.until_release == Some(code) {
+            self.release_keyboard();
+        }
     }
 
     /// `source` のあるところで起きた入力の出来事 `code` を届ける。`device` が掴まれていれば、掴みの決まりで掴んだ接続にだけ届ける
@@ -127,6 +180,15 @@ impl Server {
         let chosen = grab.events.intersects(events).then(|| (grab.window, self.child_towards(grab.window, source)));
         if let Some((event, child)) = own.or(chosen) {
             self.pointer_event(grab.client, code, Delivery { event, child, state });
+        }
+    }
+
+    /// キーの受け身の掴みを調べる順: 根から焦点まで、焦点の中にポインタがあればその下も。
+    fn key_path(&self, source: WindowId) -> Vec<WindowId> {
+        match self.focus.at {
+            Focus::Nothing => Vec::new(),
+            Focus::PointerRoot => self.path(source),
+            Focus::Window(focus) => self.path(if self.focused(source) { source } else { focus }),
         }
     }
 

@@ -30,6 +30,7 @@ mod model;
 use model::{Model, stop};
 mod cases;
 mod system;
+mod far;
 use cases::{XMM, Rng, bytes, PATTERN, x87_state, state};
 mod peer;
 pub use peer::{vendor, Peer};
@@ -111,7 +112,7 @@ pub const fn beyond_48_bits(want: Stop, got: Stop, rip: u64) -> bool {
 }
 
 /// 一つの種の命令の列を比べ、食い違いを種類ごとに一つずつ返す。`peer` は `traced` の種類。
-fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64, BTreeMap<String, String>) {
+fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64, source: Source) -> (u64, BTreeMap<String, String>) {
     let mut rng = Rng(sake_harness::Rng::new(seed));
     let (mut found, mut compared) = (BTreeMap::new(), 0u64);
     // OS は ptrace で NT と ID を変えさせないので、前の命令 (POPF) が残した値から始める。
@@ -122,7 +123,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         traced.page(index).copy_from_slice(page);
     }
     while compared < cases {
-        let bytes = bytes(&mut rng);
+        let bytes = source(&mut rng);
         let inst = decode(&bytes, CODE.at);
         match inst {
             Err(DecodeError::Unsupported | DecodeError::Short) => continue,
@@ -163,6 +164,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
             traced.page(1)[at..at + 8].copy_from_slice(&value);
         }
 
+        far::seed(&mut rng, inst.ok(), &before, &mut model, &mut traced);
         let mut ours = before;
         let answer = step(&mut ours, &mut model);
         let want = match answer {
@@ -176,6 +178,10 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
                 }
             }
             Err(Exit::System(request)) => match system::finish(&mut ours, &mut model, traced.page(0), peer, request) {
+                Some(want) => want,
+                None => continue,
+            },
+            Err(Exit::Far(request)) => match far::finish(inst.ok(), &mut ours, &mut model, request) {
                 Some(want) => want,
                 None => continue,
             },
@@ -254,16 +260,32 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
     (compared, found)
 }
 
+/// 命令のバイト列を作る関数。
+type Source = fn(&mut Rng) -> [u8; 15];
+
 /// 種ごとに別のスレッドと別の相手で比べ、食い違いが無いことを確かめる。
 ///
 /// # Panics
 ///
 /// 食い違いがあれば、種類ごとに一つずつ見せて。
 pub fn agree<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer) {
+    agree_on(machine, peer, bytes);
+}
+
+/// 遠い分岐、呼び出し、復帰、IRET だけを、[`agree`] と同じように比べる。
+///
+/// # Panics
+///
+/// 食い違いがあれば、種類ごとに一つずつ見せて。
+pub fn agree_far<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer) {
+    agree_on(machine, peer, far::bytes);
+}
+
+fn agree_on<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer, source: Source) {
     let workers: Vec<_> = (0..4)
         .map(|seed| {
             let machine = machine.clone();
-            std::thread::spawn(move || compare(machine(), peer, 0x6436_0000 + seed, CASES))
+            std::thread::spawn(move || compare(machine(), peer, 0x6436_0000 + seed, CASES, source))
         })
         .collect();
     let mut found = BTreeMap::new();

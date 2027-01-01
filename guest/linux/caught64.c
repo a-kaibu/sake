@@ -663,13 +663,13 @@ static void segments(void) {
         __asm__ volatile("mov %%ds, %0" : "=r"(value)); line("data", value);
         __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n mov %1, %%ss\n1:\n mov $0x2b, %%eax\n mov %%eax, %%ss\n" : "=m"(resume_at) : "r"(selector) : "rax", "memory");
     }
-    // LSS・LFS・LGS は、読み込めるセレクタならレジスタへオフセットも書く。
+    // LSS・LFS・LGS は、読み込めるセレクタならレジスタへオフセットも書く。REX.W の付いた形は AMD の CPU がオフセットを
+    // 32 ビットとして読むので、本物と比べる場面には 32 ビットの形だけを置く。
     static const word far_selectors[] = {0, 3, 0x2b, 0x33, 0x23, 0x10, 0x4};
     for (word at = 0; at < sizeof(far_selectors) / sizeof(*far_selectors); at++) {
         struct __attribute__((packed)) { u32 offset; unsigned short selector; } far32 = {0x55667788, (unsigned short)far_selectors[at]};
-        struct __attribute__((packed)) { word offset; unsigned short selector; } far64 = {0x1122334455667788, (unsigned short)far_selectors[at]};
         word loaded = 0xaaaaaaaaaaaaaaaa;
-        __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n lgsq %2, %1\n1:\n" : "=m"(resume_at), "+r"(loaded) : "m"(far64) : "rax", "memory");
+        __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n lgsl %2, %k1\n1:\n" : "=m"(resume_at), "+r"(loaded) : "m"(far32) : "rax", "memory");
         line("far gs", loaded);
         loaded = 0xaaaaaaaaaaaaaaaa;
         __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n lfsl %2, %k1\n1:\n" : "=m"(resume_at), "+r"(loaded) : "m"(far32) : "rax", "memory");
@@ -691,6 +691,65 @@ static void segments(void) {
 
 // 表の番地・システムのレジスタ・記述子を調べる命令と、利用者のコードに許されない命令。値は Linux が決める。
 #define TRIED(text, ...) __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n " text "\n1:\n" : "=m"(resume_at) : __VA_ARGS__ : "rax", "memory")
+
+// 遠い分岐、呼び出し、復帰、IRET。移れないセレクタや番地は #GP の SIGSEGV。32 ビットのコードへは移らない。REX.W の付いた
+// 遠い分岐と呼び出しは AMD の CPU が 32 ビットのオフセットとして読むので、m16:32 の形だけを置く。
+static void far_transfers(void) {
+    act(SIGSEGV, (word)on_selector, SA_SIGINFO | SA_NODEFER, 0);
+    static const word selectors[] = {0x33, 0x30, 0x32, 0, 3, 0x10, 0x2b, 0x4, 0x63};
+    for (word at = 0; at < sizeof(selectors) / sizeof(*selectors); at++) {
+        struct __attribute__((packed)) { u32 offset; unsigned short selector; } pointer = {0, (unsigned short)selectors[at]};
+        word landed = 0, code = 0, selector = selectors[at], saved = 0;
+        // 分岐と呼び出し。
+        __asm__ volatile("lea 2f(%%rip), %%rax\n mov %%eax, (%[pointer])\n lea 1f(%%rip), %%rax\n mov %%rax, %[resume]\n ljmpl *(%[pointer])\n"
+                         "2: mov $1, %[landed]\n mov %%cs, %[code]\n1:\n"
+                         : [resume] "=m"(resume_at), [landed] "+r"(landed), [code] "+r"(code) : [pointer] "r"(&pointer) : "rax", "memory");
+        line("jumped", landed); line("jumped code", code);
+        landed = code = 0;
+        __asm__ volatile("mov %%rsp, %[saved]\n sub $128, %%rsp\n lea 2f(%%rip), %%rax\n mov %%eax, (%[pointer])\n lea 1f(%%rip), %%rax\n mov %%rax, %[resume]\n"
+                         " lcalll *(%[pointer])\n jmp 1f\n2: mov $1, %[landed]\n mov 4(%%rsp), %k[code]\n lretl\n1: mov %[saved], %%rsp\n"
+                         : [resume] "=m"(resume_at), [landed] "+r"(landed), [code] "+r"(code), [saved] "=&r"(saved) : [pointer] "r"(&pointer) : "rax", "memory");
+        line("called", landed); line("pushed code", code);
+        // 復帰。即値の分も RSP を進める。
+        landed = code = 0;
+        word moved = 0;
+        __asm__ volatile("mov %%rsp, %[saved]\n sub $128, %%rsp\n lea 1f(%%rip), %%rax\n mov %%rax, %[resume]\n mov %%rsp, %[moved]\n sub $8, %%rsp\n"
+                         " push %[selector]\n lea 2f(%%rip), %%rax\n push %%rax\n lretq $8\n2: mov $1, %[landed]\n mov %%cs, %[code]\n sub %%rsp, %[moved]\n1: mov %[saved], %%rsp\n"
+                         : [resume] "=m"(resume_at), [landed] "+r"(landed), [code] "+r"(code), [saved] "=&r"(saved), [moved] "=&r"(moved) : [selector] "r"(selector) : "rax", "memory");
+        line("returned", landed); line("returned code", code);
+        if (landed) line("released", moved);
+        // IRET の CS。
+        landed = code = 0;
+        word flags = 0;
+        __asm__ volatile("mov %%rsp, %[saved]\n sub $128, %%rsp\n lea 1f(%%rip), %%rax\n mov %%rax, %[resume]\n mov %%rsp, %[moved]\n"
+                         " push $0x2b\n push %[moved]\n push $0xcd7\n push %[selector]\n lea 2f(%%rip), %%rax\n push %%rax\n iretq\n"
+                         "2: mov $1, %[landed]\n mov %%cs, %[code]\n pushf\n pop %[flags]\n cld\n sub %%rsp, %[moved]\n1: mov %[saved], %%rsp\n"
+                         : [resume] "=m"(resume_at), [landed] "+r"(landed), [code] "+r"(code), [flags] "+r"(flags), [saved] "=&r"(saved), [moved] "=&r"(moved) : [selector] "r"(selector) : "rax", "memory");
+        line("interrupted", landed); line("interrupted code", code);
+        if (landed) { line("interrupted flags", flags); line("interrupted stack", moved); }
+        // IRET の SS。
+        landed = 0;
+        __asm__ volatile("mov %%rsp, %[saved]\n sub $128, %%rsp\n lea 1f(%%rip), %%rax\n mov %%rax, %[resume]\n mov %%rsp, %[moved]\n"
+                         " push %[selector]\n push %[moved]\n push $0x202\n push $0x33\n lea 2f(%%rip), %%rax\n push %%rax\n iretq\n"
+                         "2: mov $1, %[landed]\n1: mov %[saved], %%rsp\n"
+                         : [resume] "=m"(resume_at), [landed] "+r"(landed), [saved] "=&r"(saved), [moved] "=&r"(moved) : [selector] "r"(selector) : "rax", "memory");
+        line("stack selector", landed);
+    }
+    // 正準でない番地と、NT の立った IRET。
+    word saved = 0, landed = 0;
+    __asm__ volatile("mov %%rsp, %[saved]\n sub $128, %%rsp\n lea 1f(%%rip), %%rax\n mov %%rax, %[resume]\n push $0x33\n mov $0x8000000000000000, %%rax\n push %%rax\n lretq\n1: mov %[saved], %%rsp\n"
+                     : [resume] "=m"(resume_at), [saved] "=&r"(saved) : : "rax", "memory");
+    __asm__ volatile("mov %%rsp, %[saved]\n sub $128, %%rsp\n lea 1f(%%rip), %%rax\n mov %%rax, %[resume]\n pushf\n orq $0x4000, (%%rsp)\n popf\n"
+                     " push $0x2b\n push %[saved]\n push $0x202\n push $0x33\n lea 2f(%%rip), %%rax\n push %%rax\n iretq\n2: mov $1, %[landed]\n1: mov %[saved], %%rsp\n pushf\n andq $~0x4000, (%%rsp)\n popf\n"
+                     : [resume] "=m"(resume_at), [saved] "=&r"(saved), [landed] "+r"(landed) : : "rax", "memory");
+    line("nested task", landed);
+    // 呼び出しは、分岐先が移れなくても積まない。
+    word pushed = 0x1111;
+    struct __attribute__((packed)) { u32 offset; unsigned short selector; } refused = {0, 0x10};
+    __asm__ volatile("mov %%rsp, %[saved]\n sub $128, %%rsp\n push %[pushed]\n add $8, %%rsp\n lea 1f(%%rip), %%rax\n mov %%rax, %[resume]\n lcalll *(%[pointer])\n1: mov -8(%%rsp), %[pushed]\n mov %[saved], %%rsp\n"
+                     : [resume] "=m"(resume_at), [saved] "=&r"(saved), [pushed] "+r"(pushed) : [pointer] "r"(&refused) : "rax", "memory");
+    line("untouched", pushed);
+}
 
 static void system_instructions(void) {
     act(SIGSEGV, (word)on_fault, SA_SIGINFO, 0);
@@ -776,6 +835,7 @@ int start(word *stack) {
     else if (same(scene, "vsyscall")) vsyscall();
     else if (same(scene, "segments")) segments();
     else if (same(scene, "system")) system_instructions();
+    else if (same(scene, "far")) far_transfers();
     else leave(2);
     return 0;
 }

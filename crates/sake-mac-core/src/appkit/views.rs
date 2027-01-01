@@ -30,7 +30,7 @@ pub use panel::{ColorPanel, PanelParts, Rgb, Typed};
 pub use tabs::{Placing, TabItem};
 pub use sheets::{Alert, Answer, Attaching, DEFAULT_TITLE, Sheet};
 pub use tuning::Tuning;
-pub use windows::{Opening, Window};
+pub use windows::{Content, Opening, Window};
 
 
 /// 押したときに送る相手の番地。
@@ -197,7 +197,7 @@ impl Screen {
                 self.focus = None;
                 true
             }
-            Some(Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
+            Some(Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Text { .. } | Kind::Level { .. }) | None => false,
         }
     }
 

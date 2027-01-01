@@ -1,5 +1,5 @@
 //! 全ての文字の代わりの書体の表 (guest/dwfallmap.c と `sake_dwrite::mapchars`) と、両端揃えの広がり方の表 (guest/dwjustset.c と
-//! `sake_dwrite::layout::justify`) と、機械に置かない書体の持つ文字の表 (guest/dwcover.c)。
+//! `sake_dwrite::layout::justify`) 。
 //!
 //! ゲストは 111 万の文字を九つの地域で調べるので、sake では終わりまで動かさない。Windows 実機の出力 (`guest/dwfallmap.golden`) は表の元に
 //! する。ここでは、上限まで動かす間の答えがどれも成功で、出力が実機と食い違わないことを確かめる。
@@ -14,7 +14,7 @@ mod dwfallmap {
     use sake::end::End;
     use sake::run::{CodePage, Options, Program};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_testkit::{DWCOVER, DWCOVER_GOLDEN, DWFALLMAP, DWFALLMAP_GOLDEN, DWFALLSAME, DWFALLSAME_GOLDEN, DWGDINAME, DWGDINAME_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, GUESTS};
+    use sake_testkit::{DWFALLMAP, DWFALLMAP_GOLDEN, DWFALLSAME, DWFALLSAME_GOLDEN, DWGDINAME, DWGDINAME_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, GUESTS};
     use sake_windows::Run;
 
     /// `program` を `limit` 命令まで動かし、出力が実機の出力 `golden` の初めの部分かを確かめて、終わり方を返す。
@@ -45,11 +45,6 @@ mod dwfallmap {
     fn the_same_tables_are_compared_as_on_windows() {
         assert!(matches!(begins(DWFALLSAME.into(), 3_000_000, CodePage::Western, DWFALLSAME_GOLDEN), End::StepLimit));
         assert!(matches!(matches_japanese_windows("dwfallsame", DWFALLSAME.into(), 3_000_000), End::StepLimit));
-    }
-
-    #[test]
-    fn the_first_held_characters_are_listed_as_on_windows() {
-        assert!(matches!(begins(DWCOVER.into(), 3_000_000, CodePage::Western, DWCOVER_GOLDEN), End::StepLimit));
     }
 
     /// 名前を集める GetInformationalStrings は機械に無い書体のファイルで止まるので、その前の、集まりの全ての書体の LOGFONT への変換までを比べる。

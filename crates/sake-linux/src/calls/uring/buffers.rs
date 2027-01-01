@@ -4,7 +4,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::memory_lock::Allowance;
-use sake_linux_core::uring::{Buffer, Direction, Offset, Operation, Registration, TransferFlags, Vector, Verdict, Wanted, admits_buffers};
+use sake_linux_core::uring::{Buffer, Completion, Direction, Offset, Operation, Registration, TransferFlags, Vector, Verdict, Wanted, admits_buffers};
 use sake_process::space::{PAGE_BYTES, Pinned};
 
 use super::perform::negative;
@@ -124,7 +124,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Verdict::Perform { operation: Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Fixed { address, length, index }, flags }, user_data, quiet, fixed } = verdict else { return Ok(verdict) };
         let instance = self.rings.get(number).ok_or(state("輪が無い"))?;
         let Some(slot) = instance.buffers.as_ref().and_then(|table| table.get(usize::from(index))) else {
-            return Ok(Verdict::Refused(sake_linux_core::uring::Completion { user_data, result: negative(Errno::BadAddress), flags: 0 }));
+            return Ok(Verdict::Refused(Completion { user_data, result: negative(Errno::BadAddress), flags: 0, chain: None, hidden: false }));
         };
         // (空の枠と、バッファに収まらない範囲は、行うときに EFAULT)
         let (pin, at) = match slot {

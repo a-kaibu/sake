@@ -3,9 +3,7 @@
 sake_core::cases! {
     /// レジストリの関数の、扱わない使い方。
     RegistryCase {
-        EmptyName = "空の名前",
         SecurityDescriptorSize = "RegQueryInfoKey のセキュリティ記述子の大きさ",
-        ClassName = "クラスの名前",
         DeletedKeyHandle = "消したキーのハンドル",
         KeyNameEmptySegment = "空の区切りのあるキーの名前",
         KeyNameLeadingBackslash = "RegOpenKeyExA の他の関数の、先頭が \\ のキーの名前",
@@ -14,7 +12,6 @@ sake_core::cases! {
         UnmeasuredOptions = "0・REG_OPTION_VOLATILE のほかの RegCreateKeyEx の options",
         OddStringBytes = "奇数のバイトの UTF-16 の REG_SZ",
         OtherPredefinedKey = "HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー",
-        PredefinedKeyEmptyName = "予め決まったキーを空の名前で開く",
         Reserved = "reserved",
         SizelessOut = "大きさの無い受け取り先",
         UnmeasuredKeyRights = "その使い方の権利の無いキーのハンドル (値を書くのは測った)",

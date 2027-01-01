@@ -101,6 +101,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &image::APIS,
     &image::lock::APIS,
     &image::pixel::APIS,
+    &image::resource::APIS,
     &image::section::APIS,
     &matrix::APIS,
     &paint::APIS,

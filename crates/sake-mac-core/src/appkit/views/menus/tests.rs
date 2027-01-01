@@ -56,7 +56,7 @@ proptest! {
         let mut screen = Screen::default();
         prop_assert_eq!(screen.front(), None);
         for window in 0..3_u64 {
-            screen.open(Opening { window, content: window.saturating_add(10), style: 0 });
+            screen.open(Opening { window, content: window.saturating_add(10), style: 1 });
         }
         for window in &order {
             screen.show(*window);
