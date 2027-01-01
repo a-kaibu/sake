@@ -1,6 +1,7 @@
 //! 試験で使う値の作り方。
 
 use kome::{InstanceId, ProcessId, ThreadId};
+use proptest::prelude::*;
 use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_geom::{Point, Rect};
 use sake_host::screen::Screen;
@@ -16,6 +17,11 @@ use crate::stray::{ComboLists, ImeNumbers, Strays};
 use crate::window::{Family, Life, NewWindow};
 use crate::windowmenu::WindowMenus;
 use crate::windows::Windows;
+
+/// 任意の辺の矩形。
+pub(crate) fn any_rect() -> impl Strategy<Value = Rect<i32>> {
+    (any::<i32>(), any::<i32>(), any::<i32>(), any::<i32>()).prop_map(|(left, top, right, bottom)| Rect { left, top, right, bottom })
+}
 
 /// 番号 `number` のスレッド。
 pub(crate) fn thread_of(number: u32) -> ThreadId {
