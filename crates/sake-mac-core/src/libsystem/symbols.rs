@@ -6,7 +6,7 @@ use crate::stdio::Function;
 ///
 /// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
 /// 書いてから終わる)
-pub const WRAPPERS: [(&[u8], u16); 44] = [
+pub const WRAPPERS: [(&[u8], u16); 45] = [
     (b"_exit", 1),
     (b"__exit", 1),
     (b"_read", 3),
@@ -16,6 +16,7 @@ pub const WRAPPERS: [(&[u8], u16); 44] = [
     (b"_unlink", 10),
     (b"_getpid", 20),
     (b"_getuid", 24),
+    (b"_sysctl", 202),
     (b"_geteuid", 25),
     (b"_getppid", 39),
     (b"_dup", 41),
@@ -92,7 +93,7 @@ pub(super) const SORT: &[u8] = b"_qsort";
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 124] = [
+pub(super) const HOSTED: [(&[u8], Function); 125] = [
     (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
     (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
     (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
@@ -126,6 +127,7 @@ pub(super) const HOSTED: [(&[u8], Function); 124] = [
     (b"__dyld_get_image_name", Function::ImageName),
     (b"__dyld_get_image_vmaddr_slide", Function::ImageSlide),
     (b"_dlsym", Function::Dlsym),
+    (b"_getpwuid_r", Function::GetpwuidR),
     (b"_signal", Function::Signal),
     (b"_pthread_sigmask", Function::ThreadMask),
     (b"_printf", Function::Printf),

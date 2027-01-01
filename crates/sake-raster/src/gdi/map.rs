@@ -2,6 +2,7 @@
 //! GDI.MAP・GDI.XFORM)。
 
 mod magnified;
+pub use magnified::Tip;
 mod points;
 
 mod setting;

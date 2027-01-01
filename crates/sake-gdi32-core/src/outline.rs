@@ -94,7 +94,7 @@ fn lay(paper: &Paper, bits: Bits, drawn: Drawn<'_>) -> Result<Lay, Halt> {
     }
     let points = map.upright()
         && match drawn {
-            Drawn::Line(pen) => pen.magnified || (!map.worldly() && pen.cosmetic() && !(pen.width == 1 && !pen.null() && map.stretches_across())),
+            Drawn::Line(pen) => pen.tip.is_some() || (!map.worldly() && pen.cosmetic() && !(pen.width == 1 && !pen.null() && map.stretches_across())),
             Drawn::Frame(pen) => pen.magnified || pen.cosmetic(),
         };
     if !points {

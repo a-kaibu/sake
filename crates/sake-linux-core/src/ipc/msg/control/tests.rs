@@ -7,7 +7,7 @@ use proptest::prelude::*;
 use super::*;
 use crate::ipc::{Get, Ownership};
 
-const OWNER: Credentials = Credentials { user: Global::new(1000), group: Global::new(1000) };
+const OWNER: Caller = Caller { user: Global::new(1000), group: Global::new(1000), capable: false };
 
 #[test]
 fn commands_follow_the_way() {
@@ -28,7 +28,7 @@ fn commands_follow_the_way() {
 
     let mut queues = Queues::default();
     let id = queues.open(Get { key: 9, flags: 0o1600, most: 4 }, OWNER, 3).unwrap();
-    let other = Credentials { user: Global::new(5), group: Global::new(5) };
+    let other = Caller { user: Global::new(5), group: Global::new(5), capable: false };
     assert_eq!(queues.described(id, Stat(Narrow), other, View::INITIAL), Err(Errno::Access));
     assert_eq!(queues.described(id, AnyByPlace(Narrow), other, View::INITIAL).map(|(found, record)| (found, record.len())), Ok((id, 88)));
     assert_eq!(queues.described(id, Stat(Wide), OWNER, View::INITIAL).map(|(found, record)| (found, record.len())), Ok((0, 120)));
@@ -50,7 +50,7 @@ proptest! {
     #[test]
     fn settings_round_trip_through_every_layout(mode in 0_u32..0o1000, capacity in 1_u64..CAPACITY, user in 0_u32..60_000) {
         let mut queues = Queues::default();
-        let caller = Credentials { user: Global::new(user), group: Global::new(user) };
+        let caller = Caller { user: Global::new(user), group: Global::new(user), capable: user == 0 };
         let id = queues.open(Get { key: 0, flags: mode, most: 4 }, caller, 3).unwrap();
         let wanted = Settings { ownership: Ownership { user, group: user, mode }, capacity };
         queues.configure(id, wanted, caller, View::INITIAL, 4).unwrap();

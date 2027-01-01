@@ -118,6 +118,8 @@ _amsg_exit
 time
 gmtime
 localtime
+strftime
+wcsftime
 tan
 acos
 asin

@@ -63,11 +63,11 @@ fn place(path: &str, exe: &[u8]) -> Tried<()> {
     Ok(std::fs::rename(fresh, path)?)
 }
 
-/// この機械の Linux と sake の、記録の形の結果。ゲストの関数が処理する失敗なら無い。
-fn both(case: &Case) -> Tried<Option<(String, String)>> {
+/// この機械の Linux と sake の、記録の形の結果。
+fn both(case: &Case) -> Tried<(String, String)> {
     let (wanted, identity) = native(case, usize::MAX)?;
     let (end, out, err) = sake(case, identity);
-    Ok((!is_handled(&end)).then(|| (entry(usize::MAX, &case.name, identity, &ending(&end), &out, &err), wanted)))
+    Ok((entry(usize::MAX, &case.name, identity, &ending(&end), &out, &err), wanted))
 }
 
 /// 記録にある実行の全てを動かし、答えを target/tmp/arm64-native.txt に書き (記録の取り直しはこれを写す)、sake の答えと比べる。
@@ -83,7 +83,8 @@ fn this_machine_answers_like_sake() {
     std::fs::write(concat!(env!("CARGO_TARGET_TMPDIR"), "/arm64-native.txt"), &answers).unwrap();
     let mut wrong = String::new();
     for case in &cases {
-        if let Some((seen, wanted)) = both(case).unwrap() && seen != wanted {
+        let (seen, wanted) = both(case).unwrap();
+        if seen != wanted {
             write!(wrong, "sake:\n{seen}Linux:\n{wanted}\n").unwrap();
         }
     }
@@ -102,9 +103,8 @@ fn random_memory_operations_match_this_machine() {
         place(&random(name, exe, Vec::new()).path, exe).unwrap();
     }
     proptest!(ProptestConfig::with_cases(400), |(operations in memory_operations(), (name, exe) in prop::sample::select(programs.to_vec()))| {
-        if let Some((seen, wanted)) = both(&random(name, exe, words(&operations))).unwrap() {
-            prop_assert_eq!(seen, wanted);
-        }
+        let (seen, wanted) = both(&random(name, exe, words(&operations))).unwrap();
+        prop_assert_eq!(seen, wanted);
     });
 }
 
@@ -112,9 +112,7 @@ fn random_memory_operations_match_this_machine() {
 fn random_signal_operations_match_this_machine() {
     place(&random("signal", guests::SIGNAL, Vec::new()).path, guests::SIGNAL).unwrap();
     proptest!(ProptestConfig::with_cases(400), |(operations in signal_operations())| {
-        let compared = both(&random("signal", guests::SIGNAL, words(&operations))).unwrap();
-        prop_assume!(compared.is_some());
-        let (seen, wanted) = compared.unwrap();
+        let (seen, wanted) = both(&random("signal", guests::SIGNAL, words(&operations))).unwrap();
         prop_assert_eq!(seen, wanted);
     });
 }
@@ -127,7 +125,7 @@ fn a_command_on_a_real_runtime_runs_like_linux() {
     let lines = (0..2_000u32).map(|n| (n.wrapping_mul(2_654_435_761) % 100_003).to_string()).collect::<Vec<_>>().join("\n");
     for (arguments, input) in [(vec!["one", "", "とても長い引数"], lines.as_bytes()), (Vec::new(), &b"b\n\na"[..])] {
         let case = Case { name: "command".to_owned(), path: path.to_owned(), exe, arguments, input: input.to_vec() };
-        let (seen, wanted) = both(&case).unwrap().unwrap();
+        let (seen, wanted) = both(&case).unwrap();
         assert!(wanted.contains("\nend exit 7\n"), "{wanted}");
         assert_eq!(seen, wanted);
     }

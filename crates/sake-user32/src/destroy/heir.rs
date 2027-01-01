@@ -5,6 +5,7 @@ use sake::end::End;
 
 use sake::win::api::unsupported;
 use sake::win::state;
+use sake_num::{Absent, OrAbsent};
 
 use crate::cases::User32Case;
 use crate::seq::Step;
@@ -21,7 +22,15 @@ fn handover(user: &User, api: &'static str, gone: Hwnd, ours: &impl Fn(ThreadId)
     if user.desktop.activation.behind() || owner_of(gone).is_some_and(|owner| user.window(owner.0).is_some_and(crate::Window::visible)) {
         return Ok(None);
     }
-    match sake_user32_core::fronting::heir(user.desktop.stack.front_first(), gone, seen, owner_of) {
+    // 前のウィンドウの組では、最後に活性だったウィンドウが受け継ぐ (guest/showowned.golden の lone の破棄)。
+    let found = sake_user32_core::fronting::heir(user.desktop.stack.front_first(), gone, seen, owner_of).map(|front| {
+        let mut root = front;
+        while let Some(owner) = owner_of(root) {
+            root = owner;
+        }
+        Some(user.desktop.popups.last(root)).filter(|last| seen(*last)).absent(Absent::NotFound, front)
+    });
+    match found {
         Some(next) => crate::input::front::handover(user, api, gone, next),
         None => Ok(None),
     }

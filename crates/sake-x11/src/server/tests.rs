@@ -3,6 +3,7 @@ use sake_geom::{Point, Size};
 use sake_scene::Selector;
 
 mod protocol;
+mod scrolling;
 
 use super::{Client, Server, Unsupported};
 
