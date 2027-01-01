@@ -19238,3 +19238,10 @@ about = "消したレジストリのキーの取っ手 (`guest/regdead.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "cryptaes"
+about = "暗号のサービスの AES の鍵 (`guest/cryptaes.c`)。"
+golden = true
+exit = 42
+codepage = 1252
