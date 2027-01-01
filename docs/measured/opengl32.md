@@ -293,6 +293,13 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - 同じ単位を `sampler1D` と `sampler2D` の両方が指すと、描画は GL_INVALID_OPERATION で何も描かない。
 - 同じ名前のテクスチャを複数の単位に束ねると、glTexParameter の値はどの単位からも見える。
 
+## GLSL の段を指すテクスチャの引き方と頂点の段の標本 (guest/gl2vtexture)
+
+- 頂点の段の単位は 32 個 (GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS)、両段の合わせて 160 個。
+- 頂点の段の `texture2D` は段 0。`texture2DLod`・`texture2DProjLod` (`1D` も) は指した段を引き、縮める見つけ方が段を選ぶときは段の間で丸める (段の間も混ぜる見つけ方は混ぜる)。
+- 段を選ばない縮める見つけ方では、指した段が 0 より大きくても広げる見つけ方で段 0 を引く (段を範囲に止めてから決める Direct3D の規則)。
+- 画素の段の `texture2DLod` は `#extension GL_ARB_shader_texture_lod` が無いとコンパイルに失敗する。あれば指した段を引く。
+
 ## GLSL の構造体 (guest/gl2struct)
 
 - 一様変数の名前は欄ごとで、`lamp.tone.color`、配列の欄は `lamp.weight[0]`。構造体と途中の欄の名前の場所は -1。

@@ -17779,6 +17779,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2vtexture"
+about = "頂点の段でテクスチャを引くゲスト (`guest/gl2vtexture.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2npot"
 about = "2 の累乗でない大きさのテクスチャのゲスト (`guest/gl2npot.c`)。"
 golden = true
