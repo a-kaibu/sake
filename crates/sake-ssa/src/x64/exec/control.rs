@@ -66,7 +66,8 @@ impl Exec<'_> {
             | Op::CmpxchgPair { .. }
             | Op::Setcc { .. }
             | Op::Cmov { .. }
-            | Op::Stack(Stack::Push { .. } | Stack::Pop { .. } | Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Leave { .. })
+            | Op::Stack(Stack::Push { .. } | Stack::Pop { .. } | Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Leave { .. } | Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })
+            | Op::Selector(_)
             | Op::Lahf
             | Op::Sahf
             | Op::Flag(_)

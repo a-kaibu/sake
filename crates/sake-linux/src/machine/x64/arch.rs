@@ -1,6 +1,7 @@
 //! x86-64 の arch_prctl と、FS・GS の基底。
 
 use sake_guestmem::region::Region;
+use sake_cpu::segmented::SegReg;
 use sake_x64::Cpu;
 
 use crate::errno::Errno;
@@ -39,11 +40,11 @@ pub(super) fn base(value: u64) -> Result<u64, Failure> {
 pub(super) fn prctl<R: Region>(cpu: &mut Cpu, memory: &mut ProcessMemory<'_, R>, code: u32, at: u64) -> Result<u64, Failure> {
     let held = match code {
         SET_FS => {
-            cpu.fs_base = base(at)?;
+            cpu.set_segment_base(SegReg::Fs, base(at)?);
             return Ok(0);
         }
         SET_GS => {
-            cpu.gs_base = base(at)?;
+            cpu.set_segment_base(SegReg::Gs, base(at)?);
             return Ok(0);
         }
         GET_FS => cpu.fs_base,

@@ -60,7 +60,8 @@ pub const fn reach(op: Op) -> Reach {
         | Op::DoubleShift { width: Width::W8 | Width::W16, .. }
         | Op::Popcnt { .. }
         | Op::CmpxchgPair { .. }
-        | Op::Stack(Stack::Pushf { .. } | Stack::Popf { .. })
+        | Op::Stack(Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })
+        | Op::Selector(_)
         | Op::Str { .. }
         | Op::X87 { .. }
         | Op::Mmx { .. }
