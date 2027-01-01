@@ -1,6 +1,9 @@
 //! 初期化ファイルの読み方の試験と、書いてから読む性質。
 
 use super::{Change, Pair, Refusal, Section, find_section, fit_list, fit_text, parse, parse_int, rewrite, same_name, trim, unquote};
+use super::answer::{Ask, Edit, answer, case_of, edited};
+use crate::cases::Kernel32Case;
+use crate::codepage::CodePage;
 use proptest::prelude::*;
 
 fn units(text: &str) -> Vec<u16> {
@@ -138,5 +141,16 @@ proptest! {
         let text = fit_text(first, size).unwrap();
         prop_assert!(text.bytes.len() <= sake_num::host_len(size));
         prop_assert_eq!(text.whole, text.bytes.strip_suffix(&[0]) == Some(first));
+    }
+
+    /// 書いた中身はそのまま読め、往復しない中身と Unicode の印は断る。
+    #[test]
+    fn edited_contents_are_answered(value in "[a-z]{1,12}") {
+        let edit = Edit { section: units("s"), key: Some(units("k")), value: Some(units(&value)) };
+        let data = edited(b"", &edit, CodePage::Western).unwrap();
+        let ask = Ask::Text { section: Some(edit.section.clone()), key: edit.key.clone(), default: Vec::new(), size: 64 };
+        prop_assert_eq!(answer(Some(&data), &ask, CodePage::Western).unwrap().bytes, value.bytes().chain([0]).collect::<Vec<_>>());
+        prop_assert_eq!(edited(&[0xFF, 0xFE], &edit, CodePage::Western), Err(Kernel32Case::ProfileUnicodeFile));
+        prop_assert_ne!(case_of(Refusal::NulInFile), case_of(Refusal::EmptyKey));
     }
 }
