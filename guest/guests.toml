@@ -16735,6 +16735,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpageicon"
+about = "comctl32 の PropertySheetA の、ページのアイコンの指定を問うゲスト (`guest/sheetpageicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "tabicon"
 about = "像の一覧を持つ SysTabControl32 の描画と位置を問うゲスト (`guest/tabicon.c`)。"
 golden = true
