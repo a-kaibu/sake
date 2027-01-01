@@ -64,28 +64,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.tree — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
     pub fn link(&mut self, from: Path<'_>, follow: bool, to: Path<'_>) -> Answer<()> {
         let id = self.existing(from, follow)?;
-        let found = match self.rules.manner {
-            Manner::Xnu => {
-                self.tree.linkable(id)?;
-                let found = self.vacant_name(to)?;
-                self.tree.permit(found.parent, self.own, WRITE)?;
-                found
-            }
-            Manner::Linux => {
-                let found = self.vacant_name(to)?;
-                if self.tree.is_shared(id)? != self.tree.is_shared(found.parent)? {
-                    return Err(Refusal::CrossDevice.into());
-                }
-                self.tree.enterable(found.parent, self.own)?;
-                self.tree.linkable(id)?;
-                found
-            }
-        };
-        let name = named(found.last, Refusal::Exists)?;
-        self.tree.name(found.parent, name.clone(), id)?;
-        self.tree.tell_alone(id, Change::Attributes)?;
-        self.tree.tell_entry(found.parent, &name, false, Entry::Created);
-        Ok(())
+        self.link_node(id, to)
     }
 
     /// 名前を消す。

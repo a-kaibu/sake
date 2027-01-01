@@ -19,7 +19,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// linkat(2)。
     ///
     /// # 契約
-    /// - 拒む: 知らない旗なら EINVAL、名前と権限が許さなければその理由。空の名前の記述子そのものは扱わない使い方
+    /// - 拒む: 知らない旗なら EINVAL、名前と権限が許さなければその理由
     /// - 後: 二つの名前が同じものを指す @test(files_match_linux)
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断る
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, Address, u32) -> Result<u64, Failure>)]
@@ -28,10 +28,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         let old = self.name_or_empty(old, flags)?;
-        if old.is_empty() && flags & AT_EMPTY_PATH != 0 {
-            return Err(Failure::Unsupported(Case::EmptyPath));
+        // (空の名前は記述子そのもので、今のディレクトリなら `.` と同じ)
+        let held = old.is_empty() && flags & AT_EMPTY_PATH != 0;
+        if held && from != AT_CURRENT {
+            let new = self.name_at(new)?;
+            return done(self.disk.files.link_open(from.cast_signed(), Path { from: start(to), name: &new }));
         }
-        let source = Path { from: start(from), name: &old };
+        let source = Path { from: start(from), name: if held { b"." } else { &old } };
         let new = match self.name_at(new) {
             Ok(new) => new,
             // (Linux は、元の名前をたどった後で、読めない名前を断る)

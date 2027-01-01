@@ -18,6 +18,15 @@ pub struct Checked {
 /// 旗を渡す環境変数に置けるバイト数。Linux は一つの環境変数を 128 KiB (`MAX_ARG_STRLEN`) までしか渡せない。
 const FLAG_BYTES: usize = 120 * 1024;
 
+/// `packages` を検査する Flux の cargo の並列の数。`None` は cargo の既定。
+///
+/// sake-windows は全ての DLL に依存する。その検査を並べると大きな検査器がいくつも同時に動き (合わせて 14 GB 超、一つの最大は約 10 GB)、
+/// CI の 16 GB の機械が応答しなくなるので、一つずつ検査する。
+#[must_use]
+pub fn jobs(packages: &[String]) -> Option<&'static str> {
+    packages.iter().any(|name| name == "sake-windows").then_some("1")
+}
+
 /// crate `package` を Flux で検査するか。
 fn enabled(repo: &Repo, package: &str) -> Result<bool, String> {
     let manifest = repo.manifest(package)?;
@@ -108,6 +117,13 @@ mod tests {
         assert_eq!(picked(&["crates/a/src/win/menu.rs", "README.md"]), Choice::Some(Checked { packages: vec!["a".to_owned()], flags }));
         let Choice::Some(checked) = picked(&["crates/a/build.rs"]) else { panic!("全てを選んだ") };
         assert!(checked.flags.starts_with("-Finclude=glob:crates/a/src/** -Finclude=glob:crates/a/build.rs -Finclude=glob:target/**/*.rs -Finclude-trusted="), "{}", checked.flags);
+    }
+
+    #[test]
+    fn a_check_reaching_every_dll_runs_one_at_a_time() {
+        let named = |names: &[&str]| jobs(&names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>());
+        assert_eq!(named(&["sake-user32", "sake-windows"]), Some("1"));
+        assert_eq!(named(&["sake-user32"]), None);
     }
 
     #[test]

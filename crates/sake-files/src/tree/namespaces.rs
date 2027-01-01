@@ -21,7 +21,7 @@ impl Tree {
         }
         let id = NodeId(self.next);
         self.next = self.next.checked_add(1).ok_or(Failure::Broken("番号を使い切った"))?;
-        let node = Node { body: Body::Namespace(namespace), mode: NAMESPACE_RIGHTS, owner: system, names: 0, times: Times::new(self.now), holds: 1, origin: Origin::Namespaces, unnoted: false, attributes: BTreeMap::new() };
+        let node = Node { body: Body::Namespace(namespace), mode: NAMESPACE_RIGHTS, owner: system, names: 0, times: Times::new(self.now), holds: 1, adoptable: false, origin: Origin::Namespaces, unnoted: false, attributes: BTreeMap::new() };
         self.nodes.insert(id, node);
         self.namespaces.insert(namespace, id);
         Ok(())
