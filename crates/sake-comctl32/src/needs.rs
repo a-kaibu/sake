@@ -8,7 +8,6 @@ use sake_winapi::guest::Guest;
 use sake_user32::User;
 use sake_user32::cursor::Hcursor;
 use sake_user32::iconinfo::Planes;
-use sake::win::api::unsupported;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
