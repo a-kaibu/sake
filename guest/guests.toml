@@ -6373,11 +6373,6 @@ about = "画素シェーダーが立方体のテクスチャを読む描画を�
 golden = true
 
 [[guest]]
-name = "d3d8vsclip"
-about = "頂点シェーダーの出力を切り取りの面で切る描画を測る Direct3D 8 のゲスト (`guest/d3d8vsclip.c`)。"
-golden = true
-
-[[guest]]
 name = "d3d8psvolume"
 about = "画素シェーダーが体積のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8psvolume.c`)。"
 golden = true
@@ -18002,6 +17997,11 @@ golden = true
 [[guest]]
 name = "d3d11nanmix"
 about = "Direct3D 11 の非数と無限大を含むテクスチャの標本を調べるゲスト (`guest/d3d11nanmix.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11a2c"
+about = "Direct3D 11 のアルファから覆いを作る混ぜの状態を調べるゲスト (`guest/d3d11a2c.c`)。"
 golden = true
 
 [[guest]]
