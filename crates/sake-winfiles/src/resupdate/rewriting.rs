@@ -9,7 +9,7 @@ use sake_pe::update::Tree;
 use sake_save::Save;
 use sake_winapi::args::{Bool32, Handle};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{OrFault as _, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Held, Update, Updating, locked};
@@ -93,7 +93,8 @@ fn begin(state: &mut dyn Rewriting, chars: Chars, (name, discard): (Va, Bool32))
         Chars::Ansi => 1,
         Chars::Wide => 2,
     };
-    if state.guest().read_vec(name, unit).or_fault()?.is_ok_and(|first| first.iter().all(|&byte| byte == 0)) {
+    // 番地の失敗 (ガードのページを含む) は初めに触れた読みで例外にする。
+    if state.guest().read_vec(name, unit)?.iter().all(|&byte| byte == 0) {
         return Ok(failed(WinError::INVALID_PARAMETER));
     }
     let path = match read_path(state, name, chars)? {
