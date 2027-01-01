@@ -12,7 +12,6 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use super::Flow;
 use super::calls::{Flows, flow_of};
 use crate::answering::{Stop, given, settled};
-use crate::cases::WindowscodecsCase;
 use crate::refusal::Refusal;
 use crate::seek::Origin;
 
@@ -70,8 +69,29 @@ pub enum Supplied {
     Went(Result<u64, u32>),
     /// ole32 の流れの位置。重ならなければ `None`。
     Outer(Option<u64>),
-    /// 大きさと、時刻を持つか。
-    Extent(u64, bool),
+    /// 大きさと、ファイルの上の流れならファイルの時刻。
+    Extent(u64, Option<Times>),
+}
+
+/// ファイルの時刻 (FILETIME)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Times {
+    /// 書いた時刻。
+    pub written: u64,
+    /// 作った時刻。
+    pub created: u64,
+    /// 触れた時刻。
+    pub accessed: u64,
+}
+
+/// 流れの STATSTG `status` に、mtime・ctime・atime の順の時刻を入れる。
+fn stamped(mut status: [u8; sake_ole32_core::stat::STATSTG], times: Times) -> [u8; sake_ole32_core::stat::STATSTG] {
+    // mtime は 16 バイト目から。
+    let words = status.as_chunks_mut::<8>().0.iter_mut().skip(2);
+    for (word, time) in words.zip([times.written, times.created, times.accessed]) {
+        *word = time.to_le_bytes();
+    }
+    status
 }
 
 impl Ask for Wanted {
@@ -269,15 +289,16 @@ impl Operation for Stat {
     }
 
     /// # 契約
-    /// - 拒む: ファイルの流れ (時刻を持つ) は `FileStreamTimes` で止まる。書けなければ access violation
-    /// - 後: 種類と大きさの他が 0 の STATSTG を書いて S_OK @test(sake::guests wicstream::the_default_host_matches_windows) @test(sake_windowscodecs_core::stream::io::tests::a_stat_gives_the_size) @kani(ole_stream_status)
+    /// - 拒む: 書けなければ access violation
+    /// - 後: 種類と大きさと、ファイルの上の流れなら時刻の他が 0 の STATSTG を書いて S_OK @test(sake::guests wicsttime::the_default_host_matches_windows) @test(sake_windowscodecs_core::stream::io::tests::a_stat_gives_the_size) @kani(ole_stream_status)
     fn resume(mut state: State<'_>, next: Next, supplied: Supplied) -> Stepped {
         let (Next::Stat { out }, Supplied::Extent(size, times)) = (next, supplied) else { return Err(mismatched()) };
-        if times {
-            return Err(Halt::Refused(WindowscodecsCase::FileStreamTimes.into()));
-        }
         let size = u32::try_from(size).map_err(|_| Halt::Broken(Broken::State("流れの大きさ")))?;
-        state.guest.write(out, &sake_ole32_core::stat::status(size))?;
+        let status = sake_ole32_core::stat::status(size);
+        state.guest.write(out, &match times {
+            Some(times) => stamped(status, times),
+            None => status,
+        })?;
         Ok(Step::Done(Answer::new(0)))
     }
 }

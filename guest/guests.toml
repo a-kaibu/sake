@@ -14448,6 +14448,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicsttime"
+about = "ファイルの上の IWICStream の Stat の時刻のゲスト (`guest/wicsttime.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "exportswic"
 about = "windowscodecs.dll が export する名前を全て書くゲスト (`guest/exportswic.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true

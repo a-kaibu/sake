@@ -1,13 +1,14 @@
 //! IWICStream の読み書きの頼みの運び方。流れを動かすのは [`crate::flow`]。
 
 use sake::end::End;
+use sake::svc::files::FileKey;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_winapi::guest::Guest;
-use sake_windowscodecs_core::stream::io::{State, Supplied, Wanted};
+use sake_windowscodecs_core::stream::io::{State, Supplied, Times, Wanted};
 
 use crate::Windowscodecs;
 use crate::flow::{self, Tap};
@@ -43,10 +44,23 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
         }),
         Wanted::Outer { .. } => Supplied::Outer(flow::outer_position(ctx, api, tap)?),
         Wanted::Extent { .. } => {
-            let (size, times) = flow::extent(ctx, api, tap)?;
+            let (size, file) = flow::extent(ctx, api, tap)?;
+            let times = match file {
+                Some(file) => Some(stamped(ctx, file)?),
+                None => None,
+            };
             Supplied::Extent(size, times)
         }
     })
+}
+
+/// 開いたファイル `file` の時刻 (GetFileTime と同じ)。
+fn stamped(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey) -> Result<Times, Halt> {
+    let (_, core, env) = ctx.parts();
+    let now = core.file_time(env);
+    let path = core.files.path(file).ok_or(state("流れのファイルが表に無い"))?.clone();
+    let stamp = core.files.stamp(&path, now);
+    Ok(Times { written: stamp.written, created: stamp.created, accessed: stamp.accessed })
 }
 
 impl Carry<Windowscodecs> for Wanted {
