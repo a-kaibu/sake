@@ -257,7 +257,7 @@ static void ranges(void) {
     range("t", named("t"), 0, 0);
     range("null", NULL, 0, 0);
     range("unknown", "nosuch", 0, 0);
-    range("technique", METHOD(effect, 12, TECHNIQUE_AT)(effect, 0), 0, 0);
+    /* テクニックのハンドルを渡すと実機は落ちる。 */
     range("by name", "f", 0, 2);
     pass_over("after f");
 }
