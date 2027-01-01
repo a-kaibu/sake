@@ -16,6 +16,7 @@ use crate::creation::{DDSCAPS_TEXTURE, DDSCAPS2_CUBEMAP, DDSCAPS2_MIPMAPSUBLEVEL
 use crate::objects::Table;
 use crate::planes::Chain;
 use crate::quads::placed_at;
+use crate::surface::Surface;
 
 pub mod region;
 #[cfg(test)]
@@ -147,14 +148,18 @@ impl Table {
         if [target, source].iter().any(|one| !one.locks.is_empty() || one.dc.is_some()) {
             return Ok(Some(DDERR_SURFACEBUSY));
         }
+        let block = |surface: &Surface| matches!(surface.plane.format(), Format::Raw(Cell::Block8 | Cell::Block16));
+        let refused = || Halt::Refused(DdrawCase::BlockFormatTransfer.into());
         if !target.described.same(&source.described) {
-            return Ok(Some(E_NOTIMPL));
+            // DXT への変換は、Windows は E_NOTIMPL でなく圧縮し直す (guest/ddtexdxt.golden)。
+            return if block(target) || block(source) { Err(refused()) } else { Ok(Some(E_NOTIMPL)) };
         }
         if !target.is(DDSCAPS_TEXTURE) || !source.is(DDSCAPS_TEXTURE) || [target, source].iter().any(|one| one.caps.caps2 & DDSCAPS2_CUBEMAP != 0) {
             return Err(Halt::Refused(DdrawCase::OtherTextureLoad.into()));
         }
-        if !target.format().is_flat() {
-            return Err(Halt::Refused(DdrawCase::BlockFormatTransfer.into()));
+        // DXT は同じ大きさなら塊のまま写る。大きさの違う DXT は圧縮し直される。
+        if !(target.format().is_flat() || block(target) && target.plane.bounds() == source.plane.bounds()) {
+            return Err(refused());
         }
         Ok((source.palette.is_some() && target.palette.is_none()).then_some(DDERR_NOPALETTEATTACHED))
     }

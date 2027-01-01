@@ -12,7 +12,6 @@ int _fltused = 0;
 
 static const GUID TEXTURE2 = {0x93281502u, 0x8cf8, 0x11d0, {0x89, 0xab, 0x00, 0xa0, 0xc9, 0x05, 0x41, 0x29}};
 static const DWORD DXT1[7] = IS_DXT(1);
-static const DWORD DXT3[7] = IS_DXT(3);
 static const DWORD DXT5[7] = IS_DXT(5);
 
 struct held {
@@ -103,9 +102,6 @@ static const struct kind KINDS[] = {
     {"chain", DXT1, DXT1, SYSTEM, VIDEO, 16, 16, 5, 5},
     {"chain shorter", DXT1, DXT1, SYSTEM, VIDEO, 16, 16, 5, 3},
     {"chain longer", DXT1, DXT1, SYSTEM, VIDEO, 16, 16, 3, 5},
-    {"bigger", DXT1, DXT1, SYSTEM, SYSTEM, 4, 8, 0, 0},
-    {"smaller", DXT1, DXT1, SYSTEM, SYSTEM, 8, 4, 0, 0},
-    {"other format", DXT1, DXT3, SYSTEM, SYSTEM, 8, 8, 0, 0},
     {"video to system", DXT1, DXT1, VIDEO, SYSTEM, 8, 8, 0, 0},
 };
 
