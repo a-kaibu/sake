@@ -301,6 +301,13 @@ static void watch_on(int i, HWND hwnd) {
 #ifdef SHEET_VARIANTS
 static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time);
 #endif
+#ifdef SHEET_EXTRA
+/* 300 以上の番号の操作 */
+static void extra(int code);
+/* 0x46c (PSM_QUERYSIBLINGS) を受けた番号 sibling のページは sibling_answer を答える */
+static int sibling = -1;
+static LONG sibling_answer;
+#endif
 
 static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
     int i;
@@ -377,6 +384,12 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     if (message == 0x110) {
         return TRUE;
     }
+#ifdef SHEET_EXTRA
+    if (message == 0x46c && sibling >= 0 && hwnd == pages[sibling]) {
+        SetWindowLongA(hwnd, 0, sibling_answer);
+        return TRUE;
+    }
+#endif
     if (message == 0x4e) {
         i = hwnd == pages[0] ? 0 : hwnd == pages[1] ? 1 : 2;
         SetWindowLongA(hwnd, 0, ((const NOTIFY *)lparam)->code == refused_code ? refused_with : i == veto && ((const NOTIFY *)lparam)->code == -201 ? 1 : i == answer && ((const NOTIFY *)lparam)->code == -200 ? -1 : 0);
@@ -450,7 +463,8 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
         number(IsWindowUnicode(sheet));
         number(IsWindowUnicode(pages[0]));
         number(IsWindowUnicode(GetDlgItem(sheet, 12320)));
-        number(IsWindowUnicode(GetDlgItem(sheet, 1)));
+        /* ウィザードに OK のボタンは無い */
+        number(GetDlgItem(sheet, 1) ? IsWindowUnicode(GetDlgItem(sheet, 1)) : 0);
         put("\r\n");
 #endif
 #ifdef STOP_AT_TICK
@@ -462,6 +476,11 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
         ExitProcess(42);
 #endif
     }
+#ifdef SHEET_EXTRA
+    if (now >= 300) {
+        extra(now - 300);
+    } else
+#endif
     if (now >= 200) {
         /* 押しボタンが押されたのと同じ WM_COMMAND (BN_CLICKED) */
 #ifdef WATCH_CLOSE

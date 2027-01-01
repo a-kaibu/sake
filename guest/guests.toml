@@ -6454,6 +6454,16 @@ about = "CopyRects でテクスチャの段へ写した中身の出方を測る 
 golden = true
 
 [[guest]]
+name = "d3d8managed"
+about = "MANAGED のテクスチャの書き換えた段が描画に出る時を測る Direct3D 8 のゲスト (`guest/d3d8managed.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8managed2"
+about = "MANAGED の立体テクスチャ、離れた二つの書き換えた所、Reset の後を測る Direct3D 8 のゲスト (`guest/d3d8managed2.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -10694,6 +10704,12 @@ exit = 42
 [[guest]]
 name = "d2dnoise"
 about = "Direct2D のノイズのエフェクトを DrawImage するゲスト (`guest/d2dnoise.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dfraction"
+about = "画素の境に重ならない DrawImage のゲスト (`guest/d2dfraction.c`)。"
 golden = true
 exit = 42
 
@@ -16402,6 +16418,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetmsg"
+about = "comctl32 の PropertySheetA の、シートへのメッセージを問うゲスト (`guest/sheetmsg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetmsgw"
+about = "comctl32 の PropertySheetW の、W 版のシートへのメッセージを問うゲスト (`guest/sheetmsgw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetone"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の OK で閉じる流れを問うゲスト (`guest/sheetone.c`)。"
 golden = true
@@ -16484,6 +16512,17 @@ golden = true
 name = "crthread"
 about = "CreateRemoteThread を自分のプロセスに使うゲスト (`guest/crthread.c`)。"
 golden = true
+
+[[guest]]
+name = "crtbegin"
+about = "msvcrt の _beginthread と _endthread のゲスト (`guest/crtbegin.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtbegin"
+about = "x64 の msvcrt の _beginthread と _endthread のゲスト (`guest/x64crtbegin.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "dpisys"
@@ -17315,6 +17354,12 @@ compat = true
 [[guest]]
 name = "gl2clip"
 about = "切り取る面 0 から 7 の数、状態、切った形の画素を確かめるゲスト (`guest/gl2clip.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2shade"
+about = "頂点の色が違う線と四角の画素ごとの色を確かめるゲスト (`guest/gl2shade.c`)。"
 golden = true
 compat = true
 
@@ -18173,6 +18218,11 @@ about = "Direct3D 11 の端数のある表示範囲で描いた画素を調べ�
 golden = true
 
 [[guest]]
+name = "d3d11bias"
+about = "Direct3D 11 の深さの偏りを調べるゲスト (`guest/d3d11bias.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -18487,8 +18537,58 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "d3dxfxvalid"
+about = "ID3DXEffect の ValidateTechnique、FindNextValidTechnique、IsParameterUsed のゲスト (`guest/d3dxfxvalid.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippn2"
+about = "GDI+ の筆から作るペン"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippcd"
+about = "GDI+ の一画素の線の端と継ぎ目"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippcp"
+about = "GDI+ のペンの端と継ぎ目と尖りの限りの値"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippz"
+about = "GDI+ の太さ 0 の線一本"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippz2"
+about = "GDI+ の太さ 0 の図形の線"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippz3"
+about = "GDI+ の太さ 0 の短い図形の線"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -18519,12 +18619,7 @@ tests = "dwfallmap"
 safeseh = false
 
 [[guest]]
-name = "crtbegin"
-about = "msvcrt の _beginthread と _endthread のゲスト (`guest/crtbegin.c`)。"
+name = "regvolatile"
+about = "`RegCreateKeyExA` の揮発のキーとセキュリティ属性、`RegOpenKeyExA` の options のゲスト (`guest/regvolatile.c`)。"
 golden = true
-
-[[guest]]
-name = "x64crtbegin"
-about = "x64 の msvcrt の _beginthread と _endthread のゲスト (`guest/x64crtbegin.c`)。"
-golden = true
-machine = "x64"
+codepage = 1252

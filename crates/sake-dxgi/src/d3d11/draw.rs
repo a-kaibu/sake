@@ -191,7 +191,7 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
     };
     let unknown = || unsupported(api, D3d11Case::DrawState);
     let test = test(words(dxgi, pipeline, Slot::DepthState, Class::Depth), pipeline.reference, depths).ok_or_else(unknown)?;
-    let faces = faces(words(dxgi, pipeline, Slot::Raster, Class::Raster)).ok_or_else(unknown)?;
+    let faces = faces(words(dxgi, pipeline, Slot::Raster, Class::Raster), depths).ok_or_else(unknown)?;
     let view = pipeline.viewports.first().and_then(|words| viewport(*words)).ok_or_else(unknown)?;
     let scissor = faces.scissored.then(|| pipeline.scissors.first().copied().absent(Absent::Unset, [0; 4]));
     let bounds = bounds(&view, scissor, &surface);
@@ -220,7 +220,7 @@ fn render_instance(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
         vertex: program(ctx, context, Stage::Vertex, vertex)?,
         pixel: program(ctx, context, Stage::Pixel, pixel)?,
         textures, samplers, vertex_textures, vertex_samplers, elements, streams, indices, view, bounds, numbering,
-        cull: faces.cull, counter: faces.counter, clips: faces.clips,
+        cull: faces.cull, counter: faces.counter, clips: faces.clips, bias: faces.bias,
         colors: colored.colors,
         alpha_coverage: colored.alpha_coverage,
         deep: deep.map(|(_, surface, _)| (surface, test)),

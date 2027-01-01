@@ -237,6 +237,15 @@ pub enum Sse {
     SaveAll(MemRef),
     /// FXRSTOR: 512 バイトの像から x87 と SSE の状態を戻す (番地が 16 の倍数でなければ #GP、MXCSR の予約のビットが立っていれば #GP)。
     RestoreAll(MemRef),
+    /// SSE3 の演算 ([`Sse3`])。
+    Sse3 {
+        /// 演算。
+        op: Sse3,
+        /// 一つ目のオペランドで結果を書くレジスタ。
+        dst: RegBits,
+        /// 二つ目のオペランド。
+        src: Xmm,
+    },
     /// PREFETCH*・LFENCE・MFENCE・SFENCE: 一つの CPU の上の結果は変わらない (PREFETCH の番地は読めなくても例外にならない)。
     Hint,
     /// CLFLUSH: キャッシュの行を書き戻す。一つの CPU の上の結果は変わらないが、番地を読めなければ読み出しと同じ例外。
@@ -250,5 +259,7 @@ mod float;
 pub use self::float::{Xmm, Lanes, Float, Predicate};
 mod int;
 pub use self::int::{Bits, Convert, Lane, Int, Mix, Shift, Binary, Count, Shuffle, Way, Half};
+mod sse3;
+pub use self::sse3::Sse3;
 mod extended;
 pub use self::extended::{Blend, Choice, Combine, Element, Extended, Pair, Widening};
