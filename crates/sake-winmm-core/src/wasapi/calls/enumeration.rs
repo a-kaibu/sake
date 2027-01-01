@@ -128,7 +128,7 @@ fn activate(mut state: Endpoints<'_>, (this, iid, context, parameters, out): (Co
     match Wanted::of(&bytes).ok_or(Halt::Refused(AudioCase::Interface.into()))? {
         Wanted::Client | Wanted::Client2 | Wanted::Client3 => {}
         Wanted::Unknown | Wanted::Render => return Ok(done(refused(&mut state.guest, out, E_NOINTERFACE)?)),
-        Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store | Wanted::Capture => {
+        Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store | Wanted::Capture | Wanted::Clock | Wanted::Clock2 | Wanted::Simple | Wanted::Levels => {
             return Err(Halt::Refused(AudioCase::Interface.into()));
         }
     }

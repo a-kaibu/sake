@@ -1152,6 +1152,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdash"
+about = "GDI+ のペンの点線の形・長さの並び・始めの位置の設定と読み出しを測るゲスト (`guest/gdipdash.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipsave"
 about = "GDI+ の絵の BMP の保存 (GdipSaveImageToFile) で書かれるファイルと失敗を測るゲスト (`guest/gdipsave.c`)。"
 golden = true
@@ -6307,6 +6313,12 @@ about = "IAudioClient::Initialize の旗・周期・長さ・セッションの�
 golden = true
 
 [[guest]]
+name = "wasapiservice"
+about = "IAudioClient::GetService の時計と音量のゲスト (`guest/wasapiservice.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wasapiclient3"
 about = "IAudioClient2 と IAudioClient3 の照会・性質・共有の周期のゲスト (`guest/wasapiclient3.c`)。"
 golden = true
@@ -10916,6 +10928,12 @@ exit = 42
 [[guest]]
 name = "d2dclipswap"
 about = "Direct2D の切り抜きを積んだままの SetTarget のゲスト (`guest/d2dclipswap.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2doff"
+about = "Direct2D の TARGET のビットマップに描いて別の描く先へ描くゲスト (`guest/d2doff.c`)。"
 golden = true
 exit = 42
 
@@ -18713,6 +18731,16 @@ about = "1D のテクスチャの標本と読みを調べるゲスト (`guest/d3
 golden = true
 
 [[guest]]
+name = "d3d11wire"
+about = "辺だけを描く塗り方を調べるゲスト (`guest/d3d11wire.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11wire2"
+about = "辺だけを描く塗り方の遠近と切り取りを調べるゲスト (`guest/d3d11wire2.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -19254,6 +19282,13 @@ codepage = 1252
 [[guest]]
 name = "regdead"
 about = "消したレジストリのキーの取っ手 (`guest/regdead.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencbmp"
+about = "IWICBitmapEncoder の BMP のゲスト (`guest/wicencbmp.c`)。"
 golden = true
 exit = 42
 codepage = 1252

@@ -7,7 +7,7 @@ use sake_raster::fixed3d::Block;
 use sake_raster::shading::bias::{Bias, Step};
 use sake_raster::shading::indices::Width;
 use sake_raster::shading::math::short;
-use sake_raster::shading::mesh::{Cull, Viewport};
+use sake_raster::shading::mesh::{Cull, FillMode, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, LogicOp, Merge, Mix, Side, Stencil, Test, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
 use sake_raster::shading::texture::{Octets, Reach, Reduction, Sampler, Texels, Wide};
