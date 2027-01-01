@@ -1,6 +1,8 @@
+use sake_winapi::args::ComObject;
 use proptest::prelude::*;
 
 use super::operation::Kept;
+use super::operation::manager::{Opening, concluded};
 use super::lookup::{Child, Item, PassAt};
 use super::operation::script::{self, Item as Called};
 use super::parse::{self, Refusal, TAG};
@@ -85,6 +87,19 @@ proptest! {
     }
 
     #[test]
+    fn a_pass_answers_the_first_failure(results in proptest::collection::vec(any::<u32>(), 0..6), answer: u32) {
+        let opening = results.iter().fold(Opening::Accepted, |opening, result| opening.answered(*result));
+        let first = results.iter().copied().find(|result| result.cast_signed() < 0);
+        let mut effects = Effects::default();
+        let mut effect = Effect::default();
+        effect.run.open(opening);
+        effects.each.insert(1, effect);
+        prop_assert_eq!(concluded(&mut effects, ComObject(1), answer), first.unwrap_or(answer));
+        prop_assert_eq!(concluded(&mut effects, ComObject(1), answer), answer);
+        prop_assert_eq!(Opening::Closed.answered(answer), Opening::Closed);
+    }
+
+    #[test]
     fn only_a_string_copy_is_taken_from_the_script(text in proptest::collection::vec(1_u8..=255, 0..8), at in 0_u32..16) {
         let mut effects = Effects::default();
         let effect = Effect { script: vec![Called::Keep { at, text: text.clone() }, Called::AddRef], ..Effect::default() };
@@ -98,7 +113,7 @@ proptest! {
     #[test]
     fn the_script_makes_and_drops_each_shader_once(count in 0_usize..20) {
         let made = script::created(&(0..u32::try_from(count).unwrap()).collect::<Vec<_>>()).unwrap_or_default();
-        let dropped = script::released(count, &[], Vec::new()).unwrap_or_default();
+        let dropped = script::released(count, &[], script::Around::default()).unwrap_or_default();
         for index in 0..u32::try_from(count).unwrap_or_default() {
             prop_assert_eq!(made.iter().filter(|item| **item == Called::Create(index)).count(), 1);
             prop_assert_eq!(dropped.iter().filter(|item| **item == Called::Drop(index)).count(), 1);

@@ -23,7 +23,7 @@ impl Samplers {
     }
 
     /// `index` (16 未満) を宣言したか。
-    pub(super) const fn has(&self, index: u32) -> bool {
+    pub(super) const fn has(self, index: u32) -> bool {
         self.declared >> index & 1 != 0
     }
 
@@ -36,7 +36,7 @@ impl Samplers {
     }
 
     /// 標本 `index` を読む命令が座標に求める成分の位置。`extra` は w も読む命令。宣言していなければ `None`。
-    pub(super) const fn coordinate(&self, index: u32, extra: bool) -> Option<u32> {
+    pub(super) const fn coordinate(self, index: u32, extra: bool) -> Option<u32> {
         if index > 15 || !self.has(index) {
             return None;
         }
