@@ -17,6 +17,7 @@ mod builtins;
 mod construct;
 mod declared;
 mod emit;
+mod entry;
 mod expression;
 mod fixed;
 mod flow;
