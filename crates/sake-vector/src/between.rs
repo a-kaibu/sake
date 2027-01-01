@@ -46,7 +46,7 @@ impl Axis {
 }
 
 /// 画素 (`x`, `y`) の値。画の外は透けた黒。
-fn texel(image: &Image, (x, y): (i64, i64)) -> Pixel {
+pub(crate) fn texel(image: &Image, (x, y): (i64, i64)) -> Pixel {
     let held = u32::try_from(x).ok().zip(u32::try_from(y).ok());
     held.and_then(|(x, y)| image.color(Point { x, y })).absent(Absent::PastEnd, [0; 4])
 }
