@@ -9,6 +9,7 @@
 //! 元の画素とテクスチャの画素は `Rc` で分け持つ。書き換えるときだけ写すので、溜めた命令はその時のテクスチャを持ち続ける。
 
 mod pipeline;
+mod plane;
 mod raster;
 mod sample;
 
@@ -27,7 +28,8 @@ pub use self::pipeline::{Pipeline, DrawWords};
 pub use self::raster::{Blend, Channels, Corner, Dye, Mesh, Shade, Triangle};
 pub(crate) use self::raster::Outline;
 pub use self::sample::{Address, Filter, Mixing, Sheet};
-pub(crate) use self::sample::{Plane, mixed_share};
+pub(crate) use self::plane::Plane;
+pub(crate) use self::sample::mixed_share;
 
 /// 溜める命令の数の限り。超えたら塗る (画面を塗りつぶさずに描き続けるアプリで、列が伸び続けないように)。
 const MOST: usize = 4096;

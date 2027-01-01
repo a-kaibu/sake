@@ -58,7 +58,9 @@ impl<M: Machine> Processes<M> {
     pub(in crate::run) fn ptrace(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, asked: Tracing, spaces: &Users) -> Result<Result<u64, Case>, End> {
         let Tracing { request, thread, address, data } = asked;
         let caller = task.process.number();
-        let wanted = Request::numbered(request);
+        // (番号の意味は、呼んだプロセスの CPU の形で決まる)
+        let Some(layout) = M::ABI.layout() else { return Ok(Err(Case::Trace)) };
+        let wanted = Request::numbered(layout, request);
         if wanted == Some(Request::TraceMe) {
             return Ok(self.trace_me(task, spaces));
         }
@@ -105,6 +107,7 @@ impl<M: Machine> Processes<M> {
             Request::CallInformation => self.call_information(memories, task, asking)?,
             Request::Floats(set) => self.get_floats(memories, task, asking, set)?,
             Request::SetFloats(set) => self.set_floats(memories, task, asking, set)?,
+            Request::Absent => Err(Errno::Io.into()),
         };
         Ok(match answer {
             Ok(value) => Ok(value),

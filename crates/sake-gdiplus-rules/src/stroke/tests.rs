@@ -137,6 +137,16 @@ proptest! {
     }
 
     #[test]
+    fn a_figure_has_no_zero_pixel_pen(thickness in 0i32..4, scales: bool) {
+        let nib = Nib { thickness: Real::from_int(thickness), scales, ..HAIR };
+        let figure = nib.for_figure();
+        let widened = thickness == 0 && !scales;
+        let expected = if widened { (Real::ONE, Real::ONE) } else { (nib.thickness, nib.width) };
+        let same = figure.thickness.equals(expected.0) && figure.width.equals(expected.1);
+        prop_assert!(same);
+    }
+
+    #[test]
     fn a_thin_pen_is_cosmetic_under_the_identity(thickness in 0i32..10) {
         let same = Matrix::of([Real::ONE, Real::ZERO, Real::ZERO, Real::ONE, Real::ZERO, Real::ZERO]);
         let nib = Nib { thickness: Real::from_int(thickness), ..HAIR };

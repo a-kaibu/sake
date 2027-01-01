@@ -64,6 +64,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         98 => Call::Usage,
         99 => Call::System,
         100 => Call::Times,
+        101 => Call::Trace,
         102 | 107 => Call::User,
         103 => Call::Log,
         104 | 108 => Call::Group,

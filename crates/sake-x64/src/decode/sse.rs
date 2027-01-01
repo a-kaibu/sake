@@ -69,6 +69,8 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, 
         (0x28, _) if packed => load(true),
         (0x29, _) if packed => store(true, other),
         (0x2B, _) if packed => store(true, Xmm::Mem(modrm.memory()?)),
+        // LDDQU はメモリだけ。
+        (0xF0, Mandatory::Repne) => Sse::Move { aligned: false, way: Way::Load, xmm, other: Xmm::Mem(modrm.memory()?) },
         (0x2A, Mandatory::Rep | Mandatory::Repne) => Sse::ConvertFromInt { size, width: whole, dst: xmm, src: modrm.place(prefixes, whole) },
         (0x2C | 0x2D, Mandatory::Rep | Mandatory::Repne) => Sse::ConvertToInt { size, truncate: opcode == 0x2C, width: whole, dst: modrm.full(), src: other },
         (0x2E | 0x2F, _) if packed => Sse::CompareFlags { size, signaling: opcode == 0x2F, a: xmm, b: other },

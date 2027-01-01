@@ -1,7 +1,9 @@
 //! 開いている輪の全てと、分け合うメモリへの窓。
 
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Part, Ring, Shared};
+use sake_files::Files;
+use sake_files::store::Store;
+use sake_linux_core::uring::{Part, Polls, Ring, Shared, Timers};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_process::abort::Abort;
 use sake_process::space::{Object, Space, Spaces};
@@ -16,6 +18,21 @@ pub(super) struct Instance {
     pub(super) flags: u32,
     /// 作ったスレッドの番号。
     pub(super) submitter: u32,
+    /// 待っている時間切れ。
+    pub(super) timers: Timers,
+    /// 使えるのを待っている要求。
+    pub(super) polls: Polls,
+    /// 答えを待っている `enter`。鍵はスレッドの番号。
+    pub(super) waiters: BTreeMap<u32, Waiter>,
+}
+
+/// 答えを待っている `enter`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Waiter {
+    /// 待ち始めたときの、終わった時間切れの数。
+    pub(super) ended: u32,
+    /// 待つのをやめる、起きてからの時刻。
+    pub(super) deadline: Option<u64>,
 }
 
 /// 開いている輪の全て。全てのプロセスで分け合う。
@@ -36,6 +53,21 @@ impl Rings {
         self.0.get(&number)
     }
 
+    /// 番号と輪の組。
+    pub(super) fn instances(&self) -> impl Iterator<Item = (u64, &Instance)> {
+        self.0.iter().map(|(&number, instance)| (number, instance))
+    }
+
+    /// 番号と輪の組 (変えられる)。
+    pub(super) fn instances_mut(&mut self) -> impl Iterator<Item = (u64, &mut Instance)> {
+        self.0.iter_mut().map(|(&number, instance)| (number, instance))
+    }
+
+    /// スレッド `thread` が答えを待っている輪の番号。
+    pub(super) fn awaited_by(&self, thread: u32) -> Option<u64> {
+        self.instances().find(|(_, instance)| instance.waiters.contains_key(&thread)).map(|(number, _)| number)
+    }
+
     /// 開いている輪が無いか。
     pub(crate) const fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -46,15 +78,19 @@ impl Rings {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 残る輪は `open` か `mapped` にある @test(uring::rings_behave_like_linux)
-    pub(crate) fn release<R: Region>(&mut self, spaces: &mut Spaces<R>, open: &[u64], mapped: &BTreeSet<u64>) -> Result<(), End> {
+    pub(crate) fn release<R: Region, S: Store>(&mut self, (spaces, files): (&mut Spaces<R>, &mut Files<S>), mapped: &BTreeSet<u64>) -> Result<(), End> {
+        let open = files.rings();
         let mut gone = Vec::new();
         for number in self.0.keys() {
-            if !open.contains(number) && !mapped.contains(number) {
+            if !open.contains(number) && !mapped.contains(number) && self.0.get(number).is_some_and(|instance| instance.waiters.is_empty()) {
                 gone.push(*number);
             }
         }
         for number in gone {
-            self.0.remove(&number);
+            // (待っていた要求は取り消し、持っていた開いたものを放す)
+            for poll in self.0.remove(&number).iter().flat_map(|instance| instance.polls.newest_first()).filter(|poll| poll.held) {
+                files.unhold(poll.description).map_err(crate::run::broken)?;
+            }
             for part in [Part::Rings, Part::Entries] {
                 spaces.discard_sparse(Object::Queue { number, part: part.index() })?;
             }

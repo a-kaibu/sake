@@ -15,7 +15,7 @@ pub(super) fn world(users: u32, busy: Status, lent: bool) -> Option<World> {
     let format = PixelFormat::of(0x0026_200a)?;
     let plane = Plane { format, width: 3, height: 3, stride: 12, scan0: PIXELS };
     let loan = lent.then_some(Loan { x: 0, y: 0, height: 1 });
-    let held = Sheet { plane, palette: Palette::default(), loan, busy, users, owned: false, flags: plane.format.image_flags(), source: None, resolution: Resolution::of_meters([2835, 2835]) };
+    let held = Sheet { plane, palette: Palette::default(), loan, busy, users, block: None, flags: plane.format.image_flags(), source: None, resolution: Resolution::of_meters([2835, 2835]) };
     let mut sheets = Sheets::default();
     sheets.held.insert(0, held);
     sheets.made = 1;
@@ -69,7 +69,7 @@ proptest! {
         prop_assert_eq!(done, Ok(Step::Done(status(Status::Ok))));
         prop_assert_eq!(world.images.get(&9).copied(), Some(Image::of(1)));
         prop_assert_eq!(world.sheets.held.get(&0).map(|sheet| sheet.users), Some(1));
-        prop_assert_eq!(world.sheets.held.get(&1).map(|sheet| (sheet.users, sheet.owned, sheet.resolution, sheet.plane.scan0)), Some((1, true, Resolution::of_meters([2835, 2835]), COPY)));
+        prop_assert_eq!(world.sheets.held.get(&1).map(|sheet| (sheet.users, sheet.block, sheet.resolution, sheet.plane.scan0)), Some((1, Some(COPY), Resolution::of_meters([2835, 2835]), COPY)));
         prop_assert!(world.pixels.contains(&COPY));
         prop_assert_eq!(pixel_at(&world, PIXELS, 1, 2), Some(8));
         prop_assert_eq!(pixel_at(&world, COPY, 1, 2), Some(argb));

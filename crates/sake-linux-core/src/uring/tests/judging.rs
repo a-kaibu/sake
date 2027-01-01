@@ -27,7 +27,7 @@ proptest! {
     fn entries_are_judged_as_linux_does(opcode in prop_oneof![any::<u8>(), Just(0_u8)], flags in any::<u8>(), priority in 0_u16..2, personality in 0_u16..2, user_data in any::<u64>()) {
         let entry = Entry { opcode, flags, priority, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data, buffer_index: 0, personality, file_index: 0 };
         let refused = |number: i32| Verdict::Refused(Completion { user_data, result: number.wrapping_neg(), flags: 0 });
-        let held = [0, 1, 2, 3, 19, 22, 23].contains(&opcode);
+        let held = [0, 1, 2, 3, 6, 7, 11, 12, 14, 19, 22, 23].contains(&opcode);
         let (reads, moves) = (opcode == 1 || opcode == 22, [1, 2, 22, 23].contains(&opcode));
         let fixed = flags & 0x01 != 0;
         let expected = if opcode >= 55 || flags & 0x80 != 0 {
@@ -44,6 +44,11 @@ proptest! {
             Some(Verdict::Done { completion: Completion { user_data, result: 0, flags: 0 }, quiet: flags & 0x40 != 0 })
         } else if priority != 0 {
             Some(refused(22))
+        } else if opcode == 11 || (fixed && opcode == 12) {
+            // (長さが 1 でない時間切れと、登録した記述子を指す取り消し)
+            Some(refused(22))
+        } else if [6, 7, 12, 14].contains(&opcode) && !(fixed && opcode == 6) {
+            None
         } else if fixed && opcode == 19 {
             Some(refused(9))
         } else if fixed {
@@ -105,7 +110,7 @@ proptest! {
         prop_assert_eq!((bytes[0], usize::from(bytes[1])), (54, listed));
         for (opcode, entry) in bytes[16..].chunks(8).enumerate() {
             prop_assert_eq!(usize::from(entry[0]), opcode);
-            prop_assert_eq!(entry[2], u8::from([0, 1, 2, 3, 19, 22, 23].contains(&opcode)));
+            prop_assert_eq!(entry[2], u8::from([0, 1, 2, 3, 6, 7, 11, 12, 14, 19, 22, 23].contains(&opcode)));
         }
     }
 }

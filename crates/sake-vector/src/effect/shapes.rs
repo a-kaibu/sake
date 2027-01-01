@@ -6,6 +6,7 @@ use sake_geom::Point;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_save::Save;
 
+use crate::between::texel;
 use crate::image::{Image, Pixel};
 use crate::matrix::Matrix;
 use crate::real::Real;
@@ -239,10 +240,7 @@ impl Warp {
 fn taken(image: &Image, sampling: Sampling, (u, v): (i64, i64)) -> Pixel {
     let [width, height] = image.pixels().map(i64::from);
     let inside = u >= 0 && v >= 0 && u < width.saturating_mul(8) && v < height.saturating_mul(8);
-    let at = |x: i64, y: i64| {
-        let held = u32::try_from(x).ok().zip(u32::try_from(y).ok());
-        held.and_then(|(x, y)| image.color(Point { x, y })).absent(Absent::PastEnd, [0; 4])
-    };
+    let at = |x: i64, y: i64| texel(image, (x, y));
     match sampling {
         // 左と上の端にちょうど当たる点は透けた黒になる。
         Sampling::Nearest if inside && u > 0 && v > 0 => at(u.div_euclid(8), v.div_euclid(8)),

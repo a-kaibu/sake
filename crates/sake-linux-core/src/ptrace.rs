@@ -10,12 +10,14 @@ use crate::signals::Cause;
 
 mod follow;
 mod inquiry;
+mod layout;
 mod request;
 mod stop;
 pub use self::request::{Request, Asked, Options};
 pub use self::stop::{Stop, Origin, Onward};
 pub use self::follow::{Event, Events, Birth, Following};
 pub use self::inquiry::{register_set, described, Regset, Called, Range, Place};
+pub use self::layout::Layout;
 
 /// 再開の仕方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -227,17 +229,6 @@ impl Credentials {
         let same = self.user.number() == target.user.number() && self.group.number() == target.group.number() && target.dumpable;
         (same || reach.capable) && reach.covers()
     }
-}
-
-/// 命令の並び `code` の始めの命令が、EFLAGS を丸ごと積み戻す (popf・iret) か。一命令ごとの実行で立てた TF は、その命令の後は
-/// プログラム自身のものになる (Linux の `is_setting_trap_flag`)。
-///
-/// # 契約
-/// - 後: 接頭辞を飛ばした先の命令が popf (0x9D) か iret (0xCF) のときだけ真 @test(sake-linux-core ptrace::tests::only_popf_and_iret_load_the_trap_flag)
-#[must_use]
-pub fn loads_flags(code: &[u8]) -> bool {
-    let opcode = code.iter().find(|byte| !matches!(**byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3));
-    matches!(opcode, Some(0x9D | 0xCF))
 }
 
 #[cfg(test)]

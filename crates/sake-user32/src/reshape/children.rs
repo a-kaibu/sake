@@ -15,7 +15,8 @@ pub(super) fn children_case(user: &User, hwnd: Hwnd, update: &Region) -> Result<
     let window = user.window(hwnd.0).ok_or(User32Case::ReshapeWhileDirty)?;
     let on_screen = update.offset(Point { x: i64::from(window.client().left), y: i64::from(window.client().top) });
     // 描き直しを待っていた子は、見える子も描き直す列 ([`crate::exposure::resized`]、guest/movedirty.golden の dirty) が受ける。
-    if user.dirty(hwnd) && crate::child::shift::shown::repaints(user, hwnd, window.window).is_some() {
+    // その場で描かない子は、子孫も次の WM_PAINT で描く (guest/listgrow.golden の edged.dirty)。
+    if crate::child::shift::shown::deferred(user, hwnd) || user.dirty(hwnd) && crate::child::shift::shown::repaints(user, hwnd, window.window).is_some() {
         return Ok(());
     }
     for child in window.children.iter().filter_map(|child| user.windows.get(child)).filter(|child| child.visible()) {

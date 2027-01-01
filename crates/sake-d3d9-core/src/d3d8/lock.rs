@@ -8,7 +8,7 @@ use sake_winapi::args::{ComObject, Flags, Index, ValueType};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::image::{Area, LOCK_NO_DIRTY_UPDATE, LOCK_READONLY, LockFlags, Manner, Placed, Shape, takes_flags};
+use super::image::{Area, LOCK_NO_DIRTY_UPDATE, LOCK_READONLY, LockFlags, Manner, POOL_MANAGED, Placed, Shape, takes_flags};
 use super::query::Shaped;
 use super::resource::Resourcing;
 use super::texture::Subresource;
@@ -83,7 +83,7 @@ fn lock<K: Latching>(state: Resourcing<'_, K>, spot: Spot, Request { out, part, 
     let writes = flags & (LOCK_READONLY | LOCK_NO_DIRTY_UPDATE) == 0;
     let found = latch(objects, spot)?.0;
     *found.locked = true;
-    if writes {
+    if writes && shape.pool != POOL_MANAGED {
         *found.seen = None;
     }
     if let (Spot::Level { texture, index }, true) = (spot, writes) {
@@ -108,7 +108,7 @@ fn unlock<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<Answer, Hal
 ///
 /// # 契約
 /// - 拒む: テクスチャでない、無い段、読めない引数、書けない出力先なら止まる
-/// - 後: 段の Lock の答え @test(tests::only_system_memory_first_levels_are_marked)
+/// - 後: 段の Lock の答え @test(tests::only_copied_first_levels_are_marked)
 ///
 /// # Errors
 /// 上の拒む場合。
@@ -121,7 +121,7 @@ pub fn lock_texture<K: Latching>(state: Resourcing<'_, K>, (this, level, out, pa
 ///
 /// # 契約
 /// - 拒む: テクスチャでないか、無い段なら止まる
-/// - 後: 段の Unlock の答え @test(tests::only_system_memory_first_levels_are_marked)
+/// - 後: 段の Unlock の答え @test(tests::only_copied_first_levels_are_marked)
 ///
 /// # Errors
 /// 上の拒む場合。
@@ -201,7 +201,9 @@ fn add_dirty<K: Latching>(state: Resourcing<'_, K>, this: ComObject, face: u32, 
         return invalid();
     }
     touch(objects, this.0, index, &span)?;
-    *latch(objects, Spot::Level { texture: this.0, index })?.0.seen = None;
+    if first.pool != POOL_MANAGED {
+        *latch(objects, Spot::Level { texture: this.0, index })?.0.seen = None;
+    }
     Ok(Answer::new(D3D_OK))
 }
 

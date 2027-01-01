@@ -239,18 +239,23 @@ impl<S: Store> Disk<S> {
         self.files.supply(b"/etc/resolv.conf", SYSTEM, ACCOUNTS_MODE, contents)
     }
 
+    /// 外の口の番号 `outside` の口。
+    pub(crate) const fn port_of(outside: u32) -> Port {
+        match outside {
+            INPUT => Port::Input,
+            OUTPUT => Port::Output(Stream::Out),
+            // (`new` の付けた三つの番号の残り)
+            _ => Port::Output(Stream::Err),
+        }
+    }
+
     /// 記述子 `fd` の指す、外への口。
     ///
     /// # 契約
     /// - 拒む: 開いていなければその理由
     /// - 後: 標準の入出力か、その写しなら口、他は `None` @test(files_match_linux)
     pub(crate) fn port(&self, fd: u32) -> Answer<Option<Port>> {
-        Ok(self.files.beyond(fd.cast_signed())?.map(|outside| match outside {
-            INPUT => Port::Input,
-            OUTPUT => Port::Output(Stream::Out),
-            // (`new` の付けた三つの番号の残り)
-            _ => Port::Output(Stream::Err),
-        }))
+        Ok(self.files.beyond(fd.cast_signed())?.map(Self::port_of))
     }
 }
 
