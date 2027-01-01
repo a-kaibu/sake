@@ -6429,6 +6429,11 @@ about = "凹凸の段の次の立方体と体積のテクスチャを測る Dire
 golden = true
 
 [[guest]]
+name = "d3d8copytex"
+about = "CopyRects でテクスチャの段へ写した中身の出方を測る Direct3D 8 のゲスト (`guest/d3d8copytex.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
