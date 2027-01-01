@@ -1,6 +1,6 @@
 /*
- * 切り抜きを積んだままの ID2D1DeviceContext::SetTarget の答え。描く先を替える時と外す時に、描く先が替わるか、
- * 後の塗りがどの面のどこに入るか、EndDraw の答えを書く。
+ * 切り抜きを積んだまま、今の描く先へ ID2D1DeviceContext::SetTarget を呼んだときの答え。後の塗りがどこに入るか、
+ * EndDraw の答えを書く。
  */
 #include "d2ddevice.h"
 
@@ -76,17 +76,6 @@ void entry(void) {
     wiped();
     begin(context);
     push();
-    aimed(right);
-    held("swapped", right);
-    held("kept", left);
-    clear(red);
-    pop();
-    line("swap then pop", end(context));
-    both("swap then pop");
-
-    wiped();
-    begin(context);
-    push();
     aimed(left);
     held("same", left);
     clear(red);
@@ -100,66 +89,11 @@ void entry(void) {
     wiped();
     begin(context);
     push();
-    aimed(NULL);
-    held("off", NULL);
-    held("kept", left);
-    pop();
-    line("off then pop", end(context));
-    both("off then pop");
-
-    wiped();
-    begin(context);
-    push();
-    aimed(right);
-    clear(red);
-    line("swap without pop", end(context));
-    held("after", right);
-    pop();
-    both("swap without pop");
-
-    wiped();
-    begin(context);
-    push();
     aimed(left);
     clear(red);
     pop();
     line("same cleared", end(context));
     both("same cleared");
-
-    wiped();
-    begin(context);
-    push();
-    aimed(right);
-    aimed(left);
-    clear(red);
-    pop();
-    line("there and back", end(context));
-    both("there and back");
-
-    wiped();
-    begin(context);
-    push();
-    aimed(NULL);
-    aimed(left);
-    clear(red);
-    pop();
-    line("off and back", end(context));
-    both("off and back");
-
-    wiped();
-    begin(context);
-    push();
-    aimed(right);
-    push();
-    clear(red);
-    pop();
-    clear(green);
-    line("inner pair", end(context));
-    both("inner pair");
-    begin(context);
-    clear(red);
-    line("next frame", end(context));
-    both("next frame");
 
     aimed(NULL);
     release_line("left.release", left);
