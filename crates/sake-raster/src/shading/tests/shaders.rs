@@ -68,7 +68,7 @@ impl Sampling for Seven {
     }
 
     fn extent(&self, _view: usize, _level: u32) -> crate::shading::sizes::Extent {
-        crate::shading::sizes::Extent::default()
+        crate::shading::sizes::Extent { size: Some([7; 3]), layers: 7, levels: 7 }
     }
 
     fn texel(&self, _view: usize, _at: &Register) -> Register {
