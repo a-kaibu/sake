@@ -30,8 +30,13 @@ impl PageRights {
     /// 同じ読み・書き・実行を許す権限。
     #[must_use]
     pub fn prot(self) -> Prot {
-        let asked = [(self.read, Access::Read), (self.write, Access::Write), (self.execute, Access::Execute)];
-        asked.into_iter().filter(|(given, _)| *given).fold(Prot::NONE, |prot, (_, access)| prot.with(access))
+        let mut prot = Prot::NONE;
+        for (given, access) in [(self.read, Access::Read), (self.write, Access::Write), (self.execute, Access::Execute)] {
+            if given {
+                prot = prot.with(access);
+            }
+        }
+        prot
     }
 }
 
