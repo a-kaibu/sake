@@ -9,7 +9,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use crate::keys::{Form, Keys, Opened, Stop, finish, lost};
+use crate::keys::{Form, Keys, Need, Opened, Stop, finish, lost};
 use crate::names::{Spelling, walk};
 
 /// `RegDeleteKeyEx(キー, 名前, access, reserved)`: `access` の WOW64 の印でキーの見え方を選ぶ。
@@ -45,7 +45,7 @@ fn delete(keys: &mut Keys<'_>, chars: Encoding, (key, name, access, reserved): (
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
     let name = keys.name(chars, name)?;
-    let from = keys.opened(key)?.id;
+    let from = keys.opened(key, Need::Nothing)?.id;
     let from = keys.view_start(key, from, (&name, access))?.map_err(Stop::Told)?;
     let id = walk(keys.registry, from, &name, Spelling::Strict)?.ok_or(Stop::Told(WinError::FILE_NOT_FOUND))?;
     if !keys.whole(id)?.children.is_empty() {
@@ -72,7 +72,7 @@ pub fn reg_delete_tree<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va)) -> Result<
 /// [`reg_delete_tree`] の中身。
 fn delete_tree(keys: &mut Keys<'_>, chars: Encoding, (key, name): (Hkey, Va)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
-    let Opened { id: from, rights } = keys.opened(key)?;
+    let Opened { id: from, rights } = keys.opened(key, Need::Nothing)?;
     let top = walk(keys.registry, from, &name, Spelling::Strict)?.ok_or(Stop::Told(WinError::FILE_NOT_FOUND))?;
     let mut below = Vec::new();
     let mut pending = vec![top];

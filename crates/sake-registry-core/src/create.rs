@@ -11,7 +11,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::RegistryCase;
 use crate::class::Class;
-use crate::keys::{Form, Keys, PREDEFINED_FIRST, Stop, finish, refused};
+use crate::keys::{Form, Keys, Need, Unusable, PREDEFINED_FIRST, Stop, finish, refused};
 use crate::names::{Spelling, child, parts};
 use crate::tree::{Known, Lasting, Registry};
 
@@ -78,6 +78,7 @@ pub(crate) fn create_path(registry: &mut Registry, from: KeyId, name: &[u16], (n
 ///   揮発のキーの下に残るキーを作る呼び出しは ERROR_CHILD_MUST_BE_VOLATILE で `*result` を NULL にする (途中のキーが在ったときだけ最後の
 ///   引数に REG_OPENED_EXISTING_KEY を書く) @test(sake::guests regvolatile::the_default_host_matches_windows)。
 ///   NULL の名前は何も書かずに ERROR_BADKEY、空の名前は親のキーを新しいハンドルで開く @test(sake::guests regempty::the_default_host_matches_windows)。
+///   消したキーは `*result` を NULL にして ERROR_KEY_DELETED @test(sake::guests regdead::the_default_host_matches_windows)。
 ///   キーでないハンドルは ERROR_INVALID_HANDLE @test(sake-registry-core::open tests::a_created_key_opens_by_any_spelling)
 ///   @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests regw::the_default_host_matches_windows)
 ///
@@ -104,7 +105,11 @@ fn create_ex(keys: &mut Keys<'_>, chars: Encoding, (key, name, reserved, class, 
         return Err(Stop::Told(BAD_KEY));
     }
     let name = keys.name(chars, name)?;
-    let from = keys.opened(key)?.id;
+    let from = match keys.lookup(key, Need::Nothing)? {
+        Ok(opened) => opened.id,
+        Err(refusal @ Unusable::Refused(_)) => return Err(keys.cleared(result, refusal.error())),
+        Err(Unusable::NotAKey) => return Err(Stop::Told(WinError::INVALID_HANDLE)),
+    };
     let from = match keys.view_start(key, from, (&name, access))? {
         Ok(from) => from,
         Err(error) => return Err(keys.cleared(result, error)),
@@ -142,10 +147,10 @@ pub fn reg_create_key<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va, HandleOut)) 
 /// [`reg_create_key`] の中身。
 fn create(keys: &mut Keys<'_>, chars: Encoding, (key, name, result): (Hkey, Va, HandleOut)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
-    let from = keys.opened_into(key, result)?.id;
-    if name.is_empty() {
+    if name.is_empty() && keys.is_key(key)? {
         return if key.0 < PREDEFINED_FIRST { Err(Stop::Told(BAD_KEY)) } else { Ok(keys.put_handle(result, key.0)?) };
     }
+    let from = keys.opened_into(key, result)?.id;
     let Path::Reached(at, _) = create_path(keys.registry, from, &name, (keys.now, Lasting::Kept, &Class::default()))? else {
         return Err(keys.cleared(result, CHILD_MUST_BE_VOLATILE));
     };

@@ -14,7 +14,7 @@ use sake_winapi::step::{Answer, Halt};
 use crate::answers::{Lengths, Reading, Room, Slot, name_room, narrow, read_as, unit_of, value_slot};
 use crate::cases::RegistryCase;
 use crate::class::{Listed, Written, listed};
-use crate::keys::{Form, Keys, Opened, Stop, finish, len32, refused};
+use crate::keys::{Form, Keys, Need, Unusable, Opened, Stop, finish, len32, refused};
 use crate::values::Receivers;
 
 /// ERROR_NO_MORE_ITEMS
@@ -80,13 +80,9 @@ struct Listing {
     written: Option<u64>,
 }
 
-/// キー `key` の番号 `index` の子。
-fn child_at(keys: &mut Keys<'_>, key: Hkey, index: Index) -> Result<Listing, Stop> {
-    let Opened { id, rights } = keys.opened(key)?;
+/// 開いたキーの番号 `index` の子。
+fn child_at(keys: &Keys<'_>, Opened { id, .. }: Opened, index: Index) -> Result<Listing, Stop> {
     let node = keys.whole(id)?;
-    if !rights.enumerate() {
-        return Err(Stop::Told(WinError::ACCESS_DENIED));
-    }
     let child = node.children.ids().nth(host_len(index.0)).ok_or(Stop::Told(NO_MORE_ITEMS))?;
     let node = keys.node(child)?;
     Ok(Listing { name: node.name.clone(), class: node.class.units().to_vec(), written: node.written })
@@ -108,7 +104,8 @@ pub fn reg_enum_key<F: Form>(mut keys: Keys<'_>, args: (Hkey, Index, Va, Capacit
 
 /// [`reg_enum_key`] の中身。
 fn enum_key(keys: &mut Keys<'_>, chars: Encoding, (key, index, name, room): (Hkey, Index, Va, Capacity)) -> Result<(), Stop> {
-    let child = child_at(keys, key, index)?.name;
+    let opened = keys.opened(key, Need::Enumerate)?;
+    let child = child_at(keys, opened, index)?.name;
     put_name(keys, name, room, &spelled(chars, keys.code_page, &child)?)
 }
 
@@ -134,7 +131,17 @@ fn enum_key_ex(keys: &mut Keys<'_>, chars: Encoding, (key, index, name, len, res
     if reserved.get() != 0 || len.get() == 0 || (class.get() != 0 && class_len.get() == 0) {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
-    let Listing { name: child, class: units, written } = child_at(keys, key, index)?;
+    let opened = match keys.lookup(key, Need::Enumerate)? {
+        Ok(opened) => opened,
+        Err(refusal @ Unusable::Refused(_)) => {
+            if chars == Encoding::Wide {
+                keys.put(class_len, 0)?;
+            }
+            return Err(Stop::Told(refusal.error()));
+        }
+        Err(Unusable::NotAKey) => return Err(Stop::Told(WinError::INVALID_HANDLE)),
+    };
+    let Listing { name: child, class: units, written } = child_at(keys, opened, index)?;
     let child = spelled(chars, keys.code_page, &child)?;
     let room = Capacity(keys.argument(len)?);
     keys.put_time(time, written)?;
@@ -183,11 +190,17 @@ fn enum_value(keys: &mut Keys<'_>, chars: Encoding, (key, index, name, len, rese
     if reserved.get() != 0 || name.get() == 0 || len.get() == 0 || (data.get() != 0 && size.get() == 0) {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
-    let Opened { id, rights } = keys.opened(key)?;
+    let Opened { id, .. } = match keys.lookup(key, Need::Query)? {
+        Ok(opened) => opened,
+        Err(refusal @ Unusable::Refused(_)) => {
+            if chars == Encoding::Wide {
+                keys.put_absent(Receivers { kind, data, size })?;
+            }
+            return Err(Stop::Told(refusal.error()));
+        }
+        Err(Unusable::NotAKey) => return Err(Stop::Told(WinError::INVALID_HANDLE)),
+    };
     let node = keys.valued(id)?;
-    if !rights.query() {
-        return Err(Stop::Told(WinError::ACCESS_DENIED));
-    }
     let Some(value) = node.values.get(host_len(index.0)) else {
         if chars == Encoding::Wide {
             keys.put_absent(Receivers { kind, data, size })?;
