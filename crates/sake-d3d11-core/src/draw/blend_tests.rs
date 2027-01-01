@@ -13,8 +13,3 @@ proptest! {
         prop_assert_eq!(own.get(2..), words.get(from..from.saturating_add(10)));
     }
 }
-
-#[test]
-fn the_first_word_asks_for_alpha_coverage() {
-    assert_eq!([&[][..], &[0, 1], &[1, 0]].map(super::alpha_to_coverage), [false, false, true]);
-}

@@ -13,6 +13,8 @@ use sake_raster::shading::texture::{Octets, Reach, Reduction, Sampler, Texels, W
 use sake_raster::single::trunc_i32;
 use sake_raster::texel::encode::SIGN;
 mod areas;
+mod coverage;
+pub use self::coverage::alpha_to_coverage;
 pub use areas::*;
 
 /// 一つの描く命令の、使う頂点の番号の幅の限り。
@@ -60,15 +62,6 @@ pub fn for_target(words: &[u32], target: usize) -> Vec<u32> {
         made.push(word(words, from.saturating_add(more)));
     }
     made
-}
-
-/// 混ぜる状態の語が、出力の 0 番のアルファから覆いを作るか。
-///
-/// # 契約
-/// - 後: 先頭の語 (AlphaToCoverageEnable) が 0 でなければ真 @test(the_first_word_asks_for_alpha_coverage)
-#[must_use]
-pub fn alpha_to_coverage(words: &[u32]) -> bool {
-    word(words, 0) != 0
 }
 
 /// 混ぜる状態の語と、文脈の係数と標本の覆いから、描く先への書き方。

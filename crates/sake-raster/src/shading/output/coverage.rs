@@ -1,25 +1,16 @@
 //! アルファから覆いを作る (AlphaToCoverageEnable)。標本が一つの描く先では、画素の位置で決まる 8x8 の閾値を、アルファが超えた画素だけを塗る
 //! (guest/d3d11a2c.golden)。
 
-/// 画素の列と行の、8 で割った余りで引く閾値の順位 (0 から 63)。
-const RANKS: [[u8; 8]; 8] = [
-    [0, 32, 8, 40, 2, 34, 10, 42],
-    [48, 16, 56, 24, 50, 18, 58, 26],
-    [12, 44, 4, 36, 14, 46, 6, 38],
-    [60, 28, 52, 20, 62, 30, 54, 22],
-    [3, 35, 11, 43, 1, 33, 9, 41],
-    [51, 19, 59, 27, 49, 17, 57, 25],
-    [15, 47, 7, 39, 13, 45, 5, 37],
-    [63, 31, 55, 23, 61, 29, 53, 21],
-];
+use crate::dither::BAYER8;
+use sake_num::{Absent, OrAbsent as _};
 
 /// 画素 (`column`, `row`) の閾値。順位 r の閾値は (67 + 6r) / 512。
 ///
 /// # 契約
 /// - 後: 0 より大きく 1 より小さい @test(every_place_has_its_own_threshold)
 fn threshold(column: u16, row: u16) -> f32 {
-    let line = RANKS.get(usize::from(row & 7)).copied().unwrap_or_default();
-    let rank = line.get(usize::from(column & 7)).copied().unwrap_or_default();
+    let at = usize::from(row & 7).saturating_mul(8).saturating_add(usize::from(column & 7));
+    let rank = BAYER8.as_flattened().get(at).copied().absent(Absent::PastEnd, 0);
     f32::from(u16::from(rank).saturating_mul(6).saturating_add(67)) / 512.0
 }
 

@@ -37,7 +37,7 @@ pub(super) fn colored(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline<Id>) -
     let unknown = || unsupported(api, D3d11Case::DrawState);
     let mut made = Colored { colors: Vec::new(), planes: Vec::new(), alpha_coverage: false };
     let blend = words(dxgi, pipeline, Slot::Blend, Class::Blend);
-    made.alpha_coverage = blend.as_deref().is_some_and(alpha_to_coverage);
+    made.alpha_coverage = blend.is_some_and(alpha_to_coverage);
     for number in 0..TARGETS {
         let Some((id, surface, format)) = target(dxgi, api, pipeline, Slot::Target(number))? else { continue };
         if made.surface().is_some_and(|first| (first.width, first.height) != (surface.width, surface.height)) {
