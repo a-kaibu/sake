@@ -38,7 +38,10 @@ static void report(const char *label, HANDLE given, LONG result, HANDLE key) {
     number("handle", kind(given, key));
     if (kind(given, key) == 1) {
         static const unsigned char byte = 1;
-        number("write", (DWORD)RegSetValueExA(key, "probe", 0, 3, &byte, 1));
+        /* 予め決まったキーを開き直した取っ手には書かない (値が根のキーに残る)。 */
+        if (given != HKCU && given != HKLM) {
+            number("write", (DWORD)RegSetValueExA(key, "probe", 0, 3, &byte, 1));
+        }
         number("close", (DWORD)RegCloseKey(key));
         number("again", (DWORD)RegCloseKey(key));
     }
