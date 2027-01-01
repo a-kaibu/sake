@@ -2,7 +2,6 @@
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
 use kome::Instant;
-use sake_mac_core::identity;
 use sake_core::host::{Clock, Console, WallClock};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
@@ -39,15 +38,10 @@ const PATH_MAX: u64 = 1024;
 const BAD_ADDRESS: u8 = 14;
 /// 番地に何も無いか、置けない errno (ENOMEM)。
 const NO_MEMORY: u8 = 12;
-/// 端末でない、または知らない命令の errno (ENOTTY)。
+/// 端末でない記述子への端末の命令 (`ENOTTY`)。
 const NOT_TERMINAL: u8 = 25;
 /// 始めたプロセスの親の番号 (launchd)。
 const PARENT: u32 = 1;
-/// `ioctl` の `FIOCLEX` と `FIONCLEX`。
-const SET_CLOSE_ON_EXEC: u64 = 0x2000_6601;
-const CLEAR_CLOSE_ON_EXEC: u64 = 0x2000_6602;
-/// 端末の設定を聞く ioctl の命令 (TIOCGETA)。`isatty` はこれで端末かどうかを知る。
-const TERMINAL_ATTRIBUTES: u64 = 0x4048_7413;
 /// fcntl の命令のありうる番号。これより大きい番号は、どの版にも無い。
 const COMMANDS: i32 = 200;
 
@@ -62,7 +56,6 @@ mod io;
 mod messaging;
 mod names;
 mod switching;
-use switching::{Asked, Current, Group};
 mod outcome;
 mod pipe;
 mod poll;
@@ -225,11 +218,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             // getpid(2)・getppid(2)・getuid(2)・geteuid(2)・getgid(2)・getegid(2)
             20 => Ok((self.files.process().0.into(), 0)),
             39 => Ok((PARENT.into(), 0)),
-            23 => switching::become_number(Current(self.files.identity().user), Asked(low32(a))),
-            181 => switching::become_number(Current(self.files.identity().group), Asked(low32(a))),
-            // setgroups(2): 特権の無いプロセスは替えられない
-            80 => Err(Stop::Errno(identity::NOT_PERMITTED)),
-            82 => self.set_group(Asked(low32(a)), Group(low32(b))),
+            23 | 80 | 82 | 181 => self.switch(number, low32(a), low32(b)),
             24 | 25 => Ok((self.files.identity().user.into(), 0)),
             43 | 47 => Ok((self.files.identity().group.into(), 0)),
             33 => self.named(a, |files, path| files.may(path, mode(b) & 7)),
@@ -245,11 +234,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok((signed(read.into()).0, signed(write.into()).0))
             }
             // ioctl(2): どの記述子も端末ではない
-            54 if b == SET_CLOSE_ON_EXEC || b == CLEAR_CLOSE_ON_EXEC => Ok(self.files.set_close_on_exec(int(a), b == SET_CLOSE_ON_EXEC).map(|()| DONE)?),
-            54 => match (self.files.stat_open(int(a))?, b) {
-                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. }, TERMINAL_ATTRIBUTES) => Err(Stop::Errno(NOT_TERMINAL)),
-                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. }, _) => Err(Stop::Unmeasured(Case::Command)),
-            },
+            54 => self.control(int(a), b),
             57 => self.pair(a, b, |files, to, path| files.make_link(to, Path::here(path))),
             58 => {
                 let path = self.text(a)?;
