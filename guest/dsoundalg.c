@@ -22,6 +22,7 @@ typedef HRESULT(WINAPI *GETBCAPS)(void *self, void *caps);
 typedef HRESULT(WINAPI *GETDWORD)(void *self, DWORD *out);
 typedef HRESULT(WINAPI *PLAY)(void *self, DWORD reserved, DWORD priority, DWORD flags);
 typedef HRESULT(WINAPI *STOP)(void *self);
+typedef HRESULT(WINAPI *DUP)(void *self, void *source, void **out);
 
 static void poke16(void *bytes, DWORD at, DWORD value) {
     WORD *p = (WORD *)((BYTE *)bytes + at);
@@ -119,6 +120,25 @@ static const GUID ALG_UNKNOWN = {0x12345678, 0x1234, 0x5678, {1, 2, 3, 4, 5, 6, 
 static const GUID ALG_HRTF_FULL = {0xc2413340, 0x1c1b, 0x11d2, {0x94, 0xf5, 0x00, 0xc0, 0x4f, 0xc2, 0x8a, 0xca}};
 static const GUID ALG_HRTF_LIGHT = {0xc2413342, 0x1c1b, 0x11d2, {0x94, 0xf5, 0x00, 0xc0, 0x4f, 0xc2, 0x8a, 0xca}};
 
+static void play_row(void *buffer, const char *name) {
+    line(name, (DWORD)((PLAY)(*(void ***)buffer)[12])(buffer, 0, 0, 0));
+    line("  stop", (DWORD)((STOP)(*(void ***)buffer)[18])(buffer));
+}
+
+/* 複製を先に作り、二度の再生とその後の GetCaps、複製の再生を見る。 */
+static void again(void *ds, void *buffer) {
+    void *copy = NULL;
+    line("  duplicate", (DWORD)((DUP)(*(void ***)ds)[5])(ds, buffer, &copy));
+    play_row(buffer, "  play");
+    caps_row(buffer, "  caps-after");
+    play_row(buffer, "  play-again");
+    if (copy != NULL) {
+        caps_row(copy, "  copy-caps");
+        play_row(copy, "  copy-play");
+        release(copy);
+    }
+}
+
 static void each(void *ds, HWND window) {
     static const GUID *const ALGORITHMS[] = {NULL, &ALG_FULL, &ALG_HRTF_FULL, &ALG_HRTF_LIGHT, &ALG_UNKNOWN};
     /* 一次: CTRL3D 有無、二次: CTRL3D 有無と 3D の遅延の旗。 */
@@ -137,8 +157,7 @@ static void each(void *ds, HWND window) {
             if (buffer != NULL) {
                 caps_row(buffer, "  caps");
                 if (!primary) {
-                    line("  play", (DWORD)((PLAY)(*(void ***)buffer)[12])(buffer, 0, 0, 0));
-                    line("  stop", (DWORD)((STOP)(*(void ***)buffer)[18])(buffer));
+                    again(ds, buffer);
                 }
                 release(buffer);
             }
