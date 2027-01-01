@@ -163,7 +163,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
             paint.renew(client);
             paint.border.shown(true);
         }
-        Effect::Resized { hwnd, old, waited } => exposure::resized(user, hwnd, (old, waited))?,
+        Effect::Resized { hwnd, old, client, waited } => exposure::resized(user, hwnd, exposure::Before { window: old, client, waited })?,
         Effect::Disabled { hwnd, disabled } => {
             if let Some(window) = user.windows.get_mut(hwnd) {
                 window.style = sake_user32_core::styles::disabled(window.style, disabled);

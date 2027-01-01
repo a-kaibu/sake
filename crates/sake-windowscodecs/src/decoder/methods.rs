@@ -38,7 +38,7 @@ impl calls::Decoders for Windowscodecs {
         Some(match decoding.file.container {
             Container::Bmp | Container::Gif | Container::Ico => calls::Contexts::Formless,
             Container::Jpeg => calls::Contexts::Listed { profiles, fresh: !decoding.profiled },
-            Container::Png => calls::Contexts::Listed { profiles, fresh: false },
+            Container::Png | Container::Tiff => calls::Contexts::Listed { profiles, fresh: false },
         })
     }
 

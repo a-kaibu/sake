@@ -67,10 +67,12 @@ fn d2d_states_keep_known_modes() {
 fn d2d_supported_targets() {
     let (held, format) = (kani::any::<u32>(), form::Format { code: kani::any(), alpha: kani::any() });
     let [kind, code, alpha]: [u32; 3] = kani::any();
-    assert!(Shape { kind: held, format }.supports(Shape { kind: 0, format: form::Format { code: 0, alpha: 0 } }));
+    let [has, wanted]: [u32; 2] = kani::any();
+    let shape = Shape { kind: held, format, usage: has };
+    assert!(shape.supports(Shape { kind: 0, format: form::Format { code: 0, alpha: 0 }, usage: 0 }));
     let same = |asked: u32, held: u32| asked == 0 || asked == held;
     let expected = same(kind, if held == 0 { 2 } else { held }) && same(code, format.code) && same(alpha, format.alpha);
-    assert!(Shape { kind: held, format }.supports(Shape { kind, format: form::Format { code, alpha } }) == expected);
+    assert!(shape.supports(Shape { kind, format: form::Format { code, alpha }, usage: wanted }) == (expected && wanted & !has == 0));
 }
 
 /// 全ての二つの番号: 混ぜ方は 0 から 4、長さの単位は 0 と 1 だけが置かれ、他の番号と、もう一方を置くことでは変わらない。

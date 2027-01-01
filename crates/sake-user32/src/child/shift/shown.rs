@@ -7,6 +7,7 @@
 use sake::end::End;
 use sake::win::state;
 use sake_gdi32::regions::{Mode, combine_scanline};
+use sake_user32_core::redraw::{Resize, redraws_whole};
 use crate::exposure;
 use crate::grow::area;
 use crate::input::api::WM_NCPAINT;
@@ -41,6 +42,12 @@ pub(crate) fn deferred(user: &User, hwnd: Hwnd) -> bool {
     false
 }
 
+/// 子のクライアントの今の大きさ。
+fn client_size(user: &User, hwnd: Hwnd) -> Result<sake_geom::Size<u32>, End> {
+    let (width, height) = user.window(hwnd.0).ok_or(state("大きさを替える子が無い"))?.client().size();
+    Ok(sake_geom::Size { width, height })
+}
+
 /// 大きさを変えずに `old` から動かす子の段。`changed` は WM_WINDOWPOSCHANGED の段。
 ///
 /// # 契約
@@ -51,7 +58,7 @@ pub(crate) fn slid(user: &User, (hwnd, parent): (Hwnd, Hwnd), old: Rect, changed
     let mut steps = vec![Step::Effect(Effect::Slide(hwnd))];
     let shows = !user.iconics.minimized(parent);
     if shows {
-        steps.push(Step::Effect(Effect::Resized { hwnd, old, waited: user.dirty(hwnd) }));
+        steps.push(Step::Effect(Effect::Resized { hwnd, old, client: client_size(user, hwnd)?, waited: user.dirty(hwnd) }));
         if !deferred(user, parent) {
             steps.push(super::super::erase(parent));
         }
@@ -78,7 +85,7 @@ pub(crate) fn slid(user: &User, (hwnd, parent): (Hwnd, Hwnd), old: Rect, changed
 pub(crate) fn resized(user: &User, (hwnd, parent): (Hwnd, Hwnd), (old, new): (Rect, Rect), around: [Step; 2]) -> Result<Vec<Step>, End> {
     let [calculate, changed] = around;
     let shows = !user.iconics.minimized(parent);
-    let mut steps = vec![calculate, Step::Effect(Effect::Resized { hwnd, old, waited: user.dirty(hwnd) })];
+    let mut steps = vec![calculate, Step::Effect(Effect::Resized { hwnd, old, client: client_size(user, hwnd)?, waited: user.dirty(hwnd) })];
     if shows {
         let client = area(user.window(parent.0).ok_or(state("親のウィンドウが無い"))?.client());
         let differs = combine_scanline(&[area(old)], &[area(new)], Mode::Xor);
@@ -102,10 +109,15 @@ pub(crate) fn resized(user: &User, (hwnd, parent): (Hwnd, Hwnd), (old, new): (Re
 ///
 /// # 契約
 /// - 拒む: 子が無ければ内部の不変条件の違反
-/// - 後: WS_CLIPCHILDREN の親の中で、子が広がるか、子にクライアントの外があれば真
+/// - 後: WS_CLIPCHILDREN の親の中で、子が広がるか、子にクライアントの外があるか、全体を描き直すクラスなら真 @test(sake::guests resizeclass::the_default_host_matches_windows)
 pub(crate) fn repaints_child(user: &User, hwnd: Hwnd, parent: Hwnd, (old, new): (Rect, Rect)) -> Result<bool, End> {
     let window = user.window(hwnd.0).ok_or(state("大きさを替える子が無い"))?;
     let grown = combine_scanline(&[area(new)], &[area(exposure::carried(old, new))], Mode::Diff);
     let framed = window.window != window.client();
-    Ok(super::super::clips_children(user, parent) && (!grown.is_empty() || framed))
+    let class = user.local.classes.get(&window.atom).ok_or(state("子のクラスが無い"))?.style;
+    let [before, after] = [old, new].map(|rect| {
+        let (width, height) = rect.size();
+        sake_geom::Size { width, height }
+    });
+    Ok(super::super::clips_children(user, parent) && (!grown.is_empty() || framed || redraws_whole(Resize { class, before, after })))
 }

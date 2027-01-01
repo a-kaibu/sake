@@ -22,11 +22,11 @@ impl Machine<'_> {
         let reference = sample.reference.map(|reference| self.read(&reference, 0));
         let reference = reference.as_ref();
         let found = match &sample.lod {
-            Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes, reference),
-            Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0)), reference),
-            Lod::Zero => from.sample(sample.view, sample.sampler, &at, Level::Given(&NONE), reference),
-            Lod::Biased(bias) => from.sample(sample.view, sample.sampler, &at, Level::Biased(&self.read(bias, 0)), reference),
-            Lod::Gradients(across, down) => from.sample(sample.view, sample.sampler, &at, Level::Gradients(&self.register(across), &self.register(down)), reference),
+            Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes, reference, sample.moved),
+            Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0)), reference, sample.moved),
+            Lod::Zero => from.sample(sample.view, sample.sampler, &at, Level::Given(&NONE), reference, sample.moved),
+            Lod::Biased(bias) => from.sample(sample.view, sample.sampler, &at, Level::Biased(&self.read(bias, 0)), reference, sample.moved),
+            Lod::Gradients(across, down) => from.sample(sample.view, sample.sampler, &at, Level::Gradients(&self.register(across), &self.register(down)), reference, sample.moved),
         };
         let made = sample.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
         self.write(&sample.to, &made, live);

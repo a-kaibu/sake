@@ -29,7 +29,7 @@ proptest! {
         let mut fake = Fake::new(1);
         fake.windows.get_mut(child(0)).ok_or_else(|| TestCaseError::fail("子が無い"))?.style |= 0x0001_0000;
         let page = if japanese { CodePage::Japanese } else { CodePage::Western };
-        let acts = focused(&fake, DIALOG, false, page).map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
+        let acts = focused(&fake, DIALOG, false, Woken::FromOtherApp, page).map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
         let error = if japanese { WinError::FILE_NOT_FOUND } else { WinError::INVALID_HANDLE };
         prop_assert_eq!(acts.first(), Some(&Act::Focus(child(0))));
         prop_assert_eq!(acts.last(), Some(&Act::Error(error)));
@@ -45,7 +45,7 @@ fn an_inactive_thread_activates_first() {
 #[test]
 fn a_box_without_a_tab_stop_cannot_be_focused() {
     let fake = Fake::new(0);
-    assert_eq!(focused(&fake, DIALOG, true, CodePage::Western), Err(User32Case::DialogWithoutTabStop));
+    assert_eq!(focused(&fake, DIALOG, true, Woken::FromOtherApp, CodePage::Western), Err(User32Case::DialogWithoutTabStop));
 }
 
 #[test]
@@ -56,7 +56,7 @@ fn only_a_push_button_target_skips_the_default_id_without_one() {
         if push {
             fake.buttons.insert(child(0), false);
         }
-        let acts = focused(&fake, DIALOG, false, CodePage::Western);
+        let acts = focused(&fake, DIALOG, false, Woken::FromOtherApp, CodePage::Western);
         assert_eq!(acts.map(|acts| acts.contains(&asked)), Ok(!push));
     }
 }

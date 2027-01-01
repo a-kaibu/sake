@@ -175,7 +175,7 @@ impl Meta {
                 let (entries, end) = png::blocks(data);
                 Some(Meta { container, entries, end: u64::try_from(end).ok() })
             }
-            (Container::Bmp | Container::Ico, _) | (Container::Jpeg | Container::Png, None) => None,
+            (Container::Bmp | Container::Ico | Container::Tiff, _) | (Container::Jpeg | Container::Png, None) => None,
         }
     }
 }
