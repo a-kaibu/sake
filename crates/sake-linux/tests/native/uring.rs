@@ -20,6 +20,12 @@ fn rings_time_out_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["ring_times"], &[]).unwrap();
 }
 
+/// 使えるのを待つ要求と、取り消し。
+#[test]
+fn rings_poll_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_polls"], &[]).unwrap();
+}
+
 /// 待たないと終わらない操作は、誤った答えを返さずに止まる。
 #[test]
 fn a_ring_operation_that_would_wait_stops_the_run() {
