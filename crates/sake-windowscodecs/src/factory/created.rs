@@ -28,6 +28,7 @@ impl Carry<Windowscodecs> for NewObject {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let object = match self.kind {
             Kind::Palette => Object::Palette(sake_image::Palette::default()),
+            Kind::ColorContext => Object::ColorContext(sake_windowscodecs_core::color::ColorContext::default()),
             Kind::Converter => Object::Converter(Converter::New),
             Kind::Scaler => Object::Scaler(super::super::scaler::State::New),
             Kind::Clipper => Object::Clipper(None),

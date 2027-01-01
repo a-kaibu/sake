@@ -174,7 +174,20 @@ CreateBitmapFromMemory で作った 2×2 の 8bppGray を左右 1 列ずつロ�
 - 0 番目の IFD の色の空間と、指す先が無い Exif の IFD は数えない。`Exif` の後が 0 二つでない APP1 は Exif でない。APP1 は順に読み、色の空間か読めない塊で止まる
 - 読めない Exif は数に 0 を書き、並びの名乗りや 42 が違えば 0x88982F63、短い塊と次の IFD の位置が欠けた塊は 0x88982F72、IFD の位置が外なら
   0x80070057、位置が 0 か項目の数が塊を越えれば 0x88982F60
-- 受け取る数が 0 なら渡した物は触らない。JPEG は初めて答えるときに最後のエラーを 0 にする
+- 受け取る数が 0 か並びが NULL なら渡した物は触らず、持つ数を書く。並びに入れるときは入れた数 (受け取る数まで) を書く。JPEG は初めて答えるときに
+  最後のエラーを 0 にする
+
+## 色のコンテキスト (guest/wiccc.golden)
+
+- 作った直後は種類 0、Exif の色の空間は 0xffffffff、プロファイルのバイトは 0x88982F0C。出力先の NULL は E_INVALIDARG
+- InitializeFromMemory はバイトを確かめずに持つ (長さ 0 も種類 1)。NULL は E_INVALIDARG。プロファイルの上には入れ直せる
+- Exif の番号を持つ物へのプロファイルと、プロファイルを持つ物への Exif の番号は 0x88982F04
+- GetProfileBytes は長さを書き、置き場が NULL なら S_OK、足りなければ 0x88982F8C
+- InitializeFromFilename はプロファイルを持つ物を空にしてから開き、開けなければ空のまま (CreateFileW のエラーの HRESULT)
+- 絵の色は ICC プロファイル、Exif の順で、渡した物に InitializeFromMemory か InitializeFromExifColorSpace と同じ規則で入れる。並びの NULL の物は
+  E_INVALIDARG で、そこで止まる
+- 分けた ICC プロファイルは、一つ目の区切りの言う数までを番号の順につなぎ、欠ければ数えない
+- Exif の色の空間 2 は Windows に組み込みのプロファイル (480 バイト) になる。sake はこの中身を持たないので、受け取りはそこで止まる
 
 ## 変換器 (wicconvert・wicedge.golden)
 

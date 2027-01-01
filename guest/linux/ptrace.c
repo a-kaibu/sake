@@ -757,6 +757,8 @@ static void child_handler(int signal, struct information *told, void *context) {
 
 // 追う側の受け取った SIGCHLD を書く。
 static void announced(void) {
+    // (本物では、停止が wait4 に見えてから知らせが届くことがある)
+    nap();
     number("child code", child_code);
     number("child status", child_status);
     child_code = child_status = 0;
@@ -847,6 +849,247 @@ static void seizing(void) {
     waited(pid);
 }
 
+enum { TRACEFORK = 2, TRACEVFORK = 4, TRACECLONE = 8, TRACEEXEC = 16, TRACEVFORKDONE = 32, ALL_EVENTS = 62, ANY_KIND = 0x40000000 };
+enum { CLONE_PTRACE = 0x2000, CLONE_VFORK = 0x4000, CLONE_UNTRACED = 0x800000 };
+
+// 停止の様子、原因、出来事の値が子の番号か、レジスタ。返すのは値。
+static sword happened(sword pid, int status_of, word expected) {
+    (void)status_of;
+    report(pid, pid);
+    word message = 0;
+    ptrace(GETEVENTMSG, pid, 0, (word)&message);
+    number("message is expected", message == expected);
+    struct regs regs = registers(pid);
+    number("orig", (sword)regs.orig_ax);
+    number("ax", (sword)regs.ax);
+    return (sword)message;
+}
+
+// 作られた子の最初の停止を受け取り、終わりまで進めて受け取る。
+static void born(sword child) {
+    int status = -1;
+    sword got = call4(CALL_WAIT4, (word)child, (word)&status, ANY_KIND, 0);
+    number("born", got == child);
+    number("status", status);
+    report(child, child);
+    struct regs regs = registers(child);
+    number("orig", (sword)regs.orig_ax);
+    number("ax", (sword)regs.ax);
+    number("cont", ptrace(CONT, child, 0, 0));
+    got = call4(CALL_WAIT4, (word)child, (word)&status, ANY_KIND, 0);
+    number("ended", got == child);
+    number("status", status);
+}
+
+// 親を終わりまで進める。子の終了の SIGCHLD の停止は知らせる。
+static void finish(sword pid) {
+    for (int i = 0; i < 8; i++) {
+        sword answer = ptrace(CONT, pid, 0, 0);
+        int status = waited(pid);
+        // (再開した親の書く行と順番を競わないように、止まった後で書く)
+        number("cont", answer);
+        if ((status & 0xff) != 0x7f) return;
+    }
+}
+
+static sword raw_clone(word flags) { return call5(CALL_CLONE, flags, 0, 0, 0, 0); }
+
+// `flags` で子を作り、親は子を待って終わる。
+static void parent_of(word flags) {
+    sword child = raw_clone(flags);
+    if (child == 0) leave(3);
+    int status = 0;
+    call4(CALL_WAIT4, (word)child, (word)&status, ANY_KIND, 0);
+    number("collected", status);
+    leave(0);
+}
+
+// 子を待って、その終了コードで終わる (何も書かないので、追う側の行と順番を競わない)。
+static void quiet_parent_of(word flags) {
+    sword child = raw_clone(flags);
+    if (child == 0) leave(3);
+    int status = 0;
+    call4(CALL_WAIT4, (word)child, (word)&status, ANY_KIND, 0);
+    leave(status >> 8);
+}
+
+static void forked(word options, word flags) {
+    sword pid = stopped_child();
+    if (pid == 0) parent_of(flags);
+    number("options", ptrace(SETOPTIONS, pid, 0, options));
+    ptrace(CONT, pid, 0, 0);
+    int status = waited(pid);
+    if (status >> 16) {
+        word message = 0;
+        ptrace(GETEVENTMSG, pid, 0, (word)&message);
+        happened(pid, status, message);
+        number("child is new", (sword)message > 0 && (sword)message != pid);
+        born((sword)message);
+    }
+    finish(pid);
+}
+
+static void followed(void) {
+    forked(ALL_EVENTS | TRACESYSGOOD, SIGCHLD);
+    forked(0, SIGCHLD);
+    forked(TRACEFORK, SIGCHLD | CLONE_UNTRACED);
+    forked(TRACECLONE | TRACEVFORK, SIGCHLD);
+    // CLONE_PTRACE は、知らせが無くても子を追う。
+    sword pid = stopped_child();
+    if (pid == 0) parent_of(SIGCHLD | CLONE_PTRACE);
+    ptrace(CONT, pid, 0, 0);
+    int status = -1;
+    sword got = call4(CALL_WAIT4, (word)-1, (word)&status, ANY_KIND, 0);
+    number("child first", got > 0 && got != pid);
+    number("status", status);
+    report(got, got);
+    ptrace(CONT, got, 0, 0);
+    call4(CALL_WAIT4, (word)got, (word)&status, ANY_KIND, 0);
+    number("status", status);
+    waited(pid);
+    finish(pid);
+    // vfork の親は、子がメモリを手放すまで待ってから、終わりの知らせで止まる。
+    pid = stopped_child();
+    if (pid == 0) parent_of(SIGCHLD | CLONE_VFORK);
+    ptrace(SETOPTIONS, pid, 0, TRACEVFORK | TRACEVFORKDONE);
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    word message = 0;
+    ptrace(GETEVENTMSG, pid, 0, (word)&message);
+    happened(pid, 0, message);
+    number("cont", ptrace(CONT, pid, 0, 0));
+    waited_now(pid);
+    born((sword)message);
+    waited(pid);
+    happened(pid, 0, message);
+    finish(pid);
+    // 終わりの知らせだけを頼めば、子は追わない。
+    pid = stopped_child();
+    if (pid == 0) parent_of(SIGCHLD | CLONE_VFORK);
+    ptrace(SETOPTIONS, pid, 0, TRACEVFORKDONE);
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    ptrace(GETEVENTMSG, pid, 0, (word)&message);
+    happened(pid, 0, message);
+    finish(pid);
+    // 出来事で止まった vfork の親は、放しても子を待ってから戻り、終わらせることもできる。
+    for (int killed = 0; killed < 2; killed++) {
+        pid = stopped_child();
+        if (pid == 0) quiet_parent_of(SIGCHLD | CLONE_VFORK);
+        ptrace(SETOPTIONS, pid, 0, TRACEVFORK);
+        ptrace(CONT, pid, 0, 0);
+        waited(pid);
+        ptrace(GETEVENTMSG, pid, 0, (word)&message);
+        if (killed) call3(CALL_KILL, (word)pid, SIGKILL, 0);
+        else number("detach", ptrace(DETACH, pid, 0, 0));
+        if (killed) waited(pid);
+        else waited_now(pid);
+        born((sword)message);
+        if (!killed) waited(pid);
+    }
+    // PTRACE_SYSCALL では、入り、出来事、出の順。
+    pid = stopped_child();
+    if (pid == 0) parent_of(SIGCHLD);
+    ptrace(SETOPTIONS, pid, 0, TRACEFORK | TRACESYSGOOD);
+    for (int i = 0; i < 3; i++) {
+        ptrace(SYSCALL, pid, 0, 0);
+        status = waited(pid);
+        struct regs regs = registers(pid);
+        number("orig", (sword)regs.orig_ax);
+        number("entering", (sword)regs.ax == -38);
+        if (status >> 16) ptrace(GETEVENTMSG, pid, 0, (word)&message);
+    }
+    born((sword)message);
+    ptrace(KILL, pid, 0, 0);
+    waited(pid);
+}
+
+static void threaded_event(void) {
+    call3(CALL_PIPE, (word)thread_link, 0, 0);
+    call3(CALL_PIPE, (word)thread_go, 0, 0);
+    sword pid = stopped_child();
+    if (pid == 0) {
+        spawn(second);
+        sword own = 0;
+        receive(thread_link);
+        (void)own;
+        send(thread_go);
+        nap();
+        leave(0);
+    }
+    ptrace(SETOPTIONS, pid, 0, TRACECLONE);
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+    word message = 0;
+    ptrace(GETEVENTMSG, pid, 0, (word)&message);
+    happened(pid, 0, message);
+    sword thread = (sword)message;
+    int status = -1;
+    number("born", call4(CALL_WAIT4, (word)thread, (word)&status, ANY_KIND, 0) == thread);
+    number("status", status);
+    report(thread, thread);
+    ptrace(CONT, thread, 0, 0);
+    ptrace(CONT, pid, 0, 0);
+    call4(CALL_WAIT4, (word)thread, (word)&status, ANY_KIND, 0);
+    number("status", status);
+    waited(pid);
+}
+
+// PTRACE_SEIZE で追う親の子は、PTRACE_EVENT_STOP で始まる。
+static void seized_fork(void) {
+    int link[2];
+    call3(CALL_PIPE, (word)link, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        receive(link);
+        parent_of(SIGCHLD);
+    }
+    number("seize", ptrace(SEIZE, pid, 0, TRACEFORK));
+    send(link);
+    waited(pid);
+    word message = 0;
+    ptrace(GETEVENTMSG, pid, 0, (word)&message);
+    happened(pid, 0, message);
+    born((sword)message);
+    finish(pid);
+}
+
+// 新しいプログラムの知らせ。TRACEEXEC が無ければ SIGTRAP で、SEIZE では何も無い。
+static void replaced(word options, int seize) {
+    int link[2];
+    call3(CALL_PIPE, (word)link, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        if (!seize) traced(), raise(SIGSTOP);
+        else receive(link);
+        char *arguments[] = { "ptrace", "nothing", 0 };
+        char *environment[] = { 0 };
+        call3(CALL_EXECVE, (word)"/proc/self/exe", (word)arguments, (word)environment);
+        leave(1);
+    }
+    if (seize) {
+        number("seize", ptrace(SEIZE, pid, 0, options));
+        send(link);
+    } else {
+        waited(pid);
+        ptrace(SETOPTIONS, pid, 0, options);
+        ptrace(CONT, pid, 0, 0);
+    }
+    int status = waited(pid);
+    if ((status & 0xff) == 0x7f) {
+        happened(pid, status, (word)pid);
+        number("cont", ptrace(CONT, pid, 0, 0));
+        waited(pid);
+    }
+}
+
+static void executed(void) {
+    replaced(TRACEEXEC, 0);
+    replaced(0, 0);
+    replaced(TRACEEXEC, 1);
+    replaced(0, 1);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -854,7 +1097,7 @@ int start(word *stack) {
         { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
         { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
-        { "seizing", seizing },
+        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed },
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
         if (same(scene, scenes[i].name)) scenes[i].run();

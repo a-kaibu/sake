@@ -77,6 +77,7 @@ pub mod stat;
 pub mod status;
 pub mod system;
 pub mod time;
+pub mod uring;
 pub mod ttyctl;
 pub mod timer;
 pub mod volume;

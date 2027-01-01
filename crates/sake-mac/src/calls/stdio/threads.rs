@@ -6,7 +6,7 @@ use sake_geom::Span;
 use sake_guestmem::region::Region;
 use sake_mac_core::locals::{Variables, asked};
 use sake_mac_core::thread::{Destructor, Specific};
-use sake_mac_core::threads::{GUARD, Id, Joined, Refused, STACK};
+use sake_mac_core::threads::{GUARD, Id, Joined, Refused, STACK, Stack};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
@@ -32,6 +32,15 @@ pub struct Local {
     pub(super) variables: Variables,
     /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
     pub(super) sorts: Vec<sorting::Sorting>,
+    /// 途中の `nanosleep` が起きる時刻。
+    pub(super) sleeping: Option<u64>,
+}
+
+impl Local {
+    /// `nanosleep` の途中か。
+    pub(crate) const fn sleeps(&self) -> bool {
+        self.sleeping.is_some()
+    }
 }
 
 /// 作るスレッド。
@@ -61,7 +70,7 @@ const fn number(refused: Refused) -> u64 {
     match refused {
         Refused::NoThread => 3,
         Refused::Itself => 11,
-        Refused::Taken => 22,
+        Refused::Taken | Refused::Detached => 22,
     }
 }
 
@@ -110,23 +119,23 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 今のスレッドが `value` を返して終わる。
-    pub(super) fn thread_over(&mut self, value: u64) -> Done {
+    pub(super) fn thread_over(&mut self, value: u64) -> Result<Done, Stop> {
         if let Some(raw) = self.libc.local.variables.release() {
             self.libc.heap.release(raw);
         }
-        self.libc.threads.finish(self.libc.local.id, value);
-        Done::Over
+        // (切り離したスレッドは、もうゲストの命令を実行しないので、スタックをここで返す)
+        if let Some(stack) = self.libc.threads.finish(self.libc.local.id, value) {
+            self.unmap_stack(stack)?;
+        }
+        Ok(Done::Over)
     }
 
     /// `pthread_create(thread, attributes, start, argument)`。
     pub(super) fn create_thread(&mut self, cpu: &Cpu, thread: u64, attributes: u64) -> Result<Done, Stop> {
         // (libSystem は、四つめの引数を R10 に、作るスレッドの始まりの番地を R8 に置く)
         let [start, argument, entry] = [Reg::Rdx, Reg::R10, Reg::R8].map(|reg| cpu.reg(reg));
-        // (属性を渡す形は確かめていない)
-        if attributes != 0 {
-            return Err(Stop::Unmeasured(Case::Format));
-        }
-        let request = mman::Request { at: 0, size: GUARD.saturating_add(STACK), protection: READ_WRITE, flags: PRIVATE_ANONYMOUS, fd: -1, offset: 0 };
+        let size = if attributes == 0 { STACK } else { self.stack_asked(attributes)? };
+        let request = mman::Request { at: 0, size: GUARD.saturating_add(size), protection: READ_WRITE, flags: PRIVATE_ANONYMOUS, fd: -1, offset: 0 };
         let bottom = match self.memory.map(self.files, request) {
             Ok(bottom) => bottom,
             Err(mman::Failure::NoMemory) => return Ok(Done::Value(AGAIN)),
@@ -134,10 +143,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         };
         self.memory.unmap(Span { start: bottom, len: GUARD })?;
         let stack = bottom.wrapping_add(GUARD);
-        let top = stack.wrapping_add(STACK);
+        let top = stack.wrapping_add(size);
         let id = Id(top);
         self.store(thread, &id.0.to_le_bytes())?;
-        self.libc.threads.add(id, stack);
+        self.libc.threads.add(id, Stack { base: stack, size });
         Ok(Done::Spawn(Spawned { id, entry, top, start, argument }))
     }
 
@@ -145,13 +154,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn join_thread(&mut self, thread: u64, at: u64) -> Result<Done, Stop> {
         Ok(match self.libc.threads.join(self.libc.local.id, Id(thread)) {
             Ok(Joined::Over { value, stack }) => {
-                self.memory.unmap(Span { start: stack, len: STACK })?;
+                self.unmap_stack(stack)?;
                 if at != 0 {
                     self.store(at, &value.to_le_bytes())?;
                 }
                 Done::Value(0)
             }
             Ok(Joined::Running) => Done::Blocked,
+            // (切り離したスレッドを待つ形は確かめていない)
+            Err(Refused::Detached) => return Err(Stop::Unmeasured(Case::Address)),
             Err(refused) => Done::Value(number(refused)),
         })
     }

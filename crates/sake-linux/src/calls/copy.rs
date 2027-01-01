@@ -67,7 +67,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Shown::Node(stat) => (Some(stat.kind), self.disk.files.volume_open(fd).map_err(failure)?.mounted),
             Shown::Pipe { .. } | Shown::Outside(_) => (None, Mounted::Pipes),
             Shown::Socket { .. } => (None, Mounted::Sockets),
-            Shown::Anonymous => (None, Mounted::Anonymous),
+            Shown::Anonymous | Shown::Ring { .. } => (None, Mounted::Anonymous),
         })
     }
 
@@ -90,7 +90,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let (read, write) = match (read, write) {
             (Shown::Node(read), Shown::Node(write)) if read.kind == Kind::Directory || write.kind == Kind::Directory => return Err(Errno::IsDirectory.into()),
             (Shown::Node(read), Shown::Node(write)) if read.kind == Kind::File && write.kind == Kind::File => (read, write),
-            (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Socket { .. }, Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Socket { .. }) => return Err(Errno::Invalid.into()),
+            (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. } | Shown::Socket { .. }, Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. } | Shown::Socket { .. }) => return Err(Errno::Invalid.into()),
         };
         let readable = matches!(source.access, Access::Read | Access::ReadWrite);
         let writable = matches!(sink.access, Access::Write | Access::ReadWrite) && !sink.status.has(Status::APPEND);

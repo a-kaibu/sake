@@ -3,6 +3,7 @@
 //! 壊れたファイルのどこまでを読み、何と答えるかも Windows と同じにする (docs/measured/windowscodecs.md)。
 
 mod bmp;
+mod colors;
 mod gif;
 mod inflate;
 mod jpeg;
@@ -25,6 +26,7 @@ pub use self::jpeg::{Groups, Reading, Shrink, Thumb, thumbnail};
 pub use self::inflate::Tally;
 pub use self::png::{Stream, Needed, Partial};
 pub use self::meta::{Answer, Block, Entry, Found, GifPart, Item, Kind, Label, Meta, Miss, Name, Place, Value};
+pub use self::colors::{Color, colors};
 pub use self::reach::{Close, Ending, Extras, Profiles, Reads, Scan};
 
 mod lines;

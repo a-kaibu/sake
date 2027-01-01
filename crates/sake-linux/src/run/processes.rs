@@ -36,7 +36,7 @@ impl<M: Machine> Processes<M> {
     /// - 拒む: 子の局所の場所を置けなければ、何も作らずに `Failure`。資源の上限と kome の失敗なら `End`
     /// - 後: 子のプロセスは親のメモリ (写すなら、分け合う所の他は写し)・記述子・シグナルの設定で、スレッドは親のプロセスのまま、0 の答えから続ける @test(processes_behave_like_linux) @test(threads_behave_like_linux)
     /// - 失敗: 変えうる self, disk, parent — 途中まで作って止まる (実行は終わる)
-    pub(super) fn spawn<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, parent: &Task<M::Cpu>, disk: &mut Disk<S>, spawn: Spawn, now: u64) -> Result<Result<u32, crate::mman::Failure>, End> {
+    pub(super) fn spawn<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, parent: &mut Task<M::Cpu>, disk: &mut Disk<S>, spawn: Spawn, now: u64) -> Result<Result<u32, crate::mman::Failure>, End> {
         let mut cpu = parent.placed.cpu.clone();
         M::answer(&mut cpu, 0);
         M::returned(&mut cpu);
@@ -87,7 +87,8 @@ impl<M: Machine> Processes<M> {
             Kind::Thread => {
                 // (同じメモリのスレッドには、届けたやり直せる区間は引き継がれない)
                 own.unregister();
-                let child = Strand { placed, own, signals: parent.signals.spawned(), lease };
+                let mut child = Strand { placed, own, signals: parent.signals.spawned(), lease };
+                Self::adopt(&parent.own, spawn, &mut child, &mut parent.process.handlers);
                 self.tasks.join(parent.process.number(), pid, child);
             }
             Kind::Process { sharing, resets_handlers } => {
@@ -99,7 +100,8 @@ impl<M: Machine> Processes<M> {
                 if resets_handlers {
                     state.handlers.reset();
                 }
-                let child = Strand { placed, own, signals: parent.signals.forked(), lease };
+                let mut child = Strand { placed, own, signals: parent.signals.forked(), lease };
+                Self::adopt(&parent.own, spawn, &mut child, &mut state.handlers);
                 disk.fork(sake_files::Process(pid)).map_err(broken)?;
                 self.tasks.insert(pid, Slot::Live(Box::new(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) })));
             }
@@ -158,7 +160,10 @@ impl<M: Machine> Processes<M> {
             && let Some((waiting, run)) = self.tasks.take(parent)
         {
             if run == Run::Suspended {
-                Self::resume(memories, &waiting)?;
+                // (追う側への知らせを残した親は、答えを戻すときに進める)
+                if waiting.own.answering.is_none() {
+                    Self::resume(memories, &waiting)?;
+                }
                 self.tasks.put(waiting, Run::Ready);
             } else {
                 self.tasks.put(waiting, run);
@@ -219,7 +224,7 @@ impl<M: Machine> Processes<M> {
         let by = Visit { process, time: self.seconds };
         let closed = memories.of(space)?.layout.closed_by_end();
         for segment in self.ipc.segments.settle(&closed, by) {
-            memories.spaces.of(space).close_sparse(segment)?;
+            memories.spaces.of(space).close_sparse(sake_process::space::Object::Segment(segment))?;
         }
         Ok(())
     }

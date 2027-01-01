@@ -102,6 +102,13 @@ pub enum Shown {
     },
     /// どの名前も持たない、番号を共にする節 (Linux の anon_inode)。数を数える口が指す。
     Anonymous,
+    /// 利用者とカーネルが分け合う輪の節。作った利用者のもので、一つずつ別の inode。
+    Ring {
+        /// 輪ごとに違う番号。
+        number: u64,
+        /// 作った利用者。
+        owner: Identity,
+    },
     /// 外の口。番号は OS の層が付けたもの。
     Outside(u32),
     /// ソケット。
