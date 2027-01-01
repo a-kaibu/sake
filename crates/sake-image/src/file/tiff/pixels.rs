@@ -4,7 +4,8 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::ifd::{Order, Page};
 use super::packed::Compression;
-use super::pieces::{Coding, Shape, lines};
+use super::pieces::{Arrangement, Coding, Shape, lines};
+use super::widen::widened;
 use crate::file::{Picture, Reads, Rows, Unread};
 use crate::{Depth, Format, Palette, Size};
 
@@ -54,6 +55,10 @@ struct Layout {
     turned: Turned,
     /// パレット。
     palette: Option<Palette>,
+    /// 2 ビットの値を 4 ビットに広げるときの倍率。
+    widened: Option<u8>,
+    /// 値の並べ方。
+    arrangement: Arrangement,
 }
 
 /// ページの画素の作りを読む。
@@ -72,22 +77,29 @@ fn layout(page: &Page) -> Result<Layout, Unread> {
     if usize::try_from(samples).ok() != Some(depths.len()) || depths.iter().any(|&other| other != bits) {
         return Err(Unread::Unmeasured);
     }
-    // 上から下でない値の並び、面を分けた画素、整数でない値は読み方が違う。
-    if page.single(266, Some(1))? != 1 || page.single(284, Some(1))? != 1 || page.numbers(339)?.is_some_and(|formats| formats.iter().any(|&format| format != 1)) {
+    // 上から下でない値の並びと、整数でない値は読み方が違う。
+    if page.single(266, Some(1))? != 1 || page.numbers(339)?.is_some_and(|formats| formats.iter().any(|&format| format != 1)) {
         return Err(Unread::Unmeasured);
     }
     let photometric = page.single(262, Some(0))?;
+    // 面を分けた画素は、値が一つなら並びが同じ。ほかは RGB と CMYK の 8・16 ビットを測った。
+    let arrangement = match (page.single(284, Some(1))?, samples, photometric, bits) {
+        (1, ..) | (2, 1, ..) => Arrangement::Together,
+        (2, _, 2, 8 | 16) | (2, _, 5, 8) => Arrangement::Apart,
+        _ => return Err(Unread::Unmeasured),
+    };
     let extra = page.numbers(338)?;
     let depth = match bits {
         1 => Some(Depth::One),
-        4 => Some(Depth::Four),
+        2 | 4 => Some(Depth::Four),
         8 => Some(Depth::Eight),
         _ => None,
     };
     let (format, turned, palette) = match (photometric, samples, bits, extra) {
         (0, 1, 1, None) => (Format::BlackWhite, Turned::Inverted, None),
         (1, 1, 1, None) => (Format::BlackWhite, Turned::Kept, None),
-        (1, 1, 4, None) => (Format::Gray4, Turned::Kept, None),
+        (0, 1, 2, None) => (Format::Gray4, Turned::Inverted, None),
+        (1, 1, 2 | 4, None) => (Format::Gray4, Turned::Kept, None),
         (0, 1, 8, None) => (Format::Gray8, Turned::Inverted, None),
         (1, 1, 8, None) => (Format::Gray8, Turned::Kept, None),
         (1, 1, 16, None) => (Format::Gray16, Turned::Kept, None),
@@ -97,7 +109,7 @@ fn layout(page: &Page) -> Result<Layout, Unread> {
         (2, 4, 8, None | Some(&[2])) => (Format::Bgra32, Turned::SwappedAlpha, None),
         (3, 1, _, None) => {
             let depth = depth.ok_or(Unread::Unmeasured)?;
-            (Format::Index(depth), Turned::Kept, Some(palette(page, depth)?))
+            (Format::Index(depth), Turned::Kept, Some(palette(page, bits)?))
         }
         (5, 4, 8, None) => (Format::Cmyk32, Turned::Kept, None),
         _ => return Err(Unread::Unmeasured),
@@ -106,7 +118,8 @@ fn layout(page: &Page) -> Result<Layout, Unread> {
     if bits == 16 && page.order == Order::Big {
         return Err(Unread::Unmeasured);
     }
-    Ok(Layout { size, bits, samples, format, turned, palette })
+    let widened = (bits == 2).then_some(if format == Format::Gray4 { 5 } else { 1 });
+    Ok(Layout { size, bits, samples, format, turned, palette, widened, arrangement })
 }
 
 /// パレットの札の、赤・緑・青の順の並びの色。16 ビットの値を 257 で割る (切り捨て)。
@@ -114,8 +127,8 @@ fn layout(page: &Page) -> Result<Layout, Unread> {
 /// # 契約
 /// - 拒む: 数が深さに合わなければ `Unmeasured` @test(unmeasured_tiffs_are_not_read)
 /// - 後: 不透明な色の並び @test(tiff_pages_are_decoded)
-fn palette(page: &Page, depth: Depth) -> Result<Palette, Unread> {
-    let colors = 1_usize.wrapping_shl(u32::from(depth.bits()));
+fn palette(page: &Page, bits: u32) -> Result<Palette, Unread> {
+    let colors = 1_usize.wrapping_shl(bits);
     let values = page.numbers(320)?.filter(|values| values.len() == colors.saturating_mul(3)).ok_or(Unread::Unmeasured)?;
     let (reds, rest) = values.split_at_checked(colors).ok_or(Unread::Unmeasured)?;
     let (greens, blues) = rest.split_at_checked(colors).ok_or(Unread::Unmeasured)?;
@@ -167,10 +180,21 @@ pub(super) fn picture(data: &[u8], page: &Page) -> Result<Picture, Unread> {
         _ => return Err(Unread::Unmeasured),
     };
     let samples = usize::try_from(layout.samples).map_err(|_| Unread::Unmeasured)?;
-    let coding = Coding { compression, differenced: differenced.then_some(samples) };
+    // 面を分けた画素の差は、面ごとに左の値との差。
+    let step = match layout.arrangement {
+        Arrangement::Together => samples,
+        Arrangement::Apart => 1,
+    };
+    let coding = Coding { compression, differenced: differenced.then_some(step) };
     let shape = Shape { size: layout.size, pixel: layout.samples.checked_mul(layout.bits).ok_or(Unread::Unmeasured)? };
-    let mut rows = Rows::new(vec![0; shape.row(layout.size.width)?]);
-    for (y, mut line) in (0..).zip(lines(data, page, shape, coding)?) {
+    let shown = Shape { size: layout.size, pixel: if layout.widened.is_some() { 4 } else { shape.pixel } };
+    let width = usize::try_from(layout.size.width).map_err(|_| Unread::Unmeasured)?;
+    let mut rows = Rows::new(vec![0; shown.row(layout.size.width)?]);
+    for (y, line) in (0..).zip(lines(data, page, shape, coding, layout.arrangement)?) {
+        let mut line = match layout.widened {
+            Some(scale) => widened(&line, width, scale),
+            None => line,
+        };
         layout.turned.turn(&mut line);
         rows.put(y, line);
     }

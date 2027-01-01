@@ -38,6 +38,8 @@ pub(crate) struct World {
     pub(crate) table: Files,
     pub(crate) storage: Result<(), StorageError>,
     pub(crate) finds: crate::searching::finds::Finds,
+    /// 開いている資源の書き換え。
+    pub(crate) updates: crate::resupdate::Updates,
 }
 
 pub(crate) use crate::testing::path;
@@ -47,7 +49,7 @@ impl World {
         let units: Vec<u16> = name.encode_utf16().collect();
         let mut memory: BTreeMap<u32, u8> = (NAME..).zip(terminated(&units)).collect();
         memory.extend((OUT..).take(0x400).map(|at| (at, 0xAA)));
-        World { memory, current: HostPath::new(vec![Wtf8::from("base")]), environment: Environment::default(), found, listed: Vec::new(), marks: BTreeMap::new(), changes: Vec::new(), table: Files::default(), storage: Ok(()), finds: crate::searching::finds::Finds::default() }
+        World { memory, current: HostPath::new(vec![Wtf8::from("base")]), environment: Environment::default(), found, listed: Vec::new(), marks: BTreeMap::new(), changes: Vec::new(), table: Files::default(), storage: Ok(()), finds: crate::searching::finds::Finds::default(), updates: crate::resupdate::Updates::default() }
     }
 
     fn word(&mut self, offset: u32) -> u32 {

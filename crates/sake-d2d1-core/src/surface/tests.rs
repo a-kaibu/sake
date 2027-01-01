@@ -1,10 +1,10 @@
 //! 面のビットマップの判定の、測った組と性質の試験。
 
-use super::{Asked, CANNOT_DRAW, CPU_READ, PREMULTIPLIED, Surface, TARGET, judge};
+use super::{Asked, CANNOT_DRAW, CPU_READ, PREMULTIPLIED, Surface, TARGET, judge, plain_format};
 use crate::Refused;
 use proptest::prelude::*;
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
-use sake_vector::form::{BGRA, Format};
+use sake_vector::form::{BGRA, Format, Requested};
 
 /// 測った結び付け。
 const BINDS: [u32; 3] = [BIND_SHADER, BIND_TARGET, BIND_SHADER | BIND_TARGET];
@@ -67,5 +67,14 @@ proptest! {
     #[test]
     fn a_target_needs_the_render_target_flag(format in prop::sample::select(FORMATS.to_vec()), alpha in prop::sample::select(vec![1_u32, 3]), options in prop::sample::select(vec![TARGET, TARGET | CANNOT_DRAW])) {
         prop_assert_eq!(judge(Surface { format, bind: BIND_SHADER }, Some(Asked { format: 0, alpha, options })), Err(Refused::Argument));
+    }
+
+    /// 測った組だけが作れ、透けを掛けない値と指定の無い形式は PixelFormat。
+    #[test]
+    fn plain_bitmaps_take_the_measured_formats(code in prop::sample::select(vec![0_u32, 28, 65, 87, 88, 2]), alpha in 0_u32..4) {
+        let made = plain_format(Requested { code, alpha });
+        let good = [(87, 1), (87, 3), (28, 1), (28, 3), (88, 3), (65, 1)].contains(&(code, alpha));
+        prop_assert_eq!(made == Ok(Format { code, alpha }), good);
+        prop_assert_eq!(made == Err(Refused::PixelFormat), [(87, 0), (87, 2), (0, 0), (0, 1)].contains(&(code, alpha)));
     }
 }

@@ -3,6 +3,7 @@
 use sake_d3d11_core::lives::Id;
 use sake_save::Save;
 use sake_vector::form::Format;
+use sake_vector::image::Image;
 use sake_vector::real::Real;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step};
@@ -75,7 +76,7 @@ pub struct Straight {
 }
 
 /// ホストへの頼み。答えの無い頼みの答えは [`Replied::Word`] の 0。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Wanting {
     /// IDXGISurface `surface` の資源を調べる。`source` は装置の元の Direct3D 11 の装置。
     Find {
@@ -92,6 +93,15 @@ pub enum Wanting {
         pixels: [u32; 2],
         /// DXGI_FORMAT。
         format: u32,
+    },
+    /// 物 `maker` と同じ装置の、面を持たないビットマップを作る。
+    Plain {
+        /// 物。
+        maker: u32,
+        /// 画素。
+        image: Image,
+        /// 横と縦の一インチの点の数。
+        dots: [Real; 2],
     },
     /// 物 `maker` と同じ装置の、面のビットマップを作る。`retain` なら先に面の参照を持つ。
     Make {

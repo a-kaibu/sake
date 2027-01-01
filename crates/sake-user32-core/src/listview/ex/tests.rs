@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::listview::scroll::RowHeight;
 
 proptest! {
     #[test]
@@ -16,9 +17,9 @@ proptest! {
 
 proptest! {
     #[test]
-    fn a_row_holds_the_icon(icon in 0u32..300) {
-        let row = row_for_icon(icon).0;
-        prop_assert!(row >= 16 && row > icon);
-        prop_assert!(row == 16 || row == icon.saturating_add(1));
+    fn a_row_holds_the_icon(icon in 0u32..300, text in 1u32..40) {
+        let row = row_for_icon(icon, RowHeight(text)).0;
+        prop_assert!(row >= text && row > icon);
+        prop_assert!(row == text || row == icon.saturating_add(1));
     }
 }

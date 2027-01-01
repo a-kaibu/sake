@@ -1,6 +1,8 @@
 use proptest::prelude::*;
 
-use super::{Cell, Place, cell_ops, cells};
+use sake_geom::{Point, Size};
+
+use super::{Cell, Place, cell_ops, cells, image_at};
 use crate::cases::User32Case;
 use crate::listview::rows::{Column, Row};
 use crate::listview::state::ListView;
@@ -30,20 +32,31 @@ proptest! {
     #[test]
     fn a_text_stays_inside_its_column(width in 0_u32..200, extent in 0_u32..200, first: bool, right: bool) {
         let format = u32::from(right && !first);
-        let place = Place { left: 100, width, top: 19, first, format };
-        let start: i64 = if first { 4 } else { 6 };
-        match cell_ops::<()>(place, b"a".to_vec(), extent) {
+        let icon = Size { width: if first { 16 } else { 0 }, height: 16 };
+        let place = Place { left: 100, width, top: 19, first, format, row: 17, icon };
+        let start: i64 = if first { 20 } else { 6 };
+        match cell_ops::<()>(place, b"a".to_vec(), Size { width: extent, height: 13 }) {
             Ok(draws) => {
                 let [Draw::Text(at, ..)] = draws.as_slice() else { return Err(TestCaseError::fail("one text")) };
                 prop_assert!(at.x >= start.saturating_add(100));
                 prop_assert!(at.x.saturating_add(i64::from(extent)) <= i64::from(width).saturating_add(94));
-                prop_assert_eq!(at.y, 19);
+                prop_assert_eq!(at.y, 21);
             }
             Err(case) => {
                 prop_assert_eq!(case, User32Case::VisibleControlRepaint);
                 prop_assert!(i64::from(extent) > i64::from(width).saturating_sub(start).saturating_sub(6));
             }
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn an_image_sits_at_the_left_of_the_first_column(left in 0_i64..300, row in 16_u32..40, width in 0_u32..20) {
+        let icon = Size { width, height: 16 };
+        let place = Place { left, width: 100, top: 19, first: true, format: 0, row, icon };
+        let below = i64::from(row.saturating_sub(16) / 2).saturating_add(19);
+        prop_assert_eq!(image_at(place), (width != 0).then(|| Point { x: left.saturating_add(2), y: below }));
     }
 }
 
