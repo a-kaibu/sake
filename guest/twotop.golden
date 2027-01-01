@@ -1,0 +1,300 @@
+twotop: start
+class=0x00000001
+a=0x00000001
+b=0x00000001
+peeked_all=0x00000001
+state active=a focus=a foreground=a
+show.b.call
+  proc=b msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+  ret=b msg=0x00000018 result=0x00000000
+  proc=b msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000043 after=other
+  ret=b msg=0x00000046 result=0x00000000
+  proc=a msg=0x00000086 wparam=0x00000000 lparam=b
+  ret=a msg=0x00000086 result=0x00000001
+  proc=a msg=0x00000006 wparam=0x00000000 window=b
+  ret=a msg=0x00000006 result=0x00000000
+  proc=b msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=b msg=0x00000046 result=0x00000000
+  proc=b msg=0x00000086 wparam=0x00000001 lparam=a
+    proc=b msg=0x0000007f wparam=0x00000002 lparam=0x00000000
+    ret=b msg=0x0000007f found=0x00000000
+    proc=b msg=0x0000007f wparam=0x00000000 lparam=0x00000000
+    ret=b msg=0x0000007f found=0x00000000
+    proc=b msg=0x0000007f wparam=0x00000001 lparam=0x00000000
+    ret=b msg=0x0000007f found=0x00000000
+  ret=b msg=0x00000086 result=0x00000001
+  proc=b msg=0x00000006 wparam=0x00000001 window=a
+    proc=a msg=0x00000008 window=b lparam=0x00000000
+    ret=a msg=0x00000008 result=0x00000000
+    proc=a msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+    ret=a msg=0x00000281 result=0x00000000
+    proc=b msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=b msg=0x00000281 result=0x00000000
+    proc=b msg=0x00000007 window=a lparam=0x00000000
+    ret=b msg=0x00000007 result=0x00000000
+  ret=b msg=0x00000006 result=0x00000000
+  proc=b msg=0x00000085 whole=0x00000001
+  ret=b msg=0x00000085 result=0x00000000
+  proc=b msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=b msg=0x00000014 result=0x00000000
+  proc=b msg=0x00000047 wparam=0x00000000 pos=0x000000c8,0x0000000a,0x00000088,0x0000005a flags=0x10001843 after=other
+  ret=b msg=0x00000047 result=0x00000000
+  proc=b msg=0x00000005 wparam=0x00000000 lparam=0x00330078
+  ret=b msg=0x00000005 result=0x00000000
+  proc=b msg=0x00000003 wparam=0x00000000 lparam=0x002900d0
+  ret=b msg=0x00000003 result=0x00000000
+show.b result=0x00000000
+peek=b msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=b msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=b msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+state active=b focus=b foreground=b
+activate.a.call
+  proc=b msg=0x00000086 wparam=0x00000000 lparam=a
+  ret=b msg=0x00000086 result=0x00000001
+  proc=b msg=0x00000006 wparam=0x00000000 window=a
+  ret=b msg=0x00000006 result=0x00000000
+  proc=a msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=a msg=0x00000046 result=0x00000000
+  proc=a msg=0x00000047 wparam=0x00000000 pos=0x0000000a,0x0000000a,0x00000088,0x0000005a flags=0x00001803 after=other
+  ret=a msg=0x00000047 result=0x00000000
+  proc=a msg=0x00000086 wparam=0x00000001 lparam=b
+  ret=a msg=0x00000086 result=0x00000001
+  proc=a msg=0x00000006 wparam=0x00000001 window=b
+    proc=b msg=0x00000008 window=a lparam=0x00000000
+    ret=b msg=0x00000008 result=0x00000000
+    proc=b msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+    ret=b msg=0x00000281 result=0x00000000
+    proc=a msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=a msg=0x00000281 result=0x00000000
+    proc=a msg=0x00000007 window=b lparam=0x00000000
+    ret=a msg=0x00000007 result=0x00000000
+  ret=a msg=0x00000006 result=0x00000000
+activate.a result=0x00000001
+previous=b
+peeked_all=0x00000001
+state active=a focus=a foreground=a
+activate.a.again.call
+activate.a.again result=0x00000001
+previous=a
+peeked_all=0x00000001
+state active=a focus=a foreground=a
+c=0x00000001
+show.c.call
+  proc=c msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+  ret=c msg=0x00000018 result=0x00000000
+  proc=c msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000043 after=other
+  ret=c msg=0x00000046 result=0x00000000
+  proc=a msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+  ret=a msg=0x00000046 result=0x00000000
+  proc=a msg=0x00000086 wparam=0x00000000 lparam=c
+  ret=a msg=0x00000086 result=0x00000001
+  proc=a msg=0x00000006 wparam=0x00000000 window=c
+  ret=a msg=0x00000006 result=0x00000000
+  proc=c msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=c msg=0x00000046 result=0x00000000
+  proc=a msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+  ret=a msg=0x00000046 result=0x00000000
+  proc=c msg=0x00000086 wparam=0x00000001 lparam=a
+  ret=c msg=0x00000086 result=0x00000001
+  proc=c msg=0x00000006 wparam=0x00000001 window=a
+    proc=a msg=0x00000008 window=c lparam=0x00000000
+    ret=a msg=0x00000008 result=0x00000000
+    proc=a msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+    ret=a msg=0x00000281 result=0x00000000
+    proc=c msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=c msg=0x00000281 result=0x00000000
+    proc=c msg=0x00000007 window=a lparam=0x00000000
+    ret=c msg=0x00000007 result=0x00000000
+  ret=c msg=0x00000006 result=0x00000000
+  proc=c msg=0x00000085 whole=0x00000001
+  ret=c msg=0x00000085 result=0x00000000
+  proc=c msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=c msg=0x00000014 result=0x00000000
+  proc=c msg=0x00000047 wparam=0x00000000 pos=0x00000028,0x0000000a,0x00000078,0x0000005a flags=0x10001847 after=other
+  ret=c msg=0x00000047 result=0x00000000
+show.c result=0x00000000
+peek=c msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=c msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=c msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+state active=c focus=c foreground=c
+activate.b.call
+  proc=c msg=0x00000086 wparam=0x00000000 lparam=b
+  ret=c msg=0x00000086 result=0x00000001
+  proc=c msg=0x00000006 wparam=0x00000000 window=b
+  ret=c msg=0x00000006 result=0x00000000
+  proc=b msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=b msg=0x00000046 result=0x00000000
+  proc=b msg=0x00000047 wparam=0x00000000 pos=0x000000c8,0x0000000a,0x00000088,0x0000005a flags=0x00001803 after=other
+  ret=b msg=0x00000047 result=0x00000000
+  proc=b msg=0x00000086 wparam=0x00000001 lparam=c
+  ret=b msg=0x00000086 result=0x00000001
+  proc=b msg=0x00000006 wparam=0x00000001 window=c
+    proc=c msg=0x00000008 window=b lparam=0x00000000
+    ret=c msg=0x00000008 result=0x00000000
+    proc=c msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+    ret=c msg=0x00000281 result=0x00000000
+    proc=b msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=b msg=0x00000281 result=0x00000000
+    proc=b msg=0x00000007 window=c lparam=0x00000000
+    ret=b msg=0x00000007 result=0x00000000
+  ret=b msg=0x00000006 result=0x00000000
+activate.b result=0x00000001
+previous=c
+peeked_all=0x00000001
+state active=b focus=b foreground=b
+activate.a.owner.call
+  proc=b msg=0x00000086 wparam=0x00000000 lparam=a
+  ret=b msg=0x00000086 result=0x00000001
+  proc=b msg=0x00000006 wparam=0x00000000 window=a
+  ret=b msg=0x00000006 result=0x00000000
+  proc=c msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+  ret=c msg=0x00000046 result=0x00000000
+  proc=a msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=c
+  ret=a msg=0x00000046 result=0x00000000
+  proc=c msg=0x00000047 wparam=0x00000000 pos=0x00000028,0x0000000a,0x00000078,0x0000005a flags=0x00001813 after=other
+  ret=c msg=0x00000047 result=0x00000000
+  proc=a msg=0x00000047 wparam=0x00000000 pos=0x0000000a,0x0000000a,0x00000088,0x0000005a flags=0x00001803 after=c
+  ret=a msg=0x00000047 result=0x00000000
+  proc=a msg=0x00000086 wparam=0x00000001 lparam=b
+  ret=a msg=0x00000086 result=0x00000001
+  proc=a msg=0x00000006 wparam=0x00000001 window=b
+    proc=b msg=0x00000008 window=a lparam=0x00000000
+    ret=b msg=0x00000008 result=0x00000000
+    proc=b msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+    ret=b msg=0x00000281 result=0x00000000
+    proc=a msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=a msg=0x00000281 result=0x00000000
+    proc=a msg=0x00000007 window=b lparam=0x00000000
+    ret=a msg=0x00000007 result=0x00000000
+  ret=a msg=0x00000006 result=0x00000000
+activate.a.owner result=0x00000001
+previous=b
+peeked_all=0x00000001
+state active=a focus=a foreground=a
+d=0x00000001
+shows.d.na.call
+  proc=d msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+  ret=d msg=0x00000018 result=0x00000000
+  proc=d msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000053 after=other
+  ret=d msg=0x00000046 result=0x00000000
+  proc=d msg=0x00000085 whole=0x00000001
+  ret=d msg=0x00000085 result=0x00000000
+  proc=d msg=0x00000014 dc=0x00000001 lparam=0x00000000
+  ret=d msg=0x00000014 result=0x00000000
+  proc=d msg=0x00000047 wparam=0x00000000 pos=0x00000190,0x0000000a,0x00000078,0x0000005a flags=0x10001857 after=other
+  ret=d msg=0x00000047 result=0x00000000
+shows.d.na result=0x00000000
+peek=d msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=d msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+ret=d msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
+state active=a focus=a foreground=a
+hide.active.call
+  proc=a msg=0x00000018 wparam=0x00000000 lparam=0x00000000
+  ret=a msg=0x00000018 result=0x00000000
+  proc=c msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+  ret=c msg=0x00000046 result=0x00000000
+  proc=a msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000083 after=c
+  ret=a msg=0x00000046 result=0x00000000
+  proc=c msg=0x00000047 wparam=0x00000000 pos=0x00000028,0x0000000a,0x00000078,0x0000005a flags=0x00001813 after=other
+  ret=c msg=0x00000047 result=0x00000000
+  proc=a msg=0x00000047 wparam=0x00000000 pos=0x0000000a,0x0000000a,0x00000088,0x0000005a flags=0x20001883 after=c
+  ret=a msg=0x00000047 result=0x00000000
+  proc=a msg=0x00000086 wparam=0x00000000 lparam=b
+  ret=a msg=0x00000086 result=0x00000001
+  proc=a msg=0x00000006 wparam=0x00000000 window=b
+  ret=a msg=0x00000006 result=0x00000000
+  proc=b msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=b msg=0x00000046 result=0x00000000
+  proc=b msg=0x00000047 wparam=0x00000000 pos=0x000000c8,0x0000000a,0x00000088,0x0000005a flags=0x00001803 after=other
+  ret=b msg=0x00000047 result=0x00000000
+  proc=b msg=0x00000086 wparam=0x00000001 lparam=a
+  ret=b msg=0x00000086 result=0x00000001
+  proc=b msg=0x00000006 wparam=0x00000001 window=a
+    proc=a msg=0x00000008 window=b lparam=0x00000000
+    ret=a msg=0x00000008 result=0x00000000
+    proc=a msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+    ret=a msg=0x00000281 result=0x00000000
+    proc=b msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=b msg=0x00000281 result=0x00000000
+    proc=b msg=0x00000007 window=a lparam=0x00000000
+    ret=b msg=0x00000007 result=0x00000000
+  ret=b msg=0x00000006 result=0x00000000
+hide.active result=0x00000018
+peeked_all=0x00000001
+state active=b focus=b foreground=b
+destroy.active.call
+  proc=b msg=0x00000090 wparam=0x00000000 lparam=0x00000000
+  ret=b msg=0x00000090 result=0x00000000
+  proc=b msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000097 after=0x00000000
+  ret=b msg=0x00000046 result=0x00000000
+  proc=b msg=0x00000047 wparam=0x00000000 pos=0x000000c8,0x0000000a,0x00000088,0x0000005a flags=0x20001897 after=0x00000000
+  ret=b msg=0x00000047 result=0x00000000
+  proc=b msg=0x00000086 wparam=0x00000000 lparam=c
+  ret=b msg=0x00000086 result=0x00000001
+  proc=b msg=0x00000006 wparam=0x00000000 window=c
+  ret=b msg=0x00000006 result=0x00000000
+  proc=c msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=c msg=0x00000046 result=0x00000000
+  proc=a msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=c
+  ret=a msg=0x00000046 result=0x00000000
+  proc=c msg=0x00000047 wparam=0x00000000 pos=0x00000028,0x0000000a,0x00000078,0x0000005a flags=0x00001803 after=other
+  ret=c msg=0x00000047 result=0x00000000
+  proc=a msg=0x00000047 wparam=0x00000000 pos=0x0000000a,0x0000000a,0x00000088,0x0000005a flags=0x0000181b after=c
+  ret=a msg=0x00000047 result=0x00000000
+  proc=c msg=0x00000086 wparam=0x00000001 lparam=b
+  ret=c msg=0x00000086 result=0x00000001
+  proc=c msg=0x00000006 wparam=0x00000001 window=b
+    proc=b msg=0x00000008 window=c lparam=0x00000000
+    ret=b msg=0x00000008 result=0x00000000
+    proc=b msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+    ret=b msg=0x00000281 result=0x00000000
+    proc=c msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=c msg=0x00000281 result=0x00000000
+    proc=c msg=0x00000007 window=b lparam=0x00000000
+    ret=c msg=0x00000007 result=0x00000000
+  ret=c msg=0x00000006 result=0x00000000
+  proc=b msg=0x00000002 wparam=0x00000000 lparam=0x00000000
+  ret=b msg=0x00000002 result=0x00000000
+  proc=b msg=0x00000082 wparam=0x00000000 lparam=0x00000000
+  ret=b msg=0x00000082 result=0x00000000
+destroy.active result=0x00000001
+peeked_all=0x00000001
+state active=c focus=c foreground=c
+destroy.next.call
+  proc=c msg=0x00000090 wparam=0x00000000 lparam=0x00000000
+  ret=c msg=0x00000090 result=0x00000000
+  proc=c msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000097 after=0x00000000
+  ret=c msg=0x00000046 result=0x00000000
+  proc=c msg=0x00000047 wparam=0x00000000 pos=0x00000028,0x0000000a,0x00000078,0x0000005a flags=0x00001897 after=0x00000000
+  ret=c msg=0x00000047 result=0x00000000
+  proc=c msg=0x00000086 wparam=0x00000000 lparam=d
+  ret=c msg=0x00000086 result=0x00000001
+  proc=c msg=0x00000006 wparam=0x00000000 window=d
+  ret=c msg=0x00000006 result=0x00000000
+  proc=d msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=d msg=0x00000046 result=0x00000000
+  proc=d msg=0x00000047 wparam=0x00000000 pos=0x00000190,0x0000000a,0x00000078,0x0000005a flags=0x00001803 after=other
+  ret=d msg=0x00000047 result=0x00000000
+  proc=d msg=0x00000086 wparam=0x00000001 lparam=c
+  ret=d msg=0x00000086 result=0x00000001
+  proc=d msg=0x00000006 wparam=0x00000001 window=c
+    proc=c msg=0x00000008 window=d lparam=0x00000000
+    ret=c msg=0x00000008 result=0x00000000
+    proc=c msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+    ret=c msg=0x00000281 result=0x00000000
+    proc=d msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+    ret=d msg=0x00000281 result=0x00000000
+    proc=d msg=0x00000007 window=c lparam=0x00000000
+    ret=d msg=0x00000007 result=0x00000000
+  ret=d msg=0x00000006 result=0x00000000
+  proc=c msg=0x00000002 wparam=0x00000000 lparam=0x00000000
+  ret=c msg=0x00000002 result=0x00000000
+  proc=c msg=0x00000082 wparam=0x00000000 lparam=0x00000000
+  ret=c msg=0x00000082 result=0x00000000
+destroy.next result=0x00000001
+peeked_all=0x00000001
+state active=d focus=d foreground=d
+end

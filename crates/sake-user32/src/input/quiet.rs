@@ -135,7 +135,7 @@ fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: 
     let visible = shown_of(user, order);
     let shown = visible.contains(&hwnd);
     let owner = |window: Hwnd| user.windows.get(&window).and_then(|window| crate::family::owner(window.family));
-    let plan: Plan<Hwnd> = showing::plan(Desk { order, visible: &visible, active: user.desktop.activation.active(), ime_host: user.desktop.ime_host }, hwnd, asked, owner).map_err(|_unmeasured: Unmeasured| unsupported(api, User32Case::OtherZOrder))?;
+    let plan: Plan<Hwnd> = showing::plan(Desk { order, visible: &visible, active: user.desktop.activation.active(), ime_host: user.desktop.ime_host, fresh: !user.marks.shown_once(hwnd) }, hwnd, asked, owner).map_err(|_unmeasured: Unmeasured| unsupported(api, User32Case::OtherZOrder))?;
     let answer = if shown { WAS_VISIBLE } else { 0 };
     if plan.changing.is_empty() {
         return Ok(Some((Vec::new(), answer)));
@@ -191,7 +191,8 @@ fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: 
             if handoff.raise {
                 steps.push(Step::Effect(Effect::Raise(handoff.to)));
             }
-            for one in &handoff.paint {
+            // 隠すウィンドウと重なっていなかったウィンドウは、新しく現れる所が無く描き直さない (guest/twotop.golden の hide.active)。
+            for one in handoff.paint.iter().filter(|one| crate::input::front::covered(user, &[handoff.to], **one)) {
                 steps.push(uncovered(user, *one)?);
                 steps.extend(painting(*one));
             }

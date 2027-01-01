@@ -19,6 +19,7 @@ pub mod mixer;
 pub mod flags;
 pub mod layout;
 pub mod mci;
+pub mod route;
 pub mod mmio;
 pub mod movie;
 pub mod riff;

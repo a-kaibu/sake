@@ -1,7 +1,7 @@
 //! i386 の番号の表。
 
 use sake_linux_core::adjtime::Layout;
-use sake_linux_core::select::Timeout;
+use sake_linux_core::{sched_policy::Query, select::Timeout};
 use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
@@ -226,6 +226,12 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         290 => Call::IoPriority,
         241 => Call::SetAffinity,
         242 => Call::Affinity,
+        154 => Call::Scheduling(Query::SetParameter),
+        155 => Call::Scheduling(Query::Parameter),
+        156 => Call::Scheduling(Query::SetScheduler),
+        157 => Call::Scheduling(Query::Scheduler),
+        159 => Call::Scheduling(Query::Highest),
+        160 => Call::Scheduling(Query::Lowest),
         351 => Call::SetSchedulingAttributes,
         352 => Call::SchedulingAttributes,
         43 => Call::Times,

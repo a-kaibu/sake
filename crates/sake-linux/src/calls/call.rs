@@ -150,6 +150,8 @@ pub enum Call {
     SchedulingAttributes,
     /// sched_setattr。
     SetSchedulingAttributes,
+    /// sched_getscheduler などの決め方と優先度の呼び出し。
+    Scheduling(sake_linux_core::sched_policy::Query),
     /// ptrace。
     Trace,
     /// kill。
