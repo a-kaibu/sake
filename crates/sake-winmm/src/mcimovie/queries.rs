@@ -1,6 +1,7 @@
 //! 開いた動画の装置への問い合わせと時間の単位の命令 (guest/mciset.golden)。答えの規則は [`sake_winmm_core::movie::query`]。
 
 use sake::end::End;
+use sake_winmm_core::mci::MciCase;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -36,13 +37,13 @@ fn refuse(ctx: &mut Ctx<'_, '_, Winmm>, code: Code) -> Result<Reply, End> {
 pub(super) fn status(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
     let [_, _, item, _] = mciparams::read::<4>(ctx, API, param, &STATUS)?;
     if flags != STATUS_ITEM {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     advance(ctx)?;
     let now = ctx.now();
     let player = commands::player(&mut ctx.dll_mut().movies)?;
     let status = Status { movie: &player.movie, motion: player.motion, at: player.motion.position(now), format: player.format };
-    let value = status.item(item).ok_or(unsupported(API, WinmmCase::UnmeasuredMciFlags))?;
+    let value = status.item(item).ok_or(unsupported(API, MciCase::UnmeasuredMciFlags))?;
     mciparams::write(ctx, API, param, (&STATUS, 1), value)?;
     succeed(ctx, WinError::SUCCESS)
 }
@@ -57,18 +58,18 @@ pub(super) fn set(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) 
         return refuse(ctx, Code::UnsupportedFunction);
     }
     if flags & !(MCI_NOTIFY | MCI_WAIT) != SET_TIME_FORMAT || flags & (MCI_NOTIFY | MCI_WAIT) == MCI_NOTIFY | MCI_WAIT {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     let [callback, value] = mciparams::read::<2>(ctx, API, param, &SET)?;
     let format = match TimeFormat::of(value) {
         Asked::Answer(format) => format,
         Asked::Unsupported => return refuse(ctx, Code::UnsupportedFunction),
-        Asked::Unmeasured => return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags)),
+        Asked::Unmeasured => return Err(unsupported(API, MciCase::UnmeasuredMciFlags)),
     };
     advance(ctx)?;
     let player = commands::player(&mut ctx.dll_mut().movies)?;
     if matches!(player.motion, Motion::Playing { .. }) {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     if flags & MCI_NOTIFY != 0 && player.notify.is_some() {
         return Err(unsupported(API, WinmmCase::UnmeasuredMciNotify));
@@ -86,7 +87,7 @@ pub(super) fn set(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) 
 pub(super) fn capabilities(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
     let [_, _, item] = mciparams::read::<3>(ctx, API, param, &CAPABILITY)?;
     if flags != STATUS_ITEM {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     let sound = commands::player(&mut ctx.dll_mut().movies)?.movie.sound().is_some();
     match capability(item, sound) {
@@ -95,7 +96,7 @@ pub(super) fn capabilities(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciP
             succeed(ctx, WinError::SUCCESS)
         }
         Asked::Unsupported => refuse(ctx, Code::UnsupportedFunction),
-        Asked::Unmeasured => Err(unsupported(API, WinmmCase::UnmeasuredMciFlags)),
+        Asked::Unmeasured => Err(unsupported(API, MciCase::UnmeasuredMciFlags)),
     }
 }
 
@@ -109,7 +110,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt
         return refuse(ctx, Code::MissingParameter);
     }
     if !asks_a_rectangle(flags) {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     let size = commands::player(&mut ctx.dll_mut().movies)?.movie.size();
     let [left, top, right, bottom] = rectangle(size);

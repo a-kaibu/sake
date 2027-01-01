@@ -6,40 +6,34 @@ use sake::win::ctx::Ctx;
 use sake::guest::Va;
 use sake_winapi::portable::MciParamsAt;
 use sake_winapi::word::Word;
-use sake_winmm_core::mciparams::{Field, Halves, pointer, size};
+use sake::win::step::{Guest, ended};
+use sake_winmm_core::mciparams::{Field, Params, size};
 
 use crate::cases::WinmmCase;
 
 use super::Winmm;
-use super::api::{read_words, write_word};
+use super::api::write_word;
 
 /// 構造体の欄 `index` の番地。
 pub(super) fn address(params: MciParamsAt, fields: &[Field], index: usize) -> Va {
     sake_winmm_core::mciparams::address(params.width(), params.at(), fields, index)
 }
 
-/// 欄の並び `fields` の初めの `N` 個を、32 ビットの値にして読む。
+/// 欄の並び `fields` の初めの `N` 個を、32 ビットの値にして読む ([`Params::read`])。
 ///
 /// # 契約
 /// - 拒む: 読めなければ `Unsupported`
-/// - 後: 各欄の値。番地の欄は [`pointer`] @test(sake::guests x64mciwave::the_default_host_matches_windows)
+/// - 後: 各欄の値 @test(sake::guests x64mciwave::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読む途中の kome の失敗
 pub(super) fn read<const N: usize>(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, params: MciParamsAt, fields: &[Field]) -> Result<[u32; N], End> {
-    let width = params.width();
-    let mut values = [0; N];
-    for (index, (value, field)) in values.iter_mut().zip(fields).enumerate() {
-        let at = address(params, fields, index).get();
-        let (_, core, env) = ctx.parts();
-        let unreadable = || unsupported(api, WinmmCase::UnreadableMciStruct);
-        *value = if size(width, *field) == 8 {
-            let [low, high] = read_words::<2>(core.process, env, at)?.ok_or_else(unreadable)?;
-            pointer(Halves { low, high })
-        } else {
-            let [word] = read_words::<1>(core.process, env, at)?.ok_or_else(unreadable)?;
-            word
-        };
-    }
-    Ok(values)
+    let process = ctx.process();
+    let mut guest = Guest::new(ctx.env(), process);
+    places(params).read(&mut guest, fields).map_err(|halt| ended(api, halt))
+}
+
+/// 呼び出しの構造体の幅と番地。
+pub(super) const fn places(params: MciParamsAt) -> Params {
+    Params { width: params.width(), at: Va::new(params.at().get()) }
 }
 
 /// 欄 `index` に値を書く。番地の幅の欄は上の語を 0 にする。
