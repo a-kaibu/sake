@@ -190,6 +190,45 @@ static void edges(void) {
     SetLastError(1234u);
 }
 
+/* 形式の誤りと、まだ見ていない値。 */
+static void formats(void) {
+    static const DWORD CATEGORIES[] = {13, 14, 15};
+    static const DWORD FLAGS[] = {0x20000000, 0x40000000, 0x70040000};
+    FORMAT rate = *mix, broken = *mix;
+    long long least = 0, most = 0;
+    DWORD i, usual = 0, step = 0, low = 0, high = 0;
+    void *client = activate("formats", &IID_CLIENT3);
+    if (!usable(client)) {
+        return;
+    }
+    rate.rate = 44100;
+    rate.average = 44100u * rate.align;
+    broken.align = 7;
+    for (i = 0; i < sizeof CATEGORIES / sizeof CATEGORIES[0]; i++) {
+        properties(client, "later.category", 16, FALSE, CATEGORIES[i], 0);
+    }
+    properties(client, "later.options", 16, FALSE, 0, 0x10);
+    properties(client, "later.options", 16, FALSE, 0, 0x20);
+    offload(client, 99);
+    line("periods.broken", SLOT(PERIODS, client, CLIENT3_GET_SHARED_MODE_ENGINE_PERIOD)(client, &broken, &usual, &step, &low, &high));
+    line("limits.rate", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, &rate, FALSE, &least, &most));
+    line("limits.null", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, NULL, FALSE, &least, &most));
+    line("limits.out", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, mix, FALSE, NULL, NULL));
+    line("stream.rate", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, &rate, NULL));
+    line("stream.rate.period", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 1, &rate, NULL));
+    line("stream.broken", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, &broken, NULL));
+    line("stream.session", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, &IID_CLIENT));
+    release(client);
+    SetLastError(1234u);
+    for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+        client = activate("session.flags", &IID_CLIENT3);
+        line("  flags", FLAGS[i]);
+        line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, FLAGS[i], 480, mix, NULL));
+        release(client);
+        SetLastError(1234u);
+    }
+}
+
 /* 二度目の用意や今の周期の問いの後の SetEventHandle。`between` は 0 なら二度目の InitializeSharedAudioStream、1 なら
  * GetCurrentSharedModeEnginePeriod、2 なら Initialize の後の二度目の Initialize。 */
 static void later(const char *name, DWORD between) {
@@ -292,6 +331,7 @@ void entry(void) {
     stream("stream.loopback", 0x20000u, 480);
 
     edges();
+    formats();
     later("later.again", 0);
     later("later.current", 1);
     later("later.classic", 2);
