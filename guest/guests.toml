@@ -18711,6 +18711,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "verlangpick"
+about = "版の情報の言語の選び方と、読めないファイルの版の情報の問い合わせのゲスト (`guest/verlangpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64verlangpick"
+about = "guest/verlangpick.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true

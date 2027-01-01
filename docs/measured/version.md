@@ -12,3 +12,9 @@
 
 - 実行ファイルを写したもの (拡張子 .exe・.dll) は、自分自身を尋ねるのと同じ大きさ (0x274) と中身。最後のエラーは 0。
 - 版の情報の無いイメージは 0 と 0x715 (ERROR_RESOURCE_TYPE_NOT_FOUND)。文字のファイル・MZ で始まるだけのファイル・空のファイルは 0 と 0x714 (ERROR_RESOURCE_DATA_NOT_FOUND)。大きさの関数はハンドルの出力に 0 を書き、中身の関数は入れ物に触らない。
+
+## 言語の選び方と読めないファイル (guest/verlangpick.golden、CI の windows-2025)
+
+- 版の情報は種類 RT_VERSION・名前 1 の資源。言語は言語を指定しない FindResource と同じで、言語なし、画面の言語 (1033)、その主な言語 (9)、先頭の順。
+- 版の情報が無い (名前が 1 でないだけでも) 実行ファイルは ERROR_RESOURCE_TYPE_NOT_FOUND。
+- 無いファイル・無いディレクトリ・使えない名前は ERROR_FILE_NOT_FOUND。空の名前・ディレクトリ・書き手のいるファイル・共有を許さないファイルは ERROR_RESOURCE_DATA_NOT_FOUND。
