@@ -8,7 +8,7 @@ const SYSGOOD: u64 = 1;
 /// 旗: 追う側が終わったら、追われる側を終わらせる。
 const EXITKILL: u64 = 0x10_0000;
 /// 知らせる出来事の旗。
-const EVENTS: u64 = 0x3E;
+const EVENTS: u64 = 0x7E;
 /// Linux の知る全ての旗 (PTRACE_O_MASK)。
 const KNOWN: u64 = 0x30_00FF;
 
@@ -28,7 +28,7 @@ pub struct Options {
 pub enum Asked {
     /// この旗にする。
     Options(Options),
-    /// Linux にはあるが、sake の知らせない終わりと seccomp の旗。
+    /// Linux にはあるが、sake の知らせない seccomp の旗。
     Unmeasured,
 }
 
@@ -37,7 +37,7 @@ impl Options {
     ///
     /// # 契約
     /// - 拒む: Linux の知らないビットがあれば EINVAL
-    /// - 後: TRACESYSGOOD、EXITKILL、fork・vfork・clone・exec・vfork の終わりの知らせだけなら旗、他の知るビットがあれば `Unmeasured` @test(sake-linux-core ptrace::tests::unknown_options_are_refused)
+    /// - 後: TRACESYSGOOD、EXITKILL、fork・vfork・clone・exec・vfork の終わり・スレッドの終わりの知らせだけなら旗、他の知るビットがあれば `Unmeasured` @test(sake-linux-core ptrace::tests::unknown_options_are_refused)
     pub const fn parsed(bits: u64) -> Result<Asked, Errno> {
         if bits & !KNOWN != 0 {
             return Err(Errno::Invalid);

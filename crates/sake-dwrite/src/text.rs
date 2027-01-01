@@ -25,7 +25,7 @@ impl Table for Dwrite {
                 layout.measured = None;
                 Some(&mut layout.format)
             }
-            Kind::Factory(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
 }

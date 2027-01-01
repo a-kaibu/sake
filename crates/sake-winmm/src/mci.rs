@@ -27,7 +27,6 @@ pub static APIS: [Api; 2] = [
     api!(Winmm, "mciGetDeviceIDW", pure(naming) mci_get_device_id_w, loads Unmeasured),
 ];
 
-pub(super) use sake_winmm_core::wave::status::{STATUS_FORMAT, STATUS_MEDIA, STATUS_MODE, STATUS_READY};
 
 /// 装置を探す関数の借りる状態。
 fn naming<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Naming<'a> {

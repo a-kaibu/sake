@@ -25,6 +25,8 @@ sake_core::cases! {
         UnmeasuredMciCommand = "測っていない MCI の命令",
         UnmeasuredMciFlags = "測っていない MCI の命令の旗か値",
         UnreadableMciStruct = "読めない MCI の命令の構造体",
+        UnmeasuredAnsiName = "1252 の制御文字かサロゲートのある UTF-16 の名前",
+        UnwritableAnswerBuffer = "書けない答えの入れ物",
     }
 }
 

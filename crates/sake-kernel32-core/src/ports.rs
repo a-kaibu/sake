@@ -3,6 +3,7 @@
 //! 動いている数が作った時の上限に届いている間は知らせを渡さず、受けたスレッドが別のことを待つと次のスレッドへ渡す (Windows 実機:
 //! guest/iocp.golden の woken・limit)。
 
+pub mod attach;
 pub mod calls;
 #[cfg(kani)]
 mod proofs;

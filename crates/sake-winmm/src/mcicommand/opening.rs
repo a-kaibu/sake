@@ -7,7 +7,7 @@ use sake_winmm_core::mci::MciCase;
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
-use sake::win::encoding::Encoding;
+use sake_kernel32::folders::Chars;
 use sake::win::Reply;
 use super::super::Winmm;
 use super::super::mciparams;
@@ -23,7 +23,7 @@ use super::*;
 /// # 契約
 /// - 拒む: 測っていない旗か装置の種類、読めない構造体や名前は `End`
 /// - 後: 種類の名前か番号か拡張子が WAVE ならファイルを読んで開き ([`mciwave::open`])、動画なら [`mcimovie::open`]。知らない種類は MCIERR_INVALID_DEVICE_NAME、使っている別名は MCIERR_DUPLICATE_ALIAS @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-pub(super) fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Encoding, (id, flags, param): (u32, u32, MciParamsAt)) -> Result<Reply, End> {
+pub(super) fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, flags, param): (u32, u32, MciParamsAt)) -> Result<Reply, End> {
     let plain = without_wait(flags);
     if id != 0 || plain & OPEN_ELEMENT == 0 || plain & !(OPEN_ELEMENT | OPEN_ALIAS | OPEN_TYPE | OPEN_TYPE_ID) != 0 {
         return Err(unsupported(api, MciCase::UnmeasuredMciFlags));
@@ -40,7 +40,7 @@ pub(super) fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, char
         (true | false, true) => return Err(unsupported(api, MciCase::UnmeasuredMciFlags)),
     };
     if kind.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case(mcimovie::MPEGVIDEO)) {
-        return if chars == Encoding::Ansi && flags == OPEN_ELEMENT | OPEN_TYPE { mcimovie::open(ctx, element, at) } else { Err(unsupported(api, WinmmCase::WideMovieCommand)) };
+        return if chars == Chars::Ansi && flags == OPEN_ELEMENT | OPEN_TYPE { mcimovie::open(ctx, element, at) } else { Err(unsupported(api, WinmmCase::WideMovieCommand)) };
     }
     let file = match needs::command_text(ctx, api, element, chars)? {
         Ok(text) => text,

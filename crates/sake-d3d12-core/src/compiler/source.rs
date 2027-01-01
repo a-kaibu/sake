@@ -6,7 +6,8 @@ use sake_core::end::Broken;
 use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::invoke::{Argument, Returned};
+use sake_winapi::invoke::{Argument, Invoke, Returned, Slot};
+use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Ask, Halt, Step};
 
 pub mod compile;
@@ -24,6 +25,14 @@ pub use self::preprocessing::Preprocessing;
 pub(crate) const S_OK: u32 = 0;
 /// E_INVALIDARG。
 pub(crate) const E_INVALIDARG: u32 = 0x8007_0057;
+
+/// 番地の幅のあるゲスト。
+pub struct Program<'a> {
+    /// ゲストのメモリ。
+    pub guest: Guest<'a>,
+    /// プログラムの番地の幅。
+    pub word: Word,
+}
 
 /// 仕事が殻に頼むこと。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -141,11 +150,10 @@ pub(crate) fn c_text(guest: &mut Guest<'_>, at: u32) -> Result<Vec<u8>, Halt> {
     guest.c_string(Va::new(at), usize::MAX)?.ok_or(broken("終わりの無い文字列"))
 }
 
-/// ID3DBlob の表の `slot` 番目の方法の番地。
+/// 番地の幅が `word` のプログラムのオブジェクトの表の `slot` 番目の方法の番地。
 ///
 /// # Errors
 /// 表を読めない。
-pub(crate) fn method_at(guest: &mut Guest<'_>, object: ComObject, slot: u32) -> Result<u32, Halt> {
-    let table = u32::from_le_bytes(guest.read(Va::new(object.0))?);
-    Ok(u32::from_le_bytes(guest.read(Va::new(table.wrapping_add(slot.wrapping_mul(4))))?))
+pub(crate) fn method_at(guest: &mut Guest<'_>, object: ComObject, slot: u32, word: Word) -> Result<u32, Halt> {
+    Ok(Invoke::method(guest, (object, word), Slot(slot), Vec::new())?.target)
 }

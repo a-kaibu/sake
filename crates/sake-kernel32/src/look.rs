@@ -13,6 +13,7 @@ use sake::win::kernel32::looking::looking;
 use sake::win::kernel32::path::Ending;
 use sake::win::kernel32::look::Kind;
 use sake_winfiles::looking::{self as looked, get_file_attributes_a, get_file_attributes_w};
+use sake_winfiles::spelled;
 pub use sake_winfiles::looking::Seen;
 
 use sake::win::encoding::Encoding;
@@ -57,6 +58,21 @@ pub fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) 
         Looked::There(seen) => Ok(Ok(seen.kind)),
         Looked::Fail(error) => Ok(Err(error)),
         Looked::Raise(_) => Err(sake::win::state("読めた名前が読めない")),
+    }
+}
+
+/// 在る道筋 `path` のものの属性 (GetFileAttributes の立つ所)。
+///
+/// # 契約
+/// - 拒む: 記憶域の失敗と、無い道筋は `End`
+/// - 後: 覚えた印を含む属性 @test(sake::guests shattr::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+pub fn attributes_at(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<u32, End> {
+    let units = crate::shellfile::full_name(path);
+    match spelled::attributes(looking(ctx), &units) {
+        Ok(Ok(bits)) => Ok(bits),
+        Ok(Err(_)) => Err(sake::win::state("並べた名前が無い")),
+        Err(halt) => Err(sake::win::step::ended("GetFileAttributes", halt)),
     }
 }
 

@@ -6,6 +6,7 @@
 //! (guest/folders.golden)。
 
 use sake::win::encoding::Encoding;
+pub use sake_kernel32_core::files::chars::Chars;
 use sake::end::End;
 use sake::host::{FoldedPath, Change, HostPath};
 use sake::win::ctx::Ctx;

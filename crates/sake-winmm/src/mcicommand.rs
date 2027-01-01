@@ -7,7 +7,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DeviceNumber, Flags, MessageNumber};
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
-use sake::win::encoding::Encoding;
+use sake_kernel32::folders::Chars;
 use sake::win::Reply;
 
 use super::Winmm;
@@ -43,8 +43,8 @@ const OPEN_TYPE: u32 = 0x2000;
 /// # 契約
 /// - 拒む: 測っていない命令・旗・装置の番号、別のスレッドが開いた WAVE の装置、W 版の動画の命令、各々の命令の拒むものは `End`
 /// - 後: MCI_OPEN は [`open_command`]。開いている WAVE の装置は [`wave_command`]、動画の装置と閉じた動画の番号は [`mcimovie::command`]。開いていない番号は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Encoding, (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End>)]
-fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Encoding, (id, command, flags, param): (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End>)]
+fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, command, flags, param): (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End> {
     // fdwCommand は番地の幅。定義された旗はどれも下の 32 ビットにある。
     let flags = Flags(u32::try_from(flags.0).map_err(|_| unsupported(api, MciCase::UnmeasuredMciFlags))?);
     if command.0 == MCI_OPEN {
@@ -60,8 +60,8 @@ fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Encoding
     }
     if ctx.dll().movies.knows(id.0) {
         return match chars {
-            Encoding::Ansi => mcimovie::command(ctx, id.0, (command.0, flags.0), param),
-            Encoding::Wide => Err(unsupported(api, WinmmCase::WideMovieCommand)),
+            Chars::Ansi => mcimovie::command(ctx, id.0, (command.0, flags.0), param),
+            Chars::Wide => Err(unsupported(api, WinmmCase::WideMovieCommand)),
         };
     }
     Ok(Reply::Return(Code::InvalidDeviceId.word()))
@@ -111,7 +111,7 @@ fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (messa
 /// - 失敗: 変えうる ctx — [`send_command`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End>)]
 fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End> {
-    send_command(ctx, "mciSendCommandA", Encoding::Ansi, args)
+    send_command(ctx, "mciSendCommandA", Chars::Ansi, args)
 }
 
 /// `mciSendCommandW`。
@@ -122,5 +122,5 @@ fn mci_send_command_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, Message
 /// - 失敗: 変えうる ctx — [`send_command`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End>)]
 fn mci_send_command_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End> {
-    send_command(ctx, "mciSendCommandW", Encoding::Wide, args)
+    send_command(ctx, "mciSendCommandW", Chars::Wide, args)
 }

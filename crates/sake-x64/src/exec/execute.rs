@@ -9,7 +9,7 @@ use crate::alu::{self, Dividend};
 use crate::inst::{Alu, Branch, FlagOp, LoopKind, MulDiv, Op, Place, Stack, Trap, Unary};
 use crate::state::{ByteHigh, Reg, RegRef, Width};
 
-use super::{Ctx, Done, Exit, Segment, Store, address_after, offset_of, reach, segment_base};
+use super::{Ctx, Done, Exit, Store, address_after, offset_of};
 
 /// 累算器。
 const ACC: RegRef = RegRef::Low(Reg::Rax);
@@ -199,13 +199,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let negative = self.old.reg(Reg::Rax) & width.sign() != 0;
                 self.put(width, Place::Reg(DATA), if negative { u64::MAX } else { 0 })
             }
-            Op::Xlat { seg, addr } => {
-                let al = self.old.part(Width::W8, ACC);
-                let offset = self.old.reg(Reg::Rbx).wrapping_add(al) & addr.width().mask();
-                let addr = reach(segment_base(self.old, seg).wrapping_add(offset), 1, Segment::Data)?;
-                let value = self.load(Width::W8, addr)?;
-                self.put(Width::W8, Place::Reg(ACC), value)
-            }
+            Op::Xlat { seg, addr } => self.xlat(seg, addr),
             Op::Branch(Branch::Call { target }) => {
                 let target = self.target(target)?;
                 let back = self.next.rip;
@@ -255,6 +249,8 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let rbp = self.pop(width)?;
                 self.put(width, Place::Reg(RegRef::Low(Reg::Rbp)), rbp)
             }
+            Op::Stack(stack @ (Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })) => self.frame_stack(stack),
+            Op::Selector(op) => self.selector(op),
             Op::Str { op, width, rep, seg, addr } => self.string(op, width, rep, seg, addr),
             Op::Nop => Ok(Done::NOTHING),
             Op::Sse(op) => self.sse(op),

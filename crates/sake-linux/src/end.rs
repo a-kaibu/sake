@@ -101,7 +101,7 @@ pub enum Case {
     FileMapping,
     /// ファイルの、本物の答えを確かめていない使い方。
     File(sake_files::Case),
-    /// 開くときの旗か、開いた後の旗の、扱わないもの (`O_PATH`・`O_TMPFILE`・`O_DIRECT`・`O_NOATIME`・向き 3)。
+    /// 開くときの旗か、開いた後の旗の、扱わないもの (`O_PATH`・`O_DIRECT`・`O_NOATIME`・向き 3)。
     OpenFlags,
     /// 記述子への、扱わない命令 (`fcntl`)。
     DescriptorControl,
