@@ -125,7 +125,7 @@ pub fn copy_rects<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, source
 
 /// `spot` の形と、Lock しているか。
 fn surface<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<(Shape, bool), Halt> {
-    latch(objects, spot).map(|(found, _)| (found.shape, *found.locked))
+    latch(objects, spot).map(|(found, ..)| (found.shape, *found.locked))
 }
 
 /// テクスチャ `texture` の全ての段の並び。

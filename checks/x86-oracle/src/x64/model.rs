@@ -80,6 +80,6 @@ pub(super) const fn stop(exit: Option<Exit>) -> Option<Stop> {
             // INT1 の SIGTRAP は、一命令ごとのトラップと同じく、命令を終えた後に利用者の si_code で届く。
             Trap::Int1 => Stop::Done,
         },
-        Some(Exit::Budget | Exit::Gate(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_)) => return None,
+        Some(Exit::Budget | Exit::Gate(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) | Exit::Far(_)) => return None,
     })
 }

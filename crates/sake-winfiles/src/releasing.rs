@@ -17,9 +17,9 @@ use crate::files::OpenFile;
 use crate::locking::{Locking, freed};
 
 /// 現在のプロセスの疑似ハンドル。
-const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
+pub(crate) const CURRENT_PROCESS: u32 = 0xFFFF_FFFF;
 /// 呼んだスレッドの疑似ハンドル。
-const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
+pub(crate) const CURRENT_THREAD: u32 = 0xFFFF_FFFE;
 
 /// ハンドルを閉じる処理の触る所。
 pub trait Releasing: Locking {

@@ -11,6 +11,7 @@ pub mod create;
 mod proofs;
 pub mod rules;
 pub mod span;
+pub mod table;
 #[cfg(test)]
 mod tests;
 

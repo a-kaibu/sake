@@ -9,6 +9,10 @@ pub struct Completion {
     pub result: i32,
     /// `IORING_CQE_F_*`。
     pub flags: u32,
+    /// この答えで先へ進む鎖の番号。
+    pub chain: Option<u64>,
+    /// 完了の輪に置かない (`IOSQE_CQE_SKIP_SUCCESS`)。鎖を進めるのには使う。
+    pub hidden: bool,
 }
 
 impl Completion {

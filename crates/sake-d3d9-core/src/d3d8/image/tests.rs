@@ -1,6 +1,6 @@
 //! 面の形と Lock の範囲の性質。画素を一つずつ数える素直な形と比べる。
 
-use super::{Area, Copying, LockFlags, Manner, Shape, Span, packing, takes_flags};
+use super::{Area, Copying, Held, LockFlags, Shape, Span, packing, takes_flags};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, proptest};
 use proptest::sample::select;
@@ -88,12 +88,15 @@ proptest! {
     }
 
     #[test]
-    fn a_flag_outside_the_known_ones_is_refused((pool, flags, extra) in (0..4u32, any::<u32>(), 0..32u32), manner in select(vec![Manner::Loose, Manner::Boxed, Manner::Strict])) {
-        let unknown = 1u32.wrapping_shl(extra) & !0xb810;
-        let always = manner == Manner::Loose && pool != 0;
-        prop_assert!(!always || takes_flags(manner, pool, LockFlags(flags)));
-        prop_assert!(always || unknown == 0 || !takes_flags(manner, pool, LockFlags(flags | unknown)));
-        prop_assert!(takes_flags(manner, pool, LockFlags(flags & 0x8810)));
+    fn only_a_first_level_takes_a_discard((pool, flags, first) in (0..4u32, any::<u32>(), any::<bool>()), usage in select(vec![0u32, 0x200])) {
+        let shape = Shape { format: 21, usage, pool, samples: 0, width: 4, height: 4, depth: 1 };
+        let plain = flags & !0x8810 == 0;
+        let discards = flags & 0x2000 != 0 && flags & 0x10 == 0;
+        prop_assert_eq!(takes_flags(Held::Own, shape, LockFlags(flags)), plain);
+        prop_assert_eq!(takes_flags(Held::Flat { first }, shape, LockFlags(flags)), pool != 0 || plain || (first && discards));
+        prop_assert_eq!(takes_flags(Held::Solid { first }, shape, LockFlags(flags)), plain || (first && discards && usage == 0x200));
+        let common = takes_flags(Held::Flat { first }, shape, LockFlags(flags & 0x8810));
+        prop_assert!(common);
     }
 
     #[test]

@@ -15,6 +15,8 @@ pub(crate) struct Parser {
     pub(crate) shader: Shader,
     /// ソースの版。
     pub(crate) version: Version,
+    /// 画素の段でも `texture2DLod` などを読める。
+    pub(crate) lod: bool,
     /// 今の関数で見えている引数と変数。
     pub(crate) locals: Vec<Local>,
     /// 入れ子の `{ }` ごとの、`locals` の始まり。
@@ -192,15 +194,16 @@ impl Parser {
 ///
 /// 読める書き方の外なら [`Refused`]。
 pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
-    let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), matrices: [false; 4], textured: false, coords: 0, fronted: false, backed: false, multi: [false; 8], located: false, sided: false, sloped: false, outputs: [false; 2], colored: false, normal: false, positioned: false, reads: Vec::new() };
-    let (version, tokens) = tokens(source)?;
+    let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), matrices: [false; 4], textured: false, coords: 0, fronted: false, backed: false, multi: [false; 8], located: false, sided: false, sloped: false, implicit: Vec::new(), outputs: [false; 2], colored: false, normal: false, positioned: false, reads: Vec::new() };
+    let (header, tokens) = tokens(source)?;
+    let (version, lod) = (header.version, header.lod);
     // 一方に書くシェーダーは、他方に書けない。
     let writes = |name: &[u8]| tokens.iter().any(|token| matches!(token, Token::Word(word) if word == name));
     if writes(b"gl_FragColor") && writes(b"gl_FragData") {
         return Err(Refused::Invalid);
     }
     let shader = Shader { coords: fixed::coords(&tokens)?, ..shader };
-    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, gives: None, returns: false, loops: 0, made: 0, records: Vec::new(), instances: Vec::new(), prologue: Vec::new() };
+    let mut parser = Parser { tokens, at: 0, shader, version, lod, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, gives: None, returns: false, loops: 0, made: 0, records: Vec::new(), instances: Vec::new(), prologue: Vec::new() };
     parser.unit()?;
     crate::flow::assigned(&parser.shader)?;
     Ok(parser.shader)
