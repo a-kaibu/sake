@@ -10,7 +10,7 @@ use kome::Prot;
 fn linux_highest_gap() {
     let (first, middle, second, last): (u32, u32, u32, u32) = kani::any();
     kani::assume(first < middle && middle <= second && second < last);
-    let area = |start: u32, end: u32| Area { start: u64::from(start), end: u64::from(end), prot: Prot::NONE, kind: if kani::any() { Kind::Stack } else { Kind::Private } };
+    let area = |start: u32, end: u32| Area { start: u64::from(start), end: u64::from(end), prot: Prot::NONE, kind: if kani::any() { Kind::Stack } else { Kind::Private }, locked: false };
     let held = [area(first, middle), area(second, last)];
     let count: usize = kani::any();
     kani::assume(count <= held.len());

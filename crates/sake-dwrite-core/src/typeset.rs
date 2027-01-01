@@ -79,7 +79,7 @@ pub struct Piece {
     pub object: u32,
     /// 書体の詰める組の初めになれるグリフの並びに含まれる。
     pub paired: bool,
-    /// 書式の家族の名前が集まりに無く、代わりの書体で書く。
+    /// 代わりの書体で書く: 書式の家族に無い字か、家族の名前が集まりに無い。
     pub stood: bool,
 }
 
@@ -98,7 +98,7 @@ struct Strip<'a> {
     bare: bool,
     /// 行の中のオブジェクト (字の並びは 0)。
     object: u32,
-    /// 書式の家族の名前が集まりに無い。
+    /// 代わりの書体で書く (書式の家族に無い字か、家族の名前が集まりに無い)。
     stood: bool,
 }
 
@@ -186,15 +186,16 @@ fn strips<'a>(setting: &Setting<'_>, layout: &'a Layout) -> Result<Vec<Strip<'a>
             let tongue = tongue_of(setting.user, style.locale.clone()).ok_or_else(|| refused(DwriteCase::StrangeSource))?;
             let wish = Wish { base: named, wanted: wanted(style), tongue: Some(Spoken { tongue, reach: text.len() }), length: text.len(), answers: &[text] };
             let lookup = Lookup { tables: setting.fallbacks, files: setting.files, rows: rows(setting.machine, Asked::USUAL.model, setting.table.renewed(layout.factory).ok_or_else(|| refused(DwriteCase::NotObject))?) };
-            let (taken, look) = match covering(lookup, wish) {
-                Ok(Some((taken, Cover::Base(_, look) | Cover::Stand(_, look)))) => (taken, look),
+            let (taken, look, stand) = match covering(lookup, wish) {
+                Ok(Some((taken, Cover::Base(_, look)))) => (taken, look, false),
+                Ok(Some((taken, Cover::Stand(_, look)))) => (taken, look, true),
                 Ok(Some((_, Cover::Nothing(_))) | None) | Err(fallback::Halt::Text(_) | fallback::Halt::Locale) => return Err(refused(DwriteCase::UncoveredCharacter)),
                 Err(fallback::Halt::Stop(halt)) => return Err(halt),
             };
             let reached = found.reached(taken);
             match strips.get_mut(start..).and_then(|strips| strips.last_mut()) {
                 Some(before) if before.look == look && !before.bare && before.object == 0 => before.end = reached,
-                Some(_) | None => strips.push(Strip { first: at, end: reached, style, look, bare: false, object: 0, stood: named.is_none() }),
+                Some(_) | None => strips.push(Strip { first: at, end: reached, style, look, bare: false, object: 0, stood: stand || named.is_none() }),
             }
             at = reached;
         }
