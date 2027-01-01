@@ -233,15 +233,15 @@ static HANDLE insert(HANDLE parent, HANDLE after, char *text, int param, UINT ex
  * 3 banana ( 8 kiwi )
  */
 static void fill(void) {
-    HANDLE cherry = insert((HANDLE)0xFFFF0000u, (HANDLE)0xFFFF0002u, "cherry", 1, 0, 0);
+    HANDLE cherry = insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u, "cherry", 1, 0, 0);
     HANDLE elder;
-    insert((HANDLE)0xFFFF0000u, (HANDLE)0xFFFF0002u, "apple", 2, 0, 0);
-    insert((HANDLE)0xFFFF0000u, (HANDLE)0xFFFF0002u, "banana", 3, 0, 0);
-    insert(cherry, (HANDLE)0xFFFF0002u, "date", 4, 0, 0);
-    elder = insert(cherry, (HANDLE)0xFFFF0002u, "elder", 5, 0, 0);
-    insert(cherry, (HANDLE)0xFFFF0002u, "fig", 6, 0, 0);
-    insert(elder, (HANDLE)0xFFFF0002u, "grape", 7, 0, 0);
-    insert(items[3], (HANDLE)0xFFFF0002u, "kiwi", 8, 0, 0);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u, "apple", 2, 0, 0);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u, "banana", 3, 0, 0);
+    insert(cherry, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u, "date", 4, 0, 0);
+    elder = insert(cherry, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u, "elder", 5, 0, 0);
+    insert(cherry, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u, "fig", 6, 0, 0);
+    insert(elder, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u, "grape", 7, 0, 0);
+    insert(items[3], (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u, "kiwi", 8, 0, 0);
 }
 
 static void open(HWND parent, DWORD style, int height) {
@@ -298,11 +298,11 @@ static void messages(HWND parent, DWORD style) {
     send("expand.vetoed", TVM_EXPAND, 2, (LPARAM)items[3]);
     veto_expand = 0;
     send("sort.cherry", TVM_SORTCHILDREN, 0, (LPARAM)items[1]);
-    send("sort.root", TVM_SORTCHILDREN, 0, (LPARAM)0xFFFF0000u);
+    send("sort.root", TVM_SORTCHILDREN, 0, (LPARAM)(int)0xFFFF0000u);
     send("ensure.kiwi", TVM_ENSUREVISIBLE, 0, (LPARAM)items[8]);
     send("select.banana", TVM_SELECTITEM, 9, (LPARAM)items[3]);
     send("delete.banana", TVM_DELETEITEM, 0, (LPARAM)items[3]);
-    send("delete.all", TVM_DELETEITEM, 0, (LPARAM)0xFFFF0000u);
+    send("delete.all", TVM_DELETEITEM, 0, (LPARAM)(int)0xFFFF0000u);
     DestroyWindow(tree);
 }
 
@@ -352,7 +352,7 @@ static void callbacks(HWND parent) {
     put("== callbacks\r\n");
     logging = FALSE;
     tree = CreateWindowExA(0, "SysTreeView32", "", WS_CHILD | 0x0007u, 0, 0, 200, 100, parent, (HMENU)7, GetModuleHandleA(NULL), NULL);
-    item = insert((HANDLE)0xFFFF0000u, (HANDLE)0xFFFF0002u, (char *)-1, 9, TVIF_IMAGE | TVIF_CHILDREN, -1);
+    item = insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u, (char *)-1, 9, TVIF_IMAGE | TVIF_CHILDREN, -1);
     logging = TRUE;
     got.mask = TVIF_TEXT | TVIF_CHILDREN | TVIF_IMAGE | TVIF_HANDLE;
     got.item = item;
@@ -500,9 +500,9 @@ static void layout(HWND parent, DWORD style) {
     send("set.height.default", TV_FIRST + 27u, (WPARAM)-1, 0);
     line("  height", (DWORD)SendMessageA(tree, TVM_GETITEMHEIGHT, 0, 0));
     logging = FALSE;
-    insert((HANDLE)0xFFFF0000u, (HANDLE)0xFFFF0001u, "zebra", 9, 0, 0);
-    insert((HANDLE)0xFFFF0000u, (HANDLE)0xFFFF0003u, "bean", 10, 0, 0);
-    insert((HANDLE)0xFFFF0000u, items[2], "after", 11, 0, 0);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0001u, "zebra", 9, 0, 0);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0003u, "bean", 10, 0, 0);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, items[2], "after", 11, 0, 0);
     put("inserted:\r\n");
     shown();
     logging = TRUE;
@@ -562,7 +562,7 @@ static void declared(HWND parent) {
     HANDLE item;
     logging = FALSE;
     tree = CreateWindowExA(0, "SysTreeView32", "", WS_CHILD | 0x0007u, 0, 0, 200, 100, parent, (HMENU)7, GetModuleHandleA(NULL), NULL);
-    item = insert((HANDLE)0xFFFF0000u, (HANDLE)0xFFFF0002u, "hollow", 12, TVIF_CHILDREN, 1);
+    item = insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, (HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0002u, "hollow", 12, TVIF_CHILDREN, 1);
     logging = TRUE;
     send("expand.hollow", TVM_EXPAND, 2, (LPARAM)item);
     send("expand.hollow.again", TVM_EXPAND, 2, (LPARAM)item);

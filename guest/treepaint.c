@@ -116,9 +116,9 @@ static void states(HWND parent) {
 
 static void hollow(HWND parent) {
     create(parent, 0x0007u, WIDTH, HEIGHT);
-    insert((HANDLE)0xFFFF0000u, "hollow", 9, 1);
-    insert((HANDLE)0xFFFF0000u, "", 10, 0);
-    insert((HANDLE)0xFFFF0000u, "gjpqy|", 11, 0);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, "hollow", 9, 1);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, "", 10, 0);
+    insert((HANDLE)(__INTPTR_TYPE__)(int)0xFFFF0000u, "gjpqy|", 11, 0);
     select_item(9, 10);
     SetFocus(tree);
     scene("hollow");
