@@ -18504,6 +18504,14 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "d3dxfxvalid"
+about = "ID3DXEffect の ValidateTechnique、FindNextValidTechnique、IsParameterUsed のゲスト (`guest/d3dxfxvalid.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
 golden = true
