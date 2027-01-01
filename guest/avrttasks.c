@@ -3,7 +3,8 @@
 /*
  * 時間を守る仕事のうち、"Pro Audio" と "Audio" の他の、Windows に登録のある名前: 入れる、優先度、入ったまま置く優先度、抜ける。
  *
- * - <名前>: 新しい組に入って抜ける。小文字の名前も一つ。
+ * - <名前>: 新しい組に入って抜ける。小文字の名前も一つ。入って 200ms の後の優先度も書く。
+ * - again.*: 入っているスレッドが、登録の無い名前、渡されていない組の番号でもう一度入る。
  * - other.group: "Audio" の組の番号で "Games" に入る。second: "Audio" に入ったスレッドが "Games" に入る。
  * - emptied: 全て抜けた組の番号で同じ仕事に入る。
  */
@@ -47,15 +48,20 @@ static void did(const char *name, BOOL ok) {
     rank("  priority");
 }
 
+IMPORT void WINAPI Sleep(DWORD milliseconds);
+
 static void one(const char *task) {
     DWORD index = 0;
     HANDLE made = take(task, task, &index);
+    Sleep(200u);
+    rank("  later");
     SetLastError(1234u);
     did("  revert", revert(made));
 }
 
 void entry(void) {
-    static const char *const names[] = {"Games", "Capture", "Distribution", "Playback", "Window Manager", "DisplayPostProcessing", "Low Latency", "games"};
+    static const char *const names[] = {"Games", "Capture", "Distribution", "Playback", "Window Manager", "DisplayPostProcessing", "games", "Audio", "Pro Audio", "Audio"};
+    static const char *const first[] = {"Audio", "Games", "Audio"};
     HANDLE module, made, other;
     DWORD index = 0, audio, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -63,6 +69,9 @@ void entry(void) {
     module = LoadLibraryA("avrt.dll");
     set = (SET)GetProcAddress(module, "AvSetMmThreadCharacteristicsA");
     revert = (REVERT)GetProcAddress(module, "AvRevertMmThreadCharacteristics");
+    for (i = 0; i < sizeof(first) / sizeof(first[0]); i++) {
+        one(first[i]);
+    }
     for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         one(names[i]);
     }
@@ -89,6 +98,14 @@ void entry(void) {
     line("  same", index == audio);
     SetLastError(1234u);
     did("other.group.revert", revert(other));
+    index = 0;
+    made = take("again", "Audio", &index);
+    index = 0;
+    take("again.unknown", "No Such Task", &index);
+    index = 0x7FFFFFFFu;
+    take("again.stranger", "Audio", &index);
+    SetLastError(1234u);
+    did("again.revert", revert(made));
     index = 0;
     made = take("inside", "Games", &index);
     SetLastError(1234u);
