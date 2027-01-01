@@ -197,4 +197,73 @@ proptest! {
         let cut = layout.loads_flags(&prefixes);
         prop_assert!(!cut);
     }
+
+    #[test]
+    fn written_siginfo_keeps_what_linux_keeps(mut image: [u8; 128], signo in prop_oneof![1_u32..=64, any::<u32>()], code in prop_oneof![-70_i32..=130, any::<i32>()]) {
+        for (at, value) in [(0, signo), (8, code.cast_unsigned())] {
+            for (slot, byte) in image.iter_mut().skip(at).zip(value.to_le_bytes()) {
+                *slot = byte;
+            }
+        }
+        // 64 ビットは先頭の 48 バイトがそのまま残り、後ろは 0。
+        let wide = Rewritten::read(Layout::X64, image.split_at(Rewritten::length(Layout::X64)).0);
+        prop_assert_eq!(wide.signo(), signo);
+        for (at, (&out, given)) in wide.image().iter().zip(image).enumerate() {
+            prop_assert_eq!(out, if at < 48 { given } else { 0 });
+        }
+        let limit = match signo { 4 => 11, 5 | 17 | 29 => 6, 7 => 5, 8 => 15, 11 => 10, 31 => 2, _ => 6 };
+        let known = code == 0x80 || code == -60 || (-7..=0).contains(&code) || (1..=limit).contains(&code);
+        prop_assert_eq!(wide.checks_the_rest(Layout::X64), !known);
+        // 32 ビットは番号と code の並びの欄だけが残り、読み直しても変わらない。
+        let narrow = Rewritten::read(Layout::I386, &image);
+        prop_assert!(!narrow.checks_the_rest(Layout::I386));
+        let out = narrow.image();
+        prop_assert_eq!(Rewritten::read(Layout::I386, &out), narrow);
+        prop_assert!(out.iter().zip(image).all(|(&out, given)| out == given || out == 0));
+        // (本物で測った、残る欄のバイト数)
+        let specific = (1..0x80).contains(&code) && matches!(signo, 4 | 5 | 7 | 8 | 11 | 17 | 29 | 31) && code <= limit;
+        let kept: &[core::ops::Range<usize>] = match (signo, code) {
+            (5, 6) if specific => &[12..28],
+            (7, 4 | 5) if specific => &[12..18],
+            (11, 3) if specific => &[12..16, 20..28],
+            (11, 4) if specific => &[12..16, 20..24],
+            (4 | 5 | 7 | 8 | 11, _) if specific => &[12..16],
+            (17, _) if specific => &[12..32],
+            (31, _) if specific => &[12..24],
+            (_, -2) => &[12..24],
+            (_, -5 | 0) => &[12..20],
+            (_, ..0) => &[12..24],
+            _ => &[12..20],
+        };
+        for (at, (&out, given)) in out.iter().zip(image).enumerate().skip(12) {
+            prop_assert_eq!(out, if kept.iter().any(|range| range.contains(&at)) { given } else { 0 });
+        }
+    }
+
+    #[test]
+    fn written_siginfo_replaces_the_cause(stop in stop(), named in signal(), wanted in signal(), image: [u8; 48], faulted: bool) {
+        let mut image = image;
+        for (slot, byte) in image.iter_mut().zip(u32::from(named.number()).to_le_bytes()) {
+            *slot = byte;
+        }
+        let info = Rewritten::read(Layout::X64, &image);
+        let mut tracee = Tracee::new(3);
+        prop_assert_eq!(tracee.rewrite(info), Err(Errno::NoProcess));
+        let stop = match stop {
+            Stop::Signal(signal, _) if faulted => Stop::Signal(signal, Origin::Instruction(Cause::Kernel)),
+            other => other,
+        };
+        tracee.halt(stop);
+        prop_assert_eq!(tracee.written(), None);
+        let group = matches!(stop, Stop::Group(_));
+        prop_assert_eq!(tracee.rewrite(info), if group { Err(Errno::Invalid) } else { Ok(()) });
+        prop_assert_eq!(tracee.written(), (!group).then_some(info));
+        let onward = tracee.resume(Mode::Run, u64::from(wanted.number()), TRACER);
+        prop_assert_eq!(tracee.written(), None);
+        if let Stop::Signal(_, origin) = stop {
+            let cause = Cause::Rewritten { info, instruction: matches!(origin, Origin::Instruction(_)) };
+            let expected = if named == wanted { cause } else { TRACER };
+            prop_assert_eq!(onward, Ok(Onward::Deliver(wanted, Origin::Queued(expected))));
+        }
+    }
 }
