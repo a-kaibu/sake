@@ -18662,3 +18662,9 @@ name = "regwowcreate"
 about = "`RegCreateKeyExA` の WOW64 の見え方の印のゲスト (`guest/regwowcreate.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "regwowhandle"
+about = "開いた取っ手を親にした WOW64 の見え方の印と、HKCU の CLSID の見え方のゲスト (`guest/regwowhandle.c`)。"
+golden = true
+codepage = 1252
