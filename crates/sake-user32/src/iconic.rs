@@ -22,7 +22,6 @@ use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 
 use sake_user32_core::styles::WS_MINIMIZE;
-use crate::api::own_window_or_fail;
 use crate::cases::User32Case;
 use crate::family;
 use crate::frame::{WS_CLIPCHILDREN, captioned};
@@ -31,6 +30,12 @@ use crate::input::{self, Focused, OTHER_APP_THREAD, Place, WM_ACTIVATE, WM_WINDO
 use crate::place::WM_NCCALCSIZE;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, Rect, User};
+use core::fmt::Debug;
+
+use sake_save::Save;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_user32_core::iconic::operations::{CloseWindow, Iconize, Iconizing, OpenIcon};
+use sake_user32_core::stray::Strays;
 use sake_user32_core::iconic::{OUTSIDE, SW_SHOWMINIMIZED, SW_SHOWNORMAL, View, get_window_placement};
 
 pub(crate) use sake_user32_core::iconic::{Iconics, Order, Parked};
@@ -40,10 +45,30 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
     View { windows: &user.windows, strays, iconics: &user.iconics, guest }
 }
 
+/// OpenIcon と CloseWindow の借りる状態。
+fn iconizing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Iconizing<'a> {
+    let (thread, user) = (ctx.thread(), ctx.dll());
+    Iconizing { windows: &user.windows, strays: Strays { combo: &user.inherited, ime: &user.ime_windows }, iconics: &user.iconics, thread }
+}
+
+impl Carry<User> for Iconize {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let api = keep.api();
+        match self {
+            Iconize::Restore(hwnd) => restore(ctx, api, hwnd, TRUE).map(Carried::Later),
+            Iconize::Minimize(hwnd) => minimize(ctx, api, hwnd, (Order::Kept, After::Active), (TRUE, None)).map(Carried::Later),
+        }
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("最小化と元に戻す列は、アイコンの処理に戻らない"))
+    }
+}
+
 /// 最小化と、置き場所の関数。
 pub static APIS: [Api; 3] = [
-    row!(User32, "OpenIcon", open_icon),
-    row!(User32, "CloseWindow", close_window),
+    row!(User32, "OpenIcon", narrow step(iconizing) OpenIcon, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "CloseWindow", narrow step(iconizing) CloseWindow, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetWindowPlacement", pure(view) get_window_placement),
 ];
 
@@ -289,25 +314,3 @@ fn measured(user: &User, hwnd: Hwnd) -> bool {
         && children.len() <= usize::from(window.style & WS_CLIPCHILDREN != 0)
 }
 
-/// 最小化したウィンドウを SW_RESTORE と同じ列で元に戻す。最小化していなければ何も送らない。
-fn open_icon(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    const API: &str = "OpenIcon";
-    if let Err(reply) = own_window_or_fail(ctx, API, hwnd.0)? {
-        return Ok(reply);
-    }
-    let window = ctx.dll().window(hwnd.0).ok_or(state("元に戻すウィンドウが無い"))?;
-    if !window.visible() {
-        return Err(unsupported(API, User32Case::RestoreOtherForm));
-    }
-    if ctx.dll().iconics.minimized(hwnd) { restore(ctx, API, hwnd, TRUE) } else { Ok(Reply::Return(TRUE)) }
-}
-
-/// SW_SHOWMINIMIZED と同じ列で最小化する。
-fn close_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    const API: &str = "CloseWindow";
-    if let Err(reply) = own_window_or_fail(ctx, API, hwnd.0)? {
-        return Ok(reply);
-    }
-    ctx.dll().refuse_minimized(API, hwnd)?;
-    minimize(ctx, API, hwnd, (Order::Kept, After::Active), (TRUE, None))
-}
