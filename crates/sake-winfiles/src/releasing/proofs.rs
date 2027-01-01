@@ -1,7 +1,7 @@
 //! CloseHandle が何もせずに TRUE を返す疑似ハンドル (`current_pseudo`) の性質。表のハンドルを閉じることと Windows
 //! 実機との照合は guest/headless.c・guest/sysmisc.c の縦断試験。
 
-use crate::close::current_pseudo;
+use super::current_pseudo;
 
 /// 範囲: CloseHandle が何もしない疑似ハンドルは 0xFFFFFFFF と 0xFFFFFFFE だけ。
 #[kani::proof]
