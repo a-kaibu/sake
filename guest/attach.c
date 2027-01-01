@@ -6,6 +6,7 @@
 #include "user.h"
 
 typedef short SHORT;
+typedef unsigned char BYTE;
 
 IMPORT BOOL WINAPI AttachThreadInput(DWORD from, DWORD to, BOOL attach);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
