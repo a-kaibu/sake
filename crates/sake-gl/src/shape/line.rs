@@ -6,7 +6,6 @@ use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::frame::indexed;
 use crate::frame::pen::{Distance, Fragment, Rounding, Figure};
-use crate::light::Scales;
 use crate::names::{DestFactor, HintMode, HintTarget, SourceFactor};
 use crate::number::{narrow, octet, unsigned};
 use crate::shape::corner::{Corner, within_planes, within_view};
@@ -82,7 +81,7 @@ impl Painter<'_> {
     pub(super) fn segment(&mut self, ends: [Corner; 2], fresh: bool, lift: f32) {
         self.lay_along(&ends);
         let Some(cut) = within_planes(ends) else { return };
-        if self.is_threaded() {
+        if self.sample.is_none() && self.is_threaded() {
             let (scales, [_, last]) = (self.scales(), ends);
             let seam = self.is_dressed().then(|| Seam::new(&within_view(cut).absent(Absent::Omitted, cut), (&self.window, self.first_unit()), None, self.has(Cap::Fog), self.slopes.up));
             self.keep(seam.as_ref());
@@ -98,6 +97,10 @@ impl Painter<'_> {
         } else {
             cut
         };
+        if self.sample.is_some() {
+            self.strand([first, second], flat);
+            return;
+        }
         let colors = [self.fogged(&first), self.fogged(&second)];
         let [one, other] = colors;
         let course = (flat || self.has(Cap::LineSmooth)).then(|| self.course());
@@ -220,14 +223,6 @@ impl Painter<'_> {
                 }
             }
         }
-    }
-
-    /// 滑らかな形の色に掛ける、成分の倍率。
-    ///
-    /// # 契約
-    /// - 後: 番号の形式では 1 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
-    pub(super) fn scales(&self) -> [f32; 4] {
-        Scales::drawn(self.format).get()
     }
 
     /// 細い滑らかな線の速い道を通るか。

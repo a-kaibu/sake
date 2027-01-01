@@ -4,6 +4,7 @@ use sake_geom::Size;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
+use super::samples;
 use super::{Binding, RENDERBUFFER, hand_out};
 use crate::error::GlError;
 use crate::number::index;
@@ -55,6 +56,8 @@ pub struct Renderbuffer {
     pub width: u32,
     /// 高さ。
     pub height: u32,
+    /// 画素ごとの標本の数 (0 は一つだけ)。
+    pub samples: u32,
     /// 色 (色の形式だけ)。下の行から。
     pub color: Vec<[u8; 4]>,
     /// 奥行き (面の固定小数点)。
@@ -65,24 +68,31 @@ pub struct Renderbuffer {
 
 impl Renderbuffer {
     /// 作ったばかりのもの。
-    pub const START: Renderbuffer = Renderbuffer { internal: 0x1908, width: 0, height: 0, color: Vec::new(), depth: Vec::new(), stencil: Vec::new() };
+    pub const START: Renderbuffer = Renderbuffer { internal: 0x1908, width: 0, height: 0, samples: 0, color: Vec::new(), depth: Vec::new(), stencil: Vec::new() };
 
-    /// 大きさと形式を決めて、画素を作り直す (glRenderbufferStorage)。
+    /// 一つの標本の持つ画素の数。
+    #[must_use]
+    pub const fn plane(&self) -> usize {
+        index(self.width).saturating_mul(index(self.height))
+    }
+
+    /// 大きさと形式と標本の数を決めて、画素を作り直す (glRenderbufferStorage、glRenderbufferStorageMultisample)。
     ///
     /// # 契約
-    /// - 拒む: 知らない形式は [`GlError::InvalidEnum`]、負の大きさと上限の外は [`GlError::InvalidValue`]、多すぎる画素は
+    /// - 拒む: 知らない形式は [`GlError::InvalidEnum`]、標本の数は [`samples::rounded`]、負の大きさと上限の外は [`GlError::InvalidValue`]、多すぎる画素は
     ///   [`GlError::OutOfMemory`]。拒めば何も変えない
-    /// - 後: 持つ面だけが幅と高さの積の数の 0 @test(sake-gl framebuffer::tests::storage_is_sized_by_its_format)
-    pub fn store(&mut self, internal: u32, Size { width, height }: Size<i32>) -> Result<(), GlError> {
+    /// - 後: 持つ面だけが幅と高さと標本の数の積の数の 0。標本は下の行からの面を順に並べる @test(sake-gl framebuffer::tests::storage_is_sized_by_its_format)
+    pub fn store(&mut self, internal: u32, (samples, Size { width, height }): (i32, Size<i32>)) -> Result<(), GlError> {
         let held = holds(internal)?;
+        let samples = samples::rounded(samples)?;
         let side = |given: i32| u32::try_from(given).ok().filter(|&given| given <= MOST_SIDE).ok_or(GlError::InvalidValue);
         let (width, height) = (side(width)?, side(height)?);
-        let count = index(width).saturating_mul(index(height));
+        let count = index(width).saturating_mul(index(height)).saturating_mul(index(samples.max(1)));
         if count > MOST_PIXELS {
             return Err(GlError::OutOfMemory);
         }
         let sized = |on: bool| if on { count } else { 0 };
-        *self = Renderbuffer { internal, width, height, color: vec![[0; 4]; sized(held.color != [0; 4])], depth: vec![0; sized(held.depth > 0)], stencil: vec![0; sized(held.stencil > 0)] };
+        *self = Renderbuffer { internal, width, height, samples, color: vec![[0; 4]; sized(held.color != [0; 4])], depth: vec![0; sized(held.depth > 0)], stencil: vec![0; sized(held.stencil > 0)] };
         Ok(())
     }
 
@@ -105,7 +115,7 @@ impl Renderbuffer {
             0x8d53 => Ok(u32::from(alpha)),
             0x8d54 => Ok(bits(held.depth)),
             0x8d55 => Ok(bits(held.stencil)),
-            0x8cab => Ok(0),
+            0x8cab => Ok(self.samples),
             _ => Err(GlError::InvalidEnum),
         }
     }
