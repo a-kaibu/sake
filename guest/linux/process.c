@@ -9,6 +9,13 @@ enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
 
+// ディレクトリだけを開く旗と、最後のリンクをたどらない旗は、CPU によって値が違う。
+#ifdef __aarch64__
+enum { PATH_DIRECTORY = 040000, PATH_NOFOLLOW = 0100000 };
+#else
+enum { PATH_DIRECTORY = 0200000, PATH_NOFOLLOW = 0400000 };
+#endif
+
 static sword fork_process(void) { return call5(CALL_CLONE, SIGCHLD, 0, 0, 0, 0); }
 static sword wait_for(sword pid, int *status, int options) { return call4(CALL_WAIT4, (word)pid, (word)status, (word)options, 0); }
 
@@ -1230,7 +1237,7 @@ static void fifos(void) {
     described("fifo", 0);
     described("plain", 0);
     described("untyped", 0);
-    number("directory open", open_path("fifo", 0200000));
+    number("directory open", open_path("fifo", PATH_DIRECTORY));
     number("without reader", open_path("fifo", WRITE | NONBLOCK));
     int in = (int)open_path("fifo", READ | NONBLOCK);
     number("reader", in >= 0);
@@ -1457,7 +1464,7 @@ static void places(void) {
     described("/proc/self/root", 0x100);
     number("through cwd", open_path("/proc/self/cwd/null", 0) >= 0);
     number("through root", open_path("/proc/self/root/dev/null", 0) >= 0);
-    number("directory", open_path("/proc/self/cwd", 0200000) >= 0);
+    number("directory", open_path("/proc/self/cwd", PATH_DIRECTORY) >= 0);
     number("not a directory", open_path("/proc/self/cwd/null/x", 0));
     number("not a link", call4(CALL_READLINKAT, (word)-100, (word)"/proc/self/cwd/.", (word)path, sizeof path));
     int ends[2];
@@ -1590,7 +1597,7 @@ static void linked(const char *name, sword fd) {
 // `/proc/self/fd` の列挙の名前を順に並べる。
 static void descriptors_listed(void) {
     static _Alignas(8) char entries[1024];
-    int fd = (int)open_path("/proc/self/fd", 0200000);
+    int fd = (int)open_path("/proc/self/fd", PATH_DIRECTORY);
     number("opened", fd >= 0);
     sword got;
     while ((got = call3(CALL_GETDENTS, (word)fd, (word)entries, sizeof entries)) > 0) {
@@ -1903,10 +1910,10 @@ static void nodes(void) {
     described("/tmp/sake_node", 0x100);
     number("open", open_path("/tmp/sake_node", 0));
     number("open to write", open_path("/tmp/sake_node", 01001));
-    number("open as directory", open_path("/tmp/sake_node", 0200000));
+    number("open as directory", open_path("/tmp/sake_node", PATH_DIRECTORY));
     sword fd = call3(CALL_SOCKET, 1, 1, 0);
     joined("connect", fd, 1, "/tmp/sake_node", 110);
-    sword directory = open_path("/tmp", 0200000);
+    sword directory = open_path("/tmp", PATH_DIRECTORY);
     sword got;
     int kind = -1;
     static _Alignas(8) char list[4096];
@@ -4763,7 +4770,7 @@ static void descriptors(void) {
     number("made", file >= 0);
     call3(SYS_write, (word)file, (word) "hello\n", 6);
     sword null = open_path("/dev/null", 1);
-    sword directory = open_path("/dev", 0200000);
+    sword directory = open_path("/dev", PATH_DIRECTORY);
     descriptors_listed();
     linked("file", file);
     linked("null", null);
@@ -5398,9 +5405,9 @@ static void processes(void) {
 
 // 名前の指す所だけを開いた記述子 (`O_PATH`)。
 #ifdef __aarch64__
-enum { PATH_DIRECTORY = 040000, PATH_NOFOLLOW = 0100000, CALL_FCHDIR = 50, CALL_FCHOWNAT = 54 };
+enum { CALL_FCHDIR = 50, CALL_FCHOWNAT = 54 };
 #else
-enum { PATH_DIRECTORY = 0200000, PATH_NOFOLLOW = 0400000, CALL_FCHDIR = 133, CALL_FCHOWNAT = 298 };
+enum { CALL_FCHDIR = 133, CALL_FCHOWNAT = 298 };
 #endif
 
 static sword opened_as(const char *name, sword flags) { return call4(CALL_OPENAT, (word)-100, (word)name, (word)flags, 0); }
