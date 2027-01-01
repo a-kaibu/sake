@@ -2,6 +2,7 @@
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
 use kome::Instant;
+use sake_mac_core::identity;
 use sake_core::host::{Clock, Console, WallClock};
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
@@ -42,6 +43,9 @@ const NO_MEMORY: u8 = 12;
 const NOT_TERMINAL: u8 = 25;
 /// 始めたプロセスの親の番号 (launchd)。
 const PARENT: u32 = 1;
+/// `ioctl` の `FIOCLEX` と `FIONCLEX`。
+const SET_CLOSE_ON_EXEC: u64 = 0x2000_6601;
+const CLEAR_CLOSE_ON_EXEC: u64 = 0x2000_6602;
 /// 端末の設定を聞く ioctl の命令 (TIOCGETA)。`isatty` はこれで端末かどうかを知る。
 const TERMINAL_ATTRIBUTES: u64 = 0x4048_7413;
 /// fcntl の命令のありうる番号。これより大きい番号は、どの版にも無い。
@@ -57,12 +61,15 @@ pub const ERROR: u32 = 2;
 mod io;
 mod messaging;
 mod names;
+mod switching;
+use switching::{Asked, Current, Group};
 mod outcome;
 mod pipe;
 mod poll;
 mod signals;
 mod socket;
 mod stdio;
+pub(crate) use stdio::images::Loaded;
 mod stop;
 mod xmm;
 pub use stdio::{Libc, Local, Spawned};
@@ -218,6 +225,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             // getpid(2)・getppid(2)・getuid(2)・geteuid(2)・getgid(2)・getegid(2)
             20 => Ok((self.files.process().0.into(), 0)),
             39 => Ok((PARENT.into(), 0)),
+            23 => switching::become_number(Current(self.files.identity().user), Asked(low32(a))),
+            181 => switching::become_number(Current(self.files.identity().group), Asked(low32(a))),
+            // setgroups(2): 特権の無いプロセスは替えられない
+            80 => Err(Stop::Errno(identity::NOT_PERMITTED)),
+            82 => self.set_group(Asked(low32(a)), Group(low32(b))),
             24 | 25 => Ok((self.files.identity().user.into(), 0)),
             43 | 47 => Ok((self.files.identity().group.into(), 0)),
             33 => self.named(a, |files, path| files.may(path, mode(b) & 7)),
@@ -233,6 +245,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok((signed(read.into()).0, signed(write.into()).0))
             }
             // ioctl(2): どの記述子も端末ではない
+            54 if b == SET_CLOSE_ON_EXEC || b == CLEAR_CLOSE_ON_EXEC => Ok(self.files.set_close_on_exec(int(a), b == SET_CLOSE_ON_EXEC).map(|()| DONE)?),
             54 => match (self.files.stat_open(int(a))?, b) {
                 (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. }, TERMINAL_ATTRIBUTES) => Err(Stop::Errno(NOT_TERMINAL)),
                 (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. }, _) => Err(Stop::Unmeasured(Case::Command)),
