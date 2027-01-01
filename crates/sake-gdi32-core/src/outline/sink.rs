@@ -87,6 +87,19 @@ impl Sink {
         }
     }
 
+    /// 箱に入る図形と `Polygon` の点の写し方。[`Sink::plane`] に加えて、GM_COMPATIBLE の整数倍でない伸縮の写像の面にも描く。
+    /// 描画は写像を読んだ後も点を丸めて写す (CI の Windows の guest/scaleshape.golden)。
+    pub(super) fn corner_plane(&self) -> Result<Plane, Halt> {
+        match self {
+            Sink::Paper(paper) if paper.target.dc.place().map().shift().is_none() && paper.target.dc.place().map().maps_corners() => {
+                let mut settled = *paper.target.dc.place().map();
+                settled.settle();
+                Ok(Plane::of(&settled, Bits::Wide))
+            }
+            Sink::Path(_) | Sink::Paper(_) => self.plane(),
+        }
+    }
+
     /// 装置の座標での今の位置。`ArcTo` の後なら弧の終わりの点、他は論理の点の画素の点。
     pub(super) fn position(&self) -> Result<Spot, Halt> {
         Ok(match self.dc().place().start() {

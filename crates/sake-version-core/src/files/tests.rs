@@ -2,6 +2,8 @@
 
 use proptest::prelude::*;
 use sake_host::{FoldedPath, HostPath};
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::resources::Screen;
 use sake_winapi::args::{Ansi, Wide};
 use sake_winapi::encoding::Form;
 use sake_ordered::BTreeMap;
@@ -11,7 +13,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winfiles::directories::Directories as _;
-use sake_winfiles::directories::sole::SoleDirectories;
+use sake_winfiles::searching::sole::SoleTree;
 use sake_winfiles::whole::{ReadWhole, Unread};
 
 use super::otherfile::{info_of, signed};
@@ -28,12 +30,12 @@ const IMAGE: u32 = 0x8000;
 const BEFORE: u8 = 0xAA;
 
 struct World {
-    names: SoleDirectories<BTreeMap<u32, u8>>,
+    names: SoleTree<BTreeMap<u32, u8>>,
 }
 
 impl World {
     fn new(name: &str, wide: bool) -> World {
-        let mut world = World { names: SoleDirectories::new(BTreeMap::new()) };
+        let mut world = World { names: SoleTree::new(BTreeMap::new()) };
         let mut spelled = Vec::new();
         for unit in name.encode_utf16().chain([0]) {
             let [low, high] = unit.to_le_bytes();
@@ -43,7 +45,7 @@ impl World {
             }
         }
         for (at, bytes) in [(NAME, spelled), (HANDLE, vec![BEFORE; 4]), (DATA, vec![BEFORE; 0x1000]), (IMAGE, measured_tree())] {
-            world.names.memory.extend((at..).zip(bytes));
+            world.names.process.memory.extend((at..).zip(bytes));
         }
         world
     }
@@ -95,7 +97,7 @@ fn the_running_image_answers_without_reading_a_file() {
     for (name, info, expected) in [
         ("game.exe", own_tree(), Answer::fail(WinError::SUCCESS, full_size(tree_len()))),
         ("GAME.EXE", own_tree(), Answer::fail(WinError::SUCCESS, full_size(tree_len()))),
-        ("game.exe", OwnInfo::Bare, Answer::fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0)),
+        ("game.exe", OwnInfo::Absent, Answer::fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0)),
     ] {
         let mut world = World::new(name, false);
         assert_eq!(done(size_of::<Ansi>(&mut world, info)), expected);
@@ -110,9 +112,9 @@ fn a_file_that_cannot_be_read_tells_why() {
     let told = [
         (Unread::Missing, Ok(WinError::FILE_NOT_FOUND)),
         (Unread::Empty, Ok(WinError::RESOURCE_DATA_NOT_FOUND)),
-        (Unread::NoDirectory, Err(refusal(VersionCase::UnopenableFile))),
+        (Unread::NoDirectory, Ok(WinError::FILE_NOT_FOUND)),
         (Unread::Unopenable, Err(refusal(VersionCase::UnopenableFile))),
-        (Unread::Shared, Err(refusal(VersionCase::UnopenableFile))),
+        (Unread::Shared, Ok(WinError::RESOURCE_DATA_NOT_FOUND)),
         (Unread::TooLarge, Err(refusal(VersionCase::UnopenableFile))),
         (Unread::NoResources, Err(refusal(VersionCase::UnopenableFile))),
         (Unread::Changed, Err(refusal(VersionCase::UnopenableFile))),
@@ -132,26 +134,36 @@ fn a_file_that_cannot_be_read_tells_why() {
 }
 
 #[test]
-fn several_versions_in_the_image_stop() {
+fn an_unmeasured_language_of_the_image_stops() {
     let mut world = World::new("game.exe", false);
-    assert!(matches!(size_of::<Ansi>(&mut world, OwnInfo::Several), Err(halt) if halt == refusal(VersionCase::NotOneLanguage)));
+    assert!(matches!(size_of::<Ansi>(&mut world, OwnInfo::Unmeasured), Err(halt) if halt == refusal(VersionCase::UnmeasuredLanguage)));
+}
+
+#[test]
+fn names_that_lead_to_no_file_answer_without_reading() {
+    for (name, error) in [
+        ("", WinError::RESOURCE_DATA_NOT_FOUND),
+        ("C:\\dir", WinError::RESOURCE_DATA_NOT_FOUND),
+        ("C:\\dir\\", WinError::RESOURCE_DATA_NOT_FOUND),
+        ("C:\\none\\a.dll", WinError::FILE_NOT_FOUND),
+        ("C:\\dir\\a<b.dll", WinError::FILE_NOT_FOUND),
+    ] {
+        let mut world = World::new(name, false);
+        world.names.place(&HostPath::new(vec!["dir".into(), "file".into()]));
+        assert_eq!(done(size_of::<Ansi>(&mut world, own_tree())), Answer::fail(error, 0), "{name}");
+        assert_eq!(world.bytes(HANDLE, 4), [0; 4]);
+    }
 }
 
 proptest! {
-    /// 番号 16 の種類の資源がただ一つならイメージの中の番地、他は一つでない答え。番地は 2^32 で回る。
+    /// 版の情報は番地がイメージの中になる。番地は 2^32 で回る。
     #[test]
-    fn the_only_version_of_the_image_is_found(image in any::<u32>(), kinds in proptest::collection::vec((15_u16..18, any::<u32>(), any::<u32>()), 0..4)) {
+    fn the_version_of_the_image_is_found(image in any::<u32>(), rva in any::<u32>(), size in any::<u32>()) {
         let mut entries = BTreeMap::new();
-        for (name, (kind, rva, size)) in (0_u16..).zip(&kinds) {
-            entries.insert((Key::Id(*kind), Key::Id(name)), vec![Data { language: 0, rva: *rva, size: *size, entry: 0 }]);
-        }
-        let versions: Vec<_> = kinds.iter().filter(|(kind, ..)| *kind == 16).collect();
-        let expected = match versions.as_slice() {
-            [(_, rva, size)] => OwnInfo::At(Va::new(image.wrapping_add(*rva)), *size),
-            [] | [_, _, ..] => OwnInfo::Several,
-        };
-        prop_assert_eq!(OwnInfo::of(Va::new(image), Some(&Resources::of(entries))), expected);
-        prop_assert_eq!(OwnInfo::of(Va::new(image), None), OwnInfo::Bare);
+        entries.insert((Key::Id(16), Key::Id(1)), vec![Data { language: 0, rva, size, entry: 0 }]);
+        let found = OwnInfo::of(Va::new(image), Some(&Resources::of(entries)), CodePage::Western);
+        prop_assert_eq!(found, OwnInfo::At(Va::new(image.wrapping_add(rva)), size));
+        prop_assert_eq!(OwnInfo::of(Va::new(image), None, CodePage::Western), OwnInfo::Absent);
     }
 
     /// 入れ物の大きさだけで、写すか、断るか、止まるかが決まる。写すとき以外は入れ物に触らない。
@@ -183,7 +195,7 @@ proptest! {
             file.splice(0x44..0x48, *b"PE\0\0");
             prop_assert!(signed(&file));
         }
-        let found = info_of(&file);
+        let found = info_of(&file, Screen(0x409));
         if !signed(&file) {
             prop_assert_eq!(found, Ok(Err(WinError::RESOURCE_DATA_NOT_FOUND)));
         }

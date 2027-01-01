@@ -147,8 +147,6 @@ pub enum Whole {
     Library,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
     Image,
-    /// 資源を書き換えるファイル (BeginUpdateResourceA・EndUpdateResourceA、kernel32 の resupdate)。
-    Update,
 }
 
 /// 決まった答え: 戻り値と最後のエラー。

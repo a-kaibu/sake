@@ -49,7 +49,8 @@ fn wall(env: &mut Env<'_>) -> Wall {
 /// 壁時計を読む関数の借りる状態。
 pub(crate) fn clocked<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Clocked<'a> {
     let wall = wall(ctx.env());
-    Clocked { wall, guest: memory(ctx) }
+    let page = ctx.parts().1.code_page;
+    Clocked { wall, page, guest: memory(ctx) }
 }
 
 /// 高分解能の時計の値を書く関数の借りる状態。

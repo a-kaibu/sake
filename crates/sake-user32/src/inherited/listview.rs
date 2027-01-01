@@ -33,12 +33,13 @@ use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM
 use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, def_window_proc_w, WM_SHOWWINDOW};
-use super::super::seq::{self, Check, Param, Send, Step};
+use super::super::seq::{self, Check, Effect, Param, Send, Step};
 use super::{Inherited, Holder, application, holder};
 
 mod header;
 mod note;
 mod act;
+mod cells;
 mod fetch;
 mod columns;
 mod images;
@@ -188,7 +189,15 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             if message.0 == WM_KILLFOCUS {
                 list.search.reset();
             }
-            let steps = vec![notify(list, hwnd, Note::Plain(code), Check::Nothing)];
+            let mut steps = Vec::new();
+            // 画面に出した一覧の選びはフォーカスで描き方が変わる。フォーカスを得た一覧は、知らせの前に描く (guest/listshow.golden の focused)。
+            if holder.visible && list.rows.iter().any(|row| row.state != 0) {
+                steps.push(Step::Effect(Effect::Invalidate(hwnd)));
+            }
+            if holder.visible && message.0 == WM_SETFOCUS {
+                steps.push(Step::Paint(hwnd));
+            }
+            steps.push(notify(list, hwnd, Note::Plain(code), Check::Nothing));
             seq::answering(ctx, steps, 0)
         }
         WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY | WM_NCPAINT | WM_NCHITTEST | WM_SETCURSOR => fallback(ctx, (hwnd, message, wparam, lparam)),

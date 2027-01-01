@@ -20,6 +20,15 @@ use crate::cases::User32Case;
 /// 親の答えを待って進める段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Act {
+    /// 見える一覧の一つの枡を描く。`lent` は親に文字を問うた入れ物 (持つ文字は 0)。
+    Cell {
+        /// 項目。
+        item: u32,
+        /// 列。
+        column: u32,
+        /// 貸した入れ物。
+        lent: u32,
+    },
     /// 親が HDN_ITEMCHANGINGW を通したら列の幅を替える。
     Resize {
         /// 列。
@@ -246,6 +255,6 @@ pub fn advance(table: Table<'_>, act: Act, answer: u32) -> Option<Result<Vec<Tod
             let Some(plans) = keys::follow(&states(rows), follow, single) else { return Some(Err(Stuck::State("移る先の項目が無い"))) };
             starts(plans)
         }
-        Act::Edit { .. } | Act::Copy { .. } | Act::Pressed { .. } | Act::Show(_) | Act::Press(_) | Act::Typing(_) | Act::Lay(_) | Act::DrawHeader(_) => return None,
+        Act::Edit { .. } | Act::Copy { .. } | Act::Pressed { .. } | Act::Show(_) | Act::Press(_) | Act::Typing(_) | Act::Lay(_) | Act::DrawHeader(_) | Act::Cell { .. } => return None,
     }))
 }

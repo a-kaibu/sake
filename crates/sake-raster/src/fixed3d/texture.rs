@@ -154,7 +154,10 @@ impl Texture<'_> {
         }
         // 縦に二組を混ぜてから、横に混ぜる。
         let [across, down] = [far, below].map(|weight| low_f32(weight) / low_f32(STEPS.unsigned_abs()));
-        let [near, next, under, last] = parts.map(|(column, row, _)| self.real(level, column, row));
+        // 配列の `map` は wasm で展開されず画素ごとの呼び出しが残るので、一つずつ読む。
+        let real = |(column, row, _)| self.real(level, column, row);
+        let [near, next, under, last] = parts;
+        let (near, next, under, last) = (real(near), real(next), real(under), real(last));
         Weighted::Real(bilinear([near, next, under, last], [across, down]))
     }
 

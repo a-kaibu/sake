@@ -7,7 +7,6 @@ use sake_winapi::step;
 use super::{Bond, Fallbacks, First, Halt, Link, Neighbors, Stand, Tongue, Walk, tongue};
 use crate::cases::DwriteCase;
 use crate::faces::calls::{broken, machine_face};
-use crate::coverage::measured;
 use crate::fonts::{FamilyRow, FontRow, Look, family_named};
 use crate::fonts::matched::{first_held, first_of};
 use crate::groups::within;
@@ -106,13 +105,13 @@ pub fn covering(lookup: Lookup<'_>, wish: Wish<'_>) -> Result<Option<(usize, Cov
     Ok(Some((to, Cover::Stand(row, look))))
 }
 
-/// 書体 `look` が `point` を持つか。機械に無い書体のファイルは測った表で答え、表にも無ければ分からない (`None`)。
+/// 書体 `look` が `point` を持つか。機械に無い書体のファイルなら分からない (`None`)。
 ///
 /// # 契約
 /// - 拒む: 読めない書体のファイル
 /// - 後: 文字のグリフが 0 でなければ真 @test(sake::guests dwfall::the_default_host_matches_windows)
 fn holds(files: &[FontFile], look: Look, point: u32) -> Result<Option<bool>, step::Halt> {
-    let Some((file, face)) = machine_face(files, look) else { return Ok(measured(look, point)) };
+    let Some((file, face)) = machine_face(files, look) else { return Ok(None) };
     Ok(Some(file.glyph(face, point).ok_or_else(broken)? != 0))
 }
 

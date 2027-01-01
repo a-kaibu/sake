@@ -11,7 +11,7 @@ use sake_winapi::args::{Color, Coord, GpImage};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
-use crate::image::calls::{State, keyed};
+use crate::image::calls::{unlent, State};
 use crate::image::sole::{Job, Waiting, begin, finish, place};
 use crate::objects::{answer, rows};
 
@@ -53,13 +53,10 @@ pub fn get_pixel(mut state: State<'_>, (image, x, y, out): (GpImage, Coord, Coor
     if out.get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    let sheet = match keyed(state.images, state.sheets, image.0)? {
-        Ok((_, sheet)) => sheet,
+    let sheet = match unlent(state.images, state.sheets, image.0)? {
+        Ok(sheet) => sheet,
         Err(status) => return Ok(answer(status)),
     };
-    if sheet.loan.is_some() {
-        return Ok(answer(sheet.busy));
-    }
     let plane = sheet.plane;
     let palette = if plane.format.indexed() { sheet.palette.clone() } else { Palette::default() };
     let Some((_, index, bytes)) = bytes_of(&mut state.guest, &plane, (x.0.cast_unsigned(), y.0.cast_unsigned()))? else { return Ok(answer(Status::InvalidParameter)) };

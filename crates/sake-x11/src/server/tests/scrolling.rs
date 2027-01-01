@@ -37,3 +37,17 @@ proptest! {
         prop_assert_eq!(tree.matches("\"Hello\"").count(), 2);
     }
 }
+
+/// `ImageText16` と `PolyText16` の字は、上位のバイトが 0 なら、その字として画面に残る。
+#[test]
+fn two_byte_text_is_on_the_screen() {
+    let (mut server, client) = running();
+    let mut body = words(&[WINDOW, GC, pair(10, 60)]);
+    body.extend_from_slice(&[0, b'H', 0, b'i']);
+    server.receive(client, &request(77, 2, &body)).unwrap().unwrap();
+    let mut body = words(&[WINDOW, GC, pair(10, 80)]);
+    body.extend_from_slice(&[2, 0, 0, b'o', 0, b'k']);
+    server.receive(client, &request(75, 0, &body)).unwrap().unwrap();
+    let tree = server.scene().to_string();
+    assert!(tree.contains("\"Hi\"") && tree.contains("\"ok\""), "{tree}");
+}

@@ -1,5 +1,7 @@
 //! 一覧の像のリストの、comctl32 の呼び出し ([`sake_user32_core::listview::images`])。
 
+use super::view::measure;
+use sake_user32_core::listview::scroll::RowHeight;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -50,8 +52,7 @@ fn call(ctx: &mut Ctx<'_, '_, User>, name: &str, args: Vec<Arg>, then: ImageThen
 /// - 後: 像のリストを覚えて前のものを答える。小さい像は大きさを comctl32 に問う @test(sake::guests listimages::the_default_host_matches_windows)
 pub(super) fn set(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: u32, handle: u32) -> Result<Reply, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let own_font = list.font != 0;
-    match images::set_list(&mut list.images, Given { kind, handle, own_font }).map_err(|case| unsupported(API, case))? {
+    match images::set_list(&mut list.images, Given { kind, handle }).map_err(|case| unsupported(API, case))? {
         Set::Answer(old) => Ok(Reply::Return(old)),
         Set::Measure { old } => {
             let buffer = ctx.heap_alloc_zeroed(8)?.ok_or(unsupported(API, User32Case::ListItemForm))?;
@@ -102,8 +103,10 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, then: ImageThen, result: u32
             if result == 0 {
                 return Err(unsupported(API, User32Case::ListItemForm));
             }
+            let font = state_of(ctx.dll_mut(), list)?.font;
+            let text = if font == 0 { RowHeight::DEFAULT } else { RowHeight::of_text(measure(ctx, list, &[])?.1) };
             let state = state_of(ctx.dll_mut(), list)?;
-            state.line = images::sized(&mut state.images, handle, Icon { width, height }).0;
+            state.line = images::sized(&mut state.images, handle, Icon { width, height }, text).0;
             Ok(Reply::Return(old))
         }
         ImageThen::Destroyed { rest: 0 } => Ok(Reply::Return(0)),
@@ -123,5 +126,6 @@ pub(super) fn set_extended(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: ExCh
     let (new, header) = images::restyled(styled, change).map_err(|case| unsupported(API, case))?;
     list.extended = new;
     list.header = header;
+    list.spaced = true;
     Ok(Reply::Return(old.flags))
 }

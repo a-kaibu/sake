@@ -96,7 +96,7 @@ export class Jit {
     // 速い経路 (crates/sake-wasm/src/fast.rs): ブロックは sake_node.wasm の記憶を env.guest として import し、
     // その中の表と領域を直に読み書きする。
     const imports = { env: { state, guest, chain: chain.exports.chain, flags: chain.exports.flags, ...adapter.exports } };
-    return { imports, links, linked: new Set(), call: chain.exports.call, warm: chain.exports.warm, tagWords, tags: new Int32Array(state.buffer, LINK_TAGS, LINK_SLOTS * tagWords) };
+    return { imports, links, miss: chain.exports.miss, linked: new Set(), call: chain.exports.call, warm: chain.exports.warm, tagWords, tags: new Int32Array(state.buffer, LINK_TAGS, LINK_SLOTS * tagWords) };
   }
 
   // 次からのブロックの読み込み・呼び出し・つなぎに `side` を使う。
@@ -204,16 +204,16 @@ export class Jit {
       },
       jit_unlink: () => {
         const started = this.profile ? this.now() : 0n;
-        const { links, linked } = this.side;
-        for (const slot of linked) links.set(slot, null);
+        const { links, linked, miss } = this.side;
+        for (const slot of linked) links.set(slot, miss);
         this.linkWrites += linked.size;
         linked.clear();
         if (this.profile) this.linkNanos += this.now() - started;
       },
       jit_unlink_slot: (slot) => {
         const started = this.profile ? this.now() : 0n;
-        const { links, linked } = this.side;
-        links.set(slot, null);
+        const { links, linked, miss } = this.side;
+        links.set(slot, miss);
         linked.delete(slot);
         this.linkWrites++;
         if (this.profile) this.linkNanos += this.now() - started;
@@ -245,8 +245,9 @@ export class Jit {
 
   // 関数が置かれたままのつなぎの表の欄の数 (実行が終わった後は 0: 終わった実行の翻訳へは届かない)。
   linkedSlots() {
+    const { links, miss } = this.side;
     let count = 0;
-    for (let slot = 0; slot < LINK_SLOTS; slot++) if (this.side.links.get(slot) !== null) count++;
+    for (let slot = 0; slot < LINK_SLOTS; slot++) if (links.get(slot) !== miss) count++;
     return count;
   }
 

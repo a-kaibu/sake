@@ -425,3 +425,4 @@ GdipDrawImagePointsRectI@48
   GdipCreateBitmapFromHBITMAP@12
   GdipCreateFontFromDC@8
   GdipCreateBitmapFromHICON@8
+  GdipCreateHICONFromBitmap@8

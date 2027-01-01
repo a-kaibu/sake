@@ -86,11 +86,6 @@ impl Windows {
                     let reply = step::whole::finished(loans, (&mut *self, &mut *env), entered)?;
                     return self.reply(env, thread, frame, reply);
                 }
-                if matches!(reader, Whole::Update)
-                    && let Some(reply) = (self.kernel32_steps()?.reread)(&mut ctx::Ctx::new(self, env, at), reader, io)?
-                {
-                    return self.reply(env, thread, frame, reply);
-                }
                 if let Whole::Leaf(dll) = reader
                     && let Some(resumed) = self.leaf_reads(dll)?.resumed
                     && let Some(reply) = resumed(loans, (&mut *self, &mut *env), at, io)?
@@ -121,7 +116,7 @@ impl Windows {
         if let Some((Pending::Whole { io: waited, file, reader, answer: None }, frame)) = pending {
             let at = api::At { thread, eip };
             let answer = match reader {
-                Whole::Section | Whole::Update => (self.kernel32_steps()?.read)(&mut ctx::Ctx::new(self, env, at), reader, Finished { io: waited, file, outcome, data })?,
+                Whole::Section => (self.kernel32_steps()?.read)(&mut ctx::Ctx::new(self, env, at), reader, Finished { io: waited, file, outcome, data })?,
                 Whole::Library => super::super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Leaf(dll) => (self.leaf_reads(dll)?.settled)(loans, (&mut *self, &mut *env), at, Finished { io: waited, file, outcome, data })?,
                 Whole::Step => step::whole::settled(self, env, thread, Finished { io: waited, file, outcome, data })?,
@@ -282,10 +277,6 @@ impl Windows {
             }
             Whole::Library | Whole::Step | Whole::Stored => true,
             Whole::Opened(_) => false,
-            Whole::Update => {
-                self.own.kernel32.updates.forget(io);
-                true
-            }
             Whole::Image => {
                 self.own.kernel32.launches.remove(&io);
                 true
