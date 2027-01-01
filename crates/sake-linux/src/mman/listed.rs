@@ -9,6 +9,8 @@ use sake_process::areas::{Attachment, Area, Kind, Queued, SharedObject};
 use super::Layout;
 use crate::calls::stat::{DEVICE, inode_of};
 use crate::end::End;
+use crate::abi::Abi;
+use crate::machine::x64::vsyscall;
 use kome::Access;
 
 /// 無名の共有ページの装置の番号 (tmpfs は 0 の組の 1 番)。
@@ -69,6 +71,10 @@ impl Layout {
                 None => self.anonymous(&area, range, rights),
             };
             text.extend(line);
+        }
+        // (x86-64 のプロセスには、決まった番地の呼び出しのページが最後にある。読めず、実行だけできる)
+        if self.abi == Abi::X64 {
+            text.extend(Line { range: vsyscall::PAGE..vsyscall::PAGE.saturating_add(vsyscall::LEN), rights: Rights { read: false, write: false, execute: true, shared: false }, offset: 0, device: 0, inode: 0, name: b"[vsyscall]" }.text());
         }
         Ok(text)
     }

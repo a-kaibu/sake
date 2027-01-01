@@ -24,6 +24,7 @@ use crate::signals::{Caught, Cause};
 
 mod arch;
 mod delivery;
+pub(crate) mod vsyscall;
 mod exception;
 
 use self::exception::{Exception, recorded, signal};
@@ -138,6 +139,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
                 arguments: [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg)),
                 pointer: cpu.reg(Reg::Rsp),
             }),
+            Exit::Fault(at) if at.access == sake_isa::Access::Execute && at.addr.get().wrapping_sub(vsyscall::PAGE) < vsyscall::LEN => vsyscall::enter(cpu, memory, exception, TASK_END)?,
             Exit::Fault(at) => Stop::Fault { at: at.addr.get(), access: wanted(at.access) },
             Exit::TimeStamp => {
                 let now = host.now().nanos();
