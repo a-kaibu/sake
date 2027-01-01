@@ -28,7 +28,7 @@ impl Server {
     }
 
     /// 色の表の番号を確かめる。
-    fn colormap(&self, id: u32) -> Result<(), Fail> {
+    pub(super) fn colormap(&self, id: u32) -> Result<(), Fail> {
         if id == COLORMAP || self.resources.is_colormap(id) { Ok(()) } else { Err(Fail::Error(Code::Colormap, id)) }
     }
 
@@ -127,7 +127,7 @@ impl Server {
 }
 
 /// 画素の赤・緑・青を 16 ビットに広げた値 (8 ビットを二つ並べる)。
-const fn channels(pixel: u32) -> [u16; 3] {
+pub(super) const fn channels(pixel: u32) -> [u16; 3] {
     let [blue, green, red, _] = pixel.to_le_bytes();
     [u16::from_le_bytes([red, red]), u16::from_le_bytes([green, green]), u16::from_le_bytes([blue, blue])]
 }

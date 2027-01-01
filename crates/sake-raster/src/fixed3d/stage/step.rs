@@ -105,14 +105,16 @@ impl Step<'_> {
     /// - 後: 色とアルファの演算の、0 から 1 で止めた値。DOTPRODUCT3 はアルファにも同じ値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn combined(&self, registers: &Registers, opacity: Opacity) -> Rgba {
         let color = &self.stage.color;
-        let [zero, one, two] = color.arguments.map(|argument| registers.read(argument, Part::Color));
+        // 配列の `map` は wasm で展開されず画素ごとの呼び出しが残るので、引数は一つずつ読む。
+        let [third, left, right] = color.arguments;
+        let read = |argument| registers.read(argument, Part::Color);
+        let (zero, one, two) = (read(third), read(left), read(right));
         if color.operation == Operation::Dot {
             let ([ar, ag, ab, _], [br, bg, bb, _]) = (one, two);
             let part = |a: f32, b: f32| (a - 0.5) * (b - 0.5);
             return [((part(ar, br) + part(ag, bg) + part(ab, bb)) * 4.0).clamp(0.0, 1.0); 4];
         }
         let first = self.index == 0;
-        let [_, left, right] = color.arguments;
         // 無い反射の色のアルファは 1 だが、二つ目の引数が D3DRS_TEXTUREFACTOR の色なら 0 (D3D8.STAGE.BARE)。
         let is_bare = !registers.shines && left == Some(Argument::plain(Source::Specular)) && right == Some(Argument::plain(Source::Factor));
         let ([zr, zg, zb, _], [or, og, ob, oa], [tr, tg, tb, _]) = (zero, one, two);
@@ -134,10 +136,12 @@ impl Step<'_> {
             Opacity::Combined => {
                 let alpha = &self.stage.alpha;
                 let [_, _, _, own] = registers.diffuse;
-                let arguments = alpha.arguments.map(|argument| {
+                let read = |argument| {
                     let [_, _, _, alpha] = registers.read(argument, Part::Alpha);
                     alpha
-                });
+                };
+                let [third, second, last] = alpha.arguments;
+                let arguments = [read(third), read(second), read(last)];
                 let special = match (first, matches!(alpha.operation, Operation::Unlisted { opaque: false })) {
                     (false, _) => ca,
                     (true, true) => own,

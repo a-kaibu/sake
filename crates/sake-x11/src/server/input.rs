@@ -41,16 +41,10 @@ impl Server {
     /// 何も送らない。
     pub fn click(&mut self, at: Point<i32>, time: u32) -> Result<(), Unsupported> {
         let target = self.windows.at(at);
-        for id in self.windows.lineage(target) {
-            if self.windows.get(id).is_some_and(|window| window.selects(mask::MOTION_HINT)) {
-                return Err(Unsupported::Event(6));
-            }
-        }
+        self.hinted(target)?;
         self.time = time;
         if at != self.pointer.at {
-            self.pointer.at = at;
-            self.retarget(Mode::Normal);
-            self.grabbable(Device::Pointer, target, mask::MOTION, (6, 0), 0);
+            self.move_pointer(at)?;
         }
         // 掴んでいる間は、押しても新しく掴まない。
         if self.grabs.pointer.is_some() {
@@ -69,6 +63,26 @@ impl Server {
             }
             self.cross(event, target, Crossing { mode: Mode::Ungrab, state: 0 });
         }
+        Ok(())
+    }
+
+    /// 動きの知らせを間引くと選んだウィンドウでは、出来事を起こせない。
+    fn hinted(&self, target: WindowId) -> Result<(), Unsupported> {
+        for id in self.windows.lineage(target) {
+            if self.windows.get(id).is_some_and(|window| window.selects(mask::MOTION_HINT)) {
+                return Err(Unsupported::Event(6));
+            }
+        }
+        Ok(())
+    }
+
+    /// ポインタを `at` に置いて、出入りと動きを知らせる。`WarpPointer` は同じ所へ置いても動きを知らせる。
+    pub(super) fn move_pointer(&mut self, at: Point<i32>) -> Result<(), Unsupported> {
+        let target = self.windows.at(at);
+        self.hinted(target)?;
+        self.pointer.at = at;
+        self.retarget(Mode::Normal);
+        self.grabbable(Device::Pointer, target, mask::MOTION, (6, 0), 0);
         Ok(())
     }
 

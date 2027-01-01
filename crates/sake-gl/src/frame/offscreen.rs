@@ -1,9 +1,10 @@
 //! 画面の外の画像を面にして、描いた後に取り出す。
 
 use super::*;
+use crate::format::Origin;
 
 /// 画面の外へ描く面の形式: 色とアルファが 8 ビットずつ、奥行き 32 ビット、一枚。
-pub(crate) const OFFSCREEN: Format = Format { color: Color::Bits32, kind: Kind::Rgba, buffers: Buffers::Single, depth: Depth::Bits32 };
+pub(crate) const OFFSCREEN: Format = Format { color: Color::Bits32, kind: Kind::Rgba, buffers: Buffers::Single, depth: Depth::Bits32, origin: Origin::Generic };
 
 /// 面の中身。下の行から。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

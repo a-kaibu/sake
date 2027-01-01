@@ -49,7 +49,7 @@ fn call() -> impl Strategy<Value = Call> {
 fn accepts(number: u32, target: Target, depth: u32) -> bool {
     let mut listed = true;
     let aim: Aim = Aim::Live { target: Target::Screen, depth: 32, size: (1, 1) };
-    let Some(bytes) = describe(&mut listed, &aim, Described { index: number, size: 40 }, true).1 else { return false };
+    let Some(bytes) = describe(&mut listed, &aim, Described { index: number, size: 40, list: crate::format::List::Generic }, true).1 else { return false };
     let flags = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
     match target {
         Target::Window(_) | Target::Screen => flags & 0x4 != 0,
@@ -69,7 +69,7 @@ proptest! {
         for call in calls {
             match call {
                 Call::Describe(aim, index, size, out) => {
-                    let (answer, bytes) = describe(&mut listed, &aim, Described { index, size }, out);
+                    let (answer, bytes) = describe(&mut listed, &aim, Described { index, size, list: crate::format::List::Generic }, out);
                     let live = matches!(aim, Aim::Live { .. });
                     prop_assert_eq!(bytes.is_some(), live && out && (1..=COUNT).contains(&index) && size >= 40);
                     reports = reports.saturating_add(u32::from(answer.value != 0 && answer.error.is_some()));
@@ -78,8 +78,8 @@ proptest! {
                     used |= live;
                 }
                 Call::Choose(aim, flags, color) => {
-                    let wanted = Wanted { flags, pixel_type: 0, color, alpha: 0, accum: 0, depth: 0 };
-                    match choose(&mut listed, &aim, wanted) {
+                    let wanted = Wanted { flags, pixel_type: 0, color, alpha: 0, accum: 0, depth: 0, stencil: 0 };
+                    match choose(&mut listed, &aim, (wanted, crate::format::List::Generic)) {
                         Ok(answer) if aim == Aim::NotDc => prop_assert_eq!(answer, Answer::fail(Refused::InvalidHandle)),
                         Ok(answer) => {
                             prop_assert!((1..=COUNT).contains(&answer.value));
@@ -94,17 +94,17 @@ proptest! {
                     let (target, depth) = match aim {
                         Aim::Live { target, depth, .. } => (target, depth),
                         Aim::Ended => {
-                            prop_assert_eq!(Seen::Ended.settle(index, None), Err(Unmeasured::EndedDc));
+                            prop_assert_eq!(Seen::Ended.settle((index, crate::format::List::Generic), None), Err(Unmeasured::EndedDc));
                             continue;
                         }
                         Aim::NotDc => {
-                            prop_assert_eq!(Seen::NotDc.settle(index, None), Ok((Answer::fail(Refused::InvalidHandle), None)));
+                            prop_assert_eq!(Seen::NotDc.settle((index, crate::format::List::Generic), None), Ok((Answer::fail(Refused::InvalidHandle), None)));
                             continue;
                         }
                     };
                     let before = chosen.get(&target).copied();
                     let seen = Seen::Live { target, depth, chosen: before, linked: false };
-                    let (answer, settled) = seen.settle(index, None).map_err(|refused| TestCaseError::fail(format!("{refused:?}")))?;
+                    let (answer, settled) = seen.settle((index, crate::format::List::Generic), None).map_err(|refused| TestCaseError::fail(format!("{refused:?}")))?;
                     let wanted = match before {
                         Some(number) => number.get() == index,
                         None => accepts(index, target, depth),

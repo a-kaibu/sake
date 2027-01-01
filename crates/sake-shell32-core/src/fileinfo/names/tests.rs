@@ -25,6 +25,8 @@ proptest! {
 
     #[test]
     fn prop_unlisted_types_name_their_extension(extension in "q[a-z0-9]{1,5}", stem in "[a-z]{1,6}", at in any::<prop::sample::Index>()) {
+        // `q` で始まる拡張子にも表にある型がある (.qds)。
+        prop_assume!(TYPES.iter().all(|(listed, ..)| !listed.eq_ignore_ascii_case(&extension)));
         let expected = format!("{} File", extension.to_ascii_uppercase());
         prop_assert_eq!(type_name(Some(extension.as_bytes())), Some(expected.into_bytes()));
         prop_assert_eq!(type_name(None), Some(b"File".to_vec()));

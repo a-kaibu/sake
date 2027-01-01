@@ -1,9 +1,13 @@
 //! 要求の読み取りと実行 (X11 の中核の要求)。
 
+use self::drawing::Width;
+
 mod attributes;
 mod contexts;
 mod drawing;
 mod manage;
+mod measure;
+mod movement;
 mod fonts;
 mod properties;
 mod resources;
@@ -64,11 +68,13 @@ impl Server {
             3 => self.get_window_attributes(client, fields),
             4 => self.destroy_window(fields),
             5 => self.destroy_subwindows(fields),
+            7 => self.reparent_window(fields),
             8 => self.map_window(fields),
             9 => self.map_subwindows(fields),
             10 => self.unmap_window(fields),
             11 => self.unmap_subwindows(fields),
             12 => self.configure_window(fields),
+            13 => self.circulate_window(head.data, fields),
             14 => self.get_geometry(client, fields),
             15 => self.query_tree(client, fields),
             16 => self.intern_atom(client, head.data, fields),
@@ -97,6 +103,7 @@ impl Server {
             }
             38 => self.query_pointer(client, fields),
             40 => self.translate_coordinates(client, fields),
+            41 => self.warp_pointer(fields),
             42 => self.set_input_focus(head.data, fields),
             43 => self.get_input_focus(client, fields),
             45 => self.open_font(client, fields),
@@ -104,6 +111,7 @@ impl Server {
                 self.free(fields, |resource| matches!(resource, Resource::Font(_)), Code::Font)
             }
             47 => self.query_font(client, fields),
+            48 => self.query_text_extents(client, head.data, fields),
             49 => self.list_fonts(client, fields),
             53 => self.create_pixmap(client, head.data, fields),
             54 => self.free(fields, |resource| matches!(resource, Resource::Pixmap(_)), Code::Pixmap),
@@ -117,21 +125,27 @@ impl Server {
             61 => self.clear_area(head.data, fields),
             62 => self.copy_area(client, fields),
             64 => self.poly_point(head.data, fields),
+            65 => self.poly_line(head.data, fields),
             66 => self.poly_segment(fields),
             67 => self.poly_rectangle(fields),
             69 => self.fill_polygon(fields),
             70 => self.fill_rectangles(fields),
             72 => self.put_image(head.data, fields),
             73 => self.get_image(client, head.data, fields),
-            74 => self.poly_text(fields),
-            76 => self.image_text(head.data, fields),
+            74 => self.poly_text(Width::One, fields),
+            75 => self.poly_text(Width::Two, fields),
+            76 => self.image_text(Width::One, head.data, fields),
+            77 => self.image_text(Width::Two, head.data, fields),
             78 => self.create_colormap(client, head.data, fields),
             79 => self.free_colormap(fields),
             84 => self.alloc_color(client, fields),
+            85 => self.alloc_named_color(client, fields),
             91 => self.query_colors(client, fields),
+            92 => self.lookup_color(client, fields),
             93 => self.create_cursor(client, fields),
             94 => self.create_glyph_cursor(client, fields),
             95 => self.free(fields, |resource| matches!(resource, Resource::Cursor), Code::Cursor),
+            97 => self.query_best_size(client, head.data, fields),
             98 => self.query_extension(client, fields),
             crate::server::extension::BIG_REQUESTS => self.big_requests(client, head.data, fields),
             101 => self.get_keyboard_mapping(client, fields),
@@ -140,9 +154,18 @@ impl Server {
                 self.reply(client, PER_MODIFIER, |out| out.zeros(24).raw(&MODIFIERS));
                 Ok(())
             }
+            102 => self.change_keyboard_control(fields),
+            103 => self.get_keyboard_control(client, fields),
+            104 => super::controls::bell(head.data, fields),
+            105 => self.change_pointer_control(fields),
+            106 => self.get_pointer_control(client, fields),
+            107 => self.set_screen_saver(fields),
+            108 => self.get_screen_saver(client, fields),
+            115 => super::controls::force_screen_saver(head.data, fields),
+            114 => self.rotate_properties(fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6..=7 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 58 | 63..=65 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 28..=30 | 33..=35 | 39 | 44 | 50..=52 | 58 | 63 | 68..=69 | 71 | 80..=83 | 86..=90 | 96 | 99..=100 | 109..=113 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }

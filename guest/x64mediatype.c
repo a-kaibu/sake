@@ -1,7 +1,7 @@
 /*
  * x64 の msdmo の DMO_MEDIA_TYPE (Mo*MediaType)。型は 88 バイトで、持ち主・書式の大きさ・書式の番地が 64・72・80 バイト目にある。
  * 構造体は 0xCC で埋めてから渡す。呼んだ側の型は 16 個の 4 バイトの語 (持ち主の前の詰め物まで)、関数が作った新しいブロックは 15 個を書く。書式の番地は、NULL なら 0、呼んだ側のブロックなら =、他は新しいブロックの
- * HeapSize (呼んだ側の型から写したときは、その後に初めのバイト)。新しいブロックの中身と、新しいブロックの詰め物と、作った型の持ち主より前の語は決まらないので書かない。x64 は 4 GiB 近い書式も取れて sake の 32 ビットの番地の空間には取れないので、大きすぎる書式の答えは 32 ビットの guest/mediatype.c で確かめる。持ち主は 0 か u (渡したもの) で書く。
+ * HeapSize (呼んだ側の型から写したときは、その後に初めのバイト)。新しいブロックの中身と、新しいブロックの詰め物 (size の後の 4 バイトを含み、ヒープに残っていた値が出る) と、作った型の持ち主より前の語は決まらないので書かない。x64 は 4 GiB 近い書式も取れて sake の 32 ビットの番地の空間には取れないので、大きすぎる書式の答えは 32 ビットの guest/mediatype.c で確かめる。持ち主は 0 か u (渡したもの) で書く。
  */
 #include "out.h"
 
@@ -44,7 +44,7 @@ static void show(const char *label, long got, const TYPE *type, const void *know
         put(type->owner == NULL ? "0" : type->owner == &owner_object ? "u" : "other");
         put(" size=");
         put_hex(type->size);
-        if (from == 0) {
+        if (from == 0 && to == 16) {
             put(" padding=");
             put_hex(type->padding);
         }
