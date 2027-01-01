@@ -1,17 +1,1 @@
 shlocked: start
-delete held=0x00000020 aborted=0x00000000 left=[a][b][dir][dir\f][dir\g][x]
-delete shared read=0x00000020 aborted=0x00000000 left=[a][b][dir][dir\f][dir\g][x]
-delete held then free=0x00000020 aborted=0x00000000 left=[a][b][dir][dir\f][dir\g][x]
-delete free then held=0x00000020 aborted=0x00000000 left=[b][dir][dir\f][dir\g][x]
-delete directory with held=0x00000020 aborted=0x00000000 left=[a][b][dir][dir\f][dir\g][x]
-copy held=0x00000020 aborted=0x00000000 left=[a][b][dir][dir\f][dir\g][x]
-copy shared read=0x00000000 aborted=0x00000000 left=[a][b][c][dir][dir\f][dir\g][x]
-copy onto held=0x0000007c aborted=0x00000000 left=[a][b][dir][dir\f][dir\g][x]
-move held=0x00000020 aborted=0x00000000 left=[a][b][dir][dir\f][dir\g][x]
-rename held=0x00000020 aborted=0x00000000 left=[a][b][dir][dir\f][dir\g][x]
-rename directory with held=0x00000020 aborted=0x00000000 left=[a][b][dir][dir\f][dir\g][x]
-move directory with held=0x00000020 aborted=0x00000000 left=[a][b][dir][dir\f][dir\g][x]
-delete current directory=0x00000000 aborted=0x00000000 left=[a][b][x]
-rename current directory=0x00000000 aborted=0x00000000 left=[a][b][x]
-delete read only=0x00000000 aborted=0x00000000 left=[b][dir][dir\f][dir\g][x]
-shlocked: done

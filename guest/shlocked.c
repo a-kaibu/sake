@@ -38,7 +38,7 @@ IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 #define DELETE 3u
 #define RENAME 4u
 
-static const char *const WATCHED[] = {"a", "b", "c", "d", "dir", "dir\\f", "dir\\g", "x\\f", "x\\g", "x", "y"};
+static const char *const WATCHED[] = {"a", "b", "c", "d", "dir", "dir\\f", "dir\\g", "dir\\a", "dir\\b", "x\\f", "x\\g", "x", "y\\f", "y\\g", "y"};
 
 static void make(const char *name) {
     DWORD done;
@@ -142,7 +142,7 @@ void entry(void) {
 
     fresh();
     held = hold("dir\\f", 0);
-    run("copy directory with held", COPY, "dir\0", "x\0", QUIET);
+    run("copy directory with held", COPY, "dir\0", "y\0", QUIET);
     CloseHandle(held);
 
     fresh();
@@ -168,6 +168,11 @@ void entry(void) {
     fresh();
     held = hold("b", 0);
     run("move onto held", MOVE, "a\0", "b\0", QUIET);
+    CloseHandle(held);
+
+    fresh();
+    held = hold("b", 0);
+    run("rename onto held", RENAME, "a\0", "b\0", QUIET);
     CloseHandle(held);
 
     fresh();
