@@ -1,4 +1,4 @@
-//! winmm の MCI の、文字列の命令 ([`super::mcistring`]) と構造体の命令 ([`super::mcicommand`]) が分け合うものと、装置の番号
+//! winmm の MCI の装置の番号の関数 (`mciGetDeviceID`)。命令は [`sake_winmm_core::send`]。
 //! (`mciGetDeviceIDA`・`mciGetDeviceIDW`)。
 //!
 //! 装置は WAVE ([`super::mciwave`]) と動画 ([`super::mcimovie`])。番号は両方で分け合い、最も小さい空いている数を使う。
