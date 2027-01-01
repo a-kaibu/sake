@@ -156,6 +156,32 @@ fn halved(value: Real) -> Option<i32> {
     (Real::from_int(whole).equals(twice) && matches!(whole.unsigned_abs(), 0 | 1 | 2 | 4)).then_some(whole)
 }
 
+/// Scale の倍率と、動かない点。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Scaling {
+    /// 横と縦の倍率。
+    pub scale: [Real; 2],
+    /// 中心。
+    pub center: [Real; 2],
+}
+
+impl Scaling {
+    /// 1 倍で原点が中心 (既定)。
+    pub const IDENTITY: Scaling = Scaling { scale: [Real::ONE; 2], center: [Real::ZERO; 2] };
+
+    /// 同じ画を作る変換。測っていない倍率か中心は `None`。
+    ///
+    /// # 契約
+    /// - 後: 倍率が正の測った値の組だけ変換になり、中心は動かない @test(sake_vector::effect::shapes::tests::scaling_keeps_its_center)
+    #[must_use]
+    pub fn warp(self) -> Option<Warp> {
+        let Scaling { scale: [sx, sy], center: [cx, cy] } = self;
+        (Real::ZERO.below(sx) && Real::ZERO.below(sy)).then_some(())?;
+        let [dx, dy] = [cx.times_plus(sx.minus(), cx), cy.times_plus(sy.minus(), cy)];
+        Warp::of(Given { matrix: [sx, Real::ZERO, Real::ZERO, sy, dx, dy] })
+    }
+}
+
 impl Warp {
     /// 変えない変換 (既定)。
     pub const IDENTITY: Warp = Warp { halves: [2, 0, 0, 2], shift: [0, 0] };
