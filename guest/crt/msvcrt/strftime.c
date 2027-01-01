@@ -174,8 +174,8 @@ static int emit_field(Written *out, unsigned int letter, int plain, const int *t
         emit_number(out, tm[6], 1, plain);
         return 1;
     case 'x':
-        /* 短い日付は MM/dd/yy、'#' は長い日付 dddd, MMMM dd, yyyy。どちらも数は 0 詰めのまま。 */
-        if (!WITHIN(tm[3], 1, 31) || !WITHIN(tm[4], 0, 11) || (plain && !WITHIN(tm[6], 0, 6))) {
+        /* 短い日付は MM/dd/yy、'#' は長い日付 dddd, MMMM dd, yyyy。どちらも数は 0 詰めのままで、年を検めるのは長い日付だけ。 */
+        if (!WITHIN(tm[3], 1, 31) || !WITHIN(tm[4], 0, 11) || (plain && (!WITHIN(tm[5], -1900, 8099) || !WITHIN(tm[6], 0, 6)))) {
             return 0;
         }
         if (plain) {
