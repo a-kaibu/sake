@@ -197,3 +197,17 @@
 - InitializeSharedAudioStream は順に、NULL の形式が E_INVALIDARG、EVENTCALLBACK とセッションの旗の他が 0x88890021、用意した後が 0x88890002。
   周期は 0 か 480 で、他は 0x88890020。違う形式は周期 0 なら 0x88890008。区画は 1056 フレーム。
 - 用意した後の二度目の用意 (0x88890002) の後は、SetEventHandle が 0x80070002、Start は 0x88890014。
+
+## 音の時計と音量のサービス (guest/wasapiservice.golden、CI の Windows Server 2025)
+
+- GetService の IAudioClock・ISimpleAudioVolume・IAudioStreamVolume は、クライアントごとに生きている間は同じ物で、クライアントの参照を一つ持つ。
+  IUnknown は別のポインタ、IAudioClock2 は時計の三つ目のポインタ。プロセスで初めに IAudioClock を尋ねた GetService と、初めに作った
+  ISimpleAudioVolume は最後のエラーを 0 にする。
+- GetFrequency は流れの形式の一秒のバイト数で、位置はそのバイト数の単位。GetCharacteristics は 1。時刻は QueryPerformanceCounter と同じ 100 ナノ秒。
+- 再生の位置は、鳴らし始めてからの時間で周期の間も途切れずに進み (溜まりの減り方とは一致しない)、返したフレームの数で止まる。Stop の後は装置が
+  取った所まで進んで止まり、Reset で 0。
+- GetDevicePosition は鳴っている間に過ぎた周期の分 (480 の倍数) で、空になっても進み、Stop で止まり、Reset で戻らない。
+- ISimpleAudioVolume の音量は 0 から 1 (-0.0 は受ける。NaN と範囲の外は E_INVALIDARG)、SetMute の値はそのまま返る。NULL の出力先は 0x800706f4。
+  同じセッションの GUID のクライアントは値を分け合い、クライアントを全て手放しても残る。
+- IAudioStreamVolume はチャンネルごと。番号の外と、数の違う SetAllVolumes・GetAllVolumes は E_INVALIDARG、NULL は E_POINTER。SetAllVolumes は
+  一つでも範囲の外があれば何も変えない。
