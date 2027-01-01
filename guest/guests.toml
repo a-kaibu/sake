@@ -6823,6 +6823,11 @@ about = "3.0 のピクセルシェーダーを、検査と CreatePixelShader に
 golden = true
 
 [[guest]]
+name = "d3d9sm2x"
+about = "2.x の頂点とピクセルのシェーダーを、検査と作る関数に渡すゲスト (`guest/d3d9sm2x.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9make"
 about = "CreateVertexShader・CreatePixelShader の答えと、作ったシェーダーの GetFunction・GetDevice のゲスト (`guest/d3d9make.c`)。"
 golden = true
@@ -18156,6 +18161,21 @@ codepage = 1252
 [[guest]]
 name = "x64shexe"
 about = "SHGetFileInfoA の実行形式の種類のx64 のゲスト (`guest/shexe.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "folderflags"
+about = "特別なフォルダーの問い合わせの旗のゲスト (`guest/folderflags.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64folderflags"
+about = "特別なフォルダーの問い合わせの旗のx64 のゲスト (`guest/folderflags.c`)。"
 golden = true
 exit = 42
 machine = "x64"

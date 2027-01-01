@@ -18,6 +18,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
+use super::flags::{known_asked, path_creates};
 use super::standing::{Place, place};
 use super::{Asked, Folder};
 use crate::cases::Shell32Case;
@@ -32,12 +33,10 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 const NOT_FOUND: u32 = 0x8007_0002;
 /// 道筋の無いフォルダーの答え (E_FAIL)。
 const E_FAIL: u32 = 0x8000_4005;
-/// CSIDL_FLAG_CREATE と KF_FLAG_CREATE。
-pub(crate) const CREATE: u32 = 0x8000;
 /// 既定の道筋 (SHGFP_TYPE_DEFAULT)。
 const TYPE_DEFAULT: u32 = 1;
-/// 測った道筋の種類の最も大きい値 (SHGFP_TYPE_CURRENT は 0、2 は 0 と同じ)。
-const TYPE_MOST: u32 = 2;
+/// 測った道筋の種類の最も大きい値 (SHGFP_TYPE_CURRENT は 0、2 と 3 は 0 と同じ)。
+const TYPE_MOST: u32 = 3;
 /// Windows に無い、測った GUID。
 const UNKNOWN_ID: [u32; 4] = [1, 2, 3, 4];
 const TRUE: u32 = 1;
@@ -79,7 +78,7 @@ fn found(state: &mut dyn Shell, folder: Folder, asked: Asked, value: u32) -> Res
 /// `SHGetKnownFolderPath(GUID, 旗, トークン, 出力先)`。
 ///
 /// # 契約
-/// - 拒む: 測っていない GUID、KF_FLAG_CREATE の他の旗、NULL でないトークン、読めない GUID、書けない出力先、取れないヒープ
+/// - 拒む: 測っていない GUID、[`known_asked`] の拒む旗、NULL でないトークン、読めない GUID、書けない出力先、取れないヒープ
 /// - 後: 道筋を CoTaskMemFree で返せるブロックに書いて出力先に番地を書き、S_OK。知らない GUID は出力先に NULL を書いて [`NOT_FOUND`]、最後のエラーは 0 @test(a_folder_id_gives_its_path_in_a_block) @test(sake::guests folderw::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -88,9 +87,9 @@ pub fn sh_get_known_folder_path(state: &mut dyn Shell, (id, flags, token, out): 
     if token.0 != 0 {
         return Err(refused(Shell32Case::FolderToken));
     }
-    if flags.0 & !CREATE != 0 {
+    let Some(asked) = known_asked(flags.0) else {
         return Err(refused(Shell32Case::FolderFlags));
-    }
+    };
     let id = refuse_fault(guest(state).words::<4>(id), Shell32Case::UnreadableFolderId)?;
     let Some(folder) = Folder::of_id(id) else {
         if id != UNKNOWN_ID {
@@ -99,24 +98,25 @@ pub fn sh_get_known_folder_path(state: &mut dyn Shell, (id, flags, token, out): 
         refuse_fault(guest(state).write(out.at(), &out.encoded(0)), Shell32Case::UnwritableOut)?;
         return Ok(Answer::fail(WinError::SUCCESS, NOT_FOUND));
     };
-    let path = folder.path(state.word());
+    let word = state.word();
+    let path = if asked == Asked::Default { folder.default_path(word) } else { folder.path(word) };
     give(state, &encoded(&path, Chars::Wide), out)?;
-    found(state, folder, if flags.0 == CREATE { Asked::Create } else { Asked::Current }, S_OK)
+    found(state, folder, asked, S_OK)
 }
 
 /// `SHGetFolderPath` の A か W。
 ///
 /// # 契約
-/// - 拒む: 測っていない番号、CSIDL_FLAG_CREATE の他の旗、2 を超える道筋の種類、NULL でないトークン、書けない入れ物
+/// - 拒む: 測っていない番号、[`path_creates`] の拒む旗、3 を超える道筋の種類、NULL でないトークン、書けない入れ物
 /// - 後: 道筋と終わりの 0 を入れ物に書いて S_OK。CSIDL_DRIVES と仮想のフォルダーは E_FAIL と最後のエラー 0、知らない番号は E_INVALIDARG で、どちらも入れ物に触れない (知らない番号は最後のエラーにも) @test(sake::guests folderw::the_default_host_matches_windows) @test(sake::guests shdir::the_default_host_matches_windows)
 fn folder_path(state: &mut dyn Shell, chars: Chars, (_, csidl, token, kind, buffer): FolderPath) -> Result<Answer, Halt> {
     if token.0 != 0 {
         return Err(refused(Shell32Case::FolderToken));
     }
     let (number, flags) = split_csidl(csidl.0);
-    if flags & !CREATE != 0 || kind.0 > TYPE_MOST {
+    let Some(creates) = path_creates(flags).filter(|_| kind.0 <= TYPE_MOST) else {
         return Err(refused(Shell32Case::FolderFlags));
-    }
+    };
     let folder = match place(number) {
         Some(Place::Folder(folder)) => folder,
         Some(Place::Drives | Place::Virtual(_)) => return Ok(Answer::fail(WinError::SUCCESS, E_FAIL)),
@@ -127,7 +127,7 @@ fn folder_path(state: &mut dyn Shell, chars: Chars, (_, csidl, token, kind, buff
     let default = kind.0 == TYPE_DEFAULT;
     let path = if default { folder.default_path(word) } else { folder.path(word) };
     refuse_fault(guest(state).write(buffer, &encoded(&path, chars)), Shell32Case::UnwritableBuffer)?;
-    let asked = if flags == CREATE {
+    let asked = if creates {
         Asked::Create
     } else if default {
         Asked::Default
@@ -156,13 +156,13 @@ pub fn sh_get_folder_path_w(state: &mut dyn Shell, args: FolderPath) -> Result<A
 /// `SHGetSpecialFolderPath` の A か W。
 ///
 /// # 契約
-/// - 拒む: CSIDL_FLAG_CREATE の他の旗、測っていない番号、書けない入れ物
+/// - 拒む: [`path_creates`] の拒む旗、測っていない番号、書けない入れ物
 /// - 後: 道筋と終わりの 0 を書いて TRUE。道筋の無い番号は FALSE と最後のエラー 0、知らない番号は FALSE で、どちらも入れ物に触れない @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests shpaths::the_default_host_matches_windows)
 fn special_path(state: &mut dyn Shell, chars: Chars, (_, buffer, csidl, create): SpecialPath) -> Result<Answer, Halt> {
     let (number, flags) = split_csidl(csidl.0);
-    if flags & !CREATE != 0 {
+    let Some(creates) = path_creates(flags) else {
         return Err(refused(Shell32Case::FolderFlags));
-    }
+    };
     let folder = match place(number) {
         Some(Place::Folder(folder)) => folder,
         Some(Place::Drives) => return Ok(Answer::fail(WinError::SUCCESS, FALSE)),
@@ -171,7 +171,7 @@ fn special_path(state: &mut dyn Shell, chars: Chars, (_, buffer, csidl, create):
     };
     let path = folder.path(state.word());
     refuse_fault(guest(state).write(buffer, &encoded(&path, chars)), Shell32Case::UnwritableBuffer)?;
-    found(state, folder, if create.0 != 0 || flags == CREATE { Asked::Create } else { Asked::Current }, TRUE)
+    found(state, folder, if create.0 != 0 || creates { Asked::Create } else { Asked::Current }, TRUE)
 }
 
 /// `SHGetSpecialFolderPathA(持ち主, 入れ物, CSIDL, fCreate)`。
