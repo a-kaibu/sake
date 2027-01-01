@@ -1152,6 +1152,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipbres"
+about = "資源のビットマップから作る GDI+ の絵 (GdipCreateBitmapFromResource) の形と画素を測るゲスト (`guest/gdipbres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiplg"
 about = "GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。"
 golden = true
@@ -2988,6 +2994,14 @@ name = "winprops"
 about = "ウィンドウのプロパティの保管所 (SHGetPropertyStoreForWindow) のゲスト (`guest/winprops.c`)。"
 golden = true
 exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64winprops"
+about = "x64 の SHGetPropertyStoreForWindow と IPropertyStore のゲスト (`guest/x64winprops.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -6585,6 +6599,11 @@ about = "元の段が少ない組や Lock している段の UpdateTexture を�
 golden = true
 
 [[guest]]
+name = "d3d8newtex"
+about = "動的なテクスチャの Lock の旗を測る Direct3D 8 のゲスト (`guest/d3d8newtex.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -7879,6 +7898,12 @@ machine = "x64"
 [[guest]]
 name = "twotop"
 about = "同じスレッドの二つ目のトップのウィンドウを見せ、活性を移すゲスト (`guest/twotop.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "showchain"
+about = "持ち主の持ち主がある組を ShowOwnedPopups で隠して見せるゲスト (`guest/showchain.c`)。"
 golden = true
 exit = 42
 
@@ -9853,6 +9878,11 @@ about = "一つの DirectDraw の本体に IDirect3D7 を何度も問い合わ�
 golden = true
 
 [[guest]]
+name = "d3d7halfmt"
+about = "Direct3D 7 の HAL の装置の明るさとアルファだけのテクスチャを確かめるゲスト (`guest/d3d7halfmt.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d7haltri"
 about = "Direct3D 7 の HAL の装置の三角形・線・点の描画を確かめるゲスト (`guest/d3d7haltri.c`)。"
 golden = true
@@ -10851,6 +10881,12 @@ exit = 42
 [[guest]]
 name = "d2dbgrx"
 about = "Direct2D の BGRX のビットマップを描くゲスト (`guest/d2dbgrx.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dclipswap"
+about = "Direct2D の切り抜きを積んだままの SetTarget のゲスト (`guest/d2dclipswap.c`)。"
 golden = true
 exit = 42
 
@@ -16733,6 +16769,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpageicon"
+about = "comctl32 の PropertySheetA の、ページのアイコンの指定を問うゲスト (`guest/sheetpageicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "tabicon"
+about = "像の一覧を持つ SysTabControl32 の描画と位置を問うゲスト (`guest/tabicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetone"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の OK で閉じる流れを問うゲスト (`guest/sheetone.c`)。"
 golden = true
@@ -17753,6 +17801,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2vtexture"
+about = "頂点の段でテクスチャを引くゲスト (`guest/gl2vtexture.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2npot"
 about = "2 の累乗でない大きさのテクスチャのゲスト (`guest/gl2npot.c`)。"
 golden = true
@@ -18602,6 +18656,11 @@ about = "四つのテクセルをまとめて読む標本を調べるゲスト (
 golden = true
 
 [[guest]]
+name = "d3d11line"
+about = "1D のテクスチャの標本と読みを調べるゲスト (`guest/d3d11line.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -19122,6 +19181,20 @@ codepage = 1252
 [[guest]]
 name = "dwgdi1"
 about = "DirectWrite: IDWriteGdiInterop1 の CreateFontFromLOGFONT と GetFontSignature (`guest/dwgdi1.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "regclass"
+about = "レジストリのキーのクラスの名前 (`guest/regclass.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwnewer"
+about = "DirectWrite: 新しい版のインターフェイスの書体と書体の実体の呼び出し (`guest/dwnewer.c`)。"
 golden = true
 exit = 42
 codepage = 1252

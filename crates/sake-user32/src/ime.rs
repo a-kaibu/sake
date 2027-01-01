@@ -1,125 +1,51 @@
 //! スレッドの IME の入り切り (user32 の WINNLSEnableIME)。既定の IME のウィンドウは [`super::imewnd`]、入力文脈の変化の知らせは imm32。
-//!
-//! 1252 の Windows (CI、guest/winnls.golden) の WINNLSEnableIME は、いつも FALSE と ERROR_CALL_NOT_IMPLEMENTED で何も送らない。
-//!
-//! 日本語版 Windows (808、guest/winnls.ja-golden・imewnd.ja-golden) の規則: スレッドの IME は初め入っている。WINNLSEnableIME は前の状態を
-//! 返す。状態が変わらなければ何も送らず、最後のエラーも変えない。変わるなら、引数のウィンドウ (フォーカスが無くても。NULL ならフォーカスの
-//! あるウィンドウ) へ WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーは 0 になる。無いウィンドウと、フォーカスの無いスレッドの NULL は、
-//! 状態だけを変えて最後のエラーを 0 にする。ウィンドウの無いスレッドの NULL は、最後のエラーも変えない。切ったままでも、フォーカスの
-//! 移りは入っているときと同じ WM_IME_SETCONTEXT を送る。フォーカスを得たことの無いプロセスで初めて送ったときだけ、最後のエラーは
-//! ERROR_INVALID_HANDLE で終わる。
-
-#[cfg(kani)]
-mod proofs;
-
-use crate::seq::Words;
-use sake_num::{Absent, OrAbsent};
-use sake::win::args::Bool32;
-
+//! 規則は [`sake_user32_core::imeswitch`]。
+use core::fmt::Debug;
 
 use sake::end::End;
-use sake::win::Reply;
-use sake::run::CodePage;
-use sake::win::api::{Api, FALSE, unsupported};
-use crate::cases::User32Case;
-use sake_user32_core::imestatus::winnls_get_enable_status;
-use sake_kernel32_core::codepage::CodePage as AnsiPage;
+use sake::win::api::Api;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use crate::seq::{self, Done, ISC_SHOWUIALL, Step, WM_IME_SETCONTEXT};
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_kernel32_core::codepage::CodePage as AnsiPage;
+use sake_num::{Absent, OrAbsent};
+use sake_save::Save;
+use sake_user32_core::imeswitch::{Announce, EnableIme, Enabling};
+use sake_user32_core::imestatus::winnls_get_enable_status;
+use sake_user32_core::stray::Strays;
+
+use crate::seq::{self, Done, ISC_SHOWUIALL, Step, WM_IME_SETCONTEXT, Words};
 use crate::{Hwnd, User};
 
 /// IME の入り切りの関数。
 pub static APIS: [Api; 2] = [
-    row!(User32, "WINNLSEnableIME", winnls_enable_ime),
+    row!(User32, "WINNLSEnableIME", narrow step(enabling) EnableIme, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "WINNLSGetEnableStatus", pure(code_page) winnls_get_enable_status),
 ];
 
-/// WINNLSEnableIME の引数のウィンドウ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Named {
-    /// NULL。
-    Null,
-    /// 無いウィンドウ。
-    Missing,
-    /// 呼んだスレッドのウィンドウ。
-    Own(Hwnd),
-    /// 他のスレッドのウィンドウ。
-    Foreign,
-}
-
-/// 状態の変わる WINNLSEnableIME がすること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Switch {
-    /// ウィンドウへ WM_IME_SETCONTEXT を 0・1 の順に送る。
-    Announce(Hwnd),
-    /// 何も送らず、最後のエラーを 0 にする。
-    Silent,
-    /// 何も送らず、最後のエラーも変えない。
-    Untouched,
-}
-
-/// 引数のウィンドウ `named` で状態を変えるときにすること。`focus` はスレッドのフォーカスのあるウィンドウ、`windows` はスレッドに
-/// ウィンドウがあるか。
-///
-/// # 契約
-/// - 拒む: 他のスレッドのウィンドウと、ウィンドウの無いスレッドの無いウィンドウなら、その場合 @kani(user_ime_switch)
-/// - 後: 指したウィンドウか、NULL ならフォーカスのあるウィンドウへ送る。無いウィンドウと、フォーカスの無いスレッドの NULL は送らない @kani(user_ime_switch) @test(sake::guests japan::imewnd::the_japanese_host_matches_windows)
-pub(crate) const fn switch(named: Named, focus: Option<Hwnd>, windows: bool) -> Result<Switch, User32Case> {
-    match (named, focus) {
-        (Named::Own(window), _) | (Named::Null, Some(window)) => Ok(Switch::Announce(window)),
-        (Named::Null, None) if !windows => Ok(Switch::Untouched),
-        (Named::Missing, _) if !windows => Err(User32Case::ImeWindowlessThread),
-        (Named::Null | Named::Missing, _) => Ok(Switch::Silent),
-        (Named::Foreign, _) => Err(User32Case::ImeOtherThreadsWindow),
-    }
-}
-
-/// `WINNLSEnableIME(ウィンドウ, 入れるか)`。
-///
-/// # 契約
-/// - 拒む: 状態が変わるときに [`switch`] の拒む形、既定の IME のウィンドウ、このスレッドで初めて送るのに他のスレッドが受けたことのあるときなら `End`
-/// - 後: 1252 なら FALSE と ERROR_CALL_NOT_IMPLEMENTED。932 なら前の状態 (初めは TRUE)。このモジュールの頭の規則 @test(sake::guests winnls::the_default_host_matches_windows) @test(sake::guests japan::winnls::the_japanese_host_matches_windows) @test(sake::guests japan::imewnd::the_japanese_host_matches_windows)
-/// - 順序: 状態を変えてからメッセージを送る
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
-fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) -> Result<Reply, End> {
-    const API: &str = "WINNLSEnableIME";
-    match ctx.core().code_page {
-        CodePage::Western => return ctx.fail(WinError::CALL_NOT_IMPLEMENTED, FALSE),
-        CodePage::Japanese => {}
-    }
-    let thread = ctx.at().thread;
-    let user = ctx.dll();
-    let was = user.ime.is_on(thread);
-    let on = enable.0 != 0;
-    if was == on {
-        return Ok(Reply::Return(u32::from(was)));
-    }
-    super::imewnd::absent(user, hwnd.0)?;
-    let named = match (hwnd.0, user.window(hwnd.0).map(|window| window.thread == thread)) {
-        (0, _) => Named::Null,
-        (_, None) => Named::Missing,
-        (_, Some(true)) => Named::Own(hwnd),
-        (_, Some(false)) => Named::Foreign,
-    };
+/// WINNLSEnableIME の借りる状態。
+fn enabling<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Enabling<'a> {
+    let thread = ctx.thread();
+    let (user, _, core, _) = ctx.layers();
     let (focus, started) = user.queues.get(&thread).map(|queue| (queue.focus.hwnd(), queue.ime_started)).absent(Absent::NotFound, (None, false));
-    let windows = user.windows.values().any(|window| window.thread == thread);
-    let form = switch(named, focus, windows).map_err(|case| unsupported(API, case))?;
-    let last = match form {
-        Switch::Announce(_) if !user.queues.ime_started() => Step::Error(WinError::INVALID_HANDLE),
-        Switch::Announce(_) if !started => return Err(unsupported(API, User32Case::ImeFirstOnThread)),
-        Switch::Announce(_) | Switch::Silent | Switch::Untouched => Step::Succeed,
-    };
-    ctx.dll_mut().ime.set(thread, on);
-    match form {
-        Switch::Announce(target) => {
-            super::msg::ensure_queue_in(ctx, thread)?;
-            super::msg::queue(ctx.dll_mut(), thread)?.ime_started = true;
-            let context = |active| Step::tell(target, Words { message: WM_IME_SETCONTEXT, wparam: active, lparam: ISC_SHOWUIALL });
-            seq::run(ctx, thread, vec![Step::Succeed, context(0), context(1), last], Done::Value(u32::from(was)))
-        }
-        Switch::Silent => ctx.fail(WinError::SUCCESS, u32::from(was)),
-        Switch::Untouched => Ok(Reply::Return(u32::from(was))),
+    let announced = user.queues.ime_started();
+    let strays = Strays { combo: &user.inherited, ime: &user.ime_windows };
+    Enabling { page: core.code_page, ime: &mut user.ime, windows: &user.windows, strays, thread, focus, started, announced }
+}
+
+impl Carry<User> for Announce {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, _: Keep<N>) -> Result<Carried<(), N>, End> {
+        let thread = ctx.thread();
+        super::msg::ensure_queue_in(ctx, thread)?;
+        super::msg::queue(ctx.dll_mut(), thread)?.ime_started = true;
+        let context = |active| Step::tell(self.target, Words { message: WM_IME_SETCONTEXT, wparam: active, lparam: ISC_SHOWUIALL });
+        let last = if self.first { Step::Error(WinError::INVALID_HANDLE) } else { Step::Succeed };
+        seq::run(ctx, thread, vec![Step::Succeed, context(0), context(1), last], Done::Value(self.was)).map(Carried::Later)
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("IME の知らせの列は、入り切りの処理に戻らない"))
     }
 }
 

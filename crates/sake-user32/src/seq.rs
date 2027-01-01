@@ -20,7 +20,7 @@ mod focus;
 mod outgoing;
 mod param;
 mod place;
-mod step;
+pub(crate) mod step;
 
 pub use outgoing::Words;
 
@@ -37,10 +37,9 @@ use sake_num::{Absent, OrAbsent};
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
 pub use self::outgoing::position;
 use self::outgoing::send_now;
-use crate::cases::User32Case;
+use crate::{User, cases::User32Case};
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use crate::User;
 use std::collections::VecDeque;
 
 use kome::ThreadId;
@@ -428,7 +427,7 @@ fn bare(user: &User, hwnd: Hwnd) -> bool {
 }
 
 /// 次の段を処理する。送る段で止まり、尽きたら続きへ進む。
-fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
+pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     loop {
         let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
         let Some(step) = sequence.steps.pop_front() else {
@@ -475,6 +474,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::Dialog { act, answer } => super::dialog::message::keyed(ctx, act, answer)?,
             Step::List { list, act, answer } => super::inherited::listview::act(ctx, list, act, answer)?,
             Step::Tab { tab, act, answer } => super::inherited::tab::input::act(ctx, tab, act, answer)?,
+            Step::TabDraw { hwnd, dc, from } => if let Some(reply) = super::inherited::tab::draw_step(ctx, thread, (hwnd, dc, from))? { return Ok(reply) } else { Vec::new() },
             Step::Finish(value) => {
                 let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
                 sequence.done = Done::Value(value);

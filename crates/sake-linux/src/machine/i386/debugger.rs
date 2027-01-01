@@ -1,18 +1,22 @@
 //! i386 のスレッドの、`ptrace` から見た状態 (arch/x86/kernel/ptrace.c の 32 ビットの並び)。
 
-use sake_linux_core::userns::Ids;
+use sake_linux_core::userns::{Global, Ids};
 use sake_cpu::alu::low32;
 use sake_cpu::context;
 use sake_cpu::segmented::SegReg;
 use sake_cpu::{Flags, Masked, Reg};
-use sake_linux_core::ptrace::Layout;
+use sake_linux_core::ptrace::{Layout, Regset, Stop};
 
 use crate::calls::Request;
-use crate::machine::{placed, Debuggee, Interrupted, UserField};
+use crate::errno::Errno;
+use crate::run::failure;
+use crate::machine::{each_changed, placed, Debuggee, Interrupted, UserField};
 use crate::signals::Cause;
 
 use super::{State, frame};
 
+/// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
+const AFTER_CALL: u32 = 1;
 /// 呼び出しの中に居ないことを示す `orig_eax` (-1)。
 pub(super) const NO_CALL: u32 = u32::MAX;
 /// restart_syscall の番号。
@@ -81,6 +85,37 @@ impl State {
         }
         true
     }
+
+    /// x87 の FNSAVE の形 (108 バイト)。
+    fn floats(&self) -> Vec<u8> {
+        let mut header = context::saved(&self.cpu.fpu);
+        // (FCS はコードのセレクタ、FDS はデータのセレクタで上の半分は 1)
+        let [code, data] = [SegReg::Cs, SegReg::Ds].map(|segment| u32::from(self.cpu.selectors.get(segment)));
+        for (slot, word) in header.as_chunks_mut::<4>().0.iter_mut().zip(0_u32..) {
+            match word {
+                4 => *slot = code.to_le_bytes(),
+                6 => *slot = (0xFFFF_0000 | data).to_le_bytes(),
+                _ => {}
+            }
+        }
+        header.to_vec()
+    }
+
+    /// x87 を FNSAVE の形の像にする。像の長さが違えば偽。
+    fn set_floats(&mut self, bytes: &[u8]) -> bool {
+        let Ok(image) = <&[u8; context::SAVE_BYTES]>::try_from(bytes) else { return false };
+        context::restore(&mut self.cpu.fpu, image);
+        true
+    }
+
+    /// x87 と SSE を FXSAVE の形の像にする。像の長さが違うか、MXCSR の予約のビットがあれば、何も変えずに偽。
+    fn set_extended(&mut self, bytes: &[u8]) -> bool {
+        let Ok(image) = <&[u8; context::FX_BYTES]>::try_from(bytes) else { return false };
+        match self.cpu.fx_restore(image) {
+            Ok(()) => true,
+            Err(_) => false,
+        }
+    }
 }
 
 impl Debuggee for State {
@@ -101,16 +136,11 @@ impl Debuggee for State {
         frame::bytes(&self.words())
     }
 
-    fn set_registers(&mut self, bytes: &[u8]) -> bool {
+    fn set_registers(&mut self, bytes: &[u8]) -> Result<(), Errno> {
         // (欄を順に置き、置けない欄で止まる。手前の欄は替わったまま)
         let now = self.words();
         let wanted = bytes.as_chunks::<4>().0.iter().map(|four| u32::from_le_bytes(*four));
-        for (at, (value, held)) in wanted.zip(now).enumerate() {
-            if value != held && !self.put_word(at, value) {
-                return false;
-            }
-        }
-        true
+        each_changed(wanted.zip(now), |at, value| self.put_word(at, value))
     }
 
     fn user_field(&self, offset: u64) -> UserField {
@@ -129,36 +159,21 @@ impl Debuggee for State {
         self.cpu.eip.into()
     }
 
-    fn floats(&self) -> Vec<u8> {
-        let mut header = context::saved(&self.cpu.fpu);
-        // (FCS はコードのセレクタ、FDS はデータのセレクタで上の半分は 1)
-        let [code, data] = [SegReg::Cs, SegReg::Ds].map(|segment| u32::from(self.cpu.selectors.get(segment)));
-        for (slot, word) in header.as_chunks_mut::<4>().0.iter_mut().zip(0_u32..) {
-            match word {
-                4 => *slot = code.to_le_bytes(),
-                6 => *slot = (0xFFFF_0000 | data).to_le_bytes(),
-                _ => {}
-            }
+    fn image(&self, set: Regset) -> Option<Vec<u8>> {
+        match set {
+            Regset::Float => Some(self.floats()),
+            Regset::Extended => Some(context::fx_saved(&self.cpu.fpu, &self.cpu.sse).to_vec()),
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Unmeasured => None,
         }
-        header.to_vec()
     }
 
-    fn set_floats(&mut self, bytes: &[u8]) -> bool {
-        let Ok(image) = <&[u8; context::SAVE_BYTES]>::try_from(bytes) else { return false };
-        context::restore(&mut self.cpu.fpu, image);
-        true
-    }
-
-    fn extended(&self) -> Vec<u8> {
-        context::fx_saved(&self.cpu.fpu, &self.cpu.sse).to_vec()
-    }
-
-    fn set_extended(&mut self, bytes: &[u8]) -> bool {
-        let Ok(image) = <&[u8; context::FX_BYTES]>::try_from(bytes) else { return false };
-        match self.cpu.fx_restore(image) {
-            Ok(()) => true,
-            Err(_) => false,
-        }
+    fn set_image(&mut self, set: Regset, bytes: &[u8]) -> Option<Result<(), Errno>> {
+        let (placed, refusal) = match set {
+            Regset::Float => (self.set_floats(bytes), Errno::Io),
+            Regset::Extended => (self.set_extended(bytes), Errno::Invalid),
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Unmeasured => return None,
+        };
+        Some(if placed { Ok(()) } else { Err(refusal) })
     }
 
     fn layout(&self) -> Layout {
@@ -208,6 +223,21 @@ impl Debuggee for State {
     fn call_rest(&mut self) {
         self.cpu.set_reg(Reg::Eax, RESTART_SYSCALL);
         self.cpu.eip = self.cpu.eip.wrapping_sub(INTERRUPT_LEN);
+    }
+
+    fn call_failed(&mut self) {
+        self.cpu.set_reg(Reg::Eax, low32(failure(Errno::Interrupted)));
+    }
+
+    fn halting(&mut self, _: Stop) {
+        // (止まっている間は、追う側の頼んだ TF を落とす)
+        self.step(None);
+    }
+
+    fn signalling(&mut self) {}
+
+    fn stepped_call(&mut self, thread: u32, user: Global) -> Cause {
+        Cause::Trapped { code: AFTER_CALL, process: thread, user }
     }
 
     fn executed(&mut self) {

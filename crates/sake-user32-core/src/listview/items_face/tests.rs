@@ -39,7 +39,7 @@ proptest! {
     fn a_text_stays_inside_its_column(width in 0_u32..200, extent in 0_u32..200, first: bool, right: bool) {
         let format = u32::from(right && !first);
         let icon = Size { width: if first { 16 } else { 0 }, height: 16 };
-        let place = Place { left: 100, width, top: 19, first, format, row: 17, icon, mark: Mark::Plain };
+        let place = Place { left: 100, width, top: 19, first, format, row: 17, icon, mark: Mark::Plain, caret: false };
         let start: i64 = if first { 20 } else { 6 };
         match cell_ops::<()>(place, b"a".to_vec(), Size { width: extent, height: 13 }) {
             Ok(draws) => {
@@ -60,7 +60,7 @@ proptest! {
     #[test]
     fn an_image_sits_at_the_left_of_the_first_column(left in 0_i64..300, row in 16_u32..40, width in 0_u32..20) {
         let icon = Size { width, height: 16 };
-        let place = Place { left, width: 100, top: 19, first: true, format: 0, row, icon, mark: Mark::Plain };
+        let place = Place { left, width: 100, top: 19, first: true, format: 0, row, icon, mark: Mark::Plain, caret: false };
         let below = i64::from(row.saturating_sub(16) / 2).saturating_add(19);
         prop_assert_eq!(image_at(place), (width != 0).then(|| Point { x: left.saturating_add(2), y: below }));
     }
@@ -68,13 +68,13 @@ proptest! {
 
 proptest! {
     #[test]
-    fn a_chosen_cell_is_filled_behind_the_text(width in 40_u32..200, extent in 0_u32..20, lit: bool) {
+    fn a_chosen_cell_is_filled_behind_the_text(width in 40_u32..200, extent in 0_u32..20, lit: bool, caret: bool) {
         let mark = if lit { Mark::Lit } else { Mark::Kept };
         let icon = Size { width: 16, height: 16 };
-        let place = Place { left: 100, width, top: 19, first: true, format: 0, row: 17, icon, mark };
+        let place = Place { left: 100, width, top: 19, first: true, format: 0, row: 17, icon, mark, caret };
         let Ok(draws) = cell_ops::<()>(place, Vec::new(), Size { width: extent, height: 13 }) else { return Err(TestCaseError::fail("empty text")) };
         let [Draw::Fill(Area { left, top, right, bottom }, _), rest @ ..] = draws.as_slice() else { return Err(TestCaseError::fail("a fill")) };
-        prop_assert_eq!(rest.len(), usize::from(lit));
+        prop_assert_eq!(rest.len(), usize::from(caret));
         prop_assert_eq!((*left, *top, *bottom), (118, 19, 36));
         prop_assert!(*right <= i64::from(width).saturating_add(100));
     }
@@ -86,8 +86,6 @@ fn only_plain_rows_are_painted() {
     let mut selected = list(2, 1);
     selected.rows[1].state = 2;
     assert!(cells(&selected, painting(96)).is_ok());
-    assert_eq!(cells(&selected, Painting { focused: true, ..painting(96) }), Err(User32Case::VisibleControlRepaint));
-    selected.rows[1].state = 3;
     assert!(cells(&selected, Painting { focused: true, ..painting(96) }).is_ok());
     selected.rows[1].state = 4;
     assert_eq!(cells(&selected, painting(96)), Err(User32Case::VisibleControlRepaint));

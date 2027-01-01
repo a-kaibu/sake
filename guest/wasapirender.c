@@ -1,4 +1,6 @@
 #include "wasapi.h"
+
+IMPORT DWORD WINAPI GetTickCount(void);
 /*
  * 共有モードの出力の縦断シナリオ (体験版 35b2 の FMOD): 区画の借り方と返し方の順、溜まったフレームの数、始める・止める・巻き戻す、
  * 時計どおりに減ること、クライアントを先に手放したときの寿命。鳴らすのは無音だけ。時刻は走らせるたびに揺れるので、減り方は
@@ -46,7 +48,7 @@ static BOOL blank(const unsigned char *data, DWORD bytes) {
 void entry(void) {
     FORMAT *mix = NULL;
     unsigned char *base, *data;
-    DWORD i, now, last, step, odd = 0, rose = 0, size;
+    DWORD i, now, last, step, began, took, odd = 0, rose = 0, size;
     void *service;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("wasapirender: start\r\n");
@@ -120,6 +122,7 @@ void entry(void) {
     turn("start", CLIENT_START);
     /* 60 ミリ秒の間に、周期 (480 フレーム) の倍数だけ減る。 */
     last = whole;
+    began = GetTickCount();
     for (i = 0; i < 60; i++) {
         Sleep(1);
         now = padding();
@@ -131,7 +134,10 @@ void entry(void) {
     line("rose", rose);
     line("odd", odd);
     line("fell", last < whole);
-    line("left", last > 0);
+    /* Sleep(1) の長さはタイマーの刻みで 1ms から 16ms まで変わるので、残りがあるかは実行のたびに違う。書くのは、かかった
+     * 時間に合うか: 100ms 分の緩衝は、80ms 以内なら残り、120ms を超えたら空になる。 */
+    took = GetTickCount() - began;
+    line("left.as-time-says", (took > 80 || last > 0) && (took <= 120 || last == 0));
     /* 使い切るまで待っても、止まらずに 0 のまま。 */
     Sleep(200);
     line("empty", padding());

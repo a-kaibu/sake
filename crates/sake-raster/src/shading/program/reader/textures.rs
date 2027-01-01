@@ -4,15 +4,22 @@ use super::*;
 use super::super::{Answer, Form, Gather, Sample, Shift, SizeAsk, TexelLoad};
 
 impl Reader {
-    /// 色を読む命令 (ld・標本・まとめ読み) の指せる資源の口と次元。
+    /// 色を読む命令 (ld と標本) の指す資源の口と次元。
+    ///
+    /// # 契約
+    /// - 後: 口の番号と宣言の次元 @test(compared_and_gathered_views_are_not_lines)
+    fn pictured(&self, resource: &Operand) -> Option<(usize, Form)> {
+        let view = resource.slot()?;
+        Some((view, self.code.form(u32::try_from(view).ok()?)))
+    }
+
+    /// 比べる標本とまとめ読みの指す資源の口と次元。
     ///
     /// # 契約
     /// - 拒む: 1D の口は読み方を確かめていないので `None`
-    /// - 後: 口の番号と宣言の次元 @test(one_line_views_are_not_read_for_colors)
-    fn pictured(&self, resource: &Operand) -> Option<(usize, Form)> {
-        let view = resource.slot()?;
-        let form = self.code.form(u32::try_from(view).ok()?);
-        (!matches!(form, Form::Line | Form::Lines)).then_some((view, form))
+    /// - 後: 口の番号と宣言の次元 @test(compared_and_gathered_views_are_not_lines)
+    fn planar(&self, resource: &Operand) -> Option<(usize, Form)> {
+        self.pictured(resource).filter(|(_, form)| !form.is_line())
     }
 
     /// 頭の語 `token` のテクスチャを読む命令。
@@ -55,7 +62,7 @@ impl Reader {
                 let at = read(words)?;
                 let resource = Operand::read(words)?;
                 let sampler = Operand::read(words)?.slot()?;
-                let (view, _) = self.pictured(&resource)?;
+                let (view, form) = if matches!(opcode, 70 | 71) { self.planar(&resource)? } else { self.pictured(&resource)? };
                 let (lod, reference) = match opcode {
                     69 => (Lod::Slopes, None),
                     70 => (Lod::Slopes, Some(read(words)?)),
@@ -64,14 +71,14 @@ impl Reader {
                     74 => (Lod::Biased(read(words)?), None),
                     _ => (Lod::Given(read(words)?), None),
                 };
-                Step::Sample(Sample { to, at, view, parts: resource.parts()?, sampler, lod, reference, moved: self.offsets })
+                Step::Sample(Sample { form, to, at, view, parts: resource.parts()?, sampler, lod, reference, moved: self.offsets })
             }
             _ => {
                 let at = read(words)?;
                 let shift = if matches!(opcode, 127 | 128) { Shift::Given(integer(words)?) } else { Shift::Fixed(self.offsets) };
                 let resource = Operand::read(words)?;
                 let sampler = Operand::read(words)?;
-                let (view, form) = self.pictured(&resource)?;
+                let (view, form) = self.planar(&resource)?;
                 if form == Form::Volume {
                     return None;
                 }
@@ -95,14 +102,14 @@ mod tests {
 
     proptest! {
         #[test]
-        fn one_line_views_are_not_read_for_colors(slot in 0u32..128, form in prop_oneof![Just(Form::Line), Just(Form::Lines), Just(Form::Plane), Just(Form::Planes), Just(Form::Volume), Just(Form::Cube)]) {
+        fn compared_and_gathered_views_are_not_lines(slot in 0u32..128, form in prop_oneof![Just(Form::Line), Just(Form::Lines), Just(Form::Plane), Just(Form::Planes), Just(Form::Volume), Just(Form::Cube)]) {
             let mut code = Recipe::nothing(Stage::Pixel);
             code.forms = vec![(slot, form)];
             let reader = Reader { code, open: Vec::new(), offsets: [0; 3] };
             // 読む資源の口 `t` の引数 (四つの要素の並べ替えで、番号は一つ)。
             let words = [0x0010_7E46, slot];
             let operand = Operand::read(&mut Tokens(&words));
-            let found = operand.and_then(|operand| reader.pictured(&operand));
+            let found = operand.and_then(|operand| reader.planar(&operand));
             prop_assert_eq!(found.is_some(), !matches!(form, Form::Line | Form::Lines));
         }
     }

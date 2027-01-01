@@ -1,7 +1,6 @@
 //! ホストの呼び出しの一覧と番号。
 
 use sake_num::{Absent, OrAbsent as _};
-
 use super::CLASS;
 
 /// ホストの呼び出し。
@@ -171,6 +170,8 @@ pub enum Function {
     ImageSlide,
     /// `dlsym`
     Dlsym,
+    /// `_Unwind_*` の一つ。
+    Unwind(Unwind),
     /// `getpwuid_r`
     GetpwuidR,
     /// `signal`
@@ -272,6 +273,8 @@ pub enum Function {
 }
 
 mod all;
+mod unwind;
+pub use unwind::Unwind;
 
 impl Function {
     /// RAX に置く値。

@@ -37,15 +37,32 @@ pub(super) fn points(mode: u8, sum: Sum, fields: &mut Fields<'_>) -> Result<Vec<
     Ok(points)
 }
 
+/// 座標の読み方 (原点から 0、前の点から 1) を確かめて、drawable と GC の番号を読む。
+pub(super) fn positioned(mode: u8, fields: &mut Fields<'_>) -> Result<(u32, ContextId), Fail> {
+    if mode > 1 {
+        return Err(Fail::Error(Code::Value, u32::from(mode)));
+    }
+    Ok((fields.u32()?, ContextId(fields.u32()?)))
+}
+
+/// drawable と GC の番号と、`size` バイトずつの図形の並びを読む。
+pub(super) fn shapes<T>(fields: &mut Fields<'_>, size: usize, read: fn(&mut Fields<'_>) -> Result<T, Fail>) -> Result<(u32, ContextId, Vec<T>), Fail> {
+    let drawable = fields.u32()?;
+    let context = ContextId(fields.u32()?);
+    if !fields.remaining().is_multiple_of(size) {
+        return Err(Fail::Error(Code::Length, 0));
+    }
+    let mut items = Vec::new();
+    while fields.remaining() > 0 {
+        items.push(read(fields)?);
+    }
+    Ok((drawable, context, items))
+}
+
 impl Server {
     pub(super) fn poly_point(&mut self, mode: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
         const POLY_POINT: u8 = 64;
-        // 座標の読み方は、原点から (0) と前の点から (1)。
-        if mode > 1 {
-            return Err(Fail::Error(Code::Value, u32::from(mode)));
-        }
-        let drawable = fields.u32()?;
-        let id = ContextId(fields.u32()?);
+        let (drawable, id) = positioned(mode, fields)?;
         let points = points(mode, Sum::Wraps, fields)?;
         let (target, context) = self.drawing(drawable, id)?;
         // 同じ点を二度描けば二度演算するので、一点ずつ塗る。

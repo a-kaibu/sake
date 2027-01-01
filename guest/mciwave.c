@@ -501,6 +501,7 @@ void entry(void) {
     params[1] = 0;
     params[2] = 0;
     command("play.closed", device, 0x806, 5, params, 0, 0);
+    started_playing();
     command("close.wide", device, 0x804, 0, NULL, 0, 1);
     pump(200);
     params[0] = 0;

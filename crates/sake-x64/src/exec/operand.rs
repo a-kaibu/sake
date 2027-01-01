@@ -2,6 +2,19 @@
 
 use super::*;
 
+/// `read` が埋める幅 `width` のバイトを、小さい順の値にする。
+pub(super) fn widened<E>(width: Width, read: impl FnOnce(&mut [u8]) -> Result<(), E>) -> Result<u64, E> {
+    let mut bytes = [0; 8];
+    let out = match width {
+        Width::W8 => &mut bytes[..1],
+        Width::W16 => &mut bytes[..2],
+        Width::W32 => &mut bytes[..4],
+        Width::W64 => &mut bytes[..],
+    };
+    read(out)?;
+    Ok(u64::from_le_bytes(bytes))
+}
+
 impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// 命令のメモリの読み出しは全てここを通る。
     ///
@@ -29,15 +42,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// `addr` からの幅 `width` の値 (小さい順)。
     #[flux_rs::spec(fn(&mut Self, Width, Addr64) -> Result<u64, Exit>)]
     pub(super) fn load(&mut self, width: Width, addr: Addr64) -> Result<u64, Exit> {
-        let mut bytes = [0; 8];
-        let out = match width {
-            Width::W8 => &mut bytes[..1],
-            Width::W16 => &mut bytes[..2],
-            Width::W32 => &mut bytes[..4],
-            Width::W64 => &mut bytes[..],
-        };
-        self.load_bytes(addr, out)?;
-        Ok(u64::from_le_bytes(bytes))
+        widened(width, |out| self.load_bytes(addr, out))
     }
 
     /// 命令の前の状態での、オペランド `mem` の幅 `width` の値。

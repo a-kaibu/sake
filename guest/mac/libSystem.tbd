@@ -4,5 +4,5 @@ targets: [ x86_64-macos ]
 install-name: '/usr/lib/libSystem.B.dylib'
 exports:
   - targets: [ x86_64-macos ]
-    symbols: [ _printf, _snprintf, _fopen, _fclose, _mkdir, _mach_absolute_time, _mach_timebase_info, _fflush, __NSConcreteGlobalBlock, __NSConcreteStackBlock, __Block_object_assign, __Block_object_dispose, dyld_stub_binder ]
+    symbols: [ _printf, _snprintf, _fopen, _fclose, _mkdir, _mach_absolute_time, _mach_timebase_info, _fflush, __NSConcreteGlobalBlock, __NSConcreteStackBlock, __Block_object_assign, __Block_object_dispose, dyld_stub_binder, __Unwind_RaiseException, __Unwind_Resume, __Unwind_DeleteException, __Unwind_Backtrace, __Unwind_GetIP, __Unwind_GetIPInfo, __Unwind_GetCFA, __Unwind_GetRegionStart, __Unwind_GetLanguageSpecificData, __Unwind_GetGR, __Unwind_SetGR, __Unwind_SetIP ]
 ...

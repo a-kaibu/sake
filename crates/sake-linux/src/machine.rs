@@ -22,7 +22,7 @@ pub(crate) mod x64;
 
 pub use self::arm64::Arm64;
 pub use self::debuggee::{Debuggee, Interrupted, UserField};
-pub(crate) use self::debuggee::placed;
+pub(crate) use self::debuggee::{asm_generic_information, each_changed, placed};
 pub use self::i386::I386;
 pub use self::x64::X64;
 
