@@ -134,7 +134,8 @@ impl Exec<'_> {
             Op::DoubleShift { .. }
             | Op::Popcnt { .. }
             | Op::CmpxchgPair { .. }
-            | Op::Stack(Stack::Pushf { .. } | Stack::Popf { .. })
+            | Op::Stack(Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })
+            | Op::Selector(_)
             | Op::Str { .. }
             | Op::X87 { .. }
             | Op::Mmx { .. }

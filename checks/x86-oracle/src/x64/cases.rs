@@ -108,8 +108,9 @@ const fn memory(op: Op) -> Option<MemRef> {
         | Op::Cmpxchg { dst, .. }
         | Op::Setcc { dst, .. }
         | Op::Stack(Stack::Pop { dst, .. })
+        | Op::Selector(SelectorMove::Store { dst, .. })
         | Op::Bit { base: dst, .. } => dst,
-        Op::MovExtend { src, .. } | Op::MulDiv { src, .. } | Op::BitScan { src, .. } | Op::Popcnt { src, .. } | Op::Cmov { src, .. } => src,
+        Op::MovExtend { src, .. } | Op::MulDiv { src, .. } | Op::BitScan { src, .. } | Op::Popcnt { src, .. } | Op::Cmov { src, .. } | Op::Selector(SelectorMove::Load { src, .. }) => src,
         Op::Stack(Stack::Push { src: Value::Place(place), .. }) | Op::Branch(Branch::Call { target: Target::Indirect(place) } | Branch::Jmp { target: Target::Indirect(place) }) => place,
         Op::CmpxchgPair { mem, .. } => Place::Mem(mem),
         Op::Sse(op) => return op.memory(),
@@ -161,6 +162,14 @@ pub(super) fn state(rng: &mut Rng, inst: Option<Inst>) -> Cpu {
     if rng.below(8) != 0 {
         cpu.set_reg(Reg::Rsp, rng.address());
     }
+    // ptrace が受け付けるのは、空 (0) か特権 3 のセレクタ。
+    let mut selector = || rng.pick(&[0, 0x23, 0x2B, 0x33, 0x7B]);
+    let loaded = [selector(), selector(), selector(), selector()];
+    for (sreg, value) in LOADED.into_iter().zip(loaded) {
+        cpu.selectors.set(sreg, value);
+    }
+    cpu.selectors.set(SegReg::Cs, 0x33);
+    cpu.selectors.set(SegReg::Ss, 0x2B);
     let Some(inst) = inst else { return cpu };
     match inst.op {
         Op::Str { .. } | Op::Xlat { .. } => {
@@ -173,6 +182,15 @@ pub(super) fn state(rng: &mut Rng, inst: Option<Inst>) -> Cpu {
             // 半分は比べる値をメモリ (下で同じ模様に埋める) と同じにする。
             cpu.set_reg(Reg::Rax, PATTERN);
             cpu.set_reg(Reg::Rdx, PATTERN);
+        }
+        // 読み込むセレクタは、半分は表の番号の近くから選ぶ。
+        Op::Selector(SelectorMove::Load { src: Place::Reg(reg), .. }) if rng.0.chance() => {
+            cpu.set_part(Width::W16, reg, rng.below(0x90));
+        }
+        // 外の枠の番地は、読めるところを指す。
+        Op::Stack(Stack::Enter { .. }) if rng.below(8) != 0 => {
+            cpu.set_reg(Reg::Rsp, DATA.at + 0x1000 + rng.below(0x2000));
+            cpu.set_reg(Reg::Rbp, DATA.at + 0x1000 + rng.below(0x2000));
         }
         _ => {}
     }

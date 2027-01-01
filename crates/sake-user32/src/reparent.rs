@@ -26,6 +26,7 @@ use sake_user32_core::rects::offset;
 use crate::Point;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, User};
+use crate::Role;
 
 /// WM_WINDOWPOSCHANGING・WM_WINDOWPOSCHANGED。
 const WM_WINDOWPOSCHANGING: u32 = 0x0046;
@@ -97,9 +98,9 @@ pub(crate) fn moved(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, 
 /// SetParent。
 ///
 /// # 契約
-/// - 拒む: ゲストのクラスの子のウィンドウでないもの、フォーカスのある子、[`top::unparent`] の拒む形の最上位のウィンドウ、子でないウィンドウを親にする組み合わせ、別のスレッドの親、持ち主でない親にする子の様式の持ち主のあるウィンドウか見えるそれ、
+/// - 拒む: ゲストのクラスの子のウィンドウか、持ち主の子にする隠れたダイアログでないもの、フォーカスのあるゲストのクラスの子、[`top::unparent`] の拒む形の最上位のウィンドウ、子でないウィンドウを親にする組み合わせ、別のスレッドの親、持ち主でない親にする子の様式の持ち主のあるウィンドウか見えるそれ、
 ///   前と次の親の片方だけが隠れているか、見える子で前か次の親が WS_CLIPCHILDREN なら `End`
-/// - 後: このモジュールの初めに書いた列を始め、前の親を返す @test(sake::guests reparent::the_default_host_matches_windows)
+/// - 後: このモジュールの初めに書いた列を始め、前の親を返す @test(sake::guests reparent::the_default_host_matches_windows) @test(sake::guests dlgadopt::the_default_host_matches_windows)
 pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hwnd)) -> Result<Reply, End> {
     const API: &str = "SetParent";
     let refused = || unsupported(API, User32Case::OtherReparent);
@@ -124,7 +125,13 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
     if user.window(parent.0).is_none() {
         return Err(state("次の親が無い"));
     }
-    if !user.roles.of(child).guest_class() || !user.roles.of(parent).guest_class() || family::holds_focus(user, child) {
+    // 持ち主の子にする隠れたダイアログは、中にフォーカスがあってもそのまま移り、フォーカスは動かない (Windows 実機
+    // guest/dlgadopt.golden)。
+    let movable = match (user.roles.of(child), window.family) {
+        (Role::Dialog(_), Family::Owned { .. }) => true,
+        (role, _) => role.guest_class() && !family::holds_focus(user, child),
+    };
+    if !movable || !user.roles.of(parent).guest_class() {
         return Err(refused());
     }
     let visible = window.style & WS_VISIBLE != 0;
@@ -161,6 +168,11 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
         (true, true) => steps.extend(child::reveal_steps(child, parent, after, Drawing::Later)),
         (true, false) => steps.extend([show(true), Step::Effect(Effect::ShowChild(child))]),
         (false, _) => {}
+    }
+    // 中にフォーカスのあるダイアログを持ち主の子にすると、送り終えた後の最後のエラーが 0 になる。フォーカスが外にあれば
+    // 変わらない (Windows 実機 guest/dlgadopt.golden)。
+    if matches!((user.roles.of(child), window.family), (Role::Dialog(_), Family::Owned { .. })) && family::holds_focus(user, child) {
+        steps.push(Step::Succeed);
     }
     seq::run(ctx, thread, steps, Done::Value(old.absent(Absent::Unset, Hwnd(sake_user32_core::window::DESKTOP)).0))
 }

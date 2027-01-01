@@ -18,6 +18,15 @@ pub struct Checked {
 /// 旗を渡す環境変数に置けるバイト数。Linux は一つの環境変数を 128 KiB (`MAX_ARG_STRLEN`) までしか渡せない。
 const FLAG_BYTES: usize = 120 * 1024;
 
+/// `packages` を検査する Flux の cargo の並列の数。`None` は cargo の既定。
+///
+/// sake-windows は全ての DLL に依存する。その検査を並べると大きな検査器がいくつも同時に動き (合わせて 14 GB 超、一つの最大は約 10 GB)、
+/// CI の 16 GB の機械が応答しなくなるので、一つずつ検査する。
+#[must_use]
+pub fn jobs(packages: &[String]) -> Option<&'static str> {
+    packages.iter().any(|name| name == "sake-windows").then_some("1")
+}
+
 /// crate `package` を Flux で検査するか。
 fn enabled(repo: &Repo, package: &str) -> Result<bool, String> {
     let manifest = repo.manifest(package)?;
@@ -47,14 +56,16 @@ fn comments_only(file: &File) -> bool {
     file.old.is_some() && read(&file.old) == read(&file.new)
 }
 
-/// 変更 `change` で検査するもの。変えたソースのある crate の src を全て検査する。変えた型や篩型を使う、変えていない関数も検査するためで、
-/// 変えたファイルだけを検査すると、型を移した PR が緑のまま main で検査器が落ちる (PR 1963 と `retrieve.rs`)。他の crate の使う側は、
-/// 毎朝の run が検査する。
+/// 変更 `change` で検査するもの。
+///
+/// 変えたソースのある crate の src を全て検査する。変えた型や篩型を使う、変えていない関数も検査するためで、
+/// 変えたファイルだけを検査すると、型を移した PR が緑のまま main で検査器が落ちる (PR 1963 と `retrieve.rs`)。他の crate は、変えた公開の
+/// 定数と篩型の関数を使うファイル `users` ([`crate::flux_shared::uses`]) だけを検査し、残りは毎朝の run が検査する。
 ///
 /// # Errors
 ///
 /// Cargo.toml を読めない。
-pub fn select(change: &Change, repo: &Repo) -> Result<Choice<Checked>, String> {
+pub fn select(change: &Change, repo: &Repo, users: &[String]) -> Result<Choice<Checked>, String> {
     let revision = |text: &Option<String>| text.iter().flat_map(|text| text.lines()).find(|line| line.starts_with("flux-rs = ")).map(str::to_owned);
     if change.touches(&["rust-toolchain.toml", ".github/actions/flux/"]) || change.file("Cargo.toml").is_some_and(|file| revision(&file.old) != revision(&file.new)) {
         return Ok(Choice::All);
@@ -62,7 +73,16 @@ pub fn select(change: &Change, repo: &Repo) -> Result<Choice<Checked>, String> {
     let source = |path: &&str| path.starts_with("crates/") && ends(path, &["rs"]) && !path.ends_with("/proofs.rs") && ["/src/", "/build/", "/build.rs"].iter().any(|part| path.contains(part));
     let files: Vec<&str> = change.files.iter().filter(|file| file.new.is_some() && !comments_only(file)).map(|file| file.path.as_str()).filter(source).collect();
     let folders: BTreeSet<&str> = files.iter().filter_map(|path| path.split('/').nth(1)).collect();
-    let packages = folders.into_iter().filter_map(|name| enabled(repo, name).map(|on| on.then(|| name.to_owned())).transpose()).collect::<Result<Vec<_>, _>>()?;
+    let changed = folders.into_iter().filter_map(|name| enabled(repo, name).map(|on| on.then(|| name.to_owned())).transpose()).collect::<Result<Vec<_>, _>>()?;
+    let mut packages: BTreeSet<String> = changed.iter().cloned().collect();
+    let mut files = files;
+    for user in users.iter().map(String::as_str).filter(source) {
+        let Some(name) = user.split('/').nth(1) else { continue };
+        if enabled(repo, name)? {
+            packages.insert(name.to_owned());
+            files.push(user);
+        }
+    }
     if packages.is_empty() {
         return Ok(Choice::Some(Checked::default()));
     }
@@ -71,7 +91,7 @@ pub fn select(change: &Change, repo: &Repo) -> Result<Choice<Checked>, String> {
     //
     // build.rs の作った表は、-Finclude-trusted に置いても検査するので (sake の表だけで 75〜130 秒)、作るソースを変えたときだけ -Finclude に
     // 置き、他はどちらにも置かない (全ての表は毎朝の run が検査する)。表の項目を他の crate の変えたソースが使えば、誤りになる。
-    let whole: Vec<String> = packages.iter().map(|name| format!("crates/{name}/src/")).collect();
+    let whole: Vec<String> = changed.iter().map(|name| format!("crates/{name}/src/")).collect();
     let checked = |path: &str| files.contains(&path) || whole.iter().any(|folder| path.starts_with(folder.as_str()));
     let above: BTreeSet<&str> = repo.files.keys().map(String::as_str).chain(files.iter().copied()).filter(|path| checked(path)).flat_map(|path| path.match_indices('/').map(|(at, _)| &path[..at])).collect();
     let sources = repo.files.keys().filter(|path| path.starts_with("crates/") && ends(path, &["rs"]) && !checked(path));
@@ -80,7 +100,7 @@ pub fn select(change: &Change, repo: &Repo) -> Result<Choice<Checked>, String> {
     let outside = files.iter().copied().filter(|path| !whole.iter().any(|folder| path.starts_with(folder.as_str())));
     let included = whole.iter().map(|folder| format!("{folder}**")).chain(outside.chain(tables).map(str::to_owned));
     let flags = included.map(|path| format!("-Finclude=glob:{path}")).chain(trusted.into_iter().map(|path| format!("-Finclude-trusted=glob:{path}"))).collect::<Vec<_>>().join(" ");
-    Ok(if flags.len() > FLAG_BYTES { Choice::All } else { Choice::Some(Checked { packages, flags }) })
+    Ok(if flags.len() > FLAG_BYTES { Choice::All } else { Choice::Some(Checked { packages: packages.into_iter().collect(), flags }) })
 }
 
 #[cfg(test)]
@@ -97,7 +117,7 @@ mod tests {
     }
 
     fn picked(paths: &[&str]) -> Choice<Checked> {
-        select(&Change { files: paths.iter().map(|path| edit(path, Some("a"), Some("b"))).collect() }, &sources()).unwrap_or(Choice::All)
+        select(&Change { files: paths.iter().map(|path| edit(path, Some("a"), Some("b"))).collect() }, &sources(), &[]).unwrap_or(Choice::All)
     }
 
     #[test]
@@ -111,10 +131,25 @@ mod tests {
     }
 
     #[test]
+    fn a_user_of_a_changed_item_is_checked_alone() {
+        let change = Change { files: vec![edit("crates/b/src/lib.rs", Some("a"), Some("b"))] };
+        let Ok(Choice::Some(checked)) = select(&change, &sources(), &["crates/a/src/win/menu.rs".to_owned()]) else { panic!("選べない") };
+        assert_eq!(checked.packages, ["a"]);
+        assert!(checked.flags.contains("-Finclude=glob:crates/a/src/win/menu.rs -Finclude-trusted="), "{}", checked.flags);
+    }
+
+    #[test]
+    fn a_check_reaching_every_dll_runs_one_at_a_time() {
+        let named = |names: &[&str]| jobs(&names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>());
+        assert_eq!(named(&["sake-user32", "sake-windows"]), Some("1"));
+        assert_eq!(named(&["sake-user32"]), None);
+    }
+
+    #[test]
     fn a_change_of_comments_alone_checks_nothing() {
         let change = |new: &str| Change { files: vec![edit("crates/a/src/lib.rs", Some("/// a\nfn f() {}\n"), Some(new))] };
-        assert_eq!(select(&change("fn f() {}\n\n// b\n"), &sources()).ok(), Some(Choice::Some(Checked::default())));
-        assert_ne!(select(&change("#[flux_rs::trusted]\nfn f() {}\n"), &sources()).ok(), Some(Choice::Some(Checked::default())));
+        assert_eq!(select(&change("fn f() {}\n\n// b\n"), &sources(), &[]).ok(), Some(Choice::Some(Checked::default())));
+        assert_ne!(select(&change("#[flux_rs::trusted]\nfn f() {}\n"), &sources(), &[]).ok(), Some(Choice::Some(Checked::default())));
     }
 
     #[test]
@@ -128,7 +163,7 @@ mod tests {
     #[test]
     fn another_checker_checks_everything() {
         assert_eq!(picked(&["rust-toolchain.toml"]), Choice::All);
-        let pinned = |line: &str| select(&Change { files: vec![edit("Cargo.toml", Some("flux-rs = 1\n"), Some(line))] }, &sources());
+        let pinned = |line: &str| select(&Change { files: vec![edit("Cargo.toml", Some("flux-rs = 1\n"), Some(line))] }, &sources(), &[]);
         assert_eq!(pinned("flux-rs = 2\n"), Ok(Choice::All));
         assert_eq!(pinned("flux-rs = 1\nmore = 2\n"), Ok(Choice::Some(Checked::default())));
     }
