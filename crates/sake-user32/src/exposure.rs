@@ -22,6 +22,7 @@ use super::{Hwnd, Rect, Role, User, Window};
 use super::grow::area;
 use sake::win::api::unsupported;
 use sake_user32_core::order::Reach;
+use sake_user32_core::redraw::{Resize, redraws_whole};
 
 /// ウィンドウ `hwnd` の更新の領域に、画面の座標の範囲 `region` のうちクライアントの中の所を足し、消去を求める。
 ///
@@ -165,16 +166,43 @@ pub(crate) const fn carried(old: Rect, new: Rect) -> Rect {
     spanned([new.left, new.top, width, height])
 }
 
+/// 左上か大きさを替える前の子。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Before {
+    /// 長方形 (画面の座標)。
+    pub(super) window: Rect,
+    /// クライアントの大きさ。
+    pub(super) client: Size<u32>,
+    /// 描き直しを待っていたか。
+    pub(super) waited: bool,
+}
+
+/// クライアントの大きさが `before` だった子を、クラスの様式が全体を描き直すものか ([`redraws_whole`])。
+fn redrawn(user: &User, hwnd: Hwnd, before: Size<u32>) -> Result<bool, End> {
+    let window = user.window(hwnd.0).ok_or(state("描き直す子が無い"))?;
+    let class = user.local.classes.get(&window.atom).ok_or(state("子のクラスが無い"))?.style;
+    let (width, height) = window.client().size();
+    Ok(redraws_whole(Resize { class, before, after: Size { width, height } }))
+}
+
 /// 左上か大きさを `old` から変えた子 `hwnd` の、変わった所を描き直しの要るものにする。画素は左上をそろえて運ぶので、子に新しく要るのは
 /// 広がった分だけ (Windows 実機 guest/movefocus.golden の parent と moved)。前の長方形が親のクライアントの外だった子は、写す画素が無いので
 /// 全体を描き直す (guest/minimize.golden の child.shown・child.back、guest/movebutton.golden の enter・back)。
 ///
 /// # 契約
 /// - 拒む: 子か親が無ければ内部の不変条件の違反
-/// - 後: 前だけの長方形の所が親と兄弟の更新の領域にあり、広がった所 (前の長方形が外なら全体) が親と子の更新の領域にある @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests movefocus::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows)
+/// - 後: 前だけの長方形の所が親と兄弟の更新の領域にあり、広がった所 (前の長方形が外か、全体を描き直すクラスなら全体) が親と子の更新の領域にある @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests movefocus::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows) @test(sake::guests resizeclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる user — 親の領域を足した後で子が無いと分かる
-pub(super) fn resized(user: &mut User, hwnd: Hwnd, (old, waited): (Rect, bool)) -> Result<(), End> {
+pub(super) fn resized(user: &mut User, hwnd: Hwnd, before: Before) -> Result<(), End> {
+    let Before { window: old, client, waited } = before;
     let (new, parent) = place(user, hwnd)?;
+    let whole = redrawn(user, hwnd, client)?;
+    // この列が枠をその場で描くなら、全体を描き直すクラスの枠の領域はウィンドウの全体。
+    if whole && user.exposed.contains_key(&hwnd) {
+        let window = user.window(hwnd.0).ok_or(state("描き直す子が無い"))?.window;
+        let frame = super::reshape::on_ancestors(user, hwnd, Region::rect(area(window)));
+        user.exposed.insert(hwnd, frame);
+    }
     // 描き直しを待っていた子は、今の全体と見える子を描き直す (Windows 実機 guest/movedirty.golden の dirty)。
     let now = user.window(hwnd.0).ok_or(state("描き直す子が無い"))?.window;
     let grown = Region::rect(new).without(local(carried(old, now), Point { x: 0, y: 0 }));
@@ -187,7 +215,7 @@ pub(super) fn resized(user: &mut User, hwnd: Hwnd, (old, waited): (Rect, bool)) 
             renew_tree(user, sibling, &uncovered)?;
         }
     }
-    let mut exposed = if waited || outside(user, parent, old)? { Region::rect(new) } else { grown };
+    let mut exposed = if waited || whole || outside(user, parent, old)? { Region::rect(new) } else { grown };
     // 大きくして重なった兄弟は描き直す。子が切り抜く上の兄弟の所は子と親にも残さない (guest/movefocus.golden の onto)。
     let mut entered = Vec::new();
     if !area(old).is_empty() {

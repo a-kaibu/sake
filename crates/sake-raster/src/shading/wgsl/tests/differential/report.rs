@@ -7,7 +7,7 @@ use crate::shading::run::Lane;
 pub(super) struct Echo;
 
 impl Sampling for Echo {
-    fn sample(&self, _view: usize, _sampler: usize, at: &Register, _level: Level<'_>, _reference: Option<&Lane>) -> Register {
+    fn sample(&self, _view: usize, _sampler: usize, at: &Register, _level: Level<'_>, _reference: Option<&Lane>, _moved: [i32; 3]) -> Register {
         *at
     }
 

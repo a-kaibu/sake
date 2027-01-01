@@ -9,15 +9,13 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use crate::answers::view_of;
-use crate::cases::RegistryCase;
-use crate::keys::{Form, Keys, Opened, Stop, finish, lost, refused};
+use crate::keys::{Form, Keys, Opened, Stop, finish, lost};
 use crate::names::{Spelling, walk};
 
 /// `RegDeleteKeyEx(キー, 名前, access, reserved)`: `access` の WOW64 の印でキーの見え方を選ぶ。
 ///
 /// # 契約
-/// - 拒む: [`view_of`] の拒む見え方、読めない名前、[`walk`] の拒む名前、Windows の持つキー
+/// - 拒む: [`Keys::view_start`] の拒む見え方、読めない名前、[`walk`] の拒む名前、Windows の持つキー
 /// - 後: 名前の先のキー (空の名前はキー自身) を消して 0。子のあるキーは消さずに ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND、
 ///   NULL の名前か 0 でない reserved は ERROR_INVALID_PARAMETER。ハンドルの権利は問わない @test(only_a_leaf_is_deleted_alone) @test(sake::guests regops::the_default_host_matches_windows)
 ///
@@ -43,13 +41,12 @@ pub fn reg_delete_key<F: Form>(keys: Keys<'_>, (key, name): (Hkey, Va)) -> Resul
 
 /// [`reg_delete_key_ex`] の中身。
 fn delete(keys: &mut Keys<'_>, chars: Chars, (key, name, access, reserved): (Hkey, Va, AccessMask, Reserved)) -> Result<(), Stop> {
-    let view = view_of(key, access).ok_or_else(|| refused(RegistryCase::Wow64KeyView))?;
     if name.get() == 0 || reserved.0 != 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
     let name = keys.name(chars, name)?;
     let from = keys.opened(key)?.id;
-    let from = keys.viewed(view, from).map_err(Stop::Told)?;
+    let from = keys.view_start(key, from, (&name, access))?.map_err(Stop::Told)?;
     let id = walk(keys.registry, from, &name, Spelling::Strict)?.ok_or(Stop::Told(WinError::FILE_NOT_FOUND))?;
     if !keys.whole(id)?.children.is_empty() {
         return Err(Stop::Told(WinError::ACCESS_DENIED));

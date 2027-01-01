@@ -4,13 +4,16 @@
  * guest/showmax.c の最大化の後に、見える子の無いときと、見える枠線だけの子があるときに DrawMenuBar を呼び、届くメッセージ
  * (guest/winlog.h) と長方形とスタイルを書く。続けて、無効にしたとき (モーダルの箱の持ち主) の DrawMenuBar を、最大化した
  * ウィンドウで呼ぶ (最大化していないウィンドウは guest/disbar.c)。最後に、持ち主にした箱が前面にある間の、後ろの
- * 本体の DrawMenuBar を呼ぶ。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ * 本体の DrawMenuBar を呼ぶ。最後に、描き直しの待ちのある
+ * 本体の DrawMenuBar と、その後の待ちの長方形を書く。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #define AFTER_MAXIMIZE draw_bar_when_zoomed
 #include "showmax.c"
 
 IMPORT BOOL WINAPI DrawMenuBar(HWND hwnd);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
+IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
+IMPORT BOOL WINAPI GetUpdateRect(HWND hwnd, RECT *rect, BOOL erase);
 IMPORT LRESULT WINAPI CallWindowProcA(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
 static void draw_bar(const char *when, HWND window) {
@@ -75,4 +78,18 @@ static void draw_bar_when_zoomed(HWND window, HINSTANCE module) {
     EnableWindow(window, TRUE);
     drain();
     DialogBoxIndirectParamA(module, built, window, box_proc, (LPARAM)window);
+    drain();
+    {
+        static const RECT part = {10, 100, 600, 400};
+        RECT waiting;
+        InvalidateRect(window, &part, 1);
+        logging = 1;
+        call_begin("waiting");
+        call_end("waiting", (DWORD)DrawMenuBar(window));
+        GetUpdateRect(window, &waiting, 0);
+        put_rect("update", &waiting);
+        put("\r\n");
+        drain();
+        logging = 0;
+    }
 }
