@@ -10808,6 +10808,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dmake1"
+about = "Direct2D の CreateBitmap1 のゲスト (`guest/d2dmake1.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmove"
 about = "Direct2D の拡大縮小と切り出しのエフェクトを DrawImage するゲスト (`guest/d2dmove.c`)。"
 golden = true
