@@ -9,6 +9,8 @@ use core::fmt::Debug;
 use sake::end::{Broken, End};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_gdiplus_core::image::leave::Discard;
+use sake_gdiplus_core::image::rotate::Need;
+use sake_winapi::alloc::Allocate;
 use sake_save::Save;
 use sake::win::ctx::Ctx;
 use crate::Gdiplus;

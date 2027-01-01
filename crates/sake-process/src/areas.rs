@@ -5,8 +5,13 @@
 use std::ops::Range;
 use kome::Prot;
 
+pub use self::shared::{Attachment, Queued, SharedObject};
+pub use self::gaps::{Wanted, highest_gap, lowest_gap};
+
 #[cfg(kani)]
 mod proofs;
+mod gaps;
+mod shared;
 #[cfg(test)]
 mod tests;
 
@@ -29,37 +34,6 @@ pub enum Kind {
     Shown(u32),
 }
 
-mod gaps;
-
-pub use self::gaps::{Wanted, highest_gap, lowest_gap};
-
-/// 分け合うもの一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum SharedObject {
-    /// 無名の対応づけ。作ったアドレス空間の通し番号と、その空間の中の番号で、他のものと区別する。
-    Anonymous {
-        /// 作ったアドレス空間の通し番号。
-        maker: u32,
-        /// その空間の中の番号。
-        number: u32,
-    },
-    /// System V の共有メモリの対応づけ。
-    Segment(Attachment),
-}
-
-/// System V の共有メモリを一度対応づけたもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Attachment {
-    /// 組の番号。
-    pub segment: u32,
-    /// 組を作った時の鍵。
-    pub key: u32,
-    /// 組の先頭を置いた番地。
-    pub base: u64,
-    /// 書けるように対応づけた。
-    pub writable: bool,
-}
-
 /// 使われている範囲 (終わりは含まない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Area {
@@ -79,7 +53,7 @@ impl Area {
     /// この範囲が、すぐ下の `below` と一つの範囲か。
     fn continues(&self, below: &Area) -> bool {
         // (System V の共有メモリは、分けた範囲を Linux がまとめ直さない)
-        let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_)));
+        let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_) | SharedObject::Queue(_)));
         joins && below.end == self.start && below.prot == self.prot && below.kind == self.kind && below.locked == self.locked
     }
 

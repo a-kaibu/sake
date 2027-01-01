@@ -87,7 +87,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                         i64::try_from(stat.size).map_err(|_| state("ファイルの大きさ"))?.wrapping_sub(at)
                     }
                     Shown::Node(stat) if stat.kind == Kind::Fifo => i64::try_from(self.disk.files.queued(fd).ok_or_else(|| state("名前つきパイプ"))?).map_err(|_| state("パイプの長さ"))?,
-                    Shown::Node(_) | Shown::Anonymous => return Err(Errno::NotTerminal.into()),
+                    Shown::Node(_) | Shown::Anonymous | Shown::Ring { .. } => return Err(Errno::NotTerminal.into()),
                     Shown::Pipe { waiting, .. } => i64::try_from(waiting).map_err(|_| state("パイプの長さ"))?,
                     Shown::Outside(_) => return Err(state("外の口").into()),
                     // (繋がっていなければ、待っている内容は無い)
@@ -160,7 +160,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 let value = self.abi.open_flags(value);
                 let (pipe, foreign) = match self.disk.files.stat_open(fd).map_err(failure)? {
                     Shown::Node(stat) => (false, stat.owner.user != self.identity().user.number()),
-                    Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous => (true, false),
+                    Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => (true, false),
                 };
                 let outside = matches!(self.disk.port(fd.cast_unsigned()).map_err(failure)?, Some(Port::Input | Port::Output(_)));
                 let strange = value & DIRECT != 0 || (pipe && value & ASYNC != 0) || (outside && value & (NONBLOCK | NOATIME) != 0);
@@ -178,7 +178,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // F_GETPIPE_SZ。
             1032 => match self.disk.files.stat_open(fd).map_err(failure)? {
                 Shown::Node(stat) if stat.kind == Kind::Fifo => Ok(PIPE_SIZE.into()),
-                Shown::Node(_) | Shown::Socket { .. } | Shown::Anonymous => Err(Errno::BadDescriptor.into()),
+                Shown::Node(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => Err(Errno::BadDescriptor.into()),
                 Shown::Pipe { .. } | Shown::Outside(_) => Ok(PIPE_SIZE.into()),
             },
             other if known(self.abi, other) => Err(Failure::Unsupported(Case::DescriptorControl)),

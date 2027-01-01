@@ -1,9 +1,10 @@
 
 use proptest::prelude::*;
-use sake_image::{Palette, Profiles};
+use sake_image::{Color, Palette, Profiles};
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
@@ -21,14 +22,20 @@ struct One {
     palette: Option<Palette>,
     contexts: Contexts,
     filled: Option<Palette>,
+    colors: Vec<Color>,
+    held: [ColorContext; 2],
 }
 
+/// 色のコンテキストの物の番地。
+const CONTEXTS: [u32; 2] = [0x3000, 0x3100];
+/// 色のコンテキストの番地の並び。
+const ARRAY: u32 = 0x5000;
 /// パレットの物。
 const PALETTE: ComObject = ComObject(0x2000);
 
 impl One {
     fn new() -> Self {
-        Self { palette: None, contexts: PLAIN, filled: None }
+        Self { palette: None, contexts: PLAIN, filled: None, colors: Vec::new(), held: [ColorContext::Empty, ColorContext::Empty] }
     }
 }
 
@@ -55,6 +62,15 @@ impl Decoders for One {
 
     fn answered_contexts(&mut self, _at: u32) {
         self.contexts = PLAIN;
+    }
+
+    fn colors(&self, at: u32) -> Option<Vec<Color>> {
+        (at == THIS.0).then(|| self.colors.clone())
+    }
+
+    fn color_mut(&mut self, at: u32) -> Option<&mut ColorContext> {
+        let which = CONTEXTS.iter().position(|&context| context == at)?;
+        self.held.get_mut(which)
     }
 }
 
@@ -100,10 +116,28 @@ proptest! {
         let out = Va::new(if given { OUT } else { 0 });
         let mut one = One { contexts: FRESH, ..One::new() };
         let mut world = World::new();
-        let answered = world.call(&mut one, |state| get_frame_color_contexts(state, (THIS, DataLength(0), Va::new(0), out)));
+        let answered = world.call(&mut one, |state| get_frame_color_contexts(state, (THIS, DataLength(0), WordOut::narrow(Va::new(0)), out)));
         prop_assert_eq!(answered, Ok(if given { 0 } else { 0x8007_0057 }));
         prop_assert_eq!(one.contexts, if given { PLAIN } else { FRESH });
         prop_assert_eq!(word(&world.0, OUT), if given { 0 } else { 0xcccc_cccc });
+    }
+
+    /// 並びへは受け取る数まで入れて入れた数を書き、並びが無いか数が 0 なら持つ数だけを書く。
+    #[test]
+    fn colors_fill_the_given_contexts(room in 0_u32..4, listed in any::<bool>()) {
+        let colors = vec![Color::Profile(vec![1, 2]), Color::Exif(1)];
+        let mut one = One { contexts: Contexts::Listed { profiles: Profiles::Listed(2), fresh: false }, colors, ..One::new() };
+        let mut world = World::new();
+        for (at, byte) in (ARRAY..).zip(CONTEXTS.iter().flat_map(|context| context.to_le_bytes())) {
+            world.0.insert(at, byte);
+        }
+        let array = WordOut::narrow(Va::new(if listed { ARRAY } else { 0 }));
+        let answered = world.call(&mut one, |state| get_frame_color_contexts(state, (THIS, DataLength(room), array, Va::new(OUT))));
+        prop_assert_eq!(answered, Ok(0));
+        let filled = if listed { room.min(2) } else { 0 };
+        prop_assert_eq!(word(&world.0, OUT), if filled == 0 { 2 } else { filled });
+        prop_assert_eq!(one.held[0] == ColorContext::Empty, filled == 0);
+        prop_assert_eq!(one.held[1] == ColorContext::Empty, filled < 2);
     }
 
     /// 形式の GUID は NULL でない出力先へ書き、他の三つは引数によらず断る。

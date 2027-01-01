@@ -182,6 +182,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Shown::Node(stat) => Shape::of(stat)?,
             // (種類の無い、root の持つ、始めからある節)
             Shown::Anonymous => Shape { device: ANONYMOUS_DEVICE, mode: 0o600, owner: Identity { user: 0, group: 0 }, ..pipe(ANONYMOUS_NUMBER, 0, Times { accessed: now, modified: now, changed: now, born: now }) },
+            // (輪の節は anon_inode でも一つずつ作られ、作った利用者のもの)
+            Shown::Ring { number, owner } => Shape { device: ANONYMOUS_DEVICE, mode: 0o600, owner, ..pipe(pipe_number(number), 0, Times { accessed: now, modified: now, changed: now, born: now }) },
             Shown::Outside(outside) => pipe(outside_number(outside), 0o600, Times { accessed: now, modified: now, changed: now, born: now }),
             Shown::Pipe { number, mode, times, .. } => pipe(pipe_number(number), mode, times),
             Shown::Socket { number, mode, times } => Shape { device: SOCKET_DEVICE, mode: 0o140_000 | u32::from(mode), ..pipe(pipe_number(number), mode, times) },

@@ -26,7 +26,7 @@ impl<M: Machine> Processes<M> {
         let group = match stop {
             Stop::Group(signal) => Some(signal),
             Stop::Event(signal) => (signal != Signal::TRAP).then_some(signal),
-            Stop::Entry | Stop::Exit | Stop::Signal(..) => None,
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Happened(..) => None,
         };
         if let Some(signal) = group
             && task.process.job.stop(signal)

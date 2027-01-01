@@ -36,3 +36,11 @@ proptest! {
         prop_assert_eq!(word(2), Some(u32::from(byte.to_ascii_uppercase())));
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn only_capitals_are_lowered(c: i32) {
+        let capital = (i32::from(b'A')..=i32::from(b'Z')).contains(&c);
+        proptest::prop_assert_eq!(super::lowered(c), if capital { c.wrapping_add(32) } else { c });
+    }
+}

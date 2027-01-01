@@ -103,7 +103,7 @@ pub enum Refused {
 ///
 /// # 契約
 /// - 拒む: 子を待って止まっている宛先を終わらせるシグナル。`handlers` と `signals` を変えない
-/// - 後: 答えは 0。スレッドを指したシグナルが一杯なら EAGAIN @test(signals_are_sent_like_linux) @test(sake-linux-core schedule::tests::refused_signals_change_nothing)
+/// - 後: 答えは 0。スレッドを指したシグナルが一杯なら EAGAIN @test(signals::signals_are_sent_like_linux) @test(sake-linux-core schedule::tests::refused_signals_change_nothing)
 pub fn post(handlers: &mut ProcessSignals, signals: &mut Signals, suspended: bool, signal: Signal, cause: Cause, queue: Queue) -> Result<u64, Refused> {
     let by_default = handlers.defaults(signal);
     if by_default && suspended && signal.default_action() == DefaultAction::Ends {

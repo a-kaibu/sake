@@ -1,6 +1,6 @@
 //! vs_3_0 の流れの命令と述語。
 
-use super::blocks::{self, Block, Moved};
+use super::super::blocks::{Block, Moved, UNNAMED};
 use super::compute::{Reading, dependent};
 use super::operand::{Operand, ports, sources};
 use super::*;
@@ -132,7 +132,7 @@ impl Shader3 {
 
     /// 番号が l2047 を超えた label。呼び出し先は始まるが、番号は無い (label_2048)。
     fn unnamed(&mut self) -> Step {
-        match self.blocks.start(blocks::UNNAMED) {
+        match self.blocks.start(UNNAMED) {
             Moved::Done => Step::fault(Fault::new(self.stage.pick(0x3A9, 0x3A1), "label instruction requires parameter to be label (l#). ".to_owned())),
             Moved::Stop(_) | Moved::Unmeasured => Step::Unmeasured,
         }

@@ -190,6 +190,10 @@ struct Content {
 }
 
 impl Placed<Addr64> for Content {
+    type Assumed = ();
+
+    fn assumed(&self) {}
+
     fn span(&self) -> Span<Addr64> {
         self.span
     }

@@ -4,7 +4,7 @@ use super::pixel11::{Needed, Pixel11, Read};
 use super::registers::{File, Register, Source, Target};
 use super::{Model, Stage, Version, address_component, operands, version};
 
-/// 規則を持つ版は四つだけで、無い版は、大きいほうの番号が 3 を超えるピクセルシェーダーの版だけ。
+/// 規則を持つ版は決まった語だけで、無い版は、大きいほうの番号が 3 を超えるピクセルシェーダーの版だけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d9_shader_versions() {
@@ -15,6 +15,8 @@ fn d3d9_shader_versions() {
             let (known, of) = match model {
                 Model::Vertex11 => (0xFFFE_0101, Stage::Vertex),
                 Model::Vertex20 => (0xFFFE_0200, Stage::Vertex),
+                Model::Vertex2x => (0xFFFE_0201, Stage::Vertex),
+                Model::Pixel2x => (0xFFFF_0201, Stage::Pixel),
                 Model::Vertex30 => (0xFFFE_0300, Stage::Vertex),
                 Model::Pixel30 => (0xFFFF_0300, Stage::Pixel),
                 Model::Pixel11 => (0xFFFF_0101, Stage::Pixel),
@@ -36,12 +38,14 @@ fn d3d9_shader_versions() {
 #[kani::unwind(1)]
 fn d3d9_operand_counts() {
     let head: u32 = kani::any();
-    let model = match kani::any::<u8>() % 6 {
+    let model = match kani::any::<u8>() % 8 {
         0 => Model::Vertex11,
         1 => Model::Vertex20,
         2 => Model::Pixel11,
         3 => Model::Pixel20,
         4 => Model::Vertex30,
+        5 => Model::Vertex2x,
+        6 => Model::Pixel2x,
         _ => Model::Pixel30,
     };
     let Some(count) = operands(model, head) else { return };
@@ -51,10 +55,10 @@ fn d3d9_operand_counts() {
     }
     match model {
         Model::Vertex20 | Model::Pixel20 => assert!(count <= 15 && head & 0x00FF_0000 == 0 && count << 24 | head & 0xFFFF == head),
-        Model::Vertex30 | Model::Pixel30 => {
+        Model::Vertex2x | Model::Pixel2x | Model::Vertex30 | Model::Pixel30 => {
             // 比較の命令は比較の種類を、流れと宣言の外の命令は述語の印を、ピクセルの texld は投影と偏りを持てる。
             let kept = match head & 0xFFFF {
-                0x42 if model == Model::Pixel30 => 0x1003_0000,
+                0x42 if matches!(model, Model::Pixel2x | Model::Pixel30) => 0x1003_0000,
                 0x29 | 0x2D | 0x5E => 0x0007_0000,
                 0x19..=0x1F | 0x26..=0x28 | 0x2A..=0x2C | 0x2F | 0x30 | 0x51 | 0x60 => 0,
                 _ => 0x1000_0000,

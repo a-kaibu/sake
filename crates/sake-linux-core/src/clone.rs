@@ -18,6 +18,10 @@ const SAME_FILES: u64 = 0x400;
 const SAME_HANDLERS: u64 = 0x800;
 /// 子が `execve` するか終わるまで親を止める旗 (CLONE_VFORK)。
 const PARENT_WAITS: u64 = 0x4000;
+/// 追う側が追うようにする旗 (CLONE_PTRACE)。
+const TRACED: u64 = 0x2000;
+/// 追う側に知らせない旗 (CLONE_UNTRACED)。
+const UNTRACED: u64 = 0x80_0000;
 /// 呼んだプロセスと同じ親にする旗 (CLONE_PARENT)。
 const SAME_PARENT: u64 = 0x8000;
 /// スレッドを作る旗 (CLONE_THREAD)。
@@ -45,11 +49,11 @@ const INTO_CGROUP: u64 = 0x2_0000_0000;
 /// `clone3` の知っている旗。
 const KNOWN: u64 = 0xFFFF_FFFF | CLEAR_HANDLERS | INTO_CGROUP;
 /// 作るプロセスで扱える旗。
-const HANDLED: u64 = SAME_MEMORY | PARENT_WAITS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | CLEAR_HANDLERS | NEW_USER | NEW_UTS;
+const HANDLED: u64 = SAME_MEMORY | PARENT_WAITS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | CLEAR_HANDLERS | TRACED | UNTRACED | NEW_USER | NEW_UTS;
 /// スレッドが分け合うもの。一つでも欠けるスレッドは扱わない使い方。
 const THREAD_SHARES: u64 = SAME_MEMORY | SAME_PLACE | SAME_FILES | SAME_HANDLERS | THREAD | SAME_UNDO;
 /// スレッドで扱える旗。`DETACHED` は `clone` では無視される。
-const THREAD_HANDLED: u64 = THREAD_SHARES | SET_TLS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | DETACHED;
+const THREAD_HANDLED: u64 = THREAD_SHARES | SET_TLS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | DETACHED | TRACED | UNTRACED;
 
 /// `struct clone_args` の、最初の版のバイト数。
 const FIRST_VERSION: u64 = 64;
@@ -109,6 +113,10 @@ pub struct Cloning {
     pub sets_tls: bool,
     /// 子が入る新しい名前空間。
     pub entering: Entering,
+    /// 追う側が追うように頼むか (CLONE_PTRACE)。
+    pub asks_trace: bool,
+    /// 追う側に知らせないか (CLONE_UNTRACED)。
+    pub untraced: bool,
 }
 
 /// 作れない理由。
@@ -153,6 +161,8 @@ const fn shape(flags: u64, exit_signal: u64) -> Result<Cloning, Refused> {
         clears: flags & CHILD_CLEARTID != 0,
         sets_tls: flags & SET_TLS != 0,
         entering: Entering { user: flags & NEW_USER != 0, uts: flags & NEW_UTS != 0 },
+        asks_trace: flags & TRACED != 0,
+        untraced: flags & UNTRACED != 0,
     })
 }
 

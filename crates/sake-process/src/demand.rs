@@ -6,7 +6,7 @@ use sake_guestmem::region::Region;
 
 use crate::abort::Abort;
 use crate::areas::{Area, Areas, Kind, SharedObject};
-use crate::space::{PAGE_BYTES, Space, Window, page_down, within_page};
+use crate::space::{Object, PAGE_BYTES, Space, Window, page_down, within_page};
 
 /// 触れた番地の周りに、一度に内容を置く幅 (番地の並びの区切り)。
 const WINDOW: u64 = 64 * PAGE_BYTES;
@@ -61,7 +61,11 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
             Kind::Absent(_) => return Ok(false),
             Kind::Shown(_) => return self.grow.fill(&mut self.space, found, page, access),
             Kind::Shared(SharedObject::Segment(attached)) => {
-                let window = Window { object: attached.segment, base: attached.base, within: found.start..found.end };
+                let window = Window { object: Object::Segment(attached.segment), base: attached.base, within: found.start..found.end };
+                return self.space.place_sparse(&window, page, found.prot);
+            }
+            Kind::Shared(SharedObject::Queue(mapped)) => {
+                let window = Window { object: Object::Queue { number: mapped.number, part: mapped.part }, base: mapped.base, within: found.start..found.end };
                 return self.space.place_sparse(&window, page, found.prot);
             }
             Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Shared(SharedObject::Anonymous { .. }) => {}

@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_geom::Point;
 use sake_num::Clamped as _;
 
-use super::{Choice, Given, Sampling, Trim, Warp, cropped, cropping, quarters, warped};
+use super::{Scaling, Choice, Given, Sampling, Trim, Warp, cropped, cropping, quarters, warped};
 use crate::form::{BGRA, Format, PREMULTIPLIED};
 use crate::image::Image;
 use crate::real::Real;
@@ -27,6 +27,15 @@ fn matrix(values: [f32; 6]) -> Given {
 }
 
 proptest! {
+    #[test]
+    fn scaling_keeps_its_center(sx in prop::sample::select(vec![-1.0f32, 0.0, 0.5, 1.0, 2.0, 3.0]), cx in -4i8..5) {
+        let center = Real::of(f32::from(cx));
+        let warp = Scaling { scale: [Real::of(sx), Real::ONE], center: [center, center] }.warp();
+        prop_assert_eq!(warp.is_some(), [0.5, 1.0, 2.0].contains(&sx));
+        let unmoved = Scaling { scale: [Real::ONE; 2], center: [center, center] }.warp();
+        prop_assert_eq!(unmoved, Some(Warp::IDENTITY));
+    }
+
     #[test]
     fn quarters_are_exact(steps in any::<i16>(), odd in 1..4_i16) {
         let value = Real::of(f32::from(steps) * 0.25);

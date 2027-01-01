@@ -18,7 +18,7 @@ use crate::signals::{AltStack, Caught, Cause};
 mod arm64;
 mod debuggee;
 mod i386;
-mod x64;
+pub(crate) mod x64;
 
 pub use self::arm64::Arm64;
 pub use self::debuggee::{Debuggee, Interrupted, UserField};

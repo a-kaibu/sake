@@ -1,0 +1,145 @@
+dinput8: start
+class=0x00000001
+window=0x00000001
+create=0x00000000 error=0x0000007a out=0x00000001
+  release=0x00000000
+create.again=0x00000000 error=0x0000007a out=0x00000001
+  release=0x00000000
+create.wide=0x00000000 error=0x0000007a out=0x00000001
+  release=0x00000000
+create.unknown=0x00000000 error=0x0000007a out=0x00000001
+  release=0x00000000
+create.other_iid=0x80004002 error=0x000004d2 out=0x00000000
+create.version_0700=0x80070481 error=0x0000007a out=0x00000000
+create.version_07ff=0x80070481 error=0x0000007a out=0x00000000
+create.version_1=0x80070481 error=0x0000007a out=0x00000000
+create.version_0500=0x80070481 error=0x0000007a out=0x00000000
+create.version_0900=0x8007047e error=0x0000007a out=0x00000000
+create.version_max=0x8007047e error=0x0000007a out=0x00000000
+create.no_instance_old=0x80070057 error=0x00000000 out=0x00000000
+create.version_0801=0x8007047e error=0x0000007a out=0x00000000
+create.version_0=0x80070015 error=0x0000007a out=0x00000000
+create.no_instance=0x80070057 error=0x00000000 out=0x00000000
+create.no_out=0x80004003 error=0x000004d2
+input=0x00000000 error=0x0000007a
+input.addref=0x00000002
+input.release=0x00000001
+input.query.a=0x00000000 error=0x000004d2 out=0x00000001
+  same=0x00000001
+  release=0x00000001
+input.query.w=0x00000000 error=0x000004d2 out=0x00000001
+  same=0x00000000
+  release=0x00000001
+input.query.unknown=0x00000000 error=0x000004d2 out=0x00000001
+  same=0x00000000
+  release=0x00000001
+input.query.other=0x80004002 error=0x000004d2 out=0x00000000
+enum.gamectrl=0x00000000 error=0x0000007a
+enum.no_proc=0x80070057 error=0x000004d2
+enum.bad_flags=0x80070057 error=0x000004d2
+device.bad_guid=0x80040154 error=0x00000000 out=0x00000000
+device.no_guid=0x80004003 error=0x000004d2
+device.no_out=0x80004003 error=0x000004d2
+device=0x00000000 error=0x0000007a out=0x00000001
+device.second=0x00000000 error=0x0000007a out=0x00000001
+  same=0x00000000
+  release=0x00000000
+device.addref=0x00000002
+device.release=0x00000001
+device.query.a=0x00000000 error=0x000004d2 out=0x00000001
+  same=0x00000001
+  release=0x00000001
+device.query.w=0x00000000 error=0x000004d2 out=0x00000001
+  same=0x00000000
+  release=0x00000001
+device.query.unknown=0x00000000 error=0x000004d2 out=0x00000001
+  same=0x00000000
+  release=0x00000001
+device.query.other=0x80004002 error=0x000004d2 out=0x00000000
+fresh.state=0x8007000c error=0x000004d2
+  written=0x00000000
+  first=0x00000055
+  last=0x00000055
+fresh.acquire=0x80070057 error=0x000004d2
+fresh.unacquire=0x00000001 error=0x000004d2
+format.bad_size=0x80070057 error=0x000004d2
+format.bad_data_size=0x80070057 error=0x000004d2
+format.null=0x80004003 error=0x000004d2
+format=0x00000000 error=0x000004d2
+format.again=0x00000000 error=0x000004d2
+nocoop.acquire=0x00000000 error=0x00000000
+nocoop.state=0x00000000 error=0x000004d2
+  written=0x00000100
+  first=0x00000000
+  last=0x00000000
+nocoop.unacquire=0x00000000 error=0x000004d2
+nocoop.acquire.second=0x00000000 error=0x000004d2
+nocoop.unacquire.second=0x00000000 error=0x000004d2
+coop.0=0x80070057 error=0x000004d2
+coop.nonexclusive=0x80070057 error=0x000004d2
+coop.foreground=0x80070057 error=0x000004d2
+coop.both_exclusive=0x80070057 error=0x000004d2
+coop.both_ground=0x80070057 error=0x000004d2
+coop.exclusive_background=0x80004001 error=0x000004d2
+coop.no_window=0x80070006 error=0x000004d2
+coop.no_window_background=0x00000000 error=0x000004d2
+coop.trial=0x00000000 error=0x000004d2
+trial.acquire=0x80070005 error=0x000004d2
+trial.acquire.again=0x80070005 error=0x000004d2
+trial.state=0x8007000c error=0x000004d2
+  written=0x00000000
+  first=0x00000055
+  last=0x00000055
+trial.state.again=0x8007000c error=0x000004d2
+  written=0x00000000
+  first=0x00000055
+  last=0x00000055
+trial.state.255=0x8007000c error=0x000004d2
+  written=0x00000000
+  first=0x00000055
+  last=0x00000055
+trial.unacquire=0x00000001 error=0x000004d2
+coop.background=0x00000000 error=0x000004d2
+background.state.before=0x8007000c error=0x000004d2
+  written=0x00000000
+  first=0x00000055
+  last=0x00000055
+background.acquire=0x00000000 error=0x000004d2
+background.acquire.again=0x00000001 error=0x000004d2
+background.state=0x00000000 error=0x000004d2
+  written=0x00000100
+  first=0x00000000
+  last=0x00000000
+background.state.255=0x80070057 error=0x000004d2
+  written=0x00000000
+  first=0x00000055
+  last=0x00000055
+background.state.257=0x80070057 error=0x000004d2
+  written=0x00000000
+  first=0x00000055
+  last=0x00000055
+background.state.0=0x80070057 error=0x000004d2
+  written=0x00000000
+  first=0x00000055
+  last=0x00000055
+background.format=0x800700aa error=0x000004d2
+background.format.bad=0x80070057 error=0x000004d2
+background.format.null=0x80004003 error=0x000004d2
+background.coop=0x800700aa error=0x000004d2
+background.coop.bad=0x800700aa error=0x000004d2
+background.coop.no_window=0x800700aa error=0x000004d2
+background.unacquire=0x00000000 error=0x000004d2
+background.unacquire.again=0x00000001 error=0x000004d2
+background.state.after=0x8007000c error=0x000004d2
+  written=0x00000000
+  first=0x00000055
+  last=0x00000055
+last.acquire=0x00000000 error=0x000004d2
+input.release=0x00000000
+orphan.state=0x00000000 error=0x000004d2
+  written=0x00000100
+  first=0x00000000
+  last=0x00000000
+device.release=0x00000000
+destroy=0x00000001
+dinput8: end

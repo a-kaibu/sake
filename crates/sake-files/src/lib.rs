@@ -41,6 +41,7 @@ mod name;
 mod namespace;
 mod notice;
 mod notifier;
+mod ring;
 mod open;
 mod datagram;
 mod remote;

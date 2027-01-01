@@ -180,7 +180,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 前の空間は無く、新しい空間のスレッドが入口から始まるのを待っている @test(running_programs_match_linux)
     /// - 失敗: 変えうる input, self, task — 前の空間を放した後で止まる
     /// - 順序: 前の空間を放してから新しい空間を作る (同時に置くバイト数を増やさない)
-    pub(super) fn replace<I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, (input, disk): (&mut I, &mut Disk<S>), loaded: Loaded, options: Options) -> Result<(), End> {
+    pub(super) fn replace<I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, (input, disk): (&mut I, &mut Disk<S>), loaded: Loaded, options: Options) -> Result<Option<sake_linux_core::ptrace::Stop>, End> {
         let Loaded { program, path, arguments, environment } = loaded;
         // (他のスレッドは終わり、呼んだスレッドが長の番号になる)
         self.mourn_siblings(task, &End::Exited(0))?;
@@ -189,6 +189,7 @@ impl<M: Machine> Processes<M> {
         if self.running == task.thread {
             self.running = number;
         }
+        let former = task.thread;
         task.thread = number;
         task.signals.defer(None);
         let arguments: Vec<_> = arguments.iter().map(CString::as_c_str).collect();
@@ -196,8 +197,7 @@ impl<M: Machine> Processes<M> {
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: exec_identity(disk, task)? };
         let serial = self.serial()?;
         task.placed = place(memories, input, &self.machine, program, contents, (options, serial, task.process.limits.stack()))?;
-        Self::trace_executed(task);
-        Ok(())
+        Self::trace_executed(task, former)
     }
 }
 

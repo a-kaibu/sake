@@ -1636,6 +1636,7 @@ static sword polled(sword fd) {
 #include "peers.h"
 #include "locks.h"
 #include "ppoll.h"
+#include "uring.h"
 #include "limits.h"
 #include "tcpoptions.h"
 #include "filesize.h"
@@ -5568,6 +5569,7 @@ int start(word *stack) {
     else if (same(scene, "system_files")) system_files();
     else if (same(scene, "route_tables")) route_tables();
     else if (same(scene, "interface_requests")) interface_requests();
+    else if (same(scene, "rings")) rings();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();
