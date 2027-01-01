@@ -44,7 +44,7 @@ impl HeapSeat for Ctx<'_, '_, Kernel32> {
     fn forget(&mut self, heap: u32) -> Result<(), Halt> {
         let thread = self.thread();
         if self.dll().heap_locks.get(&heap).is_some_and(|lock| lock.held_by_other(thread) || lock.awaited()) {
-            return Err(refused(Kernel32Case::HeapLockedDestroy));
+            return Err(refused(Kernel32Case::HeapLockedByOther));
         }
         self.dll_mut().heap_locks.remove(&heap);
         Ok(())

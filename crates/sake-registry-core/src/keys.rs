@@ -2,8 +2,9 @@
 
 use sake_kernel32_core::codepage::{self, CodePage};
 use sake_core::end::Broken;
-use sake_kernel32_core::files::chars::Chars;
-pub use sake_kernel32_core::files::chars::{Ansi, Form, Wide};
+use sake_winapi::encoding::Encoding;
+pub use sake_winapi::args::{Ansi, Wide};
+pub use sake_winapi::encoding::Form;
 use sake_kernel32_core::handles::key::{KeyId, KeyRights};
 use sake_kernel32_core::handles::{Handles, Object};
 use sake_num::host_len;
@@ -166,17 +167,17 @@ impl Keys<'_> {
     /// # Errors
     ///
     /// 読めない名前、255 文字 (A 版はバイト) を超える名前、A 版のコードページで変換できない名前。
-    pub(crate) fn name(&mut self, chars: Chars, at: Va) -> Result<Vec<u16>, Halt> {
+    pub(crate) fn name(&mut self, chars: Encoding, at: Va) -> Result<Vec<u16>, Halt> {
         if at.get() == 0 {
             return Ok(Vec::new());
         }
         let room = MAX_NAME.saturating_add(1);
         let name = match chars {
-            Chars::Ansi => match refuse_fault(self.guest.c_string(at, room), RegistryCase::UnreadableName)? {
+            Encoding::Ansi => match refuse_fault(self.guest.c_string(at, room), RegistryCase::UnreadableName)? {
                 Some(bytes) => Some(codepage::wide(&bytes, self.code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleName))?),
                 None => None,
             },
-            Chars::Wide => refuse_fault(self.guest.wide_string(at, room), RegistryCase::UnreadableName)?,
+            Encoding::Wide => refuse_fault(self.guest.wide_string(at, room), RegistryCase::UnreadableName)?,
         };
         name.ok_or_else(|| refused(RegistryCase::NameOver255))
     }

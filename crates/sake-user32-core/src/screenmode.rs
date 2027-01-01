@@ -14,6 +14,7 @@ mod tests;
 
 use sake_core::end::Case;
 use sake_winapi::args::{Flags, Index};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
@@ -58,43 +59,18 @@ sake_core::cases! {
     }
 }
 
+/// DEVMODE の dmSize の欄の位置。
+const fn size_at(text: Encoding) -> u32 {
+    text.pick(36, 68)
+}
+
+/// Ex でない関数が書く dmSize (dmICMMethod より前)。
+const fn written(text: Encoding) -> u32 {
+    text.pick(124, 188)
+}
+
 fn refused(case: ScreenModeCase) -> Halt {
     Halt::Refused(Case::from(case))
-}
-
-/// 文字の幅ごとの DEVMODE の並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Text {
-    /// DEVMODEA。
-    Narrow,
-    /// DEVMODEW。
-    Wide,
-}
-
-impl Text {
-    /// dmSize の欄の位置。
-    const fn size_at(self) -> u32 {
-        match self {
-            Text::Narrow => 36,
-            Text::Wide => 68,
-        }
-    }
-
-    /// Ex でない関数が書く dmSize (dmICMMethod より前)。
-    const fn written(self) -> u32 {
-        match self {
-            Text::Narrow => 124,
-            Text::Wide => 188,
-        }
-    }
-
-    /// DEVMODE の大きさ。
-    const fn whole(self) -> u32 {
-        match self {
-            Text::Narrow => 156,
-            Text::Wide => 220,
-        }
-    }
 }
 
 /// 今の画面と始めの画面の大きさ。
@@ -117,19 +93,19 @@ pub struct View<'a> {
 }
 
 /// 装置名が NULL か画面の装置の名か。
-pub(crate) fn names_the_screen(guest: &mut Guest<'_>, device: Va, text: Text) -> Result<bool, Halt> {
+pub(crate) fn names_the_screen(guest: &mut Guest<'_>, device: Va, text: Encoding) -> Result<bool, Halt> {
     if device.get() == 0 {
         return Ok(true);
     }
     let name: Option<Vec<u16>> = match text {
-        Text::Narrow => guest.c_string(device, NAME_ROOM)?.map(|bytes| bytes.into_iter().map(u16::from).collect()),
-        Text::Wide => guest.wide_string(device, NAME_ROOM)?,
+        Encoding::Ansi => guest.c_string(device, NAME_ROOM)?.map(|bytes| bytes.into_iter().map(u16::from).collect()),
+        Encoding::Wide => guest.wide_string(device, NAME_ROOM)?,
     };
     let name = name.ok_or_else(|| refused(ScreenModeCase::UnreadableName))?;
     Ok(name.len() == DEVICE.len() && name.iter().zip(DEVICE).all(|(&unit, &byte)| u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&byte))))
 }
 
-fn found(view: &mut View<'_>, text: Text, device: Va, index: Index) -> Result<Option<Setting>, Halt> {
+fn found(view: &mut View<'_>, text: Encoding, device: Va, index: Index) -> Result<Option<Setting>, Halt> {
     if !names_the_screen(&mut view.guest, device, text)? {
         return Ok(None);
     }
@@ -144,21 +120,21 @@ fn write(guest: &mut Guest<'_>, devmode: Va, pieces: &[(u32, Vec<u8>)]) -> Resul
 }
 
 /// Ex でない列挙。
-fn enumerate(mut view: View<'_>, text: Text, device: Va, index: Index, devmode: Va) -> Result<Answer, Halt> {
-    view.guest.write(devmode.wrapping_add(text.size_at()), &text.written().to_le_bytes())?;
+fn enumerate(mut view: View<'_>, text: Encoding, device: Va, index: Index, devmode: Va) -> Result<Answer, Halt> {
+    view.guest.write(devmode.wrapping_add(size_at(text)), &written(text).to_le_bytes())?;
     let Some(setting) = found(&mut view, text, device, index)? else { return Ok(Answer::new(FALSE)) };
-    write(&mut view.guest, devmode, &pieces(setting, text, text.written()))?;
+    write(&mut view.guest, devmode, &pieces(setting, text, written(text)))?;
     Ok(Answer::new(TRUE))
 }
 
 /// Ex の列挙。
-fn enumerate_ex(mut view: View<'_>, text: Text, device: Va, index: Index, devmode: Va, flags: Flags) -> Result<Answer, Halt> {
+fn enumerate_ex(mut view: View<'_>, text: Encoding, device: Va, index: Index, devmode: Va, flags: Flags) -> Result<Answer, Halt> {
     if !matches!(flags.0, 0 | 2 | 4) {
         return Err(refused(ScreenModeCase::ExFlags));
     }
-    let word = u32::from_le_bytes(view.guest.read(devmode.wrapping_add(text.size_at()))?);
+    let word = u32::from_le_bytes(view.guest.read(devmode.wrapping_add(size_at(text)))?);
     // 上の半分は dmDriverExtra。
-    if !(Text::Narrow.written()..=text.whole()).contains(&word) {
+    if !(written(Encoding::Ansi)..=text.pick(156, 220)).contains(&word) {
         return Err(refused(ScreenModeCase::ExSize));
     }
     let Some(setting) = found(&mut view, text, device, index)? else { return Ok(Answer::new(FALSE)) };
@@ -172,7 +148,7 @@ fn enumerate_ex(mut view: View<'_>, text: Text, device: Va, index: Index, devmod
 /// - 拒む: 読めないか長い装置名、画面の大きさを替えた後の 0xFFFFFFFD 番は `Halt`。書けなければ access violation
 /// - 後: 先に dmSize (124) と dmDriverExtra (0) を書く。画面の装置の設定 ([`setting`]) のある番号は [`pieces`] を書いて TRUE、他は FALSE (最後のエラーは変えない) @test(sake::guests screendev::the_default_host_matches_windows) @test(answers_and_failures)
 pub fn enum_display_settings_a(view: View<'_>, (device, index, devmode): (Va, Index, Va)) -> Result<Answer, Halt> {
-    enumerate(view, Text::Narrow, device, index, devmode)
+    enumerate(view, Encoding::Ansi, device, index, devmode)
 }
 
 /// EnumDisplaySettingsW。
@@ -181,7 +157,7 @@ pub fn enum_display_settings_a(view: View<'_>, (device, index, devmode): (Va, In
 /// - 拒む: [`enum_display_settings_a`] と同じ
 /// - 後: dmSize が 188 の DEVMODEW で、他は [`enum_display_settings_a`] と同じ @test(sake::guests dispex::the_default_host_matches_windows) @test(answers_and_failures)
 pub fn enum_display_settings_w(view: View<'_>, (device, index, devmode): (Va, Index, Va)) -> Result<Answer, Halt> {
-    enumerate(view, Text::Wide, device, index, devmode)
+    enumerate(view, Encoding::Wide, device, index, devmode)
 }
 
 /// EnumDisplaySettingsExA。
@@ -190,7 +166,7 @@ pub fn enum_display_settings_w(view: View<'_>, (device, index, devmode): (Va, In
 /// - 拒む: 0・2・4 でない旗、124 から 156 の外の dmSize と 0 でない dmDriverExtra、[`enum_display_settings_a`] の拒むものは `Halt`
 /// - 後: 設定のある番号は dmSize まで書いて TRUE (dmSize は変えない)、他は何も書かずに FALSE @test(sake::guests dispex::the_default_host_matches_windows) @test(answers_and_failures)
 pub fn enum_display_settings_ex_a(view: View<'_>, (device, index, devmode, flags): (Va, Index, Va, Flags)) -> Result<Answer, Halt> {
-    enumerate_ex(view, Text::Narrow, device, index, devmode, flags)
+    enumerate_ex(view, Encoding::Ansi, device, index, devmode, flags)
 }
 
 /// EnumDisplaySettingsExW。
@@ -199,5 +175,5 @@ pub fn enum_display_settings_ex_a(view: View<'_>, (device, index, devmode, flags
 /// - 拒む: 0・2・4 でない旗、124 から 220 の外の dmSize と 0 でない dmDriverExtra、[`enum_display_settings_a`] の拒むものは `Halt`
 /// - 後: [`enum_display_settings_ex_a`] と同じ @test(sake::guests dispex::the_default_host_matches_windows) @test(answers_and_failures)
 pub fn enum_display_settings_ex_w(view: View<'_>, (device, index, devmode, flags): (Va, Index, Va, Flags)) -> Result<Answer, Halt> {
-    enumerate_ex(view, Text::Wide, device, index, devmode, flags)
+    enumerate_ex(view, Encoding::Wide, device, index, devmode, flags)
 }

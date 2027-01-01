@@ -24,7 +24,7 @@ pub fn acquired<D: Desk>(view: &mut View<'_, D>, this: u32) -> Result<bool, Halt
 ///
 /// # Errors
 ///
-/// 装置でないポインタ、[`level`] の測っていない旗、無いウィンドウは拒む。
+/// 装置でないポインタ、無いウィンドウは拒む。
 ///
 /// # 契約
 /// - 後: 取得していれば (旗とウィンドウに依らず) DIERR_ACQUIRED、[`level`] の失敗の値、子ウィンドウなら E_HANDLE、他は据えて DI_OK。最後のエラーは変えない @test(the_level_is_set_while_idle) @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
@@ -36,7 +36,6 @@ pub fn set_cooperative_level<D: Desk>(mut view: View<'_, D>, (this, hwnd, flags)
     let wanted = match level(hwnd, flags.0) {
         LevelAnswer::Set(wanted) => wanted,
         LevelAnswer::Fail(result) => return Ok(Answer::new(result)),
-        LevelAnswer::Unmeasured => return Err(Halt::Refused(Dinput8Case::OtherCooperativeFlags.into())),
     };
     if hwnd.0 != 0 && !view.desk.attachable(hwnd).ok_or(Halt::Refused(Dinput8Case::MissingWindow.into()))? {
         return Ok(Answer::new(E_HANDLE));
@@ -75,26 +74,32 @@ fn listen<D: Desk>(view: &mut View<'_, D>, this: u32) -> Result<(), Halt> {
     let absolute = held.absolute().absent(Absent::Unset, shape.is_absolute());
     let carried = held.carried();
     let feed = Feed::new(shape, kept.absent_with(Absent::NotFound, || Buffer::new(held.buffer())), absolute, [carried.x, carried.y, carried.wheel]);
-    let number = view.desk.open(Listening { feed, listener, window: held.watched(), event: held.event() });
+    let number = view.desk.open(Listening { feed, listener, window: held.watched(), event: held.event(), exclusive: held.exclusive() });
     device(view.objects, this)?.listen(number);
     Ok(())
 }
 
 /// `edition` の装置を取得する前の、最後のエラーに効く様子: dinput.dll は、どれかの dinput.dll の装置を取得していて失っていないか。
-/// dinput8.dll は、dinput8.dll の装置をまだ取得したことが無いか。
+/// dinput8.dll は、dinput8.dll の装置をまだ取得したことが無いかと、前面に結び付いた装置を取得していて失っていないか。
 fn before<D: Desk>(view: &View<'_, D>, edition: Edition) -> Before {
     if edition == Edition::Eight {
-        return Before::Eight { first: !*view.acquired };
+        return Before::Eight { first: !*view.acquired, others: holding(view, Edition::Eight, true) };
     }
+    Before::Classic { others: holding(view, Edition::Classic, false) }
+}
+
+/// `edition` の装置を取得していて失っていないか。`bound` なら前面に結び付いた取得だけを数える。
+fn holding<D: Desk>(view: &View<'_, D>, edition: Edition, bound: bool) -> bool {
     for kind in view.objects.kinds() {
-        if let Kind::Device(Edition::Classic, _, device) = kind {
-            let front = view.desk.front(device.window());
-            if let Standing::Acquired { .. } = device.standing(front) {
-                return Before::Classic { others: true };
-            }
+        if let Kind::Device(made, _, device) = kind
+            && made == edition
+            && (!bound || device.window().is_some())
+            && let Standing::Acquired { .. } = device.standing(view.desk.front(device.window()))
+        {
+            return true;
         }
     }
-    Before::Classic { others: false }
+    false
 }
 
 /// IDirectInputDevice8::Acquire — 装置を取得する。

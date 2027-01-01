@@ -1,10 +1,11 @@
 //! 資源の関数の処理 ([`sake_kernel32_core::resources`]) の触る所を、呼び出しの文脈にする。
 
+use sake_winapi::encoding::Encoding;
 use kome::ProcessId;
 use sake_cpu::exec::MemFault;
 use sake_kernel32_core::codepage::CodePage;
 pub use sake_kernel32_core::resources::calls::{Found, Images, Modules};
-pub use sake_kernel32_core::resources::names::{Hash, Width};
+pub use sake_kernel32_core::resources::names::Hash;
 use sake_kernel32_core::resources::names::key_at;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Guest;
@@ -61,7 +62,7 @@ impl Modules for Ctx<'_, '_, Kernel32> {
 ///
 /// # Errors
 /// 扱わない名前は扱わない使い方。
-pub fn caught_key(process: ProcessId, env: &mut Env<'_>, api: &'static str, given: (Width, u32), hash: Hash) -> Result<Result<Key, MemFault>, End> {
+pub fn caught_key(process: ProcessId, env: &mut Env<'_>, api: &'static str, given: (Encoding, u32), hash: Hash) -> Result<Result<Key, MemFault>, End> {
     match key_at(Guest::new(env, process), given, hash) {
         Ok(key) => Ok(Ok(key)),
         Err(Halt::Fault(fault)) => Ok(Err(fault)),
@@ -73,7 +74,7 @@ pub fn caught_key(process: ProcessId, env: &mut Env<'_>, api: &'static str, give
 ///
 /// # Errors
 /// 扱わない名前は扱わない使い方。
-pub fn read_key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, width: Width, given: u32) -> Result<Result<Key, crate::win::Reply>, End> {
+pub fn read_key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, width: Encoding, given: u32) -> Result<Result<Key, crate::win::Reply>, End> {
     Ok(match caught_key(ctx.process(), ctx.env(), api, (width, given), Hash::Number)? {
         Ok(key) => Ok(key),
         Err(MemFault { .. }) => Err(ctx.fail(WinError::INVALID_PARAMETER, 0)?),

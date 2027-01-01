@@ -5,26 +5,18 @@
 //! 持ち主でもある。待っている知らせは、再生し直す・止める・閉じるときに中断 (MCI_NOTIFY_ABORTED) として届く。
 
 mod clock;
-use self::clock::{advance, service_thread};
 pub(super) use self::clock::{wake, serve};
 mod opening;
 pub(super) use self::opening::{open, settled};
 mod commands;
-mod queries;
-use self::queries::{capabilities, place, set_format, status};
 pub(super) use self::commands::{command};
-use kome::Instant;
 
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::Reply;
 
-use sake_winmm_core::effect::Effects;
-use sake_winmm_core::movie::device::{Device, Stage};
-pub(super) use sake_winmm_core::mci::Notice;
 use super::Winmm;
-use super::mciwave;
 
 const API: &str = "mciSendCommandA";
 
@@ -43,17 +35,4 @@ pub use sake_winmm_core::table::{MovieRead, Movies};
 fn succeed(ctx: &mut Ctx<'_, '_, Winmm>, error: WinError) -> Result<Reply, End> {
     ctx.set_last_error(error)?;
     Ok(Reply::Return(0))
-}
-
-/// 開いている動画の装置に `act` をして、後にすることをする。
-///
-/// # 契約
-/// - 拒む: 装置が無ければ `End`、[`mciwave::apply`] の拒むもの
-/// - 後: `act` の答え @test(sake::guests mcistop::the_default_host_matches_windows)
-fn operate<T>(ctx: &mut Ctx<'_, '_, Winmm>, act: impl FnOnce(&mut Device, Instant, &mut Effects) -> T) -> Result<T, End> {
-    let now = ctx.now();
-    let mut effects = Effects::default();
-    let answer = act(commands::player(&mut ctx.dll_mut().movies)?, now, &mut effects);
-    mciwave::apply(ctx, effects)?;
-    Ok(answer)
 }

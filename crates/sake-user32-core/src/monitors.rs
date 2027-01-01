@@ -22,7 +22,7 @@ mod tests;
 use sake_core::end::Case;
 use sake_geom::{Point, Rect};
 use sake_host::screen::Screen;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Coord, Flags, Hmonitor, Hwnd};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};

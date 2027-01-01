@@ -15,6 +15,8 @@ use super::super::Winmm;
 use sake_winmm_core::code::Code;
 use super::super::mci;
 use super::*;
+use sake_winmm_core::mci::MciCase;
+use sake_winmm_core::movie::device::Device;
 
 /// MCI_OPEN: 名前が番地 `element` にある動画を開く。番号は `answer` に書く。
 ///
@@ -57,7 +59,7 @@ pub fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome, data 
     let read = ctx.dll_mut().movies.reads.remove(&io).ok_or(state("覚えていない動画のファイルの読み込み"))?;
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる動画のファイルが表に無い"))?;
     let bytes = whole_bytes(outcome, expected, data)?.ok_or(unsupported(API, WinmmCase::UnopenableMovie))?;
-    let start = Movie::open(bytes).map_err(|_| unsupported(API, WinmmCase::BrokenMovie))?;
+    let start = Movie::open(bytes).map_err(|_| unsupported(API, MciCase::BrokenMovie))?;
     mci::write_number(ctx, API, read.answer, read.id)?;
     let (winmm, core, env) = ctx.parts();
     core.files.finish_reading(file, expected, env.host);
