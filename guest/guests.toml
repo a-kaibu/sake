@@ -2973,6 +2973,14 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "x64shellitem"
+about = "x64 の道筋からの項目と ITEMIDLIST のゲスト (`guest/x64shellitem.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "shellitem"
 about = "道筋から作る IShellItem (SHCreateItemFromParsingName) のゲスト (`guest/shellitem.c`)。"
 golden = true

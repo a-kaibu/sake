@@ -5,6 +5,7 @@ mod tests;
 
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::Shell32Case;
@@ -90,7 +91,7 @@ pub(crate) fn pointer<C: Class>(state: &mut dyn Shell, object: u32, face: Face) 
 ///
 /// # Errors
 /// 上の拒むものと、触れられない番地。
-pub fn query_interface<C: Class>(state: &mut dyn Shell, (this, iid, out): (ComObject, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_interface<C: Class>(state: &mut dyn Shell, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Answer, Halt> {
     let object = object::<C>(state, this)?;
     let iid = guest(state).read(iid)?;
     let (address, result) = match C::wanted(iid).map_err(refused)? {
@@ -100,7 +101,7 @@ pub fn query_interface<C: Class>(state: &mut dyn Shell, (this, iid, out): (ComOb
         }
         None => (0, E_NOINTERFACE),
     };
-    guest(state).write_words(out, &[address])?;
+    guest(state).write(out.at(), &out.encoded(address))?;
     Ok(Answer::new(result))
 }
 

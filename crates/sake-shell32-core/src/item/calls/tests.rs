@@ -4,6 +4,7 @@ use proptest::prelude::*;
 use sake_winapi::args::{ComObject, Flags, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
 use sake_winfiles::searching::sole::path;
@@ -19,7 +20,7 @@ const IID: u32 = 0x5000;
 fn item(state: &mut Alone, text: &str) -> ComObject {
     let name = state.put_wide(TEXT, text);
     let iid = state.put(IID, &IID_ISHELLITEM);
-    sh_create_item_from_parsing_name(state, (name, Va::new(0), iid, Va::new(OUT))).unwrap();
+    sh_create_item_from_parsing_name(state, (name, Va::new(0), iid, WordOut::narrow(Va::new(OUT)))).unwrap();
     ComObject(state.number(OUT))
 }
 
@@ -32,7 +33,7 @@ proptest! {
         let this = item(&mut state, &text);
         // SIGDN_NORMALDISPLAY、SIGDN_FILESYSPATH、SIGDN_DESKTOPABSOLUTEPARSING。
         for (form, expected) in [(0, &name), (0x8005_8000, &text), (0x8002_8000, &text)] {
-            let shown = get_display_name(&mut state, (this, Number(form), Va::new(OUT))).unwrap();
+            let shown = get_display_name(&mut state, (this, Number(form), WordOut::narrow(Va::new(OUT)))).unwrap();
             prop_assert_eq!(shown.value, S_OK);
             let block = state.number(OUT);
             prop_assert_eq!(&state.wide(block), expected);
@@ -52,7 +53,7 @@ proptest! {
         state.tree.place(&path(&["dir", "file"]));
         let this = item(&mut state, if folder { "C:\\dir" } else { "C:\\dir\\file" });
         let handler = state.put(IID, if stream { &BHID_STREAM } else { &BHID_SFOBJECT });
-        let answer = bind_to_handler(&mut state, (this, Va::new(0), handler, Va::new(0), Va::new(OUT)));
+        let answer = bind_to_handler(&mut state, (this, Va::new(0), handler, Va::new(0), WordOut::narrow(Va::new(OUT))));
         if folder == stream {
             prop_assert_eq!(answer, Ok(Answer::fail(WinError::SUCCESS, E_FAIL)));
             prop_assert_eq!(state.number(OUT), 0);
@@ -70,7 +71,7 @@ proptest! {
         let name = state.put_wide(TEXT, &format!("C:\\{}", parts.join("\\")));
         let iid = state.put(IID, &IID_ISHELLITEM);
         let out = Va::new(OUT);
-        let made = sh_create_item_from_parsing_name(&mut state, (name, Va::new(0), iid, out));
+        let made = sh_create_item_from_parsing_name(&mut state, (name, Va::new(0), iid, WordOut::narrow(out)));
         prop_assert_eq!(made, Ok(Answer::fail(WinError::MORE_DATA, S_OK)));
         let mut this = ComObject(state.number(OUT));
         // SICHINT_CANONICAL の自分との比べ。
@@ -78,10 +79,10 @@ proptest! {
         prop_assert_eq!(state.number(OUT), 0);
         // 根、PC、デスクトップの順に上がって終わる。
         for _ in 0..parts.len().saturating_add(2) {
-            prop_assert_eq!(get_parent(&mut state, (this, out)), Ok(Answer::new(S_OK)));
+            prop_assert_eq!(get_parent(&mut state, (this, WordOut::narrow(out))), Ok(Answer::new(S_OK)));
             this = ComObject(state.number(OUT));
         }
-        prop_assert_eq!(get_parent(&mut state, (this, out)), Ok(Answer::new(MK_E_NOOBJECT)));
+        prop_assert_eq!(get_parent(&mut state, (this, WordOut::narrow(out))), Ok(Answer::new(MK_E_NOOBJECT)));
         prop_assert_eq!(state.number(OUT), 0);
     }
 }
@@ -90,7 +91,7 @@ proptest! {
 fn no_item_is_made_before_com_starts() {
     let mut state = Alone::new(Word::Narrow);
     state.com = false;
-    let answer = sh_create_item_from_parsing_name(&mut state, (Va::new(TEXT), Va::new(0), Va::new(IID), Va::new(OUT)));
+    let answer = sh_create_item_from_parsing_name(&mut state, (Va::new(TEXT), Va::new(0), Va::new(IID), WordOut::narrow(Va::new(OUT))));
     assert_eq!(answer, Ok(Answer::fail(WinError::SUCCESS, CO_E_NOTINITIALIZED)));
     assert!(state.made.is_empty());
 }

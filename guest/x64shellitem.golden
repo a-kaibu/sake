@@ -1,0 +1,63 @@
+x64shellitem: start
+il.made=0x00000001
+  path=0x00000001
+  text x64shellitem
+il.missing=0x00000001
+parse=0x00000000 error=0x000000ea set high_untouched=0x00000000
+  attributes=0x20000000
+parse.missing=0x80070002 error=0x00000002 null high_untouched=0x00000000
+  attributes=0x00000000
+create.early=0x800401f0 error=0x00000000 null high_untouched=0x00000000
+create.missing=0x80070002 error=0x00000002 null high_untouched=0x00000000
+create.data=0x80004002 error=0x000000ea null high_untouched=0x00000000
+create=0x00000000 error=0x000000ea set high_untouched=0x00000000
+== folder
+name=0x00000000 error=0x00000000 set high_untouched=0x00000000
+  text x64shellitem
+name=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  text x64shellitem
+name=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  text x64shellitem
+name=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  text x64shellitem
+attributes=0x00000001
+  found=0x7080017f
+compare.self=0x00000000
+  order=0x00000000
+query.item=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  release=0x00000001
+query.unknown=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  addref=0x00000003
+  release=0x00000002
+  release=0x00000001
+query.data=0x80004002 error=0x000004d2 null high_untouched=0x00000000
+bind=0x80004005 error=0x00000000 null high_untouched=0x00000000
+parent=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  release=0x00000000
+release=0x00000000
+create.file=0x00000000 error=0x000000ea set high_untouched=0x00000000
+== file
+name=0x00000000 error=0x00000000 set high_untouched=0x00000000
+  text file
+name=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  text file.txt
+name=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  text file.txt
+name=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  text file.txt
+attributes=0x00000001
+  found=0x40400177
+compare.self=0x00000000
+  order=0x00000000
+query.item=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  release=0x00000001
+query.unknown=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  addref=0x00000003
+  release=0x00000002
+  release=0x00000001
+query.data=0x80004002 error=0x000004d2 null high_untouched=0x00000000
+bind=0x80004005 error=0x00000000 null high_untouched=0x00000000
+parent=0x00000000 error=0x000004d2 set high_untouched=0x00000000
+  release=0x00000000
+release=0x00000000
+x64shellitem: end

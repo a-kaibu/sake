@@ -8,6 +8,7 @@ use sake_num::guid;
 use sake_winapi::args::{ComObject, Flags, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 use sake_winfiles::path::terminated;
 
@@ -57,6 +58,12 @@ fn put(state: &mut dyn Shell, out: Va, value: u32, answer: Answer) -> Result<Ans
     Ok(answer)
 }
 
+/// ポインタ `value` を `out` に書いて `answer` を返す。
+fn put_pointer(state: &mut dyn Shell, out: WordOut, value: u32, answer: Answer) -> Result<Answer, Halt> {
+    guest(state).write(out.at(), &out.encoded(value))?;
+    Ok(answer)
+}
+
 /// `SHCreateItemFromParsingName(名前, 結合の文脈, IID, 出力先)`。
 ///
 /// # 契約
@@ -66,18 +73,18 @@ fn put(state: &mut dyn Shell, out: Va, value: u32, answer: Answer) -> Result<Ans
 ///
 /// # Errors
 /// 上の拒むものと、触れられない番地。
-pub fn sh_create_item_from_parsing_name(state: &mut dyn Shell, (name, context, iid, out): (Va, Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn sh_create_item_from_parsing_name(state: &mut dyn Shell, (name, context, iid, out): (Va, Va, Va, WordOut)) -> Result<Answer, Halt> {
     if context.get() != 0 {
         return Err(refused(Shell32Case::ItemBindContext));
     }
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Err(refused(Shell32Case::NullItemOutput));
     }
     if !state.com_ready() {
-        return put(state, out, 0, Answer::fail(WinError::SUCCESS, CO_E_NOTINITIALIZED));
+        return put_pointer(state, out, 0, Answer::fail(WinError::SUCCESS, CO_E_NOTINITIALIZED));
     }
     if name.get() == 0 {
-        return put(state, out, 0, Answer::new(E_INVALIDARG));
+        return put_pointer(state, out, 0, Answer::new(E_INVALIDARG));
     }
     let iid = guest(state).read(iid)?;
     let failed = match seek(state, name)? {
@@ -86,19 +93,19 @@ pub fn sh_create_item_from_parsing_name(state: &mut dyn Shell, (name, context, i
         Sought::NoDrive => Answer::fail(NO_MORE_ITEMS, E_NO_DRIVE),
         Sought::Malformed(error) => Answer::fail(error, E_INVALIDARG),
     };
-    put(state, out, 0, failed)
+    put_pointer(state, out, 0, failed)
 }
 
 /// 有った項目 `item` のオブジェクトを作り、IID `iid` のポインタを書く。
-fn create(state: &mut dyn Shell, item: Item, iid: [u8; 16], out: Va) -> Result<Answer, Halt> {
+fn create(state: &mut dyn Shell, item: Item, iid: [u8; 16], out: WordOut) -> Result<Answer, Halt> {
     // PC の他の項目を作ると、最後のエラーは ERROR_MORE_DATA になる (IID を断るときも)。
     let error = if item == Item::Computer { WinError::SUCCESS } else { WinError::MORE_DATA };
     let Some(face) = Items::wanted(iid).map_err(refused)? else {
-        return put(state, out, 0, Answer::fail(error, E_NOINTERFACE));
+        return put_pointer(state, out, 0, Answer::fail(error, E_NOINTERFACE));
     };
     let created = open::<Items>(state, item)?;
     let address = pointer::<Items>(state, created, face)?;
-    put(state, out, address, Answer::fail(error, S_OK))
+    put_pointer(state, out, address, Answer::fail(error, S_OK))
 }
 
 /// ポインタ `this` の項目。
@@ -131,24 +138,24 @@ pub(super) fn kind(state: &mut dyn Shell, item: &Item) -> Result<Kind, Halt> {
 ///
 /// # Errors
 /// 上の拒むものと、触れられない番地。
-pub fn get_display_name(state: &mut dyn Shell, (this, form, out): (ComObject, Number, Va)) -> Result<Answer, Halt> {
+pub fn get_display_name(state: &mut dyn Shell, (this, form, out): (ComObject, Number, WordOut)) -> Result<Answer, Halt> {
     let item = item_of(state, this)?;
     let form = Form::of(form.0).ok_or_else(|| refused(Shell32Case::UnmeasuredItemForm))?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Err(refused(Shell32Case::NullItemOutput));
     }
     let folder = matches!(kind(state, &item)?, Kind::Node(node) if node.folder);
     let desktop: Vec<u16> = desktop(state).encode_utf16().collect();
     let name = match display_name(&item, folder, &desktop, form) {
         Ok(name) => name,
-        Err(NameError::Result(result)) => return put(state, out, 0, Answer::new(result)),
+        Err(NameError::Result(result)) => return put_pointer(state, out, 0, Answer::new(result)),
         Err(NameError::Extension) => return Err(refused(Shell32Case::UnmeasuredExtension)),
         Err(NameError::Unmeasured) => return Err(refused(Shell32Case::UnmeasuredItemForm)),
     };
     let block = heap_copy(state, &terminated(&name))?;
     let editing = matches!(form, Form::RelativeEditing | Form::AbsoluteEditing | Form::AddressBar | Form::Relative | Form::RelativeForUi);
     let clears = form == Form::Normal || (item == Item::Computer && editing);
-    put(state, out, block, if clears { Answer::fail(WinError::SUCCESS, S_OK) } else { Answer::new(S_OK) })
+    put_pointer(state, out, block, if clears { Answer::fail(WinError::SUCCESS, S_OK) } else { Answer::new(S_OK) })
 }
 
 /// `IShellItem::GetParent(this, 出力先)`。
@@ -159,12 +166,12 @@ pub fn get_display_name(state: &mut dyn Shell, (this, form, out): (ComObject, Nu
 ///
 /// # Errors
 /// 上の拒むものと、触れられない番地。
-pub fn get_parent(state: &mut dyn Shell, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let Some(parent) = asked(state, this, out)?.parent() else {
-        return put(state, out, 0, Answer::new(MK_E_NOOBJECT));
+pub fn get_parent(state: &mut dyn Shell, (this, out): (ComObject, WordOut)) -> Result<Answer, Halt> {
+    let Some(parent) = asked(state, this, out.at())?.parent() else {
+        return put_pointer(state, out, 0, Answer::new(MK_E_NOOBJECT));
     };
     let created = open::<Items>(state, parent)?;
-    put(state, out, created, Answer::new(S_OK))
+    put_pointer(state, out, created, Answer::new(S_OK))
 }
 
 /// `IShellItem::GetAttributes(this, 問う印, 出力先)`。
@@ -208,12 +215,12 @@ pub fn compare(state: &mut dyn Shell, (this, other, hint, out): (ComObject, ComO
 ///
 /// # Errors
 /// 上の拒むものと、触れられない番地。
-pub fn bind_to_handler(state: &mut dyn Shell, (this, context, handler, _, out): (ComObject, Va, Va, Va, Va)) -> Result<Answer, Halt> {
+pub fn bind_to_handler(state: &mut dyn Shell, (this, context, handler, _, out): (ComObject, Va, Va, Va, WordOut)) -> Result<Answer, Halt> {
     let item = item_of(state, this)?;
     if context.get() != 0 {
         return Err(refused(Shell32Case::ItemBindContext));
     }
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Err(refused(Shell32Case::NullItemOutput));
     }
     let handler: [u8; 16] = guest(state).read(handler)?;
@@ -224,5 +231,5 @@ pub fn bind_to_handler(state: &mut dyn Shell, (this, context, handler, _, out): 
     if !measured {
         return Err(refused(Shell32Case::ItemHandler));
     }
-    put(state, out, 0, Answer::fail(WinError::SUCCESS, E_FAIL))
+    put_pointer(state, out, 0, Answer::fail(WinError::SUCCESS, E_FAIL))
 }
