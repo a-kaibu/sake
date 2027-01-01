@@ -117,6 +117,7 @@ impl Server {
             61 => self.clear_area(head.data, fields),
             62 => self.copy_area(client, fields),
             64 => self.poly_point(head.data, fields),
+            65 => self.poly_line(head.data, fields),
             66 => self.poly_segment(fields),
             67 => self.poly_rectangle(fields),
             69 => self.fill_polygon(fields),
@@ -142,7 +143,7 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6..=7 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 58 | 63..=65 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6..=7 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 58 | 63 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
