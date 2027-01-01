@@ -75,6 +75,16 @@ void entry(void) {
             shown("quarter", i * 10 + j);
         }
     }
+    for (i = 0; i < 12; i++) {
+        /* 長さが 0 の軸、ごく短い軸、一つの向きだけの短い軸。 */
+        static const float axes[12][3] = {{0.0f, 0.0f, 0.0f},          {0.0f, 0.0f, 1.0e-6f},          {0.0f, -1.0e-6f, 0.0f},
+                                          {1.0e-6f, 0.0f, 0.0f},       {1.0e-5f, 1.0e-5f, 0.0f},       {7.0e-5f, 7.0e-5f, 0.0f},
+                                          {7.1e-5f, 7.1e-5f, 0.0f},    {6.0e-5f, 6.0e-5f, 6.0e-5f},    {0.0f, 1.0e-3f, 1.0e-3f},
+                                          {-0.0f, -0.0f, -1.0f},       {1.0e30f, 1.0e30f, 0.0f},       {3.0e-23f, 3.0e-23f, 0.0f}};
+        base();
+        glRotatef(30.0f, axes[i][0], axes[i][1], axes[i][2]);
+        shown("short", i);
+    }
     for (i = 0; i < 8; i++) {
         base();
         turn();
