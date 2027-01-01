@@ -1108,3 +1108,9 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 - 管理者に上げたプロセスは TRUE。`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` の REG_MULTI_SZ `PendingFileRenameOperations` に、元と先の二つの文字列を足す (`PendingFileRenameOperations2` は作らない)。
 - 文字列は `*1\??\C:\…`。元は無ければ `*2`、先は親のディレクトリが無ければ `*2`。消す予定 (先が NULL) の先は空で、REPLACE_EXISTING の先は `*1!\??\…`。道筋は `.`・`..`・終わりの `\` を解いた絶対の道筋。
 - 最後のエラーは 0。ただし無いファイルを消す予定は変えない。
+
+## 鍵で断られた NtReadFile の IO_STATUS_BLOCK (ntio.golden、CI の windows-2025、2027-01-02)
+
+- STATUS_FILE_LOCK_CONFLICT (0xC0000054) で戻る同期の読みは、IO_STATUS_BLOCK に状態と 0 を書くことも、何も書かないことも
+  ある (同じ image で、記録を取ったときは書き、全件を分けて走らせた run では書かなかった)。失敗した呼び出しの
+  IO_STATUS_BLOCK は当てにならないので、ゲストはどちらも同じ行にする。
