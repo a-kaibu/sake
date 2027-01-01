@@ -243,6 +243,7 @@ pub(crate) mod ex;
 pub(crate) use caption::{lines as laid_lines, picture as laid_picture};
 mod label;
 mod row;
+mod wrapped;
 
 /// 計算が断る理由の場合。
 fn refused(api: &'static str, why: Refusal) -> End {

@@ -1,6 +1,7 @@
 //! メモリの使い方を調べ、内容を読み書きする。
 
 use sake_linux_core::limits::StackLimit;
+use sake_linux_core::memory_lock::Allowance;
 use sake_linux_core::stat::Memory as Measures;
 use sake_linux_core::stat::Span;
 use sake_linux_core::status::{Mapped, Sizes, tables};
@@ -64,10 +65,15 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.layout.stack_limit = limit;
     }
 
+    /// このメモリを使うプロセスの、固定してよい量を `allowance` にする。
+    pub(crate) const fn allow_locks(&mut self, allowance: Allowance) {
+        self.layout.allowance = allowance;
+    }
+
     /// 触れるまで内容を置かないメモリとして見る。スタックは伸びる。
     #[flux_rs::spec(fn(&mut Self) -> Demand<R, Growing>)]
     pub(super) const fn demand(&mut self) -> Demand<'_, R, Growing> {
-        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised, limit: self.layout.stack_limit } }
+        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised, limit: self.layout.stack_limit, allowance: self.layout.allowance } }
     }
 
     /// 内容を置いていない番地 `at` への `access` を、できるなら許されるようにする: スタックの下ならそこまで伸ばし、使われていて
@@ -136,6 +142,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             }
         }
         sizes.tables = tables(&ranges);
+        sizes.locked = self.locked_bytes();
         let code = self.layout.code;
         let text = page_up(code.end).saturating_sub(page_down(code.start));
         Ok((sizes, text))

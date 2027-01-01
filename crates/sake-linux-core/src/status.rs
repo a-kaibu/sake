@@ -69,6 +69,8 @@ pub struct Sizes {
     pub executable: u64,
     /// ページ表。
     pub tables: u64,
+    /// メモリに固定した量。
+    pub locked: u64,
 }
 
 impl Sizes {
@@ -182,7 +184,7 @@ fn memory(out: &mut Vec<u8>, sizes: Sizes, text: u64) {
     let fields = [
         ("VmPeak", sizes.largest.max(sizes.size)),
         ("VmSize", sizes.size),
-        ("VmLck", 0),
+        ("VmLck", sizes.locked),
         ("VmPin", 0),
         ("VmHWM", sizes.most.max(resident)),
         ("VmRSS", resident),
