@@ -55,17 +55,25 @@ pub const QUESTION: u16 = 0x3F;
 /// `*` の字。
 pub const STAR: u16 = 0x2A;
 
+/// 名前を文字にした UTF-16 の単位の並び。よくある長さの名前は置き場を確保しない。
+type Units = smallvec::SmallVec<[u16; 64]>;
+
 /// 名前のバイトを、受け取る名前のコードページ `page` の文字にする。
 ///
 /// # 契約
 /// - 拒む: 932 の置き換える変換が失敗するか、表の文字がサロゲートなら `Unsupported` (1252 は拒まない)
 /// - 後: 932 は MultiByteToWideChar(932, 0) と同じ UTF-16 の単位の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 と 437 は MultiByteToWideChar(コードページ, 0) と同じ表の文字 @test(sake::guests oemnames::the_default_host_matches_windows) @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
 pub fn decode(name: &[u8], page: NamePage) -> Result<Vec<u16>, PathError> {
+    decoded_units(name, page).map(Units::into_vec)
+}
+
+/// [`decode`] の答えを、よくある長さなら置き場を確保せずに作る。
+fn decoded_units(name: &[u8], page: NamePage) -> Result<Units, PathError> {
     match page.letters() {
         Letters::Western => Ok(name.iter().map(|byte| western_unit(*byte)).collect()),
         Letters::Oem437 => Ok(name.iter().map(|byte| oem437_unit(*byte)).collect()),
         Letters::Japanese => {
-            let mut text = Vec::with_capacity(name.len());
+            let mut text = Units::new();
             let mut rest = name;
             while let Some((first, tail)) = rest.split_first() {
                 // 終わりの先頭のバイトだけの文字は、Windows のファイルの関数が捨てる (MultiByteToWideChar は
@@ -127,7 +135,7 @@ pub fn resolve_ending(name: &[u8], page: NamePage, current: &HostPath) -> Result
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
     }
-    let decoded = decode(name, page)?;
+    let decoded = decoded_units(name, page)?;
     if decoded.is_empty() {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
@@ -208,7 +216,7 @@ pub fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathE
     if !within_max_path(rest, current) {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
     }
-    let mut parts: Vec<Wtf8> = if rest.first().copied().is_some_and(separator) { Vec::new() } else { current.parts().to_vec() };
+    let mut parts: sake_host::Parts = if rest.first().copied().is_some_and(separator) { sake_host::Parts::new() } else { current.parts().iter().cloned().collect() };
     // 終わりの部分の点と空白は、名前に入らない (guest/fullname.golden・guest/d3dfiles.golden)。
     let last = rest.iter().rposition(|unit| separator(*unit)).map(|at| at.saturating_add(1)).absent(Absent::NotFound, 0);
     let kept = rest.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).map(|at| at.saturating_add(1)).absent(Absent::NotFound, 0);
@@ -247,7 +255,7 @@ pub fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathE
             return Err(PathError::Unsupported(Kernel32Case::ColonInName));
         }
     }
-    Ok(HostPath::new(parts))
+    Ok(HostPath::of(parts))
 }
 
 #[cfg(test)]

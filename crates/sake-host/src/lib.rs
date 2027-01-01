@@ -26,7 +26,7 @@ use sake_text::{CodePoint, Wtf8};
 pub use sake_core::host::{Clock, Console, Control, Resume, Runs, StorageError, Stream, WallClock, Work, Written};
 pub use sake_raster::shown::Shown;
 mod name;
-pub use name::{HostPath, FoldedPath, fold_name, fold_code_point, fold_unit};
+pub use name::{HostPath, FoldedPath, Parts, fold_name, fold_code_point, fold_unit};
 mod file;
 pub use file::{UNREAD, FileToken, Reopened, Create, Change, Relocate, Relocation, Listed, ListedKind, OpenHow, FileIdentity, Opened};
 mod transfer;
