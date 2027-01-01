@@ -3,6 +3,7 @@
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Dll, TRUE, unsupported};
+use kome::ThreadId;
 use sake::win::args::Hwnd;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
@@ -157,6 +158,20 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Res
     seq::run(ctx, thread, vec![Step::TabDraw { hwnd: holder.hwnd, dc: Hgdi(dc), from: 0 }], Done::Value(0))
 }
 
+/// [`segment`] を一度進める。像の呼び出しがあれば、続きの段を列の先頭に置いて返す。
+///
+/// # 契約
+/// - 拒む: [`segment`] の拒むものと、列が無ければ `End`
+/// - 後: 上の呼び出し @test(sake::guests tabicon::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, (Hwnd, Hgdi, u32)) -> Result<Option<Reply>, End>)]
+pub(crate) fn draw_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, (hwnd, dc, from): (Hwnd, Hgdi, u32)) -> Result<Option<Reply>, End> {
+    let Some((call, next)) = segment(ctx, hwnd, dc, from)? else {
+        return Ok(None);
+    };
+    seq::step::again(ctx, thread, Step::TabDraw { hwnd, dc, from: next })?;
+    Ok(Some(Reply::Call(call)))
+}
+
 /// タブ `hwnd` の絵の、`from` 番目から次の像の前までを DC に描き、像があればそれを描く ImageList_DrawEx の呼び出しと、その次の番号を
 /// 返す。描き終えたら `None`。
 ///
@@ -165,7 +180,7 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Res
 /// - 後: 上の範囲を描く @test(sake::guests tabpaint::the_default_host_matches_windows) @test(sake::guests tabicon::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 描いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hgdi, u32) -> Result<Option<(Callback, u32)>, End>)]
-pub(crate) fn segment(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, from: u32) -> Result<Option<(Callback, u32)>, End> {
+pub(super) fn segment(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, from: u32) -> Result<Option<(Callback, u32)>, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
     let holder = super::super::holder(ctx.dll(), API, hwnd.0)?;
     // 自分で描くタブの絵は、親の WM_DRAWITEM を含めて測っていない。
@@ -190,9 +205,11 @@ pub(crate) fn segment(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, from: u
     for (at, draw) in (0u32..).zip(draws) {
         // 切り抜きは描く呼び出しごとに掛け直すので、済んだ所の分も積む。
         let done = at < from;
+        if done && !matches!(draw, Draw::Within(_)) {
+            continue;
+        }
         match draw {
             Draw::Within(rect) => ops.push(Op::Within(needs::logical_area(ctx, API, dc.0, rect)?)),
-            Draw::Fill(..) | Draw::Dots(..) | Draw::Label { .. } | Draw::Image { .. } if done => {}
             Draw::Fill(rect, color) => ops.push(Op::Fill(needs::logical_area(ctx, API, dc.0, rect)?, system_color(color))),
             Draw::Dots(rect, color) => ops.push(Op::Dots(needs::logical_area(ctx, API, dc.0, rect)?, system_color(color))),
             Draw::Label { index, at: (x, y) } => {

@@ -7,6 +7,7 @@ use sake::win::api::{Dll, unsupported};
 use sake::win::args::Hwnd;
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use super::{API, owner, state_of};
@@ -38,10 +39,7 @@ pub struct TabImages {
 pub(super) fn set(ctx: &mut Ctx<'_, '_, User>, holder: Holder, handle: u32) -> Result<Reply, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
     let tab = state_of(ctx.dll_mut(), holder)?;
-    let unmeasured = match tab.owner {
-        Some(owner) => owner.sized(),
-        None => tab.themed,
-    };
+    let unmeasured = tab.owner.map(owner::Owner::sized).absent(Absent::Omitted, tab.themed);
     if unmeasured || handle == 0 {
         return Err(refuse());
     }

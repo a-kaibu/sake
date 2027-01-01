@@ -20,7 +20,7 @@ mod focus;
 mod outgoing;
 mod param;
 mod place;
-mod step;
+pub(crate) mod step;
 
 pub use outgoing::Words;
 
@@ -279,15 +279,6 @@ pub(crate) fn answering(ctx: &mut Ctx<'_, '_, User>, steps: Vec<Step>, value: u3
     run(ctx, thread, steps, Done::Value(value))
 }
 
-/// 列の中で呼んだ関数が戻った: 次の段から続ける。
-///
-/// # 契約
-/// - 拒む: [`next`] の拒むもの @test(sake::guests tabicon::the_default_host_matches_windows)
-/// - 後: 列の残りを処理する @test(sake::guests tabicon::the_default_host_matches_windows)
-pub(crate) fn resume(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
-    next(ctx, thread)
-}
-
 /// 送ったメッセージの手続きが戻った。
 ///
 /// # 契約
@@ -448,7 +439,7 @@ fn bare(user: &User, hwnd: Hwnd) -> bool {
 }
 
 /// 次の段を処理する。送る段で止まり、尽きたら続きへ進む。
-fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
+pub(crate) fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     loop {
         let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
         let Some(step) = sequence.steps.pop_front() else {
@@ -495,14 +486,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::Dialog { act, answer } => super::dialog::message::keyed(ctx, act, answer)?,
             Step::List { list, act, answer } => super::inherited::listview::act(ctx, list, act, answer)?,
             Step::Tab { tab, act, answer } => super::inherited::tab::input::act(ctx, tab, act, answer)?,
-            Step::TabDraw { hwnd, dc, from } => {
-                if let Some((call, next)) = super::inherited::tab::segment(ctx, hwnd, dc, from)? {
-                    let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
-                    sequence.steps.push_front(Step::TabDraw { hwnd, dc, from: next });
-                    return Ok(Reply::Call(call));
-                }
-                Vec::new()
-            }
+            Step::TabDraw { hwnd, dc, from } => if let Some(reply) = super::inherited::tab::draw_step(ctx, thread, (hwnd, dc, from))? { return Ok(reply) } else { Vec::new() },
             Step::Finish(value) => {
                 let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
                 sequence.done = Done::Value(value);

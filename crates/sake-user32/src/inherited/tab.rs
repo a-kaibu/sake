@@ -287,7 +287,7 @@ mod images;
 mod owner;
 pub use images::TabImages;
 pub(crate) use images::returned as images_returned;
-pub(crate) use view::segment;
+pub(crate) use view::draw_step;
 mod view;
 mod state;
 pub use state::Tab;

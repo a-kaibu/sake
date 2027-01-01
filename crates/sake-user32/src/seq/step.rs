@@ -2,6 +2,11 @@
 
 use super::Words;
 use sake_save::Save;
+use kome::ThreadId;
+use sake::end::End;
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use crate::User;
 use super::{Effect, Send};
 use sake_gdi32::Hgdi;
 use sake::win::args::Hwnd;
@@ -190,4 +195,15 @@ pub enum Done {
     LongPtr(u32),
     /// ダイアログのゲストのクラスの項目の子を作り終えた。
     DialogItem(Hwnd),
+}
+
+/// 進めている列の次の段の前に `step` を置く。
+///
+/// # 契約
+/// - 拒む: 列が無ければ `End`
+/// - 後: 次に処理する段は `step` @test(sake::guests tabicon::the_default_host_matches_windows)
+pub(crate) fn again(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, step: Step) -> Result<(), End> {
+    let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+    sequence.steps.push_front(step);
+    Ok(())
 }
