@@ -3,7 +3,7 @@
 use super::*;
 
 /// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
-const GUEST_DLLS: [&str; 10] = ["datares", "dllbase", "dllmod", "capture_owner_image", "plugbase", "plugtop", "plugside", "plugfail", "plugwide", "plughold"];
+const GUEST_DLLS: [&str; 11] = ["datares", "imagedll", "dllbase", "dllmod", "capture_owner_image", "plugbase", "plugtop", "plugside", "plugfail", "plugwide", "plughold"];
 
 /// x64 の DLL のゲスト。x64 の実行ファイルのゲストが資源に持つ。
 const X64_GUEST_DLLS: [&str; 1] = ["x64plug"];

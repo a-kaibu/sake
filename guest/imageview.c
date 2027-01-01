@@ -2,7 +2,7 @@
  * DLL を像として写像する CreateFileMappingW (PAGE_READONLY | SEC_IMAGE) と、dbghelp の ImageNtHeader を確かめる
  * ゲスト。Notepad++ は plugins の DLL をこう写像して、ImageNtHeader で機械の種類を読む。
  *
- * 資源の DLL (guest/datares.c) を img.bin へ書き出して像として写像し、見出し、節の置き場と中身、VirtualQuery の
+ * 資源の DLL (guest/imagedll.c) を img.bin へ書き出して像として写像し、見出し、節の置き場と中身、VirtualQuery の
  * 答え、書く見え方、PE でないファイルを書く。アドレスは書かず、見え方の先頭からの差だけを書く。
  */
 #include "out.h"
@@ -93,6 +93,79 @@ static HANDLE map_file(LPCWSTR name, DWORD protect) {
     return mapping;
 }
 
+/* 再配置の表の番地が、見え方の先頭へ直っているか (moved)、ファイルのままか (kept) を数える。 */
+static void relocations(const unsigned char *view) {
+    const unsigned char *nt = file_bytes + dword(file_bytes + 0x3C);
+    const unsigned char *optional = nt + 24;
+    const unsigned char *section = optional + word(nt + 20);
+    DWORD preferred = dword(optional + 28);
+    DWORD table = dword(optional + 96 + 5 * 8);
+    DWORD table_size = dword(optional + 96 + 5 * 8 + 4);
+    DWORD total = 0, moved = 0, kept = 0, done = 0, i, j;
+    for (i = 0; i < word(nt + 6); i++) {
+        const unsigned char *s = section + 40 * i;
+        if (table >= dword(s + 12) && table < dword(s + 12) + dword(s + 16)) {
+            const unsigned char *at = file_bytes + dword(s + 20) + (table - dword(s + 12));
+            while (done < table_size) {
+                DWORD page = dword(at + done);
+                DWORD length = dword(at + done + 4);
+                for (j = 8; j < length; j += 2) {
+                    DWORD entry = word(at + done + j);
+                    DWORD rva, k;
+                    if (entry >> 12 != 3) {
+                        continue;
+                    }
+                    rva = page + (entry & 0xFFF);
+                    for (k = 0; k < word(nt + 6); k++) {
+                        const unsigned char *t = section + 40 * k;
+                        if (rva >= dword(t + 12) && rva < dword(t + 12) + dword(t + 16)) {
+                            DWORD old = dword(file_bytes + dword(t + 20) + (rva - dword(t + 12)));
+                            DWORD now = dword(view + rva);
+                            total++;
+                            moved += now == old - preferred + (DWORD)(__UINTPTR_TYPE__)view;
+                            kept += now == old;
+                        }
+                    }
+                }
+                done += length;
+            }
+        }
+    }
+    value("relocations", total);
+    value("moved", moved);
+    value("kept", kept);
+}
+
+/* 書く属性の節に書けるかと、書いた後の VirtualQuery。 */
+static void write_data(unsigned char *view) {
+    const unsigned char *nt = view + dword(view + 0x3C);
+    const unsigned char *section = nt + 24 + word(nt + 20);
+    DWORD i;
+    for (i = 0; i < word(nt + 6); i++) {
+        const unsigned char *s = section + 40 * i;
+        if (dword(s + 36) & 0x80000000u) {
+            DWORD rva = dword(s + 12);
+            volatile unsigned char *at = view + rva;
+            unsigned char first = at[0];
+            at[0] = (unsigned char)(first + 1);
+            value("written", at[0] == (unsigned char)(first + 1));
+            region("written_region", view + rva, view);
+            return;
+        }
+    }
+}
+
+static void part(const char *name, HANDLE mapping, DWORD access, DWORD low, SIZE_T size) {
+    const unsigned char *view = MapViewOfFile(mapping, access, 0, low, size);
+    put(name);
+    put(":\r\n");
+    value("view", view != NULL);
+    if (view != NULL) {
+        region("start", view, view);
+        value("unmapped", UnmapViewOfFile(view));
+    }
+}
+
 static void look(const unsigned char *view, DWORD file_size) {
     const unsigned char *nt = view + dword(view + 0x3C);
     const unsigned char *optional = nt + 24;
@@ -163,13 +236,22 @@ void entry(void) {
         look(view, size);
         region("headers", view, view);
         value("module", GetModuleHandleW(L"img.bin") != NULL);
+        relocations(view);
         second = MapViewOfFile(mapping, 4, 0, 0, 0);
         value("second", second != NULL);
         value("second_same", second == view);
         if (second != NULL) {
+            value("second_image_base_is_view", dword(second + dword(second + 0x3C) + 24 + 28) == (DWORD)(__UINTPTR_TYPE__)second);
+            relocations(second);
             value("second_unmapped", UnmapViewOfFile(second));
         }
         value("write_view", MapViewOfFile(mapping, 2, 0, 0, 0) != NULL);
+        write_data((unsigned char *)view);
+        part("one_byte", mapping, 4, 0, 1);
+        part("offset", mapping, 4, 0x10000, 0);
+        part("too_long", mapping, 4, 0, 0x100000);
+        part("copy", mapping, 1, 0, 0);
+        part("execute", mapping, 0x24, 0, 0);
         value("closed", CloseHandle(mapping));
         value("magic_after_close", word(view));
         value("unmapped", UnmapViewOfFile(view));
