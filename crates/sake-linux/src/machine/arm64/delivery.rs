@@ -38,11 +38,6 @@ fn read<R: Region>(memory: &mut ProcessMemory<'_, R>, at: u64, len: usize) -> Re
     Ok(out)
 }
 
-/// `at` に `data` を書く。全部書けたか。
-fn write<R: Region>(memory: &mut ProcessMemory<'_, R>, at: u64, data: &[u8]) -> Result<bool, End> {
-    Ok(memory.copy_out(at, data)? == data.len())
-}
-
 /// sigcontext に書くもの。
 fn saved_context(state: &State) -> Context {
     let cpu = &state.cpu;
@@ -88,11 +83,11 @@ pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_,
         *slot = byte;
     }
     let head = Head { stack: stack_record(caught.stack), blocked: caught.blocked };
-    let fits = write(memory, place.record, &record)?
-        && write(memory, place.frame.wrapping_add(CONTEXT_AT), &head.bytes())?
-        && write(memory, place.frame.wrapping_add(MACHINE_AT), &saved_context(state).bytes())?
-        && write(memory, place.frame.wrapping_add(RECORDS_AT), &saved_records(state).bytes())?
-        && (!caught.detailed || write(memory, place.frame, &siginfo::info(caught.number, cause))?);
+    let fits = memory.writes(place.record, &record)?
+        && memory.writes(place.frame.wrapping_add(CONTEXT_AT), &head.bytes())?
+        && memory.writes(place.frame.wrapping_add(MACHINE_AT), &saved_context(state).bytes())?
+        && memory.writes(place.frame.wrapping_add(RECORDS_AT), &saved_records(state).bytes())?
+        && (!caught.detailed || memory.writes(place.frame, &siginfo::info(caught.number, cause))?);
     if !fits {
         return Ok(Delivered::Overflowed);
     }

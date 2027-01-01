@@ -213,4 +213,14 @@ impl<R: Region> ProcessMemory<'_, R> {
     pub(crate) fn copy_out(&mut self, at: u64, data: &[u8]) -> Result<usize, End> {
         if self.layout.abi.reaches(at, len64(data.len())) { Ok(self.demand().copy_out(at, data)?) } else { Ok(0) }
     }
+
+    /// ゲストの `at` に `data` を全部書けたか (シグナルの枠のように、一部でも書けなければ失敗のもの)。
+    ///
+    /// # 契約
+    /// - 拒む: [`ProcessMemory::copy_out`] と同じ
+    /// - 後: 全部書けたときだけ `true` @test(handlers_run_like_linux)
+    /// - 失敗: 変えうる self — 前の部分を書いた後で止まる
+    pub(crate) fn writes(&mut self, at: u64, data: &[u8]) -> Result<bool, End> {
+        Ok(self.copy_out(at, data)? == data.len())
+    }
 }

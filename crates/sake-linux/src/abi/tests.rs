@@ -1,4 +1,5 @@
 use super::*;
+use proptest::prelude::*;
 
 #[test]
 fn ranges_past_the_end_are_out_of_reach() {

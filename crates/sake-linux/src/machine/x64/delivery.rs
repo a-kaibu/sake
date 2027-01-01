@@ -30,11 +30,6 @@ fn read<R: Region>(memory: &mut ProcessMemory<'_, R>, at: u64, len: usize) -> Re
     Ok((memory.copy_in(at, &mut out)? == len).then_some(out))
 }
 
-/// `at` に `data` を書く。全部書けたか。
-fn write<R: Region>(memory: &mut ProcessMemory<'_, R>, at: u64, data: &[u8]) -> Result<bool, End> {
-    Ok(memory.copy_out(at, data)? == data.len())
-}
-
 /// x87 と SSE を初めの状態にする。
 fn clear_math(cpu: &mut Cpu) -> Result<(), End> {
     let fresh = context::saved(&Cpu::new(0), true);
@@ -67,9 +62,9 @@ pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_,
     state.exception.faulting = faulting;
     let written = UserContext { context: saved_context(state, place.math), stack: stack_record(caught.stack), blocked: caught.blocked };
     let image = context::saved(&state.cpu, true);
-    let math = image.get(..WRITTEN).map(|image| write(memory, place.math, image)).transpose()?;
-    let fits = math == Some(true) && write(memory, place.frame, &restorer.to_le_bytes())? && write(memory, place.frame.wrapping_add(CONTEXT_AT), &written.bytes())?;
-    let fits = fits && (!caught.detailed || write(memory, place.frame.wrapping_add(INFO_AT), &siginfo::info(caught.number, cause))?);
+    let math = image.get(..WRITTEN).map(|image| memory.writes(place.math, image)).transpose()?;
+    let fits = math == Some(true) && memory.writes(place.frame, &restorer.to_le_bytes())? && memory.writes(place.frame.wrapping_add(CONTEXT_AT), &written.bytes())?;
+    let fits = fits && (!caught.detailed || memory.writes(place.frame.wrapping_add(INFO_AT), &siginfo::info(caught.number, cause))?);
     if !fits {
         return Ok(Delivered::Overflowed);
     }
