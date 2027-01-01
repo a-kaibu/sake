@@ -15,6 +15,8 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/x64olepic.c"),
     include_str!("../../../../../guest/x64shellitem.c"),
     include_str!("../../../../../guest/x64winprops.c"),
+    include_str!("../../../../../guest/dinput7.c"),
+    include_str!("../../../../../guest/dinputmethods.c"),
     include_str!("../../../../../guest/x64d3dreflect.c"),
     include_str!("../../../../../guest/dinput8.c"),
     include_str!("../../../../../guest/x64d3dblob.c"),

@@ -35,7 +35,7 @@ pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Out
         }
     }
     let mut seen: Vec<Outline<A>> = Vec::new();
-    let Selection { mut starts, continuation, guards: _ } = chosen::<A, P, _>(entry, gate, |at| {
+    let Selection { mut starts, continuation, guards: _, inlined: _ } = chosen::<A, P, _>(entry, gate, |at| {
         let part = outline(at)?;
         seen.push(part);
         Some(part)
@@ -68,9 +68,9 @@ pub(crate) fn loop_selection<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Out
         if let Some(selection) = finder.lower() {
             return selection;
         }
-        return Selection { starts: finder.ahead(), continuation: None, guards: Vec::new() };
+        return Selection { starts: finder.ahead(), continuation: None, guards: Vec::new(), inlined: None };
     }
-    Selection { starts, continuation, guards: Vec::new() }
+    Selection { starts, continuation, guards: Vec::new(), inlined: None }
 }
 
 impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F> {
@@ -132,7 +132,7 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
         }
         let starts: Vec<A> = order.iter().map(|part| part.start).filter(|start| back.contains(start)).collect();
         let returns: Vec<A> = returns.into_iter().filter(|start| starts.contains(start)).collect();
-        (starts.len() <= BLOCKS_MOST && !returns.is_empty()).then_some(Selection { starts, continuation: Some(Continuation { target, returns }), guards: Vec::new() })
+        (starts.len() <= BLOCKS_MOST && !returns.is_empty()).then_some(Selection { starts, continuation: Some(Continuation { target, returns }), guards: Vec::new(), inlined: None })
     }
 
     /// 入口へ戻る周が無いときの領域: 入口に近いブロックを [`WIDE_FORWARD_MOST`] 命令まで (アドレスの順)。入口でない、呼び出しで

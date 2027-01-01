@@ -10,7 +10,7 @@ use sake_isa::{Address, Gate};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
-use crate::abi::Span;
+use crate::abi::Spans;
 use super::Placed;
 pub(crate) use self::pages::{Image, Pages};
 
@@ -68,11 +68,11 @@ impl<A: Address, M, T: Placed<A>> Parked<A, M, T> {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 境界と当てにした状態が同じで、占める所を `read` した内容が翻訳したときと同じブロックを外して返す @test(a_block_returns_only_to_memory_with_the_same_pages) @test(programs_taking_turns_keep_their_translations)
-    pub(crate) fn take(&mut self, start: A, gate: Option<Gate<A>>, assumed: T::Assumed, mut read: impl FnMut(Span<A>) -> Option<Image>) -> Option<Kept<A, M, T>> {
+    pub(crate) fn take(&mut self, start: A, gate: Option<Gate<A>>, assumed: T::Assumed, mut read: impl FnMut(Spans<A>) -> Option<Image>) -> Option<Kept<A, M, T>> {
         let here = self.at.get_mut(&start)?;
         let mut found = None;
         for (index, kept) in here.iter().enumerate() {
-            if kept.gate == gate && kept.content.assumed() == assumed && read(kept.content.span()).is_some_and(|image| image == kept.image) {
+            if kept.gate == gate && kept.content.assumed() == assumed && read(kept.content.spans()).is_some_and(|image| image == kept.image) {
                 found = Some(index);
                 break;
             }

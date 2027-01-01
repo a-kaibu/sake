@@ -181,7 +181,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64, source: 
                 Some(want) => want,
                 None => continue,
             },
-            Err(Exit::Far(request)) => match far::finish(inst.ok(), &mut ours, &mut model, request) {
+            Err(Exit::Far(request)) => match far::finish(inst.ok(), peer, &mut ours, &mut model, request) {
                 Some(want) => want,
                 None => continue,
             },
