@@ -44,6 +44,8 @@ static LONG refused_with;
 static HWND sheet, pages[5];
 /* 番号 skipper のページは PSN_SETACTIVE に skip_with を、番号 chooser のページは PSN_QUERYINITIALFOCUS に自分の chosen_id の部品 (0 ならシートの取り消しのボタン) を答える */
 static int skipper = -1, chooser = -1, chosen_id;
+/* PSP_USEREFPARENT のページが数える参照の数 */
+static DWORD counted;
 static LONG skip_with;
 #ifdef SHEET_VARIANTS
 /* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
@@ -179,6 +181,11 @@ static void dump(void) {
     put("\r\n");
     each(sheet, 0);
     EnumChildWindows(sheet, each, 0);
+#ifdef DUMP_REFERENCES
+    put("  references ");
+    number((LONG)counted);
+    put("\r\n");
+#endif
 #ifdef DUMP_SELECTION
     put("  selected ");
     number((LONG)SendMessageA(GetDlgItem(sheet, 12320), 0x130b, 0, 0));
@@ -667,6 +674,9 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
         page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), i == 1 && other != NULL ? other : body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};
 #ifdef SHEET_VARIANTS
         page[i].flags = i == 1 && second_flags != 0 ? second_flags : page_flags;
+        if (page[i].flags & 0x40) {
+            page[i].refs = &counted;
+        }
         if (resources) {
             page[i].template_ = (const void *)(DWORD)(resource_base + i);
         }
