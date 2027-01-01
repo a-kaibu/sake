@@ -25,8 +25,8 @@ fn hex(text: &str) -> Vec<u8> {
 fn value(kind: &str, shown: &str) -> Value {
     match kind {
         "0" | "1" | "2" | "3" => Value::Int(shown.parse().expect("integer")),
-        "4" => Value::Bool(true),
-        "5" => Value::Bool(false),
+        "4" => Value::Bool(false),
+        "5" => Value::Bool(true),
         "6" => Value::Float(shown.parse::<f32>().expect("float").to_bits()),
         "7" => Value::Double(shown.parse::<f64>().expect("double").to_bits()),
         "8" => {

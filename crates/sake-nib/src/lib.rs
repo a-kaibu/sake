@@ -22,7 +22,7 @@ mod value;
 #[cfg(test)]
 mod tests;
 
-pub use crate::archive::{Archive, Object, Reference, Value};
+pub use crate::archive::{Archive, Built, Object, Reference, Value};
 pub use crate::interface::{Connection, Interface, Item, Kind, Menu, MenuItem, Rect, Style, View, Window};
 pub use crate::read::Unread;
 pub use crate::reader::Broken;
