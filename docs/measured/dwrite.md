@@ -262,3 +262,12 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - DWRITE_FONT_METRICS1 の 10 語の後は、head の箱 (左・上・右・下)、OS/2 の下付きと上付きの位置と大きさ (下付きの縦は ySubscriptYOffset の符号を返す)、活字の寸法を持つか (fsSelection の bit 7)。斜体の模倣は、箱の左は下端の高さ、右は上端の高さ、添字の横は添字の縦の 87/256 (切り下げ) だけずらす。太字の模倣は変えない。
 - 模倣した実体の書体の名前は、書体の名前と同じ作り (en-us だけの "Bold" や "Oblique")。家族の名前は模倣の前と同じ。
 - IsMonospacedFont は post の isFixedPitch と PANOSE の字幅の型が同じことを言う書体だけを測った (機械の全ての面で同じ)。
+
+## IDWriteFontFace1 の送り幅と字詰め (guest/dwadvance)
+
+- GetKerningPairAdjustments と HasKerningPairs は、GPOS の kern の特徴でなく kern の表を読む (Segoe UI の組は GPOS と違う値、kern の表の無い Yu Gothic UI は詰める組を持たない)。レイアウトの詰め幅 (guest/dwkern) とは別。
+- GetDesignGlyphAdvances と GetKerningPairAdjustments は、数が 0 なら何もせず S_OK。番号の並びが NULL なら書き出し先を 0 にして E_INVALIDARG。
+- 太字の模倣は、輪郭の無い字 (空白など) の送りと箱を広げない。
+- 斜体の模倣を縦に寝かせて組むと (isSideways)、箱の横はそのままで、上端は左端の位置の 87/256、下端は右端の位置の 87/256 (どちらも切り捨て) だけ下がり、原点は送りの 87/512 下がる。
+- vmtx の無い書体 (Segoe UI・Verdana) の縦の送りは OS/2 の sTypoAscender − sTypoDescender、原点は sTypoAscender。
+- 送りと寸法の呼び出しの最後のエラーは Windows の書体の読み込みの順で変わるので、ゲストは比べない。

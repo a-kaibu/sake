@@ -19192,3 +19192,10 @@ about = "DirectWrite: 新しい版のインターフェイスの書体と書体�
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "dwadvance"
+about = "DirectWrite: IDWriteFontFace1 の送り幅と字詰めと、設計の寸法 (`guest/dwadvance.c`)。"
+golden = true
+exit = 42
+codepage = 1252

@@ -4,6 +4,8 @@ use sake_winapi::args::{ComObject, Number};
 use sake_winapi::guest::Va;
 
 use super::calls::*;
+use super::glyphs::*;
+use sake_winapi::args::{Bool32, DataLength};
 use super::*;
 use crate::collections::tests::every_font;
 use crate::faces::calls::tests::{Held, OUT, glyphs, memory, read};
@@ -47,6 +49,18 @@ proptest! {
     }
 
     #[test]
+    fn only_a_face_has_glyph_runs(this in 0_u32..16, count: u32) {
+        let table = showing("segoeui.ttf", 0);
+        let mut memory = memory();
+        let args = (ComObject(this), DataLength(if this == 3 { 0 } else { count }), Va::new(0), Va::new(OUT));
+        let advances = get_design_glyph_advances(glyphs(&table, &[], &mut memory), (args.0, args.1, args.2, args.3, Bool32(0)));
+        let kerning = get_kerning_pair_adjustments(glyphs(&table, &[], &mut memory), args);
+        prop_assert_eq!(advances.is_ok(), this == 3);
+        prop_assert_eq!(kerning.is_ok(), this == 3);
+        prop_assert!(has_kerning_pairs(glyphs(&table, &[], &mut memory), (args.0,)).is_err());
+    }
+
+    #[test]
     fn a_strange_pointer_is_refused(this in 6_u32.., point: u32) {
         let table = showing("segoeui.ttf", 0);
         let mut memory = memory();
@@ -77,6 +91,29 @@ fn the_methods_answer_from_the_tables() {
     assert_eq!(has_character_now(glyphs(&table, &files, &mut memory), (ComObject(3), Number(0x11_0000))), Ok(Answer::new(0)));
     let gothic = showing("msgothic.ttc", 0);
     assert_eq!(is_monospaced(glyphs(&gothic, &files, &mut memory), (ComObject(3),)), Ok(Answer::new(1)));
+}
+
+#[test]
+fn advances_and_kerning_answer_from_the_tables() {
+    let files = [file("segoeui.ttf")];
+    let table = showing("segoeui.ttf", 0);
+    let mut memory = memory();
+    let glyph = [36_u8, 0, 57, 0];
+    for (at, byte) in (OUT + 0x80..).zip(glyph) {
+        memory.insert(at, byte);
+    }
+    let asked = (ComObject(3), DataLength(2), Va::new(OUT + 0x80), Va::new(OUT));
+    assert_eq!(get_design_glyph_advances(glyphs(&table, &files, &mut memory), (asked.0, asked.1, asked.2, asked.3, Bool32(0))), Ok(Answer::new(0)));
+    assert_eq!(read(&memory, OUT, 8), [0x29, 0x05, 0, 0, 0xf8, 0x04, 0, 0]);
+    assert_eq!(get_kerning_pair_adjustments(glyphs(&table, &files, &mut memory), asked), Ok(Answer::new(0)));
+    assert_eq!(read(&memory, OUT, 8), [0x8b, 0xff, 0xff, 0xff, 0, 0, 0, 0]);
+    assert_eq!(has_kerning_pairs(glyphs(&table, &files, &mut memory), (ComObject(3),)), Ok(Answer::new(1)));
+    let none = (ComObject(3), DataLength(2), Va::new(0), Va::new(OUT));
+    assert_eq!(get_kerning_pair_adjustments(glyphs(&table, &files, &mut memory), none), Ok(Answer::new(0x8007_0057)));
+    assert_eq!(read(&memory, OUT, 8), [0; 8]);
+    let empty = (ComObject(3), DataLength(0), Va::new(0), Va::new(0), Bool32(1));
+    assert_eq!(get_design_glyph_advances(glyphs(&table, &files, &mut memory), empty), Ok(Answer::new(0)));
+    assert!(get_design_glyph_advances(glyphs(&table, &files, &mut memory), (ComObject(5), DataLength(0), Va::new(0), Va::new(0), Bool32(0))).is_err());
 }
 
 /// 機械のどの書体でも、post の isFixedPitch と PANOSE の字幅の型 (等幅は 9) は同じことを言う。違う書体を足したら、IsMonospacedFont がどちらを読むかを測り直す。
