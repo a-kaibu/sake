@@ -57,12 +57,6 @@ static void extra(int code) {
     case 13: /* PSM_SETCURSELID: 無い番号 */
         ask(PSM(114), 0, 999);
         break;
-    case 14: /* PSM_SETTITLEW */
-        ask(PSM(120), 0, (LPARAM)L"Wide title");
-        break;
-    case 15: /* PSM_SETFINISHTEXTW */
-        ask(PSM(121), 0, (LPARAM)L"Wide done");
-        break;
     }
 }
 
@@ -101,17 +95,15 @@ void entry(void) {
         static const int unvisited[] = {308, 309, CANCEL, -1};
         static const int untouched[] = {306, 195, CANCEL, -1};
         static const int unchanged_restart[] = {310, OK, -1};
-        static const int wide_title[] = {314, 195, CANCEL, -1};
-        static const int wide_finish[] = {182, 195, 315, 195, CANCEL, -1};
         static const int finish_first[] = {182, 195, NEXT, 305, 195, CANCEL, -1};
         static const int finish_back[] = {182, 195, NEXT, 183, 195, 305, 195, CANCEL, -1};
+        static const int applied_cancel[] = {197, 310, 306, 195, CANCEL, -1};
+        run("restart applied then cancelled", 0, 1, 0, applied_cancel);
         run("reboot then restart", 0, 1, 0, both);
         run("restart then reboot", 0, 1, 0, reversed);
         run("restart unchanged", 0, 1, 0, unchanged_restart);
         run("apply untouched", 0, 1, 0, untouched);
         run("unvisited siblings", 0, 3, 0, unvisited);
-        run("wide title", 0, 1, 0, wide_title);
-        run("wide finish", PSH_WIZARD, 2, 0, wide_finish);
         run("finish after next", PSH_WIZARD, 3, 0, finish_first);
         run("finish with back", PSH_WIZARD, 3, 0, finish_back);
     }

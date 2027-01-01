@@ -16350,6 +16350,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetmsgw"
+about = "comctl32 の PropertySheetW の、W 版のシートへのメッセージを問うゲスト (`guest/sheetmsgw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetone"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の OK で閉じる流れを問うゲスト (`guest/sheetone.c`)。"
 golden = true

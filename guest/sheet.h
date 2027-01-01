@@ -463,7 +463,8 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
         number(IsWindowUnicode(sheet));
         number(IsWindowUnicode(pages[0]));
         number(IsWindowUnicode(GetDlgItem(sheet, 12320)));
-        number(IsWindowUnicode(GetDlgItem(sheet, 1)));
+        /* ウィザードに OK のボタンは無い */
+        number(GetDlgItem(sheet, 1) ? IsWindowUnicode(GetDlgItem(sheet, 1)) : 0);
         put("\r\n");
 #endif
 #ifdef STOP_AT_TICK

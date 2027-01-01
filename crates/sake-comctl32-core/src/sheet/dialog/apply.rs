@@ -24,6 +24,8 @@ pub enum Stage {
     Kept { closing: Closing, index: u32 },
     /// PSHNOTIFY を返した。
     Returned,
+    /// PSM_APPLY の適用を終えて PSHNOTIFY を返した。
+    Accepted { hwnd: u32 },
     /// PSM_CHANGED の適用のボタンの GetDlgItem が戻った。
     Changing,
     /// 適用のボタンを EnableWindow で使えるようにした。
@@ -46,6 +48,9 @@ pub enum Stage {
 pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Procedure {
     if stage == Stage::Returned {
         return done(0);
+    }
+    if let Stage::Accepted { hwnd } = stage {
+        return call(Export::SetLong, vec![hwnd, DWLP_MSGRESULT, 1], Stage::Answered);
     }
     let result = value(reply)?;
     match stage {
@@ -72,11 +77,14 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Changing => call(Export::Enable, vec![result, 1], Stage::Changed),
         Stage::Answered => done(1),
         Stage::Reactivated { closing } => {
+            if state.sheets.get_mut(&closing.hwnd).is_some_and(|open| std::mem::take(&mut open.asked)) {
+                return super::give_back(vec![(closing.header, "適用の PSHNOTIFY")], Stage::Accepted { hwnd: closing.hwnd });
+            }
             let end = u32::try_from(open_of(state.sheets, closing.hwnd)?.pages.len()).map_err(|_| refused(Comctl32Case::SheetPages))?;
             applied_before(state, closing, end)
         }
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
-        Stage::Changed | Stage::Returned => done(0),
+        Stage::Changed | Stage::Returned | Stage::Accepted { .. } => done(0),
     }
 }
 
@@ -91,6 +99,9 @@ fn commit_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure
     }
     if let Some(open) = state.sheets.get_mut(&closing.hwnd) {
         open.applied = true;
+        for page in &mut open.pages {
+            page.changed = false;
+        }
     }
     call(Export::Item, vec![closing.hwnd, APPLY_ID], Stage::Settling { closing })
 }
@@ -112,9 +123,13 @@ fn applied_before(state: &mut Sheets<'_>, closing: Closing, end: u32) -> Procedu
 /// # 契約
 /// - 拒む: 開いていないシートと、今のページの他の番号
 /// - 後: 適用のボタンの GetDlgItem @test(sake::guests sheetapply::the_default_host_matches_windows)
-pub(super) fn changed(state: &Sheets<'_>, hwnd: u32, page: u32) -> Procedure {
-    if open_of(state.sheets, hwnd)?.page != page {
+pub(super) fn changed(state: &mut Sheets<'_>, hwnd: u32, page: u32) -> Procedure {
+    let open = state.sheets.get_mut(&hwnd).ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+    if open.page != page {
         return Err(refused(Comctl32Case::SheetMessage));
+    }
+    for found in open.pages.iter_mut().filter(|found| found.window == page) {
+        found.changed = true;
     }
     call(Export::Item, vec![hwnd, APPLY_ID], Stage::Changing)
 }
