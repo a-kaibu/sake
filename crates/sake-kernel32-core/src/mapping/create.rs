@@ -24,6 +24,9 @@ use crate::sync::{ObjectName, SectionKey, SectionProtect, Shared};
 /// INVALID_HANDLE_VALUE (ページファイルの写像)。
 const INVALID_HANDLE_VALUE: u32 = u32::MAX;
 
+/// PAGE_READONLY | SEC_IMAGE。
+const IMAGE_READONLY: u32 = 0x100_0002;
+
 /// `CreateFileMapping` の引数。
 #[derive(Clone, Copy, Debug)]
 pub struct Asked {
@@ -50,6 +53,8 @@ pub struct Load {
     pub protect: SectionProtect,
     /// 写像の名前。
     pub name: Option<ObjectName>,
+    /// 中身を像 (SEC_IMAGE) として置くか。
+    pub image: bool,
 }
 
 /// 作る関数の結果。
@@ -91,6 +96,9 @@ pub fn create_mapping(space: &mut dyn Sections, asked: Asked, name: Name) -> Res
         Ok(name) => name,
         Err(error) => return Ok(Made::Done(Answer::fail(error, 0))),
     };
+    if asked.protect == IMAGE_READONLY && asked.file.0 != INVALID_HANDLE_VALUE && asked.file.0 != 0 {
+        return image_file(space, asked, &name);
+    }
     let existing = name.as_ref().and_then(|name| space.objects().find(name));
     let (protect, reserve) = match section_spec(asked.protect) {
         SectionSpec::Unsupported(case) => return Err(refused(case)),
@@ -120,15 +128,43 @@ pub fn create_mapping(space: &mut dyn Sections, asked: Asked, name: Name) -> Res
     Ok(Made::Done(Answer::fail(WinError::SUCCESS, handle.0)))
 }
 
-/// ファイルのハンドルを裏にする写像。書ける写像と実行する写像は作れないか扱わない。
-fn backing_file(space: &mut dyn Sections, asked: Asked, protect: SectionProtect, name: Option<ObjectName>) -> Result<Made, Halt> {
-    real(asked.file)?;
-    let open = match space.handles().get(asked.file) {
-        Some(Object::File(_)) => space.file(asked.file).ok_or(Halt::Broken(Broken::State("ハンドルの指すファイルが無い")))?,
-        None | Some(Object::Event(_)) => return Ok(Made::Done(Answer::fail(WinError::INVALID_HANDLE, 0))),
+/// 写像の裏にするファイルのハンドルの事実。閉じたハンドルとファイルでないオブジェクトは断る答え。
+fn opened(space: &mut dyn Sections, file: Handle) -> Result<Result<FileFacts, Answer>, Halt> {
+    real(file)?;
+    let open = match space.handles().get(file) {
+        Some(Object::File(_)) => space.file(file).ok_or(Halt::Broken(Broken::State("ハンドルの指すファイルが無い")))?,
+        None | Some(Object::Event(_)) => return Ok(Err(Answer::fail(WinError::INVALID_HANDLE, 0))),
         Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Change(_) | Object::Port(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Socket(_) | Object::Process(_) | Object::Timer(_) | Object::Section(..) | Object::Snapshot(_) | Object::Directory(_) | Object::Shared(_)) => {
             return Err(refused(Kernel32Case::MappingOfOtherHandle));
         }
+    };
+    Ok(Ok(open))
+}
+
+/// ファイルを像 (SEC_IMAGE) として写像する。読めるハンドルのファイル全体を読んでから像にする。名前と大きさを指定した像は測っていない。
+fn image_file(space: &mut dyn Sections, asked: Asked, name: &Option<ObjectName>) -> Result<Made, Halt> {
+    let FileFacts { readable, busy, length, writable: _ } = match opened(space, asked.file)? {
+        Ok(open) => open,
+        Err(answer) => return Ok(Made::Done(answer)),
+    };
+    if name.is_some() || asked.high != 0 || asked.low != 0 {
+        return Err(refused(Kernel32Case::UnmeasuredSectionProtect));
+    }
+    if !readable {
+        return Ok(Made::Done(Answer::fail(WinError::ACCESS_DENIED, 0)));
+    }
+    if busy {
+        return Err(refused(Kernel32Case::ConcurrentSyncReadWrite));
+    }
+    let len = u32::try_from(length).map_err(|_| refused(Kernel32Case::MappingOver4GiB))?;
+    Ok(Made::Load(Load { len, asked: len, protect: SectionProtect::ReadOnly, name: None, image: true }))
+}
+
+/// ファイルのハンドルを裏にする写像。書ける写像と実行する写像は作れないか扱わない。
+fn backing_file(space: &mut dyn Sections, asked: Asked, protect: SectionProtect, name: Option<ObjectName>) -> Result<Made, Halt> {
+    let open = match opened(space, asked.file)? {
+        Ok(open) => open,
+        Err(answer) => return Ok(Made::Done(answer)),
     };
     let FileFacts { readable, writable, busy, length } = open;
     // 開いたハンドルは実行の権利 (GENERIC_EXECUTE) を持たないので、実行する写像は作れない (whole の後の execute_read・reader.execute)。
@@ -158,7 +194,7 @@ fn backing_file(space: &mut dyn Sections, asked: Asked, protect: SectionProtect,
     // 最後のページの、写像の大きさの後ろもファイルの中身を見せる。
     let whole = sake_mem::guest::align_up(len, sake_mem::guest::To(PAGE)).ok_or(refused(Kernel32Case::MappingOver4GiB))?;
     let asked = u32::clamped(length).min(whole);
-    Ok(Made::Load(Load { len, asked, protect, name }))
+    Ok(Made::Load(Load { len, asked, protect, name, image: false }))
 }
 
 /// 読み終えた中身 `chunks` (位置と中身) を持つ、ファイルを裏にする写像を作る。読む間に同じ名前のオブジェクトができていればその答え。

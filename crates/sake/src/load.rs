@@ -24,7 +24,7 @@ const fn state(what: &'static str) -> End {
 
 /// イメージを置く基底を選ぶ。望む基底が空いていればそこへ、空いていなければ再配置できる
 /// ときに限り、利用者の領域で最も低い空きへ置く。
-fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) -> Result<u32, End> {
+pub(crate) fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) -> Result<u32, End> {
     let size = image.size();
     let wanted = image.preferred_base.wide();
     let fits = |preferred: &u32| {
@@ -102,7 +102,7 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
     if delta != 0 {
         for (places, bytes) in [(&relocations, A::BYTES), (&low_relocations, u32::BYTES)] {
             for &at in places {
-                patch(&mut contents, (at, bytes), |value| Wide { base: value, offset: delta }.address())?;
+                crate::pe::add_at(&mut contents, (at, bytes), delta).ok_or(state("イメージの外の場所"))?;
                 if !image.dynamic_base {
                     touch(&mut copies, &mut patched, Loaded { base, pages: &pages }, Patch { at, bytes });
                 }
@@ -128,6 +128,27 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
         }
     }
 
+    map_pages(env, recording, process, Pages { base, backing, pages: &pages }, copies)?;
+    // 以後はマッピングだけが実体を生かす。
+    env.kernel.release_backing(process, backing)?;
+    Ok(Placed { base: Va::new(base), patched })
+}
+
+/// `base` に置く、実体 `backing` の中身とページの権限。
+pub(crate) struct Pages<'a> {
+    /// 先頭。
+    pub base: u32,
+    /// 中身の実体 (先頭から)。
+    pub backing: kome::BackingId,
+    /// ページごとの権限。`None` のページは予約だけ。
+    pub pages: &'a [Option<Prot>],
+}
+
+/// 権限が同じページの並びごとに置き、立ったビットの `copies` のページを書くまでの写しにする。
+///
+/// # Errors
+/// 写せない。
+pub(crate) fn map_pages(env: &mut Env<'_>, recording: &crate::win::kernel32::vm::Recording, process: ProcessId, Pages { base, backing, pages }: Pages<'_>, copies: Vec<u64>) -> Result<(), End> {
     // 権限が同じページの並びごとに置く。
     let mut first = 0usize;
     while first < pages.len() {
@@ -141,7 +162,19 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
         first = next;
     }
     env.defer_copies(process, backing, base, copies);
-    // 以後はマッピングだけが実体を生かす。
-    env.kernel.release_backing(process, backing)?;
-    Ok(Placed { base: Va::new(base), patched })
+    Ok(())
+}
+
+/// 像の写像の中身。基底は同じファイルの前の像の基底 `known`、無ければ像を置ける所 (置き直せない像は望む基底)。
+///
+/// # Errors
+/// 置ける所が無いか、再配置の場所が像の外。
+pub fn section_image<A: Width>(env: &Env<'_>, process: ProcessId, image: Image<A>, known: Option<u32>) -> Result<(u32, Vec<u8>, Vec<Option<Prot>>), End> {
+    let base = match known {
+        Some(base) => base,
+        None if !image.relocatable => u32::try_from(image.preferred_base.wide()).map_err(|_| state("32 ビットに収まらない望む基底"))?,
+        None => choose_base(env, process, &image)?,
+    };
+    let (contents, pages) = crate::pe::rebased(image, base).ok_or(state("再配置の場所"))?;
+    Ok((base, contents, pages))
 }

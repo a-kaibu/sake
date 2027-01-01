@@ -165,6 +165,9 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str, View, u32, u32) -> Result<Result<u32, WinError>, End>)]
     pub(in crate::win) fn map_view(&mut self, env: &mut Env<'_>, api: &'static str, view: View, len: u32, base: u32) -> Result<Result<u32, WinError>, End> {
         let View { section, offset, kind } = view;
+        if self.own.kernel32.mappings.get(section).is_some_and(|shown| shown.image.is_some()) {
+            return self.map_image_view(env, api, (section, offset, len), base);
+        }
         let base = if base == 0 {
             match self.with_vm(env, api, |vm| vm.find_user(len))? {
                 Some(base) => base,
@@ -214,7 +217,7 @@ impl Windows {
         let Some((base, allocation)) = self.own.kernel32.space.at(addr) else { return (Found::Nothing, 0, 0) };
         let found = match allocation.origin {
             Origin::Virtual => Found::Private,
-            Origin::View(_) => Found::View,
+            Origin::View(_) | Origin::ImageView(_) => Found::View,
             Origin::Image => Found::Image,
             Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::GlTexts | Origin::SoundBuffer => Found::Other,
         };
@@ -243,12 +246,13 @@ impl Windows {
             Unmap::Refused(error) => return Ok(Err(error)),
             Unmap::Unmeasured => return Err(unsupported("UnmapViewOfFile", Kernel32Case::UnmapForeignAllocation)),
         }
-        let (base, allocation, view) = self.view_at(addr).ok_or(state("外す見え方が無い"))?;
+        let (base, allocation) = self.own.kernel32.space.at(addr).ok_or(state("外す見え方が無い"))?;
+        let section = allocation.section().ok_or(state("外す見え方の写像が無い"))?;
         self.own.kernel32.space.allocations.remove(&base);
         self.own.kernel32.space.marks.forget(Region { base, len: allocation.len }.pages());
         self.with_vm(env, "UnmapViewOfFile", |vm| vm.mapper.give_back(Region { base, len: allocation.len }))?;
-        if let Some(unused) = self.own.kernel32.mappings.view_removed(view.section)? {
-            mapping::release(env, unused)?;
+        if let Some(unused) = self.own.kernel32.mappings.view_removed(section)? {
+            mapping::release(env, &mut self.core.files, unused)?;
         }
         Ok(Ok(()))
     }

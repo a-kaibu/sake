@@ -32,11 +32,12 @@ pub(super) fn load_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, fi
     let Some(Object::File(key)) = ctx.core().handles.get(file) else { return Err(state("写像のファイルのハンドルが無い")) };
     let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
     let (token, path) = (open.token(), open.path().clone());
-    let Load { len, asked, protect, name } = load;
+    let Load { len, asked, protect, name, image } = load;
+    let purpose = if image { Purpose::Image } else { Purpose::Mapping };
     let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Read { file: token, offset: 0, len: asked }), Some(key))? else {
         return Err(unsupported(api, Kernel32Case::FileMappingOutOfResources));
     };
-    ctx.dll_mut().section_reads.insert(io, SectionRead { purpose: Purpose::Mapping, api: called(crate::TABLES, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
+    ctx.dll_mut().section_reads.insert(io, SectionRead { purpose, api: called(crate::TABLES, api)?, path: Some(path), len, asked, protect, name, writes: Vec::new() });
     Ok(Reply::Block(Pending::Whole { io, file: key, reader: Whole::Section, answer: None }))
 }
 
@@ -53,7 +54,7 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, finished: Finished<'_>) -
     {
         let (_, core, env) = ctx.parts();
         match read.purpose {
-            Purpose::Mapping => core.files.end(file, 0, None, env.host),
+            Purpose::Mapping | Purpose::Image => core.files.end(file, 0, None, env.host),
             // データファイルのために開いたファイルは読み終えたら閉じる。
             Purpose::Datafile { .. } => core.files.finish_reading(file, u64::from(read.asked), env.host),
         }
@@ -61,12 +62,18 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, finished: Finished<'_>) -
     let Some(bytes) = whole_bytes(outcome, u64::from(read.asked), data)? else {
         return Err(unsupported(read.api.name, Kernel32Case::FileMappingReadFailed));
     };
+    if read.purpose == Purpose::Image {
+        if !read.writes.is_empty() {
+            return Err(unsupported(read.api.name, Kernel32Case::UnmeasuredImageMapping));
+        }
+        return super::image::placed(ctx, read.api.name, bytes, read.path);
+    }
     // データファイルの資源は、写像に入れる中身から引く。
     let datafile = match read.purpose {
-        Purpose::Mapping => None,
+        Purpose::Mapping | Purpose::Image => None,
         Purpose::Datafile { exclusive } => Some((crate::dynamic::datafile::resources(read.api.name, bytes)?, exclusive)),
     };
-    let load = Load { len: read.len, asked: read.asked, protect: read.protect, name: read.name };
+    let load = Load { len: read.len, asked: read.asked, protect: read.protect, name: read.name, image: false };
     let written = std::iter::once((0, bytes)).chain(read.writes.iter().map(|(offset, data)| (*offset, data.bytes())));
     let (answer, made) = create::backed(sections(ctx), load, written).map_err(|halt| ended(read.api.name, halt))?;
     if let Some(key) = made {

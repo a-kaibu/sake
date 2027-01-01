@@ -7,6 +7,7 @@ use sake_save::Save;
 use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::{BackingId, ProcessId};
+use crate::pe::PageRights;
 
 use super::{SectionKey, SectionProtect};
 use crate::end::End;
@@ -34,12 +35,25 @@ pub struct Section {
     handles_open: bool,
     /// 裏のファイルの道筋 (ページファイルの写像は None)。
     pub file: Option<FoldedPath>,
+    /// 像の写像 (SEC_IMAGE) の置き方。
+    pub image: Option<ImagePages>,
+}
+
+/// 像の写像の置き方。実体はこの基底へ再配置した内容を持つ。
+#[derive(Debug, Save)]
+pub struct ImagePages {
+    /// 再配置した基底 (見え方は、空いていればここへ置く)。
+    pub base: u32,
+    /// ページごとの権限。`None` のページは予約だけ。
+    pub pages: Vec<Option<PageRights>>,
 }
 
 /// 表から外した写像の、放すべき実体の参照 ([`release`] が放す)。
 #[derive(Debug)]
 #[must_use]
 pub struct Unused {
+    /// 外した写像の鍵。
+    key: SectionKey,
     /// 内容の実体。
     backing: BackingId,
     /// 参照を一つずつ持つプロセス。
@@ -53,6 +67,8 @@ pub struct Mappings {
     pub sections: BTreeMap<SectionKey, Section>,
     /// 次の鍵の番号。
     next: u32,
+    /// 像の写像を作ったファイルの基底。同じファイルの像は同じ基底になる (guest/imageview.golden の remapped_same・other_same)。
+    pub image_bases: BTreeMap<FoldedPath, u32>,
 }
 
 impl Mappings {
@@ -100,7 +116,7 @@ impl Mappings {
     pub fn insert(&mut self, backing: BackingId, holder: ProcessId, len: u32, protect: SectionProtect, reserve: bool, file: Option<FoldedPath>) -> Result<SectionKey, End> {
         let key = SectionKey::new(self.next);
         self.next = self.next.checked_add(1).ok_or(state("写像の鍵の番号"))?;
-        self.sections.insert(key, Section { backing, holders: BTreeSet::from([holder]), len, protect, reserve, committed: BTreeSet::new(), views: 0, handles_open: true, file });
+        self.sections.insert(key, Section { backing, holders: BTreeSet::from([holder]), len, protect, reserve, committed: BTreeSet::new(), views: 0, handles_open: true, file, image: None });
         Ok(key)
     }
 
@@ -136,7 +152,7 @@ impl Mappings {
         if !unused {
             return None;
         }
-        self.sections.remove(&key).map(|section| Unused { backing: section.backing, holders: section.holders })
+        self.sections.remove(&key).map(|section| Unused { key, backing: section.backing, holders: section.holders })
     }
 }
 
@@ -146,7 +162,8 @@ impl Mappings {
 /// - 拒む: kome が放すのを拒めば `End`
 /// - 後: 生きているプロセスの持つ実体の参照を全て放した @test(sake::guests filemap2::the_default_host_matches_windows) @test(sake::guests sharemap::the_default_host_matches_windows)
 /// - 失敗: 変えうる env — 途中のプロセスまで放して止まる
-pub fn release(env: &mut crate::win::Env<'_>, unused: Unused) -> Result<(), End> {
+pub fn release(env: &mut crate::win::Env<'_>, files: &mut crate::svc::files::Files, unused: Unused) -> Result<(), End> {
+    files.unimage(unused.key.number());
     for holder in unused.holders {
         if env.kernel.process_phase(holder) == Ok(kome::ProcessPhase::Alive) {
             env.kernel.release_backing(holder, unused.backing)?;

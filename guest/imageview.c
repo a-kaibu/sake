@@ -80,6 +80,12 @@ static int low_image_base(const unsigned char *view) {
 }
 
 static void region(const char *name, const void *at, const unsigned char *view) {
+#ifdef _WIN64
+    /* x64 の MEMORY_BASIC_INFORMATION は形が違うので、見え方の権限は 32 ビット版の記録で確かめる。 */
+    (void)name;
+    (void)at;
+    (void)view;
+#else
     INFO info;
     put(name);
     put(":\r\n");
@@ -92,6 +98,7 @@ static void region(const char *name, const void *at, const unsigned char *view) 
     value("state", info.state);
     value("protect", info.protect);
     value("type", info.type);
+#endif
 }
 
 static HANDLE map_file(LPCWSTR name, DWORD protect) {
@@ -268,10 +275,11 @@ static void look(const unsigned char *view, DWORD file_size) {
         put("section ");
         put(name);
         put(":\r\n");
-        for (j = 0; j < virtual_size && j < raw_size; j++) {
+        /* 節の中身の後ろも、ファイルの生の中身の終わりまでは写り、その後ろは 0。 */
+        for (j = 0; j < raw_size && j < ((virtual_size + 0xFFF) & ~0xFFFu); j++) {
             different += view[rva + j] != file_bytes[raw + j];
         }
-        for (j = virtual_size < raw_size ? virtual_size : raw_size; j < ((virtual_size + 0xFFF) & ~0xFFFu); j++) {
+        for (j = raw_size; j < ((virtual_size + 0xFFF) & ~0xFFFu); j++) {
             tail += view[rva + j] != 0;
         }
         value("rva", rva);

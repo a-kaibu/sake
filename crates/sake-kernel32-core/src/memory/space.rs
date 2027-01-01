@@ -134,6 +134,8 @@ pub enum Origin {
     SoundBuffer,
     /// 写像の見え方。
     View(View),
+    /// 像の写像 (SEC_IMAGE) の見え方。
+    ImageView(SectionKey),
 }
 
 /// `VirtualQuery` の型の答え方。
@@ -162,7 +164,7 @@ impl Origin {
             | Self::ThreadTls
             | Self::Com
             | Self::DibBits => Shape::Same(MEM_PRIVATE),
-            Self::Image => Shape::Same(MEM_IMAGE),
+            Self::Image | Self::ImageView(_) => Shape::Same(MEM_IMAGE),
             Self::View(_) => Shape::Same(MEM_MAPPED),
             Self::Surface => Shape::Unmeasured(Kernel32Case::AddressInSurfacePixels),
             Self::GlTexts => Shape::Unmeasured(Kernel32Case::AddressInGlTexts),
@@ -190,6 +192,7 @@ impl Allocation {
             Origin::View(view) => Some(view),
             Origin::Virtual
             | Origin::Image
+            | Origin::ImageView(_)
             | Origin::Stack
             | Origin::Heap
             | Origin::CreatedHeap
@@ -201,6 +204,16 @@ impl Allocation {
             | Origin::ScriptTables
             | Origin::GlTexts
             | Origin::SoundBuffer => None,
+        }
+    }
+
+    /// 像の写像の見え方も含め、見せている写像。
+    #[must_use]
+    pub const fn section(self) -> Option<SectionKey> {
+        match (self.origin, self.mapped_view()) {
+            (Origin::ImageView(key), _) => Some(key),
+            (_, Some(view)) => Some(view.section),
+            _ => None,
         }
     }
 }

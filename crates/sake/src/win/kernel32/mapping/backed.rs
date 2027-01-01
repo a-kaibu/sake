@@ -29,6 +29,8 @@ pub(in crate::win) type SectionReads = BTreeMap<IoId, SectionRead>;
 pub enum Purpose {
     /// 呼んだプログラムの写像 (CreateFileMapping)。
     Mapping,
+    /// 像の写像 (SEC_IMAGE)。
+    Image,
     /// データとして読み込むモジュール (LOAD_LIBRARY_AS_DATAFILE)。`exclusive` は他の書き込みを断る
     /// (LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE)。
     Datafile {
@@ -74,6 +76,9 @@ pub fn written(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileKey, offset: u64, data
         }
     }
     for section in dll.mappings.sections.values() {
+        if section.file.as_ref() == Some(path) && section.image.is_some() {
+            return Err(crate::end::End::Unsupported(crate::end::Unsupported::Api { api: "WriteFile", case: crate::win::cases::Kernel32Case::UnmeasuredImageMapping.into() }));
+        }
         if section.file.as_ref() != Some(path) {
             continue;
         }

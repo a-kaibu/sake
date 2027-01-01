@@ -31,9 +31,42 @@ impl Files {
         self.pins.remove(&pin);
     }
 
-    /// `path` に残る条件が `opening` とぶつかるか。
+    /// 道筋 `path` のファイルに、番号 `image` の像の写像が残ると覚える。
+    ///
+    /// # 契約
+    /// - 後: [`Files::unimage`] するまで、書く開き方は共有の衝突になり、[`Files::imaged`] は真 @test(an_image_refuses_writers_until_released)
+    pub fn image(&mut self, image: u32, path: FoldedPath) {
+        self.images.insert(image, path);
+    }
+
+    /// 番号 `image` の像の写像を忘れる (像でない写像の番号なら何もしない)。
+    ///
+    /// # 契約
+    /// - 後: 番号 `image` の像は無い @test(an_image_refuses_writers_until_released)
+    pub fn unimage(&mut self, image: u32) {
+        self.images.remove(&image);
+    }
+
+    /// 像の写像の残るファイル `from` を `to` へ移した。
+    ///
+    /// # 契約
+    /// - 後: `from` の像は `to` に付く @test(an_image_refuses_writers_until_released)
+    pub fn image_moved(&mut self, from: &FoldedPath, to: &FoldedPath) {
+        for held in self.images.values_mut().filter(|held| *held == from) {
+            held.clone_from(to);
+        }
+    }
+
+    /// `path` のファイルに像の写像が残るか。残る間は消せない (guest/imageview.golden の deleted)。
+    #[must_use]
+    pub fn imaged(&self, path: &FoldedPath) -> bool {
+        self.images.values().any(|held| held == path)
+    }
+
+    /// `path` に残る条件が `opening` とぶつかるか。像の写像の残るファイルは、書くために開けない。
     pub(super) fn pinned(&self, path: &FoldedPath, opening: Opening) -> bool {
-        self.pins.values().any(|(held, exclusive)| held == path && kept(*exclusive).clashes(opening))
+        let image = self.imaged(path) && kept(true).clashes(opening);
+        image || self.pins.values().any(|(held, exclusive)| held == path && kept(*exclusive).clashes(opening))
     }
 
     /// 消えた名前 `path` の条件を忘れる。
@@ -64,5 +97,22 @@ mod tests {
         files.pin(2, path.clone(), true);
         files.removed(&path, Entry::File, 1);
         assert!(files.name_obstacle(&path, writer).is_none());
+    }
+
+    #[test]
+    fn an_image_refuses_writers_until_released() {
+        let path: FoldedPath = HostPath::new(vec!["a.dll".into()]).folded();
+        let moved: FoldedPath = HostPath::new(vec!["b.dll".into()]).folded();
+        let mut files = Files::default();
+        let mut writer = kept(false);
+        writer.access.write = true;
+        files.image(1, path.clone());
+        assert!(files.imaged(&path));
+        assert!(files.name_obstacle(&path, writer).is_some());
+        assert!(files.name_obstacle(&path, kept(false)).is_none());
+        files.image_moved(&path, &moved);
+        assert!(files.imaged(&moved) && !files.imaged(&path));
+        files.unimage(1);
+        assert!(!files.imaged(&moved));
     }
 }

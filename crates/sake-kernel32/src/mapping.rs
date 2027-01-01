@@ -4,6 +4,7 @@
 //! [`crate::win::kernel32::vm`] の見え方の部分。ファイルを裏にする写像の中身の読み込みは [`backed`] にある。
 
 pub mod backed;
+mod image;
 
 use sake::end::End;
 use sake::win::Reply;

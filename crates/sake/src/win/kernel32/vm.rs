@@ -263,6 +263,7 @@ impl Windows {
     }
 }
 
+mod image_view;
 mod maps;
 mod view;
 
