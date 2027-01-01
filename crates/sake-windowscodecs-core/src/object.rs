@@ -1,5 +1,6 @@
 //! COM の面と、物の種類。
 
+use crate::color::ColorContext;
 use sake_image::{Container, Palette};
 use sake_save::Save;
 
@@ -51,6 +52,8 @@ pub enum Face {
     Info,
     /// 画素の形式の IWICPixelFormatInfo と IWICPixelFormatInfo2。
     FormatInfo,
+    /// IWICColorContext。
+    ColorContext,
 }
 
 /// WIC の物の種類と状態。
@@ -60,6 +63,8 @@ pub enum Object {
     Factory,
     /// パレット。
     Palette(Palette),
+    /// 色のコンテキスト。
+    ColorContext(ColorContext),
     /// ビットマップ。
     Bitmap(Bitmap),
     /// ビットマップの据え付け。
@@ -106,6 +111,7 @@ impl Object {
         match self {
             Object::Factory => Face::Factory,
             Object::Palette(_) => Face::Palette,
+            Object::ColorContext(_) => Face::ColorContext,
             Object::Bitmap(_) | Object::GuestBitmap(_) => Face::Bitmap,
             Object::Lock(_) => Face::Lock,
             Object::Converter(_) => Face::Converter,
@@ -136,7 +142,7 @@ impl Object {
                     Kind::Clipper
                 }
             }
-            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) => Kind::Filter,
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) => Kind::Filter,
         }
     }
 
@@ -148,7 +154,7 @@ impl Object {
     pub fn holds(&self) -> Vec<u32> {
         match self {
             // ゲストの作った源への参照は、Release がゲストを呼んで返す (DLL の Release)。
-            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::ColorContext(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),

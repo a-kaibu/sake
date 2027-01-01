@@ -53,7 +53,7 @@ macro_rules! factory_slots {
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapClipper", step(factories) calls::CreateBitmapClipper)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFlipRotator", step(factories) calls::CreateBitmapFlipRotator)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateStream", step(factories) calls::CreateStream)),
-            Slot::Missing("IWICImagingFactory::CreateColorContext"),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateColorContext", step(factories) calls::CreateColorContext)),
             Slot::Missing("IWICImagingFactory::CreateColorTransformer"),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmap", step(created::bitmaps) creating::CreateBitmap)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateBitmapFromSource", step(counting) sources::CreateBitmapFromSource)),

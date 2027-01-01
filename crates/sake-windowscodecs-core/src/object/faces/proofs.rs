@@ -8,6 +8,7 @@ use crate::turning::Turning;
 const MAIN: [(Face, [u8; 16]); 12] = [
     (Face::Factory, IID_FACTORY),
     (Face::Palette, IID_PALETTE),
+    (Face::ColorContext, IID_COLOR),
     (Face::Bitmap, IID_BITMAP),
     (Face::Lock, IID_LOCK),
     (Face::Converter, IID_CONVERTER),

@@ -9,6 +9,7 @@ extern crate flux_core;
 
 pub mod bitmap;
 pub mod cases;
+pub mod color;
 pub mod converter;
 pub mod decoder;
 pub mod factory;

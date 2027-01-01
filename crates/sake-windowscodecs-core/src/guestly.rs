@@ -27,6 +27,14 @@ pub(crate) fn pointed(guest: &mut Guest<'_>, out: WordOut, address: u32) -> Resu
     guest.write(out.at(), &out.width().address(address))
 }
 
+/// 呼んだプログラムの番地の幅で `at` に置かれた番地。4 GB 以上の番地は、WIC の物の番地でないので止まる。
+pub(crate) fn pointer_at(guest: &mut Guest<'_>, at: WordOut) -> Result<u32, Halt> {
+    match at.width() {
+        Word::Narrow => Ok(u32::from_le_bytes(guest.read(at.at())?)),
+        Word::Wide => u32::try_from(u64::from_le_bytes(guest.read(at.at())?)).map_err(|_| foreign()),
+    }
+}
+
 /// QueryInterface の引数。IID と、インターフェイスの番地を受ける幅 `word` の場所。
 pub(crate) fn queried_of(word: Word, iid: [u8; 16]) -> Vec<Argument> {
     vec![Argument::Block(iid.to_vec()), Argument::Block(word.address(0))]

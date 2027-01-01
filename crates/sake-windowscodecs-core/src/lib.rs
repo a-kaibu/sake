@@ -13,6 +13,7 @@ mod testing;
 pub mod bitmap;
 pub mod buffer;
 pub mod cases;
+pub mod color;
 pub mod converting;
 pub mod decoder;
 pub mod factory;

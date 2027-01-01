@@ -153,7 +153,7 @@ pub fn rows<P: Pictures>(host: &mut P, this: u32, rect: Rect) -> Read<P> {
         }
         Object::Decoder(_) => host.frame(this, rect, Shrink::Whole).map_err(Stopped::Host),
         Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(Unread::Foreign.into()),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Err(Unread::Stranger.into()),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) => Err(Unread::Stranger.into()),
     }
 }
 

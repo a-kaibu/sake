@@ -105,7 +105,7 @@ impl State<'_> {
                 Asked::Format => Outside::Format(scaled.scaler.format()),
                 Asked::Resolution => forward(scaled.source, false, false),
             },
-            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => return Ok(None),
+            Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) => return Ok(None),
         };
         Ok(Some(outside))
     }

@@ -46,7 +46,7 @@ pub(super) fn over(objects: &Objects, this: u32) -> Option<u32> {
     let under = match objects.kind_ref(this)? {
         Object::Scaler(Scaling::Ready(scaling)) => scaling.source,
         Object::Turner(Turning::Ready(turner)) => turner.source,
-        Object::Scaler(Scaling::New | Scaling::Refused(_)) | Object::Turner(Turning::New | Turning::Refused(_)) | Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) | Object::GuestDirect(_) | Object::GuestDirectScaler(_) => return None,
+        Object::Scaler(Scaling::New | Scaling::Refused(_)) | Object::Turner(Turning::New | Turning::Refused(_)) | Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Stream(_) | Object::Decoder(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestScaler(_) | Object::GuestBitmap(_) | Object::GuestDirect(_) | Object::GuestDirectScaler(_) => return None,
     };
     (streamed(objects, under) == Some(Container::Jpeg)).then_some(under)
 }

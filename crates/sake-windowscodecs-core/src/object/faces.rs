@@ -22,6 +22,8 @@ const IID_COMPONENTS: [u8; 16] = guid(0x412D0C3A_9650_44FA_AF5B_DD2A06C8E8FB);
 const IID_DECODER: [u8; 16] = guid(0x9EDDE9E7_8DEE_47EA_99DF_E6FAF2ED44BF);
 /// IID_IWICPalette。
 const IID_PALETTE: [u8; 16] = guid(0x00000040_A8F2_4877_BA0A_FD2B6645FB94);
+/// IID_IWICColorContext。
+const IID_COLOR: [u8; 16] = guid(0x3C613A02_34B2_44EA_9A7C_45AEA9C6FD6D);
 /// IID_IWICBitmapSource。
 const IID_SOURCE: [u8; 16] = guid(0x00000120_A8F2_4877_BA0A_FD2B6645FB94);
 /// IID_IWICBitmap。
@@ -101,10 +103,11 @@ pub fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCa
         IID_SOURCE => {
             return Ok(match main {
                 Face::Bitmap | Face::Converter | Face::Clipper | Face::Turner | Face::Scaler | Face::Frame(_) => Some(main),
-                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock | Face::Stream | Face::Decoder | Face::FrameUnknown(_) | Face::Reader | Face::Names | Face::Info | Face::FormatInfo => None,
+                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock | Face::Stream | Face::Decoder | Face::FrameUnknown(_) | Face::Reader | Face::Names | Face::Info | Face::FormatInfo | Face::ColorContext => None,
             });
         }
         IID_PALETTE => Face::Palette,
+        IID_COLOR => Face::ColorContext,
         IID_BITMAP => Face::Bitmap,
         IID_LOCK => Face::Lock,
         IID_CONVERTER => Face::Converter,

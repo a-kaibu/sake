@@ -40,6 +40,8 @@ pub(super) enum Purpose {
     Decoder(WordOut),
     /// [`Purpose::Decoder`] を WICDecodeMetadataCacheOnLoad で。
     Loaded(WordOut),
+    /// 番地の色のコンテキストにプロファイルを持たせる (IWICColorContext::InitializeFromFilename)。
+    Color(u32),
 }
 
 impl Purpose {
@@ -47,6 +49,7 @@ impl Purpose {
     const fn api(self) -> &'static str {
         match self {
             Purpose::Stream(_) => "IWICStream::InitializeFromFilename",
+            Purpose::Color(_) => "IWICColorContext::InitializeFromFilename",
             Purpose::Decoder(_) | Purpose::Loaded(_) => "IWICImagingFactory::CreateDecoderFromFilename",
         }
     }
@@ -77,6 +80,11 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va, access: u32
         Ok(Ok(Started::Missing)) => WinError::FILE_NOT_FOUND,
         Ok(Err(Unstarted::NoDirectory)) => WinError::PATH_NOT_FOUND,
         Ok(Err(Unstarted::Shared)) => WinError::SHARING_VIOLATION,
+        // 空のファイルは、長さ 0 のプロファイル。
+        Ok(Ok(Started::Empty)) if let Purpose::Color(this) = purpose => {
+            loaded(ctx, api, this, Rc::default())?;
+            return ctx.fail(WinError::SUCCESS, S_OK);
+        }
         Ok(Ok(Started::Empty) | Err(Unstarted::Unopenable | Unstarted::TooLarge | Unstarted::NoResources)) => return Err(unsupported(api, WindowscodecsCase::UnopenableFile)),
         Err(reply) => return Ok(reply),
     };
@@ -103,6 +111,11 @@ pub(super) fn read_through(ctx: &mut Ctx<'_, '_, Windowscodecs>, Finished { io, 
             ctx.dll_mut().held.insert(number, Held { key: file, bytes });
             Ok(Answered { value: S_OK, error: WinError::SUCCESS })
         }
+        Purpose::Color(this) => {
+            needs::close_file(ctx, file);
+            loaded(ctx, api, this, bytes)?;
+            Ok(Answered { value: S_OK, error: WinError::SUCCESS })
+        }
         Purpose::Decoder(out) => {
             let number = decoder::file_flow(ctx.dll_mut(), Held { key: file, bytes })?;
             Ok(Answered { value: decoder::from_file(ctx, api, number, out, false)?, error: WinError::SUCCESS })
@@ -112,4 +125,14 @@ pub(super) fn read_through(ctx: &mut Ctx<'_, '_, Windowscodecs>, Finished { io, 
             Ok(Answered { value: decoder::from_file(ctx, api, number, out, true)?, error: WinError::SUCCESS })
         }
     }
+}
+
+/// 番地 `this` の色のコンテキストにプロファイルを持たせる。
+///
+/// # 契約
+/// - 拒む: 読んでいる間に色のコンテキストが無くなるか、中身が変われば `End`
+/// - 後: 中身はそのプロファイル @test(sake::guests wiccc::the_default_host_matches_windows)
+fn loaded(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, bytes: Rc<[u8]>) -> Result<(), End> {
+    let held = sake_windowscodecs_core::color::Colors::color_mut(ctx.dll_mut(), this).ok_or_else(|| unsupported(api, WindowscodecsCase::NotWicObject))?;
+    held.load(bytes).map_err(|_| unsupported(api, WindowscodecsCase::NotWicObject))
 }
