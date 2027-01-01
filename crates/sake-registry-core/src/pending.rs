@@ -42,7 +42,7 @@ pub fn postpone_rename(mut keys: Keys<'_>, (source, target, present): (Va, Va, F
         Some(Value { data: Data::Text(..) | Data::Bytes(..), .. }) | None => &[],
     };
     let data = Data::Text(TextKind::Multi, appended(existing, &pending));
-    node.store(name, data);
+    node.values.store(name, data);
     keys.registry.touch(key, keys.now);
     Ok(Answer::new(present.0))
 }
