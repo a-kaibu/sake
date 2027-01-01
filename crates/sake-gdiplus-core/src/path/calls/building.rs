@@ -19,12 +19,21 @@ pub(super) fn edit(state: State<'_>, path: GpPath, change: impl FnOnce(&mut Path
     }
 }
 
+/// 道へ足すゲストの点の数。道が NULL か数が 0 なら InvalidParameter、数が負なら OutOfMemory。
+pub(super) fn counted(path: GpPath, count: DataLength) -> Result<usize, Status> {
+    let count = usize::try_from(count.0.cast_signed()).map_err(|_| Status::OutOfMemory)?;
+    if path.0 == 0 || count == 0 {
+        return Err(Status::InvalidParameter);
+    }
+    Ok(count)
+}
+
 /// ゲストの点の並びを足す。
 fn listed(mut state: State<'_>, path: GpPath, (at, count): (Va, DataLength), real: fn(u32) -> Real, add: fn(&mut Path, &[Point]) -> Status) -> Result<Answer, Halt> {
-    let Ok(count) = usize::try_from(count.0.cast_signed()) else { return Ok(answer(Status::OutOfMemory)) };
-    if path.0 == 0 || count == 0 {
-        return Ok(answer(Status::InvalidParameter));
-    }
+    let count = match counted(path, count) {
+        Ok(count) => count,
+        Err(status) => return Ok(answer(status)),
+    };
     let points = state.points((at, count), real)?;
     edit(state, path, |found| add(found, &points))
 }

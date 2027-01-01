@@ -18174,6 +18174,20 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipcrv"
+about = "GDI+ の点を通る曲線を道へ足す"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipcrvd"
+about = "GDI+ の点を通る曲線の枠線と塗り"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "dwabs"
 about = "DirectWrite: 集まりに無い家族の名前を指定したレイアウト"
 golden = true
