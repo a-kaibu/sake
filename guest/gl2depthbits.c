@@ -3,6 +3,10 @@
  */
 #include "glmsaa.h"
 
+IMPORT HDC WINAPI wglGetCurrentDC(void);
+IMPORT int WINAPI GetPixelFormat(HDC dc);
+IMPORT int WINAPI DescribePixelFormat(HDC dc, int number, UINT size, PIXELFORMATDESCRIPTOR *held);
+
 static const DWORD FORMATS[] = {0x81A5, 0x81A6, 0x81A7, 0x1902, 0x88F0};
 static const float CLEARS[] = {0.5f, 0.25f, 0.1f, 0.33333334f, 0.75f, 0.999f, 0.0000001f, 0.50000006f};
 
@@ -65,6 +69,19 @@ static void measured(DWORD format) {
     line("error", glGetError());
 }
 
+/* ウィンドウに選ばれた形式の番号と奥行きのビット数。 */
+static void window_format(void) {
+    static PIXELFORMATDESCRIPTOR held;
+    static int bits;
+    HDC dc = wglGetCurrentDC();
+    int number = GetPixelFormat(dc);
+    DescribePixelFormat(dc, number, sizeof held, &held);
+    glGetIntegerv(0x0D56, &bits);
+    line("number", (DWORD)number);
+    line("described depth", held.depth_bits);
+    line("depth bits", (DWORD)bits);
+}
+
 void entry(void) {
     int i;
     msaa_start();
@@ -74,6 +91,7 @@ void entry(void) {
     /* ウィンドウの面。 */
     bind_frame(0x8D40, 0);
     line("window", 0);
+    window_format();
     for (i = 0; i < (int)(sizeof CLEARS / sizeof CLEARS[0]); i++) {
         glClearDepth((double)CLEARS[i]);
         glClear(0x100);
