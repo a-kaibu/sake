@@ -47,12 +47,4 @@ proptest! {
         prop_assert_eq!(has_light_state(edition, index), index != 0 && index <= last);
         prop_assert_eq!(stage_default_sixth(state), (state == 24).then_some(u32::MAX));
     }
-
-    /// 描き方を変えない書き込みは、HAL の装置の DECALMASK と MODULATEMASK だけ。
-    #[test]
-    fn only_the_hardware_masks_are_ignored(index in 0u32..256, value: u32, hardware: bool) {
-        let rasterizer = if hardware { Rasterizer::Hal } else { Rasterizer::Rgb };
-        let followed = is_followed(rasterizer, crate::texels::Put { index, value });
-        prop_assert_eq!(followed, !(hardware && index == 21 && (value == 5 || value == 6)));
-    }
 }

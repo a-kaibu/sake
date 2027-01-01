@@ -164,7 +164,17 @@ impl Scene<'_> {
     pub fn is_measured(&self) -> bool {
         let renders = (0..).zip(self.states).all(|(index, value)| state_default(Rasterizer::Hal, index) == Some(*value) || state_is_measured(index, *value) || *value == 0 && state_default(Rasterizer::Hal, index).is_none());
         let stages = self.stages.iter().all(|(stage, index, value)| *value == texstate_default(crate::texels::Stage { stage: *stage, state: *index }) || *stage == 0 && stage_is_measured(*index, *value));
-        renders && stages
+        renders && stages && !self.blends_bare_texels()
+    }
+
+    /// テクスチャの色をそのまま、直線の補間で読んで、混ぜて描くか。実機はこの組だけ丸めが違う (guest/d3d6hal.c)。
+    fn blends_bare_texels(&self) -> bool {
+        const SELECTARG1: u32 = 2;
+        const SELECTARG2: u32 = 3;
+        const TEXTURE: u32 = 2;
+        const LINEAR: u32 = 2;
+        let bare = self.word(1) == SELECTARG1 && self.word(2) == TEXTURE || self.word(1) == SELECTARG2 && self.word(3) == TEXTURE;
+        self.state(27) != 0 && self.texture.is_some() && bare && (self.word(16) == LINEAR || self.word(17) == LINEAR)
     }
 }
 

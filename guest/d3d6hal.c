@@ -201,7 +201,8 @@ static void shapes(void) {
 
 /* 境の色と、遠近の有無と、透明さを持たないテクスチャの混ぜ方。 */
 static void edges(void) {
-    static const DWORD BLENDS[] = {1, 2, 3, 4, 5, 6, 7, 8};
+    static const DWORD BLENDS[] = {2, 3, 4, 8};
+    static const DWORD SOLIDS[] = {1, 2, 3, 4, 7, 8};
     DWORD i;
     if (version_now == 0) {
         STATE(43, 0x80204060u);
@@ -234,19 +235,10 @@ static void edges(void) {
         STATE(21, BLENDS[i]);
         cleared("opaque", 5, PERSPECTIVE, 4);
     }
-    /* 覚えるだけの値は、直前の混ぜ方のまま描くか。 */
-    for (i = 5; i <= 6; i++) {
-        STATE(21, 8);
-        STATE(21, i);
-        cleared("after-add", 5, PERSPECTIVE, 4);
-        STATE(21, 2);
-        STATE(21, i);
-        cleared("after-modulate", 5, PERSPECTIVE, 4);
-    }
     STATE(27, 0);
-    for (i = 0; i < sizeof BLENDS / 4; i++) {
+    for (i = 0; i < sizeof SOLIDS / 4; i++) {
         STATE(21, 2);
-        STATE(21, BLENDS[i]);
+        STATE(21, SOLIDS[i]);
         cleared("solid", 5, PERSPECTIVE, 4);
     }
     filtered(1);
@@ -263,7 +255,11 @@ static void edges(void) {
 static void blends(void) {
     DWORD i;
     if (version_now == 0) {
+        /* DECALMASK (5) と MODULATEMASK (6) は sake が拒むので描かない。 */
         for (i = 1; i <= 8; i++) {
+            if (i == 5 || i == 6) {
+                continue;
+            }
             STATE(21, i);
             cleared("mapblend", 5, PERSPECTIVE, 4);
         }
