@@ -23,32 +23,44 @@ const fn product(a: u8, b: u8) -> u8 {
     sum
 }
 
-/// S ボックス: 逆元 (0 は 0) のアフィン変換。逆元は 254 乗。
-const fn substitute(value: u8) -> u8 {
-    let (mut inverse, mut power) = (1, 0);
-    while power < 254 {
-        inverse = product(inverse, value);
-        power += 1;
+/// GF(2^8) の逆元 (0 は 0)。254 乗。
+const fn reciprocal(value: u8) -> u8 {
+    let (mut result, mut base, mut exponent) = (1, value, 254u8);
+    while exponent != 0 {
+        if exponent & 1 != 0 {
+            result = product(result, base);
+        }
+        base = product(base, base);
+        exponent >>= 1;
     }
+    result
+}
+
+/// S ボックス: 逆元のアフィン変換。
+const fn substitute(value: u8) -> u8 {
+    let inverse = reciprocal(value);
     inverse ^ inverse.rotate_left(1) ^ inverse.rotate_left(2) ^ inverse.rotate_left(3) ^ inverse.rotate_left(4) ^ 0x63
 }
 
-/// 全ての値の S ボックスと、その逆。
-const fn tables() -> ([u8; 256], [u8; 256]) {
-    let (mut forward, mut backward) = ([0; 256], [0; 256]);
-    let mut value = 0u8;
-    loop {
-        let substituted = substitute(value);
-        forward[value as usize] = substituted;
-        backward[substituted as usize] = value;
-        if value == u8::MAX {
-            return (forward, backward);
-        }
-        value += 1;
-    }
+/// 逆の S ボックス: アフィン変換の逆の逆元。
+const fn unsubstitute(value: u8) -> u8 {
+    reciprocal(value.rotate_left(1) ^ value.rotate_left(3) ^ value.rotate_left(6) ^ 0x05)
 }
 
-const TABLES: ([u8; 256], [u8; 256]) = tables();
+/// 全ての値の S ボックス (`decrypting` なら逆) の表。
+const fn table(decrypting: bool) -> [u8; 256] {
+    let mut out = [0; 256];
+    let mut rest: &mut [u8] = &mut out;
+    let mut value = 0u8;
+    while let [first, tail @ ..] = rest {
+        *first = if decrypting { unsubstitute(value) } else { substitute(value) };
+        rest = tail;
+        value = value.wrapping_add(1);
+    }
+    out
+}
+
+const TABLES: ([u8; 256], [u8; 256]) = (table(false), table(true));
 
 fn lookup(table: &[u8; 256], value: u8) -> u8 {
     table.get(usize::from(value)).copied().absent(Absent::PastEnd, 0)

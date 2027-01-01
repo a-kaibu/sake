@@ -191,10 +191,7 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
     let op = match opcode {
         0x10 | 0x11 | 0x28 | 0x29 | 0x2A | 0x2B | 0x2C | 0x2D | 0x2E | 0x2F | 0x12..=0x17 | 0x50..=0x5F | 0xC2 | 0xC6 => float_op(cur, prefixes, prefix, opcode)?,
         0x7C | 0x7D | 0xD0 if matches!(prefix, Mandatory::Op | Mandatory::Repne) => float_op(cur, prefixes, prefix, opcode)?,
-        0xF0 if prefix == Mandatory::Repne => {
-            let (reg, rm) = modrm(cur, prefixes)?;
-            Sse::Move { aligned: false, way: Way::Load, xmm: reg, other: Xmm::Mem(rm.mem()?) }
-        }
+        0xF0 if prefix == Mandatory::Repne => unaligned_load(cur, prefixes)?,
         0x18 => {
             let _ = modrm(cur, prefixes)?;
             Sse::Hint
@@ -221,6 +218,14 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
         _ => return Ok(None),
     };
     Ok(Some(Op::Sse(op)))
+}
+
+/// LDDQU: 揃っていなくてよいメモリからの 128 ビットの読み。
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes) -> Result<Sse, DecodeError>[#ok]
+    ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
+fn unaligned_load(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<Sse, DecodeError> {
+    let (reg, rm) = modrm(cur, prefixes)?;
+    Ok(Sse::Move { aligned: false, way: Way::Load, xmm: reg, other: Xmm::Mem(rm.mem()?) })
 }
 
 /// 浮動小数点と、その動かし・変換の命令。
