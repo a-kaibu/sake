@@ -9,12 +9,17 @@ use sake_winapi::word::Word;
 use super::*;
 use crate::testing::Window;
 
-/// 四つの番地の幅でない語を順に入れた構造体の命令を読む (幅は 32 ビット)。
-fn asked(words: [u32; 4], command: u32, flags: u32) -> Result<Result<Asked, Code>, Halt> {
+/// 語を順に入れた、32 ビットの構造体を `read` で読む。
+pub(super) fn reading<T>(words: &[u32], read: impl FnOnce(&mut Guest<'_>, Params) -> T) -> T {
     let mut memory = Window::default();
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     Guest::sole(&mut memory).write(Va::new(Window::BASE), &bytes).expect("構造体を書く");
-    wave_command(&mut Guest::sole(&mut memory), Params { width: Word::Narrow, at: Va::new(Window::BASE) }, Message { number: command, flags })
+    read(&mut Guest::sole(&mut memory), Params { width: Word::Narrow, at: Va::new(Window::BASE) })
+}
+
+/// 四つの語の構造体の命令を読む。
+fn asked(words: [u32; 4], number: u32, flags: u32) -> Result<Result<Asked, Code>, Halt> {
+    reading(&words, |guest, params| wave_command(guest, params, Message { number, flags }))
 }
 
 /// 測った命令の番号と、受ける旗。

@@ -1,18 +1,13 @@
 //! 動画の装置の構造体の命令の読み方。
 
 use proptest::prelude::*;
-use sake_winapi::guest::{Guest, Va};
-use sake_winapi::word::Word;
 
+use super::super::tests::reading;
 use super::*;
-use crate::testing::Window;
 
-/// 語の並びの構造体の命令を読む (幅は 32 ビット)。
+/// 五つの語の構造体の命令を読む。
 fn asked(words: [u32; 5], number: u32, flags: u32) -> Result<Result<MovieCommand, Code>, Halt> {
-    let mut memory = Window::default();
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-    Guest::sole(&mut memory).write(Va::new(Window::BASE), &bytes).expect("構造体を書く");
-    movie_command(&mut Guest::sole(&mut memory), Params { width: Word::Narrow, at: Va::new(Window::BASE) }, Message { number, flags })
+    reading(&words, |guest, params| movie_command(guest, params, Message { number, flags }))
 }
 
 proptest! {
