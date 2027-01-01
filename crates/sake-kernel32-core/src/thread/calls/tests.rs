@@ -4,6 +4,8 @@ use std::num::NonZeroU32;
 
 use kome::{InstanceId, ObjectId, ThreadId};
 use proptest::prelude::*;
+use sake_cpu::Cpu;
+use sake_winapi::alloc::SoleHeap;
 use sake_winapi::args::{AccessMask, Bool32, Handle, Number, Param, PriorityNumber, ProcessNumber, ThreadNumber};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -31,13 +33,15 @@ pub(super) struct State {
     pub(super) queued: Vec<(Va, Param)>,
     pub(super) memory: Bytes,
     pub(super) born: Option<Newborn>,
+    pub(super) heap: SoleHeap,
+    pub(super) registers: Cpu,
 }
 
 pub(super) fn state() -> State {
     let mut records = Records::new(CALLER);
     let id = records.mint();
     records.open(id, ThreadId::saved(1, NonZeroU32::MIN, InstanceId::new(1)), ObjectId::saved(2, NonZeroU32::MIN, InstanceId::new(1)), Habits::START, 1);
-    State { records, handles: Vec::new(), inherited: None, suspended: 0, ready: 0, queued: Vec::new(), memory: Bytes::default(), born: None }
+    State { records, handles: Vec::new(), inherited: None, suspended: 0, ready: 0, queued: Vec::new(), memory: Bytes::default(), born: None, heap: SoleHeap::new(), registers: Cpu::new(0) }
 }
 
 impl Roster for State {

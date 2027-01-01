@@ -28,18 +28,25 @@ const SEG_CS: u32 = 0x23;
 const SEG_DATA: u32 = 0x2B;
 const SEG_FS: u32 = 0x53;
 /// 欄の位置。
-pub const FLOAT_SAVE: usize = 0x1C;
+const FLOAT_SAVE: usize = 0x1C;
 /// FloatSave の中で、上位 16 ビットを 0 にする欄 (制御語、状態語、タグ語、データのセレクタ)。
 const FLOAT_WORDS: [usize; 4] = [FLOAT_SAVE, FLOAT_SAVE + 4, FLOAT_SAVE + 8, FLOAT_SAVE + 24];
 const CR0_NPX: usize = 0x88;
 /// 区画のレジスタの始まる位置。
-pub const SEGMENTS: usize = 0x8C;
+const SEGMENTS: usize = 0x8C;
 /// 整数のレジスタの始まる位置。
-pub const INTEGERS: usize = 0x9C;
+const INTEGERS: usize = 0x9C;
 /// EBP・EIP・CS・EFLAGS・ESP・SS の始まる位置。
-pub const CONTROL: usize = 0xB4;
+const CONTROL: usize = 0xB4;
 /// 拡張レジスタの始まる位置。
 pub const EXTENDED: usize = 0xCC;
+/// ContextFlags の CONTEXT_i386 (x86 の CONTEXT の印)。
+pub const CONTEXT_I386: u32 = 0x0001_0000;
+
+const DEBUG: usize = 4;
+
+/// GetThreadContext が書く拡張の部分の終わり (XMM7 の後。FXSAVE の形の残りの予約の欄は書かない、guest/suspend.golden)。
+const EXTENDED_WRITTEN: usize = 0x1EC;
 // 欄の並びが CONTEXT の大きさで終わる。
 const _: () = assert!(FLOAT_SAVE + SAVE_BYTES == CR0_NPX);
 const _: () = assert!(EXTENDED + FX_BYTES == 0x2CC);
@@ -125,4 +132,22 @@ pub(super) fn decode(cpu: &mut Cpu, bytes: &[u8; 716]) -> Option<()> {
         restore(&mut cpu.fpu, &image);
     }
     Some(())
+}
+
+/// ContextFlags の一つの部分の旗 `flag` (CONTEXT_i386 を除いたビット) の欄の範囲 (GetThreadContext が書く所)。
+///
+/// # 契約
+/// - 拒む: 制御 1・整数 2・セグメント 4・x87 8・デバッグ 0x10・拡張 0x20 の他は `None`
+/// - 後: その部分の始めと終わりの位置 (guest/suspend.golden の written) @kani(context_part_ranges)
+#[must_use]
+pub const fn part(flag: u32) -> Option<(usize, usize)> {
+    match flag {
+        1 => Some((CONTROL, EXTENDED)),
+        2 => Some((INTEGERS, CONTROL)),
+        4 => Some((SEGMENTS, INTEGERS)),
+        8 => Some((FLOAT_SAVE, SEGMENTS)),
+        0x10 => Some((DEBUG, FLOAT_SAVE)),
+        0x20 => Some((EXTENDED, EXTENDED_WRITTEN)),
+        _ => None,
+    }
 }

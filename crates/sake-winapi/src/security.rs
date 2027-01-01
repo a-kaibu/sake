@@ -9,7 +9,7 @@ mod tests;
 use crate::cases::CoreCase;
 use crate::guest::{Guest, Va};
 use crate::portable::SecurityIn;
-use crate::step::Halt;
+use crate::step::{Halt, refuse_fault};
 use crate::word::Word;
 
 /// 扱わない属性で止める。
@@ -20,11 +20,7 @@ fn refused(case: CoreCase) -> Halt {
 /// 番地 `at` の属性の欄を `into` へ読む。
 fn fill(guest: &mut Guest<'_>, at: Va, into: Option<&mut [u8]>) -> Result<(), Halt> {
     let into = into.ok_or(refused(CoreCase::UnreadableSecurityAttributes))?;
-    match guest.read_into(at, into) {
-        Ok(()) => Ok(()),
-        Err(Halt::Fault(_)) => Err(refused(CoreCase::UnreadableSecurityAttributes)),
-        Err(other @ (Halt::Refused(_) | Halt::Exhausted(_) | Halt::Storage(_) | Halt::Broken(_))) => Err(other),
-    }
+    refuse_fault(guest.read_into(at, into), CoreCase::UnreadableSecurityAttributes)
 }
 
 /// ディレクトリかスレッドを作る関数の属性 `security` を確かめる。記述子の無い属性は長さと継ぐ旗に依らず NULL と同じ
