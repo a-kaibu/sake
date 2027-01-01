@@ -41,6 +41,7 @@ void entry(void) {
     TARGET into;
     void *pass_uv, *pass_place;
     DWORD view, shape;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     open_paint();
     into = target(8, 8, FLOATS);
     pass_uv = shader(PS_PASS, sizeof PS_PASS);
