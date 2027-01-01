@@ -124,7 +124,7 @@ proptest! {
         let (mut world, ..) = two_buffers();
         let mut bytes = memory(0);
         let args = (ComObject(CONTEXT), ComObject(BOUND), Index(0), ComObject(OTHER), Index(0), DxgiFormat(format));
-        prop_assert!(ResolveSubresource::start(world.view(&mut bytes), args).is_err());
+        prop_assert!(commands(ResolveSubresource::start(world.view(&mut bytes), args)).is_empty());
     }
 
     #[test]

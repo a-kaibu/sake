@@ -1,11 +1,11 @@
 /*
- * 働かない呼び出しの答え。縮小した段を作る旗の無い資源の GenerateMips と、2D でない資源の ResolveSubresource。装置は「Microsoft Basic Render Driver」。
+ * 縮小した段を作る旗の無い資源の GenerateMips と、2D でない資源の ResolveSubresource の答え。写し元が写し先の番より大きい 1D と 3D の組は
+ * 装置を失う (DXGI_ERROR_DEVICE_REMOVED) ので、ここでは呼ばない。装置は「Microsoft Basic Render Driver」。
  */
 #include "d3d11paint.h"
 
 typedef void(WINAPI *RESOLVE)(void *context, void *to, DWORD to_sub, void *from, DWORD from_sub, DWORD format);
 typedef void(WINAPI *GENERATE)(void *context, void *view);
-typedef void(WINAPI *PLAIN_CALL)(void *context);
 
 /* 次元 0 はバッファ、1 は長さ 16 の 1D、2 は 4x4 の 2D、3 は 4x4x2 の 3D。中身は `start` からの連番。 */
 static void *made_of(DWORD shape, DWORD start, DWORD usage) {
@@ -62,9 +62,6 @@ static void resolves(void) {
     }
 }
 
-/* 1D の写し元が写し先より大きい組。実機は装置を失うので、最後に測る。 */
-static void overflow(void);
-
 /* 1D と 3D の、寸法と形の合わない組と、段と枚の番。`to` は長さ・一辺 `width`、奥行き `depth`、段 `levels` の形 `format`。 */
 static void *shaped(DWORD shape, DWORD width, DWORD depth, DWORD levels, DWORD format, DWORD start, DWORD usage) {
     static DWORD words[256];
@@ -120,14 +117,6 @@ static void shapes(void) {
     }
 }
 
-static void overflow(void) {
-    void *to = shaped(1, 4, 2, 3, 28, 0x100, USAGE_DEFAULT), *from = shaped(1, 8, 2, 3, 28, 0x200, USAGE_DEFAULT);
-    CTX(RESOLVE, CONTEXT2_RESOLVE_SUBRESOURCE)(context, to, 0, from, 0, 28);
-    CTX(PLAIN_CALL, CONTEXT2_FLUSH)(context);
-    put_value("overflow", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
-    done();
-}
-
 static void mips(void) {
     static DWORD words[64];
     static const DWORD BINDS[3] = {BIND_SRV | BIND_RTV, BIND_SRV, BIND_SRV | BIND_RTV};
@@ -161,7 +150,6 @@ void entry(void) {
     resolves();
     shapes();
     mips();
-    overflow();
     put("d3d11ignored: end\r\n");
     ExitProcess(42);
 }
