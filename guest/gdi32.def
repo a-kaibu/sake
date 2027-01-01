@@ -279,3 +279,5 @@ DeleteMetaFile@4
 GetEnhMetaFileBits@12
 GetEnhMetaFileHeader@12
 GetMetaFileBitsEx@12
+SetMetaFileBitsEx@8
+PlayMetaFile@8
