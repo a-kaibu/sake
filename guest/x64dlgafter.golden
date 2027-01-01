@@ -6,23 +6,24 @@ adopted
 second made
   active=dialog focus=button
 focus the second button
-  dialog msg=0x00000086 wparam=0x00000000
+  dialog msg=0x00000086 wparam=0x00000000 other=second
   dialog msg=0x00000006 wparam=0x00000000 other=second
-  second msg=0x00000046 wparam=0x00000000 flags=0x00000003
-  owner msg=0x00000046 wparam=0x00000000 flags=0x00000013
-  second msg=0x00000086 wparam=0x00000000
+  second msg=0x00000046 wparam=0x00000000 after=other flags=0x00000003
+  owner msg=0x00000046 wparam=0x00000000 after=other flags=0x00000013
+  second msg=0x00000086 wparam=0x00000000 other=dialog
   second msg=0x0000007f wparam=0x00000002
   second msg=0x0000007f wparam=0x00000000
   second msg=0x0000007f wparam=0x00000001
   second msg=0x00000006 wparam=0x00000001 other=dialog
+  error=0x00000000
 focused the second
   active=second focus=second button
 focus the first button
-  second msg=0x00000086 wparam=0x00000000
+  second msg=0x00000086 wparam=0x00000000 other=owner
   second msg=0x00000006 wparam=0x00000000 other=owner
-  second msg=0x00000046 wparam=0x00000000 flags=0x00000013
-  owner msg=0x00000046 wparam=0x00000000 flags=0x00000003
-  owner msg=0x00000086 wparam=0x00000000
+  second msg=0x00000046 wparam=0x00000000 after=other flags=0x00000013
+  owner msg=0x00000046 wparam=0x00000000 after=second flags=0x00000003
+  owner msg=0x00000086 wparam=0x00000000 other=second
   owner msg=0x0000007f wparam=0x00000002
   owner msg=0x0000007f wparam=0x00000000
   owner msg=0x0000007f wparam=0x00000001
@@ -31,6 +32,7 @@ focus the first button
   owner msg=0x00000007 other=second button
   owner msg=0x00000008 other=button
   owner msg=0x00000281 wparam=0x00000000
+  error=0x00000000
 focused the first
   active=owner focus=button
 dlgafter: end
