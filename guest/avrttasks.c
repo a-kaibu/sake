@@ -61,7 +61,7 @@ static void one(const char *task) {
 
 void entry(void) {
     static const char *const names[] = {"Games", "Capture", "Distribution", "Playback", "Window Manager", "DisplayPostProcessing", "games", "Audio", "Pro Audio", "Audio"};
-    static const char *const first[] = {"Audio", "Games", "Audio"};
+    static const char *const first[] = {"Pro Audio", "Pro Audio", "Audio", "Audio", "Games", "Pro Audio", "Audio", "DisplayPostProcessing", "Pro Audio", "Audio", "Playback", "Audio"};
     HANDLE module, made, other;
     DWORD index = 0, audio, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
