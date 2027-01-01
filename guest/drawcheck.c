@@ -28,10 +28,6 @@ static char letter(DWORD color) {
     return color == 0x00FF00FFu ? '.' : '?';
 }
 
-IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
-IMPORT HANDLE WINAPI LoadLibraryA(const char *name);
-typedef BOOL(WINAPI *SetColors)(int count, const int *indices, const DWORD *values);
-
 static void one(HDC dc, HBRUSH ground, UINT type, UINT state, int left, int width, int height) {
     RECT all = {0, 0, SIDE, SIDE};
     RECT rect = {left, 1, left + width, 1 + height};
@@ -72,10 +68,6 @@ void entry(void) {
     dc = CreateCompatibleDC(screen);
     SelectObject(dc, CreateCompatibleBitmap(screen, SIDE, SIDE));
     ground = CreateSolidBrush(0x00FF00FFu);
-    {
-        static const DWORD OWN[9] = {0x000000C0, 0x0000C000, 0x00C00000, 0x0000C0C0, 0x00C000C0, 0x00C0C000, 0x00404080, 0x00408040, 0x00804040};
-        ((SetColors)GetProcAddress(LoadLibraryA("user32.dll"), "SetSysColors"))(9, INDICES, OWN);
-    }
     for (i = 0; i < 9; i++) {
         colors[i] = GetSysColor(INDICES[i]);
         put_value("color", (DWORD)INDICES[i]);
@@ -84,12 +76,12 @@ void entry(void) {
     }
     for (i = 0; i < 14; i++) {
         for (j = 1; j <= 19; j++) {
-            if (j == 13) {
+            if (i < 5 || j == 13) {
                 one(dc, ground, 4, STATES[i], 1, j, j);
             }
         }
         for (j = 0; j < 5; j++) {
-            if (i < 0) {
+            if (i < 2) {
                 one(dc, ground, 4, STATES[i], 1, SIZES[j][0], SIZES[j][1]);
             }
         }
