@@ -77,6 +77,12 @@ pub(super) fn pictures(talk: &mut Talk<'_>) {
     talk.send(request);
 }
 
+/// 要求を送って、`drawable` の左上から `size` を読み戻す。
+pub(super) fn send_and_read(talk: &mut Talk<'_>, request: Request, drawable: u32, size: (u16, u16)) {
+    talk.send(request);
+    ask_image(talk, drawable, (0, 0), size, u32::MAX);
+}
+
 pub(super) fn ask_image(talk: &mut Talk<'_>, drawable: u32, (x, y): (i16, i16), (width, height): (u16, u16), planes: u32) {
     let request = talk.request(73, 2).u32(drawable).i16(x).i16(y).u16(width).u16(height).u32(planes);
     talk.send(request);
@@ -119,8 +125,7 @@ fn bits(talk: &mut Talk<'_>) {
     for (format, context, left_pad, x, y) in [(0, set, 0, 1, 0), (0, clear, 5, 30, 3), (1, set, 0, 50, 2), (1, set, 3, -4, -1), (2, set, 0, 22, 4)] {
         let request = talk.request(72, format).u32(first).u32(context).u16(20).u16(3).i16(x).i16(y).u8(left_pad).u8(1).u16(0);
         let request = request.padded(&data);
-        talk.send(request);
-        ask_image(talk, first, (0, 0), (64, 6), u32::MAX);
+        send_and_read(talk, request, first, (64, 6));
     }
     let request = talk.request(62, 0).u32(first).u32(second).u32(set).i16(5).i16(0).i16(2).i16(1).u16(44).u16(5);
     talk.send(request);

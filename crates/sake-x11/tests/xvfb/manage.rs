@@ -1,7 +1,7 @@
 //! 色を取って調べる、子をまとめて隠して捨てる、性質の名前の一覧、GC の写しの比較。
 
 use super::*;
-use super::pictures::ask_image;
+use super::pictures::send_and_read;
 use super::pixmaps::pixmap;
 
 /// 既定の色の表で色を取り、画素の色を調べる。無い表と、色の面の外の画素は誤り。
@@ -65,13 +65,6 @@ fn subwindows_and_property_names_match_xvfb() {
     compare(Order::Big, managed);
 }
 
-/// `context` で長方形を塗って、pixmap の全体を読み戻す。
-fn drawn(talk: &mut Talk<'_>, picture: u32, context: u32) {
-    let request = talk.request(70, 0).u32(picture).u32(context).i16(1).i16(1).u16(9).u16(5);
-    talk.send(request);
-    ask_image(talk, picture, (0, 0), (16, 8), u32::MAX);
-}
-
 /// 既定の値の GC を作る。
 fn context(talk: &mut Talk<'_>, context: u32, drawable: u32) {
     let request = talk.request(55, 0).u32(context).u32(drawable).u32(0);
@@ -97,7 +90,8 @@ fn copied_context(talk: &mut Talk<'_>) {
     talk.send(request);
     for chosen in [0x4_u32, 0x1, 0x7F_FFFF] {
         copy_context(talk, (from, into), chosen);
-        drawn(talk, picture, into);
+        let request = talk.request(70, 0).u32(picture).u32(into).i16(1).i16(1).u16(9).u16(5);
+        send_and_read(talk, request, picture, (16, 8));
     }
     for (source, destination, chosen) in [(from, shallow, 4), (from, into, 0x80_0000), (from, 5, 4), (5, into, 4)] {
         copy_context(talk, (source, destination), chosen);
