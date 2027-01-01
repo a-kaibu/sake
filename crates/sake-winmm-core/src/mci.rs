@@ -30,6 +30,11 @@ sake_core::cases! {
         UnmeasuredAutoOpen = "開いていない WAVE のファイルの名前への、測っていない命令",
         UnmeasuredMciNotify = "測っていない MCI の命令への知らせ",
         UnmeasuredMciWord = "測っていない MCI の命令の語",
+        BrokenWaveFile = "空か、開けないか、WAVE として読めない MCI のファイル",
+        UnopenableMovie = "開けないか空の動画のファイル",
+        SecondMovie = "二つ目の動画の装置",
+        UnwritableMciStruct = "書けない MCI の命令の構造体",
+        UnstartableMciWait = "待ちの資源が尽きた MCI の命令の待ち",
         BrokenMovie = "復号できない動画",
         MovieWithoutWindow = "映すウィンドウを決めない動画の再生",
         ScaledMovie = "動画と違う大きさに映す",
@@ -138,7 +143,7 @@ pub trait DeviceNames {
     fn device_named(&self, name: &str) -> Option<(u32, ThreadId)>;
 }
 
-impl<R> DeviceNames for WaveDecks<R> {
+impl DeviceNames for WaveDecks {
     fn device_named(&self, name: &str) -> Option<(u32, ThreadId)> {
         self.named(name)
     }
