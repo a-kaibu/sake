@@ -13,7 +13,7 @@ use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
 mod lanewise;
 mod sse3;
-use self::sse3::sse3;
+use self::sse3::{sse3, unaligned_load};
 pub(super) use self::lanewise::{Lanewise};
 
 /// 欠かせない接頭辞。
@@ -218,14 +218,6 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
         _ => return Ok(None),
     };
     Ok(Some(Op::Sse(op)))
-}
-
-/// LDDQU: 揃っていなくてよいメモリからの 128 ビットの読み。
-#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes) -> Result<Sse, DecodeError>[#ok]
-    ensures cur: Cursor[len, #out], at <= out, ok => at < out)]
-fn unaligned_load(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<Sse, DecodeError> {
-    let (reg, rm) = modrm(cur, prefixes)?;
-    Ok(Sse::Move { aligned: false, way: Way::Load, xmm: reg, other: Xmm::Mem(rm.mem()?) })
 }
 
 /// 浮動小数点と、その動かし・変換の命令。
