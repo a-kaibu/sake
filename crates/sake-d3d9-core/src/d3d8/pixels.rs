@@ -28,7 +28,7 @@ fn refused(case: D3d8Case) -> Halt {
 /// - 拒む: 無い段か、深度の面か、読めなければ止まる
 /// - 後: 形のバイト数の画素 @test(tests::stored_pixels_come_back)
 pub(super) fn load<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, spot: Spot) -> Result<Vec<u8>, Halt> {
-    let (found, _) = latch(objects, spot)?;
+    let (found, ..) = latch(objects, spot)?;
     if let Some(pixels) = found.host {
         return Ok(pixels.clone());
     }
@@ -46,7 +46,7 @@ pub(super) fn load<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, s
 /// - 拒む: 無い段か、深度の面か、書けなければ止まる
 /// - 後: 画素を書いた。MANAGED でなければ描画の写しを捨てた (MANAGED は書き換えた所を次の描画が送る) @test(tests::stored_pixels_come_back)
 pub(super) fn store<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, spot: Spot, pixels: Vec<u8>) -> Result<(), Halt> {
-    let (found, _) = latch(objects, spot)?;
+    let (found, ..) = latch(objects, spot)?;
     if found.shape.pool != POOL_MANAGED {
         *found.seen = None;
     }
@@ -71,7 +71,7 @@ fn deep<K: Latching>(objects: &mut Table<K>, surface: u32) -> Result<Deep, Halt>
     if buried(objects, at).is_some() {
         return Ok(Deep::Buried(at));
     }
-    let (found, _) = latch(objects, at)?;
+    let (found, ..) = latch(objects, at)?;
     let shape = found.shape;
     if found.base.is_none() || shape.format != D16_LOCKABLE {
         return Err(refused(D3d8Case::DrawState));

@@ -85,13 +85,14 @@ pub(super) fn segment_prefixed_system(bytes: &[u8]) -> bool {
 /// 接頭辞を除いた 0F の命令のうち、AMD の CPU が Intel と違う答えを返すもの。
 /// - LOCK の付いた 0F 00 から 03 は無視して実行し、0F 20・22 は CR8 を指す (#UD でなく実行か #GP)。
 /// - REX.W の付いた LSS・LFS・LGS は、AMD の CPU が 32 ビットのオフセットとして読む。
+/// - REX.W の付いた遠い分岐と呼び出し (FF /3・/5) は、AMD の CPU が 32 ビットのオフセットとして読む。
 /// - 64 ビットの SYSEXIT (0F 35) は #GP でなく #UD。
 pub(super) fn amd_system(bytes: &[u8]) -> bool {
     let is_prefix = |byte: &&u8| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3);
     let locked = bytes.iter().take_while(is_prefix).any(|byte| *byte == 0xF0);
     let opcode: Vec<u8> = bytes.iter().skip_while(is_prefix).copied().take(2).collect();
     let wide = bytes.iter().take_while(is_prefix).last().is_some_and(|byte| matches!(byte, 0x48..=0x4F));
-    matches!(opcode[..], [0x0F, 0x35]) || wide && matches!(opcode[..], [0x0F, 0xB2 | 0xB4 | 0xB5]) || locked && matches!(opcode[..], [0x0F, 0x00..=0x03 | 0x20 | 0x22])
+    matches!(opcode[..], [0x0F, 0x35]) || wide && matches!(opcode[..], [0xFF, modrm] if matches!(modrm >> 3 & 7, 3 | 5)) || wide && matches!(opcode[..], [0x0F, 0xB2 | 0xB4 | 0xB5]) || locked && matches!(opcode[..], [0x0F, 0x00..=0x03 | 0x20 | 0x22])
 }
 
 /// CPU の作り手や機能で意味の変わる命令か。sake-x64 は Intel の意味に従い、機能は CPUID で名乗るものだけを持つ。

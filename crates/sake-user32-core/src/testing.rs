@@ -22,6 +22,11 @@ pub(crate) fn thread_of(number: u32) -> ThreadId {
     ThreadId::saved(number, core::num::NonZeroU32::MIN, InstanceId::new(1))
 }
 
+/// 番号 1 と 2 のスレッドだけがある表。
+pub(crate) fn numbered_thread(id: u32) -> Option<ThreadId> {
+    (id == 1 || id == 2).then(|| thread_of(id))
+}
+
 /// 番号とスレッドの組の、最上位のウィンドウがある表。
 pub(crate) fn windows_of(opened: &[(Hwnd, u32)]) -> Windows {
     windows_in(opened.iter().map(|&(hwnd, thread)| (hwnd, thread, Family::Top, Vec::new())))

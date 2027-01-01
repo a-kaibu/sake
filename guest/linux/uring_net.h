@@ -181,6 +181,7 @@ static void ring_left(struct ring_view *ring) {
     ring_pause(20);
     ring_drain(ring);
     number("write", call3(CALL_WRITE, (word)ends[0], (word) "k", 1));
+    ring_pause(20);
     ring_drain(ring);
     ring_shut(ends);
 }

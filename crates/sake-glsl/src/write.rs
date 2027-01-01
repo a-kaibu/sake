@@ -50,9 +50,14 @@ pub(crate) fn written(out: &mut String, expr: &Expr) {
             }
             out.push(')');
         }
-        Node::Sample(name, at) => {
-            out.push_str(&format!("u_{name}.Sample(s_{name}, "));
+        Node::Sample(name, at, level) => {
+            let method = if level.is_some() { "SampleLevel" } else { "Sample" };
+            out.push_str(&format!("u_{name}.{method}(s_{name}, "));
             written(out, at);
+            if let Some(level) = level {
+                out.push_str(", ");
+                written(out, level);
+            }
             out.push(')');
         }
         Node::Element(array, index) => {

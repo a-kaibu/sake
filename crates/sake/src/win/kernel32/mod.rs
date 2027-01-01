@@ -2,6 +2,7 @@
 
 pub mod atoms;
 pub mod relocating;
+pub mod releasing;
 pub mod search_paths;
 pub mod searching;
 mod securing;
@@ -43,6 +44,7 @@ pub mod child;
 pub use sake_kernel32_core::thread::class;
 pub mod clock;
 pub mod close;
+pub mod duplicating;
 pub mod dynamic;
 pub mod env_copies;
 pub mod environ;

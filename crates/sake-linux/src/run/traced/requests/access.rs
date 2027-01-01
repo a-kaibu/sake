@@ -76,7 +76,10 @@ impl<M: Machine> Processes<M> {
         if let Err(errno) = Self::take(memories, task, asking.data, &mut bytes)? {
             return Ok(Err(errno.into()));
         }
-        Ok(if self.cpu_of(asking.thread)?.set_registers(&bytes) { Ok(0) } else { Err(Errno::Io.into()) })
+        Ok(match self.cpu_of(asking.thread)?.set_registers(&bytes) {
+            Ok(()) => Ok(0),
+            Err(errno) => Err(errno.into()),
+        })
     }
 
     /// `struct user` の位置 `address` の欄。語の境でないか欄の外なら EIO。
@@ -124,7 +127,10 @@ impl<M: Machine> Processes<M> {
         let mut registers = debuggee.registers();
         let Some(held) = usize::try_from(asking.address).ok().and_then(|at| registers.get_mut(at..)?.get_mut(..bytes.len())) else { return Err(state("レジスタの位置")) };
         held.copy_from_slice(&bytes);
-        Ok(if debuggee.set_registers(&registers) { Ok(0) } else { Err(Errno::Io.into()) })
+        Ok(match debuggee.set_registers(&registers) {
+            Ok(()) => Ok(0),
+            Err(errno) => Err(errno.into()),
+        })
     }
 
     /// PTRACE_GETSIGINFO。

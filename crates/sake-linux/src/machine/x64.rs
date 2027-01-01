@@ -29,6 +29,7 @@ use crate::signals::{Caught, Cause};
 mod arch;
 mod debugger;
 mod delivery;
+mod far;
 pub(crate) mod vsyscall;
 mod exception;
 mod segment;
@@ -136,12 +137,15 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         let (executor, State { cpu, exception, original, stepping }) = (&mut *self.executor, registers);
         // (命令を実行した後は、呼び出しの外)
         *original = debugger::NO_CALL;
+        let mut far = None;
         let ran = memory.space.turn(thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
+            let (exit, outcome) = far::settle(cpu, memory, exit);
+            far = outcome;
             let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
-                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) => Why::Trap,
+                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) | Exit::Far(_) => Why::Trap,
             };
             Ok(Ran { exit, why, steps })
         })?;
@@ -173,6 +177,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
                 }
             }
             Exit::LoadSegment(load) => segment::finish(cpu, load, exception),
+            Exit::Far(_) => far::finish(cpu, far, exception)?,
             Exit::System(request) => system::finish(cpu, memory, request, exception)?,
             Exit::Trap(trap) => {
                 let failed = signal(trap, cpu.rip)?;

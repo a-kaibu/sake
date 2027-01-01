@@ -30,7 +30,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(in crate::calls) fn receive_from(&mut self, fd: i32, (start, length): Piece, flags: u32, (from, size): Piece) -> Result<u64, Failure> {
         if self.internet_stream(fd) {
             let message = internet_message(flags)?;
-            let got = self.receive_internet(fd, &[(start, length)], message)?;
+            let got = self.receive_internet_all(fd, &[(start, length)], message)?;
             // (TCP は送り手の番地を答えない)
             if from != 0 {
                 self.write_length(size, 0)?;
@@ -70,7 +70,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 受けた長さ @test(processes_behave_like_linux)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Message) -> Result<u64, Failure>)]
     pub(super) fn receive_stream(&mut self, fd: i32, pieces: &[Piece], message: Message) -> Result<u64, Failure> {
-        let (got, carried) = self.receive_stream_carrying(fd, pieces, message)?;
+        let (got, carried) = self.receive_all(fd, pieces, message, |service, rest| service.receive_stream_carrying(fd, rest, message))?;
         self.disk.files.release(carried).map_err(failure)?;
         Ok(got)
     }
@@ -225,7 +225,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut carried = Carried::default();
         let (got, from, truncated) = match kind {
             // (TCP は送り手の番地を答えない)
-            SocketKind::Stream if internet => (self.receive_internet(fd, &header.pieces, internet_message(flags)?)?, Vec::new(), false),
+            SocketKind::Stream if internet => (self.receive_internet_all(fd, &header.pieces, internet_message(flags)?)?, Vec::new(), false),
             SocketKind::Datagram => {
                 let message = datagram_message(flags)?;
                 let got = self.receive_datagram(fd, &header.pieces, message)?;
@@ -233,7 +233,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             SocketKind::Stream | SocketKind::Packet => {
                 let message = self.stream_message(fd, flags)?;
-                let (got, arrived) = self.receive_stream_carrying(fd, &header.pieces, message)?;
+                let (got, arrived) = self.receive_all(fd, &header.pieces, message, |service, rest| service.receive_stream_carrying(fd, rest, message))?;
                 carried = arrived;
                 let name = if header.name == 0 || got == 0 { Vec::new() } else { self.disk.files.peer_name(fd).map_err(failure)? };
                 let from = if name.is_empty() { name } else { local_address(&name)? };

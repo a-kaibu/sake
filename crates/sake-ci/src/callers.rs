@@ -5,17 +5,40 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::code::{functions, in_name};
 
-/// crate `package` のソース `sources` (道 -> 中身) の、`name` を呼ぶ関数の名前。`name` そのものは入れない。呼ぶ側の呼ぶ側は辿らない。
-#[must_use]
-pub fn callers<'a>(sources: &'a BTreeMap<String, String>, package: &str, name: &str) -> BTreeSet<&'a str> {
+/// 一つの crate の、語 -> それを本体に書く関数の名前。
+type Index<'a> = BTreeMap<&'a str, BTreeSet<&'a str>>;
+
+/// ソース (道 -> 中身) の呼び出し元。変えた関数は何百にもなるので、crate のソースは一度だけ読んで索引にする
+/// (関数ごとに読み直すと、main の起点が二日古いときに `scope` が 5 分を超え、main の CI が毎回打ち切られた)。
+pub struct Callers<'a> {
+    sources: &'a BTreeMap<String, String>,
+    read: BTreeMap<String, Index<'a>>,
+}
+
+impl<'a> Callers<'a> {
+    #[must_use]
+    /// `sources` はソースの道から中身。
+    pub const fn new(sources: &'a BTreeMap<String, String>) -> Self {
+        Self { sources, read: BTreeMap::new() }
+    }
+
+    /// crate `package` の、`name` を呼ぶ関数の名前。`name` そのものは入れない。呼ぶ側の呼ぶ側は辿らない。
+    pub fn of(&mut self, package: &str, name: &str) -> BTreeSet<&'a str> {
+        let sources = self.sources;
+        let index = self.read.entry(package.to_owned()).or_insert_with(|| index(sources, package));
+        index.get(name).into_iter().flatten().copied().filter(|caller| *caller != name).collect()
+    }
+}
+
+fn index<'a>(sources: &'a BTreeMap<String, String>, package: &str) -> Index<'a> {
     let folder = format!("crates/{package}/src/");
-    let mut found = BTreeSet::new();
+    let mut found = Index::new();
     for (_, text) in sources.iter().filter(|(path, _)| path.starts_with(&folder)) {
         let lines: Vec<&str> = text.lines().collect();
-        for function in functions(text).into_iter().filter(|function| function.name != name) {
+        for function in functions(text) {
             let body = lines.iter().take(*function.lines.end()).skip(function.lines.start().saturating_sub(1)).filter(|line| !line.trim_start().starts_with("//"));
-            if body.flat_map(|line| line.split(|c: char| !in_name(c))).any(|word| word == name) {
-                found.insert(function.name);
+            for word in body.flat_map(|line| line.split(|c: char| !in_name(c))).filter(|word| !word.is_empty()) {
+                found.entry(word).or_default().insert(function.name);
             }
         }
     }
@@ -30,6 +53,8 @@ mod tests {
     fn the_functions_of_the_crate_that_name_it_call_it() {
         let text = "fn answer() {}\nfn above() {\n    answer();\n}\nfn other() {\n    // answer\n}\n";
         let sources = BTreeMap::from([("crates/a/src/lib.rs".to_owned(), text.to_owned()), ("crates/b/src/lib.rs".to_owned(), "fn far() {\n    answer();\n}\n".to_owned())]);
-        assert_eq!(callers(&sources, "a", "answer"), BTreeSet::from(["above"]));
+        let mut callers = Callers::new(&sources);
+        assert_eq!(callers.of("a", "answer"), BTreeSet::from(["above"]));
+        assert_eq!(callers.of("b", "answer"), BTreeSet::from(["far"]));
     }
 }

@@ -7,6 +7,7 @@ use sake_guestmem::region::Region;
 use sake_linux_core::uring::{Completion, Direction, Manner, Operation, Poll, Sending, Then};
 
 use sake_num::{Absent, OrAbsent};
+use super::chain::Tag;
 use super::perform::{Performed, negative};
 use super::polling::sense;
 use super::state::Window;
@@ -59,8 +60,8 @@ const fn finished(result: i32) -> Attempt {
 /// `operation` が `failure` で終わらなかったときの扱い。`done` は前に移し終えた長さ。
 fn unfinished(operation: Operation, failure: Failure, done: u32, resumed: bool) -> Result<Attempt, Failure> {
     let (mut dont_wait, mut continues, mut message) = (false, false, false);
-    if let Operation::Message { sending, manner, .. } = operation {
-        (dont_wait, continues, message) = (manner.dont_wait, manner.wait_all && !sending.receives(), true);
+    if let Operation::Message { manner, .. } = operation {
+        (dont_wait, continues, message) = (manner.dont_wait, manner.wait_all, true);
     }
     if let Operation::Transfer { direction, .. } = operation {
         continues = direction == Direction::Write;
@@ -98,27 +99,27 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 持たない使い方は扱わない使い方。メモリやホストの障害はそのまま
     /// - 後: 同じシステムコールの答えと、送ったシグナルか、待つ要求 @test(uring::rings_move_bytes_like_linux) @test(uring::rings_talk_over_sockets_like_linux)
-    pub(super) fn ring_attempt(&mut self, number: u64, operation: Operation, fd: i32, asked: (u64, bool)) -> Result<Performed, Failure> {
+    pub(super) fn ring_attempt(&mut self, number: u64, operation: Operation, fd: i32, tag: Tag) -> Result<Performed, Failure> {
         // (始めから待つ指定は、開いていることだけを確かめる)
         if let Operation::Message { manner: Manner { poll_first: true, .. }, .. } = operation {
-            return self.ring_arm(number, operation, (fd, 0), asked);
+            return self.ring_arm(number, operation, (fd, 0), tag);
         }
         // (TCP の接続は、Linux ではすぐに成っても後で終わる。受け付けの側が先に起きる)
         let connecting = matches!(operation, Operation::Connect { .. }) && self.internet_stream(fd);
         Ok(match self.ring_try(operation, fd, None)? {
-            Attempt::Done { result: 0, .. } if connecting => return self.ring_arm(number, operation, (fd, 0), asked),
+            Attempt::Done { result: 0, .. } if connecting => return self.ring_arm(number, operation, (fd, 0), tag),
             Attempt::Done { result, flags, killed } => Performed::Done { result, flags, later: Vec::new(), killed },
-            Attempt::Blocked(done) => return self.ring_arm(number, operation, (fd, done), asked),
+            Attempt::Blocked(done) => return self.ring_arm(number, operation, (fd, done), tag),
         })
     }
 
     /// 開いたものを持って、使えるのを待たせる。
-    fn ring_arm(&mut self, number: u64, operation: Operation, (fd, done): (i32, u32), (user_data, quiet): (u64, bool)) -> Result<Performed, Failure> {
+    fn ring_arm(&mut self, number: u64, operation: Operation, (fd, done): (i32, u32), tag: Tag) -> Result<Performed, Failure> {
         let Ok(description) = self.disk.files.description_number(fd) else { return Ok(Performed::answered(negative(Errno::BadDescriptor))) };
         self.disk.files.hold(description).map_err(crate::calls::files::failure)?;
         let thread = self.number;
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
-        instance.polls.arm(Poll { user_data, events: awaited(&operation), description, held: true, quiet, thread, then: Some(Then { operation, done }) });
+        instance.polls.arm(Poll { user_data: tag.user_data, events: awaited(&operation), description, held: true, quiet: tag.quiet, chain: tag.chain, thread, orphaned: false, then: Some(Then { operation, done }) });
         Ok(Performed::Armed)
     }
 
@@ -130,6 +131,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let outcome = self.ring_call(operation, fd);
         self.resumed = before;
         match outcome {
+            // (待たない記述子の受けは短く返るので、新しく受けた分があれば揃うまで続ける)
+            Ok(moved) if u64::from(done) < moved && moved < self.ring_goal(operation, fd)? => Ok(Attempt::Blocked(u32::try_from(moved).map_err(|_| state("移した長さ"))?)),
             Ok(moved) => {
                 let flags = self.ring_received(operation, fd);
                 Ok(Attempt::Done { result: answer(moved)?, flags, killed: None })
@@ -174,7 +177,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut wanted = Vec::new();
         for (number, instance) in self.rings.instances() {
             for &poll in instance.polls.newest_first() {
-                if poll.thread == thread && poll.then.is_some() {
+                if poll.thread == thread && !poll.orphaned && poll.then.is_some() {
                     wanted.push((number, poll));
                 }
             }
@@ -199,13 +202,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     moved = true;
                     killed = killed.or(signal);
                     instance.polls.take(|waiting| *waiting == poll);
-                    let answer = (!poll.quiet || result < 0).then_some(Completion { user_data: poll.user_data, result, flags });
-                    instance.publish(&mut Window { space: &mut self.memory.space, number }, answer.as_slice(), &[])?;
+                    let answer = Completion { user_data: poll.user_data, result, flags, chain: poll.chain, hidden: poll.quiet && result >= 0 };
+                    instance.publish(&mut Window { space: &mut self.memory.space, number }, &[answer], &[])?;
                     self.disk.files.unhold(poll.description).map_err(crate::calls::files::failure)?;
                 }
             }
         }
-        Ok((moved, killed))
+        // (行い直した答えで進んだ鎖を続ける)
+        let (advanced, signal) = self.ring_advance()?;
+        Ok((moved || advanced, killed.or(signal)))
     }
 
     /// 要求の持つ開いたものを指す記述子を借りて、行い直す。

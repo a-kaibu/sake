@@ -18,6 +18,23 @@ impl Place {
     pub const INITIAL: Place = Place(None);
 }
 
+/// `execve` で替わるスレッドの番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Renumbering {
+    /// 替わる前の番号。
+    pub from: u32,
+    /// 替わった後の番号。
+    pub to: u32,
+}
+
+/// 番号の替わったスレッドの所属を移す。替わる前のものが表に無ければ、替わった後の番号も始めの名前空間に居る。
+pub(crate) fn renumber<T>(members: &mut BTreeMap<u32, T>, Renumbering { from, to }: Renumbering) {
+    match members.remove(&from) {
+        Some(held) => members.insert(to, held),
+        None => members.remove(&to),
+    };
+}
+
 /// `child` を `parent` と同じ名前空間にする。`parent` が始めのものに居れば、`child` も表に無い。
 pub(crate) fn inherit<T: Copy>(members: &mut BTreeMap<u32, T>, Fork { parent, child }: Fork) {
     match members.get(&parent).copied() {

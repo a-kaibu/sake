@@ -2,23 +2,41 @@
 
 use sake::end::End;
 use sake::win::Reply;
-use sake::win::api::{TRUE, unsupported};
+use sake::win::api::{Dll, TRUE, unsupported};
+use kome::ThreadId;
+use sake::win::args::Hwnd;
+use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::{Op, Smoothing};
 use sake_geom::{Rect, Size};
-use sake_user32_core::tab::Draw;
+use sake_user32_core::tab::{Draw, Icons, row_font};
 use sake_user32_core::tab::body::{self, Adjust, Band, Side};
-use sake_user32_core::tab::owner::{Font, Padding, cell as measured_cell};
+use sake_user32_core::tab::owner::{Font, Label, Padding, Strip, cell as measured_cell, items as owner_items};
 
-use super::{API, BUTTON_TEXT, ROW_EXTRA, TCS_MULTILINE, inner, owner, state_of};
+use super::{API, BUTTON_TEXT, NONE, ROW_EXTRA, TCS_MULTILINE, inner, owner, state_of};
 use super::super::Holder;
 use crate::User;
 use crate::cases::User32Case;
 use crate::needs;
 use crate::rects::{read_rect_at, write_rect_at};
-use crate::seq;
+use crate::seq::{self, Done, Step};
 use crate::syscolor::system_color;
+use crate::then::UserThen;
+
+/// ImageList_DrawEx の CLR_DEFAULT。
+const CLR_DEFAULT: u32 = 0xFF00_0000;
+/// ImageList_DrawEx の ILD_TRANSPARENT。
+const ILD_TRANSPARENT: u32 = 1;
+
+/// 像の幅と高さを 32 ビットの符号付きにする。
+fn picture(size: Option<(u32, u32)>) -> Result<Option<(i32, i32)>, End> {
+    let side = |length: u32| i32::try_from(length).map_err(|_| unsupported(API, User32Case::UnmeasuredControlFace));
+    match size {
+        Some((width, height)) => Ok(Some((side(width)?, side(height)?))),
+        None => Ok(None),
+    }
+}
 
 /// TCM_ADJUSTRECT: 番地 `address` の長方形を、wParam が 0 なら中身の長方形、そうでなければタブの長方形にして 0。
 ///
@@ -28,12 +46,16 @@ use crate::syscolor::system_color;
 /// - 失敗: 変えうる ctx — 読んだ後で書けずに止まる
 pub(super) fn adjust(ctx: &mut Ctx<'_, '_, User>, holder: Holder, outer: u32, address: u32) -> Result<Reply, End> {
     let tab = state_of(ctx.dll_mut(), holder)?;
-    let (owner, font, themed, vacant) = (tab.owner, tab.font, tab.themed, tab.items.is_empty());
+    let (owner, font, themed, vacant, size) = (tab.owner, tab.font, tab.themed, tab.items.is_empty(), tab.icon);
     let (height, row) = match owner {
         // 見出しが無ければ行の高さを取らず、四方を縁だけ縮める (guest/tabown.golden の vacant)。
         _ if vacant => (0, sake_user32_core::shapes::TAB_EDGE),
         Some(owner) => (owner.row(holder.style).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?, sake_user32_core::shapes::TAB_EDGE),
-        None => (needs::font_height(ctx, API, font)?, if themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA }),
+        None => {
+            let tall = needs::font_height(ctx, API, font)?;
+            let tall = row_font(tall, picture(size)?.map(|(_, height)| height)).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
+            (tall, if themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA })
+        }
     };
     let rect = read_rect_at(ctx, API, address)?;
     let adjusted = match (owner, outer) {
@@ -88,8 +110,19 @@ pub(super) fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec
         let widths = texts.iter().map(|text| needs::text_extent(ctx, API, dc.0, text).map(|(width, _)| width)).collect::<Result<Vec<_>, End>>()?;
         Ok((tall, average, widths))
     })?;
-    let cell = measured_cell(Font { average, tall }, None, Padding::default()).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
-    let items = sake_user32_core::tab::items(&widths, cell).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
+    let tab = state_of(ctx.dll_mut(), holder)?;
+    let shown: Vec<bool> = tab.items.iter().map(|item| item.image != NONE).collect();
+    let icon = picture(tab.icon)?;
+    let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
+    let cell = measured_cell(Font { average, tall }, icon.map(|(_, height)| height), Padding::default()).ok_or_else(refuse)?;
+    let items = match icon {
+        Some((width, _)) => {
+            let labels = widths.into_iter().zip(shown).map(|(text, image)| Label { text, image }).collect::<Vec<_>>();
+            owner_items(&labels, Some(width), Padding::default(), cell, Strip::Tabs)
+        }
+        None => sake_user32_core::tab::items(&widths, cell),
+    }
+    .ok_or_else(refuse)?;
     fits_one_row(ctx, holder, &items)?;
     Ok((items, font))
 }
@@ -114,14 +147,42 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32,
     Ok(Reply::Return(found))
 }
 
-/// WM_PAINT (wParam の DC): タブを描いて 0。
+/// WM_PAINT (wParam の DC): タブを描く列を始めて 0。
 ///
 /// # 契約
-/// - 拒む: [`layout`] と [`sake_user32_core::tab::paint`] の拒むもの、DC でないハンドルなら `End`
+/// - 拒む: [`segment`] の拒むものなら `End`
 /// - 後: 本体と見出しを DC に描く。DC に選んでいるフォントは変えない @test(sake::guests tabpaint::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32) -> Result<Reply, End>)]
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    seq::run(ctx, thread, vec![Step::TabDraw { hwnd: holder.hwnd, dc: Hgdi(dc), from: 0 }], Done::Value(0))
+}
+
+/// [`segment`] を一度進める。像の呼び出しがあれば、続きの段を列の先頭に置いて返す。
+///
+/// # 契約
+/// - 拒む: [`segment`] の拒むものと、列が無ければ `End`
+/// - 後: 上の呼び出し @test(sake::guests tabicon::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, (Hwnd, Hgdi, u32)) -> Result<Option<Reply>, End>)]
+pub(crate) fn draw_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, (hwnd, dc, from): (Hwnd, Hgdi, u32)) -> Result<Option<Reply>, End> {
+    let Some((call, next)) = segment(ctx, hwnd, dc, from)? else {
+        return Ok(None);
+    };
+    seq::step::again(ctx, thread, Step::TabDraw { hwnd, dc, from: next })?;
+    Ok(Some(Reply::Call(call)))
+}
+
+/// タブ `hwnd` の絵の、`from` 番目から次の像の前までを DC に描き、像があればそれを描く ImageList_DrawEx の呼び出しと、その次の番号を
+/// 返す。描き終えたら `None`。
+///
+/// # 契約
+/// - 拒む: [`layout`] と [`sake_user32_core::tab::paint`] の拒むもの、DC でないハンドルなら `End`
+/// - 後: 上の範囲を描く @test(sake::guests tabpaint::the_default_host_matches_windows) @test(sake::guests tabicon::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 描いた後で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hgdi, u32) -> Result<Option<(Callback, u32)>, End>)]
+pub(super) fn segment(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, from: u32) -> Result<Option<(Callback, u32)>, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
+    let holder = super::super::holder(ctx.dll(), API, hwnd.0)?;
     // 自分で描くタブの絵は、親の WM_DRAWITEM を含めて測っていない。
     if state_of(ctx.dll_mut(), holder)?.owner.is_some() {
         return Err(refuse());
@@ -131,25 +192,46 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Res
     let client = Size { width: i32::try_from(whole.right).map_err(|_| refuse())?, height: i32::try_from(whole.bottom).map_err(|_| refuse())? };
     let tab = state_of(ctx.dll_mut(), holder)?;
     let texts: Vec<Vec<u8>> = tab.items.iter().map(|item| item.text.clone()).collect();
+    let pictures: Vec<u32> = tab.items.iter().map(|item| item.image).collect();
+    let (images, size) = (tab.images, tab.icon);
     let selected = sake::guest::host_len(tab.selected);
-    state_of(ctx.dll_mut(), holder)?.drawn(&items);
+    tab.drawn(&items);
     let focused = crate::child::focused(ctx.dll(), holder.hwnd);
-    let draws = sake_user32_core::tab::paint(client, &items, selected, focused).ok_or_else(refuse)?;
+    let shown: Vec<bool> = pictures.iter().map(|&image| image != NONE).collect();
+    let icons = picture(size)?.map(|(width, height)| Icons { width, height, shown: &shown });
+    let draws = sake_user32_core::tab::paint(client, &items, icons, selected, focused).ok_or_else(refuse)?;
     let mut ops = Vec::with_capacity(draws.len());
-    for draw in draws {
-        ops.push(match draw {
-            Draw::Fill(rect, color) => Op::Fill(needs::logical_area(ctx, API, dc, rect)?, system_color(color)),
-            Draw::Within(rect) => Op::Within(needs::logical_area(ctx, API, dc, rect)?),
-            Draw::Dots(rect, color) => Op::Dots(needs::logical_area(ctx, API, dc, rect)?, system_color(color)),
+    let mut call = None;
+    for (at, draw) in (0u32..).zip(draws) {
+        // 切り抜きは描く呼び出しごとに掛け直すので、済んだ所の分も積む。
+        let done = at < from;
+        if done && !matches!(draw, Draw::Within(_)) {
+            continue;
+        }
+        match draw {
+            Draw::Within(rect) => ops.push(Op::Within(needs::logical_area(ctx, API, dc.0, rect)?)),
+            Draw::Fill(rect, color) => ops.push(Op::Fill(needs::logical_area(ctx, API, dc.0, rect)?, system_color(color))),
+            Draw::Dots(rect, color) => ops.push(Op::Dots(needs::logical_area(ctx, API, dc.0, rect)?, system_color(color))),
             Draw::Label { index, at: (x, y) } => {
-                let area = needs::logical_area(ctx, API, dc, [x, y, x, y])?;
-                Op::Text((area.left, area.top), texts.get(index).cloned().ok_or_else(refuse)?, system_color(BUTTON_TEXT), Smoothing::Font)
+                let area = needs::logical_area(ctx, API, dc.0, [x, y, x, y])?;
+                ops.push(Op::Text((area.left, area.top), texts.get(index).cloned().ok_or_else(refuse)?, system_color(BUTTON_TEXT), Smoothing::Font));
             }
-        });
+            Draw::Image { index, at: (x, y), height } => {
+                let area = needs::logical_area(ctx, API, dc.0, [x, y, x, y])?;
+                let image = *pictures.get(index).ok_or_else(refuse)?;
+                let coordinate = |value: i64| i32::try_from(value).map(i32::cast_unsigned).map_err(|_| refuse());
+                let (x, y) = (coordinate(area.left)?, coordinate(area.top)?);
+                // 幅の 0 は像の幅の全部。
+                let args = [images, image, dc.0, x, y, 0, height.cast_unsigned(), CLR_DEFAULT, CLR_DEFAULT, ILD_TRANSPARENT].map(Arg::Value).to_vec();
+                let target = needs::api_gate(ctx, Dll::Comctl32, "ImageList_DrawEx")?;
+                call = Some((Callback { target, args, then: UserThen::Resume.then() }, at.checked_add(1).ok_or_else(refuse)?));
+                break;
+            }
+        }
     }
-    let before = needs::lend_font(ctx, Hgdi(dc), font).ok_or_else(refuse)?;
-    let drawn = needs::draw_look(ctx, Hgdi(dc), &ops);
-    needs::restore_font(ctx, Hgdi(dc), before);
+    let before = needs::lend_font(ctx, dc, font).ok_or_else(refuse)?;
+    let drawn = needs::draw_look(ctx, dc, &ops);
+    needs::restore_font(ctx, dc, before);
     drawn?;
-    Ok(Reply::Return(0))
+    Ok(call)
 }

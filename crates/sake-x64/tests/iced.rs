@@ -21,7 +21,7 @@ use sake_x64::decode::{DecodeError, decode};
 use sake_x64::inst::Op;
 
 /// sake-x64 が扱わない、整数と x87 の基本の命令。
-const OUTSIDE: [&str; 8] = ["Bswap", "Call", "Iret", "Iretd", "Iretq", "Jmp", "Reservednop", "Retf"];
+const OUTSIDE: [&str; 2] = ["Bswap", "Reservednop"];
 
 /// 0F の命令の前に置く、一つか二つの接頭辞 (REX は最後にあるときだけ働く)。
 const PREFIXES: [&[u8]; 17] = [

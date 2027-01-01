@@ -1,0 +1,207 @@
+before com=0x00000000 error=0x000004d2
+  out=0x00000001
+  release=0x00000000
+store=0x00000000 error=0x000004d2
+  out=0x00000001
+store again=0x00000000 error=0x000004d2
+  out=0x00000001
+  same object=0x00000000
+unknown=0x00000000 error=0x000004d2
+  out=0x00000001
+  same object=0x00000000
+  release unknown=0x00000000
+  release again=0x00000000
+persist=0x80004002 error=0x000004d2
+  out=0x00000000
+null window=0x80070057 error=0x000004d2
+  out=0x00000002
+bad window=0x00000000 error=0x00000578
+  out=0x00000001
+qi unknown=0x00000000 error=0x000004d2
+  same=0x00000000
+  release=0x00000001
+qi persist=0x80004002 error=0x000004d2
+  null=0x00000001
+add ref=0x00000002
+release once=0x00000001
+count new=0x80004005 error=0x000004d2
+  count=0x00000000
+get unset=0x00000000 error=0x00000002
+  type=0x00000000
+  low=0x00000000
+  low upper=0x00000000
+  tail=0x00000000
+at empty=0x80004005 error=0x000004d2
+  format=0xcccccccc
+  id=0xcccccccc
+set id=0x00000000 error=0x00000002
+get id=0x00000000 error=0x00000000
+  type=0x0000001f
+  text=[Sake.Guest.App]
+  same pointer=0x00000000
+  clear=0x00000000 error=0x00000000
+count one=0x00000000 error=0x00000006
+  count=0x00000001
+set command=0x00000000 error=0x00000002
+set name=0x00000000 error=0x00000002
+set pin=0x00000000 error=0x00000002
+set icon=0x00000000 error=0x00000002
+set hide=0x00000000 error=0x00000002
+count six=0x00000000 error=0x00000006
+  count=0x00000006
+at=0x00000000 error=0x000004d2
+  format=0x9f4c2855
+  id=0x00000005
+at=0x00000000 error=0x000004d2
+  format=0x9f4c2855
+  id=0x00000002
+at=0x00000000 error=0x000004d2
+  format=0x9f4c2855
+  id=0x00000004
+at=0x00000000 error=0x000004d2
+  format=0x9f4c2855
+  id=0x00000009
+at=0x00000000 error=0x000004d2
+  format=0x9f4c2855
+  id=0x00000003
+at=0x00000000 error=0x000004d2
+  format=0x9f4c2855
+  id=0x00000008
+at=0x80070057 error=0x000004d2
+  format=0xcccccccc
+  id=0xcccccccc
+get pin=0x00000000 error=0x00000000
+  type=0x0000000b
+  low=0x0000ffff
+  low upper=0x00000000
+  tail=0x00000000
+get hide=0x00000000 error=0x00000000
+  type=0x0000000b
+  low=0x00000000
+  low upper=0x00000000
+  tail=0x00000000
+get icon=0x00000000 error=0x00000000
+  type=0x0000001f
+  text=[sake --open]
+  same pointer=0x00000000
+  clear=0x00000000 error=0x00000000
+set empty text on existing=0x8007007b error=0x0000007b
+get id after empty=0x00000000 error=0x00000002
+  type=0x00000000
+  low=0x00000000
+  low upper=0x00000000
+  tail=0x00000000
+remove name=0x00000000 error=0x000004d2
+get removed=0x00000000 error=0x00000002
+  type=0x00000000
+  low=0x00000000
+  low upper=0x00000000
+  tail=0x00000000
+remove unset=0x00000000 error=0x00000002
+count after remove=0x00000000 error=0x00000006
+  count=0x00000004
+commit=0x00000000 error=0x000004d2
+store later=0x00000000 error=0x000004d2
+  out=0x00000001
+count later=0x00000000 error=0x00000006
+  count=0x00000004
+get later=0x00000000 error=0x00000000
+  type=0x0000001f
+  text=[sake --open]
+  same pointer=0x00000000
+  clear=0x00000000 error=0x00000000
+  release later=0x00000000
+store of other=0x00000000 error=0x000004d2
+  out=0x00000001
+count other=0x80004005 error=0x000004d2
+  count=0x00000000
+  release other=0x00000000
+release=0x00000000
+store reopened=0x00000000 error=0x000004d2
+  out=0x00000001
+count reopened=0x00000000 error=0x00000006
+  count=0x00000004
+count destroyed=0x00000000 error=0x000004d2
+  count=0x00000004
+get destroyed=0x00000000 error=0x00000578
+  type=0x00000000
+  low=0x00000000
+  low upper=0x00000000
+  tail=0x00000000
+set destroyed=0x80070578 error=0x00000578
+commit destroyed=0x00000000 error=0x000004d2
+release destroyed=0x00000000
+destroyed window=0x00000000 error=0x00000578
+  out=0x00000001
+count of destroyed=0x80004005 error=0x00000578
+  count=0x00000000
+at of destroyed=0x80004005 error=0x00000578
+  format=0xcccccccc
+  id=0xcccccccc
+get of destroyed=0x00000000 error=0x00000578
+  type=0x00000000
+  low=0x00000000
+  low upper=0x00000000
+  tail=0x00000000
+  release=0x00000000
+bad window again=0x00000000 error=0x00000578
+  out=0x00000001
+count of bad=0x80004005 error=0x00000578
+  count=0x00000000
+get of bad=0x00000000 error=0x00000578
+  type=0x00000000
+  low=0x00000000
+  low upper=0x00000000
+  tail=0x00000000
+set of bad=0x80070578 error=0x00000578
+remove of bad=0x00000000 error=0x00000002
+  release=0x00000000
+first of pair=0x00000000 error=0x000004d2
+  out=0x00000001
+second of pair=0x00000000 error=0x000004d2
+  out=0x00000001
+set by first=0x00000000 error=0x00000002
+count by second=0x00000000 error=0x00000006
+  count=0x00000001
+get by second=0x00000000 error=0x00000000
+  type=0x0000001f
+  text=[Sake.Guest.App]
+  same pointer=0x00000000
+  clear=0x00000000 error=0x00000000
+set same again=0x00000000 error=0x000004d2
+set other text=0x00000000 error=0x000004d2
+get by first=0x00000000 error=0x00000000
+  type=0x0000001f
+  text=[sake --open]
+  same pointer=0x00000000
+  clear=0x00000000 error=0x00000000
+set empty text=0x8007007b error=0x0000007b
+get empty text=0x00000000 error=0x00000002
+  type=0x00000000
+  low=0x00000000
+  low upper=0x00000000
+  tail=0x00000000
+count with empty text=0x00000000 error=0x00000006
+  count=0x00000001
+set pin false=0x00000000 error=0x00000002
+get pin false=0x00000000 error=0x00000000
+  type=0x0000000b
+  low=0x00000000
+  low upper=0x00000000
+  tail=0x00000000
+at after sets=0x00000000 error=0x00000006
+  format=0x9f4c2855
+  id=0x00000005
+at after sets=0x00000000 error=0x000004d2
+  format=0x9f4c2855
+  id=0x00000009
+remove id=0x00000000 error=0x000004d2
+remove name=0x00000000 error=0x00000002
+remove pin=0x00000000 error=0x000004d2
+count emptied=0x80004005 error=0x000004d2
+  count=0x00000000
+at emptied=0x80004005 error=0x000004d2
+  format=0xcccccccc
+  id=0xcccccccc
+  release=0x00000000
+  release=0x00000000
