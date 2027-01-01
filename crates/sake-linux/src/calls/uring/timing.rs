@@ -5,9 +5,8 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::uring::{Completion, Instants, Schedule, TimeoutRequest, Timer, Timespec, Update, nanoseconds};
 use sake_process::abort::Abort;
-use sake_process::space::Space;
 
-use super::state::{Instance, Rings, Window};
+use super::state::{Instance, Window};
 use crate::abi::Abi;
 use crate::calls::time::since_1970;
 use crate::calls::{Failure, Service};
@@ -54,25 +53,6 @@ impl Instance {
     pub(super) fn expire<R: Region>(&mut self, window: &mut Window<'_, '_, R>, now: Instants) -> Result<(), Abort> {
         for completion in self.timers.expire(now) {
             self.ring.post(window, completion)?;
-        }
-        Ok(())
-    }
-}
-
-impl Rings {
-    /// 待っている時間切れがあるか。
-    pub(crate) fn timing(&self) -> bool {
-        self.instances().any(|(_, instance)| !instance.timers.is_empty())
-    }
-
-    /// 全ての輪の、時刻の来た時間切れの答えを置く。出したスレッドが終わっていても、時間切れは残る。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `Abort`
-    /// - 後: 時刻の来たものは待たない @test(uring::rings_time_out_like_linux)
-    pub(crate) fn settle<R: Region>(&mut self, space: &mut Space<'_, R>, now: Instants) -> Result<(), Abort> {
-        for (number, instance) in self.instances_mut() {
-            instance.expire(&mut Window { space: &mut *space, number }, now)?;
         }
         Ok(())
     }
@@ -145,7 +125,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let now = self.instants();
         let instance = self.rings.get_mut(number).ok_or(crate::end::state("輪が無い"))?;
         match update {
-            None => Ok(instance.timers.cancel(target).map(Some).ok_or(Errno::NoEntry)),
+            None => Ok(instance.timers.cancel(Some(target)).map(Some).ok_or(Errno::NoEntry)),
             // (連ねた時間切れは無いので、見つからない)
             Some((schedule, linked)) => {
                 let moved = !linked && instance.timers.rearm(target, schedule, now);

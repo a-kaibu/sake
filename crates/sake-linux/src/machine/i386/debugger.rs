@@ -1,26 +1,23 @@
 //! i386 のスレッドの、`ptrace` から見た状態 (arch/x86/kernel/ptrace.c の 32 ビットの並び)。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::alu::low32;
 use sake_cpu::context;
 use sake_cpu::segmented::SegReg;
 use sake_cpu::{Flags, Masked, Reg};
-use sake_linux_core::ptrace::loads_flags;
+use sake_linux_core::ptrace::Layout;
 
 use crate::calls::Request;
-use crate::machine::{Debuggee, Interrupted, UserField};
+use crate::machine::{placed, Debuggee, Interrupted, UserField};
 use crate::signals::Cause;
 
 use super::{State, frame};
 
 /// 呼び出しの中に居ないことを示す `orig_eax` (-1)。
 pub(super) const NO_CALL: u32 = u32::MAX;
-/// AUDIT_ARCH_I386。
-const AUDIT_ARCH_I386: u32 = 0x4000_0003;
+/// restart_syscall の番号。
+pub(super) const RESTART_SYSCALL: u32 = 0;
 /// execve の番号。
 const EXECVE: u32 = 11;
-/// restart_syscall の番号。
-const RESTART_SYSCALL: u32 = 0;
 /// `struct user32` のレジスタの後ろの欄のうち、デバッグレジスタの位置。
 const DEBUG_REGISTERS: std::ops::Range<u64> = 252..284;
 /// `struct user32` の最後に触れられる位置 (Linux は大きさちょうどの位置も許す)。
@@ -49,24 +46,39 @@ const FLAGS: usize = 14;
 impl State {
     /// `struct user_regs_struct` の語。
     fn words(&self) -> [u32; WORDS] {
-        let mut words = [0; WORDS];
-        let mut put = |at: usize, value: u32| {
-            if let Some(word) = words.get_mut(at) {
-                *word = value;
-            }
-        };
-        for (at, reg) in GENERAL {
-            put(at, self.cpu.reg(reg));
-        }
-        for (at, segment) in SEGMENTS {
-            put(at, self.cpu.selectors.get(segment).into());
-        }
-        put(ORIGINAL, self.original);
-        put(POINTER, self.cpu.eip);
         // (追う側の頼んだ TF は見せない)
         let hidden = if self.stepping { Flags::TF } else { 0 };
-        put(FLAGS, self.cpu.flags.bits() & !hidden);
-        words
+        let general = GENERAL.map(|(at, reg)| (at, self.cpu.reg(reg)));
+        let segments = SEGMENTS.map(|(at, segment)| (at, self.cpu.selectors.get(segment).into()));
+        let others = [(ORIGINAL, self.original), (POINTER, self.cpu.eip), (FLAGS, self.cpu.flags.bits() & !hidden)];
+        placed(general.into_iter().chain(segments).chain(others))
+    }
+
+    /// 位置 `at` の欄を `value` にする。置けないセレクタなら偽。
+    fn put_word(&mut self, at: usize, value: u32) -> bool {
+        if let Some((_, segment)) = SEGMENTS.iter().find(|(place, _)| *place == at) {
+            let [low, high, ..] = value.to_le_bytes();
+            let selector = u16::from_le_bytes([low, high]);
+            if selector == self.cpu.selectors.get(*segment) {
+                return true;
+            }
+            // (コードとスタックのセグメントは替えられない)
+            if matches!(segment, SegReg::Cs | SegReg::Ss) {
+                return false;
+            }
+            let Ok(base) = self.segments.resolve(*segment, selector) else { return false };
+            self.cpu.set_segment(*segment, selector, base);
+        } else if let Some((_, reg)) = GENERAL.iter().find(|(place, _)| *place == at) {
+            self.cpu.set_reg(*reg, value);
+        } else {
+            match at {
+                ORIGINAL => self.original = value,
+                POINTER => self.cpu.eip = value,
+                FLAGS => self.cpu.flags = self.cpu.flags.with(Masked { mask: WRITABLE_FLAGS, value }),
+                _ => {}
+            }
+        }
+        true
     }
 }
 
@@ -89,39 +101,14 @@ impl Debuggee for State {
     }
 
     fn set_registers(&mut self, bytes: &[u8]) -> bool {
-        let mut words = self.words();
-        for (word, four) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *word = u32::from_le_bytes(*four);
-        }
-        let mut cpu = self.cpu;
-        for (at, segment) in SEGMENTS {
-            let [low, high, ..] = words.get(at).copied().absent(Absent::PastEnd, 0).to_le_bytes();
-            let selector = u16::from_le_bytes([low, high]);
-            if selector == cpu.selectors.get(segment) {
-                continue;
-            }
-            // (コードとスタックのセグメントは替えられない)
-            if matches!(segment, SegReg::Cs | SegReg::Ss) {
+        // (欄を順に置き、置けない欄で止まる。手前の欄は替わったまま)
+        let now = self.words();
+        let wanted = bytes.as_chunks::<4>().0.iter().map(|four| u32::from_le_bytes(*four));
+        for (at, (value, held)) in wanted.zip(now).enumerate() {
+            if value != held && !self.put_word(at, value) {
                 return false;
             }
-            let Ok(base) = self.segments.resolve(segment, selector) else { return false };
-            cpu.set_segment(segment, selector, base);
         }
-        for (at, reg) in GENERAL {
-            if let Some(value) = words.get(at) {
-                cpu.set_reg(reg, *value);
-            }
-        }
-        if let Some(value) = words.get(ORIGINAL) {
-            self.original = *value;
-        }
-        if let Some(value) = words.get(POINTER) {
-            cpu.eip = *value;
-        }
-        if let Some(value) = words.get(FLAGS) {
-            cpu.flags = cpu.flags.with(Masked { mask: WRITABLE_FLAGS, value: *value });
-        }
-        self.cpu = cpu;
         true
     }
 
@@ -173,8 +160,8 @@ impl Debuggee for State {
         }
     }
 
-    fn architecture(&self) -> u32 {
-        AUDIT_ARCH_I386
+    fn layout(&self) -> Layout {
+        Layout::I386
     }
 
     fn number(&self) -> u64 {
@@ -196,7 +183,7 @@ impl Debuggee for State {
     fn step(&mut self, next: Option<&[u8]>) {
         // (ゲストが自分で立てた TF は落とさない)
         if let Some(code) = next {
-            self.stepping = !loads_flags(code) && (self.stepping || !self.cpu.flags.any(Flags::TF));
+            self.stepping = !Layout::I386.loads_flags(code) && (self.stepping || !self.cpu.flags.any(Flags::TF));
             self.cpu.flags = self.cpu.flags.with(Masked { mask: Flags::TF, value: Flags::TF });
         } else if self.stepping {
             self.cpu.flags = self.cpu.flags.with(Masked { mask: Flags::TF, value: 0 });
