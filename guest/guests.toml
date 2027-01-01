@@ -18781,6 +18781,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "resizeclass"
+about = "CS_HREDRAW・CS_VREDRAW の有無が違うクラスの見える子を MoveWindow で広げ、伸ばし、動かし、縮めて、描き直しを問うゲスト (`guest/resizeclass.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "regwowcreate"
 about = "`RegCreateKeyExA` の WOW64 の見え方の印のゲスト (`guest/regwowcreate.c`)。"
 golden = true
