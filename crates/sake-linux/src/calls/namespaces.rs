@@ -4,7 +4,9 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Namespace, Space};
 use sake_guestmem::region::Region;
-use sake_linux_core::namespace::{self, Kind, Reply};
+use sake_num::{Absent, OrAbsent as _};
+use sake_linux_core::namespace::{self, Kind, Relation, Reply};
+use sake_linux_core::userns::places::Place;
 
 use crate::calls::Service;
 use crate::calls::files::{failure, shown};
@@ -34,9 +36,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 種類の旗か、持ち主の名前空間を開いた記述子 (exec で閉じる) を返すか、持ち主の番号を `at` へ書く @test(namespaces_look_like_linux)
     pub(super) fn namespace_control(&mut self, command: u32, of: Namespace, at: u64) -> Result<u64, Failure> {
         let Some(asked) = namespace::query(command) else { return Err(Errno::NotTerminal.into()) };
-        Ok(match namespace::answer(asked, kind(of.space))? {
+        let (owner, related) = self.relation(of);
+        Ok(match namespace::answer(asked, kind(of.space), related)? {
             Reply::Value(value) => value.into(),
-            Reply::OpenOwner => shown(self.disk.files.open_namespace(Namespace::initial(Space::User), true).map_err(failure)?),
+            Reply::OpenOwner => {
+                let user = match self.disk.users.number_of(owner) {
+                    Some(number) => Namespace { space: Space::User, number },
+                    None => Namespace::initial(Space::User),
+                };
+                shown(self.disk.files.open_namespace(user, true).map_err(failure)?)
+            }
             Reply::WriteUser(user) => {
                 if self.memory.copy_out(at, &user.to_le_bytes())? < 4 {
                     return Err(Errno::BadAddress.into());
@@ -44,5 +53,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 0
             }
         })
+    }
+
+    /// `of` の持ち主 (利用者の名前空間なら親) の利用者の名前空間と、呼んだプロセスとの関わり。
+    fn relation(&self, of: Namespace) -> (Place, Relation) {
+        let users = &self.disk.users;
+        let held = users.numbered(of.number);
+        let owner = match of.space {
+            Space::User => held.and_then(|place| users.parent(place)),
+            Space::Uts => Some(self.disk.hosts.owner_numbered(of.number).absent(Absent::NotFound, Place::INITIAL)),
+            Space::Cgroup | Space::Ipc | Space::Mount | Space::Network | Space::Pid | Space::Time => Some(Place::INITIAL),
+        };
+        let caller = users.place(self.process.number());
+        let visible = owner.is_some_and(|owner| users.within(owner, caller));
+        let made_by = users.owner_of(held.absent(Absent::NotFound, Place::INITIAL));
+        let related = Relation { visible, owner_user: self.view().users.seen(made_by) };
+        (owner.absent(Absent::NotFound, Place::INITIAL), related)
     }
 }

@@ -21,10 +21,12 @@ pub const MOST_CARRIED: usize = 253;
 pub struct Sender {
     /// プロセスの番号。
     pub process: u32,
-    /// ユーザー (実と実効は同じ)。
+    /// ユーザー (実と実効は同じ)。送る側の名前空間の番号。
     pub user: u32,
-    /// グループ (実と実効は同じ)。
+    /// グループ (実と実効は同じ)。送る側の名前空間の番号。
     pub group: u32,
+    /// 他の資格を名乗れるか (始めの名前空間の特権の利用者)。
+    pub privileged: bool,
 }
 
 /// 受け付けた後に、相手へ渡すもの。
@@ -200,7 +202,7 @@ fn claim(data: &[u8], sender: Sender) -> Result<Claim, Errno> {
     let own = [(0, sender.process), (4, sender.user), (8, sender.group)];
     for (at, mine) in own {
         if field(at)? != mine {
-            return if sender.user == 0 { Ok(Claim::Other) } else { Err(Errno::NotPermitted) };
+            return if sender.privileged { Ok(Claim::Other) } else { Err(Errno::NotPermitted) };
         }
     }
     Ok(Claim::Own)

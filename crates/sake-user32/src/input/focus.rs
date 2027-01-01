@@ -14,7 +14,7 @@ use crate::seq::{self, Done, Effect, Param, Send, Step, Check, WindowPos};
 use crate::group::{order_steps, positioning, yield_steps};
 use crate::{Hwnd, User};
 
-mod hidden;
+pub(crate) mod hidden;
 
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE (持ち主のあるダイアログを活性にするとき持ち主が受ける WM_WINDOWPOSCHANGING の旗)。
 const SWP_OWNER_RAISE: u32 = 0x0013;

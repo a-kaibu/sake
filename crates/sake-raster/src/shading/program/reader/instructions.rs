@@ -256,7 +256,7 @@ impl Reader {
                         74 => (Lod::Biased(read(words)?), None),
                         _ => (Lod::Given(read(words)?), None),
                     };
-                    Step::Sample(Sample { to, at, view, parts: resource.parts()?, sampler: slot, lod, reference })
+                    Step::Sample(Sample { to, at, view, parts: resource.parts()?, sampler: slot, lod, reference, moved: self.offsets })
                 }
                 _ => return None,
             }

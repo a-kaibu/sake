@@ -227,3 +227,9 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - 読めるのは疑似ハンドル -4 と -6、なりすまし中の -5、TOKEN_QUERY のあるトークンのハンドル。
 - NULL は長さの有無によらず ERROR_INVALID_HANDLE。他は長さが NULL なら ERROR_INVALID_PARAMETER。
 - 他の値 (権利の足りないトークン、トークンでないハンドル、閉じたハンドル、なりすましていない -5) は ERROR_INVALID_HANDLE で、入れ物も長さも変えない。
+
+## HKEY_CURRENT_USER の下の WOW64 の見え方 (guest/regwowcreate.golden・guest/regwowhandle.golden、CI の Windows、2027-01-01)
+
+- HKEY_CURRENT_USER の下のキーは、開いたハンドルを親にしても、KEY_WOW64_64KEY と KEY_WOW64_32KEY のどちらでも同じキー。両方の印は ERROR_INVALID_PARAMETER で受け取り先は NULL。
+- Software\Classes\CLSID は別。32 ビットのプロセスが KEY_WOW64_32KEY で作ったキーは、印なしと KEY_WOW64_32KEY と Software\Classes\Wow6432Node\CLSID の下で開け、KEY_WOW64_64KEY では ERROR_FILE_NOT_FOUND。sake は Software\Classes の下の、プロセスの幅と違う見え方で止まる。
+
