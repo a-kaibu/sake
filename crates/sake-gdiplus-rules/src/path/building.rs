@@ -41,7 +41,7 @@ impl Path {
 
     /// 開いた図形があればその続きに、無ければ新しい図形として、`points` を種類 `kind` で足す。
     /// 続きに足すときは、始めの点が今の終わりの点と同じなら重ねず、違えば直線で結ぶ。
-    fn join(&mut self, points: &[Point], kind: u8) {
+    pub(super) fn join(&mut self, points: &[Point], kind: u8) {
         let Some((first, rest)) = points.split_first() else { return };
         let last = self.nodes.last().filter(|last| !self.fresh && last.kind & CLOSE == 0);
         match last {

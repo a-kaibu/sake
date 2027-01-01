@@ -5,12 +5,18 @@ use sake_files::{Facts, Family, SocketKind};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::errno::Errno;
-use sake_linux_core::socket::TcpSetting;
+use sake_linux_core::socket::{self, TcpSetting};
+use super::socket_kind;
 
 use crate::calls::Service;
 use crate::calls::files::{done, failure};
 use crate::input::Input;
 use crate::mman::Failure;
+
+/// internet のソケットが、よその階層を聞かれているか ([`socket::foreign_level`])。
+pub(super) const fn foreign(facts: Facts, level: u32) -> bool {
+    matches!(facts.family, Family::Internet) && socket::foreign_level(socket_kind(facts.kind), level)
+}
 
 /// TCP のソケットでなければ断る。問い合わせのソケットは ENOPROTOOPT、他は `other`。
 pub(super) const fn tcp_only(facts: Facts, other: Errno) -> Result<(), Errno> {

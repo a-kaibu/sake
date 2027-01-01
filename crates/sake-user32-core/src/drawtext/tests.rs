@@ -3,8 +3,9 @@
 use proptest::prelude::*;
 use sake_raster::gdi::region::Area;
 
-use super::{Advance, Align, Laid, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, pieces, placed};
-use super::wrap::{Glyph, class_of, rows, wrapped};
+use super::{Advance, Align, Laid, Line, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, pieces, placed};
+use super::wrap::{Glyph, class_of, rows, rows_within, wrapped};
+use super::wrap::paragraph::{Height, Item, backgrounds, kept, paragraph};
 
 /// 区切りと印の多い文字の並び。
 fn text() -> impl Strategy<Value = Vec<u16>> {
@@ -150,5 +151,69 @@ proptest! {
         let found = wrapped(&glyphs, width, step).unwrap();
         prop_assert_eq!(found.lines, i32::try_from(lines.len()).unwrap());
         prop_assert_eq!(Some(found.width), lines.iter().map(|line| line.2).max());
+    }
+}
+
+/// 幅と種類の決まった一つ分の並び。
+fn items() -> impl Strategy<Value = Vec<Item>> {
+    let letter = (1i32..16, prop_oneof![Just(0x41u16), Just(0x2E), Just(0x20), Just(0x3042)]).prop_filter_map("測った文字", |(width, letter)| Some(Item::Letter { letter, width, class: class_of(letter).ok()? }));
+    proptest::collection::vec(prop_oneof![1 => Just(Item::Break), 8 => letter], 0..24)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 描く折り返しは幅を広げず、幅より広い行は塊一つ。
+    #[test]
+    fn drawing_keeps_the_width(glyphs in glyphs(), width in 1i32..120) {
+        let step = TabStep::of(6).unwrap();
+        let mut lines = Vec::new();
+        rows_within(&glyphs, width, step, |head, count, across| {
+            lines.push((head, count, across));
+            Ok(())
+        }).unwrap();
+        for &(head, count, across) in &lines {
+            let inner = glyphs.iter().skip(head).take(count).skip(1);
+            prop_assert!(across <= width || inner.filter(|glyph| matches!(glyph, Glyph::Letter(_, super::wrap::Class::Wide))).count() == 0);
+        }
+    }
+
+    /// 行の文字は並びの空白でない文字を順に全て持ち、行の幅は文字の幅の和。
+    #[test]
+    fn the_paragraph_keeps_the_letters(items in items(), width in 16i32..120) {
+        let step = TabStep::of(6).unwrap();
+        if let Ok(lines) = paragraph(&items, width, step) {
+            let inked = |letters: &mut dyn Iterator<Item = u16>| letters.filter(|&letter| letter != 0x20).collect::<Vec<u16>>();
+            let found = inked(&mut lines.iter().flat_map(|line| line.runs.iter()).flat_map(|run| run.letters.iter().copied()));
+            let given = inked(&mut items.iter().filter_map(|item| match item {
+                Item::Letter { letter, .. } => Some(*letter),
+                Item::Break | Item::Tab | Item::Mark => None,
+            }));
+            prop_assert_eq!(found, given);
+        }
+    }
+
+    /// 切る描き方は下より下から始まる行を数えず、切らなければ全て数える。
+    #[test]
+    fn the_room_keeps_the_rows_that_start_in_it(count in 0usize..40, bottom in 0i64..300, height in 1i64..40) {
+        let room = Area { left: 0, top: 0, right: 10, bottom };
+        prop_assert_eq!(kept(count, room, Height { height, clipped: false }), count);
+        let taken = kept(count, room, Height { height, clipped: true });
+        let fitting = usize::try_from(bottom.checked_div(height).unwrap()).unwrap().saturating_add(1);
+        prop_assert_eq!(taken, count.min(fitting));
+    }
+
+    /// 背景は幅のある行ごとで、行の高さずつ下へ並ぶ。
+    #[test]
+    fn the_backgrounds_follow_the_lines(widths in proptest::collection::vec(0i32..50, 0..10), height in 1i64..40) {
+        let lines: Vec<Line> = widths.iter().map(|&width| Line { width, ..Line::default() }).collect();
+        let found = backgrounds(&lines, Area { left: 3, top: 5, right: 9, bottom: 7 }, height);
+        prop_assert_eq!(found.len(), widths.iter().filter(|&&width| width > 0).count());
+        for area in &found {
+            let row = area.top.saturating_sub(5);
+            prop_assert_eq!(row.checked_rem(height), Some(0));
+            prop_assert_eq!(area.bottom, area.top.saturating_add(height));
+            prop_assert_eq!(area.left, 3);
+        }
     }
 }
