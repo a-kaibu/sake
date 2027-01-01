@@ -125,7 +125,7 @@ const fn ancestor(flags: u32) -> Option<Ancestor> {
 ///
 /// # 契約
 /// - 拒む: 上がらない (そのウィンドウが答え) なら `None`
-/// - 後: 子は親。GA_ROOTOWNER なら WS_POPUP の持ち主へも上がる @kani(user_ancestor_step)
+/// - 後: 子は親。GA_ROOTOWNER なら [`parent_answer`] の持ち主かデスクトップへも上がる @kani(user_ancestor_step) @test(sake::guests restylechild::the_default_host_matches_windows)
 const fn above(wanted: Ancestor, family: Family, style: u32) -> Option<Hwnd> {
     match family {
         Family::Child { parent, .. } => Some(parent),

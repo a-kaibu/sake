@@ -1,5 +1,7 @@
 //! winmm の関数が止める、扱わない使い方。
 
+pub use sake_winmm_core::mci::MciCase;
+
 sake::cases! {
     /// winmm の、扱わない使い方。
     WinmmCase {
@@ -14,10 +16,7 @@ sake::cases! {
         BrokenMovie = "復号できない動画",
         BrokenWaveFile = "空か、開けないか、WAVE として読めない MCI のファイル",
         ChunkIsItsParent = "親と同じ MMCKINFO へ降りる",
-        DeviceTypeOrEmptyName = "装置の種類の名前か空の名前",
         EmptyWaveDevice = "ファイルの無い WAVE の装置への測っていない命令",
-        LoneSurrogateCommand = "サロゲートの片割れのある MCI の命令",
-        MciOfOtherThread = "別のスレッドが開いた MCI の装置",
         MmioChangedByProcedure = "手続きの中から同じ HMMIO を使う",
         MmioHandlesExhausted = "HMMIO の値を使い切る",
         MmioNameTooLong = "完全な名前が MAX_PATH を超える mmioOpen",

@@ -1,5 +1,6 @@
 //! 白黒の装置のビットマップの画素の並びと、装置のビットマップの大きさの欄。
 
+use sake_raster::dither::BAYER8;
 use sake_geom::Size;
 use sake_num::host_len;
 use sake_raster::color::Rgb;
@@ -37,28 +38,16 @@ pub const fn words(size: Size<u32>, cells: Cells) -> [u32; 6] {
     [0, size.width, size.height, row, bits << 16 | 1, 0]
 }
 
-/// 単色のブラシを白黒にする 8x8 の敷居の並び。
-const BAYER: [[u8; 8]; 8] = [
-    [0, 32, 8, 40, 2, 34, 10, 42],
-    [48, 16, 56, 24, 50, 18, 58, 26],
-    [12, 44, 4, 36, 14, 46, 6, 38],
-    [60, 28, 52, 20, 62, 30, 54, 22],
-    [3, 35, 11, 43, 1, 33, 9, 41],
-    [51, 19, 59, 27, 49, 17, 57, 25],
-    [15, 47, 7, 39, 13, 45, 5, 37],
-    [63, 31, 55, 23, 61, 29, 53, 21],
-];
-
 /// 白黒のビットマップへ塗る単色のブラシの、装置の座標に据えた 8x8 の白と黒 (行ごとの並び)。
 ///
-/// 輝度は (赤×77 + 緑×151 + 青×28) / 256 の切り捨てで、画素 (x, y) は輝度が 4×`BAYER[y][x]` + 3 以上なら白
+/// 輝度は (赤×77 + 緑×151 + 青×28) / 256 の切り捨てで、画素 (x, y) は輝度が 4×`BAYER8[y][x]` + 3 以上なら白
 /// (Windows 実機 guest/devbitmap.golden の sm の列)。
 #[must_use]
 pub fn brush(color: Rgb) -> [Rgb; 64] {
     let weighed = |part: u8, weight: u32| u32::from(part).wrapping_mul(weight);
     let light = weighed(color.red, 77).wrapping_add(weighed(color.green, 151)).wrapping_add(weighed(color.blue, 28)) / 256;
     let mut cells = [BLACK; 64];
-    for (cell, threshold) in cells.iter_mut().zip(BAYER.as_flattened()) {
+    for (cell, threshold) in cells.iter_mut().zip(BAYER8.as_flattened()) {
         if light >= u32::from(*threshold).wrapping_mul(4).wrapping_add(3) {
             *cell = WHITE;
         }

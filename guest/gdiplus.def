@@ -401,3 +401,11 @@ GdipDrawImagePointsRectI@48
   GdipDrawClosedCurve2@20
   GdipFillClosedCurve@16
   GdipFillClosedCurve2@24
+  GdipSetClipPath@12
+  GdipCreateRegionPath@8
+  GdipAddPathPolygon@12
+  GdipAddPathRectangle@20
+  GdipAddPathEllipse@20
+  GdipFillPath@12
+  GdipGetClipBounds@8
+  GdipSetClipRegion@12

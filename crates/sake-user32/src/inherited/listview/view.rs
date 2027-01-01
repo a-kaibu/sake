@@ -190,5 +190,6 @@ pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Re
     list.font = font;
     let line = if font == 0 { RowHeight::DEFAULT } else { RowHeight::of_text(measure(ctx, hwnd, &[])?.1) };
     state_of(ctx.dll_mut(), hwnd)?.line = line.0;
+    super::header::relaid(ctx, hwnd)?;
     Ok(Reply::Return(0))
 }

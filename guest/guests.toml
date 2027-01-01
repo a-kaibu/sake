@@ -6016,6 +6016,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listshow"
+about = "画面に出した空のレポート表示の SysListView32 と見出しの大きさと絵と親への知らせを問うゲスト (`guest/listshow.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarshow"
 about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow.c`、コモンコントロール版 5.82)。"
 golden = true
@@ -6364,11 +6370,6 @@ golden = true
 [[guest]]
 name = "d3d8pscube"
 about = "画素シェーダーが立方体のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8pscube.c`)。"
-golden = true
-
-[[guest]]
-name = "d3d8vsclip"
-about = "頂点シェーダーの出力を切り取りの面で切る描画を測る Direct3D 8 のゲスト (`guest/d3d8vsclip.c`)。"
 golden = true
 
 [[guest]]
@@ -6814,6 +6815,11 @@ golden = true
 [[guest]]
 name = "d3d9ps3"
 about = "3.0 のピクセルシェーダーを、検査と CreatePixelShader に渡すゲスト (`guest/d3d9ps3.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9sm2x"
+about = "2.x の頂点とピクセルのシェーダーを、検査と作る関数に渡すゲスト (`guest/d3d9sm2x.c`)。"
 golden = true
 
 [[guest]]
@@ -7826,6 +7832,13 @@ golden = true
 name = "drawtext"
 about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 b502)。"
 golden = true
+
+[[guest]]
+name = "wrapdraw"
+about = "幅で折り返して字を描く DrawTextA (`guest/wrapdraw.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "wrapa"
@@ -10608,6 +10621,12 @@ exit = 42
 [[guest]]
 name = "d2dkernel"
 about = "Direct2D の膨張と収縮、畳み込みのエフェクトを DrawImage するゲスト (`guest/d2dkernel.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dmove"
+about = "Direct2D の拡大縮小と切り出しのエフェクトを DrawImage するゲスト (`guest/d2dmove.c`)。"
 golden = true
 exit = 42
 
@@ -16232,6 +16251,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetactive"
+about = "comctl32 の PropertySheetA の、PSN_SETACTIVE と PSN_QUERYINITIALFOCUS の答えを問うゲスト (`guest/sheetactive.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetapply"
 about = "comctl32 の PropertySheetA の、PSM_CHANGED で適用のボタンが使えるようになってから PSM_PRESSBUTTON の適用を押し、Cancel で閉じる流れを問うゲスト (`guest/sheetapply.c`)。"
 golden = true
@@ -17992,6 +18017,11 @@ about = "Direct3D 11 の非数と無限大を含むテクスチャの標本を�
 golden = true
 
 [[guest]]
+name = "d3d11a2c"
+about = "Direct3D 11 のアルファから覆いを作る混ぜの状態を調べるゲスト (`guest/d3d11a2c.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -18138,6 +18168,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "folderflags"
+about = "特別なフォルダーの問い合わせの旗のゲスト (`guest/folderflags.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64folderflags"
+about = "特別なフォルダーの問い合わせの旗のx64 のゲスト (`guest/folderflags.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18245,4 +18290,17 @@ safeseh = false
 name = "printdc"
 about = "印刷機でない DC への印刷などの関数の答え (`guest/printdc.c`)。引数は固定の場面なので、性質試験は作らない。"
 golden = true
+
+[[guest]]
+name = "gdipclp"
+about = "GDI+ の道の切り抜き"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipclr"
+about = "GDI+ の領域の切り抜き"
+golden = true
+codepage = 1252
 behaviors = "none"

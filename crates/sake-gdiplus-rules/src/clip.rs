@@ -14,6 +14,7 @@ use sake_save::Save;
 use sake_vector::real::Real;
 
 mod area;
+pub mod path;
 
 /// 限りの無い領域の端の画素の番号。
 const EDGE: i32 = 0x0040_0000;

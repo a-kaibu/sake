@@ -14,6 +14,8 @@ use super::{Answer, Asking, Refusal};
 
 /// `siginfo_t` のバイト数。
 const INFORMATION: usize = 128;
+/// PTRACE_EVENT_STOP の `si_code` の上の 8 ビット。
+const EVENT_STOP: u32 = 128 << 8;
 /// 命令の最も長いバイト数。
 const LONGEST_INSTRUCTION: usize = 15;
 
@@ -128,6 +130,9 @@ impl<M: Machine> Processes<M> {
         let (number, cause) = match asking.stop {
             Stop::Entry | Stop::Exit => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: asking.stop.number(asking.tracee.options().marks_calls), process: asking.thread, user }),
             Stop::Signal(signal, origin) => (u32::from(signal.number()), Origin::cause(origin)),
+            // (出来事の番号は、番号の上の 8 ビットに置く)
+            Stop::Event(signal) => (u32::from(signal.number()), Cause::Trapped { code: u32::from(signal.number()) | EVENT_STOP, process: asking.thread, user }),
+            Stop::Happened(event, _) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: u32::from(Signal::TRAP.number()) | event.number() << 8, process: asking.thread, user }),
             Stop::Group(_) => return Ok(Err(Errno::Invalid.into())),
         };
         let mut bytes = self.cpu_of(asking.thread)?.information(number, cause);

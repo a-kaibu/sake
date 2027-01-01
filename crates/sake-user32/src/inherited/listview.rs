@@ -10,13 +10,16 @@
 //! - LVM_DELETEALLITEMS と破棄は LVN_DELETEALLITEMS を送り、親が 0 を返せば終わりの項目から順に LVN_DELETEITEM を送る。
 
 use sake_user32_core::listview::column::{LVS_EDITLABELS, LVS_NOCOLUMNHEADER, LVS_SHAREIMAGELISTS, without_options};
+use crate::api::WS_VISIBLE;
+use crate::defproc::{WM_ERASEBKGND, WM_NCPAINT};
+use crate::retrieve::{WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::{self as model, query, scroll::RowHeight};
+use sake_user32_core::listview::{self as model, face::keeps_picture, query, scroll::RowHeight};
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::ex::ExChange;
 use sake_user32_core::listview::images::Images;
@@ -49,6 +52,7 @@ mod view;
 mod press;
 mod tracking;
 mod typing;
+mod paint;
 
 pub use sake_user32_core::listview::act::Act;
 pub use images::ImageThen;
@@ -59,6 +63,8 @@ pub use sake_user32_core::listview::notice::{Ask, Note};
 pub use sake_user32_core::listview::state::ListView;
 pub(crate) use note::{ask_bytes, note_bytes};
 pub(crate) use sake_user32_core::listview::notice::{HEADING_ITEM, HEADING_POINTER};
+pub(crate) use sake_user32_core::listview::face::{EMPTY_POINTER, EMPTY_TEXT};
+pub(crate) use paint::prepaint_bytes;
 pub(crate) use fetch::received;
 pub(crate) use sort::compared;
 pub(crate) use tracking::{awaiting, deliver};
@@ -142,10 +148,17 @@ const fn then(list: Hwnd, act: Act) -> Step {
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
-    if holder.visible {
+    if holder.visible && !keeps_picture(message.0) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     match message.0 {
+        WM_ERASEBKGND if holder.visible => paint::erase(ctx, hwnd, wparam.0),
+        WM_PAINT if holder.visible && wparam.0 == 0 => paint::paint(ctx, hwnd),
+        WM_SIZE if !holder.visible => header::resized(ctx, hwnd),
+        WM_SHOWWINDOW if wparam.0 != 0 => {
+            header::lay_out(ctx, hwnd)?;
+            fallback(ctx, (hwnd, message, wparam, lparam))
+        }
         WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_STYLECHANGED | WM_MOVE | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_SHOWWINDOW | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW => {
             fallback(ctx, (hwnd, message, wparam, lparam))
         }
@@ -166,7 +179,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         }
         // 隠れた一覧の打った字の問い (LVM_GETISEARCHSTRINGA) は、打った直後でも 0 (Windows 実機 guest/listtype.golden)。
         // 隠れた一覧の WM_SETREDRAW は様式を変えず 0 (guest/listview.golden の redraw)。
-        WM_SIZE | WM_SETREDRAW | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED | LVM_GETISEARCHSTRINGA => Ok(Reply::Return(0)),
+        WM_SETREDRAW | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED | LVM_GETISEARCHSTRINGA => Ok(Reply::Return(0)),
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => button_down(ctx, hwnd, message.0, (wparam.0, lparam.0)),
         WM_SETFOCUS | WM_KILLFOCUS => {
             let code = if message.0 == WM_SETFOCUS { NM_SETFOCUS } else { NM_KILLFOCUS };
@@ -177,7 +190,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             let steps = vec![notify(list, hwnd, Note::Plain(code), Check::Nothing)];
             seq::answering(ctx, steps, 0)
         }
-        WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY => fallback(ctx, (hwnd, message, wparam, lparam)),
+        WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY | WM_NCPAINT | WM_NCHITTEST | WM_SETCURSOR => fallback(ctx, (hwnd, message, wparam, lparam)),
         WM_SETFONT => set_font(ctx, hwnd, wparam.0),
         WM_GETFONT => Ok(Reply::Return(font_of(ctx, hwnd)?.0)),
         LVM_SETITEMSTATE => set_state(ctx, hwnd, wparam.0, lparam.0),
@@ -244,6 +257,9 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let list = ListView { headless, images, wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
     ctx.dll_mut().inherited.insert(hwnd, Inherited::List(Box::new(list)));
     header::create(ctx, hwnd)?;
+    if style & WS_VISIBLE != 0 {
+        header::lay_out(ctx, hwnd)?;
+    }
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
     let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });
     seq::answering(ctx, vec![ask, then(hwnd, Act::Format), state, Step::Succeed], 0)

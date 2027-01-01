@@ -13,6 +13,8 @@ pub enum Program {
     Pixel11(pixel11::Pixel11),
     /// ps_2_0。
     Pixel20(pixel::Pixel20),
+    /// vs_2_x と ps_2_x。
+    Extended(extended::Shader2x),
 }
 
 impl Program {
@@ -25,6 +27,8 @@ impl Program {
         match model {
             Model::Vertex11 => Program::Vertex(vertex::Vertex::new(vertex::Edition::One)),
             Model::Vertex20 => Program::Vertex(vertex::Vertex::new(vertex::Edition::Two)),
+            Model::Vertex2x => Program::Extended(extended::Shader2x::new(Stage::Vertex)),
+            Model::Pixel2x => Program::Extended(extended::Shader2x::new(Stage::Pixel)),
             Model::Vertex30 => Program::Three(sm3::Shader3::new(Stage::Vertex)),
             Model::Pixel30 => Program::Three(sm3::Shader3::new(Stage::Pixel)),
             Model::Pixel11 => Program::Pixel11(pixel11::Pixel11::default()),
@@ -41,6 +45,7 @@ impl Program {
             Program::Vertex(vertex) => match vertex.edition {
                 vertex::Edition::One => Model::Vertex11,
                 vertex::Edition::Two => Model::Vertex20,
+                vertex::Edition::Extended => Model::Vertex2x,
             },
             Program::Three(shader) => match shader.stage() {
                 Stage::Vertex => Model::Vertex30,
@@ -48,6 +53,10 @@ impl Program {
             },
             Program::Pixel11(_) => Model::Pixel11,
             Program::Pixel20(_) => Model::Pixel20,
+            Program::Extended(shader) => match shader.stage() {
+                Stage::Vertex => Model::Vertex2x,
+                Stage::Pixel => Model::Pixel2x,
+            },
         }
     }
 
@@ -72,6 +81,7 @@ impl Program {
             Program::Three(shader) => shader.instruction(head, given),
             Program::Pixel11(pixel) => pixel.instruction(opcode, given),
             Program::Pixel20(pixel) => pixel.instruction(opcode, given),
+            Program::Extended(shader) => shader.instruction(head, given),
         }
     }
 
@@ -84,6 +94,7 @@ impl Program {
         match self {
             Program::Vertex(vertex) => vertex.beyond,
             Program::Three(shader) => shader.beyond_device(),
+            Program::Extended(shader) => shader.beyond_device(),
             Program::Pixel11(_) | Program::Pixel20(_) => false,
         }
     }
@@ -99,6 +110,7 @@ impl Program {
             Program::Three(shader) => shader.finish(),
             Program::Pixel11(pixel) => pixel.finish(),
             Program::Pixel20(pixel) => pixel.finish(),
+            Program::Extended(shader) => shader.finish(),
         }
     }
 }

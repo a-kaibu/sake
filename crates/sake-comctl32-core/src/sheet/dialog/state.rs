@@ -96,8 +96,10 @@ pub enum After {
 pub enum Asked {
     /// PSM_SETCURSEL。TRUE を答える。
     Selection,
-    /// ウィザードの戻る・次へ。0 を答える。
-    Button,
+    /// ウィザードの戻る。0 を答える。
+    Back,
+    /// ウィザードの次へ。0 を答える。
+    Next,
 }
 
 /// シートの一つのページ。
@@ -118,6 +120,17 @@ pub struct Switch {
     pub index: u32,
     /// 切り替えを頼んだもの。
     pub answer: Asked,
+}
+
+/// 見せる先のページを用意している途中のシート。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Turn {
+    /// シートのウィンドウ。
+    pub hwnd: u32,
+    /// 見せる先の番号。
+    pub index: u32,
+    /// ページを見せて焦点を置いた後にすること。
+    pub after: After,
 }
 
 /// 開いているシート。

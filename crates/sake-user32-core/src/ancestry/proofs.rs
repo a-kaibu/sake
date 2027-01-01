@@ -2,10 +2,11 @@
 
 use sake_winapi::args::Hwnd;
 
-use super::{Ancestor, Climb, above, ancestor, climb, id_word, listed, parent_word, top_child};
-use crate::window::Family;
+use super::{Ancestor, Climb, above, ancestor, climb, id_word, listed, parent_answer, parent_word, top_child};
+use crate::window::{DESKTOP, Family};
 
-/// GetAncestor の番号と一段の上がり方: 子はどの番号でも親へ上がり、親の無いウィンドウは GA_ROOTOWNER で WS_POPUP の持ち主へだけ上がる。
+/// GetAncestor の番号と一段の上がり方: 子はどの番号でも親へ上がり、持ち主のあるウィンドウは GA_ROOTOWNER で WS_POPUP の持ち主へ、
+/// SetWindowLong で WS_CHILD にしたものはデスクトップへだけ上がる (guest/restylechild.golden の restyled)。
 /// 任意の番号・様式・子の番号・0 でない親と持ち主。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -22,7 +23,19 @@ fn user_ancestor_step() {
     assert_eq!(above(wanted, Family::Child { parent: Hwnd(up), id }, style), Some(Hwnd(up)));
     assert_eq!(above(wanted, Family::Top, style), None);
     let owner = above(wanted, Family::Owned { owner: Hwnd(up) }, style);
-    assert_eq!(owner, if flags == 3 && style >= 0x8000_0000 { Some(Hwnd(up)) } else { None });
+    let expected = if flags != 3 {
+        None
+    } else if style & 0x4000_0000 != 0 {
+        Some(Hwnd(DESKTOP))
+    } else if style >= 0x8000_0000 {
+        Some(Hwnd(up))
+    } else {
+        None
+    };
+    assert_eq!(owner, expected);
+    // GA_ROOTOWNER の一段は GetParent の答え。名前を書いて、parent_answer を変える PR の CI がこの証明を解くようにする。
+    let parent = parent_answer(Family::Owned { owner: Hwnd(up) }, style);
+    assert_eq!(owner, if flags == 3 && parent != 0 { Some(Hwnd(parent)) } else { None });
 }
 
 /// IsChild の一段: 子は親と比べ、違えばその親へ上がる。親の無いウィンドウは持ち主が探す親でも上がらない。任意の番号。

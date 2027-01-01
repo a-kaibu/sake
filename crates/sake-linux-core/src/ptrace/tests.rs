@@ -8,12 +8,18 @@ fn signal() -> impl Strategy<Value = Signal> {
     (1_u32..=64).prop_filter_map("番号", Signal::numbered)
 }
 
+fn event() -> impl Strategy<Value = Event> {
+    prop_oneof![Just(Event::Fork), Just(Event::Vfork), Just(Event::Clone), Just(Event::Exec), Just(Event::VforkDone)]
+}
+
 fn stop() -> impl Strategy<Value = Stop> {
     prop_oneof![
         Just(Stop::Entry),
         Just(Stop::Exit),
         signal().prop_map(|signal| Stop::Signal(signal, Origin::Queued(Cause::Kernel))),
         signal().prop_map(Stop::Group),
+        signal().prop_map(Stop::Event),
+        (event(), any::<u32>()).prop_map(|(event, id)| Stop::Happened(event, id)),
     ]
 }
 
@@ -26,6 +32,26 @@ proptest! {
         let target = Credentials { user: theirs.0, group: theirs.1, dumpable: theirs.2 };
         let same = mine.0 == theirs.0 && mine.1 == theirs.1 && theirs.2;
         prop_assert_eq!(tracer.may_attach(target), mine.0 == 0 || same);
+    }
+
+    #[test]
+    fn only_a_seized_tracee_listens(stop in stop(), seized: bool) {
+        let options = Options { marks_calls: true, kills_on_exit: false, events: Events::NONE };
+        let mut tracee = if seized { Tracee::seize(3, options) } else { Tracee::new(3) };
+        prop_assert_eq!((tracee.tracer(), tracee.seized(), tracee.stopped(), tracee.listening()), (3, seized, None, false));
+        prop_assert_eq!(tracee.listen(), Err(Errno::Io));
+        tracee.halt(stop);
+        let before = tracee;
+        let event = matches!(stop, Stop::Event(_));
+        prop_assert_eq!(tracee.listen(), if seized && event { Ok(()) } else { Err(Errno::Io) });
+        if seized && event {
+            prop_assert_eq!((tracee.stopped(), tracee.answering(), tracee.unreported(), tracee.listening()), (Some(stop), None, None, true));
+            tracee.wake();
+            prop_assert_eq!((tracee.stopped(), tracee.listening()), (None, false));
+        } else {
+            prop_assert_eq!(tracee, before);
+            prop_assert_eq!(tracee.answering(), Some(stop));
+        }
     }
 
     #[test]
@@ -53,7 +79,7 @@ proptest! {
                 prop_assert_eq!((tracee.stopped(), tracee.unreported(), tracee.mode()), (None, None, Mode::Step));
                 let wanted = u32::try_from(data).ok().and_then(Signal::numbered);
                 let expected = match (wanted, stop) {
-                    (None, _) | (Some(_), Stop::Group(_)) => Onward::Nothing,
+                    (None, _) | (Some(_), Stop::Group(_) | Stop::Event(_) | Stop::Happened(..)) => Onward::Nothing,
                     (Some(wanted), Stop::Entry | Stop::Exit) => Onward::Queue(wanted, Cause::Kernel),
                     (Some(wanted), Stop::Signal(stopped, origin)) => Onward::Deliver(wanted, if wanted == stopped { origin } else { Origin::Queued(TRACER) }),
                 };
@@ -68,14 +94,21 @@ proptest! {
         let call = matches!(stop, Stop::Entry | Stop::Exit);
         prop_assert_eq!(number & 0x80 != 0, call && marked);
         prop_assert_eq!(stop.word(marked) & 0xFF, 0x7F);
-        prop_assert_eq!(stop.word(marked) >> 8, number);
-        let code = if matches!(stop, Stop::Group(_)) { 5 } else { 4 };
-        prop_assert_eq!(stop.child(marked), (code, number % 0x80));
-        prop_assert_eq!(stop.waited(marked), (4, number));
+        let event = match stop {
+            Stop::Event(_) => 128,
+            Stop::Happened(event, _) => event.number(),
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) => 0,
+        };
+        prop_assert_eq!(stop.word(marked) >> 8, event << 8 | number);
+        let code = if matches!(stop, Stop::Group(_) | Stop::Event(_)) { 5 } else { 4 };
+        let status = if stop == Stop::Event(Signal::TRAP) { 0 } else { number % 0x80 };
+        prop_assert_eq!(stop.child(marked), (code, status));
+        prop_assert_eq!(stop.waited(marked), (4, event << 8 | number));
         let message = match stop {
             Stop::Entry => 1,
             Stop::Exit => 2,
-            Stop::Signal(..) | Stop::Group(_) => 0,
+            Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) => 0,
+            Stop::Happened(_, id) => u64::from(id),
         };
         prop_assert_eq!(stop.message(), message);
         if let Stop::Signal(_, origin) = stop {
@@ -84,12 +117,32 @@ proptest! {
     }
 
     #[test]
+    fn events_follow_the_options(bits: u64, seized: bool, thread: bool, vfork: bool, untraced: bool, asks: bool) {
+        let events = Events::among(bits);
+        for (event, bit) in [(Event::Fork, 2), (Event::Vfork, 4), (Event::Clone, 8), (Event::Exec, 0x10), (Event::VforkDone, 0x20)] {
+            prop_assert_eq!((events.wants(event), event.option()), (bits & bit != 0, bit));
+        }
+        let options = Options { marks_calls: false, kills_on_exit: true, events };
+        let following = options.follows(Birth { thread, vfork, untraced, asks });
+        let event = match (vfork, thread) {
+            (true, _) => Event::Vfork,
+            (false, true) => Event::Clone,
+            (false, false) => Event::Fork,
+        };
+        let report = (!untraced && events.wants(event)).then_some(event);
+        prop_assert_eq!(following, Following { report, traced: report.is_some() || asks });
+        let parent = if seized { Tracee::seize(3, options) } else { Tracee::new(3) };
+        let child = parent.inherited();
+        prop_assert_eq!((child.tracer(), child.seized(), child.options(), child.stopped()), (3, seized, parent.options(), None));
+    }
+
+    #[test]
     fn unknown_options_are_refused(bits in prop_oneof![Just(0_u64), Just(1), Just(0x10_0000), 0_u64..=0x30_00FF, any::<u64>()]) {
         let known = bits & !0x30_00FF == 0;
         match Options::parsed(bits) {
             Err(errno) => prop_assert_eq!((errno, known), (Errno::Invalid, false)),
-            Ok(Asked::Unmeasured) => prop_assert!(known && bits & !0x10_0001 != 0),
-            Ok(Asked::Options(options)) => prop_assert_eq!(u64::from(options.marks_calls) | u64::from(options.kills_on_exit) << 20, bits),
+            Ok(Asked::Unmeasured) => prop_assert!(known && bits & !0x10_003F != 0),
+            Ok(Asked::Options(options)) => prop_assert_eq!((u64::from(options.marks_calls) | u64::from(options.kills_on_exit) << 20, options.events), (bits & 0x10_0001, Events::among(bits))),
         }
     }
 

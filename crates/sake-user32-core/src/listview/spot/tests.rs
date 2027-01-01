@@ -34,6 +34,6 @@ proptest! {
         let on_header = y >= 0 && i64::from(y) < i64::from(header);
         prop_assert_eq!(probeable(list, y).is_ok(), (!full || icon) && !on_header);
         prop_assert_eq!(clickable(list).is_ok(), !icon && !full);
-        prop_assert_eq!(fontable(list).is_ok(), header == 0 && !icon);
+        prop_assert_eq!(fontable(list).is_ok(), !icon);
     }
 }

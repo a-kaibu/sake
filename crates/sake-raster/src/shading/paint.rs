@@ -30,7 +30,7 @@ use std::rc::Rc;
 use super::contents::Painter;
 use super::math::short;
 use super::mesh::{Corner, Cull, Face, Viewport, faces};
-use super::output::{Merge, Test};
+use super::output::{Merge, Test, covered};
 use super::program::{Recipe, PARTS, System};
 use super::run::{ACROSS, LANES, Level, Machine, NONE, Register, Sampling};
 use super::texture::{Sampler, Texture};

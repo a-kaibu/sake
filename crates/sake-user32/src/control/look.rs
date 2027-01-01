@@ -63,7 +63,7 @@ fn op(draw: Draw<Hgdi>) -> Op {
 ///
 /// # 契約
 /// - 後: 順のまま [`op`] にしたもの @test(sake::guests dxmenu::the_default_host_matches_windows)
-fn all(draws: Vec<Draw<Hgdi>>) -> Vec<Op> {
+pub(crate) fn all(draws: Vec<Draw<Hgdi>>) -> Vec<Op> {
     draws.into_iter().map(op).collect()
 }
 

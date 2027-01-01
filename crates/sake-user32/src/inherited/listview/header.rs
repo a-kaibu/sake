@@ -13,8 +13,13 @@ use sake_user32_core::listview::column::{self, Content, Fitting, Sizing, WidthAs
 
 use sake_user32_core::listview::act::Act;
 use sake_user32_core::listview::notice::HDN_ITEMCHANGING;
-use super::view::measure_wide;
+use super::view::{font_of, measure, measure_wide};
 use super::{API, notify_from_header, state::state_of, then};
+use super::Inherited;
+use sake::win::kernel32::codepage;
+use sake_gdi32::Hgdi;
+use sake_user32_core::listview::face;
+use crate::seq::{Effect, Step};
 use crate::User;
 use crate::cases::User32Case;
 use crate::control::SystemClass;
@@ -54,13 +59,99 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<(), End>
 /// SysHeader32 の手続き (sakeuser32.dll の HeaderProc)。
 ///
 /// # 契約
-/// - 拒む: 壊すときのほかのメッセージは `UnmeasuredControlMessage`
-/// - 後: DefWindowProcA と同じ @test(sake::guests dlglist::the_default_host_matches_windows)
+/// - 拒む: 描画と壊すときとマウスの位置の問いのほかのメッセージは `UnmeasuredControlMessage`
+/// - 後: WM_PAINT は [`paint`]、他は DefWindowProcA と同じ @test(sake::guests dlglist::the_default_host_matches_windows)
 pub(crate) fn header_proc(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match args.1.0 {
-        crate::api::WM_DESTROY | crate::api::WM_NCDESTROY | crate::input::WM_WINDOWPOSCHANGING | crate::input::WM_WINDOWPOSCHANGED => super::fallback(ctx, args),
+        crate::retrieve::WM_PAINT if args.2.0 == 0 => paint(ctx, args.0),
+        crate::input::WM_MOUSEMOVE => Ok(Reply::Return(0)),
+        crate::defproc::WM_ERASEBKGND | crate::defproc::WM_NCPAINT | crate::retrieve::WM_NCHITTEST | crate::retrieve::WM_SETCURSOR | crate::api::WM_DESTROY | crate::api::WM_NCDESTROY | crate::input::WM_WINDOWPOSCHANGING | crate::input::WM_WINDOWPOSCHANGED => super::fallback(ctx, args),
         _ => Err(unsupported("HeaderProc", User32Case::UnmeasuredControlMessage)),
     }
+}
+
+/// 見出しを一覧のクライアントの上の端に、一覧のフォントの高さで置いて見せる形にする。見出しを置かない一覧は何もしない。
+///
+/// # 契約
+/// - 拒む: 一覧か見出しのウィンドウが無いか、文字を測れなければ `End`
+/// - 後: 見出しの長方形と様式を置き、行の上の高さにする @test(sake::guests listshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — フォントを作った後で止まる
+pub(super) fn lay_out(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<(), End> {
+    let state = state_of(ctx.dll_mut(), list)?;
+    if state.headless {
+        return Ok(());
+    }
+    let head = Hwnd(state.head);
+    let (_, text_height) = measure(ctx, list, &[])?;
+    let height = face::header_height(text_height);
+    let client = ctx.dll().window(list.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?.client();
+    let placed = face::header_rect(client, height);
+    let (user, surfaces, _) = crate::needs::surfaces(ctx);
+    user.windows.settle(surfaces, head, placed, placed).ok_or(sake::win::state("見出しのウィンドウが無い"))?;
+    let window = user.windows.get_mut(head).ok_or(sake::win::state("見出しのウィンドウが無い"))?;
+    window.style = face::laid_style(window.style);
+    state_of(ctx.dll_mut(), list)?.header = height;
+    Ok(())
+}
+
+/// 列か項目を足すかフォントを替えた後: WS_VISIBLE の一覧は見出しを置き直す (他の一覧は見せるときに置く)。
+///
+/// # 契約
+/// - 拒む: [`lay_out`] の拒むもの
+/// - 後: WS_VISIBLE なら [`lay_out`] @test(sake::guests listshow::the_default_host_matches_windows)
+pub(super) fn relaid(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<(), End> {
+    if ctx.dll().window(list.0).is_some_and(|window| window.style & crate::api::WS_VISIBLE != 0) {
+        lay_out(ctx, list)?;
+    }
+    Ok(())
+}
+
+/// 隠れた一覧の WM_SIZE: 置いた見出しを新しい幅にする。
+///
+/// # 契約
+/// - 拒む: [`lay_out`] の拒むもの
+/// - 後: 置いた見出しがあれば置き直して 0 @test(sake::guests listshow::the_default_host_matches_windows)
+pub(super) fn resized(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<Reply, End> {
+    // 作成の WM_SIZE は状態を覚える前に来る。
+    if matches!(ctx.dll().inherited.get(&list), Some(Inherited::List(state)) if state.header != 0) {
+        lay_out(ctx, list)?;
+    }
+    Ok(Reply::Return(0))
+}
+
+/// 見出しの WM_PAINT: 列ごとの面と文字を描き、更新の領域を空にする。
+///
+/// # 契約
+/// - 拒む: 全体でない更新の領域、ANSI にできない文字、[`face::heading_ops`] の拒むもの、描けなければ `End`
+/// - 後: ウィンドウの DC に描いて 0 @test(sake::guests listshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — DC を作った後で止まる
+fn paint(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Reply, End> {
+    let refused = || unsupported("HeaderProc", User32Case::UnmeasuredControlFace);
+    let list = ctx.dll().parent_of(header).ok_or(sake::win::state("見出しの一覧が無い"))?;
+    let columns = state_of(ctx.dll_mut(), list)?.columns.clone();
+    let code_page = ctx.core().code_page;
+    let mut texts = Vec::new();
+    for column in &columns {
+        let text = codepage::ansi(&column.text, code_page).ok_or_else(refused)?;
+        let (extent, _) = measure(ctx, list, &text)?;
+        texts.push((text, extent.unsigned_abs()));
+    }
+    let mut headings = Vec::new();
+    for (column, (text, extent)) in columns.iter().zip(&texts) {
+        headings.push(face::Heading { width: column.width, format: column.format, text, extent: *extent });
+    }
+    let (_, text_height) = measure(ctx, list, &[])?;
+    let font = font_of(ctx, list)?;
+    let size = ctx.dll().window(header.0).ok_or(sake::win::state("見出しのウィンドウが無い"))?.client().size();
+    let draws = face::heading_ops::<Hgdi>(sake_geom::Size { width: size.0, height: size.1 }, &headings, text_height.unsigned_abs()).ok_or_else(refused)?;
+    let (whole, _) = crate::derived::paint::begin(ctx, header)?;
+    let dc = crate::needs::window_dc(ctx, header, Some(whole))?;
+    crate::needs::select_font(ctx, dc, font.0);
+    crate::needs::draw_look(ctx, dc, &crate::control::look::all(draws))?;
+    crate::needs::discard_dc(ctx, dc);
+    crate::needs::present(ctx, header);
+    let thread = ctx.thread();
+    seq::run(ctx, thread, vec![Step::Effect(Effect::Validate(header))], seq::Done::Value(0))
 }
 
 /// LVM_SETCOLUMNWIDTH。無い列は FALSE。

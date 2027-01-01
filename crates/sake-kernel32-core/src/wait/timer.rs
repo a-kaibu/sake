@@ -2,6 +2,7 @@
 
 use std::num::NonZeroU64;
 
+pub mod calls;
 pub mod reason;
 
 #[cfg(kani)]

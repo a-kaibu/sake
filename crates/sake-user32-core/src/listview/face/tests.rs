@@ -1,0 +1,69 @@
+use proptest::prelude::*;
+use sake_geom::{Rect, Size};
+
+use super::*;
+
+proptest! {
+    #[test]
+    fn only_reading_keeps_the_picture(message in 0u32..0x2000) {
+        let changes = [0x0005, 0x000B, 0x0030, 0x0201, 0x1003, 0x1006, 0x1008, 0x100F, 0x101B, 0x101E, 0x102B, 0x1036, 0x104C, 0x104D];
+        if changes.contains(&message) {
+            prop_assert!(!keeps_picture(message));
+        }
+        if matches!(message, 0x000F | 0x0014 | 0x1004) {
+            prop_assert!(keeps_picture(message));
+        }
+    }
+
+    #[test]
+    fn a_header_is_four_pixels_taller_than_the_text(height in -100i32..100) {
+        prop_assert_eq!(header_height(height), height.unsigned_abs().saturating_add(4));
+    }
+
+    #[test]
+    fn a_header_lies_along_the_top_of_the_client(left in -100i32..100, top in -100i32..100, width in 0i32..500, height in 0u32..40) {
+        let client = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(200) };
+        let header = header_rect(client, height);
+        prop_assert_eq!((header.left, header.top, header.right), (left, top, left.saturating_add(width)));
+        prop_assert_eq!(header.bottom, top.saturating_add_unsigned(height));
+    }
+
+    #[test]
+    fn a_laid_header_shows_buttons(style in any::<u32>()) {
+        let laid = laid_style(style);
+        prop_assert_eq!(laid & 0x000A, 0x0002);
+        prop_assert_eq!(laid & !0x000A, style & !0x000A);
+    }
+
+    #[test]
+    fn a_heading_that_does_not_fit_is_refused(column in 12u32..100, extent in 0u32..120, format in 0u32..3) {
+        let headings = [Heading { width: column, format, text: b"x", extent }];
+        let ops = heading_ops::<u32>(Size { width: 200, height: 17 }, &headings, 13);
+        prop_assert_eq!(ops.is_some(), extent.saturating_add(12) <= column && format <= 1);
+    }
+
+    #[test]
+    fn the_faces_cover_the_header(widths in proptest::collection::vec(1u32..90, 0..4), width in 1u32..300) {
+        let headings: Vec<Heading<'_>> = widths.iter().map(|&width| Heading { width, format: 0, text: b"", extent: 0 }).collect();
+        let ops = heading_ops::<u32>(Size { width, height: 17 }, &headings, 13);
+        let total: u32 = widths.iter().sum();
+        let faces = widths.len().saturating_add(usize::from(total < width));
+        prop_assert_eq!(ops.map(|ops| ops.len()), Some(faces.saturating_mul(9)));
+    }
+
+    #[test]
+    fn a_prepaint_names_the_dc_and_the_area_below_the_header(dc in any::<u32>(), width in 0u32..500, height in 0u32..500, header in 0u32..30) {
+        let list = Sender { hwnd: 7, id: 3, unicode: false, rows: &[] };
+        let bytes = prepaint_bytes(&list, Canvas { dc, client: Size { width, height }, header });
+        let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|&word| u32::from_le_bytes(word)).collect();
+        prop_assert_eq!(words.len(), CUSTOM_WORDS);
+        prop_assert_eq!(&words[..9], &[7, 3, NM_CUSTOMDRAW, PREPAINT, dc, 0, header, width, height][..]);
+    }
+
+    #[test]
+    fn an_empty_text_question_has_room_for_eighty_characters(unicode in any::<bool>()) {
+        let list = Sender { hwnd: 7, id: 3, unicode, rows: &[] };
+        let unit = if unicode { 2 } else { 1 };
+        prop_assert_eq!(empty_text_bytes(&list).len(), EMPTY_TEXT.saturating_add(80_usize.saturating_mul(unit)));
+    }
+}

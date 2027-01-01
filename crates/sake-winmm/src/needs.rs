@@ -28,6 +28,7 @@ use sake_user32::screen;
 use sake::win::{Env, Pending, Reply, Windows, state};
 
 use super::Winmm;
+use sake_winmm_core::mci::MciCase;
 
 /// WM_USER。
 const WM_USER: u32 = 0x400;
@@ -148,7 +149,7 @@ pub(super) fn command_text(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text
         },
     };
     let text = units.and_then(|units| Wtf8::from_units(&units).as_str().map(str::to_owned));
-    text.map(Ok).ok_or(unsupported(api, WinmmCase::LoneSurrogateCommand))
+    text.map(Ok).ok_or(unsupported(api, MciCase::LoneSurrogateCommand))
 }
 
 /// WAVE のファイルの名前 `name` の、kernel32 の今のディレクトリからの道筋と完全な名前。
@@ -165,7 +166,7 @@ pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str)
     };
     let full = sake_kernel32::fullpath::full_units(&units, current).ok_or(unsupported(api, WinmmCase::BrokenWaveFile))?;
     let resolved = sake_kernel32::path::resolve_wide(&Wide::new(units), current).map_err(refused)?;
-    let full = Wtf8::from_units(&full.bytes).as_str().map(str::to_owned).ok_or(unsupported(api, WinmmCase::LoneSurrogateCommand))?;
+    let full = Wtf8::from_units(&full.bytes).as_str().map(str::to_owned).ok_or(unsupported(api, MciCase::LoneSurrogateCommand))?;
     Ok((resolved, full))
 }
 

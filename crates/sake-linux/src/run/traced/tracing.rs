@@ -22,7 +22,12 @@ impl<M: Machine> Processes<M> {
         };
         let parent = task.process.member().parent;
         let mut begun = None;
-        if let Stop::Group(signal) = stop
+        let group = match stop {
+            Stop::Group(signal) => Some(signal),
+            Stop::Event(signal) => (signal != Signal::TRAP).then_some(signal),
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Happened(..) => None,
+        };
+        if let Some(signal) = group
             && task.process.job.stop(signal)
         {
             // (追う側が親なら、停止は追う側への知らせだけ)
@@ -36,7 +41,7 @@ impl<M: Machine> Processes<M> {
         if let Some((signal, identity)) = begun {
             self.notify(None, identity, ticks, sake_linux_core::jobcontrol::Change::Stopped(signal));
         }
-        if let Stop::Group(signal) = stop {
+        if let Some(signal) = group {
             self.join_stop(pid, signal);
         }
         let (code, status) = stop.child(tracee.options().marks_calls);
@@ -53,6 +58,26 @@ impl<M: Machine> Processes<M> {
                 && entry.strand.own.trace.is_some_and(|tracee| tracee.stopped().is_none())
             {
                 entry.strand.signals.join_stop(signal);
+            }
+        }
+    }
+
+    /// プロセス `pid` に SIGCONT を送ったことを、PTRACE_SEIZE で追われているスレッドに知らせる。`caller` は表から外れている呼んだスレッド。
+    pub(in crate::run) fn trap_continued(&mut self, pid: u32, caller: Option<&mut Task<M::Cpu>>) {
+        if let Some(task) = caller
+            && task.process.number() == pid
+            && task.own.trace.is_some_and(|tracee| tracee.seized())
+        {
+            task.signals.join_stop(Signal::TRAP);
+        }
+        for thread in self.tasks.threads() {
+            if self.tasks.process_of(thread) != Some(pid) {
+                continue;
+            }
+            if let Some(table::Held { entry, .. }) = self.tasks.thread_mut(thread)
+                && entry.strand.own.trace.is_some_and(|tracee| tracee.seized())
+            {
+                entry.strand.signals.join_stop(Signal::TRAP);
             }
         }
     }

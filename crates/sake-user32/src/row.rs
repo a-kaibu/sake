@@ -16,6 +16,9 @@ macro_rules! row {
             ..ROW
         }
     }};
+    ($dll:ident, $name:literal, pure($view:expr) $handler:expr, $first:expr, loads $deed:ident) => {
+        ::sake::win::api::Api { deeds: ::sake::win::companions::deeds!($deed), ..row!($dll, $name, pure($view) $handler, $first) }
+    };
     ($dll:ident, $name:literal, narrow step($view:expr) $operation:ty, $first:expr, loads $deed:ident) => {
         ::sake::win::api::Api { deeds: ::sake::win::companions::deeds!($deed), ..row!($dll, $name, narrow step($view) $operation, $first) }
     };
