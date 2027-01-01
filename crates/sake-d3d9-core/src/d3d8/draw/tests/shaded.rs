@@ -86,6 +86,18 @@ proptest! {
         }
     }
 
+    /// 頂点シェーダーの出力の描画は、切り取りの面が一つでも有効なら名前を付けて止める。
+    #[test]
+    fn a_plane_stops_shader_draws(planes in prop_oneof![Just(0u32), 1..64u32]) {
+        let mut state = state();
+        change(&mut state, &[(Key::Render(152), vec![planes])]);
+        let made = vec![Shaded { position: [0.0, 0.0, 0.5, 1.0], ..Shaded::default() }; 3];
+        let mut pixels = blank();
+        let plan = Plan::new(Call { kind: LIST, count: 1, fvf: None }).expect("測った組").expect("描ける組");
+        let drawn = plan.paint_shaded(&scene(&state), &mut target(&mut pixels), &made, &[0, 1, 2]);
+        prop_assert_eq!(drawn.err(), (planes != 0).then_some(Refusal::ShaderPlane));
+    }
+
     /// 固定の計算の変換は、行列を掛けた位置を、頂点シェーダーが切り取りの空間へ書いたのと同じ画面の位置にする。
     #[test]
     fn processing_places_like_a_shader(points in vec([-16i8..16, -16i8..16, 0i8..16], 1..6), [across, down] in [-8i8..8, -8i8..8], scale in 1u8..4, clipping: bool, (width, height) in (1..512u32, 1..512u32)) {

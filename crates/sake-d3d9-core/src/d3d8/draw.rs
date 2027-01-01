@@ -24,6 +24,8 @@ pub enum Refusal {
     IndexedBlend,
     /// 番号の語を重みとして読む混ぜ。
     PackedWeight,
+    /// 切り取りの面を掛ける頂点シェーダーの描画。
+    ShaderPlane,
 }
 
 /// 段に据えたテクスチャ。
