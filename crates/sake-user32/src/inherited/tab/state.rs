@@ -1,12 +1,15 @@
 //! タブの状態 ([`super`])。
 
 use sake_save::Save;
+use sake_num::{Absent, OrAbsent};
 use sake_user32_core::tab::{Choice, selection_after_delete, selection_after_insert};
 
 use super::owner::Owner;
 
 /// TCM_GETTOOLTIPS と TCM_SETTOOLTIPS。
 pub(super) const TCM_GETTOOLTIPS: u32 = 0x132D;
+/// TCM_GETIMAGELIST。
+pub(super) const TCM_GETIMAGELIST: u32 = 0x1302;
 pub(super) const TCM_SETTOOLTIPS: u32 = 0x132E;
 
 /// 見出し一つ。
@@ -84,8 +87,12 @@ impl Tab {
         Some(())
     }
 
-    /// [`TCM_GETTOOLTIPS`] は覚えた値、[`TCM_SETTOOLTIPS`] は `value` を覚えて、前の値でなく 0 (guest/tooltip.golden)。
-    pub(super) const fn tooltips(&mut self, message: u32, value: u32) -> u32 {
+    /// [`TCM_GETTOOLTIPS`] は覚えた値、[`TCM_SETTOOLTIPS`] は `value` を覚えて、前の値でなく 0 (guest/tooltip.golden)。TCM_GETIMAGELIST は
+    /// 覚えた像の一覧で、受けていないタブは 0 (guest/sheeticon.golden の list none)。
+    pub(super) fn reference(&mut self, message: u32, value: u32) -> u32 {
+        if message == TCM_GETIMAGELIST {
+            return self.owner.map(super::owner::Owner::images).absent(Absent::Omitted, 0);
+        }
         if message == TCM_SETTOOLTIPS {
             self.tooltips = value;
             return 0;
