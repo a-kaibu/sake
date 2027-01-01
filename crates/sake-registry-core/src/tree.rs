@@ -174,6 +174,19 @@ impl Registry {
         self.add(parent, name, Known::Partial)
     }
 
+    /// `id` が `top` かその下のキーなら、`top` から `id` までの大文字にした名前の並び。
+    pub(crate) fn path_from(&self, top: KeyId, id: KeyId) -> Option<Vec<Vec<u16>>> {
+        let mut path = Vec::new();
+        let mut at = id;
+        while at != top {
+            let node = self.node(at)?;
+            path.push(folded(&node.name));
+            at = node.parent?;
+        }
+        path.reverse();
+        Some(path)
+    }
+
     /// `parent` の子 `name` (大文字と小文字を区別しない)。
     pub(crate) fn child(&self, parent: KeyId, name: &[u16]) -> Option<KeyId> {
         self.node(parent)?.children.get(name)
