@@ -4,6 +4,7 @@
 //! `arch_prctl` か `clone` の引数で決める。
 
 use kome::ThreadId;
+use sake_linux_core::userns::Ids;
 use sake_core::end::Broken;
 use sake_core::exec::WideExecutor;
 use sake_core::host::{Clock, Work};
@@ -207,8 +208,8 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         Ok(())
     }
 
-    fn deliver(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End> {
-        delivery::enter(registers, memory, caught, cause)
+    fn deliver(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>, users: Ids) -> Result<Delivered, End> {
+        delivery::enter(registers, memory, caught, cause, users)
     }
 
     fn returning(number: u32) -> Option<Return> {

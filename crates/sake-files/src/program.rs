@@ -11,7 +11,7 @@ use crate::open::stored;
 use crate::processes::Process;
 use crate::shown::{Device, Kind, Shown};
 use crate::store::Store;
-use crate::tree::{Fixed, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, MountList, Told};
+use crate::tree::{Fixed, IdFile, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, MountList, Told};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
 const TOLD_RIGHTS: u16 = 0o444;
@@ -229,6 +229,9 @@ impl<S: Store> Files<S> {
             (b"/stat", Told::Status(process), TOLD_RIGHTS),
             (b"/cmdline", Told::Arguments(process), TOLD_RIGHTS),
             (b"/comm", Told::Name(process), SETTING_RIGHTS),
+            (b"/uid_map", Told::IdMap(process, IdFile::Users), SETTING_RIGHTS),
+            (b"/gid_map", Told::IdMap(process, IdFile::Groups), SETTING_RIGHTS),
+            (b"/setgroups", Told::IdMap(process, IdFile::Setgroups), SETTING_RIGHTS),
             (b"/status", Told::Report(process), TOLD_RIGHTS),
             (b"/environ", Told::Environment(process), SECRET_RIGHTS),
         ] {
