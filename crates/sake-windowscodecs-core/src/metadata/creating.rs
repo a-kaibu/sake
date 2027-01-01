@@ -160,7 +160,7 @@ impl Operation for DecoderReader {
             given(out.at().get())?;
             match container {
                 Container::Gif => Ok((state.reader(this.0, None)?, out)),
-                Container::Bmp | Container::Ico | Container::Jpeg | Container::Png => Err(Refusal::UnsupportedOperation.into()),
+                Container::Bmp | Container::Ico | Container::Jpeg | Container::Png | Container::Tiff => Err(Refusal::UnsupportedOperation.into()),
             }
         })())
     }
@@ -181,7 +181,7 @@ impl Operation for FrameReader {
 
     /// # 契約
     /// - 拒む: 絵でなければ `NotWicObject` で、OnLoad で終わりまで読んだ GIF でないゲームの流れの絵は `ForeignStream` で止まる。書けなければ access violation
-    /// - 後: 出力先の NULL は E_INVALIDARG。BMP と ICO は WINCODEC_ERR_UNSUPPORTEDOPERATION。他は絵の読み手を作って書き S_OK @test(sake::guests wicmeta::the_default_host_matches_windows) @test(sake_windowscodecs_core::metadata::creating::tests::bmp_frames_have_no_reader)
+    /// - 後: 出力先の NULL は E_INVALIDARG。BMP と ICO は WINCODEC_ERR_UNSUPPORTEDOPERATION。TIFF は `UnmeasuredFile` で止まり、他は絵の読み手を作って書き S_OK @test(sake::guests wicmeta::the_default_host_matches_windows) @test(sake_windowscodecs_core::metadata::creating::tests::bmp_frames_have_no_reader)
     fn start(mut state: State<'_>, (this, out): Self::Args) -> Result<Making, Halt> {
         let (decoding, number) = framed(state.objects, this.0).map_err(|_| foreign())?;
         let container = decoding.file.container;
@@ -190,6 +190,8 @@ impl Operation for FrameReader {
             match container {
                 Container::Bmp | Container::Ico => Err(Refusal::UnsupportedOperation.into()),
                 Container::Gif | Container::Jpeg | Container::Png => Ok((state.reader(this.0, Some(number))?, out)),
+                // TIFF の絵のメタデータの並びは測っていない。
+                Container::Tiff => Err(Stop::Halted(Halt::Refused(WindowscodecsCase::UnmeasuredFile.into()))),
             }
         })())
     }

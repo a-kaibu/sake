@@ -42,9 +42,9 @@ pub(super) fn next(state: &mut Sheets<'_>, hwnd: u32, from: u32) -> Procedure {
 fn create(state: &mut Sheets<'_>, hwnd: u32, index: u32) -> Procedure {
     let open = open_of(state.sheets, hwnd)?;
     let lost = || refused(Comctl32Case::SheetPages);
-    let copy = open.pages.get(sake_num::host_len(index)).ok_or_else(lost)?.copy;
+    let page = *open.pages.get(sake_num::host_len(index)).ok_or_else(lost)?;
     let shown = open.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
-    paging::create_page(state, Sheet { page: copy, ..shown.sheet }, hwnd, index, Stage::Added { hwnd, index })
+    paging::create_page(state, Sheet { page: page.copy, ..shown.sheet }, hwnd, page.template, Stage::Added { hwnd, index })
 }
 
 /// 呼んだ関数が戻った後の `stage` を続ける。

@@ -105,6 +105,7 @@ fn told(data: &[u8], like: &str) -> String {
         Container::Jpeg => "jpeg",
         Container::Png => "png",
         Container::Ico => "ico",
+        Container::Tiff => "tiff",
     };
     let mut out = format!("{container} {}", file.pictures.len());
     for words in like.split(" | ").skip(1).map(|picture| picture.split(' ').collect::<Vec<_>>()) {
