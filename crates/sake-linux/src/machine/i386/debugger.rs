@@ -1,5 +1,6 @@
 //! i386 のスレッドの、`ptrace` から見た状態 (arch/x86/kernel/ptrace.c の 32 ビットの並び)。
 
+use sake_linux_core::userns::Ids;
 use sake_cpu::alu::low32;
 use sake_cpu::context;
 use sake_cpu::segmented::SegReg;
@@ -217,8 +218,8 @@ impl Debuggee for State {
         Cause::Fault { code: self.exception.code, address: self.exception.at.into() }
     }
 
-    fn information(&self, number: u32, cause: Cause) -> Vec<u8> {
+    fn information(&self, number: u32, cause: Cause, users: Ids) -> Vec<u8> {
         let [low, ..] = number.to_le_bytes();
-        frame::info(low, cause)
+        frame::info(low, cause, users)
     }
 }

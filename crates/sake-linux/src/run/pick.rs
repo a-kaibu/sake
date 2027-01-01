@@ -1,5 +1,6 @@
 //! 次に動く thread を選び、待ち、プログラムを入れ替える。
 
+use crate::stack::Identity;
 use std::ffi::CString;
 use kome::Instant;
 use sake_core::host::{Clock, Console, Control};
@@ -184,7 +185,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 前の空間は無く、新しい空間のスレッドが入口から始まるのを待っている @test(running_programs_match_linux)
     /// - 失敗: 変えうる input, self, task — 前の空間を放した後で止まる
     /// - 順序: 前の空間を放してから新しい空間を作る (同時に置くバイト数を増やさない)
-    pub(super) fn replace<I: Input>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<Step, End> {
+    pub(super) fn replace<I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, (input, disk): (&mut I, &mut Disk<S>), loaded: Loaded, options: Options) -> Result<Step, End> {
         let Loaded { program, path, arguments, environment } = loaded;
         // (他のスレッドは終わり、呼んだスレッドが長の番号になる)
         // (execve で終わる他のスレッドの終わりの知らせは、扱わない使い方)
@@ -200,7 +201,7 @@ impl<M: Machine> Processes<M> {
         task.signals.defer(None);
         let arguments: Vec<_> = arguments.iter().map(CString::as_c_str).collect();
         let environment: Vec<_> = environment.iter().map(CString::as_c_str).collect();
-        let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.process.identity(&task.own) };
+        let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: exec_identity(disk, task)? };
         let serial = self.serial()?;
         task.placed = place(memories, input, &self.machine, program, contents, (options, serial, &task.process.limits))?;
         // (上限に収まらないプログラムは、始まる前に SIGSEGV で終わる)
@@ -212,4 +213,13 @@ impl<M: Machine> Processes<M> {
             None => Ok(Step::Again),
         }
     }
+}
+
+/// 新しいプログラムのスタックに書く識別。利用者とグループは、そのプロセスの名前空間の番号。
+fn exec_identity<C, S: Store>(disk: &mut Disk<S>, task: &Task<C>) -> Result<Identity, End> {
+    let living = task.process.identity(&task.own);
+    disk.users.execute(living.process, living.user);
+    disk.settle_user(living.process).map_err(broken)?;
+    let view = disk.users.view(living.process);
+    Ok(Identity { user: view.users.seen(living.user), group: view.groups.seen(living.group), process: living.process, parent: living.parent, process_group: living.process_group, session: living.session })
 }

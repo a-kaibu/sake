@@ -13,10 +13,11 @@ const _: () = assert!(Cap::ALL.len() <= 64, "機能の数が 64 ビットに収�
 pub(super) const EVALUATORS: [u64; 2] = [Enables::family(Cap::ALL, 0xd90), Enables::family(Cap::ALL, 0xdb0)];
 
 impl Default for Enables {
-    /// 作ったときは GL_DITHER だけが入っている。
+    /// 作ったときは GL_DITHER と GL_MULTISAMPLE だけが入っている。
     fn default() -> Enables {
         let mut enables = Enables(0);
         enables.set(Cap::Dither, true);
+        enables.set(Cap::Multisample, true);
         enables
     }
 }

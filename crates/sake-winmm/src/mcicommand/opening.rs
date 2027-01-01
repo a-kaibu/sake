@@ -13,7 +13,9 @@ use super::super::Winmm;
 use super::super::mciparams;
 use sake_winapi::portable::MciParamsAt;
 use sake_winmm_core::mciparams::OPEN;
-use super::super::mci::{WAVEAUDIO, fail, taken, wave_kind};
+use super::super::mci::{WAVEAUDIO, fail};
+use sake_winmm_core::table::{taken, wave_kind};
+use sake::win::step::ended;
 use super::super::mciwave::{self, After, Request};
 use super::super::{mcimovie, needs};
 use super::*;
@@ -46,7 +48,7 @@ pub(super) fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, char
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    if let Err(code) = wave_kind(api, kind.as_deref(), &file)? {
+    if let Err(code) = wave_kind(kind.as_deref(), &file).map_err(|halt| ended(api, halt))? {
         ctx.dll_mut().mci.used = true;
         return fail(ctx, code);
     }
@@ -58,7 +60,7 @@ pub(super) fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, char
             Err(reply) => return Ok(reply),
         }
     };
-    if let Some(code) = taken(ctx.dll(), alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
+    if let Some(code) = taken(&ctx.dll().decks, alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
         return Ok(Reply::Return(code.word()));
     }
     let (path, full) = needs::wave_file(ctx, api, &file)?;

@@ -134,7 +134,7 @@ impl<S: crate::store::Store> Files<S> {
         let found = match name {
             SocketName::File(name) => {
                 let node = self.existing(Path::here(name), true)?;
-                self.tree.permit(node, self.own.identity, crate::tree::WRITE)?;
+                self.tree.permit(node, self.own, crate::tree::WRITE)?;
                 self.table.at(node)
             }
             SocketName::Abstract(name) => {

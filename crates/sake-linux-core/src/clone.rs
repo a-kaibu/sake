@@ -40,12 +40,16 @@ const DETACHED: u64 = 0x40_0000;
 const CHILD_SETTID: u64 = 0x100_0000;
 /// 子の関数へ配る動作を既定に戻す旗 (CLONE_CLEAR_SIGHAND)。
 const CLEAR_HANDLERS: u64 = 0x1_0000_0000;
+/// 子を新しい利用者の名前空間に入れる旗 (CLONE_NEWUSER)。
+const NEW_USER: u64 = 0x1000_0000;
+/// 子を新しい機械の名前の名前空間に入れる旗 (CLONE_NEWUTS)。
+const NEW_UTS: u64 = 0x0400_0000;
 /// 子を cgroup に入れる旗 (CLONE_INTO_CGROUP)。
 const INTO_CGROUP: u64 = 0x2_0000_0000;
 /// `clone3` の知っている旗。
 const KNOWN: u64 = 0xFFFF_FFFF | CLEAR_HANDLERS | INTO_CGROUP;
 /// 作るプロセスで扱える旗。
-const HANDLED: u64 = SAME_MEMORY | PARENT_WAITS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | CLEAR_HANDLERS | TRACED | UNTRACED;
+const HANDLED: u64 = SAME_MEMORY | PARENT_WAITS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | CLEAR_HANDLERS | TRACED | UNTRACED | NEW_USER | NEW_UTS;
 /// スレッドが分け合うもの。一つでも欠けるスレッドは扱わない使い方。
 const THREAD_SHARES: u64 = SAME_MEMORY | SAME_PLACE | SAME_FILES | SAME_HANDLERS | THREAD | SAME_UNDO;
 /// スレッドで扱える旗。`DETACHED` は `clone` では無視される。
@@ -85,6 +89,15 @@ pub enum Kind {
     Thread,
 }
 
+/// 子が入る新しい名前空間。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Entering {
+    /// 利用者の名前空間。
+    pub user: bool,
+    /// 機械の名前の名前空間。
+    pub uts: bool,
+}
+
 /// 旗の頼む作り方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cloning {
@@ -98,6 +111,8 @@ pub struct Cloning {
     pub clears: bool,
     /// 子のスレッドの局所の場所を置くか。
     pub sets_tls: bool,
+    /// 子が入る新しい名前空間。
+    pub entering: Entering,
     /// 追う側が追うように頼むか (CLONE_PTRACE)。
     pub asks_trace: bool,
     /// 追う側に知らせないか (CLONE_UNTRACED)。
@@ -119,7 +134,7 @@ pub enum Refused {
 /// - 拒む: Linux の断る組は EINVAL。プロセスでは SIGCHLD でない終了のシグナル、親を止めないメモリの分け合い、他の旗、スレッドでは分け合わないものと他の旗は扱わない使い方
 /// - 後: 旗の頼む作り方。スレッドの終了のシグナルは見ない @test(sake-linux-core clone::tests::flags_choose_the_shape) @test(sake-linux-core clone::tests::threads_share_everything)
 const fn shape(flags: u64, exit_signal: u64) -> Result<Cloning, Refused> {
-    if (flags & THREAD != 0 && flags & SAME_HANDLERS == 0) || (flags & SAME_HANDLERS != 0 && flags & SAME_MEMORY == 0) {
+    if (flags & THREAD != 0 && flags & SAME_HANDLERS == 0) || (flags & SAME_HANDLERS != 0 && flags & SAME_MEMORY == 0) || (flags & NEW_USER != 0 && flags & (THREAD | SAME_PLACE) != 0) {
         return Err(Refused::Errno(Errno::Invalid));
     }
     let kind = if flags & THREAD != 0 {
@@ -145,6 +160,7 @@ const fn shape(flags: u64, exit_signal: u64) -> Result<Cloning, Refused> {
         tells_child: flags & CHILD_SETTID != 0,
         clears: flags & CHILD_CLEARTID != 0,
         sets_tls: flags & SET_TLS != 0,
+        entering: Entering { user: flags & NEW_USER != 0, uts: flags & NEW_UTS != 0 },
         asks_trace: flags & TRACED != 0,
         untraced: flags & UNTRACED != 0,
     })
