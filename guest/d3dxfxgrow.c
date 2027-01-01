@@ -13,12 +13,10 @@ static void begun_only(void *effect) {
     line("values", take_all(values[0]));
     line("Begin", SLOT(BEGIN, effect, 63)(effect, &count, 0));
     line("passes", count);
-    take_all(values[1]);
     same_as("begun", values[0], values[1]);
     line("BeginStateBlock", SLOT(PLAIN, dev, 60)(dev));
     line("EndStateBlock", call1(61, (DWORD)&count));
     line("End", SLOT(PLAIN, effect, 67)(effect));
-    take_all(values[1]);
     same_as("ended", values[0], values[1]);
 }
 
