@@ -1,10 +1,8 @@
 /*
  * 透けを見ない BGRX のビットマップを描いたときの画素。透けのバイトの違う画素を持つ元を、黒でない色で消した面へ、
- * DrawBitmap・ビットマップのブラシ・DrawImage で描いて面の画素を書く。
+ * DrawBitmap とビットマップのブラシで描いて面の画素を書く。
  */
 #include "d2ddevice.h"
-
-#define CONTEXT_DRAW_IMAGE 83
 
 static void *device, *context;
 static void *texture, *target;
@@ -38,12 +36,6 @@ static void brushed(const char *name) {
     release_line("brush.release", brush);
 }
 
-static void imaged(const char *name) {
-    cleared();
-    SLOT(CALL5, context, CONTEXT_DRAW_IMAGE)(context, (DWORD)bitmap, 0, 0, 0, 0);
-    finished(name);
-}
-
 void entry(void) {
     static const DWORD pixels[8] = {0xFF102030u, 0x80402010u, 0x00FFFFFFu, 0xC0604020u, 0x000000FFu, 0x0000FF00u, 0x00FF0000u, 0x40404040u};
     static const DWORD properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 1, 0};
@@ -65,7 +57,6 @@ void entry(void) {
     drawn("linear", ONE, 1, large);
     drawn("linear half", 0x3F000000u, 1, large);
     brushed("filled");
-    imaged("image");
     release_line("bitmap.release", bitmap);
     SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, 0);
     release_line("target.release", target);

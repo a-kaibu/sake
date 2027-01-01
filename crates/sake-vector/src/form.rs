@@ -11,6 +11,8 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
 const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
@@ -198,7 +200,23 @@ impl Format {
             _ => None,
         }
     }
+
+    /// ビットマップとして読める形式の、青・緑・赤・透けのある位置。透けを見ない BGRX は読めるが描く先にはしない。
+    ///
+    /// # 契約
+    /// - 拒む: [`Format::order`] の形式と、透けを見ない BGRX の他は `None`
+    /// - 後: BGRX は 0 1 2 3、他は [`Format::order`] @test(sake_vector::form::tests::only_opaque_bgrx_is_read_but_not_painted) @test(sake::guests d2dbgrx::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn read_order(self) -> Option<[usize; 4]> {
+        match (self.code, self.alpha) {
+            (BGRX, IGNORED) => Some([0, 1, 2, 3]),
+            _ => self.order(),
+        }
+    }
 }
+
+/// DXGI_FORMAT_B8G8R8X8_UNORM。
+pub const BGRX: u32 = 88;
 
 /// 頼んだ一インチの点の数 `asked` (横、縦) の値。
 ///
