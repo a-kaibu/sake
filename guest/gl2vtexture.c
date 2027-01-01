@@ -69,9 +69,9 @@ static void seen(void) {
     square();
     value("drawn", glGetError());
     pixel("lower left", 20, 20);
-    pixel("lower right", 42, 20);
-    pixel("upper left", 20, 42);
-    pixel("upper right", 42, 42);
+    pixel("lower right", 41, 20);
+    pixel("upper left", 20, 41);
+    pixel("upper right", 41, 41);
     pixel("middle", 32, 32);
 }
 
