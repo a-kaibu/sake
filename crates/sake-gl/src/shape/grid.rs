@@ -130,7 +130,7 @@ impl Window {
     /// # 契約
     /// - 後: `direct3d` なら [`Window::spot`] が [`Window::place`] の最も近い格子の点 @test(sake::guests gl2shade::the_default_host_matches_windows)
     #[must_use]
-    pub fn driven(self, direct3d: bool) -> Window {
+    pub const fn driven(self, direct3d: bool) -> Window {
         Window { direct3d, ..self }
     }
 
