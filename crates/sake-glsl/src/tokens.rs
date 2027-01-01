@@ -3,7 +3,7 @@
 use sake_shader::preprocess::{Expander, Kind as Lexed, State, Stop, defined, sealed};
 
 use crate::Refused;
-use crate::source::prepared;
+use crate::source::{Header, prepared};
 
 /// 字句。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,8 +35,9 @@ fn refusal(errors: &[u8]) -> Refused {
 }
 
 /// ソースの版と字句。
-pub(crate) fn tokens(source: &[u8]) -> Result<(Version, Vec<Token>), Refused> {
-    let (version, text) = prepared(source)?;
+pub(crate) fn tokens(source: &[u8]) -> Result<(Header, Vec<Token>), Refused> {
+    let (header, text) = prepared(source)?;
+    let version = header.version;
     let mut state = State::new(sealed(&text), b"shader", Vec::new(), false);
     let number: &[u8] = if version == Version::V120 { b"120" } else { b"110" };
     if !defined(&mut state, &[(b"__VERSION__".to_vec(), number.to_vec())]).is_ok_and(|sound| sound) {
@@ -68,5 +69,5 @@ pub(crate) fn tokens(source: &[u8]) -> Result<(Version, Vec<Token>), Refused> {
             all.push(next);
         }
     }
-    if state.errors.is_empty() { Ok((version, all)) } else { Err(refusal(&state.errors)) }
+    if state.errors.is_empty() { Ok((header, all)) } else { Err(refusal(&state.errors)) }
 }

@@ -111,10 +111,14 @@ impl Machine<'_> {
                 let cells = self.value(one);
                 letters.chars().map(|letter| at_or(&cells, lane(letter))).collect()
             }
-            Node::Sample(name, place) => {
+            Node::Sample(name, place, level) => {
                 let place = self.value(place);
                 let mut texel = Cell::input(Source::Uniform(name.as_bytes().to_vec(), 0));
                 texel.absorb(&gathered(&place));
+                if let Some(level) = level {
+                    let level = self.value(level);
+                    texel.absorb(&gathered(&level));
+                }
                 vec![texel; 4]
             }
             Node::Negate(one) => {

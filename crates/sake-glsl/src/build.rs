@@ -14,6 +14,8 @@ pub struct Built {
     pub vertex: Recipe,
     /// 画素の段。
     pub pixel: Recipe,
+    /// 段を選ばず引く標本。[`Linked::implicit`] と同じ。
+    pub implicit: Vec<Vec<u8>>,
     /// 一様変数。[`Linked::uniforms`] と同じ。
     pub uniforms: Vec<Uniform>,
     /// 頂点の入力。[`Linked::attributes`] と同じ。
@@ -63,6 +65,6 @@ impl Linked {
     pub fn build(self) -> Result<Built, Refused> {
         let vertex = stage(&self.vertex, b"vs_4_0", program::Stage::Vertex)?;
         let pixel = stage(&self.pixel, b"ps_4_0", program::Stage::Pixel)?;
-        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes, positioned: self.positioned, fronted: self.fronted, backed: self.backed, located: self.located, sided: self.sided, turned: self.turned, active: self.active })
+        Ok(Built { vertex, pixel, implicit: self.implicit, uniforms: self.uniforms, attributes: self.attributes, positioned: self.positioned, fronted: self.fronted, backed: self.backed, located: self.located, sided: self.sided, turned: self.turned, active: self.active })
     }
 }
