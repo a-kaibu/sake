@@ -33,6 +33,7 @@ mod proc;
 mod state;
 mod stepping;
 mod switching;
+mod tabicon;
 #[cfg(test)]
 mod tests;
 

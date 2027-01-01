@@ -57,7 +57,7 @@ pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
 }
 
 /// 拡張子の無いモジュールの名前に足す拡張子。
-const DLL_SUFFIX: &str = ".dll";
+pub(super) const DLL_SUFFIX: &str = ".dll";
 
 /// import に書かれたモジュールの名前を、探すときの名前 (小文字、拡張子が無ければ `.dll`) にする。
 ///

@@ -11,7 +11,6 @@ use sake_linux_core::uts::{self, Field};
 
 use super::{Failure, Service};
 use crate::calls::files::failure;
-use crate::calls::time::since_1970;
 use crate::disk::{Entry, Who};
 use crate::end::Case;
 use crate::errno::Errno;
@@ -22,7 +21,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn owns_names(&self) -> bool {
         let process = self.process.number();
         let asker = Asker { process, user: self.effective().user };
-        self.disk.users.capable_in(asker, self.disk.hosts.owner(process))
+        self.disk.users.capable_in(asker, self.disk.hosts.owner(self.number))
     }
 
     /// 呼んだプロセスが、今の利用者の名前空間の権限を持つか。
@@ -56,18 +55,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !wanted.alone {
             return Err(if wanted.user || self.owns_current() { Failure::Unsupported(Case::Administration) } else { Errno::NotPermitted.into() });
         }
-        if !self.sole && (wanted.user || wanted.uts) {
-            return Err(if wanted.user { Errno::Invalid.into() } else { Failure::Unsupported(Case::Administration) });
+        if !self.sole && wanted.user {
+            return Err(Errno::Invalid.into());
         }
         if !wanted.user && !self.owns_current() {
             return Err(Errno::NotPermitted.into());
         }
         let (process, own) = (self.process.number(), self.effective());
-        // (分け合うセマフォの操作の取り消しの並びを手放す。他のスレッドがあれば、並びは残る)
-        if wanted.ipc && self.sole {
-            let now = since_1970(self.host.wall()).seconds;
-            self.ipc.of_mut(self.number).semaphores.exit(process, now);
-        }
         let who = Who { process, thread: self.number };
         match self.disk.enter(who, own, Entering { user: wanted.user, uts: wanted.uts, ipc: wanted.ipc }, self.ipc) {
             Ok(gone) => {
@@ -94,7 +88,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if self.memory.copy_in(at, &mut name)? < name.len() {
             return Err(Errno::BadAddress.into());
         }
-        self.disk.hosts.set(self.process.number(), field, name)?;
+        self.disk.hosts.set(self.number, field, name)?;
         Ok(0)
     }
 }

@@ -9,7 +9,7 @@ use sake_meter::jit::Stats;
 use sake_meter::{Frame, Meter, Phase};
 
 use sake_num::{Absent, OrAbsent as _};
-use crate::abi::{Linked, Slot, Span};
+use crate::abi::{Linked, Slot, Span, Spans};
 use crate::cache::{Cache, Cold, Limits, guarded};
 use crate::links::{Chain, Claim};
 
@@ -81,6 +81,16 @@ pub(crate) trait Placed<A> {
     /// # 契約
     /// - 後: 翻訳した命令が占めるバイト @test(a_write_through_an_alias_rewrites_the_running_block)
     fn span(&self) -> Span<A>;
+    /// 命令が占める全ての範囲: [`Placed::span`] と、取り込んだ呼び出し先の範囲。
+    ///
+    /// # 契約
+    /// - 後: 翻訳した命令が占める範囲 @test(a_write_through_an_alias_rewrites_the_running_block)
+    fn spans(&self) -> Spans<A>
+    where
+        A: Copy,
+    {
+        Spans::one(self.span())
+    }
     /// 入口の番地 (置き場を引く番地)。占めるバイトの先頭でなくてもよい。
     ///
     /// # 契約
@@ -240,12 +250,12 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
 
     /// 読み込んだ module を置く。三頁以上を占めるブロックは置かず、module を返して `false`。
     pub(super) fn insert<B: Backing<A, P>>(&mut self, bus: &mut B, content: T, module: M, gate: Option<Gate<A>>) -> bool {
-        let Some(running) = guarded(bus, content.span()) else {
+        let Some(running) = guarded(bus, content.spans()) else {
             self.engine.release(module);
             return false;
         };
         self.discard(content.entry());
-        let image = self.pages.read(bus, content.span());
+        let image = self.pages.read_all(bus, content.spans());
         if let Some(old) = self.blocks.insert(running, module, gate, content, image) {
             self.engine.release(old);
         }

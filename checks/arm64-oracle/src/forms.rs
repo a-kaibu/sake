@@ -1,6 +1,6 @@
 //! Arm64 の命令の形の表 (crates/sake-arm64/tests/arm64/encodings.tsv)。
 //!
-//! 一行は、名前・32 ビットの形 (0・1・x)・種類。種類は、この CPU (Armv8.0-A と CRC32 と LSE) にある `present` か、後の機能の命令の `absent` (この CPU では
+//! 一行は、名前・32 ビットの形 (0・1・x)・種類。種類は、この CPU (Armv8.0-A と CRC32・LSE・AES・PMULL・SHA1・SHA256) にある `present` か、後の機能の命令の `absent` (この CPU では
 //! 未定義か、知らせの番号なら何もしない)。SVE と SME (上の op0 が丸ごと空く) は、形が多く、全て absent なので載せない。
 //!
 //! 表は、Arm の機械可読の仕様 (AARCHMRS の Instructions.json) から `arm64-oracle encodings` が作る。
@@ -14,7 +14,7 @@ use serde_json::Value;
 /// リポジトリの頂から見た表。
 pub const TABLE: &str = "crates/sake-arm64/tests/arm64/encodings.tsv";
 /// この CPU にある機能。
-const PRESENT: [&str; 4] = ["FEAT_AdvSIMD", "FEAT_FP", "FEAT_CRC32", "FEAT_LSE"];
+const PRESENT: [&str; 8] = ["FEAT_AdvSIMD", "FEAT_FP", "FEAT_CRC32", "FEAT_LSE", "FEAT_AES", "FEAT_PMULL", "FEAT_SHA1", "FEAT_SHA256"];
 const LEFT_OUT: [&str; 3] = ["sve", "sme", "mortlach"];
 /// Arm が仕様の写しに求める知らせ。
 const NOTICE: &str = include_str!("../arm-notice.txt");

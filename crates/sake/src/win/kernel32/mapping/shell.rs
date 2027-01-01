@@ -1,21 +1,27 @@
 //! 写像の処理 ([`sake_kernel32_core::mapping`]) の触る所を、実行の文脈で与える。
 
 use kome::BackingId;
+use sake_geom::Span;
 use sake_kernel32_core::mapping::{Facts, FileFacts, New, Sections};
 use sake_kernel32_core::memory::space::View;
+use sake_kernel32_core::memory::views::view_flushes;
 use sake_kernel32_core::sync::SectionKey;
 use sake_winapi::step::Halt;
 
 use super::release;
-use crate::end::or_limit;
+use crate::end::{Broken, or_limit};
 use crate::guest::Va;
 use crate::host::FoldedPath;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
-use crate::win::kernel32::{Kernel32, needs};
-use crate::win::state;
+use crate::win::kernel32::Kernel32;
 use crate::win::step::stopped;
+
+/// 写像の表が食い違った (内部の障害)。
+const fn broken(what: &'static str) -> Halt {
+    Halt::Broken(Broken::State(what))
+}
 
 /// 写像の関数の触る所。
 #[must_use]
@@ -44,40 +50,42 @@ impl Sections for Ctx<'_, '_, Kernel32> {
         self.env().write_shared(backing, offset, bytes)
     }
 
-    fn record(&mut self, New { backing, len, protect, reserve }: New) -> Result<SectionKey, Halt> {
+    fn record(&mut self, new: New) -> Result<SectionKey, Halt> {
         let process = self.process();
-        self.dll_mut().mappings.insert(backing, process, len, protect, reserve, None).map_err(stopped)
+        self.dll_mut().mappings.insert(new, process, None).map_err(broken)
     }
 
     fn hold(&mut self, key: SectionKey) -> Result<(), Halt> {
         let process = self.process();
-        let section = self.dll().mappings.get(key).ok_or_else(|| stopped(state("開く写像が無い")))?;
+        let section = self.dll().mappings.get(key).ok_or(broken("開く写像が無い"))?;
         if section.holders.contains(&process) {
             return Ok(());
         }
         let backing = section.backing;
         or_limit(self.env().kernel.retain_backing(process, backing)).map_err(stopped)?.map_err(Halt::Exhausted)?;
-        self.dll_mut().mappings.get_mut(key).ok_or_else(|| stopped(state("開く写像が無い")))?.holders.insert(process);
+        self.dll_mut().mappings.get_mut(key).ok_or(broken("開く写像が無い"))?.holders.insert(process);
         Ok(())
     }
 
     fn handles_closed(&mut self, key: SectionKey) -> Result<(), Halt> {
-        match self.dll_mut().mappings.handles_closed(key).map_err(stopped)? {
+        match self.dll_mut().mappings.handles_closed(key).map_err(broken)? {
             Some(unused) => release(self.env(), unused).map_err(stopped),
             None => Ok(()),
         }
     }
 
     fn place(&mut self, view: View, len: u32, base: u32) -> Result<Result<u32, WinError>, Halt> {
-        needs::map_view(self, "MapViewOfFile", view, len, Va::new(base)).map_err(stopped)
+        let (win, env) = self.whole();
+        win.map_view(env, "MapViewOfFile", view, len, Va::new(base)).map_err(stopped)
     }
 
     fn unmap(&mut self, addr: u32) -> Result<Result<(), WinError>, Halt> {
-        needs::unmap_view(self, addr).map_err(stopped)
+        let (win, env) = self.whole();
+        win.unmap_view(env, addr).map_err(stopped)
     }
 
     fn flushes(&mut self, addr: u32, size: u32) -> bool {
-        needs::view_flushes(self, Va::new(addr), size)
+        view_flushes(&self.dll().space, Span { start: addr, len: size })
     }
 }
 

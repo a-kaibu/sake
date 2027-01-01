@@ -1,13 +1,14 @@
 //! WINNLSEnableIME の送り先 (`switch`) の性質。
 
+use sake_winapi::args::Hwnd;
+
+use super::{Named, Switch, switch};
 use crate::cases::User32Case;
 
 /// WINNLSEnableIME は、指したウィンドウか、NULL ならフォーカスのあるウィンドウへだけ送る。任意の引数の形とフォーカスと状態。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_ime_switch() {
-    use sake::win::args::Hwnd;
-    use crate::ime::{Named, Switch, switch};
     let window = Hwnd(kani::any());
     let named = match kani::any::<u8>() % 4 {
         0 => Named::Null,

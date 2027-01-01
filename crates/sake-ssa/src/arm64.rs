@@ -17,6 +17,7 @@ use crate::ir::vector::Packed;
 use crate::isa::Isa;
 
 mod arrange;
+mod crypto;
 mod exec;
 mod eval;
 mod flags;

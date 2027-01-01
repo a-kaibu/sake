@@ -115,7 +115,7 @@ pub(super) fn only_the_registers_a_block_uses_are_read_at_entry() {
 
 /// 測る Wasm 本体を直接取り込み、そのコード範囲の世代を監視する。
 fn direct_tier(wasm: &[u8], ram: &crate::harness::Ram, bytes: u32) -> (sake_wasmi::Wasmi, sake_wasmi::Block, sake_wasm::abi::Running) {
-    use sake_wasm::abi::{Running, Span, Watch};
+    use sake_wasm::abi::{Running, Span, Spans, Watch};
     use sake_wasm::batch::Batch;
     use sake_wasm::dispatch::Loader;
     use crate::harness::CODE;
@@ -123,7 +123,7 @@ fn direct_tier(wasm: &[u8], ram: &crate::harness::Ram, bytes: u32) -> (sake_wasm
     let mut engine = sake_wasmi::Wasmi::new().unwrap();
     let module = engine.instantiate(&Batch::of(&[wasm]).unwrap()).unwrap().pop().unwrap();
     let watch = Watch::new(&[(sake_guestmem::Page::of(CODE), ram.generation_of(CODE))]).unwrap();
-    let running = Running { span: Span { start: CODE, bytes }, watch };
+    let running = Running { span: Spans::one(Span { start: CODE, bytes }), watch };
     (engine, module, running)
 }
 
