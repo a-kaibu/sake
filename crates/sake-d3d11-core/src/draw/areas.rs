@@ -111,7 +111,7 @@ pub const fn depths(format: u32) -> Option<Depths> {
 }
 
 /// 三角形の面の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Faces {
     /// 塗らない向き。
     pub cull: Cull,
@@ -121,19 +121,20 @@ pub struct Faces {
     pub clips: bool,
     /// 切り抜きの四角を使うか。
     pub scissored: bool,
+    /// 深さの偏りの整数・上限・傾き。刻みは深さの面で決まる。
+    pub bias: Bias,
 }
 
-/// 塗り方の状態の語から、面の扱い。
+/// 塗り方の状態の語と深さの面の形 (深さが無ければ単精度) から、面の扱い。
 ///
 /// # 契約
-/// - 拒む: 線だけの塗り方・深さの偏り・滑らかな線・保守的な塗り方・標本の数を強いる塗り方なら `None`
+/// - 拒む: 線だけの塗り方・滑らかな線・保守的な塗り方・標本の数を強いる塗り方なら `None`
 /// - 後: 状態が無ければ、時計回りを表として裏を消し、手前と奥の外を切る。多重標本の印 (語 8) は、標本が一つの描く先では線の描き方だけを変えるので見ない @test(sake::guests d3d11draw::the_default_host_matches_windows)
 #[must_use]
-pub fn faces(words: Option<&[u32]>) -> Option<Faces> {
+pub fn faces(words: Option<&[u32]>, depths: Depths) -> Option<Faces> {
     let words = words.absent(Absent::Unset, &[3, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
     let at = |at: usize| word(words, at);
-    // 傾きの偏りの -0.0 は 0 と同じ。
-    if words.len() > 11 || at(10) != 0 || at(0) != 3 || at(3) != 0 || at(5) & !SIGN != 0 || at(9) != 0 {
+    if words.len() > 11 || at(10) != 0 || at(0) != 3 || at(9) != 0 {
         return None;
     }
     let counter = at(2) != 0;
@@ -142,7 +143,12 @@ pub fn faces(words: Option<&[u32]>) -> Option<Faces> {
         (2, false) | (3, true) => Cull::Clockwise,
         _ => Cull::Counter,
     };
-    Some(Faces { cull, counter, clips: at(6) != 0, scissored: at(7) != 0 })
+    let bias = Bias { units: at(3).cast_signed(), clamp: f32::from_bits(at(4)), slope: f32::from_bits(at(5)), step: match depths {
+        Depths::Packed => Step::Fine,
+        Depths::Short => Step::Coarse,
+        Depths::Single | Depths::Plain => Step::Floating,
+    } };
+    Some(Faces { cull, counter, clips: at(6) != 0, scissored: at(7) != 0, bias })
 }
 
 /// 標本の命令に合わないもの。

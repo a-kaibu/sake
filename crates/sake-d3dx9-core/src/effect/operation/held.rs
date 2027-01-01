@@ -27,6 +27,13 @@ impl Effect {
 }
 
 impl Effect {
+    /// 忘れる時に手放すもの。テクスチャと、確かめる前に置く頂点の宣言。
+    pub(super) fn held_objects(&self) -> Vec<u32> {
+        let mut held = self.textures();
+        held.extend(self.probe);
+        held
+    }
+
     /// 値の語 `at` に写しの番地 `address` を置き、前の写しの番地を返す。
     ///
     /// @test(effect::tests::a_new_copy_hands_back_the_old_one)

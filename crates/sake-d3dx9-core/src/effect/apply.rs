@@ -6,7 +6,7 @@ mod commit;
 pub mod registers;
 mod shader;
 pub mod targets;
-mod value;
+pub(crate) mod value;
 #[cfg(test)]
 mod tests;
 
@@ -46,6 +46,16 @@ pub(super) enum Place {
     First,
 }
 
+/// 定数を渡す呼び出しへのまとめ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Grouping {
+    /// BeginPass と CommitChanges。前処理の出力と定数を、切れ目なければ一度で渡す。
+    Passing,
+    /// ValidateTechnique。前処理の出力を先に渡し、定数は c0 から切れ目なく並ぶときだけ一度で、他は一つずつ渡す。サンプラーの
+    /// 配列は初めの要素だけを置く。
+    Validating,
+}
+
 /// 呼び出しを作る元。
 #[derive(Clone, Copy)]
 pub struct Planner<'a> {
@@ -55,6 +65,8 @@ pub struct Planner<'a> {
     pub values: &'a Values,
     /// 装置が作ったシェーダー。
     pub created: &'a [u32],
+    /// 定数のまとめ方。
+    pub grouping: Grouping,
 }
 
 /// まとめて渡す欄の行き先。

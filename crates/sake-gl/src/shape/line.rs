@@ -174,7 +174,12 @@ impl Painter<'_> {
             // 横切る向きに隠れた画素も、破線の数と色の歩みに入る。
             let (true, Ok(at)) = (self.is_dashed_on(), u32::try_from(run.at)) else { continue };
             let worn = seam.map(|seam| seam.at(run.at));
-            let (color, rounding) = if mixed { (stroke.color([from.color, to.color], Along { from: begun, at: run.at }), Rounding::Floor) } else { (to.color, plain) };
+            let colors = [from.color, to.color];
+            let (color, rounding) = match (mixed, self.ties) {
+                (false, _) => (to.color, plain),
+                (true, Ties::Generic) => (stroke.color(colors, Along { from: begun, at: run.at }), Rounding::Floor),
+                (true, Ties::Direct3d { .. }) => (stroke.centred(colors, run.at), Rounding::Floor),
+            };
             let distance = if slanted { Distance::Stored(stroke.depth(depths, Along { from: begun, at: run.at }, self.format.depth)) } else { Distance::Window(depth) };
             for pixel in held(run.first..run.end, across.0..across.1) {
                 let (x, y) = if stroke.upright { (pixel, at) } else { (at, pixel) };

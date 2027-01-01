@@ -1,15 +1,18 @@
 //! ペンを作る・写す・消す関数と、色・太さ・単位を読み書きする関数。どの関数も最後のエラーを変えない (guest/gdippen.golden)。
 
+use sake_gdiplus_rules::brush::Brush;
 use sake_gdiplus_rules::pen::{Pen, Spec};
 use sake_gdiplus_rules::status::Status;
 use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
-use sake_winapi::args::{Color, EnumNumber, GpPen};
+use sake_winapi::args::{Color, EnumNumber, GpBrush, GpPen};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::cases::GdiplusCase;
 use crate::objects::{Shelf, answer, give, held, held_mut, refused};
 
+pub mod ends;
 #[cfg(test)]
 mod tests;
 
@@ -21,6 +24,8 @@ pub struct State<'a> {
     pub made: &'a mut u32,
     /// ペンの表。
     pub pens: &'a mut BTreeMap<u32, Pen>,
+    /// 筆の表。
+    pub brushes: &'a BTreeMap<u32, Brush>,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
 }
@@ -38,6 +43,26 @@ pub fn create_pen(mut state: State<'_>, (color, width, unit, out): (Color, Real,
         Some(pen) => give(Shelf { made: state.made, table: state.pens }, &mut state.guest, pen, out),
         None => Ok(answer(Status::InvalidParameter)),
     }
+}
+
+/// `GdipCreatePen2(筆, 太さ, 単位, 出力先)`。一色の筆の色を写す。後で筆の色を替えてもペンは変わらない (guest/gdippn2.golden)。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`、一色でない筆は `PenBrush`、番号が尽きれば `ObjectsRunOut`、書けなければ access violation
+/// - 後: 起きていなければ GdiplusNotInitialized、筆か出力先が NULL か [`Pen::of`] が拒めば InvalidParameter で出力先に触れない。他はペンのポインタを書いて Ok @test(sake_gdiplus_core::pen::calls::tests::a_pen_of_a_solid_brush_is_a_pen_of_its_color)
+pub fn create_pen_from_brush(state: State<'_>, (brush, width, unit, out): (GpBrush, Real, EnumNumber, Va)) -> Result<Answer, Halt> {
+    if let Some(status) = refused(state.running, &[out]) {
+        return Ok(answer(status));
+    }
+    if brush.0 == 0 {
+        return Ok(answer(Status::InvalidParameter));
+    }
+    let color = match held(state.brushes, brush.0)? {
+        Ok(Brush::Solid { color }) => Color(*color),
+        Ok(_) => return Err(Halt::Refused(GdiplusCase::PenBrush.into())),
+        Err(status) => return Ok(answer(status)),
+    };
+    create_pen(state, (color, width, unit, out))
 }
 
 /// `GdipDeletePen(ペン)`。
