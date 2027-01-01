@@ -1765,3 +1765,4 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - 隠れた持たれるウィンドウを SW_SHOWNA で見せると、同じ持ち主の他のウィンドウより前に出る。WM_WINDOWPOSCHANGED は自分だけが受ける。
 - 持ち主の持たれるウィンドウを活性にしたあと持ち主が活性を受け取っても、IME のウィンドウは持たれるウィンドウのすぐ上に残る。
 - 活性のウィンドウを壊すと、順で前の見えるウィンドウの組で最後に活性だったウィンドウが活性を受け取る。
+- CI の実機は前面を取れず、活性が持ち主へ移らない。golden は前面を取れた 808 のもの (guest/windows-2025/showowned.diff・x64showowned.diff)。
