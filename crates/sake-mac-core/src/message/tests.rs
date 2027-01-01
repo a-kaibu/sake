@@ -23,3 +23,20 @@ proptest! {
         prop_assert_eq!(line(prefix.as_deref().map(str::as_bytes), &message(number)), expected.into_bytes());
     }
 }
+
+#[test]
+fn a_message_never_overruns_its_buffer() {
+    for number in [0, 2, 999, -1] {
+        let message = super::message(number);
+        for length in 0..40 {
+            let short = message.text.len() >= length;
+            let Some(copied) = super::copied(&message, length) else {
+                assert!(short && message.unknown);
+                continue;
+            };
+            assert!(copied.bytes.len() <= length);
+            assert_eq!(copied.bytes.last().copied(), (length > 0).then_some(0));
+            assert_eq!(copied.answer, if short { 34 } else if message.unknown { 22 } else { 0 });
+        }
+    }
+}

@@ -162,6 +162,7 @@ pub mod shapes;
 pub mod template;
 pub mod text;
 pub mod timers;
+pub mod translating;
 pub mod typing;
 pub mod unparent;
 pub mod wow;

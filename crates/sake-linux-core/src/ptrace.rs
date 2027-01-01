@@ -6,10 +6,12 @@ use crate::errno::Errno;
 use crate::signal::Signal;
 use crate::signals::Cause;
 
+mod follow;
 mod request;
 mod stop;
 pub use self::request::{Request, Asked, Options};
 pub use self::stop::{Stop, Origin, Onward};
+pub use self::follow::{Event, Events, Birth, Following};
 
 /// 再開の仕方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +58,7 @@ impl Tracee {
     /// - 後: 止まっておらず、呼び出しの外 @test(sake-linux-core ptrace::tests::a_stop_is_reported_once)
     #[must_use]
     pub const fn new(tracer: u32) -> Tracee {
-        Tracee { tracer, options: Options { marks_calls: false, kills_on_exit: false }, mode: Mode::Run, stop: None, unreported: false, seized: false, listening: false, phase: Phase::Outside }
+        Tracee { tracer, options: Options { marks_calls: false, kills_on_exit: false, events: Events::NONE }, mode: Mode::Run, stop: None, unreported: false, seized: false, listening: false, phase: Phase::Outside }
     }
 
     /// 番号 `tracer` のプロセスに、PTRACE_SEIZE で旗 `options` と共に追われ始めたスレッド。
@@ -67,6 +69,17 @@ impl Tracee {
     pub const fn seize(tracer: u32, options: Options) -> Tracee {
         let mut tracee = Tracee::new(tracer);
         (tracee.seized, tracee.options) = (true, options);
+        tracee
+    }
+
+    /// このスレッドの作った子の、追われ始めの様子。追う側と旗と追い方は同じ。
+    ///
+    /// # 契約
+    /// - 後: 止まっておらず、追う側と旗と追い方は親と同じ @test(sake-linux-core ptrace::tests::events_follow_the_options)
+    #[must_use]
+    pub const fn inherited(&self) -> Tracee {
+        let mut tracee = Tracee::new(self.tracer);
+        (tracee.seized, tracee.options) = (self.seized, self.options);
         tracee
     }
 

@@ -117,6 +117,34 @@ pub enum Function {
     DispatchTime,
     /// `dispatch_release`
     DispatchRelease,
+    /// `clock_gettime`
+    ClockGettime,
+    /// `nanosleep`
+    Nanosleep,
+    /// `posix_memalign`
+    PosixMemalign,
+    /// `madvise`
+    Madvise,
+    /// `posix_madvise`
+    PosixMadvise,
+    /// `sigemptyset`
+    SigEmptySet,
+    /// `sigaddset`
+    SigAddSet,
+    /// `strerror_r`
+    StrerrorR,
+    /// `__tolower`
+    ToLower,
+    /// `_NSGetExecutablePath`
+    ExecutablePath,
+    /// `pthread_attr_init`
+    ThreadAttrInit,
+    /// `pthread_attr_destroy`
+    ThreadAttrDestroy,
+    /// `pthread_attr_setstacksize`
+    ThreadAttrStackSize,
+    /// `pthread_detach`
+    ThreadDetach,
     /// `signal`
     Signal,
     /// `pthread_sigmask`

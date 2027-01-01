@@ -70,8 +70,10 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Exit(code) => End::Exited(code),
             calls::Outcome::Killed(signal) => End::Signaled(signal),
             calls::Outcome::Execute(loaded) => {
-                self.replace(memories, task, input, *loaded, options)?;
-                return Ok(Step::Again);
+                return match self.replace(memories, task, input, *loaded, options)? {
+                    Some(stop) => Self::trace_stop(task, stop),
+                    None => Ok(Step::Again),
+                };
             }
             calls::Outcome::Spawn(spawn) => {
                 let child = match self.spawn(memories, task, disk, spawn, host.now().nanos())? {
@@ -82,6 +84,9 @@ impl<M: Machine> Processes<M> {
                         return Self::answer(memories, task, value);
                     }
                 };
+                if task.own.trace.is_some() {
+                    return Self::follow(task, spawn, child);
+                }
                 M::answer(&mut task.placed.cpu, child.into());
                 M::returned(&mut task.placed.cpu);
                 return match spawn.kind {
