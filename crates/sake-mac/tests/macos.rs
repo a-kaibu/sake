@@ -106,7 +106,7 @@ mod macos {
         }
         let ends: Vec<_> = outside.iter().map(|(name, end)| (*name, end.split_once(" {").map_or(end.as_str(), |(kind, _)| kind))).collect();
         assert_eq!(ends, [
-            ("start-at-header", "Unsupported(Instruction(Unsupported"),
+            ("start-at-header", "Unsupported(Descriptor)"),
             ("with-linker", "Unsupported(Linker)"),
             ("with-linker-flags-4", "Unsupported(Linker)"),
             ("with-linker-flags-85", "Unsupported(Linker)"),
