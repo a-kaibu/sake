@@ -5,7 +5,7 @@ use sake::run::CodePage;
 use sake::win::api::{Api, api};
 use sake::win::step::ended;
 pub use sake_gdi32_core::ansispan::Measured;
-use sake_gdi32_core::{ansispan, ruler, textmetrics};
+use sake_gdi32_core::{ansispan, ruler, shaping, textmetrics};
 pub use sake_gdi32_core::ruler::stock;
 
 use super::tables::lettered;
@@ -33,6 +33,15 @@ pub fn cell(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
 /// - 後: [`ruler::letter`] の答え @test(sake::guests japan::wiztext::the_japanese_host_matches_windows)
 pub fn letter(gdi: &Gdi, api: &'static str, dc: u32, code_page: CodePage, unit: u16) -> Result<i32, End> {
     ruler::letter(gdi, dc, code_page, unit).map_err(|halt| ended(api, halt))
+}
+
+/// DrawText が字ごとの送り幅へ足す詰め幅 ([`shaping::drawn_kerns`])。
+///
+/// # 契約
+/// - 拒む: [`shaping::drawn_kerns`] の拒むもの
+/// - 後: [`shaping::drawn_kerns`] の答え @test(sake::guests kernpair::the_default_host_matches_windows)
+pub fn kerns(gdi: &Gdi, api: &'static str, dc: u32, letters: &[u16]) -> Result<Vec<i32>, End> {
+    shaping::drawn_kerns(gdi, dc, letters).map_err(|halt| ended(api, halt))
 }
 
 /// DC `dc` の選んだフォントでの文字列 `bytes` の幅と、文字の高さ ([`ruler::size`])。

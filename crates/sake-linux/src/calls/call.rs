@@ -6,6 +6,8 @@ use sake_linux_core::select::Timeout;
 
 mod schedule;
 pub use self::schedule::SchedulerCall;
+mod request;
+pub use self::request::Request;
 
 /// 実装しているシステムコール。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -198,6 +200,8 @@ pub enum Call {
     Limits,
     /// prctl。
     ProcessControl,
+    /// seccomp。
+    Seccomp,
     /// rseq。
     Restartable,
     /// sendfile。
@@ -286,15 +290,4 @@ pub enum Call {
     ExecuteAt,
     /// 名前と記述子への操作。
     File(FileCall),
-}
-
-/// 命令がカーネルに求めること。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Request {
-    /// 番号。
-    pub number: u32,
-    /// 引数。32 ビットのプロセスでは、上の半分は 0。
-    pub arguments: [u64; 6],
-    /// 呼んだスレッドのスタックポインタ。
-    pub pointer: u64,
 }

@@ -1,0 +1,155 @@
+//! IWICBitmapEncoder・IWICBitmapFrameEncode・絵の設定の IPropertyBag2 の表と、頼みの運び方。順番と計算は
+//! [`sake_windowscodecs_core::encoder`]。
+
+use sake::end::End;
+use sake::win::api::{Dll, api, unsupported};
+use sake::win::ctx::Ctx;
+use sake::win::ole32::com::{Interface, Slot};
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_save::Save;
+use sake_windowscodecs_core::encoder::calls::{self, Notice, State, Supplied, Wanted};
+use sake_windowscodecs_core::encoder::{frame, writing};
+use sake_windowscodecs_core::object::calls as unknown;
+use sake_windowscodecs_core::object::releasing;
+
+use super::Windowscodecs;
+use super::cases::WindowscodecsCase;
+use super::flow::{self, Flow, Tap};
+use super::objects::{Halt, Object, carried, counting, made, releasing};
+use sake_windowscodecs_core::listed::Listed;
+use sake_windowscodecs_core::refusal::Refusal;
+
+/// IWICBitmapEncoder。並びは wincodec.h の宣言の順。
+pub static IWICBITMAPENCODER: Interface = Interface {
+    module: Dll::Windowscodecs,
+    name: "IWICBitmapEncoder",
+    slots: &[
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::Initialize", step(encoding) calls::Initialize)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::GetContainerFormat", pure(encoding) calls::get_container_format)),
+        Slot::Missing("IWICBitmapEncoder::GetEncoderInfo"),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::SetColorContexts", pure(encoding) calls::set_color_contexts)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::SetPalette", pure(encoding) calls::set_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::SetThumbnail", pure(encoding) calls::set_picture)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::SetPreview", pure(encoding) calls::set_picture)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::CreateNewFrame", step(encoding) calls::CreateNewFrame)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::Commit", pure(encoding) calls::commit)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::GetMetadataQueryWriter", pure(encoding) calls::get_metadata_query_writer)),
+    ],
+};
+
+/// IWICBitmapFrameEncode。並びは wincodec.h の宣言の順。
+pub static IWICBITMAPFRAMEENCODE: Interface = Interface {
+    module: Dll::Windowscodecs,
+    name: "IWICBitmapFrameEncode",
+    slots: &[
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::Initialize", pure(encoding) frame::initialize)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::SetSize", pure(encoding) frame::set_size)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::SetResolution", pure(encoding) frame::set_resolution)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::SetPixelFormat", step(encoding) frame::SetPixelFormat)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::SetColorContexts", pure(encoding) frame::set_color_contexts)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::SetPalette", pure(encoding) frame::set_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::SetThumbnail", pure(encoding) frame::set_thumbnail)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::WritePixels", step(encoding) writing::WritePixels)),
+        Slot::Missing("IWICBitmapFrameEncode::WriteSource"),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::Commit", pure(encoding) frame::commit)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameEncode::GetMetadataQueryWriter", pure(encoding) frame::get_metadata_query_writer)),
+    ],
+};
+
+/// 絵の設定の IPropertyBag2。
+pub static IPROPERTYBAG2: Interface = Interface {
+    module: Dll::Windowscodecs,
+    name: "IPropertyBag2",
+    slots: &[
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
+        Slot::Missing("IPropertyBag2::Read"),
+        Slot::Missing("IPropertyBag2::Write"),
+        Slot::Missing("IPropertyBag2::CountProperties"),
+        Slot::Missing("IPropertyBag2::GetPropertyInfo"),
+        Slot::Missing("IPropertyBag2::LoadObject"),
+    ],
+};
+
+/// エンコーダーと絵の方法の借りる状態。
+pub(crate) fn encoding<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    State { objects: &mut windowscodecs.objects, guest: Guest::new(env, process) }
+}
+
+/// 番地 `stream` の流れを書き先にして、参照を一つ持つ。
+fn attached(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32) -> Result<Tap, Halt> {
+    const API: &str = "IWICBitmapEncoder::Initialize";
+    let tap = flow::tap(ctx, API, stream)?;
+    if let Tap::Inner(number) = tap {
+        match flow::flow(ctx.dll(), number)? {
+            Flow::New => return Err(Refusal::NotInitialized.into()),
+            Flow::File(_) => return Err(unsupported(API, WindowscodecsCase::FileAccess).into()),
+            Flow::Memory { .. } | Flow::Over(_) | Flow::Region { .. } => {}
+        }
+    }
+    flow::keep(ctx, API, tap)?;
+    Ok(tap)
+}
+
+/// `header` が空でなければ今の位置へ書き、位置を `at` にして `bytes` を書く。
+fn emit(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, header: &[u8], at: u64, bytes: &[u8]) -> Result<(), Halt> {
+    const API: &str = "IWICBitmapFrameEncode::WritePixels";
+    if !header.is_empty() {
+        flow::write_all(ctx, API, tap, header)?;
+    }
+    flow::placed_at(ctx, API, tap, at)?;
+    flow::write_all(ctx, API, tap, bytes)
+}
+
+/// 初めての `notice` なら最後のエラーを変える。
+fn noticed(ctx: &mut Ctx<'_, '_, Windowscodecs>, notice: Notice) -> Result<(), Halt> {
+    let listed = ctx.dll().listed == Listed::Everything;
+    if let Some(error) = ctx.dll_mut().noticed.first(notice, listed) {
+        ctx.set_last_error(error)?;
+    }
+    Ok(())
+}
+
+fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supplied, Halt> {
+    Ok(match wanted {
+        Wanted::Notice(notice) => {
+            noticed(ctx, notice)?;
+            Supplied::Done
+        }
+        Wanted::Encoder => Supplied::Made(made(ctx, Object::Encoder(Box::default()))?),
+        Wanted::Frame { encoder, bag } => {
+            super::objects::retain(ctx, "IWICBitmapEncoder::CreateNewFrame", encoder)?;
+            let frame = made(ctx, Object::EncodeFrame(encoder))?;
+            if let Some(Object::Encoder(held)) = ctx.dll_mut().objects.kind_mut(encoder) {
+                held.frame = Some(sake_windowscodecs_core::encoder::Stage::Blank);
+            }
+            let bag = if bag { made(ctx, Object::Options)? } else { 0 };
+            Supplied::Framed { frame, bag }
+        }
+        Wanted::Attach { stream } => Supplied::Attached(attached(ctx, stream)?),
+        Wanted::Emit { tap, header, at, bytes } => {
+            emit(ctx, tap, &header, at, &bytes)?;
+            Supplied::Done
+        }
+    })
+}
+
+impl Carry<Windowscodecs> for Wanted {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
+        carried(supplied(ctx, self), keep)
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Supplied, End> {
+        Err(state("エンコーダーの頼みは後から届かない"))
+    }
+}

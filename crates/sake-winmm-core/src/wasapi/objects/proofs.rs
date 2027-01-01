@@ -3,7 +3,7 @@
 use super::{Face, Thing, Wanted};
 
 /// 任意のオブジェクトとインターフェイスで: IUnknown にはいつも答え、違う種類のオブジェクトの両方が答えるのは IUnknown だけ。他の
-/// オブジェクトの参照を持つのは、集まり・終端・出力の面だけ。
+/// オブジェクトの参照を持つのは、集まり・終端・クライアントのサービスだけ。
 #[kani::proof]
 #[kani::unwind(4)]
 fn wasapi_faces() {
@@ -14,6 +14,6 @@ fn wasapi_faces() {
     }
     assert_eq!(thing.face(Wanted::Capture), Face::Refused);
     if thing.holds() != [None; 3] {
-        assert!(matches!(thing, Thing::Collection(_) | Thing::Device(_) | Thing::Render(_)));
+        assert!(matches!(thing, Thing::Collection(_) | Thing::Device(_) | Thing::Render(_) | Thing::Clock(_) | Thing::Simple(_) | Thing::Levels(_)));
     }
 }

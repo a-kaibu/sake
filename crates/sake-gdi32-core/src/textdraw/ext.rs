@@ -89,6 +89,28 @@ impl Request {
     }
 }
 
+/// 背景を塗りながら描く文字列一つ (論理の座標)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Segment {
+    /// 文字を書き始める位置 (TA_UPDATECP の DC では使わない)。
+    pub at: Point<i64>,
+    /// 先に背景の色で塗る矩形。
+    pub opaque: Option<Area>,
+    /// 文字のバイト。
+    pub bytes: Vec<u8>,
+}
+
+/// DC `dc` に `segment` を、ETO_OPAQUE の ExtTextOutA と同じに描く (user32 の TabbedTextOutA が区切りごとに使う)。
+///
+/// # 契約
+/// - 拒む: [`draw_text`] の拒むもの
+/// - 後: 矩形を塗ってから DC の属性で文字列を描く @test(sake::guests tabtext::the_default_host_matches_windows)
+/// - 失敗: 描きかけで止まることがある
+pub fn segment_out(lent: &mut Writing<'_>, dc: u32, Segment { at, opaque, bytes }: Segment) -> Result<(), Halt> {
+    let opts = Opts { opaque, clip: None, behind: Behind::Own, pace: Pace::Natural };
+    draw_text(lent, dc, at, &Text::Ansi(bytes), &opts)
+}
+
 /// GDI の ExtTextOutA: 選択肢つきで文字列を描く。
 ///
 /// # 契約

@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use sake_kernel32_core::codepage::CodePage;
 
-use super::{count, font, glyph, height, kerns, machine_kerns, sides, width};
+use super::{count, drawn_kerns, font, glyph, height, kerns, machine_kerns, sides, width};
 use crate::fonted::{Fonted, machine};
 use crate::lettering::tests::Bare;
 use crate::logfont::Bound;
@@ -32,6 +32,12 @@ proptest! {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(8))]
+
+    /// 生きたフォントの無い DC の字は詰めない。
+    #[test]
+    fn a_dc_without_a_font_is_not_kerned(live: u32, dc: u32, letters in proptest::collection::vec(any::<u16>(), 0..12)) {
+        prop_assert_eq!(drawn_kerns(&Bare(live), dc, &letters).ok(), Some(vec![0; letters.len()]));
+    }
 
     /// 機械の書体の詰め幅は、グリフと同じ数だけあるか、測っていない。空の並びは空。
     #[test]

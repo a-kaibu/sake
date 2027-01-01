@@ -101,6 +101,9 @@ pub(super) fn label_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Re
     let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let text = list.row(item).and_then(|row| row.cell(0).cloned()).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let (width, _) = measure_wide(ctx, hwnd, &text)?;
+    // 項目の文字の矩形は DrawText の幅で、詰め幅が入る (CI の Windows、guest/segwidth.golden)。
+    let font = font_of(ctx, hwnd)?;
+    let width = crate::msgbox::measured(ctx, font, |ctx, dc| Ok(crate::drawtext::kerns(ctx, API, dc.0, &text, false)?.total(width)))?;
     let icon = sake_user32_core::listview::images::width(state_of(ctx.dll_mut(), hwnd)?.images);
     Ok(Label { text: width, column, icon })
 }

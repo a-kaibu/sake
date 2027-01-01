@@ -63,7 +63,7 @@ impl<M: Machine> Processes<M> {
     /// プロセス `process` の `/proc/<番号>/comm` の内容。居なければ `None`。
     pub(super) fn name(&self, task: &Task<M::Cpu>, process: u32) -> Option<Vec<u8>> {
         let name = if process == task.process.number() {
-            match (self.leading(task), task.process.departed) {
+            match (self.leading(task), &task.process.departed) {
                 (Some((view, _)), _) => view.own.name(),
                 (None, Some(departed)) => departed.name(),
                 (None, None) => task.own.name(),
@@ -71,7 +71,7 @@ impl<M: Machine> Processes<M> {
         } else {
             match self.tasks.get(process)? {
                 Slot::Zombie(zombie) => zombie.own.name(),
-                Slot::Live(live) if let Some(departed) = live.state.departed => departed.name(),
+                Slot::Live(live) if let Some(departed) = &live.state.departed => departed.name(),
                 Slot::Live(_) | Slot::Lent(_) => self.tasks.thread(self.tasks.leader(process)?)?.1.strand.own.name(),
             }
         };

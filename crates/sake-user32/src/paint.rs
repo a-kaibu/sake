@@ -6,7 +6,10 @@ pub(super) use sake_user32_core::styles::CS_CLASSDC;
 use sake_user32_core::invalidate;
 use sake_user32_core::stray::Strays;
 use sake_num::{Absent, OrAbsent};
+use sake_user32_core::dcwindow::{DcAim, Lookup};
 use sake_save::Save;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use core::fmt::Debug;
 use sake_num::Clamped;
 use sake::win::args::Hdc;
 use crate::cases::User32Case;
@@ -307,60 +310,27 @@ fn present_kept(ctx: &mut Ctx<'_, '_, User>, owner: Hwnd) -> Reply {
     Reply::Return(TRUE)
 }
 
-/// DC `dc` の描く先のウィンドウの値 (WindowFromDC の答え)。
-///
-/// # 契約
-/// - 拒む: 表示の装置の DC (CreateDCA)、NULL の他の DC でないハンドルなら `None` (Windows で測っていない)
-/// - 後: ウィンドウの DC は描く先のウィンドウ、GetDC の画面の DC はデスクトップのウィンドウ、メモリの DC と NULL は 0 @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
-fn shown_window(ctx: &Ctx<'_, '_, User>, dc: u32) -> Option<u32> {
-    let handle = Hgdi(dc);
-    let aim = if let Some(shown) = ctx.dll().dcs.get(handle) {
-        DcAim::Window(shown.hwnd)
-    } else if dc == 0 || super::needs::is_memory_dc(ctx, handle) {
-        DcAim::Nothing
-    } else if super::needs::is_screen_dc(ctx, handle) && super::needs::display_dc(ctx, handle).is_none() {
-        DcAim::Screen
-    } else {
-        DcAim::Other
-    };
-    aim.shown()
-}
+/// WindowFromDC の借りる状態 (何も借りず、DC の描く先は [`Lookup`] で調べる)。
+pub(crate) const fn dc_lookup(_: &mut Ctx<'_, '_, User>) {}
 
-/// DC の描く先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DcAim {
-    /// ウィンドウの DC。
-    Window(Hwnd),
-    /// メモリの DC と NULL。
-    Nothing,
-    /// GetDC の画面の DC。
-    Screen,
-    /// 表示の装置の DC と、DC でないハンドル。
-    Other,
-}
-
-impl DcAim {
-    /// WindowFromDC の答え。
-    ///
-    /// # 契約
-    /// - 拒む: `Other` なら `None` (Windows で測っていない)
-    /// - 後: ウィンドウの DC はそのウィンドウ、画面の DC はデスクトップのウィンドウ、描く先の無い DC は 0 @test(sake::guests widewin::the_default_host_matches_windows) @kani(user_drawn_window)
-    const fn shown(self) -> Option<u32> {
-        match self {
-            DcAim::Window(hwnd) => Some(hwnd.0),
-            DcAim::Nothing => Some(0),
-            DcAim::Screen => Some(super::desktop::DESKTOP),
-            DcAim::Other => None,
-        }
+impl Carry<User> for Lookup {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<DcAim, N>, End> {
+        let handle = Hgdi(self.dc.0);
+        let aim = if let Some(given) = ctx.dll().dcs.get(handle) {
+            DcAim::Window(given.hwnd)
+        } else if self.dc.0 == 0 || super::needs::is_memory_dc(ctx, handle) {
+            DcAim::Nothing
+        } else if super::needs::is_screen_dc(ctx, handle) && super::needs::display_dc(ctx, handle).is_none() {
+            DcAim::Screen
+        } else {
+            DcAim::Other
+        };
+        Ok(Carried::Now(aim, keep))
     }
-}
 
-/// # 契約
-/// - 拒む: [`shown_window`] の答えの無い DC なら `End`
-/// - 後: [`shown_window`] の答え。最後のエラーは変えない @test(sake::guests widewin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hdc,)) -> Result<Reply, End>)]
-pub(super) fn window_from_dc(ctx: &mut Ctx<'_, '_, User>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    shown_window(ctx, dc.0).map(Reply::Return).ok_or(unsupported("WindowFromDC", User32Case::NotWindowDc))
+    fn received(_: Arrived<'_>) -> Result<DcAim, End> {
+        Err(state("DC の描く先は、後から届かない"))
+    }
 }
 
 /// PAINTSTRUCT の、sake が書く部分の長さ (hdc・fErase・rcPaint・fRestore・fIncUpdate)。
