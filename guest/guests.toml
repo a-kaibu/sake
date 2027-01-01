@@ -11801,6 +11801,21 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dlgmade"
+about = "子にした活性のダイアログの後に次のダイアログを作る (`guest/dlgmade.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dlgmade"
+about = "guest/dlgmade.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dlgafter"
 about = "子にした活性のダイアログの後のフォーカス移動 (`guest/dlgafter.c`、Notepad++)。"
 golden = true
@@ -14362,6 +14377,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wictiff"
+about = "TIFF のファイルのデコーダーの答えのゲスト (`guest/wictiff.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicico"
 about = "アイコンのファイル (ICO と CUR) のデコーダーの答えのゲスト (`guest/wicico.c`)。"
 golden = true
@@ -16516,6 +16537,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpagelist"
+about = "comctl32 の PropertySheetA の、開いた後のページの追加と削除を問うゲスト (`guest/sheetpagelist.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetone"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の OK で閉じる流れを問うゲスト (`guest/sheetone.c`)。"
 golden = true
@@ -17444,6 +17471,18 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2msaa"
+about = "複数の標本のレンダーバッファーの状態と画素を確かめるゲスト (`guest/gl2msaa.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2msaa2"
+about = "複数の標本のレンダーバッファーへの線・点・形と、解き方と写しを確かめるゲスト (`guest/gl2msaa2.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2shade"
 about = "頂点の色が違う線と四角の画素ごとの色を確かめるゲスト (`guest/gl2shade.c`)。"
 golden = true
@@ -18314,6 +18353,11 @@ about = "シェーダー模型 5.0 のシェーダーでの Direct3D 11 の描�
 golden = true
 
 [[guest]]
+name = "d3d11offset"
+about = "ずれのある標本を調べるゲスト (`guest/d3d11offset.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -18747,5 +18791,11 @@ codepage = 1252
 [[guest]]
 name = "regwowcreate"
 about = "`RegCreateKeyExA` の WOW64 の見え方の印のゲスト (`guest/regwowcreate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "regwowhandle"
+about = "開いた取っ手を親にした WOW64 の見え方の印のゲスト (`guest/regwowhandle.c`)。"
 golden = true
 codepage = 1252

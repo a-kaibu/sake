@@ -2,6 +2,8 @@
 //!
 //! 追われるスレッドは、止まる理由 ([`Stop`]) ごとに止まり、追う側が [`Tracee::resume`] で進めるまで動かない。
 
+use crate::userns::Global;
+use crate::userns::places::Reach;
 use crate::errno::Errno;
 use crate::signal::Signal;
 use crate::signals::Cause;
@@ -209,22 +211,23 @@ impl Tracee {
 /// 追う側と追われる側の資格。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Credentials {
-    /// ユーザー (実と実効と保存は同じ)。
-    pub user: u32,
-    /// グループ (実と実効と保存は同じ)。
-    pub group: u32,
+    /// ユーザー (実と実効と保存は同じ)。始めの名前空間の番号。
+    pub user: Global,
+    /// グループ (実と実効と保存は同じ)。始めの名前空間の番号。
+    pub group: Global,
     /// 中身を読ませてよいか (PR_GET_DUMPABLE)。
     pub dumpable: bool,
 }
 
 impl Credentials {
-    /// この資格のスレッドが、`target` を追い始められるか (Linux の `__ptrace_may_access`)。
+    /// この資格のスレッドが、権限が `reach` だけ届く `target` を追い始められるか (Linux の `__ptrace_may_access`)。
     ///
     /// # 契約
-    /// - 後: 特権 (ユーザー 0) か、ユーザーとグループが同じで相手が読ませてよいときだけ真 @test(sake-linux-core ptrace::tests::only_the_same_identity_attaches)
+    /// - 後: ユーザーとグループが同じで相手が読ませてよいか、相手の名前空間の権限があり、かつ権限が届くときだけ真 @test(sake-linux-core ptrace::tests::only_the_same_identity_attaches)
     #[must_use]
-    pub const fn may_attach(self, target: Credentials) -> bool {
-        self.user == 0 || (self.user == target.user && self.group == target.group && target.dumpable)
+    pub const fn may_attach(self, target: Credentials, reach: Reach) -> bool {
+        let same = self.user.number() == target.user.number() && self.group.number() == target.group.number() && target.dumpable;
+        (same || reach.capable) && reach.covers()
     }
 }
 

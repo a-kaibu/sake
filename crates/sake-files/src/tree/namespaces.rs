@@ -5,9 +5,10 @@ use sake_ordered::BTreeMap;
 use crate::{Answer, Failure, Identity, Refusal, Rules};
 use crate::name::{Part, parts, Step};
 use crate::namespace::{LINKS, Namespace};
+use crate::processes::Process;
 use crate::times::Times;
 
-use super::{Body, Node, NodeId, Origin, Tree};
+use super::{Body, Magic, Node, NodeId, Origin, Tree};
 
 /// nsfs の節の権限 (誰でも読める)。
 const NAMESPACE_RIGHTS: u16 = 0o444;
@@ -34,6 +35,21 @@ impl Tree {
     /// 木の使い続けている名前空間の節。
     pub(crate) fn namespace_nodes(&self) -> impl Iterator<Item = NodeId> {
         self.namespaces.values().copied()
+    }
+
+    /// `/proc/<番号>/ns` の `namespace` の種類のリンクの指すものを `namespace` にする。`/proc` に見せていないプロセスは何もしない。
+    pub(crate) fn move_namespace(&mut self, rules: &Rules, process: Process, namespace: Namespace) -> Answer<()> {
+        let number = process.name();
+        let (link, _) = LINKS.iter().find(|(_, space)| *space == namespace.space).ok_or(Failure::Broken("名前空間の種類が無い"))?;
+        let mut at = Tree::ROOT;
+        for text in [&b"proc"[..], &number, b"ns", link] {
+            let Some(Step { part: Part::Named(name), .. }) = parts(rules, text)?.pop() else { return Err(Refusal::Invalid.into()) };
+            let Some(next) = self.directory(at)?.entry(&name) else { return Ok(()) };
+            at = next;
+        }
+        let node = self.nodes.get_mut(&at).ok_or(Failure::Broken("名前空間のリンクが無い"))?;
+        node.body = Body::Magic(Magic::Namespace(namespace));
+        Ok(())
     }
 
     /// プロセスのディレクトリ `process` から、`ns` とその中の名前を外す。

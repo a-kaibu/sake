@@ -12,6 +12,7 @@ mod meta;
 #[cfg(kani)]
 mod proofs;
 mod png;
+mod tiff;
 mod reach;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -47,6 +48,8 @@ pub enum Container {
     Jpeg,
     /// PNG。
     Png,
+    /// TIFF。
+    Tiff,
 }
 
 /// 読めないファイルへの Windows の答え。
@@ -205,23 +208,21 @@ pub fn shrunk(data: &[u8], shrink: Shrink) -> Result<Picture, Unread> {
 }
 
 impl File {
-    /// ICO か CUR の名乗りで始まるか。
+    /// [`File::read`] が読まない ICO・CUR・TIFF を読む (WIC のほかの読み手はこれらを測っていない)。ほかの名乗りは `None`。
     ///
     /// # 契約
-    /// - 後: 真なら [`File::icon`] で読む @test(only_icons_and_cursors_are_read_as_icons)
+    /// - 拒む: Windows の断る中身はその答え、測っていない作りは `Unmeasured` @test(broken_icons_answer_as_windows) @test(unmeasured_tiffs_are_not_read)
+    /// - 後: ICO は Windows の順の絵、TIFF はページの順の絵 @test(icons_are_decoded_to_bgra) @test(tiff_pages_are_decoded)
     #[must_use]
-    pub fn names_icon(data: &[u8]) -> bool {
-        ico::named(data)
-    }
-
-    /// ICO か CUR を読む。[`File::read`] は読まない (WIC のほかの読み手は ICO を測っていない)。
-    ///
-    /// # 契約
-    /// - 拒む: 絵が 0 なら `Empty`、読める絵が無ければ `Pixels`、測っていない作りは `Unmeasured` @test(broken_icons_answer_as_windows)
-    /// - 後: Windows の順の絵 @test(icons_are_decoded_to_bgra)
-    pub fn icon(data: &[u8]) -> Result<File, Unread> {
-        let pictures = ico::read(data)?;
-        Ok(File { container: Container::Ico, pictures, palette: None, rest: None, scan: None, extras: Extras::default() })
+    pub fn decoded_alone(data: &[u8]) -> Option<Result<File, Unread>> {
+        let (container, pictures) = if ico::named(data) {
+            (Container::Ico, ico::read(data))
+        } else if tiff::named(data) {
+            (Container::Tiff, tiff::read(data))
+        } else {
+            return None;
+        };
+        Some(pictures.map(|pictures| File { container, pictures, palette: None, rest: None, scan: None, extras: Extras::default() }))
     }
 
     /// ファイルを読む。

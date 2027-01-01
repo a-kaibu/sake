@@ -39,5 +39,6 @@ mod regget;
 mod testing;
 mod tree;
 pub mod values;
+mod view;
 
 pub use tree::Registry;

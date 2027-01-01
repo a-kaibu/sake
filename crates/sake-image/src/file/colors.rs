@@ -66,7 +66,7 @@ impl<'data> Shades<'data> {
 #[must_use]
 pub fn colors(container: Container, data: &[u8]) -> Vec<Color> {
     match container {
-        Container::Bmp | Container::Gif | Container::Ico => Vec::new(),
+        Container::Bmp | Container::Gif | Container::Ico | Container::Tiff => Vec::new(),
         Container::Png => iccp(data).map(inflated).into_iter().collect(),
         Container::Jpeg => match walked(data).0.listed() {
             Ok(listed) => listed,

@@ -601,7 +601,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
         Done::ModalBegin(hwnd) => super::dialog::modal::begin(ctx, thread, hwnd),
-        Done::DialogFocus { hwnd, visible } => super::dialog::show::focused(ctx, thread, hwnd, visible),
+        Done::DialogFocus { hwnd, visible, woken } => super::dialog::show::focused(ctx, thread, hwnd, visible, woken),
         Done::DialogShow(hwnd) => super::dialog::show::start(ctx, thread, hwnd),
         Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
         Done::DialogItem(hwnd) => super::dialog::children::built(ctx, thread, hwnd),
