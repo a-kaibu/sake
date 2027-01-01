@@ -48,7 +48,6 @@ const TCM_GETITEMA: u32 = 0x1305;
 const TCM_SETITEMA: u32 = 0x1306;
 const TCM_INSERTITEMA: u32 = 0x1307;
 const TCM_INSERTITEMW: u32 = 0x133E;
-const TCM_DELETEITEM: u32 = 0x1308;
 const TCM_GETCURSEL: u32 = 0x130B;
 const TCM_SETCURSEL: u32 = 0x130C;
 const TCM_ADJUSTRECT: u32 = 0x1328;
@@ -163,8 +162,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             let tab = state_of(ctx.dll_mut(), holder)?;
             Ok(Reply::Return(if tab.items.is_empty() { NONE } else { tab.selected }))
         }
-        TCM_SETCURSEL => selection::choose(ctx, holder, wparam.0),
-        TCM_DELETEITEM => selection::delete(ctx, holder, wparam.0),
+        TCM_SETCURSEL | selection::TCM_DELETEITEM => selection::message(ctx, holder, message.0, wparam.0),
         TCM_GETTOOLTIPS | TCM_SETTOOLTIPS => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.tooltips(message.0, wparam.0))),
         TCM_GETITEMRECT => view::item_rect(ctx, holder, wparam.0, lparam.0),
         owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT | owner::TCM_SETMINTABWIDTH => owner::message(ctx, holder, message.0, wparam.0, lparam.0),

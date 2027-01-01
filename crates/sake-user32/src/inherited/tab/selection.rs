@@ -61,3 +61,15 @@ pub(super) fn changed(ctx: &mut Ctx<'_, '_, User>, holder: Holder, answer: u32) 
     let thread = ctx.thread();
     seq::run(ctx, thread, vec![Step::Effect(Effect::Invalidate(holder.hwnd))], Done::Value(answer))
 }
+
+/// TCM_DELETEITEM。
+pub(super) const TCM_DELETEITEM: u32 = 0x1308;
+
+/// TCM_SETCURSEL か TCM_DELETEITEM の `wparam`。
+///
+/// # 契約
+/// - 拒む: [`choose`] と [`delete`] の拒むもの
+/// - 後: 番号の選びか削除 @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetpagelist::the_default_host_matches_windows)
+pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, message: u32, wparam: u32) -> Result<Reply, End> {
+    if message == TCM_DELETEITEM { delete(ctx, holder, wparam) } else { choose(ctx, holder, wparam) }
+}

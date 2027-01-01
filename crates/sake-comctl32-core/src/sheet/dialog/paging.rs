@@ -4,7 +4,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use super::messages::{PSP_USETITLE, TCIF_TEXT, TCM_INSERTITEMA, TCM_INSERTITEMW};
-use super::{Export, Next, Procedure, Returns, Sheet, Sheets, allocate, call, copy_of, handles, opening, page_fields, refused, words};
+use super::{Export, Next, Procedure, Returns, Sheet, Sheets, Slot, allocate, call, copy_of, handles, opening, page_fields, refused, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::template;
 
@@ -117,4 +117,25 @@ pub(super) fn create_page(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32, addre
     state.guest.write(Va::new(at), &template::page_style(given).to_le_bytes()).map_err(|_| shape())?;
     let [_, _, instance, _, _, _, proc, ..] = page_fields(&mut state.guest, sheet.page)?;
     call(Export::CreateDialog { wide: sheet.wide }, vec![instance, address, hwnd, proc, sheet.page], next)
+}
+
+/// シート `sheet` の全てのページ (まだウィンドウは無い)。
+///
+/// # 契約
+/// - 拒む: 読めない配列と、知らないページのハンドル
+/// - 後: ページの数だけの写しとひな形 @test(sake::guests sheettabs::the_default_host_matches_windows)
+pub(super) fn slots(state: &mut Sheets<'_>, sheet: Sheet) -> Result<Vec<Slot>, sake_winapi::step::Halt> {
+    // ページが一つのシートは始めのページの写しだけを持てばよい。
+    let copies = if sheet.pages == 1 {
+        vec![sheet.page]
+    } else {
+        let found = handles(&mut state.guest, sheet.list, sheet.pages)?;
+        found.into_iter().map(|handle| copy_of(state.pages, handle)).collect::<Result<_, _>>()?
+    };
+    let mut pages = Vec::new();
+    for (index, copy) in (0_u32..).zip(copies) {
+        let [template, copied] = found(state, sheet.templates, index)?;
+        pages.push(Slot { copy, window: 0, template, copied: copied != 0, changed: false, placed: false });
+    }
+    Ok(pages)
 }

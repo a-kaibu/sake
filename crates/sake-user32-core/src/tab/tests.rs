@@ -161,7 +161,7 @@ proptest! {
         let mut headings: Vec<u32> = (0..count).collect();
         let chosen = headings.get(sake_num::host_len(selected)).copied();
         headings.insert(sake_num::host_len(index), count);
-        let after = super::selection_after_insert(count, selected, index);
+        let after = super::selection_after_insert(super::Choice { count, selected }, index);
         prop_assert_eq!(headings.get(sake_num::host_len(after)).copied(), chosen);
     }
 
@@ -172,7 +172,7 @@ proptest! {
         let mut headings: Vec<u32> = (0..count).collect();
         let chosen = headings.get(sake_num::host_len(selected)).copied();
         headings.remove(sake_num::host_len(index));
-        let after = super::selection_after_delete(selected, index);
+        let after = super::selection_after_delete(super::Choice { count, selected }, index);
         let found = headings.get(sake_num::host_len(after)).copied();
         prop_assert_eq!(found, if selected == index { None } else { chosen });
     }

@@ -166,6 +166,15 @@ pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize, focused: bo
 /// 見出しの無いことを表す選び。
 pub const UNSELECTED: u32 = u32::MAX;
 
+/// タブの見出しの数と選び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Choice {
+    /// 見出しの数。
+    pub count: u32,
+    /// 選んだ見出しの位置 (無ければ [`UNSELECTED`])。
+    pub selected: u32,
+}
+
 /// 見出しが `count` 個で選びが `selected` のタブの `index` 番目の前に見出しを挿した後の選び。挿した場所以後の選んだ見出しは後ろへずれる
 /// (guest/sheetpagelist.golden の inserted)。
 ///
@@ -173,7 +182,7 @@ pub const UNSELECTED: u32 = u32::MAX;
 /// - 後: 見出しが無ければ選びのまま、選んだ見出しが同じものを指し続ける
 ///   @test(the_selection_follows_its_heading_when_inserting) @test(sake::guests sheetpagelist::the_default_host_matches_windows)
 #[must_use]
-pub const fn selection_after_insert(count: u32, selected: u32, index: u32) -> u32 {
+pub const fn selection_after_insert(Choice { count, selected }: Choice, index: u32) -> u32 {
     if count != 0 && selected != UNSELECTED && index <= selected { selected.saturating_add(1) } else { selected }
 }
 
@@ -183,7 +192,7 @@ pub const fn selection_after_insert(count: u32, selected: u32, index: u32) -> u3
 /// - 後: 消した見出しより後の選びは前へずれ、消した見出しの選びは [`UNSELECTED`]
 ///   @test(the_selection_follows_its_heading_when_deleting) @test(sake::guests sheetpagelist::the_default_host_matches_windows)
 #[must_use]
-pub const fn selection_after_delete(selected: u32, index: u32) -> u32 {
+pub const fn selection_after_delete(Choice { count: _, selected }: Choice, index: u32) -> u32 {
     if selected == index {
         UNSELECTED
     } else if selected != UNSELECTED && index < selected {

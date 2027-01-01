@@ -6,7 +6,7 @@ use sake_winapi::guest::Va;
 
 use super::messages::{PSCB_INITIALIZED, PSCB_PRECREATE, PSH_PROPTITLE, PSP_USECALLBACK, PSPCB_CREATE, RESOURCE_ERROR, TAB_CLASS, TCM_SETCURSEL, WM_GETFONT, WM_SETFONT, WS_EX_NOPARENTNOTIFY};
 use super::{
-    After, Export, Frame, Open, Procedure, Returns, Sheet, Sheets, Slot, Target, Told, allocate, call, call_after, closing, copy_of, guest_call, handles, page_fields, paging, placing, refused, value, words,
+    After, Export, Frame, Open, Procedure, Returns, Sheet, Sheets, Target, Told, allocate, call, call_after, closing, guest_call, page_fields, paging, placing, refused, value, words,
 };
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
@@ -155,7 +155,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             if result == 0 {
                 return Err(refused(Comctl32Case::SheetRefusedPage));
             }
-            let mut pages = slots(state, sheet)?;
+            let mut pages = paging::slots(state, sheet)?;
             if let Some(shown) = pages.get_mut(sake_num::host_len(sheet.start)) {
                 shown.window = result;
                 shown.placed = true;
@@ -282,25 +282,4 @@ fn precreated(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
     state.guest.write(Va::new(block), &dialog).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
     let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide), sheet.start, sheet.larger, u32::from(sheet.apply), sheet.owned, sheet.templates, u32::from(sheet.resources), sheet.parent, sheet.options, u32::from(sheet.help)]);
     allocate(Vec::new(), cookie, Stage::Cookie { sheet, block })
-}
-
-/// シート `sheet` の全てのページ (まだウィンドウは無い)。
-///
-/// # 契約
-/// - 拒む: 読めない配列と、知らないページのハンドル
-/// - 後: ページの数だけの写しとひな形 @test(sake::guests sheettabs::the_default_host_matches_windows)
-fn slots(state: &mut Sheets<'_>, sheet: Sheet) -> Result<Vec<Slot>, sake_winapi::step::Halt> {
-    // ページが一つのシートは始めのページの写しだけを持てばよい。
-    let copies = if sheet.pages == 1 {
-        vec![sheet.page]
-    } else {
-        let found = handles(&mut state.guest, sheet.list, sheet.pages)?;
-        found.into_iter().map(|handle| copy_of(state.pages, handle)).collect::<Result<_, _>>()?
-    };
-    let mut pages = Vec::new();
-    for (index, copy) in (0_u32..).zip(copies) {
-        let [template, copied] = paging::found(state, sheet.templates, index)?;
-        pages.push(Slot { copy, window: 0, template, copied: copied != 0, changed: false, placed: false });
-    }
-    Ok(pages)
 }

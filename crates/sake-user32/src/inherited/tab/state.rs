@@ -1,7 +1,7 @@
 //! タブの状態 ([`super`])。
 
 use sake_save::Save;
-use sake_user32_core::tab::{selection_after_delete, selection_after_insert};
+use sake_user32_core::tab::{Choice, selection_after_delete, selection_after_insert};
 
 use super::owner::Owner;
 
@@ -68,7 +68,7 @@ impl Tab {
     pub(super) fn insert(&mut self, at: usize, item: Item) -> Option<()> {
         let count = u32::try_from(self.items.len()).ok()?;
         let index = u32::try_from(at).ok().filter(|_| at <= self.items.len())?;
-        self.selected = selection_after_insert(count, self.selected, index);
+        self.selected = selection_after_insert(Choice { count, selected: self.selected }, index);
         self.items.insert(at, item);
         self.drawn.clear();
         Some(())
@@ -77,8 +77,9 @@ impl Tab {
     /// `at` 番目の見出しを消す。無ければ `None`。
     pub(super) fn remove(&mut self, at: u32) -> Option<()> {
         let found = usize::try_from(at).ok().filter(|&found| found < self.items.len())?;
+        let count = u32::try_from(self.items.len()).ok()?;
         self.items.remove(found);
-        self.selected = selection_after_delete(self.selected, at);
+        self.selected = selection_after_delete(Choice { count, selected: self.selected }, at);
         self.drawn.clear();
         Some(())
     }
