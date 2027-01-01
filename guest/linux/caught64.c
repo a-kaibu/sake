@@ -663,13 +663,13 @@ static void segments(void) {
         __asm__ volatile("mov %%ds, %0" : "=r"(value)); line("data", value);
         __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n mov %1, %%ss\n1:\n mov $0x2b, %%eax\n mov %%eax, %%ss\n" : "=m"(resume_at) : "r"(selector) : "rax", "memory");
     }
-    // LSS・LFS・LGS は、読み込めるセレクタならレジスタへオフセットも書く。
+    // LSS・LFS・LGS は、読み込めるセレクタならレジスタへオフセットも書く。REX.W の付いた形は AMD の CPU がオフセットを
+    // 32 ビットとして読むので、本物と比べる場面には 32 ビットの形だけを置く。
     static const word far_selectors[] = {0, 3, 0x2b, 0x33, 0x23, 0x10, 0x4};
     for (word at = 0; at < sizeof(far_selectors) / sizeof(*far_selectors); at++) {
         struct __attribute__((packed)) { u32 offset; unsigned short selector; } far32 = {0x55667788, (unsigned short)far_selectors[at]};
-        struct __attribute__((packed)) { word offset; unsigned short selector; } far64 = {0x1122334455667788, (unsigned short)far_selectors[at]};
         word loaded = 0xaaaaaaaaaaaaaaaa;
-        __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n lgsq %2, %1\n1:\n" : "=m"(resume_at), "+r"(loaded) : "m"(far64) : "rax", "memory");
+        __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n lgsl %2, %k1\n1:\n" : "=m"(resume_at), "+r"(loaded) : "m"(far32) : "rax", "memory");
         line("far gs", loaded);
         loaded = 0xaaaaaaaaaaaaaaaa;
         __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n lfsl %2, %k1\n1:\n" : "=m"(resume_at), "+r"(loaded) : "m"(far32) : "rax", "memory");
