@@ -144,25 +144,27 @@ impl Modes {
     }
 }
 
-/// 描画先の種類と形式。頼む側の 0 は、頼まない。
+/// 描画先の種類と形式と使い方。頼む側の 0 は、頼まない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shape {
     /// 種類 (D2D1_RENDER_TARGET_TYPE)。
     pub kind: u32,
     /// 形式と透けの扱い。
     pub format: form::Format,
+    /// 使い方 (D2D1_RENDER_TARGET_USAGE) の旗。
+    pub usage: u32,
 }
 
 impl Shape {
     /// 頼み `asked` が、この描画先に合うか。
     ///
     /// # 契約
-    /// - 後: 種類が 0 か同じで、形式と透けが 0 か同じなら `true`。種類を頼まずに作った描画先は D2D1_RENDER_TARGET_TYPE_HARDWARE @kani(d2d_supported_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    /// - 後: 種類が 0 か同じで、形式と透けが 0 か同じで、頼む使い方の旗を全て持つなら `true` (guest/d2dfail.golden)。種類を頼まずに作った描画先は D2D1_RENDER_TARGET_TYPE_HARDWARE @kani(d2d_supported_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
     #[must_use]
     pub const fn supports(self, asked: Shape) -> bool {
         let held = if self.kind == 0 { HARDWARE } else { self.kind };
         let form::Format { code, alpha } = asked.format;
-        (asked.kind == 0 || asked.kind == held) && (code == 0 || code == self.format.code) && (alpha == 0 || alpha == self.format.alpha)
+        (asked.kind == 0 || asked.kind == held) && (code == 0 || code == self.format.code) && (alpha == 0 || alpha == self.format.alpha) && asked.usage & !self.usage == 0
     }
 }
 

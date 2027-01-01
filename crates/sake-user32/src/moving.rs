@@ -24,7 +24,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
 use sake_gdi32::windowed::WindowSurfaces;
 use sake::end::End;
@@ -208,16 +207,16 @@ pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle
 /// [`super::child::shift::shown::steps`] で、SetWindowPos と同じ。
 ///
 /// # 契約
-/// - 拒む: 描き直しを求めない、大きさを変える CS_HREDRAW・CS_VREDRAW のクラスの子は
-///   `MoveVisibleWindow`。[`move_hidden`] の拒む形なら `End`。無い子は内部の不変条件の違反
-/// - 後: [`move_hidden`] の列を始めて TRUE @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows) @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests movefocus::the_default_host_matches_windows)
+/// - 拒む: 描き直しを求めない移し方と、縁があって CS_HREDRAW・CS_VREDRAW のクラスの子の大きさ替えは `MoveVisibleWindow`。[`move_hidden`] の拒む形なら `End`。無い子は内部の不変条件の違反
+/// - 後: [`move_hidden`] の列を始めて TRUE @test(sake::guests resizeclass::the_default_host_matches_windows) @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows) @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests movefocus::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], bool) -> Result<Reply, End>)]
 fn move_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], repaint: bool) -> Result<Reply, End> {
     let user = ctx.dll();
     let window = user.window(handle.0).ok_or(state("動かす子が無い"))?;
-    let sized = window.window.size() != spanned(given).size();
-    let class_style = user.local.classes.get(&window.atom).map(|class| class.style).absent(Absent::NotFound, 0);
-    if !repaint || sized && class_style & CS_REDRAW != 0 {
+    // 縁のある子の大きさ替えで残る画素はクライアントの分だけで、全体を描き直さない側の形はこの列が持たない。
+    let bordered = window.window != window.client() && window.window.size() != spanned(given).size();
+    let redraws = user.local.classes.get(&window.atom).is_some_and(|class| class.style & CS_REDRAW != 0);
+    if !repaint || bordered && redraws {
         return Err(unsupported(api, User32Case::MoveVisibleWindow));
     }
     move_hidden(ctx, api, handle, given, MOVE_FLAGS, None)
