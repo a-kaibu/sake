@@ -3,7 +3,7 @@
 use sake_guestmem::region::Region;
 use sake_files::Files;
 use sake_files::store::Store;
-use sake_linux_core::uring::{Completion, Buffer, Operation, Part, Polls, Registered, Ring, Shared, Timers};
+use sake_linux_core::uring::{Buffer, Operation, Part, Polls, Registered, Ring, Shared, Timers};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 use std::collections::VecDeque;
@@ -129,7 +129,7 @@ impl Rings {
         let mut threads = BTreeSet::new();
         for (_, instance) in self.instances() {
             for poll in instance.polls.newest_first() {
-                if poll.then.is_some() {
+                if !poll.orphaned && poll.then.is_some() {
                     threads.insert(poll.thread);
                 }
             }
@@ -142,31 +142,20 @@ impl Rings {
         threads
     }
 
-    /// 出したスレッドが `alive` でない要求を取り消し、取り消した答えを置いて、持っていた開いたものを放す。取り消せば `true`。
+    /// 出したスレッドが `alive` でない要求に印を付ける (起こされると取り消される)。そのスレッドの鎖の残りは取り消して、
+    /// 答えを置く。置けば `true`。
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
-    /// - 後: 残る要求のスレッドは全て `alive` @test(uring::rings_talk_over_sockets_like_linux)
-    pub(crate) fn cancel_orphans<R: Region, S: Store>(&mut self, (space, files): (&mut Space<'_, R>, &mut Files<S>), alive: impl Fn(u32) -> bool) -> Result<bool, End> {
-        let mut canceled = false;
+    /// - 後: 残る段のスレッドは全て `alive` @test(uring::rings_talk_over_sockets_like_linux)
+    pub(crate) fn leave_orphans<R: Region>(&mut self, space: &mut Space<'_, R>, alive: impl Fn(u32) -> bool) -> Result<bool, End> {
+        let mut left = false;
         for (number, instance) in self.instances_mut() {
-            let gone = instance.polls.orphaned(&alive);
-            let mut answers = Vec::new();
-            for poll in &gone {
-                answers.push(Completion { hidden: poll.quiet, ..poll.canceled() });
-            }
-            canceled |= !gone.is_empty();
-            let mut window = Window { space: &mut *space, number };
-            instance.publish(&mut window, &answers, &[])?;
-            instance.abandon(&alive);
-            instance.flush_posts(&mut window)?;
-            for poll in &gone {
-                if poll.held {
-                    files.unhold(poll.description).map_err(crate::run::broken)?;
-                }
-            }
+            instance.polls.orphan(&alive);
+            left |= instance.abandon(&alive);
+            instance.flush_posts(&mut Window { space: &mut *space, number })?;
         }
-        Ok(canceled)
+        Ok(left)
     }
 
     /// 新しい答えのある輪の eventfd に知らせる。知らせたものがあれば `true`。

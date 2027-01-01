@@ -112,6 +112,7 @@ pub(crate) mod charstep;
 pub(crate) mod chartype;
 pub(crate) mod inherited;
 pub(crate) mod drawtext;
+pub(crate) mod tabbed;
 pub(crate) mod sysclass;
 pub mod caption;
 pub(crate) mod dialog;
@@ -146,7 +147,6 @@ use sake_user32_core::{atoms::{Atoms, FIRST_ATOM}, switches::Switches};
 use sake_gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
-
 use kome::{Instant, ThreadId};
 use sake::win::args::Hwnd;
 use self::desk::Desk;

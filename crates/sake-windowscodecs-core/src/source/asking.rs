@@ -66,7 +66,7 @@ pub fn placed(objects: &Objects, this: u32, words: Words) -> Result<Rect, Unread
         }
         Object::Decoder(_) => Ok(clipped(words, shot(objects, this)?.size)?),
         Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(Unread::Foreign),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) => Err(Unread::Stranger),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options => Err(Unread::Stranger),
     }
 }
 
@@ -120,6 +120,6 @@ pub fn asked(objects: &Objects, this: u32, words: Words, buffer: Buffer) -> Resu
             Ok(Some(rect))
         }
         Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => Err(Unread::Foreign),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) => Err(Unread::Stranger),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::Encoder(_) | Object::EncodeFrame(_) | Object::Options => Err(Unread::Stranger),
     }
 }

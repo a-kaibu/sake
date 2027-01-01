@@ -9,6 +9,8 @@ use std::borrow::Cow;
 
 use sake_num::{Absent, OrAbsent as _};
 
+use sake_kernel32_core::modules::names;
+
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{At, unsupported};
 use crate::win::error::WinError;
@@ -41,10 +43,11 @@ impl Windows {
         if name.contains(['\\', '/']) {
             return if settled_path(name) { Ok(self.module_at(&with_extension(name))) } else { Err(unsupported(api, Kernel32Case::NameWithPath)) };
         }
-        let wanted = compared(name);
-        if let Some(loaded) = self.core.modules.iter().find(|loaded| loaded.name == *wanted) {
+        if let Some(loaded) = self.core.modules.iter().find(|loaded| names::names_module(&loaded.name, name)) {
             return Ok(Some(loaded.base));
         }
+        let mut space = names::Folded::new();
+        let wanted = names::folded(name, &mut space);
         if self.own.kernel32.class_dll_runtime(module_stem(&wanted)) {
             return Err(unsupported(api, Kernel32Case::ClassDllCompanionLookup));
         }

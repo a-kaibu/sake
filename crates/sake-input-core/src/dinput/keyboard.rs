@@ -9,13 +9,15 @@ pub struct Sizes {
     pub object: u32,
     /// DirectInput 8 の DIDEVICEOBJECTDATA の大きさ (uAppData が番地の幅)。
     pub record: u32,
+    /// DIEFFESCAPE の大きさ (入力と出力の番地が番地の幅)。
+    pub escape: u32,
 }
 
 impl Sizes {
     /// 32 ビットのプログラム。
-    pub const NARROW: Self = Self { format: 24, object: 16, record: 20 };
+    pub const NARROW: Self = Self { format: 24, object: 16, record: 20, escape: 24 };
     /// x64 のプログラム。
-    pub const WIDE: Self = Self { format: 32, object: 24, record: 24 };
+    pub const WIDE: Self = Self { format: 32, object: 24, record: 24, escape: 40 };
 }
 /// 状態の大きさ (キーごとに 1 バイト)。
 pub const STATE_LEN: u32 = 256;

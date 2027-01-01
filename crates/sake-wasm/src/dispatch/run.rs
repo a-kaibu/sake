@@ -120,7 +120,7 @@ impl<E, M> Translator<E, M> {
             if let Some(coverage) = self.coverage.as_mut()
                 && called.steps > 0
             {
-                coverage.called.insert((code.span.start, stage), code.span.bytes);
+                coverage.called.insert((code.span.first.start, stage), code.span.first.bytes);
             }
             meter.steps(called.steps.min(left));
             self.shelf.stats.calls = self.shelf.stats.calls.saturating_add(1);

@@ -135,7 +135,7 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
         if guards.is_empty() {
             return None;
         }
-        Some(Selection { starts, continuation, guards })
+        Some(Selection { starts, continuation, guards, inlined: None })
     }
 }
 

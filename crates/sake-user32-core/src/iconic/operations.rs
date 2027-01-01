@@ -6,12 +6,11 @@ mod tests;
 use kome::ThreadId;
 use sake_winapi::args::Hwnd;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
-use sake_winapi::word::{FALSE, TRUE};
+use sake_winapi::word::TRUE;
 
 use super::{Iconics, refused};
 use crate::cases::User32Case;
-use crate::stray::{Strays, missing};
-use crate::window::Window;
+use crate::stray::{Strays, own_window};
 use crate::windows::Windows;
 
 /// OpenIcon と CloseWindow の状態。
@@ -39,15 +38,6 @@ impl Ask for Iconize {
     type Reply = ();
 }
 
-/// 呼んだスレッドのウィンドウ `hwnd`。無いウィンドウは `Err` の答え。
-fn own<'a>(view: &Iconizing<'a>, hwnd: Hwnd) -> Result<Result<&'a Window, Answer>, Halt> {
-    let Some(window) = view.windows.get(&hwnd) else { return missing(&view.strays, hwnd, FALSE).map(Err) };
-    if window.thread != view.thread {
-        return Err(refused(User32Case::OtherThreadsWindow));
-    }
-    Ok(Ok(window))
-}
-
 /// `OpenIcon` (`CLOSE` が偽) と `CloseWindow` (`CLOSE` が真)。
 ///
 /// # 契約
@@ -62,7 +52,7 @@ impl<const CLOSE: bool> Operation for Iconizer<CLOSE> {
     type Next = ();
 
     fn start(view: Iconizing<'_>, (hwnd,): (Hwnd,)) -> Result<Step<Iconize, ()>, Halt> {
-        let window = match own(&view, hwnd)? {
+        let window = match own_window(view.windows, &view.strays, (hwnd, view.thread))? {
             Ok(window) => window,
             Err(answer) => return Ok(Step::Done(answer)),
         };
