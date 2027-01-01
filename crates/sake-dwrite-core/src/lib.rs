@@ -28,6 +28,7 @@ pub mod grains;
 pub mod groups;
 pub mod hit;
 pub mod ink;
+pub mod interop;
 pub mod justify;
 pub mod layout;
 pub mod levels;

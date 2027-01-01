@@ -8,6 +8,8 @@ mod dwcover;
 mod dwfall;
 #[path = "build/dwfonts.rs"]
 mod dwfonts;
+#[path = "build/dwgdi.rs"]
+mod dwgdi;
 #[path = "build/linebreak.rs"]
 mod linebreak;
 #[path = "build/scripts.rs"]
@@ -51,6 +53,7 @@ fn main() -> Done {
     dwfonts_table(&guest, &out)?;
     dwfall_table(&guest, &out)?;
     write(&out, "dwcover_table.rs", &dwcover::generate(&read(&guest.join("dwcover.golden"))?)?)?;
+    write(&out, "dwgdi_table.rs", &dwgdi::generate(&read(&guest.join("dwgdiname.golden"))?)?)?;
     for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
         let golden = format!("dwjustset.{extension}");
         let stretches = of(&golden, stretch::generate(&read(&guest.join(&golden))?))?;

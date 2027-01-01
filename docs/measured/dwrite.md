@@ -248,3 +248,12 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 
 Segoe UI と Verdana の、機械に置かない太さと傾きの書体は、代わりの書体を選ぶときと IDWriteFont::HasCharacter に、全ての文字を
 測った表で答える。
+
+## GDI との行き来 (guest/dwgdi.golden、guest/dwgdiname.golden)
+
+- GetGdiInterop は工場ごとに一つのオブジェクトを返す。参照のある間、工場の参照を一つ持つ。IDWriteGdiInterop・IDWriteGdiInterop1・IUnknown は同じポインタで、他は E_NOINTERFACE。
+- CreateFontFromLOGFONT は lfFaceName を GDI の家族の名前か書体の名前 (どの地域の綴りでも) として、大文字と小文字を区別せずに引く。無い名前は DWRITE_E_NOFONT。lfCharSet は選び方に関わらない。
+- 選ぶ書体は名前ごとに太さと傾きで決まる。太さ 0 から 1001 の変わる所を全ての名前について測った表で引く。負の太さは 0 と同じ。
+- 選んだ書体を持つ家族と書体を新しく作る。書体と家族がそれぞれ、工場の分け合うシステムの集まりの参照を一つ持つ。
+- ConvertFontToLOGFONT と ConvertFontFaceToLOGFONT は、高さ・幅・角度を 0、lfCharSet を 1、lfOutPrecision を 8 にする。太さの模倣を足した書体の lfWeight は元の書体の太さに 151 を足した値。
+- NULL の書体・実体・LOGFONT は E_INVALIDARG で、書き出し先の LOGFONT は 0、システムの書体の印は FALSE。

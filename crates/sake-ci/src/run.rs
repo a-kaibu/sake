@@ -215,7 +215,7 @@ pub fn proofs(base: Option<&str>, share: Share) -> Result<bool, String> {
         None => (every.clone(), proof::c_proofs(&repo)?),
         Some(base) => {
             let change = git::change(base)?;
-            let chosen = match proof::select(&change, &repo) {
+            let chosen = match proof::select(&change, &repo, &git::sources(&change, &repo)?) {
                 Choice::All => every.clone(),
                 Choice::Some(chosen) => chosen,
             };
@@ -248,7 +248,7 @@ pub fn refinements(base: Option<&str>) -> Result<bool, String> {
     let repo = git::repo()?;
     let chosen = match base {
         None => Choice::All,
-        Some(base) => flux::select(&git::change(base)?, &repo)?,
+        Some(base) => git::refined(base, &repo)?,
     };
     let (packages, flags) = match &chosen {
         Choice::All => (flux::packages(&repo)?, ""),

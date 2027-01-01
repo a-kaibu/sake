@@ -29,6 +29,8 @@ enum Owned {
         /// 集まり。
         collection: u32,
     },
+    /// 工場の GDI との行き来と、その参照。
+    Interop(u32),
     /// 工場の書体の実体の一つと、その参照。
     Face(u32, FaceKey),
     /// ゲストのメモリの区画。
@@ -52,6 +54,7 @@ fn owned(this: u32, kind: &Kind) -> Vec<Owned> {
             holds
         }
         Kind::Fallback { factory } => vec![Owned::Object(*factory)],
+        Kind::Interop { factory } => vec![Owned::Interop(*factory)],
         Kind::Collection { factory, .. } => vec![Owned::Collection { factory: *factory, collection: this }],
         Kind::Family { collection, .. } => vec![Owned::Object(*collection)],
         Kind::List { home, .. } | Kind::Font { home, .. } => vec![Owned::Object(home.collection), Owned::Object(home.family)],
@@ -118,6 +121,10 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u3
             Owned::Object(object) => object,
             Owned::Collection { factory, collection } => {
                 factory_mut(ctx, api, factory)?.system.forget(collection);
+                factory
+            }
+            Owned::Interop(factory) => {
+                factory_mut(ctx, api, factory)?.interop = None;
                 factory
             }
             Owned::Face(factory, key) => {

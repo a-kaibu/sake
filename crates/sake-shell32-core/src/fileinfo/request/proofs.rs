@@ -9,8 +9,9 @@ fn shell_file_info_request() {
     match request(Query { attributes, flags, empty }) {
         Some(Request::Location(_) | Request::Existing) => assert!(flags & 0x1000 != 0),
         Some(Request::Blank) => assert!(!empty && (flags & !0x10 == 0 || flags == 0x2010)),
+        Some(Request::NoAttributes) => assert!(!empty && flags == 0x810),
         Some(Request::ExeType) => assert!(!empty && flags == 0x2000 && attributes == 0),
-        Some(Request::Named(asked)) => assert!(!empty && (asked.display || asked.kind)),
+        Some(Request::Named(asked)) => assert!((!empty || flags == 0x800) && (asked.display || asked.kind || asked.attributes)),
         None => {}
     }
 }

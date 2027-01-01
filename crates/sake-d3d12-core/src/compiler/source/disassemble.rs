@@ -1,8 +1,9 @@
 //! D3DDisassemble: 引数を確かめ、入れ物を文 ([`sake_shader::disassemble`]) にして ID3DBlob に入れる。
 
 use sake_shader::disassemble::{Look, Stop, text};
-use sake_winapi::args::{DataLength, Flags};
+use sake_winapi::args::Flags;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{ByteSize, WordOut};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::super::blob::NewBlob;
@@ -15,20 +16,20 @@ use super::{E_INVALIDARG, S_OK, c_text};
 pub struct Disassemble;
 
 /// `value` で答えて終わる。
-const fn done(value: u32) -> Result<Step<NewBlob, Va>, Halt> {
+const fn done(value: u32) -> Result<Step<NewBlob, WordOut>, Halt> {
     Ok(Step::Done(Answer::new(value)))
 }
 
 impl Operation for Disassemble {
-    type Args = (Va, DataLength, Flags, Va, Va);
+    type Args = (Va, ByteSize, Flags, Va, WordOut);
     type State<'a> = Guest<'a>;
     type Ask = NewBlob;
-    type Next = Va;
+    type Next = WordOut;
 
     /// # 契約
     /// - 後: 出力先を NULL にしてから、知らない旗と NULL の入れ物は D3DERR_INVALIDCALL、0 の大きさは E_INVALIDARG、壊れた入れ物・検査和の違い・本体の無い入れ物・無い段の本体は E_FAIL。他は、NUL で終わる文の ID3DBlob と S_OK @test(sake::guests d3dasmargs::the_default_host_matches_windows) @test(sake::guests d3dasmflags::the_default_host_matches_windows) @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-    fn start(mut guest: Guest<'_>, (data, size, flags, comments, out): Self::Args) -> Result<Step<NewBlob, Va>, Halt> {
-        guest.write(out, &[0; 4])?;
+    fn start(mut guest: Guest<'_>, (data, size, flags, comments, out): Self::Args) -> Result<Step<NewBlob, WordOut>, Halt> {
+        guest.write(out.at(), &out.encoded(0))?;
         let Some(look) = Look::of(flags.0).filter(|_| data.get() != 0) else { return done(INVALID_CALL) };
         if size.0 == 0 {
             return done(E_INVALIDARG);
@@ -45,8 +46,8 @@ impl Operation for Disassemble {
         }
     }
 
-    fn resume(mut guest: Guest<'_>, out: Va, blob: u32) -> Result<Step<NewBlob, Va>, Halt> {
-        guest.write(out, &blob.to_le_bytes())?;
+    fn resume(mut guest: Guest<'_>, out: WordOut, blob: u32) -> Result<Step<NewBlob, WordOut>, Halt> {
+        guest.write(out.at(), &out.encoded(blob))?;
         done(S_OK)
     }
 }

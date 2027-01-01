@@ -20,6 +20,7 @@ mod font;
 pub mod fontvtables;
 pub mod grips;
 mod held;
+mod interop;
 mod layout;
 pub mod layoutvtables;
 mod mapchars;
