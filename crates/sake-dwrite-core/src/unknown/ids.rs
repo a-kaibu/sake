@@ -43,6 +43,8 @@ pub enum Class {
     Params,
     /// 数字の置き換え。
     Substitution,
+    /// GDI との行き来。
+    Interop,
     /// 代わりの書体の決まり。
     Fallback,
     /// 書体の集まり。
@@ -62,6 +64,9 @@ pub enum Class {
     /// 地域ごとの文字列。
     Strings,
 }
+
+/// IDWriteGdiInterop と IDWriteGdiInterop1。
+pub const GDI_INTEROP: [[u8; 16]; 2] = [guid(0x1EDD9491_9853_4299_898F_6432983B6F3A), guid(0x4556BE70_3ABD_4F70_90BE_421780A6F515)];
 
 /// IDWriteInlineObject。
 pub const INLINE_OBJECT: [[u8; 16]; 1] = [guid(0x8339FDE3_106F_47AB_8373_1C6295EB10B3)];
@@ -272,6 +277,7 @@ pub fn face_of(class: Class, wanted: [u8; 16]) -> Result<Face, u32> {
         Class::Sign => (&INLINE_OBJECT, Face::Main),
         Class::Params => (&RENDERING_PARAMS, Face::Main),
         Class::Substitution => (&NUMBER_SUBSTITUTION, Face::Main),
+        Class::Interop => (&GDI_INTEROP, Face::Main),
         Class::Fallback => (&FONT_FALLBACK, Face::Unknown),
         Class::Collection => (&FONT_COLLECTION, Face::Main),
         Class::List => (&FONT_LIST, Face::Main),
