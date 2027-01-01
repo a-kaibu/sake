@@ -1,4 +1,4 @@
-//! シグナルの設定と poll。
+//! シグナルの設定と poll と、記述子での読み取り。
 
 use std::process::Command;
 use proptest::prelude::*;
@@ -70,4 +70,9 @@ fn polling_matches_linux() {
 fn signals_are_sent_like_linux() {
     let end = place(linux::CAUGHT).unwrap().compare(&["sent"], &[]).unwrap().end;
     assert_eq!(end, Finish::Signaled(16));
+}
+
+#[test]
+fn signal_descriptors_match_linux() {
+    place(linux::PROCESS).unwrap().compare(&["signal_descriptors"], &[]).unwrap();
 }

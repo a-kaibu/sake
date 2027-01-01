@@ -35,7 +35,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.mail().holds(id) => Ok(self.table.mail().ready(id)?),
             Target::Socket(id) if self.table.pairs().holds(id) => Ok(self.table.pairs().ready(id)?),
             Target::Route(id) => Ok(Ready { read: self.table.datagrams().front(id).is_some(), write: true, ended: false, unread: false, banded: true, shut: false, urgent: false }),
-            Target::Counter(id) => Ok(self.table.counter_state(id)?.ready()),
+            Target::Counter(id) => Ok(self.table.counter_state(id)?.ready(self.table.pending_signals)),
             Target::Notifier(id) => self.table.notifier_ready(id),
             Target::Process(id) => self.table.watched_ready(id),
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {

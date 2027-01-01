@@ -55,6 +55,8 @@ impl<M: Machine> Processes<M> {
         self.load.advance(Passed { now, active });
         // (記述子のタイマーは、呼び出しの見る前に時刻を数える)
         disk.files.pass_alarms(moment(host));
+        // (シグナルの口が読めるかは、呼んだスレッドに残るシグナルで決まる)
+        disk.files.notice_signals(task.signals.raised(&task.process.handlers));
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
             && let Some((told @ (Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::IdMap(..) | Told::Fixed(_)), at)) = disk.files.told_read(source)
