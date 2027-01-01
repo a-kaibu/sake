@@ -117,7 +117,7 @@ pub(crate) struct Shelf<E, M, A, P, T> {
     /// 別のメモリに切り替わる前に置いていたブロック。
     parked: Parked<A, M, T>,
     /// 置いたブロックと [`Shelf::parked`] のブロックが分け合う、頁の内容。
-    pages: Pages,
+    pages: Pages<P>,
 }
 
 impl<E, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E, M, A, P, T> {
