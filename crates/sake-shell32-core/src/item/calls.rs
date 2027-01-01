@@ -175,12 +175,12 @@ pub fn get_parent(state: &mut dyn Shell, (this, out): (ComObject, WordOut)) -> R
     let Some(parent) = asked(state, this, out.at())?.parent() else {
         return put_pointer(state, out, 0, Answer::new(MK_E_NOOBJECT));
     };
-    let created = open::<Items>(state, parent)?;
-    // x64 の実機は最後のエラーを 0 にする (32 ビットでは変えない)。
-    let answered = match state.word() {
-        Word::Narrow => Answer::new(S_OK),
-        Word::Wide => Answer::fail(WinError::SUCCESS, S_OK),
+    // x64 の実機は、親がドライブか PC なら最後のエラーを 0 にする。フォルダーの親と、32 ビットでは変えない。
+    let answered = match (state.word(), &parent) {
+        (Word::Wide, Item::Drive | Item::Computer) => Answer::fail(WinError::SUCCESS, S_OK),
+        (Word::Wide, Item::Node(_) | Item::Desktop) | (Word::Narrow, _) => Answer::new(S_OK),
     };
+    let created = open::<Items>(state, parent)?;
     put_pointer(state, out, created, answered)
 }
 
@@ -242,5 +242,10 @@ pub fn bind_to_handler(state: &mut dyn Shell, (this, context, handler, iid, out)
     if !measured {
         return Err(refused(Shell32Case::ItemHandler));
     }
-    put_pointer(state, out, 0, Answer::fail(WinError::SUCCESS, E_FAIL))
+    // 32 ビットの実機は最後のエラーを 0 にし、x64 では変えない。
+    let answered = match state.word() {
+        Word::Narrow => Answer::fail(WinError::SUCCESS, E_FAIL),
+        Word::Wide => Answer::new(E_FAIL),
+    };
+    put_pointer(state, out, 0, answered)
 }

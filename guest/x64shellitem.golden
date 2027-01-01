@@ -32,7 +32,7 @@ query.unknown=0x00000000 error=0x000004d2 set high_untouched=0x00000000
   release=0x00000002
   release=0x00000001
 query.data=0x80004002 error=0x000004d2 null high_untouched=0x00000000
-bind=0x80004005 error=0x00000000 null high_untouched=0x00000000
+bind=0x80004005 error=0x000004d2 null high_untouched=0x00000000
 parent=0x00000000 error=0x00000000 set high_untouched=0x00000000
   release=0x00000000
 release=0x00000000
@@ -57,8 +57,8 @@ query.unknown=0x00000000 error=0x000004d2 set high_untouched=0x00000000
   release=0x00000002
   release=0x00000001
 query.data=0x80004002 error=0x000004d2 null high_untouched=0x00000000
-bind=0x80004005 error=0x00000000 null high_untouched=0x00000000
-parent=0x00000000 error=0x00000000 set high_untouched=0x00000000
+bind=0x80004005 error=0x000004d2 null high_untouched=0x00000000
+parent=0x00000000 error=0x000004d2 set high_untouched=0x00000000
   release=0x00000000
 release=0x00000000
 x64shellitem: end
