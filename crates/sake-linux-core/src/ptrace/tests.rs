@@ -251,7 +251,7 @@ proptest! {
         prop_assert_eq!(tracee.rewrite(info), Err(Errno::NoProcess));
         let stop = match stop {
             Stop::Signal(signal, _) if faulted => Stop::Signal(signal, Origin::Instruction(Cause::Kernel)),
-            other => other,
+            kept @ (Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..)) => kept,
         };
         tracee.halt(stop);
         prop_assert_eq!(tracee.written(), None);
