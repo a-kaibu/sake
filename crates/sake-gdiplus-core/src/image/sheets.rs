@@ -43,8 +43,8 @@ pub struct Sheet {
     pub busy: Status,
     /// 分け合う絵の数。
     pub users: u32,
-    /// GDI+ が確保した画素か。
-    pub owned: bool,
+    /// GDI+ が確保した画素のブロック。下から上へ並ぶ画素では `scan0` と違う番地。呼び元の画素なら `None`。
+    pub block: Option<u32>,
     /// `GdipGetImageFlags` の答え。
     pub flags: u32,
     /// ファイルか流れから読んだ絵の値。
@@ -71,7 +71,7 @@ impl Sheets {
     pub fn add(&mut self, plane: Plane, palette: Palette, owned: bool) -> Option<u32> {
         let key = self.made;
         self.made = key.checked_add(1)?;
-        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, owned, flags: plane.format.image_flags(), source: None, resolution: Resolution::SCREEN });
+        self.held.insert(key, Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: owned.then_some(plane.scan0), flags: plane.format.image_flags(), source: None, resolution: Resolution::SCREEN });
         Some(key)
     }
 
