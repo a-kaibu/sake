@@ -21,7 +21,7 @@ use sake::win::api::{Api, TRUE, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 
-use crate::accel::WS_MINIMIZE;
+use sake_user32_core::styles::WS_MINIMIZE;
 use crate::api::own_window_or_fail;
 use crate::cases::User32Case;
 use crate::family;

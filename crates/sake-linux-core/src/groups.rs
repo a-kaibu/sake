@@ -90,13 +90,21 @@ impl Wanted {
     /// - 後: `waiter` の子のうち、指すもの @test(sake-linux-core groups::tests::waited_children_are_children)
     #[must_use]
     pub const fn covers(self, member: &Member, waiter: Waiter) -> bool {
-        member.parent == waiter.process
-            && match self {
-                Wanted::Any => true,
-                Wanted::Child(only) => only == member.process,
-                Wanted::OwnGroup => member.group == waiter.group,
-                Wanted::Group(wanted) => member.group == wanted,
-            }
+        member.parent == waiter.process && self.names(member, waiter)
+    }
+
+    /// `waiter` が待つとき、`member` を指すか。親子は問わない (追っている相手も待てる)。
+    ///
+    /// # 契約
+    /// - 後: 番号かグループが合うものを指す @test(sake-linux-core groups::tests::waited_children_are_children)
+    #[must_use]
+    pub const fn names(self, member: &Member, waiter: Waiter) -> bool {
+        match self {
+            Wanted::Any => true,
+            Wanted::Child(only) => only == member.process,
+            Wanted::OwnGroup => member.group == waiter.group,
+            Wanted::Group(wanted) => member.group == wanted,
+        }
     }
 }
 

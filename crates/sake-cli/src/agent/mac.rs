@@ -44,6 +44,11 @@ pub(crate) fn is_macho(path: &Path) -> bool {
     std::fs::File::open(path).and_then(|mut file| file.read_exact(&mut magic)).is_ok() && matches!(&magic, b"\xcf\xfa\xed\xfe" | b"\xca\xfe\xba\xbe")
 }
 
+/// `path` が `.app` の束 (`Contents/Info.plist` のあるディレクトリ) か。
+pub(crate) fn is_bundle(path: &Path) -> bool {
+    path.join("Contents/Info.plist").is_file()
+}
+
 /// 実行ファイル `program` を始める。
 pub(crate) fn start<H: Clock + Console + Control>(mut host: H, mut files: Files<InMemory>, program: Program<'_>, options: Options) -> Result<Running<H>, Box<End>> {
     let mut executor = Remembering::default();

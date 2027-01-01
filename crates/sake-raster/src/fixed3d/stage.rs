@@ -29,7 +29,7 @@ use self::operation::{Operation, Share, Part};
 mod live;
 mod read;
 
-use self::read::read;
+use self::read::{placed, read};
 
 use sake_num::{Absent, OrAbsent as _};
 

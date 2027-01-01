@@ -1,0 +1,432 @@
+plain
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+exif-none
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+exif-cs1
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+exif-cs2
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+exif-cs0
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+exif-csffff
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+exif-big-cs1
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+exif-ffff-r03
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+exif-ffff-r98
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+exif-r03
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+icc
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+icc-exif-cs1
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000002
+ zero-again
+  contexts=0x00000000
+  actual=0x00000002
+icc-short
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+png
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+png-iccp
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+png-exif
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+png-srgb
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+png-gama
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+icc-two-chunks
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+icc-twice
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+icc-second-only
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+icc-empty
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+two-exif-first-none
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+two-exif-first-cs
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+cs-in-ifd0
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+cs-type-long
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+exif-broken
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x80070057 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x80070057
+  actual=0x00000000
+exif-empty
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x88982f72 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x88982f72
+  actual=0x00000000
+icc-after-sos
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+exif-after-jfif
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+bad-order
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x88982f63 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x88982f63
+  actual=0x00000000
+bad-magic
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x88982f63 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x88982f63
+  actual=0x00000000
+short-tiff
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x88982f72 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x88982f72
+  actual=0x00000000
+ifd0-zero
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x88982f60 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x88982f60
+  actual=0x00000000
+ifd0-count-beyond
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x88982f60 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x88982f60
+  actual=0x00000000
+exif-ptr-good
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+exif-ptr-beyond
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+exif-ptr-zero
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+exif-ptr-short
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000
+cs-count-2
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+no-next
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x88982f72 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x88982f72
+  actual=0x00000000
+broken-and-icc
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x80070057 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x80070057
+  actual=0x00000000
+icc-and-broken
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x80070057 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x80070057
+  actual=0x00000000
+cs-and-broken
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000001
+ zero-again
+  contexts=0x00000000
+  actual=0x00000001
+broken-and-cs
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x80070057 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x80070057
+  actual=0x00000000
+none-and-broken
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x80070057 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x80070057
+  actual=0x00000000
+icc-none-cs
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000002
+ zero-again
+  contexts=0x00000000
+  actual=0x00000002
+exif-no-zero
+ decoder=0x00000000
+ frame=0x00000000
+ zero
+  contexts=0x00000000 error=0x00000000
+  actual=0x00000000
+ zero-again
+  contexts=0x00000000
+  actual=0x00000000

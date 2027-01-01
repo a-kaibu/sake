@@ -137,20 +137,37 @@ impl Scan {
 /// 画素の他に持つ物。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Extras {
-    /// 色のプロファイル (JPEG の ICC と Exif、PNG の iCCP)。
-    pub profile: bool,
+    /// 色のコンテキスト (JPEG の ICC と Exif の色の空間、PNG の iCCP)。
+    pub profiles: Profiles,
+}
+
+/// 絵の持つ色のコンテキスト。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Profiles {
+    /// この数を持つ。
+    Listed(u32),
+    /// Exif が読めず、数を尋ねるとこの答え。
+    Broken(Fault),
+    /// Windows の答えを測っていない作りの Exif。
+    Unmeasured,
+}
+
+impl Default for Profiles {
+    fn default() -> Profiles {
+        Profiles::Listed(0)
+    }
 }
 
 impl Extras {
     /// PNG の、画素より前の塊から拾う。
     ///
     /// # 契約
-    /// - 後: iCCP か eXIf の塊があれば色のプロファイル @test(files_tell_their_extras)
+    /// - 後: iCCP の塊があれば色のコンテキストは一つ @test(files_tell_their_extras)
     pub(super) fn of_png(data: &[u8]) -> Extras {
         let mut rest = data.get(super::png::SIGNATURE.len()..).absent(Absent::PastEnd, &[]);
         while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
             match &[n0, n1, n2, n3] {
-                b"iCCP" | b"eXIf" => return Extras { profile: true },
+                b"iCCP" => return Extras { profiles: Profiles::Listed(1) },
                 b"IDAT" | b"IEND" => break,
                 _ => {}
             }
@@ -165,7 +182,7 @@ impl Extras {
     /// # 契約
     /// - 後: 拾った物と、初めの走査の見出しの終わり @test(files_tell_their_extras) @test(files_tell_where_they_are_read)
     pub(super) fn of_jpeg(data: &[u8]) -> (Extras, usize) {
-        let mut found = Extras::default();
+        let (mut icc, mut space) = (false, Ok(false));
         let mut rest = data.get(2..).absent(Absent::PastEnd, &[]);
         while let Some(head) = rest.first_chunk::<4>() {
             let [sign, marker, high, low] = *head;
@@ -180,8 +197,10 @@ impl Extras {
             let length = usize::from(u16::from_be_bytes([high, low])).max(2);
             let body = rest.get(4..length.saturating_add(2)).absent(Absent::PastEnd, &[]);
             match marker {
-                0xe1 if body.starts_with(b"Exif\0") => found.profile = true,
-                0xe2 if body.starts_with(b"ICC_PROFILE\0") => found.profile = true,
+                // 初めの色の空間か、初めの読めない塊で決まる。
+                0xe1 if space == Ok(false) && body.starts_with(b"Exif\0\0") => space = super::jpeg::color_space(body.get(6..).absent(Absent::PastEnd, &[])),
+                // 分けたプロファイルは一つ目の区切りがあるときだけ。
+                0xe2 if body.starts_with(b"ICC_PROFILE\0") && body.get(12) == Some(&1) && body.len() >= 14 => icc = true,
                 _ => {}
             }
             rest = rest.get(length.saturating_add(2)..).absent(Absent::PastEnd, &[]);
@@ -189,6 +208,10 @@ impl Extras {
                 break;
             }
         }
-        (found, data.len().saturating_sub(rest.len()))
+        let profiles = match space {
+            Ok(space) => Profiles::Listed(u32::from(space).saturating_add(u32::from(icc))),
+            Err(broken) => broken,
+        };
+        (Extras { profiles }, data.len().saturating_sub(rest.len()))
     }
 }

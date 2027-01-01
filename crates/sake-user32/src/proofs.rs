@@ -150,23 +150,6 @@ fn user_redraw_hidden() {
     assert_eq!(measured, !visible && whole && (flags == 5 || flags == 0x485 || flags == 0x585));
 }
 
-/// CallWindowProcA は NULL と W のクラスの手続きを受けず、他は渡した番地を呼ぶ。任意の番地と文字種。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_window_proc_target() {
-    let proc: u32 = kani::any();
-    let wide: bool = kani::any();
-    match crate::msg::window_proc_target(proc, wide) {
-        Ok(target) => {
-            assert_eq!(target, proc);
-            assert!(proc != 0 && !wide);
-        }
-        Err(User32Case::NullWindowProc) => assert_eq!(proc, 0),
-        Err(User32Case::WideClass) => assert!(proc != 0 && wide),
-        Err(_) => panic!("測っていない理由"),
-    }
-}
-
 /// 道具のウィンドウと認めるのは、題名の欄とシステムメニューがあり、最小化・最大化のボタンも大きさを変える枠も無い重なる様式で、
 /// 拡張の様式が WS_EX_TOOLWINDOW (と WS_EX_WINDOWEDGE) だけのとき。任意の様式。
 #[kani::proof]

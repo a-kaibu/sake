@@ -25,7 +25,7 @@ impl Vertex {
             File::Temp if self.edition == Edition::Two => return Some(Vec::new()),
             File::Temp => ("r", *self.temps.get(place)?),
             File::Input => ("v", *self.inputs.get(place)?),
-            File::Constant | File::Address | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean => return None,
+            File::Constant | File::Address | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean | File::Misc => return None,
         };
         let missing = source.components(reads.places(mask)) & !held;
         if missing == 0 {
@@ -58,7 +58,7 @@ impl Vertex {
             File::Texcoord => (7, true),
             File::Raster if matches!(index, 1 | 2) => return self.write_scalar(opcode, target.mask, sources),
             File::Address | File::Raster => (0, false),
-            File::Input | File::Constant | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean => return None,
+            File::Input | File::Constant | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean | File::Misc => return None,
         };
         if index > most {
             let text = format!("Invalid dest reg num: {index}. Max allowed for this reg type is {most}.");
