@@ -21,6 +21,7 @@ use super::{DYNAMIC_LEN, Way, ZONE_INFO_LEN, Zone, cut_at, dynamic_info, key_nam
 use crate::cases::Kernel32Case;
 use crate::clock::calendar;
 use crate::clock::calls::TIME_ZONE_ID_UNKNOWN;
+use crate::codepage::CodePage;
 
 const TRUE: u32 = 1;
 const FALSE: u32 = 0;
@@ -31,6 +32,8 @@ pub trait Zoned {
     fn guest(&mut self) -> Guest<'_>;
     /// ホストの協定世界時との差 (分)。
     fn bias(&mut self) -> i32;
+    /// 表示の言語 (ANSI コードページ)。
+    fn page(&self) -> CodePage;
     /// このプロセスがタイム ゾーンの変換をしたことがあるか。
     fn zones_used(&mut self) -> &mut bool;
     /// 最後に名前で引いたタイム ゾーンの名前。
@@ -94,7 +97,7 @@ pub fn tz_specific_local_time_to_system_time(state: &mut dyn Zoned, args: (Va, V
 /// 触れられないメモリ、名前の分からないタイム ゾーン。
 pub fn get_dynamic_time_zone_information(state: &mut dyn Zoned, (out,): (Va,)) -> Result<Answer, Halt> {
     let bias = state.bias();
-    let info = dynamic_info(bias);
+    let info = dynamic_info(bias, state.page());
     state.guest().write(out, &info)?;
     Ok(Answer::new(TIME_ZONE_ID_UNKNOWN))
 }
@@ -124,6 +127,7 @@ pub fn get_time_zone_information_for_year(state: &mut dyn Zoned, (_year, zone, o
         }
         bias
     };
-    state.guest().write(out, &zone_info(bias))?;
+    let info = zone_info(bias, state.page());
+    state.guest().write(out, &info)?;
     Ok(if first { Answer::fail(WinError::SUCCESS, TRUE) } else { Answer::new(TRUE) })
 }
