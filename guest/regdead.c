@@ -43,7 +43,7 @@ static void number(const char *name, DWORD value) {
     put_hex(value);
 }
 
-static void line(const char *label, LONG result) {
+static void said(const char *label, LONG result) {
     put(label);
     number("answer", (DWORD)result);
     put("\r\n");
@@ -228,16 +228,16 @@ static void writes(const char *label, HANDLE key) {
     static const unsigned char byte = 1;
     put(label);
     put("\r\n");
-    line(" set", RegSetValueExA(key, "v", 0, 3, &byte, 1));
-    line(" set.default", RegSetValueA(key, "", 1, "x", 1));
-    line(" set.default.under", RegSetValueA(key, "under", 1, "x", 1));
-    line(" delete.value", RegDeleteValueA(key, "v"));
-    line(" delete.value.none", RegDeleteValueA(key, "none"));
-    line(" delete.key.under", RegDeleteKeyA(key, "under"));
-    line(" delete.key.self", RegDeleteKeyA(key, ""));
-    line(" delete.tree", RegDeleteTreeA(key, 0));
-    line(" delete.tree.under", RegDeleteTreeA(key, "under"));
-    line(" flush", RegFlushKey(key));
+    said(" set", RegSetValueExA(key, "v", 0, 3, &byte, 1));
+    said(" set.default", RegSetValueA(key, "", 1, "x", 1));
+    said(" set.default.under", RegSetValueA(key, "under", 1, "x", 1));
+    said(" delete.value", RegDeleteValueA(key, "v"));
+    said(" delete.value.none", RegDeleteValueA(key, "none"));
+    said(" delete.key.under", RegDeleteKeyA(key, "under"));
+    said(" delete.key.self", RegDeleteKeyA(key, ""));
+    said(" delete.tree", RegDeleteTreeA(key, 0));
+    said(" delete.tree.under", RegDeleteTreeA(key, "under"));
+    said(" flush", RegFlushKey(key));
 }
 
 static HANDLE dead(DWORD access) {
@@ -277,13 +277,13 @@ void entry(void) {
 
     RegCreateKeyA(HKCU, ROOT "\\dead", &again);
     values("recreated", all);
-    line("recreated.set", RegSetValueExA(all, "v", 0, 3, "a", 1));
+    said("recreated.set", RegSetValueExA(all, "v", 0, 3, "a", 1));
     values("new", again);
     RegCloseKey(again);
     RegDeleteKeyA(HKCU, ROOT "\\dead");
 
-    line("close", RegCloseKey(all));
-    line("close.again", RegCloseKey(all));
+    said("close", RegCloseKey(all));
+    said("close.again", RegCloseKey(all));
     RegCloseKey(reader);
     RegCloseKey(writer);
     RegCloseKey(none);
