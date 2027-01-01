@@ -88,3 +88,32 @@ static void ring_wait_all(void) {
     ring_wait_all_requests(&ring, 1);
     call3(CALL_CLOSE, (word)ring.fd, 0, 0);
 }
+
+// 終わったスレッドの鎖は、起こされると全てが取り消される。
+static void ring_chain_left(struct ring_view *ring) {
+    int ends[2];
+    ring_pipe(ends);
+    sword child = fork_process();
+    if (child == 0) {
+        ring_timed(ring, ring_flagged(ring_poll_of(ends[0], WAIT_IN), LINKED), 311);
+        ring_timed(ring, ring_nothing_to_do(), 312);
+        ring_timed(ring, ring_flagged(ring_poll_of(ends[0], WAIT_IN), LINKED | SKIPPED), 313);
+        ring_timed(ring, ring_nothing_to_do(), 314);
+        number("submitted", ring_enter(ring->fd, 4, 0, 0));
+        leave(0);
+    }
+    reap(child);
+    ring_pause(20);
+    ring_drain(ring);
+    number("write", call3(CALL_WRITE, (word)ends[1], (word) "k", 1));
+    ring_pause(20);
+    ring_drain(ring);
+    ring_shut(ends);
+}
+
+static void ring_chain_orphans(void) {
+    struct ring_view ring;
+    ring_open_view(&ring, 8, 0);
+    ring_chain_left(&ring);
+    call3(CALL_CLOSE, (word)ring.fd, 0, 0);
+}

@@ -144,7 +144,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if waits {
             let thread = self.number;
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
-            instance.polls.arm(Poll { user_data: tag.user_data, events, description, held, quiet: tag.quiet, chain: tag.chain, thread, then: None });
+            instance.polls.arm(Poll { user_data: tag.user_data, events, description, held, quiet: tag.quiet, chain: tag.chain, thread, orphaned: false, then: None });
             return Ok(Performed::Armed);
         }
         let result = if sensed.happened == 0 { negative(Errno::Invalid) } else { sensed.happened.into() };

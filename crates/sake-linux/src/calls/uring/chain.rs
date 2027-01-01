@@ -157,14 +157,17 @@ impl Instance {
     }
 
     /// 終わったスレッドの鎖の残りは、取り消した答えにする。
-    pub(super) fn abandon(&mut self, alive: &impl Fn(u32) -> bool) {
+    pub(super) fn abandon(&mut self, alive: &impl Fn(u32) -> bool) -> bool {
+        let mut left = false;
         for step in &mut self.ready {
             if let Step::Run { links, thread } = step
                 && !alive(*thread)
             {
                 *step = Step::Post(canceled(links, false));
+                left = true;
             }
         }
+        left
     }
 
     /// 残りの鎖の要求が指す操作。
