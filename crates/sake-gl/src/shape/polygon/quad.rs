@@ -20,7 +20,7 @@ impl Painter<'_> {
         let [from, to] = ends;
         let ([x0, y0], [x1, y1]) = (self.window.place(from.clip), self.window.place(to.clip));
         let (dx, dy) = (x1 - x0, y1 - y0);
-        let length = dx.hypot(dy);
+        let length = (dx * dx + dy * dy).sqrt();
         if length == 0.0 {
             return;
         }

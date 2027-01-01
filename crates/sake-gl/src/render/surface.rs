@@ -151,7 +151,7 @@ fn access(state: &mut Wgl<'_>, active: Active) -> Result<Asked, Refusal> {
     let resolving = match &active.job {
         Job::Read(_) | Job::Copy { .. } | Job::Whole(..) | Job::Part(..) => true,
         Job::Blit(blit) => blit.is_scaled(),
-        _ => false,
+        Job::Raster(_) | Job::Rectangle(_) | Job::Shape(..) | Job::Clear(_) | Job::Accum(..) | Job::Pixels(..) | Job::Bits(..) => false,
     };
     if resolving && framebuffer::reads_samples(context, shared) {
         context.record(GlError::InvalidOperation);

@@ -72,7 +72,7 @@ impl Renderbuffer {
 
     /// 一つの標本の持つ画素の数。
     #[must_use]
-    pub fn plane(&self) -> usize {
+    pub const fn plane(&self) -> usize {
         index(self.width).saturating_mul(index(self.height))
     }
 

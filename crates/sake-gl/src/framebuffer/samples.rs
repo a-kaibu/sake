@@ -75,7 +75,6 @@ mod tests {
 
     use super::{pattern, resolved, rounded};
     use crate::error::GlError;
-use crate::number::octet;
 
     #[test]
     fn patterns_have_their_counts() {

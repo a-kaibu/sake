@@ -118,7 +118,7 @@ fn taken<T: Copy>(shared: &Shared, image: Attach, (size, plane): ([u32; 2], u32)
 }
 
 /// レンダーバッファーの `plane` 番の標本の、画素 `at` の番号。
-fn spot_of(held: &Renderbuffer, at: At, plane: u32) -> usize {
+const fn spot_of(held: &Renderbuffer, at: At, plane: u32) -> usize {
     held.plane().saturating_mul(index(plane)).saturating_add(place(at, held.width))
 }
 

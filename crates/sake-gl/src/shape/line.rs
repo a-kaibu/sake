@@ -82,15 +82,7 @@ impl Painter<'_> {
     pub(super) fn segment(&mut self, ends: [Corner; 2], fresh: bool, lift: f32) {
         self.lay_along(&ends);
         let Some(cut) = within_planes(ends) else { return };
-        if self.sample.is_some() {
-            let flat = self.is_flat();
-            let [first, second] = if flat { let ([a, b], [c, d]) = (cut, ends); [Corner { color: c.color, ..a }, Corner { color: d.color, ..b }] } else { cut };
-            let [_, last] = [first, second];
-            let ends = [first, second].map(|corner| Corner { color: self.fogged(&if flat { Corner { color: last.color, ..corner } } else { corner }), ..corner });
-            self.ribbon(ends);
-            return;
-        }
-        if self.is_threaded() {
+        if self.sample.is_none() && self.is_threaded() {
             let (scales, [_, last]) = (self.scales(), ends);
             let seam = self.is_dressed().then(|| Seam::new(&within_view(cut).absent(Absent::Omitted, cut), (&self.window, self.first_unit()), None, self.has(Cap::Fog), self.slopes.up));
             self.keep(seam.as_ref());
@@ -106,6 +98,12 @@ impl Painter<'_> {
         } else {
             cut
         };
+        if self.sample.is_some() {
+            // 平らな線は終わりの端の色。
+            let ends = [first, second].map(|corner| Corner { color: self.fogged(&if flat { Corner { color: second.color, ..corner } } else { corner }), ..corner });
+            self.ribbon(ends);
+            return;
+        }
         let colors = [self.fogged(&first), self.fogged(&second)];
         let [one, other] = colors;
         let course = (flat || self.has(Cap::LineSmooth)).then(|| self.course());
