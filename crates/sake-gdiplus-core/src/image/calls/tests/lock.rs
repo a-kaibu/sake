@@ -63,10 +63,10 @@ proptest! {
         let Some(mut world) = world(users, Status::Win32Error, lent) else { return Err(TestCaseError::fail("並びが無い")) };
         prop_assert!(world.memory.put_words(RECT, &[x, y, 1, 1]).is_some());
         prop_assert!(world.memory.put_words(PIXELS, &[0x0101_0101; 9]).is_some());
-        let mut step = <LockBits as Operation>::start(world.state(), lock(0, ARGB, RECT)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let mut step = <LockBits as Operation>::start(world.state(), lock(0, ARGB, RECT))?;
         if users == 2 {
             let Step::Ask(_, next) = step else { return Err(TestCaseError::fail("確保を頼まない")) };
-            step = <LockBits as Operation>::resume(world.state(), next, Some(vec![COPY])).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+            step = <LockBits as Operation>::resume(world.state(), next, Some(vec![COPY]))?;
         }
         let key = u32::from(users == 2);
         let base = if users == 2 { COPY } else { PIXELS };
@@ -105,7 +105,7 @@ proptest! {
         prop_assert!(world.memory.put_words(PIXELS, &[0x0030_2010; 9]).is_some());
         prop_assert!(world.memory.put_words(BASE, &[0, 0, 8, 0, COPY, 0]).is_some());
         let flags = if mine { 5 } else { 1 };
-        let step = <LockBits as Operation>::start(world.state(), lock(flags, RGB, RECT)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let step = <LockBits as Operation>::start(world.state(), lock(flags, RGB, RECT))?;
         if mine {
             prop_assert_eq!(step, Step::Done(status(Status::Ok)));
             prop_assert_eq!(described(&world), Some([2, 3, 8, RGB, COPY, 5]));

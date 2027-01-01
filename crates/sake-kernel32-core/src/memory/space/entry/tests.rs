@@ -54,13 +54,12 @@ proptest! {
         let (_, id) = process();
         let memory = if mapped { (OUT..OUT.wrapping_add(BasicInfo::LEN)).map(|at| (at, 0)).collect() } else { BTreeMap::default() };
         let mut state = One { memory, process: id, old: 4, protected: Vec::new(), held: false };
-        let failed = |halt: Halt| TestCaseError::fail(format!("{halt:?}"));
-        let got = virtual_query(&mut state, (Va::new(addr), Va::new(OUT), DataLength(length))).map_err(failed)?;
+        let got = virtual_query(&mut state, (Va::new(addr), Va::new(OUT), DataLength(length)))?;
         let short = length < BasicInfo::LEN;
         prop_assert_eq!(got.error == Some(WinError::BAD_LENGTH), short);
         prop_assert_eq!(got.error.is_some(), short || !mapped);
         prop_assert_eq!(got.value == BasicInfo::LEN, !short && mapped);
-        let flushed = flush_instruction_cache(&mut state, (Handle(addr), Va::new(addr), DataLength(length))).map_err(failed)?;
+        let flushed = flush_instruction_cache(&mut state, (Handle(addr), Va::new(addr), DataLength(length)))?;
         prop_assert_eq!(flushed.value, 1);
     }
 }

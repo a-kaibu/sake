@@ -24,7 +24,7 @@ proptest! {
         let mut memory = BTreeMap::default();
         put(&mut memory, AT, &[version, kind, first, 0, 0, 0]);
         put(&mut memory, TEXT, &[if empty { 0 } else { 0x0041 }, 0]);
-        let got = refusal(&mut Guest::new(&mut memory, id), Va::new(AT)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+        let got = refusal(&mut Guest::new(&mut memory, id), Va::new(AT))?;
         let expected = match (version, kind) {
             (0, 1) if first == 0 => Some(WinError::INVALID_PARAMETER),
             (0, 1) if first % 2 == 1 => Some(WinError::MISALIGNED_REASON),
