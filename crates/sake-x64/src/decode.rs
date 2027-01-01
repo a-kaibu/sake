@@ -2,6 +2,7 @@
 
 pub use sake_cpu::decode::{DecodeError, MAX_LEN};
 use sake_cpu::decode::Cursor;
+use sake_num::{Absent, OrAbsent as _};
 
 use crate::inst::{AddrSize, Atomicity, Base, Inst, MemRef, Op, Place, Rep, Seg};
 use crate::state::{Reg, RegRef, Width};
@@ -9,10 +10,12 @@ use crate::state::{Reg, RegRef, Width};
 mod one_byte;
 mod mmx;
 mod sse;
+mod system;
 mod three_byte;
 mod two_byte;
 
 use self::one_byte::one_byte;
+use self::system::emulated;
 use self::two_byte::two_byte;
 
 /// 64 ビットの即値を読む。
@@ -189,7 +192,8 @@ fn modrm(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<ModRm, DecodeError
 pub fn decode(bytes: &[u8], rip: u64) -> Result<Inst, DecodeError> {
     let mut cur = Cursor::new(bytes);
     let (prefixes, opcode) = read_prefixes(&mut cur)?;
-    let op = if opcode == 0x0F { two_byte(&mut cur, &prefixes, rip)? } else { one_byte(&mut cur, &prefixes, opcode, rip)? };
+    let before = bytes.get(..usize::from(cur.at()).wrapping_sub(1)).absent(Absent::PastEnd, bytes);
+    let op = if opcode == 0x0F { emulated(before, two_byte(&mut cur, &prefixes, rip)?) } else { one_byte(&mut cur, &prefixes, opcode, rip)? };
     if prefixes.lock && !op.lockable() {
         return Err(DecodeError::Invalid);
     }

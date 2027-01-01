@@ -34,6 +34,7 @@ pub fn trap_code(trap: Trap) -> TrapCode {
         Trap::FloatError(pending) => (8, i32::from(pending.bits())),
         Trap::SimdError(raised) => (9, i32::from(raised.bits())),
         Trap::Protection => (10, 0),
+        Trap::Int1 => (11, 0),
     };
     TrapCode { kind, value }
 }
@@ -60,6 +61,7 @@ pub fn trap_from(TrapCode { kind, value }: TrapCode) -> Option<Trap> {
         8 => Trap::FloatError(sake_cpu::fpu::FloatPending::from_bits(u8::try_from(value).ok()?)),
         9 => Trap::SimdError(sake_cpu::f80::Exceptions::from_bits(u16::try_from(value).ok()?)),
         10 => Trap::Protection,
+        11 => Trap::Int1,
         _ => return None,
     })
 }
