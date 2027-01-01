@@ -159,11 +159,12 @@ proptest! {
     #[test]
     fn two_bit_rows_are_widened(row in proptest::collection::vec(any::<u8>(), 2..4), width in 1_usize..9, scale in prop_oneof![Just(1_u8), Just(5)]) {
         let wide = widened(&row, width, scale);
-        prop_assert_eq!(wide.len(), (width * 4).div_ceil(8));
-        for at in 0..width {
-            let value = (row[at / 4] >> (6 - 2 * (at % 4))) & 3;
-            let held = (wide[at / 2] >> (4 * (1 - at % 2))) & 0xf;
-            prop_assert_eq!(held, value * scale);
+        prop_assert_eq!(wide.len(), width.saturating_mul(4).div_ceil(8));
+        // 元の値の並びと広げた値の並び。
+        let values = row.iter().flat_map(|&byte| [byte >> 6, (byte >> 4) & 3, (byte >> 2) & 3, byte & 3]);
+        let mut held = wide.iter().flat_map(|&byte| [byte >> 4, byte & 0xf]);
+        for value in values.take(width) {
+            prop_assert_eq!(held.next(), Some(value.saturating_mul(scale)));
         }
     }
 }

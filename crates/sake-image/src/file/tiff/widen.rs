@@ -1,5 +1,7 @@
 //! 2 ビットの画素の行を 4 ビットの行に広げる。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 幅 `width` の 2 ビットの行 `row` の値を `scale` 倍した 4 ビットの行。幅の外の半分は 0。
 ///
 /// # 契約
@@ -8,10 +10,7 @@ pub(super) fn widened(row: &[u8], width: usize, scale: u8) -> Vec<u8> {
     let mut values = row.iter().flat_map(|&byte| [byte >> 6, (byte >> 4) & 3, (byte >> 2) & 3, byte & 3]).take(width).map(|value| value.wrapping_mul(scale) & 0xf);
     let mut wide = Vec::new();
     while let Some(high) = values.next() {
-        let low = match values.next() {
-            Some(low) => low,
-            None => 0,
-        };
+        let low = values.next().absent(Absent::PastEnd, 0);
         wide.push(high.wrapping_shl(4) | low);
     }
     wide
