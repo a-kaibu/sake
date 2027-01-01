@@ -99,6 +99,7 @@ static void with_flags(const char *name, DWORD flags) {
     put(name);
     put(":\r\n");
     SetLastError(MARK);
+    value("copied", CopyFileW(self, copy, FALSE));
     first = LoadLibraryExW(copy, NULL, flags);
     value("loaded", first != NULL);
     if (first == NULL) {
@@ -123,7 +124,6 @@ void entry(void) {
     GetFullPathNameW(L"data.bin", 300, copy, &part);
     GetFullPathNameW(L"nothing.bin", 300, missing, &part);
     SetLastError(MARK);
-    value("copied", CopyFileW(self, copy, FALSE));
     with_flags("datafile", DATAFILE);
     with_flags("exclusive", EXCLUSIVE);
     put("absent:\r\n");
