@@ -3,6 +3,7 @@
 use sake_files::store::Store;
 use sake_files::{Heard, Holding, Ready};
 use sake_guestmem::region::Region;
+use sake_ordered::BTreeSet;
 use sake_linux_core::uring::{Completion, Fired, Instants, Poll, Repeating, Woke};
 use sake_process::space::Space;
 
@@ -70,63 +71,89 @@ pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, d
     }
     // (放した開いたものが閉じれば、ほかの待ちが起きうるので、何も起きなくなるまで繰り返す)
     loop {
-        for (number, instance) in rings.instances_mut() {
-            if instance.ring.placed() != instance.stirred {
-                instance.stirred = instance.ring.placed();
-                disk.files.ring_posted(number);
-            }
-        }
-        let mut seen = Vec::new();
-        for (number, instance) in rings.instances_mut() {
-            seen.push((number, disk.files.ring_woken(number), std::mem::take(&mut instance.unchecked)));
-        }
-        let mut happened = Vec::new();
-        for (number, heard, unchecked) in &seen {
-            let Some(instance) = rings.get(*number) else { continue };
-            for poll in instance.polls.newest_first() {
-                let woken = match poll.repeating {
-                    None if poll.then.is_none() || poll.orphaned => None,
-                    None => continue,
-                    Some(Repeating { serial, .. }) => match heard.iter().find(|heard| heard.serial == serial) {
-                        Some(&heard) => Some(heard),
-                        None if unchecked.contains(&serial) => None,
-                        None => continue,
-                    },
-                };
-                // (一度だけ起こされたなら、Linux は起こした旗をそのまま答える。後で読まれて何も残っていなくても)
-                let events = match woken {
-                    Some(Heard { key: Some(key), .. }) => {
-                        let [low, high, ..] = key.to_le_bytes();
-                        u16::from_le_bytes([low, high]) & (poll.events | ALWAYS_TOLD)
-                    }
-                    Some(Heard { key: None, .. }) | None => sense(rings, (&mut *space, &mut *disk, &mut *input), poll.description, asked(poll))?.ok_or(state("調べていない要求"))?.happened,
-                };
-                happened.push(((*number, poll.description, poll.events, poll.repeating), Woke { events, stirred: woken.is_some() }));
-            }
-        }
-        let mut moved = false;
-        for (number, instance) in rings.instances_mut() {
-            let room = instance.ring.room(&mut Window { space: &mut *space, number })?;
-            let fired = instance.polls.fire(room, |poll| Ok::<_, End>(happened.iter().find(|(key, _)| *key == (number, poll.description, poll.events, poll.repeating)).map(|(_, woke)| *woke)))?;
-            moved |= !fired.is_empty();
-            let answers: Vec<Completion> = fired.iter().filter_map(|fired| fired.answer).collect();
-            instance.publish(&mut Window { space: &mut *space, number }, &answers, &[])?;
-            instance.flush_posts(&mut Window { space: &mut *space, number })?;
-            for Fired { poll, ended, .. } in fired {
-                if !ended {
-                    continue;
-                }
-                unwatch(disk, number, &poll);
-                if poll.held {
-                    disk.files.unhold(poll.description).map_err(crate::run::broken)?;
-                }
-            }
-        }
+        stir_rings(rings, disk);
+        let happened = look(rings, (&mut *space, &mut *disk, &mut *input))?;
+        let moved = answer(rings, (&mut *space, &mut *disk), &happened)?;
         progressed |= moved;
         if !moved {
             return Ok(progressed);
         }
     }
+}
+
+/// 調べた要求を指す値 (輪の番号、開いたもの、待つこと、起こされ方) と、その様子。
+type Seeing = ((u64, u64, u16, Option<Repeating>), Woke);
+
+/// 答えを置いた輪を待つものを起こす。
+fn stir_rings<S: Store>(rings: &mut Rings, disk: &mut Disk<S>) {
+    for (number, instance) in rings.instances_mut() {
+        if instance.ring.placed() != instance.stirred {
+            instance.stirred = instance.ring.placed();
+            disk.files.ring_posted(number);
+        }
+    }
+}
+
+/// 今調べる要求の、調べる訳。
+#[derive(Clone, Copy)]
+struct Looking {
+    /// 起こされて調べるなら、その見張り。
+    woken: Option<Heard>,
+}
+
+/// `poll` を今調べるなら、その訳。
+fn to_look(poll: &Poll, heard: &[Heard], unchecked: &BTreeSet<i32>) -> Option<Looking> {
+    let Some(Repeating { serial, .. }) = poll.repeating else { return (poll.then.is_none() || poll.orphaned).then_some(Looking { woken: None }) };
+    let woken = heard.iter().find(|heard| heard.serial == serial).copied();
+    (woken.is_some() || unchecked.contains(&serial)).then_some(Looking { woken })
+}
+
+/// 起こされた要求と、調べる必要のある要求の様子。
+fn look<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, disk, input): (&mut Space<'_, R>, &mut Disk<S>, &mut I)) -> Result<Vec<Seeing>, End> {
+    let mut noted = Vec::new();
+    for (number, instance) in rings.instances_mut() {
+        noted.push((number, disk.files.ring_woken(number), std::mem::take(&mut instance.unchecked)));
+    }
+    let mut happened = Vec::new();
+    for (number, heard, unchecked) in &noted {
+        let Some(instance) = rings.get(*number) else { continue };
+        for poll in instance.polls.newest_first() {
+            let Some(Looking { woken }) = to_look(poll, heard, unchecked) else { continue };
+            // (一度だけ起こされたなら、Linux は起こした旗をそのまま答える。後で読まれて何も残っていなくても)
+            let events = match woken.and_then(|heard| heard.key) {
+                Some(key) => {
+                    let [low, high, ..] = key.to_le_bytes();
+                    u16::from_le_bytes([low, high]) & (poll.events | ALWAYS_TOLD)
+                }
+                None => sense(rings, (&mut *space, &mut *disk, &mut *input), poll.description, asked(poll))?.ok_or(state("調べていない要求"))?.happened,
+            };
+            happened.push(((*number, poll.description, poll.events, poll.repeating), Woke { events, stirred: woken.is_some() }));
+        }
+    }
+    Ok(happened)
+}
+
+/// 起きた要求の答えを置き、終えた要求の見張りと開いたものを放す。何かが起きれば `true`。
+fn answer<R: Region, S: Store>(rings: &mut Rings, (space, disk): (&mut Space<'_, R>, &mut Disk<S>), happened: &[Seeing]) -> Result<bool, End> {
+    let mut moved = false;
+    for (number, instance) in rings.instances_mut() {
+        let room = instance.ring.room(&mut Window { space: &mut *space, number })?;
+        let fired = instance.polls.fire(room, |poll| Ok::<_, End>(happened.iter().find(|(key, _)| *key == (number, poll.description, poll.events, poll.repeating)).map(|(_, woke)| *woke)))?;
+        moved |= !fired.is_empty();
+        let answers: Vec<Completion> = fired.iter().filter_map(|fired| fired.answer).collect();
+        instance.publish(&mut Window { space: &mut *space, number }, &answers, &[])?;
+        instance.flush_posts(&mut Window { space: &mut *space, number })?;
+        for Fired { poll, ended, .. } in fired {
+            if !ended {
+                continue;
+            }
+            unwatch(disk, number, &poll);
+            if poll.held {
+                disk.files.unhold(poll.description).map_err(crate::run::broken)?;
+            }
+        }
+    }
+    Ok(moved)
 }
 
 /// `poll` は標準入力を待つ。

@@ -84,13 +84,10 @@ impl Polls {
                 continue;
             }
             let mut answer = Completion { user_data: poll.user_data, result: events.into(), flags: 0, chain: poll.chain, hidden: poll.quiet };
-            let ended = match poll.repeating {
-                Some(repeating) if room > 0 && !(repeating.of_ring && stirred) => {
-                    (answer.flags, answer.chain) = (MORE, None);
-                    false
-                }
-                Some(_) | None => true,
-            };
+            let ended = !poll.repeats(room, stirred);
+            if !ended {
+                (answer.flags, answer.chain) = (MORE, None);
+            }
             let placed = (!poll.quiet || poll.chain.is_some()).then_some(answer);
             room = room.saturating_sub(u32::from(placed.is_some()));
             let poll = if ended { self.0.remove(at) } else { *poll };

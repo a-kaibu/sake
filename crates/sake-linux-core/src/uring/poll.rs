@@ -170,6 +170,14 @@ impl Poll {
         }
     }
 
+    /// 起きて答えた後も待ち続けるか。`room` は取っておかずに置ける答えの数で、`stirred` は起こされて調べたこと。
+    pub(super) const fn repeats(&self, room: u32, stirred: bool) -> bool {
+        match self.repeating {
+            Some(repeating) => room > 0 && !(repeating.of_ring && stirred),
+            None => false,
+        }
+    }
+
     /// 取り消した答え。移し終えた分があれば、その長さ。
     #[must_use]
     pub const fn canceled(self) -> Completion {
