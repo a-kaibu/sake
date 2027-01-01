@@ -16,6 +16,8 @@ pub enum Level {
     Background,
     /// DISCL_NONEXCLUSIVE | DISCL_FOREGROUND とそのウィンドウ。
     Foreground(Hwnd),
+    /// DISCL_EXCLUSIVE | DISCL_FOREGROUND とそのウィンドウ。
+    Exclusive(Hwnd),
 }
 
 /// 前面のウィンドウと、装置の協調レベルのウィンドウが活性でなくなった回数。
@@ -48,6 +50,8 @@ pub enum Before {
     Eight {
         /// このプロセスで初めての取得か。
         first: bool,
+        /// 前面に結び付いた他の装置を取得しているか。
+        others: bool,
     },
 }
 
@@ -55,13 +59,13 @@ pub enum Before {
 ///
 /// # 契約
 /// - 拒む: 無し
-/// - 後: dinput.dll は、他の装置を取得していなくて DISCL_FOREGROUND なら 0、他は ERROR_INVALID_HANDLE。dinput8.dll は、DISCL_FOREGROUND かプロセスで初めての取得なら 0、他は変えない @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_last_errors)
+/// - 後: dinput.dll は、他の装置を取得していなくて DISCL_FOREGROUND なら 0、他は ERROR_INVALID_HANDLE。dinput8.dll は、前面に結び付いた他の装置を取得していなくて DISCL_FOREGROUND か、プロセスで初めての取得なら 0、他は変えない @test(sake::guests dinputexcl::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_last_errors)
 #[must_use]
 pub const fn error_after_acquire(before: Before, foreground: bool) -> Option<WinError> {
     match (before, foreground) {
-        (Before::Classic { others: false } | Before::Eight { .. }, true) | (Before::Eight { first: true }, false) => Some(WinError::SUCCESS),
+        (Before::Classic { others: false } | Before::Eight { others: false, .. }, true) | (Before::Eight { first: true, .. }, _) => Some(WinError::SUCCESS),
         (Before::Classic { .. }, _) => Some(WinError::INVALID_HANDLE),
-        (Before::Eight { first: false }, false) => None,
+        (Before::Eight { first: false, .. }, _) => None,
     }
 }
 
@@ -85,14 +89,12 @@ pub enum LevelAnswer {
     Set(Level),
     /// 失敗の値。
     Fail(u32),
-    /// Windows で測っていない。
-    Unmeasured,
 }
 
 /// SetCooperativeLevel(`hwnd`, `flags`) の答え (取得している装置は別に断る)。
 ///
 /// # 契約
-/// - 拒む: DISCL_EXCLUSIVE と DISCL_FOREGROUND の組は `Unmeasured`
+/// - 拒む: 無し
 /// - 後: 排他の二つの旗のちょうど一つと、前面の二つの旗のちょうど一つと、DISCL_NOWINKEY の有無だけでなければ DIERR_INVALIDPARAM。DISCL_NONEXCLUSIVE | DISCL_BACKGROUND の他の NULL のウィンドウは E_HANDLE。DISCL_BACKGROUND と DISCL_EXCLUSIVE か DISCL_NOWINKEY の組は E_NOTIMPL。他はその協調レベルで、DISCL_NOWINKEY は装置の状態にもウィンドウに届くキーにも出ない (止めるのはシェルのキーで、ゲストから見えない) @test(sake::guests dinputlevel::the_default_host_matches_windows) @kani(dinput_cooperative_level)
 #[must_use]
 pub const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
@@ -102,6 +104,6 @@ pub const fn level(hwnd: Hwnd, flags: u32) -> LevelAnswer {
         Cooperative::Invalid => LevelAnswer::Fail(DIERR_INVALIDPARAM),
         Cooperative::Windowless => LevelAnswer::Fail(E_HANDLE),
         Cooperative::Unsupported => LevelAnswer::Fail(DIERR_UNSUPPORTED),
-        Cooperative::Unmeasured => LevelAnswer::Unmeasured,
+        Cooperative::Exclusive => LevelAnswer::Set(Level::Exclusive(hwnd)),
     }
 }

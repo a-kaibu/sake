@@ -23,7 +23,7 @@ fn dinput_cooperative_level() {
         (0x5 | 0x6 | 0x9 | 0x15 | 0x16 | 0x19, 0) => LevelAnswer::Fail(0x8007_0006),
         (0x6 | 0x16, _) => LevelAnswer::Set(Level::Foreground(hwnd)),
         (0x9 | 0x19, _) => LevelAnswer::Fail(0x8000_4001),
-        (0x5 | 0x15, _) => LevelAnswer::Unmeasured,
+        (0x5 | 0x15, _) => LevelAnswer::Set(Level::Exclusive(hwnd)),
         _ => LevelAnswer::Fail(0x8007_0057),
     };
     assert_eq!(answer, expected);
@@ -66,7 +66,7 @@ fn dinput_device_steps() {
             Standing::Acquired { .. } => u32::from(!classic),
         };
         assert_eq!(device.poll(front, edition), polled);
-        assert_eq!(device.window(), if let Level::Foreground(hwnd) = level { Some(hwnd) } else { None });
+        assert_eq!(device.window(), if let Level::Foreground(hwnd) | Level::Exclusive(hwnd) = level { Some(hwnd) } else { None });
         match kani::any::<u8>() {
             0 => {
                 let layout = any_layout();
@@ -79,6 +79,7 @@ fn dinput_device_steps() {
                 let wanted = match kani::any::<u8>() {
                     0 => Level::Unset,
                     1 => Level::Background,
+                    2 => Level::Exclusive(Hwnd(kani::any())),
                     _ => Level::Foreground(Hwnd(kani::any())),
                 };
                 assert_eq!(device.set_level(front, wanted), if alive { 0x8007_00AA } else { 0 });
@@ -88,8 +89,8 @@ fn dinput_device_steps() {
             }
             2 => {
                 let keys: u64 = kani::any();
-                let bound = matches!(level, Level::Foreground(_));
-                let behind = matches!(level, Level::Foreground(hwnd) if front.hwnd != Some(hwnd) || front.losses.is_none());
+                let bound = matches!(level, Level::Foreground(_) | Level::Exclusive(_));
+                let behind = matches!(level, Level::Foreground(hwnd) | Level::Exclusive(hwnd) if front.hwnd != Some(hwnd) || front.losses.is_none());
                 let (result, foreground) = if format.is_none() {
                     (0x8007_0057, false)
                 } else if alive {
@@ -235,12 +236,12 @@ fn dinput_device_guids() {
 fn dinput_last_errors() {
     use super::device::{Before, error_after_acquire, error_after_unacquire};
     use sake_winapi::error::WinError;
-    let (classic, before_any, foreground): (bool, bool, bool) = kani::any();
+    let (classic, before_any, foreground, others): (bool, bool, bool, bool) = kani::any();
     let result: u32 = kani::any();
-    let before = if classic { Before::Classic { others: before_any } } else { Before::Eight { first: before_any } };
+    let before = if classic { Before::Classic { others: before_any } } else { Before::Eight { first: before_any, others } };
     let expected = if classic {
         Some(if foreground && !before_any { WinError::SUCCESS } else { WinError::INVALID_HANDLE })
-    } else if foreground || before_any {
+    } else if (foreground && !others) || before_any {
         Some(WinError::SUCCESS)
     } else {
         None
