@@ -6,6 +6,7 @@ mod events;
 mod focus;
 mod fonts;
 mod grabs;
+mod outlines;
 mod pictures;
 mod pixmaps;
 mod windows;
