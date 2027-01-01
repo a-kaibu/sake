@@ -17,6 +17,7 @@ use super::harness::{CODE, DATA, Jit, Ram, Rng, compare_case, direct, program, s
 mod generator;
 use self::generator::{Jump, assemble, branchy};
 mod calls;
+mod carry;
 
 /// 無作為な分岐のプログラムは、領域にまとめても (初めて入るときにまとめる形も、段を上げてまとめる形も) 参照実行器と等しい。
 /// 半分以上の場合で、先頭の領域に二つ以上のブロックが入る。

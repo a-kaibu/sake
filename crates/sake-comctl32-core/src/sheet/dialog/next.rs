@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 
-use super::{activation, apply, closing, gathering, opening, placing, stepping, switching};
+use super::{activation, apply, closing, gathering, opening, placing, premature, stepping, switching};
 
 /// 途中の続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -23,6 +23,8 @@ pub enum Next {
     Switching(switching::Stage),
     /// [`stepping`] の段。
     Stepping(stepping::Stage),
+    /// [`premature`] の段。
+    Premature(premature::Stage),
 }
 
 macro_rules! from_stage {
@@ -35,4 +37,4 @@ macro_rules! from_stage {
     )+};
 }
 
-from_stage!(Gathering(gathering::Stage), Opening(opening::Stage), Placing(placing::Stage), Activation(activation::Stage), Closing(closing::Stage), Apply(apply::Stage), Switching(switching::Stage), Stepping(stepping::Stage));
+from_stage!(Gathering(gathering::Stage), Opening(opening::Stage), Placing(placing::Stage), Activation(activation::Stage), Closing(closing::Stage), Apply(apply::Stage), Switching(switching::Stage), Stepping(stepping::Stage), Premature(premature::Stage));

@@ -33,6 +33,7 @@ fn element(out: &mut String, value: &Value) {
             let tm = calendar::broken_down(seconds).expect("year");
             out.push_str(&format!("<date>{}-{:02}-{:02}T{:02}:{:02}:{:02}Z</date>", tm.year.wrapping_add(1900), tm.month.wrapping_add(1), tm.day, tm.hour, tm.minute, tm.second));
         }
+        Value::Uid(_) => panic!("XML のプロパティリストに物の番号は無い"),
         Value::Array(items) => {
             out.push_str("<array>");
             for item in items {
@@ -102,6 +103,10 @@ fn object(objects: &mut Vec<Vec<u8>>, value: &Value) -> u16 {
         Value::Date(bits) => {
             out.push(0x33);
             out.extend(bits.to_be_bytes());
+        }
+        Value::Uid(at) => {
+            out.push(0x87);
+            out.extend(at.to_be_bytes());
         }
         Value::Array(items) => {
             let references: Vec<u16> = items.iter().map(|item| object(objects, item)).collect();

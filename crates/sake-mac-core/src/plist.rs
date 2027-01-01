@@ -30,6 +30,8 @@ pub enum Value {
     Data(Vec<u8>),
     /// 2001 年 1 月 1 日からの秒の IEEE 754 のビット。
     Date(u64),
+    /// `NSKeyedArchiver` の物の番号 (バイナリの形だけ)。
+    Uid(u64),
     /// 並び。
     Array(Vec<Value>),
     /// 鍵と値。

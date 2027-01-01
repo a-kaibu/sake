@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Archive, Broken, Reference, Value};
+use super::{Archive, Broken, Built, Reference, Value};
 
 mod interface;
 mod record;
@@ -50,6 +50,29 @@ proptest! {
                 prop_assert!(object.field(name).is_some());
             }
         }
+    }
+
+    #[test]
+    fn objects_are_the_same_as_their_file(model in model()) {
+        let read = Archive::parse(&model.bytes());
+        prop_assert!(read.is_ok());
+        let Ok(read) = read else { return Ok(()) };
+        let objects = model.things.iter().map(|thing| Built {
+            class: model.classes[thing.class].clone().into_bytes(),
+            fields: thing.fields.iter().map(|(key, value)| (model.keys[*key].clone().into_bytes(), value.clone())).collect(),
+        }).collect();
+        let made = Archive::from_objects(objects);
+        prop_assert!(made.is_ok());
+        let Ok(made) = made else { return Ok(()) };
+        prop_assert_eq!(made.len(), read.len());
+        for index in 0..model.things.len() {
+            let at = Reference(u32::try_from(index).expect("few"));
+            let (Some(one), Some(other)) = (made.object(at), read.object(at)) else { panic!("object {index}") };
+            prop_assert_eq!(one.class(), other.class());
+            prop_assert_eq!(one.fields(), other.fields());
+        }
+        let past = Built { class: Vec::new(), fields: vec![(Vec::new(), Value::Object(Reference(1)))] };
+        prop_assert!(Archive::from_objects(vec![past]).is_err());
     }
 
     #[test]

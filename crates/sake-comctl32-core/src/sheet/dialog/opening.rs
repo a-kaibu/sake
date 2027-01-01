@@ -155,6 +155,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             let mut pages = slots(state, sheet)?;
             if let Some(shown) = pages.get_mut(sake_num::host_len(sheet.start)) {
                 shown.window = result;
+                shown.placed = true;
             }
             state.sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, switching: false, hidden: 0 });
             allocate(Vec::new(), vec![0; 32], Stage::Scratched { sheet, hwnd, page: result })
@@ -277,8 +278,8 @@ fn precreated(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
 fn slots(state: &mut Sheets<'_>, sheet: Sheet) -> Result<Vec<Slot>, sake_winapi::step::Halt> {
     // ページが一つのシートは始めのページの写しだけを持てばよい。
     if sheet.pages == 1 {
-        return Ok(vec![Slot { copy: sheet.page, window: 0 }]);
+        return Ok(vec![Slot { copy: sheet.page, window: 0, placed: false }]);
     }
     let found = handles(&mut state.guest, sheet.list, sheet.pages)?;
-    found.into_iter().map(|handle| copy_of(state.pages, handle).map(|copy| Slot { copy, window: 0 })).collect()
+    found.into_iter().map(|handle| copy_of(state.pages, handle).map(|copy| Slot { copy, window: 0, placed: false })).collect()
 }

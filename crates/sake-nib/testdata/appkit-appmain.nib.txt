@@ -43,7 +43,7 @@ class 17 NSNumber fallbacks []
 4 NSString
     NS.bytes 8 bytes 4e534170706c69636174696f6e
 5 NSMutableSet
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 6
 6 NSWindowTemplate
     NSWindowStyleMask 0 3
@@ -58,7 +58,7 @@ class 17 NSNumber fallbacks []
     NSWindowView 10 11
     NSScreenRect 10 13
     NSMaxSize 10 14
-    NSWindowIsRestorable 5 False
+    NSWindowIsRestorable 5 True
     NSMinFullScreenContentSize 10 15
     NSMaxFullScreenContentSize 10 15
 7 NSString
@@ -74,7 +74,7 @@ class 17 NSNumber fallbacks []
     NSNibTouchBar 9 None
     NSvFlags 1 296
     NSFrameSize 10 12
-    NSViewWantsBestResolutionOpenGLSurface 5 False
+    NSViewWantsBestResolutionOpenGLSurface 5 True
     IBNSSafeAreaLayoutGuide 9 None
     IBNSLayoutMarginsGuide 9 None
     IBNSClipsToBounds 0 0
@@ -87,7 +87,7 @@ class 17 NSNumber fallbacks []
 15 NSString
     NS.bytes 8 bytes 7b302c20307d
 16 NSMutableArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 17
     UINibEncoderEmptyKey 10 22
     UINibEncoderEmptyKey 10 24
@@ -99,7 +99,7 @@ class 17 NSNumber fallbacks []
 18 NSClassSwapper
     NSClassName 10 19
     NSOriginalClassName 10 20
-    NSInitializeWithInit 5 False
+    NSInitializeWithInit 5 True
 19 NSString
     NS.bytes 8 bytes 41707044656c6567617465
 20 NSString
@@ -118,15 +118,15 @@ class 17 NSNumber fallbacks []
     NSLabel 10 37
 25 NSMenuItem
     NSMenu 10 47
-    NSAllowsKeyEquivalentLocalization 5 False
-    NSAllowsKeyEquivalentMirroring 5 False
+    NSAllowsKeyEquivalentLocalization 5 True
+    NSAllowsKeyEquivalentMirroring 5 True
     NSTitle 10 26
     NSKeyEquiv 10 27
     NSKeyEquivModMask 2 1048576
     NSMnemonicLoc 2 2147483647
     NSOnImage 10 28
     NSMixedImage 10 33
-    NSHiddenInRepresentation 4 True
+    NSHiddenInRepresentation 4 False
 26 NSString
     NS.bytes 8 bytes 51756974
 27 NSString
@@ -162,7 +162,7 @@ class 17 NSNumber fallbacks []
 37 NSString
     NS.bytes 8 bytes 7465726d696e6174653a
 38 NSArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 39
     UINibEncoderEmptyKey 10 6
     UINibEncoderEmptyKey 10 11
@@ -185,12 +185,12 @@ class 17 NSNumber fallbacks []
 42 NSString
     NS.bytes 8 bytes 4d61696e204d656e75
 43 NSMutableArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 44
 44 NSMenuItem
     NSMenu 10 41
-    NSAllowsKeyEquivalentLocalization 5 False
-    NSAllowsKeyEquivalentMirroring 5 False
+    NSAllowsKeyEquivalentLocalization 5 True
+    NSAllowsKeyEquivalentMirroring 5 True
     NSTitle 10 45
     NSKeyEquiv 10 9
     NSKeyEquivModMask 2 1048576
@@ -200,7 +200,7 @@ class 17 NSNumber fallbacks []
     NSAction 10 46
     NSTarget 10 47
     NSSubmenu 10 47
-    NSHiddenInRepresentation 4 True
+    NSHiddenInRepresentation 4 False
 45 NSString
     NS.bytes 8 bytes 417070
 46 NSString
@@ -210,14 +210,14 @@ class 17 NSNumber fallbacks []
     NSMenuItems 10 48
     NSName 10 49
 48 NSMutableArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 25
 49 NSString
     NS.bytes 8 bytes 5f4e534170706c654d656e75
 50 NSString
     NS.bytes 8 bytes 5f4e534d61696e4d656e75
 51 NSArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 2
     UINibEncoderEmptyKey 10 2
     UINibEncoderEmptyKey 10 6
@@ -227,7 +227,7 @@ class 17 NSNumber fallbacks []
     UINibEncoderEmptyKey 10 47
     UINibEncoderEmptyKey 10 2
 52 NSArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 2
     UINibEncoderEmptyKey 10 39
     UINibEncoderEmptyKey 10 6
@@ -241,7 +241,7 @@ class 17 NSNumber fallbacks []
     UINibEncoderEmptyKey 10 22
     UINibEncoderEmptyKey 10 24
 53 NSArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 54
     UINibEncoderEmptyKey 10 55
     UINibEncoderEmptyKey 10 56
@@ -279,6 +279,6 @@ class 17 NSNumber fallbacks []
 65 NSNumber
     NS.intval 0 12
 66 NSMutableArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
 67 NSArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True

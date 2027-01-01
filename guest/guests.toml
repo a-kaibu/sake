@@ -6429,6 +6429,11 @@ about = "凹凸の段の次の立方体と体積のテクスチャを測る Dire
 golden = true
 
 [[guest]]
+name = "d3d8copytex"
+about = "CopyRects でテクスチャの段へ写した中身の出方を測る Direct3D 8 のゲスト (`guest/d3d8copytex.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -9857,7 +9862,7 @@ codepage = 1252
 
 [[guest]]
 name = "movefocus"
-about = "フォーカスのある子や孫を持つ見える子を置き直すゲスト (`guest/movefocus.c`)。"
+about = "フォーカスのある子や孫を持つ見える子を置き直し、大きくして兄弟に重ねるゲスト (`guest/movefocus.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -10663,6 +10668,12 @@ exit = 42
 [[guest]]
 name = "d2dmove"
 about = "Direct2D の拡大縮小と切り出しのエフェクトを DrawImage するゲスト (`guest/d2dmove.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dnoise"
+about = "Direct2D のノイズのエフェクトを DrawImage するゲスト (`guest/d2dnoise.c`)。"
 golden = true
 exit = 42
 
@@ -16286,6 +16297,12 @@ codepage = 1252
 [[guest]]
 name = "sheetpages"
 about = "comctl32 の PropertySheetA の、二つのページを作ったシートの適用、0 でない始めのページ、大きさの違うページを問うゲスト (`guest/sheetpages.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetref"
+about = "comctl32 の PropertySheetA の、PSP_USEREFPARENT と PSP_PREMATURE のページを問うゲスト (`guest/sheetref.c`)。"
 golden = true
 codepage = 1252
 
