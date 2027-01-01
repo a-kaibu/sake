@@ -87,7 +87,7 @@ impl PageCache {
     /// # 契約
     /// - 拒む: ファイルの層か kome の失敗なら `End`
     /// - 後: 内容と、ファイルと、各プロセスの見るページは同じ @test(file_mappings_match_linux)
-    pub(crate) fn sync<S: Store, R: Region>(&mut self, memories: &mut Memories<'_, R>, files: &mut Files<S>, after: Opened) -> Result<(), End> {
+    pub(crate) fn sync<S: Store, R: Region>(&self, memories: &mut Memories<'_, R>, files: &mut Files<S>, after: Opened) -> Result<(), End> {
         if self.files.is_empty() {
             return Ok(());
         }

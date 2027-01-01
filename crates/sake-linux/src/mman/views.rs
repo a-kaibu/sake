@@ -6,6 +6,7 @@ use std::ops::Range;
 use kome::{Access, Prot};
 use sake_linux_core::maps::Backing;
 use sake_guestmem::region::Region;
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Kind, SharedObject, View};
@@ -83,7 +84,7 @@ impl Views {
     }
 
     fn length(&self, object: u32) -> u64 {
-        self.lengths.get(&object).copied().unwrap_or_default()
+        self.lengths.get(&object).copied().absent(Absent::NotFound, 0)
     }
 }
 
