@@ -94,10 +94,10 @@ impl Server {
     /// `RotateProperties`: 名前の並びの値を `delta` 個先の名前に移し、それぞれを知らせる。
     pub(super) fn rotate_properties(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
         let id = WindowId(fields.u32()?);
-        let count = usize::from(fields.u16()?);
-        let [low, high] = fields.array()?;
-        let delta = i16::from_le_bytes([fields.order().u16([low, high]).to_le_bytes()[0], fields.order().u16([low, high]).to_le_bytes()[1]]);
-        let mut names = Vec::with_capacity(count);
+        let count = fields.u16()?;
+        let [low, high] = fields.u16()?.to_le_bytes();
+        let delta = i16::from_le_bytes([low, high]);
+        let mut names = Vec::with_capacity(usize::from(count));
         for _ in 0..count {
             names.push(Atom(fields.u32()?));
         }
@@ -111,7 +111,7 @@ impl Server {
             }
         }
         // 負の `delta` は、数を法にして正にする。
-        let Some(shift) = i32::from(delta).checked_rem_euclid(i32::try_from(count).unwrap_or(0)).and_then(|shift| usize::try_from(shift).ok()) else { return Ok(()) };
+        let Some(shift) = i32::from(delta).checked_rem_euclid(i32::from(count)).and_then(|shift| usize::try_from(shift).ok()) else { return Ok(()) };
         if shift == 0 {
             return Ok(());
         }

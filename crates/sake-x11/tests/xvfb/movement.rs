@@ -13,13 +13,8 @@ fn warp(talk: &mut Talk<'_>, (source, destination): (u32, u32), area: (i16, i16,
 
 /// 画面の上で重なる二つのウィンドウと子の間を、ポインタを動かして回る。
 fn warped(talk: &mut Talk<'_>) {
-    create(talk, (1, 0, 10, 10, 100, 80, 2, WATCHED));
-    create(talk, (2, 0, 60, 40, 100, 80, 0, WATCHED));
-    create(talk, (3, 1, 5, 5, 30, 20, 1, WATCHED));
-    create(talk, (4, 0, 200, 10, 40, 40, 0, WATCHED));
-    for number in [1, 3, 2] {
-        on(talk, 8, number);
-    }
+    let windows = [(1, 0, 10, 10, 100, 80, 2, WATCHED), (2, 0, 60, 40, 100, 80, 0, WATCHED), (3, 1, 5, 5, 30, 20, 1, WATCHED), (4, 0, 200, 10, 40, 40, 0, WATCHED)];
+    opened(talk, &windows, &[1, 3, 2]);
     let [one, two, three, four] = [1, 2, 3, 4].map(|number| talk.id(number));
     let whole = (0, 0, 0, 0);
     warp(talk, (0, one), whole, (20, 10));
@@ -45,13 +40,8 @@ fn warping_the_pointer_matches_xvfb() {
 
 /// 重なる子を持つウィンドウで、下の子を上げ、上の子を下げる。
 fn circulated(talk: &mut Talk<'_>) {
-    create(talk, (1, 0, 0, 0, 200, 200, 0, WATCHED));
-    for (number, x) in [(2, 10), (3, 30), (4, 50), (5, 150)] {
-        create(talk, (number, 1, x, x, 40, 40, 1, WATCHED));
-    }
-    for number in [1, 2, 3, 4, 5] {
-        on(talk, 8, number);
-    }
+    let child = |number, at| (number, 1, at, at, 40, 40, 1, WATCHED);
+    opened(talk, &[(1, 0, 0, 0, 200, 200, 0, WATCHED), child(2, 10), child(3, 30), child(4, 50), child(5, 150)], &[1, 2, 3, 4, 5]);
     let parent = talk.id(1);
     for direction in [0, 0, 0, 1, 1, 1, 2] {
         let request = talk.request(13, direction).u32(parent);
