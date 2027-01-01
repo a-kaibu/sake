@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_raster::gdi::map::Tip;
 use sake_raster::gdi::path::Path;
 use sake_raster::gdi::region::Mode;
 use sake_raster::gdi::wide::{Cap, Join, Nib};
@@ -18,6 +19,7 @@ use crate::dc::Hgdi;
 use crate::extpen::{PS_GEOMETRIC, PS_NULL};
 use crate::ink::Stroke;
 use crate::state::DcState;
+use crate::stroke::{Shaped, mapped_tip};
 use crate::stroke::{geometric_nib, uncut_case};
 use crate::surface::Held;
 
@@ -96,10 +98,14 @@ pub fn select_clip_path(table: &mut dyn Table, (dc, mode): (Hdc, Number)) -> Res
 fn widening_nib(table: &dyn Table, held: &DcState) -> Result<Option<Nib>, Halt> {
     match table.pen_on(held) {
         Some(pen) if pen.style & 0xF != PS_NULL && (pen.width > 1 || pen.style & PS_GEOMETRIC != 0) => {
-            if held.place().map().shift().is_none() {
-                return Err(refused(Gdi32Case::MappedDrawing));
-            }
-            geometric_nib(held, Stroke { style: pen.style, width: pen.width, user: pen.user }).map(Some)
+            let map = held.place().map();
+            let width = match mapped_tip(map, Shaped { style: pen.style, width: pen.width, ext: pen.ext }) {
+                Some(Tip::Oval(diameter)) => return Ok(Some(Nib::oval(diameter))),
+                Some(Tip::Width(pixels)) => pixels,
+                None if map.shift().is_some() => pen.width,
+                None => return Err(refused(Gdi32Case::MappedDrawing)),
+            };
+            geometric_nib(held, Stroke { style: pen.style, width, user: pen.user }).map(Some)
         }
         Some(pen) if pen.ext => Ok(None),
         _ => Ok(Some(Nib::new(1, Cap::Round, Join::Round))),
