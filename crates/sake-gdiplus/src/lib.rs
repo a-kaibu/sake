@@ -49,6 +49,10 @@ pub struct Gdiplus {
     sheets: image::sheet::Sheets,
     /// 読み終えるのを待つファイル (要求の番号ごと)。
     pub(crate) reads: BTreeMap<kome::IoId, reading::Reading>,
+    /// 書き終えるのを待つ絵のファイル (要求の番号ごと)。
+    pub(crate) writes: BTreeMap<kome::IoId, image::save::Writing>,
+    /// BMP の符号化器を使ったか。
+    encoder_used: bool,
     /// ゲストに渡した物。
     objects: objects::Objects,
     /// 文字の滑らかさの既定 (`TextRenderingHint` の 0) の意味。まだ文章を置いていなければ `None`。
@@ -59,13 +63,20 @@ pub struct Gdiplus {
 const READS: Reads = Reads {
     settled: |loans, process, at, read| {
         let mut ctx: sake::win::ctx::Ctx<'_, '_, Gdiplus> = enter(loans, process, at)?;
+        if ctx.dll().writes.contains_key(&read.io) {
+            return image::save::settled(&mut ctx, read);
+        }
         reading::settled(&mut ctx, read)
     },
     resumed: Some(|loans, process, at, io| {
-        let reading = {
+        let (reading, writing) = {
             let mut ctx: sake::win::ctx::Ctx<'_, '_, Gdiplus> = enter(loans, (&mut *process.0, &mut *process.1), at)?;
-            ctx.dll_mut().reads.remove(&io)
+            (ctx.dll_mut().reads.remove(&io), ctx.dll_mut().writes.remove(&io))
         };
+        if let Some(writing) = writing {
+            let (resume, blocks) = writing.arrived();
+            return sake::win::step::arrived(resume, loans, process, at, &blocks).map(Some);
+        }
         let Some(reading) = reading else { return Ok(None) };
         let (resume, blocks) = reading.arrived()?;
         sake::win::step::arrived(resume, loans, process, at, &blocks).map(Some)
@@ -73,6 +84,7 @@ const READS: Reads = Reads {
     forget: |loans, win, io| {
         if let Some((gdiplus, _, _)) = <Gdiplus as sake::win::ctx::DllState>::lend(loans, win.process()) {
             gdiplus.reads.remove(&io);
+            gdiplus.writes.remove(&io);
         }
         Ok(())
     },
@@ -102,6 +114,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &image::lock::APIS,
     &image::pixel::APIS,
     &image::resource::APIS,
+    &image::save::APIS,
     &image::section::APIS,
     &matrix::APIS,
     &paint::APIS,

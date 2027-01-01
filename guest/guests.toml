@@ -1152,6 +1152,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipsave"
+about = "GDI+ の絵の BMP の保存 (GdipSaveImageToFile) で書かれるファイルと失敗を測るゲスト (`guest/gdipsave.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipbres"
 about = "資源のビットマップから作る GDI+ の絵 (GdipCreateBitmapFromResource) の形と画素を測るゲスト (`guest/gdipbres.c`)。"
 golden = true
@@ -16779,6 +16785,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listresicon"
+about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetpageicon"
 about = "comctl32 の PropertySheetA の、ページのアイコンの指定を問うゲスト (`guest/sheetpageicon.c`)。"
 golden = true
@@ -19216,6 +19228,13 @@ codepage = 1252
 [[guest]]
 name = "dwnewer"
 about = "DirectWrite: 新しい版のインターフェイスの書体と書体の実体の呼び出し (`guest/dwnewer.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "regdead"
+about = "消したレジストリのキーの取っ手 (`guest/regdead.c`)。"
 golden = true
 exit = 42
 codepage = 1252
