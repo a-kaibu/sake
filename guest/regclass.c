@@ -132,11 +132,13 @@ static void rooms(HANDLE root) {
     RegCloseKey(ten);
     RegDeleteKeyA(under, "t");
     made("rooms.three", under, "t", "Ab\xe9", &three);
+    sized(three, under, 0);
     sized(three, under, 1);
     sized(three, under, 2);
     RegCloseKey(three);
     RegDeleteKeyA(under, "t");
     made("rooms.long", under, "t", longer, &above);
+    sized(above, under, 0);
     sized(above, under, 16);
     sized(above, under, 299);
     sized(above, under, 300);
@@ -159,11 +161,35 @@ static void rooms(HANDLE root) {
     RegDeleteKeyA(root, "z");
 }
 
+static void wide_limits(HANDLE root) {
+    static const DWORD sizes[] = {0x7ffe, 0x7fff, 0x8000, 0xfffe, 0xffff, 0x10000};
+    static const unsigned short name[] = {'h', 0};
+    static unsigned short huge[0x10001];
+    for (int at = 0; at < 6; at++) {
+        HANDLE key = 0;
+        DWORD disposition = UNSET, length = 0, longest = UNSET;
+        for (DWORD i = 0; i < sizes[at]; i++) huge[i] = 'h';
+        huge[sizes[at]] = 0;
+        LONG result = RegCreateKeyExW(root, name, 0, huge, 0, KEY_ALL, 0, &key, &disposition);
+        put("limit.w");
+        number("size", sizes[at]);
+        number("answer", (DWORD)result);
+        number("disposition", disposition);
+        if (result == 0) {
+            number("query", (DWORD)RegQueryInfoKeyW(key, 0, &length, 0, 0, 0, &longest, 0, 0, 0, 0, 0));
+            number("length", length);
+            RegCloseKey(key);
+            number("delete", (DWORD)RegDeleteKeyA(root, "h"));
+        }
+        put("\r\n");
+    }
+}
+
 static void limits(HANDLE root) {
-    static const DWORD sizes[] = {0xff, 0x100, 0x3fff, 0x4000, 0x7ffd, 0x7ffe, 0x7fff, 0x8000, 0xffff, 0x10000};
+    static const DWORD sizes[] = {0xff, 0x100, 0x3fff, 0x4000, 0x7ffd, 0x7ffe, 0x7fff, 0x8000, 0xfffd, 0xfffe, 0xffff, 0x10000};
     static char huge[0x10001];
     char small[16];
-    for (int at = 0; at < 10; at++) {
+    for (int at = 0; at < 12; at++) {
         HANDLE key = 0;
         DWORD disposition = UNSET, length = 0;
         for (DWORD i = 0; i < sizes[at]; i++) huge[i] = 'h';
@@ -362,6 +388,7 @@ void entry(void) {
     query("empty.parent", root, 16, 1);
     rooms(root);
     limits(root);
+    wide_limits(root);
     thresholds(root);
     bounds(root);
     absent(root);
