@@ -18479,5 +18479,6 @@ exit = 42
 codepage = 1252
 own = true
 measured_only = true
+japanese = "own"
 tests = "dwfallmap"
 safeseh = false
