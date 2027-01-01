@@ -6791,6 +6791,14 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
+name = "d3dxfxgrow"
+about = "Begin の中で状態のブロックが広がる効果のゲスト (`guest/d3dxfxgrow.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "d3dxfxscope"
 about = "状態を保存する ID3DXEffect の Begin の後の End が戻す装置の値のゲスト (`guest/d3dxfxscope.c`)。"
 golden = true
