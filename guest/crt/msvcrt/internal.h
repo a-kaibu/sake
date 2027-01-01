@@ -153,6 +153,9 @@ typedef struct {
     Handler actions[ACTION_COUNT];
     /* gmtime・localtime が書く struct tm (秒・分・時・日・月・年・曜日・年の中の日・夏時間の 9 欄)。 */
     int calendar[9];
+    /* asctime・ctime が返す文 ("Wed Jan 02 02:03:55 1980\n" と終わりの 0) と、_wasctime・_wctime が返す広い字の形。 */
+    char date_text[26];
+    WCHAR date_units[26];
     /* strtok と wcstok の続きの位置。 */
     char *token;
     WCHAR *wide_token;
@@ -167,6 +170,8 @@ typedef struct {
 #endif
 } ThreadData;
 ThreadData *thread_data(void);
+/* clock が数え始める時刻を控える (DLL を読み込む時)。 */
+void clock_start(void);
 /* strerror と _wcserror の入れ物の字の数。 */
 #define MESSAGE_ROOM 134
 void set_errno(int value);

@@ -122,6 +122,9 @@ impl<M: Machine> Processes<M> {
             return Ok(step);
         }
         // (カーネルから命令へ戻る前に、残っているシグナルを配る)
+        if let Some(debuggee) = M::debuggee(&mut task.placed.cpu) {
+            debuggee.signalling();
+        }
         while let Some(due) = task.signals.due(&mut task.process.handlers) {
             match due {
                 Due::Ends(signal) => return Ok(Step::Over(End::Signaled(signal))),
@@ -163,6 +166,9 @@ impl<M: Machine> Processes<M> {
         }
         self.steps = self.steps.saturating_add(steps);
         self.used = self.used.saturating_add(steps);
+        if let Some(signal) = ringing::overran(&mut task.process, &mut task.signals)? {
+            return Ok(Step::Over(End::Signaled(signal)));
+        }
         match stop {
             Stop::Budget => Ok(Step::Again),
             Stop::Resume => Self::resume(memories, task),

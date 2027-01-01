@@ -4,7 +4,7 @@ use super::{Refused, Unmeasured};
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use sake_d3d11_core::lives::Id;
 use sake_save::Save;
-use sake_vector::form::{BGRA, Format, RGBA, Requested};
+use sake_vector::form::{BGRA, BGRX, Format, RGBA, Requested};
 use sake_vector::real::Real;
 
 /// D2D1_BITMAP_OPTIONS_TARGET。
@@ -100,8 +100,6 @@ pub const fn plain_format(Requested { code, alpha }: Requested) -> Result<Format
     }
 }
 
-/// DXGI_FORMAT_B8G8R8X8_UNORM。
-const BGRX: u32 = 88;
 /// D2D1_ALPHA_MODE_STRAIGHT。
 const STRAIGHT: u32 = 2;
 

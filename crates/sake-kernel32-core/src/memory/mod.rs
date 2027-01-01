@@ -10,6 +10,7 @@ pub mod moveable;
 pub mod pages;
 pub mod spot;
 pub mod status;
+pub mod views;
 pub mod protect;
 pub mod regions;
 pub mod space;

@@ -44,13 +44,13 @@ impl Abi {
     /// ptrace の見る CPU の形。sake が Arm64 のプロセスを追うことはできないので `None`。
     ///
     /// # 契約
-    /// - 後: i386 と x86-64 はその形 @test(ptrace_behaves_like_linux)
+    /// - 後: それぞれの形 @test(ptrace_behaves_like_linux)
     #[must_use]
-    pub const fn layout(self) -> Option<Layout> {
+    pub const fn layout(self) -> Layout {
         match self {
-            Abi::I386 => Some(Layout::I386),
-            Abi::X64 => Some(Layout::X64),
-            Abi::Arm64 => None,
+            Abi::I386 => Layout::I386,
+            Abi::X64 => Layout::X64,
+            Abi::Arm64 => Layout::Arm64,
         }
     }
 

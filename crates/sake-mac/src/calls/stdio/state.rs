@@ -55,4 +55,11 @@ pub(super) enum Done {
         left: u64,
         right: u64,
     },
+    /// ゲストの関数 `at` を五つまでの引数で呼ぶ。
+    Call {
+        at: u64,
+        args: [u64; 5],
+    },
+    /// レジスタと命令の番地を置き直して、その枠へ移る。
+    Enter(Box<sake_mac_unwind::Registers>),
 }

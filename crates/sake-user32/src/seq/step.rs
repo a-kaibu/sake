@@ -2,6 +2,11 @@
 
 use super::Words;
 use sake_save::Save;
+use kome::ThreadId;
+use sake::end::End;
+use sake::win::ctx::Ctx;
+use sake::win::state;
+use crate::User;
 use super::{Effect, Send};
 use sake_gdi32::Hgdi;
 use sake::win::args::Hwnd;
@@ -76,6 +81,15 @@ pub enum Step {
         /// 前の [`super::Check::Answer`] の答え (宛先が無ければ 0)。
         answer: u32,
     },
+    /// タブの絵の `from` 番目からを描く。像の前で ImageList_DrawEx を呼び、戻ったら続きを描く ([`crate::inherited::tab::segment`])。
+    TabDraw {
+        /// タブ。
+        hwnd: Hwnd,
+        /// 描く DC。
+        dc: Hgdi,
+        /// 描く絵の番号。
+        from: u32,
+    },
     /// 状態を変える。
     Effect(Effect),
     /// コントロールの、親に色を問わない部分を描く ([`crate::control::paint::quiet`])。
@@ -147,6 +161,8 @@ pub struct Picture {
     pub x: i32,
     /// 左上の縦の位置。
     pub y: i32,
+    /// 選んだ項目の色と混ぜて描くか (ILD_SELECTED)。
+    pub selected: bool,
 }
 
 /// 送り終えたときの続き。
@@ -198,4 +214,15 @@ pub enum Done {
     LongPtr(u32),
     /// ダイアログのゲストのクラスの項目の子を作り終えた。
     DialogItem(Hwnd),
+}
+
+/// 進めている列の次の段の前に `step` を置く。
+///
+/// # 契約
+/// - 拒む: 列が無ければ `End`
+/// - 後: 次に処理する段は `step` @test(sake::guests tabicon::the_default_host_matches_windows)
+pub(crate) fn again(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, step: Step) -> Result<(), End> {
+    let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+    sequence.steps.push_front(step);
+    Ok(())
 }

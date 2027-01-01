@@ -330,7 +330,7 @@ impl Windows {
             memory.write_u32(esp, GATE_FIRST)?;
             memory.write_u32(esp.wrapping_add(4), parameter)?;
             memory.write_u32(bottom, NO_HANDLER)?;
-            memory.write_u32(bottom.wrapping_add(4), Self::bottom_gate())
+            memory.write_u32(bottom.wrapping_add(4), Self::exception_gates().bottom)
         })?;
         written.map_err(|_| state("ファイバーのスタックへ書けない"))?;
         let mut cpu = Cpu::new(start);

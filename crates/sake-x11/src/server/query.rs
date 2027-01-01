@@ -4,7 +4,7 @@ use sake_geom::{Point, Rect};
 
 use super::id::WindowId;
 use super::window::EventMask;
-use super::{COLORMAP, Client, Fail, ROOT, Server, VISUAL};
+use super::{Client, Fail, ROOT, Server, VISUAL};
 use crate::wire::Fields;
 
 impl Server {
@@ -23,6 +23,7 @@ impl Server {
         let yours = window.selected.get(&client).copied().unwrap_or_default();
         let [low, high, ..] = window.do_not_propagate.0.to_le_bytes();
         let blocked = u16::from_le_bytes([low, high]);
+        let installed = u8::from(colormap == self.colormaps.installed);
         self.reply(client, kept.backing_store, |out| {
             out.u32(VISUAL)
                 .u16(class)
@@ -31,7 +32,7 @@ impl Server {
                 .u32(kept.backing_planes)
                 .u32(kept.backing_pixel)
                 .u8(kept.save_under)
-                .u8(u8::from(colormap == COLORMAP))
+                .u8(installed)
                 .u8(state)
                 .u8(redirect)
                 .u32(colormap)

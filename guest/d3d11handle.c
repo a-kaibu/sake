@@ -60,11 +60,18 @@ static HANDLE handle_of(const char *name, void *resource) {
     return shared;
 }
 
+/* 共有する資源を全て手放した後のハンドル。実機は 0x88760873 を返すことも、知らないハンドルの E_INVALIDARG を返すこともある。 */
+static int released;
+
 static void *open(const char *name, void *into, HANDLE shared, const IID *iid) {
     void *got = (void *)0x11;
     DWORD answer = SLOT(OPEN, into, DEVICE3_OPEN_SHARED_RESOURCE)(into, shared, iid, &got);
     put(name);
-    put_value("hr", answer);
+    if (released && (answer == 0x88760873u || answer == 0x80070057u)) {
+        put(" hr=gone");
+    } else {
+        put_value("hr", answer);
+    }
     put_value("null", got == NULL);
     put_value("untouched", got == (void *)0x11);
     if (answer == 0 && got != NULL) {
@@ -235,7 +242,9 @@ void entry(void) {
     SLOT(CLEAR_STATE, second_context, CONTEXT2_CLEAR_STATE)(second_context);
     SLOT(FLUSH, first_context, CONTEXT2_FLUSH)(first_context);
     SLOT(FLUSH, second_context, CONTEXT2_FLUSH)(second_context);
+    released = 1;
     drop(open("all.gone", second, handle, &IID_TEXTURE));
+    released = 0;
     shared = texture("later", 0, 0x28, 0, 2);
     {
         HANDLE later = handle_of("later.handle", shared);

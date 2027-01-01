@@ -30,6 +30,7 @@ mod dispatch;
 mod events;
 mod files;
 mod forget;
+mod text;
 mod modal;
 mod nib;
 mod range;

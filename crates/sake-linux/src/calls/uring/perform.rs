@@ -4,7 +4,9 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Access, Whence};
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Buffer, Completion, Direction, Offset, Operation, TransferFlags};
+use sake_linux_core::uring::{Buffer, Completion, Direction, Offset, Operation, Schedule, TransferFlags};
+
+use super::chain::Tag;
 
 use crate::calls::{Failure, Service};
 use crate::end::{Case, Signal, state};
@@ -59,23 +61,23 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 待たないと終わらない読み書きは扱わない使い方 @test(uring::a_ring_operation_that_would_wait_stops_the_run)。メモリやホストの障害はそのまま
     /// - 後: 同じシステムコールの答えと、送ったシグナル @test(uring::rings_move_bytes_like_linux)。時間切れは待たせる @test(uring::rings_time_out_like_linux)
-    pub(super) fn ring_perform(&mut self, number: u64, operation: Operation, asked: (u64, bool)) -> Result<Performed, Failure> {
+    pub(super) fn ring_perform(&mut self, number: u64, operation: Operation, (tag, schedule): (Tag, Option<Schedule>)) -> Result<Performed, Failure> {
         let done = match operation {
-            Operation::Transfer { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => return self.ring_attempt(number, operation, descriptor, asked),
+            Operation::Transfer { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => return self.ring_attempt(number, operation, descriptor, tag),
             Operation::Sync { descriptor, ranged } => self.ring_sync(descriptor, ranged),
             Operation::Close { descriptor } => self.ring_close(descriptor),
-            Operation::Poll { descriptor, events } => return self.ring_poll(number, descriptor, events, asked),
+            Operation::Poll { descriptor, events } => return self.ring_poll(number, descriptor, events, tag),
             Operation::PollRemove { target, update } => return self.ring_poll_remove(number, target, update),
             Operation::Cancel(criteria) => return self.ring_cancel(number, criteria),
             Operation::Timeout(request) => {
-                return match self.ring_timeout(number, request, asked) {
+                return match self.ring_timeout(number, request, (tag, schedule)) {
                     Ok(()) => Ok(Performed::Armed),
                     Err(Failure::Errno(refused)) => Ok(Performed::Refused(negative(refused))),
                     Err(other) => Err(other),
                 };
             }
             Operation::TimeoutRemove { target, update } => {
-                return match self.ring_timeout_remove(number, target, update) {
+                return match self.ring_timeout_remove(number, target, update.and_then(|update| schedule.map(|schedule| (schedule, update.linked)))) {
                     Ok(Ok(later)) => Ok(Performed::Done { result: 0, flags: 0, later: later.into_iter().collect(), killed: None }),
                     Ok(Err(missing)) => Ok(Performed::answered(negative(missing))),
                     Err(Failure::Errno(refused)) => Ok(Performed::Refused(negative(refused))),

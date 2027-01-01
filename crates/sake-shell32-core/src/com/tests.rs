@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::Answer;
 use sake_winapi::word::Word;
 
@@ -21,11 +22,11 @@ proptest! {
         for query in asked {
             held = held.saturating_add(1);
             if query {
-                prop_assert_eq!(query_interface::<Items>(&mut state, (ComObject(object), iid, Va::new(OUT))), Ok(Answer::new(0)));
+                prop_assert_eq!(query_interface::<Items>(&mut state, (ComObject(object), iid, WordOut::narrow(Va::new(OUT)))), Ok(Answer::new(0)));
                 // IUnknown のポインタはいつも同じで、そこからも同じオブジェクトに着く。
                 let unknown = state.number(OUT);
                 prop_assert_ne!(unknown, object);
-                prop_assert_eq!(query_interface::<Items>(&mut state, (ComObject(unknown), iid, Va::new(OUT))), Ok(Answer::new(0)));
+                prop_assert_eq!(query_interface::<Items>(&mut state, (ComObject(unknown), iid, WordOut::narrow(Va::new(OUT)))), Ok(Answer::new(0)));
                 prop_assert_eq!(state.number(OUT), unknown);
                 prop_assert_eq!(release::<Items>(&mut state, (ComObject(unknown),)), Ok(Answer::new(held)));
             } else {

@@ -49,7 +49,7 @@ pub(crate) fn constants(uniforms: &[Uniform]) -> String {
     let mut units = 0_usize;
     for uniform in uniforms {
         let name = &uniform.name;
-        if uniform.kind == Kind::Sampler2D {
+        if uniform.kind.is_sampler() {
             let text = String::from_utf8_lossy(name);
             samplers.push_str(&format!("Texture2D u_{text} : register(t{units});\nSamplerState s_{text} : register(s{units});\n"));
             units = units.saturating_add(1);

@@ -149,10 +149,37 @@ pub(super) fn give_up(body: &mut Function) {
     body.instruction(&Instruction::Return);
 }
 
+/// ブロックを置いていないつなぎの表の欄の関数 ([`super::MISS_EXPORT`]) の本体。
+///
+/// # 契約
+/// - 後: 何もせずに Next を返す本体 @test(an_unlinked_slot_with_a_stale_tag_answers_next)
+pub(super) fn miss_body() -> Function {
+    let mut body = Function::new([]);
+    body.instruction(&Instruction::I32Const(Code::Next.number()));
+    body.instruction(&Instruction::End);
+    body
+}
+
+/// module の始まりの関数: つなぎの表の全ての欄に関数 `miss` を置く本体。
+///
+/// # 契約
+/// - 後: つなぎの表の LINK_SLOTS 欄の全てを関数 `miss` にする本体 @test(an_unlinked_slot_with_a_stale_tag_answers_next)
+#[flux_rs::spec(fn(u32) -> Function)]
+pub(super) fn fill_body(miss: u32) -> Function {
+    let mut body = Function::new([]);
+    body.instruction(&Instruction::I32Const(0));
+    body.instruction(&Instruction::RefFunc(miss));
+    body.instruction(&Instruction::I32Const(abi::LINK_SLOTS.cast_signed()));
+    body.instruction(&Instruction::TableFill(LINKS));
+    body.instruction(&Instruction::End);
+    body
+}
+
 /// `chain` の本体。
 ///
 /// # 契約
-/// - 後: 実行量が残り、PC の欄 (Linked::slot と同じ式) かその相方の欄 (link_partner と同じ式) の印が PC で、その欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す本体 @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(x64_runs_match_the_reference_at_every_budget)
+/// - 前: つなぎの表のどの欄も空でない (ブロックを置いていない欄は [`miss_body`] の関数) @caller
+/// - 後: 実行量が残り、PC の欄 (Linked::slot と同じ式) かその相方の欄 (link_partner と同じ式) の印が PC なら、その欄の関数へ末尾呼び出しで移り、そうでなければ Next を返す本体 @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(x64_runs_match_the_reference_at_every_budget)
 pub(super) fn chain_body(key: Key) -> Function {
     let mut body = Function::new([(1, ValType::I32)]);
     // 実行量が尽きていれば移らない。
@@ -176,13 +203,7 @@ pub(super) fn chain_body(key: Key) -> Function {
     give_up(&mut body);
     body.instruction(&Instruction::End);
     body.instruction(&Instruction::End);
-    // 欄が空なら移らない。
-    body.instruction(&Instruction::LocalGet(SLOT));
-    body.instruction(&Instruction::TableGet(LINKS));
-    body.instruction(&Instruction::RefIsNull);
-    body.instruction(&Instruction::If(BlockType::Empty));
-    give_up(&mut body);
-    body.instruction(&Instruction::End);
+    // 欄は空にならない (ブロックを置いていない欄は MISS_EXPORT の関数) ので、確かめずに移る。
     body.instruction(&Instruction::LocalGet(REMAINING));
     body.instruction(&Instruction::LocalGet(SLOT));
     body.instruction(&Instruction::ReturnCallIndirect { type_index: RUN_TYPE, table_index: LINKS });

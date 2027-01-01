@@ -8,6 +8,7 @@ use sake_winapi::step::{Answer, Halt, Step};
 use super::control::served;
 use super::enumeration::{device, hand_out};
 use super::formats::{S_FALSE, mixed};
+use super::shared::current;
 use super::prepare::{Plan, opened, paged};
 use super::streaming::{Then, after};
 use super::{Endpoints, S_OK, Wanting, put};
@@ -85,6 +86,13 @@ pub enum Pending {
         /// 出力先。
         out: u32,
     },
+    /// 作った今の形式の番地を出力先に書き、周期のフレームの数を書く。
+    Current {
+        /// 形式の出力先。
+        format: u32,
+        /// フレームの数の出力先。
+        frames: u32,
+    },
     /// 作った近い形式の番地を出力先に書く。
     Closest {
         /// 出力先。
@@ -132,6 +140,7 @@ pub fn resumed(mut state: Endpoints<'_>, next: Pending, address: u32) -> Result<
         Pending::Woken => Ok(Step::Done(Answer::new(S_OK))),
         Pending::Service { client, out } => served(state, client, address, Va::new(out)),
         Pending::Mix { out } => mixed(state, Va::new(out), address),
+        Pending::Current { format, frames } => current(state, [format, frames], address),
         Pending::Closest { out } => {
             put(&mut state.guest, Va::new(out), &address.to_le_bytes())?;
             Ok(Step::Done(Answer::new(S_FALSE)))

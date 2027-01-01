@@ -2,7 +2,7 @@
 //!
 //! 土台は、どの DLL の続きかだけを知っていて、中身は user32 だけが読む ([`sake::win::leaf`])。
 
-use crate::hook::HookAfter;
+use crate::hook::Taken;
 use kome::{ThreadId, WaitOutcome};
 use sake_save::Save;
 
@@ -97,7 +97,7 @@ pub enum UserThen {
     /// DestroyWindow の続き。
     Destroy(Box<Destruction>),
     /// ウィンドウのフックの関数の戻り ([`super::hook::returned`])。
-    Hook(HookAfter),
+    Hook(Taken),
     /// 開いたメニューの追跡の輪が送ったメッセージの戻り ([`super::menu::tracking::advance`])。
     MenuLoop,
     /// ボタンが離れるのを待つ一覧の輪が配ったメッセージの戻り。
@@ -106,6 +106,8 @@ pub enum UserThen {
     ListImages(super::inherited::listview::ImageThen),
     /// タブの像の一覧のために comctl32 を呼んだ戻り ([`super::inherited::tab`])。
     TabImages(super::inherited::tab::TabImages),
+    /// 列の中で呼んだ関数が戻った ([`super::seq::next`])。
+    Resume,
 }
 
 impl UserThen {
@@ -129,11 +131,12 @@ impl Continues for User {
             UserThen::Sequence => super::seq::returned(ctx, thread, result, contents),
             UserThen::Retrieve(retrieve) => super::retrieve::returned(ctx, thread, retrieve, result),
             UserThen::Dialog { hwnd, step } => super::dialog::step(ctx, thread, hwnd, step, result),
-            UserThen::Hook(after) => super::hook::returned(ctx, thread, after, result),
+            UserThen::Hook(taken) => super::hook::returned(ctx, thread, taken),
             UserThen::MenuLoop => super::menu::tracking::advance(ctx, thread),
             UserThen::PressLoop(hwnd) => super::control::pressing::awaiting(ctx, thread, hwnd),
             UserThen::ListImages(then) => super::inherited::listview::images_returned(ctx, then, result),
             UserThen::TabImages(then) => super::inherited::tab::images_returned(ctx, then, result),
+            UserThen::Resume => super::seq::next(ctx, thread),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
         }
     }
