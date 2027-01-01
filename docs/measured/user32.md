@@ -1755,4 +1755,4 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - 作ったばかりの持たれるウィンドウを初めて見せると、WM_WINDOWPOSCHANGED の旗に SWP_NOZORDER が付く。
 - 活性のウィンドウを壊すと、見える持ち主が無ければ、順で前から初めの見える (壊すウィンドウに持たれない) ウィンドウが、
   SetActiveWindow と同じ列で活性を受け取る。順の中の隠れたウィンドウの WM_WINDOWPOSCHANGED の旗には SWP_NOREDRAW が付く。
-- CI の実機は前面を取れず、WM_NCACTIVATE が 0 で、隠すときに活性が移らない。golden は前面を取れた 808 のもの。
+- CI の実機は前面を取れず、WM_NCACTIVATE が 0 で、隠すときに活性が移らない。golden は前面を取れた 808 のもの (guest/windows-2025/twotop.diff)。
