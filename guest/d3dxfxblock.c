@@ -9,6 +9,7 @@
 #include "d3dxfx.c"
 
 #include "d3dxfxmoredata.h"
+#include "d3dxfxvaliddata.h"
 
 typedef HRESULT(WINAPI *VALUE_OF)(void *, D3DXHANDLE, void *, UINT);
 typedef HRESULT(WINAPI *FLOAT_OF)(void *, D3DXHANDLE, float);
@@ -185,6 +186,122 @@ static void basics(void) {
     /* 記録を終えないで Release する。 */
 }
 
+static void begin_effect(UINT flags) {
+    UINT passes = 0;
+    said("Begin", METHOD(effect, 63, BEGIN)(effect, &passes, flags));
+}
+
+static void end_effect(void) {
+    said("End", METHOD(effect, 67, EFFECT_PLAIN)(effect));
+}
+
+static void edges(void) {
+    D3DXHANDLE a, b, texture_block, empty;
+    float one = 10;
+    said("SetFloat", METHOD(effect, 30, FLOAT_OF)(effect, named("one"), one));
+    begin_block();
+    set_float("one", 100);
+    set_value("v", 200, 16);
+    said("SetValue v1", METHOD(effect, 78, RAW)(effect, named("v"), &one, 16, 4));
+    set_float("one", 101);
+    a = end_block("a");
+    apply("a", a);
+    values_of("one", 1);
+    values_of("v", 16);
+    /* 記録の中の Apply は値をすぐ変えるか。 */
+    set_float("one", 10);
+    begin_block();
+    apply("inside", a);
+    values_of("one", 1);
+    b = end_block("b");
+    values_of("one", 1);
+    apply("b", b);
+    values_of("one", 1);
+    delete_block("a", a);
+    delete_block("a again", a);
+    apply("a deleted", a);
+    apply("b after a", b);
+    values_of("one", 1);
+    delete_block("b", b);
+    begin_block();
+    empty = end_block("empty");
+    apply("empty", empty);
+    delete_block("empty", empty);
+    delete_block("empty again", empty);
+    /* テクスチャの参照。 */
+    said("SetTexture", METHOD(effect, 52, OBJECT_SET)(effect, named("t"), &textures[1]));
+    begin_block();
+    said("SetTexture", METHOD(effect, 52, OBJECT_SET)(effect, named("t"), &textures[0]));
+    said("SetTexture", METHOD(effect, 52, OBJECT_SET)(effect, named("t"), &textures[0]));
+    said("SetTexture null", METHOD(effect, 52, OBJECT_SET)(effect, named("t"), NULL));
+    said("SetTexture", METHOD(effect, 52, OBJECT_SET)(effect, named("t"), &textures[0]));
+    texture_block = end_block("texture");
+    apply("texture", texture_block);
+    apply("texture again", texture_block);
+    delete_block("texture", texture_block);
+    /* 記録の中の失敗する呼び出し。 */
+    begin_block();
+    said("SetFloat null", METHOD(effect, 30, FLOAT_OF)(effect, NULL, 1));
+    said("SetValue short", METHOD(effect, 20, VALUE_OF)(effect, named("v"), &one, 4));
+    a = end_block("failed");
+    apply("failed", a);
+    delete_block("failed", a);
+    /* Begin とパスの中。 */
+    begin_effect(1);
+    begin_block();
+    a = end_block("inside begin");
+    end_effect();
+    begin_block();
+    set_float("one", 600);
+    begin_effect(1);
+    said("BeginPass", METHOD(effect, 64, PASS)(effect, 0));
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    said("EndPass", METHOD(effect, 66, EFFECT_PLAIN)(effect));
+    end_effect();
+    a = end_block("around begin");
+    values_of("one", 1);
+    begin_effect(1);
+    said("BeginPass", METHOD(effect, 64, PASS)(effect, 0));
+    apply("in pass", a);
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    said("EndPass", METHOD(effect, 66, EFFECT_PLAIN)(effect));
+    end_effect();
+    values_of("one", 1);
+    /* 値が同じでも送り直すか。 */
+    begin_block();
+    set_value("v", 900, 16);
+    b = end_block("v block");
+    apply("v", b);
+    begin_effect(1);
+    said("BeginPass", METHOD(effect, 64, PASS)(effect, 0));
+    apply("v in pass", b);
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    said("EndPass", METHOD(effect, 66, EFFECT_PLAIN)(effect));
+    end_effect();
+}
+
+static void techniques(void) {
+    D3DXHANDLE block, current;
+    void *errors = NULL;
+    effect = NULL;
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, VALID_EFFECT, sizeof VALID_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
+    if (effect == NULL) {
+        return;
+    }
+    current = METHOD(effect, 59, CURRENT_OF)(effect);
+    handle("current", current);
+    begin_block();
+    said("SetTechnique", METHOD(effect, 58, CHOOSE)(effect, METHOD(effect, 12, TECHNIQUE_AT)(effect, 1)));
+    handle("inside", METHOD(effect, 59, CURRENT_OF)(effect));
+    block = end_block("technique");
+    handle("after end", METHOD(effect, 59, CURRENT_OF)(effect));
+    said("SetTechnique", METHOD(effect, 58, CHOOSE)(effect, current));
+    apply("technique", block);
+    handle("after apply", METHOD(effect, 59, CURRENT_OF)(effect));
+    line("Release", METHOD(effect, 2, COUNTED)(effect));
+}
+
 void entry(void) {
     void *errors = NULL;
     (void)plain_font;
@@ -197,6 +314,13 @@ void entry(void) {
         basics();
         line("Release", METHOD(effect, 2, COUNTED)(effect));
     }
+    effect = NULL;
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, MORE_EFFECT, sizeof MORE_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
+    if (effect != NULL) {
+        edges();
+        line("Release", METHOD(effect, 2, COUNTED)(effect));
+    }
+    techniques();
     put("d3dxfxblock: end\r\n");
     ExitProcess(42);
 }
