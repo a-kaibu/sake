@@ -121,6 +121,10 @@ impl Desks for UserDesks {
 }
 
 impl Desk for UserDesk<'_> {
+    fn detached(&self, feed: u32) -> bool {
+        self.user.detached(feed)
+    }
+
     fn front(&self, window: Option<Hwnd>) -> Front {
         needs::front_of(self.user, window)
     }

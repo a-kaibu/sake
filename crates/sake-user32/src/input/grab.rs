@@ -1,6 +1,6 @@
 //! DirectInput の排他の取得 (DISCL_EXCLUSIVE): その装置の入力を普通のメッセージにせず、マウスではカーソルを隠して
 //! ウィンドウの中央へ置き、やめると表示の数と位置を戻す。取得は、プロセスのその装置の生の入力の登録を置き換え、やめると登録は
-//! 無くなる。取得の後にアプリが登録し直すと、入力は DirectInput でなくアプリへ届く (Windows 実機 guest/dinputexcl.golden)。
+//! 無くなる。取得の後にアプリが登録するか取り消すと、取り直すまで入力は DirectInput でなくアプリへ届き、装置の状態は 0 (Windows 実機 guest/dinputexcl.golden)。
 
 use kome::ProcessId;
 use sake_geom::Point;
@@ -14,27 +14,36 @@ use crate::User;
 /// 排他のマウス一つにつき、表示の数を減らす回数。
 const HIDES: i32 = 2;
 
-/// プロセス `process` が、キーボード (`keyboard`) かマウスの生の入力を登録しているか。
-pub(super) fn registered(inputs: &BTreeMap<ProcessId, Registrations>, keyboard: bool, process: ProcessId) -> bool {
-    inputs.get(&process).is_some_and(|devices| devices.0.contains_key(&usage(keyboard)))
+/// プロセス `process` が、取得の後にキーボード (`keyboard`) かマウスの生の入力を登録か取り消しをしたか。
+pub(super) fn replaced(inputs: &BTreeMap<ProcessId, Registrations>, keyboard: bool, process: ProcessId) -> bool {
+    inputs.get(&process).is_some_and(|devices| devices.1.contains(&(PAGE_GENERIC, usage(keyboard))))
 }
 
 /// キーボード (`keyboard`) かマウスの生の入力の使い道。
-const fn usage(keyboard: bool) -> (u16, u16) {
-    (PAGE_GENERIC, if keyboard { USAGE_KEYBOARD } else { USAGE_MOUSE })
+const fn usage(keyboard: bool) -> u16 {
+    if keyboard { USAGE_KEYBOARD } else { USAGE_MOUSE }
 }
 
 impl User {
     /// キーボード (`keyboard`) かマウスの入力を、排他の取得が普通のメッセージから取っているか。
     pub(super) fn grabbed(&self, keyboard: bool) -> bool {
-        self.desktop.feeds.grabbed(keyboard, |process| registered(&self.raw_inputs, keyboard, process))
+        self.desktop.feeds.grabbed(keyboard, |process| replaced(&self.raw_inputs, keyboard, process))
     }
 
     /// プロセス `process` のキーボード (`keyboard`) かマウスの生の入力の登録を無くす。
     fn unregister(&mut self, keyboard: bool, process: ProcessId) {
         if let Some(devices) = self.raw_inputs.get_mut(&process) {
-            devices.0.remove(&usage(keyboard));
+            devices.forget(usage(keyboard));
         }
+    }
+
+    /// 行き先 `number` の排他の取得が、アプリの生の入力の登録か取り消しで入力を受けなくなったか。
+    ///
+    /// # 契約
+    /// - 後: 排他に取得していて、取得の後にそのプロセスが登録か取り消しをしたときだけ真 @test(sake::guests dinputexcl::the_default_host_matches_windows)
+    #[must_use]
+    pub fn detached(&self, number: u32) -> bool {
+        self.desktop.feeds.grab_of(number).is_some_and(|(listener, grab)| replaced(&self.raw_inputs, listener == Listener::Keyboard, grab.process))
     }
 
     /// ウィンドウ `hwnd` が `now` 回目に活性でなくなった: 結び付いた排他の取得をやめ、取得を失う装置の立てるイベントを返す。

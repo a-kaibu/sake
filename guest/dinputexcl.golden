@@ -96,7 +96,7 @@ unacquired:
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000200
     wparam=0x00000000
 unacquired.pumped:
@@ -108,13 +108,13 @@ after:
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000200
     wparam=0x00000000
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000201
     wparam=0x00000001
   async.left=0x00000001
@@ -126,7 +126,7 @@ after:
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000202
     wparam=0x00000000
   message=0x00000084
@@ -149,7 +149,7 @@ keyboard:
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000200
     wparam=0x00000000
   async.a=0x00000001
@@ -180,7 +180,6 @@ raw.exclusive:
   async.a=0x00000001
   sync.a=0x00000001
   state.down=0x00000000 error=0x000004d2
-  key=0x0000001e
   message=0x000000ff
     wparam=0x00000000
   message=0x00000101
@@ -194,7 +193,6 @@ raw.after:
   async.a=0x00000001
   sync.a=0x00000001
   state.down=0x8007000c error=0x000004d2
-  key=0x0000001e
   message=0x00000101
     wparam=0x00000041
 raw.acquire=0x00000000 error=0x00000000
@@ -206,10 +204,15 @@ raw.again:
 raw.register.again=0x00000001
 raw.remove=0x00000001
 raw.removed:
+  message=0x00000100
+    wparam=0x00000041
+  message=0x00000102
+    wparam=0x00000061
   async.a=0x00000001
-  sync.a=0x00000000
+  sync.a=0x00000001
   state.down=0x00000000 error=0x000004d2
-  key=0x0000001e
+  message=0x00000101
+    wparam=0x00000041
 raw.keyboard.end=0x00000000 error=0x000004d2
 lose.acquire=0x00000000 error=0x00000000
 lose.foreground=0x00000001
@@ -254,7 +257,7 @@ raw.exclusive:
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000200
     wparam=0x00000000
   message=0x000000ff
@@ -262,21 +265,21 @@ raw.exclusive:
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000201
     wparam=0x00000001
   async.left=0x00000001
   state.down=0x00000000 error=0x000004d2
-  word=0x00000003
-  word=0x00000002
   word=0x00000000
-  word=0x00000080
+  word=0x00000000
+  word=0x00000000
+  word=0x00000000
   message=0x000000ff
     wparam=0x00000000
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000202
     wparam=0x00000000
   message=0x000000ff
@@ -288,26 +291,26 @@ raw.exclusive:
   state.up=0x00000000 error=0x000004d2
   word=0x00000000
   word=0x00000000
-  word=0x00000078
+  word=0x00000000
   word=0x00000000
 raw.unacquire=0x00000000 error=0x000004d2
 raw.after:
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000200
     wparam=0x00000000
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000200
     wparam=0x00000000
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000201
     wparam=0x00000001
   async.left=0x00000001
@@ -319,7 +322,7 @@ raw.after:
   message=0x00000084
     wparam=0x00000000
   message=0x00000020
-    wparam=0x00010002
+    wparam=0x00000001
   message=0x00000202
     wparam=0x00000000
   message=0x00000084
@@ -347,21 +350,41 @@ raw.again:
 raw.register.again=0x00000001
 raw.remove=0x00000001
 raw.removed:
+  message=0x00000084
+    wparam=0x00000000
+  message=0x00000020
+    wparam=0x00000001
+  message=0x00000200
+    wparam=0x00000000
+  message=0x00000084
+    wparam=0x00000000
+  message=0x00000020
+    wparam=0x00000001
+  message=0x00000201
+    wparam=0x00000001
   async.left=0x00000001
   state.down=0x00000000 error=0x000004d2
-  word=0x00000003
-  word=0x00000002
   word=0x00000000
-  word=0x00000080
+  word=0x00000000
+  word=0x00000000
+  word=0x00000000
+  message=0x00000084
+    wparam=0x00000000
+  message=0x00000020
+    wparam=0x00000001
+  message=0x00000202
+    wparam=0x00000000
+  message=0x00000084
+    wparam=0x00000000
+  message=0x0000020a
+    wparam=0x00780000
   state.up=0x00000000 error=0x000004d2
   word=0x00000000
   word=0x00000000
-  word=0x00000078
+  word=0x00000000
   word=0x00000000
 release=0x00000000
 released:
   count=0x00000000
-  x=0x00000099
-  y=0x000000b6
   capture=0x00000000
 dinputexcl: end

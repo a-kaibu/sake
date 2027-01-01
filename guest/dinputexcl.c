@@ -48,7 +48,8 @@ IMPORT BOOL WINAPI RegisterRawInputDevices(const RAWDEVICE *devices, UINT count,
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (recording && ((msg >= WM_KEYFIRST && msg <= WM_KEYLAST) || (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_SETCURSOR || msg == WM_NCHITTEST || msg == WM_INPUT)) {
         line("  message", msg);
-        line("    wparam", (DWORD)wparam);
+        /* WM_SETCURSOR の wparam はウィンドウのハンドル (値は環境で違う) なので、このウィンドウかを書く。 */
+        line("    wparam", msg == WM_SETCURSOR ? (DWORD)((HWND)wparam == window) : (DWORD)wparam);
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
@@ -404,7 +405,7 @@ void entry(void) {
     lose(mouse);
     raw(mouse, 2, play_mouse);
     line("release", SLOT(mouse, 2, REFFN)(mouse));
-    cursor("released");
+    cursor_at("released", FALSE);
     leave_keyboard_last();
     put("dinputexcl: end\r\n");
     ExitProcess(42);

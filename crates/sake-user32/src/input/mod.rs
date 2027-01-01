@@ -590,7 +590,7 @@ struct KeyEvent {
 fn report(user: &mut User, env: &mut Env<'_>, report: feeds::Report) -> Result<(), End> {
     let time = TickCount::at(env.kernel.now()).get();
     let User { desktop, windows, marks, raw_inputs, .. } = user;
-    let replaced = |keyboard, process| grab::registered(raw_inputs, keyboard, process);
+    let replaced = |keyboard, process| grab::replaced(raw_inputs, keyboard, process);
     let alarms = desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|_| marks.deactivations(hwnd)), replaced);
     ring(env, alarms)
 }

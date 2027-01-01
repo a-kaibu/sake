@@ -140,6 +140,11 @@ impl Feeds {
         watch.grab.take().map(|grab| (watch.listener, grab))
     }
 
+    /// 番号 `number` の行き先の装置の種類と、排他の取得の持ち物。
+    pub(crate) fn grab_of(&self, number: u32) -> Option<(Listener, Grab)> {
+        self.watches.get(&number).and_then(|watch| watch.grab.map(|grab| (watch.listener, grab)))
+    }
+
     /// ウィンドウ `hwnd` に結び付いた排他の取得の行き先の番号。
     pub(crate) fn grabbed_by(&self, hwnd: Hwnd) -> Vec<u32> {
         let mut numbers = Vec::new();

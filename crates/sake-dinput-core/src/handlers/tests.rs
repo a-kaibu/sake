@@ -39,6 +39,10 @@ struct FakeDesk {
 }
 
 impl Desk for &mut FakeDesk {
+    fn detached(&self, _: u32) -> bool {
+        false
+    }
+
     fn front(&self, window: Option<Hwnd>) -> Front {
         Front { hwnd: Some(Hwnd(1)), losses: window.map(|_| 0) }
     }
