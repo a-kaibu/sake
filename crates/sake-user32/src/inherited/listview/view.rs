@@ -103,7 +103,7 @@ pub(super) fn label_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Re
     let (width, _) = measure_wide(ctx, hwnd, &text)?;
     // 項目の文字の矩形は DrawText の幅で、詰め幅が入る (CI の Windows、guest/segwidth.golden)。
     let font = font_of(ctx, hwnd)?;
-    let width = width.saturating_add(crate::msgbox::measured(ctx, font, |ctx, dc| crate::drawtext::kerned_by(ctx, API, dc.0, &text, false))?);
+    let width = crate::msgbox::measured(ctx, font, |ctx, dc| Ok(crate::drawtext::kerns(ctx, API, dc.0, &text, false)?.total(width)))?;
     let icon = sake_user32_core::listview::images::width(state_of(ctx.dll_mut(), hwnd)?.images);
     Ok(Label { text: width, column, icon })
 }

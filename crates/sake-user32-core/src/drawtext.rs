@@ -6,6 +6,7 @@ use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
 use sake_raster::gdi::region::Area;
 
+pub mod kerns;
 pub mod wrap;
 #[cfg(kani)]
 mod proofs;
@@ -115,24 +116,6 @@ impl TabStep {
             None => None,
         }
     }
-}
-
-/// 詰めをかける単位の、続く文字の並び。行の終わりとタブで分け、下線の印では分けない。
-///
-/// # 契約
-/// - 後: 並びの文字を順につなぐと、全ての文字 @test(kerning_runs_keep_every_letter)
-#[must_use]
-pub fn kerning_runs(text: impl Iterator<Item = Piece>) -> Vec<Vec<u16>> {
-    let (mut runs, mut run) = (Vec::new(), Vec::new());
-    for next in text {
-        match next {
-            Piece::Letter(letter) => run.push(letter),
-            Piece::Mark => {}
-            Piece::Break | Piece::Tab => runs.push(core::mem::take(&mut run)),
-        }
-    }
-    runs.push(run);
-    runs
 }
 
 /// 幅の決まった一つ分。

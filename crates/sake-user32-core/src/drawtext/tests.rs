@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_raster::gdi::region::Area;
 
-use super::{Advance, Align, Laid, Line, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, kerning_runs, pieces, placed};
+use super::{Advance, Align, Laid, Line, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, pieces, placed};
 use super::wrap::{Glyph, class_of, rows, rows_within, wrapped};
 use super::wrap::paragraph::{Height, Item, backgrounds, kept, paragraph};
 
@@ -215,17 +215,5 @@ proptest! {
             prop_assert_eq!(area.bottom, area.top.saturating_add(height));
             prop_assert_eq!(area.left, 3);
         }
-    }
-}
-
-proptest! {
-    /// 詰めの単位は全ての文字を順に保ち、行の終わりとタブの数より一つ多い。
-    #[test]
-    fn kerning_runs_keep_every_letter(text in proptest::collection::vec(prop_oneof![Just(Piece::Break), Just(Piece::Tab), Just(Piece::Mark), any::<u16>().prop_map(Piece::Letter)], 0..24)) {
-        let runs = kerning_runs(text.iter().copied());
-        let letters: Vec<u16> = text.iter().filter_map(|piece| match piece { Piece::Letter(letter) => Some(*letter), Piece::Break | Piece::Tab | Piece::Mark => None }).collect();
-        let cuts = text.iter().filter(|piece| matches!(piece, Piece::Break | Piece::Tab)).count();
-        prop_assert_eq!(runs.concat(), letters);
-        prop_assert_eq!(runs.len(), cuts.saturating_add(1));
     }
 }

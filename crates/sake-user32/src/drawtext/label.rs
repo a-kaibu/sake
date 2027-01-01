@@ -45,7 +45,7 @@ pub(super) fn measure(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect): (u32
     let size = needs::text_extent(ctx, API, dc, &bytes)?;
     let (width, height) = size;
     let units = codepage::wide(&bytes, ctx.core().code_page).ok_or(unsupported(API, User32Case::UnreadableDrawText))?;
-    let width = width.saturating_add(super::kerned_by(ctx, API, dc, &units, false)?);
+    let width = super::kerns(ctx, API, dc, &units, false)?.total(width);
     let found = wrapped(Point { x: left, y: top }, Size { width, height });
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &found.bytes()).or_unsupported(API, User32Case::UnwritableRect)?;
     ctx.set_last_error(WinError::SUCCESS)?;

@@ -7,7 +7,6 @@
 //! - 背景を塗る DC では、行ごとに行の幅と高さの長方形を背景の色で塗る (空の行は塗らない)。
 //! - DT_NOCLIP が無ければ長方形の中だけに描く。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_geom::Point;
 use sake_user32_core::drawtext::wrap::{self, paragraph::{Height, Item, backgrounds, kept, paragraph}};
 use sake_user32_core::drawtext::{Align, Metrics, Piece, TabStep, pieces};
@@ -59,13 +58,13 @@ pub(super) const fn style_of(flags: u32) -> Option<Style> {
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<Vec<Item>, End>)]
 fn items(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<Vec<Item>, End> {
     let mut items = Vec::with_capacity(text.len());
-    let mut kerns = super::kerns(ctx, API, dc, text, marks)?.into_iter();
+    let mut kerns = super::kerns(ctx, API, dc, text, marks)?;
     for next in pieces(text, marks) {
         items.push(match next {
             Piece::Break => Item::Break,
             Piece::Tab => Item::Tab,
             Piece::Mark => Item::Mark,
-            Piece::Letter(letter) => Item::Letter { letter, width: text_letter(ctx, API, dc, letter)?, kern: kerns.next().absent(Absent::PastEnd, 0), class: wrap::class_of(letter).map_err(|why| refused(API, why))? },
+            Piece::Letter(letter) => Item::Letter { letter, width: text_letter(ctx, API, dc, letter)?, kern: kerns.take(), class: wrap::class_of(letter).map_err(|why| refused(API, why))? },
         });
     }
     Ok(items)
