@@ -158,7 +158,7 @@ static SURFACE *made_as(DWORD caps, DWORD size, DWORD flags, DWORD bits, DWORD r
     return made;
 }
 
-/* 番号 5・6・10 の画素をキーの色にする。 */
+/* 番号 5・6・10 の画素をキーの色に、番号 9 の画素をキーの色の一番上の桁だけを替えた値にする。 */
 static void fill_texels(SURFACE *made, DWORD bytes, DWORD key) {
     BYTE *bits = lock(made, 0x21);
     DWORD x, y, at;
@@ -168,6 +168,9 @@ static void fill_texels(SURFACE *made, DWORD bytes, DWORD key) {
             DWORD value = index * (bytes == 4 ? 0x13172b3du : 0x1357u) + (bytes == 4 ? 0x80402010u : 0x8421u);
             if (index == 5 || index == 6 || index == 10) {
                 value = key;
+            }
+            if (index == 9) {
+                value = key ^ (bytes == 4 ? 0xff000000u : 0x8000u);
             }
             for (at = 0; at < bytes; at++) {
                 bits[y * (DWORD)desc.pitch + x * bytes + at] = (BYTE)(value >> (8 * at));
@@ -239,6 +242,8 @@ static void scenes(void) {
     shown("a1r5g5b5", 0x41, 16, 0x7c00, 0x3e0, 0x1f, 0x8000, 0x7c1f);
     shown("x8r8g8b8", 0x40, 32, 0xff0000, 0xff00, 0xff, 0, 0x00ff00ffu);
     shown("a8r8g8b8", 0x41, 32, 0xff0000, 0xff00, 0xff, 0xff000000u, 0xc0ff00ffu);
+    shown("a8r8g8b8-clear", 0x41, 32, 0xff0000, 0xff00, 0xff, 0xff000000u, 0x00ff00ffu);
+    shown("x1r5g5b5-top", 0x40, 16, 0x7c00, 0x3e0, 0x1f, 0, 0xfc1f);
 }
 
 void entry(void) {
