@@ -5830,6 +5830,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64dinputmethods"
+about = "x64 の DINPUT.dll のゲスト (`guest/x64dinputmethods.c`、場面は dinputmethods と同じ)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "dinputnotify"
 about = "DirectInput 8 のキーボードとマウスの SetEventNotification のゲスト (`guest/dinputnotify.c`)。"
 golden = true
@@ -8444,6 +8452,14 @@ codepage = 1252
 name = "dinput7"
 about = "DINPUT.dll の DirectInputCreateEx と CreateDeviceEx (版と IID の行列・照会・DISCL_NOWINKEY の協調レベル) のゲスト (`guest/dinput7.c`、体験版 4025)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64dinput7"
+about = "x64 の DINPUT.dll のゲスト (`guest/x64dinput7.c`、場面は dinput7 と同じ)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -16866,6 +16882,17 @@ golden = true
 [[guest]]
 name = "x64crtbegin"
 about = "x64 の msvcrt の _beginthread と _endthread のゲスト (`guest/x64crtbegin.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "crtfind"
+about = "msvcrt の _msize・_aligned_*・qsort_s・bsearch_s・_lfind・_lsearch・_memccpy・_swab・_strset・_rotl のゲスト (`guest/crtfind.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtfind"
+about = "x64 の msvcrt の探索とバイトの関数のゲスト (`guest/x64crtfind.c`)。"
 golden = true
 machine = "x64"
 

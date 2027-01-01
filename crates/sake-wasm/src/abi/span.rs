@@ -25,13 +25,68 @@ impl<A: Address> Span<A> {
     }
 }
 
-/// 実行中のブロックが占める頁と、翻訳したときの世代 (二頁まで)。書き込みの後に世代が変わって
+/// 一つの module に取り込める呼び出し先の範囲の数。
+pub const CALLEES_MOST: usize = 4;
+
+/// 一つの module の命令が占める範囲: 入口から続く範囲と、取り込んだ呼び出し先の範囲 (互いに離れていてよい)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spans<A = u32> {
+    /// 入口から続く範囲。
+    pub first: Span<A>,
+    callees: [Option<Span<A>>; CALLEES_MOST],
+}
+
+impl<A: Copy> Spans<A> {
+    /// 続いた一つの範囲だけ。
+    ///
+    /// # 契約
+    /// - 後: `first` だけの範囲の列 @test(spans_overlap_exactly_where_any_of_them_does)
+    #[must_use]
+    pub const fn one(first: Span<A>) -> Self {
+        Spans { first, callees: [None; CALLEES_MOST] }
+    }
+
+    /// 呼び出し先の範囲 `callee` を足したもの。
+    ///
+    /// # 契約
+    /// - 拒む: 呼び出し先が [`CALLEES_MOST`] 個あれば `None`
+    /// - 後: 今の範囲と `callee` @test(spans_overlap_exactly_where_any_of_them_does)
+    #[must_use]
+    pub fn with(mut self, callee: Span<A>) -> Option<Self> {
+        *self.callees.iter_mut().find(|slot| slot.is_none())? = Some(callee);
+        Some(self)
+    }
+
+    /// 全ての範囲 (先頭が最初)。
+    ///
+    /// # 契約
+    /// - 後: 入口からの範囲と、足した順の呼び出し先の範囲 @test(spans_overlap_exactly_where_any_of_them_does)
+    pub fn iter(&self) -> impl Iterator<Item = Span<A>> {
+        core::iter::once(self.first).chain(self.callees.into_iter().flatten())
+    }
+}
+
+impl<A: Address> Spans<A> {
+    /// `addr` から `len` バイトがどれかの範囲と重なるか。
+    ///
+    /// # 契約
+    /// - 後: どれかの範囲の [`Span::overlaps`] @test(spans_overlap_exactly_where_any_of_them_does)
+    #[must_use]
+    pub fn overlaps(self, addr: A, len: u32) -> bool {
+        self.iter().any(|span| span.overlaps(addr, len))
+    }
+}
+
+/// 一つの module が見張れる頁の数: 範囲ごとに二頁まで。
+pub const PAGES_MOST: usize = 2 * (1 + CALLEES_MOST);
+
+/// 実行中のブロックが占める頁と、翻訳したときの世代 ([`PAGES_MOST`] 頁まで)。書き込みの後に世代が変わって
 /// いれば、どのアドレス (別名を含む) からの書き込みでも、ブロックの命令のバイトが変わったかも
 /// しれない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Watch<P = Page> {
     pub(super) first: Held<P>,
-    pub(super) second: Option<Held<P>>,
+    pub(super) more: [Option<Held<P>>; PAGES_MOST - 1],
 }
 
 /// 頁と、翻訳したときのその頁の世代 (組にしないのは、総称の型の導いた `Clone` が組の欄で Flux を止めるため)。
@@ -42,52 +97,67 @@ pub(super) struct Held<P> {
 }
 
 impl<P: Copy> Watch<P> {
-    /// 頁と世代の列から作る。三頁以上なら `None` (そのブロックは置かない)。
+    /// 頁と世代の列から作る。[`PAGES_MOST`] を超えたら `None` (そのブロックは置かない)。
     ///
     /// # 契約
-    /// - 拒む: 頁が無いか三頁以上なら `None`
-    /// - 後: 一頁か二頁の頁と翻訳したときの世代 @test(a_write_through_an_alias_rewrites_the_running_block)
+    /// - 拒む: 頁が無いか [`PAGES_MOST`] を超えれば `None`
+    /// - 後: 与えた順の頁と翻訳したときの世代 @test(a_write_through_an_alias_rewrites_the_running_block) @test(a_watch_changes_exactly_when_one_of_its_pages_does)
     #[must_use]
-    pub const fn new(pages: &[(P, Generation)]) -> Option<Self> {
-        match *pages {
-            [(page, generation)] => Some(Watch { first: Held { page, generation }, second: None }),
-            [(page, generation), (next, after)] => Some(Watch { first: Held { page, generation }, second: Some(Held { page: next, generation: after }) }),
-            [] | [_, _, _, ..] => None,
+    pub fn new(pages: &[(P, Generation)]) -> Option<Self> {
+        let (&(page, generation), rest) = pages.split_first()?;
+        let mut more = [None; PAGES_MOST - 1];
+        if rest.len() > more.len() {
+            return None;
         }
+        for (slot, &(page, generation)) in more.iter_mut().zip(rest) {
+            *slot = Some(Held { page, generation });
+        }
+        Some(Watch { first: Held { page, generation }, more })
+    }
+
+    fn held(&self) -> impl Iterator<Item = Held<P>> {
+        core::iter::once(self.first).chain(self.more.into_iter().flatten())
     }
 
     /// 占める頁。
     ///
     /// # 契約
-    /// - 後: 占める頁 (一つ目、あれば二つ目) @test(a_write_through_an_alias_rewrites_the_running_block)
+    /// - 後: 占める頁 (作ったときの順) @test(a_write_through_an_alias_rewrites_the_running_block)
     pub fn pages(&self) -> impl Iterator<Item = P> {
-        core::iter::once(self.first).chain(self.second).map(|held| held.page)
+        self.held().map(|held| held.page)
     }
 
     /// 占める頁と、翻訳したときのその頁の対応と保護 ([`Generation::map`])。
     ///
     /// # 契約
-    /// - 後: 占める頁 (一つ目、あれば二つ目) と、翻訳したときのその頁の対応と保護 @test(a_remapped_linked_block_between_runs_runs_the_new_code)
+    /// - 後: 占める頁 (作ったときの順) と、翻訳したときのその頁の対応と保護 @test(a_remapped_linked_block_between_runs_runs_the_new_code)
     pub fn mappings(&self) -> impl Iterator<Item = (P, MapId)> {
-        core::iter::once(self.first).chain(self.second).map(|held| (held.page, held.generation.map))
+        self.held().map(|held| (held.page, held.generation.map))
     }
 
     /// どれかの頁の世代が変わったか。
     ///
     /// # 契約
-    /// - 後: どれかの頁の `bus` の今の世代が、翻訳したときの世代と違うか @test(a_write_through_an_alias_rewrites_the_running_block)
+    /// - 後: どれかの頁の `bus` の今の世代が、翻訳したときの世代と違うか @test(a_write_through_an_alias_rewrites_the_running_block) @test(a_watch_changes_exactly_when_one_of_its_pages_does)
     #[must_use]
     pub fn changed<A, B: Backing<A, P> + ?Sized>(&self, bus: &B) -> bool {
-        let moved = |held: Held<P>| bus.generation(held.page) != held.generation;
-        moved(self.first) || self.second.is_some_and(moved)
+        self.differs(|page| bus.generation(page))
+    }
+
+    /// `now` の答える世代が、どれかの頁で翻訳したときの世代と違うか。
+    fn differs<F: Fn(P) -> Generation>(&self, now: F) -> bool {
+        self.held().any(|held| now(held.page) != held.generation)
     }
 }
 
 /// 実行中のブロックの命令: 占めるバイトと、占める頁の世代。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Running<A = u32, P = Page> {
-    /// 命令が占めるバイト。
-    pub span: Span<A>,
+    /// 命令が占める範囲。
+    pub span: Spans<A>,
     /// 命令が占める頁の世代。
     pub watch: Watch<P>,
 }
+
+#[cfg(test)]
+mod tests;
