@@ -42,12 +42,13 @@ const API: &str = "TabProc";
 const WM_GETTEXT: u32 = 0x000D;
 /// COLOR_BTNTEXT。
 const BUTTON_TEXT: u8 = 18;
-/// TCM_GETITEMCOUNT・TCM_GETITEMA・TCM_SETITEMA・TCM_INSERTITEMA・TCM_INSERTITEMW・TCM_GETCURSEL・TCM_SETCURSEL・TCM_ADJUSTRECT・TCM_HIGHLIGHTITEM。
+/// TCM_GETITEMCOUNT・TCM_GETITEMA・TCM_SETITEMA・TCM_INSERTITEMA・TCM_INSERTITEMW・TCM_DELETEITEM・TCM_GETCURSEL・TCM_SETCURSEL・TCM_ADJUSTRECT・TCM_HIGHLIGHTITEM。
 const TCM_GETITEMCOUNT: u32 = 0x1304;
 const TCM_GETITEMA: u32 = 0x1305;
 const TCM_SETITEMA: u32 = 0x1306;
 const TCM_INSERTITEMA: u32 = 0x1307;
 const TCM_INSERTITEMW: u32 = 0x133E;
+const TCM_DELETEITEM: u32 = 0x1308;
 const TCM_GETCURSEL: u32 = 0x130B;
 const TCM_SETCURSEL: u32 = 0x130C;
 const TCM_ADJUSTRECT: u32 = 0x1328;
@@ -131,7 +132,7 @@ fn state_of(user: &mut User, holder: Holder) -> Result<&mut Tab, End> {
 pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
     // 見えるタブの見出しやフォントを替えると描き直しが要る (Windows で測っていない)。
-    if holder.visible && matches!(message.0, TCM_INSERTITEMA | TCM_INSERTITEMW | TCM_SETITEMA | TCM_HIGHLIGHTITEM | WM_SETFONT | WM_STYLECHANGED) {
+    if holder.visible && matches!(message.0, TCM_SETITEMA | TCM_HIGHLIGHTITEM | WM_SETFONT | WM_STYLECHANGED) {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     match message.0 {
@@ -163,6 +164,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             Ok(Reply::Return(if tab.items.is_empty() { NONE } else { tab.selected }))
         }
         TCM_SETCURSEL => selection::choose(ctx, holder, wparam.0),
+        TCM_DELETEITEM => selection::delete(ctx, holder, wparam.0),
         TCM_GETTOOLTIPS | TCM_SETTOOLTIPS => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.tooltips(message.0, wparam.0))),
         TCM_GETITEMRECT => view::item_rect(ctx, holder, wparam.0, lparam.0),
         owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT | owner::TCM_SETMINTABWIDTH => owner::message(ctx, holder, message.0, wparam.0, lparam.0),

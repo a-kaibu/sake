@@ -5,7 +5,7 @@ use sake_winapi::step::Step;
 
 use super::messages::{DWLP_MSGRESULT, PSP_USECALLBACK, PSPCB_CREATE, SWP_NOMOVE, SWP_NOSIZE, TCM_SETCURSEL, WM_NCPAINT};
 use super::{
-    After, Asked, Closing, Export, Frame, Next, Procedure, Request, Returns, Sheet, Sheets, Slot, Switch, Target, Told, Turn, activation, apply, call, closing, done, guest_call, open_of, page_fields, paging, placing, refused, value,
+    After, Asked, Closing, Export, Frame, Next, Procedure, Request, Returns, Sheet, Sheets, Slot, Switch, Target, Told, Turn, activation, apply, call, closing, done, guest_call, open_of, page_fields, pagelist, paging, placing, refused, value,
 };
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
@@ -64,6 +64,9 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     match stage {
         Stage::Deselecting { switch } => {
             closing::accepted(result)?;
+            if let Asked::Removal { .. } = switch.answer {
+                return pagelist::delete_current(state, switch);
+            }
             let Switch { closing, index, answer } = switch;
             let turn = Turn { hwnd: closing.hwnd, index, after: After::Switching { closing, answer } };
             Ok(turned(vec![(closing.header, "切り替えの PSHNOTIFY")], turn))
@@ -82,7 +85,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             }
             let [_, flags, _, _, _, _, _, _, callback, _] = page_fields(&mut state.guest, next.copy)?;
             if flags & PSP_USECALLBACK == 0 {
-                return create_shown(state, turn, next.copy);
+                return create_shown(state, turn, next);
             }
             guest_call(callback, vec![0, PSPCB_CREATE, next.copy], Stage::Permitted { turn })
         }
@@ -91,7 +94,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
                 return Err(refused(Comctl32Case::SheetRefusedPage));
             }
             let next = slot(state, turn.hwnd, turn.index)?.ok_or_else(pages)?;
-            create_shown(state, turn, next.copy)
+            create_shown(state, turn, next)
         }
         Stage::Added { turn } => {
             if result == 0 {
@@ -116,6 +119,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         }
         Stage::Covered { frame } => covered(state, frame),
         Stage::Exposed { frame } => activation::choose(frame),
+        Stage::Switched { closing, answer: Asked::Removal { handle, template } } => pagelist::destroy(state, closing.hwnd, closing.page, handle, template),
         Stage::Switched { closing, answer } => switched(closing, answer),
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
         Stage::Framed => done(0),
@@ -134,16 +138,18 @@ pub(super) fn turned(free: Returns, turn: Turn) -> Step<Request, Next> {
 pub(super) fn covered(state: &mut Sheets<'_>, frame: Frame) -> Procedure {
     if let (Some(open), After::Switching { closing, .. }) = (state.sheets.get_mut(&frame.hwnd), frame.after) {
         open.switching = false;
-        open.hidden = if closing.page == frame.page { 0 } else { closing.page };
+        // 消すページは隠して描き直させず、壊す。
+        let removed = matches!(frame.after, After::Switching { answer: Asked::Removal { .. }, .. });
+        open.hidden = if closing.page == frame.page || removed { 0 } else { closing.page };
     }
     // 見せ隠しの間に 0 と答えた消去は、次のシートの WM_PAINT でもう一度届く (guest/sheettabs.golden の erased 1)。
     call(Export::EraseAgain, vec![frame.hwnd], Stage::Exposed { frame })
 }
 
-/// 写しが `copy` の切り替える先のページを作る。
-fn create_shown(state: &mut Sheets<'_>, turn: Turn, copy: u32) -> Procedure {
+/// 切り替える先のページ `page` を作る。
+fn create_shown(state: &mut Sheets<'_>, turn: Turn, page: Slot) -> Procedure {
     let shown = open_of(state.sheets, turn.hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
-    paging::create_page(state, Sheet { page: copy, ..shown.sheet }, turn.hwnd, turn.index, Stage::Added { turn })
+    paging::create_page(state, Sheet { page: page.copy, ..shown.sheet }, turn.hwnd, page.template, Stage::Added { turn })
 }
 
 /// 切り替える先のページのウィンドウ `window` を置いて一番上にする。`first` は作ったばかりか。
@@ -190,6 +196,7 @@ pub(super) fn uncovered(state: &mut Sheets<'_>, hwnd: u32) -> Procedure {
 fn switched(closing: Closing, answer: Asked) -> Procedure {
     match answer {
         Asked::Selection => call(Export::SetLong, vec![closing.hwnd, DWLP_MSGRESULT, 1], apply::Stage::Answered),
-        Asked::Back | Asked::Next => done(0),
+        // 消したページは上で壊す。
+        Asked::Back | Asked::Next | Asked::Removal { .. } => done(0),
     }
 }

@@ -9,7 +9,7 @@ use crate::cases::Comctl32Case;
 use crate::sheet::template;
 
 /// 並び `block` の `index` 番目のページのひな形の番地と、閉じる時に返す写しか (1) どうか (0)。
-fn found(state: &mut Sheets<'_>, block: u32, index: u32) -> Result<[u32; 2], Halt> {
+pub(super) fn found(state: &mut Sheets<'_>, block: u32, index: u32) -> Result<[u32; 2], Halt> {
     words(&mut state.guest, block.wrapping_add(index.wrapping_mul(8)))
 }
 
@@ -65,30 +65,35 @@ pub(super) fn page_at(state: &mut Sheets<'_>, all: &[u32], index: u32) -> Result
     Ok((copy, page_fields(&mut state.guest, copy)?))
 }
 
-/// `index` 番目のページの題名の番地と、それが UTF-16 か。題名は PSP_USETITLE の pszTitle か、ひな形の題名 (UTF-16)。
+/// 写しが `copy` でひな形が `template` のページの題名の番地と、それが UTF-16 か。題名は PSP_USETITLE の pszTitle か、ひな形の題名 (UTF-16)。
 ///
 /// # 契約
 /// - 拒む: 読めないページ
 /// - 後: 題名の番地 @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetres::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
-pub(super) fn title(state: &mut Sheets<'_>, sheet: Sheet, index: u32) -> Result<(u32, bool), Halt> {
-    let all = handles(&mut state.guest, sheet.list, sheet.pages)?;
-    let (_, [_, flags, _, _, _, title, ..]) = page_at(state, &all, index)?;
+pub(super) fn title_of(state: &mut Sheets<'_>, wide: bool, copy: u32, template: u32) -> Result<(u32, bool), Halt> {
+    let [_, flags, _, _, _, title, ..] = page_fields(&mut state.guest, copy)?;
     if flags & PSP_USETITLE != 0 {
-        return Ok((title, sheet.wide));
+        return Ok((title, wide));
     }
-    let [address, _] = found(state, sheet.templates, index)?;
-    Ok((caption(state, address)?, true))
+    Ok((caption(state, template)?, true))
 }
 
-/// `index` 番目のタブの見出しの TCITEM を置く。見出しは PSP_USETITLE の pszTitle か、ひな形の題名 (UTF-16)。
+/// 開く時の `index` 番目のタブの見出しの TCITEM を置く。
 ///
 /// # 契約
 /// - 拒む: 読めないページ
 /// - 後: TCITEM のブロックを取る @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetres::the_default_host_matches_windows)
 pub(super) fn insert_tab(state: &mut Sheets<'_>, free: Returns, sheet: Sheet, hwnd: u32, index: u32) -> Procedure {
-    let (title, wide) = title(state, sheet, index)?;
-    let item = super::bytes_of(&[TCIF_TEXT, 0, 0, title, 0, 0, 0]);
-    allocate(free, item, opening::Stage::Itemized { sheet, hwnd, index, wide })
+    let all = handles(&mut state.guest, sheet.list, sheet.pages)?;
+    let (copy, _) = page_at(state, &all, index)?;
+    let [address, _] = found(state, sheet.templates, index)?;
+    let (title, wide) = title_of(state, sheet.wide, copy, address)?;
+    allocate(free, item(title), opening::Stage::Itemized { sheet, hwnd, index, wide })
+}
+
+/// 見出しが `title` の TCITEM のバイト。
+pub(super) fn item(title: u32) -> Vec<u8> {
+    super::bytes_of(&[TCIF_TEXT, 0, 0, title, 0, 0, 0])
 }
 
 /// TCITEM `item` をタブに足す。
@@ -98,15 +103,14 @@ pub(super) fn insert_item(sheet: Sheet, hwnd: u32, item: u32, index: u32, wide: 
     call(Export::SendItem { wide }, args, opening::Stage::Inserted { sheet, hwnd, item, index })
 }
 
-/// `index` 番目のページ (写し `sheet.page`) のひな形の様式を書き換えて、ページのダイアログを作る。資源のひな形はすでに写し。
+/// ひな形 `address` の様式を書き換えて、写し `sheet.page` のページのダイアログを作る。資源のひな形はすでに写し。
 ///
 /// # 契約
 /// - 拒む: 読めないひな形
 /// - 後: CreateDialogIndirectParam の呼び出し (lParam はページの写し) @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheetres::the_default_host_matches_windows)
 /// - 失敗: 変えうる メモリ — ひな形を書いた後で止まる
-pub(super) fn create_page(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32, index: u32, next: impl Into<Next>) -> Procedure {
+pub(super) fn create_page(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32, address: u32, next: impl Into<Next>) -> Procedure {
     let shape = || refused(Comctl32Case::SheetPageShape);
-    let [address, _] = found(state, sheet.templates, index)?;
     let head = head(state, address)?;
     let at = address.wrapping_add(head.style_at);
     let [given] = words::<1>(&mut state.guest, at)?;

@@ -56,9 +56,12 @@ static void extra(int code) {
     case 6:
         tabs();
         break;
-    case 7: /* 番号 1 のページの前へ挿す (ハンドルで) */
+    case 7: /* 番号 1 のページの後ろへ挿す (ハンドルで) */
         make(4);
         ask(PSM_INSERTPAGE_, (WPARAM)handles[1], (LPARAM)extra_handles[4]);
+        break;
+    case 8:
+        ask(CURRENTPAGE, 0, 0);
         break;
     }
 }
@@ -73,6 +76,10 @@ void entry(void) {
     static const int by_handle[] = {101, 100, 304, 306, 195, OK, -1};
     static const int visited[] = {101, 302, 306, 195, CANCEL, -1};
     static const int missing[] = {305, 306, CANCEL, -1};
+    static const int first_ok[] = {303, 308, 195, OK, -1};
+    static const int first_cancel[] = {303, 101, 308, 195, CANCEL, -1};
+    static const int first_of_two[] = {303, 308, 306, CANCEL, -1};
+    static const int earlier[] = {101, 303, 308, 306, 195, OK, -1};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     answer = -1;
     put("sheetpagelist: start\r\n");
@@ -85,6 +92,10 @@ void entry(void) {
     run("removed by handle", 0, 3, 0, by_handle);
     run("removed visited current", 0, 3, 0, visited);
     run("removed missing", 0, 2, 0, missing);
+    run("removed first then ok", 0, 3, 0, first_ok);
+    run("removed first then switched", 0, 3, 0, first_cancel);
+    run("removed first of two", 0, 2, 0, first_of_two);
+    run("removed earlier", 0, 3, 0, earlier);
     put("sheetpagelist: end\r\n");
     put_held();
     ExitProcess(42);

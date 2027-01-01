@@ -100,6 +100,13 @@ pub enum Asked {
     Back,
     /// ウィザードの次へ。0 を答える。
     Next,
+    /// PSM_REMOVEPAGE が今のページを消す。新しいページを見せた後に消したページを壊し、0 を答える。`handle` と `template` (写しでなければ 0) は消したページのもの。
+    Removal {
+        /// 消したページのハンドル。
+        handle: u32,
+        /// 返すひな形の写し。
+        template: u32,
+    },
 }
 
 /// シートの一つのページ。
@@ -109,6 +116,10 @@ pub struct Slot {
     pub copy: u32,
     /// ページのウィンドウ。作る前は 0。
     pub window: u32,
+    /// ページのひな形の番地。
+    pub template: u32,
+    /// ひな形が資源の写しで、ページを解く時に返すか。
+    pub copied: bool,
     /// PSM_CHANGED で変わったとされ、適用も PSM_UNCHANGED もされていないか。
     pub changed: bool,
     /// シートの中の置き場へ置いたか。前もって作ったページは、初めて見せる時に置く。

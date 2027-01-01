@@ -98,7 +98,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Cookie { sheet, block } => Ok(sake_winapi::step::Step::Ask(super::Request::Procedure, Stage::Procedured { sheet, block, cookie: result }.into())),
         Stage::Procedured { sheet, block, cookie } => {
             let open = Export::DialogBox { wide: sheet.wide };
-            call(open, vec![sheet.instance, block, sheet.parent, result, cookie], closing::Stage::Closed { block, cookie, list: sheet.list, count: sheet.pages, owned: sheet.owned, templates: sheet.templates })
+            call(open, vec![sheet.instance, block, sheet.parent, result, cookie], closing::Stage::Closed { block, cookie, owned: sheet.owned, templates: sheet.templates })
         }
         Stage::Composed { sheet, hwnd } => call(Export::SetWindowText { wide: sheet.wide }, vec![hwnd, result], Stage::Retitled { sheet, hwnd, block: result }),
         Stage::Retitled { sheet, hwnd, block } => allocate(vec![(block, "シートの題名の文字列")], super::bytes_of(&template::TAB_UNITS), Stage::Sized { sheet, hwnd }),
@@ -146,7 +146,10 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             if result == 0 {
                 return Err(refused(Comctl32Case::SheetRefusedPage));
             }
-            paging::create_page(state, sheet, hwnd, sheet.start, Stage::Created { sheet, hwnd })
+            {
+                let [address, _] = paging::found(state, sheet.templates, sheet.start)?;
+                paging::create_page(state, sheet, hwnd, address, Stage::Created { sheet, hwnd })
+            }
         }
         Stage::Created { sheet, hwnd } => {
             if result == 0 {
@@ -259,7 +262,8 @@ fn initialized(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedure {
 fn allow(state: &mut Sheets<'_>, sheet: Sheet, hwnd: u32) -> Procedure {
     let [_, flags, _, _, _, _, _, _, callback, _] = page_fields(&mut state.guest, sheet.page)?;
     if flags & PSP_USECALLBACK == 0 {
-        return paging::create_page(state, sheet, hwnd, sheet.start, Stage::Created { sheet, hwnd });
+        let [address, _] = paging::found(state, sheet.templates, sheet.start)?;
+        return paging::create_page(state, sheet, hwnd, address, Stage::Created { sheet, hwnd });
     }
     guest_call(callback, vec![0, PSPCB_CREATE, sheet.page], Stage::Allowed { sheet, hwnd })
 }
@@ -284,12 +288,19 @@ fn precreated(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
 ///
 /// # 契約
 /// - 拒む: 読めない配列と、知らないページのハンドル
-/// - 後: ページの数だけの写し @test(sake::guests sheettabs::the_default_host_matches_windows)
+/// - 後: ページの数だけの写しとひな形 @test(sake::guests sheettabs::the_default_host_matches_windows)
 fn slots(state: &mut Sheets<'_>, sheet: Sheet) -> Result<Vec<Slot>, sake_winapi::step::Halt> {
     // ページが一つのシートは始めのページの写しだけを持てばよい。
-    if sheet.pages == 1 {
-        return Ok(vec![Slot { copy: sheet.page, window: 0, changed: false, placed: false }]);
+    let copies = if sheet.pages == 1 {
+        vec![sheet.page]
+    } else {
+        let found = handles(&mut state.guest, sheet.list, sheet.pages)?;
+        found.into_iter().map(|handle| copy_of(state.pages, handle)).collect::<Result<_, _>>()?
+    };
+    let mut pages = Vec::new();
+    for (index, copy) in (0_u32..).zip(copies) {
+        let [template, copied] = paging::found(state, sheet.templates, index)?;
+        pages.push(Slot { copy, window: 0, template, copied: copied != 0, changed: false, placed: false });
     }
-    let found = handles(&mut state.guest, sheet.list, sheet.pages)?;
-    found.into_iter().map(|handle| copy_of(state.pages, handle).map(|copy| Slot { copy, window: 0, changed: false, placed: false })).collect()
+    Ok(pages)
 }

@@ -163,6 +163,36 @@ pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize, focused: bo
     Some(out)
 }
 
+/// 見出しの無いことを表す選び。
+pub const UNSELECTED: u32 = u32::MAX;
+
+/// 見出しが `count` 個で選びが `selected` のタブの `index` 番目の前に見出しを挿した後の選び。挿した場所以後の選んだ見出しは後ろへずれる
+/// (guest/sheetpagelist.golden の inserted)。
+///
+/// # 契約
+/// - 後: 見出しが無ければ選びのまま、選んだ見出しが同じものを指し続ける
+///   @test(the_selection_follows_its_heading_when_inserting) @test(sake::guests sheetpagelist::the_default_host_matches_windows)
+#[must_use]
+pub const fn selection_after_insert(count: u32, selected: u32, index: u32) -> u32 {
+    if count != 0 && selected != UNSELECTED && index <= selected { selected.saturating_add(1) } else { selected }
+}
+
+/// 選びが `selected` のタブの `index` 番目の見出しを消した後の選び。選んだ見出しを消せば選びは無い。
+///
+/// # 契約
+/// - 後: 消した見出しより後の選びは前へずれ、消した見出しの選びは [`UNSELECTED`]
+///   @test(the_selection_follows_its_heading_when_deleting) @test(sake::guests sheetpagelist::the_default_host_matches_windows)
+#[must_use]
+pub const fn selection_after_delete(selected: u32, index: u32) -> u32 {
+    if selected == index {
+        UNSELECTED
+    } else if selected != UNSELECTED && index < selected {
+        selected.saturating_sub(1)
+    } else {
+        selected
+    }
+}
+
 /// 見出しの長方形の左右と上の二重の枠 (上の角は欠ける)。
 fn frame(out: &mut Vec<Draw>, [left, top, right, bottom]: [i32; 4]) -> Option<()> {
     let (inner_left, inner_top) = (left.checked_add(1)?, top.checked_add(1)?);
