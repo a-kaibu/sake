@@ -60,14 +60,6 @@ pub fn read_path_in(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u3
     Ok(read_path_ending(ctx, api, name, chars)?.0)
 }
 
-/// 扱わない名前の形の `End`。
-pub(crate) fn refused(api: &'static str, error: PathError) -> End {
-    match error {
-        PathError::Unsupported(case) => unsupported(api, case),
-        PathError::Guest(_) => unsupported(api, Kernel32Case::PathWithoutName),
-    }
-}
-
 /// 読んで解釈した名前。
 pub(super) enum Spelled {
     /// `resolve` の答え (道筋と名前の終わり方か、道筋を作れなかった理由)。

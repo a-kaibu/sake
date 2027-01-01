@@ -1,5 +1,6 @@
 //! SHELLEXECUTEINFO の形と旗。番地とハンドルの欄は番地の幅で、後の欄の場所もずれる (guest/shellmask.golden・guest/x64shellmask.golden)。
 
+use sake_save::Save;
 use sake_winapi::word::Word;
 
 #[cfg(test)]
@@ -33,7 +34,7 @@ pub const fn size(word: Word) -> u32 {
 }
 
 /// 答え方を変える fMask の旗。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Mask(u32);
 
 impl Mask {

@@ -11,7 +11,7 @@ mod change;
 pub(super) mod malloc;
 mod needs;
 mod drag;
-pub(super) mod execute;
+mod execute;
 mod item;
 mod store;
 mod sysicons;
@@ -37,7 +37,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &sysicons::APIS,
     &malloc::APIS,
     &drag::APIS,
-    &execute::APIS,
 ];
 
 impl sake::win::ctx::SetsLastError for Shell32 {}

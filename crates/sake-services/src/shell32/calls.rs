@@ -9,20 +9,21 @@ use sake_kernel32::global;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::memory::heaps::global::Contents;
 use sake_shell32_core::com::Interface;
+use sake_shell32_core::execute::calls::{ShellExecute, ShellExecuteEx};
 use sake_shell32_core::extract::calls::{ExtractIconA, Extracted};
 use sake_shell32_core::fileinfo::calls::ShGetFileInfoA;
 use sake_shell32_core::shell::{Known, Shell, Window};
 use sake_shell32_core::{argv, dropfiles, fileop, folders, item, itemlist, mkdir, prepare, store};
 use sake_user32::picture::{Picture, extracted, mono32};
 use sake_winapi::alloc::Blocks;
-use sake_winapi::args::{Handle, Hwnd};
+use sake_winapi::args::{Ansi, Handle, Hwnd, Wide};
 use sake_winapi::step::Halt;
 use sake_winfiles::arranging::Arranging;
 
 use super::{Shell32, needs};
 
 /// この表の関数。
-pub(super) static APIS: [Api; 29] = [
+pub(super) static APIS: [Api; 33] = [
     api!(Shell32, "CommandLineToArgvW", address_answer pure(mut lent) argv::calls::command_line_to_argv_w, loads CommandLine),
     api!(Shell32, "DragFinish", pure(mut lent) dropfiles::calls::drag_finish, loads ShellMalloc),
     api!(Shell32, "DragQueryFileA", pure(mut lent) dropfiles::calls::drag_query_file_a, loads ShellMalloc),
@@ -52,6 +53,10 @@ pub(super) static APIS: [Api; 29] = [
     api!(Shell32, "SHGetSpecialFolderPathW", pure(mut lent) folders::calls::sh_get_special_folder_path_w, loads FolderPath),
     api!(Shell32, "SHParseDisplayName", pure(mut lent) item::parsing::sh_parse_display_name, loads Unmeasured),
     api!(Shell32, "SHPathPrepareForWriteA", pure(mut lent) prepare::sh_path_prepare_for_write_a),
+    api!(Shell32, "ShellExecuteA", step(mut lent) ShellExecute<Ansi>, loads Unmeasured),
+    api!(Shell32, "ShellExecuteExA", step(mut lent) ShellExecuteEx<Ansi>, loads Unmeasured),
+    api!(Shell32, "ShellExecuteExW", step(mut lent) ShellExecuteEx<Wide>, loads Unmeasured),
+    api!(Shell32, "ShellExecuteW", step(mut lent) ShellExecute<Wide>, loads Unmeasured),
 ];
 
 /// 処理の関数へ貸す文脈。
