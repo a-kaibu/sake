@@ -37,6 +37,7 @@ pub mod marks;
 pub mod matching;
 pub mod measure;
 pub mod measuring;
+pub mod newer;
 pub mod outline;
 pub mod over;
 pub mod place;

@@ -30,7 +30,7 @@ impl<M: Machine> Processes<M> {
         let Some(&process) = memories.layouts.keys().next() else { return Ok(false) };
         let now = calls::instants(host.now().nanos(), host.wall());
         let tasks = &self.tasks;
-        let mut moved = self.rings.cancel_orphans((&mut memories.spaces.of(process), &mut disk.files), |thread| tasks.thread(thread).is_some())?;
+        let mut moved = self.rings.leave_orphans(&mut memories.spaces.of(process), |thread| tasks.thread(thread).is_some())?;
         moved |= calls::settle_rings(&mut self.rings, (&mut memories.spaces.of(process), disk, input), now)?;
         let before = disk.files.current_process();
         for thread in self.rings.submitters() {
