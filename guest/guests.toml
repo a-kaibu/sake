@@ -17621,6 +17621,20 @@ exit = 0
 machine = "x64"
 
 [[guest]]
+name = "shcoredpi"
+about = "shcore: SetProcessDpiAwareness・GetProcessDpiAwareness・GetScaleFactorForMonitor (`guest/shcoredpi.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "x64shcoredpi"
+about = "x64 の shcore: DPI の関数 (`guest/x64shcoredpi.c`)。"
+golden = true
+exit = 0
+machine = "x64"
+
+[[guest]]
 name = "crackurl"
 about = "wininet: InternetCrackUrlA の分解 (`guest/crackurl.c`)。"
 golden = true

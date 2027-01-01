@@ -1,5 +1,6 @@
 //! 名前への操作。
 
+mod linked;
 mod links;
 
 use crate::{Answer, Case, Failure, Files, Manner, Refusal};
