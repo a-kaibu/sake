@@ -9857,7 +9857,7 @@ codepage = 1252
 
 [[guest]]
 name = "movefocus"
-about = "フォーカスのある子や孫を持つ見える子を置き直すゲスト (`guest/movefocus.c`)。"
+about = "フォーカスのある子や孫を持つ見える子を置き直し、大きくして兄弟に重ねるゲスト (`guest/movefocus.c`)。"
 golden = true
 exit = 42
 codepage = 1252
