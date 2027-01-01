@@ -4,6 +4,7 @@ mod held;
 #[cfg(test)]
 mod tests;
 
+use crate::class::Class;
 use sake_kernel32_core::ctype::upper;
 use sake_kernel32_core::handles::key::KeyId;
 use sake_ordered::BTreeMap;
@@ -83,6 +84,8 @@ pub(crate) struct Node {
     pub name: Vec<u16>,
     /// 親のキー (根は `None`)。
     pub parent: Option<KeyId>,
+    /// クラスの名前。
+    pub class: Class,
     /// 中身をどこまで知っているか。
     pub known: Known,
     /// 揮発 (REG_OPTION_VOLATILE) のキーか。揮発のキーの子は全て揮発。
@@ -195,9 +198,10 @@ impl Registry {
     /// `from` の子 `name` を `to` の下にも置く (二つの見え方で一つのキー)。
     pub(crate) fn share(&mut self, from: KeyId, to: KeyId, name: &[u16]) {
         if let Some(id) = self.child(from, name)
+            && let Some(class) = self.node(id).map(|node| node.class.clone())
             && let Some(node) = self.nodes.get_mut(&to)
         {
-            node.children.insert(name, id);
+            node.children.insert(name, id, &class);
         }
     }
 
@@ -213,18 +217,18 @@ impl Registry {
 
     /// 子のキーを足す (親が無ければ根のように親の無いキーになる)。揮発のキーの子は揮発になる。
     pub(crate) fn add(&mut self, parent: KeyId, name: &[u16], known: Known) -> KeyId {
-        self.add_lasting(parent, name, (known, Lasting::Kept))
+        self.add_lasting(parent, name, (known, Lasting::Kept, Class::default()))
     }
 
-    /// `lasting` を選んで子のキーを足す。揮発のキーの子は `lasting` に関わらず揮発。
-    pub(crate) fn add_lasting(&mut self, parent: KeyId, name: &[u16], (known, lasting): (Known, Lasting)) -> KeyId {
+    /// `lasting` とクラスを選んで子のキーを足す。揮発のキーの子は `lasting` に関わらず揮発。
+    pub(crate) fn add_lasting(&mut self, parent: KeyId, name: &[u16], (known, lasting, class): (Known, Lasting, Class)) -> KeyId {
         let volatile = lasting == Lasting::Volatile || self.is_volatile(parent);
         self.next = self.next.saturating_add(1);
         let id = KeyId(self.next);
-        self.nodes.insert(id, Node { volatile, ..Node::new(name.to_owned(), Some(parent), known) });
         if let Some(node) = self.nodes.get_mut(&parent) {
-            node.children.insert(name, id);
+            node.children.insert(name, id, &class);
         }
+        self.nodes.insert(id, Node { class, volatile, ..Node::new(name.to_owned(), Some(parent), known) });
         id
     }
 
@@ -254,7 +258,7 @@ impl Registry {
 impl Node {
     /// 子も値も無いキー。
     fn new(name: Vec<u16>, parent: Option<KeyId>, known: Known) -> Self {
-        Self { name, parent, known, volatile: false, children: Children::default(), values: Values::default(), absent: Vec::new(), missing: Vec::new(), written: None }
+        Self { name, parent, class: Class::default(), known, volatile: false, children: Children::default(), values: Values::default(), absent: Vec::new(), missing: Vec::new(), written: None }
     }
 
     /// 名前の値 (大文字と小文字を区別しない)。

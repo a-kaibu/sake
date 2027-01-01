@@ -45,7 +45,7 @@ fn pixel(shader: usize) -> Recipe {
         1 => vec![Step::Two(Binary::Mul, out, value, register(Place::Input(2), [3, 2, 3, 2]))],
         2 => vec![Step::Two(Binary::Less, to(Place::Temp(0), all), value, register(Place::Input(1), [1, 2, 3, 0])), Step::Discard(true, register(Place::Temp(0), [0; 4])), copy],
         3 => vec![Step::One(Unary::Move, to(Place::Depth, [true, false, false, false]), register(Place::Input(1), [2; 4])), copy],
-        4 => vec![Step::Sample(Sample { to: out, at: value, view: 0, parts: same, sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] })],
+        4 => vec![Step::Sample(Sample { form: crate::shading::program::Form::Plane, to: out, at: value, view: 0, parts: same, sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] })],
         // 形 0 と 5 は写すだけ。
         _ => vec![copy],
     };

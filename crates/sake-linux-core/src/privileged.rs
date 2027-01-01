@@ -66,6 +66,8 @@ const NEW_USER: u32 = 0x1000_0000;
 const NEW_UTS: u32 = 0x0400_0000;
 /// CLONE_NEWIPC。
 const NEW_IPC: u32 = 0x0800_0000;
+/// CLONE_SYSVSEM。
+const SAME_UNDO: u32 = 0x4_0000;
 /// 特権の要る名前空間 (時刻・mount・cgroup・UTS・IPC・PID・ネットワーク)。
 const NAMESPACES: u32 = 0x80 | 0x0002_0000 | 0x0200_0000 | 0x0400_0000 | 0x0800_0000 | 0x2000_0000 | 0x4000_0000;
 /// 名前空間でない、分け合いをやめる旗 (VM・FS・FILES・SIGHAND・THREAD・SYSVSEM)。
@@ -93,6 +95,12 @@ pub enum Unshared {
     Refused(Errno),
     /// 名前空間を作る。
     New(Unsharing),
+}
+
+/// 成功した `unshare` が、セマフォの操作の取り消しの並びを手放すか (他のスレッドと分け合っていなければ、その時に戻す)。
+#[must_use]
+pub const fn drops_undo(flags: u32) -> bool {
+    flags & (SAME_UNDO | NEW_IPC) != 0
 }
 
 /// `unshare` の旗の頼むもの。権限は呼ぶ側が確かめる。

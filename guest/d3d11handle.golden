@@ -31,7 +31,7 @@ after.open hr=0x00000000 null=0x00000000 untouched=0x00000000 count=0x00000001
 release.opened=0x00000000
 one.left hr=0x00000000 null=0x00000000 untouched=0x00000000 count=0x00000001
 release.twice=0x00000000
-all.gone hr=0x88760873 null=0x00000001 untouched=0x00000000
+all.gone hr=gone null=0x00000001 untouched=0x00000000
 later=0x00000000
 later.handle query=0x00000000 hr=0x00000000 null=0x00000000 same=0x00000001 untouched=0x00000000 low=0x00000002 global=0x00000001
 later reused=0x00000000

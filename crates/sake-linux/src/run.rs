@@ -274,7 +274,7 @@ const fn exit(end: &End) -> Result<Exit, End> {
 }
 
 /// レジスタへ戻す、失敗の答え。
-fn failure(errno: Errno) -> u64 {
+pub(crate) fn failure(errno: Errno) -> u64 {
     u64::from(errno.number()).wrapping_neg()
 }
 
