@@ -19067,3 +19067,10 @@ about = "DirectWrite: IDWriteGdiInterop1 の CreateFontFromLOGFONT と GetFontSi
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "dwnewer"
+about = "DirectWrite: 新しい版のインターフェイスの書体と書体の実体の呼び出し (`guest/dwnewer.c`)。"
+golden = true
+exit = 42
+codepage = 1252

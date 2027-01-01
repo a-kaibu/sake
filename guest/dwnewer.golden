@@ -1,0 +1,181 @@
+dwnewer: start
+factory=0x00000000
+collection=0x00000000
+segoe weight=400 style=0
+exists=1
+collection1.33 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+collection2.33 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+family1.0 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+family1.999 hr=80004005 out=0 error=1234
+list1.0 hr=00000000 out=1 error=1234 refs=1 list=1 factory=2
+list1.999 hr=80004005 out=0 error=1234
+has A=1
+has kanji=0
+has over=0
+monospaced=0
+metrics1=0008a208020200009a0500044eff7700120266006bfb630afe0fb6fc0000e5fe9a0533050000d1039a05330500000000aaaaaaaa error=1234
+panose=020b0502040204020203aaaa error=1234
+font refs=1
+new face=0
+old face=0
+same face=1
+face refs=2
+factory=3
+type=1
+simulations=0
+weight=400
+stretch=5
+style=0
+has A=1
+has kanji=0
+has over=0
+monospaced=0
+metrics1=0008a208020200009a0500044eff7700120266006bfb630afe0fb6fc0000e5fe9a0533050000d1039a05330500000000aaaaaaaa error=1234
+family names hr=00000000 en-us="Segoe UI"
+face names hr=00000000 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+win32 family hr=00000000 exists=1 en-us="Segoe UI"
+factory=2
+collection=1
+verdana weight=700 style=0
+exists=1
+collection1.44 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+collection2.44 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+family1.0 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+family1.999 hr=80004005 out=0 error=1234
+list1.0 hr=00000000 out=1 error=1234 refs=1 list=1 factory=2
+list1.999 hr=80004005 out=0 error=1234
+has A=1
+has kanji=0
+has over=0
+monospaced=0
+metrics1=00080b08ae010000d105630475ffd3000503d3009afb9308a80d93fd0000dbfe9a0533050000a0039a05330500000000aaaaaaaa error=1234
+panose=020b0804030504040204aaaa error=1234
+font refs=1
+new face=0
+old face=0
+same face=1
+face refs=2
+factory=3
+type=1
+simulations=0
+weight=700
+stretch=5
+style=0
+has A=1
+has kanji=0
+has over=0
+monospaced=0
+metrics1=00080b08ae010000d105630475ffd3000503d3009afb9308a80d93fd0000dbfe9a0533050000a0039a05330500000000aaaaaaaa error=1234
+family names hr=00000000 en-us="Verdana"
+face names hr=00000000 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+win32 family hr=00000000 exists=1 en-us="Verdana"
+factory=2
+collection=1
+gothic weight=700 style=1
+exists=1
+collection1.70 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+collection2.70 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+family1.0 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+family1.999 hr=80004005 out=0 error=1234
+list1.0 hr=00000000 out=1 error=1234 refs=1 list=1 factory=2
+list1.999 hr=80004005 out=0 error=1234
+has A=1
+has kanji=1
+has over=0
+monospaced=1
+metrics1=0001dc0024000000ae007300efff130042000d00fafedc004901ddffe0ffa4ff800080004a00dc008000800000000000aaaaaaaa error=1234
+panose=020b0609070205080204aaaa error=1234
+font refs=1
+new face=0
+old face=0
+same face=1
+face refs=2
+factory=3
+type=2
+simulations=3
+weight=700
+stretch=5
+style=1
+has A=1
+has kanji=1
+has over=0
+monospaced=1
+metrics1=0001dc0024000000ae007300efff130042000d00fafedc004901ddffe0ffa4ff800080004a00dc008000800000000000aaaaaaaa error=1234
+family names hr=00000000 en-us="MS Gothic" ja-jp="\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+face names hr=00000000 en-us="Bold Oblique"
+win32 family hr=00000000 exists=1 en-us="MS Gothic" ja-jp="\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+factory=2
+collection=1
+gothic weight=400 style=2
+exists=1
+collection1.70 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+collection2.70 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+family1.0 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+family1.999 hr=80004005 out=0 error=1234
+list1.0 hr=00000000 out=1 error=1234 refs=1 list=1 factory=2
+list1.999 hr=80004005 out=0 error=1234
+has A=1
+has kanji=1
+has over=0
+monospaced=1
+metrics1=0001dc0024000000ae007300efff130042000d00fafedc004901ddffe0ffa4ff800080004a00dc008000800000000000aaaaaaaa error=1234
+panose=020b0609070205080204aaaa error=1234
+font refs=1
+new face=0
+old face=0
+same face=1
+face refs=2
+factory=3
+type=2
+simulations=2
+weight=400
+stretch=5
+style=1
+has A=1
+has kanji=1
+has over=0
+monospaced=1
+metrics1=0001dc0024000000ae007300efff130042000d00fafedc004901ddffe0ffa4ff800080004a00dc008000800000000000aaaaaaaa error=1234
+family names hr=00000000 en-us="MS Gothic" ja-jp="\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+face names hr=00000000 en-us="Oblique"
+win32 family hr=00000000 exists=1 en-us="MS Gothic" ja-jp="\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+factory=2
+collection=1
+segoe weight=700 style=2
+exists=1
+collection1.33 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+collection2.33 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+family1.0 hr=00000000 out=1 error=1234 refs=1 list=2 factory=2
+family1.999 hr=80004005 out=0 error=1234
+list1.0 hr=00000000 out=1 error=1234 refs=1 list=1 factory=2
+list1.999 hr=80004005 out=0 error=1234
+has A=1
+has kanji=0
+has over=0
+monospaced=0
+metrics1=0008a208020200009a0500044eff77001202660057fc630a450cb2fdddffe5fe9a0533057200d1039a05330500000000aaaaaaaa error=1234
+panose=020b0802040204090203aaaa error=1234
+font refs=1
+new face=0
+old face=0
+same face=1
+face refs=2
+factory=3
+type=1
+simulations=0
+weight=700
+stretch=5
+style=2
+has A=1
+has kanji=0
+has over=0
+monospaced=0
+metrics1=0008a208020200009a0500044eff77001202660057fc630a450cb2fdddffe5fe9a0533057200d1039a05330500000000aaaaaaaa error=1234
+family names hr=00000000 en-us="Segoe UI"
+face names hr=00000000 ca-es="Negreta Cursiva" cs-cz="Tu\u010dn\u00e9 Kurz\u00edva" da-dk="Fed Kursiv" de-de="Fett Kursiv" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1 \u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Bold Italic" es-es="Negrita Cursiva" es-es_tradnl="Negrita Cursiva" es-mx="Negrita Cursiva" eu-es="Lodi Etzana" fi-fi="Lihavoitu Kursivoi" fr-ca="Gras Italique" fr-fr="Gras Italique" hu-hu="F\u00e9lk\u00f6v\u00e9r D\u0151lt" it-it="Grassetto Corsivo" nb-no="Halvfet Kursiv" nl-nl="Vet Cursief" pl-pl="Pogrubiona Kursywa" pt-br="Negrito It\u00e1lico" pt-pt="Negrito It\u00e1lico" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439 \u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Tu\u010dn\u00e1 Kurz\u00edva" sl-si="Krepko Po\u0161evno" sv-se="Fet Kursiv" tr-tr="Kal\u0131n \u0130talik" vi-vn="Nghi\u00eang \u0110\u00e2\u0323m"
+win32 family hr=00000000 exists=1 en-us="Segoe UI"
+factory=2
+collection=1
+collection1.99999 hr=80004005 out=0 error=1234
+collection2.99999 hr=80004005 out=0 error=1234
+dwnewer: done
