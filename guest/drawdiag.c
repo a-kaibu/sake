@@ -33,5 +33,16 @@ void entry(void) {
             }
         }
     }
+    /* 幅と高さが 1 から 6 の全ての組 */
+    for (size = 0; size < 36; size++) {
+        for (sides = 0; sides < 16; sides++) {
+            for (middle = 0; middle < 2; middle++) {
+                put_value("w", (DWORD)(size / 6 + 1));
+                put_value(" h", (DWORD)(size % 6 + 1));
+                put(" ");
+                one(dc, ground, 5, BF_DIAGONAL | BF_ADJUST | sides | (middle ? BF_MIDDLE : 0), size / 6 + 1, size % 6 + 1);
+            }
+        }
+    }
     ExitProcess(42);
 }
