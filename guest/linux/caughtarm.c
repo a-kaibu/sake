@@ -13,7 +13,6 @@ static word listed(void) {
 }
 
 // 送ったシグナル: 枠の並びと、枠が覚える割り込まれた状態。
-static word sent_sp, sent_fp, sent_lr;
 static void on_sent(int signal, struct info *info, struct user_context *user) {
     report(signal, info, user);
     line("sender", info->first == ((word)call3(SYS_getpid, 0, 0, 0) | (word)call3(SYS_getuid32, 0, 0, 0) << 32));
@@ -22,9 +21,6 @@ static void on_sent(int signal, struct info *info, struct user_context *user) {
     line("x19", user->machine.regs[19]);
     line("record fp", *(word *)entry_fp == user->machine.regs[29]);
     line("record lr", *(word *)(entry_fp + 8) == user->machine.regs[30]);
-    sent_sp = user->machine.sp;
-    sent_fp = user->machine.regs[29];
-    sent_lr = user->machine.regs[30];
     line("depth", user->machine.sp - entry_sp);
     line("record depth", user->machine.sp - entry_fp);
     u8 *fp = floats(user);

@@ -30,9 +30,9 @@ proptest! {
         let top = if alternate && size != 0 && !stack.holds(pointer) { start.wrapping_add(size) } else { pointer };
         prop_assert_eq!(placed.frame % 16, 0);
         prop_assert_eq!(placed.record % 16, 0);
-        prop_assert_eq!(placed.record - placed.frame, FRAME);
-        prop_assert!(placed.record + 16 <= top);
-        prop_assert!(placed.record + 32 > top);
+        prop_assert_eq!(placed.record.wrapping_sub(placed.frame), FRAME);
+        prop_assert!(placed.record.wrapping_add(16) <= top);
+        prop_assert!(placed.record.wrapping_add(32) > top);
     }
 
     #[test]
@@ -57,7 +57,7 @@ proptest! {
     #[test]
     fn records_read_back(math in math(), syndrome: Option<u64>) {
         let written = Records { math, syndrome }.bytes();
-        prop_assert_eq!(written.len(), 528 + syndrome.map_or(0, |_| 16) + 8);
+        prop_assert_eq!(written.len(), syndrome.map_or(536, |_| 552));
         prop_assert_eq!(parse(&area(&written), Some(0x1000), None), Some(Parsed::Done(math)));
     }
 
@@ -88,19 +88,19 @@ proptest! {
     }
 
     #[test]
-    fn records_continue_outside_the_frame(math in math(), base in (1_u64..0x1000).prop_map(|page| page * 16), len in (1_u64..64).prop_map(|count| count * 16), wrong in 1_u64..64) {
+    fn records_continue_outside_the_frame(math in math(), base in (1_u64..0x1000).prop_map(|page| page.wrapping_mul(16)), len in (1_u64..64).prop_map(|count| count.wrapping_mul(16)), wrong in 1_u64..64) {
         let extra = |data: u64, len: u64| {
             let body: Vec<u8> = data.to_le_bytes().into_iter().chain(u32::try_from(len).unwrap().to_le_bytes()).collect();
             [record(0x4558_5401, 32, &body), record(0, 0, &[])].concat()
         };
-        let next = base + 32 + 16;
+        let next = base.wrapping_add(48);
         let outside = Records { math, syndrome: None }.bytes();
         let parsed = parse(&area(&extra(next, len)), Some(base), None);
         prop_assert_eq!(parsed, Some(Parsed::Extended { at: next, len: usize::try_from(len).unwrap(), math: None }));
         prop_assert_eq!(parse(&area(&outside), None, None), Some(Parsed::Done(math)));
-        prop_assert_eq!(parse(&area(&extra(next + wrong, len)), Some(base), None), None);
-        prop_assert_eq!(parse(&area(&extra(next, len + 8)), Some(base), None), None);
-        prop_assert_eq!(parse(&area(&extra(next, EXTRA_MOST + 16)), Some(base), None), None);
+        prop_assert_eq!(parse(&area(&extra(next.wrapping_add(wrong), len)), Some(base), None), None);
+        prop_assert_eq!(parse(&area(&extra(next, len.wrapping_add(8))), Some(base), None), None);
+        prop_assert_eq!(parse(&area(&extra(next, EXTRA_MOST.wrapping_add(16))), Some(base), None), None);
         prop_assert_eq!(parse(&area(&extra(next, len)), None, None), None);
     }
 
