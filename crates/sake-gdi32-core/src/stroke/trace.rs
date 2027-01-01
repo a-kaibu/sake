@@ -67,11 +67,11 @@ pub fn nib(target: &Target, pen: &PenDraw) -> Result<Option<Nib>, Halt> {
     if pen.cosmetic() {
         return Ok(None);
     }
-    match pen.tip {
-        Some(Tip::Oval(diameter)) => return Ok(Some(Nib::oval(diameter))),
-        Some(Tip::Width(_)) => {}
-        None if target.dc.place().map().shift().is_none() => return Err(refused(Gdi32Case::MappedDrawing)),
-        None => {}
+    if let Some(Tip::Oval(diameter)) = pen.tip {
+        return Ok(Some(Nib::oval(diameter)));
+    }
+    if pen.tip.is_none() && target.dc.place().map().shift().is_none() {
+        return Err(refused(Gdi32Case::MappedDrawing));
     }
     geometric_nib(&target.dc, Stroke { style: pen.style, width: pen.width, user: pen.user }).map(Some)
 }

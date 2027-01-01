@@ -90,6 +90,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::Tip;
+    use sake_num::Clamped as _;
     use super::super::{Bits, Mapping, Mode, Side};
     use crate::geom::Size;
 
@@ -103,9 +104,10 @@ mod tests {
             let mut map = Mapping::INITIAL;
             map.set_mode(Mode::Anisotropic, SCREEN);
             let window = map.set_extent(Side::Window, Size { width: 3, height: 3 }).is_ok();
-            let viewport = map.set_extent(Side::Viewport, Size { width: 3 * times, height: 3 * times }).is_ok();
+            let stretched = times.saturating_mul(3);
+            let viewport = map.set_extent(Side::Viewport, Size { width: stretched, height: stretched }).is_ok();
             prop_assert!(window && viewport);
-            let wide = width.saturating_mul(times.unsigned_abs());
+            let wide = width.saturating_mul(u32::clamped(times));
             prop_assert_eq!(map.pen_tip(width), Some(Tip::Width(wide)));
         }
 

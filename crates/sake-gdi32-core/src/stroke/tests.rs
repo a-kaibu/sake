@@ -1,6 +1,7 @@
 //! ペンの線と、走査した区間の塗りの画素。
 
 use proptest::prelude::*;
+use sake_num::Clamped as _;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::figure::{Figure, Spot};
 use sake_raster::gdi::map::{Mapping, Mode, Side, Tip};
@@ -156,7 +157,7 @@ proptest! {
         let window = map.set_extent(Side::Window, Size { width: 1, height: 1 }).is_ok();
         let viewport = map.set_extent(Side::Viewport, Size { width: times, height: times }).is_ok();
         prop_assert!(window && viewport);
-        let wide = width.saturating_mul(times.unsigned_abs());
+        let wide = width.saturating_mul(u32::clamped(times));
         prop_assert_eq!(mapped_tip(&map, Shaped { style, width, ext: false }), Some(Tip::Width(wide)));
         prop_assert_eq!(mapped_tip(&map, Shaped { style, width: 0, ext: false }), None);
         let geometric = Shaped { style: 0x0001_0000, width, ext: true };
