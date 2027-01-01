@@ -12,11 +12,11 @@ void *memset(void *to, int value, __SIZE_TYPE__ count) {
 }
 
 #ifdef __x86_64__
-enum { CALL_FORK = 57, CALL_EXECVE = 59, CALL_PTRACE = 101, CALL_KILL = 62, CALL_PIPE = 22, CALL_WAIT4 = 61, CALL_CLONE = 56, CALL_NANOSLEEP = 35, CALL_TGKILL = 234, CALL_WAITID = 247, CALL_VM_READ = 310, CALL_VM_WRITE = 311 };
+enum { CALL_FORK = 57, CALL_EXECVE = 59, CALL_PTRACE = 101, CALL_KILL = 62, CALL_PIPE = 22, CALL_WAIT4 = 61, CALL_CLONE = 56, CALL_NANOSLEEP = 35, CALL_TGKILL = 234, CALL_WAITID = 247, CALL_VM_READ = 310, CALL_VM_WRITE = 311, CALL_SUSPEND = 130 };
 #else
-enum { CALL_FORK = 2, CALL_EXECVE = 11, CALL_PTRACE = 26, CALL_KILL = 37, CALL_PIPE = 42, CALL_WAIT4 = 114, CALL_CLONE = 120, CALL_NANOSLEEP = 162, CALL_TGKILL = 270, CALL_WAITID = 284, CALL_VM_READ = 347, CALL_VM_WRITE = 348 };
+enum { CALL_FORK = 2, CALL_EXECVE = 11, CALL_PTRACE = 26, CALL_KILL = 37, CALL_PIPE = 42, CALL_WAIT4 = 114, CALL_CLONE = 120, CALL_NANOSLEEP = 162, CALL_TGKILL = 270, CALL_WAITID = 284, CALL_VM_READ = 347, CALL_VM_WRITE = 348, CALL_SUSPEND = 179 };
 #endif
-enum { TRACEME = 0, PEEKTEXT = 1, PEEKDATA = 2, PEEKUSER = 3, POKETEXT = 4, POKEDATA = 5, POKEUSER = 6, CONT = 7, KILL = 8, SINGLESTEP = 9, GETREGS = 12, SETREGS = 13, ATTACH = 16, DETACH = 17, SYSCALL = 24, SETOPTIONS = 0x4200, GETEVENTMSG = 0x4201, GETSIGINFO = 0x4202, SETSIGINFO = 0x4203, SEIZE = 0x4206, INTERRUPT = 0x4207, LISTEN = 0x4208 };
+enum { TRACEME = 0, PEEKTEXT = 1, PEEKDATA = 2, PEEKUSER = 3, POKETEXT = 4, POKEDATA = 5, POKEUSER = 6, CONT = 7, KILL = 8, SINGLESTEP = 9, GETREGS = 12, SETREGS = 13, ATTACH = 16, DETACH = 17, SYSCALL = 24, SETOPTIONS = 0x4200, GETEVENTMSG = 0x4201, GETSIGINFO = 0x4202, SETSIGINFO = 0x4203, SEIZE = 0x4206, PEEKSIGINFO = 0x4209, GETSIGMASK = 0x420a, SETSIGMASK = 0x420b, INTERRUPT = 0x4207, LISTEN = 0x4208 };
 enum { SIGINT = 2, SIGTRAP = 5, SIGKILL = 9, SIGUSR1 = 10, SIGUSR2 = 12, SIGCHLD = 17, SIGCONT = 18, SIGSTOP = 19 };
 enum { TRACESYSGOOD = 1, EXITKILL = 0x100000, WNOHANG = 1, WUNTRACED = 2, WEXITED = 4, WNOWAIT = 0x1000000, P_PID = 1 };
 
@@ -1860,6 +1860,110 @@ static void edge(void) {
 }
 #endif
 
+static word mask_of(sword pid) {
+    word mask[2] = { 0, 0 };
+    number("get", ptrace(GETSIGMASK, pid, 8, (word)mask));
+    return mask[0];
+}
+
+static void set_mask(sword pid, word bits) {
+    word mask[2] = { bits, 0 };
+    number("set", ptrace(SETSIGMASK, pid, 8, (word)mask));
+}
+
+static void report_mask(const char *name) {
+    word mask[2] = { 0, 0 };
+    call4(SYS_rt_sigprocmask, 0, 0, (word)mask, 8);
+    number(name, (sword)mask[0]);
+}
+
+// 追う側は止めるシグナルの並びを読み書きできる。待ちの間だけ替えた並びは、前の並びが見える。
+static void masks(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        word usr1[2] = { 1u << (SIGUSR1 - 1), 0 }, none[2] = { 0, 0 };
+        catches(SIGUSR1);
+        for (int round = 0; round < 2; round++) {
+            call4(SYS_rt_sigprocmask, 0, (word)usr1, 0, 8);
+            raise(SIGUSR1);
+            number("woken", call3(CALL_SUSPEND, (word)none, 8, 0));
+            report_mask("after");
+        }
+        raise(SIGINT);
+        report_mask("replaced");
+        leave(0);
+    }
+    number("short", ptrace(GETSIGMASK, pid, 4, 0));
+    number("bad", ptrace(GETSIGMASK, pid, 8, 16));
+    number("set short", ptrace(SETSIGMASK, pid, 4, 16));
+    number("set bad", ptrace(SETSIGMASK, pid, 8, 16));
+    number("mask", (sword)mask_of(pid));
+    resumed("suspended", ptrace(CONT, pid, 0, 0), pid);
+    number("mask", (sword)mask_of(pid));
+    set_mask(pid, 1u << (SIGUSR2 - 1));
+    number("mask", (sword)mask_of(pid));
+    resumed("again", ptrace(CONT, pid, 0, SIGUSR1), pid);
+    number("mask", (sword)mask_of(pid));
+    resumed("interrupt", ptrace(CONT, pid, 0, SIGUSR1), pid);
+    set_mask(pid, ~(word)0);
+    number("mask", (sword)mask_of(pid));
+    resumed("end", ptrace(CONT, pid, 0, 0), pid);
+}
+
+struct peeking { unsigned long long from; unsigned flags; int count; };
+static int queue[8][32];
+
+static void peek_queue(const char *name, sword pid, unsigned long long from, unsigned flags, int count, sword sender) {
+    struct peeking asked = { from, flags, count };
+    memset(queue, 0, sizeof queue);
+    sword got = ptrace(PEEKSIGINFO, pid, (word)&asked, (word)queue);
+    number(name, got);
+    for (sword i = 0; i < got; i++) {
+        number("signo", queue[i][0]);
+        number("code", queue[i][2]);
+        number("sender", queue[i][sizeof(word) / 4 + 2] == (int)sender);
+    }
+}
+
+// 追う側は、二つの列に残るシグナルを送った順に覗ける。
+static void peeked(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        word all[2] = { ~(word)0, ~(word)0 };
+        call4(SYS_rt_sigprocmask, 2, (word)all, 0, 8);
+        sword self = me();
+        call3(CALL_TGKILL, (word)self, (word)self, 35);
+        call3(CALL_TGKILL, (word)self, (word)self, SIGUSR2);
+        call3(CALL_TGKILL, (word)self, (word)self, 34);
+        call3(CALL_TGKILL, (word)self, (word)self, 35);
+        call3(CALL_TGKILL, (word)self, (word)self, SIGUSR2);
+        raise(SIGUSR1);
+        raise(SIGINT);
+        raise(34);
+        raise(SIGUSR1);
+        // (SIGSTOP は止められない)
+        raise(SIGSTOP);
+        leave(0);
+    }
+    resumed("filled", ptrace(CONT, pid, 0, 0), pid);
+    peek_queue("thread", pid, 0, 0, 8, pid);
+    peek_queue("process", pid, 0, 1, 8, pid);
+    peek_queue("some", pid, 1, 0, 2, pid);
+    peek_queue("past", pid, 100, 0, 8, pid);
+    peek_queue("far", pid, ~0ull, 0, 8, pid);
+    peek_queue("none", pid, 0, 0, 0, pid);
+    peek_queue("flags", pid, 0, 2, 8, pid);
+    peek_queue("negative", pid, 0, 0, -1, pid);
+    number("bad arguments", ptrace(PEEKSIGINFO, pid, 16, (word)queue));
+    struct peeking asked = { 0, 0, 8 };
+    number("bad buffer", ptrace(PEEKSIGINFO, pid, (word)&asked, 16));
+    char *page = (char *)map(0, 8192, 3, 0x22, (word)-1);
+    call3(SYS_munmap, (word)page + 4096, 4096, 0);
+    number("partly", ptrace(PEEKSIGINFO, pid, (word)&asked, (word)page + 4096 - 128));
+    ptrace(KILL, pid, 0, 0);
+    waited(pid);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -1867,7 +1971,7 @@ int start(word *stack) {
         { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
         { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
-        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned }, { "partial", partial }, { "peers", peers }, { "rewritten", rewritten }, { "rewritten elsewhere", rewritten_elsewhere },
+        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned }, { "partial", partial }, { "peers", peers }, { "rewritten", rewritten }, { "rewritten elsewhere", rewritten_elsewhere }, { "masks", masks }, { "peeked", peeked },
 #ifdef __x86_64__
         { "wide", wide }, { "edge", edge },
 #endif

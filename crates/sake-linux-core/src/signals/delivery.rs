@@ -3,7 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use crate::signal::{DefaultAction, Signal};
 use super::Cause;
-use super::{KERNEL_ONLY, DEFAULT, IGNORE, DISABLED, AUTO_DISARM, ALTERNATE, DETAILED, RESTORER, RESTARTS, NOT_DEFERRED, ONCE, Caught, AltStack, Change, Fate, Waiting, Due, ProcessSignals, Signals};
+use super::{KERNEL_ONLY, DEFAULT, IGNORE, DISABLED, AUTO_DISARM, ALTERNATE, DETAILED, RESTORER, RESTARTS, NOT_DEFERRED, ONCE, Caught, AltStack, Change, Fate, Queue, Waiting, Due, ProcessSignals, Signals};
 
 impl Signals {
     /// 残っていて止めていないシグナルを、配る順に一つ取り出す。捨てる動作のものは捨てる。
@@ -169,6 +169,40 @@ impl Signals {
         if let Some(saved) = self.saved.take() {
             self.blocked = saved;
         }
+    }
+
+    /// 追う側の見る、止めるシグナル。呼び出しの間だけ替えていれば、前の並び。
+    ///
+    /// # 契約
+    /// - 後: [`Signals::suspend`] の後は、その前の並び @test(sake-linux-core signals::tests::a_tracer_sees_and_replaces_the_mask)
+    #[must_use]
+    pub const fn mask(&self) -> u64 {
+        match self.saved {
+            Some(saved) => saved,
+            None => self.blocked,
+        }
+    }
+
+    /// 追う側が止めるシグナルを `set` にする。
+    ///
+    /// # 契約
+    /// - 後: SIGKILL と SIGSTOP の他は `set` で、呼び出しの間だけ替える前の並びは忘れる @test(sake-linux-core signals::tests::a_tracer_sees_and_replaces_the_mask)
+    pub const fn set_mask(&mut self, set: u64) {
+        self.saved = None;
+        self.block(Change::Replace, set);
+    }
+
+    /// 列 `queue` の送った順で `index` 番目の、残っているシグナル。
+    ///
+    /// # 契約
+    /// - 後: 列の外は `None`。何も取り出さない @test(sake-linux-core signals::tests::a_tracer_peeks_the_queues_in_order)
+    #[must_use]
+    pub fn waiting(&self, process: &ProcessSignals, queue: Queue, index: usize) -> Option<(Signal, Cause)> {
+        let list = match queue {
+            Queue::Thread => &self.pending,
+            Queue::Process => &process.pending,
+        };
+        list.get(index).map(|waiting| (waiting.signal, waiting.cause))
     }
 
     /// 写したプロセスの設定。
