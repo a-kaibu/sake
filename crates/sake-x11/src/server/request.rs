@@ -4,6 +4,7 @@ mod attributes;
 mod contexts;
 mod drawing;
 mod manage;
+mod measure;
 mod fonts;
 mod properties;
 mod resources;
@@ -105,6 +106,7 @@ impl Server {
                 self.free(fields, |resource| matches!(resource, Resource::Font(_)), Code::Font)
             }
             47 => self.query_font(client, fields),
+            48 => self.query_text_extents(client, head.data, fields),
             49 => self.list_fonts(client, fields),
             53 => self.create_pixmap(client, head.data, fields),
             54 => self.free(fields, |resource| matches!(resource, Resource::Pixmap(_)), Code::Pixmap),
@@ -134,6 +136,7 @@ impl Server {
             93 => self.create_cursor(client, fields),
             94 => self.create_glyph_cursor(client, fields),
             95 => self.free(fields, |resource| matches!(resource, Resource::Cursor), Code::Cursor),
+            97 => self.query_best_size(client, head.data, fields),
             98 => self.query_extension(client, fields),
             crate::server::extension::BIG_REQUESTS => self.big_requests(client, head.data, fields),
             101 => self.get_keyboard_mapping(client, fields),
@@ -152,7 +155,7 @@ impl Server {
             115 => super::controls::force_screen_saver(head.data, fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 58 | 63 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96..=97 | 99..=100 | 109..=114 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 50..=52 | 58 | 63 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96 | 99..=100 | 109..=114 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
