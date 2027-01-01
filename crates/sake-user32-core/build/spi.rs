@@ -142,13 +142,13 @@ pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Resul
         return Err("ICONTITLELOGFONT が uiParam で変わるか LOGFONTA の大きさでない".to_owned());
     }
     let mut out = [
-        table("Windows 実機で測った SystemParametersInfoA の単純な操作 (guest/spi.golden から build.rs が作る)。", "const SPI_SIMPLE", "Simple", &simple),
-        table("プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った操作。", "const SPI_FIRST", "u32", &first),
-        table("0 でない uiParam で測った (操作, uiParam)。", "const SPI_PARAMS", "(u32, u32)", &params),
-        table("0 でない fWinIni で測った (操作, fWinIni, TRUE を返すか)。語は get と同じに書き、最後のエラーは変えない。", "const SPI_FLAGS", "(u32, u32, bool)", &flags),
-        table("NULL の出力先で測った (操作, 最後のエラー)。", "const SPI_NULLS", "(u32, WinError)", &nulls),
-        table("NONCLIENTMETRICSA (344 バイト、cbSize を含む)。", "const NONCLIENT_METRICS", "u32", &hexes(&full.words)),
-        table("SPI_GETICONTITLELOGFONT の LOGFONTA。", "const ICON_TITLE_FONT", "u32", &hexes(&font.words)),
+        table("Windows 実機で測った SystemParametersInfoA の単純な操作 (guest/spi.golden から build.rs が作る)。", "pub(super) const SPI_SIMPLE", "Simple", &simple),
+        table("プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った操作。", "pub(super) const SPI_FIRST", "u32", &first),
+        table("0 でない uiParam で測った (操作, uiParam)。", "pub(super) const SPI_PARAMS", "(u32, u32)", &params),
+        table("0 でない fWinIni で測った (操作, fWinIni, TRUE を返すか)。語は get と同じに書き、最後のエラーは変えない。", "pub(super) const SPI_FLAGS", "(u32, u32, bool)", &flags),
+        table("NULL の出力先で測った (操作, 最後のエラー)。", "pub(super) const SPI_NULLS", "(u32, WinError)", &nulls),
+        table("NONCLIENTMETRICSA (344 バイト、cbSize を含む)。", "pub(super) const NONCLIENT_METRICS", "u32", &hexes(&full.words)),
+        table("SPI_GETICONTITLELOGFONT の LOGFONTA。", "pub(super) const ICON_TITLE_FONT", "u32", &hexes(&font.words)),
     ]
     .concat();
     for (name, constant, size) in [("iconmetrics", "ICON_METRICS", 19), ("minimized", "MINIMIZED_METRICS", 5), ("animation", "ANIMATION_INFO", 2)] {
@@ -156,7 +156,7 @@ pub fn system_parameters(golden: &str, first_goldens: &[(u32, String)]) -> Resul
         if measured.result != 1 || measured.error != MARK || measured.words.len() != size {
             return Err(format!("{name}: 構造の大きさの中身でない"));
         }
-        out.push_str(&table(&format!("guest/spi.golden の {name} の行の構造 (cbSize を含む)。"), &format!("const {constant}"), "u32", &hexes(&measured.words)));
+        out.push_str(&table(&format!("guest/spi.golden の {name} の行の構造 (cbSize を含む)。"), &format!("pub(super) const {constant}"), "u32", &hexes(&measured.words)));
     }
     Ok(out)
 }
@@ -229,10 +229,10 @@ pub fn wide_parameters(golden: &str, wide: &str) -> Result<String, String> {
         return Err("W 版の ICONMETRICS が構造の大きさの中身でない".to_owned());
     }
     Ok([
-        table("W 版の答えの語が A 版と違う操作と、その語 (guest/spiw.golden から build.rs が作る)。", "const SPI_WIDE", "(u32, &[u32])", &differences),
-        table("NONCLIENTMETRICSW (504 バイト、cbSize を含む)。", "const NONCLIENT_METRICS_W", "u32", &hexes(&full.words)),
-        table("SPI_GETICONTITLELOGFONT の LOGFONTW。", "const ICON_TITLE_FONT_W", "u32", &hexes(&font.words)),
-        table("ICONMETRICSW (cbSize を含む)。", "const ICON_METRICS_W", "u32", &hexes(&icons.words)),
+        table("W 版の答えの語が A 版と違う操作と、その語 (guest/spiw.golden から build.rs が作る)。", "pub(super) const SPI_WIDE", "(u32, &[u32])", &differences),
+        table("NONCLIENTMETRICSW (504 バイト、cbSize を含む)。", "pub(super) const NONCLIENT_METRICS_W", "u32", &hexes(&full.words)),
+        table("SPI_GETICONTITLELOGFONT の LOGFONTW。", "pub(super) const ICON_TITLE_FONT_W", "u32", &hexes(&font.words)),
+        table("ICONMETRICSW (cbSize を含む)。", "pub(super) const ICON_METRICS_W", "u32", &hexes(&icons.words)),
     ]
     .concat())
 }
