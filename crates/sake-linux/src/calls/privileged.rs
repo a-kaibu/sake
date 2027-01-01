@@ -5,10 +5,11 @@ use sake_files::Path;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::uts::Field;
-use sake_linux_core::privileged::{Privileged, Unshared, swap_flags, unmount_follows, unshared};
+use sake_linux_core::privileged::{Privileged, Unshared, swap_flags, unmount_follows, unshared, drops_undo};
 
 use super::{Failure, Service, low32};
 use crate::calls::files::failure;
+use crate::calls::time::since_1970;
 use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
@@ -61,12 +62,18 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Privileged::SwapOn => swap_flags(low32(second))?,
             Privileged::Unshare => {
-                return match unshared(low32(first)) {
-                    Unshared::Done => Ok(0),
-                    Unshared::Refused(Errno::NotPermitted) if self.capable() => Err(Failure::Unsupported(Case::Administration)),
-                    Unshared::Refused(error) => Err(error.into()),
-                    Unshared::New(wanted) => self.unshare_namespaces(wanted),
+                let answer = match unshared(low32(first)) {
+                    Unshared::Done => 0,
+                    Unshared::Refused(Errno::NotPermitted) if self.capable() => return Err(Failure::Unsupported(Case::Administration)),
+                    Unshared::Refused(error) => return Err(error.into()),
+                    Unshared::New(wanted) => self.unshare_namespaces(wanted)?,
                 };
+                // (他のスレッドがあれば、並びはそのスレッドに残る)
+                if self.sole && drops_undo(low32(first)) {
+                    let now = since_1970(self.host.wall()).seconds;
+                    self.ipc.exit_semaphores(self.process.number(), now);
+                }
+                return Ok(answer);
             }
             Privileged::HostName => return self.set_host_name(Field::Node, first, low32(second)),
             Privileged::DomainName => return self.set_host_name(Field::Domain, first, low32(second)),

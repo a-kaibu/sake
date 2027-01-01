@@ -12,6 +12,7 @@ use sake_save::Save;
 
 use super::{Data, Value, folded};
 use crate::answers::wide_len;
+use crate::class::Class;
 
 /// キーの値 (作った順)。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
@@ -99,6 +100,7 @@ impl Values {
 pub(crate) struct Children {
     map: BTreeMap<Vec<u16>, KeyId>,
     longest_name: usize,
+    longest_class: usize,
 }
 
 impl Children {
@@ -127,8 +129,14 @@ impl Children {
         self.longest_name
     }
 
-    /// 名前 `name` の子を `id` にする。
-    pub(crate) fn insert(&mut self, name: &[u16], id: KeyId) {
+    /// 子のクラスの長さの最大 (UTF-16 の単位)。
+    pub(crate) const fn longest_class(&self) -> usize {
+        self.longest_class
+    }
+
+    /// 名前 `name` の子を `id` にする。子のクラスは `class`。
+    pub(crate) fn insert(&mut self, name: &[u16], id: KeyId, class: &Class) {
+        self.longest_class = self.longest_class.max(class.units().len());
         self.longest_name = self.longest_name.max(name.len());
         self.map.insert(folded(name), id);
     }
@@ -138,6 +146,7 @@ impl Children {
         self.map.remove(&folded(name));
         if self.map.is_empty() {
             self.longest_name = 0;
+            self.longest_class = 0;
         }
     }
 }

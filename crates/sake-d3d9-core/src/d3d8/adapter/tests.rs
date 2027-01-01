@@ -13,7 +13,7 @@ pub(crate) static TABLES: Tables = Tables {
     display_formats: &[22, 23],
     adapter_caps: &CAPS_TABLE,
     types: &[((1, 22), [[Answer::Ok, Answer::NotAvailable]; 7])],
-    columns: Columns { uses: &[(0, 3), (1, 1)], formats: &[((1, 22, 21), [Answer::Ok; 17])], depth_formats: &[80, 75], depths: &[((1, 22, 22), [Answer::NotAvailable; 7])] },
+    columns: Columns { uses: &[(0, 3), (1, 1)], formats: &[((1, 22, 21), [Answer::Ok; 84])], depth_formats: &[80, 75], depths: &[((1, 22, 22), [Answer::NotAvailable; 7])] },
     samples: &[((1, 21, 1), [Answer::Ok; 18])],
     device_caps: &[(0x40, &[(3, 5)])],
 };

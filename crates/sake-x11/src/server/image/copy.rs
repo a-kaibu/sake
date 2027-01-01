@@ -1,4 +1,4 @@
-//! `CopyArea`: pixmap かウィンドウの画素を写す。
+//! `CopyArea` と `CopyPlane`: pixmap かウィンドウの画素を写す。`CopyPlane` は写し元の一つの面のビットで、GC の前景と背景を選ぶ。
 //!
 //! ウィンドウから写すときは、見えている所だけが写し元になる (子と上のウィンドウに覆われた所は無い。subwindow-mode は
 //! ClipByChildren だけを受ける)。写し元の無い所は、写し先がウィンドウなら背景で塗り、`GraphicsExposure` で知らせる。
@@ -23,19 +23,77 @@ struct Source {
     written: Vec<Written>,
 }
 
-impl Server {
-    pub(in crate::server) fn copy_area(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+/// 写し元の画素から、写す画素を作る方法。
+#[derive(Clone, Copy)]
+enum Take {
+    /// そのまま写す (`CopyArea`)。
+    Whole,
+    /// この面のビットが立っていれば前景、いなければ背景 (`CopyPlane`)。
+    Plane(u32),
+}
+
+impl Take {
+    /// 出来事に書く要求の番号。
+    const fn opcode(self) -> u8 {
+        match self {
+            Take::Whole => 62,
+            Take::Plane(_) => 63,
+        }
+    }
+}
+
+/// 写しの要求の、二つの要求に共通の欄。
+struct Wanted {
+    source: u32,
+    destination: u32,
+    context: ContextId,
+    from: Point<i32>,
+    to: Point<i32>,
+    size: Size<i32>,
+}
+
+impl Wanted {
+    fn read(fields: &mut Fields<'_>) -> Result<Wanted, Fail> {
         let source = fields.u32()?;
         let destination = fields.u32()?;
         let context = ContextId(fields.u32()?);
         let from = fields.point()?;
         let to = fields.point()?;
         let size = fields.size()?;
+        Ok(Wanted { source, destination, context, from, to, size })
+    }
+}
+
+impl Server {
+    pub(in crate::server) fn copy_area(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let wanted = Wanted::read(fields)?;
         fields.done()?;
+        self.copy(client, &wanted, Take::Whole)
+    }
+
+    pub(in crate::server) fn copy_plane(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let wanted = Wanted::read(fields)?;
+        let plane = fields.u32()?;
+        fields.done()?;
+        self.copy(client, &wanted, Take::Plane(plane))
+    }
+
+    fn copy(&mut self, client: Client, wanted: &Wanted, take: Take) -> Result<(), Fail> {
+        let &Wanted { source, destination, context, from, to, size } = wanted;
         let (target, context) = self.drawing(destination, context)?;
         let (origin, depth) = self.paintable(source)?;
-        if depth != context.depth {
-            return Err(Fail::Error(Code::Match, 0));
+        match take {
+            Take::Whole => {
+                if depth != context.depth {
+                    return Err(Fail::Error(Code::Match, 0));
+                }
+            }
+            // 面は、写し元の深さの中の一つのビット。
+            Take::Plane(plane) => {
+                if !plane.is_power_of_two() || plane.ilog2() >= u32::from(depth) {
+                    return Err(Fail::Error(Code::Value, plane));
+                }
+            }
         }
         let asked = Region::new(placed(from, size));
         let Source { picture, available, written } = match origin {
@@ -49,7 +107,15 @@ impl Server {
         let shift = Point { x: to.x.saturating_sub(from.x), y: to.y.saturating_sub(from.y) };
         let back = Point { x: shift.x.saturating_neg(), y: shift.y.saturating_neg() };
         let drawn = available.moved(shift).intersection(&clipped(&context, placed(to, size)));
-        let read = |point: Point<i32>| picture.read(Point { x: point.x.saturating_add(back.x), y: point.y.saturating_add(back.y) });
+        let paint = context.paint;
+        let read = |point: Point<i32>| {
+            let found = picture.read(Point { x: point.x.saturating_add(back.x), y: point.y.saturating_add(back.y) });
+            match take {
+                Take::Whole => found,
+                Take::Plane(plane) if found & plane != 0 => paint.foreground,
+                Take::Plane(_) => paint.background,
+            }
+        };
         // 写し元の計算できない所は、写し先でも計算できない。
         let unknown = picture.unknown.moved(shift).intersection(&drawn);
         let inside = match target {
@@ -60,10 +126,12 @@ impl Server {
                 Region::new(into.bounds())
             }
             Drawable::Window(window) => {
-                self.image_over(window, &context, &drawn, 62)?;
+                self.image_over(window, &context, &drawn, take.opcode())?;
                 self.ink(window, &drawn, context.paint, read)?;
                 self.smudge(window, &unknown);
-                self.carry(window, written, shift, &drawn);
+                if matches!(take, Take::Whole) {
+                    self.carry(window, written, shift, &drawn);
+                }
                 let visible = self.windows.visible(window);
                 Region::covering(&self.local(window, &visible))
             }
@@ -73,7 +141,7 @@ impl Server {
             self.repaint_missing(window, &missing)?;
         }
         if context.paint.exposures {
-            self.copied(client, destination, missing.rects());
+            self.copied((client, take.opcode()), destination, missing.rects());
         }
         Ok(())
     }
@@ -124,11 +192,10 @@ impl Server {
     }
 
     /// `CopyArea` の後の知らせ。`missing` は、写し元が無くて写せなかった所。
-    fn copied(&mut self, client: Client, drawable: u32, missing: &[Rect<i32>]) {
-        const COPY_AREA: u8 = 62;
+    fn copied(&mut self, (client, opcode): (Client, u8), drawable: u32, missing: &[Rect<i32>]) {
         if missing.is_empty() {
             // NoExposure。
-            self.event(client, 14, 0, |out| out.u32(drawable).u16(0).u8(COPY_AREA));
+            self.event(client, 14, 0, |out| out.u32(drawable).u16(0).u8(opcode));
             return;
         }
         for (index, rect) in missing.iter().enumerate() {
@@ -142,7 +209,7 @@ impl Server {
                     .i16(rect.bottom.saturating_sub(rect.top))
                     .u16(0)
                     .u16(more)
-                    .u8(COPY_AREA)
+                    .u8(opcode)
             });
         }
     }

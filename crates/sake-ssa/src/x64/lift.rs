@@ -63,6 +63,7 @@ pub const fn reach(op: Op) -> Reach {
         | Op::Stack(Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })
         | Op::Selector(_)
         | Op::System(_)
+        | Op::Far(_)
         | Op::Str { .. }
         | Op::X87 { .. }
         | Op::Mmx { .. }

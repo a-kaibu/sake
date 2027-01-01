@@ -122,6 +122,9 @@ impl<M: Machine> Processes<M> {
             return Ok(step);
         }
         // (カーネルから命令へ戻る前に、残っているシグナルを配る)
+        if let Some(debuggee) = M::debuggee(&mut task.placed.cpu) {
+            debuggee.signalling();
+        }
         while let Some(due) = task.signals.due(&mut task.process.handlers) {
             match due {
                 Due::Ends(signal) => return Ok(Step::Over(End::Signaled(signal))),

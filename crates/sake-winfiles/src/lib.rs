@@ -3,6 +3,7 @@
 pub use sake_kernel32_core::files::attributes;
 pub mod changing;
 pub mod directories;
+pub mod duplicating;
 pub mod files;
 pub mod finalpath;
 pub mod hfile;

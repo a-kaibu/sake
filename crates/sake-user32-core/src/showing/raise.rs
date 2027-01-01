@@ -1,12 +1,13 @@
 //! SW_SHOWNA: 活性にせず、持ち主の組ごと前へ出して見せる。
 
 use super::{Desk, NO_CLIENT, NO_ORDER, NO_REDRAW, Plan, SHOW, STATE_CHANGED, STILL, between, raised, seen_others, told, told_all, under_ime};
+use crate::fronting::owned_by;
 use crate::restack::{self, Unmeasured};
 
-/// `members` の `first` を先頭にした並び (他の順は替えない)。
-fn led<W: Copy + PartialEq>(members: &[W], first: W) -> Vec<W> {
-    let mut led = vec![first];
-    led.extend_from_slice(&restack::without(members, &led));
+/// `members` の `block` を先頭にした並び (他の順は替えない)。
+fn led<W: Copy + PartialEq>(members: &[W], block: &[W]) -> Vec<W> {
+    let mut led = block.to_vec();
+    led.extend_from_slice(&restack::without(members, block));
     led
 }
 
@@ -18,11 +19,14 @@ fn led<W: Copy + PartialEq>(members: &[W], first: W) -> Vec<W> {
 pub(super) fn into<W: Copy + PartialEq>(plan: &mut Plan<W>, desk: Desk<'_, W>, target: W, owner: &impl Fn(W) -> Option<W>) -> Result<(), Unmeasured> {
     let shown = desk.visible.contains(&target);
     let active = desk.active == Some(target);
-    let mut members = restack::group(desk.order, target, owner)?;
+    let mut members = restack::tree(desk.order, target, owner);
     // 見せる隠れた持たれるウィンドウは、同じ持ち主の他のウィンドウより前に出る (guest/showowned.golden の app.show_popup)。
     let holder = owner(target).filter(|holder| !shown && desk.visible.contains(holder));
+    // 前に出るのは、自分を持つ全てと、その後ろの自分 (guest/showchain.golden の app.show_popup)。
+    let mut block = owned_by(&members, target, owner);
+    block.push(target);
     if holder.is_some() {
-        members = led(&members, target);
+        members = led(&members, &block);
     }
     let order = raised(desk.order, &members);
     let moved = order != desk.order;
@@ -47,8 +51,8 @@ pub(super) fn into<W: Copy + PartialEq>(plan: &mut Plan<W>, desk: Desk<'_, W>, t
     } else {
         plan.paint.push(target);
         if moved && holder.is_some() {
-            // 持ち主の見える組の中で前へ出るときは、自分だけが知らされる。
-            plan.changed.push(told(&order, target, SHOW | NO_CLIENT | STATE_CHANGED));
+            // 持ち主の見える組の中で前へ出るときは、前に出たものだけが知らされる。
+            plan.changed = told_all(&order, &block, target, SHOW | NO_CLIENT | STATE_CHANGED, STILL | NO_CLIENT);
         } else if moved {
             if others_seen != 0 {
                 return Err(Unmeasured::GroupBehindWindow);

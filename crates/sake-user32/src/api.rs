@@ -69,7 +69,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "FrameRect", portable frame_rect),
     row!(User32, "InvertRect", invert_rect),
     row!(User32, "DrawFocusRect", portable draw_focus_rect),
-    row!(User32, "ShowOwnedPopups", portable crate::family::owned::show_owned_popups),
+    row!(User32, "ShowOwnedPopups", step(crate::family::owned::popups) crate::family::owned::ShowOwnedPopups),
     row!(User32, "ShowWindow", portable show_window),
     row!(User32, "ShowWindowAsync", portable show_window_async),
     row!(User32, "SetForegroundWindow", portable set_foreground_window),
