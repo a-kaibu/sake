@@ -17737,6 +17737,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2slant"
+about = "傾いた線の画素を確かめるゲスト (`guest/gl2slant.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true
