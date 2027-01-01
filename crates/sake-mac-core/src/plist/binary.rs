@@ -91,6 +91,8 @@ impl<'a> Table<'a> {
                 _ => Err(Broken::Shape),
             },
             0x3 if marker == 0x33 => Ok(Value::Date(number(self.piece(after, 8)?)?)),
+            // (下の 4 ビットはバイトの数より一つ少ない)
+            0x8 => Ok(Value::Uid(number(self.piece(after, usize::from(marker & 0x0F).saturating_add(1))?)?)),
             0x4 => {
                 let (count, start) = self.sized(at, marker)?;
                 Ok(Value::Data(self.piece(start, count)?.to_vec()))

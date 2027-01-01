@@ -144,7 +144,7 @@ fn bitmap_contents_match_xvfb() {
 /// 幅 0 の線分を、八分円の全部と、誤差が丁度半分になる傾きで描いて読み戻す。
 /// 40×40 の pixmap と、それに描く GC を作る。GC は欄 `mask` の三つの値 (function・foreground と、もう一つ) を持つ。
 /// 答えは pixmap と GC の番号。
-fn canvas<const N: usize>(talk: &mut Talk<'_>, mask: u32, inks: [[u32; 3]; N]) -> (u32, [u32; N]) {
+pub(super) fn canvas<const N: usize>(talk: &mut Talk<'_>, mask: u32, inks: [[u32; 3]; N]) -> (u32, [u32; N]) {
     let root = talk.root;
     pixmap(talk, 1, 24, root, (40, 40));
     let first = talk.id(1);

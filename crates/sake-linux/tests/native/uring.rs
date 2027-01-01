@@ -7,3 +7,16 @@ use super::*;
 fn rings_behave_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["rings"], &[]).unwrap();
 }
+
+/// io_uring の輪を通した読み書き・fsync・close。
+#[test]
+fn rings_move_bytes_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_moves"], &[]).unwrap();
+}
+
+/// 待たないと終わらない操作は、誤った答えを返さずに止まる。
+#[test]
+fn a_ring_operation_that_would_wait_stops_the_run() {
+    let seen = only_on_sake("ring_blocks").unwrap();
+    assert!(matches!(&seen.end, Finish::Other(end) if end.contains("RingBlocked")), "{seen:?}");
+}

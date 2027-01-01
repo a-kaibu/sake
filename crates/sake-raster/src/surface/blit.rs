@@ -82,7 +82,7 @@ pub fn fill_masked(bytes: &mut [u8], plane: Plane, rect: Rect, with: Masked) -> 
 /// 画素のまとまり (DXT のブロックか YUV の組) のバイトを、矩形 `from` から同じ大きさの矩形 `to` へ写す。
 ///
 /// # 契約
-/// - 後: 矩形のまとまりのバイトを写した @test(sake::guests ddblocks::the_default_host_matches_windows)
+/// - 後: 矩形のまとまりのバイトを写した @test(sake::guests ddblocks::the_default_host_matches_windows) @test(sake::guests ddloadxt::the_default_host_matches_windows)
 pub fn copy_units(dst: &mut [u8], plane: Plane, to: Rect, src: &[u8], source: Plane, from: Rect) -> Option<()> {
     if from.size() != to.size() || plane.format() != source.format() || !plane.contains(to) || !source.contains(from) {
         return None;
@@ -92,7 +92,9 @@ pub fn copy_units(dst: &mut [u8], plane: Plane, to: Rect, src: &[u8], source: Pl
     let [left, top, into, down] = [from.left, from.top, to.left, to.top].map(u32::try_from);
     let (left, top, into, down) = (left.ok()?, top.ok()?, into.ok()?, down.ok()?);
     let unit = plane.format().unit();
-    if [left, into, width].iter().any(|across| !across.is_multiple_of(unit.width)) || [top, down].iter().any(|row| !row.is_multiple_of(unit.height)) {
+    // 幅がまとまりの途中で終われるのは、源の右の端だけ (4 画素より細いミップマップの段)。行き先にはまとまりを丸ごと写す。
+    let ended = width.is_multiple_of(unit.width) || left.checked_add(width)? == source.width();
+    if !ended || [left, into].iter().any(|across| !across.is_multiple_of(unit.width)) || [top, down].iter().any(|row| !row.is_multiple_of(unit.height)) {
         return None;
     }
     let step = usize::try_from(unit.height).ok()?;

@@ -2,13 +2,34 @@
 
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
-use sake_files::{Failure, Files, Kind, Path, Shown, Touch};
+use sake_files::{Dirent, Failure, Files, Kind, Path, Shown, Touch};
 use sake_guestmem::region::Region;
 use sake_process::input::{Arrival, Input, Span};
 
 use super::{Answer, DONE, INPUT, PATH_MAX, Service, Stop, BAD_ADDRESS, stamp};
 use crate::end::{Case, End, state};
 use crate::stat;
+
+/// 名前一つの `struct dirent`。
+pub(super) fn record(entry: &Dirent) -> Result<Vec<u8>, Stop> {
+    let kind: u8 = match entry.kind {
+        Kind::Directory => 4,
+        Kind::File => 8,
+        Kind::Link => 10,
+        Kind::Device(_) => 2,
+        Kind::Fifo => 1,
+        Kind::Socket => 12,
+    };
+    let mut data = entry.number.to_le_bytes().to_vec();
+    // (d_seekoff は APFS では 0)
+    data.extend_from_slice(&[0; 8]);
+    data.extend_from_slice(&u16::try_from(entry.length).map_err(|_| Stop::Unmeasured(Case::Address))?.to_le_bytes());
+    data.extend_from_slice(&u16::try_from(entry.name.len()).map_err(|_| Stop::Unmeasured(Case::Address))?.to_le_bytes());
+    data.push(kind);
+    data.extend_from_slice(&entry.name);
+    data.resize(entry.length, 0);
+    Ok(data)
+}
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// ゲストの `at` から、0 で終わる名前を読む。終わりの 0 は含めない。
@@ -51,23 +72,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let listed = self.files.read_directory(fd, room)?;
         let mut data = Vec::new();
         for entry in &listed.entries {
-            let kind: u8 = match entry.kind {
-                Kind::Directory => 4,
-                Kind::File => 8,
-                Kind::Link => 10,
-                Kind::Device(_) => 2,
-                Kind::Fifo => 1,
-                Kind::Socket => 12,
-            };
-            let start = data.len();
-            data.extend_from_slice(&entry.number.to_le_bytes());
-            // (d_seekoff は APFS では 0)
-            data.extend_from_slice(&[0; 8]);
-            data.extend_from_slice(&u16::try_from(entry.length).map_err(|_| Stop::Unmeasured(Case::Address))?.to_le_bytes());
-            data.extend_from_slice(&u16::try_from(entry.name.len()).map_err(|_| Stop::Unmeasured(Case::Address))?.to_le_bytes());
-            data.push(kind);
-            data.extend_from_slice(&entry.name);
-            data.resize(start.saturating_add(entry.length), 0);
+            data.extend(record(entry)?);
         }
         let answer = self.give(at, &data)?;
         self.give(position, &listed.position.to_le_bytes())?;

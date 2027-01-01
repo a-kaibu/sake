@@ -70,8 +70,6 @@ impl Windows {
         self.core.transfers.clear();
         let bells = loans.forget(self.core.process);
         ring(env, &bells)?;
-        self.own.kernel32.profile_reads.clear();
-        self.own.kernel32.profile_writes.clear();
         self.own.kernel32.launches.clear();
         self.own.kernel32.critical.sections.clear();
         if self.core.threads.is_empty() { Ok(()) } else { Err(state("スレッドを残してプロセスが終了した")) }

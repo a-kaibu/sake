@@ -1,7 +1,7 @@
 //! `ptrace` の頼みの番号と旗。
 
 use crate::errno::Errno;
-use super::Events;
+use super::{Events, Regset};
 
 /// 旗: システムコールの停止に印を付ける。
 const SYSGOOD: u64 = 1;
@@ -91,6 +91,16 @@ pub enum Request {
     EventMessage,
     /// PTRACE_GETSIGINFO。
     Information,
+    /// PTRACE_GETREGSET。
+    RegisterSet,
+    /// PTRACE_SETREGSET。
+    SetRegisterSet,
+    /// PTRACE_GET_SYSCALL_INFO。
+    CallInformation,
+    /// PTRACE_GETFPREGS・PTRACE_GETFPXREGS。
+    Floats(Regset),
+    /// PTRACE_SETFPREGS・PTRACE_SETFPXREGS。
+    SetFloats(Regset),
 }
 
 impl Request {
@@ -112,12 +122,19 @@ impl Request {
             9 => Request::Step,
             12 => Request::Registers,
             13 => Request::SetRegisters,
+            14 => Request::Floats(Regset::Float),
+            15 => Request::SetFloats(Regset::Float),
             16 => Request::Attach,
             17 => Request::Detach,
+            18 => Request::Floats(Regset::Extended),
+            19 => Request::SetFloats(Regset::Extended),
             24 => Request::Calls,
             0x4200 => Request::SetOptions,
             0x4201 => Request::EventMessage,
             0x4202 => Request::Information,
+            0x4204 => Request::RegisterSet,
+            0x4205 => Request::SetRegisterSet,
+            0x420E => Request::CallInformation,
             0x4206 => Request::Seize,
             0x4207 => Request::Interrupt,
             0x4208 => Request::Listen,

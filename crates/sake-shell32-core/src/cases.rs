@@ -4,7 +4,7 @@ sake_core::cases! {
     /// shell32 の、扱わない使い方。
     Shell32Case {
         CreateFlag = "作る指定",
-        DragNoWindow = "ウィンドウでないハンドルへの DragAcceptFiles (Windows で測っていない)",
+        DragNoWindow = "デスクトップや IME のウィンドウへの DragAcceptFiles (Windows で測っていない)",
         ExtractIconFile = "実行ファイル自身でない実行ファイル、絵のファイル、開けないファイルの ExtractIconA (Windows で測っていない)",
         ExtractIconIndex = "imageres.dll の -3 と -31999、実行ファイル自身の 0 (Windows で測った番号) でない番号の ExtractIconA",
         FolderFlags = "測っていない旗 (PER_USER_INIT、ITEMIDLIST の NO_ALIAS など)、道筋の種類、予約の値のフォルダーの問い合わせ",

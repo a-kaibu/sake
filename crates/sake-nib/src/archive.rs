@@ -37,6 +37,15 @@ struct Entry {
     fields: Range<usize>,
 }
 
+/// 組み立てる一つのオブジェクト。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Built {
+    /// クラスの名前。
+    pub class: Vec<u8>,
+    /// 欄の名前と値。
+    pub fields: Vec<(Vec<u8>, Value)>,
+}
+
 /// 読んだ nib。最初のオブジェクトが根。
 pub struct Archive {
     keys: Vec<Vec<u8>>,
@@ -64,6 +73,15 @@ fn inside(index: u32, length: usize) -> Result<usize, Broken> {
         Ok(index) if index < length => Ok(index),
         _ => Err(Broken::Outside),
     }
+}
+
+/// `names` の中の `name` の番号。無ければ足す。
+fn position(names: &mut Vec<Vec<u8>>, name: Vec<u8>) -> usize {
+    if let Some(at) = names.iter().position(|held| *held == name) {
+        return at;
+    }
+    names.push(name);
+    names.len().saturating_sub(1)
 }
 
 fn keys(bytes: &[u8], table: Table) -> Result<Vec<Vec<u8>>, Broken> {
@@ -108,8 +126,8 @@ fn value(reader: &mut Reader<'_>, objects: u32) -> Result<Value, Broken> {
         1 => Value::Int(i64::from(i16::from_le_bytes(reader.array()?))),
         2 => Value::Int(i64::from(i32::from_le_bytes(reader.array()?))),
         3 => Value::Int(i64::from_le_bytes(reader.array()?)),
-        4 => Value::Bool(true),
-        5 => Value::Bool(false),
+        4 => Value::Bool(false),
+        5 => Value::Bool(true),
         6 => Value::Float(reader.word()?),
         7 => Value::Double(u64::from_le_bytes(reader.array()?)),
         8 => {
@@ -181,6 +199,29 @@ impl Archive {
         let values = values(bytes, value_table, keys.len(), object_table.count)?;
         let objects = objects(bytes, object_table, classes.len(), values.len())?;
         Ok(Self { keys, classes, values, objects })
+    }
+
+    /// ほかの形から読んだオブジェクトの並びの nib。
+    ///
+    /// # 契約
+    /// - 拒む: 並びの外を指す番号があれば `Broken::Outside`
+    /// - 後: 同じ中身を NIBArchive の形に書いて読んだものと同じ @test(sake-nib tests::objects_are_the_same_as_their_file)
+    pub fn from_objects(objects: Vec<Built>) -> Result<Self, Broken> {
+        let count = objects.len();
+        let (mut keys, mut classes, mut values, mut entries) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for object in objects {
+            let first = values.len();
+            for (key, value) in object.fields {
+                if let Value::Object(Reference(at)) = value {
+                    inside(at, count)?;
+                }
+                let key = position(&mut keys, key);
+                values.push((key, value));
+            }
+            entries.push(Entry { class: classes.len(), fields: first..values.len() });
+            classes.push(Class { name: object.class, fallbacks: Vec::new() });
+        }
+        Ok(Self { keys, classes, values, objects: entries })
     }
 
     /// オブジェクトの数。

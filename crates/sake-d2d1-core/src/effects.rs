@@ -9,6 +9,7 @@ use sake_vector::blit::Composite;
 use sake_vector::effect::Recolor;
 use sake_vector::effect::blends::Blend;
 use sake_vector::effect::neighborhood::Neighborhood;
+use sake_vector::effect::noise::Turbulence;
 use sake_vector::effect::shapes::{Warp, Scaling};
 use sake_vector::effect::tones::Tone;
 use sake_vector::effect::spread::Spread;
@@ -26,6 +27,7 @@ use crate::unknown::{Faces, Showing};
 
 mod classes;
 mod neighbors;
+mod noises;
 #[cfg(test)]
 mod tests;
 mod transfers;
@@ -36,6 +38,8 @@ mod values;
 pub enum Effect {
     /// 一色で限りなく塗る。赤、緑、青、透け。
     Flood([Real; 4]),
+    /// 入力の無い、種から決まるノイズ。
+    Noise(Turbulence),
     /// 入力の画素の色を行列で変える。
     ColorMatrix {
         /// 行列。
@@ -136,11 +140,11 @@ impl Effect {
     /// 入力のポインタ。無い入力は 0。
     ///
     /// # 契約
-    /// - 後: Flood は両方 0、入力が一つのエフェクトは二つ目が 0 @test(sake_d2d1_core::effects::tests::only_bound_effects_hold_inputs)
+    /// - 後: Flood とノイズは両方 0、入力が一つのエフェクトは二つ目が 0 @test(sake_d2d1_core::effects::tests::only_bound_effects_hold_inputs)
     #[must_use]
     pub const fn inputs(&self) -> (u32, u32) {
         match self {
-            Effect::Flood(_) => (0, 0),
+            Effect::Flood(_) | Effect::Noise(_) => (0, 0),
             Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Scale { input, .. } | Effect::Atlas { input, .. } | Effect::Tone { input, .. } | Effect::Transfer { input, .. } | Effect::Spread { input, .. } | Effect::Neighbor { input, .. } => (*input, 0),
             Effect::Composite { inputs: [first, second], .. } | Effect::Arithmetic { inputs: [first, second], .. } | Effect::Blend { inputs: [first, second], .. } => (*first, *second),
         }
@@ -149,13 +153,13 @@ impl Effect {
     /// 入力 `index` の欄。
     ///
     /// # 契約
-    /// - 後: Composite、算術合成、Blend は 0 と 1、他の入力のあるエフェクトは 0、Flood は無し @test(sake_d2d1_core::effects::tests::each_effect_has_its_own_inputs)
+    /// - 後: Composite、算術合成、Blend は 0 と 1、他の入力のあるエフェクトは 0、Flood とノイズは無し @test(sake_d2d1_core::effects::tests::each_effect_has_its_own_inputs)
     pub const fn slot(&mut self, index: u32) -> Option<&mut u32> {
         match (self, index) {
             (Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Scale { input, .. } | Effect::Atlas { input, .. } | Effect::Tone { input, .. } | Effect::Transfer { input, .. } | Effect::Spread { input, .. } | Effect::Neighbor { input, .. }, 0) => Some(input),
             (Effect::Composite { inputs: [first, _], .. } | Effect::Arithmetic { inputs: [first, _], .. } | Effect::Blend { inputs: [first, _], .. }, 0) => Some(first),
             (Effect::Composite { inputs: [_, second], .. } | Effect::Arithmetic { inputs: [_, second], .. } | Effect::Blend { inputs: [_, second], .. }, 1) => Some(second),
-            (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Crop { .. } | Effect::Composite { .. } | Effect::Affine { .. } | Effect::Scale { .. } | Effect::Atlas { .. } | Effect::Arithmetic { .. } | Effect::Tone { .. } | Effect::Transfer { .. } | Effect::Spread { .. } | Effect::Neighbor { .. } | Effect::Blend { .. }, _) => None,
+            (Effect::Flood(_) | Effect::Noise(_) | Effect::ColorMatrix { .. } | Effect::Crop { .. } | Effect::Composite { .. } | Effect::Affine { .. } | Effect::Scale { .. } | Effect::Atlas { .. } | Effect::Arithmetic { .. } | Effect::Tone { .. } | Effect::Transfer { .. } | Effect::Spread { .. } | Effect::Neighbor { .. } | Effect::Blend { .. }, _) => None,
         }
     }
 }

@@ -151,3 +151,55 @@ pub const fn apart(one: Rect<i32>, other: Rect<i32>) -> bool {
 pub const fn covers(over: Rect<i32>, under: Rect<i32>) -> bool {
     over.left <= under.left && over.top <= under.top && over.right >= under.right && over.bottom >= under.bottom
 }
+
+/// 大きくした子が重なる兄弟との、並びと切り抜きの様式。
+#[derive(Clone, Copy, Debug)]
+pub struct Crossing {
+    /// 兄弟が子より上にあるか。
+    pub above: bool,
+    /// 子に WS_CLIPSIBLINGS があるか。
+    pub moved_clips: bool,
+    /// 兄弟に WS_CLIPSIBLINGS があるか。
+    pub sibling_clips: bool,
+    /// 親に WS_CLIPCHILDREN があるか。
+    pub parent_clips: bool,
+}
+
+/// 重なった兄弟の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    /// 重なる所を兄弟にも描き直させる。
+    Renewed,
+    /// 重なる所は子と親の描き直しに含めない。
+    Masked,
+}
+
+/// 大きくした子が重なる兄弟の扱い (Windows 実機 guest/movefocus.golden の onto)。
+///
+/// # 契約
+/// - 拒む: 子を切り抜く親の中か、WS_CLIPSIBLINGS の兄弟で子が上か切り抜かない形は `None` @test(only_the_measured_crossings_are_answered)
+/// - 後: 子が切り抜く上の兄弟は隠れ、他の兄弟は描き直す @test(only_the_measured_crossings_are_answered) @test(sake::guests movefocus::the_default_host_matches_windows)
+#[must_use]
+pub const fn crossing(at: Crossing) -> Option<Reach> {
+    let hides = at.above && at.moved_clips;
+    if at.parent_clips || at.sibling_clips && !hides {
+        return None;
+    }
+    Some(if hides { Reach::Masked } else { Reach::Renewed })
+}
+
+#[cfg(test)]
+mod crossing_tests {
+    use super::{Crossing, Reach, crossing};
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn only_the_measured_crossings_are_answered(above: bool, moved_clips: bool, sibling_clips: bool, parent_clips: bool) {
+            let answer = crossing(Crossing { above, moved_clips, sibling_clips, parent_clips });
+            let hides = above && moved_clips;
+            let want = if parent_clips || (sibling_clips && !hides) { None } else if hides { Some(Reach::Masked) } else { Some(Reach::Renewed) };
+            prop_assert_eq!(answer, want);
+        }
+    }
+}

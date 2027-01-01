@@ -2,6 +2,7 @@
 //! [`sake_files`] が持ち、ここは番号と引数を読んで、要求を行う。
 
 mod enter;
+mod perform;
 mod mapping;
 mod register;
 mod state;
