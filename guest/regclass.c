@@ -313,6 +313,29 @@ static void absent(HANDLE root) {
     RegDeleteKeyA(root, "n");
 }
 
+/* 長いクラスでも、入れ物が足りていれば受け取れるか。 */
+static void ample(HANDLE root) {
+    static const DWORD lengths[] = {66, 67, 129, 130, 259, 260, 300};
+    static char text[301];
+    HANDLE under = 0, key = 0;
+    made("ample.make", root, "m", 0, &under);
+    for (int at = 0; at < 7; at++) {
+        DWORD size = lengths[at];
+        for (DWORD i = 0; i < size; i++) text[i] = 'm';
+        text[size] = 0;
+        RegCreateKeyExA(under, "t", 0, text, 0, KEY_ALL, 0, &key, 0);
+        put("ample");
+        number("size", size);
+        put("\r\n");
+        sized(key, under, size + 1);
+        sized(key, under, 319);
+        RegCloseKey(key);
+        RegDeleteKeyA(under, "t");
+    }
+    RegCloseKey(under);
+    RegDeleteKeyA(root, "m");
+}
+
 void entry(void) {
     static const unsigned short wide_class[] = {'W', 0xe9, 0x3042, 0};
     static const unsigned short wide_name[] = {'w', 0};
@@ -391,6 +414,7 @@ void entry(void) {
     wide_limits(root);
     thresholds(root);
     bounds(root);
+    ample(root);
     absent(root);
     RegCloseKey(root);
     RegDeleteKeyA(HKCU, ROOT);
