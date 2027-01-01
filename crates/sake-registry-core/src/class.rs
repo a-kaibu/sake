@@ -2,6 +2,7 @@
 //!
 //! 答え方はクラスの長さで変わる。advapi32 の中の入れ物に入らない長さでは、受け取り先に何も書かずに断る (guest/regclass.golden)。
 
+mod guest;
 #[cfg(test)]
 mod tests;
 
