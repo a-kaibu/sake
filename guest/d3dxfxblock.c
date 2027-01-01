@@ -350,6 +350,54 @@ static void begun_while_recording(void) {
     values_of("one", 1);
 }
 
+static D3DXHANDLE wide_block(const char *what, float value) {
+    begin_block();
+    set_float("one", value);
+    set_value("v", value, 16);
+    return end_block(what);
+}
+
+static void all(D3DXHANDLE *blocks, const char *const *names, int count) {
+    int i;
+    for (i = 0; i < count; i++) {
+        after(names[i], blocks[i]);
+    }
+}
+
+/* 詰め方と、次の記録が使う場所。大きさの違うブロックを混ぜる。 */
+static void packed(void) {
+    static const char *const names[] = {"p", "q", "r", "s", "t", "u"};
+    D3DXHANDLE blocks[6];
+    blocks[0] = one_block("p", 11);
+    blocks[1] = one_block("q", 12);
+    blocks[2] = one_block("r", 13);
+    blocks[3] = one_block("s", 14);
+    delete_block("q", blocks[1]);
+    all(blocks, names, 4);
+    blocks[4] = one_block("t", 15);
+    all(blocks, names, 5);
+    blocks[5] = one_block("u", 16);
+    all(blocks, names, 6);
+    delete_block("p", blocks[0]);
+    delete_block("r", blocks[2]);
+    delete_block("s", blocks[3]);
+    delete_block("t", blocks[4]);
+    delete_block("u", blocks[5]);
+    all(blocks, names, 6);
+    blocks[0] = wide_block("p", 21);
+    blocks[1] = one_block("q", 22);
+    blocks[2] = wide_block("r", 23);
+    blocks[3] = one_block("s", 24);
+    delete_block("p", blocks[0]);
+    all(blocks, names, 4);
+    blocks[4] = one_block("t", 25);
+    all(blocks, names, 5);
+    delete_block("t", blocks[4]);
+    all(blocks, names, 5);
+    blocks[5] = wide_block("u", 26);
+    all(blocks, names, 6);
+}
+
 static void strings(void) {
     D3DXHANDLE block;
     begin_block();
@@ -411,6 +459,12 @@ void entry(void) {
         positions();
         strings();
         begun_while_recording();
+        line("Release", METHOD(effect, 2, COUNTED)(effect));
+    }
+    effect = NULL;
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, MORE_EFFECT, sizeof MORE_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
+    if (effect != NULL) {
+        packed();
         line("Release", METHOD(effect, 2, COUNTED)(effect));
     }
     techniques();
