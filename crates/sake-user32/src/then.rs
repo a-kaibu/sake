@@ -106,6 +106,8 @@ pub enum UserThen {
     ListImages(super::inherited::listview::ImageThen),
     /// タブの像の一覧のために comctl32 を呼んだ戻り ([`super::inherited::tab`])。
     TabImages(super::inherited::tab::TabImages),
+    /// 列の中で呼んだ関数が戻った ([`super::seq::next`])。
+    Resume,
 }
 
 impl UserThen {
@@ -134,6 +136,7 @@ impl Continues for User {
             UserThen::PressLoop(hwnd) => super::control::pressing::awaiting(ctx, thread, hwnd),
             UserThen::ListImages(then) => super::inherited::listview::images_returned(ctx, then, result),
             UserThen::TabImages(then) => super::inherited::tab::images_returned(ctx, then, result),
+            UserThen::Resume => super::seq::next(ctx, thread),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
         }
     }

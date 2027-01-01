@@ -73,11 +73,13 @@ proptest! {
     fn a_stat_gives_the_size(size in any::<u32>()) {
         let mut memory = cleared();
         let Ok(Step::Ask(_, next)) = Stat::start(lent(&mut memory), (THIS, Va::new(OUT), Flags(0))) else { panic!("頼みが無い") };
-        let done = matches!(Stat::resume(lent(&mut memory), next, Supplied::Extent(u64::from(size), false)), Ok(Step::Done(Answer { value: 0, .. })));
+        let done = matches!(Stat::resume(lent(&mut memory), next, Supplied::Extent(u64::from(size), None)), Ok(Step::Done(Answer { value: 0, .. })));
         prop_assert!(done);
         prop_assert_eq!(word(&memory, OUT + 8), size);
-        let times = Stat::resume(lent(&mut memory), next, Supplied::Extent(u64::from(size), true));
-        let halted = matches!(times, Err(Halt::Refused(_)));
-        prop_assert!(halted);
+        let times = Times { written: u64::from(size).saturating_add(1), created: 2, accessed: u64::MAX };
+        let done = matches!(Stat::resume(lent(&mut memory), next, Supplied::Extent(u64::from(size), Some(times))), Ok(Step::Done(Answer { value: 0, .. })));
+        prop_assert!(done);
+        let told = [16, 24, 32].map(|at| u64::from(word(&memory, OUT.saturating_add(at))) | u64::from(word(&memory, OUT.saturating_add(at).saturating_add(4))) << 32);
+        prop_assert_eq!(told, [times.written, times.created, times.accessed]);
     }
 }

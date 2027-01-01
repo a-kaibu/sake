@@ -12,7 +12,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::mapping::{SectionKey, sections};
+use sake::win::kernel32::mapping::sections;
 use sake::win::step::{concluded, ended};
 use sake_kernel32_core::mapping::calls::{self, flush_view_of_file, map_view_of_file, map_view_of_file_ex, open_file_mapping_a, open_file_mapping_w, unmap_view_of_file};
 use sake_kernel32_core::mapping::create::{Args, Asked, Made, create_mapping};
@@ -73,12 +73,4 @@ fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, asked: Asked, name
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, sake_geom::Span<u32>) -> Result<Result<u32, WinError>, End>)]
 pub fn read_only(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, mapping: u32, range: sake_geom::Span<u32>) -> Result<Result<u32, WinError>, End> {
     calls::read_view(sections(ctx), Handle(mapping), range).map_err(|halt| ended(api, halt))
-}
-
-/// 写像のハンドルを閉じた (CloseHandle) ことを数える ([`calls::close`])。
-///
-/// # 契約
-/// - 後: [`calls::close`] の結果 @test(sake::guests filemap2::the_default_host_matches_windows)
-pub(crate) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey) -> Result<(), End> {
-    calls::close(sections(ctx), key).map_err(|halt| ended("CloseHandle", halt))
 }

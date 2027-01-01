@@ -173,7 +173,7 @@ impl Windows {
             (esp, GATE_FIRST),
             (esp.wrapping_add(4), parameter),
             (bottom, NO_HANDLER),
-            (bottom.wrapping_add(4), Self::bottom_gate()),
+            (bottom.wrapping_add(4), Self::exception_gates().bottom),
         ];
         words
             .into_iter()

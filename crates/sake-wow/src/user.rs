@@ -87,6 +87,7 @@ pub(crate) static USER: &[Api16] = &[
     thunk("INVALIDATERECT", &[Handle, In(RECT), Int], "InvalidateRect", Outcome::Plain),
     thunk("LOADCURSOR", &[Instance, Resource], "LoadCursorA", Outcome::Handle),
     thunk("LOADICON", &[Instance, Resource], "LoadIconA", Outcome::Handle),
+    thunk("DRAWICON", &[Handle, Int, Int, Handle], "DrawIcon", Outcome::Plain),
     thunk("LOADBITMAP", &[Instance, Resource], "LoadBitmapA", Outcome::Handle),
     thunk("LOADSTRING", &[Instance, Word, Far, Int], "LoadStringA", Outcome::Plain),
     thunk("SETWINDOWPOS", &[Handle, Handle, Int, Int, Int, Int, Word], "SetWindowPos", Outcome::Plain),

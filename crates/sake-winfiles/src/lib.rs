@@ -16,6 +16,7 @@ pub mod opening;
 pub mod pipes;
 pub mod profile;
 pub mod protection;
+pub mod releasing;
 pub mod relocating;
 pub mod resupdate;
 pub mod rework;

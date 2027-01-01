@@ -1,12 +1,14 @@
 //! 要求の読み取りと実行 (X11 の中核の要求)。
 
 use self::drawing::Width;
+use super::grab::{Source, allow_events};
 
 mod attributes;
 mod contexts;
 mod drawing;
 mod manage;
 mod measure;
+mod movement;
 mod fonts;
 mod properties;
 mod resources;
@@ -73,6 +75,7 @@ impl Server {
             10 => self.unmap_window(fields),
             11 => self.unmap_subwindows(fields),
             12 => self.configure_window(fields),
+            13 => self.circulate_window(head.data, fields),
             14 => self.get_geometry(client, fields),
             15 => self.query_tree(client, fields),
             16 => self.intern_atom(client, head.data, fields),
@@ -87,8 +90,14 @@ impl Server {
             25 => self.send_event(head.data, fields),
             26 => self.grab_pointer(client, head.data, fields),
             27 => self.ungrab_pointer(client, fields),
+            28 => self.grab_button(client, head.data, fields),
+            29 => self.ungrab_passive(client, (Source::Button, head.data), fields),
+            30 => self.change_active_pointer_grab(client, fields),
             31 => self.grab_keyboard(client, head.data, fields),
             32 => self.ungrab_keyboard(client, fields),
+            33 => self.grab_key(client, head.data, fields),
+            34 => self.ungrab_passive(client, (Source::Key, head.data), fields),
+            35 => allow_events(head.data, fields),
             36 => {
                 fields.done()?;
                 self.grab = Some(client);
@@ -101,8 +110,10 @@ impl Server {
             }
             38 => self.query_pointer(client, fields),
             40 => self.translate_coordinates(client, fields),
+            41 => self.warp_pointer(fields),
             42 => self.set_input_focus(head.data, fields),
             43 => self.get_input_focus(client, fields),
+            44 => self.query_keymap(client, fields),
             45 => self.open_font(client, fields),
             46 => {
                 self.free(fields, |resource| matches!(resource, Resource::Font(_)), Code::Font)
@@ -125,7 +136,9 @@ impl Server {
             65 => self.poly_line(head.data, fields),
             66 => self.poly_segment(fields),
             67 => self.poly_rectangle(fields),
+            68 => self.poly_arc(fields),
             69 => self.fill_polygon(fields),
+            71 => self.poly_fill_arc(fields),
             70 => self.fill_rectangles(fields),
             72 => self.put_image(head.data, fields),
             73 => self.get_image(client, head.data, fields),
@@ -135,14 +148,29 @@ impl Server {
             77 => self.image_text(Width::Two, head.data, fields),
             78 => self.create_colormap(client, head.data, fields),
             79 => self.free_colormap(fields),
+            80 => self.copy_colormap_and_free(client, fields),
+            81 => self.install_colormap(fields),
+            82 => self.uninstall_colormap(fields),
+            83 => self.list_installed_colormaps(client, fields),
+            86 => self.alloc_cells(head.data, 2, fields),
+            87 => self.alloc_cells(head.data, 6, fields),
+            88 => self.free_colors(client, fields),
+            89 => self.store_colors(fields),
+            90 => self.store_named_color(fields),
             84 => self.alloc_color(client, fields),
+            85 => self.alloc_named_color(client, fields),
             91 => self.query_colors(client, fields),
+            92 => self.lookup_color(client, fields),
             93 => self.create_cursor(client, fields),
             94 => self.create_glyph_cursor(client, fields),
             95 => self.free(fields, |resource| matches!(resource, Resource::Cursor), Code::Cursor),
+            96 => self.recolor_cursor(fields),
             97 => self.query_best_size(client, head.data, fields),
             98 => self.query_extension(client, fields),
             crate::server::extension::BIG_REQUESTS => self.big_requests(client, head.data, fields),
+            99 => self.list_extensions(client, fields),
+            116 => self.set_pointer_mapping(client, head.data, fields),
+            117 => self.get_pointer_mapping(client, fields),
             101 => self.get_keyboard_mapping(client, fields),
             119 => {
                 fields.done()?;
@@ -157,11 +185,27 @@ impl Server {
             107 => self.set_screen_saver(fields),
             108 => self.get_screen_saver(client, fields),
             115 => super::controls::force_screen_saver(head.data, fields),
+            114 => self.rotate_properties(fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 50..=52 | 58 | 63 | 68..=69 | 71 | 80..=83 | 85..=90 | 92 | 96 | 99..=100 | 109..=114 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 39 | 50..=52 | 58 | 63 | 100 | 109..=113 | 118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
+    }
+
+    /// `QueryKeymap`。キーは一打ちごとに押して離すので、要求の間で押されたキーは無い。
+    fn query_keymap(&mut self, client: Client, fields: &Fields<'_>) -> Result<(), Fail> {
+        fields.done()?;
+        self.reply(client, 0, |out| out.zeros(32));
+        Ok(())
+    }
+
+    /// `RecolorCursor`。カーソルの絵は画面に出さないので、色の欄を読んで番号を確かめる。
+    fn recolor_cursor(&self, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let cursor = fields.u32()?;
+        fields.skip(12)?;
+        fields.done()?;
+        if self.resources.cursor(cursor) { Ok(()) } else { Err(Fail::Error(Code::Cursor, cursor)) }
     }
 
     fn get_keyboard_mapping(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {

@@ -15,6 +15,7 @@ pub mod badptr;
 pub mod console;
 pub mod counts;
 pub mod ctype;
+pub mod datafile;
 pub mod locale;
 pub mod machine;
 pub mod boundary;

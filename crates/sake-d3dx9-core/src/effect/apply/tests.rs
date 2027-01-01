@@ -1,7 +1,7 @@
 use super::Grouping;
 use super::calls::Call;
 use super::{Lighting, Planner};
-use crate::effect::written::Values;
+use crate::effect::written::{Patch, Values};
 use crate::effect::{Parameter, Pass, Source, State, Table};
 
 /// 単精度の 4 語の引数と、整数一つの引数。
@@ -38,8 +38,8 @@ fn commit_goes_parameter_by_parameter_in_reverse() {
     let mut values = Values::new(vec![0, 0, 0, 0, 3]);
     let planner_states = vec![state(127, 0, 0), state(60, 0, 1), state(133, 2, 0), state(131, 0, 1)];
     let pass = Pass { states: planner_states, ..Pass::default() };
-    values.write(4..5).unwrap().copy_from_slice(&[7]);
-    values.write(0..4).unwrap().copy_from_slice(&[1; 4]);
+    values.store(4..5, vec![Patch { word: 4, bits: 7, ..Patch::WHOLE }]).unwrap();
+    values.store(0..4, (0..4).map(|word| Patch { word, bits: 1, ..Patch::WHOLE }).collect()).unwrap();
     let planner = Planner { table: &table, values: &values, created: &[], grouping: Grouping::Passing };
     let calls = planner.commit(&pass, &mut Lighting::default()).unwrap();
     let kinds: Vec<u32> = calls.iter().map(|call| call.method(0).slot).collect();
@@ -66,7 +66,7 @@ proptest::proptest! {
         let table = table();
         let mut values = Values::new(vec![0, 0, 0, 0, 3]);
         for at in &writes {
-            values.write(*at..at.saturating_add(1)).unwrap().copy_from_slice(&[1]);
+            values.store(*at..at.saturating_add(1), vec![Patch { word: u32::try_from(*at).unwrap(), bits: 1, ..Patch::WHOLE }]).unwrap();
         }
         let states = vec![state(127, 0, 0), state(60, 0, 1), state(133, 2, 0), state(131, 0, 1)];
         let planner = Planner { table: &table, values: &values, created: &[], grouping: Grouping::Passing };

@@ -27,7 +27,7 @@ sake_core::cases! {
         InvalidName = "誤りのある名前",
         LongOrNonAsciiPath = "長いか ASCII でない道筋",
         NotExecutable = "実行ファイルでないファイル",
-        NotOneLanguage = "版の情報が一つの言語の一つでない実行ファイル",
+        UnmeasuredLanguage = "画面の言語が英語でなく、版の情報の言語の選び方が英語に落ちるかで変わる実行ファイル (Windows で測っていない)",
         NullBuffer = "NULL の入れ物",
         UnopenableFile = "開けないファイル",
         UnreadableBuffer = "読めない入れ物",

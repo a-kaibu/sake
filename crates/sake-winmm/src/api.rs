@@ -57,11 +57,6 @@ pub(super) fn read_words<const N: usize>(process: ProcessId, env: &mut Env<'_>, 
     Ok(Some(words))
 }
 
-/// ゲストへ 32 ビットの語を書く。書けなければ `false`。
-#[flux_rs::spec(fn(ProcessId, &mut Env, u32, u32) -> Result<bool, End>)]
-pub(super) fn write_word(process: ProcessId, env: &mut Env<'_>, addr: u32, value: u32) -> Result<bool, End> {
-    Ok(abi::write_u32(process, env, Va::new(addr), value).or_fault()?.is_ok())
-}
 
 /// 装置の数の関数の借りる状態。
 fn counting<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Counting<'a> {

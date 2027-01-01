@@ -138,3 +138,20 @@ fn a_long_request_of_an_impossible_length_is_skipped() {
         assert_eq!(server.take(client).first(), Some(&1));
     }
 }
+
+/// 拡張の一覧は BIG-REQUESTS だけ。ポインタの割り当てを替えると、どの接続も MappingNotify を受ける。
+#[test]
+fn extensions_are_listed_and_a_new_pointer_mapping_is_announced() {
+    let (mut server, first) = greeted();
+    let second = server.connect().unwrap();
+    server.receive(second, &greeting()).unwrap().unwrap();
+    server.take(second);
+    server.receive(first, &request(99, 0, &[])).unwrap().unwrap();
+    let listed = server.take(first);
+    assert_eq!((listed[1], &listed[33..45]), (1, &b"BIG-REQUESTS"[..]));
+    server.receive(first, &request(116, 10, &[3, 2, 1, 4, 5, 6, 7, 8, 9, 10, 0, 0])).unwrap().unwrap();
+    for (client, length) in [(first, 64), (second, 32)] {
+        let heard = server.take(client);
+        assert_eq!((heard.len(), heard[0], heard[4]), (length, 34, 2));
+    }
+}

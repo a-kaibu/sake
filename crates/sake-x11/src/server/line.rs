@@ -126,7 +126,7 @@ impl Server {
     }
 
     /// 描く先と、幅 0 の実線の GC。幅のある線と破線の画素は、幅 0 の実線とは別の決まりで決まる。
-    fn thin(&self, drawable: u32, id: ContextId, opcode: u8) -> Result<(Drawable, Context), Fail> {
+    pub(super) fn thin(&self, drawable: u32, id: ContextId, opcode: u8) -> Result<(Drawable, Context), Fail> {
         let (target, context) = self.drawing(drawable, id)?;
         if context.line.width != 0 || context.line.style != 0 {
             return Err(Fail::Unsupported(Unsupported::Argument(opcode)));

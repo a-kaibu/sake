@@ -109,20 +109,14 @@ impl<R: Region> ProcessMemory<'_, R> {
             !self.layout.memory_limit.holds_data(data)
         });
         let reach = reach.min(over.map(|area| area.start.max(start)).absent(Absent::NotFound, end));
-        // ファイルを映す所は、書けるようにできない。書けないように開いた対応はその前で止まり (EACCES)、書けるように開いた対応は、
-        // Linux では書いた内容がファイルに戻るので、扱わない使い方。
-        let guarded = self.layout.backings.shown().into_iter().find(|(range, _)| prot.allows(Access::Write) && range.start < end && start < range.end);
-        if guarded.as_ref().is_some_and(|(_, backing)| backing.shown.is_some_and(|shown| shown.writable)) {
-            return Err(Failure::Unsupported(Case::FileMapping));
-        }
-        let sealed = guarded.map(|(range, _)| range.start.max(start));
-        // 読むだけで対応づけた共有メモリも、書けるようにできない。
-        let sealed = [sealed, self.layout.read_only_attachment(&(start..end), prot)].into_iter().flatten().min();
+        // 読むだけで対応づけた共有メモリとファイルは、書けるようにできない (EACCES)。
+        let sealed = [self.layout.read_only_attachment(&(start..end), prot), self.layout.read_only_view(&(start..end), prot)].into_iter().flatten().min();
         let range = start..reach.min(sealed.absent(Absent::NotFound, end));
         self.layout.note_protection(&range, prot);
         let covered = self.layout.areas.protect(&range, prot);
         if covered > start {
             self.space.protect(&(start..covered), prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;
+            self.guard_views(&(start..covered))?;
         }
         if sealed == Some(covered) {
             return Err(Errno::Access.into());
@@ -167,7 +161,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         if hole || reached < range.end { Err(Errno::NoMemory.into()) } else { Ok(0) }
     }
 
-    /// msync(2)。分け合うファイルの書ける対応づけは無いので、書き戻すものは無い。
+    /// msync(2)。ファイルを映す所への書き込みは呼び出しに入る前にファイルへ戻してあるので、ここで書き戻すものは無い。
     ///
     /// # 契約
     /// - 拒む: 知らない旗か境でない番地は EINVAL、対応の無い所があれば ENOMEM

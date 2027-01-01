@@ -5,8 +5,9 @@ use sake_cpu::exec::MemFault;
 
 use super::{Env, Windows};
 use super::env::Repair;
-use super::error::{STATUS_ACCESS_VIOLATION, STATUS_GUARD_PAGE_VIOLATION};
-use crate::end::{Detail, End, Exception, Touch, Violation};
+use crate::end::End;
+
+pub use sake_winapi::exception::{access_violation, violation};
 
 impl Windows {
     /// 実行器がゲストの命令のアクセスで止まったときの例外を配る。見張りのページなら、そのページの見張りを
@@ -31,35 +32,5 @@ impl Windows {
             sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => {}
         }
         self.raise(env, thread, access_violation(eip, fault))
-    }
-}
-
-/// ゲストのポインタへの読み書きが失敗したときの例外。見張りのページなら STATUS_GUARD_PAGE_VIOLATION
-/// (見張りはメモリの借りを返したときに外れている)、他は STATUS_ACCESS_VIOLATION。引数はどちらも触れ方と
-/// アドレス (guest/guard.golden の read.page0)。
-///
-/// # 契約
-/// - 後: `eip` で `fault` のアドレスに触れた例外。見張りなら STATUS_GUARD_PAGE_VIOLATION、他は STATUS_ACCESS_VIOLATION @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
-#[must_use]
-pub const fn access_violation(eip: u32, fault: MemFault) -> Exception {
-    let code = match fault.cause {
-        sake_cpu::exec::Cause::Guard => STATUS_GUARD_PAGE_VIOLATION,
-        sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => STATUS_ACCESS_VIOLATION,
-    };
-    Exception { code, eip, detail: Detail::Access(Violation { addr: fault.addr, access: touch(fault.access) }) }
-}
-
-/// アクセス違反 `touched` (`eip` で起きた)。
-#[must_use]
-pub const fn violation(eip: u32, touched: Violation) -> Exception {
-    Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(touched) }
-}
-
-/// 実行器の触れ方を、例外の記録の触れ方にする。
-const fn touch(access: sake_cpu::exec::Access) -> Touch {
-    match access {
-        sake_cpu::exec::Access::Read => Touch::Read,
-        sake_cpu::exec::Access::Write => Touch::Write,
-        sake_cpu::exec::Access::Execute => Touch::Execute,
     }
 }

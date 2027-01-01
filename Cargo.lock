@@ -2569,6 +2569,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-variant",
+ "sake-win64",
  "sake-winapi",
  "smallvec",
 ]
@@ -3166,6 +3167,7 @@ dependencies = [
  "sake-pe",
  "sake-save",
  "sake-win64",
+ "sake-winapi",
  "sha2",
 ]
 
@@ -3856,10 +3858,12 @@ name = "sake-x11"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-geom",
  "sake-num",
  "sake-ordered",
+ "sake-raster",
  "sake-scene",
 ]
 

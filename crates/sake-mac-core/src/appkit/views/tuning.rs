@@ -91,7 +91,7 @@ impl Screen {
                 }
                 Tuning::Ticks(_) | Tuning::OnlyTicks(_) | Tuning::Indeterminate(_) | Tuning::Spinning(_) | Tuning::Increment(_) | Tuning::Animate(_) => false,
             },
-            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. }) | None => false,
+            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Text { .. }) | None => false,
         }
     }
 }

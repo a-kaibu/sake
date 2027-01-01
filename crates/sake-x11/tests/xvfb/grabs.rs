@@ -156,3 +156,104 @@ fn refused_grabs_match_xvfb() {
     compare(Order::Little, refusals);
     compare(Order::Big, refusals);
 }
+
+fn button(talk: &mut Talk<'_>, (window, owner): (u32, u8), (number, modifiers): (u8, u16), events: u16) {
+    let request = talk.request(28, owner).u32(window).u16(events).u8(1).u8(1).u32(0).u32(0).u8(number).u8(0).u16(modifiers);
+    talk.send(request);
+}
+
+fn key(talk: &mut Talk<'_>, (window, owner): (u32, u8), (code, modifiers): (u8, u16)) {
+    let request = talk.request(33, owner).u32(window).u16(modifiers).u8(code).u8(1).u8(1).u8(0).u16(0);
+    talk.send(request);
+}
+
+fn ungrab(talk: &mut Talk<'_>, (opcode, detail): (u8, u8), (window, modifiers): (u32, u16)) {
+    let request = talk.request(opcode, detail).u32(window).u16(modifiers).u16(0);
+    talk.send(request);
+}
+
+/// ボタンの受け身の掴みを重ねて置き、押して届き先を聞く。画面の中央のポインタは 2 の上。
+fn passive_buttons(talk: &mut Talk<'_>) {
+    windows(talk);
+    let [one, two, five] = [1, 2, 5].map(|number| talk.id(number));
+    let root = talk.root;
+    let (x, y) = (500, 370);
+    for (window, owner) in [(two, 0), (two, 1), (one, 0), (one, 1), (root, 0), (five, 0)] {
+        button(talk, (window, owner), (1, 0x8000), 0x0C);
+        click(talk, x, y);
+        ungrab(talk, (29, 1), (window, 0x8000));
+    }
+    // 根に近い掴みが先。番号や修飾が合わなければ働かない。押すことを選ばない掴みでも、押したことは届く。
+    button(talk, (two, 0), (0, 0x8000), 0);
+    button(talk, (one, 0), (2, 0x8000), 0x0C);
+    button(talk, (one, 0), (1, 4), 0x0C);
+    click(talk, x, y);
+    button(talk, (one, 1), (1, 0), 0x04);
+    click(talk, x, y);
+    // どれでもの掴みから一つの組を外す。
+    ungrab(talk, (29, 1), (one, 0));
+    ungrab(talk, (29, 1), (two, 0));
+    click(talk, x, y);
+    ungrab(talk, (29, 0), (two, 0x8000));
+    click(talk, x, y);
+    // 誤り。
+    button(talk, (9, 0), (1, 0), 0);
+    button(talk, (two, 2), (1, 0), 0);
+    button(talk, (two, 0), (1, 0x200), 0);
+    button(talk, (two, 0), (1, 0), 0x8000);
+    ungrab(talk, (29, 1), (9, 0));
+    ungrab(talk, (29, 1), (two, 0x200));
+    for mode in [0, 7, 8] {
+        let request = talk.request(35, mode).u32(0);
+        talk.send(request);
+    }
+}
+
+#[test]
+fn passive_button_grabs_match_xvfb() {
+    compare(Order::Little, passive_buttons);
+    compare(Order::Big, passive_buttons);
+}
+
+/// キーの受け身の掴み。`a` は 38。焦点を移すと、調べる順が変わる。
+fn passive_keys(talk: &mut Talk<'_>) {
+    windows(talk);
+    let [one, two, three] = [1, 2, 3].map(|number| talk.id(number));
+    let root = talk.root;
+    for (window, owner) in [(two, 0), (one, 1), (root, 0), (three, 0)] {
+        key(talk, (window, owner), (38, 0x8000));
+        typed(talk, "ab");
+        ungrab(talk, (34, 38), (window, 0x8000));
+    }
+    key(talk, (one, 0), (0, 0));
+    typed(talk, "aA");
+    ungrab(talk, (34, 38), (one, 0x8000));
+    typed(talk, "ab");
+    ungrab(talk, (34, 0), (one, 0x8000));
+    key(talk, (three, 0), (38, 1));
+    for focus in [three, one, 0, 1] {
+        let request = talk.request(42, 0).u32(focus).u32(0);
+        talk.send(request);
+        typed(talk, "aA");
+    }
+    // 焦点と掴むウィンドウが同じ能動の掴みと、掴み直し。
+    let request = talk.request(42, 0).u32(three).u32(0);
+    talk.send(request);
+    for _ in 0..2 {
+        keyboard(talk, (three, 0, 0, [1, 1]));
+    }
+    release(talk, 32, 0);
+    // 誤り。
+    key(talk, (two, 0), (7, 0));
+    key(talk, (two, 0), (38, 0x200));
+    key(talk, (9, 0), (38, 0));
+    key(talk, (two, 2), (38, 0));
+    ungrab(talk, (34, 3), (two, 0));
+    ungrab(talk, (34, 38), (9, 0));
+}
+
+#[test]
+fn passive_key_grabs_match_xvfb() {
+    compare(Order::Little, passive_keys);
+    compare(Order::Big, passive_keys);
+}
