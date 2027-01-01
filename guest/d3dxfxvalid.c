@@ -10,6 +10,7 @@
 
 #include "d3dxfxvaliddata.h"
 #include "d3dxfxpassdata.h"
+#include "d3dxfxconstdata.h"
 
 typedef HRESULT(WINAPI *CHOOSE)(void *, D3DXHANDLE);
 typedef HRESULT(WINAPI *NEXT)(void *, D3DXHANDLE, D3DXHANDLE *);
@@ -322,6 +323,20 @@ static void passes_of(DWORD flags) {
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
 }
 
+/* プレシェーダーの出力と定数の置き場の並び方ごと (d3dxfxconstdata.h)。 */
+static void arrangements(void) {
+    declarations("registers", REGISTERS, sizeof REGISTERS);
+    declarations("dense", DENSE, sizeof DENSE);
+    declarations("below", BELOW, sizeof BELOW);
+    declarations("middle", MIDDLE, sizeof MIDDLE);
+    declarations("pair", PAIR, sizeof PAIR);
+    declarations("split", SPLIT, sizeof SPLIT);
+    declarations("above", ABOVE, sizeof ABOVE);
+    declarations("kinds", KINDS, sizeof KINDS);
+    declarations("arrays", ARRAYS, sizeof ARRAYS);
+    declarations("source", SOURCE, sizeof SOURCE);
+}
+
 static void shared_effects(void) {
     referenced("states", PASS_STATES, sizeof PASS_STATES);
     referenced("fixed", PASS_FIXED, sizeof PASS_FIXED);
@@ -340,6 +355,7 @@ void entry(void) {
     inputs();
     passes_of(0);
     passes_of(1);
+    arrangements();
     put("d3dxfxvalid: end\r\n");
     ExitProcess(42);
 }
