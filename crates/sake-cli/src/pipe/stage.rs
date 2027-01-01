@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::rc::Rc;
 
-use sake::run::Reference;
+use sake::run::{Cached, Reference};
 use sake_guestmem::region::VecRegion;
 use sake_host_native::{NativeHost, Pipe};
 use sake_linux::Spaces;
@@ -47,6 +47,7 @@ impl Shared {
 /// 一つの段の実行器。段の OS が決まるのは読み込むときなので、どちらの分も持つ。
 #[derive(Default)]
 pub(super) struct Executor {
+    i386: Cached,
     linux: Reference,
     mac: Remembering,
 }
@@ -68,7 +69,7 @@ pub(super) enum Step {
 
 /// パイプの一つの段。
 pub(super) enum Stage<'r> {
-    Linux(Box<Linux<I386<'r, Reference>>>),
+    Linux(Box<Linux<I386<'r, Cached>>>),
     LinuxArm64(Box<Linux<Arm64<'r, Reference>>>),
     LinuxX64(Box<Linux<X64<'r, Reference>>>),
     Mac(Box<Mac<'r>>),
@@ -128,7 +129,7 @@ pub(super) fn load<'r>(shared: &mut Shared, command: &[String], output: Option<R
         return match abi {
             sake_linux::abi::Abi::Arm64 => linux(shared, Arm64::new(&mut executor.linux), host, command, &exe).map(Box::new).map(Stage::LinuxArm64),
             sake_linux::abi::Abi::X64 => linux(shared, X64::new(&mut executor.linux), host, command, &exe).map(Box::new).map(Stage::LinuxX64),
-            sake_linux::abi::Abi::I386 => linux(shared, I386::new(&mut executor.linux), host, command, &exe).map(Box::new).map(Stage::Linux),
+            sake_linux::abi::Abi::I386 => linux(shared, I386::new(&mut executor.i386), host, command, &exe).map(Box::new).map(Stage::Linux),
         };
     }
     // Mach-O の 64 ビット (リトルエンディアン) と、複数の CPU をまとめた形。
