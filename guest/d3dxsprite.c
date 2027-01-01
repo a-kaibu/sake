@@ -223,9 +223,10 @@ static Object *new_block(void) {
     Object *made = &blocks[block_made % 8];
     made->table = block_table;
     made->number = ++block_made;
-    if (quiet) {
-        return made;
-    }
+#ifdef D3DXFXVALID
+    /* EndStateBlock の行を書かないので、作ったブロックの行も書かない。 */
+    return made;
+#endif
     put("    made block ");
     put_hex(made->number);
     put("\r\n");
@@ -239,6 +240,9 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
     quiet = fx_hidden(slot);
 #endif
     traced("", 0, name, kinds, a);
+#ifdef D3DXFXVALID
+    quiet = 0;
+#endif
 #ifdef D3DXFXPASS
     fx_data(slot, a);
 #endif
