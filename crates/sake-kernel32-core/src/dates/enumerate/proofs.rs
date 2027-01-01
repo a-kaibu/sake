@@ -2,8 +2,8 @@
 //! guest/calinfo.c の縦断試験。
 
 use super::{Locale, Query, Region, Request, encoded, locale_of, reads_eras, request_of, western_byte};
-use sake::run::CodePage;
-use sake::win::error::WinError;
+use crate::codepage::CodePage;
+use sake_winapi::error::WinError;
 
 /// 誤りの順 (種類 → 呼び戻し・地域 → 暦) と、暦・コードページの選び方。
 #[kani::proof]
