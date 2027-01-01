@@ -13,6 +13,7 @@ use sake_pe::SubsystemVersion;
 use super::{SM_CXFIXEDFRAME, SM_CXFRAME, SM_CXPADDEDBORDER};
 use crate::cases::User32Case;
 use crate::screen::Metric;
+use crate::spi::rules::BorderForm;
 
 /// SM_CXFRAME・SM_CYFRAME・SM_CXPADDEDBORDER の番号。
 const CXFRAME_INDEX: i32 = 32;
@@ -82,6 +83,34 @@ impl FrameEra {
             (Self::Thin, CXFRAME_INDEX | CYFRAME_INDEX) => value.saturating_add(SM_CXPADDEDBORDER),
             (Self::Thin, PADDED_BORDER_INDEX) => 0,
             (Self::Thin | Self::Padded, _) => value,
+        }
+    }
+
+    /// SPI_GETNONCLIENTMETRICS の枠の値の形。
+    ///
+    /// # 契約
+    /// - 後: `Thin` は縁に余白を含めた形、`Padded` は分けた形 @test(the_border_form_follows_the_era)
+    #[must_use]
+    pub const fn border_form(self) -> BorderForm {
+        match self {
+            Self::Thin => BorderForm::Folded,
+            Self::Padded => BorderForm::Separate,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+    use sake_pe::SubsystemVersion;
+
+    use super::{BorderForm, FrameEra};
+
+    proptest! {
+        #[test]
+        fn the_border_form_follows_the_era(major in 4u16..20) {
+            let folded = FrameEra::of(SubsystemVersion { major, minor: 0 }).map(|era| era.border_form() == BorderForm::Folded);
+            prop_assert_eq!(folded, Ok(major < 6));
         }
     }
 }

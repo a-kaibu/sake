@@ -24,7 +24,7 @@ impl<S: Store> Files<S> {
             return Ok(());
         }
         let read = if how.access.reads() { READ } else { 0 };
-        self.tree.permit(id, self.own.identity, if write { read | WRITE } else { read })?;
+        self.tree.permit(id, self.own, if write { read | WRITE } else { read })?;
         if write { self.idle(id) } else { Ok(()) }
     }
 

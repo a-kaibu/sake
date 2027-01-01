@@ -1,5 +1,6 @@
 //! 追う側と追われるスレッドの間の、止まる・放す・終わるの受け渡し。
 
+use sake_linux_core::userns::Global;
 use sake_linux_core::ptrace::{Onward, Stop};
 
 use crate::end::{End, Signal};
@@ -147,7 +148,7 @@ impl<M: Machine> Processes<M> {
         let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(thread) else { return Ok(()) };
         let Some(tracee) = entry.strand.own.trace else { return Ok(()) };
         if tracee.options().kills_on_exit {
-            kill(&mut held.handlers, &mut entry.strand.signals, Cause::Sent { process: 0, user: 0 });
+            kill(&mut held.handlers, &mut entry.strand.signals, Cause::Sent { process: 0, user: Global::new(0) });
         }
         Self::debuggee(&mut entry.strand.placed.cpu)?.step(None);
         // (追う側が待って受け取った停止のシグナルは、もう残っていない)

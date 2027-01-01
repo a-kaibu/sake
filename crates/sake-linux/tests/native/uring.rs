@@ -26,7 +26,20 @@ fn rings_poll_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["ring_polls"], &[]).unwrap();
 }
 
-/// 待たないと終わらない操作は、誤った答えを返さずに止まる。
+#[test]
+fn rings_talk_over_sockets_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_sockets"], &[]).unwrap();
+}
+
+/// 要求を出したスレッドが終わると、待つ要求は取り消される (本物の Linux では、64 ビットのプロセスで -ECANCELED の答えが二つ置かれる)。
+#[test]
+fn ring_requests_of_ended_threads_are_canceled() {
+    let seen = only_on_sake("ring_orphans").unwrap();
+    assert!(matches!(seen.end, Finish::Exited(0)), "{seen:?}");
+    assert!(seen.out.contains("completions 2\ndata 71\nresult -125\nflags 0\ndata 70\nresult -125\n"), "{seen:?}");
+}
+
+/// 終わることの無い操作は、誤った答えを返さずに止まる。
 #[test]
 fn a_ring_operation_that_would_wait_stops_the_run() {
     let seen = only_on_sake("ring_blocks").unwrap();

@@ -218,7 +218,7 @@ mod tests {
             let linkage = Linkage { vertex: &empty, pixel: &empty, constants: &[], pictures: &pictures };
             let middle = |at: u16, count: f32| ((f32::from(at) + 0.5) / count).to_bits();
             let at = [[middle(column, 3.0); 16], [middle(row, 2.0); 16], [0; 16], [0; 16]];
-            let sampled = linkage.sheets().sample(0, 0, &at, Level::Given(&[0; 16]), None);
+            let sampled = linkage.sheets().sample(0, 0, &at, Level::Given(&[0; 16]), None, [0; 3]);
             let start = usize::from(row.saturating_mul(3).saturating_add(column)).saturating_mul(4);
             let wanted = rows.iter().skip(start).take(4).map(|&part| (f32::from(part) / 255.0).to_bits());
             prop_assert!(sampled.iter().map(|lanes| lanes[0]).eq(wanted));

@@ -7,7 +7,6 @@
 use kome::{Instant, InstanceId, Kernel};
 use sake_font::sysface::MachineFonts;
 use sake_save::{Nested, Save, read, write};
-use sha2::{Digest, Sha256};
 
 use super::flight::InFlight;
 use super::state::State;
@@ -17,6 +16,10 @@ use crate::mem::{Backings, RestoreError, SavedBackings};
 use crate::svc::files::Held;
 use crate::win::Windows;
 use crate::win::leaf::Leaves;
+
+mod digests;
+pub(super) use self::digests::FontDigests;
+use self::digests::supplied;
 
 /// 書いたビルドを名乗る保存。欄は並びの順だけで書くので、同じビルドだけが読む。
 #[derive(Save)]
@@ -92,11 +95,6 @@ fn unstamped<L: Leaves + Save + Default>(saved: &[u8]) -> Result<Whole<L>, Unope
     if build == L::default().build() { Ok(whole.read_with(&[])?) } else { Err(Unopened::Build(build)) }
 }
 
-/// 中身の SHA-256。
-fn digest(bytes: &[u8]) -> [u8; 32] {
-    Sha256::digest(bytes).into()
-}
-
 /// 保存から読んだ、ホストの他の全て。
 struct Parts<L> {
     kernel: Kernel,
@@ -122,7 +120,7 @@ impl<H: Host, X: Executor, L: Leaves + Save> Runtime<H, X, L> {
         let whole = Whole {
             instance: self.kernel.instance(),
             at: self.host.now(),
-            fonts: self.leaves.gui().machine_fonts().iter().filter_map(|font| Some((font.machine.clone()?, digest(&font.bytes)))).collect(),
+            fonts: self.font_digests.of(self.leaves.gui().machine_fonts()),
             files: win.held_files().collect(),
             kernel,
             memory,
@@ -147,10 +145,11 @@ impl<H: Host + Resume, X: Executor, L: Leaves + Save + Default> Runtime<H, X, L>
             Ok(whole) => whole,
             Err(error) => return Err((error, host)),
         };
-        let fonts = match supplied(&whole, fonts) {
+        let fonts = match supplied(&whole.fonts, fonts) {
             Ok(fonts) => fonts,
             Err(error) => return Err((error, host)),
         };
+        let font_digests = FontDigests::known(whole.fonts.clone());
         let instance = host.resume(whole.instance, whole.at);
         let mut files = Reopened::default();
         let mut region = executor.begin();
@@ -186,6 +185,7 @@ impl<H: Host + Resume, X: Executor, L: Leaves + Save + Default> Runtime<H, X, L>
             delivery,
             images: Vec::new(),
             observed: observe::Observed::default(),
+            font_digests,
         };
         let (mut env, mut loans) = runtime.lent_env();
         loans.gui().show_again(&mut env);
@@ -206,17 +206,6 @@ impl<H: Host + Resume, X: Executor, L: Leaves + Save + Default> Runtime<H, X, L>
             }
         }
     }
-}
-
-/// 渡された機械のフォント `fonts` のうち、保存 `whole` が使うもの。
-fn supplied<L>(whole: &Whole<L>, fonts: &[MachineFont<'_>]) -> Result<MachineFonts, Unopened> {
-    let files = crate::win::gui::machine_fonts(fonts).map_err(Unopened::Fonts)?;
-    for (name, wanted) in &whole.fonts {
-        if !files.iter().any(|file| file.machine.as_ref() == Some(name) && digest(&file.bytes) == *wanted) {
-            return Err(Unopened::Font(name.clone()));
-        }
-    }
-    Ok(MachineFonts(files))
 }
 
 /// 開いていたファイルを `host` で開き直し、識別の対応を `files` に足す。失敗しても、開いた分は `files` にある。

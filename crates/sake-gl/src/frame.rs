@@ -60,6 +60,8 @@ pub struct Frame {
     stencil: Vec<u8>,
     /// 累積 (無い形式なら空)。
     accum: Vec<[i16; 4]>,
+    /// 複数の標本の面の一枚なら、その標本の画素の中心からの位置 (1/16 画素)。
+    sample: Option<[i8; 2]>,
 }
 
 impl Frame {
@@ -83,6 +85,7 @@ impl Frame {
             depth: vec![0; size],
             stencil: vec![0; size],
             accum: vec![[0; 4]; only(accum > 0)],
+            sample: None,
         }
     }
 
@@ -135,6 +138,15 @@ impl Frame {
     #[must_use]
     pub const fn size(&self) -> (u32, u32) {
         (self.width, self.height)
+    }
+
+    /// 複数の標本の面の一枚なら、その標本の位置。
+    ///
+    /// # 契約
+    /// - 後: 置いた値 @test(rows_go_in_and_out)
+    #[must_use]
+    pub(crate) const fn sample(&self) -> Option<[i8; 2]> {
+        self.sample
     }
 
     /// 状態の答えに出る、この面の様子。

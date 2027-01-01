@@ -41,6 +41,44 @@ pub(in crate::shading) enum Unary {
     SlopeAcross,
     /// 2×2 の画素の組の、上の行から下の行への差 (左の列で取り、組の全てに同じ値)。
     SlopeDown,
+    /// 逆数。
+    Reciprocal,
+    /// 単精度を下の 16 ビットの半精度に。
+    ToHalf,
+    /// 下の 16 ビットの半精度を単精度に。
+    FromHalf,
+    /// 1 のビットの数。
+    CountBits,
+    /// 上から数えた最初の 1 の位置。
+    FirstHigh,
+    /// 下から数えた最初の 1 の位置。
+    FirstLow,
+    /// 上から数えた、符号と違う最初のビットの位置。
+    FirstHighSigned,
+    /// ビットの並びを逆にする。
+    ReverseBits,
+    /// 2×2 の画素の組の、左の列から右の列への差 (行ごと)。
+    SlopeAcrossFine,
+    /// 2×2 の画素の組の、上の行から下の行への差 (列ごと)。
+    SlopeDownFine,
+}
+
+impl Unary {
+    /// 語を整数かビットの並びとして読む命令か。
+    ///
+    /// # 契約
+    /// - 後: 整数を読む命令だけが真 @test(cases_run_on_the_cpu)
+    pub(in crate::shading) const fn integral(self) -> bool {
+        matches!(self, Self::FromInt | Self::FromUint | Self::Not | Self::Negate | Self::FromHalf | Self::CountBits | Self::FirstHigh | Self::FirstLow | Self::FirstHighSigned | Self::ReverseBits)
+    }
+
+    /// 画素の組の差を取る命令か (画素の段だけにある)。
+    ///
+    /// # 契約
+    /// - 後: 差の四つの命令だけが真 @test(cases_run_on_the_cpu)
+    pub(in crate::shading) const fn slopes(self) -> bool {
+        matches!(self, Self::SlopeAcross | Self::SlopeDown | Self::SlopeAcrossFine | Self::SlopeDownFine)
+    }
 }
 
 /// 引数二つの命令。
@@ -144,6 +182,8 @@ pub(in crate::shading) struct Sample {
     pub(in crate::shading) lod: Lod,
     /// 比べる標本の基準の値。
     pub(in crate::shading) reference: Option<Read>,
+    /// 列・行・奥行きの、テクセルの番号に足すずれ。
+    pub(in crate::shading) moved: [i32; 3],
 }
 
 
