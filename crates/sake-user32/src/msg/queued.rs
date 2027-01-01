@@ -1,5 +1,6 @@
 //! 列の関数 ([`sake_user32_core::queued`]・[`sake_user32_core::posting`]) の頼みの運び方と、借りる状態。
 
+use sake_user32_core::translating::Translating;
 use core::fmt::Debug;
 
 use sake::end::End;
@@ -51,4 +52,11 @@ pub(crate) fn postal<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Postal<'a, Step> {
     let cursor = user.desktop.cursor;
     let User { queues, windows, inherited, ime_windows, .. } = user;
     Postal { queues, windows, strays: Strays { combo: inherited, ime: ime_windows }, ids: core, thread, code_page, now, cursor }
+}
+
+/// TranslateMessage の借りる状態。
+pub(crate) fn translating<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Translating<'a, Step> {
+    let (thread, process) = (ctx.thread(), ctx.process());
+    let (user, _, _, env) = ctx.layers();
+    Translating { queues: &mut user.queues, thread, guest: Guest::new(env, process) }
 }

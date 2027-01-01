@@ -11,18 +11,17 @@ pub(crate) mod asked;
 mod proofs;
 
 use sake::win::args::ShowCommand;
-use crate::{cases::User32Case, input::cases::InputCase};
+use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use sake::win::portable::MsgAt;
 use crate::User;
 use crate::input::{self, Focused, Place, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, size_and_move};
 use crate::input::show::show_active;
-use sake_user32_core::keys::{VK_MENU, VK_PACKET, us_char};
-use crate::msg::{post, read_msg};
+use sake::win::step::ended;
+use sake_user32_core::translating::{Kind, Typing, character_message, classify};
+use crate::msg::post;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, Message};
 use sake::end::End;
-use sake::host::Vk;
 use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::{Reply, state};
 
@@ -46,12 +45,8 @@ pub(crate) const WM_ERASEBKGND: u32 = 0x0014;
 pub(crate) const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
 pub(crate) const SWP_SHOWN: u32 = 0x1000_1843;
-/// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
-const WM_KEYDOWN: u32 = 0x0100;
-const WM_KEYUP: u32 = 0x0101;
+/// WM_CHAR。
 pub(crate) const WM_CHAR: u32 = 0x0102;
-const WM_SYSKEYDOWN: u32 = 0x0104;
-const WM_SYSKEYUP: u32 = 0x0105;
 
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
 ///
@@ -390,51 +385,26 @@ pub(crate) use sake_user32_core::dialog::end::OTHER_APP_WINDOW;
 
 
 
-/// # 契約
-/// - 拒む: [`translate`] の拒むもの。MSG を読めなければ access violation
-/// - 後: [`translate`] と同じ @test(the_input_scenario_matches_windows)
-/// - 失敗: 変えうる ctx — MSG を読むために借りた後で [`translate`] が止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (MsgAt,)) -> Result<Reply, End>)]
-pub(crate) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (MsgAt,)) -> Result<Reply, End> {
-    match read_msg(ctx, msg)? {
-        Ok(message) => Ok(Reply::Return(translate(ctx, message)?)),
-        Err(reply) => Ok(reply),
-    }
-}
-
-/// 押したキーのメッセージの文字を積む (TranslateMessage と IsDialogMessageA)。
+/// 押したキーのメッセージの文字を積む (IsDialogMessageA などの中からの TranslateMessage)。規則は [`sake_user32_core::translating`]。
 ///
 /// # 契約
-/// - 拒む: Alt でないキーの WM_SYSKEYDOWN・WM_SYSKEYUP、256 以上の仮想キー、ASCII 以外の文字なら `End`
+/// - 拒む: [`classify`] と [`Typing::unit`] の拒むもの
 /// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE @test(the_input_scenario_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
 #[flux_rs::spec(fn(&mut Ctx<User>, Message) -> Result<u32, End>)]
-pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, typed @ Message { message, .. }: Message) -> Result<u32, End> {
+pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, typed: Message) -> Result<u32, End> {
     const API: &str = "TranslateMessage";
     let at = ctx.at();
-    match message {
-        WM_KEYUP => return Ok(TRUE),
-        // Alt だけの押し離しは文字にならず、TRUE (guest/menubar.golden)。
-        WM_SYSKEYDOWN | WM_SYSKEYUP if typed.wparam == u64::from(VK_MENU.0) => return Ok(TRUE),
-        WM_SYSKEYDOWN | WM_SYSKEYUP => return Err(unsupported(API, User32Case::SysKeyMessage)),
-        WM_KEYDOWN => {}
-        _ => return Ok(FALSE),
-    }
-    let wparam = crate::message::words(API, typed)?.wparam;
+    let vk = match classify(&typed).map_err(|halt| ended(API, halt))? {
+        Kind::Done(value) => return Ok(value),
+        Kind::Key(vk) => vk,
+    };
     crate::msg::ensure_queue_in(ctx, at.thread)?;
     let queue = crate::msg::queue(ctx.dll_mut(), at.thread)?;
-    let unit = if wparam == u32::from(VK_PACKET.0) {
-        Some(queue.packet)
-    } else {
-        let vk = u8::try_from(wparam).map_err(|_| unsupported(API, InputCase::VirtualKeyAbove255))?;
-        us_char(Vk(vk), &queue.keys).map(u16::from)
-    };
+    let unit = Typing { keys: &queue.keys, packet: queue.packet }.unit(vk).map_err(|halt| ended(API, halt))?;
     if let Some(unit) = unit {
-        if unit > 0x7F {
-            return Err(unsupported(API, User32Case::NonAsciiCodePageChar));
-        }
         let (user, _, env) = ctx.parts();
-        post(user, env, at.thread, Message { message: WM_CHAR, wparam: u64::from(unit), ..typed })?;
+        post(user, env, at.thread, character_message(typed, unit))?;
     }
     Ok(TRUE)
 }
