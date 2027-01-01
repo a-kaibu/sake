@@ -209,7 +209,7 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: `R16_UNORM` と `R24_UNORM` は 0 から 1 (NaN は 0)、他はそのまま @test(only_unorm_depths_bound_the_reference)
-    fn bounded(&self, reference: f32) -> f32 {
+    const fn bounded(&self, reference: f32) -> f32 {
         match self.texels {
             Texels::Wide(Wide::Word1 | Wide::Deep24) if reference.is_nan() => 0.0,
             Texels::Wide(Wide::Word1 | Wide::Deep24) => reference.clamp(0.0, 1.0),

@@ -241,22 +241,6 @@ impl Recipe {
         &self.pickers
     }
 
-    /// 標本と、四つをまとめて読む命令ごとの、読む口の組と、基準と比べるか。
-    ///
-    /// # 契約
-    /// - 後: 命令の順 @test(sake::guests d3d11compare::the_default_host_matches_windows)
-    #[must_use]
-    pub fn taps(&self) -> Vec<Tap> {
-        self.steps
-            .iter()
-            .filter_map(|step| match step {
-                Step::Sample(sample) => Some(Tap { view: sample.view, sampler: sample.sampler, compared: sample.reference.is_some() }),
-                Step::Gather(gather) => Some(Tap { view: gather.view, sampler: gather.sampler, compared: gather.reference.is_some() }),
-                _ => None,
-            })
-            .collect()
-    }
-
     /// 書く順番の無い見え方の口。
     ///
     /// # 契約

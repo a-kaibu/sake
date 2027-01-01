@@ -53,13 +53,21 @@ pub(super) struct Sheets<'a> {
     pub(super) samplers: Vec<Option<&'a Sampler>>,
 }
 
+impl Sheets<'_> {
+    /// 資源の口と取り方の口が両方結び付いているときの、テクスチャ・今のバイト・取り方。
+    fn bound(&self, view: usize, sampler: usize) -> Option<(&Texture, &[u8], &Sampler)> {
+        let (texture, bytes) = self.textures.get(view)?.as_ref()?;
+        Some((texture, bytes, self.samplers.get(sampler)?.as_ref()?))
+    }
+}
+
 impl Sampling for Sheets<'_> {
     /// 標本。
     ///
     /// # 契約
     /// - 後: 結び付けていない口は 0 @test(a_drawn_square_samples_an_unpainted_target)
     fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>, moved: [i32; 3]) -> Register {
-        let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
+        let Some((texture, bytes, sampler)) = self.bound(view, sampler) else { return [NONE; PARTS] };
         texture.sample(bytes, sampler, at, level, reference, moved)
     }
 
@@ -68,7 +76,7 @@ impl Sampling for Sheets<'_> {
     /// # 契約
     /// - 後: 結び付けていない口は 0 @test(sake::guests d3d11gather::the_default_host_matches_windows)
     fn gather(&self, view: usize, sampler: usize, at: &Register, pick: &Pick) -> Register {
-        let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
+        let Some((texture, bytes, sampler)) = self.bound(view, sampler) else { return [NONE; PARTS] };
         texture.gather(bytes, sampler, at, pick)
     }
 

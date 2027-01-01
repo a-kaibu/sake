@@ -76,7 +76,10 @@ impl Reader {
                     return None;
                 }
                 // 要素を選ばない口 (模型 4.1 の gather4) は赤を読む。
-                let channel = if sampler.token & 3 == 0 { 0 } else { sampler.parts()?[0] };
+                let channel = match sampler.token & 3 {
+                    0 => 0,
+                    _ => sampler.parts()?[0],
+                };
                 let reference = if matches!(opcode, 126 | 128) { Some(read(words)?) } else { None };
                 Step::Gather(Gather { to, at, view, parts: resource.parts()?, sampler: sampler.slot()?, channel, reference, shift })
             }

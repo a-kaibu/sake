@@ -3,6 +3,7 @@
 //! - 取り方の混ぜ方と段の値は使わない。外の座標の扱いはテクセルごとに掛かる。
 
 use super::*;
+use super::cube::{Level, across_edge};
 use crate::shading::run::{LANES, Pick};
 
 /// 四つのテクセルの、左上からの列と行。
@@ -22,7 +23,7 @@ impl Texture {
             let [across, down] = pick.shift.map(|shift| shift.get(lane).copied().absent(Absent::PastEnd, 0));
             let texels = match stack {
                 Stack::Flat(levels) => levels.first().map(|surface| self.flat(sampler, Sheet { bytes, surface: *surface }, place, (across, down))),
-                Stack::Cube(kind, faces, face) => Some(cube::corners(bytes, (kind, faces, face), place)),
+                Stack::Cube(kind, faces, face) => Some(corners(bytes, (kind, faces, face), place)),
                 Stack::Deep(..) => None,
             };
             let Some(texels) = texels else { continue };
@@ -50,18 +51,35 @@ impl Texture {
         let edge = wide::filled(self.texels.present(), sampler.border);
         ORDER.map(|(aside, below)| {
             let found = sheet::place(sideways.index(column.saturating_add(aside), width), downward.index(row.saturating_add(below), height));
-            found.map(|(x, y)| self.texel_of(&sheet, x, y)).absent(Absent::Omitted, edge)
+            found.map(|(x, y)| self.channels(&sheet, x, y)).absent(Absent::Omitted, edge)
         })
     }
+}
 
-    /// 面の中のテクセルの四つの要素。
-    fn texel_of(&self, sheet: &Sheet<'_>, x: u32, y: u32) -> Four<f32> {
-        match self.texels {
-            Texels::Wide(kind) => sheet.wide(kind, x, y),
-            Texels::Octets(kind) => sheet.octets(kind, x, y).map(|part| f32::from(part) / 255.0),
-            Texels::Packed(kind) => sheet.packed(kind, x, y).map(|part| f32::from(part) / 255.0),
-        }
-    }
+/// 立方体の一番大きい段の、面 `face` の座標 `at` を囲む四つのテクセル。面の外に一つ出るテクセルは隣の面の縁から読む。
+///
+/// # 契約
+/// - 後: 左下、右下、右上、左上の順。二つとも出る角は、面の端で止めたテクセル @test(sake::guests d3d11gather::the_default_host_matches_windows)
+fn corners(bytes: &[u8], (kind, faces, face): (Octets, &[Vec<Slab>; 6], Face), [s, t]: [f32; 2]) -> [Four<f32>; 4] {
+    let level = Level { bytes, faces, kind, level: 0 };
+    let edge = i32::from(level.sheet(face).surface.width);
+    let size = f32::from(u16::clamped(edge.unsigned_abs()));
+    let first = |part: f32| floor((part * size - 0.5) * 256.0) >> 8;
+    let (column, row) = (first(s), first(t));
+    let outside = |index: i32| index < 0 || index >= edge;
+    let inside = |index: i32| index.max(0).min(edge.saturating_sub(1));
+    [(0, 1), (1, 1), (1, 0), (0, 0)].map(|(aside, below)| {
+        let (column, row) = (column.saturating_add(aside), row.saturating_add(below));
+        let texel = match (outside(column), outside(row)) {
+            (false, false) => level.texel(face, column, row),
+            (true, true) => level.texel(face, inside(column), inside(row)),
+            (true, false) | (false, true) => {
+                let (next, column, row) = across_edge(face, column, row, edge);
+                level.texel(next, column, row)
+            }
+        };
+        texel.map(|part| f32::from(part) / 255.0)
+    })
 }
 
 #[cfg(test)]
