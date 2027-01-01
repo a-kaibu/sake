@@ -96,6 +96,25 @@ static const int one[1] = {30};
 static const int right[2] = {-60, -110};
 static const int mixed[3] = {20, -80, 100};
 
+/* 既定の GUI フォントの ASCII の一字ごとの、背景の左端と右端の次の列。 */
+static void cells(void) {
+    int letter, x;
+    for (letter = 0x21; letter < 0x7F; letter++) {
+        char text = (char)letter;
+        int left = WIDE, right = 0;
+        cleared(0, 2);
+        TextOutA(memory, 40, 2, &text, 1);
+        GdiFlush();
+        for (x = 0; x < WIDE; x++) {
+            if (pixels[8 * WIDE + x] != 0x00408080u) {
+                left = x < left ? x : left;
+                right = x + 1;
+            }
+        }
+        line("cell", (DWORD)letter * 0x10000u + (DWORD)left * 0x100u + (DWORD)right);
+    }
+}
+
 void entry(void) {
     HBITMAP bitmap;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -144,6 +163,7 @@ void entry(void) {
     single("gui.ext.b", "b", 1, 6);
     single("gui.text.b", "b", 1, 0);
     single("gui.text.j", "j", 1, 0);
+    cells();
     SelectObject(memory, GetStockObject(13));
     draw("fit", "aa\t12", 5, 2, fit, 40, 0, 2);
     draw("short", "aa\t12", 5, 2, short_of, 40, 0, 2);
