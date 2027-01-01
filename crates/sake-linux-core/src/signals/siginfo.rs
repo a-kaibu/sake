@@ -23,11 +23,13 @@ pub fn info(number: u8, cause: Cause, users: Ids) -> [u8; INFO_LEN] {
         Cause::Trapped { code, process, user } => (code, [pair(process, users.seen(user)), 0, 0, 0]),
         Cause::Fault { code, address } => (code, [address, 0, 0, 0]),
         Cause::Rewritten { info, .. } => return info.image(),
+        // (SYS_SECCOMP は 1)
+        Cause::Syscall { address, number, architecture, .. } => (1, [address, pair(number, architecture), 0, 0]),
         // (SI_TIMER は -2)
         Cause::Timer { stamp, value, overrun } => (2_u32.wrapping_neg(), [pair(stamp.id, overrun), value, 0, 0]),
     };
     let mut out = [0; INFO_LEN];
-    let bytes = u32::from(number).to_le_bytes().into_iter().chain([0; 4]).chain(code.to_le_bytes()).chain([0; 4]).chain(words(&fields));
+    let bytes = u32::from(number).to_le_bytes().into_iter().chain(u32::from(cause.errno()).to_le_bytes()).chain(code.to_le_bytes()).chain([0; 4]).chain(words(&fields));
     for (slot, byte) in out.iter_mut().zip(bytes) {
         *slot = byte;
     }

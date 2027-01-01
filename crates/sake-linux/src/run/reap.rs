@@ -96,7 +96,7 @@ impl<M: Machine> Processes<M> {
         self.mourn_siblings(&task, &end)?;
         let leader = self.dismiss(memories, &mut task)?;
         // (先に終わったか、ここで終わらせた長のスレッドが、受け取られるまで残る)
-        let own = match (leader, task.process.departed) {
+        let own = match (leader, task.process.departed.clone()) {
             (Some(own), _) | (None, Some(own)) => own,
             (None, None) => task.own,
         };

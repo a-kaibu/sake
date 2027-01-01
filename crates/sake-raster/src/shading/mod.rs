@@ -15,6 +15,7 @@ mod run;
 mod sizes;
 pub mod texture;
 mod wave;
+mod wire;
 pub mod wgsl;
 
 #[cfg(kani)]

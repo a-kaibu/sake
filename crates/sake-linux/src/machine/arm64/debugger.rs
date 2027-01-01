@@ -101,6 +101,7 @@ impl Debuggee for State {
             number: self.trace.number,
             arguments: [0, 1, 2, 3, 4, 5].map(|number| self.read(number)),
             pointer: self.cpu.sp,
+            counter: self.cpu.pc,
         })
     }
 

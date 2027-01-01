@@ -7799,6 +7799,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childpan"
+about = "子の横のスクロールバーのつまみの位置のゲスト (`guest/childpan.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childwin"
 about = "自分の重なるウィンドウの隠れた子の作成・断られた作成・破棄のゲスト (`guest/childwin.c`、体験版 7766)。"
 golden = true
@@ -15830,6 +15836,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawcheck"
+about = "DrawFrameControl のチェックボックスを描くゲスト (`guest/drawcheck.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+codepage = 1252
+
+[[guest]]
 name = "drawdiag"
 about = "DrawEdge の対角線の縁のゲスト (`guest/drawdiag.c`)。"
 golden = true
@@ -16812,6 +16826,12 @@ codepage = 1252
 [[guest]]
 name = "sheeticon"
 about = "comctl32 の PropertySheetA の、シートのアイコンの指定を問うゲスト (`guest/sheeticon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imageflags"
+about = "comctl32 の ImageList_Create の、下の 8 ビットの他の ILC_* の印を問うゲスト (`guest/imageflags.c`)。"
 golden = true
 codepage = 1252
 
@@ -18731,6 +18751,16 @@ about = "1D のテクスチャの標本と読みを調べるゲスト (`guest/d3
 golden = true
 
 [[guest]]
+name = "d3d11wire"
+about = "辺だけを描く塗り方を調べるゲスト (`guest/d3d11wire.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11wire2"
+about = "辺だけを描く塗り方の遠近と切り取りを調べるゲスト (`guest/d3d11wire2.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -19256,6 +19286,20 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "kernpair"
+about = "DrawTextW の字の組の詰めを書くゲスト (`guest/kernpair.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
+name = "kernmore"
+about = "DrawTextW の字の組の詰めの境目を書くゲスト (`guest/kernmore.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "regclass"
 about = "レジストリのキーのクラスの名前 (`guest/regclass.c`)。"
 golden = true
@@ -19279,6 +19323,13 @@ codepage = 1252
 [[guest]]
 name = "wicencbmp"
 about = "IWICBitmapEncoder の BMP のゲスト (`guest/wicencbmp.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwadvance"
+about = "DirectWrite: IDWriteFontFace1 の送り幅と字詰めと、設計の寸法 (`guest/dwadvance.c`)。"
 golden = true
 exit = 42
 codepage = 1252

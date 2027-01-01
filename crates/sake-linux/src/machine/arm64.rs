@@ -174,7 +174,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
             Exit::SupervisorCall(_) => {
                 let [x0, x1, x2, x3, x4, x5, _, _, number] = cpu.first_nine();
                 state.trace.called(low32(number), x0);
-                Stop::Call(Request { number: low32(number), arguments: [x0, x1, x2, x3, x4, x5], pointer: cpu.sp })
+                Stop::Call(Request { number: low32(number), arguments: [x0, x1, x2, x3, x4, x5], pointer: cpu.sp, counter: cpu.pc })
             }
             Exit::Fault(at) => Stop::Fault { at: at.addr.get(), access: wanted(at.access) },
             Exit::Counter(rt) => {
