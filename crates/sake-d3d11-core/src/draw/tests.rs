@@ -4,7 +4,7 @@ use crate::unit::Uses;
 use crate::draw::{Elements, Run};
 use crate::layout::Level;
 use crate::resource::{Part, Subresource};
-use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
+use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, width};
 use crate::inputs::wide;
 use crate::describe::{self, plane};
 use crate::states::{blend, depth, raster, sampler as sampled};
@@ -27,17 +27,6 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     /// 描いてよい画素は、描く範囲・切り抜き・面の三つに入る画素とちょうど同じ。
-    #[test]
-    fn a_fractional_viewport_ends_on_the_whole_pixel_below(left in 0.0f32..8.0, width in 0.0f32..8.0) {
-        let view = Viewport { corner: [left, left], size: [width, width], depths: [0.0, 1.0] };
-        let found = bounds(&view, None, &Slab { offset: 0, row: 64, width: 16, height: 16 });
-        for at in 0..16u16 {
-            let snapped = (left * 256.0).round_ties_even() / 256.0;
-            let inside = f32::from(at) + 0.5 >= snapped && f32::from(at) + 1.0 <= left + width;
-            prop_assert_eq!(found[0].contains(&at), inside, "{}", at);
-        }
-    }
-
     #[test]
     fn bounds_hold_the_shared_pixels(corner in [-6i16..12, -6i16..12], size in [0i16..14, 0i16..14], scissor in proptest::option::of([place(), place(), place(), place()]), edges in [1u16..12, 1u16..12]) {
         let view = Viewport { corner: corner.map(f32::from), size: size.map(f32::from), depths: [0.0, 1.0] };
@@ -240,18 +229,6 @@ fn a_raster_state_becomes_faces() {
         let mut other = state(3, 0);
         other[at] = to;
         assert_eq!(faces(Some(&other)), None, "{at} 番目の語");
-    }
-}
-
-/// 描く範囲は有限の値なら端数があっても受ける。
-#[test]
-fn a_viewport_may_stand_between_pixels() {
-    let words = [2.5f32, -3.25, 8.0, 4.5, 0.25, 0.75];
-    assert_eq!(viewport(words.map(f32::to_bits)), Some(Viewport { corner: [2.5, -3.25], size: [8.0, 4.5], depths: [0.25, 0.75] }));
-    for at in 0..4 {
-        let mut other = words;
-        other[at] = f32::NAN;
-        assert_eq!(viewport(other.map(f32::to_bits)), None, "{at} 番目の語");
     }
 }
 

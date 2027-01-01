@@ -25,7 +25,8 @@ pub fn viewport(words: [u32; 6]) -> Option<Viewport> {
 pub fn bounds(view: &Viewport, scissor: Option<[u32; 4]>, surface: &Slab) -> [Range<u16>; 2] {
     let first_of = |edge: f32| trunc_i32((edge * 256.0).round_ties_even()).saturating_add(127) >> 8;
     let end_of = |edge: f32, long: f32| trunc_i32((edge + long).floor());
-    let ([left, top], [right, bottom]) = (view.corner.map(first_of), [0, 1].map(|axis| end_of(view.corner[axis], view.size[axis])));
+    let ([x, y], [width, height]) = (view.corner, view.size);
+    let ([left, top], [right, bottom]) = ([x, y].map(first_of), [end_of(x, width), end_of(y, height)]);
     let [first_x, first_y, end_x, end_y] = scissor.map(|scissor| scissor.map(u32::cast_signed)).absent(Absent::Omitted, [0, 0, i32::MAX, i32::MAX]);
     let span = |start: i32, stop: i32, first: i32, end: i32, most: u16| {
         let kept = |at: i32| short(i64::from(at)).min(most);
