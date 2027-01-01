@@ -17,7 +17,7 @@ use sake_winapi::step::{Halt, Operation, Step};
 
 use crate::answering::{Stop, given, settled, stepped};
 use crate::cases::WindowscodecsCase;
-use crate::format::format_of;
+use crate::format::{format_of, guid_of};
 use crate::refusal::Refusal;
 use crate::source::{facts, reads_guest};
 
@@ -68,6 +68,23 @@ fn conversion(from: Format, to: Pixel) -> Result<Conversion, Halt> {
     let unmeasured = || Halt::Refused(WindowscodecsCase::EncoderSource.into());
     let to = measured(format_of(to.guid()).ok_or_else(unmeasured)?)?;
     Conversion::new(measured(from)?, None, to, None).map_err(|_| unmeasured())
+}
+
+/// 書き出す画素の形式。決めていなければ源の形式 `from` から決まる形式。
+fn chosen(set: Option<Pixel>, from: Format) -> Result<Pixel, Halt> {
+    if let Some(pixel) = set {
+        return Ok(pixel);
+    }
+    Ok(negotiated(guid_of(measured(from)?)))
+}
+
+/// 絵の大きさ。決めていなければ呼び出しの矩形の大きさ。
+fn sized(set: Option<Size>, asked: Asked) -> Result<Size, Halt> {
+    if let Some(size) = set {
+        return Ok(size);
+    }
+    let length = |side: i32| u32::try_from(side).map_err(|_| unmeasured());
+    Ok(Size { width: length(asked.width)?, height: length(asked.height)? })
 }
 
 /// 解像度の double の二語を、1 メートルの画素数にする。
@@ -157,15 +174,9 @@ impl Operation for WriteSource {
         let tap = encoding.sink();
         let planned = tap.map_err(Stop::Refused).and_then(|tap| {
             let draft: &mut Draft = encoding.stage()?.draft()?;
-            let pixel = match draft.pixel {
-                Some(pixel) => pixel,
-                None => negotiated(crate::format::guid_of(measured(told.format)?)),
-            };
+            let pixel = chosen(draft.pixel, told.format)?;
             conversion(told.format, pixel)?;
-            let size = match draft.size {
-                Some(size) => size,
-                None => Size { width: u32::try_from(asked.width).map_err(|_| unmeasured())?, height: u32::try_from(asked.height).map_err(|_| unmeasured())? },
-            };
+            let size = sized(draft.size, asked)?;
             if draft.written == 0 && draft.density == [0, 0] {
                 let [x_low, x_high, y_low, y_high] = told.resolution;
                 draft.density = [density(x_low, x_high), density(y_low, y_high)];
