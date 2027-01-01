@@ -85,7 +85,27 @@ pub(super) const SORT: &[u8] = b"_qsort";
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 91] = [
+pub(super) const HOSTED: [(&[u8], Function); 111] = [
+    (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
+    (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
+    (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
+    (b"_dispatch_time", Function::DispatchTime),
+    (b"_dispatch_release", Function::DispatchRelease),
+    (b"_clock_gettime", Function::ClockGettime),
+    (b"_nanosleep", Function::Nanosleep),
+    (b"_posix_memalign", Function::PosixMemalign),
+    (b"_madvise", Function::Madvise),
+    (b"_posix_madvise", Function::PosixMadvise),
+    (b"_sigemptyset", Function::SigEmptySet),
+    (b"_sigaddset", Function::SigAddSet),
+    (b"_strerror_r", Function::StrerrorR),
+    (b"___tolower", Function::ToLower),
+    (b"__NSGetExecutablePath", Function::ExecutablePath),
+    (b"_pthread_attr_init", Function::ThreadAttrInit),
+    (b"_pthread_attr_destroy", Function::ThreadAttrDestroy),
+    (b"_pthread_attr_setstacksize", Function::ThreadAttrStackSize),
+    (b"_pthread_detach", Function::ThreadDetach),
+    (b"_sched_yield", Function::ThreadYield),
     (b"_signal", Function::Signal),
     (b"_pthread_sigmask", Function::ThreadMask),
     (b"_printf", Function::Printf),

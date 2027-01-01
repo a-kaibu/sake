@@ -1,6 +1,7 @@
 //! 論理の座標から装置の座標への写像: マッピングモード・伸幅・原点・世界の変換 (guest/gdixform.golden と kikizake の
 //! GDI.MAP・GDI.XFORM)。
 
+mod magnified;
 mod points;
 
 mod setting;

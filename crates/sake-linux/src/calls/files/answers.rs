@@ -59,7 +59,7 @@ pub(in crate::calls) const fn refused(refusal: Refusal) -> Errno {
         Refusal::NoDestination => Errno::NoDestination,
         Refusal::AlreadyConnected => Errno::AlreadyConnected,
         Refusal::WrongType => Errno::WrongType,
-        Refusal::FileTooLarge => Errno::TooLarge,
+        Refusal::FileTooLarge | Refusal::OverFileSizeLimit => Errno::TooLarge,
     }
 }
 

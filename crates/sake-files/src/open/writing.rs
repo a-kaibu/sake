@@ -41,6 +41,7 @@ impl<S: Store> Files<S> {
                 }
                 let from = if description.opened.status.has(Status::APPEND) { self.end(id)? } else { description.offset };
                 let to = after(from, data.len())?;
+                self.within_size_limit(place(to)?)?;
                 self.disown(id)?;
                 let reached = self.reach_open(fd, id)?;
                 self.store.write(content, place(from)?, data).map_err(stored)?;
@@ -59,7 +60,7 @@ impl<S: Store> Files<S> {
                     self.tree.stamp_written(node)?;
                 }
             }
-            Target::Terminal { .. } => return Err(Refusal::Invalid.into()),
+            Target::Terminal { .. } | Target::Ring(_) => return Err(Refusal::Invalid.into()),
             Target::Outside(_) => return Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if self.table.mail().holds(id) => return self.send_message(fd, None, data),
             Target::Socket(id) if self.table.paired(fd).is_some() => {
@@ -71,7 +72,7 @@ impl<S: Store> Files<S> {
             // (入り切らない書き込みは、OS の層が `internet_send` で分けて書く)
             // (問い合わせを読むのは OS の層で、書き込みもそこで受ける)
             Target::Route(_) => return Err(Failure::Unmeasured(Case::InetOperation)),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => {
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => {
                 let Ok(value) = <&[u8; COUNT_LEN]>::try_from(data) else { return Err(Refusal::Invalid.into()) };
                 self.add_count(fd, u64::from_le_bytes(*value))?;
             }
@@ -98,7 +99,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeWrite(id) => self.table.vacancy(id, len, &self.rules).map(Some),
             Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.vacancy(pipe, len, &self.rules).map(Some),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Ok(None),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Ok(None),
         }
     }
 
@@ -114,7 +115,7 @@ impl<S: Store> Files<S> {
         match description.target {
             Target::PipeWrite(id) => self.table.lay(id, data, at, &self.rules),
             Target::Fifo { pipe, .. } if description.opened.access.writes() => self.table.lay(pipe, data, at, &self.rules),
-            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
+            Target::PipeRead(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
 
@@ -136,8 +137,9 @@ impl<S: Store> Files<S> {
         // (Linux は、追記のファイルなら、頼まれた位置によらず終わりへ書く)
         let offset = if self.rules.manner == Manner::Linux && self.table.description(fd)?.opened.status.has(Status::APPEND) { self.end(id)? } else { offset };
         let at = place(offset)?;
-        after(offset, data.len())?;
+        let end = after(offset, data.len())?;
         if !data.is_empty() {
+            self.within_size_limit(place(end)?)?;
             self.disown(id)?;
             let reached = self.reach_open(fd, id)?;
             self.store.write(content, at, data).map_err(stored)?;

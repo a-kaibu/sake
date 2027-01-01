@@ -19,32 +19,48 @@ const WS_VISIBLE: u32 = 0x1000_0000;
 /// WM_SHOWWINDOW。
 pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
 
-/// 見えない親の子で、フォーカスを持たないコントロール `hwnd` のウィンドウ ([`change`] と [`super::remove::removable`] の
-/// 測った形の共通の条件)。
+/// 見えない親の子のコントロール `hwnd` のウィンドウと親と、フォーカスを持つか。
 ///
 /// # 契約
-/// - 拒む: ウィンドウが無いか、コントロールでないか、子でないか、親が見えるか、フォーカスを持てば `None`
+/// - 拒む: ウィンドウが無いか、コントロールでないか、子でないか、親が見えれば `None`
+/// - 後: 上の三つ @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests shownfocus::the_default_host_matches_windows)
+fn unseen_control(user: &User, hwnd: Hwnd) -> Option<(&Window, Hwnd, bool)> {
+    let window = user.window(hwnd.0)?;
+    let (Family::Child { parent, .. }, Role::Control(_)) = (window.family, user.roles.of(hwnd)) else { return None };
+    let focused = user.queues.slots().iter().any(|(_, queue)| queue.focus.hwnd() == Some(hwnd));
+    (!user.windows.shown(parent)).then_some((window, parent, focused))
+}
+
+/// 見えない親の子で、フォーカスを持たないコントロール `hwnd` のウィンドウ ([`super::remove::removable`] の測った形の条件)。
+///
+/// # 契約
+/// - 拒む: [`unseen_control`] の形でないか、フォーカスを持てば `None`
 /// - 後: そのウィンドウ @test(sake::guests richedit::the_default_host_matches_windows)
 #[must_use]
 pub(crate) fn quiet_child(user: &User, hwnd: Hwnd) -> Option<&Window> {
-    let window = user.window(hwnd.0)?;
-    let (Family::Child { parent, .. }, Role::Control(_)) = (window.family, user.roles.of(hwnd)) else { return None };
-    (!user.windows.shown(parent) && user.queues.slots().iter().all(|(_, queue)| queue.focus.hwnd() != Some(hwnd))).then_some(window)
+    unseen_control(user, hwnd).and_then(|(window, _, focused)| (!focused).then_some(window))
 }
 
-/// 見えない親の子のコントロール `hwnd` を見せる (`show`) か隠すときの、前に WS_VISIBLE だったかと送る列。
+/// 見えない親の子のコントロール `hwnd` を見せる (`show`) か隠すときの、前に WS_VISIBLE だったかと送る列。フォーカスのある
+/// ボタンは、隠すとフォーカスが親へ移る (guest/shownfocus.golden)。
 ///
 /// # 契約
-/// - 拒む: [`quiet_child`] の形でなければ `None`
-/// - 後: 前と同じなら空の列、違えば WM_SHOWWINDOW を送ってから WS_VISIBLE を替える列 @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
+/// - 拒む: [`unseen_control`] の形でないか、フォーカスを持つボタンでないコントロールなら `None`
+/// - 後: 前と同じなら空の列、違えば WM_SHOWWINDOW を送ってから WS_VISIBLE を替え、フォーカスのあるものを隠すなら親へフォーカスを移す列 @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows) @test(sake::guests shownfocus::the_default_host_matches_windows)
 #[must_use]
 pub(crate) fn change(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
-    let was = quiet_child(user, hwnd)?.style & WS_VISIBLE != 0;
-    let steps = if was == show {
-        Vec::new()
-    } else {
-        vec![Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: u32::from(show), lparam: 0 })), Step::Effect(if show { Effect::ShowChild(hwnd) } else { Effect::HideChild(hwnd) })]
-    };
+    let (window, parent, focused) = unseen_control(user, hwnd)?;
+    let button = matches!(user.roles.of(hwnd), Role::Control(Control { kind: Kind::PushButton { .. } | Kind::OwnerButton, .. }));
+    if focused && !button {
+        return None;
+    }
+    let was = window.style & WS_VISIBLE != 0;
+    let mut steps = Vec::new();
+    if was != show {
+        steps.push(Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: u32::from(show), lparam: 0 })));
+        steps.push(Step::Effect(if show { Effect::ShowChild(hwnd) } else { Effect::HideChild(hwnd) }));
+        steps.extend((focused && !show).then_some(Step::Focus(parent)));
+    }
     Some((was, steps))
 }
 
@@ -72,17 +88,18 @@ pub(super) fn repaint_under(hwnd: Hwnd, parent: Hwnd, rect: crate::Rect, show: b
 /// 見える親の中の押しボタンか文字の Static を、フォーカスを持たないときに出し入れする段と、前の WS_VISIBLE。
 ///
 /// # 契約
-/// - 拒む: コントロールでない、見えない親の中、描き直しを測っていない種類、フォーカスのあるもの、WS_CLIPCHILDREN の親なら `None`
-/// - 後: 変わらなければ空の段。他は [`repaint_under`] @test(sake::guests shownctl::the_default_host_matches_windows)
+/// - 拒む: コントロールでない、見えない親の中、描き直しを測っていない種類、見え方の変わるフォーカスのあるもの、WS_CLIPCHILDREN の親なら `None`
+/// - 後: 変わらなければ空の段。他は [`repaint_under`] @test(sake::guests shownctl::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
 #[must_use]
 pub(crate) fn change_shown(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
     let window = user.window(hwnd.0)?;
     let (Family::Child { parent, .. }, Role::Control(control)) = (window.family, user.roles.of(hwnd)) else { return None };
     let focused = user.queues.slots().iter().any(|(_, queue)| queue.focus.hwnd() == Some(hwnd));
-    if !repainted(&control.kind) || focused || !user.windows.shown(parent) || super::super::child::clips_children(user, parent) {
+    let was = window.style & WS_VISIBLE != 0;
+    // 見え方が変わらなければ、焦点があっても何も送らない。
+    if !repainted(&control.kind) || (focused && was != show) || !user.windows.shown(parent) || super::super::child::clips_children(user, parent) {
         return None;
     }
-    let was = window.style & WS_VISIBLE != 0;
     let steps = if was == show { Vec::new() } else { repaint_under(hwnd, parent, window.window, show) };
     Some((was, steps))
 }

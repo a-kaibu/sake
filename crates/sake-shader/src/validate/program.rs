@@ -7,12 +7,14 @@ use super::*;
 pub enum Program {
     /// 頂点シェーダー。
     Vertex(vertex::Vertex),
-    /// vs_3_0。
-    Vertex3(vertex3::Vertex3),
+    /// 3.0。
+    Three(sm3::Shader3),
     /// ps_1_1。
     Pixel11(pixel11::Pixel11),
     /// ps_2_0。
     Pixel20(pixel::Pixel20),
+    /// vs_2_x と ps_2_x。
+    Extended(extended::Shader2x),
 }
 
 impl Program {
@@ -25,7 +27,10 @@ impl Program {
         match model {
             Model::Vertex11 => Program::Vertex(vertex::Vertex::new(vertex::Edition::One)),
             Model::Vertex20 => Program::Vertex(vertex::Vertex::new(vertex::Edition::Two)),
-            Model::Vertex30 => Program::Vertex3(vertex3::Vertex3::new()),
+            Model::Vertex2x => Program::Extended(extended::Shader2x::new(Stage::Vertex)),
+            Model::Pixel2x => Program::Extended(extended::Shader2x::new(Stage::Pixel)),
+            Model::Vertex30 => Program::Three(sm3::Shader3::new(Stage::Vertex)),
+            Model::Pixel30 => Program::Three(sm3::Shader3::new(Stage::Pixel)),
             Model::Pixel11 => Program::Pixel11(pixel11::Pixel11::default()),
             Model::Pixel20 => Program::Pixel20(pixel::Pixel20::default()),
         }
@@ -40,10 +45,18 @@ impl Program {
             Program::Vertex(vertex) => match vertex.edition {
                 vertex::Edition::One => Model::Vertex11,
                 vertex::Edition::Two => Model::Vertex20,
+                vertex::Edition::Extended => Model::Vertex2x,
             },
-            Program::Vertex3(_) => Model::Vertex30,
+            Program::Three(shader) => match shader.stage() {
+                Stage::Vertex => Model::Vertex30,
+                Stage::Pixel => Model::Pixel30,
+            },
             Program::Pixel11(_) => Model::Pixel11,
             Program::Pixel20(_) => Model::Pixel20,
+            Program::Extended(shader) => match shader.stage() {
+                Stage::Vertex => Model::Vertex2x,
+                Stage::Pixel => Model::Pixel2x,
+            },
         }
     }
 
@@ -65,9 +78,10 @@ impl Program {
         let opcode = head & 0xFFFF;
         match self {
             Program::Vertex(vertex) => vertex.instruction(opcode, given),
-            Program::Vertex3(vertex) => vertex.instruction(head, given),
+            Program::Three(shader) => shader.instruction(head, given),
             Program::Pixel11(pixel) => pixel.instruction(opcode, given),
             Program::Pixel20(pixel) => pixel.instruction(opcode, given),
+            Program::Extended(shader) => shader.instruction(head, given),
         }
     }
 
@@ -79,7 +93,8 @@ impl Program {
     pub const fn beyond_device(&self) -> bool {
         match self {
             Program::Vertex(vertex) => vertex.beyond,
-            Program::Vertex3(vertex) => vertex.beyond_device(),
+            Program::Three(shader) => shader.beyond_device(),
+            Program::Extended(shader) => shader.beyond_device(),
             Program::Pixel11(_) | Program::Pixel20(_) => false,
         }
     }
@@ -92,9 +107,10 @@ impl Program {
     pub fn finish(&self) -> Step {
         match self {
             Program::Vertex(vertex) => vertex.finish(),
-            Program::Vertex3(vertex) => vertex.finish(),
+            Program::Three(shader) => shader.finish(),
             Program::Pixel11(pixel) => pixel.finish(),
             Program::Pixel20(pixel) => pixel.finish(),
+            Program::Extended(shader) => shader.finish(),
         }
     }
 }

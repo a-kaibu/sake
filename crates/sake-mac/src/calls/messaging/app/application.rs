@@ -30,6 +30,7 @@ pub(super) fn application(state: &mut App, this: u64, method: Application, value
             Ok(0)
         }
         Application::IsRunning => Ok(u64::from(state.lifecycle.running())),
+        Application::Delegate => Ok(state.delegate),
         // (測ったのは普通のアプリ (0) だけ)
         Application::SetActivationPolicy | Application::Shared => {
             if value != 0 {

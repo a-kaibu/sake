@@ -15,10 +15,12 @@ use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{AltStack, Caught, Cause};
 
 mod arm64;
+mod debuggee;
 mod i386;
-mod x64;
+pub(crate) mod x64;
 
 pub use self::arm64::Arm64;
+pub use self::debuggee::{Debuggee, Interrupted, UserField};
 pub use self::i386::I386;
 pub use self::x64::X64;
 
@@ -137,6 +139,9 @@ pub trait Machine {
     /// - 失敗: 変えうる memory — スタックを伸ばした後で断る
     #[flux_rs::spec(fn(&mut Self::Cpu, &mut ProcessMemory<Self::Region>, u64) -> Result<(), Failure>)]
     fn set_thread_local(cpu: &mut Self::Cpu, memory: &mut ProcessMemory<'_, Self::Region>, value: u64) -> Result<(), Failure>;
+
+    /// `ptrace` で扱う状態。追う呼び出し (`ptrace`) の番号を持たない CPU は `None`。
+    fn debuggee(cpu: &mut Self::Cpu) -> Option<&mut dyn Debuggee>;
 
     /// 次に実行する命令の番地。
     fn pc(cpu: &Self::Cpu) -> u64;

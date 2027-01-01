@@ -231,7 +231,7 @@ pub const fn nested(area: Area, by: i64) -> Area {
 ///
 /// # 契約
 /// - 後: `ops` の後ろに四つの塗りを足した @test(the_edge_gives_the_corners_to_the_lower_right)
-fn edge<B>(ops: &mut Vec<Draw<B>>, area: Area, lit: Color, dark: Color) {
+pub(crate) fn edge<B>(ops: &mut Vec<Draw<B>>, area: Area, lit: Color, dark: Color) {
     let Area { left, top, right, bottom } = area;
     let (inner_right, inner_bottom) = (right.saturating_sub(1), bottom.saturating_sub(1));
     ops.push(Draw::Fill(Area { left, top, right: inner_right, bottom: top.saturating_add(1) }, Ink::System(lit)));

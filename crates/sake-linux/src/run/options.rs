@@ -111,4 +111,6 @@ pub(super) enum Step {
     Left(u8),
     /// このシグナルで止まった。
     Halt(Signal),
+    /// 追う側を待って止まった。
+    Traced(sake_linux_core::ptrace::Stop),
 }

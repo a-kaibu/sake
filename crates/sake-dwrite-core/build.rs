@@ -2,6 +2,8 @@
 
 #[path = "build/compositions.rs"]
 mod compositions;
+#[path = "build/dwcover.rs"]
+mod dwcover;
 #[path = "build/dwfall.rs"]
 mod dwfall;
 #[path = "build/dwfonts.rs"]
@@ -48,6 +50,7 @@ fn main() -> Done {
     let (guest, out) = places()?;
     dwfonts_table(&guest, &out)?;
     dwfall_table(&guest, &out)?;
+    write(&out, "dwcover_table.rs", &dwcover::generate(&read(&guest.join("dwcover.golden"))?)?)?;
     for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
         let golden = format!("dwjustset.{extension}");
         let stretches = of(&golden, stretch::generate(&read(&guest.join(&golden))?))?;

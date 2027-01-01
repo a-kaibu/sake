@@ -26,6 +26,7 @@ use crate::{Point, User};
 const WM_SETFOCUS: u32 = 0x0007;
 const WM_KILLFOCUS: u32 = 0x0008;
 const WM_CANCELMODE: u32 = 0x001F;
+const WM_ENABLE: u32 = crate::family::WM_ENABLE;
 const WM_SETCURSOR: u32 = 0x0020;
 const WM_MOUSEACTIVATE: u32 = 0x0021;
 const WM_NCHITTEST: u32 = 0x0084;
@@ -170,7 +171,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, args: (Hwnd, 
         // フォーカスの点線が出入りするので、見えるタブは描き直しを求める (描くのは後の WM_PAINT)。
         WM_SETFOCUS | WM_KILLFOCUS if holder.visible => start(ctx, vec![Step::Effect(Effect::Invalidate(holder.hwnd))]),
         WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_MBUTTONDBLCLK | WM_MOUSEMOVE | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_CANCELMODE | WM_KEYUP | WM_CHAR | WM_SYSKEYDOWN | WM_SETFOCUS | WM_KILLFOCUS => Ok(Reply::Return(0)),
-        WM_SETCURSOR | WM_MOUSEACTIVATE | WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY => def_window_proc_a(ctx, args),
+        WM_ENABLE | WM_SETCURSOR | WM_MOUSEACTIVATE | WM_CONTEXTMENU | WM_IME_SETCONTEXT | WM_IME_NOTIFY => def_window_proc_a(ctx, args),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }

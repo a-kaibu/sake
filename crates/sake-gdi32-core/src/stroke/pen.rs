@@ -28,6 +28,8 @@ pub struct PenDraw {
     pub ext: bool,
     /// PS_USERSTYLE の長さの並び。
     pub user: UserRuns,
+    /// 写像の拡大で `width` を装置の太さにしたペンか。点を写すだけで描ける。
+    pub magnified: bool,
 }
 
 impl PenDraw {
@@ -58,10 +60,16 @@ impl PenDraw {
 pub fn pen_draw(canvas: &mut dyn Canvas, dc: Hgdi, target: &Target) -> Result<PenDraw, Halt> {
     canvas.state_mut(dc).ok_or(broken("DC が無い"))?.pen.apply();
     let Some(pen) = canvas.pen_on(&target.dc) else {
-        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE });
+        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE, magnified: false });
     };
     let color = raw(canvas, target, pen.color)?;
-    Ok(PenDraw { color, style: pen.style, width: pen.width, ext: pen.ext, user: pen.user })
+    // CreatePen の太さのあるペンは、整数倍の拡大の下では装置の太さのペン。
+    let times = target.dc.place().map().magnification().filter(|_| !pen.ext && pen.width > 0);
+    let width = match times {
+        Some(times) => pen.width.checked_mul(times.get()).ok_or(refused(Gdi32Case::MappedDrawing))?,
+        None => pen.width,
+    };
+    Ok(PenDraw { color, style: pen.style, width, ext: pen.ext, user: pen.user, magnified: times.is_some() })
 }
 
 /// COLORREF の、描く先の画素の値。

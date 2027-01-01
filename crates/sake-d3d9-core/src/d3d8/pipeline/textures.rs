@@ -70,13 +70,12 @@ pub(super) fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'
 /// 段 `stage` の立方体か体積の標本の取り方が、測っていないものか。
 ///
 /// # 契約
-/// - 後: 座標を法線か位置から作るか、前の段が凹凸の演算か、立方体で小さい段を線形で混ぜるか、体積の形式を測っていなければ真 @test(sake::guests d3d8cube::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows) @test(sake::guests d3d8volformat::the_default_host_matches_windows) @test(sake::guests d3d8cubeaniso::the_default_host_matches_windows)
+/// - 後: 座標を法線か位置から作るか、立方体で小さい段を線形で混ぜるか、体積の形式を測っていなければ真 @test(sake::guests d3d8cube::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows) @test(sake::guests d3d8volformat::the_default_host_matches_windows) @test(sake::guests d3d8cubeaniso::the_default_host_matches_windows) @test(sake::guests d3d8bumpcube::the_default_host_matches_windows)
 pub(super) fn is_unmeasured_shape(state: &State, stage: u32, held: &Held<'_>) -> bool {
     let word = |stage: u32, index: u32| state.word(Key::Stage(stage, index), 0);
-    let bumped = stage.checked_sub(1).is_some_and(|before| matches!(word(before, 1), 22 | 23));
     // 座標の作り方は、頂点の座標 (0) と反射の向き (3) だけを測った。
     let generated = matches!(word(stage, 11) >> 16, 1 | 2);
-    bumped || generated || held.layout == Kind::Cube && word(stage, 18) == 2 || held.layout == Kind::Volume && !SOLID_FORMATS.contains(&held.format)
+    generated || held.layout == Kind::Cube && word(stage, 18) == 2 || held.layout == Kind::Volume && !SOLID_FORMATS.contains(&held.format)
 }
 
 /// 画素シェーダー `program` が段 `stage` の立方体か体積 `held` を読む組が、測ったものか。

@@ -4,9 +4,9 @@ use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::Argument;
 
-use super::messages::WM_NOTIFY;
+use super::messages::{WM_ENABLE, WM_NOTIFY};
 use super::{
-    Closing, Export, Next, Notice, Procedure, Returns, Sheets, Switch, Target, Told, allocate, apply, bytes_of, call_after, copy_of, created_before, created_from, done, give_back, handles, mismatched, open_of, refused, switching, value, words,
+    Asked, Closing, Export, Next, Notice, Procedure, Returns, Sheets, Switch, Target, Told, Way, allocate, apply, bytes_of, call, call_after, copy_of, created_before, created_from, done, give_back, handles, mismatched, open_of, refused, stepping, switching, value, words,
 };
 use crate::cases::Comctl32Case;
 use crate::sheet::calls::{Pages, forget, release_call};
@@ -22,6 +22,12 @@ pub enum Intent {
     Apply,
     /// ページの切り替え。
     Switch(u32),
+    /// ウィザードの戻る。
+    Back,
+    /// ウィザードの次へ。
+    Next,
+    /// ウィザードの完了。
+    Finish,
     /// ヘルプのボタン。
     Help,
 }
@@ -151,7 +157,11 @@ fn headed(state: &mut Sheets<'_>, closing: Closing, intent: Intent) -> Procedure
         Intent::Cancel => tell(state, free, closing, Notice::QueryCancel, Stage::Cancelling { closing }),
         Intent::Apply => tell(state, free, closing, Notice::KillActive, apply::Stage::Checking { closing }),
         Intent::Help => tell(state, free, closing, Notice::Help, Stage::Helped { header: closing.header }),
-        Intent::Switch(index) => tell(state, free, closing, Notice::KillActive, switching::Stage::Deselecting { switch: Switch { closing, index } }),
+        Intent::Switch(index) => tell(state, free, closing, Notice::KillActive, switching::Stage::Deselecting { switch: Switch { closing, index, answer: Asked::Selection } }),
+        Intent::Back => tell(state, free, closing, Notice::WizardBack, stepping::Stage::Stepped { closing, way: Way::Back }),
+        Intent::Next => tell(state, free, closing, Notice::WizardNext, stepping::Stage::Stepped { closing, way: Way::Forward }),
+        // 完了の知らせの前に、今のページへ WM_ENABLE の FALSE を送る。WM_CANCELMODE は来ない (guest/sheetwizard.golden)。
+        Intent::Finish => call(Export::Send, vec![closing.page, WM_ENABLE, 0, 0], stepping::Stage::Disabled { closing }),
     }
 }
 
@@ -272,7 +282,7 @@ fn reset_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure 
 ///
 /// # 契約
 /// - 後: sakeuser32 の FinishDialog @test(sake::guests sheetcancel::the_default_host_matches_windows)
-fn finish(closing: Closing, result: u32) -> Procedure {
+pub(super) fn finish(closing: Closing, result: u32) -> Procedure {
     // 開いたシートの覚えは WM_DESTROY で捨てる (閉じる間の非活性の知らせは今のページへ送る)。
     let free = vec![(closing.header, "閉じるシートの PSHNOTIFY")];
     call_after(free, Target::Export(Export::FinishDialog), vec![closing.hwnd, result], Stage::Ended.into())

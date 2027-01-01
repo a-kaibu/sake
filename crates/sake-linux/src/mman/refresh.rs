@@ -42,13 +42,13 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// `range` を、先頭からの内容が `part` のファイルのページにする。範囲ごとの権限は変えない。
     fn show(&mut self, range: &Range<u64>, part: &[u8]) -> Result<(), End> {
         let middle = range.start.saturating_add(page_up(len64(part.len()))).min(range.end);
-        let mut areas: Vec<(Range<u64>, Prot)> = Vec::new();
+        let mut areas: Vec<(Range<u64>, (Prot, bool))> = Vec::new();
         for area in self.layout.areas.as_slice() {
             if area.start < range.end && range.start < area.end {
-                areas.push((area.start.max(range.start)..area.end.min(range.end), area.prot));
+                areas.push((area.start.max(range.start)..area.end.min(range.end), (area.prot, area.locked)));
             }
         }
-        for (area, prot) in areas {
+        for (area, (prot, locked)) in areas {
             self.space.unmap(&area)?.map_err(Abort::Limit)?;
             self.layout.areas.remove(&area);
             let held = area.start..area.end.min(middle);
@@ -58,12 +58,12 @@ impl<R: Region> ProcessMemory<'_, R> {
                 contents.resize(usize::try_from(held.end.saturating_sub(held.start)).map_err(|_| state("映す長さがホストの番地を超える"))?, 0);
                 self.space.place(&held, prot, &contents)?.map_err(Abort::Limit)?;
                 let number = self.layout.number();
-                self.layout.areas.insert(Area { start: held.start, end: held.end, prot, kind: Kind::Object(number) });
+                self.layout.areas.insert(Area { start: held.start, end: held.end, prot, kind: Kind::Object(number), locked });
             }
             let absent = area.start.max(middle)..area.end;
             if absent.start < absent.end {
                 let number = self.layout.number();
-                self.layout.areas.insert(Area { start: absent.start, end: absent.end, prot, kind: Kind::Absent(number) });
+                self.layout.areas.insert(Area { start: absent.start, end: absent.end, prot, kind: Kind::Absent(number), locked });
             }
         }
         Ok(())

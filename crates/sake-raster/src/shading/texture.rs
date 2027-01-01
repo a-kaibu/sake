@@ -17,12 +17,12 @@ pub(in crate::shading) mod wide;
 
 pub(in crate::shading) use self::sheet::Sheet;
 pub(in crate::shading) use self::mixing::Mixed;
-use self::mixing::toward;
+use self::mixing::across_from_step;
 
 mod kinds;
 
 pub use self::kinds::{Octets, Reduction, Surfaces, Texels, Texture, Reach, Sampler, Wide};
-pub(in crate::shading) use self::kinds::Stack;
+pub(in crate::shading) use self::kinds::{Blend, Stack};
 
 mod volume;
 
@@ -86,6 +86,8 @@ struct Chosen {
     level: usize,
     /// 次の段へ混ぜる 1/256 の端数。
     share: i32,
+    /// 段の間を混ぜる取り方で、次の段が在るか。
+    onward: bool,
 }
 
 impl Sampler {
@@ -100,7 +102,8 @@ impl Sampler {
         let step = floor(lod.max(0.0).min(last) * 256.0);
         let [_, _, between] = self.blends;
         let (level, share) = if between { (step >> 8, step & 255) } else { (step.saturating_add(STEPS / 2) >> 8, 0) };
-        Chosen { larger: lod <= 0.0, level: host_len(level.unsigned_abs()), share }
+        let level = host_len(level.unsigned_abs());
+        Chosen { larger: lod <= 0.0, level, share, onward: between && level < host_len(u32::from(count.saturating_sub(1))) }
     }
 }
 
@@ -223,26 +226,27 @@ impl Texture {
     /// - 後: 端数が 0 なら一つの段の標本。無い段は一番小さい段 @test(texels_are_mixed_in_order)
     #[inline]
     fn mixed<T: Mixed, F: Fn(&Sheet<'_>, Option<(u32, u32)>) -> Four<T>>(bytes: &[u8], sampler: &Sampler, Spot { stack, at, found }: Spot, chosen: Chosen, load: F) -> Four<T> {
-        let blends = sampler.smooth(chosen);
+        let blend = sampler.blend(chosen);
         let level = |level: usize| {
             let flat = |surface: Option<Slab>| Sheet { bytes, surface: surface.absent(Absent::PastEnd, Slab { offset: 0, row: 0, width: 1, height: 1 }) };
             let levels = match stack {
                 Stack::Flat(levels) => levels,
-                Stack::Deep(levels, depth) => return volume::sample(bytes, levels.get(level).or(levels.last()).map(Vec::as_slice).absent(Absent::PastEnd, &[]), depth, at, blends, sampler, &load),
+                Stack::Deep(levels, depth) => return volume::sample(bytes, levels.get(level).or(levels.last()).map(Vec::as_slice).absent(Absent::PastEnd, &[]), depth, at, blend, sampler, &load),
                 // 立方体は `lane` が先に分ける。
                 Stack::Cube(_, faces, face) => faces.get(face.index()).map(Vec::as_slice).absent(Absent::PastEnd, &[]),
             };
             let sheet = flat(levels.get(level).or(levels.last()).copied());
             match &found {
-                Some(found) => found.gathered(sampler.reduction, [f32::from(sheet.surface.width), f32::from(sheet.surface.height)], at, |at| sheet.sample(at, blends, sampler, &load)),
-                None => sheet.sample(at, blends, sampler, &load),
+                Some(found) => found.gathered(sampler.reduction, [f32::from(sheet.surface.width), f32::from(sheet.surface.height)], at, |at| sheet.sample(at, blend, sampler, &load)),
+                None => sheet.sample(at, blend, sampler, &load),
             }
         };
         let near = level(chosen.level);
-        if chosen.share == 0 {
+        // 単精度は、端数が 0 でも次の段を混ぜる (次の段の非数が出る)。
+        if chosen.share == 0 && !(chosen.onward && T::ZERO_SHARE_MIXES) {
             return near;
         }
-        toward(sampler.reduction, near, level(chosen.level.saturating_add(1)), chosen.share)
+        across_from_step(sampler.reduction, near, level(chosen.level.saturating_add(1)), chosen.share)
     }
 }
 

@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_kernel32_core::codepage::{self, CodePage};
 use sake_kernel32_core::files::chars::Chars;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Capacity, Hkey, ValueType};
@@ -31,14 +32,14 @@ struct Totals {
 }
 
 /// `node` の子と値を数える。
-fn totals(registry: &Registry, node: &Node) -> Result<Totals, Halt> {
+fn totals(registry: &Registry, code_page: CodePage, node: &Node) -> Result<Totals, Halt> {
     let mut longest_key = 0;
     for child in node.children.values() {
         longest_key = longest_key.max(registry.node(*child).ok_or(lost())?.name.len());
     }
     let mut longest_data = 0;
     for value in &node.values {
-        longest_data = longest_data.max(read_as(Chars::Wide, &value.data)?.bytes.len());
+        longest_data = longest_data.max(read_as(Chars::Wide, code_page, &value.data)?.bytes.len());
     }
     let longest_value = node.values.iter().map(|value| value.name.len()).max().absent(Absent::Empty, 0);
     Ok(Totals { keys: len32(node.children.len())?, longest_key: len32(longest_key)?, values: len32(node.values.len())?, longest_value: len32(longest_value)?, longest_data: len32(longest_data)? })
@@ -85,7 +86,7 @@ fn query_info(keys: &mut Keys<'_>, chars: Chars, (key, class, class_len, reserve
         return Err(Stop::Told(WinError::ACCESS_DENIED));
     }
     let written = node.written;
-    let totals = totals(keys.registry, node)?;
+    let totals = totals(keys.registry, keys.code_page, node)?;
     if class.get() != 0 && keys.argument(class_len)? > 0 {
         keys.put_bytes(class, &unit_of(chars).terminated(&[]))?;
     }
@@ -115,7 +116,7 @@ impl Keys<'_> {
 /// `RegQueryValueA(キー, 副キー, 中身, 大きさ)`: 副キー (空か NULL ならキー自身) の既定の値の文字列。
 ///
 /// # 契約
-/// - 拒む: 読めない・書けない引数、[`crate::names::walk`] の拒む副キー、在るか測っていない既定の値、ASCII でない文字列
+/// - 拒む: 読めない・書けない引数、[`crate::names::walk`] の拒む副キー、在るか測っていない既定の値、変換できない文字列
 /// - 後: 既定の値が無ければ空の文字列。文字列でなくても中身と大きさは書いて、ERROR_INVALID_DATA @test(the_default_value_is_kept_under_a_name) @test(sake::guests reginfo::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -139,7 +140,7 @@ fn query_default(keys: &mut Keys<'_>, (key, name, data, size): (Hkey, Va, Va, Va
     };
     let (Reading { bytes, under, .. }, done) = match found(keys.below(opened, &name)?, &[])? {
         None => (Reading { kind: REG_SZ, bytes: vec![0], under: None }, Ok(())),
-        Some(value) => (read_as(Chars::Ansi, &value.data)?, if matches!(value.data, Data::Text(..)) { Ok(()) } else { Err(Stop::Told(WinError::INVALID_DATA)) }),
+        Some(value) => (read_as(Chars::Ansi, keys.code_page, &value.data)?, if matches!(value.data, Data::Text(..)) { Ok(()) } else { Err(Stop::Told(WinError::INVALID_DATA)) }),
     };
     if size.get() == 0 {
         return done;
@@ -159,7 +160,7 @@ fn query_default(keys: &mut Keys<'_>, (key, name, data, size): (Hkey, Va, Va, Va
 /// `RegSetValueA(キー, 副キー, 種類, 文字列, 大きさ)`: 副キーを (無ければ作って) 開き、既定の値に文字列を書く。大きさの引数は使わない。
 ///
 /// # 契約
-/// - 拒む: 読めない引数、ASCII でない文字列、[`create_path`] の拒む副キー
+/// - 拒む: 読めない引数、変換できない文字列、[`create_path`] の拒む副キー
 /// - 後: 既定の値が REG_SZ の文字列 (終わりの 0 を含む) になる。REG_SZ でない種類と NULL の文字列は ERROR_INVALID_PARAMETER @test(the_default_value_is_kept_under_a_name) @test(sake::guests reginfo::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -176,15 +177,13 @@ fn set_default(keys: &mut Keys<'_>, (key, name, kind, data, _size): (Hkey, Va, V
     }
     let name = keys.name(Chars::Ansi, name)?;
     let text = refuse_fault(keys.guest.c_string(data, LONGEST), RegistryCase::UnreadableArgs)?.ok_or_else(|| refused(RegistryCase::UnreadableArgs))?;
-    if !text.is_ascii() {
-        return Err(refused(RegistryCase::NonAsciiString).into());
-    }
+    let text = codepage::wide(&text, keys.code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleString))?;
     let Opened { id: from, rights } = keys.opened(key)?;
     if name.is_empty() && !rights.set() {
         return Err(Stop::Told(WinError::ACCESS_DENIED));
     }
     let at = if name.is_empty() { from } else { create_path(keys.registry, from, &name, keys.now)?.0 };
-    let units = text.into_iter().chain([0]).map(u16::from).collect();
+    let units = text.into_iter().chain([0]).collect();
     keys.registry.node_mut(at).ok_or(lost())?.store(Vec::new(), Data::Text(TextKind::Plain, units));
     keys.registry.touch(at, keys.now);
     Ok(())

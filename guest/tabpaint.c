@@ -11,6 +11,8 @@
 #include "sakedlg.h"
 
 IMPORT void WINAPI InitCommonControls(void);
+IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int width, int height, BOOL repaint);
+IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 IMPORT HANDLE WINAPI AddFontMemResourceEx(const void *font, DWORD size, void *reserved, DWORD *count);
 IMPORT HGDIOBJ WINAPI CreateFontA(int height, int width, int escapement, int orientation, int weight, DWORD italic,
                                   DWORD underline, DWORD strikeout, DWORD charset, DWORD out_precision,
@@ -147,6 +149,13 @@ void entry(void) {
     paint("second", tab, dc);
     SendMessageA(tab, TCM_SETCURSEL_, 2, 0);
     paint("third", tab, dc);
+    /* 使えないタブ (ウィザードのシートのひな形のタブは WS_DISABLED を持つ) */
+    EnableWindow(tab, FALSE);
+    paint("disabled", tab, dc);
+    /* 見出しより低いタブ (ウィザードのシートのタブは高さ 5) */
+    EnableWindow(tab, TRUE);
+    MoveWindow(tab, 0, 0, WIDTH, 5, FALSE);
+    paint("short", tab, dc);
     put("tabpaint: end\r\n");
     ExitProcess(42);
 }

@@ -20,15 +20,9 @@
 //! `HeapDestroy` は全ての領域を返す。
 
 pub mod information;
-pub mod serial;
 
-use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::{Api, api};
-use sake::win::ctx::Ctx;
-use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::heap::seat::heap_seat;
-use sake::win::step::Answer;
 use sake_kernel32_core::memory::heaps::entry::{self, HeapAlloc, HeapCompact, HeapFree, HeapLock, HeapReAlloc, HeapValidate, InTurn};
 
 /// ヒープの関数。
@@ -46,11 +40,3 @@ pub static APIS: [Api; 12] = [
     api!(Kernel32, "HeapUnlock", narrow pure(heap_seat) entry::heap_unlock),
     api!(Kernel32, "HeapWalk", narrow pure(heap_seat) entry::heap_walk),
 ];
-
-/// 一手の答えを返事にする。
-pub(crate) fn answered(ctx: &mut Ctx<'_, '_, Kernel32>, answer: Answer) -> Result<Reply, End> {
-    match answer.error {
-        Some(error) => ctx.fail(error, answer.value),
-        None => Ok(Reply::Return(answer.value)),
-    }
-}

@@ -6,7 +6,9 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod advice;
 pub mod appkit;
+pub mod attributes;
 pub mod bind;
 pub mod calendar;
 pub mod math;
@@ -24,6 +26,7 @@ pub mod mutex;
 pub mod poll;
 pub mod random;
 pub mod realpath;
+pub mod semaphore;
 pub mod signal;
 pub mod number;
 pub mod objc;

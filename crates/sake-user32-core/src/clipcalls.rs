@@ -25,6 +25,8 @@ mod convert;
 pub mod data;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod dst;
 
 /// ERROR_CLIPBOARD_NOT_OPEN
 const NOT_OPEN: WinError = WinError::code::<1418>();

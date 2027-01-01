@@ -13,9 +13,16 @@ use crate::testing::process;
 
 const OUT: u32 = 0x1000;
 
-struct One {
-    memory: BTreeMap<u32, u8>,
-    process: kome::ProcessId,
+/// 確保の規則を持たない仮想メモリ。
+pub(crate) struct One {
+    pub(crate) memory: BTreeMap<u32, u8>,
+    pub(crate) process: kome::ProcessId,
+    /// 変える前の権限。
+    pub(crate) old: u32,
+    /// `protect` に頼まれた権限。
+    pub(crate) protected: Vec<u32>,
+    /// ページを留めているか。
+    pub(crate) held: bool,
 }
 
 impl VirtualMemory for One {
@@ -32,7 +39,8 @@ impl VirtualMemory for One {
     }
 
     fn protect(&mut self, _: Va, _: u32, protect: u32) -> Result<Result<u32, Unprotected>, Halt> {
-        Ok(Ok(protect))
+        self.protected.push(protect);
+        Ok(Ok(self.old))
     }
 
     fn guest(&mut self) -> Guest<'_> {
@@ -45,7 +53,7 @@ proptest! {
     fn a_query_is_refused_or_written(addr in any::<u32>(), length in 0_u32..40, mapped in any::<bool>()) {
         let (_, id) = process();
         let memory = if mapped { (OUT..OUT.wrapping_add(BasicInfo::LEN)).map(|at| (at, 0)).collect() } else { BTreeMap::default() };
-        let mut state = One { memory, process: id };
+        let mut state = One { memory, process: id, old: 4, protected: Vec::new(), held: false };
         let failed = |halt: Halt| TestCaseError::fail(format!("{halt:?}"));
         let got = virtual_query(&mut state, (Va::new(addr), Va::new(OUT), DataLength(length))).map_err(failed)?;
         let short = length < BasicInfo::LEN;

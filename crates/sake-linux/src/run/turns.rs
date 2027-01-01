@@ -1,5 +1,6 @@
 //! thread を一歩ずつ進め、止まった訳を処理する。
 
+use sake_linux_core::memory_lock::Allowance;
 use crate::mman::Layout;
 use super::broken;
 use super::ringing;
@@ -19,6 +20,7 @@ use crate::usage::Usage as Used;
 use super::options::{Options, Progress, Memories, Step};
 use crate::run::table::{Run, Task};
 use super::{Processes, failure};
+use sake_linux_core::ptrace::{Origin, Stop as Halt};
 
 impl<M: Machine> Processes<M> {
     /// kome の知らせを処理し、順番の来ているプロセスの実行権を一度借りて進める。
@@ -32,6 +34,7 @@ impl<M: Machine> Processes<M> {
         self.layouts = layouts;
         let progress = progress?;
         self.release_mapped(disk)?;
+        self.release_rings(spaces, disk)?;
         Ok(progress)
     }
 
@@ -47,6 +50,15 @@ impl<M: Machine> Processes<M> {
             self.notify.settle(&mut disk.files);
         }
         Ok(())
+    }
+
+    /// どの記述子も指さず、どの番地にも置いていない io_uring の輪を手放す。
+    fn release_rings<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, disk: &Disk<S>) -> Result<(), End> {
+        if self.rings.is_empty() {
+            return Ok(());
+        }
+        let mapped: sake_ordered::BTreeSet<u64> = self.layouts.values().flat_map(Layout::mapped_queues).collect();
+        self.rings.release(spaces, &disk.files.rings(), &mapped)
     }
 
     /// [`Processes::advance`] の中身。区画は `self` の外に置いて、`self` と別に借りる。
@@ -90,6 +102,7 @@ impl<M: Machine> Processes<M> {
                 self.over(memories, disk, process, task, (end, now))?;
             }
             Step::Halt(signal) => self.halt(task, signal),
+            Step::Traced(stop) => self.trace_halt(task, stop),
             Step::Left(code) => {
                 let now = since_1970(host.wall()).seconds;
                 self.seconds = now;
@@ -101,6 +114,10 @@ impl<M: Machine> Processes<M> {
 
     /// `task` を、`left` 個までの命令と、そこで止まった理由の処理だけ進める。
     pub(super) fn step<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, left): (Options, u64)) -> Result<Step, End> {
+        // (追われていれば、止まる所と、追う側の注ぎ込んだシグナルが先)
+        if let Some(step) = self.traced(memories, task, host, input, disk, options)? {
+            return Ok(step);
+        }
         // (カーネルから命令へ戻る前に、残っているシグナルを配る)
         while let Some(due) = task.signals.due(&mut task.process.handlers) {
             match due {
@@ -116,11 +133,19 @@ impl<M: Machine> Processes<M> {
                         return Ok(Step::Over(end));
                     }
                 }
+                Due::Traps(signal) => return Self::trace_stop(task, Halt::Group(signal)),
+                Due::Reports(signal, cause) => {
+                    let Some(cause) = ringing::delivered(&mut task.process, cause, host.now().nanos()) else { continue };
+                    return Self::trace_stop(task, Halt::Signal(signal, Origin::Queued(cause)));
+                }
             }
         }
+        // (どの関数も受けなかった中断は、やり直す)
+        Self::settle_call(task, None);
         let mut memory = memories.of(task.placed.process)?;
         // (空間を分け合うプロセスは上限が違いうるので、進めるプロセスの上限にする)
         memory.limit_stack(task.process.limits.stack());
+        memory.allow_locks(Allowance { limit: task.process.limits.locked_memory(), privileged: task.process.identity(&task.own).user == 0 });
         // (命令へ戻る前に、他の変更したファイルの内容を映す)
         memory.refresh(&mut disk.files)?;
         let before = host.now().nanos();
@@ -136,7 +161,12 @@ impl<M: Machine> Processes<M> {
         match stop {
             Stop::Budget => Ok(Step::Again),
             Stop::Resume => Self::resume(memories, task),
-            Stop::Call(request) => self.call(memories, task, host, input, disk, (options, request, None)),
+            Stop::Call(request) => {
+                if let Some(entered) = Self::enter_call(task) {
+                    return entered;
+                }
+                self.call(memories, task, host, input, disk, (options, request, None))
+            }
             Stop::Fault { at, access } => {
                 if memory.touch(at, access)? {
                     task.spend(Used { faults: 1, ..Used::default() });
@@ -145,9 +175,9 @@ impl<M: Machine> Processes<M> {
                 }
                 M::faulted(&mut task.placed.cpu, &mut memory, at, access)?;
                 let signal = if memory.past_file(at, access) { Signal::BUS } else { Signal::SEGMENTATION };
-                Self::failed(memories, task, signal)
+                Self::faulted(memories, task, signal)
             }
-            Stop::Failed(signal) => Self::failed(memories, task, signal),
+            Stop::Failed(signal) => Self::faulted(memories, task, signal),
         }
     }
 
@@ -192,9 +222,14 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 後: 動作が `SA_RESTART` でやり直せる呼び出しは、戻ったらもう一度行う。他は `otherwise` を答える。どちらも実行待ち @test(handlers_run_like_linux)
     pub(super) fn interrupted(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, restarts: bool, otherwise: Interruption) -> Result<Step, End> {
+        let traced = task.own.trace.is_some();
         match otherwise {
+            // (追われていれば、やり直すかは追う側がシグナルを見た後で決める)
+            Interruption::Restartable if traced => Self::suspend_call(task, crate::machine::Interrupted::Restart),
+            Interruption::Unhandled if traced => Self::suspend_call(task, crate::machine::Interrupted::Unhandled),
+            Interruption::Sleeping if traced => Self::suspend_call(task, crate::machine::Interrupted::Block),
             Interruption::Restartable if restarts => M::restart(&mut task.placed.cpu),
-            Interruption::Restartable => M::answer(&mut task.placed.cpu, failure(Errno::Interrupted)),
+            Interruption::Restartable | Interruption::Unhandled | Interruption::Sleeping => M::answer(&mut task.placed.cpu, failure(Errno::Interrupted)),
             Interruption::Answer(value) => M::answer(&mut task.placed.cpu, value),
         }
         M::returned(&mut task.placed.cpu);

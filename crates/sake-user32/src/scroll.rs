@@ -164,7 +164,7 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, settled: &S
     let (row, style) = (super::menu::init::has_row(ctx.dll(), handle), window.style);
     remember(ctx, handle, settled.scroll, settled.style)?;
     let mut steps = if settled.style == style { Vec::new() } else {
-        let mut steps = super::menu::set::frame_steps(ctx, handle, super::menu::set::MENU_REFRAME)?;
+        let mut steps = target::reframed(ctx, handle)?;
         steps.extend((settled.style & WS_CHILD == 0).then_some(Step::AskIcons(handle)));
         steps.extend(super::child::nonclient::remeasure_steps(ctx.dll(), handle, target::FRAMED_UNMOVED));
         steps
@@ -267,13 +267,12 @@ fn enable_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, arrows): (Hwnd, Sc
 fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, redraw): (Hwnd, ScrollBar, Number, Number, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetScrollRange";
     let Some(side) = Side::of(bar.0) else { return super::control::scrollbar::set_range(ctx, API, (hwnd, bar.0), (min.0.cast_signed(), max.0.cast_signed(), redraw.0 != 0)) };
-    let Some((scroll, style)) = placing(ctx, API, hwnd, Seen::HiddenParentChild)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
+    let Some((scroll, style)) = placing(ctx, API, hwnd, Seen::Child)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     let (min, max) = (min.0.cast_signed(), max.0.cast_signed());
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let Some(range) = (Range { min, max, ..old }).fitted() else { return ctx.fail(WinError::INVALID_SCROLLBAR_RANGE, FALSE) };
     let settled = scroll.settle(How::Range, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
-    let settled = target::for_child(ctx, hwnd, settled);
-    put(ctx, API, hwnd, &settled, false, Done::Value(TRUE))
+    target::put_child(ctx, API, hwnd, (settled, style), redraw.0 != 0, Done::Value(TRUE))
 }
 
 /// SetScrollPos。
@@ -285,15 +284,14 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, redraw): 
 fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, redraw): (Hwnd, ScrollBar, Number, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetScrollPos";
     let Some(side) = Side::of(bar.0) else { return super::control::scrollbar::set_pos(ctx, API, (hwnd, bar.0), (pos.0.cast_signed(), redraw.0 != 0)) };
-    let Some((scroll, style)) = placing(ctx, API, hwnd, Seen::HiddenParentChild)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
+    let Some((scroll, style)) = placing(ctx, API, hwnd, Seen::Child)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
     if scroll.memory == Memory::Absent {
         return ctx.fail(WinError::NO_SCROLLBARS, 0);
     }
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let range = (Range { pos: pos.0.cast_signed(), ..old }).fitted().ok_or(sake::win::state("覚えた範囲が収まらない"))?;
     let settled = scroll.settle(How::Position, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
-    let settled = target::for_child(ctx, hwnd, settled);
-    put(ctx, API, hwnd, &settled, false, Done::Value(old.pos.cast_unsigned()))
+    target::put_child(ctx, API, hwnd, (settled, style), redraw.0 != 0, Done::Value(old.pos.cast_unsigned()))
 }
 
 fn read<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> scrollread::View<'a> {

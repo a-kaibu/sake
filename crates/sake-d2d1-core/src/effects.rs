@@ -1,14 +1,15 @@
 //! エフェクト (ID2D1Effect)。出力の画像はエフェクトと同じ参照の数を持つ別のポインタ。
 //!
 //! Flood、ColorMatrix、Composite、Crop、2D アフィン変換、算術合成、色を変えるエフェクト (彩度、透明度、反転、灰色、色相の回転)、
-//! Blend、透けの掛け外し、変換の関数、Tile、Border
-//! (guest/d2deffect.golden、d2dcompose.golden、d2daffine.golden、d2dfilter.golden、d2dtone.golden、d2dtransfer.golden、d2dtile.golden)。
+//! Blend、透けの掛け外し、変換の関数、Tile、Border、Morphology、ConvolveMatrix
+//! (guest/d2deffect.golden、d2dcompose.golden、d2daffine.golden、d2dfilter.golden、d2dtone.golden、d2dtransfer.golden、d2dtile.golden、d2dkernel.golden)。
 
 use sake_save::Save;
 use sake_vector::blit::Composite;
 use sake_vector::effect::Recolor;
 use sake_vector::effect::blends::Blend;
-use sake_vector::effect::shapes::Warp;
+use sake_vector::effect::neighborhood::Neighborhood;
+use sake_vector::effect::shapes::{Warp, Scaling};
 use sake_vector::effect::tones::Tone;
 use sake_vector::effect::spread::Spread;
 use sake_vector::effect::transfer::Transfer;
@@ -24,6 +25,7 @@ use crate::interfaces::{Class, Face};
 use crate::unknown::{Faces, Showing};
 
 mod classes;
+mod neighbors;
 #[cfg(test)]
 mod tests;
 mod transfers;
@@ -68,6 +70,24 @@ pub enum Effect {
         /// 入力のビットマップのポインタ。無ければ 0。
         input: u32,
     },
+    /// 入力を点を中心に拡大縮小する。
+    Scale {
+        /// 倍率と中心。
+        scaling: Scaling,
+        /// 最も近い画素で引く。
+        nearest: bool,
+        /// 縁を固くする。
+        hard: bool,
+        /// 入力のビットマップのポインタ。無ければ 0。
+        input: u32,
+    },
+    /// 入力の長方形を原点へ切り出す。
+    Atlas {
+        /// 切り出す左、上、右、下の画素。
+        area: [i32; 4],
+        /// 入力のビットマップのポインタ。無ければ 0。
+        input: u32,
+    },
     /// 二つの入力の画素を係数で足し合わせる。
     Arithmetic {
         /// 積、入力 0、入力 1、定数の係数。
@@ -96,6 +116,13 @@ pub enum Effect {
         /// 入力のビットマップのポインタ。無ければ 0。
         input: u32,
     },
+    /// 入力の周りの画素を見る。
+    Neighbor {
+        /// 見方。
+        neighborhood: Neighborhood,
+        /// 入力のビットマップのポインタ。無ければ 0。
+        input: u32,
+    },
     /// 二つの入力の画素を混ぜる。
     Blend {
         /// 混ぜ方。
@@ -114,7 +141,7 @@ impl Effect {
     pub const fn inputs(&self) -> (u32, u32) {
         match self {
             Effect::Flood(_) => (0, 0),
-            Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Tone { input, .. } | Effect::Transfer { input, .. } | Effect::Spread { input, .. } => (*input, 0),
+            Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Scale { input, .. } | Effect::Atlas { input, .. } | Effect::Tone { input, .. } | Effect::Transfer { input, .. } | Effect::Spread { input, .. } | Effect::Neighbor { input, .. } => (*input, 0),
             Effect::Composite { inputs: [first, second], .. } | Effect::Arithmetic { inputs: [first, second], .. } | Effect::Blend { inputs: [first, second], .. } => (*first, *second),
         }
     }
@@ -125,10 +152,10 @@ impl Effect {
     /// - 後: Composite、算術合成、Blend は 0 と 1、他の入力のあるエフェクトは 0、Flood は無し @test(sake_d2d1_core::effects::tests::each_effect_has_its_own_inputs)
     pub const fn slot(&mut self, index: u32) -> Option<&mut u32> {
         match (self, index) {
-            (Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Tone { input, .. } | Effect::Transfer { input, .. } | Effect::Spread { input, .. }, 0) => Some(input),
+            (Effect::ColorMatrix { input, .. } | Effect::Crop { input, .. } | Effect::Affine { input, .. } | Effect::Scale { input, .. } | Effect::Atlas { input, .. } | Effect::Tone { input, .. } | Effect::Transfer { input, .. } | Effect::Spread { input, .. } | Effect::Neighbor { input, .. }, 0) => Some(input),
             (Effect::Composite { inputs: [first, _], .. } | Effect::Arithmetic { inputs: [first, _], .. } | Effect::Blend { inputs: [first, _], .. }, 0) => Some(first),
             (Effect::Composite { inputs: [_, second], .. } | Effect::Arithmetic { inputs: [_, second], .. } | Effect::Blend { inputs: [_, second], .. }, 1) => Some(second),
-            (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Crop { .. } | Effect::Composite { .. } | Effect::Affine { .. } | Effect::Arithmetic { .. } | Effect::Tone { .. } | Effect::Transfer { .. } | Effect::Spread { .. } | Effect::Blend { .. }, _) => None,
+            (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Crop { .. } | Effect::Composite { .. } | Effect::Affine { .. } | Effect::Scale { .. } | Effect::Atlas { .. } | Effect::Arithmetic { .. } | Effect::Tone { .. } | Effect::Transfer { .. } | Effect::Spread { .. } | Effect::Neighbor { .. } | Effect::Blend { .. }, _) => None,
         }
     }
 }

@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::files::chars::Chars;
 use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_winapi::args::{Hkey, Options};
@@ -41,10 +42,19 @@ pub trait Expanding {
 /// `RegGetValue` の引数。
 type GetArgs = (Hkey, Va, Va, Options, Va, Va, Va);
 
+/// RegGetValue の読む中身: 大きさ 0 の文字列も、他の関数と違って 0 で終わらせる。
+fn closed(chars: Chars, code_page: CodePage, data: &Data) -> Result<Reading, Halt> {
+    let mut reading = read_as(chars, code_page, data)?;
+    if matches!(data, Data::Text(..)) && reading.bytes.is_empty() {
+        reading.bytes = unit_of(chars).terminated(&[]);
+    }
+    Ok(reading)
+}
+
 /// `data` を版 `chars` で読んだ種類と中身。展開する文字列は展開した中身も持つ。
 fn stored_of(state: &mut dyn Expanding, chars: Chars, data: &Data, expands: bool) -> Result<(u32, Stored), Halt> {
     let unit = unit_of(chars);
-    let Reading { kind, bytes, under } = read_as(chars, data)?;
+    let Reading { kind, bytes, under } = closed(chars, state.keys().code_page, data)?;
     let once = len32(bytes.len())?;
     let (shape, raw) = match data {
         Data::Text(TextKind::Multi, units) => (Shape::Multi, unit.length(len32(units.len())?)),
@@ -56,7 +66,7 @@ fn stored_of(state: &mut dyn Expanding, chars: Chars, data: &Data, expands: bool
         Data::Text(TextKind::Expand, units) if expands => {
             let text = units.split(|unit| *unit == 0).next().absent(Absent::Empty, &[]);
             let text = Data::Text(TextKind::Plain, state.expanded(text)?);
-            let Reading { kind, bytes, .. } = read_as(chars, &text)?;
+            let Reading { kind, bytes, .. } = closed(chars, state.keys().code_page, &text)?;
             len32(bytes.len())?;
             (kind, Expanded::new(unit, bytes))
         }

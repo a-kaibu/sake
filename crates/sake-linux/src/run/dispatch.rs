@@ -30,6 +30,11 @@ impl<M: Machine> Processes<M> {
     /// - 後: 呼び出しの結果に従う、次の一歩 @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
     pub(super) fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
+        // (追われて中断した時間の待ちは、restart_syscall で元の呼び出しを続ける)
+        let (request, resumed) = match (request.number, task.own.resumable) {
+            (0, Some((original, waits))) => (original, Some(waits)),
+            _ => (request, resumed),
+        };
         if let Some(form) = M::returning(request.number) {
             return Self::returns(memories, task, form);
         }
@@ -52,7 +57,7 @@ impl<M: Machine> Processes<M> {
         task.process.orphaned = disk.files.controlling_terminal().is_some() && groups::orphaned(&self.members_alive(Some(task.process.member())), task.process.member().group);
         let mut memory = memories.of(task.placed.process)?;
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
-            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, others }.call(&request)?,
+            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, rings: &mut self.rings, others }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
@@ -65,8 +70,10 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Exit(code) => End::Exited(code),
             calls::Outcome::Killed(signal) => End::Signaled(signal),
             calls::Outcome::Execute(loaded) => {
-                self.replace(memories, task, input, *loaded, options)?;
-                return Ok(Step::Again);
+                return match self.replace(memories, task, input, *loaded, options)? {
+                    Some(stop) => Self::trace_stop(task, stop),
+                    None => Ok(Step::Again),
+                };
             }
             calls::Outcome::Spawn(spawn) => {
                 let child = match self.spawn(memories, task, disk, spawn, host.now().nanos())? {
@@ -77,6 +84,9 @@ impl<M: Machine> Processes<M> {
                         return Self::answer(memories, task, value);
                     }
                 };
+                if task.own.trace.is_some() {
+                    return Self::follow(task, spawn, child);
+                }
                 M::answer(&mut task.placed.cpu, child.into());
                 M::returned(&mut task.placed.cpu);
                 return match spawn.kind {
@@ -102,7 +112,15 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
+            calls::Outcome::OpenProcess { process, nonblocking } => {
+                let value = self.open_process(task, disk, (process, nonblocking))?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::Send(sending) => match self.send(task, sending) {
+                Ok(value) => return Self::answer(memories, task, value),
+                Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
+            },
+            calls::Outcome::Trace(asked) => match self.ptrace(memories, task, asked)? {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
@@ -122,7 +140,10 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = memories.of(task.placed.process)?;
-                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, others }.interrupted(&request)?;
+                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, rings: &mut self.rings, others }.interrupted(&request)?;
+                if task.own.trace.is_some() && otherwise == Interruption::Sleeping {
+                    task.own.resumable = Some((request, waits));
+                }
                 return Self::interrupted(memories, task, restarts, otherwise);
             }
         };

@@ -1,6 +1,7 @@
 //! プロパティシートのページの欄の形。
 
 pub mod calls;
+pub mod redirect;
 
 use sake_save::Save;
 
@@ -148,6 +149,7 @@ pub const fn text_fields(flags: u32) -> [Option<u32>; 5] {
 
 pub mod layout;
 pub mod template;
+pub mod wizard;
 
 #[cfg(kani)]
 mod proofs;

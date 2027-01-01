@@ -4,7 +4,7 @@
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use sake_winapi::args::{DataLength, Handle, Number, Protection};
 use sake_winapi::error::{Side, WinError};

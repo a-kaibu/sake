@@ -27,6 +27,7 @@
 //! - `sake agent <実行ファイル> [--root …] [--codepage …] [--screen …]`: 画面を文字の木で読み、部品を名指しで押す命令を
 //!   標準入力から受ける ([`agent`])。
 //!   実行ファイルが ELF なら、X11 を使う i386 の Linux の GUI アプリとして動かす (選択肢は `--mount` だけで、`--` の後がゲストの引数)。
+//!   Mach-O か `.app` の束なら Mac のアプリとして動かす (選択肢は同じ)。束は `/Applications` に写し、`Info.plist` の実行ファイルを始める。
 //! - `sake linux [--env <名前>=<値>]… [--steps <上限>] [--mount <ゲストの名前>=<ホストの名前>]… <実行ファイル> [引数…]`: 静的リンクの i386 の Linux の実行ファイルを、
 //!   このコマンドの標準入出力で動かす ([`linux`])。ゲストの終了コードで、シグナルなら 128 と番号の和で終わる。
 //! - `sake mac [--steps <上限>] [--mount <ゲストの名前>=<ホストの名前>]… <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
@@ -141,7 +142,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
             }
             Ok(finish(&outcome))
         }),
-        Command::Agent { exe, root, code_page, screen, mounts } if agent::linux::is_elf(&exe.path) || agent::mac::is_macho(&exe.path) => {
+        Command::Agent { exe, root, code_page, screen, mounts } if agent::linux::is_elf(&exe.path) || agent::mac::is_macho(&exe.path) || agent::mac::is_bundle(&exe.path) => {
             if root.is_some() || code_page.is_some() || screen.is_some() || exe.fonts.is_some() || exe.stdin.is_some() || exe.font_list == FontList::Measured {
                 eprintln!("sake: Linux と Mac の実行ファイルの agent の選択肢は --mount だけ (引数は -- の後に書く)");
                 return Err(ExitCode::from(USAGE));

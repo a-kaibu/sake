@@ -1,7 +1,7 @@
 //! 決まった入力と性質で確かめる。
 
 use crate::shape::stroke::Along;
-use super::{GdiLine, Run, Stroke, Width, stippled};
+use super::{GdiLine, Run, Stroke, Width, snapped, stippled};
 use crate::format::Depth;
 use crate::shape::grid::{Spot, Sub};
 
@@ -68,4 +68,49 @@ fn gdi_lines_step_as_line_to() {
     assert!(line([1.5, 1.5], [1.5, 1.5]).is_empty());
     // 1/16 のちょうど半分は、割った座標が半分以上なら小さい方。
     assert_eq!([0.0, 0.5].map(|flat| super::device(1.5 - 1.0 / 32.0, flat)), [1, 0]);
+}
+
+/// Direct3D の向きで見た、点 (`dx`, `dy`) が画素の中心の菱形の中か (座標は 1/512 画素)。
+fn in_diamond((dx, dy): (i64, i64), upright: bool) -> bool {
+    let far = dx.saturating_abs().saturating_add(dy.saturating_abs());
+    far < 256 || (far == 256 && (dy > 0 || (dy == 0 && dx > 0 && upright)))
+}
+
+proptest::proptest! {
+    #[test]
+    fn axis_lines_leave_their_diamonds(start in 0i64..2048, end in 0i64..2048, side in 0i64..2048, upright: bool, flipped: bool, coarse: bool) {
+        // 境目にちょうど乗る線を多く出す。
+        let side = if coarse { side & !63 } else { side };
+        let point = |at: i64| if upright { spot(side, at) } else { spot(at, side) };
+        // 窓の座標は 1/256 画素の最も近い所へ寄る。
+        let near = |at: i64| (crate::number::real(at) + 0.25) / 256.0;
+        let ([a, b], [c, d]) = if upright { ([side, start], [side, end]) } else { ([start, side], [end, side]) };
+        proptest::prop_assert_eq!([snapped([near(a), near(b)]), snapped([near(c), near(d)])], [point(start), point(end)]);
+        let Some(stroke) = Stroke::on_axis(point(start), point(end), flipped) else {
+            proptest::prop_assert_eq!(start, end);
+            return Ok(());
+        };
+        let mut got: Vec<(i64, i64)> = stroke.steps(-2..12).map(|at| stroke.run(at)).map(|run| {
+            assert_eq!(run.end, run.first.saturating_add(1));
+            if upright { (run.first, run.at) } else { (run.at, run.first) }
+        }).collect();
+        got.sort_unstable();
+        let lies = |x: i64, y: i64, at: i64| {
+            let held = point(0);
+            let (px, py) = if upright { (held.x.0.saturating_mul(2), at) } else { (at, held.y.0.saturating_mul(2)) };
+            let middle = |cell: i64| cell.saturating_mul(512).saturating_add(256);
+            let dy = py.saturating_sub(middle(y));
+            in_diamond((px.saturating_sub(middle(x)), if flipped { dy.saturating_neg() } else { dy }), upright)
+        };
+        let [low, high] = [start.min(end), start.max(end)].map(|at| at.saturating_mul(2));
+        let mut want = Vec::new();
+        for x in -2..12 {
+            for y in -2..12 {
+                if (low..=high).any(|at| lies(x, y, at)) && !lies(x, y, end.saturating_mul(2)) {
+                    want.push((x, y));
+                }
+            }
+        }
+        proptest::prop_assert_eq!(got, want);
+    }
 }

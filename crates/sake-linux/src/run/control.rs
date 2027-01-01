@@ -89,7 +89,7 @@ impl<M: Machine> Processes<M> {
         let files = root.blocks.saturating_sub(root.free).saturating_mul(PAGE_BYTES);
         // (写したプロセスと分け合う所は番号ごとに、vfork で借りたメモリは空間ごとに、一度数える)
         let mut mappings = BTreeMap::new();
-        let (mut counted, mut committed) = (Vec::new(), 0_u64);
+        let (mut counted, mut committed, mut locked) = (Vec::new(), 0_u64, 0_u64);
         let mut placed = self.tasks.placed();
         placed.push(task.placed.process);
         for space in placed {
@@ -99,6 +99,7 @@ impl<M: Machine> Processes<M> {
             counted.push(space);
             let memory = memories.of(space)?;
             committed = committed.saturating_add(memory.committed());
+            locked = locked.saturating_add(memory.locked_bytes());
             for (number, size, bytes) in memory.shared_resident()? {
                 let held = mappings.entry(number).or_insert((0_u64, 0_u64));
                 *held = (held.0.max(size), held.1.max(bytes));
@@ -120,6 +121,7 @@ impl<M: Machine> Processes<M> {
             private: held.saturating_sub(mapped),
             mapped,
             committed: committed.saturating_add(size),
+            locked,
         })
     }
 
@@ -191,7 +193,7 @@ impl<M: Machine> Processes<M> {
     ///
     /// # 契約
     /// - 拒む: 実行の外のプロセス (番号 1 と始めの親) を指すもの、止める既定の動作、子を待って止まっている親を終わらせるシグナルは扱わない使い方
-    /// - 後: 相手が居なければ ESRCH、次に知らないシグナルは EINVAL。終わって受け取られていないプロセスへは何もせずに 0。スレッドを指す実時間シグナルが一杯なら EAGAIN。他は相手に残して 0。グループへは中の全員へ (実行の外のプロセスには届かない) @test(signals_are_sent_like_linux) @test(groups_behave_like_linux)
+    /// - 後: 相手が居なければ ESRCH、次に知らないシグナルは EINVAL。終わって受け取られていないプロセスへは何もせずに 0。スレッドを指す実時間シグナルが一杯なら EAGAIN。他は相手に残して 0。グループへは中の全員へ (実行の外のプロセスには届かない) @test(signals::signals_are_sent_like_linux) @test(groups_behave_like_linux)
     pub(super) fn send(&mut self, task: &mut Task<M::Cpu>, sending: Sending) -> Result<u64, Case> {
         let sender = task.process.identity(&task.own);
         let Sending { target, group, signal, directed } = sending;
@@ -229,6 +231,7 @@ impl<M: Machine> Processes<M> {
         let queue = if directed { Queue::Thread } else { Queue::Process };
         let mut answer = 0;
         let mut continued = Vec::new();
+        let mut signalled = Vec::new();
         for recipient in recipients {
             let own = recipient == sender.process;
             let thread = if directed {
@@ -242,6 +245,9 @@ impl<M: Machine> Processes<M> {
             };
             if thread == task.thread {
                 answer = schedule::post(&mut task.process.handlers, &mut task.signals, false, signal, cause, queue).map_err(unsendable)?;
+                if signal == Signal::CONTINUE {
+                    signalled.push(recipient);
+                }
                 continue;
             }
             // (先に終わった長のスレッドにも、何も残さない)
@@ -254,12 +260,18 @@ impl<M: Machine> Processes<M> {
             let suspended = entry.run == Run::Suspended;
             answer = schedule::post(&mut held.handlers, &mut entry.strand.signals, suspended, signal, cause, queue).map_err(unsendable)?;
             // (続けるシグナルと SIGKILL は、止めていても無視していても、止まったプロセスを進める)
+            if signal == Signal::CONTINUE {
+                signalled.push(recipient);
+            }
             if signal == Signal::CONTINUE || signal == Signal::KILL {
                 let resumed = held.job.resume();
                 if resumed && signal == Signal::CONTINUE {
                     continued.push(recipient);
                 }
             }
+        }
+        for process in signalled {
+            self.trap_continued(process, Some(task));
         }
         for process in continued {
             self.tell_parent(Some(task), process, jobcontrol::Change::Continued);

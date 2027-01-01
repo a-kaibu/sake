@@ -57,11 +57,7 @@ impl Operation for DrawEdge {
         if flags.0 & !(LEFT | TOP | RIGHT | BOTTOM | MIDDLE | SOFT | ADJUST | FLAT | MONO) != 0 || styles.count_ones() > 1 {
             return Err(refused());
         }
-        let bytes: [u8; 16] = view.guest.read(at)?;
-        let mut rect = [0_i32; 4];
-        for (side, bytes) in rect.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *side = i32::from_le_bytes(*bytes);
-        }
+        let rect = read_sides(&mut view.guest, at)?;
         let done = edge(rect, shape, flags.0);
         let adjust = (flags.0 & ADJUST != 0).then_some(at.get());
         Ok(Step::Ask(Fills { dc: dc.0, fills: done.fills }, Rest { done: done.done, adjust, rect: done.rect }))
@@ -69,9 +65,33 @@ impl Operation for DrawEdge {
 
     fn resume(mut view: Drawing<'_>, rest: Rest, (): ()) -> Result<Step<Fills, Rest>, Halt> {
         if let Some(at) = rest.adjust {
-            let bytes: Vec<u8> = rest.rect.iter().flat_map(|side| side.to_le_bytes()).collect();
-            view.guest.write(Va::new(at), &bytes)?;
+            write_sides(&mut view.guest, Va::new(at), rest.rect)?;
         }
         Ok(Step::Done(Answer::new(if rest.done { TRUE } else { FALSE })))
     }
+}
+
+/// 番地 `at` の RECT の左・上・右・下。
+///
+/// # 契約
+/// - 拒む: 読めなければ `Halt`
+/// - 後: 四つの辺 @test(sake::guests drawedge::the_default_host_matches_windows)
+pub(crate) fn read_sides(guest: &mut Guest<'_>, at: Va) -> Result<[i32; 4], Halt> {
+    let bytes: [u8; 16] = guest.read(at)?;
+    let mut rect = [0_i32; 4];
+    for (side, bytes) in rect.iter_mut().zip(bytes.as_chunks::<4>().0) {
+        *side = i32::from_le_bytes(*bytes);
+    }
+    Ok(rect)
+}
+
+/// 番地 `at` の RECT に四つの辺を書く。
+///
+/// # 契約
+/// - 拒む: 書けなければ `Halt`
+/// - 後: 辺の順に書く @test(sake::guests drawedge::the_default_host_matches_windows)
+pub(crate) fn write_sides(guest: &mut Guest<'_>, at: Va, sides: [i32; 4]) -> Result<(), Halt> {
+    let bytes: Vec<u8> = sides.iter().flat_map(|side| side.to_le_bytes()).collect();
+    guest.write(at, &bytes)?;
+    Ok(())
 }

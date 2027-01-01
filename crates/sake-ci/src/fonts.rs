@@ -58,8 +58,8 @@ struct Sliced {
     names: &'static [&'static str],
 }
 
-/// 欧米のメッセージの書体 (Segoe UI)・ダイアログの書体 (Microsoft Sans Serif、en-US の "MS Shell Dlg")・アプリが名指しする Verdana。Windows PE には無いので、CI の Windows と同じ版の Windows Server 2025 の評価版の
-/// ISO の sources/install.wim から取る。取り寄せるのは WIM の見出し・索引・ファイルの表と、このフォントの所だけ (約 26 MB)。
+/// 欧米のメッセージの書体 (Segoe UI)・ダイアログの書体 (Microsoft Sans Serif、en-US の "MS Shell Dlg")・アプリが名指しする Verdana・欧米の版の DirectWrite が日本語の字に選ぶ Yu Gothic UI (YuGothM.ttc)。Windows PE には無いので、CI の Windows と同じ版の Windows Server 2025 の評価版の
+/// ISO の sources/install.wim から取る。取り寄せるのは WIM の見出し・索引・ファイルの表と、このフォントの所だけ (約 34 MB)。
 const WESTERN: Sliced = Sliced {
     url: "https://software-static.download.prss.microsoft.com/dbazure/888969d5-f34g-4e03-ac9d-1f9786c66749/26100.1742.240906-0331.ge_release_svc_refresh_SERVER_EVAL_x64FRE_en-us.iso",
     len: 5_189_163_060,
@@ -74,9 +74,10 @@ const WESTERN: Sliced = Sliced {
         (5_764_200_570, 5_189_150_842, 12_218),
         (4_043_832_712, 3_468_782_984, 483_022),
         (1_144_807_143, 569_757_415, 138_814),
+        (1_221_402_060, 646_352_332, 8_278_992),
     ],
     folder: "4/Windows/Fonts/",
-    names: &["segoeui.ttf", "micross.ttf", "verdana.ttf"],
+    names: &["segoeui.ttf", "micross.ttf", "verdana.ttf", "YuGothM.ttc"],
 };
 
 /// `url` の `at` からの `len` バイト。
@@ -144,7 +145,7 @@ fn extract(archive: &Path, names: &[String], to: &Path) -> Result<(), String> {
 
 /// `archive` のフォントのうち、`folder` に揃っていないものがあれば、取り寄せて置く。
 fn place(archive: &Archive, folder: &Path) -> Result<(), String> {
-    let fonts: Vec<(&str, &[u8; 32])> = MACHINE_FONTS.iter().filter(|(name, _)| name.ends_with(archive.kind)).map(|(name, sum)| (*name, sum)).collect();
+    let fonts: Vec<(&str, &[u8; 32])> = MACHINE_FONTS.iter().filter(|(name, _)| name.ends_with(archive.kind) && !WESTERN.names.contains(name)).map(|(name, sum)| (*name, sum)).collect();
     install(&fonts, folder, |work| {
         let mut from = work.join("archive.cab");
         output(Command::new("curl").args(["-fsSL", "--retry", "4", "-o"]).arg(&from).arg(archive.url))?;

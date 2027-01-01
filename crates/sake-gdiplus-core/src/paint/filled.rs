@@ -21,13 +21,18 @@ pub enum Source {
     /// 道の番号。
     Held(u32),
     /// ワールドの座標の点と種類。塗り方は 0。
-    Made(Vec<([Real; 2], u8)>),
+    Made {
+        /// 塗りの決まりの番号。
+        fill: u32,
+        /// 点と種類。
+        nodes: Vec<([Real; 2], u8)>,
+    },
 }
 
 impl Source {
     /// 呼び出しが作った道 `path` の点。
     pub(super) fn made(path: &Path) -> Source {
-        Source::Made(path.nodes.iter().map(|node| ([node.at.x, node.at.y], node.kind)).collect())
+        Source::Made { fill: path.fill, nodes: path.nodes.iter().map(|node| ([node.at.x, node.at.y], node.kind)).collect() }
     }
 }
 
@@ -42,8 +47,8 @@ pub(super) fn run(state: &mut State<'_>, ids: (u32, u32), source: &Source) -> Re
             Ok(found) => found.clone(),
             Err(status) => return Ok(Drawn::Done(status)),
         },
-        Source::Made(nodes) => {
-            let mut made = Path::new(0);
+        Source::Made { fill, nodes } => {
+            let mut made = Path::new(*fill);
             made.nodes = nodes.iter().map(|&([x, y], kind)| Node { at: Point { x, y }, kind }).collect();
             made
         }

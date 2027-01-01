@@ -40,7 +40,7 @@ mod outcome;
 mod perform;
 mod process;
 pub use self::call::{Call, Request, SchedulerCall};
-pub use self::outcome::{Outcome, ToldRead, JobCall, Sending, Await, Information};
+pub use self::outcome::{Outcome, ToldRead, JobCall, Sending, Tracing, Await, Information};
 pub use self::process::Spawn;
 use self::process::{kill, thread_kill, spawned, unmade, await_child};
 use self::values::{answer, narrow, transfer, widen};
@@ -50,7 +50,7 @@ mod control;
 mod copy;
 mod epoll;
 mod execute;
-mod files;
+pub(crate) mod files;
 mod interrupted;
 mod listing;
 mod limits;
@@ -71,6 +71,9 @@ pub use semaphores::SemaphoreCall;
 mod shared_memory;
 pub use shared_memory::SegmentCall;
 mod inotify;
+mod pidfd;
+mod processor;
+use self::pidfd::process_descriptor;
 pub use inotify::NotifyCall;
 pub(crate) use inotify::Notifiers;
 mod signal;
@@ -83,6 +86,9 @@ pub(crate) mod stat;
 pub(crate) mod volume;
 pub(crate) mod time;
 mod touch;
+mod uring;
+pub use self::uring::RingCall;
+pub(crate) use self::uring::Rings;
 mod transfer;
 mod terminal;
 
@@ -122,6 +128,10 @@ pub(crate) enum Interruption {
     Restartable,
     /// この値を答える。
     Answer(u64),
+    /// EINTR だが、追う側には、関数が受けなければやり直す答えを見せる。
+    Unhandled,
+    /// EINTR だが、追う側には、残りの時間を `restart_syscall` で待つ答えを見せる。
+    Sleeping,
 }
 
 /// システムコールが使うもの。
@@ -154,6 +164,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub ipc: &'a mut Namespace,
     /// inotify の知らせの列。
     pub notify: &'a mut Notifiers,
+    /// 開いている輪。
+    pub rings: &'a mut Rings,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
 }

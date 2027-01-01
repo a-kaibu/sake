@@ -181,7 +181,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Abi::Arm64 | Abi::X64 => self.abi.signed(fourth),
                 };
                 let offset = self.abi.position([third, fourth]);
-                done(self.disk.files.allocate(fd, second32, sake_files::Part { offset, length }))
+                let answer = self.disk.files.allocate(fd, second32, sake_files::Part { offset, length });
+                self.sized(answer)
             }
             FileCall::Stat => self.stat(AT_CURRENT, first, second, 0, Layout::Narrow),
             FileCall::StatLink => self.stat(AT_CURRENT, first, second, NO_FOLLOW, Layout::Narrow),

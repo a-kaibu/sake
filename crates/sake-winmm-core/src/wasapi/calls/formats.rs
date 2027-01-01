@@ -14,11 +14,11 @@ use crate::wasapi::objects::Thing;
 /// S_FALSE。
 pub(super) const S_FALSE: u32 = 1;
 /// AUDCLNT_E_UNSUPPORTED_FORMAT。
-const UNSUPPORTED_FORMAT: u32 = 0x8889_0008;
+pub(super) const UNSUPPORTED_FORMAT: u32 = 0x8889_0008;
 /// AUDCLNT_SHAREMODE_SHARED。
 const SHARED: u32 = 0;
 /// AUDCLNT_SHAREMODE_EXCLUSIVE。
-const EXCLUSIVE: u32 = 1;
+pub(super) const EXCLUSIVE: u32 = 1;
 /// 装置の周期 (100 ナノ秒の数)。
 const PERIOD: u64 = 100_000;
 

@@ -21,7 +21,7 @@ use crate::machine::{Block, Failure, Machine, Outcome, Placed, Scratch, Setup, W
 const NEVER: [u8; 24] = [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
 const _: () = assert!(WIDE_ENTRY_BYTES == 24, "NEVER は表の一項目");
 /// `env.guest` の中の領域の始まり。
-const REGION_AT: u32 = 1 << 17;
+const REGION_AT: u32 = 1 << 19;
 const _: () = assert!(TLB_SLOTS * WIDE_ENTRY_BYTES <= REGION_AT, "表の写しは領域の前に収める");
 
 impl Placed for Addr64 {

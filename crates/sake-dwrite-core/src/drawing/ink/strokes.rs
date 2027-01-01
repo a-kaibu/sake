@@ -61,9 +61,10 @@ pub(in crate::drawing) fn looks(composed: &Composed) -> Vec<Look> {
     looks
 }
 
-/// グリフごとのずらしを持つ文字列か: 字を描かない文字、一つの単位と一つのグリフで書けない字、字の間隔、両端揃え、右から読むレイアウトのどれかがある。
+/// グリフごとのずらしを持つ文字列か: 字を描かない文字、一つの単位と一つのグリフで書けない字、代わりの書体の字、字の間隔、両端揃え、
+/// 右から読むレイアウトのどれかがある。
 pub(super) fn is_shifted(layout: &Layout, composed: &Composed) -> bool {
-    let plain = |piece: &Piece| piece.cluster.length == 1 && piece.drawn.len() == 1 && !is_bare(piece.point);
+    let plain = |piece: &Piece| piece.cluster.length == 1 && piece.drawn.len() == 1 && !is_bare(piece.point) && !piece.stood;
     layout.format.choices.get(Choice::Text) == JUSTIFIED || !composed.turned.is_empty() || !composed.pieces.iter().all(plain) || layout.styles.all().iter().any(|span| span.value.gaps != [0.0; 3])
 }
 
@@ -89,9 +90,9 @@ pub(super) fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<
 /// レイアウト `layout` を `origin` に描く、全ての行の字の並び、下線、取り消し線の順の呼び出し。`faces` は [`looks`] の書体の実体。
 pub(in crate::drawing) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2], faces: &[(Look, u32)]) -> Result<Ink, Halt> {
     let shifted = is_shifted(layout, composed);
-    let marks = marks(layout, composed, origin, shifted)?;
-    // 詰める組を持てるグリフのあるレイアウトは、位置ずれの配列を渡す。並びの分け方は変えない。
     let listed = shifted || composed.pieces.iter().any(|piece| piece.paired);
+    let marks = marks(layout, composed, origin, listed)?;
+    // 詰める組を持てるグリフのあるレイアウトは、位置ずれの配列を渡す。並びの分け方は変えない。
     let runs: Vec<&[Mark<'_>]> = parted_runs(&marks, |before, after| before.seam == after.seam);
     let mut ink = Ink::default();
     let text = ink.units(&layout.text)?;

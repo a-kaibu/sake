@@ -10,7 +10,7 @@ use crate::frame::Insets;
 #[kani::unwind(1)]
 fn user_child_insets() {
     let (style, ex_style): (u32, u32) = (kani::any(), kani::any());
-    let measured = style & 0xE14C_0000 == 0x4000_0000 && (style & 0x0080_0000 == 0 || ex_style & 0x200 == 0) && (style & 0x1000_0000 == 0 || style & 0x0030_0000 == 0) && ex_style & 0xFFFE_FD5B == 0;
+    let measured = style & 0xE14C_0000 == 0x4000_0000 && (style & 0x0080_0000 == 0 || ex_style & 0x200 == 0) && (style & 0x1000_0000 == 0 || style & 0x0030_0000 == 0) && ex_style & 0xFFFC_FD5B == 0;
     let captioned = style & 0x40CC_0000 == 0x40CC_0000 && style & !0x56EC_FFFF == 0 && ex_style & !0x100 == 0;
     match insets(style, ex_style) {
         Ok(Insets { border: 8, top: 31, edge: 0 }) if captioned => {}
@@ -18,7 +18,7 @@ fn user_child_insets() {
             assert!(measured && !captioned);
             let framed = if style & 0x0080_0000 == 0 { 0 } else { 1 };
             assert_eq!((border, top), (framed, framed));
-            assert_eq!(edge, if ex_style & 0x200 == 0 { 0 } else { 2 });
+            assert_eq!(edge, if ex_style & 0x200 == 0 { 0 } else { 2 } + if ex_style & 0x2_0000 == 0 { 0 } else { 1 });
         }
         Err(case) => {
             assert!(!measured && !captioned);

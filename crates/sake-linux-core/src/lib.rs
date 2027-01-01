@@ -16,6 +16,7 @@
 //! | [`groups`] | プロセスグループとセッション、`kill` と `wait4` の相手 |
 //! | [`priority`] | nice 値の相手と許し、順番の長さ |
 //! | [`privileged`] | 特権の要る呼び出しの、特権の無い利用者への答え |
+//! | [`ptrace`] | 追う側と追われるスレッドの停止と再開 |
 //! | [`signal`] | シグナルの番号と、既定の動作 |
 //! | [`sched_attr`] | `sched_getattr`・`sched_setattr` の形と判断 |
 //! | [`schedule`] | プロセスの順番、`wait4` の答え、待つもの、シグナルを送れるか |
@@ -54,12 +55,14 @@ pub mod locks;
 pub mod net;
 pub mod limits;
 pub mod maps;
+pub mod memory_lock;
 pub mod namespace;
 pub mod netlink;
 pub mod persona;
 pub mod posix_timer;
 pub mod priority;
 pub mod privileged;
+pub mod ptrace;
 #[cfg(kani)]
 mod proofs;
 pub mod remap;
@@ -74,6 +77,7 @@ pub mod stat;
 pub mod status;
 pub mod system;
 pub mod time;
+pub mod uring;
 pub mod ttyctl;
 pub mod timer;
 pub mod volume;

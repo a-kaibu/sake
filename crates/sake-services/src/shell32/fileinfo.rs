@@ -120,6 +120,7 @@ fn answered(ctx: &mut Ctx<'_, '_, Shell32>, asked: Request, (path, name): (u32, 
             Ok((display, kind)) => (Texts { display: &display, kind: &kind, attributes: true }.writes(at, word), WinError::SUCCESS, Shown::Icon),
             Err(reply) => return Ok(reply),
         },
+        Request::ExeType => return super::exetype::exe_type(ctx, (path, name), info),
     };
     ctx.dll_mut().known.namespace.load();
     ctx.dll_mut().known.lookups.shown(shown);

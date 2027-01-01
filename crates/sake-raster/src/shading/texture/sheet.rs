@@ -1,7 +1,7 @@
 //! 一つの面の段から、テクセルを読んで混ぜる。
 
 use super::*;
-use super::mixing::across;
+use super::mixing::{across, across_from_step};
 
 /// 開いたテクスチャの一つの段。
 #[derive(Clone, Copy, Debug)]
@@ -78,16 +78,16 @@ impl Sheet<'_> {
         self.bytes.get(start..).and_then(|raw| texel(kind, raw, (row & 3) << 2 | column & 3)).absent(Absent::PastEnd, [0; 4])
     }
 
-    /// 座標 (`u`, `v`) を、テクセルを読む `load` で標本する。`blends` は隣と混ぜるか。
+    /// 座標 (`u`, `v`) を、テクセルを読む `load` で標本する。`blend` は隣との混ぜ方。
     ///
     /// # 契約
     /// - 後: 冒頭の規則の、一つの段の標本 @test(texels_are_mixed_in_order)
     #[inline]
-    pub(in crate::shading) fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, sampler: &Sampler, load: F) -> Four<T> {
+    pub(in crate::shading) fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blend: Blend, sampler: &Sampler, load: F) -> Four<T> {
         let Slab { width, height, .. } = self.surface;
         let ([sideways, downward, _], reduction) = (sampler.reach, sampler.reduction);
         let (x, y) = (u * f32::from(width), v * f32::from(height));
-        if !blends {
+        if blend == Blend::Nearest {
             return load(self, place(sideways.index(floor(x), width), downward.index(floor(y), height)));
         }
         // 配列の `map` と `zip` は呼び出しが残って遅いので、四つのテクセルを一つずつ読む。
@@ -96,6 +96,10 @@ impl Sheet<'_> {
         let (top, bottom) = (downward.index(y >> 8, height), downward.index((y >> 8).saturating_add(1), height));
         // 一つしかテクセルの無い向きは、隣が縁の色でなければ混ぜない。他は端数が 0 でも混ぜる。
         let mix = (height > 1 || top != bottom).then_some((reduction, y & 255));
+        // 横にも混ぜるか。広げるときに両方の向きを混ぜる場合だけ、縦の混ぜは差の側から足す (guest/d3d11nanmix.golden)。
+        // 幅が 1 の面では順が変わらない (guest/d3d11texels.golden)。
+        let beside = width > 1 || left != right;
+        let widening = blend == Blend::Widening && beside;
         // 列の、上の行のテクセル。`mix` があれば下の行と混ぜる。クロージャや関数にすると展開されず、テクセルを読むたびに
         // 呼び出しが残るので、マクロで書き下す。
         macro_rules! down {
@@ -103,13 +107,14 @@ impl Sheet<'_> {
                 let column = $column;
                 let above = load(self, place(column, top));
                 match mix {
+                    Some((reduction, share)) if widening => across_from_step(reduction, above, load(self, place(column, bottom)), share),
                     Some((reduction, share)) => across(reduction, above, load(self, place(column, bottom)), share),
                     None => above,
                 }
             }};
         }
         let near = down!(left);
-        if width > 1 || left != right { across(reduction, near, down!(right), x & 255) } else { near }
+        if beside { across(reduction, near, down!(right), x & 255) } else { near }
     }
 }
 

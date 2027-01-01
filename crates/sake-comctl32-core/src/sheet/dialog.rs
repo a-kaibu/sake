@@ -24,8 +24,10 @@ mod next;
 mod opening;
 mod paging;
 mod placing;
+mod premature;
 mod proc;
 mod state;
+mod stepping;
 mod switching;
 #[cfg(test)]
 mod tests;
@@ -34,8 +36,9 @@ pub use asks::{Export, Request, Target, Told};
 pub use entry::PropertySheet;
 pub use next::Next;
 pub use proc::SheetProc;
-pub use state::{After, Closing, Frame, Open, Sheet, Slot, Switch};
+pub use state::{After, Asked, Closing, Frame, Open, Sheet, Slot, Switch, Turn};
 use state::Notice;
+use stepping::Way;
 
 /// 手続きの借りるもの。
 pub struct Sheets<'a> {
@@ -150,6 +153,20 @@ fn copy_of(pages: &BTreeMap<u32, SheetPage>, page: u32) -> Result<u32, Halt> {
 /// 開いているシート `hwnd`。
 fn open_of(sheets: &BTreeMap<u32, Open>, hwnd: u32) -> Result<&Open, Halt> {
     sheets.get(&hwnd).ok_or_else(|| refused(Comctl32Case::SheetMessage))
+}
+
+/// ページごとの pszTemplate (pResource)。
+///
+/// # 契約
+/// - 拒む: 読めないページ
+/// - 後: ページの数だけの値 @test(sake::guests sheetactive::the_default_host_matches_windows)
+fn templates_of(guest: &mut Guest<'_>, pages: &[Slot]) -> Result<Vec<u32>, Halt> {
+    let mut templates = Vec::new();
+    for page in pages {
+        let [_, _, _, pointer, ..] = page_fields(guest, page.copy)?;
+        templates.push(pointer);
+    }
+    Ok(templates)
 }
 
 /// `from` 番目からのウィンドウのある始めのページ (番号とウィンドウ)。

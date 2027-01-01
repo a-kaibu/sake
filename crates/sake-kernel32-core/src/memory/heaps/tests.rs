@@ -2,6 +2,7 @@
 
 mod entry;
 mod global;
+mod global_entry;
 mod machine;
 
 use proptest::prelude::*;

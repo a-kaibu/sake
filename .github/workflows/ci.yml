@@ -51,6 +51,8 @@ jobs:
       pull-requests: read
     outputs:
       base: ${{ steps.jobs.outputs.base }}
+      # 性能のゲートだけは、最後にゲートが通ったコミットから比べる。
+      bench-base: ${{ steps.jobs.outputs.bench-base }}
       again: ${{ steps.jobs.outputs.again }}
       ready: ${{ steps.jobs.outputs.ready }}
       checked: ${{ steps.jobs.outputs.checked }}
@@ -254,6 +256,15 @@ jobs:
           else
             printf '%s\n' 'x64translated timing unavailable (not selected or diagnostic write failed)'
           fi
+      - name: LTO を切った release で描画の試験 (最適化の誤りを見る)
+        if: matrix.share == 1
+        env:
+          PR_BASE: ${{ needs.scope.outputs.base }}
+          CARGO_PROFILE_RELEASE_LTO: "off"
+        run: |
+          if [ -z "$PR_BASE" ] || ! git diff --quiet "$PR_BASE" HEAD -- crates/sake-gl rust-toolchain.toml; then
+            cargo test -q --locked --release -p sake-gl --test optimized
+          fi
       - name: CRC の生成 module の比較を保存
         if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('target/crc-modules/*.wasm') != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -389,7 +400,7 @@ jobs:
       - name: bench
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ needs.scope.outputs.base }}
+          BASE: ${{ needs.scope.outputs.bench-base }}
           SAKE_BENCH_SCCACHE: ${{ steps.bench-cache-start.outputs.exe }}
           SCCACHE_DIR: ${{ runner.temp }}/sake-bench-sccache
           SCCACHE_CACHE_SIZE: 1G

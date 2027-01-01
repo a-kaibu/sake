@@ -57,6 +57,8 @@ pub enum Draw {
         /// 文字の左上。
         at: (i32, i32),
     },
+    /// これより後の全てを、矩形 (左・上・右・下) の中だけに描く。
+    Within([i32; 4]),
 }
 
 /// 文字の幅 `widths` の見出しの長方形 (左・上・右・下)。`height` はフォントの tmHeight。
@@ -99,16 +101,16 @@ impl TabStyles {
     }
 }
 
-/// 作成で測った様式か: WS_CHILD と、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER のどれか。
+/// 作成で測った様式か: WS_CHILD と、WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER のどれか。
 ///
 /// TCS_OWNERDRAWFIXED は Common-Controls 6 の版でだけ測り ([`owner`])、そのタブは TCS_BUTTONS と TCS_BOTTOM も持てる。
 ///
 /// # 契約
-/// - 後: 他の様式のビットがなければ真 @test(only_the_measured_tab_styles) @test(sake::guests sheetinit::the_default_host_matches_windows)
+/// - 後: 他の様式のビットがなければ真 @test(only_the_measured_tab_styles) @test(sake::guests sheetinit::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
 #[must_use]
 pub const fn measured(style: u32) -> bool {
-    /// WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_GROUP | WS_TABSTOP | TCS_MULTILINE | TCS_FOCUSONBUTTONDOWN | TCS_FOCUSNEVER。
-    const OPTIONAL: u32 = 0x0600_0000 | 0x0002_0000 | 0x0001_0000 | 0x0200 | 0x1000 | 0x8000;
+    /// WS_DISABLED | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_GROUP | WS_TABSTOP | TCS_MULTILINE | TCS_FOCUSONBUTTONDOWN | TCS_FOCUSNEVER。
+    const OPTIONAL: u32 = 0x0E00_0000 | 0x0002_0000 | 0x0001_0000 | 0x0200 | 0x1000 | 0x8000;
     /// WS_CHILD。
     const CHILD: u32 = 0x4000_0000;
     /// TCS_OWNERDRAWFIXED。
@@ -129,17 +131,19 @@ pub fn one_row(items: &[[i32; 4]], width: i32) -> bool {
 /// クライアントの大きさが `client` のタブの絵。見出しは `items`、選んだものは `selected` 番目。`focused` はタブがフォーカスを持つか。
 ///
 /// # 契約
-/// - 拒む: 見出しが無いか、`selected` が範囲の外か、選んだ見出しを広げると幅に入らない (上下のつまみが出る) か、座標が 32 ビットを超えれば `None`
-/// - 後: 本体の枠、選んでいない見出しの並びの順、選んだ見出しの順の絵。`focused` なら終わりに点線 @test(every_fill_of_a_tab_stays_near_it) @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 拒む: 見出しが無いか、`selected` が範囲の外か、最後の見出しを広げると幅に入らない (上下のつまみが出る) か、座標が 32 ビットを超えれば `None`
+/// - 後: 本体の枠、タブの中への切り抜き、選んでいない見出しの並びの順、選んだ見出しの順の絵。`focused` なら終わりに点線 @test(every_fill_of_a_tab_stays_near_it) @test(sake::guests tabpaint::the_default_host_matches_windows)
 #[must_use]
 pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize, focused: bool) -> Option<Vec<Draw>> {
     let Size { width, height } = client;
     let &[left, top, right, bottom] = items.get(selected)?;
-    if items.last()?[2].checked_add(GROWTH)? > width || bottom >= height {
+    if items.last()?[2].checked_add(GROWTH)? > width {
         return None;
     }
     let body = edge([0, bottom, width, height], RAISED, LEFT | TOP | RIGHT | BOTTOM | SOFT);
     let mut out: Vec<Draw> = body.fills.into_iter().map(|(rect, color)| Draw::Fill(rect, color)).collect();
+    // 見出しはタブの中だけに描く。本体の枠は、低いタブでは上下が逆の矩形のまま外へも描く (guest/tabpaint.golden の short)。
+    out.push(Draw::Within([0, 0, width, height]));
     for (index, &[left, top, right, bottom]) in items.iter().enumerate().filter(|(index, _)| *index != selected) {
         out.push(Draw::Fill([left, top, right, bottom.checked_sub(BODY_BORDER)?], FACE));
         frame(&mut out, [left, top, right, bottom])?;

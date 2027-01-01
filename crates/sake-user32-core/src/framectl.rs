@@ -1,0 +1,196 @@
+//! DrawFrameControl の押しボタン (DFC_BUTTON の DFCS_BUTTONPUSH) とスクロールの矢印 (DFC_SCROLL の上下左右) が塗るもの
+//! (Windows 実機 guest/drawframe.golden)。色はシステムの色の番号。
+//!
+//! - 面は DrawEdge の EDGE_RAISED で、押し (DFCS_PUSHED・押しボタンの DFCS_CHECKED) は EDGE_SUNKEN。押しボタンは BF_SOFT も立てる。
+//!   DFCS_FLAT は BF_FLAT、DFCS_MONO は BF_MONO の縁。中はどの塗り方でも COLOR_3DFACE で塗る。
+//! - DFCS_CHECKED の押しボタンの中は、DC の座標の x + y が奇数の画素が COLOR_3DHILIGHT の市松になる。
+//! - 矢印の三角はスクロールバーと同じ形 ([`glyph::runs`])。押すと右下へ 1 画素ずれる。DFCS_INACTIVE は押していてもずれず、
+//!   COLOR_3DHILIGHT を 1 画素右下に、COLOR_3DSHADOW を元の位置に塗る。DFCS_HOT の矢印は COLOR_HOTLIGHT。押しボタンは
+//!   DFCS_INACTIVE と DFCS_HOT で変わらない。
+//! - 縁の内側が空なら、塗ったうえで FALSE を返す。DFCS_ADJUSTRECT は内側の矩形を返す。
+
+mod draw;
+pub use self::draw::{DrawFrameControl, Picture};
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
+use sake_geom::Rect;
+
+use crate::edge::{BOTTOM, FLAT, LEFT, MIDDLE, MONO, RIGHT, SOFT, TOP, edge};
+use crate::scrollctl::glyph::{self, Toward};
+
+/// DFC_SCROLL。
+const DFC_SCROLL: u32 = 3;
+/// DFC_BUTTON。
+const DFC_BUTTON: u32 = 4;
+/// DFCS_BUTTONPUSH。
+const BUTTON_PUSH: u32 = 0x10;
+/// DFCS_INACTIVE。
+pub const INACTIVE: u32 = 0x0100;
+/// DFCS_PUSHED。
+pub const PUSHED: u32 = 0x0200;
+/// DFCS_CHECKED。
+pub const CHECKED: u32 = 0x0400;
+/// DFCS_HOT。
+pub const HOT: u32 = 0x1000;
+/// DFCS_ADJUSTRECT。
+pub const ADJUSTRECT: u32 = 0x2000;
+/// DFCS_FLAT。
+pub const FLAT_STATE: u32 = 0x4000;
+/// DFCS_MONO。
+pub const MONO_STATE: u32 = 0x8000;
+/// 形の番号の下の 8 ビット。
+const SHAPE: u32 = 0x00FF;
+
+/// EDGE_RAISED。
+const RAISED: u8 = 5;
+/// EDGE_SUNKEN。
+const SUNKEN: u8 = 10;
+
+/// COLOR_3DFACE。
+pub const FACE: u8 = 15;
+/// COLOR_3DSHADOW。
+const SHADOW: u8 = 16;
+/// COLOR_BTNTEXT。
+const TEXT: u8 = 18;
+/// COLOR_3DHILIGHT。
+pub const HILIGHT: u8 = 20;
+/// COLOR_HOTLIGHT。
+const HOTLIGHT: u8 = 26;
+
+/// 描くもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// 押しボタン。
+    Push,
+    /// スクロールの矢印。
+    Arrow(Toward),
+}
+
+/// 呼び出しの種類と状態の語。
+#[derive(Clone, Copy, Debug)]
+pub struct Asked {
+    /// `uType`。
+    pub kind: u32,
+    /// `uState`。
+    pub state: u32,
+}
+
+/// 扱う呼び出し。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Control {
+    /// 描くもの。
+    pub kind: Kind,
+    /// 形を除いた状態の旗。
+    flags: u32,
+}
+
+impl Control {
+    /// DFCS_ADJUSTRECT があるか。
+    #[must_use]
+    pub const fn adjusts(self) -> bool {
+        self.flags & ADJUSTRECT != 0
+    }
+
+    /// 矢印か。矢印は描けたときに LastError を 0 にする。
+    #[must_use]
+    pub const fn is_arrow(self) -> bool {
+        matches!(self.kind, Kind::Arrow(_))
+    }
+}
+
+/// `asked` が測ったものなら、その描き方。
+#[must_use]
+pub fn read(asked: Asked) -> Option<Control> {
+    let shape = asked.state & SHAPE;
+    let flags = asked.state & !SHAPE;
+    let common = INACTIVE | PUSHED | HOT | ADJUSTRECT | FLAT_STATE | MONO_STATE;
+    let (kind, known) = match (asked.kind, shape) {
+        (DFC_BUTTON, BUTTON_PUSH) => (Kind::Push, common | CHECKED),
+        (DFC_SCROLL, 0) => (Kind::Arrow(Toward::Up), common),
+        (DFC_SCROLL, 1) => (Kind::Arrow(Toward::Down), common),
+        (DFC_SCROLL, 2) => (Kind::Arrow(Toward::Left), common),
+        (DFC_SCROLL, 3) => (Kind::Arrow(Toward::Right), common),
+        _ => return None,
+    };
+    // FLAT と MONO の両方、熱いと他の見た目の旗の組は測っていない。
+    let both = flags & (FLAT_STATE | MONO_STATE) == (FLAT_STATE | MONO_STATE);
+    let mixed_hot = flags & HOT != 0 && flags & !(HOT | ADJUSTRECT) != 0;
+    (flags & !known == 0 && !both && !mixed_hot).then_some(Control { kind, flags })
+}
+
+/// DrawFrameControl 一回がすること。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frame {
+    /// 塗る矩形と色の番号。順に塗る。
+    pub fills: Vec<([i32; 4], u8)>,
+    /// 塗りの後で市松 ([`HILIGHT`] と [`FACE`]) にする矩形。
+    pub checker: Option<[i32; 4]>,
+    /// 矢印の三角の塗り。市松の後に塗る。
+    pub glyphs: Vec<([i32; 4], u8)>,
+    /// DFCS_ADJUSTRECT で返す矩形。
+    pub rect: [i32; 4],
+    /// TRUE を返すか。
+    pub done: bool,
+}
+
+/// `rect` (左・上・右・下) に描く `control`。矢印の箱の短い辺が測った大きさより大きければ `None`。
+#[must_use]
+pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
+    let Control { kind, flags } = control;
+    let style = if flags & MONO_STATE != 0 {
+        MONO
+    } else if flags & FLAT_STATE != 0 {
+        FLAT
+    } else if kind == Kind::Push {
+        SOFT
+    } else {
+        0
+    };
+    let checked = flags & CHECKED != 0;
+    let shape = if checked || flags & PUSHED != 0 { SUNKEN } else { RAISED };
+    let mut face = edge(rect, shape, LEFT | TOP | RIGHT | BOTTOM | MIDDLE | style);
+    let [left, top, right, bottom] = face.rect;
+    let done = right > left && bottom > top;
+    // 縁の後の中の塗りは、MONO でも 3DFACE。
+    let mut checker = None;
+    if let Some(middle) = face.fills.last_mut() {
+        middle.1 = FACE;
+        checker = checked.then_some(middle.0);
+    }
+    let glyphs = match kind {
+        Kind::Push => Vec::new(),
+        Kind::Arrow(toward) => arrow(toward, flags, rect)?,
+    };
+    Some(Frame { fills: face.fills, checker, glyphs, rect: face.rect, done })
+}
+
+/// 矢印の三角の塗り。
+fn arrow(toward: Toward, flags: u32, rect: [i32; 4]) -> Option<Vec<([i32; 4], u8)>> {
+    let [left, top, right, bottom] = rect;
+    let side = right.saturating_sub(left).min(bottom.saturating_sub(top));
+    if side > glyph::MOST_SIDE {
+        return None;
+    }
+    let inactive = flags & INACTIVE != 0;
+    let passes: &[(i32, u8)] = if inactive {
+        &[(1, HILIGHT), (0, SHADOW)]
+    } else if flags & HOT != 0 {
+        &[(0, HOTLIGHT)]
+    } else if flags & PUSHED != 0 {
+        &[(1, TEXT)]
+    } else {
+        &[(0, TEXT)]
+    };
+    let runs = glyph::runs(toward, Rect { left, top, right, bottom });
+    let mut fills = Vec::with_capacity(runs.len().saturating_mul(passes.len()));
+    for &(by, color) in passes {
+        for run in &runs {
+            fills.push(([run.left.saturating_add(by), run.top.saturating_add(by), run.right.saturating_add(by), run.bottom.saturating_add(by)], color));
+        }
+    }
+    Some(fills)
+}

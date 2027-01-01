@@ -166,7 +166,7 @@ impl<W: Word> SpaceObserver for Table<W> {
 
 impl<W: Word> sake_guestmem::backing::FastTable for Table<W> {
     /// 表の項目の数 ([`sake_guestmem::tlb::TLB_SLOTS`] を超えるなら 0。速い経路はその数より多い項目を読まない)。
-    #[flux_rs::sig(fn(&Self) -> u32{v: v <= 4096})]
+    #[flux_rs::sig(fn(&Self) -> u32{v: v <= sake_guestmem::tlb::TLB_SLOTS})]
     fn slots(&self) -> u32 {
         let count = u32::clamped(self.tlb.entries().len());
         if count <= sake_guestmem::tlb::TLB_SLOTS { count } else { 0 }

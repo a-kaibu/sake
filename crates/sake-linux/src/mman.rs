@@ -5,6 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::limits::StackLimit;
+use sake_linux_core::memory_lock::Allowance;
 use sake_linux_core::maps::Backings;
 use sake_linux_core::stat::Span;
 use kome::{Prot, Resource};
@@ -24,6 +25,7 @@ use crate::errno::Errno;
 mod proofs;
 #[cfg(test)]
 mod tests;
+mod force;
 mod observe;
 mod change;
 mod map;
@@ -32,6 +34,7 @@ mod request;
 mod place;
 mod refresh;
 mod growing;
+mod lock;
 use self::growing::Growing;
 
 pub use self::request::{Direction, Failure, FileMap, Mapping, Source, Waits};
@@ -118,6 +121,8 @@ pub struct Layout {
     top: u64,
     /// このメモリを使うプロセスの、スタックの今の上限。
     stack_limit: StackLimit,
+    /// 固定してよい量。スタックと同じく、順番の来たプロセスの値を入れる。
+    allowance: Allowance,
     /// 引数と環境の文字列を置いた所。
     strings: Strings,
     /// 実行ファイルの命令とデータの所と、最初のスタックポインタ。
@@ -183,7 +188,10 @@ impl Layout {
 
     /// 通し番号 `serial` の空間へ写したプロセスの番地の使い方。これまでの最大は、写した時から数える (Linux の `dup_mm`)。
     pub(crate) fn copied(&self, serial: u32) -> Layout {
-        Layout { serial, largest: 0, most: 0, ..self.clone() }
+        let mut copied = Layout { serial, largest: 0, most: 0, ..self.clone() };
+        // (固定は、写した子に引き継がない)
+        copied.areas.unlock_all();
+        copied
     }
 
     /// 何も置いていない番地。`serial` はこの空間の通し番号、`lowest` は置ける最も低い番地、`stack_limit` はスタックの上限。プログラムは [`ProcessMemory::place_program`] で置く。
@@ -199,6 +207,7 @@ impl Layout {
             raised: lowest.max(abi.lowest()),
             top: abi.mmap_base(stack_limit),
             stack_limit,
+            allowance: Allowance { limit: 0, privileged: false },
             strings: Strings::default(),
             code: Span::default(),
             data: Span::default(),

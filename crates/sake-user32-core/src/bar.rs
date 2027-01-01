@@ -1,5 +1,7 @@
 //! 棒 (スクロールバー) の絵の形: つまみの長さと、地とつまみと矢印の塗り。大きさと色は Windows 実機 (wizard の golden) で測った。
 
+mod child;
+pub use child::child_fills;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -10,8 +12,6 @@ use sake_num::{Absent, OrAbsent};
 use sake_raster::color::Rgb;
 use sake_raster::gdi::region::Area;
 
-use crate::scroll::{Memory, Range};
-use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VSCROLL};
 
 /// 縦の棒の幅 (SM_CXVSCROLL)。
 pub const SM_CXVSCROLL: i32 = 17;
@@ -109,29 +109,55 @@ pub fn track_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>
     Some(fills)
 }
 
-/// 縦の棒のつまみが止まっている端。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Rest {
-    /// 位置が最小 (上の矢印のすぐ下)。
-    Top,
-    /// 位置が最大 (下の矢印のすぐ上)。
-    Bottom,
-}
-
-/// 内側の矩形 `inside` の右端に置く、つまみが `rest` の端にある棒の塗り ([`track_fills`] のつまみを端へ移したもの)。
+/// 矢印の間の空き `room` で、0 から `max` の中の位置 `pos` のつまみが頭から下がる画素数 (四捨五入)。
 ///
 /// # 契約
-/// - 拒む: [`track_fills`] の拒むもの
-/// - 後: [`Rest::Top`] は [`track_fills`] と同じ。[`Rest::Bottom`] はつまみと両端の点を、つまみの下の端が下の矢印に着くまで下げる @test(the_resting_thumb_touches_an_arrow) @test(sake::guests childframe::the_default_host_matches_windows)
+/// - 拒む: `pos` が `max` を超えるものと、積の溢れは `None`
+/// - 後: `pos` が 0 なら 0、`max` なら `room`、間は `room` × `pos` / `max` の四捨五入 @test(the_thumb_slides_in_proportion) @test(sake::guests paneshown::the_default_host_matches_windows)
 #[must_use]
-pub fn resting_fills(inside: Area, range: Extent, rest: Rest, window: Rgb) -> Option<Vec<Fill>> {
+#[flux_rs::spec(fn(Slide) -> Option<u32>)]
+const fn slid(slide: Slide) -> Option<u32> {
+    let Slide { room, pos, max } = slide;
+    if pos == 0 {
+        return Some(0);
+    }
+    if pos > max {
+        return None;
+    }
+    let Some(share) = room.checked_mul(pos) else { return None };
+    let Some(rounded) = share.checked_add(max.wrapping_div(2)) else { return None };
+    rounded.checked_div(max)
+}
+
+/// つまみの下がる量を決める値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Slide {
+    /// 矢印とつまみを除いた空き。
+    room: u32,
+    /// 位置。
+    pos: u32,
+    /// 最大。
+    max: u32,
+}
+
+/// 内側の矩形 `inside` の右端に置く、位置 `pos` につまみがある棒の塗り ([`track_fills`] のつまみを下げたもの)。
+///
+/// # 契約
+/// - 拒む: [`track_fills`] の拒むものと、頭でない位置でページが 0 でないもの (測っていない) と、最大を超える位置は `None`
+/// - 後: 位置が 0 なら [`track_fills`] と同じ。他はつまみと両端の点を [`slid`] の画素数だけ下げる @test(the_resting_thumb_touches_an_arrow) @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests paneshown::the_default_host_matches_windows)
+#[must_use]
+pub fn placed_fills(inside: Area, range: Extent, pos: u32, window: Rgb) -> Option<Vec<Fill>> {
     let mut fills = track_fills(inside, range, window)?;
-    if rest == Rest::Bottom {
+    if pos != 0 {
+        if range.page != 0 {
+            return None;
+        }
         let height = u32::try_from(inside.bottom.saturating_sub(inside.top)).ok()?;
-        let room = i64::from(height.checked_sub(ARROWS)?.checked_sub(thumb(height, range)?)?);
+        let room = height.checked_sub(ARROWS)?.checked_sub(thumb(height, range)?)?;
+        let down = i64::from(slid(Slide { room, pos, max: range.max })?);
         for (area, _) in fills.iter_mut().skip(2) {
-            area.top = area.top.saturating_add(room);
-            area.bottom = area.bottom.saturating_add(room);
+            area.top = area.top.saturating_add(down);
+            area.bottom = area.bottom.saturating_add(down);
         }
     }
     Some(fills)
@@ -185,45 +211,6 @@ pub fn bordered_fills(whole: Area, range: Option<Extent>, inks: Inks) -> Option<
         fills.extend(lying_fills(inside, range, inks.window)?);
     }
     Some(fills)
-}
-
-/// 子の様式 `style` と棒の覚え `memory` の、ウィンドウの矩形 `whole` の非クライアントの塗り: 縁だけ、縁と横の棒、縦の棒だけの三つの形。
-///
-/// # 契約
-/// - 拒む: ほかの様式、棒の範囲を置いていないか最小が 0 でないもの、横の棒の位置が 0 でないもの、縦の棒の位置が 0 でもページ 0 の最大でもないもの、[`bordered_fills`] と [`resting_fills`] の拒むものは `None`
-/// - 後: 縁だけと縁と横の棒は [`bordered_fills`]、縦の棒は [`resting_fills`] @test(the_child_frame_follows_the_style) @test(sake::guests childframe::the_default_host_matches_windows)
-#[must_use]
-pub fn child_fills(style: u32, memory: Memory, whole: Area, inks: Inks) -> Option<Vec<Fill>> {
-    let ranges = match memory {
-        Memory::Held(ranges) => Some(ranges),
-        Memory::Absent | Memory::Erased => None,
-    };
-    let extent = |range: Range| match range {
-        Range { min: 0, max, page, .. } => u32::try_from(max).ok().map(|max| Extent { max, page }),
-        Range { .. } => None,
-    };
-    match (style & WS_BORDER != 0, style & WS_HSCROLL != 0, style & WS_VSCROLL != 0) {
-        (true, false, false) => bordered_fills(whole, None, inks),
-        (true, true, false) => {
-            let across = ranges?.horizontal;
-            if across.pos != 0 {
-                return None;
-            }
-            bordered_fills(whole, Some(extent(across)?), inks)
-        }
-        (false, false, true) => {
-            let down = ranges?.vertical;
-            let rest = if down.pos == 0 {
-                Rest::Top
-            } else if down.pos == down.max && down.page == 0 {
-                Rest::Bottom
-            } else {
-                return None;
-            };
-            resting_fills(whole, extent(down)?, rest, inks.window)
-        }
-        _ => None,
-    }
 }
 
 /// クライアントの矩形 `client` の右と下の、動かせない縦と横の棒の塗り。`window` はウィンドウの色。

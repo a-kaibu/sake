@@ -1,6 +1,8 @@
 //! スレッドの順番: 一つが決まった数の命令を実行するか、進めなくなると次に回す。
 
 use kome::ThreadId;
+use kome::Instant;
+use sake_core::host::Clock;
 use sake_files::store::Store;
 use sake_files::Files;
 use sake_guestmem::region::Region;
@@ -11,7 +13,7 @@ use sake_mem::guest::len64;
 use sake_x64::{Cpu, Reg};
 
 use super::{Process, Progress};
-use crate::calls::{Local, Outcome as Called, Pending, Spawned};
+use crate::calls::{BOOTED, Local, Outcome as Called, Pending, Spawned};
 use crate::dynamic::LIBRARY;
 use crate::end::{End, state};
 
@@ -35,6 +37,8 @@ pub(super) struct Parked {
     born: u64,
     /// 標準入力か外との通信が届くのを待つ呼び出しで止まっている。
     pub(super) waits: bool,
+    /// 時間まで待つ呼び出しの期限 (起動からのナノ秒)。
+    until: Option<u64>,
 }
 
 /// 今のスレッドの順番。
@@ -52,6 +56,8 @@ pub(super) struct Turns {
     made: u64,
     /// 今のスレッドが、標準入力か外との通信を待っている。
     waits: bool,
+    /// 今のスレッドが時間まで待つ期限。
+    until: Option<u64>,
 }
 
 impl Turns {
@@ -114,6 +120,21 @@ impl Turns {
     pub(super) const fn moved(&mut self) {
         self.stalled = 0;
     }
+
+    /// 時間まで待つスレッドの一番早い期限と、標準入力か外との通信を待つスレッドがあるか。
+    fn nearest(&self) -> Option<(u64, bool)> {
+        let mut earliest = self.until;
+        let mut waits = self.waits;
+        for thread in &self.others {
+            if let Some(until) = thread.until
+                && earliest.is_none_or(|at| until < at)
+            {
+                earliest = Some(until);
+            }
+            waits |= thread.waits;
+        }
+        earliest.map(|at| (at, waits))
+    }
 }
 
 /// そのスレッドが `number` を止めていないか。
@@ -121,12 +142,26 @@ fn open(signals: &Threaded, number: Number) -> bool {
     signals.mask & number.bit() == 0
 }
 
+/// 入力を待つスレッドと時間を待つスレッドがあるときに、一度に眠る長さ (ナノ秒)。
+const SLICE: u64 = 1_000_000;
+
+impl Parked {
+    /// `nanosleep` の途中か。
+    pub(super) const fn sleeps(&self) -> bool {
+        self.local.sleeps()
+    }
+}
+
 impl Process {
     /// システムコールの結果に合わせて、今のスレッドを戻すか、順番を回すか、終わらせる。`over` は順番を使い切ったか。
-    pub(super) fn called<R: Region, S: Store>(&mut self, spaces: &mut super::Spaces<R>, files: &mut Files<S>, called: Called, over: bool) -> Result<Step, End> {
-        if !matches!(called, Called::Wait | Called::Blocked) {
+    pub(super) fn called<R: Region, S: Store, H: Clock>(&mut self, spaces: &mut super::Spaces<R>, files: &mut Files<S>, host: &mut H, called: Called, over: bool) -> Result<Step, End> {
+        if !matches!(called, Called::Wait | Called::Blocked | Called::Sleeping(_)) {
             self.turns.moved();
         }
+        self.turns.until = match called {
+            Called::Sleeping(until) => Some(until),
+            Called::Continue | Called::Sigreturn | Called::Exit(_) | Called::Wait | Called::Spawn(_) | Called::Blocked | Called::Over | Called::Yield => None,
+        };
         let progress = match called {
             Called::Continue | Called::Sigreturn => {
                 self.resume(spaces)?;
@@ -147,9 +182,9 @@ impl Process {
             Called::Over => self.retire(spaces, files)?,
             Called::Wait => {
                 self.turns.waits = true;
-                self.stall(spaces, files)?
+                self.stall(spaces, files, host)?
             }
-            Called::Blocked => self.stall(spaces, files)?,
+            Called::Blocked | Called::Sleeping(_) => self.stall(spaces, files, host)?,
             Called::Exit(code) => return Ok(Step::End(End::Exited(code))),
         };
         Ok(Step::Progress(progress))
@@ -165,7 +200,7 @@ impl Process {
         cpu.set_reg(Reg::Rdi, spawned.argument);
         cpu.set_reg(Reg::Rsi, spawned.start);
         let born = self.turns.make();
-        self.turns.others.push_back(Parked { thread, cpu, local: Local::of(spawned.id), pending: Pending::default(), errno: [0; 4], signals: Threaded { mask: self.signals.thread.mask, ..Threaded::default() }, born, waits: false });
+        self.turns.others.push_back(Parked { thread, cpu, local: Local::of(spawned.id), pending: Pending::default(), errno: [0; 4], signals: Threaded { mask: self.signals.thread.mask, ..Threaded::default() }, born, waits: false, until: None });
         Ok(())
     }
 
@@ -187,16 +222,22 @@ impl Process {
         Ok(Progress::Ran)
     }
 
-    /// 今のスレッドが進めないので次に回す。どれも進めなければ、外を待つ。
-    pub(super) fn stall<R: Region, S: Store>(&mut self, spaces: &mut super::Spaces<R>, files: &mut Files<S>) -> Result<Progress, End> {
+    /// 今のスレッドが進めないので次に回す。どれも進めなければ、一番早い期限まで眠り、期限が無ければ外を待つ。
+    pub(super) fn stall<R: Region, S: Store, H: Clock>(&mut self, spaces: &mut super::Spaces<R>, files: &mut Files<S>, host: &mut H) -> Result<Progress, End> {
         // (SYSCALL の 2 バイトを戻し、次に同じ呼び出しを行う)
         self.cpu.rip = self.cpu.rip.wrapping_sub(2);
         self.resume(spaces)?;
         self.turns.stalled = self.turns.stalled.saturating_add(1);
         if self.turns.stalled > self.turns.others.len() {
             self.turns.stalled = 0;
+            let nearest = self.turns.nearest();
             self.rotate(spaces, files)?;
-            return Ok(Progress::Waiting);
+            let Some((deadline, waits)) = nearest else { return Ok(Progress::Waiting) };
+            let target = deadline.saturating_sub(BOOTED);
+            // (入力を待つスレッドもあれば、届いたものを拾えるように短く区切って眠る)
+            let until = if waits { target.min(host.now().nanos().saturating_add(SLICE)) } else { target };
+            host.sleep_until(Instant::from_nanos(until));
+            return Ok(Progress::Ran);
         }
         self.rotate(spaces, files)?;
         Ok(Progress::Ran)
@@ -218,6 +259,7 @@ impl Process {
         std::mem::swap(&mut self.signals.thread, &mut other.signals);
         std::mem::swap(&mut self.turns.born, &mut other.born);
         other.waits = std::mem::take(&mut self.turns.waits);
+        other.until = self.turns.until.take();
         Ok(())
     }
 }

@@ -145,6 +145,8 @@ pub enum Op {
     Load(u32, u32),
     /// MATRIXMULTIPLY の (行き先, 左, 右)。行ベクトルの順で、左を先に掛ける。
     Multiply(u32, u32, u32),
+    /// TEXTURELOAD の (行き先のテクスチャの番号, 源のテクスチャの番号) の列。
+    TextureLoads(Vec<(u32, u32)>),
     /// STATETRANSFORM の (D3DTRANSFORMSTATETYPE, 行列の番号) の列。
     Transforms(Vec<(u32, u32)>),
     /// STATELIGHT の (D3DLIGHTSTATETYPE, 値) の列。

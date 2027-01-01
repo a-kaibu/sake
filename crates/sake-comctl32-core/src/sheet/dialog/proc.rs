@@ -5,10 +5,11 @@ use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::Operation;
 
 use super::messages::{
-    IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_CANCEL, PSBTN_OK, PSM_CHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
+    IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_CHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
 };
-use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, opening, placing, refused, switching, words};
+use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, placing, premature, refused, stepping, switching, words};
 use crate::cases::Comctl32Case;
+use crate::sheet::wizard::{BACK_ID, FINISH_ID, NEXT_ID};
 
 /// シートのダイアログの手続き。下の他は DefDlgProc に任せる (FALSE を返す)。
 pub struct SheetProc;
@@ -41,12 +42,19 @@ impl Operation for SheetProc {
             WM_ERASEBKGND if state.sheets.get(&hwnd).is_some_and(|open| open.switching) => done(1),
             // 切り替えで隠したページには、次の描画の消去の前に WM_NCPAINT が届く (guest/sheettabs.golden)。
             WM_PAINT if state.sheets.get(&hwnd).is_some_and(|open| open.hidden != 0) => switching::uncovered(&mut state, hwnd),
+            // ウィザードの戻る・次へ・完了と、ボタンの状態。タブのシートには無い。
+            PSM_PRESSBUTTON | WM_COMMAND if wizard_intent(&state, hwnd, number.0, value)?.is_some() => {
+                let intent = wizard_intent(&state, hwnd, number.0, value)?.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+                closing::begin(&state, hwnd, intent)
+            }
+            PSM_SETWIZBUTTONS if wizard(&state, hwnd)? => stepping::set_buttons(hwnd, pointer),
             PSM_PRESSBUTTON if value == PSBTN_OK => closing::begin(&state, hwnd, closing::Intent::Accept),
             PSM_PRESSBUTTON if value == PSBTN_CANCEL => closing::begin(&state, hwnd, closing::Intent::Cancel),
             PSM_SETCURSEL if pointer == 0 => switching::switch(&state, hwnd, value),
             PSM_PRESSBUTTON if value == PSBTN_APPLYNOW => closing::begin(&state, hwnd, closing::Intent::Apply),
             PSM_CHANGED => apply::changed(&state, hwnd, value),
             PSM_GETCURRENTPAGEHWND => apply::current(&state, hwnd),
+            PSM_HWNDTOINDEX => apply::index_of(&state, hwnd, value),
             PSM_FIRST..=PSM_LAST => Err(refused(Comctl32Case::SheetMessage)),
             // ボタンの BN_CLICKED は、同じボタンの PSM_PRESSBUTTON と同じ順で閉じる。
             WM_COMMAND if value == IDOK => closing::begin(&state, hwnd, closing::Intent::Accept),
@@ -59,6 +67,22 @@ impl Operation for SheetProc {
     fn resume(state: Sheets<'_>, next: Next, reply: Told) -> Procedure {
         resumed(state, next, reply)
     }
+}
+
+/// シート `hwnd` がウィザード形式か。
+fn wizard(state: &Sheets<'_>, hwnd: u32) -> Result<bool, sake_winapi::step::Halt> {
+    Ok(open_of(state.sheets, hwnd)?.shown.ok_or_else(|| refused(Comctl32Case::SheetMessage))?.sheet.wizard())
+}
+
+/// ウィザードの PSM_PRESSBUTTON と WM_COMMAND が始める閉じ方。タブのシートや他の番号は無い。
+fn wizard_intent(state: &Sheets<'_>, hwnd: u32, number: u32, value: u32) -> Result<Option<closing::Intent>, sake_winapi::step::Halt> {
+    let intent = match (number, value) {
+        (PSM_PRESSBUTTON, PSBTN_BACK) | (WM_COMMAND, BACK_ID) => closing::Intent::Back,
+        (PSM_PRESSBUTTON, PSBTN_NEXT) | (WM_COMMAND, NEXT_ID) => closing::Intent::Next,
+        (PSM_PRESSBUTTON, PSBTN_FINISH) | (WM_COMMAND, FINISH_ID) => closing::Intent::Finish,
+        _ => return Ok(None),
+    };
+    Ok(wizard(state, hwnd)?.then_some(intent))
 }
 
 /// 呼んだ関数が戻った後の `next` を、役割の段で続ける。
@@ -75,5 +99,7 @@ pub(super) fn resumed(mut state: Sheets<'_>, next: Next, reply: Told) -> Procedu
         Next::Closing(stage) => closing::resumed(&mut state, stage, reply),
         Next::Apply(stage) => apply::resumed(&mut state, stage, reply),
         Next::Switching(stage) => switching::resumed(&mut state, stage, reply),
+        Next::Stepping(stage) => stepping::resumed(&mut state, stage, reply),
+        Next::Premature(stage) => premature::resumed(&mut state, stage, reply),
     }
 }

@@ -66,14 +66,13 @@ impl Process {
     if !canonical(image.entry) || memory.copy_out(files, stack.pointer, &stack.bytes)? < stack.bytes.len() {
         return Err(End::Signaled(Signal::Kill));
     }
-    let trampoline = linked.as_ref().map(crate::dynamic::Linked::trampoline).absent_with(Absent::Omitted, || 0);
-    let abort = linked.as_ref().map(crate::dynamic::Linked::abort).absent_with(Absent::Omitted, || 0);
-    let libc = linked.as_mut().map(|linked| Libc::new(linked.streams(), linked.input(), linked.messaging().map(|messaging| messaging.named(contents.path)), linked.thread_local())).absent_with(Absent::Omitted, Libc::default);
+    let signals = linked.as_ref().map(crate::dynamic::Linked::signals).absent_with(Absent::Omitted, Signals::default);
+    let libc = linked.as_mut().map(|linked| Libc::new(contents.path, linked.streams(), linked.input(), linked.messaging().map(|messaging| messaging.named(contents.path)), linked.thread_local())).absent_with(Absent::Omitted, Libc::default);
     let (registers, pointer) = match linked {
         Some(linked) => linked.apply(&mut memory, files, &image, &contents, stack.pointer)?,
         None => (image.registers, stack.pointer),
     };
     let thread = memory.space.thread()?;
-    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default(), signals: Signals { trampoline, abort, ..Signals::default() }, turns: threads::Turns::default() })
+    Ok(Process { process, layout, thread, cpu: start(registers, image.entry, pointer), steps: 0, pipe: StandardPipe::default(), libc, pending: Pending::default(), signals, turns: threads::Turns::default() })
     }
 }

@@ -159,7 +159,7 @@ impl Path {
     /// # 契約
     /// - 後: `points` の点が増え、始めの点は図形を始め、終わりの点は閉じる印を持つ @test(the_shapes_match_the_windows_grid)
     #[flux_rs::spec(fn(&mut Self, &[Point], u8))]
-    fn add_figure(&mut self, points: &[Point], kind: u8) {
+    pub(super) fn add_figure(&mut self, points: &[Point], kind: u8) {
         let mut next = START;
         for at in points {
             self.nodes.push(Node { at: *at, kind: next });
@@ -214,3 +214,4 @@ impl Path {
 
 pub mod arc;
 mod building;
+pub mod spline;

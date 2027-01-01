@@ -12,6 +12,7 @@ pub mod calls;
 pub mod keys;
 pub mod load;
 pub mod route;
+pub mod translate;
 pub mod rows;
 mod table;
 #[cfg(test)]

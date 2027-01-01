@@ -23,10 +23,10 @@ pub mod final_paths;
 pub mod formatting;
 pub mod images;
 pub mod owners;
-pub mod reasons;
 pub mod roster;
 pub mod slot_owner;
 pub mod standard_handles;
+pub mod othermemory;
 pub mod spaces;
 pub mod spent;
 pub mod namespace;
@@ -63,7 +63,6 @@ pub mod relocate;
 pub mod copyex;
 pub mod marks;
 pub use sake_kernel32_core::files::names;
-pub mod inifile;
 pub mod mutex;
 pub mod objects;
 pub mod named;
@@ -189,10 +188,6 @@ pub struct Kernel32 {
     pub atoms: sake_kernel32_core::atoms::Atoms,
     /// プロセスのアトムの表。
     pub local_atoms: sake_kernel32_core::atoms::Atoms,
-    /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
-    pub profile_reads: BTreeMap<kome::IoId, inifile::Query>,
-    /// 初期化ファイルを書く続き (kome の要求から)。
-    pub profile_writes: BTreeMap<kome::IoId, inifile::write::Stage>,
     /// 中身を読んでいるファイルの写像 (kome の要求から)。
     pub section_reads: mapping::SectionReads,
     /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
@@ -258,8 +253,6 @@ impl Default for Kernel32 {
             globals: sake_kernel32_core::memory::globals::Globals::default(),
             atoms: sake_kernel32_core::atoms::Atoms::default(),
             local_atoms: sake_kernel32_core::atoms::Atoms::default(),
-            profile_reads: BTreeMap::new(),
-            profile_writes: BTreeMap::new(),
             updates: resupdate::Updates::default(),
             section_reads: mapping::SectionReads::new(),
             launches: BTreeMap::new(),

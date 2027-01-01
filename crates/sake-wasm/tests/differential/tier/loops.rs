@@ -60,6 +60,26 @@ pub(super) fn a_wide_store_of_a_copied_xmm_writes_the_value_before_a_later_write
     }
 }
 
+/// 非正規化数の m64 を読んですぐ別の m64 へ書く写し (64 ビットの整数を x87 でまとめて写す書き方) は、初めの一周で DE が
+/// 立った後は参照実行器へ抜けずに何周も回り、参照実行器と等しい。読んだ値で計算する列は抜けて等しい。
+#[test]
+pub(super) fn denormal_copies_stay_in_the_module() {
+    use sake_cpu::{Cpu, Reg};
+    // mov dword [edi], low; mov dword [edi+4], high; 先頭: fld qword [edi]; fstp qword [edi+8]; jmp 先頭
+    let copy = |low: u32, high: u32| [&[0xC7, 0x07][..], &low.to_le_bytes(), &[0xC7, 0x47, 0x04], &high.to_le_bytes(), &[0xDD, 0x07, 0xDD, 0x5F, 0x08, 0xEB, 0xF9]].concat();
+    let mut start = Cpu::new(crate::harness::CODE);
+    start.set_reg(Reg::Edi, crate::harness::DATA);
+    // MSVC の倍精度の制御語 (80 ビットの形は別の番人を持つ)。
+    start.fpu.set_control(0x027F);
+    for (low, high) in [(0x0163_81D0, 8), (1, 0x8000_0000), (u32::MAX, 0x000F_FFFF)] {
+        let stats = loop_matches(&copy(low, high), start, 3000).stats();
+        assert!(stats.calls < 50, "{low:08x} {high:08x}: {} 回呼んだ", stats.calls);
+    }
+    // fld qword [edi]; fadd st(0), st(0); fstp qword [edi+8]; jmp 先頭
+    let doubled = [0xC7, 0x07, 1, 0, 0, 0, 0xC7, 0x47, 0x04, 0, 0, 0, 0, 0xDD, 0x07, 0xD8, 0xC0, 0xDD, 0x5F, 0x08, 0xEB, 0xF7];
+    loop_matches(&doubled, start, 300);
+}
+
 /// 自分へ戻る短い繰り返し (`add eax, ecx; dec ecx; jnz 先頭`) は、最適化の段の一度の呼び出しの中で
 /// 何周も回り、どの実行量・回数でも参照実行器と等しい。
 #[test]

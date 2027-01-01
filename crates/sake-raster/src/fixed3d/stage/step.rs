@@ -78,17 +78,19 @@ impl Step<'_> {
     /// # 契約
     /// - 拒む: テクスチャが無ければ `None`
     /// - 後: 前が凹凸の段なら、`before` の赤と緑で動かした座標の標本に明るさを掛けた色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 立方体と体積のテクスチャは、三つ目の座標を動かさずに読む @test(sake::guests d3d8bumpcube::the_default_host_matches_windows)
     pub(super) fn sample<V: Varied>(&self, input: &V, before: Rgba, sums: Sums) -> Option<Rgba> {
         let texture = self.stage.texture.as_ref()?;
-        let [u, v] = input.coordinates(self.index);
-        let footprint = || input.footprint(self.index);
         let Some(bump) = self.moved else {
             return Some(read(texture, input, self.index, sums));
         };
         let [du, dv, light, _] = before.map(f64::from);
         let [m00, m01, m10, m11] = bump.bump.map(f64::from);
-        let [red, green, blue, alpha] = texture.sample([u + (m00 * du + m10 * dv), v + (m01 * du + m11 * dv)], footprint, sums);
-        if bump.color.operation != (Operation::Bump { bright: true }) {
+        let bright = bump.color.operation == (Operation::Bump { bright: true });
+        let place = Place::Moved([m00 * du + m10 * dv, m01 * du + m11 * dv]);
+        // 明るさを掛ける標本は、8 ビットへ切り捨てずに 1/128 の刻みで持つ。
+        let [red, green, blue, alpha] = placed(texture, input, (self.index, place), if bright { Sums::Kept } else { sums });
+        if !bright {
             return Some([red, green, blue, alpha]);
         }
         let [scale, offset] = bump.luminance.map(f64::from);

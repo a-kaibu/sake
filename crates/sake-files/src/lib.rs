@@ -41,6 +41,7 @@ mod name;
 mod namespace;
 mod notice;
 mod notifier;
+mod ring;
 mod open;
 mod datagram;
 mod remote;
@@ -54,6 +55,7 @@ mod proofs;
 mod refusal;
 mod reached;
 mod rules;
+mod pidfd;
 mod pipe;
 mod placed;
 mod processes;
@@ -146,7 +148,7 @@ impl<S: Store> Files<S> {
     pub fn new(rules: Rules, start: Start, store: S) -> Files<S> {
         let mut tree = Tree::new(start.root, start.mode, start.now, start.process);
         tree.hold(Tree::ROOT);
-        Files { rules, own: Own { identity: start.identity, mask: start.mask, terminal: None }, others: BTreeMap::new(), departed: BTreeMap::new(), tree, table: Table::new(start.descriptors), store: Kept::new(store) }
+        Files { rules, own: Own { identity: start.identity, mask: start.mask, terminal: None, size_limit: u64::MAX }, others: BTreeMap::new(), departed: BTreeMap::new(), tree, table: Table::new(start.descriptors), store: Kept::new(store) }
     }
 
     /// この後の操作の時刻を決める。

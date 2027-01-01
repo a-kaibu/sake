@@ -12,6 +12,7 @@ const STATE_TRANSFORM: u8 = 6;
 const STATE_LIGHT: u8 = 7;
 const STATE_RENDER: u8 = 8;
 const PROCESS_VERTICES: u8 = 9;
+const TEXTURE_LOAD: u8 = 10;
 const EXIT: u8 = 11;
 const BRANCH_FORWARD: u8 = 12;
 const SET_STATUS: u8 = 14;
@@ -36,7 +37,7 @@ fn word(bytes: &[u8], at: usize) -> Result<u32, Refusal> {
 const fn record_size(opcode: u8) -> Result<u8, Refusal> {
     match opcode {
         POINT | LINE => Ok(4),
-        TRIANGLE | MATRIX_LOAD | STATE_TRANSFORM | STATE_LIGHT | STATE_RENDER => Ok(8),
+        TRIANGLE | MATRIX_LOAD | TEXTURE_LOAD | STATE_TRANSFORM | STATE_LIGHT | STATE_RENDER => Ok(8),
         MATRIX_MULTIPLY => Ok(12),
         PROCESS_VERTICES | BRANCH_FORWARD => Ok(16),
         SET_STATUS => Ok(24),
@@ -142,6 +143,7 @@ pub fn decode(stream: &[u8], at: usize) -> Result<(Op, usize), Refusal> {
         POINT | LINE | TRIANGLE => drawing(opcode, records)?,
         MATRIX_LOAD => records.only(|stream, at| Ok(Op::Load(word(stream, at)?, word(stream, at.saturating_add(4))?)))?,
         MATRIX_MULTIPLY => records.only(|stream, at| Ok(Op::Multiply(word(stream, at)?, word(stream, at.saturating_add(4))?, word(stream, at.saturating_add(8))?)))?,
+        TEXTURE_LOAD => Op::TextureLoads(records.pairs()?),
         STATE_TRANSFORM => Op::Transforms(records.pairs()?),
         STATE_LIGHT => Op::Lights(records.pairs()?),
         STATE_RENDER => Op::States(records.pairs()?),

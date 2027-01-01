@@ -7,7 +7,7 @@ use std::io;
 use std::path::Path;
 use std::process::ExitCode;
 
-use sake_files::Files;
+use sake_files::{Files, Hosted};
 use sake_files::store::InMemory;
 use sake_host_native::NativeHost;
 use sake_mac::Remembering;
@@ -48,13 +48,26 @@ pub(crate) fn files(mounts: &[Mount]) -> Result<Files<InMemory>, ExitCode> {
         eprintln!("sake: 標準の記述子: {failure:?}");
         ExitCode::from(NOT_EXITED)
     })?;
-    for mount in mounts {
-        mount.put(|path, what| home::put(&mut files, path, what)).map_err(|message| {
-            eprintln!("sake: {message}");
-            ExitCode::from(NOT_EXITED)
-        })?;
+    for one in mounts {
+        mount(&mut files, one)?;
     }
     Ok(files)
+}
+
+/// ゲストの `files` に `what` の物を写す。
+pub(crate) fn mount(files: &mut Files<InMemory>, what: &Mount) -> Result<(), ExitCode> {
+    what.put(|path, what| home::put(files, path, what)).map_err(|message| {
+        eprintln!("sake: {message}");
+        ExitCode::from(NOT_EXITED)
+    })
+}
+
+/// ゲストの根からの名前 `path` に、ディレクトリを置く。
+pub(crate) fn folder(files: &mut Files<InMemory>, path: &str) -> Result<(), ExitCode> {
+    home::put(files, path.as_bytes(), Hosted::Folder).map_err(|failure| {
+        eprintln!("sake: {path} を置けない: {failure:?}");
+        ExitCode::from(NOT_EXITED)
+    })
 }
 
 /// `args` は `sake mac` の後ろの引数。

@@ -3,10 +3,8 @@
 //! 並びは SDK の mmdeviceapi.h・propsys.h・audioclient.h の宣言の順で、guest/wasapi.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
-use super::client::{initialize};
-use super::pacer::set_event_handle;
-use super::outside::endpoints;
-use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control};
+use super::outside::{endpoints, listening};
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -90,7 +88,7 @@ pub static IAUDIOCLIENT: Interface = Interface {
         Slot::Api(api!(Winmm, "IAudioClient::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
         Slot::Api(api!(Winmm, "IAudioClient::AddRef", narrow step(endpoints) unknown::AddRef)),
         Slot::Api(api!(Winmm, "IAudioClient::Release", narrow step(endpoints) unknown::Release)),
-        Slot::Api(api!(Winmm, "IAudioClient::Initialize", initialize, loads SoundPrepare)),
+        Slot::Api(api!(Winmm, "IAudioClient::Initialize", narrow step(endpoints) prepare::Initialize, loads SoundPrepare)),
         Slot::Api(api!(Winmm, "IAudioClient::GetBufferSize", narrow step(endpoints) streaming::GetBufferSize)),
         Slot::Api(api!(Winmm, "IAudioClient::GetStreamLatency", narrow step(endpoints) streaming::GetStreamLatency)),
         Slot::Api(api!(Winmm, "IAudioClient::GetCurrentPadding", narrow step(endpoints) streaming::GetCurrentPadding)),
@@ -100,7 +98,7 @@ pub static IAUDIOCLIENT: Interface = Interface {
         Slot::Api(api!(Winmm, "IAudioClient::Start", narrow step(endpoints) control::Start)),
         Slot::Api(api!(Winmm, "IAudioClient::Stop", narrow step(endpoints) control::Stop)),
         Slot::Api(api!(Winmm, "IAudioClient::Reset", narrow step(endpoints) streaming::Reset)),
-        Slot::Api(api!(Winmm, "IAudioClient::SetEventHandle", set_event_handle)),
+        Slot::Api(api!(Winmm, "IAudioClient::SetEventHandle", narrow step(listening) events::SetEventHandle)),
         Slot::Api(api!(Winmm, "IAudioClient::GetService", narrow step(endpoints) control::GetService)),
     ],
 };

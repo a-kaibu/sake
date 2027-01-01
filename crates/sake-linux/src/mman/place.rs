@@ -91,13 +91,13 @@ impl<R: Region> ProcessMemory<'_, R> {
         if start < middle {
             self.space.place(&(start..middle), prot, &segment.contents)?.map_err(Abort::Limit)?;
             let kind = Kind::Object(self.layout.number());
-            self.layout.areas.insert(Area { start, end: middle, prot, kind });
+            self.layout.areas.insert(Area { start, end: middle, prot, kind, locked: false });
             if let Some(file) = file {
                 self.layout.backings.set(&(start..middle), Backing { file, offset: segment.offset, shown: None });
             }
         }
         if middle < end {
-            self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Private });
+            self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Private, locked: false });
         }
         Ok(())
     }
@@ -117,7 +117,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         if self.layout.areas.overlaps(&(start..end)) {
             return Err(End::BadImage(Malformed::Overlap));
         }
-        self.layout.areas.insert(Area { start, end, prot, kind: Kind::Stack });
+        self.layout.areas.insert(Area { start, end, prot, kind: Kind::Stack, locked: false });
         self.layout.strings = Strings { at: stack.strings, arguments: stack.arguments, environment: stack.environment };
         self.layout.stack = stack.pointer;
         if self.copy_out(stack.pointer, &stack.bytes)? == stack.bytes.len() { Ok(()) } else { Err(state("置いたばかりのスタックへ書けない")) }

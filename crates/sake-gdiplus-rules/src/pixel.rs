@@ -5,6 +5,7 @@ pub mod format;
 pub mod over;
 pub mod palette;
 pub mod plane;
+pub mod rotate;
 pub mod spot;
 
 #[cfg(test)]

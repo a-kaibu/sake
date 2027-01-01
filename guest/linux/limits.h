@@ -21,6 +21,67 @@ static struct wide_limit got_limit(word resource) {
     return got;
 }
 
+#ifdef __aarch64__
+enum { CALL_MLOCK = 228, CALL_MUNLOCK = 229, CALL_MUNLOCKALL = 231, CALL_MLOCK2 = 284, CALL_SETRESUID = 147 };
+#else
+enum { CALL_MLOCK = 150, CALL_MUNLOCK = 151, CALL_MUNLOCKALL = 153, CALL_MLOCK2 = 376, CALL_SETRESUID = 208 };
+#endif
+enum { LIMIT_LOCKED_MEMORY = 8, DISCARD = 4, INVALIDATE = 2, MAY_MOVE_MAPPING = 1 };
+
+static sword six(word number, word a, word b, word c, word d, word e, word f);
+
+// 固定した所は `msync` の `MS_INVALIDATE` が EBUSY になるので、印の付いたページが分かる。
+static void shown_locks(word at, word pages) {
+    for (word page = 0; page < pages; page++) number("held", call3(CALL_MSYNC, at + page * 4096, 4096, INVALIDATE));
+}
+
+// 特権の無い子で、固定してよい量を 64 KiB にして固定する。
+static void memory_locks(void) {
+    if (fork_process() == 0) {
+        if (call3(CALL_GETUID, 0, 0, 0) == 0) number("leave root", call3(CALL_SETRESUID, 65534, 65534, 65534));
+        number("limit", set_limit(LIMIT_LOCKED_MEMORY, 65536, 65536));
+        word at = (word)six(CALL_MMAP, 0, 32 * 4096, 3, 0x22, (word)-1, 0);
+        number("one byte", call3(CALL_MLOCK, at + 4097, 1, 0));
+        shown_locks(at, 3);
+        number("again", call3(CALL_MLOCK, at, 15 * 4096, 0));
+        number("over", call3(CALL_MLOCK, at + 16 * 4096, 2 * 4096, 0));
+        number("last", call3(CALL_MLOCK, at + 16 * 4096, 4096, 0));
+        number("discard held", call3(CALL_MADVISE, at, 4096, DISCARD));
+        number("unlock", call3(CALL_MUNLOCK, at, 4096, 0));
+        number("discard", call3(CALL_MADVISE, at, 4096, DISCARD));
+        number("bad flag", call3(CALL_MLOCK2, at, 4096, 2));
+        number("on fault", call3(CALL_MLOCK2, at, 4096, 1));
+        shown_locks(at, 1);
+        call3(CALL_MUNMAP, at + 2 * 4096, 4096, 0);
+        number("unlock hole", call3(CALL_MUNLOCK, at, 4 * 4096, 0));
+        shown_locks(at, 2);
+        number("lock hole", call3(CALL_MLOCK, at, 4 * 4096, 0));
+        shown_locks(at, 2);
+        number("unlock all", call3(CALL_MUNLOCKALL, 0, 0, 0));
+        shown_locks(at, 2);
+        word closed = (word)six(CALL_MMAP, 0, 8192, 0, 0x22, (word)-1, 0);
+        number("closed", call3(CALL_MLOCK, closed, 8192, 0));
+        number("closed unlock", call3(CALL_MUNLOCK, closed, 8192, 0));
+        number("nothing", call3(CALL_MLOCK, at, 0, 0));
+        number("wrap", call3(CALL_MLOCK, (word)-4096, 8192, 0));
+        word grown = (word)six(CALL_MMAP, 0, 4096, 3, 0x22, (word)-1, 0);
+        number("small", call3(CALL_MLOCK, grown, 4096, 0));
+        number("grow over", six(CALL_MREMAP, grown, 4096, 32 * 4096, MAY_MOVE_MAPPING, 0, 0));
+        word moved = (word)six(CALL_MREMAP, grown, 4096, 8192, MAY_MOVE_MAPPING, 0, 0);
+        shown_locks(moved, 2);
+        if (fork_process() == 0) {
+            shown_locks(moved, 2);
+            leave(0);
+        }
+        reap(-1);
+        number("no allowance", set_limit(LIMIT_LOCKED_MEMORY, 0, 65536));
+        number("refused", call3(CALL_MLOCK, moved, 4096, 0));
+        number("still unlocks", call3(CALL_MUNLOCK, moved, 8192, 0));
+        leave(0);
+    }
+    reap(-1);
+}
+
 static void resource_limits(void) {
     static struct wide_limit before, both[2];
     struct wide_limit files = got_limit(LIMIT_FILES);
@@ -95,6 +156,7 @@ static void resource_limits(void) {
     number("same stack", set_limit(LIMIT_STACK, before.soft, before.hard));
     number("stack hard down", set_limit(LIMIT_STACK, before.soft, 1ULL << 30));
     number("stack hard", got_limit(LIMIT_STACK).hard);
+    memory_locks();
 }
 
 // スタックの上限を替える場面。

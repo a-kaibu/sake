@@ -6,6 +6,37 @@ use crate::signal::{DefaultAction, Signal};
 use super::{KERNEL_ONLY, ON_STACK, DISABLED, AUTO_DISARM, Standing, AltStack, Change, Queue, Waiting, Sent, STOPPING, PENDING_LIMIT, ProcessSignals, Signals};
 
 impl Signals {
+    /// 追われるか、追うのをやめられる。
+    ///
+    /// # 契約
+    /// - 後: 追われている間は、捨てる動作のシグナルも残り、配る前に [`super::Due::Reports`] になる @test(sake-linux-core signals::tests::traced_signals_are_reported)
+    pub const fn trace(&mut self, traced: bool) {
+        self.traced = traced;
+        if !traced {
+            self.trap = None;
+        }
+    }
+
+    /// 追われているスレッドに、`signal` のグループの停止に加わらせる。
+    ///
+    /// # 契約
+    /// - 後: 次に [`Signals::due`] が [`super::Due::Traps`] を返し、待っている呼び出しは中断する @test(sake-linux-core signals::tests::a_joined_stop_comes_first)
+    pub const fn join_stop(&mut self, signal: Signal) {
+        self.trap = Some(signal);
+    }
+
+    /// まだ止まっていない停止 (グループの停止か割り込み) があるか。
+    #[must_use]
+    pub const fn trapped(&self) -> bool {
+        self.trap.is_some()
+    }
+
+    /// 追われているか。
+    #[must_use]
+    pub const fn traced(&self) -> bool {
+        self.traced
+    }
+
     /// 実行するファイルが入れ替わる。動作は [`ProcessSignals::execute`] が替える。
     ///
     /// # 契約
@@ -101,7 +132,7 @@ impl Signals {
     /// # 契約
     /// - 後: 止めていないシグナルは、捨てる動作なら捨て、既定が終わりなら `Ends` (残らない)。他は [`Signals::post`] @test(handlers_run_like_linux) @test(writing_without_a_reader_matches_linux)
     pub fn send(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause, queue: Queue) -> Sent {
-        if !self.blocks(signal) && process.defaults(signal) && signal.default_action() == DefaultAction::Ends {
+        if (!self.traced || signal == Signal::KILL) && !self.blocks(signal) && process.defaults(signal) && signal.default_action() == DefaultAction::Ends {
             return Sent::Ends;
         }
         self.post(process, signal, cause, queue)
@@ -110,7 +141,7 @@ impl Signals {
     /// シグナル `signal` を、配るまで `queue` の列に残す。
     ///
     /// # 契約
-    /// - 後: 止めておらず捨てる動作なら捨てる。他は残る。実時間でないシグナルは、同じ列に同じものが残っていれば前のもの。続けるシグナルと止めるシグナルは、互いに残っているものを両方の列から捨てる。実時間シグナルが両方の列で [`PENDING_LIMIT`] 個残っていれば `Full` で、そのシグナルが一つも残っていなければ一つ置く @test(signals_are_sent_like_linux)
+    /// - 後: 止めておらず捨てる動作なら捨てる。他は残る。実時間でないシグナルは、同じ列に同じものが残っていれば前のもの。続けるシグナルと止めるシグナルは、互いに残っているものを両方の列から捨てる。実時間シグナルが両方の列で [`PENDING_LIMIT`] 個残っていれば `Full` で、そのシグナルが一つも残っていなければ一つ置く @test(signals::signals_are_sent_like_linux)
     pub fn post(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause, queue: Queue) -> Sent {
         if signal == Signal::CONTINUE {
             self.pending.retain(|waiting| STOPPING & waiting.signal.bit() == 0);
@@ -118,7 +149,7 @@ impl Signals {
         } else if STOPPING & signal.bit() != 0 {
             self.discard(process, Signal::CONTINUE);
         }
-        if !self.blocks(signal) && process.ignores(signal) {
+        if !self.traced && !self.blocks(signal) && process.ignores(signal) {
             return Sent::Passed;
         }
         let same = |waiting: &Waiting| waiting.signal == signal;

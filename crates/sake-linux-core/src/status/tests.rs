@@ -2,10 +2,10 @@ use proptest::prelude::*;
 
 use super::*;
 
-const SIZES: Sizes = Sizes { size: 0x5000, largest: 0x9000, own: 0x2000, shared: 0x1000, most: 0x1000, data: 0x2000, stack: 0x1000, executable: 0x2000, tables: 3 };
+const SIZES: Sizes = Sizes { size: 0x5000, largest: 0x9000, own: 0x2000, shared: 0x1000, most: 0x1000, data: 0x2000, stack: 0x1000, executable: 0x2000, tables: 3, locked: 0 };
 
 fn report(life: Life) -> Report<'static> {
-    Report { name: b"a\nb\\", life, process: 5, parent: 1, group: 4, session: 3, user: 1000, user_group: 1001, queued: 2, queue_limit: 16_384, signals: [1, 2, 3, 4, 5], switches: [6, 7], threads: 8 }
+    Report { name: b"a\nb\\", life, process: 5, parent: 1, tracer: 0, group: 4, session: 3, user: 1000, user_group: 1001, queued: 2, queue_limit: 16_384, signals: [1, 2, 3, 4, 5], switches: [6, 7], threads: 8 }
 }
 
 fn text(out: Vec<u8>) -> String {

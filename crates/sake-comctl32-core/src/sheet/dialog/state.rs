@@ -2,7 +2,7 @@
 
 use sake_save::Save;
 
-use super::messages::{PSN_APPLIED, PSN_HELP, PSN_APPLY, PSN_KILLACTIVE, PSN_QUERYCANCEL, PSN_RESET};
+use super::messages::{PSN_APPLIED, PSN_HELP, PSN_APPLY, PSN_KILLACTIVE, PSN_QUERYCANCEL, PSN_RESET, PSN_WIZBACK, PSN_WIZFINISH, PSN_WIZNEXT, PSH_WIZARD};
 use crate::sheet::layout;
 
 /// PROPSHEETHEADERA の、後で使う欄。
@@ -42,6 +42,13 @@ pub struct Sheet {
     pub resources: bool,
 }
 
+impl Sheet {
+    /// ウィザード形式か。
+    pub(super) const fn wizard(&self) -> bool {
+        self.options & PSH_WIZARD != 0
+    }
+}
+
 /// ページを作った後の、置き直すシート。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Frame {
@@ -79,7 +86,20 @@ pub enum After {
     Switching {
         /// 知らせを送るシート。
         closing: Closing,
+        /// 切り替えを頼んだもの。
+        answer: Asked,
     },
+}
+
+/// ページの切り替えを頼んだもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Asked {
+    /// PSM_SETCURSEL。TRUE を答える。
+    Selection,
+    /// ウィザードの戻る。0 を答える。
+    Back,
+    /// ウィザードの次へ。0 を答える。
+    Next,
 }
 
 /// シートの一つのページ。
@@ -89,6 +109,8 @@ pub struct Slot {
     pub copy: u32,
     /// ページのウィンドウ。作る前は 0。
     pub window: u32,
+    /// シートの中の置き場へ置いたか。前もって作ったページは、初めて見せる時に置く。
+    pub placed: bool,
 }
 
 /// 切り替えている途中のシート。
@@ -98,6 +120,19 @@ pub struct Switch {
     pub closing: Closing,
     /// 切り替える先の番号。
     pub index: u32,
+    /// 切り替えを頼んだもの。
+    pub answer: Asked,
+}
+
+/// 見せる先のページを用意している途中のシート。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Turn {
+    /// シートのウィンドウ。
+    pub hwnd: u32,
+    /// 見せる先の番号。
+    pub index: u32,
+    /// ページを見せて焦点を置いた後にすること。
+    pub after: After,
 }
 
 /// 開いているシート。
@@ -138,6 +173,9 @@ pub enum Notice {
     QueryCancel,
     Reset,
     Help,
+    WizardBack,
+    WizardNext,
+    WizardFinish,
 }
 
 impl Notice {
@@ -150,6 +188,9 @@ impl Notice {
             Self::QueryCancel => PSN_QUERYCANCEL,
             Self::Reset => PSN_RESET,
             Self::Help => PSN_HELP,
+            Self::WizardBack => PSN_WIZBACK,
+            Self::WizardNext => PSN_WIZNEXT,
+            Self::WizardFinish => PSN_WIZFINISH,
         }
     }
 
@@ -157,7 +198,7 @@ impl Notice {
     pub(super) const fn lparam(self) -> u32 {
         match self {
             Self::Apply | Self::Applied => 1,
-            Self::KillActive | Self::ApplyNow | Self::QueryCancel | Self::Reset | Self::Help => 0,
+            Self::KillActive | Self::ApplyNow | Self::QueryCancel | Self::Reset | Self::Help | Self::WizardBack | Self::WizardNext | Self::WizardFinish => 0,
         }
     }
 }

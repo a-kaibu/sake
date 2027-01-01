@@ -11,18 +11,20 @@ use sake_linux_core::jobcontrol;
 use sake_linux_core::waiting::{self, Found};
 use sake_linux_core::schedule::{self, Reap};
 use crate::stack::Identity;
-use crate::end::{End, Signal, state};
+use crate::end::{End, Signal};
 use crate::machine::Machine;
 use crate::errno::Errno;
 use crate::signals::{Cause, Queue, Sent};
 use super::options::Memories;
-use crate::run::table::{Run, Slot, Task, Zombie};
-use super::{SIGNAL_INFORMATION, Processes, hear, exit, failure, broken};
+use crate::run::table::{Run, Slot, Task, Waited, Zombie};
+use super::{SIGNAL_INFORMATION, Processes, hear, failure, broken};
 
 impl<M: Machine> Processes<M> {
     /// 番号 `pid` (グループ `own_group`) のプロセスの、`wanted` への今の答え。
     pub(super) fn reap(&self, pid: u32, own_group: u32, wanted: Await) -> Reap {
-        schedule::reap(self.tasks.children(pid, own_group, wanted).into_iter(), wanted.at_once)
+        let mut children = self.tasks.children(pid, own_group, wanted);
+        children.extend(self.mourning(pid, own_group, wanted));
+        schedule::reap(children.into_iter(), wanted.at_once)
     }
 
     /// `wanted` の答えが決まれば、終わった子を一つ受け取って答える。まだ待つなら `None`。
@@ -35,27 +37,11 @@ impl<M: Machine> Processes<M> {
         let child = match self.reap(pid, own, wanted) {
             Reap::Take(child) => child,
             Reap::NoChild => return Self::unanswered(memories, task, wanted, failure(Errno::NoChild)).map(Some),
-            Reap::Nothing => return Self::unanswered(memories, task, wanted, 0).map(Some),
+            Reap::Nothing => return Self::unanswered(memories, task, wanted, if wanted.would_block { failure(Errno::Again) } else { 0 }).map(Some),
             Reap::Wait => return Ok(None),
         };
         let kept = wanted.information.is_some_and(|information| information.kept);
-        let (word, (code, status), user, usage) = match self.tasks.get(child) {
-            Some(Slot::Zombie(zombie)) => {
-                let waited = (exit(&zombie.end)?.word(), exit(&zombie.end)?.child(), zombie.process.identity(&zombie.own).user, zombie.process.account.whole());
-                // (残す頼みなら、子はそのままで、使った量も足さない)
-                if !kept {
-                    self.tasks.remove(child);
-                    task.process.account.children = task.process.account.children.joined(waited.3);
-                    disk.files.forget(sake_files::Process(child)).map_err(broken)?;
-                }
-                waited
-            }
-            Some(Slot::Live(_) | Slot::Lent(_)) => {
-                let waited = self.tasks.waited(child, wanted, kept).ok_or(state("知らせる変化が無い"))?;
-                (waited.change.word(), waited.change.child(), waited.user, waited.usage)
-            }
-            None => return Err(state("知らせる子が無い")),
-        };
+        let Waited { word, child: (code, status), user, usage } = self.receive(task, disk, child, kept, wanted)?;
         if wanted.status_at != 0 {
             let mut memory = memories.of(task.placed.process)?;
             if memory.copy_out(wanted.status_at, &word.to_le_bytes())? < 4 {
@@ -106,6 +92,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 子は番号 1 の子になり、親に SIGCHLD を送る。親が待つなら終わり方が残る @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, disk — 途中まで放して止まる (実行は終わる)
     pub(super) fn over<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, (end, now): (End, u64)) -> Result<(), End> {
+        self.mourn_siblings(&task, &end)?;
         let leader = self.dismiss(memories, &mut task)?;
         // (先に終わったか、ここで終わらせた長のスレッドが、受け取られるまで残る)
         let own = match (leader, task.process.departed) {
@@ -123,8 +110,11 @@ impl<M: Machine> Processes<M> {
         let alive = self.tasks.alive();
         if let Some(next) = alive {
             disk.files.exit(sake_files::Process(next)).map_err(broken)?;
+            disk.files.process_ended(pid); // (指す pidfd が読めるようになる)
             self.notify.settle(&mut disk.files);
         }
+        self.release_tracees(pid)?;
+        self.release_zombies(disk, pid)?;
         self.orphan(disk, pid)?;
         self.hang_up(&attached);
         self.deliver_raised(None, disk);
@@ -132,28 +122,14 @@ impl<M: Machine> Processes<M> {
             self.ended = Some(end);
             return Ok(());
         }
-        let identity = task.process.identity(&own);
-        let parent = identity.parent;
-        let kept = match self.tasks.leader(parent) {
-            Some(leader) => {
-                let table::Held { state: held, entry: other } = self.tasks.thread_mut(leader).ok_or(state("スレッドの無いプロセス"))?;
-                let (code, value) = exit(&end)?.child();
-                let ticks = low32(task.process.account.own.ticks());
-                // (SIGCHLD の既定は無視なので、送って終わることは無い)
-                match other.strand.signals.send(&mut held.handlers, Signal::CHILD, Cause::Child { code, process: pid, user: identity.user, status: value, ticks }, Queue::Process) {
-                    Sent::Ends | Sent::Passed | Sent::Full => {}
-                }
-                held.handlers.keeps_children()
-            }
-            // (終わって受け取られていない親には、知らせない)
-            None => false,
-        };
-        if kept {
-            self.tasks.insert(pid, Slot::Zombie(Zombie { own, process: task.process, signals: task.signals, end }));
-        } else if alive.is_some() {
-            disk.files.forget(sake_files::Process(pid)).map_err(broken)?;
+        let parent = task.process.identity(&own).parent;
+        // (親でない追う側が居れば、受け取るまで親には知らせない)
+        let tracer = own.trace.map(|tracee| tracee.tracer()).filter(|tracer| *tracer != parent && self.tasks.leader(*tracer).is_some());
+        let zombie = Zombie { own, process: task.process, signals: task.signals, end, tracer };
+        match tracer {
+            Some(tracer) => self.await_tracer(pid, tracer, zombie),
+            None => self.report_ended(disk, pid, zombie),
         }
-        Ok(())
     }
 
     /// プロセス `process` が止まるか続いたことを、親に SIGCHLD で知らせる。`caller` は表から外れている呼んだプロセス。
@@ -181,11 +157,13 @@ impl<M: Machine> Processes<M> {
 
     /// 表から外れているスレッド `task` のプロセスを `signal` で止めて、表へ戻し、親に知らせる。
     pub(super) fn halt(&mut self, mut task: Task<M::Cpu>, signal: Signal) {
+        let pid = task.process.number();
         let stopped = task.process.job.stop(signal);
         let (identity, ticks) = (task.process.identity(&task.own), low32(task.process.account.own.ticks()));
         self.tasks.put(task, Run::Ready);
         if stopped {
             self.notify(None, identity, ticks, jobcontrol::Change::Stopped(signal));
+            self.join_stop(pid, signal);
         }
     }
 
@@ -209,6 +187,7 @@ impl<M: Machine> Processes<M> {
         }
         let Some(job) = self.tasks.job(member.process) else { return false };
         job.stop(signal);
+        self.join_stop(member.process, signal);
         self.tell_parent(None, member.process, jobcontrol::Change::Stopped(signal));
         true
     }
@@ -286,7 +265,16 @@ impl<M: Machine> Processes<M> {
                     }
                     None
                 }
-                Some(Slot::Zombie(zombie)) => Some(zombie.process.member().parent),
+                Some(Slot::Zombie(zombie)) => {
+                    let parent = zombie.process.member().parent;
+                    // (追う側がまだ受け取っていなければ、残して番号 1 の子にする)
+                    if parent == pid && zombie.tracer.is_some() {
+                        zombie.process.adopted();
+                        None
+                    } else {
+                        Some(parent)
+                    }
+                }
                 Some(Slot::Lent(_)) | None => None,
             };
             if ended == Some(pid) {

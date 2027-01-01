@@ -88,6 +88,13 @@ impl Interface {
                         items.push(Item::Custom { id: object.id, class });
                     }
                 }
+                // 自分のクラスの物。元が `NSObject` なら `-init` で作る (部品の下のクラスは作り方が違う)。
+                b"NSClassSwapper" => {
+                    if object.string(b"NSOriginalClassName")? != "NSObject" {
+                        return Err(Unread::Class(object.string(b"NSOriginalClassName")?));
+                    }
+                    items.push(Item::Custom { id: object.id, class: object.string(b"NSClassName")? });
+                }
                 b"NSWindowTemplate" => items.push(Item::Window(views::window(object, &visible)?)),
                 b"NSMenu" => items.push(Item::Menu(menus::menu(object, &mut Path::default())?)),
                 _ => return Err(Unread::Class(name(object))),

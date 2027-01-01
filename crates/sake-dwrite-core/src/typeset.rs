@@ -79,6 +79,8 @@ pub struct Piece {
     pub object: u32,
     /// 書体の詰める組の初めになれるグリフの並びに含まれる。
     pub paired: bool,
+    /// 代わりの書体で書く: 書式の家族に無い字か、家族の名前が集まりに無い。
+    pub stood: bool,
 }
 
 /// 一つの書体で書く、続く文字。
@@ -96,6 +98,8 @@ struct Strip<'a> {
     bare: bool,
     /// 行の中のオブジェクト (字の並びは 0)。
     object: u32,
+    /// 代わりの書体で書く (書式の家族に無い字か、家族の名前が集まりに無い)。
+    stood: bool,
 }
 
 /// 書体 `look` の大きさ `size` の行の寸法と、GDI に合わせるなら送り幅の元。
@@ -110,21 +114,38 @@ fn risen<'a>(setting: &Setting<'a>, compatible: Option<Compatible>, (look, size)
     Ok((fit.rise([ascent, descent])?, Some(fit)))
 }
 
+/// 集まりに無い名前の家族の代わりに Windows が行の寸法と既定の字に使う家族。
+const STAND_IN: &str = "Segoe UI";
+
+/// 範囲の書式の家族。
+#[derive(Debug, Clone, Copy)]
+struct Based {
+    /// 字の書体を探す初めの家族。名前の家族が集まりに無ければ `None` (Windows の代わりの書体の表から選ぶ)。
+    named: Option<&'static FamilyRow>,
+    /// 頼まれた形に最も合う書体。名前の家族が無ければ [`STAND_IN`] のもの。
+    look: Look,
+}
+
 /// 範囲の書式 `style` の家族と、頼まれた形に最も合う書体。
 ///
 /// # 契約
-/// - 拒む: 集まりに無い家族か、書体の無い家族なら `End`
-/// - 後: 家族の行と書体 @test(sake::guests dwheight::the_default_host_matches_windows)
-fn base_of(setting: &Setting<'_>, factory: u32, style: &Style) -> Result<(&'static FamilyRow, Look), Halt> {
+/// - 拒む: 名前の家族も代わりの家族も無い集まりか、書体の無い家族なら `End`
+/// - 後: 家族の行と書体 @test(sake::guests dwheight::the_default_host_matches_windows) @test(sake::guests dwabs::the_default_host_matches_windows)
+fn base_of(setting: &Setting<'_>, factory: u32, style: &Style) -> Result<Based, Halt> {
     let (model, renewed) = if style.collection == 0 {
         (Asked::USUAL.model, setting.table.renewed(factory).ok_or_else(|| refused(DwriteCase::NotObject))?)
     } else {
         setting.table.collection(ComObject(style.collection)).ok_or_else(|| refused(DwriteCase::NotObject))?
     };
     let rows = rows(setting.machine, model, renewed);
-    let row = family_named(rows, &style.family).and_then(|index| rows.get(index)).ok_or_else(|| refused(DwriteCase::AbsentLayoutFamily))?;
+    let found = |name: &[u16]| family_named(rows, name).and_then(|index| rows.get(index));
+    let named = found(&style.family);
+    let row = match named {
+        Some(row) => row,
+        None => found(&STAND_IN.encode_utf16().collect::<Vec<_>>()).ok_or_else(|| refused(DwriteCase::AbsentLayoutFamily))?,
+    };
     let look = first_match(row, wanted(style)).ok_or_else(|| refused(DwriteCase::EmptyFamily))?;
-    Ok((row, look))
+    Ok(Based { named, look })
 }
 
 /// 書式 `style` の頼む形。
@@ -148,32 +169,33 @@ fn strips<'a>(setting: &Setting<'_>, layout: &'a Layout) -> Result<Vec<Strip<'a>
             break;
         }
         let style = span.value;
-        let (row, base) = base_of(setting, layout.factory, style)?;
+        let Based { named, look: base } = base_of(setting, layout.factory, style)?;
         if style.inline != 0 {
-            strips.push(Strip { first: at, end, style, look: base, bare: false, object: style.inline });
+            strips.push(Strip { first: at, end, style, look: base, bare: false, object: style.inline, stood: named.is_none() });
             continue;
         }
         let start = strips.len();
         while let Some(found) = ahead(&layout.text, at..end) {
             let Ahead { point, next, stop, .. } = found;
             if is_bare(point) {
-                strips.push(Strip { first: at, end: next, style, look: base, bare: true, object: 0 });
+                strips.push(Strip { first: at, end: next, style, look: base, bare: true, object: 0, stood: named.is_none() });
                 at = next;
                 continue;
             }
             let text = layout.text.get(at..stop).absent_default(Absent::PastEnd).to_vec();
             let tongue = tongue_of(setting.user, style.locale.clone()).ok_or_else(|| refused(DwriteCase::StrangeSource))?;
-            let wish = Wish { base: Some(row), wanted: wanted(style), tongue: Some(Spoken { tongue, reach: text.len() }), length: text.len(), answers: &[text] };
+            let wish = Wish { base: named, wanted: wanted(style), tongue: Some(Spoken { tongue, reach: text.len() }), length: text.len(), answers: &[text] };
             let lookup = Lookup { tables: setting.fallbacks, files: setting.files, rows: rows(setting.machine, Asked::USUAL.model, setting.table.renewed(layout.factory).ok_or_else(|| refused(DwriteCase::NotObject))?) };
-            let (taken, look) = match covering(lookup, wish) {
-                Ok(Some((taken, Cover::Base(_, look) | Cover::Stand(_, look)))) => (taken, look),
+            let (taken, look, stand) = match covering(lookup, wish) {
+                Ok(Some((taken, Cover::Base(_, look)))) => (taken, look, false),
+                Ok(Some((taken, Cover::Stand(_, look)))) => (taken, look, true),
                 Ok(Some((_, Cover::Nothing(_))) | None) | Err(fallback::Halt::Text(_) | fallback::Halt::Locale) => return Err(refused(DwriteCase::UncoveredCharacter)),
                 Err(fallback::Halt::Stop(halt)) => return Err(halt),
             };
             let reached = found.reached(taken);
             match strips.get_mut(start..).and_then(|strips| strips.last_mut()) {
                 Some(before) if before.look == look && !before.bare && before.object == 0 => before.end = reached,
-                Some(_) | None => strips.push(Strip { first: at, end: reached, style, look, bare: false, object: 0 }),
+                Some(_) | None => strips.push(Strip { first: at, end: reached, style, look, bare: false, object: 0, stood: stand || named.is_none() }),
             }
             at = reached;
         }
@@ -195,7 +217,7 @@ fn joined((strip, rise, backward): (&Strip<'_>, Rise, bool), run: &Run<'_>, grai
         let (Some(head), Some(last)) = (held.first(), held.last()) else { continue };
         let drawn = run.glyphs.get(glyphs).absent_default(Absent::PastEnd).iter().map(|(glyph, _)| *glyph).collect();
         let cluster = Cluster { width: 0.0, length: units_in(held), role: head.role, wraps: last.wraps, forced: false };
-        pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: head.points.first().copied().absent_default(Absent::Empty), drawn, object: 0, paired: run.paired });
+        pieces.push(Piece { cluster, rise, size, look: strip.look, shift: 0.0, point: head.points.first().copied().absent_default(Absent::Empty), drawn, object: 0, paired: run.paired, stood: strip.stood });
     }
     if !strip.bare {
         for piece in &mut pieces {
@@ -240,7 +262,7 @@ pub(crate) fn pieces(setting: &Setting<'_>, layout: &Layout) -> Result<(Vec<Piec
     }
     preceded(&mut pieces, measured_objects)?;
     let last = layout.styles.at(narrow(layout.text.len())?).value;
-    let (empty, _) = risen(setting, layout.compatible, (base_of(setting, layout.factory, last)?.1, last.size), gap)?;
+    let (empty, _) = risen(setting, layout.compatible, (base_of(setting, layout.factory, last)?.look, last.size), gap)?;
     Ok((pieces, empty))
 }
 

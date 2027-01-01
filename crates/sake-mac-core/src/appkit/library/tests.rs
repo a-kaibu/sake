@@ -32,7 +32,7 @@ proptest! {
             let text = [*name, b"\0"].concat();
             prop_assert!(page.data.get(start..).is_some_and(|rest| rest.starts_with(&text)));
         }
-        for at in [page.shared, page.note, page.manager] {
+        for at in [page.shared, page.manager] {
             let start = usize::try_from(at.wrapping_sub(data)).unwrap();
             let isa = u64::from_le_bytes(*page.data.get(start..).unwrap().first_chunk().unwrap());
             prop_assert!(runtime.is_class(isa));

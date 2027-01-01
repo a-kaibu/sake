@@ -6,13 +6,16 @@ use sake_winapi::step::Halt;
 
 use super::{process, refused};
 use crate::borrow::Surfaces;
-use crate::codes::DD_OK;
+use crate::codes::{DD_OK, DDERR_NOTFOUND, E_FAIL, E_NOTIMPL};
+use crate::transfer::texture::{Pair, load_texture};
 use crate::device7::early::{set_light_state, set_render_state_early};
 use crate::execute::slots::{Gathered, Slots};
 use crate::execute::{Op, Status, decode};
 
 /// D3DRENDERSTATE_FILLMODE。
 const FILL_MODE: u32 = 8;
+/// 転送元より段の少ないテクスチャへの TEXTURELOAD の答え。
+const D3DERR_EXECUTE_TEXTURE_LEVELS: u32 = 0x8876_02d5;
 /// 辿る命令の数の上限。後ろへ飛ぶ分岐は受けないので、実行バッファの命令はこれより少ない。
 const STEPS: usize = 0x1_0000;
 
@@ -42,8 +45,8 @@ pub(super) enum Event {
     Draw(Drawn),
     /// EXIT (か飛び先のない分岐) に着いた。
     Exit,
-    /// MATRIXLOAD で打ち切った。
-    Failed,
+    /// MATRIXLOAD か失敗した TEXTURELOAD で打ち切った。値は Execute の答え。
+    Failed(u32),
 }
 
 /// 描く命令。
@@ -119,10 +122,17 @@ impl<'a> Walk<'a> {
                 }
                 Op::Load(dest, source) => {
                     self.load(state, dest, source)?;
-                    return Ok(Event::Failed);
+                    return Ok(Event::Failed(E_FAIL));
+                }
+                Op::TextureLoads(records) => {
+                    for record in records {
+                        if let Some(answer) = self.texture_load(state, record)? {
+                            return Ok(Event::Failed(answer));
+                        }
+                    }
                 }
                 Op::Branch(branch) => {
-                    if !branch.taken(state.table.early_of(self.core)?.executed.status) {
+                    if !branch.taken(state.table.early_of(self.core)?.executed.status()) {
                         continue;
                     }
                     if branch.offset == 0 {
@@ -155,6 +165,20 @@ impl<'a> Walk<'a> {
         matrices.set(dest, value).map_err(|_refusal| refused())
     }
 
+    /// TEXTURELOAD の記録一つ。写せなければ Execute の答え (guest/d3d1texload.golden)。
+    fn texture_load(&self, state: &mut Surfaces<'_>, (to, from): (u32, u32)) -> Result<Option<u32>, Halt> {
+        if self.mode == Mode::Pick {
+            return Err(refused());
+        }
+        let [to, from] = [to, from].map(|handle| state.table.handles.core_of(handle));
+        match load_texture(state, Pair { to, from })? {
+            DD_OK => Ok(None),
+            E_NOTIMPL => Ok(Some(E_NOTIMPL)),
+            DDERR_NOTFOUND => Ok(Some(D3DERR_EXECUTE_TEXTURE_LEVELS)),
+            _ => Err(refused()),
+        }
+    }
+
     fn multiply(&self, state: &mut Surfaces<'_>, dest: u32, left: u32, right: u32) -> Result<(), Halt> {
         let matrices = &mut state.table.early_mut(self.core)?.matrices;
         let left = matrices.get(left).map_err(|_refusal| refused())?;
@@ -174,7 +198,7 @@ impl<'a> Walk<'a> {
                 records.into_iter().try_for_each(|record| process::process(state, self, record))
             }
             Op::Status(status) => self.set_status(state, status),
-            Op::Draw { .. } | Op::Load(..) | Op::Branch(_) | Op::Exit => Err(refused()),
+            Op::Draw { .. } | Op::Load(..) | Op::TextureLoads(_) | Op::Branch(_) | Op::Exit => Err(refused()),
         }
     }
 
@@ -210,7 +234,7 @@ impl<'a> Walk<'a> {
         }
         let executed = &mut state.table.early_mut(self.core)?.executed;
         if flags & 1 != 0 {
-            executed.status = status;
+            executed.set_status(status);
         }
         if flags & 2 != 0 {
             executed.set(extent);

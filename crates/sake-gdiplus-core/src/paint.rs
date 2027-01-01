@@ -13,6 +13,7 @@ pub mod picture;
 pub mod polygon;
 pub mod print;
 pub mod regions;
+pub mod splines;
 pub mod visible;
 mod shaped;
 #[cfg(test)]

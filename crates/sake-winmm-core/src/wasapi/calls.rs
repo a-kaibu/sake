@@ -2,8 +2,10 @@
 
 pub mod control;
 pub mod enumeration;
+pub mod events;
 pub mod formats;
 pub mod pending;
+pub mod prepare;
 pub mod properties;
 pub mod render;
 pub mod streaming;
@@ -31,6 +33,8 @@ sake_core::cases! {
         EndpointName = "終端の番号の形でない、波括弧で始まる名前",
         Property = "測っていない音の終端の項目",
         ReleaseFlags = "測っていない旗の IAudioRenderClient::ReleaseBuffer",
+        Initialize = "測っていない旗の組み合わせ・周期・長さの IAudioClient::Initialize",
+        Event = "イベントでないハンドルか、知らせを使わないクライアントへの無いハンドルの IAudioClient::SetEventHandle",
         Exclusive = "排他モードの音の流れ",
         Format = "測っていない形の WAVEFORMATEX",
         Activation = "CLSCTX_INPROC_SERVER・CLSCTX_LOCAL_SERVER・CLSCTX_ALL の他の文脈か、引数の付いた IMMDevice::Activate",
@@ -87,6 +91,24 @@ pub enum Wanting {
     },
     /// 参照の無くなった物を片付ける。
     Dispose(Vec<Gone>),
+    /// 音の区画を `len` バイトの領域に確保する (取れなければ答えは 0)。
+    Pages(u32),
+    /// クライアント `client` の流れをホストに開く (16 ビット)。
+    Open {
+        /// クライアント。
+        client: u32,
+        /// 周波数。
+        rate: u32,
+        /// チャンネルの数。
+        channels: u16,
+    },
+    /// クライアント `client` の知らせのスレッドを作り、イベントを持つ。
+    Pace {
+        /// クライアント。
+        client: u32,
+        /// イベントの資源。
+        event: ObjectId,
+    },
     /// 知らせのスレッドを起こす。
     Wake(ObjectId),
     /// クライアント `client` の流れから装置が取ったフレームをホストへ渡す。

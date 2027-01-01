@@ -3,7 +3,9 @@
 //! guest/d2dfilter.golden、
 //! guest/d2dtone.golden、
 //! guest/d2dtransfer.golden、
-//! guest/d2dtile.golden)。
+//! guest/d2dtile.golden、
+//! guest/d2dmove.golden、
+//! guest/d2dkernel.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::blit::{Blit, Composite};
@@ -69,10 +71,18 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
         Effect::Affine { warp, nearest, hard, input } => {
             let sampling = Sampling::of(Choice { nearest, hard }).ok_or(D2d1Case::UnmeasuredEffect)?;
             let (image, [left, top]) = warped(picture(painting, input)?, warp, sampling).ok_or(D2d1Case::UnmeasuredEffect)?;
-            let mut placed = placed(canvas, &image, offset)?;
-            let [x, y] = placed.origin;
-            placed.origin = [x.saturating_add(left), y.saturating_add(top)];
-            Ok(Some(laid(canvas, image, placed)))
+            shifted(canvas, image, ([left, top], offset))
+        }
+        Effect::Scale { scaling, nearest, hard, input } => {
+            let warp = scaling.warp().ok_or(D2d1Case::UnmeasuredEffect)?;
+            planned(painting, canvas, Effect::Affine { warp, nearest, hard, input }, offset)
+        }
+        // 長方形の左上をずれの所へ置く。
+        Effect::Atlas { area: [left, top, right, bottom], input } => {
+            let pixels = picture(painting, input)?;
+            let Aligned { origin: [x, y], part: [_, _, wide, high] } = placed(canvas, pixels, offset)?;
+            let placed = Aligned { origin: [x.saturating_sub(left), y.saturating_sub(top)], part: [left, top, right.min(wide), bottom.min(high)] };
+            Ok(Some(laid(canvas, pixels.clone(), placed)))
         }
         Effect::Arithmetic { coefficients, inputs: [first, second] } => {
             let pair = Pair { first: picture(painting, first)?, second: picture(painting, second)? };
@@ -97,6 +107,10 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
             let [wide, high] = image.pixels().map(u32::cast_signed);
             let origin = [canvas.area.left.cast_signed(), canvas.area.top.cast_signed()];
             Ok(Some(laid(canvas, image, Aligned { origin, part: [0, 0, wide, high] })))
+        }
+        Effect::Neighbor { neighborhood, input } => {
+            let (image, [left, top]) = neighborhood.laid(picture(painting, input)?).ok_or(D2d1Case::UnmeasuredEffect)?;
+            shifted(canvas, image, ([left, top], offset))
         }
         Effect::Blend { mode, inputs: [first, second] } => {
             let pair = Pair { first: picture(painting, first)?, second: picture(painting, second)? };
@@ -136,6 +150,14 @@ fn placed(canvas: &Canvas, pixels: &Image, offset: Option<[Real; 2]>) -> Result<
     let offset = offset.absent(Absent::Omitted, [Real::ZERO; 2]);
     let placement = Placement { matrix: canvas.matrix, scale: [Real::ONE; 2], offset, rectangle: None, pixels: pixels.pixels() };
     aligned(placement).ok_or(D2d1Case::UnmeasuredEffect)
+}
+
+/// 左上が入力の `shift` にある画 `image` を、ずれ `offset` で描く命令。
+fn shifted(canvas: &Canvas, image: Image, ([left, top], offset): ([i32; 2], Option<[Real; 2]>)) -> Result<Option<Step>, D2d1Case> {
+    let mut placed = placed(canvas, &image, offset)?;
+    let [x, y] = placed.origin;
+    placed.origin = [x.saturating_add(left), y.saturating_add(top)];
+    Ok(Some(laid(canvas, image, placed)))
 }
 
 /// 画 `image` を重ねる命令。

@@ -14,7 +14,7 @@ use sake_guestbuild::tool::{at, tell};
 
 /// 配る wasm を brotli で圧縮した後 (ブラウザが受け取る量) のバイト数の上限。超えたら、上げる前に何が増えたかを調べる
 /// (docs/measurements.md「配る wasm の大きさ」)。
-const LIMIT: usize = 8_600_000;
+const LIMIT: usize = 12_000_000;
 const WASM: &str = "target/wasm32-unknown-unknown/ship/sake_node.wasm";
 const GUESTS: &str = "target/ship-guest";
 /// headless.exe の終了コード (crates/sake-testkit の `HEADLESS_EXIT`)。

@@ -46,6 +46,8 @@ pub enum Case {
     Sort,
     /// macOS の答えを作る計算を特定できていない数学関数。
     Math,
+    /// 覚えていない semaphore か、壁時計の `dispatch_time_t`。
+    Semaphore,
 }
 
 /// 記録に残す名前の、長い方を切った写し。

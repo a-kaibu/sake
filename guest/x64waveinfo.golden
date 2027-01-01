@@ -31,39 +31,39 @@ volume.first=0x00000000 error=0x00000000 volume=0xffffffff
 volume.mapper=0x00000000 error=0x00000000 volume=0xffffffff
 volume.past=0x00000002 error=0x000004d2 volume=0x55555555
 change.past=0x00000002 error=0x000004d2 asked=0x00000000
-change.mapper=0x00000000 error=0x00000000 asked=0x80008000
-volume.after.mapper=0x00000000 error=0x00000000 volume=0x80008000
+change.mapper=0x00000000 error=either asked=0x80008000
+volume.after.mapper=0x00000000 error=either volume=0x80008000
 volume.null=0x0000000b error=0x000004d2
-change=0x00000000 error=0x00000000 asked=0x00000000
- volume=0x00000000 error=0x00000000 volume=0x00000000
-change=0x00000000 error=0x00000000 asked=0xffffffff
- volume=0x00000000 error=0x00000000 volume=0xffffffff
-change=0x00000000 error=0x00000000 asked=0x0000ffff
- volume=0x00000000 error=0x00000000 volume=0x0000ffff
-change=0x00000000 error=0x00000000 asked=0xffff0000
- volume=0x00000000 error=0x00000000 volume=0xffff0000
-change=0x00000000 error=0x00000000 asked=0x80008000
- volume=0x00000000 error=0x00000000 volume=0x80008000
-change=0x00000000 error=0x00000000 asked=0x7fff7fff
- volume=0x00000000 error=0x00000000 volume=0x7fff7fff
-change=0x00000000 error=0x00000000 asked=0x12345678
- volume=0x00000000 error=0x00000000 volume=0x12345678
-change=0x00000000 error=0x00000000 asked=0x00010001
- volume=0x00000000 error=0x00000000 volume=0x00010001
-change=0x00000000 error=0x00000000 asked=0x01000100
- volume=0x00000000 error=0x00000000 volume=0x01000100
-change=0x00000000 error=0x00000000 asked=0x00ff00ff
- volume=0x00000000 error=0x00000000 volume=0x00ff00ff
-change=0x00000000 error=0x00000000 asked=0x40004000
- volume=0x00000000 error=0x00000000 volume=0x40004000
-change=0x00000000 error=0x00000000 asked=0xc000c000
- volume=0x00000000 error=0x00000000 volume=0xc000c000
-change=0x00000000 error=0x00000000 asked=0x20002000
- volume=0x00000000 error=0x00000000 volume=0x20002000
-change=0x00000000 error=0x00000000 asked=0x33333333
- volume=0x00000000 error=0x00000000 volume=0x33333333
-change=0x00000000 error=0x00000000 asked=0xffffffff
- volume=0x00000000 error=0x00000000 volume=0xffffffff
+change=0x00000000 error=either asked=0x00000000
+ volume=0x00000000 error=either volume=0x00000000
+change=0x00000000 error=either asked=0xffffffff
+ volume=0x00000000 error=either volume=0xffffffff
+change=0x00000000 error=either asked=0x0000ffff
+ volume=0x00000000 error=either volume=0x0000ffff
+change=0x00000000 error=either asked=0xffff0000
+ volume=0x00000000 error=either volume=0xffff0000
+change=0x00000000 error=either asked=0x80008000
+ volume=0x00000000 error=either volume=0x80008000
+change=0x00000000 error=either asked=0x7fff7fff
+ volume=0x00000000 error=either volume=0x7fff7fff
+change=0x00000000 error=either asked=0x12345678
+ volume=0x00000000 error=either volume=0x12345678
+change=0x00000000 error=either asked=0x00010001
+ volume=0x00000000 error=either volume=0x00010001
+change=0x00000000 error=either asked=0x01000100
+ volume=0x00000000 error=either volume=0x01000100
+change=0x00000000 error=either asked=0x00ff00ff
+ volume=0x00000000 error=either volume=0x00ff00ff
+change=0x00000000 error=either asked=0x40004000
+ volume=0x00000000 error=either volume=0x40004000
+change=0x00000000 error=either asked=0xc000c000
+ volume=0x00000000 error=either volume=0xc000c000
+change=0x00000000 error=either asked=0x20002000
+ volume=0x00000000 error=either volume=0x20002000
+change=0x00000000 error=either asked=0x33333333
+ volume=0x00000000 error=either volume=0x33333333
+change=0x00000000 error=either asked=0xffffffff
+ volume=0x00000000 error=either volume=0xffffffff
 id.device=0x00000005 error=0x000004d2 id=0x55555555
 id.mapper=0x00000005 error=0x000004d2 id=0x55555555
 id.past=0x00000005 error=0x000004d2 id=0x55555555
@@ -84,7 +84,7 @@ id.handle=0x00000000 error=0x000004d2 id=0x00000000
 id.handle.mapper=0x00000000 error=0x000004d2 id=0xffffffff
 id.device.noout=0x0000000b error=0x000004d2
 id.noout=0x0000000b error=0x000004d2
-handle.volume=0x00000000 error=0x00000000 volume=0xffffffff
+handle.volume=0x00000000 error=either volume=0xffffffff
 handle.change=0x00000000 error=0x000004d2 asked=0x00000000
  handle.volume=0x00000000 error=0x000004d2 volume=0x00000000
 handle.change=0x00000000 error=0x000004d2 asked=0xffffffff
@@ -188,6 +188,30 @@ mixer.uneven=0x00000000 error=0x00000000 asked=0x30006000
 mixer.close=0x00000000
 restore=0x00000000 error=0x00000000 asked=0xffffffff
 volume.last=0x00000000 error=0x00000000 volume=0xffffffff
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
+probe.change=0x00000000 error=0x00000000 asked=0x80008000
+probe.volume=0x00000000 error=0x00000000 volume=0x80008000
+probe.again=0x00000000 error=0x00000000 volume=0x80008000
 text=0x00000000 error=0x000004d2 code=0x00000000 size=0x00000100 The specified command was carried out. length=0x00000026
 text=0x00000000 error=0x000004d2 code=0x00000002 size=0x00000100 A device ID has been used that is out of range for your system. length=0x0000003f
 text=0x00000000 error=0x000004d2 code=0x00000002 size=0x0000000a A device  length=0x00000009

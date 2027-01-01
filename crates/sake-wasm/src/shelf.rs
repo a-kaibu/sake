@@ -13,6 +13,11 @@ use crate::abi::{Linked, Slot, Span};
 use crate::cache::{Cache, Cold, Limits, guarded};
 use crate::links::{Chain, Claim};
 
+mod moves;
+mod parked;
+pub(crate) use self::parked::{Image, Kept};
+use self::parked::{Pages, Parked};
+
 /// ブロックの module を読み込み、つなぎの表に置く実行器 (番地の型 `A` の他は、CPU によらない部分)。
 pub trait Loader<A> {
     /// 読み込んだ module。
@@ -66,6 +71,11 @@ pub trait Loader<A> {
 
 /// 置くブロックの中身。
 pub(crate) trait Placed<A> {
+    /// 翻訳が命令のバイトの他に当てにした CPU の状態 (これが違えば、置き場の外から戻さない)。
+    type Assumed: Copy + PartialEq;
+    /// # 契約
+    /// - 後: 翻訳したときの、当てにした状態 @test(a_block_returns_only_under_the_same_empty_segments)
+    fn assumed(&self) -> Self::Assumed;
     /// 命令が占めるバイト。
     ///
     /// # 契約
@@ -104,37 +114,21 @@ pub(crate) struct Shelf<E, M, A, P, T> {
     pub(crate) cold: Cold<A>,
     /// 実行した命令の内訳。
     pub(crate) stats: Stats,
+    /// 別のメモリに切り替わる前に置いていたブロック。
+    parked: Parked<A, M, T>,
+    /// 置いたブロックと [`Shelf::parked`] のブロックが分け合う、頁の内容。
+    pages: Pages<P>,
 }
 
 impl<E, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E, M, A, P, T> {
     /// # 契約
     /// - 後: 実行器 `engine` で、上限 `limits` の、何も置いていない置き場 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub(crate) const fn new(engine: E, limits: Limits) -> Shelf<E, M, A, P, T> {
-        Shelf { engine, blocks: Cache::new(limits), space: None, chain: Chain::new(), cold: Cold::new(), stats: Stats::ZERO }
+        Shelf { engine, blocks: Cache::new(limits), space: None, chain: Chain::new(), cold: Cold::new(), stats: Stats::ZERO, parked: Parked::new(), pages: Pages::new() }
     }
 }
 
 impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E, M, A, P, T> {
-    /// 実行を始める。違うメモリなら置き場を空にし、前の実行の終わりに封じた印が保たれていなければ (実行の合間にホストが
-    /// つないだブロックの頁を書いた、境界・対応が変わった) つなぎを外す。保たれていればつなぎと見張りを残す (API の
-    /// 呼び出しや実行量の区切りで戻るたびにつなぎ直さない)。
-    ///
-    /// # 契約
-    /// - 後: 別のメモリなら置き場を空にしてコードの頁を外す。前の実行の終わりに封じた印が保たれていればつなぎを残し、そうでなければ外して見張りも外す @test(links_survive_between_runs_until_what_they_rely_on_changes) @test(another_memory_with_the_same_generations_is_translated_again)。別のメモリなら真 (番地で覚えたことは、もう当てはまらない)
-    pub(crate) fn resume<B: Backing<A, P>>(&mut self, bus: &mut B, gate: Option<Gate<A>>) -> bool {
-        let other = self.space != Some(bus.space());
-        if other {
-            self.forget();
-            bus.release_code();
-            self.space = Some(bus.space());
-        }
-        if !self.chain.resume(bus, gate) {
-            self.unlink();
-            bus.unwatch();
-        }
-        other
-    }
-
     /// つなぎを全て外す (module を返す前、置き場が変わる前)。
     pub(crate) fn unlink(&mut self) {
         if !self.chain.is_empty() {
@@ -209,18 +203,6 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
         }
     }
 
-    /// 置いているブロックを全て捨て、module を実行器へ返す。
-    ///
-    /// # 契約
-    /// - 後: つなぎを外し、置いているブロックを全て捨てて module を実行器へ返し、冷たい入口の数も忘れる @test(another_memory_with_the_same_generations_is_translated_again)
-    pub(crate) fn forget(&mut self) {
-        self.unlink();
-        for module in self.blocks.drain() {
-            self.engine.release(module);
-        }
-        self.cold.clear();
-    }
-
     /// `size` バイトの module を読み込めるように、上限に届くなら時計の順 (CLOCK) でブロックを追い出す。前に
     /// 針が通ってから使った (入口から呼んだ・いまつないでいる) ブロックは印を消して一周だけ残し、使っていない
     /// ブロックから追い出す。追い出す順は置いたブロックの番地と使った印だけで決まる (実行ごとに同じ)。全て
@@ -230,7 +212,12 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
     /// # 契約
     /// - 後: ブロックの数か、実行器が持つバイト数に `size` を足したものが上限に届くなら、つなぎを外し、上限の 1/16 の余りができるまで針の位置から使っていないブロックを追い出して (使ったブロックは印を消して飛ばす) 追い出した回数に数える。置き場が空になったら冷たい入口の数を忘れてコードの頁を外す @test(a_full_cache_keeps_the_blocks_in_use) @test(a_full_cache_rarely_drops_the_links) @test(any_cache_limits_run_the_same_as_the_reference)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, usize, &mut R) -> ())]
-    fn make_room<B: Backing<A, P>, R: Meter + ?Sized>(&mut self, bus: &mut B, size: usize, meter: &mut R) {
+    pub(super) fn make_room<B: Backing<A, P>, R: Meter + ?Sized>(&mut self, bus: &mut B, size: usize, meter: &mut R) {
+        // 置き場の外のブロックから先に返す。
+        while self.blocks.full(self.engine.held(), size) {
+            let Some(module) = self.parked.pop() else { break };
+            self.engine.release(module);
+        }
         if !self.blocks.full(self.engine.held(), size) {
             return;
         }
@@ -252,13 +239,14 @@ impl<E: Loader<A, Module = M>, M, A: Linked, P: PageOf<A>, T: Placed<A>> Shelf<E
     }
 
     /// 読み込んだ module を置く。三頁以上を占めるブロックは置かず、module を返して `false`。
-    fn insert<B: Backing<A, P>>(&mut self, bus: &mut B, content: T, module: M, gate: Option<Gate<A>>) -> bool {
+    pub(super) fn insert<B: Backing<A, P>>(&mut self, bus: &mut B, content: T, module: M, gate: Option<Gate<A>>) -> bool {
         let Some(running) = guarded(bus, content.span()) else {
             self.engine.release(module);
             return false;
         };
         self.discard(content.entry());
-        if let Some(old) = self.blocks.insert(running, module, gate, content) {
+        let image = self.pages.read(bus, content.span());
+        if let Some(old) = self.blocks.insert(running, module, gate, content, image) {
             self.engine.release(old);
         }
         true

@@ -114,6 +114,7 @@ pub(super) fn drawn(runner: &mut TestRunner, at: usize) -> String {
         textures,
         samplers,
         vertex_textures: Vec::new(),
+        alpha_coverage: false,
         vertex_samplers: Vec::new(),
         elements: vec![
             Element { register: 0, stream: 0, offset: 0, field: Field::Singles(4) },

@@ -139,6 +139,10 @@ impl<R: Region> ProcessMemory<'_, R> {
         while let Some(area) = self.layout.areas.at_or_above(reached).filter(|area| area.start < range.end && reached < range.end) {
             hole |= area.start > reached;
             let part = area.start.max(reached)..area.end.min(range.end);
+            // (固定した所の内容は捨てられない)
+            if area.locked && matches!(advice, Advice::Discard | Advice::Lazy) {
+                return Err(Errno::Invalid.into());
+            }
             match (advice, area.kind) {
                 (Advice::Discard, Kind::Private | Kind::Unreserved | Kind::Stack) => self.space.unmap(&part)?.map_err(no_memory)?,
                 (Advice::Discard, Kind::Object(_)) => return Err(Failure::Unsupported(Case::MemoryAdvice)),
@@ -160,6 +164,10 @@ impl<R: Region> ProcessMemory<'_, R> {
         let range = remap::synced(Stretch { at: self.layout.abi.untagged(at), length: len }, flags, self.layout.abi.longs())?;
         let mut reached = range.start;
         while let Some(area) = self.layout.areas.at_or_above(reached).filter(|area| area.start <= reached && reached < range.end) {
+            // (固定した所は、他の写しを捨てさせられない)
+            if area.locked && flags & remap::INVALIDATE != 0 {
+                return Err(Errno::Busy.into());
+            }
             reached = area.end;
         }
         if reached < range.end { Err(Errno::NoMemory.into()) } else { Ok(0) }
@@ -204,9 +212,13 @@ impl<R: Region> ProcessMemory<'_, R> {
             return Err(Errno::NoMemory.into());
         }
         let grown = old.at.saturating_add(length);
+        let growth = length.saturating_sub(old.length);
+        if area.locked && !self.layout.allowance.holds(self.locked_bytes().saturating_add(growth)) {
+            return Err(Errno::Again.into());
+        }
         let start = match place {
             Place::Here | Place::Anywhere if end == area.end && grown <= limit && self.is_clear(end, grown) => {
-                self.layout.areas.insert(Area { start: end, end: grown, prot: area.prot, kind: area.kind });
+                self.layout.areas.insert(Area { start: end, end: grown, prot: area.prot, kind: area.kind, locked: area.locked });
                 return Ok(old.at);
             }
             Place::Here => return Err(Errno::NoMemory.into()),
@@ -219,7 +231,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             Place::Beside => return Err(Failure::Unsupported(Case::Remapping)),
         };
         self.move_pages(old.at..old.at.saturating_add(old.length.min(length)), start, area.prot)?;
-        self.layout.areas.insert(Area { start, end: start.saturating_add(length), prot: area.prot, kind: area.kind });
+        self.layout.areas.insert(Area { start, end: start.saturating_add(length), prot: area.prot, kind: area.kind, locked: area.locked });
         self.remove(old.at, end)?;
         Ok(start)
     }

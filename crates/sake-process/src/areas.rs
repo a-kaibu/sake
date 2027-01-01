@@ -5,8 +5,13 @@
 use std::ops::Range;
 use kome::Prot;
 
+pub use self::shared::{Attachment, Queued, SharedObject};
+pub use self::gaps::{Wanted, highest_gap, lowest_gap};
+
 #[cfg(kani)]
 mod proofs;
+mod gaps;
+mod shared;
 #[cfg(test)]
 mod tests;
 
@@ -29,33 +34,6 @@ pub enum Kind {
     Shown(u32),
 }
 
-/// 分け合うもの一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum SharedObject {
-    /// 無名の対応づけ。作ったアドレス空間の通し番号と、その空間の中の番号で、他のものと区別する。
-    Anonymous {
-        /// 作ったアドレス空間の通し番号。
-        maker: u32,
-        /// その空間の中の番号。
-        number: u32,
-    },
-    /// System V の共有メモリの対応づけ。
-    Segment(Attachment),
-}
-
-/// System V の共有メモリを一度対応づけたもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Attachment {
-    /// 組の番号。
-    pub segment: u32,
-    /// 組を作った時の鍵。
-    pub key: u32,
-    /// 組の先頭を置いた番地。
-    pub base: u64,
-    /// 書けるように対応づけた。
-    pub writable: bool,
-}
-
 /// 使われている範囲 (終わりは含まない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Area {
@@ -67,14 +45,16 @@ pub struct Area {
     pub prot: Prot,
     /// 出どころ。
     pub kind: Kind,
+    /// メモリに固定した (`VM_LOCKED`)。
+    pub locked: bool,
 }
 
 impl Area {
     /// この範囲が、すぐ下の `below` と一つの範囲か。
     fn continues(&self, below: &Area) -> bool {
         // (System V の共有メモリは、分けた範囲を Linux がまとめ直さない)
-        let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_)));
-        joins && below.end == self.start && below.prot == self.prot && below.kind == self.kind
+        let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_) | SharedObject::Queue(_)));
+        joins && below.end == self.start && below.prot == self.prot && below.kind == self.kind && below.locked == self.locked
     }
 
     /// 空きを探すときに塞ぐ範囲の先頭。スタックは下に `gap` だけ空ける。
@@ -175,6 +155,50 @@ impl Areas {
     /// - 後: `range` の先頭から最初の空きか終わりまでの権限が `prot` で、他は変わらない。返す値はその終わり @test(sake-process areas::tests::the_table_follows_a_page_map)
     #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot) -> u64)]
     pub fn protect(&mut self, range: &Range<u64>, prot: Prot) -> u64 {
+        let covered = self.covered(range);
+        self.rewrite(&(range.start..covered), |part| Some(Area { prot, ..part }));
+        covered
+    }
+
+    /// `range` の使われている所の固定の印を `locked` にする。先頭から途切れずに変えた範囲の終わりを返す。
+    ///
+    /// # 契約
+    /// - 後: `range` の先頭から最初の空きか終わりまでの印が `locked` で、他は変わらない。返す値はその終わり @test(sake-process areas::tests::the_table_follows_a_page_map)
+    #[flux_rs::spec(fn(&mut Self, &Range<u64>, bool) -> u64)]
+    pub fn lock(&mut self, range: &Range<u64>, locked: bool) -> u64 {
+        let covered = self.covered(range);
+        self.rewrite(&(range.start..covered), |part| Some(Area { locked, ..part }));
+        covered
+    }
+
+    /// 全ての固定の印を外す。
+    ///
+    /// # 契約
+    /// - 後: どの範囲も固定していない @test(sake-process areas::tests::the_table_follows_a_page_map)
+    pub fn unlock_all(&mut self) {
+        self.rewrite(&(0..u64::MAX), |part| Some(Area { locked: false, ..part }));
+    }
+
+    /// `range` の中の固定した所のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 重なりの和 @test(sake-process areas::tests::the_table_follows_a_page_map)
+    #[must_use]
+    pub fn locked_within(&self, range: &Range<u64>) -> u64 {
+        let mut total = 0_u64;
+        for area in self.list.iter().skip(self.position(range.start)) {
+            if area.start >= range.end {
+                break;
+            }
+            if area.locked {
+                total = total.saturating_add(area.end.min(range.end).saturating_sub(area.start.max(range.start)));
+            }
+        }
+        total
+    }
+
+    /// `range` の先頭から、途切れずに使われている所の終わり (`range` の中)。
+    fn covered(&self, range: &Range<u64>) -> u64 {
         let mut covered = range.start;
         for area in self.list.iter().skip(self.position(range.start)) {
             if area.start > covered || covered >= range.end {
@@ -182,7 +206,6 @@ impl Areas {
             }
             covered = area.end.min(range.end);
         }
-        self.rewrite(&(range.start..covered), |part| Some(Area { prot, ..part }));
         covered
     }
 
@@ -249,52 +272,3 @@ impl Areas {
     }
 }
 
-/// 探す空き。
-#[derive(Clone, Copy, Debug)]
-pub struct Wanted {
-    /// 要る長さ。
-    pub len: u64,
-    /// スタックの下に空けておく長さ。
-    pub gap: u64,
-}
-
-/// 番地の昇順で重ならない `areas` の間で、`within` の、`wanted.len` バイトが入る最も高い空きの、上の端に寄せた先頭。空きのすぐ上が
-/// スタックなら、その下の `wanted.gap` は塞がっている。
-///
-/// # 契約
-/// - 前: `areas` は番地の昇順で、重ならない @caller
-/// - 拒む: 入る空きが無ければ `None`
-/// - 後: 範囲の中で、どの使われている範囲とも、すぐ上のスタックの隙間とも重ならない最も高い先頭 @test(sake-process areas::tests::gaps_match_an_exhaustive_search) @test(sake-process areas::tests::only_the_nearest_area_above_keeps_its_gap) @kani(linux_highest_gap)
-#[must_use]
-pub fn highest_gap(areas: &[Area], within: &Range<u64>, Wanted { len, gap }: Wanted) -> Option<u64> {
-    let (low, high) = (within.start, within.end);
-    let mut ceiling = high;
-    for area in areas.iter().rev() {
-        if let Some(start) = ceiling.checked_sub(len).filter(|start| *start >= area.end.max(low)) {
-            return Some(start);
-        }
-        // Linux が見る隙間は、空きのすぐ上の範囲のものだけ。その上のスタックの隙間が届いていても塞がない。
-        ceiling = high.min(area.guarded_start(gap));
-    }
-    ceiling.checked_sub(len).filter(|start| *start >= low)
-}
-
-/// 番地の昇順で重ならない `areas` の間で、`within` の、`wanted.len` バイトが入る最も低い空きの先頭。空きのすぐ上がスタックなら、
-/// その下の `wanted.gap` は塞がっている。
-///
-/// # 契約
-/// - 前: `areas` は番地の昇順で、重ならない @caller
-/// - 拒む: 入る空きが無ければ `None`
-/// - 後: 範囲の中で、どの使われている範囲とも、すぐ上のスタックの隙間とも重ならない最も低い先頭 @test(sake-process areas::tests::gaps_match_an_exhaustive_search) @test(sake-process areas::tests::only_the_nearest_area_above_keeps_its_gap)
-#[must_use]
-pub fn lowest_gap(areas: &[Area], within: &Range<u64>, Wanted { len, gap }: Wanted) -> Option<u64> {
-    let (low, high) = (within.start, within.end);
-    let mut floor = low;
-    for area in areas {
-        if floor.checked_add(len).is_some_and(|end| end <= area.guarded_start(gap).min(high)) {
-            return Some(floor);
-        }
-        floor = floor.max(area.end);
-    }
-    floor.checked_add(len).filter(|end| *end <= high).map(|_| floor)
-}

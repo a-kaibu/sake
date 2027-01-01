@@ -17,9 +17,9 @@ impl Libc {
     }
 
     /// `streams` の `FILE *` を持つ、何も書かず何も確保していない状態。
-    pub(crate) fn new(streams: [(u64, u8); 2], input: u64, messaging: Option<Messaging>, template: Option<Template>) -> Libc {
+    pub(crate) fn new(executable: &[u8], streams: [(u64, u8); 2], input: u64, messaging: Option<Messaging>, template: Option<Template>) -> Libc {
         // (標準入力は、開いたストリームの一つめ)
-        Libc { streams, input, opened: vec![Some(streams::Stream::input(input))], messaging, template, ..Libc::default() }
+        Libc { executable: executable.to_vec(), streams, input, opened: vec![Some(streams::Stream::input(input))], messaging, template, ..Libc::default() }
     }
 }
 
@@ -32,10 +32,14 @@ pub(super) enum Done {
     Double(u64),
     /// `abort` する。
     Abort,
+    /// libdispatch がプロセスを止める (`ud2`)。
+    Trap,
     /// スレッドを作る。
     Spawn(Spawned),
     /// 待つスレッドが終わっていない。
     Blocked,
+    /// 起こされるか、この時刻 (起動からのナノ秒) になるまで待つ。
+    Until(u64),
     /// 今のスレッドが終わる。
     Over,
     /// 他のスレッドに譲る。

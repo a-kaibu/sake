@@ -3,8 +3,14 @@
 
 use proptest::prelude::*;
 
-use super::record::recorded;
+use super::record;
+use super::writing::Model;
 use crate::{Archive, Connection, Interface, Item, Kind, Menu, Rect, Style, View, Window};
+
+/// appkit-nib の記録の中身の nib。
+fn recorded() -> Model {
+    record::read(include_str!("../../testdata/appkit-nib.nib.txt"))
+}
 
 fn read() -> Interface {
     let archive = Archive::parse(&recorded().bytes()).expect("archive");
@@ -45,13 +51,14 @@ fn the_recorded_window_and_its_controls() {
         views.push((kind, *frame));
     }
     let button = |title: &str, style, on, bezel| Kind::Button { title: title.to_owned(), style, on, bezel };
-    let field = |text: &str, editable, bezeled| Kind::TextField { text: text.to_owned(), editable, selectable: editable, bordered: false, bezeled, background: false };
+    // (入力欄は編集でき、枠を持ち、背景を描く。名札はどれも無い)
+    let field = |text: &str, editable| Kind::TextField { text: text.to_owned(), editable, selectable: editable, bordered: false, bezeled: editable, background: editable };
     assert_eq!(
         views,
         [
             (&button("OK", Style::Push, false, 1), at(20.0, 20.0, 80.0, 32.0)),
-            (&field("hello", true, true), at(20.0, 120.0, 200.0, 22.0)),
-            (&field("Name", false, false), at(20.0, 160.0, 100.0, 17.0)),
+            (&field("hello", true), at(20.0, 120.0, 200.0, 22.0)),
+            (&field("Name", false), at(20.0, 160.0, 100.0, 17.0)),
             (&button("Check", Style::Check, true, 2), at(20.0, 70.0, 100.0, 18.0)),
         ]
     );
@@ -111,4 +118,13 @@ proptest! {
         let read = Interface::read(&archive);
         prop_assert!(read.is_ok() || read.is_err());
     }
+}
+
+/// `NSApplicationMain` の試験の nib: デリゲートは `NSClassSwapper` に包まれた自分のクラスで、持ち主はアプリ。
+#[test]
+fn a_custom_class_wrapped_for_swapping_is_a_custom_object() {
+    let archive = Archive::parse(&record::read(include_str!("../../testdata/appkit-appmain.nib.txt")).bytes()).expect("archive");
+    let interface = Interface::read(&archive).expect("interface");
+    let custom: Vec<&str> = interface.items.iter().filter_map(|item| match item { Item::Custom { class, .. } => Some(class.as_str()), Item::Window(_) | Item::Menu(_) => None }).collect();
+    assert_eq!(custom, ["AppDelegate"]);
 }

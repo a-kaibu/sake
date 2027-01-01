@@ -3,7 +3,7 @@
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
-use sake_gdiplus_core::paint::{State, calls, ellipse, filled, curves, outlines, pies, picture, polygon, regions};
+use sake_gdiplus_core::paint::{State, calls, ellipse, filled, curves, outlines, pies, picture, polygon, regions, splines};
 
 use sake_gdi32::Gdi;
 use sake_gdiplus_core::text::Hint;
@@ -36,7 +36,7 @@ pub(super) fn painting<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
 }
 
 /// 塗り・線・絵の関数。
-pub static APIS: [Api; 46] = [
+pub static APIS: [Api; 60] = [
     api!(Gdiplus, "GdipDrawLineI", narrow step(painting) outlines::DrawLineI),
     api!(Gdiplus, "GdipFillRectangle", narrow step(painting) calls::FillRectangle),
     api!(Gdiplus, "GdipGraphicsClear", narrow step(painting) calls::GraphicsClear),
@@ -80,6 +80,20 @@ pub static APIS: [Api; 46] = [
     api!(Gdiplus, "GdipDrawImagePoints", narrow step(painting) picture::calls::DrawImagePoints),
     api!(Gdiplus, "GdipDrawImagePointsI", narrow step(painting) picture::calls::DrawImagePointsI),
     api!(Gdiplus, "GdipFillRegion", narrow step(painting) regions::FillRegion),
+    api!(Gdiplus, "GdipDrawCurve", narrow step(painting) splines::DrawCurve),
+    api!(Gdiplus, "GdipDrawCurve2", narrow step(painting) splines::DrawCurve2),
+    api!(Gdiplus, "GdipDrawCurve3", narrow step(painting) splines::DrawCurve3),
+    api!(Gdiplus, "GdipDrawClosedCurve", narrow step(painting) splines::DrawClosedCurve),
+    api!(Gdiplus, "GdipDrawClosedCurve2", narrow step(painting) splines::DrawClosedCurve2),
+    api!(Gdiplus, "GdipFillClosedCurve", narrow step(painting) splines::FillClosedCurve),
+    api!(Gdiplus, "GdipFillClosedCurve2", narrow step(painting) splines::FillClosedCurve2),
+    api!(Gdiplus, "GdipDrawCurveI", narrow step(painting) splines::DrawCurveI),
+    api!(Gdiplus, "GdipDrawCurve2I", narrow step(painting) splines::DrawCurve2I),
+    api!(Gdiplus, "GdipDrawCurve3I", narrow step(painting) splines::DrawCurve3I),
+    api!(Gdiplus, "GdipDrawClosedCurveI", narrow step(painting) splines::DrawClosedCurveI),
+    api!(Gdiplus, "GdipDrawClosedCurve2I", narrow step(painting) splines::DrawClosedCurve2I),
+    api!(Gdiplus, "GdipFillClosedCurveI", narrow step(painting) splines::FillClosedCurveI),
+    api!(Gdiplus, "GdipFillClosedCurve2I", narrow step(painting) splines::FillClosedCurve2I),
     api!(Gdiplus, "GdipDrawImagePointRect", narrow step(painting) picture::calls::DrawImagePointRect),
     api!(Gdiplus, "GdipDrawImagePointsRect", narrow step(painting) picture::calls::DrawImagePointsRect),
     api!(Gdiplus, "GdipDrawImagePointsRectI", narrow step(painting) picture::calls::DrawImagePointsRectI),

@@ -1,0 +1,189 @@
+dwyugo: start
+factory=0x00000000
+collection=0x00000000
+plain 0 kana hr=0 4150e000/00010001 4150e000/00000001 408c4000/00030001 41024000/00000001 41168000/00000001 412a0000/00010001
+lines 1 00000006 00000000 00000000 41aa4000 418a2000 00000000
+metrics 80000000 00000000 426aa800 426aa800 41aa4000 44fa0000 42c80000 00000001 00000001
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 23644/4150e000,23646/4150e000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=3042,3044
+  run context=7 at=41d0e000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/408c4000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=41f3f000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41024000,69/41168000 offsets=1 position=3 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=42402800,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 23622/412a0000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=3002
+ hr=00000000 error=4660 calls=7
+plain 0 han hr=0 41800000/00010001 41800000/00010001 41800000/00010001 410a0000/00010001 413c2000/00010001 41428000/00010001 41800000/00010001
+lines 1 00000007 00000000 00000000 41aa4000 418a2000 00000000
+metrics 80000000 00000000 42c11400 42c11400 41aa4000 44fa0000 42c80000 00000001 00000001
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 1535/41800000,2250/41800000,2982/41800000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=6f22,5b57,4e2d
+  run context=7 at=42400000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 20/410a0000 offsets=1 position=3 length=1 locale="en-us" clusters=0 text=0031
+  run context=7 at=42628000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 23736/413c2000,23767/41428000 offsets=1 position=4 length=2 locale="en-us" clusters=0,1 text=30ab,30ca
+  run context=7 at=42a11400,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 792/41800000 offsets=1 position=6 length=1 locale="en-us" clusters=0 text=ff21
+ hr=00000000 error=4660 calls=7
+plain 0 lines hr=0 4110e000/00000001 40780000/00000001 00000000/00070001 41800000/00010001 41800000/00010001 41800000/00010001
+lines 2 00000003 00000001 00000001 41aa4000 418a2000 00000000 00000003 00000000 00000000 41aa4000 418a2000 00000000
+metrics 80000000 00000000 42400000 42400000 422a4000 44fa0000 42c80000 00000001 00000002
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 75/4110e000,76/40780000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0068,0069
+  run context=7 at=414ee000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=000a
+  run context=7 at=00000000,421c0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3286/41800000,3724/41800000,1954/41800000 offsets=1 position=3 length=3 locale="en-us" clusters=0,1,2 text=65e5,672c,8a9e
+ hr=00000000 error=4660 calls=6
+plain 1 kana hr=0 41d0e000/00010001 41d0e000/00000001 410c4000/00030001 41824000/00000001 41968000/00000001 41aa0000/00010001
+lines 1 00000006 00000000 00000000 422a4000 420a2000 00000000
+metrics 80000000 00000000 42eaa800 42eaa800 422a4000 44fa0000 42c80000 00000001 00000001
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=2 23644/41d0e000,23646/41d0e000 offsets=1 position=0 length=2 locale="ja-jp" clusters=0,1 text=3042,3044
+  run context=7 at=4250e000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 3/410c4000 offsets=1 position=2 length=1 locale="ja-jp" clusters=0 text=0020
+  run context=7 at=4273f000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=2 68/41824000,69/41968000 offsets=1 position=3 length=2 locale="ja-jp" clusters=0,1 text=0061,0062
+  run context=7 at=42c02800,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 23622/41aa0000 offsets=1 position=5 length=1 locale="ja-jp" clusters=0 text=3002
+ hr=00000000 error=4660 calls=7
+plain 1 han hr=0 42000000/00010001 42000000/00010001 42000000/00010001 418a0000/00010001 41bc2000/00010001 41c28000/00010001 42000000/00010001
+lines 1 00000007 00000000 00000000 422a4000 420a2000 00000000
+metrics 80000000 00000000 43411400 43411400 422a4000 44fa0000 42c80000 00000001 00000001
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=3 1535/42000000,2250/42000000,2982/42000000 offsets=1 position=0 length=3 locale="ja-jp" clusters=0,1,2 text=6f22,5b57,4e2d
+  run context=7 at=42c00000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 20/418a0000 offsets=1 position=3 length=1 locale="ja-jp" clusters=0 text=0031
+  run context=7 at=42e28000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=2 23736/41bc2000,23767/41c28000 offsets=1 position=4 length=2 locale="ja-jp" clusters=0,1 text=30ab,30ca
+  run context=7 at=43211400,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 792/42000000 offsets=1 position=6 length=1 locale="ja-jp" clusters=0 text=ff21
+ hr=00000000 error=4660 calls=7
+plain 1 lines hr=0 4190e000/00000001 40f80000/00000001 00000000/00070001 42000000/00010001 42000000/00010001 42000000/00010001
+lines 2 00000003 00000001 00000001 422a4000 420a2000 00000000 00000003 00000000 00000000 422a4000 420a2000 00000000
+metrics 80000000 00000000 42c00000 42c00000 42aa4000 44fa0000 42c80000 00000001 00000002
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=2 75/4190e000,76/40f80000 offsets=1 position=0 length=2 locale="ja-jp" clusters=0,1 text=0068,0069
+  run context=7 at=41cee000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=2 length=1 locale="ja-jp" clusters=0 text=000a
+  run context=7 at=00000000,429a0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=3 3286/42000000,3724/42000000,1954/42000000 offsets=1 position=3 length=3 locale="ja-jp" clusters=0,1,2 text=65e5,672c,8a9e
+ hr=00000000 error=4660 calls=6
+plain 2 kana hr=0 4150e000/00010001 4150e000/00000001 408c4000/00030001 41024000/00000001 41168000/00000001 412a0000/00010001
+lines 1 00000006 00000000 00000000 41aa4000 418a2000 00000000
+metrics 80000000 00000000 426aa800 426aa800 41aa4000 44fa0000 42c80000 00000001 00000001
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 23644/4150e000,23646/4150e000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=3042,3044
+  run context=7 at=41d0e000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 3/408c4000 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=0020
+  run context=7 at=41f3f000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 68/41024000,69/41168000 offsets=1 position=3 length=2 locale="en-us" clusters=0,1 text=0061,0062
+  run context=7 at=42402800,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 23622/412a0000 offsets=1 position=5 length=1 locale="en-us" clusters=0 text=3002
+ hr=00000000 error=4660 calls=7
+plain 2 han hr=0 41800000/00010001 41800000/00010001 41800000/00010001 410a0000/00010001 413c2000/00010001 41428000/00010001 41800000/00010001
+lines 1 00000007 00000000 00000000 41aa4000 418a2000 00000000
+metrics 80000000 00000000 42c11400 42c11400 41aa4000 44fa0000 42c80000 00000001 00000001
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 1535/41800000,2250/41800000,2982/41800000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=6f22,5b57,4e2d
+  run context=7 at=42400000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 20/410a0000 offsets=1 position=3 length=1 locale="en-us" clusters=0 text=0031
+  run context=7 at=42628000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 23736/413c2000,23767/41428000 offsets=1 position=4 length=2 locale="en-us" clusters=0,1 text=30ab,30ca
+  run context=7 at=42a11400,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=1 792/41800000 offsets=1 position=6 length=1 locale="en-us" clusters=0 text=ff21
+ hr=00000000 error=4660 calls=7
+plain 2 lines hr=0 4110e000/00000001 40780000/00000001 00000000/00070001 41800000/00010001 41800000/00010001 41800000/00010001
+lines 2 00000003 00000001 00000001 41aa4000 418a2000 00000000 00000003 00000000 00000000 41aa4000 418a2000 00000000
+metrics 80000000 00000000 42400000 42400000 422a4000 44fa0000 42c80000 00000001 00000002
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=2 75/4110e000,76/40780000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0068,0069
+  run context=7 at=414ee000,41880000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=000a
+  run context=7 at=00000000,421c0000 measuring=0 em=41800000 sideways=0 level=0 effect=0 sim=0 count=3 3286/41800000,3724/41800000,1954/41800000 offsets=1 position=3 length=3 locale="en-us" clusters=0,1,2 text=65e5,672c,8a9e
+ hr=00000000 error=4660 calls=6
+plain 3 kana hr=0 41d0e000/00010001 41d0e000/00000001 410c4000/00030001 41824000/00000001 41968000/00000001 41aa0000/00010001
+lines 1 00000006 00000000 00000000 422a4000 420a2000 00000000
+metrics 80000000 00000000 42eaa800 42eaa800 422a4000 44fa0000 42c80000 00000001 00000001
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=2 23644/41d0e000,23646/41d0e000 offsets=1 position=0 length=2 locale="ja-jp" clusters=0,1 text=3042,3044
+  run context=7 at=4250e000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 3/410c4000 offsets=1 position=2 length=1 locale="ja-jp" clusters=0 text=0020
+  run context=7 at=4273f000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=2 68/41824000,69/41968000 offsets=1 position=3 length=2 locale="ja-jp" clusters=0,1 text=0061,0062
+  run context=7 at=42c02800,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 23622/41aa0000 offsets=1 position=5 length=1 locale="ja-jp" clusters=0 text=3002
+ hr=00000000 error=4660 calls=7
+plain 3 han hr=0 42000000/00010001 42000000/00010001 42000000/00010001 418a0000/00010001 41bc2000/00010001 41c28000/00010001 42000000/00010001
+lines 1 00000007 00000000 00000000 422a4000 420a2000 00000000
+metrics 80000000 00000000 43411400 43411400 422a4000 44fa0000 42c80000 00000001 00000001
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=3 1535/42000000,2250/42000000,2982/42000000 offsets=1 position=0 length=3 locale="ja-jp" clusters=0,1,2 text=6f22,5b57,4e2d
+  run context=7 at=42c00000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 20/418a0000 offsets=1 position=3 length=1 locale="ja-jp" clusters=0 text=0031
+  run context=7 at=42e28000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=2 23736/41bc2000,23767/41c28000 offsets=1 position=4 length=2 locale="ja-jp" clusters=0,1 text=30ab,30ca
+  run context=7 at=43211400,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=1 792/42000000 offsets=1 position=6 length=1 locale="ja-jp" clusters=0 text=ff21
+ hr=00000000 error=4660 calls=7
+plain 3 lines hr=0 4190e000/00000001 40f80000/00000001 00000000/00070001 42000000/00010001 42000000/00010001 42000000/00010001
+lines 2 00000003 00000001 00000001 422a4000 420a2000 00000000 00000003 00000000 00000000 422a4000 420a2000 00000000
+metrics 80000000 00000000 42c00000 42c00000 42aa4000 44fa0000 42c80000 00000001 00000002
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=2 75/4190e000,76/40f80000 offsets=1 position=0 length=2 locale="ja-jp" clusters=0,1 text=0068,0069
+  run context=7 at=41cee000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=2 length=1 locale="ja-jp" clusters=0 text=000a
+  run context=7 at=00000000,429a0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=3 3286/42000000,3724/42000000,1954/42000000 offsets=1 position=3 length=3 locale="ja-jp" clusters=0,1,2 text=65e5,672c,8a9e
+ hr=00000000 error=4660 calls=6
+plain 4 kana hr=0 41d0e000/00010001 41d0e000/00000001 410c4000/00030001 41824000/00000001 41968000/00000001 41aa0000/00010001
+lines 1 00000006 00000000 00000000 422a4000 420a2000 00000000
+metrics 80000000 00000000 42eaa800 42eaa800 422a4000 44fa0000 42c80000 00000001 00000001
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=3 23644/41d0e000,23646/41d0e000,23395/410c4000 offsets=1 position=0 length=3 locale="en-us" clusters=0,1,2 text=3042,3044,0020
+  run context=7 at=4273f000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=3 23460/41824000,23461/41968000,23622/41aa0000 offsets=1 position=3 length=3 locale="en-us" clusters=0,1,2 text=0061,0062,3002
+ hr=00000000 error=4660 calls=5
+plain 4 han hr=0 42000000/00010001 42000000/00010001 42000000/00010001 418a0000/00010001 41bc2000/00010001 41c28000/00010001 42000000/00010001
+lines 1 00000007 00000000 00000000 422a4000 420a2000 00000000
+metrics 80000000 00000000 43411400 43411400 422a4000 44fa0000 42c80000 00000001 00000001
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=7 1535/42000000,2250/42000000,2982/42000000,23412/418a0000,23736/41bc2000,23767/41c28000,792/42000000 offsets=0 position=0 length=7 locale="en-us" clusters=0,1,2,3,4,5,6 text=6f22,5b57,4e2d,0031,30ab,30ca,ff21
+ hr=00000000 error=4660 calls=4
+plain 4 lines hr=0 4190e000/00000001 40f80000/00000001 00000000/00070001 42000000/00010001 42000000/00010001 42000000/00010001
+lines 2 00000003 00000001 00000001 422a4000 420a2000 00000000 00000003 00000000 00000000 422a4000 420a2000 00000000
+metrics 80000000 00000000 42c00000 42c00000 42aa4000 44fa0000 42c80000 00000001 00000002
+draw plain
+  query d3e0e934
+  snap context=7
+  ppd context=7
+  transform context=7
+  run context=7 at=00000000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=2 23467/4190e000,23468/40f80000 offsets=1 position=0 length=2 locale="en-us" clusters=0,1 text=0068,0069
+  run context=7 at=41cee000,420c0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=0 offsets=1 position=2 length=1 locale="en-us" clusters=0 text=000a
+  run context=7 at=00000000,429a0000 measuring=0 em=42000000 sideways=0 level=0 effect=0 sim=0 count=3 3286/42000000,3724/42000000,1954/42000000 offsets=1 position=3 length=3 locale="en-us" clusters=0,1,2 text=65e5,672c,8a9e
+ hr=00000000 error=4660 calls=6
+dwyugo: done

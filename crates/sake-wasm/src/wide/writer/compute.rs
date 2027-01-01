@@ -31,11 +31,15 @@ impl<M: Target> Writer<'_, M> {
     /// - 後: 値が 0 でなければ 0 でない i32 を積む命令を足す
     pub(in crate::wide) fn truth(&mut self, value: Value) {
         if self.inline.get(value.index()).copied().absent(Absent::PastEnd, false)
-            && let Some(Node::Bin(op @ (Bin::Eq | Bin::Ult | Bin::Slt), a, b)) = self.block.node(value)
-            && let Some(instruction) = bin(op)
+            && let Some(Node::Bin(op, a, b)) = self.block.node(value)
         {
-            self.binary(op, a, b, instruction);
-            return;
+            if op == Bin::Xor && self.inverted_comparison(a, b) {
+                return;
+            }
+            if matches!(op, Bin::Eq | Bin::Ult | Bin::Slt) && let Some(instruction) = bin(op) {
+                self.binary(op, a, b, instruction);
+                return;
+            }
         }
         self.value(value);
         self.op(Instruction::I64Const(0));
@@ -93,6 +97,8 @@ impl<M: Target> Writer<'_, M> {
             self.value(source);
             self.value(count);
             self.op(rotation);
+        } else if op == Bin::Xor && self.inverted_comparison(a, b) {
+            self.op(Instruction::I64ExtendI32U);
         } else {
             self.value(a);
             self.value(b);
@@ -148,6 +154,32 @@ impl<M: Target> Writer<'_, M> {
         self.inline.get(rest.index()) == Some(&true)
             && matches!(self.block.node(rest), Some(Node::Bin(Bin::Sub, base, by))
                 if by == count && self.block.constant(base).is_some_and(|base| base.long().is_multiple_of(64)))
+    }
+
+    /// 比較の結果は 0 か 1 なので、1 との XOR は反対の比較にできる。
+    /// 比較が局所変数にあるときや、他の値との XOR は元の演算を保つ。
+    fn inverted_comparison(&mut self, a: Value, b: Value) -> bool {
+        let (comparison, one) = if self.is_const(a, 1) { (b, a) } else { (a, b) };
+        if !self.is_const(one, 1) || self.inline.get(comparison.index()) != Some(&true) {
+            return false;
+        }
+        let Some(Node::Bin(op, left, right)) = self.block.node(comparison) else { return false };
+        let instruction = match op {
+            Bin::Eq => Instruction::I64Ne,
+            Bin::Ult => Instruction::I64GeU,
+            Bin::Slt => Instruction::I64GeS,
+            Bin::Add | Bin::Sub | Bin::And | Bin::Or | Bin::Xor | Bin::Shl | Bin::Shr | Bin::Sar | Bin::Mul | Bin::MulHigh | Bin::MulHighU => return false,
+        };
+        if op == Bin::Eq && let Some(value) = crate::plan::equal_zero(self.block, left, right) {
+            self.value(value);
+            self.op(Instruction::I64Eqz);
+            self.op(Instruction::I32Eqz);
+        } else {
+            self.value(left);
+            self.value(right);
+            self.op(instruction);
+        }
+        true
     }
 
     /// `env.compute` で演算 `op` を計算する。

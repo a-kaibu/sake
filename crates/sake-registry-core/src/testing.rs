@@ -1,5 +1,6 @@
 //! レジストリの関数の試験で共に使う、一つのプロセスの模型。
 
+use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::handles::{Handles, key::MAXIMUM_ALLOWED};
 use sake_winapi::alloc::SoleHeap;
@@ -47,7 +48,7 @@ impl Machine {
 
     /// 関数が借りるもの。
     pub(crate) fn keys(&mut self) -> Keys<'_> {
-        Keys { guest: self.heap.guest(), registry: &mut self.registry, handles: &mut self.handles, now: self.now, wide: false, processor: PROCESSOR }
+        Keys { guest: self.heap.guest(), registry: &mut self.registry, handles: &mut self.handles, now: self.now, wide: false, processor: PROCESSOR, code_page: CodePage::Western }
     }
 
     /// 番地 `at` の 32 ビットの値。

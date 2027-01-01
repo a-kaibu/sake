@@ -4,7 +4,7 @@ use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::sysconf;
-use sake_mac_core::threads::{Id, STACK};
+use sake_mac_core::threads::Id;
 use sake_process::input::Input;
 
 use super::super::{Service, Stop};
@@ -65,10 +65,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn stack_bytes(&self, thread: u64) -> Result<u64, Stop> {
         if Id(thread) == Id::default() {
             Ok(MAIN_STACK)
-        } else if self.libc.threads.created(Id(thread)) {
-            Ok(STACK)
         } else {
-            Err(Stop::Unmeasured(Case::Address))
+            self.libc.threads.size_of(Id(thread)).ok_or(Stop::Unmeasured(Case::Address))
         }
     }
 

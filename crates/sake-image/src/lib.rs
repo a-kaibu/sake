@@ -20,7 +20,7 @@ pub mod xmp;
 pub use self::convert::{Conversion, Refused};
 pub use self::dither::{Converting, Dither, Errors, Order, Pattern, Run, clear_below};
 pub use self::file::{
-    Answer, Block, Close, Container, Ending, Entry, Extras, Fault, File, Found, GifPart, Label, Groups, Item, Kind, Meta, Miss, Name, Picture, Place, Reading, Reads, Rows, Scan, Shrink, Tally, Unread, Value, Needed, Partial, Consumed, Plan, Planned, Reached, Stream, png_stream, shrunk, cut_bmp, Thumb, thumbnail};
+    Answer, Block, Close, Container, Ending, Entry, Extras, Profiles, Fault, File, Found, GifPart, Label, Groups, Item, Kind, Meta, Miss, Name, Picture, Place, Reading, Reads, Rows, Scan, Shrink, Tally, Unread, Value, Needed, Partial, Consumed, Plan, Planned, Reached, Stream, png_stream, shrunk, cut_bmp, Thumb, thumbnail, Color, colors};
 pub use self::format::{Depth, Format};
 pub use self::palette::{Census, Palette, Predefined};
 pub use self::place::{Columns, Rect, Size, Turn, copy_row, last_mask, paste_row};

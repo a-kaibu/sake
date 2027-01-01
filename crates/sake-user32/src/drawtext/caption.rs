@@ -9,7 +9,7 @@
 use sake_user32_core::extents::lines_height;
 use super::super::User;
 use super::super::needs::{self, text_cell, text_letter};
-use super::{TEXT_LIMIT, label, refused, row};
+use super::{TEXT_LIMIT, label, refused, row, wrapped};
 use sake_user32_core::drawtext::{Align, Laid, Line, Lines, Metrics, Piece, Refusal, Shape, TabStep, pieces, placed};
 use sake::end::End;
 use sake::guest::Va;
@@ -57,6 +57,18 @@ pub(crate) fn lines(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool)
 #[flux_rs::spec(fn(&[Line], Area, Align, Metrics, Rgb, sake::run::CodePage) -> Option<Vec<Op>>)]
 pub(crate) fn picture(lines: &[Line], room: Area, align: Align, metrics: Metrics, color: Rgb, code_page: sake::run::CodePage) -> Option<Vec<Op>> {
     let mut ops = vec![Op::Within(room)];
+    ops.extend(shapes(lines, room, align, metrics, color, code_page)?);
+    Some(ops)
+}
+
+/// [`picture`] の、長方形で切らない絵。
+///
+/// # 契約
+/// - 拒む: 文字集合に無い文字
+/// - 後: 行ごとの文字と下線 @test(sake::guests wrapdraw::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[Line], Area, Align, Metrics, Rgb, sake::run::CodePage) -> Option<Vec<Op>>)]
+pub(super) fn shapes(lines: &[Line], room: Area, align: Align, metrics: Metrics, color: Rgb, code_page: sake::run::CodePage) -> Option<Vec<Op>> {
+    let mut ops = Vec::new();
     for shape in placed(lines, room, align, metrics) {
         ops.push(match shape {
             Shape::Text { at, letters } => Op::Text((at.x, at.y), codepage::ansi(letters, code_page)?, color, Smoothing::Font),
@@ -83,10 +95,48 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result
     abi::read_vec(process, ctx.env(), Va::new(text), limit).or_unsupported(API, User32Case::UnreadableDrawText)
 }
 
+/// 描く旗の並べ方。
+#[derive(Clone, Copy, Debug)]
+enum Layout {
+    /// 見出し。
+    Caption(Align),
+    /// 折り返し。
+    Wrapped(wrapped::Style),
+}
+
+/// 描く前に決まること。
+#[derive(Debug)]
+pub(super) enum Opening {
+    /// 描かずに返す答え。
+    Answered(u32),
+    /// 描く文字列のバイトと、長方形の左・上・右・下。
+    Text(Vec<u8>, [i32; 4]),
+}
+
+/// 長さ `count` の文字列 `text` を長方形 `rect` に描く前の読み出し。
+///
+/// # 契約
+/// - 拒む: [`read`] の拒むもの、読めない長方形
+/// - 後: 長さ 0 なら 0、空の文字列なら 1 を答えとし、他は文字列と長方形 @test(sake::guests japan::drawpanel::the_japanese_host_matches_windows) @test(sake::guests wrapdraw::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Opening, End>)]
+pub(super) fn opening(ctx: &mut Ctx<'_, '_, User>, (text, count, rect): (u32, u32, u32)) -> Result<Opening, End> {
+    if count == 0 {
+        return Ok(Opening::Answered(0));
+    }
+    let bytes = read(ctx, text, count)?;
+    if bytes.is_empty() {
+        return Ok(Opening::Answered(1));
+    }
+    let at = ctx.at();
+    let Ok(sides) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, User32Case::UnreadableRect)) };
+    Ok(Opening::Text(bytes, sides))
+}
+
 /// `DrawTextA(DC, 文字列, 長さ, 長方形, 旗)`。パネルの見出しを描く旗と、ラベルを測る旗と、一覧の行を描くか測る旗 ([`row`])。
 ///
 /// # 契約
-/// - 拒む: 0x44・0x45・0x46 と [`label::FLAGS`] と大きさを測る旗 ([`super::measuring`]) と [`row::style_of`] の他の旗、[`label::measure`] と[`row::draw`] の拒むもの、背景を塗る DC と TA_* のある DC、空の長方形に描く文字、[`read`] と [`lines`] の拒むもの、読めない長方形
+/// - 拒む: 0x44・0x45・0x46 と [`label::FLAGS`] と大きさを測る旗 ([`super::measuring`]) と [`row::style_of`] と [`wrapped::style_of`] の他の旗、[`label::measure`] と [`row::draw`] と [`wrapped::draw`] の拒むもの、背景を塗る DC と TA_* のある DC、空の長方形に描く文字、[`read`] と [`lines`] の拒むもの、読めない長方形
 /// - 後: 上の規則の答えと絵 @test(sake::guests japan::drawpanel::the_japanese_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, args: (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
@@ -101,17 +151,19 @@ pub(super) fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, args: (Hdc, Va, DataLengt
     if super::measuring(flags) {
         return super::calculate(ctx, super::Width::Ansi, args);
     }
-    let align = Align::of(flags).ok_or(unsupported(API, User32Case::UnmeasuredDrawTextFlags))?;
-    text_cell(ctx, API, dc)?;
-    if count == 0 {
-        return Ok(Reply::Return(0));
-    }
-    let bytes = read(ctx, text, count)?;
-    if bytes.is_empty() {
-        return Ok(Reply::Return(1));
-    }
-    let at = ctx.at();
-    let Ok(sides) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, User32Case::UnreadableRect)) };
+    let layout = match wrapped::style_of(flags) {
+        Some(style) => Layout::Wrapped(style),
+        None => Layout::Caption(Align::of(flags).ok_or(unsupported(API, User32Case::UnmeasuredDrawTextFlags))?),
+    };
+    let cell = text_cell(ctx, API, dc)?;
+    let (bytes, sides) = match opening(ctx, (text, count, rect))? {
+        Opening::Answered(answer) => return Ok(Reply::Return(answer)),
+        Opening::Text(bytes, sides) => (bytes, sides),
+    };
+    let align = match layout {
+        Layout::Caption(align) => align,
+        Layout::Wrapped(style) => return wrapped::draw(ctx, style, Hgdi(dc), (&bytes, sides), cell),
+    };
     let [left, top, right, bottom] = sides.map(i64::from);
     let Some((color, None)) = needs::text_colors(ctx, Hgdi(dc)) else { return Err(unsupported(API, User32Case::UnmeasuredDrawTextDc)) };
     if right <= left || bottom <= top {
@@ -123,8 +175,18 @@ pub(super) fn draw_text_a(ctx: &mut Ctx<'_, '_, User>, args: (Hdc, Va, DataLengt
     let (lines, height) = lines(ctx, dc, &units, true)?;
     let ascent = needs::text_size(ctx, Hgdi(dc), &[])?.ascent;
     let ops = picture(&lines, Area { left, top, right, bottom }, align, Metrics { height: i64::from(height), ascent }, color, code_page).ok_or_else(letterless)?;
-    needs::draw_look(ctx, Hgdi(dc), &ops)?;
+    painted(ctx, Hgdi(dc), &ops, (height, lines.len()))
+}
+
+/// 絵 `ops` を DC に描き、高さ `height` の行 `count` 行の高さを返す。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらない高さは DrawTextTooLong、描けない絵
+/// - 後: 最後のエラーは 0 になり、行の数 × 高さを返す @test(sake::guests japan::drawpanel::the_japanese_host_matches_windows) @test(sake::guests wrapdraw::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, &[Op], (i32, usize)) -> Result<Reply, End>)]
+pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, ops: &[Op], (height, count): (i32, usize)) -> Result<Reply, End> {
+    needs::draw_look(ctx, dc, ops)?;
     needs::text_measured(ctx)?;
-    let total = lines_height(height, lines.len()).ok_or(unsupported(API, User32Case::DrawTextTooLong))?;
+    let total = lines_height(height, count).ok_or(unsupported(API, User32Case::DrawTextTooLong))?;
     Ok(Reply::Return(total.cast_unsigned()))
 }

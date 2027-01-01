@@ -57,7 +57,7 @@ mod demand {
     /// 1 TiB の書ける範囲だけの表。
     fn large() -> Areas {
         let mut areas = Areas::default();
-        areas.insert(Area { start: BASE, end: BASE + (1 << 40), prot: Prot::READ_WRITE, kind: Kind::Private });
+        areas.insert(Area { start: BASE, end: BASE + (1 << 40), prot: Prot::READ_WRITE, kind: Kind::Private, locked: false });
         areas
     }
 
@@ -94,7 +94,7 @@ mod demand {
                 if end > PAGES {
                     break;
                 }
-                areas.insert(Area { start: address(start << sake_guestmem::PAGE_BITS), end: address(end << sake_guestmem::PAGE_BITS), prot, kind });
+                areas.insert(Area { start: address(start << sake_guestmem::PAGE_BITS), end: address(end << sake_guestmem::PAGE_BITS), prot, kind, locked: false });
                 model[start..end].fill(Some((prot, kind)));
                 next = end;
             }
@@ -163,7 +163,7 @@ mod demand {
     fn shown_pages_come_from_the_personality() {
         let ((mut spaces, process), mut areas) = (alone(Limits::DEFAULT), Areas::default());
         for (from, number) in [(0, 1), (4, 0)] {
-            areas.insert(Area { start: BASE + from * PAGE_BYTES, end: BASE + (from + 4) * PAGE_BYTES, prot: Prot::READ, kind: Kind::Shown(number) });
+            areas.insert(Area { start: BASE + from * PAGE_BYTES, end: BASE + (from + 4) * PAGE_BYTES, prot: Prot::READ, kind: Kind::Shown(number), locked: false });
         }
         let mut demand = Demand { space: spaces.of(process), areas: &mut areas, grow: Pages };
         assert_eq!(demand.touch(BASE + PAGE_BYTES + 5, Access::Write), Ok(false));

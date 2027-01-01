@@ -16,6 +16,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::api::unsupported;
 use sake::win::{Reply, state};
+use sake::win::error::WinError;
 
 use core::num::NonZeroU32;
 
@@ -231,17 +232,29 @@ pub(super) const fn accept_files_style(old: u32, accept: bool) -> u32 {
 /// 拡張様式を替え、WM_STYLECHANGED を送る (Windows 実機 guest/dragaccept.golden)。
 ///
 /// # 契約
-/// - 拒む: 列を始められなければ `End`
-/// - 後: ウィンドウが無ければ `None`。他は上の列を始める答え (返る値は 0) @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 拒む: 列を始められないか、[`is_window`](sake_user32_core::windowstate::is_window) の拒むハンドルは `End`
+/// - 後: ウィンドウの表に無いデスクトップなどは `None`、ウィンドウでなければ何もせずに ERROR_INVALID_WINDOW_HANDLE
+///   (guest/dragbad.golden)。他は上の列を始める答え (返る値は 0) @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests dragbad::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, bool) -> Result<Option<Reply>, End>)]
 pub fn accept_files(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, accept: bool) -> Result<Option<Reply>, End> {
     let at = ctx.at();
-    let Some(old) = ctx.dll().window(hwnd).map(|window| window.ex_style) else {
-        return Ok(None);
-    };
     let handle = Hwnd(hwnd);
+    let Some(old) = ctx.dll().window(hwnd).map(|window| window.ex_style) else {
+        return refused_handle(ctx, handle);
+    };
     let new = accept_files_style(old, accept);
     let send = |message| Step::Send(Send { hwnd: handle, message, wparam: Param::Value(GWL_EXSTYLE), lparam: Param::Style([old, new]), check: Check::Nothing });
     let steps = vec![send(WM_STYLECHANGING), Step::Effect(Effect::ExStyle { hwnd: handle, value: new }), send(WM_STYLECHANGED)];
     seq::run(ctx, at.thread, steps, Done::Value(0)).map(Some)
+}
+
+/// ウィンドウの表に無いハンドル `hwnd` への DragAcceptFiles の答え。ウィンドウ (デスクトップなど) なら `None`。
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Option<Reply>, End>)]
+fn refused_handle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<Reply>, End> {
+    let known = sake_user32_core::windowstate::is_window(crate::place::states::window_state(ctx), (hwnd,))
+        .map_err(|_| unsupported("DragAcceptFiles", User32Case::ComboListWindow))?;
+    if known.value != 0 {
+        return Ok(None);
+    }
+    ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0).map(Some)
 }

@@ -66,7 +66,7 @@ pub fn nib(target: &Target, pen: &PenDraw) -> Result<Option<Nib>, Halt> {
     if pen.cosmetic() {
         return Ok(None);
     }
-    if target.dc.place().map().shift().is_none() {
+    if target.dc.place().map().shift().is_none() && !pen.magnified {
         return Err(refused(Gdi32Case::MappedDrawing));
     }
     geometric_nib(&target.dc, Stroke { style: pen.style, width: pen.width, user: pen.user }).map(Some)

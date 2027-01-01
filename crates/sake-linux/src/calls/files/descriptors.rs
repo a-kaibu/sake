@@ -10,7 +10,7 @@ use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
-use super::{EXCLUSIVE, NONBLOCK, DIRECT, SEMAPHORE, CLOSE_ON_EXEC, status, failure, shown, done};
+use super::{EXCLUSIVE, NONBLOCK, DIRECT, SEMAPHORE, CLOSE_ON_EXEC, status, failure, shown};
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// close_range(2)。
@@ -105,7 +105,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if size < 0 {
             return Err(Errno::Invalid.into());
         }
-        done(self.disk.files.resize_open(fd, size))
+        let answer = self.disk.files.resize_open(fd, size);
+        self.sized(answer)
     }
 
     /// truncate64(2)。
@@ -120,7 +121,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         let name = self.name_at(name)?;
-        done(self.disk.files.resize(Path::here(&name), size))
+        let answer = self.disk.files.resize(Path::here(&name), size);
+        self.sized(answer)
     }
 
     /// getcwd(2)。

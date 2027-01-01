@@ -67,7 +67,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Shown::Node(stat) => (Some(stat.kind), self.disk.files.volume_open(fd).map_err(failure)?.mounted),
             Shown::Pipe { .. } | Shown::Outside(_) => (None, Mounted::Pipes),
             Shown::Socket { .. } => (None, Mounted::Sockets),
-            Shown::Anonymous => (None, Mounted::Anonymous),
+            Shown::Anonymous | Shown::Ring { .. } => (None, Mounted::Anonymous),
         })
     }
 
@@ -90,7 +90,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let (read, write) = match (read, write) {
             (Shown::Node(read), Shown::Node(write)) if read.kind == Kind::Directory || write.kind == Kind::Directory => return Err(Errno::IsDirectory.into()),
             (Shown::Node(read), Shown::Node(write)) if read.kind == Kind::File && write.kind == Kind::File => (read, write),
-            (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Socket { .. }, Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Socket { .. }) => return Err(Errno::Invalid.into()),
+            (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. } | Shown::Socket { .. }, Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. } | Shown::Socket { .. }) => return Err(Errno::Invalid.into()),
         };
         let readable = matches!(source.access, Access::Read | Access::ReadWrite);
         let writable = matches!(sink.access, Access::Write | Access::ReadWrite) && !sink.status.has(Status::APPEND);
@@ -113,6 +113,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             length,
         };
         let wanted = advice::copied(span, read.size, read.number == write.number)?;
+        // (写すものが無くても、書き始める位置が上限なら断る)
+        let wanted = self.room(to, Some(span.to), wanted.max(1))?.min(wanted);
         let done = self.copy_pieces((from, span.from), (to, span.to), wanted)?;
         for ((fd, at), (place, start)) in [(from, from_at), (to, to_at)].into_iter().zip([(from_place, span.from), (to_place, span.to)]) {
             let end = start.saturating_add_unsigned(done);

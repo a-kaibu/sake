@@ -14,18 +14,18 @@ impl Vertex {
         if source.relative && (source.register.file != File::Constant || (self.edition == Edition::One && !self.address)) {
             return None;
         }
-        let most = if source.register.file == File::Input { 15 } else { 11 };
+        let most = if source.register.file == File::Input { 15 } else { self.edition.last_temp() };
         if matches!(source.register.file, File::Input | File::Temp) && index > most {
-            return (self.edition == Edition::Two && at == 0).then(|| out_of_range(index, most));
+            return (self.edition != Edition::One && at == 0).then(|| out_of_range(index, most));
         }
         let place = usize::try_from(index).ok()?;
         let (name, held) = match source.register.file {
             // vs_2_0 は範囲の外の定数と、書いていない一時レジスタを報告しない (texcoord_vs20・unwritten_vs20)。
-            File::Constant if self.edition == Edition::Two || index < 256 => return Some(Vec::new()),
-            File::Temp if self.edition == Edition::Two => return Some(Vec::new()),
+            File::Constant if self.edition != Edition::One || index < 256 => return Some(Vec::new()),
+            File::Temp if self.edition != Edition::One => return Some(Vec::new()),
             File::Temp => ("r", *self.temps.get(place)?),
             File::Input => ("v", *self.inputs.get(place)?),
-            File::Constant | File::Address | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean => return None,
+            File::Constant | File::Address | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean | File::Misc => return None,
         };
         let missing = source.components(reads.places(mask)) & !held;
         if missing == 0 {
@@ -37,7 +37,7 @@ impl Vertex {
         let (plural, list) = (plural(missing), starred(NAMES, missing));
         Some(vec![match self.edition {
             Edition::One => Fault::new(0x146, format!("Read of uninitialized component{plural}(*) in {name}{index}: {list}")),
-            Edition::Two => Fault::new(0x2BE, format!("Input register {name}{index} was not declared with a dcl statement.  Attempt to read component{plural}(*): {list}")),
+            Edition::Two | Edition::Extended => Fault::new(0x2BE, format!("Input register {name}{index} was not declared with a dcl statement.  Attempt to read component{plural}(*): {list}")),
         }])
     }
 
@@ -53,16 +53,16 @@ impl Vertex {
             return None;
         }
         let (most, reported) = match target.register.file {
-            File::Temp => (11, true),
+            File::Temp => (self.edition.last_temp(), true),
             File::Color => (1, true),
             File::Texcoord => (7, true),
             File::Raster if matches!(index, 1 | 2) => return self.write_scalar(opcode, target.mask, sources),
             File::Address | File::Raster => (0, false),
-            File::Input | File::Constant | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean => return None,
+            File::Input | File::Constant | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean | File::Misc => return None,
         };
         if index > most {
             let text = format!("Invalid dest reg num: {index}. Max allowed for this reg type is {most}.");
-            return (reported && self.edition == Edition::Two).then(|| vec![Fault::new(0x176, text)]);
+            return (reported && self.edition != Edition::One).then(|| vec![Fault::new(0x176, text)]);
         }
         self.address |= target.register.file == File::Address;
         self.output |= target.register.file == File::Raster;
@@ -86,6 +86,19 @@ impl Vertex {
             (MOV, [source], _) if source.replicated() => Some(Vec::new()),
             (MOV, [_], Edition::One) => Some(vec![Fault::new(0x1AE, MIXED_SCALAR.to_owned())]),
             _ => None,
+        }
+    }
+}
+
+impl Edition {
+    /// 一時レジスタの最後の番号。
+    ///
+    /// # 契約
+    /// - 後: vs_2_x は 31、他は 11 @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
+    const fn last_temp(self) -> u32 {
+        match self {
+            Edition::One | Edition::Two => 11,
+            Edition::Extended => 31,
         }
     }
 }

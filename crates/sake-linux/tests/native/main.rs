@@ -21,8 +21,10 @@ mod program;
 mod on_sake;
 mod memory;
 mod programs;
+mod ptrace;
 mod segments;
 mod signals;
+mod uring;
 mod x86_64;
 
 use self::on_sake::{Seen, Start, jit, on, reading, sliced};
@@ -130,12 +132,6 @@ fn handlers_run_like_linux() {
 }
 
 #[test]
-fn signals_are_sent_like_linux() {
-    let end = place(linux::CAUGHT).unwrap().compare(&["sent"], &[]).unwrap().end;
-    assert_eq!(end, Finish::Signaled(16));
-}
-
-#[test]
 fn groups_behave_like_linux() {
     let caught = place(linux::CAUGHT).unwrap();
     caught.compare(&["grouped"], &[]).unwrap();
@@ -191,19 +187,25 @@ const SLICES: [u64; 3] = [17, 257, 4_099];
 fn processes_do_not_depend_on_where_the_turns_change() {
     let process = place(linux::PROCESS).unwrap();
     let mut plain: Vec<&[&str]> = vec![&["basic"], &["memory"], &["tree"], &["many"], &["killed"], &["orphan"], &["held"], &["vfork"], &["piped"], &["broken"], &["sleepers"], &["timed"]];
-    plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["personas"], &["io_priorities"], &["attributes"], &["advices"], &["memories"], &["events"], &["socket_events"], &["inet_events"], &["maps"], &["paths"], &["mount_table"], &["internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names"], &["reports_on"], &["networks"], &["privileged"], &["device_commands"], &["terminals"], &["terminal_jobs"], &["message_queues"], &["semaphores"], &["segments"], &["inotify"], &["listings"], &["rights"], &["peer_credentials"], &["shared_volume"], &["file_locks"], &["record_locks"], &["timed_polls"], &["resource_limits"], &["stack_limit"], &["tcp_options"], &["system_files"], &["route_tables"], &["interface_requests"]]);
+    plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["personas"], &["io_priorities"], &["attributes"], &["advices"], &["memories"], &["events"], &["socket_events"], &["inet_events"], &["maps"], &["paths"], &["mount_table"], &["internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names"], &["reports_on"], &["networks"], &["privileged"], &["device_commands"], &["terminals"], &["terminal_jobs"], &["message_queues"], &["semaphores"], &["segments"], &["inotify"], &["listings"], &["rights"], &["peer_credentials"], &["shared_volume"], &["file_locks"], &["record_locks"], &["timed_polls"], &["resource_limits"], &["stack_limit"], &["tcp_options"], &["pidfds"], &["file_size_limit"], &["system_files"], &["route_tables"], &["interface_requests"], &["rings"]]);
     let mut scenes: Vec<(&[&str], &[u8])> = plain.into_iter().map(|scene| (scene, &[][..])).collect();
     scenes.push((&["fed"], b"abcde"));
     for (arguments, input) in scenes {
-        let identity = Identity { user: 1000, group: 1000, process: 100, parent: 99, process_group: 100, session: 99 };
-        let start = Start { path: &process.path, exe: &process.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &[] };
-        let wanted = on(I386::new(&mut Reference), &start, reading().unwrap(), STEPS).unwrap();
-        for slice in SLICES {
-            let mut reference = Reference;
-            let seen = sliced(I386::new(&mut reference), &start, reading().unwrap(), STEPS, slice).unwrap();
-            assert_eq!(seen, wanted, "{arguments:?} を {slice} 命令ごとに替える");
-        }
+        agrees_across_turns(&process, arguments, input).unwrap();
     }
+}
+
+/// `guest` を引数 `arguments` で、どこで順番が替わっても、替えずに動かしたのと同じ結果になる。
+fn agrees_across_turns(guest: &Placed, arguments: &[&str], input: &[u8]) -> Tried<()> {
+    let identity = Identity { user: 1000, group: 1000, process: 100, parent: 99, process_group: 100, session: 99 };
+    let start = Start { path: &guest.path, exe: &guest.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &[] };
+    let wanted = on(I386::new(&mut Reference), &start, reading()?, STEPS)?;
+    for slice in SLICES {
+        let mut reference = Reference;
+        let seen = sliced(I386::new(&mut reference), &start, reading()?, STEPS, slice)?;
+        assert_eq!(seen, wanted, "{arguments:?} を {slice} 命令ごとに替える");
+    }
+    Ok(())
 }
 
 #[test]
@@ -220,7 +222,7 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "schedules", "clock_adjustments", "io_priorities", "personas", "attributes", "advices", "memories", "events", "socket_events", "inet_events", "maps", "paths", "mount_table", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names", "networks", "privileged", "device_commands", "terminals", "terminal_jobs", "message_queues", "semaphores", "segments", "inotify", "listings", "rights", "peer_credentials", "shared_volume", "file_locks", "record_locks", "timed_polls", "resource_limits", "stack_limit", "tcp_options", "system_files", "route_tables", "interface_requests"] {
+        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "schedules", "clock_adjustments", "io_priorities", "personas", "attributes", "advices", "memories", "events", "socket_events", "inet_events", "maps", "paths", "mount_table", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names", "networks", "privileged", "device_commands", "terminals", "terminal_jobs", "message_queues", "semaphores", "segments", "inotify", "listings", "rights", "peer_credentials", "shared_volume", "file_locks", "record_locks", "timed_polls", "resource_limits", "stack_limit", "tcp_options", "pidfds", "file_size_limit", "system_files", "route_tables", "interface_requests"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }

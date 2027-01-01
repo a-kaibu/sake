@@ -188,6 +188,7 @@ pub const fn can_query(access: u32) -> bool {
     access & both == both || access & QUERY != 0
 }
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

@@ -8,7 +8,7 @@ use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
 use sake::win::Reply;
 use super::super::Winmm;
-use super::super::mci::{WAVEAUDIO, fail, is_wave_name, known_type, play, taken, wave_kind};
+use super::super::mci::{MciCase, WAVEAUDIO, fail, is_wave_name, known_type, play, taken, wave_kind};
 use sake_winmm_core::code::Code;
 use super::super::mciwave::{self, After, Request};
 use sake_winmm_core::words::{Line, Opening, Order};
@@ -22,7 +22,7 @@ use super::*;
 /// - 後: 全ての装置を閉じて 0。最後のエラーは、開いていた装置があれば 0、無ければ変えない @test(sake::guests mciwave::the_default_host_matches_windows) @test(sake::mciwave mciwave::a_machine_without_speakers_matches_windows)
 pub(super) fn all(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, line: &Line) -> Result<Reply, End> {
     if line.order != Ok(Order::Close) || line.ending.notify || ctx.dll().movies.any_open() {
-        return Err(unsupported(talk.api.name, WinmmCase::DeviceTypeOrEmptyName));
+        return Err(unsupported(talk.api.name, MciCase::DeviceTypeOrEmptyName));
     }
     let ids = ctx.dll().decks.ids();
     if ids.is_empty() {
@@ -31,7 +31,7 @@ pub(super) fn all(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, line: &Line) -> Resu
     }
     for id in ids {
         if ctx.dll().decks.owner(id) != Some(ctx.thread()) {
-            return Err(unsupported(talk.api.name, WinmmCase::MciOfOtherThread));
+            return Err(unsupported(talk.api.name, MciCase::MciOfOtherThread));
         }
         mciwave::drop_deck(ctx, id)?;
     }
@@ -46,7 +46,7 @@ pub(super) fn all(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, line: &Line) -> Resu
 pub(super) fn unopened(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, line: Line) -> Result<Reply, End> {
     let Line { name, order, ending } = line;
     if known_type(&name) {
-        return Err(unsupported(talk.api.name, WinmmCase::DeviceTypeOrEmptyName));
+        return Err(unsupported(talk.api.name, MciCase::DeviceTypeOrEmptyName));
     }
     if ending.notify {
         return talk.reject(ctx, Code::NotifyOnAutoOpen);

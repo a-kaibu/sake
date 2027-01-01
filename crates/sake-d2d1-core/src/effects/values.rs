@@ -3,7 +3,7 @@
 use sake_vector::blit::Composite;
 use sake_vector::effect::Recolor;
 use sake_vector::effect::blends::Blend;
-use sake_vector::effect::shapes::{Given, Warp, cropping};
+use sake_vector::effect::shapes::{Given, Scaling, Warp, cropping};
 use sake_vector::effect::spread::{Edge, Spread};
 use sake_vector::effect::tones::Tone;
 use sake_vector::real::Real;
@@ -11,7 +11,7 @@ use sake_winapi::args::Capacity;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
-use super::{Effect, transfers};
+use super::{Effect, neighbors, transfers};
 use crate::cases::D2d1Case;
 use crate::drawing::{refused, words};
 
@@ -28,7 +28,7 @@ pub(super) fn sized<const N: usize>(guest: &mut Guest<'_>, (data, size): (Va, Ca
     words::<N>(guest, data)
 }
 
-/// 並べる長方形。整数の、中身のある長方形だけを測った。
+/// 並べる長方形と切り出す長方形。整数の、中身のある長方形だけを測った。
 fn tile(area: [Real; 4]) -> Option<[i32; 4]> {
     let whole = |value: Real| {
         let down = value.floored();
@@ -85,6 +85,20 @@ pub(super) fn changed(guest: &mut Guest<'_>, held: Effect, index: u32, value: (V
             let warp = Warp::of(Given { matrix: sized::<6>(guest, value)?.map(Real::from_bits) }).ok_or_else(unmeasured)?;
             Ok(Effect::Affine { warp, nearest, hard, input })
         }
+        (Effect::Scale { scaling, nearest, hard, input }, 0) => {
+            let scale = sized::<2>(guest, value)?.map(Real::from_bits);
+            Ok(Effect::Scale { scaling: Scaling { scale, ..scaling }, nearest, hard, input })
+        }
+        (Effect::Scale { scaling, nearest, hard, input }, 1) => {
+            let center = sized::<2>(guest, value)?.map(Real::from_bits);
+            Ok(Effect::Scale { scaling: Scaling { center, ..scaling }, nearest, hard, input })
+        }
+        (Effect::Scale { scaling, hard, input, .. }, 2) => Ok(Effect::Scale { scaling, nearest: !switch(guest, value)?, hard, input }),
+        (Effect::Scale { scaling, nearest, input, .. }, 3) => Ok(Effect::Scale { scaling, nearest, hard: switch(guest, value)?, input }),
+        (Effect::Atlas { input, .. }, 0) => {
+            let area = tile(sized::<4>(guest, value)?.map(Real::from_bits)).filter(|&[left, top, ..]| left >= 0 && top >= 0).ok_or_else(unmeasured)?;
+            Ok(Effect::Atlas { area, input })
+        }
         (Effect::Arithmetic { inputs, .. }, 0) => {
             let coefficients = sized::<4>(guest, value)?.map(Real::from_bits);
             coefficients.iter().all(|held| held.is_finite()).then_some(Effect::Arithmetic { coefficients, inputs }).ok_or_else(unmeasured)
@@ -110,12 +124,13 @@ pub(super) fn changed(guest: &mut Guest<'_>, held: Effect, index: u32, value: (V
             let edges = if index == 0 { [edge, down] } else { [across, edge] };
             Ok(Effect::Spread { spread: Spread::Border(edges), input })
         }
+        (Effect::Neighbor { neighborhood, input }, index) => Ok(Effect::Neighbor { neighborhood: neighbors::changed(guest, neighborhood, index, value)?, input }),
         (Effect::Blend { inputs, .. }, 0) => {
             let [number] = sized::<1>(guest, value)?;
             let mode = Blend::of(number).ok_or_else(unmeasured)?;
             Ok(Effect::Blend { mode, inputs })
         }
-        (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Composite { .. } | Effect::Crop { .. } | Effect::Affine { .. } | Effect::Arithmetic { .. } | Effect::Tone { .. } | Effect::Spread { .. } | Effect::Blend { .. }, _) => Err(unmeasured()),
+        (Effect::Flood(_) | Effect::ColorMatrix { .. } | Effect::Composite { .. } | Effect::Crop { .. } | Effect::Affine { .. } | Effect::Scale { .. } | Effect::Atlas { .. } | Effect::Arithmetic { .. } | Effect::Tone { .. } | Effect::Spread { .. } | Effect::Blend { .. }, _) => Err(unmeasured()),
     }
 }
 

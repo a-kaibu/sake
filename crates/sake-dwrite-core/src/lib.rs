@@ -13,6 +13,7 @@ pub mod collections;
 pub mod color;
 pub mod compose;
 pub mod compositions;
+mod coverage;
 pub mod drawing;
 pub mod faces;
 pub mod fallback;

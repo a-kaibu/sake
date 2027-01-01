@@ -12,10 +12,12 @@ flux-rs.workspace = true
 kome.workspace = true
 sake-mpeg1.workspace = true
 sake-core.workspace = true
+sake-host.workspace = true
 sake-kernel32-core.workspace = true
 sake-ordered.workspace = true
 sake-winapi.workspace = true
 sake-num.workspace = true
+sake-text.workspace = true
 sake-save = { workspace = true, features = ["kome"] }
 
 [build-dependencies]

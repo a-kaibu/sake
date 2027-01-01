@@ -386,3 +386,27 @@ GdipDrawImagePointsRectI@48
   GdipCreateRegion@4
   GdipDeleteRegion@4
   GdipFillRegion@12
+  GdipCreatePath@8
+  GdipDeletePath@4
+  GdipAddPathCurve2@16
+  GdipAddPathCurve3@24
+  GdipAddPathClosedCurve2@16
+  GdipGetPointCount@8
+  GdipGetPathPoints@12
+  GdipGetPathTypes@12
+  GdipDrawCurve@16
+  GdipDrawCurve2@20
+  GdipDrawCurve3@28
+  GdipDrawClosedCurve@16
+  GdipDrawClosedCurve2@20
+  GdipFillClosedCurve@16
+  GdipFillClosedCurve2@24
+  GdipSetClipPath@12
+  GdipCreateRegionPath@8
+  GdipAddPathPolygon@12
+  GdipAddPathRectangle@20
+  GdipAddPathEllipse@20
+  GdipFillPath@12
+  GdipGetClipBounds@8
+  GdipSetClipRegion@12
+  GdipImageRotateFlip@8

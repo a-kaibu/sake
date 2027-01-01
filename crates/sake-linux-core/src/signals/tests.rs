@@ -4,6 +4,8 @@ use proptest::prelude::*;
 
 use super::*;
 
+mod traced;
+
 /// シグナルの設定への操作一つ。
 #[derive(Clone, Copy, Debug)]
 enum Operation {
@@ -82,7 +84,7 @@ fn apply(handlers: &mut ProcessSignals, signals: &mut Signals, operation: Operat
 /// 配るシグナルと、その番号。
 fn delivered(due: Due) -> Signal {
     match due {
-        Due::Ends(signal) | Due::Catch(signal, _) | Due::Stops(signal) => signal,
+        Due::Ends(signal) | Due::Catch(signal, _) | Due::Stops(signal) | Due::Reports(signal, _) | Due::Traps(signal) => signal,
     }
 }
 
@@ -116,6 +118,8 @@ proptest! {
                 Due::Ends(_) => prop_assert!(handler == DEFAULT && signal.default_action() == DefaultAction::Ends),
                 Due::Stops(_) => prop_assert!(handler == DEFAULT && signal.default_action() == DefaultAction::Stops),
                 Due::Catch(..) => prop_assert!(handler != DEFAULT && handler != IGNORE),
+                Due::Reports(..) => prop_assert!(signals.traced()),
+                Due::Traps(_) => prop_assert!(signals.traced()),
             }
         }
         prop_assert!(waiting(&handlers.forked(), &signals.forked()).is_empty());

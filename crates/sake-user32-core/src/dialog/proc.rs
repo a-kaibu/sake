@@ -24,6 +24,7 @@ use sake_winapi::word::TRUE;
 use crate::cases::User32Case;
 use crate::dialog::default_id_answer;
 use crate::dialog::defid;
+use crate::dialog::tab::{self, Hidden};
 use crate::dialog::end::{Act, Sequence};
 use crate::dialog::keyboard::{DM_GETDEFID, WM_GETDLGCODE, refused, word};
 use crate::dialog::navigate::left_acts;
@@ -178,7 +179,9 @@ fn default(Proceeding { thread, state }: Proceeding<'_>, wide: bool, letter: Let
             if windows.shown(hwnd) && !windows.get(&from).is_some_and(|from_window| !from_window.visible() && windows.descendants(hwnd).contains(&from)) {
                 return Err(refused(User32Case::DialogFocusElsewhere));
             }
-            let first = first_tab_stop(windows, hwnd).ok_or(refused(User32Case::DialogWithoutTabStop))?;
+            // プロパティシートのページのような WS_EX_CONTROLPARENT の子は、中の子へ渡す (guest/sheetwizard.golden)。
+            let (all, stops) = tab::collected(windows, hwnd, Hidden::Leaf).map_err(refused)?;
+            let first = all.into_iter().zip(stops).find_map(|(child, stop)| stop.then_some(child)).ok_or(refused(User32Case::DialogWithoutTabStop))?;
             run(vec![Act::Send { hwnd: first, message: WM_GETDLGCODE, wparam: 0, lparam: 0 }, Act::Focus(first)], 0)
         }
         // ダイアログとコントロールのクラスのカーソルは矢印 (子の上でも、親のダイアログが決める)。

@@ -1,5 +1,6 @@
 //! 読み書き: 記述子と、ゲストのメモリの範囲の間で写す。
 
+mod limits;
 mod map;
 mod positioned;
 mod read;
@@ -83,6 +84,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: [`ProcessMemory::map`] と [`Service::map_regular`] と同じ
     /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
     pub(super) fn map_memory(&mut self, request: FileMap) -> Result<u64, Failure> {
+        if !request.anonymous()
+            && let Ok(number) = self.disk.files.ring_of(request.descriptor.cast_signed())
+        {
+            return self.map_queue(number, request);
+        }
         let file = self.mappable(request.descriptor, request.offset);
         if matches!(file, Some(Direction::Regular { .. })) {
             match request.mapping() {

@@ -13,15 +13,6 @@ use super::{SM_CXFIXEDFRAME, SM_CXFRAME, SM_CXPADDEDBORDER};
 use sake::pe::SubsystemVersion;
 use crate::cases::User32Case;
 
-/// NONCLIENTMETRICSA の iBorderWidth と iPaddedBorderWidth。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Borders {
-    /// iBorderWidth。
-    pub border: u32,
-    /// iPaddedBorderWidth。
-    pub padded: u32,
-}
-
 /// SM_CXFRAME・SM_CYFRAME・SM_CXPADDEDBORDER の番号。
 const CXFRAME_INDEX: i32 = 32;
 const CYFRAME_INDEX: i32 = 33;
@@ -90,18 +81,6 @@ impl FrameEra {
             (Self::Thin, CXFRAME_INDEX | CYFRAME_INDEX) => value.saturating_add(SM_CXPADDEDBORDER),
             (Self::Thin, PADDED_BORDER_INDEX) => 0,
             (Self::Thin | Self::Padded, _) => value,
-        }
-    }
-
-    /// 版 6.0 で測った NONCLIENTMETRICSA の iBorderWidth と iPaddedBorderWidth [`Borders`] の、この決まり方での値。
-    ///
-    /// # 契約
-    /// - 後: `Thin` は iBorderWidth に iPaddedBorderWidth を足して iPaddedBorderWidth を 0 にし、`Padded` は変えない @test(sake::guests spi400::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn nonclient(self, Borders { border, padded }: Borders) -> Borders {
-        match self {
-            Self::Thin => Borders { border: sake_user32_core::masks::Grown { base: border, by: padded }.total(), padded: 0 },
-            Self::Padded => Borders { border, padded },
         }
     }
 }

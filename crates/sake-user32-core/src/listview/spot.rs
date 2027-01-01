@@ -127,9 +127,9 @@ pub const fn clickable(Probed { full, icon, .. }: Probed) -> Result<(), User32Ca
 /// WM_SETFONT を受けられるか。
 ///
 /// # 契約
-/// - 拒む: 見出しか像のある一覧の行は測っていないので `UnmeasuredControlStyle` @test(only_measured_points_are_probed)
-pub const fn fontable(Probed { icon, header, .. }: Probed) -> Result<(), User32Case> {
-    if header != 0 || icon {
+/// - 拒む: 像のある一覧の行は測っていないので `UnmeasuredControlStyle` @test(only_measured_points_are_probed)
+pub const fn fontable(Probed { icon, .. }: Probed) -> Result<(), User32Case> {
+    if icon {
         return Err(User32Case::UnmeasuredControlStyle);
     }
     Ok(())

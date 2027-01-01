@@ -8,6 +8,7 @@ use sake_winapi::step::{Answer, Halt, Step};
 use super::control::served;
 use super::enumeration::{device, hand_out};
 use super::formats::{S_FALSE, mixed};
+use super::prepare::{Plan, opened, paged};
 use super::streaming::{Then, after};
 use super::{Endpoints, S_OK, Wanting, put};
 use crate::wasapi::objects::Thing;
@@ -52,6 +53,18 @@ pub enum Pending {
         out: u32,
         /// 読んだ後の最後のエラーを 0 にするか。
         clears: bool,
+    },
+    /// 区画の確保の後に流れを作る。
+    Paged {
+        /// クライアント。
+        client: u32,
+        /// 流れの作り方。
+        plan: Plan,
+    },
+    /// 流れを開いた後。
+    Opened {
+        /// プロセスで初めの用意か。
+        first: bool,
     },
     /// 知らせのスレッドを起こした後。
     Woken,
@@ -114,6 +127,8 @@ pub fn resumed(mut state: Endpoints<'_>, next: Pending, address: u32) -> Result<
             Ok(Step::Done(Answer::new(S_OK)))
         }
         Pending::Caught { then } => after(state, then),
+        Pending::Paged { client, plan } => Ok(paged(state, client, plan, address)),
+        Pending::Opened { first } => Ok(opened(first)),
         Pending::Woken => Ok(Step::Done(Answer::new(S_OK))),
         Pending::Service { client, out } => served(state, client, address, Va::new(out)),
         Pending::Mix { out } => mixed(state, Va::new(out), address),

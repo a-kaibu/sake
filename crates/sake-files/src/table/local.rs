@@ -44,7 +44,7 @@ impl Table {
     pub(crate) fn paired(&self, fd: i32) -> Option<u64> {
         match self.description(fd).ok()?.target {
             Target::Socket(id) if self.pairs.holds(id) => Some(id),
-            Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => None,
+            Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => None,
         }
     }
 

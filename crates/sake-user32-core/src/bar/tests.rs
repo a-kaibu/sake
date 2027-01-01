@@ -6,7 +6,7 @@ use sake_raster::gdi::region::Area;
 
 use crate::scroll::{Memory, Range, Ranges, Side};
 use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VSCROLL};
-use super::{child_fills, ARROW, Extent, SM_CXVSCROLL, TRACK, faded_fills, Rest, resting_fills, thumb, track_fills, Inks, bordered_fills, lying_fills};
+use super::{child_fills, ARROW, Extent, SM_CXVSCROLL, TRACK, faded_fills, placed_fills, thumb, track_fills, Inks, bordered_fills, lying_fills};
 
 const WINDOW: Rgb = Rgb { red: 1, green: 2, blue: 3 };
 
@@ -69,11 +69,21 @@ proptest! {
     #[test]
     fn the_resting_thumb_touches_an_arrow(top in -500i64..500, height in 0i64..600, max in 0u32..2000, page in 0u32..2000) {
         let inside = Area { left: 0, top, right: 40, bottom: top.saturating_add(height) };
-        let at = |rest| resting_fills(inside, Extent { max, page }, rest, WINDOW);
-        let (Some(high), Some(low)) = (at(Rest::Top), at(Rest::Bottom)) else { return Ok(()) };
+        let at = |pos| placed_fills(inside, Extent { max, page }, pos, WINDOW);
+        let (Some(high), Some(low)) = (at(0), at(max)) else { return Ok(()) };
         let edge = |fills: &[super::Fill]| fills.get(2).map(|&(area, _)| (area.top, area.bottom));
         prop_assert_eq!(edge(&high).map(|(found, _)| found), Some(top.saturating_add(i64::from(ARROW))));
         prop_assert_eq!(edge(&low).map(|(_, found)| found), Some(inside.bottom.saturating_sub(i64::from(ARROW))));
+    }
+
+    /// 位置が進むとつまみは下がり続け、最大で下の矢印に着く。
+    #[test]
+    fn the_thumb_slides_in_proportion(height in 51u32..600, max in 1u32..2000, a in 0u32..2000, b in 0u32..2000) {
+        let inside = Area { left: 0, top: 0, right: 40, bottom: i64::from(height) };
+        let (low, high) = (a.min(b).min(max), a.max(b).min(max));
+        let top = |pos| placed_fills(inside, Extent { max, page: 0 }, pos, WINDOW).and_then(|fills| fills.get(2).map(|&(area, _)| area.top));
+        prop_assert!(top(low) <= top(high));
+        prop_assert!(top(max.saturating_add(1)).is_none());
     }
 
     /// 子の枠は、様式の三つの形だけを描き、ほかは描かない。
@@ -86,9 +96,9 @@ proptest! {
         let fills = child_fills(style, memory, whole, Inks { frame: WINDOW, window: WINDOW });
         let drawn = match (bordered, across, down) {
             (true, false, false) => true,
-            (true, true, false) => held && pos == 0,
-            (false, false, true) => held && (pos == 0 || pos == max),
-            _ => false,
+            (true, true, false | true) => held && pos == 0,
+            (false | true, false, true) => held && pos <= max,
+            (false, true, _) | (false, false, false) => false,
         };
         prop_assert_eq!(fills.is_some(), drawn);
     }
@@ -108,5 +118,22 @@ proptest! {
         let moved = Area { left: client.left.saturating_add(i64::from(dx)), right: client.right.saturating_add(i64::from(dx)), ..client };
         let shifted: Vec<_> = fills.iter().map(|&(area, color)| (Area { left: area.left.saturating_add(i64::from(dx)), right: area.right.saturating_add(i64::from(dx)), ..area }, color)).collect();
         prop_assert_eq!(faded_fills(moved, WINDOW), shifted);
+    }
+
+    /// 二つの棒のある子の塗りは、ウィンドウの中にあり、右下の角は地の色。
+    #[test]
+    fn the_cornered_bars_do_not_overlap(width in 60i64..300, height in 40i64..300, max in 2i32..100) {
+        let range = Range { min: 0, max, page: 0, pos: 0 };
+        let memory = Memory::Held(Ranges::DEFAULT.with(Side::Horizontal, range).with(Side::Vertical, range));
+        let whole = Area { left: 0, top: 0, right: width, bottom: height };
+        let fills = child_fills(WS_BORDER | WS_HSCROLL | WS_VSCROLL, memory, whole, Inks { frame: WINDOW, window: WINDOW });
+        if let Some(fills) = fills {
+            let bar = i64::from(SM_CXVSCROLL);
+            let corner = Area { left: width.saturating_sub(1).saturating_sub(bar), top: height.saturating_sub(1).saturating_sub(bar), right: width.saturating_sub(1), bottom: height.saturating_sub(1) };
+            prop_assert!(fills.contains(&(corner, TRACK)));
+            for &(area, _) in &fills {
+                prop_assert!(within(area, whole), "{area:?}");
+            }
+        }
     }
 }

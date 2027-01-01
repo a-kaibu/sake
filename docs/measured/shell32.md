@@ -188,3 +188,25 @@
 - 一覧の番号 (SHGFI_SYSICONINDEX) の測り: テキスト 0x32、ディレクトリ 3、知らない拡張子 0。
 - 実行形式の種類 (SHGFI_EXETYPE): コンソールの PE は 0x4550、ウィンドウの PE は 0x0a004550、PE でないものは 0 (最後のエラーは変えない)、無いものは 0 と 2。
 
+
+## SHGetFileInfoA の実行形式の種類 (guest/shexe.golden)
+
+- 拡張子が先に決める (大文字と小文字は区別しない)。`.bat` と `.cmd` はファイルを読まずに `PE` (0x4550)、`.com` は読まずに `MZ` (0x5A4D) を返し、無いファイルやディレクトリでも同じで、最後のエラーは変えない。`.exe` 以外の他の名前は 0 で、最後のエラーは変えない。
+- `.exe` は開けなければ 0 と開くときのエラー (無い 2、ディレクトリ 5、共有できない 32)。空は 0 と 1006。64 バイト未満は 0 と 5。MZ で始まらなければ 0 と 0。
+- MZ の `e_lfanew` が負なら `MZ` と 0、ファイルの外なら `MZ` と 5。
+- `PE\0\0` は IMAGE_NT_HEADERS32 の大きさ (0xF8) を読み切れなければ `MZ` と 5 (64 ビットも同じ大きさ)。GUI サブシステムは下の語が `PE`、上の語がサブシステムの版 (主版が上のバイト)。他のサブシステムは版を付けない。DLL の印と機械の種類は見ない。
+- `NE` は 64 バイトのヘッダーを読み切れなければ `MZ` と 5。対象 OS が 0 か 2 なら下の語が `NE`、上の語が求める Windows の版。他の対象は `MZ`。
+- 答えが 0 でなければ hIcon、表示する名前、型の名前の欄に呼び出しのたびに違う値が書かれる。sake は 0 と空を書く。
+- SHGFI_EXETYPE に表示名と型の名前を足すと、実行形式の種類は答えず、表示名と型の名前だけを答える。SHGFI_USEFILEATTRIBUTES を足すと何も問わない呼び出しと同じになる。
+
+## 特別なフォルダーの問い合わせの旗 (guest/folderflags.golden)
+
+- SHGetFolderPath と SHGetSpecialFolderPath と ITEMIDLIST の関数は、CSIDL の 0x100・0x200・0x400・0x1000・0x2000・0x4000 の旗で答えを変えない。CSIDL_FLAG_CREATE に CSIDL_FLAG_DONT_VERIFY (0x4000) を足すと作る指定にならない。
+- SHGetKnownFolderPath は 0x1・0x100・0x1000・0x2000・0x4000・0x10000 以上の旗で答えを変えない。KF_FLAG_CREATE は KF_FLAG_DONT_VERIFY があっても作る指定で、KF_FLAG_DEFAULT_PATH は既定の道筋。
+- SHGetFolderPath の道筋の種類 2 と 3 は 0 と同じ。SHGetFolderLocation の予約の値 2 は 0 と同じ。
+- ITEMIDLIST の関数の作る指定は、プロセスでその番号の初めての問い合わせなら最後のエラーが 0、以後は ERROR_ALREADY_EXISTS。
+- PER_USER_INIT (0x800) は呼び出しの順で最後のエラーが変わり、フォルダーごとに違う。ITEMIDLIST の関数の CSIDL_FLAG_NO_ALIAS (0x1000) は文書のフォルダーを別の一覧にする。この二つは名前を付けて止める。
+
+## ウィンドウでないハンドルへの DragAcceptFiles (guest/dragbad.golden)
+
+- NULL、破棄した窓、使われていない値、HWND_BROADCAST、HWND_MESSAGE はどれも、下ろすときも立てるときも ERROR_INVALID_WINDOW_HANDLE (1400) を残す。

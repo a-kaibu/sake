@@ -34,12 +34,21 @@ impl calls::Decoders for Windowscodecs {
 
     fn contexts(&self, at: u32) -> Option<calls::Contexts> {
         let (decoding, _) = sake_windowscodecs_core::source::framed(&self.objects, at).ok()?;
+        let profiles = decoding.file.extras.profiles;
         Some(match decoding.file.container {
             Container::Bmp | Container::Gif => calls::Contexts::Formless,
-            Container::Png | Container::Jpeg if decoding.file.extras.profile => calls::Contexts::Profiled,
-            Container::Jpeg if !decoding.profiled => calls::Contexts::Fresh,
-            Container::Png | Container::Jpeg => calls::Contexts::Plain,
+            Container::Jpeg => calls::Contexts::Listed { profiles, fresh: !decoding.profiled },
+            Container::Png => calls::Contexts::Listed { profiles, fresh: false },
         })
+    }
+
+    fn colors(&self, at: u32) -> Option<Vec<sake_image::Color>> {
+        let (decoding, _) = sake_windowscodecs_core::source::framed(&self.objects, at).ok()?;
+        Some(sake_image::colors(decoding.file.container, &decoding.data))
+    }
+
+    fn color_mut(&mut self, at: u32) -> Option<&mut sake_windowscodecs_core::color::ColorContext> {
+        sake_windowscodecs_core::color::Colors::color_mut(self, at)
     }
 
     fn answered_contexts(&mut self, at: u32) {

@@ -3,7 +3,9 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::limits::{DESCRIPTOR_COUNT, Declined, Limit, STACK, UNLIMITED};
+use sake_linux_core::memory_lock::{self, Allowance, Pages};
+use sake_linux_core::remap::Stretch;
+use sake_linux_core::limits::{DESCRIPTOR_COUNT, Declined, FILE_SIZE, LOCKED_MEMORY, Limit, STACK, UNLIMITED};
 
 use crate::calls::Service;
 use crate::end::{Case, state};
@@ -72,6 +74,23 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.give(old, &[soft.to_le_bytes(), hard.to_le_bytes()].concat())
     }
 
+    /// 今のプロセスが固定してよい量。
+    const fn allowance(&self) -> Allowance {
+        Allowance { limit: self.process.limits.locked_memory(), privileged: self.identity().user == 0 }
+    }
+
+    /// mlock(2) と mlock2(2)。`flags` は `mlock2` の旗。
+    pub(super) fn lock_memory(&mut self, at: u64, length: u64, flags: u32) -> Result<u64, Failure> {
+        let populate = memory_lock::populate(flags)?;
+        let allowance = self.allowance();
+        self.memory.lock_memory(Pages::touching(Stretch { at: self.abi.untagged(at), length }), populate, allowance)
+    }
+
+    /// munlock(2)。
+    pub(super) fn unlock_memory(&mut self, at: u64, length: u64) -> Result<u64, Failure> {
+        self.memory.unlock_memory(Pages::touching(Stretch { at: self.abi.untagged(at), length }))
+    }
+
     fn change_limit(&mut self, resource: u32, wanted: Limit) -> Result<(), Failure> {
         let privileged = self.identity().user == 0;
         match self.process.limits.set(resource, wanted, privileged) {
@@ -82,8 +101,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if resource == DESCRIPTOR_COUNT {
             self.disk.files.set_descriptor_limit(wanted.soft);
         }
+        if resource == FILE_SIZE {
+            self.disk.files.set_file_size_limit(wanted.soft);
+        }
         if resource == STACK {
             self.memory.limit_stack(self.process.limits.stack());
+        }
+        if resource == LOCKED_MEMORY {
+            let allowance = self.allowance();
+            self.memory.allow_locks(allowance);
         }
         Ok(())
     }

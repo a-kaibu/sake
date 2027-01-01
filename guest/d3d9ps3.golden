@@ -1,0 +1,1787 @@
+d3d9ps3: start
+client.cx=0x00000040
+client.cy=0x00000030
+device=0x00000000
+memory=0x00000000
+ps_basic
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_const_only
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_no_color
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_empty
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_color_partial
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_color_pieces
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_color1_only
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_color_all
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_color_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000243 context=0x00000001 Invalid destination register number: 4. Max allowed for this register type is 3.
+ end=0x80004005
+ps_depth
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_depth_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002f7 context=0x00000001 Write to oDepth register must not specify any writemask. (Note, this is equivalent to using a full writemask) oDepth is a scalar output, however a specific rgba/xyzw channel does not apply -> the writemask is meaningless. 
+ end=0x80004005
+ps_depth_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000426 context=0x00000001 When writing to oDepth, mov instruction must use replicate swizzle on source parameter(s), in order to select single component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+ps_depth_add
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000248 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.
+ end=0x80004005
+ps_out_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_texld
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_sat
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_pp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_temp_pp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_temp_centroid
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000245 context=0x00000001 _centroid flag only permitted on dcl v# statements.
+ end=0x80004005
+ps_oc_read
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002a7 context=0x00000001 Invalid reg type for first source param.
+ end=0x80004005
+ps_dcl_color
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_texcoord_pp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_texcoord_centroid
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_texcoord_sat
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003ca context=0x00000001 dcl v# only supports the (optional) _pp modifier (partial precision hint), and/or the _centroid modifier (relevant to multisampling). No other modifiers supported.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+ps_dcl_position
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003cb context=0x00000001 dcl for input v# register must specify usage+index (semantic). i.e. dcl_texcoord5 v0. Note that the semantics position0, positiont0, psize0, tessfactor(n) and sample(n) are not permitted.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+ps_dcl_blendweight
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_normal
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_psize
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000219 context=0x00000001 dcl usage+index psize0 cannot be used in a pixel shader.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+ps_dcl_tangent
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_positiont
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003cc context=0x00000001 dcl usage+index positiont0 cannot be used in a pixel shader.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+ps_dcl_fog
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_depth
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_sample
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003ce context=0x00000001 dcl usage 'sample' is not avaliable to the pixel shader. 
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+ps_dcl_index15
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_input_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_input_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x0000012c context=0x00000001 Invalid register number: 10. Max allowed for v# register is 9.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000167 context=0x00000001 Invalid reg num: 10 for first source param. Max allowed for this type is 9.
+ end=0x80004005
+ps_input_undeclared
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v1 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): *r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+ps_input_wider
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003d8 context=0x00000001 Components of register v0 being read, but not declared. v# registers must be declared using dcl statement(s) (down to the component level). Affected components (*): r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+ps_input_within
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_input_split
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_input_overlap
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000012d context=0x00000001 Declaration for register v0 overlaps previous declaration for the following component(s) of the same register (*): *x/0 *y/1 *z/2 *w/3
+ end=0x80004005
+ps_input_semantic_twice
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000130 context=0x00000001 dcl usage+index: texcoord,0 has already been specified for an input register.
+ end=0x80004005
+ps_input_two_colors
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000247 context=0x00000001 2 different input registers (v*#) read by instruction.  Max. different input registers readable per instruction is 1.
+ end=0x80004005
+ps_dcl_late
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000129 context=0x00000001 def and dcl instructions must appear before other instructions.
+ end=0x80004005
+ps_def_late
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002d9 context=0x00000001 def or dcl instructions must appear before other instructions.
+ end=0x80004005
+ps_def_const
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_def_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_def_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000251 context=0x00000001 Invalid const register num: 224. Max allowed is 223.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000167 context=0x00000001 Invalid reg num: 224 for first source param. Max allowed for this type is 223.
+ end=0x80004005
+ps_def_twice
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000252 context=0x00000001 c0 already def'd in the shader. 
+ end=0x80004005
+ps_const_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_const_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000167 context=0x00000001 Invalid reg num: 224 for first source param. Max allowed for this type is 223.
+ end=0x80004005
+ps_temp_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_temp_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000243 context=0x00000001 Invalid destination register number: 32. Max allowed for this register type is 31.
+ end=0x80004005
+ps_unwritten_temp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vpos
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vpos_full
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000277 context=0x00000001 z or w components of vPos register are not available in this shader version, and cannot be dcl'd.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003d9 context=0x00000001 Component(s) of register vPos being read, but not declared. vPos must be declared using a dcl statement. Affected components (*): *r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+ps_vpos_wider
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000427 context=0x00000001 vPos does not have .z or .w channels in this shader model. Attempt to read following unavailable component(s) (*): r/x/0 g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+ps_vpos_x
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vpos_undeclared
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003d9 context=0x00000001 Component(s) of register vPos being read, but not declared. vPos must be declared using a dcl statement. Affected components (*): *r/x/0 *g/y/1 *b/z/2 *a/w/3
+ end=0x80004005
+ps_vface
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002b3 context=0x00000001 vFace register must not specify a swizzle (i.e. default swizzle), as it is an implied scalar.
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000248 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.
+ end=0x80004005
+ps_vface_mov
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002b4 context=0x00000001 vFace register can only be used as one of the sources to if_(cond), break_(cond), setp_(cond), or the condition in a cmp.
+ end=0x80004005
+ps_vface_undeclared
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002b3 context=0x00000001 vFace register must not specify a swizzle (i.e. default swizzle), as it is an implied scalar.
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000248 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.
+ end=0x80004005
+ps_vface_if
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002b3 context=0x00000001 vFace register must not specify a swizzle (i.e. default swizzle), as it is an implied scalar.
+ end=0x80004005
+ps_texld_2d
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texld_cube
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texld_volume
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_sampler_twice
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000301 context=0x00000001 Sampler s0 already declared. 
+ end=0x80004005
+ps_sampler_last
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_sampler_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000012c context=0x00000001 Invalid register number: 16. Max allowed for s# register is 15.
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000214 context=0x00000001 (second source param) Invalid register number: 16.  Max allowed for this type is 15.
+ end=0x80004005
+ps_sampler_undeclared
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000240 context=0x00000001 Sampler register s0 has not been declared.
+ end=0x80004005
+ps_sampler_pp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000003c9 context=0x00000001 dcl for s register does not support any modifiers. 
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000240 context=0x00000001 Sampler register s0 has not been declared.
+ end=0x80004005
+ps_texld_swizzled_sampler
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texld_const
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texld_mask
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texld_sat
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x0000038f context=0x00000001 _sat not permitted on tex* instructions.
+ end=0x80004005
+ps_texld_neg_coordinate
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000231 context=0x00000001 (first source param) Negate or abs modifiers not permitted on source parameters to texld*
+ end=0x80004005
+ps_texld_swizzle_coordinate
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texldp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texldb
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texldl
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texldd
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000248 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.
+ end=0x80004005
+ps_dependent
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texkill
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texkill_v
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texkill_c
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000242 context=0x00000001 Invalid register type for destination param.
+ end=0x80004005
+ps_texkill_xy
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texkill_unwritten
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dsx
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dsx_const
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dsx_input
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dsy
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dsy_const
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dsy_input
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_mov
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_mov
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_sub
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000206 context=0x00000001 Instruction not supported by version ps_3_0 shader.
+ end=0x80004005
+ps_out_sub
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000206 context=0x00000001 Instruction not supported by version ps_3_0 shader.
+ end=0x80004005
+ps_op_mad
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_mad
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_mul
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_mul
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_rcp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_rcp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_rsq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_rsq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_dp3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_dp3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_dp4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_dp4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_min
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_min
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_max
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_max
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_slt
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_out_slt
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_op_sge
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_out_sge
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_op_exp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_exp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_log
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_log
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_lit
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_out_lit
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_op_dst
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_out_dst
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_op_lrp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_lrp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_frc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_frc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_m4x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_m4x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_m4x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_m4x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_m3x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_m3x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_m3x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_m3x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_m3x2
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_m3x2
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_pow
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_pow
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_crs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_crs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_sgn
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_out_sgn
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_op_abs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_abs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_nrm
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_nrm
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_sincos
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_sincos
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000433 context=0x00000001 Dest for SINCOS must be a temp (r#) register.
+ end=0x80004005
+ps_op_mova
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_out_mova
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_op_expp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_out_expp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_op_logp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_out_logp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_op_cnd
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000206 context=0x00000001 Instruction not supported by version ps_3_0 shader.
+ end=0x80004005
+ps_out_cnd
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000206 context=0x00000001 Instruction not supported by version ps_3_0 shader.
+ end=0x80004005
+ps_op_cmp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_cmp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_op_dp2add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_out_dp2add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dp2add_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003c1 context=0x00000001 Third source parameter for dp2add must use a replicate swizzle (.r, .g, .b, .a) to select a scalar component.
+ end=0x80004005
+ps_two_constants
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000248 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.
+ end=0x80004005
+ps_two_inputs
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000247 context=0x00000001 2 different input registers (v*#) read by instruction.  Max. different input registers readable per instruction is 1.
+ end=0x80004005
+ps_input_and_vpos
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_scalar_rcp_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000319 context=0x00000001 rcp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+ps_scalar_rsq_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000319 context=0x00000001 rsq requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+ps_scalar_exp_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000319 context=0x00000001 exp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+ps_scalar_log_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000319 context=0x00000001 log requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+ps_scalar_pow_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000319 context=0x00000001 pow requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+ps_nrm_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000212 context=0x00000001 Dest writemask for NRM must be .xyzw (default) or .xyz (or equivalent rgba notation)
+ end=0x80004005
+ps_sincos_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000244 context=0x00000001 Dest writemask for SINCOS must be .xy, .x or .y.
+ end=0x80004005
+ps_pow_same_exponent
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002fc context=0x00000001 Dest register for POW cannot be the same as second source register.
+ end=0x80004005
+ps_crs_same
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002f9 context=0x00000001 Dest register for CRS cannot be the same as a source register.
+ end=0x80004005
+ps_m4x4_same
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f7 context=0x00000001 Dest register cannot be the same as first source register for m*x* instructions.
+ end=0x80004005
+ps_lrp_same
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002fe context=0x00000001 Dest register for LRP cannot be the same as first or third source register.
+ end=0x80004005
+ps_nrm_same
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x0000025c context=0x00000001 Src and dest registers for NRM cannot be the same.
+ end=0x80004005
+ps_sincos_same
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002ff context=0x00000001 Dest register for SINCOS cannot be the same as first source register.
+ end=0x80004005
+ps_source_abs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_source_negabs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_saturate
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_relative_input
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_relative_input_outside
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000172 context=0x00000001 aL can only be referenced in the following scenarios: (1) inside a loop/endloop block, or (2) in a subroutine for which in all cases some call below in the stack is in a loop/endloop block. 
+ end=0x80004005
+ps_relative_const
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000016d context=0x00000001 Relative addressing only permitted on input (v#) registers (first source param).
+ end=0x80004005
+ps_al_source
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002a7 context=0x00000001 Invalid reg type for first source param.
+ end=0x80004005
+ps_setp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000248 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.
+ end=0x80004005
+ps_setp_not
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000248 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.
+ end=0x80004005
+ps_pred_unwritten
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_setp_two_constants
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000248 context=0x00000001 2 different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1.
+ end=0x80004005
+ps_setp_t_gt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_ifc_t_gt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_setp_t_eq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_ifc_t_eq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_setp_t_ge
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_ifc_t_ge
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_setp_t_lt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_ifc_t_lt
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_setp_t_ne
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_ifc_t_ne
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_setp_t_le
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_ifc_t_le
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_if_bool
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_if_pred
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_if_notpred
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_if_pred_full
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000003b5 context=0x00000001 Predicate register (p0) parameter to if instruction must specify replicate swizzle in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000348 context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_ifc_mixed
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000319 context=0x00000001 if_cmp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000319 context=0x00000001 if_cmp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+ps_break_rep
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_break_loop
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_break_pred
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_breakp_full
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000319 context=0x00000001 breakp requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+ps_break_outside
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000381 context=0x00000001 'break' instruction not within a local loop/rep construct. Aborting shader validation. 
+ end=0x80004005
+ps_breakc_outside
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000381 context=0x00000001 'break' instruction not within a local loop/rep construct. Aborting shader validation. 
+ end=0x80004005
+ps_loop_depth4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_rep_depth4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_call_depth4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_loop_depth5
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00010002 id=0x00000354 context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 4 for target (ps_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_rep_depth5
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00010002 id=0x00000354 context=0x00000001 Compiled code results in loop nesting depth that exceeds limit of 4 for target (ps_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_call_depth5
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000000f flags=0x00010002 id=0x00000352 context=0x00000001 Compiled code results in subroutine call nesting depth that exceeds limit of 4 for target (ps_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_if_depth24
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_ifc_depth24
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_if_depth25
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000001a flags=0x00010002 id=0x00000357 context=0x00000001 Compiled code results in static 'if'/'endif' nesting depth that exceeds limit of 24 for target (ps_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_ifc_depth25
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000001d flags=0x00010002 id=0x00000359 context=0x00000001 Compiled code results in dynamic 'if'/'endif' nesting depth that exceeds limit of 24 for target (ps_3_0). 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_call_basic
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_callnz_bool
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_callnz_pred
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_label_2047
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_label_2048
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000003a3 context=0x00000001 call requires first parameter to be label (l#). 
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003a1 context=0x00000001 label instruction requires parameter to be label (l#). 
+ end=0x80004005
+ps_ret_in_if
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000341 context=0x00000001 'ret' instruction not permitted from inside any flow control block. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_after_ret
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000371 context=0x00000001 A 'ret' instruction must be followed by either (1) the end of the shader or (2) a 'label' instruction. Aborting shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_ret_alone
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_label_no_ret_before
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x0000032d context=0x00000001 'label' is only permitted directly after a 'ret' instruction. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_label_unused
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x00000377 context=0x00000001 Subroutine label #0 never referenced.
+ end=0x80004005
+ps_call_undefined
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x00000374 context=0x00000001 Subroutine with label #0 called, but never defined.
+ end=0x80004005
+ps_label_no_ret
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000037a context=0x00000001 End of shader reached without 'ret' to terminate subroutine.
+ end=0x80004005
+ps_call_backward
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000338 context=0x00000001 Cannot call subroutine label defined earlier in shader (label #0 in this case).  Subroutine call must reference label defined later in shader. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_al_outside
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x0000016d context=0x00000001 Relative addressing only permitted on input (v#) registers (first source param).
+ end=0x80004005
+ps_loop_unclosed
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x00000389 context=0x00000001 End of shader reached and 'loop' construct was not completed with a 'endloop'. 
+ end=0x80004005
+ps_if_unclosed
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x0000038a context=0x00000001 End of shader reached and 'if' construct was not completed with 'else'/'endif'. 
+ end=0x80004005
+ps_endloop_alone
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000001ee context=0x00000001 'endloop' instruction does not match up to an 'loop'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_else_alone
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x0000037f context=0x00000001 'else' instruction does not match up to an 'if'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_endif_alone
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000348 context=0x00000001 'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_rep_range
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x00000167 context=0x00000001 Invalid reg num: 16 for first source param. Max allowed for this type is 15.
+ end=0x80004005
+ps_rep_endloop
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000001ee context=0x00000001 'endloop' instruction does not match up to an 'loop'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_loop_endrep
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000345 context=0x00000001 'endrep' instruction does not match up to a 'rep'. Aborting shader validation. 
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_defs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texld_in_loop
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texld_in_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dsx_in_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_texkill_in_if
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_output_in_if
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_mov
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_sub
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000206 context=0x00000001 Instruction not supported by version ps_3_0 shader.
+ end=0x80004005
+ps_p_mad
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_mul
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_rcp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_rsq
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_dp3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_dp4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_min
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_max
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_slt
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_p_sge
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_p_exp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_log
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_lit
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_p_dst
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_p_lrp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_frc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_m4x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_m4x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_m3x4
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_m3x3
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_m3x2
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_pow
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_crs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_sgn
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_p_abs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_nrm
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_sincos
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_expp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_p_logp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000006 context=0x00000001 Unrecognized instruction. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_p_cnd
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000206 context=0x00000001 Instruction not supported by version ps_3_0 shader.
+ end=0x80004005
+ps_p_cmp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_dp2add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_texld
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_p_texldl
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_texkill
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_dsx
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_vface_cmp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vface_cmp_neg
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vface_cmp_second
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000002b4 context=0x00000001 vFace register can only be used as one of the sources to if_(cond), break_(cond), setp_(cond), or the condition in a cmp.
+ end=0x80004005
+ps_vface_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vface_breakc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vface_setp
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vface_add
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000002b4 context=0x00000001 vFace register can only be used as one of the sources to if_(cond), break_(cond), setp_(cond), or the condition in a cmp.
+ end=0x80004005
+ps_vface_dcl_x
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x000003da context=0x00000001 vFace being read, but not declared. vFace must be declared if it is used:  dcl vFace
+ end=0x80004005
+ps_dcl_position1
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dcl_color2
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_vpos_in_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texldd_temps
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_texldd_inputs
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_depth_texld
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000002f6 context=0x00000001 oDepth may not be written by the texld[b|p]* instruction.
+ end=0x80004005
+ps_depth_twice
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_depth_read
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000002a7 context=0x00000001 Invalid reg type for first source param.
+ end=0x80004005
+ps_oc_sincos_mask
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_static_if
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_ifc_else
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_after_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_static_in_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_ifp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texldb_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texldp_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texldl_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texldd_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_const_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_dsy_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_dsx_input_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texkill_ifc
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_rep
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_rep_break_after
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_rep_break_before
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_rep_breakc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_loop_breakp
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_after_break_rep
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_outer_of_break
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_inner_of_break
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_two
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_and_dsx
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000007 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+  report file=shader.txt line=0x00000008 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_call
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_callnz_bool
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_texld_callnz_pred
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000000b flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_call_in_ifc
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000000c flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_call_in_break_rep
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x0000000d flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_texld_break_in_call
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000009 flags=0x00000002 id=0x00000435 context=0x00000001 texld/texldb/texldp/dsx/dsy instructions with r# as source cannot be used inside dynamic conditional 'if' blocks, dynamic conditional subroutine calls, or loop/rep with break*. 
+ end=0x80004005
+ps_dyn_p_texld_plain
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_dyn_p_dsx_input
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_texld_r_after_if
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_pow_same_base
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_lrp_second_same
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_m4x4_wrong_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f6 context=0x00000001 M4x4 instruction must use destination writemask: .xyzw (same as not specifying mask)
+ end=0x80004005
+ps_m4x3_wrong_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f6 context=0x00000001 M4x3 instruction must use destination writemask: .xyz
+ end=0x80004005
+ps_m3x4_wrong_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f6 context=0x00000001 M3x4 instruction must use destination writemask: .xyzw (same as not specifying mask)
+ end=0x80004005
+ps_m3x3_wrong_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f6 context=0x00000001 M3x3 instruction must use destination writemask: .xyz
+ end=0x80004005
+ps_m3x2_wrong_mask
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000003f6 context=0x00000001 M3x2 instruction must use destination writemask: .xy
+ end=0x80004005
+ps_setp_temp_dest
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000002ca context=0x00000001 The setp instruction must write to the predicate register.
+ end=0x80004005
+ps_log_mixed_out
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x00000319 context=0x00000001 log requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ end=0x80004005
+ps_relative_output
+ create=0x8876086c
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000002 id=0x00000003 context=0x00000001 Reserved bit(s) set in destination parameter token!  Aborting validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+ps_input_neg
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_p_bad_swizzle
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000029b context=0x00000001 Source predicate p0 must use one of the following swizzles: .x | .y | .z | .w | .xyzw (same as swizzle not present)
+ end=0x80004005
+ps_p_bad_swizzle_neg
+ create=0x8876086c
+ begin=0x00000000
+  report file=shader.txt line=0x00000006 flags=0x00000002 id=0x0000029b context=0x00000001 Source predicate p0 must use one of the following swizzles: .x | .y | .z | .w | .xyzw (same as swizzle not present)
+ end=0x80004005
+ps_long_add
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_long_over
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_long_far
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_long_32767
+ create=0x00000000
+ begin=0x00000000
+ end=0x00000000
+ps_long_32768
+ create=0x8876086c
+ begin=0x00000000
+ end=0x00000000
+d3d9ps3: end

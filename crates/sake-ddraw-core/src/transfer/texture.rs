@@ -22,8 +22,10 @@ mod tests;
 /// Load で揃えて写す、一つの段の面の組。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Pair {
-    to: u32,
-    from: u32,
+    /// 行き先の面。
+    pub to: u32,
+    /// 源の面。
+    pub from: u32,
 }
 
 /// `value` で終える。
@@ -113,20 +115,43 @@ fn level(mut state: Surfaces<'_>, pair: Pair) -> Loaded {
     if let Some(value) = state.table.unloadable(pair)? {
         return answer(value);
     }
+    copied(&mut state, pair)?;
+    Ok(Step::Ask(BlitAsk::Present(pair.to), pair))
+}
+
+/// 写せると確かめた段を写す。
+fn copied(state: &mut Surfaces<'_>, pair: Pair) -> Result<(), Halt> {
     let (target, source) = (state.table.surface(pair.to)?, state.table.surface(pair.from)?);
     let (palettes, key, rects) = (source.palette.zip(target.palette), source.key, (source.plane.bounds(), target.plane.bounds()));
     let entries = match palettes {
         Some((held, palette)) => Some((palette, state.table.palette_mut(held)?.entries.clone())),
         None => None,
     };
-    copy::load(&mut state, (pair.to, pair.from), rects)?;
+    copy::load(state, (pair.to, pair.from), rects)?;
     if let Some((palette, entries)) = entries {
         state.table.palette_mut(palette)?.entries = entries;
     }
     if key.is_some() {
         state.table.surface_mut(pair.to)?.key = key;
     }
-    Ok(Step::Ask(BlitAsk::Present(pair.to), pair))
+    Ok(())
+}
+
+/// 実行バッファの TEXTURELOAD: [`TextureLoad`] と同じに段ごとに写し、答えを返す。テクスチャは画面に出ないので見せない。
+///
+/// # Errors
+///
+/// [`TextureLoad`] が扱わない面なら扱わない使い方。
+pub fn load_texture(state: &mut Surfaces<'_>, mut pair: Pair) -> Result<u32, Halt> {
+    loop {
+        if let Some(value) = state.table.unloadable(pair)? {
+            return Ok(value);
+        }
+        copied(state, pair)?;
+        let Some(from) = state.table.level_below(pair.from)? else { return Ok(DD_OK) };
+        let Some(to) = state.table.level_below(pair.to)? else { return Ok(DDERR_NOTFOUND) };
+        pair = Pair { to, from };
+    }
 }
 
 /// IDirect3DTexture2::Load。段ごとに、転送元の面全体を転送先の面全体へ拡大か縮小して写す。

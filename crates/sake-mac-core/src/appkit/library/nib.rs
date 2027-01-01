@@ -14,4 +14,6 @@ pub(super) fn extension(assembly: &mut Assembly, bundle: Bundle) -> Extension {
 pub enum NibMethod {
     /// `-[NSBundle loadNibNamed:owner:topLevelObjects:]` の始め。
     Load,
+    /// `NSApplicationMain` が主の nib を読み始める。
+    Main,
 }

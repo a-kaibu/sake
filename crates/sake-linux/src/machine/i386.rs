@@ -18,9 +18,9 @@ use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::errno::Errno;
-use crate::machine::{page_error, Delivered, Machine, Restored, Resumed, Return, Stop};
+use crate::machine::{page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
-use crate::signals::{AltStack, Caught, Cause, Record};
+use crate::signals::{Caught, Cause};
 use crate::segments::{RECORD, Refused, Reloaded, Segments, UserDesc};
 
 /// システムコールの割り込みの番号 (`int 0x80`)。
@@ -34,11 +34,12 @@ const FEATURE_LEAF: u32 = 1;
 /// RDTSC の長さ。
 const TIME_STAMP_LEN: u32 = 2;
 
+mod debugger;
 mod delivery;
 mod exception;
 mod thread_area;
 
-use self::delivery::{enter, narrow, read, reload};
+use self::delivery::{enter, narrow, resumed};
 use self::exception::{Exception, recorded, signal};
 use self::thread_area::{get_thread_area, set_thread_area};
 /// シグナルの枠。
@@ -69,6 +70,10 @@ pub struct State {
     cpu: Cpu,
     segments: Segments,
     exception: Exception,
+    /// 今いる呼び出しの番号 (`orig_eax`)。呼び出しの外は [`debugger::NO_CALL`]。
+    original: u32,
+    /// TF を追う側が立てた。
+    stepping: bool,
 }
 
 impl<X: Executor> I386<'_, X> {
@@ -106,7 +111,7 @@ impl<X: Executor> Machine for I386<'_, X> {
         let mut cpu = Cpu::new(narrow(entry)?);
         cpu.set_reg(Reg::Esp, narrow(pointer)?);
         cpu.selectors = Selectors::LINUX;
-        Ok(State { cpu, segments: Segments::default(), exception: Exception::default() })
+        Ok(State { cpu, segments: Segments::default(), exception: Exception::default(), original: debugger::NO_CALL, stepping: false })
     }
 
     #[flux_rs::spec(fn(&mut State, &mut ProcessMemory<X::Region>, u64) -> Result<(), Failure>)]
@@ -129,13 +134,19 @@ impl<X: Executor> Machine for I386<'_, X> {
         Ok(())
     }
 
+    fn debuggee(registers: &mut State) -> Option<&mut dyn Debuggee> {
+        Some(registers)
+    }
+
     fn pc(registers: &State) -> u64 {
         registers.cpu.eip.into()
     }
 
     #[flux_rs::spec(fn<H>(&mut Self, &mut State, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
-        let (executor, State { cpu, segments, exception }) = (&mut *self.executor, registers);
+        let (executor, State { cpu, segments, exception, original, stepping }) = (&mut *self.executor, registers);
+        // (命令を実行した後は、呼び出しの外)
+        *original = debugger::NO_CALL;
         let ran = memory.space.turn(thread, left, X::blocks, |memory, budget| {
             let ran = executor.run(cpu, memory, None, budget).map_err(Broken::Executor)?;
             let why = match ran.exit {
@@ -149,7 +160,10 @@ impl<X: Executor> Machine for I386<'_, X> {
         let stop = match ran.exit {
             Exit::Budget => Stop::Budget,
             Exit::Trap(Trap::Interrupt(VECTOR)) => Stop::Call(Request {
-                number: cpu.reg(Reg::Eax),
+                number: {
+                    *original = cpu.reg(Reg::Eax);
+                    *original
+                },
                 arguments: [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi, Reg::Ebp].map(|reg| cpu.reg(reg).into()),
                 pointer: cpu.reg(Reg::Esp).into(),
             }),
@@ -159,7 +173,13 @@ impl<X: Executor> Machine for I386<'_, X> {
                 cpu.set_reg(Reg::Eax, u32::from_le_bytes([b0, b1, b2, b3]));
                 cpu.set_reg(Reg::Edx, u32::from_le_bytes([b4, b5, b6, b7]));
                 cpu.eip = cpu.eip.wrapping_add(TIME_STAMP_LEN);
-                Stop::Resume
+                // (追う側の一命令ごとの実行は、代わりに済ませた命令の後でも止まる)
+                if *stepping {
+                    *exception = recorded(cpu, Trap::SingleStep, *exception);
+                    Stop::Failed(Signal::TRAP)
+                } else {
+                    Stop::Resume
+                }
             }
             Exit::LoadSegment(load) => match segments.resolve(load.register(), load.selector()) {
                 Ok(base) => match cpu.load_segment(load, base) {
@@ -227,52 +247,7 @@ impl<X: Executor> Machine for I386<'_, X> {
     }
 
     fn resumed(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, form: Return) -> Result<Resumed, End> {
-        use frame::word;
-        let pointer = registers.cpu.reg(Reg::Esp);
-        // (戻る関数は、戻り先の番地 (と、sigreturn は番号の引数) を降ろした後で呼ぶ)
-        let (context_at, mask_at, stack_at) = match form {
-            Return::Plain => {
-                let base = pointer.wrapping_sub(8);
-                (base.wrapping_add(8), None, base)
-            }
-            Return::Detailed => {
-                let (_, ucontext) = frame::Shape::Detailed.info_and_context(pointer.wrapping_sub(4));
-                (ucontext.wrapping_add(20), Some(ucontext.wrapping_add(108)), ucontext.wrapping_add(8))
-            }
-        };
-        let Some(bytes) = read(memory, context_at, frame::CONTEXT)? else { return Ok(Resumed::Broken) };
-        let mut words = [0; frame::WORDS];
-        for (word, four) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *word = u32::from_le_bytes(*four);
-        }
-        let blocked = match mask_at {
-            Some(mask_at) => match read(memory, mask_at, 8)?.as_deref().and_then(<[u8]>::as_array) {
-                Some(mask) => u64::from_le_bytes(*mask),
-                None => return Ok(Resumed::Broken),
-            },
-            // (sigframe の上の 32 個のビットは、sigcontext の外にある)
-            None => match read(memory, stack_at.wrapping_add(720), 4)?.as_deref().and_then(<[u8]>::as_array) {
-                Some(high) => u64::from(words[word::OLD_MASK]) | u64::from(u32::from_le_bytes(*high)) << 32,
-                None => return Ok(Resumed::Broken),
-            },
-        };
-        let stack = match form {
-            Return::Plain => None,
-            Return::Detailed => match read(memory, stack_at, 12)? {
-                Some(bytes) => AltStack::read(Abi::I386, &bytes),
-                None => return Ok(Resumed::Broken),
-            },
-        };
-        if !reload(registers, memory, &words)? {
-            return Ok(Resumed::Broken);
-        }
-        let cpu = &mut registers.cpu;
-        for (reg, value) in [(Reg::Edi, words[word::DI]), (Reg::Esi, words[word::SI]), (Reg::Ebp, words[word::BP]), (Reg::Esp, words[word::SP]), (Reg::Ebx, words[word::BX]), (Reg::Edx, words[word::DX]), (Reg::Ecx, words[word::CX]), (Reg::Eax, words[word::AX])] {
-            cpu.set_reg(reg, value);
-        }
-        cpu.eip = words[word::IP];
-        cpu.flags = cpu.flags.with(sake_cpu::Masked { mask: RESTORED_FLAGS & !RESUMING, value: words[word::FLAGS] });
-        Ok(Resumed::Whole(Restored { blocked, stack, pointer: words[word::SP].into() }))
+        resumed(registers, memory, form)
     }
 
     fn restart(registers: &mut State) {

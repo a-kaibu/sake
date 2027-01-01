@@ -84,17 +84,19 @@ pub(crate) fn remeasure_steps(user: &User, hwnd: Hwnd, changed: u32) -> Vec<Step
     ]
 }
 
+/// WS_EX_STATICEDGE。
+const WS_EX_STATICEDGE: u32 = 0x0002_0000;
 /// WS_EX_TOOLWINDOW (子の枠には現れない)。
 const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
 
 /// 測った様式 `style`・拡張の様式 `ex_style` の子の枠の幅。
 ///
 /// # 契約
-/// - 拒む: WS_BORDER と WS_EX_CLIENTEDGE を共に持つか、WS_CHILD の無いか、WS_VISIBLE・WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・WS_BORDER・WS_VSCROLL・WS_HSCROLL・クラスの様式 (下の 16 ビット) の他の様式か、WS_VISIBLE と棒を共に持つ様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT・WS_EX_TRANSPARENT・WS_EX_NOPARENTNOTIFY・WS_EX_TOOLWINDOW の他の拡張の様式なら `ChildStyle`
-/// - 後: WS_BORDER なら四辺に 1 の枠 (guest/childframe.golden)。四辺に、WS_EX_CLIENTEDGE なら 2 (guest/ownedtool.golden の first)、無ければ 0 (guest/childwin.golden、WS_TABSTOP は guest/childnest.golden、WS_GROUP は guest/sheetinit.golden、WS_EX_TOOLWINDOW は guest/rebar6.golden)。棒の幅は含まない @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests sheetinit::the_default_host_matches_windows) @kani(user_child_insets)
+/// - 拒む: WS_BORDER と WS_EX_CLIENTEDGE を共に持つか、WS_CHILD の無いか、WS_VISIBLE・WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・WS_BORDER・WS_VSCROLL・WS_HSCROLL・クラスの様式 (下の 16 ビット) の他の様式か、WS_VISIBLE と棒を共に持つ様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT・WS_EX_TRANSPARENT・WS_EX_NOPARENTNOTIFY・WS_EX_TOOLWINDOW・WS_EX_STATICEDGE の他の拡張の様式なら `ChildStyle`
+/// - 後: WS_BORDER なら四辺に 1 の枠 (guest/childframe.golden)。四辺に、WS_EX_CLIENTEDGE なら 2 (guest/ownedtool.golden の first)、WS_EX_STATICEDGE なら 1 を足す (guest/sheetwizard.golden の Static)。無ければ 0 (guest/childwin.golden、WS_TABSTOP は guest/childnest.golden、WS_GROUP は guest/sheetinit.golden、WS_EX_TOOLWINDOW は guest/rebar6.golden)。棒の幅は含まない @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests sheetinit::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows) @kani(user_child_insets)
 pub(crate) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Case> {
     let styled = style & !(WS_VISIBLE | WS_DISABLED | WS_CLIP | WS_BARS | WS_TABSTOP | WS_GROUP | WS_BORDER | CLASS_STYLES) == WS_CHILD;
-    let extended = ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY | WS_EX_TOOLWINDOW) == 0;
+    let extended = ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY | WS_EX_TOOLWINDOW | WS_EX_STATICEDGE) == 0;
     let bordered = style & WS_BORDER != 0;
     if captioned_child(style, ex_style) {
         return Ok(crate::frame::captioned_insets(crate::frame::FrameEra::sizing()));
@@ -102,7 +104,8 @@ pub(crate) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
     if !styled || !extended || style & WS_VISIBLE != 0 && style & WS_BARS != 0 || bordered && ex_style & WS_EX_CLIENTEDGE != 0 {
         return Err(User32Case::ChildStyle);
     }
-    let edge = if ex_style & WS_EX_CLIENTEDGE != 0 { CLIENT_EDGE } else { 0 };
+    // 縁の幅 (WS_EX_CLIENTEDGE は 2、WS_EX_STATICEDGE は 1) は、枠の様式を持たない子の枠の幅。
+    let edge = sake_user32_core::dialog::child_edge(sake_user32_core::template::Styles { style: 0, ex_style });
     let border = if bordered { 1 } else { 0 };
     Ok(Insets { border, top: border, edge })
 }
@@ -113,6 +116,37 @@ pub(crate) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
 /// - 後: 上の形なら真 @test(sake::guests childframe::the_default_host_matches_windows)
 const fn framed_itself(window: &Window, role: &Role) -> bool {
     matches!(window.family, Family::Child { .. }) && matches!(role, Role::Guest) && window.visible() && (window.style & WS_BORDER != 0 || window.style & WS_BARS != 0)
+}
+
+/// 見える、縁と棒を自分で描く子 ([`framed_itself`]) で、隠れていれば [`insets`] の測った形か。
+///
+/// # 契約
+/// - 後: 上の形で親も見えるなら真 @test(sake::guests paneshown::the_default_host_matches_windows) @test(sake::guests paneadd::the_default_host_matches_windows)
+pub(crate) fn open_frame(user: &User, hwnd: Hwnd) -> bool {
+    user.window(hwnd.0).is_some_and(|window| {
+        framed_itself(window, user.roles.of(hwnd)) && frame_style(user, window) == window.style && insets(sake_user32_core::control::calc::Bit { mask: WS_VISIBLE, on: false }.applied(window.style), window.ex_style).is_ok()
+    })
+}
+
+/// 見える [`open_frame`] の子の枠を変える列の、WM_WINDOWPOSCHANGED の前の段: 親と子を描き直すものにして親を消す
+/// (guest/paneadd.golden)。
+///
+/// # 契約
+/// - 後: 開いた子なら上の二つの段、他は無し @test(sake::guests paneadd::the_default_host_matches_windows)
+pub(crate) fn exposed_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
+    let Some((old, Family::Child { parent, .. })) = user.window(hwnd.0).map(|window| (window.client(), window.family)) else { return Vec::new() };
+    if !open_frame(user, hwnd) {
+        return Vec::new();
+    }
+    vec![Step::Effect(Effect::Rebarred { hwnd, old }), erase(parent)]
+}
+
+/// 見える棒のある [`open_frame`] の子か。
+///
+/// # 契約
+/// - 後: 上の形なら真 @test(sake::guests paneshown::the_default_host_matches_windows)
+pub(crate) fn barred(user: &User, hwnd: Hwnd) -> bool {
+    open_frame(user, hwnd) && user.window(hwnd.0).is_some_and(|window| window.style & WS_BARS != 0)
 }
 
 /// 見える、縁 (WS_EX_CLIENTEDGE) のある一行の入力欄か。

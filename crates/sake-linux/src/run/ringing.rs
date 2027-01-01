@@ -41,6 +41,6 @@ pub(crate) fn ring(process: &mut ProcessState, signals: &mut Signals, suspended:
 pub(super) fn delivered(process: &mut ProcessState, cause: Cause, now: u64) -> Option<Cause> {
     match cause {
         Cause::Timer { stamp, value, .. } => process.timer.posix.deliver(stamp, now).map(|overrun| Cause::Timer { stamp, value, overrun }),
-        Cause::Sent { .. } | Cause::Directed { .. } | Cause::Kernel | Cause::Child { .. } | Cause::Fault { .. } => Some(cause),
+        Cause::Sent { .. } | Cause::Directed { .. } | Cause::Kernel | Cause::Trapped { .. } | Cause::Child { .. } | Cause::Fault { .. } => Some(cause),
     }
 }

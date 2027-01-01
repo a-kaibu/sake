@@ -43,6 +43,10 @@ pub(super) fn describe(own: &Thread, state: &ProcessState, signals: &Signals, li
         life,
         process,
         parent,
+        tracer: match own.trace {
+            Some(tracee) => tracee.tracer(),
+            None => 0,
+        },
         group,
         session,
         user: identity.user,
@@ -62,5 +66,6 @@ pub(super) const fn told_activity(activity: Activity) -> status::Activity {
         Activity::Sleeping => status::Activity::Sleeping,
         Activity::Uninterruptible => status::Activity::Uninterruptible,
         Activity::Stopped => status::Activity::Stopped,
+        Activity::Traced => status::Activity::Traced,
     }
 }

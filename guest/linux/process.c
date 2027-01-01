@@ -1636,8 +1636,10 @@ static sword polled(sword fd) {
 #include "peers.h"
 #include "locks.h"
 #include "ppoll.h"
+#include "uring.h"
 #include "limits.h"
 #include "tcpoptions.h"
+#include "filesize.h"
 
 // 長さ `length` の番地で `fd` をつなぐ。
 static void joined(const char *name, sword fd, int family, const char *path, int length) {
@@ -5454,6 +5456,8 @@ static void path_opens(void) {
 
 #include "namespaces.h"
 
+#include "pidfd.h"
+
 int start(word *stack) {
     word count = stack[0];
     char **words = (char **)(stack + 1);
@@ -5499,6 +5503,8 @@ int start(word *stack) {
     else if (same(scene, "resource_limits")) resource_limits();
     else if (same(scene, "stack_limit")) stack_limit();
     else if (same(scene, "tcp_options")) tcp_options();
+    else if (same(scene, "pidfds")) pidfds();
+    else if (same(scene, "file_size_limit")) file_size_limit();
     else if (same(scene, "placed")) placed();
     else if (same(scene, "quiet")) text("ran\n");
     else if (same(scene, "inotify_child")) inotify_child();
@@ -5559,6 +5565,7 @@ int start(word *stack) {
     else if (same(scene, "system_files")) system_files();
     else if (same(scene, "route_tables")) route_tables();
     else if (same(scene, "interface_requests")) interface_requests();
+    else if (same(scene, "rings")) rings();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

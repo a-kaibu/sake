@@ -120,10 +120,11 @@ impl<S: Store> Files<S> {
         let description = self.table.description(fd)?;
         match description.target {
             Target::Node(id) if description.opened.access.writes() && self.tree.node(id)?.body == Body::File => {
+                self.within_growth(id, size)?;
                 let reached = self.reach_open(fd, id)?;
                 self.cut(&reached, size)
             }
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(self.outside(Refusal::Invalid)),
         }
     }
@@ -152,7 +153,7 @@ impl<S: Store> Files<S> {
         let id = match description.target {
             Target::Node(id) => id,
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Terminal { .. } => return Err(Refusal::NotSeekable.into()),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => return Err(Refusal::NoDevice.into()),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) => return Err(Refusal::NoDevice.into()),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => return Err(self.outside(Refusal::NotSeekable)),
         };
         if self.tree.node(id)?.body != Body::File {
@@ -162,13 +163,24 @@ impl<S: Store> Files<S> {
         let allocation = Allocation::of(mode)?;
         let (at, end) = (place(offset)?, place(end)?);
         match allocation {
-            Allocation::Reserve { grow } => self.store.reserve(id.get(), at, end, grow),
+            Allocation::Reserve { grow } => {
+                // (長さを保つ取り置きは、上限より先でもできる)
+                if grow {
+                    self.within_growth(id, end)?;
+                }
+                self.store.reserve(id.get(), at, end, grow)
+            }
             Allocation::Punch => self.store.punch(id.get(), at, end),
         }
         .map_err(stored)?;
         self.disown(id)?;
         let reached = self.reach_open(fd, id)?;
         self.tree.modified(&reached)
+    }
+
+    /// ファイル `id` の長さを `size` にすることを、上限が許すか。縮めるのと同じ長さは、上限より上でも許す。
+    pub(crate) fn within_growth(&self, id: NodeId, size: u64) -> Answer<()> {
+        if size > self.store.size(id.get()).map_err(stored)? { self.within_size_limit(size) } else { Ok(()) }
     }
 
     /// 外の口への、ファイルにだけできる操作の断り方。
@@ -209,7 +221,7 @@ impl<S: Store> Files<S> {
     pub(super) const fn seekable(&self, target: Target) -> Answer<NodeId> {
         match target {
             Target::Node(id) => Ok(id),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Err(Failure::Refused(Refusal::NotSeekable)),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Err(Failure::Refused(Refusal::NotSeekable)),
             Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Err(self.outside(Refusal::NotSeekable)),
         }
     }
@@ -222,7 +234,7 @@ impl<S: Store> Files<S> {
     pub fn beyond(&self, fd: i32) -> Answer<Option<u32>> {
         match self.table.description(fd)?.target {
             Target::Outside(outside) => Ok(Some(outside)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Ok(None),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Ok(None),
         }
     }
 

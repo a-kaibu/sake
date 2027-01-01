@@ -133,7 +133,7 @@ executable = true
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-net-core", "sake-prof", "sake-windows", "sake-x11", "sake-atspi", "sake-dbus", "sake-geom", "socket2", "dns-lookup", "rustls", "sake-tls", "sake-guestbuild", "sake-trace"]
+dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-mac-core", "sake-net-core", "sake-prof", "sake-windows", "sake-x11", "sake-atspi", "sake-dbus", "sake-geom", "socket2", "dns-lookup", "rustls", "sake-tls", "sake-guestbuild", "sake-nib", "sake-trace"]
 optional = ["proptest", "rcgen"]
 unsafe = false
 host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/linux/advance.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/program.rs", "src/screen.rs", "src/net.rs", "src/net/link.rs", "src/net/names.rs", "src/net/peer.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/tls.rs", "src/net/tls/tests.rs", "src/net/windows.rs", "src/net/windows/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "src/pipe/stage/gui.rs", "src/pipe/stage/linux.rs", "src/pipe/stage/mac.rs", "src/pipe/stage/source.rs", "src/pipe/stage/windows.rs", "tests/prof.rs"]
@@ -1562,7 +1562,7 @@ process_globals = []
 
 [component.sake-winmm-core]
 about = "winmm の MCI の計算と時計の処理。ホストも持たない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-mpeg1", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-winapi"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-mpeg1", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-winapi", "sake-text", "sake-host"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

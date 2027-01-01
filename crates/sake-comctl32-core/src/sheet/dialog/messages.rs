@@ -6,6 +6,10 @@ use sake_winapi::error::WinError;
 pub(super) const PSP_DLGINDIRECT: u32 = 0x0001;
 /// PSP_USETITLE。
 pub(super) const PSP_USETITLE: u32 = 0x0008;
+/// PSP_USEREFPARENT。
+pub(super) const PSP_USEREFPARENT: u32 = 0x0040;
+/// PSP_PREMATURE。
+pub(super) const PSP_PREMATURE: u32 = 0x0400;
 /// PSP_USECALLBACK。
 pub(super) const PSP_USECALLBACK: u32 = 0x0080;
 /// RT_DIALOG。
@@ -82,6 +86,8 @@ pub(super) const PSBTN_APPLYNOW: u32 = 4;
 pub(super) const PSM_CHANGED: u32 = 0x0468;
 /// PSM_GETCURRENTPAGEHWND。
 pub(super) const PSM_GETCURRENTPAGEHWND: u32 = 0x0476;
+/// PSM_HWNDTOINDEX。
+pub(super) const PSM_HWNDTOINDEX: u32 = 0x0481;
 /// 適用のボタンの番号。
 pub(super) const APPLY_ID: u32 = 0x3021;
 /// SWP_NOSIZE。
@@ -122,3 +128,21 @@ pub(super) const IDOK: u32 = 1;
 pub(super) const IDCANCEL: u32 = 2;
 /// タブのコントロールのクラス。
 pub(super) const TAB_CLASS: &[u8] = b"SysTabControl32\0";
+/// PSH_WIZARD。
+pub(super) const PSH_WIZARD: u32 = 0x0020;
+/// PSM_SETWIZBUTTONS。
+pub(super) const PSM_SETWIZBUTTONS: u32 = 0x0470;
+/// PSBTN_BACK。
+pub(super) const PSBTN_BACK: u32 = 0;
+/// PSBTN_NEXT。
+pub(super) const PSBTN_NEXT: u32 = 1;
+/// PSBTN_FINISH。
+pub(super) const PSBTN_FINISH: u32 = 2;
+/// PSN_WIZBACK。
+pub(super) const PSN_WIZBACK: u32 = 0xFFFF_FF32;
+/// PSN_WIZNEXT。
+pub(super) const PSN_WIZNEXT: u32 = 0xFFFF_FF31;
+/// PSN_WIZFINISH。
+pub(super) const PSN_WIZFINISH: u32 = 0xFFFF_FF30;
+/// WM_ENABLE。
+pub(super) const WM_ENABLE: u32 = 0x000A;

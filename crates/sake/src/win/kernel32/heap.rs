@@ -43,11 +43,16 @@ impl Windows {
     /// # Errors
     /// `act` の止まる訳を、関数 `api` の止まり方にする。
     pub fn with_blocks<T>(&mut self, env: &mut Env<'_>, api: &'static str, word: Word, act: impl FnOnce(&mut Blocks<'_>) -> Result<T, Halt>) -> Result<T, End> {
+        self.blocks_step(env, word, act).map_err(|halt| crate::win::kernel32::vm::ended(api, halt))
+    }
+
+    /// [`Windows::with_blocks`] で、止まる訳を [`Halt`] のまま返す。
+    pub(crate) fn blocks_step<T>(&mut self, env: &mut Env<'_>, word: Word, act: impl FnOnce(&mut Blocks<'_>) -> Result<T, Halt>) -> Result<T, Halt> {
         let id = self.core.process;
         let kernel32 = &mut self.own.kernel32;
         let mut maps = Maps::new(env, id, &mut kernel32.usage);
         let arena = Arena { heaps: &mut kernel32.heaps, space: &mut kernel32.space, process: &mut maps, id, word };
-        act(&mut Blocks { globals: &mut kernel32.globals, arena }).map_err(|halt| crate::win::kernel32::vm::ended(api, halt))
+        act(&mut Blocks { globals: &mut kernel32.globals, arena })
     }
 
     /// プロセスのヒープのブロックを返す。

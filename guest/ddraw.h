@@ -100,9 +100,12 @@ typedef struct {
     BYTE flags;
 } PALETTEENTRY;
 
-typedef char check_desc[sizeof(DDSURFACEDESC2) == 124 ? 1 : -1];
 typedef char check_format[sizeof(DDPIXELFORMAT) == 32 ? 1 : -1];
+/* 番地の欄を持つ構造体の大きさは 32 ビットのものだけ確かめる。 */
+#ifndef _WIN64
+typedef char check_desc[sizeof(DDSURFACEDESC2) == 124 ? 1 : -1];
 typedef char check_fx[sizeof(DDBLTFX) == 100 ? 1 : -1];
+#endif
 
 typedef struct DD DD;
 typedef struct SURFACE SURFACE;

@@ -2,7 +2,7 @@
 
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::select::Timeout;
-use crate::calls::{Call, MessageCall, NotifyCall, SegmentCall, SemaphoreCall};
+use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
@@ -124,6 +124,7 @@ impl FileCall {
 pub(super) const fn call(number: u32) -> Option<Call> {
     Some(match number {
         1 => Call::Exit,
+        26 => Call::Trace,
         142 => Call::Select(Timeout::Micros32),
         252 => Call::ExitGroup,
         274..=276 => Call::MemoryPolicy,
@@ -196,6 +197,9 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         147 => Call::SessionOf,
         238 => Call::ThreadKill,
         270 => Call::ThreadGroupKill,
+        424 => Call::SignalDescriptor,
+        434 => Call::ProcessDescriptor,
+        318 => Call::CurrentProcessor,
         116 => Call::System,
         96 => Call::Priority,
         97 => Call::SetPriority,
@@ -245,6 +249,10 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         187 => Call::SendFile,
         191 => Call::Limit,
         192 => Call::Map,
+        150 => Call::LockMemory,
+        151 => Call::UnlockMemory,
+        153 => Call::UnlockAllMemory,
+        376 => Call::LockMemoryWith,
         219 => Call::MemoryAdvise,
         254 => Call::EpollCreate,
         255 => Call::EpollControl,
@@ -274,6 +282,9 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         403 => Call::Clock64,
         406 => Call::Resolution64,
         407 => Call::SleepClock64,
+        425 => Call::Ring(RingCall::Setup),
+        426 => Call::Ring(RingCall::Enter),
+        427 => Call::Ring(RingCall::Register),
         _ => match (FileCall::i386(number), TimerCall::i386(number)) {
             (Some(call), _) => Call::File(call),
             (None, Some(call)) => Call::Timers(call),

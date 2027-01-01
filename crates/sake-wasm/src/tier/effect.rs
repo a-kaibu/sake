@@ -118,7 +118,10 @@ impl Tier<'_> {
             Effect::X87Wait => self.x87_enter(before, step),
             Effect::X87(x87) => {
                 match x87.op {
-                    Unit::X87(op) => self.x87(k, op, x87, before, step, after),
+                    Unit::X87(op) => {
+                        self.x87.copied = self.x87_copied(k);
+                        self.x87(k, op, x87, before, step, after);
+                    }
                     Unit::Mmx(op) => self.mmx(k, op, x87, before, step, after),
                 }
             }

@@ -1,6 +1,16 @@
-//! `sake agent` が Windows と Linux の GUI アプリを読んで操作する。
+//! `sake agent` が Windows と Linux と Mac の GUI アプリを読んで操作する。
 
 mod common;
+
+use sake_nib::{Reference, Value};
+
+#[cfg(test)]
+#[path = "../../sake-nib/src/tests/writing.rs"]
+mod writing;
+
+#[cfg(test)]
+#[path = "../../sake-nib/src/tests/record.rs"]
+mod record;
 
 #[cfg(test)]
 mod linux {
@@ -135,5 +145,37 @@ mod windows {
         let (stdout, stderr) = agent_answers("agenttab", sake_testkit::AGENTTAB, "tree\nclick tab \"Advanced\"\n").unwrap();
         assert!(stdout.lines().any(|line| line.contains("tab \"General\"") && line.contains("[selected]")), "{stdout}");
         assert_eq!(stderr, "selected=0x00000002\r\n", "{stdout}");
+    }
+}
+
+#[cfg(test)]
+mod mac {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+
+    use super::record;
+
+    /// `.app` の束は `Info.plist` の実行ファイルを起動し、主の nib の窓を画面の木で返し、名指ししたボタンを押せる。
+    #[test]
+    fn the_agent_drives_a_mac_application_bundle() {
+        let dir = sake_harness::Scratch::new("agent-mac-bundle").unwrap();
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac");
+        let program = sake_guestbuild::mac::objc(&source, &dir.join("made"), "agentapp", false).unwrap();
+        let app = dir.join("Demo.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        std::fs::create_dir_all(app.join("Contents/Resources")).unwrap();
+        std::fs::write(app.join("Contents/MacOS/appkit-appmain"), program).unwrap();
+        std::fs::copy(source.join("appmain.plist"), app.join("Contents/Info.plist")).unwrap();
+        let nib = record::read(include_str!("../../sake-nib/testdata/appkit-appmain.nib.txt")).bytes();
+        std::fs::write(app.join("Contents/Resources/MainMenu.nib"), nib).unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sake")).arg("agent").arg(&app).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(b"click button \"Quit\"\n").unwrap();
+        let output = child.wait_with_output().unwrap();
+        drop(dir);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.starts_with("window \"Main\""), "{stdout}{}", String::from_utf8_lossy(&output.stderr));
+        assert!(stdout.ends_with("exited 0\n.\n"), "{stdout}");
+        assert_eq!(String::from_utf8_lossy(&output.stderr), "quit pressed\n");
+        assert_eq!(output.status.code(), Some(0));
     }
 }

@@ -784,3 +784,23 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - `CancelDC` は DC なら 1、他は 0 と ERROR_INVALID_HANDLE。`UpdateColors` は 0。
 - DC でないハンドルの `SaveDC`・`RestoreDC` は 0 と ERROR_INVALID_HANDLE、`SetBrushOrgEx` も同じ。`GetBrushOrgEx` は 0 と ERROR_INVALID_PARAMETER。
 - `SetColorAdjustment` が受ける値 (全部の欄の全部の値を一度試した。Actions の run 52990978179。境目は golden にある): 大きさは 24 だけ、旗はどの値も受けて下 2 ビットを覚える、光源は 0 から 8、ガンマは 1344 から 65000、黒は 4000 まで、白は 6000 から 10000、残りの 4 つは -100 から 100。外れは 0 で最後のエラーを変えない。DC でないハンドルは ERROR_INVALID_HANDLE。
+
+## 拡大する写像のペン (guest/penmap.golden、CI の Windows、2026-12-31)
+
+- GM_COMPATIBLE で縦横同じ整数倍に拡大する写像では、CreatePen の太さ 1 以上のペンの図形は、装置の点を写像なしで「太さ × 倍率」のペンで引いた図形と画素が同じ (折れ線、矩形、楕円、角丸、ベジエ、弧、線の形 0 から 6)。太さ 0 は 1 画素のまま。
+- 3/2 倍と 1/2 倍では、装置の太さが 7 画素以上で割り切れない所は、丸めた太さのペンと画素が違う (太さ 5 の 7.5 など)。整数倍でない写像の太いペンは断る。
+- 縦横の倍率が違う写像のペンは、x の倍率の太さのペンと画素が違う (先が楕円)。断る。
+
+## 印刷機でない DC への印刷の関数 (guest/printdc.golden、CI の Windows、2027-01-01)
+
+メモリ DC と画面の DC は同じ答え。「DC でない」は NULL とブラシのハンドル。
+
+- `StartDocA` と `SetAbortProc` は -1 で最後のエラーを変えない。DC でないハンドルは ERROR_INVALID_HANDLE。
+- `StartPage`・`EndPage`・`EndDoc`・`AbortDoc` は DC でも DC でなくても -1 と ERROR_INVALID_HANDLE。
+- `Escape(QUERYESCSUPPORT)` が DC に 1 を返すのは 0..0xFFFF のうち 0x100 と 0xC01 だけ。DC でないハンドルには 8・0x100・0xC01 が 1。最後のエラーは変えない。
+- `Escape` の他の番号は DC に 0 (入力が NULL の 0..4200 を全部試した)。入力が NULL の 5 と 8 だけは -1 と ERROR_INVALID_PARAMETER。DC でないハンドルは 0 と ERROR_INVALID_HANDLE。
+- `ExtEscape` は DC に 0 で最後のエラーを変えず、出力の指定した長さを 0 で埋める。DC でないハンドルは 0 と ERROR_INVALID_HANDLE で出力に触らない。
+- `GdiComment` はどのハンドルにも 1。
+- `SetDeviceGammaRamp` に今の表 (i*257) を渡すと DC には 1 で最後のエラーを 0 にする。NULL の DC は 0 で何も変えない。ブラシは 0 で最後のエラーを 0 にする。NULL の表は ERROR_INVALID_PARAMETER。
+- `ColorMatchToTarget` は DC にもブラシにも 0 とエラー 2018、NULL の DC は ERROR_INVALID_PARAMETER (ICM を切った状態)。
+- `ResetDCA(dc, NULL)` は 0。DC には最後のエラーを変えず、DC でないハンドルは ERROR_INVALID_HANDLE。

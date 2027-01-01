@@ -1,20 +1,19 @@
 //! 位置を指す読み書きと、sendfile。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_mem::guest::{host_len, len64};
+use sake_mem::guest::len64;
 use sake_core::host::{Clock, Console, Control};
 use sake_files::{Told, Access, Device, Kind, Refusal, Shown, Status, Whence};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use crate::calls::files::{LARGE, failure};
+use crate::calls::files::failure;
 use crate::calls::{Address, Piece, Service, transfer};
 use crate::calls::time::Shape;
-use crate::end::{Case, End, Signal, state};
+use crate::end::{Case, End, state};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
-use crate::signals::{Cause, Queue, Sent};
-use super::{Source, FILE_PIECE, SMALL_END, Sink, Gathered, fits};
+use super::{Source, FILE_PIECE, Sink, Gathered, fits};
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 読み書きの終わりが 64 ビットの位置に収まるか。`at` は始める位置で、無ければ今の位置。
@@ -26,40 +25,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Ok(now) = self.disk.files.position(fd) else { return Ok(()) };
         let usable = allowed(self.disk.files.opened(fd).map_err(failure)?.access);
         if usable && !fits(at.absent(Absent::Omitted, now), count) { Err(Errno::Invalid.into()) } else { Ok(()) }
-    }
-
-    /// 読む側の無いパイプへ書いたことの答え (SIGPIPE を送る)。
-    ///
-    /// # 契約
-    /// - 後: シグナルが既定のままなら SIGPIPE で終わる。他は送って EPIPE @test(handlers_run_like_linux) @test(files_match_linux) @test(writing_without_a_reader_matches_linux)
-    pub(in crate::calls) fn unread(&mut self) -> Failure {
-        let identity = self.identity();
-        match self.signals.send(&mut self.process.handlers, Signal::PIPE, Cause::Sent { process: identity.process, user: identity.user }, Queue::Thread) {
-            Sent::Ends => Failure::Killed(Signal::PIPE),
-            Sent::Passed | Sent::Full => Errno::NoReader.into(),
-        }
-    }
-
-    /// 記述子の届く位置に収まる分の `data`。`at` は書き始める位置で、無ければ今の位置。
-    pub(in crate::calls) fn fitting<'d>(&self, fd: i32, at: Option<i64>, data: &'d [u8]) -> Result<&'d [u8], Failure> {
-        let opened = self.disk.files.opened(fd).map_err(failure)?;
-        if data.is_empty() || opened.kept & LARGE != 0 {
-            return Ok(data);
-        }
-        // (位置の無いもの、つまりパイプに上限は無い)
-        let Ok(now) = self.disk.files.position(fd) else { return Ok(data) };
-        let from = if opened.status.has(Status::APPEND) {
-            let sake_files::Shown::Node(stat) = self.disk.files.stat_open(fd).map_err(failure)? else { return Ok(data) };
-            i64::try_from(stat.size).map_err(|_| state("ファイルの大きさ"))?
-        } else {
-            at.absent(Absent::Omitted, now)
-        };
-        let room = SMALL_END.saturating_sub(from);
-        if room <= 0 {
-            return Err(Errno::TooLarge.into());
-        }
-        let room = host_len(u32::try_from(room).map_err(|_| state("書ける長さ"))?);
-        Ok(data.get(..room).absent(Absent::PastEnd, data))
     }
 
     /// 位置を指す読み書きの先が装置なら、その装置。装置はどの位置も同じ。
@@ -225,7 +190,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     return if count == 0 { Ok(0) } else { Err(Errno::Invalid.into()) };
                 }
             },
-            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous => return Err(Errno::Invalid.into()),
+            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. } => return Err(Errno::Invalid.into()),
             // (ソケットからは、読むのと同じ理由で断られる。読めるようになるのは、繋いでから)
             Shown::Socket { .. } if self.disk.files.socket_piece(source).is_some() => return Err(Failure::Unsupported(Case::SocketOperation)),
             Shown::Socket { .. } => {
@@ -263,7 +228,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if got == 0 {
                 break;
             }
-            let piece = piece.get(..got).ok_or_else(|| state("写せた長さ"))?;
+            // (上限に収まる長さは、写し始める前に一度だけ決める。途中で当たってもシグナルは来ない)
+            if done == 0 && !piped && sink == Sink::File {
+                match self.room(to.cast_signed(), None, len64(rest)) {
+                    Ok(most) => rest = transfer(most),
+                    Err(refused) => {
+                        self.disk.files.notice(source).map_err(failure)?;
+                        return Err(refused);
+                    }
+                }
+            }
+            let piece = piece.get(..got.min(rest)).ok_or_else(|| state("写せた長さ"))?;
             let step = if piped {
                 let from = u64::try_from(at).map_err(|_| state("ファイルの位置"))?;
                 len64(self.disk.files.lay(to.cast_signed(), piece, from).map_err(failure)?)

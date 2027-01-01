@@ -79,7 +79,7 @@ impl<S: Store> Files<S> {
         let start = match path.from {
             From::Open(fd) if !path.name.starts_with(b"/") => match self.table.located(fd)?.target {
                 Target::Node(id) => id,
-                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => return Err(Refusal::NotDirectory.into()),
+                Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => return Err(Refusal::NotDirectory.into()),
             },
             From::Current | From::Open(_) => self.tree.current()?,
         };
@@ -151,7 +151,8 @@ impl<S: Store> Files<S> {
             Err(Failure::Unnamed(Unnamed::Pipe(id))) => self.table.pipe_state(id),
             Err(Failure::Unnamed(Unnamed::Outside { number, .. })) => Ok(Shown::Outside(number)),
             Err(Failure::Unnamed(Unnamed::Socket(id))) => self.table.socket_shown(id),
-            Err(Failure::Unnamed(Unnamed::Counter | Unnamed::Watcher | Unnamed::Notifier)) => Ok(Shown::Anonymous),
+            Err(Failure::Unnamed(Unnamed::Counter | Unnamed::Watcher | Unnamed::Notifier | Unnamed::Process)) => Ok(Shown::Anonymous),
+            Err(Failure::Unnamed(Unnamed::Ring(id))) => self.table.ring_shown(id),
             Err(other) => Err(other),
         }
     }
@@ -212,8 +213,9 @@ impl<S: Store> Files<S> {
                 Manner::Linux => Err(Failure::Unmeasured(Case::Superuser)),
                 Manner::Xnu => Err(Failure::Unmeasured(Case::Outside)),
             },
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => Err(Refusal::NotSupported.into()),
-            Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => Err(Refusal::NotSupported.into()),
+            // (輪の節は作った利用者のもので、変えた結果は確かめていない)
+            Target::Ring(_) | Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) | Target::Inet(id) | Target::Route(id) => {
                 let now = self.tree.now();
                 match self.rules.manner {

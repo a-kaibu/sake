@@ -1,6 +1,5 @@
 //! プロセスの表: 番号ごとのプロセスの様子と、表を読むだけで決まる問い。
 
-use sake_linux_core::jobcontrol::Change;
 use sake_ordered::BTreeMap;
 
 use kome::{ProcessId, ThreadId};
@@ -15,6 +14,7 @@ use sake_linux_core::stat::Activity;
 
 mod census;
 mod members;
+mod tracees;
 
 /// 途中で待っているシステムコール。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,6 +121,8 @@ pub(super) enum Run {
     Blocked(Pending),
     /// 子がメモリを手放すのを待っている (vfork)。
     Suspended,
+    /// 追う側を待って止まっている (ptrace)。
+    Traced,
 }
 
 /// 表にある一つのスレッド。
@@ -141,6 +143,7 @@ impl<C> Entry<C> {
             Run::Ready => Activity::Running,
             Run::Waiting(_) | Run::Blocked(_) => Activity::Sleeping,
             Run::Suspended => Activity::Uninterruptible,
+            Run::Traced => Activity::Traced,
         }
     }
 }
@@ -158,6 +161,16 @@ pub(super) struct Zombie {
     pub(super) process: ProcessState,
     pub(super) signals: Signals,
     pub(super) end: End,
+    /// 親でない追う側が、まだ受け取っていない (受け取るまで親には見せない)。
+    pub(super) tracer: Option<u32>,
+}
+
+/// 終わったが、追う側がまだ受け取っていないスレッド (長でないもの)。
+pub(super) struct Mourned {
+    pub(super) tracer: u32,
+    pub(super) thread: u32,
+    pub(super) group: u32,
+    pub(super) waited: Waited,
 }
 
 /// 表にあるスレッドと、そのプロセスを書き換える。
@@ -167,18 +180,22 @@ pub(super) struct Held<'a, C> {
 }
 
 /// 止まったか続いた子から受け取るもの。
+#[derive(Clone, Copy)]
 pub(super) struct Waited {
-    pub(super) change: Change,
+    /// `wait4` の書く、様子の語。
+    pub(super) word: u32,
+    /// `waitid` の `si_code` と `si_status`。
+    pub(super) child: (u32, u32),
     pub(super) user: u32,
     pub(super) usage: Usage,
 }
 
 /// プロセスの番号ごとの様子。
 pub(super) enum Slot<C> {
-    Live(Process<C>),
+    Live(Box<Process<C>>),
     /// 順番の来ているスレッドが、プロセスの持つものと一緒に表の外にある。残りのスレッドはここに居る。
     Lent(BTreeMap<u32, Entry<C>>),
-    Zombie(Zombie),
+    Zombie(Box<Zombie>),
 }
 
 impl<C> Slot<C> {

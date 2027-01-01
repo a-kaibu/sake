@@ -26,7 +26,7 @@ fn row_of(widths: &[u8]) -> Map {
 fn piece(width: u8, space: bool) -> Piece {
     let role = if space { Role::Space } else { Role::Plain };
     let cluster = Cluster { width: f32::from(width), length: 1, role, wraps: space, forced: false };
-    Piece { cluster, rise: RISE, size: 16.0, look: Look { row: crate::fonts::WESTERN.shapes[0].fonts[0], added: 0 }, shift: 0.0, point: 0x61, drawn: Vec::new(), object: 0, paired: false }
+    Piece { cluster, rise: RISE, size: 16.0, look: Look { row: crate::fonts::WESTERN.shapes[0].fonts[0], added: 0 }, shift: 0.0, point: 0x61, drawn: Vec::new(), object: 0, paired: false, stood: false }
 }
 
 proptest! {

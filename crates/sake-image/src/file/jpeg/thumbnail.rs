@@ -2,6 +2,7 @@
 //!
 //! 全て Windows 実機 (guest/wicthumb.golden) で測った。縮小の絵は、初めの `Exif` の APP1 の、二つ目の IFD の指す JPEG。
 
+use super::tiff::{LONG, SHORT, Tiff};
 use super::{Picture, Shrink, read};
 use crate::Size;
 use crate::scale::signed;
@@ -17,56 +18,6 @@ pub enum Thumb {
     Made(Box<Picture>),
 }
 
-/// TIFF の塊と、数の並び。
-#[derive(Clone, Copy)]
-struct Tiff<'data> {
-    data: &'data [u8],
-    little: bool,
-}
-
-impl Tiff<'_> {
-    fn short(self, at: usize) -> Option<u16> {
-        let bytes = *self.data.get(at..)?.first_chunk()?;
-        Some(if self.little { u16::from_le_bytes(bytes) } else { u16::from_be_bytes(bytes) })
-    }
-
-    fn long(self, at: usize) -> Option<u32> {
-        let bytes = *self.data.get(at..)?.first_chunk()?;
-        Some(if self.little { u32::from_le_bytes(bytes) } else { u32::from_be_bytes(bytes) })
-    }
-
-    fn size(self, at: usize) -> Option<usize> {
-        usize::try_from(self.long(at)?).ok()
-    }
-
-    /// 位置 `ifd` の IFD の、番号 `tag` で型が `kind` の初めの項目の位置。
-    fn entry(self, ifd: usize, tag: u16, kind: u16) -> Option<usize> {
-        let count = usize::from(self.short(ifd)?);
-        for index in 0..count {
-            let entry = ifd.saturating_add(2).saturating_add(index.saturating_mul(12));
-            if self.short(entry)? == tag {
-                return (self.short(entry.saturating_add(2))? == kind).then_some(entry);
-            }
-        }
-        None
-    }
-
-    /// 項目の分数の値。分子か分母が 0 なら `None`。分子が 1 の分数は分母の値になる。
-    fn fraction(self, ifd: usize, tag: u16) -> Option<f32> {
-        let at = self.size(self.entry(ifd, tag, RATIONAL)?.saturating_add(8))?;
-        let (top, bottom) = (self.long(at)?.cast_signed(), self.long(at.saturating_add(4))?.cast_signed());
-        if top == 0 || bottom == 0 {
-            return None;
-        }
-        if top == 1 {
-            return Some(signed(i64::from(bottom)));
-        }
-        Some(signed(i64::from(top)) / signed(i64::from(bottom)))
-    }
-}
-
-const LONG: u16 = 4;
-const SHORT: u16 = 3;
 const RATIONAL: u16 = 5;
 const COMPRESSION: u16 = 0x0103;
 const ACROSS: u16 = 0x011a;
@@ -74,6 +25,19 @@ const DOWN: u16 = 0x011b;
 const UNIT: u16 = 0x0128;
 const DATA_AT: u16 = 0x0201;
 const DATA_LEN: u16 = 0x0202;
+
+/// 項目の分数の値。分子か分母が 0 なら `None`。分子が 1 の分数は分母の値になる。
+fn fraction(tiff: Tiff<'_>, ifd: usize, tag: u16) -> Option<f32> {
+    let at = tiff.size(tiff.entry(ifd, tag, RATIONAL)?.saturating_add(8))?;
+    let (top, bottom) = (tiff.long(at)?.cast_signed(), tiff.long(at.saturating_add(4))?.cast_signed());
+    if top == 0 || bottom == 0 {
+        return None;
+    }
+    if top == 1 {
+        return Some(signed(i64::from(bottom)));
+    }
+    Some(signed(i64::from(top)) / signed(i64::from(bottom)))
+}
 
 /// 初めの `Exif` の APP1 の TIFF の塊の、ファイルの中の始まりと長さ。
 fn exif(data: &[u8]) -> Option<(usize, usize)> {
@@ -101,12 +65,7 @@ fn exif(data: &[u8]) -> Option<(usize, usize)> {
 fn found(data: &[u8]) -> Option<(&[u8], Option<[f64; 2]>)> {
     let (start, length) = exif(data)?;
     let block = data.get(start..start.saturating_add(length))?;
-    let little = match block.first_chunk::<2>()? {
-        b"II" => true,
-        b"MM" => false,
-        _ => return None,
-    };
-    let tiff = Tiff { data: block, little };
+    let tiff = Tiff::ordered(block)?;
     let first = tiff.size(4)?;
     let count = usize::from(tiff.short(first)?);
     let ifd = tiff.size(first.saturating_add(2).saturating_add(count.saturating_mul(12)))?;
@@ -137,7 +96,7 @@ fn resolution(tiff: Tiff<'_>, ifd: usize) -> Option<[f64; 2]> {
         3 => 2.54,
         _ => return None,
     };
-    let (across, down) = (tiff.fraction(ifd, ACROSS)?, tiff.fraction(ifd, DOWN)?);
+    let (across, down) = (fraction(tiff, ifd, ACROSS)?, fraction(tiff, ifd, DOWN)?);
     Some([across, down].map(|value| f64::from(value * scale)))
 }
 

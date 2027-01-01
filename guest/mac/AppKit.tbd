@@ -4,6 +4,6 @@ targets: [ x86_64-macos ]
 install-name: '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'
 exports:
   - targets: [ x86_64-macos ]
-    symbols: [ _NSApp, _NSRectFill ]
+    symbols: [ _NSApp, _NSApplicationMain, _NSRectFill ]
     objc-classes: [ NSEvent, NSColorPanel, NSApplication, NSWindow, NSView, NSTextField, NSButton, NSFont, NSFontManager, NSColor, NSSwitch, NSSlider, NSProgressIndicator, NSLevelIndicator, NSAlert, NSBox, NSScrollView, NSTabView, NSTabViewItem, NSComboBox, NSImageView, NSImage, NSMenu, NSMenuItem, NSSavePanel, NSOpenPanel ]
 ...

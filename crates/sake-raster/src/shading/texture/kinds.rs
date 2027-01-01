@@ -261,6 +261,17 @@ pub struct Sampler {
     pub anisotropy: u8,
 }
 
+/// 面の中の隣り合うテクセルの混ぜ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::shading) enum Blend {
+    /// 最も近いテクセル。
+    Nearest,
+    /// 縮めるときの、四つの混ぜ。
+    Shrinking,
+    /// 広げるときの、四つの混ぜ。
+    Widening,
+}
+
 impl Sampler {
     /// 段の選び方 `chosen` で、隣り合うテクセルを混ぜるか。
     ///
@@ -269,5 +280,17 @@ impl Sampler {
     pub(super) const fn smooth(&self, chosen: Chosen) -> bool {
         let [smaller, larger, _] = self.blends;
         if chosen.larger { larger } else { smaller }
+    }
+
+    /// 段の選び方 `chosen` の、面の中の混ぜ方。
+    ///
+    /// # 契約
+    /// - 後: 混ぜないか、縮めるか広げる混ぜ @test(sake::guests d3d11nanmix::the_default_host_matches_windows)
+    pub(super) const fn blend(&self, chosen: Chosen) -> Blend {
+        match (self.smooth(chosen), chosen.larger) {
+            (false, _) => Blend::Nearest,
+            (true, false) => Blend::Shrinking,
+            (true, true) => Blend::Widening,
+        }
     }
 }

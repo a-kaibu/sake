@@ -1,0 +1,284 @@
+file
+magic b'NIBArchive'
+versions 1 10
+class 0 NSObject fallbacks []
+class 1 NSIBObjectData fallbacks []
+class 2 NSCustomObject fallbacks []
+class 3 IBClassReference fallbacks []
+class 4 NSString fallbacks []
+class 5 NSMutableSet fallbacks []
+class 6 NSWindowTemplate fallbacks []
+class 7 NSView fallbacks []
+class 8 NSMutableArray fallbacks []
+class 9 NSNibOutletConnector fallbacks []
+class 10 NSClassSwapper fallbacks []
+class 11 NSNibControlConnector fallbacks []
+class 12 NSMenuItem fallbacks []
+class 13 NSCustomResource fallbacks []
+class 14 NSValue fallbacks []
+class 15 NSArray fallbacks []
+class 16 NSMenu fallbacks []
+class 17 NSNumber fallbacks []
+0 NSObject
+    IB.objectdata 10 1
+    IB.systemFontUpdateVersion 0 1
+1 NSIBObjectData
+    NSRoot 10 2
+    NSVisibleWindows 10 5
+    NSConnections 10 16
+    NSObjectsKeys 10 38
+    NSObjectsValues 10 51
+    NSOidsKeys 10 52
+    NSOidsValues 10 53
+    NSAccessibilityConnectors 10 66
+    NSAccessibilityOidsKeys 10 67
+    NSAccessibilityOidsValues 10 67
+2 NSCustomObject
+    IBClassReference 10 3
+    NSClassName 10 4
+3 IBClassReference
+    IBClassName 10 4
+    IBModuleName 9 None
+    IBModuleProvider 9 None
+4 NSString
+    NS.bytes 8 bytes 4e534170706c69636174696f6e
+5 NSMutableSet
+    NSInlinedValue 5 True
+    UINibEncoderEmptyKey 10 6
+6 NSWindowTemplate
+    NSWindowStyleMask 0 3
+    NSWindowBacking 0 2
+    NSWindowRect 10 7
+    NSWTFlags 2 1618477056
+    NSWindowTitle 10 8
+    NSWindowSubtitle 10 9
+    NSWindowClass 10 10
+    NSViewClass 9 None
+    NSUserInterfaceItemIdentifier 9 None
+    NSWindowView 10 11
+    NSScreenRect 10 13
+    NSMaxSize 10 14
+    NSWindowIsRestorable 5 True
+    NSMinFullScreenContentSize 10 15
+    NSMaxFullScreenContentSize 10 15
+7 NSString
+    NS.bytes 8 bytes 7b7b2d3136302c202d3130307d2c207b3332302c203230307d7d
+8 NSString
+    NS.bytes 8 bytes 4d61696e
+9 NSString
+    NS.bytes 8 bytes 
+10 NSString
+    NS.bytes 8 bytes 4e5357696e646f77
+11 NSView
+    NSNextResponder 9 None
+    NSNibTouchBar 9 None
+    NSvFlags 1 296
+    NSFrameSize 10 12
+    NSViewWantsBestResolutionOpenGLSurface 5 True
+    IBNSSafeAreaLayoutGuide 9 None
+    IBNSLayoutMarginsGuide 9 None
+    IBNSClipsToBounds 0 0
+12 NSString
+    NS.bytes 8 bytes 7b3332302c203230307d
+13 NSString
+    NS.bytes 8 bytes 7b7b302c20307d2c207b302c20307d7d
+14 NSString
+    NS.bytes 8 bytes 7b31303030303030303030303030302c2031303030303030303030303030307d
+15 NSString
+    NS.bytes 8 bytes 7b302c20307d
+16 NSMutableArray
+    NSInlinedValue 5 True
+    UINibEncoderEmptyKey 10 17
+    UINibEncoderEmptyKey 10 22
+    UINibEncoderEmptyKey 10 24
+17 NSNibOutletConnector
+    NSSource 10 2
+    NSDestination 10 18
+    NSLabel 10 21
+    NSChildControllerCreationSelectorName 9 None
+18 NSClassSwapper
+    NSClassName 10 19
+    NSOriginalClassName 10 20
+    NSInitializeWithInit 5 True
+19 NSString
+    NS.bytes 8 bytes 41707044656c6567617465
+20 NSString
+    NS.bytes 8 bytes 4e534f626a656374
+21 NSString
+    NS.bytes 8 bytes 64656c6567617465
+22 NSNibOutletConnector
+    NSSource 10 18
+    NSDestination 10 6
+    NSLabel 10 23
+    NSChildControllerCreationSelectorName 9 None
+23 NSString
+    NS.bytes 8 bytes 77696e646f77
+24 NSNibControlConnector
+    NSSource 10 25
+    NSLabel 10 37
+25 NSMenuItem
+    NSMenu 10 47
+    NSAllowsKeyEquivalentLocalization 5 True
+    NSAllowsKeyEquivalentMirroring 5 True
+    NSTitle 10 26
+    NSKeyEquiv 10 27
+    NSKeyEquivModMask 2 1048576
+    NSMnemonicLoc 2 2147483647
+    NSOnImage 10 28
+    NSMixedImage 10 33
+    NSHiddenInRepresentation 4 False
+26 NSString
+    NS.bytes 8 bytes 51756974
+27 NSString
+    NS.bytes 8 bytes 71
+28 NSCustomResource
+    NSClassName 10 29
+    NSResourceName 10 30
+    IBNamespaceID 9 None
+    IBDesignSize 10 31
+    IBDesignImageConfiguration 9 None
+29 NSString
+    NS.bytes 8 bytes 4e53496d616765
+30 NSString
+    NS.bytes 8 bytes 4e534d656e75436865636b6d61726b
+31 NSValue
+    NS.special 0 2
+    NS.sizeval 10 32
+32 NSString
+    NS.bytes 8 bytes 7b31382c2031367d
+33 NSCustomResource
+    NSClassName 10 29
+    NSResourceName 10 34
+    IBNamespaceID 9 None
+    IBDesignSize 10 35
+    IBDesignImageConfiguration 9 None
+34 NSString
+    NS.bytes 8 bytes 4e534d656e754d697865645374617465
+35 NSValue
+    NS.special 0 2
+    NS.sizeval 10 36
+36 NSString
+    NS.bytes 8 bytes 7b31382c20347d
+37 NSString
+    NS.bytes 8 bytes 7465726d696e6174653a
+38 NSArray
+    NSInlinedValue 5 True
+    UINibEncoderEmptyKey 10 39
+    UINibEncoderEmptyKey 10 6
+    UINibEncoderEmptyKey 10 11
+    UINibEncoderEmptyKey 10 41
+    UINibEncoderEmptyKey 10 44
+    UINibEncoderEmptyKey 10 47
+    UINibEncoderEmptyKey 10 25
+    UINibEncoderEmptyKey 10 18
+39 NSCustomObject
+    IBClassReference 10 40
+    NSClassName 10 4
+40 IBClassReference
+    IBClassName 10 20
+    IBModuleName 9 None
+    IBModuleProvider 9 None
+41 NSMenu
+    NSTitle 10 42
+    NSMenuItems 10 43
+    NSName 10 50
+42 NSString
+    NS.bytes 8 bytes 4d61696e204d656e75
+43 NSMutableArray
+    NSInlinedValue 5 True
+    UINibEncoderEmptyKey 10 44
+44 NSMenuItem
+    NSMenu 10 41
+    NSAllowsKeyEquivalentLocalization 5 True
+    NSAllowsKeyEquivalentMirroring 5 True
+    NSTitle 10 45
+    NSKeyEquiv 10 9
+    NSKeyEquivModMask 2 1048576
+    NSMnemonicLoc 2 2147483647
+    NSOnImage 10 28
+    NSMixedImage 10 33
+    NSAction 10 46
+    NSTarget 10 47
+    NSSubmenu 10 47
+    NSHiddenInRepresentation 4 False
+45 NSString
+    NS.bytes 8 bytes 417070
+46 NSString
+    NS.bytes 8 bytes 7375626d656e75416374696f6e3a
+47 NSMenu
+    NSTitle 10 45
+    NSMenuItems 10 48
+    NSName 10 49
+48 NSMutableArray
+    NSInlinedValue 5 True
+    UINibEncoderEmptyKey 10 25
+49 NSString
+    NS.bytes 8 bytes 5f4e534170706c654d656e75
+50 NSString
+    NS.bytes 8 bytes 5f4e534d61696e4d656e75
+51 NSArray
+    NSInlinedValue 5 True
+    UINibEncoderEmptyKey 10 2
+    UINibEncoderEmptyKey 10 2
+    UINibEncoderEmptyKey 10 6
+    UINibEncoderEmptyKey 10 2
+    UINibEncoderEmptyKey 10 41
+    UINibEncoderEmptyKey 10 44
+    UINibEncoderEmptyKey 10 47
+    UINibEncoderEmptyKey 10 2
+52 NSArray
+    NSInlinedValue 5 True
+    UINibEncoderEmptyKey 10 2
+    UINibEncoderEmptyKey 10 39
+    UINibEncoderEmptyKey 10 6
+    UINibEncoderEmptyKey 10 11
+    UINibEncoderEmptyKey 10 41
+    UINibEncoderEmptyKey 10 44
+    UINibEncoderEmptyKey 10 47
+    UINibEncoderEmptyKey 10 25
+    UINibEncoderEmptyKey 10 18
+    UINibEncoderEmptyKey 10 17
+    UINibEncoderEmptyKey 10 22
+    UINibEncoderEmptyKey 10 24
+53 NSArray
+    NSInlinedValue 5 True
+    UINibEncoderEmptyKey 10 54
+    UINibEncoderEmptyKey 10 55
+    UINibEncoderEmptyKey 10 56
+    UINibEncoderEmptyKey 10 57
+    UINibEncoderEmptyKey 10 58
+    UINibEncoderEmptyKey 10 59
+    UINibEncoderEmptyKey 10 60
+    UINibEncoderEmptyKey 10 61
+    UINibEncoderEmptyKey 10 62
+    UINibEncoderEmptyKey 10 63
+    UINibEncoderEmptyKey 10 64
+    UINibEncoderEmptyKey 10 65
+54 NSNumber
+    NS.intval 0 1
+55 NSNumber
+    NS.intval 0 2
+56 NSNumber
+    NS.intval 0 3
+57 NSNumber
+    NS.intval 0 4
+58 NSNumber
+    NS.intval 0 5
+59 NSNumber
+    NS.intval 0 6
+60 NSNumber
+    NS.intval 0 7
+61 NSNumber
+    NS.intval 0 8
+62 NSNumber
+    NS.intval 0 9
+63 NSNumber
+    NS.intval 0 10
+64 NSNumber
+    NS.intval 0 11
+65 NSNumber
+    NS.intval 0 12
+66 NSMutableArray
+    NSInlinedValue 5 True
+67 NSArray
+    NSInlinedValue 5 True

@@ -3,7 +3,8 @@
 use sake_vector::blit::Composite;
 use sake_vector::effect::Recolor;
 use sake_vector::effect::blends::Blend;
-use sake_vector::effect::shapes::Warp;
+use sake_vector::effect::neighborhood::{Convolve, Neighborhood};
+use sake_vector::effect::shapes::{Scaling, Warp};
 use sake_vector::effect::spread::{Edge, Spread};
 use sake_vector::effect::tones::Tone;
 use sake_vector::effect::transfer::{Curve, Line, Steps, Transfer};
@@ -52,12 +53,21 @@ pub(super) const UNPREMULTIPLY: u128 = 0xF710_D147_63BB_9999_41ED_AD8D_FB9A_C489
 pub(super) const TILE: u128 = 0x9F65_02AD_A20F_3BB1_4BC5_3B76_B078_4138;
 /// CLSID_D2D1Border。
 pub(super) const BORDER: u128 = 0x274D_8727_4A7C_6A8C_43C7_4ACF_2A2D_49C0;
+/// CLSID_D2D1Morphology。
+pub(super) const MORPHOLOGY: u128 = 0x02E2_AB01_1039_CBBF_4C2D_626A_EAE6_C40D;
+/// CLSID_D2D1ConvolveMatrix。
+pub(super) const CONVOLVE: u128 = 0x3E84_7738_CC23_41A3_4331_5533_407F_8C08;
+
+/// CLSID_D2D1Scale。
+pub(super) const SCALE: u128 = 0xD7A5_3479_600C_4EA4_4D0E_3846_9DAF_9369;
+/// CLSID_D2D1Atlas。
+pub(super) const ATLAS: u128 = 0x08F4_4FF1_5424_F0A5_4FE2_FDCF_913E_2BE4;
 
 impl Effect {
     /// CLSID のエフェクトの、作ったときの値。測っていない CLSID は `None`。
     ///
     /// # 契約
-    /// - 後: Flood は不透明な黒、ColorMatrix は色を変えない行列、Composite は SOURCE_OVER、Crop は切り抜かない、アフィン変換は変えない。縁は透けた黒へ移り、引き方は線形。算術合成は積だけ、彩度は 0.5、透明度は 1、色相の回転は 0 度、Blend は乗算、変換の関数は値を変えず、変換表は {0, 1}、並べる長方形は (0, 0, 100, 100)、縁は端の画素。入力は無し @test(sake_d2d1_core::effects::tests::effects_start_with_their_defaults) @test(sake::guests d2dcompose::the_default_host_matches_windows)
+    /// - 後: Flood は不透明な黒、ColorMatrix は色を変えない行列、Composite は SOURCE_OVER、Crop は切り抜かない、アフィン変換は変えない。縁は透けた黒へ移り、引き方は線形。算術合成は積だけ、彩度は 0.5、透明度は 1、色相の回転は 0 度、Blend は乗算、変換の関数は値を変えず、変換表は {0, 1}、並べる長方形は (0, 0, 100, 100)、縁は端の画素、膨張と収縮は 1x1 の収縮、畳み込みは画を変えない。拡大縮小は 1 倍、切り出しは全体。入力は無し @test(sake_d2d1_core::effects::tests::effects_start_with_their_defaults) @test(sake::guests d2dcompose::the_default_host_matches_windows)
     #[must_use]
     pub const fn of(clsid: [u8; 16]) -> Option<Effect> {
         match u128::from_le_bytes(clsid) {
@@ -80,6 +90,10 @@ impl Effect {
             UNPREMULTIPLY => Some(Effect::Tone { tone: Tone::Unpremultiply, input: 0 }),
             TILE => Some(Effect::Spread { spread: Spread::Tile([0, 0, 100, 100]), input: 0 }),
             BORDER => Some(Effect::Spread { spread: Spread::Border([Edge::Clamp; 2]), input: 0 }),
+            MORPHOLOGY => Some(Effect::Neighbor { neighborhood: Neighborhood::Morphology { dilate: false, size: [1, 1] }, input: 0 }),
+            CONVOLVE => Some(Effect::Neighbor { neighborhood: Neighborhood::Convolve(Convolve::IDENTITY), input: 0 }),
+            SCALE => Some(Effect::Scale { scaling: Scaling::IDENTITY, nearest: false, hard: false, input: 0 }),
+            ATLAS => Some(Effect::Atlas { area: [0, 0, i32::MAX, i32::MAX], input: 0 }),
             _ => None,
         }
     }

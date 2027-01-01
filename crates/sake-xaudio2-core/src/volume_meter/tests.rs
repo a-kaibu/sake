@@ -7,6 +7,7 @@ use sake_winapi::args::{ComObject, Param};
 use sake_winapi::guest::{Guest, Memory, Va};
 use sake_winapi::step::{Halt, Operation, Step};
 
+use super::objects::{Create, Face, IID_IXAPOPARAMETERS, Release, Wanting, add_ref, query_interface};
 use super::{
     Calls, Faces, FormatSupport, Handing, Meters, Registration, S_OK, UNSUPPORTED_FORMAT, calc_frames, get_parameters, ignore_settings, lock_for_process,
     process, reset, unlock_for_process,
@@ -179,5 +180,48 @@ proptest! {
         let same = channels == 2 && rate == 48_000;
         prop_assert_eq!(value, if same { S_OK } else { UNSUPPORTED_FORMAT });
         prop_assert_eq!(memory.get(OUT, 4), if same { vec![0; 4] } else { BLOCK.to_le_bytes().to_vec() });
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(16))]
+
+    #[test]
+    fn prop_both_faces_answer_queries(through_parameters: bool, extra in 1u32..4) {
+        let (mut memory, mut meters) = made();
+        let this = ComObject(if through_parameters { PARAMETERS } else { OBJECT });
+        memory.put(FORMAT, &IID_IXAPOPARAMETERS);
+        let answer = query_interface(calls(&mut memory, &mut meters), (this, Va::new(FORMAT), Va::new(OUT))).unwrap();
+        prop_assert_eq!(answer.value, S_OK);
+        prop_assert_eq!(memory.get(OUT, 4), PARAMETERS.to_le_bytes().to_vec());
+        for count in 0..extra {
+            prop_assert_eq!(add_ref(calls(&mut memory, &mut meters), (this,)).unwrap().value, count.saturating_add(3));
+        }
+        for left in (0..extra.saturating_add(2)).rev() {
+            let step = Release::start(calls(&mut memory, &mut meters), (this,)).unwrap();
+            if left == 0 {
+                let freed = matches!(step, Step::Ask(Wanting::Free(Faces { meter: OBJECT, parameters: PARAMETERS }), _));
+                prop_assert!(freed);
+            } else {
+                let counted = matches!(step, Step::Done(answer) if answer.value == left);
+                prop_assert!(counted);
+            }
+        }
+        prop_assert!(!meters.contains(OBJECT));
+    }
+
+    #[test]
+    fn prop_a_meter_is_made_of_two_faces(first in 1u32..100) {
+        let mut memory = Sparse::default();
+        let mut meters = Meters::default();
+        let step = Create::start(calls(&mut memory, &mut meters), (Va::new(OUT),)).unwrap();
+        let Step::Ask(Wanting::Make(Face::Meter), next) = step else { return Err(TestCaseError::fail("no meter")) };
+        let step = Create::resume(calls(&mut memory, &mut meters), next, first).unwrap();
+        let Step::Ask(Wanting::Make(Face::Parameters), next) = step else { return Err(TestCaseError::fail("no parameters")) };
+        let step = Create::resume(calls(&mut memory, &mut meters), next, first.saturating_add(100)).unwrap();
+        let done = matches!(step, Step::Done(answer) if answer.value == S_OK);
+        prop_assert!(done);
+        prop_assert!(meters.contains(first));
+        prop_assert_eq!(memory.get(OUT, 4), first.to_le_bytes().to_vec());
     }
 }

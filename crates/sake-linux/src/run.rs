@@ -30,9 +30,7 @@ use sake_linux_core::system::Load;
 use sake_linux_core::stat::{self, Activity, Life, Status};
 use sake_linux_core::status::{self, Report};
 use sake_linux_core::schedule::{self, Exit};
-use sake_linux_core::priority::{Holder, Niceness};
-use sake_linux_core::ioprio::IoPriority;
-use crate::stack::Identity;
+use sake_linux_core::priority::Holder;
 use crate::end::{Case, End, Signal, Unsupported, state};
 use crate::input::Input;
 use crate::machine::Machine;
@@ -49,10 +47,15 @@ mod control;
 mod told;
 mod processes;
 mod reap;
+mod ended;
+mod outside;
+mod pidfd;
+use self::outside::{outer, outsiders};
 mod scheduling;
 mod pick;
 mod described;
 mod raised;
+mod traced;
 pub(crate) mod ringing;
 mod table;
 mod dying;
@@ -86,6 +89,7 @@ pub struct Processes<M: Machine> {
     /// System V IPC の列と組。
     ipc: Namespace,
     notify: calls::Notifiers,
+    rings: calls::Rings,
     /// 次に進めるスレッドを選ぶ順。
     turns: Order,
     /// これまでに作った番地の使い方の数。次の通し番号になる。
@@ -102,6 +106,8 @@ pub struct Processes<M: Machine> {
     outer: Member,
     /// 実行の外のプロセス (番号 1 と始めの親) の、nice 値の判断に要るもの。
     outsiders: [Holder; 2],
+    /// 終わって、追う側がまだ受け取っていないスレッド。
+    mourned: Vec<table::Mourned>,
     /// 次に写すプロセスの番号。
     next: u32,
     /// 始めのプロセスの終わり方。
@@ -193,13 +199,12 @@ impl<M: Machine> Processes<M> {
         }
         let mut layouts = BTreeMap::new();
         let placed = place(&mut Memories { spaces, layouts: &mut layouts }, input, &machine, loaded, contents, (options, 0, StackLimit::default()))?;
-        let first = contents.identity.process;
-        let own = Thread::new(contents.path, contents.identity);
+        let (first, own) = (contents.identity.process, Thread::new(contents.path, contents.identity));
         let mut process = ProcessState::new(contents.identity);
         process.started = host.now().nanos();
         let load = Load::new(process.started);
         let tasks = Table::of(first, process, Strand { placed, own, signals: Signals::default(), lease: Lease::Own });
-        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Namespace::default(), notify: calls::Notifiers::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Namespace::default(), notify: calls::Notifiers::default(), rings: calls::Rings::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), mourned: Vec::new(), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
 
     /// 次の番地の使い方の通し番号。
@@ -214,23 +219,6 @@ impl<M: Machine> Processes<M> {
     pub const fn steps(&self) -> u64 {
         self.steps
     }
-}
-
-/// 始めのプロセスの親を、グループの判断に現れる一つのプロセスにする。始めのプロセスがグループ (セッション) の長なら、親は別のグループに居る。
-const fn outer(first: Identity) -> Member {
-    let process = first.parent;
-    let group = if first.process_group == first.process { process } else { first.process_group };
-    let session = if first.session == first.process { process } else { first.session };
-    Member { process, parent: 0, group, session, executed: true }
-}
-
-/// 始めのプロセスより前から居る二つ。番号 1 は root の init で、始めの親は始めのプロセスと同じ利用者が持つ。
-fn outsiders(first: Identity) -> [Holder; 2] {
-    let parent = outer(first);
-    [
-        Holder { process: 1, group: 1, user: 0, niceness: Niceness::default(), io: IoPriority::default() },
-        Holder { process: parent.process, group: parent.group, user: first.user, niceness: Niceness::default(), io: IoPriority::default() },
-    ]
 }
 
 /// 新しいアドレス空間に `program` と最初のスタックを置き、入口から始まる実行待ちのスレッドを作る。
@@ -253,9 +241,6 @@ fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &m
     let thread = memory.space.thread()?;
     let cpu = M::start(start.first, stack.pointer)?;
     Ok(Placed { cpu, process, thread })
-}
-
-impl<M: Machine> Processes<M> {
 }
 
 /// 子が止まったか続いたことの SIGCHLD を、`signals` が望めば残す。

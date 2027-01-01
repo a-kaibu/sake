@@ -25,6 +25,20 @@ static void tcp_all(sword fd) {
     tcp_got("probes", fd, 6, 4);
 }
 
+// 知らない階層。internet のソケットは、設定を書くと ENOPROTOOPT、聞くと EOPNOTSUPP。IPv4 のソケットの IPPROTO_IPV6 もこれ。
+static void foreign_levels(sword fd, word own) {
+    static int value, size;
+    static const word levels[] = {6, 17, 41, 99};
+    for (int index = 0; index < 4; index++) {
+        if (levels[index] == own) continue;
+        number("level", (sword)levels[index]);
+        value = 0, size = 4;
+        number("set", six(CALL_SETSOCKOPT, (word)fd, levels[index], 26, (word)&value, 4, 0));
+        number("got", six(CALL_GETSOCKOPT, (word)fd, levels[index], 26, (word)&value, (word)&size, 0));
+        number("unread", six(CALL_SETSOCKOPT, (word)fd, levels[index], 26, 1, 4, 0));
+    }
+}
+
 static void tcp_options(void) {
     sword fd = call3(CALL_SOCKET, 2, 1, 0);
     tcp_all(fd);
@@ -57,6 +71,8 @@ static void tcp_options(void) {
     sword datagram = call3(CALL_SOCKET, 2, 2, 0);
     tcp_put("datagram", datagram, 1, 1, 4);
     tcp_got("datagram", datagram, 1, 4);
+    foreign_levels(fd, 6);
+    foreign_levels(datagram, 17);
     sword local = call3(CALL_SOCKET, 1, 1, 0);
     tcp_put("local", local, 1, 1, 4);
     tcp_got("local", local, 1, 4);

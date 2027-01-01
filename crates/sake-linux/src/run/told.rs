@@ -1,7 +1,6 @@
 //! `/proc` の内容を作る。
 
 use sake_linux_core::inotify;
-use super::table;
 use sake_mem::guest::len64;
 use sake_files::{SocketLink, Fixed, Told, Transport};
 use sake_files::store::Store;
@@ -147,7 +146,7 @@ impl<M: Machine> Processes<M> {
         match self.tasks.get(process) {
             None => Ok(None),
             Some(Slot::Zombie(zombie)) => Ok(Some(report(disk, &zombie.own, &zombie.process, &zombie.signals, Life::Ended(exit(&zombie.end)?), 1))),
-            Some(Slot::Live(table::Process { state: held @ ProcessState { departed: Some(departed), .. }, .. })) => Ok(Some(ended(*departed, held, self.tasks.population(process)))),
+            Some(Slot::Live(live)) if let Some(departed) = live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {
                 let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
                 let (state, entry) = self.tasks.thread(leader).ok_or(crate::end::state("スレッドの無いプロセス"))?;
@@ -172,7 +171,7 @@ impl<M: Machine> Processes<M> {
         match self.tasks.get(process) {
             None => Ok(None),
             Some(Slot::Zombie(zombie)) => Ok(Some(describe(&zombie.own, &zombie.process, &zombie.signals, status::Life::Ended, (queued, 1)))),
-            Some(Slot::Live(table::Process { state: held @ ProcessState { departed: Some(departed), .. }, .. })) => Ok(Some(ended(*departed, held, self.tasks.population(process)))),
+            Some(Slot::Live(live)) if let Some(departed) = live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {
                 let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
                 let (held, entry) = self.tasks.thread(leader).ok_or(state("スレッドの無いプロセス"))?;

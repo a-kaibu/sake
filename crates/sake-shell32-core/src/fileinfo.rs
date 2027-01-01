@@ -2,6 +2,7 @@
 
 use sake_winapi::word::Word;
 
+pub mod exe;
 pub mod names;
 pub mod request;
 

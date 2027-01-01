@@ -2,26 +2,73 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use crate::signal::{DefaultAction, Signal};
+use super::Cause;
 use super::{KERNEL_ONLY, DEFAULT, IGNORE, DISABLED, AUTO_DISARM, ALTERNATE, DETAILED, RESTORER, RESTARTS, NOT_DEFERRED, ONCE, Caught, AltStack, Change, Fate, Waiting, Due, ProcessSignals, Signals};
 
 impl Signals {
     /// 残っていて止めていないシグナルを、配る順に一つ取り出す。捨てる動作のものは捨てる。
     ///
     /// # 契約
-    /// - 後: ゲストの関数が受けるか、終わらせるか、止めるシグナル @test(handlers_run_like_linux) @test(signals_are_sent_like_linux)
+    /// - 後: ゲストの関数が受けるか、終わらせるか、止めるシグナル @test(handlers_run_like_linux) @test(signals::signals_are_sent_like_linux)
     pub fn due(&mut self, process: &mut ProcessSignals) -> Option<Due> {
+        // (SIGKILL は、加わる停止より先)
+        if !self.killed(process)
+            && let Some(signal) = self.trap.take()
+        {
+            return Some(Due::Traps(signal));
+        }
         while let Some((queue, index, _)) = self.next(process) {
             let Waiting { signal, cause } = self.take(process, queue, index);
-            if process.ignores(signal) {
-                continue;
+            // (SIGKILL は知らせずに終わらせる)
+            if self.traced && signal != Signal::KILL {
+                return Some(Due::Reports(signal, cause));
             }
-            return Some(match (process.disposition(signal).handler, signal.default_action()) {
-                (DEFAULT, DefaultAction::Stops) => Due::Stops(signal),
-                (DEFAULT, DefaultAction::Ends | DefaultAction::Ignored) => Due::Ends(signal),
-                _ => Due::Catch(signal, cause),
-            });
+            if let Some(due) = Self::disposed(process, signal, cause) {
+                return Some(due);
+            }
         }
         None
+    }
+
+    /// シグナル `signal` の動作。捨てるものは `None`。
+    fn disposed(process: &ProcessSignals, signal: Signal, cause: Cause) -> Option<Due> {
+        if process.ignores(signal) {
+            return None;
+        }
+        Some(match (process.disposition(signal).handler, signal.default_action()) {
+            (DEFAULT, DefaultAction::Stops) => Due::Stops(signal),
+            (DEFAULT, DefaultAction::Ends | DefaultAction::Ignored) => Due::Ends(signal),
+            _ => Due::Catch(signal, cause),
+        })
+    }
+
+    /// 追う側が注ぎ込んだシグナル `signal` の動作。止めていれば列に戻す (外れたらもう一度知らせる)。
+    ///
+    /// # 契約
+    /// - 後: 止めておらず捨てる動作でなければ、その動作 @test(sake-linux-core signals::tests::traced_signals_are_reported)
+    pub fn inject(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause) -> Option<Due> {
+        if self.blocks(signal) {
+            match self.post(process, signal, cause, super::Queue::Thread) {
+                super::Sent::Ends | super::Sent::Passed | super::Sent::Full => {}
+            }
+            return None;
+        }
+        Self::disposed(process, signal, cause)
+    }
+
+    /// シグナル `signal` の動作が、中断した呼び出しをやり直すもの (`SA_RESTART`) か。
+    ///
+    /// # 契約
+    /// - 後: 動作の旗の通り @test(ptrace_behaves_like_linux) @test(sake-linux-core signals::tests::traced_signals_are_reported)
+    #[must_use]
+    pub fn restarts(process: &ProcessSignals, signal: Signal) -> bool {
+        process.disposition(signal).flags & RESTARTS != 0
+    }
+
+    /// SIGKILL が残っているか。
+    #[must_use]
+    pub fn killed(&self, process: &ProcessSignals) -> bool {
+        self.pending.iter().chain(&process.pending).any(|waiting| waiting.signal == Signal::KILL)
     }
 
     /// 次に配るものが止める既定の動作なら、取り出す。待っている呼び出しを中断せずに止めるために使う。
@@ -30,7 +77,8 @@ impl Signals {
     /// - 後: 次に配るのが止めるシグナルのときだけ、それを取り除いて返す @test(processes_behave_like_linux)
     pub fn take_stop(&mut self, process: &mut ProcessSignals) -> Option<Signal> {
         let (queue, index, signal) = self.next(process)?;
-        if !process.defaults(signal) || signal.default_action() != DefaultAction::Stops {
+        // (追われていれば、待つ呼び出しを中断して知らせる)
+        if self.traced || !process.defaults(signal) || signal.default_action() != DefaultAction::Stops {
             return None;
         }
         self.take(process, queue, index);
@@ -43,7 +91,11 @@ impl Signals {
     /// - 後: 残っていて止めていない、捨てないシグナルのうち、次に配るものの `SA_RESTART` @test(handlers_run_like_linux)
     #[must_use]
     pub fn interrupting(&self, process: &ProcessSignals) -> Option<bool> {
-        let takes = |signal| !self.blocks(signal) && !process.ignores(signal);
+        // (加わる停止は、呼び出しを中断して、後でやり直す)
+        if self.trap.is_some() {
+            return Some(true);
+        }
+        let takes = |signal| !self.blocks(signal) && (self.traced || !process.ignores(signal));
         let first = Self::first(&self.pending, takes).or_else(|| Self::first(&process.pending, |signal| takes(signal) && self.shares(signal)));
         first.map(|(_, waiting)| process.disposition(waiting.signal).flags & RESTARTS != 0)
     }
@@ -125,7 +177,7 @@ impl Signals {
     /// - 後: 止めるシグナルと別のスタックは同じで、残っているシグナルは無い @test(processes_behave_like_linux)
     #[must_use]
     pub const fn forked(&self) -> Signals {
-        Signals { blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None, deferred: 0 }
+        Signals { blocked: self.blocked, stack: self.stack, pending: Vec::new(), saved: None, deferred: 0, traced: false, trap: None }
     }
 
     /// 同じメモリに作ったスレッドの設定。
@@ -134,7 +186,7 @@ impl Signals {
     /// - 後: 止めるシグナルは同じで、別のスタックは無く、残っているシグナルは無い @test(sake-linux-core signals::tests::a_new_thread_keeps_only_the_mask)
     #[must_use]
     pub const fn spawned(&self) -> Signals {
-        Signals { blocked: self.blocked, stack: AltStack { start: 0, size: 0, flags: DISABLED }, pending: Vec::new(), saved: None, deferred: 0 }
+        Signals { blocked: self.blocked, stack: AltStack { start: 0, size: 0, flags: DISABLED }, pending: Vec::new(), saved: None, deferred: 0, traced: false, trap: None }
     }
 
     /// 長でないスレッドが、長の止めていないシグナルを長に任せる。`leader` は長の設定で、`None` は任せる長が居ない。

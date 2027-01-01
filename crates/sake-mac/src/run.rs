@@ -195,7 +195,7 @@ impl Process {
                 if let Some(end) = self.deliver(spaces, files)? {
                     return self.finish(spaces, host, files, end);
                 }
-                match self.called(spaces, files, called, over)? {
+                match self.called(spaces, files, host, called, over)? {
                     Step::Progress(progress) => return Ok(progress),
                     Step::End(end) => end,
                 }

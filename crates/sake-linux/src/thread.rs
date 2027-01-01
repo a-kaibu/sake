@@ -7,14 +7,20 @@ use std::ffi::CStr;
 use sake_linux_core::persona::Persona;
 use sake_linux_core::priority::Niceness;
 use sake_linux_core::ioprio::IoPriority;
+use sake_linux_core::ptrace::{Credentials, Onward, Tracee};
+
+use crate::calls::Request;
+use crate::mman::Waits;
 
 use crate::errno::Errno;
 use crate::usage::Usage;
 use crate::stack::Identity;
 
+mod answering;
 mod process;
 
 pub(crate) use self::process::ProcessState;
+pub(crate) use self::answering::Answering;
 
 /// スレッドの名前の長さ (終わりの 0 を含む。TASK_COMM_LEN)。
 pub(crate) const NAME: usize = 16;
@@ -40,6 +46,8 @@ pub(crate) struct Thread {
     user: u32,
     /// グループ (実と実効は同じ)。
     group: u32,
+    /// 他のプロセスに中身を読ませてよいか (PR_GET_DUMPABLE)。識別を替えると偽になる。
+    dumpable: bool,
     name: [u8; NAME],
     restartable: Option<Restartable>,
     /// このメモリを手放すときに 0 を書く番地 (clear_child_tid)。0 なら無い。
@@ -54,6 +62,20 @@ pub(crate) struct Thread {
     pub(crate) persona: Persona,
     /// このスレッドの使った量 (RUSAGE_THREAD)。メモリの最大はプロセスが数える。
     pub(crate) used: Usage,
+    /// 追われていれば (ptrace)、その様子。
+    pub(crate) trace: Option<Tracee>,
+    /// 追う側が再開で注ぎ込んだシグナルの、まだ行っていない扱い。
+    pub(crate) onward: Option<Onward>,
+    /// 追われている間にシグナルが呼び出しを中断して、やり直すかをまだ決めていない。
+    pub(crate) interrupted: bool,
+    /// 一命令の実行を終えたことを、まだ知らせていない (PTRACE_SINGLESTEP)。
+    pub(crate) stepped: bool,
+    /// 入りで止まっている間に追うのをやめられ、これから行うシステムコールがあるか。
+    pub(crate) entered: bool,
+    /// 中断した時間の待ちを `restart_syscall` で続けるときの、元の呼び出し。
+    pub(crate) resumable: Option<(Request, Waits)>,
+    /// 追う側への知らせで止まる呼び出しの、戻す前の答え。
+    pub(crate) answering: Option<Answering>,
 }
 
 /// `text` を名前の欄に収める。
@@ -90,7 +112,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default() }
+        Thread { user: identity.user, group: identity.group, dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, resumable: None, answering: None }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -101,11 +123,22 @@ impl Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
         self.name = field(last);
         self.restartable = None;
+        self.dumpable = true;
     }
 
     /// ユーザーの番号。
     pub(crate) const fn user(&self) -> u32 {
         self.user
+    }
+
+    /// このスレッドの資格。
+    pub(crate) const fn credentials(&self) -> Credentials {
+        Credentials { user: self.user, group: self.group, dumpable: self.dumpable }
+    }
+
+    /// 他のプロセスに中身を読ませてよいかを `dumpable` にする。
+    pub(crate) const fn dump(&mut self, dumpable: bool) {
+        self.dumpable = dumpable;
     }
 
     /// このスレッドを写したプロセスの、0 を書く番地が `cleared_at` のスレッド。
@@ -118,6 +151,8 @@ impl Thread {
         thread.cleared_at = cleared_at;
         thread.robust = 0;
         thread.used = Usage::default();
+        // (子は追われない)
+        (thread.trace, thread.onward, thread.interrupted, thread.stepped, thread.entered, thread.resumable, thread.answering) = (None, None, false, false, false, None, None);
         thread
     }
 
@@ -169,7 +204,9 @@ impl Thread {
     /// - 後: ユーザーは `user` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Errno>)]
     pub(crate) fn set_user(&mut self, user: u32) -> Result<u64, Errno> {
-        self.user = changed(self.user, user, self.user == 0)?;
+        let changed = changed(self.user, user, self.user == 0)?;
+        self.dumpable &= changed == self.user;
+        self.user = changed;
         Ok(0)
     }
 
@@ -180,7 +217,9 @@ impl Thread {
     /// - 後: グループは `group` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Errno>)]
     pub(crate) fn set_group(&mut self, group: u32) -> Result<u64, Errno> {
-        self.group = changed(self.group, group, self.user == 0)?;
+        let changed = changed(self.group, group, self.user == 0)?;
+        self.dumpable &= changed == self.group;
+        self.group = changed;
         Ok(0)
     }
 

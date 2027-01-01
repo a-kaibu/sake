@@ -7,7 +7,10 @@ mod pixel;
 mod pixel11;
 mod registers;
 mod vertex;
-mod vertex3;
+mod sm3;
+mod blocks;
+mod extended;
+mod defines;
 
 #[cfg(kani)]
 mod proofs;
@@ -22,31 +25,8 @@ use flow_words::{CALL, ENDIF, ENDLOOP, IF, LABEL, LOOP, LOOP_COUNTER, RET};
 use macros::{address_component, LRP, POW, CRS, NRM, MacroIds, macro_faults, distinct};
 mod program;
 pub use program::Program;
-
-/// シェーダーの段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Stage {
-    /// 頂点。
-    Vertex,
-    /// ピクセル。
-    Pixel,
-}
-
-impl Stage {
-    /// 版の語 `word` の段。
-    ///
-    /// # 契約
-    /// - 拒む: シェーダーの版の語でなければ `None`
-    /// - 後: 上の 16 ビットが 0xFFFE なら頂点、0xFFFF ならピクセル @kani(d3d9_shader_versions)
-    #[must_use]
-    pub const fn from_word(word: u32) -> Option<Stage> {
-        match word >> 16 {
-            0xFFFE => Some(Stage::Vertex),
-            0xFFFF => Some(Stage::Pixel),
-            _ => None,
-        }
-    }
-}
+mod stage;
+pub use stage::{Dialect, Stage};
 
 /// 規則を持つシェーダーの版。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,8 +35,14 @@ pub enum Model {
     Vertex11,
     /// vs_2_0。
     Vertex20,
+    /// vs_2_x。
+    Vertex2x,
+    /// ps_2_x。
+    Pixel2x,
     /// vs_3_0。
     Vertex30,
+    /// ps_3_0。
+    Pixel30,
     /// ps_1_1。
     Pixel11,
     /// ps_2_0。
@@ -87,7 +73,10 @@ pub const fn version(word: u32) -> Option<Version> {
     match word {
         0xFFFE_0101 => Some(Version::Known(Model::Vertex11)),
         0xFFFE_0200 => Some(Version::Known(Model::Vertex20)),
+        0xFFFE_0201 => Some(Version::Known(Model::Vertex2x)),
+        0xFFFF_0201 => Some(Version::Known(Model::Pixel2x)),
         0xFFFE_0300 => Some(Version::Known(Model::Vertex30)),
+        0xFFFF_0300 => Some(Version::Known(Model::Pixel30)),
         0xFFFF_0101 => Some(Version::Known(Model::Pixel11)),
         0xFFFF_0200 => Some(Version::Known(Model::Pixel20)),
         _ if word >> 16 == 0xFFFF && word >> 8 & 0xFF > 3 => Some(Version::AbsentPixel { major: word >> 8 & 0xFF, minor: word & 0xFF }),
@@ -107,8 +96,9 @@ pub const fn operands(model: Model, head: u32) -> Option<u32> {
     }
     match model {
         Model::Vertex20 | Model::Pixel20 if head & 0xF0FF_0000 == 0 => Some(head >> 24),
-        Model::Vertex30 if head & reserved(head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
-        Model::Vertex20 | Model::Vertex30 | Model::Pixel20 => None,
+        Model::Vertex2x | Model::Vertex30 if head & reserved(Stage::Vertex, head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
+        Model::Pixel2x | Model::Pixel30 if head & reserved(Stage::Pixel, head & 0xFFFF) == 0 => Some(head >> 24 & 0xF),
+        Model::Vertex20 | Model::Vertex2x | Model::Vertex30 | Model::Pixel20 | Model::Pixel2x | Model::Pixel30 => None,
         Model::Vertex11 => match head {
             DEF | DEFI => Some(5),
             DCL | 0x01 | 0x06 | 0x07 | 0x0E | 0x0F => Some(2),
@@ -126,14 +116,18 @@ pub const fn operands(model: Model, head: u32) -> Option<u32> {
     }
 }
 
-/// vs_3_0 の命令 `opcode` の語で 0 のビット。比較の命令は比較の種類を持ち、算術の命令は述語の印を持てる。
-const fn reserved(opcode: u32) -> u32 {
+/// 2.x と 3.0 の命令 `opcode` の語で 0 のビット。比較の命令は比較の種類を持ち、算術の命令は述語の印を持てる。
+const fn reserved(stage: Stage, opcode: u32) -> u32 {
     match opcode {
+        // ピクセルの texld は投影と偏りを持てる。
+        0x42 if matches!(stage, Stage::Pixel) => 0xE0FC_0000,
         0x29 | 0x2D | 0x5E => 0xF0F8_0000,
         0x19..=0x1F | 0x26..=0x28 | 0x2A..=0x2C | 0x2F | 0x30 | 0x51 | 0x60 => 0xF0FF_0000,
         _ => 0xE0FF_0000,
     }
 }
+/// 述語の誤りの文の成分の名前。
+const NAMES_PREDICATE: [&str; 4] = ["x/0", "y/1", "z/2", "w/3"];
 /// コメントの命令。
 const COMMENT: u32 = 0xFFFE;
 /// 宣言の命令 dcl。

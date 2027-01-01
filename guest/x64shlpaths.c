@@ -18,6 +18,7 @@ IMPORT BOOL WINAPI PathIsUNCServerShareA(char *path);
 IMPORT BOOL WINAPI PathQuoteSpacesA(char *path);
 IMPORT BOOL WINAPI PathIsDirectoryA(char *path);
 IMPORT BOOL WINAPI PathFileExistsA(char *path);
+IMPORT BOOL WINAPI DeleteFileA(const char *path);
 IMPORT void WINAPI PathRemoveBlanksA(char *path);
 IMPORT void WINAPI PathRemoveArgsA(char *path);
 IMPORT BOOL WINAPI PathAddExtensionA(char *path, const char *extension);
@@ -297,6 +298,8 @@ static void others(void) {
 void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    /* "file" の有無を問う。CI は全てのゲストを一つのディレクトリで動かすので、前のゲストが残した同じ名前を消す。 */
+    DeleteFileA("file");
     for (i = 0; i < sizeof(PATHS) / sizeof(PATHS[0]); i++) {
         paths(PATHS[i]);
     }

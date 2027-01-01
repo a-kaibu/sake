@@ -8,7 +8,7 @@ use sake_linux_core::netlink;
 use sake_linux_core::socket::{self, Asked, Kind, Name, Peer, Setting};
 use crate::calls::files::{done, failure, refused, shown};
 use super::{STORAGE, unix_level, socket_kind};
-use super::tcp::tcp_only;
+use super::tcp::{foreign, tcp_only};
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// socket(2)。
@@ -146,6 +146,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(in crate::calls) fn read_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, size): Piece) -> Result<u64, Failure> {
         let facts = self.disk.files.socket_facts(fd).map_err(failure)?;
         unix_level(facts.family, level)?;
+        if foreign(facts, level) {
+            return Err(Errno::NotSupported.into());
+        }
         let level = socket::level(level);
         let Some((level, setting)) = level.and_then(|level| Some((level, socket::setting(level, name)?))) else { return Err(Failure::Unsupported(Case::SocketOperation)) };
         if setting == Setting::Reports && facts.family != Family::Internet {
@@ -218,6 +221,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(in crate::calls) fn write_setting(&mut self, fd: i32, (level, name): (u32, u32), (value, length): (Address, u32)) -> Result<u64, Failure> {
         let facts = self.disk.files.socket_facts(fd).map_err(failure)?;
         unix_level(facts.family, level)?;
+        if foreign(facts, level) {
+            return Err(Errno::NoSuchOption.into());
+        }
         match socket::level(level).and_then(|level| socket::setting(level, name)) {
             Some(Setting::Reuse) => {
                 if length.cast_signed() < 4 {

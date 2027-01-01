@@ -51,6 +51,16 @@ pub enum Unsupported {
 pub enum Case {
     /// 大きなページ (`MAP_HUGETLB`)。
     HugePages,
+    /// io_uring の IOPOLL・SQPOLL・`R_DISABLED`・`NO_MMAP`。
+    RingSetup,
+    /// io_uring の操作か、要求のつなぎと排出の指定。値は操作の番号。
+    RingOperation(u8),
+    /// `io_uring_register` の `PROBE` の他の操作。値は操作の番号。
+    RingRegister(u32),
+    /// io_uring の答えがそろっていないのに、そろうのを待つ。
+    RingWait,
+    /// io_uring の輪の、番地を指定する・分け合わない・輪より長い対応づけ。
+    RingMapping,
     /// ソケットの節と、番号が 0 の文字装置を `mknod` で作る。
     SpecialFile,
     /// AF_UNIX の他の家族のソケット。
@@ -97,6 +107,10 @@ pub enum Case {
     Clone,
     /// 子がメモリを手放すのを待っている親を終わらせるシグナル。
     KillWaiter,
+    /// `pidfd_send_signal` に `siginfo` を渡す送り方。
+    SignalInformation,
+    /// 扱わない `ptrace` の頼みか旗。
+    Trace,
     /// 相手がこのプロセスだけのパイプを、限りなく待つ。
     EndlessPipe,
     /// 名前の無い所や、外へつながる記述子の状態を求める使い方 (`AT_EMPTY_PATH`)。

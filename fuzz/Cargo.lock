@@ -2309,12 +2309,14 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
  "sake-mpeg1",
  "sake-num",
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
+ "sake-text",
  "sake-winapi",
 ]
 

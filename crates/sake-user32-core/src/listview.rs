@@ -15,6 +15,7 @@ pub mod column;
 pub mod drag;
 pub mod edits;
 pub mod ex;
+pub mod face;
 pub mod images;
 pub mod keyboard;
 pub mod keys;

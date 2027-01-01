@@ -27,6 +27,8 @@ pub enum Op {
     Dots(Area, Rgb),
     /// 矩形の画素の色の反転 (キャレット)。
     Invert(Area),
+    /// 矩形の、x + y が奇数の画素だけを色で塗る (市松)。
+    Checker(Area, Rgb),
     /// 左上の点から、ビットマップの全体をそのまま写す。
     Bitmap((i64, i64), Hgdi),
     /// 左上の点と、文字のバイトと、色と、画素の決め方。背景は塗らない。
@@ -52,6 +54,7 @@ impl Op {
             Op::Brush(area, brush) => Op::Brush(area.shift(across), *brush),
             Op::Dots(area, color) => Op::Dots(area.shift(across), *color),
             Op::Invert(area) => Op::Invert(area.shift(across)),
+            Op::Checker(area, color) => Op::Checker(area.shift(across), *color),
             Op::Bitmap(at, bitmap) => Op::Bitmap(moved_pair(*at, by), *bitmap),
             Op::Text(at, text, color, smoothing) => Op::Text(moved_pair(*at, by), text.clone(), *color, *smoothing),
             Op::Opaque(area, color) => Op::Opaque(area.shift(across), *color),
@@ -137,6 +140,10 @@ pub fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, ops: &[Op]) 
                 let target = target(ctx, api, dc, within)?;
                 dots(ctx, api, &target, *area, *mask)?;
             }
+            Op::Checker(area, color) => {
+                let target = target(ctx, api, dc, within)?;
+                checker(ctx, api, &target, *area, *color)?;
+            }
             Op::Opaque(area, color) => {
                 let target = target(ctx, api, dc, within)?;
                 super::sprite::flat(ctx, api, &target, *area, *color)?;
@@ -165,6 +172,27 @@ pub fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, ops: &[Op]) 
                 label(ctx, api, dc, &target, *at, text, (*color, *smoothing))?;
             }
         }
+    }
+    Ok(())
+}
+
+/// 矩形 `area` の、x + y が奇数の画素を色 `color` にする。
+///
+/// # 契約
+/// - 拒む: 色にできない画素の面、画素を読み書きできなければ `End`
+/// - 後: 矩形の奇数の画素だけが `color` になり、他は変わらない @test(sake::guests drawframe::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 前の矩形を書いた後で止まる
+fn checker(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, color: Rgb) -> Result<(), End> {
+    let refuse = || unsupported(api, Gdi32Case::DibEmptyColorTable);
+    let depth = target.pixels.layout().depth();
+    for part in target.clip.intersect(area).areas() {
+        let by = target.by;
+        paint(ctx, &target.pixels, *part, |x, y, old| {
+            if !dotted(Point { x, y }, by) {
+                return Ok(old);
+            }
+            to_raw(color, depth, target.pixels.palette()).ok_or_else(refuse)
+        })?;
     }
     Ok(())
 }

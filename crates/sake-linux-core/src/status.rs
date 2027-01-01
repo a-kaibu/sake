@@ -69,6 +69,8 @@ pub struct Sizes {
     pub executable: u64,
     /// ページ表。
     pub tables: u64,
+    /// メモリに固定した量。
+    pub locked: u64,
 }
 
 impl Sizes {
@@ -119,6 +121,8 @@ pub enum Activity {
     Uninterruptible,
     /// ジョブ制御で止まっている。
     Stopped,
+    /// 追う側を待って止まっている。
+    Traced,
 }
 
 /// 内容にするプロセスの様子。
@@ -132,6 +136,8 @@ pub struct Report<'a> {
     pub process: u32,
     /// 親の番号。
     pub parent: u32,
+    /// 追っているプロセスの番号 (無ければ 0)。
+    pub tracer: u32,
     /// プロセスグループ。
     pub group: u32,
     /// セッション。
@@ -178,7 +184,7 @@ fn memory(out: &mut Vec<u8>, sizes: Sizes, text: u64) {
     let fields = [
         ("VmPeak", sizes.largest.max(sizes.size)),
         ("VmSize", sizes.size),
-        ("VmLck", 0),
+        ("VmLck", sizes.locked),
         ("VmPin", 0),
         ("VmHWM", sizes.most.max(resident)),
         ("VmRSS", resident),
@@ -214,6 +220,7 @@ pub fn status(report: &Report<'_>) -> Vec<u8> {
                 Activity::Sleeping => "S (sleeping)",
                 Activity::Uninterruptible => "D (disk sleep)",
                 Activity::Stopped => "T (stopped)",
+                Activity::Traced => "t (tracing stop)",
             };
             (state, Some(umask), descriptors, Some((sizes, text)))
         }
@@ -222,8 +229,8 @@ pub fn status(report: &Report<'_>) -> Vec<u8> {
     if let Some(mask) = umask {
         out.extend_from_slice(format!("Umask:\t{mask:04o}\n").as_bytes());
     }
-    let Report { process, parent, group, session, user, user_group, queued, queue_limit, threads, .. } = *report;
-    out.extend_from_slice(format!("State:\t{state}\nTgid:\t{process}\nNgid:\t0\nPid:\t{process}\nPPid:\t{parent}\nTracerPid:\t0\n").as_bytes());
+    let Report { process, parent, tracer, group, session, user, user_group, queued, queue_limit, threads, .. } = *report;
+    out.extend_from_slice(format!("State:\t{state}\nTgid:\t{process}\nNgid:\t0\nPid:\t{process}\nPPid:\t{parent}\nTracerPid:\t{tracer}\n").as_bytes());
     out.extend_from_slice(format!("Uid:\t{user}\t{user}\t{user}\t{user}\nGid:\t{user_group}\t{user_group}\t{user_group}\t{user_group}\n").as_bytes());
     out.extend_from_slice(format!("FDSize:\t{descriptors}\nGroups:\t \nNStgid:\t{process}\nNSpid:\t{process}\nNSpgid:\t{group}\nNSsid:\t{session}\nKthread:\t0\n").as_bytes());
     if let Some((sizes, text)) = held {

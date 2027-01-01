@@ -27,7 +27,7 @@ pub(super) fn object_piece(measured: &Measured, (strip, backward): (&Strip<'_>, 
     let cluster = Cluster { width: spread(width, strip.style.gaps, backward).width, length: units_in(grains), role, wraps, forced };
     let rise = Rise::standing(item.metrics.map(f32::from_bits));
     let shift = if backward { trailing } else { leading };
-    Ok(Piece { cluster, rise, size: strip.style.size, look: strip.look, shift, point: grains.first().and_then(|grain| grain.points.first()).copied().absent_default(Absent::Empty), drawn: Vec::new(), object: strip.object, paired: false })
+    Ok(Piece { cluster, rise, size: strip.style.size, look: strip.look, shift, point: grains.first().and_then(|grain| grain.points.first()).copied().absent_default(Absent::Empty), drawn: Vec::new(), object: strip.object, paired: false, stood: strip.stood })
 }
 
 /// 前のまとまりの後ろの折り返しを、後ろのオブジェクトの前の条件で直す。

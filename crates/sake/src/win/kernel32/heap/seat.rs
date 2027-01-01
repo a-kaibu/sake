@@ -1,8 +1,10 @@
-//! ヒープの関数の入口 ([`sake_kernel32_core::memory::heaps::entry`]) の触る所を、呼び出しの文脈にする。
+//! ヒープと Global・Local の関数の入口 ([`sake_kernel32_core::memory::heaps::entry`]) の触る所を、呼び出しの文脈にする。
 
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::memory::heaps::Target;
 use sake_kernel32_core::memory::heaps::entry::{ArenaOp, HeapSeat};
+use sake_kernel32_core::memory::heaps::global::entry::{BlockOp, BlockSeat};
+use sake_kernel32_core::memory::moveable::Family;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::win::ctx::Ctx;
@@ -46,5 +48,18 @@ impl HeapSeat for Ctx<'_, '_, Kernel32> {
         }
         self.dll_mut().heap_locks.remove(&heap);
         Ok(())
+    }
+}
+
+/// 呼び出しの文脈を、Global と Local の関数の触る所にする。
+pub fn block_seat<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn BlockSeat {
+    ctx
+}
+
+impl BlockSeat for Ctx<'_, '_, Kernel32> {
+    fn blocks(&mut self, family: Family, op: BlockOp) -> Result<Answer, Halt> {
+        let word = super::needs::word(self);
+        let (win, env) = self.whole();
+        win.blocks_step(env, word, |blocks| blocks.perform(family, op))
     }
 }
