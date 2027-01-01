@@ -178,6 +178,14 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(Measures { size, resident, code, data, stack, heap, arguments, environment })
     }
 
+    /// `range` にファイルを映した所があるか。
+    ///
+    /// # 契約
+    /// - 後: あれば真 @test(uring::rings_use_registered_buffers_like_linux)
+    pub(crate) fn maps_files(&self, range: &std::ops::Range<u64>) -> bool {
+        self.layout.backings.split(range).iter().any(|piece| piece.backing.is_some())
+    }
+
     /// ゲストの `at` から `out` の長さだけ読む。触れられない番地に当たれば、その前までの長さを返す。
     ///
     /// # 契約

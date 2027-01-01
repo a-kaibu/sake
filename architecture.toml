@@ -443,7 +443,7 @@ process_globals = []
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-core", "sake-kernel32-core", "kome", "sake-ordered", "sake-shape"]
+dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-core", "sake-kernel32-core", "kome", "sake-ordered", "sake-shape", "sake-gdi32-core"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -694,7 +694,7 @@ process_globals = []
 
 [component.sake-input-core]
 about = "入力の DLL の純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-num", "sake-save"]
+dependencies = ["flux-rs", "sake-num", "sake-save", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []

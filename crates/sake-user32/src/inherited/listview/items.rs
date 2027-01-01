@@ -177,7 +177,7 @@ pub(super) fn get_text(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, (lpar
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    fetch(ctx, hwnd, Ask { item, subitem, buffer, room, text: true, image: 0 }, (Receive::Text, encoding))
+    fetch(ctx, hwnd, Ask { item, subitem, buffer, room, text: true, image: 0, number: 0 }, (Receive::Text, encoding))
 }
 
 /// LVM_GETITEMA: 求めた欄を LVITEMA に書く。
@@ -204,7 +204,7 @@ pub(super) fn get_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (lparam, encodin
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(lparam), &bytes).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
     // iImage は LVITEM の八つ目の語、pszText は六つ目の語。
     let image = if asks_image { lparam.wrapping_add(28) } else { 0 };
-    let ask = Ask { item, subitem, buffer, room, text: mask & LVIF_TEXT != 0, image };
+    let ask = Ask { item, subitem, buffer, room, text: mask & LVIF_TEXT != 0, image, number: 0 };
     if ask.text {
         let field = lparam.wrapping_add(20);
         return fetch(ctx, hwnd, ask, (Receive::Item(field), encoding));

@@ -131,7 +131,7 @@ pub(super) fn of_format(format: Format, [red, green, blue]: [u8; 3], name: u32) 
         0xd54 => bits(blue),
         0xd55 => bits(format.alpha_bits()),
         0xd56 => bits(format.depth.bits()),
-        0xd57 => bits(STENCIL_BITS),
+        0xd57 => bits(format.stencil_bits()),
         0xd58 => bits(accum_red),
         0xd59 => bits(accum_green),
         0xd5a => bits(accum_blue),

@@ -6,14 +6,7 @@
 #[cfg(test)]
 mod tests;
 
-/// 番地の欄の幅。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
-pub enum Width {
-    /// 32 ビットのプログラム。
-    Narrow,
-    /// x64 のプログラム。
-    Wide,
-}
+use sake_winapi::word::Word;
 
 /// 構造体の並びの一つの欄。
 #[derive(Clone, Debug, PartialEq, Eq, sake_save::Save)]
@@ -43,7 +36,7 @@ pub enum Field {
 /// 組み立てている途中のブロック。
 struct Writer {
     base: u32,
-    width: Width,
+    width: Word,
     bytes: Vec<u8>,
 }
 
@@ -51,8 +44,8 @@ impl Writer {
     /// 次の番地の欄の境までそろえる。
     fn align(&mut self) {
         let size = match self.width {
-            Width::Narrow => 4,
-            Width::Wide => 8,
+            Word::Narrow => 4,
+            Word::Wide => 8,
         };
         while !self.bytes.len().is_multiple_of(size) {
             self.bytes.push(0);
@@ -63,7 +56,7 @@ impl Writer {
     fn pointer(&mut self, value: u32) {
         self.align();
         self.bytes.extend_from_slice(&value.to_le_bytes());
-        if self.width == Width::Wide {
+        if self.width == Word::Wide {
             self.bytes.extend_from_slice(&[0; 4]);
         }
     }
@@ -149,7 +142,7 @@ impl Writer {
 /// - 後: 大きさは `base` によらない @test(the_size_does_not_depend_on_the_place)
 /// - 後: 文字列の番地はブロックの中の、その文字を指す @test(texts_read_back_through_their_pointers)
 #[must_use]
-pub fn encode(fields: &[Field], base: u32, width: Width) -> Option<Vec<u8>> {
+pub fn encode(fields: &[Field], base: u32, width: Word) -> Option<Vec<u8>> {
     let mut writer = Writer { base, width, bytes: Vec::new() };
     writer.put(fields)?;
     Some(writer.bytes)

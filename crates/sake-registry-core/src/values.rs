@@ -4,7 +4,7 @@
 mod tests;
 
 use sake_kernel32_core::codepage::{self, CodePage};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Capacity, Hkey, Reserved, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -78,11 +78,11 @@ pub fn reg_query_value_ex<F: Form>(mut keys: Keys<'_>, (key, name, reserved, kin
     if reserved.get() != 0 {
         return Err(refused(RegistryCase::Reserved));
     }
-    finish(query(&mut keys, F::CHARS, (key, name), Receivers { kind, data, size }))
+    finish(query(&mut keys, F::ENCODING, (key, name), Receivers { kind, data, size }))
 }
 
 /// [`reg_query_value_ex`] の中身。
-fn query(keys: &mut Keys<'_>, chars: Chars, (key, name): (Hkey, Va), to: Receivers) -> Result<(), Stop> {
+fn query(keys: &mut Keys<'_>, chars: Encoding, (key, name): (Hkey, Va), to: Receivers) -> Result<(), Stop> {
     if to.data.get() != 0 && to.size.get() == 0 {
         return Err(refused(RegistryCase::SizelessOut).into());
     }
@@ -112,10 +112,10 @@ fn query(keys: &mut Keys<'_>, chars: Chars, (key, name): (Hkey, Va), to: Receive
 }
 
 /// 版 `chars` で書く文字列の UTF-16 の単位 (終わりの 0 も含めたまま)。
-fn text_units(chars: Chars, code_page: CodePage, bytes: &[u8]) -> Result<Vec<u16>, Halt> {
+fn text_units(chars: Encoding, code_page: CodePage, bytes: &[u8]) -> Result<Vec<u16>, Halt> {
     match chars {
-        Chars::Ansi => codepage::wide(bytes, code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleString)),
-        Chars::Wide => match bytes.as_chunks::<2>() {
+        Encoding::Ansi => codepage::wide(bytes, code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleString)),
+        Encoding::Wide => match bytes.as_chunks::<2>() {
             (pairs, []) => Ok(pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect()),
             _ => Err(refused(RegistryCase::OddStringBytes)),
         },
@@ -123,7 +123,7 @@ fn text_units(chars: Chars, code_page: CodePage, bytes: &[u8]) -> Result<Vec<u16
 }
 
 /// 版 `chars` で種類 `kind` の値に書く中身。
-fn stored_of(chars: Chars, code_page: CodePage, ValueType(kind): ValueType, bytes: Vec<u8>) -> Result<Data, Halt> {
+fn stored_of(chars: Encoding, code_page: CodePage, ValueType(kind): ValueType, bytes: Vec<u8>) -> Result<Data, Halt> {
     let text = match kind {
         REG_SZ => TextKind::Plain,
         REG_EXPAND_SZ => TextKind::Expand,
@@ -158,11 +158,11 @@ fn writable<'a>(keys: &'a mut Keys<'_>, key: Hkey) -> Result<(&'a mut Node, Open
 ///
 /// 上の拒むもの。
 pub fn reg_set_value_ex<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<Answer, Halt> {
-    finish(set(&mut keys, F::CHARS, args))
+    finish(set(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_set_value_ex`] の中身。
-fn set(keys: &mut Keys<'_>, chars: Chars, (key, name, reserved, kind, data, size): (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<(), Stop> {
+fn set(keys: &mut Keys<'_>, chars: Encoding, (key, name, reserved, kind, data, size): (Hkey, Va, Reserved, ValueType, Va, Capacity)) -> Result<(), Stop> {
     if reserved.0 != 0 {
         return Err(refused(RegistryCase::Reserved).into());
     }
@@ -186,11 +186,11 @@ fn set(keys: &mut Keys<'_>, chars: Chars, (key, name, reserved, kind, data, size
 ///
 /// 上の拒むもの。
 pub fn reg_delete_value<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va)) -> Result<Answer, Halt> {
-    finish(delete(&mut keys, F::CHARS, args))
+    finish(delete(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_delete_value`] の中身。
-fn delete(keys: &mut Keys<'_>, chars: Chars, (key, name): (Hkey, Va)) -> Result<(), Stop> {
+fn delete(keys: &mut Keys<'_>, chars: Encoding, (key, name): (Hkey, Va)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
     let (node, Opened { id, .. }) = writable(keys, key)?;
     if !node.values.forget(&name) {

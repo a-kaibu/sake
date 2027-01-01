@@ -91,6 +91,39 @@ impl Server {
         Ok(())
     }
 
+    /// `RotateProperties`: 名前の並びの値を `delta` 個先の名前に移し、それぞれを知らせる。
+    pub(super) fn rotate_properties(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let id = WindowId(fields.u32()?);
+        let count = fields.u16()?;
+        let [low, high] = fields.u16()?.to_le_bytes();
+        let delta = i16::from_le_bytes([low, high]);
+        let mut names = Vec::with_capacity(usize::from(count));
+        for _ in 0..count {
+            names.push(Atom(fields.u32()?));
+        }
+        fields.done()?;
+        self.window(id)?;
+        for (at, &name) in names.iter().enumerate() {
+            self.atom(name)?;
+            let repeated = names.iter().skip(at.saturating_add(1)).any(|other| *other == name);
+            if repeated || self.window(id)?.properties.get(name).is_none() {
+                return Err(Fail::Error(Code::Match, 0));
+            }
+        }
+        // 負の `delta` は、数を法にして正にする。
+        let Some(shift) = i32::from(delta).checked_rem_euclid(i32::from(count)).and_then(|shift| usize::try_from(shift).ok()) else { return Ok(()) };
+        if shift == 0 {
+            return Ok(());
+        }
+        for &name in &names {
+            self.property_notify(id, name, false);
+        }
+        if let Some(window) = self.windows.get_mut(id) {
+            window.properties.rotate(&names, shift);
+        }
+        Ok(())
+    }
+
     pub(super) fn get_property(&mut self, client: Client, delete: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
         let id = WindowId(fields.u32()?);
         let property = Atom(fields.u32()?);

@@ -541,6 +541,6 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
         return super::menu::calc_size(ctx, hwnd, menu, lparam, rect);
     }
     let at = ctx.at();
-    let client = super::frame::bars::of_window(insets.client(rect), style, child).ok_or(unsupported(api, User32Case::ScrollBarWiderThanClient))?;
+    let client = sake_user32_core::child::client_after_bars(insets.client(rect), style, child).ok_or(unsupported(api, User32Case::ScrollBarWiderThanClient))?;
     super::frame::write_rect(ctx, at, lparam, client, 0)
 }

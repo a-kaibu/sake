@@ -1,9 +1,10 @@
 //! `WTSEnumerateSessions` が返す一覧の形。
 
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::word::Word;
 
-use super::{Form, Session, words};
+use super::{Session, words};
 
 /// `WTSEnumerateSessions` が入れ物に書くもの。
 #[derive(Clone, Copy, Debug)]
@@ -11,7 +12,7 @@ pub struct Listing {
     /// 入れ物の番地。
     pub base: u32,
     /// 名前の形。
-    pub form: Form,
+    pub form: Encoding,
     /// 番地の欄の幅。
     pub width: Word,
 }
@@ -42,7 +43,7 @@ impl Listing {
                 Word::Narrow => words(&[session.id(), name, session.state()]),
                 Word::Wide => words(&[session.id(), 0, name, 0, session.state(), 0]),
             });
-            names.extend(self.form.text(session.station()));
+            names.extend(self.form.spelled(session.station()));
         }
         entries.extend(names);
         entries

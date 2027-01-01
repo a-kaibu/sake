@@ -93,6 +93,12 @@ pub enum Request {
     Information,
     /// PTRACE_SETSIGINFO。
     SetInformation,
+    /// PTRACE_PEEKSIGINFO。
+    PeekInformation,
+    /// PTRACE_GETSIGMASK。
+    Mask,
+    /// PTRACE_SETSIGMASK。
+    SetMask,
     /// PTRACE_GETREGSET。
     RegisterSet,
     /// PTRACE_SETREGSET。
@@ -148,6 +154,9 @@ impl Request {
             0x4203 => Request::SetInformation,
             0x4204 => Request::RegisterSet,
             0x4205 => Request::SetRegisterSet,
+            0x4209 => Request::PeekInformation,
+            0x420A => Request::Mask,
+            0x420B => Request::SetMask,
             0x420E => Request::CallInformation,
             0x4206 => Request::Seize,
             0x4207 => Request::Interrupt,

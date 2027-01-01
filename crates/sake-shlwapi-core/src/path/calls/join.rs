@@ -3,6 +3,7 @@
 //! 規則は [`super::super::join`] の純な関数にあり、ここはゲストの文字列を読み、規則が書いた単位を出力の先へ書く。測ったのは
 //! guest/pathjoin.h と guest/pathpfx.h の格子。
 
+use sake_winapi::encoding::Encoding;
 use core::marker::PhantomData;
 
 use sake_winapi::error::WinError;
@@ -10,7 +11,6 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer as Reply, Halt, Step};
 
 use super::{Pending, Walked, bytes_of, finish, form_of, read_units, walking};
-use crate::family::Family;
 use crate::find::calls::Prepare;
 use crate::path::{self as rules, Buffer};
 use crate::view::Texts;
@@ -24,7 +24,7 @@ const FALSE: u32 = 0;
 /// A と W の一方。
 pub trait Width {
     /// 引数の文字列の族。
-    const FAMILY: Family;
+    const FAMILY: Encoding;
     /// PathCanonicalize の名前。
     const CANONICALIZE: &'static str;
     /// PathCombine の名前。
@@ -39,26 +39,26 @@ pub struct Narrow;
 pub struct Wide;
 
 impl Width for Narrow {
-    const FAMILY: Family = Family::Ansi;
+    const FAMILY: Encoding = Encoding::Ansi;
     const CANONICALIZE: &'static str = "PathCanonicalizeA";
     const COMBINE: &'static str = "PathCombineA";
     const APPEND: &'static str = "PathAppendA";
 }
 
 impl Width for Wide {
-    const FAMILY: Family = Family::Wide;
+    const FAMILY: Encoding = Encoding::Wide;
     const CANONICALIZE: &'static str = "PathCanonicalizeW";
     const COMBINE: &'static str = "PathCombineW";
     const APPEND: &'static str = "PathAppendW";
 }
 
 /// 出力の先 `to` の初めから、規則が書いた単位を全て書くもの。
-fn all(family: Family, to: Va, out: &Buffer, value: u32, error: Option<WinError>) -> Pending {
+fn all(family: Encoding, to: Va, out: &Buffer, value: u32, error: Option<WinError>) -> Pending {
     Pending { to: to.get(), bytes: bytes_of(family, out.units()), value, error }
 }
 
 /// 文字列 `at` を読む (NULL は空の文字列)。
-fn read_or_empty(state: &mut Texts<'_>, family: Family, at: Va) -> Result<Vec<u16>, Halt> {
+fn read_or_empty(state: &mut Texts<'_>, family: Encoding, at: Va) -> Result<Vec<u16>, Halt> {
     if at.get() == 0 { Ok(Vec::new()) } else { read_units(state, family, at) }
 }
 

@@ -3,6 +3,7 @@
 use super::contexts::COMPONENTS;
 use crate::server::id::{ContextId, WindowId};
 use crate::server::resource::Resource;
+use crate::server::window::mask;
 use crate::server::{Client, Code, Fail, Server, Unsupported};
 use crate::wire::Fields;
 
@@ -24,6 +25,40 @@ impl Server {
         fields.done()?;
         let children = self.window(id)?.children.clone();
         self.unmap_all(&children);
+        Ok(())
+    }
+
+    /// `ReparentWindow`: 出ていれば隠し、新しい親の一番上に移して、出し直す。出来事は自分、元の親、新しい親の順。
+    pub(super) fn reparent_window(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let id = WindowId(fields.u32()?);
+        let parent = WindowId(fields.u32()?);
+        let at = fields.point()?;
+        fields.done()?;
+        let window = self.window(id)?;
+        let (input_only, redirect, mapped, old) = (window.input_only, window.override_redirect, window.mapped, window.parent);
+        let mismatch = Fail::Error(Code::Match, 0);
+        if !input_only && self.window(parent)?.input_only {
+            return Err(mismatch);
+        }
+        self.window(parent)?;
+        let Some(old) = old else { return Err(mismatch) };
+        if self.windows.lineage(parent).contains(&id) {
+            return Err(mismatch);
+        }
+        if mapped {
+            self.unmap(id);
+        }
+        let takers: Vec<(Client, WindowId)> = [(id, mask::STRUCTURE), (old, mask::SUBSTRUCTURE), (parent, mask::SUBSTRUCTURE)]
+            .into_iter()
+            .flat_map(|(event, events)| self.listeners(event, events).into_iter().map(move |client| (client, event)))
+            .collect();
+        for (client, event) in takers {
+            self.event(client, 21, 0, |out| out.u32(event.0).u32(id.0).u32(parent.0).i16(at.x).i16(at.y).u8(u8::from(redirect)));
+        }
+        self.repaint(|server| server.windows.adopt(id, (parent, at)));
+        if mapped {
+            self.map(id);
+        }
         Ok(())
     }
 

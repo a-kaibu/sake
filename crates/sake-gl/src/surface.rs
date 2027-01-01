@@ -4,7 +4,7 @@
 
 use sake_save::Save;
 
-use crate::format::{Buffers, COUNT, DESCRIPTOR_LEN, Number, Wanted};
+use crate::format::{Buffers, DESCRIPTOR_LEN, List, Number, Wanted};
 
 mod seen;
 
@@ -47,6 +47,8 @@ pub enum Refused {
 pub enum Unmeasured {
     /// 消した DC か、破棄したウィンドウの DC。
     EndedDc,
+    /// ドライバーの複数の標本か 8 ビットより深い色の形式を描く先に選ぶこと。
+    UndrawnFormat,
     /// 別のスレッドの今の文脈からの wglCopyContext。
     CopyFromOtherThread,
     /// 同じ文脈どうしの wglShareLists (Windows は落ちる)。
@@ -136,6 +138,8 @@ pub struct Described {
     pub index: u32,
     /// 入れ物のバイト数。
     pub size: u32,
+    /// 番号の一覧。
+    pub list: List,
 }
 
 /// 使わせる相手の様子。
@@ -155,19 +159,19 @@ pub struct Sharing {
 /// - 後: 形式の数と、大きさが 40 以上なら書く 40 バイト。大きさ 0 は書かない。入れ物が無ければ番号を見ずに形式の数。DC でなければ ERROR_INVALID_HANDLE、消した DC は ERROR_NOT_SUPPORTED、番号の外と 1 から 39 の大きさは ERROR_INVALID_PARAMETER で 0 @kani(gl_format_answers) @test(sake::guests pixopen::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut bool, &Aim, Described, bool) -> (Answer, Option<[u8; _]>))]
 #[must_use]
-pub const fn describe(listed: &mut bool, aim: &Aim, Described { index, size }: Described, out: bool) -> (Answer, Option<[u8; DESCRIPTOR_LEN]>) {
+pub const fn describe(listed: &mut bool, aim: &Aim, Described { index, size, list }: Described, out: bool) -> (Answer, Option<[u8; DESCRIPTOR_LEN]>) {
     match aim {
         Aim::NotDc => return (Answer::fail(Refused::InvalidHandle), None),
         Aim::Ended => return (Answer::fail(Refused::NotSupported), None),
         Aim::Live { .. } => {}
     }
-    let counted = Answer { value: COUNT, error: listing_error(*listed) };
+    let counted = Answer { value: list.count(), error: listing_error(*listed) };
     *listed = true;
     if !out {
         return (counted, None);
     }
-    match Number::new(index) {
-        Some(number) if size >= DESCRIPTOR_BYTES => (counted, Some(number.format().descriptor())),
+    match Number::listed(list, index) {
+        Some(number) if size >= DESCRIPTOR_BYTES => (counted, Some(number.descriptor())),
         Some(_) if size == 0 => (counted, None),
         Some(_) | None => (Answer::fail(Refused::InvalidParameter), None),
     }
@@ -178,12 +182,12 @@ pub const fn describe(listed: &mut bool, aim: &Aim, Described { index, size }: D
 /// # 契約
 /// - 拒む: 消した DC は測っていないので [`Unmeasured::EndedDc`]
 /// - 後: 形式の番号。DC でなければ 0 と ERROR_INVALID_HANDLE @kani(gl_format_chosen) @test(sake::guests pixfmt::the_default_host_matches_windows)
-pub fn choose(listed: &mut bool, aim: &Aim, wanted: Wanted) -> Result<Answer, Unmeasured> {
+pub fn choose(listed: &mut bool, aim: &Aim, (wanted, list): (Wanted, List)) -> Result<Answer, Unmeasured> {
     match aim {
         Aim::NotDc => Ok(Answer::fail(Refused::InvalidHandle)),
         Aim::Ended => Err(Unmeasured::EndedDc),
         Aim::Live { .. } => {
-            let answer = Answer { value: wanted.choose().get(), error: listing_error(*listed) };
+            let answer = Answer { value: wanted.chosen_from(list).get(), error: listing_error(*listed) };
             *listed = true;
             Ok(answer)
         }

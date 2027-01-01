@@ -35,7 +35,7 @@ proptest! {
         before.set(RBP, frame);
         before.set(RSP, frame.saturating_sub(64));
         let stack = move |at| if at == frame { Some(0x1111u64) } else { (at == frame.saturating_add(8)).then_some(elsewhere) };
-        let caller = tables.caller(&found, pc, &before, stack).unwrap();
+        let caller = tables.caller(&found, pc, &before, stack).unwrap().caller;
         prop_assert_eq!((caller.get(RBP), caller.get(RSP), caller.ip), (0x1111, frame.saturating_add(16), elsewhere));
         prop_assert_eq!(tables.frame(start.saturating_add(u64::from(length))).unwrap(), None);
     }
@@ -54,7 +54,7 @@ proptest! {
         prop_assert_eq!(found.start, base + 0x1000);
         let mut before = Registers::default();
         before.set(RBP, frame);
-        let caller = tables.caller(&found, pc, &before, Some).unwrap();
+        let caller = tables.caller(&found, pc, &before, Some).unwrap().caller;
         prop_assert_eq!((caller.get(RBP), caller.get(RSP), caller.ip), (frame, frame.saturating_add(16), frame.saturating_add(8)));
         prop_assert_eq!(tables.frame(base).unwrap(), None);
     }

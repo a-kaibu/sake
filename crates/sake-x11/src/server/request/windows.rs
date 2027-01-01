@@ -149,18 +149,21 @@ impl Server {
     pub(super) fn map_window(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
         let id = WindowId(fields.u32()?);
         fields.done()?;
-        let window = self.window(id)?;
-        if window.mapped {
-            return Ok(());
+        if !self.window(id)?.mapped {
+            self.map(id);
         }
-        let redirect = u8::from(window.override_redirect);
+        Ok(())
+    }
+
+    /// 出ていないウィンドウを出して知らせる。
+    pub(super) fn map(&mut self, id: WindowId) {
+        let redirect = u8::from(self.windows.get(id).is_some_and(|window| window.override_redirect));
         self.repaint(|server| {
             if let Some(window) = server.windows.get_mut(id) {
                 window.mapped = true;
             }
             server.structure(id, 19, &[redirect]);
         });
-        Ok(())
     }
 
     pub(super) fn map_subwindows(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {

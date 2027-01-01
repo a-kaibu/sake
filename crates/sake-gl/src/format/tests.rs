@@ -1,7 +1,7 @@
 use crate::error::GlError;
 use crate::names::Side;
 
-use super::{DESCRIPTOR_LEN, Number, Wanted};
+use super::{Buffers, DESCRIPTOR_LEN, Depth, Kind, List, Number, Wanted};
 
 const GOLDEN: &str = include_str!("../../../../guest/pixfmt.golden");
 
@@ -119,5 +119,41 @@ fn indexes_wrap_at_the_size_of_the_palette() {
     assert_eq!([7.25, 255.5, 300.7, 1000.25, -0.25, -1.0, -300.25].map(|index| four.wrapped_index(index)), [7.25, 15.5, 12.700_012, 8.25, 15.75, 15.0, 3.75]);
     for format in [eight, four] {
         assert_eq!([1e10, -1e10].map(|index| format.wrapped_index(index)), [12_147_483_648.0, -7_852_516_352.0]);
+    }
+}
+
+#[test]
+fn driver_numbers_follow_the_measured_list() {
+    assert_eq!([List::of(false).count(), List::of(true).count()], [36, 612]);
+    assert!(Number::listed(List::Driver, 613).is_none() && Number::listed(List::Driver, 0).is_none());
+    let numbered = |value| Number::listed(List::Driver, value).unwrap();
+    let plain = numbered(39).format();
+    assert_eq!((plain.kind, plain.buffers, plain.depth, plain.stencil_bits(), plain.accum().0), (Kind::Rgba, Buffers::Double, Depth::Unorm24, 0, 0));
+    let full = numbered(28).format();
+    assert_eq!((full.kind, full.depth, full.stencil_bits(), full.accum().0), (Kind::Rgb, Depth::Unorm24, 8, 64));
+    assert_eq!(numbered(15).format().depth, Depth::Unorm16);
+    assert_eq!([39, 75, 145, 577].map(|value| numbered(value).drawable()), [true, false, false, true]);
+    assert_eq!(numbered(577).descriptor(), Number::new(1).unwrap().descriptor());
+}
+
+#[test]
+fn the_driver_chooses_as_measured() {
+    let wanted = Wanted { flags: 0x25, pixel_type: 0, color: 32, alpha: 0, accum: 0, depth: 0, stencil: 0 };
+    let chosen = |wanted: Wanted| wanted.chosen_from(List::Driver).get();
+    assert_eq!([chosen(wanted), chosen(Wanted { color: 24, ..wanted }), chosen(Wanted { depth: 16, ..wanted })], [39, 3, 51]);
+    assert_eq!([chosen(Wanted { stencil: 8, accum: 64, ..wanted }), chosen(Wanted { flags: 0x24, color: 64, ..wanted })], [64, 73]);
+    assert_eq!(chosen(Wanted { pixel_type: 1, color: 8, ..wanted }), 588);
+}
+
+proptest::proptest! {
+    #[test]
+    fn driver_numbers_stay_in_the_list(value in proptest::prelude::any::<u32>(), flags in proptest::prelude::any::<u32>(), color in proptest::prelude::any::<u8>()) {
+        proptest::prop_assert_eq!(Number::listed(List::Driver, value).is_some(), (1..=List::Driver.count()).contains(&value));
+        let wanted = Wanted { flags, pixel_type: 0, color, alpha: 0, accum: 0, depth: 0, stencil: 0 };
+        let number = wanted.chosen_from(List::Driver);
+        proptest::prop_assert_eq!(Number::listed(List::Driver, number.get()), Some(number));
+        proptest::prop_assert!(number.format().stencil_bits() == 0 || number.get() > 576);
+        proptest::prop_assert!(Number::drawable(number) || (145..577).contains(&number.get()) || number.get().wrapping_sub(1) % 144 >= 72);
+        proptest::prop_assert_eq!(Number::descriptor(number)[0], 40);
     }
 }
