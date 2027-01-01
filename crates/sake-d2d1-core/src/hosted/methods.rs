@@ -16,17 +16,20 @@ impl Operation for CheckWindowState {
 
     /// # 契約
     /// - 拒む: ウィンドウの描画先でない
-    /// - 後: ウィンドウが見えているかを頼む @test(sake_d2d1_core::hosted::tests::a_window_target_is_resized) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    /// - 後: ウィンドウが最小化しているかを頼む @test(sake_d2d1_core::hosted::tests::a_window_target_is_resized) @test(sake::guests d2dfail::the_default_host_matches_windows)
     fn start(mut hosted: Hosted<'_>, (this,): Self::Args) -> Stepped {
         let Place::Window { hwnd, .. } = target(&mut hosted, this.0)?.place else { return Err(refused(D2d1Case::NotObject)) };
-        Ok(Step::Ask(Wanted::Shown(hwnd), Resumed::Checked))
+        Ok(Step::Ask(Wanted::Minimized(hwnd), Resumed::Checked { this: this.0 }))
     }
 
     /// # 契約
-    /// - 拒む: 見えないウィンドウ (`HiddenWindow`)
-    /// - 後: D2D1_WINDOW_STATE_NONE (0) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-    fn resume(_: Hosted<'_>, _: Resumed, shown: u32) -> Stepped {
-        if shown == 0 { Err(refused(D2d1Case::HiddenWindow)) } else { done(0) }
+    /// - 後: [`Occlusion::asked`] の答え @test(sake::guests d2dfail::the_default_host_matches_windows)
+    fn resume(mut hosted: Hosted<'_>, next: Resumed, minimized: u32) -> Stepped {
+        let Resumed::Checked { this } = next else { return Err(refused(D2d1Case::NotObject)) };
+        let Place::Window { occlusion, .. } = &mut target(&mut hosted, this)?.place else { return Err(refused(D2d1Case::NotObject)) };
+        let (answer, after) = occlusion.asked(minimized != 0);
+        *occlusion = after;
+        done(answer)
     }
 }
 

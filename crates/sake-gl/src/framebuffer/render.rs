@@ -11,6 +11,7 @@ use super::{Attach, Framebuffer, Way};
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::error::GlError;
+use crate::format::Format;
 use crate::frame::{Frame, Images, OFFSCREEN};
 use crate::light::Scales;
 use crate::names::Side;
@@ -36,7 +37,8 @@ pub fn render<R>(context: &mut Context, shared: &mut Shared, way: Way, mut draw:
     let size = held.extent(shared);
     let samples = held.samples(shared);
     let saved = (context.format, context.groups.color.draw, context.groups.read, context.groups.enables);
-    context.format = OFFSCREEN;
+    let depth = held.depth_kind(shared);
+    context.format = Format { depth, ..OFFSCREEN };
     let color = |chosen: bool| if chosen && held.color != Attach::Nothing { Side::Front } else { Side::None };
     context.groups.color.draw = color(held.draws);
     context.groups.read = color(held.reads);
@@ -49,11 +51,11 @@ pub fn render<R>(context: &mut Context, shared: &mut Shared, way: Way, mut draw:
         let planes: Vec<Images> = (0..samples).map(|plane| load(&held, shared, size, plane)).collect();
         let colors: Vec<Vec<[u8; 4]>> = planes.iter().map(|plane| plane.color.clone()).collect();
         let first = planes.into_iter().next().absent(Absent::Empty, Images::default());
-        Some(draw(context, shared, &mut Frame::offscreen(size, &Images { color: samples::resolved(&colors), ..first })))
+        Some(draw(context, shared, &mut Frame::offscreen((size, depth), &Images { color: samples::resolved(&colors), ..first })))
     } else {
         let mut done = None;
         for (plane, &sample) in (0..).zip(samples::pattern(samples)) {
-            let mut frame = Frame::offscreen(size, &load(&held, shared, size, plane)).sampling((samples > 0).then_some(sample));
+            let mut frame = Frame::offscreen((size, depth), &load(&held, shared, size, plane)).sampling((samples > 0).then_some(sample));
             done = Some(draw(context, shared, &mut frame));
             keep(&held, shared, (size, plane), &frame.images());
         }
@@ -175,6 +177,7 @@ fn keep(held: &Framebuffer, shared: &mut Shared, (size, plane): ([u32; 2], u32),
 /// - 後: 付けた画像の重なる大きさ @test(sake-gl framebuffer::tests::drawing_lands_in_the_attached_images)
 #[must_use]
 pub fn blank(context: &Context, shared: &Shared) -> Option<Frame> {
-    let [width, height] = context.framebuffers.current(Way::Draw)?.extent(shared);
-    Some(Frame::new(OFFSCREEN, Size { width, height }))
+    let held = context.framebuffers.current(Way::Draw)?;
+    let [width, height] = held.extent(shared);
+    Some(Frame::new(Format { depth: held.depth_kind(shared), ..OFFSCREEN }, Size { width, height }))
 }

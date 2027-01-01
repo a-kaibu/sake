@@ -12,7 +12,7 @@ impl Painter<'_> {
         let [_, _, z, w] = corner.clip;
         let [near, far] = self.groups.viewport.depth.map(f64::from);
         let range = match self.format.depth {
-            Depth::Bits32 => 4_294_967_296.0,
+            Depth::Bits32 | Depth::Unorm16 | Depth::Unorm24 => 4_294_967_296.0,
             Depth::Bits16 => 32767.0,
         };
         let [scale, center] = [(far - near) / 2.0 * range, f64::midpoint(near, far) * range].map(crate::number::narrow);
@@ -61,6 +61,7 @@ impl Painter<'_> {
                 Distance::Stored(match self.format.depth {
                     Depth::Bits32 => u64::from(value),
                     Depth::Bits16 => u64::from(value & 0xffff) << 1,
+                    Depth::Unorm16 | Depth::Unorm24 => crate::frame::stored_depth(value >> 1, self.format.depth),
                 })
             }).absent(Absent::Unset, Distance::Window(0.0));
             self.tile(&Fragment { x: patch.x, y: high.saturating_sub(1).saturating_sub(patch.down), color, distance, rounding, figure: Figure::Area }, worn.as_ref());

@@ -122,9 +122,9 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
         reader.offsets = [0; 3];
         while more {
             let extra = body.next()?;
-            // 標本のずれは 0 だけ (テクセルを読む命令は足す)。模型 5 の読む命令の、資源の次元と要素の型の語は読み飛ばす。
+            // ずれは、テクセルを読む命令と標本の命令の持つもの。模型 5 の読む命令の、資源の次元と要素の型の語は読み飛ばす。
             let known = match extra & 0x3F {
-                1 if token & 0x7FF == 45 => {
+                1 if matches!(token & 0x7FF, 45 | 69..=74) => {
                     reader.offsets = [9, 13, 17].map(|at| signed(extra, at));
                     true
                 }

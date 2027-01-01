@@ -1,9 +1,10 @@
 //! 中核のキーボード。割り当ては Xvfb (evdev の us 配列) の GetKeyboardMapping と GetModifierMapping が答える値。
 
+mod stroke;
 mod table;
 
+pub use self::stroke::{Motion, Press, Stroke};
 pub(crate) use self::table::symbols;
-use flux_rs::attrs::spec;
 
 /// 一番小さいキーの番号。
 pub(crate) const FIRST: u8 = 8;
@@ -11,6 +12,10 @@ pub(crate) const FIRST: u8 = 8;
 pub(crate) const PER_KEY: u8 = 7;
 /// 左の Shift のキー。
 pub(crate) const SHIFT: u8 = 50;
+/// 左の Control のキー。
+pub(crate) const CONTROL: u8 = 37;
+/// 左の Alt のキー。
+pub(crate) const ALT: u8 = 64;
 /// 一つの修飾の持つキーの数。
 pub(crate) const PER_MODIFIER: u8 = 4;
 
@@ -117,32 +122,3 @@ const PRINTABLE: [(u8, bool); 95] = [
     (35, true),
     (49, true),
 ];
-
-/// 一つの文字を打つ打鍵。打てる文字の打鍵しか作れない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Stroke {
-    code: u8,
-    shifted: bool,
-}
-
-impl Stroke {
-    /// ASCII の印字できる文字 (空白を含む) を打つ打鍵。他の文字は `None`。
-    #[must_use]
-    #[spec(fn(u8) -> Option<Stroke>)]
-    pub fn typing(letter: u8) -> Option<Stroke> {
-        let at = usize::from(letter.checked_sub(b' ')?);
-        PRINTABLE.get(at).map(|&(code, shifted)| Stroke { code, shifted })
-    }
-
-    /// 押すキーの番号。
-    #[must_use]
-    pub const fn code(self) -> u8 {
-        self.code
-    }
-
-    /// Shift を押しながら打つか。
-    #[must_use]
-    pub const fn shifted(self) -> bool {
-        self.shifted
-    }
-}

@@ -16,7 +16,10 @@ pub(super) const CQ_MASK: u64 = 20;
 pub(super) const SQ_ENTRIES: u64 = 24;
 pub(super) const CQ_ENTRIES: u64 = 28;
 pub(super) const SQ_DROPPED: u64 = 32;
+pub(super) const CQ_FLAGS: u64 = 40;
 pub(super) const SQ_FLAGS: u64 = 36;
+/// `IORING_CQ_EVENTFD_DISABLED`。
+pub(super) const EVENTFD_DISABLED: u32 = 1;
 /// `IORING_SQ_CQ_OVERFLOW`。
 pub(super) const OVERFLOWED: u32 = 1 << 1;
 /// 番号の列の前を揃える幅 (キャッシュの行)。

@@ -25,7 +25,7 @@ use sake::win::ctx::Ctx;
 use sake_gdi32::regions::{Mode, combine_scanline};
 use sake_gdi32::surface::{Area, Region};
 use sake::win::{Reply, state};
-use children::children_case;
+use children::{children_case, zoomed_over_children};
 
 use super::defproc::WM_ERASEBKGND;
 use super::grow::area;
@@ -279,12 +279,18 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rect: Rect, client
     }
     let paint = ctx.dll().paints.get(hwnd).ok_or(state("移すウィンドウが無い"))?;
     let exposed = resized([window.window, window.client()], [rect, client], &paint.update);
-    children_case(ctx.dll(), hwnd, &exposed.update).map_err(|case| unsupported("SetWindowPos", case))?;
+    // 見える子のある最大化したウィンドウの、長方形の変わらない枠の描き直しは、待ちの領域も子も変えない。待ちがあれば WM_NCPAINT には
+    // 全体を渡す (guest/maxbar.golden の waiting。子の無いウィンドウは領域のまま、guest/formbare.golden の pending)。
+    let zoomed = [window.window, window.client()] == [rect, client] && zoomed_over_children(ctx.dll(), window);
+    if !zoomed {
+        children_case(ctx.dll(), hwnd, &exposed.update).map_err(|case| unsupported("SetWindowPos", case))?;
+    }
+    let shown = if zoomed && !paint.update.is_empty() { Region::rect(area(rect)) } else { exposed.frame };
     let (user, surfaces, _) = super::needs::surfaces(ctx);
     user.windows.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
     ctx.dll_mut().marks.set_size_pending(hwnd, false);
     ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("移すウィンドウが無い"))?.update.replace(exposed.update);
-    let frame = on_ancestors(ctx.dll(), hwnd, exposed.frame);
+    let frame = on_ancestors(ctx.dll(), hwnd, shown);
     ctx.dll_mut().exposed.insert(hwnd, frame);
     show_again(ctx, hwnd);
     Ok(())
