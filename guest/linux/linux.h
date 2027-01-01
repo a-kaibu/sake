@@ -142,8 +142,9 @@ static inline void hex(const char *name, word value) {
     put(digits, sizeof digits);
 }
 
-// カーネルが置いた vDSO と、その下のデータのページを外す (AT_SYSINFO_EHDR があるときだけ。sake は vDSO を置かない)。
-// 後の割り当ての番地が、vDSO の有無によらず同じになる。
+// カーネルが置いた vDSO と、その下のデータのページを外す。後の割り当ての番地が、vDSO の有無や大きさによらず同じになる。
+// 静的な実行ファイルの、番地を固定した実行で使う。Arm64 は置かれる所が決まっている (sake は AT_SYSINFO_EHDR を渡さない)。
+// 他は AT_SYSINFO_EHDR のあるときだけ外す (sake は i386 と x86-64 に vDSO を置かない)。
 static inline void drop_vdso(word *stack) {
 #ifdef __aarch64__
     const word top = 0xfffff8000000;
@@ -152,6 +153,10 @@ static inline void drop_vdso(word *stack) {
 #else
     const word top = 0xf7ffe000;
 #endif
+#ifdef __aarch64__
+    (void)stack;
+    if (call3(SYS_munmap, top - 0x10000, 0x10000, 0)) leave(112);
+#else
     word *at = stack + 1 + stack[0] + 1;
     while (*at) at++;
     for (at++; at[0]; at += 2) {
@@ -159,6 +164,7 @@ static inline void drop_vdso(word *stack) {
         word from = at[1] - 0x10000;
         if (call3(SYS_munmap, from, top - from, 0)) leave(112);
     }
+#endif
 }
 
 // 0 のページを置く (mmap2 か mmap。位置は 0)。

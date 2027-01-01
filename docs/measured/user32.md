@@ -1756,3 +1756,34 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - 活性のウィンドウを壊すと、見える持ち主が無ければ、順で前から初めの見える (壊すウィンドウに持たれない) ウィンドウが、
   SetActiveWindow と同じ列で活性を受け取る。順の中の隠れたウィンドウの WM_WINDOWPOSCHANGED の旗には SWP_NOREDRAW が付く。
 - CI の実機は前面を取れず、WM_NCACTIVATE が 0 で、隠すときに活性が移らない。golden は前面を取れた 808 のもの (guest/windows-2025/twotop.diff)。
+
+## ShowOwnedPopups (guest/showowned.golden、808、2027-01-01)
+
+- 持たれるウィンドウへ前から順に WM_SHOWWINDOW を送る。隠すときは見えるものへ lParam 1 (SW_PARENTCLOSING)、見せるときは持ち主の都合で隠したものへ lParam 3 (SW_PARENTOPENING)。隠すのと見せるのは DefWindowProc で、隠す列は SW_HIDE、見せる列は SW_SHOWNOACTIVATE と同じ。
+- アプリが ShowWindow で隠した持たれるウィンドウは、ShowOwnedPopups では見せない。
+- 活性の持たれるウィンドウを隠すと、見える持ち主が活性を受け取る。組の順は変わらず、持ち主は描き直されない。持たれるウィンドウを隠しても持ち主は WM_PAINT を受けない。
+- 隠れた持たれるウィンドウを SW_SHOWNA で見せると、同じ持ち主の他のウィンドウより前に出る。WM_WINDOWPOSCHANGED は自分だけが受ける。
+- 持ち主の持たれるウィンドウを活性にしたあと持ち主が活性を受け取っても、IME のウィンドウは持たれるウィンドウのすぐ上に残る。
+- 活性のウィンドウを壊すと、順で前の見えるウィンドウの組で最後に活性だったウィンドウが活性を受け取る。
+- CI の実機は前面を取れず、活性が持ち主へ移らない。golden は前面を取れた 808 のもの (guest/windows-2025/showowned.diff・x64showowned.diff)。
+
+## DrawEdge の対角線の縁 (guest/drawdiag.golden・drawslope.golden、CI の Windows、2027-01-01)
+
+- 辺の指定が左と上だけ、か右と下だけなら左上から右下への線、他は左下から右上への線。線は長い辺を短い辺で割った商の画素を一段とし、短い辺の長さの段を進む (45 度とは限らない)。
+- 外の一重を引くと横を一段の幅、縦を一段の高さだけ縮め、内の一重を引く。上の指定があれば左の辺、無ければ右の辺が動き、右の指定があれば上の辺、無ければ下の辺が動く。BF_ADJUST の返す矩形はこの縮め方だけで決まり、辺の指定の有無によらない。
+- 下の指定があれば影の色、無ければ光の色。辺の指定が無くても戻り値は TRUE。
+- BF_MIDDLE は残った矩形の線の片側を塗る。段の高さが 1 か左上からの線では上の指定が右側、急な線では左の指定が無いのが右側。急な線の左側だけは段の届かない行も幅いっぱいに塗り、他は段の数の行まで塗る。
+- 幅か高さが 0 以下なら何も描かない (対角線でない縁と違い、辺を入れ替えない)。
+
+## DrawFrameControl の大きさを変えるつまみ (guest/drawgrip.golden、CI の Windows)
+
+- DFC_SCROLL の DFCS_SCROLLSIZEGRIP (8) と DFCS_SCROLLSIZEGRIPLEFT (0x10)。矩形の全体を COLOR_3DFACE で塗り、短い辺を一辺にした正方形を右下に置いて斜めの線を描く。TRUE を返し、最後のエラーは 0。幅か高さが 0 以下なら何も描かず FALSE (最後のエラーは変えない)。
+- 線の並びは一辺ごとに違う (一辺 1 から 17 を測った)。一辺 1 と 2 は矩形の外にも描く。左向きは 4 以下で斜めの線にならない。
+
+## 持ち主の持ち主がある組 (guest/showchain.golden、日本語版 Windows 11)
+
+- ShowOwnedPopups は、相手を持ち主に辿る全てへ WM_SHOWWINDOW を送る (直の持ち主でないものも含む)。
+- 組の Z 順の知らせは、持ち主を辿った一番上のウィンドウと、それを辿る全て。前からの順で、一番上の持ち主が終わり。
+- 隠れた持たれるウィンドウを見せると、それを持つ見えるウィンドウと自分が組の中で前へ出て、それらが WM_WINDOWPOSCHANGED を受ける。
+- 持たれるウィンドウを隠しても、持ち主を辿った先は描き直さない。
+- CI の Windows は前面になれず、活性の持たれるウィンドウを隠しても活性が移らない (guest/windows-2025/showchain.diff)。

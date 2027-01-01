@@ -5,12 +5,12 @@ use kome::Instant;
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Timespec, Completion, Taken, Verdict, flags, judge};
+use sake_linux_core::uring::{Instants, Linkage, Taken, Timespec, Verdict, flags, judge};
 
-use super::perform::Performed;
+use super::chain::{Issued, Link, Step, broken_chain};
 use super::state::{Waiter, Window};
 use crate::calls::{Failure, Service};
-use crate::end::{Case, state};
+use crate::end::{Case, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Waits;
@@ -102,41 +102,83 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let count = submit.min(instance.ring.waiting(&mut Window { space: &mut self.memory.space, number })?);
         let (mut accepted, mut killed) = (0_u32, None);
         let (mut inline, mut later) = (Vec::new(), Vec::new());
-        while accepted < count {
+        let (mut links, mut stop) = (Vec::new(), false);
+        while accepted < count && !stop {
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
             let entry = match instance.ring.take(&mut Window { space: &mut self.memory.space, number })? {
                 Taken::Entry(entry) => entry,
                 Taken::Dropped => break,
             };
             accepted = accepted.saturating_add(1);
-            let (completion, stop) = match judge(&entry) {
-                Verdict::Done { completion, quiet } => ((!quiet).then_some(completion), false),
-                Verdict::Perform { operation, user_data, quiet } => match self.ring_perform(number, operation, (user_data, quiet))? {
-                    Performed::Done { result, flags, later: after, killed: signal } => {
-                        killed = killed.or(signal);
-                        later.extend(after);
-                        ((!quiet || result < 0).then_some(Completion { user_data, result, flags }), false)
-                    }
-                    Performed::Refused(result) => (Some(Completion { user_data, result, flags: 0 }), !keep_going),
-                    Performed::Armed => (None, false),
-                },
-                Verdict::Refused(completion) => (Some(completion), !keep_going),
-                Verdict::Unheld(opcode) => return Err(Failure::Unsupported(Case::RingOperation(opcode))),
-            };
-            inline.extend(completion);
-            if stop {
-                break;
+            let linkage = Linkage::of(entry.flags);
+            let link = self.ring_prepare(number, judge(&entry), linkage)?;
+            // (鎖の途中の誤りでは、受け付けを止めない)
+            stop = !keep_going && linkage == Linkage::Last && matches!(link.verdict, Verdict::Refused(_));
+            links.push(link);
+            if linkage == Linkage::Last || accepted == count {
+                let issued = self.ring_chain(number, std::mem::take(&mut links))?;
+                inline.extend(issued.completion);
+                later.extend(issued.later);
+                killed = killed.or(issued.killed);
             }
+        }
+        // (輪の要求の列が壊れていれば、鎖は途中で終わる)
+        if !links.is_empty() {
+            let issued = self.ring_chain(number, links)?;
+            inline.extend(issued.completion);
+            later.extend(issued.later);
+            killed = killed.or(issued.killed);
         }
         let now = self.instants();
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         let mut window = Window { space: &mut self.memory.space, number };
         instance.publish(&mut window, &inline, &later)?;
-        self.ring_settle(now)?;
+        killed = killed.or(self.ring_progress(now)?);
+        self.ring_sweep()?;
         // (シグナルで終わるのは、受け付けた要求を全て行ってから)
         match killed {
             Some(signal) => Err(Failure::Killed(signal)),
             None => Ok(accepted),
+        }
+    }
+
+    /// 要求を受け付けた形にする。時間切れの時刻は、ここで読む。
+    fn ring_prepare(&mut self, number: u64, verdict: Verdict, linkage: Linkage) -> Result<Link, Failure> {
+        let verdict = self.ring_resolve(number, verdict)?;
+        let (verdict, schedule) = self.ring_scheduled(verdict)?;
+        if let Verdict::Unheld(opcode) = verdict {
+            return Err(Failure::Unsupported(Case::RingOperation(opcode)));
+        }
+        Ok(Link { verdict, schedule, hard: linkage == Linkage::Hard })
+    }
+
+    /// 受け付けた鎖を始める。受け付けに失敗した要求があれば、鎖の全てを行わない。
+    fn ring_chain(&mut self, number: u64, mut links: Vec<Link>) -> Result<Issued, Failure> {
+        if links.iter().any(|link| matches!(link.verdict, Verdict::Refused(_))) {
+            let (completion, rest) = broken_chain(&links);
+            let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
+            if !rest.is_empty() {
+                instance.ready.push_back(Step::Post(rest));
+            }
+            return Ok(Issued { completion, ..Issued::default() });
+        }
+        if links.is_empty() {
+            return Ok(Issued::default());
+        }
+        let head = links.remove(0);
+        self.ring_link(number, head, links)
+    }
+
+    /// 時刻の来たものと使えるようになったものの答えを置き、鎖を進める。終わらせるシグナルがあれば返す。
+    pub(super) fn ring_progress(&mut self, now: Instants) -> Result<Option<Signal>, Failure> {
+        let mut killed = None;
+        loop {
+            self.ring_settle(now)?;
+            let (moved, signal) = self.ring_advance()?;
+            killed = killed.or(signal);
+            if !moved {
+                return Ok(killed);
+            }
         }
     }
 
@@ -156,7 +198,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         let mut window = Window { space: &mut self.memory.space, number };
         instance.ring.flush(&mut window)?;
-        self.ring_settle(now)?;
+        if let Some(signal) = self.ring_progress(now)? {
+            return Err(Failure::Killed(signal));
+        }
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
         let mut window = Window { space: &mut self.memory.space, number };
         let wanted = wanted.min(instance.ring.layout().completions());

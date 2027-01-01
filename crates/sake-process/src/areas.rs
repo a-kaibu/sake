@@ -5,7 +5,7 @@
 use std::ops::Range;
 use kome::Prot;
 
-pub use self::shared::{Attachment, Queued, SharedObject};
+pub use self::shared::{Attachment, Queued, SharedObject, View};
 pub use self::gaps::{Wanted, highest_gap, lowest_gap};
 
 #[cfg(kani)]
@@ -32,6 +32,28 @@ pub enum Kind {
     Absent(u32),
     /// 触れたときに OS の層が内容を置く所 (共有するファイルのページ)。番号の同じ所だけが続きになる。
     Shown(u32),
+    /// カーネルが実行を始めるときに置くページ。
+    Kernel(KernelPage),
+}
+
+/// カーネルが実行を始めるときに置くページの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KernelPage {
+    /// vDSO の命令。
+    Code,
+    /// vDSO が読むデータ (vvar)。
+    Data,
+}
+
+impl KernelPage {
+    /// /proc/<番号>/maps に出る名前。
+    #[must_use]
+    pub const fn listed_name(self) -> &'static [u8] {
+        match self {
+            KernelPage::Code => b"[vdso]",
+            KernelPage::Data => b"[vvar]",
+        }
+    }
 }
 
 /// 使われている範囲 (終わりは含まない)。
@@ -52,8 +74,8 @@ pub struct Area {
 impl Area {
     /// この範囲が、すぐ下の `below` と一つの範囲か。
     fn continues(&self, below: &Area) -> bool {
-        // (System V の共有メモリは、分けた範囲を Linux がまとめ直さない)
-        let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_) | SharedObject::Queue(_)));
+        // (System V の共有メモリと輪は、分けた範囲を Linux がまとめ直さない。ファイルの対応づけは、内容を置いた区切りを範囲の中で揃えるためにまとめない)
+        let joins = !matches!(self.kind, Kind::Shared(SharedObject::Segment(_) | SharedObject::Queue(_) | SharedObject::File(_)));
         joins && below.end == self.start && below.prot == self.prot && below.kind == self.kind && below.locked == self.locked
     }
 
@@ -65,7 +87,7 @@ impl Area {
     pub const fn guarded_start(&self, gap: u64) -> u64 {
         match self.kind {
             Kind::Stack => self.start.saturating_sub(gap),
-            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) => self.start,
+            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_) => self.start,
         }
     }
 }

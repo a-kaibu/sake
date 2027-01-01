@@ -41,7 +41,7 @@ mod tests;
 mod unseen;
 
 pub use self::draw::{label, label_size};
-pub use self::ext::{Frame, ext_text_out_a, ext_text_out_w, glyph_run};
+pub use self::ext::{Frame, ext_text_out_a, ext_text_out_w, glyph_run, Segment, segment_out};
 use self::draw::draw_text;
 use self::shape::Pace;
 

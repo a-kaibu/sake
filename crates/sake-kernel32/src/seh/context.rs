@@ -9,7 +9,7 @@
 //! あれば FloatSave を読まない (guest/seh.golden の wait: ハンドラが FloatSave の状態語を書き換えても
 //! 状態語は変わらない)。
 
-use sake::win::kernel32::seh::context::{CONTROL, EXTENDED, FLOAT_SAVE, INTEGERS, SEGMENTS};
+use sake_kernel32_core::exception::context::{CONTROL, EXTENDED, FLOAT_SAVE, INTEGERS, SEGMENTS};
 
 /// ContextFlags の CONTEXT_i386 (x86 の CONTEXT の印)。
 pub const CONTEXT_I386: u32 = 0x0001_0000;

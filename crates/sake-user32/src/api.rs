@@ -20,7 +20,7 @@ use super::input::foreground::set_foreground_window;
 use crate::input::api::asked as inputask;
 use sake_user32_core::inputask as ask;
 use super::input::cursor::set_cursor_pos;
-use super::paint::{begin_paint, end_paint, get_dc, redraw_window, release_dc, update_window, window_from_dc, get_window_dc};
+use super::paint::{begin_paint, end_paint, get_dc, release_dc, update_window, window_from_dc, get_window_dc};
 use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
@@ -38,7 +38,7 @@ use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 60] = [
+pub static APIS: [Api; 61] = [
     row!(User32, "RegisterClassA", step(registering) sake_user32_core::classes::register::RegisterClass<false, false>, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", step(registering) sake_user32_core::classes::register::RegisterClass<false, true>, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", pure(unregistering) unregister_class::<false>),
@@ -69,6 +69,7 @@ pub static APIS: [Api; 60] = [
     row!(User32, "FrameRect", portable frame_rect),
     row!(User32, "InvertRect", invert_rect),
     row!(User32, "DrawFocusRect", portable draw_focus_rect),
+    row!(User32, "ShowOwnedPopups", step(crate::family::owned::popups) crate::family::owned::ShowOwnedPopups),
     row!(User32, "ShowWindow", portable show_window),
     row!(User32, "ShowWindowAsync", portable show_window_async),
     row!(User32, "SetForegroundWindow", portable set_foreground_window),
@@ -93,7 +94,7 @@ pub static APIS: [Api; 60] = [
     row!(User32, "BeginPaint", portable begin_paint),
     row!(User32, "EndPaint", portable end_paint),
     row!(User32, "InvalidateRect", pure(super::paint::update_view) sake_user32_core::invalidate::invalidate_rect, crate::frame::FirstUse::SIZED),
-    row!(User32, "RedrawWindow", portable redraw_window),
+    row!(User32, "RedrawWindow", pure(super::paint::update_view) sake_user32_core::invalidate::redraw_window),
     row!(User32, "GetUpdateRect", pure(super::paint::update_view) sake_user32_core::invalidate::get_update_rect, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "UpdateWindow", portable update_window),
     row!(User32, "RegisterClassExW", step(registering) sake_user32_core::classes::register::RegisterClass<true, true>, crate::frame::FirstUse::BOTH),

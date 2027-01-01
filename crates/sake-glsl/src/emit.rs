@@ -64,6 +64,8 @@ pub struct Linked {
     pub vertex: String,
     /// 画素の段の HLSL (入口は `main`、対象は `ps_4_0`)。
     pub pixel: String,
+    /// 画素の段が段を選ばず引く標本の変数の名前。他の変数の引き方は段を指すだけ。
+    pub implicit: Vec<Vec<u8>>,
     /// 一様変数。順に定数のレジスタに置き、`mat4` は 4 個、他は 1 個を使う。固定の行列は [`crate::MATRICES`]。
     pub uniforms: Vec<Uniform>,
     /// 頂点の入力。`ATTRIB` の番号の順。固定の位置と色は `gl_Vertex` と `gl_Color`。
@@ -231,5 +233,5 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         code(fragment)?
     );
     let active = active(vertex, fragment, &uniforms);
-    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned, fronted, backed, located, sided, turned, active })
+    Ok(Linked { vertex: first, pixel: second, implicit: fragment.implicit.clone(), uniforms, attributes, positioned: vertex.positioned, fronted, backed, located, sided, turned, active })
 }

@@ -27,7 +27,7 @@ fn gl_format_answers() {
     let mut listed: bool = kani::any();
     let first = (!listed).then_some(Refused::InvalidParameter);
     let before = listed;
-    let (answer, bytes) = describe(&mut listed, &aim, Described { index, size }, out);
+    let (answer, bytes) = describe(&mut listed, &aim, Described { index, size, list: crate::format::List::Generic }, out);
     let live = matches!(aim, Aim::Live { .. });
     let known = 1 <= index && index <= COUNT;
     assert!(listed == (live || before));
@@ -44,7 +44,7 @@ fn gl_format_chosen() {
     let aim = any_aim();
     let (flags, pixel_type, color, alpha, accum, depth) = kani::any();
     let mut listed = true;
-    match choose(&mut listed, &aim, Wanted { flags, pixel_type, color, alpha, accum, depth }) {
+    match choose(&mut listed, &aim, (Wanted { flags, pixel_type, color, alpha, accum, depth, stencil: kani::any() }, crate::format::List::Generic)) {
         Ok(answer) if aim == Aim::NotDc => assert!(answer == Answer::fail(Refused::InvalidHandle)),
         Ok(answer) => assert!(answer.error.is_none() && 1 <= answer.value && answer.value <= COUNT),
         Err(refused) => assert!(aim == Aim::Ended && refused == Unmeasured::EndedDc),
@@ -71,7 +71,7 @@ fn is(answer: Option<Answer>, wanted: Answer) -> bool {
 fn gl_format_kept() {
     let (seen, index): (Seen, u32) = (any_seen(), kani::any());
     let known = 1 <= index && index <= COUNT;
-    let answer = seen.settle(index, None);
+    let answer = seen.settle((index, crate::format::List::Generic), None);
     let Seen::Live { target, depth, chosen, .. } = seen else {
         assert!(answer.is_err() == (seen == Seen::Ended));
         assert!(matches!(answer, Ok(held) if held == (Answer::fail(Refused::InvalidHandle), None)) == (seen == Seen::NotDc));
@@ -120,7 +120,7 @@ fn gl_layer_planes() {
     let (index, plane): (u32, i32) = kani::any();
     let known = 1 <= index && index <= COUNT;
     let chosen = matches!(seen, Seen::Live { chosen: Some(_), .. });
-    let answer = seen.described(index, plane);
+    let answer = seen.described((index, crate::format::List::Generic), plane);
     assert!(answer.value == 0 && answer.error.is_none() == (seen != Seen::NotDc && known && plane == 0));
     let answer = seen.palette(plane);
     assert!(answer.value == 0 && answer.error == (chosen && plane != 0).then_some(Refused::InvalidParameter));

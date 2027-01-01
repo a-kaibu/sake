@@ -3,10 +3,12 @@
 mod format;
 mod menu;
 mod queue;
+mod tabbed;
 
 use format::wsprintf;
 use menu::{append_menu, at_menu, change_menu};
 use queue::{pass_message, take_message};
+use tabbed::tabbed_text_out;
 pub(crate) use queue::message_back;
 
 use sake::end::End;
@@ -87,6 +89,7 @@ pub(crate) static USER: &[Api16] = &[
     thunk("INVALIDATERECT", &[Handle, In(RECT), Int], "InvalidateRect", Outcome::Plain),
     thunk("LOADCURSOR", &[Instance, Resource], "LoadCursorA", Outcome::Handle),
     thunk("LOADICON", &[Instance, Resource], "LoadIconA", Outcome::Handle),
+    thunk("DRAWICON", &[Handle, Int, Int, Handle], "DrawIcon", Outcome::Plain),
     thunk("LOADBITMAP", &[Instance, Resource], "LoadBitmapA", Outcome::Handle),
     thunk("LOADSTRING", &[Instance, Word, Far, Int], "LoadStringA", Outcome::Plain),
     thunk("SETWINDOWPOS", &[Handle, Handle, Int, Int, Int, Int, Word], "SetWindowPos", Outcome::Plain),
@@ -133,6 +136,7 @@ pub(crate) static USER: &[Api16] = &[
     thunk("INTERSECTRECT", &[Out(RECT), In(RECT), In(RECT)], "IntersectRect", Outcome::Plain),
     thunk("PTINRECT", &[In(RECT), Point], "PtInRect", Outcome::Plain),
     thunk("DRAWTEXT", &[Handle, Far, Int, InOut(RECT), Word], "DrawTextA", Outcome::Plain),
+    own!("TABBEDTEXTOUT", &[Handle, Int, Int, Far, Int, Int, Long, Int], tabbed_text_out),
     thunk("GETDLGITEM", &[Handle, Int], "GetDlgItem", Outcome::Handle),
     thunk("SETDLGITEMTEXT", &[Handle, Int, Far], "SetDlgItemTextA", Outcome::Plain),
     thunk("GETDLGITEMTEXT", &[Handle, Int, Far, Int], "GetDlgItemTextA", Outcome::Plain),

@@ -15,7 +15,7 @@ pub mod callback;
 pub mod calls;
 pub mod ctx;
 pub mod companions;
-pub use sake_kernel32_core::encoding;
+pub use sake_winapi::encoding;
 pub mod env;
 pub use sake_kernel32_core::error;
 pub use sake_kernel32_core::locale::ThreadLocale;
@@ -56,7 +56,6 @@ pub use self::records::Lifespan;
 pub mod resources;
 pub mod report;
 pub mod security;
-pub mod stack;
 mod teb;
 mod threads;
 mod tls;
@@ -210,6 +209,8 @@ pub struct Core {
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
     pub(in crate::win) image_resources: crate::win::resources::ModuleResources,
+    /// データとして読み込んだモジュール (置いた基底ごと)。
+    pub datafiles: BTreeMap<u32, crate::win::resources::Datafile>,
     /// 実行ファイルの、例外のハンドラとして呼んでよい関数 (SafeSEH)。
     pub(in crate::win) image_handlers: crate::pe::Handlers,
     /// 既定の ANSI コードページ。

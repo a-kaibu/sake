@@ -4,7 +4,7 @@
 mod tests;
 
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_num::host_len;
 use sake_winapi::args::{Capacity, Hkey, Index};
 use sake_winapi::error::WinError;
@@ -13,7 +13,8 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::answers::{Lengths, Reading, Room, Slot, name_room, narrow, read_as, unit_of, value_slot};
 use crate::cases::RegistryCase;
-use crate::keys::{Form, Keys, Opened, Stop, finish, len32, refused};
+use crate::class::{Listed, Written, listed};
+use crate::keys::{Form, Keys, Need, Unusable, Opened, Stop, finish, len32, refused};
 use crate::values::Receivers;
 
 /// ERROR_NO_MORE_ITEMS
@@ -21,7 +22,7 @@ const NO_MORE_ITEMS: WinError = WinError::code::<259>();
 
 /// 版の文字の並びにした名前。
 struct Spelled {
-    chars: Chars,
+    chars: Encoding,
     /// 名前の長さ。
     lengths: Lengths,
     /// 終わりの 0 を除く、一文字ずつのバイト。
@@ -48,15 +49,15 @@ impl Spelled {
 }
 
 /// `name` を版 `chars` の文字の並びにする。
-fn spelled(chars: Chars, code_page: CodePage, name: &[u16]) -> Result<Spelled, Halt> {
+fn spelled(chars: Encoding, code_page: CodePage, name: &[u16]) -> Result<Spelled, Halt> {
     let letters: Vec<Vec<u8>> = match chars {
-        Chars::Ansi => name.iter().map(|unit| narrow(&[*unit], code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleName))).collect::<Result<_, _>>()?,
-        Chars::Wide => name.iter().map(|unit| unit.to_le_bytes().to_vec()).collect(),
+        Encoding::Ansi => name.iter().map(|unit| narrow(&[*unit], code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleName))).collect::<Result<_, _>>()?,
+        Encoding::Wide => name.iter().map(|unit| unit.to_le_bytes().to_vec()).collect(),
     };
     let units = len32(name.len())?;
     let length = match chars {
-        Chars::Ansi => len32(letters.iter().map(Vec::len).sum())?,
-        Chars::Wide => units,
+        Encoding::Ansi => len32(letters.iter().map(Vec::len).sum())?,
+        Encoding::Wide => units,
     };
     Ok(Spelled { chars, lengths: Lengths { units, length }, letters })
 }
@@ -72,16 +73,19 @@ fn put_name(keys: &mut Keys<'_>, at: Va, room: Capacity, name: &Spelled) -> Resu
     Err(Stop::Told(WinError::MORE_DATA))
 }
 
-/// キー `key` の番号 `index` の子の名前と、最後に書いた時刻。
-fn child_at(keys: &mut Keys<'_>, key: Hkey, index: Index) -> Result<(Vec<u16>, Option<u64>), Stop> {
-    let Opened { id, rights } = keys.opened(key)?;
+/// 番号で引いた子のキー。
+struct Listing {
+    name: Vec<u16>,
+    class: Vec<u16>,
+    written: Option<u64>,
+}
+
+/// 開いたキーの番号 `index` の子。
+fn child_at(keys: &Keys<'_>, Opened { id, .. }: Opened, index: Index) -> Result<Listing, Stop> {
     let node = keys.whole(id)?;
-    if !rights.enumerate() {
-        return Err(Stop::Told(WinError::ACCESS_DENIED));
-    }
     let child = node.children.ids().nth(host_len(index.0)).ok_or(Stop::Told(NO_MORE_ITEMS))?;
     let node = keys.node(child)?;
-    Ok((node.name.clone(), node.written))
+    Ok(Listing { name: node.name.clone(), class: node.class.units().to_vec(), written: node.written })
 }
 
 /// `RegEnumKey(キー, 番号, 名前, 文字数)`。
@@ -95,12 +99,13 @@ fn child_at(keys: &mut Keys<'_>, key: Hkey, index: Index) -> Result<(Vec<u16>, O
 ///
 /// 上の拒むもの。
 pub fn reg_enum_key<F: Form>(mut keys: Keys<'_>, args: (Hkey, Index, Va, Capacity)) -> Result<Answer, Halt> {
-    finish(enum_key(&mut keys, F::CHARS, args))
+    finish(enum_key(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_enum_key`] の中身。
-fn enum_key(keys: &mut Keys<'_>, chars: Chars, (key, index, name, room): (Hkey, Index, Va, Capacity)) -> Result<(), Stop> {
-    let (child, _) = child_at(keys, key, index)?;
+fn enum_key(keys: &mut Keys<'_>, chars: Encoding, (key, index, name, room): (Hkey, Index, Va, Capacity)) -> Result<(), Stop> {
+    let opened = keys.opened(key, Need::Enumerate)?;
+    let child = child_at(keys, opened, index)?.name;
     put_name(keys, name, room, &spelled(chars, keys.code_page, &child)?)
 }
 
@@ -111,42 +116,56 @@ type KeyExArgs = (Hkey, Index, Va, Va, Va, Va, Va, Va);
 ///
 /// # 契約
 /// - 拒む: Windows の持つキー、読めない・書けない引数、A 版の変換できない名前
-/// - 後: 子のキーのクラスは空 (クラスのあるキーは作れない)。名前の入れ物が NULL なら、A 版は access violation、W 版は ERROR_MORE_DATA。クラスの
-///   入れ物が足りないとき、W 版は名前も書かず、A 版は名前と長さを書いてから ERROR_MORE_DATA @test(children_are_listed_in_upper_case_order) @test(sake::guests regenum::the_default_host_matches_windows)
+/// - 後: 名前の入れ物が NULL なら、A 版は access violation、W 版は ERROR_MORE_DATA。クラスの返し方は [`listed`] の通り
+///   @test(sake::guests regclass::the_default_host_matches_windows) @test(children_are_listed_in_upper_case_order) @test(sake::guests regenum::the_default_host_matches_windows)
 ///
 /// # Errors
 ///
 /// 上の拒むものと、A 版の NULL の入れ物の [`Halt::Fault`]。
 pub fn reg_enum_key_ex<F: Form>(mut keys: Keys<'_>, args: KeyExArgs) -> Result<Answer, Halt> {
-    finish(enum_key_ex(&mut keys, F::CHARS, args))
+    finish(enum_key_ex(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_enum_key_ex`] の中身。
-fn enum_key_ex(keys: &mut Keys<'_>, chars: Chars, (key, index, name, len, reserved, class, class_len, time): KeyExArgs) -> Result<(), Stop> {
+fn enum_key_ex(keys: &mut Keys<'_>, chars: Encoding, (key, index, name, len, reserved, class, class_len, time): KeyExArgs) -> Result<(), Stop> {
     if reserved.get() != 0 || len.get() == 0 || (class.get() != 0 && class_len.get() == 0) {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
-    let (child, written) = child_at(keys, key, index)?;
+    let opened = match keys.lookup(key, Need::Enumerate)? {
+        Ok(opened) => opened,
+        Err(refusal @ Unusable::Refused(_)) => {
+            if chars == Encoding::Wide {
+                keys.put(class_len, 0)?;
+            }
+            return Err(Stop::Told(refusal.error()));
+        }
+        Err(Unusable::NotAKey) => return Err(Stop::Told(WinError::INVALID_HANDLE)),
+    };
+    let Listing { name: child, class: units, written } = child_at(keys, opened, index)?;
     let child = spelled(chars, keys.code_page, &child)?;
     let room = Capacity(keys.argument(len)?);
     keys.put_time(time, written)?;
     if name.get() == 0 {
-        if chars == Chars::Ansi {
+        if chars == Encoding::Ansi {
             keys.guest.write(name, &child.bytes())?;
         }
         return Err(Stop::Told(WinError::MORE_DATA));
     }
     let class_room = if class_len.get() == 0 { 0 } else { keys.argument(class_len)? };
-    if class.get() != 0 && class_room == 0 && chars == Chars::Wide {
-        return Err(Stop::Told(WinError::MORE_DATA));
+    let reply = if class.get() == 0 {
+        Listed { status: Ok(()), named: true, length: 0, written: Written::Nothing }
+    } else {
+        listed(chars, len32(units.len())?, class_room)
+    };
+    // A 版は、クラスを断るときも入り切らない名前の方を先に答える。
+    let named = reply.named || (chars == Encoding::Ansi && name_room(chars, room, child.lengths) != Room::Fits);
+    if named {
+        put_name(keys, name, room, &child)?;
+        keys.put(len, child.lengths.length)?;
     }
-    put_name(keys, name, room, &child)?;
-    keys.put(len, child.lengths.length)?;
-    if class.get() != 0 {
-        let empty = spelled(chars, keys.code_page, &[])?;
-        put_name(keys, class, Capacity(class_room), &empty)?;
-    }
-    Ok(keys.put(class_len, 0)?)
+    keys.put_class(chars, class, &units, reply.written)?;
+    keys.put(class_len, reply.length)?;
+    reply.status.map_err(Stop::Told)
 }
 
 /// `RegEnumValue` の引数。
@@ -163,21 +182,27 @@ type ValueArgs = (Hkey, Index, Va, Va, Va, Va, Va, Va);
 ///
 /// 上の拒むもの。
 pub fn reg_enum_value<F: Form>(mut keys: Keys<'_>, args: ValueArgs) -> Result<Answer, Halt> {
-    finish(enum_value(&mut keys, F::CHARS, args))
+    finish(enum_value(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_enum_value`] の中身。
-fn enum_value(keys: &mut Keys<'_>, chars: Chars, (key, index, name, len, reserved, kind, data, size): ValueArgs) -> Result<(), Stop> {
+fn enum_value(keys: &mut Keys<'_>, chars: Encoding, (key, index, name, len, reserved, kind, data, size): ValueArgs) -> Result<(), Stop> {
     if reserved.get() != 0 || name.get() == 0 || len.get() == 0 || (data.get() != 0 && size.get() == 0) {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
-    let Opened { id, rights } = keys.opened(key)?;
+    let Opened { id, .. } = match keys.lookup(key, Need::Query)? {
+        Ok(opened) => opened,
+        Err(refusal @ Unusable::Refused(_)) => {
+            if chars == Encoding::Wide {
+                keys.put_absent(Receivers { kind, data, size })?;
+            }
+            return Err(Stop::Told(refusal.error()));
+        }
+        Err(Unusable::NotAKey) => return Err(Stop::Told(WinError::INVALID_HANDLE)),
+    };
     let node = keys.valued(id)?;
-    if !rights.query() {
-        return Err(Stop::Told(WinError::ACCESS_DENIED));
-    }
     let Some(value) = node.values.get(host_len(index.0)) else {
-        if chars == Chars::Wide {
+        if chars == Encoding::Wide {
             keys.put_absent(Receivers { kind, data, size })?;
         }
         return Err(Stop::Told(NO_MORE_ITEMS));

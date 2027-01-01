@@ -5,7 +5,7 @@ use sake_winapi::args::{AccessMask, Capacity, Hkey};
 use sake_winapi::guest::Va;
 
 use crate::answers::{Buffer, Delivery, Lengths, Room, Slot, View, delivery, empty_name_handle, name_room, value_slot, view_of};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use crate::names::{Spelling, segment};
 use sake_kernel32_core::handles::key::KeyRights;
 
@@ -29,10 +29,10 @@ fn registry_open_answers() {
     let room: u32 = kani::any();
     let length: u32 = kani::any();
     let units: u32 = kani::any();
-    let chars = if kani::any() { Chars::Ansi } else { Chars::Wide };
+    let chars = if kani::any() { Encoding::Ansi } else { Encoding::Wide };
     match name_room(chars, Capacity(room), Lengths { units, length }) {
         Room::Fits => assert!(room > length),
-        Room::Cut => assert!(chars == Chars::Ansi && room <= length && room >= units && room > 0),
+        Room::Cut => assert!(chars == Encoding::Ansi && room <= length && room >= units && room > 0),
         Room::Short => assert!(room <= length),
     }
 }

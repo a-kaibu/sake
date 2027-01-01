@@ -426,6 +426,7 @@ SetWindowsHookExA@16
 ShowCaret@4
 ShowCursor@4
 ShowScrollBar@12
+ShowOwnedPopups@8
 ShowWindow@8
 ShowWindowAsync@8
 ShutdownBlockReasonCreate@8
@@ -433,6 +434,7 @@ ShutdownBlockReasonDestroy@4
 SubtractRect@12
 SwapMouseButton@4
 SystemParametersInfoA@16
+TabbedTextOutA@32
 SystemParametersInfoForDpi@20
 SystemParametersInfoW@16
 ToAscii@20

@@ -3,7 +3,9 @@
 #[cfg(test)]
 mod tests;
 
+use sake_raster::gdi::map::Tip;
 use sake_raster::gdi::path::Path;
+use sake_raster::gdi::styled::UserRuns;
 use sake_raster::gdi::region::Mode;
 use sake_raster::gdi::wide::{Cap, Join, Nib};
 use sake_winapi::args::{Hdc, Number};
@@ -18,6 +20,7 @@ use crate::dc::Hgdi;
 use crate::extpen::{PS_GEOMETRIC, PS_NULL};
 use crate::ink::Stroke;
 use crate::state::DcState;
+use crate::stroke::{Shaped, mapped_tip};
 use crate::stroke::{geometric_nib, uncut_case};
 use crate::surface::Held;
 
@@ -94,16 +97,31 @@ pub fn select_clip_path(table: &mut dyn Table, (dc, mode): (Hdc, Number)) -> Res
 
 /// 選んでいるペンでパスをなぞる先。太さの無い化粧のペンと `PS_NULL` は 1 画素の実線の丸いペン。`ExtCreatePen` の化粧のペンなら `None`。
 fn widening_nib(table: &dyn Table, held: &DcState) -> Result<Option<Nib>, Halt> {
-    match table.pen_on(held) {
-        Some(pen) if pen.style & 0xF != PS_NULL && (pen.width > 1 || pen.style & PS_GEOMETRIC != 0) => {
-            if held.place().map().shift().is_none() {
-                return Err(refused(Gdi32Case::MappedDrawing));
-            }
-            geometric_nib(held, Stroke { style: pen.style, width: pen.width, user: pen.user }).map(Some)
-        }
-        Some(pen) if pen.ext => Ok(None),
-        _ => Ok(Some(Nib::new(1, Cap::Round, Join::Round))),
+    let Some(pen) = table.pen_on(held) else { return Ok(Some(Nib::new(1, Cap::Round, Join::Round))) };
+    let shaped = Shaped { style: pen.style, width: pen.width, ext: pen.ext };
+    let user = pen.user;
+    let stretched_one = shaped.width == 1 && !shaped.ext && held.place().map().shift().is_none();
+    if shaped.style & 0xF != PS_NULL && (shaped.width > 1 || shaped.style & PS_GEOMETRIC != 0 || stretched_one) {
+        return mapped_nib(held, shaped, user).map(Some);
     }
+    Ok(if shaped.ext { None } else { Some(Nib::new(1, Cap::Round, Join::Round)) })
+}
+
+/// 太らせるペン `pen` の先を、DC の写像で装置の形にする。
+fn mapped_nib(held: &DcState, pen: Shaped, user: UserRuns) -> Result<Nib, Halt> {
+    let map = held.place().map();
+    let tip = mapped_tip(map, pen);
+    if let Some(Tip::Oval(diameter)) = tip {
+        return Ok(Nib::oval(diameter));
+    }
+    let width = if let Some(Tip::Width(pixels)) = tip {
+        pixels
+    } else if map.shift().is_some() {
+        pen.width
+    } else {
+        return Err(refused(Gdi32Case::MappedDrawing));
+    };
+    geometric_nib(held, Stroke { style: pen.style, width, user })
 }
 
 /// `WidenPath`: できたパスを、選んだペンでなぞった跡の輪郭にする。

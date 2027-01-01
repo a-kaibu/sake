@@ -1,7 +1,7 @@
 //! 投函の番号ごとの答えの証明。ゲストのメモリの読みと列に積む所は範囲外。
 
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 
 use super::rules::{LAST_MESSAGE, PostTo, Posting, Words, posting};

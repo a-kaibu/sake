@@ -19,11 +19,13 @@ mod program;
 /// sake の上で動かす道具。
 #[path = "../real/sake.rs"]
 mod on_sake;
+mod resources;
 mod memory;
 mod programs;
 mod ptrace;
 mod segments;
 mod signals;
+mod timers;
 mod uring;
 mod x86_64;
 
@@ -147,7 +149,7 @@ fn threads_behave_like_linux() {
     let caught = place(linux::CAUGHT).unwrap();
     // 特権の利用者の execve は、sake が本物の答えを確かめていない使い方として止まる。
     let privileged = std::os::unix::fs::MetadataExt::uid(&std::fs::metadata("/proc/self").unwrap()) == 0;
-    for (scene, executes) in [("threads", false), ("thread_signals", false), ("thread_ends", false), ("thread_executed", true)] {
+    for (scene, executes) in [("threads", false), ("thread_signals", false), ("thread_ends", false), ("thread_names", false), ("thread_executed", true)] {
         if !(executes && privileged) {
             caught.compare(&[scene], &[]).unwrap();
         }
@@ -157,11 +159,6 @@ fn threads_behave_like_linux() {
 #[test]
 fn event_counters_match_linux() {
     place(linux::CAUGHT).unwrap().compare(&["counters"], &[]).unwrap();
-}
-
-#[test]
-fn timers_ring_like_linux() {
-    place(linux::CAUGHT).unwrap().compare(&["timers"], &[]).unwrap();
 }
 
 #[test]
@@ -187,9 +184,11 @@ const SLICES: [u64; 3] = [17, 257, 4_099];
 fn processes_do_not_depend_on_where_the_turns_change() {
     let process = place(linux::PROCESS).unwrap();
     let mut plain: Vec<&[&str]> = vec![&["basic"], &["memory"], &["tree"], &["many"], &["killed"], &["orphan"], &["held"], &["vfork"], &["piped"], &["broken"], &["sleepers"], &["timed"]];
-    plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["personas"], &["io_priorities"], &["attributes"], &["advices"], &["memories"], &["events"], &["socket_events"], &["inet_events"], &["maps"], &["paths"], &["mount_table"], &["internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names"], &["reports_on"], &["networks"], &["privileged"], &["device_commands"], &["terminals"], &["terminal_jobs"], &["message_queues"], &["semaphores"], &["segments"], &["inotify"], &["listings"], &["rights"], &["peer_credentials"], &["shared_volume"], &["file_locks"], &["record_locks"], &["timed_polls"], &["resource_limits"], &["stack_limit"], &["tcp_options"], &["pidfds"], &["file_size_limit"], &["memory_limit"], &["unnamed_files"], &["system_files"], &["route_tables"], &["interface_requests"], &["rings"], &["ring_times"], &["ring_polls"], &["ring_sockets"], &["ring_events"]]);
+    plain.extend([&["exec"][..], &["borrowed"], &["processes"], &["fifos"], &["stops"], &["descriptors"], &["devlinks"], &["sockets"], &["pairs"], &["nodes"], &["naming"], &["listening"], &["messages"], &["datagrams"], &["envelopes"], &["personas"], &["io_priorities"], &["attributes"], &["advices"], &["memories"], &["events"], &["socket_events"], &["inet_events"], &["maps"], &["paths"], &["mount_table"], &["internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names"], &["reports_on"], &["networks"], &["privileged"], &["device_commands"], &["terminals"], &["terminal_jobs"], &["message_queues"], &["semaphores"], &["segments"], &["inotify"], &["listings"], &["rights"], &["peer_credentials"], &["shared_volume"], &["file_locks"], &["record_locks"], &["timed_polls"], &["resource_limits"], &["stack_limit"], &["tcp_options"], &["pidfds"], &["file_size_limit"], &["memory_limit"], &["unnamed_files"], &["system_files"], &["route_tables"], &["interface_requests"], &["rings"], &["ring_times"], &["ring_polls"], &["ring_sockets"], &["ring_events"], &["ring_files"], &["ring_buffers"], &["ring_links"], &["ring_waitall"], &["ring_orphans"], &["ring_chain_orphans"]]);
     let mut scenes: Vec<(&[&str], &[u8])> = plain.into_iter().map(|scene| (scene, &[][..])).collect();
     scenes.push((&["fed"], b"abcde"));
+    scenes.push((&["shared_files"], b""));
+    scenes.push((&["descriptor_timers"], b""));
     for (arguments, input) in scenes {
         agrees_across_turns(&process, arguments, input).unwrap();
     }
@@ -222,7 +221,7 @@ fn processes_behave_like_linux() {
             process.compare(&[scene], &[]).unwrap();
         }
         process.compare(&["arguments", "one", "two words", ""], &[]).unwrap();
-        for scene in ["processes", "stats", "volumes", "machine", "reports", "priorities", "schedules", "clock_adjustments", "io_priorities", "personas", "attributes", "advices", "memories", "events", "socket_events", "inet_events", "maps", "paths", "mount_table", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names", "networks", "privileged", "device_commands", "terminals", "terminal_jobs", "message_queues", "semaphores", "segments", "inotify", "listings", "rights", "peer_credentials", "shared_volume", "file_locks", "record_locks", "timed_polls", "resource_limits", "stack_limit", "tcp_options", "pidfds", "file_size_limit", "memory_limit", "unnamed_files", "system_files", "route_tables", "interface_requests"] {
+        for scene in ["processes", "process_counts", "stats", "volumes", "machine", "reports", "priorities", "schedules", "clock_adjustments", "io_priorities", "personas", "attributes", "advices", "memories", "events", "socket_events", "inet_events", "maps", "paths", "mount_table", "absent", "statistics", "clones", "waits", "flushes", "locks", "allocations", "owners", "fifos", "stops", "places", "titles", "descriptors", "devlinks", "reports_on", "sockets", "pairs", "nodes", "naming", "listening", "messages", "datagrams", "envelopes", "internet", "internet_talk", "internet_waiting", "internet_reuse", "internet_udp", "internet_table", "internet_names", "networks", "privileged", "device_commands", "terminals", "terminal_jobs", "message_queues", "semaphores", "segments", "inotify", "listings", "rights", "peer_credentials", "shared_volume", "file_locks", "record_locks", "timed_polls", "resource_limits", "stack_limit", "tcp_options", "pidfds", "file_size_limit", "memory_limit", "unnamed_files", "shared_files", "system_files", "route_tables", "interface_requests"] {
             process.compare(&[scene], &[]).unwrap();
         }
     }

@@ -24,10 +24,10 @@ proptest! {
     /// どの並びでも、大きさと持ち主が構造体に現れる。
     #[test]
     fn states_round_trip_through_every_layout(size in 1_u64..1_000_000, user in 1_u32..1000, resident in 0_u64..100) {
-        let caller = Credentials { user: Global::new(user), group: Global::new(user) };
+        let caller = Caller { user: Global::new(user), group: Global::new(user), capable: user == 0 };
         let mut segments = Segments::default();
         let get = Get { key: PRIVATE, flags: 0o600, most: MOST_SEGMENTS };
-        let id = segments.open(Opening { get, size, memory: 1 << 30 }, caller, Visit { process: 9, time: 3 }).unwrap();
+        let id = segments.open(Opening { get, size, memory: 1 << 30, backing: crate::ipc::shm::Backing(0) }, caller, Visit { process: 9, time: 3 }).unwrap();
         for layout in [Layout::Old, Layout::Narrow, Layout::Wide, Layout::Padded] {
             let (answer, record) = segments.described(id, Command::Stat, layout, caller, View::INITIAL).unwrap();
             prop_assert_eq!(answer, 0);

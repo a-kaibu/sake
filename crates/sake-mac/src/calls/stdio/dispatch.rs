@@ -35,6 +35,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return self.assertion(first, second, third, fourth);
         }
         let value = match function {
+            Function::Unwind(call) => return self.unwind(cpu, call, [first, second, third]),
             Function::Signal => match self.set_handler(int(first), second) {
                 Err(Stop::Errno(error)) => self.set_errno(error).map(|()| u64::MAX),
                 other => other,
@@ -185,6 +186,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::ImageName => self.image_name(first),
             Function::ImageSlide => Ok(if first == 0 { self.libc.loaded.slide } else { 0 }),
             Function::Dlsym => self.symbol(first, second),
+            Function::GetpwuidR => self.password_entry(first, (second, third), (fourth, cpu.reg(Reg::R8))),
             Function::SemaphoreCreate => self.semaphore_made(first),
             Function::SemaphoreSignal => self.semaphore_signalled(first),
             Function::SemaphoreWait => return self.semaphore_waited(first, second),

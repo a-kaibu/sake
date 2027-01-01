@@ -34,12 +34,12 @@ proptest! {
     #[test]
     fn only_the_measured_masks_have_a_format(flags: u32, bits in prop::sample::select(vec![16u32, 32]), masks: [u32; 4]) {
         let found = texture_format(PixelMasks { flags, four_cc: 0, bits, masks });
-        let rgb = flags & 0x44 == 0x40;
+        let kinded = flags & 0x2_0040 != 0 && flags & 4 == 0 || flags == 2;
         let compressed = texture_format(PixelMasks { flags: 4, four_cc: u32::from_le_bytes(*b"DXT3"), bits: 0, masks }).is_some();
         prop_assert!(compressed);
         let packed = texture_format(PixelMasks { flags: 4, four_cc: u32::from_le_bytes(*b"YUY2"), bits: 0, masks }).is_none();
         prop_assert!(packed);
-        prop_assert!(found.is_none() || rgb);
+        prop_assert!(found.is_none() || kinded);
         let plain = texture_format(PixelMasks { flags: 0x41, four_cc: 0, bits: 32, masks: [0x00ff_0000, 0xff00, 0xff, 0xff00_0000] });
         prop_assert!(plain.is_some());
     }

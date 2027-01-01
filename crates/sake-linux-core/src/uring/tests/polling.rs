@@ -11,10 +11,10 @@ fn entry(opcode: u8, length: u32, operation_flags: u32, offset: u64) -> Entry {
 }
 
 fn perform(operation: Operation) -> Verdict {
-    Verdict::Perform { operation, user_data: 9, quiet: false }
+    Verdict::Perform { operation, user_data: 9, quiet: false, fixed: false }
 }
 
-const REFUSED: Verdict = Verdict::Refused(Completion { user_data: 9, result: -22, flags: 0 });
+const REFUSED: Verdict = Verdict::Refused(Completion { user_data: 9, result: -22, flags: 0, chain: None, hidden: false });
 
 proptest! {
     #[test]
@@ -61,7 +61,7 @@ proptest! {
     fn polls_are_taken_newest_first(events in proptest::collection::vec(0_u16..4, 0..8), happened in 0_u16..4, quiet in any::<bool>()) {
         let mut polls = Polls::default();
         for (at, &events) in events.iter().enumerate() {
-            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events, description: 1, held: true, quiet, thread: 7, then: None });
+            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events, description: 1, held: true, quiet, chain: None, thread: 7, orphaned: false, then: None });
         }
         prop_assert_eq!(polls.is_empty(), events.is_empty());
         let newest: Vec<u64> = polls.newest_first().map(|poll| poll.user_data).collect();
@@ -73,8 +73,8 @@ proptest! {
         prop_assert_eq!(fired.iter().map(|(poll, _)| poll.user_data).collect::<Vec<_>>(), woken);
         for (poll, answer) in fired {
             let result = i32::from(poll.events & happened);
-            prop_assert_eq!(answer, (!quiet).then_some(Completion { user_data: poll.user_data, result, flags: 0 }));
-            prop_assert_eq!(poll.canceled(), Completion { user_data: poll.user_data, result: -125, flags: 0 });
+            prop_assert_eq!(answer, (!quiet).then_some(Completion { user_data: poll.user_data, result, flags: 0, chain: None, hidden: false }));
+            prop_assert_eq!(poll.canceled(), Completion { user_data: poll.user_data, result: -125, flags: 0, chain: None, hidden: false });
         }
         prop_assert!(polls.newest_first().all(|poll| poll.events & happened == 0));
     }

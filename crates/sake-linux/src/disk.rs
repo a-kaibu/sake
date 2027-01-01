@@ -260,6 +260,6 @@ impl<S: Store> Disk<S> {
 }
 
 mod users;
-pub(crate) use self::users::Entry;
+pub(crate) use self::users::{Entry, Who};
 #[cfg(test)]
 mod tests;

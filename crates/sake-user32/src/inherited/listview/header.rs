@@ -15,7 +15,7 @@ pub(super) mod placing;
 
 use sake_user32_core::listview::act::Act;
 use sake_user32_core::listview::notice::HDN_ITEMCHANGING;
-use super::view::{font_of, measure, measure_wide};
+use super::view::{measure, measure_wide};
 use super::{API, notify_from_header, state::state_of, then};
 use super::Inherited;
 use sake::win::kernel32::codepage;
@@ -164,15 +164,9 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Vec<Step
         headings.push(face::Heading { width: column.width, format: column.format, text, extent: *extent });
     }
     let (_, text_height) = measure(ctx, list, &[])?;
-    let font = font_of(ctx, list)?;
     let size = ctx.dll().window(header.0).ok_or(sake::win::state("見出しのウィンドウが無い"))?.client().size();
     let draws = face::heading_ops::<Hgdi>(sake_geom::Size { width: size.0, height: size.1 }, &headings, text_height.unsigned_abs()).ok_or_else(refused)?;
-    let whole = sake_gdi32::surface::Region::rect(seq::window_bounds(ctx, header)?);
-    let dc = crate::needs::window_dc(ctx, header, Some(whole))?;
-    crate::needs::select_font(ctx, dc, font.0);
-    crate::needs::draw_look(ctx, dc, &crate::control::look::all(draws))?;
-    crate::needs::discard_dc(ctx, dc);
-    crate::needs::present(ctx, header);
+    super::view::drawn(ctx, header, list, draws)?;
     Ok(vec![Step::Effect(Effect::Validate(header))])
 }
 

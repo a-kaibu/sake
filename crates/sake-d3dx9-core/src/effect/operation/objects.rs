@@ -14,6 +14,7 @@ use crate::effect::values::Sort;
 /// `handle` の引数のうち、扱い方が `sort` のものの値の場所。
 fn slot(screen: &mut Screen<'_>, this: ComObject, handle: u32, sort: Sort) -> Result<Option<usize>, Halt> {
     let Some(index) = named(screen, this, handle)? else { return Ok(None) };
+    screen.effect(this)?.untouched(index)?;
     let table = &screen.effect(this)?.table;
     if table.sort(index) != sort {
         return Ok(None);
@@ -36,7 +37,10 @@ impl Function for SetString {
         let Some(at) = slot(screen, this, handle, Sort::Text)? else { return Ok(invalid()) };
         let text = screen.guest.c_string(pointed(text)?, LONGEST)?.ok_or(refused(EffectCase::UnmeasuredArgument))?;
         let at = sake_num::len32(at).ok_or(refused(EffectCase::BrokenEffect))?;
-        Ok(Begun::Keep(Copied { effect: this.0, at, text }))
+        Ok(match screen.effect(this)?.values.text(at, text) {
+            Some(text) => Begun::Keep(Copied { effect: this.0, at, text }),
+            None => done(),
+        })
     }
 }
 
@@ -78,13 +82,18 @@ impl Function for GetTexture {
     fn begin(screen: &mut Screen<'_>, (this, Handle(handle), out): Self::Args) -> Result<Begun, Halt> {
         let Some(at) = slot(screen, this, handle, Sort::Texture)? else { return Ok(invalid()) };
         let object = held(screen, this, at)?;
-        write(screen, pointed(out)?, 0, object)?;
-        if object == 0 {
-            return Ok(done());
-        }
-        screen.effect(this)?.script.push(Item::Hold(object));
-        Ok(Begun::Run { effect: this.0, answer: 0 })
+        handed(screen, this, pointed(out)?, object)
     }
+}
+
+/// `object` (0 は NULL) を `out` に書き、NULL でなければ AddRef する。
+pub(super) fn handed(screen: &mut Screen<'_>, this: ComObject, out: Va, object: u32) -> Result<Begun, Halt> {
+    write(screen, out, 0, object)?;
+    if object == 0 {
+        return Ok(done());
+    }
+    screen.effect(this)?.script.push(Item::Hold(object));
+    Ok(Begun::Run { effect: this.0, answer: 0 })
 }
 
 /// ID3DXEffect::SetTechnique。

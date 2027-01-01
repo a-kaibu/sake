@@ -11,7 +11,7 @@ use sake_linux_core::stat::Span;
 use kome::{Prot, Resource};
 use sake_guestmem::region::Region;
 use sake_process::areas::{Area, Areas, Kind, SharedObject};
-use sake_linux_core::ipc::shm::Change;
+use sake_linux_core::ipc::shm::{Backing, Change};
 mod attach;
 pub(crate) use attach::{Placement, Segment as SharedSegment};
 use sake_process::space::{PAGE_BYTES, Space, Allowed, granting};
@@ -33,7 +33,8 @@ mod map;
 mod listed;
 mod request;
 mod place;
-mod refresh;
+mod views;
+pub(crate) use views::{Shared as SharedFile, Views, Written, Opened};
 mod growing;
 mod lock;
 use self::growing::Growing;
@@ -50,8 +51,6 @@ const STACK_EXTRA: u64 = 128 * 1024;
 /// 使われている範囲の数の上限の既定 (vm.max_map_count)。
 const AREA_LIMIT: usize = 65_530;
 
-/// mremap が一度に写す大きさ。
-const MOVED_PIECE: u64 = 0x10_0000;
 
 /// この機械のメモリの量 (16 GiB。スワップは無い)。Linux は既定 (vm.overcommit_memory = 0) で、一度に書けるようにするページがこれを
 /// 超えるときだけ断る。
@@ -126,12 +125,16 @@ pub struct Layout {
     memory_limit: MemoryLimit,
     /// 固定してよい量。スタックと同じく、順番の来たプロセスの値を入れる。
     allowance: Allowance,
+    /// ファイルを映す所の様子。
+    views: Views,
     /// 引数と環境の文字列を置いた所。
     strings: Strings,
     /// 実行ファイルの命令とデータの所と、最初のスタックポインタ。
     code: Span,
     data: Span,
     stack: u64,
+    /// 戻る関数を指定しないシグナルの関数が戻る命令の番地。置かない CPU は 0。
+    trampoline: u64,
     /// これまでの対応づけた量と置いた量の最大 (減らす前に残す)。
     largest: u64,
     most: u64,
@@ -141,7 +144,7 @@ pub struct Layout {
     /// 読めるページを全て実行できるようにする (READ_IMPLIES_EXEC。スタックの印の無い実行ファイル)。
     read_executes: bool,
     /// System V の共有メモリの対応づけの、まだ数えていない変化。
-    changes: Vec<(u32, Change)>,
+    changes: Vec<(Backing, Change)>,
     /// 写したファイルが外れたかもしれない (空間の始まりを含む)。
     unmapped: bool,
 }
@@ -212,10 +215,12 @@ impl Layout {
             stack_limit,
             memory_limit: MemoryLimit::default(),
             allowance: Allowance { limit: 0, privileged: false },
+            views: Views::default(),
             strings: Strings::default(),
             code: Span::default(),
             data: Span::default(),
             stack: 0,
+            trampoline: 0,
             largest: 0,
             most: 0,
             break_start: 0,

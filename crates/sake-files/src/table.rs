@@ -181,7 +181,7 @@ pub(crate) struct Table {
     /// 外へのつなぎをホストが引き受けるか。
     /// 問い合わせのソケット。
     routes: BTreeMap<u64, Route>,
-    counters: BTreeMap<u64, Counter>,
+    pub(crate) counters: BTreeMap<u64, Counter>,
     /// ファイルの見張りと、読める知らせがあるか。
     notifiers: BTreeMap<u64, bool>,
     /// 輪の番号と、作った利用者。

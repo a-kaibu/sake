@@ -205,7 +205,7 @@ fn x86_64_memory_calls_match_linux() {
 #[test]
 fn x86_64_handlers_run_like_linux() {
     let caught = place(guests::CAUGHT).unwrap();
-    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted", "sent", "threads", "thread_signals", "thread_ends", "futex", "robust", "timers", "posix", "vsyscall", "segments", "system"] {
+    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted", "sent", "threads", "thread_signals", "thread_ends", "futex", "robust", "timers", "posix", "vsyscall", "segments", "system", "far"] {
         caught.compare64(&[scene], &[]).unwrap();
     }
 }
@@ -225,5 +225,13 @@ fn x86_64_ptrace_behaves_like_linux() {
     let guest = place(guests::PTRACE).unwrap();
     for scene in super::ptrace::SCENES.into_iter().chain(["wide"]) {
         guest.compare64(&[scene], &[]).unwrap();
+    }
+    // 番地の終わりは、4 段の Linux の答えを sake が持つ。
+    if five_levels().unwrap() {
+        let identity = guest.native_as(CPU, &["errors"], &[]).unwrap().1;
+        let seen = guest.sake64(Reference, identity, &["edge"], &[]).unwrap();
+        assert!(seen.out.contains("fs edge -5\n") && seen.out.contains("gs edge -5\n"), "{}", seen.out);
+    } else {
+        guest.compare64(&["edge"], &[]).unwrap();
     }
 }

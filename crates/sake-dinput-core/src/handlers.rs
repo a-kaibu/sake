@@ -69,6 +69,8 @@ pub struct Listening {
     pub window: Option<(Hwnd, u32)>,
     /// 立てるイベント。
     pub event: Option<ObjectId>,
+    /// 排他の取得か (その装置の入力を普通のメッセージにしない)。
+    pub exclusive: bool,
 }
 
 /// 出来事の行き先が受ける装置。
@@ -88,6 +90,8 @@ pub trait Desk {
     fn front(&self, window: Option<Hwnd>) -> Front;
     /// 今までに届いた、装置 `gear` のキーの出来事の数。マウスは 0。
     fn events(&self, gear: Gear) -> u64;
+    /// 行き先 `feed` が、アプリの生の入力の登録か取り消しで入力を受けなくなったか。
+    fn detached(&self, feed: u32) -> bool;
     /// 左・右・中のボタンの状態。
     fn buttons(&self) -> [u8; 3];
     /// `since` 個目の後のキーの出来事だけを見たキーの状態。

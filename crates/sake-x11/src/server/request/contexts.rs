@@ -1,17 +1,18 @@
 //! GC の要求。
 
+use sake_num::Clamped as _;
 use sake_geom::{Point, Rect};
 use crate::region::Region;
 use crate::server::{Client, Code, Fail, Server, Unsupported};
 use crate::server::id::{ContextId, FontId, PixmapId};
 use crate::server::image::Paint;
-use crate::server::line::Line;
+use crate::server::line::{Dashes, Line};
 use crate::server::resource::{Context, Function, Resource};
 use crate::wire::Fields;
 use super::{at_most, rectangles, values};
 
 /// GC の属性の旗の全部 (23 個)。
-const COMPONENTS: u32 = 0x007F_FFFF;
+pub(super) const COMPONENTS: u32 = 0x007F_FFFF;
 
 impl Server {
     /// GC の属性の値を `context` に書く。
@@ -46,8 +47,11 @@ impl Server {
                     at_most(value, 1)?;
                     context.winding = value == 1;
                 }
-                // graphics-exposures・arc-mode は二つに一つ。
-                22 => at_most(value, 1)?,
+                // arc-mode と graphics-exposures は二つに一つ。
+                22 => {
+                    at_most(value, 1)?;
+                    context.pie = value == 1;
+                }
                 16 => {
                     at_most(value, 1)?;
                     context.paint.exposures = value == 1;
@@ -86,7 +90,14 @@ impl Server {
                         return Err(Fail::Error(Code::Pixmap, value));
                     }
                 }
-                21 if value == 0 => return Err(Fail::Error(Code::Value, 0)),
+                20 => context.dashes.offset = u16::clamped(value & 0xFFFF),
+                // dashes の値は一つの長さで、線と空きが同じ長さになる。
+                21 => {
+                    let [length, ..] = value.to_le_bytes();
+                    if !context.dashes.set(&[length, length]) {
+                        return Err(Fail::Error(Code::Value, 0));
+                    }
+                }
                 _ => {}
             }
         }
@@ -100,7 +111,7 @@ impl Server {
         let list = values(fields, chosen, COMPONENTS)?;
         self.fresh(client, id)?;
         let (_, depth) = self.paintable(drawable)?;
-        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None, paint: Paint::default(), line: Line::default(), winding: false }, &list, 55)?;
+        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None, paint: Paint::default(), line: Line::default(), dashes: Dashes::default(), winding: false, pie: true }, &list, 55)?;
         self.resources.insert(id, Resource::Context(context));
         Ok(())
     }

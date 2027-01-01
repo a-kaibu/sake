@@ -1,6 +1,7 @@
 //! プロセスのモジュールの一覧 (K32EnumProcessModules。guest/procmods.golden)。
 
 pub mod calls;
+pub mod names;
 
 use sake_winapi::word::Word;
 

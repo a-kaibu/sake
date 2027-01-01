@@ -31,6 +31,9 @@ fn refused() -> Halt {
     Halt::Refused(DdrawCase::HardwareDevice.into())
 }
 
+/// DDPF_ALPHA と DDPF_LUMINANCE。
+const LATE_FORMATS: u32 = 0x2 | 0x2_0000;
+
 /// 描ける面か: ビデオメモリにあって、Lock も GetDC もしていない。
 const fn usable(surface: &Surface) -> bool {
     surface.is(DDSCAPS_LOCALVIDMEM) && surface.locks.is_empty() && surface.dc.is_none()
@@ -86,12 +89,17 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
     };
     let held = match bound {
         Some(texture) => {
+            let early = state.table.any_device7(this)?.early.is_some();
             let source = state.table.surface(texture)?;
             let mipped = source.is(DDSCAPS_MIPMAP);
             if !source.is(DDSCAPS_TEXTURE) || !usable(source) || source.key.is_some() {
                 return Err(refused());
             }
             let described = source.described;
+            // 明るさ・アルファだけの形式は、IDirect3DDevice7 でだけ測った (d3d7halfmt.golden)。
+            if early && described.flags & LATE_FORMATS != 0 {
+                return Err(refused());
+            }
             let format = texture_format(PixelMasks { flags: described.flags, four_cc: described.four_cc, bits: described.bits, masks: described.masks }).ok_or_else(refused)?;
             let size = (u16::try_from(source.plane.width()).map_err(|_| refused())?, u16::try_from(source.plane.height()).map_err(|_| refused())?);
             Some((whole_band(state, texture)?, size, format, mipped))

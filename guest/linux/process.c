@@ -1641,11 +1641,16 @@ static sword polled(sword fd) {
 #include "uring_poll.h"
 #include "uring_net.h"
 #include "uring_events.h"
+#include "uring_files.h"
 #include "limits.h"
 #include "tcpoptions.h"
 #include "filesize.h"
 #include "memlimit.h"
+#include "uring_buffers.h"
+#include "uring_links.h"
+#include "uring_waitall.h"
 #include "tmpfile.h"
+#include "sharedfile.h"
 
 // 長さ `length` の番地で `fd` をつなぐ。
 static void joined(const char *name, sword fd, int family, const char *path, int length) {
@@ -5463,8 +5468,12 @@ static void path_opens(void) {
 #include "namespaces.h"
 #include "userns.h"
 #include "uts.h"
+#include "ipcns.h"
 
 #include "pidfd.h"
+#include "cpulimit.h"
+#include "processcount.h"
+#include "timerfd.h"
 
 int start(word *stack) {
     word count = stack[0];
@@ -5506,6 +5515,7 @@ int start(word *stack) {
     else if (same(scene, "userns")) userns();
     else if (same(scene, "peer_credentials")) peer_credentials();
     else if (same(scene, "uts")) uts();
+    else if (same(scene, "ipcns")) ipcns();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
     else if (same(scene, "record_locks")) record_locks();
@@ -5517,6 +5527,11 @@ int start(word *stack) {
     else if (same(scene, "file_size_limit")) file_size_limit();
     else if (same(scene, "memory_limit")) memory_limit();
     else if (same(scene, "unnamed_files")) unnamed_files();
+    else if (same(scene, "shared_files")) shared_files();
+    else if (same(scene, "cpu_limits")) cpu_limits();
+    else if (same(scene, "descriptor_timers")) descriptor_timers();
+    else if (same(scene, "process_counts")) process_counts();
+    else if (same(scene, "process_counts_as_root")) process_counts_as_root();
     else if (same(scene, "placed")) placed();
     else if (same(scene, "quiet")) text("ran\n");
     else if (same(scene, "inotify_child")) inotify_child();
@@ -5584,7 +5599,12 @@ int start(word *stack) {
     else if (same(scene, "ring_polls")) ring_polls();
     else if (same(scene, "ring_sockets")) ring_sockets();
     else if (same(scene, "ring_events")) ring_events();
+    else if (same(scene, "ring_files")) ring_registered_files();
+    else if (same(scene, "ring_buffers")) ring_registered_buffers();
+    else if (same(scene, "ring_links")) ring_links();
+    else if (same(scene, "ring_waitall")) ring_wait_all();
     else if (same(scene, "ring_orphans")) ring_orphans();
+    else if (same(scene, "ring_chain_orphans")) ring_chain_orphans();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

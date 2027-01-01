@@ -78,7 +78,7 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
             return None;
         }
         let starts = forward_order(&parts, self.entry, direct)?;
-        Some(Selection { starts, continuation: Some(Continuation { target, returns }), guards: Vec::new() })
+        Some(Selection { starts, continuation: Some(Continuation { target, returns }), guards: Vec::new(), inlined: None })
     }
 }
 

@@ -187,7 +187,7 @@ impl Writer<'_> {
             }
             Step::Sample(sample) => self.sample(sample),
             // 計算の段は WGSL に書き直さない (読み手は頂点と画素の段の宣言に無い口への書き込みを受けない)。
-            Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => {}
+            Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Gather(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => {}
             Step::Discard(wanted, test) => {
                 let passed = self.passes(*wanted, test);
                 self.line(format_args!("kept = kept & ~(live & {passed});"));

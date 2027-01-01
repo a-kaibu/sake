@@ -3,6 +3,8 @@
 use sake_files::store::Store;
 use sake_files::{Answer, Namespace, Process, Space};
 use sake_linux_core::clone::Entering;
+use sake_linux_core::ipc::shm::Backing;
+use sake_linux_core::ipc::spaces::Spaces;
 use sake_linux_core::userns::table::{Credentials, Fork};
 use sake_linux_core::uts::Names;
 
@@ -16,11 +18,11 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: もう居る番号なら内部の食い違い
     /// - 後: 子は親と同じ開いたものを分け合い、`/proc/<番号>` がある @test(processes_behave_like_linux)
-    pub(crate) fn fork(&mut self, parent: u32, child: u32) -> Answer<()> {
+    pub(crate) fn fork(&mut self, Who { process: parent, thread }: Who, child: u32) -> Answer<()> {
         self.files.fork(Process(child))?;
         self.files.reveal(Process(child), SYSTEM)?;
         self.users.fork(Fork { parent, child });
-        self.hosts.fork(Fork { parent, child });
+        self.hosts.fork(Fork { parent: thread, child });
         self.settle_user(child)?;
         self.settle_host(child)
     }
@@ -60,37 +62,62 @@ impl<S: Store> Disk<S> {
         Ok(())
     }
 
-    /// プロセス `process` を新しい名前空間に入れる。利用者の名前空間が先で、他の名前空間の持ち主はそれになる。
+    /// スレッドを新しい名前空間に入れて、無くなった名前空間の共有メモリの内容の番号を返す。利用者の名前空間が先で、他の名前空間の持ち主はそれになる。
     ///
     /// # 契約
     /// - 拒む: [`Users::create`] の通り
     /// - 後: 新しい名前空間に居て、`/proc/<番号>/ns` がそれを指す @test(namespaces_look_like_linux)
-    pub(crate) fn enter(&mut self, process: u32, own: Credentials, entering: Entering) -> Result<(), Entry> {
+    pub(crate) fn enter(&mut self, Who { process, thread }: Who, own: Credentials, entering: Entering, ipc: &mut Spaces) -> Result<Vec<Backing>, Entry> {
         if entering.user {
             self.users.create(process, own).map_err(Entry::Refused)?;
             self.settle_user(process).map_err(Entry::Files)?;
         }
         if entering.uts {
-            let names = self.host_names(process);
-            self.hosts.create(process, self.users.place(process), names);
-            self.settle_host(process).map_err(Entry::Files)?;
+            let names = self.host_names(thread);
+            self.hosts.create(thread, self.users.place(process), names);
+            if thread == process {
+                self.settle_host(process).map_err(Entry::Files)?;
+            }
         }
-        Ok(())
+        if !entering.ipc {
+            return Ok(Vec::new());
+        }
+        let gone = ipc.create(thread, self.users.place(process));
+        if thread == process {
+            self.settle_ipc(process, ipc).map_err(Entry::Files)?;
+        }
+        Ok(gone)
     }
 
-    /// プロセス `process` の見る機械と領域の名前。
-    pub(crate) fn host_names(&self, process: u32) -> Names {
-        match self.hosts.names(process) {
+    /// IPC の名前空間の表の通りに、`/proc/<番号>/ns/ipc` を合わせる。長のスレッドの名前空間を指す。
+    pub(crate) fn settle_ipc(&mut self, process: u32, ipc: &Spaces) -> Answer<()> {
+        let space = match ipc.number(process) {
+            Some(number) => Namespace { space: Space::Ipc, number },
+            None => Namespace::initial(Space::Ipc),
+        };
+        self.files.join_namespace(Process(process), space, SYSTEM)
+    }
+
+    /// スレッド `thread` の見る機械と領域の名前。
+    pub(crate) fn host_names(&self, thread: u32) -> Names {
+        match self.hosts.names(thread) {
             Some(names) => names.clone(),
             None => Names { node: NODE_NAME.to_bytes().to_vec(), domain: DOMAIN_NAME.to_bytes().to_vec() },
         }
     }
 
     /// 名前の名前空間の表の通りに、`/proc/<番号>/ns/uts` を合わせる。
-    fn settle_host(&mut self, process: u32) -> Answer<()> {
+    pub(crate) fn settle_host(&mut self, process: u32) -> Answer<()> {
         let Some(number) = self.hosts.number(process) else { return Ok(()) };
         self.files.join_namespace(Process(process), Namespace { space: Space::Uts, number }, SYSTEM)
     }
+}
+
+/// 名前空間を移るスレッドと、そのプロセス。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Who {
+    pub(crate) process: u32,
+    pub(crate) thread: u32,
 }
 
 /// 名前空間に入れない理由。

@@ -165,45 +165,6 @@ pub(in crate::shading) enum Lod {
     Gradients(Read, Read),
 }
 
-/// 標本する命令。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(in crate::shading) struct Sample {
-    /// 書く先。
-    pub(in crate::shading) to: Write,
-    /// 座標。
-    pub(in crate::shading) at: Read,
-    /// 資源の口。
-    pub(in crate::shading) view: usize,
-    /// 標本の並べ替え。
-    pub(in crate::shading) parts: [usize; PARTS],
-    /// 取り方の口。
-    pub(in crate::shading) sampler: usize,
-    /// 段の決め方。
-    pub(in crate::shading) lod: Lod,
-    /// 比べる標本の基準の値。
-    pub(in crate::shading) reference: Option<Read>,
-    /// 列・行・奥行きの、テクセルの番号に足すずれ。
-    pub(in crate::shading) moved: [i32; 3],
-}
-
-
-/// テクスチャのテクセルを整数の番地で読む命令 (ld)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(in crate::shading) struct TexelLoad {
-    /// 書く先。
-    pub(in crate::shading) to: Write,
-    /// 番地。要素は列・行・奥行きか枚・段。
-    pub(in crate::shading) at: Read,
-    /// 資源の口。
-    pub(in crate::shading) view: usize,
-    /// テクセルの並べ替え。
-    pub(in crate::shading) parts: [usize; PARTS],
-    /// 列・行・奥行きに足すずれ。
-    pub(in crate::shading) offset: [i32; 3],
-    /// 資源の口の宣言した次元。
-    pub(in crate::shading) form: Form,
-}
-
 /// システムの作る入力の値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::shading) enum System {

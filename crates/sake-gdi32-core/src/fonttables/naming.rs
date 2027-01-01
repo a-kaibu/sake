@@ -19,7 +19,8 @@ const CODE_PAGE_RANGES: [usize; 2] = [78, 82];
 /// # 契約
 /// - 拒む: 版 0 (コードページの印が無い) か、短い表なら `None`
 /// - 後: ulUnicodeRange1 から 4 と ulCodePageRange1・2 の順の六つの語 @kani(gdi_font_signature) @test(sake::guests texttable::the_default_host_matches_windows)
-pub(super) fn signature(os2: &Reader<'_>) -> Option<[u32; 6]> {
+#[must_use]
+pub fn signature(os2: &Reader<'_>) -> Option<[u32; 6]> {
     if os2.u16(0)? == 0 {
         return None;
     }

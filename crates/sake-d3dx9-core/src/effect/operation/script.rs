@@ -4,7 +4,7 @@ use sake_save::Save;
 
 use super::saving::{Action, Slot};
 use super::validate::{Check, Declared};
-use super::{Answered, EffectCase, Gone, Next, refused};
+use super::{Answered, Copied, EffectCase, Gone, Next, refused};
 use crate::effect::apply::calls::Call;
 use crate::effect::{Effect, Effects};
 use crate::sprite::operation::{Given, Method};
@@ -62,6 +62,13 @@ pub enum Item {
     Block(Slot, Action),
     /// テクニックを確かめる時の呼び出しと手順。
     Check(Check),
+    /// 文字列の写しを値の語に置く。
+    Keep {
+        /// 値の語の場所。
+        at: u32,
+        /// NUL を除く中身。
+        text: Vec<u8>,
+    },
 }
 
 /// 戻りで番地を受け取るもの。
@@ -77,13 +84,13 @@ pub enum Made {
     Checked,
 }
 
-/// 作るときに呼ぶもの (次に呼ぶ順の逆)。装置の AddRef、シェーダーを作り、作った順に読み戻して、そのたびに装置を一つ Release する。
+/// 作るときに呼ぶもの (次に呼ぶ順の逆)。装置の AddRef、シェーダーを `creation` の順に作り、番号の順に読み戻して、そのたびに装置を一つ Release する。
 ///
 /// @test(effect::tests::the_script_makes_and_drops_each_shader_once)
-pub fn created(shaders: usize) -> Option<Vec<Item>> {
-    let count = sake_num::len32(shaders)?;
+pub fn created(creation: &[u32]) -> Option<Vec<Item>> {
+    let count = sake_num::len32(creation.len())?;
     let mut items = vec![Item::AddRef];
-    items.extend((0..count).map(Item::Create));
+    items.extend(creation.iter().copied().map(Item::Create));
     for index in 0..count {
         items.extend([Item::FunctionSize(index), Item::Device(index), Item::Function(index), Item::Release]);
     }
@@ -148,7 +155,21 @@ fn method(effect: &Effect, item: &Item) -> Option<Method> {
             call(effect.blocks.get(&slot).copied()?, slot_of, Vec::new())
         }
         Item::Check(ref check) => check.method(effect)?,
+        // 装置の呼び出しでないので [`copy`] が先に取り出す。
+        Item::Keep { .. } => return None,
     })
+}
+
+/// `address` の効果の次に呼ぶものが文字列の写しなら、取り出す。
+///
+/// @test(sake::guests d3dxfxblock::the_default_host_matches_windows)
+pub fn copy(effects: &mut Effects, address: u32) -> Option<Copied> {
+    let effect = effects.each.get_mut(&address)?;
+    if !matches!(effect.script.last(), Some(Item::Keep { .. })) {
+        return None;
+    }
+    let Item::Keep { at, text } = effect.script.pop()? else { return None };
+    Some(Copied { effect: address, at, text })
 }
 
 /// `address` の効果の次の呼び出し。最後の呼び出しの後の効果は忘れる。
@@ -180,7 +201,8 @@ pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
         | Item::Apply(_)
         | Item::BeginRecord
         | Item::Block(..)
-        | Item::Check(_) => None,
+        | Item::Check(_)
+        | Item::Keep { .. } => None,
     };
     let gone = if over { effects.each.remove(&address).map(|effect| Gone { block: effect.block, handles: effect.handles, copies: effect.copies.into_values().collect() }) } else { None };
     Some(Popped { method, made, gone })

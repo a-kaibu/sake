@@ -3,8 +3,10 @@
 //! 語の並びは d3d11TokenizedProgramFormat.hpp (Windows SDK) のもの。受けるのは、実機と答えを比べた命令だけで、他は読まない。
 
 mod operations;
+mod textures;
 
-pub(super) use self::operations::{Unary, Binary, Lod, Sample, System, TexelLoad};
+pub(super) use self::operations::{Unary, Binary, Lod, System};
+pub(super) use self::textures::{Sample, TexelLoad, SizeAsk, Answer, Gather, Shift};
 
 mod step;
 
@@ -46,6 +48,10 @@ pub enum Stage {
 /// 資源の口の宣言した次元。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Form {
+    /// 1D の一枚。
+    Line,
+    /// 1D の枚の並び。
+    Lines,
     /// 2D の一枚。
     Plane,
     /// 2D の枚の並び。
@@ -54,6 +60,20 @@ pub enum Form {
     Volume,
     /// 立方体。
     Cube,
+}
+
+impl Form {
+    /// 1D のテクスチャかその枚の並びか。
+    ///
+    /// # 契約
+    /// - 後: [`Form::Line`] と [`Form::Lines`] だけが真 @test(a_line_keeps_only_its_column_and_slice)
+    #[must_use]
+    pub const fn is_line(self) -> bool {
+        match self {
+            Form::Line | Form::Lines => true,
+            Form::Plane | Form::Planes | Form::Volume | Form::Cube => false,
+        }
+    }
 }
 
 /// 読んだシェーダー。
@@ -135,7 +155,7 @@ impl Recipe {
         self.buffers.clone()
     }
 
-    /// 標本する 2D の資源の口。
+    /// 読む資源の口。
     ///
     /// # 契約
     /// - 後: 宣言の順 @test(the_used_shaders_are_read)
@@ -172,7 +192,7 @@ impl Recipe {
                 Step::One(Unary::Move, to, read) if matches!(to.place, Some(Place::Output(_))) => (to, Self::copied(*to, read, &fresh)),
                 Step::One(_, to, _) | Step::Two(_, to, ..) | Step::Mad(to, ..) | Step::Choose(to, ..) | Step::Dot(_, to, ..) => (to, None),
                 Step::Return => continue,
-                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => return false,
+                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Gather(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => return false,
             };
             match to.place {
                 Some(Place::Output(_)) => match holds {
@@ -233,15 +253,6 @@ impl Recipe {
     #[must_use]
     pub fn samplers(&self) -> &[u32] {
         &self.pickers
-    }
-
-    /// 標本の命令ごとの、読む口の組と、基準と比べるか。
-    ///
-    /// # 契約
-    /// - 後: 命令の順 @test(sake::guests d3d11compare::the_default_host_matches_windows)
-    #[must_use]
-    pub fn taps(&self) -> Vec<Tap> {
-        self.steps.iter().filter_map(|step| if let Step::Sample(sample) = step { Some(Tap { view: sample.view, sampler: sample.sampler, compared: sample.reference.is_some() }) } else { None }).collect()
     }
 
     /// 書く順番の無い見え方の口。

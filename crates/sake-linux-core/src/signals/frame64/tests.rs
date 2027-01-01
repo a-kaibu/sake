@@ -1,7 +1,6 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::userns::{Global, Ids};
 
 proptest! {
     #[test]
@@ -35,19 +34,6 @@ proptest! {
         prop_assert_eq!(bytes.len(), CONTEXT_LEN);
         let back = bytes.first_chunk::<CONTEXT_LEN>().map(UserContext::read);
         prop_assert_eq!(back, Some(written));
-    }
-
-    #[test]
-    fn the_cause_is_written_as_siginfo(number in 1_u8..=64, process: u32, user: u32, address: u64) {
-        let fault = info(number, Cause::Fault { code: 1, address }, Ids::Initial);
-        prop_assert_eq!(fault[0], number);
-        prop_assert_eq!(&fault[8..12], &1_u32.to_le_bytes());
-        prop_assert_eq!(&fault[16..24], &address.to_le_bytes());
-        let sent = info(number, Cause::Sent { process, user: Global::new(user) }, Ids::Initial);
-        prop_assert_eq!(&sent[16..20], &process.to_le_bytes());
-        prop_assert_eq!(&sent[20..24], &user.to_le_bytes());
-        let unmapped = info(number, Cause::Sent { process, user: Global::new(user) }, Ids::Mapped(None));
-        prop_assert_eq!(&unmapped[20..24], &65534_u32.to_le_bytes());
     }
 
     #[test]

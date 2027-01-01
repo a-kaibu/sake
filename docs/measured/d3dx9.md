@@ -439,3 +439,30 @@ BeginPass の呼び出しは、確かめない時と次の点が違う。
 - パスの無いテクニックは S_OK。NULL は今のテクニック。Begin と End の間と、どの名前でもない文字列は D3DERR_INVALIDCALL。今のテクニックは変わらない。
 - FindNextValidTechnique は、渡したテクニックの次から順に確かめ、初めに成功したもののハンドルを書いて S_OK を返す。無ければ NULL を書いて S_FALSE。NULL は初めから。
 - IsParameterUsed は、テクニックのパスの状態の値、式の入力、シェーダーの定数と前処理の入力、サンプラーの状態が指す、一番上の引数だけが TRUE。欄と要素は使われていても FALSE。NULL のテクニックは今のテクニック。
+
+## ID3DXEffect の残りの方法 (guest/d3dxfxmore.golden、d3dx9_35)
+
+- QueryInterface は IUnknown と {F6CEB4B3-4E4C-40DD-B883-8D8DE5EA0CD5} だけに答えて参照を足す。他の IID では E_NOINTERFACE で、出力先に何も書かない。
+- GetPool は NULL を書いて S_OK。出力先が NULL なら D3DERR_INVALIDCALL。
+- コンパイル済みの効果は関数を持たない。GetFunction と GetFunctionByName は NULL、GetFunctionDesc は E_FAIL で何も書かない。
+- GetPixelShader と GetVertexShader は、型の合うシェーダー一つの引数にだけ答え、AddRef したシェーダー (NULL の引数は NULL) を返す。配列、他の型、テクニックやパスのハンドル、出力先が NULL は D3DERR_INVALIDCALL。
+- 装置に作らせる順はファイルのオブジェクトの並びの順、その後にリソースのシェーダー。読み戻しと Release の順は、シェーダーの引数の順、その後に残り。
+- パスの状態は `psa[0]` のように配列の要素を指すシェーダーの引数を持てる。IsParameterUsed は、シェーダーの引数を指す状態の引数も使うと答える。
+- SetArrayRange は、始まりと終わりがどちらも要素の数以下なら S_OK (配列でなければ要素は 0)。送る定数は変わらない。テクニックのハンドルを渡すと実機は落ちる。
+- SetRawValue の並びは定数レジスタと同じ。スカラーとベクトルは 16 バイト、行列は 64 バイトで列ごとに 16 バイト (row_major も同じ)、配列と構造体は中身を順に並べる。並びの外と空きは捨てる。真偽値は非 0 が 1。書かなくても CommitChanges が引数を送り直す。
+- オブジェクトの引数への SetRawValue は S_OK だが、その後の GetString や GetTexture で実機は落ちる。sake はその引数を使う呼び出しを止める。
+
+## ID3DXEffect のパラメーターブロック (guest/d3dxfxblock.golden)
+
+- BeginParameterBlock は記録中と、Begin と End の間では D3DERR_INVALIDCALL。記録中でない EndParameterBlock は NULL。
+- 記録中の Set 系と SetValue、SetString、SetTexture、SetRawValue は S_OK を返して値を変えない。SetTechnique はすぐ変わり、記録されない。
+  引数が違う呼び出しは失敗し、記録されない。
+- 記録するのは書いた語だけ (配列の一部を書けば、その一部)。中身は記録の時に写す。
+- SetTexture は記録の時に AddRef し、DeleteParameterBlock で Release する。同じものを置く適用は何もしない。
+- ID3DXEffect::Begin は記録をやめる。やめた記録の参照は次の BeginParameterBlock で返す。
+- 何も記録していないブロックと NULL と名前の ApplyParameterBlock は D3DERR_INVALIDCALL。記録中の適用は、中身を記録する。
+- 記録した SetRawValue は、位置と長さを入れ替えて呼び直される (位置 8、長さ 32 で記録すると、位置 32 に 8 バイトを書く)。
+  写すのは長さの分だけで、その先は実機ではヒープの中身になる。sake は 0 を書く。
+- Release はブロックと記録の持つ参照、状態のブロック、シェーダー、引数の持つテクスチャの順に返す。
+- 消したブロックのハンドルは、実機では解放した場所を読み、他のブロックの中身になることがある。番地もヒープしだいで使い回される。
+  sake は消したハンドルに D3DERR_INVALIDCALL を返し、ハンドルを使い回さない。消していないブロックの中身は変わらない。

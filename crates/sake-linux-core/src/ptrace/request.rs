@@ -93,6 +93,12 @@ pub enum Request {
     Information,
     /// PTRACE_SETSIGINFO。
     SetInformation,
+    /// PTRACE_PEEKSIGINFO。
+    PeekInformation,
+    /// PTRACE_GETSIGMASK。
+    Mask,
+    /// PTRACE_SETSIGMASK。
+    SetMask,
     /// PTRACE_GETREGSET。
     RegisterSet,
     /// PTRACE_SETREGSET。
@@ -103,7 +109,8 @@ pub enum Request {
     Floats(Regset),
     /// PTRACE_SETFPREGS・PTRACE_SETFPXREGS。
     SetFloats(Regset),
-    /// その形のプロセスには無い頼み (x86-64 の PTRACE_GETFPXREGS・PTRACE_SETFPXREGS)。止まっている相手には EIO。
+    /// その形のプロセスには無い頼み (x86-64 の PTRACE_GETFPXREGS・PTRACE_SETFPXREGS、Arm64 の PEEKUSER・GETREGS などの
+    /// x86 だけの頼み)。止まっている相手には EIO。
     Absent,
 }
 
@@ -123,6 +130,10 @@ impl Request {
                 18 | 19 => return Some(Request::Absent),
                 _ => {}
             }
+        }
+        // (Arm64 は arch_ptrace が一般の頼みだけを扱う。レジスタは REGSET で読み書きする)
+        if matches!(layout, Layout::Arm64) && matches!(number, 3 | 6 | 12..=15 | 18 | 19) {
+            return Some(Request::Absent);
         }
         Some(match number {
             0 => Request::TraceMe,
@@ -148,6 +159,9 @@ impl Request {
             0x4203 => Request::SetInformation,
             0x4204 => Request::RegisterSet,
             0x4205 => Request::SetRegisterSet,
+            0x4209 => Request::PeekInformation,
+            0x420A => Request::Mask,
+            0x420B => Request::SetMask,
             0x420E => Request::CallInformation,
             0x4206 => Request::Seize,
             0x4207 => Request::Interrupt,

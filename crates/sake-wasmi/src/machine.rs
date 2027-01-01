@@ -16,7 +16,7 @@ use sake_wasm::abi::{LINK_SLOTS, LINK_TAGS, Linked, Running, Slot, Stored};
 use sake_wasm::batch::{Batch, export_name};
 use sake_wasm::dispatch::Chain;
 use sake_wasm::helpers::BadCall;
-use wasmi::{Error, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedFunc, TypedResumableCall, TypedResumableCallHostTrap, Val};
+use wasmi::{Error, Func, Linker, Memory, MemoryType, Module, Nullable, Ref, RefType, Store, Table, TableType, TypedFunc, TypedResumableCall, TypedResumableCallHostTrap, Val};
 mod region;
 use region::WASM_PAGE;
 pub use region::WasmiRegion;
@@ -133,6 +133,8 @@ pub(crate) struct Machine {
     memory: Memory,
     /// つなぎの表 `env.links`。
     links: Table,
+    /// ブロックを置いていない欄の関数 ([`sake_wasm::chain::MISS_EXPORT`])。
+    miss: Func,
     /// 関数を置いた欄 (外すときに空にする)。
     linked: Vec<u32>,
     /// つなぎを外せなかった (以後は呼ばない)。
@@ -151,8 +153,8 @@ impl Machine {
     /// - 後: 何も読み込んでいない土台 @test(baseline_blocks_with_the_fast_path_run_the_same)
     /// - 失敗: 何も変えない @test(baseline_blocks_with_the_fast_path_run_the_same)
     pub(crate) fn new(setup: Setup) -> Result<Machine, Failure> {
-        let Parts { engine, linker, memory, links, shared } = build(&[], setup)?;
-        Ok(Machine { setup, engine, linker, shared: Rc::new(Common { len: Cell::new(0), cell: RefCell::new(shared) }), memory, links, linked: Vec::new(), broken: false, live: 0, held: 0, copied: Copied::Nothing })
+        let Parts { engine, linker, memory, links, miss, shared } = build(&[], setup)?;
+        Ok(Machine { setup, engine, linker, shared: Rc::new(Common { len: Cell::new(0), cell: RefCell::new(shared) }), memory, links, miss, linked: Vec::new(), broken: false, live: 0, held: 0, copied: Copied::Nothing })
     }
 
     /// Store を作り直す (読み込んだ module を全て解放する)。今の領域の内容は写して残し、
@@ -167,10 +169,10 @@ impl Machine {
         let mut shared = common.cell.try_borrow_mut().map_err(|_| Failure::State)?;
         // 前の Store のゲストのメモリから直に写す (別の Vec へ一度写すと、作り直しの間にゲストのメモリが三つ並ぶ)。
         let whole = shared.guest.data(&shared.store);
-        let Parts { engine, linker, memory, links, shared: fresh } = build(whole.get(..used).unwrap_or(whole), self.setup)?;
+        let Parts { engine, linker, memory, links, miss, shared: fresh } = build(whole.get(..used).unwrap_or(whole), self.setup)?;
         *shared = fresh;
         drop(shared);
-        (self.engine, self.linker, self.memory, self.links) = (engine, linker, memory, links);
+        (self.engine, self.linker, self.memory, self.links, self.miss) = (engine, linker, memory, links, miss);
         (self.linked, self.broken, self.live, self.held, self.copied) = (Vec::new(), false, 0, 0, Copied::Nothing);
         Ok(())
     }
@@ -232,7 +234,7 @@ impl Machine {
     /// つなぎの表の欄 `slot` を空にする。空にできなかったら、以後の呼び出しは全て失敗にする。
     pub(crate) fn unlink_slot(&mut self, slot: Slot) {
         let slot = slot.index();
-        let cleared = self.shared.cell.try_borrow_mut().is_ok_and(|mut shared| self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Null)).is_ok());
+        let cleared = self.shared.cell.try_borrow_mut().is_ok_and(|mut shared| self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Val(self.miss))).is_ok());
         if !cleared {
             self.broken = true;
         }
@@ -243,7 +245,7 @@ impl Machine {
     fn clear(&mut self) -> Result<(), Failure> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| Failure::State)?;
         for slot in self.linked.drain(..) {
-            self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Null)).map_err(|error| Failure::Wasmi(Error::from(error)))?;
+            self.links.set(&mut shared.store, u64::from(slot), Ref::Func(Nullable::Val(self.miss))).map_err(|error| Failure::Wasmi(Error::from(error)))?;
         }
         Ok(())
     }

@@ -9,7 +9,7 @@ use super::names::{get_atom_name_w, global_get_atom_name_w};
 use super::{Desk, Scope, add_atom_w, delete_atom, find_atom_w, global_add_atom_w, read_name};
 use crate::atoms::{Atoms, FIRST_STRING_ATOM, Named};
 use crate::codepage::CodePage;
-use crate::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use crate::testing::process;
 
 /// 名前を置く番地と、名前を読み戻す番地。

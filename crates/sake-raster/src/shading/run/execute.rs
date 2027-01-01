@@ -13,47 +13,6 @@ pub(in crate::shading) enum Pause {
 }
 
 impl Machine<'_> {
-    /// 標本の命令 `sample`。
-    ///
-    /// # 契約
-    /// - 後: 並べ替えた標本を書いた @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    pub(super) fn sample<S: Sampling>(&mut self, sample: &Sample, live: &Lane, from: &S) {
-        let at = self.register(&sample.at);
-        let reference = sample.reference.map(|reference| self.read(&reference, 0));
-        let reference = reference.as_ref();
-        let found = match &sample.lod {
-            Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes, reference, sample.moved),
-            Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0)), reference, sample.moved),
-            Lod::Zero => from.sample(sample.view, sample.sampler, &at, Level::Given(&NONE), reference, sample.moved),
-            Lod::Biased(bias) => from.sample(sample.view, sample.sampler, &at, Level::Biased(&self.read(bias, 0)), reference, sample.moved),
-            Lod::Gradients(across, down) => from.sample(sample.view, sample.sampler, &at, Level::Gradients(&self.register(across), &self.register(down)), reference, sample.moved),
-        };
-        let made = sample.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
-        self.write(&sample.to, &made, live);
-    }
-
-    /// テクセルを読む命令 `load`。
-    ///
-    /// # 契約
-    /// - 後: ずれを足した番地のテクセルを並べ替えて書いた。枚の並びでも立体でもない資源の奥行きの番地は読まない @test(sake::guests d3d11fetch::the_default_host_matches_windows)
-    fn load_texel<S: Sampling>(&mut self, load: &TexelLoad, live: &Lane, from: &S) {
-        let [across, down, deep] = load.offset;
-        let mut at = [0, 1, 2, 3].map(|part| self.integer(&load.at, part));
-        let moves = [across, down, if load.form == Form::Volume { deep } else { 0 }];
-        for (at, moved) in at.iter_mut().zip(moves) {
-            for at in at.iter_mut() {
-                *at = at.wrapping_add_signed(moved);
-            }
-        }
-        if load.form == Form::Plane {
-            let [_, _, deep, _] = &mut at;
-            *deep = NONE;
-        }
-        let found = from.texel(load.view, &at);
-        let made = load.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
-        self.write(&load.to, &made, live);
-    }
-
     /// 入力から終わりまで進める。
     ///
     /// # 契約
@@ -123,6 +82,8 @@ impl Machine<'_> {
                 }
                 Step::Sample(sample) => self.sample(sample, &live, from),
                 Step::Texel(load) => self.load_texel(load, &live, from),
+                Step::Size(ask) => self.size(ask, &live, from),
+                Step::Gather(gather) => self.gather(gather, &live, from),
                 Step::Store(slot, at, value) => {
                     let element = self.integer(at, 0);
                     let value = self.integer(value, 0);

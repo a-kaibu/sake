@@ -4,7 +4,7 @@ use super::operation::Kept;
 use super::lookup::{Child, Item, PassAt};
 use super::operation::script::{self, Item as Called};
 use super::parse::{self, Refusal, TAG};
-use super::{Compiled, Effect, Parameter, Pass, Table, Technique, image};
+use super::{Compiled, Effect, Effects, Parameter, Pass, Table, Technique, image};
 
 fn named(name: &[u8], children: Vec<u32>, elements: u32) -> Parameter {
     Parameter { name: name.to_vec(), semantic: name.to_ascii_uppercase(), children, elements, ..Parameter::default() }
@@ -17,7 +17,7 @@ fn sample() -> Table {
     let parameters = vec![named(b"a", vec![1], 0), named(b"b", Vec::new(), 0), named(b"list", vec![3, 4], 2), named(b"list", Vec::new(), 0), named(b"list", Vec::new(), 0), named(b"n", Vec::new(), 0), c];
     let passes = vec![Pass { name: b"p0".to_vec(), annotations: vec![5], ..Pass::default() }, Pass::default()];
     let techniques = vec![Technique { name: b"t".to_vec(), annotations: Vec::new(), passes }, Technique::default()];
-    Table { values: Vec::new(), texts: Vec::new(), parameters, top: vec![0, 2, 6], techniques, shaders: vec![Compiled { vertex: true, code: vec![1, 2, 3] }, Compiled { vertex: false, code: vec![4; 8] }] }
+    Table { values: Vec::new(), texts: Vec::new(), bound: Vec::new(), creation: vec![0, 1], parameters, top: vec![0, 2, 6], techniques, shaders: vec![Compiled { vertex: true, code: vec![1, 2, 3] }, Compiled { vertex: false, code: vec![4; 8] }] }
 }
 
 #[test]
@@ -85,8 +85,19 @@ proptest! {
     }
 
     #[test]
+    fn only_a_string_copy_is_taken_from_the_script(text in proptest::collection::vec(1_u8..=255, 0..8), at in 0_u32..16) {
+        let mut effects = Effects::default();
+        let effect = Effect { script: vec![Called::Keep { at, text: text.clone() }, Called::AddRef], ..Effect::default() };
+        effects.each.insert(1, effect);
+        prop_assert!(script::copy(&mut effects, 1).is_none());
+        prop_assert!(effects.each.get_mut(&1).and_then(|effect| effect.script.pop()) == Some(Called::AddRef));
+        prop_assert_eq!(script::copy(&mut effects, 1).map(|copied| (copied.at, copied.text)), Some((at, text)));
+        prop_assert!(script::copy(&mut effects, 1).is_none());
+    }
+
+    #[test]
     fn the_script_makes_and_drops_each_shader_once(count in 0_usize..20) {
-        let made = script::created(count).unwrap_or_default();
+        let made = script::created(&(0..u32::try_from(count).unwrap()).collect::<Vec<_>>()).unwrap_or_default();
         let dropped = script::released(count, &[], Vec::new()).unwrap_or_default();
         for index in 0..u32::try_from(count).unwrap_or_default() {
             prop_assert_eq!(made.iter().filter(|item| **item == Called::Create(index)).count(), 1);

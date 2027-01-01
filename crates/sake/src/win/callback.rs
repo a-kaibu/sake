@@ -12,6 +12,7 @@ mod steps;
 
 pub use arg::Arg;
 
+use sake_kernel32_core::exception::guard::guard_at;
 use sake_kernel32_core::counts::Since;
 use sake_kernel32_core::memory::regions::At as Displaced;
 use sake_kernel32_core::boundary::{Below, Entry, below, entry_below, fixed_gate, padded};
@@ -50,7 +51,7 @@ pub struct Callback {
 
 /// 呼び出し中の手続きの記録。
 #[derive(Clone, Debug, Save)]
-pub(super) struct Saved {
+pub struct Saved {
     then: Then,
     /// 元の関数から戻るときの枠。
     frame: Frame,
@@ -115,7 +116,7 @@ impl Windows {
             env.kernel.continue_thread(thread)?;
             return Ok(());
         }
-        let guard = callback.then.guards().then(|| crate::win::kernel32::seh::guard_at(esp));
+        let guard = callback.then.guards().then(|| guard_at(esp));
         let mut top = Va::new(guard.absent(Absent::Omitted, esp));
         let mut blocks = Vec::new();
         let mut values = Vec::new();
@@ -183,19 +184,6 @@ impl Windows {
         Ok(())
     }
 
-    /// 例外を受け止める登録 `reg` を積んだ呼び出しと、その内側の呼び出しを捨てる。戻り値はその関数の戻り方。
-    /// その呼び出しが無ければ (ゲストが登録を作った) 何も捨てない。
-    pub(super) fn abandon_guarded(&mut self, thread: ThreadId, reg: u32) -> Result<Option<Frame>, End> {
-        let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-        let found = entry.callbacks.iter().rposition(|saved| saved.then.guards() && crate::win::kernel32::seh::guard_at(saved.esp) == reg);
-        let Some(index) = found else { return Ok(None) };
-        let frame = entry.callbacks.get(index).map(|saved| (saved.frame, saved.esp));
-        entry.callbacks.truncate(index);
-        let Some((frame, esp)) = frame else { return Ok(None) };
-        entry.cpu.set_reg(Reg::Esp, esp);
-        Ok(Some(frame))
-    }
-
     /// ゲストの手続きが境界の入口 [`CALLBACK_RETURN`] へ戻ってきた。
     pub(super) fn callback_returned(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
@@ -207,7 +195,7 @@ impl Windows {
         let eax = entry.cpu.reg(Reg::Eax);
         entry.cpu.set_reg(Reg::Esp, saved.esp);
         if saved.then.guards() {
-            self.guard_leave(env, thread, crate::win::kernel32::seh::guard_at(saved.esp))?;
+            self.guard_leave(env, thread, guard_at(saved.esp))?;
         }
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
         let popped = matches!(saved.then, Then::LeafSingle(_) | Then::StepSingle(_)).then(|| sake_cpu::exec::store_single(&mut entry.cpu));
@@ -281,5 +269,18 @@ impl Windows {
             Then::Library => kernel32::dynamic::returned(&mut Ctx::new(self, env, at), result),
             Then::Fls { pending, done } => kernel32::fls::returned(loans, (self, env), thread, pending, done),
         }
+    }
+}
+
+impl ThreadState {
+    /// 例外を受け止める登録 `reg` を積んだ呼び出しと、その内側の呼び出しを捨てる。戻り値はその関数の戻り方。
+    /// その呼び出しが無ければ (ゲストが登録を作った) 何も捨てない。
+    pub(super) fn abandon_guarded(&mut self, reg: u32) -> Option<Frame> {
+        let index = self.callbacks.iter().rposition(|saved| saved.then.guards() && guard_at(saved.esp) == reg)?;
+        let found = self.callbacks.get(index).map(|saved| (saved.frame, saved.esp));
+        self.callbacks.truncate(index);
+        let (frame, esp) = found?;
+        self.cpu.set_reg(Reg::Esp, esp);
+        Some(frame)
     }
 }

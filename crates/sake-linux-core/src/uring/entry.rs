@@ -14,10 +14,6 @@ const OPERATIONS: u8 = 55;
 const FIXED: u8 = 1;
 /// `IOSQE_IO_DRAIN`。
 const DRAIN: u8 = 1 << 1;
-/// `IOSQE_IO_LINK`。
-const LINK: u8 = 1 << 2;
-/// `IOSQE_IO_HARDLINK`。
-const HARD_LINK: u8 = 1 << 3;
 /// `IOSQE_BUFFER_SELECT`。
 const SELECT: u8 = 1 << 5;
 /// `IOSQE_CQE_SKIP_SUCCESS`。
@@ -110,6 +106,8 @@ pub enum Verdict {
         user_data: u64,
         /// 成功なら答えを置かない。
         quiet: bool,
+        /// `operation` の記述子は、登録した表の枠の番号 (`IOSQE_FIXED_FILE`)。
+        fixed: bool,
     },
     /// 受け付けに失敗した。答えを置き、`SUBMIT_ALL` でなければ続きは受け付けない。
     Refused(Completion),
@@ -123,7 +121,7 @@ pub enum Verdict {
 /// - 後: 知らない操作・旗・身分と使わない欄は EINVAL、持たない操作と指定は `Unheld` @test(sake-linux-core uring::tests::judging::entries_are_judged_as_linux_does)
 #[must_use]
 pub fn judge(entry: &Entry) -> Verdict {
-    let refused = |errno: Errno| Verdict::Refused(Completion { user_data: entry.user_data, result: errno.number().cast_signed().wrapping_neg(), flags: 0 });
+    let refused = |errno: Errno| Verdict::Refused(Completion { user_data: entry.user_data, result: errno.number().cast_signed().wrapping_neg(), flags: 0, chain: None, hidden: false });
     if entry.opcode >= OPERATIONS || entry.flags & !FLAGS != 0 {
         return refused(Errno::Invalid);
     }
@@ -136,7 +134,7 @@ pub fn judge(entry: &Entry) -> Verdict {
         // (緩衝の組から選ぶ読みと受け取りは、sake が持たない)
         return if reads || matches!(entry.opcode, network::RECEIVE | network::RECEIVE_MESSAGE) { Verdict::Unheld(entry.opcode) } else { refused(Errno::NotSupported) };
     }
-    if entry.flags & (LINK | HARD_LINK | DRAIN) != 0 {
+    if entry.flags & DRAIN != 0 {
         return Verdict::Unheld(entry.opcode);
     }
     // (優先度の欄を旗に使う操作は、それぞれの確かめで見る)
@@ -146,18 +144,10 @@ pub fn judge(entry: &Entry) -> Verdict {
     }
     let (quiet, fixed) = (entry.flags & SKIP != 0, entry.flags & FIXED != 0);
     if entry.opcode == NOP {
-        return Verdict::Done { completion: Completion { user_data: entry.user_data, result: 0, flags: 0 }, quiet };
+        return Verdict::Done { completion: Completion { user_data: entry.user_data, result: 0, flags: 0, chain: None, hidden: quiet }, quiet };
     }
     match operation::prepare(entry, fixed) {
-        // (記述子は登録できないので、登録した記述子を指す要求の答えは EBADF。受け付けは続く)
-        Ok(operation) => {
-            if fixed && operation.takes_file() {
-                let result = Errno::BadDescriptor.number().cast_signed().wrapping_neg();
-                Verdict::Done { completion: Completion { user_data: entry.user_data, result, flags: 0 }, quiet: false }
-            } else {
-                Verdict::Perform { operation, user_data: entry.user_data, quiet }
-            }
-        }
+        Ok(operation) => Verdict::Perform { operation, user_data: entry.user_data, quiet, fixed: fixed && operation.takes_file() },
         Err(Unprepared::Invalid) => refused(Errno::Invalid),
         Err(Unprepared::BadDescriptor) => refused(Errno::BadDescriptor),
         Err(Unprepared::Unheld) => Verdict::Unheld(entry.opcode),
@@ -170,7 +160,7 @@ pub fn judge(entry: &Entry) -> Verdict {
 /// - 後: NOP・読み書き・fsync・close・ソケット・時間切れ・使えるのを待つことと、それらの取り消し @test(sake-linux-core uring::tests::judging::entries_are_judged_as_linux_does)
 #[must_use]
 pub const fn supported(opcode: u8) -> bool {
-    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | timeout::TIMEOUT | timeout::REMOVE | poll::ADD | poll::REMOVE | poll::CANCEL | network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT | network::CONNECT | network::SHUTDOWN)
+    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_FIXED | operation::WRITE_FIXED | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | timeout::TIMEOUT | timeout::REMOVE | poll::ADD | poll::REMOVE | poll::CANCEL | network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT | network::CONNECT | network::SHUTDOWN)
 }
 
 /// `IORING_REGISTER_PROBE` の答え。`struct io_uring_probe` の先頭 16 バイトと、続く 8 バイトずつの `wanted` 個までの操作。

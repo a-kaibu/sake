@@ -23,9 +23,13 @@ impl Operation for SetTarget {
 
     /// # 契約
     /// - 拒む: 装置の文脈でないか、切り抜きを積んでいるか残しているか、NULL でも同じ装置の面のビットマップ (描く先にするなら BGRA) でもない描く先
-    /// - 後: TARGET の選択肢の無いビットマップは描く先を変えずに D2DERR_INVALID_TARGET を覚える。他は溜めた命令を画素にする頼み @test(sake_d2d1_core::surfaces::tests::a_context_takes_a_new_target) @test(sake::guests d2dswitch::the_default_host_matches_windows)
+    /// - 後: 切り抜きを積んだまま今の描く先を選び直すのは何も変えない @test(sake::guests d2dclipswap::the_default_host_matches_windows)。TARGET の選択肢の無いビットマップは描く先を変えずに D2DERR_INVALID_TARGET を覚える。他は溜めた命令を画素にする頼み @test(sake_d2d1_core::surfaces::tests::a_context_takes_a_new_target) @test(sake::guests d2dswitch::the_default_host_matches_windows)
     fn start(mut surfacing: Surfacing<'_>, (this, image): Self::Args) -> Stepped {
         let held = target(&mut surfacing, this.0)?;
+        // 今の描く先を選び直すのは、切り抜きを積んだままでも何も変えない。
+        if held.place == Place::Bound(image.0) && !held.queue.layered() && held.scene.depth() != 0 {
+            return done(0);
+        }
         let whole = Area::whole(held.pixels.into());
         if !matches!(held.place, Place::Context | Place::Bound(_) | Place::Recording(_)) || held.scene.depth() != 0 || held.queue.room(whole) != whole {
             return Err(refused(D2d1Case::UnmeasuredTarget));

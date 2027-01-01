@@ -1,9 +1,14 @@
 //! レジストリの関数が借りるもの、途中で決まる答え、引数の読み方。キーのハンドルを閉じる関数もここにある。
 
+mod lookup;
+
+pub(crate) use lookup::{Need, Unusable};
+
 use sake_kernel32_core::codepage::{self, CodePage};
 use sake_core::end::Broken;
-use sake_kernel32_core::files::chars::Chars;
-pub use sake_kernel32_core::files::chars::{Ansi, Form, Wide};
+use sake_winapi::encoding::Encoding;
+pub use sake_winapi::args::{Ansi, Wide};
+pub use sake_winapi::encoding::Form;
 use sake_kernel32_core::handles::key::{KeyId, KeyRights};
 use sake_kernel32_core::handles::{Handles, Object};
 use sake_num::host_len;
@@ -110,31 +115,6 @@ impl Keys<'_> {
         self.registry.node(id).ok_or(lost())
     }
 
-    /// ハンドルのキー。キーのハンドルでなければ `None`。
-    ///
-    /// # Errors
-    ///
-    /// HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキーと、消したキーのハンドル。
-    pub(crate) fn resolve(&mut self, Hkey(handle): Hkey) -> Result<Option<Opened>, Halt> {
-        let root = match handle {
-            HKEY_CURRENT_USER => Root::User,
-            // 64 ビットのプロセスの既定の見え方は 64 ビットの方 (guest/x64guid.golden)。
-            HKEY_LOCAL_MACHINE if self.wide => Root::Machine64,
-            HKEY_LOCAL_MACHINE => Root::Machine,
-            PREDEFINED_FIRST.. => return Err(refused(RegistryCase::OtherPredefinedKey)),
-            _ => {
-                let Some(Object::Key(id, rights)) = self.handles.get(Handle(handle)) else { return Ok(None) };
-                return if self.registry.node(id).is_some() { Ok(Some(Opened { id, rights })) } else { Err(refused(RegistryCase::DeletedKeyHandle)) };
-            }
-        };
-        Ok(Some(Opened { id: self.root(root), rights: KeyRights::ALL }))
-    }
-
-    /// ハンドルのキー。キーのハンドルでなければ ERROR_INVALID_HANDLE。
-    pub(crate) fn opened(&mut self, key: Hkey) -> Result<Opened, Stop> {
-        self.resolve(key)?.ok_or(Stop::Told(WinError::INVALID_HANDLE))
-    }
-
     /// 中身を全て知っているキーか確かめる。
     ///
     /// # Errors
@@ -166,17 +146,17 @@ impl Keys<'_> {
     /// # Errors
     ///
     /// 読めない名前、255 文字 (A 版はバイト) を超える名前、A 版のコードページで変換できない名前。
-    pub(crate) fn name(&mut self, chars: Chars, at: Va) -> Result<Vec<u16>, Halt> {
+    pub(crate) fn name(&mut self, chars: Encoding, at: Va) -> Result<Vec<u16>, Halt> {
         if at.get() == 0 {
             return Ok(Vec::new());
         }
         let room = MAX_NAME.saturating_add(1);
         let name = match chars {
-            Chars::Ansi => match refuse_fault(self.guest.c_string(at, room), RegistryCase::UnreadableName)? {
+            Encoding::Ansi => match refuse_fault(self.guest.c_string(at, room), RegistryCase::UnreadableName)? {
                 Some(bytes) => Some(codepage::wide(&bytes, self.code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleName))?),
                 None => None,
             },
-            Chars::Wide => refuse_fault(self.guest.wide_string(at, room), RegistryCase::UnreadableName)?,
+            Encoding::Wide => refuse_fault(self.guest.wide_string(at, room), RegistryCase::UnreadableName)?,
         };
         name.ok_or_else(|| refused(RegistryCase::NameOver255))
     }
@@ -247,12 +227,12 @@ pub fn reg_close_key(keys: Keys<'_>, (Hkey(key),): (Hkey,)) -> Result<Answer, Ha
 /// `RegFlushKey(キー)`。sake のレジストリはプロセスの中だけにあるので、書き出すものは無い。
 ///
 /// # 契約
-/// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキーと、消したキーのハンドル
-/// - 後: キーなら 0、キーでないハンドルは ERROR_INVALID_HANDLE @test(a_key_handle_closes_once) @test(sake::guests registry::the_default_host_matches_windows)
+/// - 拒む: HKEY_CURRENT_USER・HKEY_LOCAL_MACHINE 以外の予め決まったキー
+/// - 後: キーなら 0、消したキーは ERROR_KEY_DELETED、キーでないハンドルは ERROR_INVALID_HANDLE @test(a_key_handle_closes_once) @test(sake::guests regdead::the_default_host_matches_windows) @test(sake::guests registry::the_default_host_matches_windows)
 ///
 /// # Errors
 ///
 /// 上の拒むもの。
 pub fn reg_flush_key(mut keys: Keys<'_>, (key,): (Hkey,)) -> Result<Answer, Halt> {
-    finish(keys.opened(key).map(|_| ()))
+    finish(keys.opened(key, Need::Nothing).map(|_| ()))
 }

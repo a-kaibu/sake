@@ -3,7 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
-use super::{Credentials, PRIVATE, Permission};
+use super::{Caller, Credentials, PRIVATE, Permission};
 use crate::errno::Errno;
 
 /// 無ければ作る (`IPC_CREAT`)。
@@ -74,7 +74,7 @@ impl<T> Table<T> {
     /// # 契約
     /// - 拒む: 無くて `IPC_CREAT` が無ければ ENOENT、在って `IPC_CREAT` と `IPC_EXCL` なら EEXIST、権限が足りなければ EACCES、一杯なら ENOSPC
     /// - 後: 在る番号か、作ること @test(sake-linux-core ipc::tests::keys_name_one_object)
-    pub fn find(&self, Get { key, flags, most }: Get, caller: Credentials) -> Result<Found, Errno> {
+    pub fn find(&self, Get { key, flags, most }: Get, caller: Caller) -> Result<Found, Errno> {
         if key != PRIVATE {
             for (&place, (round, entry)) in &self.entries {
                 if entry.permission.key == key {
@@ -157,6 +157,16 @@ impl<T> Table<T> {
     pub fn at(&self, place: u32) -> Result<(u32, &Entry<T>), Errno> {
         let place = place % PLACES;
         self.entries.get(&place).map(|(round, entry)| (identifier(*round, place), entry)).ok_or(Errno::Invalid)
+    }
+
+    /// 在るもの全てと、その番号。
+    pub fn numbered(&self) -> impl Iterator<Item = (u32, &Entry<T>)> {
+        self.entries.iter().map(|(&place, (round, entry))| (identifier(*round, place), entry))
+    }
+
+    /// `keep` が偽を返したものを消す。
+    pub fn retain(&mut self, mut keep: impl FnMut(&mut Entry<T>) -> bool) {
+        self.entries.retain(|_, (_, entry)| keep(entry));
     }
 
     /// 鍵 `key` のもの。

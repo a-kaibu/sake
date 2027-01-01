@@ -13,6 +13,7 @@ use crate::collections::{self, rows};
 use crate::fonts::{Collections, FaceKey, FamilyRow, Look, Texts};
 
 pub mod calls;
+pub mod faces;
 #[cfg(test)]
 mod tests;
 

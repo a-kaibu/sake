@@ -5,6 +5,7 @@
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_mac_core::accounts::{self, Lookup, Room};
 use sake_mac_core::identity;
 use sake_process::input::Input;
 
@@ -27,6 +28,28 @@ pub struct Loaded {
     pub exports: Vec<(&'static [u8], u64)>,
     /// `_dyld_get_image_name` が返した文字列。
     pub name: Option<u64>,
+    /// 巻き戻しの表 (始めに要る時に読む)。
+    pub unwind: Option<std::rc::Rc<Image>>,
+}
+
+/// 実行ファイルの巻き戻しの表の写し。
+#[derive(Debug)]
+pub struct Image {
+    /// Mach-O の頭の番地。
+    pub base: u64,
+    /// `__unwind_info`。
+    pub unwind_info: Vec<u8>,
+    /// `__eh_frame` の番地と中身。
+    pub eh_address: u64,
+    pub eh_frame: Vec<u8>,
+}
+
+impl Image {
+    /// 表を引く形。
+    pub(super) fn tables(&self) -> sake_mac_unwind::Tables<'_> {
+        let eh_frame = sake_mac_unwind::Section { data: &self.eh_frame, address: self.eh_address };
+        sake_mac_unwind::Tables { base: self.base, unwind_info: &self.unwind_info, eh_frame }
+    }
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -64,6 +87,30 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn host_name(&mut self, at: u64, length: u64) -> Result<u64, Stop> {
         self.store(at, &identity::hostname(length))?;
         Ok(0)
+    }
+
+    /// `getpwuid_r(uid, pwd, buffer, size, result)`: 利用者が居なければ `result` に 0 を置いて 0 を返し、入れ物が
+    /// 小さければ ERANGE を返す。
+    pub(super) fn password_entry(&mut self, uid: u64, (entry, buffer): (u64, u64), (size, result): (u64, u64)) -> Result<u64, Stop> {
+        let identity = self.files.identity();
+        let found = accounts::account(Lookup { asked: sake_num::Clamped::clamped(uid & 0xFFFF_FFFF), user: identity.user, group: identity.group });
+        let written = found.map(|account| accounts::written(&account, Room { at: buffer, size }));
+        match written {
+            Some(Some(done)) => {
+                self.store(buffer, &done.strings)?;
+                self.store(entry, &done.entry)?;
+                self.store(result, &entry.to_le_bytes())?;
+                Ok(0)
+            }
+            Some(None) => {
+                self.store(result, &0u64.to_le_bytes())?;
+                Ok(accounts::TOO_SMALL.into())
+            }
+            None => {
+                self.store(result, &0u64.to_le_bytes())?;
+                Ok(0)
+            }
+        }
     }
 
     /// `uname(name)`。

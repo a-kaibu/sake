@@ -2,7 +2,9 @@
 
 mod held;
 pub use held::Kept;
+pub mod block;
 pub mod objects;
+pub mod parameters;
 pub mod queries;
 pub mod run;
 pub mod saving;
@@ -45,6 +47,7 @@ sake_core::cases! {
         DeviceFailed = "装置がシェーダーか状態のブロックを作れない効果",
         BeginFlags = "測っていないフラグの ID3DXEffect::Begin",
         UnmeasuredState = "測っていない状態かシェーダーを持つパスの適用",
+        RawObject = "SetRawValue で書いたオブジェクトの引数を使う呼び出し (実機は落ちる)",
     }
 }
 
@@ -167,6 +170,9 @@ fn advance(screen: &mut Screen<'_>, next: Next) -> Stepped {
     let address = if next.effect == 0 { screen.effects.newest } else { next.effect };
     let answer = validate::settle(screen, ComObject(address))?.absent(Absent::Unset, next.answer);
     let next = Next { effect: address, answer, ..next };
+    if let Some(copied) = script::copy(screen.effects, address) {
+        return Ok(Step::Ask(Request::Keep(copied), Next { made: None, ..next }));
+    }
     Ok(match script::pop(screen.effects, address) {
         Some(Popped { method, made, gone: Some(gone) }) => Step::Ask(Request::Last(method, gone), Next { made, ..next }),
         Some(Popped { method, made, gone: None }) => Step::Ask(Request::Call(method), Next { made, ..next }),
@@ -241,9 +247,9 @@ impl Operation for Create {
         })?;
         let (block, offsets) = image::build(&table).ok_or(refused(EffectCase::BrokenEffect))?;
         let handles = table.items().ok_or(refused(EffectCase::BrokenEffect))?;
-        let script = script::created(table.shaders.len()).ok_or(refused(EffectCase::BrokenEffect))?;
+        let script = script::created(&table.creation).ok_or(refused(EffectCase::BrokenEffect))?;
         let created = vec![0; table.shaders.len()];
-        let effect = Effect { table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, validation: None, probe: None, declared: None, coverage: BTreeMap::new(), blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default() };
+        let effect = Effect { overwritten: sake_ordered::BTreeSet::new(), table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, validation: None, probe: None, declared: None, coverage: BTreeMap::new(), blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default(), parameter_blocks: Vec::new() };
         let created = Created { effect, block, handles };
         Ok(Step::Ask(Request::Create(Box::new(created)), Next { effect: 0, publish: out.get(), answer: 0, made: None }))
     }
@@ -279,7 +285,9 @@ impl Function for Release {
         if left != 0 {
             return Ok(Begun::Answer(left));
         }
-        effect.script = script::released(effect.created.len(), &effect.held_objects(), saving::dropped(&effect.blocks)).ok_or(refused(EffectCase::BrokenEffect))?;
+        let mut first = block::released(effect);
+        first.extend(saving::dropped(&effect.blocks));
+        effect.script = script::released(effect.created.len(), &effect.held_objects(), first).ok_or(refused(EffectCase::BrokenEffect))?;
         Ok(Begun::Run { effect: this.0, answer: 0 })
     }
 }

@@ -55,7 +55,7 @@ pub(in crate::d3d11) fn program(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, stage:
 /// 段 `stage` のシェーダの読むテクスチャと取り方。
 ///
 /// # 契約
-/// - 拒む: 2D の一枚か枚の並びでない資源、宣言と合わない見え方、答えを確かめていない形か取り方なら `End`
+/// - 拒む: 2D の一枚か枚の並びなど宣言で読める次元でない資源、宣言と合わない見え方、答えを確かめていない形か取り方なら `End`
 /// - 後: 口ごとのテクスチャと取り方。結び付いていない資源は `None` @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11sheets::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (Stage, &Recipe)) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End>)]
@@ -71,6 +71,8 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
         // 宣言の次元の見え方だけを読む。
         let form = code.form(slot);
         let wanted = match form {
+            Form::Line => Dimension::Line,
+            Form::Lines => Dimension::Lines,
             Form::Plane => Dimension::Plane,
             Form::Planes => Dimension::Planes,
             Form::Volume => Dimension::Volume,
@@ -104,7 +106,7 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
             }
         };
         let memory = store::contents(ctx, view.resource)?;
-        textures.push((slot, Texture { memory, texels, surfaces, truncates: false }));
+        textures.push((slot, Texture { memory, texels, surfaces, truncates: false, line: form.is_line() }));
     }
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;

@@ -14,6 +14,7 @@ pub mod open;
 pub mod opened;
 pub mod pcm;
 pub mod play;
+pub mod run;
 pub mod position;
 pub mod queue;
 #[cfg(kani)]

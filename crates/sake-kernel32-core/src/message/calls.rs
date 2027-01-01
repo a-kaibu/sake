@@ -5,6 +5,7 @@
 //! - 資源の無い言語は、文を測った番号でだけ測った。初めての言語は ERROR_MUI_FILE_NOT_FOUND、後は
 //!   ERROR_MUI_FILE_NOT_LOADED。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{DataLength, Flags, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -12,7 +13,7 @@ use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use super::inserts::{self, Part};
-use super::{Chosen, Found, Given, Laid, Language, Measured, Placed, Slot, Uncut, Width, ended, find, given_of, language_of, lay_narrow, lay_wide, request_of, slot, speaks};
+use super::{Chosen, Found, Given, Laid, Language, Measured, Placed, Slot, Uncut, block_bytes, ended, find, given_of, language_of, lay_narrow, lay_wide, request_of, slot, speaks};
 use crate::cases::Kernel32Case;
 use crate::codepage::CodePage;
 
@@ -126,11 +127,11 @@ fn inserted(state: &mut dyn Formatting, given: Given, source: Va, arguments: Wor
 }
 
 /// 文を要素にして、置く分を決める。
-fn laid(state: &dyn Formatting, width: Width, units: &[u16], size: u32) -> Result<Laid, Halt> {
+fn laid(state: &dyn Formatting, width: Encoding, units: &[u16], size: u32) -> Result<Laid, Halt> {
     let over = || refused(Kernel32Case::ConversionOver4GiB);
     let placed = match width {
-        Width::Wide => lay_wide(units, size),
-        Width::Narrow => {
+        Encoding::Wide => lay_wide(units, size),
+        Encoding::Ansi => {
             let bytes = state.narrow(units).ok_or_else(|| refused(Kernel32Case::CharNotIn932))?;
             let wide = u32::try_from(units.len()).map_err(|_| over())?;
             lay_narrow(bytes, Measured { len: wide, size })
@@ -147,7 +148,7 @@ fn laid(state: &dyn Formatting, width: Width, units: &[u16], size: u32) -> Resul
 /// `allocate` なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を書いて長さ (空の文は
 /// NULL を書いて ERROR_NO_WORK_DONE で 0、取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、
 /// 全てなら長さ (最後のエラーは変えないが、空の文は ERROR_NO_WORK_DONE)、他は ERROR_INSUFFICIENT_BUFFER で 0。
-fn lay(state: &mut dyn Formatting, width: Width, text: &[u16], Target { allocate, out, size }: Target) -> Result<Answer, Halt> {
+fn lay(state: &mut dyn Formatting, width: Encoding, text: &[u16], Target { allocate, out, size }: Target) -> Result<Answer, Halt> {
     let unwritable = Kernel32Case::MessageBufferUnwritable;
     let buffer = out.at();
     if allocate {
@@ -156,8 +157,8 @@ fn lay(state: &mut dyn Formatting, width: Width, text: &[u16], Target { allocate
             refuse_fault(state.guest().write(buffer, &out.encoded(0)), unwritable)?;
             return Ok(Answer::fail(WinError::NO_WORK_DONE, 0));
         }
-        bytes.extend_from_slice(width.nul());
-        let wanted = width.block(Measured { len, size }).ok_or_else(|| refused(Kernel32Case::ConversionOver4GiB))?;
+        bytes.extend_from_slice(&width.spelled(""));
+        let wanted = block_bytes(width, Measured { len, size }).ok_or_else(|| refused(Kernel32Case::ConversionOver4GiB))?;
         let Some(block) = state.alloc(wanted)? else {
             return Ok(Answer::fail(WinError::NOT_ENOUGH_MEMORY, 0));
         };
@@ -169,7 +170,7 @@ fn lay(state: &mut dyn Formatting, width: Width, text: &[u16], Target { allocate
     if placed == Placed::Nothing {
         return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0));
     }
-    bytes.extend_from_slice(width.nul());
+    bytes.extend_from_slice(&width.spelled(""));
     refuse_fault(state.guest().write(buffer, &bytes), unwritable)?;
     Ok(match placed {
         Placed::All if len == 0 => Answer::fail(WinError::NO_WORK_DONE, 0),
@@ -179,7 +180,7 @@ fn lay(state: &mut dyn Formatting, width: Width, text: &[u16], Target { allocate
 }
 
 /// 番号の文を置く (二つの版の共通)。
-fn message(state: &mut dyn Formatting, width: Width, (flags, id, requested): (u32, u32, u32), target: Target) -> Result<Answer, Halt> {
+fn message(state: &mut dyn Formatting, width: Encoding, (flags, id, requested): (u32, u32, u32), target: Target) -> Result<Answer, Halt> {
     let code_page = state.code_page();
     let request = request_of(flags).ok_or_else(|| refused(Kernel32Case::MessageFlagsUnmeasured))?;
     if requested == 0 && state.thread_lcid().is_some_and(|lcid| !speaks(lcid, code_page)) {
@@ -210,7 +211,7 @@ fn message(state: &mut dyn Formatting, width: Width, (flags, id, requested): (u3
 /// # Errors
 /// 測っていない旗・言語・番号・置き方と、書けない入れ物は扱わない使い方。kome の失敗。
 pub fn format_message_a(state: &mut dyn Formatting, (flags, _source, id, language, buffer, size, _arguments): NarrowArgs) -> Result<Answer, Halt> {
-    message(state, Width::Narrow, (flags.0, id.0, language.0), Target { allocate: false, out: WordOut::narrow(buffer), size: size.0 })
+    message(state, Encoding::Ansi, (flags.0, id.0, language.0), Target { allocate: false, out: WordOut::narrow(buffer), size: size.0 })
 }
 
 /// `FormatMessageW`。`FORMAT_MESSAGE_FROM_STRING` は書式に値を差し込む。
@@ -221,7 +222,7 @@ pub fn format_message_w(state: &mut dyn Formatting, (flags, source, id, language
     let target = Target { allocate: false, out: buffer, size: size.0 };
     if let Some(given) = given_of(flags.0) {
         let text = inserted(state, given, source, arguments)?;
-        return lay(state, Width::Wide, &text, Target { allocate: given.allocate, ..target });
+        return lay(state, Encoding::Wide, &text, Target { allocate: given.allocate, ..target });
     }
-    message(state, Width::Wide, (flags.0, id.0, language.0), target)
+    message(state, Encoding::Wide, (flags.0, id.0, language.0), target)
 }

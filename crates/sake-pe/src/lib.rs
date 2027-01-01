@@ -29,6 +29,8 @@ use sake_mem::guest::{GRANULE, PAGE, align_up, host_len, len64};
 
 mod exports;
 mod resources;
+mod datafile;
+pub use datafile::datafile_resources;
 mod seh;
 mod unwind;
 pub mod update;

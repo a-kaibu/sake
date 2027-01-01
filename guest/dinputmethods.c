@@ -137,7 +137,8 @@ static void input_methods(void *input, HINSTANCE instance, DWORD version) {
 static void forces(const char *phase, void *d) {
     DWORD state = 0x55555555u, count, i;
     DWORD info[138];
-    DWORD escape[6] = {24, 0, 0, 0, 0, 0};
+    /* DIEFFESCAPE。番地の欄があるので x64 では 40 バイト。 */
+    DWORD escape[10] = {sizeof(void *) == 8 ? 40u : 24u, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     DWORD record[5] = {0, 0, 0, 0, 0};
     void *made = (void *)0x55555555u;
     static const DWORD commands[] = {0, 1, 2, 4, 8, 0x10, 0x20, 3, 0x40};
@@ -162,10 +163,10 @@ static void forces(const char *phase, void *d) {
     result("effect_info.bad_size", SLOT(d, 20, EFFECTINFO)(d, info, &CONSTANT));
     line("effect_info.untouched", info[1] == 0x55555555u);
     result("create_effect", SLOT(d, 18, CREATEEFFECT)(d, &CONSTANT, NULL, &made, NULL));
-    line("create_effect.out", (DWORD)made);
+    line("create_effect.out", (DWORD)(__UINTPTR_TYPE__)made);
     made = (void *)0x55555555u;
     result("create_effect.nothing", SLOT(d, 18, CREATEEFFECT)(d, &NOTHING, NULL, &made, NULL));
-    line("create_effect.nothing.out", (DWORD)made);
+    line("create_effect.nothing.out", (DWORD)(__UINTPTR_TYPE__)made);
     result("ff_state", SLOT(d, 21, STATE)(d, &state));
     line("ff_state.value", state);
     result("ff_state.null", SLOT(d, 21, STATE)(d, NULL));

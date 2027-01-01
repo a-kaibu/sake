@@ -160,7 +160,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
                 shown.window = result;
                 shown.placed = true;
             }
-            state.sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, active: sheet.start, switching: false, hidden: 0, restart: 0, asked: false });
+            state.sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, active: sheet.start, switching: false, hidden: 0, restart: 0, asked: false, images: sheet.images });
             allocate(Vec::new(), vec![0; 32], Stage::Scratched { sheet, hwnd, page: result })
         }
         Stage::Scratched { sheet, hwnd, page } => {
@@ -280,6 +280,6 @@ fn precreated(state: &mut Sheets<'_>, sheet: Sheet, block: u32) -> Procedure {
     let dialog = if sheet.wizard() { template::kept(&found) } else { template::without_tab(&found) };
     let dialog = dialog.ok_or_else(|| refused(Comctl32Case::SheetChangedItems))?;
     state.guest.write(Va::new(block), &dialog).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
-    let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide), sheet.start, sheet.larger, u32::from(sheet.apply), sheet.owned, sheet.templates, u32::from(sheet.resources), sheet.parent, sheet.options, u32::from(sheet.help)]);
+    let cookie = super::bytes_of(&[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide), sheet.start, sheet.larger, u32::from(sheet.apply), sheet.owned, sheet.templates, u32::from(sheet.resources), sheet.parent, sheet.options, u32::from(sheet.help), sheet.icon]);
     allocate(Vec::new(), cookie, Stage::Cookie { sheet, block })
 }

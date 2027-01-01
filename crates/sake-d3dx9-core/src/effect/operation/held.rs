@@ -1,7 +1,10 @@
 //! 効果がゲストに持たせているもの。
 
-use super::Sort;
+use sake_winapi::step::Halt;
+
+use super::{EffectCase, Sort, refused};
 use crate::effect::Effect;
+use crate::effect::written::Patch;
 
 /// 置いた写し。
 #[derive(Clone, Copy, Debug)]
@@ -28,6 +31,15 @@ impl Effect {
 
 impl Effect {
     /// 忘れる時に手放すもの。テクスチャと、確かめる前に置く頂点の宣言。
+    /// `index` の引数が、SetRawValue で書いたオブジェクトのものでないか。
+    pub(super) fn untouched(&self, index: u32) -> Result<(), Halt> {
+        let owner = crate::effect::usage::owner(&self.table, index);
+        if owner.is_some_and(|owner| self.overwritten.contains(&owner)) {
+            return Err(refused(EffectCase::RawObject));
+        }
+        Ok(())
+    }
+
     pub(super) fn held_objects(&self) -> Vec<u32> {
         let mut held = self.textures();
         held.extend(self.probe);
@@ -39,9 +51,9 @@ impl Effect {
     /// @test(effect::tests::a_new_copy_hands_back_the_old_one)
     pub fn keep_copy(&mut self, Kept { at, address }: Kept) -> Option<u32> {
         let start = sake_num::host_len(at);
-        if let Some(value) = self.values.write(start..start.saturating_add(1)).and_then(<[u32]>::first_mut) {
-            *value = address;
-        }
+        // 値の語の外の写しは置かない (写しを頼む時に確かめた場所)。
+        let stored = self.values.store(start..start.saturating_add(1), vec![Patch { word: at, bits: address, ..Patch::WHOLE }]);
+        debug_assert!(stored.is_some());
         self.copies.insert(at, address)
     }
 }

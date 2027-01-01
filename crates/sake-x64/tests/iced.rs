@@ -21,7 +21,7 @@ use sake_x64::decode::{DecodeError, decode};
 use sake_x64::inst::Op;
 
 /// sake-x64 が扱わない、整数と x87 の基本の命令。
-const OUTSIDE: [&str; 11] = ["Bswap", "Call", "Iret", "Iretd", "Iretq", "Jmp", "Lfs", "Lgs", "Lss", "Reservednop", "Retf"];
+const OUTSIDE: [&str; 2] = ["Bswap", "Reservednop"];
 
 /// 0F の命令の前に置く、一つか二つの接頭辞 (REX は最後にあるときだけ働く)。
 const PREFIXES: [&[u8]; 17] = [
@@ -149,8 +149,7 @@ proptest! {
     }
 }
 
-/// 整数と x87 の命令の基本の組 (拡張の機能でないもの) のうち、sake-x64 が扱わないものの全て。遠いポインタの読み込みと
-/// 遠い分岐、結果の定義されない形 (BSWAP の 16 ビット)、機能で決まる `0F 0D`。
+/// 整数と x87 の命令の基本の組 (拡張の機能でないもの) のうち、sake-x64 が扱わないものの全て。遠い分岐、結果の定義されない形 (BSWAP の 16 ビット)、機能で決まる `0F 0D`。
 #[test]
 fn the_basic_instructions_outside_the_scope_are_these() {
     const BASE: [&str; 21] = [

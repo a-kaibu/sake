@@ -3,11 +3,15 @@
 use sake_guestmem::region::Region;
 use sake_files::Files;
 use sake_files::store::Store;
-use sake_linux_core::uring::{Part, Polls, Ring, Shared, Timers};
+use sake_linux_core::uring::{Buffer, Operation, Part, Polls, Registered, Ring, Shared, Timers};
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
+use std::collections::VecDeque;
 use sake_process::abort::Abort;
-use sake_process::space::{Object, Space, Spaces};
+use sake_process::space::{Object, Pinned, Space, Spaces};
 
+use super::buffers::Fixed;
+use super::chain::{Chain, Step};
 use crate::calls::Failure;
 use crate::end::End;
 
@@ -27,6 +31,20 @@ pub(super) struct Instance {
     pub(super) waiters: BTreeMap<u32, Waiter>,
     /// 答えを置くたびに知らせる eventfd の開いたもの。
     pub(super) eventfd: Option<u64>,
+    /// 登録した記述子の表。
+    pub(super) files: Option<Registered>,
+    /// 登録したバッファの表。
+    pub(super) buffers: Option<Vec<Option<Fixed>>>,
+    /// 登録を解いたが、待つ要求が指しているかもしれないバッファ。
+    pub(super) retired: Vec<Fixed>,
+    /// 作ったときに固定の量の上限を越えられた (`CAP_IPC_LOCK`)。
+    pub(super) unlimited: bool,
+    /// 待っている要求の後ろに残る鎖。
+    pub(super) chains: BTreeMap<u64, Chain>,
+    /// 鎖の次にすること。古い順に行う。
+    pub(super) ready: VecDeque<Step>,
+    /// 直前に使った鎖の番号。
+    pub(super) chain_number: u64,
 }
 
 /// 答えを待っている `enter`。
@@ -40,9 +58,44 @@ pub(super) struct Waiter {
 
 /// 開いている輪の全て。全てのプロセスで分け合う。
 #[derive(Debug, Default)]
-pub(crate) struct Rings(BTreeMap<u64, Instance>);
+pub(crate) struct Rings(BTreeMap<u64, Instance>, u64);
 
 impl Rings {
+    /// 新しい固定の番号。
+    pub(super) const fn number_pin(&mut self) -> u64 {
+        self.1 = self.1.saturating_add(1);
+        self.1
+    }
+
+    /// 番号 `id` の固定したページ。
+    pub(super) fn pinned(&self, id: u64) -> Option<&Pinned> {
+        self.0.values().flat_map(|instance| instance.buffers.iter().flatten().flatten().chain(&instance.retired)).find(|fixed| fixed.id == id).map(|fixed| &fixed.pinned)
+    }
+
+    /// 全ての輪が固定しているバイト数。
+    pub(super) fn pinned_bytes(&self) -> u64 {
+        self.0.values().flat_map(|instance| instance.buffers.iter().flatten().flatten().chain(&instance.retired)).fold(0, |sum, fixed| sum.saturating_add(fixed.pinned.length()))
+    }
+
+    /// 登録を解いて、どの待つ要求も指していない固定を取り出す。
+    pub(super) fn unused(&mut self) -> Vec<Pinned> {
+        let mut unused = Vec::new();
+        for instance in self.0.values_mut() {
+            let mut kept = Vec::new();
+            for fixed in std::mem::take(&mut instance.retired) {
+                let uses = |operation: &Operation| matches!(operation, Operation::Transfer { buffer: Buffer::Pinned { pin: Some(pin), .. }, .. } if *pin == fixed.id);
+                let used = instance.polls.newest_first().filter_map(|poll| poll.then.as_ref()).map(|then| &then.operation).chain(instance.chained()).any(uses);
+                if used {
+                    kept.push(fixed);
+                } else {
+                    unused.push(fixed.pinned);
+                }
+            }
+            instance.retired = kept;
+        }
+        unused
+    }
+
     pub(super) fn insert(&mut self, number: u64, instance: Instance) {
         self.0.insert(number, instance);
     }
@@ -76,38 +129,33 @@ impl Rings {
         let mut threads = BTreeSet::new();
         for (_, instance) in self.instances() {
             for poll in instance.polls.newest_first() {
-                if poll.then.is_some() {
+                if !poll.orphaned && poll.then.is_some() {
                     threads.insert(poll.thread);
+                }
+            }
+            for step in &instance.ready {
+                if let Step::Run { thread, .. } = step {
+                    threads.insert(*thread);
                 }
             }
         }
         threads
     }
 
-    /// 出したスレッドが `alive` でない要求を取り消し、取り消した答えを置いて、持っていた開いたものを放す。取り消せば `true`。
+    /// 出したスレッドが `alive` でない要求に印を付ける (起こされると取り消される)。そのスレッドの鎖の残りは取り消して、
+    /// 答えを置く。置けば `true`。
     ///
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
-    /// - 後: 残る要求のスレッドは全て `alive` @test(uring::rings_talk_over_sockets_like_linux)
-    pub(crate) fn cancel_orphans<R: Region, S: Store>(&mut self, (space, files): (&mut Space<'_, R>, &mut Files<S>), alive: impl Fn(u32) -> bool) -> Result<bool, End> {
-        let mut canceled = false;
+    /// - 後: 残る段のスレッドは全て `alive` @test(uring::rings_talk_over_sockets_like_linux)
+    pub(crate) fn leave_orphans<R: Region>(&mut self, space: &mut Space<'_, R>, alive: impl Fn(u32) -> bool) -> Result<bool, End> {
+        let mut left = false;
         for (number, instance) in self.instances_mut() {
-            let gone = instance.polls.orphaned(&alive);
-            let mut answers = Vec::new();
-            for poll in &gone {
-                if !poll.quiet {
-                    answers.push(poll.canceled());
-                }
-            }
-            canceled |= !gone.is_empty();
-            instance.publish(&mut Window { space: &mut *space, number }, &answers, &[])?;
-            for poll in &gone {
-                if poll.held {
-                    files.unhold(poll.description).map_err(crate::run::broken)?;
-                }
-            }
+            instance.polls.orphan(&alive);
+            left |= instance.abandon(&alive);
+            instance.flush_posts(&mut Window { space: &mut *space, number })?;
         }
-        Ok(canceled)
+        Ok(left)
     }
 
     /// 新しい答えのある輪の eventfd に知らせる。知らせたものがあれば `true`。
@@ -153,8 +201,12 @@ impl Rings {
                     files.unhold(poll.description).map_err(crate::run::broken)?;
                 }
             }
-            if let Some(eventfd) = instance.eventfd {
-                files.unhold(eventfd).map_err(crate::run::broken)?;
+            for fixed in instance.buffers.into_iter().flatten().flatten().chain(instance.retired) {
+                spaces.unpin(fixed.pinned).map_err(End::from)?;
+            }
+            let registered = instance.files.map(|table| table.held()).absent(Absent::Omitted, Vec::new());
+            for held in instance.eventfd.into_iter().chain(registered) {
+                files.unhold(held).map_err(crate::run::broken)?;
             }
             for part in [Part::Rings, Part::Entries] {
                 spaces.discard_sparse(Object::Queue { number, part: part.index() })?;

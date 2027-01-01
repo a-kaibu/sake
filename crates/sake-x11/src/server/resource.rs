@@ -7,7 +7,7 @@ use sake_ordered::BTreeMap as Map;
 
 use super::id::{ContextId, FontId, PixmapId};
 use super::image::{Paint, Picture};
-use super::line::Line;
+use super::line::{Dashes, Line};
 use super::{Client, owner};
 use crate::font::Face;
 use crate::region::Region;
@@ -51,8 +51,40 @@ pub(super) struct Context {
     pub(super) clip: Option<Region>,
     pub(super) paint: Paint,
     pub(super) line: Line,
+    pub(super) dashes: Dashes,
     /// fill-rule が Winding。偽なら EvenOdd。
     pub(super) winding: bool,
+    /// arc-mode が `PieSlice`。偽なら `Chord`。
+    pub(super) pie: bool,
+}
+
+impl Context {
+    /// GC の属性の番号 `bit` の値を `from` から写す。描画に使わない属性は持たない。
+    pub(super) fn take(&mut self, from: &Context, bit: u32) {
+        match bit {
+            0 => {
+                self.function = from.function;
+                self.paint.raster = from.paint.raster;
+            }
+            1 => self.paint.planes = from.paint.planes,
+            2 => self.paint.foreground = from.paint.foreground,
+            3 => self.paint.background = from.paint.background,
+            4 => self.line.width = from.line.width,
+            5 => self.line.style = from.line.style,
+            6 => self.line.cap = from.line.cap,
+            20 => self.dashes.offset = from.dashes.offset,
+            21 => self.dashes.take_lengths(&from.dashes),
+            8 => self.paint.solid = from.paint.solid,
+            9 => self.winding = from.winding,
+            14 => self.font = from.font,
+            16 => self.paint.exposures = from.paint.exposures,
+            17 => self.clip_origin.x = from.clip_origin.x,
+            18 => self.clip_origin.y = from.clip_origin.y,
+            19 => self.clip.clone_from(&from.clip),
+            22 => self.pie = from.pie,
+            _ => {}
+        }
+    }
 }
 
 /// 画面に出ない画素の置き場。
@@ -84,6 +116,10 @@ impl Resources {
 
     pub(super) fn insert(&mut self, id: u32, resource: Resource) {
         self.0.insert(id, resource);
+    }
+
+    pub(super) fn is_colormap(&self, id: u32) -> bool {
+        matches!(self.0.get(&id), Some(Resource::Colormap))
     }
 
     pub(super) fn font(&self, id: FontId) -> Option<Face> {

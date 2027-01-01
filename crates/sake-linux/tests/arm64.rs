@@ -20,7 +20,7 @@ mod arm64 {
     use sake_core::host::Clock as _;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_linux::disk::{Executable, home};
-    use sake_linux::end::{End, Unsupported};
+    use sake_linux::end::End;
     use sake_linux::input::Whole;
     use sake_core::exec::{Reference, WideExecutor};
     use sake_arm64::Cpu;
@@ -157,6 +157,12 @@ mod arm64 {
         ] {
             cases.push(case("transfer", guests::TRANSFER, &[name], &bytes));
         }
+        for scene in ["sent", "change", "memory", "instructions", "later", "alternate", "once", "overflow", "broken", "children", "maps"] {
+            cases.push(case("caught", guests::CAUGHT, &[scene], b""));
+        }
+        for scene in ["calls", "rewritten", "requests", "writes", "stepped", "interrupted", "events"] {
+            cases.push(case("ptracearm", guests::PTRACE, &[scene], b""));
+        }
         let mut runner = TestRunner::deterministic();
         for at in 0..60 {
             let operations = memory_operations().new_tree(&mut runner).unwrap().current();
@@ -182,31 +188,20 @@ mod arm64 {
         }).collect()
     }
 
-    /// ゲストの関数が処理する失敗は、名前を付けて止まる。
-    const fn is_handled(end: &End) -> bool {
-        matches!(end, End::Unsupported(Unsupported::Handler { .. }))
-    }
-
     #[test]
     fn programs_end_like_linux() {
         let (cases, records) = (cases(), recorded());
         let names: Vec<&str> = cases.iter().map(|case| case.name.as_str()).collect();
         assert_eq!(names, records.iter().map(|(name, _, _)| *name).collect::<Vec<_>>(), "記録を取り直す (このファイルの頭)");
         let mut wrong = String::new();
-        let mut handled = 0usize;
         for (case, (_, identity, wanted)) in cases.iter().zip(records) {
             let (end, out, err) = sake(case, identity);
-            if is_handled(&end) {
-                handled += 1;
-                continue;
-            }
             let seen = entry(SHOWN, &case.name, identity, &ending(&end), &out, &err);
             if seen.trim_end() != wanted {
                 write!(wrong, "sake:\n{seen}Linux:\n{wanted}\n\n").unwrap();
             }
         }
         assert!(wrong.is_empty(), "{wrong}");
-        assert!(handled < 20, "ゲストの関数が処理する失敗が多すぎる: {handled}");
     }
 
     /// 記録にある実行の全てを、全てのブロックを訳した翻訳と、冷たい所を参照実行器に任せる製品の形の翻訳で動かしても、終わり方・命令の数・

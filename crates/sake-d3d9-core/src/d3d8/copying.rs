@@ -13,12 +13,12 @@ use super::cases::D3d8Case;
 use super::clear::Listed;
 use super::copy::{Between, Move, settle};
 use super::fixed::{Deviced, device};
-use super::image::{Area, Copying, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, Shape, Span};
+use super::image::{Area, Copying, POOL_DEFAULT, POOL_SYSTEMMEM, Shape, Span};
 use super::lock::Latching;
 use super::lock::spot::{Spot, latch, mips, spot, touch};
 use super::pixels::{load, store};
 use super::resource::Resourcing;
-use super::update::{Chain, Layout, Read, Update, Written, copy_area, level_part};
+use super::update::{Chain, Read, Update, Written, copy_area, level_part};
 use super::words::read_words;
 use crate::common::table::Table;
 use crate::common::{D3D_OK, Dirty, INVALIDCALL};
@@ -78,9 +78,9 @@ fn whole(shape: Shape) -> Result<Move, Halt> {
 /// IDirect3DDevice8::CopyRects。
 ///
 /// # 契約
-/// - 拒む: IDirect3DDevice8 か面でない、深度の面、矩形が NULL で先より大きい元 (実機はヒープを壊す)、立方体の DEFAULT でない段か MANAGED の小さい段か SCRATCH の段への写し、読めない引数なら止まる
+/// - 拒む: IDirect3DDevice8 か面でない、深度の面、矩形が NULL で先より大きい元 (実機はヒープを壊す)、読めない引数なら止まる
 /// - 後: 矩形を写して D3D_OK。矩形が NULL なら元の全てを左上へ、矩形があって数が 0 なら何も写さない。同じ面、違う形式、Lock している面、面から出るか空の矩形は何も写さず INVALIDCALL @test(tests::rectangles_are_copied) @test(tests::a_bad_copy_is_refused) @test(sake::guests d3d8odd::the_default_host_matches_windows)
-/// - 後: SYSTEMMEM のテクスチャの初めの段へ写せたら、矩形が小さくても 0 個でも段の全体を書き換えた所にする @test(tests::a_copy_marks_the_whole_system_level) @test(sake::guests d3d8copytex::the_default_host_matches_windows)
+/// - 後: SYSTEMMEM と MANAGED のテクスチャの面ごとの初めの段へ写せたら、矩形が小さくても 0 個でも段の全体を書き換えた所にする @test(tests::a_copy_marks_the_whole_system_level) @test(sake::guests d3d8copytex::the_default_host_matches_windows) @test(sake::guests d3d8copycube::the_default_host_matches_windows)
 /// - 失敗: 変えうる objects — 途中まで書いて止まる
 ///
 /// # Errors
@@ -101,9 +101,6 @@ pub fn copy_rects<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, source
         Spot::Level { texture, index } => Some((texture, index)),
         Spot::Own(_) => None,
     };
-    if let Some((texture, _)) = level && !is_followed(mips(objects, texture)?.layout, second.pool) {
-        return Err(refused(D3d8Case::CopyLevel));
-    }
     let bounds = first.bounds();
     if rects.get() == 0 && (second.width < bounds.right || second.height < bounds.bottom) {
         return Err(refused(D3d8Case::CopyShape));
@@ -126,28 +123,16 @@ pub fn copy_rects<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, source
     Ok(Answer::new(D3D_OK))
 }
 
-/// 種類 `layout`、置き場所 `pool` のテクスチャの、`index` 番目の段への CopyRects の後の描画と UpdateTexture を、実機と同じにできるか。
-///
-/// # 契約
-/// - 後: DEFAULT の段と、平らな SYSTEMMEM と MANAGED の段なら真 @test(tests::only_followed_levels_take_a_copy)
-const fn is_followed(layout: Layout, pool: u32) -> bool {
-    match pool {
-        POOL_DEFAULT => true,
-        POOL_SYSTEMMEM | POOL_MANAGED => matches!(layout, Layout::Flat),
-        _ => false,
-    }
-}
-
 /// `spot` の形と、Lock しているか。
 fn surface<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<(Shape, bool), Halt> {
-    latch(objects, spot).map(|(found, _)| (found.shape, *found.locked))
+    latch(objects, spot).map(|(found, ..)| (found.shape, *found.locked))
 }
 
 /// テクスチャ `texture` の全ての段の並び。
 ///
 /// # 契約
 /// - 拒む: テクスチャでないか、段が欠けていれば止まる
-/// - 後: 種類と段の数と、段の形 @test(tests::only_the_marked_part_is_updated)
+/// - 後: 種類と段の数と、段の形 @test(tests::only_the_marked_part_is_updated) @test(sake::guests d3d8update::the_default_host_matches_windows)
 fn chain<K: Latching>(objects: &mut Table<K>, texture: u32) -> Result<Chain, Halt> {
     let mips = mips(objects, texture)?;
     let kind = &objects.get(&texture).ok_or_else(|| refused(D3d8Case::NotDirect3dObject))?.kind;
@@ -168,7 +153,7 @@ struct Levels {
 ///
 /// # 契約
 /// - 拒む: 段が無いか、読み書きできないか、範囲が先の段に収まらなければ止まる
-/// - 後: 範囲の画素を写した @test(tests::only_the_marked_part_is_updated)
+/// - 後: 範囲の画素を写した @test(tests::only_the_marked_part_is_updated) @test(sake::guests d3d8update::the_default_host_matches_windows)
 fn update_level<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, Levels { from, into, level }: Levels, parts: &[Area]) -> Result<(), Halt> {
     let shapes = (surface(objects, from)?.0, surface(objects, into)?.0);
     let pixels = load(objects, guest, from)?;
@@ -183,8 +168,8 @@ fn update_level<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, Leve
 /// IDirect3DDevice8::UpdateTexture。
 ///
 /// # 契約
-/// - 拒む: IDirect3DDevice8 かテクスチャでない、書き換えた所の残る測っていない形の組、測っていない形式の組、Lock している段なら止まる
-/// - 後: 書き換えた所を写して D3D_OK。元が SYSTEMMEM でないか、先が DEFAULT でなければ INVALIDCALL @test(tests::only_the_marked_part_is_updated)
+/// - 拒む: IDirect3DDevice8 かテクスチャでない、書き換えた所の残る測っていない形の組、測っていない形式の組なら止まる
+/// - 後: 書き換えた所を、Lock している段があっても写して D3D_OK。元が SYSTEMMEM でないか、先が DEFAULT でなければ INVALIDCALL @test(tests::only_the_marked_part_is_updated) @test(sake::guests d3d8update::the_default_host_matches_windows)
 /// - 失敗: 変えうる objects — 記録を取り出した後か、途中の段まで写して止まる
 ///
 /// # Errors
@@ -209,13 +194,6 @@ pub fn update_texture<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, so
     }
     let update = Update { source: chain(objects, source.0)?, target: chain(objects, target.0)? };
     let skip = update.skipped().ok_or_else(|| refused(D3d8Case::UpdateShape))?;
-    for (texture, count) in [(source.0, update.source.shapes.len()), (target.0, update.target.shapes.len())] {
-        for index in 0..count {
-            if surface(objects, Spot::Level { texture, index })?.1 {
-                return Err(refused(D3d8Case::CopyHeld));
-            }
-        }
-    }
     for (face, parts) in (0..).zip(&faces) {
         for pair in update.pairs(skip, face) {
             let levels = Levels { from: Spot::Level { texture: source.0, index: pair.from }, into: Spot::Level { texture: target.0, index: pair.into }, level: pair.level };

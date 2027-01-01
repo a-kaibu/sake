@@ -265,6 +265,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
     match message.0 {
         WM_NCCREATE => create_title(ctx, encoding, handle, lparam.0, copied),
         WM_SETTEXT => set_text(ctx, encoding, handle, lparam.0),
+        WM_SHOWWINDOW if matches!(lparam.0, super::family::owned::SW_PARENTCLOSING | super::family::owned::SW_PARENTOPENING) => super::family::owned::parent_shown(ctx, Hwnd(hwnd.0), lparam.0 == super::family::owned::SW_PARENTOPENING),
         WM_CLOSE => begin_destroy(ctx, hwnd.0, sake::win::step::MessageAnswer::short(0)),
         super::syscommand::WM_SYSCOMMAND => super::syscommand::system_command(ctx, handle, wparam.0, lparam.0),
         // Alt を押して離すと SC_KEYMENU を送る。押した方を DefWindowProc に渡さなければ送らない (guest/menubar.golden)。
@@ -367,8 +368,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         // 枠の無いポップアップの WM_NCPAINT は描くものが無い。WM_GETMINMAXINFO は渡された値を変えない。メニューの知らせと WM_SETFONT は何もしない (guest/translateaccel.golden・wizform.golden)。
         WM_NULL | WM_SETFONT | WM_GETFONT | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
-        | super::child::WM_PARENTNOTIFY | WM_MOUSEWHEEL | WM_STYLECHANGING | super::display::switch::WM_DISPLAYCHANGE | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
-        | WM_MENUSELECT | WM_MENUCHAR | WM_ENTERMENULOOP | WM_EXITMENULOOP | mdi::WM_NEXTMENU
+        | super::child::WM_PARENTNOTIFY | WM_MOUSEWHEEL | WM_STYLECHANGING | super::display::switch::WM_DISPLAYCHANGE | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP | WM_MENUSELECT | WM_MENUCHAR | WM_ENTERMENULOOP | WM_EXITMENULOOP | mdi::WM_NEXTMENU
         | WM_GETDLGCODE | WM_LBUTTONUP | super::child::shift::WM_CHILDACTIVATE | super::family::WM_CANCELMODE | super::hotkey::WM_HOTKEY | super::input::raw::WM_INPUT | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU | WM_RENDERFORMAT | WM_RENDERALLFORMATS | WM_DESTROYCLIPBOARD | WM_DRAWCLIPBOARD | WM_CHANGECBCHAIN | WM_CLIPBOARDUPDATE | WM_NOTIFY | sake_user32_core::dialog::modal::WM_ENTERIDLE | sake_user32_core::theme::WM_THEMECHANGED | 0x0114 | 0x0115 => Ok(Reply::Return(0)),
         // 頼まれた所を描くのは持ち主で、既定の処理は何もしない (日本語版 Windows 808 の guest/wizpaint.ja-golden: WM_PRINTCLIENT に PRF_CLIENT)。
         WM_PRINTCLIENT if lparam.0 == PRF_CLIENT => Ok(Reply::Return(0)),
@@ -510,7 +510,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     // ゲストのクラスの子のウィンドウの枠 (guest/childwin.golden・ownedtool.golden・childmove.golden。枠を変える間の wParam 1 は guest/richview.golden)。
     let insets = if matches!(window.family, super::Family::Child { .. }) {
         // 元の手続きが自分で棒を描く欄と一覧は、見えていても測った (guest/wizmemo.ja-golden の move・listplain.golden)。
-        let style = if ctx.dll().roles.of(hwnd).draws_bars() || super::child::nonclient::open_frame(ctx.dll(), hwnd) { sake_user32_core::control::calc::Bit { mask: super::api::WS_VISIBLE, on: false }.applied(window.style) } else { super::child::nonclient::frame_style(ctx.dll(), window) };
+        let style = if ctx.dll().roles.of(hwnd).draws_bars() || super::child::nonclient::open_frame(ctx.dll(), hwnd) { sake_user32_core::control::calc::Bit { mask: super::api::WS_VISIBLE, on: false }.applied(window.style) } else { super::child::nonclient::frame_style(&ctx.dll().windows, window) };
         super::child::insets(sake_user32_core::template::Styles { style, ex_style: window.ex_style }).map_err(|case| unsupported(api, case))?
     } else {
         super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?
@@ -541,6 +541,6 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
         return super::menu::calc_size(ctx, hwnd, menu, lparam, rect);
     }
     let at = ctx.at();
-    let client = super::frame::bars::of_window(insets.client(rect), style, child).ok_or(unsupported(api, User32Case::ScrollBarWiderThanClient))?;
+    let client = sake_user32_core::child::client_after_bars(insets.client(rect), style, child).ok_or(unsupported(api, User32Case::ScrollBarWiderThanClient))?;
     super::frame::write_rect(ctx, at, lparam, client, 0)
 }

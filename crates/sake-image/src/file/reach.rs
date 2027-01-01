@@ -136,10 +136,10 @@ impl Scan {
 }
 
 /// 画素の他に持つ物。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Extras {
-    /// 色のコンテキスト (JPEG の ICC と Exif の色の空間、PNG の iCCP)。
-    pub profiles: Profiles,
+    /// 絵の順の色のコンテキスト (JPEG と TIFF の ICC と Exif の色の空間、PNG の iCCP)。持たない絵より後ろは並べない。
+    profiled: Vec<Profiles>,
 }
 
 /// 絵の持つ色のコンテキスト。
@@ -160,12 +160,36 @@ impl Default for Profiles {
 }
 
 impl Extras {
+    /// 絵の順の色のコンテキスト `profiled` を持つ。
+    ///
+    /// # 契約
+    /// - 後: 番目 `n` の答えは `profiled` の `n` 番目、無ければ 0 個 @test(extras_answer_by_their_frame)
+    #[must_use]
+    pub fn new(mut profiled: Vec<Profiles>) -> Extras {
+        while profiled.last() == Some(&Profiles::default()) {
+            profiled.pop();
+        }
+        Extras { profiled }
+    }
+
+    /// `frame` 番目の絵の色のコンテキスト。
+    ///
+    /// # 契約
+    /// - 後: 持たない番目は 0 個 @test(extras_answer_by_their_frame)
+    #[must_use]
+    pub fn profiles(&self, frame: u32) -> Profiles {
+        match usize::try_from(frame) {
+            Ok(at) => self.profiled.get(at).copied().absent(Absent::PastEnd, Profiles::default()),
+            Err(_) => Profiles::default(),
+        }
+    }
+
     /// PNG の、画素より前の塊から拾う。
     ///
     /// # 契約
     /// - 後: iCCP の塊があれば色のコンテキストは一つ @test(files_tell_their_extras)
     pub(super) fn of_png(data: &[u8]) -> Extras {
-        Extras { profiles: Profiles::Listed(u32::from(iccp(data).is_some())) }
+        Extras::new(vec![Profiles::Listed(u32::from(iccp(data).is_some()))])
     }
 
     /// JPEG の、初めの走査より前の印から拾う。
@@ -176,9 +200,9 @@ impl Extras {
         let (shades, head) = walked(data);
         let profiles = match shades.listed() {
             Ok(colors) => colors.iter().fold(0_u32, |count, _| count.saturating_add(1)),
-            Err(broken) => return (Extras { profiles: broken }, head),
+            Err(broken) => return (Extras::new(vec![broken]), head),
         };
-        (Extras { profiles: Profiles::Listed(profiles) }, head)
+        (Extras::new(vec![Profiles::Listed(profiles)]), head)
     }
 }
 

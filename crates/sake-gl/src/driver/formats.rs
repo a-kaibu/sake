@@ -23,7 +23,7 @@ impl Driver {
     ///
     /// 扱わない使い方。
     pub fn set(&mut self, aim: Aim, index: u32) -> Result<Answer, Halt> {
-        let (answer, settled) = self.seen(aim).settle(index, surface::listing_error(self.listed)).map_err(super::calls::unmeasured)?;
+        let (answer, settled) = self.seen(aim).settle((index, self.list), surface::listing_error(self.listed)).map_err(super::calls::unmeasured)?;
         self.listed |= matches!(aim, Aim::Live { .. });
         if let Some((target, number)) = settled {
             self.formats.insert(target, number);

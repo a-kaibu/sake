@@ -160,10 +160,10 @@ fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: 
                 steps.push(Step::Effect(Effect::Raise(hwnd)));
             }
             steps.push(Step::Effect(Effect::Hide(hwnd)));
-            // 下にあった見えるウィンドウの、隠れていた所を描き直す。
+            // 下にあった見えるウィンドウの、隠れていた所を描き直す。持ち主を辿った先は描き直さない (guest/showchain.golden)。
             let mut below = false;
             for other in order {
-                if below && visible.contains(other) && overlapping(user, hwnd, *other) {
+                if below && !crate::group::above(user, hwnd, *other) && visible.contains(other) && overlapping(user, hwnd, *other) {
                     steps.push(Step::Effect(Effect::Uncover { hwnd: *other, rect }));
                 }
                 below = below || *other == hwnd;
@@ -226,6 +226,20 @@ fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: 
     }
     steps.push(Step::Effect(Effect::Arranged));
     Ok(Some((steps, answer)))
+}
+
+/// DefWindowProc の WM_SHOWWINDOW (SW_PARENTCLOSING か SW_PARENTOPENING) が、`hwnd` を隠すか活性にせず見せる列を始めて 0 を返す
+/// (Windows 実機 guest/showowned.golden)。
+///
+/// # 契約
+/// - 拒む: [`applies`] の扱わない形なら `OtherZOrder`
+/// - 後: ShowWindow の SW_HIDE か SW_SHOWNOACTIVATE と同じ列 @test(sake::guests showowned::the_default_host_matches_windows)
+pub(crate) fn for_owner(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, opening: bool) -> Result<Reply, End> {
+    const API: &str = "DefWindowProcA";
+    let command = if opening { SW_SHOWNOACTIVATE } else { SW_HIDE };
+    let Some((steps, _)) = planned(ctx, API, hwnd, command)? else { return Err(unsupported(API, User32Case::OtherZOrder)) };
+    let thread = ctx.at().thread;
+    seq::run(ctx, thread, steps, Done::Value(0))
 }
 
 /// [`applies`] の呼び出しなら、見せるか隠す列を始めた答え。他は `None`。

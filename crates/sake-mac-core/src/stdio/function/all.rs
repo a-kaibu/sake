@@ -1,10 +1,10 @@
 //! 全ての呼び出しの表。
 
-use super::Function;
+use super::{Function, Unwind};
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 130] = [
+    pub const ALL: [Function; 145] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -82,6 +82,21 @@ impl Function {
         Function::ImageName,
         Function::ImageSlide,
         Function::Dlsym,
+        Function::Unwind(Unwind::Raise),
+        Function::Unwind(Unwind::Resume),
+        Function::Unwind(Unwind::Backtrace),
+        Function::Unwind(Unwind::Delete),
+        Function::Unwind(Unwind::Answered),
+        Function::Unwind(Unwind::GetGr),
+        Function::Unwind(Unwind::SetGr),
+        Function::Unwind(Unwind::GetIp),
+        Function::Unwind(Unwind::GetIpInfo),
+        Function::Unwind(Unwind::SetIp),
+        Function::Unwind(Unwind::GetCfa),
+        Function::Unwind(Unwind::GetRegionStart),
+        Function::Unwind(Unwind::GetLsda),
+        Function::Unwind(Unwind::RelativeBase),
+        Function::GetpwuidR,
         Function::Signal,
         Function::ThreadMask,
         Function::Sysconf,

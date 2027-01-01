@@ -13,3 +13,11 @@ proptest! {
         prop_assert_eq!(list.row(top).is_some(), usize::try_from(top).is_ok_and(|top| top < count));
     }
 }
+
+proptest::proptest! {
+    #[test]
+    fn rows_start_below_the_header_and_the_space(header in 0_u32..40, spaced: bool) {
+        let list = super::ListView { header, spaced, ..super::ListView::default() };
+        proptest::prop_assert_eq!(list.rows_top(), header.saturating_add(u32::from(spaced).saturating_mul(2)));
+    }
+}

@@ -6,7 +6,7 @@ use super::index;
 use crate::uring::{Buffer, Completion, Direction, Entry, Offset, Operation, TransferFlags, Verdict, judge, probe, supported};
 
 /// 行える操作。
-const HELD: [u8; 19] = [0, 1, 2, 3, 6, 7, 9, 10, 11, 12, 13, 14, 16, 19, 22, 23, 26, 27, 34];
+const HELD: [u8; 21] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 19, 22, 23, 26, 27, 34];
 
 proptest! {
     #[test]
@@ -29,7 +29,7 @@ proptest! {
     #[test]
     fn entries_are_judged_as_linux_does(opcode in prop_oneof![any::<u8>(), Just(0_u8)], flags in any::<u8>(), priority in 0_u16..2, personality in 0_u16..2, user_data in any::<u64>()) {
         let entry = Entry { opcode, flags, priority, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data, buffer_index: 0, personality, file_index: 0 };
-        let refused = |number: i32| Verdict::Refused(Completion { user_data, result: number.wrapping_neg(), flags: 0 });
+        let refused = |number: i32| Verdict::Refused(Completion { user_data, result: number.wrapping_neg(), flags: 0, chain: None, hidden: false });
         let held = HELD.contains(&opcode);
         let (reads, moves) = (opcode == 1 || opcode == 22, [1, 2, 22, 23].contains(&opcode));
         let fixed = flags & 0x01 != 0;
@@ -39,12 +39,12 @@ proptest! {
             Some(Verdict::Unheld(opcode))
         } else if flags & 0x20 != 0 {
             Some(if reads || opcode == 10 || opcode == 27 { Verdict::Unheld(opcode) } else { refused(95) })
-        } else if flags & 0x0E != 0 {
+        } else if flags & 0x02 != 0 {
             Some(Verdict::Unheld(opcode))
         } else if (!moves && ![9, 10, 13, 26, 27].contains(&opcode) && priority != 0) || personality != 0 {
             Some(refused(22))
         } else if opcode == 0 {
-            Some(Verdict::Done { completion: Completion { user_data, result: 0, flags: 0 }, quiet: flags & 0x40 != 0 })
+            Some(Verdict::Done { completion: Completion { user_data, result: 0, flags: 0, chain: None, hidden: flags & 0x40 != 0 }, quiet: flags & 0x40 != 0 })
         } else if opcode == 13 && priority != 0 {
             Some(Verdict::Unheld(opcode))
         } else if moves && priority != 0 {
@@ -56,15 +56,13 @@ proptest! {
             None
         } else if fixed && opcode == 19 {
             Some(refused(9))
-        } else if fixed {
-            Some(Verdict::Done { completion: Completion { user_data, result: -9, flags: 0 }, quiet: false })
         } else {
             None
         };
         if let Some(expected) = expected {
             prop_assert_eq!(judge(&entry), expected);
         } else {
-            let performed = matches!(judge(&entry), Verdict::Perform { user_data: given, quiet, .. } if given == user_data && quiet == (flags & 0x40 != 0));
+            let performed = matches!(judge(&entry), Verdict::Perform { user_data: given, quiet, fixed: marked, .. } if given == user_data && quiet == (flags & 0x40 != 0) && (!marked || fixed));
             prop_assert!(performed);
         }
         prop_assert_eq!(supported(opcode), held);
@@ -82,13 +80,13 @@ proptest! {
         file_index in prop_oneof![Just(0_u32), any::<u32>()],
     ) {
         let entry = Entry { opcode, flags: 0, priority, descriptor: 7, offset, address, length, operation_flags, user_data: 1, buffer_index, personality: 0, file_index };
-        let refused = Verdict::Refused(Completion { user_data: 1, result: -22, flags: 0 });
+        let refused = Verdict::Refused(Completion { user_data: 1, result: -22, flags: 0, chain: None, hidden: false });
         let at = match offset.cast_signed() {
             -1 => Offset::Current,
             at if at >= 0 => Offset::At(at),
             _ => Offset::Negative,
         };
-        let perform = |operation| Verdict::Perform { operation, user_data: 1, quiet: false };
+        let perform = |operation| Verdict::Perform { operation, user_data: 1, quiet: false, fixed: false };
         let expected = match opcode {
             3 if priority != 0 || address != 0 || buffer_index != 0 || file_index != 0 || operation_flags > 1 => refused,
             3 => perform(Operation::Sync { descriptor: 7, ranged: offset.cast_signed() >= 0 }),

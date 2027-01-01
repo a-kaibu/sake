@@ -1,5 +1,6 @@
 //! 境界の入口: import と、互換層がゲストに渡す入口のアドレス。
 
+use sake_kernel32_core::exception::thread::Gates;
 use sake_save::Save;
 use sake_kernel32_core::boundary::{fixed_gate, gate_at, gate_index};
 use super::{Windows, api, kernel32, state, userland, win64};
@@ -182,33 +183,14 @@ impl Windows {
         fixed_gate(2)
     }
 
-    /// 例外ハンドラからの復帰の入口のアドレス (境界の入口 4)。
-    pub(super) const fn exception_return_gate() -> u32 {
-        fixed_gate(4)
-    }
-
-    /// 入れ子の登録のハンドラの入口のアドレス (例外は境界の入口 5、巻き戻しは 6)。
-    pub(super) const fn nested_gate(nested: kernel32::seh::Nested) -> u32 {
-        let index = match nested {
-            kernel32::seh::Nested::Exception => 5,
-            kernel32::seh::Nested::Unwind => 6,
-        };
-        fixed_gate(index)
-    }
-
-    /// スレッドの連なりの底の登録のハンドラの入口のアドレス (境界の入口 7)。
-    pub(super) const fn bottom_gate() -> u32 {
-        fixed_gate(7)
+    /// 例外の配送の入口 (ハンドラからの復帰、例外と巻き戻しの入れ子の登録、連なりの底の登録は境界の入口 4 から 7)。
+    pub(super) const fn exception_gates() -> Gates {
+        Gates { returned: fixed_gate(4), exception: fixed_gate(5), unwind: fixed_gate(6), bottom: fixed_gate(7) }
     }
 
     /// `addr` が呼び返しの例外を受け止める登録のハンドラの入口か。
     pub(super) fn is_guard(&self, addr: u32) -> bool {
         matches!(self.target_at(addr), Some(GateTarget::GuardHandler))
-    }
-
-    /// `addr` が入れ子の登録のハンドラの入口なら、その種類。
-    pub(super) fn nested_of(addr: u32) -> Option<kernel32::seh::Nested> {
-        [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| Self::nested_gate(*nested) == addr)
     }
 
     /// 知らせの入口のアドレス (境界の入口 3)。

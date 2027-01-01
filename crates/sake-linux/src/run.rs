@@ -18,7 +18,7 @@ use sake_process::space::Spaces;
 use crate::abi::Abi;
 use crate::calls::time::since_1970;
 use crate::calls::{self, Futexes, Await};
-use sake_linux_core::ipc::Namespace;
+use sake_linux_core::ipc::spaces::Spaces as Ipc;
 use crate::disk::Disk;
 use crate::elf::{ElfError, Malformed};
 use crate::program::{self, Unreadable};
@@ -42,6 +42,7 @@ use crate::thread::{ProcessState, Thread};
 use crate::usage::TICK_NANOS;
 
 mod turns;
+mod synced;
 mod dispatch;
 mod control;
 mod told;
@@ -60,11 +61,12 @@ mod traced;
 pub(crate) mod ringing;
 mod table;
 mod uring;
+mod crowd;
 mod dying;
 mod options;
 mod report;
 pub use self::options::{Options, Progress, Outcome};
-use self::options::Memories;
+pub(crate) use self::options::Memories;
 use crate::run::table::{Lease, Pending, Placed, Strand, Table};
 
 /// シグナルを送れない理由の、扱わない使い方。
@@ -89,7 +91,9 @@ pub struct Processes<M: Machine> {
     /// futex の待ちの列。
     futexes: Futexes,
     /// System V IPC の列と組。
-    ipc: Namespace,
+    ipc: Ipc,
+    /// ファイルを映す `MAP_SHARED` の内容。
+    pages: crate::pagecache::PageCache,
     notify: calls::Notifiers,
     rings: calls::Rings,
     /// 次に進めるスレッドを選ぶ順。
@@ -200,13 +204,13 @@ impl<M: Machine> Processes<M> {
             return Err(End::ArgumentsTooLong);
         }
         let mut layouts = BTreeMap::new();
-        let placed = place(&mut Memories { spaces, layouts: &mut layouts }, input, &machine, loaded, contents, (options, 0, &Resources::default()))?;
+        let placed = place(&mut Memories { spaces, layouts: &mut layouts, orphans: Vec::new() }, input, &machine, loaded, contents, (options, 0, &Resources::default()))?;
         let (first, own) = (contents.identity.process, Thread::new(contents.path, contents.identity));
         let mut process = ProcessState::new(contents.identity);
         process.started = host.now().nanos();
         let load = Load::new(process.started);
         let tasks = Table::of(first, process, Strand { placed, own, signals: Signals::default(), lease: Lease::Own });
-        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Namespace::default(), notify: calls::Notifiers::default(), rings: calls::Rings::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), mourned: Vec::new(), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Ipc::default(), pages: crate::pagecache::PageCache::default(), notify: calls::Notifiers::default(), rings: calls::Rings::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), mourned: Vec::new(), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
 
     /// 次の番地の使い方の通し番号。
@@ -241,6 +245,7 @@ fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &m
     let (start, mark) = memory.place_program(loaded.program, loaded.sources)?;
     let stack = stack::initial(abi, start, contents, machine.features(), random).ok_or(End::ArgumentsTooLong)?;
     memory.place_stack(&stack, mark)?;
+    memory.place_kernel_pages()?;
     let thread = memory.space.thread()?;
     let cpu = M::start(start.first, stack.pointer)?;
     Ok(Placed { cpu, process, thread })
@@ -270,7 +275,7 @@ const fn exit(end: &End) -> Result<Exit, End> {
 }
 
 /// レジスタへ戻す、失敗の答え。
-fn failure(errno: Errno) -> u64 {
+pub(crate) fn failure(errno: Errno) -> u64 {
     u64::from(errno.number()).wrapping_neg()
 }
 

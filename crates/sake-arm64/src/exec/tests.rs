@@ -280,3 +280,15 @@ proptest! {
         prop_assert_eq!(cpu, wanted);
     }
 }
+
+#[test]
+fn only_plain_ordered_stores_fault_as_writes() {
+    // ldar x0, [x1]; ldxr x0, [x1]; swp x0, x2, [x1]; cas x0, x2, [x1]; stlr x0, [x1]; stxr w2, x0, [x1]
+    let words = [(0xC8DF_FC20_u32, Access::Read), (0xC85F_7C20, Access::Read), (0xF820_8022, Access::Read), (0xC8A0_7C22, Access::Read), (0xC89F_FC20, Access::Write), (0xC802_7C20, Access::Write)];
+    for (word, access) in words {
+        let mut bus = Flat::new(&[word]);
+        let mut cpu = Cpu::new(0);
+        cpu.set(x(1), Size::X, 0x104);
+        assert_eq!(run(&mut cpu, &mut bus, None, 1).exit, Exit::Trap(Trap::DataAlignment(Addr64::new(0x104), access)), "{word:08x}");
+    }
+}

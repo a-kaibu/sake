@@ -1,15 +1,24 @@
 //! 比較の台本と補助の集まり。
 
 mod basics;
+mod arcs;
+mod asking;
+mod colormaps;
 mod configure;
+mod dashes;
+mod controls;
+mod measure;
+mod movement;
 mod events;
 mod focus;
 mod fonts;
 mod grabs;
 mod input;
+mod manage;
 mod outlines;
 mod pictures;
 mod pixmaps;
+mod planes;
 mod windows;
 mod random;
 mod script;

@@ -1057,7 +1057,8 @@ static void robust_executed(void) {
 // スレッドを作る旗の全て (VM・FS・FILES・SIGHAND・THREAD・SYSVSEM・SETTLS・PARENT_SETTID・CHILD_CLEARTID・CHILD_SETTID)。
 #define THREAD_FLAGS 0x13D0F00u
 
-enum { CALL_EXIT = 1, CALL_READ = 3, CALL_WRITE = 4, CALL_OPEN = 5, CALL_EXECVE_THREAD = 11, CALL_KILL_ANY = 37, CALL_GETPRIORITY = 96, CALL_SETPRIORITY = 97, CALL_GETUID = 199, CALL_GETTID = 224, CALL_SET_THREAD_AREA = 243, CALL_EXIT_GROUP = 252 };
+enum { CALL_EXIT = 1, CALL_READ = 3, CALL_WRITE = 4, CALL_OPEN = 5, CALL_EXECVE_THREAD = 11, CALL_KILL_ANY = 37, CALL_GETPRIORITY = 96, CALL_SETPRIORITY = 97, CALL_GETUID = 199, CALL_GETTID = 224, CALL_SET_THREAD_AREA = 243, CALL_EXIT_GROUP = 252, CALL_SET_HOST_NAME = 74, CALL_UNSHARE_THREAD = 310, CALL_MESSAGE_GET = 399 };
+enum { NEW_NAMES = 0x04000000, NEW_QUEUES = 0x08000000, NEW_USERS = 0x10000000 };
 
 struct descriptor { u32 entry, base, limit, flags; };
 
@@ -1264,6 +1265,40 @@ static void ended_by(int (*run)(void)) {
         leave(125);
     }
     reap(pid);
+}
+
+// 機械の名前と IPC の名前空間は、スレッドごとに移る。
+static void outcome(const char *name, sword answer);
+static void show_node(const char *title) {
+    static char room[65 * 6];
+    call3(SYS_uname, (word)room, 0, 0);
+    outcome(title, same(room + 65, "outer") ? 1 : same(room + 65, "inner") ? 2 : 0);
+}
+
+static int queue_key;
+
+static int renamed(void) {
+    show_node("inherited");
+    outcome("unshare", call3(CALL_UNSHARE_THREAD, NEW_NAMES | NEW_QUEUES, 0, 0));
+    outcome("set", call3(CALL_SET_HOST_NAME, (word) "inner", 5, 0));
+    show_node("inside");
+    outcome("find inside", call3(CALL_MESSAGE_GET, (word)queue_key, 0, 0));
+    return 0;
+}
+
+static void thread_names(void) {
+    queue_key = 0x5a4b7777;
+    outcome("unshare", call3(CALL_UNSHARE_THREAD, NEW_USERS | NEW_NAMES | NEW_QUEUES, 0, 0));
+    outcome("set", call3(CALL_SET_HOST_NAME, (word) "outer", 5, 0));
+    outcome("queue", call3(CALL_MESSAGE_GET, (word)queue_key, 01600, 0));
+    u32 descriptor[4] = {(u32)-1, (u32)&main_local, 0xFFFFF, 0x51};
+    if (call3(CALL_SET_THREAD_AREA, (word)descriptor, 0, 0)) leave(121);
+    local.entry = descriptor[0];
+    local.base = (u32)&thread_local;
+    if (spawn(THREAD_FLAGS, stacks[0] + sizeof stacks[0], (u32 *)&thread_word, &local, (u32 *)&thread_word, renamed) < 0) leave(122);
+    wait_thread();
+    show_node("outside");
+    outcome("find outside", call3(CALL_MESSAGE_GET, (word)queue_key, 0, 0));
 }
 
 static void thread_ends(void) {
@@ -1694,6 +1729,7 @@ int start(word *stack) {
     else if (same(scene, "thread_signals")) thread_signals();
     else if (same(scene, "thread_ends")) thread_ends();
     else if (same(scene, "thread_executed")) thread_executed();
+    else if (same(scene, "thread_names")) thread_names();
     else if (same(scene, "numbered")) numbered();
     else if (same(scene, "counters")) counters();
     else if (same(scene, "selected")) selected();

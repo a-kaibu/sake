@@ -1,12 +1,12 @@
 //! libSystem が出す名前の表: システムコールをそのまま呼ぶ関数と、ホストを呼ぶ関数。
 
-use crate::stdio::Function;
+use crate::stdio::{Function, Unwind};
 
 /// システムコールをそのまま呼ぶ関数の、C から見た名前と番号。
 ///
 /// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
 /// 書いてから終わる)
-pub const WRAPPERS: [(&[u8], u16); 44] = [
+pub const WRAPPERS: [(&[u8], u16); 45] = [
     (b"_exit", 1),
     (b"__exit", 1),
     (b"_read", 3),
@@ -16,6 +16,7 @@ pub const WRAPPERS: [(&[u8], u16); 44] = [
     (b"_unlink", 10),
     (b"_getpid", 20),
     (b"_getuid", 24),
+    (b"_sysctl", 202),
     (b"_geteuid", 25),
     (b"_getppid", 39),
     (b"_dup", 41),
@@ -85,6 +86,14 @@ pub(super) const ERROR: &[u8] = b"___error";
 /// 自分を SIGABRT で終わらせる二つの名前。`__stack_chk_fail` は、番人の値が変わっていた関数が呼ぶ。
 pub(super) const ABORTS: [&[u8]; 2] = [b"_abort", b"___stack_chk_fail"];
 
+/// 呼び出しの途中でゲストの関数を呼ぶ `_Unwind_*` の名前と、始めのホストの呼び出し。
+pub(super) const UNWINDING: [(&[u8], Function); 4] = [
+    (b"__Unwind_RaiseException", Function::Unwind(Unwind::Raise)),
+    (b"__Unwind_Resume", Function::Unwind(Unwind::Resume)),
+    (b"__Unwind_Backtrace", Function::Unwind(Unwind::Backtrace)),
+    (b"__Unwind_DeleteException", Function::Unwind(Unwind::Delete)),
+];
+
 /// `qsort` の名前。
 pub(super) const SORT: &[u8] = b"_qsort";
 
@@ -92,7 +101,7 @@ pub(super) const SORT: &[u8] = b"_qsort";
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 124] = [
+pub(super) const HOSTED: [(&[u8], Function); 135] = [
     (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
     (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
     (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
@@ -126,6 +135,17 @@ pub(super) const HOSTED: [(&[u8], Function); 124] = [
     (b"__dyld_get_image_name", Function::ImageName),
     (b"__dyld_get_image_vmaddr_slide", Function::ImageSlide),
     (b"_dlsym", Function::Dlsym),
+    (b"__Unwind_GetGR", Function::Unwind(Unwind::GetGr)),
+    (b"__Unwind_SetGR", Function::Unwind(Unwind::SetGr)),
+    (b"__Unwind_GetIP", Function::Unwind(Unwind::GetIp)),
+    (b"__Unwind_GetIPInfo", Function::Unwind(Unwind::GetIpInfo)),
+    (b"__Unwind_SetIP", Function::Unwind(Unwind::SetIp)),
+    (b"__Unwind_GetCFA", Function::Unwind(Unwind::GetCfa)),
+    (b"__Unwind_GetRegionStart", Function::Unwind(Unwind::GetRegionStart)),
+    (b"__Unwind_GetLanguageSpecificData", Function::Unwind(Unwind::GetLsda)),
+    (b"__Unwind_GetTextRelBase", Function::Unwind(Unwind::RelativeBase)),
+    (b"__Unwind_GetDataRelBase", Function::Unwind(Unwind::RelativeBase)),
+    (b"_getpwuid_r", Function::GetpwuidR),
     (b"_signal", Function::Signal),
     (b"_pthread_sigmask", Function::ThreadMask),
     (b"_printf", Function::Printf),

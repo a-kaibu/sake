@@ -27,7 +27,7 @@ use crate::relocating::length_before;
 use crate::stamps::{Entry, Pinned};
 use crate::volume::Kind;
 use crate::watches::emptied;
-use crate::whole::{ReadWhole, Store, Transfer, Unread, Writers};
+use crate::whole::{Transfer, Unread, reading, storing};
 
 /// 引数の名前と既定の値の長さの上限 (これより長い文字列は測っていない)。
 const NAME_MOST: usize = 32_767;
@@ -107,10 +107,6 @@ fn file_path(state: &mut dyn Creating, name: Va) -> Result<HostPath, Halt> {
     resolve(&bytes, page, &current).map_err(bad)
 }
 
-const fn reading(path: HostPath, next: Next) -> Step<Transfer, Next> {
-    Step::Ask(Transfer::Read(ReadWhole { path, writers: Writers::Allowed }), next)
-}
-
 /// 読めない訳の、扱わない場合。無いファイルと空のファイルは呼ぶ側が先に分ける。
 const fn unread_case(unread: Unread) -> Kernel32Case {
     match unread {
@@ -149,8 +145,7 @@ fn replace(state: &mut dyn Creating, path: &HostPath, data: Vec<u8>) -> Moved {
         state.changed(&folded, emptied(length))?;
         state.table().wrote(&folded, now, Pinned::default());
     }
-    let file = state.table().insert(opened.file, folded, opening, opened.len);
-    Ok(Step::Ask(Transfer::Store(Store { file, data }), Next::Stored))
+    Ok(storing(state, (opened, folded, opening), data, Next::Stored))
 }
 
 /// 読み終えた (か読めなかった) 後。

@@ -1,4 +1,5 @@
-//! DrawFrameControl の押しボタン (DFC_BUTTON の DFCS_BUTTONPUSH) とスクロールの矢印 (DFC_SCROLL の上下左右) が塗るもの
+//! DrawFrameControl の押しボタン (DFC_BUTTON の DFCS_BUTTONPUSH)、スクロールの矢印 (DFC_SCROLL の上下左右) と大きさを変える
+//! つまみ ([`grip`]) が塗るもの
 //! (Windows 実機 guest/drawframe.golden)。色はシステムの色の番号。
 //!
 //! - 面は DrawEdge の EDGE_RAISED で、押し (DFCS_PUSHED・押しボタンの DFCS_CHECKED) は EDGE_SUNKEN。押しボタンは BF_SOFT も立てる。
@@ -10,7 +11,9 @@
 //! - 縁の内側が空なら、塗ったうえで FALSE を返す。DFCS_ADJUSTRECT は内側の矩形を返す。
 
 mod draw;
+mod grip;
 pub use self::draw::{DrawFrameControl, Picture};
+pub use self::grip::grip;
 
 #[cfg(kani)]
 mod proofs;
@@ -68,6 +71,11 @@ pub enum Kind {
     Push,
     /// スクロールの矢印。
     Arrow(Toward),
+    /// 大きさを変えるつまみ。`left` は左下の角へ向くもの。
+    Grip {
+        /// 左向き。
+        left: bool,
+    },
 }
 
 /// 呼び出しの種類と状態の語。
@@ -95,10 +103,10 @@ impl Control {
         self.flags & ADJUSTRECT != 0
     }
 
-    /// 矢印か。矢印は描けたときに LastError を 0 にする。
+    /// DFC_SCROLL (矢印かつまみ) か。描けたときに LastError を 0 にする。
     #[must_use]
-    pub const fn is_arrow(self) -> bool {
-        matches!(self.kind, Kind::Arrow(_))
+    pub const fn is_scroll(self) -> bool {
+        matches!(self.kind, Kind::Arrow(_) | Kind::Grip { .. })
     }
 }
 
@@ -114,6 +122,8 @@ pub fn read(asked: Asked) -> Option<Control> {
         (DFC_SCROLL, 1) => (Kind::Arrow(Toward::Down), common),
         (DFC_SCROLL, 2) => (Kind::Arrow(Toward::Left), common),
         (DFC_SCROLL, 3) => (Kind::Arrow(Toward::Right), common),
+        (DFC_SCROLL, 0x08) => (Kind::Grip { left: false }, 0),
+        (DFC_SCROLL, 0x10) => (Kind::Grip { left: true }, 0),
         _ => return None,
     };
     // FLAT と MONO の両方、熱いと他の見た目の旗の組は測っていない。
@@ -137,10 +147,13 @@ pub struct Frame {
     pub done: bool,
 }
 
-/// `rect` (左・上・右・下) に描く `control`。矢印の箱の短い辺が測った大きさより大きければ `None`。
+/// `rect` (左・上・右・下) に描く `control`。矢印かつまみの短い辺が測った大きさでなければ `None`。
 #[must_use]
 pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
     let Control { kind, flags } = control;
+    if let Kind::Grip { left } = kind {
+        return grip(left, rect);
+    }
     let style = if flags & MONO_STATE != 0 {
         MONO
     } else if flags & FLAT_STATE != 0 {
@@ -162,7 +175,7 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
         checker = checked.then_some(middle.0);
     }
     let glyphs = match kind {
-        Kind::Push => Vec::new(),
+        Kind::Push | Kind::Grip { .. } => Vec::new(),
         Kind::Arrow(toward) => arrow(toward, flags, rect)?,
     };
     Some(Frame { fills: face.fills, checker, glyphs, rect: face.rect, done })

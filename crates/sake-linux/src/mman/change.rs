@@ -10,10 +10,10 @@ use sake_cpu::alu::low32;
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Kind};
 use sake_process::space::{page_down, page_up};
-use crate::end::{Case, state};
+use crate::end::Case;
 use crate::errno::Errno;
 use super::limited::{EVERYWHERE, held, is_data};
-use super::{MOVED_PIECE, MACHINE_MEMORY, PROT_READ, PROT_WRITE, PROT_EXEC, PROT_SEM, PROT_GROWSDOWN, PROT_GROWSUP, ProcessMemory, no_memory};
+use super::{MACHINE_MEMORY, PROT_READ, PROT_WRITE, PROT_EXEC, PROT_SEM, PROT_GROWSDOWN, PROT_GROWSUP, ProcessMemory, no_memory};
 
 impl<R: Region> ProcessMemory<'_, R> {
     /// 端 `edges` のうち、使われている範囲の途中にあるものの数だけ範囲を増やしても、上限に収まるか。
@@ -109,20 +109,14 @@ impl<R: Region> ProcessMemory<'_, R> {
             !self.layout.memory_limit.holds_data(data)
         });
         let reach = reach.min(over.map(|area| area.start.max(start)).absent(Absent::NotFound, end));
-        // ファイルを映す所は、書けるようにできない。書けないように開いた対応はその前で止まり (EACCES)、書けるように開いた対応は、
-        // Linux では書いた内容がファイルに戻るので、扱わない使い方。
-        let guarded = self.layout.backings.shown().into_iter().find(|(range, _)| prot.allows(Access::Write) && range.start < end && start < range.end);
-        if guarded.as_ref().is_some_and(|(_, backing)| backing.shown.is_some_and(|shown| shown.writable)) {
-            return Err(Failure::Unsupported(Case::FileMapping));
-        }
-        let sealed = guarded.map(|(range, _)| range.start.max(start));
-        // 読むだけで対応づけた共有メモリも、書けるようにできない。
-        let sealed = [sealed, self.layout.read_only_attachment(&(start..end), prot)].into_iter().flatten().min();
+        // 読むだけで対応づけた共有メモリとファイルは、書けるようにできない (EACCES)。
+        let sealed = [self.layout.read_only_attachment(&(start..end), prot), self.layout.read_only_view(&(start..end), prot)].into_iter().flatten().min();
         let range = start..reach.min(sealed.absent(Absent::NotFound, end));
         self.layout.note_protection(&range, prot);
         let covered = self.layout.areas.protect(&range, prot);
         if covered > start {
             self.space.protect(&(start..covered), prot)?.map_err(|resource| Failure::from(Abort::Limit(resource)))?;
+            self.guard_views(&(start..covered))?;
         }
         if sealed == Some(covered) {
             return Err(Errno::Access.into());
@@ -158,16 +152,16 @@ impl<R: Region> ProcessMemory<'_, R> {
             match (advice, area.kind) {
                 (Advice::Discard, Kind::Private | Kind::Unreserved | Kind::Stack) => self.space.unmap(&part)?.map_err(no_memory)?,
                 (Advice::Discard, Kind::Object(_)) => return Err(Failure::Unsupported(Case::MemoryAdvice)),
-                (Advice::Lazy, Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_)) => return Err(Errno::Invalid.into()),
+                (Advice::Lazy, Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) => return Err(Errno::Invalid.into()),
                 // (分け合う所とファイルの所は、捨てても同じ内容がまた読める)
-                (Advice::Discard, Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_)) | (Advice::Lazy, Kind::Private | Kind::Unreserved | Kind::Stack) | (Advice::Hint | Advice::Privileged | Advice::Unheld, _) => {}
+                (Advice::Discard, Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) | (Advice::Lazy, Kind::Private | Kind::Unreserved | Kind::Stack) | (Advice::Hint | Advice::Privileged | Advice::Unheld, _) => {}
             }
             reached = part.end;
         }
         if hole || reached < range.end { Err(Errno::NoMemory.into()) } else { Ok(0) }
     }
 
-    /// msync(2)。分け合うファイルの書ける対応づけは無いので、書き戻すものは無い。
+    /// msync(2)。ファイルを映す所への書き込みは呼び出しに入る前にファイルへ戻してあるので、ここで書き戻すものは無い。
     ///
     /// # 契約
     /// - 拒む: 知らない旗か境でない番地は EINVAL、対応の無い所があれば ENOMEM
@@ -207,7 +201,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             return Ok(old.at);
         }
         match area.kind {
-            Kind::Private | Kind::Unreserved => {}
+            Kind::Private | Kind::Unreserved | Kind::Kernel(_) => {}
             Kind::Shared(_) if old.length == 0 => return Err(Failure::Unsupported(Case::Remapping)),
             Kind::Stack | Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) => return Err(Failure::Unsupported(Case::Remapping)),
         }
@@ -254,26 +248,17 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.move_pages(old.at..old.at.saturating_add(old.length.min(length)), start, area.prot)?;
         self.layout.areas.insert(Area { start, end: start.saturating_add(length), prot: area.prot, kind: area.kind, locked: area.locked });
         self.remove(old.at, end)?;
+        // (カーネルは、vDSO を動かすと戻り先の番地も移す)
+        if old.at == self.layout.trampoline {
+            self.layout.trampoline = start;
+        }
         Ok(start)
     }
 
-    /// `from` に置いてある内容を `to` からの同じ所へ写す。`from` の権限は読めるものになる (呼ぶ側がすぐに外す)。
+    /// `from` に置いてある内容を `to` からの同じ所へ移す。内容の実体は変わらないので、固定したページは移した先と同じ内容を持つ。
+    /// `from` の対応は呼ぶ側がすぐに外す。
     pub(super) fn move_pages(&mut self, from: Range<u64>, to: u64, prot: Prot) -> Result<(), Failure> {
-        let readable = self.asked(PROT_READ);
-        for placed in self.space.placed_between(&from)? {
-            self.space.protect(&placed, readable)?.map_err(no_memory)?;
-            let mut at = placed.start;
-            while at < placed.end {
-                let next = placed.end.min(at.saturating_add(MOVED_PIECE));
-                let mut contents = vec![0; usize::try_from(next.saturating_sub(at)).map_err(|_| Errno::NoMemory)?];
-                if !self.space.read(at, &mut contents)? {
-                    return Err(state("対応を移すページが読めない").into());
-                }
-                let target = to.saturating_add(at.saturating_sub(from.start));
-                self.space.place(&(target..target.saturating_add(next.saturating_sub(at))), prot, &contents)?.map_err(no_memory)?;
-                at = next;
-            }
-        }
+        self.space.alias(&from, to, prot)?;
         Ok(())
     }
 }

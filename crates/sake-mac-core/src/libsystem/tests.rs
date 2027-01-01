@@ -12,7 +12,7 @@ fn word(code: &[u8], at: usize) -> u32 {
 fn every_function_makes_its_call() {
     let library = library(BASE);
     assert!(library.code.len() <= PAGE);
-    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(7).saturating_add(36).saturating_add(23).saturating_add(23).saturating_add(20).saturating_add(21).saturating_add(39).saturating_add(20).saturating_add(4).saturating_add(5).saturating_add(1).saturating_add(15).saturating_add(6).saturating_add(7));
+    assert_eq!(library.symbols.len(), WRAPPERS.len().saturating_add(7).saturating_add(36).saturating_add(23).saturating_add(23).saturating_add(20).saturating_add(21).saturating_add(39).saturating_add(20).saturating_add(4).saturating_add(5).saturating_add(1).saturating_add(15).saturating_add(6).saturating_add(7).saturating_add(1).saturating_add(10).saturating_add(4));
     let data_names: [&[u8]; 6] = [b"__NSConcreteGlobalBlock", b"__NSConcreteStackBlock", b"_abort", b"___stack_chk_fail", b"___stack_chk_guard", b"dyld_stub_binder"];
     // (システムコールを呼ぶ関数は、文字列の関数より前にある)
     let wrappers = library.symbols.iter().position(|(name, _)| *name == b"_abort").unwrap();
@@ -57,6 +57,7 @@ fn every_function_makes_its_call() {
             b"_mkdir" => 136,
             b"_rmdir" => 137,
             b"_symlink" => 57,
+            b"_sysctl" => 202,
             b"_ioctl" => 54,
             b"_setuid" => 23,
             b"_setgid" => 181,

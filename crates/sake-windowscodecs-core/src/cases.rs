@@ -24,7 +24,6 @@ sake_core::cases! {
         SkippedPast = "メタデータの名前の並びの終わりを越える Skip (Windows は落ちる)",
         EmbeddedJpeg = "流れの途中から始まる JPEG の、上の行へ戻る写し",
         ColorProfile = "色のプロファイルを持つ絵の GetColorContexts",
-        FileStreamTimes = "ファイルの上の流れの Stat (ファイルの時刻を持たない)",
         FileAccess = "読むだけでないアクセスで開くファイル",
         UnopenableFile = "空のファイルと、無い・共有できないの他の理由で読めないファイル",
         StreamSetTwice = "ファイルを読んでいる間に、別のスレッドが初期化した IWICStream",

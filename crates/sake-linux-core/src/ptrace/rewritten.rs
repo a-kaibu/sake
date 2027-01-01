@@ -135,7 +135,7 @@ impl Rewritten {
     pub const fn length(layout: Layout) -> usize {
         match layout {
             Layout::I386 => IMAGE,
-            Layout::X64 => KEPT,
+            Layout::X64 | Layout::Arm64 => KEPT,
         }
     }
 
@@ -149,7 +149,7 @@ impl Rewritten {
         // (64 ビットは、欄の前の詰め物も残る)
         let masks = match layout {
             Layout::I386 => kept(shape(signo, code.cast_signed())),
-            Layout::X64 => [u32::MAX; WORDS],
+            Layout::X64 | Layout::Arm64 => [u32::MAX; WORDS],
         };
         let mut fields = [0; WORDS];
         for (at, (slot, mask)) in (3..).zip(fields.iter_mut().zip(masks)) {
@@ -164,7 +164,7 @@ impl Rewritten {
     /// - 後: 64 ビットで、番号と code の並びをカーネルが知らないときだけ真 @test(sake-linux-core ptrace::tests::written_siginfo_keeps_what_linux_keeps)
     #[must_use]
     pub const fn checks_the_rest(self, layout: Layout) -> bool {
-        matches!(layout, Layout::X64) && !known(self.signo, self.code.cast_signed())
+        matches!(layout, Layout::X64 | Layout::Arm64) && !known(self.signo, self.code.cast_signed())
     }
 
     /// `si_signo`。注ぎ込む番号と違えば、この siginfo は使わない。

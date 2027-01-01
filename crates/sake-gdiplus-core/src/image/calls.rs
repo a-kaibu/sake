@@ -63,6 +63,15 @@ pub(crate) fn keyed<'a>(images: &BTreeMap<u32, Image>, sheets: &'a Sheets, handl
     }
 }
 
+/// ポインタ `handle` の絵の、貸し出していない画素。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`
+/// - 後: NULL なら InvalidParameter、貸し出していれば WrongState (か Win32Error)、他は画素 @test(sake::guests gdiphbi::the_default_host_matches_windows)
+pub(crate) fn unlent<'a>(images: &BTreeMap<u32, Image>, sheets: &'a Sheets, handle: u32) -> Result<Result<&'a Sheet, Status>, Halt> {
+    Ok(keyed(images, sheets, handle)?.and_then(|(_, sheet)| if sheet.loan.is_some() { Err(sheet.busy) } else { Ok(sheet) }))
+}
+
 /// ポインタ `handle` の絵の解像度。
 pub(crate) fn resolution_of(images: &BTreeMap<u32, Image>, sheets: &Sheets, handle: u32) -> Result<Result<Resolution, Status>, Halt> {
     match held(images, handle)? {

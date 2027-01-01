@@ -4,10 +4,11 @@ use crate::decode::decode;
 use crate::fp::{Control, Status};
 use crate::inst::{Inst, System, SystemRegister, WritableRegister};
 use crate::state::{Cpu, Gpr, Nzcv, Size, untagged};
-use sake_isa::{Addr64, Bus, Gate, MemFault, Interpreted};
+use sake_isa::{Access, Addr64, Bus, Gate, MemFault, Interpreted};
 
 pub(crate) mod data;
 mod arrange;
+mod crypto;
 mod float;
 mod memory;
 mod vector;
@@ -37,8 +38,8 @@ pub enum Trap {
     PcAlignment,
     /// SP を番地に使ったが、16 の倍数でない。
     StackAlignment,
-    /// 排他・順序つき・一つの単位としてのアクセスの番地が、大きさの倍数でない。
-    DataAlignment(Addr64),
+    /// 排他・順序つき・一つの単位としてのアクセスの番地が、大きさの倍数でない。値は番地と、書くだけの命令なら書き込み (読む命令と、読んで書く命令は読み出し)。
+    DataAlignment(Addr64, Access),
 }
 
 /// 実行が止まった理由。
@@ -113,6 +114,7 @@ pub fn step_inst<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> Resu
         Inst::Vector(inst) => vector::execute(cpu, inst),
         Inst::Arrange(inst) => arrange::execute(cpu, inst),
         Inst::Float(inst) => float::execute(cpu, inst),
+        Inst::Crypto(inst) => crypto::execute(cpu, inst),
         Inst::Memory(inst) => memory::execute(cpu, bus, inst)?,
         Inst::VectorMemory(inst) => vector_memory::execute(cpu, bus, inst)?,
         Inst::System(inst) => {

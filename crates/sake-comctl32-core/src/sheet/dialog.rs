@@ -19,6 +19,7 @@ mod asks;
 mod closing;
 mod entry;
 mod gathering;
+mod icon;
 mod messages;
 mod notifying;
 mod next;
@@ -32,6 +33,7 @@ mod proc;
 mod state;
 mod stepping;
 mod switching;
+mod tabicon;
 #[cfg(test)]
 mod tests;
 

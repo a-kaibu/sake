@@ -16,6 +16,20 @@ pub(super) const PSP_USECALLBACK: u32 = 0x0080;
 pub(super) const RT_DIALOG: u32 = 5;
 /// 資源のひな形のページのあるシートで、PSCB_INITIALIZED の前に残る最後のエラー (ERROR_MUI_FILE_NOT_FOUND)。
 pub(super) const RESOURCE_ERROR: WinError = WinError::code::<15106>();
+/// PSH_USEHICON。
+pub(super) const PSH_USEHICON: u32 = 0x0002;
+/// PSH_USEICONID。
+pub(super) const PSH_USEICONID: u32 = 0x0004;
+/// WM_SETICON。
+pub(super) const WM_SETICON: u32 = 0x0080;
+/// WM_SETICON の ICON_SMALL。
+pub(super) const ICON_SMALL: u32 = 0;
+/// LoadImage の IMAGE_ICON。
+pub(super) const IMAGE_ICON: u32 = 1;
+/// LoadImage の LR_SHARED。
+pub(super) const LR_SHARED: u32 = 0x8000;
+/// 小さいアイコンの幅と高さ (guest/sheeticon.golden の像の並び)。
+pub(super) const SMALL_ICON: u32 = 16;
 /// PSH_PROPTITLE。
 pub(super) const PSH_PROPTITLE: u32 = 0x0001;
 /// PSH_HASHELP。
@@ -48,11 +62,19 @@ pub(super) const WM_GETFONT: u32 = 0x0031;
 pub(super) const WS_EX_NOPARENTNOTIFY: u32 = 0x0004;
 /// PSPCB_CREATE。
 pub(super) const PSPCB_CREATE: u32 = 2;
+/// TCM_SETIMAGELIST。
+pub(super) const TCM_SETIMAGELIST: u32 = 0x1303;
+/// ILC_COLOR32 | ILC_MASK。
+pub(super) const PAGE_ICONS: u32 = 0x0021;
+/// PSP_USEHICON。
+pub(super) const PSP_USEHICON: u32 = 0x0002;
 /// TCM_INSERTITEMA。
 pub(super) const TCM_INSERTITEMA: u32 = 0x1307;
 pub(super) const TCM_INSERTITEMW: u32 = 0x133E;
 /// TCIF_TEXT。
 pub(super) const TCIF_TEXT: u32 = 0x0001;
+/// TCIF_IMAGE。
+pub(super) const TCIF_IMAGE: u32 = 0x0002;
 /// WM_NOTIFY。
 pub(super) const WM_NOTIFY: u32 = 0x004E;
 /// PSN_SETACTIVE。

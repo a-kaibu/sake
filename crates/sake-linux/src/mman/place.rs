@@ -5,7 +5,7 @@ use sake_linux_core::maps::Backing;
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
-use sake_process::areas::{Area, Kind};
+use sake_process::areas::{Area, KernelPage, Kind};
 use sake_process::space::{page_down, page_up};
 use kome::{Access, Prot};
 
@@ -93,13 +93,36 @@ impl<R: Region> ProcessMemory<'_, R> {
             let kind = Kind::Object(self.layout.number());
             self.layout.areas.insert(Area { start, end: middle, prot, kind, locked: false });
             if let Some(file) = file {
-                self.layout.backings.set(&(start..middle), Backing { file, offset: segment.offset, shown: None });
+                self.layout.backings.set(&(start..middle), Backing { file, offset: segment.offset });
             }
         }
         if middle < end {
             self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Private, locked: false });
         }
         Ok(())
+    }
+
+    /// カーネルがプロセスに置くページを持つ CPU なら、mmap と同じ所に置く (Linux の arch_setup_additional_pages)。
+    /// データのページが下、命令のページが上。内容は触れた時に置く。
+    ///
+    /// # 契約
+    /// - 拒む: 置ける空きが無ければ `End`
+    /// - 後: ページを持つ CPU では、読める `[vvar]` と、読めて実行できる `[vdso]` @test(handlers_run_like_linux)
+    pub(crate) fn place_kernel_pages(&mut self) -> Result<(), End> {
+        let Some(pages) = self.layout.abi.kernel_pages() else { return Ok(()) };
+        let size = pages.data.saturating_add(pages.code);
+        let start = self.free(size).ok_or(End::BadImage(Malformed::Segment))?;
+        let code = start.saturating_add(pages.data);
+        let end = start.saturating_add(size);
+        self.layout.areas.insert(Area { start, end: code, prot: Prot::READ, kind: Kind::Kernel(KernelPage::Data), locked: false });
+        self.layout.areas.insert(Area { start: code, end, prot: Prot::READ.with(Access::Execute), kind: Kind::Kernel(KernelPage::Code), locked: false });
+        self.layout.trampoline = code;
+        Ok(())
+    }
+
+    /// 戻る命令のページの番地。置かない CPU は 0。
+    pub(crate) const fn trampoline(&self) -> u64 {
+        self.layout.trampoline
     }
 
     /// 最初のスタック `stack` を置く。`mark` は実行ファイルのスタックの印。

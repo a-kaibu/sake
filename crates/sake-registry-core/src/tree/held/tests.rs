@@ -3,6 +3,7 @@ use sake_ordered::BTreeSet;
 use proptest::prelude::*;
 
 use super::*;
+use crate::class::Class;
 use crate::tree::units;
 
 proptest! {
@@ -29,25 +30,26 @@ proptest! {
         }
     }
 
-    /// 子の名前の最大の長さも同じ。
+    /// 子の名前とクラスの最大の長さも同じ。
     #[test]
-    fn the_longest_child_name_stays_until_none_is_left(steps in prop::collection::vec(("[a-c]{1,4}", any::<bool>()), 0..12)) {
+    fn the_longest_child_name_stays_until_none_is_left(steps in prop::collection::vec(("[a-c]{1,4}", prop::option::of(0..20_usize)), 0..12)) {
         let mut children = Children::default();
         let mut names = BTreeSet::new();
-        let mut mark = 0;
-        for (name, keep) in steps {
-            if keep {
-                children.insert(&units(&name), KeyId(1));
+        let (mut mark, mut class_mark) = (0, 0);
+        for (name, class) in steps {
+            if let Some(class) = class {
+                children.insert(&units(&name), KeyId(1), &Class::new(vec![1; class]).unwrap());
+                class_mark = class_mark.max(class);
                 names.insert(name.clone());
                 mark = mark.max(name.len());
             } else {
                 children.forget(&units(&name));
                 names.remove(&name);
                 if names.is_empty() {
-                    mark = 0;
+                    (mark, class_mark) = (0, 0);
                 }
             }
-            prop_assert_eq!((children.len(), children.longest_name()), (names.len(), mark));
+            prop_assert_eq!((children.len(), children.longest_name(), children.longest_class()), (names.len(), mark, class_mark));
         }
     }
 }

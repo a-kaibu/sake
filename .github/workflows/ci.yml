@@ -43,7 +43,9 @@ jobs:
     name: scope
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # 毎時の run は、通った run の無い間は変更が大きくなり、選ぶのに数分かかる (5 分で打ち切ると起点が進まず、main の CI が
+    # 一度も走らなくなった)。
+    timeout-minutes: 15
     permissions:
       contents: read
       # この一時間に始めた main の run があれば、自分の run を取り消す。
@@ -92,6 +94,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: sake-ci fetch-maps
       - id: jobs
+        # ジョブの制限で打ち切ると結果は「取り消し」で、新しい run に譲った取り消しと区別がつかない。段の制限で先に失敗にする。
+        timeout-minutes: 12
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}

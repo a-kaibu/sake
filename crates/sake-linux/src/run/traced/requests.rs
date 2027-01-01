@@ -19,6 +19,7 @@ use super::release;
 mod access;
 mod attach;
 mod inquiry;
+mod queue;
 
 /// 頼みを断る理由。
 pub(super) enum Refusal {
@@ -59,8 +60,7 @@ impl<M: Machine> Processes<M> {
         let Tracing { request, thread, address, data } = asked;
         let caller = task.process.number();
         // (番号の意味は、呼んだプロセスの CPU の形で決まる)
-        let Some(layout) = M::ABI.layout() else { return Ok(Err(Case::Trace)) };
-        let wanted = Request::numbered(layout, request);
+        let wanted = Request::numbered(M::ABI.layout(), request);
         if wanted == Some(Request::TraceMe) {
             return Ok(self.trace_me(task, spaces));
         }
@@ -103,6 +103,9 @@ impl<M: Machine> Processes<M> {
             Request::EventMessage => Self::event_message(memories, task, asking)?,
             Request::Information => self.information_of(memories, task, asking, spaces.view(caller).users)?,
             Request::SetInformation => self.set_information(memories, task, asking)?,
+            Request::PeekInformation => self.peek_information(memories, task, asking, spaces.view(caller).users)?,
+            Request::Mask => self.get_mask(memories, task, asking)?,
+            Request::SetMask => self.set_mask(memories, task, asking)?,
             Request::RegisterSet => self.get_register_set(memories, task, asking)?,
             Request::SetRegisterSet => self.set_register_set(memories, task, asking)?,
             Request::CallInformation => self.call_information(memories, task, asking)?,
