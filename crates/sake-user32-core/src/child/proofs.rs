@@ -2,7 +2,9 @@
 
 use sake_geom::Point;
 
-use super::{Asked, Notice, born, defaulted, notification, placed};
+use sake_geom::Rect;
+
+use super::{Asked, Notice, born, defaulted, notification, placed, without_bars};
 
 /// 長方形は親のクライアントの左上に位置を足し、渡した大きさを持つ。任意の左上・位置・大きさ。
 #[kani::proof]
@@ -44,4 +46,25 @@ fn user_child_notify() {
     let word = notification(Notice { message, id });
     assert_eq!(word & 0xFFFF, message & 0xFFFF);
     assert_eq!(word >> 16, id & 0xFFFF);
+}
+
+/// スクロールバーを除いたクライアントは、任意の様式と長方形で、左上を変えず、WS_VSCROLL (0x200000) と WS_HSCROLL (0x100000) の
+/// ある側だけを 17 縮め、縮めた後も幅と高さが残る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_frame_without_bars() {
+    let client: Rect<i32> = Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
+    let style: u32 = kani::any();
+    let (vertical, horizontal) = (style & 0x0020_0000 != 0, style & 0x0010_0000 != 0);
+    let wide = i64::from(client.right) - 17 > i64::from(client.left) && client.right.checked_sub(17).is_some();
+    let tall = i64::from(client.bottom) - 17 > i64::from(client.top) && client.bottom.checked_sub(17).is_some();
+    let fits = (!vertical || wide) && (!horizontal || tall);
+    match without_bars(client, style) {
+        Some(inner) => {
+            assert!(fits && (inner.left, inner.top) == (client.left, client.top));
+            assert!(client.right.checked_sub(inner.right) == Some(if vertical { 17 } else { 0 }));
+            assert!(client.bottom.checked_sub(inner.bottom) == Some(if horizontal { 17 } else { 0 }));
+        }
+        None => assert!(!fits),
+    }
 }

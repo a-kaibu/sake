@@ -12,9 +12,8 @@ pub(super) use self::events::{EventMask, mask};
 
 use super::draw::Written;
 use super::id::WindowId;
-use super::property::Property;
+use super::property::Properties;
 use super::{Client, ROOT, owner};
-use crate::atom::Atom;
 
 /// ウィンドウに残して `GetWindowAttributes` で返すだけの属性。
 #[derive(Clone, Copy, Debug)]
@@ -57,7 +56,7 @@ pub(super) struct Window {
     /// 接続ごとの、選んだ出来事。
     pub(super) selected: Map<Client, EventMask>,
     pub(super) do_not_propagate: EventMask,
-    pub(super) properties: Map<Atom, Property>,
+    pub(super) properties: Properties,
     /// 描いて残っている文字。
     pub(super) written: Vec<Written>,
     /// 最後に知らせた覆われ方。見えうるウィンドウでなければ `None`。
@@ -124,7 +123,7 @@ impl Windows {
                 colormap: super::COLORMAP,
                 selected: Map::new(),
                 do_not_propagate: EventMask::default(),
-                properties: Map::new(),
+                properties: Properties::default(),
                 written: Vec::new(),
                 visibility: Some(Visibility::Unobscured),
             },
@@ -146,6 +145,19 @@ impl Windows {
             parent.children.push(id);
         }
         self.0.insert(id, window);
+    }
+
+    /// `id` を `parent` の子の一番上に移して、親の中の `at` に置く。`parent` は `id` の子孫ではないこと。
+    pub(super) fn adopt(&mut self, id: WindowId, (parent, at): (WindowId, Point<i32>)) {
+        let Some(window) = self.0.get_mut(&id) else { return };
+        window.at = at;
+        let old = window.parent.replace(parent);
+        if let Some(old) = old.and_then(|old| self.0.get_mut(&old)) {
+            old.children.retain(|child| *child != id);
+        }
+        if let Some(parent) = self.0.get_mut(&parent) {
+            parent.children.push(id);
+        }
     }
 
     /// `id` とその子孫を木から外して、子孫から順の番号を返す。

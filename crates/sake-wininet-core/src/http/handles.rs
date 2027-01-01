@@ -1,5 +1,6 @@
 //! ハンドルを開く・閉じる関数。
 
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Flags, Number};
 use sake_winapi::error::WinError;
@@ -7,7 +8,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::{SizeT, StringListAt};
 use sake_winapi::step::{Answer, Halt};
 
-use super::strings::{Kind, pointer, read};
+use super::strings::{pointer, read};
 use super::{Entry, FALSE, Header, Hinternet, Node, Wire, case, refuse};
 use crate::WininetCase;
 use crate::auth::{Credentials, Login};
@@ -39,7 +40,7 @@ fn made(state: Wire<'_>, entry: Entry) -> Result<Answer, Halt> {
 ///
 /// # 契約
 /// - 後: 種類 0・1・4 と、代理の名前のある 3 はハンドルを返し、他は NULL と ERROR_INVALID_PARAMETER @test(handles_form_a_tree) @test(sake::guests wininethandles::the_default_host_matches_windows)
-fn open(mut state: Wire<'_>, (agent, kind, proxy, flags): (Va, Number, Va, Flags), strings: Kind) -> Result<Answer, Halt> {
+fn open(mut state: Wire<'_>, (agent, kind, proxy, flags): (Va, Number, Va, Flags), strings: Encoding) -> Result<Answer, Halt> {
     match kind.0 {
         0 | 1 | 4 => {}
         3 if proxy.get() != 0 => {}
@@ -52,12 +53,12 @@ fn open(mut state: Wire<'_>, (agent, kind, proxy, flags): (Va, Number, Va, Flags
 
 /// `InternetOpenA`。
 pub fn open_a(state: Wire<'_>, (agent, kind, proxy, _, flags): (Va, Number, Va, Va, Flags)) -> Result<Answer, Halt> {
-    open(state, (agent, kind, proxy, flags), Kind::Ansi)
+    open(state, (agent, kind, proxy, flags), Encoding::Ansi)
 }
 
 /// `InternetOpenW`。
 pub fn open_w(state: Wire<'_>, (agent, kind, proxy, _, flags): (Va, Number, Va, Va, Flags)) -> Result<Answer, Halt> {
-    open(state, (agent, kind, proxy, flags), Kind::Wide)
+    open(state, (agent, kind, proxy, flags), Encoding::Wide)
 }
 
 /// `InternetConnect` の引数。
@@ -69,7 +70,7 @@ pub type ConnectArgs = (Hinternet, Va, Number, Va, Va, Number, Flags, SizeT);
 /// - 後: 親が InternetOpen のハンドルでなければ ERROR_INVALID_HANDLE (NULL か閉じた) か ERROR_INTERNET_INCORRECT_HANDLE_TYPE。相手が空か
 ///   サービスが HTTP と FTP の他なら ERROR_INVALID_PARAMETER、FTP は ERROR_INTERNET_NAME_NOT_RESOLVED。他はポートを 16 ビットに切り詰め、0 は 80 にして
 ///   ハンドルを返す @test(handles_form_a_tree) @test(sake::guests wininethandles::the_default_host_matches_windows)
-fn connect(mut state: Wire<'_>, (net, host, port, user, password, service, _, context): ConnectArgs, strings: Kind) -> Result<Answer, Halt> {
+fn connect(mut state: Wire<'_>, (net, host, port, user, password, service, _, context): ConnectArgs, strings: Encoding) -> Result<Answer, Halt> {
     let timeouts = match state.handles.get(net.0) {
         None => return Ok(refuse(WinError::INVALID_HANDLE)),
         Some(Entry { node: Node::Internet { .. }, timeouts, .. }) => *timeouts,
@@ -96,12 +97,12 @@ fn connect(mut state: Wire<'_>, (net, host, port, user, password, service, _, co
 
 /// `InternetConnectA`。
 pub fn connect_a(state: Wire<'_>, args: ConnectArgs) -> Result<Answer, Halt> {
-    connect(state, args, Kind::Ansi)
+    connect(state, args, Encoding::Ansi)
 }
 
 /// `InternetConnectW`。
 pub fn connect_w(state: Wire<'_>, args: ConnectArgs) -> Result<Answer, Halt> {
-    connect(state, args, Kind::Wide)
+    connect(state, args, Encoding::Wide)
 }
 
 /// `HttpOpenRequest` の引数。
@@ -115,7 +116,7 @@ fn trimmed(bytes: &[u8]) -> &[u8] {
 }
 
 /// 受け付ける型の並びを `", "` でつなぐ。空の文字列は飛ばす。
-fn accepted(state: &mut Wire<'_>, list: StringListAt, strings: Kind) -> Result<Vec<u8>, Halt> {
+fn accepted(state: &mut Wire<'_>, list: StringListAt, strings: Encoding) -> Result<Vec<u8>, Halt> {
     let mut joined: Vec<u8> = Vec::new();
     let (list, width) = (list.at(), list.width());
     if list.get() == 0 {
@@ -141,7 +142,7 @@ fn accepted(state: &mut Wire<'_>, list: StringListAt, strings: Kind) -> Result<V
 /// - 拒む: 方法にタブがあれば `Refused`
 /// - 後: 親が接続でなければ ERROR_INVALID_HANDLE か ERROR_INTERNET_INCORRECT_HANDLE_TYPE。方法は前後の空白を除き、空か NULL は GET、中に空白があれば
 ///   ERROR_INVALID_PARAMETER。道は空か NULL なら `/`、他はそのまま。参照元と受け付ける型はヘッダーにする @test(handles_form_a_tree) @test(sake::guests wininethandles::the_default_host_matches_windows)
-fn open_request(mut state: Wire<'_>, (connection, verb, path, _, referrer, accept, flags, context): RequestArgs, strings: Kind) -> Result<Answer, Halt> {
+fn open_request(mut state: Wire<'_>, (connection, verb, path, _, referrer, accept, flags, context): RequestArgs, strings: Encoding) -> Result<Answer, Halt> {
     let timeouts = match state.handles.get(connection.0) {
         None => return Ok(refuse(WinError::INVALID_HANDLE)),
         Some(Entry { node: Node::Connect { .. }, timeouts, .. }) => *timeouts,
@@ -171,10 +172,10 @@ fn open_request(mut state: Wire<'_>, (connection, verb, path, _, referrer, accep
 
 /// `HttpOpenRequestA`。
 pub fn open_request_a(state: Wire<'_>, args: RequestArgs) -> Result<Answer, Halt> {
-    open_request(state, args, Kind::Ansi)
+    open_request(state, args, Encoding::Ansi)
 }
 
 /// `HttpOpenRequestW`。
 pub fn open_request_w(state: Wire<'_>, args: RequestArgs) -> Result<Answer, Halt> {
-    open_request(state, args, Kind::Wide)
+    open_request(state, args, Encoding::Wide)
 }

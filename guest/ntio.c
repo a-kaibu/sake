@@ -40,7 +40,10 @@ static void show(const char *what, LONG status, const IOSB *block) {
     put(what);
     put(": ");
     put_hex((DWORD)status);
-    if (block != NULL) {
+    if (status == (LONG)0xC0000054 && block != NULL && ((block->status == MARK && block->information == MARK) || ((DWORD)block->status == (DWORD)status && block->information == 0))) {
+        /* 鍵で断られた読みは、実機が IO_STATUS_BLOCK を書くときと書かないときがある。他の値は違いになる。 */
+        put(" block=kept-or-written");
+    } else if (block != NULL) {
         put(" block=");
         put_hex((DWORD)block->status);
         put(",");

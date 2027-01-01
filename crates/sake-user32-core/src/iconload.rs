@@ -15,9 +15,10 @@
 use core::marker::PhantomData;
 
 use sake_core::end::{Broken, Case};
-use sake_kernel32_core::resources::names::{Hash, Width, key_at};
+use sake_kernel32_core::resources::names::{Hash, key_at};
 use sake_pe::Key;
 use sake_save::Save;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
@@ -157,7 +158,7 @@ fn system(tables: Tables, kind: Kind, id: u32) -> Walk {
 
 /// 資源のディレクトリのあるモジュールの名前を読んで引く。覚えたハンドルは最後のエラーを 0 にして返す。
 fn lookup(cursors: &Cursors, guest: Guest<'_>, wide: bool, module: u32, name: u32, wanted: Wanted) -> Walk {
-    let width = if wide { Width::Wide } else { Width::Ansi };
+    let width = if wide { Encoding::Wide } else { Encoding::Ansi };
     let kind_and_size = match wanted {
         Wanted::Cursor => None,
         Wanted::Icon { size } => Some(size),

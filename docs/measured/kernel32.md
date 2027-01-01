@@ -893,6 +893,15 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - SetTimeZoneInformation で時差 -15 だけを置いた後の GetDynamicTimeZoneInformation (診断、golden にはしない) は、鍵の名前が空で
   DynamicDaylightTimeDisabled が 1、答えは TIME_ZONE_ID_UNKNOWN。sake はホストの時差に合う地域の名前が無いとき、これと同じ答えにする。
 
+## 時間帯の名前 (GetTimeZoneInformation、英語版 Windows Server 2025)
+
+- tzutil で地域を選んで測った。夏時間の無い地域の StandardName は鍵の名前と同じで、違うのは三つ: `UTC` は `Coordinated Universal Time`、
+  `Singapore Standard Time` は `Malay Peninsula Standard Time`、`Cape Verde Standard Time` は `Cabo Verde Standard Time`。
+- DaylightName は StandardName の `Standard` を `Daylight` にしたもの (`UTC`・`UTC+13`・`UTC+12`・`UTC-02` は同じ)。戻り値は 0、
+  切り替えの日付は 0。
+- 日本語版 Windows (表示の言語 ja-JP) の名前は、時間帯の一覧 (TimeZoneInfo の StandardName と DaylightName) で測った。表は
+  `sake-kernel32-core` の `zone/names.rs`。現在の時間帯 (東京) は GetTimeZoneInformation も同じ「東京 (標準時)」「東京 (夏時間)」を返す。
+
 ## 暦の情報の列挙 EnumCalendarInfoA (calinfo.golden・calera.golden、英語版 Windows)
 
 - 地域の暦: 英語 (米国) 1・2、日本語 (日本) 1・3・2 (ENUM_ALL_CALENDARS の順)。地域に無い暦は ERROR_INVALID_PARAMETER
@@ -1099,3 +1108,9 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 - 管理者に上げたプロセスは TRUE。`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` の REG_MULTI_SZ `PendingFileRenameOperations` に、元と先の二つの文字列を足す (`PendingFileRenameOperations2` は作らない)。
 - 文字列は `*1\??\C:\…`。元は無ければ `*2`、先は親のディレクトリが無ければ `*2`。消す予定 (先が NULL) の先は空で、REPLACE_EXISTING の先は `*1!\??\…`。道筋は `.`・`..`・終わりの `\` を解いた絶対の道筋。
 - 最後のエラーは 0。ただし無いファイルを消す予定は変えない。
+
+## 鍵で断られた NtReadFile の IO_STATUS_BLOCK (ntio.golden、CI の windows-2025、2027-01-02)
+
+- STATUS_FILE_LOCK_CONFLICT (0xC0000054) で戻る同期の読みは、IO_STATUS_BLOCK に状態と 0 を書くことも、何も書かないことも
+  ある (同じ image で、記録を取ったときは書き、全件を分けて走らせた run では書かなかった)。失敗した呼び出しの
+  IO_STATUS_BLOCK は当てにならないので、ゲストはどちらも同じ行にする。

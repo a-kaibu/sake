@@ -4,17 +4,22 @@ use sake_raster::geom::Size;
 
 use super::{Draw, TabStyles, body, items, owner, paint};
 
+/// 平均の幅 6 の書体の寸法 (下限 48) の見出し。`height` は tmHeight。
+fn items_default(widths: &[i32], height: i32) -> Option<Vec<[i32; 4]>> {
+    items(widths, owner::Cell { narrowest: 48, height: height.saturating_add(5) })
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
-    fn items_touch_and_keep_the_narrowest_width(widths in prop::collection::vec(0i32..200, 1..8), height in 1i32..40) {
-        let found = items(&widths, height).unwrap();
+    fn items_touch_and_keep_the_narrowest_width(widths in prop::collection::vec(0i32..200, 1..8), height in 1i32..40, narrowest in 1i32..80) {
+        let found = items(&widths, owner::Cell { narrowest, height }).unwrap();
         let mut left = 2;
         for (item, width) in found.iter().zip(&widths) {
             let [l, t, r, b] = *item;
-            prop_assert_eq!((l, t, b.saturating_sub(t)), (left, 2, height.saturating_add(5)));
-            prop_assert_eq!(r.saturating_sub(l), width.saturating_add(12).max(48));
+            prop_assert_eq!((l, t, b.saturating_sub(t)), (left, 2, height));
+            prop_assert_eq!(r.saturating_sub(l), width.saturating_add(12).max(narrowest));
             left = r;
         }
         prop_assert_eq!(found.len(), widths.len());
@@ -23,7 +28,7 @@ proptest! {
     // 画素を一つずつ塗って比べる: 本体より上の画素は、どれかの見出し (選んだものは広げた形) の中だけに塗られ、選んだ見出しの中は全て塗られる。
     #[test]
     fn every_fill_of_a_tab_stays_near_it(widths in prop::collection::vec(0i32..60, 1..5), height in 8i32..16, pick in any::<prop::sample::Index>(), focused in any::<bool>()) {
-        let found = items(&widths, height).unwrap();
+        let found = items(&widths, owner::Cell { narrowest: 48, height: height.saturating_add(5) }).unwrap();
         let selected = pick.index(found.len());
         let bottom = found[0][3];
         let (width, tall) = (found.last().unwrap()[2].saturating_add(4), bottom.saturating_add(6));
@@ -68,7 +73,7 @@ proptest! {
 
 #[test]
 fn a_tab_wider_than_the_control_is_refused() {
-    let found = items(&[44, 14, 57], 13).unwrap();
+    let found = items_default(&[44, 14, 57], 13).unwrap();
     assert_eq!(found, [[2, 2, 58, 20], [58, 2, 106, 20], [106, 2, 175, 20]]);
     assert!(paint(Size { width: 128, height: 40 }, &found, 0, false).is_none());
     assert!(paint(Size { width: 192, height: 40 }, &found, 3, true).is_none());

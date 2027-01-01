@@ -12,6 +12,7 @@
 //!   ウィンドウを組ごと先頭へ動かして活性にする (guest/showactive.golden)。隠すウィンドウの組が先頭になければ、隠す前に
 //!   先頭へ動かす (次に活性にするウィンドウは動かす前の順で決まる)。先頭にあれば WM_WINDOWPOSCHANGED に SWP_NOZORDER が付く。
 
+mod raise;
 mod successor;
 #[cfg(test)]
 mod tests;
@@ -263,36 +264,7 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
         Command::Activate if active => {}
         Command::Activate => return Err(Unmeasured::Unlisted),
         Command::Hide | Command::NoActivate => {}
-        Command::Raise => {
-            let members = restack::group(desk.order, target, &owner)?;
-            let order = raised(desk.order, &members);
-            let moved = order != desk.order;
-            plan.raise = moved;
-            plan.changing = told_all(&order, &members, target, SHOW, STILL);
-            let others_seen = seen_others(desk, &members, target);
-            if active && moved {
-                return Err(Unmeasured::GroupBehindWindow);
-            }
-            if shown {
-                if moved {
-                    if others_seen.saturating_add(1) != members.len() {
-                        return Err(Unmeasured::GroupBehindWindow);
-                    }
-                    plan.paint.clone_from(&members);
-                    plan.changed = told_all(&order, &members, target, STILL | NO_CLIENT, STILL | NO_CLIENT);
-                }
-            } else {
-                plan.paint.push(target);
-                if moved {
-                    if others_seen != 0 {
-                        return Err(Unmeasured::GroupBehindWindow);
-                    }
-                    plan.changed = told_all(&order, &members, target, SHOW | NO_CLIENT | STATE_CHANGED, STILL | NO_CLIENT | NO_REDRAW);
-                } else {
-                    plan.changed.push(told(&order, target, SHOW | NO_CLIENT | STATE_CHANGED | NO_ORDER));
-                }
-            }
-        }
+        Command::Raise => raise::into(&mut plan, desk, target, &owner)?,
     }
     Ok(plan)
 }

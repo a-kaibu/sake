@@ -7,6 +7,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use crate::calls::{since_1970, Interruption, Loaded};
 use crate::disk::Disk;
+use sake_linux_core::ipc::spaces::Renumbering;
 use sake_linux_core::system::Passed;
 use sake_linux_core::schedule::{self, Idle, Reap};
 use crate::end::{End, Signal, Unsupported, state};
@@ -198,6 +199,8 @@ impl<M: Machine> Processes<M> {
         }
         let former = task.thread;
         task.thread = number;
+        self.ipc.renumber(Renumbering { from: former, to: number });
+        disk.settle_ipc(number, &self.ipc).map_err(broken)?;
         task.signals.defer(None);
         let arguments: Vec<_> = arguments.iter().map(CString::as_c_str).collect();
         let environment: Vec<_> = environment.iter().map(CString::as_c_str).collect();

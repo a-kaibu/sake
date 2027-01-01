@@ -10,6 +10,8 @@ use crate::errno::Errno;
 mod judging;
 mod networking;
 mod polling;
+mod registering;
+mod buffering;
 mod timing;
 
 /// 列の中の位置。

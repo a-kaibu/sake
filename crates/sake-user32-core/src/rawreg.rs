@@ -3,7 +3,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_ordered::BTreeMap;
+use sake_ordered::{BTreeMap, BTreeSet};
 use sake_save::Save;
 
 use crate::inputcase::InputCase;
@@ -94,9 +94,9 @@ pub const fn registering(asked: Asked, exists: bool) -> Result<Registering, Inpu
     Ok(Registering::Put(Registration { flags: cleared(flags, Bits(DEVICE_NOTIFY)), target }))
 }
 
-/// プロセスの登録 (頁と使い道の順)。
+/// プロセスの登録 (頁と使い道の順) と、[`Registrations::forget`] の後にアプリが登録か取り消しをした使い道。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub struct Registrations(pub BTreeMap<(u16, u16), Registration>);
+pub struct Registrations(pub BTreeMap<(u16, u16), Registration>, pub BTreeSet<(u16, u16)>);
 
 /// 機器の出来事の届け方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,6 +108,15 @@ pub struct Route {
 }
 
 impl Registrations {
+    /// 頁 1 の使い道 `usage` の登録と、アプリが触った印を無くす (DirectInput の排他の取得とその解放)。
+    ///
+    /// # 契約
+    /// - 後: `usage` の登録も印も無い @test(sake::guests dinputexcl::the_default_host_matches_windows)
+    pub fn forget(&mut self, usage: u16) {
+        self.0.remove(&(PAGE_GENERIC, usage));
+        self.1.remove(&(PAGE_GENERIC, usage));
+    }
+
     /// 頁 1 の使い道 `usage` の出来事の届け方。`front` は登録したプロセスのウィンドウが前面か。
     ///
     /// # 契約

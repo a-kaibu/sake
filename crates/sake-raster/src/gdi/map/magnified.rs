@@ -65,6 +65,16 @@ impl Mapping {
         NonZeroU32::new(u32::try_from(across).ok()?).filter(|times| across == down && times.get() > 1)
     }
 
+    /// GM_COMPATIBLE で世界の変換の無い、点の写し方が一つの写像か。図形は箱の角を `LPtoDP` で写して装置の座標で描く
+    /// (CI の Windows の guest/scaleshape.golden)。
+    ///
+    /// # 契約
+    /// - 後: GM_ADVANCED の写像は偽 @test(only_compatible_maps_place_corners)
+    #[must_use]
+    pub fn maps_corners(&self) -> bool {
+        self.graphics == Graphics::Compatible && self.world == IDENTITY && self.effective() == self.for_points()
+    }
+
     /// GM_COMPATIBLE で世界の変換の無い伸縮の写像の下の、CreatePen の太さ `width` のペンの先 (CI の Windows の guest/scalepen.golden)。
     /// 縦横の直径が同じで 6.25 画素までなら画素に丸めた太さのペン、ほかは直径を 1/16 画素に丸めた円か楕円。測っていない
     /// 大きさ (丸め方で先の変わる真ん中、6.25 画素より大きく 6.5 画素より小さい円) は `None`。
@@ -73,7 +83,7 @@ impl Mapping {
     /// - 後: 整数倍の拡大なら [`Tip::Width`] は太さの倍率倍 @test(a_magnified_tip_is_the_multiplied_width)
     #[must_use]
     pub fn pen_tip(&self, width: u32) -> Option<Tip> {
-        if self.graphics != Graphics::Compatible || self.world != IDENTITY || self.effective() != self.for_points() {
+        if !self.maps_corners() {
             return None;
         }
         let (viewport_across, viewport_down) = self.for_points();
@@ -91,13 +101,24 @@ mod tests {
 
     use super::Tip;
     use sake_num::Clamped as _;
-    use super::super::{Bits, Mapping, Mode, Side};
+    use super::super::{Bits, Graphics, Mapping, Mode, Side};
     use crate::geom::Size;
 
     /// 画面の大きさ。
     const SCREEN: Size<i32> = Size { width: 1024, height: 768 };
 
     proptest! {
+        /// 伸縮だけの写像は角を写すだけで、GM_ADVANCED の写像は違う。
+        #[test]
+        fn only_compatible_maps_place_corners(across in 1..9, down in 1..9) {
+            let mut map = Mapping::INITIAL;
+            map.set_mode(Mode::Anisotropic, SCREEN);
+            let viewport = map.set_extent(Side::Viewport, Size { width: across, height: down }).is_ok();
+            prop_assert!(viewport && map.maps_corners());
+            map.set_graphics(Graphics::Advanced);
+            prop_assert!(!map.maps_corners());
+        }
+
         /// 整数倍の拡大の先は、太さの倍率倍の丸いペン。
         #[test]
         fn a_magnified_tip_is_the_multiplied_width(width in 1u32..200, times in 2..8) {

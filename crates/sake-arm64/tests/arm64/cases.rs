@@ -202,7 +202,7 @@ pub fn stop(exit: Result<(), Exit>) -> String {
         Err(Exit::Trap(Trap::Breakpoint(number))) => format!(" brk={number:x}"),
         Err(Exit::Trap(Trap::PcAlignment)) => " pc-alignment".to_owned(),
         Err(Exit::Trap(Trap::StackAlignment)) => " sp-alignment".to_owned(),
-        Err(Exit::Trap(Trap::DataAlignment(at))) => format!(" alignment={:x}", at.get()),
+        Err(Exit::Trap(Trap::DataAlignment(at, _))) => format!(" alignment={:x}", at.get()),
         Err(Exit::Fault(fault)) => {
             let access = match fault.access {
                 Access::Read => "read",

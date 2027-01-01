@@ -44,17 +44,16 @@ pub(super) fn framing(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Ste
 
 /// 見える一覧の WM_PAINT: 消去を求められていれば自分へ WM_ERASEBKGND を送り、親に描く前の NM_CUSTOMDRAW を送る。項目の無い一覧は
 /// 初めの描画で LVN_GETEMPTYTEXT も送る。どちらも親は 0 を返す。
+/// 項目のある一覧はその後に枡を描く。
 ///
 /// # 契約
-/// - 拒む: 項目のある一覧、[`crate::derived::paint::begin`] の拒むもの、親が 0 でない答えを返せば `End`
+/// - 拒む: [`super::cells::steps`] の拒むもの、[`crate::derived::paint::begin`] の拒むもの、親が 0 でない答えを返せば `End`
 /// - 後: 上の順の列を始めて 0 @test(sake::guests listshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 問うたことを覚えた後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let (_, painted) = crate::derived::paint::begin(ctx, hwnd)?;
+    let cells = super::cells::steps(ctx, hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    if !list.rows.is_empty() {
-        return Err(unsupported(API, User32Case::VisibleControlRepaint));
-    }
     // 見出しは一覧より先に描く (guest/listgrow.golden の WM_PAINT の中の見出し)。
     let mut steps = vec![Step::Paint(Hwnd(list.head))];
     steps.extend(framing(ctx, hwnd)?);
@@ -62,10 +61,11 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let prepaint = Send { hwnd: Hwnd(list.parent), message: crate::defproc::WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::ListPrepaint(hwnd), check: Check::Equals(0) };
     steps.push(Step::Send(prepaint));
-    if !list.asked_empty {
+    if list.rows.is_empty() && !list.asked_empty {
         list.asked_empty = true;
         steps.push(notify(list, hwnd, Note::EmptyText, Check::Equals(0)));
     }
+    steps.extend(cells);
     steps.push(Step::Effect(Effect::Validate(hwnd)));
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(0))

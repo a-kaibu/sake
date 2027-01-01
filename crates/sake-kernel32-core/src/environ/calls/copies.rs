@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_core::end::Broken;
 use sake_mem::guest::{PageLen, le_bytes};
 use sake_winapi::error::WinError;
@@ -16,7 +17,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::Kernel32Case;
 use crate::codepage::CodePage;
-use crate::environ::{Environment, Form, Placed};
+use crate::environ::{Environment, Placed};
 use crate::word::TRUE;
 
 /// 写しの関数の触る所。
@@ -49,11 +50,11 @@ const fn lost(what: &'static str) -> Halt {
 }
 
 /// 環境の写しを新しい区画に置いて番地を返す。
-fn copy_out(state: &mut dyn Copying, form: Form) -> Result<Answer, Halt> {
+fn copy_out(state: &mut dyn Copying, form: Encoding) -> Result<Answer, Halt> {
     let code_page = state.code_page();
     let block = match form {
-        Form::Narrow => state.environment().block(code_page).map_err(lost)?,
-        Form::Wide => le_bytes(&state.environment().wide_block(code_page).map_err(lost)?),
+        Encoding::Ansi => state.environment().block(code_page).map_err(lost)?,
+        Encoding::Wide => le_bytes(&state.environment().wide_block(code_page).map_err(lost)?),
     };
     let len = u32::try_from(block.len()).ok().and_then(PageLen::granules).ok_or(lost("環境の長さ"))?;
     let Some(base) = state.allocate(len)? else { return Ok(Answer::fail(WinError::NOT_ENOUGH_MEMORY, 0)) };
@@ -70,7 +71,7 @@ fn copy_out(state: &mut dyn Copying, form: Form) -> Result<Answer, Halt> {
 /// # Errors
 /// 環境を読み書きできない内部の障害と kome の失敗。
 pub fn get_environment_strings_a(state: &mut dyn Copying, (): ()) -> Result<Answer, Halt> {
-    copy_out(state, Form::Narrow)
+    copy_out(state, Encoding::Ansi)
 }
 
 /// `GetEnvironmentStringsW()`。
@@ -81,11 +82,11 @@ pub fn get_environment_strings_a(state: &mut dyn Copying, (): ()) -> Result<Answ
 /// # Errors
 /// [`get_environment_strings_a`] と同じ。
 pub fn get_environment_strings_w(state: &mut dyn Copying, (): ()) -> Result<Answer, Halt> {
-    copy_out(state, Form::Wide)
+    copy_out(state, Encoding::Wide)
 }
 
 /// 形 `form` の写し `block` を返す。
-fn free(state: &mut dyn Copying, block: Va, form: Form, other: Kernel32Case) -> Result<Answer, Halt> {
+fn free(state: &mut dyn Copying, block: Va, form: Encoding, other: Kernel32Case) -> Result<Answer, Halt> {
     if !state.environment().freed(form, block.get()) {
         return Err(Halt::Refused(other.into()));
     }
@@ -102,7 +103,7 @@ fn free(state: &mut dyn Copying, block: Va, form: Form, other: Kernel32Case) -> 
 /// # Errors
 /// 上の拒むものと区画を外せない内部の障害。
 pub fn free_environment_strings_a(state: &mut dyn Copying, (block,): (Va,)) -> Result<Answer, Halt> {
-    free(state, block, Form::Narrow, Kernel32Case::NotEnvironmentStringsA)
+    free(state, block, Encoding::Ansi, Kernel32Case::NotEnvironmentStringsA)
 }
 
 /// `FreeEnvironmentStringsW(写し)`。
@@ -114,5 +115,5 @@ pub fn free_environment_strings_a(state: &mut dyn Copying, (block,): (Va,)) -> R
 /// # Errors
 /// [`free_environment_strings_a`] と同じ。
 pub fn free_environment_strings_w(state: &mut dyn Copying, (block,): (Va,)) -> Result<Answer, Halt> {
-    free(state, block, Form::Wide, Kernel32Case::NotEnvironmentStringsW)
+    free(state, block, Encoding::Wide, Kernel32Case::NotEnvironmentStringsW)
 }

@@ -10,6 +10,7 @@ pub use binary::{string_to_binary_a, string_to_binary_w};
 pub use text::{binary_to_string_a, binary_to_string_w};
 
 use sake_kernel32_core::codepage::CodePage;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
@@ -34,9 +35,3 @@ fn case(case: CryptStringCase) -> Halt {
     Halt::Refused(case.into())
 }
 
-/// 文字列の形。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Encoding {
-    Ansi,
-    Wide,
-}

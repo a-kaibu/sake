@@ -9,6 +9,7 @@ mod tests;
 
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_shell32_core::folders::Lookups;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::WordOut;
@@ -29,13 +30,6 @@ pub struct Querying<'a> {
     /// shell32 の覚えた問い合わせ。名前を比べると、文書のフォルダーの初めの問い合わせの最後のエラーが変わる
     /// (guest/krkrpaths.golden の personal)。
     pub lookups: &'a mut Lookups,
-}
-
-/// 文字の形。
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Encoding {
-    Ansi,
-    Wide,
 }
 
 fn case(case: VersionCase) -> Halt {

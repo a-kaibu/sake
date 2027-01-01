@@ -14,7 +14,7 @@ use sake_winapi::step::{Operation, Step};
 use crate::classes::{Class, ClassExtra, ClassIcons, Usage};
 use crate::testing::{no_strays, visible_window};
 use crate::windows::Windows;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 
 const WINDOW: Hwnd = Hwnd(2);
 /// `visible_window` のクラスのアトム。

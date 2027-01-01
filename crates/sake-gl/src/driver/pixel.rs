@@ -34,7 +34,7 @@ impl OnAim for ChooseFormat {
             return Ok(reply(surface::Answer::fail(Refused::InvalidHandle)));
         }
         let bytes = state.guest.read::<DESCRIPTOR_LEN>(wanted)?;
-        Ok(reply(surface::choose(&mut state.driver.listed, &aim, Wanted::read(&bytes)).map_err(unmeasured)?))
+        Ok(reply(surface::choose(&mut state.driver.listed, &aim, (Wanted::read(&bytes), state.driver.list)).map_err(unmeasured)?))
     }
 }
 
@@ -51,7 +51,7 @@ impl OnAim for DescribeFormat {
     }
 
     fn answer(state: &mut Wgl<'_>, aim: Aim, (index, size, out): (u32, u32, Va)) -> Result<Answer, Halt> {
-        let (answer, bytes) = surface::describe(&mut state.driver.listed, &aim, Described { index, size }, out.get() != 0);
+        let (answer, bytes) = surface::describe(&mut state.driver.listed, &aim, Described { index, size, list: state.driver.list }, out.get() != 0);
         if let Some(bytes) = bytes {
             state.guest.write(out, &bytes)?;
         }
@@ -198,7 +198,7 @@ impl OnAim for DescribeLayerPlane {
     }
 
     fn answer(state: &mut Wgl<'_>, aim: Aim, (index, plane): (u32, i32)) -> Result<Answer, Halt> {
-        Ok(reply(state.driver.seen(aim).described(index, plane)))
+        Ok(reply(state.driver.seen(aim).described((index, state.driver.list), plane)))
     }
 }
 

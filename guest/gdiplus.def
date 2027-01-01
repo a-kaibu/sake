@@ -424,3 +424,4 @@ GdipDrawImagePointsRectI@48
   GdipGetPenMiterLimit@8
   GdipCreateBitmapFromHBITMAP@12
   GdipCreateFontFromDC@8
+  GdipCreateBitmapFromHICON@8

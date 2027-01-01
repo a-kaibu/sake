@@ -51,3 +51,15 @@ fn a_ring_operation_that_would_wait_stops_the_run() {
 fn rings_signal_event_counters_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["ring_events"], &[]).unwrap();
 }
+
+/// 記述子の登録と、枠の番号を指す要求。
+#[test]
+fn rings_use_registered_files_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_files"], &[]).unwrap();
+}
+
+/// バッファの登録と、固定の読み書き。
+#[test]
+fn rings_use_registered_buffers_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_buffers"], &[]).unwrap();
+}

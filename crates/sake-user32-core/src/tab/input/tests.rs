@@ -10,7 +10,7 @@ proptest! {
     // 素朴な形と比べる: 見出しは隙間なく並ぶので、行の中の x は、左の端を超えない最後の見出しに乗る。
     #[test]
     fn the_hit_heading_holds_the_point(widths in prop::collection::vec(0i32..100, 1..6), height in 8i32..20, x in -5i32..700, y in -5i32..40) {
-        let headings = items(&widths, height).unwrap();
+        let headings = items(&widths, crate::tab::owner::Cell { narrowest: 48, height: height.saturating_add(5) }).unwrap();
         let inside = y >= 2 && y < headings[0][3] && x >= 2 && x < headings.last().unwrap()[2];
         let expected = inside.then(|| headings.iter().rposition(|item| item[0] <= x).unwrap());
         prop_assert_eq!(hit(&headings, Point { x, y }), expected.map(|index| u32::try_from(index).unwrap()));

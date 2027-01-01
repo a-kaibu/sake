@@ -6,9 +6,14 @@ use crate::file::Unread;
 const PAGES: usize = 256;
 /// 目録の一つの長さ。
 const ENTRY: usize = 12;
+/// ICC プロファイルの札と、Exif の目録を指す札。一つのページに二つあるときは測っていない。
+const ICC_PROFILE: u16 = 34675;
+const EXIF_IFD: u16 = 34665;
 
-/// 読める札。ほかの札のあるページは、読み方が変わるか測っていない。
-const KNOWN: [u16; 31] = [254, 255, 256, 257, 258, 259, 262, 266, 270, 271, 272, 273, 274, 277, 278, 279, 282, 283, 284, 296, 305, 306, 315, 317, 320, 322, 323, 324, 325, 338, 339];
+/// 絵の読み方に使う札。
+const READ: [u16; 31] = [254, 255, 256, 257, 258, 259, 262, 266, 270, 271, 272, 273, 274, 277, 278, 279, 282, 283, 284, 296, 305, 306, 315, 317, 320, 322, 323, 324, 325, 338, 339];
+/// 絵の読み方を変えないと測った札 (色のコンテキストの札を含む)。ほかの札のあるページは、読み方が変わるか測っていない。
+const CARRIED: [u16; 42] = [263, 264, 265, 269, 280, 281, 285, 286, 287, 288, 289, 290, 291, 292, 297, 301, 318, 319, 330, 332, 337, 340, 341, 529, 531, 532, 700, 33432, 33550, 33723, 33922, 34377, ICC_PROFILE, EXIF_IFD, 34735, 34853, 37724, 42112, 50000, 50341, 50706, 65000];
 
 /// 数の並び方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +66,8 @@ pub(super) enum Value {
 /// 一つのページ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Page {
+    /// 目録のある位置。
+    pub(super) at: usize,
     /// 数の並び方。
     pub(super) order: Order,
     /// 札と値。
@@ -133,14 +140,34 @@ pub(super) fn pages(data: &[u8]) -> Result<Vec<Page>, Unread> {
         let count = usize::from(order.half(data, at)?);
         let first = at.saturating_add(2);
         let end = first.saturating_add(count.saturating_mul(ENTRY));
-        let entries = data.get(first..end).ok_or(Unread::Unmeasured)?.as_chunks::<ENTRY>().0.iter().map(|entry| entry_of(data, order, entry)).collect::<Result<_, _>>()?;
-        pages.push(Page { order, entries });
+        let entries = data.get(first..end).ok_or(Unread::Unmeasured)?.as_chunks::<ENTRY>().0.iter().map(|entry| entry_of(data, order, entry)).collect::<Result<Vec<_>, _>>()?;
+        if repeated(&entries, ICC_PROFILE) || repeated(&entries, EXIF_IFD) {
+            return Err(Unread::Unmeasured);
+        }
+        pages.push(Page { at, order, entries });
         next = order.word(data, end)?;
     }
     if pages.is_empty() {
         return Err(Unread::Unmeasured);
     }
     Ok(pages)
+}
+
+/// 札 `one` が二つ以上あるか。
+///
+/// # 契約
+/// - 後: 二つ目があれば真 @test(a_repeated_color_tag_is_not_read)
+fn repeated(entries: &[(u16, Value)], one: u16) -> bool {
+    let mut held = false;
+    for (tag, _) in entries {
+        if *tag == one {
+            if held {
+                return true;
+            }
+            held = true;
+        }
+    }
+    false
 }
 
 /// 目録の一つ。
@@ -150,12 +177,13 @@ pub(super) fn pages(data: &[u8]) -> Result<Vec<Page>, Unread> {
 /// - 後: 札と値 @test(tiff_pages_are_decoded)
 fn entry_of(data: &[u8], order: Order, entry: &[u8; ENTRY]) -> Result<(u16, Value), Unread> {
     let tag = order.half(entry, 0)?;
-    if !KNOWN.contains(&tag) {
+    if !READ.contains(&tag) && !CARRIED.contains(&tag) {
         return Err(Unread::Unmeasured);
     }
     let kind = order.half(entry, 2)?;
     let count = usize::try_from(order.word(entry, 4)?).map_err(|_| Unread::Unmeasured)?;
     let width = match kind {
+        7 => 1,
         3 => 2,
         4 => 4,
         5 => 8,
@@ -169,6 +197,9 @@ fn entry_of(data: &[u8], order: Order, entry: &[u8; ENTRY]) -> Result<(u16, Valu
         data.get(at..)
     };
     let bytes = bytes.and_then(|bytes| bytes.get(..length)).ok_or(Unread::Unmeasured)?;
+    if kind == 7 {
+        return Ok((tag, Value::Other));
+    }
     let each = (0..count).map(|index| index.saturating_mul(width));
     let value = match kind {
         3 => Value::Numbers(each.map(|at| order.half(bytes, at).map(u32::from)).collect::<Result<_, _>>()?),

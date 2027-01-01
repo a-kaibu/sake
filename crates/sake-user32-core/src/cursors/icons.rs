@@ -262,7 +262,7 @@ pub fn copy_icon(view: Iconing<'_>, (icon,): (Hicon,)) -> Result<Answer, Halt> {
             let picture = match kind {
                 Standing::Created => cursors.picture(handle).cloned().ok_or(Halt::Broken(Broken::State("作ったアイコンが表に無い")))?,
                 Standing::Stock | Standing::Cursor => Picture::Stock(handle),
-                Standing::Loaded => cursors.icon_group(handle).map(|(module, name)| Picture::Resource(module, name, None)).ok_or(Halt::Broken(Broken::State("資源のアイコンの組が無い")))?,
+                Standing::Loaded => cursors.icon_group(handle).map(|(module, name, _)| Picture::Resource(module, name, None)).ok_or(Halt::Broken(Broken::State("資源のアイコンの組が無い")))?,
                 Standing::Held | Standing::Made | Standing::Nothing => return Err(refused(User32Case::UnmeasuredIconPicture)),
             };
             cursors.create_icon(picture)

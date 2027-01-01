@@ -5,6 +5,7 @@
 //! 引数を読み直した写し (番号はそのまま)、W 版は呼び出し元の番地そのもの。呼び返しが FALSE を返せば FALSE と
 //! ERROR_RESOURCE_ENUM_USER_STOP。呼び尽くせば TRUE で、言語の列挙だけは最後のエラーを 0 にする。
 
+use sake_winapi::encoding::Encoding;
 use sake_core::end::Broken;
 use sake_pe::{Key, Resources};
 use sake_winapi::args::Hinstance;
@@ -13,7 +14,6 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::calls::{Modules, read_key};
-use super::names::Width;
 use super::refused;
 use crate::cases::Kernel32Case;
 use crate::codepage::{CP932_INFO, encode_into};
@@ -54,7 +54,7 @@ pub enum Listed {
 #[derive(Clone, Copy, Debug)]
 pub struct Enumeration {
     /// 名前の形 (A か W)。
-    pub width: Width,
+    pub width: Encoding,
     /// 列挙するモジュール (NULL は実行ファイル)。
     pub module: Hinstance,
     /// 呼び返す関数。
@@ -87,7 +87,7 @@ impl Enumeration {
         Ok(match key {
             Key::Id(id) => Passed::Value(u32::from(*id)),
             Key::Name(units) => Passed::Bytes(match self.width {
-                Width::Ansi => {
+                Encoding::Ansi => {
                     let [default, _] = CP932_INFO.default_char;
                     let filled = encode_into(units, state.code_page(), false, default, None);
                     if filled.used {
@@ -95,7 +95,7 @@ impl Enumeration {
                     }
                     filled.bytes.into_iter().chain(std::iter::once(0)).collect()
                 }
-                Width::Wide => units.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()).collect(),
+                Encoding::Wide => units.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()).collect(),
             }),
         })
     }
@@ -107,8 +107,8 @@ impl Enumeration {
             Err(answer) => return Ok(Err(answer)),
         };
         let passed = match self.width {
-            Width::Ansi => self.argument(state, &key)?,
-            Width::Wide => Passed::Value(given.get()),
+            Encoding::Ansi => self.argument(state, &key)?,
+            Encoding::Wide => Passed::Value(given.get()),
         };
         Ok(Ok((key, passed)))
     }

@@ -109,9 +109,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Taken::Dropped => break,
             };
             accepted = accepted.saturating_add(1);
-            let (completion, stop) = match judge(&entry) {
+            let (completion, stop) = match self.ring_resolve(number, judge(&entry))? {
                 Verdict::Done { completion, quiet } => ((!quiet).then_some(completion), false),
-                Verdict::Perform { operation, user_data, quiet } => match self.ring_perform(number, operation, (user_data, quiet))? {
+                Verdict::Perform { operation, user_data, quiet, fixed } => match if fixed { self.ring_fixed(number, operation, (user_data, quiet))? } else { self.ring_perform(number, operation, (user_data, quiet))? } {
                     Performed::Done { result, flags, later: after, killed: signal } => {
                         killed = killed.or(signal);
                         later.extend(after);
@@ -133,6 +133,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mut window = Window { space: &mut self.memory.space, number };
         instance.publish(&mut window, &inline, &later)?;
         self.ring_settle(now)?;
+        self.ring_sweep()?;
         // (シグナルで終わるのは、受け付けた要求を全て行ってから)
         match killed {
             Some(signal) => Err(Failure::Killed(signal)),

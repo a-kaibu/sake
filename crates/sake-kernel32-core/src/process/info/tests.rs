@@ -1,3 +1,4 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{DataLength, Hinstance};
@@ -6,7 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 
 use super::{CommandLines, PathSource, ProcessFacts, TablePath, get_module_file_name_a, get_module_file_name_w, path_source};
 use crate::codepage::CodePage;
-use crate::process::{Startup, Width};
+use crate::process::Startup;
 use crate::testing::process;
 
 const BUFFER: u32 = 0x1000;
@@ -46,7 +47,7 @@ impl ProcessFacts for World {
         CodePage::Western
     }
 
-    fn startup(&self, _: Width) -> Startup {
+    fn startup(&self, _: Encoding) -> Startup {
         Startup { desktop: 0, title: 0, input: 0, output: 0, error: 0, flags: 0, show: 0 }
     }
 }

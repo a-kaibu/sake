@@ -6,7 +6,7 @@ use super::index;
 use crate::uring::{Buffer, Completion, Direction, Entry, Offset, Operation, TransferFlags, Verdict, judge, probe, supported};
 
 /// 行える操作。
-const HELD: [u8; 19] = [0, 1, 2, 3, 6, 7, 9, 10, 11, 12, 13, 14, 16, 19, 22, 23, 26, 27, 34];
+const HELD: [u8; 21] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 19, 22, 23, 26, 27, 34];
 
 proptest! {
     #[test]
@@ -56,15 +56,13 @@ proptest! {
             None
         } else if fixed && opcode == 19 {
             Some(refused(9))
-        } else if fixed {
-            Some(Verdict::Done { completion: Completion { user_data, result: -9, flags: 0 }, quiet: false })
         } else {
             None
         };
         if let Some(expected) = expected {
             prop_assert_eq!(judge(&entry), expected);
         } else {
-            let performed = matches!(judge(&entry), Verdict::Perform { user_data: given, quiet, .. } if given == user_data && quiet == (flags & 0x40 != 0));
+            let performed = matches!(judge(&entry), Verdict::Perform { user_data: given, quiet, fixed: marked, .. } if given == user_data && quiet == (flags & 0x40 != 0) && (!marked || fixed));
             prop_assert!(performed);
         }
         prop_assert_eq!(supported(opcode), held);
@@ -88,7 +86,7 @@ proptest! {
             at if at >= 0 => Offset::At(at),
             _ => Offset::Negative,
         };
-        let perform = |operation| Verdict::Perform { operation, user_data: 1, quiet: false };
+        let perform = |operation| Verdict::Perform { operation, user_data: 1, quiet: false, fixed: false };
         let expected = match opcode {
             3 if priority != 0 || address != 0 || buffer_index != 0 || file_index != 0 || operation_flags > 1 => refused,
             3 => perform(Operation::Sync { descriptor: 7, ranged: offset.cast_signed() >= 0 }),

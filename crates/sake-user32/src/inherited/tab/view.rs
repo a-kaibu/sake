@@ -9,6 +9,7 @@ use sake_gdi32::look::{Op, Smoothing};
 use sake_geom::{Rect, Size};
 use sake_user32_core::tab::Draw;
 use sake_user32_core::tab::body::{self, Adjust, Band, Side};
+use sake_user32_core::tab::owner::{Font, Padding, cell as measured_cell};
 
 use super::{API, BUTTON_TEXT, ROW_EXTRA, TCS_MULTILINE, inner, owner, state_of};
 use super::super::Holder;
@@ -82,9 +83,13 @@ pub(super) fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec
     if texts.iter().any(|text| text.contains(&b'&')) {
         return Err(unsupported(API, User32Case::ControlTextMarks));
     }
-    let height = needs::font_height(ctx, API, font)?;
-    let widths = crate::msgbox::measured(ctx, Hgdi(font), |ctx, dc| texts.iter().map(|text| needs::text_extent(ctx, API, dc.0, text).map(|(width, _)| width)).collect::<Result<Vec<_>, End>>())?;
-    let items = sake_user32_core::tab::items(&widths, height).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
+    let (tall, average, widths) = crate::msgbox::measured(ctx, Hgdi(font), |ctx, dc| {
+        let (tall, average) = sake_gdi32::text::extent::line_cell(ctx.under(), API, dc.0)?;
+        let widths = texts.iter().map(|text| needs::text_extent(ctx, API, dc.0, text).map(|(width, _)| width)).collect::<Result<Vec<_>, End>>()?;
+        Ok((tall, average, widths))
+    })?;
+    let cell = measured_cell(Font { average, tall }, None, Padding::default()).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
+    let items = sake_user32_core::tab::items(&widths, cell).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
     fits_one_row(ctx, holder, &items)?;
     Ok((items, font))
 }
