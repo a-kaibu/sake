@@ -1,0 +1,202 @@
+/*
+ * ID3DXEffect の BeginParameterBlock、EndParameterBlock、ApplyParameterBlock、DeleteParameterBlock が何を返し、
+ * 引数の値と装置に何をするか。
+ *
+ * 装置は d3dxsprite.c の手で作った表で、呼ばれた方法を書く。効果の中身は実機で作ったもの (d3dxfxmoredata.h)。
+ */
+#define D3DXFXPASS
+#define D3DXFXVALID
+#include "d3dxfx.c"
+
+#include "d3dxfxmoredata.h"
+
+typedef HRESULT(WINAPI *VALUE_OF)(void *, D3DXHANDLE, void *, UINT);
+typedef HRESULT(WINAPI *FLOAT_OF)(void *, D3DXHANDLE, float);
+typedef HRESULT(WINAPI *OBJECT_SET)(void *, D3DXHANDLE, void *);
+typedef HRESULT(WINAPI *RAW)(void *, D3DXHANDLE, const void *, UINT, UINT);
+typedef HRESULT(WINAPI *STRING_SET)(void *, D3DXHANDLE, const char *);
+typedef HRESULT(WINAPI *STRING_OF)(void *, D3DXHANDLE, const char **);
+typedef D3DXHANDLE(WINAPI *ENDED)(void *);
+typedef HRESULT(WINAPI *BLOCK)(void *, D3DXHANDLE);
+typedef D3DXHANDLE(WINAPI *TECHNIQUE_AT)(void *, UINT);
+typedef HRESULT(WINAPI *CHOOSE)(void *, D3DXHANDLE);
+typedef D3DXHANDLE(WINAPI *CURRENT_OF)(void *);
+typedef HRESULT(WINAPI *BEGIN)(void *, UINT *, DWORD);
+typedef HRESULT(WINAPI *PASS)(void *, UINT);
+typedef HRESULT(WINAPI *EFFECT_PLAIN)(void *);
+typedef DWORD(WINAPI *COUNTED)(void *);
+
+int _fltused = 1;
+
+static DWORD recording;
+
+static DWORD fx_hidden(DWORD slot) {
+    if (slot == 60) {
+        recording++;
+        return 1;
+    }
+    if (slot == 61) {
+        recording--;
+        return 1;
+    }
+    return recording != 0;
+}
+
+static void fx_data(DWORD slot, const DWORD *a) {
+    if (slot == 70) { /* ValidateDevice */
+        *(DWORD *)a[0] = 1;
+    }
+    if (slot == 94 || slot == 109) { /* 定数の中身 */
+        words("constants", (const DWORD *)a[1], a[2] < 8 ? a[2] * 4 : 32);
+    }
+}
+
+static DWORD fx_result(DWORD slot, const DWORD *a) {
+    (void)slot;
+    (void)a;
+    return 0;
+}
+
+static D3DXHANDLE named(const char *name) {
+    return METHOD(effect, 9, NAMED_OF)(effect, NULL, name);
+}
+
+static void values_of(const char *name, DWORD count) {
+    DWORD got[40];
+    DWORD i;
+    for (i = 0; i < 40; i++) {
+        got[i] = 0x22222222;
+    }
+    said("GetValue", METHOD(effect, 21, VALUE_OF)(effect, named(name), got, count * 4));
+    words(name, got, count);
+}
+
+static void set_float(const char *name, float value) {
+    said("SetFloat", METHOD(effect, 30, FLOAT_OF)(effect, named(name), value));
+}
+
+static void set_value(const char *name, float first, DWORD count) {
+    float data[40];
+    DWORD i;
+    for (i = 0; i < 40; i++) {
+        data[i] = first + (float)i;
+    }
+    said("SetValue", METHOD(effect, 20, VALUE_OF)(effect, named(name), data, count * 4));
+}
+
+static void begin_block(void) {
+    said("BeginParameterBlock", METHOD(effect, 73, EFFECT_PLAIN)(effect));
+}
+
+static D3DXHANDLE end_block(const char *what) {
+    D3DXHANDLE block = METHOD(effect, 74, ENDED)(effect);
+    handle(what, block);
+    return block;
+}
+
+static void apply(const char *what, D3DXHANDLE block) {
+    put(what);
+    said(": ApplyParameterBlock", METHOD(effect, 75, BLOCK)(effect, block));
+}
+
+static void delete_block(const char *what, D3DXHANDLE block) {
+    put(what);
+    said(": DeleteParameterBlock", METHOD(effect, 76, BLOCK)(effect, block));
+}
+
+static void string_now(void) {
+    const char *string = NULL;
+    said("GetString", METHOD(effect, 51, STRING_OF)(effect, named("name"), &string));
+    text("name", string);
+}
+
+static void basics(void) {
+    D3DXHANDLE first, second, empty;
+    UINT passes = 0;
+    static const float RAW_FLOATS[4] = {601, 602, 603, 604};
+    end_block("end without begin");
+    apply("null", NULL);
+    delete_block("null", NULL);
+    apply("by name", "v");
+    apply("parameter", named("v"));
+    begin_block();
+    begin_block();
+    set_float("one", 100);
+    set_value("v", 200, 16);
+    set_value("f", 300, 3);
+    values_of("one", 1);
+    values_of("v", 16);
+    values_of("f", 3);
+    first = end_block("first");
+    values_of("one", 1);
+    begin_block();
+    set_float("one", 400);
+    said("SetString", METHOD(effect, 50, STRING_SET)(effect, named("name"), "blocked"));
+    said("SetTexture", METHOD(effect, 52, OBJECT_SET)(effect, named("t"), &textures[0]));
+    said("SetRawValue", METHOD(effect, 78, RAW)(effect, named("v"), RAW_FLOATS, 16, 16));
+    said("SetTechnique", METHOD(effect, 58, CHOOSE)(effect, METHOD(effect, 12, TECHNIQUE_AT)(effect, 0)));
+    string_now();
+    values_of("v", 16);
+    second = end_block("second");
+    string_now();
+    begin_block();
+    empty = end_block("empty");
+    apply("first", first);
+    values_of("one", 1);
+    values_of("v", 16);
+    values_of("f", 3);
+    apply("second", second);
+    values_of("one", 1);
+    values_of("v", 16);
+    string_now();
+    set_float("one", 1);
+    apply("first again", first);
+    values_of("one", 1);
+    apply("empty", empty);
+    /* 記録の中の Apply。 */
+    begin_block();
+    apply("inside", first);
+    set_float("one", 500);
+    said("BeginParameterBlock inside", METHOD(effect, 73, EFFECT_PLAIN)(effect));
+    second = end_block("third");
+    values_of("one", 1);
+    apply("third", second);
+    values_of("one", 1);
+    /* パスの中。 */
+    said("Begin", METHOD(effect, 63, BEGIN)(effect, &passes, 1));
+    said("BeginPass", METHOD(effect, 64, PASS)(effect, 0));
+    set_value("v", 700, 16);
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    begin_block();
+    set_value("v", 800, 16);
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    first = end_block("fourth");
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    apply("fourth", first);
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    said("EndPass", METHOD(effect, 66, EFFECT_PLAIN)(effect));
+    said("End", METHOD(effect, 67, EFFECT_PLAIN)(effect));
+    delete_block("first", first);
+    delete_block("first again", first);
+    apply("deleted", first);
+    delete_block("empty", empty);
+    begin_block();
+    set_float("one", 900);
+    /* 記録を終えないで Release する。 */
+}
+
+void entry(void) {
+    void *errors = NULL;
+    (void)plain_font;
+    (void)queried;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    page = 4;
+    put("d3dxfxblock: start\r\n");
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, MORE_EFFECT, sizeof MORE_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
+    if (effect != NULL) {
+        basics();
+        line("Release", METHOD(effect, 2, COUNTED)(effect));
+    }
+    put("d3dxfxblock: end\r\n");
+    ExitProcess(42);
+}
