@@ -18411,3 +18411,22 @@ about = "GDI+ の絵の回転と反転"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "dwgdi"
+about = "DirectWrite: GetGdiInterop と IDWriteGdiInterop の LOGFONT との行き来"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwgdiname"
+about = "DirectWrite: GDI の書体の名前と太さが選ぶ書体を実機で測るゲスト (`guest/dwgdiname.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+tests = "dwfallmap"
+safeseh = false
