@@ -1,1 +1,801 @@
 wasapiclient3: start
+initialize=0x00000000
+client=0x00000000 error=0x000036b7
+  made=set
+client2=0x00000000 error=0x000004d2
+  itself=set
+  add=0x00000003
+  release=0x00000002
+  back=0x00000001
+client3=0x00000000 error=0x000004d2
+  itself=set
+  add=0x00000004
+  release=0x00000003
+  back=0x00000001
+mix=0x00000000 error=0x00000000
+category=0x00000000
+  capable=0x00000000
+  value=0x00000000
+category=0x00000001
+  capable=0x00000000
+  value=0x00000000
+category=0x00000002
+  capable=0x00000000
+  value=0x00000000
+category=0x00000003
+  capable=0x00000000
+  value=0x00000000
+category=0x00000006
+  capable=0x00000000
+  value=0x00000000
+category=0x0000000b
+  capable=0x00000000
+  value=0x00000000
+category=0x0000000c
+  capable=0x00000000
+  value=0x00000000
+category=0x0000000d
+  capable=0x00000000
+  value=0x00000000
+limits.evented=0x00000000
+  answer=0x88890024
+  least=0x00000055
+  most=0x00000066
+limits.evented=0x00000001
+  answer=0x88890024
+  least=0x00000055
+  most=0x00000066
+periods
+  periods=0x00000000
+  usual=0x000001e0
+  step=0x000001e0
+  least=0x000001e0
+  most=0x000001e0
+periods.other
+  periods=0x88890008
+  usual=0x00000000
+  step=0x00000000
+  least=0x00000000
+  most=0x00000000
+current.before
+  current=0x00000000
+  frames=0x000001e0
+  rate=0x0000bb80
+  channels=0x00000002
+  bits=0x00000020
+small
+  category=0x00000006
+  options=0x00000000
+  set=0x00000000
+large
+  category=0x00000006
+  options=0x00000000
+  set=0x80070057
+offload
+  category=0x00000006
+  options=0x00000000
+  set=0x88890022
+unknown.category
+  category=0x00000063
+  options=0x00000000
+  set=0x80070057
+unknown.options
+  category=0x00000006
+  options=0x00000100
+  set=0x80070057
+raw
+  category=0x00000006
+  options=0x00000001
+  set=0x88890027
+match
+  category=0x00000006
+  options=0x00000002
+  set=0x00000000
+ordinary
+  category=0x00000006
+  options=0x00000000
+  set=0x00000000
+initialize.client=0x00000000
+after.initialize
+  category=0x00000006
+  options=0x00000000
+  set=0x88890002
+current.after
+  current=0x00000000
+  frames=0x000001e0
+  rate=0x0000bb80
+  channels=0x00000002
+  bits=0x00000020
+release=0x00000000
+direct2=0x00000000 error=0x000036b7
+  made=set
+direct2.client=0x00000000 error=0x000004d2
+  itself=set
+  add=0x00000003
+  release=0x00000002
+  back=0x00000001
+release=0x00000000
+direct3=0x00000000 error=0x000036b7
+  made=set
+release=0x00000000
+stream=0x00000000 error=0x000036b7
+  made=set
+  period=0x00000000
+  flags=0x00000000
+  initialize=0x00000000
+  size=0x00000420
+  again=0x88890002
+  after
+  current=0x00000000
+  frames=0x000001e0
+  rate=0x0000bb80
+  channels=0x00000002
+  bits=0x00000020
+stream.evented=0x00000000 error=0x000036b7
+  made=set
+  period=0x00000000
+  flags=0x00040000
+  initialize=0x00000000
+  size=0x00000420
+  event=0x00000001
+  set=0x00000000
+  start=0x00000000
+  signaled=0x00000000
+  stop=0x00000000
+  again=0x88890002
+  after
+  current=0x00000000
+  frames=0x000001e0
+  rate=0x0000bb80
+  channels=0x00000002
+  bits=0x00000020
+stream=0x00000000 error=0x000036b7
+  made=set
+  period=0x00000001
+  flags=0x00000000
+  initialize=0x88890020
+stream.evented=0x00000000 error=0x000036b7
+  made=set
+  period=0x00000001
+  flags=0x00040000
+  initialize=0x88890020
+stream=0x00000000 error=0x000036b7
+  made=set
+  period=0x00000080
+  flags=0x00000000
+  initialize=0x88890020
+stream.evented=0x00000000 error=0x000036b7
+  made=set
+  period=0x00000080
+  flags=0x00040000
+  initialize=0x88890020
+stream=0x00000000 error=0x000036b7
+  made=set
+  period=0x000001df
+  flags=0x00000000
+  initialize=0x88890020
+stream.evented=0x00000000 error=0x000036b7
+  made=set
+  period=0x000001df
+  flags=0x00040000
+  initialize=0x88890020
+stream=0x00000000 error=0x000036b7
+  made=set
+  period=0x000001e0
+  flags=0x00000000
+  initialize=0x00000000
+  size=0x00000420
+  again=0x88890002
+  after
+  current=0x00000000
+  frames=0x000001e0
+  rate=0x0000bb80
+  channels=0x00000002
+  bits=0x00000020
+stream.evented=0x00000000 error=0x000036b7
+  made=set
+  period=0x000001e0
+  flags=0x00040000
+  initialize=0x00000000
+  size=0x00000420
+  event=0x00000001
+  set=0x00000000
+  start=0x00000000
+  signaled=0x00000000
+  stop=0x00000000
+  again=0x88890002
+  after
+  current=0x00000000
+  frames=0x000001e0
+  rate=0x0000bb80
+  channels=0x00000002
+  bits=0x00000020
+stream=0x00000000 error=0x000036b7
+  made=set
+  period=0x000001e1
+  flags=0x00000000
+  initialize=0x88890020
+stream.evented=0x00000000 error=0x000036b7
+  made=set
+  period=0x000001e1
+  flags=0x00040000
+  initialize=0x88890020
+stream=0x00000000 error=0x000036b7
+  made=set
+  period=0x000003c0
+  flags=0x00000000
+  initialize=0x88890020
+stream.evented=0x00000000 error=0x000036b7
+  made=set
+  period=0x000003c0
+  flags=0x00040000
+  initialize=0x88890020
+stream=0x00000000 error=0x000036b7
+  made=set
+  period=0x000012c0
+  flags=0x00000000
+  initialize=0x88890020
+stream.evented=0x00000000 error=0x000036b7
+  made=set
+  period=0x000012c0
+  flags=0x00040000
+  initialize=0x88890020
+periods.int16=0x00000000 error=0x000036b7
+  made=set
+periods.int16
+  periods=0x00000000
+  usual=0x000001e0
+  step=0x000001e0
+  least=0x000001e0
+  most=0x000001e0
+stream.int16=0x00000000 error=0x000036b7
+  made=set
+  period=0x000001e0
+  flags=0x00000000
+  initialize=0x00000000
+  size=0x00000420
+  again=0x88890002
+  after
+  current=0x00000000
+  frames=0x000001e0
+  rate=0x0000bb80
+  channels=0x00000002
+  bits=0x00000020
+stream.evented.flagged=0x00000000 error=0x000036b7
+  made=set
+  period=0x000001e0
+  flags=0x80040000
+  initialize=0x88890021
+stream.convert=0x00000000 error=0x000036b7
+  made=set
+  period=0x000001e0
+  flags=0x80000000
+  initialize=0x88890021
+stream.loopback=0x00000000 error=0x000036b7
+  made=set
+  period=0x000001e0
+  flags=0x00020000
+  initialize=0x88890021
+edges=0x00000000 error=0x000036b7
+  made=set
+each.category
+  category=0x00000000
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x00000001
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x00000002
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x00000003
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x00000004
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x00000005
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x00000007
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x00000008
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x00000009
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x0000000a
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x0000000b
+  options=0x00000000
+  set=0x00000000
+each.category
+  category=0x0000000c
+  options=0x00000000
+  set=0x00000000
+each.options
+  category=0x00000000
+  options=0x00000003
+  set=0x88890027
+each.options
+  category=0x00000000
+  options=0x00000004
+  set=0x00000000
+each.options
+  category=0x00000000
+  options=0x00000008
+  set=0x00000000
+each.options
+  category=0x00000000
+  options=0xffffffff
+  set=0x80070057
+each.size
+  category=0x00000000
+  options=0x00000000
+  set=0x80070057
+each.size
+  category=0x00000000
+  options=0x00000000
+  set=0x80070057
+each.size
+  category=0x00000000
+  options=0x00000000
+  set=0x80070057
+each.size
+  category=0x00000000
+  options=0x00000000
+  set=0x80070057
+each.size
+  category=0x00000000
+  options=0x00000000
+  set=0x80070057
+each.size
+  category=0x00000000
+  options=0x00000000
+  set=0x80070057
+short.options
+  category=0x00000006
+  options=0x00000100
+  set=0x00000000
+offload.value
+  category=0x00000006
+  options=0x00000000
+  set=0x88890022
+offload.category
+  category=0x00000063
+  options=0x00000000
+  set=0x80070057
+null.properties=0x80004003
+null.capable=0x80070057
+null.periods=0x80070057
+null.usual=0x80070057
+null.current.format=0x80004003
+null.current.frames=0x80004003
+null.stream=0x80070057
+flagged=0x00000000 error=0x000036b7
+  made=set
+  flags=0x00000001
+  initialize=0x88890021
+  period=0x88890021
+flagged=0x00000000 error=0x000036b7
+  made=set
+  flags=0x00000008
+  initialize=0x88890021
+  period=0x88890021
+flagged=0x00000000 error=0x000036b7
+  made=set
+  flags=0x00010000
+  initialize=0x88890021
+  period=0x88890021
+flagged=0x00000000 error=0x000036b7
+  made=set
+  flags=0x00080000
+  initialize=0x88890021
+  period=0x88890021
+flagged=0x00000000 error=0x000036b7
+  made=set
+  flags=0x00100000
+  initialize=0x88890021
+  period=0x88890021
+flagged=0x00000000 error=0x000036b7
+  made=set
+  flags=0x00200000
+  initialize=0x88890021
+  period=0x88890021
+flagged=0x00000000 error=0x000036b7
+  made=set
+  flags=0x10000000
+  initialize=0x00000000
+  period=0x88890002
+flagged=0x00000000 error=0x000036b7
+  made=set
+  flags=0x80000000
+  initialize=0x88890021
+  period=0x88890021
+flagged=0x00000000 error=0x000036b7
+  made=set
+  flags=0x88000000
+  initialize=0x88890021
+  period=0x88890021
+flagged=0x00000000 error=0x000036b7
+  made=set
+  flags=0x000c0000
+  initialize=0x88890021
+  period=0x88890021
+ready=0x00000000
+ready.flags=0x88890021
+ready.period=0x88890002
+ready.initialize=0x88890002
+ready.size
+  category=0x00000000
+  options=0x00000000
+  set=0x88890002
+formats=0x00000000 error=0x000036b7
+  made=set
+later.category
+  category=0x0000000d
+  options=0x00000000
+  set=0x00000000
+later.category
+  category=0x0000000e
+  options=0x00000000
+  set=0x00000000
+later.category
+  category=0x0000000f
+  options=0x00000000
+  set=0x80070057
+later.options
+  category=0x00000000
+  options=0x00000010
+  set=0x80070057
+later.options
+  category=0x00000000
+  options=0x00000020
+  set=0x80070057
+category=0x00000063
+  capable=0x80070057
+  value=0x00000055
+periods.broken=0x88890008
+limits.rate=0x88890024
+limits.null=0x88890024
+limits.out=0x88890024
+offload.raw
+  category=0x00000000
+  options=0x00000001
+  set=0x88890027
+fresh=0x00000000 error=0x000036b7
+  made=set
+  case=0x00000000
+  initialize=0x88890020
+fresh=0x00000000 error=0x000036b7
+  made=set
+  case=0x00000001
+  initialize=0x88890020
+fresh=0x00000000 error=0x000036b7
+  made=set
+  case=0x00000002
+  initialize=0x80070057
+fresh=0x00000000 error=0x000036b7
+  made=set
+  case=0x00000003
+  initialize=0x00000000
+fresh=0x00000000 error=0x000036b7
+  made=set
+  case=0x00000004
+  initialize=0x00000000
+categorized=0x00000000 error=0x000036b7
+  made=set
+first
+  category=0x00000000
+  options=0x00000000
+  set=0x00000000
+  initialize=0x00000000
+categorized=0x00000000 error=0x000036b7
+  made=set
+first
+  category=0x0000000c
+  options=0x00000000
+  set=0x00000000
+  initialize=0x80070057
+categorized=0x00000000 error=0x000036b7
+  made=set
+first
+  category=0x0000000d
+  options=0x00000000
+  set=0x00000000
+  initialize=0x80070057
+categorized=0x00000000 error=0x000036b7
+  made=set
+first
+  category=0x0000000e
+  options=0x00000000
+  set=0x00000000
+  initialize=0x80070057
+optioned=0x00000000 error=0x000036b7
+  made=set
+first
+  category=0x00000000
+  options=0x00000004
+  set=0x00000000
+  initialize=0x00000000
+optioned=0x00000000 error=0x000036b7
+  made=set
+first
+  category=0x00000000
+  options=0x00000008
+  set=0x00000000
+  initialize=0x88890021
+session.flags=0x00000000 error=0x000036b7
+  made=set
+  flags=0x20000000
+  initialize=0x00000000
+session.flags=0x00000000 error=0x000036b7
+  made=set
+  flags=0x40000000
+  initialize=0x00000000
+session.flags=0x00000000 error=0x000036b7
+  made=set
+  flags=0x70040000
+  initialize=0x00000000
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000000
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000001
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000002
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000003
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000004
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000005
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000006
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000007
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000008
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000009
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x0000000a
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x0000000b
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x0000000c
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x80070057
+  reset=0x00000000
+  retry=0x00000000
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x0000000d
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x80070057
+  reset=0x00000000
+  retry=0x00000000
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x0000000e
+  options=0x00000000
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x80070057
+  reset=0x00000000
+  retry=0x00000000
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000000
+  options=0x00000002
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000006
+  options=0x00000004
+  shared=0x00000001
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000001
+  options=0x00000000
+  shared=0x00000000
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x0000000c
+  options=0x00000000
+  shared=0x00000000
+  set=0x00000000
+  initialize=0x80070057
+  reset=0x00000000
+  retry=0x00000000
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x0000000e
+  options=0x00000000
+  shared=0x00000000
+  set=0x00000000
+  initialize=0x80070057
+  reset=0x00000000
+  retry=0x00000000
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000000
+  options=0x00000002
+  shared=0x00000000
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000000
+  options=0x00000004
+  shared=0x00000000
+  set=0x00000000
+  initialize=0x00000000
+  reset=0x88890002
+  retry=0x88890002
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x00000000
+  options=0x00000008
+  shared=0x00000000
+  set=0x00000000
+  initialize=0x88890021
+  reset=0x00000000
+  retry=0x00000000
+set.then.initialize=0x00000000 error=0x000036b7
+  made=set
+  category=0x0000000c
+  options=0x00000008
+  shared=0x00000000
+  set=0x00000000
+  initialize=0x88890021
+  reset=0x00000000
+  retry=0x00000000
+rate.zero=0x00000000 error=0x000036b7
+  made=set
+  initialize=0x88890008
+later.again=0x00000000 error=0x000036b7
+  made=set
+  between=0x00000000
+  initialize=0x00000000
+  again=0x88890002
+  set=0x80070002
+  start=0x88890014
+  stop=0x00000001
+later.current=0x00000000 error=0x000036b7
+  made=set
+  between=0x00000001
+  initialize=0x00000000
+  current
+  current=0x00000000
+  frames=0x000001e0
+  rate=0x0000bb80
+  channels=0x00000002
+  bits=0x00000020
+  set=0x00000000
+  start=0x00000000
+  stop=0x00000000
+later.classic=0x00000000 error=0x000036b7
+  made=set
+  between=0x00000002
+  initialize=0x00000000
+  again=0x88890002
+  set=0x80070002
+  start=0x88890014
+  stop=0x00000001
+wasapiclient3: end

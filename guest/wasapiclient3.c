@@ -17,9 +17,6 @@ typedef DWORD(WINAPI *SHARED)(void *object, DWORD flags, DWORD period, const FOR
 
 typedef struct { DWORD size; BOOL offload; DWORD category; DWORD options; } PROPERTIES;
 
-enum { CLIENT2_IS_OFFLOAD_CAPABLE = 15, CLIENT2_SET_CLIENT_PROPERTIES, CLIENT2_GET_BUFFER_SIZE_LIMITS };
-enum { CLIENT3_GET_SHARED_MODE_ENGINE_PERIOD = 18, CLIENT3_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM };
-
 static const GUID IID_CLIENT2 = {0x726778cdu, 0xf60a, 0x4eda, {0x82, 0xde, 0xe4, 0x76, 0x10, 0xcd, 0x78, 0xaa}};
 static const GUID IID_CLIENT3 = {0x7ed4ee07u, 0x8e67, 0x4cd4, {0x8c, 0x1a, 0x2b, 0x7a, 0x59, 0x87, 0xad, 0x42}};
 static FORMAT *mix;
@@ -61,7 +58,7 @@ static void *face(const char *name, void *object, const GUID *iid) {
 static void offload(void *client, DWORD category) {
     BOOL capable = 0x55;
     line("category", category);
-    line("  capable", SLOT(CAPABLE, client, CLIENT2_IS_OFFLOAD_CAPABLE)(client, category, &capable));
+    line("  capable", SLOT(CAPABLE, client, CLIENT_IS_OFFLOAD_CAPABLE)(client, category, &capable));
     line("  value", (DWORD)capable);
 }
 
@@ -75,13 +72,13 @@ static void properties(void *client, const char *name, DWORD size, BOOL hardware
     put("\r\n");
     line("  category", category);
     line("  options", options);
-    line("  set", SLOT(WORD_OUT, client, CLIENT2_SET_CLIENT_PROPERTIES)(client, &wanted));
+    line("  set", SLOT(WORD_OUT, client, CLIENT_SET_CLIENT_PROPERTIES)(client, &wanted));
 }
 
 static void limits(void *client, BOOL evented) {
     long long least = 0x55, most = 0x66;
     line("limits.evented", (DWORD)evented);
-    line("  answer", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, mix, evented, &least, &most));
+    line("  answer", SLOT(LIMITS, client, CLIENT_GET_BUFFER_SIZE_LIMITS)(client, mix, evented, &least, &most));
     line("  least", (DWORD)least);
     line("  most", (DWORD)most);
 }
@@ -90,7 +87,7 @@ static void periods(const char *name, void *client, const FORMAT *format) {
     DWORD usual = 0x55, step = 0x55, least = 0x55, most = 0x55;
     put(name);
     put("\r\n");
-    line("  periods", SLOT(PERIODS, client, CLIENT3_GET_SHARED_MODE_ENGINE_PERIOD)(client, format, &usual, &step, &least, &most));
+    line("  periods", SLOT(PERIODS, client, CLIENT_GET_SHARED_MODE_ENGINE_PERIOD)(client, format, &usual, &step, &least, &most));
     line("  usual", usual);
     line("  step", step);
     line("  least", least);
@@ -102,7 +99,7 @@ static void current(const char *name, void *client) {
     DWORD frames = 0x55;
     put(name);
     put("\r\n");
-    line("  current", SLOT(CURRENT, client, CLIENT3_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD)(client, &format, &frames));
+    line("  current", SLOT(CURRENT, client, CLIENT_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD)(client, &format, &frames));
     line("  frames", frames);
     if (format != NULL) {
         line("  rate", format->rate);
@@ -121,7 +118,7 @@ static void stream(const char *name, DWORD flags, DWORD frames) {
     }
     line("  period", frames);
     line("  flags", flags);
-    line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, flags, frames, mix, NULL));
+    line("  initialize", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, flags, frames, mix, NULL));
     if (SLOT(WORD_OUT, client, CLIENT_GET_BUFFER_SIZE)(client, words) == 0) {
         line("  size", words[0]);
         if (flags & 0x40000u) {
@@ -132,7 +129,7 @@ static void stream(const char *name, DWORD flags, DWORD frames) {
             line("  signaled", WaitForSingleObject(event, 1000));
             line("  stop", SLOT(PLAIN, client, CLIENT_STOP)(client));
         }
-        line("  again", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, flags, frames, mix, NULL));
+        line("  again", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, flags, frames, mix, NULL));
         current("  after", client);
     }
     release(client);
@@ -163,27 +160,27 @@ static void edges(void) {
     properties(client, "short.options", 12, FALSE, 6, 0x100);
     properties(client, "offload.value", 16, 2, 6, 0);
     properties(client, "offload.category", 16, TRUE, 99, 0);
-    line("null.properties", SLOT(WORD_OUT, client, CLIENT2_SET_CLIENT_PROPERTIES)(client, NULL));
-    line("null.capable", SLOT(CAPABLE, client, CLIENT2_IS_OFFLOAD_CAPABLE)(client, 0, NULL));
-    line("null.periods", SLOT(PERIODS, client, CLIENT3_GET_SHARED_MODE_ENGINE_PERIOD)(client, NULL, &usual, &usual, &usual, &usual));
-    line("null.usual", SLOT(PERIODS, client, CLIENT3_GET_SHARED_MODE_ENGINE_PERIOD)(client, mix, NULL, &usual, &usual, &usual));
-    line("null.current.format", SLOT(CURRENT, client, CLIENT3_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD)(client, NULL, &usual));
+    line("null.properties", SLOT(WORD_OUT, client, CLIENT_SET_CLIENT_PROPERTIES)(client, NULL));
+    line("null.capable", SLOT(CAPABLE, client, CLIENT_IS_OFFLOAD_CAPABLE)(client, 0, NULL));
+    line("null.periods", SLOT(PERIODS, client, CLIENT_GET_SHARED_MODE_ENGINE_PERIOD)(client, NULL, &usual, &usual, &usual, &usual));
+    line("null.usual", SLOT(PERIODS, client, CLIENT_GET_SHARED_MODE_ENGINE_PERIOD)(client, mix, NULL, &usual, &usual, &usual));
+    line("null.current.format", SLOT(CURRENT, client, CLIENT_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD)(client, NULL, &usual));
     {
         FORMAT *format = NULL;
-        line("null.current.frames", SLOT(CURRENT, client, CLIENT3_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD)(client, &format, NULL));
+        line("null.current.frames", SLOT(CURRENT, client, CLIENT_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD)(client, &format, NULL));
     }
-    line("null.stream", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, NULL, NULL));
+    line("null.stream", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, NULL, NULL));
     for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
         second = activate("flagged", &IID_CLIENT3);
         line("  flags", FLAGS[i]);
-        line("  initialize", SLOT(SHARED, second, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(second, FLAGS[i], 480, mix, NULL));
-        line("  period", SLOT(SHARED, second, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(second, FLAGS[i], 1, mix, NULL));
+        line("  initialize", SLOT(SHARED, second, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(second, FLAGS[i], 480, mix, NULL));
+        line("  period", SLOT(SHARED, second, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(second, FLAGS[i], 1, mix, NULL));
         release(second);
         SetLastError(1234u);
     }
-    line("ready", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
-    line("ready.flags", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 1, 480, mix, NULL));
-    line("ready.period", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 1, mix, NULL));
+    line("ready", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
+    line("ready.flags", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 1, 480, mix, NULL));
+    line("ready.period", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 1, mix, NULL));
     line("ready.initialize", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0, 400000, 0, mix, NULL));
     properties(client, "ready.size", 20, FALSE, 0, 0);
     release(client);
@@ -210,10 +207,10 @@ static void formats(void) {
     properties(client, "later.options", 16, FALSE, 0, 0x10);
     properties(client, "later.options", 16, FALSE, 0, 0x20);
     offload(client, 99);
-    line("periods.broken", SLOT(PERIODS, client, CLIENT3_GET_SHARED_MODE_ENGINE_PERIOD)(client, &broken, &usual, &step, &low, &high));
-    line("limits.rate", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, &rate, FALSE, &least, &most));
-    line("limits.null", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, NULL, FALSE, &least, &most));
-    line("limits.out", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, mix, FALSE, NULL, NULL));
+    line("periods.broken", SLOT(PERIODS, client, CLIENT_GET_SHARED_MODE_ENGINE_PERIOD)(client, &broken, &usual, &step, &low, &high));
+    line("limits.rate", SLOT(LIMITS, client, CLIENT_GET_BUFFER_SIZE_LIMITS)(client, &rate, FALSE, &least, &most));
+    line("limits.null", SLOT(LIMITS, client, CLIENT_GET_BUFFER_SIZE_LIMITS)(client, NULL, FALSE, &least, &most));
+    line("limits.out", SLOT(LIMITS, client, CLIENT_GET_BUFFER_SIZE_LIMITS)(client, mix, FALSE, NULL, NULL));
     properties(client, "offload.raw", 16, TRUE, 0, 1);
     release(client);
     SetLastError(1234u);
@@ -223,7 +220,7 @@ static void formats(void) {
         for (i = 0; i < 5; i++) {
             client = activate("fresh", &IID_CLIENT3);
             line("  case", i);
-            line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, PERIODS_WANTED[i], wanted[i], i == 4 ? &IID_CLIENT : NULL));
+            line("  initialize", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, PERIODS_WANTED[i], wanted[i], i == 4 ? &IID_CLIENT : NULL));
             release(client);
             SetLastError(1234u);
         }
@@ -232,7 +229,7 @@ static void formats(void) {
         static const DWORD LAST[] = {0, 12, 13, 14};
         client = activate("categorized", &IID_CLIENT3);
         properties(client, "first", 16, FALSE, LAST[i], 0);
-        line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
+        line("  initialize", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
         release(client);
         SetLastError(1234u);
     }
@@ -240,14 +237,14 @@ static void formats(void) {
         static const DWORD OPTION[] = {4, 8};
         client = activate("optioned", &IID_CLIENT3);
         properties(client, "first", 16, FALSE, 0, OPTION[i]);
-        line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
+        line("  initialize", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
         release(client);
         SetLastError(1234u);
     }
     for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
         client = activate("session.flags", &IID_CLIENT3);
         line("  flags", FLAGS[i]);
-        line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, FLAGS[i], 480, mix, NULL));
+        line("  initialize", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, FLAGS[i], 480, mix, NULL));
         release(client);
         SetLastError(1234u);
     }
@@ -262,15 +259,15 @@ static void categorized(DWORD category, DWORD options, BOOL shared) {
     line("  category", category);
     line("  options", options);
     line("  shared", (DWORD)shared);
-    line("  set", SLOT(WORD_OUT, client, CLIENT2_SET_CLIENT_PROPERTIES)(client, &wanted));
+    line("  set", SLOT(WORD_OUT, client, CLIENT_SET_CLIENT_PROPERTIES)(client, &wanted));
     if (shared) {
-        line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
+        line("  initialize", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
     } else {
         line("  initialize", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0, 400000, 0, mix, NULL));
     }
     wanted.category = 0;
     wanted.options = 0;
-    line("  reset", SLOT(WORD_OUT, client, CLIENT2_SET_CLIENT_PROPERTIES)(client, &wanted));
+    line("  reset", SLOT(WORD_OUT, client, CLIENT_SET_CLIENT_PROPERTIES)(client, &wanted));
     line("  retry", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0, 400000, 0, mix, NULL));
     release(client);
     SetLastError(1234u);
@@ -295,7 +292,7 @@ static void properties_then_initialize(void) {
     rate.rate = 44100;
     rate.average = 44100u * rate.align;
     client = activate("rate.zero", &IID_CLIENT3);
-    line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 0, &rate, NULL));
+    line("  initialize", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 0, &rate, NULL));
     release(client);
     SetLastError(1234u);
 }
@@ -313,9 +310,9 @@ static void later(const char *name, DWORD between) {
         line("  initialize", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0x40000u, 400000, 0, mix, NULL));
         line("  again", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0x40000u, 400000, 0, mix, NULL));
     } else {
-        line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0x40000u, 480, mix, NULL));
+        line("  initialize", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0x40000u, 480, mix, NULL));
         if (between == 0) {
-            line("  again", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0x40000u, 480, mix, NULL));
+            line("  again", SLOT(SHARED, client, CLIENT_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0x40000u, 480, mix, NULL));
         } else {
             current("  current", client);
         }
