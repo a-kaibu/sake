@@ -2,25 +2,23 @@
 
 mod opening;
 use self::opening::{open_command};
-use sake_winmm_core::flags::{WAIT, without_wait};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DeviceNumber, Flags, MessageNumber};
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::encoding::Encoding;
-use sake::win::args::Hwnd;
 use sake::win::Reply;
 
 use super::Winmm;
 use super::mci::{ALL_DEVICES, MciCase, fail, play, settle};
 use super::mciparams;
 use sake_winapi::portable::{MciParamsAt, SizeT};
-use sake_winmm_core::mciparams::{CAPABILITY, GENERIC, PLAY, SEEK, SET, STATUS};
+use sake::win::step::{Guest, ended};
+use sake_winmm_core::command::{self, Asked, Message, WaveCommand};
+use sake_winmm_core::mciparams::{CAPABILITY, STATUS};
 use sake_winmm_core::code::Code;
-use sake_winmm_core::unit::Unit;
 use super::mciwave::{self};
-use sake_winmm_core::words::{Goal, Reach, Track};
 use super::mcimovie;
 
 /// 実装している MCI の構造体の関数。
@@ -31,47 +29,6 @@ pub static APIS: [Api; 2] = [
 
 /// MCI_OPEN。
 const MCI_OPEN: u32 = 0x0803;
-/// MCI_CLOSE。
-const MCI_CLOSE: u32 = 0x0804;
-/// MCI_PLAY。
-const MCI_PLAY: u32 = 0x0806;
-/// MCI_SEEK。
-const MCI_SEEK: u32 = 0x0807;
-/// MCI_STOP。
-const MCI_STOP: u32 = 0x0808;
-/// MCI_PAUSE。
-const MCI_PAUSE: u32 = 0x0809;
-/// MCI_GETDEVCAPS。
-const MCI_GETDEVCAPS: u32 = 0x080B;
-/// MCI_SET。
-const MCI_SET: u32 = 0x080D;
-/// MCI_STATUS。
-const MCI_STATUS: u32 = 0x0814;
-/// MCI_RESUME。
-const MCI_RESUME: u32 = 0x0855;
-/// MCI の命令の番号の初めと終わり (MCI_FIRST から、MCI_USER_MESSAGES の前まで)。
-const MCI_MESSAGES: std::ops::Range<u32> = 0x0800..0x0C00;
-/// 知らない命令と測った番号。
-const NOT_A_MESSAGE: u32 = 0x09FF;
-
-/// MCI_NOTIFY。
-const NOTIFY: u32 = 0x0001;
-/// MCI_FROM。
-const FROM: u32 = 0x0004;
-/// MCI_TO。
-const TO: u32 = 0x0008;
-/// MCI_TRACK。
-const TRACK: u32 = 0x0010;
-/// MCI_SEEK_TO_START。
-const SEEK_START: u32 = 0x0100;
-/// MCI_SEEK_TO_END。
-const SEEK_END: u32 = 0x0200;
-/// MCI_STATUS_ITEM・MCI_GETDEVCAPS_ITEM。
-const ITEM: u32 = 0x0100;
-/// MCI_STATUS_START。
-const STATUS_START: u32 = 0x0200;
-/// MCI_SET_TIME_FORMAT。
-const SET_FORMAT: u32 = 0x0400;
 /// MCI_OPEN_ELEMENT。
 const OPEN_ELEMENT: u32 = 0x0200;
 /// MCI_OPEN_ALIAS。
@@ -89,7 +46,7 @@ const OPEN_TYPE: u32 = 0x2000;
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Encoding, (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End>)]
 fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Encoding, (id, command, flags, param): (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End> {
     // fdwCommand は番地の幅。定義された旗はどれも下の 32 ビットにある。
-    let flags = Flags(u32::try_from(flags.0).map_err(|_| unsupported(api, WinmmCase::UnmeasuredMciFlags))?);
+    let flags = Flags(u32::try_from(flags.0).map_err(|_| unsupported(api, MciCase::UnmeasuredMciFlags))?);
     if command.0 == MCI_OPEN {
         return open_command(ctx, api, chars, (id.0, flags.0, param));
     }
@@ -113,121 +70,37 @@ fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Encoding
 /// 開いている WAVE の装置 `id` への構造体の命令。
 ///
 /// # 契約
-/// - 拒む: 測っていない命令か旗、読み書きできない構造体は `Unsupported`、各々の命令の拒むものは `End`
-/// - 後: 命令をして、最後のエラーは 0。要る旗が無ければ MCIERR_MISSING_PARAMETER、知らない命令は MCIERR_UNRECOGNIZED_COMMAND @test(sake::guests mciwave::the_default_host_matches_windows)
-fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, flags, param): (u32, u32, MciParamsAt)) -> Result<Reply, End> {
-    let known = match command {
-        MCI_PLAY => NOTIFY | WAIT | FROM | TO,
-        MCI_STOP => NOTIFY | WAIT,
-        MCI_CLOSE | MCI_PAUSE | MCI_RESUME => WAIT,
-        MCI_SEEK => WAIT | TO | SEEK_START | SEEK_END,
-        MCI_GETDEVCAPS => WAIT | ITEM,
-        MCI_SET => WAIT | SET_FORMAT,
-        MCI_STATUS => WAIT | ITEM | STATUS_START | TRACK,
-        NOT_A_MESSAGE => return fail(ctx, Code::UnrecognizedCommand),
-        other if !MCI_MESSAGES.contains(&other) => return fail(ctx, Code::UnrecognizedCommand),
-        _ => return Err(unsupported(api, WinmmCase::UnmeasuredMciCommand)),
-    };
-    if flags & !known != 0 {
-        return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags));
-    }
-    let notify = if flags & NOTIFY == 0 {
-        None
-    } else {
-        let [callback] = mciparams::read::<1>(ctx, api, param, &GENERIC)?;
-        Some(Hwnd(callback))
+/// - 拒む: [`command::wave_command`] の拒むもの、各々の命令の拒むものは `End`
+/// - 後: 命令をして、最後のエラーは 0。読めない命令の組は [`command::wave_command`] の誤りの番号 @test(sake::guests mciwave::the_default_host_matches_windows)
+fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (message, flags, param): (u32, u32, MciParamsAt)) -> Result<Reply, End> {
+    let process = ctx.process();
+    let mut guest = Guest::new(ctx.env(), process);
+    let asked = command::wave_command(&mut guest, mciparams::places(param), Message { number: message, flags }).map_err(|halt| ended(api, halt))?;
+    let Asked { command, wait, notify } = match asked {
+        Ok(asked) => asked,
+        Err(code) => return fail(ctx, code),
     };
     let result = match command {
-        MCI_PLAY => {
-            let mut reach = Reach::default();
-            if flags & (FROM | TO) != 0 {
-                let [_, from, to] = mciparams::read::<3>(ctx, api, param, &PLAY)?;
-                reach = Reach { from: (flags & FROM != 0).then_some(from), to: (flags & TO != 0).then_some(to) };
-            }
-            let started = play(ctx, api, id, reach, notify, flags & WAIT != 0)?;
-            if started.is_ok() && flags & WAIT != 0 {
+        WaveCommand::Play(reach) => {
+            let started = play(ctx, api, id, reach, notify, wait)?;
+            if started.is_ok() && wait {
                 return mciwave::wait_for_end(ctx, id);
             }
             started
         }
-        MCI_STOP => Ok(mciwave::stop(ctx, id, notify)?),
-        MCI_PAUSE => mciwave::pause(ctx, id)?,
-        MCI_RESUME => mciwave::resume(ctx, id)?,
-        MCI_SEEK => match seek_goal(ctx, api, flags, param)? {
-            Ok(goal) => mciwave::seek(ctx, id, goal)?,
+        WaveCommand::Stop => Ok(mciwave::stop(ctx, id, notify)?),
+        WaveCommand::Pause => mciwave::pause(ctx, id)?,
+        WaveCommand::Resume => mciwave::resume(ctx, id)?,
+        WaveCommand::Seek(goal) => mciwave::seek(ctx, id, goal)?,
+        WaveCommand::SetUnit(unit) => Ok(mciwave::set_unit(ctx, id, unit)?),
+        WaveCommand::Status(item, track) => match mciwave::status(ctx, api, id, item, track)? {
+            Ok(value) => Ok(mciparams::write(ctx, api, param, (&STATUS, 1), value)?),
             Err(code) => Err(code),
         },
-        MCI_SET => set(ctx, api, id, flags, param)?,
-        MCI_GETDEVCAPS | MCI_STATUS => query(ctx, api, id, (command, flags, param))?,
-        _ => Ok(mciwave::drop_deck(ctx, id)?),
+        WaveCommand::Capability(value) => Ok(mciparams::write(ctx, api, param, (&CAPABILITY, 1), value)?),
+        WaveCommand::Close => Ok(mciwave::drop_deck(ctx, id)?),
     };
     settle(ctx, result)
-}
-
-/// MCI_SEEK の行き先。
-///
-/// # 契約
-/// - 拒む: 行き先の旗が二つ以上 (測っていない) か、読めない構造体は `Unsupported`
-/// - 後: 旗の指す行き先。旗が無ければ MCIERR_MISSING_PARAMETER @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読む途中の kome の失敗
-fn seek_goal(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, flags: u32, param: MciParamsAt) -> Result<Result<Goal, Code>, End> {
-    Ok(match without_wait(flags) {
-        0 => Err(Code::MissingParameter),
-        SEEK_START => Ok(Goal::Start),
-        SEEK_END => Ok(Goal::End),
-        TO => {
-            let [_, to] = mciparams::read::<2>(ctx, api, param, &SEEK)?;
-            Ok(Goal::At(to))
-        }
-        _ => return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags)),
-    })
-}
-
-/// MCI_SET の時の単位。
-///
-/// # 契約
-/// - 拒む: 読めない構造体は `Unsupported`
-/// - 後: 装置の単位を変える。旗が無ければ MCIERR_MISSING_PARAMETER、無い単位は MCIERR_BAD_TIME_FORMAT @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読む途中の kome の失敗
-fn set(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, flags: u32, param: MciParamsAt) -> Result<Result<(), Code>, End> {
-    if flags & SET_FORMAT == 0 {
-        return Ok(Err(Code::MissingParameter));
-    }
-    let [_, format] = mciparams::read::<2>(ctx, api, param, &SET)?;
-    let Some(unit) = Unit::of(format) else { return Ok(Err(Code::BadTimeFormat)) };
-    mciwave::set_unit(ctx, id, unit)?;
-    Ok(Ok(()))
-}
-
-/// MCI_STATUS と MCI_GETDEVCAPS: 項目の値を構造体に書く。
-///
-/// # 契約
-/// - 拒む: 測っていない項目か、読み書きできない構造体は `Unsupported`
-/// - 後: 項目の値を二つ目の語に書く。旗が無ければ MCIERR_MISSING_PARAMETER @test(sake::guests mciwave::the_default_host_matches_windows)
-fn query(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (command, flags, param): (u32, u32, MciParamsAt)) -> Result<Result<(), Code>, End> {
-    if flags & ITEM == 0 {
-        return Ok(Err(Code::MissingParameter));
-    }
-    let layout: &[_] = if command == MCI_GETDEVCAPS { &CAPABILITY } else { &STATUS };
-    let [_, _, item] = mciparams::read::<3>(ctx, api, param, layout)?;
-    let value = if command == MCI_GETDEVCAPS {
-        Ok(sake_winmm_core::wave::status::capability(item).ok_or(unsupported(api, WinmmCase::UnmeasuredMciFlags))?)
-    } else {
-        let track = match (flags & TRACK != 0, flags & STATUS_START != 0) {
-            (false, false) => Track::Whole,
-            (false, true) => Track::Start,
-            (true, false) => {
-                let [_, _, _, number] = mciparams::read::<4>(ctx, api, param, &STATUS)?;
-                Track::Number(number)
-            }
-            (true, true) => return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags)),
-        };
-        mciwave::status(ctx, api, id, item, track)?
-    };
-    match value {
-        Ok(value) => mciparams::write(ctx, api, param, (layout, 1), value).map(Ok),
-        Err(code) => Ok(Err(code)),
-    }
 }
 
 /// `mciSendCommandA`。

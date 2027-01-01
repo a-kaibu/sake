@@ -15,13 +15,16 @@ use crate::wave::decks::WaveDecks;
 mod tests;
 
 sake_core::cases! {
-    /// MCI の名前を読む関数と装置を探す関数の、扱わない使い方。
+    /// MCI の名前と命令を読む関数と装置を探す関数の、扱わない使い方。
     MciCase {
         NullName = "NULL の名前",
         NameOverMaxPath = "MAX_PATH を超える名前",
         DeviceTypeOrEmptyName = "装置の種類の名前か空の名前",
         LoneSurrogateCommand = "サロゲートの片割れのある MCI の命令",
         MciOfOtherThread = "別のスレッドが開いた MCI の装置",
+        UnmeasuredMciCommand = "測っていない MCI の命令",
+        UnmeasuredMciFlags = "測っていない MCI の命令の旗か値",
+        UnreadableMciStruct = "読めない MCI の命令の構造体",
     }
 }
 

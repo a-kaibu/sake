@@ -3,6 +3,7 @@
 use sake_winmm_core::flags::without_wait;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
+use sake_winmm_core::mci::MciCase;
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
@@ -25,7 +26,7 @@ use super::*;
 pub(super) fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Encoding, (id, flags, param): (u32, u32, MciParamsAt)) -> Result<Reply, End> {
     let plain = without_wait(flags);
     if id != 0 || plain & OPEN_ELEMENT == 0 || plain & !(OPEN_ELEMENT | OPEN_ALIAS | OPEN_TYPE | OPEN_TYPE_ID) != 0 {
-        return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(api, MciCase::UnmeasuredMciFlags));
     }
     let [_, _, kind, element, alias] = mciparams::read::<5>(ctx, api, param, &OPEN)?;
     let at = mciparams::address(param, &OPEN, 1);
@@ -36,7 +37,7 @@ pub(super) fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, char
             Err(reply) => return Ok(reply),
         },
         (false, false) => None,
-        (true | false, true) => return Err(unsupported(api, WinmmCase::UnmeasuredMciFlags)),
+        (true | false, true) => return Err(unsupported(api, MciCase::UnmeasuredMciFlags)),
     };
     if kind.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case(mcimovie::MPEGVIDEO)) {
         return if chars == Encoding::Ansi && flags == OPEN_ELEMENT | OPEN_TYPE { mcimovie::open(ctx, element, at) } else { Err(unsupported(api, WinmmCase::WideMovieCommand)) };
