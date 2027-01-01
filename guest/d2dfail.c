@@ -41,6 +41,11 @@ static void supported(const char *name, void *target) {
 }
 
 static void with_compatible(const char *name, void *target) {
+    void *shared = UNTOUCHED;
+    if (SLOT(CALL5, target, TARGET_CREATE_COMPATIBLE_RENDER_TARGET)(target, 0, 0, 0, 1, (DWORD)&shared) == 0) {
+        supported("compatible.gdi", shared);
+        release_line("compatible.gdi.release", shared);
+    }
     void *compatible = UNTOUCHED;
     supported(name, target);
     if (SLOT(CALL5, target, TARGET_CREATE_COMPATIBLE_RENDER_TARGET)(target, 0, 0, 0, 0, (DWORD)&compatible) == 0) {
@@ -100,6 +105,29 @@ static void shown_as(const char *name, void *target, int command) {
 static void occlusion(void *target) {
     static const DWORD size[2] = {32, 16}, other[2] = {48, 24};
     shown_as("hide", target, HIDE);
+    ShowWindow(window, SW_SHOW);
+    /* 最小化して描いた後、状態を読まずに戻すか、読んでから隠す。 */
+    ShowWindow(window, MINIMIZE);
+    draw(target);
+    ShowWindow(window, RESTORE);
+    state("unread.restored", target);
+    state("unread.again", target);
+    ShowWindow(window, MINIMIZE);
+    draw(target);
+    draw(target);
+    ShowWindow(window, RESTORE);
+    draw(target);
+    state("redrawn", target);
+    ShowWindow(window, MINIMIZE);
+    state("redrawn.minimized", target);
+    draw(target);
+    state("redrawn.drawn", target);
+    ShowWindow(window, HIDE);
+    state("then.hidden", target);
+    ShowWindow(window, SW_SHOW);
+    state("then.shown", target);
+    ShowWindow(window, RESTORE);
+    state("then.restored", target);
     shown_as("show", target, SW_SHOW);
     shown_as("minimize", target, MINIMIZE);
     shown_as("restore", target, RESTORE);
