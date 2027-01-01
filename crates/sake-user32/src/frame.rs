@@ -331,7 +331,7 @@ pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
 
 pub(super) mod bars;
 mod era;
-pub use self::era::{Borders, FrameEra};
+pub use self::era::FrameEra;
 mod once;
 mod screen;
 pub use self::screen::{min_max, tracked};

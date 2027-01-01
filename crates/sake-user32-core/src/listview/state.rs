@@ -74,6 +74,8 @@ pub struct ListView {
     pub extended: Extended,
     /// 見出しを置かないか (LVS_NOCOLUMNHEADER)。
     pub headless: bool,
+    /// 項目の無い一覧の文字を親に問うたか (初めの描画で一度だけ)。
+    pub asked_empty: bool,
     /// 行の上の見出しの高さ (画素、置いていなければ 0)。
     pub header: u32,
     /// 見出しのウィンドウ。

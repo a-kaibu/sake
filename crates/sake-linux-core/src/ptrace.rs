@@ -6,10 +6,12 @@ use crate::errno::Errno;
 use crate::signal::Signal;
 use crate::signals::Cause;
 
+mod follow;
 mod request;
 mod stop;
 pub use self::request::{Request, Asked, Options};
 pub use self::stop::{Stop, Origin, Onward};
+pub use self::follow::{Event, Events, Birth, Following};
 
 /// 再開の仕方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +44,10 @@ pub struct Tracee {
     mode: Mode,
     stop: Option<Stop>,
     unreported: bool,
+    /// PTRACE_SEIZE で追っている。
+    seized: bool,
+    /// 停止のまま、次の出来事を待っている (PTRACE_LISTEN)。
+    listening: bool,
     phase: Phase,
 }
 
@@ -52,7 +58,69 @@ impl Tracee {
     /// - 後: 止まっておらず、呼び出しの外 @test(sake-linux-core ptrace::tests::a_stop_is_reported_once)
     #[must_use]
     pub const fn new(tracer: u32) -> Tracee {
-        Tracee { tracer, options: Options { marks_calls: false, kills_on_exit: false }, mode: Mode::Run, stop: None, unreported: false, phase: Phase::Outside }
+        Tracee { tracer, options: Options { marks_calls: false, kills_on_exit: false, events: Events::NONE }, mode: Mode::Run, stop: None, unreported: false, seized: false, listening: false, phase: Phase::Outside }
+    }
+
+    /// 番号 `tracer` のプロセスに、PTRACE_SEIZE で旗 `options` と共に追われ始めたスレッド。
+    ///
+    /// # 契約
+    /// - 後: 止まっておらず、追う側は `tracer` で、旗は `options` @test(sake-linux-core ptrace::tests::only_a_seized_tracee_listens)
+    #[must_use]
+    pub const fn seize(tracer: u32, options: Options) -> Tracee {
+        let mut tracee = Tracee::new(tracer);
+        (tracee.seized, tracee.options) = (true, options);
+        tracee
+    }
+
+    /// このスレッドの作った子の、追われ始めの様子。追う側と旗と追い方は同じ。
+    ///
+    /// # 契約
+    /// - 後: 止まっておらず、追う側と旗と追い方は親と同じ @test(sake-linux-core ptrace::tests::events_follow_the_options)
+    #[must_use]
+    pub const fn inherited(&self) -> Tracee {
+        let mut tracee = Tracee::new(self.tracer);
+        (tracee.seized, tracee.options) = (self.seized, self.options);
+        tracee
+    }
+
+    /// PTRACE_SEIZE で追っているか。
+    #[must_use]
+    pub const fn seized(&self) -> bool {
+        self.seized
+    }
+
+    /// PTRACE_LISTEN で、出来事を待っているか。
+    #[must_use]
+    pub const fn listening(&self) -> bool {
+        self.listening
+    }
+
+    /// PTRACE_LISTEN。
+    ///
+    /// # 契約
+    /// - 拒む: PTRACE_SEIZE で追い、PTRACE_EVENT_STOP で止まっていなければ EIO
+    /// - 後: 停止のまま出来事を待つ @test(sake-linux-core ptrace::tests::only_a_seized_tracee_listens)
+    /// - 失敗: 何も変えない @test(sake-linux-core ptrace::tests::only_a_seized_tracee_listens)
+    pub const fn listen(&mut self) -> Result<(), Errno> {
+        if !self.seized || !matches!(self.stop, Some(Stop::Event(_))) {
+            return Err(Errno::Io);
+        }
+        (self.listening, self.unreported) = (true, false);
+        Ok(())
+    }
+
+    /// 出来事が起きたので、待つのをやめて走り出す (すぐに次の停止になる)。
+    ///
+    /// # 契約
+    /// - 後: 止まっておらず、待っていない @test(sake-linux-core ptrace::tests::only_a_seized_tracee_listens)
+    pub const fn wake(&mut self) {
+        (self.stop, self.listening, self.unreported) = (None, false, false);
+    }
+
+    /// 追う側の頼みを受けられる停止の理由。出来事を待っている間は `None`。
+    #[must_use]
+    pub const fn answering(&self) -> Option<Stop> {
+        if self.listening { None } else { self.stop }
     }
 
     /// 追う側のプロセスの番号。
@@ -100,7 +168,7 @@ impl Tracee {
     /// # 契約
     /// - 後: 止まり、まだ知らせていない @test(sake-linux-core ptrace::tests::a_stop_is_reported_once)
     pub const fn halt(&mut self, stop: Stop) {
-        (self.stop, self.unreported) = (Some(stop), true);
+        (self.stop, self.unreported, self.listening) = (Some(stop), true, false);
     }
 
     /// まだ追う側に知らせていない停止。

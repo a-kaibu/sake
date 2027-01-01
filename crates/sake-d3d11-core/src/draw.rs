@@ -13,6 +13,8 @@ use sake_raster::shading::texture::{Octets, Reach, Reduction, Sampler, Texels, W
 use sake_raster::single::trunc_i32;
 use sake_raster::texel::encode::SIGN;
 mod areas;
+mod coverage;
+pub use self::coverage::alpha_to_coverage;
 pub use areas::*;
 
 /// 一つの描く命令の、使う頂点の番号の幅の限り。
@@ -65,7 +67,7 @@ pub fn for_target(words: &[u32], target: usize) -> Vec<u32> {
 /// 混ぜる状態の語と、文脈の係数と標本の覆いから、描く先への書き方。
 ///
 /// # 契約
-/// - 拒む: 覆いへのアルファと、整数でない描く先への論理の演算と、二つ目の色の係数なら `None`
+/// - 拒む: 整数でない描く先への論理の演算と、二つ目の色の係数なら `None`
 /// - 後: 整数の描く先は混ぜず、論理の演算があればその演算 @test(sake::guests d3d11logic::the_default_host_matches_windows)
 /// - 後: 状態が無ければ混ぜずに全ての要素を書く。標本の覆いの 0 番が 0 なら何も書かない @test(sake::guests d3d11draw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Option<&[u32]>, [u32; _], u32, Pixels) -> Option<Merge>)]
@@ -77,9 +79,6 @@ pub fn merge(words: Option<&[u32]>, factor: [u32; 4], samples: u32, pixels: Pixe
     }
     let Some(words) = words else { return Some(Merge { mixes: None, factor, mask: [true; 4], logic: None }) };
     let at = |at: usize| word(words, at);
-    if at(0) != 0 {
-        return None;
-    }
     let logic = if at(3) == 0 {
         None
     } else if pixels == Pixels::Uints {

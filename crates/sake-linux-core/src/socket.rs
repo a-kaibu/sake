@@ -165,6 +165,20 @@ pub const fn level(number: u32) -> Option<Level> {
     }
 }
 
+/// `AF_INET` の `kind` のソケットにとって、階層 `number` がよそのものか (自分は IP・SOCKET と、流れの TCP か伝文の UDP)。
+///
+/// # 契約
+/// - 後: 自分の三つの階層の他は真 @test(a_socket_owns_three_levels)
+#[must_use]
+pub const fn foreign_level(kind: Kind, number: u32) -> bool {
+    let own = match kind {
+        Kind::Stream => 6,
+        Kind::Datagram => 17,
+        Kind::Packet => return false,
+    };
+    number != 0 && number != 1 && number != own
+}
+
 /// 値を聞ける設定。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setting {
