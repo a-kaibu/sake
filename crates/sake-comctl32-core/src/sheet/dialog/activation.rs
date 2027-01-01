@@ -116,6 +116,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         (Stage::Shown { frame }, Told::Value(_)) if stays(frame) => switching::covered(state, frame),
         (Stage::Selected { frame, header }, reply) => selected(state, frame, header, value(reply)?),
         (Stage::Hidden { turn }, Told::Value(_)) => Ok(switching::turned(Vec::new(), turn)),
+        // 開いて始めのページを見せた後に、PSP_PREMATURE のページを作る (guest/sheetref.golden の premature)。
         (Stage::Defaulted { hwnd }, Told::Value(_)) => premature::next(state, hwnd, 0),
         (stage, reply) => answered(stage, value(reply)?),
     }
@@ -202,7 +203,7 @@ fn shown(free: Returns, frame: Frame) -> Procedure {
 fn answered(stage: Stage, result: u32) -> Procedure {
     let unmeasured = || refused(Comctl32Case::SheetNotify);
     match stage {
-        Stage::Clearing { .. } | Stage::Cleared { .. } | Stage::Helping { .. } | Stage::Selected { .. } | Stage::Hidden { .. } => Err(mismatched()),
+        Stage::Clearing { .. } | Stage::Cleared { .. } | Stage::Helping { .. } | Stage::Selected { .. } | Stage::Hidden { .. } | Stage::Defaulted { .. } => Err(mismatched()),
         Stage::Headed { frame } => call(Export::Send, vec![frame.page, WM_NOTIFY, 0, result], Stage::Selected { frame, header: result }),
         Stage::Retitled { frame } => shown(Vec::new(), frame),
         Stage::Helped { frame } => call(Export::Show, vec![frame.page, SW_SHOW], Stage::Shown { frame }),
@@ -240,7 +241,5 @@ fn answered(stage: Stage, result: u32) -> Procedure {
         Stage::Numbered { frame } => call(Export::Send, vec![frame.page, DM_SETDEFID, result, 0], settled(frame)),
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
         Stage::Forwarded => done(0),
-        // 開いて始めのページを見せた後に、PSP_PREMATURE のページを作る (guest/sheetref.golden の premature)。
-        Stage::Defaulted { .. } => Err(mismatched()),
     }
 }
