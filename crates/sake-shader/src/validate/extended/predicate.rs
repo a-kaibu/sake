@@ -59,10 +59,13 @@ impl Shader2x {
 
     /// 述語の付いた命令。書く先の次の語が述語。
     pub(super) fn predicated(&mut self, head: u32, operands: &[u32]) -> Step {
-        let [target, by, rest @ ..] = operands else {
+        let Some((&target, rest)) = operands.split_first() else {
             return Step::Unmeasured;
         };
-        if !predicate_source(*by) {
+        let Some((&by, rest)) = rest.split_first() else {
+            return Step::Unmeasured;
+        };
+        if !predicate_source(by) {
             return Step::Unmeasured;
         }
         let swizzle = by >> 16 & 0xFF;
@@ -78,7 +81,7 @@ impl Shader2x {
         }
         self.unpriced = self.unpriced.saturating_add(1);
         let mut plain = Vec::with_capacity(rest.len().saturating_add(1));
-        plain.push(*target);
+        plain.push(target);
         plain.extend_from_slice(rest);
         match self.operate(head & !PREDICATED, &plain, true) {
             Step::Go(held) => Step::gather(vec![faults, held]),
