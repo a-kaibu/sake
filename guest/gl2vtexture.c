@@ -58,20 +58,20 @@ static DWORD texels[3][16];
 static void square(void) {
     glClear(GL_COLOR_BUFFER_BIT);
     glBegin(7);
-    glVertex2f(-0.375f, -0.375f);
-    glVertex2f(0.375f, -0.375f);
-    glVertex2f(0.375f, 0.375f);
-    glVertex2f(-0.375f, 0.375f);
+    glVertex2f(-0.4375f, -0.4375f);
+    glVertex2f(0.4375f, -0.4375f);
+    glVertex2f(0.4375f, 0.4375f);
+    glVertex2f(-0.4375f, 0.4375f);
     glEnd();
 }
 
 static void seen(void) {
     square();
     value("drawn", glGetError());
-    pixel("lower left", 21, 21);
-    pixel("lower right", 43, 21);
-    pixel("upper left", 21, 43);
-    pixel("upper right", 43, 43);
+    pixel("lower left", 20, 20);
+    pixel("lower right", 42, 20);
+    pixel("upper left", 20, 42);
+    pixel("upper right", 42, 42);
     pixel("middle", 32, 32);
 }
 
