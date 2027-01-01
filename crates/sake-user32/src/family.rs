@@ -256,6 +256,7 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) ->
     super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))
 }
 
+pub(crate) mod owned;
 #[cfg(test)]
 mod tests;
 #[cfg(kani)]

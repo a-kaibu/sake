@@ -165,6 +165,26 @@ pub fn heir<W: Copy + PartialEq>(order: &[W], gone: W, shown: impl Fn(W) -> bool
     None
 }
 
+/// 並び `order` の前から順の、持ち主を辿って `root` に着くウィンドウ (`root` 自身は除く)。ShowOwnedPopups が知らせる順 (Windows 実機
+/// guest/showowned.golden)。
+pub fn owned_by<W: Copy + PartialEq>(order: &[W], root: W, owner: impl Fn(W) -> Option<W>) -> Vec<W> {
+    let mut owned = Vec::new();
+    for window in order {
+        let mut at = owner(*window);
+        // 持ち主の鎖は並びより長くならない。
+        for _ in order {
+            at = match at {
+                Some(at) if at != root => owner(at),
+                found => found,
+            };
+        }
+        if at == Some(root) && *window != root {
+            owned.push(*window);
+        }
+    }
+    owned
+}
+
 /// ダイアログを終えて持ち主へ活性を返すときの、持ち主の持つ他のウィンドウ: 並び `order` の前から `member` のものを、
 /// それぞれのすぐ上に来るもの (初めは終えるダイアログ `head`) と組にする (Windows 実機 guest/dlgsibling.golden)。
 ///
