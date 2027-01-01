@@ -142,7 +142,7 @@ pub struct Table {
     pub top: Vec<u32>,
     /// テクニック。
     pub techniques: Vec<Technique>,
-    /// シェーダー (装置に作らせる順)。
+    /// シェーダー (読み戻しと Release の順)。
     pub shaders: Vec<Compiled>,
     /// 引数の初めの値の語 (一番上の引数と注釈の順)。
     pub values: Vec<u32>,
@@ -150,6 +150,8 @@ pub struct Table {
     pub texts: Vec<(u32, Vec<u8>)>,
     /// シェーダー一つの引数の番号と、[`Table::shaders`] の中の番号 (NULL の引数は無い)。
     pub bound: Vec<(u32, u32)>,
+    /// [`Table::shaders`] の番号を、装置に作らせる順に並べたもの。
+    pub creation: Vec<u32>,
 }
 
 /// ゲストに置いた一つの効果。

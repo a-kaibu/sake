@@ -268,7 +268,7 @@ pub fn parse(data: &[u8]) -> Result<Table, Refusal> {
     let strings = reader.word()?;
     let count = reader.word()?;
     let parameters = Parameters { all: &mut parser.parameters, top: &top, values: &parser.values };
-    let Resources { shaders, objects, bound } = resources(&mut reader, strings, count, &mut found, parameters)?;
+    let Resources { shaders, creation, objects, bound } = resources(&mut reader, strings, count, &mut found, parameters)?;
     let mut texts = Vec::new();
     for (index, parameter) in (0..).zip(&parser.parameters) {
         if parameter.class != CLASS_OBJECT || parameter.kind != STRING || parameter.elements != 0 {
@@ -280,5 +280,5 @@ pub fn parse(data: &[u8]) -> Result<Table, Refusal> {
             texts.push((index, text.to_vec()));
         }
     }
-    Ok(Table { parameters: parser.parameters, top, techniques: found.list, shaders, values: parser.values, texts, bound })
+    Ok(Table { parameters: parser.parameters, top, techniques: found.list, shaders, values: parser.values, texts, bound, creation })
 }

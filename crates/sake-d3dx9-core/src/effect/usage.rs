@@ -110,6 +110,9 @@ impl Gathering<'_> {
                 self.sampler(sampler)?;
             } else if !matches!(into, Target::VertexShader | Target::PixelShader) {
                 self.state(state)?;
+            } else if let Source::Parameter(named) = state.source {
+                // シェーダーの引数を指す状態は、その引数を使う。
+                self.add(named);
             }
         }
         self.shader(&pass.vertex)?;
@@ -118,7 +121,7 @@ impl Gathering<'_> {
 }
 
 impl Table {
-    /// `pass` の状態とシェーダーが指す一番上の引数 (シェーダーの引数を指す状態も含む)。
+    /// `pass` の使う一番上の引数。
     ///
     /// # Errors
     ///
@@ -128,11 +131,6 @@ impl Table {
     pub fn reached(&self, pass: &Pass) -> Result<BTreeSet<u32>, Refusal> {
         let mut gathering = Gathering { table: self, found: BTreeSet::new() };
         gathering.pass(pass)?;
-        for state in &pass.states {
-            if let Source::Parameter(named) = state.source {
-                gathering.add(named);
-            }
-        }
         Ok(gathering.found)
     }
 

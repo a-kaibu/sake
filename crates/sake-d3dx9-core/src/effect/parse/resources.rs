@@ -109,6 +109,8 @@ const fn assign(pass: &mut Pass, kind: u32, shader: Shader) {
 /// 読んだシェーダーと、オブジェクトの番号ごとの中身と、シェーダーの引数が指すシェーダー。
 pub(super) struct Resources<'a> {
     pub(super) shaders: Vec<Compiled>,
+    /// [`Compiled`] の番号を、装置に作らせる順に並べたもの。
+    pub(super) creation: Vec<u32>,
     pub(super) objects: Objects<'a>,
     /// (引数の番号, [`Compiled`] の番号)、引数の番号の順。
     pub(super) bound: Vec<(u32, u32)>,
@@ -138,7 +140,8 @@ pub(super) type Objects<'a> = sake_ordered::BTreeMap<u32, &'a [u8]>;
 
 /// リソースの並びを読み、シェーダーの状態の中身を決める。
 ///
-/// 装置に作らせる順は、オブジェクトの並びのシェーダー、その後にリソースのシェーダー (guest/d3dxfxmore.golden)。
+/// 装置に作らせる順は、オブジェクトの並びのシェーダー、その後にリソースのシェーダー。読み戻しと Release の順は、
+/// シェーダーの引数が指すもの (引数の順)、その後に残り (guest/d3dxfxmore.golden)。
 pub(super) fn resources<'a>(
     reader: &mut Reader<'a>,
     strings: u32,
@@ -204,8 +207,30 @@ pub(super) fn resources<'a>(
         Some(Shader::Code(shader)) => Some((index, *shader)),
         _ => None,
     });
-    let bound = bound.collect();
-    Ok(Resources { shaders, objects, bound })
+    let bound: Vec<(u32, u32)> = bound.collect();
+    order(shaders, bound, found).map(|(shaders, creation, bound)| Resources { shaders, creation, objects, bound })
+}
+
+/// 作った順の `shaders` を読み戻しの順に並べ替え、番号を指すもの全てを書き直す。返す二つ目は作る順。
+fn order(shaders: Vec<Compiled>, bound: Vec<(u32, u32)>, found: &mut Techniques) -> Result<(Vec<Compiled>, Vec<u32>, Vec<(u32, u32)>), Refusal> {
+    let count = sake_num::len32(shaders.len()).ok_or(Refusal::Broken)?;
+    let mut taken = sake_ordered::BTreeSet::new();
+    let queried: Vec<u32> = bound.iter().map(|&(_, shader)| shader).chain(0..count).filter(|shader| taken.insert(*shader)).collect();
+    let mut moved = sake_ordered::BTreeMap::new();
+    for (to, from) in (0..).zip(&queried) {
+        moved.insert(*from, to);
+    }
+    let renamed = |from: u32| moved.get(&from).copied().ok_or(Refusal::Broken);
+    for shader in found.list.iter_mut().flat_map(|technique| &mut technique.passes).flat_map(|pass| [&mut pass.vertex, &mut pass.pixel]) {
+        if let Shader::Code(number) = shader {
+            *number = renamed(*number)?;
+        }
+    }
+    let bound = bound.iter().map(|&(parameter, shader)| renamed(shader).map(|shader| (parameter, shader))).collect::<Result<_, _>>()?;
+    let creation = (0..count).map(renamed).collect::<Result<_, _>>()?;
+    let mut kept: Vec<Option<Compiled>> = shaders.into_iter().map(Some).collect();
+    let shaders = queried.iter().map(|&from| kept.get_mut(sake_num::host_len(from)).and_then(Option::take).ok_or(Refusal::Broken)).collect::<Result<_, _>>()?;
+    Ok((shaders, creation, bound))
 }
 
 /// 空でないコードを覚えて番号を返す。

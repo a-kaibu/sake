@@ -243,7 +243,7 @@ impl Operation for Create {
         })?;
         let (block, offsets) = image::build(&table).ok_or(refused(EffectCase::BrokenEffect))?;
         let handles = table.items().ok_or(refused(EffectCase::BrokenEffect))?;
-        let script = script::created(table.shaders.len()).ok_or(refused(EffectCase::BrokenEffect))?;
+        let script = script::created(&table.creation).ok_or(refused(EffectCase::BrokenEffect))?;
         let created = vec![0; table.shaders.len()];
         let effect = Effect { overwritten: sake_ordered::BTreeSet::new(), table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, validation: None, probe: None, declared: None, coverage: BTreeMap::new(), blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default() };
         let created = Created { effect, block, handles };
