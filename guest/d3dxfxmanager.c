@@ -259,6 +259,23 @@ static void answered(DWORD failing_slot, DWORD refusing_slot, DWORD doubting_slo
     release();
 }
 
+/* 状態のブロックを作る呼び出し。 */
+static void blocks_of(const char *what, DWORD flags) {
+    if (!created(what, PASS_STATES, sizeof PASS_STATES)) {
+        return;
+    }
+    begin("Begin", flags);
+    plain("End", 67);
+    begin("Begin again", flags);
+    plain("End", 67);
+    begin("Begin all", 0);
+    plain("End", 67);
+    plain("OnLostDevice", 69);
+    begin("Begin after lost", flags);
+    plain("End", 67);
+    release();
+}
+
 void entry(void) {
     (void)plain_font;
     (void)parameter;
@@ -284,6 +301,9 @@ void entry(void) {
     answered(9, 8, 0, 0);
     answered(0, 0, 7, 0);
     answered(7, 0, 0, 1);
+    blocks_of("no shader state", 2);
+    blocks_of("no sampler state", 4);
+    blocks_of("neither", 6);
     put("d3dxfxmanager: end\r\n");
     ExitProcess(42);
 }
