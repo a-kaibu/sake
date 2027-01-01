@@ -3,6 +3,7 @@
 use sake_linux_core::userns::Ids;
 use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::alu::low32;
+use sake_cpu::context;
 use sake_cpu::segmented::SegReg;
 use sake_cpu::{Flags, Masked, Reg};
 use sake_linux_core::ptrace::loads_flags;
@@ -15,6 +16,8 @@ use super::{State, frame};
 
 /// 呼び出しの中に居ないことを示す `orig_eax` (-1)。
 pub(super) const NO_CALL: u32 = u32::MAX;
+/// AUDIT_ARCH_I386。
+const AUDIT_ARCH_I386: u32 = 0x4000_0003;
 /// execve の番号。
 const EXECVE: u32 = 11;
 /// restart_syscall の番号。
@@ -72,7 +75,7 @@ impl Debuggee for State {
     fn call(&self) -> Option<Request> {
         (self.original != NO_CALL).then(|| Request {
             number: self.original,
-            arguments: [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi, Reg::Ebp].map(|reg| self.cpu.reg(reg).into()),
+            arguments: self.arguments(),
             pointer: self.cpu.reg(Reg::Esp).into(),
         })
     }
@@ -137,6 +140,58 @@ impl Debuggee for State {
 
     fn pointer(&self) -> u64 {
         self.cpu.eip.into()
+    }
+
+    fn floats(&self) -> Vec<u8> {
+        let mut header = context::saved(&self.cpu.fpu);
+        // (FCS はコードのセレクタ、FDS はデータのセレクタで上の半分は 1)
+        let [code, data] = [SegReg::Cs, SegReg::Ds].map(|segment| u32::from(self.cpu.selectors.get(segment)));
+        for (slot, word) in header.as_chunks_mut::<4>().0.iter_mut().zip(0_u32..) {
+            match word {
+                4 => *slot = code.to_le_bytes(),
+                6 => *slot = (0xFFFF_0000 | data).to_le_bytes(),
+                _ => {}
+            }
+        }
+        header.to_vec()
+    }
+
+    fn set_floats(&mut self, bytes: &[u8]) -> bool {
+        let Ok(image) = <&[u8; context::SAVE_BYTES]>::try_from(bytes) else { return false };
+        context::restore(&mut self.cpu.fpu, image);
+        true
+    }
+
+    fn extended(&self) -> Vec<u8> {
+        context::fx_saved(&self.cpu.fpu, &self.cpu.sse).to_vec()
+    }
+
+    fn set_extended(&mut self, bytes: &[u8]) -> bool {
+        let Ok(image) = <&[u8; context::FX_BYTES]>::try_from(bytes) else { return false };
+        match self.cpu.fx_restore(image) {
+            Ok(()) => true,
+            Err(_) => false,
+        }
+    }
+
+    fn architecture(&self) -> u32 {
+        AUDIT_ARCH_I386
+    }
+
+    fn number(&self) -> u64 {
+        i64::from(self.original.cast_signed()).cast_unsigned()
+    }
+
+    fn arguments(&self) -> [u64; 6] {
+        [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi, Reg::Ebp].map(|reg| self.cpu.reg(reg).into())
+    }
+
+    fn result(&self) -> i64 {
+        self.cpu.reg(Reg::Eax).cast_signed().into()
+    }
+
+    fn stack(&self) -> u64 {
+        self.cpu.reg(Reg::Esp).into()
     }
 
     fn step(&mut self, next: Option<&[u8]>) {

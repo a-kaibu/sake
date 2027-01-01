@@ -31,13 +31,13 @@ pub const PER_ITERATION: [u16; 13] = [
     0,  // 互換層を通る API
     0,  // クリティカルセクションの出入り
     0,  // VirtualAlloc と VirtualFree
-    12, // CreateFileA と WriteFile と CloseHandle
+    2,  // CreateFileA と WriteFile と CloseHandle
     1,  // WriteFile (ホストへ渡す内容の置き場)
     0,  // 文字コードの変換と比較と書式
     0,  // 入力とメッセージの処理
     1,  // SetFilePointer と ReadFile (ホストが返す内容の置き場)
     1,  // BitBlt と PatBlt (転送元の画素の置き場)
-    10, // GetFileAttributesA と CreateFileA と CloseHandle
+    0,  // GetFileAttributesA と CreateFileA と CloseHandle
     4,  // GetModuleHandleA と GetProcAddress (名前の読み出し 2、比べる名前、DLL の名前)
 ];
 

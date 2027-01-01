@@ -12,22 +12,19 @@ pub(super) use self::opening::{open, settled};
 mod commands;
 mod queries;
 use self::queries::{capabilities, place, set, status};
-use self::commands::player;
 pub(super) use self::commands::{command};
-use sake_winmm_core::movie::motion::Motion;
-use sake_winmm_core::movie::query::TimeFormat;
 use sake_save::Save;
-use kome::{IoId, ObjectId, ThreadId};
+use kome::{Instant, IoId, ObjectId, ThreadId};
 
 use sake::end::End;
 use sake::guest::Va;
-use sake::host::{FoldedPath, Output, Sound};
+use sake::host::FoldedPath;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::args::Hwnd;
 use sake::win::{Env, Reply};
 
-use sake_winmm_core::movie::Movie;
+use sake_winmm_core::effect::Effects;
+use sake_winmm_core::movie::device::{Device, Stage};
 pub(super) use sake_winmm_core::mci::Notice;
 use super::Winmm;
 use super::mciwave;
@@ -70,38 +67,6 @@ const PUT_FLAGS: u32 = 0x0005_0000;
 /// 閉じた装置への MCI_STOP の答え。
 const CLOSED_DEVICE: u32 = 0x0112;
 
-/// 映す所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Stage {
-    /// ゲストが渡したウィンドウ。
-    target: Hwnd,
-    /// その子の、映すウィンドウ。
-    screen: Hwnd,
-}
-
-/// 開いた動画の装置。
-#[derive(Debug, Save)]
-struct Player {
-    /// 装置の番号。
-    id: u32,
-    /// 開いたファイル。
-    path: FoldedPath,
-    /// 頭から再生する動画 (巻き戻すときに写す)。
-    start: Movie,
-    /// 再生の途中の動画。
-    movie: Movie,
-    motion: Motion,
-    /// 位置と長さの単位。
-    format: TimeFormat,
-    /// 進んでいる再生の、終わりの位置を決める単位 (再生を始めたときの単位)。
-    ends: TimeFormat,
-    /// 再生し終えたときに知らせるウィンドウ。
-    notify: Option<Hwnd>,
-    stage: Option<Stage>,
-    /// 音の流れを開いている。
-    sounding: bool,
-}
-
 /// 読み込み中の動画のファイル。
 #[derive(Clone, Debug, Save)]
 pub(super) struct MovieRead {
@@ -115,7 +80,7 @@ pub(super) struct MovieRead {
 /// 動画の装置の状態。
 #[derive(Debug, Default, Save)]
 pub struct Movies {
-    player: Option<Player>,
+    player: Option<Device>,
     /// 最後に閉じた装置の番号。
     closed: Option<u32>,
     /// 映像のスレッドと、それを起こす資源。
@@ -172,18 +137,10 @@ impl Movies {
     pub(super) fn release(&mut self, env: &mut Env<'_>) {
         self.reads.clear();
         if let Some(player) = &mut self.player {
-            silence(player, env);
+            let mut effects = Effects::default();
+            player.silence(&mut effects);
+            mciwave::release_sounds(env, effects);
         }
-    }
-}
-
-/// 開いている音の流れを閉じる。
-///
-/// # 契約
-/// - 後: 音の流れを開いていない。開いていたなら閉じる知らせを一つ出す @test(sake::guests mcistop::the_default_host_matches_windows)
-fn silence(player: &mut Player, env: &mut Env<'_>) {
-    if std::mem::take(&mut player.sounding) {
-        env.outputs.push(Output::Sound(Sound::Close { stream: mciwave::stream(player.id) }));
     }
 }
 
@@ -197,22 +154,15 @@ fn succeed(ctx: &mut Ctx<'_, '_, Winmm>, error: WinError) -> Result<Reply, End> 
     Ok(Reply::Return(0))
 }
 
-/// 待っている知らせを中断として届ける。
+/// 開いている動画の装置に `act` をして、後にすることをする。
 ///
 /// # 契約
-/// - 拒む: 積めなければ `End`
-/// - 後: 待っている知らせが無い。あったなら MCI_NOTIFY_ABORTED を届ける @test(sake::guests mcistop::the_default_host_matches_windows)
-fn abort(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
-    let waiting = ctx.dll_mut().movies.player.as_mut().and_then(|player| Some((player.id, player.notify.take()?)));
-    waiting.into_iter().try_for_each(|(id, target)| mciwave::tell(ctx, id, target, Notice::Aborted))
-}
-
-/// 待っている知らせを、置き換えた知らせとして届ける。
-///
-/// # 契約
-/// - 拒む: 積めなければ `End`
-/// - 後: 待っている知らせが無い。あったなら MCI_NOTIFY_SUPERSEDED を届ける @test(sake::guests mcipause::the_default_host_matches_windows)
-fn supersede(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
-    let waiting = ctx.dll_mut().movies.player.as_mut().and_then(|player| Some((player.id, player.notify.take()?)));
-    waiting.into_iter().try_for_each(|(id, target)| mciwave::tell(ctx, id, target, Notice::Superseded))
+/// - 拒む: 装置が無ければ `End`、[`mciwave::apply`] の拒むもの
+/// - 後: `act` の答え @test(sake::guests mcistop::the_default_host_matches_windows)
+fn operate<T>(ctx: &mut Ctx<'_, '_, Winmm>, act: impl FnOnce(&mut Device, Instant, &mut Effects) -> T) -> Result<T, End> {
+    let now = ctx.now();
+    let mut effects = Effects::default();
+    let answer = act(commands::player(&mut ctx.dll_mut().movies)?, now, &mut effects);
+    mciwave::apply(ctx, effects)?;
+    Ok(answer)
 }

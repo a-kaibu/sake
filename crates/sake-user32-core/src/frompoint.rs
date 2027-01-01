@@ -100,7 +100,7 @@ fn window_asks(view: &View<'_>, window: &Window, pt: Point<i32>) -> Result<bool,
 /// 点を含まないか隠れたウィンドウと使えない子は、その子孫ごと足さない。
 fn gather(windows: &Windows, hwnd: Hwnd, pt: Point<i32>, found: &mut Vec<Hwnd>) -> Result<(), User32Case> {
     let Some(window) = windows.get(&hwnd) else { return Ok(()) };
-    if !window.visible() || !window.window.contains(pt) {
+    if !window.visible() || !windows.covers(hwnd, pt) {
         return Ok(());
     }
     if window.style & WS_DISABLED != 0 {

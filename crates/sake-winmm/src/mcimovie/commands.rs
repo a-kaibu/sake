@@ -1,9 +1,7 @@
 //! 開いた動画の装置への命令の構造体を読み、答える。
 
-use sake_winmm_core::movie::motion::{Motion, Replay, Waiting};
-use kome::Duration;
+use sake_winmm_core::movie::motion::Replay;
 use sake::end::End;
-use sake::host::{Output, Sound};
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
@@ -14,7 +12,7 @@ use sake::win::{Reply, state};
 use super::super::needs::{self};
 use super::super::Winmm;
 use sake_winmm_core::code::Code;
-use super::super::{mciparams, mciwave};
+use super::super::mciparams;
 use sake_winapi::portable::MciParamsAt;
 use sake_winmm_core::mciparams::{GENERIC, PLAY, RECTANGLE, WINDOW};
 use super::*;
@@ -55,7 +53,7 @@ pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, (command, flags): (
 /// # 契約
 /// - 拒む: 装置が無ければ内部の不変条件の違反
 /// - 後: 開いている装置 @test(sake::guests mcistop::the_default_host_matches_windows)
-pub(super) fn player(movies: &mut Movies) -> Result<&mut Player, End> {
+pub(super) fn player(movies: &mut Movies) -> Result<&mut Device, End> {
     movies.player.as_mut().ok_or(state("動画の装置が無い"))
 }
 
@@ -114,20 +112,8 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt)
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
     advance(ctx)?;
-    let notice = player(&mut ctx.dll_mut().movies)?.motion.replaying(Replay { from: flags & MCI_FROM != 0, notify: flags & MCI_NOTIFY != 0 });
-    match notice {
-        Waiting::Aborted => abort(ctx)?,
-        Waiting::Superseded => supersede(ctx)?,
-        Waiting::Kept => {}
-    }
-    let player = player(&mut ctx.dll_mut().movies)?;
-    if flags & MCI_FROM != 0 {
-        player.movie = player.start.clone();
-        player.motion = Motion::Stopped { at: Duration::from_nanos(0) };
-    }
-    if flags & MCI_NOTIFY != 0 {
-        player.notify = Some(Hwnd(callback));
-    }
+    let asked = Replay { from: flags & MCI_FROM != 0, notify: flags & MCI_NOTIFY != 0 };
+    operate(ctx, |device, _, effects| device.replay(asked, Hwnd(callback), effects))?;
     let stage = proceed(ctx)?;
     needs::show_stage(ctx, stage.target)
 }
@@ -137,20 +123,8 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt)
 /// # 契約
 /// - 拒む: 映すウィンドウの無い装置は `Unsupported`
 fn proceed(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Stage, End> {
-    let now = ctx.now();
-    let (winmm, core, env) = ctx.parts();
-    let audible = core.speakers == Speakers::Virtual;
-    let player = player(&mut winmm.movies)?;
-    let stage = player.stage.ok_or(unsupported(API, WinmmCase::MovieWithoutWindow))?;
-    player.motion = player.motion.resumed(now);
-    player.ends = player.format;
-    if let Some(pcm) = player.movie.sound().filter(|_| audible && !player.sounding) {
-        player.sounding = true;
-        let format = super::super::device::sound(pcm);
-        env.outputs.push(Output::Sound(Sound::Open { stream: mciwave::stream(player.id), format }));
-    }
-    wake(ctx)?;
-    Ok(stage)
+    let audible = ctx.core().speakers == Speakers::Virtual;
+    operate(ctx, |device, now, effects| device.proceed(now, audible, effects))?.ok_or(unsupported(API, WinmmCase::MovieWithoutWindow))
 }
 
 /// MCI_PAUSE と MCI_RESUME の引数を読んで、知らせ先を返す。
@@ -171,9 +145,7 @@ pub(super) fn answered_at_once(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, callbac
     if flags & MCI_NOTIFY == 0 {
         return Ok(());
     }
-    supersede(ctx)?;
-    let id = player(&mut ctx.dll_mut().movies)?.id;
-    mciwave::tell(ctx, id, Hwnd(callback), Notice::Finished)
+    operate(ctx, |device, _, effects| device.answer_at_once(Hwnd(callback), effects))
 }
 
 /// MCI_PAUSE: 今の所で一時停止する。
@@ -183,11 +155,7 @@ pub(super) fn answered_at_once(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, callbac
 /// - 後: どの状態からでも一時停止になり、最後のエラーは 0 で 0。MCI_NOTIFY なら直ちに知らせる @test(sake::guests mcipause::the_default_host_matches_windows)
 pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
     let callback = transport(ctx, flags, param)?;
-    let now = ctx.now();
-    let (winmm, _, env) = ctx.parts();
-    let player = player(&mut winmm.movies)?;
-    player.motion = player.motion.paused(now);
-    silence(player, env);
+    operate(ctx, Device::pause)?;
     answered_at_once(ctx, flags, callback)?;
     succeed(ctx, WinError::SUCCESS)
 }
@@ -215,17 +183,8 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt)
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
     advance(ctx)?;
-    let now = ctx.now();
-    let (winmm, _, env) = ctx.parts();
-    let player = player(&mut winmm.movies)?;
-    let id = player.id;
-    let moving = matches!(player.motion, Motion::Playing { .. });
-    player.motion = Motion::Stopped { at: player.motion.position(now) };
-    silence(player, env);
-    abort(ctx)?;
-    if flags == MCI_NOTIFY {
-        mciwave::tell(ctx, id, Hwnd(callback), Notice::Finished)?;
-    }
+    let notify = (flags == MCI_NOTIFY).then_some(Hwnd(callback));
+    let moving = operate(ctx, |device, now, effects| device.stop(notify, now, effects))?;
     succeed(ctx, if moving { WinError::SXS_KEY_NOT_FOUND } else { WinError::SUCCESS })
 }
 
@@ -237,11 +196,11 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt)
 /// - 失敗: 変えうる ctx — 装置を外した後で止まる
 pub(super) fn close(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     advance(ctx)?;
-    abort(ctx)?;
-    let (winmm, _, env) = ctx.parts();
-    let mut player = winmm.movies.player.take().ok_or(state("動画の装置が無い"))?;
-    winmm.movies.closed = Some(player.id);
-    silence(&mut player, env);
+    operate(ctx, |device, _, effects| device.release_notice(Notice::Aborted, effects))?;
+    operate(ctx, |device, _, effects| device.silence(effects))?;
+    let movies = &mut ctx.dll_mut().movies;
+    let player = movies.player.take().ok_or(state("動画の装置が無い"))?;
+    movies.closed = Some(player.id);
     match player.stage {
         Some(stage) => needs::close_screen(ctx, stage.target, stage.screen),
         None => succeed(ctx, WinError::SUCCESS),

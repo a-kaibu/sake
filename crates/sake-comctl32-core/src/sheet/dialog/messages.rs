@@ -6,6 +6,10 @@ use sake_winapi::error::WinError;
 pub(super) const PSP_DLGINDIRECT: u32 = 0x0001;
 /// PSP_USETITLE。
 pub(super) const PSP_USETITLE: u32 = 0x0008;
+/// PSP_USEREFPARENT。
+pub(super) const PSP_USEREFPARENT: u32 = 0x0040;
+/// PSP_PREMATURE。
+pub(super) const PSP_PREMATURE: u32 = 0x0400;
 /// PSP_USECALLBACK。
 pub(super) const PSP_USECALLBACK: u32 = 0x0080;
 /// RT_DIALOG。

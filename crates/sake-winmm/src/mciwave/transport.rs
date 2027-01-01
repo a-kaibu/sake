@@ -8,7 +8,8 @@ use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
 use sake_winmm_core::wave::status::{self as wave_status, Info, Status};
-use sake_winmm_core::wave::transport::{Effect, Effects, Playing};
+use sake_winmm_core::effect::{Effect, Effects};
+use sake_winmm_core::wave::transport::Playing;
 use sake_winmm_core::unit::Unit;
 use super::super::Winmm;
 use sake_winmm_core::code::Code;
@@ -22,7 +23,7 @@ use super::*;
 /// # 契約
 /// - 拒む: 印を立てられないか、知らせを積めないか、スレッドを起こせなければ `End`
 /// - 後: 音の知らせ、待つ印、ウィンドウへの知らせ、スレッドの目覚ましを並びの順にする @test(sake::guests mciwave::the_default_host_matches_windows)
-fn apply(ctx: &mut Ctx<'_, '_, Winmm>, Effects(effects): Effects) -> Result<(), End> {
+pub(in super::super) fn apply(ctx: &mut Ctx<'_, '_, Winmm>, Effects(effects): Effects) -> Result<(), End> {
     for effect in effects {
         match effect {
             Effect::Sound(sound) => ctx.env().outputs.push(Output::Sound(sound)),
@@ -31,6 +32,7 @@ fn apply(ctx: &mut Ctx<'_, '_, Winmm>, Effects(effects): Effects) -> Result<(), 
                 ctx.env().kernel.signal(process, ended, SignalOp::Set(1))?;
             }
             Effect::Notify { target, notice, id } => needs::post_to_window(ctx, target, MM_MCINOTIFY, notice.word(), id)?,
+            Effect::Picture { screen, picture } => needs::show_picture(ctx, screen, &picture)?,
             Effect::Wake => mcimovie::wake(ctx)?,
         }
     }

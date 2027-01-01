@@ -7708,6 +7708,19 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "windowrgn"
+about = "SetWindowRgn と GetWindowRgn のゲスト (`guest/windowrgn.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64windowrgn"
+about = "guest/windowrgn.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
@@ -9844,7 +9857,7 @@ codepage = 1252
 
 [[guest]]
 name = "movefocus"
-about = "フォーカスのある子や孫を持つ見える子を置き直すゲスト (`guest/movefocus.c`)。"
+about = "フォーカスのある子や孫を持つ見える子を置き直し、大きくして兄弟に重ねるゲスト (`guest/movefocus.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -16273,6 +16286,12 @@ codepage = 1252
 [[guest]]
 name = "sheetpages"
 about = "comctl32 の PropertySheetA の、二つのページを作ったシートの適用、0 でない始めのページ、大きさの違うページを問うゲスト (`guest/sheetpages.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetref"
+about = "comctl32 の PropertySheetA の、PSP_USEREFPARENT と PSP_PREMATURE のページを問うゲスト (`guest/sheetref.c`)。"
 golden = true
 codepage = 1252
 

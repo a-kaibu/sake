@@ -34,10 +34,16 @@ impl FrameKey {
     /// `frame` の記録の形。
     ///
     /// # 契約
-    /// - 後: 画面の位置・大きさ・時刻と、画素のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
+    /// - 後: 画面の位置・大きさ・時刻と、画素のバイト数と SHA-256。領域のある画面の SHA-256 は、画素と領域の長方形を合わせたもの @test(a_changed_frame_or_sound_is_found)
     #[must_use]
     pub fn of(frame: &Frame) -> FrameKey {
-        FrameKey::keyed(frame.window, (frame.left, frame.top), (frame.width, frame.height), frame.at, &frame.shown)
+        let mut key = FrameKey::keyed(frame.window, (frame.left, frame.top), (frame.width, frame.height), frame.at, &frame.shown);
+        if let Some(shape) = &frame.shape {
+            let mut seen = frame.shown.pixels().into_owned();
+            seen.extend(shape.iter().flat_map(|part| [part.left, part.top, part.right, part.bottom]).flat_map(i32::to_le_bytes));
+            key.pixels = digest(&seen);
+        }
+        key
     }
 }
 
