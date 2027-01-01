@@ -55,6 +55,7 @@ mod proofs;
 mod refusal;
 mod reached;
 mod rules;
+mod pidfd;
 mod pipe;
 mod placed;
 mod processes;

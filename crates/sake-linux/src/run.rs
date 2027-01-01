@@ -49,6 +49,7 @@ mod processes;
 mod reap;
 mod ended;
 mod outside;
+mod pidfd;
 use self::outside::{outer, outsiders};
 mod scheduling;
 mod pick;

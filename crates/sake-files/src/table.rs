@@ -75,6 +75,8 @@ pub(crate) enum Target {
     Notifier(u64),
     /// 利用者とカーネルが分け合う輪。内容は OS の層が持つ。
     Ring(u64),
+    /// プロセスを指す記述子 (pidfd)。
+    Process(u64),
     /// 疑似端末の片側。
     Terminal {
         /// 開いた名前の指すもの。
@@ -183,6 +185,8 @@ pub(crate) struct Table {
     notifiers: BTreeMap<u64, bool>,
     /// 輪の番号と、作った利用者。
     rings: BTreeMap<u64, Identity>,
+    /// プロセスを指す記述子の相手。
+    pub(crate) watched_processes: BTreeMap<u64, crate::pidfd::Watched>,
     /// 疑似端末。
     pub(crate) terminals: BTreeMap<u32, Terminal>,
     /// 元側が閉じて、外す従属側の名前。
