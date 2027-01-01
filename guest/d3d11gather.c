@@ -29,7 +29,7 @@ static const char SOURCE[] =
 
 /* 名前と、それを作れる一番古い版。 */
 static const char *const PIXELS[] = {"red_", "moved_", "array_", "cube_", "green_", "blue_", "alpha_", "given_", "four_", "less_", "lessmoved_", "lessgiven_"};
-static const DWORD OLDEST[] = {0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1};
+static const DWORD OLDEST[] = {0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1};
 static const char *const VERSIONS[] = {"ps_4_1", "ps_5_0"};
 
 static COMPILE compile;
