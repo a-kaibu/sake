@@ -15,7 +15,7 @@ static void scaled(HDC dc, int m) {
     SetViewportExtEx(dc, maps[m][2], maps[m][3], NULL);
 }
 
-static void shape(HDC dc, int m, int w, int kind, int x, int y, const char *tag) {
+static void widen_line(HDC dc, int m, int w, int kind, int x, int y, const char *tag) {
     HGDIOBJ pen = kind == 0 ? CreatePen(0, w, 0xFFFFFF) : geometric(0, (DWORD)w);
     HGDIOBJ old = SelectObject(dc, pen);
     BOOL ok;
@@ -48,12 +48,12 @@ void entry(void) {
     for (m = 0; m < 9; m++) {
         for (w = 0; w < 8; w++) {
             for (kind = 0; kind < 2; kind++) {
-                shape(dc, m, widths[w], kind, 0, 0, "dot");
+                widen_line(dc, m, widths[w], kind, 0, 0, "dot");
             }
-            shape(dc, m, widths[w], 1, 160, 0, "across");
-            shape(dc, m, widths[w], 1, 0, 160, "down");
-            shape(dc, m, widths[w], 1, 160, 160, "diagonal");
-            shape(dc, m, widths[w], 1, 160, 48, "slope");
+            widen_line(dc, m, widths[w], 1, 160, 0, "across");
+            widen_line(dc, m, widths[w], 1, 0, 160, "down");
+            widen_line(dc, m, widths[w], 1, 160, 160, "diagonal");
+            widen_line(dc, m, widths[w], 1, 160, 48, "slope");
         }
     }
     ExitProcess(42);
