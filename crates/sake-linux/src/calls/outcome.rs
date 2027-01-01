@@ -37,6 +37,8 @@ pub enum Outcome {
         /// `PIDFD_NONBLOCK`。
         nonblocking: bool,
     },
+    /// 濾過を重ねる。同じプロセスの他のスレッドをそろえることがあるので、全てのプロセスを持つ側が行う。
+    Confine(Confining),
     /// 他のスレッドを追う呼び出し (ptrace)。
     Trace(Tracing),
     /// 他のプロセスのメモリとの間で写す (process_vm_readv・process_vm_writev)。

@@ -23,12 +23,12 @@ mod resources;
 mod memory;
 mod programs;
 mod ptrace;
+mod seccomp;
 mod segments;
 mod signals;
 mod timers;
 mod uring;
 mod x86_64;
-
 use self::on_sake::{Seen, Start, jit, on, reading, sliced};
 use self::program::fixed;
 use self::real::{Finish, Tried};

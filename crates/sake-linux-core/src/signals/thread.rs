@@ -121,6 +121,20 @@ impl Signals {
         Ok(())
     }
 
+    /// カーネルが必ず届けるシグナル `signal` を、このスレッドに残す (`force_sig_info`)。
+    ///
+    /// # 契約
+    /// - 後: 止めているか無視していれば、動作を既定に戻して止めるのをやめる。その後でスレッドの列に残る @test(sake-linux-core seccomp::tests::forced_signals_are_always_due)
+    pub fn force(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause) {
+        if self.blocks(signal) || process.ignores(signal) {
+            process.surrender(signal);
+            self.block(Change::Unblock, signal.bit());
+        }
+        match self.post(process, signal, cause, Queue::Thread) {
+            Sent::Ends | Sent::Passed | Sent::Full => {}
+        }
+    }
+
     /// シグナル `signal` を止めているか。
     #[flux_rs::spec(fn(&Self, Signal) -> bool)]
     pub(super) const fn blocks(&self, signal: Signal) -> bool {
