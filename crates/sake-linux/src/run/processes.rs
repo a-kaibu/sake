@@ -103,7 +103,8 @@ impl<M: Machine> Processes<M> {
                 }
                 let child = Strand { placed, own, signals: parent.signals.forked(), lease };
                 disk.fork(parent.process.number(), pid).map_err(broken)?;
-                let own = Credentials { user: child.own.user(), group: child.own.group() };
+                let ids = child.own.credentials();
+                let own = Credentials { user: ids.user, group: ids.group };
                 // (呼び出しの側で確かめた後なので、断られるのは内部の食い違い)
                 disk.enter(pid, own, spawn.entering).map_err(unentered)?;
                 self.tasks.insert(pid, Slot::Live(Box::new(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) })));
