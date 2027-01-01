@@ -1,6 +1,9 @@
 //! ポインタとキーボードの能動の掴み (`GrabPointer`・`UngrabPointer`・`GrabKeyboard`・`UngrabKeyboard`)。順と答えは Xorg の
 //! `dix/events.c` に合わせる。
 
+pub(super) use self::passive::{Source, allow_events};
+
+use self::passive::Passive;
 use super::focus::Focus;
 use super::crossing::{Crossing, Mode};
 use super::id::WindowId;
@@ -8,6 +11,8 @@ use super::selection::later;
 use super::window::{EventMask, mask};
 use super::{Client, Code, Fail, Server, Unsupported};
 use crate::wire::Fields;
+
+mod passive;
 
 /// ポインタの掴みで選べる旗 (`PointerGrabMask`)。
 const POINTER_EVENTS: EventMask = EventMask(0x7FFC);
@@ -38,6 +43,9 @@ pub(super) struct Grabs {
     pub(super) keyboard: Option<Held>,
     pointer_since: u32,
     keyboard_since: u32,
+    passive: Vec<Passive>,
+    /// 受け身の掴みで始まったキーボードの掴みを放す、キーの番号。
+    pub(super) until_release: Option<u8>,
 }
 
 /// 掴みの要求の、二つの装置に共通の欄。
@@ -98,8 +106,11 @@ impl Server {
         }
         let status = self.status(self.grabs.keyboard, &wanted, self.grabs.keyboard_since);
         if status == SUCCESS {
-            let from = self.grabs.keyboard.map_or(self.focus.at, |held| Focus::Window(held.window));
-            self.focus_change(from, Focus::Window(window), Mode::Grab);
+            // 同じウィンドウの掴み直しは知らせない。
+            if self.grabs.keyboard.is_none_or(|held| held.window != window) {
+                let from = self.grabs.keyboard.map_or(self.focus.at, |held| Focus::Window(held.window));
+                self.focus_change(from, Focus::Window(window), Mode::Grab);
+            }
             self.grabs.keyboard = Some(wanted.held);
             self.grabs.keyboard_since = wanted.time;
         }
@@ -155,14 +166,15 @@ impl Server {
         Ok(())
     }
 
-    fn release_pointer(&mut self) {
+    pub(super) fn release_pointer(&mut self) {
         if let Some(held) = self.grabs.pointer.take() {
             let within = self.pointer.within;
             self.cross(held.window, within, Crossing { mode: Mode::Ungrab, state: 0 });
         }
     }
 
-    fn release_keyboard(&mut self) {
+    pub(super) fn release_keyboard(&mut self) {
+        self.grabs.until_release = None;
         if let Some(held) = self.grabs.keyboard.take() {
             let back = self.focus.at;
             self.focus_change(Focus::Window(held.window), back, Mode::Ungrab);
@@ -181,6 +193,7 @@ impl Server {
 
     /// 閉じる接続の掴みを放す。
     pub(super) fn release_grabs(&mut self, client: Client) {
+        self.drop_passive_of_client(client);
         if self.grabs.pointer.is_some_and(|held| held.client == client) {
             self.release_pointer();
         }

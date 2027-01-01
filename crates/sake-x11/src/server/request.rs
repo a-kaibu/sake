@@ -1,6 +1,7 @@
 //! 要求の読み取りと実行 (X11 の中核の要求)。
 
 use self::drawing::Width;
+use super::grab::{Source, allow_events};
 
 mod attributes;
 mod contexts;
@@ -89,8 +90,13 @@ impl Server {
             25 => self.send_event(head.data, fields),
             26 => self.grab_pointer(client, head.data, fields),
             27 => self.ungrab_pointer(client, fields),
+            28 => self.grab_button(client, head.data, fields),
+            29 => self.ungrab_passive(client, (Source::Button, head.data), fields),
             31 => self.grab_keyboard(client, head.data, fields),
             32 => self.ungrab_keyboard(client, fields),
+            33 => self.grab_key(client, head.data, fields),
+            34 => self.ungrab_passive(client, (Source::Key, head.data), fields),
+            35 => allow_events(head.data, fields),
             36 => {
                 fields.done()?;
                 self.grab = Some(client);
@@ -165,7 +171,7 @@ impl Server {
             114 => self.rotate_properties(fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6 | 28..=30 | 33..=35 | 39 | 44 | 50..=52 | 58 | 63 | 68..=69 | 71 | 80..=83 | 86..=90 | 96 | 99..=100 | 109..=113 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 30 | 39 | 44 | 50..=52 | 58 | 63 | 68..=69 | 71 | 80..=83 | 86..=90 | 96 | 99..=100 | 109..=113 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
