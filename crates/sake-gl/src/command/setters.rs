@@ -49,7 +49,7 @@ impl Context {
     /// - 失敗: 何も変えない @test(sake::guests glset::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, u32, [f64; 4]) -> Result<(), GlError>)]
     pub(super) fn set_plane(&mut self, plane: u32, equation: [f64; 4]) -> Result<(), GlError> {
-        let index = known(index_from(plane, Cap::ClipPlane0.word(), self.groups.planes.len()))?;
+        let index = known(index_from(plane, Cap::ClipPlane0.word(), self.groups.clip_planes()))?;
         let equation = equation.map(narrow);
         let seen = self.matrices.modelview.inverse_transposed().apply(equation);
         if let Some(slot) = self.groups.planes.get_mut(index) {

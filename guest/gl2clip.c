@@ -93,6 +93,8 @@ void entry(void) {
     glViewport(0, 0, SIDE, SIDE);
     glGetIntegerv(0x0D32, held);
     value("planes", (DWORD)held[0]);
+    /* 面を入れないときの絵。 */
+    shapes();
     for (i = 0; i <= 8; i++) {
         line("index", (DWORD)i);
         glClipPlane(0x3000 + i, PLANES[i & 7]);
