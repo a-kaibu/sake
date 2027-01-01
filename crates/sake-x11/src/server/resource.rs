@@ -72,6 +72,7 @@ impl Context {
             4 => self.line.width = from.line.width,
             5 => self.line.style = from.line.style,
             6 => self.line.cap = from.line.cap,
+            7 => self.line.join = from.line.join,
             20 => self.dashes.offset = from.dashes.offset,
             21 => self.dashes.take_lengths(&from.dashes),
             8 => self.paint.solid = from.paint.solid,
