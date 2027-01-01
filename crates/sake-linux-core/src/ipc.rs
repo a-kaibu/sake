@@ -1,5 +1,6 @@
 //! System V IPC の共通の判断: 鍵と番号の表、持ち主と権限。
 
+use crate::userns::Global;
 use crate::errno::Errno;
 
 pub mod msg;
@@ -42,15 +43,15 @@ pub const PRIVATE: u32 = 0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Credentials {
     /// 利用者。
-    pub user: u32,
+    pub user: Global,
     /// グループ。
-    pub group: u32,
+    pub group: Global,
 }
 
 impl Credentials {
     /// 権限によらず読み書きできる (`CAP_IPC_OWNER`)。
     const fn privileged(self) -> bool {
-        self.user == 0
+        self.user.number() == 0
     }
 }
 
@@ -113,6 +114,6 @@ impl Permission {
     /// - 拒む: 持ち主でも作った者でも特権でもなければ EPERM
     /// - 後: よければ `()` @test(sake-linux-core ipc::tests::permission_follows_the_class)
     pub const fn governs(&self, caller: Credentials) -> Result<(), Errno> {
-        if caller.user == self.owner.user || caller.user == self.creator.user || caller.privileged() { Ok(()) } else { Err(Errno::NotPermitted) }
+        if caller.user.number() == self.owner.user.number() || caller.user.number() == self.creator.user.number() || caller.privileged() { Ok(()) } else { Err(Errno::NotPermitted) }
     }
 }

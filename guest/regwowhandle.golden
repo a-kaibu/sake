@@ -1,0 +1,9 @@
+root answer=0x00000000 disposition=0x00000001 handle=0x00000001
+under.wide answer=0x00000000 disposition=0x00000001 handle=0x00000001
+under.narrow answer=0x00000000 disposition=0x00000001 handle=0x00000001
+under.both answer=0x00000057 disposition=0xeeeeeeee handle=0x00000000
+open.wide-as-narrow answer=0x00000000 handle=0x00000001
+open.narrow-as-wide answer=0x00000000 handle=0x00000001
+open.both answer=0x00000057 handle=0x00000000
+open.empty-as-wide answer=0x00000000 handle=0x00000001
+regwowhandle: end

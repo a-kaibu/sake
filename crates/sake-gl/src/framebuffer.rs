@@ -6,12 +6,13 @@ mod attach;
 mod image;
 mod render;
 pub mod renderbuffer;
+pub mod samples;
 mod status;
 #[cfg(test)]
 mod tests;
 
 pub use image::{Attach, Framebuffer};
-pub use render::{blank, render};
+pub use render::{blank, reads_samples, render};
 pub use status::Status;
 
 use sake_ordered::BTreeMap;

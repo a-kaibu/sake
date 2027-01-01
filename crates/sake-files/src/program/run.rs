@@ -26,7 +26,7 @@ impl<S: Store> Files<S> {
             Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => return Err(Refusal::Denied.into()),
             Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
         }
-        self.tree.permit(node, self.own.identity, SEARCH)?;
+        self.tree.permit(node, self.own, SEARCH)?;
         if self.table.writes(node) {
             return Err(Refusal::Running.into());
         }
