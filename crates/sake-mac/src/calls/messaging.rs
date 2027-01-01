@@ -8,7 +8,7 @@ use sake_guestmem::region::Region;
 use sake_mac_core::objc::{Runtime, Unrecognized};
 use sake_mac_core::appkit::library::AppKit;
 use sake_mac_core::foundation::library::Framework;
-use sake_mac_core::objc::library::{Call, Library, Named, Returns};
+use sake_mac_core::objc::library::{Call, Library, Named};
 use sake_mac_core::objc::objects::{Objects, Receiver};
 use sake_mac_core::objc::returns;
 use sake_num::{Absent, OrAbsent as _};
@@ -23,6 +23,7 @@ mod app;
 mod info;
 mod selectors;
 use selectors::Place;
+mod sends;
 mod text;
 use crate::end::{self, Case, End, Name, Signal, Unsupported};
 
@@ -78,14 +79,6 @@ impl Messaging {
         }
         let used = used.into_iter().collect();
         Messaging { runtime, objects: Objects::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default() }
-    }
-}
-
-/// 送りの受け手とセレクタのレジスタ。
-const fn message_registers(returns: Returns) -> (Reg, Reg) {
-    match returns {
-        Returns::Registers => (Reg::Rdi, Reg::Rsi),
-        Returns::Memory => (Reg::Rsi, Reg::Rdx),
     }
 }
 
@@ -190,29 +183,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn message(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, call: Call) -> Result<(), Stop> {
         let first = cpu.reg(Reg::Rdi);
         match call {
-            Call::Send(returns) => {
-                let (receiver, name) = message_registers(returns);
-                let receiver = cpu.reg(receiver);
-                let isa = self.pointer(receiver)?;
-                let selector = self.string(cpu.reg(name), LONGEST)?;
-                let imp = self.found(messaging, messaging.runtime.lookup(isa, &selector), &self.sent(isa, receiver, &selector))?;
-                cpu.set_reg(Reg::R11, imp);
-            }
-            Call::SendSuper(returns) => {
-                let (to, name) = message_registers(returns);
-                let sup = cpu.reg(to);
-                let receiver = self.pointer(sup)?;
-                let current = self.pointer(sup.wrapping_add(8))?;
-                // (0 の受け手への `super` は、翻訳されたプログラムには現れない)
-                if receiver == 0 {
-                    return Err(unhandled(end::Messaging::Receiver));
-                }
-                let selector = self.string(cpu.reg(name), LONGEST)?;
-                let isa = self.pointer(receiver)?;
-                let imp = self.found(messaging, messaging.runtime.lookup_super(current, &selector), &self.sent(isa, receiver, &selector))?;
-                cpu.set_reg(to, receiver);
-                cpu.set_reg(Reg::R11, imp);
-            }
+            Call::Send(returns) => self.send_message(messaging, cpu, returns)?,
+            Call::SendSuper(returns) => self.send_super(messaging, cpu, returns)?,
             Call::SendNamed(named) => self.send_named(messaging, cpu, named)?,
             Call::ReturnAutoreleased => {
                 // (送る形の関数が RAX と RCX を積んでいるので、戻り先はその上)
