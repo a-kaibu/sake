@@ -10,19 +10,16 @@ use crate::input::Input;
 use crate::machine::{Debuggee, Interrupted, Machine};
 use crate::signals::{Cause, Due, Fate, Queue, Signals};
 use sake_linux_core::userns::Ids;
-use crate::errno::Errno;
 use crate::thread::Thread;
 use super::options::{Options, Memories, Step};
 use super::table::Task;
-use super::{Processes, failure};
+use super::Processes;
 
 mod follow;
 mod parting;
 mod requests;
 mod tracing;
 
-/// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
-const AFTER_CALL: u32 = 1;
 /// `si_code`: 一命令ごとの停止が、ゲストの関数へ入った後 (SIGTRAP)。
 const AFTER_DELIVERY: u32 = 5;
 
@@ -42,6 +39,7 @@ impl<M: Machine> Processes<M> {
             Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => stop,
         };
         tracee.halt(stop);
+        Self::debuggee(&mut task.placed.cpu)?.halting(stop);
         Ok(Step::Traced(stop))
     }
 
@@ -115,7 +113,8 @@ impl<M: Machine> Processes<M> {
             Phase::Outside => {}
         }
         if std::mem::take(&mut task.own.stepped) {
-            let cause = Cause::Trapped { code: AFTER_CALL, process: task.thread, user: task.own.user() };
+            let user = task.own.user();
+            let cause = Self::debuggee(&mut task.placed.cpu)?.stepped_call(task.thread, user);
             return Self::trace_stop(task, Stop::Signal(Signal::TRAP, Origin::Queued(cause))).map(Some);
         }
         Ok(None)
@@ -217,7 +216,7 @@ impl<M: Machine> Processes<M> {
                 debuggee.call_rest();
                 return;
             }
-            (Interrupted::Restart | Interrupted::Unhandled | Interrupted::Block, Some(_)) => M::answer(&mut task.placed.cpu, failure(Errno::Interrupted)),
+            (Interrupted::Restart | Interrupted::Unhandled | Interrupted::Block, Some(_)) => debuggee.call_failed(),
         }
         task.own.resumable = None;
     }

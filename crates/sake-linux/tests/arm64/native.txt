@@ -478,6 +478,48 @@ end exit 0
 out "fffff7ffa000-fffff7ffe000 r--p 00000000 00:00 0                          [vvar]\nfffff7ffe000-fffff8000000 r-xp 00000000 00:00 0                          [vdso]\nfffffffdf000-1000000000000 rw-p 00000000 00:00 0                         [stack]\npage 0000fffff7ff9000\n"
 err ""
 
+case ptracearm ["calls"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 34175\nx0 1000\nx7 0\nx8 57\nsyscallno 57\nabout 80\nop 1\narch 1\nnr 57\narg0 1000\narg1 5\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 -9\nx7 1\nx8 57\nsyscallno 57\nabout 33\nop 2\narch 1\nrval -9\nerror 1\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 1\nx7 0\nx8 64\nsyscallno 64\nabout 80\nop 1\narch 1\nnr 64\narg0 1\ninformation 0\nsigno 5\ncode 133\nclose -9\nwaited 1\nstatus 34175\nx0 9\nx7 1\nx8 64\nsyscallno 64\nabout 33\nop 2\narch 1\nrval 9\nerror 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 1\nx7 0\nx8 64\nsyscallno 64\nabout 80\nop 1\narch 1\nnr 64\narg0 1\ninformation 0\nsigno 5\ncode 133\nx7 after 119\nwaited 1\nstatus 34175\nx0 13\nx7 1\nx8 64\nsyscallno 64\nabout 33\nop 2\narch 1\nrval 13\nerror 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 12\nx7 0\nx8 1000\nsyscallno 1000\nabout 80\nop 1\narch 1\nnr 1000\narg0 12\narg1 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 -38\nx7 1\nx8 1000\nsyscallno 1000\nabout 33\nop 2\narch 1\nrval -38\nerror 1\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 1\nx7 0\nx8 64\nsyscallno 64\nabout 80\nop 1\narch 1\nnr 64\narg0 1\ninformation 0\nsigno 5\ncode 133\nunknown -38\nwaited 1\nstatus 34175\nx0 12\nx7 1\nx8 64\nsyscallno 64\nabout 33\nop 2\narch 1\nrval 12\nerror 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 -38\nx7 0\nx8 -1\nsyscallno -1\nabout 80\nop 1\narch 1\nnr -1\narg0 34\narg1 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 -38\nx7 1\nx8 -1\nsyscallno -1\nabout 33\nop 2\narch 1\nrval -38\nerror 1\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 1\nx7 0\nx8 64\nsyscallno 64\nabout 80\nop 1\narch 1\nnr 64\narg0 1\ninformation 0\nsigno 5\ncode 133\nminus -38\nwaited 1\nstatus 34175\nx0 10\nx7 1\nx8 64\nsyscallno 64\nabout 33\nop 2\narch 1\nrval 10\nerror 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 34175\nx0 3\nx7 0\nx8 94\nsyscallno 94\nabout 80\nop 1\narch 1\nnr 94\narg0 3\narg1 0\ninformation 0\nsigno 5\ncode 133\nwaited 1\nstatus 768\n"
+err ""
+
+case ptracearm ["rewritten"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 34175\nset 0\nx0 -1\nx7 0\nx8 57\nsyscallno 57\nabout 80\nop 1\narch 1\nnr 57\narg0 1000\narg1 0\nwaited 1\nstatus 34175\nx0 -9\nx7 1\nx8 57\nsyscallno 57\nabout 33\nop 2\narch 1\nrval -9\nerror 1\nwaited 1\nstatus 34175\nchanged argument -9\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nset 0\nset call 0\nx0 55\nx7 0\nx8 57\nsyscallno -1\nabout 80\nop 1\narch 1\nnr -1\narg0 1000\narg1 0\nwaited 1\nstatus 34175\nx0 55\nx7 1\nx8 57\nsyscallno -1\nabout 33\nop 2\narch 1\nrval 55\nerror 0\nwaited 1\nstatus 34175\nskipped 55\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nx0 1001\nx7 1\nx8 57\nsyscallno -1\nabout 33\nop 2\narch 1\nrval 1001\nerror 0\nwaited 1\nstatus 34175\nskipped silently 1001\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nis user 1\nwaited 1\nstatus 34175\nother is a user 1\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nset 0\nwaited 1\nstatus 34175\nx0 -9\nx7 1\nx8 174\nsyscallno 57\nabout 33\nop 2\narch 1\nrval -9\nerror 1\nx8 ignored -9\nx7 119\nwaited 1\nstatus 1024\n"
+err ""
+
+case ptracearm ["requests"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\npeek user -5\npoke user -5\nget regs -5\nset regs -5\nget fp -5\nset fp -5\nget fpx -5\nset 1\nasked 600\nget 0\ngot 272\nset 1\nasked 8\nget 0\ngot 8\nset 1\nasked 12\nget -22\ngot 12\nset 2\nasked 600\nget 0\ngot 528\nset 2\nasked 4\nget 0\ngot 4\nset 2\nasked 2\nget -22\ngot 2\nset 1025\nasked 600\nget 0\ngot 16\nset 1025\nasked 8\nget 0\ngot 8\nset 1025\nasked 4\nget -22\ngot 4\nset 1028\nasked 600\nget 0\ngot 4\nset 1028\nasked 2\nget -22\ngot 2\nset 512\nasked 8\nget -22\ngot 8\nset 514\nasked 8\nget -22\ngot 8\nset 99\nasked 8\nget -22\ngot 8\nwaited 1\nstatus 1280\n"
+err ""
+
+case ptracearm ["writes"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 4991\nset -22\nset -22\nunchanged 1\nset 0\nconditions 2684354560\nreserved dropped 1\nget tls 0\ntls 4369\nsecond 0\nset tls 0\ntls 13107\nsecond 0\nget fp 0\nlength 528\nd0 34\nd1 34\nset fp 0\nlength 16\nd0 85\nd1 34\nx19 4321\ntls 13107\nv0 85\nv1 34\nwaited 1\nstatus 1536\n"
+err ""
+
+case ptracearm ["stepped"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 4\nx9 1\nx8 129\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 8\nx9 3\nx8 129\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 12\nx9 3\nx8 172\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 0\npc 16\nx9 3\nx8 172\nsyscallno 172\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 20\nx9 4\nx8 172\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 24\nx9 5\nx8 172\nsyscallno -1\nwaited 1\nstatus 1280\n"
+err ""
+
+case ptracearm ["interrupted"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nexit x0 -512\npc 0\nwaited 1\nstatus 2687\nsignal x0 below 16 1\npc -4\nsyscallno -1\ninformation 0\nsigno 10\ncode 0\nwaited 1\nstatus 34175\nx7 0\nx8 63\nsyscallno 63\nwaited 1\nstatus 34175\ndone x0 1\nwaited 1\nstatus 34175\nread 1\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nbyte 113\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nexit x0 -516\npc 0\nwaited 1\nstatus 2687\nsignal x0 below 16 0\npc -4\nsyscallno -1\ninformation 0\nsigno 10\ncode 0\nwaited 1\nstatus 34175\nx7 0\nx8 128\nsyscallno 128\nwaited 1\nstatus 34175\ndone x0 0\nwaited 1\nstatus 34175\nslept 0\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nwaited 1\nstatus 34175\nexit x0 -512\npc 0\nwaited 1\nstatus 3199\nsignal x0 below 16 1\npc -4\nsyscallno -1\ninformation 0\nsigno 12\ncode 0\nread again -4\ncaught 12\nwaited 1\nstatus 512\n"
+err ""
+
+case ptracearm ["events"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 4991\nwaited 1\nstatus 66943\nx0 is flags 1\nx7 0\nsyscallno 220\ninformation 0\nsigno 5\ncode 261\nabout 24\nop 0\narch 1\nwaited 1\nstatus 4991\nborn x0 0\nborn syscallno -1\nwaited 1\nstatus 394623\nborn exit x0 8\nborn syscallno 94\nwaited 1\nstatus 2048\nwaited 1\nstatus 4479\ninformation 0\nsigno 17\ncode 1\nchild status 2048\nwaited 1\nstatus 263551\nx0 0\nx1 0\nx7 0\nx8 0\nsyscallno 221\ninformation 0\nsigno 5\ncode 1029\nwaited 1\nstatus 394623\nx0 7\nx1 0\nx7 0\nx8 94\nsyscallno 94\ninformation 0\nsigno 5\ncode 1541\nwaited 1\nstatus 1792\n"
+err ""
+
 case memory 0
 identity 1001 1001 24489 24326
 end exit 0
