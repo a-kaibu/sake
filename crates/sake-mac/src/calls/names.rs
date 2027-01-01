@@ -1,5 +1,6 @@
 //! 名前と記述子の指すものを読み書きする呼び出し (stat・getdirentries・utimes の引数)。
 
+use sake_files::Links;
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_files::{From, Dirent, Failure, Files, Kind, Path, Shown, Touch};
@@ -102,7 +103,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// stat64(2) と lstat64(2): `name` の指すものを `at` へ書く。
     #[flux_rs::spec(fn(&mut Self, u64, u64, bool) -> Result<(u64, u64), Stop>)]
-    pub(super) fn stat(&mut self, name: u64, at: u64, follow: bool) -> Answer {
+    pub(super) fn stat(&mut self, name: u64, at: u64, follow: Links) -> Answer {
         let path = self.text(name)?;
         let stat = self.files.stat(Path::here(&path), follow)?;
         self.put(at, stat::node(stat))

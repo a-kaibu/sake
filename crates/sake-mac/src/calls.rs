@@ -1,6 +1,7 @@
 //! x86-64 の macOS のシステムコール: RAX の上の 8 ビットが種類 (2 が BSD)、下の 24 ビットが番号、引数は RDI・RSI・RDX・R10・R8・R9。
 //! 成功なら CF が 0 で答えは RAX と RDX、失敗なら CF が 1 で RAX が errno になる。
 
+use sake_files::Links;
 use kome::Instant;
 use sake_core::host::{Clock, Console, WallClock};
 use sake_cpu::Flags;
@@ -213,7 +214,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok(signed(self.files.open(Path::here(&path), how)?.into()))
             }
             6 | 399 => Ok(self.files.close(int(a)).map(|()| DONE)?),
-            9 => self.pair(a, b, |files, from, to| files.link(Path::here(from), true, Path::here(to))),
+            9 => self.pair(a, b, |files, from, to| files.link(Path::here(from), Links::Follow, Path::here(to))),
             10 => self.named(a, Files::unlink),
             12 => self.named(a, Files::enter),
             13 => Ok(self.files.enter_open(int(a)).map(|()| DONE)?),
@@ -271,16 +272,16 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             201 => Ok(self.files.resize_open(int(a), b.cast_signed()).map(|()| DONE)?),
             138 => {
                 let touch = self.wanted(b)?;
-                self.named(a, |files, path| files.touch(path, true, touch))
+                self.named(a, |files, path| files.touch(path, Links::Follow, touch))
             }
             139 => {
                 let touch = self.wanted(b)?;
                 Ok(self.files.touch_open(int(a), touch).map(|()| DONE)?)
             }
             202 => self.sysctl((a, b), (c, d), e),
-            338 => self.stat(a, b, true),
+            338 => self.stat(a, b, Links::Follow),
             339 => self.stat_open(int(a), b),
-            340 => self.stat(a, b, false),
+            340 => self.stat(a, b, Links::Keep),
             344 => self.entries(int(a), b, c, d),
             _ => Err(Stop::End(End::Unsupported(Unsupported::Call(number.saturating_add(BSD))))),
         }
