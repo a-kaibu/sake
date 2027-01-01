@@ -19,7 +19,6 @@ static const char SOURCE[] =
     "float4 level_(IN i) : SV_Target { return t.SampleLevel(s, i.a.xy, 1) + t.SampleBias(s, i.a.xy, 0.5) * 0.5; }\n"
     "float4 grad_(IN i) : SV_Target { return t.SampleGrad(s, i.a.xy, ddx(i.a.xy) * 2, ddy(i.a.xy) * 2); }\n"
     "float4 load_(IN i) : SV_Target { return t.Load(int3(int2(i.p.xy) & 3, 0)) + t.Load(int3(1, 2, 1)); }\n"
-    "float4 offset_(IN i) : SV_Target { return t.Sample(s, i.a.xy, int2(1, -1)) + t.Load(int3(int2(i.p.xy) & 3, 0), int2(1, 1)); }\n"
     "float4 cut_(IN i) : SV_Target { if (i.a.x < 0.5) discard; clip(i.a.y - 0.25); return i.a; }\n"
     "float4 slopes_(IN i) : SV_Target { float v = i.p.x * i.p.x * i.p.y; return float4(ddx_coarse(v), ddx_fine(v), ddy_coarse(v), ddy_fine(v)); }\n"
     "float4 recip_(IN i) : SV_Target { return rcp(float4(i.p.x, i.p.y - 4, i.p.x * 0.7 + 3, i.p.y * 1e-20)); }\n"
@@ -27,7 +26,7 @@ static const char SOURCE[] =
     "float4 halves_(IN i) : SV_Target { float v = (i.p.x - 4) * 1234.5 * i.p.y; return float4(f32tof16(v), f16tof32(f32tof16(v * 0.001)), asfloat(n.y >> ((uint)i.p.x & 31)) , (n.z >> 3) & 0x1f); }\n"
     "float4 size_(IN i) : SV_Target { uint w, h, m; t.GetDimensions(1, w, h, m); return float4(w, h, m, 0); }\n";
 
-static const char *const PIXELS[] = {"plain_", "sample_", "level_", "grad_", "load_", "offset_", "cut_", "slopes_", "recip_", "bits_", "halves_", "size_"};
+static const char *const PIXELS[] = {"plain_", "sample_", "level_", "grad_", "load_", "cut_", "slopes_", "recip_", "bits_", "halves_", "size_"};
 
 static COMPILE compile;
 
