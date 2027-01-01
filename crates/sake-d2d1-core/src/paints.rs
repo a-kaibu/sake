@@ -23,6 +23,7 @@ mod layers;
 mod lines;
 mod effects;
 mod pictures;
+mod showing;
 mod rules;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -32,6 +33,7 @@ pub use layers::push_layer;
 pub use lines::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 pub use rules::{Renderer, draw_strikethrough, draw_underline};
 pub use pictures::{draw_bitmap, draw_image, draw_interpolated_bitmap, pop_layer, spread};
+pub use showing::{DrawBitmap, DrawInterpolatedBitmap, Showing};
 
 /// D2DERR_INCOMPATIBLE_BRUSH_TYPES。
 const INCOMPATIBLE_BRUSHES: u32 = 0x8899_0018;
@@ -78,6 +80,14 @@ pub trait Painting: Targets + References + Lists {
     ///
     /// ビットマップでないか、測っていない使い方。
     fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case>;
+    /// `bitmap` が DXGI の面のビットマップで、描く前にその画素を読まなければならないか。描画先 `this` の描く先と同じ面は読まない。
+    ///
+    /// # Errors
+    ///
+    /// 面のビットマップでも、描けると測っていない。
+    fn surfaced(&mut self, this: u32, bitmap: u32) -> Result<bool, D2d1Case>;
+    /// 読んだ面の画素を捨てる。
+    fn forget(&mut self);
     /// 番地 `at` がレイヤーであること。
     ///
     /// # Errors

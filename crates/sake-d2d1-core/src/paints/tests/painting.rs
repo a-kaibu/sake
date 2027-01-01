@@ -15,6 +15,12 @@ impl Painting for World {
         ((1..=5).contains(&at) || at == OUTPUT.0).then_some(if at == FOREIGN.0 { 11 } else { 10 })
     }
 
+    fn surfaced(&mut self, _: u32, _: u32) -> Result<bool, D2d1Case> {
+        Ok(false)
+    }
+
+    fn forget(&mut self) {}
+
     fn brush_fault(&self, brush: u32) -> Result<Option<u32>, D2d1Case> {
         Ok((brush == FAULTY.0).then_some(FAULT))
     }
