@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{DESCRIPTOR_COUNT, Declined, Limit, Limits, MOST_DESCRIPTORS, STACK, UNLIMITED, Unlimited, default_limit};
+use super::{DATA, DESCRIPTOR_COUNT, Declined, SPACE, Limit, Limits, MOST_DESCRIPTORS, STACK, UNLIMITED, Unlimited, default_limit};
 use crate::errno::Errno;
 
 proptest! {
@@ -49,5 +49,20 @@ proptest! {
                 prop_assert_eq!(top, task_end.saturating_sub(soft).saturating_sub(1 << 20).next_multiple_of(4096));
             }
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn memory_is_limited_in_whole_pages(space in any::<u64>(), soft in prop_oneof![Just(0_u64), 0_u64..1 << 30], hard in 1_u64 << 30..1 << 31, total in (0_u64..1 << 20).prop_map(|pages| pages.saturating_mul(4096))) {
+        let mut limits = Limits::default();
+        limits.set(SPACE, Limit { soft: space, hard: UNLIMITED }, false).unwrap();
+        limits.set(DATA, Limit { soft, hard: UNLIMITED }, false).unwrap();
+        limits.set(DATA, Limit { soft, hard }, false).unwrap();
+        let memory = limits.memory();
+        prop_assert_eq!(memory.holds(total), total <= (space / 4096).saturating_mul(4096));
+        let most = if soft == 0 { hard } else { soft };
+        prop_assert_eq!(memory.holds_data(total), total <= (most / 4096).saturating_mul(4096));
+        prop_assert_eq!(memory.extends_break(), soft != 0);
     }
 }
