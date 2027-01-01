@@ -206,3 +206,7 @@
 - SHGetFolderPath の道筋の種類 2 と 3 は 0 と同じ。SHGetFolderLocation の予約の値 2 は 0 と同じ。
 - ITEMIDLIST の関数の作る指定は、プロセスでその番号の初めての問い合わせなら最後のエラーが 0、以後は ERROR_ALREADY_EXISTS。
 - PER_USER_INIT (0x800) は呼び出しの順で最後のエラーが変わり、フォルダーごとに違う。ITEMIDLIST の関数の CSIDL_FLAG_NO_ALIAS (0x1000) は文書のフォルダーを別の一覧にする。この二つは名前を付けて止める。
+
+## ウィンドウでないハンドルへの DragAcceptFiles (guest/dragbad.golden)
+
+- NULL、破棄した窓、使われていない値、HWND_BROADCAST、HWND_MESSAGE はどれも、下ろすときも立てるときも ERROR_INVALID_WINDOW_HANDLE (1400) を残す。

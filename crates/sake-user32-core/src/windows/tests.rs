@@ -1,8 +1,9 @@
 //! 子を連れて動くウィンドウと、ウィンドウに付いてくる gdi32 の面。
 
 use proptest::prelude::*;
+use sake_gdi32_core::surface::{Area, Region};
 use sake_gdi32_core::windowed::{Pane, Reach, WindowSurfaces};
-use sake_geom::{Point, Rect};
+use sake_geom::{Point, Rect, Size};
 use sake_host::screen::Screen;
 use sake_text::Wide;
 use sake_winapi::args::Hwnd;
@@ -32,6 +33,8 @@ enum Move {
     Show(u32, bool),
     /// 壊す (子が無いとき)。
     Close(u32),
+    /// 領域を置くか外す。
+    Shape(u32, Option<(i32, i32, i32, i32)>),
 }
 
 /// 一手の全ての形。
@@ -42,6 +45,7 @@ fn moves() -> impl Strategy<Value = Move> {
         (0..4u32, spot()).prop_map(|(at, spot)| Move::Place(at, spot)),
         (0..4u32, any::<bool>()).prop_map(|(at, shown)| Move::Show(at, shown)),
         (0..4u32).prop_map(Move::Close),
+        (0..4u32, proptest::option::of(spot())).prop_map(|(at, shape)| Move::Shape(at, shape)),
     ]
 }
 
@@ -66,6 +70,10 @@ fn play(windows: &mut Windows, surfaces: &mut WindowSurfaces, step: Move) {
         }
         Move::Place(at, spot) => drop(windows.place(surfaces, named(at), spread(spot), spread(spot))),
         Move::Show(at, visible) => drop(windows.set_visible(surfaces, named(at), if visible { Reach::Shown } else { Reach::Hidden })),
+        Move::Shape(at, shape) => {
+            windows.set_shape(named(at), shape.map(|(left, top, width, height)| part(left.into(), top.into(), width.into(), height.into())));
+            windows.see_family(surfaces, named(at));
+        }
         Move::Close(at) => {
             if windows.get(&named(at)).is_some_and(|window| window.children.is_empty()) {
                 if let Some(parent) = windows.parent_of(named(at)).and_then(|parent| windows.get_mut(parent)) {
@@ -94,7 +102,19 @@ proptest! {
                 let area = windows.child_area(hwnd);
                 prop_assert_eq!(area.is_some(), windows.parent_of(hwnd).is_some());
                 prop_assert!(area.is_none_or(|area| windows.shown(hwnd) || area.is_empty()));
-                prop_assert_eq!(windows.visible_part(hwnd).is_some(), area.is_some());
+                let shaped = windows.client_shape(hwnd);
+                prop_assert_eq!(windows.visible_part(hwnd).is_some(), area.is_some() || shaped.is_some());
+                let chain = core::iter::successors(Some(hwnd), |at| windows.parent_of(*at));
+                prop_assert_eq!(shaped.is_some(), chain.into_iter().any(|at| windows.shape(at).is_some()));
+                for inside in shaped.iter().flat_map(Region::areas) {
+                    let point = Point { x: inside.left, y: inside.top };
+                    let own_has = windows.shape(hwnd).is_none_or(|shape| {
+                        let (own, client) = (window.map(|window| window.window), window.map(crate::window::Window::client));
+                        let shift = own.zip(client).map(|(own, client)| (i64::from(client.left).saturating_sub(own.left.into()), i64::from(client.top).saturating_sub(own.top.into())));
+                        shift.is_some_and(|(x, y)| shape.contains(Point { x: point.x.saturating_add(x), y: point.y.saturating_add(y) }))
+                    });
+                    prop_assert!(own_has);
+                }
             }
         }
     }
@@ -174,4 +194,37 @@ proptest! {
             }
         }
     }
+}
+
+/// 左上からの (左, 上, 幅, 高さ) の一枚の領域。
+fn part(left: i64, top: i64, width: i64, height: i64) -> Region {
+    Region::rect(Area::at(Point { x: left, y: top }, Size { width, height }))
+}
+
+#[test]
+fn a_shaped_window_covers_only_its_region() {
+    let (mut windows, mut surfaces) = (Windows::default(), WindowSurfaces::new(Screen::default()));
+    windows.open(&mut surfaces, named(0), window(rect(100, 100, 50, 40), true, Family::Top, Vec::new()));
+    let points = [Point { x: 101, y: 101 }, Point { x: 110, y: 110 }, Point { x: 150, y: 101 }];
+    let cases = [(None, [true, true, false]), (Some(part(10, 10, 20, 20)), [false, true, false]), (Some(part(0, 0, 500, 500)), [true, true, false])];
+    for (shape, covered) in cases {
+        windows.set_shape(named(0), shape);
+        assert_eq!(points.map(|at| windows.covers(named(0), at)), covered);
+    }
+    windows.set_shape(named(1), Some(part(0, 0, 1, 1)));
+    assert_eq!((windows.shape(named(1)), windows.covers(named(1), Point { x: 0, y: 0 })), (None, false));
+}
+
+#[test]
+fn a_child_is_inside_every_region_above_it() {
+    let (mut windows, mut surfaces) = (Windows::default(), WindowSurfaces::new(Screen::default()));
+    windows.open(&mut surfaces, named(0), window(rect(100, 100, 50, 40), true, Family::Top, vec![named(1)]));
+    windows.open(&mut surfaces, named(1), window(rect(110, 105, 20, 20), true, Family::Child { parent: named(0), id: 1 }, Vec::new()));
+    assert_eq!(windows.client_shape(named(1)), None);
+    windows.set_shape(named(0), Some(part(0, 0, 25, 15)));
+    assert_eq!(windows.client_shape(named(1)), Some(part(-10, -5, 25, 15)));
+    windows.set_shape(named(1), Some(part(0, 0, 8, 30)));
+    assert_eq!(windows.client_shape(named(1)), Some(part(0, 0, 8, 10)));
+    assert_eq!(windows.close(&mut surfaces, named(1)).map(|window| window.style), Some(0));
+    assert_eq!(windows.shape(named(1)), None);
 }

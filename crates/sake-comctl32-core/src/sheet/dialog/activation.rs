@@ -7,6 +7,7 @@ use sake_winapi::step::Step;
 use super::super::redirect::{Direction, Skipping};
 use super::super::wizard::{BACK_ID, NEXT_ID};
 use super::messages::{DLGC_DEFPUSHBUTTON, DLGC_UNDEFPUSHBUTTON, DM_SETDEFID, IDHELP, IDOK, PSN_QUERYINITIALFOCUS, PSP_HASHELP, PSN_SETACTIVE, SW_SHOW, WM_GETDLGCODE, WM_NOTIFY};
+use super::premature;
 use super::{After, Asked, Export, Frame, Next, Procedure, Request, Returns, Sheets, Target, Told, Turn, allocate, apply, bytes_of, call, call_after, done, mismatched, paging, refused, switching, value, open_of, page_fields, templates_of};
 use crate::cases::Comctl32Case;
 
@@ -41,8 +42,8 @@ pub enum Stage {
     Recoded { frame: Frame, control: u32 },
     /// 候補の GetDlgCtrlID が戻った。
     Numbered { frame: Frame },
-    /// ページへの DM_SETDEFID が戻った。
-    Defaulted,
+    /// 開く間のページへの DM_SETDEFID が戻った。
+    Defaulted { hwnd: u32 },
     /// ウィザードの題名の SetWindowText が戻った。
     Retitled { frame: Frame },
     /// ヘルプのボタンの GetDlgItem が戻った。
@@ -85,9 +86,9 @@ const fn home(frame: Frame) -> u32 {
 }
 
 /// 既定のボタンを置いた後に続ける段。
-fn settled(after: After) -> Next {
-    match after {
-        After::Opening => Stage::Defaulted.into(),
+fn settled(frame: Frame) -> Next {
+    match frame.after {
+        After::Opening => Stage::Defaulted { hwnd: frame.hwnd }.into(),
         After::Applying { closing } => apply::Stage::Reactivated { closing }.into(),
         After::Switching { closing, answer } => switching::Stage::Switched { closing, answer }.into(),
     }
@@ -115,6 +116,8 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         (Stage::Shown { frame }, Told::Value(_)) if stays(frame) => switching::covered(state, frame),
         (Stage::Selected { frame, header }, reply) => selected(state, frame, header, value(reply)?),
         (Stage::Hidden { turn }, Told::Value(_)) => Ok(switching::turned(Vec::new(), turn)),
+        // 開いて始めのページを見せた後に、PSP_PREMATURE のページを作る (guest/sheetref.golden の premature)。
+        (Stage::Defaulted { hwnd }, Told::Value(_)) => premature::next(state, hwnd, 0),
         (stage, reply) => answered(stage, value(reply)?),
     }
 }
@@ -200,7 +203,7 @@ fn shown(free: Returns, frame: Frame) -> Procedure {
 fn answered(stage: Stage, result: u32) -> Procedure {
     let unmeasured = || refused(Comctl32Case::SheetNotify);
     match stage {
-        Stage::Clearing { .. } | Stage::Cleared { .. } | Stage::Helping { .. } | Stage::Selected { .. } | Stage::Hidden { .. } => Err(mismatched()),
+        Stage::Clearing { .. } | Stage::Cleared { .. } | Stage::Helping { .. } | Stage::Selected { .. } | Stage::Hidden { .. } | Stage::Defaulted { .. } => Err(mismatched()),
         Stage::Headed { frame } => call(Export::Send, vec![frame.page, WM_NOTIFY, 0, result], Stage::Selected { frame, header: result }),
         Stage::Retitled { frame } => shown(Vec::new(), frame),
         Stage::Helped { frame } => call(Export::Show, vec![frame.page, SW_SHOW], Stage::Shown { frame }),
@@ -233,10 +236,10 @@ fn answered(stage: Stage, result: u32) -> Procedure {
                 return Err(unmeasured());
             }
             // 既定のままのボタンへ戻る時は、シートの既定を OK へ戻す (guest/sheettabs.golden)。
-            call(Export::Send, vec![frame.hwnd, DM_SETDEFID, home(frame), 0], settled(frame.after))
+            call(Export::Send, vec![frame.hwnd, DM_SETDEFID, home(frame), 0], settled(frame))
         }
-        Stage::Numbered { frame } => call(Export::Send, vec![frame.page, DM_SETDEFID, result, 0], settled(frame.after)),
+        Stage::Numbered { frame } => call(Export::Send, vec![frame.page, DM_SETDEFID, result, 0], settled(frame)),
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
-        Stage::Defaulted | Stage::Forwarded => done(0),
+        Stage::Forwarded => done(0),
     }
 }

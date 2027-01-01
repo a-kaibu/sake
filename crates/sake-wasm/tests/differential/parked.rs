@@ -103,3 +103,14 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_page_rewritten_after_it_was_read_is_read_again() {
+    let mut translator = jit(Limits::DEFAULT);
+    let (mut ram, cpu) = program(&program_for(1));
+    ram.space = 1;
+    for value in [1, 2, 1] {
+        ram.store(CODE, &program_for(value)).unwrap();
+        assert_eq!(same(&mut translator, &ram, cpu, None).1.reg(Reg::Eax), u32::from(value));
+    }
+}

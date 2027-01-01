@@ -4,7 +4,11 @@ use sake_ssa::demand::{FlagsWrite, flags_write};
 use sake_ssa::ir::Value;
 use sake_ssa::x64::X64;
 
-use super::{Order, Way, flags_through};
+use super::{Order, Through, Way, flags_through};
+
+fn through(need: u32, full: bool, live: u32) -> Through {
+    Through { need, full, live }
+}
 
 /// 番地順の番号を保ったまま継続先を末尾に置き、他の相対順を変えない。
 #[test]
@@ -37,6 +41,6 @@ fn a_block_that_branches_to_itself_needs_its_own_flags() {
         let ways = [Way::Anywhere(Value::at(0).unwrap()), way];
         flags_through(&blocks, &ways, 1, |block, _| u32::from(core::ptr::eq(block, &raw const blocks[1])), |_| None)
     };
-    assert_eq!(after(Way::To(start)), [(0, false), (1, true)]);
-    assert_eq!(after(Way::To(start.wrapping_add(1))), [(0, false), (1, false)]);
+    assert_eq!(after(Way::To(start)), [through(0, false, 0), through(1, true, 1)]);
+    assert_eq!(after(Way::To(start.wrapping_add(1))), [through(0, false, 0), through(1, false, 0)]);
 }

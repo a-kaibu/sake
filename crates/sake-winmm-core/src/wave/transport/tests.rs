@@ -5,7 +5,8 @@ use proptest::prelude::*;
 use sake_host::Sound;
 use sake_winapi::args::Hwnd;
 
-use super::{Effect, Effects, Playing, sound, stream};
+use super::{Playing, sound, stream};
+use crate::effect::{Effect, Effects};
 use crate::mci::Notice;
 use crate::unit::Unit;
 use crate::wave::clip::Clip;
@@ -27,11 +28,6 @@ fn at(millis: u64) -> Instant {
     Instant::from_nanos(millis.saturating_mul(1_000_000))
 }
 
-/// 並びの中の、ウィンドウへの知らせの理由。
-fn notices(effects: &Effects) -> Vec<Notice> {
-    effects.0.iter().filter_map(|effect| if let Effect::Notify { notice, .. } = effect { Some(*notice) } else { None }).collect()
-}
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
@@ -50,7 +46,7 @@ proptest! {
         prop_assert_eq!(playing.advance(at(later), &mut ended), None);
         let closed = Effect::Sound(Sound::Close { stream: stream(id) });
         prop_assert!(ended.0.contains(&closed));
-        prop_assert_eq!(notices(&ended), vec![Notice::Finished]);
+        prop_assert_eq!(ended.notices(), vec![Notice::Finished]);
         let mut again = Effects::default();
         playing.close(at(later), &mut again);
         playing.silence(&mut again);
@@ -83,7 +79,7 @@ proptest! {
         prop_assert_eq!(playing.finished_once(), once);
         let mut stopped = Effects::default();
         playing.stop(Some(window), at(moment), &mut stopped);
-        prop_assert_eq!(notices(&stopped), vec![Notice::Finished]);
+        prop_assert_eq!(stopped.notices(), vec![Notice::Finished]);
         prop_assert_eq!(stopped.0.contains(&Effect::Wake), once);
         let travel = playing.deck.travel;
         prop_assert_eq!(travel, Travel::Stopped { at: target.saturating_mul(8) });

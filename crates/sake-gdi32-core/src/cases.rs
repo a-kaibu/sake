@@ -138,6 +138,11 @@ sake_core::cases! {
 
         SpriteDepth = "32 ビットでない面に重ねる視覚スタイルの絵",
         StartBeyondCount = "項目の数より後の始め",
+        EscapeInput = "測っていない形の Escape の入力",
+        EscapeOutput = "長すぎる ExtEscape の出力",
+        GammaRampChange = "色を変えるガンマの表",
+        ManagedColorMatch = "色の管理を入れた DC の ColorMatchToTarget",
+        ResetWithMode = "指定を渡す ResetDC",
         HalftoneAdjusted = "色調整を変えた DC の HALFTONE の伸縮",
         HalftoneDepth = "24・32 ビットでない面の HALFTONE の伸縮",
         HalftoneLargeSource = "元が 2304 画素を超える、縦横とも 2 から 8 の整数倍でない、拡大を含む HALFTONE の伸縮",

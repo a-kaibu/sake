@@ -51,6 +51,18 @@ pub enum Unsupported {
 pub enum Case {
     /// 大きなページ (`MAP_HUGETLB`)。
     HugePages,
+    /// io_uring の IOPOLL・SQPOLL・`R_DISABLED`・`NO_MMAP`。
+    RingSetup,
+    /// io_uring の操作か、要求のつなぎと排出の指定。値は操作の番号。
+    RingOperation(u8),
+    /// `io_uring_register` の `PROBE` の他の操作。値は操作の番号。
+    RingRegister(u32),
+    /// io_uring の答えがそろっていないのに、そろうのを待つ。
+    RingWait,
+    /// io_uring の、待たないと終わらない操作。
+    RingBlocked,
+    /// io_uring の輪の、番地を指定する・分け合わない・輪より長い対応づけ。
+    RingMapping,
     /// ソケットの節と、番号が 0 の文字装置を `mknod` で作る。
     SpecialFile,
     /// AF_UNIX の他の家族のソケット。
