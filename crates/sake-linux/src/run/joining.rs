@@ -82,8 +82,13 @@ impl<M: Machine> Processes<M> {
             if let Err(errno) = self.readable(task, &disk.users, target) {
                 return Ok(Err(errno));
             }
-            let chosen = ORDER.iter().filter(|(kind, _)| flags & kind.flag() != 0);
-            chosen.map(|&(kind, space)| (kind, self.held_by(disk, target, space))).collect()
+            let mut chosen = Vec::new();
+            for (kind, space) in ORDER {
+                if flags & kind.flag() != 0 {
+                    chosen.push((kind, self.held_by(disk, target, space)));
+                }
+            }
+            chosen
         };
         let mut users = disk.users.clone();
         for &(kind, namespace) in &wanted {
