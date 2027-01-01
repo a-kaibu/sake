@@ -73,42 +73,39 @@ impl Operation for DeviceLoad {
         if !dst_format.same(&src_format) || !(format.is_flat() || matches!(format, Format::Raw(Cell::Block8 | Cell::Block16))) {
             return Err(Halt::Refused(DdrawCase::LoadMixedTextureFormats.into()));
         }
-        let copies = match skipped {
-            // 源の段が多ければ、段の数の差だけ上の段を飛ばして、残りの段をそれぞれ左上へ写す。
-            Some(more) => {
-                if rect.get() != 0 || point.get() != 0 {
-                    return Err(Halt::Refused(DdrawCase::OtherTextureLoad.into()));
-                }
-                let mut copies = Vec::new();
-                for (to, from) in targets.into_iter().zip(sources.into_iter().skip(more)) {
-                    let (into, out_of) = (state.table.surface(to)?.plane, state.table.surface(from)?.plane);
-                    let region = Region { from: out_of.bounds(), at: Point { x: 0, y: 0 } };
-                    copies.push(((to, from), region.rects(out_of, into).ok_or(Halt::Refused(DdrawCase::OtherTextureLoad.into()))?));
-                }
-                copies
+        // 源の段が多ければ、段の数の差だけ上の段を飛ばして、残りの段をそれぞれ左上へ写す。
+        let copies = if let Some(more) = skipped {
+            if rect.get() != 0 || point.get() != 0 {
+                return Err(Halt::Refused(DdrawCase::OtherTextureLoad.into()));
             }
-            None => {
-                let from = state.rect(rect)?.absent(Absent::Omitted, src_plane.bounds());
-                if !src_plane.contains(from) {
-                    return answer(DDERR_INVALIDPARAMS);
-                }
-                let at = if point.get() == 0 { [0, 0] } else { state.words::<2>(point)? };
-                let [x, y] = at.map(u32::cast_signed);
-                let at = Point { x, y };
-                if !placed_at(at, &from).is_some_and(|to| dst_plane.contains(to)) {
-                    return answer(DDERR_INVALIDPARAMS);
-                }
-                let mut region = Region { from, at };
-                let mut copies = Vec::new();
-                for (to, from) in targets.into_iter().zip(sources) {
-                    let (into, out_of) = (state.table.surface(to)?.plane, state.table.surface(from)?.plane);
-                    // 収まらない段があると、Windows は行き先の面を Lock できなくする。
-                    let rects = region.rects(out_of, into).ok_or(Halt::Refused(DdrawCase::OtherTextureLoad.into()))?;
-                    copies.push(((to, from), rects));
-                    region = region.below();
-                }
-                copies
+            let mut copies = Vec::new();
+            for (to, from) in targets.into_iter().zip(sources.into_iter().skip(more)) {
+                let (into, out_of) = (state.table.surface(to)?.plane, state.table.surface(from)?.plane);
+                let region = Region { from: out_of.bounds(), at: Point { x: 0, y: 0 } };
+                copies.push(((to, from), region.rects(out_of, into).ok_or(Halt::Refused(DdrawCase::OtherTextureLoad.into()))?));
             }
+            copies
+        } else {
+            let from = state.rect(rect)?.absent(Absent::Omitted, src_plane.bounds());
+            if !src_plane.contains(from) {
+                return answer(DDERR_INVALIDPARAMS);
+            }
+            let at = if point.get() == 0 { [0, 0] } else { state.words::<2>(point)? };
+            let [x, y] = at.map(u32::cast_signed);
+            let at = Point { x, y };
+            if !placed_at(at, &from).is_some_and(|to| dst_plane.contains(to)) {
+                return answer(DDERR_INVALIDPARAMS);
+            }
+            let mut region = Region { from, at };
+            let mut copies = Vec::new();
+            for (to, from) in targets.into_iter().zip(sources) {
+                let (into, out_of) = (state.table.surface(to)?.plane, state.table.surface(from)?.plane);
+                // 収まらない段があると、Windows は行き先の面を Lock できなくする。
+                let rects = region.rects(out_of, into).ok_or(Halt::Refused(DdrawCase::OtherTextureLoad.into()))?;
+                copies.push(((to, from), rects));
+                region = region.below();
+            }
+            copies
         };
         for (ends, rects) in copies {
             copy::load(&mut state, ends, rects)?;
