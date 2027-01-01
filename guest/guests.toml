@@ -18746,6 +18746,11 @@ about = "Direct3D 11 の点と線のつなぎ方の塗る画素と値と描く�
 golden = true
 
 [[guest]]
+name = "d3d11lines2"
+about = "Direct3D 11 の点と線の向きと塗り方の状態と画素の位置"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
