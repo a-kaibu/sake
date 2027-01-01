@@ -164,10 +164,7 @@ impl Texture<'_> {
         let weights = [x, y].map(|next| [STEPS.abs_diff(next), next.unsigned_abs()]);
         let [[near, far], [above, below]] = weights;
         // 四つとも内なら番号を一度だけ求めて二行から読み、端に掛かる時だけ一つずつ内へ写す。
-        let [one, two, three, four] = match self.square(left, top) {
-            Some(square) => square,
-            None => [self.texel(left, top), self.texel(right, top), self.texel(left, bottom), self.texel(right, bottom)],
-        };
+        let [one, two, three, four] = self.square(left, top).absent_with(Absent::PastEnd, || [self.texel(left, top), self.texel(right, top), self.texel(left, bottom), self.texel(right, bottom)]);
         let mut parts = [0u32; 4];
         for (texel, weight) in [
             (one, near.saturating_mul(above)),
