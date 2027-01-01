@@ -79,7 +79,12 @@ impl Cells {
 
     /// `client` が `from` で確保した欄を `to` へ移す。
     pub(super) fn shift(&mut self, client: Client, [from, to]: [u32; 2]) {
-        let held: Vec<(Cell, u32)> = self.0.iter().filter(|(cell, _)| cell.0 == from && cell.1 == client).map(|(&cell, &count)| (cell, count)).collect();
+        let mut held = Vec::new();
+        for (&cell, &count) in &self.0 {
+            if cell.0 == from && cell.1 == client {
+                held.push((cell, count));
+            }
+        }
         for ((colormap, owner, channel, value), count) in held {
             self.0.remove(&(colormap, owner, channel, value));
             self.0.insert((to, owner, channel, value), count);
@@ -96,18 +101,16 @@ struct Freed {
     bad: Option<u32>,
 }
 
-/// `mask` のビットの一部を全部、小さい順に。
-fn parts(mask: u32) -> impl Iterator<Item = u32> {
-    core::iter::successors(Some(0_u32), move |&bits| (bits != mask).then(|| bits.wrapping_sub(mask) & mask))
-}
-
 impl Cells {
     fn free_channel(&mut self, (colormap, client, channel): (u32, Client, Channel), pixels: &[u32], mask: u32, freed: &mut Freed) {
         if pixels.is_empty() {
             return;
         }
         let mut error = None;
-        for bits in parts(mask & channel.mask()) {
+        let mask = mask & channel.mask();
+        // `mask` のビットの一部を全部、小さい順に。
+        let mut bits = 0_u32;
+        loop {
             for &pixel in pixels {
                 if pixel & !COLOURS != 0 {
                     freed.bad = Some(pixel | bits);
@@ -116,6 +119,10 @@ impl Cells {
                     error = Some(Code::Access);
                 }
             }
+            if bits == mask {
+                break;
+            }
+            bits = bits.wrapping_sub(mask) & mask;
         }
         freed.error = error.or(freed.error);
     }
