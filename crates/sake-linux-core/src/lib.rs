@@ -71,6 +71,7 @@ pub mod remap;
 pub mod robust;
 pub mod sched_attr;
 pub mod sched_policy;
+pub mod seccomp;
 pub mod schedule;
 pub mod select;
 pub mod signal;

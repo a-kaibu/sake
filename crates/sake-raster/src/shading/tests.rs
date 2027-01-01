@@ -8,7 +8,7 @@ use proptest::prelude::*;
 
 use super::compute::{Bank, Window, group};
 use super::contents::Contents;
-use super::mesh::{Cull, Viewport};
+use super::mesh::{Cull, FillMode, Viewport};
 use super::output::{Compare, Depths, Merge, Test};
 use super::paint::{Action, Coloring, Draw, Element, Field, Fill, Picture, Pixels, Program, Stream, Slab};
 use super::program::reader::parse;
@@ -100,6 +100,7 @@ fn square(pixel: Recipe, textures: Vec<(u32, Texture)>, constants: Vec<(u32, Vec
         view: Viewport { corner: [0.0; 2], size: [f32::from(width), f32::from(height)], depths: [0.0, 1.0] },
         bounds: [0..width, 0..height],
         cull: Cull::None,
+        fill: FillMode::Solid,
         counter: false,
         clips: true, bias: crate::shading::bias::Bias::default(),
         colors: vec![Coloring { register: 0, plane: 0, surface: surface(width, height), pixels: Pixels::Rgba, merge: Merge { mixes: None, factor: [0.0; 4], mask: [true; 4], logic: None } }],

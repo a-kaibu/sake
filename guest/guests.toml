@@ -7799,6 +7799,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childpan"
+about = "子の横のスクロールバーのつまみの位置のゲスト (`guest/childpan.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childwin"
 about = "自分の重なるウィンドウの隠れた子の作成・断られた作成・破棄のゲスト (`guest/childwin.c`、体験版 7766)。"
 golden = true
@@ -18731,6 +18737,16 @@ about = "1D のテクスチャの標本と読みを調べるゲスト (`guest/d3
 golden = true
 
 [[guest]]
+name = "d3d11wire"
+about = "辺だけを描く塗り方を調べるゲスト (`guest/d3d11wire.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11wire2"
+about = "辺だけを描く塗り方の遠近と切り取りを調べるゲスト (`guest/d3d11wire2.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -19254,6 +19270,20 @@ about = "DirectWrite: IDWriteGdiInterop1 の CreateFontFromLOGFONT と GetFontSi
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "kernpair"
+about = "DrawTextW の字の組の詰めを書くゲスト (`guest/kernpair.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
+name = "kernmore"
+about = "DrawTextW の字の組の詰めの境目を書くゲスト (`guest/kernmore.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
 
 [[guest]]
 name = "regclass"

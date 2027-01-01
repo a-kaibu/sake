@@ -168,6 +168,7 @@ impl<X: Executor> Machine for I386<'_, X> {
                 },
                 arguments: [Reg::Ebx, Reg::Ecx, Reg::Edx, Reg::Esi, Reg::Edi, Reg::Ebp].map(|reg| cpu.reg(reg).into()),
                 pointer: cpu.reg(Reg::Esp).into(),
+                counter: cpu.eip.into(),
             }),
             Exit::Fault(at) => Stop::Fault { at: at.addr.into(), access: wanted(at.access) },
             Exit::TimeStamp => {

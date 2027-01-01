@@ -134,6 +134,8 @@ pub enum Case {
     ChangeLimit,
     /// 名前の読み書きと権限の読み取りでない命令 (`prctl`)。
     ProcessControl,
+    /// 通知の記述子を作る濾過 (`SECCOMP_FILTER_FLAG_NEW_LISTENER`)。
+    SeccompListener,
     /// 届くはずの無いシグナルを、限りなく待つ。
     EndlessSignal,
     /// 区間の番地を入れたまま、やり直せる区間を届ける (`rseq`)。

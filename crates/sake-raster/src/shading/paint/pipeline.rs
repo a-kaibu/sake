@@ -1,6 +1,7 @@
 //! 一つの描画を、頂点から画素まで動かす。
 
 use crate::shading::bias::Bias;
+use crate::shading::mesh::{Facing, FillMode};
 use super::*;
 
 /// 三角形を描く命令。
@@ -30,6 +31,8 @@ pub struct Draw {
     pub bounds: [Range<u16>; 2],
     /// 塗らない向き。
     pub cull: Cull,
+    /// 三角形の塗り方。
+    pub fill: FillMode,
     /// 反時計回りが表か。
     pub counter: bool,
     /// 手前と奥でも切るか。
@@ -130,7 +133,7 @@ impl Draw {
         for [a, b, c] in self.indices.as_chunks::<3>().0 {
             // 補間しない語は、切る前の三角形の初めの頂点のもの。
             let held = vertices.held(*a);
-            for face in faces(&[vertices.corner(*a), vertices.corner(*b), vertices.corner(*c)], &self.view, (self.cull, self.clips, &self.bias)) {
+            for face in faces(&[vertices.corner(*a), vertices.corner(*b), vertices.corner(*c)], &self.view, Facing { cull: self.cull, clips: self.clips, bias: &self.bias, fill: self.fill }) {
                 act(&face, held);
             }
         }

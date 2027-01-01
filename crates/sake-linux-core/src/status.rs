@@ -160,6 +160,10 @@ pub struct Report<'a> {
     pub switches: [u64; 2],
     /// プロセスのスレッドの数。
     pub threads: u64,
+    /// no_new_privs。
+    pub no_new_privileges: bool,
+    /// seccomp の縛りの番号 (0・1・2) と、重ねた濾過の数。
+    pub seccomp: (u32, usize),
 }
 
 /// `Name` の欄 (改行と `\` は書き替える)。
@@ -248,7 +252,9 @@ pub fn status(report: &Report<'_>) -> Vec<u8> {
     for (label, set) in [("CapInh", 0), ("CapPrm", held), ("CapEff", held), ("CapBnd", EVERY_CAPABILITY), ("CapAmb", 0)] {
         out.extend_from_slice(format!("{label}:\t{set:016x}\n").as_bytes());
     }
-    out.extend_from_slice(b"NoNewPrivs:\t0\nSeccomp:\t0\nSeccomp_filters:\t0\nSpeculation_Store_Bypass:\tnot vulnerable\nSpeculationIndirectBranch:\tnot affected\n");
+    let (mode, filters) = report.seccomp;
+    out.extend_from_slice(format!("NoNewPrivs:\t{}\nSeccomp:\t{mode}\nSeccomp_filters:\t{filters}\n", u8::from(report.no_new_privileges)).as_bytes());
+    out.extend_from_slice(b"Speculation_Store_Bypass:\tnot vulnerable\nSpeculationIndirectBranch:\tnot affected\n");
     out.extend_from_slice(b"Cpus_allowed:\t1\nCpus_allowed_list:\t0\nMems_allowed:\t1\nMems_allowed_list:\t0\n");
     let [voluntary, involuntary] = report.switches;
     out.extend_from_slice(format!("voluntary_ctxt_switches:\t{voluntary}\nnonvoluntary_ctxt_switches:\t{involuntary}\n").as_bytes());
