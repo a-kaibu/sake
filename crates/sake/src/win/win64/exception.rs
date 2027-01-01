@@ -16,8 +16,8 @@ use crate::pe::Export;
 use crate::win::abi::{self, Guest};
 use crate::win::callback::Arg;
 use crate::win::error::STATUS_ACCESS_VIOLATION;
-use crate::win::kernel32::seh::vectored::List;
-use crate::win::kernel32::seh::wide_record;
+use sake_kernel32_core::exception::record::wide_record;
+use sake_kernel32_core::exception::vectored::List;
 use crate::win::{Env, Windows, state};
 
 use super::gate::{Level, near};

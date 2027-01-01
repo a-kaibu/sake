@@ -101,7 +101,7 @@ listen=0!0
 handle=1
 second same=0!0
 close second=0!0
-close first=ffffffff!2736
+close first=as-the-handle-says
 third same=0!0
 close third=0!0
 == cleanup releases

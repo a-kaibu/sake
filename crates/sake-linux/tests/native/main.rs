@@ -19,6 +19,7 @@ mod program;
 /// sake の上で動かす道具。
 #[path = "../real/sake.rs"]
 mod on_sake;
+mod cputime;
 mod memory;
 mod programs;
 mod ptrace;

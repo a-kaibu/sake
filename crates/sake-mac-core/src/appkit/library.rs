@@ -32,6 +32,7 @@ mod screen;
 mod sending;
 mod styles;
 mod tabs;
+mod text;
 mod timers;
 
 pub use class::Class;
@@ -49,6 +50,7 @@ pub use notifications::{CenterMethod, NoteMethod};
 use assembly::{Assembly, Main};
 pub use method::Method;
 pub use tabs::TabMethod;
+pub use text::TextMethod;
 pub use sending::Sending;
 pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Setting, TimerMethod, View, Window};
 
@@ -154,6 +156,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"subviews", assembly.ask(Method::View(View::Subviews))),
         (b"isFlipped", assembly.ask(Method::View(View::Is(Flag::Flipped)))),
         (b"setAutoresizingMask:", assembly.ask(Method::View(View::Set(Setting::Resizing)))),
+        (b"setBounds:", assembly.ask(Method::View(View::SetBounds))),
     ]);
     let alert = alert::table(&mut assembly);
     let filing = files::tables(&mut assembly);
@@ -163,6 +166,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let mut array = methods([(b"count", count), (b"objectAtIndex:", object_at), (b"objectAtIndexedSubscript:", object_at), (b"enumerateObjectsUsingBlock:", screen::enumerate(&mut assembly, count, object_at))]);
     let [display, display_class] = screen::tables(&mut assembly);
     let [control, field] = fields::tables(&mut assembly);
+    let [text, text_view] = text::tables(&mut assembly);
     let combo = combo::table(&mut assembly);
     let [button, switch, label, pushed] = buttons::tables(&mut assembly);
 
@@ -219,6 +223,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::TabViewItem => (&heading, &[]),
             Class::Control => (&control, &[]),
             Class::TextField => (&field, &[&label]),
+            Class::Text => (&text, &[]),
+            Class::TextView => (&text_view, &[]),
             Class::ComboBox => (&combo, &[]),
             Class::Button => (&button, &[&pushed]),
             Class::Font => (&font, &[&font_class]),

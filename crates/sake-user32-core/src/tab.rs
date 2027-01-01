@@ -27,6 +27,8 @@ const GROWTH: i32 = 2;
 /// 文字の左と上の余白。
 const TEXT_LEFT: i32 = 6;
 const TEXT_TOP: i32 = 3;
+/// 見出しの上端から像の上端まで。
+const IMAGE_TOP: i32 = 2;
 /// 選んだ見出しの文字が上がる行数。
 const RAISE: i32 = 2;
 /// 本体の枠の幅。
@@ -56,6 +58,60 @@ pub enum Draw {
     },
     /// これより後の全てを、矩形 (左・上・右・下) の中だけに描く。
     Within([i32; 4]),
+    /// `index` 番目の見出しの像の上から `height` 行を、左上の点に描く。
+    Image {
+        /// 見出しの位置。
+        index: usize,
+        /// 像の左上。
+        at: (i32, i32),
+        /// クライアントに入る行の数。
+        height: i32,
+    },
+}
+
+/// 見出しの像。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Icons<'a> {
+    /// 像の一覧の像の幅。
+    pub width: i32,
+    /// 像の一覧の像の高さ。
+    pub height: i32,
+    /// 見出しごとに、像を持つか。
+    pub shown: &'a [bool],
+}
+
+/// 左端が `left`、上端が `top` の見出し `index` の像と文字。像を持つ見出しは、像を左から [`TEXT_LEFT`] に置き、文字は像の右からさらに
+/// [`TEXT_LEFT`] 空ける (guest/tabicon.golden)。
+fn headed(out: &mut Vec<Draw>, client: i32, index: usize, (left, top): (i32, i32), icons: Option<Icons<'_>>) -> Option<()> {
+    let start = left.checked_add(TEXT_LEFT)?;
+    let text = match icons {
+        Some(icons) if icons.shown.get(index) == Some(&true) => {
+            // 像はクライアントの下で切れる (guest/tabicon.golden の short)。
+            let height = icons.height.min(client.checked_sub(top)?);
+            if height > 0 {
+                out.push(Draw::Image { index, at: (start, top), height });
+            }
+            start.checked_add(icons.width)?.checked_add(TEXT_LEFT)?
+        }
+        Some(_) | None => start,
+    };
+    // 像の一覧のあるタブは行が 1 高く、像を持たない見出しも文字が 1 下がる (guest/tabicon.golden)。
+    let below = TEXT_TOP.checked_sub(IMAGE_TOP)?.checked_add(i32::from(icons.is_some()))?;
+    out.push(Draw::Label { index, at: (text, top.checked_add(below)?) });
+    Some(())
+}
+
+/// 行の高さを決める字の高さ。像の一覧があれば、像の高さから 2 を引いたものと `tall` の大きい方 (guest/tabicon.golden の adjust)。
+///
+/// # 契約
+/// - 拒む: 座標が 32 ビットを超えれば `None`
+/// - 後: 上の高さ @proptest(tests::a_row_is_as_tall_as_the_text_or_the_picture) @test(sake::guests tabicon::the_default_host_matches_windows)
+#[must_use]
+pub fn row_font(tall: i32, icon: Option<i32>) -> Option<i32> {
+    match icon {
+        Some(height) => Some(height.checked_sub(2)?.max(tall)),
+        None => Some(tall),
+    }
 }
 
 /// 文字の幅 `widths` の見出しの長方形 (左・上・右・下)。`cell` は書体と余白の幅の下限と高さ ([`owner::cell`])。
@@ -125,15 +181,20 @@ pub fn one_row(items: &[[i32; 4]], width: i32) -> bool {
     items.last().is_none_or(|last| last[2].checked_add(GROWTH).is_some_and(|right| right <= width))
 }
 
-/// クライアントの大きさが `client` のタブの絵。見出しは `items`、選んだものは `selected` 番目。`focused` はタブがフォーカスを持つか。
+/// クライアントの大きさが `client` のタブの絵。見出しは `items`、像は `icons` (像の一覧が無ければ `None`)、選んだものは `selected` 番目。
+/// `focused` はタブがフォーカスを持つか。
 ///
 /// # 契約
 /// - 拒む: 見出しが無いか、`selected` が範囲の外か、最後の見出しを広げると幅に入らない (上下のつまみが出る) か、座標が 32 ビットを超えれば `None`
 /// - 後: 本体の枠、タブの中への切り抜き、選んでいない見出しの並びの順、選んだ見出しの順の絵。`focused` なら終わりに点線 @test(every_fill_of_a_tab_stays_near_it) @test(sake::guests tabpaint::the_default_host_matches_windows)
 #[must_use]
-pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize, focused: bool) -> Option<Vec<Draw>> {
+pub fn paint(client: Size<i32>, items: &[[i32; 4]], icons: Option<Icons<'_>>, selected: usize, focused: bool) -> Option<Vec<Draw>> {
     let Size { width, height } = client;
     let &[left, top, right, bottom] = items.get(selected)?;
+    // 文字の上下の位置は、高さ 16 の像の一覧で測った。
+    if icons.is_some_and(|icons| icons.height != 16) {
+        return None;
+    }
     if items.last()?[2].checked_add(GROWTH)? > width {
         return None;
     }
@@ -144,7 +205,7 @@ pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize, focused: bo
     for (index, &[left, top, right, bottom]) in items.iter().enumerate().filter(|(index, _)| *index != selected) {
         out.push(Draw::Fill([left, top, right, bottom.checked_sub(BODY_BORDER)?], FACE));
         frame(&mut out, [left, top, right, bottom])?;
-        out.push(Draw::Label { index, at: (left.checked_add(TEXT_LEFT)?, top.checked_add(TEXT_TOP)?) });
+        headed(&mut out, height, index, (left, top.checked_add(IMAGE_TOP)?), icons)?;
     }
     let grown = [left.checked_sub(GROWTH)?, top.checked_sub(GROWTH)?, right.checked_add(GROWTH)?, bottom.checked_add(1)?];
     let [from, above, to, below] = grown;
@@ -152,7 +213,7 @@ pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize, focused: bo
     let inside = width.checked_sub(BODY_BORDER)?;
     out.push(Draw::Fill([from.max(BODY_BORDER), below, to.min(inside), below.checked_add(1)?], FACE));
     frame(&mut out, grown)?;
-    out.push(Draw::Label { index: selected, at: (left.checked_add(TEXT_LEFT)?, top.checked_add(TEXT_TOP)?.checked_sub(RAISE)?) });
+    headed(&mut out, height, selected, (left, top.checked_add(IMAGE_TOP)?.checked_sub(RAISE)?), icons)?;
     if focused {
         let inside = [left.checked_add(1)?, top.checked_add(1)?, right.checked_sub(1)?, bottom.checked_sub(1)?];
         out.push(Draw::Dots(inside, FACE));
