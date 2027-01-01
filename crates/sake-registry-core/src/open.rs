@@ -13,7 +13,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::answers::{View, empty_name_handle};
 use crate::cases::RegistryCase;
-use crate::keys::{Form, Keys, Opened, PREDEFINED_FIRST, Stop, finish, refused};
+use crate::keys::{Form, Keys, Opened, Stop, finish, refused};
 use crate::names::{BACKSLASH, Spelling, walk};
 use crate::tree::{Node, Root};
 
