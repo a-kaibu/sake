@@ -100,6 +100,8 @@ pub(crate) struct Node {
     pub(super) times: Times,
     /// 使っているものの数: 開いたもの、今のディレクトリ、中のディレクトリの `..`、動いているプログラム。
     pub(super) holds: u64,
+    /// 名前を持たずに作った (`O_TMPFILE`) ファイルで、まだ初めの名前を付けられる。
+    pub(super) adoptable: bool,
     /// 作った者。
     pub(crate) origin: Origin,
     /// 読んだ時刻をまだ残していない (macOS)。

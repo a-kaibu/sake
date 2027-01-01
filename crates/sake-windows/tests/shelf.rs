@@ -146,7 +146,7 @@ const INSTALLED_BY: [(Dll, &str, &str); 2] = [(Dll::Comctl32, "FlatProc", "Initi
 /// 両方の幅の引数を受ける関数は、x64 のゲストが呼ぶ (x64 の呼び出しの道を、実機の記録と比べる試験が通る)。
 #[test]
 fn every_portable_function_is_called_by_an_x64_guest() {
-    let sources = X64_SOURCES;
+    let sources = [X64_SOURCES, X64_MEDIA_SOURCES].concat();
     // sake と sakeuser32 の口は、x64 の kernelbase.dll と C の実行時が呼ぶ。
     let kernelbase = include_str!("../../../guest/crt/kernelbase.c");
     let called: Vec<(Dll, &str)> = Dll::ALL.iter().flat_map(|&dll| every_api(dll).map(move |api| (dll, api))).filter(|(_, api)| api.widths != Widths::Narrow).map(|(dll, api)| (dll, api.name)).collect();

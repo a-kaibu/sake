@@ -2,6 +2,7 @@
 
 use kome::{Instant, SignalOp};
 use sake::end::End;
+use sake_winmm_core::mci::MciCase;
 use sake::host::Output;
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
@@ -128,6 +129,6 @@ pub(crate) fn status(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, i
     match wave_status::status(item, track, Info { unit: deck.unit, clip, at, travel: deck.travel }) {
         Status::Value(value) => Ok(Ok(value)),
         Status::Fail(code) => Ok(Err(code)),
-        Status::Unmeasured => Err(unsupported(api, WinmmCase::UnmeasuredMciFlags)),
+        Status::Unmeasured => Err(unsupported(api, MciCase::UnmeasuredMciFlags)),
     }
 }
