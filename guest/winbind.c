@@ -109,6 +109,26 @@ static void closed(const char *label, SOCKET made) {
     finish();
 }
 
+/*
+ * CloseHandle で閉じた後の closesocket は一度だけ成功する。ただし後で作ったソケットが同じハンドルの値を使って閉じられた後なら
+ * WSAENOTSOCK になる。値が使い回されるかは実行ごとに違うので、`reused` に合う答えなら同じ行にする。合わない答えは違いになる。
+ */
+static void closed_again(const char *label, SOCKET made, int reused) {
+    int answer;
+    int error;
+    set_error(MARK);
+    answer = close_socket(made);
+    error = last_error();
+    if (reused ? answer == -1 && error == 10038 : answer == 0 && (error == 0 || error == (int)MARK)) {
+        add_text(label);
+        add_text("=as-the-handle-says");
+    } else {
+        set_error((DWORD)error);
+        result(label, answer);
+    }
+    finish();
+}
+
 static SOCKET opened(int family, int kind) {
     return make(family, kind, 0);
 }
@@ -287,7 +307,7 @@ void entry(void) {
     second = opened(2, 1);
     bound("second same", second, &one, 16);
     closed("close second", second);
-    closed("close first", first);
+    closed_again("close first", first, second == first);
     third = opened(2, 1);
     bound("third same", third, &one, 16);
     closed("close third", third);

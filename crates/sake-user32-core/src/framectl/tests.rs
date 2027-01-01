@@ -19,7 +19,7 @@ proptest! {
         }
         prop_assert_eq!(drawn.rect, [left.saturating_add(2), top.saturating_add(2), right.saturating_sub(2), bottom.saturating_sub(2)]);
         prop_assert!(drawn.done);
-        prop_assert_eq!(drawn.glyphs.is_empty(), !control.is_arrow());
+        prop_assert_eq!(drawn.glyphs.is_empty(), !matches!(control.kind, Kind::Arrow(_)));
     }
 
     #[test]
@@ -31,6 +31,29 @@ proptest! {
 
     #[test]
     fn only_an_arrow_has_a_largest_side(control in controls(), side in 18_i32..100) {
-        prop_assert_eq!(frame(control, [0, 0, side, side]).is_some(), !control.is_arrow());
+        prop_assert_eq!(frame(control, [0, 0, side, side]).is_some(), !matches!(control.kind, Kind::Arrow(_)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_grip_paints_its_face_first(left in any::<bool>(), x in -50_i32..50, y in -50_i32..50, width in -3_i32..=17, height in -3_i32..=17) {
+        let rect = [x, y, x.saturating_add(width), y.saturating_add(height)];
+        let drawn = grip(left, rect);
+        if width <= 0 || height <= 0 {
+            let drawn = drawn.expect("空の箱は描かない");
+            prop_assert!(!drawn.done && drawn.fills.is_empty() && drawn.glyphs.is_empty());
+        } else if width.min(height) <= 2 && width != height {
+            prop_assert!(drawn.is_none());
+        } else {
+            let drawn = drawn.expect("17 までは描く");
+            prop_assert!(drawn.done && drawn.rect == rect);
+            prop_assert_eq!(drawn.fills, vec![(rect, FACE)]);
+        }
+    }
+
+    #[test]
+    fn a_grip_has_a_largest_side(left in any::<bool>(), side in 18_i32..100) {
+        prop_assert!(grip(left, [0, 0, side, side]).is_none());
     }
 }

@@ -16,6 +16,7 @@ pub mod cases;
 pub mod dllversion;
 pub mod encoding;
 pub mod error;
+pub mod exception;
 pub mod guest;
 pub mod invoke;
 pub mod portable;

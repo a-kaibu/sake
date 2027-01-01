@@ -159,16 +159,16 @@ impl Shaders {
         let Uniform { name, kind, length } = target.uniform;
         let fits = match put.shape {
             // 整数には小数を置けない。真偽には置ける。
-            Shape::Floats(count) => kind.shape().is_none() && !matches!(kind.base(), Kind::Int) && *kind != Kind::Sampler2D && usize::from(kind.components()) == count,
+            Shape::Floats(count) => kind.shape().is_none() && !matches!(kind.base(), Kind::Int) && !kind.is_sampler() && usize::from(kind.components()) == count,
             // 整数を置けるのは、テクスチャの単位を選ぶ `sampler2D` と、整数と真偽。
-            Shape::Integers(count) => (*kind == Kind::Sampler2D || matches!(kind.base(), Kind::Int | Kind::Bool)) && usize::from(kind.components()) == count,
+            Shape::Integers(count) => (kind.is_sampler() || matches!(kind.base(), Kind::Int | Kind::Bool)) && usize::from(kind.components()) == count,
             Shape::Matrix { columns, rows, .. } => kind.shape() == Some((columns, rows)),
         };
         if fixed(name) || !fits || (length.is_none() && count > 1) {
             return Err(GlError::InvalidOperation);
         }
         // 単位の外の番号は、何も置かずに誤りにする。
-        if *kind == Kind::Sampler2D && put.words.iter().take(count.min(target.left)).any(|&word| word >= IMAGE_UNITS) {
+        if kind.is_sampler() && put.words.iter().take(count.min(target.left)).any(|&word| word >= IMAGE_UNITS) {
             return Err(GlError::InvalidValue);
         }
         let size = usize::from(kind.components());

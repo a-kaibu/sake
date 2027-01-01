@@ -1,5 +1,5 @@
 //! ベクタ化されたハンドラ (AddVectoredExceptionHandler・AddVectoredContinueHandler) の二つの一覧。呼び方は sake の
-//! `kernel32::seh::vectored`。順と答えの扱いは Windows 実機で測った (guest/vectored.golden)。
+//! [`super::handlers`]。順と答えの扱いは Windows 実機で測った (guest/vectored.golden)。
 
 #[cfg(kani)]
 mod proofs;

@@ -10,11 +10,11 @@ use sake_winapi::portable::{IconInfoOut, Portable};
 use sake_winapi::step::{Operation, Step};
 use sake_winapi::word::{FALSE, TRUE, Word};
 
-use super::{Colors, GetIconInfo, Planes, Reading, View, Writing, copied, planes_of};
+use super::{Colors, GetIconInfo, Planes, Reading, View, Writing, copied, listed, planes_of};
 use crate::captionicons::CaptionIcons;
 use crate::cases::User32Case;
 use crate::cursors::calls::{SharedCursors, SharedHandles};
-use crate::cursors::{ARROW, Cursor, Cursors, Hcursor, IconSize, Picture, Xor};
+use crate::cursors::{ARROW, Cursor, Cursors, Hcursor, IconSize, Mono, Picture, Xor};
 use crate::testing::guest_of;
 
 const W: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
@@ -52,6 +52,15 @@ fn reading<'a>(cursors: &'a Cursors, made: &'a CaptionIcons) -> Reading<'a> {
 }
 
 #[test]
+fn a_created_icon_is_listed_but_not_shown_by_get_icon_info() {
+    let mut cursors = Cursors::default();
+    let made = CaptionIcons::default();
+    let icon = cursors.create_icon(Picture::Mono(Mono { size: (8, 1), planes: [vec![0x0F, 0], vec![0xF0, 0]] })).unwrap();
+    assert_eq!(copied(&reading(&cursors, &made), icon), Err(User32Case::SystemCursorPlanes));
+    assert_eq!(listed(&reading(&cursors, &made), icon).unwrap().map(|planes| (planes.size, planes.tall, planes.colors)), Some(((8, 1), 2, Colors::None)));
+}
+
+#[test]
 fn undrawn_pictures_are_refused() {
     let mut cursors = Cursors::default();
     let made = CaptionIcons::default();
@@ -69,6 +78,16 @@ fn undrawn_pictures_are_refused() {
 }
 
 proptest! {
+    #[test]
+    fn a_listed_created_icon_stacks_both_planes(and: [u8; 2], xor: [u8; 2]) {
+        let mut cursors = Cursors::default();
+        let made = CaptionIcons::default();
+        let icon = cursors.create_icon(Picture::Mono(Mono { size: (16, 1), planes: [and.to_vec(), xor.to_vec()] })).unwrap();
+        let planes = listed(&reading(&cursors, &made), icon).unwrap().unwrap();
+        let bit = |bytes: [u8; 2]| (0u32..16).map(|at| if u16::from_be_bytes(bytes).wrapping_shl(at) & 0x8000 == 0 { B } else { W }).collect::<Vec<_>>();
+        prop_assert_eq!(planes.mask, [bit(and), bit(xor)].concat());
+    }
+
     /// 無いハンドルは何も書かずに ERROR_INVALID_CURSOR_HANDLE。在るハンドルは作ったビットマップのハンドルと熱点を書いて TRUE。
     #[test]
     fn the_info_names_the_made_bitmaps(mask in any::<u32>(), color in any::<u32>(), x in 0_i32..64, y in 0_i32..64) {

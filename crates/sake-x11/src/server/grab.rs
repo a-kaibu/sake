@@ -118,6 +118,35 @@ impl Server {
         Ok(())
     }
 
+    /// `ChangeActivePointerGrab`。掴んでいる接続だけが、掴んだ時刻より後の時刻で、受ける出来事を替える。
+    pub(super) fn change_active_pointer_grab(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let cursor = fields.u32()?;
+        let time = fields.u32()?;
+        let events = u32::from(fields.u16()?);
+        fields.skip(2)?;
+        fields.done()?;
+        if events & !POINTER_EVENTS.0 != 0 {
+            return Err(Fail::Error(Code::Value, events));
+        }
+        if cursor != 0 && !self.resources.cursor(cursor) {
+            return Err(Fail::Error(Code::Cursor, cursor));
+        }
+        let time = if time == 0 { self.time } else { time };
+        if later(time, self.time) || later(self.grabs.pointer_since, time) {
+            return Ok(());
+        }
+        let events = EventMask(events);
+        if events.intersects(mask::MOTION_HINT.or(mask::KEYMAP)) {
+            return Err(Fail::Unsupported(Unsupported::Argument(30)));
+        }
+        if let Some(held) = self.grabs.pointer.as_mut()
+            && held.client == client
+        {
+            held.events = events;
+        }
+        Ok(())
+    }
+
     /// 掴みの要求の欄を、Xorg の調べる順 (キーボードの止め方、ポインタの止め方、`owner_events`、ウィンドウ) に確かめる。
     /// 欄の止め方は、ポインタ、キーボードの順。
     fn wanted(&self, held: Held, owner_events: u8, [pointer, keyboard]: [u8; 2], time: u32) -> Result<Wanted, Fail> {

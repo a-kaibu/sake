@@ -17,7 +17,7 @@ fn element(values: &[[u32; 4]], register: usize, kind: Kind) -> Vec<Value> {
     let mut made = Vec::new();
     for column in values.iter().skip(register).take(columns) {
         for &word in column.iter().take(rows) {
-            made.push(if kind.base() == Kind::Float && kind != Kind::Sampler2D {
+            made.push(if kind.base() == Kind::Float && !kind.is_sampler() {
                 Value::Wrapped(f32::from_bits(word))
             } else {
                 Value::Int(word.cast_signed())

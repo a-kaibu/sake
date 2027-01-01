@@ -21,6 +21,13 @@ impl Server {
         Ok(())
     }
 
+    pub(super) fn list_extensions(&mut self, client: Client, fields: &Fields<'_>) -> Result<(), Fail> {
+        fields.done()?;
+        // 名前は長さの 1 バイトに続けて並ぶ。
+        self.reply(client, 1, |out| out.zeros(24).u8(12).raw(b"BIG-REQUESTS").zeros(3));
+        Ok(())
+    }
+
     /// BIG-REQUESTS の要求。0 番 (Enable) の後は、長さの欄が 0 の要求の次の 4 バイトを長さと読む。
     pub(super) fn big_requests(&mut self, client: Client, minor: u8, fields: &Fields<'_>) -> Result<(), Fail> {
         if minor != 0 {

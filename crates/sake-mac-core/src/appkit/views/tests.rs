@@ -1,5 +1,7 @@
 //! 部品の木と窓。
 
+mod covering;
+
 use proptest::prelude::*;
 
 use sake_scene::{Kind as Role, Text};
@@ -85,7 +87,7 @@ proptest! {
     #[test]
     fn a_first_responder_selects_the_whole_field(first in prop::collection::vec(any::<u16>(), 0..4), typed in prop::collection::vec(any::<u16>(), 1..4)) {
         let mut screen = Screen::default();
-        screen.open(Opening { window: 1, content: 2, style: 0 });
+        screen.open(Opening { window: 1, content: 2, style: 1 });
         screen.place(3, Kind::Field { value: first, caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
         screen.place(4, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::LABEL, ink: Ink::default() });
         for child in [3, 4] {
@@ -211,7 +213,7 @@ proptest! {
     #[test]
     fn typing_goes_to_the_only_field(typed in "[ -~]{0,12}", more in "[ -~]{1,12}") {
         let mut screen = Screen::default();
-        screen.open(Opening { window: 1, content: 2, style: 0 });
+        screen.open(Opening { window: 1, content: 2, style: 1 });
         screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
         screen.place(4, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action: 8 }, bezel: 0, toggle: Toggle::Two(false), look: Look::Push });
         for child in [3, 4] {
@@ -278,7 +280,7 @@ proptest! {
     #[test]
     fn an_action_without_a_target_starts_at_the_first_responder(focused in any::<bool>()) {
         let mut screen = Screen::default();
-        screen.open(Opening { window: 1, content: 2, style: 0 });
+        screen.open(Opening { window: 1, content: 2, style: 1 });
         screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
         screen.place(4, Kind::View);
         let added = screen.add(Child { parent: 2, child: 3 }) && screen.add(Child { parent: 2, child: 4 });

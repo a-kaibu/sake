@@ -163,6 +163,9 @@ impl<M: Machine> Processes<M> {
         }
         self.steps = self.steps.saturating_add(steps);
         self.used = self.used.saturating_add(steps);
+        if let Some(signal) = ringing::overran(&mut task.process, &mut task.signals)? {
+            return Ok(Step::Over(End::Signaled(signal)));
+        }
         match stop {
             Stop::Budget => Ok(Step::Again),
             Stop::Resume => Self::resume(memories, task),
