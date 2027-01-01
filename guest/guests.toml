@@ -1152,6 +1152,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipbres"
+about = "資源のビットマップから作る GDI+ の絵 (GdipCreateBitmapFromResource) の形と画素を測るゲスト (`guest/gdipbres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiplg"
 about = "GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。"
 golden = true
@@ -16735,6 +16741,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpageicon"
+about = "comctl32 の PropertySheetA の、ページのアイコンの指定を問うゲスト (`guest/sheetpageicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "tabicon"
 about = "像の一覧を持つ SysTabControl32 の描画と位置を問うゲスト (`guest/tabicon.c`)。"
 golden = true
@@ -19135,6 +19147,13 @@ codepage = 1252
 [[guest]]
 name = "dwgdi1"
 about = "DirectWrite: IDWriteGdiInterop1 の CreateFontFromLOGFONT と GetFontSignature (`guest/dwgdi1.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "regclass"
+about = "レジストリのキーのクラスの名前 (`guest/regclass.c`)。"
 golden = true
 exit = 42
 codepage = 1252

@@ -157,6 +157,21 @@ proptest! {
     }
 
     #[test]
+    fn arm_register_sets_are_bounded(kind in prop_oneof![Just(1_u64), Just(2), 0x400_u64..0x410, 0_u64..0x300, any::<u64>()], length in prop_oneof![0_u64..600, any::<u64>()], general in 0_usize..280) {
+        let fits = |size: usize| usize::try_from(length).map_or(size, |length| length.min(size));
+        let bounded = |slot: u64, set: Regset, size: usize| if length.is_multiple_of(slot) { Ok((set, fits(size))) } else { Err(Errno::Invalid) };
+        let expected = match kind {
+            1 => bounded(8, Regset::General, general),
+            2 => bounded(4, Regset::Float, 528),
+            0x401 => bounded(8, Regset::ThreadLocal, 16),
+            0x402 | 0x403 => Ok((Regset::Unmeasured, 0)),
+            0x404 => bounded(4, Regset::CallNumber, 4),
+            _ => Err(Errno::Invalid),
+        };
+        prop_assert_eq!(register_set(Layout::Arm64, Range { kind, length }, general), expected);
+    }
+
+    #[test]
     fn calls_are_described(instruction: u64, stack: u64, number: u64, arguments: [u64; 6], value in prop_oneof![-5000_i64..10, any::<i64>()]) {
         let place = Place { architecture: 3, instruction, stack };
         let none = described(place, Called::None);
@@ -186,14 +201,14 @@ proptest! {
     }
 
     #[test]
-    fn only_popf_and_iret_load_the_trap_flag(prefixes in proptest::collection::vec(prop_oneof![Just(0x66_u8), Just(0x67), Just(0xF3), Just(0x2E), Just(0x64), Just(0x40), Just(0x48), Just(0x4F)], 0..5), opcode in any::<u8>().prop_filter("接頭辞でない命令", |byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)), rest: Vec<u8>, layout in prop_oneof![Just(Layout::I386), Just(Layout::X64)]) {
+    fn only_popf_and_iret_load_the_trap_flag(prefixes in proptest::collection::vec(prop_oneof![Just(0x66_u8), Just(0x67), Just(0xF3), Just(0x2E), Just(0x64), Just(0x40), Just(0x48), Just(0x4F)], 0..5), opcode in any::<u8>().prop_filter("接頭辞でない命令", |byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)), rest: Vec<u8>, layout in prop_oneof![Just(Layout::I386), Just(Layout::X64), Just(Layout::Arm64)]) {
         let mut code = prefixes.clone();
         code.push(opcode);
         code.extend(rest);
         let loads = layout.loads_flags(&code);
         // (32 ビットの 0x40-0x4F は inc と dec の命令)
         let hidden = layout == Layout::I386 && prefixes.iter().any(|byte| (0x40..=0x4F).contains(byte));
-        prop_assert_eq!(loads, !hidden && (opcode == 0x9D || opcode == 0xCF));
+        prop_assert_eq!(loads, layout != Layout::Arm64 && !hidden && (opcode == 0x9D || opcode == 0xCF));
         let cut = layout.loads_flags(&prefixes);
         prop_assert!(!cut);
     }

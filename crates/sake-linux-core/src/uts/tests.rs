@@ -43,4 +43,14 @@ proptest! {
         prop_assert_eq!(hosts.names(child), None);
         prop_assert_eq!(hosts.members().collect::<Vec<_>>(), vec![10]);
     }
+
+    #[test]
+    fn a_renumbered_thread_keeps_its_names(former in 3_u32..100) {
+        let mut hosts = Hosts::default();
+        hosts.create(former, Place::INITIAL, Names { node: b"a".to_vec(), domain: b"b".to_vec() });
+        let number = hosts.number(former);
+        hosts.renumber(Renumbering { from: former, to: 2 });
+        prop_assert_eq!(hosts.number(2), number);
+        prop_assert_eq!(hosts.number(former), None);
+    }
 }
