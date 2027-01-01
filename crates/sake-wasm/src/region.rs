@@ -27,6 +27,8 @@ use crate::translate::touches_empty;
 
 mod loops;
 pub(crate) use self::loops::{Seen, loop_selection};
+mod trace;
+pub(crate) use self::trace::Inlined;
 
 /// ブロックを領域にまとめるか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,19 +71,25 @@ pub(crate) struct Selection<A = u32> {
     pub(crate) continuation: Option<Continuation<A>>,
     /// 行き先を命令で決めないブロック (間接の呼び出しと分岐) の、番地を比べて領域の中で移る先 (ブロックの先頭, 行き先の番地)。
     pub(crate) guards: Vec<(A, A)>,
+    /// 呼び出し先の写しを並びに挟んだ領域なら、その並びの戻り先。そのとき `starts` は番地の順でなく並びの順。
+    pub(crate) inlined: Option<Inlined>,
 }
 
 impl<A> Selection<A> {
     /// 入口だけの領域。復帰先へのつなぎは持たない。
     pub(crate) fn single(entry: A) -> Selection<A> {
-        Selection { starts: vec![entry], continuation: None, guards: Vec::new() }
+        Selection { starts: vec![entry], continuation: None, guards: Vec::new(), inlined: None }
     }
 }
 
 impl<A: PartialEq> Selection<A> {
     /// 直接の分岐でたどれるブロックの先頭 (検査して戻る継続先の他)。継続先へ移る道を書かない module のためのもの。
     pub(crate) fn direct_starts(self) -> Vec<A> {
-        let Selection { mut starts, continuation, guards: _ } = self;
+        let Selection { mut starts, continuation, guards: _, inlined } = self;
+        if let Some(inlined) = inlined {
+            let mut own = inlined.callee.iter();
+            starts.retain(|_| own.next() != Some(&true));
+        }
         starts.retain(|start| continuation.as_ref().is_none_or(|plan| plan.target != *start));
         starts
     }
@@ -110,7 +118,7 @@ pub fn starts<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, l
 /// 復帰が実際に移る番地は生成コードで照合する (継続先を仮定しない)。
 ///
 /// # 契約
-/// - 後: 先頭はアドレスの順に並び重ならず、`entry` から始まる。継続先の他は `entry` から領域の中の前への分岐でたどれ、どれも `gate` の外で、終わりまでが `entry` の頁かその次の頁にある。継続先の他の、領域の中の後ろへの分岐は `entry` へのものと、[`Inner::Looped`] の自分へのものだけ @test(a_region_holds_only_blocks_the_tier_can_join) @test(a_loop_of_many_blocks_is_one_region) @test(a_resume_is_not_a_static_call_target) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
+/// - 後: 並び ([`Selection::inlined`]) でなければ、先頭はアドレスの順に並び重ならず、`entry` から始まる。継続先の他は `entry` から領域の中の前への分岐でたどれ、どれも `gate` の外で、終わりまでが `entry` の頁かその次の頁にある。継続先の他の、領域の中の後ろへの分岐は `entry` へのものと、[`Inner::Looped`] の自分へのものだけ @test(a_region_holds_only_blocks_the_tier_can_join) @test(a_loop_of_many_blocks_is_one_region) @test(a_resume_is_not_a_static_call_target) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
 pub(crate) fn chosen<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>>(entry: A, gate: Option<Gate<A>>, outline: F, inner: Inner) -> Selection<A> {
     let mut finder = Finder::<A, P, F> { entry, page: P::holding(entry), gate, outline };
     let near = joinable(finder.forward(), entry, inner);
@@ -128,7 +136,13 @@ pub(crate) fn chosen<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>
         starts.push(plan.target);
         starts.sort_unstable();
     }
-    Selection { starts, continuation, guards: Vec::new() }
+    // 入口だけの 32 ビットの領域が呼び出しで終わるなら、短い呼び出し先を挟んだ並びにする。
+    if inner == Inner::Apart && starts.len() == 1
+        && let Some(traced) = finder.trace()
+    {
+        return traced;
+    }
+    Selection { starts, continuation, guards: Vec::new(), inlined: None }
 }
 
 /// 外形 `near` から、内側の周の先頭を除く (近い順のまま)。[`Inner::Looped`] は、自分へだけ戻るブロックを残す。
