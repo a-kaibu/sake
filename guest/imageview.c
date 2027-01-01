@@ -180,6 +180,16 @@ static void part(const char *name, HANDLE mapping, DWORD access, DWORD low, SIZE
     }
 }
 
+/* 像を置いている間のファイルを、書くために開く・消す。 */
+static void held_file(void) {
+    HANDLE file = CreateFileW(L"img.bin", 0x40000000u, 3, NULL, 3, 0x80, NULL);
+    value("write_open", file != INVALID);
+    if (file != INVALID) {
+        value("write_closed", CloseHandle(file));
+    }
+    value("deleted", DeleteFileW(L"img.bin"));
+}
+
 /* 大きさ 1 の見え方が置く範囲、外して置き直したとき・別の写像の番地。 */
 static void again(HANDLE mapping, const unsigned char *first) {
     const unsigned char *view;
@@ -202,15 +212,6 @@ static void again(HANDLE mapping, const unsigned char *first) {
     held_file();
 }
 
-/* 像を置いている間のファイルを、書くために開く・消す。 */
-static void held_file(void) {
-    HANDLE file = CreateFileW(L"img.bin", 0x40000000u, 3, NULL, 3, 0x80, NULL);
-    value("write_open", file != INVALID);
-    if (file != INVALID) {
-        value("write_closed", CloseHandle(file));
-    }
-    value("deleted", DeleteFileW(L"img.bin"));
-}
 
 /* ImageNtHeader が断るもの。 */
 static void headers(void) {
