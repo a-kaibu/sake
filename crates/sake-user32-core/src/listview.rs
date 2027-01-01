@@ -17,6 +17,7 @@ pub mod edits;
 pub mod ex;
 pub mod face;
 pub mod images;
+pub mod items_face;
 pub mod keyboard;
 pub mod keys;
 pub mod layout;

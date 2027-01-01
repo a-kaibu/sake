@@ -123,5 +123,6 @@ pub(super) fn set_extended(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: ExCh
     let (new, header) = images::restyled(styled, change).map_err(|case| unsupported(API, case))?;
     list.extended = new;
     list.header = header;
+    list.spaced = true;
     Ok(Reply::Return(old.flags))
 }

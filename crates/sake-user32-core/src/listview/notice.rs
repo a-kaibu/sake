@@ -155,6 +155,8 @@ pub struct Ask {
     pub text: bool,
     /// 像の番号を問うなら、答えを書く呼び出し側の欄の番地 (問わなければ 0)。
     pub image: u32,
+    /// 知らせの iImage に入れておく値。
+    pub number: u32,
 }
 
 /// 知らせを送る一覧。
@@ -257,7 +259,7 @@ pub fn ask_bytes(list: &Sender<'_>, ask: Ask) -> Option<Vec<u8>> {
     let text = if ask.text { LVIF_TEXT } else { 0 };
     let asked = if ask.image == 0 { text } else { text | LVIF_IMAGE };
     let code = if list.unicode { LVN_GETDISPINFOW } else { LVN_GETDISPINFOA };
-    let mut head = vec![list.hwnd, list.id, code, asked, ask.item, ask.subitem, 0, 0, ask.buffer, ask.room, 0, param];
+    let mut head = vec![list.hwnd, list.id, code, asked, ask.item, ask.subitem, 0, 0, ask.buffer, ask.room, ask.number, param];
     head.extend_from_slice(&[0; ITEM_REST]);
     Some(words(&head))
 }
