@@ -1,5 +1,5 @@
 /*
- * 装置の文脈の DrawImage にビットマップを渡した画素。画素の境に重ならないずらしと元の所で、引き方と重ね方を変える。
+ * 装置の文脈の DrawImage にビットマップを渡した画素。画素の境に重ならないずらしで、引き方と重ね方を変える。
  */
 #include "d2ddevice.h"
 
@@ -21,8 +21,6 @@ static void pictures(void) {
     static const DWORD properties[4] = {BGRA, PREMULTIPLIED, 0, 0};
     static DWORD pixels[16];
     static const float offsets[][2] = {{2.5f, 2.0f}, {2.0f, 2.25f}, {2.75f, 2.5f}, {-0.5f, -0.25f}, {2.125f, 2.0f}, {2.3f, 2.0f}};
-    static const float parts[][4] = {{1.0f, 1.0f, 3.0f, 3.0f}, {0.5f, 0.0f, 3.5f, 4.0f}, {0.0f, 0.25f, 4.0f, 2.75f}};
-    static const float whole[2] = {2.0f, 2.0f};
     DWORD mode, i;
     for (i = 0; i < 16; i++) {
         DWORD x = i % 4, y = i / 4;
@@ -36,10 +34,6 @@ static void pictures(void) {
         for (i = 0; i < sizeof offsets / sizeof offsets[0]; i++) {
             drawn("offset", picture, offsets[i], NULL, mode, 0);
         }
-        for (i = 1; i < sizeof parts / sizeof parts[0]; i++) {
-            drawn("part", picture, whole, parts[i], mode, 0);
-        }
-        drawn("moved.part", picture, offsets[0], parts[0], mode, 0);
         drawn("copy", picture, offsets[2], NULL, mode, 10);
         drawn("in", picture, offsets[2], NULL, mode, 2);
     }

@@ -6,6 +6,7 @@ extern crate flux_core;
 
 pub mod arc;
 pub mod blend;
+pub mod between;
 pub mod blit;
 pub mod brush;
 pub mod chord;
