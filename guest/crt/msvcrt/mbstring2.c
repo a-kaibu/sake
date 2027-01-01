@@ -1,0 +1,234 @@
+#include "internal.h"
+
+/* ---- 多バイトの文字列の比べ・写し・大文字小文字 ------------------------------------------------ */
+
+typedef unsigned char mbchar;
+
+#define COMPARE_ERROR 0x7FFFFFFF
+
+/* 大文字を小文字にした文字の値。932 は全角の英字も変える。 */
+static unsigned int mb_lower(unsigned int c) {
+    if (c < 0x100) {
+        return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
+    }
+    return _getmbcp() == 932 && c >= 0x8260 && c <= 0x8279 ? c + 0x21 : c;
+}
+
+static unsigned int mb_upper(unsigned int c) {
+    if (c < 0x100) {
+        return c >= 'a' && c <= 'z' ? c - ('a' - 'A') : c;
+    }
+    return _getmbcp() == 932 && c >= 0x8281 && c <= 0x829A ? c - 0x21 : c;
+}
+
+/* 文字を順に比べる。比べる長さは chars 文字と bytes バイトのどちらか先に尽きる方まで。 */
+static int compare(const mbchar *a, const mbchar *b, size_t chars, size_t bytes, int fold) {
+    size_t a_width;
+    size_t b_width;
+    unsigned int x;
+    unsigned int y;
+    if (a == NULL || b == NULL) {
+        invalid_parameter();
+        return COMPARE_ERROR;
+    }
+    while (chars != 0 && bytes != 0) {
+        x = mb_read(a, &a_width);
+        y = mb_read(b, &b_width);
+        /* 残りのバイトに入らない二バイトの文字は、終わりと同じ。 */
+        if (a_width > bytes) {
+            x = 0;
+        }
+        if (b_width > bytes) {
+            y = 0;
+        }
+        if (fold) {
+            x = mb_lower(x);
+            y = mb_lower(y);
+        }
+        if (x != y) {
+            return x < y ? -1 : 1;
+        }
+        if (x == 0) {
+            break;
+        }
+        a += a_width;
+        b += b_width;
+        chars--;
+        bytes -= bytes == (size_t)-1 ? 0 : a_width;
+    }
+    return 0;
+}
+
+int _mbscmp(const mbchar *a, const mbchar *b) {
+    return compare(a, b, (size_t)-1, (size_t)-1, 0);
+}
+
+int _mbsicmp(const mbchar *a, const mbchar *b) {
+    return compare(a, b, (size_t)-1, (size_t)-1, 1);
+}
+
+int _mbsncmp(const mbchar *a, const mbchar *b, size_t count) {
+    return count == 0 ? 0 : compare(a, b, count, (size_t)-1, 0);
+}
+
+int _mbsnicmp(const mbchar *a, const mbchar *b, size_t count) {
+    return count == 0 ? 0 : compare(a, b, count, (size_t)-1, 1);
+}
+
+int _mbsnbcmp(const mbchar *a, const mbchar *b, size_t bytes) {
+    return bytes == 0 ? 0 : compare(a, b, (size_t)-1, bytes, 0);
+}
+
+int _mbsnbicmp(const mbchar *a, const mbchar *b, size_t bytes) {
+    return bytes == 0 ? 0 : compare(a, b, (size_t)-1, bytes, 1);
+}
+
+/* ---- 写す・つなぐ ---- */
+
+mbchar *_mbscpy(mbchar *to, const mbchar *from) {
+    memcpy(to, from, strlen((const char *)from) + 1);
+    return to;
+}
+
+mbchar *_mbscat(mbchar *to, const mbchar *from) {
+    _mbscpy(to + strlen((const char *)to), from);
+    return to;
+}
+
+/* count 文字を写し、足りない文字の数だけ 0 を書く (終わりの 0 は足りないときだけ)。 */
+mbchar *_mbsncpy(mbchar *to, const mbchar *from, size_t count) {
+    mbchar *out = to;
+    size_t width;
+    while (count != 0 && mb_read(from, &width) != 0) {
+        memcpy(out, from, width);
+        out += width;
+        from += width;
+        count--;
+    }
+    memset(out, 0, count);
+    return to;
+}
+
+/* count バイトを写し、残りは 0。二バイトの文字を半分にしない。 */
+mbchar *_mbsnbcpy(mbchar *to, const mbchar *from, size_t count) {
+    size_t used = bytes_of(from, chars_in(from, count));
+    memcpy(to, from, used);
+    memset(to + used, 0, count - used);
+    return to;
+}
+
+static mbchar *append(mbchar *to, const mbchar *from, size_t bytes) {
+    mbchar *end = to + strlen((const char *)to);
+    memcpy(end, from, bytes);
+    end[bytes] = 0;
+    return to;
+}
+
+mbchar *_mbsncat(mbchar *to, const mbchar *from, size_t count) {
+    return append(to, from, bytes_of(from, count));
+}
+
+mbchar *_mbsnbcat(mbchar *to, const mbchar *from, size_t count) {
+    return append(to, from, bytes_of(from, chars_in(from, count)));
+}
+
+mbchar *_mbsdup(const mbchar *s) {
+    size_t length;
+    mbchar *copy;
+    if (s == NULL) {
+        return NULL;
+    }
+    length = strlen((const char *)s) + 1;
+    copy = (mbchar *)malloc(length);
+    if (copy != NULL) {
+        memcpy(copy, s, length);
+    }
+    return copy;
+}
+
+/* ---- 置き換える ---- */
+
+static void write_char(mbchar *at, unsigned int c, size_t width) {
+    if (width == 2) {
+        at[0] = (mbchar)(c >> 8);
+        at[1] = (mbchar)c;
+    } else {
+        at[0] = (mbchar)c;
+    }
+}
+
+static mbchar *recase(mbchar *s, unsigned int (*change)(unsigned int)) {
+    mbchar *at = s;
+    size_t width;
+    unsigned int c;
+    if (s == NULL) {
+        invalid_parameter();
+        return NULL;
+    }
+    for (; (c = mb_read(at, &width)) != 0; at += width) {
+        write_char(at, change(c), width);
+    }
+    return s;
+}
+
+mbchar *_mbsupr(mbchar *s) {
+    return recase(s, mb_upper);
+}
+
+mbchar *_mbslwr(mbchar *s) {
+    return recase(s, mb_lower);
+}
+
+/* 先頭から limit バイトまでの文字を c にする。c が二バイトで入りきらないバイトは空白にする。 */
+static mbchar *fill(mbchar *s, unsigned int c, size_t chars, size_t limit) {
+    mbchar *at = s;
+    size_t width = c > 0xFF ? 2 : 1;
+    while (chars-- != 0 && *at != 0 && limit != 0) {
+        if (width == 2 && (at[1] == 0 || limit < 2)) {
+            *at = ' ';
+            break;
+        }
+        /* 二バイトの文字を一バイトで潰すと、残りのバイトは空白になる。 */
+        if (width == 1 && _ismbblead(*at) && at[1] != 0) {
+            at[1] = ' ';
+        }
+        write_char(at, c, width);
+        at += width;
+        limit -= width;
+    }
+    return s;
+}
+
+mbchar *_mbsnset(mbchar *s, unsigned int c, size_t count) {
+    return fill(s, c, count, (size_t)-1);
+}
+
+mbchar *_mbsnbset(mbchar *s, unsigned int c, size_t bytes) {
+    return fill(s, c, (size_t)-1, bytes);
+}
+
+mbchar *_mbsset(mbchar *s, unsigned int c) {
+    return fill(s, c, (size_t)-1, (size_t)-1);
+}
+
+/* 文字の順を逆にする (二バイトの文字の中の順は変えない)。 */
+mbchar *_mbsrev(mbchar *s) {
+    mbchar *at = s;
+    mbchar *left;
+    mbchar *right;
+    size_t width;
+    while (mb_read(at, &width) != 0) {
+        if (width == 2) {
+            mbchar first = at[0];
+            at[0] = at[1];
+            at[1] = first;
+        }
+        at += width;
+    }
+    for (left = s, right = at; right - left > 1; left++) {
+        mbchar byte = *--right;
+        *right = *left;
+        *left = byte;
+    }
+    return s;
+}

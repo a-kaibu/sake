@@ -159,6 +159,7 @@ typedef struct {
     /* strtok と wcstok の続きの位置。 */
     char *token;
     WCHAR *wide_token;
+    unsigned char *mb_token;
     /* _XcptFilter が関数を呼ぶ間の EXCEPTION_POINTERS (無ければ NULL)。 */
     void *pointers;
     /* 動いている catch の本体 (内側から) と、`throw;` が投げ直す例外の記録 (cxx.c)。 */

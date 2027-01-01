@@ -16870,6 +16870,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "crtmbstr"
+about = "msvcrt の多バイトの文字列 (_mbs*) のゲスト (`guest/crtmbstr.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtmbstr"
+about = "x64 の msvcrt の多バイトの文字列のゲスト (`guest/x64crtmbstr.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "crtfind"
 about = "msvcrt の _msize・_aligned_*・qsort_s・bsearch_s・_lfind・_lsearch・_memccpy・_swab・_strset・_rotl のゲスト (`guest/crtfind.c`)。"
 golden = true
