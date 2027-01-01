@@ -200,6 +200,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &relocate::ex::APIS,
     &resupdate::APIS,
     &seek::APIS,
+    &seh::APIS,
     &semaphore::APIS,
     &settings::APIS,
     &slots::APIS,

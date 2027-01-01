@@ -5,11 +5,11 @@
 //! (guest/threadexit.golden)。
 
 use sake::win::api::{Api, api};
-use sake_kernel32_core::thread::leaving::ExitThread;
+use sake_kernel32_core::thread::leaving::{ExitThread, Leaves};
 
 use crate::leaving::{Leavings, nothing};
 
 /// スレッドを終える関数。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "ExitThread", step(nothing, via Leavings) ExitThread),
+    api!(Kernel32, "ExitThread", step(nothing, via Leavings) Leaves<ExitThread>),
 ];

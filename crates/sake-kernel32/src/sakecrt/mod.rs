@@ -11,11 +11,14 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::seh::{failing, raising};
+use sake::win::kernel32::seh::raising;
 use sake::win::{Reply, state};
 
 use sake::win::kernel32::{park::benches, sync::critical};
 use sake_kernel32_core::{critical::calls::{SectionWait, section_wake}, wait::park::{ParkWait, park_enter, park_matching, park_wake}};
+use sake_kernel32_core::exception::raising::{RaiseStatus, ReportFailure};
+use sake_kernel32_core::thread::leaving::Leaves;
+use crate::leaving::Leavings;
 use crate::slots::tls_expand;
 use crate::wait::wait_refusal;
 use cases::CrtCase;
@@ -39,8 +42,8 @@ pub static APIS: [Api; 11] = [
     api!(Sake, "ParkMatching", pure(benches) park_matching),
     api!(Sake, "ParkWait", step(benches) ParkWait),
     api!(Sake, "ParkWake", pure(benches) park_wake),
-    api!(Sake, "RaiseStatus", portable raising),
-    api!(Sake, "ReportFailure", portable failing),
+    api!(Sake, "RaiseStatus", step(raising, via Leavings) Leaves<RaiseStatus>),
+    api!(Sake, "ReportFailure", step(raising, via Leavings) Leaves<ReportFailure>),
     api!(Sake, "TlsExpand", portable tls_expand),
     api!(Sake, "WaitRefusal", wait_refusal),
 ];

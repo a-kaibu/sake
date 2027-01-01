@@ -3,7 +3,7 @@
 use sake::win::api::{Api, api};
 use sake::win::kernel32::process_info::process_facts;
 use sake_kernel32_core::process::info;
-use sake_kernel32_core::thread::leaving::ExitProcess;
+use sake_kernel32_core::thread::leaving::{ExitProcess, Leaves};
 
 use crate::leaving::{Leavings, nothing};
 use crate::memory_of as memory;
@@ -18,5 +18,5 @@ pub static APIS: [Api; 9] = [
     api!(Kernel32, "GetStartupInfoW", pure(process_facts) info::get_startup_info_w),
     api!(Kernel32, "SetHandleCount", narrow pure(memory) info::set_handle_count),
     api!(Kernel32, "GetCurrentProcess", pure(memory) info::get_current_process),
-    api!(Kernel32, "ExitProcess", step(nothing, via Leavings) ExitProcess),
+    api!(Kernel32, "ExitProcess", step(nothing, via Leavings) Leaves<ExitProcess>),
 ];

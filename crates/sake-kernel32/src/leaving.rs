@@ -26,6 +26,7 @@ impl Port<Kernel32, Departure> for Leavings {
             Departure::Thread(code) => needs::end_thread(ctx, requests, code)?,
             Departure::Process(code) => needs::exit_process(ctx, requests, code)?,
             Departure::Fiber(record) => Reply::Fiber(record),
+            Departure::Deliver(request) => Reply::Seh(request),
         }))
     }
 

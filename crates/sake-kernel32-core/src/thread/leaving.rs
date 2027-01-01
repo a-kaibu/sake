@@ -1,4 +1,5 @@
-//! 呼んだ所へ戻らない関数 (`ExitThread`・`ExitProcess`・`SwitchToFiber`)。
+//! 呼んだ所へ戻らない関数。スレッドかプロセスを終える (`ExitThread`・`ExitProcess`)、ファイバーを替える (`SwitchToFiber`)、例外を配る
+//! ([`crate::exception::raising`]・[`crate::exception::debugger`])。
 //!
 //! 頼み [`Departure`] の答えは値が作れない型なので、戻った後の続きは書けない。
 
@@ -7,7 +8,10 @@ mod tests;
 
 use sake_mem::guest::Va;
 use sake_winapi::args::ExitNumber;
+use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::{Ask, Halt, Operation, Step};
+
+use crate::exception::requests::Request;
 
 /// 呼んだ所を離れる頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,6 +22,8 @@ pub enum Departure {
     Process(u32),
     /// 呼んだスレッドを、この記録のファイバーへ切り替える。
     Fiber(Va),
+    /// 例外を配るか、巻き戻す。呼んだ所へは、配送が戻すことがある。
+    Deliver(Request),
 }
 
 impl Ask for Departure {
@@ -25,58 +31,79 @@ impl Ask for Departure {
 }
 
 /// 離れる関数の一手。
-pub type Turn = Result<Step<Departure, ()>, Halt>;
+pub type Turn = Step<Departure, ()>;
+
+/// 離れる関数の、呼ばれたときの中身。
+pub trait Leave {
+    /// 引数の組。
+    type Args: PortableArgs;
+
+    /// 借りる状態。
+    type State<'a>;
+
+    /// 呼ばれたとき。
+    ///
+    /// # Errors
+    ///
+    /// 答えずに止まる訳。
+    fn leave(state: Self::State<'_>, args: Self::Args) -> Result<Turn, Halt>;
+}
+
+/// 離れる関数 `L`。離れた後の続きは無い。
+pub struct Leaves<L>(core::marker::PhantomData<L>);
+
+impl<L: Leave> Operation for Leaves<L> {
+    type Args = L::Args;
+    type State<'a> = L::State<'a>;
+    type Ask = Departure;
+    type Next = ();
+
+    fn start(state: L::State<'_>, args: L::Args) -> Result<Turn, Halt> {
+        L::leave(state, args)
+    }
+
+    fn resume(_: L::State<'_>, (): (), reply: core::convert::Infallible) -> Result<Turn, Halt> {
+        match reply {}
+    }
+}
+
+/// `departure` を頼む一手。
+pub(crate) const fn away(departure: Departure) -> Turn {
+    Step::Ask(departure, ())
+}
 
 /// `ExitThread(dwExitCode)`: 後始末と知らせの後で、呼んだスレッドを終える。
 pub struct ExitThread;
 
-impl Operation for ExitThread {
+impl Leave for ExitThread {
     type Args = (ExitNumber,);
     type State<'a> = ();
-    type Ask = Departure;
-    type Next = ();
 
-    fn start((): (), (code,): (ExitNumber,)) -> Turn {
-        Ok(Step::Ask(Departure::Thread(code.0), ()))
-    }
-
-    fn resume((): (), (): (), reply: core::convert::Infallible) -> Turn {
-        match reply {}
+    fn leave((): (), (code,): (ExitNumber,)) -> Result<Turn, Halt> {
+        Ok(away(Departure::Thread(code.0)))
     }
 }
 
 /// `ExitProcess(uExitCode)`: 後始末と知らせの後で、プロセスを終える。
 pub struct ExitProcess;
 
-impl Operation for ExitProcess {
+impl Leave for ExitProcess {
     type Args = (ExitNumber,);
     type State<'a> = ();
-    type Ask = Departure;
-    type Next = ();
 
-    fn start((): (), (code,): (ExitNumber,)) -> Turn {
-        Ok(Step::Ask(Departure::Process(code.0), ()))
-    }
-
-    fn resume((): (), (): (), reply: core::convert::Infallible) -> Turn {
-        match reply {}
+    fn leave((): (), (code,): (ExitNumber,)) -> Result<Turn, Halt> {
+        Ok(away(Departure::Process(code.0)))
     }
 }
 
 /// `SwitchToFiber(lpFiber)`: 呼んだスレッドをファイバーへ切り替える。呼んだ所へは、切り替え戻されたときに [`super::fiber::switch`] が戻す。
 pub struct SwitchToFiber;
 
-impl Operation for SwitchToFiber {
+impl Leave for SwitchToFiber {
     type Args = (Va,);
     type State<'a> = ();
-    type Ask = Departure;
-    type Next = ();
 
-    fn start((): (), (record,): (Va,)) -> Turn {
-        Ok(Step::Ask(Departure::Fiber(record), ()))
-    }
-
-    fn resume((): (), (): (), reply: core::convert::Infallible) -> Turn {
-        match reply {}
+    fn leave((): (), (record,): (Va,)) -> Result<Turn, Halt> {
+        Ok(away(Departure::Fiber(record)))
     }
 }
