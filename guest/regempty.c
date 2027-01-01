@@ -6,6 +6,7 @@
 
 typedef const unsigned short *WSTR;
 IMPORT LONG WINAPI RegCreateKeyExA(HANDLE key, LPCSTR name, DWORD reserved, LPCSTR class_name, DWORD options, DWORD access, LPVOID security, HANDLE *result, DWORD *disposition);
+IMPORT LONG WINAPI RegCreateKeyExW(HANDLE key, WSTR name, DWORD reserved, WSTR class_name, DWORD options, DWORD access, LPVOID security, HANDLE *result, DWORD *disposition);
 IMPORT LONG WINAPI RegOpenKeyExA(HANDLE key, LPCSTR name, DWORD options, DWORD access, HANDLE *result);
 IMPORT LONG WINAPI RegOpenKeyExW(HANDLE key, WSTR name, DWORD options, DWORD access, HANDLE *result);
 IMPORT LONG WINAPI RegSetValueExA(HANDLE key, LPCSTR name, DWORD reserved, DWORD type, const void *data, DWORD size);
@@ -65,6 +66,15 @@ static void create(const char *label, HANDLE given, LPCSTR name, DWORD access) {
     report("", given, result, key);
 }
 
+static void create_wide(const char *label, HANDLE given, WSTR name) {
+    HANDLE key = SENTINEL;
+    DWORD disposition = 0xeeeeeeeeu;
+    LONG result = RegCreateKeyExW(given, name, 0, 0, 0, KEY_ALL, 0, &key, &disposition);
+    put(label);
+    number("disposition", disposition);
+    report("", given, result, key);
+}
+
 void entry(void) {
     static const unsigned short empty[1] = {0};
     HANDLE root = 0, reader = 0;
@@ -90,6 +100,10 @@ void entry(void) {
     create("create.reader-empty", reader, "", KEY_ALL);
     create("create.opened-null", root, 0, KEY_ALL);
     create("create.user-null", HKCU, 0, KEY_ALL);
+    create_wide("create.w.user-empty", HKCU, empty);
+    create_wide("create.w.opened-empty", root, empty);
+    create_wide("create.w.opened-null", root, 0);
+    create_wide("create.w.user-null", HKCU, 0);
 
     RegCloseKey(reader);
     RegCloseKey(root);

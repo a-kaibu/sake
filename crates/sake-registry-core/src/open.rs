@@ -53,7 +53,7 @@ impl Keys<'_> {
 /// `RegOpenKeyEx(キー, 名前, options, access, 結果)`。
 ///
 /// # 契約
-/// - 拒む: 0・REG_OPTION_VOLATILE・REG_OPTION_OPEN_LINK のほかの options、[`Keys::view_start`] の拒む WOW64 の見え方、A 版で空の名前で予め決まったキーを開く、W 版の先頭が `\` の名前
+/// - 拒む: 0・REG_OPTION_VOLATILE・REG_OPTION_OPEN_LINK のほかの options、[`Keys::view_start`] の拒む WOW64 の見え方、W 版の先頭が `\` の名前
 ///   (どちらも Windows で測っていない)、読めない名前、[`walk`] の拒む名前、書けない受け取り先
 /// - 後: 名前の先のキーを `access` の権利で開いて `*result` にハンドルを書き 0 (終わりの `\` と続いた `\\` は飛ばす。空か NULL の名前は、
 ///   予め決まったキーならそのハンドルをそのまま、開いたキーなら同じキーの新しいハンドル)。失敗は `*result` を NULL にして、名前が無ければ
@@ -75,9 +75,6 @@ fn open_ex(keys: &mut Keys<'_>, chars: Chars, (key, name, options, access, resul
         return Err(refused(RegistryCase::UnmeasuredOpenOptions).into());
     }
     let name = keys.name(chars, name)?;
-    if chars == Chars::Ansi && name.is_empty() && key.0 >= PREDEFINED_FIRST {
-        return Err(refused(RegistryCase::PredefinedKeyEmptyName).into());
-    }
     let from = keys.opened_into(key, result)?.id;
     if name.is_empty()
         && let Some(same) = empty_name_handle(key.0)
