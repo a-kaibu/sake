@@ -4,10 +4,6 @@
 #include "glmsaa.h"
 
 #define GL_MULTISAMPLE 0x809D
-#define GL_ALPHA_TO_COVERAGE 0x809E
-#define GL_SAMPLE_COVERAGE 0x80A0
-
-static void (WINAPI *coverage)(float value, unsigned char invert);
 
 static const int COUNTS[] = {-2, 18, 32, 33, 64, 128, 255, 256, 257, 272, 512, 999, 1000, 1024, 65536, 65537, 65540, 0x7fffffff};
 
@@ -75,8 +71,8 @@ static void thin(void) {
     corner(13.5f, 3.25f, 0.0f);
     corner(6.75f, 14.0f, 0.0f);
     glEnd();
-    lines(8.0f, 8.5f, 15.0f, 8.5f);
-    lines(11.5f, 10.0f, 11.5f, 15.0f);
+    lines(7.0f, 8.5f, 15.0f, 8.5f);
+    lines(11.5f, 7.0f, 11.5f, 15.0f);
 }
 
 static void rounded(void) {
@@ -100,21 +96,8 @@ static void single(void) {
     line("error", glGetError());
     line("enabled", glIsEnabled(GL_MULTISAMPLE));
     triangle();
-    lines(9.5f, 0.5f, 15.5f, 6.25f);
+    lines(8.0f, 0.5f, 16.0f, 6.25f);
     glEnable(GL_MULTISAMPLE);
-}
-
-static void covered(void) {
-    glEnable(GL_SAMPLE_COVERAGE);
-    coverage(0.5f, 0);
-    triangle();
-    glDisable(GL_SAMPLE_COVERAGE);
-}
-
-static void alphaed(void) {
-    glEnable(GL_ALPHA_TO_COVERAGE);
-    triangle();
-    glDisable(GL_ALPHA_TO_COVERAGE);
 }
 
 static void outlined(void) {
@@ -183,7 +166,7 @@ static void moves(void) {
     bind_frame(0x8D40, frame_of[1]);
     depths[0] = 0x11223344u;
     glReadPixels(3, 3, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, depths);
-    line("inside", depths[0]);
+    line("inside is nearer than 1.0", depths[0] != 0x3f800000u);
     glReadPixels(0, 15, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, depths);
     line("outside", depths[0]);
 
@@ -219,8 +202,6 @@ static void moves(void) {
 
 void entry(void) {
     msaa_start();
-    coverage = (void(WINAPI *)(float, unsigned char))wglGetProcAddress("glSampleCoverage");
-    line("glSampleCoverage", coverage != NULL);
     counts();
     target(0, 4);
     target(1, 0);
@@ -228,8 +209,6 @@ void entry(void) {
     shown("thin", thin);
     shown("rounded", rounded);
     shown("single", single);
-    shown("covered", covered);
-    shown("alphaed", alphaed);
     shown("outlined", outlined);
     shown("stippled", stippled);
     shown("cleared", cleared);

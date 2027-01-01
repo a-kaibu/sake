@@ -14,6 +14,7 @@ use sake_core::end::Broken;
 use super::job::Job;
 use super::pixels::{self, Rows};
 use super::{Refusal, refusal};
+use crate::error::GlError;
 use crate::driver::Stage;
 use crate::driver::calls::Wgl;
 use crate::driver::surfacing::{Surfaced, Surfacing};
@@ -147,6 +148,15 @@ fn read_rows(context: &crate::context::Context, frame: &Frame, active: &Active) 
 fn access(state: &mut Wgl<'_>, active: Active) -> Result<Asked, Refusal> {
     let (_, touch, way) = manner(&active);
     let Some((context, shared)) = state.driver.current_state(state.thread) else { return Ok(None) };
+    let resolving = match &active.job {
+        Job::Read(_) | Job::Copy { .. } | Job::Whole(..) | Job::Part(..) => true,
+        Job::Blit(blit) => blit.is_scaled(),
+        _ => false,
+    };
+    if resolving && framebuffer::reads_samples(context, shared) {
+        context.record(GlError::InvalidOperation);
+        return Ok(None);
+    }
     if context.framebuffers.current(way).is_some() {
         let snapshot = manner(&active).0;
         let mut active = active;

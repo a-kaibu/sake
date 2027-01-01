@@ -40,6 +40,16 @@ impl Frame {
         frame
     }
 
+    /// この面が持つ標本の、画素の中心からの位置。描く形はその位置で画素に掛かるかを決める。
+    ///
+    /// # 契約
+    /// - 後: [`Frame::sample`] が同じ値を返す @test(images_go_in_and_out)
+    #[must_use]
+    pub(crate) const fn sampling(mut self, sample: Option<[i8; 2]>) -> Frame {
+        self.sample = sample;
+        self
+    }
+
     /// 面の中身。
     ///
     /// # 契約

@@ -1,5 +1,6 @@
 //! 多角形の中と縁を塗る。
 
+use crate::shape::grid::{Spot, Sub};
 use crate::state::unit_coords;
 use super::*;
 
@@ -43,13 +44,24 @@ impl Painter<'_> {
         Post { spot: self.window.spot(corner.clip), depth: self.window.depth(z) }
     }
 
+    /// 画素に掛かるかと奥行きを決める角。複数の標本の面では、標本の位置が画素の中心に来るようにずらす。色と座標の平面はずらさない。
+    ///
+    /// # 契約
+    /// - 後: 一つの標本の面では [`Painter::post`] @test(sake::guests gl2msaa::the_default_host_matches_windows)
+    pub(super) fn covering(&self, corner: &Corner) -> Post {
+        let post = self.post(corner);
+        let Some([across, up]) = self.sample else { return post };
+        let shifted = |at: Sub, by: i8| Sub(at.0.saturating_sub(i64::from(by).saturating_mul(16)));
+        Post { spot: Spot { x: shifted(post.spot.x, across), y: shifted(post.spot.y, up) }, ..post }
+    }
+
     /// 多角形の画素を、模様を通して書く。
     ///
     /// # 契約
     /// - 後: GL_POLYGON_STIPPLE が入っていれば、模様のビットの立つ画素だけ @test(sake-gl shape::tests::polygons_show_their_stipple)
     pub(super) fn tile(&mut self, fragment: &Fragment, worn: Option<&Worn>) {
         let row = self.groups.stipple.iter().cycle().nth(crate::number::index(fragment.y & 31)).copied().absent(Absent::Empty, 0);
-        if !self.has(Cap::PolygonStipple) || row >> (fragment.x & 31) & 1 != 0 {
+        if !(self.patterned && self.has(Cap::PolygonStipple)) || row >> (fragment.x & 31) & 1 != 0 {
             self.pen.put_on(fragment, worn);
         }
     }
@@ -72,14 +84,15 @@ impl Painter<'_> {
         let (plain, bounds, fogged, ties) = (self.lifted(depth), self.pen.bounds(), dressed && self.has(Cap::Fog), self.ties);
         for [second, third] in rest.array_windows() {
             self.lay_across([first, second, third]);
-            let posts = [first, second, third].map(|corner| self.post(corner));
+            let posts = [first, second, third].map(|corner| self.covering(corner));
+            let spots = [first, second, third].map(|corner| self.post(corner).spot);
             let colors = [first.color, second.color, third.color];
-            let sheet = (first.color != second.color || first.color != third.color).then(|| Sheet::new(posts.map(|post| post.spot), colors));
-            let mut loom = dressed.then(|| Loom::new((posts.map(|post| post.spot), ties), [first, second, third].map(|corner| corner.woven(self.first_unit())))).flatten();
+            let sheet = (first.color != second.color || first.color != third.color).then(|| Sheet::new(spots, colors));
+            let mut loom = dressed.then(|| Loom::new((spots, ties), [first, second, third].map(|corner| corner.woven(self.first_unit())))).flatten();
             if let Some(loom) = &loom {
                 // 速い道は、NICEST でなければ割る数の変わり方を書かない。
                 if quick.is_some() && self.groups.hints.get(HintTarget::PerspectiveCorrection) != HintMode::Nicest {
-                    let flat = Loom::new((posts.map(|post| post.spot), ties), [first, second, third].map(|corner| {
+                    let flat = Loom::new((spots, ties), [first, second, third].map(|corner| {
                         let [s, t, ..] = unit_coords(&corner.coords, self.first_unit());
                         [s, t, 1.0]
                     }));
@@ -91,7 +104,7 @@ impl Painter<'_> {
                     *self.slopes = loom.slopes();
                 }
             }
-            let fog = fogged.then(|| Sheet::new(posts.map(|post| post.spot), [first, second, third].map(|corner| [corner.fog; 4])));
+            let fog = fogged.then(|| Sheet::new(spots, [first, second, third].map(|corner| [corner.fog; 4])));
             triangle(posts, (bounds, ties), slant, |x, y, stored| {
                 let color = sheet.as_ref().map(|sheet| sheet.at(Point { x, y })).absent(Absent::Declined, first.color);
                 let fragment = Fragment { x, y, color, distance: stored.map(Distance::Stored).absent(Absent::Declined, plain), rounding, figure: Figure::Area };
@@ -163,7 +176,9 @@ impl Painter<'_> {
         self.counted = 0;
         for (at, ((from, to), lift)) in edges.iter().zip(edges.iter().cycle().skip(1)).zip(lifts).enumerate().filter(|(_, ((from, _), _))| from.edge) {
             let back = |corner: &Corner| Corner { color: zip(corner.color, scales, |color, scale| color / scale), ..*corner };
-            if looped && !self.has(Cap::Fog) {
+            if self.sample.is_some() {
+                self.ribbon([*from, *to]);
+            } else if looped && !self.has(Cap::Fog) {
                 self.segment([*from, *to], at == 0, lift);
             } else if looped || !thick {
                 self.stroke([*from, *to], lift, self.span());

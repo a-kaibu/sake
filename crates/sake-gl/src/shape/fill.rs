@@ -132,6 +132,36 @@ pub struct Slant {
     pub lift: Lift,
 }
 
+/// 画素の中心の奥行きを、三角形の平面から直に求めるもの。
+#[derive(Clone, Copy, Debug)]
+struct Level {
+    /// 一つ目の角の位置。
+    base: [f64; 2],
+    /// 一つ目の角の奥行きと、ずれ。
+    start: f64,
+    /// 右と上へ 1/256 画素の変わり方。
+    tilt: [f64; 2],
+}
+
+impl Level {
+    /// 三角形 `posts` の、塗り方 `slant` のもの。
+    fn new(posts: [Post; 3], slant: Slant) -> Level {
+        let [a, b, c] = posts.map(|post| [real(post.spot.x.0), real(post.spot.y.0), f64::from(post.depth)]);
+        let ([x0, y0, z0], [x1, y1, z1], [x2, y2, z2]) = (a, b, c);
+        let (bx, by, cx, cy) = (x1 - x0, y1 - y0, x2 - x0, y2 - y0);
+        let area = bx * cy - cx * by;
+        let tilt = [((z1 - z0) * cy - (z2 - z0) * by) / area, (bx * (z2 - z0) - cx * (z1 - z0)) / area];
+        Level { base: [x0, y0], start: z0 + f64::from(slant.lift.of(Tilt::new(posts))), tilt }
+    }
+
+    /// 画素 (x, y) の中心の奥行き。
+    fn at(&self, x: u32, y: u32) -> f32 {
+        let ([left, bottom], [across, up]) = (self.base, self.tilt);
+        let (x, y) = (f64::from(x) * 256.0 + 128.0 - left, f64::from(y) * 256.0 + 128.0 - bottom);
+        narrow(self.start + x * across + y * up)
+    }
+}
+
 /// 前の行の最初の列。
 #[derive(Clone, Copy, Debug)]
 struct Held {
@@ -228,13 +258,17 @@ pub fn held(core::ops::Range { start: first, end }: core::ops::Range<i64>, core:
 /// - 後: 中心が中にある画素 (辺の上は `ties` が決める) を、上の行から左から @test(centers_right_of_the_left_edge_are_drawn) @test(depths_walk_down_the_left_edge)
 pub(crate) fn triangle(posts: [Post; 3], (bounds, ties): (Bounds, Ties), slant: Option<Slant>, mut each: impl FnMut(u32, u32, Option<u64>)) {
     let shape = Ordered::new(posts);
-    let mut walk = slant.map(|slant| Walk { slant, tilt: Tilt::of(&shape), held: None });
+    // ドライバーは画素の中心の奥行きを平面から直に求める。GDI Generic は左の辺に沿って固定小数点で歩く。
+    let direct = (ties != Ties::Generic).then_some(slant).flatten().map(|slant| (Level::new(posts, slant), slant.bits));
+    let mut walk = slant.filter(|_| ties == Ties::Generic).map(|slant| Walk { slant, tilt: Tilt::of(&shape), held: None });
     let Some(mut rows) = Rows::new(&shape, ties) else { return };
     while let Some(row) = rows.advance() {
         let depth = walk.as_mut().map(|walk| (walk.enter(&row), walk.fixed(walk.tilt.across), walk.slant.bits));
         for y in held(row.y..row.y.saturating_add(1), bounds.bottom..bounds.top) {
             for x in held(row.first..row.end, bounds.left..bounds.right) {
-                each(x, y, depth.map(|(value, across, bits)| stored_depth(value.wrapping_add(across.wrapping_mul(low(i64::from(x).saturating_sub(row.first)))), bits)));
+                let walked = depth.map(|(value, across, bits)| stored_depth(value.wrapping_add(across.wrapping_mul(low(i64::from(x).saturating_sub(row.first)))), bits));
+                let level = direct.as_ref().map(|(level, bits)| stored_depth(fixed(level.at(x, y), *bits), *bits));
+                each(x, y, walked.or(level));
             }
         }
     }
