@@ -1,1 +1,61 @@
 shattr: start
+first=0x00000001 attributes=0x40400177
+again=0x00000001 attributes=0x40400177
+a.txt file=0x00000001 attributes=0x40400177
+a.exe file=0x00000001 attributes=0x40400177
+a.dll file=0x00000001 attributes=0x40400177
+a.zip file=0x00000001 attributes=0x68400177
+a.lnk file=0x00000001 attributes=0x40410177
+a.bat file=0x00000001 attributes=0x40400177
+a.sakeq file=0x00000001 attributes=0x40400177
+plain file=0x00000001 attributes=0x40400177
+a.cab file=0x00000001 attributes=0x68400177
+a.url file=0x00000001 attributes=0x40410177
+a.7z file=0x00000001 attributes=0x68400177
+a.rar file=0x00000001 attributes=0x68400177
+a.tar file=0x00000001 attributes=0x68400177
+a.gz file=0x00000001 attributes=0x68400177
+a.tgz file=0x00000001 attributes=0x68400177
+a.jpg file=0x00000001 attributes=0x40400177
+a.ini file=0x00000001 attributes=0x40400177
+a.pif file=0x00000001 attributes=0x40410177
+a.scf file=0x00000001 attributes=0x40400177
+a.website file=0x00000001 attributes=0x40410177
+a.theme file=0x00000001 attributes=0x40400177
+a.library-ms file=0x00000001 attributes=0xf8c0007f
+a.search-ms file=0x00000001 attributes=0xf8c00077
+B.ZIP file=0x00000001 attributes=0x68400177
+a.bz2 file=0x00000001 attributes=0x68400177
+a.tbz2 file=0x00000001 attributes=0x68400177
+a.xz file=0x00000001 attributes=0x68400177
+a.txz file=0x00000001 attributes=0x68400177
+a.zst file=0x00000001 attributes=0x68400177
+a.tzst file=0x00000001 attributes=0x68400177
+read only=0x00000001 attributes=0x40440177
+hidden=0x00000001 attributes=0x40588177
+system=0x00000001 attributes=0x40401177
+archive bit=0x00000001 attributes=0x40400177
+read only hidden=0x00000001 attributes=0x405c8177
+empty directory=0x00000001 attributes=0x7080017f
+directory with a file=0x00000001 attributes=0x7080017f
+directory with a directory=0x00000001 attributes=0xf080017f
+hidden directory=0x00000001 attributes=0x7098817f
+read only directory=0x00000001 attributes=0x7080017f
+system directory=0x00000001 attributes=0x7080017f
+directory with a hidden directory=0x00000001 attributes=0x7080017f
+own directory=0x00000001 attributes=0xf080017f
+missing=0x00000000 error=0x00000002
+missing path=0x00000000 error=0x00000003
+empty name=0x00000001 attributes=0xf080017f
+directory with a zip=0x00000001 attributes=0xf080017f
+directory with a system directory=0x00000001 attributes=0xf080017f
+empty name in an empty directory=0x00000001 attributes=0x7080017f
+own empty directory=0x00000001 attributes=0x7080017f
+root=0x00000001 attributes=0xf080015d
+windows=0x00000001 attributes=0xf080017f
+with names=0x00000001 attributes=0x40400177
+directory with names=0x00000001 attributes=0x7080017f
+by attributes=0x00000001 error=0x00000002 attributes=0x00000000
+by directory attributes=0x00000001 error=0x00000002 attributes=0x00000000
+by attributes with names=0x00000001 error=0x00000000 attributes=0x00000000
+shattr: done

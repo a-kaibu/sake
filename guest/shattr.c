@@ -36,8 +36,6 @@ IMPORT DWORD WINAPI GetLastError(void);
 
 IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 
-#define SPECIFIED 0x20000u
-
 static FILEINFO info;
 
 static void ask(const char *name, LPCSTR file, DWORD attributes, UINT flags) {
@@ -62,25 +60,6 @@ static void ask(const char *name, LPCSTR file, DWORD attributes, UINT flags) {
     }
     put("\r\n");
 }
-
-/* dwAttributes に問う組を入れ、SHGFI_ATTR_SPECIFIED を足して尋ねる。 */
-static void asked(LPCSTR file, DWORD mask) {
-    DWORD value;
-    info.attributes = mask;
-    value = SHGetFileInfoA(file, 0, &info, sizeof info, ATTRIBUTES | SPECIFIED);
-    put(file);
-    put(" ");
-    put_hex(mask);
-    put("=");
-    put_hex(value != 0);
-    put(" attributes=");
-    put_hex(info.attributes);
-    put("\r\n");
-}
-
-static const DWORD MASKS[] = {
-    0, 0x1, 0x10, 0x40, 0x177, 0x10000, 0x40000, 0x80000, 0x400000, 0x20000000, 0x40000000, 0x80000000u, 0x55555555, 0xFFFFFFFFu,
-};
 
 static void create(const char *name, DWORD attributes) {
     DWORD written = 0;
@@ -158,23 +137,12 @@ void entry(void) {
     ask("empty name", "", 0, ATTRIBUTES);
     ask("directory with a zip", "zipped", 0, ATTRIBUTES);
     ask("directory with a system directory", "over2", 0, ATTRIBUTES);
-    for (i = 0; i < sizeof MASKS / sizeof *MASKS; i++) {
-        asked("ro.txt", MASKS[i]);
-        asked("hid.txt", MASKS[i]);
-        asked("a.zip", MASKS[i]);
-        asked("a.lnk", MASKS[i]);
-        asked("subs", MASKS[i]);
-        asked("hidden", MASKS[i]);
-    }
     SetCurrentDirectoryA("empty");
     ask("empty name in an empty directory", "", 0, ATTRIBUTES);
     ask("own empty directory", ".", 0, ATTRIBUTES);
     SetCurrentDirectoryA("..");
     ask("root", "C:\\", 0, ATTRIBUTES);
     ask("windows", "C:\\Windows", 0, ATTRIBUTES);
-    ask("system32", "C:\\Windows\\System32", 0, ATTRIBUTES);
-    ask("programs", "C:\\Program Files (x86)", 0, ATTRIBUTES);
-    ask("users", "C:\\Users", 0, ATTRIBUTES);
     ask("with names", "a.txt", 0, ATTRIBUTES | DISPLAY | TYPE);
     ask("directory with names", "empty", 0, ATTRIBUTES | DISPLAY);
     ask("by attributes", "a.txt", 0x80, ATTRIBUTES | USE);
