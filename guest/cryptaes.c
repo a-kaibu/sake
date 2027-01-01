@@ -315,6 +315,82 @@ static void rest(void) {
     CryptReleaseContext(other, 0);
 }
 
+/* 暗号化と復号の連鎖が別々か、途中で何が連鎖を戻すか、CFB の復号の長さと、復号がハッシュに足す物を見る。 */
+static void mixed(void) {
+    static const unsigned char iv[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+    static const DWORD cfb = 4, ecb = 2;
+    unsigned char data[64], value[32];
+    DWORD size;
+    HCRYPT hash = 0;
+    HCRYPT key = derive("mixed.derive", CALG_AES_128, CALG_SHA1, 0);
+    fill64(data);
+    encrypt("mixed.encrypt.1", key, 0, 0, 16, 64, data);
+    fill64(data);
+    decrypt("mixed.decrypt.1", key, 0, 16, data);
+    fill64(data);
+    encrypt("mixed.encrypt.2", key, 0, 0, 16, 64, data);
+    fill64(data);
+    decrypt("mixed.decrypt.2", key, 0, 16, data);
+    fill64(data);
+    encrypt("mixed.query", key, 0, 1, 16, 0, NULL);
+    encrypt("mixed.short", key, 0, 1, 16, 31, data);
+    encrypt("mixed.encrypt.3", key, 0, 0, 16, 64, data);
+    fill64(data);
+    SetLastError(MARK);
+    shown("mixed.set.iv", CryptSetKeyParam(key, 1, iv, 0));
+    encrypt("mixed.encrypt.4", key, 0, 0, 16, 64, data);
+    fill64(data);
+    decrypt("mixed.decrypt.3", key, 0, 16, data);
+    SetLastError(MARK);
+    shown("mixed.set.mode", CryptSetKeyParam(key, 4, (const unsigned char *)&ecb, 0));
+    SetLastError(MARK);
+    shown("mixed.set.cbc", CryptSetKeyParam(key, 4, (const unsigned char *)&(const DWORD){1}, 0));
+    fill64(data);
+    encrypt("mixed.encrypt.5", key, 0, 1, 16, 64, data);
+    fill64(data);
+    decrypt("mixed.decrypt.4", key, 1, 16, data);
+    CryptDestroyKey(key);
+
+    key = derive("cfb.derive", CALG_AES_128, CALG_SHA1, 0);
+    SetLastError(MARK);
+    shown("cfb.set", CryptSetKeyParam(key, 4, (const unsigned char *)&cfb, 0));
+    fill64(data);
+    decrypt("cfb.decrypt.five.middle", key, 0, 5, data);
+    fill64(data);
+    decrypt("cfb.decrypt.five", key, 1, 5, data);
+    fill64(data);
+    decrypt("cfb.decrypt.seventeen", key, 1, 17, data);
+    fill64(data);
+    encrypt("cfb.encrypt.five", key, 0, 0, 5, 64, data);
+    fill64(data);
+    decrypt("cfb.decrypt.zero", key, 1, 0, data);
+    fill64(data);
+    decrypt("cfb.decrypt.first", key, 0, 16, data);
+    fill64(data);
+    decrypt("cfb.decrypt.bad", key, 1, 16, data);
+    fill64(data);
+    decrypt("cfb.decrypt.after", key, 0, 16, data);
+    CryptDestroyKey(key);
+
+    key = derive("hash.derive", CALG_AES_128, CALG_SHA1, 0);
+    CryptCreateHash(prov, CALG_SHA256, 0, 0, &hash);
+    fill64(data);
+    encrypt("hash.decrypt.make", key, 0, 1, 20, 64, data);
+    size = 32;
+    SetLastError(MARK);
+    answer("hash.decrypt", CryptDecrypt(key, hash, 1, 0, data, &size));
+    put(" size=");
+    put_hex(size);
+    put("\r\n");
+    size = 32;
+    SetLastError(MARK);
+    answer("hash.decrypt.value", CryptGetHashParam(hash, 2, value, &size, 0));
+    bytes(value, 32);
+    put("\r\n");
+    CryptDestroyHash(hash);
+    CryptDestroyKey(key);
+}
+
 void entry(void) {
     static const DWORD algorithms[] = {CALG_AES_128, CALG_AES_192, CALG_AES_256};
     static const DWORD digests[] = {CALG_MD5, CALG_SHA1, CALG_SHA256};
@@ -359,6 +435,7 @@ void entry(void) {
     derive("flags.server", CALG_AES_128, CALG_SHA1, 0x400);
     derive("flags.unknown", CALG_AES_128, CALG_SHA1, 2);
     rest();
+    mixed();
     CryptReleaseContext(prov, 0);
     put("cryptaes: end\r\n");
     ExitProcess(42);
