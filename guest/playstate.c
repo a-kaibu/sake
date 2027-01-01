@@ -286,6 +286,127 @@ static void after(void) {
     line(" level", SaveDC(dc));
 }
 
+static void eofs(void) {
+    static const short inside[5] = {1, 3, 0, 0, 9};
+    simple();
+    file[used] = 3;
+    file[used + 1] = 0;
+    file[used + 2] = 0;
+    accepted("two.eof", used * 2 + 6);
+    simple();
+    accepted("odd", used * 2 + 1);
+    begin();
+    record(0x626, (const WORD *)inside, 5);
+    two(0x0214, 2, 1);
+    end();
+    accepted("inside.escape", used * 2);
+}
+
+static void colored(HDC dc, const char *name) {
+    played(name, dc);
+    line(" bkcolor", GetBkColor(dc));
+    line(" textcolor", GetTextColor(dc));
+    line(" level", SaveDC(dc));
+}
+
+static void below(void) {
+    HDC dc = fresh();
+    SetBkColor(dc, 0x111111);
+    SaveDC(dc);
+    begin();
+    one(0x0127, 0xFFFF);
+    two(0x0209, 0x6655, 0x44);
+    end();
+    colored(dc, "below.once");
+
+    dc = fresh();
+    SetBkColor(dc, 0x111111);
+    SaveDC(dc);
+    SetBkColor(dc, 0x222222);
+    SaveDC(dc);
+    begin();
+    one(0x0127, 1);
+    record(0x001E, NULL, 0);
+    two(0x0209, 0x6655, 0x44);
+    end();
+    colored(dc, "below.save.after");
+
+    dc = fresh();
+    begin();
+    record(0x001E, NULL, 0);
+    one(0x0127, 0xFFFF);
+    one(0x0127, 0xFFFF);
+    two(0x0209, 0x6655, 0x44);
+    end();
+    colored(dc, "nothing.twice");
+}
+
+static void objects(void) {
+    HDC dc = fresh();
+    WORD pen[5] = {0, 1, 0, 0x00FF, 0};
+    first_pen = GetCurrentObject(dc, 1);
+    begin();
+    file[5] = 0;
+    record(0x02FA, pen, 5);
+    two(0x0201, 0x3322, 0x11);
+    end();
+    played("no.slots", dc);
+    line(" bkcolor", GetBkColor(dc));
+    line(" pen.same", GetCurrentObject(dc, 1) == first_pen);
+
+    SetBkColor(dc, 0);
+    begin();
+    file[5] = 1;
+    record(0x02FA, pen, 5);
+    one(0x012D, 0);
+    one(0x01F0, 0);
+    two(0x0201, 0x3322, 0x11);
+    end();
+    played("delete.selected", dc);
+    line(" bkcolor", GetBkColor(dc));
+    line(" pen.same", GetCurrentObject(dc, 1) == first_pen);
+
+    SetBkColor(dc, 0);
+    begin();
+    one(0x012D, 0x8007);
+    two(0x0201, 0x3322, 0x11);
+    end();
+    played("select.stock", dc);
+    line(" bkcolor", GetBkColor(dc));
+    line(" pen.same", GetCurrentObject(dc, 1) == first_pen);
+
+    SetBkColor(dc, 0);
+    begin();
+    one(0x0201, 0x3322);
+    end();
+    played("color.short", dc);
+    line(" bkcolor", GetBkColor(dc));
+
+    SetBkColor(dc, 0);
+    begin();
+    record(0x0999, NULL, 0);
+    two(0x0201, 0x3322, 0x11);
+    end();
+    played("unknown.empty", dc);
+    line(" bkcolor", GetBkColor(dc));
+
+    SetBkColor(dc, 0);
+    begin();
+    two(0x0201, 0x3322, 0x11);
+    end();
+    file[9] = 100;
+    played("past", dc);
+    line(" bkcolor", GetBkColor(dc));
+
+    SetBkColor(dc, 0);
+    begin();
+    two(0x0201, 0x3322, 0x11);
+    end();
+    file[9] = 2;
+    played("record.two", dc);
+    line(" bkcolor", GetBkColor(dc));
+}
+
 static void bad(void) {
     HDC dc = fresh();
     HMETAFILE handle;
@@ -336,5 +457,8 @@ void entry(void) {
     shapes();
     after();
     bad();
+    eofs();
+    below();
+    objects();
     ExitProcess(42);
 }
