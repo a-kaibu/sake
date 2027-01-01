@@ -108,23 +108,38 @@ fn commit_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure
             page.changed = false;
         }
     }
-    let Some(open) = state.sheets.get_mut(&closing.hwnd) else { return Err(refused(Comctl32Case::SheetMessage)) };
+    let open = open_of(state.sheets, closing.hwnd)?;
     if open.restart != 0 {
-        // 再起動の求められたシートは、適用したら見せ直さずに閉じる (guest/sheetmsg.golden の restart applied then cancelled)。
-        let stage = Stage::Restarting { hwnd: closing.hwnd, asked: std::mem::take(&mut open.asked) };
-        let free = vec![(closing.header, "適用の PSHNOTIFY")];
-        return call_after(free, Target::Export(Export::FinishDialog), vec![closing.hwnd, open.restart], stage.into());
+        // 再起動の求められたシートは、適用したら見せ直さずに閉じる。適用のボタンは適用の後の知らせを送ってから、PSM_APPLY は送らずに閉じる
+        // (guest/sheetmsg.golden の restart applied then cancelled と restart then apply button)。
+        if !open.asked {
+            let end = u32::try_from(open.pages.len()).map_err(|_| refused(Comctl32Case::SheetPages))?;
+            return applied_before(state, closing, end);
+        }
+        return restarted(state, closing);
     }
     call(Export::Item, vec![closing.hwnd, APPLY_ID], Stage::Settling { closing })
 }
 
-/// `end` 番目より前の作ったページに後ろから順に適用の後の知らせ (-211) を送る。送り終えれば PSHNOTIFY を返す。
+/// 再起動の求められたシートを、その番号を答えにして閉じる。
+fn restarted(state: &mut Sheets<'_>, closing: Closing) -> Procedure {
+    let open = state.sheets.get_mut(&closing.hwnd).ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+    let stage = Stage::Restarting { hwnd: closing.hwnd, asked: std::mem::take(&mut open.asked) };
+    let free = vec![(closing.header, "適用の PSHNOTIFY")];
+    call_after(free, Target::Export(Export::FinishDialog), vec![closing.hwnd, open.restart], stage.into())
+}
+
+/// `end` 番目より前の作ったページに後ろから順に適用の後の知らせ (-211) を送る。送り終えれば PSHNOTIFY を返し、再起動の求められた
+/// シートは閉じる。
 ///
 /// # 契約
 /// - 拒む: 開いていないシート
 /// - 後: SendMessageA か PSHNOTIFY の返却 @test(sake::guests sheetpages::the_default_host_matches_windows)
 fn applied_before(state: &mut Sheets<'_>, closing: Closing, end: u32) -> Procedure {
     let Some((index, page)) = created_before(open_of(state.sheets, closing.hwnd)?, end) else {
+        if open_of(state.sheets, closing.hwnd)?.restart != 0 {
+            return restarted(state, closing);
+        }
         return super::give_back(vec![(closing.header, "適用の PSHNOTIFY")], Stage::Returned);
     };
     closing::tell(state, Vec::new(), Closing { page, ..closing }, Notice::Applied, Stage::Kept { closing, index })
