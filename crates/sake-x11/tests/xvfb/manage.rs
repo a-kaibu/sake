@@ -162,3 +162,28 @@ fn reparenting_matches_xvfb() {
     compare(Order::Little, reparented);
     compare(Order::Big, reparented);
 }
+
+/// 色の名前を調べる。全部の名前と、大文字と小文字の違い、無い名前、無い表。
+fn names(talk: &mut Talk<'_>) {
+    let table = include_str!("../../src/server/rgb.txt");
+    let known = table.lines().filter(|line| !line.starts_with('!')).filter_map(|line| line.splitn(4, ' ').nth(3));
+    let others = ["RED", "Dark Slate Gray", "no such colour", "", "red ", " red", "#ff0000", "grey100", "gray101"];
+    for name in known.chain(others) {
+        named(talk, talk.colormap, name);
+    }
+    named(talk, 5, "red");
+}
+
+fn named(talk: &mut Talk<'_>, colormap: u32, name: &str) {
+    let length = u16::try_from(name.len()).unwrap();
+    for opcode in [85, 92] {
+        let request = talk.request(opcode, 0).u32(colormap).u16(length).u16(0).padded(name.as_bytes());
+        talk.send(request);
+    }
+}
+
+#[test]
+fn colour_names_match_xvfb() {
+    compare(Order::Little, names);
+    compare(Order::Big, names);
+}

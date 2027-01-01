@@ -7,6 +7,7 @@ use sake_num::{Absent, OrAbsent as _};
 mod configure;
 mod controls;
 mod colormap;
+mod named;
 mod crossing;
 mod focus;
 mod grab;
