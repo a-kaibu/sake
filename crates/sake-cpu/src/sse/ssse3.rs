@@ -19,7 +19,7 @@ pub(crate) fn ssse3(op: Ssse3, a: u64, b: u64) -> u64 {
         Ssse3::MulAddBytes | Ssse3::Sign(_) | Ssse3::MulHighRounded | Ssse3::Absolute(_) => low(op.xmm().apply(Operands { a: u128::from(a), b: u128::from(b) })),
         Ssse3::AlignRight(bytes) => {
             let both = (u128::from(a) << 64) | u128::from(b);
-            low(both.checked_shr(u32::from(bytes) * 8).absent(Absent::OutOfRange, 0))
+            low(both.checked_shr(u32::from(bytes).wrapping_mul(8)).absent(Absent::OutOfRange, 0))
         }
     }
 }
