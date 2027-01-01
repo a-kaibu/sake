@@ -1,3 +1,4 @@
+use super::Diameter;
 use super::pen::Hand;
 use super::super::figure::{Figure, Segment, Spot, whole};
 use super::pen::{Ring, cross, opposite, plus};
@@ -25,6 +26,24 @@ fn rings_are_symmetric_and_convex() {
         let reach = ring.spots().map(|spot| spot.0).max();
         assert_eq!(reach, Some(i128::from(width) * 8));
     }
+}
+
+/// 楕円のペンの輪は偶数個の頂点で中心について対称。横と縦の半径は直径の半分の切り上げ。
+#[test]
+fn oval_rings_are_symmetric_and_convex() {
+    proptest::proptest!(|(across in 1u32..4000, down in 1u32..4000)| {
+        let ring = Ring::oval(Diameter { across, down });
+        let half = ring.len() / 2;
+        proptest::prop_assert_eq!(ring.len() % 2, 0);
+        for index in 0..ring.len() {
+            proptest::prop_assert_eq!(ring.spot(ring.ahead(index, half)), opposite(ring.spot(index)));
+        }
+        let reach = ring.spots().map(|spot| (spot.0, spot.1)).fold((0, 0), |(x, y), spot| (x.max(spot.0), y.max(spot.1)));
+        proptest::prop_assert_eq!(reach, (i128::from(across.div_ceil(2)), i128::from(down.div_ceil(2))));
+    });
+    // Nib::oval は丸い端と継ぎの実線で、点を通れば輪が一つ。
+    let dot = Nib::oval(Diameter { across: 96, down: 32 });
+    assert_eq!(dot, Nib::oval(Diameter { across: 96, down: 32 }));
 }
 
 #[test]

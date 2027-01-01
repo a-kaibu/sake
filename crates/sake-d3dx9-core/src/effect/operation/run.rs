@@ -109,6 +109,11 @@ pub(super) fn saving(effect: &mut Effect, moment: Moment) -> Result<Vec<Item>, H
 fn apply(screen: &mut Screen<'_>, this: ComObject, number: u32, commit: bool) -> Result<Begun, Halt> {
     let effect = screen.effect(this)?;
     let found = pass(effect, number).ok_or(refused(EffectCase::BrokenEffect))?;
+    if !effect.overwritten.is_empty() {
+        for reached in effect.table.reached(&found).map_err(broken)? {
+            effect.untouched(reached)?;
+        }
+    }
     let planner = Planner { table: &effect.table, values: &effect.values, created: &effect.created, grouping: Grouping::Passing };
     let calls = if commit { planner.commit(&found, &mut effect.run.lighting) } else { planner.pass(&found, &mut effect.run.lighting) };
     let calls = calls.map_err(broken)?;

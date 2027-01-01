@@ -30,6 +30,9 @@ sake_core::cases! {
         UnmeasuredAutoOpen = "開いていない WAVE のファイルの名前への、測っていない命令",
         UnmeasuredMciNotify = "測っていない MCI の命令への知らせ",
         UnmeasuredMciWord = "測っていない MCI の命令の語",
+        EmptyWaveDevice = "ファイルの無い WAVE の装置への測っていない命令",
+        UnmeasuredMciDevice = "開いていない装置の番号への測っていない命令",
+        WideMovieCommand = "W 版か、測っていない旗の動画の装置の命令",
     }
 }
 

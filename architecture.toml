@@ -433,7 +433,7 @@ process_globals = []
 
 [component.sake-dwrite]
 about = "葉の DLL の dwrite (DirectWrite)"
-dependencies = ["sake-kernel32-core", "sake-num", "flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-user32", "sake-gdi32", "sake-dwrite-core", "sake-ordered"]
+dependencies = ["sake-kernel32-core", "sake-num", "flux-rs", "kome", "sake", "sake-raster", "sake-save", "sake-shape", "sake-user32", "sake-gdi32", "sake-gdi32-core", "sake-dwrite-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -527,7 +527,7 @@ process_globals = []
 
 [component.sake-gdiplus-core]
 about = "gdiplus (GDI+) の処理。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-font", "sake-gdi32-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-vector", "sake-winapi", "sake-winfiles"]
+dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-font", "sake-gdi32-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-user32-core", "sake-vector", "sake-winapi", "sake-winfiles"]
 optional = ["sake-host", "proptest", "sake-testkit"]
 unsafe = false
 host_io = []
@@ -1530,7 +1530,7 @@ process_globals = []
 
 [component.sake-winfiles]
 about = "Windows の開いているファイルの意味: 位置、共有の条件、錠、時刻、変化の知らせ"
-dependencies = ["smallvec", "flux-rs", "kome", "sake-advapi32-core", "sake-core", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
+dependencies = ["smallvec", "flux-rs", "kome", "sake-advapi32-core", "sake-core", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-text", "sake-winapi"]
 optional = ["sake-testkit"]
 unsafe = false
 host_io = []

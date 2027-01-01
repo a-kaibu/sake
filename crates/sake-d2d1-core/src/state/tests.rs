@@ -77,14 +77,16 @@ proptest! {
 
     /// 合う頼みは、項ごとに「頼まない」か「持つ値」を選んだものだけ。
     #[test]
-    fn support_is_asking_for_nothing_else(kind in 0..3_u32, code in number(), alpha in number(), asked in [number(), number(), number()]) {
-        let held = Shape { kind, format: Format { code, alpha } };
-        let shape = |[kind, code, alpha]: [u32; 3]| Shape { kind, format: Format { code, alpha } };
+    fn support_is_asking_for_nothing_else(kind in 0..3_u32, code in number(), alpha in number(), asked in [number(), number(), number()], usages in (0..4_u32, 0..4_u32)) {
+        let held = Shape { kind, format: Format { code, alpha }, usage: usages.0 };
+        let shape = |[kind, code, alpha]: [u32; 3]| Shape { kind, format: Format { code, alpha }, usage: usages.1 & usages.0 };
         let shown = if kind == 0 { 2 } else { kind };
         let fits = [[0, shown], [0, code], [0, alpha]];
         let expected = asked.iter().zip(fits).all(|(one, fits)| fits.contains(one));
         prop_assert_eq!(held.supports(shape(asked)), expected);
         let [a, b, c] = asked.map(|one| usize::from(one % 2 == 1));
         prop_assert!(held.supports(shape([fits[0][a], fits[1][b], fits[2][c]])));
+        let wanting = Shape { usage: usages.1, ..shape([0; 3]) };
+        prop_assert_eq!(held.supports(wanting), usages.1 & usages.0 == usages.1);
     }
 }

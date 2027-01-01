@@ -3,6 +3,7 @@
 
 mod ifd;
 mod packed;
+mod pieces;
 mod pixels;
 #[cfg(test)]
 mod tests;

@@ -9,17 +9,14 @@ use sake::win::api::{Api, api, unsupported};
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::args::Hwnd;
 use sake::win::{Reply, state};
 
 use super::Winmm;
 use super::api::write_word;
 use sake_winmm_core::code::Code;
-use sake_winmm_core::words::Reach;
 use sake_winmm_core::table;
-pub(super) use sake_winmm_core::mci::{ALL_DEVICES, MciCase, WAVEAUDIO};
+pub(super) use sake_winmm_core::mci::{MciCase, WAVEAUDIO};
 use sake_winmm_core::mci::{Naming, mci_get_device_id_a, mci_get_device_id_w};
-use super::mciwave;
 
 /// 装置の番号の関数。
 pub static APIS: [Api; 2] = [
@@ -87,18 +84,4 @@ pub(super) fn lowest_free(winmm: &Winmm) -> Result<u32, End> {
 pub(super) fn write_number(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, at: Va, value: u32) -> Result<(), End> {
     let (_, core, env) = ctx.parts();
     if write_word(core.process, env, at.get(), value)? { Ok(()) } else { Err(unsupported(api, WinmmCase::UnwritableMciStruct)) }
-}
-
-/// 再生を始める。知らせと終わりまでの待ちを一緒に求めたものは測っていない。
-///
-/// # 契約
-/// - 拒む: 知らせと待ちの両方は `Unsupported`、[`mciwave::play`] の拒むもの
-/// - 後: [`mciwave::play`] の答え @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 鳴らし始めた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, Reach, Option<Hwnd>, bool) -> Result<Result<(), Code>, End>)]
-pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, reach: Reach, notify: Option<Hwnd>, wait: bool) -> Result<Result<(), Code>, End> {
-    if wait && notify.is_some() {
-        return Err(unsupported(api, MciCase::UnmeasuredMciNotify));
-    }
-    mciwave::play(ctx, id, reach, notify)
 }

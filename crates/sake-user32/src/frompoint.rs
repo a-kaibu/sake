@@ -13,6 +13,8 @@
 //! - 画面の外の点は NULL、画面の上でウィンドウの無い点はデスクトップ。最後のエラーは変えない。
 
 
+use sake_user32_core::template::Styles;
+use sake_user32_core::childframe::captioned_insets;
 use sake_user32_core::mapping::extent;
 use crate::api::procedure_args;
 use core::fmt::Debug;
@@ -31,7 +33,7 @@ use sake_user32_core::hit::{Bar, child_hit, Bounds, Frame, frame_hit, measured_f
 use crate::frame::{FrameEra, Insets};
 use crate::input::point_lparam;
 use crate::retrieve::WM_NCHITTEST;
-use crate::{Family, Point, User, Window, desktop, frame};
+use crate::{Family, Point, User, Window, desktop};
 
 /// 点のウィンドウの関数。
 pub static APIS: [Api; 1] = [
@@ -43,7 +45,7 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 後: 縁は `Fixed` なら [`FrameEra::captioned`]、`Sizing` なら [`FrameEra::sizing`]。上はそれに題名の欄の高さを足したもの @test(sake::guests formedge400::the_default_host_matches_windows) @test(sake::guests formstay400::the_default_host_matches_windows)
 const fn insets(kind: Frame, era: FrameEra) -> Insets {
-    frame::captioned_insets(match kind {
+    captioned_insets(match kind {
         Frame::Fixed => era.captioned(),
         Frame::Sizing => FrameEra::sizing(),
     })
@@ -72,7 +74,7 @@ const fn inside(window: &Window, pt: Point) -> (Size<i32>, Point) {
 /// - 拒む: [`measured_frame`] の `Fixed` でないかメニューの行のあるウィンドウ、[`frame_hit`] の拒む点なら `None`
 /// - 後: [`frame_hit`]、題名の欄と大きさの枠のある子は [`child_hit`] @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests formmove::the_default_host_matches_windows)
 pub(super) fn default_hit(window: &Window, menu: bool, era: FrameEra, pt: Point) -> Option<u32> {
-    if matches!(window.family, Family::Child { .. }) && crate::child::nonclient::captioned_child(window.style, window.ex_style) {
+    if matches!(window.family, Family::Child { .. }) && crate::child::nonclient::captioned_child(Styles { style: window.style, ex_style: window.ex_style }) {
         let (size, at) = inside(window, pt);
         let bar = if window.style & crate::frame::WS_VSCROLL != 0 { Bar::Vertical } else { Bar::None };
         return child_hit(bar, size, at);
@@ -87,7 +89,7 @@ pub(super) fn default_hit(window: &Window, menu: bool, era: FrameEra, pt: Point)
 /// WindowFromPoint の借りる状態。
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
     let thread = ctx.thread();
-    let fixed = FrameEra::of(ctx.core().subsystem_version).map(|era| frame::captioned_insets(era.captioned()));
+    let fixed = FrameEra::of(ctx.core().subsystem_version).map(|era| captioned_insets(era.captioned()));
     let user = ctx.dll();
     View {
         screen: desktop::desktop_rect(user.desktop.screen()),
@@ -95,7 +97,7 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
         windows: &user.windows,
         thread,
         fixed,
-        sizing: frame::captioned_insets(FrameEra::sizing()),
+        sizing: captioned_insets(FrameEra::sizing()),
     }
 }
 

@@ -11,6 +11,9 @@
 //! - `type <文字>`: フォーカスのある入力欄のキャレットの所に文字を打って、その後の木。入力欄は `click` でフォーカスを移して、押した
 //!   所 (中央) にキャレットを置く (AppKit の欄は文字の後ろに打つ)。打てるのは ASCII の印字できる文字で、行の残りがそのまま
 //!   文字になる。
+//! - `key <キー>`: フォーカスのある所にキーを一つ打って、その後の木。キーは `Enter`・`Tab`・`Escape`・`Backspace`・`Delete`・`Up`・`Down`・
+//!   `Left`・`Right`・`Home`・`End`・`PageUp`・`PageDown` か英小文字・数字一つで、前に `ctrl+`・`shift+`・`alt+` を付けると押しながら打つ。
+//!   AppKit の画面はキーを打てず、Windows の画面は `alt+` の組を打てない。
 //! - `set <名指し> <文字>`: 欄の中身を文字で置き換えて、その後の木 (アクセシビリティの値の設定。AppKit の欄)。
 //! - `read <名指し>`: 部品の値 (値の無い部品は名前) を一行で書く。
 //! - `wait <ミリ秒>`: 仮想の時刻を進めて、その後の木。
@@ -32,6 +35,7 @@ use std::io::{BufRead, Write};
 pub(crate) use command::{Action, Line, parse, selector};
 
 use kome::{Duration, Instant};
+use sake_scene::keys::Chord;
 use sake_scene::{Element, Id, MenuMiss, MenuStep, Miss, Point, Reach, Scene, Selector, Text};
 
 /// `count` ミリ秒 (u64 のナノ秒の上限で止まる)。
@@ -63,6 +67,9 @@ pub(crate) trait Screen: Sized {
 
     /// 文字を打つ入力を渡す。
     fn type_text(&mut self, units: &[u16]) -> Result<(), String>;
+
+    /// キーの組を打つ入力を渡す。
+    fn key(&mut self, chord: Chord) -> Result<(), String>;
 
     /// 部品 `id` の欄の中身を `units` で置き換える。
     fn set(&mut self, id: Id, units: &[u16]) -> Result<(), String>;
@@ -163,6 +170,7 @@ pub(crate) fn perform<S: Screen>(mut screen: S, action: &Action) -> Done<S> {
             chosen
         }
         Action::Type(units) => screen.type_text(units).map(|()| Instant::ZERO),
+        Action::Key(chord) => screen.key(*chord).map(|()| Instant::ZERO),
         Action::Set(selector, units) => found(&screen.scene(), selector).map(|element| element.id).and_then(|id| screen.set(id, units)).map(|()| Instant::ZERO),
         Action::Wait(span) => Ok(after(screen.now(), *span)),
     };

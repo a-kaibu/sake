@@ -83,15 +83,6 @@ const fn frames(era: FrameEra) -> Frames {
     Frames { widths, edge: EDGE }
 }
 
-/// 縁の幅が `border` の、題名の欄のあるウィンドウの枠 (メニューの行は含まない)。
-///
-/// # 契約
-/// - 後: 縁は `border`、上はそれに題名の欄の高さを足したもの @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
-#[must_use]
-pub const fn captioned_insets(border: i32) -> Insets {
-    Insets { border, top: border.saturating_add(CAPTION), edge: 0 }
-}
-
 /// 動いている実行ファイルの枠の太さの決まり方。
 ///
 /// # 契約

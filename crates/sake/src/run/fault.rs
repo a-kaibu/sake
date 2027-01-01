@@ -69,7 +69,7 @@ pub(crate) fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, E
         Trap::InvalidOpcode => plain(STATUS_ILLEGAL_INSTRUCTION),
         Trap::Privileged => plain(STATUS_PRIVILEGED_INSTRUCTION),
         Trap::Breakpoint => Ok(Exception { code: STATUS_BREAKPOINT, eip: eip.wrapping_sub(1), detail: Detail::Plain }),
-        Trap::SingleStep => plain(STATUS_SINGLE_STEP),
+        Trap::SingleStep | Trap::Int1 => plain(STATUS_SINGLE_STEP),
         Trap::FloatError(pending) => plain(float_status(pending)),
         Trap::SimdError(unmasked) => Ok(Exception { code: simd_status(unmasked), eip, detail: Detail::Simd { mxcsr } }),
         Trap::Protection => Ok(Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr: u32::MAX, access: Touch::Read }) }),

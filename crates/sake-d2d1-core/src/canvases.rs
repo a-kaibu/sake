@@ -16,6 +16,8 @@ use crate::query::Controls;
 use crate::state::{Modes, State};
 
 pub mod clips;
+mod occlusion;
+pub use occlusion::Occlusion;
 #[cfg(test)]
 mod tests;
 
@@ -36,6 +38,8 @@ pub enum Place {
         hwnd: u32,
         /// 大きさを変えるのに失敗して、描いた物を見せられないか。
         lost: bool,
+        /// CheckWindowState が答える隠れ方。
+        occlusion: Occlusion,
         /// 描いた画素を持つビットマップのポインタ。誤りの無い EndDraw がウィンドウへ見せる。
         bitmap: u32,
     },
@@ -97,6 +101,41 @@ impl Place {
     }
 }
 
+/// IsSupported が答える、描画先の種類と使い方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Support {
+    /// 頼まれた描画先の種類 (D2D1_RENDER_TARGET_TYPE)。
+    pub kind: u32,
+    /// 頼める使い方 (D2D1_RENDER_TARGET_USAGE) の旗。
+    pub usage: u32,
+}
+
+/// D2D1_RENDER_TARGET_USAGE_FORCE_BITMAP_REMOTING。
+const REMOTING: u32 = 1;
+/// D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE。
+const GDI: u32 = 2;
+
+impl Support {
+    /// DC の描画先は、GDI と合わせることをいつも頼める。
+    ///
+    /// # 契約
+    /// - 後: 使い方に GDI と合わせる旗が加わる @test(sake_d2d1_core::canvases::tests::dc_and_child_targets_change_the_usage) @test(sake::guests d2dfail::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn dc(self) -> Support {
+        Support { usage: self.usage | GDI, ..self }
+    }
+
+    /// 合わせた描画先は、ビットマップを送る使い方を親から受け継ぎ、GDI と合わせることは自分で頼む (`gdi`)。
+    ///
+    /// # 契約
+    /// - 後: 使い方は親のビットマップを送る旗と、`gdi` なら GDI と合わせる旗 @test(sake_d2d1_core::canvases::tests::dc_and_child_targets_change_the_usage) @test(sake::guests d2dfail::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn child(self, gdi: bool) -> Support {
+        let child = Support { usage: self.usage & REMOTING, ..self };
+        if gdi { child.dc() } else { child }
+    }
+}
+
 /// 描画先。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Target {
@@ -128,6 +167,8 @@ pub struct Target {
     pub held: Vec<u32>,
     /// 参照を持つ間に積んだレイヤーと、その中身を描いた画素の範囲。
     pub layers: Vec<(u32, Area)>,
+    /// IsSupported の答え方を測った描画先 (ウィンドウ、DC、合わせた描画先) の種類と使い方。
+    pub support: Option<Support>,
 }
 
 
@@ -138,7 +179,7 @@ impl Target {
     /// - 後: 変換は単位行列、滑らかさと印は 0 で、描いている間でない @test(sake::guests d2dtarget::the_default_host_matches_windows)
     #[must_use]
     pub const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
-        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, controls: Controls::FIRST, params: 0, cached: 0, held: Vec::new(), layers: Vec::new() }
+        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new(), modes: Modes::PLAIN, controls: Controls::FIRST, params: 0, cached: 0, held: Vec::new(), layers: Vec::new(), support: None }
     }
 }
 

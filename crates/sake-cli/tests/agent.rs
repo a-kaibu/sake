@@ -45,6 +45,15 @@ mod linux {
         assert_eq!(output.status.code(), Some(42));
     }
 
+    /// `key` は文字を持たないキーと、押しながら打つ組を、フォーカスのある所に打つ。
+    #[test]
+    fn the_agent_presses_keys_in_a_linux_gui_program() {
+        let commands = "click \"Name\"\ntype zz\nkey ctrl+u\ntype Kotab\nkey Backspace\nkey Enter\nclick button \"Quit\"\n";
+        let output = drive("agent-linux-keys", sake_testkit::linux::XWINDOW, &[], commands);
+        assert_eq!(String::from_utf8_lossy(&output.stderr), "hello Kota\n", "{}", String::from_utf8_lossy(&output.stdout));
+        assert_eq!(output.status.code(), Some(42));
+    }
+
     /// アクセシビリティ (AT-SPI) で部品を知らせるアプリは、欄を本物のポインタで押して打ち、ボタンは名指しの動作で押し、欄の中身は置き換える。
     /// キャレットの点滅のように時限で起き続けても、次の時限が先にある所で落ち着く (`busy` と書かない)。
     #[test]

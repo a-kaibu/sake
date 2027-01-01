@@ -136,6 +136,7 @@ impl Exec<'_> {
             | Op::CmpxchgPair { .. }
             | Op::Stack(Stack::Pushf { .. } | Stack::Popf { .. } | Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })
             | Op::Selector(_)
+            | Op::System(_)
             | Op::Str { .. }
             | Op::X87 { .. }
             | Op::Mmx { .. }

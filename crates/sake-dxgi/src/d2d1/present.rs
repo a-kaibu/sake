@@ -9,6 +9,7 @@ use sake_vector::real::Real;
 
 use super::D2d1;
 use super::cases::D2d1Case;
+use sake_d2d1_core::canvases::Occlusion;
 use sake_d2d1_core::paints::spread;
 use super::paint::Canvas;
 use super::picture::Drawing;
@@ -16,11 +17,19 @@ use super::form::{BGRA, Format, IGNORED, count};
 use super::image::{Area, Image};
 use super::target::{Place, target};
 
+/// 描画先 `this` の隠れ方を、画素を見せた今の様子にする。
+fn occluded(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, minimized: bool) -> Result<(), End> {
+    if let Place::Window { occlusion, .. } = &mut super::target::change(ctx, api, this)?.place {
+        *occlusion = Occlusion::presented(minimized);
+    }
+    Ok(())
+}
+
 /// ウィンドウの描画先 `this` の画素を、ウィンドウに見せる。
 ///
 /// # 契約
-/// - 拒む: ウィンドウが無くなっていれば `LostWindow`、[`shown`] の断る使い方
-/// - 後: クライアント領域の画素が、描いた画素になる。合わせた描画先なら何もしない @test(sake::guests d2dpaint::the_default_host_matches_windows)
+/// - 拒む: [`shown`] の断る使い方
+/// - 後: クライアント領域の画素が、描いた画素になる。合わせた描画先と、無くなったウィンドウでは何もしない @test(sake::guests d2dfail::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ウィンドウの面を書き換えた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
@@ -31,8 +40,10 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32)
     };
     let Some(bitmap) = super::target::target(ctx.dll(), api, this)?.place.bitmap() else { return Ok(()) };
     let image = &super::bitmap::bitmap(ctx.dll(), api, bitmap)?.image;
-    let client = super::needs::client_size(ctx, hwnd).ok_or(unsupported(api, D2d1Case::LostWindow))?;
-    let (hwnd, pixels) = (hwnd, shown(image, client).map_err(|case| unsupported(api, case))?);
+    let Some(client) = super::needs::client_size(ctx, hwnd) else { return occluded(ctx, api, this, false) };
+    let pixels = shown(image, client).map_err(|case| unsupported(api, case))?;
+    let minimized = super::needs::window_minimized(ctx, hwnd);
+    occluded(ctx, api, this, minimized)?;
     if let Some(pixels) = pixels {
         super::needs::show_on_window(ctx, hwnd, pixels)?;
     }

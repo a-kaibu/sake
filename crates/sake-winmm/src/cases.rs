@@ -16,7 +16,6 @@ sake::cases! {
         BrokenMovie = "復号できない動画",
         BrokenWaveFile = "空か、開けないか、WAVE として読めない MCI のファイル",
         ChunkIsItsParent = "親と同じ MMCKINFO へ降りる",
-        EmptyWaveDevice = "ファイルの無い WAVE の装置への測っていない命令",
         MmioChangedByProcedure = "手続きの中から同じ HMMIO を使う",
         MmioHandlesExhausted = "HMMIO の値を使い切る",
         MmioNameTooLong = "完全な名前が MAX_PATH を超える mmioOpen",
@@ -29,7 +28,6 @@ sake::cases! {
         SecondMovie = "二つ目の動画の装置",
         SecondMovieWindow = "映すウィンドウの二度目の指定",
         ThreeOrMoreChannels = "3 チャンネル以上",
-        UnmeasuredMciDevice = "開いていない装置の番号への測っていない命令",
         UnopenableMovie = "開けないか空の動画のファイル",
         UnopenedMmio = "開いていない HMMIO",
         UnreadableAudioArgument = "読めない音の終端の引数",
@@ -43,6 +41,5 @@ sake::cases! {
         UnwritableMciStruct = "書けない MCI の命令の構造体",
         UnwritableMmioInfo = "書けない MMIOINFO",
         UnwritableWaveOutOut = "書けない HWAVEOUT の出力先",
-        WideMovieCommand = "W 版か、測っていない旗の動画の装置の命令",
     }
 }

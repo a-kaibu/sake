@@ -181,6 +181,10 @@ impl super::run::Sampling for Unsampled {
         [NONE; PARTS]
     }
 
+    fn extent(&self, _: usize, _: u32) -> super::sizes::Extent {
+        super::sizes::Extent::default()
+    }
+
     fn texel(&self, _: usize, _: &super::run::Register) -> super::run::Register {
         [NONE; PARTS]
     }

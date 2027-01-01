@@ -45,6 +45,8 @@ struct Held {
     size_pending: bool,
     /// 一度は見せた。作ったばかりの持たれるウィンドウを初めて見せるときは、順が変わらない (guest/twotop.golden の show.c)。
     shown_once: bool,
+    /// 持ち主の ShowOwnedPopups か WM_SHOWWINDOW の SW_PARENTCLOSING で隠した。
+    hidden_by_owner: bool,
     /// WM_ACTIVATE (WA_INACTIVE) が届いた回数。前面に結び付いた資源 (DirectInput の DISCL_FOREGROUND の取得) は、覚えた数と
     /// 比べて前面を失ったことを知る。Windows 実機 guest/dinputfg.golden: 前面が別のスレッドのウィンドウへ移っても、この
     /// メッセージが届くまでは失わない。
@@ -91,6 +93,23 @@ impl WindowMarks {
     /// - 後: `hwnd` のこの印だけが真になる @test(sake::guests showactive::the_default_host_matches_windows)
     pub fn set_shown(&mut self, hwnd: Hwnd) {
         self.change(hwnd, |held| held.shown_once = true);
+    }
+
+    /// 持ち主の都合で隠したか。
+    ///
+    /// # 契約
+    /// - 後: [`WindowMarks::set_hidden_by_owner`] で置いた真偽 @test(the_marks_follow_the_window_records)
+    #[must_use]
+    pub fn hidden_by_owner(&self, hwnd: Hwnd) -> bool {
+        self.held(hwnd).hidden_by_owner
+    }
+
+    /// 持ち主の都合で隠したかを置く。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` のこの印だけが `hidden` になる @test(the_marks_follow_the_window_records)
+    pub fn set_hidden_by_owner(&mut self, hwnd: Hwnd, hidden: bool) {
+        self.change(hwnd, |held| held.hidden_by_owner = hidden);
     }
 
     /// `hwnd` の印 (覚えが無ければ既定)。

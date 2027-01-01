@@ -6,6 +6,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod accounts;
 pub mod advice;
 pub mod appkit;
 pub mod attributes;
@@ -18,6 +19,7 @@ pub mod handling;
 pub mod format;
 pub mod heap;
 pub mod identity;
+pub mod kinfo;
 pub mod libsystem;
 pub mod locale;
 pub mod locals;

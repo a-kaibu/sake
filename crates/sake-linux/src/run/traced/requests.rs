@@ -102,6 +102,7 @@ impl<M: Machine> Processes<M> {
             Request::SetOptions => self.set_options(asking),
             Request::EventMessage => Self::event_message(memories, task, asking)?,
             Request::Information => self.information_of(memories, task, asking, spaces.view(caller).users)?,
+            Request::SetInformation => self.set_information(memories, task, asking)?,
             Request::RegisterSet => self.get_register_set(memories, task, asking)?,
             Request::SetRegisterSet => self.set_register_set(memories, task, asking)?,
             Request::CallInformation => self.call_information(memories, task, asking)?,
