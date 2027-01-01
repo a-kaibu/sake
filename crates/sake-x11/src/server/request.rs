@@ -64,6 +64,7 @@ impl Server {
             3 => self.get_window_attributes(client, fields),
             4 => self.destroy_window(fields),
             5 => self.destroy_subwindows(fields),
+            7 => self.reparent_window(fields),
             8 => self.map_window(fields),
             9 => self.map_subwindows(fields),
             10 => self.unmap_window(fields),
@@ -143,7 +144,7 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6..=7 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 58 | 63 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 58 | 63 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
