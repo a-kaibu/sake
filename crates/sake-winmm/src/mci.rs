@@ -17,7 +17,7 @@ use super::api::write_word;
 use sake_winmm_core::code::Code;
 use sake_winmm_core::words::Reach;
 use sake_winmm_core::table;
-pub(super) use sake_winmm_core::mci::{ALL_DEVICES, MciCase, WAVEAUDIO};
+pub(super) use sake_winmm_core::mci::{MciCase, WAVEAUDIO};
 use sake_winmm_core::mci::{Naming, mci_get_device_id_a, mci_get_device_id_w};
 use super::mciwave;
 

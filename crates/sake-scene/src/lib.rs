@@ -6,6 +6,7 @@
 //!
 //! 操作できる部品は、押す点を持つ [`Reach::At`] だけである。隠れた点や使えない部品を押す呼び出しは、点が無いので書けない。
 
+pub mod keys;
 mod menu;
 mod select;
 mod show;
