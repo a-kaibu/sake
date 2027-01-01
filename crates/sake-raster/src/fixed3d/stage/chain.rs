@@ -101,9 +101,14 @@ impl<'a> Chain<'a> {
     /// 画素を捨てることがあるか。
     ///
     /// # 契約
-    /// - 後: texkill を持つシェーダーなら真 @test(sake::guests d3d8psco::the_default_host_matches_windows)
+    /// - 後: texkill を持つシェーダーか、透ける画素のあるテクスチャなら真 @test(sake::guests d3d8psco::the_default_host_matches_windows) @test(sake::guests d3d7halkey::the_default_host_matches_windows)
     pub(in crate::fixed3d) fn kills(&self) -> bool {
-        self.shader.is_some_and(|(program, ..)| program.kills())
+        self.shader.is_some_and(|(program, ..)| program.kills()) || self.keyed().is_some()
+    }
+
+    /// カラーキーを持つテクスチャを読む段の、番号とテクスチャ。
+    fn keyed(&self) -> Option<(usize, &Texture<'a>)> {
+        self.steps.iter().find_map(|step| step.stage.texture.as_ref().filter(|texture| texture.key.is_some()).map(|texture| (step.index, texture)))
     }
 
     /// 画素の奥行を書くことがあるか。
@@ -122,6 +127,9 @@ impl<'a> Chain<'a> {
         let diffuse = input.diffuse();
         if let Some((program, constants, stages)) = self.shader {
             return program.run([diffuse, input.specular()], constants, &Pixel { input, stages, sums: self.sums, kept: self.kept });
+        }
+        if self.keyed().is_some_and(|(stage, texture)| texture.hides(input.coordinates(stage))) {
+            return None;
         }
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, temp: [0.0; 4], texel: None, factor: self.factor };
         // 画素に出る答え。最後の段の答えは、置き場に依らず画素に出る。
