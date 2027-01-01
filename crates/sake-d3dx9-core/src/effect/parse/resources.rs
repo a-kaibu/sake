@@ -2,7 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::{Holder, Parser, Reader, Refusal, VERTEX_SHADER};
+use super::{CLASS_OBJECT, Holder, PIXEL_SHADER, Parser, Reader, Refusal, VERTEX_SHADER};
 use crate::effect::lookup::Scope;
 use crate::effect::{Compiled, Parameter, Pass, Shader, Source, Technique};
 
@@ -71,6 +71,7 @@ impl Techniques {
 pub(super) struct Parameters<'p> {
     pub(super) all: &'p mut [Parameter],
     pub(super) top: &'p [u32],
+    pub(super) values: &'p [u32],
 }
 
 impl Parameters<'_> {
@@ -105,23 +106,58 @@ const fn assign(pass: &mut Pass, kind: u32, shader: Shader) {
     }
 }
 
+/// 読んだシェーダーと、オブジェクトの番号ごとの中身と、シェーダーの引数が指すシェーダー。
+pub(super) struct Resources<'a> {
+    pub(super) shaders: Vec<Compiled>,
+    pub(super) objects: Objects<'a>,
+    /// (引数の番号, [`Compiled`] の番号)、引数の番号の順。
+    pub(super) bound: Vec<(u32, u32)>,
+}
+
+impl Parameters<'_> {
+    /// オブジェクトの番号ごとの、シェーダーの型 (シェーダーの引数とパスの状態が指すもの)。
+    fn shader_kinds(&self, states: &Techniques) -> sake_ordered::BTreeMap<u32, u32> {
+        let mut kinds: sake_ordered::BTreeMap<u32, u32> = states.states.values().map(|&(kind, object)| (object, kind)).collect();
+        for parameter in self.all.iter() {
+            if let Some(object) = self.shader_object(parameter) {
+                kinds.insert(object, parameter.kind);
+            }
+        }
+        kinds
+    }
+
+    /// シェーダー一つの引数が指すオブジェクトの番号。
+    fn shader_object(&self, parameter: &Parameter) -> Option<u32> {
+        let shader = parameter.class == CLASS_OBJECT && (parameter.kind == PIXEL_SHADER || parameter.kind == VERTEX_SHADER) && parameter.elements == 0;
+        shader.then(|| self.values.get(sake_num::host_len(parameter.at)).copied()).flatten()
+    }
+}
+
 /// オブジェクトの番号ごとの中身。
 pub(super) type Objects<'a> = sake_ordered::BTreeMap<u32, &'a [u8]>;
 
 /// リソースの並びを読み、シェーダーの状態の中身を決める。
+///
+/// 装置に作らせる順は、オブジェクトの並びのシェーダー、その後にリソースのシェーダー (guest/d3dxfxmore.golden)。
 pub(super) fn resources<'a>(
     reader: &mut Reader<'a>,
     strings: u32,
     count: u32,
     found: &mut Techniques,
     mut parameters: Parameters<'_>,
-) -> Result<(Vec<Compiled>, Objects<'a>), Refusal> {
+) -> Result<Resources<'a>, Refusal> {
+    let kinds = parameters.shader_kinds(found);
     let mut objects = sake_ordered::BTreeMap::new();
+    let mut shaders = Vec::new();
+    let mut made = sake_ordered::BTreeMap::new();
     for _ in 0..strings {
         let id = reader.word()?;
-        objects.insert(id, reader.blob()?);
+        let blob = reader.blob()?;
+        objects.insert(id, blob);
+        if let Some(&kind) = kinds.get(&id) {
+            made.insert(id, keep(&mut shaders, kind, blob)?);
+        }
     }
-    let mut shaders = Vec::new();
     let mut set = sake_ordered::BTreeSet::new();
     for _ in 0..count {
         let [technique, pass, element, state, usage] = [reader.word()?, reader.word()?, reader.word()?, reader.word()?, reader.word()?];
@@ -145,9 +181,15 @@ pub(super) fn resources<'a>(
             found.source = source;
         }
         let Some((kind, _)) = found.states.get(&key).copied() else { continue };
-        let target = found.pass(technique, pass)?;
-        let shader = if usage == USAGE_DATA { keep(&mut shaders, kind, blob)? } else { Shader::Computed };
-        assign(target, kind, shader);
+        let shader = match source {
+            None => keep(&mut shaders, kind, blob)?,
+            Some(Source::Parameter(named)) => match parameters.all.get(sake_num::host_len(named)).and_then(|one| parameters.shader_object(one)) {
+                Some(object) => made.get(&object).cloned().unwrap_or(Shader::Null),
+                None => Shader::Computed,
+            },
+            Some(_) => Shader::Computed,
+        };
+        assign(found.pass(technique, pass)?, kind, shader);
         set.insert(key);
     }
     // リソースの無い状態は、オブジェクトの中身 (無ければ NULL)。
@@ -156,14 +198,14 @@ pub(super) fn resources<'a>(
             continue;
         }
         let [technique, pass, _] = *key;
-        let target = found.pass(technique, pass)?;
-        let shader = match objects.get(object) {
-            Some(blob) => keep(&mut shaders, *kind, blob)?,
-            None => Shader::Null,
-        };
-        assign(target, *kind, shader);
+        assign(found.pass(technique, pass)?, *kind, made.get(object).cloned().unwrap_or(Shader::Null));
     }
-    Ok((shaders, objects))
+    let bound = (0..).zip(parameters.all.iter()).filter_map(|(index, parameter)| match made.get(&parameters.shader_object(parameter)?) {
+        Some(Shader::Code(shader)) => Some((index, *shader)),
+        _ => None,
+    });
+    let bound = bound.collect();
+    Ok(Resources { shaders, objects, bound })
 }
 
 /// 空でないコードを覚えて番号を返す。

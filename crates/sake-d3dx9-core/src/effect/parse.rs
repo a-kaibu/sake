@@ -13,9 +13,9 @@ const SAMPLERS: core::ops::RangeInclusive<u32> = 10..=14;
 /// D3DXPT_STRING。
 const STRING: u32 = 4;
 /// D3DXPT_PIXELSHADER。
-const PIXEL_SHADER: u32 = 15;
+pub(crate) const PIXEL_SHADER: u32 = 15;
 /// D3DXPT_VERTEXSHADER。
-const VERTEX_SHADER: u32 = 16;
+pub(crate) const VERTEX_SHADER: u32 = 16;
 
 mod resources;
 mod states;
@@ -24,7 +24,7 @@ mod tests;
 
 use states::Holder;
 
-use resources::{Parameters, resources, techniques};
+use resources::{Parameters, Resources, resources, techniques};
 
 /// 読めない訳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -267,7 +267,8 @@ pub fn parse(data: &[u8]) -> Result<Table, Refusal> {
     let mut found = techniques(&mut parser, &mut reader, technique_count)?;
     let strings = reader.word()?;
     let count = reader.word()?;
-    let (shaders, objects) = resources(&mut reader, strings, count, &mut found, Parameters { all: &mut parser.parameters, top: &top })?;
+    let parameters = Parameters { all: &mut parser.parameters, top: &top, values: &parser.values };
+    let Resources { shaders, objects, bound } = resources(&mut reader, strings, count, &mut found, parameters)?;
     let mut texts = Vec::new();
     for (index, parameter) in (0..).zip(&parser.parameters) {
         if parameter.class != CLASS_OBJECT || parameter.kind != STRING || parameter.elements != 0 {
@@ -279,5 +280,5 @@ pub fn parse(data: &[u8]) -> Result<Table, Refusal> {
             texts.push((index, text.to_vec()));
         }
     }
-    Ok(Table { parameters: parser.parameters, top, techniques: found.list, shaders, values: parser.values, texts })
+    Ok(Table { parameters: parser.parameters, top, techniques: found.list, shaders, values: parser.values, texts, bound })
 }

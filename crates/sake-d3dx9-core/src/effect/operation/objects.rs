@@ -14,6 +14,7 @@ use crate::effect::values::Sort;
 /// `handle` の引数のうち、扱い方が `sort` のものの値の場所。
 fn slot(screen: &mut Screen<'_>, this: ComObject, handle: u32, sort: Sort) -> Result<Option<usize>, Halt> {
     let Some(index) = named(screen, this, handle)? else { return Ok(None) };
+    screen.effect(this)?.untouched(index)?;
     let table = &screen.effect(this)?.table;
     if table.sort(index) != sort {
         return Ok(None);

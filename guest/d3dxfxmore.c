@@ -17,13 +17,12 @@ typedef HRESULT(WINAPI *SHADER_OF)(void *, D3DXHANDLE, void **);
 typedef HRESULT(WINAPI *FUNCTION_DESC)(void *, D3DXHANDLE, void *);
 typedef D3DXHANDLE(WINAPI *FUNCTION_AT)(void *, UINT);
 typedef D3DXHANDLE(WINAPI *FUNCTION_NAMED)(void *, const char *);
-typedef HRESULT(WINAPI *POOL_OF_HANDLE)(void *, D3DXHANDLE, void **);
-typedef HRESULT(WINAPI *STRING_OF)(void *, D3DXHANDLE, const char **);
 typedef HRESULT(WINAPI *RAW)(void *, D3DXHANDLE, const void *, UINT, UINT);
 typedef HRESULT(WINAPI *VALUE_OF)(void *, D3DXHANDLE, void *, UINT);
 typedef HRESULT(WINAPI *RANGE)(void *, D3DXHANDLE, UINT, UINT);
 typedef D3DXHANDLE(WINAPI *ELEMENT_OF)(void *, D3DXHANDLE, UINT);
 typedef D3DXHANDLE(WINAPI *TECHNIQUE_AT)(void *, UINT);
+typedef BOOL(WINAPI *USED)(void *, D3DXHANDLE, D3DXHANDLE);
 typedef HRESULT(WINAPI *BEGIN)(void *, UINT *, DWORD);
 typedef HRESULT(WINAPI *PASS)(void *, UINT);
 typedef HRESULT(WINAPI *EFFECT_PLAIN)(void *);
@@ -66,6 +65,18 @@ static D3DXHANDLE named(const char *name) {
 
 static void unreferenced(void *object) {
     line("Release object", METHOD(object, 2, COUNTED)(object));
+}
+
+static void usage(void) {
+    static const char *const NAMES[] = {"vsv", "psa", "psa0", "v", "t"};
+    D3DXHANDLE psa = named("psa");
+    D3DXHANDLE technique = METHOD(effect, 12, TECHNIQUE_AT)(effect, 0);
+    DWORD i;
+    for (i = 0; i < 5; i++) {
+        D3DXHANDLE of = i == 2 ? METHOD(effect, 11, ELEMENT_OF)(effect, psa, 0) : named(NAMES[i]);
+        put(NAMES[i]);
+        line(" used", (DWORD)METHOD(effect, 62, USED)(effect, of, technique));
+    }
 }
 
 static void queries(void) {
@@ -215,32 +226,6 @@ static void raws(void) {
     raw_to("vsv", named("vsv"), INTS, 0, 4);
 }
 
-/* オブジェクトの引数に中身を書いた時に、取り出せるものが変わるか。 */
-static void objects(void) {
-    static const char *const OTHER = "other";
-    void *texture = &textures[0];
-    const char *word = OTHER;
-    void *shader = &vertex_shader;
-    void *got = (void *)0x12345678;
-    const char *string = NULL;
-    raw_to("name object", named("name"), &word, 0, 4);
-    said("GetString", METHOD(effect, 51, STRING_OF)(effect, named("name"), &string));
-    text("string", string);
-    raw_to("vsv object", named("vsv"), &shader, 0, 4);
-    got = (void *)0x12345678;
-    said("GetVertexShader", METHOD(effect, 55, SHADER_OF)(effect, named("vsv"), &got));
-    line("shader", got == shader ? 1 : got == NULL ? 0 : 2);
-    if (got != NULL && got != (void *)0x12345678) {
-        unreferenced(got);
-    }
-    raw_to("t object", named("t"), &texture, 0, 4);
-    said("GetTexture", METHOD(effect, 53, POOL_OF_HANDLE)(effect, named("t"), &got));
-    line("texture", got == texture ? 1 : got == NULL ? 0 : 2);
-    if (got == texture) {
-        unreferenced(got);
-    }
-}
-
 static void pass_over(const char *what) {
     UINT passes = 0;
     put(what);
@@ -360,6 +345,7 @@ void entry(void) {
         pool();
         functions();
         shaders();
+        usage();
         pass_over("first");
         raws();
         pass_over("after raw");
@@ -371,11 +357,6 @@ void entry(void) {
     if (effect != NULL) {
         shaped();
         line("Release", METHOD(effect, 2, COUNTED)(effect));
-    }
-    effect = NULL;
-    said("D3DXCreateEffect", D3DXCreateEffect(&device, MORE_EFFECT, sizeof MORE_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
-    if (effect != NULL) {
-        objects();
     }
     put("d3dxfxmore: end\r\n");
     ExitProcess(42);

@@ -17,7 +17,7 @@ fn sample() -> Table {
     let parameters = vec![named(b"a", vec![1], 0), named(b"b", Vec::new(), 0), named(b"list", vec![3, 4], 2), named(b"list", Vec::new(), 0), named(b"list", Vec::new(), 0), named(b"n", Vec::new(), 0), c];
     let passes = vec![Pass { name: b"p0".to_vec(), annotations: vec![5], ..Pass::default() }, Pass::default()];
     let techniques = vec![Technique { name: b"t".to_vec(), annotations: Vec::new(), passes }, Technique::default()];
-    Table { values: Vec::new(), texts: Vec::new(), parameters, top: vec![0, 2, 6], techniques, shaders: vec![Compiled { vertex: true, code: vec![1, 2, 3] }, Compiled { vertex: false, code: vec![4; 8] }] }
+    Table { values: Vec::new(), texts: Vec::new(), bound: Vec::new(), parameters, top: vec![0, 2, 6], techniques, shaders: vec![Compiled { vertex: true, code: vec![1, 2, 3] }, Compiled { vertex: false, code: vec![4; 8] }] }
 }
 
 #[test]
