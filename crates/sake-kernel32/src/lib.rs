@@ -26,7 +26,6 @@ pub mod fullpath;
 pub mod heap;
 pub mod identity;
 pub mod inifile;
-pub mod library;
 pub mod link;
 pub mod lock;
 pub mod look;
@@ -165,7 +164,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &interlocked::APIS,
     &interlocked::slist::APIS,
     &language::APIS,
-    &library::APIS,
     &link::APIS,
     &lock::APIS,
     &longname::APIS,

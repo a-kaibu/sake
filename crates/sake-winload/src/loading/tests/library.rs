@@ -1,6 +1,10 @@
 //! 読み込む DLL と、そのファイル。
 
+use sake_host::HostPath;
+use sake_winfiles::whole::Unread;
+
 use super::name;
+use crate::spelling::shown;
 
 /// DLL のファイルの置き場。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,4 +84,19 @@ pub(super) fn image(needs: &[usize]) -> Vec<u8> {
         }
     }
     bytes
+}
+
+/// 記憶域の道筋 `path` のファイルを読む。
+pub(super) fn read_file(libraries: &[Library], path: &HostPath) -> Result<Vec<u8>, Unread> {
+    let shown = shown(path).unwrap();
+    if shown.starts_with("C:\\nowhere") {
+        return Err(Unread::NoDirectory);
+    }
+    let Some(library) = (0..libraries.len()).find(|index| file(libraries, *index) == shown).map(|index| &libraries[index]) else { return Err(Unread::Missing) };
+    match library.content {
+        Content::Image => Ok(image(&library.needs)),
+        Content::Absent => Err(Unread::Missing),
+        Content::Damaged => Ok(b"MZ".to_vec()),
+        Content::Empty => Err(Unread::Empty),
+    }
 }

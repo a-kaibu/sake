@@ -8,7 +8,7 @@ use sake_kernel32_core::ledger::routes::{First, FreshError, Route, first_load, f
 use sake_save::Save;
 use sake_winapi::args::Hinstance;
 use sake_winapi::error::WinError;
-use sake_winapi::step::{Answer, Step};
+use sake_winapi::step::{Answer, Halt, Step};
 
 use super::{Errand, Loading, Next, Turn, done, refused};
 use crate::known::absent;
@@ -100,14 +100,19 @@ pub(super) fn full_name(loads: &mut dyn Loading, (stem, wanted): (&str, &str), t
     counted(loads, stem, (Some(backslashed(text)), left))
 }
 
+/// ハンドル `base` の表の DLL を一つ放した結果。表の DLL でなければ `None`。
+pub(super) fn released(loads: &mut dyn Loading, base: Hinstance) -> Result<Option<(String, Released)>, Halt> {
+    let Some(stem) = loads.ledger().named(base).map(str::to_owned) else { return Ok(None) };
+    let deeds = loads.deeds();
+    let released = loads.ledger_mut().release(&stem, deeds).map_err(refused)?;
+    Ok(Some((stem, released)))
+}
+
 /// ハンドル `base` の表の DLL を一つ放す。読み込んでいなければ FALSE と ERROR_MOD_NOT_FOUND。
 pub(super) fn free(loads: &mut dyn Loading, base: Hinstance) -> Turn {
-    let missing = || done(Answer::fail(WinError::MOD_NOT_FOUND, 0));
-    let Some(stem) = loads.ledger().named(base).map(str::to_owned) else { return missing() };
-    let deeds = loads.deeds();
-    match loads.ledger_mut().release(&stem, deeds).map_err(refused)? {
-        Released::Missing => missing(),
-        Released::Held => done(Answer::new(1)),
-        Released::Gone { left } => Ok(Step::Ask(Errand::Unloaded(stem), Next::Unloaded(Answer { error: left, ..Answer::new(1) }))),
+    match released(loads, base)? {
+        None | Some((_, Released::Missing)) => done(Answer::fail(WinError::MOD_NOT_FOUND, 0)),
+        Some((_, Released::Held)) => done(Answer::new(1)),
+        Some((stem, Released::Gone { left })) => Ok(Step::Ask(Errand::Unloaded(stem), Next::Unloaded(Answer { error: left, ..Answer::new(1) }))),
     }
 }

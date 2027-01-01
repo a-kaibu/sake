@@ -1,9 +1,10 @@
 //! 読み込みの決まりが借りるプロセスの模型。
 
+mod directories;
+
 use sake_host::HostPath;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::environ::{Environment, Text};
-use sake_kernel32_core::files::names::NamePage;
 use sake_kernel32_core::ledger::Ledger;
 use sake_kernel32_core::ledger::deeds::Deeds;
 use sake_kernel32_core::ledger::left::Left;
@@ -14,21 +15,20 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Invoke};
 use sake_winapi::step::{Answer, Halt, Operation as _, Step};
 use sake_winapi::word::Word;
-use sake_winfiles::directories::Directories;
-use sake_winfiles::whole::Unread;
 
 use super::super::calls::{Loads, Request};
 use super::super::{DataFile, Errand, Exe, Loading, Placing, Reply, state};
-use super::library::{Content, Home, Library, file, image};
+use super::library::{Home, Library, file, image, read_file};
 use super::name;
 use crate::modules::leaving::Leaving;
 use crate::modules::{Counting, Modules, Placed};
-use crate::spelling::shown;
 
 /// 実行ファイルの基底。
 pub(super) const EXE: Hinstance = Hinstance(0x40_0000);
 /// 名前を置く番地。
-const NAME: u32 = 0x1000;
+const NAME: u32 = 0x1_1000;
+/// 答えを書く番地。
+pub(super) const OUT: u32 = 0x1_0000;
 
 /// 番号 `index` の DLL の基底。
 pub(super) fn base(index: usize) -> u32 {
@@ -55,6 +55,12 @@ pub(super) struct World {
     pub(super) data: BTreeMap<u32, bool>,
     /// 錠の深さ。
     pub(super) depth: u32,
+    /// 実行ファイルが TLS の関数を持つ。
+    pub(super) notices: bool,
+    /// 実行ファイルと同じ所を探さない。
+    pub(super) unsearched: bool,
+    /// 終わったスレッドの終了コード。
+    pub(super) exited: Option<u32>,
 }
 
 impl World {
@@ -62,7 +68,7 @@ impl World {
         let mut environment = Environment::default();
         let text = |bytes: &[u8]| Text::from_bytes(bytes.to_vec(), CodePage::Western).unwrap();
         environment.set(text(b"PATH"), Some(text(b"C:\\path;;C:\\nowhere")), CodePage::Western).unwrap();
-        World { memory: BTreeMap::new(), current: HostPath::new(vec![Wtf8::from("here")]), environment, libraries, modules: Modules::default(), ledger: Ledger::default(), told: Vec::new(), unloaded: Vec::new(), data: BTreeMap::new(), depth: 0 }
+        World { memory: BTreeMap::new(), current: HostPath::new(vec![Wtf8::from("here")]), environment, libraries, modules: Modules::default(), ledger: Ledger::default(), told: Vec::new(), unloaded: Vec::new(), data: BTreeMap::new(), depth: 0, notices: false, unsearched: false, exited: None }
     }
 
     /// 読み込んだ DLL の、名前ごとのパスと読み込んだ数。
@@ -72,14 +78,12 @@ impl World {
 
     /// ANSI の名前 `name` を置いて、関数 `R` を呼ぶ。
     pub(super) fn load<R: Request>(&mut self, name: &str, args: impl FnOnce(Va) -> R::Args) -> Result<Answer, Halt> {
-        self.memory = (NAME..).zip(name.bytes().chain([0])).collect();
-        self.run::<R>(args(Va::new(NAME)))
+        self.ask(name, |world, name| world.run::<R>(args(name)))
     }
 
     /// UTF-16 の名前 `name` を置いて、関数 `R` を呼ぶ。
     pub(super) fn load_wide<R: Request>(&mut self, name: &str, args: impl FnOnce(Va) -> R::Args) -> Result<Answer, Halt> {
-        self.memory = (NAME..).zip(name.encode_utf16().chain([0]).flat_map(u16::to_le_bytes)).collect();
-        self.run::<R>(args(Va::new(NAME)))
+        self.ask_wide(name, |world, name| world.run::<R>(args(name)))
     }
 
     pub(super) fn run<R: Request>(&mut self, args: R::Args) -> Result<Answer, Halt> {
@@ -101,7 +105,7 @@ impl World {
                 self.depth = self.depth.saturating_add(1);
                 Reply::Done
             }
-            Errand::Read(read) => Reply::Read(self.read(&read.path)),
+            Errand::Read(read) => Reply::Read(read_file(&self.libraries, &read.path)),
             Errand::Place(placing) => Reply::Placed(self.place(&placing)?),
             Errand::Remove(names) => {
                 for name in names {
@@ -123,21 +127,33 @@ impl World {
                 Reply::Done
             }
             Errand::Controls => Reply::Controls(Some(true)),
+            Errand::Exit(code) => {
+                self.exited = Some(code);
+                return Err(state("スレッドが終わった"));
+            }
         })
     }
 
-    fn read(&self, path: &HostPath) -> Result<Vec<u8>, Unread> {
-        let shown = shown(path).unwrap();
-        if shown.starts_with("C:\\nowhere") {
-            return Err(Unread::NoDirectory);
-        }
-        let Some(library) = (0..self.libraries.len()).find(|index| file(&self.libraries, *index) == shown).map(|index| &self.libraries[index]) else { return Err(Unread::Missing) };
-        match library.content {
-            Content::Image => Ok(image(&library.needs)),
-            Content::Absent => Err(Unread::Missing),
-            Content::Damaged => Ok(b"MZ".to_vec()),
-            Content::Empty => Err(Unread::Empty),
-        }
+    /// 答えを書く所と、名前 `text` だけがあるメモリにする。
+    fn hold(&mut self, text: impl Iterator<Item = u8>) {
+        self.memory = (OUT..).zip([0xCC; 4]).chain((NAME..).zip(text)).collect();
+    }
+
+    /// ANSI の名前 `text` を置いて、関数 `ask` を呼ぶ。
+    pub(super) fn ask(&mut self, text: &str, ask: impl FnOnce(&mut World, Va) -> Result<Answer, Halt>) -> Result<Answer, Halt> {
+        self.hold(text.bytes().chain([0]));
+        ask(self, Va::new(NAME))
+    }
+
+    /// UTF-16 の名前 `text` を置いて、関数 `ask` を呼ぶ。
+    pub(super) fn ask_wide(&mut self, text: &str, ask: impl FnOnce(&mut World, Va) -> Result<Answer, Halt>) -> Result<Answer, Halt> {
+        self.hold(text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+        ask(self, Va::new(NAME))
+    }
+
+    /// [`OUT`] に書かれた答え。
+    pub(super) fn written(&mut self) -> [u8; 4] {
+        Guest::sole(&mut self.memory).read(Va::new(OUT)).unwrap()
     }
 
     /// 読んだ DLL を、import される側から置く。
@@ -167,31 +183,9 @@ impl World {
     }
 }
 
-impl Directories for World {
-    fn guest(&mut self) -> Guest<'_> {
-        Guest::sole(&mut self.memory)
-    }
-
-    fn code_page(&self) -> CodePage {
-        CodePage::Western
-    }
-
-    fn name_page(&self) -> NamePage {
-        NamePage::ansi(self.code_page())
-    }
-
-    fn current_dir(&self) -> &HostPath {
-        &self.current
-    }
-
-    fn environment(&self) -> &Environment {
-        &self.environment
-    }
-}
-
 impl Loading for World {
     fn exe(&self) -> Exe<'_> {
-        Exe { base: EXE, file: "game.exe", unsearched: false }
+        Exe { base: EXE, file: "game.exe", path: "C:\\game.exe", notices: self.notices, unsearched: self.unsearched }
     }
 
     fn word(&self) -> Word {
@@ -204,6 +198,31 @@ impl Loading for World {
 
     fn placed_at(&self, base: Hinstance) -> Option<&Placed> {
         self.modules.based(base).map(|module| &**module)
+    }
+
+    fn placed_path(&self, path: &str) -> Option<Hinstance> {
+        self.modules.pathed(path).map(|module| Hinstance(module.base))
+    }
+
+    fn placed_stem(&self, stem: &str) -> Option<Hinstance> {
+        self.modules.stemmed(stem).map(|module| Hinstance(module.base))
+    }
+
+    fn image_at(&self, at: Va) -> Option<Hinstance> {
+        let base = Hinstance(at.get() & !0xFFFF);
+        (base == EXE || self.placed_at(base).is_some()).then_some(base)
+    }
+
+    fn silence(&mut self, base: Hinstance) -> Result<(), Halt> {
+        self.modules.silence(base)
+    }
+
+    fn search_exe_dir(&mut self, searched: bool) {
+        self.unsearched = !searched;
+    }
+
+    fn present_known(&self) -> bool {
+        true
     }
 
     fn count(&mut self, base: Hinstance, counting: Counting) -> Result<(), Halt> {

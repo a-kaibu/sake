@@ -1,12 +1,14 @@
 //! 置いた DLL の数え方と、初めと終わりの知らせ。
 
+use sake_kernel32_core::cases::Kernel32Case;
+use sake_kernel32_core::ledger::releasing::Released;
 use sake_save::Save;
 use sake_winapi::args::Hinstance;
 use sake_winapi::error::WinError;
 use sake_winapi::invoke::{Argument, Invoke};
 use sake_winapi::step::{Answer, Step};
 
-use super::{Errand, Loading, Next, Turn, datafile, done, leave, state};
+use super::{Errand, Loading, Next, Turn, datafile, done, leave, refused, state};
 use crate::modules::Counting;
 use crate::modules::leaving::Leaving;
 
@@ -130,4 +132,29 @@ pub(super) fn free(loads: &mut dyn Loading, base: Hinstance) -> Turn {
         return Ok(Step::Ask(Errand::Enter, Next::Release(base.0)));
     }
     super::tables::free(loads, base)
+}
+
+/// スレッドを終える前に、ハンドル `base` を一つ放す。読み込んでいないハンドルは放さない。
+pub(super) fn free_last(loads: &mut dyn Loading, base: Hinstance, code: u32) -> Turn {
+    if loads.placed_at(base).is_some() {
+        return Ok(Step::Ask(Errand::Enter, Next::Last(base.0, code)));
+    }
+    Ok(match super::tables::released(loads, base)? {
+        Some((stem, Released::Gone { .. })) => Step::Ask(Errand::Unloaded(stem), Next::Leave(code)),
+        Some((_, Released::Missing | Released::Held)) | None => exit(code),
+    })
+}
+
+/// 錠に入ったので、基底が `base` の DLL を一つ放し、スレッドを終える。着かなくなる DLL は、終わりの知らせの順を測っていない。
+pub(super) fn release_last(loads: &mut dyn Loading, base: Hinstance, code: u32) -> Turn {
+    if !loads.release(base)?.names().is_empty() {
+        return Err(refused(Kernel32Case::GuestDllUnloadedByExit));
+    }
+    loads.leave()?;
+    Ok(exit(code))
+}
+
+/// スレッドを終える頼み。
+pub(super) const fn exit(code: u32) -> Step<Errand, Next> {
+    Step::Ask(Errand::Exit(code), Next::Exited)
 }

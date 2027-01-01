@@ -1,7 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc 6c2344305bf25def5e1fb2b1275b087cff401b91e9b28abb7b3598ea9e73d29a # shrinks to libraries = [Library { home: Root, content: Image, needs: [], entry: false, agrees: false }, Library { home: Beside, content: Image, needs: [], entry: false, agrees: false }, Library { home: Root, content: Image, needs: [1], entry: false, agrees: false }, Library { home: Root, content: Image, needs: [], entry: false, agrees: false }, Library { home: Root, content: Image, needs: [], entry: false, agrees: false }, Library { home: Root, content: Image, needs: [], entry: false, agrees: false }], acts = [Load(2, Altered(false))]

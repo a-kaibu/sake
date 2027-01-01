@@ -1,5 +1,7 @@
 //! 任意の DLL の組 (import・置き場・壊れたファイル・DllMain の答え) の任意の読み込みと解放を、別に書いた決まりと比べる。
 
+mod exports;
+mod finding;
 mod library;
 mod tables;
 mod world;

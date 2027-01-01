@@ -3,13 +3,14 @@
 use core::marker::PhantomData;
 
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_kernel32_core::ledger::names::{compared, module_stem};
+use sake_kernel32_core::ledger::names::module_stem;
+use sake_kernel32_core::modules::names::owned;
 use sake_kernel32_core::ledger::naming::system32_file;
 use sake_kernel32_core::ledger::routes::{measured_flags, route_of};
 use sake_text::Wide;
-use sake_winapi::args::{Flags, Handle, Hinstance};
+use sake_winapi::args::{ExitNumber, Flags, Handle, Hinstance};
 use sake_winapi::encoding::Encoding;
-use sake_winapi::guest::Va;
+use sake_winapi::guest::{Short, Va};
 use sake_winapi::portable::PortableArgs;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winfiles::path::reading::read_path;
@@ -134,7 +135,7 @@ impl Request for LoadLibraryExW {
         if !measured_flags(flags.0) {
             return Err(refused(Kernel32Case::OtherLoadFlags));
         }
-        let wanted = compared(&text).into_owned();
+        let wanted = owned(&text);
         let stem = module_stem(&wanted);
         if let Some(route) = route_of(stem) {
             return tables::routed(loads, route, text);
@@ -164,17 +165,42 @@ impl Request for FreeLibrary {
     }
 }
 
-/// 0 で終わる名前を読む。NULL・260 文字を超える名前・ASCII でない名前は扱わない。
-fn read_text(loads: &mut dyn Loading, name: Va, chars: Encoding) -> Result<String, Halt> {
+/// `FreeLibraryAndExitThread(ハンドル, 終了コード)`: 読み込んだモジュールなら一つ放してから、スレッドを終える (UCRT の `_endthreadex`)。
+#[derive(Debug)]
+pub struct FreeLibraryAndExitThread;
+
+impl Request for FreeLibraryAndExitThread {
+    type Args = (Hinstance, ExitNumber);
+
+    fn request(loads: &mut dyn Loading, (handle, code): (Hinstance, ExitNumber)) -> Turn {
+        tell::free_last(loads, handle, code.0)
+    }
+}
+
+/// 0 で終わる名前のバイトを読む。NULL・260 文字を超える名前・ASCII でない UTF-16 の名前は扱わない。A 版は 128 バイトまで確保しない。
+pub(crate) fn read_name(loads: &mut dyn Loading, name: Va, chars: Encoding) -> Result<Short<u8>, Halt> {
     if name.get() == 0 {
         return Err(refused(Kernel32Case::NullName));
     }
     let limit = MAX_NAME.saturating_add(1);
-    let bytes = match chars {
-        Encoding::Ansi => Some(loads.guest().c_string(name, limit)?.ok_or(refused(Kernel32Case::NameOver260Bytes))?),
-        Encoding::Wide => Wide::new(loads.guest().wide_string(name, limit)?.ok_or(refused(Kernel32Case::NameOver260Chars))?).ascii(),
-    };
-    bytes.and_then(|bytes| String::from_utf8(bytes).ok()).filter(|text| text.is_ascii()).ok_or(refused(Kernel32Case::NonAsciiName))
+    match chars {
+        Encoding::Ansi => loads.guest().short_c_string(name, limit)?.ok_or(refused(Kernel32Case::NameOver260Bytes)),
+        Encoding::Wide => {
+            let units = loads.guest().wide_string(name, limit)?.ok_or(refused(Kernel32Case::NameOver260Chars))?;
+            Wide::new(units).ascii().map(Short::from_vec).ok_or(refused(Kernel32Case::NonAsciiName))
+        }
+    }
+}
+
+/// [`read_name`] で読んだ名前の文字列。ASCII でなければ扱わない。
+pub(crate) fn plain(name: &[u8]) -> Result<&str, Halt> {
+    core::str::from_utf8(name).ok().filter(|text| text.is_ascii()).ok_or(refused(Kernel32Case::NonAsciiName))
+}
+
+/// 0 で終わる名前を読む。拒む名前は [`read_name`] と [`plain`] のもの。
+pub(crate) fn read_text(loads: &mut dyn Loading, name: Va, chars: Encoding) -> Result<String, Halt> {
+    let bytes = read_name(loads, name, chars)?;
+    plain(&bytes).map(str::to_owned)
 }
 
 /// 名前 `name` の DLL を読み込む。`altered` は LOAD_WITH_ALTERED_SEARCH_PATH。
@@ -182,10 +208,10 @@ fn load(loads: &mut dyn Loading, (name, chars): (Va, Encoding), altered: bool) -
     let text = read_text(loads, name, chars)?;
     if text.contains(['\\', '/']) {
         let Some(file) = system32_file(&text) else { return at_path(loads, (name, chars), altered) };
-        let wanted = compared(file).into_owned();
+        let wanted = owned(file);
         return tables::full_name(loads, (module_stem(&wanted), &wanted), &text);
     }
-    let wanted = compared(&text).into_owned();
+    let wanted = owned(&text);
     match guest_module(loads, &wanted)? {
         Some(turn) => Ok(turn),
         None => tables::bare(loads, (module_stem(&wanted), &wanted), text),

@@ -30,7 +30,7 @@ const fn broken(what: &'static str) -> Halt {
 
 impl Loading for Ctx<'_, '_, Kernel32> {
     fn exe(&self) -> Exe<'_> {
-        Exe { base: Hinstance(self.core().image_base), file: self.view().exe_file_name(), unsearched: self.dll().exe_dir_unsearched }
+        Exe { base: Hinstance(self.core().image_base), file: self.view().exe_file_name(), path: self.view().exe_path(), notices: self.view().exe_tls().is_some(), unsearched: self.dll().exe_dir_unsearched }
     }
 
     fn word(&self) -> Word {
@@ -43,6 +43,30 @@ impl Loading for Ctx<'_, '_, Kernel32> {
 
     fn placed_at(&self, base: Hinstance) -> Option<&Placed> {
         self.core().modules.based(base).map(|module| &**module)
+    }
+
+    fn placed_path(&self, path: &str) -> Option<Hinstance> {
+        self.core().modules.pathed(path).map(|module| Hinstance(module.base))
+    }
+
+    fn placed_stem(&self, stem: &str) -> Option<Hinstance> {
+        self.core().modules.stemmed(stem).map(|module| Hinstance(module.base))
+    }
+
+    fn image_at(&self, at: Va) -> Option<Hinstance> {
+        self.core().guest_image_at(at.get()).map(|(base, _, _)| Hinstance(base))
+    }
+
+    fn silence(&mut self, base: Hinstance) -> Result<(), Halt> {
+        self.parts().1.modules.silence(base)
+    }
+
+    fn search_exe_dir(&mut self, searched: bool) {
+        self.dll_mut().exe_dir_unsearched = !searched;
+    }
+
+    fn present_known(&self) -> bool {
+        self.view().present_modules().is_ok()
     }
 
     fn count(&mut self, base: Hinstance, counting: Counting) -> Result<(), Halt> {

@@ -48,6 +48,8 @@ impl Port<Kernel32, Errand> for Errands {
                 requests.unloaded(ctx, &stem)?;
                 Reply::Done
             }
+            // 終えたスレッドには、答えは届かない。
+            Errand::Exit(code) => return Ok(Carried::Later(needs::end_thread(ctx, requests, code)?)),
             Errand::Controls => {
                 let controls = crate::manifest::common_controls(ctx)?;
                 Reply::Controls(controls.measured.then_some(controls.version6))

@@ -20,12 +20,15 @@ use sake_kernel32_core::ledger::left::Left;
 use sake_save::Save;
 use sake_winapi::args::Hinstance;
 use sake_winapi::error::WinError;
+use sake_winapi::guest::Va;
 use sake_winapi::invoke::Invoke;
 use sake_winapi::step::{Answer, Ask, Halt, Step};
 use sake_winapi::word::Word;
 use sake_winfiles::directories::Directories;
 use sake_winfiles::whole::{ReadWhole, Unread};
 
+use crate::finding::ex::count_guest;
+use crate::finding::procs::{self, Exports, Unlisted};
 use crate::modules::leaving::Leaving;
 use crate::modules::{Counting, Placed};
 
@@ -40,11 +43,12 @@ mod tests;
 pub use datafile::{DataFile, Opened};
 pub use fetch::{Found, Plug};
 use fetch::{Fetch, Reading};
+pub(crate) use calls::{plain, read_name, read_text};
 use tables::Entering;
 use tell::{Attaching, Detaching};
 
 /// 読み込みと解放の決まりが借りる、プロセスの状態。
-pub trait Loading: Directories {
+pub trait Loading: Directories + Exports {
     /// 実行ファイル。
     fn exe(&self) -> Exe<'_>;
     /// 番地の幅。
@@ -65,6 +69,22 @@ pub trait Loading: Directories {
     ///
     /// 読み込んでいなければ止まる。
     fn release(&mut self, base: Hinstance) -> Result<Leaving, Halt>;
+    /// 完全な名前が `path` の読み込んだゲストの DLL の基底 (大文字と小文字は区別しない)。
+    fn placed_path(&self, path: &str) -> Option<Hinstance>;
+    /// ".dll" を外した名前が `stem` の読み込んだゲストの DLL の基底。
+    fn placed_stem(&self, stem: &str) -> Option<Hinstance>;
+    /// 番地 `at` を含む、実行ファイルかゲストの DLL の像の基底。
+    fn image_at(&self, at: Va) -> Option<Hinstance>;
+    /// 基底が `base` の DLL にスレッドの初めと終わりを知らせなくする ([`crate::modules::Modules::silence`])。
+    ///
+    /// # Errors
+    ///
+    /// 読み込んでいなければ止まる。
+    fn silence(&mut self, base: Hinstance) -> Result<(), Halt>;
+    /// 名前だけの読み込みで、実行ファイルと同じ所を探すか (SetDefaultDllDirectories)。
+    fn search_exe_dir(&mut self, searched: bool);
+    /// プロセスに読み込まれている DLL の全てが分かるか。
+    fn present_known(&self) -> bool;
     /// 表の DLL の台帳。
     fn ledger(&self) -> &Ledger;
     /// 表の DLL の台帳を変える。
@@ -114,6 +134,10 @@ pub struct Exe<'a> {
     pub base: Hinstance,
     /// ファイルの名前。
     pub file: &'a str,
+    /// 完全な名前。
+    pub path: &'a str,
+    /// TLS の関数を持つ。
+    pub notices: bool,
     /// 名前だけの読み込みで、実行ファイルと同じ所を探さない (SetDefaultDllDirectories)。
     pub unsearched: bool,
 }
@@ -135,6 +159,8 @@ pub enum Errand {
     Unloaded(String),
     /// 実行ファイルの manifest が求めるコモンコントロールの版を調べる。
     Controls,
+    /// 呼んだスレッドをこの終了コードで終える。答えは返らない。
+    Exit(u32),
 }
 
 /// 置く DLL。
@@ -178,6 +204,10 @@ pub enum Next {
     Open(Reading),
     /// 錠に入った。DLL を一つ放す。
     Release(u32),
+    /// 錠に入った。DLL をこのとおりに数える。
+    Count(u32, Counting),
+    /// 錠に入った。DLL を一つ放し、スレッドをこの終了コードで終える。
+    Last(u32, u32),
     /// ファイルを読んだ。
     Reading(Reading),
     /// DLL を置いた (読み込む名前と、終わりの最後のエラー)。
@@ -192,32 +222,38 @@ pub enum Next {
     Gone(Answer),
     /// 表の DLL の状態を捨てた。
     Unloaded(Answer),
+    /// 表の DLL の状態を捨てた。スレッドをこの終了コードで終える。
+    Leave(u32),
+    /// スレッドを終えた。
+    Exited,
     /// 表の DLL のパスのための版を調べた。
     Entering(Entering),
+    /// comctl32 の、版 5.82 に無い入口のための版を調べた。
+    Unlisted(Unlisted),
     /// データファイルを読んだ。
     DataFile(Opened),
 }
 
 /// 読み込みと解放の一手。
-type Turn = Result<Step<Errand, Next>, Halt>;
+pub(crate) type Turn = Result<Step<Errand, Next>, Halt>;
 
 /// 扱わない使い方で止まる。
-fn refused(case: Kernel32Case) -> Halt {
+pub(crate) fn refused(case: Kernel32Case) -> Halt {
     Halt::Refused(case.into())
 }
 
 /// あるはずのものが無くて止まる。
-const fn state(what: &'static str) -> Halt {
+pub(crate) const fn state(what: &'static str) -> Halt {
     Halt::Broken(Broken::State(what))
 }
 
 /// 答えて終わる。
-const fn done(answer: Answer) -> Turn {
+pub(crate) const fn done(answer: Answer) -> Turn {
     Ok(Step::Done(answer))
 }
 
 /// 錠を出て、`answer` で答える。
-fn leave(loads: &mut dyn Loading, answer: Answer) -> Turn {
+pub(crate) fn leave(loads: &mut dyn Loading, answer: Answer) -> Turn {
     loads.leave()?;
     done(answer)
 }
@@ -233,6 +269,9 @@ fn proceed(loads: &mut dyn Loading, next: Next, reply: Reply) -> Turn {
         (Next::Seek(fetch), Reply::Done) => fetch::advance(loads, fetch),
         (Next::Open(reading), Reply::Done) => Ok(fetch::open(reading)),
         (Next::Release(base), Reply::Done) => tell::release(loads, Hinstance(base)),
+        (Next::Count(base, counting), Reply::Done) => count_guest(loads, Hinstance(base), counting),
+        (Next::Last(base, code), Reply::Done) => tell::release_last(loads, Hinstance(base), code),
+        (Next::Leave(code), Reply::Done) => Ok(tell::exit(code)),
         (Next::Reading(reading), Reply::Read(read)) => fetch::arrived(loads, reading, read),
         (Next::Placed(root, left), Reply::Placed(placed)) => tell::attach(loads, Attaching { root, placed, next: 0, left }),
         (Next::Attaching(attaching), Reply::Told(0)) => tell::undo(loads, attaching),
@@ -241,9 +280,10 @@ fn proceed(loads: &mut dyn Loading, next: Next, reply: Reply) -> Turn {
         (Next::Gone(answer), Reply::Done) => leave(loads, answer),
         (Next::Unloaded(answer), Reply::Done) => done(answer),
         (Next::Entering(entering), Reply::Controls(version6)) => tables::versioned(loads, entering, version6),
+        (Next::Unlisted(sought), Reply::Controls(version6)) => procs::versioned(loads, sought, version6),
         (Next::DataFile(opened), Reply::Read(read)) => datafile::arrived(loads, opened, read),
         (
-            Next::Again(_) | Next::Seek(_) | Next::Open(_) | Next::Release(_) | Next::Reading(_) | Next::Placed(..) | Next::Attaching(_) | Next::Undo(_) | Next::Detaching(_) | Next::Gone(_) | Next::Unloaded(_) | Next::Entering(_) | Next::DataFile(_),
+            Next::Again(_) | Next::Seek(_) | Next::Open(_) | Next::Release(_) | Next::Count(..) | Next::Last(..) | Next::Leave(_) | Next::Exited | Next::Reading(_) | Next::Placed(..) | Next::Attaching(_) | Next::Undo(_) | Next::Detaching(_) | Next::Gone(_) | Next::Unloaded(_) | Next::Entering(_) | Next::Unlisted(_) | Next::DataFile(_),
             _,
         ) => Err(state("読み込みの頼みと答えが合わない")),
     }

@@ -238,13 +238,6 @@ impl Windows {
         abi::read_value::<u32>(self.core.process, env, last_error_at(teb)).or_fault()?
             .map_err(|_| state("スレッド環境を読めない"))
     }
-
-    /// 失敗として `value` を返す。最後のエラーコードを `error` にする。
-    #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, WinError, u32) -> Result<Reply, End>)]
-    pub(super) fn fail(&self, env: &mut Env<'_>, thread: ThreadId, error: WinError, value: u32) -> Result<Reply, End> {
-        self.set_last_error(env, thread, error)?;
-        Ok(Reply::Return(value))
-    }
 }
 
 /// スレッド環境 `teb` の、最後のエラーコードの欄の番地。

@@ -5,7 +5,8 @@ use std::borrow::Cow;
 use proptest::prelude::*;
 
 use crate::error::WinError;
-use crate::ledger::names::{compared, file_name, module_file, module_stem};
+use crate::ledger::names::{file_name, module_file, module_stem};
+use crate::modules::names::owned;
 use crate::ledger::naming::{backslashed, named_path, system32_file};
 use crate::ledger::paths::{NAMED_DLLS, RESIDENT, named_dll};
 use crate::ledger::routes::{First, ROUTES, apiset_host, first_load, route_of};
@@ -99,8 +100,8 @@ proptest! {
         prop_assert_eq!(&file, &module_file(&stem));
         prop_assert_eq!(file_name(&file), Cow::Borrowed(file.as_str()));
         prop_assert_eq!(module_stem(&file), &stem);
-        prop_assert_eq!(compared(&written).into_owned(), file.clone());
-        prop_assert_eq!(compared(&[written.as_str(), "."].concat()).into_owned(), stem.clone());
+        prop_assert_eq!(owned(&written), file.clone());
+        prop_assert_eq!(owned(&[written.as_str(), "."].concat()), stem.clone());
         prop_assert_eq!(module_file(&[stem.as_str(), ".ax"].concat()), [stem.as_str(), ".ax"].concat());
     }
 
