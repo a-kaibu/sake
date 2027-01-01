@@ -221,6 +221,72 @@ static void thresholds(HANDLE root) {
     RegDeleteKeyA(root, "e");
 }
 
+/* 名前の長さが `name` のキーで、返し方が変わるクラスの長さだけを書く。 */
+static void boundary(HANDLE under, LPCSTR name) {
+    static char text[401];
+    static char bytes[400];
+    static unsigned short units[400];
+    static char listed[64];
+    DWORD last = UNSET;
+    for (DWORD size = 40; size <= 330; size++) {
+        HANDLE key = 0;
+        DWORD length, name_length = 64, flags = 0;
+        for (DWORD i = 0; i < size; i++) text[i] = 'b';
+        text[size] = 0;
+        RegCreateKeyExA(under, name, 0, text, 0, KEY_ALL, 0, &key, 0);
+        length = size;
+        if (RegQueryInfoKeyW(key, units, &length, 0, 0, 0, 0, 0, 0, 0, 0, 0) == 122) flags |= 1;
+        bytes[0] = 0x5a;
+        length = 5;
+        RegQueryInfoKeyA(key, bytes, &length, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (bytes[0] != 0x5a) flags |= 2;
+        bytes[0] = 0x5a;
+        length = 5;
+        RegEnumKeyExA(under, 0, listed, &name_length, 0, bytes, &length, 0);
+        if (bytes[0] != 0x5a) flags |= 4;
+        if (flags != last) {
+            put("boundary");
+            number("size", size);
+            number("flags", flags);
+            put("\r\n");
+            last = flags;
+        }
+        RegCloseKey(key);
+        RegDeleteKeyA(under, name);
+    }
+}
+
+static void bounds(HANDLE root) {
+    HANDLE under = 0;
+    made("bounds.make", root, "b", 0, &under);
+    boundary(under, "t");
+    boundary(under, "ttttttttttttttttttttt");
+    RegCloseKey(under);
+    RegDeleteKeyA(root, "b");
+}
+
+/* クラスの入れ物が NULL で長さだけを渡すときは、ほかに何を受け取るかで答えが変わる。 */
+static void nameless(const char *label, HANDLE key, int wide_form, int keys_too, int longest_too) {
+    DWORD length = 16, keys = UNSET, longest = UNSET;
+    LONG result = wide_form
+        ? RegQueryInfoKeyW(key, 0, &length, 0, keys_too ? &keys : 0, 0, longest_too ? &longest : 0, 0, 0, 0, 0, 0)
+        : RegQueryInfoKeyA(key, 0, &length, 0, keys_too ? &keys : 0, 0, longest_too ? &longest : 0, 0, 0, 0, 0, 0);
+    put(label);
+    number("wide", (DWORD)wide_form);
+    number("with", (DWORD)(keys_too | (longest_too << 1)));
+    number("answer", (DWORD)result);
+    number("length", length);
+    put("\r\n");
+}
+
+static void absent(HANDLE root) {
+    HANDLE key = 0;
+    made("absent.make", root, "n", "Ab\xe9", &key);
+    for (int form = 0; form < 8; form++) nameless("absent", key, form & 1, (form >> 1) & 1, (form >> 2) & 1);
+    RegCloseKey(key);
+    RegDeleteKeyA(root, "n");
+}
+
 void entry(void) {
     static const unsigned short wide_class[] = {'W', 0xe9, 0x3042, 0};
     static const unsigned short wide_name[] = {'w', 0};
@@ -297,6 +363,8 @@ void entry(void) {
     rooms(root);
     limits(root);
     thresholds(root);
+    bounds(root);
+    absent(root);
     RegCloseKey(root);
     RegDeleteKeyA(HKCU, ROOT);
     put("regclass: end\r\n");
