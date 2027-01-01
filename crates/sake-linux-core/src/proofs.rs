@@ -68,15 +68,16 @@ fn accept_flags() {
     }
 }
 
-/// `send`・`recv` はどの旗の値でも、知っている 5 つの他があれば断り、無ければ旗のとおりに読むこと。
+/// `send`・`recv` はどの旗の値でも、知っている 6 つの他があれば断り、無ければ旗のとおりに読むこと。
 #[kani::proof]
 fn message_flags() {
     let flags: u32 = kani::any();
     match message(flags) {
-        None => assert!(flags & !0xC062 != 0),
+        None => assert!(flags & !0xC162 != 0),
         Some(read) => {
-            assert_eq!(flags & !0xC062, 0);
+            assert_eq!(flags & !0xC162, 0);
             assert_eq!([read.peek, read.whole, read.nonblocking, read.quiet], [flags & 2 != 0, flags & 0x20 != 0, flags & 0x40 != 0, flags & 0x4000 != 0]);
+            assert_eq!(read.wait_all, flags & 0x100 != 0);
         }
     }
 }
