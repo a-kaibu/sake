@@ -82,6 +82,16 @@ static void look(HANDLE module) {
     opens("read_open", 0x80000000u, 1);
     opens("write_open", 0x40000000u, 3);
     opens("read_all_share", 0x80000000u, 7);
+    /* 読み込んだままの作り直し (CREATE_ALWAYS) と削除。 */
+    {
+        HANDLE got = CreateFileW(copy, 0x40000000u, 7, NULL, 2, 0x80, NULL);
+        value("truncate", got != INVALID);
+        if (got != INVALID) {
+            CloseHandle(got);
+        }
+        SetLastError(MARK);
+    }
+    value("delete_while", DeleteFileW(copy));
 }
 
 static void with_flags(const char *name, DWORD flags) {
