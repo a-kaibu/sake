@@ -14,10 +14,6 @@ const OPERATIONS: u8 = 55;
 const FIXED: u8 = 1;
 /// `IOSQE_IO_DRAIN`。
 const DRAIN: u8 = 1 << 1;
-/// `IOSQE_IO_LINK`。
-const LINK: u8 = 1 << 2;
-/// `IOSQE_IO_HARDLINK`。
-const HARD_LINK: u8 = 1 << 3;
 /// `IOSQE_BUFFER_SELECT`。
 const SELECT: u8 = 1 << 5;
 /// `IOSQE_CQE_SKIP_SUCCESS`。
@@ -125,7 +121,7 @@ pub enum Verdict {
 /// - 後: 知らない操作・旗・身分と使わない欄は EINVAL、持たない操作と指定は `Unheld` @test(sake-linux-core uring::tests::judging::entries_are_judged_as_linux_does)
 #[must_use]
 pub fn judge(entry: &Entry) -> Verdict {
-    let refused = |errno: Errno| Verdict::Refused(Completion { user_data: entry.user_data, result: errno.number().cast_signed().wrapping_neg(), flags: 0 });
+    let refused = |errno: Errno| Verdict::Refused(Completion { user_data: entry.user_data, result: errno.number().cast_signed().wrapping_neg(), flags: 0, chain: None, hidden: false });
     if entry.opcode >= OPERATIONS || entry.flags & !FLAGS != 0 {
         return refused(Errno::Invalid);
     }
@@ -138,7 +134,7 @@ pub fn judge(entry: &Entry) -> Verdict {
         // (緩衝の組から選ぶ読みと受け取りは、sake が持たない)
         return if reads || matches!(entry.opcode, network::RECEIVE | network::RECEIVE_MESSAGE) { Verdict::Unheld(entry.opcode) } else { refused(Errno::NotSupported) };
     }
-    if entry.flags & (LINK | HARD_LINK | DRAIN) != 0 {
+    if entry.flags & DRAIN != 0 {
         return Verdict::Unheld(entry.opcode);
     }
     // (優先度の欄を旗に使う操作は、それぞれの確かめで見る)
@@ -148,7 +144,7 @@ pub fn judge(entry: &Entry) -> Verdict {
     }
     let (quiet, fixed) = (entry.flags & SKIP != 0, entry.flags & FIXED != 0);
     if entry.opcode == NOP {
-        return Verdict::Done { completion: Completion { user_data: entry.user_data, result: 0, flags: 0 }, quiet };
+        return Verdict::Done { completion: Completion { user_data: entry.user_data, result: 0, flags: 0, chain: None, hidden: quiet }, quiet };
     }
     match operation::prepare(entry, fixed) {
         Ok(operation) => Verdict::Perform { operation, user_data: entry.user_data, quiet, fixed: fixed && operation.takes_file() },
