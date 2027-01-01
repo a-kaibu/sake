@@ -678,3 +678,25 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
   (画素の数の 2 倍が 4096 を超える) の絵の失敗と、失敗の後の塊のたどりは測っていないので止まる。
 
 測っていない形は、`XMP DataXMP` 以外の "XMP Data" で始まるアプリの拡張と、一つ目の小塊が 11 バイトでないアプリの拡張。
+
+## ICO と CUR (guest/wicico.golden)
+
+- 予約の 0 と種類の 1 (ICO) か 2 (CUR) で始まるファイル。容器の GUID はどちらも {A3A860C4-338F-4C17-919A-FBA4B5628F21}。
+- 絵の数は読める目録の数。目録の指す中身がファイルの外なら数えない。数が 0 なら WINCODEC_ERR_UNKNOWNIMAGEFORMAT、目録がファイルに収まらないか読める絵が無ければ WINCODEC_ERR_BADIMAGE。
+- デコーダー: パレットは PALETTEUNAVAILABLE、メタデータとプレビューと色のコンテキストは UNSUPPORTEDOPERATION、縮小の絵は CODECNOTHUMBNAIL。
+- 絵: どれも 32bppBGRA で 96 DPI。パレットは PALETTEUNAVAILABLE、メタデータと色のコンテキストは UNSUPPORTEDOPERATION。無い番目は FRAMEMISSING。
+- DIB の絵: 見出しの長さが 40 でなければ数えない。深さは 1・4・8・16 (5 ビットずつ)・24・32。幅は目録の幅 (0 は 256)、高さは目録の高さの 2 倍。
+  圧縮の 1 と 2 は BADIMAGE。目録が一つだけのとき、圧縮の 4 と 6 と深さの 2 は UNKNOWNIMAGEFORMAT、深さの 0 は BADIMAGE。
+  パレットの外の番目は黒。32 ビットで透明度が一つでも 0 でなければ書いたまま。ほかは印のある画素が 0、無い画素の透明度が 255。
+  印が足りないと、Windows は前に読んだ中身を印にする (止める)。
+- PNG の絵: 8 ビットの色の種類 4 と 6 だけを数える。色の種類 0・2・3、16 ビットの 4・6、深さ 0 は数えない。解像度の塊によらず 96 DPI。
+  一つ目の絵より幅も高さも小さい PNG の絵は、CopyPixels が引数の確かめの後に WINCODEC_ERR_INSUFFICIENTBUFFER。
+- 絵の縮小の絵 (IWICBitmapFrameDecode::GetThumbnail) は S_OK で、色を減らした 8 ビットの索引の絵。色の選び方は測っていない (止める)。
+
+絵の順は目録の順ではない。DIB の深さを k、PNG の深さを 32 と書く。
+
+- 二枚の DIB (幅 w、高さ h、i = wa + 2(ka - kb)): 2i + ha > 2wb + 4hb、i - ha > wb - hb、2i + 4ha > 2wb + hb の二つ以上が成り立てば a が先。どちらも先でなければ目録の後の絵が先。
+- 二枚の PNG: wa + ha < wb + hb なら a が先。
+- DIB の a と PNG の b (k = ka - 32、i = wa + 2k、u = wa - k、j = ha、s = wb + hb): i + 2j - s、2s - 2u - j、2(wb - u + j) - hb、i - j - wb + 2hb のどれかが負なら DIB が先、全て正なら PNG が先。
+- 三枚以上は、全て正方形で同じ深さの DIB の組だけが分かった。一番大きい辺の半分以上の辺は同じと比べ、小さいものは大きい順。同じと比べる絵の並びは、間隔を半分にしていくシェルの並べ替え。
+  確かめたのは、三枚の組、大きい絵が一つで小さい辺が全て違う組、全て大きい 17 枚までの組。ほかの組は順が決まらないので止まる。
