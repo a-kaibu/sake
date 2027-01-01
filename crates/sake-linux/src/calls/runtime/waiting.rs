@@ -37,6 +37,7 @@ pub(crate) fn shared_key<R: Region>(memory: &ProcessMemory<'_, R>, space: Proces
         // (共有メモリはプロセスごとに違う番地に置くので、組の中の位置で引く)
         Some(SharedObject::Segment(attached)) => Key { scope: Scope::Segment(attached.content), address: at.wrapping_sub(attached.base) },
         Some(SharedObject::Queue(mapped)) => Key { scope: Scope::Queue { number: mapped.number, part: mapped.part }, address: at.wrapping_sub(mapped.base) },
+            Some(SharedObject::File(view)) => Key { scope: Scope::File(view.object), address: at.wrapping_sub(view.base) },
         None => Key { scope: Scope::Space(space), address: at },
     }
 }
