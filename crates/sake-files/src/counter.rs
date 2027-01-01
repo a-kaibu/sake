@@ -133,7 +133,7 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 拒む: 持っていなければ `Failure::Broken`、数が `u64::MAX` になるなら `Failure::Unmeasured`
-    /// - 後: 持っている数が 1 増える @test(uring::rings_signal_event_counters_like_linux)
+    /// - 後: 持っている数が 1 増える @test(uring::rings_signal_event_counters_like_linux) @test(signals::a_held_counter_counts_signals)
     pub fn signal_counter(&mut self, description: u64) -> Answer<()> {
         let Some(Target::Counter(id)) = self.table.lent(description).map(|held| held.target) else { return Err(Failure::Broken("知らせる口が無い")) };
         if !self.table.counter_mut(id)?.signal() {
