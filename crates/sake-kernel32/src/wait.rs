@@ -121,7 +121,6 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, pending: Pending, outcome
     }
     match pending {
         Pending::Overlapped { io } => crate::overlapped::woken(ctx, io),
-        Pending::PipeName => crate::pipe::waits::woken(ctx, outcome),
         Pending::Pipe { outs, notice } => crate::pipe::woken(ctx, outs, notice, outcome),
         Pending::Step | Pending::Loader { .. } | Pending::Heap { .. } | Pending::Service | Pending::Leaf(_) | Pending::Transfer { .. } | Pending::Whole { .. } => Err(state("続きを持つ kernel32 の待ちでない")),
     }

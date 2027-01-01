@@ -188,7 +188,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &pipe::APIS,
     &pipe::ops::APIS,
     &named_pipes::APIS,
-    &pipe::waits::APIS,
     &pointer::APIS,
     &ports::APIS,
     &priority::APIS,

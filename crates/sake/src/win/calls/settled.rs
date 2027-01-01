@@ -22,7 +22,7 @@ impl Windows {
                 let reply = super::super::step::woken(loans, (&mut *self, &mut *env), entered, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName => {
+            Pending::Overlapped { .. } | Pending::Pipe { .. } => {
                 let reply = (self.kernel32_steps()?.waited)(&mut ctx::Ctx::new(self, env, at), pending, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
