@@ -36,9 +36,12 @@ pub(super) fn stroking(state: &State<'_>, (graphics, pen): (u32, u32), cornered:
         Err(status) => return Ok(Err(status)),
     };
     let pen = match held(state.pens, pen)? {
-        Ok(found) => *found,
+        Ok(found) => found.clone(),
         Err(status) => return Ok(Err(status)),
     };
+    if pen.dash.dashed() {
+        return Err(Halt::Refused(GdiplusCase::DashedPen.into()));
+    }
     let (world, dots) = (graphics.drawing(), graphics.page.dots());
     let nib = pen.nib(dots);
     if cornered && !cosmetic(nib, &world) {

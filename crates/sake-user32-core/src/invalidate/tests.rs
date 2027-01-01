@@ -3,17 +3,18 @@
 use proptest::prelude::*;
 use sake_geom::Point;
 use sake_raster::gdi::region::Area;
-use sake_winapi::args::{Bool32, Hwnd};
+use sake_winapi::args::{Bool32, Flags, Hwnd};
 use sake_winapi::guest::Va;
 use sake_winapi::step::Answer;
 use sake_winapi::word::{FALSE, TRUE};
 
 use super::regions::{GetUpdateRgn, InvalidateRgn, UpdateAsk, ValidateRgn};
-use super::{Screens, View, client_area, get_update_rect, invalidate_rect, update_sides, validate_rect};
+use super::{Screens, View, client_area, get_update_rect, invalidate_rect, redraw_window, update_sides, validate_rect};
 use sake_winapi::args::Hrgn;
 use sake_winapi::step::{Operation, Step};
 use crate::paints::Paints;
-use crate::testing::{guest_of, memory_at, no_strays, thread_of, visible_window};
+use crate::testing::{Styled, guest_of, memory_at, no_strays, thread_of, visible_window, windows_styled};
+use crate::window::Family;
 use crate::windows::Windows;
 
 const RECT: u32 = 0x0001_0000;
@@ -87,5 +88,17 @@ proptest! {
             let done = matches!(after, Ok(Step::Done(_)));
             prop_assert!(done);
         }
+    }
+}
+
+proptest! {
+    /// 通るのは、隠れたウィンドウの全体への三つの旗だけ。
+    #[test]
+    fn only_a_hidden_whole_window_redraws_nothing(visible in any::<bool>(), rect in prop_oneof![Just(0u32), Just(RECT)], region in 0u32..2, flags in prop_oneof![Just(0x5u32), Just(0x485), Just(0x585), any::<u32>()]) {
+        let window = Styled { thread: 1, family: Family::Top, children: Vec::new(), style: 0, ex_style: 0, visible };
+        let windows = windows_styled([(WINDOW, window)]);
+        let (mut paints, mut memory) = (Paints::default(), sake_ordered::BTreeMap::new());
+        let answered = redraw_window(view(&windows, &mut paints, &mut memory), (WINDOW, Va::new(rect), Hrgn(region), Flags(flags)));
+        prop_assert_eq!(answered.is_ok(), !visible && rect == 0 && region == 0 && [0x5, 0x485, 0x585].contains(&flags));
     }
 }

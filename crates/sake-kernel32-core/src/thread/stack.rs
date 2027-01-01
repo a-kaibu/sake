@@ -1,10 +1,10 @@
 //! 新しいスレッドのスタックの予約の大きさ。CreateThread の大きさの引数と、実行ファイルのヘッダの SizeOfStackReserve・SizeOfStackCommit で決まる。
 //! スレッドを作る所は、ここで決めた [`PageLen`] だけを受け取る。
 
-use crate::guest::{PageLen, align_up};
-use crate::pe::StackSizes;
-use crate::win::args::Flags;
-use crate::win::error::WinError;
+use sake_mem::guest::{PageLen, To, align_up};
+use sake_pe::StackSizes;
+use sake_winapi::args::Flags;
+use sake_winapi::error::WinError;
 
 #[cfg(kani)]
 mod proofs;
@@ -55,7 +55,7 @@ pub const fn reservation(image: StackSizes, asked: Asked) -> Result<PageLen, Win
         Asked::Reserve(size) => (size, image.commit),
     };
     let reserve = if reserve == 0 { MEBIBYTE } else { reserve };
-    let whole = if commit < reserve { Some(reserve) } else { align_up(commit, sake_mem::guest::To(MEBIBYTE)) };
+    let whole = if commit < reserve { Some(reserve) } else { align_up(commit, To(MEBIBYTE)) };
     let Some(whole) = whole else { return Err(WinError::INVALID_PARAMETER) };
     match PageLen::granules(whole) {
         Some(len) if len.get() <= LARGEST => Ok(len),

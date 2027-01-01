@@ -286,12 +286,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 *answer = result;
             }
         }
-        Check::ListText(image, text) => {
-            let text = super::inherited::listview::received(ctx, first, (image, text))?;
-            if let Some(Step::List { answer, .. }) = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).and_then(|top| top.steps.front_mut()) {
-                *answer = text;
-            }
-        }
+        Check::ListText(image, wanted) => answers::listed(ctx, thread, first, (image, wanted))?,
         Check::DefaultMinMax(hwnd) => {
             let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
             let era = crate::frame::era(API, ctx.core())?;

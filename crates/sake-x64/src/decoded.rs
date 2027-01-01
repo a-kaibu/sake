@@ -4,6 +4,7 @@
 use alloc::boxed::Box;
 use alloc::vec;
 
+use sake_cpu::exec::first;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::decode::{DecodeError, MAX_LEN, decode};
@@ -41,13 +42,6 @@ impl Default for Decoded {
 
 /// 命令の読み出しの長さ。
 const WINDOW: usize = 15;
-
-/// `bytes` の先頭 `len` バイト (小さい順。後は 0)。
-fn first(bytes: &[u8; WINDOW], len: u8) -> u128 {
-    let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o] = *bytes;
-    let word = u128::from_le_bytes([a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, 0]);
-    word & !u128::MAX.wrapping_shl(u32::from(len).wrapping_mul(8))
-}
 
 impl Decoded {
     /// `rip` から読めた `len` バイトの `bytes` の解読。

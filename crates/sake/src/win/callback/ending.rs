@@ -2,6 +2,8 @@
 
 use sake_save::Save;
 
+use crate::guest::Va;
+
 /// FLS の後始末の関数の呼び出し一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct FlsCleanup {
@@ -17,7 +19,7 @@ pub enum FlsDone {
     /// 関数 (`FlsFree`) の結果としてこの値を返す。
     Return(u32),
     /// 眠っているファイバー (記録の番地) を消す続き (`DeleteFiber`)。
-    Fiber(u32),
+    Fiber(Va),
     /// スレッドかプロセスの終わりの続き。
     End(Ending),
 }

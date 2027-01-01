@@ -64,3 +64,46 @@ fn a_selected_inner_call_can_resume_without_selecting_its_predecessor_again() {
     assert!(!starts(&mut code, base, None, empty, BlockLimit::MAX).contains(&callee));
     assert!(selection(&mut code, base, None, empty, BlockLimit::MAX).continuation.is_none());
 }
+
+#[test]
+fn a_trace_holds_short_callees_from_other_pages() {
+    let (base, entry) = (0x1000u32, 0x4000u32);
+    let (first, second) = (base, 0x2000u32);
+    let empty = Selectors::WINDOWS.empty();
+    let call = |bytes: &mut Vec<u8>, to: u32| {
+        let next = base.wrapping_add(u32::try_from(bytes.len()).unwrap()).wrapping_add(5);
+        bytes.push(0xe8);
+        bytes.extend(to.wrapping_sub(next).to_le_bytes());
+    };
+    // 0x4000: call first; inc eax; call second; ret
+    let program = |far: &[u8]| {
+        let mut bytes = vec![0x74, 0x01, 0x40, 0xc3]; // first: jz +1; inc eax; ret
+        bytes.resize(0x1000, 0xcc);
+        bytes.extend(far);
+        bytes.resize(0x3000, 0xcc);
+        call(&mut bytes, first);
+        bytes.push(0x40);
+        call(&mut bytes, second);
+        bytes.push(0xc3);
+        bytes
+    };
+    let traced = |bytes: &[u8]| selection(&mut Code { base, bytes }, entry, None, empty, BlockLimit::MAX);
+    let selected = traced(&program(&[0xc3]));
+    let resume = entry.wrapping_add(5);
+    assert_eq!(selected.starts, vec![entry, first, first.wrapping_add(2), first.wrapping_add(3), resume, second, resume.wrapping_add(6)]);
+    let inlined = selected.inlined.unwrap();
+    assert_eq!(inlined.callee, vec![false, true, true, true, false, true, false]);
+    // `inc eax` のブロックも分岐先の ret まで続くので、復帰を持つ写しは二つ。
+    assert_eq!(inlined.resume, vec![None, None, Some(4), Some(4), None, Some(6), None]);
+    // 呼び出しを持つ・後ろへ回る・長すぎる呼び出し先の所で、並びは終わる。
+    for refused in [vec![0xe8, 0, 0, 0, 0, 0xc3], vec![0x49, 0x75, 0xfd, 0xc3], vec![0x90; 17]] {
+        let selected = traced(&program(&refused));
+        assert_eq!(selected.starts.last(), Some(&resume), "{refused:x?}");
+    }
+    // 最初の呼び出し先を挟めなければ、並びにしない。
+    let mut bytes = program(&[0xc3]);
+    if let Some(at) = bytes.get_mut(3) {
+        *at = 0xf4;
+    }
+    assert!(traced(&bytes).inlined.is_none());
+}

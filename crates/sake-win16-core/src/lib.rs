@@ -25,3 +25,4 @@ pub mod resources;
 pub mod segment;
 pub mod stack;
 pub mod system;
+pub mod tabs;
