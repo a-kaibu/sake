@@ -65,5 +65,5 @@ void entry(void) {
     for (group = 100; group <= 105; group++) {
         draw(group);
     }
-    ExitProcess(0);
+    ExitProcess(42);
 }

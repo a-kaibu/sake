@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_gdi32_core::surface::Rgb;
 use sake_geom::{Point, Size};
 
-use super::{BLACK, Bits, Method, Paint, Part, WHITE, folder_pixel, mono_pixel, part_of};
+use super::{Art, BLACK, Bits, Method, Paint, Part, WHITE, folder_pixel, mono_pixel, part_of};
 use crate::cursors::{Mono, Picture};
 
 fn color() -> impl Strategy<Value = Rgb> {
@@ -46,9 +46,11 @@ proptest! {
         let plane = |bit: bool| vec![if bit { 0xFF_u8 } else { 0 }; 4 * 32];
         let mono = Mono { size: (32, 32), planes: [plane(and), plane(xor)] };
         let method = if stretch { Method::Stretched { width: 32, height: 32 } } else { Method::Exact { part: Part::Normal } };
-        let paint = Paint { dc: 1, x: 0, y: 0, size: Size { width: 32, height: 32 }, picture: Picture::Mono(mono), method };
+        let paint = Paint { dc: 1, x: 0, y: 0, size: Size { width: 32, height: 32 }, art: Art::Kept(Picture::Mono(mono)), method };
         prop_assert_eq!(paint.pixel(Point { x: 3, y: 4 }, old), Some(mono_pixel(Part::Normal, Bits { and, xor }, old)));
-        let blind = Paint { picture: Picture::Extracted(None), ..paint };
+        let blind = Paint { art: Art::Kept(Picture::Extracted(None)), ..paint };
         prop_assert_eq!(blind.pixel(Point { x: 3, y: 4 }, old), None);
+        let unread = Paint { art: Art::Loaded { module: 1, name: sake_pe::Key::Id(1) }, ..blind };
+        prop_assert_eq!(unread.pixel(Point { x: 3, y: 4 }, old), None);
     }
 }
