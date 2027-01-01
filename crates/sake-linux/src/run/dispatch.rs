@@ -114,7 +114,7 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
-            calls::Outcome::Trace(asked) => match self.ptrace(memories, task, asked, disk.users.view(task.process.number()).users)? {
+            calls::Outcome::Trace(asked) => match self.ptrace(memories, task, asked, &disk.users)? {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },

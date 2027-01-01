@@ -1,6 +1,7 @@
 //! `ptrace` の頼みを行う。
 
-use sake_linux_core::userns::Ids;
+use sake_linux_core::userns::places::Asker;
+use sake_linux_core::userns::table::Users;
 use sake_linux_core::ptrace::{Mode, Options, Asked, Request, Stop, Tracee};
 use sake_mem::guest::len64;
 
@@ -15,6 +16,7 @@ use super::super::{Processes, failure};
 use super::release;
 
 mod access;
+mod attach;
 
 /// 頼みを断る理由。
 pub(super) enum Refusal {
@@ -51,12 +53,15 @@ impl<M: Machine> Processes<M> {
     /// - 拒む: 扱わない頼みと旗は `Case`
     /// - 後: 追っていないか止まっていないスレッドは ESRCH @test(ptrace_behaves_like_linux)
     /// - 失敗: 変えうる self, task — 途中まで書いて断る
-    pub(in crate::run) fn ptrace(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, asked: Tracing, users: Ids) -> Result<Result<u64, Case>, End> {
+    pub(in crate::run) fn ptrace(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, asked: Tracing, spaces: &Users) -> Result<Result<u64, Case>, End> {
         let Tracing { request, thread, address, data } = asked;
         let caller = task.process.number();
         let wanted = Request::numbered(request);
         if wanted == Some(Request::TraceMe) {
-            return Ok(self.trace_me(task));
+            return Ok(self.trace_me(task, spaces));
+        }
+        if wanted == Some(Request::Attach) {
+            return self.attach(task, thread, spaces);
         }
         let Some(tracee) = self.tasks.tracee_of(thread, caller) else { return Ok(Ok(failure(Errno::NoProcess))) };
         let cause = Cause::Sent { process: caller, user: task.own.user() };
@@ -68,7 +73,7 @@ impl<M: Machine> Processes<M> {
         let Some(wanted) = wanted else { return Ok(Err(Case::Trace)) };
         let asking = Asking { thread, address, data, tracee, stop };
         let answer = match wanted {
-            Request::TraceMe | Request::Kill => return Err(state("先に扱う頼み")),
+            Request::TraceMe | Request::Attach | Request::Kill => return Err(state("先に扱う頼み")),
             Request::Continue => self.go_on(memories, asking, (Mode::Run, cause))?,
             Request::Calls => self.go_on(memories, asking, (Mode::Calls, cause))?,
             Request::Step => self.go_on(memories, asking, (Mode::Step, cause))?,
@@ -81,7 +86,7 @@ impl<M: Machine> Processes<M> {
             Request::PokeUser => self.poke_user(asking)?,
             Request::SetOptions => self.set_options(asking),
             Request::EventMessage => Self::event_message(memories, task, asking)?,
-            Request::Information => self.information_of(memories, task, asking, users)?,
+            Request::Information => self.information_of(memories, task, asking, spaces.view(caller).users)?,
         };
         Ok(match answer {
             Ok(value) => Ok(value),
@@ -150,18 +155,18 @@ impl<M: Machine> Processes<M> {
     }
 
     /// PTRACE_TRACEME。
-    fn trace_me(&self, task: &mut Task<M::Cpu>) -> Result<u64, Case> {
+    fn trace_me(&self, task: &mut Task<M::Cpu>, users: &Users) -> Result<u64, Case> {
         if task.own.trace.is_some() {
             return Ok(failure(Errno::NotPermitted));
         }
-        // (長でないスレッドを追うのは扱わない)
-        if task.thread != task.process.number() {
-            return Err(Case::Trace);
-        }
         let parent = task.process.member().parent;
         // (実行の外の親は、追えない)
-        if self.tasks.get(parent).is_none() {
-            return Err(Case::OtherProcess);
+        let Some(leader) = self.tasks.leader(parent).and_then(|leader| self.tasks.thread(leader)) else { return Err(Case::OtherProcess) };
+        let (held, entry) = leader;
+        // (親の権限が子に届かなければ、追わせない)
+        let asker = Asker { process: parent, user: held.identity(&entry.strand.own).user };
+        if !users.reach(asker, task.process.number()).covers() {
+            return Ok(failure(Errno::NotPermitted));
         }
         task.own.trace = Some(Tracee::new(parent));
         task.signals.trace(true);

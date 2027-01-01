@@ -206,6 +206,7 @@ impl<M: Machine> Processes<M> {
         if task.thread == pid {
             task.process.departed = Some(task.own);
         }
+        self.mourn(task.thread, &task.own, (pid, task.process.member().group), &End::Exited(code))?;
         self.release(memories, task.leaving())?;
         self.tasks.rejoin(task.process);
         Ok(())

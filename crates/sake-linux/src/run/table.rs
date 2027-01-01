@@ -162,6 +162,16 @@ pub(super) struct Zombie {
     pub(super) process: ProcessState,
     pub(super) signals: Signals,
     pub(super) end: End,
+    /// 親でない追う側が、まだ受け取っていない (受け取るまで親には見せない)。
+    pub(super) tracer: Option<u32>,
+}
+
+/// 終わったが、追う側がまだ受け取っていないスレッド (長でないもの)。
+pub(super) struct Mourned {
+    pub(super) tracer: u32,
+    pub(super) thread: u32,
+    pub(super) group: u32,
+    pub(super) waited: Waited,
 }
 
 /// 表にあるスレッドと、そのプロセスを書き換える。
@@ -171,6 +181,7 @@ pub(super) struct Held<'a, C> {
 }
 
 /// 止まったか続いた子から受け取るもの。
+#[derive(Clone, Copy)]
 pub(super) struct Waited {
     /// `wait4` の書く、様子の語。
     pub(super) word: u32,

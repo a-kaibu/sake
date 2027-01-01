@@ -7,7 +7,7 @@ use std::ffi::CStr;
 use sake_linux_core::persona::Persona;
 use sake_linux_core::priority::Niceness;
 use sake_linux_core::ioprio::IoPriority;
-use sake_linux_core::ptrace::{Onward, Tracee};
+use sake_linux_core::ptrace::{Credentials, Onward, Tracee};
 
 use crate::calls::Request;
 use crate::mman::Waits;
@@ -42,6 +42,8 @@ pub(crate) struct Thread {
     user: Global,
     /// グループ (実と実効は同じ)。始めの名前空間の番号。
     group: Global,
+    /// 他のプロセスに中身を読ませてよいか (PR_GET_DUMPABLE)。識別を替えると偽になる。
+    dumpable: bool,
     name: [u8; NAME],
     restartable: Option<Restartable>,
     /// このメモリを手放すときに 0 を書く番地 (clear_child_tid)。0 なら無い。
@@ -103,7 +105,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: Global::new(identity.user), group: Global::new(identity.group), name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, resumable: None }
+        Thread { user: Global::new(identity.user), group: Global::new(identity.group), dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, resumable: None }
     }
 
     /// 実行ファイル `path` に入れ替わる。
@@ -114,6 +116,7 @@ impl Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
         self.name = field(last);
         self.restartable = None;
+        self.dumpable = true;
     }
 
     /// ユーザーの番号。
@@ -124,6 +127,16 @@ impl Thread {
     /// 実効のグループ (始めの名前空間の番号)。
     pub(crate) const fn group(&self) -> Global {
         self.group
+    }
+
+    /// このスレッドの資格。
+    pub(crate) const fn credentials(&self) -> Credentials {
+        Credentials { user: self.user, group: self.group, dumpable: self.dumpable }
+    }
+
+    /// 他のプロセスに中身を読ませてよいかを `dumpable` にする。
+    pub(crate) const fn dump(&mut self, dumpable: bool) {
+        self.dumpable = dumpable;
     }
 
     /// このスレッドを写したプロセスの、0 を書く番地が `cleared_at` のスレッド。
@@ -187,8 +200,11 @@ impl Thread {
     /// # 契約
     /// - 拒む: 対応の無い番号なら EINVAL、特権が無く、今と違う番号なら EPERM
     /// - 後: ユーザーは `user` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
+    #[flux_rs::spec(fn(&mut Self, u32, Ids, bool) -> Result<u64, Errno>)]
     pub(crate) fn set_user(&mut self, user: u32, ids: Ids, capable: bool) -> Result<u64, Errno> {
-        self.user = changed(self.user, user, ids, capable || self.user.number() == 0)?;
+        let changed = changed(self.user, user, ids, capable || self.user.number() == 0)?;
+        self.dumpable &= changed == self.user;
+        self.user = changed;
         Ok(0)
     }
 
@@ -197,8 +213,11 @@ impl Thread {
     /// # 契約
     /// - 拒む: 番号が -1 なら EINVAL、特権が無く、今と違う番号なら EPERM
     /// - 後: グループは `group` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
+    #[flux_rs::spec(fn(&mut Self, u32, Ids, bool) -> Result<u64, Errno>)]
     pub(crate) fn set_group(&mut self, group: u32, ids: Ids, capable: bool) -> Result<u64, Errno> {
-        self.group = changed(self.group, group, ids, capable || self.user.number() == 0)?;
+        let changed = changed(self.group, group, ids, capable || self.user.number() == 0)?;
+        self.dumpable &= changed == self.group;
+        self.group = changed;
         Ok(0)
     }
 

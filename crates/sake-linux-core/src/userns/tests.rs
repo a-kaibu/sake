@@ -118,6 +118,26 @@ proptest! {
     }
 
     #[test]
+    fn tracing_reaches_only_downwards(user in 999_u32..1003) {
+        let mut users = Users::default();
+        users.fork(Fork { parent: 1, child: 10 });
+        users.create(10, SOMEONE).unwrap();
+        let user = Global::new(user);
+        let owner = user == SOMEONE.user;
+        // (外の者は、持ち主なら名前空間の中へ届く)
+        let down = users.reach(Asker { process: 1, user }, 10);
+        prop_assert_eq!((down.peer, down.capable, down.covers()), (false, owner, owner));
+        // (中の者は、外へ届かない)
+        let up = users.reach(Asker { process: 10, user }, 1);
+        prop_assert_eq!((up.peer, up.capable, up.covers()), (false, false, false));
+        // (同じ名前空間の仲間には届く)
+        users.fork(Fork { parent: 10, child: 11 });
+        let sibling = users.reach(Asker { process: 10, user }, 11).covers();
+        let outsiders = users.reach(Asker { process: 1, user }, 2).peer;
+        prop_assert_eq!((sibling, outsiders), (true, true));
+    }
+
+    #[test]
     fn capability_reaches_only_downwards(depth in 1_u32..6) {
         let mut users = Users::default();
         let outer = Asker { process: 1, user: SOMEONE.user };

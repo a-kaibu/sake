@@ -1,8 +1,10 @@
 use proptest::prelude::*;
 
+use crate::userns::Global;
+use crate::userns::places::Reach;
 use super::*;
 
-const TRACER: Cause = Cause::Sent { process: 7, user: crate::userns::Global::new(1000) };
+const TRACER: Cause = Cause::Sent { process: 7, user: Global::new(1000) };
 
 fn signal() -> impl Strategy<Value = Signal> {
     (1_u32..=64).prop_filter_map("番号", Signal::numbered)
@@ -19,6 +21,15 @@ fn stop() -> impl Strategy<Value = Stop> {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn only_the_same_identity_attaches(mine in (0_u32..3, 0_u32..3, any::<bool>()), theirs in (0_u32..3, 0_u32..3, any::<bool>()), peer in any::<bool>(), capable in any::<bool>()) {
+        let tracer = Credentials { user: Global::new(mine.0), group: Global::new(mine.1), dumpable: mine.2 };
+        let target = Credentials { user: Global::new(theirs.0), group: Global::new(theirs.1), dumpable: theirs.2 };
+        let same = mine.0 == theirs.0 && mine.1 == theirs.1 && theirs.2;
+        let reach = Reach { peer, capable };
+        prop_assert_eq!(tracer.may_attach(target, reach), capable || (same && peer));
+    }
 
     #[test]
     fn a_stop_is_reported_once(stop in stop()) {

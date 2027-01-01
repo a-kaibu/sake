@@ -121,6 +121,39 @@ static void userns_line(char *out, unsigned inside, unsigned outside, unsigned c
     out[at] = 0;
 }
 
+// 追う権限は、名前空間の持ち主から中へだけ届く。
+static void userns_trace(void) {
+#ifdef __aarch64__
+    enum { CALL_TRACE = 117 };
+#else
+    enum { CALL_TRACE = 26 };
+#endif
+    enum { TRACE_ME = 0, TRACE_ATTACH = 16, TRACE_DETACH = 17, ALLOW_TRACER = 0x59616d61 };
+    static int ready[2], done[2], status;
+    static char byte;
+    // (Yama のある機械でも、名前空間の判断だけが効くように、相手を限らない)
+    call3(CALL_PRCTL, ALLOW_TRACER, (word)-1, 0);
+    call3(CALL_PIPE, (word)ready, 0, 0);
+    call3(CALL_PIPE, (word)done, 0, 0);
+    sword pid = fork_process();
+    if (pid == 0) {
+        call3(CALL_UNSHARE, NEW_USER, 0, 0);
+        call3(CALL_PRCTL, ALLOW_TRACER, (word)-1, 0);
+        number("attach outwards", call4(CALL_TRACE, TRACE_ATTACH, (word)call3(CALL_GETPPID, 0, 0, 0), 0, 0));
+        call3(CALL_WRITE, (word)ready[1], (word)"r", 1);
+        call3(CALL_READ, (word)done[0], (word)&byte, 1);
+        number("trace me inside", call4(CALL_TRACE, TRACE_ME, 0, 0, 0));
+        leave(0);
+    }
+    call3(CALL_READ, (word)ready[0], (word)&byte, 1);
+    number("attach inwards", call4(CALL_TRACE, TRACE_ATTACH, (word)pid, 0, 0));
+    wait_for(pid, &status, 0);
+    number("stopped", status);
+    number("detach", call4(CALL_TRACE, TRACE_DETACH, (word)pid, 0, 0));
+    call3(CALL_WRITE, (word)done[1], (word)"d", 1);
+    reap(pid);
+}
+
 static void userns(void) {
     static char before[64], after[64], line[64];
     call3(CALL_CLOSE, (word)userns_open("owned", 0101), 0, 0);
@@ -131,6 +164,7 @@ static void userns(void) {
     number("write initial", userns_open("/proc/self/uid_map", 1) >= 0);
     number("set groups", call3(CALL_SETGROUPS, 0, 0, 0));
     number("uts first", call3(CALL_UNSHARE, NEW_UTS, 0, 0));
+    userns_trace();
     userns_from_parent(user);
     userns_link(before);
     number("unshare", call3(CALL_UNSHARE, NEW_USER, 0, 0));

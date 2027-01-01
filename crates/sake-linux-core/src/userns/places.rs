@@ -35,7 +35,38 @@ pub struct Asker {
     pub user: Global,
 }
 
+/// 追う側の権限が、追われる側にどこまで届くか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reach {
+    /// 同じ名前空間に居て、追う側の権限の集まりが、追われる側のものを含む。
+    pub peer: bool,
+    /// 追われる側の名前空間で CAP_SYS_PTRACE を持つ。
+    pub capable: bool,
+}
+
+impl Reach {
+    /// 権限の面で追えるか (Linux の `cap_ptrace_access_check`)。
+    ///
+    /// # 契約
+    /// - 後: 相手の権限を含むか、相手の名前空間の権限を持つ @test(sake-linux-core ptrace::tests::only_the_same_identity_attaches)
+    #[must_use]
+    pub const fn covers(self) -> bool {
+        self.peer || self.capable
+    }
+}
+
 impl Users {
+    /// `tracer` の権限が、プロセス `target` に届く様子。
+    ///
+    /// # 契約
+    /// - 後: 親の名前空間の持ち主は届き、子の名前空間から親へは届かない @test(sake-linux-core userns::tests::tracing_reaches_only_downwards)
+    #[must_use]
+    pub fn reach(&self, tracer: Asker, target: u32) -> Reach {
+        let place = self.place(target);
+        let peer = self.place(tracer.process) == place && (self.capable(tracer.process) || !self.capable(target));
+        Reach { peer, capable: self.capable_in(tracer, place) }
+    }
+
     /// プロセス `process` の居る名前空間。
     #[must_use]
     pub fn place(&self, process: u32) -> Place {

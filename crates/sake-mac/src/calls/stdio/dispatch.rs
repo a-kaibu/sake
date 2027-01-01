@@ -157,6 +157,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::MutexLock => return self.mutex_locked(first),
             Function::MutexTryLock => self.mutex_tried(first),
             Function::MutexUnlock => self.mutex_unlocked(first),
+            Function::SemaphoreCreate => self.semaphore_made(first),
+            Function::SemaphoreSignal => self.semaphore_signalled(first),
+            Function::SemaphoreWait => return self.semaphore_waited(first, second),
+            Function::DispatchTime => self.dispatched_time(first, second),
+            Function::DispatchRelease => return self.released(first),
             Function::TlvAddress => return self.thread_variable(first),
             Function::TlvAtexit => {
                 self.libc.local.variables.later(Destructor { at: first, value: second });

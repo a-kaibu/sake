@@ -2,7 +2,7 @@
 
 use super::*;
 use super::operand::{Operand, ports, sources};
-use super::super::registers::{Target, plural};
+use super::super::registers::Target;
 use super::predicate::{Head, head_words, predicate_write};
 
 /// 書く先を a0 にする mova。
@@ -32,7 +32,7 @@ const SINCOS: u32 = 0x25;
 
 /// 元の成分の読み方。
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Reading {
+pub(super) enum Reading {
     /// 書く成分と同じ位置。
     Same,
     /// 一つの成分を並べた元。
@@ -43,9 +43,9 @@ enum Reading {
 
 /// 命令の形。
 #[derive(Clone, Copy)]
-struct Shape {
-    sources: usize,
-    reading: Reading,
+pub(super) struct Shape {
+    pub(super) sources: usize,
+    pub(super) reading: Reading,
 }
 
 /// 命令 `opcode` の形。
@@ -53,7 +53,7 @@ struct Shape {
 /// # 契約
 /// - 拒む: 規則を持たない命令なら `None`
 /// - 後: 元の数と読み方 @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-const fn shape(opcode: u32) -> Option<Shape> {
+pub(super) const fn shape(opcode: u32) -> Option<Shape> {
     let (sources, reading) = match opcode {
         MOV | 0x13 | 0x23 | MOVA => (1, Reading::Same),
         0x02 | 0x05 | 0x0A..=0x0D | SETP => (2, Reading::Same),
@@ -68,7 +68,7 @@ const fn shape(opcode: u32) -> Option<Shape> {
     Some(Shape { sources, reading })
 }
 
-impl Vertex3 {
+impl Shader3 {
     /// 算術の命令の誤りを、決まりごとに返す。
     ///
     /// # 契約
@@ -86,7 +86,7 @@ impl Vertex3 {
         if (opcode == SINCOS && target.mask > 3) || (target.saturate && !matches!(file, File::Temp | File::Texcoord)) || (opcode == MOVA && file != File::Address) {
             return None;
         }
-        let mut rules = vec![ports(&found)?, shared(opcode, target, &found)?, shaped(opcode, target), modified(token)];
+        let mut rules = vec![ports(self.stage, &found)?, shared(self.stage, opcode, target, &found)?, shaped(self.stage, opcode, target), modified(token)];
         rules.extend(predicate);
         let counted = indexed || found.iter().any(|source| source.counted);
         if counted && !self.blocks.counting()? {
@@ -101,85 +101,13 @@ impl Vertex3 {
             let places = if shape.reading == Reading::Same { target.mask } else { 15 };
             rules.push(if sampled { self.sampled(source)? } else { self.reads(opcode, source, places)? });
         }
-        rules.push(scalars(opcode, shape.reading, &found)?);
+        rules.push(scalars(self.stage, opcode, shape.reading, &found)?);
         rules.push(match opcode {
-            SETP => predicate_write(word),
+            SETP => predicate_write(self.stage, word),
             _ if indexed => (target.register.file == File::Texcoord && opcode == MOV).then(Vec::new)?,
             _ => self.write(opcode, target, &found)?,
         });
         (!self.doubtful || rules.iter().all(Vec::is_empty)).then_some(rules)
-    }
-
-    /// 元を読む決まり。
-    pub(super) fn reads(&mut self, opcode: u32, source: &Operand, places: u32) -> Option<Vec<Fault>> {
-        let index = source.register.index;
-        match source.register.file {
-            File::Temp if index < 32 => Some(Vec::new()),
-            File::Constant => {
-                self.wide |= !source.relative && index > 255;
-                Some(Vec::new())
-            }
-            File::Input if index < 16 => {
-                let missing = source.components(places) & !self.inputs.mask(index);
-                if missing == 0 {
-                    return Some(Vec::new());
-                }
-                let (plural, list) = (plural(missing), starred(NAMES, missing));
-                (opcode == MOV).then(|| vec![Fault::new(0x2BF, format!("Attempt to read undeclared component{plural} of input register v{index} (*): {list}. Components of v# registers to be read must be declared by a dcl statement."))])
-            }
-            File::Temp | File::Input | File::Address | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean => None,
-        }
-    }
-
-    /// texldl の標本を読む決まり。
-    fn sampled(&self, source: &Operand) -> Option<Vec<Fault>> {
-        let index = source.register.index;
-        if source.register.file != File::Sampler || source.swizzle != 0xE4 {
-            return None;
-        }
-        if index > 3 {
-            let text = format!("Invalid reg num: {index} for second source param. Max allowed for this type is 3.");
-            return Some(vec![Fault::new(0x2AB, text.clone()), Fault::new(0x2AF, text)]);
-        }
-        if self.samplers >> index & 1 == 0 {
-            return Some(vec![Fault::new(0x241, format!("Sampler register s{index} has not been declared."))]);
-        }
-        Some(Vec::new())
-    }
-
-    /// 書く先の決まり。
-    fn write(&self, opcode: u32, target: Target, sources: &[Operand]) -> Option<Vec<Fault>> {
-        let index = target.register.index;
-        let range = |most: u32| Some(vec![Fault::new(0x2D1, format!("Invalid dest reg num: {index}. Max allowed for this reg type is {most}."))]);
-        match target.register.file {
-            File::Temp if index < 32 => Some(Vec::new()),
-            File::Temp => range(31),
-            File::Address if opcode == MOVA && index == 0 => Some(Vec::new()),
-            File::Address if opcode == MOV && index == 0 => Some(vec![Fault::new(0x2C8, "Only the mova instruction is allowed to write to the address register.".to_owned())]),
-            File::Raster | File::Color if opcode == MOV => Some(vec![Fault::new(0x2CE, "Invalid reg type for dest param.".to_owned())]),
-            File::Texcoord if index > 11 => range(11),
-            File::Texcoord if self.sizes >> index & 1 != 0 => {
-                let [source] = sources else {
-                    return None;
-                };
-                if opcode != MOV || target.mask != 15 {
-                    return None;
-                }
-                if source.replicated() {
-                    return Some(Vec::new());
-                }
-                Some(vec![Fault::new(0x308, "When writing to scalar output register, mov instruction must use replicate swizzle on source parameter(s), in order to select single component. i.e. .x | .y | .z | .w (or rgba equivalent)".to_owned())])
-            }
-            File::Texcoord => {
-                let missing = target.mask & !self.outputs.mask(index);
-                if missing == 0 {
-                    return Some(Vec::new());
-                }
-                let (plural, list) = (plural(missing), starred(NAMES, missing));
-                Some(vec![Fault::new(0x2C0, format!("Attempt to write undeclared component{plural} of output register o{index} (*): {list}. Components of o# registers to be written must be declared by a dcl statement."))])
-            }
-            File::Address | File::Raster | File::Color | File::Input | File::Constant | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean => None,
-        }
     }
 }
 
@@ -188,7 +116,7 @@ impl Vertex3 {
 /// # 契約
 /// - 拒む: rcp・rsq・exp・pow の外の命令が破れば `None`
 /// - 後: それらの元が一つの成分を並べたのでなければその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-fn scalars(opcode: u32, reading: Reading, sources: &[Operand]) -> Option<Vec<Fault>> {
+pub(super) fn scalars(stage: Stage, opcode: u32, reading: Reading, sources: &[Operand]) -> Option<Vec<Fault>> {
     if reading != Reading::Scalar || sources.iter().all(Operand::replicated) {
         return Some(Vec::new());
     }
@@ -197,9 +125,11 @@ fn scalars(opcode: u32, reading: Reading, sources: &[Operand]) -> Option<Vec<Fau
         RSQ => "rsq",
         EXP => "exp",
         POW => "pow",
+        // log は ps_3_0 で測っている。
+        0x0F if stage == Stage::Pixel => "log",
         _ => return None,
     };
-    Some(vec![Fault::new(0x31B, format!("{name} requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)"))])
+    Some(vec![Fault::new(stage.pick(0x31B, 0x319), format!("{name} requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)"))])
 }
 
 /// 幾つかの枠を使う命令が、書く先と元に同じレジスタを使えない決まり。
@@ -207,15 +137,15 @@ fn scalars(opcode: u32, reading: Reading, sources: &[Operand]) -> Option<Vec<Fau
 /// # 契約
 /// - 拒む: 同じレジスタでよいか測っていない元が書く先と同じなら `None`
 /// - 後: 報告の文の挙げる元が書く先と同じならその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-fn shared(opcode: u32, target: Target, sources: &[Operand]) -> Option<Vec<Fault>> {
+pub(super) fn shared(stage: Stage, opcode: u32, target: Target, sources: &[Operand]) -> Option<Vec<Fault>> {
     // 挙げる元、挙げないが同じでよい元 (pow_first_same・lrp_second_same)、番号と文。
     let (named, free, id, text): (&[usize], &[usize], u32, &str) = match opcode {
-        POW => (&[1], &[0], 0x315, "Dest register for POW cannot be the same as second source register."),
-        CRS => (&[0, 1], &[], 0x312, "Dest register for CRS cannot be the same as a source register."),
-        M4X4..=M3X2 => (&[0], &[], 0x328, "Dest register cannot be the same as first source register for m*x* instructions."),
-        LRP => (&[0, 2], &[1], 0x316, "Dest register for LRP cannot be the same as first or third source register."),
-        NRM => (&[0], &[], 0x30F, "Src and dest registers for NRM cannot be the same."),
-        SINCOS => (&[0], &[], 0x300, "Dest register for SINCOS cannot be the same as first source register."),
+        POW => (&[1], &[0], stage.pick(0x315, 0x2FC), "Dest register for POW cannot be the same as second source register."),
+        CRS => (&[0, 1], &[], stage.pick(0x312, 0x2F9), "Dest register for CRS cannot be the same as a source register."),
+        M4X4..=M3X2 => (&[0], &[], stage.pick(0x328, 0x3F7), "Dest register cannot be the same as first source register for m*x* instructions."),
+        LRP => (&[0, 2], &[1], stage.pick(0x316, 0x2FE), "Dest register for LRP cannot be the same as first or third source register."),
+        NRM => (&[0], &[], stage.pick(0x30F, 0x25C), "Src and dest registers for NRM cannot be the same."),
+        SINCOS => (&[0], &[], stage.pick(0x300, 0x2FF), "Dest register for SINCOS cannot be the same as first source register."),
         _ => return Some(Vec::new()),
     };
     let mut broken = false;
@@ -246,33 +176,35 @@ fn modified(word: u32) -> Vec<Fault> {
 ///
 /// # 契約
 /// - 後: 行列の積が決まった成分の外を書くか、nrm が .xyz でも .xyzw でもない成分へ書くか、nrm・crs・pow・lrp・sincos が一時レジスタでない先へ書けばその誤り @test(sake::guests d3d9sm3::the_default_host_matches_windows)
-fn shaped(opcode: u32, target: Target) -> Vec<Fault> {
+pub(super) fn shaped(stage: Stage, opcode: u32, target: Target) -> Vec<Fault> {
     let (needed, name, written) = match opcode {
         0x14 => (15, "M4x4", ".xyzw (same as not specifying mask)"),
         0x15 => (7, "M4x3", ".xyz"),
         0x16 => (15, "M3x4", ".xyzw (same as not specifying mask)"),
         0x17 => (7, "M3x3", ".xyz"),
         M3X2 => (3, "M3x2", ".xy"),
-        NRM if target.register.file != File::Temp => return vec![Fault::new(0x317, "Dest register type for NRM must be temp (r#).".to_owned())],
+        NRM if stage == Stage::Vertex && target.register.file != File::Temp => return vec![Fault::new(0x317, "Dest register type for NRM must be temp (r#).".to_owned())],
         NRM if target.mask != 7 && target.mask != 15 => {
-            return vec![Fault::new(0x310, "Dest writemask for NRM must be .xyzw (default) or .xyz (or equivalent rgba notation)".to_owned())];
+            return vec![Fault::new(stage.pick(0x310, 0x212), "Dest writemask for NRM must be .xyzw (default) or .xyz (or equivalent rgba notation)".to_owned())];
         }
-        CRS | POW | LRP | SINCOS if target.register.file != File::Temp => return only_temp(opcode),
+        SINCOS if stage == Stage::Pixel && target.mask > 3 => return vec![Fault::new(0x244, "Dest writemask for SINCOS must be .xy, .x or .y.".to_owned())],
+        SINCOS if target.register.file != File::Temp => return only_temp(stage, opcode),
+        CRS | POW | LRP if stage == Stage::Vertex && target.register.file != File::Temp => return only_temp(stage, opcode),
         _ => return Vec::new(),
     };
     if target.mask == needed {
         return Vec::new();
     }
-    vec![Fault::new(0x327, format!("{name} instruction must use destination writemask: {written}"))]
+    vec![Fault::new(stage.pick(0x327, 0x3F6), format!("{name} instruction must use destination writemask: {written}"))]
 }
 
 /// 一時レジスタにしか書けない命令 `opcode` が、他の先へ書いた誤り。
-fn only_temp(opcode: u32) -> Vec<Fault> {
+fn only_temp(stage: Stage, opcode: u32) -> Vec<Fault> {
     let (id, text) = match opcode {
         CRS => (0x311, "Dest register type for CRS must be temp (r#)."),
         POW => (0x318, "Dest register type for POW must be temp (r#)."),
         LRP => (0x31C, "Dest register type for LRP must be temp (r#)."),
-        _ => (0x434, "Dest for SINCOS must be a temp (r#) register."),
+        _ => (stage.pick(0x434, 0x433), "Dest for SINCOS must be a temp (r#) register."),
     };
     vec![Fault::new(id, text.to_owned())]
 }
