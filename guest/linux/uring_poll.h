@@ -4,6 +4,7 @@ enum { OP_POLL_ADD = 6, OP_POLL_REMOVE = 7, OP_CANCEL = 14 };
 enum { POLL_UPDATE_EVENTS = 2, POLL_UPDATE_DATA = 4 };
 enum { CANCEL_ALL = 1, CANCEL_FD = 2, CANCEL_ANY = 4, CANCEL_FIXED = 8, CANCEL_DATA = 16, CANCEL_OP = 32 };
 enum { WAIT_IN = 1, WAIT_PRI = 2, WAIT_OUT = 4 };
+enum { RING_PIDFD_OPEN = 434 };
 
 static struct ring_request ring_poll_of(sword fd, u32 events) { return REQUEST(OP_POLL_ADD, .fd = fd, .operation_flags = events); }
 
@@ -143,10 +144,30 @@ static void ring_cancels(struct ring_view *ring) {
     ring_shut(other);
 }
 
+// プロセスを指す記述子は、相手が終わると読める。
+static void ring_process(struct ring_view *ring) {
+    int ends[2];
+    char byte;
+    ring_pipe(ends);
+    sword child = fork_process();
+    if (child == 0) {
+        call3(CALL_READ, (word)ends[0], (word)&byte, 1);
+        leave(0);
+    }
+    sword watched = call3(RING_PIDFD_OPEN, (word)child, 0, 0);
+    ring_now("running process", ring, ring_poll_of(watched, WAIT_IN), 40);
+    ring_send(ends[1]);
+    reap(child);
+    ring_drain(ring);
+    call3(CALL_CLOSE, (word)watched, 0, 0);
+    ring_shut(ends);
+}
+
 static void ring_polls(void) {
     struct ring_view ring;
     ring_open_view(&ring, 8, 0);
     ring_readiness(&ring);
     ring_cancels(&ring);
+    ring_process(&ring);
     call3(CALL_CLOSE, (word)ring.fd, 0, 0);
 }
