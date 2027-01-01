@@ -78,6 +78,6 @@ pub(super) const fn stop(exit: Option<Exit>) -> Option<Stop> {
             Trap::Breakpoint => Stop::Breakpoint,
             Trap::Interrupt(_) | Trap::SingleStep => return None,
         },
-        Some(Exit::Budget | Exit::Gate(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp) => return None,
+        Some(Exit::Budget | Exit::Gate(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_)) => return None,
     })
 }

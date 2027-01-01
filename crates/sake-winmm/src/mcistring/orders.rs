@@ -126,7 +126,7 @@ pub fn device(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &Order, 
         Order::Status(item, track) => {
             return match mciwave::status(ctx, talk.api.name, id, *item, *track)? {
                 Ok(value) => {
-                    let said = status_answer(ctx.dll().decks.unit(id), *item, value);
+                    let said = status_answer(ctx.dll().decks.unit(id), Reading { item: *item, value });
                     talk.answer(ctx, &said)
                 }
                 Err(code) => talk.done(ctx, Err(code)),
