@@ -52,7 +52,7 @@ sake_core::cases! {
         OtherFlagsOrAggregation = "0 以外のフラグか集約 (pUnkOuter)",
         OtherFlagsOrNotWindow = "0 以外のフラグか、ウィンドウでない hWnd",
         OtherFlipFlags = "DDFLIP_* 以外のフラグ",
-        OtherTextureLoad = "テクスチャでない面かキューブマップの IDirect3DTexture2::Load",
+        OtherTextureLoad = "テクスチャでない面かキューブマップの IDirect3DTexture2::Load と、段に収まらないか段の多い源の矩形の IDirect3DDevice7::Load",
         OtherLightType = "方向光でも点光でもスポットでもない光",
         OtherPositionFvf = "D3DFVF_XYZ・XYZRHW でない位置の形",
         OverlayInUse = "オーバレイの実働",
