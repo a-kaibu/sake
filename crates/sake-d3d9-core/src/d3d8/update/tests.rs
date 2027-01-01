@@ -62,4 +62,12 @@ proptest! {
             prop_assert_eq!(Some(pair.into), usize::try_from(face.wrapping_mul(into).wrapping_add(step)).ok());
         }
     }
+
+    #[test]
+    fn a_solid_source_may_have_fewer_levels(from in 1u32..6, into in 1u32..6, cube in any::<bool>()) {
+        let layout = if cube { Layout::Cube } else { Layout::Volume };
+        let chain = |levels: u32| Chain { layout, levels, shapes: (0..levels).map(|level| shape(32 >> level, 32 >> level)).collect() };
+        let update = Update { source: chain(from), target: chain(into) };
+        prop_assert_eq!(update.skipped(), (from <= into).then_some(Skip(0)));
+    }
 }
