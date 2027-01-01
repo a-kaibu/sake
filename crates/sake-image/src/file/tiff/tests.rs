@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use super::packed::Compression;
 use super::{named, read};
-use crate::file::{Container, File, Unread};
+use crate::file::{Color, Container, File, Profiles, Unread, colors};
 use crate::{Depth, Format};
 
 /// 札 (番号, 種類, 値) の並び。
@@ -56,7 +56,7 @@ fn only_tiffs_are_read_as_tiffs() {
 
 /// 一つ目の絵の形式、解像度と `y` 行目。
 fn first_row(file: &[u8], y: u32) -> (Format, [f64; 2], Vec<u8>) {
-    let picture = read(file).unwrap().remove(0);
+    let picture = read(file).unwrap().0.remove(0);
     (picture.format, picture.resolution, picture.pixels.unwrap().row(y).to_vec())
 }
 
@@ -64,7 +64,7 @@ fn first_row(file: &[u8], y: u32) -> (Format, [f64; 2], Vec<u8>) {
 fn indexed_colors() -> (Format, Vec<u32>) {
     let colors = [0_u32, 0x1234, 0, 0xffff, 0xabcd, 0];
     let file = tiff(&[(256, 3, &[8]), (257, 3, &[1]), (262, 3, &[3]), (320, 3, &colors)], &[0x0f]);
-    let picture = read(&file).unwrap().remove(0);
+    let picture = read(&file).unwrap().0.remove(0);
     (picture.format, picture.palette.unwrap().colors().to_vec())
 }
 
@@ -108,7 +108,7 @@ fn unmeasured_tiffs_are_not_read() {
     let tags: &[(u16, u16, &[u32])] = &[(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8]), (262, 3, &[1])];
     let with = |more: (u16, u16, &'static [u32])| tiff(&[tags, &[more]].concat(), &[1, 2]);
     assert!(read(&tiff(tags, &[1, 2])).is_ok());
-    for file in [with((259, 3, &[7])), with((322, 3, &[8])), with((322, 3, &[16])), with((284, 3, &[2])), with((34675, 3, &[1])), with((259, 3, &[5])), b"II*\0\0\0\0\0".to_vec(), b"II*\0\xff\0\0\0".to_vec()] {
+    for file in [with((259, 3, &[7])), with((322, 3, &[8])), with((322, 3, &[16])), with((284, 3, &[2])), with((259, 3, &[5])), b"II*\0\0\0\0\0".to_vec(), b"II*\0\xff\0\0\0".to_vec()] {
         assert_eq!(read(&file), Err(Unread::Unmeasured), "{file:?}");
     }
 }
@@ -122,5 +122,18 @@ proptest! {
         if let Some(Ok(file)) = read {
             prop_assert!(matches!(file.container, Container::Tiff | Container::Ico) && !file.pictures.is_empty());
         }
+    }
+}
+
+#[test]
+fn tiff_pages_list_their_colors() {
+    // 帯の場所に、色の空間 1 の Exif の目録を置く。
+    let space: &[u8] = &[1, 0, 0x01, 0xa0, 3, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
+    let tags: Tags = &[(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8]), (262, 3, &[1]), (34665, 4, &[8]), (34675, 7, &[7])];
+    let data = tiff(tags, space);
+    let file = File::decoded_alone(&data).unwrap().unwrap();
+    for (frame, held) in [(0, vec![Color::Profile(vec![7]), Color::Exif(1)]), (1, Vec::new())] {
+        assert_eq!(file.extras.profiles(frame), Profiles::Listed(u32::try_from(held.len()).unwrap()), "{frame}");
+        assert_eq!(colors(Container::Tiff, &data, frame), held);
     }
 }

@@ -28,7 +28,7 @@ mod shrink;
 
 pub use shrink::{Shrink};
 pub use thumbnail::{Thumb, thumbnail};
-pub(super) use tiff::color_space;
+pub(super) use tiff::{color_space, page_colors};
 
 /// 名乗り。
 pub(super) const SIGNATURE: &[u8] = &[0xff, 0xd8];
