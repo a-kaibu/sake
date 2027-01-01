@@ -138,6 +138,7 @@ GetActiveWindow@0
 GetAncestor@8
 GetAsyncKeyState@4
 GetAwarenessFromDpiAwarenessContext@4
+AttachThreadInput@12
 GetCapture@0
 GetCaretPos@4
 GetClassInfoA@12

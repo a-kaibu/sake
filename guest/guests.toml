@@ -7721,6 +7721,12 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "attach"
+about = "AttachThreadInput のゲスト (`guest/attach.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
