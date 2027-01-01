@@ -1,12 +1,13 @@
 //! `HttpAddRequestHeaders`。
 
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Flags, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::strings::{Kind, read, read_counted};
+use super::strings::{read, read_counted};
 use super::{Entry, Header, Hinternet, Node, Wire, case, done, refuse};
 use crate::WininetCase;
 
@@ -107,7 +108,7 @@ pub fn apply(headers: &mut Vec<Header>, header: Header, flags: u32) -> Result<()
 /// # 契約
 /// - 後: 要求でないハンドルは ERROR_INVALID_HANDLE か ERROR_INTERNET_INCORRECT_HANDLE_TYPE。NULL か長さ 0 は ERROR_INVALID_PARAMETER。行は CR と LF で分けて
 ///   空の行を飛ばし、順に足す。足せない行で止まる (それまでの行は足したまま) @test(adding_keeps_the_other_headers) @test(sake::guests wininethandles::the_default_host_matches_windows)
-fn add(mut state: Wire<'_>, (request, text, length, flags): (Hinternet, Va, Number, Flags), strings: Kind) -> Result<Answer, Halt> {
+fn add(mut state: Wire<'_>, (request, text, length, flags): (Hinternet, Va, Number, Flags), strings: Encoding) -> Result<Answer, Halt> {
     match state.handles.get(request.0) {
         None => return Ok(refuse(WinError::INVALID_HANDLE)),
         Some(Entry { node: Node::Request { .. }, .. }) => {}
@@ -145,10 +146,10 @@ pub(super) fn add_lines(headers: &mut Vec<Header>, text: &[u8], flags: u32) -> R
 
 /// `HttpAddRequestHeadersA`。
 pub fn add_a(state: Wire<'_>, args: (Hinternet, Va, Number, Flags)) -> Result<Answer, Halt> {
-    add(state, args, Kind::Ansi)
+    add(state, args, Encoding::Ansi)
 }
 
 /// `HttpAddRequestHeadersW`。
 pub fn add_w(state: Wire<'_>, args: (Hinternet, Va, Number, Flags)) -> Result<Answer, Halt> {
-    add(state, args, Kind::Wide)
+    add(state, args, Encoding::Wide)
 }

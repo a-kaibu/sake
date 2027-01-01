@@ -17,6 +17,7 @@ pub use told::{Request, Telling, ToldCloseHandle, ToldConnectA, ToldConnectW, To
 pub use open_url::{Opening, OpenUrlA, OpenUrlW};
 pub use reading::{QueryDataAvailable, ReadFile, Reading, Waiting};
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
@@ -25,7 +26,6 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_winapi::word::Word;
 
 use super::cache::Cache;
-use super::strings::Kind;
 use super::transfer::{Exchanges, Goal, Line, Pumped};
 use crate::auth::Vault;
 use crate::cookie::Jar;
@@ -156,7 +156,7 @@ impl Operation for SendRequestA {
 
     fn start(mut state: Sending<'_>, args: Self::Args) -> Result<Step<NetAsk, Sent>, Halt> {
         let (request, _, _, body, length) = args;
-        if let Some(error) = request::begin(&mut state, args, Kind::Ansi)? {
+        if let Some(error) = request::begin(&mut state, args, Encoding::Ansi)? {
             return Ok(Step::Done(Answer::fail(error, FALSE)));
         }
         Self::resume(state, Sent::first(request.0, body, length.0), ())

@@ -4,7 +4,7 @@
 
 use core::marker::PhantomData;
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_core::end::Broken;

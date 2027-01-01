@@ -40,6 +40,8 @@ pub struct Sheet {
     pub templates: u32,
     /// 資源のひな形のページがあるか。
     pub resources: bool,
+    /// ヘッダーのアイコン (PSH_USEHICON のハンドルか PSH_USEICONID の番号や名前)。指定が無ければ 0。
+    pub icon: u32,
 }
 
 impl Sheet {

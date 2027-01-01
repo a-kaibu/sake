@@ -1,6 +1,6 @@
 //! キーを作る関数 (RegCreateKeyA・RegCreateKeyExA と W 版)。
 
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::key::{KeyId, MAXIMUM_ALLOWED};
 use sake_winapi::args::{AccessMask, Hkey, Options, Reserved};
 use sake_winapi::error::WinError;
@@ -82,11 +82,11 @@ pub(crate) fn create_path(registry: &mut Registry, from: KeyId, name: &[u16], (n
 ///
 /// 上の拒むもの。
 pub fn reg_create_key_ex<F: Form>(mut keys: Keys<'_>, args: ExArgs) -> Result<Answer, Halt> {
-    finish(create_ex(&mut keys, F::CHARS, args))
+    finish(create_ex(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_create_key_ex`] の中身。
-fn create_ex(keys: &mut Keys<'_>, chars: Chars, (key, name, reserved, class, options, access, security, result, disposition): ExArgs) -> Result<(), Stop> {
+fn create_ex(keys: &mut Keys<'_>, chars: Encoding, (key, name, reserved, class, options, access, security, result, disposition): ExArgs) -> Result<(), Stop> {
     if reserved.0 != 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
@@ -133,11 +133,11 @@ fn create_ex(keys: &mut Keys<'_>, chars: Chars, (key, name, reserved, class, opt
 ///
 /// 上の拒むもの。
 pub fn reg_create_key<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va, HandleOut)) -> Result<Answer, Halt> {
-    finish(create(&mut keys, F::CHARS, args))
+    finish(create(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_create_key`] の中身。
-fn create(keys: &mut Keys<'_>, chars: Chars, (key, name, result): (Hkey, Va, HandleOut)) -> Result<(), Stop> {
+fn create(keys: &mut Keys<'_>, chars: Encoding, (key, name, result): (Hkey, Va, HandleOut)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
     let from = keys.opened_into(key, result)?.id;
     if name.is_empty() {

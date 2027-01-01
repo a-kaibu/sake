@@ -11,7 +11,7 @@ use crate::space::{Object, PAGE_BYTES, Space, Window, page_down, within_page};
 /// 触れた番地の周りに、一度に内容を置く幅 (番地の並びの区切り)。
 const WINDOW: u64 = 64 * PAGE_BYTES;
 
-/// 空いている番地と、OS の層が内容を持つ所 ([`Kind::Shown`]) に触れたときの、OS の決まり。
+/// 空いている番地と、OS の層が内容を持つ所 ([`Kind::Shown`] と [`Kind::Kernel`]) に触れたときの、OS の決まり。
 pub trait Growth {
     /// すぐ上の範囲 `area` を、触れた番地のページ `to` まで下へ広げるか決め、広げるなら広げる。
     ///
@@ -59,9 +59,9 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
         }
         match found.kind {
             Kind::Absent(_) => return Ok(false),
-            Kind::Shown(_) => return self.grow.fill(&mut self.space, found, page, access),
+            Kind::Shown(_) | Kind::Kernel(_) => return self.grow.fill(&mut self.space, found, page, access),
             Kind::Shared(SharedObject::Segment(attached)) => {
-                let window = Window { object: Object::Segment(attached.segment), base: attached.base, within: found.start..found.end };
+                let window = Window { object: Object::Segment(attached.content), base: attached.base, within: found.start..found.end };
                 return self.space.place_sparse(&window, page, found.prot);
             }
             Kind::Shared(SharedObject::Queue(mapped)) => {

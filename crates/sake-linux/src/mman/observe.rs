@@ -1,5 +1,6 @@
 //! メモリの使い方を調べ、内容を読み書きする。
 
+use sake_linux_core::signals::frame_a64::Level;
 use sake_linux_core::memory_lock::Allowance;
 use sake_linux_core::stat::Memory as Measures;
 use sake_linux_core::stat::Span;
@@ -67,7 +68,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// 触れるまで内容を置かないメモリとして見る。スタックは伸びる。
     #[flux_rs::spec(fn(&mut Self) -> Demand<R, Growing>)]
     pub(super) const fn demand(&mut self) -> Demand<'_, R, Growing> {
-        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised, limit: self.layout.stack_limit, allowance: self.layout.allowance, memory: self.layout.memory_limit } }
+        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised, limit: self.layout.stack_limit, allowance: self.layout.allowance, memory: self.layout.memory_limit, entry: match self.layout.abi.kernel_pages() { Some(pages) => pages.entry, None => &[] } } }
     }
 
     /// 内容を置いていない番地 `at` への `access` を、できるなら許されるようにする: スタックの下ならそこまで伸ばし、使われていて
@@ -92,6 +93,22 @@ impl<R: Region> ProcessMemory<'_, R> {
         let mapped = self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at);
         let present = mapped && self.space.read(at, &mut [0])?;
         Ok((mapped, present))
+    }
+
+    /// 内容の無い番地 `at` の変換が、ページ表のどの段で止まるか。4 KiB のページの表は、下の段から 2 MiB・1 GiB・512 GiB の
+    /// 範囲を一つの表が受け持ち、範囲に内容のあるページが無ければその表も無い。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 内容のあるページを含む、最も狭い範囲の段 @test(handlers_run_like_linux)
+    pub(crate) fn table_level(&self, at: u64) -> Result<Level, End> {
+        for (span, level) in [(1_u64 << 21, Level::Three), (1 << 30, Level::Two), (1 << 39, Level::One)] {
+            let start = super::align_down(at, span);
+            if self.space.resident_between(&(start..start.saturating_add(span)))? > 0 {
+                return Ok(level);
+            }
+        }
+        Ok(Level::Zero)
     }
 
     /// 内容を置いてあるバイト数。
@@ -195,5 +212,15 @@ impl<R: Region> ProcessMemory<'_, R> {
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<usize, End>)]
     pub(crate) fn copy_out(&mut self, at: u64, data: &[u8]) -> Result<usize, End> {
         if self.layout.abi.reaches(at, len64(data.len())) { Ok(self.demand().copy_out(at, data)?) } else { Ok(0) }
+    }
+
+    /// ゲストの `at` に `data` を全部書けたか (シグナルの枠のように、一部でも書けなければ失敗のもの)。
+    ///
+    /// # 契約
+    /// - 拒む: [`ProcessMemory::copy_out`] と同じ
+    /// - 後: 全部書けたときだけ `true` @test(handlers_run_like_linux)
+    /// - 失敗: 変えうる self — 前の部分を書いた後で止まる
+    pub(crate) fn writes(&mut self, at: u64, data: &[u8]) -> Result<bool, End> {
+        Ok(self.copy_out(at, data)? == data.len())
     }
 }

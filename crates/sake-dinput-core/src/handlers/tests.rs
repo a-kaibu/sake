@@ -39,6 +39,10 @@ struct FakeDesk {
 }
 
 impl Desk for &mut FakeDesk {
+    fn detached(&self, _: u32) -> bool {
+        false
+    }
+
     fn front(&self, window: Option<Hwnd>) -> Front {
         Front { hwnd: Some(Hwnd(1)), losses: window.map(|_| 0) }
     }
@@ -214,9 +218,8 @@ proptest! {
     fn a_level_follows_its_flags(flags in 0_u32..32, window in 0_u32..4) {
         let mut world = World::new(Gear::Keyboard);
         let answered = set_cooperative_level(world.view(), (THIS, Hwnd(window), Flags(flags)));
-        let missing = window == 3 && matches!(flags, 0x6 | 0x16 | 0xA);
-        let odd = matches!(flags, 0x5 | 0x15);
-        prop_assert_eq!(answered.is_err(), odd && window != 0 || missing);
+        let missing = window == 3 && matches!(flags, 0x5 | 0x15 | 0x6 | 0x16 | 0xA);
+        prop_assert_eq!(answered.is_err(), missing);
     }
 
     #[test]

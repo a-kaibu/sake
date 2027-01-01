@@ -16,7 +16,7 @@ use sake_user32_core::msgboxparams::{self, SIZE, Source};
 
 use crate::cases::User32Case;
 use super::message_box;
-use crate::resource::{StringApi, string_resource};
+use crate::resource::string_resource;
 use crate::{Encoding, User};
 
 /// 関数の表。
@@ -125,11 +125,7 @@ fn bytes(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, instance: u32, source:
             if instance == 0 {
                 return Err(unsupported(API, User32Case::NotImageHandle));
             }
-            let api = match encoding {
-                Encoding::Ansi => StringApi::Ansi,
-                Encoding::Wide => StringApi::Wide,
-            };
-            let units = string_resource(api, ctx, instance, u32::from(id))?.absent_default(Absent::NotFound);
+            let units = string_resource(encoding, ctx, instance, u32::from(id))?.absent_default(Absent::NotFound);
             ansi(&units, ctx.core().code_page).ok_or(unsupported(API, User32Case::CharNotAnsi)).map(Some)
         }
     }

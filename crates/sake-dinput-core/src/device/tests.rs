@@ -10,6 +10,16 @@ fn front(window: u32) -> Front {
 }
 
 proptest! {
+    /// 排他と答えるのは DISCL_EXCLUSIVE の協調レベルだけで、排他の取得もウィンドウに結び付く。
+    #[test]
+    fn only_the_exclusive_level_is_exclusive(window in 1_u32..8, exclusive: bool) {
+        let mut device = Device::NEW;
+        let level = if exclusive { Level::Exclusive(Hwnd(window)) } else { Level::Foreground(Hwnd(window)) };
+        prop_assert_eq!(device.set_level(front(window), level), DI_OK);
+        prop_assert_eq!(device.exclusive(), exclusive);
+        prop_assert_eq!(device.window(), Some(Hwnd(window)));
+    }
+
     /// 据える操作は、取得していなければ通り、取得していれば何も変えない。
     #[test]
     fn settings_are_fixed_while_acquired(window in 1_u32..8, size: u32, absolute: bool, foreground: bool) {

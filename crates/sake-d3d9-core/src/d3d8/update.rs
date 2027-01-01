@@ -141,7 +141,7 @@ impl Update {
     ///
     /// # 契約
     /// - 拒む: 測っていない形の組なら `None`
-    /// - 後: 元の段が多い分。種類が同じで、初めの段の大きさか、飛ばした後の初めの段の大きさが同じ平らなテクスチャか、形の全て同じテクスチャの組だけ @test(sake_d3d9_core::d3d8::update::tests::the_finer_levels_of_the_source_are_skipped)
+    /// - 後: 元の段が多い分。種類が同じで、初めの段の大きさか、飛ばした後の初めの段の大きさが同じ平らなテクスチャか、初めの段の大きさが同じで元の段が多くない立方体と立体の組だけ @test(sake_d3d9_core::d3d8::update::tests::the_finer_levels_of_the_source_are_skipped) @test(sake_d3d9_core::d3d8::update::tests::a_solid_source_may_have_fewer_levels) @test(sake::guests d3d8update::the_default_host_matches_windows)
     #[must_use]
     pub fn skipped(&self) -> Option<Skip> {
         let (from, into) = (&self.source, &self.target);
@@ -151,7 +151,7 @@ impl Update {
         let start = size(from.shapes.get(usize::try_from(skip).ok()?)?);
         let known = match (from.layout, into.layout) {
             (Layout::Flat, Layout::Flat) => whole == target || start == target,
-            (Layout::Cube, Layout::Cube) | (Layout::Volume, Layout::Volume) => whole == target && from.levels == into.levels,
+            (Layout::Cube, Layout::Cube) | (Layout::Volume, Layout::Volume) => whole == target && from.levels <= into.levels,
             (Layout::Flat | Layout::Cube | Layout::Volume, _) => false,
         };
         known.then_some(Skip(skip))

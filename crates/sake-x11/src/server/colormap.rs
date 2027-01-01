@@ -5,7 +5,7 @@
 use super::id::WindowId;
 use super::resource::Resource;
 use super::window::mask;
-use super::{COLORMAP, Client, Code, Fail, Server, VISUAL};
+use super::{COLORMAP, Client, Code, Fail, Server, Unsupported, VISUAL};
 use crate::wire::Fields;
 
 impl Server {
@@ -24,6 +24,46 @@ impl Server {
             return Err(Fail::Error(Code::Match, 0));
         }
         self.resources.insert(id, Resource::Colormap);
+        Ok(())
+    }
+
+    /// 色の表の番号を確かめる。
+    fn colormap(&self, id: u32) -> Result<(), Fail> {
+        if id == COLORMAP || self.resources.is_colormap(id) { Ok(()) } else { Err(Fail::Error(Code::Colormap, id)) }
+    }
+
+    /// `AllocColor`。TrueColor なので、色の上位 8 ビットがそのまま画素になる。
+    pub(super) fn alloc_color(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let id = fields.u32()?;
+        let asked = [fields.u16()?, fields.u16()?, fields.u16()?];
+        fields.skip(2)?;
+        fields.done()?;
+        self.colormap(id)?;
+        let [red, green, blue] = asked.map(|value| value.to_le_bytes()[1]);
+        let pixel = u32::from_le_bytes([blue, green, red, 0]);
+        let [red, green, blue] = channels(pixel);
+        self.reply(client, 0, |out| out.u16(red).u16(green).u16(blue).zeros(2).u32(pixel).zeros(12));
+        Ok(())
+    }
+
+    /// `QueryColors`。色の面の外のビットを持つ画素は `Value` の誤り。
+    pub(super) fn query_colors(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let id = fields.u32()?;
+        let mut pixels = Vec::new();
+        while fields.remaining() > 0 {
+            pixels.push(fields.u32()?);
+        }
+        self.colormap(id)?;
+        if let Some(&beyond) = pixels.iter().find(|&&pixel| pixel > 0x00FF_FFFF) {
+            return Err(Fail::Error(Code::Value, beyond));
+        }
+        let count = u16::try_from(pixels.len()).map_err(|_| Fail::Unsupported(Unsupported::Argument(91)))?;
+        self.reply(client, 0, |out| {
+            pixels.iter().fold(out.u16(count).zeros(22), |out, &pixel| {
+                let [red, green, blue] = channels(pixel);
+                out.u16(red).u16(green).u16(blue).zeros(2)
+            })
+        });
         Ok(())
     }
 
@@ -84,4 +124,10 @@ impl Server {
         let above = parent.and_then(|parent| self.windows.get(parent)).map(|parent| parent.colormap);
         above.filter(|&colormap| colormap != 0).ok_or(Fail::Error(Code::Match, 0))
     }
+}
+
+/// 画素の赤・緑・青を 16 ビットに広げた値 (8 ビットを二つ並べる)。
+const fn channels(pixel: u32) -> [u16; 3] {
+    let [blue, green, red, _] = pixel.to_le_bytes();
+    [u16::from_le_bytes([red, red]), u16::from_le_bytes([green, green]), u16::from_le_bytes([blue, blue])]
 }

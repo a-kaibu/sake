@@ -1,0 +1,105 @@
+dwgdi1: start
+factory=0x00000000
+collection=0x00000000
+qi interop1=0
+same=1
+factory=3
+collection=1
+from Segoe UI 400 0 own=0 hr=0
+error=1234
+null=0
+font refs=1
+weight=400
+simulations=0
+factory=3
+collection=3
+sign font=0
+signature=ff2e00e47fe400c00900000000000000ff01002000000000
+error=1234
+sign face=0
+signature=ff2e00e47fe400c00900000000000000ff01002000000000
+error=1234
+factory after=3
+collection after=1
+from Segoe UI 400 0 own=1 hr=0
+error=1234
+null=0
+font refs=1
+weight=400
+simulations=0
+factory=3
+collection=3
+sign font=0
+signature=ff2e00e47fe400c00900000000000000ff01002000000000
+error=1234
+sign face=0
+signature=ff2e00e47fe400c00900000000000000ff01002000000000
+error=1234
+factory after=3
+collection after=1
+from MS Gothic 700 1 own=0 hr=0
+error=1234
+null=0
+font refs=1
+weight=700
+simulations=3
+factory=3
+collection=3
+sign font=0
+signature=ff0200e0fbfdc76a12000008000000009f0002400000d7df
+error=1234
+sign face=0
+signature=ff0200e0fbfdc76a12000008000000009f0002400000d7df
+error=1234
+factory after=3
+collection after=1
+from MS PGothic 400 0 own=1 hr=0
+error=1234
+null=0
+font refs=1
+weight=400
+simulations=0
+factory=3
+collection=3
+sign font=0
+signature=ff0200e0fbfdc76a12000008000000009f0002400000d7df
+error=1234
+sign face=0
+signature=ff0200e0fbfdc76a12000008000000009f0002400000d7df
+error=1234
+factory after=3
+collection after=1
+from Verdana 400 0 own=0 hr=0
+error=1234
+null=0
+font refs=1
+weight=400
+simulations=0
+factory=3
+collection=3
+sign font=0
+signature=ff0600a05b20004010000000000000009f01002000000000
+error=1234
+sign face=0
+signature=ff0600a05b20004010000000000000009f01002000000000
+error=1234
+factory after=3
+collection after=1
+from No Such Face 400 0 own=0 hr=2291683330
+error=1234
+null=1
+from No Such Face 400 0 own=1 hr=2291683330
+error=1234
+null=1
+null logfont=2147942487
+null=1
+error=1234
+sign null face=2147942487
+signature=000000000000000000000000000000000000000000000000
+error=1234
+sign null font=2147942487
+signature=000000000000000000000000000000000000000000000000
+error=1234
+release interop=0
+factory=2
+dwgdi1: done

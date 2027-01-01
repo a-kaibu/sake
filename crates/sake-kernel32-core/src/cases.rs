@@ -103,7 +103,7 @@ sake_core::cases! {
         ForeignSectionFields = "互換層が置いた形でない DebugInfo のクリティカルセクションで待つ",
         FreeForeignAllocation = "VirtualAlloc で取っていない確保の解放",
         GuestDllUnloadedByExit = "実行中に読み込んだゲストの DLL を FreeLibraryAndExitThread が外す (知らせの順を測っていない)",
-        HeapLockedDestroy = "他のスレッドが持つか待つ錠のあるヒープの HeapDestroy",
+        HeapLockedByOther = "他のスレッドが持つか待つ錠のあるヒープを壊すか、他の DLL の関数がそこへブロックを返す",
         HeapUnlockWithoutLock = "持っていないヒープの HeapUnlock (後の動きを Windows で測っていない)",
         HeapWalkStaleEntry = "HeapWalk の続きの項目がヒープに無い (歩く間にヒープが変わった)",
         HeapWithoutFreeSpace = "空きの全く無いヒープの HeapCompact (実機は見出しの分で 0 にならない)",

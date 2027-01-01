@@ -85,3 +85,11 @@ guest/crtprop.golden。任意の文字列と数では、crates/sake/tests/msvcrt
 
 - `strtoul` は大きさが 32 ビットに収まらなければ 0xFFFFFFFF を `-` の時に 2 の補数にする。`-4294967296` は 1 で errno ERANGE。
 - `strtol` と `_strtoi64` は、収まらなければ符号の側の端で errno ERANGE。
+
+## strftime・wcsftime (crtstrf.golden、Windows Server 2025 の msvcrt.dll、"C" ロケール)
+
+- 字は `a A b B c d H I j m M p S U w W x X y Y z Z %`。ほかの字と、末尾の `%` は 0 と EINVAL。
+- `#` は数の 0 詰めを外す。`c` と `x` では長い日付 (`dddd, MMMM dd, yyyy`) を選ぶだけで、数は 0 詰めのまま。`X` には効かない。
+- `S` は 0 から 59 (60 は EINVAL)。短い日付の `x` は月と日だけを検め、年は桁の下の二つをそのまま書く。
+- `z` と `Z` は時間帯の名前。広い字の形は入れ物に入る所で名前を切って成功し、狭い字の形は ERANGE。
+- 入れ物に入らなければ 0 と ERANGE で、入れ物は空になる。msvcrt.dll に `_strftime_l` は無い。

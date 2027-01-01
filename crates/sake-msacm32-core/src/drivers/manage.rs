@@ -1,5 +1,6 @@
 //! 駆動部を足す・外す・開く・閉じる・説明を聞く手順。決まりは Windows 実機 (guest/acmuser.golden) で測った。
 
+use sake_winapi::encoding::Encoding;
 use crate::script::{Shown, Values};
 use crate::host::{Block, Offset};
 use sake_save::Save;
@@ -11,7 +12,6 @@ use sake_mem::guest::le_bytes;
 use crate::cases::Msacm32Case;
 use crate::answers::{INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE};
 use crate::builtin::SUPPORT_CODEC;
-use crate::describe::Text;
 use crate::describe::driver::size as details_size;
 use crate::record::Record;
 
@@ -68,7 +68,7 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
         return Ok(Err(NODRIVER));
     }
     let whom = Whom { instance, ..whom };
-    let size = details_size(Text::Wide, whom.width);
+    let size = details_size(Encoding::Wide, whom.width);
     let told = script.show(whom, DETAILS, Shown { block: block(&[size], sake_num::host_len(size)), second: 0 })?;
     if told.value != NOERROR {
         farewell(script, whom)?;

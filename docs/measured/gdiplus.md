@@ -770,3 +770,7 @@ MS Gothic の 11〜36px、滑らかさ 5 通り、並べ方 2 通りで、`Hotke
 
 - `GdipCreateFontFromDC` は DC に選んであるフォントの LOGFONT を `GdipCreateFontFromLogfontW` に渡したのと同じ。DC が NULL なら InvalidParameter、DC でなければ NULL を書いて NotTrueTypeFont。
 - MM_TWIPS の DC では -320 の高さが 315 になり、装置の画素に直した大きさを論理の単位に戻している。sake は MM_TEXT で世界の変換が単位の DC のほかは拒む (LOGFONT からの作成も同じ)。
+
+## アイコンから作る絵 (guest/gdiphic.golden)
+
+色の面を持つアイコン (CreateIconIndirect、CreateIconFromResourceEx) は、アイコンの大きさの 32 ビット ARGB の絵になる。AND の面が 0 の画素は色の面の色に不透明の印を足したもの、1 の画素は全て 0。色の面の上の 8 ビット (アルファ) は使わない。絵の印は 0x52010 で、写して画素を書くか回すと 2 になる。カーソル (fIcon が偽のもの、システムの矢印を含む)、白黒のアイコン (CreateIcon を含む)、無いハンドル、NULL の出力先は InvalidParameter で、出力先があれば NULL を書く。作れた後の最後のエラーは 1、無いハンドルの後は 1402 で、他は変えない。システムのアイコンと像を読んでいないアイコンは画素を持たないので断る。
