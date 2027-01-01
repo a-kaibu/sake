@@ -69,6 +69,10 @@ pub fn pen_draw(canvas: &mut dyn Canvas, dc: Hgdi, target: &Target) -> Result<Pe
     let color = raw(canvas, target, pen.color)?;
     let map = target.dc.place().map();
     let tip = mapped_tip(map, Pen { style: pen.style, width: pen.width, ext: pen.ext });
+    // 装置の太さが 1 画素になる CreatePen の実線のペンは、太らせた形でなく画素の線を引く (guest/scaledraw.golden)。
+    if !pen.ext && tip == Some(Tip::Width(1)) && matches!(style_kind(pen.style), 0 | 6) {
+        return Ok(PenDraw { color, style: pen.style, width: 1, ext: false, user: pen.user, magnified: false, tip: None });
+    }
     let width = match tip {
         Some(Tip::Width(pixels)) => pixels,
         Some(Tip::Oval(_)) | None => pen.width,
@@ -89,17 +93,17 @@ pub struct Pen {
 
 /// 伸縮する写像の下の太いペン `pen` の装置の先。平行移動だけの写像と、測っていないペンや写像なら `None`。
 ///
-/// CreatePen は太さ 2 以上 (太さ 1 は整数倍の拡大だけ)、ExtCreatePen は丸い端と継ぎの実線の幾何のペンで太さ 2 以上
-/// (guest/penmap.golden・scalepen.golden)。
+/// CreatePen は太さ 1 以上、ExtCreatePen は丸い端と継ぎの実線の幾何のペンで太さ 1 以上
+/// (guest/penmap.golden・scalepen.golden・scaledraw.golden)。
 #[must_use]
 pub fn mapped_tip(map: &Mapping, Pen { style, width, ext }: Pen) -> Option<Tip> {
     if map.shift().is_some() {
         return None;
     }
     let measured = if ext {
-        style & PS_GEOMETRIC != 0 && matches!(style_kind(style), 0 | 6) && style & 0xFF00 == 0 && width >= 2
+        style & PS_GEOMETRIC != 0 && matches!(style_kind(style), 0 | 6) && style & 0xFF00 == 0 && width >= 1
     } else {
-        width >= 2 || (width == 1 && map.magnification().is_some())
+        width >= 1
     };
     if measured { map.pen_tip(width) } else { None }
 }

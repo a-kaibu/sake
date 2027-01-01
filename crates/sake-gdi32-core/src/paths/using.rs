@@ -97,7 +97,7 @@ pub fn select_clip_path(table: &mut dyn Table, (dc, mode): (Hdc, Number)) -> Res
 /// 選んでいるペンでパスをなぞる先。太さの無い化粧のペンと `PS_NULL` は 1 画素の実線の丸いペン。`ExtCreatePen` の化粧のペンなら `None`。
 fn widening_nib(table: &dyn Table, held: &DcState) -> Result<Option<Nib>, Halt> {
     match table.pen_on(held) {
-        Some(pen) if pen.style & 0xF != PS_NULL && (pen.width > 1 || pen.style & PS_GEOMETRIC != 0) => {
+        Some(pen) if pen.style & 0xF != PS_NULL && (pen.width > 1 || pen.style & PS_GEOMETRIC != 0 || (pen.width == 1 && !pen.ext && held.place().map().shift().is_none())) => {
             let map = held.place().map();
             let width = match mapped_tip(map, Shaped { style: pen.style, width: pen.width, ext: pen.ext }) {
                 Some(Tip::Oval(diameter)) => return Ok(Some(Nib::oval(diameter))),

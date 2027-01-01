@@ -14,22 +14,39 @@ pub enum Tip {
     Oval(Diameter),
 }
 
-/// 表のペンで引く直径の限り (6.5 画素)。
-const TABLE_BELOW: u32 = 104;
-/// 表のペンと折れ線の円の間で測っていない直径の限り (7 画素)。
-const ROUND_FROM: u32 = 112;
+/// 表のペンで引くと測った一番大きい直径 (6.25 画素)。
+const TABLE_UP_TO: u32 = 100;
+/// 折れ線の円で引くと測った一番小さい直径 (6.5 画素)。
+const ROUND_FROM: u32 = 104;
 
-/// 論理の太さ `width` を、窓の伸幅 `window` からビューポートの伸幅 `viewport` へ写した直径 (1/16 画素)。真ん中は測っていない。
-fn diameter(width: u32, (viewport, window): (i32, i32)) -> Option<u32> {
+/// 論理の太さ `width` を、窓の伸幅 `window` からビューポートの伸幅 `viewport` へ写した直径 (1/16 画素) の、下と上の丸め。
+/// ちょうど真ん中でなければ二つは同じ最も近い整数。
+fn diameter(width: u32, (viewport, window): (i32, i32)) -> Option<(u32, u32)> {
     let size = u128::from(width).checked_mul(16)?.checked_mul(u128::from(viewport.unsigned_abs()))?;
     let window = u128::from(window.unsigned_abs());
-    let rest = size.checked_rem(window)?;
+    let doubled = size.checked_rem(window)?.checked_mul(2)?;
     let whole = size.checked_div(window)?;
-    let doubled = rest.checked_mul(2)?;
-    if doubled == window {
+    let low = whole.checked_add(u128::from(doubled > window))?;
+    let high = whole.checked_add(u128::from(doubled >= window))?;
+    Some((u32::try_from(low).ok()?, u32::try_from(high).ok()?))
+}
+
+/// 直径 `diameter` のペンの先。測っていない大きさは `None`。
+fn tip(diameter: Diameter) -> Option<Tip> {
+    let Diameter { across, down } = diameter;
+    if across != down {
+        return Some(Tip::Oval(diameter));
+    }
+    if across <= TABLE_UP_TO {
+        return Some(Tip::Width(across.checked_add(8)?.checked_div(16)?.max(1)));
+    }
+    if across < ROUND_FROM {
         return None;
     }
-    u32::try_from(whole.checked_add(u128::from(doubled > window))?).ok()
+    match across.checked_rem(16)? {
+        0 => Some(Tip::Width(across.checked_div(16)?)),
+        _ => Some(Tip::Oval(diameter)),
+    }
 }
 
 impl Mapping {
@@ -49,8 +66,8 @@ impl Mapping {
     }
 
     /// GM_COMPATIBLE で世界の変換の無い伸縮の写像の下の、CreatePen の太さ `width` のペンの先 (CI の Windows の guest/scalepen.golden)。
-    /// 縦横の直径が同じで 6.5 画素より細ければ画素に丸めた太さのペン、ほかは直径を 1/16 画素に丸めた円か楕円。測っていない
-    /// 大きさ (丸めの真ん中、6.5 画素から 7 画素) は `None`。
+    /// 縦横の直径が同じで 6.25 画素までなら画素に丸めた太さのペン、ほかは直径を 1/16 画素に丸めた円か楕円。測っていない
+    /// 大きさ (丸め方で先の変わる真ん中、6.25 画素より大きく 6.5 画素より小さい円) は `None`。
     ///
     /// # 契約
     /// - 後: 整数倍の拡大なら [`Tip::Width`] は太さの倍率倍 @test(a_magnified_tip_is_the_multiplied_width)
@@ -60,22 +77,11 @@ impl Mapping {
             return None;
         }
         let (viewport_across, viewport_down) = self.for_points();
-        let across = diameter(width, (viewport_across, self.window_ext.0))?;
-        let down = diameter(width, (viewport_down, self.window_ext.1))?;
-        if across != down {
-            return Some(Tip::Oval(Diameter { across, down }));
-        }
-        if across < TABLE_BELOW {
-            let pixels = across.checked_add(8)?.checked_div(16)?.max(1);
-            return Some(Tip::Width(pixels));
-        }
-        if across < ROUND_FROM {
-            return None;
-        }
-        match across.checked_rem(16)? {
-            0 => Some(Tip::Width(across.checked_div(16)?)),
-            _ => Some(Tip::Oval(Diameter { across, down })),
-        }
+        let (low_across, high_across) = diameter(width, (viewport_across, self.window_ext.0))?;
+        let (low_down, high_down) = diameter(width, (viewport_down, self.window_ext.1))?;
+        // 真ん中の直径は、どちらへ丸めても同じ先になるときだけ決まる。
+        let low = tip(Diameter { across: low_across, down: low_down })?;
+        (Some(low) == tip(Diameter { across: high_across, down: high_down })).then_some(low)
     }
 }
 
@@ -83,6 +89,7 @@ impl Mapping {
 mod tests {
     use proptest::prelude::*;
 
+    use super::Tip;
     use super::super::{Bits, Mapping, Mode, Side};
     use crate::geom::Size;
 
@@ -90,6 +97,18 @@ mod tests {
     const SCREEN: Size<i32> = Size { width: 1024, height: 768 };
 
     proptest! {
+        /// 整数倍の拡大の先は、太さの倍率倍の丸いペン。
+        #[test]
+        fn a_magnified_tip_is_the_multiplied_width(width in 1u32..200, times in 2..8) {
+            let mut map = Mapping::INITIAL;
+            map.set_mode(Mode::Anisotropic, SCREEN);
+            let window = map.set_extent(Side::Window, Size { width: 3, height: 3 }).is_ok();
+            let viewport = map.set_extent(Side::Viewport, Size { width: 3 * times, height: 3 * times }).is_ok();
+            prop_assert!(window && viewport);
+            let wide = width.saturating_mul(u32::try_from(times).unwrap_or(1));
+            prop_assert_eq!(map.pen_tip(width), Some(Tip::Width(wide)));
+        }
+
         /// 整数倍の拡大と答える写像では、二つの点の差が倍率倍になる。
         #[test]
         fn a_magnification_scales_every_difference(first in [-1000..1000, -1000..1000], second in [-1000..1000, -1000..1000], extent in 1..50, across in -6..7, down in -6..7) {
