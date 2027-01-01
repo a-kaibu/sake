@@ -19,10 +19,12 @@ mod operand;
 mod run;
 mod ops;
 mod sse;
+mod system;
 mod x87;
 
 pub use crate::decoded::Decoded;
 pub use run::{run, run_remembering};
+pub use system::SystemRequest;
 
 use memory::{Segment, address_after, address_of, linear, offset_of, reach, segment_base, segment_of, touch};
 
@@ -59,6 +61,8 @@ pub enum Exit {
     /// セグメントレジスタへの読み込み。記述子の表は OS が持つので、状態は命令の前のままで、実行の統括がセレクタを調べて
     /// [`Cpu::load_segment`] で終える。
     LoadSegment(SegmentLoad),
+    /// システムのレジスタや記述子を調べる命令。値は OS が決めるので、状態は命令の前のままで、実行の統括が終える。
+    System(SystemRequest),
 }
 
 /// [`run`] の結果。
@@ -235,7 +239,7 @@ const fn commit(cpu: &mut Cpu, next: &Core, vector: Option<&Vector>) {
 fn reported(op: Op, exit: Exit) -> Exit {
     match exit {
         Exit::Fault(fault) => Exit::Fault(op.reported(fault)),
-        Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => exit,
+        Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) => exit,
     }
 }
 
@@ -247,14 +251,15 @@ fn reported(op: Op, exit: Exit) -> Exit {
 #[flux_rs::spec(fn(Exit) -> u64{v: v <= 1})]
 pub const fn completed(exit: Exit) -> u64 {
     match exit {
-        Exit::Syscall | Exit::Trap(Trap::Breakpoint | Trap::Interrupt(_) | Trap::SingleStep) => 1,
+        Exit::Syscall | Exit::Trap(Trap::Breakpoint | Trap::Interrupt(_) | Trap::SingleStep | Trap::Int1) => 1,
         Exit::Trap(Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Stack | Trap::SimdError(_) | Trap::FloatError(_))
         | Exit::Budget
         | Exit::Gate(_)
         | Exit::Fault(_)
         | Exit::Unsupported(_)
         | Exit::TimeStamp
-        | Exit::LoadSegment(_) => 0,
+        | Exit::LoadSegment(_)
+        | Exit::System(_) => 0,
     }
 }
 

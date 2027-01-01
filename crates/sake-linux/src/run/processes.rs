@@ -1,7 +1,8 @@
 //! 答えを返し、プロセスを作り、手放す。
 
 use sake_linux_core::userns::table::Credentials;
-use crate::disk::Entry;
+use crate::disk::{Entry, Who};
+use sake_linux_core::userns::table::Fork;
 use sake_linux_core::ipc::shm::Visit;
 use crate::mman::Layout;
 use super::table;
@@ -91,6 +92,7 @@ impl<M: Machine> Processes<M> {
                 own.unregister();
                 let mut child = Strand { placed, own, signals: parent.signals.spawned(), lease };
                 Self::adopt(&parent.own, spawn, &mut child, &mut parent.process.handlers);
+                self.ipc.fork(Fork { parent: parent.thread, child: pid });
                 self.tasks.join(parent.process.number(), pid, child);
             }
             Kind::Process { sharing, resets_handlers } => {
@@ -108,7 +110,12 @@ impl<M: Machine> Processes<M> {
                 let ids = child.own.credentials();
                 let own = Credentials { user: ids.user, group: ids.group };
                 // (呼び出しの側で確かめた後なので、断られるのは内部の食い違い)
-                disk.enter(pid, own, spawn.entering).map_err(unentered)?;
+                self.ipc.fork(Fork { parent: parent.thread, child: pid });
+                let who = Who { process: pid, thread: pid };
+                for backing in disk.enter(who, own, spawn.entering, &mut self.ipc).map_err(unentered)? {
+                    memories.spaces.discard_sparse(sake_process::space::Object::Segment(backing.0))?;
+                }
+                disk.settle_ipc(pid, &self.ipc).map_err(broken)?;
                 self.tasks.insert(pid, Slot::Live(Box::new(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) })));
             }
         }
@@ -160,7 +167,10 @@ impl<M: Machine> Processes<M> {
             memories.finish(space)?;
         }
         self.futexes.waiters.leave(thread);
-        self.ipc.forget(thread);
+        self.ipc.forget_waiting(thread);
+        for backing in self.ipc.leave(thread) {
+            memories.spaces.discard_sparse(sake_process::space::Object::Segment(backing.0))?;
+        }
         // (待っていた親は、終わっていることもある)
         if let Lease::Waited { parent } = std::mem::replace(lease, Lease::Own)
             && let Some((waiting, run)) = self.tasks.take(parent)
@@ -222,15 +232,15 @@ impl<M: Machine> Processes<M> {
     fn attach_copied(&mut self, layout: &Layout, parent: u32) -> Result<(), End> {
         let by = Visit { process: parent, time: self.seconds };
         // (写す元が持つので、組は消えない)
-        if self.ipc.segments.settle(&layout.opened_by_copy(), by).is_empty() { Ok(()) } else { Err(state("写した対応づけで共有メモリが消えた")) }
+        if self.ipc.settle(&layout.opened_by_copy(), by).is_empty() { Ok(()) } else { Err(state("写した対応づけで共有メモリが消えた")) }
     }
 
     /// アドレス空間を手放す前に、そこの共有メモリの対応づけを閉じる。
     fn detach_segments(&mut self, memories: &mut Memories<'_, M::Region>, space: kome::ProcessId, process: u32) -> Result<(), End> {
         let by = Visit { process, time: self.seconds };
         let closed = memories.of(space)?.layout.closed_by_end();
-        for segment in self.ipc.segments.settle(&closed, by) {
-            memories.spaces.of(space).close_sparse(sake_process::space::Object::Segment(segment))?;
+        for backing in self.ipc.settle(&closed, by) {
+            memories.spaces.of(space).close_sparse(sake_process::space::Object::Segment(backing.0))?;
         }
         Ok(())
     }

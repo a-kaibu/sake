@@ -189,7 +189,7 @@ pub(super) const fn trap(trap: Trap, rip: u64) -> Option<(Exception, Signal)> {
         Trap::DivideError(_) => (Signal::FloatingPoint, 7, 0),
         Trap::InvalidOpcode => (Signal::IllegalInstruction, 1, 6),
         Trap::Breakpoint | Trap::Interrupt(3) => (Signal::Trap, 1, 3),
-        Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Stack | Trap::Interrupt(_) | Trap::SingleStep | Trap::FloatError(_) | Trap::SimdError(_) => return None,
+        Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Stack | Trap::Interrupt(_) | Trap::SingleStep | Trap::Int1 | Trap::FloatError(_) | Trap::SimdError(_) => return None,
     };
     Some((Exception { number: signal.number(), code, address: rip, trap: Trapped { number: vector, code: 0, address: 0 } }, signal))
 }

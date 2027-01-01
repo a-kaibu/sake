@@ -1384,7 +1384,7 @@ static void wide(void) {
     static const struct { word at, value; } tries[] = {
         { AT(ds), 0x2b }, { AT(ds), 0x10 }, { AT(ds), 1 }, { AT(ds), 3 }, { AT(ds), 0 }, { AT(es), 0x2b }, { AT(fs), 0x63 }, { AT(gs), 0x2b },
         { AT(cs), 0 }, { AT(cs), 0x10 }, { AT(cs), 0x33 }, { AT(ss), 0 }, { AT(ss), 0x2b },
-        { AT(fs_base), 0x7fffffffefff }, { AT(fs_base), 0x7ffffffff000 }, { AT(fs_base), 0xffff800000000000 }, { AT(gs_base), 0x1000 },
+        { AT(fs_base), 0x7fffffffefff }, { AT(fs_base), 0xffff800000000000 }, { AT(gs_base), 0x1000 },
     };
     for (word i = 0; i < sizeof tries / sizeof *tries; i++) {
         struct regs changed = plain, read = { 0 };
@@ -1844,6 +1844,22 @@ static void rewritten_elsewhere(void) {
     resumed("end", ptrace(CONT, pid, 0, 0), pid);
 }
 
+#ifdef __x86_64__
+// 4 段のページ表の利用者の番地の終わりは、FS と GS の基底に置けない (5 段の Linux では置ける)。
+static void edge(void) {
+    sword pid = stopped_child();
+    if (pid == 0) leave(0);
+    struct regs plain = registers(pid), changed = plain;
+    changed.fs_base = 0x7ffffffff000;
+    number("fs edge", ptrace(SETREGS, pid, 0, (word)&changed));
+    changed = plain;
+    changed.gs_base = 0x7ffffffff000;
+    number("gs edge", ptrace(SETREGS, pid, 0, (word)&changed));
+    ptrace(KILL, pid, 0, 0);
+    waited(pid);
+}
+#endif
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -1853,7 +1869,7 @@ int start(word *stack) {
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
         { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned }, { "partial", partial }, { "peers", peers }, { "rewritten", rewritten }, { "rewritten elsewhere", rewritten_elsewhere },
 #ifdef __x86_64__
-        { "wide", wide },
+        { "wide", wide }, { "edge", edge },
 #endif
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {

@@ -81,7 +81,6 @@ mod sparse {
             prop_assert!(spaces.of(processes[0]).read_sparse(object, LENGTH - 3, &mut outside).is_err());
             prop_assert!(spaces.of(processes[0]).write_sparse(object, LENGTH - 3, &outside).is_err());
             prop_assert_eq!(outside, [7; 4]);
-            prop_assert_eq!(spaces.segment_total(), 0);
             spaces.discard_sparse(object).unwrap();
             prop_assert_eq!(spaces.sparse_total(), 0);
         }

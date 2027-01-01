@@ -5,7 +5,7 @@ use proptest::prelude::*;
 
 use super::*;
 
-const OWNER: Credentials = Credentials { user: Global::new(1000), group: Global::new(1000) };
+const OWNER: Caller = Caller { user: Global::new(1000), group: Global::new(1000), capable: false };
 
 fn by(thread: u32) -> Sender {
     Sender { thread, caller: OWNER, now: Last { process: thread, time: 7 } }
@@ -69,7 +69,7 @@ proptest! {
         prop_assert_eq!(queues.resend(by(3)), Ok(Sent::Waits));
         prop_assert_eq!(queues.resend(by(2)), Ok(Sent::Done));
         prop_assert_eq!(queues.resend(by(2)), Err(Errno::Invalid));
-        prop_assert_eq!(queues.remove(id, Credentials { user: Global::new(5), group: Global::new(5) }), Err(Errno::NotPermitted));
+        prop_assert_eq!(queues.remove(id, Caller { user: Global::new(5), group: Global::new(5), capable: false }), Err(Errno::NotPermitted));
         prop_assert_eq!(queues.remove(id, OWNER), Ok(()));
         prop_assert_eq!(queues.resend(by(3)), Err(Errno::Removed));
         prop_assert_eq!(queues.send(&one, by(3)), Err(Errno::Invalid));

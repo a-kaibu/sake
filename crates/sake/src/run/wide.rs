@@ -41,7 +41,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             Exit::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,
             Exit::Budget => Stop::Yielded,
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
-            Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Stop::Trap,
+            Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) => Stop::Trap,
         };
         match self.hand_in(win, permit, stop, ran.steps)? {
             ThreadFate::Ready | ThreadFate::Exited(_) => {}

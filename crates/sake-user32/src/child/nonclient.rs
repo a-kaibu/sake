@@ -3,10 +3,9 @@
 use sake_user32_core::template::Styles;
 use super::*;
 pub(crate) use sake_user32_core::childframe::captioned_child;
-use sake_user32_core::childframe::insets;
+use sake_user32_core::childframe::{self, Painter, insets};
+pub(crate) use sake_user32_core::childframe::frame_style;
 
-/// WS_HSCROLL と WS_VSCROLL。
-const WS_BARS: u32 = 0x0030_0000;
 use sake_user32_core::order::remeasure_flags;
 use crate::api::{WM_GETMINMAXINFO, WM_NCCALCSIZE};
 
@@ -64,22 +63,24 @@ pub(crate) fn remeasure_steps(user: &User, hwnd: Hwnd, changed: u32) -> Vec<Step
     ]
 }
 
-/// 自分の縁か棒を描く子か: 見えるゲストのクラスの子で、WS_BORDER か棒の様式を持つもの。
+/// 役割 `role` のウィンドウの、非クライアントを描くかに関わる持ち主。
 ///
 /// # 契約
-/// - 後: 上の形なら真 @test(sake::guests childframe::the_default_host_matches_windows)
-const fn framed_itself(window: &Window, role: &Role) -> bool {
-    matches!(window.family, Family::Child { .. }) && matches!(role, Role::Guest) && window.visible() && (window.style & WS_BORDER != 0 || window.style & WS_BARS != 0)
+/// - 後: ゲストのクラスは `Guest`、コンボの外の一行の入力欄は `LineEdit`、他は `Other` @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests editline::the_default_host_matches_windows)
+const fn painter(role: &Role) -> Painter {
+    match role {
+        Role::Guest => Painter::Guest,
+        Role::Control(control) if matches!(control.kind, crate::control::Kind::Edit { multiline: false, in_combo: false, .. }) => Painter::LineEdit,
+        Role::Control(_) | Role::Derived(_) | Role::Dialog(_) | Role::Screen => Painter::Other,
+    }
 }
 
-/// 見える、縁と棒を自分で描く子 ([`framed_itself`]) で、隠れていれば [`insets`] の測った形か。
+/// [`childframe::open_frame`] を、ウィンドウの役割で尋ねる。
 ///
 /// # 契約
-/// - 後: 上の形で親も見えるなら真 @test(sake::guests paneshown::the_default_host_matches_windows) @test(sake::guests paneadd::the_default_host_matches_windows)
+/// - 後: その答え @test(sake::guests paneshown::the_default_host_matches_windows) @test(sake::guests paneadd::the_default_host_matches_windows)
 pub(crate) fn open_frame(user: &User, hwnd: Hwnd) -> bool {
-    user.window(hwnd.0).is_some_and(|window| {
-        framed_itself(window, user.roles.of(hwnd)) && frame_style(user, window) == window.style && insets(Styles { style: sake_user32_core::control::calc::Bit { mask: WS_VISIBLE, on: false }.applied(window.style), ex_style: window.ex_style }).is_ok()
-    })
+    childframe::open_frame(&user.windows, hwnd, painter(user.roles.of(hwnd)))
 }
 
 /// 見える [`open_frame`] の子の枠を変える列の、WM_WINDOWPOSCHANGED の前の段: 親と子を描き直すものにして親を消す
@@ -95,24 +96,23 @@ pub(crate) fn exposed_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
     vec![Step::Effect(Effect::Rebarred { hwnd, old }), erase(parent)]
 }
 
-/// 見える棒のある [`open_frame`] の子か。
+/// [`childframe::barred`] を、ウィンドウの役割で尋ねる。
 ///
 /// # 契約
-/// - 後: 上の形なら真 @test(sake::guests paneshown::the_default_host_matches_windows)
+/// - 後: その答え @test(sake::guests paneshown::the_default_host_matches_windows)
 pub(crate) fn barred(user: &User, hwnd: Hwnd) -> bool {
-    open_frame(user, hwnd) && user.window(hwnd.0).is_some_and(|window| window.style & WS_BARS != 0)
+    childframe::barred(&user.windows, hwnd, painter(user.roles.of(hwnd)))
 }
 
-/// 見える、縁 (WS_EX_CLIENTEDGE) のある一行の入力欄か。
+/// 役割 `role` のウィンドウが [`childframe::edged_field`] か。
 ///
 /// # 契約
-/// - 後: 上の形なら真 @test(sake::guests editline::the_default_host_matches_windows)
+/// - 後: その答え @test(sake::guests editline::the_default_host_matches_windows)
 pub(crate) const fn edged_field(window: &Window, role: &Role) -> bool {
-    matches!(role, Role::Control(control) if matches!(control.kind, crate::control::Kind::Edit { multiline: false, in_combo: false, .. }))
-        && window.ex_style == WS_EX_CLIENTEDGE && window.visible()
+    childframe::edged_field(window, painter(role))
 }
 
-/// [`framed_itself`] の子の WM_NCPAINT の既定の処理: 親の面に縁と横の棒を描く。
+/// [`childframe::framed_itself`] の子の WM_NCPAINT の既定の処理: 親の面に縁と横の棒を描く。
 ///
 /// # 契約
 /// - 拒む: [`child_fills`] の拒む様式と棒なら `End`
@@ -143,7 +143,7 @@ fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Re
 /// # 契約
 /// - 後: どちらかがあれば真 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 pub(crate) fn paints(user: &User, hwnd: u32) -> bool {
-    user.window(hwnd).is_some_and(|window| window.visible() && crate::menu::init::has_row(user, Hwnd(hwnd)) || framed_itself(window, user.roles.of(Hwnd(hwnd))) || edged_field(window, user.roles.of(Hwnd(hwnd))))
+    user.window(hwnd).is_some_and(|window| window.visible() && crate::menu::init::has_row(user, Hwnd(hwnd)) || childframe::framed_itself(window, painter(user.roles.of(Hwnd(hwnd)))) || edged_field(window, user.roles.of(Hwnd(hwnd))))
 }
 
 /// [`paints`] の窓の WM_NCPAINT の既定の処理: 子は自分の縁と棒、ほかはメニューの行。
@@ -152,19 +152,8 @@ pub(crate) fn paints(user: &User, hwnd: u32) -> bool {
 /// - 拒む: [`paint_frame`] と [`crate::defproc::nc_paint_menu`] の拒むもの
 /// - 後: 描いて 0 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, region: u32) -> Result<Reply, End> {
-    let frames = |window| framed_itself(window, ctx.dll().roles.of(hwnd)) || edged_field(window, ctx.dll().roles.of(hwnd));
+    let frames = |window| childframe::framed_itself(window, painter(ctx.dll().roles.of(hwnd))) || edged_field(window, ctx.dll().roles.of(hwnd));
     if ctx.dll().window(hwnd.0).is_some_and(frames) { paint_frame(ctx, api, hwnd) } else { crate::defproc::nc_paint_menu(ctx, api, hwnd, region) }
-}
-
-/// 子 `window` の枠を決める様式。隠れた親の中の子は何も描かないので、WS_VISIBLE の無い子と同じ形 (guest/scrollframe.golden)。
-///
-/// # 契約
-/// - 後: 隠れた親の中の子なら WS_VISIBLE を外した様式、他はそのままの様式 @test(sake::guests scrollframe::the_default_host_matches_windows)
-pub(crate) fn frame_style(user: &User, window: &Window) -> u32 {
-    match window.family {
-        Family::Child { parent, .. } if !user.windows.shown(parent) => sake_user32_core::control::calc::Bit { mask: WS_VISIBLE, on: false }.applied(window.style),
-        Family::Child { .. } | Family::Owned { .. } | Family::Top => window.style,
-    }
 }
 
 /// `window` の枠が、子なら [`insets`]、ほかは [`crate::frame::window_insets`] の測った形か。
@@ -174,7 +163,7 @@ pub(crate) fn frame_style(user: &User, window: &Window) -> u32 {
 /// - 後: 測った形 @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests childframe::the_default_host_matches_windows)
 pub(crate) fn measured(ctx: &Ctx<'_, '_, User>, api: &'static str, (hwnd, window): (Hwnd, &Window)) -> Result<(), End> {
     if matches!(window.family, Family::Child { .. }) {
-        insets(Styles { style: frame_style(ctx.dll(), window), ex_style: window.ex_style }).map_err(|case| unsupported(api, case))?;
+        insets(Styles { style: frame_style(&ctx.dll().windows, window), ex_style: window.ex_style }).map_err(|case| unsupported(api, case))?;
     } else {
         crate::frame::window_insets(api, crate::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?;
     }

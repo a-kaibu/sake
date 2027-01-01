@@ -9,6 +9,7 @@ use crate::matching::{BOLD, OBLIQUE, Shape};
 use sake_kernel32_core::ctype::lower;
 
 pub mod calls;
+pub mod hdc;
 
 /// 太さの模倣を足した書体の LOGFONT の太さが、元の書体の太さより重い分。
 const EMBOLDENED: u32 = 151;

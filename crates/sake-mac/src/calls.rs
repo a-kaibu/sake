@@ -56,6 +56,7 @@ mod io;
 mod messaging;
 mod names;
 mod switching;
+mod asking;
 mod outcome;
 mod pipe;
 mod poll;
@@ -275,6 +276,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let touch = self.wanted(b)?;
                 Ok(self.files.touch_open(int(a), touch).map(|()| DONE)?)
             }
+            202 => self.sysctl((a, b), (c, d), e),
             338 => self.stat(a, b, true),
             339 => self.stat_open(int(a), b),
             340 => self.stat(a, b, false),

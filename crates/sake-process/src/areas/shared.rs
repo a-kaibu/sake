@@ -32,6 +32,8 @@ pub struct Queued {
 pub struct Attachment {
     /// 組の番号。
     pub segment: u32,
+    /// 組の内容の番号。組の番号は名前空間ごとに重なるので、内容はこれで引く。
+    pub content: u64,
     /// 組を作った時の鍵。
     pub key: u32,
     /// 組の先頭を置いた番地。
