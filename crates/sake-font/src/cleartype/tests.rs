@@ -3,7 +3,7 @@
 use super::Offset;
 use std::fmt::Write as _;
 
-use super::{Dropout, GRAY, Offset as Shift, Point, aliased, coverage, fitted_image, gray, image, toned_coverage, placed, solid};
+use super::{Dropout, GRAY, Offset as Shift, Point, aliased, coverage, fitted_image, gray, image, toned_coverage, placed, sixth, solid};
 use crate::ttf::OutlinePoint;
 use proptest::prelude::*;
 use crate::sysface::FontFile;
@@ -196,5 +196,14 @@ proptest! {
         let still = lit(0);
         prop_assert!(!still.is_empty());
         prop_assert_eq!(moved, still);
+    }
+}
+
+proptest! {
+    /// 1/6 画素の数は、6 倍を 64 で割ったものに最も近い整数。
+    #[test]
+    fn a_sixth_is_the_nearest(x in -1_000_000_i64..1_000_000) {
+        let off = sixth(x).saturating_mul(64).saturating_sub(x.saturating_mul(6));
+        prop_assert!((-31..=32).contains(&off));
     }
 }

@@ -2696,6 +2696,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "tabtext"
+about = "TabbedTextOutA のゲスト (`guest/tabtext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64tabtext"
+about = "guest/tabtext.c の x64 版。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "oemchar"
 about = "OEM の文字と ANSI の文字の変換のゲスト (`guest/oemchar.c`)。"
 golden = true

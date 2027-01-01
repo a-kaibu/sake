@@ -110,8 +110,8 @@ impl Order {
 
 /// `from` 番目のブロックから、先頭が `target` のブロックへ領域の中で移れるなら、その番号 (入口か、`from` より後)。
 pub(crate) fn inside<M: Isa>(blocks: &[Block<M>], from: usize, target: M::Word) -> Option<usize> {
-    let at = blocks.iter().position(|block| block.start() == target)?;
-    (at == 0 || at > from).then_some(at)
+    // 呼び出し先の写しは同じ先頭がいくつもあるので、`from` より後の一番近いものにする。
+    blocks.iter().enumerate().position(|(at, block)| (at == 0 || at > from) && block.start() == target)
 }
 
 /// 領域の `loop` と、入口でないブロックごとの `block` を開く。

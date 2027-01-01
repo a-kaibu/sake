@@ -1,5 +1,6 @@
 //! GDI のテキスト描画の表と、他の crate が文字を描く口。処理は [`sake_gdi32_core::textdraw`]。
 
+use sake_gdi32_core::textdraw::Segment;
 use sake::end::End;
 use sake_geom::Point;
 use sake::win::api::{Api, api};
@@ -26,6 +27,16 @@ fn writing<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> Writing<'a> {
     let (process, code_page) = (ctx.core().process, ctx.core().code_page);
     let (gdi, _, _, env) = ctx.layers();
     Writing { table: gdi, guest: Guest::new(env, process), code_page }
+}
+
+/// [`textdraw::segment_out`] を関数 `api` のために。
+///
+/// # 契約
+/// - 拒む: [`textdraw::segment_out`] の拒むものなら `End`
+/// - 後: 矩形を塗ってから文字列を描く @test(sake::guests tabtext::the_default_host_matches_windows)
+/// - 失敗: 描きかけで止まることがある
+pub fn segment_out(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, segment: Segment) -> Result<(), End> {
+    textdraw::segment_out(&mut writing(ctx), dc, segment).map_err(|halt| ended(api, halt))
 }
 
 /// 選んだフォントで並べた文字列の、幅・行の高さ・行の上の高さ (user32 のコントロールの文字の置き方)。

@@ -1,9 +1,9 @@
 //! スタックの予約の大きさの証明。
 
-use crate::win::args::Flags;
+use sake_winapi::args::Flags;
 use super::{Asked, reservation};
-use crate::pe::StackSizes;
-use crate::win::error::WinError;
+use sake_pe::StackSizes;
+use sake_winapi::error::WinError;
 
 /// 任意の大きさとフラグで、0x10000 のビットだけが読み方を決め、大きさは変わらないこと。
 #[kani::proof]
