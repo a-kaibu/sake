@@ -10,7 +10,7 @@ use sake_kernel32_core::thread::layout::{Entry, Stack, Template, at_first_frame}
 use super::leaf::{Departing, Departure, Loans};
 use crate::win::word::Word;
 use sake_kernel32_core::thread::fiber::{NOT_A_FIBER, TEB_FIBER};
-use crate::win::callback::{After, Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
+use crate::win::callback::{After, Arg, Callback, Ending, Then};
 mod notify;
 mod end;
 mod state;

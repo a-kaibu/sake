@@ -1,30 +1,15 @@
-//! スレッドを終えること (kernel32 の `ExitThread`)。
+//! スレッドを終えること (kernel32 の `ExitThread`。[`sake_kernel32_core::thread::leaving`])。
 //!
 //! Windows と同じく、知らせる関数 (DLL の初期化の関数と TLS の関数) を DLL_THREAD_DETACH で呼んでから
 //! スレッドを終える。プロセスの最後のスレッドなら、ExitProcess と同じくプロセスを終える
 //! (guest/threadexit.golden)。
 
-use sake::win::leaf::Requests;
 use sake::win::api::{Api, api};
-use sake::win::Reply;
-use sake::end::End;
-use sake::win::args::ExitNumber;
-use sake::win::ctx::Ctx;
-use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::needs;
+use sake_kernel32_core::thread::leaving::ExitThread;
+
+use crate::leaving::{Leavings, nothing};
 
 /// スレッドを終える関数。
 pub static APIS: [Api; 1] = [
-    api!(Kernel32, "ExitThread", portable exit_thread),
+    api!(Kernel32, "ExitThread", step(nothing, via Leavings) ExitThread),
 ];
-
-/// 呼んだスレッドを `code` で終える。
-///
-/// # 契約
-/// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドかプロセスを終えられなければ失敗
-/// - 後: 他にスレッドがあれば呼んだスレッドだけを終え、無ければプロセスを `code` で終える。どちらも呼び出し元へは戻らない @test(sake::guests threadexit::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 他のスレッドを終えた後か、知らせる関数を探した後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (ExitNumber,)) -> Result<Reply, End>)]
-fn exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (code,): (ExitNumber,)) -> Result<Reply, End> {
-    needs::end_thread(ctx, &mut requests, code.0)
-}

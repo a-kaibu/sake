@@ -48,7 +48,6 @@ pub mod duplicating;
 pub mod dynamic;
 pub mod env_copies;
 pub mod environ;
-pub mod exception;
 pub mod file;
 pub mod find;
 pub mod handle_facts;
