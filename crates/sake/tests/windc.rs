@@ -31,7 +31,7 @@ mod windc {
     fn a_border_surrounds_its_client() {
         let at = kome::Instant::ZERO;
         let border = Border { window: 2, left: 10, top: 20, width: 3, height: 2, at, shown: Shown::Pixels([[1, 2, 3, 255], [0; 4], [0; 4], [0; 4], [9, 9, 9, 255], [0; 4]].concat()) };
-        let client = Frame { window: 2, left: 11, top: 21, width: 1, height: 1, at, shown: Shown::Pixels(vec![4, 5, 6, 0]) };
+        let client = Frame { window: 2, left: 11, top: 21, width: 1, height: 1, at, shown: Shown::Pixels(vec![4, 5, 6, 0]), shape: None };
         let whole = border.around(&client);
         assert_eq!((whole.window, whole.left, whole.top, whole.width, whole.height), (2, 10, 20, 3, 2));
         // 描いた枠は四つ目のバイトを 0 にし、描いていない所は黒、クライアントの所は (枠に画素があっても) クライアントの画素。

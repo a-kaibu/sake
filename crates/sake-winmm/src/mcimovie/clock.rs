@@ -1,80 +1,31 @@
 //! 動画を仮想の時計に沿って進めるスレッド。
 
-use sake_winmm_core::movie::motion::Motion;
-use kome::{Deadline, Duration, Instant, ObjectId, SignalOp, ThreadId};
+use sake_winmm_core::movie::device::Stuck;
+use kome::{Deadline, Instant, ObjectId, SignalOp, ThreadId};
 use sake::end::End;
-use sake::host::{Output, Sound};
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
-use sake_winmm_core::movie::Step;
 use super::super::needs::{self, Service};
 use super::super::Winmm;
 use super::super::api::RETRIES;
 use super::super::mciwave;
 use super::*;
 
-/// 再生を始めた時刻に終わりを見たとき、次に進めるまでの間。
-const STARTED_TICK: Duration = Duration::from_nanos(1_000_000);
-
-/// 進めた動画の、映して鳴らすもの。
-pub(super) struct Progress {
-    /// 装置の番号。
-    id: u32,
-    /// 進めた先の動画の時刻。
-    at: Duration,
-    stage: Option<Stage>,
-    sounding: bool,
-    step: Step,
-}
-
-/// 進んでいる動画 `player` を時刻 `now` まで進める。
-///
-/// # 契約
-/// - 拒む: 復号できない所に来れば `Unsupported`
-/// - 後: 進んでいれば、進めた先の時刻と、映す絵と鳴らす音。止まっていれば `None` @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 失敗: 変えうる player — 復号できない所の手前まで進む
-pub(super) fn progress(player: &mut Player, now: Instant) -> Result<Option<Progress>, End> {
-    if !matches!(player.motion, Motion::Playing { .. }) {
-        return Ok(None);
-    }
-    let at = player.motion.position(now);
-    let step = player.movie.step(at).map_err(|_| unsupported(API, WinmmCase::BrokenMovie))?;
-    Ok(Some(Progress { id: player.id, at, stage: player.stage, sounding: player.sounding, step }))
-}
-
-/// 動画を今まで進める: 替わった絵を映し、鳴った音をホストへ渡す。終わりなら止めて知らせる。
+/// 動画を今まで進める ([`Device::advance`])。
 ///
 /// # 契約
 /// - 拒む: 復号できない所に来れば `Unsupported`、絵を映せないか知らせを積めなければ `End`
-/// - 後: 進んでいれば今の時刻まで進めて次に進める時刻。止まっているか、今終わったなら `None` @test(sake::guests mcivideo::the_default_host_matches_windows)
+/// - 後: 進んでいれば今の時刻まで進めて次に進める時刻。装置が無いか、止まっているか、今終わったなら `None` @test(sake::guests mcivideo::the_default_host_matches_windows)
 pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
-    let now = ctx.now();
-    let Some(playing) = ctx.dll_mut().movies.player.as_mut() else { return Ok(None) };
-    let Some(Progress { id, at, stage, sounding, step }) = progress(playing, now)? else { return Ok(None) };
-    if let (Some(picture), Some(stage)) = (&step.picture, stage) {
-        needs::show_picture(ctx, stage.screen, picture)?;
+    if ctx.dll().movies.player.is_none() {
+        return Ok(None);
     }
-    let mut wake = step.wake(at, now);
-    // 再生を始めた時刻には終わらない。終わりの位置から始めた再生は、時刻が進むまで再生の状態 (guest/mcipause.golden)。
-    if wake.is_none() && ctx.dll().movies.player.as_ref().is_some_and(|player| player.motion.just_started(now)) {
-        wake = Some(now.checked_add(STARTED_TICK));
-    }
-    if sounding && !step.sound.is_empty() {
-        ctx.env().outputs.push(Output::Sound(Sound::Play { stream: mciwave::stream(id), at: now, bytes: step.sound }));
-    }
-    if let Some(wake) = wake {
-        return wake.map(Some).ok_or(state("動画の次の時刻"));
-    }
-    let (winmm, _, env) = ctx.parts();
-    let player = player(&mut winmm.movies)?;
-    player.motion = Motion::Stopped { at: player.movie.stop_at(player.ends) };
-    silence(player, env);
-    if let Some(target) = player.notify.take() {
-        mciwave::tell(ctx, id, target, Notice::Finished)?;
-    }
-    Ok(None)
+    operate(ctx, Device::advance)?.map_err(|stuck| match stuck {
+        Stuck::Broken => unsupported(API, WinmmCase::BrokenMovie),
+        Stuck::ClockEnd => state("動画の次の時刻"),
+    })
 }
 
 /// 映像と音のスレッド。まだ無ければ作る。

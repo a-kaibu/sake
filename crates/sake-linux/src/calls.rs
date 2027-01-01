@@ -72,6 +72,7 @@ mod shared_memory;
 pub use shared_memory::SegmentCall;
 mod inotify;
 mod pidfd;
+mod processor;
 use self::pidfd::process_descriptor;
 pub use inotify::NotifyCall;
 pub(crate) use inotify::Notifiers;
@@ -85,6 +86,9 @@ pub(crate) mod stat;
 pub(crate) mod volume;
 pub(crate) mod time;
 mod touch;
+mod uring;
+pub use self::uring::RingCall;
+pub(crate) use self::uring::Rings;
 mod transfer;
 mod terminal;
 
@@ -160,6 +164,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub ipc: &'a mut Namespace,
     /// inotify の知らせの列。
     pub notify: &'a mut Notifiers,
+    /// 開いている輪。
+    pub rings: &'a mut Rings,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
 }

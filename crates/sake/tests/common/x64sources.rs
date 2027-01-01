@@ -2,6 +2,7 @@
 // ゲストが呼ぶことを確かめる試験 (sake の win64 と sake-windows の shelf) が取り込む。
 const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dcex.c"),
+    include_str!("../../../../guest/windowrgn.c"),
     include_str!("../../../../guest/x64dcex.c"),
     include_str!("../../../../guest/drawframe.c"),
     include_str!("../../../../guest/x64drawframe.c"),
@@ -41,6 +42,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/crackurl.h"),
     include_str!("../../../../guest/x64canonurl.c"),
     include_str!("../../../../guest/x64undname.c"),
+    include_str!("../../../../guest/x64windowrgn.c"),
     include_str!("../../../../guest/x64wininet.c"),
     include_str!("../../../../guest/x64dns.c"),
     include_str!("../../../../guest/x64filetitle.c"),
@@ -64,6 +66,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/shinfo.c"),
     include_str!("../../../../guest/shexe.c"),
     include_str!("../../../../guest/folderflags.c"),
+    include_str!("../../../../guest/dragbad.c"),
     include_str!("../../../../guest/runas.c"),
     include_str!("../../../../guest/fdireserve.c"),
     include_str!("../../../../guest/fdipartial.c"),

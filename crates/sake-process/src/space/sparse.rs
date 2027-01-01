@@ -1,5 +1,7 @@
-//! 触れた所だけに内容を置く、番地と別に持つ内容。どのプロセスの番地にも同じ内容を見せる (System V の共有メモリ)。
+//! 触れた所だけに内容を置く、番地と別に持つ内容。どのプロセスの番地にも同じ内容を見せる (System V の共有メモリと、
+//! 利用者とカーネルが分け合う輪)。番地を通さずに読み書きもできる。
 
+use std::num::TryFromIntError;
 use std::ops::Range;
 
 use kome::{AddrWidth, BackingId, BackingOffset, ExitCode, MapSource, ProcessId, Prot};
@@ -13,8 +15,22 @@ use crate::space::{PAGE_BYTES, Space, Spaces, guest_range};
 /// 一度に内容を置く幅 (内容の先頭から数える区切り)。
 const PIECE: u64 = 64 * PAGE_BYTES;
 
+/// 内容の名前。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Object {
+    /// 共有メモリの組の番号。
+    Segment(u32),
+    /// 分け合う輪の番号と、その部分。
+    Queue {
+        /// 輪の番号。
+        number: u64,
+        /// 輪の中の部分。
+        part: u8,
+    },
+}
+
 /// 内容の一つ。
-struct Object {
+struct Held {
     /// ページの境まで広げた大きさ。
     size: u64,
     /// 置いた区切りの番号ごとの内容。
@@ -25,13 +41,13 @@ struct Object {
 #[derive(Default)]
 pub struct Sparse {
     holder: Option<ProcessId>,
-    objects: BTreeMap<u32, Object>,
+    objects: BTreeMap<Object, Held>,
 }
 
 impl Sparse {
     /// 内容 `object` の置いた量。
-    fn resident(&self, object: u32) -> u64 {
-        let held = |found: &Object| found.pieces.keys().fold(0_u64, |total, piece| total.saturating_add(piece_length(found.size, *piece)));
+    fn resident(&self, object: Object) -> u64 {
+        let held = |found: &Held| found.pieces.keys().fold(0_u64, |total, piece| total.saturating_add(piece_length(found.size, *piece)));
         self.objects.get(&object).map(held).absent(Absent::NotFound, 0)
     }
 }
@@ -40,7 +56,7 @@ impl Sparse {
 #[derive(Clone, Debug)]
 pub struct Window {
     /// 内容の番号。
-    pub object: u32,
+    pub object: Object,
     /// 内容の先頭の番地。
     pub base: u64,
     /// 置いてよい番地。
@@ -54,8 +70,30 @@ impl<R: Region> Spaces<R> {
         self.sparse.objects.keys().fold(0_u64, |total, object| total.saturating_add(self.sparse.resident(*object)))
     }
 
+    /// プロセスを通さずに、内容 `object` を手放す。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `Abort`
+    /// - 後: 番号は使っていない @test(sparse_contents_are_read_and_written_without_addresses)
+    pub fn discard_sparse(&mut self, object: Object) -> Result<(), Abort> {
+        self.drop_sparse(object)
+    }
+
+    /// 共有メモリの組の置いた量の合計。
+    #[must_use]
+    pub fn segment_total(&self) -> u64 {
+        let mut total = 0_u64;
+        for object in self.sparse.objects.keys() {
+            match object {
+                Object::Segment(_) => total = total.saturating_add(self.sparse.resident(*object)),
+                Object::Queue { .. } => {}
+            }
+        }
+        total
+    }
+
     /// 内容 `object` の区切りを手放す。内容が一つも無くなれば、持つプロセスも終わらせる。
-    fn drop_sparse(&mut self, object: u32) -> Result<(), Abort> {
+    fn drop_sparse(&mut self, object: Object) -> Result<(), Abort> {
         let (Some(found), Some(holder)) = (self.sparse.objects.remove(&object), self.sparse.holder) else { return Ok(()) };
         for backing in found.pieces.values() {
             self.kernel.release_backing(holder, *backing)?;
@@ -93,8 +131,8 @@ impl<R: Region> Space<'_, R> {
     ///
     /// # 契約
     /// - 後: 全て 0 の内容 @test(sparse_contents_are_shared_between_spaces)
-    pub fn open_sparse(&mut self, object: u32, size: u64) {
-        self.all.sparse.objects.entry(object).or_insert_with(|| Object { size, pieces: BTreeMap::new() });
+    pub fn open_sparse(&mut self, object: Object, size: u64) {
+        self.all.sparse.objects.entry(object).or_insert_with(|| Held { size, pieces: BTreeMap::new() });
     }
 
     /// 内容 `object` を手放す。置いてある番地が残る間は、そこの内容は残る。
@@ -102,7 +140,7 @@ impl<R: Region> Space<'_, R> {
     /// # 契約
     /// - 拒む: kome の失敗なら `Abort`
     /// - 後: 番号は使っていない @test(sparse_contents_are_shared_between_spaces)
-    pub fn close_sparse(&mut self, object: u32) -> Result<(), Abort> {
+    pub fn close_sparse(&mut self, object: Object) -> Result<(), Abort> {
         self.all.drop_sparse(object)
     }
 
@@ -112,9 +150,15 @@ impl<R: Region> Space<'_, R> {
         self.all.sparse_total()
     }
 
+    /// 共有メモリの組の置いた量の合計。
+    #[must_use]
+    pub fn segment_total(&self) -> u64 {
+        self.all.segment_total()
+    }
+
     /// 内容 `object` の置いた量。
     #[must_use]
-    pub fn sparse_resident(&self, object: u32) -> u64 {
+    pub fn sparse_resident(&self, object: Object) -> u64 {
         self.all.sparse.resident(object)
     }
 
@@ -125,20 +169,15 @@ impl<R: Region> Space<'_, R> {
     /// - 拒む: kome の失敗と資源の上限なら `Abort`
     /// - 後: 真なら `page` に内容がある。同じ内容を置いた番地は、どのプロセスでも同じバイトを見せる @test(sparse_contents_are_shared_between_spaces)
     pub fn place_sparse(&mut self, Window { object, base, within }: &Window, page: u64, prot: Prot) -> Result<bool, Abort> {
-        let offset = page.wrapping_sub(*base);
+        let (object, offset) = (*object, page.wrapping_sub(*base));
         let piece = offset.wrapping_div(PIECE);
-        let Some(size) = self.all.sparse.objects.get(object).map(|found| found.size) else { return Ok(false) };
+        let Some(size) = self.all.sparse.objects.get(&object).map(|found| found.size) else { return Ok(false) };
         if offset >= size {
             return Ok(false);
         }
         let start = base.saturating_add(piece.saturating_mul(PIECE));
         let range = start.max(within.start)..start.saturating_add(piece_length(size, piece)).min(within.end);
-        let holder = self.all.holder()?;
-        let found = self.all.sparse.objects.get(object).and_then(|found| found.pieces.get(&piece).copied());
-        let backing = match found {
-            Some(backing) => backing,
-            None => self.all.piece(holder, *object, piece)?,
-        };
+        let backing = self.all.backing_of(object, piece)?;
         let source = MapSource::Backing { backing, offset: BackingOffset::new(range.start.wrapping_sub(start)) };
         self.all.kernel.retain_backing(self.process, backing)?;
         self.all.backings.map(&mut self.all.kernel, self.process, guest_range(&range)?, source, prot)?;
@@ -147,9 +186,80 @@ impl<R: Region> Space<'_, R> {
     }
 }
 
+impl<R: Region> Space<'_, R> {
+    /// 内容 `object` の `at` から `out` の長さを、番地を通さずに読む。置いていない所は 0。
+    ///
+    /// # 契約
+    /// - 拒む: 内容の外へ出れば何も読まない @test(sparse_contents_are_read_and_written_without_addresses)
+    /// - 後: `out` は今の内容 @test(sparse_contents_are_read_and_written_without_addresses)
+    pub fn read_sparse(&self, object: Object, at: u64, out: &mut [u8]) -> Result<(), Abort> {
+        let found = self.all.sparse.objects.get(&object).filter(|found| within(found.size, at, out.len())).ok_or(state("分け合う内容の外を読む"))?;
+        for (piece, start, range) in spans(at, out.len()) {
+            let Some(part) = out.get_mut(range) else { return Err(state("分け合う内容の外を読む")) };
+            match found.pieces.get(&piece) {
+                Some(backing) if !self.all.backings.read(&self.all.region, *backing, start, part) => return Err(state("分け合う内容の外を読む")),
+                Some(_) => {}
+                None => part.fill(0),
+            }
+        }
+        Ok(())
+    }
+
+    /// 内容 `object` の `at` へ `data` を、番地と権限を通さずに書く。
+    ///
+    /// # 契約
+    /// - 拒む: 内容の外へ出れば何も書かない @test(sparse_contents_are_read_and_written_without_addresses)
+    /// - 後: 置いてあるどの番地からも `data` が見える @test(sparse_contents_are_read_and_written_without_addresses)
+    pub fn write_sparse(&mut self, object: Object, at: u64, data: &[u8]) -> Result<(), Abort> {
+        if !self.all.sparse.objects.get(&object).is_some_and(|found| within(found.size, at, data.len())) {
+            return Err(state("分け合う内容の外へ書く"));
+        }
+        for (piece, start, range) in spans(at, data.len()) {
+            let backing = self.all.backing_of(object, piece)?;
+            let part = data.get(range).ok_or(state("分け合う内容の外へ書く"))?;
+            if !self.all.backings.write(&mut self.all.region, backing, start, part) {
+                return Err(state("分け合う内容の外へ書く"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// `at` から `len` バイトが大きさ `size` の内容に収まるか。
+fn within(size: u64, at: u64, len: usize) -> bool {
+    at.checked_add(sake_num::len64(len)).is_some_and(|end| end <= size)
+}
+
+/// `at` からの `len` バイトを、区切りごとの番号と区切りの中の位置と呼ぶ側の範囲に分ける。
+fn spans(at: u64, len: usize) -> Vec<(u64, u64, Range<usize>)> {
+    let mut spans = Vec::new();
+    let mut done = 0_usize;
+    while done < len {
+        let from = at.saturating_add(sake_num::len64(done));
+        let start = from.wrapping_rem(PIECE);
+        let rest = len.saturating_sub(done);
+        let take = match usize::try_from(PIECE.saturating_sub(start)) {
+            Ok(room) => room.min(rest),
+            Err(TryFromIntError { .. }) => rest,
+        };
+        spans.push((from.wrapping_div(PIECE), start, done..done.saturating_add(take)));
+        done = done.saturating_add(take);
+    }
+    spans
+}
+
 impl<R: Region> Spaces<R> {
+    /// 内容 `object` の区切り `piece`。無ければ作る。
+    fn backing_of(&mut self, object: Object, piece: u64) -> Result<BackingId, Abort> {
+        if let Some(backing) = self.sparse.objects.get(&object).and_then(|found| found.pieces.get(&piece).copied()) {
+            return Ok(backing);
+        }
+        let holder = self.holder()?;
+        self.piece(holder, object, piece)
+    }
+
     /// 内容 `object` の区切り `piece` を作って、`holder` に持たせる。
-    fn piece(&mut self, holder: ProcessId, object: u32, piece: u64) -> Result<BackingId, Abort> {
+    fn piece(&mut self, holder: ProcessId, object: Object, piece: u64) -> Result<BackingId, Abort> {
         let found = self.sparse.objects.get_mut(&object).ok_or(state("無い内容の区切り"))?;
         let length = piece_length(found.size, piece);
         let backing = self.kernel.create_backing(holder, length)?;

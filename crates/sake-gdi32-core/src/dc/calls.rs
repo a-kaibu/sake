@@ -6,7 +6,7 @@
 //! guest/dcattr.golden。
 
 #[cfg(test)]
-pub(super) mod tests;
+pub(crate) mod tests;
 
 use sake_geom::Point;
 use sake_winapi::args::{Color, Coord, Hdc, Number};

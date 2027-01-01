@@ -7708,6 +7708,19 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "windowrgn"
+about = "SetWindowRgn と GetWindowRgn のゲスト (`guest/windowrgn.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64windowrgn"
+about = "guest/windowrgn.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
@@ -7852,6 +7865,13 @@ golden = true
 [[guest]]
 name = "wrapdraw"
 about = "幅で折り返して字を描く DrawTextA (`guest/wrapdraw.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "paneadd"
+about = "見える、枠線だけの子へのスクロールバーの足し引き (`guest/paneadd.c`、Castle of the Winds)。"
 exit = 42
 golden = true
 codepage = 1252
@@ -18059,6 +18079,11 @@ about = "Direct3D 11 のアルファから覆いを作る混ぜの状態を調�
 golden = true
 
 [[guest]]
+name = "d3d11ignored"
+about = "Direct3D 11 の働かない GenerateMips と ResolveSubresource を調べるゲスト (`guest/d3d11ignored.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -18220,6 +18245,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "dragbad"
+about = "ウィンドウでないハンドルへの DragAcceptFiles のゲスト (`guest/dragbad.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dragbad"
+about = "ウィンドウでないハンドルへの DragAcceptFiles のx64 のゲスト (`guest/dragbad.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18324,6 +18364,11 @@ tests = "dwfallmap"
 safeseh = false
 
 [[guest]]
+name = "printdc"
+about = "印刷機でない DC への印刷などの関数の答え (`guest/printdc.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+
+[[guest]]
 name = "gdipclp"
 about = "GDI+ の道の切り抜き"
 golden = true
@@ -18333,6 +18378,13 @@ behaviors = "none"
 [[guest]]
 name = "gdipclr"
 about = "GDI+ の領域の切り抜き"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiprf"
+about = "GDI+ の絵の回転と反転"
 golden = true
 codepage = 1252
 behaviors = "none"
