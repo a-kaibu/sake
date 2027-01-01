@@ -13,6 +13,7 @@ pub mod shared;
 pub mod streaming;
 pub mod unknown;
 pub mod values;
+pub mod volumes;
 
 use kome::{Instant, ObjectId};
 use sake_num::{Absent, OrAbsent as _};

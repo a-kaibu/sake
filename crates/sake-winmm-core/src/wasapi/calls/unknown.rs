@@ -106,7 +106,11 @@ fn forget(state: &mut Endpoints<'_>, main: u32, thing: Thing) -> Result<Gone, Ha
         Thing::Levels(client) => served(audio, client)?.levels = None,
         Thing::Collection(_) | Thing::Device(_) | Thing::Store => {}
     }
-    gone.others = audio.seconds.iter().filter(|(_, (held, _))| *held == main).map(|(other, _)| *other).collect();
+    for (other, (held, _)) in &audio.seconds {
+        if *held == main {
+            gone.others.push(*other);
+        }
+    }
     for other in &gone.others {
         audio.seconds.remove(other);
     }

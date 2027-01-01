@@ -4,7 +4,7 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::outside::{endpoints, listening};
-use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events, shared, services};
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events, shared, services, volumes};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -156,10 +156,10 @@ pub static ISIMPLEAUDIOVOLUME: Interface = Interface {
         Slot::Api(api!(Winmm, "ISimpleAudioVolume::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
         Slot::Api(api!(Winmm, "ISimpleAudioVolume::AddRef", narrow step(endpoints) unknown::AddRef)),
         Slot::Api(api!(Winmm, "ISimpleAudioVolume::Release", narrow step(endpoints) unknown::Release)),
-        Slot::Api(api!(Winmm, "ISimpleAudioVolume::SetMasterVolume", narrow step(endpoints) services::SetMasterVolume)),
-        Slot::Api(api!(Winmm, "ISimpleAudioVolume::GetMasterVolume", narrow step(endpoints) services::GetMasterVolume)),
-        Slot::Api(api!(Winmm, "ISimpleAudioVolume::SetMute", narrow step(endpoints) services::SetMute)),
-        Slot::Api(api!(Winmm, "ISimpleAudioVolume::GetMute", narrow step(endpoints) services::GetMute)),
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::SetMasterVolume", narrow step(endpoints) volumes::SetMasterVolume)),
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::GetMasterVolume", narrow step(endpoints) volumes::GetMasterVolume)),
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::SetMute", narrow step(endpoints) volumes::SetMute)),
+        Slot::Api(api!(Winmm, "ISimpleAudioVolume::GetMute", narrow step(endpoints) volumes::GetMute)),
     ],
 };
 
@@ -171,11 +171,11 @@ pub static IAUDIOSTREAMVOLUME: Interface = Interface {
         Slot::Api(api!(Winmm, "IAudioStreamVolume::QueryInterface", narrow step(endpoints) unknown::QueryInterface)),
         Slot::Api(api!(Winmm, "IAudioStreamVolume::AddRef", narrow step(endpoints) unknown::AddRef)),
         Slot::Api(api!(Winmm, "IAudioStreamVolume::Release", narrow step(endpoints) unknown::Release)),
-        Slot::Api(api!(Winmm, "IAudioStreamVolume::GetChannelCount", narrow step(endpoints) services::GetChannelCount)),
-        Slot::Api(api!(Winmm, "IAudioStreamVolume::SetChannelVolume", narrow step(endpoints) services::SetChannelVolume)),
-        Slot::Api(api!(Winmm, "IAudioStreamVolume::GetChannelVolume", narrow step(endpoints) services::GetChannelVolume)),
-        Slot::Api(api!(Winmm, "IAudioStreamVolume::SetAllVolumes", narrow step(endpoints) services::SetAllVolumes)),
-        Slot::Api(api!(Winmm, "IAudioStreamVolume::GetAllVolumes", narrow step(endpoints) services::GetAllVolumes)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::GetChannelCount", narrow step(endpoints) volumes::GetChannelCount)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::SetChannelVolume", narrow step(endpoints) volumes::SetChannelVolume)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::GetChannelVolume", narrow step(endpoints) volumes::GetChannelVolume)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::SetAllVolumes", narrow step(endpoints) volumes::SetAllVolumes)),
+        Slot::Api(api!(Winmm, "IAudioStreamVolume::GetAllVolumes", narrow step(endpoints) volumes::GetAllVolumes)),
     ],
 };
 
