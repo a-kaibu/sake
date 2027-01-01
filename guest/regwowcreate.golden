@@ -1,0 +1,10 @@
+root answer=0x00000000 disposition=0x00000001 handle=0x00000001
+wide answer=0x00000000 disposition=0x00000001 handle=0x00000001
+narrow answer=0x00000000 disposition=0x00000001 handle=0x00000001
+both answer=0x00000057 disposition=0xeeeeeeee handle=0x00000000
+seen.wide-as-narrow answer=0x00000000 handle=0x00000001
+seen.narrow-as-wide answer=0x00000000 handle=0x00000001
+seen.narrow-plain answer=0x00000000 handle=0x00000001
+seen.both answer=0x00000002 handle=0x00000000
+again.wide answer=0x00000000 disposition=0x00000002 handle=0x00000001
+regwowcreate: end

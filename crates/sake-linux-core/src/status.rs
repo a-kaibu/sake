@@ -146,6 +146,10 @@ pub struct Report<'a> {
     pub user: u32,
     /// グループ (同じく四つは同じ)。
     pub user_group: u32,
+    /// 利用者の名前空間の権限を全て持つか。
+    pub capable: bool,
+    /// 始めのものでない名前空間に居るか。居れば番号 0 は権限を意味しない。
+    pub named: bool,
     /// この利用者の、残っているシグナルの数。
     pub queued: u64,
     /// 残せるシグナルの数の上限。
@@ -240,7 +244,7 @@ pub fn status(report: &Report<'_>) -> Vec<u8> {
     for (label, set) in ["SigPnd", "ShdPnd", "SigBlk", "SigIgn", "SigCgt"].into_iter().zip(report.signals) {
         out.extend_from_slice(format!("{label}:\t{set:016x}\n").as_bytes());
     }
-    let held = if user == 0 { EVERY_CAPABILITY } else { 0 };
+    let held = if report.capable || user == 0 && !report.named { EVERY_CAPABILITY } else { 0 };
     for (label, set) in [("CapInh", 0), ("CapPrm", held), ("CapEff", held), ("CapBnd", EVERY_CAPABILITY), ("CapAmb", 0)] {
         out.extend_from_slice(format!("{label}:\t{set:016x}\n").as_bytes());
     }

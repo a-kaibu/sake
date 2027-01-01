@@ -1,7 +1,7 @@
 use super::*;
 use proptest::prelude::*;
 
-const SENDER: Sender = Sender { process: 7, user: 1000, group: 100 };
+const SENDER: Sender = Sender { process: 7, user: 1000, group: 100, privileged: false };
 
 fn message(word: usize, level: u32, kind: u32, data: &[u32]) -> Vec<u8> {
     let header = if word == 8 { 16 } else { 12 };
@@ -25,7 +25,7 @@ fn credentials_must_be_the_senders_own() {
         assert_eq!(ancillary(&message(word, 1, 99, &[]), word, SENDER), Err(Errno::Invalid));
         assert_eq!(ancillary(&message(word, 41, 99, &[]), word, SENDER), Ok(Ancillary::Nothing));
         assert_eq!(ancillary(&message(word, 1, 1, &[3]), word, SENDER), Ok(Ancillary::Descriptors(vec![3])));
-        let root = Sender { user: 0, ..SENDER };
+        let root = Sender { user: 0, privileged: true, ..SENDER };
         assert_eq!(ancillary(&message(word, 1, 2, &[1, 0, 100]), word, root), Ok(Ancillary::Impersonation));
     }
 }

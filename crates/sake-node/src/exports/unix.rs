@@ -131,7 +131,8 @@ const LINUX_IDENTITY: linux::Identity = linux::Identity { user: 1000, group: 100
 fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents: linux::Contents<'_>, options: LinuxOptions) -> Result<(LinuxOutcome, Option<Counts>), String> {
     let mut host = JsHost::default();
     let host = &mut host;
-    let profile = wide_profile(translate)?;
+    // Linux のコマンドは長く数えてから訳す。初めから全てを訳す形 (`translate_after` が 0) はそのままにする。
+    let profile = wide_profile(translate)?.map(|profile| if profile.translate_after == 0 { profile } else { Profile::V8_LINUX });
     let disk = &mut linux_home(contents.identity, host.wall(), Executable { name: contents.path, contents: exe }).map_err(|error| format!("error files {error:?}\n"))?;
     Ok(match (abi, profile) {
         (Abi::I386, None) => (sake_linux::run::run(host, input, disk, I386::new(&mut Reference), contents, options), None),

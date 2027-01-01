@@ -4,20 +4,44 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Access, Whence};
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Buffer, Direction, Offset, Operation, TransferFlags};
+use sake_linux_core::uring::{Buffer, Completion, Direction, Offset, Operation, TransferFlags};
 
 use crate::calls::{Failure, Service};
 use crate::end::{Case, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
+use crate::mman::Waits;
 
 /// 操作を行った結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Performed {
-    /// 完了の答え (成功は 0 以上、失敗は負の errno)。
-    pub(super) result: i32,
-    /// 操作がプロセスを終わらせるシグナルを送った。答えを置いた後、呼び出しから戻る所で終わる。
-    pub(super) killed: Option<Signal>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Performed {
+    /// 完了の答えが出た (成功は 0 以上、失敗は負の errno)。`later` は、この答えの後で置く答え。
+    Done {
+        /// 答え。
+        result: i32,
+        /// 答えの旗。
+        flags: u32,
+        /// 続けて置く答え。
+        later: Vec<Completion>,
+        /// 操作がプロセスを終わらせるシグナルを送った。答えを置いた後、呼び出しから戻る所で終わる。
+        killed: Option<Signal>,
+    },
+    /// 受け付けに失敗した。`SUBMIT_ALL` でなければ続きは受け付けない。
+    Refused(i32),
+    /// 後で終わる。
+    Armed,
+}
+
+impl Performed {
+    /// 答えが一つだけ出た。
+    pub(super) const fn answered(result: i32) -> Performed {
+        Performed::Done { result, flags: 0, later: Vec::new(), killed: None }
+    }
+}
+
+/// 失敗の答え。
+pub(super) const fn negative(errno: Errno) -> i32 {
+    errno.number().cast_signed().wrapping_neg()
 }
 
 /// 読み書きするものの位置。
@@ -30,31 +54,44 @@ enum Position {
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
-    /// `operation` を行う。
+    /// 輪 `number` の要求の `operation` を行う。
     ///
     /// # 契約
-    /// - 拒む: 待たないと終わらない操作は扱わない使い方 @test(a_ring_operation_that_would_wait_stops_the_run)。メモリやホストの障害はそのまま
-    /// - 後: 同じシステムコールの答えと、送ったシグナル @test(uring::rings_move_bytes_like_linux)
-    pub(super) fn ring_perform(&mut self, operation: Operation) -> Result<Performed, Failure> {
+    /// - 拒む: 待たないと終わらない読み書きは扱わない使い方 @test(uring::a_ring_operation_that_would_wait_stops_the_run)。メモリやホストの障害はそのまま
+    /// - 後: 同じシステムコールの答えと、送ったシグナル @test(uring::rings_move_bytes_like_linux)。時間切れは待たせる @test(uring::rings_time_out_like_linux)
+    pub(super) fn ring_perform(&mut self, number: u64, operation: Operation, asked: (u64, bool)) -> Result<Performed, Failure> {
         let done = match operation {
-            Operation::Transfer { direction, descriptor, offset, buffer, flags } => self.ring_transfer(direction, descriptor, offset, buffer, flags),
+            Operation::Transfer { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => return self.ring_attempt(number, operation, descriptor, asked),
             Operation::Sync { descriptor, ranged } => self.ring_sync(descriptor, ranged),
             Operation::Close { descriptor } => self.ring_close(descriptor),
+            Operation::Poll { descriptor, events } => return self.ring_poll(number, descriptor, events, asked),
+            Operation::PollRemove { target, update } => return self.ring_poll_remove(number, target, update),
+            Operation::Cancel(criteria) => return self.ring_cancel(number, criteria),
+            Operation::Timeout(request) => {
+                return match self.ring_timeout(number, request, asked) {
+                    Ok(()) => Ok(Performed::Armed),
+                    Err(Failure::Errno(refused)) => Ok(Performed::Refused(negative(refused))),
+                    Err(other) => Err(other),
+                };
+            }
+            Operation::TimeoutRemove { target, update } => {
+                return match self.ring_timeout_remove(number, target, update) {
+                    Ok(Ok(later)) => Ok(Performed::Done { result: 0, flags: 0, later: later.into_iter().collect(), killed: None }),
+                    Ok(Err(missing)) => Ok(Performed::answered(negative(missing))),
+                    Err(Failure::Errno(refused)) => Ok(Performed::Refused(negative(refused))),
+                    Err(other) => Err(other),
+                };
+            }
         };
-        let errno = |errno: Errno| errno.number().cast_signed().wrapping_neg();
         match done {
-            // (io_uring は待たない印があっても待つので、EAGAIN は答えにしない)
-            Err(Failure::Errno(Errno::Again) | Failure::Waits(_)) => Err(Failure::Unsupported(Case::RingBlocked)),
-            Ok(length) => Ok(Performed { result: i32::try_from(length).map_err(|_| state("輪の答えの長さ"))?, killed: None }),
-            Err(Failure::Errno(refused)) => Ok(Performed { result: errno(refused), killed: None }),
-            // (SIGPIPE の既定は、EPIPE を答えに置いてから終わる)
-            Err(Failure::Killed(signal @ Signal::PIPE)) => Ok(Performed { result: errno(Errno::NoReader), killed: Some(signal) }),
+            Ok(length) => Ok(Performed::answered(i32::try_from(length).map_err(|_| state("輪の答えの長さ"))?)),
+            Err(Failure::Errno(refused)) => Ok(Performed::answered(negative(refused))),
             Err(other) => Err(other),
         }
     }
 
     /// read・readv・write・writev。
-    fn ring_transfer(&mut self, direction: Direction, fd: i32, offset: Offset, buffer: Buffer, flags: TransferFlags) -> Result<u64, Failure> {
+    pub(super) fn ring_transfer(&mut self, direction: Direction, fd: i32, offset: Offset, buffer: Buffer, flags: TransferFlags) -> Result<u64, Failure> {
         let descriptor = fd.cast_unsigned();
         let allowed: fn(Access) -> bool = match direction {
             Direction::Read => Access::reads,
@@ -93,7 +130,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             };
             // (パイプやソケットへの書き込みが途中で終わると、io_uring は残りを待って書く)
             if direction == Direction::Write && position == Position::Stream && moved < wanted && self.disk.files.queued(fd).is_some() {
-                return Err(Failure::Unsupported(Case::RingBlocked));
+                return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: moved, until: None, input: false, opened: None, queued: 0 }));
             }
             return Ok(moved);
         };

@@ -87,11 +87,11 @@ impl Reader {
         let step = if let Some(op) = unary(opcode) {
             let (to, from) = (write(words, saturate)?, read(words)?);
             // 画面の差は画素の段だけにある。
-            if matches!(op, Unary::SlopeAcross | Unary::SlopeDown) && self.code.stage != Stage::Pixel {
+            if op.slopes() && self.code.stage != Stage::Pixel {
                 return None;
             }
             // 整数を読む命令の符号の印は、値を読むときの印とは別の計算になる。
-            if matches!(op, Unary::FromInt | Unary::FromUint | Unary::Not | Unary::Negate) && (from.negative || from.absolute) {
+            if op.integral() && (from.negative || from.absolute) {
                 return None;
             }
             Step::One(op, to, from)
@@ -233,7 +233,8 @@ impl Reader {
                 }
                 58 => return Some(()),
                 // sync: 組の糸を待たせる印が無い記憶の区切りは、糸を順に進めるここでは何もしない。
-                140 if self.code.stage == Stage::Compute => Step::Insert(write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?, integer(words)?),
+                138 | 139 => Step::Extract(opcode == 139, write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?),
+                140 => Step::Insert(write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?, integer(words)?),
                 169..=177 | 180..=189 if self.code.stage == Stage::Compute => self.atomic(opcode, saturate, words)?,
                 190 if self.code.stage == Stage::Compute => {
                     if bits(token, 11, 1) == 0 {

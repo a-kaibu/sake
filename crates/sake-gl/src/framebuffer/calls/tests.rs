@@ -27,6 +27,10 @@ proptest! {
         renderbuffer_storage(host.view(), (GlEnum(0x8d41), GlEnum(0x8058), GlInt(width), GlInt(height))).unwrap();
         renderbuffer_parameter(host.view(), (GlEnum(0x8d41), GlEnum(0x8d42), AT)).unwrap();
         prop_assert_eq!(host.word(AT), width.cast_unsigned());
+        renderbuffer_storage_multisample(host.view(), (GlEnum(0x8d41), GlInt(3), GlEnum(0x8058), GlInt(width), GlInt(height))).unwrap();
+        renderbuffer_parameter(host.view(), (GlEnum(0x8d41), GlEnum(0x8cab), AT)).unwrap();
+        prop_assert_eq!(host.word(AT), 4);
+        renderbuffer_storage(host.view(), (GlEnum(0x8d41), GlEnum(0x8058), GlInt(width), GlInt(height))).unwrap();
         framebuffer_renderbuffer(host.view(), (GlEnum(0x8d40), GlEnum(0x8ce0), GlEnum(0x8d41), buffer)).unwrap();
         attachment_parameter(host.view(), (GlEnum(0x8d40), GlEnum(0x8ce0), GlEnum(0x8cd1), AT)).unwrap();
         prop_assert_eq!(host.word(AT), buffer.0);

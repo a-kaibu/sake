@@ -140,6 +140,8 @@ fn read(state: &mut State<'_>, copying: Copying) -> Stepped {
         Container::Jpeg => jpg::started(state, copying),
         Container::Gif => gif::started(state, copying),
         Container::Png => png::advanced(state, copying),
+        // アイコンはゲームの流れから開かない (開くときに止まる) ので、ここには来ない。
+        Container::Ico => Err(unsupported(WindowscodecsCase::ForeignStream)),
     }
 }
 
@@ -155,6 +157,7 @@ fn advanced(state: &mut State<'_>, mut copying: Copying, answer: &Answer) -> Ste
         Container::Jpeg => jpg::returned(state, copying, answer),
         Container::Gif => gif::returned(state, copying, answer),
         Container::Bmp | Container::Png => png::returned(state, copying, answer),
+        Container::Ico => Err(unsupported(WindowscodecsCase::ForeignStream)),
     }
 }
 

@@ -2,6 +2,7 @@
 
 pub mod convert;
 pub mod format;
+pub mod gdi;
 pub mod over;
 pub mod palette;
 pub mod plane;

@@ -12,6 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::super::Group;
 use super::super::cases::D3dcompilerCase;
 use super::super::container::E_FAIL;
+use super::layout::{self, Field};
 use super::objects::{Lookup, Missing, named};
 use super::{E_INVALIDARG, Held, Reflections, S_FALSE, S_OK, State};
 
@@ -46,7 +47,9 @@ fn find_named<'s>(state: &'s mut State<'_>, (this, text): (u32, Va), pick: impl 
 pub fn get_desc(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
     let held = state.reflections.held(this.0)?;
     let words = held.read.described(held.block);
-    if out.get() == 0 { Ok(Answer::new(E_FAIL)) } else { state.guest.answer_words(out, &words) }
+    // 二つ目の欄 Creator だけが番地。
+    let fields: Vec<Field> = words.iter().enumerate().map(|(index, &word)| if index == 1 { Field::Address(word) } else { Field::Value(word) }).collect();
+    if out.get() == 0 { Ok(Answer::new(E_FAIL)) } else { layout::answer(&mut state.guest, out, state.word, &fields) }
 }
 
 /// ID3D11ShaderReflection::GetConstantBufferByIndex の引き方: 番号の定数バッファ。
@@ -93,12 +96,12 @@ fn describe_binding(state: &mut State<'_>, this: u32, wanted: impl Fn(&[Binding]
     let held = state.reflections.held(this)?;
     let bindings = held.read.resources.as_ref().map(|found| found.bindings.as_slice()).absent(Absent::Omitted, &[]);
     let (Some(binding), true) = (wanted(bindings).and_then(|index| bindings.get(index)), out.get() != 0) else { return Ok(Answer::new(E_INVALIDARG)) };
-    let mut words = vec![address(held.block, Some(binding.name.place))];
-    words.extend(binding.shape);
+    let mut fields = vec![Field::Address(address(held.block, Some(binding.name.place)))];
+    fields.extend(binding.shape.map(Field::Value));
     if held.twelve {
-        words.extend(binding.space);
+        fields.extend(binding.space.map(Field::Value));
     }
-    state.guest.answer_words(out, &words)
+    layout::answer(&mut state.guest, out, state.word, &fields)
 }
 
 /// ID3D11ShaderReflection::GetResourceBindingDesc。
@@ -125,16 +128,16 @@ pub fn get_resource_binding_desc_by_name(mut state: State<'_>, (this, text, out)
 }
 
 /// 署名の要素 `parameter` の D3D11_SIGNATURE_PARAMETER_DESC。名前は入れ物の写しの先頭 `block` からの番地。
-fn parameter_words(block: u32, parameter: &Parameter) -> [u32; 8] {
+fn parameter_fields(block: u32, parameter: &Parameter) -> [Field; 8] {
     [
-        address(block, Some(parameter.name.place)),
-        parameter.index,
-        parameter.register,
-        parameter.system,
-        parameter.component,
-        u32::from(parameter.masks),
-        parameter.stream,
-        parameter.precision,
+        Field::Address(address(block, Some(parameter.name.place))),
+        Field::Value(parameter.index),
+        Field::Value(parameter.register),
+        Field::Value(parameter.system),
+        Field::Value(parameter.component),
+        Field::Value(u32::from(parameter.masks)),
+        Field::Value(parameter.stream),
+        Field::Value(parameter.precision),
     ]
 }
 
@@ -143,8 +146,8 @@ fn describe_parameter(mut state: State<'_>, which: usize, (this, index, out): (C
     let held = state.reflections.held(this.0)?;
     let found = held.read.signatures.get(which).and_then(|one| one.get(host_len(index.0)));
     let (Some(parameter), true) = (found, out.get() != 0) else { return Ok(Answer::new(E_INVALIDARG)) };
-    let words = parameter_words(held.block, parameter);
-    state.guest.answer_words(out, &words)
+    let fields = parameter_fields(held.block, parameter);
+    layout::answer(&mut state.guest, out, state.word, &fields)
 }
 
 /// ID3D11ShaderReflection::GetInputParameterDesc。

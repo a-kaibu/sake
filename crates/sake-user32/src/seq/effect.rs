@@ -155,6 +155,8 @@ pub enum Effect {
     },
     /// 大きさを変えずに、移す先の長方形 ([`crate::User::placing`]) へ、子孫も一緒に動かす (位置だけの変わる MoveWindow・SetWindowPos)。
     Slide(Hwnd),
+    /// 大きさを替えた子をその場で描かず、次の WM_PAINT で枠から描くものにする ([`crate::exposure::postponed`])。
+    Postponed(Hwnd),
     /// 見せたダイアログの中の子を、WM_NCPAINT から描き直しの要るものにする。
     Expose(Hwnd),
     /// 見える親の中で、左上か大きさを `old` から変えた子の、変わった所を描き直しの要るものにする ([`crate::exposure::resized`])。

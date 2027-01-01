@@ -1,7 +1,7 @@
 //! Arm64 の番号の表。
 
 use sake_linux_core::adjtime::Layout;
-use sake_linux_core::select::Timeout;
+use sake_linux_core::{sched_policy::Query, select::Timeout};
 use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
@@ -155,6 +155,12 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         122 => Call::SetAffinity,
         123 => Call::Affinity,
         235..=237 => Call::MemoryPolicy,
+        118 => Call::Scheduling(Query::SetParameter),
+        121 => Call::Scheduling(Query::Parameter),
+        119 => Call::Scheduling(Query::SetScheduler),
+        120 => Call::Scheduling(Query::Scheduler),
+        125 => Call::Scheduling(Query::Highest),
+        126 => Call::Scheduling(Query::Lowest),
         274 => Call::SetSchedulingAttributes,
         275 => Call::SchedulingAttributes,
         30 => Call::SetIoPriority,
@@ -175,6 +181,8 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         189 => Call::Message(MessageCall::Send),
         171 => Call::AdjustTime(Layout::Wide),
         266 => Call::AdjustClock(Layout::Wide),
+        270 => Call::PeerRead,
+        271 => Call::PeerWrite,
         31 => Call::IoPriority,
         140 => Call::SetPriority,
         141 => Call::Priority,
@@ -185,6 +193,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         144 => Call::SetGroup,
         146 => Call::SetUser,
         158 => Call::Groups,
+        159 => Call::SetGroups,
         160 => Call::Name,
         163 => Call::Limit,
         164 => Call::SetLimit,

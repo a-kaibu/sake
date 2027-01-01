@@ -63,6 +63,22 @@ mod dwfallmap {
         assert!(matches!(outcome.end, End::Unsupported(_)), "{:?}", outcome.end);
     }
 
+    #[test]
+    fn every_font_is_converted_to_a_logfont_as_on_japanese_windows() {
+        let golden = GUESTS.iter().find(|guest| guest.name == "dwgdiname").and_then(|guest| guest.japanese).unwrap().0;
+        with_machine_fonts(|fonts| {
+            let mut host = FakeHost::new(Behavior::default());
+            let program = Program::from(DWGDINAME).with_fonts(fonts);
+            let outcome = host.run(program, Options { step_limit: 200_000_000, code_page: CodePage::Japanese, ..Options::default() });
+            assert!(golden.starts_with(host.stdout()));
+            let shown = host.stdout().split(|&byte| byte == b'\n').filter(|line| line.starts_with(b"font ")).count();
+            assert_eq!(shown, golden.split(|&byte| byte == b'\n').filter(|line| line.starts_with(b"font ")).count());
+            assert!(matches!(outcome.end, End::Unsupported(_)), "{:?}", outcome.end);
+            Ok(())
+        })
+        .unwrap();
+    }
+
     /// 字の位置は描く関数 (Draw) で測っているので、そこまでを比べる。
     #[test]
     fn the_measured_layouts_are_made_as_on_windows() {

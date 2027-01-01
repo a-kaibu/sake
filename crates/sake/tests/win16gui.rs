@@ -1,6 +1,7 @@
 //! 16 ビットのプログラムのウィンドウ・メッセージ・描画・資源: 試験の中で組んだ小さな NE ([`sake_testkit::ne`]) を走らせ、
 //! ウィンドウの手続きに届くメッセージとホストの見せる画面を確かめる。
 
+use self::bitmap16::select_small_bitmap;
 use self::common::{hosted, kept, passes};
 use self::dialog16::{on_machine_fonts, returns_seven};
 use kome::Instant;
@@ -14,6 +15,8 @@ use sake_windows::Run;
 
 #[path = "common/win16.rs"]
 mod common;
+#[path = "common/bitmap16.rs"]
+mod bitmap16;
 #[path = "common/machine_fonts.rs"]
 mod machine_fonts;
 #[path = "common/dialog16.rs"]
@@ -1054,15 +1057,7 @@ fn lines_and_coordinates_are_those_of_gdi() {
     program.push(0);
     program.call("GDI", "CREATECOMPATIBLEDC");
     program.store(Word::Ax, dc);
-    for side in [16, 16, 1, 1] {
-        program.push(side);
-    }
-    program.push_long(0);
-    program.call("GDI", "CREATEBITMAP");
-    program.store(Word::Ax, bitmap);
-    program.push_at(dc);
-    program.push_at(bitmap);
-    program.call("GDI", "SELECTOBJECT");
+    select_small_bitmap(&mut program, dc, bitmap);
     // MoveTo と座標の設定は前の値を DX:AX で返す。
     for (name, first, second, [low, high]) in [("MOVETO", 1, 2, [0, 0]), ("MOVETO", 3, 4, [1, 2]), ("SETBRUSHORG", 1, 2, [0, 0]), ("SETBRUSHORG", 0, 0, [1, 2])] {
         program.push_at(dc);

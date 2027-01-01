@@ -41,6 +41,7 @@ pub(super) fn code(fault: Fault) -> u32 {
         Fault::Overflow => 0x8007_0216,
         Fault::Memory => 0x8007_000e,
         Fault::Range => 0x8898_2f05,
+        Fault::Buffer => 0x8898_2f8c,
         Fault::MetadataHeader => 0x8898_2f63,
         Fault::MetadataShape => 0x8898_2f8f,
         Fault::Failed => 0x8000_4005,
@@ -103,6 +104,7 @@ fn told(data: &[u8], like: &str) -> String {
         Container::Gif => "gif",
         Container::Jpeg => "jpeg",
         Container::Png => "png",
+        Container::Ico => "ico",
     };
     let mut out = format!("{container} {}", file.pictures.len());
     for words in like.split(" | ").skip(1).map(|picture| picture.split(' ').collect::<Vec<_>>()) {

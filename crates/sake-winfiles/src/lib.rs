@@ -5,6 +5,7 @@ pub mod changing;
 pub mod directories;
 pub mod files;
 pub mod finalpath;
+pub mod hfile;
 pub mod info;
 pub mod locking;
 pub mod longname;

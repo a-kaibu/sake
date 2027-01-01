@@ -43,6 +43,8 @@ struct Held {
     ime_status_open: bool,
     /// WM_SIZE と WM_MOVE をまだ送っていない (Windows 実機: 重なるウィンドウは作成で送らず、見せるときに送る)。
     size_pending: bool,
+    /// 一度は見せた。作ったばかりの持たれるウィンドウを初めて見せるときは、順が変わらない (guest/twotop.golden の show.c)。
+    shown_once: bool,
     /// WM_ACTIVATE (WA_INACTIVE) が届いた回数。前面に結び付いた資源 (DirectInput の DISCL_FOREGROUND の取得) は、覚えた数と
     /// 比べて前面を失ったことを知る。Windows 実機 guest/dinputfg.golden: 前面が別のスレッドのウィンドウへ移っても、この
     /// メッセージが届くまでは失わない。
@@ -72,6 +74,23 @@ impl WindowMarks {
     /// - 後: `hwnd` のこの印だけが `pending` になる @test(the_marks_follow_the_window_records)
     pub fn set_size_pending(&mut self, hwnd: Hwnd, pending: bool) {
         self.change(hwnd, |held| held.size_pending = pending);
+    }
+
+    /// 一度は見せたか。
+    ///
+    /// # 契約
+    /// - 後: [`WindowMarks::set_shown`] を呼んだなら真 @test(sake::guests twotop::the_default_host_matches_windows)
+    #[must_use]
+    pub fn shown_once(&self, hwnd: Hwnd) -> bool {
+        self.held(hwnd).shown_once
+    }
+
+    /// 見せたことを覚える。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` のこの印だけが真になる @test(sake::guests showactive::the_default_host_matches_windows)
+    pub fn set_shown(&mut self, hwnd: Hwnd) {
+        self.change(hwnd, |held| held.shown_once = true);
     }
 
     /// `hwnd` の印 (覚えが無ければ既定)。

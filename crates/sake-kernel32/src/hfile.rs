@@ -1,49 +1,38 @@
 //! 16 ビットの Windows から残るファイルの関数 (kernel32 の `_lopen`・`_lcreat`・`_lclose`・`_lread`・`_hread`・`_lwrite`・
 //! `_hwrite`・`_llseek`)。
 //!
-//! どれも今のファイルの関数の上に乗る: `_lopen` は OPEN_EXISTING、`_lcreat` は CREATE_ALWAYS の CreateFileA、`_llseek` は上の
-//! 半分の指し先の無い SetFilePointer。失敗は HFILE_ERROR (-1) を返し、読み書きは転送量そのものを返す。長さ 0 の書き込みは
-//! 何も書かずにファイルの長さを今の位置にする (guest/lfile.golden)。
+//! どれも今のファイルの関数の上に乗る。開く・作る・位置を動かす関数は [`sake_winfiles::hfile`]。失敗は HFILE_ERROR (-1) を
+//! 返し、読み書きは転送量そのものを返す。長さ 0 の書き込みは何も書かずにファイルの長さを今の位置にする (guest/lfile.golden)。
 
-use sake::win::portable::SecurityIn;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{Api, FALSE, api, unsupported};
-use sake::win::args::{AccessMask, DataLength, Flags, Hfile, Number, Offset, SeekOrigin};
-use sake::win::cases::Kernel32Case;
+use sake::win::api::{Api, FALSE, api};
+use sake::win::args::{DataLength, Hfile};
 use sake::win::ctx::Ctx;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
-use crate::close::close_handle;
 use sake::win::kernel32::file::{Asked, transfer};
-use crate::file::resize;
-use crate::folders::Chars;
-use crate::open::create_file;
-use sake_kernel32_core::files::hfile::{Opening, SHARE_READ, SHARE_WRITE, created_attributes, open_mode};
-use sake_kernel32_core::files::open::{CREATE_ALWAYS, GENERIC_READ, GENERIC_WRITE, OPEN_EXISTING};
+use sake::win::kernel32::opening::creating;
 use sake::win::kernel32::seeking::seeking;
-use sake::win::step::concluded;
-use sake_winfiles::seek::set_file_pointer;
 use sake::win::report::{HFILE_ERROR, Report};
 use sake_cpu::exec::Access;
+use sake_winfiles::hfile as winfiles;
+
+use crate::close::close_handle;
+use crate::file::resize;
 
 /// 関数の表。
 pub static APIS: [Api; 8] = [
     api!(Kernel32, "_hread", hread),
     api!(Kernel32, "_hwrite", hwrite),
     api!(Kernel32, "_lclose", lclose),
-    api!(Kernel32, "_lcreat", lcreat),
-    api!(Kernel32, "_llseek", llseek),
-    api!(Kernel32, "_lopen", lopen),
+    api!(Kernel32, "_lcreat", narrow pure(creating) winfiles::lcreat),
+    api!(Kernel32, "_llseek", narrow pure(seeking) winfiles::llseek),
+    api!(Kernel32, "_lopen", narrow pure(creating) winfiles::lopen),
     api!(Kernel32, "_lread", lread),
     api!(Kernel32, "_lwrite", lwrite),
 ];
-
-/// FILE_ATTRIBUTE_NORMAL。
-const NORMAL: u32 = 0x80;
-/// SetFilePointer の起点の最も大きい値 (FILE_END)。
-const LAST_ORIGIN: u32 = 2;
 
 /// CloseHandle の答え `closed` の、`_lclose` の答え。
 ///
@@ -52,31 +41,6 @@ const LAST_ORIGIN: u32 = 2;
 #[flux_rs::spec(fn(u32) -> u32{v: v == 0 || v == 0xFFFF_FFFF})]
 const fn closed(closed: u32) -> u32 {
     if closed == FALSE { HFILE_ERROR } else { 0 }
-}
-
-/// 在るファイルを開く。
-///
-/// # 契約
-/// - 拒む: `create_file` の拒むもの
-/// - 後: [`open_mode`](sake_kernel32_core::files::hfile::open_mode) の権利と共有の OPEN_EXISTING の `create_file` の答え (開けなければ HFILE_ERROR は INVALID_HANDLE_VALUE と同じ値) @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `create_file` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
-fn lopen(ctx: &mut Ctx<'_, '_, Kernel32>, (name, mode): (Va, Flags)) -> Result<Reply, End> {
-    let Opening { access, share } = open_mode(mode.0);
-    create_file(ctx, "_lopen", Chars::Ansi, (name, AccessMask(access), Flags(share), SecurityIn::narrow(Va::new(0)), Number(OPEN_EXISTING), Flags(NORMAL), Handle(0)))
-}
-
-/// ファイルを作るか空にして、読み書きに開く。
-///
-/// # 契約
-/// - 拒む: 測っていない属性、`create_file` の拒むもの
-/// - 後: 属性 `attributes` (MS-DOS のラベルのビットは読み捨てる) と読み書きの権利と共有の CREATE_ALWAYS の `create_file` の答え @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `create_file` の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
-fn lcreat(ctx: &mut Ctx<'_, '_, Kernel32>, (name, attributes): (Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "_lcreat";
-    let attributes = created_attributes(attributes.0).ok_or(unsupported(API, Kernel32Case::OtherFileAttributes))?;
-    create_file(ctx, API, Chars::Ansi, (name, AccessMask(GENERIC_READ | GENERIC_WRITE), Flags(SHARE_READ | SHARE_WRITE), SecurityIn::narrow(Va::new(0)), Number(CREATE_ALWAYS), Flags(attributes), Handle(0)))
 }
 
 /// 開いたファイルを閉じる。
@@ -91,21 +55,6 @@ fn lclose(ctx: &mut Ctx<'_, '_, Kernel32>, (file,): (Hfile,)) -> Result<Reply, E
         Reply::Return(value) => Reply::Return(closed(value)),
         reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Fiber(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => reply,
     })
-}
-
-/// 位置を動かす。
-///
-/// # 契約
-/// - 拒む: [`set_file_pointer`] の拒むもの
-/// - 後: 起点が 0 から 2 なら、上の半分の指し先の無い SetFilePointer の答え。他の起点は最後のエラーを変えずに HFILE_ERROR @test(sake::guests lfile::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`set_file_pointer`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hfile, Offset, SeekOrigin)) -> Result<Reply, End>)]
-fn llseek(ctx: &mut Ctx<'_, '_, Kernel32>, (file, offset, origin): (Hfile, Offset, SeekOrigin)) -> Result<Reply, End> {
-    if origin.0 > LAST_ORIGIN {
-        return Ok(Reply::Return(HFILE_ERROR));
-    }
-    let moved = set_file_pointer(seeking(ctx), (Handle(file.0), offset, Va::new(0), origin));
-    concluded(ctx, "_llseek", moved)
 }
 
 /// 今の位置へ書く (`_lwrite` と `_hwrite`)。

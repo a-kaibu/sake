@@ -36,8 +36,9 @@ impl<M: Machine> Processes<M> {
             }
             u64::from_le_bytes(wide)
         });
-        let size = self.cpu_of(asking.thread)?.registers().len();
-        let (set, length) = match register_set(Range { kind: asking.address, length }, size) {
+        let debuggee = self.cpu_of(asking.thread)?;
+        let (layout, size) = (debuggee.layout(), debuggee.registers().len());
+        let (set, length) = match register_set(layout, Range { kind: asking.address, length }, size) {
             Ok((Regset::Unmeasured, _)) => return Ok(Err(Refusal::Case(Case::Trace))),
             Ok(wanted) => wanted,
             Err(errno) => return Ok(Err(errno.into())),
@@ -136,7 +137,7 @@ impl<M: Machine> Processes<M> {
             Stop::Exit if marked => Called::Exit { value: debuggee.result() },
             Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => Called::None,
         };
-        let bytes = described(Place { architecture: debuggee.architecture(), instruction: debuggee.pointer(), stack: debuggee.stack() }, called);
+        let bytes = described(Place { architecture: debuggee.layout().architecture(), instruction: debuggee.pointer(), stack: debuggee.stack() }, called);
         let room = match usize::try_from(asking.address) {
             Ok(room) => room.min(bytes.len()),
             Err(std::num::TryFromIntError { .. }) => bytes.len(),
