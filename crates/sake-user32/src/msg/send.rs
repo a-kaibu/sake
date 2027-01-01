@@ -120,7 +120,11 @@ pub fn procedure_words(ctx: &mut Ctx<'_, '_, User>, api: &'static str, to: Optio
 /// メッセージを受けるウィンドウ `to` (無ければ IME) のクラス。
 fn receiver(user: &User, to: Option<Hwnd>) -> Receiver {
     let class = to.and_then(|hwnd| user.window(hwnd.0)).and_then(|window| user.local.classes.get(&window.atom));
-    if class.is_some_and(|class| class.name == SystemClass::StatusBar.name()) { Receiver::StatusBar } else { Receiver::Other }
+    match class {
+        Some(class) if class.name == SystemClass::StatusBar.name() => Receiver::StatusBar,
+        Some(class) if class.name == SystemClass::TreeView.name() => Receiver::TreeView,
+        Some(_) | None => Receiver::Other,
+    }
 }
 
 /// 番地 `at` の 64 ビットの構造体を、32 ビットの形で読む。

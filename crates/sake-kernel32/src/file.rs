@@ -1,24 +1,20 @@
 //! 標準のハンドルとファイルの読み書き (kernel32 の GetStdHandle・ReadFile・WriteFile・SetEndOfFile)。
 //!
-//! SetEndOfFile (Windows 実機 guest/setend.golden): ファイルの長さを今の位置にする (縮めるか、0 で伸ばす)。位置は動かさず、
-//! 成功しても最後のエラーは変えない。書けないハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で
-//! FALSE。
+//! SetEndOfFile の規則は [`sake_winfiles::truncating`]。
 
 use sake::win::portable::OverlappedAt;
 use sake::win::leaf::Finished;
-use sake::win::{Answered, Direction, Outgoing, Pending, Reply, abi, state};
+use sake::win::{Answered, Reply, abi};
 use sake::win::args::DataLength;
 use sake::win::kernel32::standard_handles::standard_handles;
 use sake_kernel32_core::handles::standard::{get_std_handle, set_std_handle};
-use sake::win::cases::Kernel32Case;
 use sake::win::error::{Side, WinError};
 use sake::win::handles::{Handle, Object};
 use sake::win::abi::Guest;
-use sake::win::api::{Api, FALSE, api, unsupported};
-use sake::win::report::{Progress, Report};
+use sake::win::api::{Api, FALSE, api};
+use sake::win::report::Report;
 use sake::end::End;
 use sake::guest::{Va, host_len};
-use sake::host::Transfer;
 use sake_cpu::exec::Access;
 use sake::win::ctx::{Ctx, DllState};
 use sake::win::kernel32::Kernel32;
@@ -26,10 +22,9 @@ use crate::notice::finished;
 use sake_kernel32_core::notice::Area;
 use sake_kernel32_core::pipe::calls::transfer::Transfer as PipeTransfer;
 use sake::win::kernel32::overlapped::Status;
-use sake::win::kernel32::pipe::Rights;
-use crate::mapping::backed::{USER_MAPPED_FILE, held};
-use sake_kernel32_core::mapping::span::{Cut, Truncation, cut};
-use sake::win::kernel32::file::{Asked, granted, issue, refuse, transfer, whole_bytes};
+use sake::win::kernel32::seeking::truncating;
+use sake_winfiles::truncating::SetEndOfFile;
+use sake::win::kernel32::file::{Asked, transfer, whole_bytes};
 
 /// 関数の表。
 pub static APIS: [Api; 5] = [
@@ -37,84 +32,8 @@ pub static APIS: [Api; 5] = [
     api!(Kernel32, "SetStdHandle", pure(standard_handles) set_std_handle),
     api!(Kernel32, "ReadFile", portable read_file),
     api!(Kernel32, "WriteFile", portable write_file),
-    api!(Kernel32, "SetEndOfFile", portable set_end_of_file),
+    api!(Kernel32, "SetEndOfFile", step(truncating) SetEndOfFile),
 ];
-
-/// # 契約
-/// - 拒む: [`resize`] の拒むもの
-/// - 後: 無いハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE、書けないハンドルは ERROR_ACCESS_DENIED、写像の残るファイルをその大きさより縮めるなら ERROR_USER_MAPPED_FILE で FALSE。他は長さを今の位置にする要求を出してスレッドを待たせ、済めば位置を変えず最後のエラーも変えずに TRUE @test(sake::guests setend::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
-fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
-    resize(ctx, "SetEndOfFile", handle.0, Report::Flag)
-}
-
-/// ファイルの長さを今の位置にする (SetEndOfFile と、長さ 0 の `_lwrite`)。結果は `report` の形で返す。
-///
-/// # 契約
-/// - 拒む: ファイルでないカーネルのオブジェクトかコンソールかレジストリのハンドル (Windows で測っていない)、同じファイルへの同時の同期読み書き、写像の残るファイルを写像より長い所まで縮めることなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
-/// - 後: 無いハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE、書けないハンドルは ERROR_ACCESS_DENIED、写像の残るファイルをその大きさより縮めるなら ERROR_USER_MAPPED_FILE で失敗の値。他は長さを今の位置にする要求を出してスレッドを待たせ、済めば位置も最後のエラーも変えずに 0 バイトの転送の値 @test(sake::guests setend::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Report) -> Result<Reply, End>)]
-pub fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, report: Report) -> Result<Reply, End> {
-    let object = match object_of(ctx, handle, report)? {
-        Ok(object) => object,
-        Err(reply) => return Ok(reply),
-    };
-    let key = match object {
-        Object::File(key) => key,
-        Object::Null => return refuse(ctx, "SetEndOfFile", report, WinError::INVALID_FUNCTION),
-        Object::Pipe(end) => {
-            if ctx.dll().pipes.busy(end) {
-                return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
-            }
-            let pipes = &ctx.dll().pipes;
-            let error = if pipes.rights(end)?.has(Rights::WRITE) {
-                let (_, held) = pipes.extent(end).ok_or(state("ハンドルの指すパイプの端が無い"))?;
-                match held {
-                    Ok(_) => WinError::INVALID_PARAMETER,
-                    Err(error) => error,
-                }
-            } else {
-                WinError::ACCESS_DENIED
-            };
-            return refuse(ctx, api, report, error);
-        }
-        Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ResizeConsole)),
-        Object::Directory(_) => return Err(unsupported(api, Kernel32Case::DirectoryHandle)),
-        Object::Key(..) | Object::Desktop | Object::Station => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(..) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Shared(_) => {
-            return Err(unsupported(api, Kernel32Case::ResizeKernelObject));
-        }
-    };
-    let (token, len) = match granted(ctx, api, key, false, report)? {
-        Ok(granted) => granted,
-        Err(reply) => return Ok(reply),
-    };
-    let path = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.path().clone();
-    let size = ctx.core().files.length(key).ok_or(state("開いたファイルの長さが無い"))?;
-    match cut(Truncation { held: held(ctx, &path), file: size, len }) {
-        Cut::Free => {}
-        Cut::Refused => return refuse(ctx, api, report, USER_MAPPED_FILE),
-        Cut::Unmeasured => return Err(unsupported(api, Kernel32Case::CutBehindMapping)),
-    }
-    let Some(io) = issue(ctx, Outgoing::Storage(Transfer::Resize { file: token, len }), Some(key))? else {
-        return refuse(ctx, api, report, WinError::NO_SYSTEM_RESOURCES);
-    };
-    let direction = Direction::Resize { len };
-    Ok(Reply::Block(Pending::Transfer { io, direction, file: Some(key), progress: Progress { done: 0, report }, error: None, fault: None, settled: false }))
-}
-
-/// 読み書きするハンドル `handle` の指すもの。
-///
-/// # 契約
-/// - 拒む: kome の失敗は `End`
-/// - 後: 無いハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE で `report` の失敗の値の返事 @test(sake::guests lfile::the_default_host_matches_windows) @test(sake::guests setend::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Report) -> Result<Result<Object, Reply>, End>)]
-fn object_of(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, report: Report) -> Result<Result<Object, Reply>, End> {
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(object) => Ok(Ok(object)),
-        None => refuse(ctx, "SetEndOfFile", report, WinError::INVALID_HANDLE).map(Err),
-    }
-}
 
 /// 読み出しの要求を出してスレッドを待たせる答え (他は `transfer` の答え)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Va, OverlappedAt)) -> Result<Reply, End>)]

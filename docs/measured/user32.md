@@ -1787,3 +1787,10 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - 隠れた持たれるウィンドウを見せると、それを持つ見えるウィンドウと自分が組の中で前へ出て、それらが WM_WINDOWPOSCHANGED を受ける。
 - 持たれるウィンドウを隠しても、持ち主を辿った先は描き直さない。
 - CI の Windows は前面になれず、活性の持たれるウィンドウを隠しても活性が移らない (guest/windows-2025/showchain.diff)。
+
+## DrawFrameControl のチェックボックス (guest/drawcheck.golden、CI の Windows)
+
+- DFC_BUTTON の DFCS_BUTTONCHECK と DFCS_BUTTON3STATE は、矩形の短い辺を一辺にした正方形を中ほどに置く (端数は切り捨て)。TRUE を返し、最後のエラーは 0。幅か高さが 0 以下なら何も描かず FALSE。
+- 箱は、外側の上と左が COLOR_3DSHADOW、下と右が COLOR_3DHILIGHT。内側の左が COLOR_3DDKSHADOW、下が COLOR_3DLIGHT。内側の上の線は一辺 9 から、右の線は一辺 8 から。一辺 1 は一辺 2 の箱。FLAT と MONO は全ての線が COLOR_WINDOWFRAME。
+- 中は COLOR_WINDOW (PUSHED と INACTIVE は COLOR_3DFACE)。印は COLOR_WINDOWTEXT (INACTIVE と三状態は COLOR_3DSHADOW) で、形は一辺ごとに違う (1 から 19 を測った。20 からは箱の中に塗らない画素ができるので扱わない)。
+- 三状態の印のある中は、3DFACE と 3DHILIGHT の市松。色を替えて COLOR_3DHILIGHT が白でないときは市松でなく COLOR_3DHILIGHT の一色になる (sake は色を替えられないので市松だけ)。

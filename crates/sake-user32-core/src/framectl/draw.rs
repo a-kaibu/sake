@@ -57,7 +57,7 @@ impl Operation for DrawFrameControl {
         let sides = read_sides(&mut view.guest, at)?;
         let drawn = frame(control, sides).ok_or_else(refused)?;
         let adjust = control.adjusts().then_some(at.get());
-        let rest = Rest { done: drawn.done, clears: drawn.done && control.is_scroll(), adjust, rect: drawn.rect };
+        let rest = Rest { done: drawn.done, clears: drawn.done && control.clears_error(), adjust, rect: drawn.rect };
         Ok(Step::Ask(Picture { dc: dc.0, fills: drawn.fills, checker: drawn.checker, glyphs: drawn.glyphs }, rest))
     }
 
