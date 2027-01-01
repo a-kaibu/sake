@@ -9818,6 +9818,11 @@ about = "一つの DirectDraw の本体に IDirect3D7 を何度も問い合わ�
 golden = true
 
 [[guest]]
+name = "d3d7halfmt"
+about = "Direct3D 7 の HAL の装置の明るさ・アルファだけ・色表・X4R4G4B4 のテクスチャを確かめるゲスト (`guest/d3d7halfmt.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d7haltri"
 about = "Direct3D 7 の HAL の装置の三角形・線・点の描画を確かめるゲスト (`guest/d3d7haltri.c`)。"
 golden = true
