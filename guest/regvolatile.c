@@ -14,6 +14,7 @@ IMPORT LONG WINAPI RegCreateKeyA(HANDLE key, LPCSTR name, HANDLE *result);
 IMPORT LONG WINAPI RegOpenKeyExA(HANDLE key, LPCSTR name, DWORD options, DWORD access, HANDLE *result);
 IMPORT LONG WINAPI RegDeleteKeyA(HANDLE key, LPCSTR name);
 IMPORT LONG WINAPI RegCloseKey(HANDLE key);
+IMPORT LONG WINAPI RegSetValueA(HANDLE key, LPCSTR name, DWORD type, LPCSTR data, DWORD size);
 IMPORT BOOL WINAPI GetHandleInformation(HANDLE object, DWORD *flags);
 
 #define HKCU ((HANDLE)0x80000001u)
@@ -86,6 +87,15 @@ void entry(void) {
     number("handle", handle_kind(other));
     put("\r\n");
 
+    result = RegSetValueA(volatile_key, "set", 1, "a", 1);
+    put("volatile.set-value-new-child");
+    number("answer", (DWORD)result);
+    put("\r\n");
+    result = RegSetValueA(volatile_key, "child", 1, "a", 1);
+    put("volatile.set-value-existing-child");
+    number("answer", (DWORD)result);
+    put("\r\n");
+
     kept = create("kept", root, "kept", 0, 0, 0);
     RegCloseKey(create("kept.as-volatile", root, "kept", 0, 1, 0));
     RegCloseKey(create("kept.child", kept, "child", 0, 0, 0));
@@ -105,6 +115,7 @@ void entry(void) {
     RegDeleteKeyA(root, "reserved");
     RegDeleteKeyA(root, "volatile\\child");
     RegDeleteKeyA(root, "volatile\\old");
+    RegDeleteKeyA(root, "volatile\\set");
     RegDeleteKeyA(root, "volatile\\a\\b");
     RegDeleteKeyA(root, "volatile\\a");
     RegDeleteKeyA(root, "volatile");
