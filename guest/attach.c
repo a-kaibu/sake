@@ -2,8 +2,8 @@
  * AttachThreadInput: 戻り値と最後のエラー、つないだ二つのスレッドのフォーカス・活性・キーの状態・キャプチャの共有。
  * 主のスレッドのウィンドウ a と、別のスレッドのウィンドウ b で測る。
  */
-#include "out.h"
-#include "user.h"
+#include "winlog.h"
+#include "win.h"
 
 typedef short SHORT;
 typedef unsigned char BYTE;
@@ -20,13 +20,7 @@ IMPORT SHORT WINAPI GetKeyState(int key);
 IMPORT BOOL WINAPI GetKeyboardState(BYTE *state);
 IMPORT BOOL WINAPI SetKeyboardState(BYTE *state);
 IMPORT int WINAPI GetSystemMetrics(int index);
-IMPORT HANDLE WINAPI CreateThread(void *security, __SIZE_TYPE__ stack, void *start, void *argument, DWORD flags, DWORD *id);
-IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL initial, LPCSTR name);
-IMPORT BOOL WINAPI SetEvent(HANDLE event);
-IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
-IMPORT DWORD WINAPI GetCurrentThreadId(void);
 
-#define MARK 1234u
 #define WM_APP 0x8000u
 #define POPUP 0x80000000u
 #define SHIFT 0x10
@@ -40,7 +34,7 @@ static const char *named(HWND hwnd) {
     return hwnd == NULL ? "0" : hwnd == a ? "a" : hwnd == b ? "b" : "other";
 }
 
-static void put_named(const char *name, HWND hwnd) {
+static void put_who(const char *name, HWND hwnd) {
     put(name);
     put("=");
     put(named(hwnd));
@@ -52,7 +46,7 @@ static LRESULT WINAPI proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam
         put(named(hwnd));
         put_value(" msg", message);
         if (message == 0x0007u || message == 0x0008u || message == 0x0215u) {
-            put_named(" other", (HWND)(message == 0x0215u ? (WPARAM)lparam : wparam));
+            put_who(" other", (HWND)(message == 0x0215u ? (WPARAM)lparam : wparam));
         } else {
             put_value(" wparam", (DWORD)wparam);
         }
@@ -127,12 +121,12 @@ static void state(const char *name) {
     HWND mine = GetFocus(), active = GetActiveWindow(), held = GetCapture();
     HWND theirs = (HWND)ask(1, 0), their_active = (HWND)ask(2, 0), their_held = (HWND)ask(6, 0);
     put(name);
-    put_named(" focus", mine);
-    put_named(" active", active);
-    put_named(" capture", held);
-    put_named(" b-focus", theirs);
-    put_named(" b-active", their_active);
-    put_named(" b-capture", their_held);
+    put_who(" focus", mine);
+    put_who(" active", active);
+    put_who(" capture", held);
+    put_who(" b-focus", theirs);
+    put_who(" b-active", their_active);
+    put_who(" b-capture", their_held);
     put("\r\n");
 }
 
@@ -174,12 +168,12 @@ void entry(void) {
     attach("to-none", me, 0, TRUE);
     attach("from-none", 0, me, TRUE);
     attach("to-unknown", me, 0x7FFFFFF0u, TRUE);
-    CreateThread(NULL, 0, (void *)silent, NULL, 0, &quiet);
+    CreateThread(NULL, 0, (THREAD_START)silent, NULL, 0, &quiet);
     WaitForSingleObject(ready, 60000);
     attach("to-no-queue", me, quiet, TRUE);
     attach("from-no-queue", quiet, me, TRUE);
 
-    CreateThread(NULL, 0, (void *)windowed, NULL, 0, &other);
+    CreateThread(NULL, 0, (THREAD_START)windowed, NULL, 0, &other);
     WaitForSingleObject(ready, 60000);
     SetFocus(a);
     ask(3, (LPARAM)b);
@@ -203,14 +197,14 @@ void entry(void) {
     logging = 1;
     put("focus-b\r\n");
     previous = SetFocus(b);
-    put_named("focus-b previous", previous);
+    put_who("focus-b previous", previous);
     put("\r\n");
     logging = 0;
     state("focused-b");
     logging = 1;
     put("b-focuses-a\r\n");
     previous = (HWND)ask(3, (LPARAM)a);
-    put_named("b-focuses-a previous", previous);
+    put_who("b-focuses-a previous", previous);
     put("\r\n");
     logging = 0;
     state("focused-a");
@@ -220,7 +214,7 @@ void entry(void) {
     logging = 1;
     put("b-captures\r\n");
     previous = (HWND)ask(7, (LPARAM)b);
-    put_named("b-captures previous", previous);
+    put_who("b-captures previous", previous);
     put("\r\n");
     logging = 0;
     state("captured-b");
