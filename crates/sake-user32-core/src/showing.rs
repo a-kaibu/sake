@@ -97,6 +97,8 @@ pub struct Desk<'a, W> {
     pub active: Option<W>,
     /// 既定の IME のウィンドウがすぐ上にいるウィンドウ。
     pub ime_host: Option<W>,
+    /// 行き先のウィンドウをまだ一度も見せていない。
+    pub fresh: bool,
 }
 
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
@@ -252,7 +254,12 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
             plan.changing = told_all(&members, &members, target, HIDE_ACTIVE, STILL);
             plan.raise = !desk.order.starts_with(&members);
             let kept = if plan.raise { 0 } else { NO_ORDER };
-            plan.changed.push(told(&members, target, HIDE_ACTIVE | NO_CLIENT | kept | unowned));
+            // 順が変われば、組の他のウィンドウも知らされる (guest/twotop.golden の hide.active)。
+            if plan.raise {
+                plan.changed = told_all(&members, &members, target, HIDE_ACTIVE | NO_CLIENT | unowned, STILL | NO_CLIENT);
+            } else {
+                plan.changed.push(told(&members, target, HIDE_ACTIVE | NO_CLIENT | kept | unowned));
+            }
             plan.handoff = Some(successor(desk, target, &owner)?);
         }
         Command::Hide if shown => {
@@ -291,7 +298,8 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
             if moved {
                 plan.changed = told_all(&order, &members, target, shown_flags, STILL | NO_CLIENT | NO_REDRAW);
             } else {
-                let kept = if hosted.is_some() { 0 } else { NO_ORDER };
+                // 初めて見せる先頭のウィンドウは、IME のウィンドウが組の中にあっても順が変わらない (guest/twotop.golden の show.c)。
+                let kept = if hosted.is_some() && !desk.fresh { 0 } else { NO_ORDER };
                 plan.changed.push(told(&order, target, shown_flags | kept));
             }
         }

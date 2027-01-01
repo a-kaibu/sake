@@ -423,7 +423,7 @@ fn hide_steps(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> R
 /// 壊す活性のウィンドウ `hwnd` の活性を外し、非活性にする段。
 ///
 /// # 契約
-/// - 拒む: 同じプロセスに大きさ 0 の持ち主の他に見えるウィンドウがあれば `End` (前面でなく、直の持ち主が隠れていて、見えるのが持ち主を辿った先だけのときは扱う)。ウィンドウが無ければ内部の不変条件の違反
+/// - 拒む: 同じプロセスに大きさ 0 の持ち主の他に見えるウィンドウがあれば、見える持ち主が無く前面の場合は次のウィンドウへ活性を移し、他は `End` (前面でなく、直の持ち主が隠れていて、見えるのが持ち主を辿った先だけのときは扱う)。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 活性を外して、前面なら非活性化の段、前面でなければフォーカスだけを外す段 @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests showframed::the_default_host_matches_windows)
 fn deactivate(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> Result<Vec<Step>, End> {
     let owner = family::owner(user.window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?.family);
@@ -442,6 +442,17 @@ fn deactivate(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> R
     let mut others = false;
     for (other, thread) in visible_tops {
         others |= ours(thread) && !(heirless && crate::group::above(user, hwnd, other));
+    }
+    // 見える持ち主の無いウィンドウは、前から順で次の見えるウィンドウへ活性を渡す (guest/twotop.golden)。
+    let ownerless = owner.is_none_or(|owner| user.window(owner.0).is_none_or(|window| !window.visible()));
+    if others && !behind && ownerless {
+        let shown = |at: Hwnd| user.window(at.0).is_some_and(|window| family::listed(window.family) && window.visible() && ours(window.thread));
+        let owner_of = |at: Hwnd| user.window(at.0).and_then(|window| family::owner(window.family));
+        if let Some(next) = sake_user32_core::fronting::heir(user.desktop.stack.front_first(), hwnd, shown, owner_of)
+            && let Some(steps) = crate::input::front::handover(user, API, hwnd, next)?
+        {
+            return Ok(steps);
+        }
     }
     if others {
         return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
