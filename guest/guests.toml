@@ -18107,6 +18107,11 @@ about = "Direct3D 11 の働かない GenerateMips と ResolveSubresource を調�
 golden = true
 
 [[guest]]
+name = "d3d11fracview"
+about = "Direct3D 11 の端数のある表示範囲で描いた画素を調べるゲスト (`guest/d3d11fracview.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
