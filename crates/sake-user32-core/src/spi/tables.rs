@@ -1,7 +1,7 @@
 //! guest/spi.golden・spiw.golden から build.rs が作る表と、そこから引く構造と作業の領域。
 
 use sake_host::screen::Screen;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_raster::geom::Rect;
 use sake_winapi::error::WinError;
 
