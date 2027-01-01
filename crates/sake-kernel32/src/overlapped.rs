@@ -8,7 +8,6 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_kernel32_core::counts::Word as Halves;
 use sake_kernel32_core::counts::Halves32;
 use sake_num::{Absent, OrAbsent as _};
 use kome::{IoId, ObjectId, SignalOp};
@@ -16,65 +15,24 @@ use sake::end::End;
 use sake::svc::files::{FileKey, OpenFile, Span, Usage};
 use sake::win::{Reply, abi, state, Outgoing, Pending};
 use sake::win::abi::Guest;
-use sake::win::api::{FALSE, TRUE, unsupported, Api, api};
+use sake::win::api::{FALSE, TRUE, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
+use sake_kernel32_core::ports::attach;
 use sake::win::error::{WinError, Side};
 use sake::win::kernel32::{Kernel32, needs};
 pub(super) use sake::win::kernel32::opening::made_overlapped as opened;
 use sake::win::kernel32::ports::{post, Binding, Packet};
 use sake_kernel32_core::files::overlapped::{Asked, Cursor, fits, offset_of, pending, start_of};
 use sake_kernel32_core::status::Status;
-use sake::win::kernel32::overlapped::{Outcome, Overlap, Quiet, words, AsyncFile};
-use sake::win::args::Flags;
+use sake::win::kernel32::overlapped::{Outcome, Overlap, Quiet, words};
 use sake_cpu::exec::Access;
 use sake::guest::{Va, host_len};
 use sake::host::Transfer;
 use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::file::{issue, writing};
 
-/// 関数の表。
-pub static APIS: [Api; 1] = [
-    api!(Kernel32, "SetFileCompletionNotificationModes", set_file_completion_notification_modes),
-];
 
-/// FILE_SKIP_COMPLETION_PORT_ON_SUCCESS。
-const SKIP_PORT: u32 = 1;
-
-/// FILE_SKIP_SET_EVENT_ON_HANDLE。
-const SKIP_HANDLE: u32 = 2;
-
-/// ファイルを完了ポートに結べなかった理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Unbound {
-    /// FILE_FLAG_OVERLAPPED のファイルでない。
-    Synchronous,
-    /// もう結んである。
-    Bound,
-}
-
-/// ファイル `key` を結べるか。
-///
-/// # 契約
-/// - 拒む: FILE_FLAG_OVERLAPPED で開いていなければ `Synchronous`、もう (閉じたポートにでも) 結んであれば `Bound`
-/// - 後: 他は結べる @test(sake::guests iocp::the_default_host_matches_windows)
-pub(super) fn bindable(ctx: &Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<(), Unbound> {
-    match needs::async_files(ctx).get(&key) {
-        None => Err(Unbound::Synchronous),
-        Some(AsyncFile { port: Some(_), .. }) => Err(Unbound::Bound),
-        Some(AsyncFile { port: None, .. }) => Ok(()),
-    }
-}
-
-/// [`bindable`] なファイル `key` を `binding` のポートに結ぶ。
-///
-/// # 契約
-/// - 後: 開いた [`AsyncFile`] なら、これから始める転送は `binding` へ知らせる @test(sake::guests iocp::the_default_host_matches_windows)
-pub(super) fn bind(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey, binding: Binding) {
-    if let Some(file) = needs::async_files_mut(ctx).get_mut(&key) {
-        file.port = Some(binding);
-    }
-}
 
 /// 渡されたイベントのハンドル `handle` の指すもの。
 ///
@@ -209,54 +167,12 @@ fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: Overlap, data: Vec<u8>) -> Re
     Ok(Reply::Block(Pending::Overlapped { io }))
 }
 
-/// 呼び出しの対象 `handle` のファイル (向きは問わない)。
+/// 読み書きと知らせの関数に渡せるハンドルのファイル。ファイルでないものと無いハンドルは `None`。
 ///
 /// # 契約
-/// - 拒む: コンソールと、他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション・ソケット) は Windows で測っていないので `End`
-/// - 後: ファイルならその鍵、他と無いハンドルは `None` @test(sake::guests asyncio::the_default_host_matches_windows)
+/// - 拒む: [`attach::file_of`] の拒むものは `api` の `Unsupported`
 pub(super) fn file_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<FileKey>, End> {
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::File(key)) => Ok(Some(key)),
-        Some(Object::ConsoleOutput(_)) => Err(unsupported(api, Kernel32Case::OverlappedConsole)),
-        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Socket(_)) => Err(unsupported(api, Kernel32Case::SocketHandle)),
-        Some(_) | None => Ok(None),
-    }
-}
-
-/// 知らせを消す旗 `flags` を [`Quiet`] に足す。
-///
-/// # 契約
-/// - 拒む: 知らないビットがあるか、FILE_FLAG_OVERLAPPED でないファイル (`before` が `None`) に 0 でない旗なら `None` @kani(overlapped_notification_modes)
-/// - 後: 前に消したものは残し、旗の消すものを足す @kani(overlapped_notification_modes) @test(sake::guests asyncio::the_default_host_matches_windows)
-pub(super) const fn quieter(before: Option<Quiet>, flags: u32) -> Option<Quiet> {
-    if flags & !(SKIP_PORT | SKIP_HANDLE) != 0 {
-        return None;
-    }
-    match before {
-        Some(before) => Some(Quiet { port: before.port || flags & SKIP_PORT != 0, handle: before.handle || flags & SKIP_HANDLE != 0 }),
-        None if flags == 0 => Some(Quiet { port: false, handle: false }),
-        None => None,
-    }
-}
-
-/// `SetFileCompletionNotificationModes(ファイル, 旗)`。旗は 8 ビット。
-///
-/// # 契約
-/// - 拒む: [`file_of`] の拒むもの
-/// - 後: ファイルでなければ ERROR_INVALID_HANDLE、[`quieter`] の拒む旗は ERROR_INVALID_PARAMETER で FALSE。他は知らせを消して最後のエラーを変えずに TRUE @test(sake::guests asyncio::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags)) -> Result<Reply, End>)]
-fn set_file_completion_notification_modes(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags): (Handle, Flags)) -> Result<Reply, End> {
-    if let Some(Object::Pipe(end)) = ctx.core().handles.get(handle) {
-        return crate::pipe::later::quieten(ctx, end, Halves(flags.0).low_byte());
-    }
-    let Some(key) = file_of(ctx, "SetFileCompletionNotificationModes", handle.0)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
-    let known = needs::async_files(ctx).get(&key).map(|file| file.quiet);
-    let Some(quiet) = quieter(known, Halves(flags.0).low_byte()) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    if let Some(file) = needs::async_files_mut(ctx).get_mut(&key) {
-        file.quiet = quiet;
-    }
-    Ok(Reply::Return(TRUE))
+    attach::file_of(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported(api, case))
 }
 
 /// 済んだ転送の、関数の答え: 成功か (TRUE) と、失敗の最後のエラー。

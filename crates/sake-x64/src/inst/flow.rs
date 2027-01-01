@@ -2,6 +2,7 @@
 
 use sake_cpu::alu::Cond;
 use sake_cpu::inst::LoopKind;
+use sake_cpu::segmented::SegReg;
 
 use super::{AddrSize, Place, Target, Value};
 use crate::state::Width;
@@ -73,5 +74,28 @@ pub enum Stack {
     Leave {
         /// 幅 (16 か 64)。
         width: Width,
+    },
+    /// スタックの枠を作る (ENTER)。
+    Enter {
+        /// 幅 (16 か 64)。
+        width: Width,
+        /// 局所の変数の大きさ。
+        size: u16,
+        /// 入れ子の深さ (32 で割った余り)。
+        level: u8,
+    },
+    /// セグメントレジスタのセレクタを積む (PUSH FS・GS)。
+    PushSelector {
+        /// 幅 (16 か 64)。
+        width: Width,
+        /// 読むセグメントレジスタ。
+        src: SegReg,
+    },
+    /// セグメントレジスタへ下ろす (POP FS・GS)。MOV と同じく OS が終える。
+    PopSelector {
+        /// 幅 (16 か 64)。
+        width: Width,
+        /// 書くセグメントレジスタ。
+        dst: SegReg,
     },
 }

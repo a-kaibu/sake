@@ -102,6 +102,8 @@ pub enum Linkage {
 pub enum Unsupported {
     /// 参照実行器が扱わない命令。
     Instruction(sake_x64::exec::Unsupported),
+    /// セグメントレジスタへの読み込み。XNU の記述子の表は、比べる実機が無いので持たない。値はセレクタ。
+    Segment(u16),
     /// 実装していないシステムコール。値は RAX の下の 32 ビット (種類と番号)。
     Call(u32),
     /// システムコールの番号と、確かめていない使い方。

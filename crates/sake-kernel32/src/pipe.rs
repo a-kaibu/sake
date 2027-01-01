@@ -8,7 +8,6 @@
 //! 開くのは [`named`]、端への問い合わせと頼みの表は [`ops`] にある。
 
 pub mod ops;
-pub mod later;
 pub mod waits;
 
 use kome::{Interruptible, WaitOutcome, WaitStart};

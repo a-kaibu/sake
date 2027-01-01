@@ -140,6 +140,8 @@ pub struct Selected {
     pub flux: Choice<Checked>,
     /// 実機と実ホストのゲスト。
     pub guests: Compared,
+    /// この run で照らす kikizake のスイート (固定した版を変えたときは、これによらず全て)。
+    pub kikizake: BTreeSet<&'static str>,
 }
 
 /// ジョブの名前と、走らせるか (`true`・`false`) か、そのジョブへ渡す値。`change` が無ければ全て。`ci` は今の ci.yml。
@@ -168,7 +170,9 @@ pub fn plan(change: Option<&Change>, selected: &Selected, ci: &str) -> BTreeMap<
     also("wasm", change.paths().any(shipped));
     also("trials", !benched.is_empty());
     also("stages", !staged.is_empty());
-    also("kikizake", rebuilt);
+    // 固定した版か照らし方を変えたら全て、ほかは選んだスイートだけ (毎時の run が、変えた製品のコードの分を選ぶ)。
+    let whole = rebuilt || change.touches(BY_PATH.iter().find(|(name, _)| *name == "kikizake").map_or(&[][..], |(_, paths)| *paths));
+    also("kikizake", rebuilt || !selected.kikizake.is_empty());
     let profiles = profiles_changed(change);
     // V8 の翻訳方針を選ぶ場所や昇格の判定だけを変えても、回数と実行時間が変わる。
     let tiering = change.touches(&[
@@ -190,6 +194,9 @@ pub fn plan(change: Option<&Change>, selected: &Selected, ci: &str) -> BTreeMap<
     plan.insert("test-shares", shares(count, TESTS_PER_JOB));
     plan.insert("bench-parts", bench_parts(change, everything || edited.contains("bench")).to_owned());
     plan.insert("kani-shares", shares(selected.proofs, PROOFS_PER_JOB));
+    // 空は全て。
+    let chosen = if everything || whole || edited.contains("kikizake") { String::new() } else { selected.kikizake.iter().copied().collect::<Vec<_>>().join(" ") };
+    plan.insert("kikizake-suites", chosen);
     plan.insert("chosen-trials", benched.into_iter().collect::<Vec<_>>().join(" "));
     plan.insert("chosen-stages", staged.into_iter().collect::<Vec<_>>().join(" "));
     plan.insert("native-guests", shown(&selected.guests.native));

@@ -121,12 +121,19 @@ fn a_gui_stage_passes_each_line_through_the_application() {
     let app = dir.join("built/upper").into_os_string();
     // write の段は、二行目に改行の無い入力を渡す。
     let linux = placed(&dir, "cat", sake_testkit::linux::CAT).unwrap();
-    let mut args: Vec<std::ffi::OsString> = vec!["pipe".into(), linux.clone(), "--".into(), "gui".into()];
-    for command in ["set edit \"\"", "click button \"Convert\"", "read #4"] {
-        args.extend(["-c".into(), command.into()]);
+    // 同じ実行ファイルを `.app` の束にしても、段は束の中の実行ファイルを動かす。
+    let bundle = dir.join("Upper.app");
+    std::fs::create_dir_all(bundle.join("Contents/MacOS")).unwrap();
+    std::fs::copy(dir.join("built/upper"), bundle.join("Contents/MacOS/upper")).unwrap();
+    std::fs::write(bundle.join("Contents/Info.plist"), "<plist version=\"1.0\"><dict><key>CFBundleExecutable</key><string>upper</string></dict></plist>").unwrap();
+    for app in [app, bundle.into_os_string()] {
+        let mut args: Vec<std::ffi::OsString> = vec!["pipe".into(), linux.clone(), "--".into(), "gui".into()];
+        for command in ["set edit \"\"", "click button \"Convert\"", "read #4"] {
+            args.extend(["-c".into(), command.into()]);
+        }
+        args.extend([app, "--".into(), linux.clone()]);
+        says(&args.iter().map(std::ffi::OsString::as_os_str).collect::<Vec<_>>(), b"hello\nsake pipe", "HELLO\nSAKE PIPE\n").unwrap();
     }
-    args.extend([app, "--".into(), linux]);
-    says(&args.iter().map(std::ffi::OsString::as_os_str).collect::<Vec<_>>(), b"hello\nsake pipe", "HELLO\nSAKE PIPE\n").unwrap();
     drop(dir);
 }
 

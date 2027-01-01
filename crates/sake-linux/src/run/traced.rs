@@ -16,6 +16,7 @@ use super::table::Task;
 use super::{Processes, failure};
 
 mod follow;
+mod parting;
 mod requests;
 mod tracing;
 
@@ -69,6 +70,10 @@ impl<M: Machine> Processes<M> {
     /// - 後: 追う側の注ぎ込んだシグナル、入りで止まった呼び出し、出と一命令ごとの停止の順に行う @test(ptrace_behaves_like_linux)
     /// - 失敗: 変えうる self, task — 途中まで処理して止まる (実行は終わる)
     pub(super) fn traced<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Option<Step>, End> {
+        // (終わりを知らせた後は、再開のしかたに依らず終わる)
+        if let Some(parting) = task.own.parting {
+            return Ok(Some(self.parted(task, parting)));
+        }
         // (SIGKILL は何よりも先)
         if task.signals.killed(&task.process.handlers) {
             return Ok(None);
