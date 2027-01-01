@@ -527,7 +527,7 @@ process_globals = []
 
 [component.sake-gdiplus-core]
 about = "gdiplus (GDI+) の処理。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-font", "sake-gdi32-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-tablegen", "sake-user32-core", "sake-vector", "sake-winapi", "sake-winfiles"]
+dependencies = ["flux-rs", "kome", "libm", "sake-core", "sake-font", "sake-gdi32-core", "sake-gdiplus-rules", "sake-geom", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-tablegen", "sake-user32-core", "sake-vector", "sake-winapi", "sake-winfiles"]
 optional = ["sake-host", "proptest", "sake-testkit"]
 unsafe = false
 host_io = []
