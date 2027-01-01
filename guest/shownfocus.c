@@ -14,7 +14,6 @@ IMPORT HWND WINAPI GetFocus(void);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD error);
-IMPORT LRESULT WINAPI CallWindowProcA(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 #ifdef _WIN64
 typedef long long LONG_PTR;
 IMPORT LONG_PTR WINAPI SetWindowLongPtrA(HWND hwnd, int index, LONG_PTR value);
@@ -34,7 +33,6 @@ IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
 #define GWL_WNDPROC_INDEX (-4)
 
 static HWND owner, panel, button;
-static WNDPROC button_proc;
 static int logging;
 
 static void put_value(const char *name, DWORD value) {
@@ -59,7 +57,13 @@ static void log_message(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     put("  ");
     put(whose(hwnd));
     put_value(" msg", msg);
-    put_value(" wparam", (DWORD)wparam);
+    /* WM_SETFOCUS と WM_KILLFOCUS の WPARAM は相手のウィンドウ。 */
+    if (msg == 0x0007u || msg == 0x0008u) {
+        put(" other=");
+        put(whose((HWND)wparam));
+    } else {
+        put_value(" wparam", (DWORD)wparam);
+    }
     put_value(" lparam", msg == 0x0021u || msg == 0x0047u || msg == 0x0046u ? 0 : (DWORD)lparam);
     put("\r\n");
 }
@@ -67,11 +71,6 @@ static void log_message(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     log_message(hwnd, msg, wparam, lparam);
     return DefWindowProcA(hwnd, msg, wparam, lparam);
-}
-
-static LRESULT CALLBACK watch(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    log_message(hwnd, msg, wparam, lparam);
-    return CallWindowProcA(button_proc, hwnd, msg, wparam, lparam);
 }
 
 static void show(const char *label, int command) {
@@ -101,7 +100,8 @@ void entry(void) {
     owner = CreateWindowExA(0, CLASS_NAME, "owner", 0x00CF0000u, 10, 20, 320, 200, NULL, NULL, wc.instance, NULL);
     panel = CreateWindowExA(0, CLASS_NAME, "panel", 0x40000000u, 0, 0, 200, 150, owner, NULL, wc.instance, NULL);
     button = CreateWindowExA(0, "BUTTON", "b", 0x4000000Bu, 4, 4, 60, 20, panel, NULL, wc.instance, NULL);
-    button_proc = (WNDPROC)SET_LONG(button, GWL_WNDPROC_INDEX, (LONG_PTR)watch);
+    /* ボタンの手続きを記録する手続きに替える (隠れたままの出し入れなので描画はない)。 */
+    SET_LONG(button, GWL_WNDPROC_INDEX, (LONG_PTR)proc);
     SetFocus(button);
     put("focus=");
     put(whose(GetFocus()));
