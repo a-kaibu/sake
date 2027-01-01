@@ -124,11 +124,17 @@ impl Operation {
     /// # 契約
     /// - 後: 指す記述子は `fd` @test(sake-linux-core uring::tests::registering::an_operation_can_be_pointed_elsewhere)
     #[must_use]
-    pub const fn redirected(mut self, fd: i32) -> Operation {
-        match &mut self {
-            Operation::Transfer { descriptor, .. } | Operation::Sync { descriptor, .. } | Operation::Poll { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => *descriptor = fd,
-            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => {}
+    pub const fn redirected(self, fd: i32) -> Operation {
+        // (欄を束ねる `|` の腕は Flux の検査器が落ちるので、操作ごとに組み直す)
+        match self {
+            Operation::Transfer { direction, descriptor: _, offset, buffer, flags } => Operation::Transfer { direction, descriptor: fd, offset, buffer, flags },
+            Operation::Sync { descriptor: _, ranged } => Operation::Sync { descriptor: fd, ranged },
+            Operation::Poll { descriptor: _, events } => Operation::Poll { descriptor: fd, events },
+            Operation::Message { sending, descriptor: _, address, length, flags, manner } => Operation::Message { sending, descriptor: fd, address, length, flags, manner },
+            Operation::Accept { descriptor: _, at, size, flags } => Operation::Accept { descriptor: fd, at, size, flags },
+            Operation::Connect { descriptor: _, at, length } => Operation::Connect { descriptor: fd, at, length },
+            Operation::Shutdown { descriptor: _, how } => Operation::Shutdown { descriptor: fd, how },
+            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => self,
         }
-        self
     }
 }
