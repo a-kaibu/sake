@@ -66,16 +66,6 @@ impl<'e, D: DllState> Ctx<'_, 'e, D> {
         Ok(Va::new(thread.cpu.reg(sake_cpu::Reg::Esp)).wrapping_add(4))
     }
 
-    /// ゲストの `addr` の 32 ビットの値を `change` で書き換えて前の値を返す。触れられなければ、呼んだ位置の書く access violation の答え。
-    ///
-    /// # 契約
-    /// - 拒む: kome の失敗なら `End`
-    /// - 後: `change(前の値)` を書いて前の値、書けなければ呼んだ位置の書く access violation の答え (読めない所でも書く触れ方) @test(sake::guests intercmp::the_default_host_matches_windows)
-    #[flux_rs::spec(fn<F>(&mut Self, Va, F) -> Result<Result<u32, Reply>, End>)]
-    pub fn modify_or_raise<F: Fn(u32) -> u32>(&mut self, addr: Va, change: F) -> Result<Result<u32, Reply>, End> {
-        super::super::abi::Guest::or_raise(super::super::abi::modify_u32(self.win.core.process, self.env, addr, change), self.at)
-    }
-
     /// 続けた読み書き ([`super::abi::batch`]) の結果 `result` の、触れられなかった番地を、呼び出したスレッドのアクセス違反の例外の答えにする。
     pub fn or_raise<T>(&self, result: Result<T, sake_cpu::exec::MemFault>) -> Result<T, Reply> {
         result.map_err(|fault| Reply::Raise(super::super::access_violation(self.at.eip, fault)))
