@@ -41,6 +41,8 @@ typedef struct {
 } INFO;
 
 static unsigned char file_bytes[65536];
+/* file_bytes の、再配置の場所だけを見え方の値にしたもの。 */
+static unsigned char expected[65536];
 
 static void value(const char *name, DWORD got) {
     DWORD error = GetLastError();
@@ -113,7 +115,7 @@ static HANDLE map_file(LPCWSTR name, DWORD protect) {
 }
 
 /* 再配置の表の番地が、見え方の先頭へ直っているか (moved)、ファイルのままか (kept) を数える。 */
-static void relocations(const unsigned char *view) {
+static void relocations(const unsigned char *view, unsigned char *patched) {
     const unsigned char *nt = file_bytes + dword(file_bytes + 0x3C);
     const unsigned char *optional = nt + 24;
     const unsigned char *section = optional + word(nt + 20);
@@ -143,6 +145,12 @@ static void relocations(const unsigned char *view) {
                             DWORD now = dword(view + rva);
                             /* 64bit の番地は下の 32bit だけを比べる (望む基底の下の 32bit を引く)。 */
                             total++;
+                            if (patched != NULL) {
+                                DWORD b;
+                                for (b = 0; b < (wide ? 8u : 4u); b++) {
+                                    patched[dword(t + 20) + (rva - dword(t + 12)) + b] = view[rva + b];
+                                }
+                            }
                             moved += now == old - preferred + (DWORD)(__UINTPTR_TYPE__)view;
                             kept += now == old;
                         }
@@ -152,9 +160,11 @@ static void relocations(const unsigned char *view) {
             }
         }
     }
-    value("relocations", total);
-    value("moved", moved);
-    value("kept", kept);
+    if (patched == NULL) {
+        value("relocations", total);
+        value("moved", moved);
+        value("kept", kept);
+    }
 }
 
 /* 書く属性の節に書けるかと、書いた後の VirtualQuery。 */
@@ -260,6 +270,11 @@ static void look(const unsigned char *view, DWORD file_size) {
     for (i = 0; i < headers && view[i] == file_bytes[i]; i++) {
     }
     value("headers_same_until", i);
+    /* 再配置の場所の値は見え方の番地で変わるので、そこは数えない (moved で確かめる)。 */
+    for (j = 0; j < file_size && j < sizeof expected; j++) {
+        expected[j] = file_bytes[j];
+    }
+    relocations(view, expected);
     for (i = 0; i < sections; i++) {
         const unsigned char *s = section + 40 * i;
         DWORD virtual_size = dword(s + 8);
@@ -277,7 +292,7 @@ static void look(const unsigned char *view, DWORD file_size) {
         put(":\r\n");
         /* 節の中身の後ろも、ファイルの生の中身の終わりまでは写り、その後ろは 0。 */
         for (j = 0; j < raw_size && j < ((virtual_size + 0xFFF) & ~0xFFFu); j++) {
-            different += view[rva + j] != file_bytes[raw + j];
+            different += view[rva + j] != expected[raw + j];
         }
         for (j = raw_size; j < ((virtual_size + 0xFFF) & ~0xFFFu); j++) {
             tail += view[rva + j] != 0;
@@ -313,14 +328,14 @@ void entry(void) {
         look(view, size);
         region("headers", view, view);
         value("module", GetModuleHandleW(L"img.bin") != NULL);
-        relocations(view);
+        relocations(view, NULL);
         held_file();
         second = MapViewOfFile(mapping, 4, 0, 0, 0);
         value("second", second != NULL);
         value("second_same", second == view);
         if (second != NULL) {
             value("second_image_base_is_view", low_image_base(second));
-            relocations(second);
+            relocations(second, NULL);
             value("second_unmapped", UnmapViewOfFile(second));
         }
         value("write_view", MapViewOfFile(mapping, 2, 0, 0, 0) != NULL);

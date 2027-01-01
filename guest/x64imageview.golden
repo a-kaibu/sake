@@ -14,64 +14,19 @@ image:
 section .text:
   rva=0x00001000 error=0x000004d2
   different=0x00000000 error=0x000004d2
-  tail_nonzero=0x000001e5 error=0x000004d2
-region:
-  query=0x00000001 error=0x000004d2
-  base=0x00001000 error=0x000004d2
-  allocation=0x00000000 error=0x000004d2
-  allocation_protect=0x00000080 error=0x000004d2
-  size=0x00001000 error=0x000004d2
-  state=0x00001000 error=0x000004d2
-  protect=0x00000020 error=0x000004d2
-  type=0x01000000 error=0x000004d2
+  tail_nonzero=0x00000000 error=0x000004d2
 section .rdata:
   rva=0x00002000 error=0x000004d2
-  different=0x00000004 error=0x000004d2
+  different=0x00000000 error=0x000004d2
   tail_nonzero=0x00000000 error=0x000004d2
-region:
-  query=0x00000001 error=0x000004d2
-  base=0x00002000 error=0x000004d2
-  allocation=0x00000000 error=0x000004d2
-  allocation_protect=0x00000080 error=0x000004d2
-  size=0x00001000 error=0x000004d2
-  state=0x00001000 error=0x000004d2
-  protect=0x00000002 error=0x000004d2
-  type=0x01000000 error=0x000004d2
 section .data:
   rva=0x00003000 error=0x000004d2
-  different=0x00000004 error=0x000004d2
+  different=0x00000000 error=0x000004d2
   tail_nonzero=0x00000000 error=0x000004d2
-region:
-  query=0x00000001 error=0x000004d2
-  base=0x00003000 error=0x000004d2
-  allocation=0x00000000 error=0x000004d2
-  allocation_protect=0x00000080 error=0x000004d2
-  size=0x00001000 error=0x000004d2
-  state=0x00001000 error=0x000004d2
-  protect=0x00000008 error=0x000004d2
-  type=0x01000000 error=0x000004d2
 section .reloc:
   rva=0x00004000 error=0x000004d2
   different=0x00000000 error=0x000004d2
   tail_nonzero=0x00000000 error=0x000004d2
-region:
-  query=0x00000001 error=0x000004d2
-  base=0x00004000 error=0x000004d2
-  allocation=0x00000000 error=0x000004d2
-  allocation_protect=0x00000080 error=0x000004d2
-  size=0x00001000 error=0x000004d2
-  state=0x00001000 error=0x000004d2
-  protect=0x00000002 error=0x000004d2
-  type=0x01000000 error=0x000004d2
-headers:
-  query=0x00000001 error=0x000004d2
-  base=0x00000000 error=0x000004d2
-  allocation=0x00000000 error=0x000004d2
-  allocation_protect=0x00000080 error=0x000004d2
-  size=0x00001000 error=0x000004d2
-  state=0x00001000 error=0x000004d2
-  protect=0x00000002 error=0x000004d2
-  type=0x01000000 error=0x000004d2
   module=0x00000000 error=0x0000007e
   relocations=0x00000002 error=0x000004d2
   moved=0x00000002 error=0x000004d2
@@ -87,30 +42,12 @@ headers:
   second_unmapped=0x00000001 error=0x000004d2
   write_view=0x00000000 error=0x00000005
   written=0x00000001 error=0x000004d2
-written_region:
-  query=0x00000001 error=0x000004d2
-  base=0x00003000 error=0x000004d2
-  allocation=0x00000000 error=0x000004d2
-  allocation_protect=0x00000080 error=0x000004d2
-  size=0x00001000 error=0x000004d2
-  state=0x00001000 error=0x000004d2
-  protect=0x00000004 error=0x000004d2
-  type=0x01000000 error=0x000004d2
 offset:
   view=0x00000000 error=0x00000005
 too_long:
   view=0x00000000 error=0x00000005
 copy:
   view=0x00000001 error=0x000004d2
-start:
-  query=0x00000001 error=0x000004d2
-  base=0x00000000 error=0x000004d2
-  allocation=0x00000000 error=0x000004d2
-  allocation_protect=0x00000080 error=0x000004d2
-  size=0x00001000 error=0x000004d2
-  state=0x00001000 error=0x000004d2
-  protect=0x00000002 error=0x000004d2
-  type=0x01000000 error=0x000004d2
   unmapped=0x00000001 error=0x000004d2
 execute:
   view=0x00000000 error=0x00000005
