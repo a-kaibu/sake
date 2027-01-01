@@ -15652,6 +15652,7 @@ about = "DrawEdge の対角線の縁のゲスト (`guest/drawdiag.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+behaviors = "none"
 
 [[guest]]
 name = "drawslope"
