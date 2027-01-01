@@ -72,8 +72,8 @@ impl<M: Machine> Processes<M> {
     /// PTRACE_SETREGS。
     pub(super) fn set_registers(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking) -> Answer {
         let mut bytes = self.cpu_of(asking.thread)?.registers();
-        if memories.of(task.placed.process)?.copy_in(asking.data, &mut bytes)? < bytes.len() {
-            return Ok(Err(Errno::BadAddress.into()));
+        if let Err(errno) = Self::take(memories, task, asking.data, &mut bytes)? {
+            return Ok(Err(errno.into()));
         }
         Ok(if self.cpu_of(asking.thread)?.set_registers(&bytes) { Ok(0) } else { Err(Errno::Io.into()) })
     }

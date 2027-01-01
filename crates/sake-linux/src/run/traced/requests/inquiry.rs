@@ -14,6 +14,7 @@ use super::{Answer, Asking, Refusal};
 /// 呼んだスレッドのメモリの `struct iovec`。
 #[derive(Clone, Copy)]
 struct Vector {
+    set: Regset,
     base: u64,
     /// 写すバイト数。
     length: usize,
@@ -24,8 +25,8 @@ impl<M: Machine> Processes<M> {
     fn vector(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking) -> Result<Result<Vector, Refusal>, crate::end::End> {
         let word = M::ABI.word();
         let mut text = vec![0; word.saturating_mul(2)];
-        if !M::ABI.reaches(asking.data, len64(text.len())) || memories.of(task.placed.process)?.copy_in(asking.data, &mut text)? < text.len() {
-            return Ok(Err(Errno::BadAddress.into()));
+        if let Err(errno) = Self::take(memories, task, asking.data, &mut text)? {
+            return Ok(Err(errno.into()));
         }
         let Some((base, length)) = text.split_at_checked(word) else { return Err(crate::end::state("iovec の長さ")) };
         let [base, length] = [base, length].map(|bytes| {
@@ -36,12 +37,12 @@ impl<M: Machine> Processes<M> {
             u64::from_le_bytes(wide)
         });
         let size = self.cpu_of(asking.thread)?.registers().len();
-        let length = match register_set(Range { kind: asking.address, length }, size) {
-            Ok((Regset::General, length)) => length,
+        let (set, length) = match register_set(Range { kind: asking.address, length }, size) {
             Ok((Regset::Unmeasured, _)) => return Ok(Err(Refusal::Case(Case::Trace))),
+            Ok(wanted) => wanted,
             Err(errno) => return Ok(Err(errno.into())),
         };
-        Ok(Ok(Vector { base, length }))
+        Ok(Ok(Vector { set, base, length }))
     }
 
     /// 写し終えたので、`struct iovec` の長さの欄を書く。
@@ -56,7 +57,7 @@ impl<M: Machine> Processes<M> {
             Ok(vector) => vector,
             Err(refused) => return Ok(Err(refused)),
         };
-        let registers = self.cpu_of(asking.thread)?.registers();
+        let registers = self.image(asking.thread, vector.set)?;
         let Some(part) = registers.get(..vector.length) else { return Err(crate::end::state("レジスタの組の長さ")) };
         if let Err(refused) = Self::put(memories, task, vector.base, part)? {
             return Ok(Err(refused));
@@ -70,15 +71,60 @@ impl<M: Machine> Processes<M> {
             Ok(vector) => vector,
             Err(refused) => return Ok(Err(refused)),
         };
-        let mut registers = self.cpu_of(asking.thread)?.registers();
-        let Some(part) = registers.get_mut(..vector.length) else { return Err(crate::end::state("レジスタの組の長さ")) };
-        if !M::ABI.reaches(vector.base, len64(vector.length)) || memories.of(task.placed.process)?.copy_in(vector.base, part)? < vector.length {
-            return Ok(Err(Errno::BadAddress.into()));
+        let mut registers = self.image(asking.thread, vector.set)?;
+        // (x87 と SSE の組は、全体を替える)
+        if vector.set != Regset::General && vector.length < registers.len() {
+            return Ok(Err(Errno::Invalid.into()));
         }
-        if !self.cpu_of(asking.thread)?.set_registers(&registers) {
-            return Ok(Err(Errno::Io.into()));
+        let Some(part) = registers.get_mut(..vector.length) else { return Err(crate::end::state("レジスタの組の長さ")) };
+        if let Err(errno) = Self::take(memories, task, vector.base, part)? {
+            return Ok(Err(errno.into()));
+        }
+        if let Err(errno) = self.place_image(asking.thread, vector.set, &registers)? {
+            return Ok(Err(errno.into()));
         }
         Self::copied(memories, task, asking, vector)
+    }
+
+    /// 組 `set` のいまの像。
+    fn image(&mut self, thread: u32, set: Regset) -> Result<Vec<u8>, crate::end::End> {
+        let debuggee = self.cpu_of(thread)?;
+        match set {
+            Regset::General => Ok(debuggee.registers()),
+            Regset::Float => Ok(debuggee.floats()),
+            Regset::Extended => Ok(debuggee.extended()),
+            Regset::Unmeasured => Err(crate::end::state("読まない組")),
+        }
+    }
+
+    /// 組 `set` を像 `bytes` にする。置けないセレクタは EIO、MXCSR の予約のビットは EINVAL。
+    fn place_image(&mut self, thread: u32, set: Regset, bytes: &[u8]) -> Result<Result<(), Errno>, crate::end::End> {
+        let debuggee = self.cpu_of(thread)?;
+        let (placed, refusal) = match set {
+            Regset::General => (debuggee.set_registers(bytes), Errno::Io),
+            Regset::Float => (debuggee.set_floats(bytes), Errno::Io),
+            Regset::Extended => (debuggee.set_extended(bytes), Errno::Invalid),
+            Regset::Unmeasured => return Err(crate::end::state("書かない組")),
+        };
+        Ok(if placed { Ok(()) } else { Err(refusal) })
+    }
+
+    /// PTRACE_GETFPREGS と PTRACE_GETFPXREGS。
+    pub(super) fn get_floats(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking, set: Regset) -> Answer {
+        let bytes = self.image(asking.thread, set)?;
+        Self::put(memories, task, asking.data, &bytes)
+    }
+
+    /// PTRACE_SETFPREGS と PTRACE_SETFPXREGS。
+    pub(super) fn set_floats(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking, set: Regset) -> Answer {
+        let mut bytes = self.image(asking.thread, set)?;
+        if let Err(errno) = Self::take(memories, task, asking.data, &mut bytes)? {
+            return Ok(Err(errno.into()));
+        }
+        Ok(match self.place_image(asking.thread, set, &bytes)? {
+            Ok(()) => Ok(0),
+            Err(errno) => Err(errno.into()),
+        })
     }
 
     /// PTRACE_GET_SYSCALL_INFO。`asking.address` は受け取る長さで、答えは全体の長さ。

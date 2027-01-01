@@ -2,6 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_cpu::alu::low32;
+use sake_cpu::context;
 use sake_cpu::segmented::SegReg;
 use sake_cpu::{Flags, Masked, Reg};
 use sake_linux_core::ptrace::loads_flags;
@@ -138,6 +139,38 @@ impl Debuggee for State {
 
     fn pointer(&self) -> u64 {
         self.cpu.eip.into()
+    }
+
+    fn floats(&self) -> Vec<u8> {
+        let mut header = context::saved(&self.cpu.fpu);
+        // (FCS はコードのセレクタ、FDS はデータのセレクタで上の半分は 1)
+        let [code, data] = [SegReg::Cs, SegReg::Ds].map(|segment| u32::from(self.cpu.selectors.get(segment)));
+        for (slot, word) in header.as_chunks_mut::<4>().0.iter_mut().zip(0_u32..) {
+            match word {
+                4 => *slot = code.to_le_bytes(),
+                6 => *slot = (0xFFFF_0000 | data).to_le_bytes(),
+                _ => {}
+            }
+        }
+        header.to_vec()
+    }
+
+    fn set_floats(&mut self, bytes: &[u8]) -> bool {
+        let Ok(image) = <&[u8; context::SAVE_BYTES]>::try_from(bytes) else { return false };
+        context::restore(&mut self.cpu.fpu, image);
+        true
+    }
+
+    fn extended(&self) -> Vec<u8> {
+        context::fx_saved(&self.cpu.fpu, &self.cpu.sse).to_vec()
+    }
+
+    fn set_extended(&mut self, bytes: &[u8]) -> bool {
+        let Ok(image) = <&[u8; context::FX_BYTES]>::try_from(bytes) else { return false };
+        match self.cpu.fx_restore(image) {
+            Ok(()) => true,
+            Err(_) => false,
+        }
     }
 
     fn architecture(&self) -> u32 {

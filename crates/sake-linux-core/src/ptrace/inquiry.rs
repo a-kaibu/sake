@@ -4,16 +4,32 @@ use crate::errno::Errno;
 
 /// 一般のレジスタの組 (NT_PRSTATUS)。
 const GENERAL: u32 = 1;
-/// i386 の Linux が持つ、他の組 (NT_PRFPREG・NT_386_TLS・NT_386_IOPERM・NT_X86_XSTATE・NT_PRXFPREG)。
-const OTHERS: [u32; 5] = [2, 0x200, 0x201, 0x202, 0x46E6_2B7F];
+/// x87 の組 (NT_PRFPREG)。
+const FLOAT: u32 = 2;
+/// x87 と SSE の組 (NT_PRXFPREG)。
+const EXTENDED: u32 = 0x46E6_2B7F;
+/// XSAVE の組 (NT_X86_XSTATE)。区切りは 8 バイト。
+const STATE: u32 = 0x202;
+/// i386 の Linux が持つ、スレッドの局所の場所と入出力の許可の組 (NT_386_TLS・NT_386_IOPERM)。
+const OTHERS: [u32; 2] = [0x200, 0x201];
 /// 組の中の、一つのレジスタのバイト数。
 const SLOT: u64 = 4;
+/// XSAVE の組の区切りのバイト数。
+const WIDE_SLOT: u64 = 8;
+/// FNSAVE の形のバイト数。
+const FLOAT_BYTES: usize = 108;
+/// FXSAVE の形のバイト数。
+const EXTENDED_BYTES: usize = 512;
 
 /// 頼まれたレジスタの組。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Regset {
     /// `struct user_regs_struct`。
     General,
+    /// `struct user_i387_struct` (FNSAVE の形)。
+    Float,
+    /// `struct user_fpxregs_struct` (FXSAVE の形)。
+    Extended,
     /// Linux にはあるが、sake の読み書きしない組。
     Unmeasured,
 }
@@ -27,26 +43,37 @@ pub struct Range {
     pub length: u64,
 }
 
-/// `wanted` の組を読み書きするときの、組と写すバイト数。`size` は一般の組のバイト数。
+/// `wanted` の組を読み書きするときの、組と写すバイト数。`general` は一般の組のバイト数。
 ///
 /// # 契約
-/// - 拒む: Linux の知らない番号と、レジスタの区切りでない長さは EINVAL
-/// - 後: 写すのは `length` と `size` の小さい方 @test(sake-linux-core ptrace::tests::register_sets_are_bounded)
-pub fn register_set(wanted: Range, size: usize) -> Result<(Regset, usize), Errno> {
+/// - 拒む: Linux の知らない番号と、レジスタの区切りでない長さは EINVAL、XSAVE の無い CPU の XSAVE の組は ENODEV
+/// - 後: 写すのは `length` と組の大きさの小さい方 @test(sake-linux-core ptrace::tests::register_sets_are_bounded)
+pub fn register_set(wanted: Range, general: usize) -> Result<(Regset, usize), Errno> {
     let Range { kind, length } = wanted;
     let Ok(kind) = u32::try_from(kind) else { return Err(Errno::Invalid) };
     if OTHERS.contains(&kind) {
         return Ok((Regset::Unmeasured, 0));
     }
-    if kind != GENERAL || !length.is_multiple_of(SLOT) {
+    let (set, size, slot) = match kind {
+        GENERAL => (Regset::General, general, SLOT),
+        FLOAT => (Regset::Float, FLOAT_BYTES, SLOT),
+        EXTENDED => (Regset::Extended, EXTENDED_BYTES, SLOT),
+        STATE => (Regset::Unmeasured, 0, WIDE_SLOT),
+        _ => return Err(Errno::Invalid),
+    };
+    if !length.is_multiple_of(slot) {
         return Err(Errno::Invalid);
+    }
+    // (sake の CPU に XSAVE は無い)
+    if kind == STATE {
+        return Err(Errno::NoDevice);
     }
     let copied = match usize::try_from(length) {
         Ok(length) => length.min(size),
         // (番地の幅に収まらない長さは、組より長い)
         Err(std::num::TryFromIntError { .. }) => size,
     };
-    Ok((Regset::General, copied))
+    Ok((set, copied))
 }
 
 /// 止まった所の CPU の番地。

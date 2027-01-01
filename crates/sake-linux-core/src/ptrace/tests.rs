@@ -137,16 +137,18 @@ proptest! {
     }
 
     #[test]
-    fn register_sets_are_bounded(kind in prop_oneof![Just(1_u64), Just(2), Just(0x200), Just(0x201), Just(0x202), Just(0x46E6_2B7F), 0_u64..0x300, any::<u64>()], length in prop_oneof![0_u64..80, any::<u64>()], size in 0_usize..80) {
-        let other = [2, 0x200, 0x201, 0x202, 0x46E6_2B7F].contains(&kind);
-        let expected = if other {
-            Ok((Regset::Unmeasured, 0))
-        } else if kind == 1 && length % 4 == 0 {
-            Ok((Regset::General, usize::try_from(length).map_or(size, |length| length.min(size))))
-        } else {
-            Err(Errno::Invalid)
+    fn register_sets_are_bounded(kind in prop_oneof![Just(1_u64), Just(2), Just(0x200), Just(0x201), Just(0x202), Just(0x46E6_2B7F), 0_u64..0x300, any::<u64>()], length in prop_oneof![0_u64..600, any::<u64>()], general in 0_usize..80) {
+        let fits = |size: usize| usize::try_from(length).map_or(size, |length| length.min(size));
+        let expected = match kind {
+            0x200 | 0x201 => Ok((Regset::Unmeasured, 0)),
+            0x202 => Err(if length % 8 == 0 { Errno::NoDevice } else { Errno::Invalid }),
+            1 | 2 | 0x46E6_2B7F if length % 4 != 0 => Err(Errno::Invalid),
+            1 => Ok((Regset::General, fits(general))),
+            2 => Ok((Regset::Float, fits(108))),
+            0x46E6_2B7F => Ok((Regset::Extended, fits(512))),
+            _ => Err(Errno::Invalid),
         };
-        prop_assert_eq!(register_set(Range { kind, length }, size), expected);
+        prop_assert_eq!(register_set(Range { kind, length }, general), expected);
     }
 
     #[test]

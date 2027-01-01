@@ -59,6 +59,18 @@ pub trait Debuggee {
     /// 次に実行する命令の番地。
     fn pointer(&self) -> u64;
 
+    /// x87 の FNSAVE の形 (108 バイト)。
+    fn floats(&self) -> Vec<u8>;
+
+    /// x87 を FNSAVE の形の像にする。像の長さが違えば偽。
+    fn set_floats(&mut self, bytes: &[u8]) -> bool;
+
+    /// x87 と SSE の FXSAVE の形 (512 バイト)。
+    fn extended(&self) -> Vec<u8>;
+
+    /// x87 と SSE を FXSAVE の形の像にする。像の長さが違うか、MXCSR の予約のビットがあれば、何も変えずに偽。
+    fn set_extended(&mut self, bytes: &[u8]) -> bool;
+
     /// AUDIT_ARCH の番号。
     fn architecture(&self) -> u32;
 

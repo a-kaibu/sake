@@ -1181,6 +1181,102 @@ static void inquiries(void) {
     waited(pid);
 }
 
+// x87 に 1.0 と pi、XMM1 に 5 を積んで SIGSTOP で止まる子を作り、再開されたら値を書く。
+static sword stopped_child_with_floats(void) {
+    sword pid = fork_process();
+    if (pid == 0) {
+        traced();
+        word five = 5;
+        __asm__ volatile("fldpi\n fld1\n movd %0, %%xmm1" : : "r"(five) : "xmm1");
+        raise(SIGSTOP);
+        sword first, moved;
+        __asm__ volatile("fistpl %0\n movd %%xmm2, %1\n fstp %%st(0)" : "=m"(first), "=r"(moved));
+        number("first", first);
+        number("moved", moved);
+        leave(0);
+    }
+    waited(pid);
+    return pid;
+}
+
+enum { GETFPREGS = 14, SETFPREGS = 15, GETFPXREGS = 18, SETFPXREGS = 19, NT_PRFPREG = 2, NT_PRXFPREG = 0x46e62b7f };
+
+struct fsave { word control, status, tags, instruction, code, data, selector; unsigned char stack[80]; };
+
+static unsigned char extended[512] __attribute__((aligned(16)));
+
+static void floats(const struct fsave *f) {
+    number("control", (sword)f->control);
+    number("status", (sword)f->status);
+    number("tags", (sword)f->tags);
+    number("code", (sword)f->code);
+    number("selector", (sword)f->selector);
+    number("first", *(const sword *)f->stack);
+    number("first high", *(const sword *)(f->stack + 4));
+    number("first exponent", *(const unsigned short *)(f->stack + 8));
+    number("second", *(const sword *)(f->stack + 10));
+}
+
+static void expanded(void) {
+    number("control", *(unsigned short *)extended);
+    number("status", *(unsigned short *)(extended + 2));
+    number("abridged", extended[4]);
+    number("mxcsr", *(sword *)(extended + 24));
+    number("mask", *(unsigned short *)(extended + 28));
+    number("first", *(sword *)(extended + 32));
+    number("xmm1", *(sword *)(extended + 160 + 16));
+    number("xmm2", *(sword *)(extended + 160 + 32));
+    int clear = 1;
+    for (int i = 288; i < 416; i++) clear &= extended[i] == 0;
+    number("rest", clear);
+}
+
+static void floating(void) {
+    sword pid = stopped_child_with_floats();
+    if (pid == 0) return;
+    struct fsave saved;
+    memset(&saved, 0, sizeof saved);
+    number("get", ptrace(GETFPREGS, pid, 0, (word)&saved));
+    floats(&saved);
+    number("bad", ptrace(GETFPREGS, pid, 0, 0));
+    number("get extended", ptrace(GETFPXREGS, pid, 0, (word)extended));
+    expanded();
+    struct vector vector = { extended, 0 };
+    vector.length = 600;
+    number("regset", ptrace(GETREGSET, pid, NT_PRXFPREG, (word)&vector));
+    number("length", vector.length);
+    vector.length = 32;
+    number("part", ptrace(GETREGSET, pid, NT_PRXFPREG, (word)&vector));
+    number("length", vector.length);
+    vector.length = 30;
+    number("uneven", ptrace(GETREGSET, pid, NT_PRXFPREG, (word)&vector));
+    memset(&saved, 0xee, sizeof saved);
+    vector.base = &saved, vector.length = 200;
+    number("float set", ptrace(GETREGSET, pid, NT_PRFPREG, (word)&vector));
+    number("length", vector.length);
+    floats(&saved);
+    vector.length = 28;
+    number("short", ptrace(SETREGSET, pid, NT_PRFPREG, (word)&vector));
+    vector.base = extended, vector.length = 160;
+    number("short extended", ptrace(SETREGSET, pid, NT_PRXFPREG, (word)&vector));
+    // 予約のビットのある MXCSR は置けない。
+    *(word *)(extended + 24) = 0x10000;
+    number("reserved", ptrace(SETFPXREGS, pid, 0, (word)extended));
+    *(word *)(extended + 24) = 0x3f80;
+    *(word *)(extended + 160 + 32) = 1234;
+    number("set extended", ptrace(SETFPXREGS, pid, 0, (word)extended));
+    ptrace(GETFPXREGS, pid, 0, (word)extended);
+    expanded();
+    // 一つ目のレジスタを 2.0 にする。
+    ptrace(GETFPREGS, pid, 0, (word)&saved);
+    *(word *)saved.stack = 0;
+    *(word *)(saved.stack + 4) = 0x80000000;
+    *(unsigned short *)(saved.stack + 8) = 0x4000;
+    number("set", ptrace(SETFPREGS, pid, 0, (word)&saved));
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -1188,7 +1284,7 @@ int start(word *stack) {
         { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
         { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
-        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries },
+        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating },
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
         if (same(scene, scenes[i].name)) scenes[i].run();
