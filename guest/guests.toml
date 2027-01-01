@@ -17331,6 +17331,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2msaa2"
+about = "複数の標本のレンダーバッファーへの線・点・形と、解き方と写しを確かめるゲスト (`guest/gl2msaa2.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2shade"
 about = "頂点の色が違う線と四角の画素ごとの色を確かめるゲスト (`guest/gl2shade.c`)。"
 golden = true
