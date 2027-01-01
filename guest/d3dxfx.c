@@ -28,7 +28,8 @@ static DWORD code_bytes(const DWORD *code) {
     DWORD at = 1;
     while (code[at] != 0x0000FFFF && at < 0x4000) {
         DWORD token = code[at];
-        at += 1 + ((token & 0xFFFF) == 0xFFFE ? (token >> 16) & 0x7FFF : (token >> 24) & 0xF);
+        /* 2.0 より前の命令の語は長さを持たない (def の定数の上の桁は長さでない)。 */
+        at += 1 + ((token & 0xFFFF) == 0xFFFE ? (token >> 16) & 0x7FFF : (code[0] & 0xFF00) < 0x200 ? 0 : (token >> 24) & 0xF);
     }
     return 4 * (at + 1);
 }
