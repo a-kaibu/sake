@@ -25,7 +25,7 @@ use sake::win::kernel32::look::marks_of_name;
 use sake::svc::attributes;
 use sake::win::args::Flags;
 use crate::{folders::Chars, look::length_of, open::register};
-use crate::mapping::backed::{USER_MAPPED_FILE, held};
+use crate::mapping::{USER_MAPPED_FILE, held};
 use sake_winfiles::{files::obstacle_error, relocating::same_file};
 use sake::win::{kernel32::relocating::relocating, step::ended};
 
