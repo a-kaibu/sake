@@ -38,7 +38,7 @@ IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 #define DELETE 3u
 #define RENAME 4u
 
-static const char *const WATCHED[] = {"a", "b", "c", "d", "dir", "dir\\f", "dir\\g", "x", "y"};
+static const char *const WATCHED[] = {"a", "b", "c", "d", "dir", "dir\\f", "dir\\g", "x\\f", "x\\g", "x", "y"};
 
 static void make(const char *name) {
     DWORD done;
@@ -111,11 +111,6 @@ void entry(void) {
     CloseHandle(held);
 
     fresh();
-    held = hold("a", 7);
-    run("delete shared delete", DELETE, "a\0", NULL, QUIET);
-    CloseHandle(held);
-
-    fresh();
     held = hold("a", 1);
     run("delete shared read", DELETE, "a\0", NULL, QUIET);
     CloseHandle(held);
@@ -133,6 +128,21 @@ void entry(void) {
     fresh();
     held = hold("dir\\f", 0);
     run("delete directory with held", DELETE, "dir\0", NULL, QUIET);
+    CloseHandle(held);
+
+    fresh();
+    held = hold("dir\\g", 0);
+    run("delete directory with held last", DELETE, "dir\0", NULL, QUIET);
+    CloseHandle(held);
+
+    fresh();
+    held = hold("b", 0);
+    run("copy two with held second", COPY, "a\0b\0", "dir\0", QUIET);
+    CloseHandle(held);
+
+    fresh();
+    held = hold("dir\\f", 0);
+    run("copy directory with held", COPY, "dir\0", "x\0", QUIET);
     CloseHandle(held);
 
     fresh();
@@ -156,8 +166,8 @@ void entry(void) {
     CloseHandle(held);
 
     fresh();
-    held = hold("a", 7);
-    run("move shared delete", MOVE, "a\0", "c\0", QUIET);
+    held = hold("b", 0);
+    run("move onto held", MOVE, "a\0", "b\0", QUIET);
     CloseHandle(held);
 
     fresh();

@@ -7,12 +7,27 @@ use sake::text::Wtf8;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::look::Kind;
-use sake_kernel32::shellfile;
+use sake_kernel32::shellfile::{self, Held, Refused};
+use sake::win::error::WinError;
 use sake_shell32_core::fileop::{self, Flags, Function, Question};
 
-use super::MISSING;
+use super::{HELD_TARGET, MISSING};
 use crate::shell32::cases::Shell32Case;
 use crate::shell32::Shell32;
+
+/// 操作を止めるもの。
+pub(super) enum Stop {
+    /// 呼び出しを終わらせる。
+    End(End),
+    /// 断られた操作。戻り値はこの番号で、残りは変えない。
+    Refused(u32),
+}
+
+impl From<End> for Stop {
+    fn from(end: End) -> Self {
+        Stop::End(end)
+    }
+}
 
 /// 元の一つ。
 pub(super) struct Source {
@@ -48,9 +63,15 @@ impl Run {
         Run { api, flags, renamed: Vec::new() }
     }
 
-    /// 断られた操作の `End`。
-    pub(super) fn check(&self, done: bool) -> Result<(), End> {
-        if done { Ok(()) } else { Err(unsupported(self.api, Shell32Case::FileOperationRefused)) }
+    /// 操作の結果 `done` が断られていれば [`Stop`]。開いているファイルの衝突は、写しの先なら 0x7C、他は 0x20
+    /// (guest/shlocked.golden)。他の断りは測っていないので `End`。
+    pub(super) fn check(&self, done: Result<(), Refused>) -> Result<(), Stop> {
+        let Err(refused) = done else { return Ok(()) };
+        Err(match refused.held {
+            Some(Held::Target) => Stop::Refused(HELD_TARGET),
+            Some(Held::Source) => Stop::Refused(WinError::SHARING_VIOLATION.number()),
+            None => Stop::End(unsupported(self.api, Shell32Case::FileOperationRefused)),
+        })
     }
 
     /// 窓で尋ねるか知らせる場面 `question` に、旗で答えが決まっていなければ `End`。
@@ -88,7 +109,7 @@ impl Run {
     }
 
     /// 機能 `function` を元の並び `from` と行き先の並び `to` (NULL なら `None`) にする。戻り値の番号を返す。
-    pub(super) fn run(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, from: &[Vec<u16>], to: Option<Vec<Vec<u16>>>) -> Result<u32, End> {
+    pub(super) fn run(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, from: &[Vec<u16>], to: Option<Vec<Vec<u16>>>) -> Result<u32, Stop> {
         match function {
             Function::Delete => {
                 let Some(all) = self.expand_all(ctx, from)? else { return Ok(MISSING) };

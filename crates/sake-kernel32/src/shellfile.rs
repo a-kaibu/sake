@@ -19,7 +19,8 @@ use crate::look::kind_of;
 use crate::names::name_page;
 use sake::win::kernel32::path::{Ending, decode, matches};
 use crate::path::{ntfs_order, current_units, resolve_wide, search_units};
-use crate::relocate::{Pair, copy_pair, move_pair};
+use crate::relocate::{Pair, copy_pair, move_pair, source_held_below, target_held};
+use sake::win::error::WinError;
 
 /// 0 で終わる名前を並べ、空の名前で終わる並び (番地 `list` から) を UTF-16 で読む。
 ///
@@ -146,36 +147,70 @@ fn pair(from: &HostPath, to: &HostPath) -> Pair {
     Pair { from: from.clone(), to: to.clone() }
 }
 
-/// kernel32 の関数の答えが TRUE か。
-const fn done(reply: &Reply) -> bool {
-    matches!(reply, Reply::Return(TRUE))
+/// kernel32 の関数が断ったときのエラーと、開いているファイルの衝突の場所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Refused {
+    /// 呼び出しの最後のエラー。
+    pub error: u32,
+    /// 開いているファイルの衝突。
+    pub held: Option<Held>,
 }
 
-/// ファイル `from` を `to` へ写す (在れば上に書く)。写せたか。
+/// 開いたハンドルが塞いでいる所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Held {
+    /// 操作の元 (写しの先でない)。
+    Source,
+    /// 写しの先のファイル。
+    Target,
+}
+
+/// kernel32 の関数の答え `reply` が TRUE でなければ、最後のエラーの [`Refused`]。`held` は共有の衝突で塞いでいる所。
+fn answered(ctx: &mut Ctx<'_, '_, Kernel32>, reply: &Reply, held: Held) -> Result<Result<(), Refused>, End> {
+    if matches!(reply, Reply::Return(TRUE)) {
+        return Ok(Ok(()));
+    }
+    let error = ctx.last_error()?;
+    let held = (error == WinError::SHARING_VIOLATION.number()).then_some(held);
+    Ok(Err(Refused { error, held }))
+}
+
+/// ファイル `from` を `to` へ写す (在れば上に書く)。
 ///
 /// # 契約
 /// - 拒む: [`copy_pair`] の拒むもの
-/// - 後: CopyFileA の写しと同じ @test(sake::guests shfileop::the_default_host_matches_windows)
-pub fn copy_file(ctx: &mut Ctx<'_, '_, Kernel32>, from: &HostPath, to: &HostPath) -> Result<bool, End> {
-    Ok(done(&copy_pair(ctx, &pair(from, to), false)?))
+/// - 後: CopyFileA の写しと同じ @test(sake::guests shfileop::the_default_host_matches_windows) @test(sake::guests shlocked::the_default_host_matches_windows)
+pub fn copy_file(ctx: &mut Ctx<'_, '_, Kernel32>, from: &HostPath, to: &HostPath) -> Result<Result<(), Refused>, End> {
+    let both = pair(from, to);
+    let held = if target_held(ctx, &both) { Held::Target } else { Held::Source };
+    let reply = copy_pair(ctx, &both, false)?;
+    answered(ctx, &reply, held)
 }
 
-/// `from` を `to` へ移す (在るファイルは置き換える)。移せたか。
+/// `from` を `to` へ移す (在るファイルは置き換える)。
 ///
 /// # 契約
 /// - 拒む: [`move_pair`] の拒むもの
-/// - 後: 旗 MOVEFILE_REPLACE_EXISTING の MoveFileEx と同じ @test(sake::guests shfileop::the_default_host_matches_windows)
-pub fn move_entry(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, from: &HostPath, to: &HostPath) -> Result<bool, End> {
-    Ok(done(&move_pair(ctx, api, &pair(from, to), true)?))
+/// - 後: 旗 MOVEFILE_REPLACE_EXISTING の MoveFileEx と同じ @test(sake::guests shfileop::the_default_host_matches_windows) @test(sake::guests shlocked::the_default_host_matches_windows)
+pub fn move_entry(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, from: &HostPath, to: &HostPath) -> Result<Result<(), Refused>, End> {
+    let both = pair(from, to);
+    let below = source_held_below(ctx, &both);
+    let reply = move_pair(ctx, api, &both, true)?;
+    Ok(match answered(ctx, &reply, Held::Source)? {
+        // 中のファイルを開いたディレクトリは、MoveFile が ERROR_ACCESS_DENIED を返す。
+        Err(refused) if below && refused.error == WinError::ACCESS_DENIED.number() => Err(Refused { held: Some(Held::Source), ..refused }),
+        moved => moved,
+    })
 }
 
-/// ディレクトリを作るか、ファイルか空のディレクトリを消す。できたか。
+/// ディレクトリを作るか、ファイルか空のディレクトリを消す。
 ///
 /// # 契約
 /// - 拒む: [`change_path`] の拒むもの
-/// - 後: CreateDirectoryA・DeleteFileA・RemoveDirectoryA と同じ変更 @test(sake::guests shfileop::the_default_host_matches_windows)
-pub fn apply(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, change: Change) -> Result<bool, End> {
-    Ok(done(&change_path(ctx, api, path.clone(), change)?))
+/// - 後: CreateDirectoryA・DeleteFileA・RemoveDirectoryA と同じ変更 @test(sake::guests shfileop::the_default_host_matches_windows) @test(sake::guests shlocked::the_default_host_matches_windows)
+pub fn apply(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, change: Change) -> Result<Result<(), Refused>, End> {
+    let reply = change_path(ctx, api, path.clone(), change)?;
+    answered(ctx, &reply, Held::Source)
 }
 
 /// 道筋 `path` のファイルの読み取り専用を外す (確かめを出さない SHFileOperation は、読み取り専用のファイルも上書きし、

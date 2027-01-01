@@ -35,6 +35,25 @@ fn refusal(state: &mut dyn Relocating, pair: &Pair, fail: bool) -> Result<Option
     Ok(None)
 }
 
+/// 写しが開いたハンドルと衝突するのは、元でなく先か (SHFileOperation は、先の衝突を別の番号にする。guest/shlocked.golden の copy.*)。
+///
+/// # 契約
+/// - 後: 元は衝突せず先が衝突すれば真 @test(sake::guests shlocked::the_default_host_matches_windows)
+pub fn target_held(state: &mut dyn Relocating, pair: &Pair) -> bool {
+    let (from, to) = (pair.from.folded(), pair.to.folded());
+    state.obstacle(&from, SOURCE).is_none() && state.obstacle(&to, TARGET).is_some()
+}
+
+/// 道筋 `pair.from` のディレクトリの中のファイルを開いているか (MoveFile は ERROR_ACCESS_DENIED、SHFileOperation は 0x20。
+/// guest/shlocked.golden の move directory with held)。
+///
+/// # 契約
+/// - 後: 中のファイルを開いていれば真 @test(sake::guests shlocked::the_default_host_matches_windows)
+pub fn source_held_below(state: &mut dyn Relocating, pair: &Pair) -> bool {
+    let from = pair.from.folded();
+    state.table().held_below(&from)
+}
+
 /// 道筋 `pair.from` のファイルの中身を `pair.to` へ写す (`fail` なら先が在れば写さない)。
 ///
 /// 同じファイル (ハードリンクの二つの名前も) へは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。

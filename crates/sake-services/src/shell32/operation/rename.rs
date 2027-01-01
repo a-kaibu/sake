@@ -7,14 +7,14 @@ use sake_kernel32::shellfile;
 use sake_shell32_core::fileop::{self, Question};
 
 use super::change::blocked;
-use super::run::{Run, parents};
+use super::run::{Run, Stop, parents};
 use super::{INVALID_NAME, MANY_SOURCES, MISSING, OTHER_DIRECTORY, SAME_FILE};
 use crate::shell32::Shell32;
 
 impl Run {
     /// 名前を一つ変える。調べる順は、一つの元が無い、ワイルドカードの行き先、名前の数、ワイルドカードの元、
     /// 行き先が無い、行き先の道をファイルが塞ぐ、別のディレクトリ (guest/shfileop2.golden)。行き先が二つ以上なら一つ目を使う。
-    pub(super) fn rename(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, from: &[Vec<u16>], to: Option<&[Vec<u16>]>) -> Result<u32, End> {
+    pub(super) fn rename(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, from: &[Vec<u16>], to: Option<&[Vec<u16>]>) -> Result<u32, Stop> {
         let targets = to.absent_default(Absent::Omitted);
         let sources = match from {
             [source] if !fileop::wild(source) => match self.expand(ctx, source)? {
