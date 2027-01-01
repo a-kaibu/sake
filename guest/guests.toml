@@ -6423,6 +6423,11 @@ about = "立方体の面の境目に補間した向きが乗る画素を測る D
 golden = true
 
 [[guest]]
+name = "d3d8bumpcube"
+about = "凹凸の段の次の立方体と体積のテクスチャを測る Direct3D 8 のゲスト (`guest/d3d8bumpcube.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -16054,6 +16059,11 @@ about = "IDirect3D の最初の版の実行バッファの変換と光のゲス�
 golden = true
 
 [[guest]]
+name = "d3d1texload"
+about = "IDirect3D の最初の版の実行バッファの TEXTURELOAD のゲスト (`guest/d3d1texload.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d1exec"
 about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
 golden = true
@@ -17914,6 +17924,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicctx"
+about = "色のプロファイルを持つ絵の GetColorContexts の数"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicthumb"
 about = "JPEG の Exif の縮小の絵を返す GetThumbnail"
 golden = true
@@ -18179,4 +18195,23 @@ about = "DirectWrite: 集まりに無い家族の名前を指定したレイア�
 golden = true
 exit = 42
 codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwyugo"
+about = "DirectWrite: 日本語の混じるレイアウトと Yu Gothic UI"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwcover"
+about = "DirectWrite: 機械に置かない書体の持つ文字を実機で測るゲスト (`guest/dwcover.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+tests = "dwfallmap"
 safeseh = false

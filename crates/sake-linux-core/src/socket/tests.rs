@@ -160,3 +160,11 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn a_socket_owns_three_levels(number in 0u32..64) {
+        prop_assert_eq!(foreign_level(Kind::Stream, number), ![0, 1, 6].contains(&number));
+        prop_assert_eq!(foreign_level(Kind::Datagram, number), ![0, 1, 17].contains(&number));
+    }
+}

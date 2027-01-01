@@ -1,22 +1,12 @@
 //! 追われているスレッドを引く。
 
 use sake_linux_core::ptrace::Tracee;
-use super::{Held, Process, Slot, Table, Waited};
+use super::{Held, Process, Table, Waited};
 
 impl<C> Process<C> {
     /// プロセス `tracer` が追っている、長のスレッドの追われ方。
     pub(super) fn tracee(&self, tracer: u32) -> Option<Tracee> {
         self.threads.get(&self.state.number())?.strand.own.trace.filter(|tracee| tracee.tracer() == tracer)
-    }
-}
-
-impl<C> Slot<C> {
-    /// プロセス `tracer` が追っているか。
-    pub(super) fn traced_by(&self, tracer: u32) -> bool {
-        match self {
-            Slot::Live(process) => process.tracee(tracer).is_some(),
-            Slot::Lent(_) | Slot::Zombie(_) => false,
-        }
     }
 }
 
