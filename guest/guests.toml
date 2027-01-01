@@ -1152,6 +1152,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdsd"
+about = "GDI+ の太いペンの点線の画素を測るゲスト (`guest/gdipdsd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdash"
 about = "GDI+ のペンの点線の形・長さの並び・始めの位置の設定と読み出しを測るゲスト (`guest/gdipdash.c`)。"
 golden = true
