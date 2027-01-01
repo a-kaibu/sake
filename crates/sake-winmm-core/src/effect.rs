@@ -40,3 +40,11 @@ pub enum Effect {
 #[derive(Debug, Default, PartialEq, Eq)]
 #[must_use]
 pub struct Effects(pub Vec<Effect>);
+
+#[cfg(test)]
+impl Effects {
+    /// 並びの中の、ウィンドウへの知らせの理由。
+    pub(crate) fn notices(&self) -> Vec<Notice> {
+        self.0.iter().filter_map(|effect| if let Effect::Notify { notice, .. } = effect { Some(*notice) } else { None }).collect()
+    }
+}

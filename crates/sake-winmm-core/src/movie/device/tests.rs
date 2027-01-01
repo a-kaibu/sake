@@ -25,11 +25,6 @@ fn at(millis: u64) -> Instant {
     Instant::from_nanos(millis.saturating_mul(1_000_000))
 }
 
-/// 並びの中の、ウィンドウへの知らせの理由。
-fn notices(effects: &Effects) -> Vec<Notice> {
-    effects.0.iter().filter_map(|effect| if let Effect::Notify { notice, .. } = effect { Some(*notice) } else { None }).collect()
-}
-
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(8))]
 
@@ -43,7 +38,7 @@ proptest! {
         prop_assert_eq!(device.sounding, audible && device.movie.sound().is_some());
         let mut ended = Effects::default();
         prop_assert_eq!(device.advance(at(later), &mut ended), Ok(None));
-        prop_assert_eq!(notices(&ended), vec![Notice::Finished]);
+        prop_assert_eq!(ended.notices(), vec![Notice::Finished]);
         prop_assert!(!device.sounding);
         let mut closed = Effects::default();
         device.silence(&mut closed);
@@ -63,14 +58,14 @@ proptest! {
         prop_assert_eq!(device.motion.position(at(moment.saturating_add(5))), held);
         let mut again = Effects::default();
         device.replay(Replay { from, notify: true }, Hwnd(8), &mut again);
-        prop_assert_eq!(notices(&again), vec![if from { Notice::Aborted } else { Notice::Superseded }]);
+        prop_assert_eq!(again.notices(), vec![if from { Notice::Aborted } else { Notice::Superseded }]);
         let mut told = Effects::default();
         device.answer_at_once(Hwnd(9), &mut told);
-        prop_assert_eq!(notices(&told), vec![Notice::Superseded, Notice::Finished]);
+        prop_assert_eq!(told.notices(), vec![Notice::Superseded, Notice::Finished]);
         prop_assert!(device.proceed(at(moment), false, &mut told).is_some());
         let mut stopped = Effects::default();
         prop_assert!(device.stop(Some(Hwnd(9)), at(moment), &mut stopped));
-        prop_assert_eq!(notices(&stopped), vec![Notice::Finished]);
+        prop_assert_eq!(stopped.notices(), vec![Notice::Finished]);
         let resting = matches!(device.motion, Motion::Stopped { .. });
         prop_assert!(resting);
         let mut idle = Effects::default();
