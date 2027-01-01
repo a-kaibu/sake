@@ -1,10 +1,10 @@
 //! DrawFrameControl の状態の読み方の証明。Windows 実機との照合は guest/drawframe.c の縦断試験。
 
-use super::{Asked, DFC_BUTTON, DFC_SCROLL, FLAT_STATE, MONO_STATE, read};
+use super::{Asked, DFC_BUTTON, DFC_SCROLL, FLAT_STATE, Kind, MONO_STATE, read};
 
-/// 扱うのは押しボタンと矢印だけで、FLAT と MONO の両方は扱わず、ADJUSTRECT は状態の旗のとおり。任意の種類と状態。
+/// 扱うのは押しボタン・チェックボックス・矢印・つまみだけで、FLAT と MONO の両方は扱わず、ADJUSTRECT は状態の旗のとおり。任意の種類と状態。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(13)]
 fn user_frame_control_states() {
     let asked = Asked { kind: kani::any(), state: kani::any() };
     if let Some(control) = read(asked) {
