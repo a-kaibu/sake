@@ -217,3 +217,9 @@
 ## ウィンドウでないハンドルへの DragAcceptFiles (guest/dragbad.golden)
 
 - NULL、破棄した窓、使われていない値、HWND_BROADCAST、HWND_MESSAGE はどれも、下ろすときも立てるときも ERROR_INVALID_WINDOW_HANDLE (1400) を残す。
+
+## SHFileOperation の開いているファイルの衝突 (guest/shlocked.golden、CI の windows-2025)
+
+- 元や中のファイルを FILE_SHARE_DELETE なしで開いていると、消す・写す・移す・名前を変えるは 0x20 で、fAnyOperationsAborted は 0。順に処理して最初の衝突で止まり、前に済んだ分は戻さない (ディレクトリを写すと、作ったディレクトリは残る)。
+- 写し先のファイルを開いていれば 0x7C、移す先か名前を変える先のファイルを開いていれば 0x78。
+- 元を読みの共有で開いていれば写せる。

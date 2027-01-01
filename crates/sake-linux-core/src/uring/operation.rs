@@ -1,6 +1,7 @@
 //! 記述子に触れる操作の、受け付けるときの欄の確かめ。行うのは OS の層。
 
 use super::entry::Entry;
+use super::network::{self, Manner, Sending};
 use super::poll::{self, Criteria, Repoll};
 use super::timeout::{self, TimeoutRequest, Update};
 
@@ -122,14 +123,81 @@ pub enum Operation {
     },
     /// 取り消し。
     Cancel(Criteria),
+    /// send・recv・sendmsg・recvmsg。
+    Message {
+        /// 送るか受けるか。
+        sending: Sending,
+        /// 記述子。
+        descriptor: i32,
+        /// 内容の番地 (`sendmsg` と `recvmsg` は `msghdr`)。
+        address: u64,
+        /// 内容の長さ。
+        length: u32,
+        /// `MSG_*`。
+        flags: u32,
+        /// 待ち方。
+        manner: Manner,
+    },
+    /// accept4。
+    Accept {
+        /// 待ち受ける記述子。
+        descriptor: i32,
+        /// 相手の番地を書く番地。
+        at: u64,
+        /// その長さの番地。
+        size: u64,
+        /// `SOCK_*`。
+        flags: u32,
+    },
+    /// connect。
+    Connect {
+        /// 記述子。
+        descriptor: i32,
+        /// 番地。
+        at: u64,
+        /// 番地の長さ。
+        length: u32,
+    },
+    /// shutdown。
+    Shutdown {
+        /// 記述子。
+        descriptor: i32,
+        /// 向き。
+        how: u32,
+    },
 }
 
 impl Operation {
+    /// `IORING_OP_*` の番号。
+    #[must_use]
+    pub(super) const fn opcode(&self) -> u8 {
+        match self {
+            Operation::Transfer { direction: Direction::Read, buffer: Buffer::One { .. }, .. } => READ,
+            Operation::Transfer { direction: Direction::Write, buffer: Buffer::One { .. }, .. } => WRITE,
+            Operation::Transfer { direction: Direction::Read, buffer: Buffer::Vector { .. }, .. } => READ_VECTOR,
+            Operation::Transfer { direction: Direction::Write, buffer: Buffer::Vector { .. }, .. } => WRITE_VECTOR,
+            Operation::Sync { .. } => SYNC,
+            Operation::Close { .. } => CLOSE,
+            Operation::Timeout(_) => timeout::TIMEOUT,
+            Operation::TimeoutRemove { .. } => timeout::REMOVE,
+            Operation::Poll { .. } => poll::ADD,
+            Operation::PollRemove { .. } => poll::REMOVE,
+            Operation::Cancel(_) => poll::CANCEL,
+            Operation::Message { sending: Sending::Send { .. }, .. } => network::SEND,
+            Operation::Message { sending: Sending::Receive, .. } => network::RECEIVE,
+            Operation::Message { sending: Sending::SendMessage, .. } => network::SEND_MESSAGE,
+            Operation::Message { sending: Sending::ReceiveMessage, .. } => network::RECEIVE_MESSAGE,
+            Operation::Accept { .. } => network::ACCEPT,
+            Operation::Connect { .. } => network::CONNECT,
+            Operation::Shutdown { .. } => network::SHUTDOWN,
+        }
+    }
+
     /// 記述子の指すものに対して行うか (`IOSQE_FIXED_FILE` は登録した記述子を指す)。
     #[must_use]
     pub(super) const fn takes_file(&self) -> bool {
         match self {
-            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Poll { .. } => true,
+            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Poll { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => true,
             Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => false,
         }
     }
@@ -203,6 +271,13 @@ pub(super) const fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unp
         poll::REMOVE => poll::remove(entry),
         poll::CANCEL => poll::cancel(entry),
         timeout::TIMEOUT => timeout::timeout(entry),
+        network::SEND => network::send(entry),
+        network::RECEIVE => network::receive(entry),
+        network::SEND_MESSAGE => network::message(entry, Sending::SendMessage),
+        network::RECEIVE_MESSAGE => network::message(entry, Sending::ReceiveMessage),
+        network::ACCEPT => network::accept(entry),
+        network::CONNECT => network::connect(entry),
+        network::SHUTDOWN => network::shutdown(entry),
         timeout::REMOVE => timeout::removal(entry, fixed),
         _ => Err(Unprepared::Unheld),
     }

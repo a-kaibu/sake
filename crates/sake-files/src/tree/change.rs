@@ -4,6 +4,7 @@ use sake_ordered::BTreeMap;
 
 use crate::{Answer, Failure, Identity, Refusal, Rules};
 use crate::directory::Directory;
+use crate::processes::Own;
 use crate::name::Name;
 use crate::notice::{Change, Entry};
 use crate::times::Times;
@@ -13,17 +14,17 @@ use super::node::{Body, Found, Node};
 
 impl Tree {
     /// 名前の導いた、何も無い所に新しいものを置く。
-    #[flux_rs::spec(fn(&mut Self, &Rules, Identity, Found, NewBody, u16) -> Result<NodeId, Failure>)]
-    pub(crate) fn create(&mut self, rules: &Rules, who: Identity, at: Found, body: NewBody, mode: u16) -> Answer<NodeId> {
+    #[flux_rs::spec(fn(&mut Self, &Rules, Own, Found, NewBody, u16) -> Result<NodeId, Failure>)]
+    pub(crate) fn create(&mut self, rules: &Rules, who: Own, at: Found, body: NewBody, mode: u16) -> Answer<NodeId> {
         let name = named(at.last, Refusal::Exists)?;
         let parent = self.node(at.parent)?;
         if parent.names == 0 {
             return Err(Refusal::NoEntry.into());
         }
-        let (group, mode) = self.inherited(rules, who, at.parent, (&body, mode))?;
+        let (group, mode) = self.inherited(rules, who.identity, at.parent, (&body, mode))?;
         self.permit(at.parent, who, WRITE)?;
         let (parent, directory) = (at.parent, matches!(body, NewBody::Directory));
-        let id = self.add((parent, name.clone()), body, Identity { user: who.user, group }, mode)?;
+        let id = self.add((parent, name.clone()), body, Identity { user: who.identity.user, group }, mode)?;
         self.tell_entry(parent, &name, directory, Entry::Created);
         Ok(id)
     }
@@ -67,7 +68,7 @@ impl Tree {
     }
 
     /// `parent` に新しい名前を入れてよいか (Linux の順)。
-    pub(crate) fn enterable(&self, parent: NodeId, who: Identity) -> Answer<()> {
+    pub(crate) fn enterable(&self, parent: NodeId, who: Own) -> Answer<()> {
         if self.node(parent)?.names == 0 {
             return Err(Refusal::NoEntry.into());
         }
@@ -75,10 +76,10 @@ impl Tree {
     }
 
     /// `parent` の中の `id` の名前を外してよいか (Linux の順)。
-    pub(crate) fn removable(&self, parent: NodeId, id: NodeId, who: Identity) -> Answer<()> {
+    pub(crate) fn removable(&self, parent: NodeId, id: NodeId, who: Own) -> Answer<()> {
         self.permit(parent, who, WRITE)?;
         let parent = self.node(parent)?;
-        let own = who.user == parent.owner.user || who.user == self.node(id)?.owner.user;
+        let own = who.identity.user == parent.owner.user || who.identity.user == self.node(id)?.owner.user;
         if parent.mode & STICKY != 0 && !own { Err(Refusal::NotPermitted.into()) } else { Ok(()) }
     }
 

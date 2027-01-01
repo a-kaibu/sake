@@ -6,19 +6,21 @@ use sake_shader::resources::{Slots, interface_slot};
 use sake_winapi::args::{ComObject, Index};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::Word;
 
 use super::super::container::E_FAIL;
+use super::layout::{self, Field};
 use super::objects::{Lookup, Missing, named};
 use super::queries::read_label;
 use super::{Reflections, State};
 
-/// 語 `words` を `out` へ書いて S_OK を返す。無いもの (`None`) と NULL の出力先は E_FAIL。
+/// 構造体 `fields` を `out` へ書いて S_OK を返す。無いもの (`None`) と NULL の出力先は E_FAIL。
 ///
 /// # Errors
 /// 書けない。
-pub(crate) fn describe_piece(guest: &mut Guest<'_>, out: Va, words: Option<Vec<u32>>) -> Result<Answer, Halt> {
-    match words {
-        Some(words) if out.get() != 0 => guest.answer_words(out, &words),
+pub(crate) fn describe_piece(guest: &mut Guest<'_>, out: Va, word: Word, fields: Option<Vec<Field>>) -> Result<Answer, Halt> {
+    match fields {
+        Some(fields) if out.get() != 0 => layout::answer(guest, out, word, &fields),
         _ => Ok(Answer::new(E_FAIL)),
     }
 }
@@ -31,8 +33,12 @@ pub(crate) fn describe_piece(guest: &mut Guest<'_>, out: Va, words: Option<Vec<u
 /// # Errors
 /// 定数バッファのオブジェクトでないポインタ。出力先に書けない。
 pub fn get_desc(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let words = state.reflections.buffer(this.0)?.map(|(held, _, found)| vec![address(held.block, Some(found.name.place)), found.kind, found.count, found.size, found.flags]);
-    describe_piece(&mut state.guest, out, words)
+    let fields = state.reflections.buffer(this.0)?.map(|(held, _, found)| {
+        let mut fields = vec![Field::Address(address(held.block, Some(found.name.place)))];
+        fields.extend([found.kind, found.count, found.size, found.flags].map(Field::Value));
+        fields
+    });
+    describe_piece(&mut state.guest, out, state.word, fields)
 }
 
 /// ID3D11ShaderReflectionConstantBuffer::GetVariableByIndex の引き方: 番号の変数。
@@ -72,12 +78,14 @@ impl Lookup for VariableByName {
 /// # Errors
 /// 変数のオブジェクトでないポインタ。出力先に書けない。
 pub fn variable_get_desc(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let words = state.reflections.variable(this.0)?.map(|(held, _, found)| {
-        let mut words = vec![address(held.block, Some(found.name.place)), found.start, found.size, found.flags, address(held.block, found.initial)];
-        words.extend(found.uses);
-        words
+    let fields = state.reflections.variable(this.0)?.map(|(held, _, found)| {
+        let mut fields = vec![Field::Address(address(held.block, Some(found.name.place)))];
+        fields.extend([found.start, found.size, found.flags].map(Field::Value));
+        fields.push(Field::Address(address(held.block, found.initial)));
+        fields.extend(found.uses.map(Field::Value));
+        fields
     });
-    describe_piece(&mut state.guest, out, words)
+    describe_piece(&mut state.guest, out, state.word, fields)
 }
 
 /// ID3D11ShaderReflectionVariable::GetType の引き方: 変数の型。

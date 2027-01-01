@@ -43,7 +43,41 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(in crate::calls) fn pieces(&mut self, descriptor: u32, at: u64, count: u64) -> Result<Vec<Piece>, Failure> {
         self.disk.port(descriptor).map_err(failure)?;
         // Linux は、並びの個数を 32 ビットの数で受け取る。
-        let count = low32(count);
+        self.ranges(at, low32(count))
+    }
+
+    /// 呼んだプロセスの範囲を並べた、`count` 個の並びを `at` から読む。
+    ///
+    /// # 契約
+    /// - 拒む: [`Service::table`] と同じ。利用者の番地の終わりを越える範囲があれば EFAULT
+    /// - 後: 並びの順の範囲。長さの合計は一度に読み書きできる上限まで @test(sort_orders_like_linux)
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
+    #[flux_rs::spec(fn(&mut Self, u64, u32) -> Result<Vec<Piece>, Failure>)]
+    pub(in crate::calls) fn ranges(&mut self, at: u64, count: u32) -> Result<Vec<Piece>, Failure> {
+        let table = self.table(at, count)?;
+        // 一つだけの並びは、長さを上限で切ってから、番地を確かめる。
+        let alone = table.len() == 1;
+        let mut pieces = Vec::with_capacity(table.len());
+        let mut left = u64::from(TRANSFER_LIMIT);
+        for (start, len) in table {
+            let cut = len.min(left);
+            if !self.abi.reaches(start, if alone { cut } else { len }) {
+                return Err(Errno::BadAddress.into());
+            }
+            left = left.saturating_sub(cut);
+            pieces.push((start, cut));
+        }
+        Ok(pieces)
+    }
+
+    /// `count` 個の `struct iovec` を `at` から読む。
+    ///
+    /// # 契約
+    /// - 拒む: 個数が 1024 を超えるか長さが符号つきの `long` に収まらなければ EINVAL、並びに触れられなければ EFAULT
+    /// - 後: 並びの順の先頭と長さ @test(sort_orders_like_linux)
+    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
+    #[flux_rs::spec(fn(&mut Self, u64, u32) -> Result<Vec<Piece>, Failure>)]
+    pub(in crate::calls) fn table(&mut self, at: u64, count: u32) -> Result<Vec<Piece>, Failure> {
         if count > VECTOR_LIMIT {
             return Err(Errno::Invalid.into());
         }
@@ -60,19 +94,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if table.iter().any(|[_, len]| negative(*len)) {
             return Err(Errno::Invalid.into());
         }
-        // 一つだけの並びは、長さを上限で切ってから、番地を確かめる。
-        let alone = table.len() == 1;
-        let mut pieces = Vec::with_capacity(table.len());
-        let mut left = u64::from(TRANSFER_LIMIT);
-        for &[start, len] in table {
-            let cut = len.min(left);
-            if !self.abi.reaches(start, if alone { cut } else { len }) {
-                return Err(Errno::BadAddress.into());
-            }
-            left = left.saturating_sub(cut);
-            pieces.push((start, cut));
-        }
-        Ok(pieces)
+        Ok(table.iter().map(|&[start, len]| (start, len)).collect())
     }
 
     /// readv(2)。`count` 個の並びは `at` にある。

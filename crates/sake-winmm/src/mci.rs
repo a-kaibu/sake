@@ -3,7 +3,6 @@
 //!
 //! 装置は WAVE ([`super::mciwave`]) と動画 ([`super::mcimovie`])。番号は両方で分け合い、最も小さい空いている数を使う。
 
-use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, api, unsupported};
@@ -17,7 +16,8 @@ use super::Winmm;
 use super::api::write_word;
 use sake_winmm_core::code::Code;
 use sake_winmm_core::words::Reach;
-pub(super) use sake_winmm_core::mci::{ALL_DEVICES, MciCase, WAVEAUDIO, is_wave_name, known_type};
+use sake_winmm_core::table;
+pub(super) use sake_winmm_core::mci::{ALL_DEVICES, MciCase, WAVEAUDIO};
 use sake_winmm_core::mci::{Naming, mci_get_device_id_a, mci_get_device_id_w};
 use super::mciwave;
 
@@ -36,14 +36,7 @@ fn naming<'a>(ctx: &'a mut Ctx<'_, '_, Winmm>) -> Naming<'a> {
     Naming { guest: sake::win::step::Guest::new(env, process), devices: &winmm.decks, thread, code_page: core.code_page }
 }
 
-/// プロセスの MCI の状態。
-#[derive(Debug, Default, Save)]
-pub struct Mci {
-    /// 動画の装置を一度でも開こうとした (初めて開けたときだけ最後のエラーが違う)。
-    pub(super) used: bool,
-    /// 開いていない別名への文字列の命令があった (初めてのものだけが最後のエラーを 0 にする)。
-    pub(super) missed: bool,
-}
+pub use sake_winmm_core::table::Mci;
 
 /// 最後のエラーを 0 にして 0 (MCI の成功) を返す。
 ///
@@ -82,7 +75,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, Winmm>, result: Result<(), Code>) -> 
 /// # 契約
 /// - 後: WAVE の装置にも動画の装置にも使っていない、1 から数えて最も小さい数 @test(sake::guests mciwave::the_default_host_matches_windows)
 pub(super) fn lowest_free(winmm: &Winmm) -> Result<u32, End> {
-    (1..u32::MAX).find(|id| !winmm.decks.open(*id) && !winmm.movies.open(*id)).ok_or(state("MCI の装置の番号が尽きた"))
+    table::lowest_free(|id| winmm.decks.open(id), &winmm.movies).ok_or(state("MCI の装置の番号が尽きた"))
 }
 
 /// 構造体の語 `at` に `value` を書く。
@@ -94,29 +87,6 @@ pub(super) fn lowest_free(winmm: &Winmm) -> Result<u32, End> {
 pub(super) fn write_number(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, at: Va, value: u32) -> Result<(), End> {
     let (_, core, env) = ctx.parts();
     if write_word(core.process, env, at.get(), value)? { Ok(()) } else { Err(unsupported(api, WinmmCase::UnwritableMciStruct)) }
-}
-
-/// 名前 `name` を今使えない訳。
-///
-/// # 契約
-/// - 拒む: 使っていない名前なら `None`
-/// - 後: 使っている名前なら、別名 (`alias`) は MCIERR_DUPLICATE_ALIAS、ファイルの名前は MCIERR_DEVICE_OPEN @test(sake::guests mciwave::the_default_host_matches_windows)
-pub(super) fn taken(winmm: &Winmm, name: &str, alias: bool) -> Option<Code> {
-    winmm.decks.named(name).map(|_| if alias { Code::DuplicateAlias } else { Code::DeviceOpen })
-}
-
-/// 種類の名前 `kind` (無ければファイルの拡張子) が WAVE の装置か。
-///
-/// # 契約
-/// - 拒む: 他の装置の種類か、種類の無い他の拡張子 (測っていない) は `Unsupported`
-/// - 後: WAVE なら成功、知らない種類なら MCIERR_INVALID_DEVICE_NAME @test(sake::guests mciwave::the_default_host_matches_windows)
-pub(super) fn wave_kind(api: &'static str, kind: Option<&str>, file: &str) -> Result<Result<(), Code>, End> {
-    match kind {
-        Some(kind) if kind.eq_ignore_ascii_case(WAVEAUDIO) => Ok(Ok(())),
-        Some(kind) if !known_type(kind) => Ok(Err(Code::InvalidDeviceName)),
-        None if is_wave_name(file) => Ok(Ok(())),
-        Some(_) | None => Err(unsupported(api, MciCase::DeviceTypeOrEmptyName)),
-    }
 }
 
 /// 再生を始める。知らせと終わりまでの待ちを一緒に求めたものは測っていない。

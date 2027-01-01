@@ -1,5 +1,6 @@
 //! thread を一歩ずつ進め、止まった訳を処理する。
 
+use sake_linux_core::userns::Ids;
 use sake_linux_core::memory_lock::Allowance;
 use crate::mman::Layout;
 use super::broken;
@@ -8,7 +9,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_process::abort::{Spent, remaining};
 use sake_process::space::Spaces;
-use crate::calls::{self, smallest_stack, since_1970, Interruption};
+use crate::calls::{smallest_stack, since_1970, Interruption};
 use crate::disk::Disk;
 use sake_linux_core::priority::Niceness;
 use crate::end::{End, Signal, Unsupported, state};
@@ -29,26 +30,17 @@ impl<M: Machine> Processes<M> {
     /// - 後: 進めた結果。`Waiting` は [`Options::yields`] のときだけ
     /// - 失敗: 変えうる self, spaces, host, input, disk — 途中まで処理して止まる
     pub fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Progress, End> {
-        self.settle_rings(spaces, host, input, disk)?;
         let mut layouts = std::mem::take(&mut self.layouts);
-        let progress = self.turn(&mut Memories { spaces, layouts: &mut layouts }, host, input, disk, options);
+        let mut memories = Memories { spaces, layouts: &mut layouts };
+        let progress = match self.settle_rings(&mut memories, host, input, disk) {
+            Ok(_) => self.turn(&mut memories, host, input, disk, options),
+            Err(end) => Err(end),
+        };
         self.layouts = layouts;
         let progress = progress?;
         self.release_mapped(disk)?;
         self.release_rings(spaces, disk)?;
         Ok(progress)
-    }
-
-    /// io_uring の待っている要求のうち、終わったものの答えを置く。
-    fn settle_rings<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>) -> Result<(), End> {
-        if !self.rings.waiting() {
-            return Ok(());
-        }
-        // (分け合うメモリはどの空間からも同じに読み書きできる)
-        let Some(&process) = self.layouts.keys().next() else { return Ok(()) };
-        let monotonic = host.now().nanos();
-        let now = calls::instants(monotonic, host.wall());
-        calls::settle_rings(&mut self.rings, (&mut spaces.of(process), disk, input), now)
     }
 
     /// どの空間も写さなくなったファイルを手放し、閉じたことを見張りに知らせる。
@@ -143,7 +135,7 @@ impl<M: Machine> Processes<M> {
                 }
                 Due::Catch(signal, cause) => {
                     let Some(cause) = ringing::delivered(&mut task.process, cause, host.now().nanos()) else { continue };
-                    if let Some(end) = Self::signalled(memories, task, signal, Some(cause))? {
+                    if let Some(end) = Self::signalled(memories, task, signal, Some(cause), disk.users.view(task.process.number()).users)? {
                         return Ok(Step::Over(end));
                     }
                 }
@@ -159,7 +151,7 @@ impl<M: Machine> Processes<M> {
         let mut memory = memories.of(task.placed.process)?;
         // (空間を分け合うプロセスは上限が違いうるので、進めるプロセスの上限にする)
         memory.obey(&task.process.limits);
-        memory.allow_locks(Allowance { limit: task.process.limits.locked_memory(), privileged: task.process.identity(&task.own).user == 0 });
+        memory.allow_locks(Allowance { limit: task.process.limits.locked_memory(), privileged: task.process.identity(&task.own).superuser() });
         // (命令へ戻る前に、他の変更したファイルの内容を映す)
         memory.refresh(&mut disk.files)?;
         let before = host.now().nanos();
@@ -189,15 +181,15 @@ impl<M: Machine> Processes<M> {
                 }
                 M::faulted(&mut task.placed.cpu, &mut memory, at, access)?;
                 let signal = if memory.past_file(at, access) { Signal::BUS } else { Signal::SEGMENTATION };
-                Self::faulted(memories, task, signal)
+                Self::faulted(memories, task, signal, disk.users.view(task.process.number()).users)
             }
-            Stop::Failed(signal) => Self::faulted(memories, task, signal),
+            Stop::Failed(signal) => Self::faulted(memories, task, signal, disk.users.view(task.process.number()).users),
         }
     }
 
     /// 命令の失敗のシグナル `signal` を配って、実行を続けるか終える。
-    pub(super) fn failed(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, signal: Signal) -> Result<Step, End> {
-        match Self::signalled(memories, task, signal, None)? {
+    pub(super) fn failed(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, signal: Signal, users: Ids) -> Result<Step, End> {
+        match Self::signalled(memories, task, signal, None, users)? {
             Some(end) => Ok(Step::Over(end)),
             None => Self::resume(memories, task),
         }
@@ -209,11 +201,11 @@ impl<M: Machine> Processes<M> {
     /// - 拒む: この CPU で移れない関数なら `Unsupported::Handler`
     /// - 後: ゲストの関数が受けるなら、次に実行するのは関数。受けないなら、シグナルでの終わり。枠を置けなければ SIGSEGV を配る @test(handlers_run_like_linux) @test(faults_end_with_the_same_signal_as_linux)
     /// - 失敗: 変えうる memories, task — 枠の一部を書いた後で終わる
-    pub(super) fn signalled(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, mut signal: Signal, mut cause: Option<Cause>) -> Result<Option<End>, End> {
+    pub(super) fn signalled(memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, mut signal: Signal, mut cause: Option<Cause>, users: Ids) -> Result<Option<End>, End> {
         loop {
             let Some(caught) = task.signals.catch(&mut task.process.handlers, signal) else { return Ok(Some(End::Signaled(signal))) };
             let mut memory = memories.of(task.placed.process)?;
-            match M::deliver(&mut task.placed.cpu, &mut memory, &caught, cause)? {
+            match M::deliver(&mut task.placed.cpu, &mut memory, &caught, cause, users)? {
                 Delivered::Entered => {
                     task.signals.entered(&caught);
                     M::returned(&mut task.placed.cpu);

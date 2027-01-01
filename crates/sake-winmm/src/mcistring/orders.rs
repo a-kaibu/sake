@@ -9,7 +9,9 @@ use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
 use sake::win::Reply;
 use super::super::Winmm;
-use super::super::mci::{WAVEAUDIO, fail, play, taken, wave_kind};
+use super::super::mci::{WAVEAUDIO, fail, play};
+use sake_winmm_core::table::{taken, wave_kind};
+use sake::win::step::ended;
 use sake_winmm_core::code::Code;
 use super::super::mciwave::{self, After, Request};
 use sake_winmm_core::words::{Opening, Order};
@@ -61,14 +63,14 @@ pub(super) fn miss(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk) -> Result<Reply, En
 /// - 拒む: WAVE でない種類か拡張子、開けないファイルは `Unsupported`
 /// - 後: 使っている別名は MCIERR_DUPLICATE_ALIAS (最後のエラーを変えない)、知らない種類は MCIERR_INVALID_DEVICE_NAME。waveaudio だけならファイルの無い装置を開き、他はファイルを読んで開く ([`mciwave::open`])。答えは番号の文字 @test(sake::guests mciwave::the_default_host_matches_windows)
 pub(super) fn open_text(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, file: String, Opening { kind, alias }: Opening) -> Result<Reply, End> {
-    if let Some(code) = taken(ctx.dll(), alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
+    if let Some(code) = taken(&ctx.dll().decks, alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
         return talk.reject(ctx, code);
     }
     if kind.is_none() && file.eq_ignore_ascii_case(WAVEAUDIO) {
         let id = mciwave::open_empty(ctx, alias.absent(Absent::Omitted, file))?;
         return talk.answer(ctx, &Said::Number(id));
     }
-    if let Err(code) = wave_kind(talk.api.name, kind.as_deref(), &file)? {
+    if let Err(code) = wave_kind(kind.as_deref(), &file).map_err(|halt| ended(talk.api.name, halt))? {
         return talk.done(ctx, Err(code));
     }
     let (path, full) = needs::wave_file(ctx, talk.api.name, &file)?;

@@ -84,7 +84,7 @@ impl<S: Store> Files<S> {
             },
             From::Current | From::Open(_) => self.tree.current()?,
         };
-        self.tree.find(&self.rules, self.own.identity, start, path.name, end)
+        self.tree.find(&self.rules, self.own, start, path.name, end)
     }
 
     /// 名前の指す、在るもの。
@@ -135,7 +135,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn may(&mut self, path: Path<'_>, want: u16) -> Answer<()> {
         match self.existing(path, true) {
-            Ok(id) => self.tree.permit(id, self.own.identity, want),
+            Ok(id) => self.tree.permit(id, self.own, want),
             Err(Failure::Unnamed(what)) => self.permit_unnamed(what, want),
             Err(other) => Err(other),
         }
@@ -167,7 +167,7 @@ impl<S: Store> Files<S> {
     pub fn enter(&mut self, path: Path<'_>) -> Answer<()> {
         let id = self.existing(path, true)?;
         self.tree.directory(id)?;
-        self.tree.permit(id, self.own.identity, SEARCH)?;
+        self.tree.permit(id, self.own, SEARCH)?;
         let freed = self.tree.stand(self.tree.process(), Some(id))?;
         self.discard(freed)
     }
@@ -181,7 +181,7 @@ impl<S: Store> Files<S> {
     pub fn searchable(&mut self, path: Path<'_>) -> Answer<()> {
         let id = self.existing(path, true)?;
         self.tree.directory(id)?;
-        self.tree.permit(id, self.own.identity, SEARCH)
+        self.tree.permit(id, self.own, SEARCH)
     }
 
     /// 権限を変える。
@@ -269,7 +269,7 @@ impl<S: Store> Files<S> {
             Manner::Xnu => RIGHTS,
             Manner::Linux => RIGHTS | STICKY,
         };
-        self.tree.create(&self.rules, self.own.identity, found, NewBody::Directory, mode & used & !self.own.mask).map(|_| ())
+        self.tree.create(&self.rules, self.own, found, NewBody::Directory, mode & used & !self.own.mask).map(|_| ())
     }
 
     /// 名前をたどって、`special` を作る (mknod)。
@@ -283,10 +283,10 @@ impl<S: Store> Files<S> {
         let mode = mode & (RIGHTS | SET_USER | SET_GROUP | STICKY) & !self.own.mask;
         match special {
             Special::File => self.fill(found, mode).map(|_| ()),
-            Special::Fifo => self.tree.create(&self.rules, self.own.identity, found, NewBody::Fifo, mode).map(|_| ()),
-            Special::Socket => self.tree.create(&self.rules, self.own.identity, found, NewBody::Socket, mode).map(|_| ()),
+            Special::Fifo => self.tree.create(&self.rules, self.own, found, NewBody::Fifo, mode).map(|_| ()),
+            Special::Socket => self.tree.create(&self.rules, self.own, found, NewBody::Socket, mode).map(|_| ()),
             Special::Device => {
-                self.tree.permit(found.parent, self.own.identity, WRITE)?;
+                self.tree.permit(found.parent, self.own, WRITE)?;
                 Err(Refusal::NotPermitted.into())
             }
         }

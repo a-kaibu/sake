@@ -39,6 +39,8 @@ pub enum Outcome {
     },
     /// 他のスレッドを追う呼び出し (ptrace)。
     Trace(Tracing),
+    /// 他のプロセスのメモリとの間で写す (process_vm_readv・process_vm_writev)。
+    Peer(PeerMemory),
     /// プロセスグループとセッションの呼び出し。
     Jobs(JobCall),
     /// 他のプロセスが進んでから、同じ呼び出しを続ける。
@@ -62,6 +64,19 @@ pub struct ToldRead {
     pub at: u64,
     /// 頼まれた長さ。
     pub count: u64,
+}
+
+/// 他のプロセスのメモリとの間で写す範囲。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PeerMemory {
+    /// 相手のスレッドの番号。
+    pub process: u32,
+    /// 呼んだプロセスの範囲。
+    pub local: Vec<(u64, u64)>,
+    /// 相手の範囲。
+    pub remote: Vec<(u64, u64)>,
+    /// 呼んだプロセスから相手へ写す。
+    pub write: bool,
 }
 
 /// `ptrace` の引数。

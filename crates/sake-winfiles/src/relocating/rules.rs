@@ -4,7 +4,7 @@ use sake_host::{FoldedPath, StorageError};
 use sake_kernel32_core::files::attributes::{Attributes, Marks};
 use sake_winapi::error::WinError;
 
-use crate::files::{Access, Opening, Share};
+use crate::files::{Access, Obstacle, Opening, Share};
 
 /// MOVEFILE_REPLACE_EXISTING。
 const MOVEFILE_REPLACE_EXISTING: u32 = 0x1;
@@ -104,3 +104,12 @@ pub const SOURCE: Opening = Opening { access: Access::READ, share: Share { read:
 
 /// CopyFileA が先を開くときに許す共有 (読んでいる他のハンドルがあっても書く、copy.open_target_shared)。
 pub const TARGET: Opening = Opening { access: Access::WRITE, share: Share { read: true, write: true, delete: false }, vanishes: false };
+
+/// 写しが開いたハンドルと衝突するのが、元でなく先だけか。
+///
+/// # 契約
+/// - 後: 元に衝突が無く先に有れば真 @test(prop_only_the_target_is_blamed_when_the_source_is_free)
+#[must_use]
+pub const fn only_target_blocked(source: Option<Obstacle>, target: Option<Obstacle>) -> bool {
+    source.is_none() && target.is_some()
+}
