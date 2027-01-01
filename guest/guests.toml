@@ -18359,4 +18359,9 @@ name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "playstate"
+about = "SetMetaFileBitsEx が受けるバイト列と、PlayMetaFile の戻り値と再生の後の DC の状態。引数は固定の場面なので、性質試験は作らない。"
+golden = true
 behaviors = "none"
