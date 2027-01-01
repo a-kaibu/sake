@@ -81,6 +81,22 @@ impl Plane {
         [self.constant.to_bits(), self.across.to_bits(), self.down.to_bits()]
     }
 
+    /// 右と下の 1 画素での変化。
+    ///
+    /// # 契約
+    /// - 後: 平面の傾き @test(sake::guests d3d11bias::the_default_host_matches_windows)
+    pub(crate) const fn steps(&self) -> [f32; 2] {
+        [self.across, self.down]
+    }
+
+    /// 全ての位置の値に `amount` を足す。
+    ///
+    /// # 契約
+    /// - 後: 元にする値だけが `amount` 増える @test(sake::guests d3d11bias::the_default_host_matches_windows)
+    pub(crate) fn lift(&mut self, amount: f32) {
+        self.constant += amount;
+    }
+
     /// 画素 (`x`, `y`) の値。
     ///
     /// # 契約

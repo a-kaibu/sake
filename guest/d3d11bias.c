@@ -99,7 +99,7 @@ void entry(void) {
         for (at = 0; at < MANY(PICKED); at++) {
             more(PICKED[at], PLANES[0], &into, &deep);
         }
-        must("deep_", compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, "deep_", "ps_5_0", 0, 0, &code, &errors));
+        must("deep_", compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, "deep_", "ps_4_0", 0, 0, &code, &errors));
         written = shader(SLOT(BLOB_DATA, code, 3)(code), SLOT(BLOB_SIZE, code, 4)(code));
         use(written);
         put("written\r\n");

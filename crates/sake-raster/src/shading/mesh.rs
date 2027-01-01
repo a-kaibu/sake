@@ -6,11 +6,13 @@
 //!   外の頂点へ向けて補間する。
 //! - 頂点の位置は w で割って描く範囲へ写し、1/256 画素へ、半分は偶数へ丸める。画素の値の平面は丸めた位置から求める。
 //! - 頂点の値は 1/w を掛けて平面にし、画素ごとに 1/w の平面で割る。
+//! - 深さの偏り ([`Bias`]) は、切った後の三角形ごとに深さの平面へ足す。
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use crate::drawing::{Outline, Plane};
 use crate::geom::edge;
+use super::bias::Bias;
 use super::math;
 use crate::single::{narrow, nearest_f32, trunc_i32};
 
@@ -173,7 +175,7 @@ impl Face {
     /// # 契約
     /// - 拒む: 面積が無いか、向きが `cull` なら `None`
     /// - 後: 覆う画素と平面 @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    fn new([a, b, c]: [&Spot; 3], cull: Cull) -> Option<Self> {
+    fn new([a, b, c]: [&Spot; 3], cull: Cull, bias: &Bias) -> Option<Self> {
         let area = edge(a.at().into(), b.at().into(), c.at().into());
         let clockwise = area > 0;
         if area == 0 || cull == (if clockwise { Cull::Clockwise } else { Cull::Counter }) {
@@ -183,10 +185,16 @@ impl Face {
         let (places, twice) = (spots.map(|spot| spot.grid.map(|at| at / 256.0)), nearest_f32(area.saturating_abs()) / 65536.0);
         let plane = |values: [f32; 3]| Plane::new(places, twice, values);
         let flat = spots.iter().all(|spot| spot.inverse == 1.0);
+        let mut depth = plane(spots.map(|spot| spot.depth));
+        let amount = bias.amount(a.depth.max(b.depth).max(c.depth), depth.steps());
+        // 偏りが無ければ平面に触れない。
+        if amount != 0.0 {
+            depth.lift(amount);
+        }
         Some(Face {
             outline: Outline(spots.map(Spot::at)),
             inverse: (!flat).then(|| plane(spots.map(|spot| spot.inverse))),
-            depth: plane(spots.map(|spot| spot.depth)),
+            depth,
             values: (0..a.values.len()).map(|at| plane(spots.map(|spot| math::real(spot.values.get(at).copied().absent(Absent::PastEnd, 0.0).to_bits())))).collect(),
             clockwise,
         })
@@ -201,11 +209,11 @@ fn leads([x, y]: [f32; 2], [left, bottom]: [f32; 2]) -> bool {
     x < left || (x == left && y > bottom)
 }
 
-/// 頂点 `corners` の三角形を、範囲 `view` で切って塗る三角形に分けたもの。`clips` は手前と奥でも切るか。
+/// 頂点 `corners` の三角形を、範囲 `view` で切って塗る三角形に分けたもの。`raster` は塗らない向き・手前と奥でも切るか・深さの偏り。
 ///
 /// # 契約
 /// - 後: 冒頭の規則の三角形。全ての頂点が同じ端の外か、位置が数でなければ無い @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clips: bool) -> Vec<Face> {
+pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, (cull, clips, bias): (Cull, bool, &Bias)) -> Vec<Face> {
     let first = if clips { 0 } else { 2 };
     let mut points: Vec<Point> = corners.iter().map(Point::of).collect();
     if points.iter().flat_map(|point| point.depths).any(f32::is_nan) {
@@ -229,7 +237,7 @@ pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clip
         }
     }
     let Some((base, rest)) = spots.split_first() else { return Vec::new() };
-    rest.windows(2).filter_map(|pair| if let [here, next] = pair { Face::new([base, here, next], cull) } else { None }).collect()
+    rest.windows(2).filter_map(|pair| if let [here, next] = pair { Face::new([base, here, next], cull, bias) } else { None }).collect()
 }
 
 #[cfg(test)]
@@ -248,7 +256,7 @@ mod tests {
             let corners = |scale: f32| positions.map(|[x, y, z, w]| Corner { position: [x / scale, y / scale, z, w], values: &[] });
             let covered = |view: &Viewport, scale: f32, shift: i64| {
                 let mut count = [[0u8; 16]; 16];
-                for face in faces(&corners(scale), view, Cull::None, true) {
+                for face in faces(&corners(scale), view, (Cull::None, true, &Bias::default())) {
                     for (row, y) in count.iter_mut().zip(0..) {
                         let span = face.outline.span(y - shift, 48);
                         for (cell, x) in row.iter_mut().zip(0..) {
