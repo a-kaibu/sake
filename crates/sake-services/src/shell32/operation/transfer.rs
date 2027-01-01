@@ -9,7 +9,7 @@ use sake_kernel32::shellfile;
 use sake_shell32_core::fileop::pairing::{Lists, Pairing, Situation, into_directory, split_leaf};
 use sake_shell32_core::fileop::{self, Function, Question};
 
-use super::run::{Run, Source, leaf, parents};
+use super::run::{Run, Source, Stop, leaf, parents};
 use super::{DIRECTORY_ONTO_FILE, INTO_ITSELF, MOVE_INTO_ITSELF, INVALID_NAME, MISSING, MOVE_ONTO_FILE, NOT_A_DIRECTORY, SAME_DIRECTORY, SAME_FILE};
 use crate::shell32::cases::Shell32Case;
 use crate::shell32::Shell32;
@@ -41,7 +41,7 @@ impl Destination {
 impl Run {
     /// 写すか移す。行き先がディレクトリの中になるなら、元を調べる前にディレクトリを作る (guest/shfileop.golden の
     /// copy uneven・copy one wild)。
-    pub(super) fn transfer(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, from: &[Vec<u16>], to: Option<Vec<Vec<u16>>>) -> Result<u32, End> {
+    pub(super) fn transfer(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, from: &[Vec<u16>], to: Option<Vec<Vec<u16>>>) -> Result<u32, Stop> {
         if from.is_empty() {
             return Ok(0);
         }
@@ -88,7 +88,7 @@ impl Run {
     }
 
     /// 元の名前ごとの行き先。`to` は一つ以上ある。行き先を決められなければ戻り値の番号。
-    fn destinations(&self, ctx: &mut Ctx<'_, '_, Shell32>, from: &[Vec<u16>], to: &[Vec<u16>]) -> Result<Result<Vec<Destination>, u32>, End> {
+    fn destinations(&self, ctx: &mut Ctx<'_, '_, Shell32>, from: &[Vec<u16>], to: &[Vec<u16>]) -> Result<Result<Vec<Destination>, u32>, Stop> {
         let pairing = Lists { from, to }.pairing(self.flags);
         let api = self.api;
         let mut destinations = Vec::with_capacity(from.len());
@@ -100,7 +100,7 @@ impl Run {
             let Some(to_name) = to_name else {
                 // 並びの終わりの空の名前は今のディレクトリ。その先は並びの後ろのメモリを読むことになる。
                 if index > to.len() {
-                    return Err(unsupported(api, Shell32Case::FileOperationShape));
+                    return Err(Stop::End(unsupported(api, Shell32Case::FileOperationShape)));
                 }
                 destinations.push(Destination::Into(shellfile::current(&ctx.base())));
                 continue;
@@ -137,7 +137,7 @@ impl Run {
     }
 
     /// 一つの元 `source` を `target` へ置く (途中のディレクトリは作る)。
-    fn place(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, source: &Source, mut target: HostPath) -> Result<u32, End> {
+    fn place(&mut self, ctx: &mut Ctx<'_, '_, Shell32>, function: Function, source: &Source, mut target: HostPath) -> Result<u32, Stop> {
         let same = source.path.folded() == target.folded();
         let renaming = self.flags.rename_on_collision();
         if same {
@@ -183,7 +183,7 @@ impl Run {
         match function {
             Function::Copy => self.copy(ctx, &source.path, source.kind, &target)?,
             Function::Move => self.shift(ctx, &source.path, source.kind, &target)?,
-            Function::Delete | Function::Rename => return Err(sake::win::state("写しと移しでない操作")),
+            Function::Delete | Function::Rename => return Err(Stop::End(sake::win::state("写しと移しでない操作"))),
         }
         Ok(0)
     }

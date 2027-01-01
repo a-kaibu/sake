@@ -20,7 +20,7 @@ use crate::mman::Waits;
 use crate::errno::Errno;
 use super::options::{Options, clocks, Memories, Step};
 use crate::run::table::{Pending, Task};
-use super::scheduling::Setting;
+use super::scheduling::{Asked, Setting};
 use super::{Processes, failure, broken};
 
 impl<M: Machine> Processes<M> {
@@ -33,7 +33,7 @@ impl<M: Machine> Processes<M> {
     pub(super) fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
         // (追われて中断した時間の待ちは、restart_syscall で元の呼び出しを続ける)
         let (request, resumed) = match (request.number, task.own.resumable) {
-            (0, Some((original, waits))) => (original, Some(waits)),
+            (number, Some((original, waits))) if number == M::RESTART_CALL => (original, Some(waits)),
             _ => (request, resumed),
         };
         if let Some(form) = M::returning(request.number) {
@@ -206,6 +206,7 @@ impl<M: Machine> Processes<M> {
                 }
                 Err(errno) => failure(errno),
             },
+            SchedulerCall::Policy { query, first, second, third } => self.scheduling_policy(memories, task, Asked { query, first, second, third, call })?,
             SchedulerCall::Attributes(wanted) => self.scheduling_attributes(memories, task, wanted)?,
             SchedulerCall::SetAttributes { process, at, flags } => self.set_attributes(memories, task, Setting { process, at, flags, call })?,
             // (持ち分を使い切ったことにして、待っている相手に順番を譲る)

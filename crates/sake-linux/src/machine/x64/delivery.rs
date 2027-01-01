@@ -42,7 +42,7 @@ fn clear_math(cpu: &mut Cpu) -> Result<(), End> {
 
 /// sigcontext に書くもの。
 fn saved_context(state: &State, math: u64) -> Context {
-    let State { cpu, exception } = state;
+    let State { cpu, exception, .. } = state;
     let mut general = [0; frame64::GENERAL];
     for (slot, value) in general.iter_mut().zip(GENERAL.iter().map(|reg| cpu.reg(*reg)).chain([cpu.rip])) {
         *slot = value;

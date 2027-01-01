@@ -69,6 +69,12 @@ mod messaging {
         assert_eq!(execute("objc", false), recorded("objc"));
     }
 
+    /// 構造体を返すメッセージ: 呼び出し元のメモリに返す大きい物とレジスタに返す小さい物、`super`、`nil` へ送ると書かないこと。
+    #[test]
+    fn structures_are_returned_as_on_macos() {
+        assert_eq!(execute("stret", false), recorded("stret"));
+    }
+
     /// ARC: 戻り値は自動解放せずに手渡され、書き換えた強い参照はその場で、残りは `.cxx_destruct` で手放される。
     #[test]
     fn strong_references_are_released() {

@@ -22,15 +22,23 @@ pub enum Priority {
     AboveNormal,
     /// THREAD_PRIORITY_HIGHEST。
     Highest,
-    /// "Audio" の仕事 (avrt) に入ったスレッドの優先度 13。SetThreadPriority では置けない。
-    AudioTask,
+    /// 仕事 (avrt) に入ったスレッドの優先度 11 ("Games")。ここから [`Priority::Mmcss18`] までは SetThreadPriority では置けない。
+    Mmcss11,
+    /// 仕事に入ったスレッドの優先度 12 ("Playback")。
+    Mmcss12,
+    /// 仕事に入ったスレッドの優先度 13 ("Audio"・"Distribution")。
+    Mmcss13,
+    /// 仕事に入ったスレッドの優先度 14 ("Capture"・"Window Manager")。
+    Mmcss14,
     /// THREAD_PRIORITY_TIME_CRITICAL。
     TimeCritical,
+    /// 仕事に入ったスレッドの優先度 18 ("DisplayPostProcessing")。
+    Mmcss18,
 }
 
 impl Priority {
     /// 全ての優先度。
-    pub const ALL: [Priority; 8] = [Priority::Idle, Priority::Lowest, Priority::BelowNormal, Priority::Normal, Priority::AboveNormal, Priority::Highest, Priority::AudioTask, Priority::TimeCritical];
+    pub const ALL: [Priority; 12] = [Priority::Idle, Priority::Lowest, Priority::BelowNormal, Priority::Normal, Priority::AboveNormal, Priority::Highest, Priority::Mmcss11, Priority::Mmcss12, Priority::Mmcss13, Priority::Mmcss14, Priority::TimeCritical, Priority::Mmcss18];
 
     /// ゲストの語 `word` の優先度。
     ///
@@ -64,7 +72,11 @@ impl Priority {
             Priority::Normal => 0,
             Priority::AboveNormal => 1,
             Priority::Highest => 2,
-            Priority::AudioTask => 13,
+            Priority::Mmcss11 => 11,
+            Priority::Mmcss12 => 12,
+            Priority::Mmcss13 => 13,
+            Priority::Mmcss14 => 14,
+            Priority::Mmcss18 => 18,
             Priority::TimeCritical => 15,
         };
         value.cast_unsigned()

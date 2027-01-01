@@ -9,7 +9,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::rules::{SOURCE, TARGET, USER_MAPPED_FILE, copied, copy_error, guarded};
+use super::rules::{SOURCE, TARGET, USER_MAPPED_FILE, copied, copy_error, guarded, only_target_blocked};
 use super::{Pair, Relocating, TRUE, answer, length_before, length_of, read_pair, refused, same_file};
 use crate::changing::rules::{Doing, permits};
 use crate::files::{Span, Usage, obstacle_error};
@@ -33,6 +33,27 @@ fn refusal(state: &mut dyn Relocating, pair: &Pair, fail: bool) -> Result<Option
         return Ok(Some(USER_MAPPED_FILE));
     }
     Ok(None)
+}
+
+/// 写しが開いたハンドルと衝突するのは、元でなく先か (SHFileOperation は、先の衝突を別の番号にする。guest/shlocked.golden の copy.*)。
+///
+/// # 契約
+/// - 後: 元は衝突せず先が衝突すれば真 @test(sake::guests shlocked::the_default_host_matches_windows)
+pub fn target_held(state: &mut dyn Relocating, pair: &Pair) -> bool {
+    let (from, to) = (pair.from.folded(), pair.to.folded());
+    let source = state.obstacle(&from, SOURCE);
+    let target = state.obstacle(&to, TARGET);
+    only_target_blocked(source, target)
+}
+
+/// 道筋 `pair.from` のディレクトリの中のファイルを開いているか (MoveFile は ERROR_ACCESS_DENIED、SHFileOperation は 0x20。
+/// guest/shlocked.golden の move directory with held)。
+///
+/// # 契約
+/// - 後: 中のファイルを開いていれば真 @test(sake::guests shlocked::the_default_host_matches_windows)
+pub fn source_held_below(state: &mut dyn Relocating, pair: &Pair) -> bool {
+    let from = pair.from.folded();
+    state.table().held_below(&from)
 }
 
 /// 道筋 `pair.from` のファイルの中身を `pair.to` へ写す (`fail` なら先が在れば写さない)。

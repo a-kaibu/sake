@@ -171,7 +171,7 @@ impl Portable for VaList {
 crate::portable_low! {
     Hdc, Hwnd, Index, WindowWord, Handle, AccessMask, Bool32, Capacity,
     CodePageNumber, DataLength, GpBrush, GpFamily, GpCollection, GpFont, GpImage, ExceptionCode, ExitNumber, Flags, WorkOrder, HeapHandle, Hglobal, Hinstance,
-    Hrsrc, Psid, Psd, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
+    Hfile, Hrsrc, Psid, Psd, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
     ErrorCode, HostLong, HostShort, InAddr, WsaVersion,
     AddressFamily, SocketKind, Protocol, SocketHandle, SockOptLevel, SockOptName, IoctlCode,
     ProcessNumber, SeekOrigin, Hkey, ValueType, Reserved, Options, Protection, AlgorithmId,

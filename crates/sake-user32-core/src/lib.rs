@@ -177,6 +177,7 @@ pub mod tableask;
 pub mod stretched;
 pub mod styles;
 pub mod switches;
+pub mod sysmetrics;
 pub mod tab;
 pub mod theme;
 pub mod tabbing;

@@ -804,3 +804,18 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - `SetDeviceGammaRamp` に今の表 (i*257) を渡すと DC には 1 で最後のエラーを 0 にする。NULL の DC は 0 で何も変えない。ブラシは 0 で最後のエラーを 0 にする。NULL の表は ERROR_INVALID_PARAMETER。
 - `ColorMatchToTarget` は DC にもブラシにも 0 とエラー 2018、NULL の DC は ERROR_INVALID_PARAMETER (ICM を切った状態)。
 - `ResetDCA(dc, NULL)` は 0。DC には最後のエラーを変えず、DC でないハンドルは ERROR_INVALID_HANDLE。
+
+## WMF の再生 (guest/playstate.golden・guest/playdraw.golden、CI の Windows、2027-01-01)
+
+`SetMetaFileBitsEx`:
+
+- 18 バイトより短いバイト列と、種類が 1 と 2 のほか、見出しが 9 語でない、版が 0x100 と 0x300 のほかは NULL と ERROR_INVALID_DATA。
+- 終わりのレコードまで無ければ NULL で、最後のエラーは変えない。終わりより後ろのバイトは持たない。
+- 見出しの大きさの欄は、持つ長さの半分にする。種類 2 は 1 にする。最初のレコードの長さが壊れたバイト列は、渡した全部を持つ。
+
+`PlayMetaFile`:
+
+- 戻り値は TRUE。閉じた WMF でないハンドルは FALSE と ERROR_INVALID_HANDLE、DC でないハンドルは FALSE で最後のエラーを変えない。最初のレコードの長さが壊れた WMF は何もせず FALSE。
+- 定めの無い番号のレコード、無い番号の選択と削除、表に空きの無いオブジェクトの作成、戻す先の無い `RestoreDC` は何もせずに続ける。
+- 再生の前に積んだ状態を戻した後は、次のレコードを行わず FALSE。そのレコードが終わりなら TRUE。
+- 再生の後は、始めに選んでいたペンとブラシに戻る。写像、色、ROP2、背景の形などはレコードが置いたまま残り、`SaveDC` は積んだまま残る。

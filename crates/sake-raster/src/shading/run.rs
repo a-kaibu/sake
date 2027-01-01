@@ -20,6 +20,7 @@ use super::compute::Bank;
 use super::math;
 use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source, Space, Atomic, Exit, TexelLoad, Form};
 mod access;
+mod bits;
 
 /// 一度に進める数。
 pub(super) const LANES: usize = 16;

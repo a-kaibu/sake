@@ -35,7 +35,7 @@ proptest! {
         if font == 0 {
             prop_assert_eq!(asked, Ok(Answer::new(E_INVALIDARG)));
             prop_assert_eq!(written, vec![0; 92]);
-        } else if let Some(found) = logfont(table.0) {
+        } else if let Some(found) = logfont(&WESTERN, table.0) {
             prop_assert_eq!(asked, Ok(Answer::new(S_OK)));
             prop_assert_eq!(&written[16..20], &found.weight.to_le_bytes()[..]);
             prop_assert_eq!(written[20], found.italic);
@@ -55,7 +55,7 @@ proptest! {
         } else if face == 0 {
             prop_assert_eq!(asked, Ok(Answer::new(E_INVALIDARG)));
             prop_assert_eq!(read(&memory, OUT, 92), vec![0; 92]);
-        } else if let Some(found) = logfont(table.0) {
+        } else if let Some(found) = logfont(&WESTERN, table.0) {
             prop_assert_eq!(asked, Ok(Answer::new(S_OK)));
             prop_assert_eq!(&read(&memory, OUT, 92)[16..20], &found.weight.to_le_bytes()[..]);
         }
