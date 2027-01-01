@@ -71,14 +71,8 @@ impl<'a> Tables<'a> {
         if entry.encoding & MODE == DWARF {
             return self.described(Sought::Offset(entry.encoding & OFFSET));
         }
-        let lsda = match entry.lsda {
-            Some(lsda) => Some(Personality::At(at(lsda))),
-            None => None,
-        };
-        let personality = match entry.personality {
-            Some(slot) => Some(Personality::Through(at(slot))),
-            None => None,
-        };
+        let lsda = entry.lsda.map(|lsda| Personality::At(at(lsda)));
+        let personality = entry.personality.map(|slot| Personality::Through(at(slot)));
         Ok(Some(Frame { start: at(entry.start), lsda, personality, how: How::Compact(entry.encoding) }))
     }
 
