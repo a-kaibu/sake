@@ -8,6 +8,7 @@ use crate::errno::Errno;
 
 /// 要求の判断と probe の性質。
 mod judging;
+mod timing;
 
 /// 列の中の位置。
 fn index(at: impl TryInto<usize>) -> usize {
