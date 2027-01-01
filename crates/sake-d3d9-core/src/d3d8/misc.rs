@@ -62,15 +62,6 @@ pub fn get_available_texture_mem<K: Deviced>(state: Odds<'_, K>, (this,): (ComOb
     told(state.objects, this, TEXTURE_MEMORY)
 }
 
-/// IDirect3DDevice8::ResourceManagerDiscardBytes — 中身はいつもゲストかホストのメモリにあり、捨てる写しは無い。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でなければ止まる
-/// - 後: D3D_OK @test(tests::the_fixed_answers)
-pub fn resource_manager_discard_bytes<K: Deviced>(state: Odds<'_, K>, (this, _bytes): (ComObject, DataLength)) -> Result<Answer, Halt> {
-    told(state.objects, this, D3D_OK)
-}
-
 /// IDirect3DDevice8::DeletePatch — 描いた曲面は無い。
 ///
 /// # 契約

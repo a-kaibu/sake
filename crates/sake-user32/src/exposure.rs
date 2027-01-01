@@ -57,6 +57,22 @@ fn renew_tree(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<(), End> {
     Ok(())
 }
 
+/// 大きさを替えた `hwnd` を、その場で描かずに次の WM_PAINT で消去と枠から描くものにする。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: その場で描くための枠の領域を忘れ、更新の領域があれば消去と枠の描き直しを残す @test(sake::guests movedirty::the_default_host_matches_windows)
+pub(super) fn postponed(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
+    user.exposed.remove(&hwnd);
+    let dirty = user.dirty(hwnd);
+    let window = user.window(hwnd.0).ok_or(state("描き直す子が無い"))?;
+    let frames = framed(window, user.roles.of(hwnd)) && dirty;
+    let paint = user.paints.get_mut(hwnd).ok_or(state("描き直す子が無い"))?;
+    paint.erase |= dirty;
+    paint.border.shown(frames);
+    Ok(())
+}
+
 /// ウィンドウ `hwnd` の画面の座標の範囲と、親。
 ///
 /// # 契約

@@ -40,8 +40,15 @@ impl Preprocessing {
             Stage::Closing(outcome) => self.advance(guest, outcome),
             Stage::Opening => {
                 let returned = got.returned()?;
-                let word = |at: usize| returned.blocks.get(at).and_then(|bytes| bytes.first_chunk::<4>()).map(|bytes| u32::from_le_bytes(*bytes)).ok_or(broken("取り込みの答え"));
-                let (place, size) = (word(1)?, word(2)?);
+                let block = |at: usize| returned.blocks.get(at).ok_or(broken("取り込みの答え"));
+                // 取り込みが渡すのは中身の番地 (番地の幅) とバイト数 (UINT)。名前の中身は一つ目。
+                let place = block(1)?;
+                let place = match self.word {
+                    Word::Narrow => place.first_chunk::<4>().map(|bytes| u32::from_le_bytes(*bytes)),
+                    Word::Wide => place.first_chunk::<8>().and_then(|bytes| u32::try_from(u64::from_le_bytes(*bytes)).ok()),
+                }
+                .ok_or(broken("取り込みの中身の番地"))?;
+                let size = block(2)?.first_chunk::<4>().map(|bytes| u32::from_le_bytes(*bytes)).ok_or(broken("取り込みのバイト数"))?;
                 let text = if returned.value.cast_signed() < 0 {
                     None
                 } else {
@@ -59,12 +66,12 @@ impl Preprocessing {
             Stage::Finishing(outcome) => self.finish(guest, outcome),
             Stage::Coding { answer, errors } => {
                 let blob = got.word()?.ok_or(broken("答えの ID3DBlob"))?;
-                guest.write(self.code, &blob.to_le_bytes())?;
+                guest.write(self.code.at(), &self.code.encoded(blob))?;
                 self.explain(guest, answer, &errors)
             }
             Stage::Explaining { answer } => {
                 let blob = got.word()?.ok_or(broken("誤りの文の ID3DBlob"))?;
-                guest.write(self.errors, &blob.to_le_bytes())?;
+                guest.write(self.errors.at(), &self.errors.encoded(blob))?;
                 done(answer)
             }
         }
@@ -88,7 +95,7 @@ impl Preprocessing {
             if place == 0 {
                 continue;
             }
-            let target = method_at(guest, ComObject(object), CLOSE, Word::Narrow)?;
+            let target = method_at(guest, ComObject(object), CLOSE, self.word)?;
             return self.wait(Stage::Closing(outcome), Work::At(target, vec![Argument::Value(object), Argument::Value(place)]));
         }
         let Verdict::Open(Request { name, system, parent }) = outcome.verdict else { return self.wait(Stage::Finishing(outcome), Work::ClearError) };
@@ -99,8 +106,9 @@ impl Preprocessing {
                     None => 0,
                 };
                 let name = Argument::Block([name.as_slice(), b"\0"].concat());
-                let args = vec![Argument::Value(object), Argument::Value(u32::from(system)), name, Argument::Value(parent), Argument::Block(vec![0; 4]), Argument::Block(vec![0; 4])];
-                let target = method_at(guest, ComObject(object), OPEN, Word::Narrow)?;
+                let place = vec![0; usize::from(self.word == Word::Wide).wrapping_mul(4).wrapping_add(4)];
+                let args = vec![Argument::Value(object), Argument::Value(u32::from(system)), name, Argument::Value(parent), Argument::Block(place), Argument::Block(vec![0; 4])];
+                let target = method_at(guest, ComObject(object), OPEN, self.word)?;
                 self.wait(Stage::Opening, Work::At(target, args))
             }
             Handler::Standard | Handler::Absent => {
@@ -135,7 +143,7 @@ impl Preprocessing {
         let (answer, code, silent) = match verdict {
             Verdict::Done(text) => (S_OK, Some(text), false),
             // 容器の出力先は、文の出力先と違って省ける
-            Verdict::Made { result, code } => (result, code.filter(|_| self.code.get() != 0), false),
+            Verdict::Made { result, code } => (result, code.filter(|_| self.code.at().get() != 0), false),
             Verdict::Defines => (BAD_DEFINES, None, false),
             Verdict::Failed => (E_FAIL, None, false),
             Verdict::Invalid => (E_INVALIDARG, None, true),
@@ -151,11 +159,11 @@ impl Preprocessing {
 
     /// 誤りの文を書いて答える。誤りの文が無ければ NULL を書く。
     fn explain(self, guest: &mut Guest<'_>, answer: u32, errors: &[u8]) -> Moved {
-        if self.errors.get() == 0 {
+        if self.errors.at().get() == 0 {
             return done(answer);
         }
         if errors.is_empty() {
-            guest.write(self.errors, &[0; 4])?;
+            guest.write(self.errors.at(), &self.errors.encoded(0))?;
             return done(answer);
         }
         self.wait(Stage::Explaining { answer }, Work::Blob([errors, b"\0"].concat()))

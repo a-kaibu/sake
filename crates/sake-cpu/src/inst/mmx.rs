@@ -45,6 +45,9 @@ pub enum MmCount {
     Mm(Mm),
 }
 
+mod ssse3;
+pub use self::ssse3::Ssse3;
+
 /// MMX の命令。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mmx {
@@ -191,6 +194,15 @@ pub enum Mmx {
         /// 読む XMM かメモリ。
         src: Xmm,
     },
+    /// SSSE3 の演算の MMX の形。
+    Ssse3 {
+        /// 演算。
+        op: Ssse3,
+        /// 一つ目のオペランドと結果。
+        dst: RegBits,
+        /// 二つ目のオペランド。
+        src: Mm,
+    },
     /// EMMS: x87 の全てのレジスタを空きにする。
     Empty,
 }
@@ -220,7 +232,8 @@ impl Mmx {
             | Mmx::ToXmm { .. }
             | Mmx::FromXmm { .. }
             | Mmx::FromInts { src: Mm::Reg(_), .. }
-            | Mmx::ToInts { .. } => true,
+            | Mmx::ToInts { .. }
+            | Mmx::Ssse3 { .. } => true,
         }
     }
 
@@ -242,6 +255,7 @@ impl Mmx {
             Mmx::Mix { op, dst, src } => Mmx::Mix { op, dst, src: src.at_address(addr) },
             Mmx::Shift { op, lane, dst, count: MmCount::Mm(src) } => Mmx::Shift { op, lane, dst, count: MmCount::Mm(src.at_address(addr)) },
             Mmx::Shuffle { order, dst, src } => Mmx::Shuffle { order, dst, src: src.at_address(addr) },
+            Mmx::Ssse3 { op, dst, src } => Mmx::Ssse3 { op, dst, src: src.at_address(addr) },
             Mmx::MaskedStore { src, mask, at: _ } => Mmx::MaskedStore { src, mask, at: mem },
             Mmx::FromInts { size, dst, src } => Mmx::FromInts { size, dst, src: src.at_address(addr) },
             Mmx::ToInts { size, truncate, dst, src: Xmm::Mem(_) } => Mmx::ToInts { size, truncate, dst, src: Xmm::Mem(mem) },

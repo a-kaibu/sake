@@ -161,6 +161,7 @@ pub const fn faulted(fault: Fault) -> Refusal {
         Fault::Memory => Refusal::OutOfMemory,
         Fault::Nothing => Refusal::FrameMissing,
         Fault::Range => Refusal::ValueOutOfRange,
+        Fault::Buffer => Refusal::InsufficientBuffer,
         Fault::MetadataHeader => Refusal::BadMetadataHeader,
         Fault::MetadataShape => Refusal::BadMetadataShape,
         Fault::Failed => Refusal::Failed,
