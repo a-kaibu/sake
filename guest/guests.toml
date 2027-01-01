@@ -5705,6 +5705,21 @@ codepage = 1252
 
 
 [[guest]]
+name = "datafile"
+about = "LoadLibraryExW でデータとして読み込んだモジュールの、ハンドルと資源の引き方と放し方を確かめるゲスト (`guest/datafile.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64datafile"
+about = "LoadLibraryExW でデータとして読み込んだモジュールの、ハンドルと資源の引き方と放し方を確かめるゲスト (`guest/datafile.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "loadplug"
 about = "実行中にゲストの DLL を完全な名前で読み込み、放す (LoadLibraryExA の LOAD_WITH_ALTERED_SEARCH_PATH・LoadLibraryA・FreeLibrary) ことを確かめるゲスト (`guest/loadplug.c`)。読み込む DLL (plugbase・plugtop・plugfail・plugside・plugwide) は資源に持ち、自分で書き出す。"
 golden = true

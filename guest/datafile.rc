@@ -1,0 +1,9 @@
+// guest/datafile.c の資源: データとして読み込んで引く TEXTINCLUDE。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+7 TEXTINCLUDE
+BEGIN
+    "sake datafile resource\0"
+END
