@@ -1640,6 +1640,7 @@ static sword polled(sword fd) {
 #include "uring_time.h"
 #include "uring_poll.h"
 #include "uring_net.h"
+#include "uring_events.h"
 #include "limits.h"
 #include "tcpoptions.h"
 #include "filesize.h"
@@ -5582,6 +5583,7 @@ int start(word *stack) {
     else if (same(scene, "ring_times")) ring_times();
     else if (same(scene, "ring_polls")) ring_polls();
     else if (same(scene, "ring_sockets")) ring_sockets();
+    else if (same(scene, "ring_events")) ring_events();
     else if (same(scene, "ring_orphans")) ring_orphans();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();

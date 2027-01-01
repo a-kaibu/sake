@@ -5,7 +5,6 @@ use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake_winmm_core::mci::MciCase;
 use sake::win::api::unsupported;
-use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake_kernel32::folders::Chars;
 use sake::win::Reply;
@@ -42,7 +41,7 @@ pub(super) fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, char
         (true | false, true) => return Err(unsupported(api, MciCase::UnmeasuredMciFlags)),
     };
     if kind.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case(mcimovie::MPEGVIDEO)) {
-        return if chars == Chars::Ansi && flags == OPEN_ELEMENT | OPEN_TYPE { mcimovie::open(ctx, element, at) } else { Err(unsupported(api, WinmmCase::WideMovieCommand)) };
+        return if chars == Chars::Ansi && flags == OPEN_ELEMENT | OPEN_TYPE { mcimovie::open(ctx, element, at) } else { Err(unsupported(api, MciCase::WideMovieCommand)) };
     }
     let file = match needs::command_text(ctx, api, element, chars)? {
         Ok(text) => text,

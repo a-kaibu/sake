@@ -135,6 +135,15 @@ impl Window {
     pub const fn visible(&self) -> bool {
         self.seat.visible
     }
+
+    /// 最小化してあるか (WS_MINIMIZE)。
+    ///
+    /// # 契約
+    /// - 後: 様式に WS_MINIMIZE があれば `true` @test(sake::guests d2dfail::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn minimized(&self) -> bool {
+        self.style & crate::styles::WS_MINIMIZE != 0
+    }
 }
 
 impl From<NewWindow> for Window {

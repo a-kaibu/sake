@@ -182,7 +182,14 @@ impl Reader<'_> {
         let (held, bits) = (self.frame.depth_at(place), self.frame.format().depth);
         let by = self.change.transfer.depth;
         // 下の 32 ビットを、窓の奥行きの 32 ビットの面の置き方にしたもの。
-        let low = word(held & u64::from(u32::MAX)) << if matches!(bits, Depth::Bits16) { 16 } else { 0 };
+        let raw = word(held & u64::from(u32::MAX));
+        let low = match bits {
+            Depth::Bits32 => raw,
+            Depth::Bits16 => raw << 16,
+            // 正規化した整数は、上のビットを下へ繰り返して 32 ビットにする。
+            Depth::Unorm16 => raw.wrapping_mul(0x0001_0001),
+            Depth::Unorm24 => (raw << 8) | (raw >> 16),
+        };
         match element {
             Element::UnsignedInt if by == ScaleBias::NONE => low.to_le_bytes(),
             Element::UnsignedShort if by == ScaleBias::NONE => (low >> 16).to_le_bytes(),

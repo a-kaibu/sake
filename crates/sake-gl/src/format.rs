@@ -102,6 +102,10 @@ pub enum Depth {
     Bits32,
     /// 16 ビット。
     Bits16,
+    /// ドライバーの 16 ビットの符号無しの正規化した整数 (65535 が 1.0)。
+    Unorm16,
+    /// ドライバーの 24 ビットの符号無しの正規化した整数 (16777215 が 1.0)。
+    Unorm24,
 }
 
 impl Depth {
@@ -110,11 +114,25 @@ impl Depth {
     /// # 契約
     /// - 後: 奥行きのビット数 @test(the_table_is_the_measured_one)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u8{bits: bits == 32 || bits == 16})]
+    #[flux_rs::spec(fn(Self) -> u8{bits: bits == 32 || bits == 24 || bits == 16})]
     pub const fn bits(self) -> u8 {
         match self {
             Depth::Bits32 => 32,
-            Depth::Bits16 => 16,
+            Depth::Bits16 | Depth::Unorm16 => 16,
+            Depth::Unorm24 => 24,
+        }
+    }
+
+    /// 符号無しの正規化した整数で持つ面の、1.0 の値。固定小数点で持つ面は `None`。
+    ///
+    /// # 契約
+    /// - 後: 16 ビットは 65535、24 ビットは 16777215 @test(depths_become_fixed_points)
+    #[must_use]
+    pub const fn most(self) -> Option<u32> {
+        match self {
+            Depth::Bits32 | Depth::Bits16 => None,
+            Depth::Unorm16 => Some(0xffff),
+            Depth::Unorm24 => Some(0x00ff_ffff),
         }
     }
 }

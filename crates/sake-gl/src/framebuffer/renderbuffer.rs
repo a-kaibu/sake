@@ -37,9 +37,8 @@ pub const fn holds(internal: u32) -> Result<Holds, GlError> {
     let (color, depth, stencil) = match internal {
         0x1907 | 0x8051 | 0x8d62 => (RGB, 0, 0),
         0x1908 | 0x8058 | 0x8056 | 0x8057 => (RGBA, 0, 0),
-        0x1902 | 0x81a6 => ([0; 4], 24, 0),
+        0x1902 | 0x81a6 | 0x81a7 => ([0; 4], 24, 0),
         0x81a5 => ([0; 4], 16, 0),
-        0x81a7 => ([0; 4], 32, 0),
         0x1901 | 0x8d48 => ([0; 4], 0, 8),
         0x84f9 | 0x88f0 => ([0; 4], 24, 8),
         _ => return Err(GlError::InvalidEnum),

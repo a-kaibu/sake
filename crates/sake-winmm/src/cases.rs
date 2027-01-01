@@ -29,7 +29,6 @@ sake::cases! {
         SecondMovie = "二つ目の動画の装置",
         SecondMovieWindow = "映すウィンドウの二度目の指定",
         ThreeOrMoreChannels = "3 チャンネル以上",
-        UnmeasuredMciDevice = "開いていない装置の番号への測っていない命令",
         UnopenableMovie = "開けないか空の動画のファイル",
         UnopenedMmio = "開いていない HMMIO",
         UnreadableAudioArgument = "読めない音の終端の引数",
@@ -43,6 +42,5 @@ sake::cases! {
         UnwritableMciStruct = "書けない MCI の命令の構造体",
         UnwritableMmioInfo = "書けない MMIOINFO",
         UnwritableWaveOutOut = "書けない HWAVEOUT の出力先",
-        WideMovieCommand = "W 版か、測っていない旗の動画の装置の命令",
     }
 }
