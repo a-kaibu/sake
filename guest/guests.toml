@@ -6533,6 +6533,11 @@ about = "立方体と SCRATCH のテクスチャの段への CopyRects の後の
 golden = true
 
 [[guest]]
+name = "d3d8update"
+about = "元の段が少ない組や Lock している段の UpdateTexture を測る Direct3D 8 のゲスト (`guest/d3d8update.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
