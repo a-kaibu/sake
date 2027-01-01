@@ -45,9 +45,14 @@ fn x86_64_keeps_the_addresses_and_flags_as_given() {
 
 proptest! {
     #[test]
-    fn only_arm64_places_a_return_page(abi in prop::sample::select(vec![Abi::I386, Abi::X64, Abi::Arm64])) {
-        // (`mov x8, #139` と `svc #0`)
-        let words = abi.trampoline().map(|code| code.chunks(4).map(|word| u32::from_le_bytes(word.try_into().unwrap())).collect::<Vec<_>>());
-        prop_assert_eq!(words, (abi == Abi::Arm64).then(|| vec![0xD280_1168, 0xD400_0001]));
+    fn only_arm64_places_kernel_pages(abi in prop::sample::select(vec![Abi::I386, Abi::X64, Abi::Arm64])) {
+        let pages = abi.kernel_pages();
+        prop_assert_eq!(pages.is_some(), abi == Abi::Arm64);
+        if let Some(pages) = pages {
+            prop_assert_eq!((pages.data, pages.code), (0x4000, 0x2000));
+            // (`mov x8, #139` と `svc #0`)
+            let words: Vec<u32> = pages.entry.chunks(4).map(|word| u32::from_le_bytes(word.try_into().unwrap())).collect();
+            prop_assert_eq!(words, vec![0xD280_1168, 0xD400_0001]);
+        }
     }
 }

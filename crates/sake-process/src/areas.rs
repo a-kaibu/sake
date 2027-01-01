@@ -32,8 +32,17 @@ pub enum Kind {
     Absent(u32),
     /// 触れたときに OS の層が内容を置く所 (共有するファイルのページ)。番号の同じ所だけが続きになる。
     Shown(u32),
-    /// カーネルが実行を始めるときに置く命令のページ (vDSO)。
-    Vdso,
+    /// カーネルが実行を始めるときに置くページ。
+    Kernel(KernelPage),
+}
+
+/// カーネルが実行を始めるときに置くページの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KernelPage {
+    /// vDSO の命令。
+    Code,
+    /// vDSO が読むデータ (vvar)。
+    Data,
 }
 
 /// 使われている範囲 (終わりは含まない)。
@@ -67,7 +76,7 @@ impl Area {
     pub const fn guarded_start(&self, gap: u64) -> u64 {
         match self.kind {
             Kind::Stack => self.start.saturating_sub(gap),
-            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Vdso => self.start,
+            Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_) => self.start,
         }
     }
 }

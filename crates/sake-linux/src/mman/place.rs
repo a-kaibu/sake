@@ -5,8 +5,8 @@ use sake_linux_core::maps::Backing;
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
-use sake_process::areas::{Area, Kind};
-use sake_process::space::{PAGE_BYTES, page_down, page_up};
+use sake_process::areas::{Area, KernelPage, Kind};
+use sake_process::space::{page_down, page_up};
 use kome::{Access, Prot};
 
 use super::{ProcessMemory, STACK_EXTRA, Strings, align_down, read_executes};
@@ -102,21 +102,21 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(())
     }
 
-    /// CPU がシグナルの関数から戻る命令のページを持つなら、mmap と同じ所に置く (Linux の arch_setup_additional_pages)。
+    /// カーネルがプロセスに置くページを持つ CPU なら、mmap と同じ所に置く (Linux の arch_setup_additional_pages)。
+    /// データのページが下、命令のページが上。内容は触れた時に置く。
     ///
     /// # 契約
-    /// - 拒む: 置ける空きが無いか、資源の上限か kome の失敗なら `End`
-    /// - 後: 命令を持つ CPU では、読めて実行できる `[vdso]` のページ @test(handlers_run_like_linux)
-    /// - 失敗: 変えうる self — 場所を取った後で資源が尽きる
-    pub(crate) fn place_trampoline(&mut self) -> Result<(), End> {
-        let Some(code) = self.layout.abi.trampoline() else { return Ok(()) };
-        let start = self.free(PAGE_BYTES).ok_or(End::BadImage(Malformed::Segment))?;
-        let (end, prot) = (start.saturating_add(PAGE_BYTES), Prot::READ.with(Access::Execute));
-        let mut page = code.to_vec();
-        page.resize(usize::try_from(PAGE_BYTES).map_err(|_| state("ページがこの機械で扱えない大きさ"))?, 0);
-        self.space.place(&(start..end), prot, &page)?.map_err(Abort::Limit)?;
-        self.layout.areas.insert(Area { start, end, prot, kind: Kind::Vdso, locked: false });
-        self.layout.trampoline = start;
+    /// - 拒む: 置ける空きが無ければ `End`
+    /// - 後: ページを持つ CPU では、読める `[vvar]` と、読めて実行できる `[vdso]` @test(handlers_run_like_linux)
+    pub(crate) fn place_kernel_pages(&mut self) -> Result<(), End> {
+        let Some(pages) = self.layout.abi.kernel_pages() else { return Ok(()) };
+        let size = pages.data.saturating_add(pages.code);
+        let start = self.free(size).ok_or(End::BadImage(Malformed::Segment))?;
+        let code = start.saturating_add(pages.data);
+        let end = start.saturating_add(size);
+        self.layout.areas.insert(Area { start, end: code, prot: Prot::READ, kind: Kind::Kernel(KernelPage::Data), locked: false });
+        self.layout.areas.insert(Area { start: code, end, prot: Prot::READ.with(Access::Execute), kind: Kind::Kernel(KernelPage::Code), locked: false });
+        self.layout.trampoline = code;
         Ok(())
     }
 

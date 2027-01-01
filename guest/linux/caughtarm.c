@@ -148,7 +148,14 @@ static void maps(void) {
     sword file = call4(56, (word)-100, (word)"/proc/self/maps", 0, 0);
     word size = 0;
     for (sword got = 1; got > 0 && size < sizeof text; size += (word)got) got = call3(63, (word)file, (word)(text + size), sizeof text - size);
-    call3(64, 1, (word)text, size);
+    word from = 0, named = 0;
+    for (word at = 0; at < size; at++) {
+        if (text[at] == '[') named = 1;
+        if (text[at] != '\n') continue;
+        if (named) call3(64, 1, (word)(text + from), at + 1 - from);
+        from = at + 1;
+        named = 0;
+    }
     line("page", map(0, 4096, 3, 0x22, (word)-1));
 }
 
