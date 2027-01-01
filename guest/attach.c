@@ -233,6 +233,47 @@ void entry(void) {
     keys("detached-pressed");
     press(0);
 
+    /* つないだときにどちらの状態が残るか: 向きと、後から変えた方を替えて測る。 */
+    {
+        int from_other, b_last, i;
+        for (i = 0; i < 4; i++) {
+            from_other = i & 1;
+            b_last = i >> 1;
+            if (b_last) {
+                SetFocus(a);
+                ask(3, (LPARAM)b);
+                press(0x80);
+                ask(5, 0);
+            } else {
+                ask(3, (LPARAM)b);
+                SetFocus(a);
+                ask(5, 0x80);
+                press(0);
+            }
+            put_value("case from-other", (DWORD)from_other);
+            put_value(" b-last", (DWORD)b_last);
+            put("\r\n");
+            state("before");
+            keys("before-keys");
+            if (from_other) {
+                AttachThreadInput(other, me, TRUE);
+            } else {
+                AttachThreadInput(me, other, TRUE);
+            }
+            state("joined");
+            keys("joined-keys");
+            if (from_other) {
+                AttachThreadInput(other, me, FALSE);
+            } else {
+                AttachThreadInput(me, other, FALSE);
+            }
+            state("parted");
+            keys("parted-keys");
+            press(0);
+            ask(5, 0);
+        }
+    }
+
     SetEvent(quit);
     put("end\r\n");
     ExitProcess(42);
