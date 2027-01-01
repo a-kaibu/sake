@@ -16779,6 +16779,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listresicon"
+about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetpageicon"
 about = "comctl32 の PropertySheetA の、ページのアイコンの指定を問うゲスト (`guest/sheetpageicon.c`)。"
 golden = true
