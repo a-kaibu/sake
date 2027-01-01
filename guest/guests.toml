@@ -15647,6 +15647,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawdiag"
+about = "DrawEdge の対角線の縁のゲスト (`guest/drawdiag.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "drawedge"
 about = "DrawEdge の縁・辺・塗り方の全ての組のゲスト (`guest/drawedge.c`)。"
 golden = true
