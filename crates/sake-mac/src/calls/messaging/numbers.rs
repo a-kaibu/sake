@@ -7,6 +7,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::foundation::library::{Kind, Number};
 use sake_mac_core::foundation::numeral::Numeral;
+use sake_num::low_word;
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
@@ -32,12 +33,6 @@ fn found(messaging: &Messaging, at: u64) -> Option<Numeral> {
     }
 }
 
-/// 下の 32 ビット。
-const fn low(value: u64) -> u32 {
-    let [a, b, c, d, ..] = value.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d])
-}
-
 /// 引数のレジスタの値。
 fn made(cpu: &Cpu, kind: Kind) -> Result<Numeral, Stop> {
     let register = cpu.reg(Reg::Rdx);
@@ -48,11 +43,11 @@ fn made(cpu: &Cpu, kind: Kind) -> Result<Numeral, Stop> {
             let [byte, ..] = register.to_le_bytes();
             Numeral::Signed(i64::from(byte.cast_signed()))
         }
-        Kind::Int => Numeral::Signed(i64::from(low(register).cast_signed())),
-        Kind::UnsignedInt => Numeral::Signed(i64::from(low(register))),
+        Kind::Int => Numeral::Signed(i64::from(low_word(register).cast_signed())),
+        Kind::UnsignedInt => Numeral::Signed(i64::from(low_word(register))),
         Kind::Integer | Kind::LongLong => Numeral::Signed(register.cast_signed()),
         Kind::UnsignedInteger | Kind::UnsignedLongLong => Numeral::Unsigned(register),
-        Kind::Float => Numeral::Float(f32::from_bits(low(float()?))),
+        Kind::Float => Numeral::Float(f32::from_bits(low_word(float()?))),
         Kind::Double => Numeral::Double(f64::from_bits(float()?)),
     })
 }
@@ -62,7 +57,7 @@ fn read(cpu: &mut Cpu, number: Numeral, kind: Kind) -> Result<(), Stop> {
     let signed = number.signed().cast_unsigned();
     let integer = match kind {
         Kind::Bool => u64::from(number.truth()),
-        Kind::Int | Kind::UnsignedInt => u64::from(low(signed)),
+        Kind::Int | Kind::UnsignedInt => u64::from(low_word(signed)),
         Kind::Integer | Kind::LongLong => signed,
         Kind::UnsignedInteger | Kind::UnsignedLongLong => number.unsigned().ok_or_else(argument)?,
         Kind::Float => return xmm::set_double(cpu, u64::from(number.float().ok_or_else(argument)?.to_bits())).ok_or_else(argument),

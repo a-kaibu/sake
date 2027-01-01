@@ -49,12 +49,6 @@ fn parts(value: f64) -> Option<Parts> {
     Some(Parts { whole, fraction })
 }
 
-/// 下の 64 ビット。
-const fn low(value: i128) -> u64 {
-    let [a, b, c, d, e, f, g, h, ..] = value.to_le_bytes();
-    u64::from_le_bytes([a, b, c, d, e, f, g, h])
-}
-
 impl Numeral {
     /// `longLongValue` と `integerValue`。`int` などはこの下の桁。
     ///
@@ -82,7 +76,13 @@ impl Numeral {
             Self::Float(value) => Self::Double(f64::from(value)).unsigned(),
             Self::Double(value) if value.is_nan() => Some(HALF),
             Self::Double(value) if value.is_infinite() => value.is_sign_positive().then_some(u64::MAX),
-            Self::Double(value) => parts(value).map(|parts| if parts.fraction && value.is_sign_negative() { HALF } else { low(parts.whole) }),
+            Self::Double(value) => {
+                let parts = parts(value)?;
+                if parts.fraction && value.is_sign_negative() {
+                    return Some(HALF);
+                }
+                u64::try_from(parts.whole.checked_rem_euclid(1 << 64)?).ok()
+            }
         }
     }
 
