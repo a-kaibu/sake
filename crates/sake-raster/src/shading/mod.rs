@@ -12,6 +12,7 @@ pub mod output;
 pub mod paint;
 pub mod program;
 mod run;
+mod sizes;
 pub mod texture;
 mod wave;
 pub mod wgsl;

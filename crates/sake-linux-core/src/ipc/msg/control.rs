@@ -5,8 +5,9 @@ use sake_num::low_word;
 use super::queues::Queues;
 use super::{CAPACITY, LARGEST, MOST_QUEUES, Queue};
 use crate::errno::Errno;
+use crate::userns::View;
 use crate::ipc::record::{put, take};
-use crate::ipc::{Credentials, Entry, Layout, Ownership, Want};
+use crate::ipc::{Caller, Entry, Layout, Ownership, Want};
 
 #[cfg(test)]
 mod tests;
@@ -124,12 +125,12 @@ pub fn settings(layout: Layout, record: &[u8]) -> Result<Settings, Errno> {
 /// # 契約
 /// - 後: 長さは [`size`]。古い並びに入らない番号は 65534、長さと数は 65535 @test(sake-linux-core ipc::msg::control::tests::settings_round_trip_through_every_layout)
 #[must_use]
-pub fn state(layout: Layout, entry: &Entry<Queue>) -> Vec<u8> {
+pub fn state(layout: Layout, entry: &Entry<Queue>, reader: View) -> Vec<u8> {
     let Entry { permission, object: queue } = entry;
     let (bytes, count, capacity) = (queue.bytes(), sake_num::len64(queue.count()), queue.capacity);
     let mut record = vec![0; size(layout)];
     let to = record.as_mut_slice();
-    layout.describe(to, permission);
+    layout.describe(to, permission, reader);
     match layout {
         Layout::Old => {
             for (at, value) in [(24, queue.sent.time), (28, queue.received.time), (32, queue.changed)] {
@@ -165,7 +166,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、`AnyByPlace` の他は読めなければ EACCES
     /// - 後: `Stat` は 0、場所で引けば番号と、構造体 @test(sake-linux-core ipc::msg::control::tests::commands_follow_the_way)
-    pub fn described(&self, id: u32, command: Command, caller: Credentials) -> Result<(u32, Vec<u8>), Errno> {
+    pub fn described(&self, id: u32, command: Command, caller: Caller, reader: View) -> Result<(u32, Vec<u8>), Errno> {
         let (answer, entry, layout) = match command {
             Command::Stat(layout) => (0, self.table.get(id)?, layout),
             Command::ByPlace(layout) | Command::AnyByPlace(layout) => {
@@ -177,7 +178,7 @@ impl Queues {
         if !matches!(command, Command::AnyByPlace(_)) {
             entry.permission.check(caller, Want::Read)?;
         }
-        Ok((answer, state(layout, entry)))
+        Ok((answer, state(layout, entry, reader)))
     }
 
     /// `IPC_SET`。
@@ -185,13 +186,13 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、持ち主でも特権でもなければ EPERM、特権なしに上限を超える長さは EPERM、無い利用者は EINVAL
     /// - 後: 持ち主と権限と長さを替え、待つ呼び出しは確かめ直す @test(sake-linux-core ipc::msg::control::tests::commands_follow_the_way)
-    pub fn configure(&mut self, id: u32, settings: Settings, caller: Credentials, now: u64) -> Result<(), Errno> {
+    pub fn configure(&mut self, id: u32, settings: Settings, caller: Caller, reader: View, now: u64) -> Result<(), Errno> {
         let entry = self.table.get_mut(id)?;
         entry.permission.governs(caller)?;
-        if settings.capacity > CAPACITY && caller.user != 0 {
+        if settings.capacity > CAPACITY && caller.user.number() != 0 {
             return Err(Errno::NotPermitted);
         }
-        entry.permission.hand_over(settings.ownership)?;
+        entry.permission.hand_over(settings.ownership, reader)?;
         entry.object.capacity = settings.capacity;
         entry.object.changed = now;
         self.wake(id);

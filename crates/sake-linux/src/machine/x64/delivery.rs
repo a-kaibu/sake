@@ -3,6 +3,8 @@
 use sake_cpu::{Flags, Masked};
 use sake_guestmem::region::Region;
 use sake_linux_core::signals::frame64::{self, CODE, CONTEXT_AT, CONTEXT_LEN, Context, DATA, INFO_AT, Stacking, UserContext};
+use sake_linux_core::signals::siginfo;
+use sake_linux_core::userns::Ids;
 use sake_x64::context::{self, FX_BYTES, WRITTEN};
 use sake_x64::{Cpu, Reg};
 
@@ -29,11 +31,6 @@ fn read<R: Region>(memory: &mut ProcessMemory<'_, R>, at: u64, len: usize) -> Re
     Ok((memory.copy_in(at, &mut out)? == len).then_some(out))
 }
 
-/// `at` に `data` を書く。全部書けたか。
-fn write<R: Region>(memory: &mut ProcessMemory<'_, R>, at: u64, data: &[u8]) -> Result<bool, End> {
-    Ok(memory.copy_out(at, data)? == data.len())
-}
-
 /// x87 と SSE を初めの状態にする。
 fn clear_math(cpu: &mut Cpu) -> Result<(), End> {
     let fresh = context::saved(&Cpu::new(0), true);
@@ -52,23 +49,25 @@ fn saved_context(state: &State, math: u64) -> Context {
 }
 
 /// 枠を置いて、CPU を関数の入口にする。枠を置けなければ `Overflowed`。
-#[flux_rs::spec(fn<R>(&mut State, &mut ProcessMemory<R>, &Caught, Option<Cause>) -> Result<Delivered, End>)]
-pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_, R>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End> {
+#[flux_rs::spec(fn<R>(&mut State, &mut ProcessMemory<R>, &Caught, Option<Cause>, Ids) -> Result<Delivered, End>)]
+pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_, R>, caught: &Caught, cause: Option<Cause>, users: Ids) -> Result<Delivered, End> {
     // (x86-64 は戻る関数の無い動作を配らず、SIGSEGV にする)
     let Some(restorer) = caught.restorer else { return Ok(Delivered::Overflowed) };
     let stacking = Stacking { pointer: state.cpu.reg(Reg::Rsp), alternate: caught.alternate, stack: caught.stack };
     let Some(place) = stacking.place() else { return Ok(Delivered::Overflowed) };
     let exception = state.exception;
     let (cause, faulting) = match cause {
+        // (追う側が例外の siginfo を書き換えても、CPU の状態は例外のまま)
+        Some(cause @ Cause::Rewritten { instruction: true, .. }) => (cause, exception.faulting),
         Some(cause) => (cause, false),
         None => (Cause::Fault { code: exception.code, address: exception.at }, exception.faulting),
     };
     state.exception.faulting = faulting;
     let written = UserContext { context: saved_context(state, place.math), stack: stack_record(caught.stack), blocked: caught.blocked };
     let image = context::saved(&state.cpu, true);
-    let math = image.get(..WRITTEN).map(|image| write(memory, place.math, image)).transpose()?;
-    let fits = math == Some(true) && write(memory, place.frame, &restorer.to_le_bytes())? && write(memory, place.frame.wrapping_add(CONTEXT_AT), &written.bytes())?;
-    let fits = fits && (!caught.detailed || write(memory, place.frame.wrapping_add(INFO_AT), &frame64::info(caught.number, cause))?);
+    let math = image.get(..WRITTEN).map(|image| memory.writes(place.math, image)).transpose()?;
+    let fits = math == Some(true) && memory.writes(place.frame, &restorer.to_le_bytes())? && memory.writes(place.frame.wrapping_add(CONTEXT_AT), &written.bytes())?;
+    let fits = fits && (!caught.detailed || memory.writes(place.frame.wrapping_add(INFO_AT), &siginfo::info(caught.number, cause, users))?);
     if !fits {
         return Ok(Delivered::Overflowed);
     }

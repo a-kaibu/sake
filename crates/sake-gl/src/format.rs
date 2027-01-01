@@ -14,8 +14,11 @@ use crate::number::{narrow, truncated};
 use crate::names::Side;
 
 mod descriptor;
+mod driver;
+mod number;
 mod wanted;
 
+pub use number::{List, Number};
 pub use wanted::Wanted;
 
 /// PFD_DOUBLEBUFFER。
@@ -39,7 +42,7 @@ const DEPTH_DONTCARE: u32 = 0x2000_0000;
 /// PFD_DOUBLEBUFFER_DONTCARE (求めだけが持つ)。
 const DOUBLEBUFFER_DONTCARE: u32 = 0x4000_0000;
 
-/// 形式の数 (DescribePixelFormat の答え)。
+/// GDI Generic の形式の数。
 pub const COUNT: u32 = 36;
 
 /// 一つの画素の色のビット数。
@@ -102,6 +105,10 @@ pub enum Depth {
     Bits32,
     /// 16 ビット。
     Bits16,
+    /// ドライバーの 16 ビットの符号無しの正規化した整数 (65535 が 1.0)。
+    Unorm16,
+    /// ドライバーの 24 ビットの符号無しの正規化した整数 (16777215 が 1.0)。
+    Unorm24,
 }
 
 impl Depth {
@@ -110,69 +117,26 @@ impl Depth {
     /// # 契約
     /// - 後: 奥行きのビット数 @test(the_table_is_the_measured_one)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u8{bits: bits == 32 || bits == 16})]
+    #[flux_rs::spec(fn(Self) -> u8{bits: bits == 32 || bits == 24 || bits == 16})]
     pub const fn bits(self) -> u8 {
         match self {
             Depth::Bits32 => 32,
-            Depth::Bits16 => 16,
+            Depth::Bits16 | Depth::Unorm16 => 16,
+            Depth::Unorm24 => 24,
         }
     }
-}
 
-/// 形式の番号 (1 始まり、[`COUNT`] まで)。範囲の外の番号は作れない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub struct Number(u32);
-
-impl Number {
-    /// 番号 `value` の形式。
+    /// 符号無しの正規化した整数で持つ面の、1.0 の値。固定小数点で持つ面は `None`。
     ///
     /// # 契約
-    /// - 拒む: 1 から [`COUNT`] でなければ `None`
-    /// - 後: 番号が `value` @kani(gl_format_numbers)
+    /// - 後: 16 ビットは 65535、24 ビットは 16777215 @test(depths_become_fixed_points)
     #[must_use]
-    pub const fn new(value: u32) -> Option<Number> {
-        if value >= 1 && value <= COUNT { Some(Number(value)) } else { None }
-    }
-
-    /// 番号の値。
-    ///
-    /// # 契約
-    /// - 後: 作ったときの値 @kani(gl_format_numbers)
-    #[must_use]
-    pub const fn get(self) -> u32 {
-        self.0
-    }
-
-    /// 全ての番号を小さい順に。
-    ///
-    /// # 契約
-    /// - 後: 1 から [`COUNT`] まで一度ずつ @test(the_table_is_the_measured_one)
-    pub fn all() -> impl Iterator<Item = Number> {
-        (1..=COUNT).filter_map(Number::new)
-    }
-
-    /// この番号の形式。
-    ///
-    /// # 契約
-    /// - 後: 表の並び (色のビット数の大きい順、アルファ無し・有り・番号の順、32 ビットだけは一枚・二枚の順、奥行きの大きい順)
-    ///   の `self` 番目 @test(the_table_is_the_measured_one) @kani(gl_format_numbers)
-    #[must_use]
-    pub const fn format(self) -> Format {
-        let at = self.0.saturating_sub(1);
-        let depth = if at.is_multiple_of(2) { Depth::Bits32 } else { Depth::Bits16 };
-        let (color, group, buffers) = match at {
-            0..12 => (Color::Bits32, at / 4, if (at / 2).is_multiple_of(2) { Buffers::Single } else { Buffers::Double }),
-            12..18 => (Color::Bits24, (at / 2) % 3, Buffers::Single),
-            18..24 => (Color::Bits16, (at / 2) % 3, Buffers::Single),
-            24..30 => (Color::Bits8, (at / 2) % 3, Buffers::Single),
-            _ => (Color::Bits4, (at / 2) % 3, Buffers::Single),
-        };
-        let kind = match group {
-            0 => Kind::Rgb,
-            1 => Kind::Rgba,
-            _ => Kind::Index,
-        };
-        Format { color, kind, buffers, depth }
+    pub const fn most(self) -> Option<u32> {
+        match self {
+            Depth::Bits32 | Depth::Bits16 => None,
+            Depth::Unorm16 => Some(0xffff),
+            Depth::Unorm24 => Some(0x00ff_ffff),
+        }
     }
 }
 
@@ -187,9 +151,25 @@ pub struct Format {
     pub buffers: Buffers,
     /// 奥行きのビット数。
     pub depth: Depth,
+    /// どの一覧の形式か。
+    pub origin: Origin,
 }
 
-/// ステンシルのビット数 (全ての形式で同じ)。
+/// 形式を挙げる側と、その側で違う面の有無。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Origin {
+    /// GDI Generic: ステンシルは 8 ビット、累積はいつもある。
+    Generic,
+    /// ドライバー。
+    Driver {
+        /// 8 ビットのステンシルがあるか。
+        stencil: bool,
+        /// 累積の面があるか。
+        accum: bool,
+    },
+}
+
+/// ステンシルのある形式のビット数。
 pub const STENCIL_BITS: u8 = 8;
 
 /// PIXELFORMATDESCRIPTOR の大きさ。
@@ -254,6 +234,6 @@ impl Format {
     /// - 後: 色の面が一枚なら `true` @test(the_table_is_the_measured_one)
     #[must_use]
     pub(crate) const fn draws_to_bitmap(self) -> bool {
-        matches!(self.buffers, Buffers::Single)
+        matches!(self.buffers, Buffers::Single) && matches!(self.origin, Origin::Generic)
     }
 }

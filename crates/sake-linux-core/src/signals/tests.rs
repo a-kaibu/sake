@@ -1,5 +1,6 @@
 //! シグナルの判断の性質: どんな順に送り、止め、動作を替えて、配っても保たれること。
 
+use crate::userns::Global;
 use proptest::prelude::*;
 
 use super::*;
@@ -47,7 +48,7 @@ fn operation() -> impl Strategy<Value = Operation> {
     ]
 }
 
-const CAUSE: Cause = Cause::Sent { process: 2, user: 3 };
+const CAUSE: Cause = Cause::Sent { process: 2, user: Global::new(3) };
 
 /// 列ごとの、残っているシグナル。
 fn waiting(process: &ProcessSignals, signals: &Signals) -> Vec<(Queue, Signal)> {
@@ -256,5 +257,15 @@ proptest! {
         prop_assert_eq!(other.interrupting(&process).is_some(), blocked);
         prop_assert_eq!(other.due(&mut process).is_some(), blocked);
         prop_assert_eq!(leader.due(&mut process).is_some(), !blocked);
+    }
+}
+
+proptest! {
+    #[test]
+    fn an_alternate_stack_is_entered_only_from_outside(start in 0x1_0000_u64..0x1000_0000, size in prop_oneof![Just(0_u64), 2048_u64..65536], offset in 0_u64..0x2_0000, alternate: bool, disarm: bool) {
+        let stack = AltStack { start, flags: if disarm { AUTO_DISARM } else { 0 }, size };
+        let pointer = start.wrapping_sub(0x8000).wrapping_add(offset);
+        let on_it = pointer > start && pointer.wrapping_sub(start) <= size && !disarm;
+        prop_assert_eq!(stack.enters(alternate, pointer), alternate && size != 0 && !on_it);
     }
 }

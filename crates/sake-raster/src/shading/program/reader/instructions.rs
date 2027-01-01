@@ -1,7 +1,7 @@
 //! 命令を一つずつ読んで段を作る。
 
 use super::*;
-use super::super::{Form, TexelLoad};
+use super::super::{Form, TexelLoad, SizeAsk, Answer};
 
 impl Reader {
     /// 一番内の開いた命令 `at` の飛び先を、今の次の命令にする。
@@ -87,11 +87,11 @@ impl Reader {
         let step = if let Some(op) = unary(opcode) {
             let (to, from) = (write(words, saturate)?, read(words)?);
             // 画面の差は画素の段だけにある。
-            if matches!(op, Unary::SlopeAcross | Unary::SlopeDown) && self.code.stage != Stage::Pixel {
+            if op.slopes() && self.code.stage != Stage::Pixel {
                 return None;
             }
             // 整数を読む命令の符号の印は、値を読むときの印とは別の計算になる。
-            if matches!(op, Unary::FromInt | Unary::FromUint | Unary::Not | Unary::Negate) && (from.negative || from.absolute) {
+            if op.integral() && (from.negative || from.absolute) {
                 return None;
             }
             Step::One(op, to, from)
@@ -189,10 +189,28 @@ impl Reader {
                     let resource = Operand::read(words)?;
                     let view = resource.slot()?;
                     let form = self.code.form(u32::try_from(view).ok()?);
-                    if form == Form::Cube {
+                    if matches!(form, Form::Cube | Form::Line | Form::Lines) {
                         return None;
                     }
                     Step::Texel(TexelLoad { to, at, view, parts: resource.parts()?, offset: self.offsets, form })
+                }
+                61 if self.code.stage != Stage::Compute => {
+                    let to = write(words, saturate)?;
+                    let level = integer(words)?;
+                    let resource = Operand::read(words)?;
+                    let view = resource.slot()?;
+                    let slot = u32::try_from(view).ok()?;
+                    // 宣言した口だけが次元を持つ。
+                    if !self.code.views.contains(&slot) {
+                        return None;
+                    }
+                    let answer = match bits(token, 11, 2) {
+                        0 => Answer::Float,
+                        1 => Answer::Reciprocal,
+                        2 => Answer::Integer,
+                        _ => return None,
+                    };
+                    Step::Size(SizeAsk { to, level, view, parts: resource.parts()?, form: self.code.form(slot), answer })
                 }
                 45 => {
                     let to = write(words, saturate)?;
@@ -233,7 +251,8 @@ impl Reader {
                 }
                 58 => return Some(()),
                 // sync: 組の糸を待たせる印が無い記憶の区切りは、糸を順に進めるここでは何もしない。
-                140 if self.code.stage == Stage::Compute => Step::Insert(write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?, integer(words)?),
+                138 | 139 => Step::Extract(opcode == 139, write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?),
+                140 => Step::Insert(write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?, integer(words)?),
                 169..=177 | 180..=189 if self.code.stage == Stage::Compute => self.atomic(opcode, saturate, words)?,
                 190 if self.code.stage == Stage::Compute => {
                     if bits(token, 11, 1) == 0 {
@@ -255,7 +274,7 @@ impl Reader {
                         74 => (Lod::Biased(read(words)?), None),
                         _ => (Lod::Given(read(words)?), None),
                     };
-                    Step::Sample(Sample { to, at, view, parts: resource.parts()?, sampler: slot, lod, reference })
+                    Step::Sample(Sample { to, at, view, parts: resource.parts()?, sampler: slot, lod, reference, moved: self.offsets })
                 }
                 _ => return None,
             }

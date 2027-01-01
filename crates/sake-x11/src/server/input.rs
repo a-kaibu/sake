@@ -7,11 +7,9 @@ use super::focus::Focus;
 use super::crossing::{Crossing, Mode};
 use super::id::WindowId;
 use super::window::{EventMask, mask};
-use crate::keyboard::{SHIFT, Stroke};
+use crate::keyboard::{Motion, Press, Stroke};
 use super::{Client, ROOT, Server, Unsupported};
 
-/// Shift を押している状態の旗。
-const SHIFTED: u16 = 1;
 /// 押している最初のボタン (左) の状態の旗。
 const BUTTON1: u16 = 0x100;
 
@@ -43,16 +41,10 @@ impl Server {
     /// 何も送らない。
     pub fn click(&mut self, at: Point<i32>, time: u32) -> Result<(), Unsupported> {
         let target = self.windows.at(at);
-        for id in self.windows.lineage(target) {
-            if self.windows.get(id).is_some_and(|window| window.selects(mask::MOTION_HINT)) {
-                return Err(Unsupported::Event(6));
-            }
-        }
+        self.hinted(target)?;
         self.time = time;
         if at != self.pointer.at {
-            self.pointer.at = at;
-            self.retarget(Mode::Normal);
-            self.grabbable(Device::Pointer, target, mask::MOTION, (6, 0), 0);
+            self.move_pointer(at)?;
         }
         // 掴んでいる間は、押しても新しく掴まない。
         if self.grabs.pointer.is_some() {
@@ -74,25 +66,39 @@ impl Server {
         Ok(())
     }
 
+    /// 動きの知らせを間引くと選んだウィンドウでは、出来事を起こせない。
+    fn hinted(&self, target: WindowId) -> Result<(), Unsupported> {
+        for id in self.windows.lineage(target) {
+            if self.windows.get(id).is_some_and(|window| window.selects(mask::MOTION_HINT)) {
+                return Err(Unsupported::Event(6));
+            }
+        }
+        Ok(())
+    }
+
+    /// ポインタを `at` に置いて、出入りと動きを知らせる。`WarpPointer` は同じ所へ置いても動きを知らせる。
+    pub(super) fn move_pointer(&mut self, at: Point<i32>) -> Result<(), Unsupported> {
+        let target = self.windows.at(at);
+        self.hinted(target)?;
+        self.pointer.at = at;
+        self.retarget(Mode::Normal);
+        self.grabbable(Device::Pointer, target, mask::MOTION, (6, 0), 0);
+        Ok(())
+    }
+
     /// `stroke` のキーを打つ。入力の焦点は PointerRoot なので、ポインタのある所のウィンドウが受ける (キーボードを掴んでいれば
     /// 掴みの決まりで受ける)。`time` は出来事の時刻 (ミリ秒)。
     pub fn type_stroke(&mut self, stroke: Stroke, time: u32) {
         self.time = time;
-        if stroke.shifted() {
-            self.key(Key::Down, SHIFT, 0);
-        }
-        let state = if stroke.shifted() { SHIFTED } else { 0 };
-        self.key(Key::Down, stroke.code(), state);
-        self.key(Key::Up, stroke.code(), state);
-        if stroke.shifted() {
-            self.key(Key::Up, SHIFT, SHIFTED);
+        for Press { motion, code, state } in stroke.presses() {
+            self.key(motion, code, state);
         }
     }
 
-    fn key(&mut self, key: Key, code: u8, state: u16) {
-        let (number, events) = match key {
-            Key::Down => (2, mask::KEY_PRESS),
-            Key::Up => (3, mask::KEY_RELEASE),
+    fn key(&mut self, motion: Motion, code: u8, state: u16) {
+        let (number, events) = match motion {
+            Motion::Down => (2, mask::KEY_PRESS),
+            Motion::Up => (3, mask::KEY_RELEASE),
         };
         let source = self.windows.at(self.pointer.at);
         self.grabbable(Device::Keyboard, source, events, (number, code), state);
@@ -170,13 +176,6 @@ impl Server {
                 .u8(1)
         });
     }
-}
-
-/// キーの上げ下げ。
-#[derive(Clone, Copy)]
-enum Key {
-    Down,
-    Up,
 }
 
 /// ボタンとキーの出来事の届け先。

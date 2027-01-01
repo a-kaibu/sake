@@ -1,6 +1,8 @@
 //! 効果がゲストに持たせているもの。
 
-use super::Sort;
+use sake_winapi::step::Halt;
+
+use super::{EffectCase, Sort, refused};
 use crate::effect::Effect;
 
 /// 置いた写し。
@@ -28,6 +30,15 @@ impl Effect {
 
 impl Effect {
     /// 忘れる時に手放すもの。テクスチャと、確かめる前に置く頂点の宣言。
+    /// `index` の引数が、SetRawValue で書いたオブジェクトのものでないか。
+    pub(super) fn untouched(&self, index: u32) -> Result<(), Halt> {
+        let owner = crate::effect::usage::owner(&self.table, index);
+        if owner.is_some_and(|owner| self.overwritten.contains(&owner)) {
+            return Err(refused(EffectCase::RawObject));
+        }
+        Ok(())
+    }
+
     pub(super) fn held_objects(&self) -> Vec<u32> {
         let mut held = self.textures();
         held.extend(self.probe);

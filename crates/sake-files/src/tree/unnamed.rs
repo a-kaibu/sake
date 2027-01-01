@@ -6,6 +6,7 @@ use super::node::{Body, Node, Origin};
 use crate::times::Times;
 use super::{GROUP_RUN, NewBody, NodeId, SET_GROUP, Tree, WRITE};
 use crate::{Answer, Failure, Identity, NewGroup, Rules};
+use crate::processes::Own;
 
 /// 検索 (ディレクトリの中をたどる) の権限。
 const SEARCH: u16 = 1;
@@ -45,12 +46,12 @@ impl Tree {
     /// # 契約
     /// - 拒む: ディレクトリでなければ `Refusal::NotDirectory`、書いてたどる権限が無ければ `Refusal::Denied`
     /// - 後: どこにも名前の無いファイル。使う側が `hold` するまで残しておけない @test(sake-linux::native processes_behave_like_linux)
-    pub(crate) fn create_unnamed(&mut self, rules: &Rules, who: Identity, at: NodeId, (mode, adoptable): (u16, bool)) -> Answer<NodeId> {
+    pub(crate) fn create_unnamed(&mut self, rules: &Rules, who: Own, at: NodeId, (mode, adoptable): (u16, bool)) -> Answer<NodeId> {
         self.directory(at)?;
         self.permit(at, who, WRITE | SEARCH)?;
-        let (group, mode) = self.inherited(rules, who, at, (&NewBody::File, mode))?;
+        let (group, mode) = self.inherited(rules, who.identity, at, (&NewBody::File, mode))?;
         let (origin, id) = (self.child_origin(at)?, self.fresh_number()?);
-        let owner = Identity { user: who.user, group };
+        let owner = Identity { user: who.identity.user, group };
         self.nodes.insert(id, Node { body: Body::File, mode, owner, names: 0, times: Times::new(self.now), holds: 0, adoptable, origin, unnoted: false, attributes: BTreeMap::new() });
         Ok(id)
     }

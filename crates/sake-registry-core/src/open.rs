@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::key::{KeyId, MAXIMUM_ALLOWED};
 use sake_winapi::args::{AccessMask, Hkey, Options};
 use sake_winapi::error::WinError;
@@ -11,7 +11,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
-use crate::answers::{View, empty_name_handle, view_of};
+use crate::answers::{View, empty_name_handle};
 use crate::cases::RegistryCase;
 use crate::keys::{Form, Keys, Opened, PREDEFINED_FIRST, Stop, finish, refused};
 use crate::names::{BACKSLASH, Spelling, walk};
@@ -53,7 +53,7 @@ impl Keys<'_> {
 /// `RegOpenKeyEx(キー, 名前, options, access, 結果)`。
 ///
 /// # 契約
-/// - 拒む: 0・REG_OPTION_VOLATILE・REG_OPTION_OPEN_LINK のほかの options、[`view_of`] の拒む WOW64 の見え方、A 版で空の名前で予め決まったキーを開く、W 版の先頭が `\` の名前
+/// - 拒む: 0・REG_OPTION_VOLATILE・REG_OPTION_OPEN_LINK のほかの options、[`Keys::view_start`] の拒む WOW64 の見え方、A 版で空の名前で予め決まったキーを開く、W 版の先頭が `\` の名前
 ///   (どちらも Windows で測っていない)、読めない名前、[`walk`] の拒む名前、書けない受け取り先
 /// - 後: 名前の先のキーを `access` の権利で開いて `*result` にハンドルを書き 0 (終わりの `\` と続いた `\\` は飛ばす。空か NULL の名前は、
 ///   予め決まったキーならそのハンドルをそのまま、開いたキーなら同じキーの新しいハンドル)。失敗は `*result` を NULL にして、名前が無ければ
@@ -65,18 +65,17 @@ impl Keys<'_> {
 ///
 /// 上の拒むもの。
 pub fn reg_open_key_ex<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<Answer, Halt> {
-    finish(open_ex(&mut keys, F::CHARS, args))
+    finish(open_ex(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_open_key_ex`] の中身。
-fn open_ex(keys: &mut Keys<'_>, chars: Chars, (key, name, options, access, result): (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<(), Stop> {
+fn open_ex(keys: &mut Keys<'_>, chars: Encoding, (key, name, options, access, result): (Hkey, Va, Options, AccessMask, HandleOut)) -> Result<(), Stop> {
     // REG_OPTION_VOLATILE (1) と REG_OPTION_OPEN_LINK (8) は、リンクでないキーを開くのに何も変えない (guest/regvolatile.golden)。
     if !matches!(options.0, 0 | 1 | 8) {
         return Err(refused(RegistryCase::UnmeasuredOpenOptions).into());
     }
-    let view = view_of(key, access).ok_or_else(|| refused(RegistryCase::Wow64KeyView))?;
     let name = keys.name(chars, name)?;
-    if chars == Chars::Ansi && name.is_empty() && key.0 >= PREDEFINED_FIRST {
+    if chars == Encoding::Ansi && name.is_empty() && key.0 >= PREDEFINED_FIRST {
         return Err(refused(RegistryCase::PredefinedKeyEmptyName).into());
     }
     let from = keys.opened_into(key, result)?.id;
@@ -86,10 +85,10 @@ fn open_ex(keys: &mut Keys<'_>, chars: Chars, (key, name, options, access, resul
         return Ok(keys.put_handle(result, same)?);
     }
     // `\` だけの名前も含む (guest/regslash.golden の lead_*・slash_only・two_slashes)。W 版は測っていないので `walk` が止める。
-    if chars == Chars::Ansi && name.first() == Some(&BACKSLASH) {
+    if chars == Encoding::Ansi && name.first() == Some(&BACKSLASH) {
         return Err(keys.cleared(result, WinError::BAD_PATHNAME));
     }
-    let from = keys.viewed(view, from).map_err(|error| keys.cleared(result, error))?;
+    let from = keys.view_start(key, from, (&name, access))?.map_err(|error| keys.cleared(result, error))?;
     keys.open_named(from, &name, (access, result))
 }
 
@@ -104,11 +103,11 @@ fn open_ex(keys: &mut Keys<'_>, chars: Chars, (key, name, options, access, resul
 ///
 /// 上の拒むもの。
 pub fn reg_open_key<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va, HandleOut)) -> Result<Answer, Halt> {
-    finish(open(&mut keys, F::CHARS, args))
+    finish(open(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_open_key`] の中身。
-fn open(keys: &mut Keys<'_>, chars: Chars, (key, name, result): (Hkey, Va, HandleOut)) -> Result<(), Stop> {
+fn open(keys: &mut Keys<'_>, chars: Encoding, (key, name, result): (Hkey, Va, HandleOut)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
     let from = keys.opened_into(key, result)?.id;
     if name.is_empty() {

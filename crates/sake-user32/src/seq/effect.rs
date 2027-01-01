@@ -165,6 +165,8 @@ pub enum Effect {
         hwnd: Hwnd,
         /// 前の長方形 (画面の座標)。
         old: crate::Rect,
+        /// 前のクライアントの大きさ。
+        client: sake_geom::Size<u32>,
         /// 大きさを替える前に描き直しを待っていたか。
         waited: bool,
     },

@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::alloc::Blocks;
 use sake_winapi::args::{Capacity, Psid};
 use sake_winapi::error::WinError;
@@ -14,8 +15,8 @@ use sake_winapi::portable::{ExplicitAccessAt, WordOut};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
 
+use crate::account::text::name_at;
 use super::{Entry, Explicit, Inheritance, Mode, ObjectsAndName, ObjectsAndSid, Old, Position, Trustee, merged};
-use crate::account::text::Chars;
 use crate::acl::memory::valid_acl;
 use crate::cases::Advapi32Case;
 use crate::sid::memory::read_valid;
@@ -43,7 +44,7 @@ fn low(value: u64) -> Result<u32, Halt> {
 /// 項目の並びの読み手。
 struct Reader<'a> {
     guest: Guest<'a>,
-    chars: Chars,
+    chars: Encoding,
     wide: bool,
 }
 
@@ -55,7 +56,7 @@ impl Reader<'_> {
 
     /// 番地 `at` の名前の持ち主。NULL の名前は空の名前と同じ。
     fn named(&mut self, at: u32) -> Read<Trustee> {
-        let name = if at == 0 { Some(String::new()) } else { self.chars.text(&mut self.guest, Va::new(at))? };
+        let name = if at == 0 { Some(String::new()) } else { name_at(self.chars, &mut self.guest, Va::new(at))? };
         // 長すぎる名前と対になっていないサロゲートのある名前はどれでもない。
         Ok(name.as_deref().and_then(Trustee::named).ok_or(NONE_MAPPED))
     }
@@ -110,7 +111,7 @@ impl Reader<'_> {
 /// - 後: 受け取り先が NULL か、古い一覧が正しくなければ ERROR_INVALID_PARAMETER (受け取り先に触れない)。新しい一覧をヒープに置いて受け取り先に書き 0。
 ///   項目も古い一覧も無ければ受け取り先は NULL。項目が正しくなければ ERROR_INVALID_PARAMETER、知らない名前は ERROR_NONE_MAPPED、大きさが 0xFFFF を
 ///   超えれば ERROR_INVALID_PARAMETER で、受け取り先は NULL @test(granted_entries_are_put_in_a_new_list) @test(bad_entries_leave_no_list) @test(sake::guests setacl::the_default_host_matches_windows)
-fn set_entries(machine: &mut dyn Blocks, chars: Chars, (count, list, old, out): Args) -> Result<WinError, Halt> {
+fn set_entries(machine: &mut dyn Blocks, chars: Encoding, (count, list, old, out): Args) -> Result<WinError, Halt> {
     if out.at().get() == 0 {
         return Ok(WinError::INVALID_PARAMETER);
     }
@@ -153,7 +154,7 @@ fn set_entries(machine: &mut dyn Blocks, chars: Chars, (count, list, old, out): 
 ///
 /// 上の拒むもの。
 pub fn set_entries_in_acl_a(machine: &mut dyn Blocks, args: Args) -> Result<Answer, Halt> {
-    Ok(Answer::new(set_entries(machine, Chars::Ansi, args)?.number()))
+    Ok(Answer::new(set_entries(machine, Encoding::Ansi, args)?.number()))
 }
 
 /// `SetEntriesInAclW`。
@@ -166,5 +167,5 @@ pub fn set_entries_in_acl_a(machine: &mut dyn Blocks, args: Args) -> Result<Answ
 ///
 /// 上の拒むもの。
 pub fn set_entries_in_acl_w(machine: &mut dyn Blocks, args: Args) -> Result<Answer, Halt> {
-    Ok(Answer::new(set_entries(machine, Chars::Wide, args)?.number()))
+    Ok(Answer::new(set_entries(machine, Encoding::Wide, args)?.number()))
 }

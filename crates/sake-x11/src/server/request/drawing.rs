@@ -11,6 +11,42 @@ use crate::server::resource::{Context, Function, Resource};
 use crate::wire::Fields;
 use super::{at_most, rectangles};
 
+/// 文字の要求の、一字の大きさ。
+#[derive(Clone, Copy)]
+pub(super) enum Width {
+    One,
+    /// `CHAR2B` (上位のバイト、下位のバイトの順)。
+    Two,
+}
+
+impl Width {
+    const fn image(self) -> u8 {
+        match self {
+            Width::One => 76,
+            Width::Two => 77,
+        }
+    }
+
+    const fn poly(self) -> u8 {
+        match self {
+            Width::One => 74,
+            Width::Two => 75,
+        }
+    }
+
+    /// `count` 字を読んで、画面に残す一字一バイトの並びにする。字形 `fixed` は 256 字なので、上位のバイトが 0 でない字は
+    /// 代わりの字 (0 番) になる。
+    fn read(self, count: usize, fields: &mut Fields<'_>) -> Result<Vec<u8>, Fail> {
+        match self {
+            Width::One => Ok(fields.bytes(count)?.to_vec()),
+            Width::Two => {
+                let bytes = fields.bytes(count.saturating_mul(2))?;
+                Ok(bytes.as_chunks::<2>().0.iter().map(|&[high, low]| if high == 0 { low } else { 0 }).collect())
+            }
+        }
+    }
+}
+
 impl Server {
     pub(super) fn clear_area(&mut self, exposures: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
         let id = WindowId(fields.u32()?);
@@ -78,30 +114,30 @@ impl Server {
         Ok(())
     }
 
-    pub(super) fn image_text(&mut self, length: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
+    pub(super) fn image_text(&mut self, width: Width, length: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
         let drawable = fields.u32()?;
         let context = ContextId(fields.u32()?);
         let at = fields.point()?;
-        let text = fields.bytes(usize::from(length))?;
+        let text = width.read(usize::from(length), fields)?;
         fields.end()?;
-        let (Drawable::Window(window), context) = self.drawing(drawable, context)? else { return Err(Fail::Unsupported(Unsupported::Argument(76))) };
+        let (Drawable::Window(window), context) = self.drawing(drawable, context)? else { return Err(Fail::Unsupported(Unsupported::Argument(width.image()))) };
         if context.font.and_then(|font| self.resources.font(font)) == Some(Face::Cursor) {
-            return Err(Fail::Unsupported(Unsupported::Argument(76)));
+            return Err(Fail::Unsupported(Unsupported::Argument(width.image())));
         }
         // ImageText は字の囲みを背景の色で塗ってから書く。
-        self.cover(window, &clipped(&context, crate::server::draw::area(at, text)));
-        self.write(window, &context, at, text);
+        self.cover(window, &clipped(&context, crate::server::draw::area(at, &text)));
+        self.write(window, &context, at, &text);
         Ok(())
     }
 
-    pub(super) fn poly_text(&mut self, fields: &mut Fields<'_>) -> Result<(), Fail> {
+    pub(super) fn poly_text(&mut self, width: Width, fields: &mut Fields<'_>) -> Result<(), Fail> {
         let drawable = fields.u32()?;
         let id = ContextId(fields.u32()?);
         let mut at = fields.point()?;
-        let (Drawable::Window(window), mut context) = self.drawing(drawable, id)? else { return Err(Fail::Unsupported(Unsupported::Argument(74))) };
+        let (Drawable::Window(window), mut context) = self.drawing(drawable, id)? else { return Err(Fail::Unsupported(Unsupported::Argument(width.poly()))) };
         // PolyText は下の画素と合わせて描くので、GXcopy でなければ文字が読めるかが分からない。
         if context.function != Function::Copy {
-            return Err(Fail::Unsupported(Unsupported::Argument(74)));
+            return Err(Fail::Unsupported(Unsupported::Argument(width.poly())));
         }
         // 残りが 1 バイトなら詰め物。
         while fields.remaining() >= 2 {
@@ -110,20 +146,21 @@ impl Server {
                 // 字形の切り替え。番号はいつも上位のバイトから。
                 let font = FontId(u32::from_be_bytes(fields.array()?));
                 if self.resources.font(font).is_none() {
-                    return Err(Fail::Error(Code::Font, font.0));
+                    // Xorg はこの誤りの値の欄を埋めない。
+                    return Err(Fail::Error(Code::Font, 0));
                 }
                 context.font = Some(font);
                 self.resources.insert(id.0, Resource::Context(context.clone()));
                 continue;
             }
             let delta = i8::from_ne_bytes([fields.u8()?]);
-            let text = fields.bytes(usize::from(length))?;
+            let text = width.read(usize::from(length), fields)?;
             if context.font.and_then(|font| self.resources.font(font)) == Some(Face::Cursor) {
-                return Err(Fail::Unsupported(Unsupported::Argument(74)));
+                return Err(Fail::Unsupported(Unsupported::Argument(width.poly())));
             }
             at.x = at.x.saturating_add(i32::from(delta));
-            self.write(window, &context, at, text);
-            at.x = at.x.saturating_add(crate::server::draw::area(at, text).right.saturating_sub(at.x));
+            self.write(window, &context, at, &text);
+            at.x = at.x.saturating_add(crate::server::draw::area(at, &text).right.saturating_sub(at.x));
         }
         Ok(())
     }

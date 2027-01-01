@@ -1,5 +1,6 @@
 //! プロセスを作り、待ち、合図を送る呼び出しの引数。
 
+use sake_linux_core::clone::Entering;
 use super::*;
 
 /// kill(2)。
@@ -37,6 +38,8 @@ pub struct Spawn {
     pub child_id_at: Option<u64>,
     /// 子のスレッドの局所の場所にする値 (`tls` の引数)。
     pub thread_local: Option<u64>,
+    /// 子が入る新しい名前空間。
+    pub entering: Entering,
     /// CLONE_PTRACE。
     pub asks_trace: bool,
     /// CLONE_UNTRACED。
@@ -47,7 +50,7 @@ impl Spawn {
     /// `fork` と `vfork` の頼み。
     pub(super) const fn forking(sharing: Sharing) -> Spawn {
         let kind = Kind::Process { sharing, resets_handlers: false };
-        Spawn { kind, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, thread_local: None, asks_trace: false, untraced: false }
+        Spawn { kind, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, thread_local: None, entering: Entering { user: false, uts: false, ipc: false }, asks_trace: false, untraced: false }
     }
 }
 
@@ -60,7 +63,7 @@ pub(super) const fn spawned(cloning: Cloning, stack: u64, parent_id_at: u64, chi
     let parent_id_at = if cloning.tells_parent { Some(parent_id_at) } else { None };
     let child_id_at = if cloning.tells_child { Some(child_id_at) } else { None };
     let thread_local = if cloning.sets_tls { Some(tls) } else { None };
-    Spawn { kind: cloning.kind, cleared_at, stack, parent_id_at, child_id_at, thread_local, asks_trace: cloning.asks_trace, untraced: cloning.untraced }
+    Spawn { kind: cloning.kind, cleared_at, stack, parent_id_at, child_id_at, thread_local, entering: cloning.entering, asks_trace: cloning.asks_trace, untraced: cloning.untraced }
 }
 
 /// 作れない理由の、呼び出しの失敗。

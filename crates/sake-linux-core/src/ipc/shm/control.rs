@@ -4,8 +4,9 @@ use sake_num::low_word;
 
 use super::{LARGEST, MOST_SEGMENTS, PAGE, Segment, Segments};
 use crate::errno::Errno;
+use crate::userns::View;
 use crate::ipc::record::put;
-use crate::ipc::{Credentials, Entry, Layout, Want};
+use crate::ipc::{Caller, Entry, Layout, Want};
 
 #[cfg(test)]
 mod tests;
@@ -77,13 +78,13 @@ fn positive(value: u64) -> u32 {
 }
 
 /// 組の様子の構造体。
-fn state(layout: Layout, entry: &Entry<Segment>) -> Vec<u8> {
+fn state(layout: Layout, entry: &Entry<Segment>, reader: View) -> Vec<u8> {
     let Entry { permission, object: segment } = entry;
     let mut shown = *permission;
     shown.mode |= segment.flags & 0o3000;
     let mut record = vec![0; size(layout)];
     let to = record.as_mut_slice();
-    layout.describe(to, &shown);
+    layout.describe(to, &shown, reader);
     let times = [segment.attached_time, segment.detached_time, segment.changed_time];
     match layout {
         Layout::Old => {
@@ -124,7 +125,7 @@ impl Segments {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、`AnyByPlace` の他は読めなければ EACCES
     /// - 後: `Stat` は 0、場所で引けば番号と、構造体 @test(sake-linux-core ipc::shm::control::tests::states_round_trip_through_every_layout)
-    pub fn described(&self, id: u32, command: Command, layout: Layout, caller: Credentials) -> Result<(u32, Vec<u8>), Errno> {
+    pub fn described(&self, id: u32, command: Command, layout: Layout, caller: Caller, reader: View) -> Result<(u32, Vec<u8>), Errno> {
         let (answer, entry) = match command {
             Command::Stat => (0, self.table.get(id)?),
             Command::ByPlace | Command::AnyByPlace => self.table.at(id)?,
@@ -133,7 +134,7 @@ impl Segments {
         if command != Command::AnyByPlace {
             entry.permission.check(caller, Want::Read)?;
         }
-        Ok((answer, state(layout, entry)))
+        Ok((answer, state(layout, entry, reader)))
     }
 
     /// `IPC_INFO` の `shminfo` と、答え (使っている一番後ろの場所)。

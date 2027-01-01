@@ -26,7 +26,7 @@ impl Operation for CreateBitmap {
     ///
     /// # 契約
     /// - 拒む: 描画先でないか、NULL の記述か出力先か、測っていない形式か、画素を持てない大きさ
-    /// - 後: 点の数がどちらも 0 なら描画先の点の数。点の数の誤り、形式の誤り ([`form::bitmap_format`])、元の画素があるのに一行のバイト数が 0 か大き過ぎる誤り (E_INVALIDARG) の順に調べ、誤りなら NULL を書く。他は元の画素があれば写したビットマップを頼む @test(sake_d2d1_core::made::tests::bitmaps_are_checked_and_copied) @test(sake::guests d2dbitmap::the_default_host_matches_windows)
+    /// - 後: 作ったビットマップの選択肢は D2D1_BITMAP_OPTIONS_NONE @test(sake::guests d2dchild::the_default_host_matches_windows)。点の数がどちらも 0 なら描画先の点の数。点の数の誤り、形式の誤り ([`form::bitmap_format`])、元の画素があるのに一行のバイト数が 0 か大き過ぎる誤り (E_INVALIDARG) の順に調べ、誤りなら NULL を書く。他は元の画素があれば写したビットマップを頼む @test(sake_d2d1_core::made::tests::bitmaps_are_checked_and_copied) @test(sake::guests d2dbitmap::the_default_host_matches_windows)
     fn start(mut maker: Maker<'_>, (this, width, height, from, pitch, properties, out): Self::Args) -> Made {
         let device = device(&maker, this)?;
         let default = maker.resources.target_dots(this.0).ok_or_else(|| refused(D2d1Case::NotObject))?;
@@ -47,7 +47,7 @@ impl Operation for CreateBitmap {
         if from.get() != 0 {
             fill_rows(&mut maker.guest, &mut image, Area::whole(pixels.into()), (from, pitch.0))?;
         }
-        ask(device, Kept::Pixels { image, dots, options: None }, out)
+        ask(device, Kept::Pixels { image, dots, options: Some(0) }, out)
     }
 
     /// 作ったビットマップの番地を書く。

@@ -17,6 +17,7 @@ use super::form;
 use super::image::Image;
 use super::needs;
 use super::object::{Object, Thing, create, release, thing};
+use sake_d2d1_core::canvases::{Occlusion, Support};
 use super::target::{Place, Target, renew, target};
 
 /// 描画先を作る頼みの方法の名前。
@@ -43,11 +44,11 @@ fn make(ctx: &mut Ctx<'_, '_, D2d1>, Plan { factory, canvas, format, dots }: Pla
         Some(image) => create(ctx, CREATE, Object::Owned(device, Thing::Bitmap(Bitmap::plain(image, dots))))?,
         None => 0,
     };
-    let (place, pixels) = match canvas {
-        Canvas::Window { kind, hwnd, pixels } => (Place::Window { kind, hwnd, lost: false, bitmap }, pixels),
-        Canvas::Dc { kind } => (Place::Dc { kind, dc: 0, origin: [0, 0], bitmap }, [0, 0]),
+    let (place, pixels, support) = match canvas {
+        Canvas::Window { kind, usage, hwnd, pixels } => (Place::Window { kind, hwnd, lost: false, occlusion: Occlusion::Shown, bitmap }, pixels, Support { kind, usage }),
+        Canvas::Dc { kind, usage } => (Place::Dc { kind, dc: 0, origin: [0, 0], bitmap }, [0, 0], Support { kind, usage }.dc()),
     };
-    let made = Target::new(factory, place, (pixels, format), dots);
+    let made = Target { support: Some(support), ..Target::new(factory, place, (pixels, format), dots) };
     let addr = create(ctx, CREATE, Object::Owned(device, Thing::Target(Box::new(made))))?;
     if bitmap != 0 {
         release(ctx, (ComObject(bitmap),))?;
@@ -56,14 +57,20 @@ fn make(ctx: &mut Ctx<'_, '_, D2d1>, Plan { factory, canvas, format, dots }: Pla
     Ok(addr)
 }
 
+/// 合わせた描画先のビットマップの選択肢 (D2D1_BITMAP_OPTIONS の TARGET と、`gdi` なら GDI_COMPATIBLE)。
+const fn compatible_options(gdi: bool) -> u32 {
+    if gdi { 9 } else { 1 }
+}
+
 /// 親と同じ装置の、新しいビットマップに描く描画先を作る。
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Child) -> Result<u32, End>)]
-fn child(ctx: &mut Ctx<'_, '_, D2d1>, Child { parent, pixels, scale, dots, format }: Child) -> Result<u32, End> {
-    let factory = target(ctx.dll(), CREATE, parent)?.factory;
+fn child(ctx: &mut Ctx<'_, '_, D2d1>, Child { parent, pixels, scale, dots, format, gdi }: Child) -> Result<u32, End> {
+    let held = target(ctx.dll(), CREATE, parent)?;
+    let (factory, support) = (held.factory, held.support.map(|support| support.child(gdi)));
     let image = Image::new(pixels, format).ok_or(unsupported(CREATE, D2d1Case::HugeImage))?;
     let device = thing(ctx.dll(), CREATE, parent)?.0;
-    let bitmap = create(ctx, CREATE, Object::Owned(device, Thing::Bitmap(Bitmap { image, scale, dots, options: None })))?;
-    let made = Target::new(factory, Place::Bitmap(bitmap), (pixels, format), dots);
+    let bitmap = create(ctx, CREATE, Object::Owned(device, Thing::Bitmap(Bitmap { image, scale, dots, options: Some(compatible_options(gdi)) })))?;
+    let made = Target { support, ..Target::new(factory, Place::Bitmap(bitmap), (pixels, format), dots) };
     let addr = create(ctx, CREATE, Object::Owned(device, Thing::Target(Box::new(made))))?;
     release(ctx, (ComObject(bitmap),))?;
     Ok(addr)
@@ -73,7 +80,7 @@ impl Carry<D2d1> for Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let answer = match self {
             Self::Exists(hwnd) => u32::from(needs::client_size(ctx, hwnd).is_some()),
-            Self::Shown(hwnd) => u32::from(needs::window_shown(ctx, hwnd)),
+            Self::Minimized(hwnd) => u32::from(needs::window_minimized(ctx, hwnd)),
             Self::IsDc(dc) => u32::from(needs::is_dc(ctx, dc)),
             Self::Make(plan) => make(ctx, plan)?,
             Self::Child(plan) => child(ctx, plan)?,

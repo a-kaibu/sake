@@ -7,8 +7,12 @@ use crate::shading::run::Lane;
 pub(super) struct Echo;
 
 impl Sampling for Echo {
-    fn sample(&self, _view: usize, _sampler: usize, at: &Register, _level: Level<'_>, _reference: Option<&Lane>) -> Register {
+    fn sample(&self, _view: usize, _sampler: usize, at: &Register, _level: Level<'_>, _reference: Option<&Lane>, _moved: [i32; 3]) -> Register {
         *at
+    }
+
+    fn extent(&self, _view: usize, _level: u32) -> crate::shading::sizes::Extent {
+        crate::shading::sizes::Extent::default()
     }
 
     fn texel(&self, _view: usize, at: &Register) -> Register {

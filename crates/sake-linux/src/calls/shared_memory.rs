@@ -6,7 +6,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::ipc::shm::{self, Command, Locking, Opening, Visit};
+use sake_linux_core::ipc::shm::{self, Backing, Command, Locking, Opening, Visit};
 use sake_linux_core::ipc::{Get, Layout};
 
 use crate::abi::Abi;
@@ -67,11 +67,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     pub(in crate::calls) fn segment_open(&mut self, key: u32, size: u64, flags: u32) -> Result<u64, Failure> {
         let by = self.visit();
-        let opening = Opening { get: Get { key, flags, most: shm::MOST_SEGMENTS }, size, memory: MACHINE_MEMORY };
-        let caller = self.credentials();
-        let id = self.ipc.segments.open(opening, caller, by)?;
-        let span = self.ipc.segments.span(id)?;
-        self.memory.space.open_sparse(Object::Segment(id), span);
+        let opening = Opening { get: Get { key, flags, most: shm::MOST_SEGMENTS }, size, memory: MACHINE_MEMORY, backing: self.ipc.next_backing() };
+        let caller = self.caller();
+        let segments = &mut self.ipc.of_mut(self.number).segments;
+        let id = segments.open(opening, caller, by)?;
+        let (span, backing) = (segments.span(id)?, segments.backing(id)?);
+        self.memory.space.open_sparse(Object::Segment(backing.0), span);
         Ok(id.into())
     }
 
@@ -80,9 +81,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         let placement = Placement::requested(at, flags)?;
-        let caller = self.credentials();
-        let found = self.ipc.segments.attaching(segment, placement.access(), caller)?;
-        self.memory.attach(SharedSegment { id: segment, key: found.key, span: found.span }, placement)
+        let caller = self.caller();
+        let found = self.ipc.of(self.number).segments.attaching(segment, placement.access(), caller)?;
+        self.memory.attach(SharedSegment { id: segment, key: found.key, backing: found.backing, span: found.span }, placement)
     }
 
     pub(in crate::calls) fn segment_detach(&mut self, at: u64) -> Result<u64, Failure> {
@@ -95,38 +96,41 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         let by = self.visit();
-        let caller = self.credentials();
+        let caller = self.caller();
         let command = Command::requested(command)?;
         match command {
             Command::Remove => {
-                if self.ipc.segments.remove(segment, caller)? {
-                    self.close_segment(segment)?;
+                if let Some(backing) = self.ipc.of_mut(self.number).segments.remove(segment, caller)? {
+                    self.close_segment(backing)?;
                 }
                 Ok(0)
             }
             Command::Set => {
                 let record = self.read_all(at, shm::size(layout))?;
-                self.ipc.segments.configure(segment, layout.ownership(&record)?, caller, by.time)?;
+                let view = self.view();
+                self.ipc.of_mut(self.number).segments.configure(segment, layout.ownership(&record)?, caller, view, by.time)?;
                 Ok(0)
             }
             Command::Lock | Command::Unlock => {
                 let lockable = self.process.limits.get(LOCKED_MEMORY).is_some_and(|limit| limit.soft > 0);
-                self.ipc.segments.lock(segment, Locking { locked: command == Command::Lock, lockable }, caller)?;
+                self.ipc.of_mut(self.number).segments.lock(segment, Locking { locked: command == Command::Lock, lockable }, caller)?;
                 Ok(0)
             }
             Command::Limits => {
-                let (highest, record) = self.ipc.segments.limits(layout);
+                let (highest, record) = self.ipc.of(self.number).segments.limits(layout);
                 self.write_all(at, &record)?;
                 Ok(highest.into())
             }
             Command::Usage => {
-                let resident = self.memory.space.segment_total();
-                let (highest, record) = self.ipc.segments.usage(layout, resident);
+                let segments = &self.ipc.of(self.number).segments;
+                let resident = segments.backings().fold(0_u64, |total, backing| total.saturating_add(self.memory.space.sparse_resident(Object::Segment(backing.0))));
+                let (highest, record) = segments.usage(layout, resident);
                 self.write_all(at, &record)?;
                 Ok(highest.into())
             }
             Command::Stat | Command::ByPlace | Command::AnyByPlace => {
-                let (answer, record) = self.ipc.segments.described(segment, command, layout, caller)?;
+                let view = self.view();
+                let (answer, record) = self.ipc.of(self.number).segments.described(segment, command, layout, caller, view)?;
                 self.write_all(at, &record)?;
                 Ok(answer.into())
             }
@@ -134,8 +138,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 消えた組の内容を手放す。
-    fn close_segment(&mut self, segment: u32) -> Result<(), Failure> {
-        Ok(self.memory.space.close_sparse(Object::Segment(segment))?)
+    fn close_segment(&mut self, backing: Backing) -> Result<(), Failure> {
+        Ok(self.memory.space.close_sparse(Object::Segment(backing.0))?)
     }
 
     /// 呼び出しで変わった対応づけを、組ごとに数える。
@@ -149,8 +153,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Ok(());
         }
         let by = self.visit();
-        for segment in self.ipc.segments.settle(&changes, by) {
-            self.memory.space.close_sparse(Object::Segment(segment))?;
+        for backing in self.ipc.settle(&changes, by) {
+            self.memory.space.close_sparse(Object::Segment(backing.0))?;
         }
         Ok(())
     }

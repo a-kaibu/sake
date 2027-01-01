@@ -22,7 +22,7 @@ use sake_num::{Absent, OrAbsent as _};
 use crate::single::low_f32;
 use super::aniso::{Footprint, spread};
 use super::clip::along;
-use super::color::{Rgba, byte};
+use super::color::{Rgba, each_byte};
 use super::cube;
 use super::format::Format;
 use super::mip::{Mips, PARTS, Seat};
@@ -115,7 +115,7 @@ impl Texture<'_> {
     /// # 契約
     /// - 後: 縁の外なら縁の色。8 ビットでない形式は最も近い値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     fn whole(&self, level: &Level<'_>, column: i32, row: i32) -> Rgba<u8> {
-        let read = |(raw, at)| if self.format.is_whole() { self.format.whole(raw, self.palette) } else { self.format.real(raw, at, self.palette).map(byte) };
+        let read = |(raw, at)| if self.format.is_whole() { self.format.whole(raw, self.palette) } else { each_byte(self.format.real(raw, at, self.palette)) };
         self.raw(level, column, row).map(read).absent_with(Absent::PastEnd, || super::color::bytes(self.border))
     }
 
@@ -154,7 +154,10 @@ impl Texture<'_> {
         }
         // 縦に二組を混ぜてから、横に混ぜる。
         let [across, down] = [far, below].map(|weight| low_f32(weight) / low_f32(STEPS.unsigned_abs()));
-        let [near, next, under, last] = parts.map(|(column, row, _)| self.real(level, column, row));
+        // 配列の `map` は wasm で展開されず画素ごとの呼び出しが残るので、一つずつ読む。
+        let real = |(column, row, _)| self.real(level, column, row);
+        let [near, next, under, last] = parts;
+        let (near, next, under, last) = (real(near), real(next), real(under), real(last));
         Weighted::Real(bilinear([near, next, under, last], [across, down]))
     }
 

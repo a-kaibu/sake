@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use super::completion::Completion;
 use super::entry::Entry;
 use super::layout::{
-    CQ_ENTRIES, CQ_HEAD, CQ_MASK, CQ_TAIL, CQES, Layout, OVERFLOWED, Part, SQ_DROPPED, SQ_ENTRIES, SQ_FLAGS, SQ_HEAD, SQ_MASK, SQ_TAIL,
+    CQ_ENTRIES, CQ_FLAGS, CQ_HEAD, CQ_MASK, CQ_TAIL, CQES, EVENTFD_DISABLED, Layout, OVERFLOWED, Part, SQ_DROPPED, SQ_ENTRIES, SQ_FLAGS, SQ_HEAD, SQ_MASK, SQ_TAIL,
 };
 
 /// ゲストと分け合うメモリ。
@@ -43,6 +43,8 @@ pub struct Ring {
     layout: Layout,
     head: u32,
     tail: u32,
+    /// eventfd へ知らせ終えた完了の末尾。
+    announced: u32,
     /// 完了の輪に入らなかった答え。
     overflow: VecDeque<Completion>,
 }
@@ -51,7 +53,7 @@ impl Ring {
     /// 形 `layout` の、空の組。
     #[must_use]
     pub const fn new(layout: Layout) -> Ring {
-        Ring { layout, head: 0, tail: 0, overflow: VecDeque::new() }
+        Ring { layout, head: 0, tail: 0, announced: 0, overflow: VecDeque::new() }
     }
 
     /// 形。
@@ -130,6 +132,22 @@ impl Ring {
     /// `memory` の失敗。
     pub fn ready<M: Shared>(&self, memory: &mut M) -> Result<u32, M::Failure> {
         Ok(self.tail.wrapping_sub(load(memory, CQ_HEAD)?))
+    }
+
+    /// 前に調べてから答えが置かれ、ゲストが eventfd への知らせを止めていなければ `true`。
+    ///
+    /// # 契約
+    /// - 後: 同じ答えを二度は知らせない @test(sake-linux-core uring::tests::new_completions_are_announced_once)
+    ///
+    /// # Errors
+    ///
+    /// `memory` の失敗。
+    pub fn announce<M: Shared>(&mut self, memory: &mut M) -> Result<bool, M::Failure> {
+        if self.tail == self.announced {
+            return Ok(false);
+        }
+        self.announced = self.tail;
+        Ok(load(memory, CQ_FLAGS)? & EVENTFD_DISABLED == 0)
     }
 
     /// 答えを置く。輪が一杯か、先に溢れた答えがあれば、取っておいて旗を立てる。

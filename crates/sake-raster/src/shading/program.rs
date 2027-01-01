@@ -4,7 +4,7 @@
 
 mod operations;
 
-pub(super) use self::operations::{Unary, Binary, Lod, Sample, System, TexelLoad};
+pub(super) use self::operations::{Unary, Binary, Lod, Sample, System, TexelLoad, SizeAsk, Answer};
 
 mod step;
 
@@ -46,6 +46,10 @@ pub enum Stage {
 /// 資源の口の宣言した次元。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Form {
+    /// 1D の一枚。大きさを読む命令だけが使う。
+    Line,
+    /// 1D の枚の並び。大きさを読む命令だけが使う。
+    Lines,
     /// 2D の一枚。
     Plane,
     /// 2D の枚の並び。
@@ -135,7 +139,7 @@ impl Recipe {
         self.buffers.clone()
     }
 
-    /// 標本する 2D の資源の口。
+    /// 読む資源の口。
     ///
     /// # 契約
     /// - 後: 宣言の順 @test(the_used_shaders_are_read)
@@ -172,7 +176,7 @@ impl Recipe {
                 Step::One(Unary::Move, to, read) if matches!(to.place, Some(Place::Output(_))) => (to, Self::copied(*to, read, &fresh)),
                 Step::One(_, to, _) | Step::Two(_, to, ..) | Step::Mad(to, ..) | Step::Choose(to, ..) | Step::Dot(_, to, ..) => (to, None),
                 Step::Return => continue,
-                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) => return false,
+                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => return false,
             };
             match to.place {
                 Some(Place::Output(_)) => match holds {

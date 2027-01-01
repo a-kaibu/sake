@@ -20,7 +20,7 @@ use crate::cases::Shell32Case;
 use crate::shell::{Shell, refused};
 
 /// ディレクトリが在る (作れたか、前から在った) 答えか。
-const fn settled(error: WinError) -> bool {
+pub(crate) const fn settled(error: WinError) -> bool {
     matches!(error, WinError::SUCCESS | WinError::ALREADY_EXISTS)
 }
 
@@ -36,7 +36,7 @@ fn make(files: &mut dyn Searching, name: &[u16]) -> Result<WinError, Halt> {
 ///
 /// # 契約
 /// - 後: 在る以外の失敗があれば、そこで終える @test(every_directory_of_the_path_is_made)
-fn make_all(files: &mut dyn Searching, name: &[u16]) -> Result<WinError, Halt> {
+pub(crate) fn make_all(files: &mut dyn Searching, name: &[u16]) -> Result<WinError, Halt> {
     let mut error = make(files, name)?;
     if settled(error) || error == WinError::FILENAME_EXCED_RANGE {
         return Ok(error);

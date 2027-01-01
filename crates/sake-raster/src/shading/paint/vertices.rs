@@ -1,5 +1,6 @@
 //! 頂点のレジスタの詰め方と、テクスチャの標本の口。
 
+use crate::shading::sizes::Extent;
 use super::*;
 use super::super::run::Lane;
 
@@ -56,9 +57,18 @@ impl Sampling for Sheets<'_> {
     ///
     /// # 契約
     /// - 後: 結び付けていない口は 0 @test(a_drawn_square_samples_an_unpainted_target)
-    fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register {
+    fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>, moved: [i32; 3]) -> Register {
         let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
-        texture.sample(bytes, sampler, at, level, reference)
+        texture.sample(bytes, sampler, at, level, reference, moved)
+    }
+
+    /// 大きさ。
+    ///
+    /// # 契約
+    /// - 後: 結び付けていない口はすべて 0 で段は無い @test(sake::guests d3d11sizes::the_default_host_matches_windows)
+    fn extent(&self, view: usize, level: u32) -> Extent {
+        let Some(Some((texture, _))) = self.textures.get(view) else { return Extent::default() };
+        texture.surfaces.extent(level)
     }
 
     /// テクセル。

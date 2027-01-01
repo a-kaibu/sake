@@ -88,8 +88,8 @@ pub(super) const fn remove(entry: &Entry) -> Result<Operation, Unprepared> {
     Ok(Operation::PollRemove { target: entry.address, update })
 }
 
-/// 取り消しの欄を確かめる。
-pub(super) const fn cancel(entry: &Entry) -> Result<Operation, Unprepared> {
+/// 取り消しの欄を確かめる。`marked` は要求の `IOSQE_FIXED_FILE` で、記述子を登録した表の枠にする。
+pub(super) const fn cancel(entry: &Entry, marked: bool) -> Result<Operation, Unprepared> {
     let flags = entry.operation_flags;
     if entry.offset != 0 || entry.file_index != 0 || flags & !(ALL | BY_DESCRIPTOR | ANY | FIXED_DESCRIPTOR | BY_USER_DATA | BY_OPERATION) != 0 {
         return Err(Unprepared::Invalid);
@@ -105,11 +105,20 @@ pub(super) const fn cancel(entry: &Entry) -> Result<Operation, Unprepared> {
         descriptor: if flags & BY_DESCRIPTOR != 0 { Some(entry.descriptor) } else { None },
         opcode: if flags & BY_OPERATION != 0 { Some(opcode) } else { None },
         all: flags & (ALL | ANY) != 0,
-        fixed: flags & FIXED_DESCRIPTOR != 0,
+        fixed: marked || flags & FIXED_DESCRIPTOR != 0,
     }))
 }
 
-/// 使えるのを待っている要求。
+/// 使えるようになったら行う操作。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Then {
+    /// 行うこと。
+    pub operation: Operation,
+    /// 待つ前に移し終えた長さ。
+    pub done: u32,
+}
+
+/// 使えるのを待っている要求。`then` が無ければ `IORING_OP_POLL_ADD` で、あれば使えるようになって行う操作。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Poll {
     /// 答えに付ける値。
@@ -122,13 +131,30 @@ pub struct Poll {
     pub held: bool,
     /// 成功の答えを置かない。
     pub quiet: bool,
+    /// 出したスレッド。終われば要求は取り消される。
+    pub thread: u32,
+    /// 使えるようになったら行う操作。
+    pub then: Option<Then>,
 }
 
 impl Poll {
-    /// 取り消した答え。
+    /// 要求の `IORING_OP_*`。
+    #[must_use]
+    pub const fn opcode(&self) -> u8 {
+        match self.then {
+            Some(then) => then.operation.opcode(),
+            None => ADD,
+        }
+    }
+
+    /// 取り消した答え。移し終えた分があれば、その長さ。
     #[must_use]
     pub const fn canceled(self) -> Completion {
-        Completion { user_data: self.user_data, result: Errno::Canceled.number().cast_signed().wrapping_neg(), flags: 0 }
+        let result = match self.then {
+            Some(Then { done: done @ 1.., .. }) => done.cast_signed(),
+            Some(_) | None => Errno::Canceled.number().cast_signed().wrapping_neg(),
+        };
+        Completion { user_data: self.user_data, result, flags: 0 }
     }
 }
 
@@ -163,6 +189,27 @@ impl Polls {
         Some(self.0.remove(at))
     }
 
+    /// 出したスレッドが `alive` でない要求を取り出す。
+    ///
+    /// # 契約
+    /// - 後: 残る要求のスレッドは全て `alive`。取り出したものは新しい順 @test(sake-linux-core uring::tests::polling::polls_are_taken_newest_first)
+    pub fn orphaned(&mut self, alive: impl Fn(u32) -> bool) -> Vec<Poll> {
+        let mut gone = Vec::new();
+        while let Some(poll) = self.take(|poll| !alive(poll.thread)) {
+            gone.push(poll);
+        }
+        gone
+    }
+
+    /// 要求を入れ替える (移し終えた長さを覚える)。並びは変えない。
+    pub fn advance(&mut self, at: &Poll, done: u32) {
+        if let Some(poll) = self.0.iter_mut().find(|poll| *poll == at)
+            && let Some(then) = &mut poll.then
+        {
+            then.done = done;
+        }
+    }
+
     /// 新しい順に `ready` に尋ね、起きたことのある要求を取り出して、置く答えにする。
     ///
     /// # 契約
@@ -174,7 +221,8 @@ impl Polls {
         let mut at = self.0.len();
         while let Some(before) = at.checked_sub(1) {
             at = before;
-            let Some(poll) = self.0.get(at) else { continue };
+            // (後で操作を行う要求は、行う側が取り出す)
+            let Some(poll) = self.0.get(at).filter(|poll| poll.then.is_none()) else { continue };
             let happened = ready(poll)?;
             if happened != 0 {
                 let poll = self.0.remove(at);

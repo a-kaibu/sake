@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::shading::wave;
+use crate::shading::sizes;
 
 /// 進めるのを止めた訳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,11 +23,11 @@ impl Machine<'_> {
         let reference = sample.reference.map(|reference| self.read(&reference, 0));
         let reference = reference.as_ref();
         let found = match &sample.lod {
-            Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes, reference),
-            Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0)), reference),
-            Lod::Zero => from.sample(sample.view, sample.sampler, &at, Level::Given(&NONE), reference),
-            Lod::Biased(bias) => from.sample(sample.view, sample.sampler, &at, Level::Biased(&self.read(bias, 0)), reference),
-            Lod::Gradients(across, down) => from.sample(sample.view, sample.sampler, &at, Level::Gradients(&self.register(across), &self.register(down)), reference),
+            Lod::Slopes => from.sample(sample.view, sample.sampler, &at, Level::Slopes, reference, sample.moved),
+            Lod::Given(level) => from.sample(sample.view, sample.sampler, &at, Level::Given(&self.read(level, 0)), reference, sample.moved),
+            Lod::Zero => from.sample(sample.view, sample.sampler, &at, Level::Given(&NONE), reference, sample.moved),
+            Lod::Biased(bias) => from.sample(sample.view, sample.sampler, &at, Level::Biased(&self.read(bias, 0)), reference, sample.moved),
+            Lod::Gradients(across, down) => from.sample(sample.view, sample.sampler, &at, Level::Gradients(&self.register(across), &self.register(down)), reference, sample.moved),
         };
         let made = sample.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
         self.write(&sample.to, &made, live);
@@ -52,6 +53,17 @@ impl Machine<'_> {
         let found = from.texel(load.view, &at);
         let made = load.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
         self.write(&load.to, &made, live);
+    }
+
+    /// 大きさを読む命令 `ask`。
+    ///
+    /// # 契約
+    /// - 後: 画素ごとの段の大きさを並べ替えて書いた @test(sake::guests d3d11sizes::the_default_host_matches_windows)
+    fn size<S: Sampling>(&mut self, ask: &SizeAsk, live: &Lane, from: &S) {
+        let levels = self.integer(&ask.level, 0);
+        let found: [[u32; PARTS]; LANES] = levels.map(|level| sizes::answer(ask.form, ask.answer, from.extent(ask.view, level)));
+        let made = ask.parts.map(|part| found.map(|words| words.get(part).copied().absent(Absent::PastEnd, 0)));
+        self.write(&ask.to, &made, live);
     }
 
     /// 入力から終わりまで進める。
@@ -123,6 +135,7 @@ impl Machine<'_> {
                 }
                 Step::Sample(sample) => self.sample(sample, &live, from),
                 Step::Texel(load) => self.load_texel(load, &live, from),
+                Step::Size(ask) => self.size(ask, &live, from),
                 Step::Store(slot, at, value) => {
                     let element = self.integer(at, 0);
                     let value = self.integer(value, 0);
@@ -191,6 +204,10 @@ impl Machine<'_> {
                     let field = pair(&machine.integer(width, part), &machine.integer(offset, part), field_mask);
                     let moved = pair(&machine.integer(value, part), &machine.integer(offset, part), u32::wrapping_shl);
                     select(&field, &moved, &machine.integer(base, part))
+                }),
+                Step::Extract(signed, to, width, offset, value) => self.parts(to, &live, |machine, part| {
+                    let shifts = pair(&machine.integer(width, part), &machine.integer(offset, part), bits::extract_shifts);
+                    pair(&machine.integer(value, part), &shifts, |value, shifts| bits::extract(*signed, value, shifts))
                 }),
                 Step::Meet => {
                     self.live = live;

@@ -10,6 +10,9 @@ description: rust-toolchain.toml のコンパイラを、残したものから�
 runs:
   using: composite
   steps:
+    # 本物の Linux と比べる試験が、特権の無い利用者で利用者の名前空間を作る (Ubuntu 24.04 は AppArmor が止める)。鍵の無い機械は -e で飛ばす。
+    - run: sudo sysctl -e -q -w kernel.apparmor_restrict_unprivileged_userns=0
+      shell: bash
     - run: sudo sysctl -q -w vm.dirty_background_ratio=60 vm.dirty_ratio=80 vm.dirty_expire_centisecs=60000 vm.dirty_writeback_centisecs=60000
       shell: bash
     - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

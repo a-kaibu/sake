@@ -11,7 +11,7 @@ fn entry(opcode: u8, length: u32, operation_flags: u32, offset: u64) -> Entry {
 }
 
 fn perform(operation: Operation) -> Verdict {
-    Verdict::Perform { operation, user_data: 9, quiet: false }
+    Verdict::Perform { operation, user_data: 9, quiet: false, fixed: false }
 }
 
 const REFUSED: Verdict = Verdict::Refused(Completion { user_data: 9, result: -22, flags: 0 });
@@ -61,7 +61,7 @@ proptest! {
     fn polls_are_taken_newest_first(events in proptest::collection::vec(0_u16..4, 0..8), happened in 0_u16..4, quiet in any::<bool>()) {
         let mut polls = Polls::default();
         for (at, &events) in events.iter().enumerate() {
-            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events, description: 1, held: true, quiet });
+            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events, description: 1, held: true, quiet, thread: 7, then: None });
         }
         prop_assert_eq!(polls.is_empty(), events.is_empty());
         let newest: Vec<u64> = polls.newest_first().map(|poll| poll.user_data).collect();

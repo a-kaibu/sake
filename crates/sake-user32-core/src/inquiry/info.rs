@@ -34,7 +34,7 @@ use crate::stray::missing;
 use crate::styles::{WS_CAPTION, WS_THICKFRAME};
 use crate::window::Family;
 use sake_kernel32_core::codepage;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 
 /// WINDOWINFO の cbSize。
 const INFO_SIZE: u32 = 60;

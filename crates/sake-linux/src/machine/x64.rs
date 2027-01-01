@@ -4,6 +4,7 @@
 //! `arch_prctl` か `clone` の引数で決める。
 
 use kome::ThreadId;
+use sake_linux_core::userns::Ids;
 use sake_core::end::Broken;
 use sake_core::exec::WideExecutor;
 use sake_core::host::{Clock, Work};
@@ -31,6 +32,7 @@ mod delivery;
 pub(crate) mod vsyscall;
 mod exception;
 mod segment;
+mod system;
 
 use self::exception::{Exception, recorded, signal};
 
@@ -139,7 +141,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
             let why = match exit {
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
-                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Why::Trap,
+                Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) => Why::Trap,
             };
             Ok(Ran { exit, why, steps })
         })?;
@@ -171,6 +173,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
                 }
             }
             Exit::LoadSegment(load) => segment::finish(cpu, load, exception),
+            Exit::System(request) => system::finish(cpu, memory, request, exception)?,
             Exit::Trap(trap) => {
                 let failed = signal(trap, cpu.rip)?;
                 *exception = recorded(cpu, trap, *exception);
@@ -207,8 +210,8 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         Ok(())
     }
 
-    fn deliver(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End> {
-        delivery::enter(registers, memory, caught, cause)
+    fn deliver(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>, users: Ids) -> Result<Delivered, End> {
+        delivery::enter(registers, memory, caught, cause, users)
     }
 
     fn returning(number: u32) -> Option<Return> {

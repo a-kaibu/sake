@@ -34,6 +34,8 @@ pub enum Effect {
     },
     /// 映像と音のスレッドを起こす。
     Wake,
+    /// 閉じた装置の、再生の終わりを待つ資源を手放す。
+    Release(ObjectId),
 }
 
 /// [`Effect`] の並び。書いた順にする。

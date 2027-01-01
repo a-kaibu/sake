@@ -2,7 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::{CutDay, DYNAMIC_LEN, FIXED_ZONES, Summer, Way, Zone, ZONE_INFO_LEN, cut_at, cut_day, cut_ticks, dynamic_info, in_summer, key_name, named_bias, plain_info, shifted, ticks_of, year_of};
+use super::{CutDay, DYNAMIC_LEN, FIXED_ZONES, Summer, Way, Zone, ZONE_INFO_LEN, cut_at, cut_day, cut_ticks, dynamic_info, in_summer, key_name, named_bias, plain_info, shifted, ticks_of, year_of, zone_info, zone_names};
+use crate::codepage::CodePage;
 use crate::files::dostime::from_fields;
 
 #[test]
@@ -39,7 +40,7 @@ proptest! {
     /// 鍵の名前のある時差は、その名前から同じ時差に戻る。無い時差の名前は空。
     #[test]
     fn a_keyed_zone_is_found_by_its_name(bias in -900_i32..900) {
-        let info = dynamic_info(bias);
+        let info = dynamic_info(bias, CodePage::Western);
         let bytes: Option<&[u8; DYNAMIC_LEN]> = info.as_slice().try_into().ok();
         let key = bytes.map(key_name);
         let known = FIXED_ZONES.iter().any(|(zone, _)| *zone == bias);
@@ -62,3 +63,17 @@ proptest! {
 }
 
 const _: usize = ZONE_INFO_LEN;
+
+proptest! {
+    /// 名前は鍵の名前のある時差にだけ、どちらの言語にも付き、欄に終わりの 0 を残して収まり、決まりの値は変わらない。
+    #[test]
+    fn the_names_follow_the_key(bias in -900_i32..900, japanese in any::<bool>()) {
+        let page = if japanese { CodePage::Japanese } else { CodePage::Western };
+        let names = zone_names(bias, page);
+        prop_assert_eq!(names.is_some(), FIXED_ZONES.iter().any(|(zone, _)| *zone == bias));
+        prop_assert!(names.as_ref().is_none_or(|(standard, daylight)| standard.encode_utf16().count() < 32 && daylight.encode_utf16().count() < 32));
+        let info = zone_info(bias, page);
+        prop_assert_eq!(Zone::of(&info), Zone::fixed(bias));
+        prop_assert_eq!(info.get(4..6) != Some(&[0, 0]), names.is_some());
+    }
+}

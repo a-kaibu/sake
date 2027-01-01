@@ -65,11 +65,10 @@ pub(crate) const fn init_step(hwnd: Hwnd) -> Step {
     Step::Send(Send { hwnd, message: WM_UAHINITMENU, wparam: Param::Value(0), lparam: Param::MenuInit(hwnd), check: Check::MenuInit(hwnd) })
 }
 
-/// ウィンドウ `window` にメニューの行があるか。項目の無いメニューは行を作らない (Windows 実機 guest/vclform.golden の
-/// nccreate.setmenu.empty・menu.empty: クライアントは題名の欄のすぐ下から始まり、WM_UAHINITMENU も来ない)。
+/// ウィンドウ `hwnd` にメニューの行があるか ([`sake_user32_core::windowmenu::WindowMenus::drawn`])。
 ///
 /// # 契約
-/// - 後: メニューがあって項目があれば真。壊されたメニューも、行に残した項目があれば真 @test(sake::guests vclform::the_default_host_matches_windows) @test(sake::guests formbar::the_default_host_matches_windows)
+/// - 後: その答え @test(sake::guests vclform::the_default_host_matches_windows) @test(sake::guests formbar::the_default_host_matches_windows)
 pub(crate) fn has_row(user: &User, hwnd: Hwnd) -> bool {
-    user.bars.handle(hwnd).is_some_and(|menu| user.menus.bar(menu).is_some_and(|found| !found.items.is_empty()))
+    user.bars.drawn(&user.menus, hwnd)
 }

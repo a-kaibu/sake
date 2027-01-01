@@ -1,11 +1,14 @@
 //! io_uring_setup(2)・io_uring_enter(2)・io_uring_register(2)。輪の並びと進め方は [`sake_linux_core::uring`]、記述子は
 //! [`sake_files`] が持ち、ここは番号と引数を読んで、要求を行う。
 
+mod buffers;
 mod enter;
 mod perform;
 mod polling;
+mod running;
 mod mapping;
 mod register;
+mod registered;
 mod state;
 mod timing;
 
@@ -81,9 +84,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         for part in [Part::Rings, Part::Entries] {
             self.memory.space.open_sparse(Object::Queue { number, part: part.index() }, setup.layout.pages(part));
         }
+        let unlimited = self.identity().superuser();
         let ring = Ring::new(setup.layout);
         ring.prepare(&mut Window { space: &mut self.memory.space, number })?;
-        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), waiters: BTreeMap::new() });
+        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), waiters: BTreeMap::new(), eventfd: None, files: None, buffers: None, retired: Vec::new(), unlimited });
         Ok(u64::from(fd.cast_unsigned()))
     }
 

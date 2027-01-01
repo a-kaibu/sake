@@ -5,7 +5,7 @@ use sake_ordered::BTreeMap;
 
 use super::{LARGEST, MOST_IN_SET, MOST_SEMAPHORES, Operation, Set, Tried};
 use crate::errno::Errno;
-use crate::ipc::{Credentials, Found, Get, PRIVATE, Table, Want};
+use crate::ipc::{Caller, Found, Get, PRIVATE, Table, Want};
 
 #[cfg(test)]
 mod tests;
@@ -18,7 +18,7 @@ pub struct Actor {
     /// プロセスの番号。
     pub process: u32,
     /// 実効の利用者とグループ。
-    pub caller: Credentials,
+    pub caller: Caller,
     /// 今の時刻 (秒)。
     pub time: u64,
 }
@@ -67,7 +67,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 数が上限を超えるか、作るのに 0 か、在る組より多ければ EINVAL、全体の数が上限を超えれば ENOSPC、他は [`Table::find`] の通り
     /// - 後: 組の番号 @test(sake-linux-core ipc::sem::queues::tests::waiting_operations_go_in_order)
-    pub fn open(&mut self, get: Get, count: u32, caller: Credentials, now: u64) -> Result<u32, Errno> {
+    pub fn open(&mut self, get: Get, count: u32, caller: Caller, now: u64) -> Result<u32, Errno> {
         if count > MOST_IN_SET {
             return Err(Errno::Invalid);
         }
@@ -85,7 +85,7 @@ impl Queues {
                 if held.saturating_add(count) > sake_num::host_len(MOST_SEMAPHORES) {
                     return Err(Errno::NoSpace);
                 }
-                self.table.insert(get, caller, Set::new(count, now))
+                self.table.insert(get, caller.ids(), Set::new(count, now))
             }
         }
     }
@@ -178,7 +178,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、持ち主でも特権でもなければ EPERM
     /// - 後: 待っていた呼び出しは EIDRM、戻す量は無い @test(sake-linux-core ipc::sem::queues::tests::removed_sets_answer_their_waiters)
-    pub fn remove(&mut self, id: u32, caller: Credentials) -> Result<(), Errno> {
+    pub fn remove(&mut self, id: u32, caller: Caller) -> Result<(), Errno> {
         self.table.get(id)?.permission.governs(caller)?;
         self.table.remove(id)?;
         for waiting in &self.waiting {

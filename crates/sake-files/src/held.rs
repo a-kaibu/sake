@@ -4,7 +4,7 @@ use sake_net_core::local::Ready;
 
 use crate::store::Store;
 use crate::table::Target;
-use crate::{Answer, Failure, Files};
+use crate::{Answer, Failure, Files, Refusal};
 
 /// 持っている開いたものの今の様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,12 +43,44 @@ impl<S: Store> Files<S> {
         self.table.hold(id)
     }
 
+    /// 記述子 `fd` の指す開いたものを、輪の登録の表に置くために持つ。放すのは [`Files::unhold`]。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていないか、名前の指す所だけを開いた記述子か、輪なら `Refusal::BadDescriptor`
+    /// - 後: 持った開いたものの番号 @test(uring::rings_use_registered_files_like_linux)
+    pub fn hold_registrable(&mut self, fd: i32) -> Answer<u64> {
+        if self.ring_of(fd).is_ok() {
+            return Err(Refusal::BadDescriptor.into());
+        }
+        let description = self.description_number(fd)?;
+        self.hold(description)?;
+        Ok(description)
+    }
+
     /// [`Files::hold`] した開いたものを放す。
     ///
     /// # 契約
     /// - 後: 持つものが一つ減り、無くなれば片付く @test(uring::rings_poll_like_linux)
     pub fn unhold(&mut self, id: u64) -> Answer<()> {
         self.table.unhold(id)?;
+        self.discard_orphaned()
+    }
+
+    /// 持っている開いたもの `id` を指す記述子を、ゲストの見えない番号で貸し出す。貸せるのは一度に一つ。
+    ///
+    /// # 契約
+    /// - 拒む: そのようなものが無いか、貸し出したままなら `Failure::Broken`
+    /// - 後: [`Files::unlend`] するまで、番号は開いたものを指す @test(uring::rings_talk_over_sockets_like_linux)
+    pub fn lend(&mut self, id: u64) -> Answer<i32> {
+        self.table.lend(id)
+    }
+
+    /// [`Files::lend`] した記述子を片付ける。
+    ///
+    /// # 契約
+    /// - 後: 開いたものを持つものが一つ減り、無くなれば片付く @test(uring::rings_talk_over_sockets_like_linux)
+    pub fn unlend(&mut self) -> Answer<()> {
+        self.table.unlend()?;
         self.discard_orphaned()
     }
 

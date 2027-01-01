@@ -64,7 +64,7 @@ fn custom_state<D: Desk>(view: &mut View<'_, D>, this: u32, custom: &custom::Cus
 /// 装置でないポインタは拒む。書けない番地は access violation。
 ///
 /// # 契約
-/// - 後: [`Device::readable`](crate::device::Device::readable) の失敗の値なら何も書かない。読めれば、取得してから届いたキーの出来事だけの状態か、前に読んでからのマウスの動きと押しているボタンを書いて DI_OK。最後のエラーは変えない @test(a_mouse_state_reports_its_movement) @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
+/// - 後: [`Device::readable`](crate::device::Device::readable) の失敗の値なら何も書かない。[`Desk::detached`] なら全て 0。他は読めれば、取得してから届いたキーの出来事だけの状態か、前に読んでからのマウスの動きと押しているボタンを書いて DI_OK。最後のエラーは変えない @test(a_mouse_state_reports_its_movement) @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
 pub fn get_device_state<D: Desk>(mut view: View<'_, D>, (this, size, data): (ComObject, DataLength, Va)) -> Result<Answer, Halt> {
     let gear = gear(view.objects, this.0)?.1;
     let front = front(&mut view, this.0)?;
@@ -72,6 +72,11 @@ pub fn get_device_state<D: Desk>(mut view: View<'_, D>, (this, size, data): (Com
         Ok(read) => read,
         Err(result) => return Ok(Answer::new(result)),
     };
+    if view.desk.detached(device(view.objects, this.0)?.feed()) {
+        let quiet = usize::try_from(size.0).map_err(|_| Halt::Broken(sake_core::end::Broken::State("DirectInput の状態の大きさがホストの番地を超えた")))?;
+        view.guest.write(data, &vec![0; quiet])?;
+        return Ok(done());
+    }
     match (gear, layout) {
         (_, Layout::Custom { number, .. }) => {
             let custom = custom_at(view.formats, number)?;

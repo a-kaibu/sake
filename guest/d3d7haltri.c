@@ -356,6 +356,10 @@ static void scenes(void) {
     scene("tex-clamp", 5, PERSPECTIVE, 4);
     stage(12, 2);
     scene("tex-mirror", 5, PERSPECTIVE, 4);
+    stage(15, 0x80204060u);
+    stage(12, 4);
+    scene("tex-border", 5, PERSPECTIVE, 4);
+    stage(15, 0);
     stage(12, 1);
     stage(1, 2);
     scene("tex-select", 5, PERSPECTIVE, 4);

@@ -5,7 +5,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use super::messages::{PSH_HASHELP, PSH_NOCONTEXTHELP, PSP_DLGINDIRECT, PSP_HASHELP, PSP_USECALLBACK, PSP_USETITLE, RT_DIALOG, PSP_PREMATURE, PSP_USEREFPARENT};
-use super::{Export, Procedure, Sheet, Sheets, Told, allocate, call, handles, opening, paging, refused, value, words};
+use super::{Export, Procedure, Sheet, Sheets, Told, allocate, call, handles, opening, pagelist, paging, refused, value, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
 
@@ -32,6 +32,8 @@ pub struct Given {
     pub parent: u32,
     /// dwFlags。
     pub options: u32,
+    /// PSH_USEHICON か PSH_USEICONID のアイコン。指定が無ければ 0。
+    pub icon: u32,
 }
 
 /// 呼んだ関数の戻りを待つ段。
@@ -43,14 +45,23 @@ pub enum Stage {
     Made { given: Given, block: u32, index: u32, at: u32 },
     /// ひな形の番地と大きさを並べるブロックを取った。
     Templated { given: Given, owned: u32 },
-    /// `index` 番目のページの FindResource が戻った。
-    Found { place: Place, index: u32, instance: u32 },
+    /// 資源のひな形の FindResource が戻った。
+    Found { wanted: Wanted, instance: u32 },
     /// その SizeofResource が戻った。`found` は FindResource の答え。
-    Measured { place: Place, index: u32, instance: u32, found: u32 },
+    Measured { wanted: Wanted, instance: u32, found: u32 },
     /// その LoadResource が戻った。
-    Loaded { place: Place, index: u32, size: u32 },
+    Loaded { wanted: Wanted, size: u32 },
     /// 資源のひな形の写しのブロックを取った。
-    Copied { place: Place, index: u32 },
+    Copied { wanted: Wanted },
+}
+
+/// 資源のひな形を探しているページ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Wanted {
+    /// 開く前の `index` 番目のページ。
+    Opening { place: Place, index: u32 },
+    /// 開いた後に足すページ。
+    Adding(pagelist::Pending),
 }
 
 /// ひな形を探している途中のシート。
@@ -100,27 +111,36 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             framed(state, Given { list: block, ..given }, block)
         }
         Stage::Templated { given, owned } => locate(state, Place { given, owned, block: result, resources: false, helped: false }, 0),
-        Stage::Found { place, index, instance } => {
+        Stage::Found { wanted, instance } => {
             if result == 0 {
                 return Err(refused(Comctl32Case::SheetRefusedPage));
             }
-            call(Export::SizeofResource, vec![instance, result], Stage::Measured { place, index, instance, found: result })
+            call(Export::SizeofResource, vec![instance, result], Stage::Measured { wanted, instance, found: result })
         }
-        Stage::Measured { place, index, instance, found } => call(Export::LoadResource, vec![instance, found], Stage::Loaded { place, index, size: result }),
-        Stage::Loaded { place, index, size } => {
+        Stage::Measured { wanted, instance, found } => call(Export::LoadResource, vec![instance, found], Stage::Loaded { wanted, size: result }),
+        Stage::Loaded { wanted, size } => {
             if result == 0 {
                 return Err(refused(Comctl32Case::SheetRefusedPage));
             }
             // 資源は書けないので、写しを作って様式を書き換えて使う。
             let mut copy = state.guest.read_vec(Va::new(result), sake_num::host_len(size)).map_err(|_| refused(Comctl32Case::SheetPageShape))?;
             template::restyle(&mut copy).ok_or_else(|| refused(Comctl32Case::SheetPageShape))?;
-            allocate(Vec::new(), copy, Stage::Copied { place, index })
+            allocate(Vec::new(), copy, Stage::Copied { wanted })
         }
-        Stage::Copied { place, index } => {
+        Stage::Copied { wanted: Wanted::Opening { place, index } } => {
             record(state, place.block, index, result, true)?;
             locate(state, place, index.saturating_add(1))
         }
+        Stage::Copied { wanted: Wanted::Adding(pending) } => pagelist::placed(state, pending, result, true),
     }
+}
+
+/// `wanted` のページの資源のひな形 (`instance` の資源 `pointer`) を FindResource から引く。
+///
+/// # 契約
+/// - 後: FindResource @test(sake::guests sheetres::the_default_host_matches_windows)
+pub(super) fn load(wide: bool, instance: u32, pointer: u32, wanted: Wanted) -> Procedure {
+    call(Export::FindResource { wide }, vec![instance, pointer, RT_DIALOG], Stage::Found { wanted, instance })
 }
 
 /// `at` の PROPSHEETPAGE のページを作る。
@@ -161,8 +181,7 @@ fn locate(state: &mut Sheets<'_>, place: Place, index: u32) -> Procedure {
         place.helped |= flags & PSP_HASHELP != 0;
         if flags & PSP_DLGINDIRECT == 0 {
             place.resources = true;
-            let args = vec![instance, pointer, RT_DIALOG];
-            return call(Export::FindResource { wide: place.given.wide }, args, Stage::Found { place, index, instance });
+            return load(place.given.wide, instance, pointer, Wanted::Opening { place, index });
         }
         record(state, place.block, index, pointer, false)?;
         index = index.saturating_add(1);
@@ -182,7 +201,7 @@ fn record(state: &mut Sheets<'_>, block: u32, index: u32, address: u32, copied: 
 /// - 拒む: 読めないひな形
 /// - 後: 枠のひな形のブロックを取る @test(sake::guests sheetpages::the_default_host_matches_windows)
 fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped }: Place) -> Procedure {
-    let Given { instance, caption, callback, list, pages, start, apply, wide, parent, options } = given;
+    let Given { instance, caption, callback, list, pages, start, apply, wide, parent, options, icon } = given;
     let help = helped || options & PSH_HASHELP != 0;
     // シートの大きさは全てのページの大きい方の幅と高さで決まる (guest/sheetpages.golden の wider second)。
     let size = paging::extent(state, block, start)?;
@@ -193,7 +212,7 @@ fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped 
     let larger = if largest == size { 0 } else { largest };
     let all = handles(&mut state.guest, list, pages)?;
     let (page, _) = paging::page_at(state, &all, start)?;
-    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources, parent, options, help };
+    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources, parent, options, help, icon };
     let frame = if sheet.wizard() { template::wizard() } else { template::frame(options & PSH_NOCONTEXTHELP == 0) };
     allocate(Vec::new(), frame, opening::Stage::Framed { sheet })
 }

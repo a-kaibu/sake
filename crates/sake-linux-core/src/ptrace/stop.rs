@@ -2,7 +2,7 @@
 
 use crate::signal::Signal;
 use crate::signals::Cause;
-use super::Event;
+use super::{Event, Rewritten};
 
 /// `si_code`: 追われている子が止まった (CLD_TRAPPED)。
 const CHILD_TRAPPED: u32 = 4;
@@ -23,6 +23,11 @@ pub enum Origin {
 }
 
 impl Origin {
+    /// 追う側が `info` に書き換えた後の出どころ。
+    const fn rewritten(self, info: Rewritten) -> Self {
+        Origin::Queued(Cause::Rewritten { info, instruction: matches!(self, Origin::Instruction(_)) })
+    }
+
     /// `siginfo` に書く原因。
     #[must_use]
     pub const fn cause(self) -> Cause {
@@ -133,12 +138,19 @@ impl Stop {
         }
     }
 
-    /// 番号 `signal` を注ぎ込んで再開したときの扱い。`tracer` は追う側が送ったことを示す原因。
-    pub(super) fn onward(self, signal: Option<Signal>, tracer: Cause) -> Onward {
+    /// 番号 `signal` を注ぎ込んで再開したときの扱い。`tracer` は追う側が送ったことを示す原因、`written` は追う側の書いた siginfo。
+    pub(super) fn onward(self, signal: Option<Signal>, tracer: Cause, written: Option<Rewritten>) -> Onward {
         let Some(wanted) = signal else { return Onward::Nothing };
         match self {
             // (止めた時と同じシグナルなら、原因も同じ。替えたなら、追う側が送ったことになる)
-            Stop::Signal(stopped, origin) => Onward::Deliver(wanted, if wanted == stopped { origin } else { Origin::Queued(tracer) }),
+            // (書き換えていれば、その si_signo が比べる番号になる)
+            Stop::Signal(stopped, origin) => {
+                Onward::Deliver(wanted, match written {
+                    Some(info) if info.signo() == u32::from(wanted.number()) => origin.rewritten(info),
+                    None if wanted == stopped => origin,
+                    Some(_) | None => Origin::Queued(tracer),
+                })
+            }
             // (システムコールの停止で注ぎ込むシグナルは、カーネルが送ったものとして残る)
             Stop::Entry | Stop::Exit => Onward::Queue(wanted, Cause::Kernel),
             // (グループの停止からの再開では、番号は使われない)

@@ -1,5 +1,7 @@
 //! 鍵と番号の表の性質。
 
+use crate::userns::View;
+use crate::userns::Global;
 use proptest::prelude::*;
 
 use super::*;
@@ -7,8 +9,8 @@ use super::*;
 /// 表の場所の数。
 const PLACES: u32 = 1 << 15;
 
-const fn credentials(user: u32, group: u32) -> Credentials {
-    Credentials { user, group }
+const fn credentials(user: u32, group: u32) -> Caller {
+    Caller { user: Global::new(user), group: Global::new(group), capable: user == 0 }
 }
 
 #[test]
@@ -29,7 +31,7 @@ proptest! {
     /// 持ち主は上の組、同じグループは中の組、他は下の組で決まる。
     #[test]
     fn permission_follows_the_class(mode in 0_u16..0o1000, caller in 0_u32..4, group in 0_u32..4) {
-        let permission = Permission { key: 1, owner: credentials(1, 1), creator: credentials(2, 2), mode };
+        let permission = Permission { key: 1, owner: credentials(1, 1).ids(), creator: credentials(2, 2).ids(), mode };
         let shift = if caller == 1 || caller == 2 { 6 } else if group == 1 || group == 2 { 3 } else { 0 };
         let granted = u32::from(mode) >> shift;
         let who = credentials(caller, group);
@@ -42,17 +44,17 @@ proptest! {
     /// どの並びでも、書いた持ち主と権限を読み戻せて、引き継げる。
     #[test]
     fn ownership_round_trips_through_every_layout(mode in 0_u16..0o1000, user in 0_u32..60_000, group in 0_u32..60_000) {
-        let permission = Permission { key: 3, owner: credentials(user, group), creator: credentials(user, group), mode };
+        let permission = Permission { key: 3, owner: credentials(user, group).ids(), creator: credentials(user, group).ids(), mode };
         for layout in [Layout::Old, Layout::Narrow, Layout::Wide, Layout::Padded] {
             let mut record = [0; 120];
-            layout.describe(&mut record, &permission);
-            let ownership = Ownership { owner: credentials(user, group), mode: mode.into() };
+            layout.describe(&mut record, &permission, View::INITIAL);
+            let ownership = Ownership { user, group, mode: mode.into() };
             prop_assert_eq!(layout.ownership(&record), Ok(ownership));
             prop_assert_eq!(layout.ownership(&record[..4]), Err(Errno::BadAddress));
-            let mut taken = Permission { key: 3, owner: credentials(0, 0), creator: credentials(0, 0), mode: 0 };
-            prop_assert_eq!(taken.hand_over(ownership), Ok(()));
+            let mut taken = Permission { key: 3, owner: credentials(0, 0).ids(), creator: credentials(0, 0).ids(), mode: 0 };
+            prop_assert_eq!(taken.hand_over(ownership, View::INITIAL), Ok(()));
             prop_assert_eq!((taken.owner, taken.mode), (permission.owner, mode));
-            prop_assert_eq!(taken.hand_over(Ownership { owner: credentials(u32::MAX, 0), mode: 0 }), Err(Errno::Invalid));
+            prop_assert_eq!(taken.hand_over(Ownership { user: u32::MAX, group: 0, mode: 0 }, View::INITIAL), Err(Errno::Invalid));
         }
     }
 
@@ -66,7 +68,7 @@ proptest! {
         for object in 0..rounds {
             prop_assert_eq!(table.find(get(0), caller), Err(Errno::NoEntry));
             prop_assert_eq!(table.find(get(0o1600), caller), Ok(Found::New));
-            let id = table.insert(get(0o1600), caller, 7).unwrap();
+            let id = table.insert(get(0o1600), caller.ids(), 7).unwrap();
             prop_assert!(!used.contains(&id), "{object}");
             used.push(id);
             prop_assert_eq!(table.find(get(0), caller), Ok(Found::Old(id)));
@@ -78,7 +80,7 @@ proptest! {
             prop_assert_eq!(table.at(id).map(|(found, entry)| (found, entry.object)), Ok((id, 8)));
             prop_assert_eq!(table.highest(), id % PLACES);
             prop_assert_eq!(table.iter().count(), 1);
-            let second = table.insert(Get { key: PRIVATE, flags: 0o600, most: 2 }, caller, 9).unwrap();
+            let second = table.insert(Get { key: PRIVATE, flags: 0o600, most: 2 }, caller.ids(), 9).unwrap();
             prop_assert_eq!((table.len(), table.is_empty()), (2, false));
             prop_assert_eq!(table.find(Get { key: PRIVATE, flags: 0, most: 2 }, caller), Err(Errno::NoSpace));
             prop_assert_eq!(table.remove(id).unwrap().object, 8);

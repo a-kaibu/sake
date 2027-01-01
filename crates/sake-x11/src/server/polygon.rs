@@ -80,7 +80,7 @@ impl Server {
         if mode > 1 {
             return Err(Fail::Error(Code::Value, u32::from(mode)));
         }
-        let points = super::point::points(mode, fields)?;
+        let points = super::point::points(mode, super::point::Sum::Wraps, fields)?;
         let (target, context) = self.drawing(drawable, id)?;
         let areas = inside(&points, context.winding);
         self.paint(target, drawable, &context, &areas, FILL_POLY)

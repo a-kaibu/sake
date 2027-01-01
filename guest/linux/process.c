@@ -1639,10 +1639,14 @@ static sword polled(sword fd) {
 #include "uring.h"
 #include "uring_time.h"
 #include "uring_poll.h"
+#include "uring_net.h"
+#include "uring_events.h"
+#include "uring_files.h"
 #include "limits.h"
 #include "tcpoptions.h"
 #include "filesize.h"
 #include "memlimit.h"
+#include "uring_buffers.h"
 #include "tmpfile.h"
 
 // 長さ `length` の番地で `fd` をつなぐ。
@@ -5459,6 +5463,9 @@ static void path_opens(void) {
 
 
 #include "namespaces.h"
+#include "userns.h"
+#include "uts.h"
+#include "ipcns.h"
 
 #include "pidfd.h"
 
@@ -5499,7 +5506,10 @@ int start(word *stack) {
     else if (same(scene, "listings")) listings();
     else if (same(scene, "rights")) rights();
     else if (same(scene, "namespaces")) namespaces();
+    else if (same(scene, "userns")) userns();
     else if (same(scene, "peer_credentials")) peer_credentials();
+    else if (same(scene, "uts")) uts();
+    else if (same(scene, "ipcns")) ipcns();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
     else if (same(scene, "record_locks")) record_locks();
@@ -5576,6 +5586,11 @@ int start(word *stack) {
     else if (same(scene, "ring_blocks")) ring_blocks();
     else if (same(scene, "ring_times")) ring_times();
     else if (same(scene, "ring_polls")) ring_polls();
+    else if (same(scene, "ring_sockets")) ring_sockets();
+    else if (same(scene, "ring_events")) ring_events();
+    else if (same(scene, "ring_files")) ring_registered_files();
+    else if (same(scene, "ring_buffers")) ring_registered_buffers();
+    else if (same(scene, "ring_orphans")) ring_orphans();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

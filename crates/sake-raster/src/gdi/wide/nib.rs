@@ -47,6 +47,13 @@ impl Nib {
         Nib { ring: Ring::new(width), width, cap, join, broken: None }
     }
 
+    /// 横と縦の直径が `diameter` の、端も継ぎも丸い実線のペン。伸縮する写像の下の太いペン (guest/scalepen.golden)。
+    #[must_use]
+    pub fn oval(diameter: Diameter) -> Nib {
+        let width = diameter.across.saturating_add(8).checked_div(16).absent(Absent::DividedByZero, 1).max(1);
+        Nib { ring: Ring::oval(diameter), width, cap: Cap::Round, join: Join::Round, broken: None }
+    }
+
     /// 破線の種類 `broken` を持つペン。
     #[must_use]
     pub fn broken(self, broken: Broken) -> Nib {

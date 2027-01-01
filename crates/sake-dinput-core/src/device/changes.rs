@@ -106,8 +106,8 @@ impl Device {
         }
         let losses = match (self.level, front.losses) {
             (Level::Unset | Level::Background, _) => None,
-            (Level::Foreground(hwnd), Some(losses)) if front.hwnd == Some(hwnd) => Some(losses),
-            (Level::Foreground(_), _) => {
+            (Level::Foreground(hwnd) | Level::Exclusive(hwnd), Some(losses)) if front.hwnd == Some(hwnd) => Some(losses),
+            (Level::Foreground(_) | Level::Exclusive(_), _) => {
                 self.hold = Hold::Idle;
                 return Acquired { result: DIERR_OTHERAPPHASPRIO, foreground: false };
             }

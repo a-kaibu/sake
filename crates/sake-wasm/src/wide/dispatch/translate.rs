@@ -46,15 +46,34 @@ pub(super) fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, s
     Some(Content { entry: start, span, wasm: wasm?, exact: rounding == Rounding::Exact && blocks.iter().any(I::rounds) })
 }
 
-/// 参照実行器で先頭 `at` のブロックを走らせて番地 `to` へ移った後、行き先を命令で決めないブロックなら `seen` に覚える。
+/// 参照実行器で走らせたブロックの終わりの分岐。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Branched {
+    /// ブロックの先頭。
+    start: Addr64,
+    /// 終わりの分岐の番地。
+    branch: Addr64,
+}
+
+/// 参照実行器でブロックを終わりの分岐まで走らせて番地 `to` へ移った後、行き先を命令で決めないブロックなら `seen` に覚える。
+///
+/// ブロックの終わり方は終わりの命令だけで決まるので、終わりの分岐の一命令だけを読む (ブロックの全ては読み直さない)。
 ///
 /// # 契約
 /// - 後: ブロックの終わりが間接の呼び出しか分岐で、`to` がブロックの外なら覚える。他は何も変えない @test(a_wide_indirect_call_loop_is_one_module)
-pub(super) fn notice<I: Arch, B: Bus<Addr64>>(bus: &mut B, at: Addr64, to: Addr64, bounds: Bounds, seen: &mut Seen<Addr64>, most: usize) {
-    let part = I::outline(bus, at, bounds.gate, bounds.limit);
-    if part.ending == Ending::Elsewhere && !(part.start..part.end).contains(&to) {
-        seen.record(at, to, most);
+pub(super) fn notice<I: Arch, B: Bus<Addr64>>(bus: &mut B, block: Branched, to: Addr64, bounds: Bounds, seen: &mut Seen<Addr64>, most: usize) {
+    let last = I::outline(bus, block.branch, bounds.gate, bounds.limit);
+    if last.ending == Ending::Elsewhere && !(block.start..last.end).contains(&to) {
+        seen.record(block.start, to, most);
     }
+}
+
+/// [`interpret`] の止まり方。
+pub(super) struct Interpreted<E> {
+    /// 止まった理由 (区切りで落ちたなら `None`)。
+    pub(super) stopped: Option<E>,
+    /// 区切りの終わりの分岐まで実行したなら、その分岐。
+    pub(super) branched: Option<Branched>,
 }
 
 /// 参照実行器で `first` (今の番地の命令) から、ブロックと同じ区切り ([`Arch::reach`]、境界の手前、`bounds` の命令の数) まで
@@ -62,15 +81,18 @@ pub(super) fn notice<I: Arch, B: Bus<Addr64>>(bus: &mut B, at: Addr64, to: Addr6
 ///
 /// # 契約
 /// - 前: `first` は今の番地の命令の解読 @caller
-/// - 拒む: 区切りまで止まらなければ `None`
-/// - 後: 参照実行器で、ブロックと同じ区切りまで実行し (最初の命令を持ち上げないなら、それだけを実行する)、完了した命令を `steps` と参照実行器の数と計測器に足し、落ちた理由を一つ数える。止まったならその理由 @test(cold_x64_runs_enter_only_where_blocks_start)
-#[flux_rs::spec(fn<I, B, R>(&mut I::Cpu, &mut B, I::Inst, Bounds, &mut u64, &mut Stats, &mut R) -> Option<I::Exit>)]
-pub(super) fn interpret<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(cpu: &mut I::Cpu, bus: &mut B, first: I::Inst, bounds: Bounds, steps: &mut u64, stats: &mut Stats, meter: &mut R) -> Option<I::Exit> {
+/// - 拒む: しない
+/// - 後: 参照実行器で、ブロックと同じ区切りまで実行し (最初の命令を持ち上げないなら、それだけを実行する)、完了した命令を `steps` と参照実行器の数と計測器に足し、落ちた理由を一つ数える。止まったならその理由、区切りの終わりの分岐を実行したならその番地 @test(cold_x64_runs_enter_only_where_blocks_start)
+#[flux_rs::spec(fn<I, B, R>(&mut I::Cpu, &mut B, I::Inst, Bounds, &mut u64, &mut Stats, &mut R) -> Interpreted<I::Exit>)]
+pub(super) fn interpret<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(cpu: &mut I::Cpu, bus: &mut B, first: I::Inst, bounds: Bounds, steps: &mut u64, stats: &mut Stats, meter: &mut R) -> Interpreted<I::Exit> {
     let Bounds { gate, budget, limit, why } = bounds;
     stats.fallbacks.add(why);
     let open = meter.enter(Frame::Fallback(why));
     let mut done = 0usize;
     let mut inst = first;
+    let start = I::pc(cpu);
+    let mut current = start;
+    let mut branched = None;
     let stopped = loop {
         let reach = I::reach(inst);
         if done > 0 && matches!(reach, Reach::Before(_)) {
@@ -84,15 +106,21 @@ pub(super) fn interpret<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(cpu: &mut I:
             break stopped;
         }
         done = done.saturating_add(1);
+        if reach == Reach::Last {
+            branched = Some(Branched { start, branch: current });
+        }
         let at = I::pc(cpu);
         if reach != Reach::Inside || limit.reached(done) || *steps >= budget || gate.is_some_and(|gate| gate.contains(at)) {
             break None;
         }
         match I::decode(bus, at) {
-            Ok(next) => inst = next,
+            Ok(next) => {
+                inst = next;
+                current = at;
+            }
             Err(exit) => break Some(exit),
         }
     };
     meter.leave(open);
-    stopped
+    Interpreted { stopped, branched }
 }

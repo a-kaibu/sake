@@ -171,6 +171,8 @@ pub enum Function {
     ImageSlide,
     /// `dlsym`
     Dlsym,
+    /// `getpwuid_r`
+    GetpwuidR,
     /// `signal`
     Signal,
     /// `pthread_sigmask`

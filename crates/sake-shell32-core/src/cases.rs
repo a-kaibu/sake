@@ -24,7 +24,7 @@ sake_core::cases! {
         UnmeasuredFileInfo = "アイコンや実行形式の種類を問う旗、測っていない属性や名前の形の SHGetFileInfoA (Windows で測っていないか、まだ持たない絵の一覧が要る)",
         UnmeasuredFolder = "道筋を測っていないフォルダー",
         UnmeasuredLocationFolder = "測った CSIDL_PERSONAL・CSIDL_APPDATA・CSIDL_LOCAL_APPDATA と測った知らない番号 0x7F でないフォルダー",
-        UnmeasuredPrepare = "固定のドライブの、在るか途中の無い道筋の他か、持ち主・見る所・旗のあるか、プロセスで最初に在る道筋を渡す SHPathPrepareForWriteA (Windows で測っていない)",
+        UnmeasuredPrepare = "見る所、ASKDIRCREATE などの旗、ドライブの根から始まらない区切りかドライブのある道筋、読めない道筋の SHPathPrepareForWriteA (Windows で測っていない)",
         UnmeasuredVerb = "Windows が実行ファイルに持つ、open と runas でない動詞 (properties など)",
         UnreadableCommandLine = "NULL か読めないコマンド行",
         UnreadableExecuteInfo = "読めない SHELLEXECUTEINFOA",

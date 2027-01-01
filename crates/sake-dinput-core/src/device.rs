@@ -133,9 +133,18 @@ impl Device {
     #[must_use]
     pub const fn window(&self) -> Option<Hwnd> {
         match self.level {
-            Level::Foreground(hwnd) => Some(hwnd),
+            Level::Foreground(hwnd) | Level::Exclusive(hwnd) => Some(hwnd),
             Level::Unset | Level::Background => None,
         }
+    }
+
+    /// 排他の協調レベルか。
+    ///
+    /// # 契約
+    /// - 後: DISCL_EXCLUSIVE の協調レベルのときだけ真 @test(sake::guests dinputexcl::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn exclusive(&self) -> bool {
+        matches!(self.level, Level::Exclusive(_))
     }
 
     /// 前面が `front` の今の取得の状態。
@@ -196,8 +205,8 @@ impl Device {
     #[must_use]
     pub const fn watched(&self) -> Option<(Hwnd, u32)> {
         match (self.level, self.hold) {
-            (Level::Foreground(hwnd), Hold::Held { losses: Some(losses), .. }) => Some((hwnd, losses)),
-            (Level::Foreground(_) | Level::Unset | Level::Background, _) => None,
+            (Level::Foreground(hwnd) | Level::Exclusive(hwnd), Hold::Held { losses: Some(losses), .. }) => Some((hwnd, losses)),
+            (Level::Foreground(_) | Level::Exclusive(_) | Level::Unset | Level::Background, _) => None,
         }
     }
 }

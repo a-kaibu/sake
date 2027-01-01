@@ -4,17 +4,20 @@ use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake_winmm_core::mci::MciCase;
 use sake::win::api::unsupported;
-use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
 use sake::win::Reply;
 use super::super::Winmm;
-use super::super::mci::{WAVEAUDIO, fail, play, taken, wave_kind};
+use super::super::mci::{WAVEAUDIO, fail};
+use sake_winmm_core::table::{taken, wave_kind};
+use sake::win::step::ended;
 use sake_winmm_core::code::Code;
 use super::super::mciwave::{self, After, Request};
 use sake_winmm_core::words::{Opening, Order};
 use super::super::needs;
 use super::*;
+use sake_winmm_core::command::WaveCommand;
+use sake_winmm_core::wave::run::{Modes, Outcome};
 
 /// `close all`。
 ///
@@ -61,14 +64,14 @@ pub(super) fn miss(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk) -> Result<Reply, En
 /// - 拒む: WAVE でない種類か拡張子、開けないファイルは `Unsupported`
 /// - 後: 使っている別名は MCIERR_DUPLICATE_ALIAS (最後のエラーを変えない)、知らない種類は MCIERR_INVALID_DEVICE_NAME。waveaudio だけならファイルの無い装置を開き、他はファイルを読んで開く ([`mciwave::open`])。答えは番号の文字 @test(sake::guests mciwave::the_default_host_matches_windows)
 pub(super) fn open_text(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, file: String, Opening { kind, alias }: Opening) -> Result<Reply, End> {
-    if let Some(code) = taken(ctx.dll(), alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
+    if let Some(code) = taken(&ctx.dll().decks, alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
         return talk.reject(ctx, code);
     }
     if kind.is_none() && file.eq_ignore_ascii_case(WAVEAUDIO) {
         let id = mciwave::open_empty(ctx, alias.absent(Absent::Omitted, file))?;
         return talk.answer(ctx, &Said::Number(id));
     }
-    if let Err(code) = wave_kind(talk.api.name, kind.as_deref(), &file)? {
+    if let Err(code) = wave_kind(kind.as_deref(), &file).map_err(|halt| ended(talk.api.name, halt))? {
         return talk.done(ctx, Err(code));
     }
     let (path, full) = needs::wave_file(ctx, talk.api.name, &file)?;
@@ -83,40 +86,37 @@ pub(super) fn open_text(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, file: String, 
 /// - 後: 命令をして、答えの文字を書き、最後のエラーは [`Talk::settle`] のとおり @test(sake::guests mciwave::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Talk, u32, &Order, bool, Option<Hwnd>) -> Result<Reply, End>)]
 pub fn device(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &Order, wait: bool, notify: Option<Hwnd>) -> Result<Reply, End> {
-    let result = match order {
-        Order::Play(reach) => {
-            let started = play(ctx, talk.api.name, id, *reach, notify, wait)?;
-            if started.is_ok() && wait {
-                talk.clear(ctx)?;
-                return mciwave::wait_for_end(ctx, id);
-            }
-            started
-        }
-        Order::Stop => Ok(mciwave::stop(ctx, id, notify)?),
-        Order::Pause => mciwave::pause(ctx, id)?,
-        Order::Resume => mciwave::resume(ctx, id)?,
-        Order::Seek(goal) => mciwave::seek(ctx, id, *goal)?,
-        Order::SetUnit(unit) => Ok(mciwave::set_unit(ctx, id, *unit)?),
-        Order::Close => Ok(mciwave::drop_deck(ctx, id)?),
-        Order::Status(item, track) => {
-            return match mciwave::status(ctx, talk.api.name, id, *item, *track)? {
-                Ok(value) => {
-                    let said = status_answer(ctx.dll().decks.unit(id), Reading { item: *item, value });
-                    talk.answer(ctx, &said)
-                }
-                Err(code) => talk.done(ctx, Err(code)),
-            };
-        }
+    let command = match order {
+        Order::Play(reach) => WaveCommand::Play(*reach),
+        Order::Stop => WaveCommand::Stop,
+        Order::Pause => WaveCommand::Pause,
+        Order::Resume => WaveCommand::Resume,
+        Order::Seek(goal) => WaveCommand::Seek(*goal),
+        Order::SetUnit(unit) => WaveCommand::SetUnit(*unit),
+        Order::Close => WaveCommand::Close,
+        Order::Status(item, track) => WaveCommand::Status(*item, *track),
         Order::Capability(item) => {
             let value = sake_winmm_core::wave::status::capability(*item).ok_or(unsupported(talk.api.name, MciCase::UnmeasuredMciWord))?;
             return talk.answer(ctx, &Said::Word(if *item == CAPABILITY_TYPE { WAVEAUDIO } else { truth(value) }));
         }
         Order::Product => return talk.answer(ctx, &Said::Product),
         Order::File => {
-            let full = ctx.dll().decks.file(id).ok_or(unsupported(talk.api.name, WinmmCase::EmptyWaveDevice))?;
+            let full = ctx.dll().decks.file(id).ok_or(unsupported(talk.api.name, MciCase::EmptyWaveDevice))?;
             return talk.answer(ctx, &Said::File(full));
         }
         Order::Open(_) => return Err(sake::win::state("open が開いた装置へ届いた")),
+    };
+    let result = match mciwave::command(ctx, talk.api.name, id, command, Modes { notify, wait })? {
+        Outcome::Done(Ok(())) if wait && matches!(command, WaveCommand::Play(_)) => {
+            talk.clear(ctx)?;
+            return mciwave::wait_for_end(ctx, id);
+        }
+        Outcome::Done(result) => result,
+        Outcome::Value(value) => {
+            let Order::Status(item, _) = order else { return Err(sake::win::state("値を答えない命令が値を答えた")) };
+            let said = status_answer(ctx.dll().decks.unit(id), Reading { item: *item, value });
+            return talk.answer(ctx, &said);
+        }
     };
     talk.done(ctx, result)
 }

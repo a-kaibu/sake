@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_host::screen::Screen;
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{DataLength, Hwnd, Number};
 use sake_winapi::guest::Va;

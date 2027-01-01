@@ -11,6 +11,7 @@ description = "DirectWrite の、ゲストにも実行にも触れない計算"
 [dependencies]
 sake-num.workspace = true
 sake-font.workspace = true
+sake-gdi32-core.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
 flux-rs.workspace = true

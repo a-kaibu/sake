@@ -4,6 +4,7 @@
 use core::cmp::Ordering;
 
 use sake_winapi::args::{DataLength, Flags, LocaleNumber};
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Short, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -15,6 +16,7 @@ use crate::sortkey::ready::Sorting;
 use crate::sortkey::{Rules, sort_key};
 use crate::thread::frames::{Clear, Select};
 
+pub mod mapping;
 mod order;
 pub mod ordinal;
 #[cfg(test)]
@@ -161,14 +163,7 @@ pub fn compare_string_w(state: &mut dyn Collation, (locale, flags, first, first_
     Ok(answered(state, cstr(order)))
 }
 
-/// 比べる字の幅と、大文字小文字を分けるか。
-#[derive(Clone, Copy, Debug)]
-enum Text {
-    Ansi,
-    Wide,
-}
-
-fn lstrcmp(state: &mut dyn Collation, text: Text, ignore_case: bool, (first, second): (Va, Va)) -> Result<Answer, Halt> {
+fn lstrcmp(state: &mut dyn Collation, text: Encoding, ignore_case: bool, (first, second): (Va, Va)) -> Result<Answer, Halt> {
     if first.get() == 0 || second.get() == 0 {
         let order = (first.get() != 0).cmp(&(second.get() != 0));
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, signed(order)));
@@ -178,12 +173,12 @@ fn lstrcmp(state: &mut dyn Collation, text: Text, ignore_case: bool, (first, sec
     }
     let rules = Rules { ignore_case, string_sort: false, numbers: false, ignore_symbols: false, code_page: page(state.code_page()) };
     let ordered = match text {
-        Text::Ansi => {
+        Encoding::Ansi => {
             let first = bytes(state.guest(), first, u32::MAX)?;
             let second = bytes(state.guest(), second, u32::MAX)?;
             order_of(&first, &second, rules)
         }
-        Text::Wide => {
+        Encoding::Wide => {
             let first = units(state.guest(), first, u32::MAX)?;
             let second = units(state.guest(), second, u32::MAX)?;
             wide_order(&first, &second, rules)
@@ -198,7 +193,7 @@ fn lstrcmp(state: &mut dyn Collation, text: Text, ignore_case: bool, (first, sec
 /// # Errors
 /// 測っていない地域と字は扱わない使い方。
 pub fn lstrcmp_a(state: &mut dyn Collation, texts: (Va, Va)) -> Result<Answer, Halt> {
-    lstrcmp(state, Text::Ansi, false, texts)
+    lstrcmp(state, Encoding::Ansi, false, texts)
 }
 
 /// `lstrcmpiA`。
@@ -206,7 +201,7 @@ pub fn lstrcmp_a(state: &mut dyn Collation, texts: (Va, Va)) -> Result<Answer, H
 /// # Errors
 /// 測っていない地域と字は扱わない使い方。
 pub fn lstrcmpi_a(state: &mut dyn Collation, texts: (Va, Va)) -> Result<Answer, Halt> {
-    lstrcmp(state, Text::Ansi, true, texts)
+    lstrcmp(state, Encoding::Ansi, true, texts)
 }
 
 /// `lstrcmpW`。
@@ -214,7 +209,7 @@ pub fn lstrcmpi_a(state: &mut dyn Collation, texts: (Va, Va)) -> Result<Answer, 
 /// # Errors
 /// 測っていない地域と字は扱わない使い方。
 pub fn lstrcmp_w(state: &mut dyn Collation, texts: (Va, Va)) -> Result<Answer, Halt> {
-    lstrcmp(state, Text::Wide, false, texts)
+    lstrcmp(state, Encoding::Wide, false, texts)
 }
 
 /// `lstrcmpiW`。
@@ -222,7 +217,7 @@ pub fn lstrcmp_w(state: &mut dyn Collation, texts: (Va, Va)) -> Result<Answer, H
 /// # Errors
 /// 測っていない地域と字は扱わない使い方。
 pub fn lstrcmpi_w(state: &mut dyn Collation, texts: (Va, Va)) -> Result<Answer, Halt> {
-    lstrcmp(state, Text::Wide, true, texts)
+    lstrcmp(state, Encoding::Wide, true, texts)
 }
 
 /// `LCMapStringA` の旗が並べ替えのキーを頼むか。

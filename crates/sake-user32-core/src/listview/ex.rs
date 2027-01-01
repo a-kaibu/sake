@@ -19,11 +19,12 @@ const HEADERDRAGDROP: u32 = 0x0010;
 /// LVS_EX_FULLROWSELECT。
 const FULLROWSELECT: u32 = 0x0020;
 
-/// 見出しを置かない一覧 (LVS_NOCOLUMNHEADER) が拡張の様式を受けた後の、行の上の空き (Windows 実機 guest/dlglist.golden)。
-pub const HEADLESS: Header = Header(2);
+/// 拡張の様式を受けた一覧の、見出し (無い一覧はクライアントの上の端) と行の間の空き (画素、Windows 実機 guest/dlglist.golden・
+/// guest/listshow.golden)。
+pub const SPACE: u32 = 2;
 
 /// 既定のフォントの一覧の見出し。
-pub const HEADER: Header = Header(21);
+pub const HEADER: Header = Header(19);
 
 /// 一覧の拡張の様式。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
@@ -61,6 +62,15 @@ impl Extended {
     #[must_use]
     pub const fn measured(self) -> bool {
         self.flags & !(GRIDLINES | HEADERDRAGDROP | FULLROWSELECT) == 0
+    }
+
+    /// 罫線を引くか。
+    ///
+    /// # 契約
+    /// - 後: LVS_EX_GRIDLINES があれば真 @test(a_change_replaces_the_named_bits)
+    #[must_use]
+    pub const fn gridlines(self) -> bool {
+        self.flags & GRIDLINES != 0
     }
 
     /// 行全体を選ぶか。

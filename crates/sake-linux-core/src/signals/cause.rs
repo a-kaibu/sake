@@ -1,6 +1,8 @@
 //! シグナルの原因。
 
 use crate::posix_timer::Stamp;
+use crate::ptrace::Rewritten;
+use crate::userns::Global;
 
 /// シグナルの原因 (siginfo に書くもの)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -10,14 +12,14 @@ pub enum Cause {
         /// 送ったプロセス。
         process: u32,
         /// 送った利用者。
-        user: u32,
+        user: Global,
     },
     /// プロセスがスレッドを指して送った (SI_TKILL)。
     Directed {
         /// 送ったプロセス。
         process: u32,
         /// 送った利用者。
-        user: u32,
+        user: Global,
     },
     /// カーネルが送った (SI_KERNEL。タイマーの SIGALRM)。
     Kernel,
@@ -28,7 +30,7 @@ pub enum Cause {
         /// 止まったプロセス。
         process: u32,
         /// 止まったプロセスの利用者。
-        user: u32,
+        user: Global,
     },
     /// 子が終わった (SIGCHLD)。
     Child {
@@ -37,7 +39,7 @@ pub enum Cause {
         /// 子のプロセス。
         process: u32,
         /// 子の利用者。
-        user: u32,
+        user: Global,
         /// 終了コードか、終わらせたシグナルの番号。
         status: u32,
         /// 子が利用者の命令に使った時間 (clock_t の刻み)。
@@ -49,6 +51,13 @@ pub enum Cause {
         code: u32,
         /// si_addr。
         address: u64,
+    },
+    /// 追う側が PTRACE_SETSIGINFO で書き換えたもの。
+    Rewritten {
+        /// 書いた内容。
+        info: Rewritten,
+        /// 命令の例外を書き換えたか。配る枠の CPU の状態は例外のまま。
+        instruction: bool,
     },
     /// POSIX のタイマーが鳴った (SI_TIMER)。
     Timer {

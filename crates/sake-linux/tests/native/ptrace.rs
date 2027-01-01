@@ -5,7 +5,7 @@ use sake_testkit::linux;
 use super::{agrees_across_turns, place};
 
 /// 場面の名前。`executing` は、特権の利用者の execve が止まるので別。
-pub(super) const SCENES: [&str; 25] = ["errors", "stops", "delivery", "calls", "memory", "steps", "faults", "interrupted", "waits", "leaving", "gone", "attaching", "siblings", "threads", "seizing", "followed", "threaded event", "seized fork", "executed", "inquiries", "floating", "exiting", "groups exiting", "exit orphaned", "partial"];
+pub(super) const SCENES: [&str; 30] = ["errors", "stops", "delivery", "calls", "memory", "steps", "faults", "interrupted", "waits", "leaving", "gone", "attaching", "siblings", "threads", "seizing", "followed", "threaded event", "seized fork", "executed", "inquiries", "floating", "exiting", "groups exiting", "exit orphaned", "partial", "peers", "rewritten", "rewritten elsewhere", "masks", "peeked"];
 
 #[test]
 fn ptrace_behaves_like_linux() {

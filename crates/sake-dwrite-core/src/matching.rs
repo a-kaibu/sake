@@ -17,7 +17,7 @@ pub const BOLD: u32 = 1;
 pub const OBLIQUE: u32 = 2;
 
 /// 太さの模倣をする境: これを超える太さは太字とみなす。
-const BOLDER: i32 = 550;
+pub(crate) const BOLDER: i32 = 550;
 /// 模倣した太さ。
 const SIMULATED: i32 = 700;
 /// 書体との差がこれを超える太さを頼まれたら模倣する。

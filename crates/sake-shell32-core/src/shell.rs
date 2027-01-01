@@ -1,9 +1,12 @@
 //! shell32 の処理の関数が触る所と、関数の間で分け合う覚え。
 
 use sake_host::{Change, HostPath, StorageError};
+use sake_kernel32_core::codepage::CodePage;
+use sake_kernel32_core::memory::heaps::global::Contents;
 use sake_save::Save;
 use sake_text::Wtf8;
 use sake_winapi::alloc::Blocks;
+use sake_winapi::args::{Handle, Hwnd};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Halt, refuse_fault};
@@ -16,6 +19,7 @@ use crate::com::Interface;
 use crate::folders::Lookups;
 use crate::item::Item;
 use crate::objects::Objects;
+use crate::store::Stores;
 
 #[cfg(test)]
 pub(crate) mod testing;
@@ -25,8 +29,8 @@ mod tests;
 /// プロセスの shell32 の覚え: 前の呼び出しで見たもの (後の呼び出しの最後のエラーを変える) と、作ったオブジェクト。
 #[derive(Debug, Default, Save)]
 pub struct Known {
-    /// SHPathPrepareForWriteA を呼んだか (プロセスで最初の呼び出しだけ、最後のエラーが違う)。
-    pub path_prepared: bool,
+    /// SHPathPrepareForWriteA が無い道筋で失敗したか (プロセスで最初のその呼び出しだけ、最後のエラーが違う)。
+    pub missing_prepared: bool,
     /// 無いドライブの名前を ITEMIDLIST の呼び出しが読んだか (プロセスで最初の呼び出しだけ、最後のエラーが違う)。
     pub drive_missed: bool,
     /// 尋ねた利用者のフォルダー。
@@ -39,6 +43,19 @@ pub struct Known {
     pub namespace: Namespace,
     /// 道筋から作った項目。
     pub items: Objects<Item>,
+    /// ウィンドウのプロパティの保管所。
+    pub stores: Stores,
+}
+
+/// ウィンドウのハンドルの指すもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Window {
+    /// 在るウィンドウ。
+    Alive,
+    /// デスクトップのウィンドウ。
+    Desktop,
+    /// ウィンドウでない。
+    Absent,
 }
 
 /// 処理の関数の触る所。
@@ -55,6 +72,23 @@ pub trait Shell {
     fn exe_path(&self) -> Vec<u16>;
     /// 呼んだスレッドが COM を初期化しているか。
     fn com_ready(&mut self) -> bool;
+
+    /// ハンドル `hwnd` の指すもの。
+    fn window(&mut self, hwnd: Hwnd) -> Window;
+    /// システムの ANSI のコードページ。
+    fn code_page(&self) -> CodePage;
+
+    /// `GlobalAlloc` のブロック `handle` の今の中身。
+    ///
+    /// # Errors
+    /// ブロックでないハンドル。
+    fn block(&mut self, handle: Handle) -> Result<Contents, Halt>;
+
+    /// `GlobalAlloc` のブロック `handle` を返す。
+    ///
+    /// # Errors
+    /// ブロックでないハンドル。
+    fn free_block(&mut self, handle: Handle) -> Result<(), Halt>;
 
     /// 関数の表 `interface` を指す、新しい COM の区画。
     ///

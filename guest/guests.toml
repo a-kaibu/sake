@@ -1122,6 +1122,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfdc"
+about = "GdipCreateFontFromDC でできるフォントを、GDI のフォントごとに測るゲスト (`guest/gdipfdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphfb"
 about = "GdipCreateBitmapFromHBITMAP でできる絵の大きさ・色の並び・画素・色表を、GDI のビットマップの種類ごとに測るゲスト (`guest/gdiphfb.c`)。"
 golden = true
@@ -1130,6 +1136,12 @@ codepage = 1252
 [[guest]]
 name = "gdiphfc"
 about = "画素を作り直した後の絵の印を、流れから読んだ BMP と GDI のビットマップの絵で測るゲスト (`guest/gdiphfc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphic"
+about = "アイコンから作る GDI+ の絵 (GdipCreateBitmapFromHICON) の形と画素を測るゲスト (`guest/gdiphic.c`)。"
 golden = true
 codepage = 1252
 
@@ -2660,6 +2672,12 @@ codepage = 1252
 translated = "Western"
 
 [[guest]]
+name = "iconcolor"
+about = "色のある資源のアイコンの DrawIcon のゲスト (`guest/iconcolor.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "oemchar"
 about = "OEM の文字と ANSI の文字の変換のゲスト (`guest/oemchar.c`)。"
 golden = true
@@ -3267,6 +3285,14 @@ golden = true
 name = "gdigone"
 about = "消した GDI のオブジェクトの GetObjectA を種類ごとに読むゲスト (`guest/gdigone.c`)。"
 golden = true
+
+[[guest]]
+name = "x64olepic"
+about = "x64 の OleLoadPicture と IPicture のゲスト (`guest/x64olepic.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "olebmp"
@@ -4947,6 +4973,14 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64d3dreflect"
+about = "x64 の D3DReflect と反映のオブジェクトのゲスト (`guest/x64d3dreflect.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "d3dstrip"
 about = "シェーダーの入れ物から区画を剥がし、区画を置く d3dcompiler_47.dll の関数のゲスト (`guest/d3dstrip.c`)。"
 golden = true
@@ -6495,6 +6529,21 @@ about = "頂点と番号のバッファの、Lock した範囲の外の書き込
 golden = true
 
 [[guest]]
+name = "d3d8odd"
+about = "Lock した面の CopyRects と、動的な描く先などの CreateTexture の答えを測る Direct3D 8 のゲスト (`guest/d3d8odd.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8copycube"
+about = "立方体と SCRATCH のテクスチャの段への CopyRects の後の描画と UpdateTexture を測る Direct3D 8 のゲスト (`guest/d3d8copycube.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8update"
+about = "元の段が少ない組や Lock している段の UpdateTexture を測る Direct3D 8 のゲスト (`guest/d3d8update.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -7793,6 +7842,19 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "showowned"
+about = "持たれたウィンドウを ShowOwnedPopups で隠して見せるゲスト (`guest/showowned.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64showowned"
+about = "guest/showowned.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
@@ -8293,6 +8355,12 @@ golden = true
 name = "delaymods"
 about = "遅れて DLL を読み込む関数 (SHCreateMemStream・PathRemoveFileSpecA・GetFileTitleW・CreatePropertySheetPageA) を初めて呼んだ後の、最後のエラーと読み込まれている DLL のゲスト (`guest/delaymods.c`)。"
 golden = true
+
+[[guest]]
+name = "dinputexcl"
+about = "DirectInput 8 のマウスとキーボードを排他の前面で取得したときのカーソルとメッセージのゲスト (`guest/dinputexcl.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "dinputwheel"
@@ -10758,6 +10826,18 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dfail"
+about = "Direct2D の描画先の失敗や普段と違う状態の戻り値のゲスト (`guest/d2dfail.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dchild"
+about = "Direct2D の装置の文脈の合わせた描画先のゲスト (`guest/d2dchild.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2deffect"
 about = "Direct2D の Flood と ColorMatrix のエフェクトを DrawImage するゲスト (`guest/d2deffect.c`)。"
 golden = true
@@ -11187,6 +11267,21 @@ golden = true
 name = "hookown"
 about = "自分のスレッドに掛けるウィンドウのフックのゲスト (`guest/hookown.c`): SetWindowsHookExA の引数、WH_GETMESSAGE の呼ばれる順と渡る値、CallNextHookEx の鎖。"
 golden = true
+
+[[guest]]
+name = "hookchain"
+about = "WH_GETMESSAGE のフックの連なり (`guest/hookchain.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64hookchain"
+about = "guest/hookchain.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
 
 [[guest]]
 name = "hookw"
@@ -11779,6 +11874,21 @@ codepage = 1252
 [[guest]]
 name = "x64shownfocus"
 about = "guest/shownfocus.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dlgmade"
+about = "子にした活性のダイアログの後に次のダイアログを作る (`guest/dlgmade.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dlgmade"
+about = "guest/dlgmade.c の x64 版。"
 machine = "x64"
 golden = true
 exit = 42
@@ -14346,6 +14456,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wictifft"
+about = "タイルに分けた TIFF のファイルのデコーダーの答えのゲスト (`guest/wictifft.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wictifce"
+about = "TIFF の絵の色のコンテキストの答えのゲスト (`guest/wictifce.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wictiff"
+about = "TIFF のファイルのデコーダーの答えのゲスト (`guest/wictiff.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicico"
 about = "アイコンのファイル (ICO と CUR) のデコーダーの答えのゲスト (`guest/wicico.c`)。"
 golden = true
@@ -15775,6 +15903,11 @@ about = "IDirect3DTexture2::Load の DXT テクスチャのゲスト (`guest/ddt
 golden = true
 
 [[guest]]
+name = "d3d6hal"
+about = "Direct3D 5・6 の HAL の装置の DrawPrimitive のゲスト (`guest/d3d6hal.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d6mode"
 about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
 golden = true
@@ -16500,6 +16633,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetpagelist"
+about = "comctl32 の PropertySheetA の、開いた後のページの追加と削除を問うゲスト (`guest/sheetpagelist.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheeticon"
+about = "comctl32 の PropertySheetA の、シートのアイコンの指定を問うゲスト (`guest/sheeticon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetone"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の OK で閉じる流れを問うゲスト (`guest/sheetone.c`)。"
 golden = true
@@ -16591,6 +16736,19 @@ golden = true
 [[guest]]
 name = "x64crtbegin"
 about = "x64 の msvcrt の _beginthread と _endthread のゲスト (`guest/x64crtbegin.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "crtstrf"
+about = "msvcrt の strftime・wcsftime のゲスト (`guest/crtstrf.c`)。時間帯の名前は、地域の名前がある時差 (実在の Windows) でだけ決まる。"
+behaviors = "none"
+golden = true
+
+[[guest]]
+name = "x64crtstrf"
+about = "x64 の msvcrt の strftime のゲスト (`guest/x64crtstrf.c`)。時間帯の名前は、地域の名前がある時差 (実在の Windows) でだけ決まる。"
+behaviors = "none"
 golden = true
 machine = "x64"
 
@@ -17424,6 +17582,30 @@ compat = true
 [[guest]]
 name = "gl2clip"
 about = "切り取る面 0 から 7 の数、状態、切った形の画素を確かめるゲスト (`guest/gl2clip.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2msaa"
+about = "複数の標本のレンダーバッファーの状態と画素を確かめるゲスト (`guest/gl2msaa.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2msaa2"
+about = "複数の標本のレンダーバッファーへの線・点・形と、解き方と写しを確かめるゲスト (`guest/gl2msaa2.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2formats"
+about = "ドライバーが挙げる画素の形式の一覧と選ぶ番号を確かめるゲスト (`guest/gl2formats.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2depthbits"
+about = "レンダーバッファーの奥行きの形式ごとの読み出す値と比べ方を確かめるゲスト (`guest/gl2depthbits.c`)。"
 golden = true
 compat = true
 
@@ -18293,6 +18475,21 @@ about = "Direct3D 11 の深さの偏りを調べるゲスト (`guest/d3d11bias.c
 golden = true
 
 [[guest]]
+name = "d3d11sm5"
+about = "シェーダー模型 5.0 のシェーダーでの Direct3D 11 の描画を調べるゲスト (`guest/d3d11sm5.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11offset"
+about = "ずれのある標本を調べるゲスト (`guest/d3d11offset.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11sizes"
+about = "テクスチャの大きさの読み方を調べるゲスト (`guest/d3d11sizes.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -18499,6 +18696,36 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "shprepare"
+about = "SHPathPrepareForWriteA の旗と持ち主のゲスト (`guest/shprepare.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shprepare"
+about = "SHPathPrepareForWriteA の旗と持ち主のx64 のゲスト (`guest/shprepare.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "verlangpick"
+about = "版の情報の言語の選び方と、読めないファイルの版の情報の問い合わせのゲスト (`guest/verlangpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64verlangpick"
+about = "guest/verlangpick.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18630,6 +18857,14 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
+name = "d3dxfxmore"
+about = "ID3DXEffect の残りの方法のゲスト (`guest/d3dxfxmore.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
 golden = true
@@ -18724,7 +18959,55 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "resizeclass"
+about = "CS_HREDRAW・CS_VREDRAW の有無が違うクラスの見える子を MoveWindow で広げ、伸ばし、動かし、縮めて、描き直しを問うゲスト (`guest/resizeclass.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "regwowcreate"
 about = "`RegCreateKeyExA` の WOW64 の見え方の印のゲスト (`guest/regwowcreate.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "scalepen"
+about = "伸縮する写像の下の太いペンの形を書くゲスト (`guest/scalepen.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
+name = "scaledraw"
+about = "伸縮する写像の太いペンで引く画素と太さの境目の形を書くゲスト (`guest/scaledraw.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
+name = "regwowhandle"
+about = "開いた取っ手を親にした WOW64 の見え方の印のゲスト (`guest/regwowhandle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "scaleshape"
+about = "整数倍でない写像の下の図形の画素を書くゲスト (`guest/scaleshape.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
+name = "dwhdc"
+about = "DirectWrite: CreateFontFaceFromHdc が DC の GDI の書体から作る実体 (`guest/dwhdc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwgdi1"
+about = "DirectWrite: IDWriteGdiInterop1 の CreateFontFromLOGFONT と GetFontSignature (`guest/dwgdi1.c`)。"
+golden = true
+exit = 42
 codepage = 1252

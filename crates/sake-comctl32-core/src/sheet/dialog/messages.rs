@@ -16,6 +16,20 @@ pub(super) const PSP_USECALLBACK: u32 = 0x0080;
 pub(super) const RT_DIALOG: u32 = 5;
 /// 資源のひな形のページのあるシートで、PSCB_INITIALIZED の前に残る最後のエラー (ERROR_MUI_FILE_NOT_FOUND)。
 pub(super) const RESOURCE_ERROR: WinError = WinError::code::<15106>();
+/// PSH_USEHICON。
+pub(super) const PSH_USEHICON: u32 = 0x0002;
+/// PSH_USEICONID。
+pub(super) const PSH_USEICONID: u32 = 0x0004;
+/// WM_SETICON。
+pub(super) const WM_SETICON: u32 = 0x0080;
+/// WM_SETICON の ICON_SMALL。
+pub(super) const ICON_SMALL: u32 = 0;
+/// LoadImage の IMAGE_ICON。
+pub(super) const IMAGE_ICON: u32 = 1;
+/// LoadImage の LR_SHARED。
+pub(super) const LR_SHARED: u32 = 0x8000;
+/// 小さいアイコンの幅と高さ (guest/sheeticon.golden の像の並び)。
+pub(super) const SMALL_ICON: u32 = 16;
 /// PSH_PROPTITLE。
 pub(super) const PSH_PROPTITLE: u32 = 0x0001;
 /// PSH_HASHELP。
@@ -114,6 +128,14 @@ pub(super) const PSM_SETFINISHTEXTW: u32 = 0x0479;
 pub(super) const ID_PSRESTARTWINDOWS: u32 = 2;
 /// ID_PSREBOOTSYSTEM。
 pub(super) const ID_PSREBOOTSYSTEM: u32 = 3;
+/// PSM_REMOVEPAGE。
+pub(super) const PSM_REMOVEPAGE: u32 = 0x0466;
+/// PSM_ADDPAGE。
+pub(super) const PSM_ADDPAGE: u32 = 0x0467;
+/// PSM_INSERTPAGE。
+pub(super) const PSM_INSERTPAGE: u32 = 0x0477;
+/// TCM_DELETEITEM。
+pub(super) const TCM_DELETEITEM: u32 = 0x1308;
 /// PSM_HWNDTOINDEX。
 pub(super) const PSM_HWNDTOINDEX: u32 = 0x0481;
 /// 適用のボタンの番号。

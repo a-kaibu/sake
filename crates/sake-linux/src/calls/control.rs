@@ -159,7 +159,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             4 => {
                 let value = self.abi.open_flags(value);
                 let (pipe, foreign) = match self.disk.files.stat_open(fd).map_err(failure)? {
-                    Shown::Node(stat) => (false, stat.owner.user != self.identity().user),
+                    Shown::Node(stat) => (false, stat.owner.user != self.identity().user.number()),
                     Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => (true, false),
                 };
                 let outside = matches!(self.disk.port(fd.cast_unsigned()).map_err(failure)?, Some(Port::Input | Port::Output(_)));

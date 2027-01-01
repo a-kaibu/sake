@@ -22,6 +22,7 @@ use sake_geom::{Point, Size};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::guest::Guest;
+use sake_winapi::word::Word;
 
 use crate::cases::Oleaut32Case;
 use crate::pixels::BottomUp;
@@ -93,6 +94,8 @@ pub struct Gallery<'a> {
     pub guest: Guest<'a>,
     /// 生きている絵。
     pub pictures: &'a mut Pictures,
+    /// プログラムの番地の幅。
+    pub word: Word,
 }
 
 /// 絵の画素 (下から上の DIB)。

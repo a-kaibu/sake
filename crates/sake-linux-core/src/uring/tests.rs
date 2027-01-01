@@ -8,7 +8,10 @@ use crate::errno::Errno;
 
 /// 要求の判断と probe の性質。
 mod judging;
+mod networking;
 mod polling;
+mod registering;
+mod buffering;
 mod timing;
 
 /// 列の中の位置。
@@ -252,5 +255,25 @@ proptest! {
         }
         ring.flush(&mut memory).unwrap();
         prop_assert_eq!(memory.word(36) & 2, 0);
+    }
+}
+
+proptest! {
+    #[test]
+    fn new_completions_are_announced_once(posts in proptest::collection::vec((any::<bool>(), 0_u32..3), 1..10)) {
+        let layout = negotiate(request(4)).unwrap().layout;
+        let mut memory = Memory::new(layout);
+        let mut ring = Ring::new(layout);
+        for (disabled, count) in posts {
+            memory.set(40, u32::from(disabled));
+            for _ in 0..count {
+                // (ゲストは読んだことにして、輪を空にする)
+                let tail = memory.word(12);
+                memory.set(8, tail);
+                ring.post(&mut memory, Completion { user_data: 0, result: 0, flags: 0 }).unwrap();
+            }
+            prop_assert_eq!(ring.announce(&mut memory).unwrap(), count > 0 && !disabled);
+            prop_assert!(!ring.announce(&mut memory).unwrap());
+        }
     }
 }

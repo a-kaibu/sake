@@ -36,8 +36,12 @@ pub fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case
     iconinfo::copied(&reading(user), handle)
 }
 
-/// `user` のカーソルの面を読む状態。
-fn reading(user: &User) -> Reading<'_> {
+/// `user` のカーソルの面を読む状態。gdiplus も使う。
+///
+/// # 契約
+/// - 後: 渡した user32 の状態の表 @test(sake::guests gdiphic::the_default_host_matches_windows)
+#[must_use]
+pub fn reading(user: &User) -> Reading<'_> {
     Reading { cursors: &user.cursors, made: &user.caption_icons, shared: super::icons::shared_icons_and_cursors(), arrow: Hcursor(super::icons::system_cursor(IDC_ARROW)) }
 }
 

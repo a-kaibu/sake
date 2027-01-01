@@ -401,3 +401,34 @@ sake は、値を書いていない小数か、道によって書かない整数
 
 ちょうど 0.5 の境にある成分 (例えば長さ 13.5 の四角の左から 1/6 の所) は、丸めの向きが画素ごとに 1 違うことがある。
 補間の中の誤差で決まる向きの決まりはまだ分かっていないので、ゲストは境に当たらない大きさで測る。
+
+## 複数の標本のレンダーバッファー (guest/gl2msaa.golden と guest/gl2msaa2.golden、互換パック)
+
+- 標本の数は、0 はそのまま、1 と 2 は 2、3 と 4 は 4、5 から 8 は 8、9 から 16 は 16。負は GL_INVALID_VALUE。17 以上は
+  GL_INVALID_OPERATION で、何も変えない。1000 だけは誤りにならず 0 になる (999 と 1024 は誤り)。GL_MAX_SAMPLES は 16。
+- 付けた画像の標本の数が違うと GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE。
+- 標本の位置は Direct3D の標準の並び。奥行きとステンシルと混ぜは標本ごと、色は画素の中心で一度決める。
+- 解いた色は標本の平均で、半分は上へ丸める。
+- 線は幅 1.4 画素の四角形で、glLineWidth の値によらない。滑らかな線と点は滑らかにならない。点は一辺が点の大きさの四角形。
+- 複数の標本から glReadPixels・glCopyPixels・glCopyTexImage・大きさを変える glBlitFramebuffer は GL_INVALID_OPERATION。
+  裏返すだけ、ずらすだけの glBlitFramebuffer はできる。
+- GL_MULTISAMPLE を切ると、全ての標本が画素の中心で決まり、線と点は一つの標本の面と同じ形になる。
+- glSampleCoverage と GL_SAMPLE_ALPHA_TO_COVERAGE は masu に無く、sake も持たない (sake の wglGetProcAddress は NULL)。
+
+## 奥行きのレンダーバッファー
+
+guest/gl2depthbits.c を Windows の互換パックで測った。
+
+- GL_DEPTH_COMPONENT16 は 65535 倍、GL_DEPTH_COMPONENT・24・32 と GL_DEPTH24_STENCIL8 は 16777215 倍を四捨五入した整数で持つ。32 を頼んでも GL_RENDERBUFFER_DEPTH_SIZE は 24。
+- GL_FLOAT で読むと整数を最も大きい値で割った単精度の値。GL_UNSIGNED_INT で読むと上のビットを下へ繰り返した 32 ビット。
+- sake は型 `Depth::Unorm16`・`Depth::Unorm24` で持つ。
+
+## ドライバーの画素の形式
+
+guest/gl2formats.c を Windows の互換パックで測った。
+
+- DescribePixelFormat は 612 個を挙げる。1 から 576 がドライバーの形式で、577 から 612 は GDI Generic の 36 個と同じ。
+- ドライバーの番号は、標本の数 (4 通り)、色 (赤緑青 24 ビット、アルファ付き 32 ビット、16 ビットずつ、10・10・10・2)、面 (奥行き 24 ビット、16 ビット、奥行き 24 ビットとステンシル 8 ビット)、フラグ (6 通り)、累積の有無の順の入れ子。
+- ChoosePixelFormat は、色の番号かビットマップか GDI の描画を求めると GDI Generic から選ぶ。他はドライバーの形式で、色 64 は 16 ビットずつ、色 32 かアルファはアルファ付き。ステンシルを求めるとステンシル付き、奥行き 16 は 16 ビット、他は (0 と 32 も) 24 ビット。二枚の面は求めたとおり。
+- 複数の標本と、8 ビットより深い色の形式は、面の中身を測っていないので、描く先に選ぶと実行を断る。
+- ステンシルの無い形式のウィンドウでは、ステンシルの検査は通り、GL_STENCIL_BITS は 0。

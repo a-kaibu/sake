@@ -112,7 +112,7 @@ impl<M: Machine> Processes<M> {
         }
         // (System V の共有メモリは、置いた量と約束した量を組の側で数える)
         mapped = mapped.saturating_add(memories.spaces.sparse_total());
-        size = size.saturating_add(self.ipc.segments.reserved());
+        size = size.saturating_add(self.ipc.reserved());
         let held = memories.spaces.held_bytes();
         Ok(Usage {
             total: MACHINE_MEMORY,
@@ -201,7 +201,7 @@ impl<M: Machine> Processes<M> {
         let recipients = match recipient {
             Recipient::Process(number) => {
                 // (番号 1 は root のものなので、他の利用者は、番号を確かめた後で断られる)
-                if number == 1 && sender.user != 0 {
+                if number == 1 && sender.user.number() != 0 {
                     // (番号 1 のプロセスのスレッドは、番号 1 の一つだけ)
                     if group.is_some_and(|group| group != target) {
                         return Ok(failure(Errno::NoProcess));

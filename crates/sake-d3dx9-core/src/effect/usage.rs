@@ -12,7 +12,7 @@ use super::{Pass, Shader, Source, State, Table};
 use crate::constants;
 
 /// 引数 `index` を含む一番上の引数。状態が自分で持つ値は一番上に無い。
-fn owner(table: &Table, index: u32) -> Option<u32> {
+pub(super) fn owner(table: &Table, index: u32) -> Option<u32> {
     fn holds(table: &Table, from: u32, wanted: u32) -> bool {
         from == wanted
             || table
@@ -110,6 +110,9 @@ impl Gathering<'_> {
                 self.sampler(sampler)?;
             } else if !matches!(into, Target::VertexShader | Target::PixelShader) {
                 self.state(state)?;
+            } else if let Source::Parameter(named) = state.source {
+                // シェーダーの引数を指す状態は、その引数を使う。
+                self.add(named);
             }
         }
         self.shader(&pass.vertex)?;
@@ -118,6 +121,19 @@ impl Gathering<'_> {
 }
 
 impl Table {
+    /// `pass` の使う一番上の引数。
+    ///
+    /// # Errors
+    ///
+    /// 測っていない形の状態か、壊れた効果。
+    ///
+    /// @test(sake::guests d3dxfxmore::the_default_host_matches_windows)
+    pub fn reached(&self, pass: &Pass) -> Result<BTreeSet<u32>, Refusal> {
+        let mut gathering = Gathering { table: self, found: BTreeSet::new() };
+        gathering.pass(pass)?;
+        Ok(gathering.found)
+    }
+
     /// テクニック `technique` の使う一番上の引数。
     ///
     /// # Errors

@@ -3,6 +3,7 @@
 //! 枠は高い番地から、FNSAVE の形の頭 (112 バイト) と FXSAVE の像を並べた x87・SSE の状態、戻り先の番地から始まる本体の順に置く。
 //! 本体は、`SA_SIGINFO` なら siginfo と ucontext を持つ形 (rt_sigframe)、他は sigcontext だけの形 (sigframe)。
 
+use sake_linux_core::userns::Ids;
 use sake_cpu::alu::low32;
 use sake_cpu::context;
 use sake_cpu::fpu::Fpu;
@@ -160,6 +161,8 @@ pub(super) struct Frame {
     pub restorer: u32,
     /// シグナルの原因。
     pub cause: Cause,
+    /// 受けるプロセスから見た利用者の番号の対応。
+    pub users: Ids,
     /// 配る前に止めていたシグナル。
     pub blocked: u64,
     /// 配る前の別のスタックの設定。
@@ -169,17 +172,18 @@ pub(super) struct Frame {
 }
 
 /// siginfo の並び。
-pub(super) fn info(number: u8, cause: Cause) -> Vec<u8> {
+pub(super) fn info(number: u8, cause: Cause, users: Ids) -> Vec<u8> {
     // (kill の形は番号と利用者、子の形はそれに終了の値と使った時間、命令の失敗の形は番地)
     let (code, fields) = match cause {
-        Cause::Sent { process, user } => (0, [process, user, 0, 0, 0]),
+        Cause::Sent { process, user } => (0, [process, users.seen(user), 0, 0, 0]),
         // (SI_TKILL は -6)
-        Cause::Directed { process, user } => (6_u32.wrapping_neg(), [process, user, 0, 0, 0]),
+        Cause::Directed { process, user } => (6_u32.wrapping_neg(), [process, users.seen(user), 0, 0, 0]),
         // (SI_KERNEL)
         Cause::Kernel => (0x80, [0; 5]),
-        Cause::Trapped { code, process, user } => (code, [process, user, 0, 0, 0]),
-        Cause::Child { code, process, user, status, ticks } => (code, [process, user, status, ticks, 0]),
+        Cause::Trapped { code, process, user } => (code, [process, users.seen(user), 0, 0, 0]),
+        Cause::Child { code, process, user, status, ticks } => (code, [process, users.seen(user), status, ticks, 0]),
         Cause::Fault { code, address } => (code, [low32(address), 0, 0, 0, 0]),
+        Cause::Rewritten { info, .. } => return info.image().to_vec(),
         // (SI_TIMER は -2)
         Cause::Timer { stamp, value, overrun } => (2_u32.wrapping_neg(), [stamp.id, overrun, low32(value), 0, 0]),
     };
@@ -199,7 +203,7 @@ pub(super) fn body(shape: Shape, frame: u32, written: Frame) -> Vec<(u32, Vec<u8
         Shape::Detailed => {
             let (info_at, context_at) = shape.info_and_context(frame);
             let mut out = bytes(&[written.restorer, written.number.into(), info_at, context_at]);
-            out.extend(info(written.number, written.cause));
+            out.extend(info(written.number, written.cause, written.users));
             out.extend(bytes(&[0, 0, low32(written.stack.start), written.stack.flags, low32(written.stack.size)]));
             out.extend(bytes(&written.context));
             out.extend(bytes(&[low, high]));

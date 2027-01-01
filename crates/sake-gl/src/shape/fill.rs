@@ -7,7 +7,10 @@ use crate::frame::{Bounds, stored_depth};
 use crate::number::{index_word, narrow, real, whole, word};
 use crate::shape::grid::{Spot, Sub, divided, pixels};
 
+mod level;
 mod rows;
+
+use level::Level;
 
 pub(super) use rows::{Row, Rows};
 pub use rows::Ties;
@@ -191,7 +194,7 @@ impl Walk {
 #[must_use]
 pub fn fixed(value: f32, bits: Depth) -> u32 {
     index_word(f64::from(value) * match bits {
-        Depth::Bits32 => 2_147_483_648.0,
+        Depth::Bits32 | Depth::Unorm16 | Depth::Unorm24 => 2_147_483_648.0,
         Depth::Bits16 => 32767.0 * 65536.0,
     })
 }
@@ -228,13 +231,17 @@ pub fn held(core::ops::Range { start: first, end }: core::ops::Range<i64>, core:
 /// - 後: 中心が中にある画素 (辺の上は `ties` が決める) を、上の行から左から @test(centers_right_of_the_left_edge_are_drawn) @test(depths_walk_down_the_left_edge)
 pub(crate) fn triangle(posts: [Post; 3], (bounds, ties): (Bounds, Ties), slant: Option<Slant>, mut each: impl FnMut(u32, u32, Option<u64>)) {
     let shape = Ordered::new(posts);
-    let mut walk = slant.map(|slant| Walk { slant, tilt: Tilt::of(&shape), held: None });
+    // ドライバーは画素の中心の奥行きを平面から直に求める。GDI Generic は左の辺に沿って固定小数点で歩く。
+    let direct = (ties != Ties::Generic).then_some(slant).flatten().map(|slant| (Level::new(posts, slant), slant.bits));
+    let mut walk = slant.filter(|_| ties == Ties::Generic).map(|slant| Walk { slant, tilt: Tilt::of(&shape), held: None });
     let Some(mut rows) = Rows::new(&shape, ties) else { return };
     while let Some(row) = rows.advance() {
         let depth = walk.as_mut().map(|walk| (walk.enter(&row), walk.fixed(walk.tilt.across), walk.slant.bits));
         for y in held(row.y..row.y.saturating_add(1), bounds.bottom..bounds.top) {
             for x in held(row.first..row.end, bounds.left..bounds.right) {
-                each(x, y, depth.map(|(value, across, bits)| stored_depth(value.wrapping_add(across.wrapping_mul(low(i64::from(x).saturating_sub(row.first)))), bits)));
+                let walked = depth.map(|(value, across, bits)| stored_depth(value.wrapping_add(across.wrapping_mul(low(i64::from(x).saturating_sub(row.first)))), bits));
+                let level = direct.as_ref().map(|(level, bits)| stored_depth(fixed(level.at(x, y), *bits), *bits));
+                each(x, y, walked.or(level));
             }
         }
     }

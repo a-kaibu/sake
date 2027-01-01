@@ -10,13 +10,14 @@
 #[cfg(test)]
 mod tests;
 
+use crate::codepage::CodePage;
 use crate::ticks::return_words_64;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::zone::zone_info;
 use super::{LARGEST, Times, calendar, file_time, order_of, to_local, to_utc};
-use crate::zone::ZONE_INFO_LEN;
 
 const TRUE: u32 = 1;
 const FALSE: u32 = 0;
@@ -40,6 +41,8 @@ pub struct Wall {
 pub struct Clocked<'a> {
     /// 壁時計の今。
     pub wall: Wall,
+    /// 表示の言語 (ANSI コードページ)。
+    pub page: CodePage,
     /// 呼んだプログラムのメモリ。
     pub guest: Guest<'a>,
 }
@@ -127,7 +130,7 @@ pub fn get_local_time(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, H
     Ok(Answer::new(0))
 }
 
-/// `GetTimeZoneInformation`: Bias にずれ (UTC - 地方時、分) を書き、名前と日付と他のずれは 0 にして `TIME_ZONE_ID_UNKNOWN` を返す。
+/// `GetTimeZoneInformation`: Bias にずれ (UTC - 地方時、分) と地域の名前を書き、日付と他のずれは 0 にして `TIME_ZONE_ID_UNKNOWN` を返す。
 ///
 /// # Errors
 ///
@@ -136,10 +139,7 @@ pub fn get_local_time(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, H
 /// # 契約
 /// - 後: 上の通り。成功は最後のエラーを 0 にする (guest/clock.golden の zone.id) @test(the_wall_clock_is_written_in_each_form) @test(sake::guests clock::the_default_host_matches_windows)
 pub fn get_time_zone_information(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
-    let mut info = [0u8; ZONE_INFO_LEN];
-    let [b0, b1, b2, b3] = state.wall.bias.to_le_bytes();
-    let [i0, i1, i2, i3, ..] = &mut info;
-    (*i0, *i1, *i2, *i3) = (b0, b1, b2, b3);
+    let info = zone_info(state.wall.bias, state.page);
     state.guest.write(out, &info)?;
     Ok(Answer::fail(WinError::SUCCESS, TIME_ZONE_ID_UNKNOWN))
 }

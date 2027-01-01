@@ -94,6 +94,43 @@ pub const fn barred(client: Rect<i32>, style: u32) -> Option<Rect<i32>> {
     Some(Rect { left: client.left, top: client.top, right, bottom })
 }
 
+/// 題名の欄の無い枠の内側 `client` の右と下から、様式 `style` のスクロールバーを除いたクライアントの長方形。
+///
+/// # 契約
+/// - 拒む: 枠の内側がバーより大きくなければ `None`
+/// - 後: WS_VSCROLL なら右から SM_CXVSCROLL、WS_HSCROLL なら下から SM_CYHSCROLL を除いた長方形 @kani(user_frame_without_bars) @test(sake::guests wizform::the_default_host_matches_windows)
+#[must_use]
+#[flux_rs::spec(fn(Rect<i32>, u32) -> Option<Rect<i32>>)]
+pub const fn without_bars(client: Rect<i32>, style: u32) -> Option<Rect<i32>> {
+    let mut inner = client;
+    if style & WS_VSCROLL != 0 {
+        let Some(right) = client.right.checked_sub(SM_CXVSCROLL) else { return None };
+        if right <= client.left {
+            return None;
+        }
+        inner.right = right;
+    }
+    if style & WS_HSCROLL != 0 {
+        let Some(bottom) = client.bottom.checked_sub(SM_CYHSCROLL) else { return None };
+        if bottom <= client.top {
+            return None;
+        }
+        inner.bottom = bottom;
+    }
+    Some(inner)
+}
+
+/// ウィンドウの WM_NCCALCSIZE のクライアントの長方形。子 (`child`) はバーより小さくても答え ([`barred`])、他は [`without_bars`]。
+///
+/// # 契約
+/// - 拒む: 二つのどちらかが拒めば `None`
+/// - 後: 上の通り @test(a_child_keeps_small_clients_and_others_refuse_them) @test(sake::guests edgesmall::the_default_host_matches_windows)
+#[must_use]
+#[flux_rs::spec(fn(Rect<i32>, u32, bool) -> Option<Rect<i32>>)]
+pub const fn client_after_bars(client: Rect<i32>, style: u32, child: bool) -> Option<Rect<i32>> {
+    if child { barred(client, style) } else { without_bars(client, style) }
+}
+
 /// 親への WM_PARENTNOTIFY の wParam: 下の語は知らせ `event` (WM_CREATE か WM_DESTROY)、上の語は番号 `id` の下の 16 ビット。
 ///
 /// # 契約

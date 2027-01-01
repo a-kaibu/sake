@@ -45,7 +45,7 @@ fragment	crates/sake-gdiplus-core/src/font/calls/tests.rs#World::state crates/sa
 exact	crates/sake-windowscodecs/src/bitmap/lock.rs#Wanted::received crates/sake-windowscodecs/src/objects/lifetime.rs#Wanted::received crates/sake-windowscodecs/src/scaler.rs#Wanted::received	Carry は頼みの型ごとに実装する。中身は Invoke への委譲 1 行だけで、返す型が方法ごとの Supplied なので一つにまとめられない
 exact	crates/sake-ole32-core/src/taskbar.rs#Release::resume crates/sake-ole32-core/src/wmi/calls.rs#Release::resume	区画を返した後は 0 を返すだけの続き。状態と続きの型が違うので、Operation の実装ごとに書く
 exact	crates/sake-ole32-core/src/wmi/calls.rs#ConnectServer::resume crates/sake-ole32-core/src/wmi/calls.rs#CreateInstanceEnum::resume	作った区画を渡すだけの続き。中身は Handed::hand_out への 1 行の委譲で、Operation の実装ごとに書く
-exact	crates/sake-oleaut32-core/src/picture/calls.rs#Release::resume crates/sake-oleaut32-core/src/picture/calls.rs#Render::resume	続きに書いた値を答えるだけの続き。Operation の実装ごとに書く
 exact	crates/sake-windowscodecs-core/src/incoming/copying.rs#Copying::reserved crates/sake-windowscodecs-core/src/incoming/creating.rs#Making::reserved	置き場を取る頼みと続きを組むだけの一行で、頼みと続きの型が写しとデコーダー作りで別。意図した写し
 shaped	crates/sake-ssa/src/ir/lazy.rs#LazyOp::code crates/sake-ssa/src/x64.rs#LazyOp<Width>::code	遅延した演算の番号は、同じ種類の並びを幅ごとの歩幅 (x86 は 3 幅で 6、x64 は 4 幅で 8) で稠密に並べる。歩幅と幅の型が違うので形が並行するだけ。意図した写し
 fragment	crates/sake-linux/src/machine/x64.rs#X64<'_,X>::turn crates/sake-mac/src/run.rs#Process::execute	x86-64 の実行一回分で、CPU の止まり方を sake-process の Why にする数行だけが同じ。Why は CPU を知らない crate、Exit は空間を知らない sake-x64 にあり、Linux と Mac の crate は互いに依存しない。意図した写し
+renamed	crates/sake-linux/src/machine/arm64.rs#Arm64<'_,X>::deliver crates/sake-linux/src/machine/x64.rs#X64<'_,X>::deliver	Machine の trait の実装で、それぞれの CPU の delivery モジュールへ渡すだけの 1 行。中身は CPU の枠ごとに別

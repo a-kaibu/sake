@@ -62,6 +62,8 @@ pub(in crate::shading) enum Step {
     Poke(Source, usize, Read, Read, Read),
     /// テクスチャのテクセルを読み、並べ替えて書く。
     Texel(TexelLoad),
+    /// テクスチャの段の大きさと段の数を読み、並べ替えて書く (resinfo)。
+    Size(SizeAsk),
     /// 型のあるバッファの要素を読み、並べ替えて書く。
     Fetch(Write, Source, Read, [usize; PARTS]),
     /// 口の隠れた数えを一つ足して前の値を書くか、一つ引いて後の値を書く。
@@ -72,4 +74,6 @@ pub(in crate::shading) enum Step {
     Atomic(Atomic, Option<Write>, Source, [Read; 2], Option<Read>, Read),
     /// 三つ目の値の下の一つ目の幅のビットを、四つ目の値の二つ目の位置から入れる。
     Insert(Write, Read, Read, Read, Read),
+    /// 三つ目の値の、二つ目の位置から一つ目の幅のビットを取り出す (真なら符号を伸ばす)。
+    Extract(bool, Write, Read, Read, Read),
 }

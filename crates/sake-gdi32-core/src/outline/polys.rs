@@ -57,7 +57,7 @@ pub fn polygon(mut lent: Drawing<'_>, (dc, points, count): (Hdc, Va, DataLength)
     }
     let sink = sink(lent.table, lent.bits, dc)?;
     // 読めない点の列はエラーを変えずに FALSE (guest/gdibadptr.golden の poly)。
-    let Some(verts) = readable_spots(&mut lent.guest, &sink.plane()?, points, count.0)? else { return Ok(Answer::new(FALSE)) };
+    let Some(verts) = readable_spots(&mut lent.guest, &sink.corner_plane()?, points, count.0)? else { return Ok(Answer::new(FALSE)) };
     put_loops(&mut lent, &sink, &[verts])?;
     Ok(Answer::new(TRUE))
 }

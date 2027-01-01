@@ -4,10 +4,11 @@ use sake_num::low_word;
 
 use super::{Command, Member, state};
 use crate::errno::Errno;
+use crate::userns::View;
 use crate::ipc::sem::queues::{Actor, Queues, Waiting};
 use crate::ipc::sem::{LARGEST, MOST_IN_SET, MOST_OPERATIONS, MOST_SEMAPHORES, MOST_SETS, Semaphore, Tried};
 use crate::ipc::record::put;
-use crate::ipc::{Credentials, Ownership, Want};
+use crate::ipc::{Caller, Ownership, Want};
 
 impl Queues {
     /// `command` の指す組の様子と、呼び出しの答え。`Stat` は番号、他は場所。
@@ -15,7 +16,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、`AnyByPlace` の他は読めなければ EACCES
     /// - 後: `Stat` は 0、場所で引けば番号と、構造体 @test(sake-linux-core ipc::sem::control::tests::commands_follow_the_way)
-    pub fn described(&self, id: u32, command: Command, caller: Credentials) -> Result<(u32, Vec<u8>), Errno> {
+    pub fn described(&self, id: u32, command: Command, caller: Caller, reader: View) -> Result<(u32, Vec<u8>), Errno> {
         let (answer, entry, layout) = match command {
             Command::Stat(layout) => (0, self.table.get(id)?, layout),
             Command::ByPlace(layout) | Command::AnyByPlace(layout) => {
@@ -27,7 +28,7 @@ impl Queues {
         if !matches!(command, Command::AnyByPlace(_)) {
             entry.permission.check(caller, Want::Read)?;
         }
-        Ok((answer, state(layout, entry)))
+        Ok((answer, state(layout, entry, reader)))
     }
 
     /// `IPC_SET`。
@@ -35,10 +36,10 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、持ち主でも特権でもなければ EPERM、無い利用者は EINVAL
     /// - 後: 持ち主と権限を替える @test(sake-linux-core ipc::sem::control::tests::commands_follow_the_way)
-    pub fn configure(&mut self, id: u32, ownership: Ownership, caller: Credentials, now: u64) -> Result<(), Errno> {
+    pub fn configure(&mut self, id: u32, ownership: Ownership, caller: Caller, reader: View, now: u64) -> Result<(), Errno> {
         let entry = self.table.get_mut(id)?;
         entry.permission.governs(caller)?;
-        entry.permission.hand_over(ownership)?;
+        entry.permission.hand_over(ownership, reader)?;
         entry.object.changed = now;
         Ok(())
     }
@@ -48,7 +49,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無い組と番号は EINVAL、読めなければ EACCES
     /// - 後: 値、最後のプロセス、増えるのを待つ数か 0 を待つ数 @test(sake-linux-core ipc::sem::control::tests::waiters_are_counted_where_they_block)
-    pub fn one(&self, Member { set: id, number }: Member, command: Command, caller: Credentials) -> Result<u32, Errno> {
+    pub fn one(&self, Member { set: id, number }: Member, command: Command, caller: Caller) -> Result<u32, Errno> {
         let entry = self.table.get(id)?;
         entry.permission.check(caller, Want::Read)?;
         let semaphore = entry.object.semaphores.get(sake_num::host_len(number)).ok_or(Errno::Invalid)?;
@@ -107,7 +108,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、権限が足りなければ EACCES
     /// - 後: 数 @test(sake-linux-core ipc::sem::control::tests::commands_follow_the_way)
-    pub fn count(&self, id: u32, want: Want, caller: Credentials) -> Result<usize, Errno> {
+    pub fn count(&self, id: u32, want: Want, caller: Caller) -> Result<usize, Errno> {
         let entry = self.table.get(id)?;
         entry.permission.check(caller, want)?;
         Ok(entry.object.semaphores.len())
@@ -118,7 +119,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、読めなければ EACCES
     /// - 後: 全ての値 @test(sake-linux-core ipc::sem::control::tests::waiters_are_counted_where_they_block)
-    pub fn values(&self, id: u32, caller: Credentials) -> Result<Vec<u8>, Errno> {
+    pub fn values(&self, id: u32, caller: Caller) -> Result<Vec<u8>, Errno> {
         let entry = self.table.get(id)?;
         entry.permission.check(caller, Want::Read)?;
         let mut record = Vec::new();

@@ -1,10 +1,11 @@
 //! 待つ操作と、戻す量の性質。
 
+use crate::userns::Global;
 use proptest::prelude::*;
 
 use super::*;
 
-const OWNER: Credentials = Credentials { user: 1000, group: 1000 };
+const OWNER: Caller = Caller { user: Global::new(1000), group: Global::new(1000), capable: false };
 const UNDO: u16 = 0o10000;
 
 fn by(thread: u32) -> Actor {
@@ -59,7 +60,7 @@ proptest! {
         if forgotten {
             queues.forget(2);
         }
-        prop_assert_eq!(queues.remove(id, Credentials { user: 5, group: 5 }), Err(Errno::NotPermitted));
+        prop_assert_eq!(queues.remove(id, Caller { user: Global::new(5), group: Global::new(5), capable: false }), Err(Errno::NotPermitted));
         prop_assert_eq!(queues.remove(id, OWNER), Ok(()));
         prop_assert_eq!(queues.answered(2), (!forgotten).then_some(Err(Errno::Removed)));
         prop_assert_eq!(queues.answered(3), Some(Err(Errno::Removed)));
