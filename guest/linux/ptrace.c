@@ -12,9 +12,9 @@ void *memset(void *to, int value, __SIZE_TYPE__ count) {
 }
 
 #ifdef __x86_64__
-enum { CALL_FORK = 57, CALL_EXECVE = 59, CALL_PTRACE = 101, CALL_KILL = 62, CALL_PIPE = 22, CALL_WAIT4 = 61, CALL_CLONE = 56, CALL_NANOSLEEP = 35, CALL_TGKILL = 234, CALL_WAITID = 247 };
+enum { CALL_FORK = 57, CALL_EXECVE = 59, CALL_PTRACE = 101, CALL_KILL = 62, CALL_PIPE = 22, CALL_WAIT4 = 61, CALL_CLONE = 56, CALL_NANOSLEEP = 35, CALL_TGKILL = 234, CALL_WAITID = 247, CALL_VM_READ = 310, CALL_VM_WRITE = 311 };
 #else
-enum { CALL_FORK = 2, CALL_EXECVE = 11, CALL_PTRACE = 26, CALL_KILL = 37, CALL_PIPE = 42, CALL_WAIT4 = 114, CALL_CLONE = 120, CALL_NANOSLEEP = 162, CALL_TGKILL = 270, CALL_WAITID = 284 };
+enum { CALL_FORK = 2, CALL_EXECVE = 11, CALL_PTRACE = 26, CALL_KILL = 37, CALL_PIPE = 42, CALL_WAIT4 = 114, CALL_CLONE = 120, CALL_NANOSLEEP = 162, CALL_TGKILL = 270, CALL_WAITID = 284, CALL_VM_READ = 347, CALL_VM_WRITE = 348 };
 #endif
 enum { TRACEME = 0, PEEKTEXT = 1, PEEKDATA = 2, PEEKUSER = 3, POKETEXT = 4, POKEDATA = 5, POKEUSER = 6, CONT = 7, KILL = 8, SINGLESTEP = 9, GETREGS = 12, SETREGS = 13, ATTACH = 16, DETACH = 17, SYSCALL = 24, SETOPTIONS = 0x4200, GETEVENTMSG = 0x4201, GETSIGINFO = 0x4202, SEIZE = 0x4206, INTERRUPT = 0x4207, LISTEN = 0x4208 };
 enum { SIGINT = 2, SIGTRAP = 5, SIGKILL = 9, SIGUSR1 = 10, SIGUSR2 = 12, SIGCHLD = 17, SIGCONT = 18, SIGSTOP = 19 };
@@ -1604,6 +1604,88 @@ static void partial(void) {
     waited(pid);
 }
 
+// 他のプロセスのメモリを、追わずに読み書きする。
+struct span {
+    word base, length;
+};
+
+static sword moved(word call, sword pid, const struct span *local, word locals, const struct span *remote, word remotes, word flags) {
+#ifdef __x86_64__
+    return call6(call, (word)pid, (word)local, locals, (word)remote, remotes, flags);
+#else
+    // 6 番目の引数は ebp で渡すので、番号と一緒にメモリから積む。
+    const word last[2] = { call, flags };
+    sword result;
+    __asm__ volatile("push %%ebp\n mov 4(%%eax), %%ebp\n mov (%%eax), %%eax\n int $0x80\n pop %%ebp" : "=a"(result) : "a"(last), "b"(pid), "c"(local), "d"(locals), "S"(remote), "D"(remotes) : "memory");
+    return result;
+#endif
+}
+
+static char shared_text[] = "abcdefgh";
+static const char fixed_text[] = "fixed";
+
+static void peers(void) {
+    int go[2], ready[2];
+    call3(CALL_PIPE, (word)go, 0, 0);
+    call3(CALL_PIPE, (word)ready, 0, 0);
+    // 2 ページを置いて後ろを外し、前のページの終わりからまたぐ。
+    char *page = (char *)map(0, 8192, 3, 0x22, (word)-1);
+    call3(SYS_munmap, (word)page + 4096, 4096, 0);
+    char *hidden = (char *)map(0, 4096, 0, 0x22, (word)-1);
+    page[4092] = 'w', page[4093] = 'x', page[4094] = 'y', page[4095] = 'z';
+    sword pid = fork_process();
+    if (pid == 0) {
+        send(ready);
+        receive(go);
+        put(shared_text, 8);
+        put("\n", 1);
+        leave(0);
+    }
+    receive(ready);
+    char got[32];
+    memset(got, '.', sizeof got);
+    struct span local[3] = { { (word)got, 3 }, { (word)got + 10, 0 }, { (word)got + 16, 16 } };
+    struct span remote[3] = { { (word)shared_text, 5 }, { (word)fixed_text, 0 }, { (word)fixed_text, 5 } };
+    number("read", moved(CALL_VM_READ, pid, local, 3, remote, 3, 0));
+    put(got, sizeof got);
+    put("\n", 1);
+    number("short local", moved(CALL_VM_READ, pid, local, 1, remote, 3, 0));
+    number("self", moved(CALL_VM_READ, me(), local, 1, remote, 1, 0));
+    number("flags", moved(CALL_VM_READ, pid, local, 1, remote, 1, 1));
+    number("many local", moved(CALL_VM_READ, pid, local, 1025, remote, 1, 0));
+    number("many remote", moved(CALL_VM_READ, pid, local, 1, remote, 1025, 0));
+    number("bad vector", moved(CALL_VM_READ, pid, (const struct span *)16, 1, remote, 1, 0));
+    number("bad remote vector", moved(CALL_VM_READ, pid, local, 1, (const struct span *)16, 1, 0));
+    struct span negative = { (word)got, (word)-1 };
+    number("negative", moved(CALL_VM_READ, pid, &negative, 1, remote, 1, 0));
+    number("negative remote", moved(CALL_VM_READ, pid, local, 1, &negative, 1, 0));
+    number("nobody", moved(CALL_VM_READ, 4000000, local, 1, remote, 1, 0));
+    struct span nothing = { (word)got, 0 };
+    number("nothing local", moved(CALL_VM_READ, 4000000, &nothing, 1, remote, 1, 0));
+    number("nothing remote", moved(CALL_VM_READ, 4000000, local, 1, &nothing, 1, 0));
+    number("no local", moved(CALL_VM_READ, 4000000, local, 0, remote, 1, 0));
+    struct span bad = { 16, 4 }, two[2] = { { (word)shared_text, 2 }, { 16, 4 } };
+    struct span wide = { (word)got, 8 };
+    number("bad remote", moved(CALL_VM_READ, pid, &wide, 1, &bad, 1, 0));
+    number("partly remote", moved(CALL_VM_READ, pid, &wide, 1, two, 2, 0));
+    number("bad local", moved(CALL_VM_READ, pid, &bad, 1, remote, 1, 0));
+    struct span across = { (word)page + 4092, 8 };
+    memset(got, '.', sizeof got);
+    number("across", moved(CALL_VM_READ, pid, &wide, 1, &across, 1, 0));
+    put(got, 8);
+    put("\n", 1);
+    struct span inaccessible = { (word)hidden, 4 };
+    number("hidden", moved(CALL_VM_READ, pid, &wide, 1, &inaccessible, 1, 0));
+    struct span data = { (word)"XY", 2 }, into = { (word)shared_text + 1, 2 }, constant = { (word)fixed_text, 2 };
+    number("write", moved(CALL_VM_WRITE, pid, &data, 1, &into, 1, 0));
+    number("write constant", moved(CALL_VM_WRITE, pid, &data, 1, &constant, 1, 0));
+    send(go);
+    waited(pid);
+    number("zombie or gone", moved(CALL_VM_READ, pid, local, 1, remote, 1, 0));
+    put(shared_text, 8);
+    put("\n", 1);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -1611,7 +1693,7 @@ int start(word *stack) {
         { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
         { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
-        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned }, { "partial", partial },
+        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned }, { "partial", partial }, { "peers", peers },
 #ifdef __x86_64__
         { "wide", wide },
 #endif

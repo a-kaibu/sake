@@ -154,6 +154,10 @@ pub enum Call {
     Scheduling(sake_linux_core::sched_policy::Query),
     /// ptrace。
     Trace,
+    /// process_vm_readv。
+    PeerRead,
+    /// process_vm_writev。
+    PeerWrite,
     /// kill。
     Kill,
     /// getcpu。
@@ -254,6 +258,8 @@ pub enum Call {
     SleepClock64,
     /// getgroups (属する他のグループは無い)。
     Groups,
+    /// setgroups。特権の無い利用者には、作った名前空間の中でも断る。
+    SetGroups,
     /// sync (内容はいつも置き場所にある)。
     Sync,
     /// futex と futex_time64。期限の欄の形。

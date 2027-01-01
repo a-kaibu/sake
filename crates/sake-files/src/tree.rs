@@ -16,7 +16,7 @@ use crate::directory::Directory;
 use crate::name::Name;
 use crate::namespace::Namespace;
 use crate::notice::Notice;
-use crate::processes::Process;
+use crate::processes::{Own, Process};
 use crate::program::Program;
 use crate::shown::{Device, Kind};
 use crate::store::PAGE;
@@ -32,7 +32,7 @@ mod namespaces;
 mod notices;
 mod stamps;
 
-pub use told::{Fixed, MountList, Told};
+pub use told::{Fixed, IdFile, MountList, Told};
 
 /// 読む権限。
 pub(crate) const READ: u16 = 4;
@@ -171,7 +171,8 @@ impl Tree {
     }
 
     /// `who` が `want` の全てをしてよいか。
-    pub(crate) fn permit(&self, id: NodeId, who: Identity, want: u16) -> Answer<()> {
+    pub(crate) fn permit(&self, id: NodeId, caller: Own, want: u16) -> Answer<()> {
+        let who = caller.identity;
         if who.user == 0 {
             return Err(Failure::Unmeasured(Case::Superuser));
         }
@@ -180,7 +181,11 @@ impl Tree {
         if want & WRITE != 0 && matches!(node.body, Body::Namespace(_)) {
             return Err(Refusal::NotPermitted.into());
         }
-        if granted(node.mode, node.owner, who) & want == want { Ok(()) } else { Err(Refusal::Denied.into()) }
+        if granted(node.mode, node.owner, who) & want == want {
+            return Ok(());
+        }
+        let directory = matches!(node.body, Body::Directory(_));
+        if caller.overridden == Some(node.owner) && overrides(directory, node.mode, want) { Ok(()) } else { Err(Refusal::Denied.into()) }
     }
 
 }
@@ -232,6 +237,15 @@ pub(crate) fn named(last: Last, dots: Refusal) -> Answer<Name> {
         Last::Long(refusal) => Err(refusal.into()),
         Last::Program(_) | Last::Opened(_) => Err(Failure::Unmeasured(Case::Processes)),
     }
+}
+
+/// 対応のある持ち主のものの許しを、名前空間の権限 (`CAP_DAC_OVERRIDE`) で越えられるか。
+///
+/// # 契約
+/// - 後: 実行のできない通常のファイルの実行だけは越えられない @test(sake-linux::native processes_behave_like_linux)
+#[flux_rs::spec(fn(bool, u16, u16) -> bool)]
+pub(crate) const fn overrides(directory: bool, mode: u16, want: u16) -> bool {
+    directory || want & SEARCH == 0 || mode & 0o111 != 0
 }
 
 /// 権限 `mode` と持ち主 `owner` のものに `who` のできること。
