@@ -57,7 +57,7 @@ pub struct Groups {
     /// 窓。
     pub viewport: Viewport,
     /// 切り取る面の、目の座標の式 (GL_TRANSFORM_BIT)。
-    pub planes: [[f32; 4]; 6],
+    pub planes: [[f32; 4]; crate::shape::corner::PLANES],
     /// 読む面 (GL_PIXEL_MODE_BIT)。
     pub read: Side,
     /// 行列の種類 (GL_TRANSFORM_BIT)。
@@ -83,6 +83,16 @@ pub struct Groups {
 }
 
 impl Groups {
+    /// 切り取る面の数 (GL_MAX_CLIP_PLANES)。
+    ///
+    /// # 契約
+    /// - 後: ドライバーの文脈は 8、GDI Generic は 6 @test(sake::guests gl2clip::the_default_host_matches_windows)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> usize{count: count <= 8})]
+    pub const fn clip_planes(&self) -> usize {
+        if self.exact { crate::shape::corner::PLANES } else { 6 }
+    }
+
     /// 見える範囲と切り取る範囲を、幅 `width` 高さ `height` の面いっぱいにする。
     ///
     /// # 契約
@@ -122,7 +132,7 @@ impl Groups {
             clear_accum: [0.0; 4],
             stencil: StencilBuffer { compare: Compare::Always, reference: 0, mask: stencil, operations: [StencilOp::Keep; 3], write: stencil, clear: 0 },
             viewport: Viewport { area: area.held(), depth: [0.0, 1.0] },
-            planes: [[0.0; 4]; 6],
+            planes: [[0.0; 4]; crate::shape::corner::PLANES],
             read: format.shown(),
             matrix: MatrixMode::Modelview,
             color: ColorBuffer {

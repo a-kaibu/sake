@@ -2,14 +2,14 @@
 
 use sake_ordered::BTreeMap;
 
-use crate::{Answer, Failure, Identity, NewGroup, Refusal, Rules};
+use crate::{Answer, Failure, Identity, Refusal, Rules};
 use crate::directory::Directory;
 use crate::name::Name;
 use crate::notice::{Change, Entry};
 use crate::times::Times;
 
-use super::{Collected, GROUP_RUN, named, NewBody, NodeId, Reached, SET_GROUP, STICKY, Tree, WRITE};
-use super::node::{Body, Found, Node, Origin};
+use super::{Collected, named, NewBody, NodeId, Reached, STICKY, Tree, WRITE};
+use super::node::{Body, Found, Node};
 
 impl Tree {
     /// 名前の導いた、何も無い所に新しいものを置く。
@@ -20,15 +20,7 @@ impl Tree {
         if parent.names == 0 {
             return Err(Refusal::NoEntry.into());
         }
-        let (group, mode) = match rules.new_group {
-            NewGroup::OfDirectory => (parent.owner.group, mode),
-            NewGroup::OfCreator if parent.mode & SET_GROUP == 0 => (who.group, mode),
-            NewGroup::OfCreator => (parent.owner.group, match body {
-                NewBody::Directory => mode | SET_GROUP,
-                NewBody::File if mode & (SET_GROUP | GROUP_RUN) == SET_GROUP | GROUP_RUN && parent.owner.group != who.group => mode & !SET_GROUP,
-                NewBody::File | NewBody::Link(_) | NewBody::Magic(_) | NewBody::Device(_) | NewBody::Fifo | NewBody::Socket | NewBody::Told(..) => mode,
-            }),
-        };
+        let (group, mode) = self.inherited(rules, who, at.parent, (&body, mode))?;
         self.permit(at.parent, who, WRITE)?;
         let (parent, directory) = (at.parent, matches!(body, NewBody::Directory));
         let id = self.add((parent, name.clone()), body, Identity { user: who.user, group }, mode)?;
@@ -40,8 +32,7 @@ impl Tree {
     #[flux_rs::spec(fn(&mut Self, (NodeId, Name), NewBody, Identity, u16) -> Result<NodeId, Failure>)]
     pub(super) fn add(&mut self, at: (NodeId, Name), body: NewBody, owner: Identity, mode: u16) -> Answer<NodeId> {
         let (at, name) = at;
-        let id = NodeId(self.next);
-        self.next = self.next.checked_add(1).ok_or(Failure::Broken("番号を使い切った"))?;
+        let id = self.fresh_number()?;
         let inner = u64::from(matches!(body, NewBody::Directory));
         let body = match body {
             NewBody::File => Body::File,
@@ -56,12 +47,8 @@ impl Tree {
                 Body::Directory(Box::new(Directory::new(at)))
             }
         };
-        // (繋いだ所の中に作るものは、同じ所に置かれる)
-        let origin = match self.node(at)?.origin {
-            Origin::Shared => Origin::Shared,
-            Origin::User | Origin::Devices | Origin::Processes | Origin::Settings | Origin::Descriptors(_) | Origin::NamespaceLinks | Origin::Namespaces => Origin::User,
-        };
-        self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, origin, unnoted: false, attributes: BTreeMap::new() });
+        let origin = self.child_origin(at)?;
+        self.nodes.insert(id, Node { body, mode, owner, names: 1, times: Times::new(self.now), holds: 0, adoptable: false, origin, unnoted: false, attributes: BTreeMap::new() });
         self.written(at)?;
         let parent = self.directory_mut(at)?;
         parent.insert(name, id, None);
@@ -69,9 +56,13 @@ impl Tree {
         Ok(id)
     }
 
-    /// もう一つの名前を付けられるか。
+    /// もう一つの名前を付けられるか。名前の無いものは、名前を付けるために作ったファイルだけ。
     pub(crate) fn linkable(&self, id: NodeId) -> Answer<()> {
         self.plain(id)?;
+        let node = self.node(id)?;
+        if node.names == 0 && !node.adoptable {
+            return Err(Refusal::NoEntry.into());
+        }
         if self.is_directory(id)? { Err(Refusal::NotPermitted.into()) } else { Ok(()) }
     }
 

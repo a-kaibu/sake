@@ -24,9 +24,9 @@ impl<D: DllState> Directories for Ctx<'_, '_, D> {
         Guest::new(self.env(), process)
     }
 
-    fn ansi_path_name(&mut self, name: Va, limit: usize) -> Result<Option<Vec<u8>>, Halt> {
+    fn ansi_path_name(&mut self, name: Va, limit: usize) -> Result<Option<sake_winapi::guest::Short<u8>>, Halt> {
         let process = self.process();
-        crate::win::abi::read_c_string(process, self.env(), name, limit).map_err(crate::win::step::touched)
+        crate::win::abi::read_short_c_string(process, self.env(), name, limit).map_err(crate::win::step::touched)
     }
 
     fn code_page(&self) -> CodePage {

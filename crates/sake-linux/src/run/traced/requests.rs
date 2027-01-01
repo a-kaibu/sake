@@ -16,6 +16,7 @@ use super::release;
 
 mod access;
 mod attach;
+mod inquiry;
 
 /// 頼みを断る理由。
 pub(super) enum Refusal {
@@ -97,6 +98,11 @@ impl<M: Machine> Processes<M> {
             Request::SetOptions => self.set_options(asking),
             Request::EventMessage => Self::event_message(memories, task, asking)?,
             Request::Information => self.information_of(memories, task, asking)?,
+            Request::RegisterSet => self.get_register_set(memories, task, asking)?,
+            Request::SetRegisterSet => self.set_register_set(memories, task, asking)?,
+            Request::CallInformation => self.call_information(memories, task, asking)?,
+            Request::Floats(set) => self.get_floats(memories, task, asking, set)?,
+            Request::SetFloats(set) => self.set_floats(memories, task, asking, set)?,
         };
         Ok(match answer {
             Ok(value) => Ok(value),
@@ -184,6 +190,12 @@ impl<M: Machine> Processes<M> {
     pub(super) fn put(memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, at: u64, bytes: &[u8]) -> Answer {
         let mut memory = memories.of(task.placed.process)?;
         Ok(if M::ABI.reaches(at, len64(bytes.len())) && memory.copy_out(at, bytes)? == bytes.len() { Ok(0) } else { Err(Errno::BadAddress.into()) })
+    }
+
+    /// 呼んだスレッドの `at` から `bytes` の全てを読む。読めなければ EFAULT。
+    pub(super) fn take(memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, at: u64, bytes: &mut [u8]) -> Result<Result<(), Errno>, End> {
+        let mut memory = memories.of(task.placed.process)?;
+        Ok(if M::ABI.reaches(at, len64(bytes.len())) && memory.copy_in(at, bytes)? == bytes.len() { Ok(()) } else { Err(Errno::BadAddress) })
     }
 
     /// PTRACE_TRACEME。

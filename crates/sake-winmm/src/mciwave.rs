@@ -6,6 +6,7 @@
 
 mod transport;
 use self::transport::operate;
+pub(super) use self::transport::apply;
 pub(super) use self::transport::{play, stop, pause, resume, seek, set_unit, status};
 mod loading;
 pub(super) use self::loading::{open, settled, resumed, open_empty, drop_deck};
@@ -22,18 +23,15 @@ use sake::guest::Va;
 use sake::host::Output;
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
-use sake::win::args::Hwnd;
 use sake::win::{Env, state};
 
 use sake_winmm_core::wave::deck::{Deck, Media};
 use sake_winmm_core::wave::decks::{self, Waited};
 use super::Winmm;
 use super::mcistring::Talk;
-use super::mcimovie::{MM_MCINOTIFY, Notice};
-use sake_winmm_core::wave::transport::{Effect, Effects, Playing};
-pub(super) use sake_winmm_core::wave::transport::stream;
+use sake_winmm_core::effect::{Effect, Effects};
+use sake_winmm_core::wave::transport::Playing;
 use sake_winmm_core::words::Order;
-use super::needs;
 
 /// ファイルを読み終えた後に続けること。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -81,11 +79,19 @@ pub(super) fn release(table: &mut WaveDecks, env: &mut Env<'_>) {
     for (id, deck) in table.decks_mut() {
         let mut effects = Effects::default();
         Playing { id, deck }.silence(&mut effects);
-        env.outputs.extend(effects.0.into_iter().filter_map(|effect| match effect {
-            Effect::Sound(sound) => Some(Output::Sound(sound)),
-            Effect::Ended(_) | Effect::Notify { .. } | Effect::Wake => None,
-        }));
+        release_sounds(env, effects);
     }
+}
+
+/// プロセスの終わりに装置を黙らせた後の、音の知らせだけをホストへ渡す (他のことをする相手はもう無い)。
+///
+/// # 契約
+/// - 後: `effects` の音の知らせを順に出す @test(sake::guests mciwave::the_default_host_matches_windows)
+pub(super) fn release_sounds(env: &mut Env<'_>, Effects(effects): Effects) {
+    env.outputs.extend(effects.into_iter().filter_map(|effect| match effect {
+        Effect::Sound(sound) => Some(Output::Sound(sound)),
+        Effect::Ended(_) | Effect::Notify { .. } | Effect::Picture { .. } | Effect::Wake => None,
+    }));
 }
 
 /// 番号 `id` の開いている装置。
@@ -118,12 +124,3 @@ pub(super) fn advance_all(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant
     Ok(first)
 }
 
-/// ウィンドウへ MM_MCINOTIFY を届ける。
-///
-/// # 契約
-/// - 拒む: 積めなければ `End`
-/// - 後: ウィンドウの持ち主の列に、理由と装置の番号を積む @test(sake::guests mcistop::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Hwnd, Notice) -> Result<(), End>)]
-pub(super) fn tell(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, target: Hwnd, notice: Notice) -> Result<(), End> {
-    needs::post_to_window(ctx, target, MM_MCINOTIFY, notice.word(), id)
-}

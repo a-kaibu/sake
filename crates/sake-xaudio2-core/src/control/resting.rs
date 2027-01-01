@@ -82,7 +82,7 @@ impl<P: Pausing> Operation for Resting<P> {
 }
 
 /// 行っている拍があれば、その終わりの待ち。
-fn rest(state: &mut Controlling<'_>, engine: u32) -> Result<Option<Rest>, Halt> {
+pub(crate) fn rest(state: &mut Controlling<'_>, engine: u32) -> Result<Option<Rest>, Halt> {
     let services = state.services;
     let held = instance_mut(state, engine)?;
     if !held.engine.passing() {

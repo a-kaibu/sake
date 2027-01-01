@@ -7,7 +7,7 @@ use sake_winapi::step::Operation;
 use super::messages::{
     IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_CHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
 };
-use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, placing, refused, stepping, switching, words};
+use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, placing, premature, refused, stepping, switching, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::wizard::{BACK_ID, FINISH_ID, NEXT_ID};
 
@@ -100,5 +100,6 @@ pub(super) fn resumed(mut state: Sheets<'_>, next: Next, reply: Told) -> Procedu
         Next::Apply(stage) => apply::resumed(&mut state, stage, reply),
         Next::Switching(stage) => switching::resumed(&mut state, stage, reply),
         Next::Stepping(stage) => stepping::resumed(&mut state, stage, reply),
+        Next::Premature(stage) => premature::resumed(&mut state, stage, reply),
     }
 }

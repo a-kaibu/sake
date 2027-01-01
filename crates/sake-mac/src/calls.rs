@@ -234,8 +234,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             // ioctl(2): どの記述子も端末ではない
             54 => match (self.files.stat_open(int(a))?, b) {
-                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous, TERMINAL_ATTRIBUTES) => Err(Stop::Errno(NOT_TERMINAL)),
-                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous, _) => Err(Stop::Unmeasured(Case::Command)),
+                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. }, TERMINAL_ATTRIBUTES) => Err(Stop::Errno(NOT_TERMINAL)),
+                (Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. }, _) => Err(Stop::Unmeasured(Case::Command)),
             },
             57 => self.pair(a, b, |files, to, path| files.make_link(to, Path::here(path))),
             58 => {
@@ -256,7 +256,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             95 => match self.files.stat_open(int(a))? {
                 Shown::Node(_) => Ok(DONE),
                 // (外の口はどれもパイプ)
-                Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous => Err(Refusal::Invalid.into()),
+                Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => Err(Refusal::Invalid.into()),
             },
             128 => self.pair(a, b, |files, from, to| files.rename(Path::here(from), Path::here(to), Replace::Over)),
             136 => self.named(a, |files, path| files.make_directory(path, mode(b))),

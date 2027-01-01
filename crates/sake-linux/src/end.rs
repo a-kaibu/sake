@@ -51,6 +51,18 @@ pub enum Unsupported {
 pub enum Case {
     /// 大きなページ (`MAP_HUGETLB`)。
     HugePages,
+    /// io_uring の IOPOLL・SQPOLL・`R_DISABLED`・`NO_MMAP`。
+    RingSetup,
+    /// io_uring の操作か、要求のつなぎと排出の指定。値は操作の番号。
+    RingOperation(u8),
+    /// `io_uring_register` の `PROBE` の他の操作。値は操作の番号。
+    RingRegister(u32),
+    /// io_uring の答えがそろっていないのに、そろうのを待つ。
+    RingWait,
+    /// io_uring の、待たないと終わらない操作。
+    RingBlocked,
+    /// io_uring の輪の、番地を指定する・分け合わない・輪より長い対応づけ。
+    RingMapping,
     /// ソケットの節と、番号が 0 の文字装置を `mknod` で作る。
     SpecialFile,
     /// AF_UNIX の他の家族のソケット。
@@ -89,7 +101,7 @@ pub enum Case {
     FileMapping,
     /// ファイルの、本物の答えを確かめていない使い方。
     File(sake_files::Case),
-    /// 開くときの旗か、開いた後の旗の、扱わないもの (`O_PATH`・`O_TMPFILE`・`O_DIRECT`・`O_NOATIME`・向き 3)。
+    /// 開くときの旗か、開いた後の旗の、扱わないもの (`O_PATH`・`O_DIRECT`・`O_NOATIME`・向き 3)。
     OpenFlags,
     /// 記述子への、扱わない命令 (`fcntl`)。
     DescriptorControl,

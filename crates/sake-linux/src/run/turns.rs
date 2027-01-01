@@ -34,6 +34,7 @@ impl<M: Machine> Processes<M> {
         self.layouts = layouts;
         let progress = progress?;
         self.release_mapped(disk)?;
+        self.release_rings(spaces, disk)?;
         Ok(progress)
     }
 
@@ -49,6 +50,15 @@ impl<M: Machine> Processes<M> {
             self.notify.settle(&mut disk.files);
         }
         Ok(())
+    }
+
+    /// どの記述子も指さず、どの番地にも置いていない io_uring の輪を手放す。
+    fn release_rings<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, disk: &Disk<S>) -> Result<(), End> {
+        if self.rings.is_empty() {
+            return Ok(());
+        }
+        let mapped: sake_ordered::BTreeSet<u64> = self.layouts.values().flat_map(Layout::mapped_queues).collect();
+        self.rings.release(spaces, &disk.files.rings(), &mapped)
     }
 
     /// [`Processes::advance`] の中身。区画は `self` の外に置いて、`self` と別に借りる。
@@ -134,7 +144,7 @@ impl<M: Machine> Processes<M> {
         Self::settle_call(task, None);
         let mut memory = memories.of(task.placed.process)?;
         // (空間を分け合うプロセスは上限が違いうるので、進めるプロセスの上限にする)
-        memory.limit_stack(task.process.limits.stack());
+        memory.obey(&task.process.limits);
         memory.allow_locks(Allowance { limit: task.process.limits.locked_memory(), privileged: task.process.identity(&task.own).user == 0 });
         // (命令へ戻る前に、他の変更したファイルの内容を映す)
         memory.refresh(&mut disk.files)?;

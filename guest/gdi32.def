@@ -1,5 +1,17 @@
 LIBRARY gdi32.dll
 EXPORTS
+ResetDCA@8
+ColorMatchToTarget@12
+SetDeviceGammaRamp@8
+GdiComment@12
+ExtEscape@24
+Escape@20
+SetAbortProc@8
+AbortDoc@4
+EndDoc@4
+EndPage@4
+StartPage@4
+StartDocA@8
 UpdateColors@4
 SetColorAdjustment@8
 GetColorAdjustment@8

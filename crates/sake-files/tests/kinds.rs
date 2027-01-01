@@ -155,7 +155,7 @@ mod kinds {
             let shown = |files: &Files<InMemory>| match files.stat_open(fd) {
                 Ok(Shown::Node(stat)) => Some((stat.mode, stat.times.changed.seconds)),
                 Ok(Shown::Pipe { mode, times, .. } | Shown::Socket { mode, times, .. }) => Some((mode, times.changed.seconds)),
-                Ok(Shown::Outside(_) | Shown::Anonymous) | Err(_) => None,
+                Ok(Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. }) | Err(_) => None,
             };
             let before = shown(&files);
             let answer = files.set_mode_open(fd, mode);
@@ -197,7 +197,7 @@ mod kinds {
             prop_assert_eq!(files.notice(fd), Ok(()));
             let accessed = |files: &Files<InMemory>| match files.stat_open(fd) {
                 Ok(Shown::Node(stat)) => Some(stat.times.accessed.seconds),
-                Ok(Shown::Pipe { .. } | Shown::Socket { .. } | Shown::Outside(_) | Shown::Anonymous) | Err(_) => None,
+                Ok(Shown::Pipe { .. } | Shown::Socket { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. }) | Err(_) => None,
             };
             if target == Target::File {
                 prop_assert_eq!(read.read(fd, &mut [0; 1]), Ok(0));

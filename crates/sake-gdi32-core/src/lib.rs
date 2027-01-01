@@ -76,6 +76,7 @@ pub mod parallelogram;
 pub mod pixels;
 pub mod pixelformat;
 pub mod placement;
+pub mod printing;
 pub mod progress;
 pub mod queries;
 pub mod regions;

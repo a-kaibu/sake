@@ -184,7 +184,7 @@ impl Painter<'_> {
         let seen = cut(corners);
         let lifts = self.lifts(&seen.corners, Cap::PolygonOffsetLine);
         // 切った後の角は、切り取る面でもう一度は切らない。
-        let edges: Vec<Corner> = if seen.changed { seen.corners.iter().map(|corner| Corner { inner: [0.0; 6], ..*corner }).collect() } else { corners.to_vec() };
+        let edges: Vec<Corner> = if seen.changed { seen.corners.iter().map(|corner| Corner { inner: [0.0; crate::shape::corner::PLANES], ..*corner }).collect() } else { corners.to_vec() };
         self.counted = 0;
         for (at, ((from, to), lift)) in edges.iter().zip(edges.iter().cycle().skip(1)).zip(lifts).enumerate().filter(|(_, ((from, _), _))| from.edge) {
             self.segment([*from, *to], at == 0, lift);
