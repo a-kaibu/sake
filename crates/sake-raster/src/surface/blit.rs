@@ -92,8 +92,8 @@ pub fn copy_units(dst: &mut [u8], plane: Plane, to: Rect, src: &[u8], source: Pl
     let [left, top, into, down] = [from.left, from.top, to.left, to.top].map(u32::try_from);
     let (left, top, into, down) = (left.ok()?, top.ok()?, into.ok()?, down.ok()?);
     let unit = plane.format().unit();
-    // 幅がまとまりの途中で終われるのは、両方の面の右の端だけ (4 画素より細いミップマップの段)。
-    let ended = width.is_multiple_of(unit.width) || (left.checked_add(width)? == source.width() && into.checked_add(width)? == plane.width());
+    // 幅がまとまりの途中で終われるのは、源の右の端だけ (4 画素より細いミップマップの段)。行き先にはまとまりを丸ごと写す。
+    let ended = width.is_multiple_of(unit.width) || left.checked_add(width)? == source.width();
     if !ended || [left, into].iter().any(|across| !across.is_multiple_of(unit.width)) || [top, down].iter().any(|row| !row.is_multiple_of(unit.height)) {
         return None;
     }
