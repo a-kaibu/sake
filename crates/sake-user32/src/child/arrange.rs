@@ -154,8 +154,9 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
     let effect = match asked {
         // 見える親の中でも、隠れた子の並びは親が隠れているときと同じに替わる (Windows 実機 guest/childlate.golden)。
         Arrangement::Reorder(_) | Arrangement::Sink if inside && window.visible() => return Err(refuse(User32Case::ChildInShownParent)),
-        // 見える親の中でも、もう一番上の子を上げる形は並びが替わらない (プロパティシートの適用、guest/sheetapply.golden)。
-        Arrangement::Raise if inside && window.visible() && !there(siblings, &hwnd, &Slot::Top).absent(Absent::NotFound, false) => return Err(refuse(User32Case::ChildInShownParent)),
+        // 見える親の中でも、上に見える兄弟の無い子を上げる形は画面が替わらない (プロパティシートの適用 guest/sheetapply.golden と、
+        // 隠れたページを飛ばして前のページへ戻る形 guest/sheetactive.golden)。
+        Arrangement::Raise if inside && window.visible() && siblings.iter().take_while(|&&sibling| sibling != hwnd).any(|sibling| user.window(sibling.0).is_some_and(sake_user32_core::window::Window::visible)) => return Err(refuse(User32Case::ChildInShownParent)),
         Arrangement::Reorder(slot) => reordering(siblings, hwnd, slot).map_err(refuse)?,
         Arrangement::Raise => {
             steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHILDACTIVATE, wparam: 0, lparam: 0 })));

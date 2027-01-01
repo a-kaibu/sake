@@ -128,3 +128,14 @@ pub(super) fn current(state: &Sheets<'_>, hwnd: u32) -> Procedure {
     let page = open_of(state.sheets, hwnd)?.page;
     call(Export::SetLong, vec![hwnd, DWLP_MSGRESULT, page], Stage::Answered)
 }
+
+/// PSM_HWNDTOINDEX(`window`): ページのウィンドウの番号をメッセージの答えに置く。
+///
+/// # 契約
+/// - 拒む: 開いていないシートと、ページでないウィンドウ
+/// - 後: DWLP_MSGRESULT への SetWindowLongA @test(sake::guests sheetactive::the_default_host_matches_windows)
+pub(super) fn index_of(state: &Sheets<'_>, hwnd: u32, window: u32) -> Procedure {
+    let found = open_of(state.sheets, hwnd)?.pages.iter().position(|page| page.window == window);
+    let index = found.and_then(|found| u32::try_from(found).ok()).ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
+    call(Export::SetLong, vec![hwnd, DWLP_MSGRESULT, index], Stage::Answered)
+}

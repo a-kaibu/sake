@@ -82,6 +82,8 @@ pub(super) const PSBTN_APPLYNOW: u32 = 4;
 pub(super) const PSM_CHANGED: u32 = 0x0468;
 /// PSM_GETCURRENTPAGEHWND。
 pub(super) const PSM_GETCURRENTPAGEHWND: u32 = 0x0476;
+/// PSM_HWNDTOINDEX。
+pub(super) const PSM_HWNDTOINDEX: u32 = 0x0481;
 /// 適用のボタンの番号。
 pub(super) const APPLY_ID: u32 = 0x3021;
 /// SWP_NOSIZE。

@@ -113,11 +113,9 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         }
         Stage::Covered { frame } => covered(state, frame),
         Stage::Exposed { frame } => activation::choose(frame),
-        // PSM_SETCURSEL の答えは TRUE。
-        Stage::Switched { closing, answer: Asked::Selection } => call(Export::SetLong, vec![closing.hwnd, DWLP_MSGRESULT, 1], apply::Stage::Answered),
+        Stage::Switched { closing, answer } => switched(closing, answer),
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
-        // ウィザードの戻る・次への切り替えの答えも 0。
-        Stage::Framed | Stage::Switched { answer: Asked::Back | Asked::Next, .. } => done(0),
+        Stage::Framed => done(0),
     }
 }
 
@@ -180,4 +178,15 @@ pub(super) fn uncovered(state: &mut Sheets<'_>, hwnd: u32) -> Procedure {
         return done(0);
     }
     call(Export::Send, vec![page, WM_NCPAINT, 1, 0], Stage::Framed)
+}
+
+/// 切り替えを頼んだものへの答え。PSM_SETCURSEL は TRUE、ウィザードの戻る・次へは 0。
+///
+/// # 契約
+/// - 後: DWLP_MSGRESULT への SetWindowLongA か 0 @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetwizard::the_default_host_matches_windows)
+fn switched(closing: Closing, answer: Asked) -> Procedure {
+    match answer {
+        Asked::Selection => call(Export::SetLong, vec![closing.hwnd, DWLP_MSGRESULT, 1], apply::Stage::Answered),
+        Asked::Back | Asked::Next => done(0),
+    }
 }

@@ -154,6 +154,20 @@ fn open_of(sheets: &BTreeMap<u32, Open>, hwnd: u32) -> Result<&Open, Halt> {
     sheets.get(&hwnd).ok_or_else(|| refused(Comctl32Case::SheetMessage))
 }
 
+/// ページごとの pszTemplate (pResource)。
+///
+/// # 契約
+/// - 拒む: 読めないページ
+/// - 後: ページの数だけの値 @test(sake::guests sheetactive::the_default_host_matches_windows)
+fn templates_of(guest: &mut Guest<'_>, pages: &[Slot]) -> Result<Vec<u32>, Halt> {
+    let mut templates = Vec::new();
+    for page in pages {
+        let [_, _, _, pointer, ..] = page_fields(guest, page.copy)?;
+        templates.push(pointer);
+    }
+    Ok(templates)
+}
+
 /// `from` 番目からのウィンドウのある始めのページ (番号とウィンドウ)。
 fn created_from(open: &Open, from: u32) -> Option<(u32, u32)> {
     let mut index = 0_u32;
