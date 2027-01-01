@@ -8,6 +8,7 @@ pub mod pending;
 pub mod prepare;
 pub mod properties;
 pub mod render;
+pub mod shared;
 pub mod streaming;
 pub mod unknown;
 pub mod values;

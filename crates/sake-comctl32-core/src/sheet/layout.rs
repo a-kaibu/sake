@@ -32,6 +32,8 @@ pub struct Shown {
     pub apply: bool,
     /// ヘルプのボタン (PSH_HASHELP)。
     pub help: bool,
+    /// タブに像の一覧があるか。見出しが 1 高くなる (guest/sheetpageicon.golden)。
+    pub icons: bool,
 }
 
 /// 下のボタン。並びは左から OK、Cancel、適用、ヘルプ。
@@ -73,8 +75,9 @@ const RIGHT: i32 = 6;
 #[must_use]
 pub fn sheet(template: Extent, shown: Shown) -> Sheet {
     let page = Extent { width: template.width.max(SMALLEST_PAGE.width), height: template.height.max(SMALLEST_PAGE.height) };
-    let client = Extent { width: page.width.saturating_add(20), height: page.height.saturating_add(69) };
-    let y = page.height.saturating_add(39);
+    let taller = i32::from(shown.icons);
+    let client = Extent { width: page.width.saturating_add(20), height: page.height.saturating_add(69).saturating_add(taller) };
+    let y = page.height.saturating_add(39).saturating_add(taller);
     let flags = [true, true, shown.apply, shown.help];
     let mut buttons = flags.map(|visible| Button { area: Area { x: client.width, y, size: BUTTON }, visible });
     // 右端から左へ、出るボタンを詰める。
@@ -85,8 +88,8 @@ pub fn sheet(template: Extent, shown: Shown) -> Sheet {
     }
     Sheet {
         client,
-        tab: Area { x: 6, y: 7, size: Extent { width: page.width.saturating_add(8), height: page.height.saturating_add(26) } },
-        page: Area { x: 10, y: 29, size: page },
+        tab: Area { x: 6, y: 7, size: Extent { width: page.width.saturating_add(8), height: page.height.saturating_add(26).saturating_add(taller) } },
+        page: Area { x: 10, y: 29_i32.saturating_add(taller), size: page },
         buttons,
     }
 }

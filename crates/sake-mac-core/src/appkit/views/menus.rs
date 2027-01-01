@@ -48,7 +48,7 @@ impl Screen {
     pub fn front(&self) -> Option<u64> {
         let mut front: Option<&super::Window> = None;
         for window in self.windows.values() {
-            if window.visible && front.is_none_or(|held| held.raised < window.raised) {
+            if window.visible && window.keyable && front.is_none_or(|held| held.depth() < window.depth()) {
                 front = Some(window);
             }
         }

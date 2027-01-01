@@ -5,6 +5,7 @@ use core::fmt::Debug;
 
 use sake::end::End;
 use sake::pe::Key;
+use sake::win::Core;
 use sake::win::api::{Api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::state;
@@ -98,20 +99,35 @@ fn check_boxes() -> Pixels {
     Pixels { colors: CHECK_BOXES_PIXELS.iter().map(color).collect(), spare: None }
 }
 
-/// モジュール `module` の RT_BITMAP の資源 `key` の中身の番地。
+/// RT_BITMAP の資源の在りか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BitmapResource {
+    /// 中身の番地。
+    At(u32),
+    /// 資源が無い。
+    Missing,
+    /// モジュールでないハンドル。
+    NotModule,
+}
+
+/// モジュール `module` の RT_BITMAP の資源 `key` の在りか。gdiplus も使う。
+///
+/// # Errors
+/// 資源のディレクトリか RT_BITMAP の無いモジュール、複数の言語の資源。
 ///
 /// # 契約
-/// - 拒む: 実行ファイルとゲストの DLL でないハンドル、資源のディレクトリか RT_BITMAP の無いモジュール、複数の言語の資源は `Unsupported`
-/// - 後: 中身の番地、無ければ `None` @test(sake::guests loadbitmap::the_default_host_matches_windows)
-fn find(ctx: &Ctx<'_, '_, User>, api: &'static str, module: u32, key: &Key) -> Result<Option<u32>, End> {
-    match ctx.core().resources_of(module) {
+/// - 拒む: 資源のディレクトリか RT_BITMAP の無いモジュール、複数の言語の資源は `Unsupported`
+/// - 後: 中身の番地、無ければ `Missing`、モジュールでなければ `NotModule` @test(sake::guests loadbitmap::the_default_host_matches_windows) @test(sake::guests gdipres::the_default_host_matches_windows)
+pub fn bitmap_resource(core: &Core, api: &'static str, module: u32, key: &Key) -> Result<BitmapResource, End> {
+    match core.resources_of(module) {
         Ok(Some(resources)) if resources.has_kind(&Key::Id(RT_BITMAP)) => {}
         Ok(Some(_)) => return Err(unsupported(api, User32Case::ModuleWithoutBitmaps)),
         Ok(None) => return Err(unsupported(api, User32Case::ModuleWithoutResources)),
-        Err(_) => return Err(unsupported(api, User32Case::NotImageHandle)),
+        Err(_) => return Ok(BitmapResource::NotModule),
     }
-    let data = super::rescursor::single(ctx.core(), api, module, RT_BITMAP, key)?;
-    Ok(data.map(|data| sake_user32_core::masks::Rva { base: module, offset: data.rva }.address()))
+    let data = super::rescursor::single(core, api, module, RT_BITMAP, key)?;
+    let Some(data) = data else { return Ok(BitmapResource::Missing) };
+    Ok(BitmapResource::At(sake_user32_core::masks::Rva { base: module, offset: data.rva }.address()))
 }
 
 impl Carry<User> for BitmapAsk {
@@ -123,7 +139,11 @@ impl Carry<User> for BitmapAsk {
                 };
                 BitmapReply::Made(super::needs::packed_bitmap(ctx, width, height, pixels)?)
             }
-            BitmapAsk::Find { module, key } => BitmapReply::Found(find(ctx, keep.api(), module, &key)?),
+            BitmapAsk::Find { module, key } => BitmapReply::Found(match bitmap_resource(ctx.core(), keep.api(), module, &key)? {
+                BitmapResource::At(at) => Some(at),
+                BitmapResource::Missing => None,
+                BitmapResource::NotModule => return Err(unsupported(keep.api(), User32Case::NotImageHandle)),
+            }),
             BitmapAsk::Make { width, height, pixels } => BitmapReply::Made(super::needs::packed_bitmap(ctx, width, height, pixels)?),
         };
         Ok(Carried::Now(reply, keep))

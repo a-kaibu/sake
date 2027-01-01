@@ -86,6 +86,7 @@ fn forget(state: &mut Endpoints<'_>, main: u32, thing: Thing) -> Result<Gone, Ha
                 pacer.client = None;
                 gone.wake = Some(pacer.wake);
             }
+            audio.chosen.remove(&main);
             gone.stream = audio.streams.remove(&main).map(|stream| (main, stream));
         }
         Thing::Enumerator => audio.enumerator = None,

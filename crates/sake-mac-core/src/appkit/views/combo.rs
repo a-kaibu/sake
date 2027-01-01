@@ -53,14 +53,14 @@ impl Screen {
     pub fn combo(&self, at: u64) -> Option<&Combo> {
         match self.views.get(&at).map(|view| &view.kind) {
             Some(Kind::Combo { list, .. }) => Some(list),
-            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => None,
+            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Text { .. } | Kind::Level { .. }) | None => None,
         }
     }
 
     fn combo_mut(&mut self, at: u64) -> Option<&mut Combo> {
         match self.views.get_mut(&at).map(|view| &mut view.kind) {
             Some(Kind::Combo { list, .. }) => Some(list),
-            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => None,
+            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Text { .. } | Kind::Level { .. }) | None => None,
         }
     }
 

@@ -29,6 +29,30 @@ fn flags_follow_the_measured_table() {
 
 proptest::proptest! {
     #[test]
+    fn properties_follow_the_measured_table(
+        size in proptest::sample::select(vec![0_u32, 8, 11, 12, 13, 15, 16, 17, 20]),
+        offload in 0_u32..3,
+        category in 0_u32..20,
+        options in 0_u32..0x40,
+        flags in proptest::prelude::any::<u32>(),
+    ) {
+        let answer = super::properties(super::Properties { size, offload, category, options });
+        let wrong = !super::PROPERTY_SIZES.contains(&size) || category > 14 || options > 0xF;
+        let expected = match (wrong, options % 2, offload) {
+            (true, _, _) => 0x8007_0057,
+            (false, 1, _) => 0x8889_0027,
+            (false, _, 0) => 0,
+            (false, _, _) => 0x8889_0022,
+        };
+        proptest::prop_assert_eq!(answer, expected);
+        let refused = super::unplayable(crate::wasapi::audio::Chosen { category, options });
+        let expected = if options & 8 != 0 { Some(0x8889_0021) } else if category > 11 { Some(0x8007_0057) } else { None };
+        proptest::prop_assert_eq!(refused, expected);
+        let shared = super::shared_flags(flags);
+        proptest::prop_assert_eq!(shared.is_none(), flags & 0x8FFB_FFFF == 0);
+    }
+
+    #[test]
     fn negative_lengths_have_the_top_bit(length: u64) {
         proptest::prop_assert_eq!(negative(length), length >> 63 == 1);
     }
