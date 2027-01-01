@@ -116,6 +116,18 @@ pub fn compressed_size(bytes: &[u8]) -> Result<usize, String> {
     Ok(compressed.len())
 }
 
+/// 画素ごとに走る道で、呼び出しが残ってはいけないものの入っている場所。
+const HOT: [&str; 5] = [
+    "11sake_raster7shading",
+    "11sake_raster7fixed3d7texture4sums",
+    "7Texture8weighted",
+    "11sake_raster7fixed3d5color4byte",
+    "11sake_raster7fixed3d5stage8argument",
+];
+
+/// そのうち、配列の `map` が呼び出しになって残ると遅いもの。
+const MAPPED: [&str; 4] = ["11sake_raster7shading7texture", "7Texture8weighted", "11sake_raster7fixed3d5color4byte", "11sake_raster7fixed3d5stage8argument"];
+
 /// 画素を描く所で展開されずに残った関数の、`bytes` の中の名前 (名前の節に残る Rust の v0 の記号)。
 ///
 /// 対象は、シェーダーを回す所 (`sake_raster::shading`) と固定機能のテクスチャの和 (`fixed3d::texture::sums`) の配列の `map` と、
@@ -127,8 +139,8 @@ pub fn unfolded_calls(bytes: &[u8]) -> Vec<String> {
     bytes
         .split(|byte| !(byte.is_ascii_alphanumeric() || *byte == b'_'))
         .filter_map(|word| std::str::from_utf8(word).ok())
-        .filter(|word| word.starts_with("_R") && (word.contains("11sake_raster7shading") || word.contains("11sake_raster7fixed3d7texture4sums")))
-        .filter(|word| word.contains("4core5array5drain") || word.contains("7texture6mixing6acrossl") || (word.starts_with("_RNC") && word.contains("5Sheet6sample")) || (word.contains("7try_map") && word.contains("11sake_raster7shading7texture")))
+        .filter(|word| word.starts_with("_R") && HOT.iter().any(|hot| word.contains(hot)))
+        .filter(|word| word.contains("4core5array5drain") || word.contains("7texture6mixing6acrossl") || (word.starts_with("_RNC") && word.contains("5Sheet6sample")) || (word.contains("7try_map") && MAPPED.iter().any(|mapped| word.contains(mapped))))
         .map(str::to_owned)
         .collect()
 }
@@ -202,6 +214,11 @@ mod tests {
         let down = "_RNCINvMNtNtNtCs1_11sake_raster7shading7texture5sheetNtB5_5Sheet6samplelE0Bb_";
         assert_eq!(unfolded_calls(format!("\x01{down}").as_bytes()), vec![down.to_owned()]);
         let mapped = "_RINvMsm_NtCs1_4core5arrayAlj4_7try_mapfNCINvMs_NtNtCs1_11sake_raster7shading7textureNtB5_7Texture5bytesE0EB2_";
-        assert_eq!(unfolded_calls(format!("\x01{mapped}").as_bytes()), vec![mapped.to_owned()]);
+        let bytes = "_RINvMsm_NtCs1_4core5arrayAfj4_7try_mapfNCINvMs_NtNtCs1_11sake_raster7fixed3d5color4byteE0EB2_";
+        let arguments = "_RINvMsm_NtCs1_4core5arrayAINtNtB8_6option6OptionNtNtNtNtCs1_11sake_raster7fixed3d5stage8argument8ArgumentEj3_7try_mapE0EB2_";
+        let weighted = "_RINvMsm_NtCs1_4core5arrayATllmEj4_7try_mapNCNvMNtNtCs1_11sake_raster7fixed3d7textureNtB3_7Texture8weighted0EB2_";
+        for mapped in [mapped, bytes, arguments, weighted] {
+            assert_eq!(unfolded_calls(format!("\x01{mapped}").as_bytes()), vec![mapped.to_owned()]);
+        }
     }
 }

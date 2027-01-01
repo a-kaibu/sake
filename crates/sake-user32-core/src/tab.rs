@@ -20,11 +20,8 @@ mod tests;
 
 /// 最初の見出しの左と、見出しの上。
 const ORIGIN: i32 = 2;
-/// 文字の幅に足す余白と、見出しの幅の下限。
+/// 文字の幅に足す余白。
 const PADDING: i32 = 12;
-const NARROWEST: i32 = 48;
-/// tmHeight に足す、見出しの高さ。
-const HEIGHT_EXTRA: i32 = 5;
 /// 選んだ見出しが左右と上へ広がる幅。
 const GROWTH: i32 = 2;
 /// 文字の左と上の余白。
@@ -61,17 +58,17 @@ pub enum Draw {
     Within([i32; 4]),
 }
 
-/// 文字の幅 `widths` の見出しの長方形 (左・上・右・下)。`height` はフォントの tmHeight。
+/// 文字の幅 `widths` の見出しの長方形 (左・上・右・下)。`cell` は書体と余白の幅の下限と高さ ([`owner::cell`])。
 ///
 /// # 契約
 /// - 拒む: 座標が 32 ビットを超えれば `None`
-/// - 後: 左の 2 画素目から隙間なく並ぶ、幅が文字の幅 + 12 と 48 の大きい方、高さが `height` + 5 の長方形 @test(items_touch_and_keep_the_narrowest_width) @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 後: 左の 2 画素目から隙間なく並ぶ、幅が文字の幅 + 12 と下限の大きい方の長方形 @test(items_touch_and_keep_the_narrowest_width) @test(sake::guests tabpaint::the_default_host_matches_windows) @test(sake::guests sheeticon::the_default_host_matches_windows)
 #[must_use]
-pub fn items(widths: &[i32], height: i32) -> Option<Vec<[i32; 4]>> {
-    let bottom = ORIGIN.checked_add(height)?.checked_add(HEIGHT_EXTRA)?;
+pub fn items(widths: &[i32], cell: owner::Cell) -> Option<Vec<[i32; 4]>> {
+    let bottom = ORIGIN.checked_add(cell.height)?;
     let mut left = ORIGIN;
     widths.iter().map(|&width| {
-        let right = left.checked_add(width.checked_add(PADDING)?.max(NARROWEST))?;
+        let right = left.checked_add(width.checked_add(PADDING)?.max(cell.narrowest))?;
         let item = [left, ORIGIN, right, bottom];
         left = right;
         Some(item)
@@ -161,6 +158,45 @@ pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize, focused: bo
         out.push(Draw::Dots(inside, FACE));
     }
     Some(out)
+}
+
+/// 見出しの無いことを表す選び。
+pub const UNSELECTED: u32 = u32::MAX;
+
+/// タブの見出しの数と選び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Choice {
+    /// 見出しの数。
+    pub count: u32,
+    /// 選んだ見出しの位置 (無ければ [`UNSELECTED`])。
+    pub selected: u32,
+}
+
+/// 見出しが `count` 個で選びが `selected` のタブの `index` 番目の前に見出しを挿した後の選び。挿した場所以後の選んだ見出しは後ろへずれる
+/// (guest/sheetpagelist.golden の inserted)。
+///
+/// # 契約
+/// - 後: 見出しが無ければ選びのまま、選んだ見出しが同じものを指し続ける
+///   @test(the_selection_follows_its_heading_when_inserting) @test(sake::guests sheetpagelist::the_default_host_matches_windows)
+#[must_use]
+pub const fn selection_after_insert(Choice { count, selected }: Choice, index: u32) -> u32 {
+    if count != 0 && selected != UNSELECTED && index <= selected { selected.saturating_add(1) } else { selected }
+}
+
+/// 選びが `selected` のタブの `index` 番目の見出しを消した後の選び。選んだ見出しを消せば選びは無い。
+///
+/// # 契約
+/// - 後: 消した見出しより後の選びは前へずれ、消した見出しの選びは [`UNSELECTED`]
+///   @test(the_selection_follows_its_heading_when_deleting) @test(sake::guests sheetpagelist::the_default_host_matches_windows)
+#[must_use]
+pub const fn selection_after_delete(Choice { count: _, selected }: Choice, index: u32) -> u32 {
+    if selected == index {
+        UNSELECTED
+    } else if selected != UNSELECTED && index < selected {
+        selected.saturating_sub(1)
+    } else {
+        selected
+    }
 }
 
 /// 見出しの長方形の左右と上の二重の枠 (上の角は欠ける)。

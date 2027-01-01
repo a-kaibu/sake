@@ -11,6 +11,7 @@ use super::{chosen, logfont};
 use crate::cases::DwriteCase;
 use crate::collections;
 use crate::fonts::{Collections, Look};
+use sake_font::sysface::FontFile;
 
 const S_OK: u32 = 0;
 const E_INVALIDARG: u32 = 0x8007_0057;
@@ -41,10 +42,12 @@ pub struct Interop<'a> {
     pub guest: Guest<'a>,
     /// 機械の ANSI コードページの書体の集まり。
     pub machine: &'static Collections,
+    /// 機械のフォントのファイル。
+    pub files: &'a [FontFile],
 }
 
 impl Interop<'_> {
-    fn factory(&self, this: ComObject) -> Result<u32, Halt> {
+    pub(super) fn factory(&self, this: ComObject) -> Result<u32, Halt> {
         self.table.interop(this).ok_or(Halt::Refused(DwriteCase::NotObject.into()))
     }
 }
@@ -54,6 +57,8 @@ impl Interop<'_> {
 pub struct Made {
     /// 工場。
     pub factory: u32,
+    /// 書体を引く集まり。`None` は工場のシステムの集まり。
+    pub collection: Option<u32>,
     /// 書体。
     pub look: Look,
 }
@@ -61,6 +66,23 @@ pub struct Made {
 impl Ask for Made {
     /// 書体のポインタ。
     type Reply = u32;
+}
+
+/// LOGFONTW `log` の名前と太さと傾きの書体を、集まり `collection` から渡してもらう。出力先はまず NULL。
+pub(super) fn asked(interop: &mut Interop<'_>, factory: u32, collection: Option<u32>, (log, out): (Va, WordOut)) -> Result<Step<Made, WordOut>, Halt> {
+    interop.guest.write(out.at(), &out.encoded(0))?;
+    if log.get() == 0 {
+        return Ok(Step::Done(Answer::new(E_INVALIDARG)));
+    }
+    let log: [u8; LOGFONT] = interop.guest.read(log)?;
+    let (_, face) = log.split_at(FACE);
+    let (units, _) = face.as_chunks::<2>();
+    let name: Vec<u16> = units.iter().map(|unit| u16::from_le_bytes(*unit)).take_while(|&unit| unit != 0).collect();
+    let [a, b, c, d] = [log[WEIGHT], log[WEIGHT + 1], log[WEIGHT + 2], log[WEIGHT + 3]];
+    Ok(match chosen(interop.machine, &name, i32::from_le_bytes([a, b, c, d]), log[ITALIC] != 0) {
+        Some(look) => Step::Ask(Made { factory, collection, look }, out),
+        None => Step::Done(Answer::new(DWRITE_E_NOFONT)),
+    })
 }
 
 /// IDWriteGdiInterop::CreateFontFromLOGFONT。
@@ -74,19 +96,7 @@ impl Operation for CreateFontFromLogfont {
 
     fn start(mut interop: Interop<'_>, (this, log, out): Self::Args) -> Result<Step<Made, WordOut>, Halt> {
         let factory = interop.factory(this)?;
-        interop.guest.write(out.at(), &out.encoded(0))?;
-        if log.get() == 0 {
-            return Ok(Step::Done(Answer::new(E_INVALIDARG)));
-        }
-        let log: [u8; LOGFONT] = interop.guest.read(log)?;
-        let (_, face) = log.split_at(FACE);
-        let (units, _) = face.as_chunks::<2>();
-        let name: Vec<u16> = units.iter().map(|unit| u16::from_le_bytes(*unit)).take_while(|&unit| unit != 0).collect();
-        let [a, b, c, d] = [log[WEIGHT], log[WEIGHT + 1], log[WEIGHT + 2], log[WEIGHT + 3]];
-        Ok(match chosen(interop.machine, &name, i32::from_le_bytes([a, b, c, d]), log[ITALIC] != 0) {
-            Some(look) => Step::Ask(Made { factory, look }, out),
-            None => Step::Done(Answer::new(DWRITE_E_NOFONT)),
-        })
+        asked(&mut interop, factory, None, (log, out))
     }
 
     fn resume(mut interop: Interop<'_>, out: WordOut, font: u32) -> Result<Step<Made, WordOut>, Halt> {
@@ -150,4 +160,4 @@ pub fn convert_face(mut interop: Interop<'_>, (this, face, log): (ComObject, Com
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

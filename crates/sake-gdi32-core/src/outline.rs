@@ -94,8 +94,8 @@ fn lay(paper: &Paper, bits: Bits, drawn: Drawn<'_>) -> Result<Lay, Halt> {
     }
     let points = map.upright()
         && match drawn {
-            Drawn::Line(pen) => pen.magnified || (!map.worldly() && pen.cosmetic() && !(pen.width == 1 && !pen.null() && map.stretches_across())),
-            Drawn::Frame(pen) => pen.magnified || pen.cosmetic(),
+            Drawn::Line(pen) => pen.tip.is_some() || (!map.worldly() && pen.cosmetic() && !(pen.width == 1 && !pen.null() && map.stretches_across())),
+            Drawn::Frame(pen) => pen.magnified || pen.tip.is_some() || pen.cosmetic(),
         };
     if !points {
         return Err(refused(Gdi32Case::MappedDrawing));
@@ -108,7 +108,10 @@ fn lay(paper: &Paper, bits: Bits, drawn: Drawn<'_>) -> Result<Lay, Halt> {
 /// 箱に入る図形の点の写し方: 平行移動と整数倍の拡大だけ。
 fn figure_lay(dc: &DcState, bits: Bits) -> Result<Lay, Halt> {
     let map = dc.place().map();
-    if map.magnification().is_none() {
+    if let Some(by) = map.shift() {
+        return Ok(Lay::Shift(by));
+    }
+    if !map.maps_corners() {
         return Ok(Lay::Shift(shift(dc)?));
     }
     let mut settled = *map;

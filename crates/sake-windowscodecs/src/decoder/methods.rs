@@ -33,18 +33,18 @@ impl calls::Decoders for Windowscodecs {
     }
 
     fn contexts(&self, at: u32) -> Option<calls::Contexts> {
-        let (decoding, _) = sake_windowscodecs_core::source::framed(&self.objects, at).ok()?;
-        let profiles = decoding.file.extras.profiles;
+        let (decoding, number) = sake_windowscodecs_core::source::framed(&self.objects, at).ok()?;
+        let profiles = decoding.file.extras.profiles(number);
         Some(match decoding.file.container {
             Container::Bmp | Container::Gif | Container::Ico => calls::Contexts::Formless,
             Container::Jpeg => calls::Contexts::Listed { profiles, fresh: !decoding.profiled },
-            Container::Png => calls::Contexts::Listed { profiles, fresh: false },
+            Container::Png | Container::Tiff => calls::Contexts::Listed { profiles, fresh: false },
         })
     }
 
     fn colors(&self, at: u32) -> Option<Vec<sake_image::Color>> {
-        let (decoding, _) = sake_windowscodecs_core::source::framed(&self.objects, at).ok()?;
-        Some(sake_image::colors(decoding.file.container, &decoding.data))
+        let (decoding, number) = sake_windowscodecs_core::source::framed(&self.objects, at).ok()?;
+        Some(sake_image::colors(decoding.file.container, &decoding.data, number))
     }
 
     fn color_mut(&mut self, at: u32) -> Option<&mut sake_windowscodecs_core::color::ColorContext> {

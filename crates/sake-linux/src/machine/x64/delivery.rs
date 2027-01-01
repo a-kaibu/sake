@@ -3,6 +3,7 @@
 use sake_cpu::{Flags, Masked};
 use sake_guestmem::region::Region;
 use sake_linux_core::signals::frame64::{self, CODE, CONTEXT_AT, CONTEXT_LEN, Context, DATA, INFO_AT, Stacking, UserContext};
+use sake_linux_core::signals::siginfo;
 use sake_linux_core::userns::Ids;
 use sake_x64::context::{self, FX_BYTES, WRITTEN};
 use sake_x64::{Cpu, Reg};
@@ -28,11 +29,6 @@ const GENERAL: [Reg; 16] = [Reg::R8, Reg::R9, Reg::R10, Reg::R11, Reg::R12, Reg:
 fn read<R: Region>(memory: &mut ProcessMemory<'_, R>, at: u64, len: usize) -> Result<Option<Vec<u8>>, End> {
     let mut out = vec![0; len];
     Ok((memory.copy_in(at, &mut out)? == len).then_some(out))
-}
-
-/// `at` に `data` を書く。全部書けたか。
-fn write<R: Region>(memory: &mut ProcessMemory<'_, R>, at: u64, data: &[u8]) -> Result<bool, End> {
-    Ok(memory.copy_out(at, data)? == data.len())
 }
 
 /// x87 と SSE を初めの状態にする。
@@ -61,15 +57,17 @@ pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_,
     let Some(place) = stacking.place() else { return Ok(Delivered::Overflowed) };
     let exception = state.exception;
     let (cause, faulting) = match cause {
+        // (追う側が例外の siginfo を書き換えても、CPU の状態は例外のまま)
+        Some(cause @ Cause::Rewritten { instruction: true, .. }) => (cause, exception.faulting),
         Some(cause) => (cause, false),
         None => (Cause::Fault { code: exception.code, address: exception.at }, exception.faulting),
     };
     state.exception.faulting = faulting;
     let written = UserContext { context: saved_context(state, place.math), stack: stack_record(caught.stack), blocked: caught.blocked };
     let image = context::saved(&state.cpu, true);
-    let math = image.get(..WRITTEN).map(|image| write(memory, place.math, image)).transpose()?;
-    let fits = math == Some(true) && write(memory, place.frame, &restorer.to_le_bytes())? && write(memory, place.frame.wrapping_add(CONTEXT_AT), &written.bytes())?;
-    let fits = fits && (!caught.detailed || write(memory, place.frame.wrapping_add(INFO_AT), &frame64::info(caught.number, cause, users))?);
+    let math = image.get(..WRITTEN).map(|image| memory.writes(place.math, image)).transpose()?;
+    let fits = math == Some(true) && memory.writes(place.frame, &restorer.to_le_bytes())? && memory.writes(place.frame.wrapping_add(CONTEXT_AT), &written.bytes())?;
+    let fits = fits && (!caught.detailed || memory.writes(place.frame.wrapping_add(INFO_AT), &siginfo::info(caught.number, cause, users))?);
     if !fits {
         return Ok(Delivered::Overflowed);
     }

@@ -50,6 +50,11 @@ pub(super) struct Talk {
 
 impl Talk {
     /// 答えの入れ物。
+    /// この呼び出しの関数の名前。
+    pub(super) const fn api(self) -> &'static str {
+        self.api.name
+    }
+
     const fn buffer(self) -> Buffer {
         Buffer { chars: self.chars, at: self.at, size: self.size }
     }

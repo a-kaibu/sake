@@ -456,7 +456,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     let moves = ctx.dll().desktop.pointer.moves();
                     if ctx.dll().window(send.hwnd.0).is_some() {
                         let now = ctx.dll_mut().marks.deactivated(send.hwnd, moves).ok_or(state("WM_ACTIVATE の回数が 32 ビットを超えた"))?;
-                        let alarms = ctx.dll().desktop.feeds.lost(send.hwnd, now);
+                        let alarms = ctx.dll_mut().deactivate_feeds(send.hwnd, now);
                         input::ring(ctx.env(), alarms)?;
                     }
                 }
@@ -601,7 +601,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
         Done::ModalBegin(hwnd) => super::dialog::modal::begin(ctx, thread, hwnd),
-        Done::DialogFocus { hwnd, visible } => super::dialog::show::focused(ctx, thread, hwnd, visible),
+        Done::DialogFocus { hwnd, visible, woken } => super::dialog::show::focused(ctx, thread, hwnd, visible, woken),
         Done::DialogShow(hwnd) => super::dialog::show::start(ctx, thread, hwnd),
         Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
         Done::DialogItem(hwnd) => super::dialog::children::built(ctx, thread, hwnd),

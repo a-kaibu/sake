@@ -25,7 +25,7 @@ impl Pen<'_> {
     #[flux_rs::spec(fn(&mut Self, usize, Distance) -> bool)]
     pub(super) fn buffers_pass(&mut self, at: usize, distance: Distance) -> bool {
         let state = &self.groups.stencil;
-        let tested = self.groups.enables.has(Cap::StencilTest);
+        let tested = self.groups.enables.has(Cap::StencilTest) && self.frame.format.stencil_bits() > 0;
         let [failed, behind, passed] = state.operations;
         if tested && !passes(state.compare, u64::from(state.reference & state.mask), u64::from(self.frame.stencil_at(at) & state.mask)) {
             self.frame.step_stencil(at, failed, *state);
@@ -35,7 +35,7 @@ impl Pen<'_> {
             let depth = self.frame.format.depth;
             let value = match (distance, depth) {
                 (Distance::Fixed(value), Depth::Bits32) | (Distance::Stored(value), _) => value,
-                (Distance::Fixed(value), Depth::Bits16) => fixed_depth(crate::frame::depth_value(value, Depth::Bits32), depth),
+                (Distance::Fixed(value), Depth::Bits16 | Depth::Unorm16 | Depth::Unorm24) => fixed_depth(crate::frame::depth_value(value, Depth::Bits32), depth),
                 (Distance::Window(value), _) => fixed_depth(value, depth),
             };
             if !passes(self.groups.depth.compare, value, self.frame.depth_at(at)) {

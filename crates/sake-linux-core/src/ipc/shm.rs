@@ -2,11 +2,12 @@
 
 use sake_num::len64;
 
-use super::{Credentials, Found, Get, Ownership, Table};
+use super::{Caller, Found, Get, Ownership, Table};
 use crate::errno::Errno;
 use crate::userns::View;
 
 mod control;
+mod held;
 #[cfg(test)]
 mod tests;
 
@@ -29,6 +30,10 @@ const NOT_COUNTED: u16 = 0o10000;
 /// ページのバイト数。
 const PAGE: u64 = 4096;
 
+/// 組の内容を指す番号。組の番号は名前空間ごとに 0 から数え直すので、内容はこれで分ける。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Backing(pub u64);
+
 /// 組の一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Segment {
@@ -36,6 +41,8 @@ pub struct Segment {
     pub size: u64,
     /// 作った時の鍵 (`/proc/<番号>/maps` の名前)。
     pub key: u32,
+    /// 内容の番号。
+    pub backing: Backing,
     /// 作ったプロセス。
     pub maker: u32,
     /// 最後に対応づけるか外したプロセス。
@@ -91,6 +98,8 @@ pub struct Opening {
     pub size: u64,
     /// 置ける量 (機械のメモリ)。
     pub memory: u64,
+    /// 新しく作るときの内容の番号。
+    pub backing: Backing,
 }
 
 /// `SHM_LOCK` か `SHM_UNLOCK` の頼み。
@@ -118,6 +127,8 @@ pub struct Attaching {
     pub span: u64,
     /// 作った時の鍵。
     pub key: u32,
+    /// 内容の番号。
+    pub backing: Backing,
 }
 
 /// 共有メモリの全ての組。
@@ -133,7 +144,7 @@ impl Segments {
     /// - 拒む: [`Table::find`] の通りと、在る組より大きい大きさと 0 か [`LARGEST`] を超える新しい大きさは EINVAL、約束するのに置ける量を超えれば ENOMEM、
     ///   巨大ページは特権があれば ENOMEM、無ければ EPERM (巨大ページは一つも用意していない)
     /// - 後: 組の番号 @test(sake-linux-core ipc::shm::tests::segments_live_until_the_last_detach)
-    pub fn open(&mut self, Opening { get, size, memory }: Opening, caller: Credentials, by: Visit) -> Result<u32, Errno> {
+    pub fn open(&mut self, Opening { get, size, memory, backing }: Opening, caller: Caller, by: Visit) -> Result<u32, Errno> {
         match self.table.find(get, caller) {
             Ok(Found::Old(id)) => {
                 if size > self.table.get(id)?.object.size {
@@ -151,8 +162,8 @@ impl Segments {
                 if get.flags & UNRESERVED == 0 && size > memory {
                     return Err(Errno::NoMemory);
                 }
-                let segment = Segment { size, key: get.key, maker: by.process, last: 0, attached_time: 0, detached_time: 0, changed_time: by.time, attached: 0, flags: if get.flags & UNRESERVED == 0 { 0 } else { NOT_COUNTED } };
-                self.table.insert(get, caller, segment)
+                let segment = Segment { size, key: get.key, backing, maker: by.process, last: 0, attached_time: 0, detached_time: 0, changed_time: by.time, attached: 0, flags: if get.flags & UNRESERVED == 0 { 0 } else { NOT_COUNTED } };
+                self.table.insert(get, caller.ids(), segment)
             }
             Err(refused) => Err(refused),
         }
@@ -184,7 +195,7 @@ impl Segments {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、権限が足りなければ EACCES
     /// - 後: 対応づける大きさと鍵。何も変えない @test(sake-linux-core ipc::shm::tests::segments_live_until_the_last_detach)
-    pub fn attaching(&self, id: u32, Access { write, execute }: Access, caller: Credentials) -> Result<Attaching, Errno> {
+    pub fn attaching(&self, id: u32, Access { write, execute }: Access, caller: Caller) -> Result<Attaching, Errno> {
         let entry = self.table.get(id)?;
         let mut wanted = 0o444;
         if write {
@@ -194,58 +205,7 @@ impl Segments {
             wanted |= 0o111;
         }
         entry.permission.allows(caller, wanted)?;
-        Ok(Attaching { span: entry.object.span(), key: entry.object.key })
-    }
-
-    /// プロセスの対応づけが `change` だけ変わった。消す印の組の対応づけが無くなれば、組を消して真。
-    ///
-    /// # 契約
-    /// - 後: 数と時刻と最後のプロセスを替える。真なら番号はもう引けない @test(sake-linux-core ipc::shm::tests::segments_live_until_the_last_detach)
-    pub fn changed(&mut self, id: u32, Change { opened, closed }: Change, by: Visit) -> bool {
-        let Ok(entry) = self.table.get_mut(id) else { return false };
-        let segment = &mut entry.object;
-        segment.attached = segment.attached.saturating_add(opened).saturating_sub(closed);
-        if opened > 0 {
-            segment.attached_time = by.time;
-        }
-        if closed > 0 {
-            segment.detached_time = by.time;
-        }
-        if opened > 0 || closed > 0 {
-            segment.last = by.process;
-        }
-        segment.marked() && segment.attached == 0 && self.table.remove(id).is_ok()
-    }
-
-    /// 一つのプロセスの対応づけの変化を組ごとに数えて、消えた組の番号を返す。
-    ///
-    /// # 契約
-    /// - 後: 組ごとに [`Segments::changed`] と同じ @test(sake-linux-core ipc::shm::tests::segments_live_until_the_last_detach)
-    pub fn settle(&mut self, changes: &[(u32, Change)], by: Visit) -> Vec<u32> {
-        let mut gone = Vec::new();
-        for &(id, change) in changes {
-            if self.changed(id, change, by) {
-                gone.push(id);
-            }
-        }
-        gone
-    }
-
-    /// `IPC_RMID`。対応づけが無ければ組を消して真、あれば印を付けて偽。
-    ///
-    /// # 契約
-    /// - 拒む: 無ければ EINVAL、持ち主でも特権でもなければ EPERM
-    /// - 後: 印を付けた組は鍵で引けない @test(sake-linux-core ipc::shm::tests::segments_live_until_the_last_detach)
-    pub fn remove(&mut self, id: u32, caller: Credentials) -> Result<bool, Errno> {
-        let entry = self.table.get_mut(id)?;
-        entry.permission.governs(caller)?;
-        if entry.object.attached == 0 {
-            self.table.remove(id)?;
-            return Ok(true);
-        }
-        entry.object.flags |= DESTROYED;
-        entry.permission.key = super::PRIVATE;
-        Ok(false)
+        Ok(Attaching { span: entry.object.span(), key: entry.object.key, backing: entry.object.backing })
     }
 
     /// `SHM_LOCK` と `SHM_UNLOCK`。
@@ -253,7 +213,7 @@ impl Segments {
     /// # 契約
     /// - 拒む: 無ければ EINVAL。特権が無く、持ち主でも作った者でもないか、押さえる量が 0 なら EPERM
     /// - 後: 印を付けるか外す @test(sake-linux-core ipc::shm::tests::segments_live_until_the_last_detach)
-    pub fn lock(&mut self, id: u32, Locking { locked, lockable }: Locking, caller: Credentials) -> Result<(), Errno> {
+    pub fn lock(&mut self, id: u32, Locking { locked, lockable }: Locking, caller: Caller) -> Result<(), Errno> {
         let entry = self.table.get_mut(id)?;
         entry.permission.governs(caller)?;
         if locked && !lockable && caller.user.number() != 0 {
@@ -272,7 +232,7 @@ impl Segments {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、持ち主でも特権でもなければ EPERM、無い利用者は EINVAL
     /// - 後: 持ち主と権限を替える @test(sake-linux-core ipc::shm::control::tests::states_round_trip_through_every_layout)
-    pub fn configure(&mut self, id: u32, to: Ownership, caller: Credentials, reader: View, now: u64) -> Result<(), Errno> {
+    pub fn configure(&mut self, id: u32, to: Ownership, caller: Caller, reader: View, now: u64) -> Result<(), Errno> {
         let entry = self.table.get_mut(id)?;
         entry.permission.governs(caller)?;
         entry.permission.hand_over(to, reader)?;

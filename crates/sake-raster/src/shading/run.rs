@@ -18,7 +18,8 @@ use sake_num::{Absent, OrAbsent as _, host_len};
 
 use super::compute::Bank;
 use super::math;
-use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source, Space, Atomic, Exit, TexelLoad, Form};
+use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source, Space, Atomic, Exit, TexelLoad, Form, SizeAsk};
+use super::sizes::Extent;
 mod access;
 mod bits;
 
@@ -45,13 +46,19 @@ pub(super) trait Sampling {
     ///
     /// # 契約
     /// - 後: 並べ替える前の、四つの要素
-    fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register;
+    fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>, moved: [i32; 3]) -> Register;
 
     /// 資源 `view` のテクセルを、整数の番地 `at` (列・行・奥行きか枚・段) で読む。
     ///
     /// # 契約
     /// - 後: 並べ替える前の、四つの要素
     fn texel(&self, view: usize, at: &Register) -> Register;
+
+    /// 資源 `view` の段 `level` の大きさと、枚と段の数。
+    ///
+    /// # 契約
+    /// - 後: 結び付けていない口はすべて 0 で段は無い
+    fn extent(&self, view: usize, level: u32) -> Extent;
 }
 
 /// 標本する段。

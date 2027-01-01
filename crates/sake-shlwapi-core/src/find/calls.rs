@@ -10,6 +10,7 @@
 //! - StrRStrI は、終わりの位置より前から始まる最後のものを返す (見つかった列は終わりの位置を越えてよい)。空の探す側は NULL。
 //! - 最後のエラーは、プロセスで初めての準備 ([`prepared`]) をした呼び出しだけが変える (guest/strfirst.h)。
 
+use sake_winapi::encoding::Encoding;
 use core::marker::PhantomData;
 
 use sake_kernel32_core::codepage::CodePage;
@@ -22,7 +23,6 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 use super::First;
 use super::text::{Extent, Found, Piece, find_alone, find_first, find_last, pieces_of_bytes, pieces_of_units};
 use crate::cases::ShlwapiCase;
-use crate::family::Family;
 use crate::view::Texts;
 
 #[cfg(kani)]
@@ -45,7 +45,7 @@ pub enum Op {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Request {
     /// 引数の文字列の族。
-    pub family: Family,
+    pub family: Encoding,
     /// 関数の働き。
     pub op: Op,
     /// 探される文字列の番地。
@@ -74,7 +74,7 @@ macro_rules! search {
             type Args = (Va, Va);
 
             fn request((text, wanted): (Va, Va)) -> Request {
-                Request { family: Family::$family, op: $op, text, wanted }
+                Request { family: Encoding::$family, op: $op, text, wanted }
             }
         }
     };
@@ -87,7 +87,7 @@ macro_rules! search {
             type Args = (Va, Va, Va);
 
             fn request((text, last, wanted): (Va, Va, Va)) -> Request {
-                Request { family: Family::$family, op: Op::Last(last.get()), text, wanted }
+                Request { family: Encoding::$family, op: Op::Last(last.get()), text, wanted }
             }
         }
     };
@@ -163,15 +163,15 @@ pub const fn prepared(done: Prepared, sorts_last: bool) -> Option<WinError> {
 }
 
 /// ゲストの文字列 `at` (終わりの 0 まで) を字に分ける。長さ (族の単位の数) も返す。
-fn read_pieces(state: &mut Texts<'_>, family: Family, at: Va) -> Result<(Vec<Piece>, usize), Halt> {
+fn read_pieces(state: &mut Texts<'_>, family: Encoding, at: Va) -> Result<(Vec<Piece>, usize), Halt> {
     let unreadable = Halt::Refused(ShlwapiCase::UnreadableText.into());
     match family {
-        Family::Ansi => {
+        Encoding::Ansi => {
             let bytes = refuse_fault(state.guest.c_string(at, usize::MAX), ShlwapiCase::UnreadableText)?.ok_or(unreadable)?;
             let pieces = pieces_of_bytes(&bytes, state.code_page).ok_or(Halt::Refused(ShlwapiCase::BrokenText.into()))?;
             Ok((pieces, bytes.len()))
         }
-        Family::Wide => {
+        Encoding::Wide => {
             let units = refuse_fault(state.guest.wide_string(at, usize::MAX), ShlwapiCase::UnreadableText)?.ok_or(unreadable)?;
             Ok((pieces_of_units(&units), units.len()))
         }
@@ -229,7 +229,7 @@ impl<S: Search> Operation for Finding<S> {
                 None => Place::Outside,
             },
         };
-        let walks = family == Family::Ansi && walks;
+        let walks = family == Encoding::Ansi && walks;
         Ok(Step::Ask(Prepare { api: S::API, walks, sorts }, Finishing { sorts_last: splits && op == Op::Alone, place }))
     }
 

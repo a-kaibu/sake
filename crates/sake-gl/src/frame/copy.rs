@@ -171,7 +171,11 @@ impl Copy {
             Source::Depth => {
                 // 奥行きは下の 32 ビットだけを、2 の 32 乗で割った単精度の画像の要素として読む (16 ビットの面では上に置く)。
                 let low = frame.depth_at(place) & u64::from(u32::MAX);
-                let value = depth_value(if matches!(frame.format().depth, Depth::Bits16) { low << 16 } else { low }, Depth::Bits32);
+                let value = match frame.format().depth {
+                    Depth::Bits32 => depth_value(low, Depth::Bits32),
+                    Depth::Bits16 => depth_value(low << 16, Depth::Bits32),
+                    unorm @ (Depth::Unorm16 | Depth::Unorm24) => depth_value(low, unorm),
+                };
                 Paint::Depth(Element::Float.depth(value.to_le_bytes(), groups.transfer.depth))
             }
             Source::Color => {

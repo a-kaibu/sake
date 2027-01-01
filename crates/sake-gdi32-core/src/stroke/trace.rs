@@ -1,5 +1,6 @@
 //! 図形の輪郭をペンでなぞる。
 
+use sake_raster::gdi::map::Tip;
 use sake_raster::gdi::figure::{Figure, Spot};
 use sake_raster::gdi::wide::{Nib, Uncut};
 use sake_raster::gdi::{Rows, scan};
@@ -66,7 +67,10 @@ pub fn nib(target: &Target, pen: &PenDraw) -> Result<Option<Nib>, Halt> {
     if pen.cosmetic() {
         return Ok(None);
     }
-    if target.dc.place().map().shift().is_none() && !pen.magnified {
+    if let Some(Tip::Oval(diameter)) = pen.tip {
+        return Ok(Some(Nib::oval(diameter)));
+    }
+    if pen.tip.is_none() && target.dc.place().map().shift().is_none() {
         return Err(refused(Gdi32Case::MappedDrawing));
     }
     geometric_nib(&target.dc, Stroke { style: pen.style, width: pen.width, user: pen.user }).map(Some)

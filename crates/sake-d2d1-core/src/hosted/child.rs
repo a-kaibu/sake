@@ -24,14 +24,11 @@ impl Operation for CreateCompatibleRenderTarget {
     type Next = Resumed;
 
     /// # 契約
-    /// - 拒む: 描画先でないか、面のビットマップに描く文脈か、NULL の出力先か、測っていない形式
-    /// - 後: 大きさは [`form::extent`]、形式は [`form::child_format`] で、知らない選び方は E_INVALIDARG。誤りなら NULL を書く。他は同じ装置の描画先を作る @kani(d2d_child_formats) @test(sake_d2d1_core::hosted::tests::a_child_takes_its_parents_shape) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    /// - 拒む: 描画先でないか、NULL の出力先か、測っていない形式
+    /// - 後: 大きさは [`form::extent`]、形式は [`form::child_format`] で、知らない選び方は E_INVALIDARG。誤りなら NULL を書く。他は同じ装置の描画先を作る @kani(d2d_child_formats) @test(sake_d2d1_core::hosted::tests::a_child_takes_its_parents_shape) @test(sake::guests d2dtarget::the_default_host_matches_windows) @test(sake::guests d2dchild::the_default_host_matches_windows)
     fn start(mut hosted: Hosted<'_>, (this, size, pixels, format, options, out): Self::Args) -> Stepped {
         let parent = target(&mut hosted, this.0)?;
         let (held, held_pixels, [across, down]) = (parent.format, parent.pixels, parent.dots);
-        if matches!(parent.place, Place::Bound(_)) {
-            return Err(refused(D2d1Case::UnmeasuredTarget));
-        }
         given(&[out])?;
         let size = optional(&mut hosted.guest, size)?.map(|size| size.map(Real::from_bits));
         let pixels = optional(&mut hosted.guest, pixels)?;
@@ -60,7 +57,7 @@ impl Operation for CreateCompatibleRenderTarget {
             Err(failure) => return failed(&mut hosted, out, failure),
         };
         let (pixels, dots, scale) = (sides.map(|side: Extent| side.pixels), sides.map(|side| side.dots), sides.map(|side| side.scale));
-        Ok(Step::Ask(Wanted::Child(Child { parent: this.0, pixels, scale, dots, format }), Resumed::Made { out }))
+        Ok(Step::Ask(Wanted::Child(Child { parent: this.0, pixels, scale, dots, format, gdi: options.0 == CHILD_OPTIONS }), Resumed::Made { out }))
     }
 
     fn resume(mut hosted: Hosted<'_>, next: Resumed, address: u32) -> Stepped {

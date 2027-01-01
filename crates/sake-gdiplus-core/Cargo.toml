@@ -14,6 +14,7 @@ kome.workspace = true
 sake-core.workspace = true
 sake-font.workspace = true
 sake-gdi32-core.workspace = true
+sake-user32-core.workspace = true
 sake-geom.workspace = true
 sake-gdiplus-rules.workspace = true
 sake-kernel32-core.workspace = true

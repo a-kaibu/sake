@@ -1,7 +1,7 @@
 //! wsprintfA・wsprintfW の幅と精度の詰め方 (`padding`) と、文字種・大きさの読み方の、全ての入力についての性質。書式の読み方、引数の
 //! 読み込み、出力の上限と Windows 実機との照合は guest/printfint.c・guest/printfend.c・guest/printfset.c の縦断試験。
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 
 use super::page::{padding, positive};
 use super::render::{character, refused, signed, source};

@@ -1,4 +1,5 @@
 use super::*;
+use proptest::prelude::*;
 
 #[test]
 fn ranges_past_the_end_are_out_of_reach() {
@@ -40,4 +41,18 @@ fn x86_64_keeps_the_addresses_and_flags_as_given() {
     let flags = 0o1_747_777;
     assert_eq!((Abi::X64.open_flags(flags), Abi::X64.untagged(u64::MAX)), (flags, u64::MAX));
     assert_eq!((Abi::X64.word(), Abi::X64.signed(u64::MAX), Abi::X64.longest(Abi::X64.lowest())), (8, -1, end));
+}
+
+proptest! {
+    #[test]
+    fn only_arm64_places_kernel_pages(abi in prop::sample::select(vec![Abi::I386, Abi::X64, Abi::Arm64])) {
+        let pages = abi.kernel_pages();
+        prop_assert_eq!(pages.is_some(), abi == Abi::Arm64);
+        if let Some(pages) = pages {
+            prop_assert_eq!((pages.data, pages.code), (0x4000, 0x2000));
+            // (`mov x8, #139` と `svc #0`)
+            let words: Vec<u32> = pages.entry.chunks(4).map(|word| u32::from_le_bytes(word.try_into().unwrap())).collect();
+            prop_assert_eq!(words, vec![0xD280_1168, 0xD400_0001]);
+        }
+    }
 }

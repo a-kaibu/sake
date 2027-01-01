@@ -154,6 +154,11 @@ pub fn set_render_state_early(state: Surfaces<'_>, (this, index, value): (ComObj
     if index == 0 {
         return Ok(Answer::new(E_INVALIDARG));
     }
+    // 実機: HAL の装置の DECALMASK (5) と MODULATEMASK (6) は、直前の混ぜ方が描画に使われたかで結果が変わる。
+    const TEXTUREMAPBLEND: usize = 21;
+    if index == TEXTUREMAPBLEND && !state.table.any_device7(core)?.rasterizer.draws_in_software() && !matches!(value.0, 1..=4 | 7 | 8) {
+        return Err(refused());
+    }
     if index == TEXTUREHANDLE && !bound {
         return Err(refused());
     }

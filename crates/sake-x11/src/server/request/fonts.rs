@@ -1,10 +1,9 @@
 //! 字形の要求。扱う字形は一つ。
 
-use sake_num::{Absent, Clamped as _, OrAbsent as _};
+use sake_num::Clamped as _;
 use crate::atom::Atom;
 use crate::font::Face;
 use crate::server::{Client, Code, Fail, Server, Unsupported};
-use crate::server::id::{ContextId, FontId};
 use crate::server::resource::Resource;
 use crate::wire::{Fields, pad};
 use crate::font;
@@ -44,11 +43,7 @@ impl Server {
     pub(super) fn query_font(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
         let id = fields.u32()?;
         fields.done()?;
-        let face = match self.resources.context(ContextId(id)) {
-            // (字形を選んでいない GC は、始めの字形の `fixed`)
-            Some(context) => context.font.and_then(|font| self.resources.font(font)).absent(Absent::Omitted, Face::Fixed),
-            None => self.resources.font(FontId(id)).ok_or(Fail::Error(Code::Font, id))?,
-        };
+        let face = self.fontable(id)?;
         if face == Face::Cursor {
             return Err(Fail::Unsupported(Unsupported::Argument(47)));
         }

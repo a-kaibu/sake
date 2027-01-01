@@ -4,7 +4,7 @@ use sake_net_core::local::Ready;
 
 use crate::store::Store;
 use crate::table::Target;
-use crate::{Answer, Failure, Files};
+use crate::{Answer, Failure, Files, Refusal};
 
 /// 持っている開いたものの今の様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +41,20 @@ impl<S: Store> Files<S> {
     /// - 後: [`Files::unhold`] するまで、記述子を閉じても開いたものは残る @test(uring::rings_poll_like_linux)
     pub fn hold(&mut self, id: u64) -> Answer<()> {
         self.table.hold(id)
+    }
+
+    /// 記述子 `fd` の指す開いたものを、輪の登録の表に置くために持つ。放すのは [`Files::unhold`]。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていないか、名前の指す所だけを開いた記述子か、輪なら `Refusal::BadDescriptor`
+    /// - 後: 持った開いたものの番号 @test(uring::rings_use_registered_files_like_linux)
+    pub fn hold_registrable(&mut self, fd: i32) -> Answer<u64> {
+        if self.ring_of(fd).is_ok() {
+            return Err(Refusal::BadDescriptor.into());
+        }
+        let description = self.description_number(fd)?;
+        self.hold(description)?;
+        Ok(description)
     }
 
     /// [`Files::hold`] した開いたものを放す。

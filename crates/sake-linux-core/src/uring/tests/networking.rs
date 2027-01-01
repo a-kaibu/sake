@@ -7,7 +7,7 @@ fn entry(opcode: u8, priority: u16, [offset, file_index]: [u32; 2], operation_fl
 }
 
 fn perform(operation: Operation) -> Verdict {
-    Verdict::Perform { operation, user_data: 9, quiet: false }
+    Verdict::Perform { operation, user_data: 9, quiet: false, fixed: false }
 }
 
 fn refused() -> Verdict {

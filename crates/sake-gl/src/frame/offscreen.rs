@@ -1,9 +1,10 @@
 //! 画面の外の画像を面にして、描いた後に取り出す。
 
 use super::*;
+use crate::format::Origin;
 
 /// 画面の外へ描く面の形式: 色とアルファが 8 ビットずつ、奥行き 32 ビット、一枚。
-pub(crate) const OFFSCREEN: Format = Format { color: Color::Bits32, kind: Kind::Rgba, buffers: Buffers::Single, depth: Depth::Bits32 };
+pub(crate) const OFFSCREEN: Format = Format { color: Color::Bits32, kind: Kind::Rgba, buffers: Buffers::Single, depth: Depth::Bits32, origin: Origin::Generic };
 
 /// 面の中身。下の行から。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -22,8 +23,8 @@ impl Frame {
     /// # 契約
     /// - 後: [`Frame::images`] が同じ中身を返す @test(images_go_in_and_out)
     #[must_use]
-    pub(crate) fn offscreen([width, height]: [u32; 2], images: &Images) -> Frame {
-        let mut frame = Frame::new(OFFSCREEN, Size { width, height });
+    pub(crate) fn offscreen(([width, height], depth): ([u32; 2], Depth), images: &Images) -> Frame {
+        let mut frame = Frame::new(Format { depth, ..OFFSCREEN }, Size { width, height });
         let channels = frame.channels();
         for (to, &[red, green, blue, _]) in frame.front.iter_mut().zip(&images.color) {
             *to = channels.pack([red, green, blue]);

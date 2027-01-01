@@ -90,6 +90,8 @@ impl Windows {
             // Windows の SYSCALL の番号は版ごとに変わり、アプリは ntdll を通して呼ぶ。
             Exit::Syscall => Err(End::Unsupported(Unsupported::Instruction { eip: eip.wrapping_sub(2), bytes: vec![0x0F, 0x05] })),
             Exit::LoadSegment(load) => Err(End::Unsupported(Unsupported::Segment { eip, selector: load.selector() })),
+            // 表のレジスタと記述子の値は Windows の上で測っていないので、値を作らずに終える。
+            Exit::System(_) => Err(End::Unsupported(Unsupported::Instruction { eip, bytes: Vec::new() })),
             Exit::Budget => Err(state("使い切った実行がサービス中になった")),
         }
     }

@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use super::act::Todo;
-use super::ex::Extended;
+use super::ex::{Extended, SPACE};
 use super::images::Images;
 use super::keys::Swallow;
 use super::rows::{Column, Row, row_at};
@@ -78,6 +78,8 @@ pub struct ListView {
     pub asked_empty: bool,
     /// 行の上の見出しの高さ (画素、置いていなければ 0)。
     pub header: u32,
+    /// 拡張の様式を一度でも受けたか (見出しと行の間を空ける)。
+    pub spaced: bool,
     /// 見出しのウィンドウ。
     pub head: u32,
 }
@@ -105,12 +107,21 @@ impl ListView {
         row_at(&self.rows, item)
     }
 
+    /// 初めの行の上の端 (クライアント座標の画素)。
+    ///
+    /// # 契約
+    /// - 後: 見出しの高さに、拡張の様式を受けた一覧は [`SPACE`] を足す @test(rows_start_below_the_header_and_the_space) @test(sake::guests listshow::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn rows_top(&self) -> u32 {
+        if self.spaced { self.header.saturating_add(SPACE) } else { self.header }
+    }
+
     /// 見えている行。`height` はクライアントの高さ。
     ///
     /// # 契約
     /// - 後: 先頭の行 (分からなければ 0) からの行 @test(a_view_starts_at_the_top_row) @test(sake::guests listpage::the_default_host_matches_windows)
     #[must_use]
     pub fn view(&self, height: u32) -> View {
-        View::of(self.top.absent(Absent::Unset, 0), Height(height), RowHeight(self.line), Header(self.header))
+        View::of(self.top.absent(Absent::Unset, 0), Height(height), RowHeight(self.line), Header(self.rows_top()))
     }
 }

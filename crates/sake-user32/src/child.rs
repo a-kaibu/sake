@@ -13,7 +13,8 @@
 //!   WM_WINDOWPOSCHANGING・描き直し ([`super::exposure`])・WM_WINDOWPOSCHANGED を送る。
 //! - 並べ替え (guest/ownedtool.golden): WM_WINDOWPOSCHANGING と、並びが変わるときだけ WM_WINDOWPOSCHANGED。
 
-pub(super) use nonclient::insets;
+pub(super) use sake_user32_core::childframe::insets;
+use sake_user32_core::template::Styles;
 use sake_user32_core::child::{Asked, Notice, notification};
 use sake_user32_core::styles as style_bits;
 use sake_geom::{Point, Size};
@@ -33,13 +34,10 @@ use sake::win::error::WinError;
 use crate::User;
 use sake::win::{Reply, state};
 use kome::ThreadId;
-use crate::frame::WS_BORDER;
 use super::api::{WM_CREATE, WM_DESTROY, WM_NCCREATE, WS_VISIBLE, send};
 use super::defproc::WM_ERASEBKGND;
 use super::create::{CreationClass, create_struct, creation_class, enlist};
 use sake_user32_core::childpoint::WS_EX_TRANSPARENT;
-use super::family::{WS_CHILD, WS_DISABLED};
-use super::frame::Insets;
 use super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Family, Hwnd, Life, Rect, Role, Window};
@@ -52,21 +50,12 @@ const WM_SHOWWINDOW: u32 = 0x0018;
 const WM_NCPAINT: u32 = 0x0085;
 /// WS_CLIPSIBLINGS と WS_CLIPCHILDREN。
 const WS_CLIP: u32 = 0x0600_0000;
-/// WS_TABSTOP (枠を変えない。guest/qlieconf.golden の tabs)。
-const WS_TABSTOP: u32 = 0x0001_0000;
-/// WS_GROUP (枠を変えない。guest/sheetinit.golden のシートのタブ)。
-const WS_GROUP: u32 = 0x0002_0000;
 /// WS_VSCROLL。
 pub(super) const WS_VSCROLL: u32 = 0x0020_0000;
 /// WS_HSCROLL。
 pub(super) const WS_HSCROLL: u32 = 0x0010_0000;
-/// クラスごとの意味の様式 (下の 16 ビット)。
-const CLASS_STYLES: u32 = 0x0000_FFFF;
-/// WS_VSCROLL と WS_HSCROLL (WM_NCCALCSIZE の既定の処理が、枠の内側から棒の幅を除く)。
-const WS_BARS: u32 = 0x0030_0000;
 /// WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
-const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
 /// WS_EX_NOPARENTNOTIFY。
 const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// 見せる WM_WINDOWPOSCHANGING の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW)。
@@ -151,7 +140,7 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
 #[flux_rs::spec(fn(&mut Ctx<User>, super::Encoding, [u32; 12]) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, args: [u32; 12]) -> Result<Reply, End> {
-    create_of(ctx, encoding, nonclient::styled(args), None)
+    create_of(ctx, encoding, sake_user32_core::childframe::styled(args), None)
 }
 
 /// [`create`] のうち、クラスを名前で引かず、登録済みのシステムのクラス `system` (アトム) で作る。
@@ -172,7 +161,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
     };
     let (left, top) = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(api, case))?;
     // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスの見える子は作り終える前に [`created`] が拒む。
-    insets(style_bits::without_vscroll(style), ex_style).map_err(|case| unsupported(api, case))?;
+    insets(Styles { style: style_bits::without_vscroll(style), ex_style }).map_err(|case| unsupported(api, case))?;
     let parent = Hwnd(parent);
     let atom = match system {
         Some(atom) => atom,
@@ -231,7 +220,7 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     let api = ctx.dll().encoding(hwnd).ok_or(state("作ったウィンドウの文字種が無い"))?.create_window();
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     // 手続きが WM_NCCREATE で WS_VSCROLL を外したかは、作り終えて初めて分かる。
-    insets(window.style | style_bits::visibility(style), window.ex_style).map_err(|case| unsupported(api, case))?;
+    insets(Styles { style: window.style | style_bits::visibility(style), ex_style: window.ex_style }).map_err(|case| unsupported(api, case))?;
     window.life = Life::Alive;
     let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_CREATE, id));
     if style & WS_VISIBLE != 0 {

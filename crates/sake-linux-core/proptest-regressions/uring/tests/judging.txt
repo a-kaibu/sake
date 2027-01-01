@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 758748e875125cb7338e7657d1bc004621da4064901f8756759a8072c34ad287 # shrinks to opcode = 9, flags = 0, priority = 0, personality = 0, user_data = 0
+cc 81934a22a3b494c7e386928947e98aba16b067cd16cead2d0b21241800de5f1f # shrinks to opcode = 4, flags = 0, priority = 0, personality = 0, user_data = 0

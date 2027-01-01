@@ -21,11 +21,7 @@ use sake_x64::decode::{DecodeError, decode};
 use sake_x64::inst::Op;
 
 /// sake-x64 が扱わない、整数と x87 の基本の命令。
-const OUTSIDE: [&str; 34] = [
-    "Bswap", "Call", "Clts", "Int1", "Invd", "Invlpg", "Iret", "Iretd", "Iretq", "Jmp", "Lar", "Lfs", "Lgdt", "Lgs", "Lidt", "Lldt", "Lmsw",
-    "Lsl", "Lss", "Ltr", "Mov", "Reservednop", "Retf", "Sgdt", "Sidt", "Sldt", "Smsw", "Str", "Swapgs", "Ud0", "Ud1", "Verr", "Verw",
-    "Wbinvd",
-];
+const OUTSIDE: [&str; 8] = ["Bswap", "Call", "Iret", "Iretd", "Iretq", "Jmp", "Reservednop", "Retf"];
 
 /// 0F の命令の前に置く、一つか二つの接頭辞 (REX は最後にあるときだけ働く)。
 const PREFIXES: [&[u8]; 17] = [
@@ -49,6 +45,22 @@ fn rejected(bytes: &[u8], rip: u64) -> bool {
     }
 }
 
+/// sake の CPUID が名乗らない拡張の命令 (iced-x86 の機能の名前)。その拡張の無い CPU と同じく #UD にする。
+const ABSENT: [&str; 40] = [
+    "CET_SS", "CLZERO", "D3NOW", "FRED", "HLE_or_RTM", "INVLPGB", "LKGS", "MCOMMIT", "MONITOR", "MONITORX", "MSRLIST", "OSS", "PADLOCK_ACE",
+    "PADLOCK_GMI", "PADLOCK_PHE", "PADLOCK_RNG", "PADLOCK_UNDOC", "PCONFIG", "PKU", "RDPRU", "RDTSCP", "RMPQUERY", "RTM", "SERIALIZE", "SEV_ES",
+    "SEV_SNP", "SGX1", "SKINIT_or_SVM", "SMAP", "SMM", "SMX", "SSE4A", "SVM", "TDX", "TSE", "TSXLDTRK", "UINTR", "VMX", "WRMSRNS", "XSAVE",
+];
+
+/// sake に無い拡張の命令の列か。途中で終わる列は、15 バイトまで補って読む。
+fn absent(bytes: &[u8], rip: u64) -> bool {
+    let mut completed = bytes.to_vec();
+    completed.resize(15, 0);
+    let mut decoder = Decoder::with_ip(64, &completed, rip, DecoderOptions::NONE);
+    let features = decoder.decode().cpuid_features();
+    features.iter().any(|feature| ABSENT.contains(&format!("{feature:?}").as_str()))
+}
+
 /// 突き合わせの食い違い。
 fn mismatch(bytes: &[u8], rip: u64) -> Option<String> {
     let ours = decode(bytes, rip);
@@ -58,7 +70,7 @@ fn mismatch(bytes: &[u8], rip: u64) -> Option<String> {
     let agrees = match ours {
         Ok(inst) => error == DecoderError::None && usize::from(inst.len) == theirs.len(),
         Err(DecodeError::TooLong) => error == DecoderError::InvalidInstruction,
-        Err(DecodeError::Invalid) => rejected(bytes, rip),
+        Err(DecodeError::Invalid) => rejected(bytes, rip) || absent(bytes, rip),
         // 続きを求める答えは途中の答えで、続きを足した列の答えを他の場合が確かめる。ここでは、
         // iced-x86 がその列から一つの命令を読み切らないことだけを確かめる (定義されていないと
         // 先に分かる列を、sake-x64 は変位や即値を読み終えるまで続きを求めることがある)。
@@ -137,8 +149,7 @@ proptest! {
     }
 }
 
-/// 整数と x87 の命令の基本の組 (拡張の機能でないもの) のうち、sake-x64 が扱わないものの全て。OS の核だけが使う命令、セグメントと
-/// 遠い分岐、結果の定義されない形 (BSWAP の 16 ビット)、機能で決まる `0F 0D`。
+/// 整数と x87 の命令の基本の組 (拡張の機能でないもの) のうち、sake-x64 が扱わないものの全て。遠い分岐、結果の定義されない形 (BSWAP の 16 ビット)、機能で決まる `0F 0D`。
 #[test]
 fn the_basic_instructions_outside_the_scope_are_these() {
     const BASE: [&str; 21] = [

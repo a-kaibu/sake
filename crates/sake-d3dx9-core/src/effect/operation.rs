@@ -3,6 +3,7 @@
 mod held;
 pub use held::Kept;
 pub mod objects;
+pub mod parameters;
 pub mod queries;
 pub mod run;
 pub mod saving;
@@ -45,6 +46,7 @@ sake_core::cases! {
         DeviceFailed = "装置がシェーダーか状態のブロックを作れない効果",
         BeginFlags = "測っていないフラグの ID3DXEffect::Begin",
         UnmeasuredState = "測っていない状態かシェーダーを持つパスの適用",
+        RawObject = "SetRawValue で書いたオブジェクトの引数を使う呼び出し (実機は落ちる)",
     }
 }
 
@@ -241,9 +243,9 @@ impl Operation for Create {
         })?;
         let (block, offsets) = image::build(&table).ok_or(refused(EffectCase::BrokenEffect))?;
         let handles = table.items().ok_or(refused(EffectCase::BrokenEffect))?;
-        let script = script::created(table.shaders.len()).ok_or(refused(EffectCase::BrokenEffect))?;
+        let script = script::created(&table.creation).ok_or(refused(EffectCase::BrokenEffect))?;
         let created = vec![0; table.shaders.len()];
-        let effect = Effect { table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, validation: None, probe: None, declared: None, coverage: BTreeMap::new(), blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default() };
+        let effect = Effect { overwritten: sake_ordered::BTreeSet::new(), table, block: 0, image: offsets, handles: 0, device: device.0, references: 1, validation: None, probe: None, declared: None, coverage: BTreeMap::new(), blocks: BTreeMap::new(), created, script, values: written::Values::default(), technique: 0, copies: BTreeMap::new(), run: run::Run::default() };
         let created = Created { effect, block, handles };
         Ok(Step::Ask(Request::Create(Box::new(created)), Next { effect: 0, publish: out.get(), answer: 0, made: None }))
     }

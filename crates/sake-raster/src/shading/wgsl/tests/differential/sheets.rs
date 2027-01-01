@@ -13,8 +13,12 @@ pub(super) struct Sheets {
 }
 
 impl Sampling for Sheets {
-    fn sample(&self, _view: usize, _sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>) -> Register {
-        self.texture.sample(&self.bytes, &self.sampler, at, level, reference)
+    fn sample(&self, _view: usize, _sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>, moved: [i32; 3]) -> Register {
+        self.texture.sample(&self.bytes, &self.sampler, at, level, reference, moved)
+    }
+
+    fn extent(&self, _view: usize, level: u32) -> crate::shading::sizes::Extent {
+        self.texture.surfaces.extent(level)
     }
 
     fn texel(&self, _view: usize, at: &Register) -> Register {

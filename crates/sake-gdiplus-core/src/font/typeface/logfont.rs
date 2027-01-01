@@ -1,24 +1,26 @@
 //! フォントと LOGFONT の間の写し (GdipGetLogFontA・W と GdipCreateFontFromLogfontA・W)。
 
-use sake_gdiplus_rules::page::logfont_height;
 use sake_gdiplus_rules::status::Status;
 use sake_kernel32_core::codepage::{CodePage, wide};
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::real::Real;
-use sake_winapi::args::{GpFont, GpGraphics, Hdc};
+use sake_winapi::args::Hdc;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
-use sake_winfiles::path::encode_units;
 
 use crate::cases::GdiplusCase;
 use crate::font::machine::{Found, Machine, Selected};
-use crate::font::typeface::calls::{State, font_for};
+use crate::font::typeface::calls::State;
 use crate::font::typeface::{BOLD, Font, ITALIC, STRIKEOUT, UNDERLINE};
-use crate::objects::{Shelf, answer, give, give_nothing, held, refused, words};
+use crate::objects::{Shelf, answer, give, give_nothing, refused, words};
 
+mod tell;
 #[cfg(test)]
 mod tests;
+
+pub use tell::{get_log_font_narrow, get_log_font_wide};
 
 /// 普通の太さ (FW_NORMAL)。
 const NORMAL_WEIGHT: u32 = 400;
@@ -26,6 +28,8 @@ const NORMAL_WEIGHT: u32 = 400;
 const BOLD_WEIGHT: u32 = 700;
 /// 太字にする、普通の太さとの差。これより大きければ太字。
 const BOLD_STEP: i32 = 150;
+/// LOGFONT の名前の前のバイトの数。
+const HEADER_BYTES: usize = 28;
 /// 名前の長さの最大 (NUL を除く)。
 const LONGEST_FACE: usize = 31;
 /// UnitWorld。
@@ -41,15 +45,6 @@ pub struct LogFont {
     marks: [u8; 4],
     /// lfFaceName (NUL の前まで)。
     face: Vec<u16>,
-}
-
-/// LOGFONT の名前の文字。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Letters {
-    /// LOGFONTA: 既定のコードページのバイト。
-    Narrow,
-    /// LOGFONTW: UTF-16。
-    Wide,
 }
 
 /// 名前を LOGFONT の欄の、NUL までのバイトにする関数 ([`write_wide`] と [`write_narrow`])。
@@ -137,11 +132,20 @@ fn read_wide_log(guest: &mut Guest<'_>, log: Va) -> Result<LogFont, Halt> {
 
 /// LOGFONTA `log` を読む。名前が既定のコードページのバイトでなければ `UnmeasuredFaceName`。
 fn read_narrow_log(guest: &mut Guest<'_>, log: Va, code_page: CodePage) -> Result<LogFont, Halt> {
-    let (fields, mut name) = read_fields::<15>(guest, log)?;
+    let (fields, name) = read_fields::<15>(guest, log)?;
+    Ok(LogFont::of(fields, narrow_face(&name, code_page)?))
+}
+
+/// 名前の欄のバイト `name` の NUL の前までを、コードページ `code_page` で読む。既定のコードページのバイトでなければ `UnmeasuredFaceName`。
+fn narrow_face(name: &[u8], code_page: CodePage) -> Result<Vec<u16>, Halt> {
     let length = name.iter().position(|byte| *byte == 0).absent(Absent::NotFound, name.len());
-    name.truncate(length);
-    let Some(face) = wide(&name, code_page) else { return Err(Halt::Refused(GdiplusCase::UnmeasuredFaceName.into())) };
-    Ok(LogFont::of(fields, face))
+    let Some(face) = name.get(..length).and_then(|name| wide(name, code_page)) else { return Err(Halt::Refused(GdiplusCase::UnmeasuredFaceName.into())) };
+    Ok(face)
+}
+
+/// 論理の単位が装置の画素でない DC の字の大きさは測っていないので `ScaledFontDc`。
+fn plain(plain: bool) -> Result<(), Halt> {
+    if plain { Ok(()) } else { Err(Halt::Refused(GdiplusCase::ScaledFontDc.into())) }
 }
 
 /// NULL を書いて NotTrueTypeFont。`error` があれば最後のエラーをその値にする。
@@ -152,7 +156,7 @@ fn not_true_type(guest: &mut Guest<'_>, out: Va, error: Option<WinError>) -> Res
 }
 
 /// `GdipCreateFontFromLogfontA`・`W` の共通: `letters` の LOGFONT を `dc` で選んだ書体のフォントを作る。
-fn create(mut state: State<'_>, (dc, log, out): (Hdc, Va, Va), letters: Letters) -> Result<Answer, Halt> {
+fn create(mut state: State<'_>, (dc, log, out): (Hdc, Va, Va), letters: Encoding) -> Result<Answer, Halt> {
     if let Some(status) = refused(state.running, &[out]) {
         return Ok(answer(status));
     }
@@ -160,14 +164,19 @@ fn create(mut state: State<'_>, (dc, log, out): (Hdc, Va, Va), letters: Letters)
         return Ok(answer(Status::InvalidParameter));
     }
     match state.dcs.is_dc(dc.0) {
-        Some(true) => {}
+        Some(true) => plain(state.dcs.chosen_font(dc.0).is_none_or(|chosen| chosen.plain))?,
         Some(false) => return Err(Halt::Refused(GdiplusCase::UnmeasuredLogFontDc.into())),
         None => return not_true_type(&mut state.guest, out, Some(WinError::INVALID_HANDLE)),
     }
     let log = match letters {
-        Letters::Narrow => read_narrow_log(&mut state.guest, log, state.tables.code_page)?,
-        Letters::Wide => read_wide_log(&mut state.guest, log)?,
+        Encoding::Ansi => read_narrow_log(&mut state.guest, log, state.tables.code_page)?,
+        Encoding::Wide => read_wide_log(&mut state.guest, log)?,
     };
+    make(state, &log, out)
+}
+
+/// LOGFONT `log` の書体のフォントを作って `out` へ書く。
+fn make(mut state: State<'_>, log: &LogFont, out: Va) -> Result<Answer, Halt> {
     let (_, error) = state.tables.installed_collection()?;
     let machine = state.tables.machine();
     let unmeasured = Halt::Refused(GdiplusCase::UnmeasuredLogFont.into());
@@ -191,15 +200,45 @@ fn create(mut state: State<'_>, (dc, log, out): (Hdc, Va, Va), letters: Letters)
     Ok(given)
 }
 
+/// `GdipCreateFontFromDC(DC, 出力先)`。DC に選んであるフォントの LOGFONT を `GdipCreateFontFromLogfontW` に渡すのと同じ。
+///
+/// # 契約
+/// - 拒む: 論理の単位が画素でない DC は `ScaledFontDc`、測っていない LOGFONT なら `UnmeasuredLogFont` か `UnmeasuredFaceName`、書けなければ access violation
+/// - 後: 起きていなければ GdiplusNotInitialized、DC が NULL なら InvalidParameter で出力先に触れない。DC でなければ NULL を書いて NotTrueTypeFont。他は、
+///   [`create_font_wide`] の答え @test(sake::guests gdipfdc::the_default_host_matches_windows)
+pub fn create_font_from_dc(mut state: State<'_>, (dc, out): (Hdc, Va)) -> Result<Answer, Halt> {
+    if let Some(status) = refused(state.running, &[]) {
+        return Ok(answer(status));
+    }
+    if dc.0 == 0 {
+        return Ok(answer(Status::InvalidParameter));
+    }
+    let Some(chosen) = state.dcs.chosen_font(dc.0) else {
+        let (_, error) = state.tables.installed_collection()?;
+        return not_true_type(&mut state.guest, out, error);
+    };
+    plain(chosen.plain)?;
+    let (head, name) = chosen.logfont.split_at(HEADER_BYTES);
+    let mut fields = [0; 7];
+    for (field, word) in fields.iter_mut().zip(head.as_chunks::<4>().0) {
+        *field = u32::from_le_bytes(*word);
+    }
+    let face = match chosen.wide_face {
+        Some(face) => face,
+        None => narrow_face(name, state.tables.code_page)?,
+    };
+    make(state, &LogFont::of(fields, face), out)
+}
+
 /// `GdipCreateFontFromLogfontA(DC, LOGFONTA, 出力先)`。
 ///
 /// # 契約
-/// - 拒む: DC でない GDI の物なら `UnmeasuredLogFontDc`、測っていない LOGFONT なら `UnmeasuredLogFont` か `UnmeasuredFaceName`、触れられなければ access violation
+/// - 拒む: DC でない GDI の物なら `UnmeasuredLogFontDc`、論理の単位が画素でない DC は `ScaledFontDc`、測っていない LOGFONT なら `UnmeasuredLogFont` か `UnmeasuredFaceName`、触れられなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、DC か LOGFONT か出力先が NULL なら InvalidParameter で出力先に触れない。GDI に無い DC は最後のエラーを
 ///   ERROR_INVALID_HANDLE にし、使えない書体と同じく NULL を書いて NotTrueTypeFont。他は、単位が UnitWorld で大きさが選んだ em のフォントのポインタを
 ///   書いて Ok @test(sake_gdiplus_core::font::typeface::logfont::tests::a_logfont_makes_a_font_that_tells_it_back)
 pub fn create_font_narrow(state: State<'_>, args: (Hdc, Va, Va)) -> Result<Answer, Halt> {
-    create(state, args, Letters::Narrow)
+    create(state, args, Encoding::Ansi)
 }
 
 /// `GdipCreateFontFromLogfontW(DC, LOGFONTW, 出力先)`。
@@ -208,81 +247,5 @@ pub fn create_font_narrow(state: State<'_>, args: (Hdc, Va, Va)) -> Result<Answe
 /// - 拒む: [`create_font_narrow`] の拒むもの
 /// - 後: LOGFONTW についての [`create_font_narrow`] の答え @test(sake_gdiplus_core::font::typeface::logfont::tests::a_logfont_makes_a_font_that_tells_it_back)
 pub fn create_font_wide(state: State<'_>, args: (Hdc, Va, Va)) -> Result<Answer, Halt> {
-    create(state, args, Letters::Wide)
-}
-
-/// 書式 `style` に書式 `bit` があれば 1、無ければ 0。
-const fn flag(style: u32, bit: u32) -> u8 {
-    if style & bit == 0 { 0 } else { 1 }
-}
-
-/// フォント `font` を描く先 `graphics` で描く LOGFONT を、名前を `write` にして `out` へ書く。
-fn tell_logfont(mut state: State<'_>, (font, graphics, out): (GpFont, GpGraphics, Va), write: Write) -> Result<Answer, Halt> {
-    let font = match font_for(state.fonts, font.0, out)? {
-        Ok(font) => font,
-        Err(status) => return Ok(answer(status)),
-    };
-    let graphics = match held(state.graphics, graphics.0)? {
-        Ok(graphics) => graphics,
-        Err(status) => return Ok(answer(status)),
-    };
-    let family = match held(state.tables.families, font.family)? {
-        Ok(family) => family,
-        Err(status) => return Ok(answer(status)),
-    };
-    if !graphics.converts(font.unit) {
-        return Err(Halt::Refused(GdiplusCase::ImageDpi.into()));
-    }
-    let em = font.length().em(graphics.page.dots());
-    let (face, charset) = family.face();
-    let Some(face) = write(face, state.tables.code_page) else { return Err(Halt::Refused(GdiplusCase::UnmeasuredFaceName.into())) };
-    let weight = if font.style & BOLD == 0 { NORMAL_WEIGHT } else { BOLD_WEIGHT };
-    let marks = [flag(font.style, ITALIC), flag(font.style, UNDERLINE), flag(font.style, STRIKEOUT), charset];
-    let head = [logfont_height(em), 0, 0, 0, weight, u32::from_le_bytes(marks), 0];
-    let mut bytes = Vec::new();
-    for word in head {
-        bytes.extend(word.to_le_bytes());
-    }
-    bytes.extend(face);
-    state.guest.write(out, &bytes)?;
-    Ok(answer(Status::Ok))
-}
-
-/// `GdipGetLogFontA(フォント, 描く先, LOGFONTA の出力先)`。
-///
-/// # 契約
-/// - 拒む: 知らないポインタは `UnknownObject`、書けない名前なら `UnmeasuredFaceName`
-/// - 後: フォントか描く先か出力先が NULL なら InvalidParameter。他は高さが em の画素の数の負の数、幅と角度が 0、太さが 400 か 700 の LOGFONT を、
-///   名前の NUL まで書いて Ok (その後には触れない) @test(sake_gdiplus_core::font::typeface::logfont::tests::a_logfont_makes_a_font_that_tells_it_back)
-pub fn get_log_font_narrow(state: State<'_>, args: (GpFont, GpGraphics, Va)) -> Result<Answer, Halt> {
-    tell_logfont(state, args, write_narrow)
-}
-
-/// `GdipGetLogFontW(フォント, 描く先, LOGFONTW の出力先)`。
-///
-/// # 契約
-/// - 拒む: [`get_log_font_narrow`] の拒むもの
-/// - 後: LOGFONTW についての [`get_log_font_narrow`] の答え @test(sake_gdiplus_core::font::typeface::logfont::tests::a_logfont_makes_a_font_that_tells_it_back)
-pub fn get_log_font_wide(state: State<'_>, args: (GpFont, GpGraphics, Va)) -> Result<Answer, Halt> {
-    tell_logfont(state, args, write_wide)
-}
-
-/// 名前 `face` を LOGFONTW の欄にする。31 単位より長ければ `None`。
-fn write_wide(face: &[u16], _code_page: CodePage) -> Option<Vec<u8>> {
-    let mut bytes = Vec::new();
-    for unit in face {
-        bytes.extend(unit.to_le_bytes());
-    }
-    bytes.extend([0; 2]);
-    if face.len() <= LONGEST_FACE { Some(bytes) } else { None }
-}
-
-/// 名前 `face` を LOGFONTA の欄にする。コードページに無い字があるか、31 バイトより長ければ `None`。
-fn write_narrow(face: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
-    let mut bytes = encode_units(face, code_page).ok()?;
-    if bytes.len() > LONGEST_FACE {
-        return None;
-    }
-    bytes.push(0);
-    Some(bytes)
+    create(state, args, Encoding::Wide)
 }

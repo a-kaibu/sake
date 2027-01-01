@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{DataLength, Hwnd, Lresult, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;

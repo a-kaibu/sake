@@ -59,14 +59,15 @@ impl<'data> Shades<'data> {
     }
 }
 
-/// `container` の形式のファイル `data` の持つ色を並び順に。BMP と GIF と、読めない Exif の JPEG は空。
+/// `container` の形式のファイル `data` の `frame` 番目の絵の持つ色を並び順に。BMP と GIF と、読めない Exif の JPEG は空。
 ///
 /// # 契約
 /// - 後: 数は [`super::Extras::profiles`] の数 @test(the_listed_colors_are_counted) @test(sake::guests wiccc::the_default_host_matches_windows)
 #[must_use]
-pub fn colors(container: Container, data: &[u8]) -> Vec<Color> {
+pub fn colors(container: Container, data: &[u8], frame: u32) -> Vec<Color> {
     match container {
         Container::Bmp | Container::Gif | Container::Ico => Vec::new(),
+        Container::Tiff => super::tiff::colors(data, frame),
         Container::Png => iccp(data).map(inflated).into_iter().collect(),
         Container::Jpeg => match walked(data).0.listed() {
             Ok(listed) => listed,

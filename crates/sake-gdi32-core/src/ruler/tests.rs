@@ -10,12 +10,15 @@ use crate::typeface::system::tests::msgothic;
 use crate::typeface::system::{Asked, find};
 use crate::typeface::tests::logical;
 
+use crate::textmetrics::line_cell;
+
 proptest! {
     /// DC でないハンドルは測れない。
     #[test]
     fn the_measures_of_a_dc_less_table_are_refused(dc: u32, unit: u16) {
         let fonts = Bare(dc);
         prop_assert!(cell(&fonts, dc).is_err());
+        prop_assert!(line_cell(&fonts, dc).is_err());
         prop_assert!(letter(&fonts, dc, CodePage::Western, unit).is_err());
         prop_assert!(size(&fonts, dc, b"a").is_err());
     }

@@ -77,23 +77,23 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     pub(in crate::calls) fn semaphore_set(&mut self, key: u32, count: u32, flags: u32) -> Result<u64, Failure> {
         let by = self.actor();
-        Ok(self.ipc.semaphores.open(Get { key, flags, most: sem::MOST_SETS }, count, by.caller, by.time)?.into())
+        Ok(self.ipc.of_mut(self.number).semaphores.open(Get { key, flags, most: sem::MOST_SETS }, count, by.caller, by.time)?.into())
     }
 
     fn actor(&mut self) -> Actor {
         let time = since_1970(self.host.wall()).seconds;
-        Actor { thread: self.number, process: self.identity().process, caller: self.credentials(), time }
+        Actor { thread: self.number, process: self.identity().process, caller: self.caller(), time }
     }
 
     pub(in crate::calls) fn semaphore_operate(&mut self, set: u32, at: u64, count: u32, timeout: Option<(u64, Timing)>) -> Result<u64, Failure> {
         // (待っていた呼び出しは、答えが来るか、時間が過ぎるまで)
         if let Some(waits) = self.resumed {
-            if let Some(answer) = self.ipc.semaphores.answered(self.number) {
+            if let Some(answer) = self.ipc.of_mut(self.number).semaphores.answered(self.number) {
                 answer?;
                 return Ok(0);
             }
             if waits.until.is_some_and(|until| self.host.now() >= until) {
-                self.ipc.semaphores.forget(self.number);
+                self.ipc.of_mut(self.number).semaphores.forget(self.number);
                 return Err(Errno::Again.into());
             }
             return Err(Failure::Waits(waits));
@@ -117,10 +117,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             None => None,
         };
         let by = self.actor();
-        match self.ipc.semaphores.operate(Operating { set, operations }, by)? {
+        match self.ipc.of_mut(self.number).semaphores.operate(Operating { set, operations }, by)? {
             Applied::Done => Ok(0),
             Applied::Waits if length == Some(0) => {
-                self.ipc.semaphores.forget(self.number);
+                self.ipc.of_mut(self.number).semaphores.forget(self.number);
                 Err(Errno::Again.into())
             }
             Applied::Waits => Err(Failure::Waits(Waits { case: Case::EndlessSemaphore, done: 0, until, input: false, opened: None, queued: 0 })),
@@ -151,33 +151,33 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let command = Command::requested(command, way)?;
         let by = self.actor();
         match command {
-            Command::Remove => self.ipc.semaphores.remove(set, by.caller)?,
+            Command::Remove => self.ipc.of_mut(self.number).semaphores.remove(set, by.caller)?,
             Command::Set(layout) => {
                 let record = self.read_all(argument, sem::size(layout))?;
                 let view = self.view();
-                self.ipc.semaphores.configure(set, layout.ownership(&record)?, by.caller, view, by.time)?;
+                self.ipc.of_mut(self.number).semaphores.configure(set, layout.ownership(&record)?, by.caller, view, by.time)?;
             }
             Command::Limits | Command::Usage => {
-                let (highest, record) = self.ipc.semaphores.limits(command == Command::Usage);
+                let (highest, record) = self.ipc.of_mut(self.number).semaphores.limits(command == Command::Usage);
                 self.write_all(argument, &record)?;
                 return Ok(highest.into());
             }
             Command::Stat(_) | Command::ByPlace(_) | Command::AnyByPlace(_) => {
                 let view = self.view();
-                let (answer, record) = self.ipc.semaphores.described(set, command, by.caller, view)?;
+                let (answer, record) = self.ipc.of_mut(self.number).semaphores.described(set, command, by.caller, view)?;
                 self.write_all(argument, &record)?;
                 return Ok(answer.into());
             }
-            Command::Process | Command::Value | Command::Waiting | Command::WaitingZero => return Ok(self.ipc.semaphores.one(Member { set, number }, command, by.caller)?.into()),
+            Command::Process | Command::Value | Command::Waiting | Command::WaitingZero => return Ok(self.ipc.of_mut(self.number).semaphores.one(Member { set, number }, command, by.caller)?.into()),
             Command::Values => {
-                let record = self.ipc.semaphores.values(set, by.caller)?;
+                let record = self.ipc.of_mut(self.number).semaphores.values(set, by.caller)?;
                 self.write_all(argument, &record)?;
             }
-            Command::Assign => self.ipc.semaphores.assign(Member { set, number }, low32(argument).cast_signed(), by)?,
+            Command::Assign => self.ipc.of_mut(self.number).semaphores.assign(Member { set, number }, low32(argument).cast_signed(), by)?,
             Command::AssignAll => {
-                let count = self.ipc.semaphores.count(set, Want::Write, by.caller)?;
+                let count = self.ipc.of_mut(self.number).semaphores.count(set, Want::Write, by.caller)?;
                 let record = self.read_all(argument, usize::try_from(len64(count).saturating_mul(2)).map_err(|_| Errno::Invalid)?)?;
-                self.ipc.semaphores.assign_all(set, &record, by)?;
+                self.ipc.of_mut(self.number).semaphores.assign_all(set, &record, by)?;
             }
         }
         Ok(0)

@@ -39,6 +39,11 @@ pub enum Export {
     WindowRect,
     /// GetClientRect。
     ClientRect,
+    /// LoadImageA か LoadImageW。
+    LoadImage {
+        /// W の関数か。
+        wide: bool,
+    },
     /// GetDlgItem。
     Item,
     /// MoveWindow。
@@ -51,6 +56,8 @@ pub enum Export {
     Focus,
     /// GetNextDlgTabItem。
     NextTabItem,
+    /// DestroyWindow。
+    Destroy,
     /// GetFocus。
     FocusedWindow,
     /// GetDlgCtrlID。
@@ -105,11 +112,14 @@ impl Export {
             Self::WindowRect => "GetWindowRect",
             Self::ClientRect => "GetClientRect",
             Self::Item => "GetDlgItem",
+            Self::LoadImage { wide: false } => "LoadImageA",
+            Self::LoadImage { wide: true } => "LoadImageW",
             Self::Move => "MoveWindow",
             Self::Show => "ShowWindow",
             Self::Position => "SetWindowPos",
             Self::Focus => "SetFocus",
             Self::NextTabItem => "GetNextDlgTabItem",
+            Self::Destroy => "DestroyWindow",
             Self::FocusedWindow => "GetFocus",
             Self::ControlId => "GetDlgCtrlID",
             Self::Enable => "EnableWindow",
@@ -147,11 +157,13 @@ impl Export {
             | Self::WindowRect
             | Self::ClientRect
             | Self::Item
+            | Self::LoadImage { .. }
             | Self::Move
             | Self::Show
             | Self::Position
             | Self::Focus
             | Self::NextTabItem
+            | Self::Destroy
             | Self::FocusedWindow
             | Self::ControlId
             | Self::Enable

@@ -5,8 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::{AltStack, Cause};
-use crate::userns::Ids;
+use super::{AltStack, words};
 
 /// レッドゾーンのバイト数。
 const REDZONE: u64 = 128;
@@ -22,8 +21,6 @@ pub const CONTEXT_AT: u64 = 8;
 pub const INFO_AT: u64 = 312;
 /// ucontext のバイト数 (止めるシグナルまで)。
 pub const CONTEXT_LEN: usize = 304;
-/// siginfo のバイト数。
-const INFO_LEN: usize = 128;
 /// sigcontext の汎用レジスタの数 (R8 から R15、RDI、RSI、RBP、RBX、RDX、RAX、RCX、RSP、RIP)。
 pub const GENERAL: usize = 17;
 /// ucontext の uc_flags (UC_SIGCONTEXT_SS と UC_STRICT_RESTORE_SS。XSAVE の無い CPU は UC_FP_XSTATE を持たない)。
@@ -62,7 +59,7 @@ impl Stacking {
     pub const fn place(self) -> Option<Place> {
         let below = self.pointer.wrapping_sub(REDZONE);
         let nested = self.stack.holds(self.pointer);
-        let entering = self.alternate && self.stack.enabled() && !self.stack.holds(below);
+        let entering = self.stack.enters(self.alternate, below);
         let top = if entering { self.stack.end() } else { below };
         let math = top.wrapping_sub(MATH) & !(MATH_ALIGN - 1);
         let frame = (math.wrapping_sub(FRAME) & !15).wrapping_sub(8);
@@ -100,11 +97,6 @@ pub struct UserContext {
     pub stack: [u8; 24],
     /// 配る前に止めていたシグナル。
     pub blocked: u64,
-}
-
-/// `words` の 8 バイトの並び。
-fn words(words: &[u64]) -> impl Iterator<Item = u8> {
-    words.iter().flat_map(|word| word.to_le_bytes())
 }
 
 impl UserContext {
@@ -146,38 +138,6 @@ impl UserContext {
         let context = Context { general, flags: word(176), code: half(184), stack_selector: half(190), error: word(192), trap: word(200), address: word(216), math: word(224) };
         UserContext { context, stack, blocked: word(296) }
     }
-}
-
-/// siginfo の並び。
-///
-/// # 契約
-/// - 後: 番号と原因の 128 バイト (64 ビットの並び)。利用者の番号は `users` で受ける側のもの @test(the_cause_is_written_as_siginfo)
-#[must_use]
-pub fn info(number: u8, cause: Cause, users: Ids) -> [u8; INFO_LEN] {
-    let (code, fields): (u32, [u64; 4]) = match cause {
-        Cause::Sent { process, user } => (0, [pair(process, users.seen(user)), 0, 0, 0]),
-        // (SI_TKILL は -6)
-        Cause::Directed { process, user } => (6_u32.wrapping_neg(), [pair(process, users.seen(user)), 0, 0, 0]),
-        // (SI_KERNEL)
-        Cause::Kernel => (0x80, [0; 4]),
-        Cause::Child { code, process, user, status, ticks } => (code, [pair(process, users.seen(user)), status.into(), ticks.into(), 0]),
-        // (ptrace の停止は、止まったプロセスの番号と利用者)
-        Cause::Trapped { code, process, user } => (code, [pair(process, users.seen(user)), 0, 0, 0]),
-        Cause::Fault { code, address } => (code, [address, 0, 0, 0]),
-        // (SI_TIMER は -2)
-        Cause::Timer { stamp, value, overrun } => (2_u32.wrapping_neg(), [pair(stamp.id, overrun), value, 0, 0]),
-    };
-    let mut out = [0; INFO_LEN];
-    let bytes = u32::from(number).to_le_bytes().into_iter().chain([0; 4]).chain(code.to_le_bytes()).chain([0; 4]).chain(words(&fields));
-    for (slot, byte) in out.iter_mut().zip(bytes) {
-        *slot = byte;
-    }
-    out
-}
-
-/// 二つの 32 ビットの欄を並べた 64 ビット。
-fn pair(low: u32, high: u32) -> u64 {
-    u64::from(high) << 32 | u64::from(low)
 }
 
 /// CPU の例外の後の、隠していない x87・SSE の例外 `pending` の si_code (FPE_FLT*)。

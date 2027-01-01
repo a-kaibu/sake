@@ -110,6 +110,8 @@ pub enum Verdict {
         user_data: u64,
         /// 成功なら答えを置かない。
         quiet: bool,
+        /// `operation` の記述子は、登録した表の枠の番号 (`IOSQE_FIXED_FILE`)。
+        fixed: bool,
     },
     /// 受け付けに失敗した。答えを置き、`SUBMIT_ALL` でなければ続きは受け付けない。
     Refused(Completion),
@@ -149,15 +151,7 @@ pub fn judge(entry: &Entry) -> Verdict {
         return Verdict::Done { completion: Completion { user_data: entry.user_data, result: 0, flags: 0 }, quiet };
     }
     match operation::prepare(entry, fixed) {
-        // (記述子は登録できないので、登録した記述子を指す要求の答えは EBADF。受け付けは続く)
-        Ok(operation) => {
-            if fixed && operation.takes_file() {
-                let result = Errno::BadDescriptor.number().cast_signed().wrapping_neg();
-                Verdict::Done { completion: Completion { user_data: entry.user_data, result, flags: 0 }, quiet: false }
-            } else {
-                Verdict::Perform { operation, user_data: entry.user_data, quiet }
-            }
-        }
+        Ok(operation) => Verdict::Perform { operation, user_data: entry.user_data, quiet, fixed: fixed && operation.takes_file() },
         Err(Unprepared::Invalid) => refused(Errno::Invalid),
         Err(Unprepared::BadDescriptor) => refused(Errno::BadDescriptor),
         Err(Unprepared::Unheld) => Verdict::Unheld(entry.opcode),
@@ -170,7 +164,7 @@ pub fn judge(entry: &Entry) -> Verdict {
 /// - 後: NOP・読み書き・fsync・close・ソケット・時間切れ・使えるのを待つことと、それらの取り消し @test(sake-linux-core uring::tests::judging::entries_are_judged_as_linux_does)
 #[must_use]
 pub const fn supported(opcode: u8) -> bool {
-    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | timeout::TIMEOUT | timeout::REMOVE | poll::ADD | poll::REMOVE | poll::CANCEL | network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT | network::CONNECT | network::SHUTDOWN)
+    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_FIXED | operation::WRITE_FIXED | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | timeout::TIMEOUT | timeout::REMOVE | poll::ADD | poll::REMOVE | poll::CANCEL | network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT | network::CONNECT | network::SHUTDOWN)
 }
 
 /// `IORING_REGISTER_PROBE` の答え。`struct io_uring_probe` の先頭 16 バイトと、続く 8 バイトずつの `wanted` 個までの操作。

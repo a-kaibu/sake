@@ -36,7 +36,7 @@ pub(super) use sake_user32_core::styles::WS_MAXIMIZE;
 pub use sake_user32_core::winframe::WS_EX_WINDOWEDGE;
 pub(super) use sake_user32_core::winframe::WS_EX_TOPMOST;
 use sake_user32_core::winframe::{FRAME_NEUTRAL_EX, Frames, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, window_frame};
-use sake_user32_core::sysmetrics::{self, SM_CXBORDER, SM_CXEDGE, SM_CXMAXTRACK, SM_CXMINTRACK, SM_CXVSCROLL, SM_CYCAPTION, SM_CYHSCROLL, SM_CYMAXTRACK, SM_CYMENU, SM_CYMINTRACK};
+use sake_user32_core::sysmetrics::{self, SM_CXBORDER, SM_CXEDGE, SM_CXMAXTRACK, SM_CXMINTRACK, SM_CYCAPTION, SM_CYMAXTRACK, SM_CYMENU, SM_CYMINTRACK};
 pub use sake_user32_core::spi::Once;
 pub use sake_user32_core::sysmetrics::{FirstUse, FrameEra, MetricsOnce};
 
@@ -81,15 +81,6 @@ pub fn insets(api: &'static str, era: FrameEra, styles: Styles, menu: bool) -> R
 const fn frames(era: FrameEra) -> Frames {
     let widths = Widths { border: SM_CXBORDER, dialog: FrameEra::dialog(), captioned: era.captioned(), sizing: FrameEra::sizing(), caption: CAPTION, menu: MENU };
     Frames { widths, edge: EDGE }
-}
-
-/// 縁の幅が `border` の、題名の欄のあるウィンドウの枠 (メニューの行は含まない)。
-///
-/// # 契約
-/// - 後: 縁は `border`、上はそれに題名の欄の高さを足したもの @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
-#[must_use]
-pub const fn captioned_insets(border: i32) -> Insets {
-    Insets { border, top: border.saturating_add(CAPTION), edge: 0 }
 }
 
 /// 動いている実行ファイルの枠の太さの決まり方。
@@ -278,7 +269,6 @@ pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
     }
 }
 
-pub(super) mod bars;
 #[cfg(kani)]
 mod proofs;
 mod screen;

@@ -15,9 +15,14 @@ use super::super::Winmm;
 use super::super::mci;
 use super::super::mcistring::{self, Talk};
 use sake_winmm_core::code::Code;
+use sake_winmm_core::effect::Effects;
+use sake_winmm_core::wave::run;
+use sake::win::step::ended;
 use sake_winmm_core::words::Order;
 use super::super::needs;
 use super::*;
+use sake_winmm_core::command::WaveCommand;
+use sake_winmm_core::wave::run::{Modes, Outcome};
 
 /// WAVE のファイルを読んで、装置を開き始める。
 ///
@@ -122,7 +127,10 @@ pub fn resumed(ctx: &mut Ctx<'_, '_, Winmm>, io: IoId) -> Result<Reply, End> {
 pub(super) fn started(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &Order) -> Result<Result<(), Code>, End> {
     let Order::Play(reach) = order else { return Err(state("play でない命令で鳴らした")) };
     talk.clear(ctx)?;
-    let result = play(ctx, id, *reach, None)?;
+    let result = match command(ctx, talk.api(), id, WaveCommand::Play(*reach), Modes::default())? {
+        Outcome::Done(result) => result,
+        Outcome::Value(_) => return Err(state("play が値を答えた")),
+    };
     if result.is_err() {
         drop_deck(ctx, id)?;
     }
@@ -157,11 +165,8 @@ pub fn open_empty(ctx: &mut Ctx<'_, '_, Winmm>, name: String) -> Result<u32, End
 /// - 後: 待っていた知らせを中断として届け、終わりを待つスレッドを起こし、装置が無い @test(sake::guests mciwave::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
 pub fn drop_deck(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
-    operate(ctx, id, |mut playing, now, effects| playing.close(now, effects))?;
-    let gone = ctx.dll_mut().decks.remove(id).ok_or(state("WAVE の装置が無い"))?;
-    if let Some(ended) = gone.ended {
-        let process = ctx.process();
-        ctx.env().kernel.release_object(process, ended)?;
-    }
-    Ok(())
+    let now = ctx.now();
+    let mut effects = Effects::default();
+    run::close(&mut ctx.dll_mut().decks, id, now, &mut effects).map_err(|halt| ended("mciSendCommandA", halt))?;
+    apply(ctx, effects)
 }

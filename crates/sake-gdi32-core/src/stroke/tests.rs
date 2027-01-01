@@ -1,8 +1,10 @@
 //! ペンの線と、走査した区間の塗りの画素。
 
 use proptest::prelude::*;
+use sake_num::Clamped as _;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::figure::{Figure, Spot};
+use sake_raster::gdi::map::{Mapping, Mode, Side, Tip};
 use sake_raster::gdi::wide::Uncut;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
@@ -13,6 +15,7 @@ use crate::canvas::fake::{Fake, dc};
 use crate::canvas::target;
 use crate::colorref::ColorRef;
 use crate::dash::Phase;
+use sake_geom::Size;
 use crate::ink::{Inked, Stroke, rop2};
 use crate::state::{Bitmap, Device, Format, Spare};
 use crate::surface::{Area, Rgb};
@@ -141,5 +144,24 @@ proptest! {
     fn every_uncut_reason_has_its_own_case(first in any::<bool>()) {
         let why = if first { Uncut::TooMany } else { Uncut::Undecided };
         prop_assert_eq!(uncut_case(why) == uncut_case(Uncut::TooMany), first);
+    }
+}
+
+proptest! {
+    /// 伸縮する写像の先は、平行移動だけの写像と太さ 0 のペンには無く、整数倍の拡大なら丸い端の CreatePen と幾何のペンで同じ。
+    #[test]
+    fn mapped_tips_are_decided_only_under_stretching(width in 1u32..100, times in 2i32..8, style in 0u32..8) {
+        let mut map = Mapping::INITIAL;
+        prop_assert_eq!(mapped_tip(&map, Shaped { style, width, ext: false }), None);
+        map.set_mode(Mode::Anisotropic, Size { width: 1024, height: 768 });
+        let window = map.set_extent(Side::Window, Size { width: 1, height: 1 }).is_ok();
+        let viewport = map.set_extent(Side::Viewport, Size { width: times, height: times }).is_ok();
+        prop_assert!(window && viewport);
+        let wide = width.saturating_mul(u32::clamped(times));
+        prop_assert_eq!(mapped_tip(&map, Shaped { style, width, ext: false }), Some(Tip::Width(wide)));
+        prop_assert_eq!(mapped_tip(&map, Shaped { style, width: 0, ext: false }), None);
+        let geometric = Shaped { style: 0x0001_0000, width, ext: true };
+        prop_assert_eq!(mapped_tip(&map, geometric), Some(Tip::Width(wide)));
+        prop_assert_eq!(mapped_tip(&map, Shaped { style: 0x0001_0100, width, ext: true }), None);
     }
 }
