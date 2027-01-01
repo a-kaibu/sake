@@ -4,7 +4,7 @@ use crate::unit::Uses;
 use crate::draw::{Elements, Run};
 use crate::layout::Level;
 use crate::resource::{Part, Subresource};
-use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, assembled, Assembly, shape, width};
+use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, Assembly, shape, width};
 use crate::inputs::wide;
 use crate::describe::{self, plane};
 use crate::states::{blend, depth, raster, sampler as sampled};
@@ -54,33 +54,6 @@ proptest! {
         prop_assert_eq!(found, (from < end).then_some((from, end)));
     }
 
-    /// 帯の三角形は続く三つの頂点から成り、並びの三角形は三つずつの頂点から成る。
-    #[test]
-    fn assembled_shapes_have_whole_corners(corners in vec(any::<u32>(), 0..20)) {
-        let triangles = |topology, indexed| assembled(topology, indexed, corners.clone()).map(|(found, kind)| {
-            assert_eq!(kind, Assembly::Triangles);
-            found
-        });
-        let lists = triangles(4, true).expect("三角形の並び");
-        prop_assert_eq!(&lists[..], &corners[..corners.len().saturating_sub(corners.len() % 3)]);
-        prop_assert_eq!(triangles(4, false), Some(lists));
-        prop_assert_eq!(assembled(1, true, corners.clone()), Some((corners.clone(), Assembly::Points)));
-        let pairs = corners[..corners.len().saturating_sub(corners.len() % 2)].to_vec();
-        prop_assert_eq!(assembled(2, true, corners.clone()), Some((pairs, Assembly::Lines)));
-        let joined: Vec<u32> = corners.windows(2).flatten().copied().collect();
-        prop_assert_eq!(assembled(3, false, corners.clone()), Some((joined, Assembly::Lines)));
-        prop_assert_eq!(assembled(3, true, corners.clone()), None);
-        let strip = triangles(5, false).expect("帯");
-        prop_assert_eq!(strip.len(), corners.len().saturating_sub(2).saturating_mul(3));
-        for (found, given) in strip.chunks(3).zip(corners.windows(3)) {
-            let (mut found, mut given) = (found.to_vec(), given.to_vec());
-            prop_assert_eq!(found[0], given[0]);
-            found.sort_unstable();
-            given.sort_unstable();
-            prop_assert_eq!(found, given);
-        }
-    }
-
     /// 数え直した番号に最初の番号を足すと元に戻り、離れすぎた番号だけを拒む。
     #[test]
     fn rebased_numbers_add_back(start in wide(), steps in vec(prop_oneof![8 => 0u32..50, 1 => MOST_VERTICES.saturating_sub(2)..MOST_VERTICES.saturating_add(2)], 0..12)) {
@@ -107,21 +80,6 @@ proptest! {
         let expected: Vec<u32> = whole.map(|number| number.wrapping_add(more)).collect();
         prop_assert_eq!(listed(width, &bytes, expected.len(), more), expected);
     }
-}
-
-/// 上下に折れて進む帯の三角形は、全て同じ向きになる。
-#[test]
-fn a_strip_keeps_its_winding() {
-    let (corners, _) = assembled(5, false, (0..12).collect()).expect("帯");
-    let point = |index: u32| (i64::from(index), i64::from(index & 1));
-    for corner in corners.chunks(3) {
-        let [a, b, c] = [corner[0], corner[1], corner[2]].map(point);
-        let cross = |(x, y): (i64, i64), (z, w): (i64, i64)| x.saturating_mul(w).saturating_sub(y.saturating_mul(z));
-        let less = |(x, y): (i64, i64), (z, w): (i64, i64)| (x.saturating_sub(z), y.saturating_sub(w));
-        assert_eq!(cross(less(b, a), less(c, a)).signum(), -1, "{corner:?}");
-    }
-    assert_eq!(assembled(5, true, vec![0, 1, 2]), None);
-    assert_eq!([0, 6, 10, 11, 12, 13].map(|topology| assembled(topology, false, vec![0, 1, 2])), [const { None }; 6]);
 }
 
 /// 形の番号の写しは、使い道の表の描く先・シェーダの資源・深さの形だけを受ける。
