@@ -1146,6 +1146,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphbi"
+about = "GDI+ の絵から作るアイコン (GdipCreateHICONFromBitmap) の欄と二つの面を測るゲスト (`guest/gdiphbi.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiplg"
 about = "GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。"
 golden = true
