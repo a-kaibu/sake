@@ -71,7 +71,8 @@ mod tests {
                 let made = Bias { units, clamp, slope, step }.amount(deepest, [0.25, -0.5]);
                 prop_assert!(clamp <= 0.0 || made <= clamp);
                 prop_assert!(clamp >= 0.0 || made >= clamp);
-                prop_assert!(Bias { units: 0, clamp, slope: 0.0, step }.amount(deepest, [0.25, -0.5]) == 0.0);
+                let none = Bias { units: 0, clamp, slope: 0.0, step }.amount(deepest, [0.25, -0.5]);
+                prop_assert!(none == 0.0);
             }
         }
     }

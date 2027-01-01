@@ -242,7 +242,7 @@ pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, (cull, clips, bi
 
 #[cfg(test)]
 mod tests {
-    use super::{Corner, Cull, Viewport, faces};
+    use super::{Bias, Corner, Cull, Viewport, faces};
 
     /// 切った三角形は、切らない大きな範囲の三角形の、範囲の中の画素をちょうど一度ずつ覆う。
     #[test]
