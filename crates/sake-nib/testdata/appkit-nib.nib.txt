@@ -51,7 +51,7 @@ class 25 NSNumber fallbacks []
 4 NSString
     NS.bytes 8 bytes 4f776e6572
 5 NSMutableSet
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 6
 6 NSWindowTemplate
     NSWindowStyleMask 0 3
@@ -66,7 +66,7 @@ class 25 NSNumber fallbacks []
     NSWindowView 10 11
     NSScreenRect 10 43
     NSMaxSize 10 44
-    NSWindowIsRestorable 5 False
+    NSWindowIsRestorable 5 True
     NSMinFullScreenContentSize 10 45
     NSMaxFullScreenContentSize 10 45
 7 NSString
@@ -83,12 +83,12 @@ class 25 NSNumber fallbacks []
     NSvFlags 1 296
     NSSubviews 10 12
     NSFrameSize 10 42
-    NSViewWantsBestResolutionOpenGLSurface 5 False
+    NSViewWantsBestResolutionOpenGLSurface 5 True
     IBNSSafeAreaLayoutGuide 9 None
     IBNSLayoutMarginsGuide 9 None
     IBNSClipsToBounds 0 0
 12 NSMutableArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 13
     UINibEncoderEmptyKey 10 20
     UINibEncoderEmptyKey 10 32
@@ -99,18 +99,18 @@ class 25 NSNumber fallbacks []
     NSvFlags 1 296
     NSFrame 10 14
     NSSuperview 10 11
-    NSViewWantsBestResolutionOpenGLSurface 5 False
+    NSViewWantsBestResolutionOpenGLSurface 5 True
     NSHuggingPriority 10 15
     IBNSSafeAreaLayoutGuide 9 None
     IBNSLayoutMarginsGuide 9 None
     IBNSClipsToBounds 0 0
-    NSEnabled 5 False
+    NSEnabled 5 True
     NSCell 10 16
-    NSAllowsLogicalLayoutDirection 4 True
+    NSAllowsLogicalLayoutDirection 4 False
     NSControlSize 0 0
-    NSControlContinuous 4 True
-    NSControlRefusesFirstResponder 4 True
-    NSControlUsesSingleLineMode 4 True
+    NSControlContinuous 4 False
+    NSControlRefusesFirstResponder 4 False
+    NSControlUsesSingleLineMode 4 False
     NSControlTextAlignment 0 2
     NSControlLineBreakMode 0 0
     NSControlWritingDirection 3 -1
@@ -148,25 +148,25 @@ class 25 NSNumber fallbacks []
     NSvFlags 1 296
     NSFrame 10 21
     NSSuperview 10 11
-    NSViewWantsBestResolutionOpenGLSurface 5 False
+    NSViewWantsBestResolutionOpenGLSurface 5 True
     IBNSSafeAreaLayoutGuide 9 None
     IBNSLayoutMarginsGuide 9 None
     IBNSClipsToBounds 0 0
-    NSEnabled 5 False
+    NSEnabled 5 True
     NSCell 10 22
-    NSAllowsLogicalLayoutDirection 4 True
+    NSAllowsLogicalLayoutDirection 4 False
     NSControlSize 0 0
-    NSControlContinuous 4 True
-    NSControlRefusesFirstResponder 4 True
-    NSControlUsesSingleLineMode 4 True
+    NSControlContinuous 4 False
+    NSControlRefusesFirstResponder 4 False
+    NSControlUsesSingleLineMode 4 False
     NSControlTextAlignment 0 4
     NSControlLineBreakMode 0 0
     NSControlWritingDirection 3 -1
     NSControlSendActionMask 0 4
     NSTextFieldAlignmentRectInsetsVersion 0 2
-    NSAllowsWritingTools 5 False
-    NSTextFieldAllowsWritingToolsAffordance 4 True
-    NS.resolvesNaturalAlignmentWithBaseWritingDirection 4 True
+    NSAllowsWritingTools 5 True
+    NSTextFieldAllowsWritingToolsAffordance 4 False
+    NS.resolvesNaturalAlignmentWithBaseWritingDirection 4 False
 21 NSString
     NS.bytes 8 bytes 7b7b32302c203132307d2c207b3230302c2032327d7d
 22 NSTextFieldCell
@@ -175,13 +175,13 @@ class 25 NSNumber fallbacks []
     NSContents 10 23
     NSSupport 10 24
     NSControlView 10 20
-    NSDrawsBackground 5 False
+    NSDrawsBackground 5 True
     NSTextColor 10 26
 23 NSString
     NS.bytes 8 bytes 68656c6c6f
 24 NSFont
     NSName 10 25
-    NSFontUsesAppearanceFontSize 5 False
+    NSFontUsesAppearanceFontSize 5 True
     NSSize 7 12.0
     NSfFlags 1 273
 25 NSString
@@ -213,25 +213,25 @@ class 25 NSNumber fallbacks []
     NSvFlags 1 296
     NSFrame 10 33
     NSSuperview 10 11
-    NSViewWantsBestResolutionOpenGLSurface 5 False
+    NSViewWantsBestResolutionOpenGLSurface 5 True
     IBNSSafeAreaLayoutGuide 9 None
     IBNSLayoutMarginsGuide 9 None
     IBNSClipsToBounds 0 0
-    NSEnabled 5 False
+    NSEnabled 5 True
     NSCell 10 34
-    NSAllowsLogicalLayoutDirection 4 True
+    NSAllowsLogicalLayoutDirection 4 False
     NSControlSize 0 0
-    NSControlContinuous 4 True
-    NSControlRefusesFirstResponder 4 True
-    NSControlUsesSingleLineMode 4 True
+    NSControlContinuous 4 False
+    NSControlRefusesFirstResponder 4 False
+    NSControlUsesSingleLineMode 4 False
     NSControlTextAlignment 0 4
     NSControlLineBreakMode 0 0
     NSControlWritingDirection 3 -1
     NSControlSendActionMask 0 4
     NSTextFieldAlignmentRectInsetsVersion 0 2
-    NSAllowsWritingTools 5 False
-    NSTextFieldAllowsWritingToolsAffordance 4 True
-    NS.resolvesNaturalAlignmentWithBaseWritingDirection 4 True
+    NSAllowsWritingTools 5 True
+    NSTextFieldAllowsWritingToolsAffordance 4 False
+    NS.resolvesNaturalAlignmentWithBaseWritingDirection 4 False
 33 NSString
     NS.bytes 8 bytes 7b7b32302c203136307d2c207b3130302c2031377d7d
 34 NSTextFieldCell
@@ -249,17 +249,17 @@ class 25 NSNumber fallbacks []
     NSvFlags 1 296
     NSFrame 10 37
     NSSuperview 10 11
-    NSViewWantsBestResolutionOpenGLSurface 5 False
+    NSViewWantsBestResolutionOpenGLSurface 5 True
     IBNSSafeAreaLayoutGuide 9 None
     IBNSLayoutMarginsGuide 9 None
     IBNSClipsToBounds 0 0
-    NSEnabled 5 False
+    NSEnabled 5 True
     NSCell 10 38
-    NSAllowsLogicalLayoutDirection 4 True
+    NSAllowsLogicalLayoutDirection 4 False
     NSControlSize 0 0
-    NSControlContinuous 4 True
-    NSControlRefusesFirstResponder 4 True
-    NSControlUsesSingleLineMode 4 True
+    NSControlContinuous 4 False
+    NSControlRefusesFirstResponder 4 False
+    NSControlUsesSingleLineMode 4 False
     NSControlTextAlignment 0 4
     NSControlLineBreakMode 0 0
     NSControlWritingDirection 3 -1
@@ -297,7 +297,7 @@ class 25 NSNumber fallbacks []
 45 NSString
     NS.bytes 8 bytes 7b302c20307d
 46 NSMutableArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 47
     UINibEncoderEmptyKey 10 49
     UINibEncoderEmptyKey 10 51
@@ -327,15 +327,15 @@ class 25 NSNumber fallbacks []
     NSLabel 10 52
 54 NSMenuItem
     NSMenu 10 77
-    NSAllowsKeyEquivalentLocalization 5 False
-    NSAllowsKeyEquivalentMirroring 5 False
+    NSAllowsKeyEquivalentLocalization 5 True
+    NSAllowsKeyEquivalentMirroring 5 True
     NSTitle 10 55
     NSKeyEquiv 10 56
     NSKeyEquivModMask 2 1048576
     NSMnemonicLoc 2 2147483647
     NSOnImage 10 57
     NSMixedImage 10 62
-    NSHiddenInRepresentation 4 True
+    NSHiddenInRepresentation 4 False
 55 NSString
     NS.bytes 8 bytes 4f70656e
 56 NSString
@@ -369,7 +369,7 @@ class 25 NSNumber fallbacks []
 65 NSString
     NS.bytes 8 bytes 7b31382c20347d
 66 NSArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 67
     UINibEncoderEmptyKey 10 6
     UINibEncoderEmptyKey 10 11
@@ -403,12 +403,12 @@ class 25 NSNumber fallbacks []
 72 NSString
     NS.bytes 8 bytes 4d61696e204d656e75
 73 NSMutableArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 74
 74 NSMenuItem
     NSMenu 10 71
-    NSAllowsKeyEquivalentLocalization 5 False
-    NSAllowsKeyEquivalentMirroring 5 False
+    NSAllowsKeyEquivalentLocalization 5 True
+    NSAllowsKeyEquivalentMirroring 5 True
     NSTitle 10 75
     NSKeyEquiv 10 9
     NSKeyEquivModMask 2 1048576
@@ -418,7 +418,7 @@ class 25 NSNumber fallbacks []
     NSAction 10 76
     NSTarget 10 77
     NSSubmenu 10 77
-    NSHiddenInRepresentation 4 True
+    NSHiddenInRepresentation 4 False
 75 NSString
     NS.bytes 8 bytes 46696c65
 76 NSString
@@ -427,12 +427,12 @@ class 25 NSNumber fallbacks []
     NSTitle 10 75
     NSMenuItems 10 78
 78 NSMutableArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 54
 79 NSString
     NS.bytes 8 bytes 5f4e534d61696e4d656e75
 80 NSArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 2
     UINibEncoderEmptyKey 10 2
     UINibEncoderEmptyKey 10 6
@@ -449,7 +449,7 @@ class 25 NSNumber fallbacks []
     UINibEncoderEmptyKey 10 74
     UINibEncoderEmptyKey 10 77
 81 NSArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 2
     UINibEncoderEmptyKey 10 67
     UINibEncoderEmptyKey 10 6
@@ -471,7 +471,7 @@ class 25 NSNumber fallbacks []
     UINibEncoderEmptyKey 10 51
     UINibEncoderEmptyKey 10 53
 82 NSArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
     UINibEncoderEmptyKey 10 83
     UINibEncoderEmptyKey 10 84
     UINibEncoderEmptyKey 10 85
@@ -533,6 +533,6 @@ class 25 NSNumber fallbacks []
 102 NSNumber
     NS.intval 0 20
 103 NSMutableArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
 104 NSArray
-    NSInlinedValue 5 False
+    NSInlinedValue 5 True
