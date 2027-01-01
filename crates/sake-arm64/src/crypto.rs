@@ -5,7 +5,7 @@ mod sha;
 
 use crate::bits::{low32, low64, wide128};
 
-pub use self::aes::{decrypt, encrypt, mix, unmix};
+pub use self::aes::{decrypt, encrypt, mix, restore, substitute, unmix};
 pub use self::sha::{
     sha1_choose, sha1_majority, sha1_parity, sha1_rotate, sha1_schedule0, sha1_schedule1, sha256_high, sha256_low, sha256_schedule0,
     sha256_schedule1,

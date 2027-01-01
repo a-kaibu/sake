@@ -1,5 +1,7 @@
 //! AES (FIPS 197) の置き換え・行の並べ替え・列の混ぜ合わせ。状態の i 番目のバイトは、レジスタの下から i 番目である。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::{Two, pack, words};
 
 /// GF(2^8) で x を掛ける (法の多項式は x^8 + x^4 + x^3 + x + 1)。
@@ -35,14 +37,42 @@ const fn reciprocal(value: u8) -> u8 {
 }
 
 /// 置き換え (SubBytes) の一つの値: 逆数を、仕様のアフィン変換に通す。
-const fn substitute(value: u8) -> u8 {
+///
+/// # 契約
+/// - 後: FIPS 197 の S-box の値 @test(sake-arm64::arm64 crypto::the_substitutions_undo_each_other)
+#[must_use]
+pub const fn substitute(value: u8) -> u8 {
     let inverse = reciprocal(value);
     inverse ^ inverse.rotate_left(1) ^ inverse.rotate_left(2) ^ inverse.rotate_left(3) ^ inverse.rotate_left(4) ^ 0x63
 }
 
 /// 逆の置き換え (InvSubBytes) の一つの値: アフィン変換を戻してから、逆数を取る。
-const fn restore(value: u8) -> u8 {
+///
+/// # 契約
+/// - 後: [`substitute`] の逆 @test(sake-arm64::arm64 crypto::the_substitutions_undo_each_other)
+#[must_use]
+pub const fn restore(value: u8) -> u8 {
     reciprocal(value.rotate_left(1) ^ value.rotate_left(3) ^ value.rotate_left(6) ^ 0x05)
+}
+
+/// 0 から 255 のそれぞれを置き換えた表 (`backward` なら逆の置き換え)。参照実行器の 1 バイトが逆数の計算にならないようにする。
+const fn table(backward: bool) -> [u8; 256] {
+    let mut table = [0; 256];
+    let (mut rest, mut value): (&mut [u8], u8) = (&mut table, 0);
+    while let Some((slot, after)) = rest.split_first_mut() {
+        *slot = if backward { restore(value) } else { substitute(value) };
+        value = value.wrapping_add(1);
+        rest = after;
+    }
+    table
+}
+
+/// 置き換えの表と、逆の表。
+const TABLES: [[u8; 256]; 2] = [table(false), table(true)];
+
+/// 状態の全てのバイトを `table` で置き換える。
+fn replaced(state: [u8; 16], table: &[u8; 256]) -> u128 {
+    u128::from_le_bytes(state.map(|byte| table.get(usize::from(byte)).copied().absent(Absent::PastEnd, 0)))
 }
 
 /// 行 r を左へ r バイト回す (ShiftRows)。状態は列ごとに 4 バイトずつ並ぶ。
@@ -77,7 +107,8 @@ fn columns(value: u128, factors: [u8; 4]) -> u128 {
 /// - 後: ShiftRows と SubBytes を `d ^ n` に施した値 @test(sake-arm64::arm64 crypto::aes_matches_the_worked_example_of_fips_197)
 #[must_use]
 pub fn encrypt(registers: Two) -> u128 {
-    u128::from_le_bytes(shift_rows((registers.d ^ registers.n).to_le_bytes()).map(substitute))
+    let [forward, _] = &TABLES;
+    replaced(shift_rows((registers.d ^ registers.n).to_le_bytes()), forward)
 }
 
 /// 鍵 `n` を状態 `d` に足して、逆に行をずらし、逆に置き換える (AESD)。
@@ -86,7 +117,8 @@ pub fn encrypt(registers: Two) -> u128 {
 /// - 後: InvShiftRows と InvSubBytes を `d ^ n` に施した値 @test(sake-arm64::arm64 crypto::aes_decryption_undoes_encryption)
 #[must_use]
 pub fn decrypt(registers: Two) -> u128 {
-    u128::from_le_bytes(unshift_rows((registers.d ^ registers.n).to_le_bytes()).map(restore))
+    let [_, backward] = &TABLES;
+    replaced(unshift_rows((registers.d ^ registers.n).to_le_bytes()), backward)
 }
 
 /// 列を混ぜる (AESMC)。

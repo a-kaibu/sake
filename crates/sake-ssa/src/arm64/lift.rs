@@ -44,7 +44,6 @@ pub const fn reach(inst: Inst) -> Reach {
         Inst::System(
             System::InvalidateCode(_),
         )
-        | Inst::Crypto(_)
         | Inst::SupervisorCall(_)
         | Inst::Breakpoint(_) => Reach::Before(Stop::Unlifted),
         Inst::Float(inst) => inside(float::lifted(inst)),
@@ -79,6 +78,7 @@ pub const fn reach(inst: Inst) -> Reach {
         | Inst::Memory(_)
         | Inst::Vector(_)
         | Inst::Arrange(_)
+        | Inst::Crypto(_)
         | Inst::System(
             System::Hint(_)
             | System::Barrier(_)

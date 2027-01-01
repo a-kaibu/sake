@@ -2,8 +2,8 @@
 
 use proptest::prelude::*;
 use sake_arm64::crypto::{
-    Factors, Three, Two, decrypt, encrypt, mix, polynomial_multiply, sha1_rotate, sha1_schedule0, sha1_schedule1, sha256_schedule0,
-    sha256_schedule1, unmix,
+    Factors, Three, Two, decrypt, encrypt, mix, polynomial_multiply, restore, sha1_rotate, sha1_schedule0, sha1_schedule1, sha256_schedule0,
+    sha256_schedule1, substitute, unmix,
 };
 use sake_arm64::state::Vreg;
 
@@ -127,6 +127,12 @@ fn aes_matches_the_worked_example_of_fips_197() {
 }
 
 proptest! {
+    #[test]
+    fn the_substitutions_undo_each_other(value: u8) {
+        prop_assert_eq!(restore(substitute(value)), value);
+        prop_assert_eq!(substitute(restore(value)), value);
+    }
+
     /// AESD・AESIMC は AESE・AESMC を戻す。
     #[test]
     fn aes_decryption_undoes_encryption(state: u128, key: u128) {
