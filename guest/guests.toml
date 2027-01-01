@@ -2672,6 +2672,12 @@ codepage = 1252
 translated = "Western"
 
 [[guest]]
+name = "iconcolor"
+about = "色のある資源のアイコンの DrawIcon のゲスト (`guest/iconcolor.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "oemchar"
 about = "OEM の文字と ANSI の文字の変換のゲスト (`guest/oemchar.c`)。"
 golden = true
@@ -18718,6 +18724,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "verlangpick"
+about = "版の情報の言語の選び方と、読めないファイルの版の情報の問い合わせのゲスト (`guest/verlangpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64verlangpick"
+about = "guest/verlangpick.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18982,6 +19003,13 @@ name = "regwowhandle"
 about = "開いた取っ手を親にした WOW64 の見え方の印のゲスト (`guest/regwowhandle.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "scaleshape"
+about = "整数倍でない写像の下の図形の画素を書くゲスト (`guest/scaleshape.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
 
 [[guest]]
 name = "dwhdc"

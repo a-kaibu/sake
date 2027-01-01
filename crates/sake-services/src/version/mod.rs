@@ -9,6 +9,7 @@ use sake::win::kernel32::needs::exe_file_name;
 use sake::win::step::Guest;
 use sake_winapi::args::{Ansi, Wide};
 use sake_kernel32_core::language::calls::{ver_language_name_a, ver_language_name_w};
+use sake_winfiles::directories::Directories as _;
 use sake_save::Save;
 use sake_user32::desk::Desk;
 use sake_version_core::calls::{Querying, query_value_a, query_value_w};
@@ -46,7 +47,8 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Version>) -> Querying<'a> {
 
 /// ファイルの版の情報の関数が借りる状態。
 fn files<'a>(ctx: &'a mut Ctx<'_, '_, Version>) -> Files<'a> {
-    let info = OwnInfo::of(ctx.core().image_base(), ctx.core().own_resources());
+    let page = ctx.code_page();
+    let info = OwnInfo::of(ctx.core().image_base(), ctx.core().own_resources(), page);
     let file = HostPath::new(vec![Wtf8::from(exe_file_name(&ctx.base()))]).folded();
     Files { names: ctx, own: Own { file, info } }
 }
