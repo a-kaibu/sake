@@ -174,7 +174,7 @@ pub fn write() -> Result<bool, String> {
                 Choice::Some(proofs) => proofs.len(),
             },
             c_proofs: proof::select_c(change, &repo)?.len(),
-            flux: if again.flux { Choice::All } else { flux::select(change, &repo)? },
+            flux: if again.flux { Choice::All } else { flux::select(change, &repo, &git::users(change, &repo)?)? },
             guests: {
                 let compared = compared(change, &repo)?;
                 Compared { native: again.guests_added(compared.native), hosted: compared.hosted }

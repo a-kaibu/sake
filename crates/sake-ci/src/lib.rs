@@ -8,6 +8,7 @@ pub mod broken;
 pub mod change;
 pub mod code;
 pub mod flux;
+pub mod flux_shared;
 pub mod guests;
 pub mod hourly;
 pub mod jobs;

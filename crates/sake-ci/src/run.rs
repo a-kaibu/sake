@@ -248,7 +248,10 @@ pub fn refinements(base: Option<&str>) -> Result<bool, String> {
     let repo = git::repo()?;
     let chosen = match base {
         None => Choice::All,
-        Some(base) => flux::select(&git::change(base)?, &repo)?,
+        Some(base) => {
+            let change = git::change(base)?;
+            flux::select(&change, &repo, &git::users(&change, &repo)?)?
+        }
     };
     let (packages, flags) = match &chosen {
         Choice::All => (flux::packages(&repo)?, ""),
