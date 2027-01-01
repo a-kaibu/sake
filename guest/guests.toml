@@ -15718,6 +15718,11 @@ about = "IDirect3DTexture2::Load の、大きさ・形式・場所・パレッ�
 golden = true
 
 [[guest]]
+name = "ddtexdxt"
+about = "IDirect3DTexture2::Load の DXT テクスチャのゲスト (`guest/ddtexdxt.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d6mode"
 about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
 golden = true
