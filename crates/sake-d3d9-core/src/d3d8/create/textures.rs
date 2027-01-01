@@ -16,6 +16,14 @@ use crate::d3d8::update::Layout;
 /// 立体のテクスチャの、測った一辺の限り。
 const VOLUME_EXTENT: u32 = 2049;
 
+/// CheckDeviceFormat は受けるが、画素の並びと作る呼び出しの答えを測っていない形式 (91・92・AYUV) か。
+///
+/// # 契約
+/// - 後: その三つだけ真 @test(super::tests::only_a_makeable_thing_is_asked_for)
+pub(crate) const fn unformed(format: u32) -> bool {
+    matches!(format, 91 | 92 | 0x5655_5941)
+}
+
 /// 使い道と置き場所と形式で作れるか。
 ///
 /// # 契約
@@ -35,6 +43,9 @@ fn allowed(tables: &Tables, form: Form) -> Result<bool, Halt> {
     let flat = form.layout == Layout::Flat;
     if matches!(format, 35 | 36 | 81 | 110..=116) && (flat || (placed, pool) == (true, POOL_MANAGED)) {
         return Ok(placed && pool == POOL_DEFAULT);
+    }
+    if placed && unformed(format) {
+        return Err(unmeasured());
     }
     let known = tables.creatable(Wanted { usage: form.rendered(), resource: form.layout.resource(), format });
     if !placed {

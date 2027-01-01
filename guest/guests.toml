@@ -6593,6 +6593,11 @@ about = "元の段が少ない組や Lock している段の UpdateTexture を�
 golden = true
 
 [[guest]]
+name = "d3d8newtex"
+about = "動的なテクスチャの Lock の旗を測る Direct3D 8 のゲスト (`guest/d3d8newtex.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -9858,6 +9863,11 @@ codepage = 1252
 [[guest]]
 name = "d3d7twice"
 about = "一つの DirectDraw の本体に IDirect3D7 を何度も問い合わせるゲスト (`guest/d3d7twice.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "d3d7halfmt"
+about = "Direct3D 7 の HAL の装置の明るさとアルファだけのテクスチャを確かめるゲスト (`guest/d3d7halfmt.c`)。"
 golden = true
 
 [[guest]]

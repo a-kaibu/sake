@@ -15,10 +15,10 @@ use sake_tablegen::{UNTOUCHED, after, commas, hex, put_tables};
 const DISPLAY: [u32; 7] = [22, 21, 23, 24, 25, 26, 20];
 /// guest/d3d8caps.c の `depths` の形式。
 const DEPTHS: [u32; 7] = [80, 73, 77, 75, 79, 71, 70];
-/// guest/d3d8caps.c の `uses` の (使い道、資源の種類)。
-const USES: [(u32, u32); 17] = [
-    (0, 3), (0, 1), (0, 5), (0, 4), (0, 2), (0, 6), (0, 7), (1, 1), (1, 3), (1, 5), (2, 1), (2, 3), (0x200, 3), (0x200, 1), (0x4000, 3), (1, 4), (0x400, 3),
-];
+/// guest/d3d8caps.c の `usages` の使い道。資源の種類 1 から 7 のそれぞれと組にした順に並ぶ。
+const USAGES: [u32; 12] = [0, 1, 2, 3, 8, 0x10, 0x100, 0x200, 0x201, 0x202, 0x400, 0x4000];
+/// 資源の種類の数。
+const RESOURCES: u32 = 7;
 /// D3DCAPS8 の語の数。
 const CAPS: usize = 53;
 /// 測った標本の数 (0 から 17)。
@@ -37,17 +37,36 @@ fn modes(golden: &str) -> Result<Vec<String>, String> {
     if usize::try_from(hex(count)?).ok() == Some(found.len()) { Ok(found) } else { Err(format!("mode の行が modes の数 {count} と違う")) }
 }
 
+/// `checks` の行の答えの並びを、違うものだけの表と、その番号を引く行に分ける。同じ並びを行の数だけ書くと、Flux の検査が終わらない。
+fn shared(lines: &[String]) -> Result<(Vec<String>, Vec<String>), String> {
+    let mut rows: Vec<String> = Vec::new();
+    let mut entries = Vec::new();
+    for line in lines {
+        let (key, answers) = line.split_once(", [").and_then(|(key, rest)| Some((key, rest.strip_suffix("])")?))).ok_or_else(|| format!("答えの並びの無い行: {line}"))?;
+        let row = format!("[{answers}]");
+        let at = rows.iter().position(|known| *known == row).unwrap_or_else(|| {
+            rows.push(row);
+            rows.len().saturating_sub(1)
+        });
+        entries.push(format!("{key}, FORMAT_ROWS[{at}])"));
+    }
+    Ok((rows, entries))
+}
+
 /// guest/d3d8caps.golden (`golden`) と guest/d3d8init.golden (`init`) から表を作る。
 pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     let mut out = String::new();
-    put_subjects(&mut out, golden, (&DISPLAY, &DEPTHS, &USES))?;
-    let (shown, depth, uses) = (DISPLAY.len(), DEPTHS.len(), USES.len());
-    let tables: [(&str, &str, String, Vec<String>); 8] = [
+    let pairs: Vec<(u32, u32)> = USAGES.iter().flat_map(|usage| (1..=RESOURCES).map(|resource| (*usage, resource))).collect();
+    put_subjects(&mut out, golden, (&DISPLAY, &DEPTHS, &pairs))?;
+    let (shown, depth, uses) = (DISPLAY.len(), DEPTHS.len(), pairs.len());
+    let (rows, formats) = shared(&checks(golden, "format.0x", uses)?)?;
+    let tables: [(&str, &str, String, Vec<String>); 9] = [
         ("旗ごとの D3DADAPTER_IDENTIFIER8。", "pub(super) static IDENTIFIERS", "Identifier<2>".to_owned(), identifiers(golden, 2)?),
         ("X8R8G8B8 の表示の形の幅・高さ・更新の速さ。", "static MODES", "[u32; 3]".to_owned(), modes(golden)?),
         ("装置の種類ごとの GetDeviceCaps。", "static ADAPTER_CAPS", "Caps".to_owned(), caps(golden, CAPS)?),
         ("CheckDeviceType の、装置の種類とアダプターの形式ごとの、DISPLAY_FORMATS の順の全画面と窓の答え。", "static TYPES", format!("((u32, u32), [[Answer; 2]; {shown}])"), types(golden, shown)?),
-        ("CheckDeviceFormat の、装置の種類とアダプターの形式と形式ごとの、USES の順の答え。", "static FORMATS", format!("((u32, u32, u32), [Answer; {uses}])"), checks(golden, "format.0x", uses)?),
+        ("CheckDeviceFormat の、違う答えの並び (USES の順)。", "const FORMAT_ROWS", format!("[Answer; {uses}]"), rows),
+        ("CheckDeviceFormat の、装置の種類とアダプターの形式と形式ごとの、USES の順の答え。", "static FORMATS", format!("((u32, u32, u32), [Answer; {uses}])"), formats),
         ("CheckDepthStencilMatch の、装置の種類とアダプターの形式と描く先の形式ごとの、DEPTH_FORMATS の順の答え。", "static DEPTHS", format!("((u32, u32, u32), [Answer; {depth}])"), checks(golden, "depth.0x", depth)?),
         ("CheckDeviceMultiSampleType の、装置の種類と形式と窓か (1) ごとの、標本の数の順の答え。", "static SAMPLES", format!("((u32, u32, u32), [Answer; {COUNTS}])"), checks(golden, "samples.0x", COUNTS)?),
         ("振る舞いの旗ごとの、HAL の D3DCAPS8 と違う語の番号と値。", "static DEVICE_CAPS", "(u32, &[(usize, u32)])".to_owned(), devices(init)?),
