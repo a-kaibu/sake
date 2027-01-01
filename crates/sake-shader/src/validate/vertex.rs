@@ -3,13 +3,16 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::registers::{File, Source, Target, plural, starred};
+use super::defines::Defines;
 use super::{CALL, CRS, DCL, DEF, DEFI, ENDIF, ENDLOOP, IF, LABEL, LOOP, RET, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
 mod arithmetic;
+mod outside;
+mod conditions;
 mod calls;
-mod defines;
 mod flow;
 pub use calls::Subroutines;
 pub use flow::Flow;
+pub(in crate::validate) use conditions::{boolean_condition, if_condition, loop_faults, repeat_count};
 mod registers;
 
 /// 頂点シェーダーの版。
@@ -19,6 +22,8 @@ pub enum Edition {
     One,
     /// vs_2_0。
     Two,
+    /// vs_2_x (流れの命令と述語は `extended` が見る)。
+    Extended,
 }
 
 /// 書く先を a0 にする mova。
@@ -60,17 +65,21 @@ impl Edition {
             (MOV, _) => (1, Reads::Same, 1),
             (0x02 | 0x05 | 0x0A..=0x0D, _) => (2, Reads::Same, 1),
             (0x04, _) => (3, Reads::Same, 1),
-            (0x06 | 0x07, _) | (0x0E | 0x0F, Edition::Two) => (1, Reads::Scalar, 1),
+            (0x06 | 0x07, _) | (0x0E | 0x0F, Edition::Two | Edition::Extended) => (1, Reads::Scalar, 1),
             (0x0E | 0x0F, Edition::One) => (1, Reads::Scalar, 10),
             (0x08, _) => (2, Reads::Three, 1),
             (0x09, _) => (2, Reads::Four, 1),
-            (0x10, Edition::Two) => (1, Reads::Within(15), 3),
-            (0x11, Edition::Two) => (2, Reads::Within(15), 1),
-            (LRP, Edition::Two) => (3, Reads::Same, 2),
-            (0x13 | 0x23 | MOVA, Edition::Two) => (1, Reads::Same, 1),
-            (POW, Edition::Two) => (2, Reads::Scalar, 3),
-            (CRS, Edition::Two) => (2, Reads::Within(7), 2),
-            (NRM, Edition::Two) => (1, Reads::Three, 3),
+            (0x10, Edition::Two | Edition::Extended) => (1, Reads::Within(15), 3),
+            (0x11, Edition::Two | Edition::Extended) => (2, Reads::Within(15), 1),
+            (LRP, Edition::Two | Edition::Extended) => (3, Reads::Same, 2),
+            (0x13 | 0x23 | MOVA, Edition::Two | Edition::Extended) => (1, Reads::Same, 1),
+            (POW, Edition::Two | Edition::Extended) => (2, Reads::Scalar, 3),
+            (CRS, Edition::Two | Edition::Extended) => (2, Reads::Within(7), 2),
+            (NRM, Edition::Two | Edition::Extended) => (1, Reads::Three, 3),
+            (0x14, Edition::Extended) => (2, Reads::Four, 4),
+            (0x17, Edition::Extended) => (2, Reads::Three, 3),
+            (0x22, Edition::Extended) => (3, Reads::Within(15), 3),
+            (0x4E | 0x4F, Edition::Extended) => (1, Reads::Scalar, 1),
             _ => return None,
         };
         Some(Shape { sources, reads, slots })
@@ -97,7 +106,7 @@ impl Edition {
 ///
 /// # 契約
 /// - 後: 同じ文の二つの誤り @test(sake::guests d3d9flow::the_default_host_matches_windows)
-fn second_out_of_range(index: u32) -> Vec<Fault> {
+pub(super) fn second_out_of_range(index: u32) -> Vec<Fault> {
     let text = format!("Invalid reg num: {index} for second source param. Max allowed for this type is 15.");
     vec![Fault::new(0x2AA, text.clone()), Fault::new(0x169, text)]
 }
@@ -106,7 +115,7 @@ fn second_out_of_range(index: u32) -> Vec<Fault> {
 ///
 /// # 契約
 /// - 後: 同じ文の二つの誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-fn out_of_range(index: u32, most: u32) -> Vec<Fault> {
+pub(super) fn out_of_range(index: u32, most: u32) -> Vec<Fault> {
     let text = format!("Invalid reg num: {index} for first source param. Max allowed for this type is {most}.");
     vec![Fault::new(0x2AA, text.clone()), Fault::new(0x169, text)]
 }
@@ -124,20 +133,20 @@ pub struct Vertex {
     inputs: [u32; 16],
     /// 入力の使い道 (使い道、番号)。
     usages: Vec<(u32, u32)>,
-    /// defi の決めた整数の定数の集まり。
-    integers: u32,
+    /// defi と defb の決めた定数。
+    defines: Defines,
     /// a0 のどれかの成分を書いたか。
     address: bool,
     /// 位置 (oPos) を書いたか。
     output: bool,
+    /// vs_2_x の、今の命令が loop の中か (呼び出し元で違えば無い)。
+    pub looped: Option<bool>,
     /// 装置の持つ 256 個の外の定数を、相対の番地でなく読んだか。
     pub beyond: bool,
     /// 閉じていない繰り返しと分岐 (内側が後)。
     open: Vec<Flow>,
     /// 分岐の入れ子の一番深い所。
     deepest: usize,
-    /// defb の決めた真偽の定数の集まり。
-    booleans: u32,
     /// 呼び出しと呼び出し先。
     subroutines: Subroutines,
     /// 使った命令の枠。
@@ -160,13 +169,13 @@ impl Vertex {
             declared: 0,
             inputs: [0; 16],
             usages: Vec::new(),
-            integers: 0,
+            defines: Defines::new(),
+            looped: Some(false),
             address: false,
             output: false,
             beyond: false,
             open: Vec::new(),
             deepest: 0,
-            booleans: 0,
             subroutines: Subroutines::new(),
             slots: 0,
             body: false,
@@ -187,22 +196,22 @@ impl Vertex {
             (DEFI, _) if self.edition == Edition::One => Step::fault(Fault::new(0x13A, "Instruction not supported by version vs_1_1 shader.".to_owned())),
             (DCL | DEF | DEFI | DEFB, _) if self.body => match self.edition {
                 Edition::One => Step::Unmeasured,
-                Edition::Two if opcode == DCL => {
+                Edition::Two | Edition::Extended if opcode == DCL => {
                     self.doubtful = true;
                     Step::fault(Fault::new(0x3FC, "def and dcl instructions must appear before other instructions.".to_owned()))
                 }
-                Edition::Two => Step::fault(Fault::new(0x2DA, "def or dcl instructions must appear before other instructions.".to_owned())),
+                Edition::Two | Edition::Extended => Step::fault(Fault::new(0x2DA, "def or dcl instructions must appear before other instructions.".to_owned())),
             },
             (DCL, [usage, register]) => self.declare(*usage, *register),
             // 二度目の番号も報告しない (late_vs20)。
             (DEF, [register, _, _, _, _]) => Step::fits(*register & 0xFFFF_FF00 == 0xA00F_0000),
-            (DEFI, [register, _, _, _, _]) => self.define_integer(*register),
-            (DEFB, [register, value]) if self.edition == Edition::Two => self.define_boolean(*register, *value),
+            (DEFI, [register, _, _, _, _]) => self.defines.define_integer(*register),
+            (DEFB, [register, value]) if self.edition == Edition::Two => self.defines.define_boolean(*register, *value),
             (REP | ENDREP | IF | ELSE | ENDIF | LOOP | ENDLOOP | CALL | CALLNZ | LABEL | RET, _) if self.edition == Edition::Two => {
                 self.body = true;
                 self.control(opcode, operands)
             }
-            (SUB, _) if self.edition == Edition::Two => Step::Stop(Fault::new(0x128, "Unrecognized instruction. Aborting vertex shader validation.".to_owned())),
+            (SUB, _) if self.edition != Edition::One => Step::Stop(Fault::new(0x128, "Unrecognized instruction. Aborting vertex shader validation.".to_owned())),
             _ => {
                 self.body = true;
                 self.arithmetic(opcode, operands).absent(Absent::Declined, Step::Unmeasured)
@@ -243,7 +252,7 @@ impl Vertex {
             return Step::fits(true);
         }
         // vs_1_1 では、一部だけの宣言は無かったことになる (unread_vs11)。
-        *slot = if self.edition == Edition::Two { mask } else { 0 };
+        *slot = if self.edition == Edition::One { 0 } else { mask };
         Step::fault(Fault::new(0x320, "dcl must specify full writemask in this shader version (same as not specifying mask) for v# registers.".to_owned()))
     }
 
@@ -255,6 +264,7 @@ impl Vertex {
         let (id, target, most) = match self.edition {
             Edition::One => (0x264, "vs_1_1", 128),
             Edition::Two => (0x267, "vs_2_0", 256),
+            Edition::Extended => (0x267, "vs_2_x", 256),
         };
         if self.edition == Edition::One && !self.output {
             return Step::Unmeasured;

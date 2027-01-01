@@ -9,25 +9,23 @@
 use sake_kernel32_core::counts::Tally;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake_kernel32_core::wait::timer::{cycle_period, due_nanos};
+use sake_kernel32_core::wait::timer::due_nanos;
 use sake_ordered::{BTreeMap, BTreeSet};
 
-use kome::{Instant, Kernel, ObjectId, ProcessId, Resource, SignalOp, ThreadId, TimerId};
+use kome::{Instant, Kernel, ObjectId, ProcessId, Resource, ThreadId, TimerId};
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
-use crate::win::args::{Bool32, Param, Period};
-use crate::win::api::{FALSE, TRUE, pseudo, unsupported};
+use crate::win::api::{pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object, ThreadRef};
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::cycles::{Cycle, Cycles, Grid, Pace};
+use crate::win::kernel32::cycles::{Cycle, Cycles, Grid};
 use crate::win::kernel32::mapping::SectionRights;
 use crate::win::kernel32::pipe;
-use crate::win::ticks::expiry_nanos;
-use crate::win::{Reply, state};
+use crate::win::state;
 
 /// 待機可能タイマの状態。待つ合図 ([`crate::win::handles::Signal`]) で引く。
 #[derive(Clone, Copy, Debug, Save)]
@@ -249,63 +247,7 @@ pub fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> 
     })
 }
 
-/// タイマの設定。
-#[derive(Clone, Copy, Debug)]
-pub struct Setting {
-    /// 期限 (100 ナノ秒単位の `i64`) の番地。
-    pub due: Va,
-    /// 周期。
-    pub period: Period,
-    /// 完了の手続きの番地 (0 なら無し)。
-    pub routine: Va,
-    /// 完了の手続きに渡す値。
-    pub argument: Param,
-    /// 省電力から復帰させるか。
-    pub resume: Bool32,
-}
-
-/// 待機可能タイマ `handle` を `setting` に合わせる (`api` は拒むときの名前)。
-///
-/// 合図を 0 に戻し、期限 ([`due_instant`]) 以後の最初の時計の割り込み ([`expiry_nanos`]。高分解能のタイマは期限そのもの) にタイマを合わせ、周期が正なら
-/// その周期で繰り返す ([`crate::win::kernel32::cycles`])。前の設定と、積まれて呼ばれていない完了の手続きは外れる。完了の手続きは、呼んだスレッドが
-/// 警告可能に待つときに呼ぶ ([`crate::win::kernel32::apc`])。
-///
-/// # 契約
-/// - 拒む: 期限を読めなければアクセス違反の返事。期限の列の席が取れなければ何も変えずに ERROR_NO_SYSTEM_RESOURCES で FALSE
-/// - 後: TRUE で、最後のエラーは 0。復帰の指定があれば ERROR_NOT_SUPPORTED。負の周期なら (ハンドルより先に) ERROR_INVALID_PARAMETER、タイマでないか無いハンドルなら ERROR_INVALID_HANDLE で FALSE @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests waitcycle::the_default_host_matches_windows) @test(sake::guests timerapc::the_default_host_matches_windows)
-pub fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, setting: Setting) -> Result<Reply, End> {
-    let Ok(period) = cycle_period(setting.period.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    let object = match timer_of(ctx, api, handle.0)? {
-        Ok(object) => object,
-        Err(error) => return ctx.fail(error, FALSE),
-    };
-    let raw = match ctx.read_or_raise::<[u8; 8]>(setting.due)? {
-        Ok(raw) => i64::from_le_bytes(raw),
-        Err(reply) => return Ok(reply),
-    };
-    let wall = ctx.env().host.wall().utc;
-    let due = due_instant(ctx.now(), wall, raw);
-    let (process, thread) = (ctx.process(), ctx.thread());
-    let waitable = *ctx.dll().waitables.table.get(&object).ok_or(state("待機可能タイマの状態が無い"))?;
-    let interval = waitable.grid.interval(&ctx.core().periods);
-    // 今ちょうどの割り込みも、次に時刻を進めるときに通知する。時刻が過ぎたことと通知したことを同じにする ([`Waitables::owner_ended`])。
-    let expiry = Instant::from_nanos(expiry_nanos(due.nanos(), interval).max(ctx.now().nanos().saturating_add(1)));
-    if or_limit(ctx.env().kernel.arm_timer(waitable.timer, expiry, None))?.is_err() {
-        return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE);
-    }
-    let (Kernel32 { waitables, .. }, core, env) = ctx.parts();
-    let routine = if setting.routine.get() == 0 {
-        None
-    } else {
-        waitables.sets = waitables.sets.checked_add(1).ok_or(state("完了の手続きを設定した数"))?;
-        Some(Routine { thread, target: setting.routine, argument: setting.argument.0, set: waitables.sets, stage: Stage::Armed })
-    };
-    waitables.table.insert(object, Waitable { at: Some(expiry), routine, ..waitable });
-    core.cycles.set(waitable.timer, period.map(|period| Cycle { process: waitable.owner, object, grid: waitable.grid, pace: Pace { due: due.nanos(), period, interval } }));
-    env.kernel.signal(process, object, SignalOp::Set(0))?;
-    ctx.set_last_error(if setting.resume.0 == 0 { WinError::SUCCESS } else { WinError::NOT_SUPPORTED })?;
-    Ok(Reply::Return(TRUE))
-}
+pub mod seat;
 
 #[cfg(kani)]
 mod proofs;

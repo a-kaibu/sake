@@ -1,8 +1,28 @@
 //! 整数と真偽の定数の定義の検査。
 
-use super::*;
+use sake_save::Save;
 
-impl Vertex {
+use super::registers::{File, Target};
+use super::{Fault, Step};
+
+/// def の決めた整数と真偽の定数の番号の集まり。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Defines {
+    /// 整数の定数 i#。
+    integers: u32,
+    /// 真偽の定数 b#。
+    booleans: u32,
+}
+
+impl Defines {
+    /// まだ定義の無い集まり。
+    ///
+    /// # 契約
+    /// - 後: 何も決めていない @test(sake::guests d3d9flow::the_default_host_matches_windows)
+    pub(super) const fn new() -> Defines {
+        Defines { integers: 0, booleans: 0 }
+    }
+
     /// 整数の定数の定義 (defi) を覚える。
     ///
     /// # 契約

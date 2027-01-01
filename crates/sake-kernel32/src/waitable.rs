@@ -6,25 +6,11 @@
 //! 合図を 0 に戻す。古い体験版 (BGI) は、相対の期限で手動のタイマを設定し、警告可能な
 //! WaitForSingleObjectEx で待って一コマの時間を刻む (guest/waittimer.golden)。
 
-#[cfg(kani)]
-mod proofs;
-
-use sake::win::kernel32::needs;
-use sake_kernel32_core::wait::timer::cycle_period;
-use sake::win::kernel32::reasons::refused_reason;
-use sake::win::step::concluded;
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::{Reply, state};
-use sake::win::args::{Bool32, Millis, Param, Period};
+use sake::win::api::{Api, api};
 use sake::win::kernel32::namespace::namespace;
+use sake::win::kernel32::waitable::seat::timers;
 use sake_kernel32_core::sync::creators::{create_waitable_timer_a, create_waitable_timer_w, create_waitable_timer_ex_a, create_waitable_timer_ex_w, open_waitable_timer_a, open_waitable_timer_w};
-use sake::win::api::{Api, FALSE, TRUE, api};
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use sake::win::handles::Handle;
-use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::waitable::{Setting, set, timer_of};
+use sake_kernel32_core::wait::timer::calls::{cancel_waitable_timer, set_waitable_timer, set_waitable_timer_ex};
 
 /// 待機可能タイマの関数。
 pub static APIS: [Api; 9] = [
@@ -34,60 +20,7 @@ pub static APIS: [Api; 9] = [
     api!(Kernel32, "CreateWaitableTimerExW", pure(namespace) create_waitable_timer_ex_w),
     api!(Kernel32, "OpenWaitableTimerA", pure(namespace) open_waitable_timer_a),
     api!(Kernel32, "OpenWaitableTimerW", pure(namespace) open_waitable_timer_w),
-    api!(Kernel32, "SetWaitableTimer", set_waitable_timer),
-    api!(Kernel32, "SetWaitableTimerEx", set_waitable_timer_ex),
-    api!(Kernel32, "CancelWaitableTimer", cancel_waitable_timer),
+    api!(Kernel32, "SetWaitableTimer", narrow pure(timers) set_waitable_timer),
+    api!(Kernel32, "SetWaitableTimerEx", narrow pure(timers) set_waitable_timer_ex),
+    api!(Kernel32, "CancelWaitableTimer", narrow pure(timers) cancel_waitable_timer),
 ];
-
-/// CancelWaitableTimer の答え: タイマが動いていたか (`armed`) によらず TRUE (Windows 実機: guest/waittimer.golden の
-/// cancel_armed・cancel_again)。
-///
-/// # 契約
-/// - 後: いつも TRUE @test(sake::guests waittimer::the_default_host_matches_windows) @kani(waitable_cancel_reply)
-const fn cancel_reply(armed: bool) -> u32 {
-    match armed {
-        true | false => TRUE,
-    }
-}
-
-/// `SetWaitableTimer(タイマ, 期限, 周期, 完了の手続き, 渡す値, 復帰)`。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Period, Va, Param, Bool32)) -> Result<Reply, End>)]
-fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, argument, resume): (Handle, Va, Period, Va, Param, Bool32)) -> Result<Reply, End> {
-    set(ctx, "SetWaitableTimer", handle, Setting { due, period, routine, argument, resume })
-}
-
-/// `SetWaitableTimerEx(タイマ, 期限, 周期, 完了の手続き, 渡す値, 理由, 遅れてよいミリ秒)`。遅れてよい時間は、期限の時計の割り込みで合図するので使わない。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Period, Va, Param, Va, Millis)) -> Result<Reply, End>)]
-fn set_waitable_timer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, argument, reason, _tolerable): (Handle, Va, Period, Va, Param, Va, Millis)) -> Result<Reply, End> {
-    // 負の周期は理由を読む前に断る (reason unreadable period)。
-    if cycle_period(period.0).is_err() {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    let explaining = reason.get() != 0;
-    if explaining {
-        match refused_reason(ctx, reason) {
-            Ok(None) => {}
-            Ok(Some(error)) => return ctx.fail(error, FALSE),
-            Err(halt) => return concluded(ctx, "SetWaitableTimerEx", Err(halt)),
-        }
-    }
-    set(ctx, "SetWaitableTimerEx", handle, Setting { due, period, routine, argument, resume: Bool32(if explaining { TRUE } else { FALSE }) })
-}
-
-/// # 契約
-/// - 拒む: 疑似ハンドルかレジストリのキーなら `Unsupported`
-/// - 後: 待機可能タイマならタイマを (周期の繰り返しも) 止めて (合図はそのまま) TRUE。最後のエラーは変えない @test(sake::guests waittimer::the_default_host_matches_windows)。タイマでないか無いハンドルなら ERROR_INVALID_HANDLE で FALSE
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
-fn cancel_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
-    let object = match timer_of(ctx, "CancelWaitableTimer", handle.0)? {
-        Ok(object) => object,
-        Err(error) => return ctx.fail(error, FALSE),
-    };
-    let waitable = ctx.dll_mut().waitables.table.get_mut(&object).ok_or(state("待機可能タイマの状態が無い"))?;
-    waitable.at = None;
-    waitable.routine = None;
-    let timer = waitable.timer;
-    needs::cycles_mut(ctx).take(timer);
-    let armed = ctx.env().kernel.disarm_timer(timer)?;
-    Ok(Reply::Return(cancel_reply(armed)))
-}
