@@ -94,11 +94,12 @@ impl Task {
 /// # 契約
 /// - 後: 測った仕事、登録のある仕事、他の名前 @test(sake::guests avrtset::the_default_host_matches_windows) @test(task_names_are_told_apart)
 fn task_of(name: &[u8]) -> Name {
-    match KNOWN.iter().find(|(known, _)| name.eq_ignore_ascii_case(known)) {
-        Some(&(_, task)) => Name::Known(task),
-        None if name.eq_ignore_ascii_case(b"Low Latency") => Name::Registered,
-        None => Name::Absent,
+    for (known, task) in KNOWN {
+        if name.eq_ignore_ascii_case(known) {
+            return Name::Known(task);
+        }
     }
+    if name.eq_ignore_ascii_case(b"Low Latency") { Name::Registered } else { Name::Absent }
 }
 
 /// 組に入ったスレッド。
@@ -175,12 +176,13 @@ impl Tasks {
             Name::Registered => return Err(AvrtCase::RegisteredTask),
             Name::Absent => None,
         };
-        let lives = || self.members.values().any(|member| member.group == index && alive(member.thread));
         let group = match (task, self.groups.get(&index)) {
             (None, _) => Entry::Fails(WinError::INVALID_TASK_NAME),
             (Some(_), None) if index == 0 => Entry::Joins { group: u32::try_from(self.groups.len()).ok().and_then(|made| made.checked_add(1)).ok_or(AvrtCase::GroupsRunOut)?, fresh: true },
-            (Some(task), Some(made)) if task == *made && lives() => Entry::Joins { group: index, fresh: false },
-            (Some(_), _) => Entry::Fails(WinError::INVALID_TASK_INDEX),
+            (Some(_), None) => Entry::Fails(WinError::INVALID_TASK_INDEX),
+            (Some(task), Some(made)) if task != *made => Entry::Fails(WinError::INVALID_TASK_INDEX),
+            (Some(_), Some(_)) if !self.members.values().any(|member| member.group == index && alive(member.thread)) => Entry::Fails(WinError::INVALID_TASK_INDEX),
+            (Some(_), Some(_)) => Entry::Joins { group: index, fresh: false },
         };
         match group {
             Entry::Joins { .. } if self.enrolled(thread) => Ok((Entry::Fails(WinError::THREAD_ALREADY_IN_TASK), task)),
