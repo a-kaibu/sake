@@ -75,6 +75,27 @@ static void drawn(void *context, void *texture) {
     release_line("child.release", child);
 }
 
+/* DC の描画先と、その合わせた描画先のビットマップの選択肢。 */
+static void from_dc(void) {
+    static const DWORD properties[7] = {0, BGRA, PREMULTIPLIED, 0, 0, 0, 0}, size[2] = {0x41000000u, FOUR};
+    static const DWORD pixels[2] = {4, 4}, bitmap_properties[4] = {BGRA, PREMULTIPLIED, 0, 0};
+    void *target = UNTOUCHED, *bitmap = UNTOUCHED;
+    DWORD hr = SLOT(CALL2, factory, FACTORY_CREATE_DC_RENDER_TARGET)(factory, (DWORD)properties, (DWORD)&target);
+    line("dc.made", hr);
+    if (hr != 0) {
+        return;
+    }
+    made_from("dc.plain", target, NULL, NULL, NULL, 0);
+    made_from("dc.sized", target, size, NULL, NULL, 0);
+    made_from("dc.gdi", target, size, NULL, NULL, 1);
+    hr = SLOT(CALL6, target, TARGET_CREATE_BITMAP)(target, pixels[0], pixels[1], 0, 0, (DWORD)bitmap_properties, (DWORD)&bitmap);
+    if (hr == 0) {
+        line("dc.bitmap.options", SLOT(CALL0, bitmap, BITMAP1_GET_OPTIONS)(bitmap));
+        release_line("dc.bitmap.release", bitmap);
+    }
+    release_line("dc.release", target);
+}
+
 void entry(void) {
     static const DWORD dots[] = {DOTS96, DOTS144};
     DWORD properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 1, 0}, i;
@@ -84,6 +105,7 @@ void entry(void) {
     device = device_new();
     context = context_new(device, 0);
     every(context);
+    from_dc();
     texture = texture_new(16, 8, BGRA, 0, 0x28, 0);
     surface = surface_of(texture);
     for (i = 0; i < 2; i++) {
