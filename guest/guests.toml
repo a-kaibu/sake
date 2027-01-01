@@ -4919,6 +4919,14 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64d3dfiles"
+about = "x64 の D3DDisassemble・D3DReadFileToBlob・D3DWriteBlobToFile のゲスト (`guest/x64d3dfiles.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "d3dstrip"
 about = "シェーダーの入れ物から区画を剥がし、区画を置く d3dcompiler_47.dll の関数のゲスト (`guest/d3dstrip.c`)。"
 golden = true
