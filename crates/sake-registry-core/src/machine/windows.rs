@@ -3,7 +3,7 @@
 
 use sake_kernel32_core::handles::key::KeyId;
 
-use crate::tree::{Data, Known, Registry, TextKind, Value, units};
+use crate::tree::{Data, Known, Registry, TextKind, units};
 
 /// 値の名前・種類・中身。
 type Row = (&'static str, TextKind, &'static str);
@@ -54,7 +54,7 @@ const INSTALLATION_TYPE: &str = "Client";
 fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
     if let Some(node) = registry.node_mut(key) {
         for (name, kind, text) in values {
-            node.values.push(Value { name: units(name), data: Data::Text(*kind, units(text)) });
+            node.values.store(units(name), Data::Text(*kind, units(text)));
         }
     }
 }
@@ -73,7 +73,7 @@ pub(super) fn add(registry: &mut Registry, microsoft: KeyId, values: &[Row]) {
     let current = registry.add(nt, &units("CurrentVersion"), Known::Partial);
     if let Some(node) = registry.node_mut(current) {
         node.absent = NO_OWNER.map(str::to_owned).to_vec();
-        node.values.push(Value { name: units("InstallationType"), data: Data::Text(TextKind::Plain, units(INSTALLATION_TYPE)) });
+        node.values.store(units("InstallationType"), Data::Text(TextKind::Plain, units(INSTALLATION_TYPE)));
     }
 }
 
@@ -111,6 +111,6 @@ const MACHINE_GUID: &str = "5a4b1c2d-7e8f-4a9b-8c1d-2e3f4a5b6c7d";
 pub(super) fn add_cryptography(registry: &mut Registry, microsoft: KeyId) {
     let key = registry.add(microsoft, &units("Cryptography"), Known::Partial);
     if let Some(node) = registry.node_mut(key) {
-        node.values.push(Value { name: units("MachineGuid"), data: Data::Text(TextKind::Plain, units(MACHINE_GUID)) });
+        node.values.store(units("MachineGuid"), Data::Text(TextKind::Plain, units(MACHINE_GUID)));
     }
 }
