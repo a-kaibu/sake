@@ -8,6 +8,7 @@ use crate::inst::sse::{Blend, Choice, Combine, Element, Extended, Lane, Pair, Wi
 
 use crate::state::{Flags, Masked};
 
+use super::aes;
 use super::lanes::{count, lane, lanewise, signed, with_lane};
 
 /// 欄の幅。
@@ -209,6 +210,10 @@ impl Extended {
             }
             Extended::SumsOfDifferences(control) => sums_of_differences(operands, control),
             Extended::InsertSingle(control) => insert_single(operands, control),
+            Extended::AesRound { decrypting, last } => aes::round(a, b, decrypting, last),
+            Extended::AesInverseMix => aes::inverse_mix(b),
+            Extended::AesKeyAssist(constant) => aes::key_assist(b, constant),
+            Extended::CarrylessMultiply(select) => aes::carryless_product(a, b, select),
         }
     }
 }

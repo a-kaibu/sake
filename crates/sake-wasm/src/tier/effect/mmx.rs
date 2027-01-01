@@ -127,7 +127,7 @@ impl Tier<'_> {
                 self.op(Instruction::I16x8ReplaceLane(index & 3));
             }
             // EMMS は印だけを変える。残りは持ち上げない命令 (LiftedMmx が包まない)。
-            Mmx::Empty | Mmx::MaskedStore { .. } | Mmx::ToXmm { .. } | Mmx::FromXmm { .. } | Mmx::FromInts { .. } | Mmx::ToInts { .. } => {}
+            Mmx::Empty | Mmx::MaskedStore { .. } | Mmx::ToXmm { .. } | Mmx::FromXmm { .. } | Mmx::FromInts { .. } | Mmx::ToInts { .. } | Mmx::Ssse3 { .. } => {}
         }
         if let Some(reg) = op.writes() {
             self.op(Instruction::LocalSet(self.mmx.register(reg)));
