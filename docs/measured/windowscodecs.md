@@ -720,3 +720,22 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - 色のコンテキストはページごと (guest/wictifce.golden)。札 34675 が型 UNDEFINED なら中身 (空や壊れた物も) のプロファイルが一つ。
   ほかの型なら無い。次に Exif の目録 (札 34665、型 LONG) の色の空間 (0xa001) が続き、値の読み方は JPEG と同じ。
   指す先が 0 か外か、色の空間の項目が無ければ無い。どちらの札も、XMP・IPTC・GPS などの付け足しの札も画素を変えない。
+
+## BMP を書き出すエンコーダー (2027-01-01、guest/wicencbmp.c)
+
+32 ビットのプロセスで、メモリの流れ (SHCreateMemStream) と、メモリや HGLOBAL の上の IWICStream へ書いた結果。
+
+- ファイルは "BM"、全体の大きさ (まだ書いていない行も数える)、0、画素の始まり、40 バイトの BITMAPINFOHEADER。高さは正
+  (下の行から)、biSizeImage は 0、解像度を決めなければ 0。565 は圧縮の種類 3 と覆い F800・07E0・001F、索引の形式は
+  パレット (B・G・R・A。アルファも書く) と、その色の数 (ビット数を超えても切らない)。
+- 行は 4 バイトの倍数で、一行ごとに呼び出し元の stride と pitch の小さいほうを写す (画素の後の余りのバイトも、置き場の
+  大きさを越えた分も写る)。残りは 0。
+- 64bppRGBAFixedPoint は赤と青を入れ替えて置き、64bppBGRAFixedPoint はそのまま置く。
+- 見出しは最初に書ける WritePixels が流れの今の位置に書き、行は流れの先頭から数えた位置に書く。失敗した呼び出しは何も
+  書かなかったことになる。Commit は何も書かない。
+- SetPixelFormat は、頼んだ形式を書ける 11 種類のどれかに読み替える (対応は sake-windowscodecs-core の encoder/pixel.rs)。
+- Initialize はキャッシュの作り方 2 (NoCache) だけを受け付け、他の値を断ったエンコーダーは、その後の Initialize を全て
+  E_INVALIDARG にする。絵は一つだけで、二つ目は CreateNewFrame が断る。
+- 最後のエラー: CreateEncoder と SetPixelFormat は初めの一回だけ 0 にし (部品の表を全て読んだ後なら何もしない)、
+  CreateNewFrame は初めの一回だけ 0xCB にする。
+- 呼び順と引数の誤りの HRESULT は guest/wicencbmp.golden。

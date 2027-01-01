@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Em, Glyph, Positioning, begins_pair, counts, kern_design, kerned, scaled, substituted};
+use super::{Em, Glyph, Positioning, begins_pair, counts, kern_design, kerned, legacy_pairs, scaled, substituted};
 
 /// 数の並びのビッグエンディアンのバイト列。
 fn words(words: &[u16]) -> Vec<u8> {
@@ -165,4 +165,23 @@ proptest! {
 #[test]
 fn a_font_without_pairs_begins_none() {
     assert_eq!(begins_pair(Positioning { gpos: None, gdef: None, kern: None }, &[5]), Some(false));
+}
+
+/// kern の表の組「グリフ 5 の後の 6」は、前のグリフだけを動かす。横でない部分表は扱わない。
+#[test]
+fn the_legacy_table_moves_only_its_pairs() {
+    let table = |coverage: u16, add: i16| words(&[0, 1, 0, 20, coverage, 1, 6, 0, 0, 5, 6, add.cast_unsigned()]);
+    assert_eq!(legacy_pairs(&table(1, -117), &[5, 6, 5, 5, 6]), Some(vec![-117, 0, 0, -117, 0]));
+    assert_eq!(legacy_pairs(&table(1, 39), &[]), Some(Vec::new()));
+    assert_eq!(legacy_pairs(&table(0, 39), &[5, 6]), None);
+}
+
+proptest! {
+    /// 詰め幅はグリフと同じ数で、組の左のグリフだけに付く。
+    #[test]
+    fn the_legacy_pairs_follow_the_glyphs(glyphs in proptest::collection::vec(4_u16..8, 0..12), add in -500_i16..500) {
+        let table = words(&[0, 1, 0, 20, 1, 1, 6, 0, 0, 5, 6, add.cast_unsigned()]);
+        let expected: Vec<i32> = (0..glyphs.len()).map(|at| if glyphs.get(at..at.strict_add(2)) == Some(&[5, 6]) { i32::from(add) } else { 0 }).collect();
+        prop_assert_eq!(legacy_pairs(&table, &glyphs), Some(expected));
+    }
 }

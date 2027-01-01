@@ -5,7 +5,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Step};
 
-use super::control::served;
+use super::services::{self, served};
 use super::enumeration::{device, hand_out};
 use super::formats::{S_FALSE, mixed};
 use super::shared::current;
@@ -69,8 +69,12 @@ pub enum Pending {
     },
     /// 知らせのスレッドを起こした後。
     Woken,
-    /// 作った出力の面をクライアントに持たせる。
+    /// 作ったサービスをクライアントに持たせる。
     Service {
+        /// サービス。
+        thing: Thing,
+        /// 最後のエラーを 0 にするか。
+        clears: bool,
         /// クライアント。
         client: u32,
         /// 出力先。
@@ -138,7 +142,7 @@ pub fn resumed(mut state: Endpoints<'_>, next: Pending, address: u32) -> Result<
         Pending::Paged { client, plan } => Ok(paged(state, client, plan, address)),
         Pending::Opened { first } => Ok(opened(first)),
         Pending::Woken => Ok(Step::Done(Answer::new(S_OK))),
-        Pending::Service { client, out } => served(state, client, address, Va::new(out)),
+        Pending::Service { thing, clears, client, out } => served(state, services::Made { thing, client, address, clears }, Va::new(out)),
         Pending::Mix { out } => mixed(state, Va::new(out), address),
         Pending::Current { format, frames } => current(state, [format, frames], address),
         Pending::Closest { out } => {

@@ -15,7 +15,7 @@ use sake_winapi::step::Halt;
 
 use crate::drawing::{Placement, Stood};
 use crate::faces::calls::{broken, file_of};
-use crate::simulate;
+use crate::simulate::{self, Simulated};
 
 /// レイアウトの座標 (下向きが正) の箱 (左・上・右・下)。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -53,7 +53,7 @@ pub(crate) fn glyph_boxes(files: &[FontFile], placed: &[Placement]) -> Result<Ve
             continue;
         }
         // 模倣は箱だけを広げるので、送りと高さは 0 にして渡す。
-        let [left, low, right, high] = simulate::extent(Extent { width: 0, bounds, height: 0, top: 0 }, look.simulations(), unit).bounds;
+        let [left, low, right, high] = simulate::extent(Extent { width: 0, bounds, height: 0, top: 0 }, Simulated { simulations: look.simulations(), unit, sideways: false }).bounds;
         boxes.push(InkBox { bounds: [x + scaled(left), y - scaled(high), x + scaled(right), y - scaled(low)] });
     }
     Ok(boxes)

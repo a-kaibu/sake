@@ -5475,6 +5475,7 @@ static void path_opens(void) {
 #include "cpulimit.h"
 #include "processcount.h"
 #include "timerfd.h"
+#include "signalfd.h"
 
 int start(word *stack) {
     word count = stack[0];
@@ -5531,6 +5532,7 @@ int start(word *stack) {
     else if (same(scene, "shared_files")) shared_files();
     else if (same(scene, "cpu_limits")) cpu_limits();
     else if (same(scene, "descriptor_timers")) descriptor_timers();
+    else if (same(scene, "signal_descriptors")) signal_descriptors();
     else if (same(scene, "process_counts")) process_counts();
     else if (same(scene, "process_counts_as_root")) process_counts_as_root();
     else if (same(scene, "placed")) placed();

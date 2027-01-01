@@ -18,6 +18,7 @@ impl FileCall {
         Some(match number {
             17 => FileCall::Current,
             19 => FileCall::Counter,
+            74 => FileCall::SignalFile,
             23 => FileCall::Duplicate,
             24 => FileCall::DuplicateWith,
             25 => FileCall::DescriptorControl,
@@ -223,6 +224,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         227 => Call::MemorySync,
         216 => Call::Remap,
         261 => Call::Limits,
+        277 => Call::Seccomp,
         278 => Call::Random,
         281 => Call::ExecuteAt,
         293 => Call::Restartable,

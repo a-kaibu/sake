@@ -80,6 +80,7 @@ pub(super) fn lend(mut state: Endpoints<'_>, client: u32, frames: u32, out: Va) 
 
 /// 貸した区画の頭の `frames` フレーム (無音の旗なら無音) を溜まりに足す。
 pub(super) fn give_back(mut state: Endpoints<'_>, client: u32, frames: u32, flags: u32) -> Result<Step<Wanting, Pending>, Halt> {
+    let now = state.now;
     let stream = lending(&mut state, client)?;
     let frames = match stream.finish(frames, flags != BAD_FLAG) {
         Returned::BadFlags => return Ok(done(E_INVALIDARG)),
@@ -89,7 +90,7 @@ pub(super) fn give_back(mut state: Endpoints<'_>, client: u32, frames: u32, flag
     };
     let (base, size) = (Va::new(stream.base), stream.layout.bytes(frames).ok_or(Halt::Broken(Broken::State("音の区画の大きさ")))?);
     let bytes = if flags == SILENT { None } else { Some(refuse_fault(state.guest.read_vec(base, host_len(size)), AudioCase::UnreadableArgument)?) };
-    lending(&mut state, client)?.append(frames, bytes.as_deref());
+    lending(&mut state, client)?.append(now, frames, bytes.as_deref());
     Ok(done(S_OK))
 }
 

@@ -23,12 +23,12 @@ mod resources;
 mod memory;
 mod programs;
 mod ptrace;
+mod seccomp;
 mod segments;
 mod signals;
 mod timers;
 mod uring;
 mod x86_64;
-
 use self::on_sake::{Seen, Start, jit, on, reading, sliced};
 use self::program::fixed;
 use self::real::{Finish, Tried};
@@ -189,6 +189,7 @@ fn processes_do_not_depend_on_where_the_turns_change() {
     scenes.push((&["fed"], b"abcde"));
     scenes.push((&["shared_files"], b""));
     scenes.push((&["descriptor_timers"], b""));
+    scenes.push((&["signal_descriptors"], b""));
     for (arguments, input) in scenes {
         agrees_across_turns(&process, arguments, input).unwrap();
     }

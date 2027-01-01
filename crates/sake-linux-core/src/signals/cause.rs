@@ -52,6 +52,17 @@ pub enum Cause {
         /// si_addr。
         address: u64,
     },
+    /// seccomp の濾過が呼び出しを捕らえた (SYS_SECCOMP の SIGSYS)。
+    Syscall {
+        /// si_errno (濾過の返した値)。
+        data: u16,
+        /// si_call_addr (呼び出しの次の命令)。
+        address: u64,
+        /// si_syscall。
+        number: u32,
+        /// si_arch。
+        architecture: u32,
+    },
     /// 追う側が PTRACE_SETSIGINFO で書き換えたもの。
     Rewritten {
         /// 書いた内容。
@@ -68,4 +79,18 @@ pub enum Cause {
         /// si_overrun。配るときに数える。
         overrun: u32,
     },
+}
+
+impl Cause {
+    /// siginfo の si_errno。
+    ///
+    /// # 契約
+    /// - 後: seccomp の濾過の返した値。他の原因は 0 @test(sake-linux-core seccomp::tests::forced_signals_are_always_due)
+    #[must_use]
+    pub const fn errno(self) -> u16 {
+        match self {
+            Cause::Syscall { data, .. } => data,
+            Cause::Sent { .. } | Cause::Directed { .. } | Cause::Kernel | Cause::Trapped { .. } | Cause::Child { .. } | Cause::Fault { .. } | Cause::Rewritten { .. } | Cause::Timer { .. } => 0,
+        }
+    }
 }

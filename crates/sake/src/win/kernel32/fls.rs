@@ -18,8 +18,10 @@ use crate::end::End;
 use crate::win::leaf::Loans;
 use crate::win::callback::{Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
 use crate::win::ctx::Ctx;
+use crate::win::step::concluded;
 use crate::win::{Env, Reply, Windows};
 use kome::ThreadId;
+use sake_kernel32_core::thread::fiber::calls::discard;
 use sake_kernel32_core::thread::fls::Cleanup;
 
 
@@ -55,7 +57,9 @@ pub(in crate::win) fn returned(loans: &mut Loans<'_>, (win, env): (&mut Windows,
         FlsDone::Return(value) => Ok(Reply::Return(value)),
         FlsDone::Fiber(record) => {
             let at = crate::win::api::At { thread, eip: 0 };
-            super::fiber::release(&mut Ctx::new(win, env, at), record)
+            let mut ctx = Ctx::new(win, env, at);
+            let outcome = discard(super::fiber::fibered(&mut ctx), record);
+            concluded(&mut ctx, "DeleteFiber", outcome)
         }
         FlsDone::End(Ending::Thread(code)) => win.end_cleaned(loans, env, thread, code),
         FlsDone::End(ending @ Ending::Process(_)) => win.detach(loans, env, thread, ending),
