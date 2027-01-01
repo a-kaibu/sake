@@ -9,6 +9,7 @@ use sake_winapi::args::{EnumNumber, Index};
 use sake_winapi::guest::Va;
 
 use super::calls::*;
+use super::faces::{FamilyNamesOfFace, NamesOfFace};
 use crate::collections::{Model, rows};
 use crate::fonts::texts;
 use crate::fonts::WESTERN;

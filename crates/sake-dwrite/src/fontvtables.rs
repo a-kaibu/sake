@@ -10,7 +10,8 @@ use sake_dwrite_core::faces::calls::{GetDesignGlyphMetrics, TryGetFontTable, get
 use sake_dwrite_core::faces::{get_glyph_count, get_index, get_type, release_font_table};
 use super::family::givers;
 use sake_dwrite_core::giving::Give;
-use sake_dwrite_core::giving::calls::{AllMatches, CollectionOfList, FamilyOfCollection, FamilyOfFont, FirstMatch, FaceOfFont, FilesOfFace, FontOfFace, FontOfList, NamesOfFamily, NamesOfFont, NamesOfFace, FamilyNamesOfFace, get_font_count};
+use sake_dwrite_core::giving::faces::{FamilyNamesOfFace, NamesOfFace};
+use sake_dwrite_core::giving::calls::{AllMatches, CollectionOfList, FamilyOfCollection, FamilyOfFont, FirstMatch, FaceOfFont, FilesOfFace, FontOfFace, FontOfList, NamesOfFamily, NamesOfFont, get_font_count};
 use sake_dwrite_core::fonts::calls::{GetInformationalStrings, has_character};
 use sake_dwrite_core::collections::{find_family_name, get_font_family_count, get_font_family_model, get_metrics, get_simulations, get_stretch, get_style, get_weight, is_symbol_font};
 use sake_dwrite_core::outline::calls::GetGlyphRunOutline;
