@@ -70,10 +70,10 @@ impl Shader3 {
         if index > 3 {
             return Step::fault(number(index, 's', 3));
         }
-        if self.samplers >> index & 1 != 0 {
+        if self.samplers.has(index) {
             return Step::Unmeasured;
         }
-        self.samplers |= 1 << index;
+        self.samplers.declare(index, usage);
         Step::fits(true)
     }
 
