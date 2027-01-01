@@ -253,6 +253,53 @@ static void formats(void) {
     }
 }
 
+/* 性質を据えた後の用意。`shared` なら InitializeSharedAudioStream、他は Initialize。 */
+static void categorized(DWORD category, DWORD options, BOOL shared) {
+    PROPERTIES wanted = {16, FALSE, 0, 0};
+    void *client = activate("set.then.initialize", &IID_CLIENT3);
+    wanted.category = category;
+    wanted.options = options;
+    line("  category", category);
+    line("  options", options);
+    line("  shared", (DWORD)shared);
+    line("  set", SLOT(WORD_OUT, client, CLIENT2_SET_CLIENT_PROPERTIES)(client, &wanted));
+    if (shared) {
+        line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
+    } else {
+        line("  initialize", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0, 400000, 0, mix, NULL));
+    }
+    wanted.category = 0;
+    wanted.options = 0;
+    line("  reset", SLOT(WORD_OUT, client, CLIENT2_SET_CLIENT_PROPERTIES)(client, &wanted));
+    line("  retry", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0, 400000, 0, mix, NULL));
+    release(client);
+    SetLastError(1234u);
+}
+
+static void properties_then_initialize(void) {
+    DWORD i;
+    FORMAT rate = *mix;
+    void *client;
+    for (i = 0; i <= 14; i++) {
+        categorized(i, 0, TRUE);
+    }
+    categorized(0, 2, TRUE);
+    categorized(6, 4, TRUE);
+    categorized(1, 0, FALSE);
+    categorized(12, 0, FALSE);
+    categorized(14, 0, FALSE);
+    categorized(0, 2, FALSE);
+    categorized(0, 4, FALSE);
+    categorized(0, 8, FALSE);
+    categorized(12, 8, FALSE);
+    rate.rate = 44100;
+    rate.average = 44100u * rate.align;
+    client = activate("rate.zero", &IID_CLIENT3);
+    line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 0, &rate, NULL));
+    release(client);
+    SetLastError(1234u);
+}
+
 /* 二度目の用意や今の周期の問いの後の SetEventHandle。`between` は 0 なら二度目の InitializeSharedAudioStream、1 なら
  * GetCurrentSharedModeEnginePeriod、2 なら Initialize の後の二度目の Initialize。 */
 static void later(const char *name, DWORD between) {
@@ -356,6 +403,7 @@ void entry(void) {
 
     edges();
     formats();
+    properties_then_initialize();
     later("later.again", 0);
     later("later.current", 1);
     later("later.classic", 2);
