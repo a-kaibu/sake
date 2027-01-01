@@ -34,7 +34,6 @@ pub(super) trait Word: TlbWord + 'static {
 
 /// `entries` の項目ごとの語 `words` を `out` へ並べる。表の全体を写すので、項目ごとの呼び出しと長さの確かめを
 /// 残さない (起動の命令の数に出る)。
-#[flux_rs::spec(fn(&[T], &mut [u8], fn(&T) -> [[u8; N]; 3]) -> bool)]
 fn lay_words<T, const N: usize>(entries: &[T], out: &mut [u8], words: impl Fn(&T) -> [[u8; N]; 3]) -> bool {
     let (chunks, rest) = out.as_chunks_mut::<N>();
     let (rows, odd) = chunks.as_chunks_mut::<3>();
