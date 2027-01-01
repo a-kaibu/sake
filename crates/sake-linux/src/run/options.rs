@@ -1,5 +1,6 @@
 //! 実行の設定、進み具合と終わり方、一歩の中で使うもの。
 
+use crate::thread::Departure;
 use kome::Instant;
 use super::*;
 use crate::mman::Opened;
@@ -134,8 +135,8 @@ pub(super) enum Step {
     Block(Pending),
     /// プロセスが終わった。
     Over(End),
-    /// スレッドがこの終了コードで終わった。
-    Left(u8),
+    /// スレッドが終わった。
+    Left(Departure),
     /// このシグナルで止まった。
     Halt(Signal),
     /// 追う側を待って止まった。

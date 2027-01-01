@@ -2,12 +2,14 @@
  * 最大化した、メニューのあるウィンドウの DrawMenuBar を呼ぶゲスト (user32、Castle of the Winds の遊びの画面の順)。
  *
  * guest/showmax.c の最大化の後に、見える子の無いときと、見える枠線だけの子があるときに DrawMenuBar を呼び、届くメッセージ
- * (guest/winlog.h) と長方形とスタイルを書く。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
+ * (guest/winlog.h) と長方形とスタイルを書く。続けて、無効にしたとき (モーダルの箱の持ち主) の DrawMenuBar を、最大化した
+ * ウィンドウで呼ぶ (最大化していないウィンドウは guest/disbar.c)。同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
 #define AFTER_MAXIMIZE draw_bar_when_zoomed
 #include "showmax.c"
 
 IMPORT BOOL WINAPI DrawMenuBar(HWND hwnd);
+IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 
 static void draw_bar(const char *when, HWND window) {
     BOOL drawn;
@@ -31,4 +33,7 @@ static void draw_bar_when_zoomed(HWND window, HINSTANCE module) {
     drain();
     logging = 0;
     draw_bar("with_child", window);
+    EnableWindow(window, FALSE);
+    drain();
+    draw_bar("disabled_zoomed", window);
 }

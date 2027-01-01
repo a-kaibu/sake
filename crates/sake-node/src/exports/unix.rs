@@ -136,7 +136,7 @@ fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents
     Ok(match (abi, profile) {
         (Abi::I386, None) => (sake_linux::run::run(host, input, disk, I386::new(&mut Reference), contents, options), None),
         (Abi::I386, Some(wide)) => {
-            let profile = if wide.translate_after == 0 { TargetProfile::OPTIMIZED_AT_ONCE } else { TargetProfile::OPTIMIZING };
+            let profile = if wide.translate_after == 0 { TargetProfile::OPTIMIZED_AT_ONCE } else { TargetProfile::V8_LINUX };
             let mut translator = sake_jit::Jit(Translator::new(JsEngine::new(), profile, Limits::DEFAULT));
             let outcome = sake_linux::run::run(host, input, disk, I386::new(&mut translator), contents, options);
             (outcome, Some(narrow_counts(&translator)))

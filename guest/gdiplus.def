@@ -410,3 +410,15 @@ GdipDrawImagePointsRectI@48
   GdipGetClipBounds@8
   GdipSetClipRegion@12
   GdipImageRotateFlip@8
+  GdipCreatePen2@16
+  GdipSetPenLineCap197819@16
+  GdipSetPenLineJoin@8
+  GdipSetPenMiterLimit@8
+  GdipSetPenStartCap@8
+  GdipSetPenEndCap@8
+  GdipSetPenDashCap197819@8
+  GdipGetPenStartCap@8
+  GdipGetPenEndCap@8
+  GdipGetPenDashCap197819@8
+  GdipGetPenLineJoin@8
+  GdipGetPenMiterLimit@8

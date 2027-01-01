@@ -11,10 +11,12 @@ pub use sake_cpu::inst::{Alu, Atomicity, BitOp, Count, FlagOp, LoopKind, MulDiv,
 mod effects;
 mod flow;
 mod operand;
+mod selector;
 pub mod sse;
 
 pub use effects::Inst;
 pub use flow::{Branch, Stack};
+pub use selector::SelectorMove;
 pub use operand::{AddrSize, Base, BitIndex, MemRef, Other, Place, Target, Trap, Value};
 
 use self::sse::Sse;
@@ -282,6 +284,8 @@ pub enum Op {
     Trap(Trap),
     /// OS の呼び出し (SYSCALL)。
     Syscall,
+    /// セグメントレジスタのセレクタの読み書き (MOV)。
+    Selector(SelectorMove),
     /// CPU の機能の表。
     Cpuid,
     /// 時刻のカウンター。

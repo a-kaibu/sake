@@ -1,9 +1,11 @@
 //! .cur と .ico のファイルの中身から作るカーソルの画素。Windows 実機との照合は guest/curfile.c (画素は GetIconInfo を
 //! 持たない sake では見えないので、ここで確かめる)。
 
+use proptest::prelude::*;
+
 use super::parse;
 use crate::cases::User32Case;
-use crate::cursor::Xor;
+use crate::cursors::Xor;
 
 /// 項目の像の位置 (ICONDIR と一つの ICONDIRENTRY の後)。
 const IMAGE: u32 = 22;
@@ -90,5 +92,16 @@ fn cut_cursor_files_make_no_cursor() {
     let file = sixteen_colors(2);
     for len in 0..file.len() {
         assert!(matches!(parse(file.get(..len).unwrap()), Ok(None) | Err(User32Case::ShortCursorImage)), "{len}");
+    }
+}
+
+proptest! {
+    /// どんな中身も、形か `None` か扱わない使い方のどれかになる。ファイルの見出しより短いか初めの語が 0 でなければ `None`。
+    #[test]
+    fn any_file_is_read_or_refused(file in proptest::collection::vec(any::<u8>(), 0..64)) {
+        let read = parse(&file);
+        if !file.starts_with(b"RIFF") && (file.len() < 22 || file.first_chunk::<2>() != Some(&[0, 0])) {
+            prop_assert_eq!(read, Ok(None));
+        }
     }
 }

@@ -5,9 +5,11 @@
 pub mod again;
 pub mod baseline;
 pub mod broken;
+pub mod callers;
 pub mod change;
 pub mod code;
 pub mod flux;
+pub mod flux_shared;
 pub mod guests;
 pub mod hourly;
 pub mod jobs;
@@ -22,5 +24,6 @@ pub mod suite;
 pub mod symbol;
 mod tables;
 pub mod times;
+pub mod touched;
 mod variant;
 pub mod wasm;

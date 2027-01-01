@@ -74,7 +74,7 @@ fn written(ctx: &mut Ctx<'_, '_, Shell32>, value: u32, (info, word): (u32, Word)
     if value == 0 {
         return Ok(());
     }
-    for (address, bytes) in (Texts { display: b"", kind: b"", attributes: false }).writes(info, word) {
+    for (address, bytes) in (Texts { display: b"", kind: b"", attributes: None }).writes(info, word) {
         abi::write_bytes(ctx.process(), ctx.env(), Va::new(address), &bytes).or_unsupported(API, Shell32Case::UnwritableFileInfo)?;
     }
     Ok(())

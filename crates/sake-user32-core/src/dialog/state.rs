@@ -18,18 +18,6 @@ use crate::dialog::{Base, Units, to_pixels};
 use crate::stray::{Handles, absent};
 use crate::windows::Windows;
 
-/// 64 ビットの値が 32 ビットの値を符号で広げたものなら、その 32 ビット。
-///
-/// # 契約
-/// - 後: 広げて戻る値だけを返す @test(a_value_that_fits_32_bits_comes_back)
-#[must_use]
-pub const fn sign_narrowed(value: u64) -> Option<u32> {
-    let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
-    let high = u32::from_le_bytes([e, f, g, h]);
-    let extension = if d & 0x80 == 0 { 0 } else { u32::MAX };
-    if high == extension { Some(u32::from_le_bytes([a, b, c, d])) } else { None }
-}
-
 /// DWLP_DLGPROC の位置。DWLP_MSGRESULT (0) の次の、番地の幅の語 (Windows 実機 guest/x64dlgproc.golden)。
 ///
 /// # 契約

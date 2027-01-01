@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use super::ends::Ends;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -38,5 +39,19 @@ proptest! {
         prop_assert_eq!(pen.set_unit(unit), allowed);
         prop_assert_eq!(pen.unit(), if allowed { unit } else { WORLD });
         prop_assert_eq!((pen.color(), pen.stored_width().bits()), (color, width.bits()));
+    }
+
+    #[test]
+    fn the_ends_keep_what_is_set(start in 0_u32..8, finish in 0_u32..8, join in 0_u32..8, cap: u32, miter: u32, thin: bool) {
+        let miter = Real::from_bits(miter);
+        let mut ends = Ends::default();
+        prop_assert!(ends.drawable(thin));
+        ends.set_dash(cap);
+        prop_assert_eq!(ends.dash, if cap == 2 || cap == 3 { cap } else { 0 });
+        ends.set_miter(miter);
+        prop_assert_eq!(ends.miter.bits(), if miter.below(Real::ONE) { Real::ONE.bits() } else { miter.bits() });
+        (ends.start, ends.finish, ends.join) = (start, finish, join);
+        let plain = start == 0 && finish == 0 && join == 0 && ends.miter.equals(Real::of(10.0));
+        prop_assert_eq!(ends.drawable(thin), plain || thin && start < 4 && finish < 4 && join < 4);
     }
 }

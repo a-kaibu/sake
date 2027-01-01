@@ -114,7 +114,8 @@ const fn same_as_window(message: u32) -> bool {
 
 /// ゲストのクラスのウィンドウの DefDlgProcA。
 fn own_class(Proceeding { thread, state }: Proceeding<'_>, letter: Letter) -> Turn {
-    let Letter { hwnd, message, width, .. } = letter;
+    let Letter { hwnd, message, .. } = letter;
+    let width = letter.lparam.width;
     let wparam = word(letter.wparam)?;
     if !state.windows().contains_key(&hwnd) || !state.holds_dialog_words(hwnd) {
         return Err(refused(User32Case::DefDlgNonDialog));
@@ -206,7 +207,7 @@ fn defaulted(state: Proceeding<'_>, wide: bool, letter: Letter) -> Turn {
 
 /// 引数を受けてダイアログの手続きを呼ぶか、既定の処理をする。
 fn start(state: Proceeding<'_>, wide: bool, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Turn {
-    let letter = Letter { hwnd, message: message.0, wparam: wparam.0, lparam: lparam.value, width: lparam.width };
+    let letter = Letter { hwnd, message: message.0, wparam: wparam.0, lparam };
     if state.state.modal(hwnd).is_none() {
         return own_class(state, letter);
     }
@@ -234,7 +235,7 @@ fn resumed(state: Proceeding<'_>, after: After, reply: Option<MessageAnswer>) ->
             if direct_result(letter.message) {
                 return answered(result);
             }
-            answered(state.state.result(letter.hwnd, letter.width))
+            answered(state.state.result(letter.hwnd, letter.lparam.width))
         }
     }
 }

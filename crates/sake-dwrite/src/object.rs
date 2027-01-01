@@ -9,7 +9,7 @@ use super::fonts::{FaceKey, FamilyRow, FontRow, Look, Texts};
 use super::format::Format;
 use super::layout::state::Layout;
 use super::params::Params;
-use super::{fontvtables, layoutvtables, vtables};
+use super::{fontvtables, interop, layoutvtables, vtables};
 use sake::win::ole32::com::Interface;
 
 /// 書体の実体。
@@ -41,6 +41,8 @@ pub(super) struct Factory {
     pub(super) system: Gathered,
     /// 生きている書体の実体: 鍵とポインタ。一つごとに工場の参照を一つ持つ (guest/dwhold.golden)。
     pub(super) faces: Vec<(FaceKey, u32)>,
+    /// 参照のある間の GDI との行き来。一つだけで、工場の参照を一つ持つ (guest/dwgdi.golden)。
+    pub(super) interop: Option<u32>,
 }
 
 /// オブジェクトの種類と状態。
@@ -56,6 +58,11 @@ pub(super) enum Kind {
     Params(Params),
     /// IDWriteNumberSubstitution。
     Substitution,
+    /// IDWriteGdiInterop と IDWriteGdiInterop1。
+    Interop {
+        /// 作った工場。
+        factory: u32,
+    },
     /// IDWriteFontFallback。
     Fallback {
         /// 工場。
@@ -125,6 +132,7 @@ pub(super) const fn interface(kind: &Kind, face: Face) -> &'static Interface {
         Kind::Sign(_) => (&vtables::IDWRITEINLINEOBJECT, &vtables::IDWRITEINLINEOBJECT),
         Kind::Params(_) => (&vtables::IDWRITERENDERINGPARAMS3, &vtables::IDWRITERENDERINGPARAMS3),
         Kind::Substitution => (&vtables::IDWRITENUMBERSUBSTITUTION, &vtables::IDWRITENUMBERSUBSTITUTION),
+        Kind::Interop { .. } => (&interop::IDWRITEGDIINTEROP1, &interop::IDWRITEGDIINTEROP1),
         Kind::Fallback { .. } => (&fontvtables::IDWRITEFONTFALLBACK1, &fontvtables::IDWRITEFONTFALLBACK_UNKNOWN),
         Kind::Collection { .. } => (&fontvtables::IDWRITEFONTCOLLECTION3, &fontvtables::IDWRITEFONTCOLLECTION3),
         Kind::Family { .. } => (&fontvtables::IDWRITEFONTFAMILY2, &fontvtables::IDWRITEFONTFAMILY_UNKNOWN),

@@ -19,6 +19,11 @@ static void fx_shader(DWORD slot, const DWORD *code, void **out);
 /* d3dxfxpass.c の書く、呼び出しの指す中身。 */
 static void fx_data(DWORD slot, const DWORD *a);
 #endif
+#ifdef D3DXFXVALID
+/* d3dxfxvalid.c の選ぶ、書かない呼び出しと、装置の呼び出しの戻り値。 */
+static DWORD fx_hidden(DWORD slot);
+static DWORD fx_result(DWORD slot, const DWORD *a);
+#endif
 static DWORD called_block(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
 static DWORD called_vertices(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
 static DWORD called_indices(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
@@ -218,6 +223,10 @@ static Object *new_block(void) {
     Object *made = &blocks[block_made % 8];
     made->table = block_table;
     made->number = ++block_made;
+#ifdef D3DXFXVALID
+    /* EndStateBlock の行を書かないので、作ったブロックの行も書かない。 */
+    return made;
+#endif
     put("    made block ");
     put_hex(made->number);
     put("\r\n");
@@ -227,9 +236,20 @@ static Object *new_block(void) {
 static DWORD called_device(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a) {
     DWORD *to;
     (void)self;
+#ifdef D3DXFXVALID
+    quiet = fx_hidden(slot);
+#endif
     traced("", 0, name, kinds, a);
+#ifdef D3DXFXVALID
+    quiet = 0;
+#endif
 #ifdef D3DXFXPASS
     fx_data(slot, a);
+#endif
+#ifdef D3DXFXVALID
+    if (fx_result(slot, a) != 0) {
+        return fx_result(slot, a);
+    }
 #endif
     switch (slot) {
 #ifdef D3DXFONT
@@ -403,7 +423,15 @@ static DWORD counted(DWORD slot) {
 }
 
 static DWORD called_block(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a) {
+#ifdef D3DXFXVALID
+    /* ブロックの呼び出しの並びは d3dxfxsave.c が実機の装置で見るので、ここでは書かない。 */
+    (void)self;
+    (void)name;
+    (void)kinds;
+    (void)a;
+#else
     traced("block ", ((const Object *)self)->number, name, kinds, a);
+#endif
     return counted(slot);
 }
 

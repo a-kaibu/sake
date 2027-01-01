@@ -44,6 +44,9 @@ pub(super) fn stroking(state: &State<'_>, (graphics, pen): (u32, u32), cornered:
     if cornered && !cosmetic(nib, &world) {
         return Err(Halt::Refused(GdiplusCase::WidePath.into()));
     }
+    if !pen.ends.drawable(cosmetic(nib, &world)) {
+        return Err(Halt::Refused(GdiplusCase::PenEnds.into()));
+    }
     let canvas = match canvas_of(state, &graphics)? {
         Ok(canvas) => canvas,
         Err(status) => return Ok(Err(status)),
@@ -86,6 +89,7 @@ impl Lines {
         };
         let how = (dots, smoothing);
         for segments in &self.figures {
+            let nib = if segments.len() > 1 { nib.for_figure() } else { nib };
             let places = segments.iter().map(|&[x1, y1, x2, y2]| {
                 let ends = [Point { x: x1, y: y1 }, Point { x: x2, y: y2 }];
                 // 縦横が同じ拡大の下の線は、端を移して太さを拡大したペンの線と同じ画素になる (guest/gdipzoom.golden)
