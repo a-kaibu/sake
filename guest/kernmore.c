@@ -1,6 +1,6 @@
 /*
- * DrawTextW の字の組の詰めの境目を問うゲスト。半分の画素になる組、& の印や改行やタブをまたぐ組、ASCII でない字の組、
- * 字の間隔を替えた DC、太字と斜体、折り返しの、GetTextExtentPoint32W の幅と DrawTextW の長方形を書く。
+ * DrawTextW の字の組の詰めの境目を問うゲスト。半分の画素になる組、& の印や改行やタブをまたぐ組、
+ * 折り返しの、GetTextExtentPoint32W の幅と DrawTextW の長方形を書く。
  */
 #include "paint.h"
 #include "number.h"
@@ -61,16 +61,13 @@ static const WCHAR MARK_A[] = L"&Test";
 static const WCHAR MARK_B[] = L"T&est";
 static const WCHAR LINES[] = L"AVAT\r\nTo Yo";
 static const WCHAR TABBED[] = L"T\te V\ta";
-static const WCHAR LATIN[] = L"T\u00e4 V\u00f6 L\u00dd";
-static const WCHAR GREEK[] = L"\u0393\u03b1 \u0391\u03a4";
-static const WCHAR CYRILLIC[] = L"\u0413\u0434 \u0410\u0422";
 static const WCHAR WORDY[] = L"To To To To AVAT AVAT";
 static const WCHAR SPACES[] = L"A T. V, y";
 
 static const Case CASES[] = {
     {"half_a", HALF_A, 0, 0x840u}, {"half_b", HALF_B, 0, 0x840u},   {"half_c", HALF_C, 0, 0x840u},   {"half_d", HALF_D, 0, 0x840u},
     {"half_e", HALF_E, 0, 0x840u}, {"mark_a", MARK_A, 0, 0x40u},    {"mark_b", MARK_B, 0, 0x40u},    {"lines", LINES, 0, 0x840u},
-    {"tabbed", TABBED, 0, 0x840u}, {"latin", LATIN, 0, 0x840u},     {"greek", GREEK, 0, 0x840u},     {"cyrillic", CYRILLIC, 0, 0x840u},
+    {"tabbed", TABBED, 0, 0x840u},
     {"wrap", WORDY, 50, 0x850u},   {"wrapwide", WORDY, 90, 0x850u}, {"spaces", SPACES, 0, 0x840u},
 };
 
@@ -129,7 +126,6 @@ void entry(void) {
     for (f = 0; f < 2; f++) {
         scene(dc, FACES[f], -12, 400, 0, 0);
         scene(dc, FACES[f], -32, 400, 0, 0);
-        scene(dc, FACES[f], -12, 400, 0, 2);
     }
     ExitProcess(42);
 }

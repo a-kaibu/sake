@@ -119,7 +119,7 @@ pub fn kerns(fonts: &dyn Lettering, logical: &Font, glyphs: &[u16]) -> Result<Ve
 /// GetTextExtentPoint32W と TextOutW は詰めない。
 ///
 /// # 契約
-/// - 拒む: ASCII でない字を含む組に詰め幅のある並びと、読めない表は UnmeasuredKerning
+/// - 拒む: Latin-1 の外の字を含む組に詰め幅のある並びと、読めない表は UnmeasuredKerning
 /// - 後: 合成でない立体の Segoe UI と Verdana は [`machine_kerns`] の数、他の書体は全て 0 @test(a_dc_without_a_font_is_not_kerned) @test(sake::guests kernpair::the_default_host_matches_windows)
 pub fn drawn_kerns(fonts: &dyn Lettering, dc: u32, letters: &[u16]) -> Result<Vec<i32>, Halt> {
     let unkerned = vec![0; letters.len()];
@@ -138,7 +138,7 @@ pub fn drawn_kerns(fonts: &dyn Lettering, dc: u32, letters: &[u16]) -> Result<Ve
     // 面に無い字は詰めの組にならないので、グリフ 0 を置く。
     let glyphs: Vec<u16> = letters.iter().map(|&unit| found.face.glyph_of(u32::from(unit)).absent(Absent::NotFound, 0)).collect();
     let added = machine_kerns(&found, &glyphs).ok_or_else(|| refused(Gdi32Case::UnmeasuredKerning))?;
-    let unmeasured = letters.windows(2).zip(&added).any(|(pair, &add)| add != 0 && pair.iter().any(|&unit| unit > 0x7F));
+    let unmeasured = letters.windows(2).zip(&added).any(|(pair, &add)| add != 0 && pair.iter().any(|&unit| unit > 0xFF));
     if unmeasured { Err(refused(Gdi32Case::UnmeasuredKerning)) } else { Ok(added) }
 }
 
