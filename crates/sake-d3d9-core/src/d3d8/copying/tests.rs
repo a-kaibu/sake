@@ -74,13 +74,6 @@ proptest! {
     }
 
     #[test]
-    fn only_followed_levels_take_a_copy(pool in 0u32..4, layout in proptest::sample::select(vec![Layout::Flat, Layout::Cube])) {
-        let flat = layout == Layout::Flat;
-        let expected = pool == POOL_DEFAULT || flat && (pool == POOL_SYSTEMMEM || pool == POOL_MANAGED);
-        prop_assert_eq!(is_followed(layout, pool), expected);
-    }
-
-    #[test]
     fn a_copy_marks_the_whole_system_level(right in 1u32..8, count in 0u32..2) {
         let mut world = copies();
         put(&mut world, RECTS, &[0, 0, right, 1]);

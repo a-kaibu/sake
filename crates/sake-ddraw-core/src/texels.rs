@@ -62,6 +62,11 @@ impl Texels {
         self.changed.iter().find(|(known, _)| *known == index).map(|(_, value)| *value).absent_with(Absent::Unset, || texstate_default(Stage { stage: 0, state: index }))
     }
 
+    /// 置いたことのある状態の (番号, 値)。
+    pub fn changed(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
+        self.changed.iter().copied()
+    }
+
     /// アルファの演算が、透明さを持たない形式では頂点のアルファになるか。
     #[must_use]
     pub const fn loose(&self) -> bool {

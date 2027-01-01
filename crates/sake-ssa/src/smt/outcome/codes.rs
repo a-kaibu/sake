@@ -147,5 +147,6 @@ pub(super) fn trap_number(trap: Trap) -> u32 {
         Trap::FloatError(pending) => 0x200 | u32::from(pending.bits()),
         Trap::SimdError(raised) => 0x300 | u32::from(raised.bits()),
         Trap::Protection => 9,
+        Trap::Int1 => 10,
     }
 }

@@ -49,6 +49,53 @@ fn subscript(part: &[u8]) -> Option<(&[u8], Option<u32>)> {
     Some((name, Some(index)))
 }
 
+/// 名前をたどる範囲: 引数の並びと、一番上の引数の番号。
+#[derive(Clone, Copy)]
+pub(super) struct Scope<'a> {
+    pub(super) parameters: &'a [Parameter],
+    pub(super) top: &'a [u32],
+}
+
+impl<'a> Scope<'a> {
+    fn parameter(self, index: u32) -> Option<&'a Parameter> {
+        self.parameters.get(sake_num::host_len(index))
+    }
+
+    fn named_in(self, scope: &[u32], name: &[u8], semantic: bool) -> Option<u32> {
+        let texts = scope.iter().map(|index| {
+            self.parameter(*index).map(|found| if semantic { &found.semantic[..] } else { &found.name[..] }).absent(Absent::NotFound, &[])
+        });
+        exact(name, texts).and_then(|at| scope.get(sake_num::host_len(at)).copied())
+    }
+
+    fn fields(self, index: u32) -> &'a [u32] {
+        self.parameter(index).filter(|found| found.elements == 0).map(|found| &found.children[..]).absent(Absent::NotFound, &[])
+    }
+
+    fn element(self, Child { of, at }: Child) -> Option<u32> {
+        let found = self.parameter(of).filter(|found| found.elements != 0)?;
+        found.children.get(sake_num::host_len(at)).copied()
+    }
+
+    /// `parent` (一番上なら `None`) の下の `path` (`a.b[1]`) の引数。
+    pub(super) fn path(self, parent: Option<u32>, path: &[u8]) -> Option<u32> {
+        let mut found = parent;
+        for part in path.split(|byte| *byte == b'.') {
+            let scope = match found {
+                Some(at) => self.fields(at),
+                None => self.top,
+            };
+            let (name, index) = subscript(part)?;
+            let mut next = self.named_in(scope, name, false)?;
+            if let Some(index) = index {
+                next = self.element(Child { of: next, at: index })?;
+            }
+            found = Some(next);
+        }
+        found
+    }
+}
+
 impl Table {
     fn parameter(&self, index: u32) -> Option<&Parameter> {
         self.parameters.get(sake_num::host_len(index))
@@ -106,15 +153,12 @@ impl Table {
 
     /// `scope` の引数のうち、名前 (`semantic` なら意味の名前) が `name` のもの。
     fn named_in(&self, scope: &[u32], name: &[u8], semantic: bool) -> Option<u32> {
-        let texts = scope.iter().map(|index| {
-            self.parameter(*index).map(|found| if semantic { &found.semantic[..] } else { &found.name[..] }).absent(Absent::NotFound, &[])
-        });
-        exact(name, texts).and_then(|at| scope.get(sake_num::host_len(at)).copied())
+        Scope { parameters: &self.parameters, top: &self.top }.named_in(scope, name, semantic)
     }
 
     /// 欄を持つ構造体の欄 (配列でない)。
     fn fields(&self, index: u32) -> &[u32] {
-        self.parameter(index).filter(|found| found.elements == 0).map(|found| &found.children[..]).absent(Absent::NotFound, &[])
+        Scope { parameters: &self.parameters, top: &self.top }.fields(index)
     }
 
     /// `parent` (一番上なら `None`) の下の `path` (`a.b[1]@c`) の引数。
@@ -127,18 +171,7 @@ impl Table {
         let annotation = parts.next();
         let mut found = parent;
         if !main.is_empty() || annotation.is_none() {
-            for part in main.split(|byte| *byte == b'.') {
-                let scope = match found {
-                    Some(at) => self.fields(at),
-                    None => &self.top[..],
-                };
-                let (name, index) = subscript(part)?;
-                let mut next = self.named_in(scope, name, false)?;
-                if let Some(index) = index {
-                    next = self.element(Child { of: next, at: index })?;
-                }
-                found = Some(next);
-            }
+            found = Some(Scope { parameters: &self.parameters, top: &self.top }.path(parent, main)?);
         }
         let Some(annotation) = annotation else { return found };
         self.annotation_by_name(Item::Parameter(found?), annotation)
@@ -171,9 +204,8 @@ impl Table {
     ///
     /// @test(effect::tests::paths_reach_fields_and_annotations)
     #[must_use]
-    pub fn element(&self, Child { of, at }: Child) -> Option<u32> {
-        let found = self.parameter(of).filter(|found| found.elements != 0)?;
-        found.children.get(sake_num::host_len(at)).copied()
+    pub fn element(&self, child: Child) -> Option<u32> {
+        Scope { parameters: &self.parameters, top: &self.top }.element(child)
     }
 
     /// 構造体の欄。配列には欄が無い (配列への問い合わせは呼ぶ側が測っていないとして止める)。

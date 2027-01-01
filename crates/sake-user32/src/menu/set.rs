@@ -23,7 +23,7 @@
 mod in_place;
 
 pub(crate) use in_place::inactive_row;
-use in_place::{covers_screen, reframable_in_place};
+use in_place::{covers_screen, reframable_by_set_menu, reframable_in_place};
 use sake::win::args::Hmenu;
 use crate::cases::User32Case;
 use crate::family::WS_CHILD;
@@ -234,7 +234,7 @@ pub(crate) const fn child_menu_error(style: u32, menu_valid: bool) -> Option<Win
 }
 
 /// # 契約
-/// - 拒む: [`framable`] の拒むウィンドウ (子のウィンドウを除く)、kome の失敗なら `End`
+/// - 拒む: [`reframable_by_set_menu`] の拒むウィンドウ (子のウィンドウを除く)、kome の失敗なら `End`
 /// - 後: 子のウィンドウは何も送らずに [`child_menu_error`] の最後のエラーで FALSE。メニューでないハンドルは何も送らずに ERROR_INVALID_MENU_HANDLE で FALSE。他はウィンドウのメニューを替え (外したメニューは壊さない)、枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests setmenuerr::the_default_host_matches_windows) @test(sake::guests childmenu::the_default_host_matches_windows)
 /// - 順序: メニューを替えてから列を始める (WM_NCCALCSIZE は新しいメニューで並べる)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hmenu)) -> Result<Reply, End>)]
@@ -245,7 +245,7 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (Hwnd, Hmenu)) -> Result<
     if let Some(error) = child {
         return ctx.fail(error, FALSE);
     }
-    framable(ctx, API, at, hwnd.0)?;
+    reframable_by_set_menu(ctx, API, hwnd.0)?;
     if menu.0 != 0 && ctx.dll().menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }

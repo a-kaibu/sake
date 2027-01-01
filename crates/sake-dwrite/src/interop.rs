@@ -3,19 +3,27 @@
 use super::Dwrite;
 use super::api::owners;
 use super::collection::{lone_font, machine, system_collection};
+use super::font::faced;
 use super::held::kind_at;
 use super::object::Kind;
 use core::fmt::Debug;
 use sake::end::End;
 use sake::win::api::{Dll, api};
-use sake::win::args::ComObject;
+use sake::win::args::{ComObject, Hdc};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_dwrite_core::collections::Table as _;
+use sake_gdi32::Gdi;
+use sake_gdi32_core::dc::Hgdi;
+use sake_gdi32_core::fonted;
+use sake_gdi32_core::lettering::Lettering;
+use sake_gdi32_core::logfont::Bound;
+use sake_gdi32_core::typeface::system;
 use sake_dwrite_core::factory::system::Asked;
 use sake_dwrite_core::interop::calls::{CreateFontFromLogfont, Interop, Made, Table, convert_face, convert_font};
+use sake_dwrite_core::interop::hdc::{CreateFontFaceFromHdc, DcFace, Outcome, Selected, realized};
 use sake_dwrite_core::interop::placed;
 use sake_dwrite_core::unknown::{AddRef, QueryInterface, Release};
 use sake_save::Save;
@@ -52,6 +60,38 @@ impl Carry<Dwrite> for Made {
     }
 }
 
+/// DC `dc` に GDI で選んである書体。
+fn selected(gdi: &Gdi, dc: Hdc) -> Selected<'_> {
+    if gdi.state(Hgdi(dc.0)).is_none() {
+        return Selected::NoDc;
+    }
+    match fonted::selected(gdi, dc.0).map(|font| (font, font.bound)) {
+        Some((font, Bound::System(face))) => match gdi.files().get(face.file).and_then(|file| file.machine.as_deref()) {
+            Some(file) => Selected::Face { file, face: face.face, bold: system::bold(font.weight()), italic: font.is_italic() },
+            None => Selected::Registered,
+        },
+        Some((_, Bound::Memory(_))) => Selected::Registered,
+        Some((_, Bound::Raster | Bound::Nothing)) | None => Selected::Raster,
+    }
+}
+
+impl Carry<Dwrite> for DcFace {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Dwrite>, keep: Keep<N>) -> Result<Carried<Outcome, N>, End> {
+        const API: &str = "IDWriteGdiInterop::CreateFontFaceFromHdc";
+        let machine = machine(ctx.core().code_page);
+        let outcome = match realized(machine, selected(ctx.under(), self.dc)) {
+            Ok(Ok(look)) => Outcome::Made(faced(ctx, API, self.factory, look)?),
+            Ok(Err(status)) => Outcome::Failed(status),
+            Err(case) => Outcome::Refused(case),
+        };
+        Ok(Carried::Now(outcome, keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<Outcome, End> {
+        Err(state("DC の書体の頼みは後から届かない"))
+    }
+}
+
 /// IDWriteGdiInterop と IDWriteGdiInterop1。
 pub static IDWRITEGDIINTEROP1: Interface = Interface {
     module: Dll::Dwrite,
@@ -63,7 +103,7 @@ pub static IDWRITEGDIINTEROP1: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteGdiInterop::CreateFontFromLOGFONT", step(interops) CreateFontFromLogfont)),
         Slot::Api(api!(Dwrite, "IDWriteGdiInterop::ConvertFontToLOGFONT", pure(interops) convert_font)),
         Slot::Api(api!(Dwrite, "IDWriteGdiInterop::ConvertFontFaceToLOGFONT", pure(interops) convert_face)),
-        Slot::Missing("IDWriteGdiInterop::CreateFontFaceFromHdc"),
+        Slot::Api(api!(Dwrite, "IDWriteGdiInterop::CreateFontFaceFromHdc", step(interops) CreateFontFaceFromHdc)),
         Slot::Missing("IDWriteGdiInterop::CreateBitmapRenderTarget"),
         Slot::Missing("IDWriteGdiInterop1::CreateFontFromLOGFONT"),
         Slot::Missing("IDWriteGdiInterop1::GetFontSignature"),

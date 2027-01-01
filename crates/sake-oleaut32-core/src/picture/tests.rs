@@ -23,7 +23,7 @@ proptest! {
         pictures.insert(8, picture);
         let mut memory: sake_ordered::BTreeMap<u32, u8> = (0x100..0x108).map(|at| (at, 0)).collect();
         let mut read = |method: fn(Gallery<'_>, (ComObject, Va)) -> Result<sake_winapi::step::Answer, sake_winapi::step::Halt>, pictures: &mut Pictures| {
-            method(Gallery { guest: Guest::sole(&mut memory), pictures }, (ComObject(8), OUT)).unwrap();
+            method(Gallery { guest: Guest::sole(&mut memory), pictures, word: sake_winapi::word::Word::Narrow }, (ComObject(8), OUT)).unwrap();
             u32::from_le_bytes(Guest::sole(&mut memory).read::<4>(OUT).unwrap())
         };
         prop_assert_eq!(read(get_handle, &mut pictures), bitmap);

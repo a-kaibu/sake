@@ -83,6 +83,17 @@ fn tiff_pages_are_decoded() {
 }
 
 #[test]
+fn tiles_are_placed_side_by_side() {
+    // 16×16 のタイル二つ。左は 1、右は 2。帯の代わりに 273 の位置をタイルの始まりにも使う。
+    let pixels = [[1_u8; 256], [2; 256]].concat();
+    let mut file = tiff(&[(256, 3, &[20]), (257, 3, &[2]), (258, 3, &[8]), (262, 3, &[1]), (322, 3, &[16]), (323, 3, &[16]), (324, 4, &[8, 264])], &pixels);
+    let row = first_row(&file, 1).2;
+    assert_eq!(row, [[1_u8; 16].as_slice(), &[2; 4]].concat());
+    file.truncate(300);
+    assert_eq!(read(&file), Err(Unread::Unmeasured));
+}
+
+#[test]
 fn strips_are_unpacked() {
     assert_eq!(Compression::of(32773).unwrap().unpacked(&[1, 7, 8, 0x80, 0xfe, 9], 5), Ok(vec![7, 8, 9, 9, 9]));
     // 256 (表を空に), 65, 66, 258 ("AB"), 260 (次に入る列 "ABA"), 257。
@@ -97,7 +108,7 @@ fn unmeasured_tiffs_are_not_read() {
     let tags: &[(u16, u16, &[u32])] = &[(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8]), (262, 3, &[1])];
     let with = |more: (u16, u16, &'static [u32])| tiff(&[tags, &[more]].concat(), &[1, 2]);
     assert!(read(&tiff(tags, &[1, 2])).is_ok());
-    for file in [with((259, 3, &[7])), with((322, 3, &[16])), with((284, 3, &[2])), with((34675, 3, &[1])), with((259, 3, &[5])), b"II*\0\0\0\0\0".to_vec(), b"II*\0\xff\0\0\0".to_vec()] {
+    for file in [with((259, 3, &[7])), with((322, 3, &[8])), with((322, 3, &[16])), with((284, 3, &[2])), with((34675, 3, &[1])), with((259, 3, &[5])), b"II*\0\0\0\0\0".to_vec(), b"II*\0\xff\0\0\0".to_vec()] {
         assert_eq!(read(&file), Err(Unread::Unmeasured), "{file:?}");
     }
 }
