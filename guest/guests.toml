@@ -6454,6 +6454,16 @@ about = "CopyRects でテクスチャの段へ写した中身の出方を測る 
 golden = true
 
 [[guest]]
+name = "d3d8managed"
+about = "MANAGED のテクスチャの書き換えた段が描画に出る時を測る Direct3D 8 のゲスト (`guest/d3d8managed.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8managed2"
+about = "MANAGED の立体テクスチャ、離れた二つの書き換えた所、Reset の後を測る Direct3D 8 のゲスト (`guest/d3d8managed2.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
