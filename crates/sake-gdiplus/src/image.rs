@@ -15,6 +15,7 @@ use crate::Gdiplus;
 
 
 use sake::win::step::Guest;
+use sake_gdiplus_core::image::rotate;
 use sake_gdiplus_core::image::{calls, create, pixel as image_pixel};
 
 
@@ -28,7 +29,7 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 絵の関数。
-pub static APIS: [Api; 15] = [
+pub static APIS: [Api; 16] = [
     api!(Gdiplus, "GdipBitmapSetResolution", narrow pure(view) calls::set_resolution),
     api!(Gdiplus, "GdipCloneImage", narrow pure(view) calls::clone_image),
     api!(Gdiplus, "GdipCreateBitmapFromScan0", narrow step(view) create::Create),
@@ -43,6 +44,7 @@ pub static APIS: [Api; 15] = [
     api!(Gdiplus, "GdipGetImageType", narrow pure(view) calls::get_image_type),
     api!(Gdiplus, "GdipGetImageVerticalResolution", narrow pure(view) calls::get_vertical_resolution),
     api!(Gdiplus, "GdipGetImageWidth", narrow pure(view) calls::get_image_width),
+    api!(Gdiplus, "GdipImageRotateFlip", narrow step(view) rotate::RotateFlip),
     api!(Gdiplus, "GdipSetImagePalette", narrow step(view) image_pixel::SetPalette),
 ];
 

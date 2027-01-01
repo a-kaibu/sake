@@ -2,6 +2,8 @@ use proptest::prelude::*;
 
 use super::convert::{Alpha, Color, Way, joined, narrowed, narrowed_alpha, premultiplied, turned, widened, widened_alpha, words};
 use super::format::PixelFormat;
+use super::rotate::{Column, Turn, copy_pixel};
+use sake_geom::{Point, Size};
 use super::palette::{Chooser, Palette};
 
 /// 不透明とみなした、上の 4 ビットに切った色と、パレットの色の距離を、広い整数で数える。
@@ -56,5 +58,47 @@ proptest! {
         for color in asked {
             prop_assert_eq!(chooser.nearest(color), palette.nearest(PixelFormat::Index8, color));
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn every_turn_moves_each_pixel_once(width in 1_u32..9, height in 1_u32..9, kind in 0_u32..10, bits in prop::sample::select(vec![1_u32, 4, 8, 16, 24, 32])) {
+        let turn = Turn::of(kind);
+        prop_assert_eq!(turn.is_some(), kind < 8);
+        let Some(turn) = turn else { return Ok(()) };
+        let size = Size { width, height };
+        let turned = turn.size(size);
+        prop_assert_eq!(turn.keeps(), kind == 0);
+        prop_assert_eq!(turn.swaps(), kind % 2 == 1);
+        prop_assert_eq!(turned != size, turn.swaps() && width != height);
+        let mut seen = Vec::new();
+        for y in 0..turned.height {
+            for x in 0..turned.width {
+                let from = turn.source(Point { x, y }, size);
+                prop_assert!(from.is_some_and(|from| from.x < width && from.y < height));
+                seen.extend(from.map(|from| (from.x, from.y)));
+            }
+        }
+        seen.sort_unstable();
+        seen.dedup();
+        prop_assert_eq!(u64::try_from(seen.len()).ok(), Some(u64::from(width).saturating_mul(u64::from(height))));
+        prop_assert_eq!(turn.source(Point { x: turned.width, y: 0 }, size), None);
+
+        // 一画素の写しは、その画素だけを替える
+        let row: Vec<u8> = (0..40_u8).map(|byte| byte.wrapping_mul(37).wrapping_add(11)).collect();
+        let mut into = vec![0_u8; 40];
+        let at = width.saturating_sub(1);
+        prop_assert_eq!(copy_pixel(bits, Column { row: &row, x: at }, Column { row: &mut into, x: at }), Some(()));
+        let first = usize::try_from(u64::from(at).saturating_mul(u64::from(bits)) / 8).unwrap_or_default();
+        let length = usize::try_from(bits.max(8) / 8).unwrap_or_default();
+        for (index, (&new, &old)) in into.iter().zip(&row).enumerate() {
+            if index < first || index >= first.saturating_add(length) {
+                prop_assert_eq!(new, 0);
+            } else {
+                prop_assert_eq!(new & !old, 0);
+            }
+        }
+        prop_assert_eq!(copy_pixel(bits, Column { row: &row, x: 400 }, Column { row: &mut into, x: 0 }), None);
     }
 }

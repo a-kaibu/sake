@@ -741,3 +741,8 @@ MS Gothic の 11〜36px、滑らかさ 5 通り、並べ方 2 通りで、`Hotke
 ## 領域の切り抜き (GdipSetClipRegion、guest/gdipclr.golden)
 
 - 長方形と限りの無い領域は、同じ長方形を GdipSetClipRect で切り抜くのと同じ画素になる。長さの単位の画素数が 1 でないと、長方形の切り抜きと画素が違うので sake は拒む。
+
+## 画像の回転と反転 (GdipImageRotateFlip、guest/gdiprf.golden)
+
+- 種類 1 から 7 は新しい画素に移り、呼び元の画素は変えない。幅と高さが入れ替わる種類は解像度も入れ替わる。写しは元のまま。種類 0 は何も変えない。
+- 画素を貸し出している間も Ok を返すが、後の LockBits と UnlockBits の状態が崩れるので sake は拒む。描く先のある絵も拒む (測っていない)。
