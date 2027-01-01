@@ -85,7 +85,7 @@ impl ModRm {
 /// 0x0F に続く `escape` (0x38 か 0x3A) の後の番号の命令を最後まで読み進め、その作用を返す。
 ///
 /// # 契約
-/// - 拒む: 読めなければ `TooLong` か `Short`、0x66 の無い形 (MMX の SSSE3、CRC32 など) と扱わない番号は `Unsupported`、MOVNTDQA のレジスタの形は `Invalid`
+/// - 拒む: 読めなければ `TooLong` か `Short`、0x66 の無い形 (CRC32 など。接頭辞の無い SSSE3 は [`super::mmx::ssse3`]) と扱わない番号は `Unsupported`、MOVNTDQA のレジスタの形は `Invalid`
 /// - 後: SSSE3・SSE4.1 の命令 @test(sake-x64::iced any_bytes_agree_with_iced) @test(random_instructions_match_the_cpu)
 /// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, escape: u8) -> Result<Sse, DecodeError> ensures cur: Cursor[len, #out], at <= out)]

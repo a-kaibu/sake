@@ -15,10 +15,25 @@ const IMMEDIATE: [u8; 27] = [0x08, 0x09, 0x0A, 0x0B, 0x08, 0x0A, 0x40, 0x41, 0x4
 /// SSE3 の 0x0F の後の番号 (MOVSLDUP・MOVSHDUP・MOVDDUP・HADD・HSUB・ADDSUB・LDDQU)。
 const SSE3: [u8; 6] = [0x12, 0x16, 0x7C, 0x7D, 0xD0, 0xF0];
 
-/// 接頭辞の後の番号の始め: 32 に 1 回は欠かせない接頭辞、あるときは REX、0x0F、SSE3 の番号。
+/// SSSE3 の MMX の形 (接頭辞の無い 0x0F 0x38) の番号。0x0F 0x3A は PALIGNR (0x0F) だけ。
+const MMX: [u8; 15] = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x1C, 0x1D, 0x1E];
+
+/// 接頭辞の後の番号の始め: 32 に 1 回は SSSE3 の MMX の形。残りの 32 に 1 回は欠かせない接頭辞、あるときは REX、0x0F、SSE3 の番号。
 /// 残りの 16 に 1 回は 0x66、あるときは REX、0x0F、0x38 か 0x3A、番号 (前の REX は働かなくなるので除く)。
 /// 他は半分が 2 バイトの番号の 0x0F。
 pub(super) fn escape(rng: &mut Rng, head: &mut Vec<u8>) {
+    if rng.below(32) == 0 {
+        head.retain(|byte| !matches!(byte, 0x40..=0x4F | 0x66 | 0xF2 | 0xF3));
+        if rng.0.chance() {
+            head.push(0x40 | rng.below(16) as u8);
+        }
+        if rng.below(8) == 0 {
+            head.extend_from_slice(&[0x0F, 0x3A, 0x0F]);
+        } else {
+            head.extend_from_slice(&[0x0F, 0x38, rng.pick(&MMX)]);
+        }
+        return;
+    }
     if rng.below(32) == 0 {
         head.retain(|byte| !matches!(byte, 0x40..=0x4F));
         head.push(rng.pick(&[0x66, 0xF2, 0xF3]));
