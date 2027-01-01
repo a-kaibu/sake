@@ -62,6 +62,11 @@ const fn without_immediate(number: u8) -> Option<Arithmetic> {
         0x3F => Lanes(Int::MaxUnsigned, Lane::D),
         0x40 => Lanes(Int::MulLow, Lane::D),
         0x41 => New(Extended::MinPosition),
+        0xDB => New(Extended::AesInverseMix),
+        0xDC => New(Extended::AesRound { decrypting: false, last: false }),
+        0xDD => New(Extended::AesRound { decrypting: false, last: true }),
+        0xDE => New(Extended::AesRound { decrypting: true, last: false }),
+        0xDF => New(Extended::AesRound { decrypting: true, last: true }),
         _ => return None,
     })
 }
@@ -117,7 +122,7 @@ const fn whole(modrm: &ModRm, prefixes: &Prefixes) -> Place {
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 fn immediate(cur: &mut Cursor<'_>, prefixes: &Prefixes, modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> {
     // 扱わない番号は、即値が足りなくても `Unsupported`。
-    if !matches!(number, 0x08..=0x0F | 0x14..=0x17 | 0x20..=0x22 | 0x40..=0x42) {
+    if !matches!(number, 0x08..=0x0F | 0x14..=0x17 | 0x20..=0x22 | 0x40..=0x42 | 0x44 | 0xDF) {
         return Err(DecodeError::Unsupported);
     }
     let control = cur.u8()?;
@@ -153,6 +158,8 @@ fn immediate(cur: &mut Cursor<'_>, prefixes: &Prefixes, modrm: &ModRm, number: u
         })),
         0x22 => insert(wide),
         0x42 => binary(Extended::SumsOfDifferences(control)),
+        0x44 => binary(Extended::CarrylessMultiply(control)),
+        0xDF => binary(Extended::AesKeyAssist(control)),
         _ => return Err(DecodeError::Unsupported),
     })
 }
