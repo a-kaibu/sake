@@ -40,7 +40,8 @@ mbchar *_mbsdec(const mbchar *start, const mbchar *at) {
     }
     back = at - 1;
     if (_ismbblead(*back)) {
-        return (mbchar *)back - 1;
+        /* 後ろのバイトの位置。実機と同じく、start の直前になることがある (番地は整数で作る)。 */
+        return (mbchar *)((size_t)at - 2);
     }
     while (back > start && _ismbblead(back[-1])) {
         back--;

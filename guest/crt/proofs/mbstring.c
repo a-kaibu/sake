@@ -64,7 +64,7 @@ void msvcrt_mbs_positions(void) {
     __CPROVER_assert(_mbsnbcnt(s, nondet_size()) <= length, "バイト数は文字列の中");
     __CPROVER_assume(at >= 1 && at <= length);
     back = _mbsdec(s, s + at);
-    __CPROVER_assert(back >= s && back < s + at, "前の文字は手前にある");
+    __CPROVER_assert((size_t)back + 1 == (size_t)s + at || (size_t)back + 2 == (size_t)s + at, "前の文字は一つか二つ手前");
     __CPROVER_assert(reports == 0, "知らせない");
 }
 
