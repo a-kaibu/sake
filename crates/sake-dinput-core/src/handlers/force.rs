@@ -186,12 +186,12 @@ pub fn get_effect_info<D: Desk>(mut view: View<'_, D>, (this, info, effect): (Co
     Ok(Answer::new(force::effect_info(text, size)))
 }
 
-/// 出力先に 0 を書いて E_NOTIMPL を返す。出力先が NULL なら E_POINTER。
-fn unimplemented_out<D: Desk>(view: &mut View<'_, D>, out: Va) -> Result<Answer, Halt> {
+/// 出力先に `zero` を書いて E_NOTIMPL を返す。出力先が NULL なら E_POINTER。
+fn unimplemented_out<D: Desk>(view: &mut View<'_, D>, out: Va, zero: &[u8]) -> Result<Answer, Halt> {
     if out.get() == 0 {
         return Ok(Answer::new(E_POINTER));
     }
-    view.guest.write(out, &[0; 4])?;
+    view.guest.write(out, zero)?;
     Ok(Answer::new(DIERR_UNSUPPORTED))
 }
 
@@ -208,7 +208,8 @@ pub fn create_effect<D: Desk>(mut view: View<'_, D>, (this, _effect, _parameters
     if outer.0 != 0 {
         return Err(Halt::Refused(Dinput8Case::Aggregated.into()));
     }
-    unimplemented_out(&mut view, out)
+    let null = view.word.address(0);
+    unimplemented_out(&mut view, out, &null)
 }
 
 /// IDirectInputDevice8::GetForceFeedbackState。
@@ -221,7 +222,7 @@ pub fn create_effect<D: Desk>(mut view: View<'_, D>, (this, _effect, _parameters
 /// - 後: 出力先が NULL なら E_POINTER、他は 0 を書いて E_NOTIMPL @test(an_effect_call_needs_a_device) @test(sake::guests dinputmethods::the_default_host_matches_windows)
 pub fn get_force_state<D: Desk>(mut view: View<'_, D>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
     device(view.objects, this.0)?;
-    unimplemented_out(&mut view, out)
+    unimplemented_out(&mut view, out, &[0; 4])
 }
 
 /// IDirectInputDevice8::SendForceFeedbackCommand。
@@ -265,7 +266,7 @@ pub fn send_device_data<D: Desk>(mut view: View<'_, D>, (this, object, _data, co
     let (edition, _) = gear(view.objects, this.0)?;
     let front = front(&mut view, this.0)?;
     let standing = device(view.objects, this.0)?.standing(front);
-    match edition::records(api(edition), object.0) {
+    match edition::records(api(edition), object.0, super::format::sizes(view.word)) {
         Records::Write(_) => {}
         Records::Ignore | Records::Refuse => return Ok(Answer::new(DI_OK)),
     }

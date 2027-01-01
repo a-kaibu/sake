@@ -8,6 +8,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::Word;
 
 use super::{Desk, View, api, device, done, front, gear, gear_kind, shape};
 use crate::appdata::Slot;
@@ -35,7 +36,7 @@ fn asked<D: Desk>(view: &mut View<'_, D>, this: u32, id: Va, header: Va) -> Resu
     let (words, _) = bytes.as_chunks::<4>();
     let [size, header_size, object, how] = core::array::from_fn(|at| words.get(at).copied().map(u32::from_le_bytes).absent_default(Absent::PastEnd));
     let (edition, gear) = gear(view.objects, this)?;
-    Ok(Asked { held, id: id.get(), gear: gear_kind(gear), api: api(edition), header: Header { size, header_size, object, how } })
+    Ok(Asked { held, id: id.get(), gear: gear_kind(gear), api: api(edition), header: Header { size, header_size, object, how, pointer: view.word.size() } })
 }
 
 /// IDirectInputDevice8::GetProperty。
@@ -62,7 +63,8 @@ pub fn get_property<D: Desk>(mut view: View<'_, D>, (this, property, header): (C
         Read::Range => (DI_OK, [i32::MIN.to_le_bytes(), i32::MAX.to_le_bytes()].concat()),
         Read::AppData(offset) => {
             let body = view.objects.identity(this.0).ok_or(Halt::Refused(Dinput8Case::NotDevice.into()))?;
-            (DI_OK, view.app.get(Slot { device: body, offset }).to_le_bytes().to_vec())
+            let value = view.app.get(Slot { device: body, offset }).to_le_bytes();
+            (DI_OK, value.into_iter().take(if view.word == Word::Wide { 8 } else { 4 }).collect())
         }
         Read::KeyName(name) => {
             let mut field: Vec<u16> = name.encode_utf16().collect();
@@ -115,7 +117,11 @@ pub fn set_property<D: Desk>(mut view: View<'_, D>, (this, property, header): (C
                 return Ok(Answer::new(DIERR_ACQUIRED));
             }
             let body = view.objects.identity(this.0).ok_or(Halt::Refused(Dinput8Case::NotDevice.into()))?;
-            view.app.set(Slot { device: body, offset }, value);
+            let app = match view.word {
+                Word::Narrow => u64::from(value),
+                Word::Wide => u64::from_le_bytes(view.guest.read::<8>(header.wrapping_add(16))?),
+            };
+            view.app.set(Slot { device: body, offset }, app);
             DI_OK
         }
         Change::Calibration if value > 1 => return Ok(Answer::new(DIERR_INVALIDPARAM)),

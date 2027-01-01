@@ -2912,4 +2912,11 @@ windowscodecs.dll functions=0x00000075 names=0x00000075
  WICMatchMetadataContent
  WICSerializeMetadataContent
  WICSetEncoderFormat_Proxy
+dinput8.dll functions=0x00000006 names=0x00000006
+ DirectInput8Create
+ DllCanUnloadNow
+ DllGetClassObject
+ DllRegisterServer
+ DllUnregisterServer
+ GetdfDIJoystick
 x64exportsrt: end
