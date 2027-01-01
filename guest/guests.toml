@@ -18859,6 +18859,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scalepen"
+about = "伸縮する写像の下の太いペンの形を書くゲスト (`guest/scalepen.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
+name = "scaledraw"
+about = "伸縮する写像の太いペンで引く画素と太さの境目の形を書くゲスト (`guest/scaledraw.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "regwowhandle"
 about = "開いた取っ手を親にした WOW64 の見え方の印のゲスト (`guest/regwowhandle.c`)。"
 golden = true
