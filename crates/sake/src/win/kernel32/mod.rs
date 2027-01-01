@@ -44,6 +44,7 @@ pub mod child;
 pub use sake_kernel32_core::thread::class;
 pub mod clock;
 pub mod close;
+pub mod duplicating;
 pub mod dynamic;
 pub mod env_copies;
 pub mod environ;
