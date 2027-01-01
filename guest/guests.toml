@@ -18454,3 +18454,14 @@ name = "regmax"
 about = "`RegQueryInfoKey` の最大の長さが、値や副キーを縮めた後にどうなるかのゲスト (`guest/regmax.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "crtbegin"
+about = "msvcrt の _beginthread と _endthread のゲスト (`guest/crtbegin.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtbegin"
+about = "x64 の msvcrt の _beginthread と _endthread のゲスト (`guest/x64crtbegin.c`)。"
+golden = true
+machine = "x64"
