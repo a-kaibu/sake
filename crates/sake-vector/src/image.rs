@@ -131,7 +131,7 @@ impl Image {
     /// - 後: 青、緑、赤、透け。透けを見ない形式の透けは 255 @test(sake::guests d2dpaint::the_default_host_matches_windows)
     #[must_use]
     pub fn color(&self, at: Point<u32>) -> Option<Pixel> {
-        let order = self.format.order()?;
+        let order = self.format.read_order()?;
         let held = self.row(at, 1)?;
         let [blue, green, red, alpha] = order.map(|at| held.get(at).copied().absent(Absent::PastEnd, 0));
         Some([blue, green, red, if self.format.alpha == IGNORED { 255 } else { alpha }])
