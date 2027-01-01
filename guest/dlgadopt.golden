@@ -8,10 +8,10 @@ restyled
   window=0x0000001c,=0x0000003f,=0x000000f4,=0x000000ca
   parent=desktop owned=owner focus=button child=0x00000000
 reparent
-  dialog msg=0x00000046 wparam=0x00000000 flags=0x00000005
-  dialog msg=0x00000022 wparam=0x00000000
-  dialog msg=0x00000047 wparam=0x00000000 flags=0x0000080d
-  dialog msg=0x00000003 wparam=0x00000000
+  dialog msg=0x00000046 wparam=0x00000000 flags=0x00000005 error=0x000004d2
+  dialog msg=0x00000022 wparam=0x00000000 error=0x000004d2
+  dialog msg=0x00000047 wparam=0x00000000 flags=0x0000080d error=0x000004d2
+  dialog msg=0x00000003 wparam=0x00000000 error=0x000004d2
   before=desktop error=0x00000000
 reparented
   style=0x44000000 ex=0x00010000

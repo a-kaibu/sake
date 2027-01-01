@@ -169,21 +169,14 @@ static void state(const char *label) {
     put("\r\n");
 }
 
-void entry(void) {
-    static WNDCLASSA wc;
+/* 隠れたダイアログを作り、focused ならボタンへフォーカスを置いて、持ち主の子にする。 */
+static void adopt(HINSTANCE instance, int focused) {
     HWND before;
-    wc.proc = proc;
-    wc.instance = GetModuleHandleA(NULL);
-    wc.class_name = CLASS_NAME;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("dlgadopt: start\r\n");
-    RegisterClassA(&wc);
-    owner = CreateWindowExA(0, CLASS_NAME, "owner", 0x00CF0000u, 10, 20, 320, 200, NULL, NULL, wc.instance, NULL);
-    build();
-    dialog = CreateDialogIndirectParamA(wc.instance, words, owner, dialog_proc, 0);
+    dialog = CreateDialogIndirectParamA(instance, words, owner, dialog_proc, 0);
     button = GetDlgItem(dialog, 1);
-    SetFocus(button);
-    state("made");
+    if (focused)
+        SetFocus(button);
+    state(focused ? "made with focus" : "made without focus");
     SET_LONG(dialog, GWL_STYLE_INDEX, 0x40000000);
     state("restyled");
     put("reparent\r\n");
@@ -196,6 +189,20 @@ void entry(void) {
     put_value(" error", GetLastError());
     put("\r\n");
     state("reparented");
+}
+
+void entry(void) {
+    static WNDCLASSA wc;
+    wc.proc = proc;
+    wc.instance = GetModuleHandleA(NULL);
+    wc.class_name = CLASS_NAME;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("dlgadopt: start\r\n");
+    RegisterClassA(&wc);
+    owner = CreateWindowExA(0, CLASS_NAME, "owner", 0x00CF0000u, 10, 20, 320, 200, NULL, NULL, wc.instance, NULL);
+    build();
+    adopt(wc.instance, 1);
+    adopt(wc.instance, 0);
     put("dlgadopt: end\r\n");
     ExitProcess(42);
 }
