@@ -18726,6 +18726,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "verroom"
+about = "資源の大きさと違う入れ物を渡した GetFileVersionInfoA・W のゲスト (`guest/verroom.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64verroom"
+about = "guest/verroom.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
