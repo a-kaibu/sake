@@ -1,75 +1,44 @@
-//! RC4 の鍵の CryptDeriveKey・CryptEncrypt・CryptDecrypt と、鍵の種類を問わない CryptGetKeyParam・CryptDestroyKey。計算は
-//! [`crate::key`]。答えの表は guest/cryptrc4.golden (Windows 実機)。
+//! 共通の鍵の CryptEncrypt・CryptDecrypt と CryptDestroyKey。鍵を作るのは [`super::derive`]、項目は [`super::params`]。RC4 の列は
+//! [`crate::key`]、AES の塊は [`super::blocks`]。答えの表は guest/cryptrc4.golden と guest/cryptaes.golden (Windows 実機)。
 
-use sake_winapi::args::{AlgorithmId, Bool32, Capacity, Flags, Hcrypt, InfoClass};
+use sake_winapi::args::{Bool32, Capacity, Flags, Hcrypt};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
-use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
-use super::state::{AnyKey, Class, Held};
-use super::{Crypto, Receiver, Stop, TRUE, finish, refusal, unmeasured};
+use super::state::{Class, Symmetric};
+use super::{Crypto, Stop, TRUE, finish, refusal, unmeasured};
 use crate::cases::Advapi32Case;
-use crate::key::{Param, Rc4Key, Request, cipher_flags};
+use crate::key::cipher_flags;
 
 #[cfg(test)]
 mod tests;
 
-/// `CryptDeriveKey(提供者, アルゴリズム, ハッシュ, 旗, 受け取り先)`。
-///
-/// # 契約
-/// - 拒む: 開いていない提供者とハッシュ、[`Request::shape`] の測っていない組
-/// - 後: ハッシュを終わらせて (値を取り出して) 鍵のハンドルを書いて TRUE (最後のエラーは変えない)。提供者・ハッシュ・受け取り先の
-///   NULL は ERROR_INVALID_PARAMETER で、アルゴリズムと旗の断りは 0 を書いて FALSE @test(a_message_survives_any_cut) @test(sake::guests cryptrc4::the_default_host_matches_windows)
-///
-/// # Errors
-///
-/// 上の拒むものと、書けない受け取り先。
-pub fn crypt_derive_key(crypto: Crypto<'_>, args: (Hcrypt, AlgorithmId, Hcrypt, Flags, WordOut)) -> Result<Answer, Halt> {
-    finish(derive(crypto, args))
-}
-
-/// [`crypt_derive_key`] の中身。
-fn derive(mut crypto: Crypto<'_>, (provider, algorithm, hash, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, WordOut)) -> Result<Answer, Stop> {
-    crypto.maker(provider, out)?;
-    crypto.state.keyed_hash(hash)?;
-    let shape = match (Request { algorithm: algorithm.0, flags: flags.0 }).shape() {
-        Ok(shape) => shape,
-        Err(refused) => {
-            let stop = refusal(refused, Advapi32Case::OtherKeyAlgorithm);
-            if matches!(stop, Stop::Told(_)) {
-                crypto.guest.write(out.at(), &out.encoded(0))?;
-            }
-            return Err(stop);
-        }
-    };
-    let (_, hashing) = crypto.state.hash(hash)?;
-    let key = Rc4Key::derive(shape, &hashing.value());
-    crypto.hand_out(out, Held::Key { provider: provider.0, key: Box::new(key) })
-}
-
 /// 暗号化と復号の共通の引数。
 #[derive(Clone, Copy)]
-struct Cipher {
+pub(super) struct Cipher {
     /// 鍵。
-    key: Hcrypt,
+    pub(super) key: Hcrypt,
     /// 平文を足すハッシュ (無ければ NULL)。
-    hash: Hcrypt,
+    pub(super) hash: Hcrypt,
     /// 旗。
-    flags: Flags,
+    pub(super) flags: Flags,
     /// データの番地。
-    data: Va,
+    pub(super) data: Va,
     /// データの大きさの番地。
-    size: Va,
+    pub(super) size: Va,
     /// 最後の塊か。
-    last: bool,
+    pub(super) last: bool,
 }
 
 impl Cipher {
     /// 鍵と旗を確かめて、データの大きさを読む。
     fn length(self, crypto: &mut Crypto<'_>) -> Result<u32, Stop> {
-        crypto.state.rc4(self.key)?;
-        cipher_flags(self.flags.0).map_err(|refused| refusal(refused, Advapi32Case::CryptFlags))?;
+        match crypto.state.symmetric(self.key)?.1 {
+            Symmetric::Rc4(_) => cipher_flags(self.flags.0).map_err(|refused| refusal(refused, Advapi32Case::CryptFlags))?,
+            Symmetric::Aes(_) if self.flags.0 == 0 => {}
+            Symmetric::Aes(_) => return Err(unmeasured(Advapi32Case::CryptFlags)),
+        }
         if self.size.get() == 0 {
             return Err(unmeasured(Advapi32Case::CryptNullArgument));
         }
@@ -77,8 +46,8 @@ impl Cipher {
     }
 
     /// 鍵の列を `data` に重ね、最後の塊なら始めに戻す。
-    fn run(self, crypto: &mut Crypto<'_>, data: &mut [u8]) -> Result<(), Stop> {
-        let key = crypto.state.rc4(self.key)?;
+    fn stream(self, crypto: &mut Crypto<'_>, data: &mut [u8]) -> Result<(), Stop> {
+        let key = crypto.state.rc4_of(self.key)?;
         key.apply(data);
         if self.last {
             key.rewind();
@@ -87,11 +56,12 @@ impl Cipher {
     }
 
     /// ハッシュに `plain` を足す。値を取り出した後のハッシュは NTE_BAD_HASH_STATE。
-    fn add(self, crypto: &mut Crypto<'_>, plain: &[u8]) -> Result<(), Stop> {
+    pub(super) fn add(self, crypto: &mut Crypto<'_>, plain: &[u8]) -> Result<(), Stop> {
         if self.hash.0 == 0 {
             return Ok(());
         }
-        let (_, hashing) = crypto.state.keyed_hash(self.hash)?;
+        let suite = crypto.state.symmetric(self.key)?.0;
+        let hashing = crypto.state.hash_for(suite, self.hash)?;
         if hashing.finished() {
             return Err(Stop::Told(WinError::BAD_HASH_STATE));
         }
@@ -118,20 +88,23 @@ pub fn crypt_encrypt(mut crypto: Crypto<'_>, (key, hash, last, flags, data, size
 /// [`crypt_encrypt`] の中身。
 fn encrypt(crypto: &mut Crypto<'_>, call: Cipher, Capacity(room): Capacity) -> Result<Answer, Stop> {
     let length = call.length(crypto)?;
+    if matches!(crypto.state.symmetric(call.key)?.1, Symmetric::Aes(_)) {
+        return call.seal_blocks(crypto, length, room);
+    }
     if call.data.get() == 0 {
         if call.hash.0 != 0 {
             return Err(unmeasured(Advapi32Case::CryptNullArgument));
         }
-        call.run(crypto, &mut [])?;
+        call.stream(crypto, &mut [])?;
         return Ok(Answer::new(TRUE));
     }
     let mut bytes = crypto.bytes(call.data, length)?;
     call.add(crypto, &bytes)?;
     if room < length {
-        call.run(crypto, &mut [])?;
+        call.stream(crypto, &mut [])?;
         return Err(Stop::Told(WinError::MORE_DATA));
     }
-    call.run(crypto, &mut bytes)?;
+    call.stream(crypto, &mut bytes)?;
     crypto.guest.write(call.data, &bytes)?;
     Ok(Answer::new(TRUE))
 }
@@ -153,6 +126,9 @@ pub fn crypt_decrypt(mut crypto: Crypto<'_>, (key, hash, last, flags, data, size
 /// [`crypt_decrypt`] の中身。
 fn decrypt(crypto: &mut Crypto<'_>, call: Cipher) -> Result<Answer, Stop> {
     let length = call.length(crypto)?;
+    if matches!(crypto.state.symmetric(call.key)?.1, Symmetric::Aes(_)) {
+        return call.open_blocks(crypto, length);
+    }
     if call.data.get() == 0 {
         return Err(unmeasured(Advapi32Case::CryptNullArgument));
     }
@@ -160,45 +136,10 @@ fn decrypt(crypto: &mut Crypto<'_>, call: Cipher) -> Result<Answer, Stop> {
         return Err(Stop::Told(WinError::BAD_LEN));
     }
     let mut bytes = crypto.bytes(call.data, length)?;
-    call.run(crypto, &mut bytes)?;
+    call.stream(crypto, &mut bytes)?;
     crypto.guest.write(call.data, &bytes)?;
     call.add(crypto, &bytes)?;
     Ok(Answer::fail(WinError::SUCCESS, TRUE))
-}
-
-/// `CryptGetKeyParam(鍵, 項目, 受け取り先, 大きさ, 旗)`。
-///
-/// # 契約
-/// - 拒む: 開いていない鍵と、測っていない項目
-/// - 後: 項目の値を受け取り先へ渡す。大きさの NULL は ERROR_INVALID_PARAMETER、0 でない旗は NTE_BAD_FLAGS、知らない項目は
-///   NTE_BAD_TYPE、その鍵に無い項目は NTE_NOT_FOUND で FALSE @test(parameters_refuse_in_order) @test(sake::guests cryptrc4::the_default_host_matches_windows)
-///
-/// # Errors
-///
-/// 上の拒むものと、読み書きできない番地。
-pub fn crypt_get_key_param(mut crypto: Crypto<'_>, args: (Hcrypt, InfoClass, Va, Va, Flags)) -> Result<Answer, Halt> {
-    finish(param(&mut crypto, args))
-}
-
-/// [`crypt_get_key_param`] の中身。
-fn param(crypto: &mut Crypto<'_>, (key, which, data, size, flags): (Hcrypt, InfoClass, Va, Va, Flags)) -> Result<Answer, Stop> {
-    let param = match crypto.state.key(key)? {
-        AnyKey::Rc4(key) => key.param(which.0),
-        AnyKey::Public(key) => key.param(which.0),
-        AnyKey::Private(key) => key.param(which.0),
-    };
-    if size.get() == 0 {
-        return Err(Stop::Told(WinError::INVALID_PARAMETER));
-    }
-    if flags.0 != 0 {
-        return Err(Stop::Told(WinError::BAD_FLAGS));
-    }
-    match param {
-        Param::Value(value) => crypto.deliver(Receiver { data, size }, &value),
-        Param::BadType => Err(Stop::Told(WinError::BAD_TYPE)),
-        Param::NotFound => Err(Stop::Told(WinError::NTE_NOT_FOUND)),
-        Param::Unmeasured => Err(unmeasured(Advapi32Case::OtherKeyParam)),
-    }
 }
 
 /// `CryptDestroyKey(鍵)`。

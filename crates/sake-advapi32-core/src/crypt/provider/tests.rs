@@ -74,7 +74,7 @@ fn key_operations_stop_outside_the_measured_provider() {
     assert_eq!(crypt_acquire_context_a(machine.crypto(), (out(), NULL, NULL, ProviderType(24), Flags(0xF000_0000))), CLEARED);
     let aes = machine.handle();
     let weak = machine.hash(aes, crate::crypt::testing::MD5, b"");
-    let derived = |machine: &mut Machine, provider| crate::crypt::cipher::crypt_derive_key(machine.crypto(), (provider, AlgorithmId(0x6801), weak, PLAIN, out()));
+    let derived = |machine: &mut Machine, provider| crate::crypt::derive::crypt_derive_key(machine.crypto(), (provider, AlgorithmId(0x6801), weak, PLAIN, out()));
     assert!(stopped(&derived(&mut machine, aes)));
     assert!(stopped(&derived(&mut machine, strong)));
     assert!(stopped(&crate::crypt::pairs::crypt_gen_key(machine.crypto(), (aes, AlgorithmId(1), PLAIN, out()))));

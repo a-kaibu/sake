@@ -18,10 +18,13 @@ use sake_winapi::step::{Answer, Halt};
 use crate::cases::Advapi32Case;
 use crate::key::Refused;
 
+mod blocks;
 pub mod cipher;
+pub mod derive;
 mod digest;
 pub mod hashes;
 pub mod pairs;
+pub mod params;
 #[cfg(kani)]
 mod proofs;
 pub mod provider;

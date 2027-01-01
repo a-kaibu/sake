@@ -408,6 +408,53 @@ static void mixed(void) {
     }
 }
 
+/* 断る呼び方と大きさの問い合わせが連鎖を戻すかと、塊の倍数でない長さの CFB の最後の塊を見る。 */
+static void resets(void) {
+    static const unsigned char one[] = {0xf0,0x2b,0xb3,0x98,0xd7,0xa9,0x4e,0x94,0x64,0xed,0x8c,0xbf,0x38,0x64,0xe9,0xe9,0x89};
+    static const unsigned char two[] = {0xf0,0x2b,0xb3,0x98,0xd7,0xa9,0x4e,0x94,0x64,0xed,0x8c,0xbf,0x38,0x64,0xe9,0xa7,0xaf};
+    static const DWORD cfb = 4;
+    unsigned char data[64];
+    HCRYPT key = derive("reset.derive", CALG_AES_128, CALG_SHA1, 0);
+    fill64(data);
+    encrypt("reset.query.before", key, 0, 0, 16, 64, data);
+    encrypt("reset.query", key, 0, 1, 16, 0, NULL);
+    fill64(data);
+    encrypt("reset.query.after", key, 0, 0, 16, 64, data);
+    fill64(data);
+    encrypt("reset.short", key, 0, 1, 16, 31, data);
+    encrypt("reset.short.after", key, 0, 0, 16, 64, data);
+    fill64(data);
+    encrypt("reset.query.middle", key, 0, 0, 16, 0, NULL);
+    encrypt("reset.short.middle", key, 0, 0, 16, 15, data);
+    encrypt("reset.odd", key, 0, 0, 5, 64, data);
+    encrypt("reset.middle.after", key, 0, 0, 16, 64, data);
+    fill64(data);
+    decrypt("reset.decrypt.before", key, 0, 16, data);
+    fill64(data);
+    decrypt("reset.decrypt.odd", key, 1, 17, data);
+    decrypt("reset.decrypt.odd.after", key, 0, 16, data);
+    fill64(data);
+    decrypt("reset.decrypt.zero", key, 1, 0, data);
+    decrypt("reset.decrypt.zero.after", key, 0, 16, data);
+    CryptDestroyKey(key);
+
+    key = derive("reset.cfb.derive", CALG_AES_128, CALG_SHA1, 0);
+    CryptSetKeyParam(key, 4, (const unsigned char *)&cfb, 0);
+    fill64(data);
+    decrypt("reset.cfb.before", key, 0, 16, data);
+    fill64(data);
+    decrypt("reset.cfb.one", key, 1, 1, data);
+    decrypt("reset.cfb.fifteen", key, 1, 15, data);
+    decrypt("reset.cfb.after", key, 0, 16, data);
+    CryptDestroyKey(key);
+
+    key = derive("reset.valid.derive", CALG_AES_128, CALG_SHA1, 0);
+    CryptSetKeyParam(key, 4, (const unsigned char *)&cfb, 0);
+    padded(key, "reset.valid.one", one, sizeof(one));
+    padded(key, "reset.valid.two", two, sizeof(two));
+    CryptDestroyKey(key);
+}
+
 void entry(void) {
     static const DWORD algorithms[] = {CALG_AES_128, CALG_AES_192, CALG_AES_256};
     static const DWORD digests[] = {CALG_MD5, CALG_SHA1, CALG_SHA256};
@@ -453,6 +500,7 @@ void entry(void) {
     derive("flags.unknown", CALG_AES_128, CALG_SHA1, 2);
     rest();
     mixed();
+    resets();
     CryptReleaseContext(prov, 0);
     put("cryptaes: end\r\n");
     ExitProcess(42);
