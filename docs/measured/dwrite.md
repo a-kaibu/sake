@@ -244,11 +244,6 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - 字の詰めでずれの並びを渡すレイアウトも、用字系ごとに分かれる。
 - 欧米の版で Segoe UI の日本語の字は、Yu Gothic UI (YuGothM.ttc) になる。機械のフォントに置く。
 
-## 機械に置かない書体の持つ文字 (guest/dwcover.golden)
-
-Segoe UI と Verdana の、機械に置かない太さと傾きの書体は、代わりの書体を選ぶときと IDWriteFont::HasCharacter に、全ての文字を
-測った表で答える。
-
 ## GDI との行き来 (guest/dwgdi.golden、guest/dwgdiname.golden と .ja-golden)
 
 - GetGdiInterop は工場ごとに一つのオブジェクトを返す。参照のある間、工場の参照を一つ持つ。IDWriteGdiInterop・IDWriteGdiInterop1・IUnknown は同じポインタで、他は E_NOINTERFACE。

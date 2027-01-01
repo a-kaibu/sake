@@ -147,6 +147,8 @@ pub struct Picture {
     pub x: i32,
     /// 左上の縦の位置。
     pub y: i32,
+    /// 選んだ項目の色と混ぜて描くか (ILD_SELECTED)。
+    pub selected: bool,
 }
 
 /// 送り終えたときの続き。

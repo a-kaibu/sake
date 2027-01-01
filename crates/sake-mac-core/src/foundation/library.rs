@@ -6,8 +6,10 @@
 
 use crate::libsystem::PAGE;
 mod pool;
+mod values;
 
 pub use pool::Pools;
+pub use values::Value;
 pub use crate::objc::library::Root;
 use crate::objc::library::{named, Call, Code};
 use crate::objc::{Definition, Methods};
@@ -80,7 +82,11 @@ const BUNDLE: usize = PROCESS_META + STRUCT;
 const BUNDLE_META: usize = BUNDLE + STRUCT;
 const POOL: usize = BUNDLE_META + STRUCT;
 const POOL_META: usize = POOL + STRUCT;
-const CACHE: usize = POOL_META + STRUCT;
+const DICTIONARY: usize = POOL_META + STRUCT;
+const DICTIONARY_META: usize = DICTIONARY + STRUCT;
+const ATTRIBUTED: usize = DICTIONARY_META + STRUCT;
+const ATTRIBUTED_META: usize = ATTRIBUTED + STRUCT;
+const CACHE: usize = ATTRIBUTED_META + STRUCT;
 const END: usize = CACHE + 16;
 
 /// Foundation の頁の中身。
@@ -92,8 +98,9 @@ pub struct Framework {
     pub data: Vec<u8>,
     /// 取り込める名前と、番地。
     pub symbols: Vec<(&'static [u8], u64)>,
-    /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`、`NSAutoreleasePool`)。
-    pub classes: [Definition; 5],
+    /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`、`NSAutoreleasePool`、`NSDictionary`、
+    /// `NSAttributedString`)。
+    pub classes: [Definition; 7],
 }
 
 impl Framework {
@@ -137,7 +144,7 @@ pub fn framework(base: u64, object: Root, pools: Pools) -> Framework {
     let [process_info, process_name, main_bundle] = [Info::ProcessInfo, Info::ProcessName, Info::MainBundle].map(|info| code.ask(Call::Info(info)));
     let mut data = Vec::new();
     // クラス: isa はメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
-    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META)] {
+    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META), place(DICTIONARY_META), place(STRING_META), place(ATTRIBUTED_META), place(STRING_META)] {
         for word in [meta, 0, place(CACHE), 0, 0] {
             data.extend_from_slice(&word.to_le_bytes());
         }
@@ -169,6 +176,10 @@ pub fn framework(base: u64, object: Root, pools: Pools) -> Framework {
     let process = plain(PROCESS, PROCESS_META, b"NSProcessInfo", (b"processName", process_name), (b"processInfo", process_info));
     let bundle = plain(BUNDLE, BUNDLE_META, b"NSBundle", (b"localizedStringForKey:value:table:", localized), (b"mainBundle", main_bundle));
     let pool = Definition { at: place(POOL), meta: place(POOL_META), superclass: Some(object.0), name: b"NSAutoreleasePool".to_vec(), instance_start: 8, instance_size: 16, methods: pool::methods(&mut code, pools), ..Definition::default() };
+    let [dictionary_class, attributed_methods] = values::tables(&mut code);
+    let valued = |at, meta, name: &[u8], methods, class_methods| Definition { at: place(at), meta: place(meta), superclass: Some(object.0), name: name.to_vec(), instance_start: 8, instance_size: 8, methods, class_methods, ivars: Vec::new() };
+    let dictionary = valued(DICTIONARY, DICTIONARY_META, b"NSDictionary", Methods::new(), dictionary_class);
+    let attributed = valued(ATTRIBUTED, ATTRIBUTED_META, b"NSAttributedString", attributed_methods, Methods::new());
     let symbols: Vec<(&'static [u8], u64)> = vec![
         (b"_NSLog", logged),
         (b"_OBJC_CLASS_$_NSProcessInfo", place(PROCESS)),
@@ -180,8 +191,12 @@ pub fn framework(base: u64, object: Root, pools: Pools) -> Framework {
         (b"___CFConstantStringClassReference", place(CONSTANT)),
         (b"_OBJC_CLASS_$_NSAutoreleasePool", place(POOL)),
         (b"_OBJC_METACLASS_$_NSAutoreleasePool", place(POOL_META)),
+        (b"_OBJC_CLASS_$_NSDictionary", place(DICTIONARY)),
+        (b"_OBJC_METACLASS_$_NSDictionary", place(DICTIONARY_META)),
+        (b"_OBJC_CLASS_$_NSAttributedString", place(ATTRIBUTED)),
+        (b"_OBJC_METACLASS_$_NSAttributedString", place(ATTRIBUTED_META)),
     ];
-    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool] }
+    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed] }
 }
 
 #[cfg(test)]

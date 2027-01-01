@@ -21,7 +21,7 @@ pub trait OpenDevices: DeviceNames {
     fn owned(&self) -> Vec<(u32, Option<ThreadId>)>;
 }
 
-impl<R> OpenDevices for WaveDecks<R> {
+impl OpenDevices for WaveDecks {
     fn opened_itself(&self, id: u32) -> bool {
         self.auto_opened(id)
     }

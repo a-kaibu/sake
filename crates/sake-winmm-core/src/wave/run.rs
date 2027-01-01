@@ -36,7 +36,7 @@ pub enum Outcome {
 }
 
 /// 番号 `id` の装置。
-fn deck<R>(decks: &mut WaveDecks<R>, id: u32) -> Result<&mut Deck, Halt> {
+fn deck(decks: &mut WaveDecks, id: u32) -> Result<&mut Deck, Halt> {
     decks.get_mut(id).ok_or(Halt::Broken(Broken::State("WAVE の装置が無い")))
 }
 
@@ -49,7 +49,7 @@ fn deck<R>(decks: &mut WaveDecks<R>, id: u32) -> Result<&mut Deck, Halt> {
 /// # Errors
 ///
 /// 装置が無い。
-pub fn close<R>(decks: &mut WaveDecks<R>, id: u32, now: Instant, effects: &mut Effects) -> Result<(), Halt> {
+pub fn close(decks: &mut WaveDecks, id: u32, now: Instant, effects: &mut Effects) -> Result<(), Halt> {
     Playing { id, deck: deck(decks, id)? }.close(now, effects);
     let gone = decks.remove(id).ok_or(Halt::Broken(Broken::State("WAVE の装置が無い")))?;
     effects.0.extend(gone.ended.map(Effect::Release));
@@ -65,7 +65,7 @@ pub fn close<R>(decks: &mut WaveDecks<R>, id: u32, now: Instant, effects: &mut E
 /// # Errors
 ///
 /// 扱わない使い方と、装置が無いという内部の不変条件の違反。
-pub fn run<R>(decks: &mut WaveDecks<R>, id: u32, command: WaveCommand, Modes { notify, wait }: Modes, now: Instant, effects: &mut Effects) -> Result<Outcome, Halt> {
+pub fn run(decks: &mut WaveDecks, id: u32, command: WaveCommand, Modes { notify, wait }: Modes, now: Instant, effects: &mut Effects) -> Result<Outcome, Halt> {
     let done = match command {
         WaveCommand::Play(reach) => {
             if wait && notify.is_some() {

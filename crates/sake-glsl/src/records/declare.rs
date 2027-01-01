@@ -53,7 +53,7 @@ impl Parser {
                 vec![None; cells.len()]
             };
             for (Cell { name, kind, length }, value) in cells.into_iter().zip(values) {
-                if kind == Kind::Sampler2D {
+                if kind.is_sampler() {
                     return Err(Refused::Syntax);
                 }
                 self.shader.globals.push(Global { storage, variable: Variable { name, kind, length }, value });
@@ -163,7 +163,7 @@ impl Parser {
         self.uninitialized(storage == Storage::Constant)?;
         let uniform = storage == Storage::Uniform;
         for Cell { name: field, kind, length: inner } in &cells {
-            if inner.is_some() || *kind == Kind::Sampler2D {
+            if inner.is_some() || kind.is_sampler() {
                 return Err(Refused::Syntax);
             }
             self.shader.globals.push(Global { storage: Storage::Private, variable: Variable { name: field.clone(), kind: *kind, length: Some(length) }, value: None });

@@ -23,6 +23,7 @@ pub(super) struct Parts {
     pub(super) linker: Linker<()>,
     pub(super) memory: Memory,
     pub(super) links: Table,
+    pub(super) miss: Func,
     pub(super) shared: Shared,
 }
 
@@ -51,7 +52,8 @@ pub(super) fn build(guest_bytes: &[u8], setup: Setup) -> Result<Parts, Failure> 
         linker.define("env", name, chain.get_func(&store, name).ok_or(Failure::State)?)?;
     }
     (setup.define)(&mut linker)?;
-    Ok(Parts { engine, linker, memory, links, shared: Shared { store, guest } })
+    let miss = chain.get_func(&store, sake_wasm::chain::MISS_EXPORT).ok_or(Failure::State)?;
+    Ok(Parts { engine, linker, memory, links, miss, shared: Shared { store, guest } })
 }
 
 /// 番地の幅が決める、状態の記憶の置き場所。
