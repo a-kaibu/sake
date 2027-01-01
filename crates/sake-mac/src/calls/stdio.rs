@@ -146,17 +146,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok(Outcome::Continue)
             }
             Ok(Done::Call { at, args }) => {
-                cpu.set_reg(Reg::Rax, at);
-                for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::Rcx, Reg::R8].into_iter().zip(args) {
-                    cpu.set_reg(reg, value);
-                }
+                unwinding::call(cpu, at, args);
                 Ok(Outcome::Continue)
             }
             Ok(Done::Enter(registers)) => {
-                for (reg, value) in unwinding::ORDER.into_iter().zip(registers.general) {
-                    cpu.set_reg(reg, value);
-                }
-                cpu.rip = registers.ip;
+                unwinding::enter(cpu, &registers);
                 Ok(Outcome::Continue)
             }
             // (libSystem の `abort` から続ける。ハンドラがあれば呼ばれる)

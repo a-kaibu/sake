@@ -171,34 +171,8 @@ pub enum Function {
     ImageSlide,
     /// `dlsym`
     Dlsym,
-    /// `_Unwind_RaiseException` の始まり。
-    UnwindRaise,
-    /// `_Unwind_Resume` の始まり。
-    UnwindResume,
-    /// `_Unwind_Backtrace` の始まり。
-    UnwindBacktrace,
-    /// `_Unwind_DeleteException` の始まり。
-    UnwindDelete,
-    /// 呼んだ personality や後始末が戻った。
-    UnwindAnswered,
-    /// `_Unwind_GetGR`
-    UnwindGetGr,
-    /// `_Unwind_SetGR`
-    UnwindSetGr,
-    /// `_Unwind_GetIP`
-    UnwindGetIp,
-    /// `_Unwind_GetIPInfo`
-    UnwindGetIpInfo,
-    /// `_Unwind_SetIP`
-    UnwindSetIp,
-    /// `_Unwind_GetCFA`
-    UnwindGetCfa,
-    /// `_Unwind_GetRegionStart`
-    UnwindGetRegionStart,
-    /// `_Unwind_GetLanguageSpecificData`
-    UnwindGetLsda,
-    /// `_Unwind_GetTextRelBase` と `_Unwind_GetDataRelBase`
-    UnwindRelativeBase,
+    /// `_Unwind_*` の一つ。
+    Unwind(Unwind),
     /// `getpwuid_r`
     GetpwuidR,
     /// `signal`
@@ -300,6 +274,9 @@ pub enum Function {
 }
 
 mod all;
+mod unwind;
+
+pub use unwind::Unwind;
 
 impl Function {
     /// RAX に置く値。

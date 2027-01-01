@@ -1,7 +1,7 @@
 //! libSystem の関数の機械語を組み立てる。
 
 use crate::ctype;
-use crate::stdio::Function;
+use crate::stdio::{Function, Unwind};
 use sake_mac_unwind::CONTEXT;
 
 use super::{BSD, PAGE, RUNES};
@@ -130,7 +130,7 @@ pub(super) fn unwinding(code: &mut Vec<u8>, first: Function) {
     // 繰り返し: call rax ; mov edi, eax ; 答えを返して次の関数を受け取る ; jmp 繰り返し
     let top = code.len();
     code.extend_from_slice(&[0xFF, 0xD0, 0x89, 0xC7]);
-    host(code, Function::UnwindAnswered);
+    host(code, Function::Unwind(Unwind::Answered));
     code.push(0xEB);
     let back = code.len().saturating_add(1).saturating_sub(top);
     let [low, ..] = back.to_le_bytes();

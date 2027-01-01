@@ -8,15 +8,34 @@ use sake_guestmem::region::Region;
 use sake_mac_unwind::{CONTEXT, Context, Next, Personality, Phase, Registers, Stepped, reason};
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::Input;
+use sake_mac_core::stdio::Unwind;
 use sake_x64::{Cpu, Reg};
+
+mod context;
 
 use super::Done;
 use super::images::Image;
 use crate::calls::{Service, Stop};
 use crate::end::Case;
 
+/// `cpu` で、ゲストの関数 `at` を `args` で呼ぶ用意をする。
+pub(super) fn call(cpu: &mut Cpu, at: u64, args: [u64; 5]) {
+    cpu.set_reg(Reg::Rax, at);
+    for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::Rcx, Reg::R8].into_iter().zip(args) {
+        cpu.set_reg(reg, value);
+    }
+}
+
+/// `cpu` のレジスタと命令の番地を `registers` にする。
+pub(super) fn enter(cpu: &mut Cpu, registers: &Registers) {
+    for (reg, value) in ORDER.into_iter().zip(registers.general) {
+        cpu.set_reg(reg, value);
+    }
+    cpu.rip = registers.ip;
+}
+
 /// DWARF の番号の順のレジスタ。
-pub(in crate::calls) const ORDER: [Reg; 16] = [
+const ORDER: [Reg; 16] = [
     Reg::Rax, Reg::Rdx, Reg::Rcx, Reg::Rbx, Reg::Rsi, Reg::Rdi, Reg::Rbp, Reg::Rsp,
     Reg::R8, Reg::R9, Reg::R10, Reg::R11, Reg::R12, Reg::R13, Reg::R14, Reg::R15,
 ];
@@ -61,6 +80,29 @@ fn returned(mut origin: Registers, code: u64) -> Done {
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
+    /// `_Unwind_*` の一つを、引数 (`arguments`) で呼ぶ。
+    pub(super) fn unwind(&mut self, cpu: &Cpu, call: Unwind, arguments: [u64; 3]) -> Result<Done, Stop> {
+        let [first, second, third] = arguments;
+        let value = match call {
+            Unwind::Raise => return self.unwind_raise(cpu, first),
+            Unwind::Resume => return self.unwind_resume(cpu, first),
+            Unwind::Backtrace => return self.unwind_backtrace(cpu, first, second),
+            Unwind::Delete => return self.unwind_delete(cpu, first),
+            Unwind::Answered => return self.unwind_answered(first),
+            Unwind::GetGr => self.unwind_register(first, second),
+            Unwind::SetGr => self.unwind_set_register(first, second, third),
+            Unwind::GetIp => self.unwind_ip(first),
+            Unwind::GetIpInfo => self.unwind_ip_info(first, second),
+            Unwind::SetIp => self.unwind_set_ip(first, second),
+            Unwind::GetCfa => self.unwind_cfa(first),
+            Unwind::GetRegionStart => self.unwind_region_start(first),
+            Unwind::GetLsda => self.unwind_lsda(first),
+            // (macOS の libunwind はここで止まるが、出すものを確かめていない)
+            Unwind::RelativeBase => Err(Stop::Unmeasured(Case::Unwind)),
+        };
+        value.map(Done::Value)
+    }
+
     /// `_Unwind_RaiseException(exception)`。
     pub(super) fn unwind_raise(&mut self, cpu: &Cpu, exception: u64) -> Result<Done, Stop> {
         self.put_word(exception.wrapping_add(PRIVATE_1), 0)?;
@@ -87,59 +129,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         self.libc.local.unwinds.push(unwinding);
         Ok(Done::Call { at: cleanup, args: [FOREIGN_CAUGHT, exception, 0, 0, 0] })
-    }
-
-    /// `_Unwind_GetGR(context, index)`。
-    pub(super) fn unwind_register(&mut self, context: u64, index: u64) -> Result<u64, Stop> {
-        let context = self.context(context)?;
-        let register = usize::try_from(index).ok().and_then(|at| context.registers.general.get(at).copied());
-        register.ok_or(Stop::Unmeasured(Case::Unwind))
-    }
-
-    /// `_Unwind_SetGR(context, index, value)`。
-    pub(super) fn unwind_set_register(&mut self, at: u64, index: u64, value: u64) -> Result<u64, Stop> {
-        let mut context = self.context(at)?;
-        let register = usize::try_from(index).ok().and_then(|index| context.registers.general.get_mut(index));
-        *register.ok_or(Stop::Unmeasured(Case::Unwind))? = value;
-        self.put_context(at, &context)?;
-        Ok(0)
-    }
-
-    /// `_Unwind_GetIP(context)`。
-    pub(super) fn unwind_ip(&mut self, context: u64) -> Result<u64, Stop> {
-        Ok(self.context(context)?.registers.ip)
-    }
-
-    /// `_Unwind_GetIPInfo(context, before)`。
-    pub(super) fn unwind_ip_info(&mut self, context: u64, before: u64) -> Result<u64, Stop> {
-        let ip = self.unwind_ip(context)?;
-        // (呼び出しの枠はシグナルの枠ではないので 0)
-        self.give(before, &0_u32.to_le_bytes())?;
-        Ok(ip)
-    }
-
-    /// `_Unwind_SetIP(context, ip)`。
-    pub(super) fn unwind_set_ip(&mut self, at: u64, ip: u64) -> Result<u64, Stop> {
-        let mut context = self.context(at)?;
-        context.registers.ip = ip;
-        self.put_context(at, &context)?;
-        Ok(0)
-    }
-
-    /// `_Unwind_GetCFA(context)`。
-    pub(super) fn unwind_cfa(&mut self, context: u64) -> Result<u64, Stop> {
-        let [_, _, _, _, _, _, _, rsp, ..] = self.context(context)?.registers.general;
-        Ok(rsp)
-    }
-
-    /// `_Unwind_GetRegionStart(context)`。
-    pub(super) fn unwind_region_start(&mut self, context: u64) -> Result<u64, Stop> {
-        Ok(self.context(context)?.start)
-    }
-
-    /// `_Unwind_GetLanguageSpecificData(context)`。
-    pub(super) fn unwind_lsda(&mut self, context: u64) -> Result<u64, Stop> {
-        Ok(self.context(context)?.lsda)
     }
 
     /// 呼んだ時の様子 (控えの場所は rsp、その上に積んだ RBX と戻り先)。
@@ -260,15 +249,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     fn put_word(&mut self, at: u64, value: u64) -> Result<(), Stop> {
         self.give(at, &value.to_le_bytes()).map(drop)
-    }
-
-    fn context(&mut self, at: u64) -> Result<Context, Stop> {
-        let data = self.take(at, CONTEXT)?;
-        data.first_chunk().map(Context::read).ok_or(Stop::Unmeasured(Case::Address))
-    }
-
-    fn put_context(&mut self, at: u64, context: &Context) -> Result<(), Stop> {
-        self.give(at, &context.bytes()).map(drop)
     }
 
     /// 実行ファイルの巻き戻しの表 (始めの一回に読んで持つ)。

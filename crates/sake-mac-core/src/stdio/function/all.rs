@@ -1,6 +1,6 @@
 //! 全ての呼び出しの表。
 
-use super::Function;
+use super::{Function, Unwind};
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
@@ -82,20 +82,20 @@ impl Function {
         Function::ImageName,
         Function::ImageSlide,
         Function::Dlsym,
-        Function::UnwindRaise,
-        Function::UnwindResume,
-        Function::UnwindBacktrace,
-        Function::UnwindDelete,
-        Function::UnwindAnswered,
-        Function::UnwindGetGr,
-        Function::UnwindSetGr,
-        Function::UnwindGetIp,
-        Function::UnwindGetIpInfo,
-        Function::UnwindSetIp,
-        Function::UnwindGetCfa,
-        Function::UnwindGetRegionStart,
-        Function::UnwindGetLsda,
-        Function::UnwindRelativeBase,
+        Function::Unwind(Unwind::Raise),
+        Function::Unwind(Unwind::Resume),
+        Function::Unwind(Unwind::Backtrace),
+        Function::Unwind(Unwind::Delete),
+        Function::Unwind(Unwind::Answered),
+        Function::Unwind(Unwind::GetGr),
+        Function::Unwind(Unwind::SetGr),
+        Function::Unwind(Unwind::GetIp),
+        Function::Unwind(Unwind::GetIpInfo),
+        Function::Unwind(Unwind::SetIp),
+        Function::Unwind(Unwind::GetCfa),
+        Function::Unwind(Unwind::GetRegionStart),
+        Function::Unwind(Unwind::GetLsda),
+        Function::Unwind(Unwind::RelativeBase),
         Function::GetpwuidR,
         Function::Signal,
         Function::ThreadMask,
