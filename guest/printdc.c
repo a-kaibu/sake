@@ -57,6 +57,27 @@ static void all(HDC dc, HDC other) {
     ANSWER("ext.query", ExtEscape(dc, 8, 4, (const char *)&value, 0, NULL));
     ANSWER("ext.unknown", ExtEscape(dc, 9999, 0, NULL, 4, (char *)&out_value));
     words(" out", &out_value, 1);
+    {
+        static const DWORD asked[] = {8, 0x100, 0xC01, 9999};
+        static const int codes[] = {9999, 0x201};
+        DWORD buffer[4];
+        int a, j;
+        for (a = 0; a < 4; a++) {
+            line("asked", asked[a]);
+            ANSWER(" escape", Escape(dc, 8, 4, (const char *)&asked[a], NULL));
+            ANSWER(" ext", ExtEscape(dc, 8, 4, (const char *)&asked[a], 0, NULL));
+        }
+        for (a = 0; a < 2; a++) {
+            for (j = 0; j < 4; j++) {
+                buffer[j] = 0x55555555u;
+            }
+            line("code", (DWORD)codes[a]);
+            ANSWER(" with.input", Escape(dc, codes[a], 4, (const char *)&asked[0], buffer));
+            words(" buffer", buffer, 4);
+            ANSWER(" ext.out", ExtEscape(dc, codes[a], 4, (const char *)&asked[0], 13, (char *)buffer));
+            words(" buffer", buffer, 4);
+        }
+    }
     ANSWER("comment", GdiComment(dc, 4, note));
     ANSWER("comment.empty", GdiComment(dc, 0, NULL));
     ANSWER("gamma", SetDeviceGammaRamp(dc, ramp));
@@ -65,37 +86,6 @@ static void all(HDC dc, HDC other) {
     ANSWER("target.disable", ColorMatchToTarget(dc, other, 2));
     ANSWER("target.delete", ColorMatchToTarget(dc, other, 3));
     ANSWER("reset.null", (DWORD)(UINT)ResetDCA(dc, NULL));
-}
-
-/* QUERYESCSUPPORT で全部の番号を聞き、0 でない番号を書く。次に 0 から 4200 の番号を呼び、0 でない答えを書く。 */
-static void sweep(HDC dc) {
-    static DWORD in[64], got[256];
-    int code;
-    for (code = 0; code <= 0xFFFF; code++) {
-        DWORD asked = (DWORD)code;
-        int answer = Escape(dc, 8, 4, (const char *)&asked, NULL);
-        if (answer != 0) {
-            line("supported", asked);
-            line(" answer", (DWORD)answer);
-        }
-    }
-    for (code = 0; code <= 4200; code++) {
-        int plain, extended;
-        SetLastError(MARK);
-        plain = Escape(dc, code, 0, NULL, got);
-        if (plain != 0 || GetLastError() != MARK) {
-            line("plain", (DWORD)code);
-            line(" answer", (DWORD)plain);
-            line(" error", GetLastError());
-        }
-        SetLastError(MARK);
-        extended = ExtEscape(dc, code, 0, (const char *)in, sizeof(got), (char *)got);
-        if (extended != 0 || GetLastError() != MARK) {
-            line("extended", (DWORD)code);
-            line(" answer", (DWORD)extended);
-            line(" error", GetLastError());
-        }
-    }
 }
 
 void entry(void) {
@@ -111,9 +101,5 @@ void entry(void) {
     all(NULL, NULL);
     put("== brush\r\n");
     all((HDC)GetStockObject(0), memory);
-    put("== sweep.memory\r\n");
-    sweep(memory);
-    put("== sweep.screen\r\n");
-    sweep(screen);
     ExitProcess(42);
 }
