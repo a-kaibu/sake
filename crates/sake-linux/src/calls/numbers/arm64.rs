@@ -191,6 +191,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         144 => Call::SetGroup,
         146 => Call::SetUser,
         158 => Call::Groups,
+        159 => Call::SetGroups,
         160 => Call::Name,
         163 => Call::Limit,
         164 => Call::SetLimit,

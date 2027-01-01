@@ -75,6 +75,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         111 => Call::OwnGroup,
         112 => Call::NewSession,
         115 => Call::Groups,
+        116 => Call::SetGroups,
         118 => Call::UserTriple,
         120 => Call::GroupTriple,
         121 => Call::GroupOf,

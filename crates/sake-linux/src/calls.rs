@@ -2,6 +2,8 @@
 //! [`numbers`] が持つ。番地と長さは 64 ビットで受け、構造体の中の `long` の幅は [`Abi`] で決まる。
 
 pub(crate) use self::signal::smallest_stack;
+use crate::thread::Living;
+use sake_linux_core::userns::View;
 use sake_num::{Absent, OrAbsent as _};
 use sake_files::Told;
 use std::ffi::CStr;
@@ -31,10 +33,11 @@ pub use crate::groups::Wanted;
 use crate::input::Input;
 use crate::mman::{FileMap, Failure, ProcessMemory, Waits};
 use crate::signals::Signals;
-use crate::stack::Identity;
 use crate::thread::{ProcessState, Thread};
 
 mod call;
+mod userns;
+mod uts;
 mod values;
 mod outcome;
 mod perform;
@@ -168,6 +171,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub rings: &'a mut Rings,
     /// 終わっていないプロセスが他にあるか。無ければ、時刻と入力はホストで直に待つ。
     pub others: bool,
+    /// 呼んだスレッドが、そのプロセスのただ一つのスレッドか。
+    pub(crate) sole: bool,
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -199,13 +204,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !self.abi.reaches(at, size) || self.memory.copy_in(at, &mut text)? < text.len() {
             return Err(Errno::BadAddress.into());
         }
-        let read = clone::arguments(&text, self.identity().user == 0).map_err(unmade)?;
+        let read = clone::arguments(&text, self.identity().user.number() == 0).map_err(unmade)?;
+        self.may_enter(read.cloning.entering)?;
         Ok(spawned(read.cloning, read.stack, read.parent_id_at, read.child_id_at, read.tls))
     }
 
     /// 呼んだスレッドの識別。
-    pub(crate) const fn identity(&self) -> Identity {
+    pub(crate) const fn identity(&self) -> Living {
         self.process.identity(self.thread)
+    }
+
+    /// 呼んだプロセスから見た、利用者とグループの番号の対応。
+    pub(crate) fn view(&self) -> View {
+        self.disk.users.view(self.process.number())
     }
 
     /// 待つ前に写し終えた長さ。
@@ -254,9 +265,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
     fn name(&mut self, at: u64) -> Result<u64, Failure> {
         let mut names = Vec::with_capacity(UTS_FIELD.saturating_mul(6));
-        for name in [SYSTEM_NAME, NODE_NAME, RELEASE, BUILD, self.abi.platform(), DOMAIN_NAME] {
+        let host = self.disk.host_names(self.process.number());
+        for name in [SYSTEM_NAME.to_bytes(), &host.node, RELEASE.to_bytes(), BUILD.to_bytes(), self.abi.platform().to_bytes(), &host.domain] {
             let end = names.len().saturating_add(UTS_FIELD);
-            names.extend_from_slice(name.to_bytes());
+            names.extend_from_slice(name);
             names.resize(end, 0);
         }
         if self.memory.copy_out(at, &names)? < names.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }

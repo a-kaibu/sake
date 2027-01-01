@@ -26,7 +26,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::BadAddress.into());
         }
         let identity = self.identity();
-        let sender = socket::Sender { process: identity.process, user: identity.user, group: identity.group };
+        let view = self.view();
+        let sender = socket::Sender { process: identity.process, user: view.users.seen(identity.user), group: view.groups.seen(identity.group), privileged: identity.superuser() };
         match socket::ancillary(&bytes, self.abi.word(), sender)? {
             socket::Ancillary::Nothing => Ok(Vec::new()),
             socket::Ancillary::Descriptors(fds) => Ok(fds),

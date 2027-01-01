@@ -49,6 +49,8 @@ enum Sink {
     File,
     /// プロセスの名前 (`/proc/<番号>/comm`)。
     Name(Process),
+    /// `/proc/<番号>/uid_map` などへ。
+    IdMap(Process, sake_files::IdFile),
 }
 
 /// 集めたゲストの内容。

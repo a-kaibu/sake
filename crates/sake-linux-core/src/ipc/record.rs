@@ -1,6 +1,7 @@
 //! `ipc_perm` を含む構造体の並びの共通の部分。
 
 use super::{Credentials, Permission};
+use crate::userns::View;
 use crate::errno::Errno;
 
 /// `msqid_ds`・`semid_ds` などの並び。
@@ -19,8 +20,10 @@ pub enum Layout {
 /// `IPC_SET` の構造体の、持ち主と権限。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ownership {
-    /// 持ち主。
-    pub owner: Credentials,
+    /// ゲストの渡した持ち主の利用者の番号。
+    pub user: u32,
+    /// ゲストの渡した持ち主のグループの番号。
+    pub group: u32,
     /// 権限。
     pub mode: u32,
 }
@@ -55,9 +58,9 @@ impl Layout {
     /// - 後: 持ち主と権限 @test(sake-linux-core ipc::tests::ownership_round_trips_through_every_layout)
     pub fn ownership(self, record: &[u8]) -> Result<Ownership, Errno> {
         Ok(match self {
-            Layout::Old => Ownership { owner: Credentials { user: short(record, 4)?, group: short(record, 6)? }, mode: short(record, 12)? },
-            Layout::Narrow => Ownership { owner: Credentials { user: word(record, 4)?, group: word(record, 8)? }, mode: short(record, 20)? },
-            Layout::Wide | Layout::Padded => Ownership { owner: Credentials { user: word(record, 4)?, group: word(record, 8)? }, mode: word(record, 20)? },
+            Layout::Old => Ownership { user: short(record, 4)?, group: short(record, 6)?, mode: short(record, 12)? },
+            Layout::Narrow => Ownership { user: word(record, 4)?, group: word(record, 8)?, mode: short(record, 20)? },
+            Layout::Wide | Layout::Padded => Ownership { user: word(record, 4)?, group: word(record, 8)?, mode: word(record, 20)? },
         })
     }
 
@@ -65,19 +68,21 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 古い並びに入らない番号は 65534 @test(sake-linux-core ipc::tests::ownership_round_trips_through_every_layout)
-    pub fn describe(self, to: &mut [u8], permission: &Permission) {
+    pub fn describe(self, to: &mut [u8], permission: &Permission, ids: View) {
         let Permission { key, owner, creator, mode } = *permission;
+        let owner = (ids.users.seen(owner.user), ids.groups.seen(owner.group));
+        let creator = (ids.users.seen(creator.user), ids.groups.seen(creator.group));
         put(to, 0, &key.to_le_bytes());
         match self {
             Layout::Old => {
-                for (at, value) in [(4, owner.user), (6, owner.group), (8, creator.user), (10, creator.group)] {
+                for (at, value) in [(4, owner.0), (6, owner.1), (8, creator.0), (10, creator.1)] {
                     let value = if value > u32::from(u16::MAX) { 65534 } else { sake_num::low_half(value) };
                     put(to, at, &value.to_le_bytes());
                 }
                 put(to, 12, &mode.to_le_bytes());
             }
             Layout::Narrow | Layout::Wide | Layout::Padded => {
-                for (at, value) in [(4, owner.user), (8, owner.group), (12, creator.user), (16, creator.group)] {
+                for (at, value) in [(4, owner.0), (8, owner.1), (12, creator.0), (16, creator.1)] {
                     put(to, at, &value.to_le_bytes());
                 }
                 put(to, 20, &mode.to_le_bytes());
@@ -91,14 +96,12 @@ impl Permission {
     ///
     /// # 契約
     /// - 前: [`Permission::governs`] が許した @caller
-    /// - 拒む: 無い利用者かグループ (-1) は EINVAL
+    /// - 拒む: 書く側の名前空間に対応の無い利用者かグループ (-1 を含む) は EINVAL
     /// - 後: 持ち主と、権限の下の 9 ビットを替える @test(sake-linux-core ipc::tests::ownership_round_trips_through_every_layout)
-    pub fn hand_over(&mut self, to: Ownership) -> Result<(), Errno> {
-        if to.owner.user == u32::MAX || to.owner.group == u32::MAX {
-            return Err(Errno::Invalid);
-        }
+    pub fn hand_over(&mut self, to: Ownership, ids: View) -> Result<(), Errno> {
+        let (Some(user), Some(group)) = (ids.users.global(to.user), ids.groups.global(to.group)) else { return Err(Errno::Invalid) };
         self.mode = u16::try_from(to.mode & 0o777).map_err(|_| Errno::Invalid)?;
-        self.owner = to.owner;
+        self.owner = Credentials { user, group };
         Ok(())
     }
 }

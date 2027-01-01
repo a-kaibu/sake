@@ -73,7 +73,7 @@ impl<S: Store> Files<S> {
         if only_directory && !self.tree.is_directory(id)? {
             return Err(Refusal::NotDirectory.into());
         }
-        self.tree.permit(id, self.own.identity, READ)?;
+        self.tree.permit(id, self.own, READ)?;
         Ok(FileId(id))
     }
 }

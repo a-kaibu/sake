@@ -6,6 +6,7 @@ use sake_files::{Endpoint, Family, Refusal, RouteKind, SocketKind, SocketName, S
 use sake_linux_core::errno::Errno;
 use sake_linux_core::netlink;
 use sake_linux_core::socket::{self, Asked, Kind, Name, Peer, Setting};
+use sake_linux_core::userns::Global;
 use crate::calls::files::{done, failure, refused, shown};
 use super::{STORAGE, unix_level, socket_kind};
 use super::tcp::{foreign, tcp_only};
@@ -23,7 +24,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return self.route_socket(asked);
         }
         if domain == socket::INTERNET {
-            let Some(made) = socket::internet(asked, self.identity().user == 0)? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
+            let Some(made) = socket::internet(asked, self.identity().superuser())? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
             let status = if made.nonblocking { Status::default().with(Status::NONBLOCK) } else { Status::default() };
             let opened = if made.kind == Kind::Datagram { self.disk.files.datagram_socket(status, made.close_on_exec) } else { self.disk.files.internet_socket(status, made.close_on_exec) };
             return opened.map(shown).map_err(failure);
@@ -61,7 +62,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if asked.domain == socket::INTERNET {
             // (組は作れない。作れないソケットの理由が先)
-            let made = socket::internet(asked, self.identity().user == 0)?;
+            let made = socket::internet(asked, self.identity().superuser())?;
             return Err(if made.is_some() { Errno::NotSupported.into() } else { Failure::Unsupported(Case::SocketFamily) });
         }
         let Some(made) = made? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
@@ -196,7 +197,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// `SO_PEERCRED`: 相手の資格を、呼び手の置き場に入るだけ書く。
     fn read_peer(&mut self, fd: i32, (value, size): Piece, room: i32) -> Result<u64, Failure> {
         let peer = self.disk.files.peer_credentials(fd).map_err(failure)?;
-        let record = socket::peer_record(peer.map(|peer| (peer.process, peer.identity.user, peer.identity.group)));
+        let view = self.view();
+        let record = socket::peer_record(peer.map(|peer| (peer.process, view.users.seen(Global::new(peer.identity.user)), view.groups.seen(Global::new(peer.identity.group)))));
         let length = socket::peer_length(room)?;
         self.answer_setting((value, size), record.get(..length).ok_or_else(|| state("資格の長さ"))?)
     }

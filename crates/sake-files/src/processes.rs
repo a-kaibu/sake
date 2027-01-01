@@ -25,6 +25,8 @@ pub(crate) struct Own {
     pub(crate) mask: u16,
     /// 持っている制御端末の番号と、持ったときのセッション。
     pub(crate) terminal: Option<(u32, u32)>,
+    /// 利用者の名前空間の権限で、許しを越えられる持ち主 (Linux の `capable_wrt_inode_uidgid`)。
+    pub(crate) overridden: Option<Identity>,
     /// 普通のファイルを伸ばせる大きさの上限 (Linux の `RLIMIT_FSIZE`)。`u64::MAX` は上限なし。
     pub(crate) size_limit: u64,
 }

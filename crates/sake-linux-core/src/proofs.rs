@@ -144,8 +144,11 @@ fn unsharing() {
     let known: u32 = 0x7E02_0000 | 0x80 | 0xF00 | 0x5_0000;
     match unshared(flags) {
         Unshared::Done => assert_eq!(flags & !(0xF00 | 0x5_0000), 0),
-        Unshared::UserNamespace => assert!(flags & !known == 0 && flags & 0x1000_0000 != 0),
-        Unshared::Refused(Errno::NotPermitted) => assert!(flags & !known == 0 && flags & 0x1000_0000 == 0 && flags & 0x6E02_0080 != 0),
+        Unshared::New(new) => {
+            assert!(flags & !known == 0 && flags & 0x1400_0000 != 0);
+            assert!(new.user == (flags & 0x1000_0000 != 0) && new.uts == (flags & 0x0400_0000 != 0) && new.alone == (flags & 0x6A02_0080 == 0));
+        }
+        Unshared::Refused(Errno::NotPermitted) => assert!(flags & !known == 0 && flags & 0x1400_0000 == 0 && flags & 0x6E02_0080 != 0),
         Unshared::Refused(error) => assert!(error == Errno::Invalid && flags & !known != 0),
     }
 }
