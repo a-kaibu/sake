@@ -9776,6 +9776,11 @@ about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲス�
 golden = true
 
 [[guest]]
+name = "d3d7halpv"
+about = "ProcessVertices の値の測定のゲスト (`guest/d3d7halpv.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d7haltri"
 about = "Direct3D 7 の HAL の装置の三角形・線・点の描画を確かめるゲスト (`guest/d3d7haltri.c`)。"
 golden = true
