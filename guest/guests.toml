@@ -296,6 +296,11 @@ about = "Direct3D 7 の HAL の装置の DXT テクスチャの描画のゲス�
 golden = true
 
 [[guest]]
+name = "ddloadxt"
+about = "IDirect3DDevice7::Load の DXT テクスチャのゲスト (`guest/ddloadxt.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d3zfmt"
 about = "IDirect3D3::EnumZBufferFormats の装置の GUID ごとの形式の列を確かめるゲスト (`guest/d3d3zfmt.c`)。"
 golden = true
