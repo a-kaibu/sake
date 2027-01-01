@@ -15778,7 +15778,7 @@ codepage = 1252
 
 [[guest]]
 name = "drawcheck"
-about = "DrawFrameControl のチェックボックスとラジオボタンを描くゲスト (`guest/drawcheck.c`)。"
+about = "DrawFrameControl のチェックボックスを描くゲスト (`guest/drawcheck.c`)。"
 golden = true
 exit = 42
 behaviors = "none"

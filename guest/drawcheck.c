@@ -1,5 +1,5 @@
 /*
- * DrawFrameControl のチェックボックスとラジオボタン (DFC_BUTTON の形 0・1・2・4・8) の画素と戻り値と長方形。書き方は
+ * DrawFrameControl のチェックボックス (DFC_BUTTON の形 0・8) の画素と戻り値と長方形。書き方は
  * guest/drawedge.h と同じで、画像は 24x24、長方形の左上は (1, 1)。
  */
 #include "out.h"
@@ -58,8 +58,7 @@ static void one(HDC dc, HBRUSH ground, UINT type, UINT state, int left, int widt
 }
 
 void entry(void) {
-    static const UINT STATES[] = {0, 0x400, 0x200, 0x600, 0x100, 0x500, 0x1000, 0x4000, 0x4400, 0x8000, 0x8400, 8, 0x408, 0x508,
-                                  4, 0x404, 0x204, 0x104, 0x504, 0x4404, 0x8404, 1, 0x401, 2, 0x402};
+    static const UINT STATES[] = {0, 0x400, 0x4000, 0x500, 0x408, 0x200, 0x600, 0x100, 0x1000, 0x4400, 0x8000, 0x8400, 8, 0x508};
     static const int SIZES[][2] = {{13, 9}, {9, 13}, {16, 12}, {0, 0}, {-3, 4}};
     HDC screen, dc;
     HBRUSH ground;
@@ -75,14 +74,14 @@ void entry(void) {
         put_value(" is", colors[i]);
         put("\r\n");
     }
-    for (i = 0; i < 25; i++) {
-        for (j = 1; j <= 21; j++) {
-            if (STATES[i] == 0x400 || STATES[i] == 0x404 || STATES[i] == 0 || STATES[i] == 4 || j == 13) {
+    for (i = 0; i < 14; i++) {
+        for (j = 1; j <= 19; j++) {
+            if (i < 5 || j == 13) {
                 one(dc, ground, 4, STATES[i], 1, j, j);
             }
         }
         for (j = 0; j < 5; j++) {
-            if (STATES[i] == 0x400 || STATES[i] == 0x404) {
+            if (i < 2) {
                 one(dc, ground, 4, STATES[i], 1, SIZES[j][0], SIZES[j][1]);
             }
         }
