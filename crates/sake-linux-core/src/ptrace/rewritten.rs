@@ -37,34 +37,37 @@ enum Shape {
     System,
 }
 
-/// `signo` だけの持つ正の `si_code` の上限と、その並び。
-const fn specific(signo: u32) -> Option<(i32, Shape)> {
+/// `signo` だけの持つ正の `si_code` の上限と、その並び。持たないシグナルの上限は 0。
+const fn specific(signo: u32) -> (i32, Shape) {
     match signo {
         // (SIGILL、SIGTRAP、SIGBUS、SIGFPE、SIGSEGV、SIGCHLD、SIGIO、SIGSYS)
-        4 => Some((11, Shape::Fault)),
-        5 => Some((6, Shape::Fault)),
-        7 => Some((5, Shape::Fault)),
-        8 => Some((15, Shape::Fault)),
-        11 => Some((10, Shape::Fault)),
-        17 => Some((6, Shape::Child)),
-        29 => Some((POLLS, Shape::Poll)),
-        31 => Some((2, Shape::System)),
-        _ => None,
+        4 => (11, Shape::Fault),
+        5 => (6, Shape::Fault),
+        7 => (5, Shape::Fault),
+        8 => (15, Shape::Fault),
+        11 => (10, Shape::Fault),
+        17 => (6, Shape::Child),
+        29 => (POLLS, Shape::Poll),
+        31 => (2, Shape::System),
+        _ => (0, Shape::Kill),
     }
 }
 
 const fn shape(signo: u32, code: i32) -> Shape {
     if code > 0 && code < FROM_KERNEL {
-        match specific(signo) {
-            Some((limit, found)) if code <= limit => match (signo, code) {
+        let (limit, found) = specific(signo);
+        if code <= limit {
+            match (signo, code) {
                 (5, 6) => Shape::Performance,
                 (7, 4 | 5) => Shape::MachineCheck,
                 (11, 3) => Shape::Bounds,
                 (11, 4) => Shape::ProtectionKey,
                 _ => found,
-            },
-            _ if code <= POLLS => Shape::Poll,
-            _ => Shape::Kill,
+            }
+        } else if code <= POLLS {
+            Shape::Poll
+        } else {
+            Shape::Kill
         }
     } else if code == FROM_TIMER {
         Shape::Timer
@@ -82,10 +85,8 @@ const fn known(signo: u32, code: i32) -> bool {
     if code == FROM_KERNEL {
         true
     } else if code > 0 {
-        match specific(signo) {
-            Some((limit, _)) => code <= limit,
-            None => code <= POLLS,
-        }
+        let (limit, _) = specific(signo);
+        code <= if limit > 0 { limit } else { POLLS }
     } else {
         code >= DETHREAD || code == FROM_LOOKUP
     }
