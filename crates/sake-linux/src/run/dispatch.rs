@@ -20,7 +20,7 @@ use crate::mman::Waits;
 use crate::errno::Errno;
 use super::options::{Options, clocks, Memories, Step};
 use crate::run::table::{Pending, Task};
-use super::scheduling::Setting;
+use super::scheduling::{Asked, Setting};
 use super::{Processes, failure, broken};
 
 impl<M: Machine> Processes<M> {
@@ -206,6 +206,7 @@ impl<M: Machine> Processes<M> {
                 }
                 Err(errno) => failure(errno),
             },
+            SchedulerCall::Policy { query, first, second, third } => self.scheduling_policy(memories, task, Asked { query, first, second, third, call })?,
             SchedulerCall::Attributes(wanted) => self.scheduling_attributes(memories, task, wanted)?,
             SchedulerCall::SetAttributes { process, at, flags } => self.set_attributes(memories, task, Setting { process, at, flags, call })?,
             // (持ち分を使い切ったことにして、待っている相手に順番を譲る)

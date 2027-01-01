@@ -5,7 +5,7 @@ use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::privileged::Privileged;
-use sake_linux_core::select::Timeout;
+use sake_linux_core::{sched_policy::Query, select::Timeout};
 use super::FileCall;
 
 /// x86-64 の表 (arch/x86/entry/syscalls/syscall_64.tbl)。スレッドの局所の場所の番号は [`crate::machine::X64`] が持つ。
@@ -148,6 +148,12 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         294 => Call::Notify(NotifyCall::InitFlags),
         302 => Call::Limits,
         305 => Call::AdjustClock(Layout::Wide),
+        142 => Call::Scheduling(Query::SetParameter),
+        143 => Call::Scheduling(Query::Parameter),
+        144 => Call::Scheduling(Query::SetScheduler),
+        145 => Call::Scheduling(Query::Scheduler),
+        146 => Call::Scheduling(Query::Highest),
+        147 => Call::Scheduling(Query::Lowest),
         314 => Call::SetSchedulingAttributes,
         315 => Call::SchedulingAttributes,
         318 => Call::Random,
