@@ -69,9 +69,9 @@ static const WCHAR SPACES[] = L"A T. V, y";
 
 static const Case CASES[] = {
     {"half_a", HALF_A, 0, 0x840u}, {"half_b", HALF_B, 0, 0x840u},   {"half_c", HALF_C, 0, 0x840u},   {"half_d", HALF_D, 0, 0x840u},
-    {"half_e", HALF_E, 0, 0x840u}, {"mark_a", MARK_A, 0, 0x40u},    {"mark_b", MARK_B, 0, 0x40u},    {"lines", LINES, 0, 0x800u},
+    {"half_e", HALF_E, 0, 0x840u}, {"mark_a", MARK_A, 0, 0x40u},    {"mark_b", MARK_B, 0, 0x40u},    {"lines", LINES, 0, 0x840u},
     {"tabbed", TABBED, 0, 0x840u}, {"latin", LATIN, 0, 0x840u},     {"greek", GREEK, 0, 0x840u},     {"cyrillic", CYRILLIC, 0, 0x840u},
-    {"wrap", WORDY, 50, 0x810u},   {"wrapwide", WORDY, 90, 0x810u}, {"spaces", SPACES, 0, 0x840u},
+    {"wrap", WORDY, 50, 0x850u},   {"wrapwide", WORDY, 90, 0x850u}, {"spaces", SPACES, 0, 0x840u},
 };
 
 static void scene(HDC dc, const char *face, int height, int weight, int italic, int extra) {
