@@ -36,6 +36,8 @@ impl Signal {
     pub const SEGMENTATION: Signal = Signal(11);
     /// 読む側の無いパイプへの書き込み (SIGPIPE)。
     pub const PIPE: Signal = Signal(13);
+    /// CPU の時間の上限を超えた (SIGXCPU)。
+    pub const CPU_TIME_LIMIT: Signal = Signal(24);
     /// ファイルの大きさの上限を超える書き込み (SIGXFSZ)。
     pub const FILE_SIZE: Signal = Signal(25);
     /// 子が終わった (SIGCHLD)。

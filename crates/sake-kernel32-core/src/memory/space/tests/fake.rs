@@ -1,11 +1,13 @@
 //! 偽の kome。マッピングの置く・外す・分けるを覚え、資源が尽きる所を差し込める。
 
-use kome::{Prot, Resource};
+use kome::{BackingId, ProcessId, Prot, Resource};
 use sake_ordered::BTreeMap;
+use sake_winapi::guest::sole_process;
 use sake_winapi::step::Halt;
 
 use crate::memory::regions::Region;
-use crate::memory::space::{Mapped, Mapper};
+use crate::memory::space::{Mapped, Mapper, broken};
+use crate::memory::views::Source;
 
 /// マッピング一つの、最後の番地・権限・実体の有無。
 pub(crate) type Entry = (u32, Prot, bool);
@@ -15,6 +17,8 @@ pub(crate) struct Fake {
     pub(crate) mapped: BTreeMap<u32, Entry>,
     /// 残りの、実体を置ける回数。`None` は尽きない。
     pub(crate) commits: Option<u32>,
+    /// プロセスのページの見せる、写像の実体と位置。
+    pub(crate) faces: BTreeMap<(ProcessId, u32), Source>,
 }
 
 const fn last_of(region: Region) -> u32 {
@@ -47,6 +51,26 @@ impl Fake {
         }
         self.mapped.insert(region.base, (last_of(region), prot, backed));
         Ok(())
+    }
+
+    /// 実体を置ける回数を一つ使う。残っていなければ偽。
+    const fn spend(&mut self) -> bool {
+        match self.commits {
+            Some(0) => return false,
+            Some(left) => self.commits = Some(left.wrapping_sub(1)),
+            None => {}
+        }
+        true
+    }
+
+    /// プロセスのページの見せる、写像の実体と位置。
+    pub(crate) fn face(&self, process: ProcessId, page: u32) -> Option<Source> {
+        self.faces.get(&(process, page)).copied()
+    }
+
+    /// ページ `page` へ書いて、新しい実体 `backing` へ写った。
+    pub(crate) fn copy(&mut self, page: u32, backing: BackingId) {
+        self.faces.insert((sole_process(), page), Source { backing, offset: 0 });
     }
 
     /// 番地 `at` に実体がある。
@@ -95,10 +119,8 @@ impl Mapper for Fake {
     }
 
     fn commit(&mut self, region: Region, prot: Prot) -> Result<Result<(), Resource>, Halt> {
-        match self.commits {
-            Some(0) => return Ok(Err(Resource::HostMemory)),
-            Some(left) => self.commits = Some(left.wrapping_sub(1)),
-            None => {}
+        if !self.spend() {
+            return Ok(Err(Resource::HostMemory));
         }
         self.place(region, prot, true).map(Ok)
     }
@@ -107,6 +129,7 @@ impl Mapper for Fake {
         for first in self.cut(region) {
             self.mapped.remove(&first);
         }
+        self.faces.retain(|&(process, page), _| process != sole_process() || !region.contains(page));
         Ok(())
     }
 
@@ -121,6 +144,32 @@ impl Mapper for Fake {
             }
         }
         Ok(Ok(()))
+    }
+
+    fn show(&mut self, process: ProcessId, region: Region, source: Source, prot: Prot) -> Result<Result<(), Resource>, Halt> {
+        if !self.spend() {
+            return Ok(Err(Resource::HostMemory));
+        }
+        if process == sole_process() {
+            self.place(region, prot, true)?;
+        }
+        for (page, offset) in (region.base..=last_of(region)).zip(source.offset..).step_by(0x1000) {
+            self.faces.insert((process, page), Source { offset, ..source });
+        }
+        Ok(Ok(()))
+    }
+
+    fn uncover(&mut self, process: ProcessId, region: Region) -> Result<(), Halt> {
+        if process == sole_process() {
+            return self.unmap(region);
+        }
+        self.faces.retain(|&(owner, page), _| owner != process || !region.contains(page));
+        Ok(())
+    }
+
+    fn shown(&mut self, page: u32) -> Result<Option<BackingId>, Halt> {
+        let mapping = self.next(page)?.filter(|mapping| mapping.first <= page).ok_or(broken("見え方の中に穴がある"))?;
+        Ok(self.face(sole_process(), page).filter(|_| mapping.backed).map(|source| source.backing))
     }
 
     fn unwritten(&mut self, _at: u32, end: u32) -> (bool, u32) {

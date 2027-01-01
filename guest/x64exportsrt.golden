@@ -2949,4 +2949,12 @@ d3dcompiler_47.dll functions=0x0000001d names=0x0000001d
  D3DStripShader
  D3DWriteBlobToFile
  DebugSetMute
+dinput.dll functions=0x00000007 names=0x00000007
+ DirectInputCreateA
+ DirectInputCreateEx
+ DirectInputCreateW
+ DllCanUnloadNow
+ DllGetClassObject
+ DllRegisterServer
+ DllUnregisterServer
 x64exportsrt: end

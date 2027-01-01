@@ -3,7 +3,7 @@
 use sake_isa::Operands;
 use sake_cpu::Reg;
 use sake_cpu::exec::{BlockLimit, Bus, Exit, Gate};
-use sake_wasm::abi::{Code, Running, Span, Sync, Watch};
+use sake_wasm::abi::{Code, Running, Span, Spans, Sync, Watch};
 use sake_wasm::compiler::{Compiler, Passes};
 use sake_wasm::dispatch::Loader;
 
@@ -89,7 +89,7 @@ fn each_like_the_reference(engine: &mut Wasmi, compiler: Compiler, bytes: &[u8],
     assert_eq!(block.bytes, u32::try_from(bytes.len()).unwrap(), "{what}");
     wasmparser::Validator::new().validate_all(&block.wasm).unwrap();
     let module = engine.instantiate(&sake_wasm::batch::Batch::of(&[&block.wasm]).unwrap()).unwrap().pop().unwrap();
-    let code = Running { span: Span { start: CODE, bytes: block.bytes }, watch };
+    let code = Running { span: Spans::one(Span { start: CODE, bytes: block.bytes }), watch };
     let budget = budget.unwrap_or(u64::try_from(block.insts).unwrap());
     let exits = cpus.into_iter().map(|cpu| {
         let (exit, called) = called_like_the_reference(engine, &module, code, cpu, ram, budget, what);

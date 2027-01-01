@@ -1779,3 +1779,11 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 
 - DFC_SCROLL の DFCS_SCROLLSIZEGRIP (8) と DFCS_SCROLLSIZEGRIPLEFT (0x10)。矩形の全体を COLOR_3DFACE で塗り、短い辺を一辺にした正方形を右下に置いて斜めの線を描く。TRUE を返し、最後のエラーは 0。幅か高さが 0 以下なら何も描かず FALSE (最後のエラーは変えない)。
 - 線の並びは一辺ごとに違う (一辺 1 から 17 を測った)。一辺 1 と 2 は矩形の外にも描く。左向きは 4 以下で斜めの線にならない。
+
+## 持ち主の持ち主がある組 (guest/showchain.golden、日本語版 Windows 11)
+
+- ShowOwnedPopups は、相手を持ち主に辿る全てへ WM_SHOWWINDOW を送る (直の持ち主でないものも含む)。
+- 組の Z 順の知らせは、持ち主を辿った一番上のウィンドウと、それを辿る全て。前からの順で、一番上の持ち主が終わり。
+- 隠れた持たれるウィンドウを見せると、それを持つ見えるウィンドウと自分が組の中で前へ出て、それらが WM_WINDOWPOSCHANGED を受ける。
+- 持たれるウィンドウを隠しても、持ち主を辿った先は描き直さない。
+- CI の Windows は前面になれず、活性の持たれるウィンドウを隠しても活性が移らない (guest/windows-2025/showchain.diff)。

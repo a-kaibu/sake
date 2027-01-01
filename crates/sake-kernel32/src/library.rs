@@ -47,18 +47,18 @@ fn get_module_handle_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Resul
     if name.get() == 0 {
         return Ok(Reply::Return(ctx.core().image_base));
     }
-    let text = match abi::read_c_string(ctx.process(), ctx.env(), name, MAX_NAME.saturating_add(1)).or_fault()? {
+    let text = match abi::read_short_c_string(ctx.process(), ctx.env(), name, MAX_NAME.saturating_add(1)).or_fault()? {
         Ok(Some(text)) => text,
         Ok(None) => return Err(unsupported(API, Kernel32Case::NameOver260Bytes)),
         Err(fault) => return Ok(Reply::Raise(access_violation(at.eip, fault))),
     };
-    let Ok(text) = String::from_utf8(text) else {
+    let Ok(text) = core::str::from_utf8(&text) else {
         return Err(unsupported(API, Kernel32Case::NonAsciiName));
     };
     if !text.is_ascii() {
         return Err(unsupported(API, Kernel32Case::NonAsciiName));
     }
-    let found = needs::module_named(ctx, API, &text)?;
+    let found = needs::module_named(ctx, API, text)?;
     needs::module_reply(ctx, found)
 }
 

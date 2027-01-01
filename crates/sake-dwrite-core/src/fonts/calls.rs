@@ -119,7 +119,7 @@ fn informed(files: &[FontFile], look: Look, information: Information) -> Result<
     })
 }
 
-/// IDWriteFont::GetInformationalStrings。
+/// IDWriteFont::GetInformationalStrings と IDWriteFontFace3::GetInformationalStrings。
 ///
 /// 後: まず文字列を NULL、在るかを 0 にする。書体のファイルに在れば新しい文字列と 1 を書く。答えは常に S_OK で、最後のエラーは変えない。
 pub struct GetInformationalStrings;
@@ -133,7 +133,10 @@ impl Operation for GetInformationalStrings {
     /// # 契約
     /// - 後: 文字列が在れば、新しい文字列のオブジェクトを頼む @test(tests::an_unknown_id_gives_no_strings) @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)
     fn start(mut glyphs: Glyphs<'_>, (this, id, out, exists): Self::Args) -> Result<Step<Wanted, WordOut>, Halt> {
-        let look = font(&glyphs, this)?;
+        let look = match glyphs.table.face(this) {
+            Some(look) => look,
+            None => font(&glyphs, this)?,
+        };
         glyphs.guest.write(out.at(), &out.encoded(0))?;
         glyphs.guest.write(exists, &[0; 4])?;
         let Some(information) = information(id.0) else { return Ok(Step::Done(Answer::new(S_OK))) };

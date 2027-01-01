@@ -1,7 +1,8 @@
 //! libSystem の関数の機械語を組み立てる。
 
 use crate::ctype;
-use crate::stdio::Function;
+use crate::stdio::{Function, Unwind};
+use sake_mac_unwind::CONTEXT;
 
 use super::{BSD, PAGE, RUNES};
 
@@ -115,6 +116,25 @@ pub(super) fn sort(code: &mut Vec<u8>) {
     host(code, Function::Sorted);
     // jmp 繰り返し ; pop rbx ; ret
     code.extend_from_slice(&[0xEB, 0xEE, 0x5B, 0xC3]);
+}
+
+/// ゲストの関数を呼びながら巻き戻す `_Unwind_*`: rsp に枠の控えの場所を取り、ホストの返す関数を呼んで答えを返すのを
+/// 続ける。終わりには、ホストがレジスタと命令の番地を置き直して、ここへは戻らない。
+#[flux_rs::spec(fn(&mut Vec<u8>, Function))]
+pub(super) fn unwinding(code: &mut Vec<u8>, first: Function) {
+    // push rbx ; sub rsp, 控えの大きさ (呼び出しの時の RSP は 16 の倍数)
+    code.extend_from_slice(&[0x53, 0x48, 0x81, 0xEC]);
+    let [a, b, c, d, ..] = CONTEXT.to_le_bytes();
+    code.extend_from_slice(&[a, b, c, d]);
+    host(code, first);
+    // 繰り返し: call rax ; mov edi, eax ; 答えを返して次の関数を受け取る ; jmp 繰り返し
+    let top = code.len();
+    code.extend_from_slice(&[0xFF, 0xD0, 0x89, 0xC7]);
+    host(code, Function::Unwind(Unwind::Answered));
+    code.push(0xEB);
+    let back = code.len().saturating_add(1).saturating_sub(top);
+    let [low, ..] = back.to_le_bytes();
+    code.push(low.wrapping_neg());
 }
 
 /// 関数の始まりを 16 バイトに揃え、その位置を返す (間は `int3`)。

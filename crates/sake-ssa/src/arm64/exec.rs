@@ -182,6 +182,7 @@ impl ArmExec<'_> {
             Inst::Arrange(inst) => self.arrange(inst),
             Inst::Float(inst) => self.float(inst)?,
             Inst::VectorMemory(inst) => self.vector_memory(inst)?,
+            Inst::Crypto(inst) => self.crypto(inst),
             Inst::SupervisorCall(_) | Inst::Breakpoint(_) => return None,
         }
         Some(self.b.c(self.pc.wrapping_add(4)))

@@ -2,11 +2,11 @@
 
 use proptest::prelude::*;
 
-use super::{Renumbering, Spaces};
+use super::Spaces;
 use crate::ipc::shm::{Change, MOST_SEGMENTS, Opening, Visit};
 use crate::ipc::{Caller, Get, PRIVATE, sem};
 use crate::userns::Global;
-use crate::userns::places::Place;
+use crate::userns::places::{Place, Renumbering};
 use crate::userns::table::Fork;
 
 const CALLER: Caller = Caller { user: Global::new(1000), group: Global::new(1000), capable: false };

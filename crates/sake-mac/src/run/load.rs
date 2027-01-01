@@ -73,7 +73,7 @@ impl Process {
     let signals = linked.as_ref().map(crate::dynamic::Linked::signals).absent_with(Absent::Omitted, Signals::default);
     let mut libc = linked.as_mut().map(|linked| Libc::new(contents.path, linked.streams(), linked.input(), linked.messaging().map(|messaging| messaging.named(contents.path)), linked.thread_local())).absent_with(Absent::Omitted, Libc::default);
     let header = image.regions.iter().find(|region| region.bytes.starts_with(&MAGIC)).map(|region| region.start);
-    libc.loaded = Loaded { header: header.absent(Absent::NotFound, 0), slide: image.slide, exports: linked.as_ref().map(crate::dynamic::Linked::exports).absent_with(Absent::Omitted, Vec::new), name: None };
+    libc.loaded = Loaded { header: header.absent(Absent::NotFound, 0), slide: image.slide, exports: linked.as_ref().map(crate::dynamic::Linked::exports).absent_with(Absent::Omitted, Vec::new), name: None, unwind: None };
     let (registers, pointer) = match linked {
         Some(linked) => linked.apply(&mut memory, files, &image, &contents, stack.pointer)?,
         None => (image.registers, stack.pointer),
