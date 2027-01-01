@@ -60,7 +60,7 @@ fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (
     }
     if ctx.dll().movies.knows(id.0) {
         return match chars {
-            Chars::Ansi => mcimovie::command(ctx, id.0, (command.0, flags.0), param),
+            Chars::Ansi => mcimovie::command(ctx, id.0, Message { number: command.0, flags: flags.0 }, param),
             Chars::Wide => Err(unsupported(api, WinmmCase::WideMovieCommand)),
         };
     }
