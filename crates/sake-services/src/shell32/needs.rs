@@ -4,10 +4,6 @@
 use sake::win::word::Word;
 use sake_user32::User;
 use sake::end::End;
-use sake::pe::{Key, Resources};
-use sake::win::encoding::Encoding;
-use sake_kernel32::folders::Named;
-use crate::shell32::cases::Shell32Case;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake_shell32_core::dropfiles::calls::AcceptFiles;
@@ -34,82 +30,6 @@ pub(super) fn the_malloc(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, End> {
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, AcceptFiles) -> Result<Option<sake::win::Reply>, End>)]
 pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, AcceptFiles { window, accept }: AcceptFiles) -> Result<Option<sake::win::Reply>, End> {
     sake_user32::caption::accept_files(&mut ctx.on::<User>(), window.0, accept)
-}
-
-/// 実行ファイル自身の資源の表。資源のディレクトリが無ければ `None`。
-///
-/// # 契約
-/// - 後: 読み込んだイメージの資源の表の写し @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests exticon::the_default_host_matches_windows)
-pub(super) fn own_resources(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<(u32, Resources)> {
-    let (_, _, core, _) = ctx.layers();
-    let base = core.image_base;
-    match core.resources_of(base) {
-        Ok(Some(resources)) => Some((base, resources.clone())),
-        Ok(None) | Err(_) => None,
-    }
-}
-
-/// 実行ファイル自身の資源の表のアイコンの組 `name` と、読めていれば描ける面から、共有でないアイコンを作る。
-///
-/// # 契約
-/// - 拒む: ハンドルが尽きれば [`Shell32Case::IconHandlesExhausted`]
-/// - 後: 新しいアイコンのハンドル @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests iconnumbers::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — user32 がハンドルを振る途中で尽きる
-pub(super) fn icon_of(ctx: &mut Ctx<'_, '_, Shell32>, group: Key, planes: Option<[Vec<u8>; 2]>) -> Result<u32, Shell32Case> {
-    let (_, desk, core, _) = ctx.layers();
-    sake_user32::picture::extract_resource(&mut desk.user, core.image_base, group, planes).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
-}
-
-/// ファイルから取り出した共有でないアイコンを作る。
-///
-/// # 契約
-/// - 拒む: ハンドルが尽きれば [`Shell32Case::IconHandlesExhausted`]
-/// - 後: 新しいアイコンのハンドル @test(sake::guests iconnumbers::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — user32 がハンドルを振る途中で尽きる
-pub(super) fn file_icon(ctx: &mut Ctx<'_, '_, Shell32>, planes: Option<[Vec<u8>; 2]>) -> Result<u32, Shell32Case> {
-    let (_, desk, _, _) = ctx.layers();
-    sake_user32::picture::extract_file(&mut desk.user, planes).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
-}
-
-/// ANSI の名前 `name` を読み、今のディレクトリから記憶域の道筋にする。
-///
-/// # 契約
-/// - 拒む: kernel32 の `read_path_in` の拒む名前なら `End`
-/// - 後: 道筋 @test(sake::guests exticon::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる (ゲストのメモリは読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Named, End>)]
-pub(super) fn read_path(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32) -> Result<Named, End> {
-    sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Encoding::Ansi)
-}
-
-/// 実行ファイルのパスの ANSI のバイト。
-///
-/// # 契約
-/// - 後: GetModuleFileNameA(NULL) と同じパス @test(sake::guests dxutwin::the_default_host_matches_windows)
-pub(super) fn exe_path<'a>(ctx: &'a Ctx<'_, '_, Shell32>) -> Option<&'a [u8]> {
-    ctx.view().module_path(0)
-}
-
-/// kernel32 に、ANSI の名前 `name` のものの種類を見させる (SHPathPrepareForWriteA)。
-///
-/// # 契約
-/// - 拒む: [`sake_kernel32::look::path_kind`] の拒むもの
-/// - 後: 在れば種類、無ければそのエラー @test(sake::guests pathwrite::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 記憶域の失敗
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<Result<sake::win::kernel32::look::Kind, sake::win::error::WinError>, End>)]
-pub(super) fn path_kind(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name: u32) -> Result<Result<sake::win::kernel32::look::Kind, sake::win::error::WinError>, End> {
-    sake_kernel32::look::path_kind(&mut ctx.base(), api, name)
-}
-
-/// user32 に、シェルのフォルダーの共有でない新しいアイコンを作らせる (ExtractIconA)。
-///
-/// # 契約
-/// - 拒む: ハンドルが尽きれば `None`
-/// - 後: 新しいアイコンのハンドル @test(sake::guests seldir::the_default_host_matches_windows)
-/// - 失敗: 何も変えない @test(sake::translated guest::cursor::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Option<u32>)]
-pub(super) fn folder_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<u32> {
-    sake_user32::picture::extract_folder(&mut ctx.under_mut().user).map(|icon| icon.0)
 }
 
 /// 動いているプログラムの番地の幅。

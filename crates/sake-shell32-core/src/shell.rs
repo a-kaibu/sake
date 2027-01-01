@@ -3,6 +3,7 @@
 use sake_host::{Change, HostPath, StorageError};
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::memory::heaps::global::Contents;
+use sake_pe::Resources;
 use sake_save::Save;
 use sake_text::Wtf8;
 use sake_winapi::alloc::Blocks;
@@ -16,6 +17,7 @@ use sake_winfiles::searching::Searching;
 use crate::cases::Shell32Case;
 use crate::change::Namespace;
 use crate::com::Interface;
+use crate::extract::calls::Extracted;
 use crate::folders::Lookups;
 use crate::item::Item;
 use crate::objects::Objects;
@@ -101,6 +103,12 @@ pub trait Shell {
     /// # Errors
     /// 空けられない区画。
     fn discard(&mut self, pointer: u32) -> Result<(), Halt>;
+
+    /// 動いている実行ファイル自身の、読み込んだ番地と資源の表。資源のディレクトリが無ければ `None`。
+    fn own_resources(&self) -> Option<(u32, Resources)>;
+
+    /// 共有でない新しいアイコンのハンドル。ハンドルが尽きれば `None`。
+    fn extracted(&mut self, icon: Extracted) -> Option<u32>;
 }
 
 /// 呼んだプロセスのメモリ。
