@@ -215,7 +215,7 @@ pub fn proofs(base: Option<&str>, share: Share) -> Result<bool, String> {
         None => (every.clone(), proof::c_proofs(&repo)?),
         Some(base) => {
             let change = git::change(base)?;
-            let chosen = match proof::select(&change, &repo) {
+            let chosen = match proof::select(&change, &repo, &git::sources(&change, &repo)?) {
                 Choice::All => every.clone(),
                 Choice::Some(chosen) => chosen,
             };

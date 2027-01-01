@@ -169,7 +169,7 @@ pub fn write() -> Result<bool, String> {
                 Choice::All => Choice::All,
                 Choice::Some(picked) => Choice::Some(picked.len()),
             },
-            proofs: match proof::select(change, &repo) {
+            proofs: match proof::select(change, &repo, &git::sources(change, &repo)?) {
                 Choice::All => every,
                 Choice::Some(proofs) => proofs.len(),
             },

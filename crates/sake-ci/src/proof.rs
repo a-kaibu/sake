@@ -1,10 +1,11 @@
 //! 変更に関わる証明の選び方: Rust の証明 (`crates/*/src/**/proofs.rs`、Kani) と、ゲストの C の証明 (`guest/crt/proofs/*.c`、Kani に同梱の CBMC)。
 //!
-//! Rust の証明は、変えた関数の名前を書いてあるものを選ぶ。変えた関数を間接にだけ通る証明は、毎朝の全件が確かめる。
+//! Rust の証明は、変えた関数か、それを呼ぶ同じ crate の関数の名前を書いてあるものを選ぶ。もっと間接に通る証明は、毎朝の全件が確かめる。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
+use crate::callers::callers;
 use crate::change::Change;
 use crate::code::{functions, in_name, module, touched};
 use crate::pick::{Choice, sample};
@@ -75,7 +76,7 @@ pub fn proofs(repo: &Repo) -> BTreeSet<Proof> {
 
 /// 変更 `change` で解く Rust の証明。
 #[must_use]
-pub fn select(change: &Change, repo: &Repo) -> Choice<BTreeSet<Proof>> {
+pub fn select(change: &Change, repo: &Repo, sources: &BTreeMap<String, String>) -> Choice<BTreeSet<Proof>> {
     if change.touches(&["rust-toolchain.toml", ".github/actions/kani/"]) {
         return Choice::All;
     }
@@ -107,6 +108,11 @@ pub fn select(change: &Change, repo: &Repo) -> Choice<BTreeSet<Proof>> {
         let imported = package.replace('-', "_");
         let naming = |name: &str| pick(&|written| (written.proof.package == package || written.code.contains(imported.as_str())) && written.body.contains(name));
         groups.extend(touched.functions.iter().map(|name| naming(name)));
+        // 呼ぶ側の証明は、変えた関数ごとに一つの組にする (組ごとの標本の数で、足す時間に上限がある)。
+        for name in &touched.functions {
+            let callers = callers(sources, package, name);
+            groups.push(pick(&|written| written.proof.package == package && callers.iter().any(|caller| written.body.contains(caller))));
+        }
         // 変種を足したら、そのファイルの型を使う証明を選ぶ。
         if variant::added(file) {
             groups.extend(file.new.as_deref().into_iter().flat_map(variant::declared).map(naming));
@@ -189,11 +195,11 @@ mod tests {
         ] {
             let proof = format!("{import}\n#[kani::proof]\nfn far_holds() {{\n    {call};\n}}\n");
             let repo = repo(&[("crates/sake-far/src/proofs.rs", &proof)]);
-            assert!(matches!(select(&change, &repo), Choice::Some(proofs) if proofs == BTreeSet::from([Proof { package: "sake-far".to_owned(), name: "proofs::far_holds".to_owned() }])), "{import}");
+            assert!(matches!(select(&change, &repo, &BTreeMap::new()), Choice::Some(proofs) if proofs == BTreeSet::from([Proof { package: "sake-far".to_owned(), name: "proofs::far_holds".to_owned() }])), "{import}");
         }
         let commented = "// sake_num::bits;\n#[kani::proof]\nfn far_holds() {\n    bits();\n}\n";
         let repo = repo(&[("crates/sake-far/src/proofs.rs", commented)]);
-        assert!(matches!(select(&change, &repo), Choice::Some(proofs) if proofs.is_empty()));
+        assert!(matches!(select(&change, &repo, &BTreeMap::new()), Choice::Some(proofs) if proofs.is_empty()));
     }
 
     fn sources() -> Repo {
@@ -207,7 +213,7 @@ mod tests {
     }
 
     fn picked(path: &str, old: &str, new: &str) -> String {
-        match select(&Change { files: vec![edit(path, Some(old), Some(new))] }, &sources()) {
+        match select(&Change { files: vec![edit(path, Some(old), Some(new))] }, &sources(), &BTreeMap::new()) {
             Choice::All => "ALL".to_owned(),
             Choice::Some(proofs) => proofs.iter().map(|proof| format!("{} {}", proof.package, proof.name)).collect::<Vec<_>>().join(", "),
         }
@@ -231,7 +237,7 @@ mod tests {
         let old = "gl_enum! {\n    Blend {\n        Decal = 1,\n    }\n}\npub struct Env {\n    mode: Blend,\n}\n";
         let new = old.replace("Decal = 1,\n", "Decal = 1,\n        Add = 2,\n");
         let change = Change { files: vec![edit("crates/sake-far/src/blend.rs", Some(old), Some(&new))] };
-        assert!(matches!(select(&change, &repo), Choice::Some(proofs) if proofs.iter().any(|proof| proof.name == "proofs::env_holds")));
+        assert!(matches!(select(&change, &repo, &BTreeMap::new()), Choice::Some(proofs) if proofs.iter().any(|proof| proof.name == "proofs::env_holds")));
     }
 
     #[test]

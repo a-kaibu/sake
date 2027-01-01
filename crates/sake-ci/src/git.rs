@@ -1,6 +1,6 @@
 //! git から変更とソースを読む。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -62,6 +62,18 @@ pub fn users(change: &Change, repo: &Repo) -> Result<Vec<String>, String> {
     for path in repo.files.keys().filter(|path| path.starts_with("crates/") && path.contains("/src/")) {
         if text(path)?.is_some_and(|text| uses(path, &text, &shared)) {
             found.push(path.clone());
+        }
+    }
+    Ok(found)
+}
+
+/// 変更 `change` が触れた crate のソース (道 -> 中身)。
+pub fn sources(change: &Change, repo: &Repo) -> Result<BTreeMap<String, String>, String> {
+    let folders: BTreeSet<String> = change.paths().filter_map(|path| Some(format!("crates/{}/src/", path.strip_prefix("crates/")?.split('/').next()?))).collect();
+    let mut found = BTreeMap::new();
+    for path in repo.files.keys().filter(|path| std::path::Path::new(path).extension().is_some_and(|kind| kind == "rs") && !path.ends_with("/proofs.rs") && folders.iter().any(|folder| path.starts_with(folder.as_str()))) {
+        if let Some(text) = text(path)? {
+            found.insert(path.clone(), text);
         }
     }
     Ok(found)
