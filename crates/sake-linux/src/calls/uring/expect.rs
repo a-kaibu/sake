@@ -6,7 +6,6 @@ use sake_guestmem::region::Region;
 use sake_linux_core::uring::{Buffer, Expect, Operation, Sending, Verdict};
 
 use crate::calls::{Failure, Service};
-use crate::end::state;
 use crate::input::Input;
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -16,9 +15,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(match operation {
             Operation::Transfer { buffer: Buffer::One { length, .. } | Buffer::Fixed { length, .. } | Buffer::Pinned { length, .. }, .. } => Expect::Length(length.into()),
             Operation::Transfer { buffer: Buffer::Vector { address, count }, .. } => self.ring_total(address, count)?,
-            Operation::Message { sending, address, length, manner, .. } if manner.wait_all => match sending {
+            Operation::Message { sending, descriptor, address, length, manner, .. } if manner.wait_all => match sending {
                 Sending::Send { .. } | Sending::Receive => Expect::Length(length.into()),
-                Sending::SendMessage | Sending::ReceiveMessage => self.ring_message_total(address)?,
+                Sending::SendMessage | Sending::ReceiveMessage => self.ring_message_total(descriptor, address)?,
             },
             Operation::Sync { .. } => Expect::Sync,
             Operation::Timeout(request) => Expect::Timeout { expiry_succeeds: request.expiry_succeeds },
@@ -26,17 +25,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         })
     }
 
-    /// `msghdr` の指す `iovec` の並びの長さの合計。
-    fn ring_message_total(&mut self, address: u64) -> Result<Expect, Failure> {
-        // (`msg_iov` と `msg_iovlen` は、3 語目と 4 語目)
-        let word = u64::try_from(self.abi.word()).map_err(|_| state("語の長さ"))?;
-        let bytes = self.read_all(address.saturating_add(word.saturating_mul(2)), self.abi.word().saturating_mul(2))?;
-        let words = self.abi.decode(&bytes);
-        let [vectors, count] = words.as_chunks::<2>().0.first().copied().ok_or(state("読んだ長さが違う"))?;
-        // (数が 32bit に収まらない並びは、行うときに断られる)
-        match u32::try_from(count) {
-            Ok(count) => self.ring_total(vectors, count),
-            Err(_) => Ok(Expect::Success),
+    /// `msghdr` の指す `iovec` の並びの長さの合計。読めなければ、行うときに断られる。
+    fn ring_message_total(&mut self, descriptor: i32, address: u64) -> Result<Expect, Failure> {
+        match self.message_length(descriptor, address) {
+            Ok(length) => Ok(Expect::Length(length)),
+            Err(Failure::Errno(_)) => Ok(Expect::Success),
+            Err(other) => Err(other),
         }
     }
 

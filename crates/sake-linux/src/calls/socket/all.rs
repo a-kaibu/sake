@@ -64,4 +64,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let (got, _) = self.receive_all(fd, pieces, message, |service, rest| Ok((service.receive_internet(fd, rest, message)?, Carried::default())))?;
         Ok(got)
     }
+
+    /// `msghdr` の指す並びの長さの合計。
+    ///
+    /// # 契約
+    /// - 拒む: [`Service::header`] の理由
+    /// - 後: 長さの合計 @test(uring::rings_receive_everything_like_linux)
+    pub(in crate::calls) fn message_length(&mut self, fd: i32, at: Address) -> Result<u64, Failure> {
+        Ok(total(&self.header(fd, at)?.pieces))
+    }
 }
