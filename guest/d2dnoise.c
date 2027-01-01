@@ -65,6 +65,26 @@ static void noise(void) {
     set("noise.stitch", made, 6, &no, 4);
     set("noise.offset", made, 0, moved, 8);
     drawn("noise", image, offset);
+    {
+        static const DWORD more[] = {9999, 10000, 10001, 100000, 0xFFFFFFFFu}, eight = 8;
+        static const float fine[2] = {0.75f, 0.0625f}, narrow[2] = {6.0f, 7.0f}, start[2] = {0.0f, 0.0f};
+        set("noise.offset", made, 0, start, 8);
+        for (j = 0; j < sizeof more / sizeof more[0]; j++) {
+            set("noise.seed", made, 4, &more[j], 4);
+            drawn("noise", image, offset);
+        }
+        set("noise.seed", made, 4, &seeds[0], 4);
+        set("noise.frequency", made, 2, fine, 8);
+        set("noise.octaves", made, 3, &eight, 4);
+        drawn("noise", image, offset);
+        set("noise.frequency", made, 2, frequencies[0], 8);
+        set("noise.octaves", made, 3, &one, 4);
+        set("noise.size", made, 1, narrow, 8);
+        set("noise.stitch", made, 6, &yes, 4);
+        drawn("noise", image, offset);
+        set("noise.stitch", made, 6, &no, 4);
+        drawn("noise", image, offset);
+    }
     release_line("noise.image.release", image);
     release_line("noise.release", made);
 }
