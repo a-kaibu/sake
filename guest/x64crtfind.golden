@@ -1,5 +1,5 @@
 msize
-  malloc=0x00000000
+  malloc=0x00000001
   larger=0x00000064
   smaller=0x00000002
   malloc=0x00000003
@@ -34,8 +34,8 @@ aligned
   kept=0x00000001
   odd=0x00000001
   errno=0x00000016
-  zero alignment=0x00000001
-  errno=0x00000016
+  zero alignment=0x00000000
+  errno=0x00000000
   errno=0x00000000
 qsort_s
     compare=0x00001b5a
@@ -132,7 +132,10 @@ bytes
   moved [abcd............]
   none=0x00000001
   moved [abcdef..........]
+  errno=0x00000000
   swab [badcfe..........]
+  errno=0x00000016
+  errno=0x00000000
   swab [badcfe..........]
   strnset [---defgh]
   strnset [++++++++]

@@ -91,6 +91,10 @@ void *allocate(size_t n) {
     if (n > LARGEST - HEADER) {
         return NULL;
     }
+    /* msvcrt は 0 バイトの要求にも 1 バイトを確保する (_msize は 1)。 */
+    if (n == 0) {
+        n = 1;
+    }
     total = round_up(n + HEADER);
     if (total < (size_t)sizeof(Free)) {
         total = round_up((size_t)sizeof(Free));
@@ -191,11 +195,11 @@ static Aligned *aligned_of(void *p) {
     return (Aligned *)p - 1;
 }
 
-/* alignment (2 のべき) の倍数の番地に size バイト。2 のべきでなければ NULL と EINVAL。 */
+/* alignment (2 のべきか 0) の倍数の番地に size バイト。それ以外は NULL と EINVAL。 */
 void *_aligned_malloc(size_t size, size_t alignment) {
     char *raw;
     char *at;
-    if (alignment == 0 || (alignment & (alignment - 1u)) != 0) {
+    if ((alignment & (alignment - 1u)) != 0) {
         invalid_parameter();
         return NULL;
     }

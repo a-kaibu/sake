@@ -14,8 +14,12 @@ void *_memccpy(void *to, const void *from, int c, size_t count) {
     return NULL;
 }
 
-/* 隣り合う二バイトを入れ替えて count バイト写す (奇数の最後の一バイトは写さない)。 */
+/* 隣り合う二バイトを入れ替えて count バイト写す (奇数の最後の一バイトは写さない)。負の count は引数の誤り。 */
 void _swab(char *from, char *to, int count) {
+    if (count < 0) {
+        invalid_parameter();
+        return;
+    }
     for (; count > 1; count -= 2) {
         char first = from[0];
         to[0] = from[1];

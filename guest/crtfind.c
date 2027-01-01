@@ -130,9 +130,12 @@ void entry(void) {
     line("  none", _memccpy(moved, text, 'x', 6) == NULL);
     shown("  moved", moved);
     _swab(text, moved, 7);
+    error();
     shown("  swab", moved);
     _swab(text, moved, -2);
+    error();
     _swab(text, moved, 1);
+    error();
     shown("  swab", moved);
     shown("  strnset", _strnset(text, '-', 3));
     shown("  strnset", _strnset(text, '+', 40));
