@@ -68,7 +68,13 @@ typedef struct {
 
 #define BUFFERS 2
 static Object device = {device_table, 0};
-static Object blocks[8];
+/* 状態のブロックの入れ物。使い回すと別の番号の物になるので、多く持つ試験は数を増やす。 */
+#ifdef D3DXFXMANAGER
+#define STATE_BLOCKS 256
+#else
+#define STATE_BLOCKS 8
+#endif
+static Object blocks[STATE_BLOCKS];
 static DWORD block_made;
 static DWORD quiet;
 static Object factory = {factory_table, 0};
@@ -224,7 +230,7 @@ static void caps(DWORD *to) {
 }
 
 static Object *new_block(void) {
-    Object *made = &blocks[block_made % 8];
+    Object *made = &blocks[block_made % STATE_BLOCKS];
     made->table = block_table;
     made->number = ++block_made;
 #ifdef D3DXFXVALID
