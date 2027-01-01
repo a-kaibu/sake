@@ -50,6 +50,8 @@ pub enum Group {
     Texture,
     /// GL_SCISSOR_BIT。
     Scissor,
+    /// GL_MULTISAMPLE_BIT。
+    Multisample,
 }
 
 /// glPushAttrib の引数 (組の集まり)。知らないビットは無視する。
@@ -84,6 +86,7 @@ impl Mask {
             Group::List => 0x2_0000,
             Group::Texture => 0x4_0000,
             Group::Scissor => 0x8_0000,
+            Group::Multisample => 0x2000_0000,
         };
         self.0 & bit != 0
     }
@@ -216,19 +219,21 @@ gl_enum! {
         Light7 = 0x4007,
         /// 塗る多角形の奥行きをずらす。
         PolygonOffsetFill = 0x8037,
+        /// 複数の標本の面で、標本ごとに掛かるかを決める (GL_MULTISAMPLE)。初めは入っている。
+        Multisample = 0x809d,
         /// 裏の面に頂点の段の裏の色を使う (GL_VERTEX_PROGRAM_TWO_SIDE)。
         VertexProgramTwoSide = 0x8643,
     }
 }
 
 impl Cap {
-    /// 語 `word` の機能。`exact` でない文脈 (GDI Generic) には、2.0 で足された両面の色と、6 番と 7 番の切り取る面が無い。
+    /// 語 `word` の機能。`exact` でない文脈 (GDI Generic) には、後の版で足された両面の色と、6 番と 7 番の切り取る面と、GL_MULTISAMPLE が無い。
     ///
     /// # 契約
-    /// - 後: [`Cap::new`] の答えから、`exact` でないときの両面の色と 6 番と 7 番の切り取る面を除いたもの @test(caps_have_one_group)
+    /// - 後: [`Cap::new`] の答えから、`exact` でないときの両面の色と 6 番と 7 番の切り取る面を除いたもの (GL_MULTISAMPLE も除く) @test(caps_have_one_group)
     #[must_use]
     pub fn offered(word: u32, exact: bool) -> Option<Cap> {
-        Cap::new(word).filter(|&cap| exact || !matches!(cap, Cap::VertexProgramTwoSide | Cap::ClipPlane6 | Cap::ClipPlane7))
+        Cap::new(word).filter(|&cap| exact || !matches!(cap, Cap::VertexProgramTwoSide | Cap::ClipPlane6 | Cap::ClipPlane7 | Cap::Multisample))
     }
 
     /// `mask` の組で戻る機能か。
@@ -258,6 +263,7 @@ impl Cap {
             Cap::ScissorTest => Some(Group::Scissor),
             Cap::TextureGenS | Cap::TextureGenT | Cap::TextureGenR | Cap::TextureGenQ | Cap::Texture1d | Cap::Texture2d => Some(Group::Texture),
             Cap::VertexProgramTwoSide => None,
+            Cap::Multisample => Some(Group::Multisample),
             Cap::AutoNormal | Cap::Map1Color4 | Cap::Map1Index | Cap::Map1Normal | Cap::Map1TextureCoord1 | Cap::Map1TextureCoord2 | Cap::Map1TextureCoord3 | Cap::Map1TextureCoord4 | Cap::Map1Vertex3 | Cap::Map1Vertex4 | Cap::Map2Color4 | Cap::Map2Index | Cap::Map2Normal | Cap::Map2TextureCoord1 | Cap::Map2TextureCoord2 | Cap::Map2TextureCoord3 | Cap::Map2TextureCoord4 | Cap::Map2Vertex3 | Cap::Map2Vertex4 => Some(Group::Eval),
         }
     }

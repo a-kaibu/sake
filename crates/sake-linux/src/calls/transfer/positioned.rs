@@ -86,9 +86,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, i32, Piece, i64) -> Result<u64, Failure>)]
     pub(in crate::calls) fn write_at(&mut self, fd: i32, piece: Piece, offset: i64) -> Result<u64, Failure> {
         self.reach(&[piece])?;
-        // (Linux の `comm` は位置を指して書けない。開いた向きより先に断る)
-        if offset >= 0 && matches!(self.disk.files.told(fd), Some(Told::Name(_))) {
-            return Err(Errno::NotSeekable.into());
+        if let Some(answer) = self.write_told_at(fd, piece, offset) {
+            return answer;
         }
         if let Some(device) = self.placed_device(fd, offset, Access::writes)? {
             return self.write_device(device, &[piece]);
@@ -173,7 +172,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Kind::File => {
                     // (`/proc` の OS の層が作るもののうち、様子の一行と引数の並びは写す元にできない)
                     match self.disk.files.told_read(source) {
-                        Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Maps(_), _)) => return Err(Errno::Invalid.into()),
+                        Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Maps(_) | Told::IdMap(..), _)) => return Err(Errno::Invalid.into()),
                         Some((Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).ok_or_else(|| Failure::End(state("写したはずの内容が無い")))?.to_vec()),
                         None => {}
                     }

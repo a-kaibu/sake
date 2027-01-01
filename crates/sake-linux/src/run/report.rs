@@ -1,5 +1,6 @@
 //! `/proc` の status と stat の行を作る。
 
+use sake_linux_core::userns::View;
 use sake_linux_core::ttyctl;
 
 use super::*;
@@ -30,8 +31,26 @@ pub(super) fn shown(name: &[u8]) -> &[u8] {
     name.split_at(length).0
 }
 
+/// `status` を読むプロセスから見た、内容を作る相手。
+#[derive(Clone, Copy)]
+pub(super) struct Seen {
+    /// 読む側の番号の対応。
+    view: View,
+    /// 相手が名前空間の権限を持つか。
+    capable: bool,
+    /// 相手が始めのものでない名前空間に居るか。
+    named: bool,
+}
+
+impl Seen {
+    /// プロセス `reader` が読む、プロセス `target` のもの。
+    pub(super) fn of<S: Store>(disk: &Disk<S>, reader: u32, target: u32) -> Seen {
+        Seen { view: disk.users.view(reader), capable: disk.users.capable(target), named: disk.users.number(target).is_some() }
+    }
+}
+
 /// `status` の内容を作る。
-pub(super) fn describe(own: &Thread, state: &ProcessState, signals: &Signals, life: status::Life, (queued, threads): (u64, u64)) -> Vec<u8> {
+pub(super) fn describe(own: &Thread, state: &ProcessState, signals: &Signals, life: status::Life, (queued, threads): (u64, u64), seen: Seen) -> Vec<u8> {
     let Member { process, parent, group, session, .. } = state.member();
     let identity = state.identity(own);
     let name = own.name();
@@ -49,8 +68,10 @@ pub(super) fn describe(own: &Thread, state: &ProcessState, signals: &Signals, li
         },
         group,
         session,
-        user: identity.user,
-        user_group: identity.group,
+        user: seen.view.users.seen(identity.user),
+        user_group: seen.view.groups.seen(identity.group),
+        capable: seen.capable,
+        named: seen.named,
         queued,
         queue_limit: calls::SIGNAL_QUEUE,
         signals: [thread, state.handlers.queued(), blocked, ignored, caught],
