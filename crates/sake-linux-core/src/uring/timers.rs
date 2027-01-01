@@ -2,7 +2,7 @@
 
 use std::cmp::Reverse;
 
-use super::completion::Completion;
+use super::completion::{Completion, MORE};
 use crate::errno::Errno;
 
 /// ゲストの時刻の上限 (`KTIME_MAX`)。
@@ -82,6 +82,15 @@ impl Schedule {
     }
 }
 
+/// 繰り返す時間切れの、次の時刻の決め方と残りの回数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Repeat {
+    /// 前の時刻が来た後の、次の時刻。
+    pub schedule: Schedule,
+    /// 今の分を含めた残りの回数。`None` なら限りなし。
+    pub left: Option<u32>,
+}
+
 /// 待っている時間切れ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timer {
@@ -95,6 +104,8 @@ pub struct Timer {
     pub deadline: u64,
     /// あとこの数の答えが置かれれば終わる。`None` なら時刻だけ。
     pub remaining: Option<u32>,
+    /// 繰り返すなら、その仕方。
+    pub repeat: Option<Repeat>,
     /// 時刻が来たことを成功にする。
     pub expiry_succeeds: bool,
     /// 成功の答えを置かない。
@@ -170,23 +181,42 @@ impl Timers {
         self.close(full.into_iter().map(|(_, timer)| (timer, 0)))
     }
 
-    /// 時刻の来た時間切れの答え (置くもの) を、時刻の早い順に返す。
+    /// 時刻の来た時間切れの答え (置くもの) を、時刻の早い順に返す。`room` は完了の輪の空き。
     ///
     /// # 契約
-    /// - 後: 時刻の来たものは待たない。答えは ETIME (成功にした `quiet` のものは置かない) @test(sake-linux-core uring::tests::timing::timers_end_by_time_count_or_removal)
-    pub fn expire(&mut self, now: Instants) -> Vec<Completion> {
-        let mut due = Vec::new();
-        self.pending.retain(|timer| {
-            let over = timer.deadline <= timer.current(now);
-            if over {
-                due.push((timer.current(now).saturating_sub(timer.deadline), *timer));
-            }
-            !over
-        });
-        // (二つの時計の時刻は比べられないので、過ぎてからの長さの長い順)
-        due.sort_by_key(|&(late, _)| Reverse(late));
+    /// - 後: 時刻の来たものは待たない。答えは ETIME (成功にした `quiet` のものは置かない)。繰り返すものは、過ぎた回数の分
+    ///   だけ、空きのある間は続きのある旗の答えを置き、回数か空きが尽きれば終わる
+    ///   @test(sake-linux-core uring::tests::timing::timers_end_by_time_count_or_removal)
+    ///   @test(sake-linux-core uring::tests::timing::repeating_timers_end_by_count_or_room)
+    pub fn expire(&mut self, now: Instants, room: u32) -> Vec<Completion> {
         let expired = failed(Errno::Expired);
-        self.close(due.into_iter().map(|(_, timer)| (timer, expired)))
+        let (mut answers, mut room) = (Vec::new(), room);
+        // (二つの時計の時刻は比べられないので、過ぎてからの長さの長い順。同じなら出した順)
+        while let Some(at) = self.latest(now) {
+            let mut timer = self.pending.remove(at);
+            match timer.repeat {
+                Some(Repeat { schedule, left }) if left != Some(1) && room > 0 => {
+                    room = room.saturating_sub(1);
+                    self.ended = self.ended.wrapping_add(1);
+                    answers.push(Completion { user_data: timer.user_data, result: expired, flags: MORE, chain: None, hidden: false });
+                    // (次の長さは、来るはずだった時刻から数える。処理が遅れた分の回も置く)
+                    (timer.absolute, timer.deadline) = schedule.deadline(Instants { monotonic: timer.deadline, real: timer.deadline });
+                    timer.repeat = Some(Repeat { schedule, left: left.map(|left| left.saturating_sub(1)) });
+                    self.pending.push(timer);
+                }
+                Some(_) | None => {
+                    room = room.saturating_sub(1);
+                    answers.extend(self.close(std::iter::once((timer, expired))));
+                }
+            }
+        }
+        answers
+    }
+
+    /// 時刻の来たもののうち、過ぎてからの一番長いものの位置。
+    fn latest(&self, now: Instants) -> Option<usize> {
+        let due = self.pending.iter().enumerate().filter(|(_, timer)| timer.deadline <= timer.current(now));
+        due.min_by_key(|(at, timer)| (Reverse(timer.current(now).saturating_sub(timer.deadline)), *at)).map(|(at, _)| at)
     }
 
     /// `ended` を進めて、置く答えにする。
@@ -222,6 +252,9 @@ impl Timers {
         let mut timer = self.pending.remove(at);
         (timer.absolute, timer.deadline) = time.deadline(now);
         timer.remaining = None;
+        if let Some(repeat) = &mut timer.repeat {
+            repeat.schedule = time;
+        }
         self.pending.push(timer);
         true
     }
