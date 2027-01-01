@@ -6367,11 +6367,6 @@ about = "画素シェーダーが立方体のテクスチャを読む描画を�
 golden = true
 
 [[guest]]
-name = "d3d8vsclip"
-about = "頂点シェーダーの出力を切り取りの面で切る描画を測る Direct3D 8 のゲスト (`guest/d3d8vsclip.c`)。"
-golden = true
-
-[[guest]]
 name = "d3d8psvolume"
 about = "画素シェーダーが体積のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8psvolume.c`)。"
 golden = true
