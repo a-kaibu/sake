@@ -161,7 +161,9 @@ impl<S: Store> Files<S> {
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、数を数える口でなければ `Refusal::Invalid`
     /// - 後: 持った開いたものの番号 @test(uring::rings_signal_event_counters_like_linux)
     pub fn hold_counter(&mut self, fd: i32) -> Answer<u64> {
-        if !self.adds(fd) {
+        // (開いていない記述子と、数を数える口でないものは、足せない口より先に分ける)
+        let id = self.counter_number(fd)?;
+        if !matches!(self.table.counter_state(id)?, Counter::Event { .. }) {
             return Err(Refusal::Invalid.into());
         }
         let description = self.description_number(fd)?;
