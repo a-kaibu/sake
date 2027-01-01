@@ -20,6 +20,7 @@ mod closing;
 mod entry;
 mod gathering;
 mod messages;
+mod notifying;
 mod next;
 mod opening;
 mod pagelist;

@@ -114,6 +114,12 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
                     page.placed = true;
                 }
                 open.shown = Some(Frame { after: After::Opening, ..frame });
+                // 消した後に見せるページの番号は、削除の所で置いてある。
+                if !matches!(frame.after, After::Switching { answer: Asked::Removal { .. }, .. })
+                    && let Some(index) = open.pages.iter().position(|page| page.window == frame.page)
+                {
+                    open.active = u32::try_from(index).map_err(|_| refused(Comctl32Case::SheetPages))?;
+                }
             }
             activation::activate(Vec::new(), frame)
         }

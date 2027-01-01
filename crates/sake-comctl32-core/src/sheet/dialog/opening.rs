@@ -160,7 +160,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
                 shown.window = result;
                 shown.placed = true;
             }
-            state.sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, switching: false, hidden: 0, restart: 0, asked: false });
+            state.sheets.insert(hwnd, Open { page: result, shown: None, applied: false, pages, active: sheet.start, switching: false, hidden: 0, restart: 0, asked: false });
             allocate(Vec::new(), vec![0; 32], Stage::Scratched { sheet, hwnd, page: result })
         }
         Stage::Scratched { sheet, hwnd, page } => {

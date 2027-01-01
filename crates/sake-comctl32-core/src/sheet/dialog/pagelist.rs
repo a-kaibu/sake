@@ -107,6 +107,10 @@ pub(super) fn insert(state: &mut Sheets<'_>, hwnd: u32, at: u32, handle: u32) ->
     } else {
         return Err(refused(Comctl32Case::SheetPages));
     };
+    // 知らせる番号が今のページから外れたシートへの挿入は測っていない。
+    if open.notified() != open.page {
+        return Err(refused(Comctl32Case::SheetPages));
+    }
     start(state, Pending { hwnd, handle, index })
 }
 
@@ -149,6 +153,9 @@ pub(super) fn placed(state: &mut Sheets<'_>, Pending { hwnd, handle, index }: Pe
     let (title, wide) = paging::title_of(state, sheet.wide, copy, template)?;
     let open = state.sheets.get_mut(&hwnd).ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
     let at = sake_num::host_len(index).min(open.pages.len());
+    if at < open.pages.len() && index <= open.active {
+        open.active = open.active.saturating_add(1);
+    }
     open.pages.insert(at, Slot { copy, window: 0, template, copied, changed: false, placed: false });
     allocate(Vec::new(), paging::item(title), Stage::Itemized { hwnd, index, wide })
 }
@@ -164,7 +171,7 @@ pub(super) fn remove(state: &mut Sheets<'_>, hwnd: u32, index: u32, handle: u32)
     let open = open_of(state.sheets, hwnd)?;
     let found = if handle == 0 { (sake_num::host_len(index) < open.pages.len()).then_some(index) } else { position(open, handle.wrapping_add(super::PAGE_HEAD)) };
     let Some(found) = found else { return done(0) };
-    if open.pages.len() < 2 {
+    if open.pages.len() < 2 || open.notified() != open.page && open.pages.get(sake_num::host_len(found)).is_some_and(|slot| slot.window == open.page) {
         return Err(refused(Comctl32Case::SheetPages));
     }
     let slot = *open.pages.get(sake_num::host_len(found)).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
@@ -197,6 +204,11 @@ pub(super) fn delete_current(state: &mut Sheets<'_>, Switch { closing, index, ..
     let at = sake_num::host_len(index);
     let slot = *open.pages.get(at).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
     open.pages.remove(at);
+    // 切り替える先を消す前の番号 (始めのページを消すなら 1、他は前) が知らせる番号に残る。
+    open.active = match index.checked_sub(1) {
+        Some(before) => before,
+        None => 1,
+    };
     let answer = Asked::Removal { handle: slot.copy.wrapping_sub(super::PAGE_HEAD), template: freed(slot) };
     let switch = Switch { closing: Closing { page: slot.window, ..closing }, index: index.saturating_sub(1), answer };
     delete_tab(closing.hwnd, index, Stage::Deleted { switch }.into())

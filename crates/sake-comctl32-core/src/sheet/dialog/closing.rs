@@ -4,9 +4,9 @@ use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::invoke::Argument;
 
-use super::messages::{WM_ENABLE, WM_NOTIFY};
+use super::messages::WM_NOTIFY;
 use super::{
-    Asked, Closing, Export, Next, Notice, Procedure, Returns, Sheets, Switch, Target, Told, Way, allocate, apply, bytes_of, call, call_after, created_before, created_from, done, give_back, mismatched, open_of, refused, stepping, switching, value, words,
+    Closing, Export, Next, Notice, Procedure, Returns, Sheets, Target, Told, allocate, bytes_of, call_after, created_before, created_from, done, give_back, mismatched, notifying, open_of, refused, value, words,
 };
 use crate::cases::Comctl32Case;
 use crate::sheet::calls::{Pages, forget, release_call};
@@ -117,7 +117,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
     }
     let result = value(reply)?;
     match stage {
-        Stage::Headed { hwnd, page, intent } => headed(state, Closing { hwnd, page, header: result }, intent),
+        Stage::Headed { hwnd, page, intent } => notifying::headed(state, Closing { hwnd, page, header: result }, intent),
         Stage::Closed { block, cookie, owned, templates } => {
             let [hwnd] = words::<1>(&mut state.guest, cookie)?;
             let pages = &open_of(state.sheets, hwnd)?.pages;
@@ -147,30 +147,6 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         // PSN_HELP の答えは見ず、WM_COMMAND の答えは 0 (guest/sheethelp.golden の answered)。
         Stage::Helped { header } => give_back(vec![(header, "PSN_HELP の PSHNOTIFY")], Stage::Ended),
         Stage::Released { .. } | Stage::Dropped { .. } | Stage::Ended => Err(mismatched()),
-    }
-}
-
-/// PSHNOTIFY のブロックが取れたので、理由の始めの知らせを送る。
-///
-/// # 契約
-/// - 後: SendMessageA @test(sake::guests sheetone::the_default_host_matches_windows) @test(sake::guests sheetcancel::the_default_host_matches_windows) @test(sake::guests sheetapply::the_default_host_matches_windows) @test(sake::guests sheettabs::the_default_host_matches_windows)
-fn headed(state: &mut Sheets<'_>, closing: Closing, intent: Intent) -> Procedure {
-    let free = Vec::new();
-    match intent {
-        Intent::Accept => tell(state, free, closing, Notice::KillActive, Stage::Leaving { closing }),
-        Intent::Cancel => tell(state, free, closing, Notice::QueryCancel, Stage::Cancelling { closing }),
-        Intent::Apply => tell(state, free, closing, Notice::KillActive, apply::Stage::Checking { closing }),
-        Intent::Help => tell(state, free, closing, Notice::Help, Stage::Helped { header: closing.header }),
-        Intent::Remove(index) => {
-            // 切り替える先と消したページは、PSN_KILLACTIVE の後で決める。
-            let switch = Switch { closing, index, answer: Asked::Removal { handle: 0, template: 0 } };
-            tell(state, free, closing, Notice::KillActive, switching::Stage::Deselecting { switch })
-        }
-        Intent::Switch(index) => tell(state, free, closing, Notice::KillActive, switching::Stage::Deselecting { switch: Switch { closing, index, answer: Asked::Selection } }),
-        Intent::Back => tell(state, free, closing, Notice::WizardBack, stepping::Stage::Stepped { closing, way: Way::Back }),
-        Intent::Next => tell(state, free, closing, Notice::WizardNext, stepping::Stage::Stepped { closing, way: Way::Forward }),
-        // 完了の知らせの前に、今のページへ WM_ENABLE の FALSE を送る。WM_CANCELMODE は来ない (guest/sheetwizard.golden)。
-        Intent::Finish => call(Export::Send, vec![closing.page, WM_ENABLE, 0, 0], stepping::Stage::Disabled { closing }),
     }
 }
 
@@ -237,7 +213,7 @@ fn release(state: &mut Sheets<'_>, mut free: Returns, Listing { hwnd, left, owne
 /// # 契約
 /// - 拒む: 開いていないシート
 /// - 後: SendMessageA @test(sake::guests sheettabs::the_default_host_matches_windows)
-fn apply_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure {
+pub(super) fn apply_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure {
     let open = open_of(state.sheets, closing.hwnd)?;
     let Some((index, page)) = created_from(open, from) else {
         let end = u32::try_from(open.pages.len()).map_err(|_| refused(Comctl32Case::SheetPages))?;
@@ -265,7 +241,7 @@ fn applied_before(state: &mut Sheets<'_>, closing: Closing, end: u32) -> Procedu
 /// # 契約
 /// - 拒む: 開いていないシート
 /// - 後: SendMessageA か FinishDialog @test(sake::guests sheettabs::the_default_host_matches_windows)
-fn reset_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure {
+pub(super) fn reset_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure {
     let open = open_of(state.sheets, closing.hwnd)?;
     let Some((index, page)) = created_from(open, from) else {
         let applied = u32::from(open.applied);

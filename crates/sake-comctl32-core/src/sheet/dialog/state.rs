@@ -159,6 +159,9 @@ pub struct Open {
     pub applied: bool,
     /// 全てのページ。
     pub pages: Vec<Slot>,
+    /// 閉じる・適用・切り替えの知らせを送る先のページの番号。切り替えで先の番号になり、番号の前へ挿すと後ろへずれ、削除ではずれないので、
+    /// 今のページと違うことがある (guest/sheetpagelist.golden の removed earlier)。
+    pub active: u32,
     /// ページを切り替えている間か。この間の WM_ERASEBKGND は何も塗らずに 0 を答える。
     pub switching: bool,
     /// 切り替えで隠し、次のシートの WM_PAINT で WM_NCPAINT を送るページ。無ければ 0。
@@ -167,6 +170,16 @@ pub struct Open {
     pub restart: u32,
     /// 今の適用は PSM_APPLY が頼んだものか。適用のボタンと違い、適用の後の知らせを送らず TRUE を答える。
     pub asked: bool,
+}
+
+impl Open {
+    /// `active` 番目の作ったページのウィンドウ。作っていないか番号にページが無ければ 0 で、知らせは送らない。
+    pub(super) fn notified(&self) -> u32 {
+        match self.pages.get(sake_num::host_len(self.active)) {
+            Some(page) => page.window,
+            None => 0,
+        }
+    }
 }
 
 /// ページへ知らせを送っているシート。

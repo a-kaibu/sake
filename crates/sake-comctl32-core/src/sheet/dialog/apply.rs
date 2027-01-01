@@ -98,7 +98,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
 /// # 契約
 /// - 拒む: 開いていないシート
 /// - 後: SendMessageA か GetDlgItem @test(sake::guests sheetpages::the_default_host_matches_windows)
-fn commit_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure {
+pub(super) fn commit_from(state: &mut Sheets<'_>, closing: Closing, from: u32) -> Procedure {
     if let Some((index, page)) = created_from(open_of(state.sheets, closing.hwnd)?, from) {
         return closing::tell(state, Vec::new(), Closing { page, ..closing }, Notice::ApplyNow, Stage::Committing { closing, index });
     }
