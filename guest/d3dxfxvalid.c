@@ -1,0 +1,196 @@
+/*
+ * ID3DXEffect の ValidateTechnique、FindNextValidTechnique、IsParameterUsed が何を返し、装置に何を呼ぶか。
+ *
+ * 装置は d3dxsprite.c の手で作った表で、呼ばれた方法を書く。失敗させる呼び出しを選んで、戻り値の扱いを見る。
+ * 効果の中身は実機で作ったもの (sake に D3DXCreateEffectCompiler は無い)。
+ */
+#define D3DXFXPASS
+#define D3DXFXVALID
+#include "d3dxfx.c"
+
+#include "d3dxfxvaliddata.h"
+
+typedef HRESULT(WINAPI *CHOOSE)(void *, D3DXHANDLE);
+typedef HRESULT(WINAPI *NEXT)(void *, D3DXHANDLE, D3DXHANDLE *);
+typedef D3DXHANDLE(WINAPI *CURRENT_OF)(void *);
+typedef BOOL(WINAPI *USED)(void *, D3DXHANDLE, D3DXHANDLE);
+typedef D3DXHANDLE(WINAPI *TECHNIQUE_AT)(void *, UINT);
+typedef D3DXHANDLE(WINAPI *TECHNIQUE_NAMED)(void *, const char *);
+typedef D3DXHANDLE(WINAPI *ELEMENT_OF)(void *, D3DXHANDLE, UINT);
+typedef HRESULT(WINAPI *BEGIN)(void *, UINT *, DWORD);
+typedef HRESULT(WINAPI *PASS)(void *, UINT);
+typedef HRESULT(WINAPI *EFFECT_PLAIN)(void *);
+
+int _fltused = 1;
+
+/* 失敗させる呼び出し: 装置の方法の番号と、見る引数の番号と値。番号 0 は何も失敗させない。 */
+static DWORD fail_slot, fail_argument, fail_value, fail_result;
+
+static void fx_data(DWORD slot, const DWORD *a) {
+    if (slot == 70) { /* ValidateDevice */
+        *(DWORD *)a[0] = 1;
+    }
+}
+
+static DWORD fx_result(DWORD slot, const DWORD *a) {
+    return slot == fail_slot && (fail_argument > 3 || a[fail_argument] == fail_value) ? fail_result : 0;
+}
+
+static void failing(const char *what, DWORD slot, DWORD argument, DWORD value, DWORD result) {
+    put("fail ");
+    put(what);
+    put("\r\n");
+    fail_slot = slot;
+    fail_argument = argument;
+    fail_value = value;
+    fail_result = result;
+}
+
+static D3DXHANDLE technique_at(UINT at) {
+    return METHOD(effect, 12, TECHNIQUE_AT)(effect, at);
+}
+
+static D3DXHANDLE technique_named(const char *name) {
+    return METHOD(effect, 13, TECHNIQUE_NAMED)(effect, name);
+}
+
+static void validate(const char *what, D3DXHANDLE technique) {
+    put(what);
+    said(": Validate", METHOD(effect, 60, CHOOSE)(effect, technique));
+}
+
+static void current(void) {
+    handle("current", METHOD(effect, 59, CURRENT_OF)(effect));
+}
+
+static void chain(void) {
+    D3DXHANDLE technique = NULL, next;
+    int i;
+    for (i = 0; i < 16; i++) {
+        next = technique;
+        said("FindNextValidTechnique", METHOD(effect, 61, NEXT)(effect, technique, &next));
+        handle("next", next);
+        if (next == NULL) {
+            break;
+        }
+        technique = next;
+    }
+}
+
+static int opened(const char *name, const DWORD *data, DWORD bytes) {
+    void *errors = NULL;
+    put(name);
+    put("\r\n");
+    effect = NULL;
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, data, bytes, NULL, NULL, 0, NULL, &effect, &errors));
+    return effect != NULL;
+}
+
+static void validation(void) {
+    static const char *const NAMES[] = {"empty", "good", "badop", "premod", "badfill", "ps3", "later", "nopass", "last"};
+    D3DXHANDLE next;
+    UINT passes = 0;
+    DWORD i;
+    if (!opened("valid", VALID_EFFECT, sizeof VALID_EFFECT)) {
+        return;
+    }
+    for (i = 0; i < 9; i++) {
+        handle(NAMES[i], technique_at(i));
+    }
+    current();
+    for (i = 0; i < 9; i++) {
+        validate(NAMES[i], technique_at(i));
+    }
+    current();
+    chain();
+    current();
+    failing("ValidateDevice", 70, 4, 0, 0x88760819u);
+    validate("good", technique_named("good"));
+    validate("empty", technique_named("empty"));
+    validate("nopass", technique_named("nopass"));
+    validate("later", technique_named("later"));
+    chain();
+    failing("ZEnable true", 57, 1, 1, 0x8876086cu);
+    validate("good", technique_named("good"));
+    validate("last", technique_named("last"));
+    chain();
+    failing("ColorOp 100", 67, 2, 100, 0x8876086cu);
+    validate("badop", technique_named("badop"));
+    validate("later", technique_named("later"));
+    chain();
+    failing("ColorOp 100 E_FAIL", 67, 2, 100, 0x80004005u);
+    validate("badop", technique_named("badop"));
+    failing("ColorOp 100 positive", 67, 2, 100, 1);
+    validate("badop", technique_named("badop"));
+    failing("ValidateDevice E_FAIL", 70, 4, 0, 0x80004005u);
+    validate("good", technique_named("good"));
+    failing("ValidateDevice positive", 70, 4, 0, 1);
+    validate("good", technique_named("good"));
+    failing("nothing", 0, 4, 0, 0);
+    validate("by name", "good");
+    validate("unknown name", "nosuch");
+    validate("null", NULL);
+    next = technique_at(1);
+    said("FindNext after last", METHOD(effect, 61, NEXT)(effect, technique_at(8), &next));
+    handle("next", next);
+    next = technique_at(1);
+    said("FindNext by name", METHOD(effect, 61, NEXT)(effect, "empty", &next));
+    handle("next", next);
+    next = technique_at(1);
+    said("FindNext unknown", METHOD(effect, 61, NEXT)(effect, "nosuch", &next));
+    handle("next", next);
+    /* パスの途中で確かめる。 */
+    said("SetTechnique", METHOD(effect, 58, CHOOSE)(effect, technique_named("good")));
+    said("Begin", METHOD(effect, 63, BEGIN)(effect, &passes, 0));
+    said("BeginPass", METHOD(effect, 64, PASS)(effect, 0));
+    validate("inside pass", technique_named("last"));
+    current();
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    said("EndPass", METHOD(effect, 66, EFFECT_PLAIN)(effect));
+    said("End", METHOD(effect, 67, EFFECT_PLAIN)(effect));
+    line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
+}
+
+static void used(const char *what, D3DXHANDLE parameter_of, D3DXHANDLE technique) {
+    put(what);
+    line("", (DWORD)METHOD(effect, 62, USED)(effect, parameter_of, technique));
+}
+
+static void usage(void) {
+    static const char *const PARAMETERS[] = {"tex", "tex2", "world", "color", "unused", "mode", "arr", "st", "st.a", "st.b",
+                                             "flag", "power", "samp", "arr[0]", "arr[2]"};
+    static const char *const TECHNIQUES[] = {"used", "states", "nothing"};
+    DWORD i, j;
+    if (!opened("usage", USAGE_EFFECT, sizeof USAGE_EFFECT)) {
+        return;
+    }
+    for (i = 0; i < sizeof PARAMETERS / sizeof *PARAMETERS; i++) {
+        D3DXHANDLE at = METHOD(effect, 9, NAMED_OF)(effect, NULL, PARAMETERS[i]);
+        for (j = 0; j < 3; j++) {
+            put(TECHNIQUES[j]);
+            put(" ");
+            used(PARAMETERS[i], at, technique_named(TECHNIQUES[j]));
+        }
+    }
+    used("by name", "world", "used");
+    used("unknown parameter", "nosuch", technique_named("used"));
+    used("unknown technique", "world", "nosuch");
+    used("null parameter", NULL, technique_named("used"));
+    used("null technique", "world", NULL);
+    used("technique as parameter", technique_named("used"), technique_named("used"));
+    for (j = 0; j < 3; j++) {
+        validate(TECHNIQUES[j], technique_named(TECHNIQUES[j]));
+    }
+    line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
+}
+
+void entry(void) {
+    (void)plain_font;
+    (void)queried;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    page = 4;
+    usage();
+    validation();
+    put("d3dxfxvalid: end\r\n");
+    ExitProcess(42);
+}

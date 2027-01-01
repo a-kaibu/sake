@@ -18280,8 +18280,8 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
-name = "d3dxfxvalidsrc"
-about = "d3dxfxvalid の効果の中身を D3DXCreateEffectCompiler で作るゲスト (`guest/d3dxfxvalidsrc.c`)。"
+name = "d3dxfxvalid"
+about = "ID3DXEffect の ValidateTechnique、FindNextValidTechnique、IsParameterUsed のゲスト (`guest/d3dxfxvalid.c`)。"
 golden = true
 behaviors = "none"
 safeseh = false

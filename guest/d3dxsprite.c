@@ -19,6 +19,10 @@ static void fx_shader(DWORD slot, const DWORD *code, void **out);
 /* d3dxfxpass.c の書く、呼び出しの指す中身。 */
 static void fx_data(DWORD slot, const DWORD *a);
 #endif
+#ifdef D3DXFXVALID
+/* d3dxfxvalid.c の選ぶ、装置の呼び出しの戻り値。 */
+static DWORD fx_result(DWORD slot, const DWORD *a);
+#endif
 static DWORD called_block(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
 static DWORD called_vertices(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
 static DWORD called_indices(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
@@ -230,6 +234,11 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
     traced("", 0, name, kinds, a);
 #ifdef D3DXFXPASS
     fx_data(slot, a);
+#endif
+#ifdef D3DXFXVALID
+    if (fx_result(slot, a) != 0) {
+        return fx_result(slot, a);
+    }
 #endif
     switch (slot) {
 #ifdef D3DXFONT
