@@ -51,6 +51,7 @@ void entry(void) {
         TARGET *into = which ? &sums : &bytes;
         CTX(DEPTH_CALL, CONTEXT2_OM_SET_DEPTH_STENCIL_STATE)(context, which ? off : NULL, 0);
         CTX(BLEND_CALL, CONTEXT2_OM_SET_BLEND_STATE)(context, which ? blend : NULL, FACTOR, 0xFFFFFFFF);
+        CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &into->view, into->deep_view);
         put_value("sums", which);
         done();
         for (shape = 0; shape < MANY(SHAPES); shape++) {
