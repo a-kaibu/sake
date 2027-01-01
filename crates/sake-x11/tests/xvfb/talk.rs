@@ -2,8 +2,6 @@
 
 use std::collections::BTreeSet;
 
-use sake_geom::Point;
-use sake_x11::keyboard::Stroke;
 
 use super::*;
 
@@ -176,26 +174,6 @@ impl<'a> Talk<'a> {
                 return;
             }
         }
-    }
-
-    pub(super) fn click(&mut self, x: i16, y: i16) {
-        self.target.click(Point { x, y });
-        self.sync();
-    }
-
-    pub(super) fn type_text(&mut self, text: &str) {
-        for letter in text.bytes() {
-            self.target.type_stroke(Stroke::typing(letter).unwrap());
-        }
-        self.sync();
-    }
-
-    /// キーの組 (`ctrl+a`) を順に打つ。
-    pub(super) fn press(&mut self, chords: &[&str]) {
-        for chord in chords {
-            self.target.type_stroke(Stroke::pressing(chord.parse().unwrap()).unwrap());
-        }
-        self.sync();
     }
 
     /// サーバーの選ぶ番号を置き換え、使わない欄と時刻を 0 にした形。
