@@ -7,6 +7,7 @@ use sake_save::Save;
 use sake_winapi::args::{ComObject, Coord, DataLength, Extent, Hdc, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
 use super::{Dib, Gallery, Picture, at, bmp, bottom_up, himetric, jpeg};
@@ -113,21 +114,21 @@ pub enum Loading {
         /// 実行の形。
         run_mode: u32,
         /// 出力先。
-        out: u32,
+        out: WordOut,
     },
     /// ビットマップを作っている。
     Drawing {
         /// 画素の幅と高さ。
         pixels: (u32, u32),
         /// 出力先。
-        out: u32,
+        out: WordOut,
     },
     /// 区画を作っている。
     Making {
         /// 絵。
         picture: Picture,
         /// 出力先。
-        out: u32,
+        out: WordOut,
     },
 }
 
@@ -141,7 +142,7 @@ pub enum Loading {
 pub struct OleLoadPicture;
 
 impl Operation for OleLoadPicture {
-    type Args = (Va, DataLength, ValueType, Va, Va);
+    type Args = (Va, DataLength, ValueType, Va, WordOut);
     type State<'a> = Gallery<'a>;
     type Ask = PictureAsk;
     type Next = Loading;
@@ -151,7 +152,7 @@ impl Operation for OleLoadPicture {
         if guid != IID_IPICTURE {
             return Err(refused(Oleaut32Case::OtherPictureIid));
         }
-        Ok(Step::Ask(PictureAsk::Rest(stream.get()), Loading::Reading { size: size.0, run_mode: run_mode.0, out: out.get() }))
+        Ok(Step::Ask(PictureAsk::Rest(stream.get()), Loading::Reading { size: size.0, run_mode: run_mode.0, out }))
     }
 
     fn resume(state: Self::State<'_>, next: Loading, reply: Pictured) -> Result<Step<PictureAsk, Loading>, Halt> {
@@ -181,7 +182,7 @@ fn loaded(mut state: Gallery<'_>, next: Loading, reply: Pictured) -> Result<Step
         }
         (Loading::Making { picture, out }, Pictured::Made(made)) => {
             state.pictures.insert(made, picture);
-            put(&mut state.guest, Va::new(out), &made.to_le_bytes())?;
+            put(&mut state.guest, out.at(), &out.encoded(made))?;
             Ok(Step::Done(Answer::fail(WinError::SUCCESS, S_OK)))
         }
         (Loading::Reading { .. } | Loading::Drawing { .. } | Loading::Making { .. }, Pictured::Bytes(_) | Pictured::Bitmap(_) | Pictured::Made(_) | Pictured::Done) => Err(mismatched()),

@@ -16,7 +16,7 @@ use crate::Oleaut32;
 
 /// OLE の絵の関数。
 pub static APIS: [Api; 1] = [
-    api!(Oleaut32, "OleLoadPicture", narrow step(gallery) OleLoadPicture, loads Unmeasured),
+    api!(Oleaut32, "OleLoadPicture", step(gallery) OleLoadPicture, loads Unmeasured),
 ];
 
 /// IPicture (ocidl.h の宣言の順)。
@@ -26,13 +26,13 @@ pub static IPICTURE: Interface = Interface {
     slots: &[
         Slot::Missing("IPicture::QueryInterface"),
         Slot::Missing("IPicture::AddRef"),
-        Slot::Api(api!(Oleaut32, "IPicture::Release", narrow step(gallery) Release)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Handle", narrow pure(gallery) get_handle)),
+        Slot::Api(api!(Oleaut32, "IPicture::Release", step(gallery) Release)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Handle", pure(gallery) get_handle)),
         Slot::Missing("IPicture::get_hPal"),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Type", narrow pure(gallery) get_type)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Width", narrow pure(gallery) get_width)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Height", narrow pure(gallery) get_height)),
-        Slot::Api(api!(Oleaut32, "IPicture::Render", narrow step(gallery) Render)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Type", pure(gallery) get_type)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Width", pure(gallery) get_width)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Height", pure(gallery) get_height)),
+        Slot::Api(api!(Oleaut32, "IPicture::Render", step(gallery) Render)),
         Slot::Missing("IPicture::set_hPal"),
         Slot::Missing("IPicture::get_CurDC"),
         Slot::Missing("IPicture::SelectPicture"),
