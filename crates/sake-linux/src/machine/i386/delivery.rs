@@ -69,6 +69,8 @@ pub(super) fn enter<R: Region>(registers: &mut State, memory: &mut ProcessMemory
     let Some(place) = frame::place(pointer, shape, caught.alternate, caught.stack) else { return Ok(false) };
     let exception = registers.exception;
     let (cause, faulting) = match cause {
+        // (追う側が例外の siginfo を書き換えても、CPU の状態は例外のまま)
+        Some(cause @ Cause::Rewritten { instruction: true, .. }) => (cause, exception.faulting),
         Some(cause) => (cause, false),
         None => (Cause::Fault { code: exception.code, address: exception.at.into() }, exception.faulting),
     };
