@@ -63,7 +63,7 @@ proptest! {
     fn a_check_box_paints_a_square_no_wider_than_the_side(left in -50i32..50, top in -50i32..50, width in 0i32..25, height in 0i32..25, checked: bool, third: bool) {
         let shape = if third { 8 } else { 0 };
         let control = read(Asked { kind: 4, state: shape | if checked { CHECKED } else { 0 } }).unwrap();
-        let rect = [left, top, left + width, top + height];
+        let rect = [left, top, left.saturating_add(width), top.saturating_add(height)];
         let side = width.min(height);
         match frame(control, rect) {
             None => prop_assert!(side > 19),
@@ -72,7 +72,7 @@ proptest! {
                 // 一辺 1 の箱は 2 画素。
                 let reach = side.max(2);
                 for (fill, _) in &drawn.fills {
-                    prop_assert!(fill[2] - fill[0] <= reach && fill[3] - fill[1] <= reach);
+                    prop_assert!(fill[2].saturating_sub(fill[0]) <= reach && fill[3].saturating_sub(fill[1]) <= reach);
                 }
             }
         }
