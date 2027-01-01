@@ -14,6 +14,7 @@ fn stop() -> impl Strategy<Value = Stop> {
         Just(Stop::Exit),
         signal().prop_map(|signal| Stop::Signal(signal, Origin::Queued(Cause::Kernel))),
         signal().prop_map(Stop::Group),
+        signal().prop_map(Stop::Event),
     ]
 }
 
@@ -26,6 +27,26 @@ proptest! {
         let target = Credentials { user: theirs.0, group: theirs.1, dumpable: theirs.2 };
         let same = mine.0 == theirs.0 && mine.1 == theirs.1 && theirs.2;
         prop_assert_eq!(tracer.may_attach(target), mine.0 == 0 || same);
+    }
+
+    #[test]
+    fn only_a_seized_tracee_listens(stop in stop(), seized: bool) {
+        let options = Options { marks_calls: true, kills_on_exit: false };
+        let mut tracee = if seized { Tracee::seize(3, options) } else { Tracee::new(3) };
+        prop_assert_eq!((tracee.tracer(), tracee.seized(), tracee.stopped(), tracee.listening()), (3, seized, None, false));
+        prop_assert_eq!(tracee.listen(), Err(Errno::Io));
+        tracee.halt(stop);
+        let before = tracee;
+        let event = matches!(stop, Stop::Event(_));
+        prop_assert_eq!(tracee.listen(), if seized && event { Ok(()) } else { Err(Errno::Io) });
+        if seized && event {
+            prop_assert_eq!((tracee.stopped(), tracee.answering(), tracee.unreported(), tracee.listening()), (Some(stop), None, None, true));
+            tracee.wake();
+            prop_assert_eq!((tracee.stopped(), tracee.listening()), (None, false));
+        } else {
+            prop_assert_eq!(tracee, before);
+            prop_assert_eq!(tracee.answering(), Some(stop));
+        }
     }
 
     #[test]
@@ -53,7 +74,7 @@ proptest! {
                 prop_assert_eq!((tracee.stopped(), tracee.unreported(), tracee.mode()), (None, None, Mode::Step));
                 let wanted = u32::try_from(data).ok().and_then(Signal::numbered);
                 let expected = match (wanted, stop) {
-                    (None, _) | (Some(_), Stop::Group(_)) => Onward::Nothing,
+                    (None, _) | (Some(_), Stop::Group(_) | Stop::Event(_)) => Onward::Nothing,
                     (Some(wanted), Stop::Entry | Stop::Exit) => Onward::Queue(wanted, Cause::Kernel),
                     (Some(wanted), Stop::Signal(stopped, origin)) => Onward::Deliver(wanted, if wanted == stopped { origin } else { Origin::Queued(TRACER) }),
                 };
@@ -68,14 +89,16 @@ proptest! {
         let call = matches!(stop, Stop::Entry | Stop::Exit);
         prop_assert_eq!(number & 0x80 != 0, call && marked);
         prop_assert_eq!(stop.word(marked) & 0xFF, 0x7F);
-        prop_assert_eq!(stop.word(marked) >> 8, number);
-        let code = if matches!(stop, Stop::Group(_)) { 5 } else { 4 };
-        prop_assert_eq!(stop.child(marked), (code, number % 0x80));
-        prop_assert_eq!(stop.waited(marked), (4, number));
+        let event = if matches!(stop, Stop::Event(_)) { 128 } else { 0 };
+        prop_assert_eq!(stop.word(marked) >> 8, event << 8 | number);
+        let code = if matches!(stop, Stop::Group(_) | Stop::Event(_)) { 5 } else { 4 };
+        let status = if stop == Stop::Event(Signal::TRAP) { 0 } else { number % 0x80 };
+        prop_assert_eq!(stop.child(marked), (code, status));
+        prop_assert_eq!(stop.waited(marked), (4, event << 8 | number));
         let message = match stop {
             Stop::Entry => 1,
             Stop::Exit => 2,
-            Stop::Signal(..) | Stop::Group(_) => 0,
+            Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) => 0,
         };
         prop_assert_eq!(stop.message(), message);
         if let Stop::Signal(_, origin) = stop {

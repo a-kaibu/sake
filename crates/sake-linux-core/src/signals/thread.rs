@@ -25,6 +25,12 @@ impl Signals {
         self.trap = Some(signal);
     }
 
+    /// まだ止まっていない停止 (グループの停止か割り込み) があるか。
+    #[must_use]
+    pub const fn trapped(&self) -> bool {
+        self.trap.is_some()
+    }
+
     /// 追われているか。
     #[must_use]
     pub const fn traced(&self) -> bool {
