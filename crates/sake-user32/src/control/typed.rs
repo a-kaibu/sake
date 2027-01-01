@@ -65,7 +65,7 @@ fn ends(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<Vec<i6
 
 /// 文字 `units` が Edit `edit` の幅に収まるかを確かめる (はみ出す文字の横送りは測っていない)。
 fn fits(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<(), End> {
-    let (left, right) = super::paint::margins(ctx, edit)?;
+    let (left, right) = super::edit::margins(ctx, edit)?;
     let window = super::paint::control(ctx.dll(), edit)?.0;
     let room = super::kind::frame(window.ex_style).room(window.client().size().0, sake_user32_core::edit_frame::Margins { left, right });
     if ends(ctx, edit, units)?.iter().any(|end| *end > room) {
@@ -245,7 +245,7 @@ pub(super) fn set_margins(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, (flags, word)
 /// - 後: 上の値 @test(sake::guests editline::the_default_host_matches_windows)
 pub(super) fn get_margins(ctx: &Ctx<'_, '_, User>, edit: Hwnd) -> Result<Reply, End> {
     contents(ctx.dll(), edit)?;
-    let (left, right) = super::paint::margins(ctx, edit)?;
+    let (left, right) = super::edit::margins(ctx, edit)?;
     Ok(Reply::Return(point_word(Point { x: left, y: right }).ok_or_else(|| unsupported(API, User32Case::UnmeasuredControlMessage))?))
 }
 
@@ -272,6 +272,6 @@ pub(super) fn position_of(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, index: u32) -
 
 /// Edit `edit` の一文字目の左端。
 fn origin(ctx: &Ctx<'_, '_, User>, edit: Hwnd) -> Result<i64, End> {
-    let margin = super::paint::margins(ctx, edit)?.0;
+    let margin = super::edit::margins(ctx, edit)?.0;
     Ok(super::kind::frame(super::paint::control(ctx.dll(), edit)?.0.ex_style).origin(margin).x)
 }
