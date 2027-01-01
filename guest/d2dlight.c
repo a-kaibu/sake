@@ -90,7 +90,7 @@ static void specular(void) {
     drawn("specular.default", image, offset);
     {
         static const float azimuths[] = {0.0f, 90.0f, 225.0f}, elevations[] = {90.0f, 45.0f, 30.0f};
-        static const float scale = 4.0f, flat = 0.0f;
+        static const float scale = 4.0f;
         for (i = 0; i < 3; i++) {
             set("specular.azimuth", made, 0, &azimuths[i], 4);
             set("specular.elevation", made, 1, &elevations[i], 4);
