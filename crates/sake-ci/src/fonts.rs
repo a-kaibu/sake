@@ -114,7 +114,7 @@ fn slice(sliced: &Sliced, folder: &Path) -> Result<(), String> {
     let fonts = sliced
         .names
         .iter()
-        .map(|&name| MACHINE_FONTS.iter().find(|(known, _)| *known == name).map(|(_, sum)| (name, sum)).ok_or_else(|| format!("{name} の SHA-256 が決まっていない")))
+        .map(|&name| MACHINE_FONTS.iter().find(|(known, ..)| *known == name).map(|(.., sum)| (name, sum)).ok_or_else(|| format!("{name} の SHA-256 が決まっていない")))
         .collect::<Result<Vec<_>, _>>()?;
     install(&fonts, folder, |work| {
         let wim = work.join("install.wim");
@@ -145,7 +145,7 @@ fn extract(archive: &Path, names: &[String], to: &Path) -> Result<(), String> {
 
 /// `archive` のフォントのうち、`folder` に揃っていないものがあれば、取り寄せて置く。
 fn place(archive: &Archive, folder: &Path) -> Result<(), String> {
-    let fonts: Vec<(&str, &[u8; 32])> = MACHINE_FONTS.iter().filter(|(name, _)| name.ends_with(archive.kind) && !WESTERN.names.contains(name)).map(|(name, sum)| (*name, sum)).collect();
+    let fonts: Vec<(&str, &[u8; 32])> = MACHINE_FONTS.iter().filter(|(name, ..)| name.ends_with(archive.kind) && !WESTERN.names.contains(name)).map(|(name, _, sum)| (*name, sum)).collect();
     install(&fonts, folder, |work| {
         let mut from = work.join("archive.cab");
         output(Command::new("curl").args(["-fsSL", "--retry", "4", "-o"]).arg(&from).arg(archive.url))?;

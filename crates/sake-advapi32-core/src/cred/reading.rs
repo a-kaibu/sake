@@ -1,12 +1,12 @@
 //! 呼んだプログラムの CREDENTIAL を読み、引いた資格情報をブロックに並べる。
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage;
 use sake_num::host_len;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use super::{Vault, block, guest, refused, text};
-use crate::account::text::Chars;
 use crate::cases::Advapi32Case;
 use crate::store::header::{Header, Row};
 use crate::store::image::{Attribute, Credential, Sizes, image};
@@ -47,7 +47,7 @@ fn row(vault: &mut dyn Vault, at: Va) -> Result<Option<Row>, Halt> {
 /// # 契約
 /// - 拒む: 触れない番地は `Fault`、長すぎるか変換できない文字列は `Refused`
 /// - 後: 中身。4 GiB より先を指す欄があれば `None` @test(what_is_written_is_read_back) @test(sake::guests credstore::the_default_host_matches_windows)
-pub(super) fn draft(vault: &mut dyn Vault, chars: Chars, at: Va) -> Result<Option<Draft>, Halt> {
+pub(super) fn draft(vault: &mut dyn Vault, chars: Encoding, at: Va) -> Result<Option<Draft>, Halt> {
     let Some(Header { flags, kind, target, comment, size, blob, persist, count, list, alias, user }) = header(vault, at)? else { return Ok(None) };
     let target = text(vault, chars, Va::new(target))?;
     let comment = text(vault, chars, Va::new(comment))?;
@@ -73,12 +73,12 @@ pub(super) fn draft(vault: &mut dyn Vault, chars: Chars, at: Va) -> Result<Optio
 /// 返す文字の形。
 #[derive(Clone, Copy)]
 pub(super) struct Told {
-    chars: Chars,
+    chars: Encoding,
     code_page: codepage::CodePage,
 }
 
 impl Told {
-    pub(super) fn to(vault: &dyn Vault, chars: Chars) -> Self {
+    pub(super) fn to(vault: &dyn Vault, chars: Encoding) -> Self {
         Self { chars, code_page: vault.code_page() }
     }
 
@@ -86,8 +86,8 @@ impl Told {
     fn encoded(self, units: &[u16]) -> Result<Vec<u8>, Halt> {
         let units = [units, &[0]].concat();
         match self.chars {
-            Chars::Wide => Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect()),
-            Chars::Ansi => codepage::ansi(&units, self.code_page).ok_or_else(|| refused(Advapi32Case::UnreadableName)),
+            Encoding::Wide => Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect()),
+            Encoding::Ansi => codepage::ansi(&units, self.code_page).ok_or_else(|| refused(Advapi32Case::UnreadableName)),
         }
     }
 

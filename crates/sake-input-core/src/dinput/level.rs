@@ -22,14 +22,14 @@ pub enum Cooperative {
     Windowless,
     /// 扱えない組 (E_NOTIMPL)。
     Unsupported,
-    /// Windows で測っていない。
-    Unmeasured,
+    /// DISCL_EXCLUSIVE | DISCL_FOREGROUND。
+    Exclusive,
 }
 
 /// SetCooperativeLevel の旗 `flags` の読み。`windowless` はウィンドウが NULL か。
 ///
 /// # 契約
-/// - 拒む: DISCL_EXCLUSIVE と DISCL_FOREGROUND の組は `Unmeasured`
+/// - 拒む: 無し
 /// - 後: 排他の二つの旗のちょうど一つと、前面の二つの旗のちょうど一つと、DISCL_NOWINKEY の有無だけでなければ `Invalid`。DISCL_NONEXCLUSIVE | DISCL_BACKGROUND の他の NULL のウィンドウは `Windowless`。DISCL_BACKGROUND と DISCL_EXCLUSIVE か DISCL_NOWINKEY の組は `Unsupported` @test(prop_only_one_flag_of_each_pair_is_accepted) @test(sake::guests dinputlevel::the_default_host_matches_windows)
 #[must_use]
 pub const fn cooperative(flags: u32, windowless: bool) -> Cooperative {
@@ -42,7 +42,7 @@ pub const fn cooperative(flags: u32, windowless: bool) -> Cooperative {
         (EXCLUSIVE | NONEXCLUSIVE, FOREGROUND | BACKGROUND) if windowless => Cooperative::Windowless,
         (NONEXCLUSIVE, FOREGROUND) => Cooperative::Foreground,
         (EXCLUSIVE, BACKGROUND) => Cooperative::Unsupported,
-        (EXCLUSIVE, FOREGROUND) => Cooperative::Unmeasured,
+        (EXCLUSIVE, FOREGROUND) => Cooperative::Exclusive,
         _ => Cooperative::Invalid,
     }
 }

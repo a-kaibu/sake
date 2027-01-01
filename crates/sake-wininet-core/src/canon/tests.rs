@@ -1,5 +1,6 @@
 //! 書き換えの性質。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -10,7 +11,6 @@ use sake_winapi::step::Answer;
 use super::api::{Call, canonicalize_url};
 use super::{KNOWN_FLAGS, canonicalize};
 use crate::crack::tests::url;
-use crate::http::Kind;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(2000))]
@@ -53,7 +53,7 @@ proptest! {
         memory.extend((OUT..OUT + 0x200).map(|at| (at, 0xee)));
         memory.extend((URL..).zip(url.bytes()));
         memory.extend((LENGTH..).zip(room.to_le_bytes()));
-        let call = Call { url: Va::new(URL), buffer: Va::new(OUT), length: Va::new(LENGTH), flags: 0, kind: Kind::Ansi };
+        let call = Call { url: Va::new(URL), buffer: Va::new(OUT), length: Va::new(LENGTH), flags: 0, kind: Encoding::Ansi };
         let answer = canonicalize_url(Guest::sole(&mut memory), call);
         let expected = canonicalize(url.as_bytes(), 0);
         let length = sake_num::len32(expected.len()).absent(Absent::OutOfRange, u32::MAX);

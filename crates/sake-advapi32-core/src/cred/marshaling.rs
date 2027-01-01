@@ -4,6 +4,7 @@
 //! 構造体の中の利用者の名前は、A 版でも UTF-16 (guest/credmarshal.golden の user.test1 と u.packed.ansi)。A と W の違いは
 //! 直した名前の文字の幅だけ。
 
+use sake_winapi::encoding::Encoding;
 use sake_core::end::Broken;
 use sake_num::host_len;
 use sake_winapi::alloc::Blocks;
@@ -14,7 +15,6 @@ use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt};
 
 use super::{DONE, Vault, block, failed, guest, pointer, refused, text, touched};
-use crate::account::text::Chars;
 use crate::cases::Advapi32Case;
 use crate::marshal::{Array, CERT_SIZE, Credential, Kind, session_types, unmarshal};
 
@@ -29,7 +29,7 @@ fn inside(vault: &mut dyn Vault, at: Va) -> Result<Va, Halt> {
 /// 番地 `at` の、構造体の中の利用者の名前。NULL と空の名前は `None`。
 fn user(vault: &mut dyn Vault, at: Va) -> Result<Option<Vec<u16>>, Halt> {
     let name = inside(vault, at)?;
-    Ok(text(vault, Chars::Wide, name)?.filter(|name| !name.is_empty()))
+    Ok(text(vault, Encoding::Wide, name)?.filter(|name| !name.is_empty()))
 }
 
 /// 番地 `at` の、大きさと番地の組が指すバイトの並び。
@@ -61,13 +61,13 @@ fn credential_at(vault: &mut dyn Vault, kind: Kind, at: Va) -> Result<Option<Cre
 }
 
 /// A 版か W 版の `CredMarshalCredential`。
-fn marshal(vault: &mut dyn Vault, chars: Chars, (kind, credential, out): (Number, Va, WordOut)) -> Result<Answer, Halt> {
+fn marshal(vault: &mut dyn Vault, chars: Encoding, (kind, credential, out): (Number, Va, WordOut)) -> Result<Answer, Halt> {
     let Some(kind) = Kind::from_number(kind.0).filter(|_| credential.get() != 0) else { return Ok(failed(WinError::INVALID_PARAMETER)) };
     let Some(credential) = credential_at(vault, kind, credential)? else { return Ok(failed(WinError::INVALID_PARAMETER)) };
     let name = [credential.marshal(), vec![0]].concat();
     let bytes = match chars {
-        Chars::Ansi => name,
-        Chars::Wide => name.into_iter().flat_map(|byte| u16::from(byte).to_le_bytes()).collect(),
+        Encoding::Ansi => name,
+        Encoding::Wide => name.into_iter().flat_map(|byte| u16::from(byte).to_le_bytes()).collect(),
     };
     let at = block(vault, bytes.len())?;
     guest(vault).write(Va::new(at), &bytes)?;
@@ -87,7 +87,7 @@ fn marshal(vault: &mut dyn Vault, chars: Chars, (kind, credential, out): (Number
 ///
 /// 上の拒むもの。
 pub fn cred_marshal_credential_a<V: Vault>(mut vault: V, args: (Number, Va, WordOut)) -> Result<Answer, Halt> {
-    marshal(&mut vault, Chars::Ansi, args)
+    marshal(&mut vault, Encoding::Ansi, args)
 }
 
 /// `CredMarshalCredentialW`。
@@ -99,16 +99,16 @@ pub fn cred_marshal_credential_a<V: Vault>(mut vault: V, args: (Number, Va, Word
 ///
 /// [`cred_marshal_credential_a`] と同じ。
 pub fn cred_marshal_credential_w<V: Vault>(mut vault: V, args: (Number, Va, WordOut)) -> Result<Answer, Halt> {
-    marshal(&mut vault, Chars::Wide, args)
+    marshal(&mut vault, Encoding::Wide, args)
 }
 
 /// 直した名前の引数。A 版は変換で例外を自分で受けるので、触れない番地は名前が無いのと同じ (guest/rawptr.golden の
 /// CredUnmarshalCredentialA.text)。
-fn name(vault: &mut dyn Vault, chars: Chars, at: Va) -> Result<Option<Vec<u16>>, Halt> {
+fn name(vault: &mut dyn Vault, chars: Encoding, at: Va) -> Result<Option<Vec<u16>>, Halt> {
     let read = text(vault, chars, at);
     match chars {
-        Chars::Wide => read,
-        Chars::Ansi => Ok(touched(read)?.flatten()),
+        Encoding::Wide => read,
+        Encoding::Ansi => Ok(touched(read)?.flatten()),
     }
 }
 
@@ -122,7 +122,7 @@ fn structure(vault: &mut dyn Vault, credential: &Credential) -> Result<u32, Halt
 }
 
 /// A 版か W 版の `CredUnmarshalCredential`。
-fn unmarshal_to(vault: &mut dyn Vault, chars: Chars, (at, kind, out): (Va, Va, WordOut)) -> Result<Answer, Halt> {
+fn unmarshal_to(vault: &mut dyn Vault, chars: Encoding, (at, kind, out): (Va, Va, WordOut)) -> Result<Answer, Halt> {
     let mut found = None;
     if let Some(name) = name(vault, chars, at)? {
         let read = unmarshal(&name);
@@ -152,7 +152,7 @@ fn unmarshal_to(vault: &mut dyn Vault, chars: Chars, (at, kind, out): (Va, Va, W
 ///
 /// 上の拒むもの。
 pub fn cred_unmarshal_credential_a<V: Vault>(mut vault: V, args: (Va, Va, WordOut)) -> Result<Answer, Halt> {
-    unmarshal_to(&mut vault, Chars::Ansi, args)
+    unmarshal_to(&mut vault, Encoding::Ansi, args)
 }
 
 /// `CredUnmarshalCredentialW`。
@@ -165,11 +165,11 @@ pub fn cred_unmarshal_credential_a<V: Vault>(mut vault: V, args: (Va, Va, WordOu
 ///
 /// 上の拒むもの。
 pub fn cred_unmarshal_credential_w<V: Vault>(mut vault: V, args: (Va, Va, WordOut)) -> Result<Answer, Halt> {
-    unmarshal_to(&mut vault, Chars::Wide, args)
+    unmarshal_to(&mut vault, Encoding::Wide, args)
 }
 
 /// A 版か W 版の `CredIsMarshaledCredential`。
-fn is_marshaled(vault: &mut dyn Vault, chars: Chars, at: Va) -> Result<Answer, Halt> {
+fn is_marshaled(vault: &mut dyn Vault, chars: Encoding, at: Va) -> Result<Answer, Halt> {
     let read = name(vault, chars, at)?.is_some_and(|name| unmarshal(&name).credential.is_some());
     Ok(if read { Answer::new(1) } else { failed(WinError::INVALID_PARAMETER) })
 }
@@ -185,7 +185,7 @@ fn is_marshaled(vault: &mut dyn Vault, chars: Chars, at: Va) -> Result<Answer, H
 ///
 /// 上の拒むもの。
 pub fn cred_is_marshaled_credential_a<V: Vault>(mut vault: V, (name,): (Va,)) -> Result<Answer, Halt> {
-    is_marshaled(&mut vault, Chars::Ansi, name)
+    is_marshaled(&mut vault, Encoding::Ansi, name)
 }
 
 /// `CredIsMarshaledCredentialW(名前)`。
@@ -198,7 +198,7 @@ pub fn cred_is_marshaled_credential_a<V: Vault>(mut vault: V, (name,): (Va,)) ->
 ///
 /// 上の拒むもの。
 pub fn cred_is_marshaled_credential_w<V: Vault>(mut vault: V, (name,): (Va,)) -> Result<Answer, Halt> {
-    is_marshaled(&mut vault, Chars::Wide, name)
+    is_marshaled(&mut vault, Encoding::Wide, name)
 }
 
 /// `CredGetSessionTypes(数, 配列)`。

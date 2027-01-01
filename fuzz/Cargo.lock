@@ -1442,6 +1442,7 @@ dependencies = [
  "flux-rs",
  "sake-num",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

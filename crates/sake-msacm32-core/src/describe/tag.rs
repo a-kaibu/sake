@@ -1,10 +1,11 @@
 //! 形式の種類の説明 (ACMFORMATTAGDETAILSA/W) の行とバイト。決まりは Windows 実機 (guest/dxsound.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::CodePage;
 use sake_mem::guest::le_bytes;
 use sake_num::host_len;
 
-use super::{Fields, Text, narrowed, text};
+use super::{Fields, narrowed, text};
 use crate::answers::{INVALFLAG, NOTSUPPORTED};
 use crate::builtin::{AcmDriver, every, searched};
 use crate::format::TAG_PCM;
@@ -59,8 +60,8 @@ pub const fn query(flags: u32) -> Result<Query, u32> {
 /// # 契約
 /// - 後: 六つの語と、文字の欄 @kani(acm_tag_queries)
 #[must_use]
-pub const fn size(kind: Text) -> u32 {
-    Layout { head: 24, letters: ROOM }.full(matches!(kind, Text::Wide))
+pub const fn size(kind: Encoding) -> u32 {
+    Layout { head: 24, letters: ROOM }.full(matches!(kind, Encoding::Wide))
 }
 
 /// 一つの答え: dwFormatTagIndex から cStandardFormats までの語と szFormatTag。
@@ -105,7 +106,7 @@ fn nothing() -> Option<&'static [u8]> {
 /// - 拒む: 既定のコードページに直せない名前なら `None`
 /// - 後: 語と、後ろを 0 で埋めた名前 @test(prop_the_tags_are_found_in_their_drivers) @test(sake::guests acmadmin::the_default_host_matches_windows)
 #[must_use]
-pub fn bytes(code_page: CodePage, (words, name): Row, kind: Text) -> Option<Vec<u8>> {
+pub fn bytes(code_page: CodePage, (words, name): Row, kind: Encoding) -> Option<Vec<u8>> {
     let mut bytes = le_bytes(&words);
     bytes.extend(text(code_page, name, kind, host_len(ROOM))?);
     Some(bytes)
@@ -145,10 +146,10 @@ pub fn anywhere(query: Query, tag: u32) -> Option<Row> {
 /// - 拒む: 既定のコードページに直せない名前なら `None`
 /// - 後: 語はそのまま。名前は初めの 0 までを直し、後ろは 0 @test(prop_the_tags_are_found_in_their_drivers) @test(sake::guests acmuser::the_default_host_matches_windows)
 #[must_use]
-pub fn converted(code_page: CodePage, block: Vec<u8>, kind: Text) -> Option<Vec<u8>> {
+pub fn converted(code_page: CodePage, block: Vec<u8>, kind: Encoding) -> Option<Vec<u8>> {
     let mut bytes = match kind {
-        Text::Wide => block,
-        Text::Ansi => narrowed(code_page, &block, Fields { words: 24, rooms: &[ROOM] })?,
+        Encoding::Wide => block,
+        Encoding::Ansi => narrowed(code_page, &block, Fields { words: 24, rooms: &[ROOM] })?,
     };
     // cbStruct は呼び手の書いたまま。
     bytes.drain(..4.min(bytes.len()));

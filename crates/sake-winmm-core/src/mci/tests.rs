@@ -3,7 +3,7 @@
 use kome::{InstanceId, ThreadId};
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 

@@ -70,6 +70,16 @@ pub(crate) fn later(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
     crate::msg::signal_from(env, thread, wake)
 }
 
+/// カーソルを戻した動きを、次の取り出しで積むように覚える (時計もホストも使わない)。
+///
+/// # 契約
+/// - 後: カーソルの下に宛先があれば期限の過ぎた動きを覚え、無ければ覚えた動きを忘れる @test(sake::guests dinputexcl::the_default_host_matches_windows)
+pub(super) fn at_once(user: &mut User) {
+    let target = mouse_target(user, user.desktop.cursor, false).ok().flatten();
+    let thread = target.and_then(|(hwnd, _)| user.window(hwnd.0)).map(|window| window.thread);
+    user.desktop.moved = thread.map(|thread| Moved { thread, due: Instant::from_nanos(0) });
+}
+
 /// 期限の来た動きを積む。
 ///
 /// # 契約

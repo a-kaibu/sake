@@ -9,6 +9,7 @@ use sake_ordered::BTreeMap;
 
 use sake_save::Save;
 
+use sake_winapi::encoding::Encoding;
 use crate::codepage::western::western_unit;
 use crate::codepage::{CodePage, ansi, cp932};
 use crate::ctype::upper;
@@ -70,15 +71,6 @@ struct Variable {
     value_bytes: Vec<u8>,
 }
 
-/// 写しの形: A の関数の ANSI のバイトか、W の関数の UTF-16 の単位。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Form {
-    /// ANSI のバイト。
-    Narrow,
-    /// UTF-16 の単位。
-    Wide,
-}
-
 /// ゲストの区画に置いた写し。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Placed {
@@ -115,7 +107,7 @@ impl Environment {
     ///
     /// # 契約
     /// - 後: `form` の写しとして `placed.base` を覚える @test(placed_blocks_are_freed_once)
-    pub fn placed(&mut self, form: Form, placed: Placed) {
+    pub fn placed(&mut self, form: Encoding, placed: Placed) {
         self.of_mut(form).insert(placed.base, placed.len);
     }
 
@@ -124,10 +116,10 @@ impl Environment {
     /// # 契約
     /// - 後: 覚えていれば真 @test(placed_blocks_are_freed_once)
     #[must_use]
-    pub fn holds(&self, form: Form, base: u32) -> bool {
+    pub fn holds(&self, form: Encoding, base: u32) -> bool {
         match form {
-            Form::Narrow => self.blocks.contains_key(&base),
-            Form::Wide => self.wide_blocks.contains_key(&base),
+            Encoding::Ansi => self.blocks.contains_key(&base),
+            Encoding::Wide => self.wide_blocks.contains_key(&base),
         }
     }
 
@@ -135,14 +127,14 @@ impl Environment {
     ///
     /// # 契約
     /// - 後: 覚えていれば忘れて真、なければ偽 @test(placed_blocks_are_freed_once)
-    pub fn freed(&mut self, form: Form, base: u32) -> bool {
+    pub fn freed(&mut self, form: Encoding, base: u32) -> bool {
         self.of_mut(form).remove(&base).is_some()
     }
 
-    const fn of_mut(&mut self, form: Form) -> &mut BTreeMap<u32, u32> {
+    const fn of_mut(&mut self, form: Encoding) -> &mut BTreeMap<u32, u32> {
         match form {
-            Form::Narrow => &mut self.blocks,
-            Form::Wide => &mut self.wide_blocks,
+            Encoding::Ansi => &mut self.blocks,
+            Encoding::Wide => &mut self.wide_blocks,
         }
     }
 

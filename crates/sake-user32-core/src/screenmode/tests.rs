@@ -1,11 +1,12 @@
 //! どの引数でも成り立つ性質の試験。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Flags, Index};
 use sake_winapi::guest::{Guest, Va};
 
-use super::{BARE, CURRENT, Kind, REGISTRY, Screens, Setting, Text, View, enum_display_settings_a, enum_display_settings_ex_a, enum_display_settings_ex_w, enum_display_settings_w, pieces, setting};
+use super::{BARE, CURRENT, Kind, REGISTRY, Screens, Setting, View, enum_display_settings_a, enum_display_settings_ex_a, enum_display_settings_ex_w, enum_display_settings_w, pieces, setting};
 
 const AT: u32 = 0x1000;
 
@@ -32,7 +33,7 @@ proptest! {
 
     #[test]
     fn pieces_stay_inside(picked in 0u8..3, wide in any::<bool>(), len in 0u32..300) {
-        let text = if wide { Text::Wide } else { Text::Narrow };
+        let text = if wide { Encoding::Wide } else { Encoding::Ansi };
         let setting = Setting { kind: kind(picked), bits: 32, size: (640, 480) };
         let mut end = 0;
         for (at, bytes) in pieces(setting, text, len) {

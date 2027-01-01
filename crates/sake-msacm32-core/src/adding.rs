@@ -1,6 +1,7 @@
 //! 駆動部を足すことと外すこと (acmDriverAddA/W・acmDriverRemove)。知らせは駆動部の手順を頼む。決まりは Windows 実機
 //! (guest/acmuser.golden) で測った。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{AcmHandle, Flags, Hinstance, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::portable::{HandleOut, LongPtr};
@@ -9,7 +10,6 @@ use sake_winapi::step::{Answer, Halt, Step};
 use crate::answers::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER};
 use crate::builtin::Place;
 use crate::cases::Msacm32Case;
-use crate::describe::Text;
 use crate::driven::{Call, Drive, Driven, Turn, View, put};
 use crate::drivers;
 use crate::host::{Object, add_kind, addable};
@@ -85,7 +85,7 @@ impl<const WIDE: bool> Call for AddCall<WIDE> {
         let module = Object::Module.handle(serial).ok_or(Halt::Refused(Msacm32Case::DriversRunOut.into()))?;
         handles.adds = serial.saturating_add(1);
         let whom = Whom { procedure, module, owner: instance.0, instance: 0, width: out.width() };
-        let kind = if WIDE { Text::Wide } else { Text::Ansi };
+        let kind = if WIDE { Encoding::Wide } else { Encoding::Ansi };
         Ok(Step::Ask(Drive(drivers::Operation::Add { serial, whom, global, others, out, kind }), ()))
     }
 }

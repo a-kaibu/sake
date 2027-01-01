@@ -11,7 +11,7 @@ use crate::wire::Fields;
 use super::{at_most, rectangles, values};
 
 /// GC の属性の旗の全部 (23 個)。
-const COMPONENTS: u32 = 0x007F_FFFF;
+pub(super) const COMPONENTS: u32 = 0x007F_FFFF;
 
 impl Server {
     /// GC の属性の値を `context` に書く。
