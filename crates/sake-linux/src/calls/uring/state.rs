@@ -3,7 +3,8 @@
 use sake_guestmem::region::Region;
 use sake_files::Files;
 use sake_files::store::Store;
-use sake_linux_core::uring::{Part, Polls, Ring, Shared, Timers};
+use sake_linux_core::uring::{Part, Polls, Registered, Ring, Shared, Timers};
+use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
 use sake_process::abort::Abort;
 use sake_process::space::{Object, Space, Spaces};
@@ -27,6 +28,8 @@ pub(super) struct Instance {
     pub(super) waiters: BTreeMap<u32, Waiter>,
     /// 答えを置くたびに知らせる eventfd の開いたもの。
     pub(super) eventfd: Option<u64>,
+    /// 登録した記述子の表。
+    pub(super) files: Option<Registered>,
 }
 
 /// 答えを待っている `enter`。
@@ -153,8 +156,9 @@ impl Rings {
                     files.unhold(poll.description).map_err(crate::run::broken)?;
                 }
             }
-            if let Some(eventfd) = instance.eventfd {
-                files.unhold(eventfd).map_err(crate::run::broken)?;
+            let registered = instance.files.map(|table| table.held()).absent(Absent::Omitted, Vec::new());
+            for held in instance.eventfd.into_iter().chain(registered) {
+                files.unhold(held).map_err(crate::run::broken)?;
             }
             for part in [Part::Rings, Part::Entries] {
                 spaces.discard_sparse(Object::Queue { number, part: part.index() })?;
