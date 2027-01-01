@@ -43,7 +43,8 @@ fn fixed3d_bounds() {
     assert!(!(0.0..=1.0).contains(&value) || made == value);
     assert!(!value.is_nan() || made == 0.0);
     assert_eq!(u32::from(byte(value)), quantized(value, 8));
-    assert_eq!(each_byte([value, 1.0, 0.0, value]), [byte(value), 255, 0, byte(value)]);
+    let [first, second, third, fourth] = each_byte([value, 1.0, 0.0, value]);
+    assert!(first == byte(value) && second == 255 && third == 0 && fourth == byte(value));
 }
 
 /// 塊の色とアルファの間の値は両端の間にあり、番号 0 と 1 は端。塊の画素の番号は並びの順の桁。
