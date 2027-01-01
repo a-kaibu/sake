@@ -4,6 +4,7 @@
 
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::files::chars::Chars;
+use sake_num::host_len;
 use sake_winapi::guest::{Guest, OrFault, Va};
 use sake_winapi::step::Halt;
 use sake_winfiles::path::encode_units;
@@ -62,12 +63,21 @@ pub const fn truth(value: u32) -> &'static str {
     if value == 0 { "false" } else { "true" }
 }
 
-/// status の項目 `item` の値 `value` の答え。`unit` は装置の時の単位。
+/// status の項目と値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reading {
+    /// 項目の番号。
+    pub item: u32,
+    /// 項目の値。
+    pub value: u32,
+}
+
+/// status の項目と値の答え。`unit` は装置の時の単位。
 ///
 /// # 契約
 /// - 後: 状態と時の単位は名前、用意と媒体の有無は真偽、他は数 @test(prop_status_words) @test(sake::guests mciwave::the_default_host_matches_windows)
 #[must_use]
-pub const fn status_answer(unit: Option<Unit>, item: u32, value: u32) -> Said {
+pub const fn status_answer(unit: Option<Unit>, Reading { item, value }: Reading) -> Said {
     match (item, unit) {
         (STATUS_MODE, _) => Said::Word(mode_name(value)),
         (STATUS_FORMAT, Some(unit)) => Said::Word(unit.name()),
@@ -152,7 +162,7 @@ impl Buffer {
             return Ok(Err(Code::AnswerOverflow));
         }
         let text = said.text();
-        let room = usize::try_from(last).unwrap_or(usize::MAX);
+        let room = host_len(last);
         let cut = self.length(&text, code_page)? > room;
         let kept = if !cut {
             text.as_str()

@@ -64,7 +64,7 @@ proptest! {
 
     #[test]
     fn prop_status_words(value: u32, item in 1u32..10) {
-        let said = status_answer(Some(Unit::Samples), item, value);
+        let said = status_answer(Some(Unit::Samples), Reading { item, value });
         match item {
             STATUS_MODE => prop_assert_eq!(said, Said::Word(mode_name(value))),
             STATUS_FORMAT => prop_assert_eq!(said, Said::Word("samples")),
