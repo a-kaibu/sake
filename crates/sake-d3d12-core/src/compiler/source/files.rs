@@ -4,11 +4,13 @@ use sake_save::Save;
 use sake_winapi::args::{Bool32, ComObject};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::Argument;
+use sake_winapi::portable::WordOut;
+use sake_winapi::word::Word;
 use sake_winapi::step::Operation;
 
 use super::super::failure;
 use super::reading::{INVALID_HANDLE, Name, Progress, Reading, opening, transfer};
-use super::{Got, Job, Moved, S_OK, Work, ask, broken, done, method_at};
+use super::{Got, Job, Moved, Program, S_OK, Work, ask, broken, done, method_at};
 
 /// ID3DBlob の GetBufferPointer の、表の中の番号。
 const GET_BUFFER_POINTER: u32 = 3;
@@ -19,13 +21,13 @@ const GET_BUFFER_SIZE: u32 = 4;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Loading {
     /// 出力先。
-    out: Va,
+    out: WordOut,
     /// 読み込み。読み終えて ID3DBlob を待つ間は `None`。
     reading: Option<Reading>,
 }
 
 /// 読み込みを `progress` へ進める。
-fn load(out: Va, progress: Progress) -> Moved {
+fn load(out: WordOut, progress: Progress) -> Moved {
     match progress {
         Progress::Ask(work, reading) => ask(work, Job::Load(Loading { out, reading: Some(reading) })),
         Progress::Done(Ok(bytes)) => ask(Work::Blob(bytes), Job::Load(Loading { out, reading: None })),
@@ -40,7 +42,7 @@ impl Loading {
             return load(self.out, reading.resume(guest, got)?);
         }
         let blob = got.word()?.ok_or(broken("読んだ中身の ID3DBlob"))?;
-        guest.write(self.out, &blob.to_le_bytes())?;
+        guest.write(self.out.at(), &self.out.encoded(blob))?;
         done(S_OK)
     }
 }
@@ -49,7 +51,7 @@ impl Loading {
 pub struct ReadFileToBlob;
 
 impl Operation for ReadFileToBlob {
-    type Args = (Va, Va);
+    type Args = (Va, WordOut);
     type State<'a> = Guest<'a>;
     type Ask = Work;
     type Next = Job;
@@ -95,6 +97,8 @@ enum Writing {
 pub struct Saving {
     /// 書く ID3DBlob。
     blob: u32,
+    /// プログラムの番地の幅。
+    word: Word,
     /// 開いたファイル。
     file: u32,
     /// 待っていること。
@@ -104,15 +108,15 @@ pub struct Saving {
 impl Saving {
     /// 届いた `got` で進める。開いてから ID3DBlob の方法を呼び、書いて閉じる。
     pub(super) fn resume(self, guest: &mut Guest<'_>, got: Got) -> Moved {
-        let Self { blob, file, writing } = self;
-        let close = |file: u32, answer: u32| ask(Work::Kernel("CloseHandle", vec![Argument::Value(file)]), Job::Save(Self { blob, file, writing: Writing::Close { answer } }));
+        let Self { blob, word, file, writing } = self;
+        let close = |file: u32, answer: u32| ask(Work::Kernel("CloseHandle", vec![Argument::Value(file)]), Job::Save(Self { blob, word, file, writing: Writing::Close { answer } }));
         let (file, work, writing) = match writing {
             Writing::Open => {
                 let file = got.returned()?.value;
                 if file == INVALID_HANDLE {
                     (file, Work::LastError, Writing::OpenFailed)
                 } else {
-                    (file, Work::At(method_at(guest, ComObject(blob), GET_BUFFER_SIZE)?, vec![Argument::Value(blob)]), Writing::Size)
+                    (file, Work::At(method_at(guest, ComObject(blob), GET_BUFFER_SIZE, word)?, vec![Argument::Value(blob)]), Writing::Size)
                 }
             }
             Writing::OpenFailed | Writing::WriteFailed => {
@@ -121,7 +125,7 @@ impl Saving {
             }
             Writing::Size => {
                 let size = got.returned()?.value;
-                (file, Work::At(method_at(guest, ComObject(blob), GET_BUFFER_POINTER)?, vec![Argument::Value(blob)]), Writing::Pointer { size })
+                (file, Work::At(method_at(guest, ComObject(blob), GET_BUFFER_POINTER, word)?, vec![Argument::Value(blob)]), Writing::Pointer { size })
             }
             Writing::Pointer { size } => {
                 let at = got.returned()?.value;
@@ -135,7 +139,7 @@ impl Saving {
             }
             Writing::Close { answer } => return done(answer),
         };
-        ask(work, Job::Save(Self { blob, file, writing }))
+        ask(work, Job::Save(Self { blob, word, file, writing }))
     }
 }
 
@@ -144,21 +148,21 @@ pub struct WriteBlobToFile;
 
 impl Operation for WriteBlobToFile {
     type Args = (ComObject, Va, Bool32);
-    type State<'a> = Guest<'a>;
+    type State<'a> = Program<'a>;
     type Ask = Work;
     type Next = Job;
 
     /// # 契約
     /// - 後: `overwrite` が 0 なら新しいファイルだけに、他はどのファイルにも、読む者だけを許して開いて書く。開けなければ Win32 のエラーの HRESULT。最後のエラーは CreateFileW の決めたもの @test(sake::guests d3dfiles::the_default_host_matches_windows)
-    fn start(_: Guest<'_>, (blob, name, overwrite): Self::Args) -> Moved {
+    fn start(program: Program<'_>, (blob, name, overwrite): Self::Args) -> Moved {
         const WRITE: u32 = 0x4000_0000;
         const CREATE_NEW: u32 = 1;
         const CREATE_ALWAYS: u32 = 2;
         let disposition = if overwrite.0 == 0 { CREATE_NEW } else { CREATE_ALWAYS };
-        ask(opening(Name::Wide(name.get()), WRITE, disposition), Job::Save(Saving { blob: blob.0, file: INVALID_HANDLE, writing: Writing::Open }))
+        ask(opening(Name::Wide(name.get()), WRITE, disposition), Job::Save(Saving { blob: blob.0, word: program.word, file: INVALID_HANDLE, writing: Writing::Open }))
     }
 
-    fn resume(guest: Guest<'_>, job: Job, got: Got) -> Moved {
-        job.resume(guest, got)
+    fn resume(program: Program<'_>, job: Job, got: Got) -> Moved {
+        job.resume(program.guest, got)
     }
 }
