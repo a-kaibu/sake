@@ -32,7 +32,7 @@ proptest! {
     #[test]
     fn a_copy_below_keeps_the_source_text(down in 30_u16..60) {
         let (mut server, client) = running();
-        server.receive(client, &copy((0, 10), (0, 10 + down), (100, 14))).unwrap().unwrap();
+        server.receive(client, &copy((0, 10), (0, down.saturating_add(10)), (100, 14))).unwrap().unwrap();
         let tree = server.scene().to_string();
         prop_assert_eq!(tree.matches("\"Hello\"").count(), 2);
     }
