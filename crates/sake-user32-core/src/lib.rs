@@ -181,6 +181,7 @@ pub mod styles;
 pub mod switches;
 pub mod sysmetrics;
 pub mod tab;
+pub mod tabbed;
 pub mod theme;
 pub mod tabbing;
 pub mod track;

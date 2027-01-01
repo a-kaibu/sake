@@ -531,6 +531,7 @@ sake_core::cases! {
         UnmeasuredExtendedStyleFrame = "測っていない拡張の様式の枠",
         UnmeasuredGlobalClassQuery = "NULL のモジュールでの、測っていない名前 (RichEdit のクラスと RICHEDIT50W の他) かアトムのクラスの照会",
         UnmeasuredIconPicture = "CreateIcon と ExtractIconA のもの以外のアイコンの DrawIconEx (絵を測っていない)",
+        UnmeasuredTabbedText = "TabbedTextOut の測っていない使い方 (長すぎる文字か位置、間隔 0、測っていない DC の状態)",
         UnmeasuredIndex = "測っていない番号",
         UnmeasuredItemMark = "測っていないメニューの項目の印",
         UnmeasuredMetricsSize = "測っていない NONCLIENTMETRICSA の cbSize",
@@ -615,7 +616,6 @@ sake_core::cases! {
         ZeroSizeBuffer = "大きさ 0 の入れ物",
     }
 }
-
 impl From<Unmeasured> for User32Case {
     /// メニューの追跡の記録に無い操作の扱い。
     fn from(unmeasured: Unmeasured) -> Self {

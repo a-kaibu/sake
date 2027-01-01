@@ -76,17 +76,28 @@ pub fn image<D: Fn(u32) -> Option<Dropout>>(contours: &[Vec<OutlinePoint>], upm:
     })
 }
 
+/// 1/64 画素の横の位置を、最も近い 1/6 画素の数にする (半分は大きい方)。
+/// # 契約
+/// - 後: 64 で割った 6 倍に最も近い整数 @test(a_sixth_is_the_nearest) @test(sake::guests tabtext::the_default_host_matches_windows)
+#[must_use]
+pub fn sixth(x: i64) -> i64 {
+    floor_div(x.saturating_mul(ACROSS).saturating_add(32), 64)
+}
+
 /// 命令を実行した輪郭 `contours` (1/64 画素、y は上向き) の濃さの像。
 ///
 /// # 契約
 /// - 拒む: 走査変換できない輪郭 ([`Scan::contour`]・[`Scan::spans`]) なら `None`
-/// - 後: [`image`] と同じ標本と列の数え方の濃さの像。灯りの無い輪郭は空の像 @test(sake::guests shellglyphs::the_default_host_matches_windows)
+/// - 後: [`image`] と同じ標本の濃さの像。背景に入る列は輪郭の横の範囲を [`sixth`] で丸めた画素の左右 1 画素外 (太字は重ねる分も) まで @test(sake::guests shellglyphs::the_default_host_matches_windows) @test(sake::guests tabtext::the_default_host_matches_windows)
 #[must_use]
 pub fn fitted_image(contours: &[Vec<Point>], dropout: Dropout, smear: Option<Smear>) -> Option<Image> {
     let right = i64::try_from(smear.map(|smear| smear.right).absent(Absent::Omitted, 0)).ok()?;
     let mut scan = Scan::filling(dropout);
     let across = contours.iter().flatten().map(|point| point.x);
-    let edges = across.clone().min().zip(across.max()).map(|(least, most)| (floor_div(least, 64).saturating_sub(1), ceil_div(most, 64).saturating_add(1).saturating_add(right)));
+    let edges = across.clone().min().zip(across.max()).map(|(least, most)| {
+        let (least, most) = (sixth(least), sixth(most));
+        (floor_div(least, ACROSS).saturating_sub(1), ceil_div(most, ACROSS).saturating_add(1).saturating_add(right))
+    });
     for contour in contours {
         let place = |point: &Point| Point { x: point.x.saturating_mul(ACROSS), y: point.y.saturating_mul(DOWN), on: point.on };
         scan.contour(&contour.iter().map(place).collect::<Vec<Point>>())?;
