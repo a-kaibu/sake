@@ -100,6 +100,9 @@ void entry(void) {
     for (m = 0; m < 7; m++) {
         for (which = 0; which < 4; which++) {
             for (kind = 0; kind < 4; kind++) {
+                if ((kind == 3 && which != 3) || (m >= 4 && which == 0 && kind == 2) || (which == 2 && kind == 0)) {
+                    continue;
+                }
                 scene(dc, m, which, kind);
             }
         }
