@@ -32,10 +32,14 @@ pub(super) enum Done {
     Double(u64),
     /// `abort` する。
     Abort,
+    /// libdispatch がプロセスを止める (`ud2`)。
+    Trap,
     /// スレッドを作る。
     Spawn(Spawned),
     /// 待つスレッドが終わっていない。
     Blocked,
+    /// 起こされるか、この時刻 (起動からのナノ秒) になるまで待つ。
+    Until(u64),
     /// 今のスレッドが終わる。
     Over,
     /// 他のスレッドに譲る。

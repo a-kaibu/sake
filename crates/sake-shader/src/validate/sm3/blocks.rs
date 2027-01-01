@@ -3,7 +3,8 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
-use super::super::{Fault, Place};
+use super::super::{Fault, Place, Stage};
+use super::dynamic::Looping;
 use super::labels::Label;
 
 /// 繰り返し (rep と loop) の入れ子の限り。
@@ -33,12 +34,15 @@ pub enum Block {
 /// 流れの覚え。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Blocks {
+    pub(super) stage: Stage,
     pub(super) open: Vec<Block>,
     pub(super) labels: Vec<Label>,
     /// 今の呼び出し先の番号 (本体なら無い)。
     pub(super) section: Option<u32>,
     /// ret の直後か。
     pub(super) returned: bool,
+    /// 開いている繰り返し。
+    pub(super) loops_open: Vec<Looping>,
 }
 
 /// 流れの命令の答え。
@@ -56,8 +60,9 @@ pub(super) fn stop(id: u32, text: &str) -> Moved {
     Moved::Stop(Fault::new(id, text.to_owned()))
 }
 
-pub(super) fn too_deep(id: u32, what: &str, most: usize) -> Moved {
-    let text = format!("Compiled code results in {what} depth that exceeds limit of {most} for target (vs_3_0). ");
+pub(super) fn too_deep(stage: Stage, id: u32, what: &str, most: usize) -> Moved {
+    let target = stage.pick("vs_3_0", "ps_3_0");
+    let text = format!("Compiled code results in {what} depth that exceeds limit of {most} for target ({target}). ");
     Moved::Stop(Fault::limit(Place::Instruction, id, text))
 }
 
@@ -66,8 +71,8 @@ impl Blocks {
     ///
     /// # 契約
     /// - 後: 本体の中で、何も開いていない @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
-    pub(super) const fn new() -> Blocks {
-        Blocks { open: Vec::new(), labels: Vec::new(), section: None, returned: false }
+    pub(super) const fn new(stage: Stage) -> Blocks {
+        Blocks { stage, open: Vec::new(), labels: Vec::new(), section: None, returned: false, loops_open: Vec::new() }
     }
 
     /// ret の直後か。
@@ -108,9 +113,10 @@ impl Blocks {
     /// - 後: 呼び出した所と合わせて四段を超えればやめる @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
     pub(super) fn repeat(&mut self, block: Block) -> Moved {
         if self.loops() >= MOST_LOOPS {
-            return too_deep(0x36A, "loop nesting", MOST_LOOPS);
+            return too_deep(self.stage, self.stage.pick(0x36A, 0x354), "loop nesting", MOST_LOOPS);
         }
         self.open.push(block);
+        self.loops_open.push(Looping::default());
         Moved::Done
     }
 
@@ -126,7 +132,7 @@ impl Blocks {
                 return Moved::Unmeasured;
             }
             let what = if dynamic { "dynamic 'if'/'endif' nesting" } else { "static 'if'/'endif' nesting" };
-            return too_deep(if dynamic { 0x18C } else { 0x36D }, what, MOST_IFS);
+            return too_deep(self.stage, if dynamic { self.stage.pick(0x18C, 0x359) } else { self.stage.pick(0x36D, 0x357) }, what, MOST_IFS);
         }
         self.open.push(Block::Branch { dynamic, other: false });
         Moved::Done
@@ -143,7 +149,7 @@ impl Blocks {
                 Moved::Done
             }
             Some(Block::Branch { .. }) => Moved::Unmeasured,
-            Some(Block::Repeat | Block::Counted) | None => stop(0x385, "'else' instruction does not match up to an 'if'. Aborting shader validation. "),
+            Some(Block::Repeat | Block::Counted) | None => stop(self.stage.pick(0x385, 0x37F), "'else' instruction does not match up to an 'if'. Aborting shader validation. "),
         }
     }
 
@@ -156,7 +162,7 @@ impl Blocks {
             self.open.pop();
             return Moved::Done;
         }
-        stop(0x34A, "'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. ")
+        stop(self.stage.pick(0x34A, 0x348), "'endif' instruction does not match up to an 'if' or 'else'. Aborting shader validation. ")
     }
 
     /// endrep か endloop で `block` を閉じる。
@@ -166,12 +172,13 @@ impl Blocks {
     pub(super) fn end_repeat(&mut self, block: Block) -> Moved {
         if self.open.last() == Some(&block) {
             self.open.pop();
+            self.loops_open.pop();
             return Moved::Done;
         }
         if block == Block::Repeat {
-            stop(0x347, "'endrep' instruction does not match up to a 'rep'. Aborting shader validation. ")
+            stop(self.stage.pick(0x347, 0x345), "'endrep' instruction does not match up to a 'rep'. Aborting shader validation. ")
         } else {
-            stop(0x340, "'endloop' instruction does not match up to an 'loop'. Aborting shader validation. ")
+            stop(self.stage.pick(0x340, 0x1EE), "'endloop' instruction does not match up to an 'loop'. Aborting shader validation. ")
         }
     }
 
@@ -207,28 +214,28 @@ impl Blocks {
         let shader = |id: u32, text: String| Fault::shader(id, text);
         let mut counted = Vec::new();
         if self.open.contains(&Block::Counted) {
-            counted.push(shader(0x38D, "End of shader reached and 'loop' construct was not completed with a 'endloop'. ".to_owned()));
+            counted.push(shader(self.stage.pick(0x38D, 0x389), "End of shader reached and 'loop' construct was not completed with a 'endloop'. ".to_owned()));
         }
         let mut branch = Vec::new();
         if self.open.iter().any(|block| matches!(block, Block::Branch { .. })) {
-            branch.push(shader(0x38E, "End of shader reached and 'if' construct was not completed with 'else'/'endif'. ".to_owned()));
+            branch.push(shader(self.stage.pick(0x38E, 0x38A), "End of shader reached and 'if' construct was not completed with 'else'/'endif'. ".to_owned()));
         }
         let mut calls = Vec::new();
         let (mut missing, mut unused) = (0_usize, 0_usize);
         for label in &self.labels {
             if !label.defined {
                 missing = missing.saturating_add(1);
-                calls.push(shader(0x376, format!("Subroutine with label #{} called, but never defined.", label.number)));
+                calls.push(shader(self.stage.pick(0x376, 0x374), format!("Subroutine with label #{} called, but never defined.", label.number)));
             }
         }
         for label in &self.labels {
             if !label.called && label.number != UNNAMED {
                 unused = unused.saturating_add(1);
-                calls.push(shader(0x379, format!("Subroutine label #{} never referenced.", label.number)));
+                calls.push(shader(self.stage.pick(0x379, 0x377), format!("Subroutine label #{} never referenced.", label.number)));
             }
         }
         if self.section.is_some() && !self.returned {
-            calls.push(shader(0x37C, "End of shader reached without 'ret' to terminate subroutine.".to_owned()));
+            calls.push(shader(self.stage.pick(0x37C, 0x37A), "End of shader reached without 'ret' to terminate subroutine.".to_owned()));
         }
         (missing < 2 && unused < 2).then(|| vec![counted, branch, calls])
     }

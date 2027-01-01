@@ -8,14 +8,15 @@ use crate::disk::Disk;
 use crate::end::{End, Signal, state};
 use crate::input::Input;
 use crate::machine::{Debuggee, Interrupted, Machine};
-use crate::signals::{Cause, Due, Fate, ProcessSignals, Queue, Sent, Signals};
+use crate::signals::{Cause, Due, Fate, Queue, Signals};
 use crate::errno::Errno;
 use crate::thread::Thread;
 use super::options::{Options, Memories, Step};
-use super::table::{self, Run, Task};
-use super::{Processes, failure, hear};
+use super::table::Task;
+use super::{Processes, failure};
 
 mod requests;
+mod tracing;
 
 /// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
 const AFTER_CALL: u32 = 1;
@@ -34,21 +35,6 @@ impl<M: Machine> Processes<M> {
         let Some(tracee) = &mut task.own.trace else { return Err(state("追われていないスレッドが追う側を待つ")) };
         tracee.halt(stop);
         Ok(Step::Traced(stop))
-    }
-
-    /// 表から外れているスレッド `task` を追う側を待って止め、追う側に SIGCHLD で知らせる。
-    pub(super) fn trace_halt(&mut self, task: Task<M::Cpu>, stop: Stop) {
-        let (thread, user) = (task.thread, task.own.user());
-        let ticks = sake_cpu::alu::low32(task.process.account.own.ticks());
-        let tracee = task.own.trace;
-        self.tasks.put(task, Run::Traced);
-        let Some(tracee) = tracee else { return };
-        let (code, status) = stop.child(tracee.options().marks_calls);
-        if let Some(leader) = self.tasks.leader(tracee.tracer())
-            && let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(leader)
-        {
-            hear(&mut held.handlers, &mut entry.strand.signals, Cause::Child { code, process: thread, user, status, ticks });
-        }
     }
 
     /// システムコールの入りで止まるスレッドなら、止める。
@@ -122,44 +108,6 @@ impl<M: Machine> Processes<M> {
         }
     }
 
-    /// 追われているスレッド `thread` に SIGKILL を送る。
-    pub(super) fn kill_tracee(&mut self, thread: u32, cause: Cause) {
-        if let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(thread) {
-            kill(&mut held.handlers, &mut entry.strand.signals, cause);
-        }
-    }
-
-    /// 終わるプロセス `pid` の追っていたスレッドを放す。PTRACE_O_EXITKILL なら SIGKILL を送る。
-    ///
-    /// # 契約
-    /// - 後: シグナルの停止に居たスレッドには、そのシグナルが届く @test(ptrace_behaves_like_linux)
-    /// - 失敗: 変えうる self — 途中まで放して止まる (実行は終わる)
-    pub(super) fn release_tracees(&mut self, pid: u32) -> Result<(), End> {
-        for thread in self.tasks.tracees(pid) {
-            self.abandon(thread)?;
-        }
-        Ok(())
-    }
-
-    /// 追う側の終わったスレッド `thread` を放す。
-    fn abandon(&mut self, thread: u32) -> Result<(), End> {
-        let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(thread) else { return Ok(()) };
-        let Some(tracee) = entry.strand.own.trace else { return Ok(()) };
-        if tracee.options().kills_on_exit {
-            kill(&mut held.handlers, &mut entry.strand.signals, Cause::Sent { process: 0, user: 0 });
-        }
-        Self::debuggee(&mut entry.strand.placed.cpu)?.step(None);
-        // (追う側が待って受け取った停止のシグナルは、もう残っていない)
-        if let Some(Stop::Signal(signal, origin)) = tracee.unreported() {
-            entry.strand.own.onward = Some(Onward::Deliver(signal, origin));
-        }
-        release(&mut entry.strand.own, &mut entry.strand.signals, tracee.stopped());
-        if entry.run == Run::Traced {
-            entry.run = Run::Ready;
-        }
-        Ok(())
-    }
-
     /// 追う側の再開が注ぎ込んだシグナルを扱う。
     fn onward(&self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, onward: Onward) -> Result<Option<Step>, End> {
         let (signal, origin) = match onward {
@@ -185,6 +133,8 @@ impl<M: Machine> Processes<M> {
                     Some(Step::Halt(signal))
                 }
             }
+            // (注ぎ込む動作に、加わる停止は無い)
+            Due::Traps(_) => return Err(state("注ぎ込んだシグナルが停止に加わる")),
             Due::Catch(signal, _) | Due::Reports(signal, _) => {
                 Self::settle_call(task, Some(Signals::restarts(&task.process.handlers, signal)));
                 let cause = match origin {
@@ -275,12 +225,4 @@ pub(super) fn release(own: &mut Thread, signals: &mut Signals, stop: Option<Stop
         own.entered = tracee.phase() == Phase::Entered;
     }
     signals.trace(false);
-}
-
-/// SIGKILL を送る。
-fn kill(handlers: &mut ProcessSignals, signals: &mut Signals, cause: Cause) {
-    // (SIGKILL は列に残らなくても届くので、送った結果はどれでもよい)
-    match signals.post(handlers, Signal::KILL, cause, Queue::Process) {
-        Sent::Ends | Sent::Passed | Sent::Full => {}
-    }
 }

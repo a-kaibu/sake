@@ -124,6 +124,19 @@ fn transformed_extent_matches_windows() {
 }
 
 proptest! {
+    /// 作った頂点の外側の符号は残らず状態の語に足され、全てが中なら「丸ごと外」のビットは消える。
+    #[test]
+    fn noting_codes_keeps_the_union(codes in prop::collection::vec(0u32..64, 1..6)) {
+        let mut executed = Executed::default();
+        executed.note(&codes);
+        let any = codes.iter().fold(0, |sum, code| sum | code);
+        prop_assert_eq!(executed.status() & 0x3f, any);
+        executed.note(&[0]);
+        prop_assert_eq!(executed.status(), 0x0100_0000 | any);
+        executed.set_status(7);
+        prop_assert_eq!(executed.status(), 7);
+    }
+
     /// 置き直した範囲の後に頂点を作らずに変換すると、箱は一画素ずつ広がるだけ。作った頂点はビューポートの中に残る。
     #[test]
     fn transforming_grows_the_set_box(left in 2i32..100, size in 0i32..50, again in 1usize..4) {

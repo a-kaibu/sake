@@ -11,10 +11,6 @@ use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 pub(crate) mod queued;
 mod dispatcher;
 mod send;
-mod window_proc;
-#[cfg(kani)]
-pub(crate) use window_proc::window_proc_target;
-pub(crate) use window_proc::{call_window_proc_a, call_window_proc_w};
 
 pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;

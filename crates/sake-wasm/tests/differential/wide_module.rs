@@ -15,10 +15,11 @@ use sake_wasm::wide::head::Head;
 use sake_wasm::wide::{MemoryPath, abi, answer, module, module_with_memory};
 use wasmi::{Caller, Engine, Linker, Memory, MemoryType, Module, Store, TypedFunc};
 
+mod inverted_comparison;
 mod rotation;
 
 /// ゲストの記憶の中の、領域の先頭 (その前は速い経路の表)。
-pub(super) const REGION: u32 = 0x4_0000;
+pub(super) const REGION: u32 = 0x8_0000;
 const _: () = assert!(TLB_SLOTS * WIDE_ENTRY_BYTES <= REGION);
 
 /// 速い経路の表に載せるもの。
@@ -99,7 +100,7 @@ impl<I: Arch<Word = u64, Cpu: Guest>> Loaded<I> {
         wasmparser::Validator::new().validate_all(&wasm).unwrap();
         let mut store = Store::new(engine, Host { ram: case.ram.clone(), code: (block.start, block.end), state: None, guest: None, calls: 0 });
         let state = Memory::new(&mut store, MemoryType::new(sake_wasm::abi::STATE_PAGES, None)).unwrap();
-        let guest = Memory::new(&mut store, MemoryType::new(8, None)).unwrap();
+        let guest = Memory::new(&mut store, MemoryType::new(REGION / 0x1_0000 + 4, None)).unwrap();
         (store.data_mut().state, store.data_mut().guest) = (Some(state), Some(guest));
         let memory = guest.data_mut(&mut store);
         memory[region()..][..case.ram.bytes.len()].copy_from_slice(&case.ram.bytes);

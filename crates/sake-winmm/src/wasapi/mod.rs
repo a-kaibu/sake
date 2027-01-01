@@ -1,5 +1,5 @@
 //! 音の終端 (MMDevice API) と WASAPI: 終端を列挙する物 (IMMDeviceEnumerator)・終端の集まり・終端・終端の名前の項目 ([`device`])、
-//! 共有モードのクライアントとその出力の面 ([`client`])。
+//! 共有モードのクライアントとその出力の面 ([`sake_winmm_core::wasapi::calls`])。
 //!
 //! 出力の終端は、仮想の音の装置があれば一つ、無ければ無い ([`Speakers`](sake::run::Speakers))。入力の終端は無い (waveInGetNumDevs も 0)。
 //!
@@ -9,9 +9,8 @@
 //! - 集まりは終端の、終端は開いた名前の項目の、出力の面はクライアントの参照を一つ持つ。
 
 mod objects;
-use self::objects::{thing, make};
+use self::objects::make;
 mod outside;
-mod client;
 pub(crate) mod pacer;
 pub mod vtables;
 
@@ -29,14 +28,6 @@ use sake::win::step::ended;
 use sake_winmm_core::wasapi::objects::{Face, Thing, Wanted};
 use sake::win::{Env, state};
 
-/// E_POINTER。
-const E_POINTER: u32 = 0x8000_4003;
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
-/// E_OUTOFMEMORY。
-const E_OUTOFMEMORY: u32 = 0x8007_000e;
-/// 掛け算の溢れ (HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW))。
-const ARITHMETIC_OVERFLOW: u32 = 0x8007_0216;
 
 /// 種類ごとの、主なポインタの仮想関数の表。
 const fn interface_of(thing: Thing) -> &'static Interface {
