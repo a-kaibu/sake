@@ -6137,21 +6137,6 @@ static const DWORD o_texcoord_vs20[] = {
     1, 0x0000FFFFu, /* end */
     0,
 };
-static const DWORD o_arithmetic_ps20_head[] = {
-    1, 0xFFFF0201u, /* ps_2_0 */
-    6, 0x05000051u, 0xA00F0000u, 0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u, /* def c0, 1,1,1,1 */
-    0,
-};
-static const DWORD o_sampling_ps20_head[] = {
-    1, 0xFFFF0201u, /* ps_2_0 */
-    3, 0x0200001Fu, 0x80000000u, 0xB0030000u, /* dcl t0.xy */
-    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u, /* dcl_2d s0 */
-    0,
-};
-static const DWORD o_instructions_vs20_head[] = {
-    1, 0xFFFE0201u, /* vs_2_0 */
-    0,
-};
 static const DWORD o_unwritten_vs20[] = {
     1, 0xFFFE0201u, /* vs_2_0 */
     3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl_position v0 */
@@ -6408,15 +6393,6 @@ static const DWORD o_relative_vs20[] = {
     4, 0x03000001u, 0x800F0000u, 0xA0E4212Cu, 0xB0000000u, /* mov r0, c[a0.x+300] */
     3, 0x02000001u, 0xC00F0000u, 0x80E40000u, /* mov oPos, r0 */
     1, 0x0000FFFFu, /* end */
-    0,
-};
-static const DWORD o_fill_ps20_head[] = {
-    1, 0xFFFF0201u, /* ps_2_0 */
-    6, 0x05000051u, 0xA00F0000u, 0x3F800000u, 0x3F800000u, 0x3F800000u, 0x3F800000u, /* def c0, 1,1,1,1 */
-    0,
-};
-static const DWORD o_fill_vs20_head[] = {
-    1, 0xFFFE0201u, /* vs_2_0 */
     0,
 };
 static const DWORD of_if_else[] = {
@@ -7236,10 +7212,6 @@ static const DWORD of_loop_ps20[] = {
     1, 0x0000FFFFu, /* end */
     0,
 };
-static const DWORD of_fill_head[] = {
-    1, 0xFFFE0201u, /* vs_2_0 */
-    0,
-};
 static const DWORD vx_long_254_head[] = {
     1, 0xFFFE0201u, /* 版 */
     3, 0x0200001Fu, 0x80000000u, 0x900F0000u, /* dcl v0 */
@@ -7858,9 +7830,6 @@ static const SM2SHADER SHADERS[] = {
     {"o_ports_vs20", o_ports_vs20},
     {"o_silent_vs20", o_silent_vs20},
     {"o_texcoord_vs20", o_texcoord_vs20},
-    {"o_arithmetic_ps20_head", o_arithmetic_ps20_head},
-    {"o_sampling_ps20_head", o_sampling_ps20_head},
-    {"o_instructions_vs20_head", o_instructions_vs20_head},
     {"o_unwritten_vs20", o_unwritten_vs20},
     {"o_same_target_vs20", o_same_target_vs20},
     {"o_scalar_vs20", o_scalar_vs20},
@@ -7879,8 +7848,6 @@ static const SM2SHADER SHADERS[] = {
     {"o_late_vs20", o_late_vs20},
     {"o_constant_vs20", o_constant_vs20},
     {"o_relative_vs20", o_relative_vs20},
-    {"o_fill_ps20_head", o_fill_ps20_head},
-    {"o_fill_vs20_head", o_fill_vs20_head},
     {"of_if_else", of_if_else},
     {"of_if_plain", of_if_plain},
     {"of_if_only", of_if_only},
@@ -7960,6 +7927,5 @@ static const SM2SHADER SHADERS[] = {
     {"of_label_last", of_label_last},
     {"of_call_ps20", of_call_ps20},
     {"of_loop_ps20", of_loop_ps20},
-    {"of_fill_head", of_fill_head},
 };
 #define SHADER_COUNT (sizeof SHADERS / sizeof SHADERS[0])

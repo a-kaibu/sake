@@ -15,13 +15,13 @@ impl Vertex {
         // aL の相対の番地は、loop の中か、全ての呼び出しが loop の中の呼び出し先でだけ読める (loop_outside・call_aL)。
         let outside = if operands.iter().skip(1).any(|&word| word == LOOP_COUNTER) { self.counter()? } else { Vec::new() };
         let shape = self.edition.shape(opcode)?;
-        let (target, sources) = parts(operands, shape.sources, self.edition == Edition::Two)?;
+        let (target, sources) = parts(operands, shape.sources, self.edition != Edition::One)?;
         self.slots = self.slots.saturating_add(shape.slots);
         self.beyond |= sources.iter().any(|source| source.register.file == File::Constant && !source.relative && source.register.index > 255);
         if target.saturate {
             let text = "Reserved bit(s) set in destination parameter token!  Aborting validation.".to_owned();
             let stop = Step::Stop(Fault { place: Place::Word, limit: false, id: 0x133, text });
-            return (self.edition == Edition::Two).then_some(stop);
+            return (self.edition != Edition::One).then_some(stop);
         }
         let [same, mask] = macro_faults(MACROS, opcode, target, &sources);
         let mut rules = vec![same, mask, self.ports(&sources)?, self.scalars(opcode, &sources)?];
@@ -40,7 +40,7 @@ impl Vertex {
     /// # 契約
     /// - 拒む: vs_1_1 で二つ以上の違うものを読むか、相対の番地と別の定数を一緒に読めば `None`
     /// - 後: 二つ以上の違う定数か入力を読めばその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    fn ports(&self, sources: &[Source]) -> Option<Vec<Fault>> {
+    pub(super) fn ports(&self, sources: &[Source]) -> Option<Vec<Fault>> {
         let (constants, inputs) = (distinct(sources, |file| file == File::Constant), distinct(sources, |file| file == File::Input));
         let relative = sources.iter().filter(|source| source.relative).count();
         let direct = sources.iter().filter(|source| source.register.file == File::Constant && !source.relative).count();
@@ -49,8 +49,8 @@ impl Vertex {
         }
         match (constants > 1, inputs > 1, self.edition) {
             (false, false, _) => Some(Vec::new()),
-            (true, false, Edition::Two) => Some(vec![Fault::new(0x189, format!("{constants} different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. (There is one exception: this rule does not apply to the SINCOS instruction.)"))]),
-            (false, true, Edition::Two) => Some(vec![Fault::new(0x188, format!("{inputs} different input registers (v#) read by instruction.  Max. different input registers readable per instruction is 1. "))]),
+            (true, false, Edition::Two | Edition::Extended) => Some(vec![Fault::new(0x189, format!("{constants} different constant registers (c#) read by instruction.  Max. different constant registers readable per instruction is 1. (There is one exception: this rule does not apply to the SINCOS instruction.)"))]),
+            (false, true, Edition::Two | Edition::Extended) => Some(vec![Fault::new(0x188, format!("{inputs} different input registers (v#) read by instruction.  Max. different input registers readable per instruction is 1. "))]),
             (true, true, _) | (_, _, Edition::One) => None,
         }
     }
@@ -64,7 +64,7 @@ impl Vertex {
         let mixed = sources.iter().filter(|source| !source.replicated()).count();
         match (Edition::scalar_name(opcode), mixed, self.edition) {
             (None, _, _) | (Some(_), 0, _) => Some(Vec::new()),
-            (Some(name), 1, Edition::Two) => Some(vec![Fault::new(0x31A, format!("{name} requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)"))]),
+            (Some(name), 1, Edition::Two | Edition::Extended) => Some(vec![Fault::new(0x31A, format!("{name} requires replicate swizzle for source parameter(s) in order to select component. i.e. .x | .y | .z | .w (or rgba equivalent)"))]),
             (Some(_), _, _) => None,
         }
     }

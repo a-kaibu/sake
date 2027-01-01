@@ -6,6 +6,7 @@ use super::registers::{File, Source, Target, plural, starred};
 use super::vertex::Edition;
 use super::{CRS, DCL, DEF, CALL, ENDIF, ENDLOOP, IF, LABEL, LOOP, RET, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
 mod compute;
+mod texture;
 
 /// 写す mov。
 const MOV: u32 = 0x01;
@@ -24,18 +25,18 @@ const NAMES: [&str; 4] = ["r/x/0", "g/y/1", "b/z/2", "a/w/3"];
 const MACROS: MacroIds = MacroIds { lrp: 0x2FD, pow: 0x1A5, nrm: 0xE1, nrm_mask: 0xC2, crs: 0x1A2, crs_mask: 0x1A4 };
 /// 標本した値を座標にして標本できる深さ。
 const DEEPEST: u32 = 4;
-/// 使える算術の命令の枠。
-const MOST_ARITHMETIC: u32 = 64;
 /// 使える標本の命令。
 const MOST_SAMPLES: u32 = 32;
 
-/// 算術の命令 `opcode` の形。
+/// ps の版 `profile` の算術の命令 `opcode` の形。
 ///
 /// # 契約
 /// - 拒む: 規則を持たない命令なら `None`
 /// - 後: 命令の形 @test(sake::guests d3d9rule::the_default_host_matches_windows)
-const fn shape(opcode: u32) -> Option<Shape> {
+const fn shape(profile: Profile, opcode: u32) -> Option<Shape> {
     let (sources, reads, slots) = match opcode {
+        0x14 if matches!(profile, Profile::Extended) => (2, Reads::Four, 4),
+        0x17 if matches!(profile, Profile::Extended) => (2, Reads::Three, 3),
         MOV | 0x13 | 0x23 => (1, Reads::Same, 1),
         0x02 | 0x05 | 0x0A | 0x0B => (2, Reads::Same, 1),
         0x04 | 0x58 => (3, Reads::Same, 1),
@@ -75,11 +76,68 @@ struct Temp {
     depth: u32,
 }
 
-/// 検査している ps_2_0 のシェーダー。
+/// ピクセルシェーダーの版。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum Profile {
+    /// ps_2_0。
+    #[default]
+    Two,
+    /// ps_2_x (流れの命令と述語と標本は `extended` が見る)。
+    Extended,
+}
+
+impl Profile {
+    /// 一時レジスタの最後の番号。
+    ///
+    /// # 契約
+    /// - 後: ps_2_x は 31、ps_2_0 は 11 @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
+    const fn last_temp(self) -> u32 {
+        match self {
+            Profile::Two => 11,
+            Profile::Extended => 31,
+        }
+    }
+
+    /// 誤りの文に出る版の名前。
+    ///
+    /// # 契約
+    /// - 後: 版の名前 @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
+    const fn target(self) -> &'static str {
+        match self {
+            Profile::Two => "ps_2_0",
+            Profile::Extended => "ps_2_x",
+        }
+    }
+
+    /// 使える算術の命令の枠。
+    ///
+    /// # 契約
+    /// - 後: ps_2_x は 512、ps_2_0 は 64 @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
+    const fn most_arithmetic(self) -> u32 {
+        match self {
+            Profile::Two => 64,
+            Profile::Extended => 512,
+        }
+    }
+}
+
+/// 深さ (oDepth) へ書く決まり。
+///
+/// # 契約
+/// - 拒む: 一つの成分を並べた元の mov で全ての成分を書く形でなければ `None`
+/// - 後: 誤りは無い @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
+fn write_depth(opcode: u32, target: Target, sources: &[Source]) -> Option<Vec<Fault>> {
+    let scalar = opcode == MOV && target.register.index == 0 && target.mask == 15 && !target.saturate;
+    (scalar && sources.iter().all(Source::replicated)).then(Vec::new)
+}
+
+/// 検査している ps_2_0 と ps_2_x のシェーダー。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Pixel20 {
+    /// 版。
+    pub profile: Profile,
     /// 一時レジスタ。
-    temps: [Temp; 12],
+    temps: [Temp; 32],
     /// 宣言した座標 t の成分。
     coordinates: [u32; 8],
     /// 宣言した色 v の成分。
@@ -101,6 +159,14 @@ pub struct Pixel20 {
 }
 
 impl Pixel20 {
+    /// まだ命令の無い ps_2_x のシェーダー。
+    ///
+    /// # 契約
+    /// - 後: 版が ps_2_x で、何も書いても宣言してもいない @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
+    pub(super) fn extended() -> Pixel20 {
+        Pixel20 { profile: Profile::Extended, ..Pixel20::default() }
+    }
+
     /// 命令 `opcode` を検査して覚える。
     ///
     /// # 契約
@@ -209,7 +275,7 @@ impl Pixel20 {
         let index = source.register.index;
         let at = usize::try_from(index).ok()?;
         let (held, most) = match source.register.file {
-            File::Temp => (self.temps.get(at).map(|temp| temp.written), 11),
+            File::Temp => (self.temps.get(at).map(|temp| temp.written).filter(|_| index <= self.profile.last_temp()), self.profile.last_temp()),
             File::Input => (self.colors.get(at).copied(), 1),
             File::Constant => ((index < 32).then_some(15), 31),
             File::Address => (Some(*self.coordinates.get(at)?), 7),
@@ -219,8 +285,10 @@ impl Pixel20 {
         let Some(held) = held else {
             return Some(vec![Fault::new(0xC8, format!("{} Invalid register number: {index}. Max allowed for this type is {most}.", position?))]);
         };
+        // ps_2_x は書いていない一時レジスタを報告しない (single_ps20)。
+        let unchecked = self.profile == Profile::Extended && source.register.file == File::Temp;
         let missing = source.components(reads.places(mask)) & !held;
-        if missing == 0 {
+        if missing == 0 || unchecked {
             return Some(Vec::new());
         }
         if self.doubtful || matches!(reads, Reads::Within(_)) {
@@ -230,7 +298,7 @@ impl Pixel20 {
         Some(vec![match source.register.file {
             File::Address | File::Input => {
                 let name = if source.register.file == File::Address { 't' } else { 'v' };
-                Fault::new(0x222, format!("Component{plural} of register {name}{index} being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in ps_2_0. Undeclared component{plural}(*) being read: {list}"))
+                Fault::new(0x222, format!("Component{plural} of register {name}{index} being read, but not declared. v# and t# registers must be declared using a dcl statement (down to the component level) in {}. Undeclared component{plural}(*) being read: {list}", self.profile.target()))
             }
             File::Temp | File::Constant | File::Raster | File::Color | File::Texcoord | File::Integer | File::Pixel | File::Depth | File::Sampler | File::Boolean | File::Misc => Fault::new(0xCC, format!("Read of uninitialized component{plural}(*) in r{index}: {list}")),
         }])
@@ -242,13 +310,14 @@ impl Pixel20 {
     /// - 拒む: 一時レジスタでなければ `None`
     /// - 後: 書いた成分と深さを覚え、番号が範囲の外ならその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, Target, u32) -> Option<Vec<Fault>>)]
-    fn write(&mut self, target: Target, depth: u32) -> Option<Vec<Fault>> {
+    pub(super) fn write(&mut self, target: Target, depth: u32) -> Option<Vec<Fault>> {
         let index = target.register.index;
         if target.register.file != File::Temp {
             return None;
         }
-        let Some(temp) = usize::try_from(index).ok().and_then(|at| self.temps.get_mut(at)) else {
-            return Some(vec![Fault::new(0xCF, format!("Invalid destination register number: {index}. Max allowed for this register type is 11."))]);
+        let last = self.profile.last_temp();
+        let Some(temp) = usize::try_from(index).ok().filter(|_| index <= last).and_then(|at| self.temps.get_mut(at)) else {
+            return Some(vec![Fault::new(0xCF, format!("Invalid destination register number: {index}. Max allowed for this register type is {last}."))]);
         };
         *temp = Temp { written: temp.written | target.mask, depth: temp.depth.max(depth) };
         Some(Vec::new())
@@ -279,7 +348,8 @@ impl Pixel20 {
         if faults.len() > 1 {
             return None;
         }
-        self.output |= opcode == MOV;
+        // ps_2_x は mov でない書き込みも書いたことにする (output_ps20)。
+        self.output |= opcode == MOV || self.profile == Profile::Extended;
         Some(faults)
     }
 
@@ -288,13 +358,22 @@ impl Pixel20 {
     /// # 契約
     /// - 後: 色を書いていないか、枠の数の限りを超えればその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
     pub(super) fn finish(&self) -> Step {
-        let (arithmetic, samples) = (self.arithmetic, self.samples);
+        let (arithmetic, samples, target) = (self.arithmetic, self.samples, self.profile.target());
+        let most = self.profile.most_arithmetic();
         let rule = |broken: bool, fault: Fault| if broken { vec![fault] } else { Vec::new() };
-        Step::gather(vec![
-            rule(!self.output, Fault::shader(0x195, "Pixel shader must minimally write to oC0 (with a mov instruction).".to_owned())),
-            rule(arithmetic > MOST_ARITHMETIC, Fault::limit(Place::Shader, 0x260, format!("Compiled shader code uses too many arithmetic instruction slots ({arithmetic}). Max. allowed by the target (ps_2_0) is {MOST_ARITHMETIC}."))),
-            rule(samples > MOST_SAMPLES, Fault::limit(Place::Shader, 0xE9, format!("Compiled shader code has has many operations that use the texture unit ({samples}). Max. allowed by the target (ps_2_0) is {MOST_SAMPLES}."))),
-        ])
+        let output = rule(!self.output, Fault::shader(0x195, "Pixel shader must minimally write to oC0 (with a mov instruction).".to_owned()));
+        let long = rule(arithmetic > most, Fault::limit(Place::Shader, 0x260, format!("Compiled shader code uses too many arithmetic instruction slots ({arithmetic}). Max. allowed by the target ({target}) is {most}.")));
+        if self.profile == Profile::Two {
+            let sampled = rule(samples > MOST_SAMPLES, Fault::limit(Place::Shader, 0xE9, format!("Compiled shader code has has many operations that use the texture unit ({samples}). Max. allowed by the target ({target}) is {MOST_SAMPLES}.")));
+            return Step::gather(vec![output, long, sampled]);
+        }
+        let all = arithmetic.saturating_add(samples);
+        // ps_2_x の標本だけの限りは測っていない。
+        if samples > MOST_SAMPLES || (all > most && arithmetic <= most) {
+            return Step::Unmeasured;
+        }
+        let mut long = long;
+        long.extend(rule(all > most, Fault::limit(Place::Shader, 0x261, format!("Compiled shader code uses too many instruction slots ({all}). Max. allowed by the target ({target}) is {most}."))));
+        Step::gather(vec![output, long])
     }
 }
-

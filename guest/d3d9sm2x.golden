@@ -2212,21 +2212,6 @@ o_texcoord_vs20
   report file=shader.txt line=0x00000003 flags=0x00000002 id=0x00000176 context=0x00000001 Invalid dest reg num: 8. Max allowed for this reg type is 7.
   report file=shader.txt line=0x00000004 flags=0x00000002 id=0x00000176 context=0x00000001 Invalid dest reg num: 2. Max allowed for this reg type is 1.
  end=0x80004005
-o_arithmetic_ps20_head
- create=0x8876086c
- begin=0x00000000
-  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000f3 context=0x00000001 Shader missing end token.
- end=0x80004005
-o_sampling_ps20_head
- create=0x8876086c
- begin=0x00000000
-  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000f3 context=0x00000001 Shader missing end token.
- end=0x80004005
-o_instructions_vs20_head
- create=0x8876086c
- begin=0x00000000
-  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000f3 context=0x00000001 Shader missing end token.
- end=0x80004005
 o_unwritten_vs20
  create=0x8876086c
  begin=0x00000000
@@ -2357,16 +2342,6 @@ o_relative_vs20
  create=0x00000000
  begin=0x00000000
  end=0x00000000
-o_fill_ps20_head
- create=0x8876086c
- begin=0x00000000
-  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000f3 context=0x00000001 Shader missing end token.
- end=0x80004005
-o_fill_vs20_head
- create=0x8876086c
- begin=0x00000000
-  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000f3 context=0x00000001 Shader missing end token.
- end=0x80004005
 of_if_else
  create=0x00000000
  begin=0x00000000
@@ -2824,11 +2799,6 @@ of_loop_ps20
  begin=0x00000000
   report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_x pixel shader.
   report file=shader.txt line=0x00000003 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_x pixel shader.
- end=0x80004005
-of_fill_head
- create=0x8876086c
- begin=0x00000000
-  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000f3 context=0x00000001 Shader missing end token.
  end=0x80004005
 vx_long_254
  create=0x00000000
