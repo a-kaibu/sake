@@ -20,8 +20,14 @@
 //! 測っていない使い方 (無いウィンドウ、別のスレッドのウィンドウ、[`super::super::reshape::reframe_case`] の拒む見えるウィンドウ、枠を測っていない様式 (子の
 //! ウィンドウなど)) は `Unsupported`。
 
+mod in_place;
+
+pub(crate) use in_place::inactive_row;
+use in_place::{covers_screen, reframable_in_place};
 use sake::win::args::Hmenu;
 use crate::cases::User32Case;
+use crate::family::WS_CHILD;
+use crate::frame::WS_POPUP;
 use sake::win::ctx::Ctx;
 use crate::User;
 use crate::{Hwnd, Window};
@@ -33,8 +39,6 @@ use sake::end::End;
 use sake::win::api::{Api, At, FALSE, TRUE, unsupported};
 use sake::win::error::WinError;
 use sake::win::Reply;
-use crate::family::WS_CHILD;
-use crate::frame::WS_POPUP;
 
 /// ウィンドウのメニューを替える関数。
 pub static APIS: [Api; 2] = [
@@ -145,56 +149,6 @@ fn steps(hwnd: Hwnd, client: crate::Rect, reframe: Reframe, painted: Option<Vec<
     steps.extend(painted.into_iter().flatten());
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after, flags: placed, since: client }, Check::Nothing));
     steps
-}
-
-/// 枠を描き直す形を測った、前面のアプリの後ろにあってもよい見えるウィンドウか: 呼んだスレッドの活性の、題名の欄とメニューの行のある
-/// ポップアップで、もうアイコンを尋ねていて、見える子が無い (体験版 4025 の初めての起動、guest/drawbar.golden)。
-///
-/// # 契約
-/// - 後: 上の形なら真 @test(sake::guests drawbar::the_default_host_matches_windows)
-fn frame_redrawn(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
-    let user = ctx.dll();
-    user.window(hwnd).is_some_and(|window| {
-        let form = window.style & (WS_CHILD | WS_POPUP) == WS_POPUP && captioned(window.style) && super::init::has_row(user, Hwnd(hwnd));
-        let settled = window.visible() && user.caption_icons.of(Hwnd(hwnd)).asked() && user.desktop.activation.active() == Some(Hwnd(hwnd));
-        window.thread == at.thread && form && settled && !window.children.iter().any(|child| user.window(child.0).is_some_and(super::super::Window::visible))
-    })
-}
-
-/// 枠 (メニューの行を含む) の点が画面に一つも無い、呼んだスレッドの見えるウィンドウで、枠を変えてもアイコンを尋ねないか。描き直す
-/// 枠が無いので、隠れたウィンドウと同じく WM_NCPAINT も WM_ERASEBKGND も送らない (画面の全体へ広げた体験版 2199 の
-/// ウィンドウ、guest/fullwin.golden の widebar。枠もメニューも無い全画面の体験版 4025 のポップアップ、guest/fulldraw.golden の bar)。
-///
-/// # 契約
-/// - 後: 上の形で、メニューがあるか題名の欄の無いものなら真 @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fulldraw::the_default_host_matches_windows)
-fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
-    ctx.dll().window(hwnd).is_some_and(|window| {
-        let measured = if ctx.dll().bars.has(Hwnd(hwnd)) { ctx.dll().caption_icons.of(Hwnd(hwnd)).asked() } else { !captioned(window.style) };
-        window.thread == at.thread && window.visible() && measured && super::super::grow::frame_hidden(window, ctx.dll().desktop.screen())
-    })
-}
-
-/// 画面の全体にした、題名の欄もメニューも無い、呼んだスレッドの見えるウィンドウか (全画面の装置の窓。クライアントに前の枠の幅が
-/// 残っていて、取り出した知らせで枠を計算し直す。guest/d3d8full.golden の accepted)。
-///
-/// # 契約
-/// - 後: 上の形なら真 @test(sake::guests d3d8full::the_default_host_matches_windows)
-fn covers_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
-    let screen = super::super::desktop::desktop_rect(ctx.dll().desktop.screen());
-    ctx.dll().window(hwnd).is_some_and(|window| window.thread == at.thread && window.visible() && !ctx.dll().bars.has(Hwnd(hwnd)) && !captioned(window.style) && window.window == screen)
-}
-
-/// ウィンドウ `hwnd` の枠を、渡した位置のまま [`MENU_REFRAME`] の形で変えられるか確かめる。
-///
-/// # 契約
-/// - 拒む: 枠の見えない見えるウィンドウ ([`framed_off_screen`])・枠を描き直すポップアップ ([`frame_redrawn`])・画面の全体にしたウィンドウ ([`covers_screen`]) の他の、[`framable`] の拒むウィンドウなら `End`
-/// - 後: 枠を変える列を始められる @test(sake::guests fulldraw::the_default_host_matches_windows) @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
-fn reframable_in_place(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
-    let at = ctx.at();
-    if framed_off_screen(ctx, at, hwnd) || frame_redrawn(ctx, at, hwnd) || covers_screen(ctx, at, hwnd) {
-        return Ok(());
-    }
-    framable(ctx, api, at, hwnd)
 }
 
 /// 枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・(描き直すなら WM_NCPAINT・WM_ERASEBKGND・) WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU、

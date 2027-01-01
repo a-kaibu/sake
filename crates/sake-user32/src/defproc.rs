@@ -502,11 +502,11 @@ fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result
 
 /// メニューの行のある見えるウィンドウの WM_NCPAINT の既定の処理: 全体 (wParam 1) を描くときも領域を描くとき (メニューの行が
 /// 領域の外でも。guest/fullwin.golden の widen) も、活性のウィンドウなら活性の色でメニューの行を描いて 0 (Windows 実機
-/// guest/showframed.golden。前面でない活性のウィンドウも活性の色)。
+/// guest/showframed.golden。前面でない活性のウィンドウも活性の色。持ち主にした箱の後ろの持ち主は非活性の色)。
 ///
 /// # 契約
 /// - 前: `handle` はメニューの行のある見えるウィンドウ @caller
-/// - 拒む: wParam が 1 でも領域のハンドルでもない、活性でないウィンドウ、[`super::menu::draw_steps`] の拒むものなら `End`
+/// - 拒む: wParam が 1 でも領域のハンドルでもない、[`super::menu::set::inactive_row`] の拒むウィンドウ、[`super::menu::draw_steps`] の拒むものなら `End`
 /// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
@@ -514,10 +514,8 @@ pub(super) fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hand
     if wparam != 1 && !super::needs::is_region(ctx, wparam) {
         return Err(unsupported(api, User32Case::PartialNcPaintWithMenu));
     }
-    if ctx.dll().desktop.activation.active() != Some(handle) {
-        return Err(unsupported(api, User32Case::NcPaintInactiveWithMenu));
-    }
-    let steps = super::menu::draw_steps(ctx, handle, false)?;
+    let inactive = super::menu::set::inactive_row(ctx, api, handle)?;
+    let steps = super::menu::draw_steps(ctx, handle, inactive)?;
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }
 
