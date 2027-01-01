@@ -86,14 +86,14 @@ pub const fn restored(style: u32) -> u32 {
 }
 
 /// ウィンドウの枠の幅を決める様式。最大化した、大きさを変える枠と題名の欄のあるウィンドウの枠は、最大化の前と同じ幅で、画面の
-/// 外へはみ出る (Windows 実機 guest/maxbar.golden)。
+/// 外へはみ出る。無効にしても枠の幅は変わらない (Windows 実機 guest/maxbar.golden)。
 ///
 /// # 契約
-/// - 後: WS_VSCROLL・WS_HSCROLL を外し、WS_CAPTION と WS_THICKFRAME があれば WS_MAXIMIZE も外す @test(removed_bits_are_the_only_change) @test(sake::guests maxbar::the_default_host_matches_windows)
+/// - 後: WS_VSCROLL・WS_HSCROLL・WS_DISABLED を外し、WS_CAPTION と WS_THICKFRAME があれば WS_MAXIMIZE も外す @test(removed_bits_are_the_only_change) @test(sake::guests maxbar::the_default_host_matches_windows)
 #[must_use]
 pub const fn framing(style: u32) -> u32 {
     let sizing = WS_CAPTION | WS_THICKFRAME;
-    let bare = without_bars(style);
+    let bare = disabled(without_bars(style), false);
     if bare & sizing == sizing { bare & !WS_MAXIMIZE } else { bare }
 }
 
