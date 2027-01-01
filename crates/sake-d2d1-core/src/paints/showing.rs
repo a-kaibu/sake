@@ -1,5 +1,7 @@
 //! 装置の文脈の DrawBitmap。DXGI の面のビットマップは、描く前に面の画素をホストに読ませる。
 
+use core::marker::PhantomData;
+
 use sake_save::Save;
 use sake_vector::real::Real;
 use sake_winapi::args::{ComObject, EnumNumber};
@@ -63,30 +65,52 @@ fn shown(painter: Painter<'_>, showing: Showing) -> Result<Step<Wanting, Showing
     drawn.map(Step::Done)
 }
 
-/// 面の画素が要れば読ませ、要らなければすぐに描く。
-fn asked(painter: Painter<'_>, this: u32, bitmap: u32, showing: Showing) -> Result<Step<Wanting, Showing>, Halt> {
-    if painter.painting.surfaced(this, bitmap).map_err(refused)? {
-        Ok(Step::Ask(Wanting::Snapshot(bitmap), showing))
-    } else {
-        shown(painter, showing)
+/// DrawBitmap の一つの形の引数。
+pub trait Call {
+    /// 画素を読んだ後に描く呼び出し。
+    fn showing(self) -> Showing;
+}
+
+impl Call for Plainly {
+    fn showing(self) -> Showing {
+        let (this, bitmap, place, opacity, sampling, source) = self;
+        Showing::Plain { this: this.0, bitmap: bitmap.0, places: [place.get(), source.get()], opacity, sampling: sampling.0 }
     }
 }
+
+impl Call for Interpolated {
+    fn showing(self) -> Showing {
+        let (this, bitmap, place, opacity, mode, source, view) = self;
+        Showing::Interpolated { this: this.0, bitmap: bitmap.0, places: [place.get(), source.get(), view.get()], opacity, mode: mode.0 }
+    }
+}
+
+/// 引数が `A` の形の、装置の文脈の DrawBitmap。
+pub struct Drawn<A>(PhantomData<A>);
 
 /// ID2D1RenderTarget::DrawBitmap (装置の文脈)。
-pub struct DrawBitmap;
+pub type DrawBitmap = Drawn<Plainly>;
 
-impl Operation for DrawBitmap {
-    type Args = Plainly;
+/// ID2D1DeviceContext::DrawBitmap。
+pub type DrawInterpolatedBitmap = Drawn<Interpolated>;
+
+impl<A: Call + sake_winapi::portable::PortableArgs> Operation for Drawn<A> {
+    type Args = A;
     type State<'a> = Painter<'a>;
     type Ask = Wanting;
     type Next = Showing;
 
     /// # 契約
-    /// - 拒む: [`draw_bitmap`] の拒むものと、描く先と同じ面のビットマップ
-    /// - 後: 面のビットマップは画素を読ませてから、他はすぐに [`draw_bitmap`] @test(sake::guests d2doff::the_default_host_matches_windows)
-    fn start(painter: Painter<'_>, (this, bitmap, place, opacity, sampling, source): Plainly) -> Result<Step<Wanting, Showing>, Halt> {
-        let showing = Showing::Plain { this: this.0, bitmap: bitmap.0, places: [place.get(), source.get()], opacity, sampling: sampling.0 };
-        asked(painter, this.0, bitmap.0, showing)
+    /// - 拒む: [`draw_bitmap`] と [`draw_interpolated_bitmap`] の拒むものと、描く先と同じ面の別のビットマップ
+    /// - 後: 面のビットマップは画素を読ませてから、他はすぐに描く @test(sake::guests d2doff::the_default_host_matches_windows)
+    fn start(painter: Painter<'_>, args: A) -> Result<Step<Wanting, Showing>, Halt> {
+        let showing = args.showing();
+        let (this, bitmap) = showing.parties();
+        if painter.painting.surfaced(this, bitmap).map_err(refused)? {
+            Ok(Step::Ask(Wanting::Snapshot(bitmap), showing))
+        } else {
+            shown(painter, showing)
+        }
     }
 
     /// # 契約
@@ -96,26 +120,11 @@ impl Operation for DrawBitmap {
     }
 }
 
-/// ID2D1DeviceContext::DrawBitmap。
-pub struct DrawInterpolatedBitmap;
-
-impl Operation for DrawInterpolatedBitmap {
-    type Args = Interpolated;
-    type State<'a> = Painter<'a>;
-    type Ask = Wanting;
-    type Next = Showing;
-
-    /// # 契約
-    /// - 拒む: [`draw_interpolated_bitmap`] の拒むものと、描く先と同じ面のビットマップ
-    /// - 後: 面のビットマップは画素を読ませてから、他はすぐに [`draw_interpolated_bitmap`] @test(sake::guests d2doff::the_default_host_matches_windows)
-    fn start(painter: Painter<'_>, (this, bitmap, place, opacity, mode, source, view): Interpolated) -> Result<Step<Wanting, Showing>, Halt> {
-        let showing = Showing::Interpolated { this: this.0, bitmap: bitmap.0, places: [place.get(), source.get(), view.get()], opacity, mode: mode.0 };
-        asked(painter, this.0, bitmap.0, showing)
-    }
-
-    /// # 契約
-    /// - 後: 読んだ画素で描く @test(sake::guests d2doff::the_default_host_matches_windows)
-    fn resume(painter: Painter<'_>, next: Showing, _: Replied) -> Result<Step<Wanting, Showing>, Halt> {
-        shown(painter, next)
+impl Showing {
+    /// 描画先とビットマップ。
+    const fn parties(self) -> (u32, u32) {
+        match self {
+            Showing::Plain { this, bitmap, .. } | Showing::Interpolated { this, bitmap, .. } => (this, bitmap),
+        }
     }
 }

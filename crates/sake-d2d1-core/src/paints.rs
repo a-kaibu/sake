@@ -33,7 +33,7 @@ pub use layers::push_layer;
 pub use lines::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 pub use rules::{Renderer, draw_strikethrough, draw_underline};
 pub use pictures::{draw_bitmap, draw_image, draw_interpolated_bitmap, pop_layer, spread};
-pub use showing::{DrawBitmap, DrawInterpolatedBitmap, Showing};
+pub use showing::{Call, DrawBitmap, DrawInterpolatedBitmap, Drawn, Showing};
 
 /// D2DERR_INCOMPATIBLE_BRUSH_TYPES。
 const INCOMPATIBLE_BRUSHES: u32 = 0x8899_0018;

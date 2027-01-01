@@ -84,6 +84,10 @@ pub(super) fn readable(dll: &D2d1, this: u32, bitmap: u32) -> Result<bool, D2d1C
         Thing::Target(target) => target.place.bitmap(),
         Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => None,
     };
+    // 描く先そのものは、描く方法が誤りを覚える。
+    if bound == Some(bitmap) {
+        return Ok(false);
+    }
     let target = bound.and_then(|at| shared(dll, at));
     if held.options & CANNOT_DRAW != 0 || target.is_some_and(|target| target.surface == held.surface) {
         return Err(D2d1Case::SurfacePixels);
