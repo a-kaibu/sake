@@ -22,6 +22,7 @@ IMPORT BOOL WINAPI ValidateRect(HWND hwnd, const RECT *rect);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT BOOL WINAPI DeleteObject(HANDLE object);
+IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
 
 #define POPUP 0x80000000u
 
@@ -168,6 +169,9 @@ void entry(void) {
     at("outside", 250, 220);
     updates("after-rect");
     settle();
+    InvalidateRect(front, NULL, FALSE);
+    updates("invalidated");
+    settle();
 
     set("set-redraw", front, rect_region(20, 20, 120, 90), TRUE);
     updates("after-redraw");
@@ -249,6 +253,15 @@ void entry(void) {
     settle();
     set("child-null", child, NULL, TRUE);
     updates("after-child-null");
+    settle();
+
+    set("child-again", child, rect_region(0, 0, 30, 20), TRUE);
+    settle();
+    InvalidateRect(child, NULL, FALSE);
+    updates("invalidated-child");
+    settle();
+    InvalidateRect(front, NULL, FALSE);
+    updates("invalidated-parent");
     settle();
 
     logging = 0;
