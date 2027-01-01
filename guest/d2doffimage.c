@@ -11,7 +11,6 @@ static void *texture, *screen, *offscreen;
 
 static const DWORD black[4] = {ZERO, ZERO, ZERO, 0x3F800000u};
 static const DWORD red[4] = {0x3F800000u, ZERO, ZERO, 0x3F800000u};
-static const DWORD green[4] = {ZERO, 0x3F800000u, ZERO, 0x3F800000u};
 static const DWORD shifted[2] = {0x40000000u, 0x3F800000u};
 static const DWORD blue[4] = {ZERO, ZERO, 0x3F800000u, 0x3F000000u};
 
