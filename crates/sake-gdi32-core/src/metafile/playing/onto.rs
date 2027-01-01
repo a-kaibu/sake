@@ -4,9 +4,9 @@
 use sake_geom::{Point, Rect, Size};
 use sake_kernel32_core::word::Word;
 use sake_raster::gdi::map::Bits;
-use sake_ordered::BTreeMap;
+use kome::ProcessId;
 use sake_winapi::args::{Color, Coord, DataLength, Flags, Hdc, Number, RecordableDc};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::{Guest, Memory, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::FALSE;
 
@@ -52,18 +52,43 @@ pub struct Onto<'a> {
     pub width: Word,
     /// 画面の大きさ。
     pub screen: Size<i32>,
+    /// 画素を置くゲストのメモリ。
+    pub guest: Guest<'a>,
 }
 
-/// `bytes` を [`AT`] に置いたメモリ。
-fn lent(bytes: &[u8]) -> BTreeMap<u32, u8> {
-    (AT..).zip(bytes.iter().copied()).collect()
+/// ゲストのメモリの [`AT`] に `bytes` を重ねたメモリ。他の番地はゲストのメモリのまま。Windows のプロセスは低い番地に
+/// メモリを持たないので、重ねた所がゲストの物を隠すことはない。
+struct Overlay<'a> {
+    below: Guest<'a>,
+    bytes: Vec<u8>,
+}
+
+impl Memory for Overlay<'_> {
+    fn load(&mut self, _: ProcessId, at: Va, into: &mut [u8]) -> Result<(), Halt> {
+        let held = at.get().checked_sub(AT).and_then(|from| usize::try_from(from).ok()).and_then(|from| self.bytes.get(from..)).and_then(|rest| rest.get(..into.len()));
+        match held {
+            Some(bytes) => {
+                into.copy_from_slice(bytes);
+                Ok(())
+            }
+            None => self.below.read_into(at, into),
+        }
+    }
+
+    fn store(&mut self, _: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
+        self.below.write(at, bytes)
+    }
+
+    fn writable(&mut self, _: ProcessId, at: Va, len: usize) -> Result<(), Halt> {
+        self.below.writable(at, len)
+    }
 }
 
 /// 点の列の 32 ビットの形。
-fn wide(points: &[Point<i16>]) -> Result<(BTreeMap<u32, u8>, DataLength), Halt> {
+fn wide(points: &[Point<i16>]) -> Result<(Vec<u8>, DataLength), Halt> {
     let bytes: Vec<u8> = points.iter().flat_map(|point| [i32::from(point.x), i32::from(point.y)]).flat_map(i32::to_le_bytes).collect();
     let count = u32::try_from(points.len()).map_err(|_| refused())?;
-    Ok((lent(&bytes), DataLength(count)))
+    Ok((bytes, DataLength(count)))
 }
 
 /// 描く関数の答え。FALSE は測っていない失敗。
@@ -79,22 +104,21 @@ fn placed(answer: Result<Answer, Halt>) -> Result<(), Halt> {
 impl Onto<'_> {
     /// 点の列を描く関数 `draw` を、`points` に呼ぶ。
     fn poly(&mut self, points: &[Point<i16>], draw: fn(Drawing<'_>, (Hdc, Va, DataLength)) -> Result<Answer, Halt>) -> Result<(), Halt> {
-        let (mut memory, count) = wide(points)?;
+        let (bytes, count) = wide(points)?;
+        let mut memory = Overlay { below: self.guest.reborrow(), bytes };
         drawn(draw(Drawing { table: &mut *self.desk, guest: Guest::sole(&mut memory), bits: self.bits }, (self.dc, Va::new(AT), count)))
     }
 
     /// 矩形の図形を描く関数 `draw` を呼ぶ。
     fn figure(&mut self, box_of: Rect<i16>, draw: fn(Drawing<'_>, (Hdc, Coord, Coord, Coord, Coord)) -> Result<Answer, Halt>) -> Result<(), Halt> {
-        let mut memory = BTreeMap::new();
         let Rect { left, top, right, bottom } = box_of;
         let args = (self.dc, Coord(left.into()), Coord(top.into()), Coord(right.into()), Coord(bottom.into()));
-        drawn(draw(Drawing { table: &mut *self.desk, guest: Guest::sole(&mut memory), bits: self.bits }, args))
+        drawn(draw(Drawing { table: &mut *self.desk, guest: self.guest.reborrow(), bits: self.bits }, args))
     }
 
     /// 窓の原点か伸幅を置く関数 `set` を、古い値を受け取らずに呼ぶ。
     fn window(&mut self, at: Point<i16>, set: fn(mapping::Maps<'_>, (Hdc, Coord, Coord, Va)) -> Result<Answer, Halt>) -> Result<(), Halt> {
-        let mut memory = BTreeMap::new();
-        let maps = mapping::Maps { dcs: &mut *self.desk, guest: Guest::sole(&mut memory), screen: self.screen, width: self.width };
+        let maps = mapping::Maps { dcs: &mut *self.desk, guest: self.guest.reborrow(), screen: self.screen, width: self.width };
         placed(set(maps, (self.dc, Coord(at.x.into()), Coord(at.y.into()), Va::new(0))))
     }
 
@@ -103,8 +127,7 @@ impl Onto<'_> {
         let args = (self.dc, Number(value.into()));
         match which {
             Setting::MapMode => {
-                let mut memory = BTreeMap::new();
-                placed(mapping::set_map_mode(mapping::Maps { dcs: &mut *self.desk, guest: Guest::sole(&mut memory), screen: self.screen, width: self.width }, args))
+                placed(mapping::set_map_mode(mapping::Maps { dcs: &mut *self.desk, guest: self.guest.reborrow(), screen: self.screen, width: self.width }, args))
             }
             Setting::BkMode => placed(calls::set_bk_mode(&mut *self.desk, args)),
             Setting::Rop2 => placed(calls::set_rop2(&mut *self.desk, args)),
@@ -126,7 +149,7 @@ impl Onto<'_> {
     fn pen(&mut self, pen: PenRecord) -> Result<Hgdi, Halt> {
         let PenRecord { style, width, color } = pen;
         let words = [u32::from(style), i32::from(width).cast_unsigned(), 0, color];
-        let mut memory = lent(&words.into_iter().flat_map(u32::to_le_bytes).collect::<Vec<u8>>());
+        let mut memory = Overlay { below: self.guest.reborrow(), bytes: words.into_iter().flat_map(u32::to_le_bytes).collect() };
         let making = brushes::Making { tools: &mut *self.desk, guest: Guest::sole(&mut memory) };
         Ok(Hgdi(brushes::create_pen_indirect(making, (Va::new(AT),))?.value))
     }
@@ -161,13 +184,11 @@ impl Player for Onto<'_> {
             Command::Ellipse(box_of) => self.figure(*box_of, boxes::ellipse),
             Command::Rectangle(box_of) => self.figure(*box_of, boxes::rectangle),
             Command::MoveTo(to) => {
-                let mut memory = BTreeMap::new();
-                let positions = Positions { dcs: &mut *self.desk, guest: Guest::sole(&mut memory) };
+                let positions = Positions { dcs: &mut *self.desk, guest: self.guest.reborrow() };
                 drawn(position::move_to_ex(positions, (RecordableDc(self.dc.0), Coord(to.x.into()), Coord(to.y.into()), Va::new(0))))
             }
             Command::LineTo(to) => {
-                let mut memory = BTreeMap::new();
-                let recording = Recording { table: &mut *self.desk, guest: Guest::sole(&mut memory), bits: self.bits };
+                let recording = Recording { table: &mut *self.desk, guest: self.guest.reborrow(), bits: self.bits };
                 drawn(lines::line_to(recording, (RecordableDc(self.dc.0), Coord(to.x.into()), Coord(to.y.into()))))
             }
         }

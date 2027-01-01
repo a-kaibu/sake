@@ -226,7 +226,9 @@ fn replaying<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> onto::Onto<'a> {
     let pixels = crate::mapping::bits(ctx);
     let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
     let (width, height) = ctx.dll().windows.screen().size();
-    onto::Onto { desk: ctx.dll_mut(), dc: Hdc(0), bits: pixels, width: word, screen: Size { width, height } }
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    onto::Onto { desk: gdi, dc: Hdc(0), bits: pixels, width: word, screen: Size { width, height }, guest: sake::win::step::Guest::new(env, process) }
 }
 
 impl onto::Desk for Gdi {

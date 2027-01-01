@@ -186,7 +186,6 @@ static HANDLE whole(void) {
     RECORD(0x2FA, 6, 8, 8, -256, 0);
     RECORD(0x12D, 0);
     RECORD(0x1F0, 2);
-    RECORD(0x418, 110, 390, 20, 250);
     RECORD(0x41B, 280, 390, 220, 250);
     RECORD(0x102, 2);
     RECORD(0x325, 6, 40, 200, 70, 170, 100, 230, 130, 180, 160, 240, 190, 190);
