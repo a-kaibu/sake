@@ -223,7 +223,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --locked -p sake-lint
 ```
 
-合流のたびに、main のコンパイルを `main build` の workflow が確かめる。壊れていれば、ラベル `main-build` の Issue が開き、直ると閉じる。
+合流のたびに、main のコンパイルを `main build` の workflow が確かめる (runner を得たときの main の先端)。壊れていれば、ラベル `main-build` の Issue が開き、直ると閉じる。
 main が壊れていたら、まずこの Issue を見る。Issue があれば知らせない。直す担当は、Issue に初めに「直す: (名前かスレッドの題)」とコメントした
 人で、壊した PR の持ち主が書く。
 
