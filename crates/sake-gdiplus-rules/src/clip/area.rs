@@ -9,10 +9,21 @@ impl Area {
         Area::of(Block::EVERYTHING)
     }
 
+    /// 画素の無い領域。
+    #[must_use]
+    pub const fn empty() -> Area {
+        Area { blocks: Vec::new() }
+    }
+
     /// 長方形一つの領域。
     #[must_use]
     pub fn of(block: Block) -> Area {
         Area { blocks: if block.is_empty() { Vec::new() } else { vec![block] } }
+    }
+
+    /// 重ならない長方形の並びの領域。
+    pub(super) const fn disjoint(blocks: Vec<Block>) -> Area {
+        Area { blocks }
     }
 
     /// 長方形の並び。

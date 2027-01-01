@@ -111,7 +111,7 @@ impl<S: Store> Files<S> {
     fn counter_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Counter(id) => Ok(id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
         }
     }
 }

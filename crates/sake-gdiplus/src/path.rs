@@ -21,7 +21,7 @@ fn paths<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 道の関数。
-pub static APIS: [Api; 32] = [
+pub static APIS: [Api; 42] = [
     api!(Gdiplus, "GdipAddPathEllipse", narrow pure(paths) calls::add_path_ellipse),
     api!(Gdiplus, "GdipAddPathEllipseI", narrow pure(paths) calls::add_path_ellipse_i),
     api!(Gdiplus, "GdipAddPathPolygon", narrow pure(paths) calls::add_path_polygon),
@@ -35,6 +35,16 @@ pub static APIS: [Api; 32] = [
     api!(Gdiplus, "GdipAddPathLineI", narrow pure(paths) calls::add_path_line_i),
     api!(Gdiplus, "GdipAddPathLine2", narrow pure(paths) calls::add_path_line2),
     api!(Gdiplus, "GdipAddPathLine2I", narrow pure(paths) calls::add_path_line2_i),
+    api!(Gdiplus, "GdipAddPathCurve", narrow pure(paths) calls::add_path_curve),
+    api!(Gdiplus, "GdipAddPathCurveI", narrow pure(paths) calls::add_path_curve_i),
+    api!(Gdiplus, "GdipAddPathCurve2", narrow pure(paths) calls::add_path_curve2),
+    api!(Gdiplus, "GdipAddPathCurve2I", narrow pure(paths) calls::add_path_curve2_i),
+    api!(Gdiplus, "GdipAddPathCurve3", narrow pure(paths) calls::add_path_curve3),
+    api!(Gdiplus, "GdipAddPathCurve3I", narrow pure(paths) calls::add_path_curve3_i),
+    api!(Gdiplus, "GdipAddPathClosedCurve", narrow pure(paths) calls::add_path_closed_curve),
+    api!(Gdiplus, "GdipAddPathClosedCurveI", narrow pure(paths) calls::add_path_closed_curve_i),
+    api!(Gdiplus, "GdipAddPathClosedCurve2", narrow pure(paths) calls::add_path_closed_curve2),
+    api!(Gdiplus, "GdipAddPathClosedCurve2I", narrow pure(paths) calls::add_path_closed_curve2_i),
     api!(Gdiplus, "GdipAddPathBezier", narrow pure(paths) calls::add_path_bezier),
     api!(Gdiplus, "GdipAddPathBezierI", narrow pure(paths) calls::add_path_bezier_i),
     api!(Gdiplus, "GdipAddPathBeziers", narrow pure(paths) calls::add_path_beziers),
