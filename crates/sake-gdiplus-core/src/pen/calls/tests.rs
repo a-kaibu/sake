@@ -3,18 +3,21 @@
 use proptest::prelude::*;
 
 use super::*;
+use sake_winapi::args::GpBrush;
+use sake_gdiplus_rules::brush::Brush;
 use crate::cases::GdiplusCase;
 use crate::testing::{BASE, Mapped, PLACES, fault};
 
 struct World {
     made: u32,
     pens: BTreeMap<u32, Pen>,
+    brushes: BTreeMap<u32, Brush>,
     memory: Mapped,
 }
 
 impl World {
     fn state(&mut self, running: bool) -> State<'_> {
-        State { running, made: &mut self.made, pens: &mut self.pens, guest: self.memory.guest() }
+        State { running, made: &mut self.made, pens: &mut self.pens, brushes: &self.brushes, guest: self.memory.guest() }
     }
 }
 
@@ -26,10 +29,21 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
+    fn a_pen_of_a_solid_brush_is_a_pen_of_its_color(color: u32, width: u32, unit in 0_u32..8) {
+        let width = Real::from_bits(width);
+        let mut world = World { made: 0, pens: BTreeMap::new(), brushes: BTreeMap::from([(9, Brush::Solid { color })]), memory: Mapped::new(&[7; PLACES]) };
+        let made = create_pen_from_brush(world.state(true), (GpBrush(9), width, EnumNumber(unit), Va::new(BASE)));
+        let expected = Pen::of(Spec { color, width, unit });
+        prop_assert_eq!(made, Ok(status(if expected.is_some() { Status::Ok } else { Status::InvalidParameter })));
+        prop_assert_eq!(world.pens.values().next().map(|pen| (pen.color(), pen.unit())), expected.map(|pen| (pen.color(), pen.unit())));
+        prop_assert_eq!(create_pen_from_brush(world.state(true), (GpBrush(0), width, EnumNumber(unit), Va::new(BASE))), Ok(status(Status::InvalidParameter)));
+    }
+
+    #[test]
     fn a_pen_is_made_and_deleted(color: u32, width: u32, unit in 0_u32..8) {
         let width = Real::from_bits(width);
         let arguments = |out: u32| (Color(color), width, EnumNumber(unit), Va::new(out));
-        let mut world = World { made: 0, pens: BTreeMap::new(), memory: Mapped::new(&[7; PLACES]) };
+        let mut world = World { made: 0, pens: BTreeMap::new(), brushes: BTreeMap::new(), memory: Mapped::new(&[7; PLACES]) };
         prop_assert_eq!(create_pen(world.state(false), arguments(BASE)), Ok(status(Status::NotInitialized)));
         prop_assert_eq!(create_pen(world.state(true), arguments(0)), Ok(status(Status::InvalidParameter)));
         let expected = Pen::of(Spec { color, width, unit });
@@ -54,7 +68,7 @@ proptest! {
     #[test]
     fn a_pen_is_read_and_changed(color: u32, width: u32, unit in 0_u32..9, next: u32) {
         let width = Real::from_bits(width);
-        let mut world = World { made: 0, pens: BTreeMap::new(), memory: Mapped::new(&[7; PLACES]) };
+        let mut world = World { made: 0, pens: BTreeMap::new(), brushes: BTreeMap::new(), memory: Mapped::new(&[7; PLACES]) };
         prop_assert_eq!(create_pen(world.state(true), (Color(1), Real::ONE, EnumNumber(0), Va::new(BASE))), Ok(status(Status::Ok)));
         let pen = GpPen(world.memory.read(BASE).unwrap_or(0));
         prop_assert_eq!(set_pen_color(world.state(true), (pen, Color(color))), Ok(status(Status::Ok)));

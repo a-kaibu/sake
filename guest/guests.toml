@@ -18348,3 +18348,10 @@ about = "GDI+ の絵の回転と反転"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdippn2"
+about = "GDI+ の筆から作るペン"
+golden = true
+codepage = 1252
+behaviors = "none"
