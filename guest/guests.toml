@@ -19028,3 +19028,10 @@ about = "DirectWrite: IDWriteGdiInterop1 の CreateFontFromLOGFONT と GetFontSi
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "regclass"
+about = "レジストリのキーのクラスの名前 (`guest/regclass.c`)。"
+golden = true
+exit = 42
+codepage = 1252
