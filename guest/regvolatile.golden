@@ -1,0 +1,24 @@
+root answer=0x00000000 disposition=0x00000001 handle=0x00000001 flags=0x00000000
+security answer=0x00000000 disposition=0x00000001 handle=0x00000001 flags=0x00000000
+inherit answer=0x00000000 disposition=0x00000001 handle=0x00000001 flags=0x00000001
+short answer=0x00000000 disposition=0x00000001 handle=0x00000001 flags=0x00000001
+reserved answer=0x00000057 disposition=0xeeeeeeee handle=0x00000002 flags=0xeeeeeeee
+volatile answer=0x00000000 disposition=0x00000001 handle=0x00000001 flags=0x00000000
+volatile.again answer=0x00000000 disposition=0x00000002 handle=0x00000001 flags=0x00000000
+volatile.plain-child answer=0x000003fd disposition=0xeeeeeeee handle=0x00000000 flags=0xeeeeeeee
+volatile.plain-deep answer=0x000003fd disposition=0x00000002 handle=0x00000000 flags=0xeeeeeeee
+volatile.volatile-child answer=0x00000000 disposition=0x00000001 handle=0x00000001 flags=0x00000000
+volatile.existing-child answer=0x00000000 disposition=0x00000002 handle=0x00000001 flags=0x00000000
+volatile.create-old answer=0x000003fd handle=0x00000000
+volatile.set-value-new-child answer=0x000003fd
+volatile.set-value-existing-child answer=0x00000000
+kept answer=0x00000000 disposition=0x00000001 handle=0x00000001 flags=0x00000000
+kept.as-volatile answer=0x00000000 disposition=0x00000002 handle=0x00000001 flags=0x00000000
+kept.child answer=0x00000000 disposition=0x00000001 handle=0x00000001 flags=0x00000000
+deep-volatile answer=0x00000000 disposition=0x00000001 handle=0x00000001 flags=0x00000000
+deep-volatile.parent-plain-child answer=0x000003fd disposition=0x00000002 handle=0x00000000 flags=0xeeeeeeee
+open.none answer=0x00000000 handle=0x00000001
+open.volatile-option answer=0x00000000 handle=0x00000001
+open.link-option answer=0x00000000 handle=0x00000001
+open.volatile-key answer=0x00000000 handle=0x00000001
+regvolatile: end

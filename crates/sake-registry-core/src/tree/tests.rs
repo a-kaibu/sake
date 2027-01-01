@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::create::{Path, create_path};
 
 proptest! {
     /// 値は、書いた名前のどの大文字と小文字でも引けて、中身の替えと除きは並びを変えない。
@@ -25,6 +26,26 @@ proptest! {
             let held: Vec<(Vec<u16>, Data)> = node.values.iter().map(|value| (value.name.clone(), value.data.clone())).collect();
             let expected: Vec<(Vec<u16>, Data)> = model.iter().map(|(name, byte)| (units(name), Data::Bytes(REG_DWORD, vec![*byte]))).collect();
             prop_assert_eq!(held, expected);
+        }
+    }
+
+    /// どの順に作っても、揮発のキーの子は揮発。残るキーを揮発のキーの下に作る道は断る。
+    #[test]
+    fn nothing_kept_lives_under_a_volatile_key(steps in prop::collection::vec(("[a-b](\\\\[a-b]){0,2}", any::<bool>()), 1..10)) {
+        let mut registry = Registry::default();
+        let base = registry.add(KeyId(0), &units("Key"), Known::All);
+        let mut made = vec![base];
+        for (name, volatile) in steps {
+            let lasting = if volatile { Lasting::Volatile } else { Lasting::Kept };
+            if let Path::Reached(at, _) = create_path(&mut registry, base, &units(&name), (0, lasting)).unwrap() {
+                made.push(at);
+            }
+        }
+        for id in made {
+            let node = registry.node(id).unwrap();
+            for child in node.children.ids() {
+                prop_assert!(!node.volatile || registry.is_volatile(child));
+            }
         }
     }
 }

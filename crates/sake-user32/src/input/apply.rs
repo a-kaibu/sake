@@ -31,6 +31,7 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::Uncover { hwnd, rect } => exposure::uncovered(user, hwnd, rect)?,
         Effect::Rebarred { hwnd, old } => exposure::rebarred(user, hwnd, old)?,
         Effect::ReleaseUnder(hwnd) => release_under(user, hwnd)?,
+        Effect::Postponed(hwnd) => exposure::postponed(user, hwnd)?,
         Effect::Framed(hwnd) => {
             if let Some(paint) = user.paints.get_mut(hwnd) {
                 paint.border.painted();

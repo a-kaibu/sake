@@ -38,6 +38,16 @@ pub struct Nib {
 }
 
 impl Nib {
+    /// 線分が二つ以上ある図形 (折れ線や長方形) を引くペン。画素の単位の太さ 0 は、線分一つなら縦と横の線が出ないが、
+    /// 図形では太さ 1 と同じになる (guest/gdippz2.golden)。
+    ///
+    /// # 契約
+    /// - 後: 太さが変換と単位に従わず 0 なら太さ 1、他はそのまま @proptest(sake_gdiplus_rules::stroke::tests::a_figure_has_no_zero_pixel_pen)
+    #[must_use]
+    pub const fn for_figure(self) -> Nib {
+        if !self.scales && self.thickness.equals(Real::ZERO) { Nib { thickness: Real::ONE, width: Real::ONE, ..self } } else { self }
+    }
+
     /// ワールドの単位の太さなら、拡大率 `scale` を掛けたペン。他の単位の太さは拡大を受けない。
     ///
     /// # 契約

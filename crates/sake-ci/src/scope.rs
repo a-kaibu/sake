@@ -1,6 +1,6 @@
 //! CI のこの run の、変更の起点と、走らせるジョブ。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 
 use sake_ci::again::Again;
@@ -8,7 +8,8 @@ use sake_ci::flux;
 use sake_ci::guests::{Compared, compared};
 use sake_ci::jobs::{BUSY, CI, Selected, plan};
 use sake_ci::pick::Choice;
-use sake_ci::{hourly, length, proof, suite};
+use sake_ci::recorded::SUITES;
+use sake_ci::{hourly, length, proof, suite, touched};
 use sake_guestbuild::tool::{output, read, tell};
 
 use crate::{git, run};
@@ -162,21 +163,27 @@ pub fn write() -> Result<bool, String> {
     };
     let node = run::node::needed(&tests);
     let selected = match &change {
-        None => Selected { tests: Choice::All, proofs: every, c_proofs: proof::c_proofs(&repo)?.len(), flux: Choice::All, guests: Compared { native: Choice::All, hosted: Choice::All } },
+        None => Selected { tests: Choice::All, proofs: every, c_proofs: proof::c_proofs(&repo)?.len(), flux: Choice::All, guests: Compared { native: Choice::All, hosted: Choice::All }, kikizake: BTreeSet::new() },
         Some(change) => Selected {
             tests: match tests {
                 Choice::All => Choice::All,
                 Choice::Some(picked) => Choice::Some(picked.len()),
             },
-            proofs: match proof::select(change, &repo) {
+            proofs: match proof::select(change, &repo, &git::sources(change, &repo)?) {
                 Choice::All => every,
                 Choice::Some(proofs) => proofs.len(),
             },
             c_proofs: proof::select_c(change, &repo)?.len(),
-            flux: if again.flux { Choice::All } else { flux::select(change, &repo)? },
+            flux: if again.flux { Choice::All } else { flux::select(change, &repo, &git::users(change, &repo)?)? },
             guests: {
                 let compared = compared(change, &repo)?;
                 Compared { native: again.guests_added(compared.native), hosted: compared.hosted }
+            },
+            // 照合は PR の 5 分に収まらない (release のビルドだけで 3 分) ので、毎時の run が走らせる。落ちた後は全て。
+            kikizake: match event.as_str() {
+                HOURLY if again.kikizake => SUITES.iter().map(|suite| suite.name).collect(),
+                HOURLY => touched::suites(change.paths()),
+                _ => BTreeSet::new(),
             },
         },
     };

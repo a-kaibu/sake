@@ -6454,6 +6454,16 @@ about = "CopyRects でテクスチャの段へ写した中身の出方を測る 
 golden = true
 
 [[guest]]
+name = "d3d8managed"
+about = "MANAGED のテクスチャの書き換えた段が描画に出る時を測る Direct3D 8 のゲスト (`guest/d3d8managed.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8managed2"
+about = "MANAGED の立体テクスチャ、離れた二つの書き換えた所、Reset の後を測る Direct3D 8 のゲスト (`guest/d3d8managed2.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -9888,6 +9898,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "listgrow"
+about = "見える一覧を描く前に大きくして下の帯に重ね、見出しの置き直しと描き直しを問うゲスト (`guest/listgrow.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "movedirty"
 about = "user32: resize a child with shown children and pending updates"
 golden = true
@@ -10694,6 +10711,12 @@ exit = 42
 [[guest]]
 name = "d2dnoise"
 about = "Direct2D のノイズのエフェクトを DrawImage するゲスト (`guest/d2dnoise.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dfraction"
+about = "画素の境に重ならない DrawImage のゲスト (`guest/d2dfraction.c`)。"
 golden = true
 exit = 42
 
@@ -11719,6 +11742,21 @@ codepage = 1252
 [[guest]]
 name = "x64shownfocus"
 about = "guest/shownfocus.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dlgadopt"
+about = "隠れたダイアログを子の様式にして持ち主の子にするゲスト (`guest/dlgadopt.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dlgadopt"
+about = "guest/dlgadopt.c の x64 版。"
 machine = "x64"
 golden = true
 exit = 42
@@ -14256,6 +14294,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicico"
+about = "アイコンのファイル (ICO と CUR) のデコーダーの答えのゲスト (`guest/wicico.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicguest"
 about = "ゲストの作った源 (IWICBitmapSource) の上の切り抜きと向きの変換の、源への要求の順と答えのゲスト (`guest/wicguest.c`)。"
 golden = true
@@ -15674,6 +15718,11 @@ about = "IDirect3DTexture2::Load の、大きさ・形式・場所・パレッ�
 golden = true
 
 [[guest]]
+name = "ddtexdxt"
+about = "IDirect3DTexture2::Load の DXT テクスチャのゲスト (`guest/ddtexdxt.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d6mode"
 about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
 golden = true
@@ -15958,6 +16007,12 @@ codepage = 1252
 [[guest]]
 name = "maxbar"
 about = "最大化したウィンドウの DrawMenuBar を呼ぶゲスト (`guest/maxbar.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "disbar"
+about = "無効にしたウィンドウの DrawMenuBar を呼ぶゲスト (`guest/disbar.c`)。"
 golden = true
 codepage = 1252
 
@@ -16377,6 +16432,18 @@ codepage = 1252
 [[guest]]
 name = "sheetcancel"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の Cancel で閉じる流れを問うゲスト (`guest/sheetcancel.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetmsg"
+about = "comctl32 の PropertySheetA の、シートへのメッセージを問うゲスト (`guest/sheetmsg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetmsgw"
+about = "comctl32 の PropertySheetW の、W 版のシートへのメッセージを問うゲスト (`guest/sheetmsgw.c`)。"
 golden = true
 codepage = 1252
 
@@ -17298,6 +17365,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2shade"
+about = "頂点の色が違う線と四角の画素ごとの色を確かめるゲスト (`guest/gl2shade.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true
@@ -18152,6 +18225,11 @@ about = "Direct3D 11 の端数のある表示範囲で描いた画素を調べ�
 golden = true
 
 [[guest]]
+name = "d3d11bias"
+about = "Direct3D 11 の深さの偏りを調べるゲスト (`guest/d3d11bias.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -18481,8 +18559,58 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "d3dxfxvalid"
+about = "ID3DXEffect の ValidateTechnique、FindNextValidTechnique、IsParameterUsed のゲスト (`guest/d3dxfxvalid.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippn2"
+about = "GDI+ の筆から作るペン"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippcd"
+about = "GDI+ の一画素の線の端と継ぎ目"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippcp"
+about = "GDI+ のペンの端と継ぎ目と尖りの限りの値"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippz"
+about = "GDI+ の太さ 0 の線一本"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippz2"
+about = "GDI+ の太さ 0 の図形の線"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippz3"
+about = "GDI+ の太さ 0 の短い図形の線"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -18511,3 +18639,9 @@ own = true
 measured_only = true
 tests = "dwfallmap"
 safeseh = false
+
+[[guest]]
+name = "regvolatile"
+about = "`RegCreateKeyExA` の揮発のキーとセキュリティ属性、`RegOpenKeyExA` の options のゲスト (`guest/regvolatile.c`)。"
+golden = true
+codepage = 1252

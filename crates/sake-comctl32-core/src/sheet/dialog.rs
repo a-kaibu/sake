@@ -24,6 +24,7 @@ mod next;
 mod opening;
 mod paging;
 mod placing;
+mod posted;
 mod premature;
 mod proc;
 mod state;

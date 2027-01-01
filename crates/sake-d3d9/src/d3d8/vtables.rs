@@ -9,7 +9,7 @@ pub use self::device::{IDIRECT3DDEVICE8};
 
 use sake_d3d9_core::common::reclaim::Releasing;
 use sake_d3d9_core::d3d8::{blocks, bound, clear, drawing, copying, create, lock, release, surfaces, targets};
-use sake_d3d9_core::d3d8::{buffer, query};
+use sake_d3d9_core::d3d8::{buffer, query, video};
 use sake_d3d9_core::d3d8::framing;
 use super::paint::presenter;
 use sake_d3d9_core::d3d8::present;
@@ -82,9 +82,9 @@ pub static IDIRECT3DTEXTURE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DTexture8::FreePrivateData", pure(resourcing) resource::free_private_data::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::SetPriority", pure(resourcing) resource::set_priority::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::GetPriority", pure(resourcing) resource::get_priority::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DTexture8::PreLoad", pure(resourcing) resource::pre_load::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3DTexture8::PreLoad", pure(resourcing) video::pre_load::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::GetType", pure(resourcing) resource::get_type::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DTexture8::SetLOD", pure(resourcing) query::set_lod::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3DTexture8::SetLOD", pure(resourcing) video::set_lod::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::GetLOD", pure(resourcing) query::get_lod::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::GetLevelCount", pure(resourcing) query::get_level_count::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::GetLevelDesc", pure(resourcing) query::get_level_desc::<Kind>)),
@@ -109,9 +109,9 @@ pub static IDIRECT3DVOLUMETEXTURE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::FreePrivateData", pure(resourcing) resource::free_private_data::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::SetPriority", pure(resourcing) resource::set_priority::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetPriority", pure(resourcing) resource::get_priority::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::PreLoad", pure(resourcing) resource::pre_load::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::PreLoad", pure(resourcing) video::pre_load::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetType", pure(resourcing) resource::get_type::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::SetLOD", pure(resourcing) query::set_lod::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::SetLOD", pure(resourcing) video::set_lod::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetLOD", pure(resourcing) query::get_lod::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetLevelCount", pure(resourcing) query::get_level_count::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetLevelDesc", pure(resourcing) query::get_level_desc::<Kind>)),
@@ -136,9 +136,9 @@ pub static IDIRECT3DCUBETEXTURE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::FreePrivateData", pure(resourcing) resource::free_private_data::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::SetPriority", pure(resourcing) resource::set_priority::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetPriority", pure(resourcing) resource::get_priority::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::PreLoad", pure(resourcing) resource::pre_load::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::PreLoad", pure(resourcing) video::pre_load::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetType", pure(resourcing) resource::get_type::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::SetLOD", pure(resourcing) query::set_lod::<Kind>)),
+        Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::SetLOD", pure(resourcing) video::set_lod::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetLOD", pure(resourcing) query::get_lod::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetLevelCount", pure(resourcing) query::get_level_count::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetLevelDesc", pure(resourcing) query::get_level_desc::<Kind>)),

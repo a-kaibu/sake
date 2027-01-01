@@ -148,6 +148,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Ok(self.write_xmm(dst, value))
             }
             Op::Shuffle { kind, order, dst, src } => self.binary(Binary::Shuffle(kind, order), dst, src),
+            Op::Sse3 { op, dst, src } => self.binary(Binary::Sse3(op), dst, src),
             Op::MoveMask { lane: width, dst, src } => {
                 self.next.set_part(dst, move_mask(width, self.old.sse.reg(src)));
                 Ok(Done::NOTHING)

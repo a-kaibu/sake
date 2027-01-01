@@ -187,6 +187,8 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
         Container::Bmp => bmp(picture)?,
         Container::Jpeg => jpeg(picture)?,
         Container::Gif => gif(&file, data)?,
+        // GDI+ のアイコンの読み方は別の決まりで、測っていない。
+        Container::Ico => return Err(Refusal::Unmeasured),
     };
     let alpha = match shape {
         Shape::Argb32 if container == Container::Gif => palette_has_alpha(picture),
@@ -197,7 +199,7 @@ pub fn load(data: &[u8]) -> Result<Loaded, Refusal> {
         // 透明度の無い灰色の PNG のうち 32 ビットで持つ物と、灰色の JPEG。
         Container::Png => shape == Shape::Argb32 && data.get(25) == Some(&0) && chunk(data, *b"tRNS").is_none(),
         Container::Jpeg => picture.format == Format::Gray8,
-        Container::Bmp | Container::Gif => false,
+        Container::Bmp | Container::Gif | Container::Ico => false,
     };
     let space = if gray_space { GRAY_SPACE } else { RGB_SPACE };
     let alpha_flag = if alpha { HAS_ALPHA } else { 0 };

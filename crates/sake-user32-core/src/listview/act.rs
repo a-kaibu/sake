@@ -128,6 +128,10 @@ pub enum Act {
     Press(Press),
     /// 打った字で項目を探す段。
     Typing(Typing),
+    /// 見出しの HDM_LAYOUT の答えを書いた中身の番地。その置き場所へ見出しを置き直す。
+    Lay(u32),
+    /// 見出し (値は見出しのウィンドウ) の NM_CUSTOMDRAW の答えを受けた後で、見出しを描く。
+    DrawHeader(u32),
 }
 
 /// 段の続き。
@@ -242,6 +246,6 @@ pub fn advance(table: Table<'_>, act: Act, answer: u32) -> Option<Result<Vec<Tod
             let Some(plans) = keys::follow(&states(rows), follow, single) else { return Some(Err(Stuck::State("移る先の項目が無い"))) };
             starts(plans)
         }
-        Act::Edit { .. } | Act::Copy { .. } | Act::Pressed { .. } | Act::Show(_) | Act::Press(_) | Act::Typing(_) => return None,
+        Act::Edit { .. } | Act::Copy { .. } | Act::Pressed { .. } | Act::Show(_) | Act::Press(_) | Act::Typing(_) | Act::Lay(_) | Act::DrawHeader(_) => return None,
     }))
 }

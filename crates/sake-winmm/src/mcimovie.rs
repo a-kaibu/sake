@@ -11,7 +11,7 @@ mod opening;
 pub(super) use self::opening::{open, settled};
 mod commands;
 mod queries;
-use self::queries::{capabilities, place, set, status};
+use self::queries::{capabilities, place, set_format, status};
 pub(super) use self::commands::{command};
 use sake_save::Save;
 use kome::{Instant, IoId, ObjectId, ThreadId};
@@ -37,32 +37,7 @@ pub(super) const MPEGVIDEO: &str = "mpegvideo";
 pub(super) const MM_MCINOTIFY: u32 = 0x03B9;
 
 /// MCI の命令の番号。
-const MCI_CLOSE: u32 = 0x0804;
-const MCI_PLAY: u32 = 0x0806;
-const MCI_STOP: u32 = 0x0808;
-const MCI_PAUSE: u32 = 0x0809;
-const MCI_GETDEVCAPS: u32 = 0x080B;
-const MCI_SET: u32 = 0x080D;
-const MCI_STATUS: u32 = 0x0814;
-const MCI_WINDOW: u32 = 0x0841;
-const MCI_PUT: u32 = 0x0842;
-const MCI_WHERE: u32 = 0x0843;
-const MCI_RESUME: u32 = 0x0855;
-
-/// MCI_NOTIFY。
-const MCI_NOTIFY: u32 = 1;
-/// MCI_WAIT。
-const MCI_WAIT: u32 = 2;
-/// MCI_FROM。
-const MCI_FROM: u32 = 4;
-/// MCI_STATUS_ITEM (MCI_GETDEVCAPS_ITEM も同じ値)。
-const STATUS_ITEM: u32 = 0x0100;
-/// MCI_SET_TIME_FORMAT。
-const SET_TIME_FORMAT: u32 = 0x0400;
-/// MCI_DGV_WINDOW_HWND | MCI_DGV_WINDOW_STATE | MCI_DGV_WINDOW_ENABLE_STRETCH。
-const WINDOW_FLAGS: u32 = 0x0015_0000;
-/// MCI_DGV_RECT | MCI_DGV_PUT_DESTINATION。
-const PUT_FLAGS: u32 = 0x0005_0000;
+use sake_winmm_core::command::{MCI_CLOSE, MCI_STOP};
 
 /// 閉じた装置への MCI_STOP の答え。
 const CLOSED_DEVICE: u32 = 0x0112;

@@ -7,6 +7,7 @@ use sake_winapi::guest::Va;
 
 use super::spot::{no_level, not_object};
 use super::*;
+use crate::common::Guid;
 use crate::common::lives::{Refused, Remains};
 use crate::common::table::Counting;
 use crate::d3d8::bound::{Bindable, Binding};
@@ -16,6 +17,8 @@ use crate::d3d8::query::{Pictured, Textured};
 use crate::common::table::Object;
 use crate::d3d8::image::{LOCK_READONLY, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM};
 use crate::d3d8::resource::tests::{AT, World};
+use crate::d3d8::resource::{Container, Described, Resource};
+
 use crate::d3d8::words::read_words;
 use crate::d3d8::device::Extent;
 use crate::d3d8::fixed::tests::Thing;
@@ -57,7 +60,7 @@ pub(in crate::d3d8) enum Face {
 impl Shaped for Face {
     fn textured(&mut self) -> Option<Textured<'_>> {
         match self {
-            Face::Texture { layout, lod, .. } => Some(Textured { layout: *layout, levels: 1, lod }),
+            Face::Texture { layout, images, lod, .. } => Some(Textured { layout: *layout, levels: u32::try_from(images.len()).ok()?.checked_div(layout.faces())?, lod }),
             Face::Device(_) | Face::Buffer(_) | Face::Level | Face::Surface(_) => None,
         }
     }
@@ -140,6 +143,27 @@ impl Bindable for Face {
     }
 }
 
+impl Described for Face {
+    fn identities(&self) -> &'static [Guid] {
+        &[]
+    }
+
+    fn resource(&self) -> Option<Resource> {
+        match self {
+            Face::Texture { images, .. } => Some(Resource { kind: 3, pool: images.first().map(|image| image.shape.pool) }),
+            Face::Device(_) | Face::Buffer(_) | Face::Level | Face::Surface(_) => None,
+        }
+    }
+
+    fn container(&self) -> Container {
+        Container::Other
+    }
+
+    fn is_factory(&self) -> bool {
+        false
+    }
+}
+
 impl Drawn for Face {
     fn sight(&self) -> Option<Sight<'_>> {
         match self {
@@ -219,20 +243,20 @@ proptest! {
     }
 
     #[test]
-    fn a_level_object_locks_its_texture(flags in prop_oneof![Just(0u32), Just(LOCK_READONLY)]) {
-        let mut world = world(Layout::Flat, POOL_MANAGED);
+    fn a_level_object_locks_its_texture(flags in prop_oneof![Just(0u32), Just(LOCK_READONLY)], pool in POOL_DEFAULT..=POOL_SYSTEMMEM) {
+        let mut world = world(Layout::Flat, pool);
         prop_assert_eq!(answer(lock_surface(world.lent(), (LEVEL, Va::new(OUT), Va::new(0), Flags(flags)))), D3D_OK);
-        prop_assert_eq!(kept(&mut world).1, flags == LOCK_READONLY);
+        prop_assert_eq!(kept(&mut world).1, flags == LOCK_READONLY || pool == POOL_MANAGED);
         prop_assert_eq!(answer(unlock_texture(world.lent(), (TEXTURE, Index(0)))), D3D_OK);
         prop_assert_eq!(answer(unlock_surface(world.lent(), (LEVEL,))), D3D_OK);
     }
 
     #[test]
-    fn only_system_memory_first_levels_are_marked(pool in POOL_DEFAULT..=POOL_SYSTEMMEM, right in 1u32..=SIDE) {
+    fn only_copied_first_levels_are_marked(pool in POOL_DEFAULT..=POOL_SYSTEMMEM, right in 1u32..=SIDE) {
         let mut world = world(Layout::Flat, pool);
         put(&mut world, PART, &[0, 0, right, SIDE]);
         lock_texture(world.lent(), (TEXTURE, Index(0), Va::new(OUT), Va::new(PART), Flags(0))).expect("Lock");
-        let marked = if pool == POOL_SYSTEMMEM { vec![Area { rect: Rect { left: 0, top: 0, right, bottom: SIDE }, front: 0, back: 1 }] } else { Vec::new() };
+        let marked = if pool == POOL_DEFAULT { Vec::new() } else { vec![Area { rect: Rect { left: 0, top: 0, right, bottom: SIDE }, front: 0, back: 1 }] };
         prop_assert_eq!(kept(&mut world).0, marked);
         unlock_texture(world.lent(), (TEXTURE, Index(0))).expect("Unlock");
     }

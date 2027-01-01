@@ -11,9 +11,11 @@ use crate::common::table::Table;
 use crate::d3d8::cases::D3d8Case;
 use crate::d3d8::chain::DEVICELOST;
 use crate::d3d8::equipment::{Framed, equipment, strip};
+use crate::d3d8::lock::Latching;
 use crate::d3d8::release::Full;
 use crate::d3d8::settle::{Frame, PRESENT, Purpose, Verdict, settle};
 use crate::d3d8::switch::Switch;
+use crate::d3d8::video;
 
 fn refused(case: D3d8Case) -> Halt {
     Halt::Refused(case.into())
@@ -60,7 +62,7 @@ pub(super) fn stripping<K: Framed>(state: Framing<'_, K>, cover: Option<Full>, b
 /// IDirect3DDevice8::Reset。
 pub struct Reset<K>(PhantomData<K>);
 
-impl<K: Framed + 'static> Operation for Reset<K> {
+impl<K: Framed + Latching + 'static> Operation for Reset<K> {
     type Args = (ComObject, Va);
     type State<'a> = Framing<'a, K>;
     type Ask = Request;
@@ -70,7 +72,7 @@ impl<K: Framed + 'static> Operation for Reset<K> {
     ///
     /// # 契約
     /// - 拒む: IDirect3DDevice8 でない、測っていない頼み、裏の面かスワップチェーンを持ったまま、窓が無い、読めない引数なら止まる
-    /// - 後: 面を作り直し、残る他の状態を初めの値に戻し、状態の塊を捨てて D3D_OK。最後のエラーは変えない。拒む頼みは裏の面の数を直して INVALIDCALL、DEFAULT の資源を持っていれば D3DERR_DEVICELOST で、装置は D3DERR_DEVICENOTRESET になる @test(super::tests::a_reset_with_held_resources_loses_the_device) @test(sake::guests d3d8init::the_default_host_matches_windows)
+    /// - 後: 面を作り直し、残る他の状態を初めの値に戻し、状態の塊と MANAGED のテクスチャの描画の写しを捨てて D3D_OK。最後のエラーは変えない。拒む頼みは裏の面の数を直して INVALIDCALL、DEFAULT の資源を持っていれば D3DERR_DEVICELOST で、装置は D3DERR_DEVICENOTRESET になる @test(super::tests::a_reset_with_held_resources_loses_the_device) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8managed2::the_default_host_matches_windows)
     /// - 失敗: 変えうる objects — 前の面を消した後で止まる
     fn start(state: Framing<'_, K>, (this, present): (ComObject, Va)) -> Stepped {
         let mut state = state;
@@ -88,6 +90,7 @@ impl<K: Framed + 'static> Operation for Reset<K> {
                 return Ok(Step::Done(Answer::new(answer)));
             }
         };
+        video::forget_all(state.objects, this.0)?;
         let current = state.full.get(&this.0).copied();
         let switch = if frame.full {
             let chain_window = equipment(state.objects, this.0)?.chain.window;
