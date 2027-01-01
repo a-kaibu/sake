@@ -145,13 +145,10 @@ impl Stop {
             // (止めた時と同じシグナルなら、原因も同じ。替えたなら、追う側が送ったことになる)
             // (書き換えていれば、その si_signo が比べる番号になる)
             Stop::Signal(stopped, origin) => {
-                let told = match written {
-                    Some(info) => (info.signo() == u32::from(wanted.number())).then(|| origin.rewritten(info)),
-                    None => (wanted == stopped).then_some(origin),
-                };
-                Onward::Deliver(wanted, match told {
-                    Some(origin) => origin,
-                    None => Origin::Queued(tracer),
+                Onward::Deliver(wanted, match written {
+                    Some(info) if info.signo() == u32::from(wanted.number()) => origin.rewritten(info),
+                    None if wanted == stopped => origin,
+                    Some(_) | None => Origin::Queued(tracer),
                 })
             }
             // (システムコールの停止で注ぎ込むシグナルは、カーネルが送ったものとして残る)

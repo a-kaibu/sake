@@ -211,7 +211,7 @@ proptest! {
         for (at, (&out, given)) in wide.image().iter().zip(image).enumerate() {
             prop_assert_eq!(out, if at < 48 { given } else { 0 });
         }
-        let limit = match signo { 4 => 11, 5 | 17 | 29 => 6, 7 => 5, 8 => 15, 11 => 10, 31 => 2, _ => 6 };
+        let limit = match signo { 4 => 11, 7 => 5, 8 => 15, 11 => 10, 31 => 2, _ => 6 };
         let known = code == 0x80 || code == -60 || (-7..=0).contains(&code) || (1..=limit).contains(&code);
         prop_assert_eq!(wide.checks_the_rest(Layout::X64), !known);
         // 32 ビットは番号と code の並びの欄だけが残り、読み直しても変わらない。
@@ -222,21 +222,21 @@ proptest! {
         prop_assert!(out.iter().zip(image).all(|(&out, given)| out == given || out == 0));
         // (本物で測った、残る欄のバイト数)
         let specific = (1..0x80).contains(&code) && matches!(signo, 4 | 5 | 7 | 8 | 11 | 17 | 29 | 31) && code <= limit;
-        let kept: &[core::ops::Range<usize>] = match (signo, code) {
-            (5, 6) if specific => &[12..28],
-            (7, 4 | 5) if specific => &[12..18],
-            (11, 3) if specific => &[12..16, 20..28],
-            (11, 4) if specific => &[12..16, 20..24],
-            (4 | 5 | 7 | 8 | 11, _) if specific => &[12..16],
-            (17, _) if specific => &[12..32],
-            (31, _) if specific => &[12..24],
-            (_, -2) => &[12..24],
-            (_, -5 | 0) => &[12..20],
-            (_, ..0) => &[12..24],
-            _ => &[12..20],
+        let kept: &[(usize, usize)] = match (signo, code) {
+            (5, 6) if specific => &[(12, 28)],
+            (7, 4 | 5) if specific => &[(12, 18)],
+            (11, 3) if specific => &[(12, 16), (20, 28)],
+            (11, 4) if specific => &[(12, 16), (20, 24)],
+            (4 | 5 | 7 | 8 | 11, _) if specific => &[(12, 16)],
+            (17, _) if specific => &[(12, 32)],
+            (31, _) if specific => &[(12, 24)],
+            (_, -2) => &[(12, 24)],
+            (_, -5 | 0) => &[(12, 20)],
+            (_, ..0) => &[(12, 24)],
+            _ => &[(12, 20)],
         };
         for (at, (&out, given)) in out.iter().zip(image).enumerate().skip(12) {
-            prop_assert_eq!(out, if kept.iter().any(|range| range.contains(&at)) { given } else { 0 });
+            prop_assert_eq!(out, if kept.iter().any(|&(from, to)| (from..to).contains(&at)) { given } else { 0 });
         }
     }
 
