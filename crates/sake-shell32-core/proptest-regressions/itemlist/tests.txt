@@ -4,4 +4,4 @@
 #
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
-cc b66c908a65006f73bc6c6a10f40814fd0fed090afa79b10c3908301672b773b8 # shrinks to name = "a", room = 1
+cc a3ccb4b017ab58126b723c8e3b9c273fd5f96d767869c28ce64ad2aba5771754 # shrinks to creating = true, first = true, network = false, desktop = false

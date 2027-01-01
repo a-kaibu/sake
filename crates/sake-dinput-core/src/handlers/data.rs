@@ -25,7 +25,7 @@ const DIGDD_PEEK: u32 = 1;
 /// - 後: 緩衝していなければ DIERR_NOTBUFFERED、オブジェクトの大きさが合わなければ DIERR_INVALIDPARAM、取得していなければ [`Device::readable`](crate::device::Device::readable) と同じ失敗。読めれば、多くて *count 個 (data が NULL なら捨てるだけ、DIGDD_PEEK なら残す) を書き、*count を書いた数にする。出来事を捨てていれば DI_BUFFEROVERFLOW @test(buffered_events_are_counted) @test(sake::guests dinputdata::the_default_host_matches_windows)
 pub fn get_device_data<D: Desk>(mut view: View<'_, D>, (this, object, data, count, flags): (ComObject, DataLength, Va, Va, Flags)) -> Result<Answer, Halt> {
     let (edition, _) = gear(view.objects, this.0)?;
-    let records = edition::records(api(edition), object.0);
+    let records = edition::records(api(edition), object.0, super::format::sizes(view.word));
     if records == Records::Ignore {
         return Ok(done());
     }
@@ -51,8 +51,9 @@ pub fn get_device_data<D: Desk>(mut view: View<'_, D>, (this, object, data, coun
         let body = view.objects.identity(this.0).ok_or(broken("DirectInput の装置の番号が無い"))?;
         for item in &read.items {
             let app = view.app.get(Slot { device: body, offset: item.offset });
-            let bytes = [item.offset, item.data, item.stamp.time, item.stamp.sequence, app].map(u32::to_le_bytes);
-            let length = usize::try_from(record.bytes()).ok().and_then(|length| bytes.as_flattened().get(..length));
+            let mut bytes = [item.offset, item.data, item.stamp.time, item.stamp.sequence].map(u32::to_le_bytes).as_flattened().to_vec();
+            bytes.extend_from_slice(&app.to_le_bytes());
+            let length = usize::try_from(record.bytes()).ok().and_then(|length| bytes.get(..length));
             view.guest.write(at, length.ok_or(broken("DIDEVICEOBJECTDATA の大きさが中身を超えた"))?)?;
             at = Va::new(record.following(at.get()));
         }

@@ -5667,6 +5667,22 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64dinput8"
+about = "x64 の DirectInput 8 の作る・照会・装置・データの形式・協調レベル・取得・状態のゲスト (`guest/x64dinput8.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64dinputwide"
+about = "x64 の DirectInput 8 で番地の幅により形の変わる出力先・データの形式・緩衝の記録・APPDATA のゲスト (`guest/x64dinputwide.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "dinputformat"
 about = "DirectInput 8 のキーボードとマウスへ自作のデータの形式を据える答えと、状態の並び方のゲスト (`guest/dinputformat.c`)。"
 golden = true
@@ -11643,6 +11659,21 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "shownfocus"
+about = "隠れた親の中のフォーカスのあるボタンを見せて隠すゲスト (`guest/shownfocus.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shownfocus"
+about = "guest/shownfocus.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "menuright"
 about = "右寄せの項目を持つメニューの行を並べるゲスト (`guest/menuright.c`)。"
 golden = true
@@ -16251,6 +16282,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetactive"
+about = "comctl32 の PropertySheetA の、PSN_SETACTIVE と PSN_QUERYINITIALFOCUS の答えを問うゲスト (`guest/sheetactive.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetapply"
 about = "comctl32 の PropertySheetA の、PSM_CHANGED で適用のボタンが使えるようになってから PSM_PRESSBUTTON の適用を押し、Cancel で閉じる流れを問うゲスト (`guest/sheetapply.c`)。"
 golden = true
@@ -17933,6 +17970,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wiccc"
+about = "色のコンテキストの作り方と受け取り"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicctx"
 about = "色のプロファイルを持つ絵の GetColorContexts の数"
 golden = true
@@ -18013,6 +18056,11 @@ golden = true
 [[guest]]
 name = "d3d11a2c"
 about = "Direct3D 11 のアルファから覆いを作る混ぜの状態を調べるゲスト (`guest/d3d11a2c.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11ignored"
+about = "Direct3D 11 の働かない GenerateMips と ResolveSubresource を調べるゲスト (`guest/d3d11ignored.c`)。"
 golden = true
 
 [[guest]]
@@ -18162,6 +18210,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "folderflags"
+about = "特別なフォルダーの問い合わせの旗のゲスト (`guest/folderflags.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64folderflags"
+about = "特別なフォルダーの問い合わせの旗のx64 のゲスト (`guest/folderflags.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18275,6 +18338,13 @@ behaviors = "none"
 [[guest]]
 name = "gdipclr"
 about = "GDI+ の領域の切り抜き"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiprf"
+about = "GDI+ の絵の回転と反転"
 golden = true
 codepage = 1252
 behaviors = "none"

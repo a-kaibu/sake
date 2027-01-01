@@ -1,0 +1,15 @@
+shownfocus: start
+focus=button
+show
+  button msg=0x00000018 wparam=0x00000001 lparam=0x00000000
+  was=0x00000000 error=0x000004d2 style=0x5000000b focus=button
+show again
+  was=0x00000018 error=0x000004d2 style=0x5000000b focus=button
+hide
+  button msg=0x00000018 wparam=0x00000000 lparam=0x00000000
+  button msg=0x00000008 other=panel lparam=0x00000000
+  button msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+  panel msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+  panel msg=0x00000007 other=button lparam=0x00000000
+  was=0x00000018 error=0x00000000 style=0x4000000b focus=panel
+shownfocus: end

@@ -2,7 +2,7 @@
 
 use sake_linux_core::adjtime::Layout;
 use sake_linux_core::select::Timeout;
-use crate::calls::{Call, MessageCall, NotifyCall, SegmentCall, SemaphoreCall};
+use crate::calls::{Call, MessageCall, NotifyCall, RingCall, SegmentCall, SemaphoreCall};
 use crate::calls::time::Shape;
 use crate::calls::timer::TimerCall;
 use sake_linux_core::privileged::Privileged;
@@ -215,6 +215,9 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         278 => Call::Random,
         281 => Call::ExecuteAt,
         293 => Call::Restartable,
+        425 => Call::Ring(RingCall::Setup),
+        426 => Call::Ring(RingCall::Enter),
+        427 => Call::Ring(RingCall::Register),
         _ => match (FileCall::arm64(number), TimerCall::arm64(number)) {
             (Some(call), _) => Call::File(call),
             (None, Some(call)) => Call::Timers(call),

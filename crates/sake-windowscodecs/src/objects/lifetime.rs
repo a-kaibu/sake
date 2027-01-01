@@ -18,6 +18,7 @@ pub(super) const fn interface(face: Face) -> &'static Interface {
         Face::Factory2 => &factory::IWICIMAGINGFACTORY2,
         Face::Unknown | Face::FrameUnknown(_) => &factory::WIC_UNKNOWN,
         Face::Palette => &palette::IWICPALETTE,
+        Face::ColorContext => &crate::color::IWICCOLORCONTEXT,
         Face::Bitmap => &bitmap::IWICBITMAP,
         Face::Lock => &bitmap::IWICBITMAPLOCK,
         Face::Converter => &converter::IWICFORMATCONVERTER,
@@ -128,7 +129,7 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, a
                     }
                     dropping.extend(decoder::discard(ctx, api, &decoding)?);
                 }
-                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => {}
+                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => {}
             }
         }
     }

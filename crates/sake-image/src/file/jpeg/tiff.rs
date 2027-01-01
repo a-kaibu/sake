@@ -1,11 +1,14 @@
-//! Exif の TIFF の塊の読み方と、色の空間の項目の有り無し。
+//! Exif の TIFF の塊の読み方と、色の空間の項目。
 //!
 //! 全て Windows 実機 (guest/wicctx.golden) で測った。
 
-use crate::file::{Fault, Profiles};
+use crate::file::{Color, Fault, Profiles};
 
 pub(super) const SHORT: u16 = 3;
 pub(super) const LONG: u16 = 4;
+const BYTE: u16 = 1;
+/// Windows に組み込みのプロファイルになる色の空間。
+const ADOBE: u32 = 2;
 const EXIF: u16 = 0x8769;
 const COLOR_SPACE: u16 = 0xa001;
 
@@ -54,21 +57,33 @@ impl<'data> Tiff<'data> {
     }
 }
 
-/// 位置 `ifd` の IFD の、番号 `tag` の項目があるか。
-fn holds(tiff: Tiff<'_>, ifd: usize, tag: u16) -> bool {
-    let Some(count) = tiff.short(ifd) else { return false };
-    (0..usize::from(count)).any(|index| tiff.short(ifd.saturating_add(2).saturating_add(index.saturating_mul(12))) == Some(tag))
+/// 位置 `ifd` の IFD の色の空間の項目の値。項目が無ければ `None`。
+fn space(tiff: Tiff<'_>, ifd: usize) -> Option<Color> {
+    let count = usize::from(tiff.short(ifd)?);
+    let entry = (0..count).map(|index| ifd.saturating_add(2).saturating_add(index.saturating_mul(12))).find(|&entry| tiff.short(entry) == Some(COLOR_SPACE))?;
+    let value = entry.saturating_add(8);
+    // 値が一つの整数のときだけ測った。LONG は下の 16 ビット。
+    let number = match (tiff.short(entry.saturating_add(2)), tiff.long(entry.saturating_add(4))) {
+        (Some(SHORT), Some(1)) => tiff.short(value).map(u32::from),
+        (Some(LONG), Some(1)) => tiff.long(value).map(|long| long & 0xffff),
+        (Some(BYTE), Some(1)) => tiff.data.get(value).copied().map(u32::from),
+        _ => None,
+    };
+    Some(match number {
+        Some(ADOBE) | None => Color::Unheld,
+        Some(number) => Color::Exif(number),
+    })
 }
 
-/// `Exif` の後の TIFF の塊の、Exif の IFD に色の空間の項目があるか。
+/// `Exif` の後の TIFF の塊の、Exif の IFD の色の空間。
 ///
 /// # Errors
 ///
 /// 読めない塊への Windows の答え ([`Profiles::Broken`])、測っていない作りは [`Profiles::Unmeasured`]。
 ///
 /// # 契約
-/// - 後: 初めの IFD までが読めれば、Exif の IFD を指す LONG の項目の先に色の空間の番号があるか @test(sake::guests wicctx::the_default_host_matches_windows) @test(broken_blocks_answer)
-pub fn color_space(data: &[u8]) -> Result<bool, Profiles> {
+/// - 後: 初めの IFD までが読めれば、Exif の IFD を指す LONG の項目の先の色の空間 @test(sake::guests wicctx::the_default_host_matches_windows) @test(broken_blocks_answer)
+pub fn color_space(data: &[u8]) -> Result<Option<Color>, Profiles> {
     let broken = |fault| Profiles::Broken(fault);
     if data.len() < 2 {
         return Err(broken(Fault::Short));
@@ -91,7 +106,7 @@ pub fn color_space(data: &[u8]) -> Result<bool, Profiles> {
     }
     tiff.long(end).ok_or(broken(Fault::Short))?;
     let exif = tiff.entry(first, EXIF, LONG).and_then(|entry| tiff.size(entry.saturating_add(8)));
-    Ok(exif.is_some_and(|at| at != 0 && holds(tiff, at, COLOR_SPACE)))
+    Ok(exif.filter(|&at| at != 0).and_then(|at| space(tiff, at)))
 }
 
 #[cfg(test)]

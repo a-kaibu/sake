@@ -28,6 +28,8 @@ pub enum Kind {
     Turner,
     /// 初期化の前の流れ。
     Stream,
+    /// 空の色のコンテキスト。
+    ColorContext,
 }
 
 /// 参照 1 の `kind` の物を作り、そのポインタを返す頼み。
@@ -104,6 +106,8 @@ macro_rules! creations {
 creations! {
     /// IWICImagingFactory::CreatePalette。
     CreatePalette => Palette;
+    /// IWICImagingFactory::CreateColorContext。
+    CreateColorContext => ColorContext;
     /// IWICImagingFactory::CreateFormatConverter。
     CreateFormatConverter => Converter;
     /// IWICImagingFactory::CreateBitmapScaler。
