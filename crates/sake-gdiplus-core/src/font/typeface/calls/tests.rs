@@ -27,6 +27,14 @@ impl DeviceContexts for Dcs {
         }
     }
 
+    fn chosen_font(&self, handle: u32) -> Option<sake_winapi::device::ChosenFont> {
+        let mut logfont = [0; 60];
+        logfont[..4].copy_from_slice(&(-16_i32).to_le_bytes());
+        logfont[23] = 1;
+        logfont[28..37].copy_from_slice(b"MS Gothic");
+        [0x10, 0x11].contains(&handle).then_some(sake_winapi::device::ChosenFont { logfont, wide_face: None, plain: handle == 0x10 })
+    }
+
     fn program_clip(&self, _: u32) -> Option<Vec<[i64; 4]>> {
         None
     }

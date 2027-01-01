@@ -178,12 +178,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 記述子が開いていなければ EBADF、一つを探して無ければ ENOENT
     /// - 後: 当てはまるものを取り消した。全てなら数、一つなら 0 @test(uring::rings_poll_like_linux)
     pub(super) fn ring_cancel(&mut self, number: u64, criteria: Criteria) -> Result<Performed, Failure> {
+        let table = self.rings.get(number).ok_or(state("輪が無い"))?.files.as_ref();
         let description = match criteria.descriptor {
             None => None,
-            // (登録した記述子は無い)
+            Some(index) if criteria.fixed => match table.and_then(|table| table.get(index)) {
+                Some(held) => Some(held),
+                None => return Ok(Performed::answered(negative(Errno::BadDescriptor))),
+            },
             Some(fd) => match self.disk.files.description_number(fd) {
-                Ok(description) if !criteria.fixed => Some(description),
-                Ok(_) | Err(_) => return Ok(Performed::answered(negative(Errno::BadDescriptor))),
+                Ok(description) => Some(description),
+                Err(_) => return Ok(Performed::answered(negative(Errno::BadDescriptor))),
             },
         };
         let timers = description.is_none() && criteria.opcode.is_none_or(|opcode| opcode == TIMEOUT);

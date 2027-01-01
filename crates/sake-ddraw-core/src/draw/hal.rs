@@ -21,6 +21,7 @@ use crate::creation::{DDPF_STENCILBUFFER, DDSCAPS_LOCALVIDMEM, DDSCAPS_MIPMAP, D
 use crate::depth::HalDepth;
 use crate::device7::broken;
 use crate::devices::Rasterizer;
+use crate::hal::early::seen as early_seen;
 use crate::hal::{PixelMasks, Picture, Scene, is_measured_format, is_whole, pipeline, texture_format};
 use crate::surface::Surface;
 use crate::transfer::band::{self, Band};
@@ -51,12 +52,17 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
     if dev.rasterizer != Rasterizer::Hal || !is_measured_format(fvf) || !is_whole(shape, drawn) {
         return Err(refused());
     }
-    let (states, stages, viewport, target) = (dev.states, dev.texstates.clone(), dev.viewport, dev.surface);
+    let (dev_states, viewport, target) = (dev.states, dev.viewport, dev.surface);
+    // Direct3D 5 までの装置は、SetTexture の代わりに TEXTUREHANDLE (1) が面を指す。
+    let handle = dev.early.as_ref().and_then(|_| dev.states.get(1).copied()).filter(|handle| *handle != 0);
     let bound = match dev.textures[..] {
-        [] => None,
-        [(0, texture)] if texture != target => Some(texture),
+        [] => handle.map(|handle| state.table.handles.core_of(handle)),
+        [(0, texture)] => Some(texture),
         _ => return Err(refused()),
     };
+    if bound == Some(target) {
+        return Err(refused());
+    }
     let onto = state.table.surface(target)?;
     if !usable(onto) || onto.format() != Format::Rgb32 {
         return Err(refused());
@@ -68,7 +74,7 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
     let zbuffer = match zbuffer {
         Some(id) => {
             let depth = state.table.surface(id)?;
-            let tested = states.get(7) != Some(&0) || states.get(52) != Some(&0) && depth.described.flags & DDPF_STENCILBUFFER != 0;
+            let tested = dev_states.get(7) != Some(&0) || dev_states.get(52) != Some(&0) && depth.described.flags & DDPF_STENCILBUFFER != 0;
             match tested.then(|| hal_depth(depth).ok_or_else(refused)).transpose()? {
                 Some(form) if usable(depth) && (depth.plane.width(), depth.plane.height()) == (plane.width(), plane.height()) => Some((id, form)),
                 Some(_) => return Err(refused()),
@@ -90,6 +96,19 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
             Some((whole_band(state, texture)?, size, format, mipped))
         }
         None => None,
+    };
+    let dev = state.table.any_device7(this)?;
+    let (states, stages) = match &dev.early {
+        Some(early) => {
+            // 透明さのある形式は DDPF_ALPHAPIXELS か FourCC を持つ。
+            let opaque = match bound {
+                Some(texture) => state.table.surface(texture)?.described.flags & 5 == 0,
+                None => false,
+            };
+            let seen = early_seen(&dev.states, &dev.texstates, (early.edition, &early.texels, opaque));
+            (seen.states, seen.stages)
+        }
+        None => (dev.states.to_vec(), dev.texstates.clone()),
     };
     let mut depth_band = match zbuffer {
         Some((id, form)) => Some((whole_band(state, id)?, form)),

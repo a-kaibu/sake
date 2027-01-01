@@ -6,6 +6,15 @@ mod nib;
 
 pub use self::nib::{Cap, Join, Nib};
 
+/// 装置の上のペンの直径 (1/16 画素)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Diameter {
+    /// 横。
+    pub across: u32,
+    /// 縦。
+    pub down: u32,
+}
+
 use sake_num::{Absent, Clamped, OrAbsent as _};
 
 use super::figure::{Figure, Spot};

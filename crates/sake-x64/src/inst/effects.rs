@@ -45,6 +45,7 @@ impl Op {
             | Op::Branch(_)
             | Op::Stack(_)
             | Op::Selector(_)
+            | Op::System(_)
             | Op::Nop
             | Op::Sse(_)
             | Op::X87 { .. }

@@ -1122,6 +1122,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfdc"
+about = "GdipCreateFontFromDC でできるフォントを、GDI のフォントごとに測るゲスト (`guest/gdipfdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphfb"
 about = "GdipCreateBitmapFromHBITMAP でできる絵の大きさ・色の並び・画素・色表を、GDI のビットマップの種類ごとに測るゲスト (`guest/gdiphfb.c`)。"
 golden = true
@@ -3267,6 +3273,14 @@ golden = true
 name = "gdigone"
 about = "消した GDI のオブジェクトの GetObjectA を種類ごとに読むゲスト (`guest/gdigone.c`)。"
 golden = true
+
+[[guest]]
+name = "x64olepic"
+about = "x64 の OleLoadPicture と IPicture のゲスト (`guest/x64olepic.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "olebmp"
@@ -6508,6 +6522,11 @@ about = "Lock した面の CopyRects と、動的な描く先などの CreateTex
 golden = true
 
 [[guest]]
+name = "d3d8copycube"
+about = "立方体と SCRATCH のテクスチャの段への CopyRects の後の描画と UpdateTexture を測る Direct3D 8 のゲスト (`guest/d3d8copycube.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -7804,6 +7823,19 @@ name = "twotop"
 about = "同じスレッドの二つ目のトップのウィンドウを見せ、活性を移すゲスト (`guest/twotop.c`)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "showowned"
+about = "持たれたウィンドウを ShowOwnedPopups で隠して見せるゲスト (`guest/showowned.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64showowned"
+about = "guest/showowned.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "showtree"
@@ -11208,6 +11240,21 @@ about = "自分のスレッドに掛けるウィンドウのフックのゲス�
 golden = true
 
 [[guest]]
+name = "hookchain"
+about = "WH_GETMESSAGE のフックの連なり (`guest/hookchain.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64hookchain"
+about = "guest/hookchain.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "hookw"
 about = "SetWindowsHookExW・WINNLSGetEnableStatus・WaitForInputIdle の答えと、フックの見る文字のメッセージを確かめるゲスト (`guest/hookw.c`)。"
 golden = true
@@ -14380,6 +14427,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wictifft"
+about = "タイルに分けた TIFF のファイルのデコーダーの答えのゲスト (`guest/wictifft.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wictiff"
 about = "TIFF のファイルのデコーダーの答えのゲスト (`guest/wictiff.c`)。"
 golden = true
@@ -15812,6 +15865,11 @@ golden = true
 [[guest]]
 name = "ddtexdxt"
 about = "IDirect3DTexture2::Load の DXT テクスチャのゲスト (`guest/ddtexdxt.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6hal"
+about = "Direct3D 5・6 の HAL の装置の DrawPrimitive のゲスト (`guest/d3d6hal.c`)。"
 golden = true
 
 [[guest]]
@@ -18573,6 +18631,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "shprepare"
+about = "SHPathPrepareForWriteA の旗と持ち主のゲスト (`guest/shprepare.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shprepare"
+about = "SHPathPrepareForWriteA の旗と持ち主のx64 のゲスト (`guest/shprepare.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18704,6 +18777,14 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
+name = "d3dxfxmore"
+about = "ID3DXEffect の残りの方法のゲスト (`guest/d3dxfxmore.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
 golden = true
@@ -18811,7 +18892,28 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "scalepen"
+about = "伸縮する写像の下の太いペンの形を書くゲスト (`guest/scalepen.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
+name = "scaledraw"
+about = "伸縮する写像の太いペンで引く画素と太さの境目の形を書くゲスト (`guest/scaledraw.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "regwowhandle"
 about = "開いた取っ手を親にした WOW64 の見え方の印のゲスト (`guest/regwowhandle.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "dwhdc"
+about = "DirectWrite: CreateFontFaceFromHdc が DC の GDI の書体から作る実体 (`guest/dwhdc.c`)。"
+golden = true
+exit = 42
 codepage = 1252

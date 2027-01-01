@@ -126,4 +126,6 @@ pub enum Trap {
     Interrupt(u8),
     /// 一命令ごとのトラップ (#DB)。命令は完了している。
     SingleStep,
+    /// INT1 (ICEBP) の #DB。命令は完了している。
+    Int1,
 }

@@ -4,7 +4,7 @@
 //! 値そのもの)、D3D9.BLEND.TIE (SRCALPHASAT と、アルファの無い描く先は、正確な和の最も近い値)、D3D9.BLEND.FORMAT (他の形式は単精度)、
 //! D3D9.BLEND.FACTOR (Direct3D 8 の D3DBLEND_BLENDFACTOR は白)。
 
-use super::color::{Rgba, byte, share};
+use super::color::{Rgba, each_byte, share};
 
 /// 割合の元。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -243,6 +243,6 @@ impl Blend {
     /// - 後: X の桁の無い 8 ビットの描く先で、割合に SRCALPHASAT が無ければ [`Self::whole`]、他は [`Self::real`] @test(sake::guests d3d8scene::the_default_host_matches_windows)
     pub(super) fn mixed(self, source: Rgba, target: Rgba, (whole, padded): (bool, bool)) -> Rgba {
         let is_real = padded || [self.source, self.target].iter().any(|factor| factor.term == Term::Saturated);
-        if whole && !is_real { self.whole(source.map(byte), target.map(byte)).map(share) } else { self.real(source, target) }
+        if whole && !is_real { self.whole(each_byte(source), each_byte(target)).map(share) } else { self.real(source, target) }
     }
 }

@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use kome::{Access, Prot};
 use sake_guestmem::region::Region;
-use sake_linux_core::ipc::shm::Change;
+use sake_linux_core::ipc::shm::{Backing, Change};
 use sake_process::areas::{Area, Attachment, Kind, Queued, SharedObject};
 use sake_process::space::page_down;
 
@@ -58,6 +58,8 @@ const EXPLICIT: u32 = 1 << 31;
 pub(crate) struct Segment {
     pub(crate) id: u32,
     pub(crate) key: u32,
+    /// 内容の番号。
+    pub(crate) backing: Backing,
     /// ページの境まで広げた大きさ。
     pub(crate) span: u64,
 }
@@ -70,7 +72,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 置いた番地 @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self — 場所を空けた後で断る
     pub(crate) fn attach(&mut self, segment: Segment, Placement { at, flags }: Placement) -> Result<u64, Failure> {
-        let Segment { id, key, span } = segment;
+        let Segment { id, key, backing, span } = segment;
         let start = if flags & EXPLICIT == 0 { self.place_for(0, span, false)? } else { self.fixed(at, span)? };
         let end = start.saturating_add(span);
         if !self.admits(&(start..end), span, false) {
@@ -90,10 +92,10 @@ impl<R: Region> ProcessMemory<'_, R> {
         if flags & EXECUTE != 0 {
             bits |= PROT_EXEC;
         }
-        let kind = Kind::Shared(SharedObject::Segment(Attachment { segment: id, key, base: start, writable }));
+        let kind = Kind::Shared(SharedObject::Segment(Attachment { segment: id, content: backing.0, key, base: start, writable }));
         let prot = self.asked(bits);
         self.layout.areas.insert(Area { start, end, prot, kind, locked: false });
-        self.layout.changes.push((id, Change { opened: 1, closed: 0 }));
+        self.layout.changes.push((backing, Change { opened: 1, closed: 0 }));
         Ok(start)
     }
 
@@ -138,11 +140,11 @@ impl<R: Region> ProcessMemory<'_, R> {
 
 impl Layout {
     /// 置いてある共有メモリの範囲と、その組の番号。
-    fn attached(&self) -> Vec<(u32, Area)> {
+    fn attached(&self) -> Vec<(Backing, Area)> {
         let mut found = Vec::new();
         for area in self.areas.as_slice() {
             if let Kind::Shared(SharedObject::Segment(attached)) = area.kind {
-                found.push((attached.segment, *area));
+                found.push((Backing(attached.content), *area));
             }
         }
         found
@@ -157,7 +159,7 @@ impl Layout {
     }
 
     /// この区画を写したプロセスで開く対応づけ。
-    pub(crate) fn opened_by_copy(&self) -> Vec<(u32, Change)> {
+    pub(crate) fn opened_by_copy(&self) -> Vec<(Backing, Change)> {
         let mut changes = Vec::new();
         for (segment, _) in self.attached() {
             changes.push((segment, Change { opened: 1, closed: 0 }));
@@ -166,7 +168,7 @@ impl Layout {
     }
 
     /// この区画を手放すと閉じる対応づけ。
-    pub(crate) fn closed_by_end(&self) -> Vec<(u32, Change)> {
+    pub(crate) fn closed_by_end(&self) -> Vec<(Backing, Change)> {
         let mut changes = Vec::new();
         for (segment, _) in self.attached() {
             changes.push((segment, Change { opened: 0, closed: 1 }));
@@ -175,7 +177,7 @@ impl Layout {
     }
 
     /// まだ数えていない変化を取り出す。
-    pub(crate) fn take_changes(&mut self) -> Vec<(u32, Change)> {
+    pub(crate) fn take_changes(&mut self) -> Vec<(Backing, Change)> {
         std::mem::take(&mut self.changes)
     }
 

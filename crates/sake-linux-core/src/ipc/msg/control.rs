@@ -7,7 +7,7 @@ use super::{CAPACITY, LARGEST, MOST_QUEUES, Queue};
 use crate::errno::Errno;
 use crate::userns::View;
 use crate::ipc::record::{put, take};
-use crate::ipc::{Credentials, Entry, Layout, Ownership, Want};
+use crate::ipc::{Caller, Entry, Layout, Ownership, Want};
 
 #[cfg(test)]
 mod tests;
@@ -166,7 +166,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、`AnyByPlace` の他は読めなければ EACCES
     /// - 後: `Stat` は 0、場所で引けば番号と、構造体 @test(sake-linux-core ipc::msg::control::tests::commands_follow_the_way)
-    pub fn described(&self, id: u32, command: Command, caller: Credentials, reader: View) -> Result<(u32, Vec<u8>), Errno> {
+    pub fn described(&self, id: u32, command: Command, caller: Caller, reader: View) -> Result<(u32, Vec<u8>), Errno> {
         let (answer, entry, layout) = match command {
             Command::Stat(layout) => (0, self.table.get(id)?, layout),
             Command::ByPlace(layout) | Command::AnyByPlace(layout) => {
@@ -186,7 +186,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、持ち主でも特権でもなければ EPERM、特権なしに上限を超える長さは EPERM、無い利用者は EINVAL
     /// - 後: 持ち主と権限と長さを替え、待つ呼び出しは確かめ直す @test(sake-linux-core ipc::msg::control::tests::commands_follow_the_way)
-    pub fn configure(&mut self, id: u32, settings: Settings, caller: Credentials, reader: View, now: u64) -> Result<(), Errno> {
+    pub fn configure(&mut self, id: u32, settings: Settings, caller: Caller, reader: View, now: u64) -> Result<(), Errno> {
         let entry = self.table.get_mut(id)?;
         entry.permission.governs(caller)?;
         if settings.capacity > CAPACITY && caller.user.number() != 0 {

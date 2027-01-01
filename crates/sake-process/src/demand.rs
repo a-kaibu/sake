@@ -61,7 +61,7 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
             Kind::Absent(_) => return Ok(false),
             Kind::Shown(_) | Kind::Shared(SharedObject::File(_)) => return self.grow.fill(&mut self.space, found, page, access),
             Kind::Shared(SharedObject::Segment(attached)) => {
-                let window = Window { object: Object::Segment(attached.segment), base: attached.base, within: found.start..found.end };
+                let window = Window { object: Object::Segment(attached.content), base: attached.base, within: found.start..found.end };
                 return self.space.place_sparse(&window, page, found.prot);
             }
             Kind::Shared(SharedObject::Queue(mapped)) => {

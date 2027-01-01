@@ -29,6 +29,7 @@ mod three_byte;
 mod model;
 use model::{Model, stop};
 mod cases;
+mod system;
 use cases::{XMM, Rng, bytes, PATTERN, x87_state, state};
 mod peer;
 pub use peer::{vendor, Peer};
@@ -125,6 +126,10 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         let inst = decode(&bytes, CODE.at);
         match inst {
             Err(DecodeError::Unsupported | DecodeError::Short) => continue,
+            // sake-x64 が #UD にする拡張の命令は、CPU の機能と仮想機械かどうかで答えが替わる。
+            Err(DecodeError::Invalid) if peer::machine_extension(&bytes) => continue,
+            Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) if !peer.model() && peer::segment_prefixed_system(&bytes) => continue,
+            Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) if !peer.intel() && peer::amd_system(&bytes) => continue,
             Ok(inst) if differs_by_cpu(inst.op, &bytes, peer) => continue,
             Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) => {}
         }
@@ -170,6 +175,10 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
                     Stop::Protection
                 }
             }
+            Err(Exit::System(request)) => match system::finish(&mut ours, &mut model, traced.page(0), peer, request) {
+                Some(want) => want,
+                None => continue,
+            },
             other => match stop(other.err()) {
                 Some(want) => want,
                 None => continue,
@@ -215,7 +224,9 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         let torn = float.is_some() && matches!(want, Stop::Page(_));
         // AMD の CPU は、隠していない例外で書かない FST などでも、番地を先に調べる (Intel の CPU は番地に触れない)。
         let address_first = !peer.intel() && float.is_some() && ours.fpu.pending() && want == Stop::Done && matches!(got, Stop::Page(_) | Stop::Protection | Stop::Stack);
-        let excused = address_first || wide && beyond_48_bits(want, got, native.rip);
+        // AMD の CPU は MXCSR のビット 17 (揃っていないオペランドを許す) を持つので、それを立てる値を読んでも #GP にならない。
+        let misaligned_mode = !peer.intel() && want == Stop::Protection && got == Stop::Done && native.mxcsr & 1 << 17 != 0;
+        let excused = address_first || misaligned_mode || wide && beyond_48_bits(want, got, native.rip);
         if torn || excused {
             for (index, page) in model.0.iter().enumerate() {
                 traced.page(index).copy_from_slice(page);

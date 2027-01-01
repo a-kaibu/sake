@@ -85,3 +85,17 @@ pub(crate) fn inactive_row(ctx: &Ctx<'_, '_, User>, api: &'static str, handle: H
     }
     Ok(inactive)
 }
+
+/// ウィンドウ `hwnd` のメニューを SetMenu で替えられるか確かめる。持ち主にした箱の後ろの持ち主は DrawMenuBar と同じ順で描き直す
+/// (guest/maxbar.golden の set_behind)。
+///
+/// # 契約
+/// - 拒む: [`behind_own_box`] の形でなく、[`framable`] の拒むウィンドウなら `End`
+/// - 後: 枠を変える列を始められる @test(sake::guests maxbar::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
+pub(super) fn reframable_by_set_menu(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<(), End> {
+    let at = ctx.at();
+    if behind_own_box(ctx, at, hwnd) {
+        return Ok(());
+    }
+    framable(ctx, api, at, hwnd)
+}

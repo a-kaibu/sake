@@ -12,11 +12,13 @@ mod effects;
 mod flow;
 mod operand;
 mod selector;
+mod system;
 pub mod sse;
 
 pub use effects::Inst;
 pub use flow::{Branch, Stack};
 pub use selector::SelectorMove;
+pub use system::{DescriptorQuery, SystemDestination, SystemOp, SystemRegister, TableRegister};
 pub use operand::{AddrSize, Base, BitIndex, MemRef, Other, Place, Target, Trap, Value};
 
 use self::sse::Sse;
@@ -286,6 +288,8 @@ pub enum Op {
     Syscall,
     /// セグメントレジスタのセレクタの読み書き (MOV)。
     Selector(SelectorMove),
+    /// 記述子の表とシステムのレジスタを調べる命令。
+    System(SystemOp),
     /// CPU の機能の表。
     Cpuid,
     /// 時刻のカウンター。

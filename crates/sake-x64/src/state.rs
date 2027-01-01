@@ -10,11 +10,14 @@ use sake_cpu::sse::Mxcsr;
 
 mod register;
 mod segment;
+mod system;
 mod staged;
 mod width;
 pub use register::{ByteHigh, Reg, RegRef, XmmReg};
 pub use width::Width;
 pub use segment::SegmentLoad;
+pub use system::{DescriptorRequest, Stored, SystemStore};
+pub(crate) use system::StoreTo;
 pub(crate) use staged::{Core, Vector};
 
 /// `value` が 48 ビットの正準の番地 (ビット 47 から 63 が全て同じ) か。

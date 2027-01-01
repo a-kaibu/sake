@@ -29,7 +29,7 @@ pub(super) const fn signal(trap: Trap) -> Signal {
     match trap {
         Trap::DivideError(_) | Trap::FloatError(_) | Trap::SimdError(_) => Signal::FLOATING_POINT,
         Trap::InvalidOpcode => Signal::ILLEGAL_INSTRUCTION,
-        Trap::Breakpoint | Trap::SingleStep | Trap::Interrupt(3) => Signal::TRAP,
+        Trap::Breakpoint | Trap::SingleStep | Trap::Int1 | Trap::Interrupt(3) => Signal::TRAP,
         Trap::Privileged | Trap::TooLong | Trap::Overflow | Trap::Interrupt(_) | Trap::Protection => Signal::SEGMENTATION,
     }
 }
@@ -49,6 +49,7 @@ pub(super) fn recorded(cpu: &Cpu, trap: Trap, before: Exception) -> Exception {
         Trap::Overflow | Trap::Interrupt(4) => (4, 0, FROM_KERNEL, 0, false),
         Trap::Interrupt(vector) => (13, u32::from(vector) << 3 | 2, FROM_KERNEL, 0, true),
         Trap::SingleStep => (1, 0, 2, here, false),
+        Trap::Int1 => (1, 0, 1, here, false),
         Trap::FloatError(_) => (16, 0, float_code(u32::from(cpu.fpu.status()) & !u32::from(cpu.fpu.control())), here, true),
         Trap::SimdError(_) => (19, 0, float_code(cpu.sse.mxcsr() & !(cpu.sse.mxcsr() >> 7)), here, true),
     };
