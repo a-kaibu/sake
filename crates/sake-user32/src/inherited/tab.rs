@@ -12,8 +12,7 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{TRUE, unsupported};
-use sake_gdi32::Hgdi;
-use view::{layout, paint};
+use view::layout;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -165,7 +164,8 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         TCM_SETCURSEL | selection::TCM_DELETEITEM => selection::message(ctx, holder, message.0, wparam.0),
         TCM_GETIMAGELIST | TCM_GETTOOLTIPS | TCM_SETTOOLTIPS => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.reference(message.0, wparam.0))),
         TCM_GETITEMRECT => view::item_rect(ctx, holder, wparam.0, lparam.0),
-        owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT | owner::TCM_SETMINTABWIDTH => owner::message(ctx, holder, message.0, wparam.0, lparam.0),
+        images::TCM_SETIMAGELIST => images::set(ctx, holder, lparam.0),
+        owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_GETROWCOUNT | owner::TCM_SETMINTABWIDTH => owner::message(ctx, holder, message.0, wparam.0, lparam.0),
         WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_PAINT if wparam.0 == 0 && holder.visible => repaint(ctx, holder),
         WM_PAINT if wparam.0 != 0 => view::paint(ctx, holder, wparam.0),
@@ -219,32 +219,22 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     seq::run(ctx, thread, steps, Done::Value(0))
 }
 
-/// 見えるタブの WM_PAINT: 消去を求められていれば自分へ WM_ERASEBKGND を送り、ウィンドウの DC に [`paint`] と同じに描いて、
+/// 見えるタブの WM_PAINT: 消去を求められていれば自分へ WM_ERASEBKGND を送り、ウィンドウの DC に [`view::paint`] と同じに描いて、
 /// 更新の領域を空にする。
 ///
 /// # 契約
-/// - 拒む: [`crate::derived::paint::begin`] の拒むもの、DC を作れないか、[`paint`] の拒むものなら `End`
+/// - 拒む: [`crate::derived::paint::begin`] の拒むもの、DC を作れないか、[`view::segment`] の拒むものなら `End`
 /// - 後: 上の順の列を始めて 0 @test(sake::guests sheetshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder) -> Result<Reply, End>)]
 fn repaint(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let (whole, mut steps) = derived_paint::begin(ctx, holder.hwnd)?;
     let dc = needs::window_dc(ctx, holder.hwnd, Some(whole))?;
-    steps.extend([Step::Derived { hwnd: holder.hwnd, dc, stage: Stage::Tabs }, Step::Effect(Effect::Validate(holder.hwnd))]);
+    steps.extend([Step::TabDraw { hwnd: holder.hwnd, dc, from: 0 }, Step::Derived { hwnd: holder.hwnd, dc, stage: Stage::Shown }, Step::Effect(Effect::Validate(holder.hwnd))]);
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(0))
 }
 
-/// [`repaint`] の列の、消去の後で描く段。
-///
-/// # 契約
-/// - 拒む: [`holder`] と [`paint`] の拒むものなら `End`
-/// - 後: ウィンドウの DC に描く @test(sake::guests sheetshow::the_default_host_matches_windows)
-pub(crate) fn repainted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<(), End> {
-    let holder = holder(ctx.dll(), API, hwnd.0)?;
-    paint(ctx, holder, dc.0)?;
-    Ok(())
-}
 
 /// `index` 番目の見出し。
 ///
@@ -293,9 +283,11 @@ fn get(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32, [mask,
     Ok(Reply::Return(TRUE))
 }
 
+mod images;
 mod owner;
-pub use owner::TabImages;
-pub(crate) use owner::images_returned;
+pub use images::TabImages;
+pub(crate) use images::returned as images_returned;
+pub(crate) use view::segment;
 mod view;
 mod state;
 pub use state::Tab;

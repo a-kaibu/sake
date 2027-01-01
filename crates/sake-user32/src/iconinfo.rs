@@ -36,6 +36,15 @@ pub fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case
     iconinfo::copied(&reading(user), handle)
 }
 
+/// `handle` の、画像の並びが読む写し ([`iconinfo::listed`])。
+///
+/// # 契約
+/// - 拒む: [`iconinfo::listed`] の拒むもの @test(sake::guests iconlist::the_default_host_matches_windows)
+/// - 後: 写し。無いハンドルなら `None` @test(sake::guests tabicon::the_default_host_matches_windows)
+pub fn listed(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case> {
+    iconinfo::listed(&reading(user), handle)
+}
+
 /// `user` のカーソルの面を読む状態。gdiplus も使う。
 ///
 /// # 契約

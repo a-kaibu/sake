@@ -76,6 +76,15 @@ pub enum Step {
         /// 前の [`super::Check::Answer`] の答え (宛先が無ければ 0)。
         answer: u32,
     },
+    /// タブの絵の `from` 番目からを描く。像の前で ImageList_DrawEx を呼び、戻ったら続きを描く ([`crate::inherited::tab::segment`])。
+    TabDraw {
+        /// タブ。
+        hwnd: Hwnd,
+        /// 描く DC。
+        dc: Hgdi,
+        /// 描く絵の番号。
+        from: u32,
+    },
     /// 状態を変える。
     Effect(Effect),
     /// コントロールの、親に色を問わない部分を描く ([`crate::control::paint::quiet`])。
