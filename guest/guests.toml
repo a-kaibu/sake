@@ -3275,6 +3275,14 @@ about = "消した GDI のオブジェクトの GetObjectA を種類ごとに読
 golden = true
 
 [[guest]]
+name = "x64olepic"
+about = "x64 の OleLoadPicture と IPicture のゲスト (`guest/x64olepic.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "olebmp"
 about = "24 ビットと 32 ビットの BMP を、大きさと fRunmode の引数ごとに OleLoadPicture で読み、消したビットマップの絵を放すゲスト (`guest/olebmp.c`)。"
 golden = true
