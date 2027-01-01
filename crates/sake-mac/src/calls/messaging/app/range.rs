@@ -19,7 +19,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Kind::Slider { slider, .. } => (slider.value(), slider.ends()),
             Kind::Bar { bar, .. } => (bar.value(), bar.ends()),
             Kind::Level { level } => (level.value, level.ends),
-            Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } => return Err(receiver()),
+            Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Text { .. } => return Err(receiver()),
         };
         let amount = match number {
             Number::Value => value,
@@ -48,7 +48,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Range::SetStyle => match Self::kind(messaging, this)? {
                 Kind::Bar { .. } if word <= 1 => Tuning::Spinning(word == 1),
                 Kind::Bar { .. } => return Err(argument()),
-                Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Level { .. } => Tuning::Style(LevelStyle::from_number(word).ok_or_else(argument)?),
+                Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Text { .. } | Kind::Level { .. } => Tuning::Style(LevelStyle::from_number(word).ok_or_else(argument)?),
             },
             Range::Whole | Range::Ticks | Range::IsIndeterminate | Range::Style => {
                 return match (method, Self::kind(messaging, this)?) {
