@@ -136,6 +136,13 @@ fn raised<W: Copy + PartialEq>(order: &[W], members: &[W]) -> Vec<W> {
     raised
 }
 
+/// `members` の `first` を先頭にした並び (他の順は替えない)。
+fn led<W: Copy + PartialEq>(members: &[W], first: W) -> Vec<W> {
+    let mut led = vec![first];
+    led.extend_from_slice(&restack::without(members, &led));
+    led
+}
+
 /// 並び `order` の中の `window` について知らせること。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
 fn told<W: Copy + PartialEq>(order: &[W], window: W, flags: u32) -> Told<W> {
@@ -264,11 +271,20 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
         Command::Activate => return Err(Unmeasured::Unlisted),
         Command::Hide | Command::NoActivate => {}
         Command::Raise => {
-            let members = restack::group(desk.order, target, &owner)?;
+            let mut members = restack::group(desk.order, target, &owner)?;
+            // 見せる隠れた持たれるウィンドウは、同じ持ち主の他のウィンドウより前に出る (guest/showowned.golden の app.show_popup)。
+            let holder = owner(target).filter(|holder| !shown && desk.visible.contains(holder));
+            if holder.is_some() {
+                members = led(&members, target);
+            }
             let order = raised(desk.order, &members);
             let moved = order != desk.order;
             plan.raise = moved;
             plan.changing = told_all(&order, &members, target, SHOW, STILL);
+            // IME のウィンドウは、前へ出る持たれるウィンドウと元の先頭の間に残る。
+            if let Some(host) = between(desk.ime_host, &members).filter(|_| holder.is_some()) {
+                under_ime(&mut plan.changing, host);
+            }
             let others_seen = seen_others(desk, &members, target);
             if active && moved {
                 return Err(Unmeasured::GroupBehindWindow);
@@ -283,7 +299,10 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, command: Command,
                 }
             } else {
                 plan.paint.push(target);
-                if moved {
+                if moved && holder.is_some() {
+                    // 持ち主の見える組の中で前へ出るときは、自分だけが知らされる。
+                    plan.changed.push(told(&order, target, SHOW | NO_CLIENT | STATE_CHANGED));
+                } else if moved {
                     if others_seen != 0 {
                         return Err(Unmeasured::GroupBehindWindow);
                     }

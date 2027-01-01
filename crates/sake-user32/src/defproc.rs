@@ -265,6 +265,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
     match message.0 {
         WM_NCCREATE => create_title(ctx, encoding, handle, lparam.0, copied),
         WM_SETTEXT => set_text(ctx, encoding, handle, lparam.0),
+        WM_SHOWWINDOW if matches!(lparam.0, crate::owned::SW_PARENTCLOSING | crate::owned::SW_PARENTOPENING) => crate::owned::parent_shown(ctx, Hwnd(hwnd.0), lparam.0 == crate::owned::SW_PARENTOPENING),
         WM_CLOSE => begin_destroy(ctx, hwnd.0, sake::win::step::MessageAnswer::short(0)),
         super::syscommand::WM_SYSCOMMAND => super::syscommand::system_command(ctx, handle, wparam.0, lparam.0),
         // Alt を押して離すと SC_KEYMENU を送る。押した方を DefWindowProc に渡さなければ送らない (guest/menubar.golden)。

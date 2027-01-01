@@ -1756,3 +1756,12 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - 活性のウィンドウを壊すと、見える持ち主が無ければ、順で前から初めの見える (壊すウィンドウに持たれない) ウィンドウが、
   SetActiveWindow と同じ列で活性を受け取る。順の中の隠れたウィンドウの WM_WINDOWPOSCHANGED の旗には SWP_NOREDRAW が付く。
 - CI の実機は前面を取れず、WM_NCACTIVATE が 0 で、隠すときに活性が移らない。golden は前面を取れた 808 のもの (guest/windows-2025/twotop.diff)。
+
+## ShowOwnedPopups (guest/showowned.golden、808、2027-01-01)
+
+- 持たれるウィンドウへ前から順に WM_SHOWWINDOW を送る。隠すときは見えるものへ lParam 1 (SW_PARENTCLOSING)、見せるときは持ち主の都合で隠したものへ lParam 3 (SW_PARENTOPENING)。隠すのと見せるのは DefWindowProc で、隠す列は SW_HIDE、見せる列は SW_SHOWNOACTIVATE と同じ。
+- アプリが ShowWindow で隠した持たれるウィンドウは、ShowOwnedPopups では見せない。
+- 活性の持たれるウィンドウを隠すと、見える持ち主が活性を受け取る。組の順は変わらず、持ち主は描き直されない。持たれるウィンドウを隠しても持ち主は WM_PAINT を受けない。
+- 隠れた持たれるウィンドウを SW_SHOWNA で見せると、同じ持ち主の他のウィンドウより前に出る。WM_WINDOWPOSCHANGED は自分だけが受ける。
+- 持ち主の持たれるウィンドウを活性にしたあと持ち主が活性を受け取っても、IME のウィンドウは持たれるウィンドウのすぐ上に残る。
+- 活性のウィンドウを壊すと、順で前の見えるウィンドウの組で最後に活性だったウィンドウが活性を受け取る。
