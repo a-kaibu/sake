@@ -142,6 +142,16 @@ static void later(void) {
     line("after branch", 1);
 }
 
+// 対応の並びのうち名前が [ で始まる行と、新しい 1 ページの置き場所。
+static void maps(void) {
+    static char text[16384];
+    sword file = call4(56, (word)-100, (word)"/proc/self/maps", 0, 0);
+    word size = 0;
+    for (sword got = 1; got > 0 && size < sizeof text; size += (word)got) got = call3(63, (word)file, (word)(text + size), sizeof text - size);
+    call3(64, 1, (word)text, size);
+    line("page", map(0, 4096, 3, 0x22, (word)-1));
+}
+
 static u8 other[16384] __attribute__((aligned(16)));
 
 static void on_stacked(int signal, struct info *info, struct user_context *user) {
@@ -226,6 +236,7 @@ int start(word *stack) {
     else if (same(scene, "broken")) broken();
     else if (same(scene, "children")) children();
     else if (same(scene, "later")) later();
+    else if (same(scene, "maps")) maps();
     else return 2;
     return 0;
 }

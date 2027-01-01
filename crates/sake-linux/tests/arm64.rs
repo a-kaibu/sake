@@ -157,7 +157,7 @@ mod arm64 {
         ] {
             cases.push(case("transfer", guests::TRANSFER, &[name], &bytes));
         }
-        for scene in ["sent", "change", "memory", "instructions", "later", "alternate", "once", "overflow", "broken", "children"] {
+        for scene in ["sent", "change", "memory", "instructions", "later", "alternate", "once", "overflow", "broken", "children", "maps"] {
             cases.push(case("caught", guests::CAUGHT, &[scene], b""));
         }
         let mut runner = TestRunner::deterministic();
