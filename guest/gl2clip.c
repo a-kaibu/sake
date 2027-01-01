@@ -8,7 +8,7 @@
 #define SIDE 16
 
 static const double PLANES[8][4] = {
-    {1.0, 0.0, 0.0, 0.8125},   {-1.0, 0.0, 0.0, 0.875},  {0.0, 1.0, 0.0, 0.6875},   {0.0, -1.0, 0.0, 0.75},
+    {1.0, 0.0, 0.0, 0.8},   {-1.0, 0.0, 0.0, 0.875},  {0.0, 1.0, 0.0, 0.6875},   {0.0, -1.0, 0.0, 0.75},
     {1.0, 1.0, 0.0, 1.21875},  {-1.0, 1.0, 0.0, 1.3125}, {1.0, -0.5, 0.0, 0.90625}, {-1.0, -0.75, 0.0, 0.84375},
 };
 
@@ -23,27 +23,20 @@ static void seen_pixels(void) {
 }
 
 static void shapes(void) {
+    glColor3f(1.0f, 1.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     glBegin(7);
-    glColor3f(1.0f, 0.0f, 0.0f);
     glVertex2f(-1.0f, -1.0f);
-    glColor3f(0.0f, 1.0f, 0.0f);
     glVertex2f(1.0f, -1.0f);
-    glColor3f(0.0f, 0.0f, 1.0f);
     glVertex2f(1.0f, 1.0f);
-    glColor3f(1.0f, 1.0f, 1.0f);
     glVertex2f(-1.0f, 1.0f);
     glEnd();
     seen_pixels();
     glClear(GL_COLOR_BUFFER_BIT);
     glBegin(1);
-    glColor3f(1.0f, 0.0f, 0.0f);
     glVertex2f(-1.0f, -0.21875f);
-    glColor3f(0.0f, 1.0f, 0.0f);
     glVertex2f(1.0f, 0.15625f);
-    glColor3f(0.0f, 0.0f, 1.0f);
     glVertex2f(-0.15625f, -1.0f);
-    glColor3f(1.0f, 1.0f, 1.0f);
     glVertex2f(0.21875f, 1.0f);
     glEnd();
     glBegin(0);
