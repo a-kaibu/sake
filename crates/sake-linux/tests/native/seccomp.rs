@@ -5,7 +5,7 @@ use sake_testkit::linux;
 use super::{agrees_across_turns, place};
 
 /// 場面の名前。
-pub(super) const SCENES: [&str; 9] = ["queries", "errors", "data", "traps", "killing", "strict", "threads", "unprivileged", "executing"];
+pub(super) const SCENES: [&str; 10] = ["queries", "errors", "data", "traps", "pointer", "killing", "strict", "threads", "unprivileged", "executing"];
 
 #[test]
 fn seccomp_behaves_like_linux() {

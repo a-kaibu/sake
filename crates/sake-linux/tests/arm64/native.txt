@@ -535,13 +535,19 @@ err ""
 case seccomp ["data"]
 identity 1001 118 3000 2999
 end exit 0
-out "argument 0\nfirst -52\nhigh 0\nsecond high -66\narchitecture 0\nchecked -7\npointer 0\ncounter -1144\nlength 0\ndivided -1\n"
+out "argument 0\nfirst -52\nhigh 0\nsecond high -66\narchitecture 0\nchecked -7\nlength 0\ndivided -1\n"
 err ""
 
 case seccomp ["traps"]
 identity 1001 118 3000 2999
 end exit 0
-out "install 0\nresult 1234\nsignal 31\nsigno 31\nerrno 66\ncode 1\ncall 1\narch 1\naddress 00000000002115ac\nregister 0\n"
+out "install 0\nresult 1234\nsignal 31\nsigno 31\nerrno 66\ncode 1\ncall 1\narch 1\naddress 1\nregister 0\n"
+err ""
+
+case seccomp ["pointer"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 0\ninside 1\npointer 0\ncounter -5\n"
 err ""
 
 case seccomp ["killing"]

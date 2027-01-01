@@ -58,7 +58,10 @@ static void number(const char *name, sword value) {
 
 static sword prctl(word command, word second, word third, word fourth, word fifth) { return call5(SYS_prctl, command, second, third, fourth, fifth); }
 static sword seccomp(word operation, word flags, void *argument) { return call3(CALL_SECCOMP, operation, flags, (word)argument); }
-static sword pid(void) { return call3(CALL_GETPID, 0, 0, 0); }
+// 呼び出しの命令の番地はコンパイラで替わるので、この関数の中かだけを書く。
+static __attribute__((noinline)) sword pid(void) { return call3(CALL_GETPID, 0, 0, 0); }
+static __attribute__((noinline)) sword parent_pid(void) { return call3(CALL_GETPPID, 0, 0, 0); }
+static int within(word address, sword (*function)(void)) { return address > (word)function && address - (word)function < 64; }
 static void end(int code) {
     for (;;) call3(SYS_exit, (word)code, 0, 0);
 }
@@ -221,10 +224,6 @@ static void data(void) {
         STATEMENT(LOAD, NR), JUMP(EQUAL, CALL_GETPID, 1, 0), STATEMENT(RETURN, ALLOW),
         STATEMENT(LOAD, ARCH), JUMP(EQUAL, NATIVE_ARCH, 0, 1), STATEMENT(RETURN, ERRNO | 7), STATEMENT(RETURN, ERRNO | 8),
     };
-    struct instruction pointer[] = {
-        STATEMENT(LOAD, NR), JUMP(EQUAL, CALL_GETPPID, 1, 0), STATEMENT(RETURN, ALLOW),
-        STATEMENT(LOAD, IP), STATEMENT(AND, 0xfff), STATEMENT(OR_K, ERRNO), STATEMENT(RETURN_A, 0),
-    };
     struct instruction length[] = {
         STATEMENT(LOAD, NR), JUMP(EQUAL, SYS_chdir, 1, 0), STATEMENT(RETURN, ALLOW),
         STATEMENT(LOAD_LENGTH, 0), STATEMENT(TAX, 0), STATEMENT(LOAD, NR), STATEMENT(0x00, 100), STATEMENT(0x3c, 0), STATEMENT(OR_K, ERRNO), STATEMENT(RETURN_A, 0),
@@ -235,8 +234,6 @@ static void data(void) {
     number("second high", call3(SYS_umask, 0, (word)(u64)0x4200000000ull, 0));
     number("architecture", INSTALL(architecture, 0));
     number("checked", pid());
-    number("pointer", INSTALL(pointer, 0));
-    number("counter", call3(CALL_GETPPID, 0, 0, 0));
     number("length", INSTALL(length, 0));
     number("divided", call3(SYS_chdir, (word)"/", 0, 0));
 }
@@ -295,7 +292,7 @@ static void traps(void) {
     number("code", told.code);
     number("call", told.call == CALL_GETPID);
     number("arch", told.arch == NATIVE_ARCH);
-    hex("address", told.address);
+    number("address", within(told.address, pid));
     number("register", result_register == CALL_GETPID);
 }
 
@@ -402,6 +399,31 @@ static void pipes(void) {
     call3(CALL_PIPE, (word)thread_link, 0, 0);
     call3(CALL_PIPE, (word)thread_go, 0, 0);
 #endif
+}
+
+// 子の TRAP で知った呼び出しの命令の番地を、濾過が読む番地と比べる。
+static void pointer(void) {
+    prctl(SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+    pipes();
+    sword child = fork_process();
+    if (child == 0) {
+        catches(SIGSYS);
+        answers(CALL_GETPPID, TRAP, 0);
+        parent_pid();
+        word address = told.address;
+        call3(SYS_write, (word)thread_link[1], (word)&address, sizeof address);
+        end(0);
+    }
+    word address = 0;
+    call3(SYS_read, (word)thread_link[0], (word)&address, sizeof address);
+    waited(child);
+    number("inside", within(address, parent_pid));
+    struct instruction filter[] = {
+        STATEMENT(LOAD, NR), JUMP(EQUAL, CALL_GETPPID, 1, 0), STATEMENT(RETURN, ALLOW),
+        STATEMENT(LOAD, IP), JUMP(EQUAL, (u32)address, 0, 1), STATEMENT(RETURN, ERRNO | 5), STATEMENT(RETURN, ERRNO | 6),
+    };
+    number("pointer", INSTALL(filter, 0));
+    number("counter", parent_pid());
 }
 
 // 関数から戻る呼び出し。i386 の rt_sigreturn は、厳しい縛りで行えない。
@@ -542,7 +564,7 @@ int start(word *stack) {
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
     if (same(scene, "executing")) executing(path);
     static const struct { const char *name; void (*run)(void); } scenes[] = {
-        { "queries", queries }, { "errors", errors }, { "data", data }, { "traps", traps }, { "killing", killing },
+        { "queries", queries }, { "errors", errors }, { "data", data }, { "traps", traps }, { "pointer", pointer }, { "killing", killing },
         { "strict", strict }, { "threads", threads }, { "unprivileged", unprivileged }, { "executed", executed },
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
