@@ -33,12 +33,6 @@ pub(super) const MPEGVIDEO: &str = "mpegvideo";
 /// MM_MCINOTIFY。
 pub(super) const MM_MCINOTIFY: u32 = 0x03B9;
 
-/// MCI の命令の番号。
-use sake_winmm_core::command::{MCI_CLOSE, MCI_STOP};
-
-/// 閉じた装置への MCI_STOP の答え。
-const CLOSED_DEVICE: u32 = 0x0112;
-
 pub use sake_winmm_core::table::{MovieRead, Movies};
 
 /// 最後のエラーを `error` にして 0 (MCI の成功) を返す。

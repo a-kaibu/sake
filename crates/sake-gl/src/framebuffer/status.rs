@@ -4,6 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::renderbuffer::{Holds, holds};
 use super::{Attach, Framebuffer};
+use crate::format::Depth;
 use crate::number::index;
 use crate::shared::Shared;
 use crate::texture::level::Base;
@@ -158,6 +159,18 @@ impl Framebuffer {
             most = most.max(samples_of(shared, image));
         }
         most
+    }
+
+    /// 奥行きの面の持ち方。ドライバーは正規化した整数で持つ。
+    ///
+    /// # 契約
+    /// - 後: 付けたレンダーバッファーが 16 ビットなら 16 ビット、他は 24 ビット @test(sake::guests gl2depthbits::the_default_host_matches_windows)
+    #[must_use]
+    pub(super) fn depth_kind(&self, shared: &Shared) -> Depth {
+        match self.depth {
+            Attach::Renderbuffer(name) if shared.renderbuffers.get(name).is_some_and(|held| held.internal == 0x81a5) => Depth::Unorm16,
+            Attach::Renderbuffer(_) | Attach::Nothing | Attach::Texture { .. } => Depth::Unorm24,
+        }
     }
 
     /// 描ける範囲: 付けた画像の重なる大きさ。

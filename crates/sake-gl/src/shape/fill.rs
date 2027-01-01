@@ -194,7 +194,7 @@ impl Walk {
 #[must_use]
 pub fn fixed(value: f32, bits: Depth) -> u32 {
     index_word(f64::from(value) * match bits {
-        Depth::Bits32 => 2_147_483_648.0,
+        Depth::Bits32 | Depth::Unorm16 | Depth::Unorm24 => 2_147_483_648.0,
         Depth::Bits16 => 32767.0 * 65536.0,
     })
 }

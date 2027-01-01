@@ -5,19 +5,19 @@ use self::opening::{open_command};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DeviceNumber, Flags, MessageNumber};
-use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake_kernel32::folders::Chars;
 use sake::win::Reply;
 
 use super::Winmm;
-use super::mci::{ALL_DEVICES, MciCase, fail, play, settle};
+use super::mci::{MciCase, fail, play, settle};
+use sake_winmm_core::command::route::{Call, Route, route};
+use sake_winmm_core::route::Devices;
 use super::mciparams;
 use sake_winapi::portable::{MciParamsAt, SizeT};
 use sake::win::step::{Guest, ended};
 use sake_winmm_core::command::{self, Asked, Message, WaveCommand};
 use sake_winmm_core::mciparams::{CAPABILITY, STATUS};
-use sake_winmm_core::code::Code;
 use super::mciwave::{self};
 use super::mcimovie;
 
@@ -27,8 +27,6 @@ pub static APIS: [Api; 2] = [
     api!(Winmm, "mciSendCommandW", portable mci_send_command_w, loads Unmeasured),
 ];
 
-/// MCI_OPEN。
-const MCI_OPEN: u32 = 0x0803;
 /// MCI_OPEN_ELEMENT。
 const OPEN_ELEMENT: u32 = 0x0200;
 /// MCI_OPEN_ALIAS。
@@ -47,24 +45,15 @@ const OPEN_TYPE: u32 = 0x2000;
 fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (id, command, flags, param): (DeviceNumber, MessageNumber, SizeT, MciParamsAt)) -> Result<Reply, End> {
     // fdwCommand は番地の幅。定義された旗はどれも下の 32 ビットにある。
     let flags = Flags(u32::try_from(flags.0).map_err(|_| unsupported(api, MciCase::UnmeasuredMciFlags))?);
-    if command.0 == MCI_OPEN {
-        return open_command(ctx, api, chars, (id.0, flags.0, param));
+    let winmm = ctx.dll();
+    let devices = Devices { waves: &winmm.decks, movie_open: winmm.movies.any_open(), thread: ctx.thread() };
+    let call = Call { id: id.0, message: command.0, chars };
+    match route(&devices, &winmm.movies, call).map_err(|halt| ended(api, halt))? {
+        Route::Open => open_command(ctx, api, chars, (id.0, flags.0, param)),
+        Route::Wave => wave_command(ctx, api, id.0, (command.0, flags.0, param)),
+        Route::Movie => mcimovie::command(ctx, Message { number: command.0, flags: flags.0 }, param),
+        Route::Answer(value) => Ok(Reply::Return(value)),
     }
-    if id.0 == ALL_DEVICES {
-        return Err(unsupported(api, WinmmCase::UnmeasuredMciDevice));
-    }
-    match ctx.dll().decks.owner(id.0) {
-        Some(owner) if owner == ctx.thread() => return wave_command(ctx, api, id.0, (command.0, flags.0, param)),
-        Some(_) => return Err(unsupported(api, MciCase::MciOfOtherThread)),
-        None => {}
-    }
-    if ctx.dll().movies.knows(id.0) {
-        return match chars {
-            Chars::Ansi => mcimovie::command(ctx, id.0, Message { number: command.0, flags: flags.0 }, param),
-            Chars::Wide => Err(unsupported(api, WinmmCase::WideMovieCommand)),
-        };
-    }
-    Ok(Reply::Return(Code::InvalidDeviceId.word()))
 }
 
 /// 開いている WAVE の装置 `id` への構造体の命令。
