@@ -165,7 +165,8 @@ fn operations(five: bool) -> impl Strategy<Value = Vec<[u64; 6]>> {
         // (利用者の番地の終わりの付近は、5 段の機械では比べない)
         1 => prop::sample::select(if five { vec![0x1000, 0xF000, 0x1_0000, 0x5000_0123] } else { vec![0x1000, 0xF000, 0x1_0000, 0x5000_0123, 0x7FFF_FFFF_E000, 0x7FFF_FFFF_F000, 0x8000_0000_0000, u64::MAX] }),
     ];
-    let len = prop_oneof![6 => 1u64..0x6000, 4 => (1u64..8).prop_map(move |count| count.strict_mul(page)), 1 => Just(0), 1 => prop::sample::select(if five { vec![0x7000_0000, u64::MAX] } else { vec![0x7000_0000, 0x7FFF_FFFF_F000, u64::MAX] })];
+    // 5 段の機械では、高い番地からの長さが 4 段の番地の終わりを跨がない長さにする (跨ぐと本物だけがその範囲を扱える)。
+    let len = prop_oneof![6 => 1u64..0x6000, 4 => (1u64..8).prop_map(move |count| count.strict_mul(page)), 1 => Just(0), 1 => prop::sample::select(if five { vec![0x0700_0000, u64::MAX] } else { vec![0x7000_0000, 0x7FFF_FFFF_F000, u64::MAX] })];
     let bits = prop_oneof![8 => 0u64..8, 1 => 8u64..32].prop_map(|bits| if bits & 7 == 4 { bits | 1 } else { bits });
     let flags = prop_oneof![6 => Just(0x22u64), 2 => Just(0x21), 4 => Just(0x32), 3 => Just(0x10_0022), 1 => prop::sample::select(vec![0x20, 0x23, 0x2F, 0x30, 0x2, 0x1, 0x12, 0x4022, 0x8022, 0x2_0022])];
     let file = prop_oneof![6 => Just(u64::MAX), 1 => 0u64..4];
@@ -204,7 +205,7 @@ fn x86_64_memory_calls_match_linux() {
 #[test]
 fn x86_64_handlers_run_like_linux() {
     let caught = place(guests::CAUGHT).unwrap();
-    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted", "sent", "threads", "thread_signals", "thread_ends", "futex", "robust", "timers", "posix"] {
+    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted", "sent", "threads", "thread_signals", "thread_ends", "futex", "robust", "timers", "posix", "vsyscall", "segments"] {
         caught.compare64(&[scene], &[]).unwrap();
     }
 }

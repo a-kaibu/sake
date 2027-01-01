@@ -6,6 +6,7 @@
 mod contract {
 use sake_cpu::Flags;
 use sake_cpu::f80::Exceptions;
+use sake_cpu::segmented::SegReg;
 use sake_cpu::sse::Mxcsr;
 use sake_harness::Flat;
 use sake_isa::{Access, Addr64, Cause, Gate, MemFault};
@@ -182,6 +183,31 @@ fn a_rep_instruction_runs_one_element_per_step() {
     assert!(cpu.flags.any(Flags::ZF));
 }
 
+/// セグメントレジスタへの MOV と POP は、状態を変えずに止まり、OS が終えると次の命令へ進む。
+#[test]
+fn a_segment_load_stops_before_the_instruction_and_is_finished_outside() {
+    // mov fs, eax; pop gs; mov ss, eax
+    for (code, dst, popped) in [(&[0x8E, 0xE0][..], SegReg::Fs, 0), (&[0x0F, 0xA9], SegReg::Gs, 8), (&[0x8E, 0xD0], SegReg::Ss, 0)] {
+        let mut ram = memory(code);
+        let mut cpu = fresh();
+        cpu.set_segment_base(SegReg::Fs, 0x1000);
+        cpu.set_segment_base(SegReg::Gs, 0x2000);
+        assert_eq!((cpu.selectors.get(SegReg::Fs), cpu.selectors.get(SegReg::Gs), cpu.gs_base), (0, 0, 0x2000));
+        cpu.set_reg(Reg::Rsp, STACK - 8);
+        ram.bytes[usize::try_from(STACK - 8 - BASE).unwrap()] = 0x2B;
+        cpu.set_reg(Reg::Rax, 0x2B);
+        cpu.flags = cpu.flags.popped(cpu.flags.bits() | Flags::TF);
+        let before = cpu;
+        let Err(Exit::LoadSegment(load)) = step(&mut cpu, &mut ram) else { panic!("{code:02x?}") };
+        assert_eq!((cpu, completed(Exit::LoadSegment(load))), (before, 0));
+        assert_eq!((load.register(), load.selector()), (dst, 0x2B));
+        assert_eq!(cpu.load_segment(load), (dst != SegReg::Ss).then_some(Trap::SingleStep));
+        assert_eq!((cpu.selectors.get(dst), cpu.rip, cpu.reg(Reg::Rsp)), (0x2B, BASE + u64::try_from(code.len()).unwrap(), STACK - 8 + popped));
+        assert_eq!(cpu.fs_base, if dst == SegReg::Fs { 0 } else { 0x1000 });
+        assert_eq!(cpu.gs_base, if dst == SegReg::Gs { 0 } else { 0x2000 });
+    }
+}
+
 #[test]
 fn running_stops_at_the_gate_and_the_budget() {
     // inc rax を三つ
@@ -235,6 +261,21 @@ proptest::proptest! {
             proptest::prop_assert_eq!(remembered, plain);
             proptest::prop_assert_eq!(right.bytes, left.bytes);
         }
+    }
+}
+
+proptest::proptest! {
+    /// OS が基底を与えるとセレクタは空になり、読み込みを終えると基底は 0 になる。他のセグメントは変わらない。
+    #[test]
+    fn a_segment_keeps_either_a_base_or_a_selector(base in proptest::prelude::any::<u64>(), selector in proptest::prelude::any::<u16>()) {
+        let mut ram = memory(&[0x8E, 0xE8]);
+        let mut cpu = fresh();
+        cpu.set_segment_base(SegReg::Gs, base);
+        proptest::prop_assert_eq!((cpu.gs_base, cpu.selectors.get(SegReg::Gs), cpu.selectors.get(SegReg::Fs)), (base, 0, 0x53));
+        cpu.set_reg(Reg::Rax, u64::from(selector));
+        let Err(Exit::LoadSegment(load)) = step(&mut cpu, &mut ram) else { panic!("mov gs, eax") };
+        proptest::prop_assert_eq!(cpu.load_segment(load), None);
+        proptest::prop_assert_eq!((cpu.gs_base, cpu.selectors.get(SegReg::Gs), cpu.rip), (0, selector, BASE + 2));
     }
 }
 }

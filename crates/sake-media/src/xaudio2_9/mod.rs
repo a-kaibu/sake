@@ -6,41 +6,34 @@
 
 pub(crate) mod x3d;
 
-mod chain;
 pub mod cases;
 pub(crate) mod create;
-mod effects;
 mod engine;
+mod life;
 pub(crate) mod legacy_vtables;
-mod making;
 pub(crate) mod meter;
 mod output;
+mod processing;
 mod service;
 mod state;
-mod voice;
 pub mod vtables;
 
 pub use state::Xaudio2;
 
-use sake::win::leaf::{Continues, Hooks, Waits, enter};
+use sake::win::leaf::{Continues, Hooks};
 
 /// 呼んだ手続きの続き。
 #[derive(Debug, sake_save::Save)]
 pub enum Next {
-    /// 効果の列を作る呼び出し。
-    Chain {
-        /// 作っている列。
-        build: Box<chain::Build>,
-    },
     /// IXAPOParameters::SetParameters。
     Parameters {
         /// 音を通す途中。
-        processing: Box<chain::Processing>,
+        processing: Box<processing::Processing>,
     },
     /// IXAPO::Process。
     Processed {
         /// 音を通す途中。
-        processing: Box<chain::Processing>,
+        processing: Box<processing::Processing>,
     },
 }
 
@@ -50,31 +43,17 @@ sake::win::leaf::leaf!(Xaudio2_9, Xaudio2, continues Next, interfaces &vtables::
 const HOOKS: Hooks = Hooks {
     serve: Some(service::serve),
     release_host: Some(output::release_host),
-    waits: Some(Waits {
-        woken: |loans, process, at, _| service::woken(&mut enter(loans, process, at)?),
-        forget: |loans, win, thread| {
-            use sake::win::ctx::DllState;
-            Xaudio2::lend(loans, win.process()).ok_or(sake::win::state("xaudio2_9 の状態"))?.0.forget_wait(thread);
-            Ok(())
-        },
-    }),
     ..Hooks::NONE
 };
 
 impl Continues for Xaudio2 {
-    fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, Self>, next: Next, result: u32, _contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
+    fn returned(ctx: &mut sake::win::ctx::Ctx<'_, '_, Self>, next: Next, _result: u32, _contents: &[Vec<u8>]) -> Result<sake::win::Reply, sake::end::End> {
         match next {
-            Next::Chain { build } => chain::returned(ctx, *build, result),
-            Next::Parameters { processing } => chain::passed_parameters(ctx, *processing),
-            Next::Processed { processing } => chain::processed(ctx, *processing),
+            Next::Parameters { processing } => processing::passed_parameters(ctx, *processing),
+            Next::Processed { processing } => processing::processed(ctx, *processing),
         }
     }
 }
-
-/// S_OK。
-const S_OK: u32 = 0;
-/// XAUDIO2_E_INVALID_CALL。
-const REFUSED: u32 = 0x8896_0001;
 
 /// この DLL の関数の表。src/xaudio2_9/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[

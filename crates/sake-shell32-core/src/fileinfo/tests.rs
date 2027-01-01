@@ -13,13 +13,13 @@ proptest! {
     }
 
     #[test]
-    fn prop_the_texts_go_to_their_fields(info in 0..0x8000_0000u32, display in "[a-z]{0,8}", kind in "[a-z]{0,8}", attributes in any::<bool>(), wide in any::<bool>()) {
+    fn prop_the_texts_go_to_their_fields(info in 0..0x8000_0000u32, display in "[a-z]{0,8}", kind in "[a-z]{0,8}", attributes in proptest::option::of(any::<u32>()), wide in any::<bool>()) {
         let (word, icon) = if wide { (Word::Wide, 8u32) } else { (Word::Narrow, 4) };
         let writes = Texts { display: display.as_bytes(), kind: kind.as_bytes(), attributes }.writes(info, word);
         let ended = |text: &str| [text.as_bytes(), &[0]].concat();
         let mut expected = vec![(info, vec![0; usize::try_from(icon).unwrap()])];
-        if attributes {
-            expected.push((info.wrapping_add(icon).wrapping_add(4), vec![0; 4]));
+        if let Some(attributes) = attributes {
+            expected.push((info.wrapping_add(icon).wrapping_add(4), attributes.to_le_bytes().to_vec()));
         }
         expected.extend([(info.wrapping_add(icon).wrapping_add(8), ended(&display)), (info.wrapping_add(icon).wrapping_add(268), ended(&kind))]);
         prop_assert_eq!(writes, expected);

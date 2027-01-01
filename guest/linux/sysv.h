@@ -288,6 +288,8 @@ static void queue_waits(void) {
     sword child = fork_process();
     if (child == 0) {
         taken("child got", queue, 16, 4, 0);
+        // (親が通数を数える前に、残りを受け取らない)
+        pause_for(20);
         taken("child then", queue, 16, 0, 0);
         number("child removed", take(queue, 16, 0, 0));
         leave(0);

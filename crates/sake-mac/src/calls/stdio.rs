@@ -32,6 +32,7 @@ mod mutexes;
 mod semaphores;
 mod attributes;
 mod utility;
+mod directories;
 mod program;
 mod state;
 use state::Done;
@@ -73,6 +74,8 @@ pub struct Libc {
     handlers: Vec<u64>,
     /// 今のスレッドだけのもの。
     pub(crate) local: Local,
+    /// 開いている `DIR`。
+    listings: Vec<directories::Listing>,
     /// 作ったスレッド。
     threads: Threads,
     /// 実行ファイルの道 (`_NSGetExecutablePath` の答え)。

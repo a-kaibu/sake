@@ -50,7 +50,7 @@ fn value(out: &mut Vec<u8>, value: &Value) {
                 out.extend(v.to_le_bytes());
             }
         }
-        Value::Bool(v) => out.push(if *v { 4 } else { 5 }),
+        Value::Bool(v) => out.push(if *v { 5 } else { 4 }),
         Value::Float(bits) => {
             out.push(6);
             out.extend(bits.to_le_bytes());

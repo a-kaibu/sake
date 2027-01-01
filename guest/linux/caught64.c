@@ -1,7 +1,7 @@
 // x86-64 のシグナルを関数で受ける場面を引数の名前で一つ動かし、番地に依らない事実を書く。
 #include "linux.h"
 
-enum { CALL_PIPE = 22, CALL_CLOSE = 3, CALL_PAUSE = 34, CALL_FORK = 57, CALL_WAIT4 = 61, CALL_SIGRETURN = 15 };
+enum { CALL_ARCH_PRCTL = 158, CALL_READ_MAPS = 0, CALL_PIPE = 22, CALL_CLOSE = 3, CALL_PAUSE = 34, CALL_FORK = 57, CALL_WAIT4 = 61, CALL_SIGRETURN = 15 };
 enum { SIGILL = 4, SIGTRAP = 5, SIGBUS = 7, SIGFPE = 8, SIGSEGV = 11, SIGPIPE = 13, CHLD = 17, SIG_USR = 10 };
 enum { SA_SIGINFO = 4, SA_RESTORER = 0x04000000, SA_ONSTACK = 0x08000000, SA_NODEFER = 0x40000000, SA_RESTART = 0x10000000 };
 #define SA_RESETHAND 0x80000000u
@@ -583,6 +583,97 @@ static void posix_timers(void) {
     line("bad clock", (word)call3(CALL_TIMER_CREATE, 99, 0, (word)&id));
 }
 
+// 決まった番地の呼び出し (vsyscall)。カーネルの番地の場面は、CR2 などの記録が前の例外のまま残るので、シグナルの番号と原因と番地と RAX を見る。
+#define VSYSCALL 0xffffffffff600000ul
+
+static void on_refused(int signal, struct info *info, struct user_context *user) {
+    line("refused", (word)signal);
+    line("code", (word)info->code);
+    line("address", info->first);
+    line("ip", user->machine.ip);
+    line("ax", user->machine.ax);
+    // 呼び出しは戻り先を積んだまま失敗するので、呼んだ所へ戻る。
+    user->machine.ip = *(word *)user->machine.sp;
+    user->machine.sp += 8;
+}
+
+static void refused_call(word entry, word first, word second) { ((long (*)(word, word))entry)(first, second); }
+
+// `/proc/self/maps` の最後の行 (決まった番地のページ) を書く。
+static void last_mapping(void) {
+    static char text[65536];
+    long fd = call3(2, (word) "/proc/self/maps", 0, 0), total = 0, got = 0;
+    while ((got = call3(CALL_READ_MAPS, (word)fd, (word)(text + total), sizeof(text) - total)) > 0) total += got;
+    long at = total - 1;
+    while (at > 0 && text[at - 1] != '\n') at--;
+    put(text + at, (word)(total - at));
+}
+
+static void vsyscall(void) {
+    act(SIGSEGV, (word)on_refused, SA_SIGINFO | SA_NODEFER, 0);
+    static long seconds, time[2];
+    static unsigned processor = 9, node = 9;
+    long (*now)(long *) = (long (*)(long *))(VSYSCALL + 0x400);
+    long (*day)(void *, void *) = (long (*)(void *, void *))VSYSCALL;
+    long (*where)(unsigned *, unsigned *, void *) = (long (*)(unsigned *, unsigned *, void *))(VSYSCALL + 0x800);
+    line("time", now(&seconds) == seconds && seconds > 1000000000);
+    line("time without room", now(0) >= seconds);
+    line("day", (word)day(time, 0));
+    line("day agrees", time[0] >= seconds && time[1] < 1000000);
+    line("processor", (word)where(&processor, &node, 0));
+    line("node", node);
+    line("numbered", processor < 4096);
+    refused_call(VSYSCALL + 0x400, 8, 0);
+    refused_call(VSYSCALL, 0, 8);
+    refused_call(VSYSCALL + 0x800, 8, 0);
+    refused_call(VSYSCALL + 0x400, 0xffff800000000000ul, 0);
+    refused_call(VSYSCALL + 4, 0, 0);
+    refused_call(VSYSCALL + 0xc00, 0, 0);
+    last_mapping();
+}
+
+// セグメントレジスタの読み書きと ENTER。読み込めないセレクタは #GP の SIGSEGV で、番号と誤りの符号を書く。
+static void on_selector(int signal, struct info *info, struct user_context *user) {
+    line("refused", (word)signal);
+    line("code", (word)info->code);
+    line("trap", user->machine.trap);
+    line("error", user->machine.error);
+    user->machine.ip = resume_at;
+}
+
+static void segments(void) {
+    act(SIGSEGV, (word)on_selector, SA_SIGINFO | SA_NODEFER, 0);
+    word value = 0;
+    __asm__ volatile("mov %%cs, %0" : "=r"(value)); line("cs", value);
+    __asm__ volatile("mov %%ss, %0" : "=r"(value)); line("ss", value);
+    __asm__ volatile("mov %%ds, %0" : "=r"(value)); line("ds", value);
+    __asm__ volatile("mov %%es, %0" : "=r"(value)); line("es", value);
+    __asm__ volatile("mov %%fs, %0" : "=r"(value)); line("fs", value);
+    __asm__ volatile("mov %%gs, %0" : "=r"(value)); line("gs", value);
+    static const word selectors[] = {0, 3, 0x2b, 0x33, 0x7b, 0x10, 0x4, 0x63};
+    for (word at = 0; at < sizeof(selectors) / sizeof(*selectors); at++) {
+        word selector = selectors[at], base = 1;
+        call3(CALL_ARCH_PRCTL, 0x1001, 0x12340000, 0);
+        __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n mov %1, %%gs\n1:\n" : "=m"(resume_at) : "r"(selector) : "rax", "memory");
+        __asm__ volatile("mov %%gs, %0" : "=r"(value));
+        call3(CALL_ARCH_PRCTL, 0x1004, (word)&base, 0);
+        line("loaded", value);
+        line("base", base);
+        __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n mov %1, %%ds\n1:\n" : "=m"(resume_at) : "r"(selector) : "rax", "memory");
+        __asm__ volatile("mov %%ds, %0" : "=r"(value)); line("data", value);
+        __asm__ volatile("lea 1f(%%rip), %%rax\n mov %%rax, %0\n mov %1, %%ss\n1:\n mov $0x2b, %%eax\n mov %%eax, %%ss\n" : "=m"(resume_at) : "r"(selector) : "rax", "memory");
+    }
+    word pushed = 0;
+    __asm__ volatile("push $0x2b\n pop %%fs\n push %%fs\n pop %0" : "=r"(pushed) : : "memory");
+    line("popped", pushed);
+    word saved = 0, frame = 0, outer[2] = {0x1111, 0x2222}, nested = 0, first = 0;
+    __asm__ volatile("push %%rbp\n lea 16(%[outer]), %%rbp\n mov %%rsp, %[saved]\n enter $32, $3\n mov %%rbp, %[frame]\n mov -8(%%rbp), %[first]\n mov -16(%%rbp), %[nested]\n leave\n sub %%rsp, %[saved]\n pop %%rbp"
+                     : [saved] "=&r"(saved), [frame] "=&r"(frame), [first] "=&r"(first), [nested] "=&r"(nested) : [outer] "r"(outer) : "memory");
+    line("balanced", saved);
+    line("first", first);
+    line("second", nested);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     word count = stack[0];
@@ -607,6 +698,8 @@ int start(word *stack) {
     else if (same(scene, "robust")) robust();
     else if (same(scene, "timers")) timers();
     else if (same(scene, "posix")) posix_timers();
+    else if (same(scene, "vsyscall")) vsyscall();
+    else if (same(scene, "segments")) segments();
     else leave(2);
     return 0;
 }

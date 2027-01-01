@@ -23,8 +23,10 @@ use sake::win::args::{Ansi, DataLength, FileAttributes, Flags, TextIn};
 use crate::shell32::cases::Shell32Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::look::Kind;
+use sake_kernel32::look::attributes_at;
 use sake_kernel32::shellfile::{children, current, resolve};
-use sake_shell32_core::fileinfo::names;
+use sake_kernel32_core::files::attributes::HIDDEN;
+use sake_shell32_core::fileinfo::{names, sfgao};
 pub(super) use sake_shell32_core::fileinfo::request::DIRECTORY_ICON;
 use sake_shell32_core::fileinfo::request::EMPTY_ICON;
 use sake_shell32_core::fileinfo::request::{Named, Query, Request, Source, request};
@@ -115,9 +117,10 @@ fn answered(ctx: &mut Ctx<'_, '_, Shell32>, asked: Request, (path, name): (u32, 
             }
             Err(reply) => return Ok(reply),
         },
-        Request::Blank => (Texts { display: b"", kind: b"", attributes: false }.writes(at, word), WinError::INVALID_PARAMETER, Shown::Icon),
+        Request::Blank => (Texts { display: b"", kind: b"", attributes: None }.writes(at, word), WinError::INVALID_PARAMETER, Shown::Icon),
+        Request::NoAttributes => (Texts { display: b"", kind: b"", attributes: Some(0) }.writes(at, word), WinError::FILE_NOT_FOUND, Shown::Icon),
         Request::Named(named) => match texts_of(ctx, named, (path, name))? {
-            Ok((display, kind)) => (Texts { display: &display, kind: &kind, attributes: true }.writes(at, word), WinError::SUCCESS, Shown::Icon),
+            Ok(told) => (Texts { display: &told.display, kind: &told.kind, attributes: Some(told.attributes) }.writes(at, word), WinError::SUCCESS, Shown::Icon),
             Err(reply) => return Ok(reply),
         },
         Request::ExeType => return super::exetype::exe_type(ctx, (path, name), info),
@@ -156,30 +159,46 @@ fn standing_icon(ctx: &mut Ctx<'_, '_, Shell32>, (path, name): (u32, &[u8])) -> 
     }
 }
 
-/// 名前 `name` の表示する名前と型の名前 (問わない方は空)。
+/// 表示する名前と型の名前と属性 (問わない名前は空、問わない属性は 0)。
+struct Told {
+    display: Vec<u8>,
+    kind: Vec<u8>,
+    attributes: u32,
+}
+
+/// 名前 `name` の [`Told`]。
 ///
 /// # 契約
 /// - 拒む: 根とディレクトリの表示する名前 (属性だけのとき)、[`names::split`]・[`names::type_name`]・[`names::display_name`] の拒む名前、ASCII でない在る名前は `Unsupported`
-/// - 後: 属性だけなら渡した名前から、他は在るものの名前から。無い名前は [`missing`] の答え
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, Named, (u32, &[u8])) -> Result<Result<(Vec<u8>, Vec<u8>), Reply>, End>)]
-fn texts_of(ctx: &mut Ctx<'_, '_, Shell32>, asked: Named, (path, name): (u32, &[u8])) -> Result<Result<(Vec<u8>, Vec<u8>), Reply>, End> {
+/// - 後: 属性だけなら渡した名前から、他は在るものの名前から。空の名前は今のディレクトリ。無い名前は [`missing`] の答え
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, Named, (u32, &[u8])) -> Result<Result<Told, Reply>, End>)]
+fn texts_of(ctx: &mut Ctx<'_, '_, Shell32>, asked: Named, (path, name): (u32, &[u8])) -> Result<Result<Told, Reply>, End> {
     let refused = || unsupported(API, Shell32Case::UnmeasuredFileInfo);
-    let (leaf, directory) = match asked.source {
+    let (found, directory) = match asked.source {
         Source::Attributes(directory) => (None, directory),
+        Source::File if name.is_empty() => (Some(stored_name(ctx, b".")?), true),
         Source::File => match super::needs::path_kind(ctx, API, path)? {
             Ok(found) => (Some(stored_name(ctx, name)?), found == Kind::Directory),
             Err(error @ (WinError::FILE_NOT_FOUND | WinError::PATH_NOT_FOUND)) => return Ok(Err(missing(ctx, error)?)),
             Err(_) => return Err(refused()),
         },
     };
-    let root = match &leaf {
-        Some(stored) => stored.is_none(),
+    let root = match &found {
+        Some(stored) => stored.leaf.is_none(),
         None => names::is_root(name),
     };
+    let attributes = match &found {
+        Some(stored) if asked.attributes => shell_attributes(ctx, stored, directory)?,
+        Some(_) | None => 0,
+    };
     if root {
-        return if asked.display { Err(refused()) } else { Ok(Ok((Vec::new(), b"Local Disk".to_vec()))) };
+        let kind = if asked.kind { b"Local Disk".to_vec() } else { Vec::new() };
+        return if asked.display { Err(refused()) } else { Ok(Ok(Told { display: Vec::new(), kind, attributes })) };
     }
-    let text = leaf.flatten();
+    if !asked.display && !asked.kind {
+        return Ok(Ok(Told { display: Vec::new(), kind: Vec::new(), attributes }));
+    }
+    let text = found.and_then(|stored| stored.leaf);
     let source = text.as_deref().absent(Absent::Unset, name);
     let (display, kind) = if directory {
         let display = match (asked.display, &text) {
@@ -193,33 +212,80 @@ fn texts_of(ctx: &mut Ctx<'_, '_, Shell32>, asked: Named, (path, name): (u32, &[
         let display = if asked.display { names::display_name(leaf, extension).ok_or_else(refused)?.to_vec() } else { Vec::new() };
         (display, names::type_name(extension).ok_or_else(refused)?)
     };
-    Ok(Ok((display, if asked.kind { kind } else { Vec::new() })))
+    Ok(Ok(Told { display, kind: if asked.kind { kind } else { Vec::new() }, attributes }))
 }
 
-/// 在る名前 `name` の、ディレクトリに在るままの最後の部分 (ドライブの根は `None`)。
+/// 在るもの `stored` の SFGAO ([`sfgao`])。
+///
+/// # 契約
+/// - 後: 根、ディレクトリ、ファイルの組 @test(sake::guests shattr::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &Stored, bool) -> Result<u32, End>)]
+fn shell_attributes(ctx: &mut Ctx<'_, '_, Shell32>, stored: &Stored, directory: bool) -> Result<u32, End> {
+    let Some(leaf) = &stored.leaf else {
+        return Ok(sfgao::root(has_folder(ctx, &stored.path)?));
+    };
+    if directory {
+        let has = has_folder(ctx, &stored.path)?;
+        Ok(sfgao::directory(attributes_at(&mut ctx.base(), &stored.path)?, has))
+    } else {
+        Ok(sfgao::file(leaf, attributes_at(&mut ctx.base(), &stored.path)?))
+    }
+}
+
+/// ディレクトリ `dir` の中に、隠しでないフォルダー ([`sfgao::is_folder`]) が在るか。
+///
+/// # 契約
+/// - 後: 在れば真 @test(sake::guests shattr::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 記憶域の失敗
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &HostPath) -> Result<bool, End>)]
+fn has_folder(ctx: &mut Ctx<'_, '_, Shell32>, dir: &HostPath) -> Result<bool, End> {
+    for (entry, kind) in children(&mut ctx.base(), dir)? {
+        if sfgao::is_folder(entry.as_bytes(), kind == Kind::Directory) {
+            let mut parts = dir.parts().to_vec();
+            parts.push(entry);
+            if attributes_at(&mut ctx.base(), &HostPath::new(parts))? & HIDDEN == 0 {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// 在るものの道筋と、ディレクトリに在るままの最後の部分 (ドライブの根は `None`)。
+struct Stored {
+    path: HostPath,
+    leaf: Option<Vec<u8>>,
+}
+
+/// 在る名前 `name` の [`Stored`]。
 ///
 /// # 契約
 /// - 拒む: ASCII でない名前は `Unsupported`
 /// - 後: 親のディレクトリの中の、大文字と小文字を区別せずに同じ名前
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[u8]) -> Result<Option<Vec<u8>>, End>)]
-fn stored_name(ctx: &mut Ctx<'_, '_, Shell32>, name: &[u8]) -> Result<Option<Vec<u8>>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[u8]) -> Result<Stored, End>)]
+fn stored_name(ctx: &mut Ctx<'_, '_, Shell32>, name: &[u8]) -> Result<Stored, End> {
     let refused = || unsupported(API, Shell32Case::UnmeasuredFileInfo);
     if !name.is_ascii() {
         return Err(refused());
     }
-    if names::is_root(name) {
-        return Ok(None);
-    }
     let units: Vec<u16> = name.iter().map(|&byte| u16::from(byte)).collect();
-    let resolved = if name == b"." { current(&ctx.base()) } else { resolve(&mut ctx.base(), API, &units)? };
+    let resolved = if name == b"." {
+        current(&ctx.base())
+    } else if names::is_root(name) {
+        HostPath::new(Vec::new())
+    } else {
+        resolve(&mut ctx.base(), API, &units)?
+    };
     let Some((last, parent)) = resolved.parts().split_last() else {
-        return Ok(None);
+        return Ok(Stored { path: resolved, leaf: None });
     };
     let last = last.as_str().ok_or_else(refused)?.to_owned();
     for (entry, _) in children(&mut ctx.base(), &HostPath::new(parent.to_vec()))? {
         if let Some(entry) = entry.as_str().filter(|entry| entry.eq_ignore_ascii_case(&last)) {
-            return Ok(Some(entry.as_bytes().to_vec()));
+            let leaf = Some(entry.as_bytes().to_vec());
+            return Ok(Stored { path: resolved, leaf });
         }
     }
     Err(refused())

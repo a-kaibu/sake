@@ -214,7 +214,8 @@ impl Context {
     /// - 後: 目の座標の式の四つの係数 @test(planes_are_read_in_eye_space)
     pub fn plane(&self, plane: u32) -> Result<Vec<Value>, GlError> {
         self.outside()?;
-        let slot = plane.checked_sub(Cap::ClipPlane0.word()).and_then(|index| self.groups.planes.get(usize::try_from(index).ok()?));
+        let offered = self.groups.planes.get(..self.groups.clip_planes());
+        let slot = plane.checked_sub(Cap::ClipPlane0.word()).and_then(|index| offered?.get(usize::try_from(index).ok()?));
         slot.map(|equation| each(*equation, Value::Float)).ok_or(GlError::InvalidEnum)
     }
 

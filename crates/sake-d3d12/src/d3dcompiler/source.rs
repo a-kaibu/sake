@@ -17,7 +17,7 @@ use sake_d3d12_core::compiler::source::{Got, Work};
 use sake_save::Save;
 use sake_winapi::invoke::{Argument, Returned};
 
-use super::views::guest;
+use super::views::{guest, program};
 use super::{D3dcompiler, blob};
 
 /// ソースとファイルを扱う関数。
@@ -25,10 +25,10 @@ pub static APIS: [Api; 7] = [
     api!(D3dcompiler, "D3DCompile", narrow step(guest) Compile),
     api!(D3dcompiler, "D3DCompile2", narrow step(guest) Compile2),
     api!(D3dcompiler, "D3DCompileFromFile", narrow step(guest) CompileFromFile),
-    api!(D3dcompiler, "D3DDisassemble", narrow step(guest) Disassemble),
+    api!(D3dcompiler, "D3DDisassemble", step(guest) Disassemble),
     api!(D3dcompiler, "D3DPreprocess", narrow step(guest) Preprocess),
-    api!(D3dcompiler, "D3DReadFileToBlob", narrow step(guest) ReadFileToBlob),
-    api!(D3dcompiler, "D3DWriteBlobToFile", narrow step(guest) WriteBlobToFile),
+    api!(D3dcompiler, "D3DReadFileToBlob", step(guest) ReadFileToBlob),
+    api!(D3dcompiler, "D3DWriteBlobToFile", step(program) WriteBlobToFile),
 ];
 
 /// 番地 `target` の関数を `args` で呼び、戻ったら続きを進める。

@@ -10,8 +10,7 @@
 
 use sake_winmm_core::timecaps::time_get_dev_caps;
 use sake_winmm_core::devices::{BeginPeriod, EndPeriod, RequestPeriod, WithdrawPeriod};
-use kome::{Deadline, SignalMode, SignalSpec};
-use sake::win::ticks::time_millis;
+use kome::{Deadline, Instant, SignalMode, SignalSpec};
 
 use sake::end::{End, or_limit};
 use sake::win::api::{Api, api};
@@ -29,7 +28,7 @@ use super::Winmm;
 
 /// マルチメディアの時計の関数。
 pub static APIS: [Api; 6] = [
-    api!(Winmm, "timeGetTime", wide time_get_time),
+    api!(Winmm, "timeGetTime", wide pure(running) sake_winmm_core::timecaps::time_get_time),
     api!(Winmm, "timeBeginPeriod", step(super::views::stateless) BeginPeriod),
     api!(Winmm, "timeEndPeriod", step(super::views::stateless) EndPeriod),
     api!(Winmm, "timeSetEvent", step(setting) TimeSetEvent, loads Unmeasured),
@@ -37,13 +36,10 @@ pub static APIS: [Api; 6] = [
     api!(Winmm, "timeGetDevCaps", pure(super::views::guest) time_get_dev_caps),
 ];
 
-/// x64 のプログラムの timeGetTime: 実行を始めてからのミリ秒。32 ビットのプログラムのものは kernelbase.dll のコードが持つ。
-///
-/// # 契約
-/// - 後: [`time_millis`] を返し、最後のエラーを変えない @test(sake::guests x64tickcount::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, ()) -> Result<Reply, End>)]
-fn time_get_time(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return64(u64::from(time_millis(ctx.now()))))
+/// timeGetTime の読む時刻。
+fn running(ctx: &mut Ctx<'_, '_, Winmm>) -> Instant {
+    let (_, _, env) = ctx.parts();
+    env.kernel.now()
 }
 
 /// timeSetEvent の借りる状態。

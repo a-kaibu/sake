@@ -154,6 +154,8 @@ pub enum Call {
     Trace,
     /// kill。
     Kill,
+    /// getcpu。
+    CurrentProcessor,
     /// pidfd_open。
     ProcessDescriptor,
     /// pidfd_send_signal。

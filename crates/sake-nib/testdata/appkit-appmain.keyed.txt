@@ -1,0 +1,86 @@
+archiver NSKeyedArchiver version 100000
+top {'IB.objectdata': @1, 'IB.systemFontUpdateVersion': 1}
+0 '$null'
+1 {'$class': @83, 'NSAccessibilityConnectors': @81, 'NSAccessibilityOidsKeys': @82, 'NSAccessibilityOidsValues': @82, 'NSConnections': @21, 'NSObjectsKeys': @50, 'NSObjectsValues': @66, 'NSOidsKeys': @67, 'NSOidsValues': @68, 'NSRoot': @2, 'NSVisibleWindows': @7}
+2 {'$class': @6, 'IBClassReference': @3, 'NSClassName': @4}
+3 {'$class': @5, 'IBClassName': @4, 'IBModuleName': @0, 'IBModuleProvider': @0}
+4 'NSApplication'
+5 {'$classes': ['IBClassReference', 'NSObject'], '$classname': 'IBClassReference'}
+6 {'$classes': ['NSCustomObject', 'NSObject'], '$classname': 'NSCustomObject'}
+7 {'$class': @20, 'NS.objects': [@8]}
+8 {'$class': @19, 'NSMaxFullScreenContentSize': @18, 'NSMaxSize': @17, 'NSMinFullScreenContentSize': @18, 'NSScreenRect': @16, 'NSUserInterfaceItemIdentifier': @0, 'NSViewClass': @0, 'NSWTFlags': 1618477056, 'NSWindowBacking': 2, 'NSWindowClass': @12, 'NSWindowIsRestorable': True, 'NSWindowRect': @9, 'NSWindowStyleMask': 3, 'NSWindowSubtitle': @11, 'NSWindowTitle': @10, 'NSWindowView': @13}
+9 '{{-160, -100}, {320, 200}}'
+10 'Main'
+11 ''
+12 'NSWindow'
+13 {'$class': @15, 'IBNSClipsToBounds': 0, 'IBNSLayoutMarginsGuide': @0, 'IBNSSafeAreaLayoutGuide': @0, 'NSFrameSize': @14, 'NSNextResponder': @0, 'NSNibTouchBar': @0, 'NSViewWantsBestResolutionOpenGLSurface': True, 'NSvFlags': 296}
+14 '{320, 200}'
+15 {'$classes': ['NSView', 'NSResponder', 'NSObject'], '$classname': 'NSView'}
+16 '{{0, 0}, {0, 0}}'
+17 '{10000000000000, 10000000000000}'
+18 '{0, 0}'
+19 {'$classes': ['NSWindowTemplate', 'NSObject'], '$classname': 'NSWindowTemplate'}
+20 {'$classes': ['NSMutableSet', 'NSSet', 'NSObject'], '$classname': 'NSMutableSet'}
+21 {'$class': @49, 'NS.objects': [@22, @28, @30]}
+22 {'$class': @27, 'NSChildControllerCreationSelectorName': @0, 'NSDestination': @23, 'NSLabel': @26, 'NSSource': @2}
+23 {'$class': @6, 'IBClassReference': @24, 'NSClassName': @25}
+24 {'$class': @5, 'IBClassName': @25, 'IBModuleName': @0, 'IBModuleProvider': @0}
+25 'AppDelegate'
+26 'delegate'
+27 {'$classes': ['NSNibOutletConnector', 'NSNibConnector', 'NSObject'], '$classname': 'NSNibOutletConnector'}
+28 {'$class': @27, 'NSChildControllerCreationSelectorName': @0, 'NSDestination': @8, 'NSLabel': @29, 'NSSource': @23}
+29 'window'
+30 {'$class': @48, 'NSLabel': @47, 'NSSource': @31}
+31 {'$class': @46, 'NSAllowsKeyEquivalentLocalization': True, 'NSAllowsKeyEquivalentMirroring': True, 'NSHiddenInRepresentation': False, 'NSKeyEquiv': @34, 'NSKeyEquivModMask': 1048576, 'NSMenu': @32, 'NSMixedImage': @42, 'NSMnemonicLoc': 2147483647, 'NSOnImage': @35, 'NSTitle': @33}
+32 {'$class': @63, 'NSMenuItems': @61, 'NSName': @62, 'NSTitle': @59}
+33 'Quit'
+34 'q'
+35 {'$class': @41, 'IBDesignImageConfiguration': @0, 'IBDesignSize': @38, 'IBNamespaceID': @0, 'NSClassName': @36, 'NSResourceName': @37}
+36 'NSImage'
+37 'NSMenuCheckmark'
+38 {'$class': @40, 'NS.sizeval': @39, 'NS.special': 2}
+39 '{18, 16}'
+40 {'$classes': ['NSValue', 'NSObject'], '$classname': 'NSValue'}
+41 {'$classes': ['NSCustomResource', 'NSObject'], '$classname': 'NSCustomResource'}
+42 {'$class': @41, 'IBDesignImageConfiguration': @0, 'IBDesignSize': @44, 'IBNamespaceID': @0, 'NSClassName': @36, 'NSResourceName': @43}
+43 'NSMenuMixedState'
+44 {'$class': @40, 'NS.sizeval': @45, 'NS.special': 2}
+45 '{18, 4}'
+46 {'$classes': ['NSMenuItem', 'NSObject'], '$classname': 'NSMenuItem'}
+47 'terminate:'
+48 {'$classes': ['NSNibControlConnector', 'NSNibConnector', 'NSObject'], '$classname': 'NSNibControlConnector'}
+49 {'$classes': ['NSMutableArray', 'NSArray', 'NSObject'], '$classname': 'NSMutableArray'}
+50 {'$class': @65, 'NS.objects': [@51, @8, @13, @55, @58, @32, @31, @23]}
+51 {'$class': @6, 'IBClassReference': @52, 'NSClassName': @54}
+52 {'$class': @5, 'IBClassName': @53, 'IBModuleName': @0, 'IBModuleProvider': @0}
+53 'NSObject'
+54 'NSApplication'
+55 {'$class': @63, 'NSMenuItems': @57, 'NSName': @64, 'NSTitle': @56}
+56 'Main Menu'
+57 {'$class': @49, 'NS.objects': [@58]}
+58 {'$class': @46, 'NSAction': @60, 'NSAllowsKeyEquivalentLocalization': True, 'NSAllowsKeyEquivalentMirroring': True, 'NSHiddenInRepresentation': False, 'NSKeyEquiv': @11, 'NSKeyEquivModMask': 1048576, 'NSMenu': @55, 'NSMixedImage': @42, 'NSMnemonicLoc': 2147483647, 'NSOnImage': @35, 'NSSubmenu': @32, 'NSTarget': @32, 'NSTitle': @59}
+59 'App'
+60 'submenuAction:'
+61 {'$class': @49, 'NS.objects': [@31]}
+62 '_NSAppleMenu'
+63 {'$classes': ['NSMenu', 'NSObject'], '$classname': 'NSMenu'}
+64 '_NSMainMenu'
+65 {'$classes': ['NSArray', 'NSObject'], '$classname': 'NSArray'}
+66 {'$class': @65, 'NS.objects': [@2, @2, @8, @2, @55, @58, @32, @2]}
+67 {'$class': @65, 'NS.objects': [@2, @51, @8, @13, @55, @58, @32, @31, @23, @22, @28, @30]}
+68 {'$class': @65, 'NS.objects': [@69, @70, @71, @72, @73, @74, @75, @76, @77, @78, @79, @80]}
+69 1
+70 2
+71 3
+72 4
+73 5
+74 6
+75 7
+76 8
+77 9
+78 10
+79 11
+80 12
+81 {'$class': @49, 'NS.objects': []}
+82 {'$class': @65, 'NS.objects': []}
+83 {'$classes': ['NSIBObjectData', 'NSObject'], '$classname': 'NSIBObjectData'}

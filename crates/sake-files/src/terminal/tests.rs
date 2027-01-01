@@ -3,12 +3,8 @@ use sake_tty_core::{Access as Use, Caller, End, Urgency, Verdict};
 
 use crate::path::{From, Path};
 use crate::terminal::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};
-use crate::tests::files;
-use crate::{Access, Create, Failure, Identity, LastLink, Open, Process, Refusal, Status};
-
-const fn read_write() -> Open {
-    Open { access: Access::ReadWrite, status: Status::NONE, create: Create::No, link: LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 }
-}
+use crate::tests::{files, read_write};
+use crate::{Failure, Identity, Process, Refusal};
 
 const fn at(name: &[u8]) -> Path<'_> {
     Path { from: From::Current, name }

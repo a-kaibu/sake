@@ -1,6 +1,7 @@
 //! ファイル全体を読む頼み。読む間は土台が呼んだスレッドを待たせ、読み終えたファイルを閉じてから中身を渡す。
 
 use sake_host::HostPath;
+use sake_kernel32_core::handles::FileKey;
 use sake_save::Save;
 use sake_winapi::step::Ask;
 
@@ -23,6 +24,28 @@ pub struct ReadWhole {
 }
 
 impl Ask for ReadWhole {
+    type Reply = Result<Vec<u8>, Unread>;
+}
+
+/// 開いて表に入れたファイル `file` を `data` だけの中身にして閉じる。中身が空ならすぐ閉じる。済まなければその訳。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Store {
+    /// 空にして開いたファイル。
+    pub file: FileKey,
+    /// 書く中身。
+    pub data: Vec<u8>,
+}
+
+/// 全体を読むか書く頼み。答えは読んだ中身 (書けば空) か、済まない訳。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Transfer {
+    /// 全体を読む。
+    Read(ReadWhole),
+    /// 全体を書く。
+    Store(Store),
+}
+
+impl Ask for Transfer {
     type Reply = Result<Vec<u8>, Unread>;
 }
 

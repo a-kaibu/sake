@@ -4,6 +4,8 @@ use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_d3d12_core::compiler::blob::{Blobs, State};
 use sake_d3d12_core::compiler::reflect::{Reflections, State as Reflecting};
+use sake_d3d12_core::compiler::source::Program;
+use sake::win::word::Word;
 
 use super::D3dcompiler;
 
@@ -35,4 +37,10 @@ pub(super) fn reflecting<'a>(ctx: &'a mut Ctx<'_, '_, D3dcompiler>) -> Reflectin
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Reflecting { reflections: &mut dll.reflections, guest: Guest::new(env, process) }
+}
+
+/// ゲストのメモリと番地の幅。
+pub(super) fn program<'a>(ctx: &'a mut Ctx<'_, '_, D3dcompiler>) -> Program<'a> {
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    Program { guest: guest(ctx), word }
 }

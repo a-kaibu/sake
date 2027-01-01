@@ -4,7 +4,7 @@ use super::{Corner, area, cut, inner, within_planes, within_view};
 use crate::enable::{Cap, Enables};
 
 fn at(x: f32, y: f32) -> Corner {
-    Corner { clip: [x, y, 0.0, 1.0], color: [x; 4], eye: 0.0, fog: 1.0, coords: [[0.0; 4]; 8], inner: [0.0; 6], edge: false }
+    Corner { clip: [x, y, 0.0, 1.0], color: [x; 4], eye: 0.0, fog: 1.0, coords: [[0.0; 4]; 8], inner: [0.0; 8], edge: false }
 }
 
 #[test]
@@ -24,8 +24,8 @@ fn polygons_are_cut_by_the_view() {
 fn planes_cut_polygons_and_lines() {
     let mut enables = Enables::default();
     enables.switch(Cap::ClipPlane2, true);
-    let planes = [[1.0, 0.0, 0.0, 0.0]; 6];
-    assert_eq!(inner(enables, &planes, [-0.5, 0.0, 0.0, 1.0]), [0.0, 0.0, -0.5, 0.0, 0.0, 0.0]);
+    let planes = [[1.0, 0.0, 0.0, 0.0]; 8];
+    assert_eq!(inner(enables, &planes, [-0.5, 0.0, 0.0, 1.0]), [0.0, 0.0, -0.5, 0.0, 0.0, 0.0, 0.0, 0.0]);
     let own = |x: f32, y: f32| Corner { inner: inner(enables, &planes, [x, y, 0.0, 1.0]), ..at(x, y) };
     assert_eq!([own(0.5, 1.0), own(-0.5, 0.0), own(0.5, 1.1)].map(|corner| corner.seen()), [true, false, false]);
     assert_eq!(cut(&[own(-0.5, 0.0), own(0.5, 0.0), own(0.5, 0.5)]).corners.len(), 4);

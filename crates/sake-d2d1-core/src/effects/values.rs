@@ -11,7 +11,7 @@ use sake_winapi::args::Capacity;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
-use super::{Effect, neighbors, transfers};
+use super::{Effect, neighbors, noises, transfers};
 use crate::cases::D2d1Case;
 use crate::drawing::{refused, words};
 
@@ -67,6 +67,7 @@ fn within(guest: &mut Guest<'_>, value: (Va, Capacity), most: Real) -> Result<Re
 pub(super) fn changed(guest: &mut Guest<'_>, held: Effect, index: u32, value: (Va, Capacity)) -> Result<Effect, Halt> {
     match (held, index) {
         (Effect::Flood(_), 0) => Ok(Effect::Flood(sized::<4>(guest, value)?.map(Real::from_bits))),
+        (Effect::Noise(noise), index) => Ok(Effect::Noise(noises::changed(guest, noise, index, value)?)),
         (Effect::ColorMatrix { input, .. }, 0) => recoloring(guest, value, input),
         (Effect::Composite { inputs, .. }, 0) => {
             let [number] = sized::<1>(guest, value)?;

@@ -34,6 +34,12 @@ impl Name {
     pub(crate) const fn spelled(&self) -> &[u8] {
         &self.spelled
     }
+
+    /// 名前の無いファイル `number` を、`/proc` が見せる名前 (Linux の `#番号`)。どの名前を引いても当たらない。
+    pub(crate) fn unnamed(number: u64) -> Name {
+        let spelled: Box<[u8]> = format!("#{number}").into_bytes().into();
+        Name { key: spelled.clone(), spelled }
+    }
 }
 
 impl PartialEq for Name {
