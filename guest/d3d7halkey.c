@@ -192,27 +192,17 @@ static void quad(const char *name, DWORD within) {
     dump();
 }
 
-/* 深度を書いて貼った後に、奥の緑の矩形を描く。透けた画素が深度を書かなければ、そこは緑になる。 */
-static void depths(DWORD set) {
-    static const VERTEX BEHIND[4] = {
-        {0.0f, 0.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
-        {8.0f, 0.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
-        {0.0f, 8.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
-        {8.0f, 8.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
-    };
-    state(7, 1);
-    stage(16, 1);
-    stage(17, 1);
-    ((CLEAR)SLOT(device, 10))(device, 0, NULL, 3, BEFORE, 0x3f800000u, 0);
-    ((PLAIN)SLOT(device, 5))(device);
-    put("depth-point draw ");
-    put_hex((DWORD)((DRAW)SLOT(device, 25))(device, 5, FVF, (void *)QUAD, 4, 0));
+static const VERTEX BEHIND[4] = {
+    {0.0f, 0.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
+    {8.0f, 0.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
+    {0.0f, 8.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
+    {8.0f, 8.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
+};
+
+static void behind(SURFACE *set) {
     ((TWO)SLOT(device, 35))(device, 0, 0);
     ((DRAW)SLOT(device, 25))(device, 5, FVF, (void *)BEHIND, 4, 0);
-    ((PLAIN)SLOT(device, 6))(device);
-    dump();
-    ((TWO)SLOT(device, 35))(device, 0, set);
-    state(7, 0);
+    ((TWO)SLOT(device, 35))(device, 0, (DWORD)set);
 }
 
 static void shown(const char *name, DWORD flags, DWORD bits, DWORD red, DWORD green, DWORD blue, DWORD alpha, DWORD key) {
@@ -245,8 +235,51 @@ static void shown(const char *name, DWORD flags, DWORD bits, DWORD red, DWORD gr
     quad("test-point", 1);
     quad("test-linear", 2);
     state(15, 0);
-    depths((DWORD)made);
     ((TWO)SLOT(device, 35))(device, 0, 0);
+}
+
+static SURFACE *keyed(void) {
+    SURFACE *made = made_as(0x5000, 4, 0x40, 16, 0xf800, 0x7e0, 0x1f, 0);
+    DDCOLORKEY colors;
+    if (made == NULL) {
+        ExitProcess(47);
+    }
+    fill_texels(made, 2, 0xf81f);
+    colors.low = 0xf81f;
+    colors.high = 0xf81f;
+    line("setkey", (DWORD)made->vtbl->set_color_key(made, 8, &colors));
+    ((TWO)SLOT(device, 35))(device, 0, (DWORD)made);
+    return made;
+}
+
+/* 透けた画素が深度を書くかと、テクスチャの無い描画や深度の切り替えの後にもキーが効くか。 */
+static void after(void) {
+    SURFACE *first;
+    state(41, 1);
+    first = keyed();
+    quad("fresh", 1);
+    behind(first);
+    quad("after-untextured", 1);
+    state(41, 0);
+    state(41, 1);
+    quad("after-toggle", 1);
+    state(7, 1);
+    state(7, 0);
+    quad("after-depth-switch", 1);
+    state(7, 1);
+    stage(16, 1);
+    stage(17, 1);
+    ((CLEAR)SLOT(device, 10))(device, 0, NULL, 3, BEFORE, 0x3f800000u, 0);
+    ((PLAIN)SLOT(device, 5))(device);
+    put("depth-point draw ");
+    put_hex((DWORD)((DRAW)SLOT(device, 25))(device, 5, FVF, (void *)QUAD, 4, 0));
+    behind(first);
+    ((PLAIN)SLOT(device, 6))(device);
+    dump();
+    state(7, 0);
+    quad("after-depth", 1);
+    keyed();
+    quad("second-surface", 1);
 }
 
 static void scenes(void) {
@@ -268,6 +301,7 @@ static void scenes(void) {
     shown("a8r8g8b8", 0x41, 32, 0xff0000, 0xff00, 0xff, 0xff000000u, 0xc0ff00ffu);
     shown("a8r8g8b8-clear", 0x41, 32, 0xff0000, 0xff00, 0xff, 0xff000000u, 0x00ff00ffu);
     shown("x1r5g5b5-top", 0x40, 16, 0x7c00, 0x3e0, 0x1f, 0, 0xfc1f);
+    after();
 }
 
 void entry(void) {
