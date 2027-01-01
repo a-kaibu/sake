@@ -18520,6 +18520,14 @@ safeseh = false
 codepage = 1252
 
 [[guest]]
+name = "d3dxfxmoresrc"
+about = "効果の残りの方法を測る効果をコンパイルするゲスト (`guest/d3dxfxmoresrc.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
 name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
 golden = true
