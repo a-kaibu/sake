@@ -283,7 +283,7 @@ pub(super) mod bars;
 mod proofs;
 mod screen;
 pub use self::screen::{min_max, tracked};
-pub(crate) use self::screen::{measured_metric, min_max_within};
+pub(crate) use self::screen::min_max_within;
 pub use sake_user32_core::winframe::{modal_window, tool_window};
 mod styles;
 pub(crate) use self::styles::popup_frame;

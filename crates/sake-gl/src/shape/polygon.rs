@@ -19,6 +19,7 @@ use crate::shape::loom::Loom;
 use crate::texture::cloth::{Slopes, Coords, Quick, Worn};
 
 mod fill;
+mod quad;
 mod soft;
 
 impl Painter<'_> {
@@ -76,7 +77,7 @@ impl Painter<'_> {
             depth == z && scale == w && self.fogged(corner) == self.fogged(&a)
         });
         let filled = self.groups.polygon.modes == [PolygonMode::Fill; 2] && vertices.iter().all(|vertex| vertex.back.is_none());
-        if self.pen.is_programmed() || self.is_dressed() || !(self.has(Cap::PolygonSmooth) && unseen && square && even && filled) {
+        if self.pen.is_programmed() || self.is_dressed() || !(self.is_softened() && unseen && square && even && filled) {
             self.polygon(vertices, 3);
             return;
         }
@@ -112,7 +113,7 @@ impl Painter<'_> {
         }
         let [front_mode, back_mode] = self.groups.polygon.modes;
         let mode = if front { front_mode } else { back_mode };
-        if mode == PolygonMode::Fill && self.has(Cap::PolygonSmooth) {
+        if mode == PolygonMode::Fill && self.is_softened() {
             if self.is_flat() && let Some(color) = corners.get(leading).map(|corner| corner.color) {
                 for corner in &mut corners {
                     corner.color = color;

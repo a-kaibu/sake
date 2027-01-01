@@ -93,10 +93,11 @@ const fn signed(word: u32, at: u32) -> i32 {
 pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
     let mut rest = Tokens(words);
     let versions: &[u32] = match stage {
-        Stage::Vertex | Stage::Pixel => &[0x40, 0x41],
+        Stage::Vertex | Stage::Pixel => &[0x40, 0x41, 0x50],
         Stage::Compute => &[0x50],
     };
-    if !versions.contains(&(rest.next()? & 0xFF)) || rest.number()? != rest.0.len().checked_add(2)? {
+    let version = rest.next()? & 0xFF;
+    if !versions.contains(&version) || rest.number()? != rest.0.len().checked_add(2)? {
         return None;
     }
     let code = Recipe {
@@ -121,14 +122,15 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
         reader.offsets = [0; 3];
         while more {
             let extra = body.next()?;
-            // 標本のずれは 0 だけ (テクセルを読む命令は足す)。計算の段の読む命令の、資源の次元と要素の型の語は読み飛ばす。
+            // 標本のずれは 0 だけ (テクセルを読む命令は足す)。模型 5 の読む命令の、資源の次元と要素の型の語は読み飛ばす。
             let known = match extra & 0x3F {
                 1 if token & 0x7FF == 45 => {
                     reader.offsets = [9, 13, 17].map(|at| signed(extra, at));
                     true
                 }
                 1 => extra & 0x001F_FFFF == 1,
-                2 | 3 => stage == Stage::Compute,
+                // 模型 5 の翻訳器は、読む命令に資源の次元と要素の型の語を足す。
+                2 | 3 => version == 0x50,
                 _ => false,
             };
             if !known {

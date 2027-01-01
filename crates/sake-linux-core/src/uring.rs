@@ -6,6 +6,7 @@
 mod completion;
 mod entry;
 mod layout;
+mod network;
 mod operation;
 mod poll;
 mod timeout;
@@ -18,8 +19,9 @@ mod tests;
 pub use self::completion::Completion;
 pub use self::entry::{Entry, Verdict, judge, probe, supported};
 pub use self::layout::{Layout, Part, Region, region};
+pub use self::network::{Manner, Sending};
 pub use self::operation::{Buffer, Direction, Offset, Operation, TransferFlags};
-pub use self::poll::{Criteria, Poll, Polls, Repoll};
+pub use self::poll::{Criteria, Poll, Polls, Repoll, Then};
 pub use self::timeout::{TimeoutRequest, Update};
 pub use self::timers::{Instants, Schedule, Timebase, Timer, Timers, Timespec, nanoseconds};
 pub use self::ring::{Ring, Shared, Taken};

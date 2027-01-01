@@ -2,6 +2,7 @@
 
 use sake_kernel32_core::codepage::CodePage;
 pub use sake_kernel32_core::compare::Collation;
+use sake_kernel32_core::compare::mapping::Keying;
 use sake_kernel32_core::sortkey::ready::Sorting;
 use sake_winapi::guest::Guest;
 
@@ -10,6 +11,11 @@ use crate::win::kernel32::Kernel32;
 
 /// 呼び出しの文脈を、比べる処理の触る所にする。
 pub fn collation<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Collation {
+    ctx
+}
+
+/// 呼び出しの文脈を、`LCMapStringA` の触る所にする。
+pub fn keying<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Keying {
     ctx
 }
 

@@ -31,6 +31,16 @@ impl Collation for World {
     }
 }
 
+impl crate::ctype::calls::Typing for World {
+    fn guest(&mut self) -> Guest<'_> {
+        Collation::guest(self)
+    }
+
+    fn code_page(&self) -> CodePage {
+        Collation::code_page(self)
+    }
+}
+
 impl World {
     fn put_wide(&mut self, at: u32, text: &str) {
         let bytes: Vec<u8> = text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
@@ -100,5 +110,21 @@ proptest! {
         let length = sort_key_of(&mut world, args(128)).unwrap().value;
         prop_assert!(length > 0);
         prop_assert!(sort_key_of(&mut world, args(0)).is_err());
+    }
+
+    /// キーを頼めばキーを、写しを頼めば写した列を書く。
+    #[test]
+    fn a_mapping_picks_the_key_or_the_case(text in "[a-z]{1,8}") {
+        let mut world = World::default();
+        world.bytes.put(FIRST, format!("{text}\0").as_bytes());
+        world.bytes.put(TARGET, &[0xAA; 128]);
+        let args = |(locale, flags)| (LocaleNumber(locale), Flags(flags), Va::new(FIRST), DataLength(u32::MAX), Va::new(TARGET), DataLength(128));
+        let key = mapping::lc_map_string_a(&mut world, args((0x400, 0x400)));
+        prop_assert_eq!(key, sort_key_of(&mut world, args((0x400, 0x400))));
+        let upper = mapping::lc_map_string_a(&mut world, args((0x409, 0x200))).unwrap();
+        prop_assert_eq!(usize::try_from(upper.value).unwrap(), text.len().saturating_add(1));
+        let mut made = vec![0; text.len()];
+        Collation::guest(&mut world).read_into(Va::new(TARGET), &mut made).unwrap();
+        prop_assert_eq!(made, text.to_ascii_uppercase().into_bytes());
     }
 }
