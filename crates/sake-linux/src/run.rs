@@ -56,6 +56,7 @@ mod scheduling;
 mod pick;
 mod described;
 mod raised;
+mod peers;
 mod traced;
 pub(crate) mod ringing;
 mod table;

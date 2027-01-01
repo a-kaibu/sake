@@ -4,7 +4,8 @@ use proptest::prelude::*;
 use sake_geom::Size;
 
 use super::renderbuffer::{MOST_SIDE, Renderbuffer, holds};
-use super::{Asked, Attach, Attaching, Binding, DRAW_FRAMEBUFFER, READ_FRAMEBUFFER, Way, COLOR, DEPTH, DEPTH_STENCIL, FRAMEBUFFER, Framebuffers, RENDERBUFFER, STENCIL, Status, blank, render, target};
+use super::{Asked, Attach, Attaching, Binding, DRAW_FRAMEBUFFER, READ_FRAMEBUFFER, Way, COLOR, DEPTH, DEPTH_STENCIL, FRAMEBUFFER, Framebuffers, RENDERBUFFER, STENCIL, Status, blank, reads_samples, render, target};
+use super::samples::rounded;
 use crate::context::Context;
 use crate::error::GlError;
 use crate::format::Number;
@@ -29,7 +30,7 @@ fn made(internal: u32, size: Size<i32>) -> (Framebuffers, Shared) {
     let (mut frames, mut shared) = (Framebuffers::default(), Shared::default());
     frames.bind(Binding { target: FRAMEBUFFER, name: 1 }).unwrap();
     shared.renderbuffers.create(Binding { target: RENDERBUFFER, name: 2 }).unwrap();
-    shared.renderbuffers.get_mut(2).unwrap().store(internal, size).unwrap();
+    shared.renderbuffers.get_mut(2).unwrap().store(internal, (0, size)).unwrap();
     (frames, shared)
 }
 
@@ -132,7 +133,7 @@ proptest! {
     #[test]
     fn storage_is_sized_by_its_format(internal in format(), width in 0i32..20, height in 0i32..20) {
         let mut held = Renderbuffer::START;
-        held.store(internal, Size { width, height }).unwrap();
+        held.store(internal, (0, Size { width, height })).unwrap();
         let count = usize::try_from(width.saturating_mul(height)).unwrap();
         let kind = holds(internal).unwrap();
         prop_assert_eq!(held.color.len(), if kind.color == [0; 4] { 0 } else { count });
@@ -140,14 +141,14 @@ proptest! {
         prop_assert_eq!(held.stencil.len(), if kind.stencil > 0 { count } else { 0 });
         prop_assert_eq!(held.parameter(0x8d42), Ok(held.width));
         let kept = held.clone();
-        prop_assert_eq!(held.store(internal, Size { width: -1, height }), Err(GlError::InvalidValue));
-        prop_assert_eq!(held.store(internal, Size { width, height: i32::try_from(MOST_SIDE).unwrap().saturating_add(1) }), Err(GlError::InvalidValue));
+        prop_assert_eq!(held.store(internal, (0, Size { width: -1, height })), Err(GlError::InvalidValue));
+        prop_assert_eq!(held.store(internal, (0, Size { width, height: i32::try_from(MOST_SIDE).unwrap().saturating_add(1) })), Err(GlError::InvalidValue));
         prop_assert_eq!(held, kept);
     }
 
     #[test]
-    fn status_words_are_the_gl_ones(status in proptest::sample::select(&[Status::Complete, Status::IncompleteAttachment, Status::MissingAttachment][..])) {
-        prop_assert!((0x8cd5..=0x8cd7).contains(&status.word()));
+    fn status_words_are_the_gl_ones(status in proptest::sample::select(&[Status::Complete, Status::IncompleteAttachment, Status::MissingAttachment, Status::IncompleteMultisample][..])) {
+        prop_assert!((0x8cd5..=0x8cd7).contains(&status.word()) || status.word() == 0x8d56);
     }
 
     #[test]
@@ -188,5 +189,27 @@ proptest! {
         prop_assert_eq!(done, Some(()));
         let kept = shared.renderbuffers.get(2).unwrap();
         prop_assert!(kept.color.iter().take(usize::try_from(width).unwrap()).all(|&[r, g, b, _]| [r, g, b] == color));
+    }
+}
+
+proptest! {
+    #[test]
+    fn samples_are_counted_and_must_match(requested in 0i32..=16, other in 0i32..=16, side in 1i32..8) {
+        let size = Size { width: side, height: side };
+        let (mut frames, mut shared) = made(0x8058, size);
+        frames.attach_renderbuffer(&shared, to(COLOR, 2)).unwrap();
+        shared.renderbuffers.get_mut(2).unwrap().store(0x8058, (requested, size)).unwrap();
+        shared.renderbuffers.create(Binding { target: RENDERBUFFER, name: 3 }).unwrap();
+        shared.renderbuffers.get_mut(3).unwrap().store(0x81a6, (other, size)).unwrap();
+        let held = rounded(requested).unwrap();
+        let color = shared.renderbuffers.get(2).unwrap();
+        prop_assert_eq!((color.samples, color.color.len()), (held, color.plane().saturating_mul(usize::try_from(held.max(1)).unwrap())));
+        let mut context = Context::new(Number::new(1).unwrap().format(), sake_geom::Size { width: 4, height: 4 });
+        context.framebuffers = frames.clone();
+        prop_assert_eq!(context.framebuffers.current(Way::Read).unwrap().samples(&shared), held);
+        prop_assert_eq!(reads_samples(&context, &shared), held > 0);
+        context.framebuffers.attach_renderbuffer(&shared, to(DEPTH, 3)).unwrap();
+        let status = context.framebuffers.current(Way::Draw).unwrap().status(&shared);
+        prop_assert_eq!(status, if rounded(other).unwrap() == held { Status::Complete } else { Status::IncompleteMultisample });
     }
 }

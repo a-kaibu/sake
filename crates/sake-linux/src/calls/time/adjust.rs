@@ -27,7 +27,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         for (to, from) in modes.iter_mut().zip(&record) {
             *to = *from;
         }
-        match adjtime::asked(u32::from_le_bytes(modes), self.identity().user == 0)? {
+        match adjtime::asked(u32::from_le_bytes(modes), self.identity().superuser())? {
             Asked::Read => {}
             Asked::Change => return Err(Failure::Unsupported(Case::Administration)),
         }

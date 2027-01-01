@@ -88,6 +88,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if call.keeps_time() {
             self.tick();
         }
+        let view = self.view();
         match call {
             FileCall::Open => self.open(AT_CURRENT, first, second32, third32),
             FileCall::OpenAt => self.open(first32, second, third32, fourth32),
@@ -107,13 +108,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::Mode => self.set_mode(AT_CURRENT, first, second32),
             FileCall::ModeAt => self.set_mode(first32, second, third32),
             FileCall::ModeOpen => done(self.disk.files.set_mode_open(fd, low_half(second32))),
-            FileCall::Owner => self.set_owner(AT_CURRENT, first, ownership(second32, third32), 0),
-            FileCall::OwnerLink => self.set_owner(AT_CURRENT, first, ownership(second32, third32), NO_FOLLOW),
-            FileCall::OwnerShort => self.set_owner(AT_CURRENT, first, ownership(widened(second32), widened(third32)), 0),
-            FileCall::OwnerLinkShort => self.set_owner(AT_CURRENT, first, ownership(widened(second32), widened(third32)), NO_FOLLOW),
-            FileCall::OwnerOpen => done(self.disk.files.set_owner_open(fd, ownership(second32, third32))),
-            FileCall::OwnerOpenShort => done(self.disk.files.set_owner_open(fd, ownership(widened(second32), widened(third32)))),
-            FileCall::OwnerAt => self.set_owner(first32, second, ownership(third32, fourth32), fifth32),
+            FileCall::Owner => self.set_owner(AT_CURRENT, first, ownership(view, second32, third32), 0),
+            FileCall::OwnerLink => self.set_owner(AT_CURRENT, first, ownership(view, second32, third32), NO_FOLLOW),
+            FileCall::OwnerShort => self.set_owner(AT_CURRENT, first, ownership(view, widened(second32), widened(third32)), 0),
+            FileCall::OwnerLinkShort => self.set_owner(AT_CURRENT, first, ownership(view, widened(second32), widened(third32)), NO_FOLLOW),
+            FileCall::OwnerOpen => done(self.disk.files.set_owner_open(fd, ownership(view, second32, third32))),
+            FileCall::OwnerOpenShort => done(self.disk.files.set_owner_open(fd, ownership(view, widened(second32), widened(third32)))),
+            FileCall::OwnerAt => self.set_owner(first32, second, ownership(view, third32, fourth32), fifth32),
             FileCall::Seek => self.seek(fd, self.abi.signed(second), third32).map(i64::cast_unsigned),
             FileCall::SeekWide => {
                 let to = self.seek(fd, self.abi.position([third, second]), fifth32)?;
