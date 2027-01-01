@@ -25,7 +25,6 @@ pub use sake_linux_core::clone::Kind;
 use sake_linux_core::waiting::{self, Wanting};
 pub use sake_linux_core::clone::Sharing;
 use crate::abi::Abi;
-use sake_linux_core::persona::{self, ThirtyTwo};
 pub use self::runtime::Futexes;
 use crate::disk::Disk;
 use crate::end::{Case, End, Signal, Unsupported};
@@ -41,6 +40,7 @@ mod userns;
 mod uts;
 mod values;
 mod outcome;
+mod persona;
 mod perform;
 mod process;
 pub use self::call::{Call, Request, SchedulerCall};
@@ -245,26 +245,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: `pieces` のどれも利用者の番地に収まる @test(sake-linux::arm64 arm64::programs_end_like_linux)
     fn reach(&self, pieces: &[Piece]) -> Result<(), Errno> {
         if pieces.iter().all(|(start, len)| self.abi.reaches(*start, *len)) { Ok(()) } else { Err(Errno::BadAddress) }
-    }
-
-    /// personality(2)。
-    ///
-    /// # 契約
-    /// - 拒む: uname の答えや番地の割り当てを変える旗は扱わない使い方。Arm64 の `PER_LINUX32` は EINVAL
-    /// - 後: 呼ぶ前の旗。尋ねる値でなければ、旗は `asked` @test(processes_behave_like_linux)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Failure>)]
-    fn personality(&mut self, asked: u32) -> Result<u64, Failure> {
-        let before = self.thread.persona;
-        let thirty_two = match self.abi {
-            Abi::I386 | Abi::X64 => ThirtyTwo::Available,
-            Abi::Arm64 => ThirtyTwo::Absent,
-        };
-        match before.asked(asked, thirty_two) {
-            persona::Asked::Kept(kept) => self.thread.persona = kept,
-            persona::Asked::Refused => return Err(Errno::Invalid.into()),
-            persona::Asked::Beyond => return Err(Failure::Unsupported(Case::Personality)),
-        }
-        Ok(before.value().into())
     }
 
     /// uname(2)。機械の名前は AT_PLATFORM と同じ (i386 では `setarch i386` と同じく i686)。
