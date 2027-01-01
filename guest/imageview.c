@@ -198,6 +198,8 @@ static void again(HANDLE mapping, const unsigned char *first) {
         value("other_unmapped", UnmapViewOfFile(view));
     }
     value("other_closed", CloseHandle(other));
+    value("first_closed", CloseHandle(mapping));
+    held_file();
 }
 
 /* 像を置いている間のファイルを、書くために開く・消す。 */
@@ -208,6 +210,26 @@ static void held_file(void) {
         value("write_closed", CloseHandle(file));
     }
     value("deleted", DeleteFileW(L"img.bin"));
+}
+
+/* ImageNtHeader が断るもの。 */
+static void headers(void) {
+    static unsigned char fake[0x1000];
+    SetLastError(MARK);
+    put("headers:\r\n");
+    value("null", ImageNtHeader(NULL) != NULL);
+    value("zeros", ImageNtHeader(fake) != NULL);
+    fake[0] = 'M';
+    fake[1] = 'Z';
+    fake[0x3C] = 0x80;
+    value("no_signature", ImageNtHeader(fake) != NULL);
+    fake[0x80] = 'P';
+    fake[0x81] = 'E';
+    value("signature", (DWORD)((unsigned char *)ImageNtHeader(fake) - fake));
+    fake[0x3D] = 0xFF;
+    fake[0x3E] = 0xFF;
+    fake[0x3F] = 0xFF;
+    value("far", ImageNtHeader(fake) != NULL);
 }
 
 static void look(const unsigned char *view, DWORD file_size) {
@@ -303,7 +325,7 @@ void entry(void) {
         value("unmapped", UnmapViewOfFile(view));
         again(map_file(L"img.bin", 0x1000002u), view);
     }
-    held_file();
+    headers();
     put("text:\r\n");
     map_file(L"text.bin", 0x1000002u);
     put("imageview: end\r\n");
