@@ -3,6 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use sake_files::Files;
+use sake_files::store::InMemory;
+
 use sake_host_native::NativeHost;
 use sake_mac_core::appkit::bundle;
 use sake_mac_core::plist;
@@ -38,16 +41,28 @@ pub(crate) fn linux(exe: &Exe, mounts: &[Mount]) -> Result<ExitCode, ExitCode> {
 const APPLICATIONS: &str = "/Applications";
 
 /// 始める Mac のプログラム。
-struct Launched {
-    contents: Vec<u8>,
+pub(crate) struct Launched {
+    pub(crate) contents: Vec<u8>,
     /// ゲストから見た実行ファイルの道。
-    path: String,
+    pub(crate) path: String,
     /// 束なら、ゲストに写す指定。
     bundle: Option<Mount>,
 }
 
+impl Launched {
+    /// ゲストの始めのファイルの層に、`mounts` の物と束を写したもの。
+    pub(crate) fn files(&self, mounts: &[Mount]) -> Result<Files<InMemory>, ExitCode> {
+        let mut files = crate::mac::files(mounts)?;
+        if let Some(bundle) = &self.bundle {
+            crate::mac::folder(&mut files, APPLICATIONS)?;
+            crate::mac::mount(&mut files, bundle)?;
+        }
+        Ok(files)
+    }
+}
+
 /// `path` の実行ファイルか `.app` の束。束は `/Applications` に写し、`Info.plist` の実行ファイルを始める。
-fn launched(path: &Path) -> Result<Launched, ExitCode> {
+pub(crate) fn launched(path: &Path) -> Result<Launched, ExitCode> {
     if !agent::mac::is_bundle(path) {
         return Ok(Launched { contents: read(path)?, path: path.to_string_lossy().into_owned(), bundle: None });
     }
@@ -67,16 +82,13 @@ fn launched(path: &Path) -> Result<Launched, ExitCode> {
 
 /// Mac の実行ファイルと `.app` の束の `agent`。
 pub(crate) fn mac(exe: &Exe, mounts: &[Mount]) -> Result<ExitCode, ExitCode> {
-    let Launched { contents, path, bundle } = launched(&exe.path)?;
+    let launched = launched(&exe.path)?;
+    let (contents, path) = (&launched.contents, &launched.path);
     let host = NativeHost::new(PathBuf::new()).with_virtual_clock().with_output_on_stderr();
     let mut arguments: Vec<&[u8]> = vec![path.as_bytes()];
     arguments.extend(exe.arguments.iter().map(String::as_bytes));
-    let mut files = crate::mac::files(mounts)?;
-    if let Some(bundle) = &bundle {
-        crate::mac::folder(&mut files, APPLICATIONS)?;
-        crate::mac::mount(&mut files, bundle)?;
-    }
-    let program = sake_mac::run::Program { exe: &contents, contents: sake_mac::stack::Contents { path: path.as_bytes(), arguments: &arguments, environment: &[] } };
+    let files = launched.files(mounts)?;
+    let program = sake_mac::run::Program { exe: contents, contents: sake_mac::stack::Contents { path: path.as_bytes(), arguments: &arguments, environment: &[] } };
     let started = agent::mac::start(host, files, program, sake_mac::run::Options::default());
     match agent::serve(started, std::io::stdin().lock(), std::io::stdout().lock()) {
         Ok(None) => Ok(ExitCode::SUCCESS),
