@@ -33,6 +33,7 @@ pub mod classlong;
 pub mod charstep;
 pub mod chartype;
 pub mod child;
+pub mod childframe;
 pub mod childpoint;
 pub mod classscope;
 pub mod clipask;
