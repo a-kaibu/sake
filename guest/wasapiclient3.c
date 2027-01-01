@@ -124,15 +124,16 @@ static void stream(const char *name, DWORD flags, DWORD frames) {
     line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, flags, frames, mix, NULL));
     if (SLOT(WORD_OUT, client, CLIENT_GET_BUFFER_SIZE)(client, words) == 0) {
         line("  size", words[0]);
-        line("  again", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, flags, frames, mix, NULL));
-        current("  after", client);
         if (flags & 0x40000u) {
             HANDLE event = CreateEventA(NULL, FALSE, FALSE, NULL);
+            line("  event", event != NULL);
             line("  set", SLOT(SET_HANDLE, client, CLIENT_SET_EVENT_HANDLE)(client, event));
             line("  start", SLOT(PLAIN, client, CLIENT_START)(client));
             line("  signaled", WaitForSingleObject(event, 1000));
             line("  stop", SLOT(PLAIN, client, CLIENT_STOP)(client));
         }
+        line("  again", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, flags, frames, mix, NULL));
+        current("  after", client);
     }
     release(client);
     SetLastError(1234u);
@@ -193,6 +194,22 @@ void entry(void) {
         stream("stream", 0, FRAMES[i]);
         stream("stream.evented", 0x40000u, FRAMES[i]);
     }
+    {
+        /* 混ぜる形式でない形式 (16 ビットの整数) の共有の流れ。 */
+        FORMAT *kept = mix, shorter = *mix;
+        shorter.bits = 16;
+        shorter.valid = 16;
+        shorter.align = (unsigned short)(shorter.channels * 2);
+        shorter.average = shorter.rate * shorter.align;
+        shorter.kind.a = 1;
+        third = activate("periods.int16", &IID_CLIENT3);
+        periods("periods.int16", third, &shorter);
+        release(third);
+        mix = &shorter;
+        stream("stream.int16", 0, 480);
+        mix = kept;
+    }
+    stream("stream.evented.flagged", 0x80040000u, 480);
     stream("stream.convert", 0x80000000u, 480);
     stream("stream.loopback", 0x20000u, 480);
 
