@@ -17,6 +17,7 @@ mod manage;
 mod outlines;
 mod pictures;
 mod pixmaps;
+mod planes;
 mod windows;
 mod random;
 mod script;
