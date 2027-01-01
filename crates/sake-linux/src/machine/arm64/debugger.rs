@@ -73,10 +73,7 @@ impl State {
     fn words(&self) -> [u64; WORDS] {
         let mut words = [0; WORDS];
         for (slot, number) in words.iter_mut().zip(0..=30_u8) {
-            *slot = match self.trace.direction {
-                Some(direction) if number == DIRECTION_REGISTER => direction,
-                Some(_) | None => self.read(number),
-            };
+            *slot = self.read(number);
         }
         for (at, value) in [(STACK, self.cpu.sp), (POINTER, self.cpu.pc), (PSTATE, self.cpu.nzcv.register() | self.trace.held)] {
             if let Some(slot) = words.get_mut(at) {
@@ -112,6 +109,13 @@ impl State {
         self.cpu.status = Status::from_register(status.into());
         self.cpu.control = Control::from_register(control.into());
         self.trace.written = Some(written);
+    }
+
+    /// 呼び出しの中の x0 を書いたら、最初の引数 (`orig_x0`) もそれになる。やり直しもこの値で行う。
+    fn follow_original(&mut self) {
+        if self.trace.follows && self.trace.number != NO_CALL {
+            self.trace.original = self.read(0);
+        }
     }
 
     /// やり直すために戻した呼び出しを、まだ追う側が別の所へ移していなければ、その戻し先。
@@ -152,15 +156,13 @@ impl Debuggee for State {
             return Err(Errno::Invalid);
         }
         for (number, value) in (0..=30_u8).zip(words) {
-            // (停止の向きを見せているレジスタへの書き込みは捨てる)
-            if number != DIRECTION_REGISTER || self.trace.direction.is_none() {
-                self.write(number, value);
-            }
+            self.write(number, value);
         }
         self.cpu.sp = stack;
         self.cpu.pc = pointer;
         self.cpu.nzcv = Nzcv::from_register(pstate);
         self.trace.held = pstate & !(CONDITIONS | SINGLE_STEP);
+        self.follow_original();
         Ok(())
     }
 
@@ -189,7 +191,10 @@ impl Debuggee for State {
                 self.set_simd(<&[u8; SIMD_BYTES]>::try_from(bytes).ok()?);
             }
             Regset::ThreadLocal => self.cpu.tpidr = u64::from_le_bytes(*bytes.first_chunk::<8>()?),
-            Regset::CallNumber => self.trace.number = u32::from_le_bytes(*bytes.first_chunk::<4>()?),
+            Regset::CallNumber => {
+                self.trace.number = u32::from_le_bytes(*bytes.first_chunk::<4>()?);
+                self.follow_original();
+            }
             Regset::General | Regset::Extended | Regset::Unmeasured => return None,
         }
         Some(Ok(()))
@@ -218,14 +223,21 @@ impl Debuggee for State {
 
     fn step(&mut self, next: Option<&[u8]>) {
         self.trace.stepping = next.is_some();
+        if let Some(value) = self.trace.covered.take() {
+            self.write(DIRECTION_REGISTER, value);
+        }
     }
 
     fn halting(&mut self, stop: Stop) {
-        self.trace.direction = match stop {
-            Stop::Entry => Some(0),
-            Stop::Exit => Some(1),
-            Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => None,
+        // (Linux の `update_syscall_orig_x0_after_ptrace`: 出の停止と、`siginfo` の無いグループの停止では替えない)
+        self.trace.follows = !matches!(stop, Stop::Exit | Stop::Group(_));
+        let direction = match stop {
+            Stop::Entry => 0,
+            Stop::Exit => 1,
+            Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => return,
         };
+        self.trace.covered = Some(self.read(DIRECTION_REGISTER));
+        self.write(DIRECTION_REGISTER, direction);
     }
 
     fn signalling(&mut self) {

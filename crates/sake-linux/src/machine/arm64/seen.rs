@@ -20,8 +20,10 @@ pub(super) struct Seen {
     pub(super) number: u32,
     /// 呼び出しに入ったときの x0 (`orig_x0`)。
     pub(super) original: u64,
-    /// システムコールの停止の向き。
-    pub(super) direction: Option<u64>,
+    /// システムコールの停止の間、向きを置いた x7 の元の値。走り出すときに戻す (停止の間の書き込みは捨てる)。
+    pub(super) covered: Option<u64>,
+    /// いまの停止で呼び出しの中の x0 を書くと、`orig_x0` も替わるか。
+    pub(super) follows: bool,
     /// 一命令ごとに止まるか。
     pub(super) stepping: bool,
     pub(super) rewound: Option<Rewound>,
@@ -35,7 +37,7 @@ pub(super) struct Seen {
 
 impl Default for Seen {
     fn default() -> Seen {
-        Seen { number: NO_CALL, original: 0, direction: None, stepping: false, rewound: None, held: 0, reserved: [0; 8], written: None }
+        Seen { number: NO_CALL, original: 0, covered: None, follows: false, stepping: false, rewound: None, held: 0, reserved: [0; 8], written: None }
     }
 }
 
