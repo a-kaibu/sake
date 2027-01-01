@@ -4,6 +4,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_image::{Container, Depth, File, Format, Picture, Size, Unread};
+use sake_save::Save;
 
 /// 画像の旗: 読むだけで、画素の大きさを持つ。
 const BASE: u32 = 0x0001_2000;
@@ -21,7 +22,7 @@ const PALETTE_ALPHA: u32 = 1;
 const PALETTE_GRAY: u32 = 2;
 
 /// 持ち直した画素の形式。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Shape {
     /// 1 ビットの索引。
     Index1,
@@ -61,7 +62,7 @@ pub enum Refusal {
 }
 
 /// 読んだ絵。
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Loaded {
     /// 画素の形式。
     pub shape: Shape,
