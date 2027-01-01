@@ -21,12 +21,25 @@ IMPORT BOOL WINAPI GetUpdateRect(HWND hwnd, RECT *rect, BOOL erase);
 IMPORT BOOL WINAPI ValidateRect(HWND hwnd, const RECT *rect);
 IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT int WINAPI GetSystemMetrics(int index);
+IMPORT BOOL WINAPI DeleteObject(HANDLE object);
 
 #define POPUP 0x80000000u
 
 static HWND front, child;
 static HRGN out_rgn;
 static HINSTANCE module;
+
+/* WM_NCPAINT の wParam が領域なら、その外接の矩形も書く。 */
+static LRESULT WINAPI region_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+    if (logging && message == 0x0085u && wparam > 1) {
+        RECT rect = {0, 0, 0, 0};
+        int kind = GetRgnBox((HRGN)wparam, &rect);
+        put_value("ncpaint-region kind", (DWORD)kind);
+        put_rect("", &rect);
+        put("\r\n");
+    }
+    return naming_proc(hwnd, message, wparam, lparam);
+}
 
 static void boxed(const char *name, int kind, const RECT *rect) {
     put(name);
@@ -118,7 +131,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     GetSystemMetrics(0);
     module = GetModuleHandleA(NULL);
-    wc.proc = naming_proc;
+    wc.proc = region_proc;
     wc.instance = module;
     wc.background = (HBRUSH)6;
     wc.class_name = "SakeRgn";
@@ -218,6 +231,52 @@ void entry(void) {
     at("child-inside", 120, 120);
     at("child-outside", 180, 160);
     updates("after-child");
+    {
+        HDC dc = GetDC(front);
+        put_value("front-client pt15", (DWORD)PtVisible(dc, 15, 15));
+        put_value(" pt60", (DWORD)PtVisible(dc, 60, 60));
+        ReleaseDC(front, dc);
+        put("\r\n");
+    }
+    set("child-same", child, rect_region(0, 0, 30, 20), TRUE);
+    updates("after-child-same");
+    settle();
+    set("child-grow", child, rect_region(0, 0, 60, 40), TRUE);
+    updates("after-child-grow");
+    settle();
+    set("child-quiet", child, rect_region(0, 0, 30, 20), FALSE);
+    updates("after-child-quiet");
+    settle();
+    set("child-null", child, NULL, TRUE);
+    updates("after-child-null");
+    settle();
+
+    logging = 0;
+    DestroyWindow(front);
+    child = NULL;
+    front = NULL;
+    settle();
+    two = rect_region(5, 5, 50, 40);
+    front = CreateWindowExA(8, "SakeRgn", "hidden", POPUP | 0x06000000u, 100, 100, 200, 150, NULL, NULL, module, NULL);
+    watch(1, front, "hidden");
+    logging = 1;
+    set("hidden-set", front, two, TRUE);
+    put_value("handle-after-set box", (DWORD)GetRgnBox(two, &rect));
+    put_rect("", &rect);
+    put("\r\n");
+    window_region("hidden", front);
+    clips("clips-hidden", front);
+    updates("after-hidden-set");
+    set("hidden-quiet", front, rect_region(10, 10, 60, 50), FALSE);
+    put_value("replaced-handle box", (DWORD)GetRgnBox(two, &rect));
+    put("\r\n");
+    call_begin("show");
+    call_end("show", (DWORD)ShowWindow(front, 1));
+    window_region("shown", front);
+    clips("clips-shown", front);
+    updates("after-show");
+    settle();
+    DestroyWindow(front);
     put("end\r\n");
     ExitProcess(42);
 }
