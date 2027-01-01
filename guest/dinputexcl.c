@@ -1,7 +1,8 @@
 /*
  * DirectInput 8 の排他の前面の取得 (DISCL_EXCLUSIVE | DISCL_FOREGROUND、全画面のゲームのマウスとキーボード): 取得の前・間・後の
  * カーソル (ShowCursor の数、GetCursorInfo、GetCursorPos、GetClipCursor)、ウィンドウに届く入力のメッセージ、GetAsyncKeyState、
- * 装置の状態を書く。同じ装置をもう一つ排他と非排他で取得した答えも書く。
+ * 装置の状態を書く。同じ装置をもう一つ排他と非排他で取得した答えも書く。取得したまま前面を失ったとき、枠のあるウィンドウで
+ * 取得したとき、取得したまま放したときのカーソルも書く。
  *
  * 入力を送る前に前面がこのプロセスのウィンドウであることを確かめ、違えば送らずに終える。
  */
@@ -166,7 +167,7 @@ static void play_mouse(const char *name, void *device) {
     recording = FALSE;
 }
 
-static void play_keys(const char *name, void *device) {
+static void play_keys(const char *name, void *device, BOOL close) {
     put(name);
     put(":\r\n");
     recording = TRUE;
@@ -176,8 +177,10 @@ static void play_keys(const char *name, void *device) {
     key_state("  state.down", device);
     send_key(0x41, 0x1E, KEYEVENTF_KEYUP);
     send_key(0x12, 0x38, 0);
-    send_key(0x73, 0x3E, 0);
-    send_key(0x73, 0x3E, KEYEVENTF_KEYUP);
+    if (close) {
+        send_key(0x73, 0x3E, 0);
+        send_key(0x73, 0x3E, KEYEVENTF_KEYUP);
+    }
     send_key(0x12, 0x38, KEYEVENTF_KEYUP);
     recording = FALSE;
 }
@@ -229,6 +232,45 @@ static void formats(void) {
     keyboard_format.objects = key_objects;
 }
 
+/* 取得したまま、同じスレッドの別のウィンドウを前面にして戻す。 */
+static void lose(void *device) {
+    HWND other = CreateWindowExA(0, "SakeDinputExcl", "two", WS_POPUP, 400, 100, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    SetCursorPos(150, 140);
+    acquire("lose.acquire", device);
+    ShowWindow(other, SW_SHOWNORMAL);
+    line("lose.foreground", (DWORD)SetForegroundWindow(other));
+    cursor("lose.unpumped");
+    settle();
+    cursor("lost");
+    mouse_state("lost.state", device);
+    cursor("lost.read");
+    acquire("lost.acquire", device);
+    line("lose.return", (DWORD)SetForegroundWindow(window));
+    settle();
+    cursor("returned");
+    acquire("returned.acquire", device);
+    cursor("returned.acquired");
+    DestroyWindow(other);
+    settle();
+}
+
+/* 枠と見出しのあるウィンドウで取得して、カーソルの移る先を見る。 */
+static void framed(HINSTANCE instance, void *device) {
+    unacquire("framed.unacquire", device);
+    window = CreateWindowExA(0, "SakeDinputExcl", "framed", 0x00CF0000u, 300, 300, 320, 240, NULL, NULL, instance, NULL);
+    ShowWindow(window, SW_SHOWNORMAL);
+    SetForegroundWindow(window);
+    settle();
+    require_front();
+    SetCursorPos(20, 20);
+    line("framed.coop", (DWORD)SLOT(device, 13, SETCOOP)(device, window, 5u));
+    acquire("framed.acquire", device);
+    cursor("framed.acquired");
+    unacquire("framed.unacquire", device);
+    cursor("framed.unacquired");
+    acquire("framed.again", device);
+}
+
 void entry(void) {
     WNDCLASSA wc = {0};
     void *input = NULL;
@@ -272,10 +314,12 @@ void entry(void) {
 
     second = create(input, &MOUSE, &mouse_format, "coop.second", 5u);
     acquire("second.acquire", second);
+    cursor("second.acquired");
     shared = create(input, &MOUSE, &mouse_format, "coop.shared", 6u);
     acquire("shared.acquire", shared);
     unacquire("shared.unacquire", shared);
     unacquire("second.unacquire", second);
+    cursor("second.unacquired");
 
     unacquire("unacquire", mouse);
     cursor("unacquired");
@@ -286,10 +330,14 @@ void entry(void) {
     keys = create(input, &KEYBOARD, &keyboard_format, "coop.keyboard", 5u);
     acquire("keyboard.acquire", keys);
     cursor("keyboard.acquired");
-    play_keys("keyboard", keys);
+    play_keys("keyboard", keys, TRUE);
     unacquire("keyboard.unacquire", keys);
-    play_keys("keyboard.after", keys);
+    play_keys("keyboard.after", keys, FALSE);
 
+    lose(mouse);
+    framed(wc.instance, mouse);
+    line("release", SLOT(mouse, 2, REFFN)(mouse));
+    cursor("released");
     leave_keyboard_last();
     put("dinputexcl: end\r\n");
     ExitProcess(42);
