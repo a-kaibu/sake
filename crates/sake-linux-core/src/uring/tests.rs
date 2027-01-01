@@ -242,6 +242,7 @@ proptest! {
             let ready = ring.ready(&mut memory).unwrap();
             prop_assert!(ready <= layout.completions());
             let held = posted.wrapping_sub(seen).wrapping_sub(u64::from(ready));
+            prop_assert_eq!(u64::from(ring.placed()), seen.wrapping_add(u64::from(ready)));
             if held > 0 {
                 prop_assert_eq!(memory.word(36) & 2, 2);
             }

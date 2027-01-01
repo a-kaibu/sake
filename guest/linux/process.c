@@ -1650,6 +1650,7 @@ static sword polled(sword fd) {
 #include "uring_links.h"
 #include "uring_waitall.h"
 #include "uring_multi.h"
+#include "uring_watch.h"
 #include "tmpfile.h"
 #include "sharedfile.h"
 
@@ -5607,6 +5608,7 @@ int start(word *stack) {
     else if (same(scene, "ring_links")) ring_links();
     else if (same(scene, "ring_waitall")) ring_wait_all();
     else if (same(scene, "ring_multi")) ring_multishots();
+    else if (same(scene, "ring_watch")) ring_watches();
     else if (same(scene, "ring_orphans")) ring_orphans();
     else if (same(scene, "ring_chain_orphans")) ring_chain_orphans();
 #ifndef __aarch64__

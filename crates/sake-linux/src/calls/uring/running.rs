@@ -119,7 +119,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.disk.files.hold(description).map_err(crate::calls::files::failure)?;
         let thread = self.number;
         let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
-        instance.polls.arm(Poll { user_data: tag.user_data, events: awaited(&operation), description, held: true, quiet: tag.quiet, chain: tag.chain, thread, orphaned: false, then: Some(Then { operation, done }) });
+        instance.polls.arm(Poll { user_data: tag.user_data, events: awaited(&operation), description, held: true, quiet: tag.quiet, chain: tag.chain, thread, orphaned: false, then: Some(Then { operation, done }), repeating: None });
         Ok(Performed::Armed)
     }
 

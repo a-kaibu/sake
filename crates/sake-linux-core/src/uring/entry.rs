@@ -17,7 +17,7 @@ const DRAIN: u8 = 1 << 1;
 /// `IOSQE_BUFFER_SELECT`。
 const SELECT: u8 = 1 << 5;
 /// `IOSQE_CQE_SKIP_SUCCESS`。
-const SKIP: u8 = 1 << 6;
+pub(super) const SKIP: u8 = 1 << 6;
 /// `IOSQE_*` の全て。
 const FLAGS: u8 = 0x7F;
 

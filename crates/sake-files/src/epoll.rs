@@ -182,7 +182,7 @@ impl<S: Store> Files<S> {
     }
 
     /// 開いたもの `description` を起こすもの。
-    fn source(&self, description: u64) -> Answer<Source> {
+    pub(crate) fn source(&self, description: u64) -> Answer<Source> {
         let held = self.table.held_open(description)?;
         Ok(match held.target {
             Target::PipeRead(object) => Source { object, side: Side::Read },
@@ -192,10 +192,10 @@ impl<S: Store> Files<S> {
                 (false, true) => Side::Write,
                 (true, true) | (false, false) => Side::Both,
             } },
-            Target::Counter(object) | Target::Notifier(object) | Target::Process(object) | Target::Socket(object) | Target::Inet(object) => Source { object, side: Side::Both },
+            Target::Counter(object) | Target::Notifier(object) | Target::Process(object) | Target::Socket(object) | Target::Inet(object) | Target::Ring(object) => Source { object, side: Side::Both },
             Target::Outside(outside) => beyond(outside),
             Target::Terminal { number, .. } => Source { object: self.table.terminal_object(number)?, side: Side::Both },
-            Target::Node(_) | Target::Route(_) | Target::Watcher(_) | Target::Ring(_) => return Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::Route(_) | Target::Watcher(_) => return Err(Refusal::Invalid.into()),
         })
     }
 
