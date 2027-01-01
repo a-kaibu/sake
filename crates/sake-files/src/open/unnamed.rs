@@ -32,7 +32,7 @@ impl<S: Store> Files<S> {
         let directory = found.node.ok_or(Refusal::NoEntry)?;
         let fd = self.table.lowest(0)?;
         let mode = mode & (RIGHTS | SET_USER | SET_GROUP | STICKY) & !self.own.mask;
-        let id = self.tree.create_unnamed(&self.rules, self.own.identity, directory, (mode, adoptable))?;
+        let id = self.tree.create_unnamed(&self.rules, self.own, directory, (mode, adoptable))?;
         self.store.create(id.get()).map_err(stored)?;
         self.tree.hold(id);
         let description = self.table.open(fd, Target::Node(id), Opened { access: how.access, status: how.status, written: false, kept: how.kept }, how.close_on_exec)?;

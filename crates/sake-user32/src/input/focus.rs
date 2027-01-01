@@ -14,6 +14,8 @@ use crate::seq::{self, Done, Effect, Param, Send, Step, Check, WindowPos};
 use crate::group::{order_steps, positioning, yield_steps};
 use crate::{Hwnd, User};
 
+pub(crate) mod hidden;
+
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE (持ち主のあるダイアログを活性にするとき持ち主が受ける WM_WINDOWPOSCHANGING の旗)。
 const SWP_OWNER_RAISE: u32 = 0x0013;
 
@@ -47,9 +49,10 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
         Way::Activate if super::front::applies(ctx.dll(), top) => super::front::start(ctx, API, top, super::front::Call::Focus, Done::Value(handle.0)),
         Way::Activate => match pair(ctx.dll(), top) {
             Some(pair) => take_over(ctx, pair, Done::Refocus(handle)),
-            None => match held_by_owner(ctx.dll(), top) {
-                Some(owner) => take_from_owner(ctx, Takeover { owner, popup: top }, Done::Refocus(handle)),
-                None => activate_hidden(ctx, top, (None, Behind::OtherApp), Done::Refocus(handle)),
+            None => match (held_by_owner(ctx.dll(), top), hidden::shape(ctx.dll(), top)) {
+                (Some(owner), _) => take_from_owner(ctx, Takeover { owner, popup: top }, Done::Refocus(handle)),
+                (None, Some(shape)) => hidden::start(ctx, shape, Done::Refocus(handle)),
+                (None, None) => activate_hidden(ctx, top, (None, Behind::OtherApp), Done::Refocus(handle)),
             },
         },
     }

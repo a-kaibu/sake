@@ -180,4 +180,65 @@ behind_box.call
 behind_box result=0x00000001 error=0x00000000
 peeked_all=0x00000001
 behind_box window=0xfffffff8,0xfffffff8,0x00000408,0x000002d8 client=0x00000000,0x00000000,0x00000400,0x000002a5 style=0x15cf0000 zoomed=0x00000001 focus=other active=other
+set_behind.call
+  proc=parent msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000037 after=0x00000000
+  ret=parent msg=0x00000046 result=0x00000000
+  proc=parent msg=0x00000083 error=0x000004d2 wparam=0x00000001 rect=0xfffffff8,0xfffffff8,0x00000408,0x000002d8 old_window=0xfffffff8,0xfffffff8,0x00000408,0x000002d8 old_client=0x00000000,0x0000002b,0x00000400,0x000002d0 pos_flags=0x00001837 pos_after=0x00000000
+    proc=parent msg=0x00000093 error=0x000004d2
+    ret=parent msg=0x00000093 result=0x00000001
+    proc=parent msg=0x00000094 error=0x000004d2
+    ret=parent msg=0x00000094 result=0x00000000
+  ret=parent msg=0x00000083 result=0x00000000 after=0x00000000,0x0000002b,0x00000400,0x000002d0
+  proc=parent msg=0x00000085 error=0x00000000 whole=0x00000000
+    proc=parent msg=0x00000093 error=0x00000000
+    ret=parent msg=0x00000093 result=0x00000001
+    proc=parent msg=0x00000093 error=0x00000000
+    ret=parent msg=0x00000093 result=0x00000001
+    menu_flags=0x00000a10
+    proc=parent msg=0x00000091 error=0x00000000
+    ret=parent msg=0x00000091 result=0x00000000
+    item_state=0x00000180
+    proc=parent msg=0x00000092 error=0x00000000
+    ret=parent msg=0x00000092 result=0x00000000
+  ret=parent msg=0x00000085 result=0x00000000
+  proc=parent msg=0x00000014 error=0x00000000 dc=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000014 result=0x00000001
+  proc=parent msg=0x00000047 error=0x00000000 wparam=0x00000000 pos=0xfffffff8,0xfffffff8,0x00000410,0x000002e0 flags=0x00001837 after=0x00000000
+  ret=parent msg=0x00000047 result=0x00000000
+  proc=parent msg=0x00000093 error=0x00000000
+  ret=parent msg=0x00000093 result=0x00000001
+set_behind result=0x00000001 error=0x00000000
+peeked_all=0x00000001
+peeked_all=0x00000001
+waiting.call
+  proc=parent msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000037 after=0x00000000
+  ret=parent msg=0x00000046 result=0x00000000
+  proc=parent msg=0x00000083 error=0x000004d2 wparam=0x00000001 rect=0xfffffff8,0xfffffff8,0x00000408,0x000002d8 old_window=0xfffffff8,0xfffffff8,0x00000408,0x000002d8 old_client=0x00000000,0x0000002b,0x00000400,0x000002d0 pos_flags=0x00001837 pos_after=0x00000000
+    proc=parent msg=0x00000093 error=0x000004d2
+    ret=parent msg=0x00000093 result=0x00000001
+  ret=parent msg=0x00000083 result=0x00000000 after=0x00000000,0x0000002b,0x00000400,0x000002d0
+  proc=parent msg=0x00000085 error=0x000004d2 whole=0x00000001
+    proc=parent msg=0x00000093 error=0x000004d2
+    ret=parent msg=0x00000093 result=0x00000001
+    proc=parent msg=0x00000093 error=0x000004d2
+    ret=parent msg=0x00000093 result=0x00000001
+    menu_flags=0x00000a00
+    proc=parent msg=0x00000091 error=0x000004d2
+    ret=parent msg=0x00000091 result=0x00000000
+    item_state=0x00000100
+    proc=parent msg=0x00000092 error=0x000004d2
+    ret=parent msg=0x00000092 result=0x00000000
+  ret=parent msg=0x00000085 result=0x00000000
+  proc=parent msg=0x00000014 error=0x00000000 dc=0x00000001 lparam=0x00000000
+  ret=parent msg=0x00000014 result=0x00000001
+  proc=parent msg=0x00000047 error=0x00000000 wparam=0x00000000 pos=0xfffffff8,0xfffffff8,0x00000410,0x000002e0 flags=0x00001837 after=0x00000000
+  ret=parent msg=0x00000047 result=0x00000000
+  proc=parent msg=0x00000093 error=0x00000000
+  ret=parent msg=0x00000093 result=0x00000001
+waiting result=0x00000001 error=0x00000000
+update=0x0000000a,0x00000064,0x00000258,0x00000190
+peek=parent msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=parent msg=0x0000000f error=0x00000000 wparam=0x00000000 lparam=0x00000000
+ret=parent msg=0x0000000f result=0x00000000
+peeked_all=0x00000001
 showmax: end

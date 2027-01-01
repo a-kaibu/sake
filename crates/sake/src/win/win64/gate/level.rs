@@ -90,6 +90,7 @@ pub(super) const fn narrow_trap(trap: Trap) -> sake_cpu::inst::Trap {
         Trap::Breakpoint => Narrow::Breakpoint,
         Trap::Interrupt(vector) => Narrow::Interrupt(vector),
         Trap::SingleStep => Narrow::SingleStep,
+        Trap::Int1 => Narrow::Int1,
     }
 }
 

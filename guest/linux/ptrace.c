@@ -12,11 +12,11 @@ void *memset(void *to, int value, __SIZE_TYPE__ count) {
 }
 
 #ifdef __x86_64__
-enum { CALL_FORK = 57, CALL_EXECVE = 59, CALL_PTRACE = 101, CALL_KILL = 62, CALL_PIPE = 22, CALL_WAIT4 = 61, CALL_CLONE = 56, CALL_NANOSLEEP = 35, CALL_TGKILL = 234, CALL_WAITID = 247 };
+enum { CALL_FORK = 57, CALL_EXECVE = 59, CALL_PTRACE = 101, CALL_KILL = 62, CALL_PIPE = 22, CALL_WAIT4 = 61, CALL_CLONE = 56, CALL_NANOSLEEP = 35, CALL_TGKILL = 234, CALL_WAITID = 247, CALL_VM_READ = 310, CALL_VM_WRITE = 311 };
 #else
-enum { CALL_FORK = 2, CALL_EXECVE = 11, CALL_PTRACE = 26, CALL_KILL = 37, CALL_PIPE = 42, CALL_WAIT4 = 114, CALL_CLONE = 120, CALL_NANOSLEEP = 162, CALL_TGKILL = 270, CALL_WAITID = 284 };
+enum { CALL_FORK = 2, CALL_EXECVE = 11, CALL_PTRACE = 26, CALL_KILL = 37, CALL_PIPE = 42, CALL_WAIT4 = 114, CALL_CLONE = 120, CALL_NANOSLEEP = 162, CALL_TGKILL = 270, CALL_WAITID = 284, CALL_VM_READ = 347, CALL_VM_WRITE = 348 };
 #endif
-enum { TRACEME = 0, PEEKTEXT = 1, PEEKDATA = 2, PEEKUSER = 3, POKETEXT = 4, POKEDATA = 5, POKEUSER = 6, CONT = 7, KILL = 8, SINGLESTEP = 9, GETREGS = 12, SETREGS = 13, ATTACH = 16, DETACH = 17, SYSCALL = 24, SETOPTIONS = 0x4200, GETEVENTMSG = 0x4201, GETSIGINFO = 0x4202, SEIZE = 0x4206, INTERRUPT = 0x4207, LISTEN = 0x4208 };
+enum { TRACEME = 0, PEEKTEXT = 1, PEEKDATA = 2, PEEKUSER = 3, POKETEXT = 4, POKEDATA = 5, POKEUSER = 6, CONT = 7, KILL = 8, SINGLESTEP = 9, GETREGS = 12, SETREGS = 13, ATTACH = 16, DETACH = 17, SYSCALL = 24, SETOPTIONS = 0x4200, GETEVENTMSG = 0x4201, GETSIGINFO = 0x4202, SETSIGINFO = 0x4203, SEIZE = 0x4206, INTERRUPT = 0x4207, LISTEN = 0x4208 };
 enum { SIGINT = 2, SIGTRAP = 5, SIGKILL = 9, SIGUSR1 = 10, SIGUSR2 = 12, SIGCHLD = 17, SIGCONT = 18, SIGSTOP = 19 };
 enum { TRACESYSGOOD = 1, EXITKILL = 0x100000, WNOHANG = 1, WUNTRACED = 2, WEXITED = 4, WNOWAIT = 0x1000000, P_PID = 1 };
 
@@ -1604,6 +1604,246 @@ static void partial(void) {
     waited(pid);
 }
 
+// 他のプロセスのメモリを、追わずに読み書きする。
+struct span {
+    word base, length;
+};
+
+static sword moved(word call, sword pid, const struct span *local, word locals, const struct span *remote, word remotes, word flags) {
+#ifdef __x86_64__
+    return call6(call, (word)pid, (word)local, locals, (word)remote, remotes, flags);
+#else
+    // 6 番目の引数は ebp で渡すので、番号と一緒にメモリから積む。
+    const word last[2] = { call, flags };
+    sword result;
+    __asm__ volatile("push %%ebp\n mov 4(%%eax), %%ebp\n mov (%%eax), %%eax\n int $0x80\n pop %%ebp" : "=a"(result) : "a"(last), "b"(pid), "c"(local), "d"(locals), "S"(remote), "D"(remotes) : "memory");
+    return result;
+#endif
+}
+
+static char shared_text[] = "abcdefgh";
+static const char fixed_text[] = "fixed";
+
+static void peers(void) {
+    int go[2], ready[2];
+    call3(CALL_PIPE, (word)go, 0, 0);
+    call3(CALL_PIPE, (word)ready, 0, 0);
+    // 2 ページを置いて後ろを外し、前のページの終わりからまたぐ。
+    char *page = (char *)map(0, 8192, 3, 0x22, (word)-1);
+    call3(SYS_munmap, (word)page + 4096, 4096, 0);
+    char *hidden = (char *)map(0, 4096, 0, 0x22, (word)-1);
+    page[4092] = 'w', page[4093] = 'x', page[4094] = 'y', page[4095] = 'z';
+    sword pid = fork_process();
+    if (pid == 0) {
+        send(ready);
+        receive(go);
+        put(shared_text, 8);
+        put("\n", 1);
+        leave(0);
+    }
+    receive(ready);
+    char got[32];
+    memset(got, '.', sizeof got);
+    struct span local[3] = { { (word)got, 3 }, { (word)got + 10, 0 }, { (word)got + 16, 16 } };
+    struct span remote[3] = { { (word)shared_text, 5 }, { (word)fixed_text, 0 }, { (word)fixed_text, 5 } };
+    number("read", moved(CALL_VM_READ, pid, local, 3, remote, 3, 0));
+    put(got, sizeof got);
+    put("\n", 1);
+    number("short local", moved(CALL_VM_READ, pid, local, 1, remote, 3, 0));
+    number("self", moved(CALL_VM_READ, me(), local, 1, remote, 1, 0));
+    number("flags", moved(CALL_VM_READ, pid, local, 1, remote, 1, 1));
+    number("many local", moved(CALL_VM_READ, pid, local, 1025, remote, 1, 0));
+    number("many remote", moved(CALL_VM_READ, pid, local, 1, remote, 1025, 0));
+    number("bad vector", moved(CALL_VM_READ, pid, (const struct span *)16, 1, remote, 1, 0));
+    number("bad remote vector", moved(CALL_VM_READ, pid, local, 1, (const struct span *)16, 1, 0));
+    struct span negative = { (word)got, (word)-1 };
+    number("negative", moved(CALL_VM_READ, pid, &negative, 1, remote, 1, 0));
+    number("negative remote", moved(CALL_VM_READ, pid, local, 1, &negative, 1, 0));
+    number("nobody", moved(CALL_VM_READ, 4000000, local, 1, remote, 1, 0));
+    struct span nothing = { (word)got, 0 };
+    number("nothing local", moved(CALL_VM_READ, 4000000, &nothing, 1, remote, 1, 0));
+    number("nothing remote", moved(CALL_VM_READ, 4000000, local, 1, &nothing, 1, 0));
+    number("no local", moved(CALL_VM_READ, 4000000, local, 0, remote, 1, 0));
+    struct span bad = { 16, 4 }, two[2] = { { (word)shared_text, 2 }, { 16, 4 } };
+    struct span wide = { (word)got, 8 };
+    number("bad remote", moved(CALL_VM_READ, pid, &wide, 1, &bad, 1, 0));
+    number("partly remote", moved(CALL_VM_READ, pid, &wide, 1, two, 2, 0));
+    number("bad local", moved(CALL_VM_READ, pid, &bad, 1, remote, 1, 0));
+    struct span across = { (word)page + 4092, 8 };
+    memset(got, '.', sizeof got);
+    number("across", moved(CALL_VM_READ, pid, &wide, 1, &across, 1, 0));
+    put(got, 8);
+    put("\n", 1);
+    struct span inaccessible = { (word)hidden, 4 };
+    number("hidden", moved(CALL_VM_READ, pid, &wide, 1, &inaccessible, 1, 0));
+    struct span data = { (word)"XY", 2 }, into = { (word)shared_text + 1, 2 }, constant = { (word)fixed_text, 2 };
+    number("write", moved(CALL_VM_WRITE, pid, &data, 1, &into, 1, 0));
+    number("write constant", moved(CALL_VM_WRITE, pid, &data, 1, &constant, 1, 0));
+    send(go);
+    waited(pid);
+    number("zombie or gone", moved(CALL_VM_READ, pid, local, 1, remote, 1, 0));
+    put(shared_text, 8);
+    put("\n", 1);
+}
+
+// siginfo の語を、名前と答えと一緒に一行に書く。
+static void words(const char *name, sword answer, const int *word_of, int count) {
+    char line[512];
+    word used = 0;
+    while (name[used]) line[used] = name[used], used++;
+    line[used++] = ' ';
+    line[used++] = answer < 0 ? '-' : '+';
+    word magnitude = answer < 0 ? (word)-answer : (word)answer;
+    line[used++] = (char)('0' + magnitude / 10), line[used++] = (char)('0' + magnitude % 10);
+    for (int i = 0; i < count; i++) {
+        line[used++] = ' ';
+        unsigned value = (unsigned)word_of[i];
+        for (int shift = 28; shift >= 0; shift -= 4) line[used++] = "0123456789abcdef"[value >> shift & 15];
+    }
+    line[used++] = '\n';
+    put(line, used);
+}
+
+// 番号・errno・code の後ろを、語の位置で決まる値で埋める。`filled` より後ろは 0。
+static void wrote(int *told, int signo, int code, int filled) {
+    told[0] = signo, told[1] = 5, told[2] = code;
+    for (int i = 3; i < 32; i++) told[i] = i < filled ? 0x1010100 * i + i : 0;
+}
+
+static void told_handler(int signal, const int *told, const word *context) {
+    // (送り主の利用者は、動かす利用者で替わるので書かない)
+    int held[16];
+    for (int i = 0; i < 16; i++) held[i] = told[i];
+    if (held[2] == 0) held[sizeof(word) / 4 + 2] = 0, held[sizeof(word) / 4 + 3] = 0;
+    words("handled", signal, held, 16);
+    (void)context;
+}
+
+static void told_fault(int signal, const int *told, const word *context) {
+    words("faulted", signal, told, 16);
+#ifdef __x86_64__
+    enum { FLAGS = 22, ERROR = 24, TRAP_AT = 25, ADDRESS = 27 };
+#else
+    enum { FLAGS = 21, ERROR = 18, TRAP_AT = 17, ADDRESS = 26 };
+#endif
+    number("flags", (sword)context[FLAGS]);
+    number("error", (sword)context[ERROR]);
+    number("trap", (sword)context[TRAP_AT]);
+    number("cr2", (sword)context[ADDRESS]);
+    leave(3);
+}
+
+static void listens(int signal, void (*told_to)(int, const int *, const word *)) {
+    struct { void (*handler)(int, const int *, const word *); word flags; void (*restorer)(void); word mask[2]; } action = { told_to, 0x04000004, restorer, { 0, 0 } };
+    call4(SYS_rt_sigaction, (word)signal, (word)&action, 0, 8);
+}
+
+// 書き換えた siginfo のうち残る欄は、番号と code で決まる。
+static void rewritten_layouts(sword pid) {
+    static const int signals[] = { SIGUSR1, 4, SIGTRAP, 7, 8, 11, SIGCHLD, 29, 31 };
+    static const int codes[] = { 0, -1, -2, -5, -7, -8, -60, -61, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 15, 16, 0x80, 0x81 };
+    int told[32], held[32];
+    for (word s = 0; s < sizeof signals / sizeof *signals; s++) {
+        for (word c = 0; c < sizeof codes / sizeof *codes; c++) {
+            number("signo", signals[s]);
+            number("code", codes[c]);
+            wrote(told, signals[s], codes[c], 32);
+            sword full = ptrace(SETSIGINFO, pid, 0, (word)told);
+            memset(held, 0x55, sizeof held);
+            ptrace(GETSIGINFO, pid, 0, (word)held);
+            words("full", full, held, 32);
+            wrote(told, signals[s], codes[c], 12);
+            sword small = ptrace(SETSIGINFO, pid, 0, (word)told);
+            memset(held, 0x55, sizeof held);
+            ptrace(GETSIGINFO, pid, 0, (word)held);
+            words("small", small, held, 32);
+        }
+    }
+}
+
+static void rewritten(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        listens(SIGUSR1, told_handler);
+        listens(SIGUSR2, told_handler);
+        raise(SIGINT);
+        word mask[2] = { 1u << (SIGUSR2 - 1), 0 };
+        call4(SYS_rt_sigprocmask, 0, (word)mask, 0, 8);
+        raise(SIGINT);
+        number("blocking", 1);
+        call4(SYS_rt_sigprocmask, 1, (word)mask, 0, 8);
+        listens(11, told_fault);
+        *(volatile int *)16 = 1;
+        leave(1);
+    }
+    int told[32];
+    resumed("to child", ptrace(CONT, pid, 0, 0), pid);
+    rewritten_layouts(pid);
+    // 読めるのがぎりぎりの長さだけの並び。
+    char *page = (char *)map(0, 8192, 3, 0x22, (word)-1);
+    call3(SYS_munmap, (word)page + 4096, 4096, 0);
+    int *edge = (int *)(page + 4096 - 48);
+    memset(edge, 0, 48);
+    edge[0] = SIGUSR1, edge[2] = -1;
+    number("edge", ptrace(SETSIGINFO, pid, 0, (word)edge));
+    edge[2] = 100;
+    number("edge unknown", ptrace(SETSIGINFO, pid, 0, (word)edge));
+    number("bad", ptrace(SETSIGINFO, pid, 0, 16));
+    number("nobody", ptrace(SETSIGINFO, 4000000, 0, (word)told));
+    // 番号を変えずに注ぎ込むと書いた通り、違う番号なら追う側が送ったことになる。
+    wrote(told, SIGUSR1, -1, 12);
+    number("set", ptrace(SETSIGINFO, pid, 0, (word)told));
+    resumed("same", ptrace(CONT, pid, 0, SIGUSR1), pid);
+    // SIGUSR2 を止めている間に注ぎ込むと、列に残り、外したときにもう一度止まる。
+    wrote(told, SIGUSR2, -1, 12);
+    number("set", ptrace(SETSIGINFO, pid, 0, (word)told));
+    ptrace(CONT, pid, 0, SIGUSR2);
+    waited(pid);
+    int held[32];
+    memset(held, 0, sizeof held);
+    ptrace(GETSIGINFO, pid, 0, (word)held);
+    words("queued", 0, held, 16);
+    wrote(told, SIGUSR1, -1, 12);
+    number("set", ptrace(SETSIGINFO, pid, 0, (word)told));
+    resumed("other", ptrace(CONT, pid, 0, SIGUSR2), pid);
+    memset(held, 0, sizeof held);
+    ptrace(GETSIGINFO, pid, 0, (word)held);
+    number("other signo", held[0]);
+    number("other code", held[2]);
+    // 命令の失敗の siginfo を書き換えても、sigcontext はそのまま。
+    wrote(told, 11, 1, 12);
+    number("set", ptrace(SETSIGINFO, pid, 0, (word)told));
+    resumed("fault", ptrace(CONT, pid, 0, 11), pid);
+}
+
+// システムコールの停止では書けても使われず、グループの停止では書けない。
+static void rewritten_elsewhere(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        listens(SIGUSR1, told_handler);
+        raise(SIGINT);
+        leave(2);
+    }
+    int told[32], held[32];
+    resumed("to call", ptrace(SYSCALL, pid, 0, 0), pid);
+    wrote(told, SIGUSR1, -1, 12);
+    number("set", ptrace(SETSIGINFO, pid, 0, (word)told));
+    memset(held, 0, sizeof held);
+    ptrace(GETSIGINFO, pid, 0, (word)held);
+    words("held", 0, held, 16);
+    resumed("to exit", ptrace(SYSCALL, pid, 0, 0), pid);
+    memset(held, 0, sizeof held);
+    ptrace(GETSIGINFO, pid, 0, (word)held);
+    number("fresh code", held[2]);
+    resumed("to signal", ptrace(CONT, pid, 0, SIGSTOP), pid);
+    resumed("to group", ptrace(CONT, pid, 0, SIGSTOP), pid);
+    number("group", ptrace(SETSIGINFO, pid, 0, (word)told));
+    number("group bad", ptrace(SETSIGINFO, pid, 0, 16));
+    // (グループの停止を経た相手は、追う側が終わると止まったままになるので、終わるまで見る)
+    resumed("interrupt", ptrace(CONT, pid, 0, 0), pid);
+    resumed("end", ptrace(CONT, pid, 0, 0), pid);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -1611,7 +1851,7 @@ int start(word *stack) {
         { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
         { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
-        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned }, { "partial", partial },
+        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned }, { "partial", partial }, { "peers", peers }, { "rewritten", rewritten }, { "rewritten elsewhere", rewritten_elsewhere },
 #ifdef __x86_64__
         { "wide", wide },
 #endif

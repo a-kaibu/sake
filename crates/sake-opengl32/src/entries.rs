@@ -25,7 +25,7 @@ use sake_gl::driver::pixel::{self, Borrowed};
 mod aliases;
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 326] = aliases::and_aliases![
+pub static ENTRIES: [Api; 327] = aliases::and_aliases![
     api!(Opengl32, "ChoosePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::ChooseFormat>>),
     api!(Opengl32, "DescribePixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::DescribeFormat>>),
     api!(Opengl32, "GetPixelFormat", narrow step(wgl) Aimed<Borrowed<pixel::GdiGetFormat>>),
@@ -160,6 +160,7 @@ pub static ENTRIES: [Api; 326] = aliases::and_aliases![
     api!(Opengl32, "glIsRenderbufferEXT", narrow pure(view) calls::is_renderbuffer),
     api!(Opengl32, "glRenderbufferStorage", narrow pure(view) calls::renderbuffer_storage),
     api!(Opengl32, "glRenderbufferStorageEXT", narrow pure(view) calls::renderbuffer_storage),
+    api!(Opengl32, "glRenderbufferStorageMultisample", narrow pure(view) calls::renderbuffer_storage_multisample),
     api!(Opengl32, "glGetRenderbufferParameteriv", narrow pure(view) calls::renderbuffer_parameter),
     api!(Opengl32, "glGetRenderbufferParameterivEXT", narrow pure(view) calls::renderbuffer_parameter),
     api!(Opengl32, "glCreateShader", narrow pure(glsl) shaders::create_shader),

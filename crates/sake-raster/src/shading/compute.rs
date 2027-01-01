@@ -177,7 +177,7 @@ fn lanes<'a>(code: &'a Recipe, constants: &'a [Vec<[u32; PARTS]>], group: [u32; 
 struct Unsampled;
 
 impl super::run::Sampling for Unsampled {
-    fn sample(&self, _: usize, _: usize, _: &super::run::Register, _: super::run::Level<'_>, _: Option<&super::run::Lane>) -> super::run::Register {
+    fn sample(&self, _: usize, _: usize, _: &super::run::Register, _: super::run::Level<'_>, _: Option<&super::run::Lane>, _: [i32; 3]) -> super::run::Register {
         [NONE; PARTS]
     }
 

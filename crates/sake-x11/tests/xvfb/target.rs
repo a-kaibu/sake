@@ -6,7 +6,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use sake_geom::{Point, Size};
-use sake_x11::keyboard::Stroke;
+use sake_x11::keyboard::{Motion, Stroke};
 use sake_x11::{Client, Server};
 
 use super::*;
@@ -103,13 +103,8 @@ impl Target for Xvfb {
     }
 
     fn type_stroke(&mut self, stroke: Stroke) {
-        let code = stroke.code();
-        let at = Point { x: 0, y: 0 };
-        if stroke.shifted() {
-            self.fake(&[(2, 50), (2, code), (3, code), (3, 50)], at);
-        } else {
-            self.fake(&[(2, code), (3, code)], at);
-        }
+        let inputs: Vec<_> = stroke.presses().into_iter().map(|press| (match press.motion { Motion::Down => 2, Motion::Up => 3 }, press.code)).collect();
+        self.fake(&inputs, Point { x: 0, y: 0 });
     }
 }
 

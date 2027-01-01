@@ -86,6 +86,8 @@ fn depths_become_fixed_points() {
     assert_eq!([fixed_depth(1.0, Depth::Bits32), fixed_depth(0.85, Depth::Bits32), fixed_depth(0.5, Depth::Bits16)], [1 << 32, 0xd999_9a00, 0x7ffe]);
     assert_eq!([cleared_depth(1.0, Depth::Bits32), cleared_depth(1.0, Depth::Bits16), cleared_depth(0.999, Depth::Bits32)], [0xffff_fffe, 0xfffe, 0xffbe_76c6]);
     assert_eq!([depth_value(1 << 32, Depth::Bits32), depth_value(0x7fff_ffff, Depth::Bits32), depth_value(0xfffe, Depth::Bits16)], [1.0, 0.5, 1.0]);
+    assert_eq!([cleared_depth(0.5, Depth::Unorm24), cleared_depth(0.000_000_1, Depth::Unorm24), cleared_depth(0.5, Depth::Unorm16)], [0x0080_0000, 2, 0x8000]);
+    assert_eq!([depth_value(0x0080_0000, Depth::Unorm24).to_bits(), depth_value(0x8000, Depth::Unorm16).to_bits()], [0x3f00_0001, 0x3f00_0080]);
     assert_eq!(Frame::new(format(1), Size { width: 1, height: 1 }).depth_at(0), 0);
 }
 
@@ -101,8 +103,17 @@ fn sides_choose_their_planes() {
 
 proptest::proptest! {
     #[test]
+    fn normalized_depths_keep_their_integers(raw in proptest::prelude::any::<u32>()) {
+        for depth in [Depth::Unorm16, Depth::Unorm24] {
+            let most = Depth::most(depth).unwrap_or(u32::MAX);
+            let value = raw & most;
+            proptest::prop_assert_eq!(cleared_depth(f64::from(value) / f64::from(most), depth), value);
+        }
+    }
+
+    #[test]
     fn images_go_in_and_out(pixels in proptest::collection::vec(proptest::prelude::any::<([u8; 4], u64, u8)>(), 6)) {
         let images = super::Images { color: pixels.iter().map(|&(color, ..)| color).collect(), depth: pixels.iter().map(|&(_, depth, _)| depth).collect(), stencil: pixels.iter().map(|&(.., stencil)| stencil).collect() };
-        proptest::prop_assert_eq!(super::Frame::offscreen([3, 2], &images).images(), images);
+        proptest::prop_assert_eq!(super::Frame::offscreen(([3, 2], crate::format::Depth::Bits32), &images).images(), images);
     }
 }

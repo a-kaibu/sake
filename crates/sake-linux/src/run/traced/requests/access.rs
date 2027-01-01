@@ -1,6 +1,7 @@
 //! 追われて止まっているスレッドのメモリとレジスタと `siginfo` を読み書きする。
 
-use sake_linux_core::ptrace::{Origin, Stop};
+use sake_linux_core::userns::Ids;
+use sake_linux_core::ptrace::{Origin, Rewritten, Stop};
 use sake_mem::guest::len64;
 
 use crate::end::{Case, End, Signal, state};
@@ -127,19 +128,47 @@ impl<M: Machine> Processes<M> {
     }
 
     /// PTRACE_GETSIGINFO。
-    pub(super) fn information_of(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking) -> Answer {
+    pub(super) fn information_of(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking, users: Ids) -> Answer {
         let Some((held, entry)) = self.tasks.thread(asking.thread) else { return Err(state("追われているスレッドが無い")) };
         let user = held.identity(&entry.strand.own).user;
-        let (number, cause) = match asking.stop {
-            Stop::Entry | Stop::Exit => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: asking.stop.number(asking.tracee.options().marks_calls), process: asking.thread, user }),
-            Stop::Signal(signal, origin) => (u32::from(signal.number()), Origin::cause(origin)),
+        // (書き換えた siginfo は、番号もその中にある)
+        let (number, cause) = match (asking.tracee.written(), asking.stop) {
+            (Some(info), _) => (info.signo(), Cause::Rewritten { info, instruction: false }),
+            (None, Stop::Entry | Stop::Exit) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: asking.stop.number(asking.tracee.options().marks_calls), process: asking.thread, user }),
+            (None, Stop::Signal(signal, origin)) => (u32::from(signal.number()), Origin::cause(origin)),
             // (出来事の番号は、番号の上の 8 ビットに置く)
-            Stop::Event(signal) => (u32::from(signal.number()), Cause::Trapped { code: u32::from(signal.number()) | EVENT_STOP, process: asking.thread, user }),
-            Stop::Happened(event, _) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: u32::from(Signal::TRAP.number()) | event.number() << 8, process: asking.thread, user }),
-            Stop::Group(_) => return Ok(Err(Errno::Invalid.into())),
+            (None, Stop::Group(_)) => return Ok(Err(Errno::Invalid.into())),
+            (None, Stop::Event(signal)) => (u32::from(signal.number()), Cause::Trapped { code: u32::from(signal.number()) | EVENT_STOP, process: asking.thread, user }),
+            (None, Stop::Happened(event, _)) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: u32::from(Signal::TRAP.number()) | event.number() << 8, process: asking.thread, user }),
         };
-        let mut bytes = self.cpu_of(asking.thread)?.information(number, cause);
+        let mut bytes = self.cpu_of(asking.thread)?.information(number, cause, users);
         bytes.resize(INFORMATION, 0);
         Self::put(memories, task, asking.data, &bytes)
+    }
+
+    /// PTRACE_SETSIGINFO。
+    pub(super) fn set_information(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking) -> Answer {
+        let layout = self.cpu_of(asking.thread)?.layout();
+        let mut image = vec![0; Rewritten::length(layout)];
+        if let Err(errno) = Self::take(memories, task, asking.data, &mut image)? {
+            return Ok(Err(errno.into()));
+        }
+        let info = Rewritten::read(layout, &image);
+        if info.checks_the_rest(layout) {
+            let mut rest = vec![0; INFORMATION.saturating_sub(image.len())];
+            if let Err(errno) = Self::take(memories, task, asking.data.saturating_add(len64(image.len())), &mut rest)? {
+                return Ok(Err(errno.into()));
+            }
+            if rest.iter().any(|byte| *byte != 0) {
+                return Ok(Err(Errno::ArgumentsTooLong.into()));
+            }
+        }
+        let mut tracee = asking.tracee;
+        if let Err(errno) = tracee.rewrite(info) {
+            return Ok(Err(errno.into()));
+        }
+        let Some(held) = self.tasks.thread_mut(asking.thread) else { return Err(state("追われているスレッドが無い")) };
+        held.entry.strand.own.trace = Some(tracee);
+        Ok(Ok(0))
     }
 }

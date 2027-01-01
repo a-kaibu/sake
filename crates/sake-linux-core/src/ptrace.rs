@@ -2,6 +2,8 @@
 //!
 //! 追われるスレッドは、止まる理由 ([`Stop`]) ごとに止まり、追う側が [`Tracee::resume`] で進めるまで動かない。
 
+use crate::userns::Global;
+use crate::userns::places::Reach;
 use crate::errno::Errno;
 use crate::signal::Signal;
 use crate::signals::Cause;
@@ -10,12 +12,14 @@ mod follow;
 mod inquiry;
 mod layout;
 mod request;
+mod rewritten;
 mod stop;
 pub use self::request::{Request, Asked, Options};
 pub use self::stop::{Stop, Origin, Onward};
 pub use self::follow::{Event, Events, Birth, Following};
 pub use self::inquiry::{register_set, described, Regset, Called, Range, Place};
 pub use self::layout::Layout;
+pub use self::rewritten::Rewritten;
 
 /// 再開の仕方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,6 +57,8 @@ pub struct Tracee {
     /// 停止のまま、次の出来事を待っている (PTRACE_LISTEN)。
     listening: bool,
     phase: Phase,
+    /// この停止で追う側の書いた siginfo。
+    written: Option<Rewritten>,
 }
 
 impl Tracee {
@@ -62,7 +68,7 @@ impl Tracee {
     /// - 後: 止まっておらず、呼び出しの外 @test(sake-linux-core ptrace::tests::a_stop_is_reported_once)
     #[must_use]
     pub const fn new(tracer: u32) -> Tracee {
-        Tracee { tracer, options: Options { marks_calls: false, kills_on_exit: false, events: Events::NONE }, mode: Mode::Run, stop: None, unreported: false, seized: false, listening: false, phase: Phase::Outside }
+        Tracee { tracer, options: Options { marks_calls: false, kills_on_exit: false, events: Events::NONE }, mode: Mode::Run, stop: None, unreported: false, seized: false, listening: false, phase: Phase::Outside, written: None }
     }
 
     /// 番号 `tracer` のプロセスに、PTRACE_SEIZE で旗 `options` と共に追われ始めたスレッド。
@@ -173,6 +179,7 @@ impl Tracee {
     /// - 後: 止まり、まだ知らせていない @test(sake-linux-core ptrace::tests::a_stop_is_reported_once)
     pub const fn halt(&mut self, stop: Stop) {
         (self.stop, self.unreported, self.listening) = (Some(stop), true, false);
+        self.written = None;
     }
 
     /// まだ追う側に知らせていない停止。
@@ -189,6 +196,28 @@ impl Tracee {
         self.unreported = false;
     }
 
+    /// 追う側がこの停止の siginfo を書き換える。
+    ///
+    /// # 契約
+    /// - 拒む: 止まっていなければ ESRCH、グループの停止は EINVAL
+    /// - 後: 次に止まるか進むまで、この siginfo を持つ @test(sake-linux-core ptrace::tests::written_siginfo_replaces_the_cause)
+    pub const fn rewrite(&mut self, info: Rewritten) -> Result<(), Errno> {
+        match self.stop {
+            None => Err(Errno::NoProcess),
+            Some(Stop::Group(_)) => Err(Errno::Invalid),
+            Some(_) => {
+                self.written = Some(info);
+                Ok(())
+            }
+        }
+    }
+
+    /// この停止で追う側の書いた siginfo。
+    #[must_use]
+    pub const fn written(&self) -> Option<Rewritten> {
+        self.written
+    }
+
     /// 止まっているスレッドを `mode` で進める。`data` は注ぎ込むシグナルの番号 (0 は無し)。
     ///
     /// # 契約
@@ -202,29 +231,30 @@ impl Tracee {
             number => Some(u32::try_from(number).ok().and_then(Signal::numbered).ok_or(Errno::Io)?),
         };
         (self.stop, self.unreported, self.mode) = (None, false, mode);
-        Ok(stop.onward(signal, tracer))
+        Ok(stop.onward(signal, tracer, self.written.take()))
     }
 }
 
 /// 追う側と追われる側の資格。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Credentials {
-    /// ユーザー (実と実効と保存は同じ)。
-    pub user: u32,
-    /// グループ (実と実効と保存は同じ)。
-    pub group: u32,
+    /// ユーザー (実と実効と保存は同じ)。始めの名前空間の番号。
+    pub user: Global,
+    /// グループ (実と実効と保存は同じ)。始めの名前空間の番号。
+    pub group: Global,
     /// 中身を読ませてよいか (PR_GET_DUMPABLE)。
     pub dumpable: bool,
 }
 
 impl Credentials {
-    /// この資格のスレッドが、`target` を追い始められるか (Linux の `__ptrace_may_access`)。
+    /// この資格のスレッドが、権限が `reach` だけ届く `target` を追い始められるか (Linux の `__ptrace_may_access`)。
     ///
     /// # 契約
-    /// - 後: 特権 (ユーザー 0) か、ユーザーとグループが同じで相手が読ませてよいときだけ真 @test(sake-linux-core ptrace::tests::only_the_same_identity_attaches)
+    /// - 後: ユーザーとグループが同じで相手が読ませてよいか、相手の名前空間の権限があり、かつ権限が届くときだけ真 @test(sake-linux-core ptrace::tests::only_the_same_identity_attaches)
     #[must_use]
-    pub const fn may_attach(self, target: Credentials) -> bool {
-        self.user == 0 || (self.user == target.user && self.group == target.group && target.dumpable)
+    pub const fn may_attach(self, target: Credentials, reach: Reach) -> bool {
+        let same = self.user.number() == target.user.number() && self.group.number() == target.group.number() && target.dumpable;
+        (same || reach.capable) && reach.covers()
     }
 }
 

@@ -1,5 +1,6 @@
 //! 追われているスレッドの作る子と、新しいプログラムを、追う側に知らせる。
 
+use sake_linux_core::userns::Global;
 use sake_linux_core::ptrace::{Birth, Event, Stop};
 
 use crate::calls::{Kind, Sharing, Spawn};
@@ -48,7 +49,7 @@ impl<M: Machine> Processes<M> {
         if tracee.seized() {
             child.signals.join_stop(Signal::TRAP);
         } else {
-            match child.signals.post(handlers, Signal::STOP, Cause::Sent { process: 0, user: 0 }, Queue::Thread) {
+            match child.signals.post(handlers, Signal::STOP, Cause::Sent { process: 0, user: Global::new(0) }, Queue::Thread) {
                 Sent::Ends | Sent::Passed | Sent::Full => {}
             }
         }

@@ -51,6 +51,8 @@ pub enum Export {
     Focus,
     /// GetNextDlgTabItem。
     NextTabItem,
+    /// DestroyWindow。
+    Destroy,
     /// GetFocus。
     FocusedWindow,
     /// GetDlgCtrlID。
@@ -110,6 +112,7 @@ impl Export {
             Self::Position => "SetWindowPos",
             Self::Focus => "SetFocus",
             Self::NextTabItem => "GetNextDlgTabItem",
+            Self::Destroy => "DestroyWindow",
             Self::FocusedWindow => "GetFocus",
             Self::ControlId => "GetDlgCtrlID",
             Self::Enable => "EnableWindow",
@@ -152,6 +155,7 @@ impl Export {
             | Self::Position
             | Self::Focus
             | Self::NextTabItem
+            | Self::Destroy
             | Self::FocusedWindow
             | Self::ControlId
             | Self::Enable

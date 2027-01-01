@@ -54,7 +54,7 @@ fn linear(value: u8) -> f32 {
 ///
 /// # 契約
 /// - 後: 同じ値。非数は仮数を上へ詰める @test(every_half_keeps_its_value)
-fn half(bits: u16) -> f32 {
+pub(in crate::shading) fn half(bits: u16) -> f32 {
     let sign = u32::from(bits & 0x8000) << 16;
     let power = u32::from(bits >> 10 & 31);
     let rest = u32::from(bits & 0x3FF);

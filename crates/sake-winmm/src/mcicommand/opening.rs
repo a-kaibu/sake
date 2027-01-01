@@ -5,7 +5,6 @@ use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake_winmm_core::mci::MciCase;
 use sake::win::api::unsupported;
-use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake_kernel32::folders::Chars;
 use sake::win::Reply;
@@ -13,7 +12,9 @@ use super::super::Winmm;
 use super::super::mciparams;
 use sake_winapi::portable::MciParamsAt;
 use sake_winmm_core::mciparams::OPEN;
-use super::super::mci::{WAVEAUDIO, fail, taken, wave_kind};
+use super::super::mci::{WAVEAUDIO, fail};
+use sake_winmm_core::table::{taken, wave_kind};
+use sake::win::step::ended;
 use super::super::mciwave::{self, After, Request};
 use super::super::{mcimovie, needs};
 use super::*;
@@ -40,13 +41,13 @@ pub(super) fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, char
         (true | false, true) => return Err(unsupported(api, MciCase::UnmeasuredMciFlags)),
     };
     if kind.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case(mcimovie::MPEGVIDEO)) {
-        return if chars == Chars::Ansi && flags == OPEN_ELEMENT | OPEN_TYPE { mcimovie::open(ctx, element, at) } else { Err(unsupported(api, WinmmCase::WideMovieCommand)) };
+        return if chars == Chars::Ansi && flags == OPEN_ELEMENT | OPEN_TYPE { mcimovie::open(ctx, element, at) } else { Err(unsupported(api, MciCase::WideMovieCommand)) };
     }
     let file = match needs::command_text(ctx, api, element, chars)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    if let Err(code) = wave_kind(api, kind.as_deref(), &file)? {
+    if let Err(code) = wave_kind(kind.as_deref(), &file).map_err(|halt| ended(api, halt))? {
         ctx.dll_mut().mci.used = true;
         return fail(ctx, code);
     }
@@ -58,7 +59,7 @@ pub(super) fn open_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, char
             Err(reply) => return Ok(reply),
         }
     };
-    if let Some(code) = taken(ctx.dll(), alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
+    if let Some(code) = taken(&ctx.dll().decks, alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
         return Ok(Reply::Return(code.word()));
     }
     let (path, full) = needs::wave_file(ctx, api, &file)?;

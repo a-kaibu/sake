@@ -170,7 +170,19 @@ const fn bound(context: &Context, word: u32) -> Result<u32, GlError> {
 pub fn renderbuffer_storage(mut state: View<'_>, (GlEnum(word), GlEnum(internal), GlInt(width), GlInt(height)): (GlEnum, GlEnum, GlInt, GlInt)) -> Result<Answer, Halt> {
     state.act(|context, shared| {
         let name = bound(context, word)?;
-        shared.renderbuffers.get_mut(name).ok_or(GlError::InvalidOperation)?.store(internal, Size { width, height })
+        shared.renderbuffers.get_mut(name).ok_or(GlError::InvalidOperation)?.store(internal, (0, Size { width, height }))
+    });
+    Ok(Answer::new(0))
+}
+
+/// `glRenderbufferStorageMultisample(target, samples, internalformat, width, height)`。
+///
+/// # 契約
+/// - 後: 標本の数を [`super::samples::rounded`] にして、結んでいるものを作り直す @test(sake::guests gl2msaa::the_default_host_matches_windows)
+pub fn renderbuffer_storage_multisample(mut state: View<'_>, (GlEnum(word), GlInt(samples), GlEnum(internal), GlInt(width), GlInt(height)): (GlEnum, GlInt, GlEnum, GlInt, GlInt)) -> Result<Answer, Halt> {
+    state.act(|context, shared| {
+        let name = bound(context, word)?;
+        shared.renderbuffers.get_mut(name).ok_or(GlError::InvalidOperation)?.store(internal, (samples, Size { width, height }))
     });
     Ok(Answer::new(0))
 }

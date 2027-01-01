@@ -22,8 +22,8 @@ impl Frame {
     /// # 契約
     /// - 後: [`Frame::images`] が同じ中身を返す @test(images_go_in_and_out)
     #[must_use]
-    pub(crate) fn offscreen([width, height]: [u32; 2], images: &Images) -> Frame {
-        let mut frame = Frame::new(OFFSCREEN, Size { width, height });
+    pub(crate) fn offscreen(([width, height], depth): ([u32; 2], Depth), images: &Images) -> Frame {
+        let mut frame = Frame::new(Format { depth, ..OFFSCREEN }, Size { width, height });
         let channels = frame.channels();
         for (to, &[red, green, blue, _]) in frame.front.iter_mut().zip(&images.color) {
             *to = channels.pack([red, green, blue]);
@@ -38,6 +38,16 @@ impl Frame {
             *to = from;
         }
         frame
+    }
+
+    /// この面が持つ標本の、画素の中心からの位置。描く形はその位置で画素に掛かるかを決める。
+    ///
+    /// # 契約
+    /// - 後: [`Frame::sample`] が同じ値を返す @test(images_go_in_and_out)
+    #[must_use]
+    pub(crate) const fn sampling(mut self, sample: Option<[i8; 2]>) -> Frame {
+        self.sample = sample;
+        self
     }
 
     /// 面の中身。

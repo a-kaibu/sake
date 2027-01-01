@@ -60,7 +60,7 @@ impl Operation for CreateCompatibleRenderTarget {
             Err(failure) => return failed(&mut hosted, out, failure),
         };
         let (pixels, dots, scale) = (sides.map(|side: Extent| side.pixels), sides.map(|side| side.dots), sides.map(|side| side.scale));
-        Ok(Step::Ask(Wanted::Child(Child { parent: this.0, pixels, scale, dots, format }), Resumed::Made { out }))
+        Ok(Step::Ask(Wanted::Child(Child { parent: this.0, pixels, scale, dots, format, gdi: options.0 == CHILD_OPTIONS }), Resumed::Made { out }))
     }
 
     fn resume(mut hosted: Hosted<'_>, next: Resumed, address: u32) -> Stepped {

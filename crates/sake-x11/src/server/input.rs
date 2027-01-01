@@ -7,11 +7,9 @@ use super::focus::Focus;
 use super::crossing::{Crossing, Mode};
 use super::id::WindowId;
 use super::window::{EventMask, mask};
-use crate::keyboard::{SHIFT, Stroke};
+use crate::keyboard::{Motion, Press, Stroke};
 use super::{Client, ROOT, Server, Unsupported};
 
-/// Shift を押している状態の旗。
-const SHIFTED: u16 = 1;
 /// 押している最初のボタン (左) の状態の旗。
 const BUTTON1: u16 = 0x100;
 
@@ -78,21 +76,15 @@ impl Server {
     /// 掴みの決まりで受ける)。`time` は出来事の時刻 (ミリ秒)。
     pub fn type_stroke(&mut self, stroke: Stroke, time: u32) {
         self.time = time;
-        if stroke.shifted() {
-            self.key(Key::Down, SHIFT, 0);
-        }
-        let state = if stroke.shifted() { SHIFTED } else { 0 };
-        self.key(Key::Down, stroke.code(), state);
-        self.key(Key::Up, stroke.code(), state);
-        if stroke.shifted() {
-            self.key(Key::Up, SHIFT, SHIFTED);
+        for Press { motion, code, state } in stroke.presses() {
+            self.key(motion, code, state);
         }
     }
 
-    fn key(&mut self, key: Key, code: u8, state: u16) {
-        let (number, events) = match key {
-            Key::Down => (2, mask::KEY_PRESS),
-            Key::Up => (3, mask::KEY_RELEASE),
+    fn key(&mut self, motion: Motion, code: u8, state: u16) {
+        let (number, events) = match motion {
+            Motion::Down => (2, mask::KEY_PRESS),
+            Motion::Up => (3, mask::KEY_RELEASE),
         };
         let source = self.windows.at(self.pointer.at);
         self.grabbable(Device::Keyboard, source, events, (number, code), state);
@@ -170,13 +162,6 @@ impl Server {
                 .u8(1)
         });
     }
-}
-
-/// キーの上げ下げ。
-#[derive(Clone, Copy)]
-enum Key {
-    Down,
-    Up,
 }
 
 /// ボタンとキーの出来事の届け先。

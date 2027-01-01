@@ -139,7 +139,8 @@ fn selected(state: &mut Sheets<'_>, frame: Frame, header: u32, result: u32) -> P
     // ウィザードの題名は今のページの題名 (guest/sheetwizard.golden)。
     if frame.sheet.wizard() {
         let index = open_of(state.sheets, frame.hwnd)?.pages.iter().position(|page| page.window == frame.page).and_then(|found| u32::try_from(found).ok()).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
-        let (title, wide) = paging::title(state, frame.sheet, index)?;
+        let shown = open_of(state.sheets, frame.hwnd)?.pages.get(sake_num::host_len(index)).copied().ok_or_else(|| refused(Comctl32Case::SheetPages))?;
+        let (title, wide) = paging::title_of(state, frame.sheet.wide, shown.copy, shown.template)?;
         return call_after(free, Target::Export(Export::SetWindowText { wide }), vec![frame.hwnd, title], Stage::Retitled { frame }.into());
     }
     shown(free, frame)
@@ -161,7 +162,7 @@ fn redirected(state: &mut Sheets<'_>, frame: Frame, answer: u32) -> Result<Optio
         After::Opening => (0, Direction::Forward),
         After::Switching { closing, answer } => (position(closing.page)?, match answer {
             Asked::Back => Direction::Back,
-            Asked::Next | Asked::Selection => Direction::Forward,
+            Asked::Next | Asked::Selection | Asked::Removal { .. } => Direction::Forward,
         }),
         After::Applying { .. } => (position(frame.page)?, Direction::Forward),
     };

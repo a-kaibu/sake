@@ -3,6 +3,7 @@
 //! Windows 実機: guest/ownedtool.golden (並びの端)、guest/stdctl.golden (兄弟の後ろ、SWP_SHOWWINDOW、同じ置き場所)、
 //! guest/wiznext.ja-golden (SWP_NOACTIVATE の無い並べ替えの WM_CHILDACTIVATE、見えるフォームの中で見せること、他の子に覆われた子を隠すこと)。
 
+use sake_user32_core::template::Styles;
 use sake_user32_core::offscreen::resized;
 use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
@@ -194,7 +195,7 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
         Arrangement::Reveal => Some(Effect::ShowChild(hwnd)),
         // 活性にせず一番上に見せる: 隠れた親の中の題名の欄のある子と、見える親の中の題名の欄の無い子 (guest/childraise.golden)。
         Arrangement::RaiseReveal => {
-            let captioned = super::nonclient::captioned_child(window.style, window.ex_style);
+            let captioned = super::nonclient::captioned_child(Styles { style: window.style, ex_style: window.ex_style });
             match (reordering(siblings, hwnd, Slot::Top).map_err(refuse)?, window.visible()) {
                 // もう一番上で見える印のある子は、尋ねるだけで終わる。
                 (None, true) => None,

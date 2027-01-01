@@ -11,8 +11,11 @@ fn the_used_shaders_are_read() {
     let code = parse(Stage::Pixel, &good).unwrap();
     assert_eq!((code.views(), code.samplers(), code.constants().len(), code.steps.len()), (&[0][..], &[0][..], 0, 2));
     assert_eq!(code.reads, [(1, 0), (1, 1)]);
+    // 模型 5.0 は受け、5.1 は受けない。
     let mut version = good.clone();
     version[0] = 0x50;
+    assert!(parse(Stage::Pixel, &version).is_some());
+    version[0] = 0x51;
     let mut length = good.clone();
     length[1] += 1;
     let mut unknown = good.clone();
@@ -60,7 +63,7 @@ fn jumps_meet_their_ends() {
 struct Seven;
 
 impl Sampling for Seven {
-    fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>, _reference: Option<&Lane>) -> Register {
+    fn sample(&self, _view: usize, _sampler: usize, _at: &Register, _level: Level<'_>, _reference: Option<&Lane>, _moved: [i32; 3]) -> Register {
         [[7; LANES]; 4]
     }
 
@@ -95,7 +98,7 @@ fn ramp() -> (Texture, Vec<u8>) {
 /// 座標 `u` と段 `lod` の標本の赤。
 fn red(sampler: &Sampler, u: f32, lod: f32) -> f32 {
     let (texture, bytes) = ramp();
-    f32::from_bits(texture.sample(&bytes, sampler, &[[u.to_bits(); LANES], NONE, NONE, NONE], Level::Given(&[lod.to_bits(); LANES]), None)[0][0])
+    f32::from_bits(texture.sample(&bytes, sampler, &[[u.to_bits(); LANES], NONE, NONE, NONE], Level::Given(&[lod.to_bits(); LANES]), None, [0; 3])[0][0])
 }
 
 /// 横・縦・段の順に 1/256 の端数で混ぜる。
@@ -137,7 +140,7 @@ fn packed_texels_are_read_from_their_blocks() {
         let texture = Texture { memory: Contents::of(bytes.clone()), texels: Texels::Packed(kind), surfaces: Surfaces::Layers(vec![vec![level]]), truncates: false };
         [(0, 0), (1, 0), (3, 7)].map(|(column, row): (u8, u8)| {
             let at = [(f32::from(column) + 0.5) / 4.0, (f32::from(row) + 0.5) / 8.0].map(f32::to_bits);
-            let lanes = texture.sample(&bytes, &nearest, &[[at[0]; LANES], [at[1]; LANES], NONE, NONE], Level::Given(&[0; LANES]), None);
+            let lanes = texture.sample(&bytes, &nearest, &[[at[0]; LANES], [at[1]; LANES], NONE, NONE], Level::Given(&[0; LANES]), None, [0; 3]);
             lanes.map(|lane| f32::from_bits(lane[0]) * 255.0)
         })
     };
@@ -197,7 +200,7 @@ fn a_shader_that_only_samples_passes_through() {
     let to = |place| Write { place: Some(place), moved: None, mask: all, saturate: false };
     let read = |place| Read { value: Value::Register { place, moved: None, parts: [2, 1, 0, 3] }, absolute: false, negative: false };
     let literal = |value: f32| Read { value: Value::Literal([value.to_bits(); PARTS]), absolute: false, negative: false };
-    let sample = |place| Step::Sample(Sample { to: to(place), at: read(Place::Input(0)), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None });
+    let sample = |place| Step::Sample(Sample { to: to(place), at: read(Place::Input(0)), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] });
     let passes = |steps: Vec<Step>| {
         let mut code = Recipe::nothing(Stage::Pixel);
         code.steps = steps;
@@ -231,8 +234,8 @@ proptest::proptest! {
         let read = Read { value: Value::Register { place: Place::Input(0), moved: None, parts: [0, 1, 2, 3] }, absolute: false, negative: false };
         let mut code = Recipe::nothing(Stage::Pixel);
         code.steps = kinds.iter().map(|kind| match kind {
-            0 => Step::Sample(Sample { to: to(Place::Output(0)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None }),
-            1 => Step::Sample(Sample { to: to(Place::Temp(1)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None }),
+            0 => Step::Sample(Sample { to: to(Place::Output(0)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] }),
+            1 => Step::Sample(Sample { to: to(Place::Temp(1)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] }),
             _ => Step::Two(Binary::Mul, to(Place::Temp(0)), read, read),
         }).collect();
         proptest::prop_assert_eq!(code.passes_through(), kinds.contains(&0));

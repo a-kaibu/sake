@@ -4,6 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::renderbuffer::{Holds, holds};
 use super::{Attach, Framebuffer};
+use crate::format::Depth;
 use crate::number::index;
 use crate::shared::Shared;
 use crate::texture::level::Base;
@@ -17,6 +18,8 @@ pub enum Status {
     IncompleteAttachment,
     /// 何も付けていない。
     MissingAttachment,
+    /// 標本の数が違う。
+    IncompleteMultisample,
 }
 
 impl Status {
@@ -30,6 +33,7 @@ impl Status {
             Status::Complete => 0x8cd5,
             Status::IncompleteAttachment => 0x8cd6,
             Status::MissingAttachment => 0x8cd7,
+            Status::IncompleteMultisample => 0x8d56,
         }
     }
 }
@@ -43,6 +47,14 @@ pub(super) enum Role {
     Depth,
     /// ステンシル。
     Stencil,
+}
+
+/// 画像 `image` の画素ごとの標本の数。
+fn samples_of(shared: &Shared, image: Attach) -> u32 {
+    match image {
+        Attach::Renderbuffer(name) => shared.renderbuffers.get(name).map(|held| held.samples).absent(Absent::NotFound, 0),
+        Attach::Nothing | Attach::Texture { .. } => 0,
+    }
 }
 
 /// 画像 `image` を所 `role` に使えるときの大きさ。
@@ -69,7 +81,7 @@ pub(super) fn size(shared: &Shared, image: Attach, role: Role) -> Option<[u32; 2
 }
 
 impl Framebuffer {
-    /// glGetIntegerv の GL_RED_BITS から GL_STENCIL_BITS までの値。付けた画像のビット数。
+    /// glGetIntegerv の GL_RED_BITS から GL_STENCIL_BITS までの値 (付けた画像のビット数) と、標本の数。
     ///
     /// # 契約
     /// - 拒む: 他の名前は `None`
@@ -85,6 +97,9 @@ impl Framebuffer {
         let [color, depth, stencil] = [self.color, self.depth, self.stencil].map(|image| held(image).absent(Absent::Unset, none));
         let [red, green, blue, alpha] = color.color;
         let bits = match name {
+            // GL_SAMPLE_BUFFERS と GL_SAMPLES。
+            0x80a8 => return Some(u32::from(self.samples(shared) > 0)),
+            0x80a9 => return Some(self.samples(shared)),
             0x0d52 => red,
             0x0d53 => green,
             0x0d54 => blue,
@@ -116,8 +131,45 @@ impl Framebuffer {
         }
         match (attached, usable) {
             (false, _) => Status::MissingAttachment,
+            (true, true) if self.mixed(shared) => Status::IncompleteMultisample,
             (true, true) => Status::Complete,
             (true, false) => Status::IncompleteAttachment,
+        }
+    }
+
+    /// 付けた画像の標本の数が違うか。
+    fn mixed(&self, shared: &Shared) -> bool {
+        let mut first = None;
+        for (image, _) in self.attachments() {
+            if image != Attach::Nothing && *first.get_or_insert(samples_of(shared, image)) != samples_of(shared, image) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// 画素ごとの標本の数 (0 は一つだけ)。描ける形の付けた画像は同じ数。
+    ///
+    /// # 契約
+    /// - 後: 付けたレンダーバッファーの数。テクスチャと付けていないものは 0 @test(sake::guests gl2msaa::the_default_host_matches_windows)
+    #[must_use]
+    pub fn samples(&self, shared: &Shared) -> u32 {
+        let mut most = 0;
+        for (image, _) in self.attachments() {
+            most = most.max(samples_of(shared, image));
+        }
+        most
+    }
+
+    /// 奥行きの面の持ち方。ドライバーは正規化した整数で持つ。
+    ///
+    /// # 契約
+    /// - 後: 付けたレンダーバッファーが 16 ビットなら 16 ビット、他は 24 ビット @test(sake::guests gl2depthbits::the_default_host_matches_windows)
+    #[must_use]
+    pub(super) fn depth_kind(&self, shared: &Shared) -> Depth {
+        match self.depth {
+            Attach::Renderbuffer(name) if shared.renderbuffers.get(name).is_some_and(|held| held.internal == 0x81a5) => Depth::Unorm16,
+            Attach::Renderbuffer(_) | Attach::Nothing | Attach::Texture { .. } => Depth::Unorm24,
         }
     }
 

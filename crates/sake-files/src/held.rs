@@ -52,6 +52,24 @@ impl<S: Store> Files<S> {
         self.discard_orphaned()
     }
 
+    /// 持っている開いたもの `id` を指す記述子を、ゲストの見えない番号で貸し出す。貸せるのは一度に一つ。
+    ///
+    /// # 契約
+    /// - 拒む: そのようなものが無いか、貸し出したままなら `Failure::Broken`
+    /// - 後: [`Files::unlend`] するまで、番号は開いたものを指す @test(uring::rings_talk_over_sockets_like_linux)
+    pub fn lend(&mut self, id: u64) -> Answer<i32> {
+        self.table.lend(id)
+    }
+
+    /// [`Files::lend`] した記述子を片付ける。
+    ///
+    /// # 契約
+    /// - 後: 開いたものを持つものが一つ減り、無くなれば片付く @test(uring::rings_talk_over_sockets_like_linux)
+    pub fn unlend(&mut self) -> Answer<()> {
+        self.table.unlend()?;
+        self.discard_orphaned()
+    }
+
     /// 持っている開いたもの `id` の今の様子。
     ///
     /// # 契約
