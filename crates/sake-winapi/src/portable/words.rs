@@ -4,6 +4,7 @@
 mod tests;
 
 use super::{Class, Lost, Portable};
+use sake_save::Save;
 use crate::args::FromArg;
 use crate::word::Word;
 
@@ -28,7 +29,7 @@ impl FromArg for MessageLparam {
 }
 
 /// LPARAM を、呼んだプログラムの番地の幅と一緒に持つもの。指す先の構造体の形が幅で変わるメッセージを受ける関数の引数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ProcedureLparam {
     /// 値。32 ビットのプログラムの値は、符号を広げて持つ。
     pub value: u64,
