@@ -10,7 +10,7 @@ use sake::win::kernel32::look::Kind;
 use sake_kernel32::shellfile;
 use sake_shell32_core::fileop::{self, Question};
 
-use super::run::Run;
+use super::run::{Run, Stop};
 use crate::shell32::cases::Shell32Case;
 use crate::shell32::Shell32;
 
@@ -45,7 +45,7 @@ impl Run {
     }
 
     /// 根からの部分 `parts` のディレクトリを、無いところから順に作る。道をファイルが塞いでいれば何も作らず番号を返す。
-    pub(super) fn make(&self, ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Wtf8]) -> Result<u32, End> {
+    pub(super) fn make(&self, ctx: &mut Ctx<'_, '_, Shell32>, parts: &[Wtf8]) -> Result<u32, Stop> {
         let blocked = blocked(ctx, parts)?;
         if blocked != 0 {
             return Ok(blocked);
@@ -63,7 +63,7 @@ impl Run {
     }
 
     /// ファイルか、ディレクトリを中身ごと写す (在るディレクトリには重ねる)。
-    pub(super) fn copy(&self, ctx: &mut Ctx<'_, '_, Shell32>, from: &HostPath, kind: Kind, to: &HostPath) -> Result<(), End> {
+    pub(super) fn copy(&self, ctx: &mut Ctx<'_, '_, Shell32>, from: &HostPath, kind: Kind, to: &HostPath) -> Result<(), Stop> {
         match kind {
             Kind::File => {
                 if shellfile::look(&mut ctx.base(), to)?.is_some() {
@@ -80,7 +80,7 @@ impl Run {
                 // 自分の中へ写すときに作った先を写し続けないように、作る前に中身を読む。
                 let children = shellfile::children(&mut ctx.base(), from)?;
                 if self.make(ctx, to.parts())? != 0 {
-                    return Err(unsupported(self.api, Shell32Case::FileOperationShape));
+                    return Err(Stop::End(unsupported(self.api, Shell32Case::FileOperationShape)));
                 }
                 for (name, kind) in children {
                     self.copy(ctx, &from.child(name.clone()), kind, &to.child(name))?;
@@ -91,7 +91,7 @@ impl Run {
     }
 
     /// ファイルかディレクトリを移す (在るディレクトリには中身を重ねる)。
-    pub(super) fn shift(&self, ctx: &mut Ctx<'_, '_, Shell32>, from: &HostPath, kind: Kind, to: &HostPath) -> Result<(), End> {
+    pub(super) fn shift(&self, ctx: &mut Ctx<'_, '_, Shell32>, from: &HostPath, kind: Kind, to: &HostPath) -> Result<(), Stop> {
         let api = self.api;
         let present = shellfile::look(&mut ctx.base(), to)?;
         if present.is_some() {
@@ -109,7 +109,7 @@ impl Run {
     }
 
     /// ファイルか、ディレクトリを中身ごと消す。
-    pub(super) fn remove(&self, ctx: &mut Ctx<'_, '_, Shell32>, path: &HostPath, kind: Kind) -> Result<(), End> {
+    pub(super) fn remove(&self, ctx: &mut Ctx<'_, '_, Shell32>, path: &HostPath, kind: Kind) -> Result<(), Stop> {
         let api = self.api;
         let change = match kind {
             Kind::File => {

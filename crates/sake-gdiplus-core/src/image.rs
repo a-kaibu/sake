@@ -3,6 +3,7 @@
 pub mod calls;
 pub mod create;
 pub mod file;
+pub mod from_gdi;
 pub mod handle;
 pub mod leave;
 pub mod lock;

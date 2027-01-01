@@ -11,7 +11,7 @@ fn owner(window: char) -> Option<char> {
 }
 
 fn ran(order: &[char], visible: &[char], target: char, command: Command) -> Plan<char> {
-    match plan(Desk { order, visible, active: Some('h'), ime_host: Some('h') }, target, command, owner) {
+    match plan(Desk { order, visible, active: Some('h'), ime_host: Some('h'), fresh: false }, target, command, owner) {
         Ok(plan) => plan,
         Err(unmeasured) => panic!("{unmeasured:?}"),
     }
@@ -58,7 +58,7 @@ fn hiding_and_showing_in_place_keep_the_order() {
 #[test]
 fn hiding_the_active_window_activates_the_next_shown_one() {
     let order = ['a', 'h', 'c', 'b'];
-    let got = match plan(Desk { order: &order, visible: &['a', 'h'], active: Some('a'), ime_host: Some('a') }, 'a', Command::Hide, owner) {
+    let got = match plan(Desk { order: &order, visible: &['a', 'h'], active: Some('a'), ime_host: Some('a'), fresh: false }, 'a', Command::Hide, owner) {
         Ok(got) => got,
         Err(unmeasured) => panic!("{unmeasured:?}"),
     };
@@ -80,7 +80,7 @@ proptest! {
     #[test]
     fn a_plan_tells_only_the_group((order, visible, target) in desks()) {
         for command in [Command::Hide, Command::NoActivate, Command::Raise, Command::Activate] {
-            let Ok(got) = plan(Desk { order: &order, visible: &visible, active: Some('h'), ime_host: Some('h') }, target, command, owner) else { continue };
+            let Ok(got) = plan(Desk { order: &order, visible: &visible, active: Some('h'), ime_host: Some('h'), fresh: false }, target, command, owner) else { continue };
             let group = |window: char| window == target || (matches!(window, 'b' | 'c') && matches!(target, 'b' | 'c'));
             prop_assert!(got.changing.iter().chain(&got.changed).all(|told| group(told.window)));
             prop_assert!(got.paint.iter().all(|window| group(*window)));

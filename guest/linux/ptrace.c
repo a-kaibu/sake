@@ -1,29 +1,63 @@
-// ptrace の場面を引数の名前で一つ動かし、番号に依らない事実を書く。順は wait4 とパイプで決める。i386 だけ。
+// ptrace の場面を引数の名前で一つ動かし、番号に依らない事実を書く。順は wait4 とパイプで決める。i386 と x86-64。
 #include "linux.h"
 
 // 構造体の写しに、コンパイラが呼ぶ。
-void *memcpy(void *to, const void *from, unsigned int count) {
-    for (unsigned int i = 0; i < count; i++) ((volatile char *)to)[i] = ((const char *)from)[i];
+void *memcpy(void *to, const void *from, __SIZE_TYPE__ count) {
+    for (__SIZE_TYPE__ i = 0; i < count; i++) ((volatile char *)to)[i] = ((const char *)from)[i];
     return to;
 }
-void *memset(void *to, int value, unsigned int count) {
-    for (unsigned int i = 0; i < count; i++) ((volatile char *)to)[i] = (char)value;
+void *memset(void *to, int value, __SIZE_TYPE__ count) {
+    for (__SIZE_TYPE__ i = 0; i < count; i++) ((volatile char *)to)[i] = (char)value;
     return to;
 }
 
+#ifdef __x86_64__
+enum { CALL_FORK = 57, CALL_EXECVE = 59, CALL_PTRACE = 101, CALL_KILL = 62, CALL_PIPE = 22, CALL_WAIT4 = 61, CALL_CLONE = 56, CALL_NANOSLEEP = 35, CALL_TGKILL = 234, CALL_WAITID = 247 };
+#else
 enum { CALL_FORK = 2, CALL_EXECVE = 11, CALL_PTRACE = 26, CALL_KILL = 37, CALL_PIPE = 42, CALL_WAIT4 = 114, CALL_CLONE = 120, CALL_NANOSLEEP = 162, CALL_TGKILL = 270, CALL_WAITID = 284 };
+#endif
 enum { TRACEME = 0, PEEKTEXT = 1, PEEKDATA = 2, PEEKUSER = 3, POKETEXT = 4, POKEDATA = 5, POKEUSER = 6, CONT = 7, KILL = 8, SINGLESTEP = 9, GETREGS = 12, SETREGS = 13, ATTACH = 16, DETACH = 17, SYSCALL = 24, SETOPTIONS = 0x4200, GETEVENTMSG = 0x4201, GETSIGINFO = 0x4202, SEIZE = 0x4206, INTERRUPT = 0x4207, LISTEN = 0x4208 };
 enum { SIGINT = 2, SIGTRAP = 5, SIGKILL = 9, SIGUSR1 = 10, SIGUSR2 = 12, SIGCHLD = 17, SIGCONT = 18, SIGSTOP = 19 };
 enum { TRACESYSGOOD = 1, EXITKILL = 0x100000, WNOHANG = 1, WUNTRACED = 2, WEXITED = 4, WNOWAIT = 0x1000000, P_PID = 1 };
 
+#ifdef __x86_64__
+struct regs {
+    word r15, r14, r13, r12, bp, bx, r11, r10, r9, r8, ax, cx, dx, si, di, orig_ax, ip, cs, flags, sp, ss, fs_base, gs_base, ds, es, fs, gs;
+};
+struct information {
+    int signo, error, code, padding;
+    int fields[28];
+};
+// システムコールの引数の一つ目・二つ目・六つ目のレジスタ。
+#define ARGUMENT1 di
+#define ARGUMENT2 si
+#define ARGUMENT6 r9
+// レジスタの組の始めの三つ。
+#define WORD0 r15
+#define WORD1 r14
+#define WORD2 r13
+// `struct user` のデバッグレジスタの位置と、読めない位置。
+enum { DEBUG_AT = 848, OUTSIDE_AT = 928, ODD_AT = 4 };
+// `waitid` の siginfo の si_status の位置 (int の数)。
+enum { WAITID_STATUS = 6 };
+#else
 struct regs {
     word bx, cx, dx, si, di, bp, ax, ds, es, fs, gs, orig_ax, ip, cs, flags, sp, ss;
 };
-
 struct information {
     int signo, error, code;
     int fields[29];
 };
+#define ARGUMENT1 bx
+#define ARGUMENT2 cx
+#define ARGUMENT6 bp
+#define WORD0 bx
+#define WORD1 cx
+#define WORD2 dx
+enum { DEBUG_AT = 252, OUTSIDE_AT = 284, ODD_AT = 2 };
+enum { WAITID_STATUS = 5 };
+#endif
+#define AT(field) __builtin_offsetof(struct regs, field)
 
 // 名前と 10 進の値の一行を、一度の write で書く。
 static void number(const char *name, sword value) {
@@ -105,7 +139,11 @@ static void errors(void) {
 static volatile int caught;
 static void handler(int signal) { caught = signal; }
 extern void restorer(void);
+#ifdef __x86_64__
+__asm__(".globl restorer\nrestorer:\n mov $15, %eax\n syscall\n");
+#else
 __asm__(".globl restorer\nrestorer:\n mov $173, %eax\n int $0x80\n");
+#endif
 
 static void catches(int signal) {
     struct { void (*handler)(int); word flags; void (*restorer)(void); word mask[2]; } action = { handler, 0x04000004, restorer, { 0, 0 } };
@@ -240,13 +278,13 @@ static void memory(void) {
     number("peek nowhere", ptrace(PEEKDATA, pid, 16, (word)&value));
     number("poke nowhere", ptrace(POKEDATA, pid, 16, 1));
     number("peek bad", ptrace(PEEKDATA, pid, (word)&variable, 16));
-    number("peek user", ptrace(PEEKUSER, pid, 44, (word)&value));
+    number("peek user", ptrace(PEEKUSER, pid, AT(orig_ax), (word)&value));
     number("orig", (sword)value);
-    number("peek debug", ptrace(PEEKUSER, pid, 252, (word)&value));
+    number("peek debug", ptrace(PEEKUSER, pid, DEBUG_AT, (word)&value));
     number("debug", (sword)value);
-    number("peek outside", ptrace(PEEKUSER, pid, 284, (word)&value));
-    number("peek odd", ptrace(PEEKUSER, pid, 2, (word)&value));
-    number("poke outside", ptrace(POKEUSER, pid, 284, 0));
+    number("peek outside", ptrace(PEEKUSER, pid, OUTSIDE_AT, (word)&value));
+    number("peek odd", ptrace(PEEKUSER, pid, ODD_AT, (word)&value));
+    number("poke outside", ptrace(POKEUSER, pid, OUTSIDE_AT, 0));
     // 関数の始めに INT3 を置く。
     word original = 0;
     ptrace(PEEKTEXT, pid, (word)target, (word)&original);
@@ -260,15 +298,19 @@ static void memory(void) {
     number("code", told.code);
     ptrace(POKETEXT, pid, (word)target, original);
     regs.ip = (word)target;
-    number("poke ip", ptrace(POKEUSER, pid, 48, regs.ip));
-    number("poke ax", ptrace(POKEUSER, pid, 24, 0));
+    number("poke ip", ptrace(POKEUSER, pid, AT(ip), regs.ip));
+    number("poke ax", ptrace(POKEUSER, pid, AT(ax), 0));
     ptrace(CONT, pid, 0, 0);
     waited(pid);
 }
 
 // INT3 の後の決まった命令を一つずつ進める。
 extern char stepped_code[];
+#ifdef __x86_64__
+__asm__(".pushsection .text\n.globl stepped_code\nstepped_code:\n int3\n nop\n mov $39, %eax\n syscall\n inc %eax\n pushf\n popf\n nop\n ret\n.popsection\n");
+#else
 __asm__(".pushsection .text\n.globl stepped_code\nstepped_code:\n int3\n nop\n mov $20, %eax\n int $0x80\n inc %eax\n pushf\n popf\n nop\n ret\n.popsection\n");
+#endif
 
 static void steps(void) {
     sword pid = stopped_child();
@@ -285,6 +327,10 @@ static void steps(void) {
         struct regs regs = registers(pid);
         number("offset", (sword)(regs.ip - (word)stepped_code));
         number("trap flag", (regs.flags >> 8) & 1);
+#ifdef __x86_64__
+        // `syscall` は RFLAGS を R11 に置く。追う側の TF はそこに残らない。
+        number("saved trap flag", (regs.r11 >> 8) & 1);
+#endif
         struct information told;
         ptrace(GETSIGINFO, pid, 0, (word)&told);
         number("code", told.code);
@@ -380,7 +426,7 @@ static void waits(void) {
     number("waitid", call5(CALL_WAITID, P_PID, (word)pid, (word)told, WEXITED | WNOWAIT, 0));
     number("signo", told[0]);
     number("code", told[2]);
-    number("status", told[5]);
+    number("status", told[WAITID_STATUS]);
     number("kept", call5(CALL_WAITID, P_PID, (word)pid, (word)told, WEXITED | WNOWAIT, 0));
     number("code", told[2]);
     waited(pid);
@@ -691,8 +737,15 @@ static void second(void) {
 
 static sword spawn(void (*function)(void)) {
     sword result;
+#ifdef __x86_64__
+    register word child_tid __asm__("r10") = 0;
+    register word local __asm__("r8") = 0;
+    __asm__ volatile("syscall\n test %%rax, %%rax\n jnz 1f\n call *%%rbx\n1:" : "=a"(result)
+        : "0"((word)CALL_CLONE), "D"((word)THREAD_FLAGS), "S"(second_stack + sizeof second_stack), "d"(0), "b"(function), "r"(child_tid), "r"(local) : "rcx", "r11", "memory");
+#else
     __asm__ volatile("int $0x80\n test %%eax, %%eax\n jnz 1f\n call *%%esi\n1:" : "=a"(result)
         : "0"((word)CALL_CLONE), "b"((word)THREAD_FLAGS), "c"(second_stack + sizeof second_stack), "d"(0), "S"(function), "D"(0) : "memory");
+#endif
     return result;
 }
 
@@ -821,7 +874,7 @@ static void seizing(void) {
     number("interrupt listening", ptrace(INTERRUPT, pid, 0, 0));
     number("waitid", call5(CALL_WAITID, P_PID, (word)pid, (word)told, 2 | WNOWAIT, 0));
     number("code", told[2]);
-    number("status", told[5]);
+    number("status", told[WAITID_STATUS]);
     waited(pid);
     number("listen", ptrace(LISTEN, pid, 0, 0));
     call3(CALL_KILL, (word)pid, SIGCONT, 0);
@@ -1105,20 +1158,20 @@ static void inquired(sword pid, word room) {
     number("info", answer);
     number("operation", bytes[0]);
     number("padding", bytes[1]);
-    number("arch", *(word *)(bytes + 4));
+    number("arch", *(u32 *)(bytes + 4));
     struct regs regs = registers(pid);
     number("instruction", *(word *)(bytes + 8) == regs.ip);
     number("stack", *(word *)(bytes + 16) == regs.sp);
     if (bytes[0] == 1) {
         number("number", *(sword *)(bytes + 24));
-        number("high", *(sword *)(bytes + 28));
-        number("first", *(word *)(bytes + 32) == regs.bx);
-        number("second", *(word *)(bytes + 40) == regs.cx);
-        number("sixth", *(word *)(bytes + 72) == regs.bp);
+        number("high", *(int *)(bytes + 28));
+        number("first", *(word *)(bytes + 32) == regs.ARGUMENT1);
+        number("second", *(word *)(bytes + 40) == regs.ARGUMENT2);
+        number("sixth", *(word *)(bytes + 72) == regs.ARGUMENT6);
     }
     if (bytes[0] == 2) {
         number("value", *(sword *)(bytes + 24));
-        number("high", *(sword *)(bytes + 28));
+        number("high", *(int *)(bytes + 28));
         number("error", bytes[32]);
     }
     number("beyond", bytes[room < 95 ? room : 95]);
@@ -1155,11 +1208,11 @@ static void inquiries(void) {
     number("length", vector.length);
     number("same", regs.orig_ax == plain.orig_ax && regs.ip == plain.ip && regs.sp == plain.sp && regs.bx == plain.bx);
     memset(&regs, 0xee, sizeof regs);
-    vector.length = 8;
+    vector.length = 2 * sizeof(word);
     number("part", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
     number("length", vector.length);
-    number("first", regs.bx == plain.bx && regs.cx == plain.cx);
-    number("rest", (sword)regs.dx);
+    number("first", regs.WORD0 == plain.WORD0 && regs.WORD1 == plain.WORD1);
+    number("rest", (sword)regs.WORD2);
     vector.length = 6;
     number("uneven", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
     number("length", vector.length);
@@ -1169,14 +1222,14 @@ static void inquiries(void) {
     vector.base = 0;
     number("no room", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
     number("length", vector.length);
-    // 先頭の 2 語 (ebx と ecx) だけを替える。
+    // 先頭の 2 語だけを替える。
     word words[2] = { 11, 22 };
     vector.base = words, vector.length = sizeof words;
     number("set", ptrace(SETREGSET, pid, NT_PRSTATUS, (word)&vector));
     regs = registers(pid);
-    number("bx", regs.bx);
-    number("cx", regs.cx);
-    number("dx", regs.dx == plain.dx);
+    number("zeroth", regs.WORD0);
+    number("next", regs.WORD1);
+    number("third", regs.WORD2 == plain.WORD2);
     ptrace(CONT, pid, 0, 0);
     waited(pid);
 }
@@ -1186,10 +1239,10 @@ static sword stopped_child_with_floats(void) {
     sword pid = fork_process();
     if (pid == 0) {
         traced();
-        word five = 5;
+        int five = 5;
         __asm__ volatile("fldpi\n fld1\n movd %0, %%xmm1" : : "r"(five) : "xmm1");
         raise(SIGSTOP);
-        sword first, moved;
+        int first, moved;
         __asm__ volatile("fistpl %0\n movd %%xmm2, %1\n fstp %%st(0)" : "=m"(first), "=r"(moved));
         number("first", first);
         number("moved", moved);
@@ -1201,10 +1254,11 @@ static sword stopped_child_with_floats(void) {
 
 enum { GETFPREGS = 14, SETFPREGS = 15, GETFPXREGS = 18, SETFPXREGS = 19, NT_PRFPREG = 2, NT_PRXFPREG = 0x46e62b7f };
 
-struct fsave { word control, status, tags, instruction, code, data, selector; unsigned char stack[80]; };
+struct fsave { u32 control, status, tags, instruction, code, data, selector; unsigned char stack[80]; };
 
 static unsigned char extended[512] __attribute__((aligned(16)));
 
+#ifndef __x86_64__
 static void floats(const struct fsave *f) {
     number("control", (sword)f->control);
     number("status", (sword)f->status);
@@ -1216,21 +1270,23 @@ static void floats(const struct fsave *f) {
     number("first exponent", *(const unsigned short *)(f->stack + 8));
     number("second", *(const sword *)(f->stack + 10));
 }
+#endif
 
 static void expanded(void) {
     number("control", *(unsigned short *)extended);
     number("status", *(unsigned short *)(extended + 2));
     number("abridged", extended[4]);
-    number("mxcsr", *(sword *)(extended + 24));
+    number("mxcsr", *(int *)(extended + 24));
     number("mask", *(unsigned short *)(extended + 28));
-    number("first", *(sword *)(extended + 32));
-    number("xmm1", *(sword *)(extended + 160 + 16));
-    number("xmm2", *(sword *)(extended + 160 + 32));
+    number("first", *(int *)(extended + 32));
+    number("xmm1", *(int *)(extended + 160 + 16));
+    number("xmm2", *(int *)(extended + 160 + 32));
     int clear = 1;
     for (int i = 288; i < 416; i++) clear &= extended[i] == 0;
     number("rest", clear);
 }
 
+#ifndef __x86_64__
 static void floating(void) {
     sword pid = stopped_child_with_floats();
     if (pid == 0) return;
@@ -1276,6 +1332,84 @@ static void floating(void) {
     ptrace(CONT, pid, 0, 0);
     waited(pid);
 }
+#else
+// x86-64 の FPREGS は FXSAVE の形で、FPXREGS は無い。
+static void floating(void) {
+    sword pid = stopped_child_with_floats();
+    if (pid == 0) return;
+    number("get", ptrace(GETFPREGS, pid, 0, (word)extended));
+    expanded();
+    number("bad", ptrace(GETFPREGS, pid, 0, 0));
+    number("no extended", ptrace(GETFPXREGS, pid, 0, (word)extended));
+    number("no set extended", ptrace(SETFPXREGS, pid, 0, (word)extended));
+    struct vector vector = { extended, 600 };
+    number("regset", ptrace(GETREGSET, pid, NT_PRFPREG, (word)&vector));
+    number("length", vector.length);
+    vector.length = 32;
+    number("part", ptrace(GETREGSET, pid, NT_PRFPREG, (word)&vector));
+    number("length", vector.length);
+    vector.length = 36;
+    number("uneven", ptrace(GETREGSET, pid, NT_PRFPREG, (word)&vector));
+    vector.length = 160;
+    number("short", ptrace(SETREGSET, pid, NT_PRFPREG, (word)&vector));
+    number("length", vector.length);
+    number("i386 extended", ptrace(GETREGSET, pid, NT_PRXFPREG, (word)&vector));
+    // 予約のビットのある MXCSR は置けない。
+    *(int *)(extended + 24) = 0x10000;
+    number("reserved", ptrace(SETFPREGS, pid, 0, (word)extended));
+    *(int *)(extended + 24) = 0x3f80;
+    *(int *)(extended + 160 + 32) = 1234;
+    number("set", ptrace(SETFPREGS, pid, 0, (word)extended));
+    ptrace(GETFPREGS, pid, 0, (word)extended);
+    expanded();
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+}
+
+// `struct user` の欄と、レジスタの置ける値。
+static void wide(void) {
+    sword pid = stopped_child();
+    if (pid == 0) leave(0);
+    static const word offsets[] = { 0, 208, 216, 224, 840, 848, 904, 912, 920, 928, 4096, 4 };
+    for (word i = 0; i < sizeof offsets / sizeof *offsets; i++) {
+        word value = 0x55;
+        number("peek", ptrace(PEEKUSER, pid, offsets[i], (word)&value));
+        if (offsets[i] >= 216) number("value", (sword)value);
+        if (offsets[i] >= 216) number("poke", ptrace(POKEUSER, pid, offsets[i], 0));
+    }
+    struct regs plain = registers(pid);
+    number("cs", plain.cs);
+    number("ss", plain.ss);
+    number("data", plain.ds + plain.es + plain.fs + plain.gs);
+    static const struct { word at, value; } tries[] = {
+        { AT(ds), 0x2b }, { AT(ds), 0x10 }, { AT(ds), 1 }, { AT(ds), 3 }, { AT(ds), 0 }, { AT(es), 0x2b }, { AT(fs), 0x63 }, { AT(gs), 0x2b },
+        { AT(cs), 0 }, { AT(cs), 0x10 }, { AT(cs), 0x33 }, { AT(ss), 0 }, { AT(ss), 0x2b },
+        { AT(fs_base), 0x7fffffffefff }, { AT(fs_base), 0x7ffffffff000 }, { AT(fs_base), 0xffff800000000000 }, { AT(gs_base), 0x1000 },
+    };
+    for (word i = 0; i < sizeof tries / sizeof *tries; i++) {
+        struct regs changed = plain, read = { 0 };
+        *(word *)((char *)&changed + tries[i].at) = tries[i].value;
+        number("set", ptrace(SETREGS, pid, 0, (word)&changed));
+        ptrace(GETREGS, pid, 0, (word)&read);
+        number("kept", (sword)*(word *)((char *)&read + tries[i].at));
+        ptrace(SETREGS, pid, 0, (word)&plain);
+    }
+    struct regs changed = plain, read = { 0 };
+    changed = plain;
+    changed.flags = (word)-1;
+    number("flags", ptrace(SETREGS, pid, 0, (word)&changed));
+    ptrace(GETREGS, pid, 0, (word)&read);
+    number("writable", (sword)(read.flags ^ plain.flags));
+    ptrace(SETREGS, pid, 0, (word)&plain);
+    struct vector vector = { &read, sizeof read };
+    number("local", ptrace(GETREGSET, pid, 0x200, (word)&vector));
+    number("ports", ptrace(GETREGSET, pid, 0x201, (word)&vector));
+    vector.length = 12;
+    number("uneven", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    ptrace(KILL, pid, 0, 0);
+    waited(pid);
+}
+#endif
 
 enum { TRACEEXIT = 64 };
 
@@ -1455,6 +1589,21 @@ static void exit_orphaned(void) {
     }
 }
 
+// 置けないセレクタで断られる SETREGS は、その手前の欄だけを替える。
+static void partial(void) {
+    sword pid = stopped_child();
+    if (pid == 0) leave(0);
+    struct regs plain = registers(pid), changed = plain, read = { 0 };
+    changed.bx = 4321, changed.ds = 0x10, changed.es = 0;
+    number("partial", ptrace(SETREGS, pid, 0, (word)&changed));
+    ptrace(GETREGS, pid, 0, (word)&read);
+    number("before", read.bx);
+    number("refused", read.ds);
+    number("after", read.es);
+    ptrace(KILL, pid, 0, 0);
+    waited(pid);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -1462,7 +1611,10 @@ int start(word *stack) {
         { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
         { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
-        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned },
+        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned }, { "partial", partial },
+#ifdef __x86_64__
+        { "wide", wide },
+#endif
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
         if (same(scene, scenes[i].name)) scenes[i].run();

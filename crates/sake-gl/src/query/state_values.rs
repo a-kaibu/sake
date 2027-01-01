@@ -4,6 +4,7 @@ use super::*;
 use crate::state::unit_coords;
 use crate::framebuffer::{COLOR, Way};
 use crate::framebuffer::renderbuffer::MOST_SIDE;
+use crate::framebuffer::samples::MOST_SAMPLES;
 
 impl Context {
     /// 頂点と行列と光の値。
@@ -134,6 +135,9 @@ impl Context {
             0x883d => one(word(groups.color.modern.alpha.word())),
             0xbf0 => one(word(groups.color.logic.word())),
             0x84e8 => one(word(MOST_SIDE)),
+            // ウィンドウの面の GL_SAMPLE_BUFFERS と GL_SAMPLES、GL_MAX_SAMPLES。
+            0x80a8 | 0x80a9 if groups.exact => one(word(0)),
+            0x8d57 if groups.exact => one(word(MOST_SAMPLES)),
             0x821d => one(count(DRIVER_EXTENSIONS.split(' ').count())),
             0x8b8d => one(word(self.program)),
             0x8ca6 => one(word(self.framebuffers.bound(Way::Draw))),

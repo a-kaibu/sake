@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use super::*;
 use crate::tests::files;
-use crate::{Failure, Identity, LastLink, Open, Path, Refusal};
+use crate::{Failure, Identity, LastLink, Open, Path, Process, Refusal};
 
 const SYSTEM: Identity = Identity { user: 0, group: 0 };
 
@@ -36,5 +36,21 @@ proptest! {
             }
             files.audit().unwrap();
         }
+    }
+
+    /// 利用者の名前空間に入れると `/proc/self/ns/user` はその番号を指し、写したプロセスも同じものを指す。
+    #[test]
+    fn a_joined_user_namespace_is_shown(numbers in proptest::collection::vec(1_u32..1000, 1..6), overrides: bool) {
+        let mut files = files();
+        files.show_processes(SYSTEM).unwrap();
+        let held = overrides.then_some(Identity { user: 1000, group: 1000 });
+        for number in numbers {
+            files.join_user_namespace(Process(2), number, held, SYSTEM).unwrap();
+            let shown = files.link_target(Path::here(b"/proc/self/ns/user")).unwrap().into_owned();
+            prop_assert_eq!(shown, format!("user:[{number}]").into_bytes());
+            files.audit().unwrap();
+        }
+        let gone = files.join_user_namespace(Process(9), 1, held, SYSTEM);
+        prop_assert!(matches!(gone, Err(Failure::Broken(_))));
     }
 }

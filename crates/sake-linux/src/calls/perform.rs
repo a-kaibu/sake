@@ -43,6 +43,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::SetAffinity => return Ok(Outcome::Schedule(SchedulerCall::SetAffinity { process: first32, length: second32, at: third })),
             Call::SchedulingAttributes => return Ok(Outcome::Schedule(SchedulerCall::Attributes(Reading { process: first32, at: second, length: third32, flags: fourth32 }))),
             Call::SetSchedulingAttributes => return Ok(Outcome::Schedule(SchedulerCall::SetAttributes { process: first32, at: second, flags: third32 })),
+            Call::Scheduling(query) => return Ok(Outcome::Schedule(SchedulerCall::Policy { query, first: first32, second, third })),
             Call::Yield => return Ok(Outcome::Schedule(SchedulerCall::Yield)),
             Call::Fork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Copy))),
             Call::VirtualFork => return Ok(Outcome::Spawn(Spawn::forking(Sharing::Borrow))),
@@ -52,7 +53,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Abi::X64 => [fourth, fifth],
                     Abi::I386 | Abi::Arm64 => [fifth, fourth],
                 };
-                return clone::combined(first32).map(|cloning| Outcome::Spawn(spawned(cloning, second, third, child, local))).map_err(unmade);
+                let cloning = clone::combined(first32).map_err(unmade)?;
+                self.may_enter(cloning.entering)?;
+                return Ok(Outcome::Spawn(spawned(cloning, second, third, child, local)));
             }
             Call::CloneWith => return self.clone_with(first, second).map(Outcome::Spawn),
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
@@ -121,20 +124,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Ok(self.number.into())
             }
             Call::Parent => Ok(self.identity().parent.into()),
-            Call::User16 => Ok(narrow(self.identity().user).into()),
-            Call::Group16 => Ok(narrow(self.identity().group).into()),
-            Call::User => Ok(self.identity().user.into()),
-            Call::Group => Ok(self.identity().group.into()),
+            Call::User16 => Ok(narrow(self.view().users.seen(self.identity().user)).into()),
+            Call::Group16 => Ok(narrow(self.view().groups.seen(self.identity().group)).into()),
+            Call::User => Ok(self.view().users.seen(self.identity().user).into()),
+            Call::Group => Ok(self.view().groups.seen(self.identity().group).into()),
             Call::UserTriple16 => {
-                let [low, high, ..] = narrow(self.identity().user).to_le_bytes();
+                let [low, high, ..] = narrow(self.view().users.seen(self.identity().user)).to_le_bytes();
                 self.triple([first, second, third], &[low, high])
             }
             Call::GroupTriple16 => {
-                let [low, high, ..] = narrow(self.identity().group).to_le_bytes();
+                let [low, high, ..] = narrow(self.view().groups.seen(self.identity().group)).to_le_bytes();
                 self.triple([first, second, third], &[low, high])
             }
-            Call::UserTriple => self.triple([first, second, third], &self.identity().user.to_le_bytes()),
-            Call::GroupTriple => self.triple([first, second, third], &self.identity().group.to_le_bytes()),
+            Call::UserTriple => self.triple([first, second, third], &self.view().users.seen(self.identity().user).to_le_bytes()),
+            Call::GroupTriple => self.triple([first, second, third], &self.view().groups.seen(self.identity().group).to_le_bytes()),
             Call::RobustList => robust::head(self.abi.longs(), second).map(|()| {
                 self.thread.guard(first);
                 0
@@ -169,10 +172,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::NewSession => return Ok(Outcome::Jobs(JobCall::Lead)),
             Call::ThreadKill => return thread_kill(None, first32, second32),
             Call::ThreadGroupKill => return thread_kill(Some(first32), second32, third32),
-            Call::SetUser16 => self.thread.set_user(widen(first32)).map_err(Failure::from),
-            Call::SetGroup16 => self.thread.set_group(widen(first32)).map_err(Failure::from),
-            Call::SetUser => self.thread.set_user(first32).map_err(Failure::from),
-            Call::SetGroup => self.thread.set_group(first32).map_err(Failure::from),
+            Call::SetUser16 => self.set_user_id(widen(first32)),
+            Call::SetGroup16 => self.set_group_id(widen(first32)),
+            Call::SetUser => self.set_user_id(first32),
+            Call::SetGroup => self.set_group_id(first32),
             Call::Random => self.random(first, second, third32),
             Call::OldLimit => self.limit(first32, second, i32::MAX.cast_unsigned().into()),
             Call::Limit => self.limit(first32, second, self.abi.width().last().get()),
@@ -194,6 +197,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Sleep => self.sleep(1, 0, first, Shape::Long),
             Call::SleepClock => self.sleep(first32, second32, third, Shape::Long),
             Call::SleepClock64 => self.sleep(first32, second32, third, Shape::Wide),
+            // (対応を書けるのは自分の番号だけで、グループの対応の前に `setgroups` を禁じるので、許される名前空間は無い)
+            Call::SetGroups => if self.identity().superuser() { Err(Failure::Unsupported(Case::Administration)) } else { Err(Errno::NotPermitted.into()) },
             Call::Groups => if first32.cast_signed() < 0 { Err(Errno::Invalid.into()) } else { Ok(0) },
             Call::Sync => Ok(0),
             Call::Futex(shape) => self.futex(first, second32, third32, fourth, low32(sixth), shape),

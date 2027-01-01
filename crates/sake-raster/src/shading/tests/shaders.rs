@@ -11,8 +11,11 @@ fn the_used_shaders_are_read() {
     let code = parse(Stage::Pixel, &good).unwrap();
     assert_eq!((code.views(), code.samplers(), code.constants().len(), code.steps.len()), (&[0][..], &[0][..], 0, 2));
     assert_eq!(code.reads, [(1, 0), (1, 1)]);
+    // 模型 5.0 は受け、5.1 は受けない。
     let mut version = good.clone();
     version[0] = 0x50;
+    assert!(parse(Stage::Pixel, &version).is_some());
+    version[0] = 0x51;
     let mut length = good.clone();
     length[1] += 1;
     let mut unknown = good.clone();

@@ -26,7 +26,7 @@ impl<S: Store> Files<S> {
             Manner::Xnu => {
                 self.tree.linkable(id)?;
                 let found = self.vacant_name(to)?;
-                self.tree.permit(found.parent, self.own.identity, WRITE)?;
+                self.tree.permit(found.parent, self.own, WRITE)?;
                 found
             }
             Manner::Linux => {
@@ -34,7 +34,7 @@ impl<S: Store> Files<S> {
                 if self.tree.is_shared(id)? != self.tree.is_shared(found.parent)? {
                     return Err(Refusal::CrossDevice.into());
                 }
-                self.tree.enterable(found.parent, self.own.identity)?;
+                self.tree.enterable(found.parent, self.own)?;
                 self.tree.linkable(id)?;
                 found
             }

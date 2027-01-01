@@ -109,7 +109,7 @@ fn turned(mut state: State<'_>, next: Turning, reply: Option<Vec<u32>>) -> Resul
     let resolution = if turn.swaps() { taken.resolution.swapped() } else { taken.resolution };
     let plane = Plane { scan0: taken.block, ..next.plane };
     write_turned(&mut state, (&taken.plane, &plane), turn)?;
-    let (_, left) = adopt(&mut state, next.image, &taken, (plane, resolution))?;
+    let (_, left) = adopt(&mut state, next.image, &taken, (plane, resolution, plane.format.image_flags()))?;
     // 絵ごとに替えた解像度も入れ替わる
     if turn.swaps()
         && let Some(image) = state.images.get_mut(&next.image)

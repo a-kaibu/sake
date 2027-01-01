@@ -150,3 +150,68 @@ HANDLE _beginthreadex(void *security, unsigned int stack, unsigned int(WINAPI *s
     }
     return thread;
 }
+
+/* ---- スレッドの作成 (_beginthread・_endthread) ----------------------------------------------- */
+
+#define CREATE_SUSPENDED 0x4u
+
+IMPORT DWORD WINAPI ResumeThread(HANDLE thread);
+
+/* _beginthread で作ったスレッドはハンドルも閉じて終わる (msvcrt の _endthread)。終了コードは 0。 */
+void _endthread(void) {
+    ThreadData *data = (ThreadData *)TlsGetValue(data_index);
+    if (data != NULL && data->handle != NULL) {
+        CloseHandle(data->handle);
+    }
+    thread_ends();
+    ExitThread(0);
+}
+
+/* msvcrt の _threadstart: 作る前に確保したスレッドのデータを結び、開始関数が戻れば _endthread する。 */
+static DWORD WINAPI plain_thread_start(LPVOID parameter) {
+    ThreadData *given = (ThreadData *)parameter;
+    ThreadData *data = (ThreadData *)TlsGetValue(data_index);
+    if (data == NULL) {
+        data = given;
+        TlsSetValue(data_index, data);
+    } else {
+        data->plain_start = given->plain_start;
+        data->argument = given->argument;
+        data->handle = given->handle;
+        free(given);
+    }
+    data->plain_start(data->argument);
+    _endthread();
+    return 0;
+}
+
+/* 止めたまま作ってハンドルを控えてから走らせ、そのハンドルを返す。失敗は -1 と errno。 */
+HANDLE _beginthread(void (*start)(void *), unsigned int stack, void *argument) {
+    ThreadData *data;
+    HANDLE thread;
+    DWORD os;
+    if (start == NULL) {
+        invalid_parameter();
+        return (HANDLE)-1;
+    }
+    data = new_data();
+    if (data == NULL) {
+        set_errno(ENOMEM);
+        return (HANDLE)-1;
+    }
+    data->plain_start = start;
+    data->argument = argument;
+    thread = CreateThread(NULL, stack, plain_thread_start, data, CREATE_SUSPENDED, NULL);
+    if (thread != NULL) {
+        data->handle = thread;
+        if (ResumeThread(thread) != (DWORD)-1) {
+            return thread;
+        }
+    }
+    os = GetLastError();
+    free(data);
+    if (os != 0) {
+        map_os_error(os);
+    }
+    return (HANDLE)-1;
+}

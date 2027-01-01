@@ -17,7 +17,7 @@ use super::views::reflecting;
 use super::{D3dcompiler, vtables};
 
 /// 反映の関数。
-pub static APIS: [Api; 1] = [api!(D3dcompiler, "D3DReflect", narrow step(reflecting) Reflect)];
+pub static APIS: [Api; 1] = [api!(D3dcompiler, "D3DReflect", step(reflecting) Reflect)];
 
 /// その場で済む頼みに、後からの知らせが届いた。
 const fn late<R>() -> Result<R, End> {

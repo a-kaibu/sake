@@ -136,7 +136,7 @@ impl<S: Store> Files<S> {
                 if !self.holds_user_attributes(id)? {
                     return Err(Refusal::NoData.into());
                 }
-                self.tree.permit(id, self.own.identity, READ)?;
+                self.tree.permit(id, self.own, READ)?;
                 named
             }
             Space::Trusted => return Err(Refusal::NoData.into()),
@@ -148,7 +148,7 @@ impl<S: Store> Files<S> {
                 true
             }
             Space::Other => {
-                self.tree.permit(id, self.own.identity, READ)?;
+                self.tree.permit(id, self.own, READ)?;
                 return Err(Refusal::NotSupported.into());
             }
         };
@@ -185,7 +185,7 @@ impl<S: Store> Files<S> {
         if matches!(node.body, Body::Directory(_)) && node.mode & STICKY != 0 && node.owner.user != self.own.identity.user {
             return Err(Refusal::NotPermitted.into());
         }
-        self.tree.permit(id, self.own.identity, WRITE)
+        self.tree.permit(id, self.own, WRITE)
     }
 
     /// 属性 `name` に `value` を置く。
@@ -209,7 +209,7 @@ impl<S: Store> Files<S> {
             Space::Security { named: false } => return Err(Refusal::Invalid.into()),
             Space::AccessList => return self.set_access_list(reached, name, value),
             Space::Other => {
-                self.tree.permit(id, self.own.identity, WRITE)?;
+                self.tree.permit(id, self.own, WRITE)?;
                 return Err(Refusal::NotSupported.into());
             }
         };
@@ -276,7 +276,7 @@ impl<S: Store> Files<S> {
                 return self.owns(id);
             }
             Space::Other => {
-                self.tree.permit(id, self.own.identity, WRITE)?;
+                self.tree.permit(id, self.own, WRITE)?;
                 return Err(Refusal::NotSupported.into());
             }
         };

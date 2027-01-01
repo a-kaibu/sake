@@ -199,13 +199,13 @@ impl Timers {
         answers
     }
 
-    /// `user_data` の一番早く出した時間切れを取り消し、その答え (ECANCELED) を返す。
+    /// `user_data` (`None` ならどれでも) の一番早く出した時間切れを取り消し、その答え (ECANCELED) を返す。
     ///
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: そのものは待たない @test(sake-linux-core uring::tests::timing::timers_end_by_time_count_or_removal)
-    pub fn cancel(&mut self, user_data: u64) -> Option<Completion> {
-        let at = self.pending.iter().position(|timer| timer.user_data == user_data)?;
+    pub fn cancel(&mut self, user_data: Option<u64>) -> Option<Completion> {
+        let at = self.pending.iter().position(|timer| user_data.is_none_or(|wanted| timer.user_data == wanted))?;
         Some(self.pending.remove(at).answer(failed(Errno::Canceled)))
     }
 

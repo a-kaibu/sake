@@ -62,7 +62,7 @@ pub(super) struct Asking {
 
 /// 見る記述子の指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Seen {
+pub(in crate::calls) enum Seen {
     /// 見ない (負の記述子)。
     Skipped,
     /// 開いていない記述子。
@@ -82,7 +82,7 @@ impl Seen {
     ///
     /// # 契約
     /// - 後: 負の記述子なら無し、開いていなければ NVAL、書けるなら待つうちの書ける旗、読めるなら待つうちの読める旗、書く側が無ければ HUP、読む側が無ければ ERR @test(polling_matches_linux) @test(files_match_linux)
-    pub(super) const fn returned(self, events: u16, arrival: Arrival) -> u16 {
+    pub(in crate::calls) const fn returned(self, events: u16, arrival: Arrival) -> u16 {
         match self {
             Seen::Skipped => 0,
             Seen::Closed => NOT_OPEN,

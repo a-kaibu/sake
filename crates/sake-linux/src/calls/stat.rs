@@ -1,5 +1,6 @@
 //! ファイルの状態: stat64・stat・statx の欄の並び。
 
+use sake_linux_core::userns::{Global, View};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Identity, Kind, Mounted, Path, Shown, Stat, Time, Times, Device, outside_number, pipe_number};
@@ -139,16 +140,16 @@ const fn numbered(device: Device) -> u32 {
 }
 
 impl Shape {
-    /// 並びにする状態。
-    const fn attributes(&self) -> Attributes {
+    /// 並びにする状態。持ち主は `view` から見た番号。
+    fn attributes(&self, view: View) -> Attributes {
         let times = self.times;
         Attributes {
             device: self.device,
             number: self.number,
             mode: self.mode,
             links: self.links,
-            user: self.owner.user,
-            group: self.owner.group,
+            user: view.users.seen(Global::new(self.owner.user)),
+            group: view.groups.seen(Global::new(self.owner.group)),
             size: self.size,
             block: self.block,
             blocks: self.blocks,
@@ -175,7 +176,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// `shown` の示し方。
     fn shape_of(&self, shown: Shown) -> Result<Shape, Failure> {
         let identity = self.identity();
-        let pipe = |number, mode: u16, times| Shape { block: BLOCK, device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user, group: identity.group }, size: 0, blocks: 0, times, born: false, special: 0 };
+        let pipe = |number, mode: u16, times| Shape { block: BLOCK, device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user.number(), group: identity.group.number() }, size: 0, blocks: 0, times, born: false, special: 0 };
         let now = self.disk.started;
         Ok(match shown {
             Shown::Node(stat) => Shape::of(stat)?,
@@ -240,7 +241,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
     #[flux_rs::spec(fn(&mut Self, Shape, Address, Layout) -> Result<u64, Failure>)]
     fn tell(&mut self, shape: Shape, out: Address, layout: Layout) -> Result<u64, Failure> {
-        let mut attributes = shape.attributes();
+        let mut attributes = shape.attributes(self.view());
         if layout == Layout::Narrow {
             attributes.user = narrow(attributes.user);
             attributes.group = narrow(attributes.group);
@@ -266,7 +267,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let name = self.name_or_empty(name, flags)?;
         let shape = self.shape_at(from, &name, flags)?;
-        let bytes = shape.attributes().extended(mask);
+        let bytes = shape.attributes(self.view()).extended(mask);
         if self.memory.copy_out(out, &bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 }

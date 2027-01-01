@@ -11,6 +11,7 @@ enum Op {
     Shutdown(u8, bool),
     Status(u8, bool),
     Sizing(u8, bool),
+    Shown(u8),
     Deactivated(u8, i32),
     Forget(u8),
 }
@@ -23,17 +24,19 @@ fn op() -> impl Strategy<Value = Op> {
         (hwnd.clone(), any::<bool>()).prop_map(|(hwnd, value)| Op::Status(hwnd, value)),
         (hwnd.clone(), any::<bool>()).prop_map(|(hwnd, value)| Op::Sizing(hwnd, value)),
         (hwnd.clone(), any::<i32>()).prop_map(|(hwnd, x)| Op::Deactivated(hwnd, x)),
+        hwnd.clone().prop_map(Op::Shown),
         hwnd.prop_map(Op::Forget),
     ]
 }
 
-/// 模型の一つのウィンドウ: 四つの印、活性でなくなった回数と、その時の右への動き。
+/// 模型の一つのウィンドウ: 五つの印、活性でなくなった回数と、その時の右への動き。
 #[derive(Clone, Copy, Default)]
 struct Window {
     cues: (bool, bool),
     shutdown: bool,
     status: bool,
     sizing: bool,
+    shown: bool,
     losses: u32,
     x: i32,
 }
@@ -62,6 +65,10 @@ proptest! {
                     table.set_size_pending(Hwnd(u32::from(hwnd)), value);
                     model[usize::from(hwnd)].sizing = value;
                 }
+                Op::Shown(hwnd) => {
+                    table.set_shown(Hwnd(u32::from(hwnd)));
+                    model[usize::from(hwnd)].shown = true;
+                }
                 Op::Deactivated(hwnd, x) => {
                     let window = &mut model[usize::from(hwnd)];
                     window.losses = window.losses.saturating_add(1);
@@ -77,7 +84,7 @@ proptest! {
             for (hwnd, window) in (0..3_u32).zip(&model) {
                 let hwnd = Hwnd(hwnd);
                 prop_assert_eq!((table.cues(hwnd), table.shutdown_reason(hwnd), table.ime_status_open(hwnd)), (Cues { focus: window.cues.0, accel: window.cues.1 }, window.shutdown, window.status));
-                prop_assert_eq!(table.size_pending(hwnd), window.sizing);
+                prop_assert_eq!((table.size_pending(hwnd), table.shown_once(hwnd)), (window.sizing, window.shown));
                 prop_assert_eq!((table.deactivations(hwnd), table.left(hwnd).all.x), (window.losses, window.x));
             }
         }
