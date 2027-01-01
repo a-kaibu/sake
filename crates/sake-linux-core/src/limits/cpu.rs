@@ -21,7 +21,7 @@ impl Limits {
     ///
     /// # 契約
     /// - 後: 今の上限が無ければ何も起きない。上げられる上限を超えれば `Kill`、今の上限を超えれば `Warn` で今の上限は 1 秒増える @test(sake-linux-core limits::tests::cpu_time_overruns_like_linux)
-    pub fn charge(&mut self, used: u64) -> Option<Overrun> {
+    pub const fn charge(&mut self, used: u64) -> Option<Overrun> {
         let [cpu, ..] = &mut self.0;
         if cpu.soft == UNLIMITED {
             return None;
