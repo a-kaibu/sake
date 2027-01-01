@@ -37,8 +37,9 @@ pub static APIS: [Api; 6] = [
 ];
 
 /// timeGetTime の読む時刻。
-const fn running(ctx: &mut Ctx<'_, '_, Winmm>) -> Instant {
-    ctx.now()
+fn running(ctx: &mut Ctx<'_, '_, Winmm>) -> Instant {
+    let (_, _, env) = ctx.parts();
+    env.kernel.now()
 }
 
 /// timeSetEvent の借りる状態。
