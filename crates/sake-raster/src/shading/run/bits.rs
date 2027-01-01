@@ -97,32 +97,33 @@ mod tests {
         /// 半精度の値は、元の値より 0 から遠くならず、次の半精度の値は元の値を超える。
         #[test]
         fn halves_round_toward_zero(value in -65504.0f32..65504.0) {
+            // 半精度の語の大きさ。指数の欄は単精度の指数の欄へ移せる (非正規化数は 2^-24 が一つ分)。
             let half = |bits: u32| {
                 let (power, rest) = ((bits >> 10) & 31, bits & 0x3FF);
-                let size = if power == 0 { f64::from(rest) * f64::from(2.0f32).powi(-24) } else { f64::from(rest + 1024) * f64::from(2.0f32).powi(power.cast_signed() - 25) };
-                size
+                let one = |power: u32| f64::from(f32::from_bits(power << 23));
+                if power == 0 { f64::from(rest) * one(103) } else { f64::from(rest.saturating_add(1024)) * one(power.saturating_add(102)) }
             };
             let made = to_half(value.to_bits());
             let size = f64::from(value.abs());
             prop_assert_eq!(made >> 15 == 1, value.is_sign_negative());
-            prop_assert!(half(made & 0x7FFF) <= size && half((made & 0x7FFF) + 1) > size);
+            prop_assert!(half(made & 0x7FFF) <= size && half((made & 0x7FFF).saturating_add(1)) > size);
         }
 
         #[test]
         fn a_field_is_cut_out(value in any::<u32>(), width in 1u32..32, offset in 0u32..32) {
             let found = extract(false, value, extract_shifts(width, offset));
-            let field = (u64::from(value) >> offset) & ((1u64 << width) - 1);
+            let field = (u64::from(value) >> offset) & 1u64.wrapping_shl(width).wrapping_sub(1);
             prop_assert_eq!(u64::from(found), field);
             let signed = extract(true, value, extract_shifts(width, offset)).cast_signed();
-            let top = width.min(32 - offset);
-            prop_assert_eq!(signed, ((found << (32 - top)).cast_signed()) >> (32 - top));
+            let unused = 32_u32.saturating_sub(width.min(32_u32.saturating_sub(offset)));
+            prop_assert_eq!(signed, found.wrapping_shl(unused).cast_signed().wrapping_shr(unused));
             prop_assert_eq!(extract(false, value, extract_shifts(0, offset)), 0);
         }
 
         #[test]
         fn bit_places_count_from_their_ends(word in any::<u32>(), at in 0u32..32) {
-            let only = 1u32 << at;
-            prop_assert_eq!(first_high(only), 31 - at);
+            let only = 1u32.wrapping_shl(at);
+            prop_assert_eq!(first_high(only), 31_u32.saturating_sub(at));
             prop_assert_eq!(first_low(only), at);
             prop_assert_eq!(first_high_signed(word), first_high_signed(!word));
             prop_assert_eq!(first_high(0), u32::MAX);
