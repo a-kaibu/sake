@@ -81,3 +81,20 @@ pub(super) fn put_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hw
     }
     Ok(reply)
 }
+
+/// ウィンドウ `hwnd` の様式の変わった枠を変える列の始めの段。見える開いた子は描き直す形で、WM_WINDOWPOSCHANGED の前に親と子を描き直すものに
+/// する (guest/paneadd.golden)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 上の列 @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests paneadd::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Vec<Step>, End>)]
+pub(super) fn reframed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
+    let open = crate::child::nonclient::open_frame(ctx.dll(), hwnd);
+    let reframe = if open { crate::menu::set::MENU_REFRAME.shown() } else { crate::menu::set::MENU_REFRAME };
+    let mut steps = crate::menu::set::frame_steps(ctx, hwnd, reframe)?;
+    let changed = steps.pop();
+    steps.extend(crate::child::nonclient::exposed_steps(ctx.dll(), hwnd));
+    steps.extend(changed);
+    Ok(steps)
+}

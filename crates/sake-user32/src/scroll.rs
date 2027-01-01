@@ -164,11 +164,7 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, settled: &S
     let (row, style) = (super::menu::init::has_row(ctx.dll(), handle), window.style);
     remember(ctx, handle, settled.scroll, settled.style)?;
     let mut steps = if settled.style == style { Vec::new() } else {
-        let reframe = if super::child::nonclient::open_frame(ctx.dll(), handle) { super::menu::set::MENU_REFRAME.shown() } else { super::menu::set::MENU_REFRAME };
-        let mut steps = super::menu::set::frame_steps(ctx, handle, reframe)?;
-        let changed = steps.pop();
-        steps.extend(super::child::nonclient::exposed_steps(ctx.dll(), handle));
-        steps.extend(changed);
+        let mut steps = target::reframed(ctx, handle)?;
         steps.extend((settled.style & WS_CHILD == 0).then_some(Step::AskIcons(handle)));
         steps.extend(super::child::nonclient::remeasure_steps(ctx.dll(), handle, target::FRAMED_UNMOVED));
         steps
