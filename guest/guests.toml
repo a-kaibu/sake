@@ -16251,6 +16251,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetactive"
+about = "comctl32 の PropertySheetA の、PSN_SETACTIVE と PSN_QUERYINITIALFOCUS の答えを問うゲスト (`guest/sheetactive.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetapply"
 about = "comctl32 の PropertySheetA の、PSM_CHANGED で適用のボタンが使えるようになってから PSM_PRESSBUTTON の適用を押し、Cancel で閉じる流れを問うゲスト (`guest/sheetapply.c`)。"
 golden = true
