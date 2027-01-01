@@ -89,7 +89,7 @@ impl<S: Store> Files<S> {
 
     /// 今のプロセス。
     #[must_use]
-    pub fn current_process(&self) -> Process {
+    pub const fn current_process(&self) -> Process {
         self.tree.process()
     }
 

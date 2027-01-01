@@ -41,7 +41,7 @@ enum Attempt {
 const fn awaited(operation: &Operation) -> u16 {
     match operation {
         Operation::Transfer { direction: Direction::Write, .. } | Operation::Connect { .. } | Operation::Message { sending: Sending::Send { .. } | Sending::SendMessage, .. } => WRITABLE,
-        _ => READABLE,
+        Operation::Transfer { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => READABLE,
     }
 }
 
@@ -88,7 +88,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let (dont_wait, continues) = match operation {
             Operation::Message { sending, manner, .. } => (manner.dont_wait, manner.wait_all && !sending.receives()),
             Operation::Transfer { direction, .. } => (false, direction == Direction::Write),
-            _ => (false, false),
+            Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => (false, false),
         };
         let connecting = matches!(operation, Operation::Connect { .. });
         let finished = |result| Attempt::Done { result, flags: 0, killed: None };
@@ -134,12 +134,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Accept { at, size, flags, .. } => self.accept(fd, at, size, flags),
             Operation::Connect { at, length, .. } => self.connect(fd, at, length),
             Operation::Shutdown { how, .. } => self.shutdown(fd, how),
-            _ => Err(state("待たせない操作").into()),
+            Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => Err(state("待たせない操作").into()),
         }
     }
 
     /// 受け取りの答えの旗。6.8 は TCP の流れに内容が残っているときだけ知らせる。
-    fn ring_received(&mut self, operation: Operation, fd: i32) -> u32 {
+    fn ring_received(&self, operation: Operation, fd: i32) -> u32 {
         let receives = matches!(operation, Operation::Message { sending, .. } if sending.receives());
         if receives && self.internet_stream(fd) && self.disk.files.queued(fd).is_some_and(|queued| queued > 0) { MORE_TO_RECEIVE } else { 0 }
     }
