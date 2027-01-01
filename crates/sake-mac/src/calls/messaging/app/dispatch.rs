@@ -85,6 +85,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Method::Window(method) => self.window(messaging, this, method, value)?,
             Method::View(method) => self.view(messaging, this, method, value)?,
             Method::Menu(method) => return self.menu_call(messaging, cpu, method),
+            Method::Screen(method) => return self.screen_call(messaging, cpu, method),
             Method::Array(method) => {
                 let array = app(messaging)?.arrays.get(&this).ok_or_else(receiver)?;
                 match method {
