@@ -1,6 +1,6 @@
 /*
- * comctl32 の PropertySheetA の、ページのタブのアイコンの指定 (PSP_USEHICON と、読めない PSP_USEICONID) を
- * 問うゲスト。シートの題名の欄のアイコン、タブの像の並びと見出しの像の番号、見出しの長方形、ページの位置を書く。
+ * comctl32 の PropertySheetA の、ページのタブのアイコンの指定 (PSP_USEHICON と PSP_USEICONID) を
+ * 問うゲスト。資源の組は guest/sheetpageicon.rc (100 は 16x16 と 32x32、102 は 32x32 だけ)。シートの題名の欄のアイコン、タブの像の並びと見出しの像の番号、見出しの長方形、ページの位置を書く。
  */
 #define OUT_HELD 0x10000
 #include "out.h"
@@ -171,6 +171,10 @@ void entry(void) {
     run("second page", 0, 0, PSP_USEHICON, OWN);
     run("both pages", PSP_USEHICON, OWN, PSP_USEHICON, OWN);
     run("page missing name", PSP_USEICONID, stock, 0, 0);
+    run("page name", PSP_USEICONID, (const void *)100, 0, 0);
+    run("both names", PSP_USEICONID, (const void *)100, PSP_USEICONID, (const void *)102);
+    run("handle and name", PSP_USEHICON, OWN, PSP_USEICONID, (const void *)100);
+    run("same name", PSP_USEICONID, (const void *)100, PSP_USEICONID, (const void *)100);
     put("sheetpageicon: end\r\n");
     put_held();
     ExitProcess(42);

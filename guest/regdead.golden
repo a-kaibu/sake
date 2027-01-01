@@ -1,0 +1,105 @@
+all.query answer=0x000003fa type=0x00000000 size=0x00000008 data=0x0000005a
+all.query.w answer=0x000003fa type=0x00000000 size=0x00000000
+all.enum.value answer=0x000003fa type=0xeeeeeeee size=0x00000008 length=0x00000008 name=0x0000005a
+all.enum.value.w answer=0x000003fa type=0x00000000 size=0x00000008 length=0x00000008 name=0x0000005a
+all.enum.key answer=0x000003fa name=0x0000005a
+all.enum.key.ex answer=0x000003fa length=0x00000008 class=0x00000008 name=0x0000005a written=0x00000000
+all.enum.key.ex.w answer=0x000003fa length=0x00000008 class=0x00000000 name=0x0000005a
+all.info answer=0x000003fa class=0x00000000 first=0x0000005a keys=0x00000000 longest=0x00000000 values=0x00000000 low=0x00000000 high=0x00000000
+all.default answer=0x000003fa size=0x00000008 data=0x0000005a
+all.default.under answer=0x000003fa size=0x00000008
+all.get answer=0x000003fa type=0x00000000 size=0x00000008
+name at=0x00000000
+ open.ex answer=0x000003fa handle=0x00000000
+ open answer=0x00000000 handle=0x00000003
+ create.ex answer=0x000003fa handle=0x00000000
+ create.ex disposition=0xeeeeeeee
+ create answer=0x000003f2 handle=0x00000002
+name at=0x00000001
+ open.ex answer=0x000003fa handle=0x00000000
+ open answer=0x000003fa handle=0x00000000
+ create.ex answer=0x000003fa handle=0x00000000
+ create.ex disposition=0xeeeeeeee
+ create answer=0x000003fa handle=0x00000000
+name at=0x00000002
+ open.ex answer=0x000003fa handle=0x00000000
+ open answer=0x00000000 handle=0x00000003
+ create.ex answer=0x000003f2 handle=0x00000002
+ create.ex disposition=0xeeeeeeee
+ create answer=0x000003f2 handle=0x00000002
+open.ex.w.empty answer=0x000003fa handle=0x00000000
+all
+ set answer=0x000003fa
+ set.default answer=0x000003fa
+ set.default.under answer=0x000003fa
+ delete.value answer=0x000003fa
+ delete.value.none answer=0x000003fa
+ delete.key.under answer=0x000003fa
+ delete.key.self answer=0x000003fa
+ delete.tree answer=0x000003fa
+ delete.tree.under answer=0x000003fa
+ flush answer=0x000003fa
+reader.query answer=0x000003fa type=0x00000000 size=0x00000008 data=0x0000005a
+reader.query.w answer=0x000003fa type=0x00000000 size=0x00000000
+reader.enum.value answer=0x000003fa type=0xeeeeeeee size=0x00000008 length=0x00000008 name=0x0000005a
+reader.enum.value.w answer=0x000003fa type=0x00000000 size=0x00000008 length=0x00000008 name=0x0000005a
+reader
+ set answer=0x00000005
+ set.default answer=0x00000005
+ set.default.under answer=0x000003fa
+ delete.value answer=0x00000005
+ delete.value.none answer=0x00000005
+ delete.key.under answer=0x000003fa
+ delete.key.self answer=0x000003fa
+ delete.tree answer=0x000003fa
+ delete.tree.under answer=0x000003fa
+ flush answer=0x000003fa
+writer.query answer=0x00000005 type=0x00000000 size=0x00000008 data=0x0000005a
+writer.query.w answer=0x00000005 type=0x00000000 size=0x00000000
+writer.enum.value answer=0x00000005 type=0xeeeeeeee size=0x00000008 length=0x00000008 name=0x0000005a
+writer.enum.value.w answer=0x00000005 type=0x00000000 size=0x00000008 length=0x00000008 name=0x0000005a
+writer.enum.key answer=0x00000005 name=0x0000005a
+writer.enum.key.ex answer=0x00000005 length=0x00000008 class=0x00000008 name=0x0000005a written=0x00000000
+writer.enum.key.ex.w answer=0x00000005 length=0x00000008 class=0x00000000 name=0x0000005a
+writer.info answer=0x00000005 class=0x00000000 first=0x0000005a keys=0x00000000 longest=0x00000000 values=0x00000000 low=0x00000000 high=0x00000000
+writer.default answer=0x00000005 size=0x00000008 data=0x0000005a
+writer.default.under answer=0x000003fa size=0x00000008
+writer.get answer=0x00000005 type=0x00000000 size=0x00000008
+control.query answer=0x00000005 type=0x00000000 size=0x00000008 data=0x0000005a
+control.query.w answer=0x00000005 type=0x00000000 size=0x00000000
+control.enum.value answer=0x00000005 type=0xeeeeeeee size=0x00000008 length=0x00000008 name=0x0000005a
+control.enum.value.w answer=0x00000005 type=0x00000000 size=0x00000008 length=0x00000008 name=0x0000005a
+control
+ set answer=0x00000005
+ set.default answer=0x00000005
+ set.default.under answer=0x000003fa
+ delete.value answer=0x00000005
+ delete.value.none answer=0x00000005
+ delete.key.under answer=0x000003fa
+ delete.key.self answer=0x000003fa
+ delete.tree answer=0x000003fa
+ delete.tree.under answer=0x000003fa
+ flush answer=0x000003fa
+live.writer.query answer=0x00000005 type=0x00000000 size=0x00000008 data=0x0000005a
+live.writer.query.w answer=0x00000005 type=0x00000000 size=0x00000000
+live.writer.enum.value answer=0x00000005 type=0xeeeeeeee size=0x00000008 length=0x00000008 name=0x0000005a
+live.writer.enum.value.w answer=0x00000005 type=0x00000000 size=0x00000008 length=0x00000008 name=0x0000005a
+live.writer.enum.key answer=0x00000005 name=0x0000005a
+live.writer.enum.key.ex answer=0x00000005 length=0x00000008 class=0x00000008 name=0x0000005a written=0x00000000
+live.writer.enum.key.ex.w answer=0x00000005 length=0x00000008 class=0x00000000 name=0x0000005a
+live.writer.info answer=0x00000005 class=0x00000000 first=0x0000005a keys=0x00000000 longest=0x00000000 values=0x00000000 low=0x00000000 high=0x00000000
+live.writer.default answer=0x00000005 size=0x00000008 data=0x0000005a
+live.writer.default.under answer=0x00000002 size=0x00000008
+live.writer.get answer=0x00000005 type=0x00000000 size=0x00000008
+recreated.query answer=0x000003fa type=0x00000000 size=0x00000008 data=0x0000005a
+recreated.query.w answer=0x000003fa type=0x00000000 size=0x00000000
+recreated.enum.value answer=0x000003fa type=0xeeeeeeee size=0x00000008 length=0x00000008 name=0x0000005a
+recreated.enum.value.w answer=0x000003fa type=0x00000000 size=0x00000008 length=0x00000008 name=0x0000005a
+recreated.set answer=0x000003fa
+new.query answer=0x00000002 type=0x00000000 size=0x00000008 data=0x0000005a
+new.query.w answer=0x00000002 type=0x00000000 size=0x00000000
+new.enum.value answer=0x00000103 type=0xeeeeeeee size=0x00000008 length=0x00000008 name=0x0000005a
+new.enum.value.w answer=0x00000103 type=0x00000000 size=0x00000008 length=0x00000008 name=0x0000005a
+close answer=0x00000000
+close.again answer=0x00000006
+regdead: end

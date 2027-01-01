@@ -20,6 +20,8 @@ pub struct Block {
     pub insts: usize,
     /// 命令が占めるバイト数 (書き換えの検出の範囲)。
     pub bytes: u32,
+    /// `bytes` の外の、挟んだ呼び出し先の範囲 (書き換えの検出に足す)。
+    pub callees: Vec<crate::abi::Span>,
     /// module。
     pub wasm: Vec<u8>,
     /// 領域にまとめたブロックの先頭 (入口を除く)。まとめていなければ空。
@@ -125,5 +127,5 @@ pub fn translate<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, profile: Tar
     if insts.is_empty() {
         return None;
     }
-    Some(Block { start: eip, end: at, insts: insts.len(), bytes, wasm: emit::module(head, &insts, at), joined: Vec::new(), sync: crate::abi::Sync::INTEGER })
+    Some(Block { start: eip, end: at, insts: insts.len(), bytes, callees: Vec::new(), wasm: emit::module(head, &insts, at), joined: Vec::new(), sync: crate::abi::Sync::INTEGER })
 }

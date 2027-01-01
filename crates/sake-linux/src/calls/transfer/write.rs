@@ -25,7 +25,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u32, Address, u64) -> Result<u64, Failure>)]
     pub(in crate::calls) fn write_vector(&mut self, descriptor: u32, at: Address, count: u64) -> Result<u64, Failure> {
         let pieces = self.pieces(descriptor, at, count)?;
-        if asked(&pieces) == 0 && self.disk.files.counts(descriptor.cast_signed()) {
+        if asked(&pieces) == 0 && self.disk.files.adds(descriptor.cast_signed()) {
             return Ok(0);
         }
         self.write(descriptor, &pieces)
