@@ -6244,6 +6244,12 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "avrttasks"
+about = "時間を守る仕事の、Pro Audio と Audio の他の登録のある名前の優先度を確かめるゲスト (`guest/avrttasks.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "avrtset"
 about = "時間を守る仕事のスレッドの優先度 (avrt の AvSetMmThreadCharacteristicsA・AvRevertMmThreadCharacteristics)を確かめるゲスト (`guest/avrtset.c`)。"
 golden = true
