@@ -1,5 +1,6 @@
 //! 整数の演算、並べ替え、移動の形。
 
+use super::Sse3;
 use crate::ieee::Size;
 use crate::state::RegBits;
 use super::{Float, Lanes, Sse, Xmm};
@@ -149,6 +150,8 @@ pub enum Binary {
     Shift(Shift, Lane),
     /// 即値で欄を選ぶ並べ替え。
     Shuffle(Shuffle, u8),
+    /// SSE3 の演算。
+    Sse3(Sse3),
 }
 
 impl Binary {
@@ -169,6 +172,7 @@ impl Binary {
             | Binary::Mix(_)
             | Binary::Shift(..)
             | Binary::Shuffle(..) => 16,
+            Binary::Sse3(op) => op.bytes(),
         }
     }
 
@@ -187,6 +191,7 @@ impl Binary {
             Binary::Mix(op) => Sse::Mix { op, dst, src },
             Binary::Shift(op, lane) => Sse::Shift { op, lane, dst, count: Count::Xmm(src) },
             Binary::Shuffle(kind, order) => Sse::Shuffle { kind, order, dst, src },
+            Binary::Sse3(op) => Sse::Sse3 { op, dst, src },
         }
     }
 }

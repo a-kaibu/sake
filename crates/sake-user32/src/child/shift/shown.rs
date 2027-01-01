@@ -25,6 +25,22 @@ pub(crate) fn repaints(user: &User, hwnd: Hwnd, old: Rect) -> Option<Hwnd> {
     user.parent_of(hwnd).filter(|parent| !(framed && super::super::clips_children(user, hwnd) || empty || user.dirty(*parent) && super::super::clips_children(user, *parent)))
 }
 
+/// ウィンドウ `hwnd` をその場で消さないか: 子を切り抜かない先祖に描き直し待ちがあれば、その先祖の WM_PAINT の後で描く
+/// (Windows 実機 guest/movedirty.golden の nested)。子を切り抜く先祖の待ちは子を描かないので数えない。
+///
+/// # 契約
+/// - 後: 上の形の先祖があれば真 @test(sake::guests movedirty::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
+pub(crate) fn deferred(user: &User, hwnd: Hwnd) -> bool {
+    let mut at = hwnd;
+    while let Some(parent) = user.parent_of(at) {
+        if user.dirty(parent) && !super::super::clips_children(user, parent) {
+            return true;
+        }
+        at = parent;
+    }
+    false
+}
+
 /// 大きさを変えずに `old` から動かす子の段。`changed` は WM_WINDOWPOSCHANGED の段。
 ///
 /// # 契約
@@ -35,8 +51,11 @@ pub(crate) fn slid(user: &User, (hwnd, parent): (Hwnd, Hwnd), old: Rect, changed
     let mut steps = vec![Step::Effect(Effect::Slide(hwnd))];
     let shows = !user.iconics.minimized(parent);
     if shows {
-        steps.extend([Step::Effect(Effect::Resized { hwnd, old, waited: user.dirty(hwnd) }), super::super::erase(parent)]);
-        if exposure::outside(user, parent, old)? {
+        steps.push(Step::Effect(Effect::Resized { hwnd, old, waited: user.dirty(hwnd) }));
+        if !deferred(user, parent) {
+            steps.push(super::super::erase(parent));
+        }
+        if exposure::outside(user, parent, old)? && !deferred(user, hwnd) {
             let frame = Send { hwnd, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::FramePainted(hwnd) };
             steps.extend([Step::Effect(Effect::Framed(hwnd)), Step::Send(frame), super::super::erase(hwnd)]);
         }
@@ -63,10 +82,10 @@ pub(crate) fn resized(user: &User, (hwnd, parent): (Hwnd, Hwnd), (old, new): (Re
     if shows {
         let client = area(user.window(parent.0).ok_or(state("親のウィンドウが無い"))?.client());
         let differs = combine_scanline(&[area(old)], &[area(new)], Mode::Xor);
-        if !differs.intersect(client).is_empty() {
+        if !differs.intersect(client).is_empty() && !deferred(user, parent) {
             steps.push(super::super::erase(parent));
         }
-        if repaints_child(user, hwnd, parent, (old, new))? {
+        if repaints_child(user, hwnd, parent, (old, new))? && !deferred(user, hwnd) {
             let mut painted = crate::reshape::repaint(hwnd, false);
             painted.insert(1, Step::Effect(Effect::Framed(hwnd)));
             steps.extend(painted);

@@ -11,7 +11,7 @@ use super::Latch;
 use crate::common::INVALIDCALL;
 use crate::common::table::Table;
 use crate::d3d8::cases::D3d8Case;
-use crate::d3d8::image::{Manner, POOL_SYSTEMMEM, Shape, Span};
+use crate::d3d8::image::{Manner, POOL_MANAGED, POOL_SYSTEMMEM, Shape, Span};
 use crate::d3d8::query::{Pictured, Textured};
 use crate::d3d8::texture::{Mips, Subresource};
 use crate::d3d8::update::Layout;
@@ -105,11 +105,11 @@ pub(in crate::d3d8) fn read_span(guest: &mut Guest<'_>, part: Va, shape: Shape, 
 ///
 /// # 契約
 /// - 拒む: テクスチャでなければ止まる
-/// - 後: SYSTEMMEM のテクスチャの (立方体なら面ごとの) 初めの段なら、範囲の段の中の部分を足した。他は何も変えない @test(super::tests::only_system_memory_first_levels_are_marked)
+/// - 後: SYSTEMMEM か MANAGED のテクスチャの (立方体なら面ごとの) 初めの段なら、範囲の段の中の部分を足した。他は何も変えない @test(super::tests::only_copied_first_levels_are_marked)
 pub(in crate::d3d8) fn touch<K: Latching>(objects: &mut Table<K>, texture: u32, index: usize, span: &Span) -> Result<(), Halt> {
     let mips = mips(objects, texture)?;
     let kind = &mut objects.get_mut(&texture).ok_or_else(not_object)?.kind;
-    let Some(first) = kind.level_shape(0).filter(|shape| shape.pool == POOL_SYSTEMMEM) else {
+    let Some(first) = kind.level_shape(0).filter(|shape| matches!(shape.pool, POOL_SYSTEMMEM | POOL_MANAGED)) else {
         return Ok(());
     };
     let marks = kind.marks().ok_or_else(not_object)?;

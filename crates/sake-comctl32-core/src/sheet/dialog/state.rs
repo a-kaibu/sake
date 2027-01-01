@@ -109,6 +109,8 @@ pub struct Slot {
     pub copy: u32,
     /// ページのウィンドウ。作る前は 0。
     pub window: u32,
+    /// PSM_CHANGED で変わったとされ、適用も PSM_UNCHANGED もされていないか。
+    pub changed: bool,
     /// シートの中の置き場へ置いたか。前もって作ったページは、初めて見せる時に置く。
     pub placed: bool,
 }
@@ -150,6 +152,10 @@ pub struct Open {
     pub switching: bool,
     /// 切り替えで隠し、次のシートの WM_PAINT で WM_NCPAINT を送るページ。無ければ 0。
     pub hidden: u32,
+    /// PSM_RESTARTWINDOWS か PSM_REBOOTSYSTEM で求められた、閉じる時の答え。求められていなければ 0。
+    pub restart: u32,
+    /// 今の適用は PSM_APPLY が頼んだものか。適用のボタンと違い、適用の後の知らせを送らず TRUE を答える。
+    pub asked: bool,
 }
 
 /// ページへ知らせを送っているシート。
