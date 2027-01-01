@@ -8,7 +8,7 @@ use sake_winapi::step::Operation;
 use super::messages::{
     ID_PSREBOOTSYSTEM, ID_PSRESTARTWINDOWS, IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_ADDPAGE, PSM_APPLY, PSM_INSERTPAGE, PSM_REMOVEPAGE, PSM_CANCELTOCLOSE, PSM_CHANGED, PSM_GETTABCONTROL, PSM_QUERYSIBLINGS, PSM_REBOOTSYSTEM, PSM_RESTARTWINDOWS, PSM_SETCURSELID, PSM_SETFINISHTEXTA, PSM_SETFINISHTEXTW, PSM_SETTITLEA, PSM_SETTITLEW, PSM_UNCHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
 };
-use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, pagelist, placing, posted, premature, refused, stepping, switching, words};
+use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, icon, pagelist, placing, posted, premature, refused, stepping, switching, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::wizard::{BACK_ID, FINISH_ID, NEXT_ID};
 
@@ -26,11 +26,11 @@ impl Operation for SheetProc {
         let (hwnd, value, pointer) = (hwnd.0, sake_num::low_word(wparam.0), sake_num::low_word(lparam.0));
         match number.0 {
             WM_INITDIALOG => {
-                let [instance, caption, callback, page, list, pages, wide, start, larger, apply, owned, templates, resources, parent, options, help] = words::<16>(&mut state.guest, pointer)?;
+                let [instance, caption, callback, page, list, pages, wide, start, larger, apply, owned, templates, resources, parent, options, help, icon] = words::<17>(&mut state.guest, pointer)?;
                 // 閉じた後にシートを引けるように、欄の始め (読み終えた hInstance) にウィンドウを置く。
                 state.guest.write(Va::new(pointer), &hwnd.to_le_bytes()).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
-                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0, apply: apply != 0, owned, templates, resources: resources != 0, parent, options, help: help != 0 };
-                opening::title(&mut state, sheet, hwnd)
+                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0, apply: apply != 0, owned, templates, resources: resources != 0, parent, options, help: help != 0, icon };
+                icon::set(&mut state, sheet, hwnd)
             }
             // 開いているシートの覚えは、閉じた後にページを解き終えてから捨てる。
             WM_DESTROY => done(0),
@@ -117,5 +117,6 @@ pub(super) fn resumed(mut state: Sheets<'_>, next: Next, reply: Told) -> Procedu
         Next::Premature(stage) => premature::resumed(&mut state, stage, reply),
         Next::Posted(stage) => posted::resumed(&state, stage, reply),
         Next::Pages(stage) => pagelist::resumed(&mut state, stage, reply),
+        Next::Icon(stage) => icon::resumed(&mut state, stage, reply),
     }
 }

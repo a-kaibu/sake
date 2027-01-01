@@ -5,7 +5,7 @@ use sake::run::CodePage;
 use sake::win::api::{Api, api};
 use sake::win::step::ended;
 pub use sake_gdi32_core::ansispan::Measured;
-use sake_gdi32_core::{ansispan, ruler};
+use sake_gdi32_core::{ansispan, ruler, textmetrics};
 pub use sake_gdi32_core::ruler::stock;
 
 use super::tables::lettered;
@@ -42,4 +42,13 @@ pub fn letter(gdi: &Gdi, api: &'static str, dc: u32, code_page: CodePage, unit: 
 /// - 後: [`ruler::size`] の答え @test(sake::guests drawtext::the_default_host_matches_windows)
 pub fn size(gdi: &Gdi, api: &'static str, dc: u32, bytes: &[u8]) -> Result<(i32, i32), End> {
     ruler::size(gdi, dc, bytes).map_err(|halt| ended(api, halt))
+}
+
+/// DC に選んだフォントの tmHeight と tmAveCharWidth ([`textmetrics::line_cell`]。TrueType の登録した書体も答える)。
+///
+/// # 契約
+/// - 拒む: [`textmetrics::line_cell`] の拒むもの
+/// - 後: [`textmetrics::line_cell`] の答え @test(sake::guests tabpaint::the_default_host_matches_windows)
+pub fn line_cell(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
+    textmetrics::line_cell(gdi, dc).map_err(|halt| ended(api, halt))
 }
