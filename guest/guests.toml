@@ -18336,6 +18336,11 @@ tests = "dwfallmap"
 safeseh = false
 
 [[guest]]
+name = "printdc"
+about = "印刷機でない DC への印刷などの関数の答え (`guest/printdc.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+
+[[guest]]
 name = "gdipclp"
 about = "GDI+ の道の切り抜き"
 golden = true

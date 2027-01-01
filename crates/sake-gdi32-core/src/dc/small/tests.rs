@@ -1,14 +1,10 @@
 //! 小さな関数の性質。
 
-use std::num::NonZeroU32;
-
-use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::guest::Guest;
 
 use super::super::Hgdi;
-use super::super::calls::tests::One;
+use super::super::calls::tests::{One, lent};
 
 use super::*;
 use crate::dc::Value;
@@ -19,9 +15,7 @@ fn memory() -> BTreeMap<u32, u8> {
     (AT..AT + 32).map(|at| (at, 0)).collect()
 }
 
-fn lent<'a>(dcs: &'a mut One, memory: &'a mut BTreeMap<u32, u8>) -> Origin<'a> {
-    Origin { dcs, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
-}
+
 
 fn dcs() -> One {
     One(Attributes::new(Hgdi(9)))
