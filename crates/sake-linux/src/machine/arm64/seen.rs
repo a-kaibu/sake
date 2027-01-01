@@ -26,6 +26,11 @@ pub(super) struct Seen {
     pub(super) follows: bool,
     /// 一命令ごとに止まるか。
     pub(super) stepping: bool,
+    /// 直前の再開が一命令ごとの実行か (`TIF_SINGLESTEP`)。止まっても残る。
+    pub(super) armed: bool,
+    /// 次の一命令ごとの実行が、命令を実行せずに止まるか (pstate の SS が落ちている)。一命令ごとに `svc` を越えた後がそうで、
+    /// 一命令ごとの実行を始め直すか、呼び出しをやり直すか、その停止で、元に戻る。
+    pub(super) pending: bool,
     pub(super) rewound: Option<Rewound>,
     /// 追う側が書いた、CPU の持たない pstate のビット (BTYPE・SSBS・DIT・TCO)。
     pub(super) held: u64,
@@ -37,7 +42,7 @@ pub(super) struct Seen {
 
 impl Default for Seen {
     fn default() -> Seen {
-        Seen { number: NO_CALL, original: 0, covered: None, follows: false, stepping: false, rewound: None, held: 0, reserved: [0; 8], written: None }
+        Seen { number: NO_CALL, original: 0, covered: None, follows: false, stepping: false, armed: false, pending: false, rewound: None, held: 0, reserved: [0; 8], written: None }
     }
 }
 
@@ -45,7 +50,13 @@ impl Seen {
     /// 進められる命令の数。一命令ごとに止まるなら 1。走れば、書いた FPSR と FPCR は CPU のものになる。
     pub(super) fn budget(&mut self, left: u64) -> u64 {
         self.written = None;
-        if self.stepping { left.min(1) } else { left }
+        if !self.stepping {
+            left
+        } else if std::mem::take(&mut self.pending) {
+            0
+        } else {
+            left.min(1)
+        }
     }
 
     /// 一命令ごとに止まるか。
@@ -67,5 +78,6 @@ impl Seen {
     pub(super) const fn called(&mut self, number: u32, x0: u64) {
         self.number = number;
         self.original = x0;
+        self.pending = self.stepping;
     }
 }

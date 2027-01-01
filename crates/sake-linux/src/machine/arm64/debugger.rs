@@ -1,8 +1,7 @@
 //! Arm64 のスレッドの、`ptrace` から見た状態 (arch/arm64/kernel/ptrace.c の `struct user_pt_regs` と、
 //! arch/arm64/kernel/signal.c の呼び出しのやり直し)。
 
-use sake_arm64::fp::{Control, Status};
-use sake_arm64::{Nzcv, Size, Vreg};
+use sake_arm64::{Nzcv, Size};
 use sake_linux_core::ptrace::{Layout, Regset, Stop};
 use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::userns::{Global, Ids};
@@ -15,6 +14,7 @@ use crate::run::failure;
 use crate::signals::Cause;
 
 use super::seen::NO_CALL;
+use super::simd::SIMD_BYTES;
 use super::{delivery::x, State};
 
 /// execve の番号。
@@ -43,8 +43,6 @@ const PRIVILEGED: u64 = 0x3DF;
 const CONDITIONS: u64 = 0xF000_0000;
 /// pstate の一命令の実行の印 (SS)。書いても捨てる。
 const SINGLE_STEP: u64 = 1 << 21;
-/// `struct user_fpsimd_state` のバイト数。
-const SIMD_BYTES: usize = 528;
 
 impl State {
     /// レジスタ `number` の値。
@@ -81,34 +79,6 @@ impl State {
             }
         }
         words
-    }
-
-    /// `struct user_fpsimd_state` の像。
-    fn simd(&self) -> Vec<u8> {
-        // (FPSR と FPCR の書いて残るビットは、下の 32 ビットに収まる)
-        let held = [self.cpu.status.register(), self.cpu.control.register()].map(sake_cpu::alu::low32);
-        let words = self.trace.written.absent(Absent::Unset, held);
-        let vectors = (0..32).flat_map(|number| self.cpu.vector(Vreg::new(number)).to_le_bytes());
-        vectors.chain(words.into_iter().flat_map(u32::to_le_bytes)).chain(self.trace.reserved).collect()
-    }
-
-    fn set_simd(&mut self, bytes: &[u8; SIMD_BYTES]) {
-        let (vectors, rest) = bytes.split_at(512);
-        for (number, sixteen) in (0..32).zip(vectors.as_chunks::<16>().0) {
-            self.cpu.set_vector(Vreg::new(number), u128::from_le_bytes(*sixteen));
-        }
-        let (words, reserved) = rest.split_at(8);
-        let mut written = [0; 2];
-        for (slot, four) in written.iter_mut().zip(words.as_chunks::<4>().0) {
-            *slot = u32::from_le_bytes(*four);
-        }
-        for (slot, byte) in self.trace.reserved.iter_mut().zip(reserved) {
-            *slot = *byte;
-        }
-        let [status, control] = written;
-        self.cpu.status = Status::from_register(status.into());
-        self.cpu.control = Control::from_register(control.into());
-        self.trace.written = Some(written);
     }
 
     /// 呼び出しの中の x0 を書いたら、最初の引数 (`orig_x0`) もそれになる。やり直しもこの値で行う。
@@ -222,6 +192,11 @@ impl Debuggee for State {
     }
 
     fn step(&mut self, next: Option<&[u8]>) {
+        // (一命令ごとの実行を始め直すと、SS を立てる)
+        if !self.trace.armed {
+            self.trace.pending = false;
+        }
+        self.trace.armed = next.is_some();
         self.trace.stepping = next.is_some();
         if let Some(value) = self.trace.covered.take() {
             self.write(DIRECTION_REGISTER, value);
@@ -229,6 +204,7 @@ impl Debuggee for State {
     }
 
     fn halting(&mut self, stop: Stop) {
+        self.trace.stepping = false;
         // (Linux の `update_syscall_orig_x0_after_ptrace`: 出の停止と、`siginfo` の無いグループの停止では替えない)
         self.trace.follows = !matches!(stop, Stop::Exit | Stop::Group(_));
         let direction = match stop {
@@ -254,8 +230,10 @@ impl Debuggee for State {
         self.trace.number = NO_CALL;
     }
 
-    fn stepped_call(&self, _: u32, _: Global) -> Cause {
-        // (一般の `user_single_step_report` は、SI_USER で送り主 0 の SIGTRAP を送る)
+    fn stepped_call(&mut self, _: u32, _: Global) -> Cause {
+        // (一般の `user_single_step_report` は、SI_USER で送り主 0 の SIGTRAP を送る。シグナルとして配るので、停止は
+        // `do_signal` の中になる)
+        self.signalling();
         Cause::Sent { process: 0, user: Global::new(0) }
     }
 
@@ -265,11 +243,12 @@ impl Debuggee for State {
 
     fn call_again(&mut self) {
         // (呼び出しの命令には、止まる前に戻した)
-        self.trace.rewound = None;
+        self.trace.pending &= self.trace.rewound.take().is_none();
     }
 
     fn call_rest(&mut self) {
         if self.pending_restart().is_some() {
+            self.trace.pending = false;
             self.write(NUMBER_REGISTER, RESTART_SYSCALL);
         }
     }

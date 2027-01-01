@@ -505,7 +505,7 @@ err ""
 case ptracearm ["stepped"]
 identity 1001 118 3000 2999
 end exit 0
-out "waited 1\nstatus 4991\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 4\nx9 1\nx8 129\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 8\nx9 3\nx8 129\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 12\nx9 3\nx8 172\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 0\npc 16\nx9 3\nx8 172\nsyscallno 172\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 20\nx9 4\nx8 172\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 24\nx9 5\nx8 172\nsyscallno -1\nwaited 1\nstatus 1280\n"
+out "waited 1\nstatus 4991\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 4\nx9 1\nx8 129\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 8\nx9 3\nx8 129\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 12\nx9 3\nx8 172\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 0\npc 16\nx9 3\nx8 172\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 16\nx9 3\nx8 172\nsyscallno -1\nwaited 1\nstatus 1407\ninformation 0\nsigno 5\ncode 2\npc 20\nx9 4\nx8 172\nsyscallno -1\nwaited 1\nstatus 1280\n"
 err ""
 
 case ptracearm ["interrupted"]

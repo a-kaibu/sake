@@ -31,7 +31,6 @@ impl<M: Machine> Processes<M> {
 
     /// `task` を `stop` で止める。
     pub(super) fn trace_stop(task: &mut Task<M::Cpu>, stop: Stop) -> Result<Step, End> {
-        Self::debuggee(&mut task.placed.cpu)?.step(None);
         let Some(tracee) = &mut task.own.trace else { return Err(state("追われていないスレッドが追う側を待つ")) };
         // (PTRACE_SEIZE で追う相手のグループの停止は、PTRACE_EVENT_STOP になる)
         let stop = match stop {

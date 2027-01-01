@@ -229,11 +229,14 @@ impl Debuggee for State {
         self.cpu.set_reg(Reg::Eax, low32(failure(Errno::Interrupted)));
     }
 
-    fn halting(&mut self, _: Stop) {}
+    fn halting(&mut self, _: Stop) {
+        // (止まっている間は、追う側の頼んだ TF を落とす)
+        self.step(None);
+    }
 
     fn signalling(&mut self) {}
 
-    fn stepped_call(&self, thread: u32, user: Global) -> Cause {
+    fn stepped_call(&mut self, thread: u32, user: Global) -> Cause {
         Cause::Trapped { code: AFTER_CALL, process: thread, user }
     }
 

@@ -24,6 +24,7 @@ use crate::signals::{Caught, Cause};
 mod debugger;
 mod delivery;
 mod seen;
+mod simd;
 
 /// CPU の機能の語 (AT_HWCAP): 浮動小数点 (FP)、SIMD (ASIMD)、CRC32、一命令の原子的な読み書き (ATOMICS)。
 const FEATURES: u64 = 1 | 1 << 1 | 1 << 7 | 1 << 8;

@@ -120,14 +120,14 @@ pub trait Debuggee {
     /// 一命令ごとに止まるかを決める。止まるなら `next` は次の命令の始めのバイト。
     fn step(&mut self, next: Option<&[u8]>);
 
-    /// `stop` の停止に入る。
+    /// `stop` の停止に入る。追う側が再開する (`step`) まで、一命令ごとの実行はしない。
     fn halting(&mut self, stop: Stop);
 
     /// シグナルの処理 (Linux の `do_signal`) に入る。Arm64 はここで、中断した呼び出しをやり直す状態に戻してから止まる。
     fn signalling(&mut self);
 
-    /// システムコールの後の一命令ごとの停止の原因。`thread` は止まるスレッド、`user` はその利用者。
-    fn stepped_call(&self, thread: u32, user: Global) -> Cause;
+    /// システムコールの後の一命令ごとの停止に入る。その原因を返す。`thread` は止まるスレッド、`user` はその利用者。
+    fn stepped_call(&mut self, thread: u32, user: Global) -> Cause;
 
     /// 中断した呼び出しの答えがレジスタにあれば、その種類。
     fn interrupted(&self) -> Option<Interrupted>;
