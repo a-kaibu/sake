@@ -1,1 +1,13 @@
 dragbad: start
+first on error=0x00000000
+destroyed on error=0x00000578
+null on error=0x00000578
+unused on error=0x00000578
+broadcast on error=0x00000578
+message only on error=0x00000578
+destroyed off error=0x00000578
+null off error=0x00000578
+unused off error=0x00000578
+broadcast off error=0x00000578
+message only off error=0x00000578
+dragbad: done
