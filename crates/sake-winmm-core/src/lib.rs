@@ -7,8 +7,11 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod answer;
 pub mod code;
+pub mod command;
 pub mod devices;
+pub mod effect;
 pub mod errortext;
 pub mod joystick;
 pub mod mciparams;

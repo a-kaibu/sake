@@ -1357,6 +1357,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-text",
+ "smallvec",
 ]
 
 [[package]]
@@ -2318,6 +2319,7 @@ dependencies = [
  "sake-tablegen",
  "sake-text",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]

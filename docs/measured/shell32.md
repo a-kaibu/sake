@@ -184,10 +184,17 @@
 - 何も問わない呼び出しは 1 と ERROR_INVALID_PARAMETER で、hIcon 0 と空の二つの名前を書く。
 - 無いものは 0 で、何も書かない。最後のエラーは 2 (途中のディレクトリが無ければ 3)。
 - 利用者が登録した拡張子は、型のキーがあれば隠し (`AlwaysShowExt` があれば隠さない)、型の名前が無ければ「拡張子 File」。sake は Software\Classes の下のキーを作らせないので、ゲストは種類を登録できない。
-- 属性 (SHGFI_ATTRIBUTES) の測り: ファイル 0x40400177、読み取り専用 0x40440177、隠し 0x40588177、zip 0x68400177、lnk 0x40410177、空のディレクトリ 0x7280017f、下にディレクトリがあると 0xf280017f、根 0xf080015d。
 - 一覧の番号 (SHGFI_SYSICONINDEX) の測り: テキスト 0x32、ディレクトリ 3、知らない拡張子 0。
 - 実行形式の種類 (SHGFI_EXETYPE): コンソールの PE は 0x4550、ウィンドウの PE は 0x0a004550、PE でないものは 0 (最後のエラーは変えない)、無いものは 0 と 2。
 
+
+## SHGetFileInfoA の属性 (guest/shattr.golden・guest/x64shattr.golden、CI の windows-2025、C: の上)
+
+- SHGFI_ATTRIBUTES は、在るものの SFGAO を書き、hIcon 0 と、問わない名前の欄に空を書く。空の名前は今のディレクトリ。無いものは 0 で何も書かない (2、途中が無ければ 3)。成功の最後のエラーは実行ごとに違う (0、0xea、0x12a)。
+- ファイルは 0x40400177。読み取り専用は 0x40000、隠しは 0x188000、システムは 0x1000 を足す。lnk・url・pif・website は LINK、zip・cab・7z・rar・tar・gz・tgz・bz2・tbz2・xz・txz・zst・tzst は FOLDER と BROWSABLE を足す。library-ms は 0xf8c0007f、search-ms は 0xf8c00077。
+- ディレクトリは 0x7080017f で、隠しのときだけ 0x188000 を足す (読み取り専用とシステムは足さない)。隠しでないディレクトリか書庫のファイルを持てば 0x80000000 を足す。ドライブの根は CANMOVE と CANDELETE が無い (0xf080015d)。
+- SHGFI_USEFILEATTRIBUTES と SHGFI_ATTRIBUTES だけの呼び出しは 1 で属性 0、最後のエラーは 2。表示名か型の名前も問えば最後のエラーは 0。
+- SHGFI_ATTR_SPECIFIED (問う組を dwAttributes で指定する) の答え: 組 0 は 0。他は、拡張子に依らない 0x40000145 (ディレクトリは 0x7080014d、書庫は 0x60000145) と、全ての組の中の問うた立つ所。ただし書庫は問う組が 0x40 か 0x40000000 だけなら FOLDER が無く、問う組が 0x80000 (隠し) だけで隠しでないものは 0。sake はこの旗を `Unsupported` にする。
 
 ## SHGetFileInfoA の実行形式の種類 (guest/shexe.golden)
 
@@ -206,3 +213,7 @@
 - SHGetFolderPath の道筋の種類 2 と 3 は 0 と同じ。SHGetFolderLocation の予約の値 2 は 0 と同じ。
 - ITEMIDLIST の関数の作る指定は、プロセスでその番号の初めての問い合わせなら最後のエラーが 0、以後は ERROR_ALREADY_EXISTS。
 - PER_USER_INIT (0x800) は呼び出しの順で最後のエラーが変わり、フォルダーごとに違う。ITEMIDLIST の関数の CSIDL_FLAG_NO_ALIAS (0x1000) は文書のフォルダーを別の一覧にする。この二つは名前を付けて止める。
+
+## ウィンドウでないハンドルへの DragAcceptFiles (guest/dragbad.golden)
+
+- NULL、破棄した窓、使われていない値、HWND_BROADCAST、HWND_MESSAGE はどれも、下ろすときも立てるときも ERROR_INVALID_WINDOW_HANDLE (1400) を残す。

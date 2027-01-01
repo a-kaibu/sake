@@ -4,30 +4,36 @@ use super::*;
 /// 描く範囲の語の写し。
 ///
 /// # 契約
-/// - 拒む: 画素の間から始まるか終わる範囲なら `None`
+/// - 拒む: 左・上・幅・高さのどれかが有限でなければ `None`
 /// - 後: 語の単精度の値の範囲 @test(sake::guests d3d11draw::the_default_host_matches_windows)
 #[flux_rs::spec(fn([u32; _]) -> Option<Viewport>)]
 #[must_use]
 pub fn viewport(words: [u32; 6]) -> Option<Viewport> {
     let [left, top, width, height, near, far] = words.map(f32::from_bits);
-    [left, top, width, height].iter().all(|edge| edge.fract() == 0.0).then_some(Viewport { corner: [left, top], size: [width, height], depths: [near, far] })
+    [left, top, width, height].iter().all(|edge| edge.is_finite()).then_some(Viewport { corner: [left, top], size: [width, height], depths: [near, far] })
 }
 
 /// 描いてよい列と行: 描く範囲・切り抜き・描く先の重なり。
 ///
+/// 描く範囲の左と上は 256 分の 1 に丸め (ちょうど半分は偶数へ)、中心がそこ以後の画素から始まる。右と下は、足した端を整数に切り捨てた
+/// 画素の手前まで (guest/d3d11fracview.golden)。
+///
 /// # 契約
-/// - 後: 三つの全てに入る画素だけの範囲 @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 後: 三つの全てに入る画素だけの範囲 @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11fracview::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&Viewport, Option<[u32; _]>, &Slab) -> [Range<u16>; _])]
 #[must_use]
 pub fn bounds(view: &Viewport, scissor: Option<[u32; 4]>, surface: &Slab) -> [Range<u16>; 2] {
-    let ([left, top], [width, height]) = (view.corner.map(trunc_i32), view.size.map(trunc_i32));
+    let first_of = |edge: f32| trunc_i32((edge * 256.0).round_ties_even()).saturating_add(127) >> 8;
+    let end_of = |edge: f32, long: f32| trunc_i32((edge + long).floor());
+    let ([x, y], [width, height]) = (view.corner, view.size);
+    let ([left, top], [right, bottom]) = ([x, y].map(first_of), [end_of(x, width), end_of(y, height)]);
     let [first_x, first_y, end_x, end_y] = scissor.map(|scissor| scissor.map(u32::cast_signed)).absent(Absent::Omitted, [0, 0, i32::MAX, i32::MAX]);
-    let span = |start: i32, len: i32, first: i32, end: i32, most: u16| {
+    let span = |start: i32, stop: i32, first: i32, end: i32, most: u16| {
         let kept = |at: i32| short(i64::from(at)).min(most);
-        let start = kept(start.max(first))..kept(start.saturating_add(len).min(end));
+        let start = kept(start.max(first))..kept(stop.min(end));
         start.start..start.end.max(start.start)
     };
-    [span(left, width, first_x, end_x, surface.width), span(top, height, first_y, end_y, surface.height)]
+    [span(left, right, first_x, end_x, surface.width), span(top, bottom, first_y, end_y, surface.height)]
 }
 
 /// 形 `format` の描く先の画素の並び。
@@ -105,7 +111,7 @@ pub const fn depths(format: u32) -> Option<Depths> {
 }
 
 /// 三角形の面の扱い。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Faces {
     /// 塗らない向き。
     pub cull: Cull,
@@ -115,19 +121,20 @@ pub struct Faces {
     pub clips: bool,
     /// 切り抜きの四角を使うか。
     pub scissored: bool,
+    /// 深さの偏りの整数・上限・傾き。刻みは深さの面で決まる。
+    pub bias: Bias,
 }
 
-/// 塗り方の状態の語から、面の扱い。
+/// 塗り方の状態の語と深さの面の形 (深さが無ければ単精度) から、面の扱い。
 ///
 /// # 契約
-/// - 拒む: 線だけの塗り方・深さの偏り・滑らかな線・保守的な塗り方・標本の数を強いる塗り方なら `None`
+/// - 拒む: 線だけの塗り方・滑らかな線・保守的な塗り方・標本の数を強いる塗り方なら `None`
 /// - 後: 状態が無ければ、時計回りを表として裏を消し、手前と奥の外を切る。多重標本の印 (語 8) は、標本が一つの描く先では線の描き方だけを変えるので見ない @test(sake::guests d3d11draw::the_default_host_matches_windows)
 #[must_use]
-pub fn faces(words: Option<&[u32]>) -> Option<Faces> {
+pub fn faces(words: Option<&[u32]>, depths: Depths) -> Option<Faces> {
     let words = words.absent(Absent::Unset, &[3, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
     let at = |at: usize| word(words, at);
-    // 傾きの偏りの -0.0 は 0 と同じ。
-    if words.len() > 11 || at(10) != 0 || at(0) != 3 || at(3) != 0 || at(5) & !SIGN != 0 || at(9) != 0 {
+    if words.len() > 11 || at(10) != 0 || at(0) != 3 || at(9) != 0 {
         return None;
     }
     let counter = at(2) != 0;
@@ -136,7 +143,12 @@ pub fn faces(words: Option<&[u32]>) -> Option<Faces> {
         (2, false) | (3, true) => Cull::Clockwise,
         _ => Cull::Counter,
     };
-    Some(Faces { cull, counter, clips: at(6) != 0, scissored: at(7) != 0 })
+    let bias = Bias { units: at(3).cast_signed(), clamp: f32::from_bits(at(4)), slope: f32::from_bits(at(5)), step: match depths {
+        Depths::Packed => Step::Fine,
+        Depths::Short => Step::Coarse,
+        Depths::Single | Depths::Plain => Step::Floating,
+    } };
+    Some(Faces { cull, counter, clips: at(6) != 0, scissored: at(7) != 0, bias })
 }
 
 /// 標本の命令に合わないもの。

@@ -78,7 +78,7 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Selecting { turn } => {
             let next = slot(state, turn.hwnd, turn.index)?.ok_or_else(pages)?;
             if next.window != 0 {
-                return front(state, turn, next.window, false);
+                return front(state, turn, next.window, !next.placed);
             }
             let [_, flags, _, _, _, _, _, _, callback, _] = page_fields(&mut state.guest, next.copy)?;
             if flags & PSP_USECALLBACK == 0 {
@@ -107,6 +107,9 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Fronted { frame } => {
             if let Some(open) = state.sheets.get_mut(&frame.hwnd) {
                 open.page = frame.page;
+                if let Some(page) = open.pages.iter_mut().find(|page| page.window == frame.page) {
+                    page.placed = true;
+                }
                 open.shown = Some(Frame { after: After::Opening, ..frame });
             }
             activation::activate(Vec::new(), frame)

@@ -4,6 +4,7 @@ use super::resource::Part;
 use sake_num::{Absent, OrAbsent as _};
 use core::ops::Range;
 use sake_raster::fixed3d::Block;
+use sake_raster::shading::bias::{Bias, Step};
 use sake_raster::shading::indices::Width;
 use sake_raster::shading::math::short;
 use sake_raster::shading::mesh::{Cull, Viewport};
@@ -11,7 +12,6 @@ use sake_raster::shading::output::{Compare, Depths, Join, Keep, LogicOp, Merge, 
 use sake_raster::shading::paint::{Field, Pixels, Slab};
 use sake_raster::shading::texture::{Octets, Reach, Reduction, Sampler, Texels, Wide};
 use sake_raster::single::trunc_i32;
-use sake_raster::texel::encode::SIGN;
 mod areas;
 mod coverage;
 pub use self::coverage::alpha_to_coverage;
@@ -293,3 +293,5 @@ mod tests;
 mod blend_tests;
 #[cfg(test)]
 mod volume_tests;
+#[cfg(test)]
+mod view_tests;

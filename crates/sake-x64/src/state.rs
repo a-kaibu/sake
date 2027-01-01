@@ -5,13 +5,16 @@ use sake_save::Save;
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
 use sake_cpu::fpu::Fpu;
+use sake_cpu::segment::Selectors;
 use sake_cpu::sse::Mxcsr;
 
 mod register;
+mod segment;
 mod staged;
 mod width;
 pub use register::{ByteHigh, Reg, RegRef, XmmReg};
 pub use width::Width;
+pub use segment::SegmentLoad;
 pub(crate) use staged::{Core, Vector};
 
 /// `value` が 48 ビットの正準の番地 (ビット 47 から 63 が全て同じ) か。
@@ -46,6 +49,8 @@ pub struct Cpu {
     pub fs_base: u64,
     /// GS の基底。
     pub gs_base: u64,
+    /// セグメントレジスタのセレクタ。FS・GS の番地には基底を使う。
+    pub selectors: Selectors,
     /// 番号の順の XMM レジスタ (小さい順のバイトの 128 ビットの値)。
     xmm: [u128; 16],
     /// SSE の制御と状態のレジスタ。
@@ -142,10 +147,10 @@ impl Cpu {
     /// 全てのレジスタが 0 で、`rip` から始まる状態。
     ///
     /// # 契約
-    /// - 後: 汎用レジスタ・基底・XMM レジスタが 0、RIP が `rip`、フラグと MXCSR が初期値、x87 が FNINIT の後の状態 @test(registers_follow_their_encoding)
+    /// - 後: セレクタが 64 ビットの Windows の値、汎用レジスタ・基底・XMM レジスタが 0、RIP が `rip`、フラグと MXCSR が初期値、x87 が FNINIT の後の状態 @test(registers_follow_their_encoding)
     #[must_use]
     pub const fn new(rip: u64) -> Cpu {
-        Cpu { regs: Bank::new([0; 16]), rip, flags: Flags::INITIAL, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: Mxcsr::INIT, fpu: Fpu::INIT, fpu_high: High::ZERO }
+        Cpu { regs: Bank::new([0; 16]), rip, flags: Flags::INITIAL, fs_base: 0, gs_base: 0, selectors: Selectors::LONG_WINDOWS, xmm: [0; 16], mxcsr: Mxcsr::INIT, fpu: Fpu::INIT, fpu_high: High::ZERO }
     }
 
     /// レジスタの 64 ビットの値。

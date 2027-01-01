@@ -5,6 +5,8 @@ use sake_raster::fixed3d::lines::{Lines, narrow, widened};
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
+
+use super::image::POOL_MANAGED;
 use sake_core::end::Broken;
 
 use super::cases::D3d8Case;
@@ -42,10 +44,12 @@ pub(super) fn load<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, s
 /// # 契約
 /// - 前: `pixels` は形のバイト数 @caller
 /// - 拒む: 無い段か、深度の面か、書けなければ止まる
-/// - 後: 画素を書いて、描画の写しを捨てた @test(tests::stored_pixels_come_back)
+/// - 後: 画素を書いた。MANAGED でなければ描画の写しを捨てた (MANAGED は書き換えた所を次の描画が送る) @test(tests::stored_pixels_come_back)
 pub(super) fn store<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, spot: Spot, pixels: Vec<u8>) -> Result<(), Halt> {
     let (found, _) = latch(objects, spot)?;
-    *found.seen = None;
+    if found.shape.pool != POOL_MANAGED {
+        *found.seen = None;
+    }
     if let Some(kept) = found.host {
         *kept = pixels;
         return Ok(());

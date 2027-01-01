@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::messages::{PSH_HASHELP, PSH_NOCONTEXTHELP, PSP_DLGINDIRECT, PSP_HASHELP, PSP_USECALLBACK, PSP_USETITLE, RT_DIALOG};
+use super::messages::{PSH_HASHELP, PSH_NOCONTEXTHELP, PSP_DLGINDIRECT, PSP_HASHELP, PSP_USECALLBACK, PSP_USETITLE, RT_DIALOG, PSP_PREMATURE, PSP_USEREFPARENT};
 use super::{Export, Procedure, Sheet, Sheets, Told, allocate, call, handles, opening, paging, refused, value, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::{layout, template};
@@ -147,7 +147,7 @@ pub(super) fn framed(state: &mut Sheets<'_>, given: Given, owned: u32) -> Proced
 /// `index` 番目のページのひな形を探す。資源のひな形は FindResource から引き、終われば [`sized`]。
 ///
 /// # 契約
-/// - 拒む: PSP_DLGINDIRECT・PSP_USETITLE・PSP_USECALLBACK・PSP_HASHELP の他の旗
+/// - 拒む: PSP_DLGINDIRECT・PSP_USETITLE・PSP_USECALLBACK・PSP_HASHELP・PSP_USEREFPARENT・PSP_PREMATURE の他の旗
 /// - 後: FindResource か次のページ @test(sake::guests sheetres::the_default_host_matches_windows)
 fn locate(state: &mut Sheets<'_>, place: Place, index: u32) -> Procedure {
     let mut index = index;
@@ -155,7 +155,7 @@ fn locate(state: &mut Sheets<'_>, place: Place, index: u32) -> Procedure {
     while index < place.given.pages {
         let all = handles(&mut state.guest, place.given.list, place.given.pages)?;
         let (_, [_, flags, instance, pointer, ..]) = paging::page_at(state, &all, index)?;
-        if flags & !(PSP_DLGINDIRECT | PSP_USETITLE | PSP_USECALLBACK | PSP_HASHELP) != 0 {
+        if flags & !(PSP_DLGINDIRECT | PSP_USETITLE | PSP_USECALLBACK | PSP_HASHELP | PSP_USEREFPARENT | PSP_PREMATURE) != 0 {
             return Err(refused(Comctl32Case::SheetPageShape));
         }
         place.helped |= flags & PSP_HASHELP != 0;

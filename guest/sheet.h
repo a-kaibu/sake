@@ -44,6 +44,8 @@ static LONG refused_with;
 static HWND sheet, pages[5];
 /* 番号 skipper のページは PSN_SETACTIVE に skip_with を、番号 chooser のページは PSN_QUERYINITIALFOCUS に自分の chosen_id の部品 (0 ならシートの取り消しのボタン) を答える */
 static int skipper = -1, chooser = -1, chosen_id;
+/* PSP_USEREFPARENT のページが数える参照の数 */
+static DWORD counted;
 static LONG skip_with;
 #ifdef SHEET_VARIANTS
 /* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
@@ -179,6 +181,11 @@ static void dump(void) {
     put("\r\n");
     each(sheet, 0);
     EnumChildWindows(sheet, each, 0);
+#ifdef DUMP_REFERENCES
+    put("  references ");
+    number((LONG)counted);
+    put("\r\n");
+#endif
 #ifdef DUMP_SELECTION
     put("  selected ");
     number((LONG)SendMessageA(GetDlgItem(sheet, 12320), 0x130b, 0, 0));
@@ -294,6 +301,13 @@ static void watch_on(int i, HWND hwnd) {
 #ifdef SHEET_VARIANTS
 static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time);
 #endif
+#ifdef SHEET_EXTRA
+/* 300 以上の番号の操作 */
+static void extra(int code);
+/* 0x46c (PSM_QUERYSIBLINGS) を受けた番号 sibling のページは sibling_answer を答える */
+static int sibling = -1;
+static LONG sibling_answer;
+#endif
 
 static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
     int i;
@@ -370,6 +384,12 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     if (message == 0x110) {
         return TRUE;
     }
+#ifdef SHEET_EXTRA
+    if (message == 0x46c && sibling >= 0 && hwnd == pages[sibling]) {
+        SetWindowLongA(hwnd, 0, sibling_answer);
+        return TRUE;
+    }
+#endif
     if (message == 0x4e) {
         i = hwnd == pages[0] ? 0 : hwnd == pages[1] ? 1 : 2;
         SetWindowLongA(hwnd, 0, ((const NOTIFY *)lparam)->code == refused_code ? refused_with : i == veto && ((const NOTIFY *)lparam)->code == -201 ? 1 : i == answer && ((const NOTIFY *)lparam)->code == -200 ? -1 : 0);
@@ -443,7 +463,8 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
         number(IsWindowUnicode(sheet));
         number(IsWindowUnicode(pages[0]));
         number(IsWindowUnicode(GetDlgItem(sheet, 12320)));
-        number(IsWindowUnicode(GetDlgItem(sheet, 1)));
+        /* ウィザードに OK のボタンは無い */
+        number(GetDlgItem(sheet, 1) ? IsWindowUnicode(GetDlgItem(sheet, 1)) : 0);
         put("\r\n");
 #endif
 #ifdef STOP_AT_TICK
@@ -455,6 +476,11 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
         ExitProcess(42);
 #endif
     }
+#ifdef SHEET_EXTRA
+    if (now >= 300) {
+        extra(now - 300);
+    } else
+#endif
     if (now >= 200) {
         /* 押しボタンが押されたのと同じ WM_COMMAND (BN_CLICKED) */
 #ifdef WATCH_CLOSE
@@ -667,6 +693,9 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
         page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), i == 1 && other != NULL ? other : body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};
 #ifdef SHEET_VARIANTS
         page[i].flags = i == 1 && second_flags != 0 ? second_flags : page_flags;
+        if (page[i].flags & 0x40) {
+            page[i].refs = &counted;
+        }
         if (resources) {
             page[i].template_ = (const void *)(DWORD)(resource_base + i);
         }

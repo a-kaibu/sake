@@ -6,6 +6,10 @@ use sake_winapi::error::WinError;
 pub(super) const PSP_DLGINDIRECT: u32 = 0x0001;
 /// PSP_USETITLE。
 pub(super) const PSP_USETITLE: u32 = 0x0008;
+/// PSP_USEREFPARENT。
+pub(super) const PSP_USEREFPARENT: u32 = 0x0040;
+/// PSP_PREMATURE。
+pub(super) const PSP_PREMATURE: u32 = 0x0400;
 /// PSP_USECALLBACK。
 pub(super) const PSP_USECALLBACK: u32 = 0x0080;
 /// RT_DIALOG。
@@ -82,6 +86,34 @@ pub(super) const PSBTN_APPLYNOW: u32 = 4;
 pub(super) const PSM_CHANGED: u32 = 0x0468;
 /// PSM_GETCURRENTPAGEHWND。
 pub(super) const PSM_GETCURRENTPAGEHWND: u32 = 0x0476;
+/// PSM_RESTARTWINDOWS。
+pub(super) const PSM_RESTARTWINDOWS: u32 = 0x0469;
+/// PSM_REBOOTSYSTEM。
+pub(super) const PSM_REBOOTSYSTEM: u32 = 0x046A;
+/// PSM_CANCELTOCLOSE。
+pub(super) const PSM_CANCELTOCLOSE: u32 = 0x046B;
+/// PSM_QUERYSIBLINGS。
+pub(super) const PSM_QUERYSIBLINGS: u32 = 0x046C;
+/// PSM_UNCHANGED。
+pub(super) const PSM_UNCHANGED: u32 = 0x046D;
+/// PSM_APPLY。
+pub(super) const PSM_APPLY: u32 = 0x046E;
+/// PSM_SETTITLEA。
+pub(super) const PSM_SETTITLEA: u32 = 0x046F;
+/// PSM_SETCURSELID。
+pub(super) const PSM_SETCURSELID: u32 = 0x0472;
+/// PSM_SETFINISHTEXTA。
+pub(super) const PSM_SETFINISHTEXTA: u32 = 0x0473;
+/// PSM_GETTABCONTROL。
+pub(super) const PSM_GETTABCONTROL: u32 = 0x0474;
+/// PSM_SETTITLEW。
+pub(super) const PSM_SETTITLEW: u32 = 0x0478;
+/// PSM_SETFINISHTEXTW。
+pub(super) const PSM_SETFINISHTEXTW: u32 = 0x0479;
+/// ID_PSRESTARTWINDOWS。
+pub(super) const ID_PSRESTARTWINDOWS: u32 = 2;
+/// ID_PSREBOOTSYSTEM。
+pub(super) const ID_PSREBOOTSYSTEM: u32 = 3;
 /// PSM_HWNDTOINDEX。
 pub(super) const PSM_HWNDTOINDEX: u32 = 0x0481;
 /// 適用のボタンの番号。

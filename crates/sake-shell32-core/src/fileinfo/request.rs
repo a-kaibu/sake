@@ -49,6 +49,8 @@ pub struct Named {
     pub display: bool,
     /// SHGFI_TYPENAME。
     pub kind: bool,
+    /// SHGFI_ATTRIBUTES。
+    pub attributes: bool,
 }
 
 /// 測った呼び出しの種類。
@@ -64,6 +66,8 @@ pub enum Request {
     Named(Named),
     /// 実行形式の種類 ([`super::exe`])。
     ExeType,
+    /// 属性だけから属性を問う (属性 0 を書き、最後のエラーは ERROR_FILE_NOT_FOUND)。
+    NoAttributes,
 }
 
 /// 呼び出しの引数。
@@ -80,7 +84,7 @@ pub struct Query {
 /// 呼び出し `query` の種類。
 ///
 /// # 契約
-/// - 拒む: アイコンのハンドル・一覧の番号を問う旗、測っていない組の実行形式の種類を問う旗、SHGFI_USEFILEATTRIBUTES の無い SHGFI_ATTRIBUTES、SHGFI_USEFILEATTRIBUTES のときの 0・ディレクトリ・NORMAL でない属性、名前が要るのに空の名前なら `None`
+/// - 拒む: アイコンのハンドル・一覧の番号を問う旗、測っていない組の実行形式の種類を問う旗、SHGFI_USEFILEATTRIBUTES のときの 0・ディレクトリ・NORMAL でない属性、名前が要るのに空の名前なら `None`
 /// - 後: 旗の組の種類 @test(prop_only_the_measured_requests_are_taken) @kani(shell_file_info_request)
 #[must_use]
 pub const fn request(query: Query) -> Option<Request> {
@@ -90,11 +94,14 @@ pub const fn request(query: Query) -> Option<Request> {
     const OPEN: u32 = LOCATED | OPEN_ICON;
     const BY_ATTRIBUTES: u32 = EXE_TYPE | USE_ATTRIBUTES;
     const ALL: u32 = EXE_TYPE | DISPLAY_NAME | TYPE_NAME;
+    const ASKED_ATTRIBUTES: u32 = USE_ATTRIBUTES | ATTRIBUTES;
     match (attributes, flags, empty) {
         (DIRECTORY, LOCATED | SMALL | OPEN, false) => Some(Request::Location(DIRECTORY_ICON)),
         (DIRECTORY, LOCATED, true) => Some(Request::Location(EMPTY_ICON)),
         (0 | DIRECTORY, ICON_LOCATION, false) => Some(Request::Existing),
+        (0, ATTRIBUTES, true) => named(0, ATTRIBUTES),
         _ if empty => None,
+        (0 | DIRECTORY | NORMAL, ASKED_ATTRIBUTES, false) => Some(Request::NoAttributes),
         (0 | DIRECTORY | NORMAL, 0 | USE_ATTRIBUTES, false) | (NORMAL, BY_ATTRIBUTES, false) => Some(Request::Blank),
         (0, EXE_TYPE, false) => Some(Request::ExeType),
         // 名前も問うときは、実行形式の種類の旗は答えを変えない。
@@ -103,9 +110,9 @@ pub const fn request(query: Query) -> Option<Request> {
     }
 }
 
-/// 表示する名前か型の名前を問う旗の組。
+/// 表示する名前か型の名前か属性を問う旗の組。
 const fn named(attributes: u32, flags: u32) -> Option<Request> {
-    if flags & !(USE_ATTRIBUTES | DISPLAY_NAME | TYPE_NAME | ATTRIBUTES) != 0 || flags & (DISPLAY_NAME | TYPE_NAME) == 0 {
+    if flags & !(USE_ATTRIBUTES | DISPLAY_NAME | TYPE_NAME | ATTRIBUTES) != 0 || flags & (DISPLAY_NAME | TYPE_NAME | ATTRIBUTES) == 0 {
         return None;
     }
     let source = if flags & USE_ATTRIBUTES != 0 {
@@ -114,10 +121,8 @@ const fn named(attributes: u32, flags: u32) -> Option<Request> {
             DIRECTORY => Source::Attributes(true),
             _ => return None,
         }
-    } else if flags & ATTRIBUTES != 0 {
-        return None;
     } else {
         Source::File
     };
-    Some(Request::Named(Named { source, display: flags & DISPLAY_NAME != 0, kind: flags & TYPE_NAME != 0 }))
+    Some(Request::Named(Named { source, display: flags & DISPLAY_NAME != 0, kind: flags & TYPE_NAME != 0, attributes: flags & ATTRIBUTES != 0 }))
 }

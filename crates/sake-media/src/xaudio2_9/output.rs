@@ -11,7 +11,8 @@ use sake::win::leaf::Loans;
 use sake::win::{Env, state};
 use sake_xaudio2_core::mix::Piece;
 
-use super::state::{Heard, Xaudio2};
+use super::state::Xaudio2;
+use sake_xaudio2_core::state::Heard;
 
 /// 拍で混ぜた音をホストへ渡す。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32, Vec<Piece>) -> Result<(), End>)]

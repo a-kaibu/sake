@@ -2,6 +2,7 @@
 //!
 //! 装置にも状態にも依らない規則だけを持つ。Direct3D の結び付けは d3d11 が [`paint::Draw`] に写す。
 
+pub mod bias;
 pub mod compute;
 pub mod contents;
 pub mod indices;

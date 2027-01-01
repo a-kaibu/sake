@@ -5,10 +5,12 @@ use sake_cpu::decode::Cursor;
 use sake_cpu::decode::mmx::touches_mm;
 use sake_cpu::decode::sse::Mandatory;
 
+use sake_cpu::segmented::SegReg;
+use crate::inst::Stack;
 use crate::inst::{BitIndex, BitOp, Branch, Count, Op, Place, Rep, Trap, Value};
 use crate::state::{Reg, Width};
 
-use super::mmx::mmx;
+use super::mmx::{mmx, ssse3};
 use super::sse::sse;
 use super::three_byte::escaped;
 use super::{DecodeError, Prefixes, Rm, imm32, modrm, relative};
@@ -75,6 +77,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
             Op::DoubleShift { left: opcode < 0xA8, width: wide, dst: modrm.place(prefixes, wide), src: modrm.full(), count }
         }
         0x10..=0x17 | 0x28..=0x2F | 0x50..=0x76 | 0x78..=0x7F | 0xAE | 0xC2 | 0xC4..=0xC6 | 0xD0..=0xFE => Op::Sse(sse(cur, prefixes, prefix, opcode)?),
+        0x38 | 0x3A if prefix == Mandatory::None => ssse3(cur, prefixes, opcode)?,
         0x38 | 0x3A => Op::Sse(escaped(cur, prefixes, prefix, opcode)?),
         0xAF => {
             let modrm = modrm(cur, prefixes)?;
@@ -118,6 +121,10 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
                 _ => return Err(DecodeError::Unsupported),
             }
         }
+        0xA0 => Op::Stack(Stack::PushSelector { width: prefixes.stack(), src: SegReg::Fs }),
+        0xA1 => Op::Stack(Stack::PopSelector { width: prefixes.stack(), dst: SegReg::Fs }),
+        0xA8 => Op::Stack(Stack::PushSelector { width: prefixes.stack(), src: SegReg::Gs }),
+        0xA9 => Op::Stack(Stack::PopSelector { width: prefixes.stack(), dst: SegReg::Gs }),
         // 0x66 つきの BSWAP の結果は定義されていない。
         0xC8..=0xCF => {
             if wide == Width::W16 {
@@ -134,9 +141,9 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
         | 0x30
         | 0x32..=0x3F
         | 0x77
-        | 0xA0
-        | 0xA1
-        | 0xA6..=0xAA
+        | 0xA6
+        | 0xA7
+        | 0xAA
         | 0xB2
         | 0xB4
         | 0xB5

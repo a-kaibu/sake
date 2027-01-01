@@ -16,7 +16,9 @@ use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
 use sake_x64::decode::{DecodeError, decode};
 use sake_x64::exec::{Exit, step};
 use sake_x64::inst::sse::{Binary, Sse};
-use sake_x64::inst::{AddrSize, Base, Branch, Count, Inst, MemRef, Op, Place, Rep, Seg, Stack, StrOp, Target, Trap, Value};
+use sake_cpu::segment::loads_in_long_mode;
+use sake_cpu::segmented::SegReg;
+use sake_x64::inst::{AddrSize, Base, Branch, Count, Inst, MemRef, Op, Place, Rep, Seg, SelectorMove, Stack, StrOp, Target, Trap, Value};
 use sake_x64::{Cpu, High, Reg, Width, XmmReg, canonical};
 use crate::PAGE;
 use crate::sail::{Sail, Vendor};
@@ -34,6 +36,8 @@ use peer::{differs_by_cpu, known};
 
 /// 一つの試験で比べる命令の数。
 const CASES: u64 = 400_000;
+/// ptrace で与えて比べるセグメントレジスタ。
+const LOADED: [SegReg; 4] = [SegReg::Ds, SegReg::Es, SegReg::Fs, SegReg::Gs];
 /// 比べるフラグ: 状態、DF、NT、AC、ID。TF は一命令ずつ進めるために OS が使い、IF と RF は利用者のものでない。
 const COMPARED: u32 = Flags::STATUS | Flags::DF | 1 << 14 | 1 << 18 | 1 << 21;
 
@@ -143,10 +147,34 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         before.flags = before.flags.with(sake_cpu::Masked { mask: KEPT, value: kept });
         model.set_code(&bytes);
         traced.page(0)[..bytes.len()].copy_from_slice(&bytes);
+        // POP で読み込むセレクタは、半分は表の番号の近くから選ぶ。
+        if let Ok(Inst { op: Op::Stack(Stack::PopSelector { .. }), .. }) = inst
+            && let Some(at) = DATA.offset(before.reg(Reg::Rsp))
+            && at + 8 <= DATA.len
+            && rng.0.chance()
+        {
+            let value = rng.below(0x90).to_le_bytes();
+            model.0[1][at..at + 8].copy_from_slice(&value);
+            traced.page(1)[at..at + 8].copy_from_slice(&value);
+        }
 
         let mut ours = before;
         let answer = step(&mut ours, &mut model);
-        let Some(want) = stop(answer.err()) else { continue };
+        let want = match answer {
+            // 記述子の表を調べて終える (Linux の実行の統括と同じ)。
+            Err(Exit::LoadSegment(load)) => {
+                if loads_in_long_mode(load.register(), load.selector()) {
+                    let _: Option<Trap> = ours.load_segment(load);
+                    Stop::Done
+                } else {
+                    Stop::Protection
+                }
+            }
+            other => match stop(other.err()) {
+                Some(want) => want,
+                None => continue,
+            },
+        };
         if matches!(want, Stop::Page(addr) if traced.owns(addr)) {
             continue;
         }
@@ -157,6 +185,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
             flags: u64::from(before.flags.bits()),
             fs_base: before.fs_base,
             gs_base: before.gs_base,
+            selectors: LOADED.map(|sreg| before.selectors.get(sreg)),
             xmm: XMM.map(|reg| before.xmm(XmmReg::from_bits(reg))),
             mxcsr: before.mxcsr.get(),
             x87: x87_state(&before),
@@ -197,10 +226,11 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         }
         let same_flags = (flags ^ ours.flags.bits()) & compared_flags == 0;
         let same_memory = (0..MAPS.len()).all(|index| traced.page(index) == model.0[index]);
+        let same_selectors = peer.model() || native.selectors == LOADED.map(|sreg| ours.selectors.get(sreg)) && (native.fs_base, native.gs_base) == (ours.fs_base, ours.gs_base);
         let same_stop = peer.accepts(inst.ok().map(|inst| inst.op), &bytes, got, want);
-        if !(same_stop && same_regs && same_simd && same_x87 && same_flags && same_memory) {
+        if !(same_stop && same_regs && same_simd && same_x87 && same_flags && same_memory && same_selectors) {
             let name = inst.map_or_else(|error| format!("{error:?}"), |inst| format!("{:?}", inst.op).chars().take_while(char::is_ascii_alphanumeric).collect());
-            let kind = format!("{name} 理由 {same_stop} レジスタ {same_regs} SSE {same_simd} x87 {same_x87} フラグ {same_flags} メモリ {same_memory}");
+            let kind = format!("{name} 理由 {same_stop} レジスタ {same_regs} SSE {same_simd} x87 {same_x87} フラグ {same_flags} メモリ {same_memory} セグメント {same_selectors}");
             found.entry(kind).or_insert_with(|| {
                 format!("{bytes:02x?}\n  {inst:x?}\n  前 {before:x?}\n  sake {want:x?} {ours:x?}\n  CPU  {got:x?} {native:x?}\n  フラグの差 {:#x}", (flags ^ ours.flags.bits()) & compared_flags)
             });

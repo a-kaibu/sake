@@ -74,3 +74,12 @@ fn a_date_counts_from_2001() {
     assert_eq!(parse(b"<date>2001-01-02T00:00:01Z</date>"), Ok(Value::Date(86401f64.to_bits())));
     assert_eq!(calendar::broken_down(978_307_200).map(|tm| (tm.year, tm.month, tm.day)), Some((101, 0, 1)));
 }
+
+proptest! {
+    /// 物の番号はバイナリの形だけにある。
+    #[test]
+    fn an_object_number_reads_back(at in any::<u64>()) {
+        let value = Value::Array(vec![Value::Uid(at)]);
+        prop_assert_eq!(parse(&writing::binary(&value)), Ok(value));
+    }
+}

@@ -64,6 +64,8 @@ jobs:
       chosen-trials: ${{ steps.jobs.outputs.chosen-trials }}
       chosen-stages: ${{ steps.jobs.outputs.chosen-stages }}
       kikizake: ${{ steps.jobs.outputs.kikizake }}
+      # 走らせる照合のスイート (空は全て)。
+      kikizake-suites: ${{ steps.jobs.outputs.kikizake-suites }}
       cross: ${{ steps.jobs.outputs.cross }}
       stages: ${{ steps.jobs.outputs.stages }}
       oracle: ${{ steps.jobs.outputs.oracle }}
@@ -164,9 +166,10 @@ jobs:
           host: true
 
   test-wasm:
-    # host の途中結果に wasm32 は無い。試験の組ごとに一から作らず、main の wasm の途中結果から一度だけ作る。
+    # host の途中結果に wasm32 は無い。試験の組ごとに一から作らず、main の wasm の途中結果から一度だけ作る。組が一つなら、試験のジョブが
+    # 自分で作る: 先のジョブを待つと、順番待ちが二回になる (PR の run の順番待ちの中央値は 3 分、直近1日の 256 本の計測)。
     needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true' && needs.scope.outputs.test-node == 'true'
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true' && needs.scope.outputs.test-node == 'true' && needs.scope.outputs.test-shares != '[1]'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -439,7 +442,10 @@ jobs:
     # 動かす (`sake-ci scope`。全ては毎朝の run)。
     name: trials
     needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && (needs.scope.outputs.trials == 'true' || needs.scope.outputs.kikizake == 'true' || needs.scope.outputs.stages == 'true')
+    # main の毎時の run (ready でない) は、照合だけを走らせる。
+    if: >-
+      github.event.action != 'closed' && needs.scope.outputs.checked == 'true' &&
+      (needs.scope.outputs.kikizake == 'true' || (needs.scope.outputs.ready == 'true' && (needs.scope.outputs.trials == 'true' || needs.scope.outputs.stages == 'true')))
     runs-on: ubuntu-24.04
     # 題名の画面の前までに約 15 分、題名の画面に 1 本の上限 20 分と少し。
     timeout-minutes: 45
@@ -480,27 +486,29 @@ jobs:
         run: sake-ci fonts
       - name: Windows の記録と sake の照合
         if: needs.scope.outputs.kikizake == 'true'
-        run: sake-ci kikizake target/kikizake-src
+        env:
+          SUITES: ${{ needs.scope.outputs.kikizake-suites }}
+        run: sake-ci kikizake target/kikizake-src $SUITES
       - name: 継続ベンチ
-        if: "!cancelled() && needs.scope.outputs.chosen-trials != ''"
+        if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-trials != ''"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHOSEN: ${{ needs.scope.outputs.chosen-trials }}
         run: read -ra chosen <<< "$CHOSEN" && target/release/sake-trials bench "${chosen[@]}"
       - name: 実行器どうしの比較
         # 命令の実行を変えたときと毎朝だけ。PR と main の毎時の run は頭の 4 分の 1、毎朝と手で起動した run は全て。
-        if: "!cancelled() && needs.scope.outputs.chosen-trials != '' && needs.scope.outputs.cross == 'true'"
+        if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-trials != '' && needs.scope.outputs.cross == 'true'"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHOSEN: ${{ needs.scope.outputs.chosen-trials }}
           HEAD: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || github.event.schedule == '7 * * * *') && 4 || 1 }}
         run: read -ra chosen <<< "$CHOSEN" && target/release/sake-trials cross --head "$HEAD" "${chosen[@]}"
       - name: 題名の画面を動かす sake
-        if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
+        if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-stages != ''"
         run: rustup target add wasm32-unknown-unknown && cargo build --release --locked -p sake-node --target wasm32-unknown-unknown
       - name: 題名の画面
         # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
-        if: "!cancelled() && needs.scope.outputs.chosen-stages != ''"
+        if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-stages != ''"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CHOSEN: ${{ needs.scope.outputs.chosen-stages }}

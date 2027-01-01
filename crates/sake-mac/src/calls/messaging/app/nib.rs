@@ -13,10 +13,10 @@ use sake_files::{Kind, Path};
 use sake_guestmem::region::Region;
 use sake_mac_core::appkit::bundle;
 use sake_mac_core::appkit::library::NibMethod;
-use sake_mac_core::appkit::nib::{self, Placed, Program};
+use sake_mac_core::appkit::nib::{self, Placed, Program, keyed};
 use sake_mac_core::foundation::string;
 use sake_mac_core::plist;
-use sake_nib::{Archive, Connection, Interface, Item, Reference};
+use sake_nib::{Connection, Interface, Item, Reference};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
@@ -103,7 +103,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn loading(&mut self, messaging: &mut Messaging, name: &str, asked: Asked) -> Result<Option<Loading>, Stop> {
         let Asked { owner, out, keeping } = asked;
         let Some(bytes) = self.nib_bytes(messaging, name)? else { return Ok(None) };
-        let archive = Archive::parse(&bytes).map_err(|_| argument())?;
+        let archive = keyed::read(&bytes).ok_or_else(argument)?;
         let interface = Interface::read(&archive).map_err(|_| argument())?;
         let mut placed = Placed::default();
         let mut steps = VecDeque::new();

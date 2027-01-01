@@ -13,12 +13,12 @@ use super::cases::D3d8Case;
 use super::clear::Listed;
 use super::copy::{Between, Move, settle};
 use super::fixed::{Deviced, device};
-use super::image::{Area, Copying, POOL_DEFAULT, POOL_SYSTEMMEM, Shape};
+use super::image::{Area, Copying, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, Shape, Span};
 use super::lock::Latching;
-use super::lock::spot::{Spot, latch, mips, spot};
+use super::lock::spot::{Spot, latch, mips, spot, touch};
 use super::pixels::{load, store};
 use super::resource::Resourcing;
-use super::update::{Chain, Read, Update, Written, copy_area, level_part};
+use super::update::{Chain, Layout, Read, Update, Written, copy_area, level_part};
 use super::words::read_words;
 use crate::common::table::Table;
 use crate::common::{D3D_OK, Dirty, INVALIDCALL};
@@ -78,8 +78,9 @@ fn whole(shape: Shape) -> Result<Move, Halt> {
 /// IDirect3DDevice8::CopyRects。
 ///
 /// # 契約
-/// - 拒む: IDirect3DDevice8 か面でない、Lock している面、深度の面、先より大きい元の全体、SYSTEMMEM のテクスチャの段への写し、読めない引数なら止まる
+/// - 拒む: IDirect3DDevice8 か面でない、Lock している面、深度の面、先より大きい元の全体、立方体の DEFAULT でない段か MANAGED の小さい段か SCRATCH の段への写し、読めない引数なら止まる
 /// - 後: 矩形を写して D3D_OK。矩形が NULL なら元の全てを左上へ、矩形があって数が 0 なら何も写さない。同じ面、違う形式、面から出るか空の矩形は何も写さず INVALIDCALL @test(tests::rectangles_are_copied) @test(tests::a_bad_copy_is_refused)
+/// - 後: SYSTEMMEM のテクスチャの初めの段へ写せたら、矩形が小さくても 0 個でも段の全体を書き換えた所にする @test(tests::a_copy_marks_the_whole_system_level) @test(sake::guests d3d8copytex::the_default_host_matches_windows)
 /// - 失敗: 変えうる objects — 途中まで書いて止まる
 ///
 /// # Errors
@@ -96,9 +97,15 @@ pub fn copy_rects<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, source
     if locked || held {
         return Err(refused(D3d8Case::CopyHeld));
     }
-    let dirtied = matches!(into, Spot::Level { .. }) && second.pool != POOL_DEFAULT;
+    let level = match into {
+        Spot::Level { texture, index } => Some((texture, index)),
+        Spot::Own(_) => None,
+    };
+    if let Some((texture, _)) = level && !is_followed(mips(objects, texture)?.layout, second.pool) {
+        return Err(refused(D3d8Case::CopyLevel));
+    }
     let bounds = first.bounds();
-    if dirtied || (rects.get() == 0 && (second.width < bounds.right || second.height < bounds.bottom)) {
+    if rects.get() == 0 && (second.width < bounds.right || second.height < bounds.bottom) {
         return Err(refused(D3d8Case::CopyShape));
     }
     let moves = if rects.get() == 0 { vec![whole(first)?] } else { read_moves(&mut guest, Asked { rects, points, count: count.0 })? };
@@ -112,7 +119,23 @@ pub fn copy_rects<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, source
         Copying { from: &pixels, from_pitch: pitch(first)?, into_pitch: pitch(second)?, part, at: Point { x: at.0, y: at.1 } }.onto(&mut copied).ok_or_else(|| broken("写しの範囲"))?;
     }
     store(objects, &mut guest, into, copied)?;
+    if let Some((texture, index)) = level {
+        let (rect, _) = whole(second)?;
+        touch(objects, texture, index, &Span { rect, front: 0, back: 1 })?;
+    }
     Ok(Answer::new(D3D_OK))
+}
+
+/// 種類 `layout`、置き場所 `pool` のテクスチャの、`index` 番目の段への CopyRects の後の描画と UpdateTexture を、実機と同じにできるか。
+///
+/// # 契約
+/// - 後: DEFAULT の段と、平らな SYSTEMMEM と MANAGED の段なら真 @test(tests::only_followed_levels_take_a_copy)
+const fn is_followed(layout: Layout, pool: u32) -> bool {
+    match pool {
+        POOL_DEFAULT => true,
+        POOL_SYSTEMMEM | POOL_MANAGED => matches!(layout, Layout::Flat),
+        _ => false,
+    }
 }
 
 /// `spot` の形と、Lock しているか。

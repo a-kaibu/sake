@@ -20,7 +20,7 @@ mod bench {
         assert_eq!(plain.next_input(), None);
 
         let mut host = NativeHost::new(dir.path().to_path_buf()).with_bench();
-        host.frame(Frame { window: 1, left: 100, top: 50, width: 1280, height: 720, at: at(0), shown: Shown::Pixels(Vec::new()) });
+        host.frame(Frame { window: 1, left: 100, top: 50, width: 1280, height: 720, at: at(0), shown: Shown::Pixels(Vec::new()), shape: None });
         assert_eq!(host.write(Stream::Err, b"BENCH-WAIT 1 click\n"), Ok(Written::All));
         assert_eq!(host.next_input(), None);
         assert_eq!(host.write(Stream::Out, b"BENCH-WAIT 1 click\n"), Ok(Written::All));

@@ -3,6 +3,7 @@
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::Returned;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Operation, Step};
 
 use super::files::ReadFileToBlob;
@@ -30,7 +31,7 @@ proptest! {
         let mut held: sake_ordered::BTreeMap<u32, u8> = (BLOCK..).zip(text.iter().copied()).collect();
         held.extend((OUT..OUT.wrapping_add(4)).map(|at| (at, 0)));
         let (mut open, mut blocks, mut made) = (false, 0_i32, None);
-        let mut step = ReadFileToBlob::start(Guest::sole(&mut held), (Va::new(0x10), Va::new(OUT))).unwrap();
+        let mut step = ReadFileToBlob::start(Guest::sole(&mut held), (Va::new(0x10), WordOut::narrow(Va::new(OUT)))).unwrap();
         let answer = loop {
             let (work, job) = match step {
                 Step::Ask(work, job) => (work, job),

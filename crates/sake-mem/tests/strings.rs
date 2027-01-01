@@ -46,6 +46,7 @@ mod strings {
                 let data: Vec<_> = bytes.iter().copied().chain([0, 1]).collect();
                 memory.write(at, &data).unwrap();
                 prop_assert_eq!(memory.read_c_string(at, limit), Ok((bytes.len() < limit).then_some(bytes)));
+                prop_assert_eq!(memory.read_c_string_into::<Vec<u8>>(at, limit), memory.read_c_string(at, limit));
                 let data: Vec<_> = units.iter().copied().chain([0, 1]).flat_map(u16::to_le_bytes).collect();
                 memory.write(at, &data).unwrap();
                 prop_assert_eq!(memory.read_wide_string(at, limit), Ok((units.len() < limit).then_some(units)));

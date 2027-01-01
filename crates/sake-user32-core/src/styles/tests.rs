@@ -17,6 +17,8 @@ proptest! {
         prop_assert_eq!(hidden(style), style & 0xEFFF_FFFF);
         prop_assert_eq!(without_vscroll(style), style & 0xFFDF_FFFF);
         prop_assert_eq!(visibility(style), style & 0x1000_0000);
+        let zoomable = style & 0x00C4_0000 == 0x00C4_0000;
+        prop_assert_eq!(framing(style), style & if zoomable { 0xF6CF_FFFF } else { 0xF7CF_FFFF });
     }
 
     /// 棒の拡張の様式は二つの縁を外し、版 6 でなければ沈んだ縁一つにする。他の印は変えない。

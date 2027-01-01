@@ -130,8 +130,11 @@ fn copy(state: &mut Surfaces<'_>, (this, source): (u32, u32), transfer: Transfer
     band::write(state, &target)
 }
 
-/// 同じ大きさの面の間の、クリップも拡大も無い転送。
+/// 同じ大きさの面の間の、クリップも拡大も無い転送。画素に番地の無い形式はまとまりのバイトを写し、矩形はまとまりの角に揃える。
 pub(super) fn load(state: &mut Surfaces<'_>, ends: (u32, u32), (from, to): (Rect, Rect)) -> Result<(), Halt> {
+    if !state.table.surface(ends.0)?.plane.format().is_flat() {
+        return units(state, ends, from, to);
+    }
     copy(state, ends, Transfer::plain(from, to), &Clip::Free)
 }
 

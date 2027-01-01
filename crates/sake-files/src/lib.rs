@@ -95,7 +95,7 @@ pub use crate::name::Names;
 pub use crate::namespace::{Namespace, Space};
 pub use crate::notice::{Change, Entry, Notice, Under};
 pub use crate::notifier::{Filled, Sought};
-pub use crate::open::{Carried, Create, Installed, LastLink, Onto, Open, Part, Whence};
+pub use crate::open::{Carried, Create, Installed, LastLink, Onto, Open, Part, Tmpfile, Whence};
 pub use crate::path::{From, Path, Replace, Special};
 pub use crate::pipe::{Capacity, Room};
 pub use crate::processes::Process;
@@ -212,6 +212,11 @@ pub(crate) mod tests {
     use super::at_most;
     use crate::store::InMemory;
     use crate::{Files, Identity, Process, Rules, Start, Time};
+
+    /// 読み書きの向きで、名前の指すものをそのまま開く開き方。
+    pub(crate) const fn read_write() -> crate::Open {
+        crate::Open { access: crate::Access::ReadWrite, status: crate::Status::NONE, create: crate::Create::No, link: crate::LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 }
+    }
 
     /// 試験で使う、空の Linux のファイル系。
     pub(crate) fn files() -> Files<InMemory> {

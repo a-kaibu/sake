@@ -4,7 +4,7 @@ use crate::unit::Uses;
 use crate::draw::{Elements, Run};
 use crate::layout::Level;
 use crate::resource::{Part, Subresource};
-use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
+use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, width};
 use crate::inputs::wide;
 use crate::describe::{self, plane};
 use crate::states::{blend, depth, raster, sampler as sampled};
@@ -12,6 +12,7 @@ use crate::unit::{Block as Square, serves, unit};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use sake_raster::fixed3d::Block;
+use sake_raster::shading::bias::Bias;
 use sake_raster::shading::indices::Width;
 use sake_raster::shading::mesh::{Cull, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, Mix, Side, Stencil, Weight};
@@ -220,27 +221,15 @@ fn a_sampler_state_becomes_a_sampler() {
 #[test]
 fn a_raster_state_becomes_faces() {
     let state = |cull: u32, front: u32| raster([3, cull, front, 0, 0, 0x8000_0000, 0, 1, 1, 0, 0]).expect("受ける説明");
-    let of = |cull, front| faces(Some(&state(cull, front))).expect("確かめた状態").cull;
+    let of = |cull, front| faces(Some(&state(cull, front)), Depths::Single).expect("確かめた状態").cull;
     // 1 は消さない、2 は表、3 は裏を消す。初めは時計回りが表。
     assert_eq!([of(1, 0), of(1, 1), of(2, 0), of(2, 1), of(3, 0), of(3, 1)], [Cull::None, Cull::None, Cull::Clockwise, Cull::Counter, Cull::Counter, Cull::Clockwise]);
-    assert_eq!(faces(Some(&state(1, 1))), Some(Faces { cull: Cull::None, counter: true, clips: false, scissored: true }));
-    assert_eq!(faces(None), Some(Faces { cull: Cull::Counter, counter: false, clips: true, scissored: false }));
-    for (at, to) in [(0, 2), (3, 1), (5, 0x3F80_0000), (9, 1)] {
+    assert_eq!(faces(Some(&state(1, 1)), Depths::Single), Some(Faces { cull: Cull::None, counter: true, clips: false, scissored: true, bias: Bias::default() }));
+    assert_eq!(faces(None, Depths::Single), Some(Faces { cull: Cull::Counter, counter: false, clips: true, scissored: false, bias: Bias::default() }));
+    for (at, to) in [(0, 2), (9, 1), (10, 1)] {
         let mut other = state(3, 0);
         other[at] = to;
-        assert_eq!(faces(Some(&other)), None, "{at} 番目の語");
-    }
-}
-
-/// 描く範囲は画素の境目から始まって終わるものだけを受ける。
-#[test]
-fn a_viewport_stands_on_whole_pixels() {
-    let words = [2.0f32, -3.0, 8.0, 4.0, 0.25, 0.75];
-    assert_eq!(viewport(words.map(f32::to_bits)), Some(Viewport { corner: [2.0, -3.0], size: [8.0, 4.0], depths: [0.25, 0.75] }));
-    for at in 0..4 {
-        let mut other = words;
-        other[at] = 1.5;
-        assert_eq!(viewport(other.map(f32::to_bits)), None, "{at} 番目の語");
+        assert_eq!(faces(Some(&other), Depths::Single), None, "{at} 番目の語");
     }
 }
 

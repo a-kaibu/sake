@@ -1,5 +1,6 @@
 //! キーの木: キーと値の持ち方。初めの形は [`crate::machine`]。
 
+mod held;
 #[cfg(test)]
 mod tests;
 
@@ -7,6 +8,8 @@ use sake_kernel32_core::ctype::upper;
 use sake_kernel32_core::handles::key::KeyId;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
+
+use held::{Children, Values};
 
 /// REG_SZ
 pub const REG_SZ: u32 = 1;
@@ -82,10 +85,12 @@ pub(crate) struct Node {
     pub parent: Option<KeyId>,
     /// 中身をどこまで知っているか。
     pub known: Known,
-    /// 子のキー (大文字にした名前から引く。並びもこの順)。
-    pub children: BTreeMap<Vec<u16>, KeyId>,
-    /// 値 (作った順)。
-    pub values: Vec<Value>,
+    /// 揮発 (REG_OPTION_VOLATILE) のキーか。揮発のキーの子は全て揮発。
+    pub volatile: bool,
+    /// 子のキー。
+    pub children: Children,
+    /// 値。
+    pub values: Values,
     /// 値の全てを知らないキーの、無いと測った値の名前。
     pub absent: Vec<String>,
     /// 子の全てを知らないキーの、無いと測った子の名前。
@@ -105,6 +110,15 @@ pub(crate) fn folded(name: &[u16]) -> Vec<u16> {
 /// ASCII の決まった名前の UTF-16 の単位。
 pub(crate) fn units(name: &str) -> Vec<u16> {
     name.encode_utf16().collect()
+}
+
+/// キーを、再起動の後まで残すか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Lasting {
+    /// 残す (REG_OPTION_NON_VOLATILE)。
+    Kept,
+    /// 残さない (REG_OPTION_VOLATILE)。
+    Volatile,
 }
 
 /// 予め決まったキー。
@@ -162,7 +176,7 @@ impl Registry {
 
     /// `parent` の子 `name` (大文字と小文字を区別しない)。
     pub(crate) fn child(&self, parent: KeyId, name: &[u16]) -> Option<KeyId> {
-        self.node(parent)?.children.get(&folded(name)).copied()
+        self.node(parent)?.children.get(name)
     }
 
     /// `from` の子 `name` を `to` の下にも置く (二つの見え方で一つのキー)。
@@ -170,7 +184,7 @@ impl Registry {
         if let Some(id) = self.child(from, name)
             && let Some(node) = self.nodes.get_mut(&to)
         {
-            node.children.insert(folded(name), id);
+            node.children.insert(name, id);
         }
     }
 
@@ -184,15 +198,26 @@ impl Registry {
         self.nodes.get_mut(&id)
     }
 
-    /// 子のキーを足す (親が無ければ根のように親の無いキーになる)。
+    /// 子のキーを足す (親が無ければ根のように親の無いキーになる)。揮発のキーの子は揮発になる。
     pub(crate) fn add(&mut self, parent: KeyId, name: &[u16], known: Known) -> KeyId {
+        self.add_lasting(parent, name, (known, Lasting::Kept))
+    }
+
+    /// `lasting` を選んで子のキーを足す。揮発のキーの子は `lasting` に関わらず揮発。
+    pub(crate) fn add_lasting(&mut self, parent: KeyId, name: &[u16], (known, lasting): (Known, Lasting)) -> KeyId {
+        let volatile = lasting == Lasting::Volatile || self.is_volatile(parent);
         self.next = self.next.saturating_add(1);
         let id = KeyId(self.next);
-        self.nodes.insert(id, Node::new(name.to_owned(), Some(parent), known));
+        self.nodes.insert(id, Node { volatile, ..Node::new(name.to_owned(), Some(parent), known) });
         if let Some(node) = self.nodes.get_mut(&parent) {
-            node.children.insert(folded(name), id);
+            node.children.insert(name, id);
         }
         id
+    }
+
+    /// 揮発のキーか。
+    pub(crate) fn is_volatile(&self, id: KeyId) -> bool {
+        self.node(id).is_some_and(|node| node.volatile)
     }
 
     /// キーを時刻 `now` に書いたと覚える。
@@ -207,7 +232,7 @@ impl Registry {
         let Some(node) = self.nodes.remove(&id) else { return };
         let Some(parent) = node.parent else { return };
         if let Some(parent) = self.nodes.get_mut(&parent) {
-            parent.children.remove(&folded(&node.name));
+            parent.children.forget(&node.name);
             parent.written = Some(now);
         }
     }
@@ -215,43 +240,13 @@ impl Registry {
 
 impl Node {
     /// 子も値も無いキー。
-    const fn new(name: Vec<u16>, parent: Option<KeyId>, known: Known) -> Self {
-        Self { name, parent, known, children: BTreeMap::new(), values: Vec::new(), absent: Vec::new(), missing: Vec::new(), written: None }
-    }
-
-    /// 名前の値の添字 (大文字と小文字を区別しない)。
-    pub(crate) fn value_index(&self, name: &[u16]) -> Option<usize> {
-        let wanted = folded(name);
-        self.values.iter().position(|value| folded(&value.name) == wanted)
+    fn new(name: Vec<u16>, parent: Option<KeyId>, known: Known) -> Self {
+        Self { name, parent, known, volatile: false, children: Children::default(), values: Values::default(), absent: Vec::new(), missing: Vec::new(), written: None }
     }
 
     /// 名前の値 (大文字と小文字を区別しない)。
     pub(crate) fn named(&self, name: &[u16]) -> Option<&Value> {
-        self.value_index(name).and_then(|index| self.values.get(index))
-    }
-
-    /// 名前 `name` の値を `data` にする。無ければ後ろに足す。
-    ///
-    /// # 契約
-    /// - 後: 大文字と小文字だけが違う名前の値があれば、その名前と並びのまま中身を替える @test(values_are_found_by_any_case)
-    pub(crate) fn store(&mut self, name: Vec<u16>, data: Data) {
-        let at = self.value_index(&name);
-        match at.and_then(|at| self.values.get_mut(at)) {
-            Some(value) => value.data = data,
-            None => self.values.push(Value { name, data }),
-        }
-    }
-
-    /// 名前 `name` の値を除く。在ったか。
-    ///
-    /// # 契約
-    /// - 後: 大文字と小文字だけが違う名前の値を一つ除き、残りの並びは変えない @test(values_are_found_by_any_case)
-    pub(crate) fn forget(&mut self, name: &[u16]) -> bool {
-        let at = self.value_index(name);
-        if let Some(at) = at {
-            self.values.remove(at);
-        }
-        at.is_some()
+        self.values.position(name).and_then(|index| self.values.get(index))
     }
 
     /// 名前の値が無いと答えてよいか (値の全てを知っているか、無いと測った名前)。

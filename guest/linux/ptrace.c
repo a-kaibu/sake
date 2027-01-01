@@ -1090,6 +1090,371 @@ static void executed(void) {
     replaced(0, 1);
 }
 
+enum { GETREGSET = 0x4204, SETREGSET = 0x4205, GET_SYSCALL_INFO = 0x420e, NT_PRSTATUS = 1 };
+
+struct vector {
+    void *base;
+    word length;
+};
+
+// 呼び出しの様子の、番地に依らない欄を書く。
+static void inquired(sword pid, word room) {
+    unsigned char bytes[96];
+    memset(bytes, 0xee, sizeof bytes);
+    sword answer = ptrace(GET_SYSCALL_INFO, pid, room, (word)bytes);
+    number("info", answer);
+    number("operation", bytes[0]);
+    number("padding", bytes[1]);
+    number("arch", *(word *)(bytes + 4));
+    struct regs regs = registers(pid);
+    number("instruction", *(word *)(bytes + 8) == regs.ip);
+    number("stack", *(word *)(bytes + 16) == regs.sp);
+    if (bytes[0] == 1) {
+        number("number", *(sword *)(bytes + 24));
+        number("high", *(sword *)(bytes + 28));
+        number("first", *(word *)(bytes + 32) == regs.bx);
+        number("second", *(word *)(bytes + 40) == regs.cx);
+        number("sixth", *(word *)(bytes + 72) == regs.bp);
+    }
+    if (bytes[0] == 2) {
+        number("value", *(sword *)(bytes + 24));
+        number("high", *(sword *)(bytes + 28));
+        number("error", bytes[32]);
+    }
+    number("beyond", bytes[room < 95 ? room : 95]);
+}
+
+static void inquiries(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        call3(SYS_close, 1000, 0, 0);
+        call3(SYS_write, (word)-1, 0, 0);
+        leave(call3(SYS_getppid, 0, 0, 0) == 7 ? 7 : 2);
+    }
+    // シグナルの停止と、印の無いシステムコールの停止は、様子が無い。
+    inquired(pid, 96);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    inquired(pid, 96);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    number("options", ptrace(SETOPTIONS, pid, 0, TRACESYSGOOD));
+    for (int i = 0; i < 2; i++) {
+        ptrace(SYSCALL, pid, 0, 0);
+        waited(pid);
+        inquired(pid, 96);
+    }
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    inquired(pid, 24);
+    inquired(pid, 0);
+    number("nowhere", ptrace(GET_SYSCALL_INFO, pid, 96, 0));
+    struct regs regs = { 0 }, plain = registers(pid);
+    struct vector vector = { &regs, sizeof regs + 8 };
+    number("regset", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    number("length", vector.length);
+    number("same", regs.orig_ax == plain.orig_ax && regs.ip == plain.ip && regs.sp == plain.sp && regs.bx == plain.bx);
+    memset(&regs, 0xee, sizeof regs);
+    vector.length = 8;
+    number("part", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    number("length", vector.length);
+    number("first", regs.bx == plain.bx && regs.cx == plain.cx);
+    number("rest", (sword)regs.dx);
+    vector.length = 6;
+    number("uneven", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    number("length", vector.length);
+    vector.length = 8;
+    number("unknown", ptrace(GETREGSET, pid, 0x1234, (word)&vector));
+    number("no vector", ptrace(GETREGSET, pid, NT_PRSTATUS, 0));
+    vector.base = 0;
+    number("no room", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    number("length", vector.length);
+    // 先頭の 2 語 (ebx と ecx) だけを替える。
+    word words[2] = { 11, 22 };
+    vector.base = words, vector.length = sizeof words;
+    number("set", ptrace(SETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    regs = registers(pid);
+    number("bx", regs.bx);
+    number("cx", regs.cx);
+    number("dx", regs.dx == plain.dx);
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+}
+
+// x87 に 1.0 と pi、XMM1 に 5 を積んで SIGSTOP で止まる子を作り、再開されたら値を書く。
+static sword stopped_child_with_floats(void) {
+    sword pid = fork_process();
+    if (pid == 0) {
+        traced();
+        word five = 5;
+        __asm__ volatile("fldpi\n fld1\n movd %0, %%xmm1" : : "r"(five) : "xmm1");
+        raise(SIGSTOP);
+        sword first, moved;
+        __asm__ volatile("fistpl %0\n movd %%xmm2, %1\n fstp %%st(0)" : "=m"(first), "=r"(moved));
+        number("first", first);
+        number("moved", moved);
+        leave(0);
+    }
+    waited(pid);
+    return pid;
+}
+
+enum { GETFPREGS = 14, SETFPREGS = 15, GETFPXREGS = 18, SETFPXREGS = 19, NT_PRFPREG = 2, NT_PRXFPREG = 0x46e62b7f };
+
+struct fsave { word control, status, tags, instruction, code, data, selector; unsigned char stack[80]; };
+
+static unsigned char extended[512] __attribute__((aligned(16)));
+
+static void floats(const struct fsave *f) {
+    number("control", (sword)f->control);
+    number("status", (sword)f->status);
+    number("tags", (sword)f->tags);
+    number("code", (sword)f->code);
+    number("selector", (sword)f->selector);
+    number("first", *(const sword *)f->stack);
+    number("first high", *(const sword *)(f->stack + 4));
+    number("first exponent", *(const unsigned short *)(f->stack + 8));
+    number("second", *(const sword *)(f->stack + 10));
+}
+
+static void expanded(void) {
+    number("control", *(unsigned short *)extended);
+    number("status", *(unsigned short *)(extended + 2));
+    number("abridged", extended[4]);
+    number("mxcsr", *(sword *)(extended + 24));
+    number("mask", *(unsigned short *)(extended + 28));
+    number("first", *(sword *)(extended + 32));
+    number("xmm1", *(sword *)(extended + 160 + 16));
+    number("xmm2", *(sword *)(extended + 160 + 32));
+    int clear = 1;
+    for (int i = 288; i < 416; i++) clear &= extended[i] == 0;
+    number("rest", clear);
+}
+
+static void floating(void) {
+    sword pid = stopped_child_with_floats();
+    if (pid == 0) return;
+    struct fsave saved;
+    memset(&saved, 0, sizeof saved);
+    number("get", ptrace(GETFPREGS, pid, 0, (word)&saved));
+    floats(&saved);
+    number("bad", ptrace(GETFPREGS, pid, 0, 0));
+    number("get extended", ptrace(GETFPXREGS, pid, 0, (word)extended));
+    expanded();
+    struct vector vector = { extended, 0 };
+    vector.length = 600;
+    number("regset", ptrace(GETREGSET, pid, NT_PRXFPREG, (word)&vector));
+    number("length", vector.length);
+    vector.length = 32;
+    number("part", ptrace(GETREGSET, pid, NT_PRXFPREG, (word)&vector));
+    number("length", vector.length);
+    vector.length = 30;
+    number("uneven", ptrace(GETREGSET, pid, NT_PRXFPREG, (word)&vector));
+    memset(&saved, 0xee, sizeof saved);
+    vector.base = &saved, vector.length = 200;
+    number("float set", ptrace(GETREGSET, pid, NT_PRFPREG, (word)&vector));
+    number("length", vector.length);
+    floats(&saved);
+    vector.length = 28;
+    number("short", ptrace(SETREGSET, pid, NT_PRFPREG, (word)&vector));
+    vector.base = extended, vector.length = 160;
+    number("short extended", ptrace(SETREGSET, pid, NT_PRXFPREG, (word)&vector));
+    // 予約のビットのある MXCSR は置けない。
+    *(word *)(extended + 24) = 0x10000;
+    number("reserved", ptrace(SETFPXREGS, pid, 0, (word)extended));
+    *(word *)(extended + 24) = 0x3f80;
+    *(word *)(extended + 160 + 32) = 1234;
+    number("set extended", ptrace(SETFPXREGS, pid, 0, (word)extended));
+    ptrace(GETFPXREGS, pid, 0, (word)extended);
+    expanded();
+    // 一つ目のレジスタを 2.0 にする。
+    ptrace(GETFPREGS, pid, 0, (word)&saved);
+    *(word *)saved.stack = 0;
+    *(word *)(saved.stack + 4) = 0x80000000;
+    *(unsigned short *)(saved.stack + 8) = 0x4000;
+    number("set", ptrace(SETFPREGS, pid, 0, (word)&saved));
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+}
+
+enum { TRACEEXIT = 64 };
+
+// 終了の知らせの停止を書いて、終わりまで進める。
+static void parting(sword pid, word data) {
+    report(pid, pid);
+    word message = 0;
+    ptrace(GETEVENTMSG, pid, 0, (word)&message);
+    number("message", (sword)message);
+    struct regs regs = registers(pid);
+    number("orig", (sword)regs.orig_ax);
+    number("ax", (sword)regs.ax);
+    number("cont", ptrace(CONT, pid, 0, data));
+    waited(pid);
+}
+
+static sword ending(int how) {
+    // (待つ子の呼び出しが決まるように、何も来ないパイプを読ませる)
+    int link[2];
+    call3(CALL_PIPE, (word)link, 0, 0);
+    sword pid = stopped_child();
+    if (pid == 0) {
+        if (how == 0) leave(7);
+        if (how == 1) call3(SYS_exit, 5, 0, 0);
+        if (how == 2) raise(15);
+        if (how == 3) raise(SIGKILL);
+        receive(link);
+    }
+    ptrace(SETOPTIONS, pid, 0, TRACEEXIT);
+    ptrace(CONT, pid, 0, 0);
+    return pid;
+}
+
+static void exiting(void) {
+    // 自分で終わる。
+    sword pid = ending(0);
+    waited(pid);
+    parting(pid, 0);
+    pid = ending(1);
+    waited(pid);
+    // 知らせの停止の番号は使われない。
+    parting(pid, SIGKILL);
+    // シグナルで終わる相手は、配る停止の後に知らせる。
+    pid = ending(2);
+    waited(pid);
+    ptrace(CONT, pid, 0, 15);
+    waited(pid);
+    parting(pid, 0);
+    // SIGKILL では配る停止が無い。
+    pid = ending(3);
+    waited(pid);
+    parting(pid, 0);
+    // 走っている相手と止まっている相手の SIGKILL。
+    pid = ending(4);
+    nap();
+    call3(CALL_KILL, (word)pid, SIGKILL, 0);
+    waited(pid);
+    parting(pid, 0);
+    pid = stopped_child();
+    if (pid == 0) leave(0);
+    ptrace(SETOPTIONS, pid, 0, TRACEEXIT);
+    call3(CALL_KILL, (word)pid, SIGKILL, 0);
+    waited(pid);
+    parting(pid, 0);
+    // 知らせで止まっている相手を追うのをやめると、そのまま終わる。
+    pid = ending(0);
+    waited(pid);
+    number("detach", ptrace(DETACH, pid, 0, 0));
+    waited(pid);
+    // PTRACE_SYSCALL では、入りの後に知らせる。
+    pid = stopped_child();
+    if (pid == 0) leave(3);
+    ptrace(SETOPTIONS, pid, 0, TRACEEXIT | TRACESYSGOOD);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    parting(pid, 0);
+}
+
+// 二つのスレッドの子を作り、合図でプロセスを終わらせる。
+static sword parted(sword *thread, int *go, int killing) {
+    sword pid = fork_process();
+    if (pid == 0) {
+        spawn(second);
+        receive(go);
+        if (killing) raise(15);
+        leave(4);
+    }
+    call3(SYS_read, (word)thread_link[0], (word)thread, sizeof *thread);
+    return pid;
+}
+
+static void seized_exit(sword pid) {
+    number("seize", ptrace(SEIZE, pid, 0, TRACEEXIT));
+}
+
+static void groups_exiting(void) {
+    int go[2];
+    call3(CALL_PIPE, (word)go, 0, 0);
+    call3(CALL_PIPE, (word)thread_link, 0, 0);
+    call3(CALL_PIPE, (word)thread_go, 0, 0);
+    // 長とスレッドの両方を追う。プロセスの終わりは、両方が知らせる。
+    for (int killing = 0; killing < 2; killing++) {
+        sword thread = 0;
+        sword pid = parted(&thread, go, killing);
+        seized_exit(pid);
+        seized_exit(thread);
+        send(go);
+        if (killing) {
+            waited(pid);
+            ptrace(CONT, pid, 0, 15);
+        }
+        waited(thread);
+        word message = 0;
+        ptrace(GETEVENTMSG, thread, 0, (word)&message);
+        number("message", (sword)message);
+        waited(pid);
+        ptrace(GETEVENTMSG, pid, 0, (word)&message);
+        number("message", (sword)message);
+        number("cont", ptrace(CONT, thread, 0, 0));
+        waited(thread);
+        number("cont", ptrace(CONT, pid, 0, 0));
+        waited(pid);
+    }
+    // 長でないスレッドだけを追うとき、その知らせの後にプロセスが終わる。
+    sword thread = 0;
+    sword pid = parted(&thread, go, 0);
+    seized_exit(thread);
+    call3(CALL_KILL, (word)pid, SIGKILL, 0);
+    waited(thread);
+    word message = 0;
+    ptrace(GETEVENTMSG, thread, 0, (word)&message);
+    number("message", (sword)message);
+    waited_now(pid);
+    number("cont", ptrace(CONT, thread, 0, 0));
+    waited(thread);
+    waited(pid);
+    // 一つのスレッドだけが終わる知らせ。
+    pid = threaded(&thread);
+    seized_exit(thread);
+    send(thread_go);
+    waited(thread);
+    ptrace(GETEVENTMSG, thread, 0, (word)&message);
+    number("message", (sword)message);
+    number("cont", ptrace(CONT, thread, 0, 0));
+    waited(thread);
+    call3(CALL_KILL, (word)pid, SIGKILL, 0);
+    waited(pid);
+}
+
+// 終わりの停止にいる子を残して、追う側が終わる。
+static void exit_orphaned(void) {
+    for (int killing = 0; killing < 2; killing++) {
+        int go[2], ready[2];
+        call3(CALL_PIPE, (word)go, 0, 0);
+        call3(CALL_PIPE, (word)ready, 0, 0);
+        sword pid = fork_process();
+        if (pid == 0) {
+            // (追う側は兄弟なので、Yama のある機械では追ってよいと告げる)
+            call3(SYS_prctl, PR_SET_PTRACER, (word)-1, 0);
+            send(ready);
+            receive(go);
+            leave(6);
+        }
+        receive(ready);
+        sword tracer = fork_process();
+        if (tracer == 0) {
+            number("seize", ptrace(SEIZE, pid, 0, TRACEEXIT));
+            if (killing) call3(CALL_KILL, (word)pid, SIGKILL, 0);
+            else send(go);
+            waited(pid);
+            leave(0);
+        }
+        waited(tracer);
+        waited(pid);
+    }
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -1097,7 +1462,7 @@ int start(word *stack) {
         { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
         { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
-        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed },
+        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned },
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
         if (same(scene, scenes[i].name)) scenes[i].run();

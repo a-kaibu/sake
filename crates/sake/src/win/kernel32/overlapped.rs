@@ -23,16 +23,7 @@ use crate::win::state;
 pub use sake_kernel32_core::pipe::table::types::Quiet;
 pub use sake_kernel32_core::status::Status;
 
-/// FILE_FLAG_OVERLAPPED で開いたファイル。
-#[derive(Clone, Copy, Debug, Save)]
-pub struct AsyncFile {
-    /// ファイルのハンドルを待つ合図 (開いた時は立っている)。
-    pub signal: ObjectId,
-    /// 結んだ完了ポート。
-    pub port: Option<Binding>,
-    /// 終わりを知らせない所。
-    pub quiet: Quiet,
-}
+pub use sake_kernel32_core::ports::attach::AsyncFile;
 
 /// 進んでいる一つの読み書き。
 #[derive(Clone, Copy, Debug, Save)]

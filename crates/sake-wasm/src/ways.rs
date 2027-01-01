@@ -24,6 +24,8 @@ use wasm_encoder::{BlockType, Instruction};
 use crate::divide::Stack;
 
 mod flags;
+#[cfg(test)]
+pub(crate) use flags::Through;
 pub(crate) use flags::flags_through;
 
 /// 領域の外へ出る `block` の深さ (関数の一番外が 0)。

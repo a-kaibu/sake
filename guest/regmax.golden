@@ -1,0 +1,15 @@
+empty answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000000 max_name=0x00000000 max_data=0x00000000
+set answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000002 max_name=0x00000018 max_data=0x00000028
+shrunk answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000002 max_name=0x00000018 max_data=0x00000028
+shrunk.other answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000002 max_name=0x00000018 max_data=0x00000028
+deleted answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000001 max_name=0x00000018 max_data=0x00000028
+deleted.other answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000001 max_name=0x00000018 max_data=0x00000028
+deleted.reopened answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000001 max_name=0x00000018 max_data=0x00000028
+no-values answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000000 max_name=0x00000000 max_data=0x00000000
+after-none answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000001 max_name=0x00000001 max_data=0x00000008
+children answer=0x00000000 keys=0x00000002 max_key=0x00000019 values=0x00000001 max_name=0x00000001 max_data=0x00000008
+child-deleted answer=0x00000000 keys=0x00000001 max_key=0x00000019 values=0x00000001 max_name=0x00000001 max_data=0x00000008
+child-deleted.reopened answer=0x00000000 keys=0x00000001 max_key=0x00000019 values=0x00000001 max_name=0x00000001 max_data=0x00000008
+no-children answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000001 max_name=0x00000001 max_data=0x00000008
+recreated answer=0x00000000 keys=0x00000000 max_key=0x00000000 values=0x00000000 max_name=0x00000000 max_data=0x00000000
+regmax: end

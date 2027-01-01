@@ -1,6 +1,7 @@
 //! 声を作る方法 (CreateSourceVoice、CreateSubmixVoice、CreateMasteringVoice) の、引数の確かめとゲストのメモリの読み取り。区画と
 //! 効果の列は呼ぶ側が作る。
 
+use sake_vector::real::Real;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
@@ -65,7 +66,7 @@ pub enum Plan {
 }
 
 /// CreateSourceVoice の引数。
-pub type SourceArgs = (EngineRef, Va, Va, VoiceFlags, f32, VoiceCallbackRef, Va, Va);
+pub type SourceArgs = (EngineRef, Va, Va, VoiceFlags, Real, VoiceCallbackRef, Va, Va);
 /// CreateSubmixVoice の引数。
 pub type SubmixArgs = (EngineRef, Va, ChannelCount, SampleRate, VoiceFlags, ProcessingStage, Va, Va);
 /// CreateMasteringVoice (2.9) の引数。
@@ -95,7 +96,7 @@ pub fn source(mut calls: Controlling<'_>, (EngineRef(this), out, wave, VoiceFlag
     let engine = engine_of(&calls, this)?;
     let outside = caller(&mut calls, engine)? == Caller::Other;
     // 比の上限は 1/1024 から 1024 (XAUDIO2_MIN_FREQ_RATIO、XAUDIO2_MAX_FREQ_RATIO)。
-    let Some(most) = Ratio::new(most).filter(|_| outside && out.get() != 0 && wave.get() != 0 && flags & !(NO_PITCH | NO_SRC | USE_FILTER) == 0) else {
+    let Some(most) = Ratio::new(f32::from_bits(most.bits())).filter(|_| outside && out.get() != 0 && wave.get() != 0 && flags & !(NO_PITCH | NO_SRC | USE_FILTER) == 0) else {
         return Ok(Plan::Answer(REFUSED));
     };
     let legacy = held(&calls, engine)?.generation != Generation::Current;

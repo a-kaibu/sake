@@ -4,6 +4,8 @@
 //! [`Placed`] に書いて [`Screen::load`] を呼ぶ。接続 (`outlet` を入れる、動作を結ぶ) は、ゲストの
 //! メッセージとセレクタが要るので呼ぶ側が行い、動作は [`Screen::connect`] で結ぶ。
 
+pub mod keyed;
+
 use sake_num::{Absent, OrAbsent as _};
 use sake_nib::{Interface, Item, Kind as NibKind, Menu as NibMenu, Reference, Style as NibStyle, View as NibView};
 use sake_ordered::BTreeMap;
