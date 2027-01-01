@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use crate::callers::callers;
+use crate::callers::Callers;
 use crate::change::Change;
 use crate::code::{functions, in_name, module, touched};
 use crate::pick::{Choice, sample};
@@ -84,6 +84,7 @@ pub fn select(change: &Change, repo: &Repo, sources: &BTreeMap<String, String>) 
     let pick = |wanted: &dyn Fn(&Written<'_>) -> bool| all.iter().filter(|proof| wanted(proof)).map(|proof| proof.proof.clone()).collect::<BTreeSet<_>>();
     let mut chosen = BTreeSet::new();
     let mut groups = Vec::new();
+    let mut callers = Callers::new(sources);
     for file in change.files.iter().filter(|file| ends(&file.path, &["rs"])) {
         let Some((package, _)) = module(&file.path) else { continue };
         let touched = touched(file);
@@ -110,8 +111,8 @@ pub fn select(change: &Change, repo: &Repo, sources: &BTreeMap<String, String>) 
         groups.extend(touched.functions.iter().map(|name| naming(name)));
         // 呼ぶ側の証明は、変えた関数ごとに一つの組にする (組ごとの標本の数で、足す時間に上限がある)。
         for name in &touched.functions {
-            let callers = callers(sources, package, name);
-            groups.push(pick(&|written| written.proof.package == package && callers.iter().any(|caller| written.body.contains(caller))));
+            let above = callers.of(package, name);
+            groups.push(pick(&|written| written.proof.package == package && above.iter().any(|caller| written.body.contains(caller))));
         }
         // 変種を足したら、そのファイルの型を使う証明を選ぶ。
         if variant::added(file) {
