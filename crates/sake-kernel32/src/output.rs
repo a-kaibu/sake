@@ -99,13 +99,23 @@ pub fn write_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, file: FileKey, data: 
 pub fn finish_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, file: FileKey, len: u64) -> Result<FileKey, End> {
     let mut ctx = ctx.base::<Kernel32>();
     let folded = ctx.core().files.path(file).cloned().ok_or(state("書き終えたファイルが表に無い"))?;
-    let now = file_time(&mut ctx);
+    close_output(&mut ctx, file, len);
     let (_, core, env) = ctx.parts();
-    core.files.finish_writing(file, Length { len, now }, env.host);
     let how = OpenHow { read: true, write: false, create: Create::Never, truncate: false };
     let opened = env.host.open(&folded.clone().into_path(), how).map_err(|_| unsupported(api, Kernel32Case::OutputNotReopened))?;
     let share = Share { read: true, write: false, delete: false };
     Ok(core.files.insert(opened.file, folded, Opening { access: Access::READ, share, vanishes: false }, len))
+}
+
+/// 長さ `len` バイトを書き終えたファイル `file` を閉じる。
+///
+/// # 契約
+/// - 後: 長さと書いた時刻を伝えて、表から外してホストで閉じる。表に無ければ何もしない @test(sake::guests gdipsave::the_default_host_matches_windows)
+pub fn close_output<D: DllState>(ctx: &mut Ctx<'_, '_, D>, file: FileKey, len: u64) {
+    let mut ctx = ctx.base::<Kernel32>();
+    let now = file_time(&mut ctx);
+    let (_, core, env) = ctx.parts();
+    core.files.finish_writing(file, Length { len, now }, env.host);
 }
 
 /// DLL が持っている出力のファイル `file` を閉じる。

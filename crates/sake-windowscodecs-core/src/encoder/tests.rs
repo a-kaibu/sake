@@ -1,0 +1,121 @@
+//! 呼び出しの順の決まりの性質と、方法の試験で共通の物。
+
+use std::num::NonZeroU32;
+
+use kome::{InstanceId, ProcessId};
+use proptest::prelude::*;
+use sake_image::Size;
+use sake_ordered::BTreeMap;
+use sake_winapi::args::{ComObject, EnumNumber};
+use sake_winapi::guest::Guest;
+use sake_winapi::step::{Answer, Halt};
+
+use super::*;
+use crate::object::{Face, Object};
+use crate::refusal::code;
+use crate::source::Objects;
+
+/// 工場の番地。
+pub(super) const FACTORY: u32 = 0x100;
+/// エンコーダーの番地。
+pub(super) const ENCODER: u32 = 0x200;
+/// 絵の番地。
+pub(super) const FRAME: u32 = 0x300;
+
+/// 工場と、状態が `encoding` のエンコーダーと、その絵のある表。
+pub(super) fn table(encoding: Encoding) -> Objects {
+    let mut objects = Objects::default();
+    objects.insert(Face::Factory, FACTORY, Object::Factory);
+    objects.insert(Face::Encoder, ENCODER, Object::Encoder(Box::new(encoding)));
+    objects.insert(Face::EncodeFrame, FRAME, Object::EncodeFrame(ENCODER));
+    objects
+}
+
+/// 流れへ書いていて、絵が `frame` のエンコーダー。
+pub(super) fn writing(frame: Option<Stage>) -> Encoding {
+    Encoding { setup: Setup::Writing(Tap::Inner(0)), frame, committed: false }
+}
+
+/// 試験のプロセスから見た `memory` と物の表を貸す状態。
+pub(super) fn lent<'a>(objects: &'a mut Objects, memory: &'a mut BTreeMap<u32, u8>) -> calls::State<'a> {
+    let guest = Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1)));
+    calls::State { objects, guest }
+}
+
+/// `at` からの `len` バイトを 0xcc で埋めたメモリ。
+pub(super) fn blank(at: u32, len: u32) -> BTreeMap<u32, u8> {
+    (0..len).map(|offset| (at.wrapping_add(offset), 0xcc)).collect()
+}
+
+/// `answer` が戻り値 `value` か。
+pub(super) fn answers(answer: &Result<Answer, Halt>, value: u32) -> bool {
+    matches!(answer, Ok(answer) if *answer == Answer::new(value))
+}
+
+/// `answer` が `refusal` の失敗か。
+pub(super) fn refuses(answer: &Result<Answer, Halt>, refusal: Refusal) -> bool {
+    answers(answer, code(refusal))
+}
+
+proptest! {
+    #[test]
+    fn calls_are_refused_out_of_order(width in 1_u32..9, height in 1_u32..9) {
+        let mut encoding = Encoding::default();
+        prop_assert_eq!(encoding.sink(), Err(Refusal::NotInitialized));
+        prop_assert_eq!(encoding.room_for_frame(), Err(Refusal::NotInitialized));
+        prop_assert_eq!(encoding.commit(), Err(Refusal::NotInitialized));
+        prop_assert_eq!(encoding.stage().map(|_| ()), Err(Refusal::NotInitialized));
+        encoding.setup = Setup::Writing(Tap::Inner(0));
+        prop_assert_eq!(encoding.room_for_frame(), Ok(()));
+        prop_assert_eq!(encoding.commit(), Err(Refusal::FrameMissing));
+        encoding.frame = Some(Stage::Blank);
+        prop_assert_eq!(encoding.room_for_frame(), Err(Refusal::WrongState));
+        prop_assert_eq!(encoding.commit(), Err(Refusal::WrongState));
+        let stage = kept(encoding.stage())?;
+        prop_assert_eq!(stage.draft().map(|_| ()), Err(Refusal::NotInitialized));
+        prop_assert_eq!(stage.commit(), Err(Refusal::WrongState));
+        prop_assert_eq!(stage.open(), Ok(()));
+        prop_assert_eq!(stage.open(), Err(Refusal::WrongState));
+        kept(stage.draft())?.size = Some(Size { width, height });
+        kept(stage.draft())?.written = height;
+        prop_assert_eq!(stage.commit(), Ok(()));
+        prop_assert_eq!(stage.draft().map(|_| ()), Err(Refusal::WrongState));
+        prop_assert_eq!(encoding.room_for_frame(), Err(Refusal::UnsupportedOperation));
+        prop_assert_eq!(encoding.commit(), Ok(()));
+        prop_assert_eq!(encoding.commit(), Err(Refusal::WrongState));
+        prop_assert_eq!(encoding.stage().map(|_| ()), Err(Refusal::WrongState));
+    }
+
+    #[test]
+    fn a_refused_cache_option_spoils_the_encoder(stream in 1_u32.., cache in any::<u32>()) {
+        let mut encoding = Encoding::default();
+        prop_assert_eq!(encoding.admit(ComObject(0), EnumNumber(cache)), Err(Refusal::InvalidArgument));
+        if cache == 2 {
+            prop_assert_eq!(encoding.admit(ComObject(stream), EnumNumber(cache)), Ok(()));
+        } else {
+            prop_assert_eq!(encoding.admit(ComObject(stream), EnumNumber(cache)), Err(Refusal::UnsupportedOperation));
+            prop_assert_eq!(encoding.admit(ComObject(stream), EnumNumber(2)), Err(Refusal::InvalidArgument));
+        }
+        prop_assert_eq!(writing(None).admit(ComObject(stream), EnumNumber(cache)), Err(Refusal::WrongState));
+    }
+
+    #[test]
+    fn a_frame_commits_once_its_lines_are_written(height in 1_u32..40, written in 0_u32..40) {
+        let draft = Draft { size: Some(Size { width: 1, height }), written, ..Draft::default() };
+        let mut stage = Stage::Open(draft);
+        let expected = if written < height { Err(Refusal::UnexpectedSize) } else { Ok(()) };
+        prop_assert_eq!(stage.commit(), expected);
+        prop_assert_eq!(Stage::Open(Draft::default()).commit(), Ok(()));
+    }
+
+    #[test]
+    fn written_lines_freeze_the_picture(written in any::<u32>()) {
+        let mut draft = Draft { written, ..Draft::default() };
+        prop_assert_eq!(draft.unwritten().is_ok(), written == 0);
+    }
+}
+
+/// 拒みを試験の失敗にする。
+pub(super) fn kept<T>(result: Result<T, Refusal>) -> Result<T, TestCaseError> {
+    result.map_err(|refusal| TestCaseError::fail(format!("{refusal:?}")))
+}

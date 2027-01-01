@@ -13,7 +13,7 @@ use super::{Backing, Coverage, Fallback, Stats};
 use crate::compiler::{Compiler, Error, Shape};
 use crate::emit::TargetProfile;
 use crate::head::{Head, Imports};
-use crate::region::{Continuation, Regions, Selection};
+use crate::region::{Continuation, Inlined, Regions, Selection};
 use crate::translate::{Block, touches_empty, translate};
 
 /// ブロックの module の頭: baseline のブロック (全ての演算の import) と、x87 の値を f64 で持つ最適化の段のブロック (メモリの
@@ -52,14 +52,14 @@ impl Heads {
     /// - 拒む: [`Compiler::emit`] と同じ
     /// - 後: x87 の値を `shape` の形で持つブロック @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
     /// - 失敗: 変えうる meter — 生成を試みたときだけ Emit の枠に入る
-    #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Option<&Continuation>, Shape, &mut R) -> Result<Block, Error>)]
-    fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], continuation: Option<&Continuation>, shape: Shape, meter: &mut R) -> Result<Block, Error> {
+    #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Option<&Continuation>, Option<&Inlined>, Shape, &mut R) -> Result<Block, Error>)]
+    fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], continuation: Option<&Continuation>, inlined: Option<&Inlined>, shape: Shape, meter: &mut R) -> Result<Block, Error> {
         let (compiler, native) = match shape {
             Shape::Double => (&self.native, Size::Double),
             Shape::Single => (&self.native, Size::Single),
             Shape::Extended => (&self.extended, Size::Double),
         };
-        compiler.emit(blocks, continuation, native, meter)
+        compiler.emit(blocks, continuation, inlined, native, meter)
     }
 }
 
@@ -122,8 +122,10 @@ pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, selection: &Selec
         blocks.truncate(1);
     }
     let shape = if blocks.first().is_some_and(crate::tier::wide) { Shape::Extended } else { shape };
-    let continuation = (blocks.len() == selection.starts.len()).then_some(selection.continuation.as_ref()).flatten();
-    Ok((heads.emit(&blocks, continuation, shape, meter)?, shape))
+    let whole = blocks.len() == selection.starts.len();
+    let continuation = whole.then_some(selection.continuation.as_ref()).flatten();
+    let inlined = whole.then_some(selection.inlined.as_ref()).flatten();
+    Ok((heads.emit(&blocks, continuation, inlined, shape, meter)?, shape))
 }
 
 /// 参照実行器で一つ実行する。止まったなら、その結果。

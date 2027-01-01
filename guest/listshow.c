@@ -270,12 +270,13 @@ static void sized(const char *name, HWND top, int fonted, int late, HGDIOBJ font
 #define CARET 16
 #define LONE 32
 #define LIVE 64
+#define CALLTEXT 128
 
-static void rects(HWND list) {
+static void rects(HWND list, int codes) {
     int item;
     int code;
     for (item = 0; item < 2; item++) {
-        for (code = 0; code < 4; code++) {
+        for (code = 0; code < codes; code++) {
             RECT rect = {0, 0, 0, 0};
             int got;
             rect.left = code;
@@ -326,6 +327,18 @@ static void listed(const char *name, HWND parent, DWORD style, void *images, HGD
             SendMessageA(list, LVM_FIRST + 7u, 0, (LPARAM)&entry);
             sub(list, item, (const char *)(LPARAM)-1);
         }
+    } else if (flags & CALLTEXT) {
+        int item;
+        answering = 1;
+        for (item = 0; item < 3; item++) {
+            Item entry = {0};
+            entry.mask = 0x0003u;
+            entry.item = item;
+            entry.text = (const char *)(LPARAM)-1;
+            entry.image = item & 1;
+            SendMessageA(list, LVM_FIRST + 7u, 0, (LPARAM)&entry);
+            sub(list, item, (const char *)(LPARAM)-1);
+        }
     } else {
     add(list, 0, "Docs", "10", 0);
     add(list, 1, (flags & LONG) != 0 ? "A file with a very long name.txt" : "Test", (flags & LONG) != 0 ? "123 456 789 012 345" : "2 048", 1);
@@ -352,10 +365,12 @@ static void listed(const char *name, HWND parent, DWORD style, void *images, HGD
         UpdateWindow(list);
     }
     watching = 0;
-    rects(list);
+    /* 名前を親が持つ項目の選びの範囲 (code 3) は問わない。 */
+    rects(list, (flags & CALLTEXT) != 0 ? 3 : 4);
     dumped(name, list);
     if (flags & FOCUSED) SetFocus(parent);
     DestroyWindow(list);
+    answering = 0;
 }
 
 /* 隠れた一覧 (見せるまで見出しを置かない) と WS_VISIBLE の一覧の、拡張様式とフォントの順ごとの行の場所。 */
@@ -370,11 +385,11 @@ static void rows_at(const char *name, HWND parent, DWORD style, DWORD extended, 
     column(list, 0, "Name", 140, 0);
     add(list, 0, "Docs", "", 0);
     add(list, 1, "Test", "", 0);
-    rects(list);
+    rects(list, 4);
     ShowWindow(list, 5);
     header_at("shown", list);
     UpdateWindow(list);
-    rects(list);
+    rects(list, 4);
     DestroyWindow(list);
 }
 
@@ -431,6 +446,7 @@ static void run(void) {
     listed("focused", parent, 0x46010241u, images, font, SELECTED | FOCUSED);
     listed("caret", parent, 0x46010241u, images, font, FOCUSED | CARET);
     listed("lone selection", parent, 0x46010241u, images, font, FOCUSED | LONE);
+    listed("callback text", parent, 0x46010241u, images, font, CALLTEXT);
 }
 
 void entry(void) {

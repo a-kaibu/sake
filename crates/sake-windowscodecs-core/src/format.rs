@@ -7,7 +7,7 @@ use sake_num::guid;
 ///
 /// # 契約
 /// - 後: 6FDDC324-4E03-4BFE-B185-3D77768DC9xx @kani(wic_formats_round_trip)
-const fn common(last: u8) -> [u8; 16] {
+pub(crate) const fn common(last: u8) -> [u8; 16] {
     let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, _] = guid(0x6FDDC324_4E03_4BFE_B185_3D77768DC900);
     [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, last]
 }

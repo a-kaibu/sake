@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use sake::host::Clock as _;
-use sake::run::Reference;
+use sake::run::{Cached, Reference};
 use sake_host_native::NativeHost;
 use sake_linux::abi::Abi;
 use sake_linux::disk::{Executable, home};
@@ -135,7 +135,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     finish(&match machine(&exe) {
         Some(Abi::Arm64) => run_between(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), guest(progress))),
         Some(Abi::X64) => run_between(&mut host, &mut input, &mut disk, X64::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), guest(progress))),
-        Some(Abi::I386) | None => run_between(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), guest(progress))),
+        Some(Abi::I386) | None => run_between(&mut host, &mut input, &mut disk, I386::new(&mut Cached::default()), contents, options, |_, input, disk, progress| network.turn(input, &mut disk.wire(), guest(progress))),
     })
 }
 
