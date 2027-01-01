@@ -12,7 +12,7 @@ fn position(names: &mut Vec<String>, name: &str) -> usize {
     names.len().saturating_sub(1)
 }
 
-fn hex(text: &str) -> Vec<u8> {
+pub(super) fn hex(text: &str) -> Vec<u8> {
     let mut bytes = Vec::new();
     let mut rest = text;
     while let Some((pair, tail)) = rest.split_at_checked(2) {

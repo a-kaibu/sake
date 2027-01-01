@@ -2,6 +2,7 @@
 
 use sake_ordered::BTreeMap;
 
+use super::record::hex;
 use crate::plist::Value;
 
 /// 引用符で始まる文字列と、その後ろ。
@@ -30,16 +31,6 @@ fn string(text: &str) -> (String, &str) {
 fn word(text: &str) -> (&str, &str) {
     let end = text.find([',', ']', '}', ' ']).unwrap_or(text.len());
     text.split_at(end)
-}
-
-fn hex(text: &str) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    let mut rest = text;
-    while let Some((pair, tail)) = rest.split_at_checked(2) {
-        bytes.push(u8::from_str_radix(pair, 16).expect("hex"));
-        rest = tail;
-    }
-    bytes
 }
 
 fn value(text: &str) -> (Value, &str) {
