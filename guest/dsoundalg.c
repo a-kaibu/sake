@@ -8,6 +8,7 @@
 
 
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
+IMPORT void WINAPI Sleep(DWORD ms);
 IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
 
 typedef HRESULT(WINAPI *DSCREATE)(const void *guid, void **out, void *outer);
@@ -134,6 +135,11 @@ static void again(void *ds, void *buffer) {
     play_row(buffer, "  play-again");
     line("  play-looping", (DWORD)((PLAY)(*(void ***)buffer)[12])(buffer, 0, 0, 1));
     line("  play-while-playing", (DWORD)((PLAY)(*(void ***)buffer)[12])(buffer, 0, 0, 1));
+    line("  play-unlooped", (DWORD)((PLAY)(*(void ***)buffer)[12])(buffer, 0, 0, 0));
+    line("  stop", (DWORD)((STOP)(*(void ***)buffer)[18])(buffer));
+    line("  play-to-end", (DWORD)((PLAY)(*(void ***)buffer)[12])(buffer, 0, 0, 0));
+    Sleep(500);
+    line("  play-after-end", (DWORD)((PLAY)(*(void ***)buffer)[12])(buffer, 0, 0, 0));
     line("  stop", (DWORD)((STOP)(*(void ***)buffer)[18])(buffer));
     if (copy != NULL) {
         caps_row(copy, "  copy-caps");
