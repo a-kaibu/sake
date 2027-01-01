@@ -6,7 +6,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use sake_ci::change::{Change, File, hunks};
+use sake_ci::flux::{self, Checked};
 use sake_ci::flux_shared::{shared, uses};
+use sake_ci::pick::Choice;
 use sake_ci::repo::Repo;
 use sake_guestbuild::tool::{at, output};
 
@@ -63,6 +65,12 @@ pub fn users(change: &Change, repo: &Repo) -> Result<Vec<String>, String> {
         }
     }
     Ok(found)
+}
+
+/// `base` からの変更で Flux が検査するもの。
+pub fn refined(base: &str, repo: &Repo) -> Result<Choice<Checked>, String> {
+    let change = change(base)?;
+    flux::select(&change, repo, &users(&change, repo)?)
 }
 
 /// `git cat-file --batch` の答えから、頼んだ `count` 個の中身を順に読む。無かったものは `None`。
