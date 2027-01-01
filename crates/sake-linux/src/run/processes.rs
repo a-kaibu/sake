@@ -224,7 +224,7 @@ impl<M: Machine> Processes<M> {
         let by = Visit { process, time: self.seconds };
         let closed = memories.of(space)?.layout.closed_by_end();
         for segment in self.ipc.segments.settle(&closed, by) {
-            memories.spaces.of(space).close_sparse(segment)?;
+            memories.spaces.of(space).close_sparse(sake_process::space::Object::Segment(segment))?;
         }
         Ok(())
     }

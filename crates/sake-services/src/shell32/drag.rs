@@ -1,7 +1,7 @@
 //! ファイルを落とす (shell32 の `DragAcceptFiles`) と、落とされた一覧を読む (`DragQueryFileA`・`W`、`DragQueryPoint`、
 //! `DragFinish`)。一覧の読み方は [`sake_shell32_core::dropfiles`]。
 //!
-//! Windows 実機 (guest/dragaccept.golden): DragAcceptFiles はウィンドウの拡張様式の WS_EX_ACCEPTFILES を立てるか下ろす。様式が
+//! Windows 実機 (guest/dragaccept.golden): DragAcceptFiles はウィンドウの拡張様式の WS_EX_ACCEPTFILES を立てるか下ろす。ウィンドウでないハンドルは ERROR_INVALID_WINDOW_HANDLE (guest/dragbad.golden)。様式が
 //! 変わらなくても WM_STYLECHANGING と WM_STYLECHANGED (GWL_EXSTYLE、前と後の拡張様式) を送る。最後のエラーは変えない
 //! (WM_STYLECHANGED の既定の処理がアイコンを尋ねてプロセスで最初に 0 にしたときだけ 0)。
 //!
@@ -29,7 +29,7 @@ pub static APIS: [Api; 5] = [
 ];
 
 /// # 契約
-/// - 拒む: ウィンドウでないハンドル (Windows で測っていない) は `Unsupported`
+/// - 拒む: ウィンドウの表に無いデスクトップなど (Windows で測っていない) は `Unsupported`
 /// - 後: 拡張様式の WS_EX_ACCEPTFILES を `accept` が 0 でないかにし、WM_STYLECHANGING・WM_STYLECHANGED を送る列を始める @test(sake::guests dragaccept::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Bool32)) -> Result<Reply, End>)]
 fn drag_accept_files(ctx: &mut Ctx<'_, '_, Shell32>, (hwnd, accept): (Hwnd, Bool32)) -> Result<Reply, End> {

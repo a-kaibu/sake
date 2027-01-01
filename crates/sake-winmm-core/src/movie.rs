@@ -207,6 +207,7 @@ impl Movie {
 
 #[cfg(test)]
 mod tests;
+pub mod device;
 pub mod motion;
 pub mod query;
 mod streams;
