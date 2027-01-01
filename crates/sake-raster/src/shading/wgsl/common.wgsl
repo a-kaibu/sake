@@ -436,7 +436,7 @@ fn slope_down(a: vec4<u32>) -> vec4<u32> {
     return added(a.zzzz, a.xxxx ^ vec4<u32>(0x80000000u));
 }
 
-fn reciprocal(a: vec4<u32>) -> vec4<u32> {
+fn reciprocal_of(a: vec4<u32>) -> vec4<u32> {
     return divided(vec4<u32>(0x3f800000u), a);
 }
 

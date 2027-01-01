@@ -82,7 +82,7 @@ fn unary(op: Unary, a: &str) -> String {
         Unary::Root => "root",
         Unary::SlopeAcross => "slope_across",
         Unary::SlopeDown => "slope_down",
-        Unary::Reciprocal => "reciprocal",
+        Unary::Reciprocal => "reciprocal_of",
         Unary::ToHalf => "to_half",
         Unary::FromHalf => "from_half",
         Unary::CountBits => "countOneBits",
