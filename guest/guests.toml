@@ -19100,3 +19100,9 @@ about = "DirectWrite: IDWriteGdiInterop1 の CreateFontFromLOGFONT と GetFontSi
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencbmp"
+about = "IWICBitmapEncoder の BMP のゲスト (`guest/wicencbmp.c`)。"
+golden = true
+codepage = 1252
