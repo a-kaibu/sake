@@ -1,7 +1,5 @@
 //! 待っている時間切れと、その終わり方。時刻はナノ秒。
 
-use std::cmp::Reverse;
-
 use super::completion::{Completion, MORE};
 use crate::errno::Errno;
 
@@ -215,8 +213,15 @@ impl Timers {
 
     /// 時刻の来たもののうち、過ぎてからの一番長いものの位置。
     fn latest(&self, now: Instants) -> Option<usize> {
-        let due = self.pending.iter().enumerate().filter(|(_, timer)| timer.deadline <= timer.current(now));
-        due.min_by_key(|(at, timer)| (Reverse(timer.current(now).saturating_sub(timer.deadline)), *at)).map(|(at, _)| at)
+        let (mut found, mut longest) = (None, 0);
+        for (at, timer) in self.pending.iter().enumerate() {
+            let current = timer.current(now);
+            let late = current.saturating_sub(timer.deadline);
+            if timer.deadline <= current && (found.is_none() || late > longest) {
+                (found, longest) = (Some(at), late);
+            }
+        }
+        found
     }
 
     /// `ended` を進めて、置く答えにする。
