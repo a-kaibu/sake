@@ -181,6 +181,10 @@ impl super::run::Sampling for Unsampled {
         [NONE; PARTS]
     }
 
+    fn gather(&self, _: usize, _: usize, _: &super::run::Register, _: &super::run::Pick) -> super::run::Register {
+        [NONE; PARTS]
+    }
+
     fn extent(&self, _: usize, _: u32) -> super::sizes::Extent {
         super::sizes::Extent::default()
     }

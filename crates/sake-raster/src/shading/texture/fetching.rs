@@ -36,10 +36,18 @@ impl Texture {
         })();
         let Some((surface, across, down)) = found else { return wide::filled(self.texels.present(), [0.0; PARTS]) };
         let sheet = sheet::Sheet { bytes, surface };
+        self.channels(&sheet, across, down)
+    }
+
+    /// 面の中のテクセルの四つの要素。8 ビットの値は 255 で割る。
+    ///
+    /// # 契約
+    /// - 後: 形の値 @test(sake::guests d3d11fetch::the_default_host_matches_windows) @test(sake::guests d3d11gather::the_default_host_matches_windows)
+    pub(super) fn channels(&self, sheet: &sheet::Sheet<'_>, column: u32, row: u32) -> [f32; PARTS] {
         match self.texels {
-            Texels::Wide(kind) => sheet.wide(kind, across, down),
-            Texels::Octets(kind) => sheet.octets(kind, across, down).map(|part| f32::from(part) / 255.0),
-            Texels::Packed(kind) => sheet.packed(kind, across, down).map(|part| f32::from(part) / 255.0),
+            Texels::Wide(kind) => sheet.wide(kind, column, row),
+            Texels::Octets(kind) => sheet.octets(kind, column, row).map(|part| f32::from(part) / 255.0),
+            Texels::Packed(kind) => sheet.packed(kind, column, row).map(|part| f32::from(part) / 255.0),
         }
     }
 }

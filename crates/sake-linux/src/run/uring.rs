@@ -42,7 +42,7 @@ impl<M: Machine> Processes<M> {
             let Some((mut task, run)) = self.tasks.take(thread) else { return Err(state("要求を出したスレッドが表に無い")) };
             let memory = memories.of(task.placed.process)?;
             let sole = self.tasks.population(task.process.number()) == 0;
-            let mut service = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: None, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, notify: &mut self.notify, rings: &mut self.rings, others: true, sole };
+            let mut service = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: None, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, others: true, sole };
             let (ran, killed) = match service.ring_run() {
                 Ok(ran) => ran,
                 Err(Failure::End(end)) => return Err(end),

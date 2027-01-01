@@ -218,6 +218,7 @@ impl Server {
         for gone in self.windows.leaves_first(id) {
             self.structure(gone, 17, &[]);
             self.selections.drop_window(gone);
+            self.drop_passive_of_window(gone);
         }
         self.windows.remove(id);
     }

@@ -31,7 +31,7 @@ proptest! {
                 let added = if bold { BOLD } else { 0 } | if italic { OBLIQUE } else { 0 };
                 prop_assert_eq!(gothic.map(|look| look.map(|look| look.added)), Ok(Ok(added)));
                 if bold || italic {
-                    prop_assert_eq!(verdana, Err(DwriteCase::AbsentFontFile));
+                    prop_assert_eq!(verdana, Err(DwriteCase::RealFace));
                 } else {
                     prop_assert_eq!(verdana.map(|look| look.map(|look| look.added)), Ok(Ok(0)));
                 }

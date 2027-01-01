@@ -1,5 +1,6 @@
 //! 最小化したウィンドウの控えと、GetWindowPlacement (Windows 実機 guest/minimize.golden)。
 
+pub mod operations;
 #[cfg(test)]
 mod tests;
 

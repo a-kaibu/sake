@@ -147,7 +147,11 @@ impl Context {
             Command::PushAttrib(mask) => self.push_attributes(Mask(mask))?,
             Command::PopAttrib => self.pop_attributes(shared)?,
             Command::BindTexture(target, name) => self.textures.bind(shared, known(Target::new(target))?, name)?,
-            Command::TexParameter(target, name, value) => self.textures.held.get_mut(known(Target::new(target))?).params.set(name, value)?,
+            Command::TexParameter(target, name, value) => {
+                let target = known(Target::new(target))?;
+                self.textures.held.get_mut(target).params.set(name, value)?;
+                self.textures.shared_values(target);
+            }
             Command::TexEnv(target, name, value) => self.set_env(Ask { of: target, name }, value)?,
             Command::TexGen(axis, name, value) => {
                 let change = GenChange::new(Ask { of: axis, name }, value)?;

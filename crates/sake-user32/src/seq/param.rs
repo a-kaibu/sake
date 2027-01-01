@@ -130,3 +130,15 @@ pub enum Param {
 
 // 列の段はどれも二つの引数を持ち、列を作るたびに確保される。一番大きい形 (WINDOWPOS の中身) より大きい形を足さない。
 const _: () = assert!(size_of::<Param>() <= 32);
+
+/// 送る間だけの GDI のもの。一つのメッセージが渡すのは、どちらか一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(super) enum Lent {
+    /// DC。
+    Dc(Hgdi),
+    /// 領域。
+    Region(Hgdi),
+}
+
+// 種類を持っても、送った記録 (列の積み重ねに毎回確保される) はハンドル一つのときより大きくならない。
+const _: () = assert!(size_of::<Option<Lent>>() == size_of::<Option<Hgdi>>());

@@ -13,6 +13,10 @@ pub enum Named {
     Blue,
     /// `+yellowColor`
     Yellow,
+    /// `+whiteColor`
+    White,
+    /// `+blackColor`
+    Black,
 }
 
 /// 見た目の持ち物のメソッド。
@@ -75,6 +79,8 @@ pub(super) fn tables(assembly: &mut Assembly) -> Tables {
             (b"greenColor", ask(DecorMethod::Color(Named::Green))),
             (b"blueColor", ask(DecorMethod::Color(Named::Blue))),
             (b"yellowColor", ask(DecorMethod::Color(Named::Yellow))),
+            (b"whiteColor", ask(DecorMethod::Color(Named::White))),
+            (b"blackColor", ask(DecorMethod::Color(Named::Black))),
         ]),
         layer: methods([(b"setBackgroundColor:", ask(DecorMethod::SetBackground)), (b"backgroundColor", ask(DecorMethod::Background))]),
         image_class: methods([(b"imageNamed:", ask(DecorMethod::ImageNamed))]),
