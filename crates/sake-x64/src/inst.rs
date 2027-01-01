@@ -7,7 +7,6 @@ use sake_cpu::inst::mmx::Mmx;
 use sake_cpu::inst::x87::X87;
 pub use sake_cpu::inst::{Alu, Atomicity, BitOp, Count, FlagOp, LoopKind, MulDiv, Rep, Seg, StrOp, Unary};
 
-
 mod effects;
 mod far;
 mod flow;
@@ -288,7 +287,7 @@ pub enum Op {
     Trap(Trap),
     /// OS の呼び出し (SYSCALL)。
     Syscall,
-    /// セグメントレジスタのセレクタの読み書き (MOV)。
+    /// セレクタの MOV。
     Selector(SelectorMove),
     /// 記述子の表とシステムのレジスタを調べる命令。
     System(SystemOp),

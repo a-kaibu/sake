@@ -5,6 +5,7 @@ use sake_cpu::Flags;
 use sake_cpu::segment::{CodeReach, CodeSegment, DescriptorTable};
 use sake_isa::{Addr64, Bus, MemFault};
 
+use super::operand::widened;
 use super::{Ctx, Done, Exit, Segment, address_of, reach};
 use crate::inst::{FarOp, MemRef, Trap};
 use crate::state::{Cpu, Reg, Width, canonical};
@@ -39,15 +40,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
 
 /// 幅 `width` の値を読む。
 fn load<B: Bus<Addr64>>(bus: &mut B, width: Width, addr: Addr64) -> Result<u64, FarStop> {
-    let mut bytes = [0; 8];
-    let out = match width {
-        Width::W8 => &mut bytes[..1],
-        Width::W16 => &mut bytes[..2],
-        Width::W32 => &mut bytes[..4],
-        Width::W64 => &mut bytes[..],
-    };
-    bus.load(addr, out).map_err(FarStop::Fault)?;
-    Ok(u64::from_le_bytes(bytes))
+    widened(width, |out| bus.load(addr, out).map_err(FarStop::Fault))
 }
 
 /// `exit` の例外。番地を確かめる関数が返すのは例外だけ。
@@ -120,7 +113,8 @@ impl Cpu {
                 let target = self.popped(bus, width, 0)?;
                 long(table, CodeReach::Return, selector)?;
                 self.rip = landing(target)?;
-                self.set_reg(Reg::Rsp, self.reg(Reg::Rsp).wrapping_add(u64::from(width.bytes()) * 2 + u64::from(release)));
+                let popped = u64::from(width.bytes()).wrapping_mul(2).wrapping_add(u64::from(release));
+                self.set_reg(Reg::Rsp, self.reg(Reg::Rsp).wrapping_add(popped));
             }
             FarOp::InterruptReturn { width } => {
                 if self.flags.any(Flags::NT) {
@@ -163,12 +157,16 @@ impl Cpu {
 
     /// RSP から数えて `at` 番目の語のセレクタ。語の下の 16 ビットだけを読む。
     fn popped_selector<B: Bus<Addr64>>(&self, bus: &mut B, width: Width, at: u8) -> Result<u16, FarStop> {
-        let from = self.reg(Reg::Rsp).wrapping_add(u64::from(at) * u64::from(width.bytes()));
-        Ok(word(load(bus, Width::W16, slot(from, Width::W16)?)?))
+        Ok(word(load(bus, Width::W16, slot(self.stack_word(width, at), Width::W16)?)?))
     }
 
     /// RSP から数えて `at` 番目の、幅 `width` の語の番地。
     fn slot_at(&self, width: Width, at: u8) -> Result<Addr64, FarStop> {
-        slot(self.reg(Reg::Rsp).wrapping_add(u64::from(at) * u64::from(width.bytes())), width)
+        slot(self.stack_word(width, at), width)
+    }
+
+    /// RSP から数えて `at` 番目の、幅 `width` の語の、確かめる前の番地。
+    fn stack_word(&self, width: Width, at: u8) -> u64 {
+        self.reg(Reg::Rsp).wrapping_add(u64::from(at).wrapping_mul(u64::from(width.bytes())))
     }
 }
