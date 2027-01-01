@@ -20,7 +20,7 @@ const VOLUME_EXTENT: u32 = 2049;
 ///
 /// # 契約
 /// - 拒む: 測っていない組なら止まる
-/// - 後: 描く先は DEFAULT だけ、動的は MANAGED でなく、立体は描く先にならず、形式は CheckDeviceFormat の受けるもの。A2R10G10B10・A16B16G16R16・L16 と 110 から 116 の形式は、CheckDeviceFormat が受けても DEFAULT だけ。平らな SCRATCH は画素の並びのある形式の全て @test(super::tests::only_a_makeable_thing_is_asked_for)
+/// - 後: 描く先は DEFAULT だけ、動的は MANAGED と SCRATCH でなく、描く先で動的のものは作れず、立体は描く先にならず、形式は CheckDeviceFormat の受けるもの。A2R10G10B10・A16B16G16R16・L16 と 110 から 116 の形式は、CheckDeviceFormat が受けても DEFAULT だけ。平らな SCRATCH は画素の並びのある形式の全て @test(super::tests::only_a_makeable_thing_is_asked_for)
 fn allowed(tables: &Tables, form: Form) -> Result<bool, Halt> {
     let Shape { format, usage, pool, width, height, depth, .. } = form.shape;
     let unmeasured = || Halt::Refused(D3d8Case::TextureShape.into());
@@ -30,7 +30,6 @@ fn allowed(tables: &Tables, form: Form) -> Result<bool, Halt> {
     let placed = match (usage, pool) {
         (0, POOL_DEFAULT..=POOL_SCRATCH) | (USAGE_DYNAMIC, POOL_DEFAULT | POOL_SYSTEMMEM) => true,
         (USAGE_RENDERTARGET, POOL_DEFAULT) => form.layout != Layout::Volume,
-        (USAGE_RENDERTARGET | USAGE_DYNAMIC, POOL_SCRATCH) | (0x201, _) => return Err(unmeasured()),
         _ => false,
     };
     let flat = form.layout == Layout::Flat;

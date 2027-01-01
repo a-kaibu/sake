@@ -6503,6 +6503,11 @@ about = "頂点と番号のバッファの、Lock した範囲の外の書き込
 golden = true
 
 [[guest]]
+name = "d3d8odd"
+about = "Lock した面の CopyRects と、動的な描く先などの CreateTexture の答えを測る Direct3D 8 のゲスト (`guest/d3d8odd.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
