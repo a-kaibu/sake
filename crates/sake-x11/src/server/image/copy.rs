@@ -85,17 +85,24 @@ impl Server {
         let visible = self.windows.visible(window);
         let available = Region::covering(&self.local(window, &visible)).intersection(asked);
         let picture = self.pixels.cut(self.windows.origin(window), size, &available)?;
-        let written = found.written.iter().filter(|written| !Region::new(written.area).intersection(&available).is_empty()).cloned().collect();
+        let mut written = Vec::new();
+        for text in &found.written {
+            if !Region::new(text.area).intersection(&available).is_empty() {
+                written.push(text.clone());
+            }
+        }
         Ok(Source { picture, available, written })
     }
 
     /// 写し元の文字を、写した先 `drawn` に掛かるものだけ `window` に置く。
     fn carry(&mut self, window: WindowId, written: Vec<Written>, shift: Point<i32>, drawn: &Region) {
-        let moved: Vec<Written> = written
-            .into_iter()
-            .map(|written| Written { area: written.area.wrapped(shift), ..written })
-            .filter(|written| !self.seen(window, &Region::new(written.area).intersection(drawn)).is_empty())
-            .collect();
+        let mut moved = Vec::new();
+        for text in written {
+            let area = text.area.wrapped(shift);
+            if !self.seen(window, &Region::new(area).intersection(drawn)).is_empty() {
+                moved.push(Written { area, ..text });
+            }
+        }
         if let Some(window) = self.windows.get_mut(window) {
             for written in moved {
                 if !window.written.contains(&written) {
