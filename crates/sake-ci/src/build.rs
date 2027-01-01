@@ -5,7 +5,6 @@ use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sake_ci::times::{self, Times};
-use sake_guestbuild::fonts::FOLDER as FONTS;
 use sake_guestbuild::tool::{at, read, remove, tell, walk, write};
 
 use crate::git;
@@ -87,7 +86,6 @@ pub fn fresh(shipped: bool, keeps: bool) -> Result<bool, String> {
 /// `host` なら、機械の外の目標 (wasm32) の途中結果も消す: Node の試験を選んだ run だけが使い、全ての PR が 740 MB を戻していた。
 pub fn trim(host: bool) -> Result<bool, String> {
     let target = Path::new(TARGET);
-    forget_fonts(Path::new(FONTS))?;
     let folders = |dir: &Path| -> Result<Vec<std::path::PathBuf>, String> {
         let entries = fs::read_dir(dir).map_err(at(dir))?.collect::<Result<Vec<_>, _>>().map_err(at(dir))?;
         Ok(entries.into_iter().map(|entry| entry.path()).filter(|path| path.is_dir()).collect())
@@ -128,33 +126,4 @@ pub fn trim(host: bool) -> Result<bool, String> {
         write(Path::new(FIRST), &format!("{}\n", size(target)?))?;
     }
     Ok(true)
-}
-
-/// 機械のフォントは Microsoft のファイルで、公開のリポジトリの actions の cache は fork の PR からも読めるので、残さない (使う run が
-/// `sake-ci fonts` で配布元から取り直す)。
-fn forget_fonts(fonts: &Path) -> Result<(), String> {
-    if fonts.is_dir() {
-        remove(fonts)?;
-    }
-    Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use std::fs;
-    use std::path::Path;
-
-    #[test]
-    fn nothing_kept_for_the_next_run_holds_microsoft_fonts() {
-        assert!(Path::new(super::FONTS).starts_with(super::TARGET), "cache に残すのは target/ の全て");
-        let fonts = std::env::temp_dir().join(format!("sake-ci-fonts-{}", std::process::id()));
-        fs::create_dir_all(&fonts).unwrap();
-        fs::write(fonts.join("msgothic.ttc"), "font").unwrap();
-        super::forget_fonts(&fonts).unwrap();
-        assert!(!fonts.exists());
-        super::forget_fonts(&fonts).unwrap();
-        let keep = include_str!("../../../.github/actions/keep/action.yml");
-        let (before, _) = keep.split_once("actions/cache/save").unwrap();
-        assert!(before.contains("sake-ci trim"), "残す前に消す");
-    }
 }
