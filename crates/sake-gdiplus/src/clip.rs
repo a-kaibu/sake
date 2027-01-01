@@ -16,17 +16,20 @@ use sake_gdiplus_core::paint;
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     let process = ctx.process();
     let (gdiplus, _, _, env) = ctx.layers();
-    calls::State { graphics: gdiplus.objects.graphics_table(), guest: Guest::new(env, process) }
+    let (graphics, paths, regions) = gdiplus.objects.clip_shelf();
+    calls::State { graphics, paths, regions, guest: Guest::new(env, process) }
 }
 
 /// 切り抜きの関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 10] = [
     api!(Gdiplus, "GdipGetClipBounds", narrow pure(view) calls::get_clip_bounds),
     api!(Gdiplus, "GdipGetVisibleClipBounds", narrow pure(painting) paint::visible::get_visible_clip_bounds),
     api!(Gdiplus, "GdipIsClipEmpty", narrow pure(view) calls::is_clip_empty),
     api!(Gdiplus, "GdipIsVisibleClipEmpty", narrow pure(painting) paint::visible::is_visible_clip_empty),
     api!(Gdiplus, "GdipResetClip", narrow pure(view) calls::reset_clip),
+    api!(Gdiplus, "GdipSetClipPath", narrow pure(view) calls::set_clip_path),
     api!(Gdiplus, "GdipSetClipRect", narrow pure(view) calls::set_clip_rect),
     api!(Gdiplus, "GdipSetClipRectI", narrow pure(view) calls::set_clip_rect_i),
+    api!(Gdiplus, "GdipSetClipRegion", narrow pure(view) calls::set_clip_region),
     api!(Gdiplus, "GdipTranslateClip", narrow pure(view) calls::translate_clip),
 ];

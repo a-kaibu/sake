@@ -35,6 +35,8 @@ pub struct Draw {
     pub clips: bool,
     /// 色の描く先。深さだけの描画では空。
     pub colors: Vec<Coloring>,
+    /// 出力の 0 番のアルファから覆いを作るか。
+    pub alpha_coverage: bool,
     /// 深さの面と、試し方。
     pub deep: Option<(Slab, Test)>,
     /// 頂点シェーダーに渡す番号。
@@ -181,7 +183,7 @@ impl Draw {
         let [near, far] = self.view.depths;
         let held = |depth: f32| depth.max(near.min(far)).min(far.max(near));
         // 画素シェーダーが捨てもせず深さも書かないなら、試しは先にする。
-        let early = !code.discards && !code.depth;
+        let early = !code.discards && !code.depth && !self.alpha_coverage;
         let mut test = |wanted: &mut [bool; LANES], values: [f32; LANES]| {
             let Some((surface, test)) = &self.deep else { return };
             for ((depth, wanted), [x, y]) in values.into_iter().zip(wanted).zip(places.each()) {
@@ -227,6 +229,13 @@ impl Draw {
         machine.run(sheets);
         for (wanted, kept) in wanted.iter_mut().zip(machine.kept) {
             *wanted &= kept != 0;
+        }
+        // 覆いはアルファで決まるので、捨てた画素と同じく深さも書かない。出力の 0 番を書かないシェーダーのアルファは 0。
+        if self.alpha_coverage {
+            let alpha = machine.outputs.first().map(|[.., alpha]| *alpha).absent(Absent::Unset, [0; LANES]);
+            for ((wanted, alpha), [x, y]) in wanted.iter_mut().zip(alpha).zip(places.each()) {
+                *wanted = *wanted && covered(x, y, alpha);
+            }
         }
         if !early {
             test(&mut wanted, if code.depth { machine.depth.map(f32::from_bits) } else { places.each().map(|[x, y]| face.depth.at(x, y)) });

@@ -67,6 +67,12 @@ pub enum Request {
     Registers,
     /// PTRACE_SETREGS。
     SetRegisters,
+    /// PTRACE_SEIZE。
+    Seize,
+    /// PTRACE_INTERRUPT。
+    Interrupt,
+    /// PTRACE_LISTEN。
+    Listen,
     /// PTRACE_ATTACH。
     Attach,
     /// PTRACE_DETACH。
@@ -106,6 +112,9 @@ impl Request {
             0x4200 => Request::SetOptions,
             0x4201 => Request::EventMessage,
             0x4202 => Request::Information,
+            0x4206 => Request::Seize,
+            0x4207 => Request::Interrupt,
+            0x4208 => Request::Listen,
             _ => return None,
         })
     }
