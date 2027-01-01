@@ -5,7 +5,7 @@ use sake_net_core::local::Ready;
 use crate::interest::Side;
 use crate::store::Store;
 use crate::table::{Status, Target};
-use crate::{Answer, Files, Refusal};
+use crate::{Answer, Case, Failure, Files, Refusal};
 
 /// 持てる最も大きい数。
 const MOST: u64 = u64::MAX - 1;
@@ -62,6 +62,15 @@ impl Counter {
         }
     }
 
+    /// 輪の知らせの 1 を足す。数が `u64::MAX` になるなら足さずに `false`。
+    pub(crate) const fn signal(&mut self) -> bool {
+        if self.count >= MOST {
+            return false;
+        }
+        self.count = self.count.saturating_add(1);
+        true
+    }
+
     /// 待たずにできること。数があれば読め、1 を足せれば書ける。
     pub(crate) const fn ready(self) -> Ready {
         Ready { read: self.count > 0, write: self.count < MOST, ended: false, unread: false, banded: false, shut: false, urgent: false }
@@ -104,6 +113,32 @@ impl<S: Store> Files<S> {
     pub fn add_count(&mut self, fd: i32, value: u64) -> Answer<()> {
         let id = self.counter_number(fd)?;
         self.table.counter_mut(id)?.add(value)?;
+        self.table.wake(id, Side::Both, 0x1);
+        Ok(())
+    }
+
+    /// 記述子 `fd` の指す、数を数える口の開いたものを持つ。放すのは [`Files::unhold`]。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、数を数える口でなければ `Refusal::Invalid`
+    /// - 後: 持った開いたものの番号 @test(uring::rings_signal_event_counters_like_linux)
+    pub fn hold_counter(&mut self, fd: i32) -> Answer<u64> {
+        self.counter_number(fd)?;
+        let description = self.description_number(fd)?;
+        self.hold(description)?;
+        Ok(description)
+    }
+
+    /// 持っている数を数える口に 1 を足して、待つ側を起こす。
+    ///
+    /// # 契約
+    /// - 拒む: 持っていなければ `Failure::Broken`、数が `u64::MAX` になるなら `Failure::Unmeasured`
+    /// - 後: 持っている数が 1 増える @test(uring::rings_signal_event_counters_like_linux) @test(signals::a_held_counter_counts_signals)
+    pub fn signal_counter(&mut self, description: u64) -> Answer<()> {
+        let Some(Target::Counter(id)) = self.table.lent(description).map(|held| held.target) else { return Err(Failure::Broken("知らせる口が無い")) };
+        if !self.table.counter_mut(id)?.signal() {
+            return Err(Failure::Unmeasured(Case::FullCounter));
+        }
         self.table.wake(id, Side::Both, 0x1);
         Ok(())
     }
