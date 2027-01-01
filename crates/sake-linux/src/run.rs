@@ -44,6 +44,7 @@ use crate::usage::TICK_NANOS;
 mod turns;
 mod synced;
 mod dispatch;
+mod confined;
 mod control;
 mod told;
 mod processes;

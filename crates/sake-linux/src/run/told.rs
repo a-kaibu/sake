@@ -140,17 +140,17 @@ impl<M: Machine> Processes<M> {
     /// プロセス `process` の `/proc/<番号>/stat` の一行。居なければ `None`。
     pub(super) fn line<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
         // (先に終わった長の終了コードは、プロセスが終わるまで親に伝わらない)
-        let ended = |departed: Thread, held: &ProcessState, threads: u64| report(disk, &departed, held, &Signals::default(), Life::Ended(Exit::Code(0)), threads);
+        let ended = |departed: &Thread, held: &ProcessState, threads: u64| report(disk, departed, held, &Signals::default(), Life::Ended(Exit::Code(0)), threads);
         if process == task.process.number() {
             return match self.leading(task) {
                 Some((view, activity)) => Self::living(memories, disk, &view, activity).map(Some),
-                None => Ok(task.process.departed.map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
+                None => Ok(task.process.departed.as_ref().map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
             };
         }
         match self.tasks.get(process) {
             None => Ok(None),
             Some(Slot::Zombie(zombie)) => Ok(Some(report(disk, &zombie.own, &zombie.process, &zombie.signals, Life::Ended(exit(&zombie.end)?), 1))),
-            Some(Slot::Live(live)) if let Some(departed) = live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
+            Some(Slot::Live(live)) if let Some(departed) = &live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {
                 let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
                 let (state, entry) = self.tasks.thread(leader).ok_or(crate::end::state("スレッドの無いプロセス"))?;
@@ -165,17 +165,17 @@ impl<M: Machine> Processes<M> {
         let user = task.own.user();
         let mut queued = len64(task.signals.queued(&task.process.handlers));
         queued = queued.saturating_add(self.tasks.queued_by(user));
-        let ended = |departed: Thread, held: &ProcessState, threads: u64| describe(&departed, held, &Signals::default(), status::Life::Ended, (queued, threads), Seen::of(disk, task.process.number(), held.number()));
+        let ended = |departed: &Thread, held: &ProcessState, threads: u64| describe(departed, held, &Signals::default(), status::Life::Ended, (queued, threads), Seen::of(disk, task.process.number(), held.number()));
         if process == task.process.number() {
             return match self.leading(task) {
                 Some((view, activity)) => Self::reported(memories, &view, disk, told_activity(activity), (queued, task.process.number())).map(Some),
-                None => Ok(task.process.departed.map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
+                None => Ok(task.process.departed.as_ref().map(|departed| ended(departed, &task.process, self.tasks.population(process).saturating_add(2)))),
             };
         }
         match self.tasks.get(process) {
             None => Ok(None),
             Some(Slot::Zombie(zombie)) => Ok(Some(describe(&zombie.own, &zombie.process, &zombie.signals, status::Life::Ended, (queued, 1), Seen::of(disk, task.process.number(), process)))),
-            Some(Slot::Live(live)) if let Some(departed) = live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
+            Some(Slot::Live(live)) if let Some(departed) = &live.state.departed => Ok(Some(ended(departed, &live.state, self.tasks.population(process)))),
             Some(Slot::Live(_) | Slot::Lent(_)) => {
                 let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
                 let (held, entry) = self.tasks.thread(leader).ok_or(state("スレッドの無いプロセス"))?;

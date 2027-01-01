@@ -285,6 +285,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         267 => Call::SleepClock,
         311 => Call::RobustList,
         340 => Call::Limits,
+        354 => Call::Seccomp,
         355 => Call::Random,
         358 => Call::ExecuteAt,
         386 => Call::Restartable,

@@ -198,6 +198,8 @@ pub enum Call {
     Limits,
     /// prctl。
     ProcessControl,
+    /// seccomp。
+    Seccomp,
     /// rseq。
     Restartable,
     /// sendfile。
@@ -297,4 +299,6 @@ pub struct Request {
     pub arguments: [u64; 6],
     /// 呼んだスレッドのスタックポインタ。
     pub pointer: u64,
+    /// seccomp の濾過の見る命令の番地 (呼び出しの次の命令。vsyscall はその入口)。
+    pub counter: u64,
 }

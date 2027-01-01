@@ -219,6 +219,15 @@ fn x86_64_dynamic_programs_start_like_linux() {
     }
 }
 
+/// seccomp の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
+#[test]
+fn x86_64_seccomp_behaves_like_linux() {
+    let guest = place(guests::SECCOMP).unwrap();
+    for scene in super::seccomp::SCENES {
+        guest.compare64(&[scene], &[]).unwrap();
+    }
+}
+
 /// ptrace の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
 #[test]
 fn x86_64_ptrace_behaves_like_linux() {

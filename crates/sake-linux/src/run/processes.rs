@@ -202,7 +202,7 @@ impl<M: Machine> Processes<M> {
         for thread in self.tasks.siblings(pid) {
             let Some(mut entry) = self.tasks.remove_sibling(pid, thread) else { continue };
             if thread == pid {
-                leader = Some(entry.strand.own);
+                leader = Some(entry.strand.own.clone());
             }
             self.release(memories, entry.strand.leaving(thread, pid, &mut task.process.account))?;
         }
@@ -220,7 +220,7 @@ impl<M: Machine> Processes<M> {
             return self.over(memories, disk, pid, task, (end, now));
         }
         if task.thread == pid {
-            task.process.departed = Some(task.own);
+            task.process.departed = Some(task.own.clone());
         }
         self.mourn(task.thread, &task.own, (pid, task.process.member().group), &end)?;
         self.release(memories, task.leaving())?;

@@ -520,6 +520,60 @@ end exit 0
 out "waited 1\nstatus 4991\nwaited 1\nstatus 66943\nx0 is flags 1\nx7 0\nsyscallno 220\ninformation 0\nsigno 5\ncode 261\nabout 24\nop 0\narch 1\nwaited 1\nstatus 4991\nborn x0 0\nborn syscallno -1\nwaited 1\nstatus 394623\nborn exit x0 8\nborn syscallno 94\nwaited 1\nstatus 2048\nwaited 1\nstatus 4479\ninformation 0\nsigno 17\ncode 1\nchild status 2048\nwaited 1\nstatus 263551\nx0 0\nx1 0\nx7 0\nx8 0\nsyscallno 221\ninformation 0\nsigno 5\ncode 1029\nwaited 1\nstatus 394623\nx0 7\nx1 0\nx7 0\nx8 94\nsyscallno 94\ninformation 0\nsigno 5\ncode 1541\nwaited 1\nstatus 1792\n"
 err ""
 
+case seccomp ["queries"]
+identity 1001 118 3000 2999
+end exit 0
+out "nnp 0\nmode 0\nget extra -22\nset two -22\nset extra -22\nset extra five -22\nset 0\nnnp 1\navailable 0\navailable 0\navailable 0\navailable 0\navailable 0\navailable 0\navailable 0\navailable 0\navailable -95\navailable -95\navailable flags -22\navailable nowhere -14\nsizes 0\nnotif 80\nresp 24\ndata 64\nsizes flags -22\nsizes nowhere -14\noperation -22\nstrict flags -22\nstrict argument -22\nset mode -22\nset nowhere -14\nfilter flags -22\nfilter nowhere -14\nlistener sync -22\nkillable alone -22\nempty -22\ntoo long -22\ninstructions null -22\ninstructions nowhere -14\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nbad -22\nmode 0\n"
+err ""
+
+case seccomp ["errors"]
+identity 1001 118 3000 2999
+end exit 0
+out "NoNewPrivs:\t1\nSeccomp:\t0\nSeccomp_filters:\t0\ninstall 0\nrefused -13\nallowed 1\nlooser 0\nstill -13\nnewer 0\nnewer wins -14\nzero 0\nzero answer 0\nlarge 0\nlarge errno -4095\ninherited -14\nmore 0\nparent -5\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t6\nwaited 1\nstatus 0\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t5\n"
+err ""
+
+case seccomp ["data"]
+identity 1001 118 3000 2999
+end exit 0
+out "argument 0\nfirst -52\nhigh 0\nsecond high -66\narchitecture 0\nchecked -7\npointer 0\ncounter -1144\nlength 0\ndivided -1\n"
+err ""
+
+case seccomp ["traps"]
+identity 1001 118 3000 2999
+end exit 0
+out "install 0\nresult 1234\nsignal 31\nsigno 31\nerrno 66\ncode 1\ncall 1\narch 1\naddress 00000000002115ac\nregister 0\n"
+err ""
+
+case seccomp ["killing"]
+identity 1001 118 3000 2999
+end exit 0
+out "waited 1\nstatus 31\nwaited 1\nstatus 31\nwaited 1\nstatus 31\nwaited 1\nstatus 31\nwaited 1\nstatus 31\nwaited 1\nstatus 31\nwaited 1\nstatus 31\ntrace 0\ntraced -38\nnotify 0\nnotified -38\nlog 0\nlogged 1\nwaited 1\nstatus 0\n"
+err ""
+
+case seccomp ["strict"]
+identity 1001 118 3000 2999
+end exit 0
+out "strict 0\nwrite 1\nwaited 1\nstatus 9\nstrict 0\nwaited 1\nstatus 1024\nwaited 1\nstatus 9\nstrict -22\nprctl strict -22\nmode 2\nwaited 1\nstatus 0\nreturned 10\nwaited 1\nstatus 0\n"
+err ""
+
+case seccomp ["threads"]
+identity 1001 118 3000 2999
+end exit 0
+out "synchronize 0\nsecond refused -13\nsecond nnp 1\nsecond mode 2\nalive 1\nwaited 1\nstatus 0\napart 1\nmissing -3\nmode 0\nsecond refused 0\nsecond nnp 1\nsecond mode 2\nwaited 1\nstatus 0\n"
+err ""
+
+case seccomp ["unprivileged"]
+identity 1001 118 3000 2999
+end exit 0
+out "refused -13\nempty first -22\nstrict 0\nallowed 0\n"
+err ""
+
+case seccomp ["executing"]
+identity 1001 118 3000 2999
+end exit 0
+out "refused -21\nNoNewPrivs:\t1\nSeccomp:\t2\nSeccomp_filters:\t1\n"
+err ""
+
 case memory 0
 identity 1001 1001 24489 24326
 end exit 0

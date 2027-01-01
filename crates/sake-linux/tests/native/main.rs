@@ -23,6 +23,7 @@ mod cputime;
 mod memory;
 mod programs;
 mod ptrace;
+mod seccomp;
 mod segments;
 mod signals;
 mod uring;
