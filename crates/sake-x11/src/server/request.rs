@@ -134,7 +134,9 @@ impl Server {
             65 => self.poly_line(head.data, fields),
             66 => self.poly_segment(fields),
             67 => self.poly_rectangle(fields),
+            68 => self.poly_arc(fields),
             69 => self.fill_polygon(fields),
+            71 => self.poly_fill_arc(fields),
             70 => self.fill_rectangles(fields),
             72 => self.put_image(head.data, fields),
             73 => self.get_image(client, head.data, fields),
@@ -171,7 +173,7 @@ impl Server {
             114 => self.rotate_properties(fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6 | 30 | 39 | 44 | 50..=52 | 58 | 63 | 68..=69 | 71 | 80..=83 | 86..=90 | 96 | 99..=100 | 109..=113 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 30 | 39 | 44 | 50..=52 | 58 | 63 | 80..=83 | 86..=90 | 96 | 99..=100 | 109..=113 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }

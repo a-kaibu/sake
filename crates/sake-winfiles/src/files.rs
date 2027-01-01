@@ -9,6 +9,7 @@ mod marks;
 mod locks;
 mod transfer;
 mod closing;
+mod pins;
 
 mod open_file;
 
@@ -101,6 +102,8 @@ pub struct Files {
     directories: BTreeMap<FileKey, OpenDirectory>,
     /// ゲストが付けたか移した記述子。
     securities: Securities,
+    /// ハンドルを閉じた後も残る共有の条件 ([`Files::pin`])。
+    pins: BTreeMap<u32, (FoldedPath, bool)>,
 }
 
 /// 組の名前の、ディレクトリの一覧に出る情報。

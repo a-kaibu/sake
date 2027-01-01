@@ -64,6 +64,7 @@ impl Core {
             subsystem_version: crate::pe::SubsystemVersion { major: 0, minor: 0 },
             image_exports: crate::pe::Exports::default(),
             image_resources: crate::win::resources::ModuleResources::hold_resources(None),
+            datafiles: BTreeMap::default(),
             image_handlers: crate::pe::Handlers::Any,
             code_page,
             speakers,

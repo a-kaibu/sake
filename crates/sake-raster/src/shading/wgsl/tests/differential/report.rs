@@ -11,6 +11,10 @@ impl Sampling for Echo {
         *at
     }
 
+    fn gather(&self, _view: usize, _sampler: usize, at: &Register, _pick: &crate::shading::run::Pick) -> Register {
+        *at
+    }
+
     fn extent(&self, _view: usize, _level: u32) -> crate::shading::sizes::Extent {
         crate::shading::sizes::Extent::default()
     }
