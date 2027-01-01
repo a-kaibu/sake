@@ -9,6 +9,7 @@ mod groups;
 mod parser;
 mod source;
 mod thumbnail;
+mod tiff;
 #[cfg(test)]
 mod tests;
 
@@ -27,6 +28,7 @@ mod shrink;
 
 pub use shrink::{Shrink};
 pub use thumbnail::{Thumb, thumbnail};
+pub(super) use tiff::color_space;
 
 /// 名乗り。
 pub(super) const SIGNATURE: &[u8] = &[0xff, 0xd8];

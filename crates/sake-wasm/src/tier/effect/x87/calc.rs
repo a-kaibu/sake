@@ -3,8 +3,9 @@
 
 use sake_cpu::f80::Integer;
 use sake_cpu::fpu::{Calc, LazyC1};
-use sake_cpu::inst::x87::{Arith, Operand, Real, Unary};
-use sake_ssa::ir::{Step, Value};
+use sake_cpu::inst::x87::{Arith, Operand, Real, Unary, X87};
+use sake_ssa::ir::{Effect, Step, Unit, Value, X87Step};
+use sake_num::Clamped;
 use wasm_encoder::Instruction;
 
 use super::{C1, DOUBLE_EXPONENT, DOUBLE_NORMALS, EXACT_BIAS, EXACT_SPAN, MAGNITUDE, Mode, SINGLE_EXPONENT, SINGLE_NORMALS, Second, Track, ZeroFrom, ordered};
@@ -16,6 +17,37 @@ mod guard;
 mod control;
 
 impl Tier<'_> {
+    /// 作用 `k` が m64 を読み、次の x87 の命令が値をそのまま m64 へ書いて下ろすか。
+    ///
+    /// # 契約
+    /// - 後: `k` が FLD m64 で、後の初めの x87 の作用が FSTP m64 なら真 @test(denormal_copies_stay_in_the_module)
+    pub(in crate::tier) fn x87_copied(&self, k: u32) -> bool {
+        let at = usize::clamped(k);
+        let op = |effect: &Effect| if let Effect::X87(X87Step { op: Unit::X87(lifted), .. }) = effect { Some(lifted.get()) } else { None };
+        let mut rest = self.block.effects.iter().skip(at);
+        matches!(rest.next().and_then(op), Some(X87::Load(Operand::Real(_, Real::F64))))
+            && matches!(rest.find_map(op), Some(X87::Store { dst: Operand::Real(_, Real::F64), pop: true, .. }))
+    }
+
+    /// 写すだけの値は、非正規化数でも、DE がもう立っていて隠されていれば通す (状態語もビットも変わらない)。
+    /// 積んである番人の答えに、この条件を足す。
+    fn x87_copied_denormal(&mut self, wide: u32) {
+        let l = self.x87.locals;
+        self.op(Instruction::LocalGet(wide));
+        self.op(Instruction::I64Const(DOUBLE_EXPONENT));
+        self.op(Instruction::I64And);
+        self.op(Instruction::I64Eqz);
+        self.op(Instruction::LocalGet(l.sw));
+        self.op(Instruction::LocalGet(l.cw));
+        self.op(Instruction::I32And);
+        self.konst(1);
+        self.op(Instruction::I32ShrU);
+        self.konst(1);
+        self.op(Instruction::I32And);
+        self.op(Instruction::I32And);
+        self.op(Instruction::I32Or);
+    }
+
     /// メモリの相手 `operand` の読んだ値 `src` (32 ビットの欄、下位から) を新しい f64 の局所変数にする。
     ///
     /// # 契約
@@ -74,6 +106,9 @@ impl Tier<'_> {
                 self.op(Instruction::I64And);
                 self.op(Instruction::I64Eqz);
                 self.op(Instruction::I32Or);
+                if self.x87.copied {
+                    self.x87_copied_denormal(wide);
+                }
                 self.op(Instruction::I32Eqz);
                 self.exit_if(before, step, Code::Interpret);
                 self.op(Instruction::LocalGet(wide));

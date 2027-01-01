@@ -132,6 +132,7 @@ impl<M: Machine> Processes<M> {
                         return Ok(Step::Over(end));
                     }
                 }
+                Due::Traps(signal) => return Self::trace_stop(task, Halt::Group(signal)),
                 Due::Reports(signal, cause) => {
                     let Some(cause) = ringing::delivered(&mut task.process, cause, host.now().nanos()) else { continue };
                     return Self::trace_stop(task, Halt::Signal(signal, Origin::Queued(cause)));

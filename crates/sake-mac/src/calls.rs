@@ -67,6 +67,7 @@ mod stop;
 mod xmm;
 pub use stdio::{Libc, Local, Spawned};
 pub use outcome::Outcome;
+pub(crate) use stdio::BOOTED;
 pub use signals::Signals;
 pub(crate) use signals::Spread;
 pub use pipe::StandardPipe;

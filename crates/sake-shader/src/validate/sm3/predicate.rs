@@ -1,6 +1,6 @@
 //! vs_3_0 の命令の書く先と述語 (Windows 実機 guest/d3d9sm3flow.golden)。
 
-use super::super::Fault;
+use super::super::{Fault, Stage};
 use super::super::registers::{File, Register, Target};
 use super::flow::COUNTER;
 use super::{PREDICATED, SETP};
@@ -44,7 +44,7 @@ pub(super) fn head_words(head: u32, word: u32, mut rest: &[u32]) -> Option<Head<
         } else {
             let (&by, left) = rest.split_first()?;
             rest = left;
-            Some(predicated(by)?)
+            Some(predicated(Stage::Vertex, by)?)
         };
     Some(Head { target, predicate, indexed, token, rest })
 }
@@ -54,7 +54,7 @@ pub(super) fn head_words(head: u32, word: u32, mut rest: &[u32]) -> Option<Head<
 /// # 契約
 /// - 拒む: p0 でも一時レジスタでもなければ `None`
 /// - 後: 書く先 @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
-fn predicate_target(word: u32) -> Option<Target> {
+pub(super) fn predicate_target(word: u32) -> Option<Target> {
     let mask = word >> 16 & 0xF;
     if word & 0xFFF0_FFFF == PREDICATE && mask != 0 {
         return Some(Target { register: Register { file: File::Temp, index: u32::MAX }, mask, saturate: false });
@@ -63,11 +63,11 @@ fn predicate_target(word: u32) -> Option<Target> {
 }
 
 /// setp の書く先の誤り。
-pub(super) fn predicate_write(word: u32) -> Vec<Fault> {
+pub(super) fn predicate_write(stage: Stage, word: u32) -> Vec<Fault> {
     if word & 0xFFF0_FFFF == PREDICATE {
         return Vec::new();
     }
-    vec![Fault::new(0x2D0, "The setp instruction must write to the predicate register.".to_owned())]
+    vec![Fault::new(stage.pick(0x2D0, 0x2CA), "The setp instruction must write to the predicate register.".to_owned())]
 }
 
 /// 命令の述語の語 `word` の誤り。
@@ -75,14 +75,14 @@ pub(super) fn predicate_write(word: u32) -> Vec<Fault> {
 /// # 契約
 /// - 拒む: p0 でないか、そのままか ! の外の修飾なら `None`
 /// - 後: 入れ替えが一つの成分でも .xyzw でもなければその誤り @test(sake::guests d3d9sm3flow::the_default_host_matches_windows)
-fn predicated(word: u32) -> Option<Vec<Fault>> {
+pub(super) fn predicated(stage: Stage, word: u32) -> Option<Vec<Fault>> {
     if word & 0xF000_FFFF != PREDICATE || !matches!(word >> 24 & 0xF, 0 | 13) {
         return None;
     }
     if matches!(word >> 16 & 0xFF, 0x00 | 0x55 | 0xAA | 0xFF | 0xE4) {
         return Some(Vec::new());
     }
-    Some(vec![Fault::new(0x2A5, "Source predicate p0 must use one of the following swizzles: .x | .y | .z | .w | .xyzw (same as swizzle not present)".to_owned())])
+    Some(vec![Fault::new(stage.pick(0x2A5, 0x29B), "Source predicate p0 must use one of the following swizzles: .x | .y | .z | .w | .xyzw (same as swizzle not present)".to_owned())])
 }
 
 /// p0 の語 (入れ替えと修飾を除く)。

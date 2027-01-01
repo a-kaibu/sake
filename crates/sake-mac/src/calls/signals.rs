@@ -26,6 +26,8 @@ pub struct Signals {
     pub(crate) trampoline: u64,
     /// libSystem の `abort` の番地。
     pub(crate) abort: u64,
+    /// libdispatch がプロセスを止めるときの命令の番地。
+    pub(crate) crash: u64,
     /// 他のスレッドにも及ぶ、今の呼び出しの変更。
     pub(crate) spread: Option<Spread>,
 }
