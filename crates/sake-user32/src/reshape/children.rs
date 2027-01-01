@@ -3,8 +3,9 @@
 use sake_geom::Point;
 use sake_gdi32::surface::Region;
 use crate::cases::User32Case;
+use crate::frame::WS_MAXIMIZE;
 use crate::grow::area;
-use crate::{Hwnd, User};
+use crate::{Hwnd, User, Window};
 
 /// 見える子のあるウィンドウ `window` の大きさを、新しい更新の領域 `update` (クライアントの座標) で変えられるか。
 ///
@@ -28,4 +29,12 @@ pub(super) fn children_case(user: &User, hwnd: Hwnd, update: &Region) -> Result<
         }
     }
     Ok(())
+}
+
+/// ウィンドウ `window` が、見える子のある最大化したウィンドウか。
+///
+/// # 契約
+/// - 後: 上の形なら真 @test(sake::guests maxbar::the_default_host_matches_windows) @test(sake::guests formbare::the_default_host_matches_windows)
+pub(super) fn zoomed_over_children(user: &User, window: &Window) -> bool {
+    window.style & WS_MAXIMIZE != 0 && window.children.iter().filter_map(|child| user.windows.get(child)).any(Window::visible)
 }

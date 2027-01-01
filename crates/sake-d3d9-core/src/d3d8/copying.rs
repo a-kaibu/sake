@@ -78,8 +78,8 @@ fn whole(shape: Shape) -> Result<Move, Halt> {
 /// IDirect3DDevice8::CopyRects。
 ///
 /// # 契約
-/// - 拒む: IDirect3DDevice8 か面でない、Lock している面、深度の面、先より大きい元の全体、立方体の DEFAULT でない段か MANAGED の小さい段か SCRATCH の段への写し、読めない引数なら止まる
-/// - 後: 矩形を写して D3D_OK。矩形が NULL なら元の全てを左上へ、矩形があって数が 0 なら何も写さない。同じ面、違う形式、面から出るか空の矩形は何も写さず INVALIDCALL @test(tests::rectangles_are_copied) @test(tests::a_bad_copy_is_refused)
+/// - 拒む: IDirect3DDevice8 か面でない、深度の面、矩形が NULL で先より大きい元 (実機はヒープを壊す)、立方体の DEFAULT でない段か MANAGED の小さい段か SCRATCH の段への写し、読めない引数なら止まる
+/// - 後: 矩形を写して D3D_OK。矩形が NULL なら元の全てを左上へ、矩形があって数が 0 なら何も写さない。同じ面、違う形式、Lock している面、面から出るか空の矩形は何も写さず INVALIDCALL @test(tests::rectangles_are_copied) @test(tests::a_bad_copy_is_refused) @test(sake::guests d3d8odd::the_default_host_matches_windows)
 /// - 後: SYSTEMMEM のテクスチャの初めの段へ写せたら、矩形が小さくても 0 個でも段の全体を書き換えた所にする @test(tests::a_copy_marks_the_whole_system_level) @test(sake::guests d3d8copytex::the_default_host_matches_windows)
 /// - 失敗: 変えうる objects — 途中まで書いて止まる
 ///
@@ -95,7 +95,7 @@ pub fn copy_rects<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, source
         return Ok(Answer::new(INVALIDCALL));
     }
     if locked || held {
-        return Err(refused(D3d8Case::CopyHeld));
+        return Ok(Answer::new(INVALIDCALL));
     }
     let level = match into {
         Spot::Level { texture, index } => Some((texture, index)),

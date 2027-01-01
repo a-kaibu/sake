@@ -168,6 +168,8 @@ pub enum Done {
         hwnd: Hwnd,
         /// テンプレートに WS_VISIBLE があるか。
         visible: bool,
+        /// どこから活性を受けたか。
+        woken: sake_user32_core::dialog::show::Woken,
     },
     /// 活性を受けたモーダルのダイアログを見せる。
     DialogShow(Hwnd),

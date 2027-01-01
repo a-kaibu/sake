@@ -22,17 +22,19 @@ runs:
         NOTE: ${{ inputs.note }}
       run: |
         repo="repos/$GITHUB_REPOSITORY"
+        # 確かめたコミット。main build は、run を起こしたコミットより新しい main の先端を確かめる。
+        sha="$(git rev-parse HEAD)"
         run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
         open="$(gh api "$repo/issues?labels=$LABEL&state=open&per_page=1" --jq '.[0].number // empty')"
         if [ "$FAILED" != true ]; then
           if [ -n "$open" ]; then
-            gh api "$repo/issues/$open/comments" -f body="$GITHUB_SHA の検査が全て通った ($run)。" --silent
+            gh api "$repo/issues/$open/comments" -f body="$sha の検査が全て通った ($run)。" --silent
             gh api -X PATCH "$repo/issues/$open" -f state=closed --silent
           fi
           exit 0
         fi
         jobs="$(gh api --paginate "$repo/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- [\(.name)](\(.html_url))"')"
-        body="$GITHUB_SHA の検査 ($run) で落ちたジョブ:"$'\n\n'"$jobs"
+        body="$sha の検査 ($run) で落ちたジョブ:"$'\n\n'"$jobs"
         if [ -n "$NOTE" ]; then body+=$'\n\n'"$NOTE"; fi
         if [ -n "$open" ]; then
           gh api "$repo/issues/$open/comments" -f body="$body" --silent
