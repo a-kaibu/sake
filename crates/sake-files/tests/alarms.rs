@@ -32,3 +32,20 @@ proptest! {
         prop_assert!(files.remaining(event, at(passed)).is_err());
     }
 }
+
+proptest! {
+    #[test]
+    fn a_signal_descriptor_reads_what_is_pending(mask: u64, other: u64, pending: u64) {
+        let mut files = files();
+        let fd = files.signals(mask, Status::default(), false).unwrap();
+        prop_assert_eq!(files.signal_mask(fd), Some(mask));
+        files.notice_signals(pending);
+        prop_assert_eq!(files.ready(fd).unwrap().read, mask & pending != 0);
+        prop_assert!(!files.ready(fd).unwrap().write && !files.adds(fd));
+        files.set_signal_mask(fd, other).unwrap();
+        prop_assert_eq!(files.ready(fd).unwrap().read, other & pending != 0);
+        let event = files.counter(0, Counting::Whole, Status::default(), false).unwrap();
+        prop_assert_eq!(files.signal_mask(event), None);
+        prop_assert!(files.set_signal_mask(event, mask).is_err());
+    }
+}
