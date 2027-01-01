@@ -8,8 +8,8 @@ x64d3dcomp: start
  open.parent=0x00000000
 pre=0x80004005 error=0x00000000
   code kept
-  errors high_untouched=0x00000000 size=0x00000049
-C:\pre.hlsl(3,10-17): error X1507: failed to open source file: 'none.h'
+  errors high_untouched=0x00000000 size=0x0000004d
+C:\src\pre.hlsl(3,10-17): error X1507: failed to open source file: 'none.h'
 
   release=0x00000000
  open.type=0x00000000
@@ -23,9 +23,9 @@ compile=0x00000000 error=0x00000000
   errors null
 compile.broken=0x80004005 error=0x00000000
   code null
-  errors high_untouched=0x00000000 size=0x0000008f
-C:\broken.hlsl(1,36-39): error X3004: undeclared identifier 'oops'
-C:\broken.hlsl(1,29-40): error X3080: 'main': function must return a value
+  errors high_untouched=0x00000000 size=0x00000097
+C:\src\broken.hlsl(1,36-39): error X3004: undeclared identifier 'oops'
+C:\src\broken.hlsl(1,29-40): error X3080: 'main': function must return a value
 
   release=0x00000000
 compile.library=0x8876086c error=0x000004d2

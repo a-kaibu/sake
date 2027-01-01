@@ -127,16 +127,16 @@ void entry(void) {
 
     c = code();
     e = errors();
-    answer("pre", D3DPreprocess(PRE, sizeof PRE - 1, "pre.hlsl", MACROS, handler, c, e), TRUE);
+    answer("pre", D3DPreprocess(PRE, sizeof PRE - 1, "C:\\src\\pre.hlsl", MACROS, handler, c, e), TRUE);
     c = code();
     e = errors();
-    answer("compile", D3DCompile(PIXEL, sizeof PIXEL - 1, "pixel.hlsl", MACROS, handler, "main", "ps_4_0", 0, 0, c, e), FALSE);
+    answer("compile", D3DCompile(PIXEL, sizeof PIXEL - 1, "C:\\src\\pixel.hlsl", MACROS, handler, "main", "ps_4_0", 0, 0, c, e), FALSE);
     c = code();
     e = errors();
-    answer("compile.broken", D3DCompile(BROKEN, sizeof BROKEN - 1, "broken.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, c, e), FALSE);
+    answer("compile.broken", D3DCompile(BROKEN, sizeof BROKEN - 1, "C:\\src\\broken.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, c, e), FALSE);
     c = code();
     e = errors();
-    answer("compile.library", D3DCompile(BROKEN, sizeof BROKEN - 1, "broken.hlsl", NULL, NULL, "main", "lib_5_0", 0, 0, c, e), FALSE);
+    answer("compile.library", D3DCompile(BROKEN, sizeof BROKEN - 1, "C:\\src\\broken.hlsl", NULL, NULL, "main", "lib_5_0", 0, 0, c, e), FALSE);
     c = code();
     e = errors();
     answer("compile2.flags", D3DCompile2(BROKEN, sizeof BROKEN - 1, "x", NULL, NULL, "main", "ps_4_0", 0, 0, 8, NULL, 0, c, e), FALSE);
