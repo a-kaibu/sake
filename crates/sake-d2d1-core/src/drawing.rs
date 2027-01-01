@@ -10,6 +10,7 @@ use sake_winapi::args::{ComObject, EnumNumber, Offset};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
+use crate::canvases::Support;
 use crate::cases::D2d1Case;
 use crate::state::{Shape, State};
 
@@ -22,8 +23,8 @@ const DPI: Real = Real::from_bits(0x42C0_0000);
 /// 描画先の、変わらない大きさと形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Facts {
-    /// ウィンドウか DC の描画先の頼まれた種類。他の描画先は `None`。
-    pub kind: Option<u32>,
+    /// IsSupported の答え方を測った描画先の種類と使い方。他の描画先は `None`。
+    pub support: Option<Support>,
     /// 画素の形式と透けの扱い。
     pub format: Format,
     /// 画素の幅と高さ。
@@ -272,18 +273,23 @@ pub fn get_maximum_bitmap_size(drawing: Drawing<'_>, (this,): (ComObject,)) -> R
     Ok(Answer::new(form::LARGEST))
 }
 
+/// D2D1_RENDER_TARGET_USAGE の旗を全て合わせた値。
+const LAST_USAGE: u32 = 3;
+
 /// ID2D1RenderTarget::IsSupported。
 ///
 /// # 契約
-/// - 拒む: NULL の記述、描画先でない、合わせた描画先 (`UnmeasuredSupport`)、使い方か機能の度合いを頼む記述 (`UnmeasuredSupport`)
-/// - 後: [`Shape::supports`] なら 1、他は 0 @test(sake_d2d1_core::drawing::tests::support_follows_the_shape) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+/// - 拒む: NULL の記述、描画先でない、答え方を測っていない描画先と使い方 (`UnmeasuredSupport`)
+/// - 後: [`Shape::supports`] で、機能の度合いが知る値なら 1、他は 0 @test(sake_d2d1_core::drawing::tests::support_follows_the_shape) @test(sake::guests d2dtarget::the_default_host_matches_windows)
 pub fn is_supported(mut drawing: Drawing<'_>, (this, properties): (ComObject, Va)) -> Result<Answer, Halt> {
     given(&[properties])?;
     let held = facts(&drawing, this)?;
-    let Some(kind) = held.kind else { return Err(refused(D2d1Case::UnmeasuredSupport)) };
-    let held = Shape { kind, format: held.format };
-    match words::<7>(&mut drawing.guest, properties)? {
-        [kind, code, alpha, _, _, 0, 0] => Ok(Answer::new(u32::from(held.supports(Shape { kind, format: Format { code, alpha } })))),
-        _ => Err(refused(D2d1Case::UnmeasuredSupport)),
+    let Some(Support { kind, usage }) = held.support else { return Err(refused(D2d1Case::UnmeasuredSupport)) };
+    let held = Shape { kind, format: held.format, usage };
+    let [kind, code, alpha, _, _, usage, level] = words::<7>(&mut drawing.guest, properties)?;
+    if usage > LAST_USAGE {
+        return Err(refused(D2d1Case::UnmeasuredSupport));
     }
+    let asked = Shape { kind, format: Format { code, alpha }, usage };
+    Ok(Answer::new(u32::from(held.supports(asked) && matches!(level, 0 | 0x9100 | 0xA000))))
 }
