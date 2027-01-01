@@ -21,6 +21,11 @@ impl Mount {
         Ok(Mount { guest: guest.to_owned(), host: PathBuf::from(host) })
     }
 
+    /// ホストの `host` を、ゲストの根からの名前 `guest` に写す指定。
+    pub(crate) const fn at(guest: String, host: PathBuf) -> Mount {
+        Mount { guest, host }
+    }
+
     /// 写す物を、上のディレクトリから順に `place` に渡す。
     pub(crate) fn put<E: core::fmt::Debug>(&self, mut place: impl FnMut(&[u8], Hosted<'_>) -> Result<(), E>) -> Result<(), String> {
         let mut waiting = vec![(self.guest.clone(), self.host.clone())];

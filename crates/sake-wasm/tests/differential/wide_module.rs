@@ -15,6 +15,7 @@ use sake_wasm::wide::head::Head;
 use sake_wasm::wide::{MemoryPath, abi, answer, module, module_with_memory};
 use wasmi::{Caller, Engine, Linker, Memory, MemoryType, Module, Store, TypedFunc};
 
+mod inverted_comparison;
 mod rotation;
 
 /// ゲストの記憶の中の、領域の先頭 (その前は速い経路の表)。

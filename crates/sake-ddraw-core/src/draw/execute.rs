@@ -14,7 +14,7 @@ use super::render::{Drawing, render};
 use super::{Painting, Shown};
 use crate::borrow::Surfaces;
 use crate::cases::DdrawCase;
-use crate::codes::{DD_OK, E_FAIL};
+use crate::codes::DD_OK;
 use crate::execute::slots::Gathered;
 use crate::execute::{Data, Parts, vertex_count};
 use crate::figures::{Asked, Figures, Reading};
@@ -107,14 +107,15 @@ impl Painting for Execute {
             match walk.next(state)? {
                 Event::Draw(drawn) => draw(state, core, drawn, shown)?,
                 Event::Exit => break,
-                // MATRIXLOAD は写した後に実行を打ち切って E_FAIL を返し、dsStatus は書かない (guest/d3d1xf.golden の load)。
-                Event::Failed => return Ok(E_FAIL),
+                // MATRIXLOAD は写した後に実行を打ち切って E_FAIL を返し (guest/d3d1xf.golden の load)、写せない TEXTURELOAD も打ち切る。
+                // どちらも dsStatus は書かない。
+                Event::Failed(answer) => return Ok(answer),
             }
         }
         let executed = state.table.early_of(core)?.executed;
         let [.., flag_word, status, left, top, right, bottom] = &mut state.table.execute_buffer_mut(given.0)?.data;
         *flag_word = 0;
-        *status = executed.status;
+        *status = executed.status();
         [*left, *top, *right, *bottom] = executed.rect(area);
         Ok(DD_OK)
     }
@@ -140,7 +141,7 @@ pub fn pick(mut state: Surfaces<'_>, (this, given, view, flags, rect): (ComObjec
         match walk.next(&mut state)? {
             Event::Draw(drawn) => found.extend(covered(drawn, at)?),
             Event::Exit => break,
-            Event::Failed => return Err(refused()),
+            Event::Failed(_) => return Err(refused()),
         }
     }
     state.table.early_mut(core)?.picked = found;

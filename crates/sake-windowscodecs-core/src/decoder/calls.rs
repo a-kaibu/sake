@@ -1,6 +1,6 @@
 //! 読んだファイルで答える、デコーダーと絵の方法。
 
-use sake_image::Palette;
+use sake_image::{Palette, Profiles};
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -8,7 +8,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::answering::{Stop, foreign, given, settled, told_guid};
 use crate::cases::WindowscodecsCase;
-use crate::refusal::Refusal;
+use crate::refusal::{Refusal, faulted};
 
 #[cfg(test)]
 mod tests;
@@ -18,12 +18,13 @@ mod tests;
 pub enum Contexts {
     /// 色のコンテキストを持たない形式 (BMP と GIF)。
     Formless,
-    /// 色のプロファイルを持つ絵。
-    Profiled,
-    /// まだ一度も答えていない JPEG の絵。
-    Fresh,
-    /// 他の PNG と JPEG の絵。
-    Plain,
+    /// PNG と JPEG の絵。
+    Listed {
+        /// 持つ色のコンテキスト。
+        profiles: Profiles,
+        /// まだ一度も答えていない JPEG の絵。
+        fresh: bool,
+    },
 }
 
 /// デコーダーと絵の物を番地で引く。
@@ -118,23 +119,31 @@ pub fn copy_palette(mut state: State<'_>, (this, out): (ComObject, ComObject)) -
 /// IWICBitmapFrameDecode::GetColorContexts。
 ///
 /// # 契約
-/// - 拒む: 絵でなければ `NotWicObject` で、色のプロファイルを持つ絵は `ColorProfile` で止まる。書けなければ access violation
-/// - 後: BMP と GIF は引数を見ずに UNSUPPORTEDOPERATION。PNG と JPEG は数の出力先の NULL が E_INVALIDARG で、他は 0 を書いて S_OK (渡した物は触らない)。JPEG は初めて答えるときに最後のエラーを 0 にする @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicjpeg::the_default_host_matches_windows) @test(sake_windowscodecs_core::decoder::calls::tests::a_fresh_jpeg_frame_clears_the_error_once)
-pub fn get_frame_color_contexts(mut state: State<'_>, (this, _, _, count): (ComObject, DataLength, Va, Va)) -> Result<Answer, Halt> {
-    let contexts = state.decoders.contexts(this.0).ok_or_else(foreign)?;
-    if contexts == Contexts::Formless {
+/// - 拒む: 絵でなければ `NotWicObject` で止まる。色のコンテキストを持つ絵の 0 でない数の受け取りは `ColorProfile` で、測っていない Exif は `UnmeasuredFile` で止まる。書けなければ access violation
+/// - 後: BMP と GIF は引数を見ずに UNSUPPORTEDOPERATION。PNG と JPEG は数の出力先の NULL が E_INVALIDARG で、他は持つ数を書いて S_OK (受け取る数が 0 なら渡した物は触らない)。Exif の読めない JPEG は 0 を書いて読み手の答え。JPEG は初めて答えるときに最後のエラーを 0 にする @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicjpeg::the_default_host_matches_windows) @test(sake_windowscodecs_core::decoder::calls::tests::a_fresh_jpeg_frame_clears_the_error_once)
+pub fn get_frame_color_contexts(mut state: State<'_>, (this, room, _, count): (ComObject, DataLength, Va, Va)) -> Result<Answer, Halt> {
+    let Contexts::Listed { profiles, fresh } = state.decoders.contexts(this.0).ok_or_else(foreign)? else {
         return settled(Err(Stop::Refused(Refusal::UnsupportedOperation)));
-    }
+    };
     let answer = settled((|| {
         given(count.get())?;
-        if contexts == Contexts::Profiled {
+        let (listed, fault) = match profiles {
+            Profiles::Listed(listed) => (listed, None),
+            Profiles::Broken(fault) => (0, Some(fault)),
+            Profiles::Unmeasured => return Err(Stop::Halted(Halt::Refused(WindowscodecsCase::UnmeasuredFile.into()))),
+        };
+        if listed != 0 && room.0 != 0 {
             return Err(Stop::Halted(Halt::Refused(WindowscodecsCase::ColorProfile.into())));
         }
-        if contexts == Contexts::Fresh {
+        if fresh {
             state.decoders.answered_contexts(this.0);
         }
-        Ok(state.guest.write(count, &[0; 4])?)
+        state.guest.write(count, &listed.to_le_bytes())?;
+        match fault {
+            Some(fault) => Err(Stop::Refused(faulted(fault))),
+            None => Ok(()),
+        }
     })())?;
-    let cleared = contexts == Contexts::Fresh && count.get() != 0;
+    let cleared = fresh && count.get() != 0;
     Ok(if cleared { Answer::fail(WinError::SUCCESS, answer.value) } else { answer })
 }

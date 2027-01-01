@@ -78,10 +78,11 @@ impl Sink {
         }
     }
 
-    /// 論理の点の写し方。面へ描くなら平行移動だけ、パスへの記録なら写像と DC のモードの写し方 ([`Plane::of`])。
+    /// 論理の点の写し方。面へ描くなら平行移動か整数倍の拡大、パスへの記録なら写像と DC のモードの写し方 ([`Plane::of`])。
     pub(super) fn plane(&self) -> Result<Plane, Halt> {
         match self {
             Sink::Path(tape) => Ok(tape.plane),
+            Sink::Paper(paper) if paper.target.dc.place().map().magnification().is_some() => Ok(Plane::of(paper.target.dc.place().map(), Bits::Narrow)),
             Sink::Paper(paper) => shift(&paper.target.dc).map(Plane::Shift),
         }
     }
