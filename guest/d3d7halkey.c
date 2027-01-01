@@ -192,6 +192,29 @@ static void quad(const char *name, DWORD within) {
     dump();
 }
 
+/* 深度を書いて貼った後に、奥の緑の矩形を描く。透けた画素が深度を書かなければ、そこは緑になる。 */
+static void depths(DWORD set) {
+    static const VERTEX BEHIND[4] = {
+        {0.0f, 0.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
+        {8.0f, 0.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
+        {0.0f, 8.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
+        {8.0f, 8.0f, 0.75f, 1.0f, 0xff00ff00u, 0, 0.0f, 0.0f},
+    };
+    state(7, 1);
+    stage(16, 1);
+    stage(17, 1);
+    ((CLEAR)SLOT(device, 10))(device, 0, NULL, 3, BEFORE, 0x3f800000u, 0);
+    ((PLAIN)SLOT(device, 5))(device);
+    put("depth-point draw ");
+    put_hex((DWORD)((DRAW)SLOT(device, 25))(device, 5, FVF, (void *)QUAD, 4, 0));
+    ((TWO)SLOT(device, 35))(device, 0, 0);
+    ((DRAW)SLOT(device, 25))(device, 5, FVF, (void *)BEHIND, 4, 0);
+    ((PLAIN)SLOT(device, 6))(device);
+    dump();
+    ((TWO)SLOT(device, 35))(device, 0, set);
+    state(7, 0);
+}
+
 static void shown(const char *name, DWORD flags, DWORD bits, DWORD red, DWORD green, DWORD blue, DWORD alpha, DWORD key) {
     SURFACE *made;
     DDCOLORKEY colors;
@@ -222,6 +245,7 @@ static void shown(const char *name, DWORD flags, DWORD bits, DWORD red, DWORD gr
     quad("test-point", 1);
     quad("test-linear", 2);
     state(15, 0);
+    depths((DWORD)made);
     ((TWO)SLOT(device, 35))(device, 0, 0);
 }
 
