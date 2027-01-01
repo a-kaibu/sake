@@ -224,9 +224,17 @@ fn a_raster_state_becomes_faces() {
     let of = |cull, front| faces(Some(&state(cull, front)), Depths::Single).expect("確かめた状態").cull;
     // 1 は消さない、2 は表、3 は裏を消す。初めは時計回りが表。
     assert_eq!([of(1, 0), of(1, 1), of(2, 0), of(2, 1), of(3, 0), of(3, 1)], [Cull::None, Cull::None, Cull::Clockwise, Cull::Counter, Cull::Counter, Cull::Clockwise]);
-    assert_eq!(faces(Some(&state(1, 1)), Depths::Single), Some(Faces { cull: Cull::None, counter: true, clips: false, scissored: true, bias: Bias::default() }));
-    assert_eq!(faces(None, Depths::Single), Some(Faces { cull: Cull::Counter, counter: false, clips: true, scissored: false, bias: Bias::default() }));
-    for (at, to) in [(0, 2), (9, 1), (10, 1)] {
+    assert_eq!(faces(Some(&state(1, 1)), Depths::Single), Some(Faces { cull: Cull::None, counter: true, clips: false, scissored: true, bias: Bias::default(), fill: FillMode::Solid }));
+    assert_eq!(faces(None, Depths::Single), Some(Faces { cull: Cull::Counter, counter: false, clips: true, scissored: false, bias: Bias::default(), fill: FillMode::Solid }));
+    let wire = |at: usize, to: u32| {
+        let mut words = state(1, 0);
+        words[0] = 2;
+        words[at] = to;
+        faces(Some(&words), Depths::Single).map(|faces| faces.fill)
+    };
+    // 2 は辺だけ。線だけの塗り方の深さの偏りは、整数も傾きも確かめていない。
+    assert_eq!([wire(0, 2), wire(3, 1), wire(5, 1.0f32.to_bits()), wire(9, 1)], [Some(FillMode::Edges), None, None, None]);
+    for (at, to) in [(0, 1), (9, 1), (10, 1)] {
         let mut other = state(3, 0);
         other[at] = to;
         assert_eq!(faces(Some(&other), Depths::Single), None, "{at} 番目の語");
