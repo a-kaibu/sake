@@ -84,9 +84,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         for part in [Part::Rings, Part::Entries] {
             self.memory.space.open_sparse(Object::Queue { number, part: part.index() }, setup.layout.pages(part));
         }
+        let unlimited = self.identity().superuser();
         let ring = Ring::new(setup.layout);
         ring.prepare(&mut Window { space: &mut self.memory.space, number })?;
-        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), waiters: BTreeMap::new(), eventfd: None, files: None, buffers: None, retired: Vec::new(), unlimited: self.allowance().privileged });
+        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), waiters: BTreeMap::new(), eventfd: None, files: None, buffers: None, retired: Vec::new(), unlimited });
         Ok(u64::from(fd.cast_unsigned()))
     }
 
