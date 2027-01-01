@@ -35,6 +35,21 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return self.assertion(first, second, third, fourth);
         }
         let value = match function {
+            Function::UnwindRaise => return self.unwind_raise(cpu, first),
+            Function::UnwindResume => return self.unwind_resume(cpu, first),
+            Function::UnwindBacktrace => return self.unwind_backtrace(cpu, first, second),
+            Function::UnwindDelete => return self.unwind_delete(cpu, first),
+            Function::UnwindAnswered => return self.unwind_answered(first),
+            Function::UnwindGetGr => self.unwind_register(first, second),
+            Function::UnwindSetGr => self.unwind_set_register(first, second, third),
+            Function::UnwindGetIp => self.unwind_ip(first),
+            Function::UnwindGetIpInfo => self.unwind_ip_info(first, second),
+            Function::UnwindSetIp => self.unwind_set_ip(first, second),
+            Function::UnwindGetCfa => self.unwind_cfa(first),
+            Function::UnwindGetRegionStart => self.unwind_region_start(first),
+            Function::UnwindGetLsda => self.unwind_lsda(first),
+            // (macOS の libunwind はここで止まるが、出すものを確かめていない)
+            Function::UnwindRelativeBase => Err(Stop::Unmeasured(Case::Unwind)),
             Function::Signal => match self.set_handler(int(first), second) {
                 Err(Stop::Errno(error)) => self.set_errno(error).map(|()| u64::MAX),
                 other => other,

@@ -15,8 +15,8 @@ mod code;
 mod symbols;
 mod threads;
 
-use code::{CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, pipe, raise, sort, trampoline, to_errno, wrapper};
-use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, UNADDRESSED, UNIDENTIFIED};
+use code::{CHKSTK, abort, address, begin, checked, exit, host, isatty, jump, map, maskrune, pipe, raise, sort, trampoline, to_errno, unwinding, wrapper};
+use symbols::{ABORTS, BINDER, ERROR, HOSTED, LSEEK, SOCKETS, SORT, UNADDRESSED, UNIDENTIFIED, UNWINDING};
 pub use symbols::WRAPPERS;
 
 /// コードを置く場所の大きさ。データの頁は、コードの始まりからこれだけ後ろ。
@@ -168,6 +168,10 @@ pub fn library(base: u64) -> Library {
     code.extend_from_slice(&[0x0F, 0x0B]);
     symbols.push((b"__tlv_bootstrap", begin(&mut code)));
     threads::variable(&mut code);
+    for (name, first) in UNWINDING {
+        symbols.push((name, begin(&mut code)));
+        unwinding(&mut code, first);
+    }
     symbols.push((SORT, begin(&mut code)));
     sort(&mut code);
     // 遅い束縛の番地は始める前に全て書くので、束ねる役の関数は呼ばれない

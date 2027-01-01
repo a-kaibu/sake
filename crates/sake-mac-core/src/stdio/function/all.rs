@@ -4,7 +4,7 @@ use super::Function;
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 131] = [
+    pub const ALL: [Function; 145] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -82,6 +82,20 @@ impl Function {
         Function::ImageName,
         Function::ImageSlide,
         Function::Dlsym,
+        Function::UnwindRaise,
+        Function::UnwindResume,
+        Function::UnwindBacktrace,
+        Function::UnwindDelete,
+        Function::UnwindAnswered,
+        Function::UnwindGetGr,
+        Function::UnwindSetGr,
+        Function::UnwindGetIp,
+        Function::UnwindGetIpInfo,
+        Function::UnwindSetIp,
+        Function::UnwindGetCfa,
+        Function::UnwindGetRegionStart,
+        Function::UnwindGetLsda,
+        Function::UnwindRelativeBase,
         Function::GetpwuidR,
         Function::Signal,
         Function::ThreadMask,

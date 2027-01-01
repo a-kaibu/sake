@@ -81,6 +81,12 @@ mod messaging {
         assert_eq!(execute("arc", true), recorded("arc"));
     }
 
+    /// `_Unwind_*`: 後始末と捕捉の着地、残るレジスタ、捕まえ手の無い投げ、枠をたどる順、例外の消去。
+    #[test]
+    fn exceptions_unwind_as_on_macos() {
+        assert_eq!(execute("unwind", false), recorded("unwind"));
+    }
+
     /// クラスに無いセレクタは SIGABRT で終わり、パイプの stdout に溜めた分は書かれない。
     #[test]
     fn an_unknown_selector_aborts() {

@@ -26,6 +26,7 @@ mod heap;
 mod math;
 mod sorting;
 mod threads;
+mod unwinding;
 pub use threads::{Local, Spawned};
 mod standard;
 mod mutexes;
@@ -142,6 +143,20 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 cpu.set_reg(Reg::Rax, at);
                 cpu.set_reg(Reg::Rdi, left);
                 cpu.set_reg(Reg::Rsi, right);
+                Ok(Outcome::Continue)
+            }
+            Ok(Done::Call { at, args }) => {
+                cpu.set_reg(Reg::Rax, at);
+                for (reg, value) in [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::Rcx, Reg::R8].into_iter().zip(args) {
+                    cpu.set_reg(reg, value);
+                }
+                Ok(Outcome::Continue)
+            }
+            Ok(Done::Enter(registers)) => {
+                for (reg, value) in unwinding::ORDER.into_iter().zip(registers.general) {
+                    cpu.set_reg(reg, value);
+                }
+                cpu.rip = registers.ip;
                 Ok(Outcome::Continue)
             }
             // (libSystem の `abort` から続ける。ハンドラがあれば呼ばれる)

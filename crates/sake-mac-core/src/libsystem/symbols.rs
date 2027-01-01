@@ -86,6 +86,14 @@ pub(super) const ERROR: &[u8] = b"___error";
 /// 自分を SIGABRT で終わらせる二つの名前。`__stack_chk_fail` は、番人の値が変わっていた関数が呼ぶ。
 pub(super) const ABORTS: [&[u8]; 2] = [b"_abort", b"___stack_chk_fail"];
 
+/// 呼び出しの途中でゲストの関数を呼ぶ `_Unwind_*` の名前と、始めのホストの呼び出し。
+pub(super) const UNWINDING: [(&[u8], Function); 4] = [
+    (b"__Unwind_RaiseException", Function::UnwindRaise),
+    (b"__Unwind_Resume", Function::UnwindResume),
+    (b"__Unwind_Backtrace", Function::UnwindBacktrace),
+    (b"__Unwind_DeleteException", Function::UnwindDelete),
+];
+
 /// `qsort` の名前。
 pub(super) const SORT: &[u8] = b"_qsort";
 
@@ -93,7 +101,7 @@ pub(super) const SORT: &[u8] = b"_qsort";
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 125] = [
+pub(super) const HOSTED: [(&[u8], Function); 135] = [
     (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
     (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
     (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
@@ -127,6 +135,16 @@ pub(super) const HOSTED: [(&[u8], Function); 125] = [
     (b"__dyld_get_image_name", Function::ImageName),
     (b"__dyld_get_image_vmaddr_slide", Function::ImageSlide),
     (b"_dlsym", Function::Dlsym),
+    (b"__Unwind_GetGR", Function::UnwindGetGr),
+    (b"__Unwind_SetGR", Function::UnwindSetGr),
+    (b"__Unwind_GetIP", Function::UnwindGetIp),
+    (b"__Unwind_GetIPInfo", Function::UnwindGetIpInfo),
+    (b"__Unwind_SetIP", Function::UnwindSetIp),
+    (b"__Unwind_GetCFA", Function::UnwindGetCfa),
+    (b"__Unwind_GetRegionStart", Function::UnwindGetRegionStart),
+    (b"__Unwind_GetLanguageSpecificData", Function::UnwindGetLsda),
+    (b"__Unwind_GetTextRelBase", Function::UnwindRelativeBase),
+    (b"__Unwind_GetDataRelBase", Function::UnwindRelativeBase),
     (b"_getpwuid_r", Function::GetpwuidR),
     (b"_signal", Function::Signal),
     (b"_pthread_sigmask", Function::ThreadMask),
