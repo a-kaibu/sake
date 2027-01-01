@@ -1,5 +1,5 @@
 /*
- * Direct3D 7 の HAL と T&L HAL の装置で、変換する頂点 (XYZ) の描画: 行列、切り取り、光、材料、頂点と表の霧。
+ * Direct3D 7 の HAL の装置で、変換する頂点 (XYZ) の描画: 行列、切り取り、光、材料、頂点と表の霧。
  * 描画先は 16 四方の 32 ビット、深度は 16 ビット。
  */
 #include "out.h"
@@ -127,8 +127,6 @@ static void dump(void) {
     target->vtbl->unlock(target, NULL);
     put("\r\n");
 }
-
-static const GUID GUID_TNL = {0xf5049e78u, 0x4861, 0x11d2, {0xa4, 0x07, 0x00, 0xa0, 0xc9, 0x06, 0x29, 0xa8}};
 
 typedef HRESULT(WINAPI *ONE)(void *self, DWORD a);
 
@@ -308,9 +306,6 @@ static void lights(void) {
         scene(NAMES[i], 4, 0x12, FACING, 3);
         state(29, 1);
         scene("shine", 4, 0x12, FACING, 3);
-        state(142, 0);
-        scene("far-viewer", 4, 0x12, FACING, 3);
-        state(142, 1);
     }
     lamp(0);
     matrix(1, SCALED);
@@ -366,10 +361,7 @@ static void fogs(void) {
 }
 
 void entry(void) {
-    static const GUID *const KINDS[2] = {&GUID_HAL, &GUID_TNL};
-    /* T&L HAL の照明と霧は実機の丸めが違い sake が拒むので、変換だけを描く。 */
     void *d3d = NULL;
-    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d7halxf: start\r\n");
     line("create", (DWORD)DirectDrawCreateEx(NULL, (void **)&dd, &IID_DD7, NULL));
@@ -380,19 +372,14 @@ void entry(void) {
     line("attach", (DWORD)target->vtbl->add_attached_surface(target, depth));
     texture = surface(0x5000, 4, 4, 0x41, 32, 0xff0000, 0xff00, 0xff, 0xff000000u);
     fill_texture();
-    for (i = 0; i < 2; i++) {
-        line("device", (DWORD)((CREATE_DEVICE)SLOT(d3d, 4))(d3d, KINDS[i], target, &device));
-        if (device == NULL) {
-            ExitProcess(46);
-        }
-        transforms();
-        if (i == 0) {
-            lights();
-            fogs();
-        }
-        line("release", (DWORD)((PLAIN)SLOT(device, 2))(device));
-        device = NULL;
+    line("device", (DWORD)((CREATE_DEVICE)SLOT(d3d, 4))(d3d, &GUID_HAL, target, &device));
+    if (device == NULL) {
+        ExitProcess(46);
     }
+    transforms();
+    lights();
+    fogs();
+    line("release", (DWORD)((PLAIN)SLOT(device, 2))(device));
     put("d3d7halxf: exit\r\n");
     ExitProcess(42);
 }

@@ -50,7 +50,7 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
     let dev = state.table.any_device7(this)?;
     let shape = Shape::of(kind).ok_or_else(refused)?;
     let drawn = indices.map(|indices| indices.count).absent(Absent::Omitted, count);
-    if !matches!(dev.rasterizer, Rasterizer::Hal | Rasterizer::Tnl) || !is_measured_format(fvf) || !is_whole(shape, drawn) {
+    if dev.rasterizer != Rasterizer::Hal || !is_measured_format(fvf) || !is_whole(shape, drawn) {
         return Err(refused());
     }
     let (dev_states, viewport, target) = (dev.states, dev.viewport, dev.surface);
@@ -141,6 +141,10 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
     let mut made = pipeline(&scene).ok_or_else(refused)?;
     let layout = Layout::of(fvf).ok_or_else(refused)?;
     if fvf & 0x0e == 0x02 {
+        // 実機: 視点を固定した反射 (LOCALVIEWER が 0) は、Direct3D 8 の計算と大きく違う。
+        if states.get(137) != Some(&0) && states.get(29) != Some(&0) && states.get(142) == Some(&0) {
+            return Err(refused());
+        }
         let dev = state.table.any_device7(this)?;
         let rig = Rig { transforms: &dev.transforms, material: &dev.material, lamps: &dev.lights };
         let placed = space(&states, rig, layout).ok_or_else(refused)?;

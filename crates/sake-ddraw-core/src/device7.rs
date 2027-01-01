@@ -102,8 +102,8 @@ impl Table {
     pub fn measured7(&self, this: u32) -> Result<&Device7, Halt> {
         let device = self.any_device7(this)?;
         match device.rasterizer {
-            Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Hal | Rasterizer::Tnl => Ok(device),
-            Rasterizer::Ramp => Err(other_hardware()),
+            Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Hal => Ok(device),
+            Rasterizer::Tnl | Rasterizer::Ramp => Err(other_hardware()),
         }
     }
 
