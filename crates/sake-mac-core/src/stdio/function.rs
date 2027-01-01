@@ -171,7 +171,6 @@ pub enum Function {
     ImageSlide,
     /// `dlsym`
     Dlsym,
-    /// `_Unwind_*` の一つ。
     Unwind(Unwind),
     /// `getpwuid_r`
     GetpwuidR,
@@ -275,7 +274,6 @@ pub enum Function {
 
 mod all;
 mod unwind;
-
 pub use unwind::Unwind;
 
 impl Function {
