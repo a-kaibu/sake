@@ -7686,6 +7686,12 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "windowrgn"
+about = "SetWindowRgn と GetWindowRgn のゲスト (`guest/windowrgn.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "showtree"
 about = "見える子と孫のあるウィンドウを見せるゲスト (`guest/showtree.c`)。"
 golden = true
