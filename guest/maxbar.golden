@@ -152,6 +152,14 @@ disabled_zoomed result=0x00000001 error=0x00000000
 peeked_all=0x00000001
 disabled_zoomed window=0xfffffff8,0xfffffff8,0x00000408,0x000002d8 client=0x00000000,0x00000000,0x00000400,0x000002a5 style=0x1dcf0000 zoomed=0x00000001 focus=0 active=parent
 peeked_all=0x00000001
+focus_child.call
+focus_child result=0x00000000 error=0x00000057
+ focus=other active=other
+peeked_all=0x00000001
+focus_owner.call
+focus_owner result=0x00000000 error=0x00000057
+ focus=other active=other
+peeked_all=0x00000001
 behind_box.call
   proc=parent msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000037 after=0x00000000
   ret=parent msg=0x00000046 result=0x00000000
