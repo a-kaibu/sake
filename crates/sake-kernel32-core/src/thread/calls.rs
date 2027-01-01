@@ -12,8 +12,10 @@ mod proofs;
 #[cfg(test)]
 pub(crate) mod tests;
 
+pub mod ending;
 pub mod placing;
 pub mod processes;
+pub mod queueing;
 pub mod running;
 
 use kome::{ObjectId, Resource, ThreadId};

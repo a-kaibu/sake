@@ -46,6 +46,7 @@ pub mod clock;
 pub mod close;
 pub mod duplicating;
 pub mod dynamic;
+pub mod endings;
 pub mod env_copies;
 pub mod environ;
 pub mod file;

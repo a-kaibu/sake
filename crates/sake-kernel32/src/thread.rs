@@ -1,4 +1,4 @@
-//! スレッド (kernel32 の CreateThread・GetExitCodeThread・GetCurrentThreadId)。
+//! スレッド (kernel32 の CreateThread・CreateRemoteThread・CreateRemoteThreadEx)。
 
 use sake::win::portable::CodeAt;
 use sake::win::portable::ByteSize;
@@ -7,24 +7,20 @@ use sake::win::args::{DataLength, Flags};
 use kome::Resource;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object, ThreadRef};
-use sake::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, pseudo, unsupported};
+use sake::win::api::{Api, CURRENT_PROCESS, api, unsupported};
 use sake::win::{Reply, state};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
 use sake::win::kernel32::cases::Kernel32Case;
-use crate::priority::QUERY_ANY;
-use sake_kernel32_core::thread::access::thread_object;
-use crate::settings::{Held, granted};
 use sake_kernel32_core::thread::stack::{Asked, reservation};
 
 /// 関数の表。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 3] = [
     api!(Kernel32, "CreateRemoteThread", create_remote_thread),
     api!(Kernel32, "CreateRemoteThreadEx", create_remote_thread_ex),
     api!(Kernel32, "CreateThread", portable create_thread),
-    api!(Kernel32, "GetExitCodeThread", portable get_exit_code_thread),
 ];
 
 /// # 契約
@@ -127,39 +123,3 @@ fn started(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, New { security, s
 
 /// CreateThread の CREATE_SUSPENDED。
 pub(super) const CREATE_SUSPENDED: u32 = 0x4;
-
-/// # 契約
-/// - 拒む: 疑似ハンドルなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: 終了コード (まだ動いていれば STILL_ACTIVE。子のプロセスのスレッドはプロセスの終わりで終えればプロセスの終了コード、guest/childproc.golden の exitthread.after) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE、問う権利 ([`QUERY_ANY`]) が無ければ ERROR_ACCESS_DENIED で FALSE @test(sake::guests procthr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
-fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (Handle, Va)) -> Result<Reply, End> {
-    const API: &str = "GetExitCodeThread";
-    pseudo(API, handle.0)?;
-    let object = ctx.core().handles.get(handle);
-    if let Some(Object::ChildThread(child)) = object {
-        let code = crate::child::reported_exit_code(ctx.main_thread_exit_code(child.process)?);
-        return write_exit_code(ctx, code_out.get(), code);
-    }
-    let Some(thread) = thread_object(object).map_err(|case| unsupported(API, case))? else {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-    };
-    if let Err(error) = granted(Held(thread.access), QUERY_ANY) {
-        return ctx.fail(error, FALSE);
-    }
-    let code = crate::child::reported_exit_code(needs::records(ctx).code(thread.id).or(Err(state("スレッドのハンドルに記録が無い")))?);
-    write_exit_code(ctx, code_out.get(), code)
-}
-
-/// 終了コード `code` を出力先 `code_out` へ書いて TRUE (GetExitCodeThread・GetExitCodeProcess)。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 書けたら TRUE、書けなければ access violation @test(sake::guests childproc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<Reply, End>)]
-pub(super) fn write_exit_code(ctx: &mut Ctx<'_, '_, Kernel32>, code_out: u32, code: u32) -> Result<Reply, End> {
-    // 問い合わせの結果は、呼び出し元のスレッドの中で出力先へ写す。
-    if let Err(reply) = ctx.write_or_raise(Va::new(code_out), &code.to_le_bytes())? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(TRUE))
-}
