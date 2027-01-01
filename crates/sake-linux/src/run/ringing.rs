@@ -1,5 +1,6 @@
 //! タイマーの鳴ることと、そのシグナルを配ること。
 
+use sake_linux_core::limits::Overrun;
 use sake_linux_core::schedule;
 use sake_linux_core::signal::Signal;
 use sake_linux_core::signals::{Cause, Queue, Signals};
@@ -35,6 +36,22 @@ pub(crate) fn ring(process: &mut ProcessState, signals: &mut Signals, suspended:
         }
     }
     Ok(left)
+}
+
+/// 使った CPU の時間が上限を超えていれば、SIGXCPU を残す。上げられる上限も超えていれば、終わらせるシグナル。
+///
+/// # 契約
+/// - 拒む: 残せなければ、内部の食い違い
+/// - 後: 今の上限を超えるたびに SIGXCPU を一つ残して今の上限を 1 秒上げ、上げられる上限を超えれば SIGKILL @test(processes_behave_like_linux)
+pub(super) fn overran(process: &mut ProcessState, signals: &mut Signals) -> Result<Option<Signal>, End> {
+    match process.limits.charge(process.account.own.time) {
+        None => Ok(None),
+        Some(Overrun::Kill) => Ok(Some(Signal::KILL)),
+        Some(Overrun::Warn) => {
+            schedule::post(&mut process.handlers, signals, false, Signal::CPU_TIME_LIMIT, Cause::Kernel, Queue::Process).map_err(|_| state("SIGXCPU を残せない"))?;
+            Ok(None)
+        }
+    }
 }
 
 /// 配るシグナルの原因。タイマーのものは、ここで過ぎた回数を数えて掛け直す。古いシグナルなら `None`。
