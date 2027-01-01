@@ -195,6 +195,15 @@ fn unhook_windows_hook_ex(ctx: &mut Ctx<'_, '_, User>, (handle,): (HookHandle,))
     }
 }
 
+/// 次のフックが受ける nCode: 渡した値の下の 16 ビット (Windows 実機 guest/hookchain.golden)。
+///
+/// # 契約
+/// - 後: 下の 16 ビット @test(sake::guests hookchain::the_default_host_matches_windows)
+fn next_code(Number(code): Number) -> u32 {
+    let [low, high, ..] = code.to_le_bytes();
+    u32::from(u16::from_le_bytes([low, high]))
+}
+
 /// `CallNextHookEx(hhk, nCode, wParam, lParam)`。`hhk` は見ない。
 ///
 /// # 契約
@@ -205,6 +214,6 @@ fn call_next_hook_ex(ctx: &mut Ctx<'_, '_, User>, (_, code, wparam, lparam): (Ho
     let hooks = &ctx.dll().local.hooks;
     let current = hooks.running.get(&thread).and_then(|running| running.last()).copied();
     let next = current.and_then(|current| hooks.latest(thread, Some(current)));
-    let answer = next.map(|hook| call(ctx, thread, hook, [Arg::Signed(code.0), Arg::Exact(wparam.0), Arg::Exact(lparam.0)], HookAfter::Next));
+    let answer = next.map(|hook| call(ctx, thread, hook, [Arg::Value(next_code(code)), Arg::Exact(wparam.0), Arg::Exact(lparam.0)], HookAfter::Next));
     Ok(answer.absent(Absent::Empty, Reply::Return(0)))
 }

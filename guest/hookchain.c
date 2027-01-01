@@ -52,11 +52,14 @@ static LRESULT CALLBACK first(int code, WPARAM wparam, LPARAM lparam) {
     return 7;
 }
 
+/* second が次へ渡す code。 */
+static int passed = -1;
+
 static LRESULT CALLBACK second(int code, WPARAM wparam, LPARAM lparam) {
     LRESULT next;
     seen("second", code, wparam, lparam);
-    /* -1 は次へ渡す code の符号が保たれるかを見る。 */
-    next = CallNextHookEx(NULL, -1, wparam, lparam);
+    /* 次のフックが受ける code は、渡した値の下の 16 ビット。 */
+    next = CallNextHookEx(NULL, passed, wparam, lparam);
     value("  second next", (DWORD)next);
     put("\r\n");
     return next;
@@ -92,6 +95,8 @@ void entry(void) {
     one = SetWindowsHookExA(WH_GETMESSAGE, first, NULL, thread);
     two = SetWindowsHookExW(WH_GETMESSAGE, second, NULL, thread);
     fetch("both");
+    passed = 0x12348001;
+    fetch("wide code");
     unhook("second", two);
     fetch("first only");
     unhook("first", one);
