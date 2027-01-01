@@ -113,6 +113,7 @@ void entry(void) {
         put("alone\r\n");
         for (at = 0; at < MANY(PICKED); at++) {
             more(PICKED[at], PLANES[0], &into, &deep);
+            more(PICKED[at], STEPPED, &into, &deep);
         }
     }
     ExitProcess(42);
