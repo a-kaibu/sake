@@ -3,6 +3,7 @@
 //! 滑らかに塗るときは一画素を 8 x 8 に分けた点、そうでなければ画素の真ん中の点ごとに、縁の間にあるかを決める。縁は上の端の行から
 //! 下の端の行の前までに掛かり、行の上の横の位置は切り上げる (guest/d2dgeom.golden の line.* の行)。
 
+use sake_geom::{Depth, FillRule};
 use sake_geom::Point;
 use sake_raster::geom::Size;
 use sake_num::{Absent, AtLeastOne as _, OrAbsent as _};
@@ -177,8 +178,8 @@ impl Mask {
     /// 多角形 `polygons` (終わりの点は始めの点へつながる) を、画素の範囲 `area` の中で塗る表。
     ///
     /// # 契約
-    /// - 後: 縁の間の点を、`winding` なら巻き数が 0 でない所、そうでなければ奇数の所だけ数えた割合 @test(masks_match_a_count_of_every_sample) @test(sake::guests d2dgeom::the_default_host_matches_windows)
-    pub fn new(polygons: &[Vec<Mark>], winding: bool, sampling: Sampling, area: Area) -> Mask {
+    /// - 後: 縁の間の点を、塗り方 `rule` の内だけ数えた割合 @test(masks_match_a_count_of_every_sample) @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    pub fn new(polygons: &[Vec<Mark>], rule: FillRule, sampling: Sampling, area: Area) -> Mask {
         let samples = sampling.samples();
         let mut edges: Vec<Edge> = polygons.iter().flat_map(|points| {
             let next = points.iter().skip(1).chain(points.first());
@@ -201,10 +202,10 @@ impl Mask {
                 crossings.clear();
                 crossings.extend(active.iter().map(|edge| (edge.crossing(at), edge.turn)));
                 crossings.sort_unstable();
-                let mut turns = 0_i32;
+                let mut depth = Depth::OUTSIDE;
                 for ((from, turn), (to, _)) in crossings.iter().zip(crossings.iter().skip(1)) {
-                    turns = turns.wrapping_add(*turn);
-                    if if winding { turns != 0 } else { turns & 1 != 0 } {
+                    depth = rule.crossed(depth, *turn);
+                    if depth.is_inside() {
                         row.add((*from, *to), &mut counts);
                     }
                 }

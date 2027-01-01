@@ -1,5 +1,6 @@
 //! DC のパス: BeginPath から EndPath までの記録と、できたパス (guest/gdipath.golden と kikizake の GDI.PATH)。
 
+use sake_geom::FillRule;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use std::ops::Range;
@@ -154,19 +155,19 @@ pub enum Loops {
 impl Loops {
     /// 塗る画素の、`rows` の中の行ごとの区間。
     #[must_use]
-    pub fn rows(&self, winding: bool, rows: Range<i64>) -> Rows {
+    pub fn rows(&self, rule: FillRule, rows: Range<i64>) -> Rows {
         match self {
-            Loops::Pixels(loops) => polygon::rows(loops, winding, rows),
-            Loops::Fixed(loops) => scan::polygon_rows(loops, winding, rows),
+            Loops::Pixels(loops) => polygon::rows(loops, rule, rows),
+            Loops::Fixed(loops) => scan::polygon_rows(loops, rule, rows),
         }
     }
 
     /// 塗る画素の領域 (PathToRegion と SelectClipPath)。
     #[must_use]
-    pub fn region(&self, winding: bool) -> Held {
+    pub fn region(&self, rule: FillRule) -> Held {
         match self {
-            Loops::Pixels(loops) => polygon::loops_region(loops, winding),
-            Loops::Fixed(loops) => polygon::fixed_region(loops, winding),
+            Loops::Pixels(loops) => polygon::loops_region(loops, rule),
+            Loops::Fixed(loops) => polygon::fixed_region(loops, rule),
         }
     }
 }
