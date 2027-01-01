@@ -80,7 +80,7 @@ impl Machine<'_> {
 ///
 /// # 契約
 /// - 後: 1D の行は 0.5、枚の番号は並びの y で一枚なら 0 @test(a_line_keeps_only_its_column_and_slice)
-fn line_place(form: Form, at: &Register) -> Register {
+const fn line_place(form: Form, at: &Register) -> Register {
     let [u, v, w, q] = *at;
     match form {
         Form::Line => [u, [0.5f32.to_bits(); LANES], NONE, q],
@@ -93,7 +93,7 @@ fn line_place(form: Form, at: &Register) -> Register {
 ///
 /// # 契約
 /// - 後: 1D は x のほかが 0 @test(a_line_keeps_only_its_column_and_slice)
-fn line_change(form: Form, change: Register) -> Register {
+const fn line_change(form: Form, change: Register) -> Register {
     let [u, ..] = change;
     if form.is_line() { [u, NONE, NONE, NONE] } else { change }
 }
@@ -102,7 +102,7 @@ fn line_change(form: Form, change: Register) -> Register {
 ///
 /// # 契約
 /// - 後: 1D の行は 0、枚は並びの y で一枚なら 0 @test(a_line_keeps_only_its_column_and_slice)
-fn line_address(form: Form, [across, down, deep, level]: Register) -> Register {
+const fn line_address(form: Form, [across, down, deep, level]: Register) -> Register {
     match form {
         Form::Line => [across, NONE, NONE, level],
         Form::Lines => [across, NONE, down, level],
