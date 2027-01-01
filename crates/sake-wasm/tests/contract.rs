@@ -25,6 +25,7 @@ fn trap() -> impl Strategy<Value = Trap> {
         Just(Trap::Overflow),
         any::<u8>().prop_map(Trap::Interrupt),
         Just(Trap::SingleStep),
+        Just(Trap::Int1),
         any::<u8>().prop_map(|bits| Trap::FloatError(FloatPending::from_bits(bits))),
         any::<u16>().prop_map(|bits| Trap::SimdError(Exceptions::from_bits(bits))),
         Just(Trap::Protection),
@@ -57,7 +58,7 @@ proptest! {
             prop_assert_eq!(again.kind, kind);
             prop_assert_eq!(trap_from(again), Some(read));
         }
-        prop_assert_eq!(trap_from(TrapCode { kind: kind.saturating_abs().saturating_add(11), value }), None);
+        prop_assert_eq!(trap_from(TrapCode { kind: kind.saturating_abs().saturating_add(12), value }), None);
     }
 
     /// 止まった理由の番号は、0 から並ぶ理由の位置だけ。
