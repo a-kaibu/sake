@@ -146,7 +146,7 @@ static void subkeys(const char *label, HANDLE key) {
 
     class_length = 8;
     class_name[0] = 0x5a;
-    count = longest = values = written[0] = UNSET;
+    count = longest = values = written[0] = written[1] = UNSET;
     result = RegQueryInfoKeyA(key, class_name, &class_length, 0, &count, &longest, 0, &values, 0, 0, 0, written);
     put(label);
     put(".info");
@@ -156,7 +156,8 @@ static void subkeys(const char *label, HANDLE key) {
     number("keys", count);
     number("longest", longest);
     number("values", values);
-    number("written", written[0] != UNSET);
+    number("low", written[0]);
+    number("high", written[1]);
     put("\r\n");
 
     data[0] = 0x5a;
@@ -274,6 +275,13 @@ void entry(void) {
     none = dead(0x20000u);
     values("control", none);
     writes("control", none);
+
+    {
+        HANDLE live = 0;
+        RegOpenKeyExA(HKCU, ROOT, 0, KEY_WRITE, &live);
+        subkeys("live.writer", live);
+        RegCloseKey(live);
+    }
 
     RegCreateKeyA(HKCU, ROOT "\\dead", &again);
     values("recreated", all);
