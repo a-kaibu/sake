@@ -9,7 +9,7 @@ mod code;
 use crate::libsystem::PAGE;
 use data::data;
 
-pub use calls::{CLASS, Call, Named, Root};
+pub use calls::{CLASS, Call, Named, Returns, Root};
 pub(crate) use code::Code;
 
 /// クラスの構造体の大きさ。
@@ -76,20 +76,22 @@ pub fn library(base: u64) -> Library {
     let (data, selectors) = data(base);
     let place = |offset: usize| base.wrapping_add(sake_num::len64(PAGE)).wrapping_add(sake_num::len64(offset));
 
-    let send = code.send(Call::Send, true);
-    let super_send = code.send(Call::SendSuper, false);
-    let alloc = code.send(Call::SendNamed(Named::Alloc), true);
-    let init = code.send(Call::SendNamed(Named::Init), true);
-    let new = code.send(Call::SendNamed(Named::New), true);
-    let retain = code.send(Call::SendNamed(Named::Retain), true);
-    let release = code.send(Call::SendNamed(Named::Release), true);
-    let autorelease = code.send(Call::SendNamed(Named::Autorelease), true);
+    let send = code.send(Call::Send(Returns::Registers), Some(Returns::Registers));
+    let struct_send = code.send(Call::Send(Returns::Memory), Some(Returns::Memory));
+    let super_send = code.send(Call::SendSuper(Returns::Registers), None);
+    let struct_super_send = code.send(Call::SendSuper(Returns::Memory), None);
+    let alloc = code.send(Call::SendNamed(Named::Alloc), Some(Returns::Registers));
+    let init = code.send(Call::SendNamed(Named::Init), Some(Returns::Registers));
+    let new = code.send(Call::SendNamed(Named::New), Some(Returns::Registers));
+    let retain = code.send(Call::SendNamed(Named::Retain), Some(Returns::Registers));
+    let release = code.send(Call::SendNamed(Named::Release), Some(Returns::Registers));
+    let autorelease = code.send(Call::SendNamed(Named::Autorelease), Some(Returns::Registers));
     let alloc_init = code.chain(alloc, init);
     let keep = code.keep();
     let retain_autorelease = code.chain(retain, autorelease);
-    let return_autoreleased = code.send(Call::ReturnAutoreleased, true);
-    let retain_returned = code.send(Call::RetainReturned, true);
-    let claim_returned = code.send(Call::ClaimReturned, true);
+    let return_autoreleased = code.send(Call::ReturnAutoreleased, Some(Returns::Registers));
+    let retain_returned = code.send(Call::RetainReturned, Some(Returns::Registers));
+    let claim_returned = code.send(Call::ClaimReturned, Some(Returns::Registers));
     let retain_return = code.chain(retain, return_autoreleased);
     // release して受け手を返す: push rbx ; mov rbx, rdi ; call release ; mov rax, rbx ; pop rbx ; ret
     let released = code.begin();
@@ -137,6 +139,8 @@ pub fn library(base: u64) -> Library {
     let mut symbols: Vec<(&'static [u8], u64)> = vec![
         (b"_objc_msgSend", send),
         (b"_objc_msgSendSuper2", super_send),
+        (b"_objc_msgSend_stret", struct_send),
+        (b"_objc_msgSendSuper2_stret", struct_super_send),
         (b"_objc_alloc", alloc),
         (b"_objc_alloc_init", alloc_init),
         (b"_objc_opt_new", new),
