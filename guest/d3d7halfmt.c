@@ -220,6 +220,13 @@ static void shown(const char *name, DWORD flags, DWORD bits, DWORD red, DWORD gr
     quad("linear", 2, 2, 2);
     /* 色とアルファに頂点を掛ける。 */
     quad("modulate", 4, 4, 1);
+    /* アルファは混ぜて見る。 */
+    state(27, 1);
+    state(19, 5);
+    state(20, 6);
+    quad("blend", 2, 2, 1);
+    quad("blend-linear", 2, 2, 2);
+    state(27, 0);
     ((TWO)SLOT(device, 35))(device, 0, 0);
 }
 
