@@ -1,6 +1,7 @@
 //! 頂点のレジスタの詰め方と、テクスチャの標本の口。
 
 use crate::shading::sizes::Extent;
+use crate::shading::run::Pick;
 use super::*;
 use super::super::run::Lane;
 
@@ -60,6 +61,15 @@ impl Sampling for Sheets<'_> {
     fn sample(&self, view: usize, sampler: usize, at: &Register, level: Level<'_>, reference: Option<&Lane>, moved: [i32; 3]) -> Register {
         let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
         texture.sample(bytes, sampler, at, level, reference, moved)
+    }
+
+    /// まとめ読み。
+    ///
+    /// # 契約
+    /// - 後: 結び付けていない口は 0 @test(sake::guests d3d11gather::the_default_host_matches_windows)
+    fn gather(&self, view: usize, sampler: usize, at: &Register, pick: &Pick) -> Register {
+        let (Some(Some((texture, bytes))), Some(Some(sampler))) = (self.textures.get(view), self.samplers.get(sampler)) else { return [NONE; PARTS] };
+        texture.gather(bytes, sampler, at, pick)
     }
 
     /// 大きさ。

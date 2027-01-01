@@ -3,8 +3,10 @@
 //! 語の並びは d3d11TokenizedProgramFormat.hpp (Windows SDK) のもの。受けるのは、実機と答えを比べた命令だけで、他は読まない。
 
 mod operations;
+mod textures;
 
-pub(super) use self::operations::{Unary, Binary, Lod, Sample, System, TexelLoad, SizeAsk, Answer};
+pub(super) use self::operations::{Unary, Binary, Lod, System};
+pub(super) use self::textures::{Sample, TexelLoad, SizeAsk, Answer, Gather, Shift};
 
 mod step;
 
@@ -176,7 +178,7 @@ impl Recipe {
                 Step::One(Unary::Move, to, read) if matches!(to.place, Some(Place::Output(_))) => (to, Self::copied(*to, read, &fresh)),
                 Step::One(_, to, _) | Step::Two(_, to, ..) | Step::Mad(to, ..) | Step::Choose(to, ..) | Step::Dot(_, to, ..) => (to, None),
                 Step::Return => continue,
-                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => return false,
+                Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Loop | Step::Leave(..) | Step::EndLoop(_) | Step::SinCos(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Texel(_) | Step::Size(_) | Step::Gather(_) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..) | Step::Extract(..) => return false,
             };
             match to.place {
                 Some(Place::Output(_)) => match holds {
@@ -239,13 +241,20 @@ impl Recipe {
         &self.pickers
     }
 
-    /// 標本の命令ごとの、読む口の組と、基準と比べるか。
+    /// 標本と、四つをまとめて読む命令ごとの、読む口の組と、基準と比べるか。
     ///
     /// # 契約
     /// - 後: 命令の順 @test(sake::guests d3d11compare::the_default_host_matches_windows)
     #[must_use]
     pub fn taps(&self) -> Vec<Tap> {
-        self.steps.iter().filter_map(|step| if let Step::Sample(sample) = step { Some(Tap { view: sample.view, sampler: sample.sampler, compared: sample.reference.is_some() }) } else { None }).collect()
+        self.steps
+            .iter()
+            .filter_map(|step| match step {
+                Step::Sample(sample) => Some(Tap { view: sample.view, sampler: sample.sampler, compared: sample.reference.is_some() }),
+                Step::Gather(gather) => Some(Tap { view: gather.view, sampler: gather.sampler, compared: gather.reference.is_some() }),
+                _ => None,
+            })
+            .collect()
     }
 
     /// 書く順番の無い見え方の口。

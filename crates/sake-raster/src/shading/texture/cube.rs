@@ -176,6 +176,32 @@ fn across_edge(face: Face, column: i32, row: i32, edge: i32) -> (Face, i32, i32)
     (next, index(across), index(down))
 }
 
+/// 立方体の一番大きい段の、面 `face` の座標 `at` を囲む四つのテクセル。面の外に一つ出るテクセルは隣の面の縁から読む。
+///
+/// # 契約
+/// - 後: 左下、右下、右上、左上の順。二つとも出る角は、面の端で止めたテクセル @test(sake::guests d3d11gather::the_default_host_matches_windows)
+pub(super) fn corners(bytes: &[u8], (kind, faces, face): (Octets, &[Vec<Slab>; 6], Face), [s, t]: [f32; 2]) -> [Four<f32>; 4] {
+    let level = Level { bytes, faces, kind, level: 0 };
+    let edge = i32::from(level.sheet(face).surface.width);
+    let size = f32::from(u16::clamped(edge.unsigned_abs()));
+    let first = |part: f32| floor((part * size - 0.5) * 256.0) >> 8;
+    let (column, row) = (first(s), first(t));
+    let outside = |index: i32| index < 0 || index >= edge;
+    let inside = |index: i32| index.max(0).min(edge.saturating_sub(1));
+    [(0, 1), (1, 1), (1, 0), (0, 0)].map(|(aside, below)| {
+        let (column, row) = (column.saturating_add(aside), row.saturating_add(below));
+        let texel = match (outside(column), outside(row)) {
+            (false, false) => level.texel(face, column, row),
+            (true, true) => level.texel(face, inside(column), inside(row)),
+            (true, false) | (false, true) => {
+                let (next, column, row) = across_edge(face, column, row, edge);
+                level.texel(next, column, row)
+            }
+        };
+        texel.map(|part| f32::from(part) / 255.0)
+    })
+}
+
 /// 一つの段の立方体。
 struct Level<'a> {
     /// 資源のバイト。

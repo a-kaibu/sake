@@ -1,0 +1,82 @@
+//! 一番大きい段の隣り合う四つのテクセルを読む (gather4)。実機 (guest/d3d11gather.golden):
+//! - 四つは線形の標本と同じ位置 (テクセルの単位から 0.5 を引いて 1/256 へ切り捨てた床) の、左下、右下、右上、左上の順。
+//! - 取り方の混ぜ方と段の値は使わない。外の座標の扱いはテクセルごとに掛かる。
+
+use super::*;
+use crate::shading::run::{LANES, Pick};
+
+/// 四つのテクセルの、左上からの列と行。
+const ORDER: [(i32, i32); PARTS] = [(0, 1), (1, 1), (1, 0), (0, 0)];
+
+impl Texture {
+    /// 座標 `at` を囲む四つのテクセルの、`pick` の要素。
+    ///
+    /// # 契約
+    /// - 後: 左下、右下、右上、左上の順。比べる読みは 0 か 1。面が無ければ 0 @test(sake::guests d3d11gather::the_default_host_matches_windows)
+    pub(in crate::shading) fn gather(&self, bytes: &[u8], sampler: &Sampler, at: &Register, pick: &Pick) -> Register {
+        let mut made = [NONE; PARTS];
+        let [u, v, w, _] = at;
+        for lane in 0..LANES {
+            let part = |from: &Lane| f32::from_bits(from.get(lane).copied().absent(Absent::PastEnd, 0));
+            let (stack, place) = self.surfaces.spot([part(u), part(v), part(w)]);
+            let [across, down] = pick.shift.map(|shift| shift.get(lane).copied().absent(Absent::PastEnd, 0));
+            let texels = match stack {
+                Stack::Flat(levels) => levels.first().map(|surface| self.flat(sampler, Sheet { bytes, surface: *surface }, place, (across, down))),
+                Stack::Cube(kind, faces, face) => Some(cube::corners(bytes, (kind, faces, face), place)),
+                Stack::Deep(..) => None,
+            };
+            let Some(texels) = texels else { continue };
+            let reference = pick.reference.and_then(|reference| reference.get(lane).copied()).map(f32::from_bits);
+            for (to, texel) in made.iter_mut().zip(texels) {
+                let value = texel.get(pick.channel).copied().absent(Absent::PastEnd, 0.0);
+                let value = match (sampler.reduction, reference) {
+                    (Reduction::Compare(compare), Some(reference)) => f32::from(u8::from(compare.holds(self.bounded(reference), value))),
+                    _ => value,
+                };
+                if let Some(to) = to.get_mut(lane) {
+                    *to = value.to_bits();
+                }
+            }
+        }
+        made
+    }
+
+    /// 2D の面の座標 `at` を囲む四つのテクセル。
+    fn flat(&self, sampler: &Sampler, sheet: Sheet<'_>, [u, v]: [f32; 2], (over, under): (i32, i32)) -> [Four<f32>; PARTS] {
+        let Slab { width, height, .. } = sheet.surface;
+        let [sideways, downward, _] = sampler.reach;
+        let first = |part: f32, size: u16| floor((part * f32::from(size) - 0.5) * 256.0) >> 8;
+        let (column, row) = (first(u, width).saturating_add(over), first(v, height).saturating_add(under));
+        let edge = wide::filled(self.texels.present(), sampler.border);
+        ORDER.map(|(aside, below)| {
+            let found = sheet::place(sideways.index(column.saturating_add(aside), width), downward.index(row.saturating_add(below), height));
+            found.map(|(x, y)| self.texel_of(&sheet, x, y)).absent(Absent::Omitted, edge)
+        })
+    }
+
+    /// 面の中のテクセルの四つの要素。
+    fn texel_of(&self, sheet: &Sheet<'_>, x: u32, y: u32) -> Four<f32> {
+        match self.texels {
+            Texels::Wide(kind) => sheet.wide(kind, x, y),
+            Texels::Octets(kind) => sheet.octets(kind, x, y).map(|part| f32::from(part) / 255.0),
+            Texels::Packed(kind) => sheet.packed(kind, x, y).map(|part| f32::from(part) / 255.0),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::{Contents, Surfaces, Texels, Texture, Wide};
+
+    proptest! {
+        #[test]
+        fn only_unorm_depths_bound_the_reference(reference in -4.0f32..4.0, unorm in any::<bool>()) {
+            let texels = Texels::Wide(if unorm { Wide::Word1 } else { Wide::Single1 });
+            let texture = Texture { memory: Contents::default(), texels, surfaces: Surfaces::Layers(Vec::new()), truncates: false };
+            let wanted = if unorm { reference.clamp(0.0, 1.0) } else { reference };
+            prop_assert_eq!(texture.bounded(reference).to_bits(), wanted.to_bits());
+        }
+    }
+}
