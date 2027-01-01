@@ -1605,7 +1605,7 @@ process_globals = []
 
 [component.sake-x11]
 about = "X11 のサーバー。接続ごとのバイト列を受けてバイト列を返し、画面を木にする。ゲストもホストも知らない"
-dependencies = ["flux-rs", "sake-geom", "sake-num", "sake-ordered", "sake-scene"]
+dependencies = ["flux-rs", "libm", "sake-geom", "sake-num", "sake-ordered", "sake-raster", "sake-scene"]
 optional = ["proptest"]
 unsafe = false
 host_io = ["tests/xvfb/target.rs", "tests/xvfb/talk.rs"]

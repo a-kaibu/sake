@@ -19,6 +19,15 @@ pub(super) struct Coding {
     pub(super) differenced: Option<usize>,
 }
 
+/// 画素の値の並べ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Arrangement {
+    /// 画素ごとに全ての値。
+    Together,
+    /// 値の番目ごとの面。
+    Apart,
+}
+
 /// 絵の画素の並び。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Shape {
@@ -72,15 +81,71 @@ impl Places<'_> {
     }
 }
 
-/// ページの画素の、上からの行。タイルがあればタイル、無ければ帯。
+/// ページの画素の、上からの行。画素ごとに並ぶ画素は、タイルがあればタイル、無ければ帯。
 ///
 /// # 契約
-/// - 拒む: 数の合わない帯やタイル、16 の倍数でないか大きすぎるタイルは `Unmeasured` @test(unmeasured_tiffs_are_not_read)
-/// - 後: 絵の高さの数の行 @test(tiff_pages_are_decoded) @test(tiles_are_placed_side_by_side)
-pub(super) fn lines(data: &[u8], page: &Page, shape: Shape, coding: Coding) -> Result<Vec<Vec<u8>>, Unread> {
-    if page.numbers(322)?.is_none() {
-        return strips(data, page, shape, coding);
+/// - 拒む: 読めない帯やタイルと、面を分けたタイルは `Unmeasured` @test(unmeasured_tiffs_are_not_read)
+/// - 後: 絵の高さの数の行 @test(tiff_pages_are_decoded) @test(tiles_are_placed_side_by_side) @test(planes_are_woven_into_pixels)
+pub(super) fn lines(data: &[u8], page: &Page, shape: Shape, coding: Coding, arrangement: Arrangement) -> Result<Vec<Vec<u8>>, Unread> {
+    let tiled = page.numbers(322)?.is_some();
+    match arrangement {
+        Arrangement::Together if tiled => tiles(data, page, shape, coding),
+        Arrangement::Together => {
+            let places = Places { starts: page.numbers(273)?.ok_or(Unread::Unmeasured)?, counts: page.numbers(279)? };
+            strips(data, page, shape, coding, places)
+        }
+        // 面を分けたタイルは測っていない。
+        Arrangement::Apart if tiled => Err(Unread::Unmeasured),
+        Arrangement::Apart => planes(data, page, shape, coding),
     }
+}
+
+/// 面を分けた帯の画素の行。面は値の順に、それぞれ同じ数の帯で並ぶ。
+///
+/// # 契約
+/// - 拒む: 帯の数が面の数の倍でないか中身が足りなければ `Unmeasured` @test(unmeasured_tiffs_are_not_read)
+/// - 後: 画素ごとに値を並べ直した行 @test(planes_are_woven_into_pixels)
+fn planes(data: &[u8], page: &Page, shape: Shape, coding: Coding) -> Result<Vec<Vec<u8>>, Unread> {
+    let count = usize::try_from(page.single(277, Some(1))?).map_err(|_| Unread::Unmeasured)?;
+    let starts = page.numbers(273)?.ok_or(Unread::Unmeasured)?;
+    let counts = page.numbers(279)?;
+    let samples = u32::try_from(count).map_err(|_| Unread::Unmeasured)?;
+    let one = Shape { size: shape.size, pixel: shape.pixel.checked_div(samples).ok_or(Unread::Unmeasured)? };
+    let width = usize::try_from(one.pixel / 8).map_err(|_| Unread::Unmeasured)?;
+    let each = starts.len().checked_div(count).filter(|&each| each > 0 && each.checked_mul(count) == Some(starts.len())).ok_or(Unread::Unmeasured)?;
+    let mut planes = Vec::new();
+    for plane in 0..count {
+        let from = plane.saturating_mul(each);
+        let part = |all: &[u32]| all.get(from..from.saturating_add(each)).map(<[u32]>::to_vec);
+        let starts = part(starts).ok_or(Unread::Unmeasured)?;
+        let counts = match counts {
+            Some(counts) => Some(part(counts).ok_or(Unread::Unmeasured)?),
+            None => None,
+        };
+        planes.push(strips(data, page, one, coding, Places { starts: &starts, counts: counts.as_deref() })?);
+    }
+    let height = planes.first().map(Vec::len).ok_or(Unread::Unmeasured)?;
+    let mut lines = Vec::new();
+    for y in 0..height {
+        let mut line = Vec::new();
+        for x in 0..usize::try_from(shape.size.width).map_err(|_| Unread::Unmeasured)? {
+            let from = x.saturating_mul(width);
+            for plane in &planes {
+                let value = plane.get(y).and_then(|row| row.get(from..from.saturating_add(width))).ok_or(Unread::Unmeasured)?;
+                line.extend_from_slice(value);
+            }
+        }
+        lines.push(line);
+    }
+    Ok(lines)
+}
+
+/// タイルに分けた画素の行。
+///
+/// # 契約
+/// - 拒む: 数の合わないタイル、16 の倍数でないか大きすぎるタイルは `Unmeasured` @test(unmeasured_tiffs_are_not_read)
+/// - 後: 絵の高さの数の行 @test(tiles_are_placed_side_by_side)
+fn tiles(data: &[u8], page: &Page, shape: Shape, coding: Coding) -> Result<Vec<Vec<u8>>, Unread> {
     let tile = Size { width: page.single(322, None)?, height: page.single(323, None)? };
     let sides = [tile.width, tile.height];
     if sides.iter().any(|&side| side == 0 || side % 16 != 0 || side > TILE) {
@@ -117,9 +182,8 @@ pub(super) fn lines(data: &[u8], page: &Page, shape: Shape, coding: Coding) -> R
 /// # 契約
 /// - 拒む: 帯の数が合わないか中身が足りなければ `Unmeasured` @test(unmeasured_tiffs_are_not_read)
 /// - 後: 絵の高さの数の行 @test(tiff_pages_are_decoded)
-fn strips(data: &[u8], page: &Page, shape: Shape, coding: Coding) -> Result<Vec<Vec<u8>>, Unread> {
+fn strips(data: &[u8], page: &Page, shape: Shape, coding: Coding, places: Places<'_>) -> Result<Vec<Vec<u8>>, Unread> {
     let row = shape.row(shape.size.width)?;
-    let places = Places { starts: page.numbers(273)?.ok_or(Unread::Unmeasured)?, counts: page.numbers(279)? };
     let height = shape.size.height;
     let each = page.single(278, Some(height))?.min(height);
     if each == 0 || usize::try_from(height.div_ceil(each)).ok() != Some(places.starts.len()) {

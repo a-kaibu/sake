@@ -2,7 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::{Shown, shown};
+use super::{Shown, made_of, shown};
+use crate::iconres::Icons as _;
 use crate::captionicons::CaptionIcons;
 use crate::cases::User32Case;
 use crate::cursors::calls::{SharedCursors, SharedHandles};
@@ -44,5 +45,15 @@ proptest! {
         let handle = cursors.create_icon(Picture::Indirect(icon(vec![mask, 0], Xor::Color(texels.clone())))).unwrap();
         let argb: Vec<u32> = texels.iter().enumerate().map(|(x, texel)| if mask & (0x80 >> x) == 0 { texel | 0xff00_0000 } else { 0 }).collect();
         prop_assert_eq!(shown(&reading(&cursors, &made), handle), Ok(Shown::Colored { size: sake_geom::Size { width: 8, height: 1 }, argb }));
+    }
+
+    #[test]
+    fn an_icon_made_from_pixels_shows_the_opaque_ones(pargb in proptest::collection::vec(any::<u32>(), 10)) {
+        let mut cursors = Cursors::default();
+        let made = CaptionIcons::default();
+        let size = sake_geom::Size { width: 5, height: 2 };
+        let handle = cursors.keep(true, made_of(size, pargb.clone())).unwrap();
+        let argb: Vec<u32> = pargb.iter().map(|texel| if texel >> 24 == 0xff { *texel } else { 0 }).collect();
+        prop_assert_eq!(shown(&reading(&cursors, &made), Hcursor(handle)), Ok(Shown::Colored { size, argb }));
     }
 }

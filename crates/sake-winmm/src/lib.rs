@@ -17,10 +17,8 @@ pub mod device;
 pub mod errortext;
 pub mod joystick;
 pub mod mci;
-mod mcicommand;
-mod mciparams;
 pub mod mcimovie;
-mod mcistring;
+mod mcisend;
 pub(crate) mod mciwave;
 pub mod mixer;
 pub mod mmio;
@@ -43,7 +41,7 @@ use sake::host::{Output, Sound, SoundStream};
 use sake::win::api::At;
 use sake::win::companions::Deed;
 use sake::win::ctx::DllState;
-use sake::win::leaf::{Aggregation, Class, Hooks, Loans, Maker, Reads, Waits, enter};
+use sake::win::leaf::{Aggregation, Class, Hooks, Loans, Maker, enter};
 use sake::win::ole32::com::guid;
 use sake::win::{Env, Reply, Windows, state};
 use self::needs::Service;
@@ -112,7 +110,7 @@ impl Winmm {
     }
 }
 
-sake::win::leaf::leaf!(Winmm, Winmm, over Desk, reads READS, interfaces &wasapi::vtables::INTERFACES, classes &CLASSES, hooks HOOKS);
+sake::win::leaf::leaf!(Winmm, Winmm, over Desk, interfaces &wasapi::vtables::INTERFACES, classes &CLASSES, hooks HOOKS);
 
 /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
 const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE0395_E52F_467C_8E3D_C4579291692E);
@@ -123,24 +121,6 @@ static CLASSES: [Class; 1] = [
 ];
 
 /// MCI の動画と WAVE のファイルの読み込みの続き。
-const READS: Reads = Reads {
-    settled: |loans, process, at, finished| {
-        let ctx = &mut enter::<Winmm>(loans, process, at)?;
-        if ctx.dll().decks.loading(finished.io) { mciwave::settled(ctx, finished) } else { mcimovie::settled(ctx, finished) }
-    },
-    resumed: Some(|loans, process, at, io| {
-        let ctx = &mut enter::<Winmm>(loans, process, at)?;
-        if ctx.dll().decks.loading(io) { mciwave::resumed(ctx, io).map(Some) } else { Ok(None) }
-    }),
-    forget: |loans, win, io| {
-        let winmm = borrowed(loans, win.process())?;
-        drop(winmm.decks.take_load(io));
-        winmm.movies.reads.remove(&io);
-        Ok(())
-    },
-};
-
-/// 本体の出来事を受ける関数。
 const HOOKS: Hooks = Hooks {
     serve: Some(serve),
     release_host: Some(release_host),
@@ -148,12 +128,9 @@ const HOOKS: Hooks = Hooks {
         Some((winmm, _, _)) => winmm.waves.iter().map(|(handle, wave)| (*handle, wave.device.starved())).collect(),
         None => Vec::new(),
     }),
-    waits: Some(Waits {
-        woken: |loans, process, at, _| mciwave::woken(&mut enter(loans, process, at)?),
-        forget: |loans, win, thread| {
-            let _ = borrowed(loans, win.process())?.decks.take_wait(thread);
-            Ok(())
-        },
+    thread_ended: Some(|loans, (win, _), thread| {
+        borrowed(loans, win.process())?.movies.reads.remove(&thread);
+        Ok(())
     }),
     ..Hooks::NONE
 };
@@ -206,8 +183,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &errortext::APIS,
     &joystick::APIS,
     &mci::APIS,
-    &mcicommand::APIS,
-    &mcistring::APIS,
+    &mcisend::APIS,
     &mixer::APIS,
     &mmio::APIS,
     &timer::APIS,

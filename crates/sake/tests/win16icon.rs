@@ -1,10 +1,16 @@
 //! 16 ビットのプログラムのアイコンの Static (SS_ICON): 資源の番号を書いた項目と、STM_SETICON・STM_GETICON の番号。ハンドルを答えるメッセージ。
 
+use self::bitmap16::select_small_bitmap;
 use self::dialog16::returns_seven;
+use self::win16::{kept, passes};
 use sake_testkit::ne::{Program, Word};
 
+#[path = "common/bitmap16.rs"]
+mod bitmap16;
 #[path = "common/dialog16.rs"]
 mod dialog16;
+#[path = "common/win16.rs"]
+mod win16;
 #[path = "common/machine_fonts.rs"]
 mod machine_fonts;
 
@@ -100,12 +106,26 @@ fn handles_come_back_narrow(program: &mut Program, icon: u16) {
     program.expect(Word::Dx, 0);
 }
 
-#[test]
-fn a_sixteen_bit_program_swaps_a_static_icon() {
+/// 番号 3 のアイコンの組の資源を持つプログラム。
+fn program_with_icon() -> Program {
     let mut program = Program::task();
     let picture = image();
     program.resource(3, Ok(1), &picture);
-    program.resource(14, Ok(3), &group(1, u32::try_from(picture.len()).expect("像の大きさ")));
+    program.resource(14, Ok(3), &group(1, u32::try_from(picture.len()).unwrap_or_default()));
+    program
+}
+
+/// 資源の番号 3 のアイコンを LoadIcon で読み、番号を `at` に残す。
+fn load_icon(program: &mut Program, at: u16) {
+    // PUSH DS (実体)
+    program.raw(&[0x1E]);
+    program.push_long(3);
+    kept(program, "USER", "LOADICON", at);
+}
+
+#[test]
+fn a_sixteen_bit_program_swaps_a_static_icon() {
+    let mut program = program_with_icon();
     program.resource(5, Err("DLG"), &template());
     let (procedure, start) = (program.label(), program.label());
     let icon = program.room(2);
@@ -114,11 +134,7 @@ fn a_sixteen_bit_program_swaps_a_static_icon() {
     program.enter_procedure();
     let other = program.label();
     program.unless_message(0x0110, other);
-    // PUSH DS (実体)
-    program.raw(&[0x1E]);
-    program.push_long(3);
-    program.call("USER", "LOADICON");
-    program.store(Word::Ax, icon);
+    load_icon(&mut program, icon);
     // 雛形の "#3" は資源の番号 3 のアイコンで、読み込んだものと同じ番号。
     send(&mut program, PICTURE, GET_ICON, None);
     program.expect_same(Word::Ax, icon);
@@ -139,4 +155,35 @@ fn a_sixteen_bit_program_swaps_a_static_icon() {
     program.place(start);
     let name = program.data(b"Dlg\0");
     returns_seven(program, procedure, name);
+}
+
+#[test]
+fn a_sixteen_bit_program_draws_an_icon() {
+    let mut program = program_with_icon();
+    let [icon, dc, bitmap] = program.rooms([2, 2, 2]);
+    load_icon(&mut program, icon);
+    program.push(0);
+    kept(&mut program, "GDI", "CREATECOMPATIBLEDC", dc);
+    select_small_bitmap(&mut program, dc, bitmap);
+    // PatBlt(dc, 0, 0, 16, 16, WHITENESS)
+    program.push_at(dc);
+    for value in [0, 0, 16, 16] {
+        program.push(value);
+    }
+    program.push_long(0x00FF_0062);
+    program.call("GDI", "PATBLT");
+    program.push_at(dc);
+    program.push(0);
+    program.push(0);
+    program.push_at(icon);
+    program.call("USER", "DRAWICON");
+    program.expect(Word::Ax, 1);
+    // 黒くて透けない像は、白い下地を黒くする。
+    program.push_at(dc);
+    program.push(0);
+    program.push(0);
+    program.call("GDI", "GETPIXEL");
+    program.expect(Word::Ax, 0);
+    program.expect(Word::Dx, 0);
+    passes(program);
 }
