@@ -69,3 +69,9 @@ fn rings_use_registered_buffers_like_linux() {
 fn rings_link_requests_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["ring_links"], &[]).unwrap();
 }
+
+/// `MSG_WAITALL` の受け (システムコールと輪)。
+#[test]
+fn rings_receive_everything_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_waitall"], &[]).unwrap();
+}

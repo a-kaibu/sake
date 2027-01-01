@@ -60,8 +60,8 @@ const fn finished(result: i32) -> Attempt {
 /// `operation` が `failure` で終わらなかったときの扱い。`done` は前に移し終えた長さ。
 fn unfinished(operation: Operation, failure: Failure, done: u32, resumed: bool) -> Result<Attempt, Failure> {
     let (mut dont_wait, mut continues, mut message) = (false, false, false);
-    if let Operation::Message { sending, manner, .. } = operation {
-        (dont_wait, continues, message) = (manner.dont_wait, manner.wait_all && !sending.receives(), true);
+    if let Operation::Message { manner, .. } = operation {
+        (dont_wait, continues, message) = (manner.dont_wait, manner.wait_all, true);
     }
     if let Operation::Transfer { direction, .. } = operation {
         continues = direction == Direction::Write;
@@ -131,6 +131,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let outcome = self.ring_call(operation, fd);
         self.resumed = before;
         match outcome {
+            // (待たない記述子の受けは短く返るので、新しく受けた分があれば揃うまで続ける)
+            Ok(moved) if u64::from(done) < moved && moved < self.ring_goal(operation, fd)? => Ok(Attempt::Blocked(u32::try_from(moved).map_err(|_| state("移した長さ"))?)),
             Ok(moved) => {
                 let flags = self.ring_received(operation, fd);
                 Ok(Attempt::Done { result: answer(moved)?, flags, killed: None })
