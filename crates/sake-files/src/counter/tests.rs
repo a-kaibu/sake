@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Counter, Counting, MOST};
+use super::{Alarm, Arming, Counter, Counting, Due, MOST, Moment, Remaining, Timeline};
 use crate::Refusal;
 
 proptest! {
@@ -22,6 +22,26 @@ proptest! {
         match counter.take() {
             Ok(taken) => prop_assert_eq!(u128::from(taken), if one { 1 } else { held }),
             Err(refusal) => prop_assert_eq!((refusal, held), (Refusal::WouldBlock, 0)),
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn an_alarm_counts_every_passed_time(first in 0_u64..1000, every in 0_u64..100, steps in prop::collection::vec(0_u64..500, 1..8)) {
+        let at = |steady| Moment { steady, wall: steady };
+        let mut alarm = Alarm::new(Timeline::Steady);
+        prop_assert_eq!(alarm.arm(at(0), Arming { due: Due::After(first), every }), Remaining::default());
+        let (mut now, mut counted) = (0_u64, 0_u64);
+        for step in steps {
+            now = now.saturating_add(step);
+            alarm.pass(at(now));
+            counted = counted.saturating_add(alarm.take());
+            let wanted = if now < first { 0 } else { (now - first).checked_div(every).map_or(1, |whole| whole + 1) };
+            prop_assert_eq!(counted, wanted);
+            let left = alarm.remaining(at(now)).value;
+            prop_assert_eq!(left == 0, now >= first && every == 0);
+            prop_assert!(every == 0 || now < first || left <= every);
         }
     }
 }

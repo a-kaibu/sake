@@ -1,5 +1,7 @@
 //! プロセスのタイマー (`alarm`・`setitimer`・`timer_create`) のシステムコール。
 
+mod descriptor;
+pub(crate) use descriptor::{moment, ringing};
 mod number;
 
 pub use self::number::TimerCall;
@@ -54,6 +56,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let id = low32(first);
         match call {
             TimerCall::Alarm => Ok(self.alarm(id)),
+            TimerCall::DescriptorCreate => self.create_descriptor_timer(id, low32(second)),
+            TimerCall::DescriptorSet(shape) => self.arm_descriptor_timer(id.cast_signed(), low32(second), (third, fourth), shape),
+            TimerCall::DescriptorGet(shape) => self.read_descriptor_timer(id.cast_signed(), second, shape),
             TimerCall::GetInterval => self.get_timer(id, second),
             TimerCall::SetInterval => self.set_timer(id, second, third),
             TimerCall::Create => self.create_timer(id, second, third),
