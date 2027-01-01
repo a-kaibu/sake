@@ -1,5 +1,6 @@
 //! 読み込みと解放の任意の列を、別に書いた数え方と比べる。
 
+use sake_winapi::word::Word;
 use proptest::prelude::*;
 use sake_winapi::args::Hinstance;
 use sake_winapi::step::Halt;
@@ -20,7 +21,7 @@ fn base(index: usize) -> Hinstance {
 
 /// 番号 `index` の、`needs` を import する DLL。
 fn placed(index: usize, needs: &[usize]) -> Placed {
-    Placed { name: name(index), path: format!("C:\\{}", name(index)), base: base(index).0, entry: None, needs: needs.iter().copied().map(name).collect(), wide: false }
+    Placed { name: name(index), path: format!("C:\\{}", name(index)), base: base(index).0, entry: None, needs: needs.iter().copied().map(name).collect(), word: Word::Narrow }
 }
 
 /// 最後の番号が 7 の DLL だけは放さない。

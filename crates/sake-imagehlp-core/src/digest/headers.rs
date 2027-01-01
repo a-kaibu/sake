@@ -1,5 +1,6 @@
 //! 見出しと節の表の読み方と、番地 (RVA) からファイルの位置への対応。
 
+use sake_winapi::word::Word;
 use sake_num::{Absent, OrAbsent as _, host_len, len64};
 use sake_pe::u32_at;
 
@@ -72,8 +73,8 @@ pub(super) struct Headers<'a> {
     pub(super) lfanew: u32,
     /// 見出し (`PE` の印、ファイルの見出し、オプションの見出し) の長さ。
     pub(super) nt_length: usize,
-    /// PE32+ か。
-    pub(super) wide: bool,
+    /// 番地の幅 (PE32 か PE32+)。
+    pub(super) pointers: Word,
     /// データディレクトリの並びの始まる位置。
     fixed: usize,
     /// 節の表の位置。
@@ -87,13 +88,13 @@ pub(super) const OPTIONAL: usize = 24;
 impl<'a> Headers<'a> {
     /// ファイル `file` の像。imagehlp が受けなければ `None`。
     pub(super) fn open(file: &'a [u8]) -> Option<Self> {
-        let Accepted { lfanew, header, optional, wide } = accepted(file)?;
-        let nt_length: usize = if wide { 264 } else { 248 };
+        let Accepted { lfanew, header, optional, pointers } = accepted(file)?;
+        let nt_length: usize = if pointers.is_wide() { 264 } else { 248 };
         let count = usize::from(half(file, header.checked_add(6)?)?);
         if count == 0 || header.checked_add(nt_length)? > file.len() {
             return None;
         }
-        let fixed = optional.checked_add(if wide { 112 } else { 96 })?;
+        let fixed = optional.checked_add(if pointers.is_wide() { 112 } else { 96 })?;
         let table = optional.checked_add(usize::from(half(file, header.checked_add(20)?)?))?;
         let listed = file.get(table..table.checked_add(count.checked_mul(SECTION)?)?)?;
         let mut sections = Vec::with_capacity(count);
@@ -102,7 +103,7 @@ impl<'a> Headers<'a> {
             name.copy_from_slice(entry.get(..8)?);
             sections.push(Section { name, virtual_size: u32_at(entry, 8)?, virtual_address: u32_at(entry, 12)?, raw_size: u32_at(entry, 16)?, raw: u32_at(entry, 20)? });
         }
-        Some(Self { file, lfanew, nt_length, wide, fixed, table, sections })
+        Some(Self { file, lfanew, nt_length, pointers, fixed, table, sections })
     }
 
     /// 節の表が、データディレクトリより前の欄に重なるか。
@@ -123,7 +124,7 @@ impl<'a> Headers<'a> {
 
     /// データディレクトリの並びの、オプションの見出しの中の位置。
     pub(super) const fn directories(&self) -> usize {
-        if self.wide { 112 } else { 96 }
+        if self.pointers.is_wide() { 112 } else { 96 }
     }
 
     /// 番号 `index` のディレクトリ。NumberOfRvaAndSizes は見ない。
@@ -134,7 +135,7 @@ impl<'a> Headers<'a> {
 
     /// NumberOfRvaAndSizes。
     pub(super) fn count(&self) -> u32 {
-        self.optional(if self.wide { 108 } else { 92 })
+        self.optional(if self.pointers.is_wide() { 108 } else { 92 })
     }
 
     /// 写像して読める終わり (ファイルの長さを頁に上げた値)。
