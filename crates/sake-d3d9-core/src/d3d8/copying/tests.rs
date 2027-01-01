@@ -1,13 +1,14 @@
 //! 面とテクスチャの写しを、装置と面とテクスチャの表で動かす。
 
 use proptest::prelude::*;
-use sake_winapi::args::{ComObject, DataLength};
+use sake_winapi::args::{ComObject, DataLength, Flags};
 use sake_winapi::guest::Va;
 
 use super::*;
 use crate::common::table::Object;
 use crate::d3d8::fixed::tests::Thing;
 use crate::d3d8::image::{POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM};
+use crate::d3d8::lock::lock_surface;
 use crate::d3d8::lock::tests::{Face, LEVEL, Own, PIXELS, SURFACE, TEXTURE, answer, own, put, world};
 use crate::d3d8::resource::tests::{AT, World};
 use crate::d3d8::update::Layout;
@@ -67,6 +68,9 @@ proptest! {
         put(&mut world, RECTS, &[0, 0, 9, 9]);
         let outside = (DEVICE, OTHER, Va::new(RECTS), DataLength(count), SURFACE, Va::new(0));
         prop_assert_eq!(answer(copy_rects(world.lent(), outside)), INVALIDCALL);
+        prop_assert_eq!(answer(lock_surface(world.lent(), (SURFACE, Va::new(RECTS), Va::new(0), Flags(0)))), D3D_OK);
+        let locked = (DEVICE, OTHER, Va::new(0), DataLength(0), SURFACE, Va::new(0));
+        prop_assert_eq!(answer(copy_rects(world.lent(), locked)), INVALIDCALL);
     }
 
     #[test]

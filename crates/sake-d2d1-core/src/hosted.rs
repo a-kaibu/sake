@@ -48,6 +48,8 @@ pub enum Canvas {
     Window {
         /// D2D1_RENDER_TARGET_TYPE。
         kind: u32,
+        /// D2D1_RENDER_TARGET_USAGE。
+        usage: u32,
         /// ウィンドウの番号。
         hwnd: u32,
         /// 画素の幅と高さ。
@@ -57,6 +59,8 @@ pub enum Canvas {
     Dc {
         /// D2D1_RENDER_TARGET_TYPE。
         kind: u32,
+        /// D2D1_RENDER_TARGET_USAGE。
+        usage: u32,
     },
 }
 
@@ -86,6 +90,8 @@ pub struct Child {
     pub dots: [Real; 2],
     /// 画素の形式。
     pub format: Format,
+    /// GDI と合わせることを頼んだか。
+    pub gdi: bool,
 }
 
 /// ホストへの頼み。
@@ -93,8 +99,8 @@ pub struct Child {
 pub enum Wanted {
     /// ウィンドウがあれば 1。
     Exists(u32),
-    /// ウィンドウが見えていれば 1。
-    Shown(u32),
+    /// ウィンドウを最小化してあるか。
+    Minimized(u32),
     /// DC なら 1。
     IsDc(u32),
     /// 装置と描画先を作り、描画先のポインタを答える。
@@ -133,8 +139,11 @@ pub enum Resumed {
         /// 出力先。
         out: u32,
     },
-    /// 見えているかを確かめた後。
-    Checked,
+    /// 最小化しているかを確かめた後。
+    Checked {
+        /// 描画先。
+        this: u32,
+    },
     /// DC かを確かめた後。
     Binding {
         /// 描画先。

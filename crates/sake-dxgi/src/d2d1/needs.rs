@@ -38,12 +38,12 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]
     Some([width, height])
 }
 
-/// ウィンドウ `hwnd` があって見えているか。
+/// ウィンドウ `hwnd` を最小化してあるか。
 ///
 /// # 契約
-/// - 後: 今ある、見えているウィンドウなら `true` @test(sake::guests d2dtarget::the_default_host_matches_windows)
-pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
-    ctx.under().user.window(hwnd).is_some_and(sake_user32::Window::visible)
+/// - 後: 今ある、最小化したウィンドウなら `true` @test(sake::guests d2dfail::the_default_host_matches_windows)
+pub(super) fn window_minimized(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
+    ctx.under().user.window(hwnd).is_some_and(sake_user32::Window::minimized)
 }
 
 /// ウィンドウ `hwnd` のクライアント領域の画素を `pixels` にしてホストへ見せる。
