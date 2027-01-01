@@ -115,6 +115,24 @@ impl<C> Table<C> {
         queued
     }
 
+    /// 利用者 `user` のスレッドと、受け取られていないプロセスの数。順番の来ているスレッドは呼ぶ側が数える。
+    pub(in crate::run) fn owned_by(&self, user: Global) -> u64 {
+        let mut owned = 0_u64;
+        for slot in self.0.values() {
+            for entry in slot.entries().into_iter().flat_map(BTreeMap::values) {
+                if entry.strand.own.user() == user {
+                    owned = owned.saturating_add(1);
+                }
+            }
+            if let Slot::Zombie(zombie) = slot
+                && zombie.own.user() == user
+            {
+                owned = owned.saturating_add(1);
+            }
+        }
+        owned
+    }
+
     /// まだ終わっていないプロセスの番号の一つ。
     pub(in crate::run) fn alive(&self) -> Option<u32> {
         for (pid, slot) in &self.0 {
