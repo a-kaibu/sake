@@ -53,6 +53,9 @@ pub(super) fn keys(talk: &mut Talk<'_>) {
     // 押下だけを選んだウィンドウの上では、離したことは親が受ける。
     talk.click(470, 370);
     talk.type_text("aB");
+    // 文字を持たないキーと、押しながら打つ組。
+    talk.press(&["Enter", "Tab", "Escape", "Backspace", "Delete", "Up", "Down", "Left", "Right", "Home", "End", "PageUp", "PageDown"]);
+    talk.press(&["ctrl+a", "shift+Tab", "alt+x", "ctrl+shift+1", "ctrl+alt+shift+Enter"]);
     talk.click(900, 700);
     talk.type_text("z");
 }
