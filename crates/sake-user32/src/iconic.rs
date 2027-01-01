@@ -9,6 +9,7 @@
 //! 元に戻す: WM_QUERYOPEN、WM_WINDOWPOSCHANGING (前の長方形)、WM_NCCALCSIZE (1)、活性でなければ活性化、ウィンドウと見える子の WM_NCPAINT と
 //! WM_ERASEBKGND、WM_WINDOWPOSCHANGED、活性だったならフォーカス、WM_ACTIVATE (1)。描き直しは WM_PAINT で届く。
 
+mod asks;
 #[cfg(test)]
 mod tests;
 
@@ -17,7 +18,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
 
 use sake::end::End;
-use sake::win::api::{Api, TRUE, unsupported};
+use sake::win::api::{Api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 
@@ -30,12 +31,8 @@ use crate::input::{self, Focused, OTHER_APP_THREAD, Place, WM_ACTIVATE, WM_WINDO
 use crate::place::WM_NCCALCSIZE;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, Rect, User};
-use core::fmt::Debug;
-
-use sake_save::Save;
-use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_user32_core::iconic::operations::{CloseWindow, Iconize, Iconizing, OpenIcon};
-use sake_user32_core::stray::Strays;
+use asks::iconizing;
+use sake_user32_core::iconic::operations::{CloseWindow, OpenIcon};
 use sake_user32_core::iconic::{OUTSIDE, SW_SHOWMINIMIZED, SW_SHOWNORMAL, View, get_window_placement};
 
 pub(crate) use sake_user32_core::iconic::{Iconics, Order, Parked};
@@ -43,26 +40,6 @@ pub(crate) use sake_user32_core::iconic::{Iconics, Order, Parked};
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
     let (_, user, strays, guest) = crate::msg::observed(ctx);
     View { windows: &user.windows, strays, iconics: &user.iconics, guest }
-}
-
-/// OpenIcon と CloseWindow の借りる状態。
-fn iconizing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Iconizing<'a> {
-    let (thread, user) = (ctx.thread(), ctx.dll());
-    Iconizing { windows: &user.windows, strays: Strays { combo: &user.inherited, ime: &user.ime_windows }, iconics: &user.iconics, thread }
-}
-
-impl Carry<User> for Iconize {
-    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
-        let api = keep.api();
-        match self {
-            Iconize::Restore(hwnd) => restore(ctx, api, hwnd, TRUE).map(Carried::Later),
-            Iconize::Minimize(hwnd) => minimize(ctx, api, hwnd, (Order::Kept, After::Active), (TRUE, None)).map(Carried::Later),
-        }
-    }
-
-    fn received(_: Arrived<'_>) -> Result<(), End> {
-        Err(state("最小化と元に戻す列は、アイコンの処理に戻らない"))
-    }
 }
 
 /// 最小化と、置き場所の関数。
