@@ -279,6 +279,7 @@ void entry(void) {
     {
         HANDLE live = 0;
         RegOpenKeyExA(HKCU, ROOT, 0, KEY_WRITE, &live);
+        values("live.writer", live);
         subkeys("live.writer", live);
         RegCloseKey(live);
     }
