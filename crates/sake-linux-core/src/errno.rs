@@ -125,6 +125,10 @@ pub enum Errno {
     NoMessage,
     /// 待つ間に IPC の対象が消された (EIDRM)。
     Removed,
+    /// ETIME: 決めた時間が過ぎた。
+    Expired,
+    /// ECANCELED: 取り消した。
+    Canceled,
 }
 
 impl Errno {
@@ -133,7 +137,7 @@ impl Errno {
     /// # 契約
     /// - 後: i386 の Linux の errno の数値 @test(sake-linux calls::tests::errors_come_back_as_negative_numbers)
     #[must_use]
-    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 115})]
+    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 125})]
     pub const fn number(self) -> u32 {
         match self {
             Errno::ArgumentsTooLong => 7,
@@ -197,6 +201,8 @@ impl Errno {
             Errno::NotSupported => 95,
             Errno::NoCall => 38,
             Errno::Interrupted => 4,
+            Errno::Expired => 62,
+            Errno::Canceled => 125,
         }
     }
 }

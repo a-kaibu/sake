@@ -153,6 +153,18 @@ impl Stroke {
         crate::shape::corner::zip(first, second, |first, second| first + steps * ((second - first) * each))
     }
 
+    /// ドライバーの線の、列か行 `at` の画素の中央での色。
+    ///
+    /// # 契約
+    /// - 後: 線の始点から画素の中央までの長さの割合だけ、`first` から `second` へ近い色 @test(sake::guests gl2shade::the_default_host_matches_windows)
+    #[must_use]
+    pub(crate) fn centred(&self, [first, second]: [[f32; 4]; 2], at: i64) -> [f32; 4] {
+        let [start, _] = self.ends;
+        let gone = pixels(Sub::center(at).past(start).saturating_mul(self.step));
+        let each = 1.0 / pixels(self.length);
+        crate::shape::corner::zip(first, second, |first, second| first + gone * ((second - first) * each))
+    }
+
     /// 奥行きが `first` から `second` へ変わる線の、描き始めの列か行 `from` から進んだ `at` での、面の値。
     ///
     /// # 契約

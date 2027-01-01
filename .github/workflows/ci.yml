@@ -166,9 +166,10 @@ jobs:
           host: true
 
   test-wasm:
-    # host の途中結果に wasm32 は無い。試験の組ごとに一から作らず、main の wasm の途中結果から一度だけ作る。
+    # host の途中結果に wasm32 は無い。試験の組ごとに一から作らず、main の wasm の途中結果から一度だけ作る。組が一つなら、試験のジョブが
+    # 自分で作る: 先のジョブを待つと、順番待ちが二回になる (PR の run の順番待ちの中央値は 3 分、直近1日の 256 本の計測)。
     needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true' && needs.scope.outputs.test-node == 'true'
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.test == 'true' && needs.scope.outputs.test-node == 'true' && needs.scope.outputs.test-shares != '[1]'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

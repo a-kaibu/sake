@@ -11,6 +11,8 @@ use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake_user32_core::listview::column::{self, Content, Fitting, Sizing, WidthAsk, Widening};
 
+pub(super) mod placing;
+
 use sake_user32_core::listview::act::Act;
 use sake_user32_core::listview::notice::HDN_ITEMCHANGING;
 use super::view::{font_of, measure, measure_wide};
@@ -19,7 +21,8 @@ use super::Inherited;
 use sake::win::kernel32::codepage;
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::face;
-use crate::seq::{Effect, Step};
+use crate::seq::{Effect, Param, Send, Step};
+use sake_user32_core::listview::layout;
 use crate::User;
 use crate::cases::User32Case;
 use crate::control::SystemClass;
@@ -65,7 +68,10 @@ pub(crate) fn header_proc(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumbe
     match args.1.0 {
         crate::retrieve::WM_PAINT if args.2.0 == 0 => paint(ctx, args.0),
         crate::input::WM_MOUSEMOVE => Ok(Reply::Return(0)),
-        crate::defproc::WM_ERASEBKGND | crate::defproc::WM_NCPAINT | crate::retrieve::WM_NCHITTEST | crate::retrieve::WM_SETCURSOR | crate::api::WM_DESTROY | crate::api::WM_NCDESTROY | crate::input::WM_WINDOWPOSCHANGING | crate::input::WM_WINDOWPOSCHANGED => super::fallback(ctx, args),
+        layout::HDM_LAYOUT => placing::laid(ctx, args.0, args.3.0),
+        // 見出しは消去を自分の描画で済ませて TRUE (guest/listgrow.golden)。
+        crate::defproc::WM_ERASEBKGND => Ok(Reply::Return(TRUE)),
+        crate::api::WM_NCCALCSIZE | crate::api::WM_MOVE | crate::api::WM_SIZE | crate::defproc::WM_NCPAINT | crate::retrieve::WM_NCHITTEST | crate::retrieve::WM_SETCURSOR | crate::api::WM_DESTROY | crate::api::WM_NCDESTROY | crate::input::WM_WINDOWPOSCHANGING | crate::input::WM_WINDOWPOSCHANGED => super::fallback(ctx, args),
         _ => Err(unsupported("HeaderProc", User32Case::UnmeasuredControlMessage)),
     }
 }
@@ -119,13 +125,30 @@ pub(super) fn resized(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<Reply, 
     Ok(Reply::Return(0))
 }
 
-/// 見出しの WM_PAINT: 列ごとの面と文字を描き、更新の領域を空にする。
+/// 見出しの WM_PAINT: 見せて初めての描画なら自分へ WM_NCPAINT、消去を求められていれば WM_ERASEBKGND を送り、一覧へ描く前の
+/// NM_CUSTOMDRAW を送ってから [`draw`] する。
 ///
 /// # 契約
-/// - 拒む: 全体でない更新の領域、ANSI にできない文字、[`face::heading_ops`] の拒むもの、描けなければ `End`
-/// - 後: ウィンドウの DC に描いて 0 @test(sake::guests listshow::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — DC を作った後で止まる
+/// - 拒む: [`crate::derived::paint::begin`] の拒むもの、一覧が 0 でない答えを返せば `End`
+/// - 後: 上の順の列を始めて 0 @test(sake::guests listgrow::the_default_host_matches_windows)
 fn paint(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Reply, End> {
+    let list = ctx.dll().parent_of(header).ok_or(sake::win::state("見出しの一覧が無い"))?;
+    let (_, painted) = crate::derived::paint::begin(ctx, header)?;
+    let mut steps = super::paint::framing(ctx, header)?;
+    steps.extend(painted);
+    let ask = Send { hwnd: list, message: crate::defproc::WM_NOTIFY, wparam: Param::Value(0), lparam: Param::ListPrepaint(header), check: seq::Check::Equals(0) };
+    steps.extend([Step::Send(ask), then(list, Act::DrawHeader(header.0))]);
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, seq::Done::Value(0))
+}
+
+/// 列ごとの面と文字を描き、更新の領域を空にする。
+///
+/// # 契約
+/// - 拒む: ANSI にできない文字、[`face::heading_ops`] の拒むもの、描けなければ `End`
+/// - 後: ウィンドウの DC に描いて更新の領域を空にする段 @test(sake::guests listshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — DC を作った後で止まる
+pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Vec<Step>, End> {
     let refused = || unsupported("HeaderProc", User32Case::UnmeasuredControlFace);
     let list = ctx.dll().parent_of(header).ok_or(sake::win::state("見出しの一覧が無い"))?;
     let columns = state_of(ctx.dll_mut(), list)?.columns.clone();
@@ -144,14 +167,13 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Reply, End> {
     let font = font_of(ctx, list)?;
     let size = ctx.dll().window(header.0).ok_or(sake::win::state("見出しのウィンドウが無い"))?.client().size();
     let draws = face::heading_ops::<Hgdi>(sake_geom::Size { width: size.0, height: size.1 }, &headings, text_height.unsigned_abs()).ok_or_else(refused)?;
-    let (whole, _) = crate::derived::paint::begin(ctx, header)?;
+    let whole = sake_gdi32::surface::Region::rect(seq::window_bounds(ctx, header)?);
     let dc = crate::needs::window_dc(ctx, header, Some(whole))?;
     crate::needs::select_font(ctx, dc, font.0);
     crate::needs::draw_look(ctx, dc, &crate::control::look::all(draws))?;
     crate::needs::discard_dc(ctx, dc);
     crate::needs::present(ctx, header);
-    let thread = ctx.thread();
-    seq::run(ctx, thread, vec![Step::Effect(Effect::Validate(header))], seq::Done::Value(0))
+    Ok(vec![Step::Effect(Effect::Validate(header))])
 }
 
 /// LVM_SETCOLUMNWIDTH。無い列は FALSE。

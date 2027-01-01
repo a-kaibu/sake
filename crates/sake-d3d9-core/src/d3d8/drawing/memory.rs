@@ -1,5 +1,6 @@
 //! 描画が読み書きする、頂点と番号とテクスチャと描く先。
 
+use crate::d3d8::video;
 use sake_core::end::Broken;
 use sake_num::host_len;
 use sake_raster::fixed3d::Level;
@@ -87,20 +88,15 @@ pub(super) fn shapes<K: Drawn>(objects: &mut Table<K>, this: u32) -> Result<Vec<
     Ok(stages)
 }
 
-/// 装置 `this` の使う段のテクスチャの、ゲストのメモリの画素を写す。
+/// 装置 `this` の使う段のテクスチャの、ゲストのメモリの画素を描画の写しへ送る。
 ///
 /// # 契約
 /// - 拒む: 装置でない、テクスチャでない、読めない画素なら止まる
-/// - 後: 使う段のテクスチャのどの大きさも写しを持つ @test(super::tests::a_drawn_texture_is_copied)
+/// - 後: 使う段のテクスチャの写しは [`video::see`] の後のもの @test(super::tests::a_drawn_texture_is_copied)
 /// - 失敗: 変えうる objects — 初めの方の段だけ写して止まる
 pub(super) fn see_textures<K: Drawn>(objects: &mut Table<K>, guest: &mut Guest<'_>, this: u32) -> Result<(), Halt> {
-    for Set { texture, images, .. } in shapes(objects, this)?.into_iter().flatten() {
-        for index in 0..images {
-            let (found, _) = latch(objects, Spot::Level { texture, index })?;
-            let Some(base) = found.base.filter(|_| found.seen.is_none()) else { continue };
-            let len = found.shape.bytes().ok_or(Halt::Broken(Broken::State("面のバイト数")))?;
-            *found.seen = Some(read(guest, base.get(), len)?);
-        }
+    for Set { texture, .. } in shapes(objects, this)?.into_iter().flatten() {
+        video::see(objects, guest, texture)?;
     }
     Ok(())
 }

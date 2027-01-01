@@ -1,5 +1,6 @@
 //! 窓の座標と、画素を決める格子 (1/256 画素)。kikizake の opengl の tie-*・persp-*、Windows 実機。
 
+use crate::shape::stroke::snapped;
 use sake_num::{Absent, OrAbsent};
 use crate::number::{narrow, real, whole};
 use crate::shape::smooth::{BIAS, Place};
@@ -86,6 +87,8 @@ pub struct Window {
     area: Area,
     /// 面の高さ。
     height: u32,
+    /// ドライバーの格子 (窓の半分の大きさをそのまま使い、最も近い点へ寄せる) か。
+    direct3d: bool,
     /// 奥行きの倍率と、足す値。
     slope: [f32; 2],
 }
@@ -99,7 +102,7 @@ impl Window {
     pub fn new(viewport: &Viewport, height: u32) -> Window {
         let area = viewport.area;
         let [near, far] = viewport.depth.map(f64::from);
-        Window { area, height, origin: [f64::from(area.x), f64::from(area.y)], size: [f64::from(area.width), f64::from(area.height)], slope: [narrow((far - near) / 2.0), narrow(f64::midpoint(near, far))] }
+        Window { area, height, direct3d: false, origin: [f64::from(area.x), f64::from(area.y)], size: [f64::from(area.width), f64::from(area.height)], slope: [narrow((far - near) / 2.0), narrow(f64::midpoint(near, far))] }
     }
 
     /// 切り取りの座標 `clip` を w で割った座標。
@@ -122,6 +125,15 @@ impl Window {
         [(f64::from(x) + 1.0) * width / 2.0 + left, (f64::from(y) + 1.0) * height / 2.0 + bottom]
     }
 
+    /// ドライバーの窓。
+    ///
+    /// # 契約
+    /// - 後: `direct3d` なら [`Window::spot`] が [`Window::place`] の最も近い格子の点 @test(sake::guests gl2shade::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn driven(self, direct3d: bool) -> Window {
+        Window { direct3d, ..self }
+    }
+
     /// 切り取りの座標 `clip` の、窓の左上からの点。
     ///
     /// # 契約
@@ -137,6 +149,9 @@ impl Window {
     /// - 後: [`Window::biased`] の点を、1/256 画素で左からと下から数えたもの @test(corners_land_on_the_grid)
     #[must_use]
     pub(crate) fn spot(&self, clip: [f32; 4]) -> Spot {
+        if self.direct3d {
+            return snapped(self.place(clip));
+        }
         let place = self.biased(clip);
         let count = |at: f32| whole(f64::from(at - BIAS) * 256.0);
         Spot { x: Sub(count(place.x)), y: Sub(i64::from(self.height).saturating_mul(256).saturating_sub(count(place.y))) }

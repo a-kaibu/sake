@@ -101,7 +101,7 @@ pub fn copy_rects<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, source
         Spot::Level { texture, index } => Some((texture, index)),
         Spot::Own(_) => None,
     };
-    if let Some((texture, index)) = level && !is_followed(mips(objects, texture)?.layout, second.pool, index) {
+    if let Some((texture, _)) = level && !is_followed(mips(objects, texture)?.layout, second.pool) {
         return Err(refused(D3d8Case::CopyLevel));
     }
     let bounds = first.bounds();
@@ -127,15 +127,13 @@ pub fn copy_rects<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, source
 }
 
 /// 種類 `layout`、置き場所 `pool` のテクスチャの、`index` 番目の段への CopyRects の後の描画と UpdateTexture を、実機と同じにできるか。
-/// 実機の MANAGED の描画は初めの段の書き換えで段を送り直すので、小さい段だけの書き換えは描画に出ない。
 ///
 /// # 契約
-/// - 後: DEFAULT の段と、平らな SYSTEMMEM の段と、平らな MANAGED の初めの段なら真 @test(tests::only_followed_levels_take_a_copy)
-const fn is_followed(layout: Layout, pool: u32, index: usize) -> bool {
+/// - 後: DEFAULT の段と、平らな SYSTEMMEM と MANAGED の段なら真 @test(tests::only_followed_levels_take_a_copy)
+const fn is_followed(layout: Layout, pool: u32) -> bool {
     match pool {
         POOL_DEFAULT => true,
-        POOL_SYSTEMMEM => matches!(layout, Layout::Flat),
-        POOL_MANAGED => matches!(layout, Layout::Flat) && index == 0,
+        POOL_SYSTEMMEM | POOL_MANAGED => matches!(layout, Layout::Flat),
         _ => false,
     }
 }
