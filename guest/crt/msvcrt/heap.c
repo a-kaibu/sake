@@ -3,8 +3,8 @@
 /* ---- 確保 ---------------------------------------------------------------------------------- */
 
 
-/* 一つの塊の前に置く印。size は印を含む塊の大きさ (印の大きさの倍数)。空いた塊は、次の空いた塊を
- * 中身の先頭に置く (アドレスの順)。 */
+/* 一つの塊の前に置く印。size は印を含む塊の大きさ (印の大きさの倍数)、used は空いた塊では 0、使う塊では頼まれた大きさに 1 を
+ * 足した値 (_msize が返す)。空いた塊は、次の空いた塊を中身の先頭に置く (アドレスの順)。 */
 typedef struct Block {
     size_t size;
     size_t used;
@@ -101,7 +101,11 @@ void *allocate(size_t n) {
         block = take(total);
     }
     LeaveCriticalSection(&heap_lock);
-    return block == NULL ? NULL : (char *)block + HEADER;
+    if (block == NULL) {
+        return NULL;
+    }
+    block->used = n + 1u;
+    return (char *)block + HEADER;
 }
 
 static Block *block_of(void *p) {
@@ -154,6 +158,7 @@ void *realloc(void *p, size_t n) {
     }
     have = block_of(p)->size - HEADER;
     if (n <= have) {
+        block_of(p)->used = n + 1u;
         return p;
     }
     moved = malloc(n);
@@ -162,5 +167,78 @@ void *realloc(void *p, size_t n) {
     }
     memcpy(moved, p, have);
     free(p);
+    return moved;
+}
+
+/* 頼まれた大きさ。NULL は引数の誤り。 */
+size_t _msize(void *p) {
+    if (p == NULL) {
+        invalid_parameter();
+        return (size_t)-1;
+    }
+    return block_of(p)->used - 1u;
+}
+
+/* ---- 揃えた確保 (_aligned_malloc) ----------------------------------------------------------- */
+
+/* 揃えた番地の直前に置く印。raw は allocate の返した番地、size は頼まれた大きさ。 */
+typedef struct {
+    void *raw;
+    size_t size;
+} Aligned;
+
+static Aligned *aligned_of(void *p) {
+    return (Aligned *)p - 1;
+}
+
+/* alignment (2 のべき) の倍数の番地に size バイト。2 のべきでなければ NULL と EINVAL。 */
+void *_aligned_malloc(size_t size, size_t alignment) {
+    char *raw;
+    char *at;
+    if (alignment == 0 || (alignment & (alignment - 1u)) != 0) {
+        invalid_parameter();
+        return NULL;
+    }
+    if (alignment < sizeof(void *)) {
+        alignment = sizeof(void *);
+    }
+    if (size > LARGEST - sizeof(Aligned) - alignment) {
+        set_errno(ENOMEM);
+        return NULL;
+    }
+    raw = (char *)malloc(size + sizeof(Aligned) + alignment);
+    if (raw == NULL) {
+        return NULL;
+    }
+    at = raw + sizeof(Aligned);
+    at += (alignment - ((size_t)at & (alignment - 1u))) & (alignment - 1u);
+    aligned_of(at)->raw = raw;
+    aligned_of(at)->size = size;
+    return at;
+}
+
+void _aligned_free(void *p) {
+    if (p != NULL) {
+        free(aligned_of(p)->raw);
+    }
+}
+
+/* 中身を残して大きさと揃えを変える。p が NULL なら確保、size が 0 なら解放して NULL。 */
+void *_aligned_realloc(void *p, size_t size, size_t alignment) {
+    void *moved;
+    size_t have;
+    if (p == NULL) {
+        return _aligned_malloc(size, alignment);
+    }
+    if (size == 0) {
+        _aligned_free(p);
+        return NULL;
+    }
+    moved = _aligned_malloc(size, alignment);
+    if (moved != NULL) {
+        have = aligned_of(p)->size;
+        memcpy(moved, p, have < size ? have : size);
+        _aligned_free(p);
+    }
     return moved;
 }
