@@ -283,11 +283,7 @@ pub fn refinements(base: Option<&str>) -> Result<bool, String> {
     };
     // 選んだ crate を一度に検査する。分けて呼ぶと、選んだ crate ごとに依存の features の組が変わり、共通の依存を何度も検査し直す。
     let given = std::env::var("FLUXFLAGS").unwrap_or_default();
-    let mut command = checker(&packages);
-    if let Some(jobs) = flux::jobs(&packages) {
-        command.env("CARGO_BUILD_JOBS", jobs);
-    }
-    run(command.env("FLUXFLAGS", format!("{given} {flags}")))?;
+    run(flux::limited(checker(&packages), &packages).env("FLUXFLAGS", format!("{given} {flags}")))?;
     if chosen == Choice::All { refused(&checker(&["sake-cpu".to_owned()])) } else { Ok(true) }
 }
 

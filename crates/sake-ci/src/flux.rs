@@ -1,6 +1,7 @@
 //! 篩型の検査 (Flux) の、変更で検査する crate と検査器の旗。
 
 use std::collections::BTreeSet;
+use std::process::Command;
 
 use crate::change::{Change, File};
 use crate::pick::Choice;
@@ -18,12 +19,21 @@ pub struct Checked {
 /// 旗を渡す環境変数に置けるバイト数。Linux は一つの環境変数を 128 KiB (`MAX_ARG_STRLEN`) までしか渡せない。
 const FLAG_BYTES: usize = 120 * 1024;
 
+/// `packages` を検査する Flux の命令 `command` に、cargo の並列の数を渡す。
+#[must_use]
+pub fn limited(mut command: Command, packages: &[String]) -> Command {
+    if let Some(jobs) = jobs(packages) {
+        command.env("CARGO_BUILD_JOBS", jobs);
+    }
+    command
+}
+
 /// `packages` を検査する Flux の cargo の並列の数。`None` は cargo の既定。
 ///
 /// sake-windows は全ての DLL に依存する。その検査を並べると大きな検査器がいくつも同時に動き (合わせて 14 GB 超、一つの最大は約 10 GB)、
 /// CI の 16 GB の機械が応答しなくなるので、一つずつ検査する。
 #[must_use]
-pub fn jobs(packages: &[String]) -> Option<&'static str> {
+fn jobs(packages: &[String]) -> Option<&'static str> {
     packages.iter().any(|name| name == "sake-windows").then_some("1")
 }
 
