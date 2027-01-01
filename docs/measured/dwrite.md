@@ -258,3 +258,4 @@ Segoe UI と Verdana の、機械に置かない太さと傾きの書体は、�
 - ConvertFontToLOGFONT と ConvertFontFaceToLOGFONT は、高さ・幅・角度を 0、lfCharSet を 1、lfOutPrecision を 8 にする。太さの模倣を足した書体の lfWeight は元の書体の太さに 151 を足した値。
 - NULL の書体・実体・LOGFONT は E_INVALIDARG で、書き出し先の LOGFONT は 0、システムの書体の印は FALSE。
 - 日本語版の設定では、日本語版 Windows で測った表 (guest/dwgdiname.ja-golden) を引く。lfFaceName は日本語の名前がある家族ではその名前になる。
+- CreateFontFaceFromHdc は DC に選んだ GDI の書体の実体を渡す (guest/dwhdc.golden)。太字の模倣は lfWeight 600 以上 (550 はそのまま)、斜体の模倣は lfItalic で、家族に本物の書体があればそれを選ぶ。NULL の DC は E_INVALIDARG、DC でないハンドルは E_FAIL、ビットマップの書体は DWRITE_E_FILEFORMAT。書体を引いた呼び出しは最後のエラーを 0 にする。

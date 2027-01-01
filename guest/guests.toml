@@ -18651,3 +18651,10 @@ name = "regvolatile"
 about = "`RegCreateKeyExA` の揮発のキーとセキュリティ属性、`RegOpenKeyExA` の options のゲスト (`guest/regvolatile.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dwhdc"
+about = "DirectWrite: CreateFontFaceFromHdc が DC の GDI の書体から作る実体 (`guest/dwhdc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
