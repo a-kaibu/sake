@@ -8295,6 +8295,12 @@ about = "遅れて DLL を読み込む関数 (SHCreateMemStream・PathRemoveFile
 golden = true
 
 [[guest]]
+name = "dinputexcl"
+about = "DirectInput 8 のマウスとキーボードを排他の前面で取得したときのカーソルとメッセージのゲスト (`guest/dinputexcl.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputwheel"
 about = "DINPUT.dll のマウスに軸を一つだけ読む自作の形式を据え、持ち主のあるウィンドウの前面で回転・動きを読むゲスト (`guest/dinputwheel.c`、体験版 9ecf)。"
 golden = true
