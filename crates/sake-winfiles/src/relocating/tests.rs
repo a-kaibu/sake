@@ -11,7 +11,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::linking::{create_hard_link_a, create_hard_link_w, create_symbolic_link_a, create_symbolic_link_w};
 use super::copy::{copy_file_a, copy_file_w, copy_pair};
 use super::moving::{move_file_a, move_file_ex, move_file_w, move_pair};
-use super::rules::into_itself;
+use super::rules::{into_itself, only_target_blocked};
 use super::{Pair, Relocating, length_before, length_of, read_pair, same_file};
 use crate::files::{Obstacle, Opening};
 use crate::volume::Kind;
@@ -145,5 +145,12 @@ proptest! {
         let target = if missing { Va::new(0) } else { Va::new(NAME) };
         let error = if missing { WinError::INVALID_PARAMETER } else { WinError::PRIVILEGE_NOT_HELD };
         prop_assert_eq!(row(&mut world(), (Va::new(NAME), target, Flags(0))), Ok(Answer::fail(error, 0)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn prop_only_the_target_is_blamed_when_the_source_is_free(source in proptest::option::of(prop_oneof![Just(Obstacle::Sharing), Just(Obstacle::Vanishing)]), target in proptest::option::of(prop_oneof![Just(Obstacle::Sharing), Just(Obstacle::Vanishing)])) {
+        prop_assert_eq!(only_target_blocked(source, target), source.is_none() && target.is_some());
     }
 }

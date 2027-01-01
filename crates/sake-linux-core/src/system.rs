@@ -1,8 +1,9 @@
 //! 機械全体の様子: 負荷の平均と、`sysinfo` の並びと、`/proc` の `meminfo`・`uptime`・`loadavg`。
 
 mod usage;
-pub use self::usage::{Usage};
+pub use self::usage::Usage;
 use core::ffi::CStr;
+use sake_num::{Absent, OrAbsent as _};
 
 /// 負荷の平均を取る間隔のナノ秒 (LOAD_FREQ = 5 * HZ + 1、HZ は 250)。
 pub const PERIOD: u64 = 5_004_000_000;
@@ -223,6 +224,16 @@ pub fn version(release: &CStr, build: &CStr) -> Vec<u8> {
 #[must_use]
 pub fn setting(name: &CStr) -> Vec<u8> {
     [name.to_bytes(), b"\n"].concat()
+}
+
+/// `/proc/sys/kernel` の、機械か領域の名前の内容。
+///
+/// # 契約
+/// - 後: 始めの 0 の手前までの `name` と改行 @test(sake-linux-core system::tests::a_name_ends_at_the_first_nul)
+#[must_use]
+pub fn name_setting(name: &[u8]) -> Vec<u8> {
+    let shown = name.split(|&byte| byte == 0).next().absent(Absent::NotFound, name);
+    [shown, b"\n"].concat()
 }
 
 /// 動いているもの。

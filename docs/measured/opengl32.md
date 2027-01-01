@@ -401,3 +401,16 @@ sake は、値を書いていない小数か、道によって書かない整数
 
 ちょうど 0.5 の境にある成分 (例えば長さ 13.5 の四角の左から 1/6 の所) は、丸めの向きが画素ごとに 1 違うことがある。
 補間の中の誤差で決まる向きの決まりはまだ分かっていないので、ゲストは境に当たらない大きさで測る。
+
+## 複数の標本のレンダーバッファー (guest/gl2msaa.golden と guest/gl2msaa2.golden、互換パック)
+
+- 標本の数は、0 はそのまま、1 と 2 は 2、3 と 4 は 4、5 から 8 は 8、9 から 16 は 16。負は GL_INVALID_VALUE。17 以上は
+  GL_INVALID_OPERATION で、何も変えない。1000 だけは誤りにならず 0 になる (999 と 1024 は誤り)。GL_MAX_SAMPLES は 16。
+- 付けた画像の標本の数が違うと GL_FRAMEBUFFER_INCOMPLETE_MULTISAMPLE。
+- 標本の位置は Direct3D の標準の並び。奥行きとステンシルと混ぜは標本ごと、色は画素の中心で一度決める。
+- 解いた色は標本の平均で、半分は上へ丸める。
+- 線は幅 1.4 画素の四角形で、glLineWidth の値によらない。滑らかな線と点は滑らかにならない。点は一辺が点の大きさの四角形。
+- 複数の標本から glReadPixels・glCopyPixels・glCopyTexImage・大きさを変える glBlitFramebuffer は GL_INVALID_OPERATION。
+  裏返すだけ、ずらすだけの glBlitFramebuffer はできる。
+- GL_MULTISAMPLE を切ると、全ての標本が画素の中心で決まり、線と点は一つの標本の面と同じ形になる。
+- glSampleCoverage と GL_SAMPLE_ALPHA_TO_COVERAGE は masu に無く、sake も持たない (sake の wglGetProcAddress は NULL)。

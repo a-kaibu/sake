@@ -4,6 +4,7 @@ use sake_num::low_word;
 
 use super::Set;
 use crate::errno::Errno;
+use crate::userns::View;
 use crate::ipc::msg::Way;
 use crate::ipc::record::put;
 use crate::ipc::{Entry, Layout};
@@ -112,12 +113,12 @@ pub const fn size(layout: Layout) -> usize {
 /// # 契約
 /// - 後: 長さは [`size`] @test(sake-linux-core ipc::sem::control::tests::settings_round_trip_through_every_layout)
 #[must_use]
-pub fn state(layout: Layout, entry: &Entry<Set>) -> Vec<u8> {
+pub fn state(layout: Layout, entry: &Entry<Set>, reader: View) -> Vec<u8> {
     let Entry { permission, object: set } = entry;
     let count = low_word(sake_num::len64(set.semaphores.len()));
     let mut record = vec![0; size(layout)];
     let to = record.as_mut_slice();
-    layout.describe(to, permission);
+    layout.describe(to, permission, reader);
     match layout {
         Layout::Old => {
             for (at, time) in [(16, set.operated), (20, set.changed)] {

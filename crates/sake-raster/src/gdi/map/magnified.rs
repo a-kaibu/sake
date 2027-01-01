@@ -105,7 +105,7 @@ mod tests {
             let window = map.set_extent(Side::Window, Size { width: 3, height: 3 }).is_ok();
             let viewport = map.set_extent(Side::Viewport, Size { width: 3 * times, height: 3 * times }).is_ok();
             prop_assert!(window && viewport);
-            let wide = width.saturating_mul(u32::try_from(times).unwrap_or(1));
+            let wide = width.saturating_mul(times.unsigned_abs());
             prop_assert_eq!(map.pen_tip(width), Some(Tip::Width(wide)));
         }
 

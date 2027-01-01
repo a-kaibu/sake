@@ -156,7 +156,7 @@ proptest! {
         let window = map.set_extent(Side::Window, Size { width: 1, height: 1 }).is_ok();
         let viewport = map.set_extent(Side::Viewport, Size { width: times, height: times }).is_ok();
         prop_assert!(window && viewport);
-        let wide = width.saturating_mul(u32::try_from(times).unwrap_or(1));
+        let wide = width.saturating_mul(times.unsigned_abs());
         prop_assert_eq!(mapped_tip(&map, Shaped { style, width, ext: false }), Some(Tip::Width(wide)));
         prop_assert_eq!(mapped_tip(&map, Shaped { style, width: 0, ext: false }), None);
         let geometric = Shaped { style: 0x0001_0000, width, ext: true };
