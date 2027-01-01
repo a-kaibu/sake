@@ -130,7 +130,36 @@ pub fn wrapped(glyphs: &[Glyph], width: i32, step: TabStep) -> Result<Wrapped, R
 /// - 拒む: 32 ビットに収まらない大きさは TooLong、行の頭の空白かタブが使う幅に入らなければ UnmeasuredWrapBlank、`row` の拒むもの
 /// - 後: このファイルの頭の規則の行 (空の行も) を上から順に渡す @test(wrapping_keeps_every_glyph)
 #[flux_rs::spec(fn(&[Glyph], i32, TabStep, F) -> Result<(), Refusal>)]
-pub fn rows<F: FnMut(usize, usize, i32) -> Result<(), Refusal>>(glyphs: &[Glyph], width: i32, step: TabStep, mut row: F) -> Result<(), Refusal> {
+pub fn rows<F: FnMut(usize, usize, i32) -> Result<(), Refusal>>(glyphs: &[Glyph], width: i32, step: TabStep, row: F) -> Result<(), Refusal> {
+    split(glyphs, width, step, Overflow::Widen, row)
+}
+
+/// 長方形より広い塊の扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Overflow {
+    /// 使う幅を一番広い塊まで広げる (大きさを測るとき)。
+    Widen,
+    /// 幅は変えず、広い塊は一つで一行にする (描くとき)。
+    Alone,
+}
+
+/// [`rows`] と同じに分けるが、使う幅は `width` のままで、それより広い塊は一つで一行にする。
+///
+/// # 契約
+/// - 拒む: [`rows`] の拒むもの
+/// - 後: 行を上から順に渡し、`width` より広い行は塊一つ @test(drawing_keeps_the_width)
+#[flux_rs::spec(fn(&[Glyph], i32, TabStep, F) -> Result<(), Refusal>)]
+pub fn rows_within<F: FnMut(usize, usize, i32) -> Result<(), Refusal>>(glyphs: &[Glyph], width: i32, step: TabStep, row: F) -> Result<(), Refusal> {
+    split(glyphs, width, step, Overflow::Alone, row)
+}
+
+/// [`rows`] と [`rows_within`] の分け方。
+///
+/// # 契約
+/// - 拒む: [`rows`] の拒むもの
+/// - 後: `overflow` に従う行 @test(wrapping_keeps_every_glyph) @test(drawing_keeps_the_width)
+#[flux_rs::spec(fn(&[Glyph], i32, TabStep, Overflow, F) -> Result<(), Refusal>)]
+fn split<F: FnMut(usize, usize, i32) -> Result<(), Refusal>>(glyphs: &[Glyph], width: i32, step: TabStep, overflow: Overflow, mut row: F) -> Result<(), Refusal> {
     let mut placed = Vec::with_capacity(glyphs.len());
     let (mut open, mut unit, mut most) = (Open::Nothing, 0i32, width);
     for &glyph in glyphs {
@@ -147,7 +176,7 @@ pub fn rows<F: FnMut(usize, usize, i32) -> Result<(), Refusal>>(glyphs: &[Glyph]
         open = next;
         let blank = class == Class::Blank;
         placed.push(Some(Placed { width: wide, blank, starts }));
-        if !blank {
+        if !blank && overflow == Overflow::Widen {
             unit = if starts { 0 } else { unit }.checked_add(wide.absent(Absent::NotFound, 0)).ok_or(Refusal::TooLong)?;
             most = most.max(unit);
         }
@@ -156,7 +185,7 @@ pub fn rows<F: FnMut(usize, usize, i32) -> Result<(), Refusal>>(glyphs: &[Glyph]
     for line in placed.split(Option::is_none) {
         let mut rest = line;
         loop {
-            let (taken, across) = fitting(rest, most, step)?;
+            let (taken, across) = fitting(rest, most, step, overflow)?;
             row(head, taken, across)?;
             head = head.saturating_add(taken);
             rest = rest.get(taken..).absent_default(Absent::PastEnd);
@@ -179,8 +208,8 @@ pub fn rows<F: FnMut(usize, usize, i32) -> Result<(), Refusal>>(glyphs: &[Glyph]
 /// # 契約
 /// - 拒む: 32 ビットに収まらない大きさは TooLong、空でない `rest` の一つ目の塊が入らなければ UnmeasuredWrapBlank
 /// - 後: 空でなければ一つ分以上 @test(sake::guests japan::wraptext::the_japanese_host_matches_windows)
-#[flux_rs::spec(fn(&[Option<Placed>], i32, TabStep) -> Result<(usize, i32), Refusal>)]
-fn fitting(rest: &[Option<Placed>], most: i32, step: TabStep) -> Result<(usize, i32), Refusal> {
+#[flux_rs::spec(fn(&[Option<Placed>], i32, TabStep, Overflow) -> Result<(usize, i32), Refusal>)]
+fn fitting(rest: &[Option<Placed>], most: i32, step: TabStep, overflow: Overflow) -> Result<(usize, i32), Refusal> {
     let (mut best, mut across) = ((0usize, 0i32), 0i32);
     for (at, placed) in rest.iter().flatten().enumerate() {
         if placed.starts {
@@ -192,11 +221,37 @@ fn fitting(rest: &[Option<Placed>], most: i32, step: TabStep) -> Result<(usize, 
         };
         across = next.ok_or(Refusal::TooLong)?;
         if across > most {
-            return if best.0 == 0 { Err(Refusal::UnmeasuredWrapBlank) } else { Ok(best) };
+            return match (best.0, overflow) {
+                (0, Overflow::Alone) if rest.first().copied().flatten().is_some_and(|head| !head.blank) => alone(rest, step),
+                (0, _) => Err(Refusal::UnmeasuredWrapBlank),
+                _ => Ok(best),
+            };
         }
     }
     Ok((rest.len(), across))
 }
 
+/// 行の終わりを含まない `rest` の頭の塊一つの、一つ分の数と幅。
+///
+/// # 契約
+/// - 拒む: 32 ビットに収まらない大きさは TooLong
+/// - 後: 次の塊の頭の手前まで @test(drawing_keeps_the_width)
+#[flux_rs::spec(fn(&[Option<Placed>], TabStep) -> Result<(usize, i32), Refusal>)]
+fn alone(rest: &[Option<Placed>], step: TabStep) -> Result<(usize, i32), Refusal> {
+    let mut across = 0i32;
+    for (at, placed) in rest.iter().flatten().enumerate() {
+        if at != 0 && placed.starts {
+            return Ok((at, across));
+        }
+        let next = match placed.width {
+            Some(width) => across.checked_add(width),
+            None => step.after(across),
+        };
+        across = next.ok_or(Refusal::TooLong)?;
+    }
+    Ok((rest.len(), across))
+}
+
+pub mod paragraph;
 #[cfg(kani)]
 mod proofs;
