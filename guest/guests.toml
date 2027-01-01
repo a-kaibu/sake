@@ -17939,6 +17939,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wiccc"
+about = "色のコンテキストの作り方と受け取り"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicctx"
 about = "色のプロファイルを持つ絵の GetColorContexts の数"
 golden = true
