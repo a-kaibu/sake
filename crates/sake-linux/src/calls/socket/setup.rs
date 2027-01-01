@@ -132,7 +132,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// `AF_INET` の流れのソケットの記述子か。
-    pub(super) fn internet_stream(&self, fd: i32) -> bool {
+    pub(in crate::calls) fn internet_stream(&self, fd: i32) -> bool {
         self.disk.files.internet_endpoint(fd).is_some() && !self.datagrams(fd)
     }
 

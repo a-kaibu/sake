@@ -2,7 +2,9 @@
 
 use proptest::prelude::{ProptestConfig, prop_assert, prop_assert_eq, proptest};
 use sake_shader::preprocess::{Naming, Outcome, State as Source, Verdict, sealed};
-use sake_winapi::args::{ComObject, DataLength, Index};
+use sake_winapi::args::{ComObject, Index};
+use sake_winapi::portable::{ByteSize, WordOut};
+use sake_winapi::word::Word;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Operation, Step};
 
@@ -61,8 +63,8 @@ fn word(guest: &mut Guest<'_>, at: u32) -> u32 {
 
 /// 反映を一つ作る。
 fn reflected(reflections: &mut Reflections, held: &mut sake_ordered::BTreeMap<u32, u8>, size: u32) -> Owned {
-    let args = (Va::new(DATA), DataLength(size), Va::new(IID), Va::new(OUT));
-    let Ok(Step::Ask(ask, next)) = Reflect::start(State { reflections, guest: Guest::sole(held) }, args) else { panic!("反映を頼まない") };
+    let args = (Va::new(DATA), ByteSize(size), Va::new(IID), WordOut::narrow(Va::new(OUT)));
+    let Ok(Step::Ask(ask, next)) = Reflect::start(State { reflections, guest: Guest::sole(held), word: Word::Narrow }, args) else { panic!("反映を頼まない") };
     let mut from = 0x20;
     let mut some = |count: usize| {
         let made: Vec<u32> = (from..).take(count).collect();
@@ -71,7 +73,7 @@ fn reflected(reflections: &mut Reflections, held: &mut sake_ordered::BTreeMap<u3
     };
     let owned = Owned { buffers: some(ask.buffers), variables: some(ask.variables), types: some(ask.types) };
     let made = Made { this: THIS, block: BLOCK, owned: owned.clone() };
-    assert!(matches!(Reflect::resume(State { reflections, guest: Guest::sole(held) }, next, made), Ok(Step::Done(Answer { value: S_OK, .. }))));
+    assert!(matches!(Reflect::resume(State { reflections, guest: Guest::sole(held), word: Word::Narrow }, next, made), Ok(Step::Done(Answer { value: S_OK, .. }))));
     owned
 }
 
@@ -87,7 +89,7 @@ proptest! {
         prop_assert_eq!(owned.buffers.len(), counts.len());
         macro_rules! state {
             () => {
-                State { reflections: &mut reflections, guest: Guest::sole(&mut held) }
+                State { reflections: &mut reflections, guest: Guest::sole(&mut held), word: Word::Narrow }
             };
         }
         let this = ComObject(THIS);

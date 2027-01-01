@@ -20,12 +20,9 @@ mod tests;
 sake_core::cases! {
     /// avrt の、扱わない使い方。
     AvrtCase {
-        EmptiedGroup = "全てのスレッドが抜けた組の番号",
-        GroupOfOtherTask = "別の仕事の組の番号",
         GroupsRunOut = "仕事の組かハンドルを使い切った",
         OtherThreadsHandle = "別のスレッドが入ったときのハンドルで外す",
-        RegisteredTask = "Pro Audio と Audio の他の、Windows に登録のある仕事の名前",
-        SecondTaskRefused = "既に仕事に入ったスレッドの、別の理由でも拒まれる仕事",
+        RegisteredTask = "Windows Server に登録の無い \"Low Latency\" の仕事",
         UnreadableIndex = "読めないか書けない組の番号の置き場",
         UnreadableTask = "NULL か読めない仕事の名前",
     }
@@ -36,6 +33,18 @@ sake_core::cases! {
 enum Task {
     /// "Audio"。
     Audio,
+    /// "Capture"。
+    Capture,
+    /// "DisplayPostProcessing"。
+    DisplayPostProcessing,
+    /// "Distribution"。
+    Distribution,
+    /// "Games"。
+    Games,
+    /// "Playback"。
+    Playback,
+    /// "Window Manager"。
+    WindowManager,
     /// "Pro Audio"。
     ProAudio,
 }
@@ -51,17 +60,30 @@ enum Name {
     Absent,
 }
 
-/// 答えを測っていない、登録のある仕事の名前。
-const REGISTERED: [&[u8]; 7] = [b"Capture", b"DisplayPostProcessing", b"Distribution", b"Games", b"Low Latency", b"Playback", b"Window Manager"];
+/// 答えを測った仕事の名前。
+const KNOWN: [(&[u8], Task); 8] = [
+    (b"Audio", Task::Audio),
+    (b"Capture", Task::Capture),
+    (b"DisplayPostProcessing", Task::DisplayPostProcessing),
+    (b"Distribution", Task::Distribution),
+    (b"Games", Task::Games),
+    (b"Playback", Task::Playback),
+    (b"Pro Audio", Task::ProAudio),
+    (b"Window Manager", Task::WindowManager),
+];
 
 impl Task {
     /// 組に入ったスレッドの優先度。
     ///
     /// # 契約
-    /// - 後: "Pro Audio" は THREAD_PRIORITY_TIME_CRITICAL (15)、"Audio" は 13 @test(sake::guests avrtset::the_default_host_matches_windows)
+    /// - 後: "Pro Audio" は THREAD_PRIORITY_TIME_CRITICAL (15)、"Audio" は 13 @test(sake::guests avrtset::the_default_host_matches_windows)。他の仕事は 11 から 18 @test(sake::guests avrttasks::the_default_host_matches_windows)
     const fn priority(self) -> Priority {
         match self {
-            Task::Audio => Priority::AudioTask,
+            Task::Games => Priority::Mmcss11,
+            Task::Playback => Priority::Mmcss12,
+            Task::Audio | Task::Distribution => Priority::Mmcss13,
+            Task::Capture | Task::WindowManager => Priority::Mmcss14,
+            Task::DisplayPostProcessing => Priority::Mmcss18,
             Task::ProAudio => Priority::TimeCritical,
         }
     }
@@ -72,15 +94,12 @@ impl Task {
 /// # 契約
 /// - 後: 測った仕事、登録のある仕事、他の名前 @test(sake::guests avrtset::the_default_host_matches_windows) @test(task_names_are_told_apart)
 fn task_of(name: &[u8]) -> Name {
-    if name.eq_ignore_ascii_case(b"Pro Audio") {
-        Name::Known(Task::ProAudio)
-    } else if name.eq_ignore_ascii_case(b"Audio") {
-        Name::Known(Task::Audio)
-    } else if REGISTERED.iter().any(|known| name.eq_ignore_ascii_case(known)) {
-        Name::Registered
-    } else {
-        Name::Absent
+    for (known, task) in KNOWN {
+        if name.eq_ignore_ascii_case(known) {
+            return Name::Known(task);
+        }
     }
+    if name.eq_ignore_ascii_case(b"Low Latency") { Name::Registered } else { Name::Absent }
 }
 
 /// 組に入ったスレッド。
@@ -149,8 +168,8 @@ impl Tasks {
     /// `thread` を名前 `name` の仕事の、番号 `index` の組 (0 なら新しい組) に入れる答え。`alive` は、番号の指すスレッドがまだ動いているか。
     ///
     /// # 契約
-    /// - 拒む: 測っていない仕事と組み合わせは `AvrtCase`
-    /// - 後: 既に入っているスレッドは ERROR_THREAD_ALREADY_IN_TASK、登録の無い名前は ERROR_INVALID_TASK_NAME、渡したことの無い番号は ERROR_INVALID_TASK_INDEX。0 なら新しい番号の組、他はその番号の組 @test(groups_follow_windows) @test(sake::guests avrtset::the_default_host_matches_windows)
+    /// - 拒む: 測っていない仕事は `AvrtCase`
+    /// - 後: 登録の無い名前は ERROR_INVALID_TASK_NAME。渡したことの無い番号、別の仕事の組、全て抜けた組の番号は ERROR_INVALID_TASK_INDEX。入れるはずの組でも、既に入っているスレッドは ERROR_THREAD_ALREADY_IN_TASK。0 なら新しい番号の組、他はその番号の組 @test(groups_follow_windows) @test(sake::guests avrtset::the_default_host_matches_windows) @test(sake::guests avrttasks::the_default_host_matches_windows)
     fn entry<F: Fn(u32) -> bool>(&self, thread: u32, name: Name, index: u32, alive: F) -> Result<(Entry, Option<Task>), AvrtCase> {
         let task = match name {
             Name::Known(task) => Some(task),
@@ -161,14 +180,13 @@ impl Tasks {
             (None, _) => Entry::Fails(WinError::INVALID_TASK_NAME),
             (Some(_), None) if index == 0 => Entry::Joins { group: u32::try_from(self.groups.len()).ok().and_then(|made| made.checked_add(1)).ok_or(AvrtCase::GroupsRunOut)?, fresh: true },
             (Some(_), None) => Entry::Fails(WinError::INVALID_TASK_INDEX),
-            (Some(task), Some(made)) if task != *made => return Err(AvrtCase::GroupOfOtherTask),
-            (Some(_), Some(_)) if !self.members.values().any(|member| member.group == index && alive(member.thread)) => return Err(AvrtCase::EmptiedGroup),
+            (Some(task), Some(made)) if task != *made => Entry::Fails(WinError::INVALID_TASK_INDEX),
+            (Some(_), Some(_)) if !self.members.values().any(|member| member.group == index && alive(member.thread)) => Entry::Fails(WinError::INVALID_TASK_INDEX),
             (Some(_), Some(_)) => Entry::Joins { group: index, fresh: false },
         };
-        match (self.enrolled(thread), group) {
-            (true, Entry::Joins { .. }) => Ok((Entry::Fails(WinError::THREAD_ALREADY_IN_TASK), task)),
-            (true, Entry::Fails(_)) => Err(AvrtCase::SecondTaskRefused),
-            (false, entry) => Ok((entry, task)),
+        match group {
+            Entry::Joins { .. } if self.enrolled(thread) => Ok((Entry::Fails(WinError::THREAD_ALREADY_IN_TASK), task)),
+            entry @ (Entry::Joins { .. } | Entry::Fails(_)) => Ok((entry, task)),
         }
     }
 

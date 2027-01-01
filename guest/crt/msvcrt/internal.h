@@ -140,6 +140,9 @@ typedef struct {
     /* _beginthreadex で作ったスレッドの開始関数と引数。 */
     unsigned int(WINAPI *start)(void *);
     void *argument;
+    /* _beginthread で作ったスレッドの開始関数と、_endthread が閉じるハンドル (ほかのスレッドでは NULL)。 */
+    void (*plain_start)(void *);
+    HANDLE handle;
     /* strerror と _wcserror が書く文の入れ物。どちらも初めて要るときに取る (msvcrt の _errmsg と _werrmsg)。 */
     char *message;
     WCHAR *wide_message;

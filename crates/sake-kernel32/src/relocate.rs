@@ -57,6 +57,16 @@ pub fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair
     step::concluded(ctx, api, outcome)
 }
 
+/// 写しが衝突するのは元でなく先か ([`copy::target_held`])。
+pub fn target_held(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair) -> bool {
+    copy::target_held(relocating(ctx), pair)
+}
+
+/// 移す元のディレクトリの中のファイルを開いているか ([`copy::source_held_below`])。
+pub fn source_held_below(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair) -> bool {
+    copy::source_held_below(relocating(ctx), pair)
+}
+
 /// 道筋 `pair.from` のファイルの中身を `pair.to` へ写す ([`copy::copy_pair`])。
 ///
 /// # Errors

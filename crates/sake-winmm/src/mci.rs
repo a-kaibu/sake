@@ -17,7 +17,7 @@ use super::Winmm;
 use super::api::write_word;
 use sake_winmm_core::code::Code;
 use sake_winmm_core::words::Reach;
-pub(super) use sake_winmm_core::mci::{ALL, ALL_DEVICES, MciCase, WAVEAUDIO, is_wave_name, known_type};
+pub(super) use sake_winmm_core::mci::{ALL_DEVICES, MciCase, WAVEAUDIO, is_wave_name, known_type};
 use sake_winmm_core::mci::{Naming, mci_get_device_id_a, mci_get_device_id_w};
 use super::mciwave;
 
@@ -128,7 +128,7 @@ pub(super) fn wave_kind(api: &'static str, kind: Option<&str>, file: &str) -> Re
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, Reach, Option<Hwnd>, bool) -> Result<Result<(), Code>, End>)]
 pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, reach: Reach, notify: Option<Hwnd>, wait: bool) -> Result<Result<(), Code>, End> {
     if wait && notify.is_some() {
-        return Err(unsupported(api, WinmmCase::UnmeasuredMciNotify));
+        return Err(unsupported(api, MciCase::UnmeasuredMciNotify));
     }
     mciwave::play(ctx, id, reach, notify)
 }

@@ -9,21 +9,17 @@ use core::fmt::Debug;
 
 use sake::end::End;
 use sake_save::Save;
-use sake::win::api::{Api, unsupported};
-use sake::guest::Va;
-use sake::win::args::{Bool32, Flags, Handle, Hwnd, Index, Number};
+use sake::win::api::Api;
+use sake::win::args::{Handle, Hwnd};
 use sake::win::ctx::Ctx;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, concluded};
-use sake::win::{Reply, WinError};
+use sake::win::Reply;
 use sake_kernel32::whom::is_process;
 use sake_user32_core::dpi::calls::{self, Aware, DeclaredManifest, Handles, View};
-use sake_user32_core::dpi::sizes::{self, Framing, System, Templates};
-use sake_user32_core::dpi::prepared;
+use sake_user32_core::dpi::shared;
 
-use crate::frame::Once;
-use sake_user32_core::sysmetrics::get_system_metrics;
-use crate::cases::User32Case;
-use crate::{Encoding, User};
+use crate::User;
+use crate::frame::FrameEra;
 
 /// 関数の表。
 pub static APIS: [Api; 17] = [
@@ -41,9 +37,9 @@ pub static APIS: [Api; 17] = [
     row!(User32, "IsProcessDPIAware", step(awareness) Aware<calls::IsAware>, crate::frame::FirstUse::CALLED),
     row!(User32, "GetSystemDpiForProcess", portable get_process_dpi, crate::frame::FirstUse::BOTH),
     row!(User32, "EnableNonClientDpiScaling", step(awareness) Aware<calls::EnableScaling>, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetSystemMetricsForDpi", portable get_system_metrics_for_dpi, crate::frame::FirstUse::Metrics),
-    row!(User32, "AdjustWindowRectExForDpi", portable adjust_for_dpi, crate::frame::FirstUse::Metrics),
-    row!(User32, "SystemParametersInfoForDpi", portable parameters_for_dpi, crate::frame::FirstUse::Metrics),
+    row!(User32, "GetSystemMetricsForDpi", pure(shared) shared::get_system_metrics_for_dpi, crate::frame::FirstUse::Metrics),
+    row!(User32, "AdjustWindowRectExForDpi", pure(shared) shared::adjust_window_rect_ex_for_dpi, crate::frame::FirstUse::Metrics),
+    row!(User32, "SystemParametersInfoForDpi", pure(shared) shared::system_parameters_info_for_dpi, crate::frame::FirstUse::Metrics),
 ];
 
 /// 意識の状態を借りる。
@@ -78,75 +74,11 @@ fn get_process_dpi(ctx: &mut Ctx<'_, '_, User>, (process,): (Handle,)) -> Result
     concluded(ctx, API, outcome)
 }
 
-/// GetSystemMetrics と共にする準備がまだなら済ませて、最後のエラーを 0 にする。
-fn prepare(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<(), End> {
-    if ctx.dll_mut().local.metrics.first().map_err(|case| unsupported(api, case))? {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    Ok(())
-}
-
-fn get_system_metrics_for_dpi(ctx: &mut Ctx<'_, '_, User>, args: (Index, Number)) -> Result<Reply, End> {
-    const API: &str = "GetSystemMetricsForDpi";
-    let (index, dpi) = args;
-    prepare(ctx, API)?;
-    if prepared::shares_plain(dpi.0) && sizes::known_index(index.0) {
-        // 準備と最後のエラーは GetSystemMetrics のもの。値は DPI の式で、古い版の実行ファイルでは違う (guest/dpimetrics40.golden)。
-        let outcome = get_system_metrics(crate::frame::metrics(ctx), (index,));
-        concluded(ctx, API, outcome)?;
-    }
-    if sizes::shares_nonclient(index, dpi) {
-        ctx.dll_mut().dpi.other.prepare();
-    }
-    let lookup = (ctx.dll().desktop.screen(), crate::frame::era(API, ctx.core())?);
-    let outcome = sizes::system_metric(System { lookup, value: |(screen, era), index| crate::frame::measured_metric(screen, era, index) }, args);
-    concluded(ctx, API, outcome)
-}
-
-fn adjust_for_dpi(ctx: &mut Ctx<'_, '_, User>, args: (Va, Flags, Bool32, Flags, Number)) -> Result<Reply, End> {
-    const API: &str = "AdjustWindowRectExForDpi";
-    prepare(ctx, API)?;
-    let (process, subsystem_major) = (ctx.process(), ctx.core().subsystem_version.major);
-    let (_, _, _, env) = ctx.layers();
-    let outcome = sizes::adjust(Framing { subsystem_major, guest: Guest::new(env, process) }, args);
-    concluded(ctx, API, outcome)
-}
-
-/// DPI `dpi` の SPI_GETNONCLIENTMETRICS が、その準備の最初の呼び出しか。画面と同じ DPI の準備は DPI を指定しない関数のもの。
-fn first_nonclient(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dpi: Number) -> Result<bool, End> {
-    if !prepared::shares_plain(dpi.0) {
-        return Ok(ctx.dll_mut().dpi.other.prepare());
-    }
-    let first = match ctx.dll().local.metrics.sized() {
-        Once::Pending => true,
-        Once::Done => false,
-        Once::Unknown => return Err(unsupported(api, User32Case::FirstNonClientMetricsAfterUnmeasured)),
-    };
-    ctx.dll_mut().local.metrics.done(true);
-    Ok(first)
-}
-
-/// `SystemParametersInfoForDpi`。DPI が 0 なら SystemParametersInfoW と同じ。
-fn parameters_for_dpi(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags, dpi): (Flags, Number, Va, Flags, Number)) -> Result<Reply, End> {
-    const API: &str = "SystemParametersInfoForDpi";
-    let nonclient = sizes::is_nonclient(action.0);
-    if dpi.0 == 0 {
-        if nonclient {
-            prepare(ctx, API)?;
-        }
-        let outcome = sake_user32_core::spi::system_parameters_info_w(crate::spi::view(ctx), (action, param, out, flags));
-        return concluded(ctx, API, outcome);
-    }
-    prepare(ctx, API)?;
-    let process = ctx.process();
-    let (_, _, _, env) = ctx.layers();
-    let wide = crate::spi::structures(Encoding::Wide);
-    let templates = Templates { nonclient: wide.nonclient, icon_title: wide.icon_title_font, icon: wide.icon_metrics };
-    let outcome = sizes::parameters(templates, Guest::new(env, process), (action, param, out, dpi));
-    let filled = matches!(&outcome, Ok(answer) if answer.value != 0);
-    let reply = concluded(ctx, API, outcome)?;
-    if filled && nonclient && first_nonclient(ctx, API, dpi)? {
-        ctx.set_last_error(WinError::SUCCESS)?;
-    }
-    Ok(reply)
+/// GetSystemMetrics と準備を共にする DPI の寸法の関数の借りる状態。
+fn shared<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> shared::View<'a> {
+    let (process, screen) = (ctx.process(), ctx.dll().desktop.screen());
+    let era = FrameEra::of(ctx.core().subsystem_version);
+    let subsystem_major = ctx.core().subsystem_version.major;
+    let (user, _, _, env) = ctx.layers();
+    shared::View { once: &mut user.local.metrics, other: &mut user.dpi.other, access: &mut user.access, screen, era, subsystem_major, guest: Guest::new(env, process) }
 }

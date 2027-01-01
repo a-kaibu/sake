@@ -146,6 +146,25 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, to: To<W>, owner:
     Ok(Plan { group, moved, changing, changed })
 }
 
+/// 活性のウィンドウ `gone` が壊れるときに活性を受け継ぐウィンドウ: 前から順 `order` で初めの、`gone` でなく、`shown` で、持ち主を辿って
+/// `gone` に着かないもの。Windows 実機 (guest/twotop.golden の destroy.active と destroy.next)。
+pub fn heir<W: Copy + PartialEq>(order: &[W], gone: W, shown: impl Fn(W) -> bool, owner: impl Fn(W) -> Option<W>) -> Option<W> {
+    for window in order {
+        let mut at = Some(*window);
+        // 持ち主の鎖は並びより長くならない。
+        for _ in order {
+            at = match at {
+                Some(at) if at != gone => owner(at),
+                found => found,
+            };
+        }
+        if at != Some(gone) && shown(*window) {
+            return Some(*window);
+        }
+    }
+    None
+}
+
 /// ダイアログを終えて持ち主へ活性を返すときの、持ち主の持つ他のウィンドウ: 並び `order` の前から `member` のものを、
 /// それぞれのすぐ上に来るもの (初めは終えるダイアログ `head`) と組にする (Windows 実機 guest/dlgsibling.golden)。
 ///
