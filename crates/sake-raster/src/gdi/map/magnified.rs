@@ -104,7 +104,7 @@ mod tests {
             let mut map = Mapping::INITIAL;
             map.set_mode(Mode::Anisotropic, SCREEN);
             let window = map.set_extent(Side::Window, Size { width: 3, height: 3 }).is_ok();
-            let stretched = times.saturating_mul(3);
+            let stretched = 3_i32.saturating_mul(times);
             let viewport = map.set_extent(Side::Viewport, Size { width: stretched, height: stretched }).is_ok();
             prop_assert!(window && viewport);
             let wide = width.saturating_mul(u32::clamped(times));
