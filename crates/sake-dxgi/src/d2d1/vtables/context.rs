@@ -120,7 +120,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetUnitMode", narrow pure(settings) setting_calls::set_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetUnitMode", narrow pure(settings) setting_calls::get_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGlyphRun", narrow step(painter) DrawDescribedGlyphRun)),
-        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawImage", narrow pure(painter) paint_calls::draw_image)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawImage", narrow step(painter) paint_calls::DrawImage)),
         Slot::Missing("ID2D1DeviceContext::DrawGdiMetafile"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", narrow step(painter) paint_calls::DrawInterpolatedBitmap)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", narrow pure(painter) paint_calls::push_layer)),
