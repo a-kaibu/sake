@@ -1,6 +1,7 @@
 //! 使われている範囲の表を、ページごとの表 (一ページずつ書き換えるだけのもの) と比べる。
 
 use super::{Wanted, Area, Areas, Kind, highest_gap, lowest_gap};
+use crate::areas::KernelPage;
 use kome::Prot;
 use proptest::prelude::*;
 
