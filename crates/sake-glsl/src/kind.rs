@@ -51,9 +51,20 @@ pub enum Kind {
     Mat4x3,
     /// `sampler2D`。一様変数だけで、式の値にはならない。
     Sampler2D,
+    /// `sampler1D`。一様変数だけで、式の値にはならない。高さ 1 の 2 次元のテクスチャとして引く。
+    Sampler1D,
 }
 
 impl Kind {
+    /// テクスチャを引く型か。
+    ///
+    /// # 契約
+    /// - 後: `sampler1D` と `sampler2D` だけ真 @test(samplers_are_told_apart)
+    #[must_use]
+    pub const fn is_sampler(self) -> bool {
+        matches!(self, Self::Sampler1D | Self::Sampler2D)
+    }
+
     /// 型の名前から。
     pub(crate) const fn named(text: &[u8], version: Version) -> Option<Self> {
         match text {
@@ -111,7 +122,7 @@ impl Kind {
             Self::Mat3x4 => "float4x3",
             Self::Mat4x2 => "float2x4",
             Self::Mat4x3 => "float3x4",
-            Self::Sampler2D => "Texture2D",
+            Self::Sampler2D | Self::Sampler1D => "Texture2D",
         }
     }
 
@@ -119,7 +130,7 @@ impl Kind {
     #[must_use]
     pub const fn components(self) -> u8 {
         match self {
-            Self::Int | Self::Bool | Self::Float | Self::Sampler2D => 1,
+            Self::Int | Self::Bool | Self::Float | Self::Sampler2D | Self::Sampler1D => 1,
             Self::Vec2 | Self::Ivec2 | Self::Bvec2 => 2,
             Self::Vec3 | Self::Ivec3 | Self::Bvec3 => 3,
             Self::Vec4 | Self::Ivec4 | Self::Bvec4 | Self::Mat2 => 4,
@@ -144,7 +155,7 @@ impl Kind {
             Self::Mat3x4 => Some((3, 4)),
             Self::Mat4x2 => Some((4, 2)),
             Self::Mat4x3 => Some((4, 3)),
-            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Ivec2 | Self::Ivec3 | Self::Ivec4 | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 | Self::Sampler2D => None,
+            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Ivec2 | Self::Ivec3 | Self::Ivec4 | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 | Self::Sampler2D | Self::Sampler1D => None,
         }
     }
 
@@ -175,7 +186,7 @@ impl Kind {
         match self {
             Self::Int | Self::Ivec2 | Self::Ivec3 | Self::Ivec4 => Self::Int,
             Self::Bool | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 => Self::Bool,
-            Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Mat2 | Self::Mat3 | Self::Mat4 | Self::Mat2x3 | Self::Mat2x4 | Self::Mat3x2 | Self::Mat3x4 | Self::Mat4x2 | Self::Mat4x3 | Self::Sampler2D => Self::Float,
+            Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Mat2 | Self::Mat3 | Self::Mat4 | Self::Mat2x3 | Self::Mat2x4 | Self::Mat3x2 | Self::Mat3x4 | Self::Mat4x2 | Self::Mat4x3 | Self::Sampler2D | Self::Sampler1D => Self::Float,
         }
     }
 
@@ -186,7 +197,7 @@ impl Kind {
             Self::Ivec2 => Self::Vec2,
             Self::Ivec3 => Self::Vec3,
             Self::Ivec4 => Self::Vec4,
-            Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 | Self::Mat2 | Self::Mat3 | Self::Mat4 | Self::Mat2x3 | Self::Mat2x4 | Self::Mat3x2 | Self::Mat3x4 | Self::Mat4x2 | Self::Mat4x3 | Self::Sampler2D => self,
+            Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 | Self::Mat2 | Self::Mat3 | Self::Mat4 | Self::Mat2x3 | Self::Mat2x4 | Self::Mat3x2 | Self::Mat3x4 | Self::Mat4x2 | Self::Mat4x3 | Self::Sampler2D | Self::Sampler1D => self,
         }
     }
 
@@ -194,7 +205,7 @@ impl Kind {
     #[must_use]
     pub const fn registers(self) -> u8 {
         match self {
-            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Ivec2 | Self::Ivec3 | Self::Ivec4 | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 | Self::Sampler2D => 1,
+            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Ivec2 | Self::Ivec3 | Self::Ivec4 | Self::Bvec2 | Self::Bvec3 | Self::Bvec4 | Self::Sampler2D | Self::Sampler1D => 1,
             Self::Mat2 | Self::Mat2x3 | Self::Mat2x4 => 2,
             Self::Mat3 | Self::Mat3x2 | Self::Mat3x4 => 3,
             Self::Mat4 | Self::Mat4x2 | Self::Mat4x3 => 4,

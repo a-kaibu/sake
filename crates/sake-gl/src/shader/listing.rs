@@ -51,6 +51,7 @@ const fn word(kind: Kind) -> u32 {
         Kind::Mat4x2 => 0x8b69,
         Kind::Mat4x3 => 0x8b6a,
         Kind::Sampler2D => 0x8b5e,
+        Kind::Sampler1D => 0x8b5d,
     }
 }
 
