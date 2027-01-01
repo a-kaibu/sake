@@ -41,19 +41,6 @@ impl Vertex {
         }])
     }
 
-    /// 流れの命令と setp の元の決まり。
-    ///
-    /// # 契約
-    /// - 拒む: 読みの決まりを持たない元なら `None`
-    /// - 後: 口の数の誤りと、読みの誤り @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
-    pub(in super::super) fn flow_reads(&self, sources: &[Source]) -> Option<Vec<Vec<Fault>>> {
-        let mut reads = Vec::new();
-        for (at, source) in sources.iter().enumerate() {
-            reads.extend(self.reads(source, at, Reads::Same, 15)?);
-        }
-        Some(vec![self.ports(sources)?, reads])
-    }
-
     /// 書く先の決まり。
     ///
     /// # 契約

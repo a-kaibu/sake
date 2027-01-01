@@ -32,16 +32,21 @@ impl Shader2x {
         self.unpriced = self.unpriced.saturating_add(1);
         if predicate {
             self.predicate |= mask;
-        } else if let (Base::Pixel(pixel), Some(target)) = (&mut self.base, temp) {
-            // ps_2_x は一時レジスタへ書く setp を報告しない (setp_temp_dest)。
-            let Some(written) = pixel.write(target, 0) else {
+        } else {
+            let Some(written) = temp.and_then(|target| self.compared_temp(target)) else {
                 return Step::Unmeasured;
             };
             rules.push(written);
-        } else {
-            rules.push(vec![Fault::new(0x2CD, "The setp instruction must write to the predicate register.".to_owned())]);
         }
         Step::gather(rules)
+    }
+
+    /// p0 でない書く先の setp の誤り。ps_2_x は一時レジスタへ書き、報告しない (setp_temp_dest)。
+    fn compared_temp(&mut self, target: Target) -> Option<Vec<Fault>> {
+        match &mut self.base {
+            Base::Pixel(pixel) => pixel.write(target, 0),
+            Base::Vertex(_) => Some(vec![Fault::new(0x2CD, "The setp instruction must write to the predicate register.".to_owned())]),
+        }
     }
 
     /// 2.0 の読みの決まりを `sources` に当てる。

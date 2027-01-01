@@ -4,7 +4,7 @@
 
 use sake_save::Save;
 
-use super::flow::boolean_condition;
+use super::conditions::boolean_condition;
 use super::*;
 
 /// 呼び出しと呼び出し先の覚え。

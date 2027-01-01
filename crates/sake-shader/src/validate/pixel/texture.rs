@@ -1,6 +1,7 @@
 //! ps_2_x の標本と勾配の命令、流れの命令の読み、2.x が外から使う操作。
 
 use super::*;
+use super::compute::position;
 
 /// 標本と勾配の命令の誤り。
 fn told(id: u32, text: &str) -> Vec<Fault> {

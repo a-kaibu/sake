@@ -152,3 +152,17 @@ fn swizzle(source: &Source, position: Option<&'static str>) -> Option<Vec<Fault>
     }
     Some(vec![Fault::new(0xCA, format!("{} Invalid source selector: {}. The only available source swizzles in this shader version are: .rgba/xyzw (same as not specifying swizzle), .r/x, .g/y, .b/z, .a/w, .gbra/yzxw, .brga/zxyw and .abgr/wzyx. ", position?, source.swizzle_text()))])
 }
+
+/// `count` 個の元のうち `at` 番目を指す、誤りの文の初め。
+///
+/// # 契約
+/// - 拒む: 測っていない位置なら `None`
+/// - 後: 元が一つなら "(Source param)"、二つ以上なら一つ目と二つ目の書き方 @test(sake::guests d3d9rule::the_default_host_matches_windows)
+pub(super) const fn position(count: usize, at: usize) -> Option<&'static str> {
+    match (count, at) {
+        (1, 0) => Some("(Source param)"),
+        (_, 0) => Some("(First source param)"),
+        (_, 1) => Some("(Second source param)"),
+        _ => None,
+    }
+}

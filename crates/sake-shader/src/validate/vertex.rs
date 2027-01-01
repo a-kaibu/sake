@@ -6,11 +6,13 @@ use super::registers::{File, Source, Target, plural, starred};
 use super::defines::Defines;
 use super::{CALL, CRS, DCL, DEF, DEFI, ENDIF, ENDLOOP, IF, LABEL, LOOP, RET, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
 mod arithmetic;
+mod outside;
+mod conditions;
 mod calls;
 mod flow;
 pub use calls::Subroutines;
 pub use flow::Flow;
-pub(in crate::validate) use flow::{boolean_condition, if_condition, loop_faults, repeat_count};
+pub(in crate::validate) use conditions::{boolean_condition, if_condition, loop_faults, repeat_count};
 mod registers;
 
 /// 頂点シェーダーの版。
@@ -252,30 +254,6 @@ impl Vertex {
         // vs_1_1 では、一部だけの宣言は無かったことになる (unread_vs11)。
         *slot = if self.edition == Edition::One { 0 } else { mask };
         Step::fault(Fault::new(0x320, "dcl must specify full writemask in this shader version (same as not specifying mask) for v# registers.".to_owned()))
-    }
-
-    /// 宣言と定義でない命令があったことにする。
-    ///
-    /// # 契約
-    /// - 後: 後の宣言は誤り @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
-    pub(super) const fn begin(&mut self) {
-        self.body = true;
-    }
-
-    /// 使った命令の枠を `slots` 増やす。
-    ///
-    /// # 契約
-    /// - 後: 枠の数が増える @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
-    pub(super) const fn cost(&mut self, slots: u32) {
-        self.slots = self.slots.saturating_add(slots);
-    }
-
-    /// 使った命令の枠。
-    ///
-    /// # 契約
-    /// - 後: 数えた枠 @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
-    pub(super) const fn slots(&self) -> u32 {
-        self.slots
     }
 
     /// 終わりの決まり。

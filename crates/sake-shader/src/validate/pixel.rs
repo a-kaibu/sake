@@ -6,7 +6,11 @@ use super::registers::{File, Source, Target, plural, starred};
 use super::vertex::Edition;
 use super::{CRS, DCL, DEF, CALL, ENDIF, ENDLOOP, IF, LABEL, LOOP, RET, Fault, LRP, MacroIds, NRM, POW, Place, Reads, Shape, Step, distinct, macro_faults, parts};
 mod compute;
+mod finish;
+mod profile;
 mod texture;
+pub use profile::Profile;
+use profile::write_depth;
 
 /// 写す mov。
 const MOV: u32 = 0x01;
@@ -25,8 +29,6 @@ const NAMES: [&str; 4] = ["r/x/0", "g/y/1", "b/z/2", "a/w/3"];
 const MACROS: MacroIds = MacroIds { lrp: 0x2FD, pow: 0x1A5, nrm: 0xE1, nrm_mask: 0xC2, crs: 0x1A2, crs_mask: 0x1A4 };
 /// 標本した値を座標にして標本できる深さ。
 const DEEPEST: u32 = 4;
-/// 使える標本の命令。
-const MOST_SAMPLES: u32 = 32;
 
 /// ps の版 `profile` の算術の命令 `opcode` の形。
 ///
@@ -53,20 +55,6 @@ const fn shape(profile: Profile, opcode: u32) -> Option<Shape> {
     Some(Shape { sources, reads, slots })
 }
 
-/// `count` 個の元のうち `at` 番目を指す、誤りの文の初め。
-///
-/// # 契約
-/// - 拒む: 測っていない位置なら `None`
-/// - 後: 元が一つなら "(Source param)"、二つ以上なら一つ目と二つ目の書き方 @test(sake::guests d3d9rule::the_default_host_matches_windows)
-const fn position(count: usize, at: usize) -> Option<&'static str> {
-    match (count, at) {
-        (1, 0) => Some("(Source param)"),
-        (_, 0) => Some("(First source param)"),
-        (_, 1) => Some("(Second source param)"),
-        _ => None,
-    }
-}
-
 /// 一時レジスタの様子。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 struct Temp {
@@ -74,61 +62,6 @@ struct Temp {
     written: u32,
     /// 今までに入った値の、標本の重なりの深さ。書き直しても減らない (rewrite_ps20)。
     depth: u32,
-}
-
-/// ピクセルシェーダーの版。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub enum Profile {
-    /// ps_2_0。
-    #[default]
-    Two,
-    /// ps_2_x (流れの命令と述語と標本は `extended` が見る)。
-    Extended,
-}
-
-impl Profile {
-    /// 一時レジスタの最後の番号。
-    ///
-    /// # 契約
-    /// - 後: ps_2_x は 31、ps_2_0 は 11 @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
-    const fn last_temp(self) -> u32 {
-        match self {
-            Profile::Two => 11,
-            Profile::Extended => 31,
-        }
-    }
-
-    /// 誤りの文に出る版の名前。
-    ///
-    /// # 契約
-    /// - 後: 版の名前 @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
-    const fn target(self) -> &'static str {
-        match self {
-            Profile::Two => "ps_2_0",
-            Profile::Extended => "ps_2_x",
-        }
-    }
-
-    /// 使える算術の命令の枠。
-    ///
-    /// # 契約
-    /// - 後: ps_2_x は 512、ps_2_0 は 64 @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
-    const fn most_arithmetic(self) -> u32 {
-        match self {
-            Profile::Two => 64,
-            Profile::Extended => 512,
-        }
-    }
-}
-
-/// 深さ (oDepth) へ書く決まり。
-///
-/// # 契約
-/// - 拒む: 一つの成分を並べた元の mov で全ての成分を書く形でなければ `None`
-/// - 後: 誤りは無い @test(sake::guests d3d9sm2x::the_default_host_matches_windows)
-fn write_depth(opcode: u32, target: Target, sources: &[Source]) -> Option<Vec<Fault>> {
-    let scalar = opcode == MOV && target.register.index == 0 && target.mask == 15 && !target.saturate;
-    (scalar && sources.iter().all(Source::replicated)).then(Vec::new)
 }
 
 /// 検査している ps_2_0 と ps_2_x のシェーダー。
@@ -351,29 +284,5 @@ impl Pixel20 {
         // ps_2_x は mov でない書き込みも書いたことにする (output_ps20)。
         self.output |= opcode == MOV || self.profile == Profile::Extended;
         Some(faults)
-    }
-
-    /// 終わりの決まり。
-    ///
-    /// # 契約
-    /// - 後: 色を書いていないか、枠の数の限りを超えればその誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    pub(super) fn finish(&self) -> Step {
-        let (arithmetic, samples, target) = (self.arithmetic, self.samples, self.profile.target());
-        let most = self.profile.most_arithmetic();
-        let rule = |broken: bool, fault: Fault| if broken { vec![fault] } else { Vec::new() };
-        let output = rule(!self.output, Fault::shader(0x195, "Pixel shader must minimally write to oC0 (with a mov instruction).".to_owned()));
-        let long = rule(arithmetic > most, Fault::limit(Place::Shader, 0x260, format!("Compiled shader code uses too many arithmetic instruction slots ({arithmetic}). Max. allowed by the target ({target}) is {most}.")));
-        if self.profile == Profile::Two {
-            let sampled = rule(samples > MOST_SAMPLES, Fault::limit(Place::Shader, 0xE9, format!("Compiled shader code has has many operations that use the texture unit ({samples}). Max. allowed by the target ({target}) is {MOST_SAMPLES}.")));
-            return Step::gather(vec![output, long, sampled]);
-        }
-        let all = arithmetic.saturating_add(samples);
-        // ps_2_x の標本だけの限りは測っていない。
-        if samples > MOST_SAMPLES || (all > most && arithmetic <= most) {
-            return Step::Unmeasured;
-        }
-        let mut long = long;
-        long.extend(rule(all > most, Fault::limit(Place::Shader, 0x261, format!("Compiled shader code uses too many instruction slots ({all}). Max. allowed by the target ({target}) is {most}."))));
-        Step::gather(vec![output, long])
     }
 }
