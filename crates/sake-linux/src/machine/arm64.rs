@@ -11,6 +11,7 @@ use sake_core::exec::WideExecutor;
 use sake_arm64::exec::{COUNTER_HZ, Exit, Trap};
 use sake_arm64::{Cpu, Gpr, Index, Size};
 use sake_cpu::alu::low32;
+use sake_num::{Absent, OrAbsent as _};
 use sake_process::space::{Ran, Why};
 
 use crate::abi::Abi;
@@ -20,7 +21,10 @@ use crate::machine::{Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
 
+mod debugger;
 mod delivery;
+mod seen;
+mod simd;
 
 /// CPU の機能の語 (AT_HWCAP): 浮動小数点 (FP)、SIMD (ASIMD)、AES、PMULL、SHA1、SHA2、CRC32、一命令の原子的な読み書き (ATOMICS)。
 const FEATURES: u64 = 1 | 1 << 1 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 6 | 1 << 7 | 1 << 8;
@@ -32,7 +36,7 @@ const _: () = assert!(COUNTER_HZ == SECOND);
 /// システムレジスタを読む命令 (MRS) のうち、CPU の識別と機能のレジスタ (op0 = 3、op1 = 0、CRn = 0) を読むもの。
 const IDENTIFICATION: (u32, u32) = (0xFFFF_F000, 0xD538_0000);
 
-/// 一つのスレッドの CPU と、最後の失敗のうちシグナルの枠に載るもの。
+/// 一つのスレッドの CPU と、最後の失敗のうちシグナルの枠に載るもの、`ptrace` に見える呼び出しの状態。
 #[derive(Clone, Debug)]
 pub struct State {
     cpu: Cpu,
@@ -42,6 +46,8 @@ pub struct State {
     code: u32,
     /// 直前の例外の si_addr。
     at: u64,
+    /// `ptrace` に見える呼び出しの状態。
+    trace: seen::Seen,
 }
 
 /// Arm64 の CPU を動かす実行器 `X`。
@@ -120,7 +126,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     fn start(entry: u64, pointer: u64) -> Result<State, End> {
         let mut cpu = Cpu::new(entry);
         cpu.sp = pointer;
-        Ok(State { cpu, fault: Fault::default(), code: 0, at: 0 })
+        Ok(State { cpu, fault: Fault::default(), code: 0, at: 0, trace: seen::Seen::default() })
     }
 
     #[flux_rs::spec(fn(&mut State, u64) -> Result<(), End>)]
@@ -135,8 +141,8 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         Ok(())
     }
 
-    fn debuggee(_: &mut Self::Cpu) -> Option<&mut dyn Debuggee> {
-        None
+    fn debuggee(state: &mut State) -> Option<&mut dyn Debuggee> {
+        Some(state)
     }
 
     fn pc(state: &State) -> u64 {
@@ -146,10 +152,15 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     #[flux_rs::spec(fn<H>(&mut Self, &mut State, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, state: &mut State, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
         let executor = &mut *self.executor;
+        // (一命令ごとに止まるなら、一命令だけ進める)
+        let left = state.trace.budget(left);
+        let stepping = state.trace.stepping();
         let cpu = &mut state.cpu;
         let ran = memory.space.turn(thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
             let why = match exit {
+                // (一命令を終えた停止も、失敗と同じく処理してから戻る)
+                Exit::Budget if stepping => Why::Trap,
                 Exit::Budget => Why::Budget,
                 Exit::Fault(_) => Why::Fault,
                 Exit::Gate(_) | Exit::Trap(_) | Exit::SupervisorCall(_) | Exit::Counter(_) | Exit::InvalidateCode(_) => Why::Trap,
@@ -157,10 +168,12 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
             Ok(Ran { exit, why, steps })
         })?;
         host.ran(Work::steps(ran.steps));
+        state.trace.excepted();
         let stop = match ran.exit {
             Exit::Budget => Stop::Budget,
             Exit::SupervisorCall(_) => {
                 let [x0, x1, x2, x3, x4, x5, _, _, number] = cpu.first_nine();
+                state.trace.called(low32(number), x0);
                 Stop::Call(Request { number: low32(number), arguments: [x0, x1, x2, x3, x4, x5], pointer: cpu.sp })
             }
             Exit::Fault(at) => Stop::Fault { at: at.addr.get(), access: wanted(at.access) },
@@ -172,6 +185,11 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
             Exit::InvalidateCode(_) => Stop::Resume,
             Exit::Trap(trap) => Stop::Failed(signal(state, trap)?),
             Exit::Gate(_) => return Err(broken("境界の無い実行が境界で止まった")),
+        };
+        // (呼び出しと失敗でない所で一命令を終えたら、その停止になる)
+        let stop = match stop {
+            Stop::Budget | Stop::Resume => state.stepped().map(Stop::Failed).absent(Absent::Omitted, stop),
+            Stop::Call(_) | Stop::Fault { .. } | Stop::Failed(_) => stop,
         };
         Ok((stop, ran.steps))
     }
@@ -211,6 +229,8 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     }
 
     fn resumed(state: &mut State, memory: &mut ProcessMemory<'_, X::Region>, _: Return) -> Result<Resumed, End> {
+        // (rt_sigreturn の後は、呼び出しの中に居ない)
+        state.trace.excepted();
         delivery::leave(state, memory)
     }
 

@@ -11,7 +11,7 @@ fn perform(operation: Operation) -> Verdict {
 }
 
 fn refused() -> Verdict {
-    Verdict::Refused(Completion { user_data: 9, result: -22, flags: 0 })
+    Verdict::Refused(Completion { user_data: 9, result: -22, flags: 0, chain: None, hidden: false })
 }
 
 proptest! {
@@ -58,7 +58,7 @@ proptest! {
         let operation = Operation::Shutdown { descriptor: 5, how: 0 };
         let mut polls = Polls::default();
         for (at, &thread) in threads.iter().enumerate() {
-            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events: 1, description: 1, held: true, quiet: false, thread, then: Some(Then { operation, done: 0 }) });
+            polls.arm(Poll { user_data: u64::try_from(at).unwrap(), events: 1, description: 1, held: true, quiet: false, chain: None, thread, then: Some(Then { operation, done: 0 }) });
         }
         let first = polls.newest_first().next().copied();
         if let Some(first) = first {
