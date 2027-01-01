@@ -2,6 +2,7 @@
 
 use crate::seq::Words;
 use sake::end::End;
+use sake::win::error::WinError;
 use sake::run::CodePage;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -20,8 +21,8 @@ pub(crate) mod hidden;
 const SWP_OWNER_RAISE: u32 = 0x0013;
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、WS_DISABLED のウィンドウかその子孫、[`activate_hidden`] の拒むものなら `End`
-/// - 後: NULL なら [`seq::release`] @test(sake::guests nullfocus::the_default_host_matches_windows)。もうフォーカスがあればそのハンドル。親を辿った先のウィンドウが活性ならフォーカスを移して前のフォーカスを返す列を、活性でなければ先に活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows)
+/// - 拒む: 呼んだスレッドのウィンドウでない、[`activate_hidden`] の拒むものなら `End`
+/// - 後: NULL なら [`seq::release`] @test(sake::guests nullfocus::the_default_host_matches_windows)。WS_DISABLED のウィンドウかその子孫へは移さず、NULL と ERROR_INVALID_PARAMETER @test(sake::guests maxbar::the_default_host_matches_windows)。もうフォーカスがあればそのハンドル。親を辿った先のウィンドウが活性ならフォーカスを移して前のフォーカスを返す列を、活性でなければ先に活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
@@ -37,8 +38,9 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
     let current = crate::msg::queue(ctx.dll_mut(), at.thread)?.focus.hwnd();
     let (top, disabled) = crate::family::ascend(ctx.dll(), handle, |_, window| window.style & crate::family::WS_DISABLED != 0);
     let way = way(current, ctx.dll().desktop.activation.active(), handle, top);
+    // 無効のウィンドウかその子孫には移さず、NULL と ERROR_INVALID_PARAMETER (guest/maxbar.golden の focus_child・focus_owner)。
     if way != Way::Kept && disabled {
-        return Err(unsupported(API, User32Case::FocusDisabled));
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if way != Way::Kept {
         ctx.dll().refuse_minimized(API, top)?;
