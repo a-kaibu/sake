@@ -33,6 +33,13 @@ pub enum Effect {
         /// 長方形 (画面の座標)。
         rect: crate::Rect,
     },
+    /// 開いた子の枠を変えた: 親の子の長方形の所と、子の前と後のクライアントの違う所を描き直す (guest/paneadd.golden)。
+    Rebarred {
+        /// 子。
+        hwnd: Hwnd,
+        /// 前のクライアント (画面の座標)。
+        old: crate::Rect,
+    },
     /// 活性化とフォーカスのやりとりの相手の、別のスレッドのウィンドウ ([`crate::input::Desktop::partner`]) を替える。
     Partner(Option<Hwnd>),
     /// スレッドの今のカーソルを替える (WM_SETCURSOR の既定の処理)。
