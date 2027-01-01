@@ -15835,6 +15835,11 @@ about = "IDirect3DTexture2::Load の DXT テクスチャのゲスト (`guest/ddt
 golden = true
 
 [[guest]]
+name = "d3d6hal"
+about = "Direct3D 5・6 の HAL の装置の DrawPrimitive のゲスト (`guest/d3d6hal.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d6mode"
 about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
 golden = true

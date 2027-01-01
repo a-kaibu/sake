@@ -128,6 +128,13 @@
 - 値は画面の装置に依るので、CI の Windows Server 2025 (WARP) との差は guest/windows-2025/d3d7hal.diff に置く。
 - T&L HAL の GetCaps と、HAL・T&L HAL の装置での描画は測っていない (DdrawCase::HardwareDevice で止める)。
 
+## Direct3D 5・6 — HAL の装置の描画 (guest/d3d6hal.golden、CI の Windows Server 2025)
+
+- IDirect3DDevice2・3 の画面座標の頂点の描画は、Direct3D 7 の HAL の装置と同じ画素になる。
+- 混ぜ方 DECALMASK (5) と MODULATEMASK (6) は、直前の混ぜ方が描画に使われたかで結果が変わるので、sake は拒む。1 から 4・7・8 のほかの値も拒む。
+- テクスチャの色をそのまま直線の補間で読み、混ぜて描くと、混ぜないときと丸めが 1 違う画素がある。この組は拒む。
+- テクスチャの境の色 (境の色の状態 43、段の状態 15) は、端の扱い BORDER (4) でその色になる。
+
 ## Direct3D 7 — HAL の装置の写し (guest/d3d7halcopy.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
 
 - 画面座標の頂点とテクスチャの座標一組 (FVF 0x104) の四つのストリップで、頂点を画素の境の半画素手前に置き、テクスチャと一対一に当てた四角は、
