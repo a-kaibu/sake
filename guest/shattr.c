@@ -1,8 +1,9 @@
 /*
  * shell32 の SHGetFileInfoA の SHGFI_ATTRIBUTES の縦断シナリオ。
  *
- * 自分のディレクトリ si.attr に、拡張子と属性を変えたファイルと、中身を変えたディレクトリを作って尋ねる。SHFILEINFOA は呼ぶ前に
- * 0xAA で埋め、属性の欄を書く。道筋は書かない。各呼び出しの前に最後のエラーを 0x1234 にする。
+ * 一時ディレクトリ (C: の上) に si.attr を作り、拡張子と属性を変えたファイルと、中身を変えたディレクトリを尋ねる。SHFILEINFOA は
+ * 呼ぶ前に 0xAA で埋め、属性の欄を書く。道筋は書かない。各呼び出しの前に最後のエラーを 0x1234 にする。在るものの属性を問う呼び出しは
+ * 成功のあとの最後のエラーが実行ごとに違う (0、0xea、0x12a) ので、失敗と属性だけの呼び出しでだけ書く。
  */
 #include "out.h"
 
@@ -35,6 +36,10 @@ IMPORT DWORD WINAPI GetLastError(void);
 
 IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
 
+IMPORT DWORD WINAPI GetTempPathA(DWORD size, char *path);
+
+#define SPECIFIED 0x20000u
+
 static FILEINFO info;
 
 static void ask(const char *name, LPCSTR file, DWORD attributes, UINT flags) {
@@ -49,8 +54,10 @@ static void ask(const char *name, LPCSTR file, DWORD attributes, UINT flags) {
     put(name);
     put("=");
     put_hex(value != 0);
-    put(" error=");
-    put_hex(error);
+    if (value == 0 || (flags & USE) != 0) {
+        put(" error=");
+        put_hex(error);
+    }
     if (info.attributes != 0xAAAAAAAAu) {
         put(" attributes=");
         put_hex(info.attributes);
@@ -68,14 +75,18 @@ static void create(const char *name, DWORD attributes) {
 
 static const char *const NAMES[] = {
     "a.txt", "a.exe", "a.dll", "a.zip", "a.lnk", "a.bat", "a.sakeq", "plain", "a.cab", "a.url",
+    "a.7z", "a.rar", "a.tar", "a.gz", "a.tgz", "a.jpg", "a.ini", "a.pif", "a.scf", "a.website", "a.theme", "a.library-ms", "a.search-ms", "B.ZIP",
 };
 
 #define COUNT (sizeof NAMES / sizeof *NAMES)
 
 void entry(void) {
+    static char temp[300];
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("shattr: start\r\n");
+    GetTempPathA(sizeof temp, temp);
+    SetCurrentDirectoryA(temp);
     CreateDirectoryA("si.attr", NULL);
     SetCurrentDirectoryA("si.attr");
     for (i = 0; i < COUNT; i++) {
@@ -95,6 +106,11 @@ void entry(void) {
     SetFileAttributesA("hidden", 0x02);
     CreateDirectoryA("rodir", NULL);
     SetFileAttributesA("rodir", 0x01);
+    CreateDirectoryA("sysdir", NULL);
+    SetFileAttributesA("sysdir", 0x04);
+    CreateDirectoryA("over", NULL);
+    CreateDirectoryA("over\\hidden", NULL);
+    SetFileAttributesA("over\\hidden", 0x02);
 
     ask("first", "a.txt", 0, ATTRIBUTES);
     ask("again", "a.txt", 0, ATTRIBUTES);
@@ -112,15 +128,24 @@ void entry(void) {
     ask("directory with a directory", "subs", 0, ATTRIBUTES);
     ask("hidden directory", "hidden", 0, ATTRIBUTES);
     ask("read only directory", "rodir", 0, ATTRIBUTES);
+    ask("system directory", "sysdir", 0, ATTRIBUTES);
+    ask("directory with a hidden directory", "over", 0, ATTRIBUTES);
     ask("own directory", ".", 0, ATTRIBUTES);
     ask("missing", "none.txt", 0, ATTRIBUTES);
-    ask("missing after", "a.txt", 0, ATTRIBUTES);
+    ask("missing path", "none\\a.txt", 0, ATTRIBUTES);
+    ask("empty name", "", 0, ATTRIBUTES);
+    ask("specified", "ro.txt", 0, ATTRIBUTES | SPECIFIED);
+    ask("specified directory", "subs", 0, ATTRIBUTES | SPECIFIED);
     ask("with names", "a.txt", 0, ATTRIBUTES | DISPLAY | TYPE);
     ask("directory with names", "empty", 0, ATTRIBUTES | DISPLAY);
     ask("by attributes", "a.txt", 0x80, ATTRIBUTES | USE);
     ask("by directory attributes", "d", 0x10, ATTRIBUTES | USE);
     ask("by attributes with names", "a.txt", 0x80, ATTRIBUTES | USE | DISPLAY | TYPE);
 
+    RemoveDirectoryA("over\\hidden");
+    RemoveDirectoryA("over");
+    SetFileAttributesA("sysdir", 0x80);
+    RemoveDirectoryA("sysdir");
     DeleteFileA("files\\f.txt");
     RemoveDirectoryA("files");
     RemoveDirectoryA("subs\\inner");
