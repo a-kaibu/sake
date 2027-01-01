@@ -1,15 +1,16 @@
 //! TVM_SETITEMA: 項目の画像と lParam を替える (guest/treeimage.golden)。名前・状態・子の印の替え方は測っていない。
 
 use sake_winapi::step::Step;
+use sake_winapi::word::Word;
 
-use super::super::super::wire::{Item, MASK_HANDLE, MASK_IMAGE, MASK_PARAM, MASK_SELECTED_IMAGE};
+use super::super::super::wire::{MASK_HANDLE, MASK_IMAGE, MASK_PARAM, MASK_SELECTED_IMAGE};
 use super::super::{Message, Next, Stepped, View, done, held, messages, refused};
-use super::{picture_number, words};
+use super::{item_at, picture_number};
 use crate::cases::Comctl32Case;
 
 /// TVM_SETITEMA。
-pub(super) fn set(mut state: View<'_>, message: Message) -> Stepped {
-    let item = Item::from_words(words::<10>(&mut state.guest, message.lparam)?);
+pub(super) fn set(mut state: View<'_>, message: Message, word: Word) -> Stepped {
+    let (item, _) = item_at(&mut state.guest, message.lparam, word)?;
     if item.mask & !(MASK_HANDLE | MASK_IMAGE | MASK_SELECTED_IMAGE | MASK_PARAM) != 0 {
         return refused(Comctl32Case::TreeItem);
     }

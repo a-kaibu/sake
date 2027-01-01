@@ -2,6 +2,7 @@
 
 use sake_kernel32_core::sync::EndKey;
 use sake_winapi::guest::Guest;
+use sake_winfiles::truncating::Truncating;
 use sake_winfiles::seek::Seeking;
 
 use crate::svc::files::Files;
@@ -54,4 +55,9 @@ impl<D: DllState> Seeking for Ctx<'_, '_, D> {
     fn null_position(&mut self) -> &mut u64 {
         &mut self.whole().0.own.kernel32.null_position
     }
+}
+
+/// [`Truncating`] の問いの口。
+pub fn truncating<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Truncating {
+    ctx
 }
