@@ -88,16 +88,21 @@ impl Operation for Create {
     }
 }
 
-/// 確保した画素を使う絵を作る。確保できなければ NULL を書いて、最後のエラーは ERROR_NOT_ENOUGH_MEMORY の InvalidParameter。
-fn made(mut state: State<'_>, next: Making, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Making>, Halt> {
+/// 確保した画素を使う絵を作る。
+fn made(state: State<'_>, next: Making, reply: Option<Vec<u32>>) -> Result<Step<Allocate, Making>, Halt> {
     let out = Va::new(next.out);
+    with_block(state, (reply, out), |state, block| Ok(Step::Done(add_image(state, Plane { scan0: block, ..next.plane }, true, out)?)))
+}
+
+/// 確保の答えの画素のブロックを覚えて `then` を続ける。確保できなければ NULL を `out` へ書いて、最後のエラーは
+/// ERROR_NOT_ENOUGH_MEMORY の InvalidParameter。
+pub(crate) fn with_block<'a, T>(mut state: State<'a>, (reply, out): (Option<Vec<u32>>, Va), then: impl FnOnce(State<'a>, u32) -> Result<Step<Allocate, T>, Halt>) -> Result<Step<Allocate, T>, Halt> {
     let Some(block) = reply.and_then(|blocks| blocks.first().copied()) else {
         give_nothing(&mut state.guest, Status::InvalidParameter, out)?;
         return Ok(Step::Done(Answer::fail(WinError::NOT_ENOUGH_MEMORY, Status::InvalidParameter.code())));
     };
     state.pixels.insert(block);
-    let plane = Plane { scan0: block, ..next.plane };
-    Ok(Step::Done(add_image(state, plane, true, out)?))
+    then(state, block)
 }
 
 /// 全て 0 の、GDI+ が画素を持つ絵を作るために、画素の確保を頼む。画素の大きさが決まらなければ NULL を `out` へ書く。
