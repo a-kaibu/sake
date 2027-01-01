@@ -158,9 +158,9 @@ impl<R: Region> ProcessMemory<'_, R> {
             match (advice, area.kind) {
                 (Advice::Discard, Kind::Private | Kind::Unreserved | Kind::Stack) => self.space.unmap(&part)?.map_err(no_memory)?,
                 (Advice::Discard, Kind::Object(_)) => return Err(Failure::Unsupported(Case::MemoryAdvice)),
-                (Advice::Lazy, Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_)) => return Err(Errno::Invalid.into()),
+                (Advice::Lazy, Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) => return Err(Errno::Invalid.into()),
                 // (分け合う所とファイルの所は、捨てても同じ内容がまた読める)
-                (Advice::Discard, Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_)) | (Advice::Lazy, Kind::Private | Kind::Unreserved | Kind::Stack) | (Advice::Hint | Advice::Privileged | Advice::Unheld, _) => {}
+                (Advice::Discard, Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) | (Advice::Lazy, Kind::Private | Kind::Unreserved | Kind::Stack) | (Advice::Hint | Advice::Privileged | Advice::Unheld, _) => {}
             }
             reached = part.end;
         }
@@ -207,7 +207,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             return Ok(old.at);
         }
         match area.kind {
-            Kind::Private | Kind::Unreserved => {}
+            Kind::Private | Kind::Unreserved | Kind::Kernel(_) => {}
             Kind::Shared(_) if old.length == 0 => return Err(Failure::Unsupported(Case::Remapping)),
             Kind::Stack | Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) => return Err(Failure::Unsupported(Case::Remapping)),
         }
@@ -254,6 +254,10 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.move_pages(old.at..old.at.saturating_add(old.length.min(length)), start, area.prot)?;
         self.layout.areas.insert(Area { start, end: start.saturating_add(length), prot: area.prot, kind: area.kind, locked: area.locked });
         self.remove(old.at, end)?;
+        // (カーネルは、vDSO を動かすと戻り先の番地も移す)
+        if old.at == self.layout.trampoline {
+            self.layout.trampoline = start;
+        }
         Ok(start)
     }
 
