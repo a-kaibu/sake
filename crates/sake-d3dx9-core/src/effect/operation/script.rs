@@ -3,6 +3,7 @@
 use sake_save::Save;
 
 use super::saving::{Action, Slot};
+use super::validate::{Check, Declared};
 use super::{Answered, EffectCase, Gone, Next, refused};
 use crate::effect::apply::calls::Call;
 use crate::effect::{Effect, Effects};
@@ -59,6 +60,8 @@ pub enum Item {
     EndRecord(Slot),
     /// 場所のブロックの方法。
     Block(Slot, Action),
+    /// テクニックを確かめる時の呼び出しと手順。
+    Check(Check),
 }
 
 /// 戻りで番地を受け取るもの。
@@ -68,6 +71,10 @@ pub enum Made {
     Shader(u32),
     /// 状態のブロック。
     Block(Slot),
+    /// 頂点の宣言。
+    Declaration(Declared),
+    /// 失敗を見る呼び出し。
+    Checked,
 }
 
 /// 作るときに呼ぶもの (次に呼ぶ順の逆)。装置の AddRef、シェーダーを作り、作った順に読み戻して、そのたびに装置を一つ Release する。
@@ -140,6 +147,7 @@ fn method(effect: &Effect, item: &Item) -> Option<Method> {
             };
             call(effect.blocks.get(&slot).copied()?, slot_of, Vec::new())
         }
+        Item::Check(ref check) => check.method(effect)?,
     })
 }
 
@@ -155,6 +163,8 @@ pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
     let made = match item {
         Item::Create(index) => Some(Made::Shader(index)),
         Item::EndRecord(slot) => Some(Made::Block(slot)),
+        Item::Check(Check::Create(which, _)) => Some(Made::Declaration(which)),
+        Item::Check(Check::Checked(_) | Check::ValidateDevice) => Some(Made::Checked),
         Item::Block(slot, Action::Release) => {
             effect.blocks.remove(&slot);
             None
@@ -169,7 +179,8 @@ pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
         | Item::Unhold(_)
         | Item::Apply(_)
         | Item::BeginRecord
-        | Item::Block(..) => None,
+        | Item::Block(..)
+        | Item::Check(_) => None,
     };
     let gone = if over { effects.each.remove(&address).map(|effect| Gone { block: effect.block, handles: effect.handles, copies: effect.copies.into_values().collect() }) } else { None };
     Some(Popped { method, made, gone })
@@ -182,6 +193,13 @@ pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
 /// 装置が作れなかった。
 pub(crate) fn returned(effects: &mut Effects, next: &Next, reply: &Answered) -> Result<(), Halt> {
     let Some(made) = next.made else { return Ok(()) };
+    if made == Made::Checked {
+        if reply.result.cast_signed() < 0 {
+            let effect = effects.each.get_mut(&next.effect).ok_or(refused(EffectCase::DeviceFailed))?;
+            super::validate::failed(effect, reply.result);
+        }
+        return Ok(());
+    }
     if reply.result.cast_signed() < 0 {
         return Err(refused(EffectCase::DeviceFailed));
     }
@@ -192,6 +210,9 @@ pub(crate) fn returned(effects: &mut Effects, next: &Next, reply: &Answered) -> 
         Made::Block(slot) => {
             effect.blocks.insert(slot, object);
         }
+        Made::Declaration(Declared::Probe) => effect.probe = Some(object),
+        Made::Declaration(Declared::Pass) => effect.declared = Some(object),
+        Made::Checked => {}
     }
     Ok(())
 }

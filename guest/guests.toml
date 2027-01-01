@@ -17325,6 +17325,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2shade"
+about = "頂点の色が違う線と四角の画素ごとの色を確かめるゲスト (`guest/gl2shade.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true
@@ -18496,6 +18502,14 @@ about = "GDI+ の領域の切り抜き"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "d3dxfxvalid"
+about = "ID3DXEffect の ValidateTechnique、FindNextValidTechnique、IsParameterUsed のゲスト (`guest/d3dxfxvalid.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
 
 [[guest]]
 name = "gdiprf"
