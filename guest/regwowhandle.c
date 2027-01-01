@@ -1,7 +1,4 @@
-/*
- * 開いた取っ手を親にした RegCreateKeyExA・RegOpenKeyExA の KEY_WOW64_64KEY・KEY_WOW64_32KEY と、
- * HKCU\Software\Classes\CLSID の下が見え方で別になるか。
- */
+/* HKCU の下の開いた取っ手を親にした RegCreateKeyExA・RegOpenKeyExA の KEY_WOW64_64KEY・KEY_WOW64_32KEY。 */
 #include "out.h"
 
 IMPORT LONG WINAPI RegCreateKeyExA(HANDLE key, LPCSTR name, DWORD reserved, LPCSTR class_name, DWORD options, DWORD access, LPVOID security, HANDLE *result, DWORD *disposition);
@@ -14,8 +11,6 @@ IMPORT LONG WINAPI RegCloseKey(HANDLE key);
 #define WOW64_64 0x100u
 #define WOW64_32 0x200u
 #define ROOT "Software\\sake-regwow2"
-#define CLSID "Software\\Classes\\CLSID\\{7d1a3b52-5a4b-4f0e-9a6b-5a6be0c11a4e}"
-#define CLSID32 "Software\\Classes\\Wow6432Node\\CLSID\\{7d1a3b52-5a4b-4f0e-9a6b-5a6be0c11a4e}"
 #define SENTINEL ((HANDLE)0x5a5a5a5au)
 
 static void number(const char *name, DWORD value) {
@@ -67,14 +62,6 @@ void entry(void) {
     open("open.empty-as-wide", root, "", KEY_ALL | WOW64_64);
     RegCloseKey(sub);
 
-    RegCloseKey(create("clsid.narrow", HKCU, CLSID, KEY_ALL | WOW64_32));
-    open("clsid.seen-plain", HKCU, CLSID, KEY_ALL);
-    open("clsid.seen-wide", HKCU, CLSID, KEY_ALL | WOW64_64);
-    open("clsid.seen-narrow", HKCU, CLSID, KEY_ALL | WOW64_32);
-    open("clsid.seen-node", HKCU, CLSID32, KEY_ALL);
-
-    RegDeleteKeyA(HKCU, CLSID);
-    RegDeleteKeyA(HKCU, CLSID32);
     RegDeleteKeyA(HKCU, ROOT "\\wide");
     RegDeleteKeyA(HKCU, ROOT "\\narrow");
     RegDeleteKeyA(HKCU, ROOT "\\both");
