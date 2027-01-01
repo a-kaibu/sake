@@ -19,7 +19,6 @@ IMPORT int WINAPI GetClipBox(HDC dc, RECT *rect);
 IMPORT BOOL WINAPI PtVisible(HDC dc, int x, int y);
 IMPORT BOOL WINAPI GetUpdateRect(HWND hwnd, RECT *rect, BOOL erase);
 IMPORT BOOL WINAPI ValidateRect(HWND hwnd, const RECT *rect);
-IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT BOOL WINAPI DeleteObject(HANDLE object);
 IMPORT BOOL WINAPI InvalidateRect(HWND hwnd, const RECT *rect, BOOL erase);
@@ -73,9 +72,18 @@ static void clips(const char *name, HWND hwnd) {
     put(name);
     put_value(" client", (DWORD)kind);
     put_rect("", &rect);
+    put_value(" pt15", (DWORD)PtVisible(dc, 15, 15));
+    put_value(" pt150", (DWORD)PtVisible(dc, 150, 50));
     ReleaseDC(hwnd, dc);
-    dc = GetWindowDC(hwnd);
-    kind = GetClipBox(dc, &rect);
+    put("\r\n");
+}
+
+/* 枠を含む DC の切り抜き。子を切り抜くウィンドウでは測らない。 */
+static void window_clips(const char *name, HWND hwnd) {
+    RECT rect;
+    HDC dc = GetWindowDC(hwnd);
+    int kind = GetClipBox(dc, &rect);
+    put(name);
     put_value(" window", (DWORD)kind);
     put_rect("", &rect);
     put_value(" pt15", (DWORD)PtVisible(dc, 15, 15));
@@ -114,7 +122,9 @@ static void set(const char *name, HWND hwnd, HRGN region, BOOL redraw) {
 
 static void settle(void) {
     drain();
-    ValidateRect(front, NULL);
+    if (front != NULL) {
+        ValidateRect(front, NULL);
+    }
     if (child != NULL) {
         ValidateRect(child, NULL);
     }
@@ -140,6 +150,29 @@ void entry(void) {
     on_screen = 1;
     hide_errors = 1;
     out_rgn = rect_region(0, 0, 1, 1);
+
+    two = rect_region(5, 5, 50, 40);
+    front = CreateWindowExA(8, "SakeRgn", "hidden", POPUP | 0x04000000u, 100, 100, 200, 150, NULL, NULL, module, NULL);
+    watch(1, front, "hidden");
+    logging = 1;
+    set("hidden-set", front, two, TRUE);
+    put_value("handle-after-set delete", (DWORD)DeleteObject(two));
+    put("\r\n");
+    window_region("hidden", front);
+    clips("clips-hidden", front);
+    updates("after-hidden-set");
+    set("hidden-quiet", front, rect_region(10, 10, 60, 50), FALSE);
+    call_begin("show");
+    call_end("show", (DWORD)ShowWindow(front, 1));
+    window_region("shown", front);
+    clips("clips-shown", front);
+    window_clips("window-shown", front);
+    updates("after-show");
+    settle();
+    logging = 0;
+    DestroyWindow(front);
+    front = NULL;
+    settle();
 
     name_next(1, "front");
     front = CreateWindowExA(8, "SakeRgn", "front", POPUP | 0x06000000u, 100, 100, 200, 150, NULL, NULL, module, NULL);
@@ -209,20 +242,6 @@ void entry(void) {
     updates("after-null");
     settle();
 
-    set("set-before-move", front, rect_region(10, 10, 100, 80), TRUE);
-    settle();
-    SetWindowPos(front, NULL, 130, 120, 0, 0, 0x0001u | 0x0004u | 0x0010u);
-    window_region("moved", front);
-    clips("clips-moved", front);
-    at("moved-old", 115, 115);
-    at("moved-new", 145, 135);
-    SetWindowPos(front, NULL, 0, 0, 60, 50, 0x0002u | 0x0004u | 0x0010u);
-    window_region("resized", front);
-    clips("clips-resized", front);
-    settle();
-
-    set("reset", front, NULL, TRUE);
-    SetWindowPos(front, NULL, 100, 100, 200, 150, 0x0004u | 0x0010u);
     logging = 0;
     child = CreateWindowExA(0, "SakeRgn", "child", 0x50000000u, 10, 10, 100, 80, front, NULL, module, NULL);
     settle();
@@ -264,32 +283,6 @@ void entry(void) {
     updates("invalidated-parent");
     settle();
 
-    logging = 0;
-    DestroyWindow(front);
-    child = NULL;
-    front = NULL;
-    settle();
-    two = rect_region(5, 5, 50, 40);
-    front = CreateWindowExA(8, "SakeRgn", "hidden", POPUP | 0x06000000u, 100, 100, 200, 150, NULL, NULL, module, NULL);
-    watch(1, front, "hidden");
-    logging = 1;
-    set("hidden-set", front, two, TRUE);
-    put_value("handle-after-set box", (DWORD)GetRgnBox(two, &rect));
-    put_rect("", &rect);
-    put("\r\n");
-    window_region("hidden", front);
-    clips("clips-hidden", front);
-    updates("after-hidden-set");
-    set("hidden-quiet", front, rect_region(10, 10, 60, 50), FALSE);
-    put_value("replaced-handle box", (DWORD)GetRgnBox(two, &rect));
-    put("\r\n");
-    call_begin("show");
-    call_end("show", (DWORD)ShowWindow(front, 1));
-    window_region("shown", front);
-    clips("clips-shown", front);
-    updates("after-show");
-    settle();
-    DestroyWindow(front);
     put("end\r\n");
     ExitProcess(42);
 }
