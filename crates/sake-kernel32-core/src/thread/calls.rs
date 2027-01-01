@@ -12,6 +12,7 @@ mod proofs;
 #[cfg(test)]
 pub(crate) mod tests;
 
+pub mod creating;
 pub mod ending;
 pub mod placing;
 pub mod processes;

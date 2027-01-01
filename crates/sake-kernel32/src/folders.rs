@@ -10,7 +10,6 @@ pub use sake_kernel32_core::files::chars::Chars;
 use sake::end::End;
 use sake::host::{FoldedPath, Change, HostPath};
 use sake::win::ctx::Ctx;
-use sake::win::portable::SecurityIn;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::changing::changing as changing_view;
 use sake::win::step;
@@ -203,13 +202,4 @@ pub fn change_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: Hos
 /// 合図を送れない。
 pub fn file_removed(ctx: &mut Ctx<'_, '_, Kernel32>, path: &FoldedPath, now: u64) -> Result<(), End> {
     changing::file_removed(changing_view(ctx), path, now).map_err(|halt| step::ended("DeleteFile", halt))
-}
-
-/// ディレクトリかスレッドを作る関数のセキュリティ属性を確かめる ([`sake_winfiles::changing::rules::plain_security`])。
-///
-/// # Errors
-/// 記述子のある属性と、読めない属性。
-pub(crate) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
-    let process = ctx.process();
-    sake_winfiles::changing::rules::plain_security(sake::win::step::Guest::new(ctx.env(), process), security).map_err(|halt| step::ended(api, halt))
 }

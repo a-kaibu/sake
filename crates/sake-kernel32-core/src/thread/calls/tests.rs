@@ -10,6 +10,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::AffinityMask;
 use sake_winapi::step::{Answer, Halt};
 
+use super::creating::Newborn;
 use super::placing::{get_thread_priority, set_thread_affinity_mask, set_thread_ideal_processor, set_thread_priority};
 use super::{Roster, get_process_id, get_thread_id, numbered, open_process, open_thread};
 use crate::handles::Object;
@@ -29,13 +30,14 @@ pub(super) struct State {
     pub(super) ready: usize,
     pub(super) queued: Vec<(Va, Param)>,
     pub(super) memory: Bytes,
+    pub(super) born: Option<Newborn>,
 }
 
 pub(super) fn state() -> State {
     let mut records = Records::new(CALLER);
     let id = records.mint();
     records.open(id, ThreadId::saved(1, NonZeroU32::MIN, InstanceId::new(1)), ObjectId::saved(2, NonZeroU32::MIN, InstanceId::new(1)), Habits::START, 1);
-    State { records, handles: Vec::new(), inherited: None, suspended: 0, ready: 0, queued: Vec::new(), memory: Bytes::default() }
+    State { records, handles: Vec::new(), inherited: None, suspended: 0, ready: 0, queued: Vec::new(), memory: Bytes::default(), born: None }
 }
 
 impl Roster for State {
