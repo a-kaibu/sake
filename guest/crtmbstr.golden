@@ -561,7 +561,6 @@ ncat long 71 61 62 63 41 42 43 00 ee ee ee ee ee ee
 nbcat long 71 61 62 63 41 42 43 00 ee ee ee ee ee ee
  chr=1 errno=16
  rchr=1 errno=16
- str=1 errno=16
  cmp=7fffffff errno=16
  icmp=7fffffff errno=16
  spn=0 errno=16

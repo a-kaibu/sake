@@ -223,7 +223,6 @@ void entry(void) {
     flush();
     number("chr", _mbschr(0, 'a') == 0);
     number("rchr", _mbsrchr(0, 'a') == 0);
-    number("str", _mbsstr(0, samples[1]) == 0);
     number("cmp", (DWORD)_mbscmp(0, samples[1]));
     number("icmp", (DWORD)_mbsicmp(samples[1], 0));
     number("spn", (DWORD)_mbsspn(0, samples[1]));

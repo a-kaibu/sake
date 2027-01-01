@@ -148,13 +148,10 @@ mbchar *_mbsrchr(const mbchar *s, unsigned int c) {
     return (mbchar *)found;
 }
 
+/* 実機の msvcrt は NULL を調べず、読んで落ちる。 */
 mbchar *_mbsstr(const mbchar *s, const mbchar *part) {
     size_t width;
     size_t length;
-    if (s == NULL || part == NULL) {
-        invalid_parameter();
-        return NULL;
-    }
     length = strlen((const char *)part);
     if (length == 0) {
         return (mbchar *)s;
