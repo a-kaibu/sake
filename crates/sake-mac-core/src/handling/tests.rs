@@ -161,4 +161,10 @@ proptest! {
         let machine = frame::machine(&interrupted);
         prop_assert_eq!(frame::restored(&context, &machine), (registers, [float_byte; 512], saved));
     }
+
+    #[test]
+    fn a_signal_is_added_to_a_set_as_macos_did(set: u32, signo: i32) {
+        let bit = if (1..=32).contains(&signo) { 1u32.wrapping_shl(signo.cast_unsigned().wrapping_sub(1)) } else { 0 };
+        prop_assert_eq!(super::added(set, signo), if signo.cast_unsigned() > 32 { Err(INVALID) } else { Ok(set | bit) });
+    }
 }

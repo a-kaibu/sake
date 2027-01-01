@@ -10,9 +10,9 @@ proptest! {
     fn broken_blocks_answer(data in proptest::collection::vec(any::<u8>(), 0..64)) {
         let answered = color_space(&data);
         if data.len() < 2 {
-            prop_assert_eq!(answered, Err(Profiles::Broken(Fault::Short)));
+            prop_assert_eq!(&answered, &Err(Profiles::Broken(Fault::Short)));
         }
-        if answered == Ok(true) {
+        if matches!(&answered, Ok(Some(_))) {
             prop_assert!(data.starts_with(b"II") || data.starts_with(b"MM"));
         }
     }

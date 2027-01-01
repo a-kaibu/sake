@@ -22,6 +22,8 @@ pub enum Unnamed {
     Watcher,
     /// ファイルの見張り。
     Notifier,
+    /// 利用者とカーネルが分け合う輪 (io_uring)。
+    Ring(u64),
     /// プロセスを指す記述子。
     Process,
     /// 端末などの外の口。
@@ -88,8 +90,8 @@ impl<S: Store> Files<S> {
                     Access::ReadWrite | Access::Path => return Err(Failure::Unmeasured(Case::Processes)),
                 }
             }
-            // (ソケットは `/proc` からは開けない)
-            Unnamed::Socket(_) => return Err(Refusal::NothingThere.into()),
+            // (ソケットと輪は `/proc` からは開けない)
+            Unnamed::Socket(_) | Unnamed::Ring(_) => return Err(Refusal::NothingThere.into()),
             // (Linux の数を数える口の節は root の持ち物で、他の利用者は開く権限が無い)
             // (どちらも Linux の anon_inode)
             Unnamed::Counter | Unnamed::Watcher | Unnamed::Notifier | Unnamed::Process => {
@@ -117,7 +119,7 @@ impl<S: Store> Files<S> {
         }
         let mode = match what {
             Unnamed::Pipe(id) => self.table.pipe_mode(id)?,
-            Unnamed::Outside { .. } => OWNER_READ | OWNER_WRITE,
+            Unnamed::Outside { .. } | Unnamed::Ring(_) => OWNER_READ | OWNER_WRITE,
             Unnamed::Socket(_) => EVERY_RIGHT,
             Unnamed::Counter | Unnamed::Watcher | Unnamed::Notifier | Unnamed::Process => 0,
         };

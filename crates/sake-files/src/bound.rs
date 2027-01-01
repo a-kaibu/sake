@@ -58,7 +58,7 @@ impl<S: crate::store::Store> Files<S> {
         match self.table.description(fd)?.target {
             // (IPv4 と問い合わせのソケットは、相手の資格を持たない)
             Target::Inet(_) | Target::Route(_) => Ok(None),
-            Target::Socket(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) | Target::Terminal { .. } => Ok(self.table.socket_state(self.socket_number(fd)?)?.peer),
+            Target::Socket(_) | Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Ok(self.table.socket_state(self.socket_number(fd)?)?.peer),
         }
     }
 
@@ -67,7 +67,7 @@ impl<S: crate::store::Store> Files<S> {
             Target::Socket(id) => Ok(id),
             Target::Inet(_) => Err(Failure::Unmeasured(Case::InetOperation)),
             Target::Route(_) => Err(Refusal::NotSupported.into()),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
         }
     }
 
