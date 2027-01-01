@@ -65,7 +65,7 @@ struct Request {
 /// - 失敗: 変えうる objects — 書いた後で段を引けずに止まる
 fn lock<K: Latching>(state: Resourcing<'_, K>, spot: Spot, Request { out, part, flags }: Request) -> Result<Answer, Halt> {
     let Resourcing { objects, mut guest } = state;
-    let (found, manner) = latch(objects, spot)?;
+    let (found, manner, held) = latch(objects, spot)?;
     let (shape, base, locked) = (found.shape, found.base, *found.locked);
     if (locked, manner) == (true, Manner::Loose) {
         return invalid();
@@ -74,7 +74,7 @@ fn lock<K: Latching>(state: Resourcing<'_, K>, spot: Spot, Request { out, part, 
     let span = read_span(&mut guest, part, shape, volume)?;
     let words = |pitch: u32, slice: u32, bits: u32| if volume { vec![pitch, slice, bits] } else { vec![pitch, bits] };
     let fits = manner == Manner::Loose || part.get() == 0 || span.fits(shape);
-    let Some(base) = base.filter(|_| !locked && takes_flags(manner, shape.pool, LockFlags(flags)) && fits) else {
+    let Some(base) = base.filter(|_| !locked && takes_flags(held, shape, LockFlags(flags)) && fits) else {
         write_words(&mut guest, out, &words(0, 0, 0))?;
         return invalid();
     };
@@ -98,7 +98,7 @@ fn lock<K: Latching>(state: Resourcing<'_, K>, spot: Spot, Request { out, part, 
 /// - 拒む: 無い段なら止まる
 /// - 後: Lock していない。Lock できない段と、緩くない作法で Lock していない段は INVALIDCALL、他は D3D_OK @test(tests::a_surface_wants_a_lock_before_unlocking)
 fn unlock<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<Answer, Halt> {
-    let (found, manner) = latch(objects, spot)?;
+    let (found, manner, _) = latch(objects, spot)?;
     let refused = found.base.is_none() || (!*found.locked && manner != Manner::Loose);
     *found.locked = false;
     Ok(Answer::new(if refused { INVALIDCALL } else { D3D_OK }))

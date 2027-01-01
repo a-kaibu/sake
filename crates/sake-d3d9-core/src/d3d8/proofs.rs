@@ -5,7 +5,7 @@ use super::cursor::scaled;
 use super::texture::Form;
 use super::update::Layout;
 use super::device::{Behavior, Extent, behavior, settled_view};
-use super::image::{Area, LockFlags, Manner, Shape, Span, packing, takes_flags};
+use super::image::{Area, LockFlags, Held, Shape, Span, packing, takes_flags};
 use super::shading::{code_tail, declaration_tail};
 use super::state::Key;
 use super::update::level_part;
@@ -57,21 +57,21 @@ fn d3d8_packings() {
     }
 }
 
-/// 独りの面は書き捨てと上書きしない旗を受けず、DEFAULT のテクスチャは D3DLOCK_READONLY と D3DLOCK_DISCARD を一緒に受けない。
+/// 独りの面と立方体・立体の初めでない段は、書き捨てと上書きしない旗を受けない。DEFAULT のテクスチャは D3DLOCK_READONLY と D3DLOCK_DISCARD を一緒に受けない。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d8_lock_flags() {
-    let (pool, flags): (u32, u32) = (kani::any(), kani::any());
-    let known = [0x10, 0x800, 0x8000, 0x1000, 0x2000];
-    let plain = flags & !(known[0] | known[1] | known[2]) == 0;
-    assert_eq!(takes_flags(Manner::Strict, pool, LockFlags(flags)), plain);
-    assert!(pool == 0 || takes_flags(Manner::Loose, pool, LockFlags(flags)));
-    assert_eq!(takes_flags(Manner::Boxed, pool, LockFlags(flags)), if pool == 0 { takes_flags(Manner::Loose, 0, LockFlags(flags)) } else { plain });
-    if takes_flags(Manner::Loose, 0, LockFlags(flags)) {
-        assert!(flags & !(known[0] | known[1] | known[2] | known[3] | known[4]) == 0);
+    let (pool, usage, flags, first): (u32, u32, u32, bool) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let shape = Shape { format: 21, usage, pool, samples: 0, width: 1, height: 1, depth: 1 };
+    let plain = flags & !(0x10 | 0x800 | 0x8000) == 0;
+    assert_eq!(takes_flags(Held::Own, shape, LockFlags(flags)), plain);
+    assert_eq!(takes_flags(Held::Solid { first: false }, shape, LockFlags(flags)), plain);
+    assert!(pool == 0 || takes_flags(Held::Flat { first }, shape, LockFlags(flags)));
+    if takes_flags(Held::Flat { first }, shape, LockFlags(flags)) && pool == 0 {
         assert!(flags & 0x2010 != 0x2010);
-        assert!(flags & 0x1000 == 0 || flags & 0x2000 != 0);
+        assert!(plain || (first && flags & 0x2000 != 0));
     }
+    assert!(!takes_flags(Held::Solid { first }, shape, LockFlags(flags)) || plain || (first && usage & 0x200 != 0 && flags & 0x2000 != 0));
 }
 
 /// 収まる範囲は、空でなく、面の中にあり、左上が塊の境にある。
