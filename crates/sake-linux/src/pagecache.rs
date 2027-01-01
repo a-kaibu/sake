@@ -22,8 +22,9 @@ const CHUNK: u64 = 16 * PAGE_BYTES;
 struct Cached {
     watched: Watched,
     object: u32,
-    /// 対応づけたことのあるファイルの中の位置の範囲。この中だけを、ファイルと揃える。
-    span: Range<u64>,
+    /// 対応づけたことのあるファイルの中の位置の、最も低い所と高い所。この間だけを、ファイルと揃える。
+    low: u64,
+    high: u64,
 }
 
 /// 映しているファイルの内容の全て。
@@ -70,10 +71,11 @@ impl PageCache {
             self.made = self.made.wrapping_add(1);
             space.open_sparse(Object::File(object), page_down(u64::MAX));
             let watched = files.watch(file).map_err(broken)?;
-            self.files.insert(file, Cached { watched, object, span: part.start..part.start });
+            self.files.insert(file, Cached { watched, object, low: part.start, high: part.start });
         }
         let cached = self.files.get_mut(&file).ok_or(state("映すファイルの内容が無い"))?;
-        cached.span = cached.span.start.min(part.start)..cached.span.end.max(part.end);
+        cached.low = cached.low.min(part.start);
+        cached.high = cached.high.max(part.end);
         let object = cached.object;
         let held = part.start..part.end.min(page_up(length));
         load(files, space.all(), file, (object, held))?;
@@ -95,8 +97,8 @@ impl PageCache {
         for (file, cached) in &self.files {
             let length = files.length(*file).map_err(broken)?;
             if let Some(changed) = files.changes(&cached.watched) {
-                let end = page_up(changed.end).min(cached.span.end);
-                load(files, memories.spaces, *file, (cached.object, page_down(changed.start).max(cached.span.start)..end))?;
+                let held = page_down(changed.start).max(cached.low)..page_up(changed.end).min(cached.high);
+                load(files, memories.spaces, *file, (cached.object, held))?;
             }
             lengths.push((cached.object, length));
         }
