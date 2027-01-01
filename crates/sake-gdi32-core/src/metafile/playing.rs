@@ -9,6 +9,7 @@ use self::records::{Command, Made, Program, Step};
 use crate::cases::Gdi32Case;
 use crate::dc::Hgdi;
 
+pub mod onto;
 pub mod records;
 #[cfg(test)]
 mod tests;
