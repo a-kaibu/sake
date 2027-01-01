@@ -5,7 +5,7 @@ use crate::store::Store;
 use crate::table::{Access, Opened, Status, Target};
 use sake_ordered::BTreeSet;
 
-use crate::{Answer, Change, Failure, Files};
+use crate::{Answer, Change, Files};
 
 /// 写したファイル一つの、今の様子。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,7 +53,9 @@ impl<S: Store> Files<S> {
     /// - 後: 覚えた番号。記述子を閉じても、手放すまで開いたまま @test(sake-files::mapped a_mapped_file_is_closed_when_unmapped)
     pub fn keep_mapped_open(&mut self, fd: i32) -> Answer<Option<u32>> {
         let description = self.table.description_id(fd)?;
-        let Some(node) = self.tree.opening(description).map(|reference| reference.node) else { return Ok(None) };
+        if self.tree.opening(description).is_none() {
+            return Ok(None);
+        }
         self.table.map(description).map(Some)
     }
 

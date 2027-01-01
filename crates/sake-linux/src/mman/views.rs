@@ -48,7 +48,7 @@ const fn unwritable(prot: Prot) -> Prot {
 const fn view(area: &Area) -> Option<View> {
     match area.kind {
         Kind::Shared(SharedObject::File(view)) => Some(view),
-        Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Shared(SharedObject::Anonymous { .. } | SharedObject::Segment(_)) | Kind::Absent(_) | Kind::Shown(_) => None,
+        Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Shared(SharedObject::Anonymous { .. } | SharedObject::Segment(_) | SharedObject::Queue(_)) | Kind::Absent(_) | Kind::Shown(_) => None,
     }
 }
 
