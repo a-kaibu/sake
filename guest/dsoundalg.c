@@ -132,6 +132,9 @@ static void again(void *ds, void *buffer) {
     play_row(buffer, "  play");
     caps_row(buffer, "  caps-after");
     play_row(buffer, "  play-again");
+    line("  play-looping", (DWORD)((PLAY)(*(void ***)buffer)[12])(buffer, 0, 0, 1));
+    line("  play-while-playing", (DWORD)((PLAY)(*(void ***)buffer)[12])(buffer, 0, 0, 1));
+    line("  stop", (DWORD)((STOP)(*(void ***)buffer)[18])(buffer));
     if (copy != NULL) {
         caps_row(copy, "  copy-caps");
         play_row(copy, "  copy-play");
