@@ -21,6 +21,8 @@ void entry(void) {
     static const int shown[] = {195, CANCEL, -1};
     static const int walked[] = {182, 195, NEXT, 195, BACK, 195, CANCEL, -1};
     static const int ended[] = {182, 195, NEXT, 195, NEXT, 195, CANCEL, -1};
+    static const int jumped[] = {182, 195, NEXT, 195, CANCEL, -1};
+    static const int returned[] = {182, NEXT, 183, NEXT, 183, BACK, 195, CANCEL, -1};
     static const int applied[] = {197, 193, APPLY, 195, CANCEL, -1};
     static const int chosen[] = {195, 101, 195, CANCEL, -1};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -49,6 +51,16 @@ void entry(void) {
     skip_with = 102;
     run("named", 0, 3, 0, across);
     run("wizard named", PSH_WIZARD, 3, 0, walked);
+    skipper = -1;
+    refused_code = -207;
+    refused_with = 102;
+    run("jump next", PSH_WIZARD, 3, 0, jumped);
+    refused_with = 999;
+    run("jump nowhere", PSH_WIZARD, 3, 0, jumped);
+    refused_code = -206;
+    refused_with = 102;
+    run("jump back", PSH_WIZARD, 3, 0, returned);
+    refused_code = 0;
     resources = FALSE;
     page_flags = 0x89;
     skipper = -1;
