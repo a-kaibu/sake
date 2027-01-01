@@ -25,9 +25,11 @@ static const char SOURCE[] =
     "float4 empty(float4 p : SV_Position) : SV_Target { uint w, h, n; none.GetDimensions(uint(p.x), w, h, n); return float4(w, h, n, 7); }\n"
     "float4 reals(float4 p : SV_Position) : SV_Target { float w, h, s, n; e.GetDimensions(uint(p.x), w, h, s, n); return float4(w, h, s, n); }\n"
     "float4 inverse(float4 p : SV_Position) : SV_Target { float w, h, s, n; e.GetDimensions(uint(p.x), w, h, s, n); return float4(1 / w, 1 / h, 1 / s, n); }\n"
+    "float4 turned(float4 p : SV_Position) : SV_Target { float w, h, s, n; d.GetDimensions(uint(p.x), w, h, s, n); return float4(1 / w, 1 / h, s, n); }\n"
+    "float4 flipped(float4 p : SV_Position) : SV_Target { float w, s, n; b.GetDimensions(uint(p.x), w, s, n); return float4(1 / w, s, n, 7); }\n"
     "float4 plain(float4 p : SV_Position) : SV_Target { float w, h; c.GetDimensions(w, h); return float4(w, h, p.x, 7); }\n";
 
-static const char *const PIXELS[] = {"one", "ones", "two", "twos", "deep", "cube", "part", "empty", "reals", "inverse", "plain"};
+static const char *const PIXELS[] = {"one", "ones", "two", "twos", "deep", "cube", "part", "empty", "reals", "inverse", "plain", "turned", "flipped"};
 static const char *const VERSIONS[] = {"ps_4_0", "ps_5_0"};
 
 static COMPILE compile;
