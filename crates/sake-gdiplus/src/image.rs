@@ -4,6 +4,7 @@
 pub(crate) mod codecs;
 pub(crate) mod file;
 pub(crate) mod load;
+pub(crate) mod save;
 pub(super) mod lock;
 pub(super) mod pixel;
 pub(super) mod resource;
