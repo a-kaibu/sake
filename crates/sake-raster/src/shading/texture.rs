@@ -122,6 +122,7 @@ impl Texture {
         let count = u16::clamped(self.surfaces.count());
         let [u, v, w, _] = at;
         let (lods, footprints) = leveled::leveled(&self.surfaces, &first, sampler, at, level);
+        let footprints = footprints.filter(|_| !self.line);
         let [red, green, blue, alpha] = &mut made;
         let into = red.iter_mut().zip(green).zip(blue.iter_mut().zip(alpha));
         for (lane, ((((u, v), w), lod), ((red, green), (blue, alpha)))) in u.iter().zip(v).zip(w).zip(lods).zip(into).enumerate() {

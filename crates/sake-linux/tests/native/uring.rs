@@ -63,3 +63,9 @@ fn rings_use_registered_files_like_linux() {
 fn rings_use_registered_buffers_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["ring_buffers"], &[]).unwrap();
 }
+
+/// 連ねた要求 (link と hardlink)。
+#[test]
+fn rings_link_requests_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_links"], &[]).unwrap();
+}
