@@ -55,6 +55,7 @@ fn names(op: &Op) -> Vec<String> {
                 Binary::Float(op, lanes) => names.push(format!("{}.{lanes:?}", kind(op))),
                 Binary::Resize(from) => names.push(format!("Resize.{from:?}")),
                 Binary::Convert(kind) => names.push(format!("{kind:?}")),
+                Binary::Sse3(op) => names.push(format!("{op:?}")),
             }
         }
     }
