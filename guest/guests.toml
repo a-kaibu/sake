@@ -17448,6 +17448,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2depthbits"
+about = "レンダーバッファーの奥行きの形式ごとの読み出す値と比べ方を確かめるゲスト (`guest/gl2depthbits.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2shade"
 about = "頂点の色が違う線と四角の画素ごとの色を確かめるゲスト (`guest/gl2shade.c`)。"
 golden = true
