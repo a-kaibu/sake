@@ -20,6 +20,8 @@ typedef HRESULT(WINAPI *GETFMT)(void *self, void *wfx, DWORD size, DWORD *writte
 typedef HRESULT(WINAPI *SETFMT)(void *self, const void *wfx);
 typedef HRESULT(WINAPI *GETBCAPS)(void *self, void *caps);
 typedef HRESULT(WINAPI *GETDWORD)(void *self, DWORD *out);
+typedef HRESULT(WINAPI *PLAY)(void *self, DWORD reserved, DWORD priority, DWORD flags);
+typedef HRESULT(WINAPI *STOP)(void *self);
 
 static void poke16(void *bytes, DWORD at, DWORD value) {
     WORD *p = (WORD *)((BYTE *)bytes + at);
@@ -120,13 +122,13 @@ static const GUID ALG_HRTF_LIGHT = {0xc2413342, 0x1c1b, 0x11d2, {0x94, 0xf5, 0x0
 static void each(void *ds, HWND window) {
     static const GUID *const ALGORITHMS[] = {NULL, &ALG_FULL, &ALG_HRTF_FULL, &ALG_HRTF_LIGHT, &ALG_UNKNOWN};
     /* 一次: CTRL3D 有無、二次: CTRL3D 有無と 3D の遅延の旗。 */
-    static const DWORD FLAGS[] = {0x11, 0x1, 0x10, 0x0, 0x40010};
+    static const DWORD FLAGS[] = {0x11, 0x1, 0x40011, 0x40001, 0x10, 0x0, 0x40010, 0x40000};
     BYTE wfx[18];
     DWORD i, j;
     line("level", (DWORD)((COOP)(*(void ***)ds)[6])(ds, window, 2));
     waveformat(wfx, 22050, 1, 16);
     for (i = 0; i < 5; i++) {
-        for (j = 0; j < 5; j++) {
+        for (j = 0; j < 8; j++) {
             void *buffer;
             BOOL primary = (FLAGS[j] & 1) != 0;
             line("algorithm", i);
@@ -134,6 +136,10 @@ static void each(void *ds, HWND window) {
             buffer = make(ds, "  create", 0x24, FLAGS[j], primary ? 0 : 8192, primary ? NULL : wfx, ALGORITHMS[i]);
             if (buffer != NULL) {
                 caps_row(buffer, "  caps");
+                if (!primary) {
+                    line("  play", (DWORD)((PLAY)(*(void ***)buffer)[12])(buffer, 0, 0, 0));
+                    line("  stop", (DWORD)((STOP)(*(void ***)buffer)[18])(buffer));
+                }
                 release(buffer);
             }
         }
