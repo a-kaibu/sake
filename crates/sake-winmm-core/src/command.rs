@@ -108,7 +108,7 @@ pub struct Asked {
 }
 
 /// 扱わない訳。
-fn refused(case: MciCase) -> Halt {
+pub(crate) fn refused(case: MciCase) -> Halt {
     Halt::Refused(case.into())
 }
 

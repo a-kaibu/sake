@@ -16,7 +16,6 @@ sake::cases! {
         BrokenMovie = "復号できない動画",
         BrokenWaveFile = "空か、開けないか、WAVE として読めない MCI のファイル",
         ChunkIsItsParent = "親と同じ MMCKINFO へ降りる",
-        EmptyWaveDevice = "ファイルの無い WAVE の装置への測っていない命令",
         MmioChangedByProcedure = "手続きの中から同じ HMMIO を使う",
         MmioHandlesExhausted = "HMMIO の値を使い切る",
         MmioNameTooLong = "完全な名前が MAX_PATH を超える mmioOpen",
