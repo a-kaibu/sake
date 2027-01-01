@@ -13,6 +13,8 @@ IMPORT DWORD WINAPI GetFileVersionInfoSizeA(const char *name, DWORD *handle);
 IMPORT DWORD WINAPI GetFileVersionInfoSizeW(const WCHAR *name, DWORD *handle);
 IMPORT BOOL WINAPI GetFileVersionInfoA(const char *name, DWORD handle, DWORD size, void *data);
 IMPORT BOOL WINAPI GetFileVersionInfoW(const WCHAR *name, DWORD handle, DWORD size, void *data);
+IMPORT BOOL WINAPI VerQueryValueA(const void *block, const char *sub, void **value, DWORD *size);
+IMPORT BOOL WINAPI VerQueryValueW(const void *block, const WCHAR *sub, void **value, DWORD *size);
 
 #define MARK 1234u
 #define ROOM 8192u
@@ -54,7 +56,6 @@ static void ask(const char *label, DWORD size, BOOL unicode) {
     put("\r\n");
 }
 
-static unsigned char whole[ROOM];
 
 static void dump(const char *label, DWORD count) {
     static const char digits[] = "0123456789abcdef";
@@ -74,61 +75,62 @@ static void dump(const char *label, DWORD count) {
     }
 }
 
-/* 大きさを 1 から full まで変えて、書いた範囲の終わりか、全ての大きさの結果との違いが変わる所を書く。 */
-static void sweep(void) {
-    DWORD size, i, last_end = 0xFFFFFFFFu, last_count = 0xFFFFFFFFu, last_first = 0, last_ok = 2;
-    for (size = 0; size <= full; size++) {
-        DWORD end = 0, count = 0, first = 0xFFFFFFFFu;
-        BOOL ok;
-        for (i = 0; i < ROOM; i++) {
-            block[i] = 0xCC;
-        }
-        ok = GetFileVersionInfoA(path, 0, size, block);
-        for (i = 0; i < ROOM; i++) {
-            if (block[i] != 0xCC) {
-                end = i + 1;
-            }
-        }
-        for (i = 0; i < end; i++) {
-            if (block[i] != whole[i]) {
-                count++;
-                if (first == 0xFFFFFFFFu) {
-                    first = i;
-                }
-            }
-        }
-        if (end != last_end || count != last_count || first != last_first || (DWORD)ok != last_ok) {
-            put("at=");
-            put_hex(size);
-            put(" ok=");
-            put_hex((DWORD)ok);
-            put(" end=");
-            put_hex(end);
-            put(" differ=");
-            put_hex(count);
+static void query(const char *label, const char *sub) {
+    unsigned char *value = block;
+    DWORD length = 0x5A5A5A5Au, error, i;
+    WCHAR name[64];
+    BOOL ok;
+    int unicode;
+    for (i = 0; sub[i] != 0; i++) {
+        name[i] = (WCHAR)sub[i];
+    }
+    name[i] = 0;
+    for (unicode = 0; unicode < 2; unicode++) {
+        value = block;
+        length = 0x5A5A5A5Au;
+        SetLastError(MARK);
+        ok = unicode ? VerQueryValueW(block, name, (void **)&value, &length) : VerQueryValueA(block, sub, (void **)&value, &length);
+        error = GetLastError();
+        put(label);
+        put(unicode ? ".w " : ".a ");
+        put(sub);
+        put(" ok=");
+        put_hex((DWORD)ok);
+        put(" error=");
+        put_hex(error);
+        put(" at=");
+        put_hex((DWORD)(value - block));
+        put(" len=");
+        put_hex(length);
+        if (ok && length != 0 && length != 0x5A5A5A5Au) {
             put(" first=");
-            put_hex(first);
-            put("\r\n");
-            last_end = end;
-            last_count = count;
-            last_first = first;
-            last_ok = (DWORD)ok;
+            put_hex(value[0] | (DWORD)value[1] << 8 | (DWORD)value[2] << 16 | (DWORD)value[3] << 24);
         }
+        put("\r\n");
     }
 }
 
-static void sizes(BOOL unicode) {
-    DWORD len = (full - 4) / 2;
-    ask("len", len, unicode);
-    ask("len_1", len + 1, unicode);
-    ask("len_2", len + 2, unicode);
-    ask("len_4", len + 4, unicode);
-    ask("len_5", len + 5, unicode);
-    ask("less", full - 1, unicode);
-    ask("full", full, unicode);
-    ask("more", full + 1, unicode);
-    ask("much", full + 100, unicode);
-    ask("page", 4096, unicode);
+static void queries(const char *label, DWORD size) {
+    DWORD i, error;
+    BOOL ok;
+    for (i = 0; i < ROOM; i++) {
+        block[i] = 0xCC;
+    }
+    SetLastError(MARK);
+    ok = GetFileVersionInfoA(path, 0, size, block);
+    error = GetLastError();
+    put(label);
+    put(" got=");
+    put_hex((DWORD)ok);
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
+    if (size >= 92) {
+        query(label, "\\");
+        query(label, "\\VarFileInfo\\Translation");
+        query(label, "\\StringFileInfo\\041104B0\\FileVersion");
+        query(label, "\\StringFileInfo\\041104B0\\ProductName");
+    }
 }
 
 void entry(void) {
@@ -151,14 +153,18 @@ void entry(void) {
     GetFileVersionInfoA(path, 0, full, whole);
     sizes(FALSE);
     sizes(TRUE);
-    sweep();
-    for (i = 0; i < ROOM; i++) {
-        block[i] = 0xCC;
-    }
-    GetFileVersionInfoA(path, 0, full, block);
-    dump("full", (full - 4) / 2 + 4);
-    GetFileVersionInfoA(path, 0, 200, block);
-    dump("200", 112);
+    queries("s0", 0);
+    queries("s1", 1);
+    queries("s65", 65);
+    queries("s91", 91);
+    queries("s92", 92);
+    queries("s95", 95);
+    queries("s96", 96);
+    queries("s200", 200);
+    queries("s400", 400);
+    queries("s500", 500);
+    queries("s560", 560);
+    queries("s600", 600);
     put("verroom: exit\r\n");
     ExitProcess(42);
 }
