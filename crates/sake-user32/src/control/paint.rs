@@ -244,6 +244,10 @@ pub(super) const BLANK: Label = Label { text: Vec::new(), size: TextSize { width
 /// - 後: 外の Edit は、WM_SETFONT の無ければ (0, 0)、他は [`needs::borderless_edit_margins`]。中の Edit は [`needs::edit_margin`] と 0 @test(sake::guests editline::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
 pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32), End> {
     let (_, state) = control(ctx.dll(), hwnd)?;
+    if let (Kind::Edit { .. }, Some(word)) = (&state.kind, state.margins) {
+        let [a, b, c, d] = word.to_le_bytes();
+        return Ok((i32::from(u16::from_le_bytes([a, b])), i32::from(u16::from_le_bytes([c, d]))));
+    }
     let font = Hgdi(state.font);
     let refuse = |error| unsupported(API, super::super::dialog::font_case(error));
     match state.kind {

@@ -33,6 +33,8 @@ use super::{Control, Kind};
 
 /// EM_GETSEL。
 pub(crate) const EM_GETSEL: u32 = 0x00B0;
+/// EM_SETMARGINS。
+pub(crate) const EM_SETMARGINS: u32 = 0x00D3;
 /// EM_GETMARGINS。
 pub(crate) const EM_GETMARGINS: u32 = 0x00D4;
 /// EM_POSFROMCHAR。

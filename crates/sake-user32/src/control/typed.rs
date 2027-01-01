@@ -220,6 +220,24 @@ fn held_modifiers(ctx: &Ctx<'_, '_, User>) -> Result<(), End> {
     if held { Err(unsupported(API, User32Case::UnmeasuredControlMessage)) } else { Ok(()) }
 }
 
+/// Edit `edit` の EM_SETMARGINS: 左右の余白を `word` の下位の語と上位の語にする。
+///
+/// # 契約
+/// - 拒む: 左右の両方 (`flags` が 3) の他、フォントから決める値 (0xFFFF)、画面に出した Edit なら `End`
+/// - 後: 置いた余白を覚えて 0 @test(sake::guests comboex::the_default_host_matches_windows)
+pub(super) fn set_margins(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, (flags, word): (u32, u32)) -> Result<Reply, End> {
+    const BOTH: u32 = 3;
+    let [a, b, c, d] = word.to_le_bytes();
+    if flags != BOTH || [a, b] == [0xFF; 2] || [c, d] == [0xFF; 2] {
+        return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
+    }
+    if ctx.dll().windows.shown(edit) {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
+    ctx.dll_mut().control_mut(edit).ok_or(state("余白を置く Edit が無い"))?.margins = Some(word);
+    Ok(Reply::Return(0))
+}
+
 /// Edit `edit` の EM_GETMARGINS: 左の余白を下位の語、右の余白を上位の語にした値。
 ///
 /// # 契約
