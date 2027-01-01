@@ -404,7 +404,7 @@ const SWP_HIDDEN_OWNED: u32 = 0x0000_1897;
 /// 非活性にするだけ、guest/swphide.golden の destroy)。何もしなければ空。
 ///
 /// # 契約
-/// - 拒む: [`deactivate`] の拒むもの。ウィンドウが無ければ内部の不変条件の違反
+/// - 拒む: [`super::heir::deactivate`] の拒むもの。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 見えれば WM_WINDOWPOSCHANGING・隠す・WM_WINDOWPOSCHANGED の段。活性なら (隠れていても) 活性を外して、前面なら非活性化の段を、前面でなければフォーカスだけを外す段を足す。大きさ 0 の見える持ち主があれば、持ち主にも WM_ACTIVATEAPP を送る。見えれば最後に並べ直しの段 @test(sake::guests qlieform::the_default_host_matches_windows) @test(sake::guests swphide::the_default_host_matches_windows)
 fn hide_steps(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> Result<Vec<Step>, End> {
     let window = user.window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?;
@@ -412,52 +412,12 @@ fn hide_steps(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> R
     let owned = family::owner(window.family).is_some();
     let mut steps = if visible { hiding_steps(hwnd, window.window, owned).to_vec() } else { Vec::new() };
     if user.desktop.activation.active() == Some(hwnd) {
-        steps.extend(deactivate(user, hwnd, ours)?);
+        steps.extend(super::heir::deactivate(user, API, hwnd, ours)?);
     }
     if visible {
         steps.push(Step::Effect(Effect::Arranged));
     }
     Ok(steps)
-}
-
-/// 壊す活性のウィンドウ `hwnd` の活性を外し、非活性にする段。
-///
-/// # 契約
-/// - 拒む: 同じプロセスに大きさ 0 の持ち主の他に見えるウィンドウがあれば、[`super::heir::handover`] の扱う形でなければ `End` (前面でなく、直の持ち主が隠れていて、見えるのが持ち主を辿った先だけのときは扱う)。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 活性を外して、前面なら非活性化の段、前面でなければフォーカスだけを外す段 @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests showframed::the_default_host_matches_windows)
-fn deactivate(user: &mut User, hwnd: Hwnd, ours: impl Fn(ThreadId) -> bool) -> Result<Vec<Step>, End> {
-    let owner = family::owner(user.window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?.family);
-    // 他のプロセスの見えるウィンドウは活性を受け継がず、無いときと同じ非活性化をする (Windows 実機 guest/fgchain.c)。
-    let mut visible_tops = Vec::new();
-    for (other, entry) in &user.windows {
-        // 大きさ 0 の持ち主だけが見えて残るとき (Delphi の TApplication。guest/qlieform.golden)、活性は持ち主へ移らない。
-        let empty_owner = Some(*other) == owner && entry.window.size() == (0, 0);
-        if *other != hwnd && !empty_owner && family::listed(entry.family) && entry.visible() {
-            visible_tops.push((*other, entry.thread));
-        }
-    }
-    let behind = user.desktop.activation.behind();
-    // 隠れた持ち主の上の、前面でない組の持ち主は、見えていても活性を受け継がない (Windows 実機 guest/wizshow.golden の destroy.form)。
-    let heirless = behind && owner.is_some_and(|owner| user.window(owner.0).is_some_and(|window| !window.visible()));
-    let mut others = false;
-    for (other, thread) in visible_tops {
-        others |= ours(thread) && !(heirless && crate::group::above(user, hwnd, other));
-    }
-    if others && let Some(steps) = super::heir::handover(user, API, hwnd, &ours)? {
-        return Ok(steps);
-    }
-    if others {
-        return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
-    }
-    user.desktop.activation.deactivate();
-    // 前面でない活性のウィンドウは、非活性化のメッセージを送らずにフォーカスだけを外す (Windows 実機 guest/showframed.golden)。
-    if behind {
-        return Ok(vec![Step::DropFocus]);
-    }
-    Ok(match owner {
-        Some(owner) => crate::form::deactivation_steps(hwnd, owner),
-        None => crate::input::deactivation_steps(hwnd, crate::input::OTHER_APP_THREAD),
-    })
 }
 
 #[cfg(test)]
