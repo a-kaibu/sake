@@ -2,6 +2,8 @@
 //!
 //! 全て Windows 実機 (guest/wicstream.golden) で測った。Stat は旗を見ず、名前はいつも NULL。
 
+pub use super::times::Times;
+use super::times::stamped;
 use sake_core::end::Broken;
 use sake_num::Halves;
 use sake_save::Save;
@@ -71,27 +73,6 @@ pub enum Supplied {
     Outer(Option<u64>),
     /// 大きさと、ファイルの上の流れならファイルの時刻。
     Extent(u64, Option<Times>),
-}
-
-/// ファイルの時刻 (FILETIME)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Times {
-    /// 書いた時刻。
-    pub written: u64,
-    /// 作った時刻。
-    pub created: u64,
-    /// 触れた時刻。
-    pub accessed: u64,
-}
-
-/// 流れの STATSTG `status` に、mtime・ctime・atime の順の時刻を入れる。
-fn stamped(mut status: [u8; sake_ole32_core::stat::STATSTG], times: Times) -> [u8; sake_ole32_core::stat::STATSTG] {
-    // mtime は 16 バイト目から。
-    let words = status.as_chunks_mut::<8>().0.iter_mut().skip(2);
-    for (word, time) in words.zip([times.written, times.created, times.accessed]) {
-        *word = time.to_le_bytes();
-    }
-    status
 }
 
 impl Ask for Wanted {
