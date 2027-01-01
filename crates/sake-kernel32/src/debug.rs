@@ -20,10 +20,10 @@ use crate::codepage::{Length, read_units};
 use sake::win::kernel32::codepage::ansi;
 use sake::win::kernel32::heap::alloc_bytes;
 use sake::win::kernel32::lstr::length_of;
-use sake::win::kernel32::seh::Request;
-use sake::win::kernel32::seh::print::{Printed, Text};
-use sake::win::kernel32::seh::unwind::RAISE_SITE;
-use sake::win::kernel32::seh::vectored::List;
+use sake_kernel32_core::exception::requests::Request;
+use sake_kernel32_core::exception::print::{Printed, Text};
+use sake_kernel32_core::exception::requests::RAISE_SITE;
+use sake_kernel32_core::exception::vectored::List;
 use sake::win::{Reply, access_violation, state};
 
 /// ANSI の文字列を渡す関数の名前。
@@ -81,7 +81,7 @@ fn printed_ansi(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, length: u32) -> Resu
 ///
 /// # 契約
 /// - 拒む: メモリの経路の障害と [`printed_ansi`]・[`printed_wide`] の拒むものなら `End`
-/// - 後: 文字列を終わりの 0 まで読み、ベクタ化された例外のハンドラがあれば文字列の例外を配る求め ([`sake::win::kernel32::seh::print`])、無ければ (見るものが無い) 戻る。最後のエラーは変えない。読めないアドレスに着いたら、呼んだ位置の access violation の答え @test(sake::guests dbgstra::the_default_host_matches_windows) @test(sake::guests dbgstrw::the_default_host_matches_windows)
+/// - 後: 文字列を終わりの 0 まで読み、ベクタ化された例外のハンドラがあれば文字列の例外を配る求め ([`sake_kernel32_core::exception::print`])、無ければ (見るものが無い) 戻る。最後のエラーは変えない。読めないアドレスに着いたら、呼んだ位置の access violation の答え @test(sake::guests dbgstra::the_default_host_matches_windows) @test(sake::guests dbgstrw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Encoding) -> Result<Reply, End>)]
 fn output(ctx: &mut Ctx<'_, '_, Kernel32>, text: u32, encoding: Encoding) -> Result<Reply, End> {
     let watched = ctx.dll().vectored.following(List::Exceptions, None).is_some();

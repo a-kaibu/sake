@@ -1,11 +1,14 @@
 //! ベル、画面の保護、ポインタの加速、鍵盤の設定の要求と、拡張の一覧。値の範囲と既定は Xorg の `dix/devices.c` と
 //! `dix/dispatch.c` に合わせる。
 
+pub(super) use self::mapping::ButtonMap;
+
 use self::keys::KeyboardControl;
 use super::{Client, Code, Fail, Server};
 use crate::wire::Fields;
 
 mod keys;
+mod mapping;
 
 /// ポインタの加速。
 #[derive(Clone, Copy, Debug)]
@@ -35,11 +38,12 @@ pub(super) struct Controls {
     acceleration: Acceleration,
     saver: Saver,
     keyboard: KeyboardControl,
+    pub(super) buttons: ButtonMap,
 }
 
 impl Default for Controls {
     fn default() -> Controls {
-        Controls { acceleration: ACCELERATION, saver: SAVER, keyboard: KeyboardControl::default() }
+        Controls { acceleration: ACCELERATION, saver: SAVER, keyboard: KeyboardControl::default(), buttons: ButtonMap::default() }
     }
 }
 

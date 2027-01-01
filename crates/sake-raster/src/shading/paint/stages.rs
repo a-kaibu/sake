@@ -55,7 +55,7 @@ impl Picture {
                 slab
             })
             .collect();
-        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![slabs]), truncates: false };
+        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![slabs]), truncates: false, line: false };
         Picture { texture, bytes: Rc::new(bytes), sampler }
     }
 

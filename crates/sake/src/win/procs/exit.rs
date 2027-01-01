@@ -26,7 +26,7 @@ impl Windows {
                 Some(Shared::Section(key)) => match self.own.kernel32.objects.closed(Shared::Section(key)).map_err(state)? {
                     Closed::Open => {}
                     Closed::Last => {
-                        if let Some(unused) = self.own.kernel32.mappings.handles_closed(key)? {
+                        if let Some(unused) = self.own.kernel32.mappings.handles_closed(key).map_err(state)? {
                             mapping::release(env, &mut self.core.files, unused)?;
                         }
                     }
@@ -44,7 +44,7 @@ impl Windows {
         self.own.kernel32.waitables.owner_ended(&mut self.core.cycles, env.kernel, self.core.process, |object| holder(Shared::Timer(object)))?;
         super::super::kernel32::mutex::owner_ended(&mut self.own.kernel32.mutexes, env.kernel, |key| holder(Shared::Mutex(key)))?;
         for section in self.own.kernel32.space.allocations.values().filter_map(|allocation| allocation.section()) {
-            if let Some(unused) = self.own.kernel32.mappings.view_removed(section)? {
+            if let Some(unused) = self.own.kernel32.mappings.view_removed(section).map_err(state)? {
                 mapping::release(env, &mut self.core.files, unused)?;
             }
         }

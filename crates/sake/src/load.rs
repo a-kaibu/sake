@@ -128,31 +128,10 @@ pub(crate) fn place<A: Width, F: FnMut(&Import) -> Result<u32, End>>(
         }
     }
 
-    map_pages(env, recording, process, Pages { base, backing, pages: &pages }, copies)?;
-    // 以後はマッピングだけが実体を生かす。
-    env.kernel.release_backing(process, backing)?;
-    Ok(Placed { base: Va::new(base), patched })
-}
-
-/// `base` に置く、実体 `backing` の中身とページの権限。
-pub(crate) struct Pages<'a> {
-    /// 先頭。
-    pub base: u32,
-    /// 中身の実体 (先頭から)。
-    pub backing: kome::BackingId,
-    /// ページごとの権限。`None` のページは予約だけ。
-    pub pages: &'a [Option<Prot>],
-}
-
-/// 権限が同じページの並びごとに置き、立ったビットの `copies` のページを書くまでの写しにする。
-///
-/// # Errors
-/// 写せない。
-pub(crate) fn map_pages(env: &mut Env<'_>, recording: &crate::win::kernel32::vm::Recording, process: ProcessId, Pages { base, backing, pages }: Pages<'_>, copies: Vec<u64>) -> Result<(), End> {
     // 権限が同じページの並びごとに置く。
     let mut first = 0usize;
     while first < pages.len() {
-        let Run { prot, offset, len, next } = run_from(pages, first).ok_or(state("ページの表"))?;
+        let Run { prot, offset, len, next } = run_from(&pages, first).ok_or(state("ページの表"))?;
         let range = Region { base, len: offset }.end().map(Va::new).and_then(|at| at.range(u64::from(len))).ok_or(state("ページの範囲"))?;
         let source = match prot {
             Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },
@@ -162,7 +141,9 @@ pub(crate) fn map_pages(env: &mut Env<'_>, recording: &crate::win::kernel32::vm:
         first = next;
     }
     env.defer_copies(process, backing, base, copies);
-    Ok(())
+    // 以後はマッピングだけが実体を生かす。
+    env.kernel.release_backing(process, backing)?;
+    Ok(Placed { base: Va::new(base), patched })
 }
 
 /// 像の写像の中身。基底は同じファイルの前の像の基底 `known`、無ければ像を置ける所 (置き直せない像は望む基底)。

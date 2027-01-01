@@ -16,7 +16,7 @@ use sake_save::Save;
 use sake_winapi::alloc::Allocate;
 use sake_winapi::args::{Hbitmap, Hpalette};
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::step::{Halt, Operation, Step};
+use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::cases::GdiplusCase;
 use crate::image::calls::State;
@@ -106,17 +106,27 @@ impl Operation for CreateFromBitmap {
             let Some(found) = gdi.bitmap(Hgdi(next.bitmap)) else { return Err(Halt::Broken(lost())) };
             let (_, _, palette) = shape(found)?;
             let rows = Rows { bitmap: found, plane: next.plane };
-            let first = block.wrapping_add(next.plane.height.wrapping_sub(1).wrapping_mul(next.plane.stride));
-            let plane = Plane { stride: next.plane.stride.wrapping_neg(), scan0: first, ..next.plane };
+            let plane = bottom_up(next.plane, block);
             rows.copy(&mut state.guest, &plane)?;
-            let State { made, images, sheets, mut guest, .. } = state;
-            let Some(sheet) = sheets.add(plane, palette, true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
-            if let Some(held) = sheets.held.get_mut(&sheet) {
-                (held.block, held.flags) = (Some(block), HANDLE_FLAGS | plane.format.image_flags());
-            }
-            Ok(Step::Done(give(Shelf { made, table: images }, &mut guest, Image::of(sheet), out)?))
+            Ok(Step::Done(hold(state, (plane, palette, block), out)?))
         })
     }
+}
+
+/// 上から下の並び `plane` の絵の画素を、ブロック `block` に下の行から置く並び。
+pub(crate) const fn bottom_up(plane: Plane, block: u32) -> Plane {
+    let first = block.wrapping_add(plane.height.wrapping_sub(1).wrapping_mul(plane.stride));
+    Plane { stride: plane.stride.wrapping_neg(), scan0: first, ..plane }
+}
+
+/// GDI のビットマップの印を持つ、ブロック `block` の画素の絵を作って、ポインタを `out` へ書く。
+pub(crate) fn hold(state: State<'_>, (plane, palette, block): (Plane, Palette, u32), out: Va) -> Result<Answer, Halt> {
+    let State { made, images, sheets, mut guest, .. } = state;
+    let Some(sheet) = sheets.add(plane, palette, true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
+    if let Some(held) = sheets.held.get_mut(&sheet) {
+        (held.block, held.flags) = (Some(block), HANDLE_FLAGS | plane.format.image_flags());
+    }
+    give(Shelf { made, table: images }, &mut guest, Image::of(sheet), out)
 }
 
 /// 写す元のビットマップと、作る絵の並び。

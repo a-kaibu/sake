@@ -7,6 +7,7 @@ use sake_guestmem::region::Region;
 use sake_linux_core::uring::{Completion, Criteria, Instants, Poll, Repoll};
 use sake_process::space::Space;
 
+use super::chain::Tag;
 use super::perform::{Performed, negative};
 use super::state::{Rings, Window};
 use crate::calls::poll::seen::Seen;
@@ -67,13 +68,14 @@ pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, d
     for (number, instance) in rings.instances_mut() {
         let before = instance.timers.ended();
         instance.expire(&mut Window { space: &mut *space, number }, now)?;
+        instance.flush_posts(&mut Window { space: &mut *space, number })?;
         progressed |= instance.timers.ended() != before;
     }
     // (放した開いたものが閉じれば、ほかの待ちが起きうるので、何も起きなくなるまで繰り返す)
     loop {
         let mut happened = Vec::new();
         for (number, instance) in rings.instances() {
-            for poll in instance.polls.newest_first().filter(|poll| poll.then.is_none()) {
+            for poll in instance.polls.newest_first().filter(|poll| poll.then.is_none() || poll.orphaned) {
                 let sensed = sense(rings, (&mut *space, &mut *disk, &mut *input), poll.description, poll.events)?;
                 happened.push(((number, poll.description, poll.events), sensed.map(|sensed| sensed.happened)));
             }
@@ -84,6 +86,7 @@ pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, d
             moved |= !fired.is_empty();
             let answers: Vec<Completion> = fired.iter().filter_map(|(_, answer)| *answer).collect();
             instance.publish(&mut Window { space: &mut *space, number }, &answers, &[])?;
+            instance.flush_posts(&mut Window { space: &mut *space, number })?;
             for (poll, _) in fired {
                 if poll.held {
                     disk.files.unhold(poll.description).map_err(crate::run::broken)?;
@@ -100,7 +103,7 @@ pub(crate) fn settle<R: Region, S: Store, I: Input>(rings: &mut Rings, (space, d
 impl Rings {
     /// 待っている時間切れか要求があるか。
     pub(crate) fn waiting(&self) -> bool {
-        self.instances().any(|(_, instance)| !instance.timers.is_empty() || !instance.polls.is_empty())
+        self.instances().any(|(_, instance)| !instance.timers.is_empty() || !instance.polls.is_empty() || !instance.ready.is_empty())
     }
 }
 
@@ -128,7 +131,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていなければ EBADF、待てないもので何も起きていなければ EINVAL。epoll は扱わない使い方
     /// - 後: 起きた旗の答えか、記述子を閉じても開いたものを持って待つ @test(uring::rings_poll_like_linux)
-    pub(super) fn ring_poll(&mut self, number: u64, fd: i32, events: u16, (user_data, quiet): (u64, bool)) -> Result<Performed, Failure> {
+    pub(super) fn ring_poll(&mut self, number: u64, fd: i32, events: u16, tag: Tag) -> Result<Performed, Failure> {
         let Ok(description) = self.disk.files.description_number(fd) else { return Ok(Performed::answered(negative(Errno::BadDescriptor))) };
         // (自分の輪を持てば、輪が片付かない)
         let held = self.disk.files.ring_of(fd) != Ok(number);
@@ -141,7 +144,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if waits {
             let thread = self.number;
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
-            instance.polls.arm(Poll { user_data, events, description, held, quiet, thread, then: None });
+            instance.polls.arm(Poll { user_data: tag.user_data, events, description, held, quiet: tag.quiet, chain: tag.chain, thread, orphaned: false, then: None });
             return Ok(Performed::Armed);
         }
         let result = if sensed.happened == 0 { negative(Errno::Invalid) } else { sensed.happened.into() };

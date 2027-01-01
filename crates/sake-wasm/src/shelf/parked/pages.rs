@@ -7,12 +7,16 @@ use sake_guestmem::PageOf;
 use sake_guestmem::backing::{Backing, Generation};
 use sake_isa::Address;
 use sake_ordered::BTreeMap;
+use smallvec::SmallVec;
 
-use crate::abi::Span;
+use crate::abi::{Span, Spans};
 
-/// ブロックが占める頁の内容。
+/// 一頁のバイト数。
+const PAGE_LEN: usize = 1 << sake_guestmem::PAGE_BITS;
+
+/// ブロックが占める頁の内容。ほとんどのブロックは二頁までに収まるので、その分は自分で持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Image(Vec<Arc<[u8]>>);
+pub(crate) struct Image(SmallVec<[Arc<[u8]>; 2]>);
 
 /// 読んだ頁の内容。
 pub(crate) struct Pages<P> {
@@ -29,6 +33,22 @@ impl<P: Ord + Copy> Pages<P> {
         Pages { shared: BTreeMap::new(), seen: BTreeMap::new() }
     }
 
+    /// `spans` の全ての範囲が占める頁を、範囲の順に命令として読んだ内容。
+    ///
+    /// # 契約
+    /// - 拒む: 占める頁のどれかを命令として読めなければ `None`
+    /// - 後: 各範囲の [`Pages::read`] を範囲の順に並べた内容 @test(a_block_returns_only_to_memory_with_the_same_pages)
+    pub(crate) fn read_all<A: Address, B: Backing<A, P>>(&mut self, bus: &mut B, spans: Spans<A>) -> Option<Image>
+    where
+        P: PageOf<A>,
+    {
+        let mut image = SmallVec::new();
+        for span in spans.iter() {
+            image.extend(self.read(bus, span)?.0);
+        }
+        Some(Image(image))
+    }
+
     /// `span` の命令が占める頁を、命令として読んだ内容。
     ///
     /// # 契約
@@ -43,7 +63,7 @@ impl<P: Ord + Copy> Pages<P> {
         // 頁の先頭は、番地の型の端で回して offset だけ前。
         let first = span.start.plus(0u64.wrapping_sub(offset));
         let count = offset.saturating_add(u64::from(span.bytes.saturating_sub(1))).checked_div(size)?.saturating_add(1);
-        let mut image = Vec::new();
+        let mut image = SmallVec::new();
         for index in 0..count {
             let at = first.plus(index.saturating_mul(size));
             let page = P::holding(at);
@@ -51,7 +71,7 @@ impl<P: Ord + Copy> Pages<P> {
             let content = match self.seen.get(&page) {
                 Some((known, content)) if *known == generation => Arc::clone(content),
                 Some(_) | None => {
-                    let mut bytes = vec![0u8; usize::try_from(size).ok()?];
+                    let mut bytes = [0u8; PAGE_LEN];
                     bus.fetch(at, &mut bytes).ok()?;
                     let content = self.share(&bytes);
                     self.seen.insert(page, (generation, Arc::clone(&content)));

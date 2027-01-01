@@ -188,21 +188,24 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
 ///
 /// # 契約
 /// - 拒む: DC を作れないか、comctl32 に入口が無いか、送っている列が無ければ `End`
-/// - 後: ImageList_Draw を ILD_TRANSPARENT で呼ぶ @test(sake::guests listshow::the_default_host_matches_windows)
+/// - 後: ImageList_Draw を ILD_TRANSPARENT (選んだ項目は ILD_SELECTED も) で呼ぶ @test(sake::guests listshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn picture(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, picture: Picture) -> Result<Reply, End> {
-    let Picture { window, images, index, x, y } = picture;
+    let Picture { window, images, index, x, y, selected } = picture;
     let handle = crate::needs::window_dc(ctx, window, None)?;
     let target = crate::needs::api_gate(ctx, Dll::Comctl32, "ImageList_Draw")?;
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     sequence.sent = Some(Sent { check: Check::Nothing, fixed: None, lent: Some(Lent::Dc(handle)) });
-    let words = [images, index, handle.0, x.cast_unsigned(), y.cast_unsigned(), TRANSPARENT];
+    let style = if selected { TRANSPARENT | SELECTED } else { TRANSPARENT };
+    let words = [images, index, handle.0, x.cast_unsigned(), y.cast_unsigned(), style];
     let args = words.into_iter().map(Arg::Value).collect();
     Ok(Reply::Call(Callback { target, args, then: UserThen::Sequence.then() }))
 }
 
 /// ILD_TRANSPARENT。
 const TRANSPARENT: u32 = 1;
+/// ILD_SELECTED。
+const SELECTED: u32 = 4;
 
 /// WM_ACTIVATE の wParam の、最小化したウィンドウの印 (Windows 実機 guest/minimize.golden)。
 const ACTIVATE_MINIMIZED: u32 = 0x0020_0000;

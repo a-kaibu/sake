@@ -21,3 +21,12 @@ fn the_screen_answers_as_on_macos() {
     }
     assert_eq!(written.lines().count(), 9, "{written}");
 }
+
+/// 画面を覆う窓を作って中身を入れ、一番前に出す (kikizake の `mac/objc/appkit-screen-cover.m` と同じ源)。
+#[test]
+fn a_covering_window_answers_as_on_macos() {
+    let (end, out) = runs::execute(&build("appkit-screen-cover", false), b"/private/tmp/a", &[b"a"], &[]);
+    assert_eq!(end, End::Exited(0), "{}", String::from_utf8_lossy(&out));
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac/golden/appkit-screen-cover.stdout");
+    assert_eq!(String::from_utf8(out).unwrap(), std::fs::read_to_string(golden).unwrap_or_default());
+}

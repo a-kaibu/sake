@@ -3,7 +3,7 @@
 //! マッピングそのものの記録は kome にあり、ここからは [`Mapper`] の口だけで触る。試験は偽の [`Mapper`] を使い、
 //! 資源が尽きる場面を差し込む。
 
-use kome::{Prot, Resource};
+use kome::{BackingId, ProcessId, Prot, Resource};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_core::end::Broken;
@@ -11,6 +11,7 @@ use sake_winapi::step::Halt;
 
 use super::marks::Marks;
 use super::regions::{self, Region};
+use super::views::Source;
 use crate::cases::Kernel32Case;
 use crate::sync::{SectionKey, ViewKind};
 
@@ -27,7 +28,7 @@ pub(crate) mod tests;
 mod proofs;
 
 /// 覚えとマッピングが食い違った (内部の障害)。
-const fn broken(what: &'static str) -> Halt {
+pub(crate) const fn broken(what: &'static str) -> Halt {
     Halt::Broken(Broken::State(what))
 }
 
@@ -87,6 +88,24 @@ pub trait Mapper {
     /// # Errors
     /// kome の失敗。資源が尽きれば `Ok(Err(資源))`。
     fn protect(&mut self, region: Region, prot: Prot) -> Result<Result<(), Resource>, Halt>;
+
+    /// プロセス `process` の `region` に、実体 `source` を見せる。
+    ///
+    /// # Errors
+    /// kome の失敗。資源が尽きれば `Ok(Err(資源))`。
+    fn show(&mut self, process: ProcessId, region: Region, source: Source, prot: Prot) -> Result<Result<(), Resource>, Halt>;
+
+    /// プロセス `process` の `region` のマッピングを外す (実体を差し替える途中の一手)。
+    ///
+    /// # Errors
+    /// kome の失敗。
+    fn uncover(&mut self, process: ProcessId, region: Region) -> Result<(), Halt>;
+
+    /// ページ `page` の見せている実体。予約だけなら `None`。
+    ///
+    /// # Errors
+    /// 何も置かれていないページ。
+    fn shown(&mut self, page: u32) -> Result<Option<BackingId>, Halt>;
 
     /// `at` から `end` の手前で、まだ書いていない写しのページかどうかと、その並びの終わり。
     fn unwritten(&mut self, at: u32, end: u32) -> (bool, u32);

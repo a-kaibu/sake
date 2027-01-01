@@ -4,13 +4,20 @@
 //! - 文字は行の高さの真ん中。初めの列の文字は像の右端 (像が無ければ左端) から 4 画素、他の列は左寄せなら列の左端から 6、右寄せなら
 //!   右端から 6 画素の内側。
 //! - 像は初めの列の左端から 2 画素、行の高さの真ん中。
+//! - フォーカスの無い一覧は、LVS_SHOWSELALWAYS なら選んだ項目の文字の後ろ (LVIR_SELECTBOUNDS の像の右) を COLOR_3DFACE で塗り、
+//!   他は選びを描かない。
+//! - フォーカスのある一覧の選んだ項目は、同じ矩形を COLOR_HIGHLIGHT で塗り、文字を COLOR_HIGHLIGHTTEXT で描く。像は
+//!   ILD_SELECTED で描く。フォーカスの項目は同じ矩形を点線で囲む (選んでいない項目は塗らない)。
 
 use sake_gdi32_core::look::Smoothing;
 use sake_geom::{Point, Size};
-use sake_num::{Absent, OrAbsent};
+use sake_raster::gdi::region::Area;
+use sake_num::{Absent, Clamped, OrAbsent};
 
+use super::label::Label;
 use super::rows::ASKED_IMAGE;
 use super::state::ListView;
+use super::{FOCUSED, SELECTED};
 use crate::cases::User32Case;
 use crate::look::{Draw, Ink};
 use crate::color::Color;
@@ -37,13 +44,28 @@ pub struct Cell {
     pub column: u32,
 }
 
-/// クライアントの高さ `height` の一覧が描く枡を、描く順に。
+/// 一覧を描くときの様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Painting {
+    /// クライアントの高さ。
+    pub height: u32,
+    /// 一覧にフォーカスがあるか。
+    pub focused: bool,
+    /// LVS_SHOWSELALWAYS。
+    pub keeps_selection: bool,
+}
+
+/// 一覧が描く枡を、描く順に。
 ///
 /// # 契約
-/// - 拒む: 親に像の番号を問う項目、選びかフォーカスのある項目、並べ替えた列の順、罫線は描き方を測っていないので `VisibleControlRepaint` @test(only_plain_rows_are_painted)
+/// - 拒む: 親に像の番号を問う項目、行全体を選ぶ一覧の描く選びと点線、他の状態の項目、並べ替えた列の順、罫線は描き方を測っていないので `VisibleControlRepaint` @test(only_plain_rows_are_painted)
 /// - 後: 先頭の行から、上の端がクライアントに入る行の全ての列 @test(the_cells_of_the_visible_rows) @test(sake::guests listshow::the_default_host_matches_windows)
-pub fn cells(list: &ListView, height: u32) -> Result<Vec<Cell>, User32Case> {
-    let plain = list.rows.iter().all(|row| row.image != ASKED_IMAGE) && list.order.leads_with_the_first() && !list.extended.gridlines() && list.rows.iter().all(|row| row.state == 0);
+pub fn cells(list: &ListView, painting: Painting) -> Result<Vec<Cell>, User32Case> {
+    let Painting { height, focused, keeps_selection } = painting;
+    let plain = list.rows.iter().all(|row| row.image != ASKED_IMAGE) && list.order.leads_with_the_first() && !list.extended.gridlines() && list.rows.iter().all(|row| {
+        let shown = (focused || keeps_selection) && row.state & SELECTED != 0 || focused && row.state & FOCUSED != 0;
+        row.state & !(SELECTED | FOCUSED) == 0 && !(shown && list.extended.full_row())
+    });
     if !plain {
         return Err(User32Case::VisibleControlRepaint);
     }
@@ -77,6 +99,21 @@ pub struct Place {
     pub row: u32,
     /// 初めの列の像の大きさ (像の無い一覧と他の列は 0)。
     pub icon: Size<u32>,
+    /// 初めの列の選びの描き方。
+    pub mark: Mark,
+    /// 初めの列を点線で囲むか。
+    pub caret: bool,
+}
+
+/// 選びの描き方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    /// 描かない。
+    Plain,
+    /// フォーカスの無い一覧に残す選び。
+    Kept,
+    /// フォーカスのある一覧の選び。
+    Lit,
 }
 
 impl ListView {
@@ -85,7 +122,7 @@ impl ListView {
     /// # 契約
     /// - 後: 列の左端は前の列の幅の和、上の端は行の上の端 @test(the_cells_of_the_visible_rows)
     #[must_use]
-    pub fn place(&self, cell: Cell, height: u32) -> Option<Place> {
+    pub fn place(&self, cell: Cell, Painting { height, focused, keeps_selection }: Painting) -> Option<Place> {
         let at = usize::try_from(cell.column).ok()?;
         let column = self.columns.get(at)?;
         let left = self.columns.iter().take(at).fold(0_i64, |sum, column| sum.saturating_add(i64::from(column.width)));
@@ -95,7 +132,14 @@ impl ListView {
             Some(icon) if first => Size { width: icon.width, height: icon.height },
             _ => Size { width: 0, height: 0 },
         };
-        Some(Place { left, width: column.width, top, first, format: column.format, row: self.line, icon })
+        let selected = first && self.row(cell.item).is_some_and(|row| row.state & SELECTED != 0);
+        let caret = first && focused && self.row(cell.item).is_some_and(|row| row.state & FOCUSED != 0);
+        let mark = match (selected, focused, keeps_selection) {
+            (true, true, _) => Mark::Lit,
+            (true, false, true) => Mark::Kept,
+            _ => Mark::Plain,
+        };
+        Some(Place { left, width: column.width, top, first, format: column.format, row: self.line, icon, mark, caret })
     }
 }
 
@@ -113,16 +157,31 @@ pub fn image_at(place: Place) -> Option<Point<i64>> {
     (place.icon.width != 0).then(|| Point { x: place.left.saturating_add(IMAGE), y: centred(place, place.icon.height) })
 }
 
-/// 大きさ `extent` の ANSI の文字 `text` を枡 `place` に描くもの。空の文字は何も描かない。
+/// 大きさ `extent` の ANSI の文字 `text` を枡 `place` に描くもの。選びは文字の後ろに塗る。
 ///
 /// # 契約
 /// - 拒む: 左寄せと右寄せの他の書式と、列の内側に入らない文字は省き方を測っていないので `VisibleControlRepaint` @test(a_text_stays_inside_its_column)
-/// - 後: 行の真ん中の、寄せた位置の COLOR_WINDOWTEXT の文字 @test(a_text_stays_inside_its_column) @test(sake::guests listshow::the_default_host_matches_windows)
+/// - 後: 選んだ枡の面とフォーカスの点線、行の真ん中の、寄せた位置の文字 (空の文字は描かない) @test(a_text_stays_inside_its_column) @test(a_chosen_cell_is_filled_behind_the_text) @test(sake::guests listshow::the_default_host_matches_windows)
 pub fn cell_ops<B>(place: Place, text: Vec<u8>, extent: Size<u32>) -> Result<Vec<Draw<B>>, User32Case> {
-    if text.is_empty() {
-        return Ok(Vec::new());
+    let Place { left, width, top, first, format, icon, row, mark, caret } = place;
+    let mut draws = Vec::new();
+    if mark != Mark::Plain || caret {
+        let label = Label { text: i32::clamped(extent.width), column: width, icon: icon.width };
+        let (from, to) = (i64::from(label.start()), i64::from(label.right()));
+        let area = Area { left: left.saturating_add(from), top, right: left.saturating_add(to), bottom: top.saturating_add(i64::from(row)) };
+        match mark {
+            Mark::Plain => {}
+            Mark::Kept => draws.push(Draw::Fill(area, Ink::System(Color::Face3d))),
+            Mark::Lit => draws.push(Draw::Fill(area, Ink::System(Color::Highlight))),
+        }
+        if caret {
+            // 点線は下の色との排他的論理和なので、白で描く (COLOR_WINDOW の上は黒、COLOR_HIGHLIGHT の上は橙になる)。
+            draws.push(Draw::Dots(area, Ink::System(Color::HighlightText)));
+        }
     }
-    let Place { left, width, first, format, icon, .. } = place;
+    if text.is_empty() {
+        return Ok(draws);
+    }
     let (width, wide) = (i64::from(width), i64::from(extent.width));
     let start = if first { FIRST.saturating_add(i64::from(icon.width)) } else { MARGIN };
     let room = width.saturating_sub(start).saturating_sub(MARGIN);
@@ -130,7 +189,9 @@ pub fn cell_ops<B>(place: Place, text: Vec<u8>, extent: Size<u32>) -> Result<Vec
         return Err(User32Case::VisibleControlRepaint);
     }
     let x = if format == RIGHT { left.saturating_add(width).saturating_sub(MARGIN).saturating_sub(wide) } else { left.saturating_add(start) };
-    Ok(vec![Draw::Text(Point { x, y: centred(place, extent.height) }, text, Ink::System(Color::WindowText), Smoothing::Font)])
+    let ink = if mark == Mark::Lit { Color::HighlightText } else { Color::WindowText };
+    draws.push(Draw::Text(Point { x, y: centred(place, extent.height) }, text, Ink::System(ink), Smoothing::Font));
+    Ok(draws)
 }
 
 impl super::scroll::View {

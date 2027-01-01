@@ -246,7 +246,8 @@ CreateBitmapFromMemory で作った 2×2 の 8bppGray を左右 1 列ずつロ�
 - 初期化は一度だけ (二度目は WRONGSTATE)。断られた初期化は数えない。メモリは写さず、IStream は参照を一つ持って位置を分け合い、一部の流れは
   自分の位置を持つ。初期化の前の Read・Write・Seek・Stat・Commit は NOTINITIALIZED
 - Revert・LockRegion・UnlockRegion・Clone・CopyTo・SetSize は、初期化の前でも引数が NULL でも E_NOTIMPL。Commit は S_OK。Stat は旗を見ず、
-  種類と大きさだけを書く。ファイルの上の流れだけは時刻も書く
+  種類と大きさだけを書く。ファイルの上の流れだけは時刻も書く (mtime・ctime・atime にファイルの書いた・作った・触れた時刻。一部の流れも同じ。
+  guest/wicsttime.golden)
 - メモリの Seek は、負か 2^32 以上なら 0x80070216、終わりより先なら E_INVALIDARG。一部の流れは、終わりより先なら 0x88982F05
 - 一部の流れの始まりと大きさは、元の流れに在るかを見ずに受け取る。読み書きのたびに元の流れの今の大きさで在る分を計り直す。在る分が頼んだ大きさより
   少ないとき、終わりからの Seek は移動量によらず在る分の終わりへ動く。Write は頼んだ大きさまで書け、元の流れを伸ばす

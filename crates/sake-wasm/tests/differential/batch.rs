@@ -6,7 +6,7 @@ use sake_cpu::Reg;
 use sake_cpu::exec::Bus;
 use sake_wasm::region::Regions;
 use sake_wasm::TargetProfile;
-use sake_wasm::abi::{Run, Running, Span, Watch};
+use sake_wasm::abi::{Run, Running, Span, Spans, Watch};
 use sake_wasm::batch::{Batch, export_name};
 use sake_wasm::compiler::Compiler;
 use sake_wasm::dispatch::{BATCH_MOST, Chain, Engine, Loader, Limits, Translator};
@@ -92,7 +92,7 @@ fn a_batch_runs_each_block_like_its_own_module() {
         let (mut ram, mut cpu) = program(bytes);
         ram.store(DATA + 4, &7u32.to_le_bytes()).unwrap();
         let watch = Watch::new(&[(sake_guestmem::Page::of(CODE), ram.generation_of(CODE))]).unwrap();
-        let code = Running { span: Span { start: CODE, bytes: block.bytes }, watch };
+        let code = Running { span: Spans::one(Span { start: CODE, bytes: block.bytes }), watch };
         let budget = u64::try_from(block.insts).unwrap();
         for base in [DATA, 0] {
             cpu.set_reg(Reg::Ebp, base);

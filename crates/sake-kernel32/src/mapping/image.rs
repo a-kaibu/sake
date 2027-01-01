@@ -42,7 +42,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, file: &
 
 /// 像を基底へ再配置して、写像の表に入れる。
 fn recorded<A: Width>(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, image: Image<A>, path: FoldedPath) -> Result<Answered, End> {
-    let known = ctx.dll().mappings.image_bases.get(&path).copied();
+    let known = ctx.dll().mappings.image_base(&path);
     let process = ctx.process();
     let (base, contents, pages) = sake::load::section_image(ctx.env(), process, image, known)?;
     let len = u32::try_from(contents.len()).map_err(|_| state("像の大きさ"))?;
@@ -57,6 +57,6 @@ fn recorded<A: Width>(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, image:
     section.file = Some(path.clone());
     section.image = Some(ImagePages { base, pages: pages.into_iter().map(|page| page.map(PageRights::of)).collect() });
     ctx.parts().1.files.image(key.number(), path.clone());
-    ctx.dll_mut().mappings.image_bases.insert(path, base);
+    ctx.dll_mut().mappings.remember_base(path, base);
     Ok(Answered { value: handle.0, error: WinError::SUCCESS })
 }

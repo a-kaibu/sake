@@ -15,16 +15,18 @@ pub(in crate::win) use self::maps::Maps;
 pub use crate::win::step::ended;
 use crate::win::args::{DataLength, Number, Protection as Wanted};
 use kome::{BackingOffset, GuestRange, MapSource, Prot, ProcessId, Resource};
-use sake_kernel32_core::memory::alloc::{AllocKind, Kind, alloc_kind};
-use sake_kernel32_core::memory::regions;
+use sake_kernel32_core::memory::regions::{self, Region};
 use sake_kernel32_core::memory::space::calls::Asked;
 use sake_kernel32_core::memory::space::take::{Reserving, Taken};
 use sake_kernel32_core::memory::space::Vm;
+use sake_kernel32_core::memory::views::Views;
 use sake_winapi::step::Halt;
 use sake_geom::Span;
 use sake_kernel32_core::memory::pages::Pages;
 
 use crate::end::{End, or_limit};
+use crate::host::FoldedPath;
+use crate::win::kernel32::mapping;
 use crate::guest::{PAGE, PageLen, Va, align_up};
 use crate::load::Placed;
 use crate::pe::{Image, Import, Width};
@@ -120,6 +122,16 @@ impl Windows {
         let kernel32 = &mut self.own.kernel32;
         let mut maps = Maps::new(env, self.core.process, &mut kernel32.usage);
         act(&mut Vm { space: &mut kernel32.space, mapper: &mut maps }).map_err(|halt| ended(api, halt))
+    }
+
+    /// [`Windows::with_vm`] と同じで、写像の表と他のプロセスの覚えも借りる。
+    fn with_views<T>(&mut self, env: &mut Env<'_>, api: &'static str, act: impl FnOnce(&mut Views<'_, FoldedPath>) -> Result<T, Halt>) -> Result<T, End> {
+        let kernel32 = &mut self.own.kernel32;
+        let process = self.core.process;
+        let mut maps = Maps::new(env, process, &mut kernel32.usage);
+        let others = self.procs.parked.iter().map(|(&process, parked)| (process, &parked.own.kernel32.space)).collect();
+        let vm = Vm { space: &mut kernel32.space, mapper: &mut maps };
+        act(&mut Views { vm, sections: &mut kernel32.mappings, process, others }).map_err(|halt| ended(api, halt))
     }
 
     pub(in crate::win) fn allocated_bytes(&self) -> u32 {
@@ -221,13 +233,7 @@ impl Windows {
     /// kome の失敗か、測っていない使い方。
     pub fn virtual_alloc(&mut self, env: &mut Env<'_>, addr: Va, size: DataLength, kind: Number, protect_value: Wanted) -> Result<Result<u32, WinError>, End> {
         let asked = Asked { addr: addr.get(), size: size.0, kind: kind.0, protect: protect_value.0 };
-        if let Kind::Valid(AllocKind::Commit, _) = alloc_kind(asked.kind)
-            && asked.addr != 0
-            && let Some(found) = self.view_at(asked.addr)
-        {
-            return self.commit_view(env, found, asked.addr, asked.size, asked.protect);
-        }
-        self.with_vm(env, API_ALLOC, |vm| vm.virtual_alloc(asked))
+        self.with_views(env, API_ALLOC, |views| views.virtual_alloc(asked))
     }
 
     /// `VirtualProtect`。前の権限を返し、断る時は前の権限に書く値を添える。
@@ -235,11 +241,7 @@ impl Windows {
     /// # Errors
     /// kome の失敗か、測っていない使い方。
     pub fn virtual_protect(&mut self, env: &mut Env<'_>, addr: Va, size: DataLength, protect_value: Wanted) -> Result<Result<u32, (WinError, u32)>, End> {
-        let (addr, size, value) = (addr.get(), size.0, protect_value.0);
-        if let Some(found) = self.view_at(addr) {
-            return self.protect_view(env, found, addr, size, value);
-        }
-        self.with_vm(env, API_PROTECT, |vm| vm.virtual_protect(Span { start: addr, len: size }, value))
+        self.with_views(env, API_PROTECT, |views| views.virtual_protect(Span { start: addr.get(), len: size.0 }, protect_value.0))
     }
 
     /// `VirtualFree`。
@@ -247,25 +249,35 @@ impl Windows {
     /// # Errors
     /// kome の失敗か、測っていない使い方。
     pub fn virtual_free(&mut self, env: &mut Env<'_>, addr: Va, size: DataLength, kind: Number) -> Result<Result<(), WinError>, End> {
-        let (addr, size, kind) = (addr.get(), size.0, kind.0);
-        if kind == MEM_RELEASE
-            && size == 0
-            && let Some(view) = self.own.kernel32.space.allocations.get(&addr).and_then(|allocation| allocation.mapped_view())
-        {
-            return Ok(Err(self.free_view(addr, view, addr, true)?));
+        self.with_views(env, API_FREE, |views| views.virtual_free(Span { start: addr.get(), len: size.0 }, kind.0))
+    }
+
+    /// 見え方 `view` を `len` バイト、`base` (0 なら空きを探す) へ置く ([`Views::place`])。
+    ///
+    /// # Errors
+    /// kome の失敗か、測っていない使い方。
+    pub(in crate::win) fn map_view(&mut self, env: &mut Env<'_>, api: &'static str, view: View, len: u32, base: Va) -> Result<Result<u32, WinError>, End> {
+        self.with_views(env, api, |views| views.place(view, Region { base: base.get(), len }))
+    }
+
+    /// `addr` を含む見え方を外し、使われなくなった写像の実体を放す ([`Views::unmap`])。
+    ///
+    /// # Errors
+    /// kome の失敗か、測っていない使い方。
+    pub fn unmap_view(&mut self, env: &mut Env<'_>, addr: u32) -> Result<Result<(), WinError>, End> {
+        match self.with_views(env, "UnmapViewOfFile", |views| views.unmap(addr))? {
+            Ok(unused) => {
+                if let Some(unused) = unused {
+                    mapping::release(env, &mut self.core.files, unused)?;
+                }
+                Ok(Ok(()))
+            }
+            Err(error) => Ok(Err(error)),
         }
-        if kind == MEM_DECOMMIT
-            && let Some((base, _, view)) = self.view_at(addr)
-        {
-            return Ok(Err(self.free_view(base, view, addr, false)?));
-        }
-        self.with_vm(env, API_FREE, |vm| vm.virtual_free(Span { start: addr, len: size }, kind))
     }
 }
 
-mod image_view;
 mod maps;
-mod view;
 
 #[cfg(test)]
 mod tests {

@@ -62,11 +62,19 @@ pub(super) const WM_GETFONT: u32 = 0x0031;
 pub(super) const WS_EX_NOPARENTNOTIFY: u32 = 0x0004;
 /// PSPCB_CREATE。
 pub(super) const PSPCB_CREATE: u32 = 2;
+/// TCM_SETIMAGELIST。
+pub(super) const TCM_SETIMAGELIST: u32 = 0x1303;
+/// ILC_COLOR32 | ILC_MASK。
+pub(super) const PAGE_ICONS: u32 = 0x0021;
+/// PSP_USEHICON。
+pub(super) const PSP_USEHICON: u32 = 0x0002;
 /// TCM_INSERTITEMA。
 pub(super) const TCM_INSERTITEMA: u32 = 0x1307;
 pub(super) const TCM_INSERTITEMW: u32 = 0x133E;
 /// TCIF_TEXT。
 pub(super) const TCIF_TEXT: u32 = 0x0001;
+/// TCIF_IMAGE。
+pub(super) const TCIF_IMAGE: u32 = 0x0002;
 /// WM_NOTIFY。
 pub(super) const WM_NOTIFY: u32 = 0x004E;
 /// PSN_SETACTIVE。

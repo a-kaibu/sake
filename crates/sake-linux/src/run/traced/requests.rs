@@ -60,8 +60,7 @@ impl<M: Machine> Processes<M> {
         let Tracing { request, thread, address, data } = asked;
         let caller = task.process.number();
         // (番号の意味は、呼んだプロセスの CPU の形で決まる)
-        let Some(layout) = M::ABI.layout() else { return Ok(Err(Case::Trace)) };
-        let wanted = Request::numbered(layout, request);
+        let wanted = Request::numbered(M::ABI.layout(), request);
         if wanted == Some(Request::TraceMe) {
             return Ok(self.trace_me(task, spaces));
         }

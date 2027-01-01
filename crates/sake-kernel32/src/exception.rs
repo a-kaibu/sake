@@ -1,5 +1,5 @@
 //! 未処理の例外の関数 (kernel32 の `SetUnhandledExceptionFilter`・`UnhandledExceptionFilter`) と、ベクタ化されたハンドラの登録
-//! (`AddVectoredExceptionHandler`・`AddVectoredContinueHandler` と取り外し。[`crate::win::kernel32::seh::vectored`])。
+//! (`AddVectoredExceptionHandler`・`AddVectoredContinueHandler` と取り外し。[`sake_kernel32_core::exception::vectored`])。
 //!
 //! 置いた関数を覚え、前の関数を返す (初めは NULL)。関数が置いてあるときに例外がどのハンドラにも
 //! 処理されなければ、配送がその関数を呼んで続きを決める ([`crate::win::kernel32::seh`]、guest/modules.golden・

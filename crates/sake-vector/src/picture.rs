@@ -168,7 +168,7 @@ impl Drawing {
     /// - 拒む: 16.16 で歩けない位置は `WideSampling`、色を 1 バイトずつ持たない形式は `UnpaintedFormat`
     /// - 後: 置く先から画素への逆の行列を、16.16 の歩きにした引き方。逆の行列が無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
     pub fn picture(self, canvas: &Canvas, placed: &Placed, taken: &Taken) -> Result<Option<Picture>, Refusal> {
-        if self.image.format().order().is_none() {
+        if self.image.format().read_order().is_none() {
             return Err(Refusal::UnpaintedFormat);
         }
         let Some(back) = back(canvas.matrix, taken) else { return Ok(None) };

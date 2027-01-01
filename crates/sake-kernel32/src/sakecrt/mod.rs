@@ -11,7 +11,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::seh::unwind::{raise_status, report_failure};
+use sake::win::kernel32::seh::{failing, raising};
 use sake::win::{Reply, state};
 
 use sake::win::kernel32::{park::benches, sync::critical};
@@ -39,8 +39,8 @@ pub static APIS: [Api; 11] = [
     api!(Sake, "ParkMatching", pure(benches) park_matching),
     api!(Sake, "ParkWait", step(benches) ParkWait),
     api!(Sake, "ParkWake", pure(benches) park_wake),
-    api!(Sake, "RaiseStatus", portable raise_status),
-    api!(Sake, "ReportFailure", portable report_failure),
+    api!(Sake, "RaiseStatus", portable raising),
+    api!(Sake, "ReportFailure", portable failing),
     api!(Sake, "TlsExpand", portable tls_expand),
     api!(Sake, "WaitRefusal", wait_refusal),
 ];

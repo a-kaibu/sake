@@ -145,14 +145,14 @@ impl Screen {
     /// パネルを除いて、出ている一番前の窓の中身の部品。
     #[must_use]
     pub fn main_content(&self) -> Option<u64> {
-        let mut front: Option<(u32, u64)> = None;
+        let mut front: Option<((i64, u32), u64)> = None;
         for (&at, window) in &self.windows {
             let above = match front {
-                Some((raised, _)) => window.raised > raised,
+                Some((depth, _)) => window.depth() > depth,
                 None => true,
             };
             if window.visible && !self.is_panel(at) && above {
-                front = Some((window.raised, window.content));
+                front = Some((window.depth(), window.content));
             }
         }
         front.map(|(_, content)| content)
