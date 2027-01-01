@@ -91,7 +91,8 @@ static void begin_block(void) {
 
 static D3DXHANDLE end_block(const char *what) {
     D3DXHANDLE block = METHOD(effect, 74, ENDED)(effect);
-    handle(what, block);
+    /* ハンドルの番地はヒープしだいなので、NULL でないかだけを書く。 */
+    line(what, block != NULL);
     return block;
 }
 
@@ -204,7 +205,7 @@ static void edges(void) {
     begin_block();
     set_float("one", 100);
     set_value("v", 200, 16);
-    said("SetValue v1", METHOD(effect, 78, RAW)(effect, named("v"), &one, 16, 4));
+    said("SetValue v1", METHOD(effect, 78, RAW)(effect, named("v"), &one, 4, 16));
     set_float("one", 101);
     a = end_block("a");
     apply("a", a);
@@ -364,11 +365,13 @@ static void what_is_kept(void) {
     int i;
     for (i = 0; i < 16; i++) data[i] = 701.0f + i;
     set_value("v", 100, 16);
-    said("SetRawValue 32 8", METHOD(effect, 78, RAW)(effect, named("v"), data, 32, 8));
+    said("SetRawValue 8 32", METHOD(effect, 78, RAW)(effect, named("v"), data, 8, 32));
     whole_v("direct");
     set_value("v", 100, 16);
     begin_block();
-    said("SetRawValue 32 8", METHOD(effect, 78, RAW)(effect, named("v"), data, 32, 8));
+    /* 記録した SetRawValue は、位置と長さを入れ替えて適用される。 */
+    said("SetRawValue 8 32", METHOD(effect, 78, RAW)(effect, named("v"), data, 8, 32));
+    said("SetRawValue 0 16", METHOD(effect, 78, RAW)(effect, named("v"), data, 0, 16));
     block = end_block("raw");
     for (i = 0; i < 16; i++) data[i] = 801.0f + i;
     apply("raw", block);
