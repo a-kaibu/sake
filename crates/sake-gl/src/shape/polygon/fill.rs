@@ -177,7 +177,7 @@ impl Painter<'_> {
         for (at, ((from, to), lift)) in edges.iter().zip(edges.iter().cycle().skip(1)).zip(lifts).enumerate().filter(|(_, ((from, _), _))| from.edge) {
             let back = |corner: &Corner| Corner { color: zip(corner.color, scales, |color, scale| color / scale), ..*corner };
             if self.sample.is_some() {
-                self.ribbon([*from, *to]);
+                self.strand([*from, *to], false);
             } else if looped && !self.has(Cap::Fog) {
                 self.segment([*from, *to], at == 0, lift);
             } else if looped || !thick {

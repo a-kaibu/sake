@@ -6,7 +6,6 @@ use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
 use crate::frame::indexed;
 use crate::frame::pen::{Distance, Fragment, Rounding, Figure};
-use crate::light::Scales;
 use crate::names::{DestFactor, HintMode, HintTarget, SourceFactor};
 use crate::number::{narrow, octet, unsigned};
 use crate::shape::corner::{Corner, within_planes, within_view};
@@ -99,9 +98,7 @@ impl Painter<'_> {
             cut
         };
         if self.sample.is_some() {
-            // 平らな線は終わりの端の色。
-            let ends = [first, second].map(|corner| Corner { color: self.fogged(&if flat { Corner { color: second.color, ..corner } } else { corner }), ..corner });
-            self.ribbon(ends);
+            self.strand([first, second], flat);
             return;
         }
         let colors = [self.fogged(&first), self.fogged(&second)];
@@ -226,14 +223,6 @@ impl Painter<'_> {
                 }
             }
         }
-    }
-
-    /// 滑らかな形の色に掛ける、成分の倍率。
-    ///
-    /// # 契約
-    /// - 後: 番号の形式では 1 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
-    pub(super) fn scales(&self) -> [f32; 4] {
-        Scales::drawn(self.format).get()
     }
 
     /// 細い滑らかな線の速い道を通るか。

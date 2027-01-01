@@ -7,6 +7,7 @@ use crate::shape::programmed::parts::{Part, parts};
 use crate::names::PolygonMode;
 use crate::enable::Cap;
 use crate::format::Format;
+use crate::light::Scales;
 use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
 use crate::frame::{Bounds, Frame, indexed};
 use crate::names::{Primitive, Shade};
@@ -232,6 +233,14 @@ impl<'a> Painter<'a> {
         let window = &self.window;
         self.pen.lay(|unit| Sheeted::along(ends.map(|corner| window.spot(corner.clip)), ends.map(|corner| corner.woven(unit))));
         self.pen.weigh(|| Sheeted::along(ends.map(|corner| window.spot(corner.clip)), ends.map(|corner| corner.weights())));
+    }
+
+    /// 滑らかな形の色に掛ける、成分の倍率。
+    ///
+    /// # 契約
+    /// - 後: 番号の形式では 1 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
+    pub(super) fn scales(&self) -> [f32; 4] {
+        Scales::drawn(self.format).get()
     }
 
     /// 点を描く。色は霧を掛けたもの。奥行きに `lift` を足す。

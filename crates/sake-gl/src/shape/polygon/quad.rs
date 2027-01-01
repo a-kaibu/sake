@@ -1,6 +1,7 @@
 //! 複数の標本の面の線と点: Direct3D と同じく四角形にして塗る (guest/gl2msaa)。
 
 use super::*;
+use crate::shape::grid::Window;
 use crate::number::narrow;
 
 /// 複数の標本の面の線の幅 (画素)。glLineWidth の値によらない。
@@ -12,21 +13,16 @@ impl Painter<'_> {
         self.sample.is_none() && self.has(Cap::PolygonSmooth)
     }
 
-    /// 端 `ends` を結ぶ線を、幅 1.4 画素の四角形にして塗る。
+    /// 端 `ends` を結ぶ線を四角形にして、霧を掛けた色で塗る。`flat` なら終わりの端の色。
     ///
     /// # 契約
-    /// - 後: 端はそのままで、線に直角な向きに幅の半分ずつ広げた四角形 @test(sake::guests gl2msaa::the_default_host_matches_windows)
-    pub(in crate::shape) fn ribbon(&mut self, ends: [Corner; 2]) {
-        let [from, to] = ends;
-        let ([x0, y0], [x1, y1]) = (self.window.place(from.clip), self.window.place(to.clip));
-        let (dx, dy) = (x1 - x0, y1 - y0);
-        let length = (dx * dx + dy * dy).sqrt();
-        if length == 0.0 {
-            return;
+    /// - 後: [`ribbon`] の四角形。長さの無い線は描かない @test(sake::guests gl2msaa::the_default_host_matches_windows)
+    pub(in crate::shape) fn strand(&mut self, ends: [Corner; 2], flat: bool) {
+        let [_, last] = ends;
+        let colored = ends.map(|corner| Corner { color: self.fogged(&if flat { Corner { color: last.color, ..corner } } else { corner }), ..corner });
+        if let Some(corners) = ribbon(&self.window, colored) {
+            self.blot(corners);
         }
-        let half = LINE / 2.0;
-        let [across, up] = [-dy / length * half, dx / length * half];
-        self.blot([moved(from, [across, up], self.window.size), moved(to, [across, up], self.window.size), moved(to, [-across, -up], self.window.size), moved(from, [-across, -up], self.window.size)]);
     }
 
     /// 点 `corner` を、一辺が点の大きさの四角形にして塗る。奥行きに `lift` を足す。
@@ -51,6 +47,20 @@ impl Painter<'_> {
         self.fill(&corners);
         self.patterned = held;
     }
+}
+
+/// 窓 `window` の端 `ends` の線の四角形: 端はそのままで、線に直角な向きに幅の半分ずつ広げる。長さが無ければ `None`。
+fn ribbon(window: &Window, ends: [Corner; 2]) -> Option<[Corner; 4]> {
+    let [from, to] = ends;
+    let ([x0, y0], [x1, y1]) = (window.place(from.clip), window.place(to.clip));
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    let length = (dx * dx + dy * dy).sqrt();
+    if length == 0.0 {
+        return None;
+    }
+    let half = LINE / 2.0;
+    let [across, up] = [-dy / length * half, dx / length * half];
+    Some([moved(from, [across, up], window.size), moved(to, [across, up], window.size), moved(to, [-across, -up], window.size), moved(from, [-across, -up], window.size)])
 }
 
 /// 窓の大きさ `size` で、窓の座標を `by` 画素動かした角。
