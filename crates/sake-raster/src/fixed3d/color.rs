@@ -57,3 +57,11 @@ pub(super) fn byte(value: f32) -> u8 {
     let [low, ..] = (bounded(value) * 255.0 + 8_388_608.0).to_bits().to_le_bytes();
     low
 }
+
+/// 4 つの割合の 8 ビットの整数。配列の `map` は wasm で展開されず、画素ごとの呼び出しが残るので、並べて書く。
+///
+/// # 契約
+/// - 後: 要素ごとの [`byte`] @kani(fixed3d_bounds)
+pub(super) fn each_byte([first, second, third, fourth]: [f32; 4]) -> [u8; 4] {
+    [byte(first), byte(second), byte(third), byte(fourth)]
+}

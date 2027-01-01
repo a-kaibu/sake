@@ -127,8 +127,8 @@ pub fn unfolded_calls(bytes: &[u8]) -> Vec<String> {
     bytes
         .split(|byte| !(byte.is_ascii_alphanumeric() || *byte == b'_'))
         .filter_map(|word| std::str::from_utf8(word).ok())
-        .filter(|word| word.starts_with("_R") && (word.contains("11sake_raster7shading") || word.contains("11sake_raster7fixed3d7texture4sums")))
-        .filter(|word| word.contains("4core5array5drain") || word.contains("7texture6mixing6acrossl") || (word.starts_with("_RNC") && word.contains("5Sheet6sample")) || (word.contains("7try_map") && word.contains("11sake_raster7shading7texture")))
+        .filter(|word| word.starts_with("_R") && (word.contains("11sake_raster7shading") || word.contains("11sake_raster7fixed3d7texture4sums") || word.contains("11sake_raster7fixed3d5color4byte")))
+        .filter(|word| word.contains("4core5array5drain") || word.contains("7texture6mixing6acrossl") || (word.starts_with("_RNC") && word.contains("5Sheet6sample")) || (word.contains("7try_map") && (word.contains("11sake_raster7shading7texture") || word.contains("11sake_raster7fixed3d5color4byte"))))
         .map(str::to_owned)
         .collect()
 }
@@ -203,5 +203,7 @@ mod tests {
         assert_eq!(unfolded_calls(format!("\x01{down}").as_bytes()), vec![down.to_owned()]);
         let mapped = "_RINvMsm_NtCs1_4core5arrayAlj4_7try_mapfNCINvMs_NtNtCs1_11sake_raster7shading7textureNtB5_7Texture5bytesE0EB2_";
         assert_eq!(unfolded_calls(format!("\x01{mapped}").as_bytes()), vec![mapped.to_owned()]);
+        let bytes = "_RINvMsm_NtCs1_4core5arrayAfj4_7try_mapfNCINvMs_NtNtCs1_11sake_raster7fixed3d5color4byteE0EB2_";
+        assert_eq!(unfolded_calls(format!("\x01{bytes}").as_bytes()), vec![bytes.to_owned()]);
     }
 }
