@@ -280,8 +280,8 @@ static void answered(DWORD failing_slot, DWORD refusing_slot, DWORD doubting_slo
 }
 
 /* 状態のブロックを作る呼び出し。 */
-static void blocks_of(const char *what, DWORD flags) {
-    if (!created(what, PASS_STATES, sizeof PASS_STATES)) {
+static void blocks_of(const char *what, const DWORD *data, DWORD bytes, DWORD flags) {
+    if (!created(what, data, bytes)) {
         return;
     }
     begin("Begin", flags);
@@ -318,9 +318,11 @@ void entry(void) {
     answered(9, 8, 0, 0);
     answered(0, 0, 7, 0);
     answered(7, 0, 0, 1);
-    blocks_of("no shader state", 2);
-    blocks_of("no sampler state", 4);
-    blocks_of("neither", 6);
+    blocks_of("no shader state", PASS_STATES, sizeof PASS_STATES, 2);
+    blocks_of("no sampler state", PASS_STATES, sizeof PASS_STATES, 4);
+    blocks_of("neither", PASS_STATES, sizeof PASS_STATES, 6);
+    blocks_of("shader blocks", PASS_SHADERS, sizeof PASS_SHADERS, 0);
+    blocks_of("shader blocks without samplers", PASS_SHADERS, sizeof PASS_SHADERS, 4);
     put("d3dxfxmanager: end\r\n");
     ExitProcess(42);
 }
