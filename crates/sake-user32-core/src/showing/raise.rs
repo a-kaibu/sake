@@ -18,7 +18,7 @@ fn led<W: Copy + PartialEq>(members: &[W], first: W) -> Vec<W> {
 pub(super) fn into<W: Copy + PartialEq>(plan: &mut Plan<W>, desk: Desk<'_, W>, target: W, owner: &impl Fn(W) -> Option<W>) -> Result<(), Unmeasured> {
     let shown = desk.visible.contains(&target);
     let active = desk.active == Some(target);
-    let mut members = restack::group(desk.order, target, owner)?;
+    let mut members = restack::tree(desk.order, target, owner);
     // 見せる隠れた持たれるウィンドウは、同じ持ち主の他のウィンドウより前に出る (guest/showowned.golden の app.show_popup)。
     let holder = owner(target).filter(|holder| !shown && desk.visible.contains(holder));
     if holder.is_some() {
