@@ -51,7 +51,7 @@ typedef struct {
 
 typedef struct {
     HWND from;
-    UINT id;
+    UINT_PTR id;
     UINT code;
 } Notify;
 

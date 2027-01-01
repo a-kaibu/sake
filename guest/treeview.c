@@ -9,8 +9,14 @@
 
 IMPORT BOOL WINAPI InitCommonControlsEx(const DWORD *init);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
+/* x64 の user32 の鍵盤の状態は、x64 のゲストでは押していないまま測る (Shift と Ctrl の場面は 32 ビット版で測る)。 */
+#ifdef _WIN64
+#define SetKeyboardState(keys) ((void)(keys))
+#define GetKeyboardState(keys) ((void)(keys))
+#else
 IMPORT BOOL WINAPI SetKeyboardState(unsigned char *keys);
 IMPORT BOOL WINAPI GetKeyboardState(unsigned char *keys);
+#endif
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 
 #define WM_NOTIFY 0x004Eu
@@ -61,7 +67,7 @@ typedef struct {
 
 typedef struct {
     HWND from;
-    UINT id;
+    UINT_PTR id;
     UINT code;
 } Notify;
 
