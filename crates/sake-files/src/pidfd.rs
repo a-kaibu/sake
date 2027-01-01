@@ -41,11 +41,14 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 後: `process` を指す記述子だけが読める @test(a_process_descriptor_is_readable_after_the_end)
     pub fn process_ended(&mut self, process: u32) {
-        let ending: Vec<u64> = self.table.watched_processes.iter().filter(|(_, watched)| watched.process == process && !watched.ended).map(|(id, _)| *id).collect();
-        for id in ending {
-            if let Some(watched) = self.table.watched_processes.get_mut(&id) {
+        let mut ending = Vec::new();
+        for (id, watched) in &mut self.table.watched_processes {
+            if watched.process == process && !watched.ended {
                 watched.ended = true;
+                ending.push(*id);
             }
+        }
+        for id in ending {
             self.table.wake(id, Side::Both, 0x1);
         }
     }
