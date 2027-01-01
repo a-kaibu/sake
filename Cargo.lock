@@ -2225,6 +2225,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
+ "sake-user32-core",
  "sake-vector",
  "sake-winapi",
  "sake-winfiles",

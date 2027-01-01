@@ -204,6 +204,34 @@ pub(in crate::shading) struct TexelLoad {
     pub(in crate::shading) form: Form,
 }
 
+/// 大きさを読む命令の答えの型。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(in crate::shading) enum Answer {
+    /// 小数。
+    Float,
+    /// 幅・高さ・奥行きを逆数にした小数 (枚と段の数はそのまま)。
+    Reciprocal,
+    /// 符号の無い整数。
+    Integer,
+}
+
+/// テクスチャの段の大きさを読む命令 (resinfo)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(in crate::shading) struct SizeAsk {
+    /// 書く先。
+    pub(in crate::shading) to: Write,
+    /// 段の番号。
+    pub(in crate::shading) level: Read,
+    /// 資源の口。
+    pub(in crate::shading) view: usize,
+    /// 答えの並べ替え。
+    pub(in crate::shading) parts: [usize; PARTS],
+    /// 資源の口の宣言した次元。
+    pub(in crate::shading) form: Form,
+    /// 答えの型。
+    pub(in crate::shading) answer: Answer,
+}
+
 /// システムの作る入力の値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::shading) enum System {
