@@ -5,11 +5,17 @@ use super::pictures::{ask_image, canvas};
 
 /// 地を塗り直して輪郭を一つ描き、読み戻す。
 fn outline(talk: &mut Talk<'_>, [first, blank, context]: [u32; 3], (left, top, width, height): (i16, i16, u16, u16)) {
-    let request = talk.request(70, 0).u32(first).u32(blank).i16(0).i16(0).u16(40).u16(40);
-    talk.send(request);
     let request = talk.request(67, 0).u32(first).u32(context).i16(left).i16(top).u16(width).u16(height);
+    redrawn(talk, [first, blank], request);
+}
+
+/// GC の切り抜きを長方形の並びにする。
+fn clipped(talk: &mut Talk<'_>, context: u32, clips: &[(i16, i16, u16, u16)]) {
+    let mut request = talk.request(59, 0).u32(context).i16(0).i16(0);
+    for &(left, top, width, height) in clips {
+        request = request.i16(left).i16(top).u16(width).u16(height);
+    }
     talk.send(request);
-    ask_image(talk, first, (0, 0), (40, 40), u32::MAX);
 }
 
 fn outlines(talk: &mut Talk<'_>) {
@@ -24,11 +30,7 @@ fn outlines(talk: &mut Talk<'_>) {
     }
     // 切り抜きの長方形が一つのときと二つのとき、角が切り抜きの内と外の形。
     for clips in [&[(3_i16, 3_i16, 30_u16, 30_u16)][..], &[(0, 0, 15, 40), (20, 0, 20, 40)]] {
-        let mut request = talk.request(59, 0).u32(butt).i16(0).i16(0);
-        for &(left, top, width, height) in clips {
-            request = request.i16(left).i16(top).u16(width).u16(height);
-        }
-        talk.send(request);
+        clipped(talk, butt, clips);
         for shape in shapes {
             outline(talk, [first, blank, butt], shape);
         }
@@ -74,11 +76,7 @@ fn lines(talk: &mut Talk<'_>) {
     for clips in [&[][..], &[(3_i16, 3_i16, 30_u16, 30_u16)], &[(0, 0, 15, 40), (20, 0, 20, 40)]] {
         if !clips.is_empty() {
             for context in [butt, open] {
-                let mut request = talk.request(59, 0).u32(context).i16(0).i16(0);
-                for &(left, top, width, height) in clips {
-                    request = request.i16(left).i16(top).u16(width).u16(height);
-                }
-                talk.send(request);
+                clipped(talk, context, clips);
             }
         }
         for context in [butt, open] {
