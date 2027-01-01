@@ -33,6 +33,8 @@ IMPORT DWORD WINAPI GetLastError(void);
 #define DIRECTORY 0x10u
 
 
+IMPORT BOOL WINAPI SetFileAttributesA(LPCSTR name, DWORD attributes);
+
 static FILEINFO info;
 
 static void ask(const char *name, LPCSTR file, DWORD attributes, UINT flags) {
