@@ -1,0 +1,77 @@
+shexe: start
+gui 4.0=0x04004550 error=0x00000000
+gui 3.10=0x030a4550 error=0x00000000
+gui 6.1=0x06014550 error=0x00000000
+gui 10.0=0x0a004550 error=0x00000000
+console 4.0=0x00004550 error=0x00000000
+console 6.0=0x00004550 error=0x00000000
+native=0x00004550 error=0x00000000
+posix=0x00004550 error=0x00000000
+ce=0x00004550 error=0x00000000
+unknown subsystem=0x00004550 error=0x00000000
+library=0x06004550 error=0x00000000
+x64 gui=0x06004550 error=0x00000000
+x64 console=0x00004550 error=0x00000000
+arm64 gui=0x06024550 error=0x00000000
+ia64 gui=0x06004550 error=0x00000000
+not marked executable=0x06004550 error=0x00000000
+cut after signature=0x00005a4d error=0x00000005
+cut before subsystem=0x00005a4d error=0x00000005
+cut after headers=0x06004550 error=0x00000000
+dos only=0x00005a4d error=0x00000000
+offset past the end=0x00005a4d error=0x00000005
+offset to zeros=0x00005a4d error=0x00000000
+new executable windows 3.10=0x030a454e error=0x00000000
+new executable os2=0x00005a4d error=0x00000000
+new executable library=0x030a454e error=0x00000000
+linear executable=0x00005a4d error=0x00000000
+two bytes=0x00000000 error=0x00000005
+one byte=0x00000000 error=0x00000005
+empty=0x00000000 error=0x000003ee
+reversed mark=0x00000000 error=0x00000000
+text com=0x00005a4d error=0x00001234
+text bat=0x00004550 error=0x00001234
+text cmd=0x00004550 error=0x00001234
+text pif=0x00000000 error=0x00001234
+p.exe=0x05014550 error=0x00000000
+p.EXE=0x05014550 error=0x00000000
+p.com=0x00005a4d error=0x00001234
+p.bat=0x00004550 error=0x00001234
+p.cmd=0x00004550 error=0x00001234
+p.scr=0x00000000 error=0x00001234
+p.dll=0x00000000 error=0x00001234
+p.pif=0x00000000 error=0x00001234
+p.dat=0x00000000 error=0x00001234
+p=0x00000000 error=0x00001234
+p.exe.txt=0x00000000 error=0x00001234
+with names=0x00000001 error=0x00000000 icon=0x00000000 attributes=0x00000000 display=[a] type=[Application]
+with attributes use=0x00000001 error=0x00000057 icon=0x00000000 display=[] type=[]
+directory=0x00000000 error=0x00001234
+missing=0x00000000 error=0x00000002
+self=0x00004550 error=0x00000000
+headers one byte short=0x00005a4d error=0x00000005
+headers exactly=0x06004550 error=0x00000000
+x64 headers of 32 bit length=0x06004550 error=0x00000000
+x64 headers one byte short of 32 bit length=0x00005a4d error=0x00000005
+zeros with headers one byte short=0x00005a4d error=0x00000000
+zeros with four bytes at offset=0x00005a4d error=0x00000000
+dos header one byte short=0x00000000 error=0x00000005
+mark and nothing=0x00000000 error=0x00000005
+negative offset=0x00005a4d error=0x00000000
+0x00000000 new executable target=0x0400454e error=0x00000000
+0x00000001 new executable target=0x00005a4d error=0x00000000
+0x00000003 new executable target=0x00005a4d error=0x00000000
+0x00000004 new executable target=0x00005a4d error=0x00000000
+0x00000005 new executable target=0x00005a4d error=0x00000000
+0x00000081 new executable target=0x00005a4d error=0x00000000
+new executable cut=0x00005a4d error=0x00000005
+new executable header exactly=0x030a454e error=0x00000000
+missing bat=0x00004550 error=0x00001234
+missing com=0x00005a4d error=0x00001234
+missing text=0x00000000 error=0x00001234
+missing directory of bat=0x00004550 error=0x00001234
+directory named exe=0x00000000 error=0x00000005
+directory named bat=0x00004550 error=0x00001234
+held without sharing=0x00000000 error=0x00000020
+read only=0x06004550 error=0x00000000
+shexe: done

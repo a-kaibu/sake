@@ -64,6 +64,10 @@ impl<M: Machine> Processes<M> {
         match task.signals.post(&mut task.process.handlers, signal, Cause::Kernel, Queue::Process) {
             Sent::Ends | Sent::Passed | Sent::Full => {}
         }
+        if signal == Signal::CONTINUE {
+            let number = task.process.number();
+            self.trap_continued(number, Some(task));
+        }
         if signal == Signal::CONTINUE && task.process.job.resume() {
             let number = task.process.number();
             self.tell_parent(None, number, jobcontrol::Change::Continued);
@@ -73,6 +77,9 @@ impl<M: Machine> Processes<M> {
     /// 表にあるプロセス `recipient` に `signal` を残す。
     fn deliver_to(&mut self, recipient: u32, signal: Signal) {
         let continues = signal == Signal::CONTINUE;
+        if continues {
+            self.trap_continued(recipient, None);
+        }
         let Some(leader) = self.tasks.leader(recipient) else { return };
         let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(leader) else { return };
         match entry.strand.signals.post(&mut held.handlers, signal, Cause::Kernel, Queue::Process) {

@@ -57,11 +57,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
             Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
             Call::WaitId => {
-                let wanted = waiting::wanting(waiting::Asked { kind: first32, id: second32, options: fourth32 });
+                let (held, nonblocking) = self.waited_descriptor(first32, second32);
+                let wanted = waiting::wanting(waiting::Asked { kind: first32, id: second32, options: fourth32 }, held);
                 return Ok(match wanted {
                     Ok(Wanting { child, at_once, exited, stops, continues, kept, cloned_only }) => {
                         let information = Some(Information { at: third, exited, kept });
-                        Outcome::Await(Await { child, status_at: 0, usage_at: fifth, at_once, stops, continues, cloned_only, information })
+                        Outcome::Await(Await { child, status_at: 0, usage_at: fifth, at_once: at_once || nonblocking, would_block: nonblocking && !at_once, stops, continues, cloned_only, information })
                     }
                     Err(errno) => Outcome::Refusing { errno, at: third },
                 });
@@ -82,6 +83,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
+            Call::LockMemory => self.lock_memory(first, second, 0),
+            Call::LockMemoryWith => self.lock_memory(first, second, third32),
+            Call::UnlockMemory => self.unlock_memory(first, second),
+            Call::UnlockAllMemory => {
+                self.memory.unlock_all_memory();
+                Ok(0)
+            }
             Call::MemoryAdvise => self.memory.advise_memory(first, second, third32),
             Call::MemorySync => self.memory.sync_memory(first, second, third32),
             Call::Remap => self.memory.remap(Asked { old: Stretch { at: first, length: second }, length: third, flags: fourth, to: fifth }),
@@ -150,6 +158,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Privileged(wanted) => self.privileged(wanted, request),
             Call::Trace => return Ok(Outcome::Trace(Tracing { request: first32, thread: second32, address: third, data: fourth })),
             Call::Kill => return Ok(kill(first32, second32)),
+            Call::ProcessDescriptor => return process_descriptor(first32, second32),
+            Call::SignalDescriptor => return self.signal_descriptor(first32, second32, third, fourth32),
             Call::GroupOf => return Ok(Outcome::Jobs(JobCall::Group(first32))),
             Call::OwnGroup => return Ok(Outcome::Jobs(JobCall::Group(0))),
             Call::JoinGroup => return Ok(Outcome::Jobs(JobCall::Join { process: first32, group: second32 })),

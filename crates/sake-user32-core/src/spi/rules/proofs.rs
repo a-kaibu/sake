@@ -1,15 +1,15 @@
 //! SystemParametersInfoA の答えの分け方 (スクリーンセーバーの設定と ANIMATIONINFO)。
 
-use super::{AnimationShape, animation_shape};
+use super::{AnimationCall, AnimationShape, BorderForm, Borders, SaverCall, animation_shape};
 use crate::cases::User32Case;
 
 /// スクリーンセーバーの設定の操作 (0x10・0x11) は測った引数だけを受け、読む・断る・受けるを引数だけで決める。任意の引数。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_saver() {
-    use crate::spi::{Saver, saver};
+    use crate::spi::rules::{Saver, saver};
     let (action, param, null, flags): (u32, u32, bool, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
-    match saver(action, param, null, flags) {
+    match saver(SaverCall { action, param, null, flags }) {
         Ok(None) => assert!(action != 0x10 && action != 0x11),
         Ok(Some(Saver::Read)) => assert!(action == 0x10 && param == 0 && !null && flags <= 3),
         Ok(Some(Saver::NoPlace)) => assert!(action == 0x10 && param == 0 && null && flags == 0),
@@ -30,9 +30,18 @@ fn user_saver() {
 fn user_animation_shape() {
     let param: u32 = kani::any();
     let size: u32 = kani::any();
-    match animation_shape(param, size) {
+    match animation_shape(AnimationCall { param, size }) {
         AnimationShape::Filled => assert!(param == 8 && size == 8),
         AnimationShape::Zeroed => assert!(param != 8 && size == 8),
         AnimationShape::Refused => assert!(size != 8),
     }
+}
+
+/// 古い版の形は二つの幅の和を iBorderWidth に移し、新しい版の形は変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_nonclient_borders() {
+    let words = Borders { border: kani::any(), padded: kani::any() };
+    assert_eq!(BorderForm::Folded.borders(words), Borders { border: words.border.saturating_add(words.padded), padded: 0 });
+    assert_eq!(BorderForm::Separate.borders(words), words);
 }

@@ -784,3 +784,9 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - `CancelDC` は DC なら 1、他は 0 と ERROR_INVALID_HANDLE。`UpdateColors` は 0。
 - DC でないハンドルの `SaveDC`・`RestoreDC` は 0 と ERROR_INVALID_HANDLE、`SetBrushOrgEx` も同じ。`GetBrushOrgEx` は 0 と ERROR_INVALID_PARAMETER。
 - `SetColorAdjustment` が受ける値 (全部の欄の全部の値を一度試した。Actions の run 52990978179。境目は golden にある): 大きさは 24 だけ、旗はどの値も受けて下 2 ビットを覚える、光源は 0 から 8、ガンマは 1344 から 65000、黒は 4000 まで、白は 6000 から 10000、残りの 4 つは -100 から 100。外れは 0 で最後のエラーを変えない。DC でないハンドルは ERROR_INVALID_HANDLE。
+
+## 拡大する写像のペン (guest/penmap.golden、CI の Windows、2026-12-31)
+
+- GM_COMPATIBLE で縦横同じ整数倍に拡大する写像では、CreatePen の太さ 1 以上のペンの図形は、装置の点を写像なしで「太さ × 倍率」のペンで引いた図形と画素が同じ (折れ線、矩形、楕円、角丸、ベジエ、弧、線の形 0 から 6)。太さ 0 は 1 画素のまま。
+- 3/2 倍と 1/2 倍では、装置の太さが 7 画素以上で割り切れない所は、丸めた太さのペンと画素が違う (太さ 5 の 7.5 など)。整数倍でない写像の太いペンは断る。
+- 縦横の倍率が違う写像のペンは、x の倍率の太さのペンと画素が違う (先が楕円)。断る。

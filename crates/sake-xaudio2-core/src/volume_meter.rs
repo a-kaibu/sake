@@ -1,5 +1,5 @@
 //! 音量メーター (CreateAudioVolumeMeter) の COM のメソッド。IXAPO と IXAPOParameters は別のポインタで、参照の数は共通。
-//! オブジェクトを作ることと放すこと (QueryInterface・AddRef・Release) は `sake` の COM の道具を使う側が持つ。値の計算は [`crate::meter`]。
+//! オブジェクトを作ることと IUnknown の方法は [`objects`]。値の計算は [`crate::meter`]。
 
 use sake_core::end::Broken;
 use sake_num::host_len;
@@ -15,6 +15,7 @@ use crate::xapo::Interleaved;
 pub use self::formats::{FormatSupport, Handing, Registration, Request, Writing};
 
 mod formats;
+pub mod objects;
 #[cfg(test)]
 mod tests;
 

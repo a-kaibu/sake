@@ -126,6 +126,12 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Block(vec![0; sake::guest::host_len(room)])
             }
             Param::Item(note) => Arg::Block(crate::derived::list::note_bytes(ctx.dll(), note)?),
+            Param::ListPrepaint(list) => {
+                let update = ctx.dll().paints.get(list).map_or_default(|paint| Region::clone(&paint.update));
+                let handle = crate::needs::window_dc(ctx, list, Some(update))?;
+                lent = Some(Lent::Dc(handle));
+                Arg::Block(crate::inherited::listview::prepaint_bytes(ctx.dll(), list, handle)?)
+            }
             Param::Notice(notice) => crate::inherited::notice_arg(ctx.dll(), notice)?,
             Param::ListAsk { list, ask } => Arg::Block(crate::inherited::listview::ask_bytes(ctx.dll(), list, ask)?),
             Param::Measure { hwnd, position, flags, dc, last } => {
