@@ -5,13 +5,14 @@ use sake_save::Save;
 use sake_winapi::args::Flags;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::Argument;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::Operation;
 
 use super::super::super::container::E_FAIL;
 use super::super::super::failure;
 use super::super::preprocessing::Given;
 use super::super::reading::{Name, Progress, Reading};
-use super::super::{Got, Job, Moved, Work, ask, broken, done};
+use super::super::{Got, Job, Moved, Program, Work, ask, broken, done};
 use super::{Asked, Text, translate};
 
 /// D3DCompileFromFile の待っていること。
@@ -82,23 +83,23 @@ impl FromFile {
 pub struct CompileFromFile;
 
 impl Operation for CompileFromFile {
-    type Args = (Va, Va, Va, Va, Va, Flags, Flags, Va, Va);
-    type State<'a> = Guest<'a>;
+    type Args = (Va, Va, Va, Va, Va, Flags, Flags, WordOut, WordOut);
+    type State<'a> = Program<'a>;
     type Ask = Work;
     type Next = Job;
 
     /// # 契約
     /// - 後: 名前を ANSI にし、読む者だけを許して開き、全体を読んでから翻訳する。読めない名前は access violation @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-    fn start(mut guest: Guest<'_>, (wide, defines, include, entry, target, flags, effect, code, errors): Self::Args) -> Moved {
+    fn start(Program { mut guest, word }: Program<'_>, (wide, defines, include, entry, target, flags, effect, code, errors): Self::Args) -> Moved {
         let wide = wide.get();
         if wide != 0 {
             guest.wide_string(Va::new(wide), usize::MAX)?;
         }
-        let asked = Asked { given: Given { name: 0, defines: defines.get(), include: include.get(), code, errors }, entry: entry.get(), target: target.get(), flags: flags.0, effect: effect.0, rival: None };
+        let asked = Asked { given: Given { name: 0, defines: defines.get(), include: include.get(), code, errors, word }, entry: entry.get(), target: target.get(), flags: flags.0, effect: effect.0, rival: None };
         FromFile { wide, name: Vec::new(), asked, filing: Filing::Length }.convert(0)
     }
 
-    fn resume(guest: Guest<'_>, job: Job, got: Got) -> Moved {
-        job.resume(guest, got)
+    fn resume(program: Program<'_>, job: Job, got: Got) -> Moved {
+        job.resume(program.guest, got)
     }
 }
