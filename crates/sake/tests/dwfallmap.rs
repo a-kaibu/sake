@@ -14,7 +14,7 @@ mod dwfallmap {
     use sake::end::End;
     use sake::run::{CodePage, Options, Program};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_testkit::{DWCOVER, DWCOVER_GOLDEN, DWFALLMAP, DWFALLMAP_GOLDEN, DWFALLSAME, DWFALLSAME_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, GUESTS};
+    use sake_testkit::{DWCOVER, DWCOVER_GOLDEN, DWFALLMAP, DWFALLMAP_GOLDEN, DWFALLSAME, DWFALLSAME_GOLDEN, DWGDINAME, DWGDINAME_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, GUESTS};
     use sake_windows::Run;
 
     /// `program` を `limit` 命令まで動かし、出力が実機の出力 `golden` の初めの部分かを確かめて、終わり方を返す。
@@ -50,6 +50,17 @@ mod dwfallmap {
     #[test]
     fn the_first_held_characters_are_listed_as_on_windows() {
         assert!(matches!(begins(DWCOVER.into(), 3_000_000, CodePage::Western, DWCOVER_GOLDEN), End::StepLimit));
+    }
+
+    /// 名前を集める GetInformationalStrings は機械に無い書体のファイルで止まるので、その前の、集まりの全ての書体の LOGFONT への変換までを比べる。
+    #[test]
+    fn every_font_is_converted_to_a_logfont_as_on_windows() {
+        let mut host = FakeHost::new(Behavior::default());
+        let outcome = host.run(DWGDINAME, Options { step_limit: 200_000_000, code_page: CodePage::Western, ..Options::default() });
+        assert!(DWGDINAME_GOLDEN.starts_with(host.stdout()));
+        let shown = host.stdout().split(|&byte| byte == b'\n').filter(|line| line.starts_with(b"font ")).count();
+        assert_eq!(shown, DWGDINAME_GOLDEN.split(|&byte| byte == b'\n').filter(|line| line.starts_with(b"font ")).count());
+        assert!(matches!(outcome.end, End::Unsupported(_)), "{:?}", outcome.end);
     }
 
     /// 字の位置は描く関数 (Draw) で測っているので、そこまでを比べる。

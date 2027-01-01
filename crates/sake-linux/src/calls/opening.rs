@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Access, Create, LastLink, Open, Path, Status};
+use sake_files::{Access, Create, LastLink, Open, Path, Status, Tmpfile};
 use sake_guestmem::region::Region;
 use sake_mem::guest::low_half;
 
@@ -18,7 +18,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// openat(2)。
     ///
     /// # 契約
-    /// - 拒む: 旗と名前と権限が許さなければその理由、大きなファイルの印が無いのに大きすぎれば EOVERFLOW。向き 3・`O_TMPFILE`・`O_DIRECT` は扱わない使い方
+    /// - 拒む: 旗と名前と権限が許さなければその理由、大きなファイルの印が無いのに大きすぎれば EOVERFLOW。向き 3・`O_DIRECT` は扱わない使い方
     /// - 後: 空いていた最も小さい記述子 @test(files_match_linux)
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
@@ -37,10 +37,15 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             2 => Access::ReadWrite,
             _ => return Err(Failure::Unsupported(Case::OpenFlags)),
         };
-        if flags & (TEMPORARY | DIRECT) != 0 {
+        if flags & DIRECT != 0 {
             return Err(Failure::Unsupported(Case::OpenFlags));
         }
         let creates = flags & CREATE != 0;
+        // (`O_TMPFILE` は `O_DIRECTORY` を含み、作る旗とは組めず、書く向きが要る)
+        let unnamed = flags & TEMPORARY != 0;
+        if unnamed && (flags & DIRECTORY == 0 || creates || access == Access::Read) {
+            return Err(Errno::Invalid.into());
+        }
         if creates && flags & DIRECTORY != 0 {
             return Err(Errno::Invalid.into());
         }
@@ -55,14 +60,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             create,
             link: if flags & REFUSE_LINK != 0 { LastLink::Refuse } else { LastLink::Follow },
             truncate: flags & TRUNCATE != 0,
-            directory: flags & DIRECTORY != 0,
+            directory: flags & DIRECTORY != 0 && !unnamed,
             largest: (flags & LARGE == 0).then_some(SMALL_END.cast_unsigned()),
             close_on_exec: flags & CLOSE_ON_EXEC != 0,
-            kept: flags & (LARGE | DIRECTORY | REFUSE_LINK),
+            kept: flags & (LARGE | DIRECTORY | REFUSE_LINK | TEMPORARY),
         };
         let name = self.name_at(name)?;
         let path = Path { from: start(from), name: &name };
-        let fd = self.disk.files.open(path, how).map_err(failure)?;
+        let fd = if unnamed {
+            self.disk.files.open_unnamed(path, how, Tmpfile { mode: low_half(permissions), adoptable: flags & EXCLUSIVE == 0 })
+        } else {
+            self.disk.files.open(path, how)
+        }
+        .map_err(failure)?;
         self.acquires(fd, flags)?;
         if how.status.has(Status::NONBLOCK) { Ok(shown(fd)) } else { self.partner(fd) }
     }

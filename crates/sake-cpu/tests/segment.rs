@@ -6,7 +6,7 @@
 mod contract {
 use sake_cpu::exec::{Bus, Exit, MemFault, step};
 use sake_cpu::inst::{Seg, Trap};
-use sake_cpu::segment::{Selectors, is_empty};
+use sake_cpu::segment::{Selectors, is_empty, loads_in_long_mode};
 use sake_cpu::segmented::SegReg;
 use sake_cpu::{Cpu, Flags, Reg};
 
@@ -140,6 +140,29 @@ fn returning_from_the_kernel_clears_empty_selectors() {
             }
             assert_eq!(before.returned(), wanted, "{sreg:?} {selector:#x}");
         }
+    }
+}
+
+/// 64 ビットの Linux で読み込めるセレクタ。値は実機で 0 から 0xFF までを一つずつ読み込んで確かめた。
+#[test]
+fn long_mode_selectors_follow_the_linux_table() {
+    let data: Vec<u16> = (0..=u16::MAX).filter(|&selector| loads_in_long_mode(SegReg::Ds, selector)).collect();
+    assert_eq!(data, [0, 1, 2, 3, 0x20, 0x21, 0x22, 0x23, 0x28, 0x29, 0x2A, 0x2B, 0x30, 0x31, 0x32, 0x33, 0x78, 0x79, 0x7A, 0x7B]);
+    for selector in 0..=u16::MAX {
+        for sreg in [SegReg::Es, SegReg::Fs, SegReg::Gs] {
+            assert_eq!(loads_in_long_mode(sreg, selector), data.contains(&selector));
+        }
+        assert_eq!(loads_in_long_mode(SegReg::Ss, selector), selector == 0x2B);
+        assert!(!loads_in_long_mode(SegReg::Cs, selector));
+    }
+}
+
+proptest::proptest! {
+    /// SS でも CS でもないレジスタは、読み込めるセレクタなら空か、表の 4・5・6・15 番を指す。
+    #[test]
+    fn loadable_selectors_are_empty_or_user_entries(selector in proptest::prelude::any::<u16>()) {
+        let loaded = loads_in_long_mode(SegReg::Gs, selector);
+        proptest::prop_assert_eq!(loaded, selector <= 3 || [4, 5, 6, 15].iter().any(|entry| selector & !3 == entry * 8));
     }
 }
 }

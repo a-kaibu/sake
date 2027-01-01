@@ -170,45 +170,6 @@ pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str)
     Ok((resolved, full))
 }
 
-/// 答えの文 `text` を、`chars` の文字の形の、終わりの 0 まで書けるバイトにする。
-///
-/// # 契約
-/// - 拒む: 既定の ANSI のコードページに無い文字は `End`
-/// - 後: 文字の並びと終わりの 0 @test(sake::guests mciwave::the_default_host_matches_windows)
-pub(super) fn answer_text(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &str, chars: Chars) -> Result<Vec<u8>, End> {
-    let mut units: Vec<u16> = text.encode_utf16().collect();
-    match chars {
-        Chars::Ansi => {
-            let mut bytes = sake_kernel32::path::encode_units(&units, ctx.core().code_page).map_err(|_| unsupported(api, WinmmCase::UnmeasuredAnsiName))?;
-            bytes.push(0);
-            Ok(bytes)
-        }
-        Chars::Wide => {
-            units.push(0);
-            Ok(units.iter().flat_map(|unit| unit.to_le_bytes()).collect())
-        }
-    }
-}
-
-/// 答えの文 `text` の、`chars` の文字の形で `room` 文字までの頭。
-///
-/// # 契約
-/// - 拒む: [`answer_text`] の拒むもの。一文字が一つの単位でない文を縮めることは `UnmeasuredAnsiName`
-/// - 後: 全て収まれば `None`、他は初めの `room` 文字 @test(sake::guests mciwave::the_default_host_matches_windows)
-pub(super) fn shortened<'t>(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &'t str, chars: Chars, room: usize) -> Result<Option<&'t str>, End> {
-    let length = match chars {
-        Chars::Ansi => answer_text(ctx, api, text, chars)?.len().saturating_sub(1),
-        Chars::Wide => text.encode_utf16().count(),
-    };
-    if length <= room {
-        return Ok(None);
-    }
-    if !text.is_ascii() {
-        return Err(unsupported(api, WinmmCase::UnmeasuredAnsiName));
-    }
-    text.get(..room).map(Some).ok_or(unsupported(api, WinmmCase::UnmeasuredAnsiName))
-}
-
 /// 道筋 `path` の動画のファイル全体の読み込みを始める (kernel32 の [`read_whole`](sake::win::kernel32::file::read_whole))。
 ///
 /// # 契約

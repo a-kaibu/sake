@@ -23,6 +23,8 @@ pub struct State {
     pub flags: u64,
     pub fs_base: u64,
     pub gs_base: u64,
+    /// DS・ES・FS・GS のセレクタ。
+    pub selectors: [u16; 4],
     pub xmm: [u128; 16],
     pub mxcsr: u32,
     pub x87: X87State,
@@ -167,6 +169,7 @@ impl Traced {
             regs.r15,
         ] = state.regs;
         (regs.rip, regs.eflags, regs.fs_base, regs.gs_base) = (state.rip, state.flags, state.fs_base, state.gs_base);
+        [regs.ds, regs.es, regs.fs, regs.gs] = state.selectors.map(u64::from);
         // SAFETY: 整数だけの構造体で、全て 0 は正しい値。
         let mut float: libc::user_fpregs_struct = unsafe { std::mem::zeroed() };
         self.request(libc::PTRACE_GETFPREGS, (&raw mut float).cast());
@@ -208,6 +211,7 @@ impl Traced {
             regs.r15,
         ];
         (state.rip, state.flags, state.fs_base, state.gs_base) = (regs.rip, regs.eflags, regs.fs_base, regs.gs_base);
+        state.selectors = [regs.ds, regs.es, regs.fs, regs.gs].map(|selector| selector as u16);
         // 番地を持たない例外を、OS は SI_KERNEL の信号として送る。
         let kernel = info.si_code == libc::SI_KERNEL;
         match (info.si_signo, kernel) {

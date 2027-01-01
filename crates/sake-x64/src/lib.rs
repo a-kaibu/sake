@@ -28,4 +28,4 @@ pub mod inst;
 mod proofs;
 mod state;
 
-pub use self::state::{Bank, ByteHigh, Cpu, High, Reg, RegRef, Width, XmmReg, canonical};
+pub use self::state::{Bank, ByteHigh, Cpu, High, Reg, RegRef, Width, XmmReg, canonical, SegmentLoad};

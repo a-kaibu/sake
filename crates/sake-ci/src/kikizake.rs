@@ -74,8 +74,19 @@ fn parts(repo: &str, suite: &'static Suite) -> Result<Vec<Part>, String> {
     Ok(parts)
 }
 
+/// 今の木から作った sake。照合はこれでしか動かさない: 置いてある `target/release/sake` は別の版のことがある。
+struct Sake(PathBuf);
+
+impl Sake {
+    fn built() -> Result<Self, String> {
+        let me = std::env::current_exe().map_err(|error| error.to_string())?;
+        run(Command::new("cargo").args(["build", "--release", "--locked", "-p", "sake-cli"]).env("RUSTC_WRAPPER", &me))?;
+        std::path::absolute("target/release/sake").map(Self).map_err(|error| error.to_string())
+    }
+}
+
 /// 作って動かし、記録と照らす。
-fn compared(part: &Part) -> Result<(), String> {
+fn compared(part: &Part, sake: &Sake) -> Result<(), String> {
     let Part { suite, place, .. } = part;
     write(&place.join("apis.h"), &suite.modules.iter().map(|module| format!("API({module})\n")).collect::<Vec<_>>().concat())?;
     let bytes: Vec<String> = part.cases.bytes().map(|byte| byte.to_string()).collect();
@@ -88,10 +99,9 @@ fn compared(part: &Part) -> Result<(), String> {
     clang.args(suite.modules.iter().map(|module| format!("{module}.c")));
     clang.args(["start.c", "-nostdlib", "-Wl,--entry,_start", "-lmsvcrt", "-lgdi32", "-luser32", "-lkernel32", "-lole32", "-luuid", "-o", "runner.exe"]);
     run(clang.current_dir(place))?;
-    let sake = std::path::absolute("target/release/sake").map_err(|error| error.to_string())?;
     // 翻訳した実行 (参照実行器より数倍速く、同じ出力になることは sake-trials cross が確かめる)。
     let mut run = Command::new("timeout");
-    run.arg(LIMIT).arg(sake).args(["prof", "run", "runner.exe", "-o", "run.sakeprof", "--engine", "optimizing", "--no-guest", "--steps", "20000000000"]);
+    run.arg(LIMIT).arg(&sake.0).args(["prof", "run", "runner.exe", "-o", "run.sakeprof", "--engine", "optimizing", "--no-guest", "--steps", "20000000000"]);
     let ran = run.current_dir(place).output().map_err(|error| format!("sake: {error}"))?;
     let got = String::from_utf8_lossy(&ran.stdout).replace("\r\n", "\n");
     write(&place.join("actual.txt"), &got)?;
@@ -106,13 +116,18 @@ fn compared(part: &Part) -> Result<(), String> {
     Err(why)
 }
 
-/// `repo` に取り出した kikizake の記録と照らす。
-pub fn matched(repo: &str) -> Result<bool, String> {
-    let all = SUITES.iter().map(|suite| parts(repo, suite)).collect::<Result<Vec<_>, _>>()?;
+/// `repo` に取り出した kikizake の記録と照らす。`chosen` が空なら全てのスイート。
+pub fn matched(repo: &str, chosen: &[&str]) -> Result<bool, String> {
+    if let Some(unknown) = chosen.iter().find(|name| !SUITES.iter().any(|suite| suite.name == **name)) {
+        return Err(format!("照合のスイート {unknown} は無い"));
+    }
+    let suites: Vec<&'static Suite> = SUITES.iter().filter(|suite| chosen.is_empty() || chosen.contains(&suite.name)).collect();
+    let all = suites.iter().copied().map(|suite| parts(repo, suite)).collect::<Result<Vec<_>, _>>()?;
     let all: Vec<Part> = all.into_iter().flatten().collect();
-    let failed = each(&all, compared).is_err();
+    let sake = Sake::built()?;
+    let failed = each(&all, |part| compared(part, &sake)).is_err();
     if !failed {
-        println!("Windows の記録と {} 件一致", SUITES.iter().map(|suite| suite.count).sum::<usize>());
+        println!("Windows の記録と {} 件一致", suites.iter().map(|suite| suite.count).sum::<usize>());
     }
     Ok(!failed)
 }

@@ -4,7 +4,7 @@ use super::api::{created, works};
 use super::first::Work;
 use super::fonts::{Collections, FamilyRow, JAPANESE, Look, WESTERN};
 use super::format::Format;
-use super::held::{factory_mut, referenced};
+use super::held::{dropped, factory_mut, referenced};
 use super::object::{Face, Home, Kind, Model};
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
@@ -30,21 +30,21 @@ impl Table for Dwrite {
     fn collection(&self, this: ComObject) -> Option<(Model, bool)> {
         match self.objects.kind_ref(this.0)? {
             Kind::Collection { model, renewed, .. } => Some((*model, *renewed)),
-            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
 
     fn font(&self, this: ComObject) -> Option<Look> {
         match self.objects.kind_ref(this.0)? {
             Kind::Font { look, .. } => Some(*look),
-            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
 
     fn face(&self, this: ComObject) -> Option<Look> {
         match self.objects.kind_ref(this.0)? {
             Kind::FontFace { face, .. } => Some(face.look),
-            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
 }
@@ -95,7 +95,7 @@ impl SystemTable for Dwrite {
     fn gathered(&mut self, this: ComObject) -> Option<&mut Gathered> {
         match self.objects.kind_mut(this.0)? {
             Kind::Factory(body) => Some(&mut body.system),
-            Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+            Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
 }
@@ -140,6 +140,20 @@ impl Carry<Dwrite> for Gather {
 pub(super) fn family_made(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, row: &'static FamilyRow) -> Result<u32, End> {
     referenced(ctx, api, this)?;
     created(ctx, Face::Main, Kind::Family { collection: this, row })
+}
+
+/// 参照を一つ持っている集まり `collection` の家族 `row` を新しく作り、その書体 `look` を返す。家族と集まりの参照は書体が持つものだけになる。
+///
+/// # 契約
+/// - 拒む: 集まりをゲストが多く放して忘れているか、COM の区画を作れなければ `End`
+/// - 後: 参照 1 の書体のポインタ。家族と集まりへの呼び手の参照は放す @test(sake::guests dwgdi::the_default_host_matches_windows) @test(sake::guests dwfall::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, (&FamilyRow, Look)) -> Result<u32, End>)]
+pub(super) fn lone_font(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, collection: u32, (row, look): (&'static FamilyRow, Look)) -> Result<u32, End> {
+    let family = family_made(ctx, api, collection, row)?;
+    let font = font_made(ctx, api, (Home { collection, family }, look))?;
+    dropped(ctx, api, family)?;
+    dropped(ctx, api, collection)?;
+    Ok(font)
 }
 
 /// 家族 `home` の書体 `look` を新しく作る。
