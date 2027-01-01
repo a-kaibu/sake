@@ -129,6 +129,7 @@ impl Server {
                 self.free(fields, |resource| matches!(resource, Resource::Context(_)), Code::GContext)
             }
             57 => self.copy_context(fields),
+            58 => self.set_dashes(fields),
             59 => self.set_clip_rectangles(head.data, fields),
             61 => self.clear_area(head.data, fields),
             62 => self.copy_area(client, fields),
@@ -189,7 +190,7 @@ impl Server {
             114 => self.rotate_properties(fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6 | 39 | 50..=52 | 58 | 100 | 109..=113 | 118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 39 | 50..=52 | 100 | 109..=113 | 118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
