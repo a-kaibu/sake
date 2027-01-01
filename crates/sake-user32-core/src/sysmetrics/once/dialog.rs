@@ -2,7 +2,7 @@
 //! dlgrich.golden・oncedialog.golden)。
 
 use super::{History, MetricsOnce};
-pub use sake_user32_core::control::Prepares;
+pub use crate::control::Prepares;
 
 impl MetricsOnce {
     /// ダイアログの子を作ったときの準備を済ませる。

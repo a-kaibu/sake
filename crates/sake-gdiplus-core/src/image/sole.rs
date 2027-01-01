@@ -2,6 +2,7 @@
 
 use sake_gdiplus_rules::pixel::palette::Palette;
 use sake_gdiplus_rules::loaded::Resolution;
+use sake_gdiplus_rules::pixel::gdi::{Flags, split_flags};
 use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::status::Status;
 use sake_save::Save;
@@ -110,7 +111,7 @@ pub(crate) fn finish(mut state: State<'_>, next: Waiting, reply: Option<Vec<u32>
     };
     let plane = Plane { scan0: taken.block, ..next.plane };
     copy(&mut state, &taken.plane, &plane)?;
-    let (key, left) = adopt(&mut state, next.image, &taken, (plane, taken.resolution))?;
+    let (key, left) = adopt(&mut state, next.image, &taken, (plane, taken.resolution, split_flags(Flags { kept: taken.flags, plain: plane.format.image_flags() })))?;
     if left.is_some() {
         return Err(Halt::Broken(lost()));
     }
@@ -147,11 +148,11 @@ pub(crate) fn take(state: &mut State<'_>, image: u32, reply: Option<Vec<u32>>) -
     Ok(Ok(Taken { block, shared, plane: sheet.plane, palette: sheet.palette.clone(), resolution: sheet.resolution, flags: sheet.flags }))
 }
 
-/// 書き終えた画素 `plane` (解像度 `resolution`) へ絵 `image` を移して、元の画素を手放す。番号と、手放した画素の後始末の頼みを返す。
-pub(crate) fn adopt(state: &mut State<'_>, image: u32, taken: &Taken, (plane, resolution): (Plane, Resolution)) -> Result<(u32, Option<Discard>), Halt> {
+/// 書き終えた画素 `plane` (解像度 `resolution`、印 `flags`) へ絵 `image` を移して、元の画素を手放す。番号と、手放した画素の後始末の頼みを返す。
+pub(crate) fn adopt(state: &mut State<'_>, image: u32, taken: &Taken, (plane, resolution, flags): (Plane, Resolution, u32)) -> Result<(u32, Option<Discard>), Halt> {
     let Some(key) = state.sheets.add(plane, taken.palette.clone(), true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
-        (sheet.resolution, sheet.flags) = (resolution, taken.flags);
+        (sheet.resolution, sheet.flags) = (resolution, flags);
     }
     let left = leave(state.sheets, state.pixels, taken.shared).map_err(Halt::Broken)?;
     if let Some(image) = state.images.get_mut(&image) {

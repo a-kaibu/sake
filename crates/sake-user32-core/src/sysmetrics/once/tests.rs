@@ -1,5 +1,7 @@
 //! 実測を広げない GetSystemMetrics の前置きと二つの準備。
 
+use proptest::prelude::*;
+
 use super::*;
 
 #[test]
@@ -9,7 +11,7 @@ fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
     observe.saw(FirstUse::WideString);
     assert_eq!(observe.called(), Once::Unknown);
     assert_eq!(observe.sized(), Once::Unknown);
-    assert!(observe.first("AdjustWindowRect").is_err());
+    assert!(observe.first().is_err());
     assert!(metric_preparation(observe, 0, role(0)).is_err());
     assert_eq!(metric_preparation(observe, CAPTION_INDEX, role(CAPTION_INDEX)), Ok((true, false)));
     observe.finish_metric(CAPTION_INDEX, true, false);
@@ -31,7 +33,7 @@ fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
     // 題名の高さは最初の呼び出しとして測った。動かすたびに値の変わる 0x5D は測っていない。
     assert_eq!(metric_preparation(ansi, CAPTION_INDEX, role(CAPTION_INDEX)), Ok((true, false)));
     assert!(metric_preparation(ansi, 0x5D, role(0x5D)).is_err());
-    assert_eq!(ansi.first("AdjustWindowRect"), Ok(true));
+    assert_eq!(ansi.first(), Ok(true));
 
     for names in [[FirstUse::BOTH, FirstUse::WideString], [FirstUse::WideString, FirstUse::BOTH]] {
         let mut mixed = MetricsOnce::default();
@@ -60,4 +62,28 @@ fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
     assert_eq!(metric_preparation(warm, SM_CXSIZE, role(SM_CXSIZE)), Ok((false, true)));
     warm.finish_metric(SM_CXSIZE, false, true);
     assert_eq!(metric_preparation(warm, SM_CXSIZE, role(SM_CXSIZE)), Ok((false, false)));
+}
+
+proptest! {
+    /// どんな順の観測でも、済んだ準備は済んだままで、不明になった準備は未処理に戻らない。
+    #[test]
+    fn observations_never_reopen_a_preparation(seen in proptest::collection::vec(0u8..7, 0..12)) {
+        let mut once = MetricsOnce::default();
+        for kind in seen {
+            let before = once;
+            once.saw(match kind {
+                0 => FirstUse::Metrics,
+                1 => FirstUse::SharesMetrics,
+                2 => FirstUse::WideString,
+                3 => FirstUse::UNMEASURED,
+                4 => FirstUse::CALLED,
+                5 => FirstUse::SIZED,
+                _ => FirstUse::BOTH,
+            });
+            for (was, now) in [(before.called(), once.called()), (before.sized(), once.sized())] {
+                prop_assert!(was != Once::Done || now == Once::Done);
+                prop_assert!(was != Once::Unknown || now == Once::Unknown);
+            }
+        }
+    }
 }

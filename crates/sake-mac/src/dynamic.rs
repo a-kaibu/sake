@@ -67,6 +67,11 @@ impl Linked {
         self.library.streams
     }
 
+    /// libSystem の名前と番地。
+    pub(crate) fn exports(&self) -> Vec<(&'static [u8], u64)> {
+        self.library.symbols.iter().map(|&(name, at)| (name, LIBRARY.saturating_add(len64(at)))).collect()
+    }
+
     /// スレッドごとの変数の始まりの値。
     pub(crate) const fn thread_local(&self) -> Option<Template> {
         self.thread_local

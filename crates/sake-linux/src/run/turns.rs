@@ -29,7 +29,7 @@ impl<M: Machine> Processes<M> {
     /// - 後: 進めた結果。`Waiting` は [`Options::yields`] のときだけ
     /// - 失敗: 変えうる self, spaces, host, input, disk — 途中まで処理して止まる
     pub fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Progress, End> {
-        self.settle_rings(spaces, host)?;
+        self.settle_rings(spaces, host, input, disk)?;
         let mut layouts = std::mem::take(&mut self.layouts);
         let progress = self.turn(&mut Memories { spaces, layouts: &mut layouts }, host, input, disk, options);
         self.layouts = layouts;
@@ -39,16 +39,16 @@ impl<M: Machine> Processes<M> {
         Ok(progress)
     }
 
-    /// io_uring の終わった時間切れの答えを置く。
-    fn settle_rings<H: Clock + Console + Control>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H) -> Result<(), End> {
-        if !self.rings.timing() {
+    /// io_uring の待っている要求のうち、終わったものの答えを置く。
+    fn settle_rings<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>) -> Result<(), End> {
+        if !self.rings.waiting() {
             return Ok(());
         }
         // (分け合うメモリはどの空間からも同じに読み書きできる)
         let Some(&process) = self.layouts.keys().next() else { return Ok(()) };
         let monotonic = host.now().nanos();
         let now = calls::instants(monotonic, host.wall());
-        Ok(self.rings.settle(&mut spaces.of(process), now)?)
+        calls::settle_rings(&mut self.rings, (&mut spaces.of(process), disk, input), now)
     }
 
     /// どの空間も写さなくなったファイルを手放し、閉じたことを見張りに知らせる。
@@ -66,12 +66,12 @@ impl<M: Machine> Processes<M> {
     }
 
     /// どの記述子も指さず、どの番地にも置いていない io_uring の輪を手放す。
-    fn release_rings<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, disk: &Disk<S>) -> Result<(), End> {
+    fn release_rings<S: Store>(&mut self, spaces: &mut Spaces<M::Region>, disk: &mut Disk<S>) -> Result<(), End> {
         if self.rings.is_empty() {
             return Ok(());
         }
         let mapped: sake_ordered::BTreeSet<u64> = self.layouts.values().flat_map(Layout::mapped_queues).collect();
-        self.rings.release(spaces, &disk.files.rings(), &mapped)
+        self.rings.release((spaces, &mut disk.files), &mapped)
     }
 
     /// [`Processes::advance`] の中身。区画は `self` の外に置いて、`self` と別に借りる。

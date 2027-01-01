@@ -21,6 +21,7 @@ use sake_user32_core::dpi::sizes::{self, Framing, System, Templates};
 use sake_user32_core::dpi::prepared;
 
 use crate::frame::Once;
+use sake_user32_core::sysmetrics::get_system_metrics;
 use crate::cases::User32Case;
 use crate::{Encoding, User};
 
@@ -79,7 +80,7 @@ fn get_process_dpi(ctx: &mut Ctx<'_, '_, User>, (process,): (Handle,)) -> Result
 
 /// GetSystemMetrics と共にする準備がまだなら済ませて、最後のエラーを 0 にする。
 fn prepare(ctx: &mut Ctx<'_, '_, User>, api: &'static str) -> Result<(), End> {
-    if ctx.dll_mut().local.metrics.first(api)? {
+    if ctx.dll_mut().local.metrics.first().map_err(|case| unsupported(api, case))? {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(())
@@ -91,7 +92,8 @@ fn get_system_metrics_for_dpi(ctx: &mut Ctx<'_, '_, User>, args: (Index, Number)
     prepare(ctx, API)?;
     if prepared::shares_plain(dpi.0) && sizes::known_index(index.0) {
         // 準備と最後のエラーは GetSystemMetrics のもの。値は DPI の式で、古い版の実行ファイルでは違う (guest/dpimetrics40.golden)。
-        crate::frame::get_system_metrics(ctx, (index,))?;
+        let outcome = get_system_metrics(crate::frame::metrics(ctx), (index,));
+        concluded(ctx, API, outcome)?;
     }
     if sizes::shares_nonclient(index, dpi) {
         ctx.dll_mut().dpi.other.prepare();

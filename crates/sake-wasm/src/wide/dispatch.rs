@@ -177,6 +177,9 @@ pub struct Profile {
 impl Profile {
     /// 製品の形 (32 ビットの [`crate::emit::TargetProfile::OPTIMIZING`] と同じ回数)。
     pub const OPTIMIZING: Profile = Profile { block_limit: BlockLimit::MAX, translate_after: COLD_RUNS, batch_after: WARM_RUNS, regions: Regions::Joined };
+
+    /// V8 上の 64 ビット Linux (32 ビットの [`crate::emit::TargetProfile::V8_LINUX`] と同じ回数)。
+    pub const V8_LINUX: Profile = Profile { translate_after: 64, batch_after: 48, ..Self::OPTIMIZING };
 }
 
 /// 置いたブロックの中身。

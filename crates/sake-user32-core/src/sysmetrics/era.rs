@@ -8,10 +8,11 @@
 //!
 //! 枠の太さの値はここだけが読み、他は [`FrameEra`] を渡さないと枠の幅を得られない。
 
-use sake_user32_core::screen::Metric;
+use sake_pe::SubsystemVersion;
+
 use super::{SM_CXFIXEDFRAME, SM_CXFRAME, SM_CXPADDEDBORDER};
-use sake::pe::SubsystemVersion;
 use crate::cases::User32Case;
+use crate::screen::Metric;
 
 /// SM_CXFRAME・SM_CYFRAME・SM_CXPADDEDBORDER の番号。
 const CXFRAME_INDEX: i32 = 32;
