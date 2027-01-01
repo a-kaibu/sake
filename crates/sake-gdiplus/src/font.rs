@@ -22,9 +22,10 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// フォントの関数。
-pub static APIS: [Api; 13] = [
+pub static APIS: [Api; 14] = [
     api!(Gdiplus, "GdipCloneFont", narrow pure(view) calls::clone_font),
     api!(Gdiplus, "GdipCreateFont", narrow pure(view) calls::create_font),
+    api!(Gdiplus, "GdipCreateFontFromDC", narrow pure(view) logfont::create_font_from_dc),
     api!(Gdiplus, "GdipCreateFontFromLogfontA", narrow pure(view) logfont::create_font_narrow),
     api!(Gdiplus, "GdipCreateFontFromLogfontW", narrow pure(view) logfont::create_font_wide),
     api!(Gdiplus, "GdipDeleteFont", narrow pure(view) calls::delete_font),

@@ -1122,6 +1122,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfdc"
+about = "GdipCreateFontFromDC でできるフォントを、GDI のフォントごとに測るゲスト (`guest/gdipfdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphfb"
 about = "GdipCreateBitmapFromHBITMAP でできる絵の大きさ・色の並び・画素・色表を、GDI のビットマップの種類ごとに測るゲスト (`guest/gdiphfb.c`)。"
 golden = true

@@ -96,6 +96,23 @@ proptest! {
         prop_assert_eq!(get_log_font_wide(world.state(&mut memory), nothing), Ok(answer(Status::InvalidParameter)));
     }
 
+    /// DC のフォントは、画素の単位の DC の LOGFONT から作る。DC でない物は NotTrueTypeFont で、単位が画素でない DC は止まる。
+    #[test]
+    fn a_font_is_made_from_the_one_selected_in_a_dc(dc in prop_oneof![Just(0_u32), Just(0x10), Just(0x11), Just(0x20), 0x30..0x1000_u32]) {
+        let (mut world, mut memory) = world();
+        let made = create_font_from_dc(world.state(&mut memory), (Hdc(dc), OUT));
+        match dc {
+            0 => prop_assert_eq!(made, Ok(answer(Status::InvalidParameter))),
+            0x10 => {
+                prop_assert_eq!(made.map(|made| made.value), Ok(Status::Ok.code()));
+                let font = GpFont(handle(&memory));
+                prop_assert_eq!(world.fonts.get(&font.0).map(|font| font.size), Some(Real::from_int(16)));
+            }
+            0x11 => prop_assert_eq!(made, Err(Halt::Refused(GdiplusCase::ScaledFontDc.into()))),
+            _ => prop_assert_eq!(made.map(|made| made.value), Ok(Status::NotTrueTypeFont.code())),
+        }
+    }
+
     /// 高さは、全ての高さを測った族では大きさがそのまま em で、他の族は -3 から -32767 だけ。
     #[test]
     fn a_height_gives_the_measured_em(height in any::<u32>(), default_em in prop_oneof![Just(None), (1..100_u32).prop_map(Some)]) {
