@@ -6,6 +6,7 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::word::Word;
 
 use super::*;
+use crate::coverage::measured;
 use crate::faces::calls::tests::{OUT, glyphs, held, memory, read};
 
 fn out() -> WordOut {
@@ -16,13 +17,19 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
-    fn a_missing_file_refuses_the_character(at in any::<prop::sample::Index>(), point: u32, this in 0_u32..7) {
+    fn a_missing_file_answers_only_what_was_measured(at in any::<prop::sample::Index>(), point: u32, this in 0_u32..7) {
         let table = held(at);
         let mut memory = memory();
         let asked = has_character(glyphs(&table, &[], &mut memory), (ComObject(this), Number(point), Va::new(OUT)));
-        let refused = if this == 5 { DwriteCase::AbsentFontFile } else { DwriteCase::NotObject };
-        prop_assert_eq!(asked, Err(Halt::Refused(refused.into())));
-        prop_assert_eq!(read(&memory, OUT, 4), vec![if this == 5 { 0 } else { 0xAA }; 4]);
+        let known = if this == 5 { measured(table.0, point) } else { None };
+        if let Some(has) = known {
+            prop_assert_eq!(asked, Ok(Answer::new(0)));
+            prop_assert_eq!(read(&memory, OUT, 4), u32::from(has).to_le_bytes().to_vec());
+        } else {
+            let refused = if this == 5 { DwriteCase::AbsentFontFile } else { DwriteCase::NotObject };
+            prop_assert_eq!(asked, Err(Halt::Refused(refused.into())));
+            prop_assert_eq!(read(&memory, OUT, 4), vec![if this == 5 { 0 } else { 0xAA }; 4]);
+        }
     }
 
     #[test]

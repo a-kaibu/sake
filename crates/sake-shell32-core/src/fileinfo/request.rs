@@ -23,6 +23,8 @@ const TYPE_NAME: u32 = 0x0400;
 const ATTRIBUTES: u32 = 0x0800;
 /// SHGFI_ICONLOCATION。
 const ICON_LOCATION: u32 = 0x1000;
+/// SHGFI_EXETYPE。
+const EXE_TYPE: u32 = 0x2000;
 
 /// ディレクトリのアイコンの番号。
 pub const DIRECTORY_ICON: i32 = -3;
@@ -60,6 +62,8 @@ pub enum Request {
     Blank,
     /// 表示する名前と型の名前。
     Named(Named),
+    /// 実行形式の種類 ([`super::exe`])。
+    ExeType,
 }
 
 /// 呼び出しの引数。
@@ -76,7 +80,7 @@ pub struct Query {
 /// 呼び出し `query` の種類。
 ///
 /// # 契約
-/// - 拒む: アイコンのハンドル・一覧の番号・実行形式の種類を問う旗、SHGFI_USEFILEATTRIBUTES の無い SHGFI_ATTRIBUTES、SHGFI_USEFILEATTRIBUTES のときの 0・ディレクトリ・NORMAL でない属性、名前が要るのに空の名前なら `None`
+/// - 拒む: アイコンのハンドル・一覧の番号を問う旗、測っていない組の実行形式の種類を問う旗、SHGFI_USEFILEATTRIBUTES の無い SHGFI_ATTRIBUTES、SHGFI_USEFILEATTRIBUTES のときの 0・ディレクトリ・NORMAL でない属性、名前が要るのに空の名前なら `None`
 /// - 後: 旗の組の種類 @test(prop_only_the_measured_requests_are_taken) @kani(shell_file_info_request)
 #[must_use]
 pub const fn request(query: Query) -> Option<Request> {
@@ -84,12 +88,17 @@ pub const fn request(query: Query) -> Option<Request> {
     const LOCATED: u32 = ICON_LOCATION | USE_ATTRIBUTES;
     const SMALL: u32 = LOCATED | SMALL_ICON;
     const OPEN: u32 = LOCATED | OPEN_ICON;
+    const BY_ATTRIBUTES: u32 = EXE_TYPE | USE_ATTRIBUTES;
+    const ALL: u32 = EXE_TYPE | DISPLAY_NAME | TYPE_NAME;
     match (attributes, flags, empty) {
         (DIRECTORY, LOCATED | SMALL | OPEN, false) => Some(Request::Location(DIRECTORY_ICON)),
         (DIRECTORY, LOCATED, true) => Some(Request::Location(EMPTY_ICON)),
         (0 | DIRECTORY, ICON_LOCATION, false) => Some(Request::Existing),
         _ if empty => None,
-        (0 | DIRECTORY | NORMAL, 0 | USE_ATTRIBUTES, false) => Some(Request::Blank),
+        (0 | DIRECTORY | NORMAL, 0 | USE_ATTRIBUTES, false) | (NORMAL, BY_ATTRIBUTES, false) => Some(Request::Blank),
+        (0, EXE_TYPE, false) => Some(Request::ExeType),
+        // 名前も問うときは、実行形式の種類の旗は答えを変えない。
+        (0, ALL, false) => named(0, DISPLAY_NAME | TYPE_NAME),
         _ => named(attributes, flags),
     }
 }
