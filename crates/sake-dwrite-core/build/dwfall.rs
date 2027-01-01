@@ -217,7 +217,7 @@ fn packed(name: &str, mut runs: Vec<(u32, u32, u32)>) -> Result<Vec<u8>, String>
 }
 
 /// 範囲 `runs` の、入る所と出る所の文字の語の並び。
-fn edges(runs: &[(u32, u32)]) -> Result<Vec<u8>, String> {
+pub(crate) fn edges(runs: &[(u32, u32)]) -> Result<Vec<u8>, String> {
     let (mut words, mut before) = (Vec::new(), None);
     for (first, last) in runs {
         if before.is_some_and(|before| *first <= before) || last < first {

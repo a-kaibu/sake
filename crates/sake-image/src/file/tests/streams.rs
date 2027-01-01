@@ -118,7 +118,7 @@ fn files_tell_their_own_palette() {
 #[test]
 fn files_tell_their_extras() {
     let of = |data: &[u8]| File::read(data).unwrap().extras;
-    let profiled = Extras { profile: true };
+    let profiled = Extras { profiles: Profiles::Listed(1) };
     for name in ["bmp", "gif", "png", "jpeg"] {
         assert_eq!(of(&guest_file(name)), Extras::default(), "{name}");
     }
@@ -128,7 +128,7 @@ fn files_tell_their_extras() {
         of(&data)
     };
     assert_eq!(with("png", 33, b"\0\0\0\x01iCCP\0\0\0\0\0"), profiled);
-    assert_eq!(with("jpeg", 2, b"\xff\xe2\0\x0eICC_PROFILE\0"), profiled);
-    assert_eq!(with("jpeg", 2, b"\xff\xff\xe1\0\x07Exif\0"), profiled);
+    assert_eq!(with("jpeg", 2, b"\xff\xe2\0\x10ICC_PROFILE\0\x01\x01"), profiled);
+    assert_eq!(with("jpeg", 2, b"\xff\xff\xe1\0\x08Exif\0\0"), Extras { profiles: Profiles::Broken(Fault::Short) });
     assert_eq!(with("jpeg", 2, b"\xff\xe1\0\x07http\0"), Extras::default());
 }
