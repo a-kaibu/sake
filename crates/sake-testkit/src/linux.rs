@@ -75,6 +75,8 @@ pub mod arm64 {
     pub const ECHO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-echo.elf"));
     /// [`super::CAT`] と同じもの。
     pub const CAT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-cat.elf"));
+    /// シグナルを関数で受けて、枠の中身と戻った後の状態を書く。
+    pub const CAUGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-caught.elf"));
     /// [`super::SORT`] と同じもの。
     pub const SORT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-sort.elf"));
     /// [`super::STACK`] と同じもの。

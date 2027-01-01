@@ -10,7 +10,8 @@ use sake_kernel32::folders::Chars;
 use sake::win::Reply;
 
 use super::Winmm;
-use super::mci::{MciCase, fail, play, settle};
+use super::mci::{MciCase, fail, settle};
+use sake_winmm_core::wave::run::{Modes, Outcome};
 use sake_winmm_core::command::route::{Call, Route, route};
 use sake_winmm_core::route::Devices;
 use super::mciparams;
@@ -69,25 +70,15 @@ fn wave_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, (messa
         Ok(asked) => asked,
         Err(code) => return fail(ctx, code),
     };
-    let result = match command {
-        WaveCommand::Play(reach) => {
-            let started = play(ctx, api, id, reach, notify, wait)?;
-            if started.is_ok() && wait {
-                return mciwave::wait_for_end(ctx, id);
-            }
-            started
+    let modes = Modes { notify, wait };
+    let result = match mciwave::command(ctx, api, id, command, modes)? {
+        Outcome::Done(Ok(())) if wait && matches!(command, WaveCommand::Play(_)) => return mciwave::wait_for_end(ctx, id),
+        Outcome::Done(result) => result,
+        Outcome::Value(value) => {
+            let field: &[_] = if matches!(command, WaveCommand::Capability(_)) { &CAPABILITY } else { &STATUS };
+            mciparams::write(ctx, api, param, (field, 1), value)?;
+            Ok(())
         }
-        WaveCommand::Stop => Ok(mciwave::stop(ctx, id, notify)?),
-        WaveCommand::Pause => mciwave::pause(ctx, id)?,
-        WaveCommand::Resume => mciwave::resume(ctx, id)?,
-        WaveCommand::Seek(goal) => mciwave::seek(ctx, id, goal)?,
-        WaveCommand::SetUnit(unit) => Ok(mciwave::set_unit(ctx, id, unit)?),
-        WaveCommand::Status(item, track) => match mciwave::status(ctx, api, id, item, track)? {
-            Ok(value) => Ok(mciparams::write(ctx, api, param, (&STATUS, 1), value)?),
-            Err(code) => Err(code),
-        },
-        WaveCommand::Capability(value) => Ok(mciparams::write(ctx, api, param, (&CAPABILITY, 1), value)?),
-        WaveCommand::Close => Ok(mciwave::drop_deck(ctx, id)?),
     };
     settle(ctx, result)
 }

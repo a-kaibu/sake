@@ -6,7 +6,7 @@ use super::{LARGEST, MOST_SEGMENTS, PAGE, Segment, Segments};
 use crate::errno::Errno;
 use crate::userns::View;
 use crate::ipc::record::put;
-use crate::ipc::{Credentials, Entry, Layout, Want};
+use crate::ipc::{Caller, Entry, Layout, Want};
 
 #[cfg(test)]
 mod tests;
@@ -125,7 +125,7 @@ impl Segments {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、`AnyByPlace` の他は読めなければ EACCES
     /// - 後: `Stat` は 0、場所で引けば番号と、構造体 @test(sake-linux-core ipc::shm::control::tests::states_round_trip_through_every_layout)
-    pub fn described(&self, id: u32, command: Command, layout: Layout, caller: Credentials, reader: View) -> Result<(u32, Vec<u8>), Errno> {
+    pub fn described(&self, id: u32, command: Command, layout: Layout, caller: Caller, reader: View) -> Result<(u32, Vec<u8>), Errno> {
         let (answer, entry) = match command {
             Command::Stat => (0, self.table.get(id)?),
             Command::ByPlace | Command::AnyByPlace => self.table.at(id)?,

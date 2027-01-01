@@ -34,7 +34,6 @@ use sake::win::error::WinError;
 use crate::User;
 use sake::win::{Reply, state};
 use kome::ThreadId;
-use crate::frame::WS_BORDER;
 use super::api::{WM_CREATE, WM_DESTROY, WM_NCCREATE, WS_VISIBLE, send};
 use super::defproc::WM_ERASEBKGND;
 use super::create::{CreationClass, create_struct, creation_class, enlist};

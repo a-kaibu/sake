@@ -18,8 +18,8 @@ const PIECE: u64 = 64 * PAGE_BYTES;
 /// 内容の名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Object {
-    /// 共有メモリの組の番号。
-    Segment(u32),
+    /// 共有メモリの組の内容の番号。
+    Segment(u64),
     /// 分け合う輪の番号と、その部分。
     Queue {
         /// 輪の番号。
@@ -79,19 +79,6 @@ impl<R: Region> Spaces<R> {
         self.drop_sparse(object)
     }
 
-    /// 共有メモリの組の置いた量の合計。
-    #[must_use]
-    pub fn segment_total(&self) -> u64 {
-        let mut total = 0_u64;
-        for object in self.sparse.objects.keys() {
-            match object {
-                Object::Segment(_) => total = total.saturating_add(self.sparse.resident(*object)),
-                Object::Queue { .. } => {}
-            }
-        }
-        total
-    }
-
     /// 内容 `object` の区切りを手放す。内容が一つも無くなれば、持つプロセスも終わらせる。
     fn drop_sparse(&mut self, object: Object) -> Result<(), Abort> {
         let (Some(found), Some(holder)) = (self.sparse.objects.remove(&object), self.sparse.holder) else { return Ok(()) };
@@ -148,12 +135,6 @@ impl<R: Region> Space<'_, R> {
     #[must_use]
     pub fn sparse_total(&self) -> u64 {
         self.all.sparse_total()
-    }
-
-    /// 共有メモリの組の置いた量の合計。
-    #[must_use]
-    pub fn segment_total(&self) -> u64 {
-        self.all.segment_total()
     }
 
     /// 内容 `object` の置いた量。

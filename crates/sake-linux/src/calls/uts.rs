@@ -5,12 +5,14 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::clone::Entering;
 use sake_linux_core::privileged::Unsharing;
+use sake_process::space::Object;
 use sake_linux_core::userns::places::Asker;
 use sake_linux_core::uts::{self, Field};
 
 use super::{Failure, Service};
 use crate::calls::files::failure;
-use crate::disk::Entry;
+use crate::calls::time::since_1970;
+use crate::disk::{Entry, Who};
 use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
@@ -38,7 +40,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn may_enter(&self, entering: Entering) -> Result<(), Failure> {
         if entering.user {
             self.disk.users.may_create(self.process.number(), self.effective())?;
-        } else if entering.uts && !self.owns_current() {
+        } else if (entering.uts || entering.ipc) && !self.owns_current() {
             return Err(Errno::NotPermitted.into());
         }
         Ok(())
@@ -48,21 +50,32 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 拒む: 他の種類の名前空間は権限があれば扱わない使い方、無ければ EPERM。利用者の名前空間はスレッドが他にもあれば EINVAL、
-    ///   機械の名前の名前空間だけなら権限が無ければ EPERM
+    ///   機械の名前と IPC の名前空間だけなら権限が無ければ EPERM
     /// - 後: 新しい名前空間に居る @test(namespaces_look_like_linux)
     pub(super) fn unshare_namespaces(&mut self, wanted: Unsharing) -> Result<u64, Failure> {
         if !wanted.alone {
             return Err(if wanted.user || self.owns_current() { Failure::Unsupported(Case::Administration) } else { Errno::NotPermitted.into() });
         }
-        if !self.sole {
+        if !self.sole && (wanted.user || wanted.uts) {
             return Err(if wanted.user { Errno::Invalid.into() } else { Failure::Unsupported(Case::Administration) });
         }
         if !wanted.user && !self.owns_current() {
             return Err(Errno::NotPermitted.into());
         }
         let (process, own) = (self.process.number(), self.effective());
-        match self.disk.enter(process, own, Entering { user: wanted.user, uts: wanted.uts }) {
-            Ok(()) => Ok(0),
+        // (分け合うセマフォの操作の取り消しの並びを手放す。他のスレッドがあれば、並びは残る)
+        if wanted.ipc && self.sole {
+            let now = since_1970(self.host.wall()).seconds;
+            self.ipc.of_mut(self.number).semaphores.exit(process, now);
+        }
+        let who = Who { process, thread: self.number };
+        match self.disk.enter(who, own, Entering { user: wanted.user, uts: wanted.uts, ipc: wanted.ipc }, self.ipc) {
+            Ok(gone) => {
+                for backing in gone {
+                    self.memory.space.close_sparse(Object::Segment(backing.0))?;
+                }
+                Ok(0)
+            }
             Err(Entry::Refused(errno)) => Err(errno.into()),
             Err(Entry::Files(broken)) => Err(failure(broken)),
         }

@@ -57,6 +57,11 @@ fn make(ctx: &mut Ctx<'_, '_, D2d1>, Plan { factory, canvas, format, dots }: Pla
     Ok(addr)
 }
 
+/// 合わせた描画先のビットマップの選択肢 (D2D1_BITMAP_OPTIONS の TARGET と、`gdi` なら GDI_COMPATIBLE)。
+const fn compatible_options(gdi: bool) -> u32 {
+    if gdi { 9 } else { 1 }
+}
+
 /// 親と同じ装置の、新しいビットマップに描く描画先を作る。
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Child) -> Result<u32, End>)]
 fn child(ctx: &mut Ctx<'_, '_, D2d1>, Child { parent, pixels, scale, dots, format, gdi }: Child) -> Result<u32, End> {
@@ -64,7 +69,7 @@ fn child(ctx: &mut Ctx<'_, '_, D2d1>, Child { parent, pixels, scale, dots, forma
     let (factory, support) = (held.factory, held.support.map(|support| support.child(gdi)));
     let image = Image::new(pixels, format).ok_or(unsupported(CREATE, D2d1Case::HugeImage))?;
     let device = thing(ctx.dll(), CREATE, parent)?.0;
-    let bitmap = create(ctx, CREATE, Object::Owned(device, Thing::Bitmap(Bitmap { image, scale, dots, options: None })))?;
+    let bitmap = create(ctx, CREATE, Object::Owned(device, Thing::Bitmap(Bitmap { image, scale, dots, options: Some(compatible_options(gdi)) })))?;
     let made = Target { support, ..Target::new(factory, Place::Bitmap(bitmap), (pixels, format), dots) };
     let addr = create(ctx, CREATE, Object::Owned(device, Thing::Target(Box::new(made))))?;
     release(ctx, (ComObject(bitmap),))?;

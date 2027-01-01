@@ -2,7 +2,7 @@
 
 use proptest::prelude::{Just, ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
 
-use super::{Desk, Plan, To, heir, plan, trailing};
+use super::{Desk, Plan, To, heir, owned_by, plan, trailing};
 use crate::showing::{Behind, Told};
 
 /// 記録のウィンドウ: c は b が持つ。
@@ -92,5 +92,15 @@ proptest! {
         whole.extend(0..8);
         let want = want.or_else(|| (0..8).find(|window| seen(*window) && !under(*window)));
         prop_assert_eq!(heir(&whole, gone, seen, owner), want);
+    }
+}
+
+proptest! {
+    #[test]
+    fn the_owned_windows_keep_their_order(order in Just((0_u8..8).collect::<Vec<_>>()).prop_shuffle(), root in 0_u8..8) {
+        // 番号の大きいウィンドウは、一つ小さい番号のウィンドウに持たれる (4 を除く)。
+        let owner = |window: u8| window.checked_sub(1).filter(|_| window != 4);
+        let want: Vec<u8> = order.iter().copied().filter(|window| *window > root && (*window < 4) == (root < 4)).collect();
+        prop_assert_eq!(owned_by(&order, root, owner), want);
     }
 }
