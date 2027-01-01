@@ -22,6 +22,7 @@ use crate::depth::HalDepth;
 use crate::device7::broken;
 use crate::devices::Rasterizer;
 use crate::hal::early::seen as early_seen;
+use crate::hal::space::{Rig, space};
 use crate::hal::{PixelMasks, Picture, Scene, is_measured_format, is_whole, pipeline, texture_format};
 use crate::surface::Surface;
 use crate::transfer::band::{self, Band};
@@ -49,7 +50,7 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
     let dev = state.table.any_device7(this)?;
     let shape = Shape::of(kind).ok_or_else(refused)?;
     let drawn = indices.map(|indices| indices.count).absent(Absent::Omitted, count);
-    if dev.rasterizer != Rasterizer::Hal || !is_measured_format(fvf) || !is_whole(shape, drawn) {
+    if !matches!(dev.rasterizer, Rasterizer::Hal | Rasterizer::Tnl) || !is_measured_format(fvf) || !is_whole(shape, drawn) {
         return Err(refused());
     }
     let (dev_states, viewport, target) = (dev.states, dev.viewport, dev.surface);
@@ -137,7 +138,21 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
     if held.as_ref().is_some_and(|(_, _, _, mipped)| *mipped && scene.word(18) != 1) {
         return Err(refused());
     }
-    let made = pipeline(&scene).ok_or_else(refused)?;
+    let mut made = pipeline(&scene).ok_or_else(refused)?;
+    let layout = Layout::of(fvf).ok_or_else(refused)?;
+    if fvf & 0x0e == 0x02 {
+        let dev = state.table.any_device7(this)?;
+        let rig = Rig { transforms: &dev.transforms, material: &dev.material, lamps: &dev.lights };
+        let placed = space(&states, rig, layout).ok_or_else(refused)?;
+        // 表の霧は、射影が w を残すなら、奥行の代わりに w で決める (Direct3D 8 と同じ)。
+        let [.., z, _, _, _, w] = placed.projection;
+        if let Some(fog) = made.output.fog.as_mut() {
+            fog.far = z != 0.0 || w != 1.0;
+        }
+        made.space = placed;
+    } else if states.get(35) != Some(&0) {
+        return Err(refused());
+    }
     let corners: Vec<&[u8]> = bytes.chunks_exact(usize::clamped(stride).max(1)).collect();
     let mut onto = Target {
         width,
@@ -147,7 +162,6 @@ pub(super) fn draw(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) ->
         pixels: &mut band.bytes,
         depths: depths.as_mut().zip(zbuffer).map(|(pixels, (_, form))| Depths { grain: form.grain(), pitch: usize::clamped(plane.width()), pixels, stops_at_far: true }),
     };
-    let layout = Layout::of(fvf).ok_or_else(refused)?;
     if made.draw(&mut onto, layout, shape, (&corners, &order)) != Some(true) {
         return Err(refused());
     }

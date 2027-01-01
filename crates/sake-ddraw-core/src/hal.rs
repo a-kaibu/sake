@@ -4,10 +4,11 @@
 //! Direct3D 8 の装置と同じ規則で決まる。測っていない状態のある描画は `None` で止める。
 
 pub mod early;
+pub mod space;
 
 use sake_num::{Absent, OrAbsent as _};
 use crate::depth::{HalDepth, stencil_of};
-use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Body, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Generation, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
+use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Body, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, Format, Generation, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
 
 use crate::devices::Rasterizer;
 use crate::states::state_default;
@@ -23,8 +24,10 @@ const fn state_is_measured(index: usize, value: u32) -> bool {
         22 => matches!(value, 1..=3),
         23 | 25 | 53..=56 => matches!(value, 1..=8),
         24 | 57 => value <= 0xff,
-        34 | 58..=60 => true,
-        137 => value == 0,
+        34 | 36..=38 | 58..=60 | 139 => true,
+        35 | 140 => value <= 3,
+        48 | 137 | 141..=143 => value <= 1,
+        145..=148 => value <= 2,
         _ => false,
     }
 }
@@ -45,13 +48,13 @@ const fn stage_is_measured(index: u32, value: u32) -> bool {
     }
 }
 
-/// 測った形の頂点 (XYZRHW と DIFFUSE、または XYZRHW と TEX1 にそれぞれ DIFFUSE と SPECULAR)。
+/// 測った形の頂点 (XYZRHW と色か uv、または XYZ と法線・色・uv)。
 ///
 /// # 契約
 /// - 後: 測った形なら真 @test(sake_ddraw_core::hal::tests::only_the_measured_vertex_formats)
 #[must_use]
 pub const fn is_measured_format(fvf: u32) -> bool {
-    matches!(fvf, 0x44 | 0x104 | 0x1c4)
+    matches!(fvf, 0x12 | 0x42 | 0x44 | 0xd2 | 0x104 | 0x142 | 0x1c4)
 }
 
 /// 描く形 `shape` に、頂点 (索引で描くときは索引) `count` 個が余りなく組めるか。
@@ -220,7 +223,7 @@ pub fn pipeline<'a>(scene: &Scene<'a>) -> Option<Pipeline<'a>> {
     }
     let output = Output {
         specular: on(29),
-        fog: on(28).then(|| Fog { mode: FogMode::Vertex, far: false, color: scene.state(34) }),
+        fog: if on(28) { Some(Fog { mode: space::fog_mode(scene.states, scene.state(35))?, far: false, color: scene.state(34) }) } else { None },
         alpha: if on(15) { Some(AlphaTest { compare: Compare::of(scene.state(25))?, reference: low(24) }) } else { None },
         depth: if scene.depth.is_some() && on(7) { Some(Depth { compare: Compare::of(scene.state(23))?, write: on(14) }) } else { None },
         stencil: (scene.depth.is_some_and(HalDepth::has_stencil) && on(52)).then(|| stencil_of(scene.states)),

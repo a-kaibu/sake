@@ -106,7 +106,7 @@ impl Brush<'_> {
             self.spatial(target, *corners, Lead::Three, flat);
             return;
         }
-        let polygon: Vec<Vertex> = clip::in_bounds(&[a, b, c], &self.bounds).into_iter().map(|corner| Vertex::cornered(corner, &self.pipeline.view, 0.0)).collect();
+        let polygon: Vec<Vertex> = clip::in_bounds(&[a, b, c], &self.bounds, self.pipeline.generation).into_iter().map(|corner| Vertex::cornered(corner, &self.pipeline.view, 0.0)).collect();
         // 左の端の外に頂点の無い多角形の、二つ目からの三角形は、扇の最後の頂点を見ずに切り始める。
         let is_left = polygon.iter().any(|vertex| vertex.clip.is_some_and(|place| Side::Left.beyond(place) < 0.0));
         for (at, piece) in pieces(&polygon).into_iter().enumerate() {
