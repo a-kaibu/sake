@@ -16734,6 +16734,19 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "crtmktime"
+about = "msvcrt の mktime・difftime・clock・asctime・ctime・_strdate・_strtime のゲスト (`guest/crtmktime.c`)。夏時間の無い時間帯だけを扱う。"
+behaviors = "none"
+golden = true
+
+[[guest]]
+name = "x64crtmktime"
+about = "x64 の msvcrt の時刻の関数のゲスト (`guest/x64crtmktime.c`)。"
+behaviors = "none"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "crtstrf"
 about = "msvcrt の strftime・wcsftime のゲスト (`guest/crtstrf.c`)。時間帯の名前は、地域の名前がある時差 (実在の Windows) でだけ決まる。"
 behaviors = "none"
