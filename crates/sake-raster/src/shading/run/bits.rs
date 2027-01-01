@@ -65,8 +65,8 @@ pub(super) const fn extract_shifts(width: u32, offset: u32) -> u32 {
     let (width, offset) = (width & 31, offset & 31);
     let (left, right) = if width == 0 {
         (32, 0)
-    } else if width + offset < 32 {
-        (32 - width - offset, 32 - width)
+    } else if width.saturating_add(offset) < 32 {
+        (32_u32.saturating_sub(width).saturating_sub(offset), 32_u32.saturating_sub(width))
     } else {
         (0, offset)
     };
@@ -82,9 +82,9 @@ pub(super) const fn extract(signed: bool, value: u32, shifts: u32) -> u32 {
     if left >= 32 {
         0
     } else if signed {
-        ((value << left).cast_signed() >> right).cast_unsigned()
+        value.wrapping_shl(left).cast_signed().wrapping_shr(right).cast_unsigned()
     } else {
-        (value << left) >> right
+        value.wrapping_shl(left).wrapping_shr(right)
     }
 }
 
