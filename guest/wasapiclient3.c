@@ -214,12 +214,36 @@ static void formats(void) {
     line("limits.rate", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, &rate, FALSE, &least, &most));
     line("limits.null", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, NULL, FALSE, &least, &most));
     line("limits.out", SLOT(LIMITS, client, CLIENT2_GET_BUFFER_SIZE_LIMITS)(client, mix, FALSE, NULL, NULL));
-    line("stream.rate", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, &rate, NULL));
-    line("stream.rate.period", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 1, &rate, NULL));
-    line("stream.broken", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, &broken, NULL));
-    line("stream.session", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, &IID_CLIENT));
+    properties(client, "offload.raw", 16, TRUE, 0, 1);
     release(client);
     SetLastError(1234u);
+    {
+        const FORMAT *wanted[] = {&rate, &rate, &broken, mix, mix};
+        static const DWORD PERIODS_WANTED[] = {480, 1, 480, 480, 480};
+        for (i = 0; i < 5; i++) {
+            client = activate("fresh", &IID_CLIENT3);
+            line("  case", i);
+            line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, PERIODS_WANTED[i], wanted[i], i == 4 ? &IID_CLIENT : NULL));
+            release(client);
+            SetLastError(1234u);
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        static const DWORD LAST[] = {0, 12, 13, 14};
+        client = activate("categorized", &IID_CLIENT3);
+        properties(client, "first", 16, FALSE, LAST[i], 0);
+        line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
+        release(client);
+        SetLastError(1234u);
+    }
+    for (i = 0; i < 2; i++) {
+        static const DWORD OPTION[] = {4, 8};
+        client = activate("optioned", &IID_CLIENT3);
+        properties(client, "first", 16, FALSE, 0, OPTION[i]);
+        line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
+        release(client);
+        SetLastError(1234u);
+    }
     for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
         client = activate("session.flags", &IID_CLIENT3);
         line("  flags", FLAGS[i]);
