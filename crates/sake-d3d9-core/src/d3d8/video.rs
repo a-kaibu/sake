@@ -150,7 +150,12 @@ pub fn discard_bytes<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, _by
 /// - 拒む: 段が引けなければ止まる
 /// - 後: `owner` の MANAGED のテクスチャは写しを持たない @test(tests::discarding_drops_the_copies)
 pub(in crate::d3d8) fn forget_all<K: Latching>(objects: &mut Table<K>, owner: u32) -> Result<(), Halt> {
-    let owned: Vec<u32> = objects.iter().filter(|(_, object)| object.owner == Some(owner)).map(|(&id, _)| id).collect();
+    let mut owned = Vec::new();
+    for (&id, object) in objects.iter() {
+        if object.owner == Some(owner) {
+            owned.push(id);
+        }
+    }
     for texture in owned {
         if is_managed(objects, texture) {
             forget(objects, texture)?;
