@@ -56,6 +56,22 @@ static void *service(const char *name, void *client, const GUID *iid) {
     return found;
 }
 
+/* IAudioClock2 の面から照会できるもの。 */
+static void faces2(void *object) {
+    static const GUID *const WANTED[] = {&IID_UNKNOWN, &IID_CLOCK, &IID_CLOCK2};
+    static const char *const NAMES[] = {"clock2.unknown", "clock2.clock", "clock2.clock2"};
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        void *found = KEPT;
+        SetLastError(1234u);
+        answer(NAMES[i], SLOT(QUERY, object, QUERY_INTERFACE)(object, WANTED[i], &found));
+        pointer(found == object ? "itself" : "other", found);
+        if (usable(found)) {
+            release(found);
+        }
+    }
+}
+
 /* `object` の面と参照の数、二度目の GetService が同じ物か。 */
 static void shared(const char *name, void *client, void *object, const GUID *own) {
     static const GUID *const WANTED[] = {&IID_UNKNOWN, &IID_CLOCK, &IID_CLOCK2, &IID_SIMPLE, &IID_STREAM_VOLUME, &IID_CLIENT, &IID_RENDER};
@@ -274,6 +290,144 @@ static void early(void) {
     SetLastError(1234u);
 }
 
+/* 別の形式の流れの時計の刻み。 */
+static void format(const char *name, DWORD rate, unsigned short width) {
+    void *client = speaker(), *object, *render = KEPT, *buffer = NULL;
+    FORMAT wanted = *mix;
+    WIDE frequency = 0x55, at = 0x55;
+    DWORD size = 0x55;
+    wanted.tag = 1;
+    wanted.rate = rate;
+    wanted.bits = width;
+    wanted.align = (unsigned short)(wanted.channels * width / 8);
+    wanted.average = rate * wanted.align;
+    wanted.extra = 0;
+    put(name);
+    put("\r\n");
+    line("  initialize", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0x88000000u, 1000000, 0, &wanted, NULL));
+    SLOT(WORD_OUT, client, CLIENT_GET_BUFFER_SIZE)(client, &size);
+    object = service("  clock", client, &IID_CLOCK);
+    SLOT(SERVICE, client, CLIENT_GET_SERVICE)(client, &IID_RENDER, &render);
+    if (usable(object) && usable(render)) {
+        line("  frequency", SLOT(WIDE_OUT, object, 3)(object, &frequency));
+        line("  value", (DWORD)frequency);
+        line("  buffer", SLOT(BUFFER, render, RENDER_GET_BUFFER)(render, 1000, &buffer));
+        SLOT(RELEASED, render, RENDER_RELEASE_BUFFER)(render, 1000, 2);
+        SLOT(PLAIN, client, CLIENT_START)(client);
+        Sleep(400);
+        SLOT(POSITION, object, 4)(object, &at, NULL);
+        line("  drained", (DWORD)at);
+        SLOT(PLAIN, client, CLIENT_STOP)(client);
+        release(render);
+        release(object);
+    }
+    release(client);
+    SetLastError(1234u);
+}
+
+/* 鳴っている間の位置と、溜まりと、装置の位置の関係。 */
+static void running(void) {
+    void *client = stream(0), *object = KEPT, *second = KEPT, *render = KEPT, *buffer = NULL;
+    DWORD i, padding = 0, agreed = 0, whole = 0, ahead = 0, ordered = 0;
+    WIDE at = 0, frames = 0, when = 0, earlier = 0;
+    SLOT(SERVICE, client, CLIENT_GET_SERVICE)(client, &IID_CLOCK, &object);
+    SLOT(SERVICE, client, CLIENT_GET_SERVICE)(client, &IID_RENDER, &render);
+    SLOT(QUERY, object, QUERY_INTERFACE)(object, &IID_CLOCK2, &second);
+    if (!usable(second) || !usable(render)) {
+        return;
+    }
+    faces2(second);
+    SLOT(BUFFER, render, RENDER_GET_BUFFER)(render, 4800, &buffer);
+    SLOT(RELEASED, render, RENDER_RELEASE_BUFFER)(render, 4800, 2);
+    SLOT(PLAIN, client, CLIENT_START)(client);
+    Sleep(30);
+    for (i = 0; i < 20; i++) {
+        DWORD before;
+        SLOT(WORD_OUT, client, CLIENT_GET_CURRENT_PADDING)(client, &before);
+        SLOT(POSITION, object, 4)(object, &at, &when);
+        SLOT(WORD_OUT, client, CLIENT_GET_CURRENT_PADDING)(client, &padding);
+        if (before == padding && (DWORD)at == (4800 - padding) * 8) {
+            agreed++;
+        }
+        if ((DWORD)at % 3840 == 0) {
+            whole++;
+        }
+        if (when >= earlier) {
+            ordered++;
+        }
+        earlier = when;
+        Sleep(1);
+    }
+    line("agreed", agreed >= 18);
+    line("whole.periods", whole == 20);
+    line("ordered", ordered == 20);
+    Sleep(400);
+    SLOT(POSITION, object, 4)(object, &at, &when);
+    SLOT(POSITION, second, 3)(second, &frames, &when);
+    line("drained.position", (DWORD)at);
+    line("device.ahead", frames > 4800);
+    line("device.periods", (DWORD)frames % 480);
+    earlier = frames;
+    Sleep(100);
+    SLOT(POSITION, second, 3)(second, &frames, &when);
+    line("device.advances", frames > earlier);
+    SLOT(PLAIN, client, CLIENT_STOP)(client);
+    SLOT(POSITION, second, 3)(second, &earlier, &when);
+    Sleep(100);
+    SLOT(POSITION, second, 3)(second, &frames, &when);
+    line("device.stopped", frames == earlier);
+    ahead = frames != 0;
+    line("device.kept", ahead);
+    SLOT(PLAIN, client, CLIENT_RESET)(client);
+    SLOT(POSITION, second, 3)(second, &frames, &when);
+    line("device.reset", frames == 0);
+    release(second);
+    release(render);
+    release(object);
+    release(client);
+    SetLastError(1234u);
+}
+
+/* 音量を分け合う相手: 別のクライアント、手放した後の新しいクライアント、別のセッション。 */
+static void sessions(void) {
+    static const GUID OTHER = {0x12345678u, 0x1234, 0x5678, {1, 2, 3, 4, 5, 6, 7, 8}};
+    void *first = stream(0), *second = stream(0), *third, *one = KEPT, *two = KEPT, *three = KEPT;
+    float now = real(0x55u);
+    BOOL muted = 0x55;
+    SLOT(SERVICE, first, CLIENT_GET_SERVICE)(first, &IID_SIMPLE, &one);
+    SLOT(SET_MASTER, one, 3)(one, real(0x3e800000u), NULL);
+    SLOT(SET_MUTE, one, 5)(one, TRUE, NULL);
+    SLOT(SERVICE, second, CLIENT_GET_SERVICE)(second, &IID_SIMPLE, &two);
+    line("shared.same", one == two);
+    line("shared.get", SLOT(GET_LEVEL, two, 4)(two, &now));
+    line("  now", bits(now));
+    SLOT(GET_MUTE, two, 6)(two, &muted);
+    line("  muted", (DWORD)muted);
+    third = speaker();
+    line("other.initialize", SLOT(INITIALIZE, third, CLIENT_INITIALIZE)(third, 0, 0, 1000000, 0, mix, &OTHER));
+    SLOT(SERVICE, third, CLIENT_GET_SERVICE)(third, &IID_SIMPLE, &three);
+    SLOT(GET_LEVEL, three, 4)(three, &now);
+    line("other.now", bits(now));
+    release(one);
+    release(two);
+    release(three);
+    release(first);
+    release(second);
+    release(third);
+    first = stream(0);
+    one = KEPT;
+    SLOT(SERVICE, first, CLIENT_GET_SERVICE)(first, &IID_SIMPLE, &one);
+    SLOT(GET_LEVEL, one, 4)(one, &now);
+    line("again.now", bits(now));
+    SLOT(GET_MUTE, one, 6)(one, &muted);
+    line("again.muted", (DWORD)muted);
+    SLOT(SET_MASTER, one, 3)(one, real(0x3f800000u), NULL);
+    SLOT(SET_MUTE, one, 5)(one, FALSE, NULL);
+    release(one);
+    release(first);
+    SetLastError(1234u);
+}
+
 void entry(void) {
     out = GetStdHandle((DWORD)-11);
     CoInitialize(NULL);
@@ -283,7 +437,10 @@ void entry(void) {
     clock();
     simple();
     volume(0);
-    volume(0x00100000u);
+    format("format.int16", 48000, 16);
+    format("format.cd", 44100, 16);
+    running();
+    sessions();
     CoTaskMemFree(mix);
     CoUninitialize();
     put("wasapiservice: end\r\n");
