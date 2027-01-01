@@ -5,6 +5,7 @@
 //! EMF の見出しの枠は、記録の外接の四角を装置の画素から 0.01 mm へ直したもの (四捨五入、半分は 0 から遠い方)。線の無い記録の四角は
 //! (0, 0, -1, -1)。CreateEnhMetaFile に枠を渡せば、枠はそれ。
 
+pub mod bits;
 pub mod calls;
 mod closed;
 pub mod format;

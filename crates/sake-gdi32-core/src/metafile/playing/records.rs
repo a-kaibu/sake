@@ -116,11 +116,6 @@ pub struct Program {
     pub steps: Vec<Step>,
 }
 
-/// 2 バイトずつの語。
-fn words(bytes: &[u8]) -> Vec<u16> {
-    bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).collect()
-}
-
 /// 下の語と上の語からの 32 ビット。
 const fn long(low: u16, high: u16) -> u32 {
     let [a, b] = low.to_le_bytes();
@@ -177,6 +172,12 @@ fn command(function: u16, args: &[u16]) -> Option<Command> {
     }
 }
 
+/// [MS-WMF] が定める番号のうち、再生を書いていないもの。読まずに再生すると描く物が欠けるので、断る。
+const DEFINED: [u16; 47] = [
+    0x0035, 0x0037, 0x00F7, 0x0105, 0x0108, 0x012A, 0x012B, 0x012C, 0x012E, 0x0139, 0x0142, 0x0149, 0x01F9, 0x020A, 0x020D, 0x020E, 0x020F, 0x0211, 0x0220, 0x0228, 0x0231, 0x0234, 0x02FB,
+    0x0410, 0x0412, 0x0415, 0x0416, 0x0419, 0x041F, 0x0429, 0x0436, 0x0521, 0x0538, 0x0548, 0x061C, 0x061D, 0x06FF, 0x0817, 0x081A, 0x0830, 0x0922, 0x0940, 0x0A32, 0x0B23, 0x0B41, 0x0D33, 0x0F43,
+];
+
 /// 読めたレコード。
 enum Read {
     /// 再生で何もしない。
@@ -185,16 +186,38 @@ enum Read {
     Played(Step),
 }
 
+/// [MS-WMF] が定める番号か。
+fn known(function: u16) -> bool {
+    const PLAYED: [u16; 22] = [
+        0x001E, 0x0127, 0x020B, 0x020C, 0x0103, 0x0102, 0x0104, 0x0107, 0x0106, 0x0201, 0x0209, 0x02FA, 0x02FC, 0x012D, 0x01F0, 0x0325, 0x0324, 0x0418, 0x041B, 0x0214, 0x0213, 0x0626,
+    ];
+    PLAYED.contains(&function) || DEFINED.contains(&function)
+}
+
 /// レコードを読む。読めなければ `None`。
 fn step(function: u16, args: &[u16]) -> Option<Read> {
     Some(Read::Played(match (function, args) {
-        (0x0626, _) => return Some(Read::Comment),
+        // 印刷の注釈、定めの無い番号、色の語が足りない SetBkColor は何もしない (guest/playstate.golden の unknown と
+        // color.short)。
+        (function, args) if !known(function) || function == 0x0626 || (function == 0x0201 && args.len() == 1) => return Some(Read::Comment),
         (0x02FA, &[style, width, _, low, high]) => Step::Create(Made::Pen(PenRecord { style, width: width.cast_signed(), color: long(low, high) })),
         (0x02FC, &[style, low, high, hatch]) => Step::Create(Made::Brush(BrushRecord { style, color: long(low, high), hatch })),
         (0x012D, &[index]) => Step::Select(index),
         (0x01F0, &[index]) => Step::Delete(index),
         _ => Step::Apply(command(function, args)?),
     }))
+}
+
+/// 最初のレコードの長さが壊れているか。そういう WMF の再生は、何もせずに FALSE (guest/playstate.golden の past と record.two)。
+///
+/// # 契約
+/// - 後: 見出しより短い物は偽 @test(crate::metafile::playing::records::tests::a_first_record_past_the_end_is_broken)
+#[must_use]
+pub fn starts_broken(bytes: &[u8]) -> bool {
+    let Some(rest) = bytes.get(HEADER..) else { return false };
+    let Some(&[a, b, c, d]) = rest.first_chunk::<4>() else { return false };
+    let length = usize::try_from(u32::from_le_bytes([a, b, c, d])).ok().filter(|&words| words >= 3).and_then(|words| words.checked_mul(2));
+    length.is_none_or(|length| length > rest.len())
 }
 
 /// WMF のバイト列を読む。見出しの形 (種類 1 か 2、見出し 9 語)、各レコードの長さ、終わりのレコードがそろわなければ `None`。
@@ -204,7 +227,8 @@ fn step(function: u16, args: &[u16]) -> Option<Read> {
 #[must_use]
 pub fn read(bytes: &[u8]) -> Option<Program> {
     let (header, mut rest) = bytes.split_at_checked(HEADER)?;
-    let header = words(header);
+    let (pairs, _) = header.as_chunks::<2>();
+    let header: Vec<u16> = pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect();
     let (&kind, &size, &objects) = (header.first()?, header.get(1)?, header.get(5)?);
     if !matches!(kind, 1 | 2) || size != 9 {
         return None;
@@ -215,7 +239,8 @@ pub fn read(bytes: &[u8]) -> Option<Program> {
         let length = usize::try_from(u32::from_le_bytes([a, b, c, d])).ok()?.checked_mul(2)?;
         let function = u16::from_le_bytes([e, f]);
         let (record, tail) = rest.split_at_checked(length)?;
-        let args = words(record.get(6..)?);
+        let (pairs, _) = record.get(6..)?.as_chunks::<2>();
+        let args: Vec<u16> = pairs.iter().map(|&pair| u16::from_le_bytes(pair)).collect();
         if function == 0 {
             return Some(Program { objects, steps });
         }

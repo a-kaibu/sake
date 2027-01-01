@@ -11,21 +11,25 @@ use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::FALSE;
 
 use super::records::{BrushRecord, Command, Ink, Made, PenRecord, Setting};
-use super::{Player, Selected};
-use crate::cases::Gdi32Case;
+use super::{Player, Selected, Stage, answer, refused};
 use crate::dc::position::{self, Pens, Positions};
 use crate::clipping;
 use crate::dc::{Dcs, mapping};
 use crate::dc::{Hgdi, calls};
 use crate::drawing::Drawing;
 use crate::freeing::{self, Changed, Frees};
+use crate::metafile::calls as reads;
+use crate::metafile::{Format, Metafile};
 use crate::outline::lines::{self, Recorder, Recording};
 use crate::outline::{boxes, polys};
 use crate::selecting::calls as select;
 use crate::tools::{self, calls as brushes};
 
 /// 再生が使う DC とオブジェクトの表。
-pub trait Desk: select::Table + tools::Tools + Dcs + Pens + Recorder + clipping::Table {}
+pub trait Desk: select::Table + tools::Tools + Dcs + Pens + Recorder + clipping::Table + reads::Table {
+    /// DC `dc` に `SaveDC` で積んである状態の数。DC でなければ `None`。
+    fn saved_depth(&mut self, dc: Hgdi) -> Option<usize>;
+}
 
 /// 点の列や LOGPEN を置く、再生の中だけのメモリの番地。
 const AT: u32 = 0x1000;
@@ -48,11 +52,6 @@ pub struct Onto<'a> {
     pub width: Word,
     /// 画面の大きさ。
     pub screen: Size<i32>,
-}
-
-/// 扱わないレコードの中身で止まる。
-fn refused() -> Halt {
-    Halt::Refused(Gdi32Case::PlayedRecord.into())
 }
 
 /// `bytes` を [`AT`] に置いたメモリ。
@@ -186,6 +185,10 @@ impl Player for Onto<'_> {
         Ok(Selected { pen: state.pen.handle(), brush: state.brush })
     }
 
+    fn depth(&mut self) -> Result<usize, Halt> {
+        self.desk.saved_depth(Hgdi(self.dc.0)).ok_or_else(refused)
+    }
+
     fn select(&mut self, object: Hgdi) -> Result<(), Halt> {
         self.desk.pick(Hgdi(self.dc.0), object).map(|_| ()).ok_or_else(refused)
     }
@@ -194,4 +197,27 @@ impl Player for Onto<'_> {
         let table: &mut dyn freeing::Table = &mut *self.desk;
         let _deleted = freeing::delete(table, object);
     }
+}
+
+impl Stage for Onto<'_> {
+    fn windows_bytes(&self, file: Hgdi) -> Option<&[u8]> {
+        match self.desk.metafile(file) {
+            Some(Metafile { format: Format::Windows, bytes }) => Some(bytes),
+            Some(Metafile { format: Format::Enhanced, .. }) | None => None,
+        }
+    }
+
+    fn is_dc(&mut self) -> bool {
+        self.desk.dc_mut(Hgdi(self.dc.0)).is_some()
+    }
+}
+
+/// `PlayMetaFile`。規則は [`answer`]。
+///
+/// # Errors
+///
+/// [`answer`] と同じ。
+pub fn play_meta_file(mut onto: Onto<'_>, (dc, file): (Hdc, Hgdi)) -> Result<Answer, Halt> {
+    onto.dc = dc;
+    answer(&mut onto, file)
 }

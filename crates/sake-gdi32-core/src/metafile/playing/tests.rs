@@ -32,6 +32,10 @@ impl Player for Table {
         Ok(self.now)
     }
 
+    fn depth(&mut self) -> Result<usize, Halt> {
+        Ok(0)
+    }
+
     fn select(&mut self, object: Hgdi) -> Result<(), Halt> {
         if object == PEN {
             self.now.pen = object;
@@ -54,7 +58,60 @@ fn steps() -> impl Strategy<Value = Step> {
     prop_oneof![Just(Step::Create(pen)), Just(Step::Create(brush)), (0..4_u16).prop_map(Step::Select), (0..4_u16).prop_map(Step::Delete), Just(Step::Apply(Command::Save))]
 }
 
+/// WMF `bytes` を 1 つ持つ描き先。
+struct Held {
+    table: Table,
+    bytes: Option<Vec<u8>>,
+    dc: bool,
+}
+
+impl Player for Held {
+    fn apply(&mut self, command: &Command) -> Result<(), Halt> {
+        self.table.apply(command)
+    }
+
+    fn create(&mut self, object: Made) -> Result<Hgdi, Halt> {
+        self.table.create(object)
+    }
+
+    fn selected(&mut self) -> Result<Selected, Halt> {
+        self.table.selected()
+    }
+
+    fn depth(&mut self) -> Result<usize, Halt> {
+        self.table.depth()
+    }
+
+    fn select(&mut self, object: Hgdi) -> Result<(), Halt> {
+        self.table.select(object)
+    }
+
+    fn delete(&mut self, object: Hgdi) {
+        self.table.delete(object);
+    }
+}
+
+impl Stage for Held {
+    fn windows_bytes(&self, _: Hgdi) -> Option<&[u8]> {
+        self.bytes.as_deref()
+    }
+
+    fn is_dc(&mut self) -> bool {
+        self.dc
+    }
+}
+
 proptest! {
+    #[test]
+    fn playing_a_file_answers_by_its_kind(bytes in proptest::option::of(proptest::collection::vec(any::<u8>(), 0..40)), dc in any::<bool>()) {
+        let table = Table { next: 10, alive: Vec::new(), now: Selected { pen: PEN, brush: BRUSH } };
+        let mut stage = Held { table, bytes: bytes.clone(), dc };
+        if let Ok(done) = answer(&mut stage, PEN) {
+            prop_assert!(done.value == 0 || done.value == 1);
+            prop_assert!(done.value == 0 || (dc && bytes.is_some()));
+        }
+    }
+
     #[test]
     fn playing_leaves_the_selection_and_no_objects(list in proptest::collection::vec(steps(), 0..12)) {
         let mut table = Table { next: 10, alive: Vec::new(), now: Selected { pen: PEN, brush: BRUSH } };

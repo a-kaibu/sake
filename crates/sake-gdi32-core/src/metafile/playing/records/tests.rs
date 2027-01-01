@@ -33,6 +33,16 @@ proptest! {
     }
 
     #[test]
+    fn a_first_record_past_the_end_is_broken(length in 10..100_u32) {
+        let mut bytes = file(&[]);
+        bytes.truncate(18);
+        bytes.extend(length.to_le_bytes());
+        bytes.extend([0, 0]);
+        prop_assert!(starts_broken(&bytes));
+        prop_assert!(!starts_broken(&file(&[])));
+    }
+
+    #[test]
     fn a_cut_file_is_refused(cut in 1..20_usize) {
         let whole = file(&[(0x020B, vec![1, 2])]);
         let kept = whole.len().saturating_sub(cut);
