@@ -1,5 +1,6 @@
 //! `ptrace` が読み書きする、一つのスレッドの CPU。
 
+use sake_linux_core::userns::Ids;
 use sake_linux_core::ptrace::Layout;
 
 use crate::calls::Request;
@@ -120,5 +121,5 @@ pub trait Debuggee {
     fn fault(&self) -> Cause;
 
     /// `siginfo` の並び。`number` はシグナルの番号。
-    fn information(&self, number: u32, cause: Cause) -> Vec<u8>;
+    fn information(&self, number: u32, cause: Cause, users: Ids) -> Vec<u8>;
 }

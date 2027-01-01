@@ -1,6 +1,7 @@
 //! 並びごとの演算。
 
 use super::*;
+use crate::shading::texture::wide;
 
 /// 一つの要素ずつ `act` で求めた並び。
 ///
@@ -85,18 +86,31 @@ pub(super) fn unary(op: Unary, a: &Lane) -> Lane {
         Unary::Root => of(f32::sqrt),
         Unary::Not => each(a, |a| !a),
         Unary::Negate => each(a, u32::wrapping_neg),
-        Unary::SlopeAcross => slope(a, 1),
-        Unary::SlopeDown => slope(a, ACROSS),
+        Unary::Reciprocal => of(|a| 1.0 / a),
+        Unary::ToHalf => each(a, |a| bits::to_half(math::flushed(math::real(a)))),
+        Unary::FromHalf => each(a, |a| {
+            let [low, high, ..] = a.to_le_bytes();
+            wide::half(u16::from_le_bytes([low, high])).to_bits()
+        }),
+        Unary::CountBits => each(a, u32::count_ones),
+        Unary::FirstHigh => each(a, bits::first_high),
+        Unary::FirstLow => each(a, bits::first_low),
+        Unary::FirstHighSigned => each(a, bits::first_high_signed),
+        Unary::ReverseBits => each(a, u32::reverse_bits),
+        Unary::SlopeAcross => slope(a, |lane| (lane % ACROSS) & !1, 1),
+        Unary::SlopeDown => slope(a, |lane| (lane % ACROSS) & !1, ACROSS),
+        Unary::SlopeAcrossFine => slope(a, |lane| lane & !1, 1),
+        Unary::SlopeDownFine => slope(a, |lane| lane % ACROSS, ACROSS),
     }
 }
 
-/// 2×2 の組ごとの、左上の並びから `step` 先の並びへの差。組の四つの並びは同じ値。
+/// 並びごとの、`origin` の並びから `step` 先の並びへの差。2×2 の組の四つの並びは、粗い差なら組の左上、細かい差なら同じ行か列の
+/// 初めの並びを元にする。
 ///
 /// # 契約
-/// - 後: 組の左上と `step` 先の和 (左上は符号を逆にする) @test(slopes_are_the_same_across_a_square)
-fn slope(a: &Lane, step: usize) -> Lane {
+/// - 後: 元の並びと `step` 先の和 (元は符号を逆にする) @test(slopes_are_the_same_across_a_square)
+fn slope(a: &Lane, origin: fn(usize) -> usize, step: usize) -> Lane {
     let at = |lane: usize| a.get(lane).copied().absent(Absent::PastEnd, 0);
-    let origin = |lane: usize| (lane % ACROSS) & !1;
     let from: Lane = core::array::from_fn(|lane| at(origin(lane)) ^ 0x8000_0000);
     let to: Lane = core::array::from_fn(|lane| at(origin(lane).saturating_add(step)));
     binary(Binary::Add, &to, &from)

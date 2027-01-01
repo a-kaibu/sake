@@ -1,5 +1,7 @@
 //! 鍵と番号の表の性質。
 
+use crate::userns::View;
+use crate::userns::Global;
 use proptest::prelude::*;
 
 use super::*;
@@ -8,7 +10,7 @@ use super::*;
 const PLACES: u32 = 1 << 15;
 
 const fn credentials(user: u32, group: u32) -> Credentials {
-    Credentials { user, group }
+    Credentials { user: Global::new(user), group: Global::new(group) }
 }
 
 #[test]
@@ -45,14 +47,14 @@ proptest! {
         let permission = Permission { key: 3, owner: credentials(user, group), creator: credentials(user, group), mode };
         for layout in [Layout::Old, Layout::Narrow, Layout::Wide, Layout::Padded] {
             let mut record = [0; 120];
-            layout.describe(&mut record, &permission);
-            let ownership = Ownership { owner: credentials(user, group), mode: mode.into() };
+            layout.describe(&mut record, &permission, View::INITIAL);
+            let ownership = Ownership { user, group, mode: mode.into() };
             prop_assert_eq!(layout.ownership(&record), Ok(ownership));
             prop_assert_eq!(layout.ownership(&record[..4]), Err(Errno::BadAddress));
             let mut taken = Permission { key: 3, owner: credentials(0, 0), creator: credentials(0, 0), mode: 0 };
-            prop_assert_eq!(taken.hand_over(ownership), Ok(()));
+            prop_assert_eq!(taken.hand_over(ownership, View::INITIAL), Ok(()));
             prop_assert_eq!((taken.owner, taken.mode), (permission.owner, mode));
-            prop_assert_eq!(taken.hand_over(Ownership { owner: credentials(u32::MAX, 0), mode: 0 }), Err(Errno::Invalid));
+            prop_assert_eq!(taken.hand_over(Ownership { user: u32::MAX, group: 0, mode: 0 }, View::INITIAL), Err(Errno::Invalid));
         }
     }
 

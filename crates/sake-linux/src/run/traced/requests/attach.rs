@@ -1,6 +1,8 @@
 //! `ptrace` の追い始め (PTRACE_ATTACH と PTRACE_SEIZE)。
 
 use sake_linux_core::ptrace::{Asked, Options, Tracee};
+use sake_linux_core::userns::places::Asker;
+use sake_linux_core::userns::table::Users;
 
 use crate::end::{Case, End, Signal};
 use crate::errno::Errno;
@@ -15,7 +17,7 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 無ければ ESRCH、SEIZE の番地が 0 でないか知らない旗は EIO、同じプロセス・受け取られていないプロセス・追われている相手・資格の無い相手は EPERM
     /// - 後: 相手は追う側のもの。ATTACH なら SIGSTOP が残る。グループの停止に居れば、先にその停止で止まる @test(ptrace_behaves_like_linux)
-    pub(super) fn attach(&mut self, task: &Task<M::Cpu>, thread: u32, seize: Option<(u64, u64)>) -> Result<Result<u64, Case>, End> {
+    pub(super) fn attach(&mut self, task: &Task<M::Cpu>, thread: u32, seize: Option<(u64, u64)>, users: &Users) -> Result<Result<u64, Case>, End> {
         let refused = |errno| Ok(Ok(failure(errno)));
         let pid = task.process.number();
         let outside = thread == self.outer.process || self.outsiders.iter().any(|holder| holder.process == thread);
@@ -39,10 +41,11 @@ impl<M: Machine> Processes<M> {
         let mine = task.own.credentials();
         // (実行の外のプロセスは追えない)
         if outside {
-            return if mine.user == 0 { Ok(Err(Case::OtherProcess)) } else { refused(Errno::NotPermitted) };
+            return if mine.user.number() == 0 { Ok(Err(Case::OtherProcess)) } else { refused(Errno::NotPermitted) };
         }
         let Some(Held { state: held, entry }) = (if own { None } else { self.tasks.thread_mut(thread) }) else { return refused(Errno::NotPermitted) };
-        if entry.strand.own.trace.is_some() || !mine.may_attach(entry.strand.own.credentials()) {
+        let reach = users.reach(Asker { process: pid, user: mine.user }, held.number());
+        if entry.strand.own.trace.is_some() || !mine.may_attach(entry.strand.own.credentials(), reach) {
             return refused(Errno::NotPermitted);
         }
         entry.strand.signals.trace(true);

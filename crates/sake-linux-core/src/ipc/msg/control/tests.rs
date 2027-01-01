@@ -1,11 +1,13 @@
 //! `msgctl` の命令と構造体の性質。
 
+use crate::userns::View;
+use crate::userns::Global;
 use proptest::prelude::*;
 
 use super::*;
 use crate::ipc::{Get, Ownership};
 
-const OWNER: Credentials = Credentials { user: 1000, group: 1000 };
+const OWNER: Credentials = Credentials { user: Global::new(1000), group: Global::new(1000) };
 
 #[test]
 fn commands_follow_the_way() {
@@ -26,16 +28,16 @@ fn commands_follow_the_way() {
 
     let mut queues = Queues::default();
     let id = queues.open(Get { key: 9, flags: 0o1600, most: 4 }, OWNER, 3).unwrap();
-    let other = Credentials { user: 5, group: 5 };
-    assert_eq!(queues.described(id, Stat(Narrow), other), Err(Errno::Access));
-    assert_eq!(queues.described(id, AnyByPlace(Narrow), other).map(|(found, record)| (found, record.len())), Ok((id, 88)));
-    assert_eq!(queues.described(id, Stat(Wide), OWNER).map(|(found, record)| (found, record.len())), Ok((0, 120)));
-    assert_eq!(queues.described(id, Remove, OWNER), Err(Errno::Invalid));
-    let settings = Settings { ownership: Ownership { owner: OWNER, mode: 0o640 }, capacity: 10 };
-    assert_eq!(queues.configure(id, settings, other, 4), Err(Errno::NotPermitted));
-    assert_eq!(queues.configure(id, Settings { capacity: CAPACITY + 1, ..settings }, OWNER, 4), Err(Errno::NotPermitted));
-    assert_eq!(queues.configure(id, Settings { ownership: Ownership { owner: Credentials { user: u32::MAX, group: 0 }, mode: 0 }, ..settings }, OWNER, 4), Err(Errno::Invalid));
-    assert_eq!(queues.configure(id, settings, OWNER, 4), Ok(()));
+    let other = Credentials { user: Global::new(5), group: Global::new(5) };
+    assert_eq!(queues.described(id, Stat(Narrow), other, View::INITIAL), Err(Errno::Access));
+    assert_eq!(queues.described(id, AnyByPlace(Narrow), other, View::INITIAL).map(|(found, record)| (found, record.len())), Ok((id, 88)));
+    assert_eq!(queues.described(id, Stat(Wide), OWNER, View::INITIAL).map(|(found, record)| (found, record.len())), Ok((0, 120)));
+    assert_eq!(queues.described(id, Remove, OWNER, View::INITIAL), Err(Errno::Invalid));
+    let settings = Settings { ownership: Ownership { user: 1000, group: 1000, mode: 0o640 }, capacity: 10 };
+    assert_eq!(queues.configure(id, settings, other, View::INITIAL, 4), Err(Errno::NotPermitted));
+    assert_eq!(queues.configure(id, Settings { capacity: CAPACITY + 1, ..settings }, OWNER, View::INITIAL, 4), Err(Errno::NotPermitted));
+    assert_eq!(queues.configure(id, Settings { ownership: Ownership { user: u32::MAX, group: 0, mode: 0 }, ..settings }, OWNER, View::INITIAL, 4), Err(Errno::Invalid));
+    assert_eq!(queues.configure(id, settings, OWNER, View::INITIAL, 4), Ok(()));
     let (highest, limits) = queues.limits(false);
     assert_eq!((highest, take::<4>(&limits, 0), take::<4>(&limits, 16)), (id, Ok(512_000_u32.to_le_bytes()), Ok(32_000_u32.to_le_bytes())));
     assert_eq!(take::<4>(&queues.limits(true).1, 0), Ok(1_u32.to_le_bytes()));
@@ -48,16 +50,16 @@ proptest! {
     #[test]
     fn settings_round_trip_through_every_layout(mode in 0_u32..0o1000, capacity in 1_u64..CAPACITY, user in 0_u32..60_000) {
         let mut queues = Queues::default();
-        let caller = Credentials { user, group: user };
+        let caller = Credentials { user: Global::new(user), group: Global::new(user) };
         let id = queues.open(Get { key: 0, flags: mode, most: 4 }, caller, 3).unwrap();
-        let wanted = Settings { ownership: Ownership { owner: caller, mode }, capacity };
-        queues.configure(id, wanted, caller, 4).unwrap();
+        let wanted = Settings { ownership: Ownership { user, group: user, mode }, capacity };
+        queues.configure(id, wanted, caller, View::INITIAL, 4).unwrap();
         let (highest, usage) = queues.limits(true);
         prop_assert_eq!((highest, take::<4>(&usage, 0)), (id, Ok(1_u32.to_le_bytes())));
         for layout in [Layout::Old, Layout::Narrow, Layout::Wide, Layout::Padded] {
-            let described = queues.described(id, Command::AnyByPlace(layout), caller);
-            prop_assert_eq!(described, Ok((id, state(layout, queues.table.get(id).unwrap()))));
-            let record = state(layout, queues.table.get(id).unwrap());
+            let described = queues.described(id, Command::AnyByPlace(layout), caller, View::INITIAL);
+            prop_assert_eq!(described, Ok((id, state(layout, queues.table.get(id).unwrap(), View::INITIAL))));
+            let record = state(layout, queues.table.get(id).unwrap(), View::INITIAL);
             prop_assert_eq!(record.len(), size(layout));
             prop_assert_eq!(settings(layout, &record), Ok(wanted));
             prop_assert_eq!(settings(layout, &record[..4]), Err(Errno::BadAddress));
