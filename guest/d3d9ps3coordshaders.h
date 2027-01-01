@@ -1385,6 +1385,354 @@ static const DWORD texldd_volume_derivative_y[] = {
     1, 0x0000FFFFu,
     0,
 };
+static const DWORD texld_2d_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x03000042u, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texldp_2d_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x03010042u, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texldb_2d_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x03020042u, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texldl_2d_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_2d_x[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90010000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_2d_xy[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90030000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_2d_xz[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90050000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_2d_xyz[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90070000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_2d_xyw[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x900B0000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_2d_xyzw[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_2d_w[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90080000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_2d_y[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90020000u,
+    3, 0x0200001Fu, 0x90000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texld_cube_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x03000042u, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texldp_cube_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x03010042u, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texldb_cube_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x03020042u, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texldl_cube_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_cube_x[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90010000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_cube_xy[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90030000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_cube_xz[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90050000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_cube_xyz[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90070000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_cube_xyw[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x900B0000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_cube_xyzw[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_cube_w[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90080000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_cube_y[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90020000u,
+    3, 0x0200001Fu, 0x98000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texld_volume_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x03000042u, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texldp_volume_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x03010042u, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texldb_volume_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x03020042u, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD texldl_volume_vpos[] = {
+    1, 0xFFFF0300u,
+    3, 0x0200001Fu, 0x80000000u, 0x90031000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0002u, 0x90E41000u, 0xA0E40800u,
+    3, 0x02000001u, 0x800F0800u, 0x80E40002u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_volume_x[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90010000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_volume_xy[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90030000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_volume_xz[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90050000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_volume_xyz[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90070000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_volume_xyw[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x900B0000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_volume_xyzw[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x900F0000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_volume_w[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90080000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
+static const DWORD vs_texldl_volume_y[] = {
+    1, 0xFFFE0300u,
+    3, 0x0200001Fu, 0x80000000u, 0xE00F0000u,
+    3, 0x0200001Fu, 0x80000000u, 0x90020000u,
+    3, 0x0200001Fu, 0xA0000000u, 0xA00F0800u,
+    4, 0x0300005Fu, 0x800F0000u, 0x90E40000u, 0xA0E40800u,
+    3, 0x02000001u, 0xE00F0000u, 0x80E40000u,
+    1, 0x0000FFFFu,
+    0,
+};
 static const struct {
     const char *name;
     const DWORD *code;
@@ -1543,5 +1891,41 @@ static const struct {
     {"texldd_volume_derivative_xyzw", texldd_volume_derivative_xyzw},
     {"texldd_volume_derivative_w", texldd_volume_derivative_w},
     {"texldd_volume_derivative_y", texldd_volume_derivative_y},
+    {"texld_2d_vpos", texld_2d_vpos},
+    {"texldp_2d_vpos", texldp_2d_vpos},
+    {"texldb_2d_vpos", texldb_2d_vpos},
+    {"texldl_2d_vpos", texldl_2d_vpos},
+    {"vs_texldl_2d_x", vs_texldl_2d_x},
+    {"vs_texldl_2d_xy", vs_texldl_2d_xy},
+    {"vs_texldl_2d_xz", vs_texldl_2d_xz},
+    {"vs_texldl_2d_xyz", vs_texldl_2d_xyz},
+    {"vs_texldl_2d_xyw", vs_texldl_2d_xyw},
+    {"vs_texldl_2d_xyzw", vs_texldl_2d_xyzw},
+    {"vs_texldl_2d_w", vs_texldl_2d_w},
+    {"vs_texldl_2d_y", vs_texldl_2d_y},
+    {"texld_cube_vpos", texld_cube_vpos},
+    {"texldp_cube_vpos", texldp_cube_vpos},
+    {"texldb_cube_vpos", texldb_cube_vpos},
+    {"texldl_cube_vpos", texldl_cube_vpos},
+    {"vs_texldl_cube_x", vs_texldl_cube_x},
+    {"vs_texldl_cube_xy", vs_texldl_cube_xy},
+    {"vs_texldl_cube_xz", vs_texldl_cube_xz},
+    {"vs_texldl_cube_xyz", vs_texldl_cube_xyz},
+    {"vs_texldl_cube_xyw", vs_texldl_cube_xyw},
+    {"vs_texldl_cube_xyzw", vs_texldl_cube_xyzw},
+    {"vs_texldl_cube_w", vs_texldl_cube_w},
+    {"vs_texldl_cube_y", vs_texldl_cube_y},
+    {"texld_volume_vpos", texld_volume_vpos},
+    {"texldp_volume_vpos", texldp_volume_vpos},
+    {"texldb_volume_vpos", texldb_volume_vpos},
+    {"texldl_volume_vpos", texldl_volume_vpos},
+    {"vs_texldl_volume_x", vs_texldl_volume_x},
+    {"vs_texldl_volume_xy", vs_texldl_volume_xy},
+    {"vs_texldl_volume_xz", vs_texldl_volume_xz},
+    {"vs_texldl_volume_xyz", vs_texldl_volume_xyz},
+    {"vs_texldl_volume_xyw", vs_texldl_volume_xyw},
+    {"vs_texldl_volume_xyzw", vs_texldl_volume_xyzw},
+    {"vs_texldl_volume_w", vs_texldl_volume_w},
+    {"vs_texldl_volume_y", vs_texldl_volume_y},
 };
 #define SHADER_COUNT (sizeof SHADERS / sizeof SHADERS[0])
