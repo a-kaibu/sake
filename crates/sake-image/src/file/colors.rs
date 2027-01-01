@@ -33,7 +33,7 @@ impl<'data> Shades<'data> {
         if marker == 0xe1 && self.space.is_none() && let Some(tiff) = body.strip_prefix(b"Exif\0\0") {
             self.space = super::jpeg::color_space(tiff).transpose();
         }
-        if marker == 0xe2 && let Some(&[number, count, ref profile @ ..]) = body.strip_prefix(b"ICC_PROFILE\0") {
+        if marker == 0xe2 && let Some((&[number, count], profile)) = body.strip_prefix(b"ICC_PROFILE\0").and_then(<[u8]>::split_first_chunk) {
             self.parts.push((number, count, profile));
         }
     }
