@@ -149,7 +149,7 @@ pub trait FastTable {
     ///
     /// # 契約
     /// - 後: 表の項目の数 @test(a_loop_over_data_takes_the_fast_path)
-    #[flux_rs::sig(fn(&Self) -> u32{v: v <= 4096})]
+    #[flux_rs::sig(fn(&Self) -> u32{v: v <= crate::tlb::TLB_SLOTS})]
     fn slots(&self) -> u32;
     /// 最初の項目の、ホスト (sake) のメモリの中の番地。表はこの番地から動かない。
     ///
