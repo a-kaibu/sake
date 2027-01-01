@@ -165,7 +165,7 @@ pub fn mastering(mut calls: Controlling<'_>, (EngineRef(this), out, ChannelCount
         // 終端の番号は波括弧で始まる。他の文字列は、どの終端も指さない。
         return if calls.guest.read::<2>(device)? == [b'{', 0] { Err(Halt::Refused(MakingCase::NamedDevice.into())) } else { Ok(Plan::Answer(E_INVALIDARG)) };
     }
-    let voice = master(held(&calls, engine)?, wanted);
+    let voice = Box::new(master(held(&calls, engine)?, wanted));
     Ok(Plan::Make(Planned { engine, out, chain, voice }))
 }
 
@@ -189,7 +189,7 @@ pub fn mastering_legacy(mut calls: Controlling<'_>, (EngineRef(this), out, Chann
     let Some(wanted) = asked(ChannelCount(channels), SampleRate(rate)).filter(|_| outside && out.get() != 0 && index == 0) else {
         return Ok(Plan::Answer(REFUSED));
     };
-    let voice = master(held(&calls, engine)?, wanted);
+    let voice = Box::new(master(held(&calls, engine)?, wanted));
     Ok(Plan::Make(Planned { engine, out, chain, voice }))
 }
 
@@ -201,11 +201,11 @@ fn asked(ChannelCount(channels): ChannelCount, SampleRate(rate): SampleRate) -> 
 }
 
 /// 受けた形式の主の声。
-fn master(instance: &Instance, (channels, rate): (Channels, Rate)) -> Box<Voice> {
+fn master(instance: &Instance, (channels, rate): (Channels, Rate)) -> Voice {
     let rate = instance.engine.quantum().rate(rate);
     let flags = match instance.generation {
         Generation::Current => MASTER_FLAGS,
         Generation::Legacy { .. } => 0,
     };
-    Box::new(Voice::new(flags, channels, rate, Vec::new(), Kind::Master))
+    Voice::new(flags, channels, rate, Vec::new(), Kind::Master)
 }
