@@ -20,8 +20,8 @@ void entry(void) {
     DWORD shape, deep, which, at;
     void *pixels[2];
     DWORD rasterizer_desc[10] = {2, 1, 0, 0, 0, 0, 1, 0, 0, 0};
-    DWORD blend_desc[66] = {0};
-    DWORD depth_desc[13] = {0};
+    static DWORD blend_desc[66];
+    static DWORD depth_desc[13];
     void *rasterizer, *blend, *off;
     static const float FACTOR[4] = {0, 0, 0, 0};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
