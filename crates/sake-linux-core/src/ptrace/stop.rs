@@ -2,6 +2,7 @@
 
 use crate::signal::Signal;
 use crate::signals::Cause;
+use super::Event;
 
 /// `si_code`: 追われている子が止まった (CLD_TRAPPED)。
 const CHILD_TRAPPED: u32 = 4;
@@ -44,6 +45,8 @@ pub enum Stop {
     Group(Signal),
     /// PTRACE_SEIZE で追っている相手の PTRACE_EVENT_STOP。止めるシグナルならグループの停止、SIGTRAP なら割り込み。
     Event(Signal),
+    /// 子の作成や新しいプログラムの知らせ。後ろは子の番号か、替わる前の番号。
+    Happened(Event, u32),
 }
 
 /// 再開のときに、注ぎ込むシグナルをどうするか。
@@ -66,6 +69,7 @@ impl Stop {
     pub fn number(self, marked: bool) -> u32 {
         match self {
             Stop::Entry | Stop::Exit => u32::from(Signal::TRAP.number()) | if marked { CALL_MARK } else { 0 },
+            Stop::Happened(..) => u32::from(Signal::TRAP.number()),
             Stop::Signal(signal, _) | Stop::Group(signal) | Stop::Event(signal) => u32::from(signal.number()),
         }
     }
@@ -74,6 +78,7 @@ impl Stop {
     const fn event(self) -> u32 {
         match self {
             Stop::Event(_) => EVENT_STOP,
+            Stop::Happened(event, _) => event.number(),
             Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) => 0,
         }
     }
@@ -95,12 +100,12 @@ impl Stop {
     pub fn child(self, marked: bool) -> (u32, u32) {
         let code = match self {
             Stop::Group(_) | Stop::Event(_) => CHILD_STOPPED,
-            Stop::Entry | Stop::Exit | Stop::Signal(..) => CHILD_TRAPPED,
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Happened(..) => CHILD_TRAPPED,
         };
         // (割り込みの SIGCHLD の状態は、グループの停止が無いので 0)
         let status = match self {
             Stop::Event(signal) if signal == Signal::TRAP => 0,
-            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) => self.number(marked) & !CALL_MARK,
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => self.number(marked) & !CALL_MARK,
         };
         (code, status)
     }
@@ -117,12 +122,13 @@ impl Stop {
     /// PTRACE_GETEVENTMSG の答え。
     ///
     /// # 契約
-    /// - 後: システムコールの入りは 1、出は 2、他は 0 @test(sake-linux-core ptrace::tests::call_stops_are_marked)
+    /// - 後: システムコールの入りは 1、出は 2、出来事はその番号の値、他は 0 @test(sake-linux-core ptrace::tests::call_stops_are_marked)
     #[must_use]
-    pub const fn message(self) -> u64 {
+    pub fn message(self) -> u64 {
         match self {
             Stop::Entry => 1,
             Stop::Exit => 2,
+            Stop::Happened(_, id) => u64::from(id),
             Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) => 0,
         }
     }
@@ -136,7 +142,8 @@ impl Stop {
             // (システムコールの停止で注ぎ込むシグナルは、カーネルが送ったものとして残る)
             Stop::Entry | Stop::Exit => Onward::Queue(wanted, Cause::Kernel),
             // (グループの停止からの再開では、番号は使われない)
-            Stop::Group(_) | Stop::Event(_) => Onward::Nothing,
+            // (出来事の停止の番号も使われない)
+            Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => Onward::Nothing,
         }
     }
 }

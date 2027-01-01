@@ -10,7 +10,7 @@ fn record(words: &[u64]) -> Vec<u8> {
 
 /// 扱える旗の組。
 fn handled() -> impl Strategy<Value = u64> {
-    prop::sample::subsequence(vec![0x100_u64, 0x4000, 0x10_0000, 0x20_0000, 0x100_0000], 0..=5).prop_map(|flags| flags.iter().sum())
+    prop::sample::subsequence(vec![0x100_u64, 0x2000, 0x4000, 0x10_0000, 0x20_0000, 0x80_0000, 0x100_0000], 0..=7).prop_map(|flags| flags.iter().sum())
 }
 
 proptest! {
@@ -31,6 +31,7 @@ proptest! {
                 prop_assert_eq!(cloning.clears, flags & 0x20_0000 != 0);
                 prop_assert_eq!(cloning.tells_child, flags & 0x100_0000 != 0);
                 prop_assert!(!cloning.sets_tls);
+                prop_assert_eq!((cloning.asks_trace, cloning.untraced), (flags & 0x2000 != 0, flags & 0x80_0000 != 0));
             }
             Err(refused) => {
                 prop_assert_eq!(refused, Refused::Unsupported);
