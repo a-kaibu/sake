@@ -5,35 +5,33 @@
 //! 命令の文字列と構造体を読むのは [`super::mcistring`] と [`super::mcicommand`]。
 
 mod transport;
-use self::transport::{halt, position};
+use self::transport::operate;
+pub(super) use self::transport::apply;
 pub(super) use self::transport::{play, stop, pause, resume, seek, set_unit, status};
 mod loading;
 pub(super) use self::loading::{open, settled, resumed, open_empty, drop_deck};
 mod waits;
-use self::waits::{finish_waits, wait};
+use self::waits::wait;
 pub(super) use self::waits::{woken, wait_for_end};
 
-use sake_winmm_core::layout::mci_stream;
 use sake_save::Save;
 
 use kome::Instant;
 
 use sake::end::End;
 use sake::guest::Va;
-use sake::host::{Output, Sound, SoundStream};
+use sake::host::Output;
 use sake::win::api::Api;
 use sake::win::ctx::Ctx;
-use sake::win::args::Hwnd;
 use sake::win::{Env, state};
 
-use sake_winmm_core::wave::play::Travel;
 use sake_winmm_core::wave::deck::{Deck, Media};
 use sake_winmm_core::wave::decks::{self, Waited};
 use super::Winmm;
 use super::mcistring::Talk;
-use super::mcimovie::{MM_MCINOTIFY, Notice};
+use sake_winmm_core::effect::{Effect, Effects};
+use sake_winmm_core::wave::transport::Playing;
 use sake_winmm_core::words::Order;
-use super::needs;
 
 /// ファイルを読み終えた後に続けること。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -79,27 +77,21 @@ pub(super) type WaveDecks = decks::WaveDecks<Request>;
 pub(super) fn release(table: &mut WaveDecks, env: &mut Env<'_>) {
     table.forget_all();
     for (id, deck) in table.decks_mut() {
-        silence(deck, env, id);
+        let mut effects = Effects::default();
+        Playing { id, deck }.silence(&mut effects);
+        release_sounds(env, effects);
     }
 }
 
-/// 番号 `id` の装置の音の流れ (動画の装置と番号を分け合うので重ならない。HWAVEOUT は奇数、DirectSound のバッファは 16 の倍数)。
+/// プロセスの終わりに装置を黙らせた後の、音の知らせだけをホストへ渡す (他のことをする相手はもう無い)。
 ///
 /// # 契約
-/// - 後: [`mci_stream`] の番号の流れ
-pub(super) const fn stream(id: u32) -> SoundStream {
-    SoundStream(mci_stream(id))
-}
-
-/// 開いている音の流れを閉じる。
-///
-/// # 契約
-/// - 後: 音の流れを開いていない。開いていたなら閉じる知らせを一つ出す @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Deck, &mut Env, u32))]
-fn silence(deck: &mut Deck, env: &mut Env<'_>, id: u32) {
-    if std::mem::take(&mut deck.sounding) {
-        env.outputs.push(Output::Sound(Sound::Close { stream: stream(id) }));
-    }
+/// - 後: `effects` の音の知らせを順に出す @test(sake::guests mciwave::the_default_host_matches_windows)
+pub(super) fn release_sounds(env: &mut Env<'_>, Effects(effects): Effects) {
+    env.outputs.extend(effects.into_iter().filter_map(|effect| match effect {
+        Effect::Sound(sound) => Some(Output::Sound(sound)),
+        Effect::Ended(_) | Effect::Notify { .. } | Effect::Picture { .. } | Effect::Wake => None,
+    }));
 }
 
 /// 番号 `id` の開いている装置。
@@ -113,70 +105,22 @@ fn deck<'c>(ctx: &'c mut Ctx<'_, '_, Winmm>, id: u32) -> Result<&'c mut Deck, En
     ctx.dll_mut().decks.get_mut(id).ok_or(state("WAVE の装置が無い"))
 }
 
-/// 番号 `id` の装置を今まで進める: 鳴った音をホストへ渡し、終わりなら止めて知らせる。
-///
-/// # 契約
-/// - 拒む: 知らせを積めなければ `End`
-/// - 後: 鳴っていれば今の時刻まで進めて次に進める時刻。止まっているか、今終わったなら `None` @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<Option<Instant>, End>)]
-fn advance(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<Option<Instant>, End> {
-    let now = ctx.now();
-    let deck = deck(ctx, id)?;
-    let Some(step) = deck.advance(now) else { return Ok(None) };
-    let target = if step.next.is_none() { deck.notify.take() } else { None };
-    if !step.bytes.is_empty() {
-        ctx.env().outputs.push(Output::Sound(Sound::Play { stream: stream(id), at: now, bytes: step.bytes }));
-    }
-    if step.next.is_some() {
-        return Ok(step.next);
-    }
-    quiet(ctx, id)?;
-    finish_waits(ctx, id)?;
-    if let Some(target) = target {
-        tell(ctx, id, target, Notice::Finished)?;
-    }
-    Ok(None)
-}
-
-/// 番号 `id` の装置の音の流れを閉じる ([`silence`])。
-///
-/// # 契約
-/// - 拒む: 装置が無ければ `End`
-/// - 後: 音の流れを開いていない @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 装置が無ければ何も閉じない
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Result<(), End>)]
-fn quiet(ctx: &mut Ctx<'_, '_, Winmm>, id: u32) -> Result<(), End> {
-    let (winmm, _, env) = ctx.parts();
-    let deck = winmm.decks.get_mut(id).ok_or(state("WAVE の装置が無い"))?;
-    silence(deck, env, id);
-    Ok(())
-}
-
 /// 全ての WAVE の装置を今まで進める ([`super::mcimovie::service`] のスレッドが呼ぶ)。
 ///
 /// # 契約
-/// - 拒む: [`advance`] の拒むもの
+/// - 拒む: [`operate`] の拒むもの
 /// - 後: 鳴っている装置の、次に進める時刻のうち最も早いもの。一度だけ鳴らすために開いた装置は、止まっていれば閉じる @test(sake::guests mciwave::the_default_host_matches_windows)
 pub(super) fn advance_all(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, End> {
     let mut first: Option<Instant> = None;
     for id in ctx.dll().decks.ids() {
-        if let Some(next) = advance(ctx, id)? {
+        let (next, finished) = operate(ctx, id, |mut playing, now, effects| (playing.advance(now, effects), playing.finished_once()))?;
+        if let Some(next) = next {
             first = first.into_iter().chain([next]).min();
         }
-        let ended = deck(ctx, id)?;
-        if ended.once && matches!(ended.travel, Travel::Stopped { .. }) {
+        if finished {
             drop_deck(ctx, id)?;
         }
     }
     Ok(first)
 }
 
-/// ウィンドウへ MM_MCINOTIFY を届ける。
-///
-/// # 契約
-/// - 拒む: 積めなければ `End`
-/// - 後: ウィンドウの持ち主の列に、理由と装置の番号を積む @test(sake::guests mciwave::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Hwnd, Notice) -> Result<(), End>)]
-pub(super) fn tell(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, target: Hwnd, notice: Notice) -> Result<(), End> {
-    needs::post_to_window(ctx, target, MM_MCINOTIFY, notice.word(), id)
-}

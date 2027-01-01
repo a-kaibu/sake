@@ -2310,6 +2310,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
  "sake-mpeg1",
  "sake-num",

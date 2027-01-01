@@ -83,7 +83,7 @@ impl<S: Store> Files<S> {
                 Body::File | Body::Directory(_) | Body::Device(Device::Null | Device::Zero | Device::Full) | Body::Namespace(_) => Watchable::Never,
                 Body::Link(_) | Body::Magic(_) | Body::Device(Device::Random | Device::Urandom | Device::Ptmx | Device::Tty | Device::Terminal(_)) | Body::Fifo | Body::Socket | Body::Told(_) => Watchable::Unheld,
             },
-            Target::Route(_) | Target::Watcher(_) => Watchable::Unheld,
+            Target::Route(_) | Target::Watcher(_) | Target::Ring(_) => Watchable::Unheld,
         })
     }
 
@@ -173,7 +173,7 @@ impl<S: Store> Files<S> {
     fn epoll_number(&self, fd: i32) -> Answer<u64> {
         match self.table.description(fd)?.target {
             Target::Watcher(id) => Ok(id),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Notifier(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::Invalid.into()),
         }
     }
 
@@ -195,7 +195,7 @@ impl<S: Store> Files<S> {
             Target::Counter(object) | Target::Notifier(object) | Target::Process(object) | Target::Socket(object) | Target::Inet(object) => Source { object, side: Side::Both },
             Target::Outside(outside) => beyond(outside),
             Target::Terminal { number, .. } => Source { object: self.table.terminal_object(number)?, side: Side::Both },
-            Target::Node(_) | Target::Route(_) | Target::Watcher(_) => return Err(Refusal::Invalid.into()),
+            Target::Node(_) | Target::Route(_) | Target::Watcher(_) | Target::Ring(_) => return Err(Refusal::Invalid.into()),
         })
     }
 

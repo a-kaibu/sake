@@ -1,6 +1,7 @@
 //! ファイルを落とす関数 (`DragAcceptFiles`) と、落とされた一覧を読む関数 (`DragQueryFileA`・`W`、`DragQueryPoint`、`DragFinish`)。
 //!
-//! Windows 実機 (guest/dragaccept.golden): DragAcceptFiles はウィンドウの拡張様式の WS_EX_ACCEPTFILES を立てるか下ろす。様式が
+//! Windows 実機 (guest/dragaccept.golden): DragAcceptFiles はウィンドウの拡張様式の WS_EX_ACCEPTFILES を立てるか下ろす。ウィンドウでないハンドルは
+//! ERROR_INVALID_WINDOW_HANDLE (user32 が断る。guest/dragbad.golden)。様式が
 //! 変わらなくても WM_STYLECHANGING と WM_STYLECHANGED (GWL_EXSTYLE、前と後の拡張様式) を送る。最後のエラーは変えない
 //! (WM_STYLECHANGED の既定の処理がアイコンを尋ねてプロセスで最初に 0 にしたときだけ 0)。
 //!
@@ -30,7 +31,7 @@ pub struct AcceptFiles {
     pub accept: bool,
 }
 
-/// 頼んだウィンドウが無い。
+/// 頼んだウィンドウが、user32 のウィンドウの表に無いデスクトップなど。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoWindow;
 
@@ -41,7 +42,7 @@ impl Ask for AcceptFiles {
 /// `DragAcceptFiles(ウィンドウ, 立てるか)`。
 ///
 /// # 契約
-/// - 拒む: ウィンドウでないハンドル (Windows で測っていない)
+/// - 拒む: ウィンドウの表に無いデスクトップなど (Windows で測っていない)
 /// - 後: [`AcceptFiles`] の列を始める @test(only_a_window_accepts_files) @test(sake::guests dragaccept::the_default_host_matches_windows)
 #[derive(Debug)]
 pub struct DragAcceptFiles;

@@ -1,0 +1,127 @@
+archiver NSKeyedArchiver version 100000
+top {'IB.objectdata': @1, 'IB.systemFontUpdateVersion': 1}
+0 '$null'
+1 {'$class': @124, 'NSAccessibilityConnectors': @122, 'NSAccessibilityOidsKeys': @123, 'NSAccessibilityOidsValues': @123, 'NSConnections': @58, 'NSObjectsKeys': @84, 'NSObjectsValues': @99, 'NSOidsKeys': @100, 'NSOidsValues': @101, 'NSRoot': @2, 'NSVisibleWindows': @7}
+2 {'$class': @6, 'IBClassReference': @3, 'NSClassName': @4}
+3 {'$class': @5, 'IBClassName': @4, 'IBModuleName': @0, 'IBModuleProvider': @0}
+4 'Owner'
+5 {'$classes': ['IBClassReference', 'NSObject'], '$classname': 'IBClassReference'}
+6 {'$classes': ['NSCustomObject', 'NSObject'], '$classname': 'NSCustomObject'}
+7 {'$class': @57, 'NS.objects': [@8]}
+8 {'$class': @56, 'NSMaxFullScreenContentSize': @55, 'NSMaxSize': @54, 'NSMinFullScreenContentSize': @55, 'NSScreenRect': @53, 'NSUserInterfaceItemIdentifier': @0, 'NSViewClass': @0, 'NSWTFlags': 1618477056, 'NSWindowBacking': 2, 'NSWindowClass': @12, 'NSWindowIsRestorable': True, 'NSWindowRect': @9, 'NSWindowStyleMask': 3, 'NSWindowSubtitle': @11, 'NSWindowTitle': @10, 'NSWindowView': @13}
+9 '{{-160, -100}, {320, 200}}'
+10 'Form'
+11 ''
+12 'NSWindow'
+13 {'$class': @52, 'IBNSClipsToBounds': 0, 'IBNSLayoutMarginsGuide': @0, 'IBNSSafeAreaLayoutGuide': @0, 'NSFrameSize': @51, 'NSNextResponder': @0, 'NSNibTouchBar': @0, 'NSSubviews': @14, 'NSViewWantsBestResolutionOpenGLSurface': True, 'NSvFlags': 296}
+14 {'$class': @50, 'NS.objects': [@15, @26, @42, @46]}
+15 {'$class': @25, 'IBNSClipsToBounds': 0, 'IBNSLayoutMarginsGuide': @0, 'IBNSSafeAreaLayoutGuide': @0, 'IBNSShadowedSymbolConfiguration': @0, 'NSAllowsLogicalLayoutDirection': False, 'NSCell': @18, 'NSControlContinuous': False, 'NSControlLineBreakMode': 0, 'NSControlRefusesFirstResponder': False, 'NSControlSendActionMask': 4, 'NSControlSize': 0, 'NSControlTextAlignment': 2, 'NSControlUsesSingleLineMode': False, 'NSControlWritingDirection': -1, 'NSEnabled': True, 'NSFrame': @16, 'NSHuggingPriority': @17, 'NSNextResponder': @13, 'NSNibTouchBar': @0, 'NSSuperview': @13, 'NSViewWantsBestResolutionOpenGLSurface': True, 'NSvFlags': 296}
+16 '{{20, 20}, {80, 32}}'
+17 '{250, 750}'
+18 {'$class': @24, 'NSAlternateContents': @11, 'NSAuxButtonType': 7, 'NSBezelStyle': 1, 'NSButtonFlags': -2046820352, 'NSButtonFlags2': 1, 'NSCellFlags': 67108864, 'NSCellFlags2': 134217728, 'NSContents': @19, 'NSControlView': @15, 'NSKeyEquivalent': @23, 'NSPeriodicDelay': 400, 'NSPeriodicInterval': 75, 'NSSupport': @20}
+19 'OK'
+20 {'$class': @22, 'NSName': @21, 'NSSize': 13.0, 'NSfFlags': 1044}
+21 '.AppleSystemUIFont'
+22 {'$classes': ['NSFont', 'NSObject'], '$classname': 'NSFont'}
+23 ''
+24 {'$classes': ['NSButtonCell', 'NSActionCell', 'NSCell', 'NSObject'], '$classname': 'NSButtonCell'}
+25 {'$classes': ['NSButton', 'NSControl', 'NSView', 'NSResponder', 'NSObject'], '$classname': 'NSButton'}
+26 {'$class': @41, 'IBNSClipsToBounds': 0, 'IBNSLayoutMarginsGuide': @0, 'IBNSSafeAreaLayoutGuide': @0, 'NS.resolvesNaturalAlignmentWithBaseWritingDirection': False, 'NSAllowsLogicalLayoutDirection': False, 'NSAllowsWritingTools': True, 'NSCell': @28, 'NSControlContinuous': False, 'NSControlLineBreakMode': 0, 'NSControlRefusesFirstResponder': False, 'NSControlSendActionMask': 4, 'NSControlSize': 0, 'NSControlTextAlignment': 4, 'NSControlUsesSingleLineMode': False, 'NSControlWritingDirection': -1, 'NSEnabled': True, 'NSFrame': @27, 'NSNextResponder': @13, 'NSNibTouchBar': @0, 'NSSuperview': @13, 'NSTextFieldAlignmentRectInsetsVersion': 2, 'NSTextFieldAllowsWritingToolsAffordance': False, 'NSViewWantsBestResolutionOpenGLSurface': True, 'NSvFlags': 296}
+27 '{{20, 120}, {200, 22}}'
+28 {'$class': @40, 'NSCellFlags': 342884353, 'NSCellFlags2': 268435456, 'NSContents': @29, 'NSControlView': @26, 'NSDrawsBackground': True, 'NSSupport': @30, 'NSTextColor': @32}
+29 'hello'
+30 {'$class': @22, 'NSFontUsesAppearanceFontSize': True, 'NSName': @31, 'NSSize': 12.0, 'NSfFlags': 273}
+31 'Helvetica'
+32 {'$class': @39, 'NSCatalogName': @33, 'NSColor': @35, 'NSColorName': @34, 'NSColorSpace': 6}
+33 'System'
+34 'controlColor'
+35 {'$class': @39, 'NSColorSpace': 3, 'NSComponents': data[14] 302e363636363636363636372031, 'NSCustomColorSpace': @36, 'NSLinearExposure': data[1] 31, 'NSWhite': data[12] 302e36303237313533373300}
+36 {'$class': @38, 'NSICC': @37, 'NSID': 9, 'NSModel': 0}
+37 data[4508] 0000119c6170706c020000006d6e74724752415958595a2007dc00080017000f002e000f616373704150504c000000006e6f6e65000000000000000000000000000000000000f6d6000100000000d32d6170706c000000000000000000000000
+38 {'$classes': ['NSColorSpace', 'NSObject'], '$classname': 'NSColorSpace'}
+39 {'$classes': ['NSColor', 'NSObject'], '$classname': 'NSColor'}
+40 {'$classes': ['NSTextFieldCell', 'NSActionCell', 'NSCell', 'NSObject'], '$classname': 'NSTextFieldCell'}
+41 {'$classes': ['NSTextField', 'NSControl', 'NSView', 'NSResponder', 'NSObject'], '$classname': 'NSTextField'}
+42 {'$class': @41, 'IBNSClipsToBounds': 0, 'IBNSLayoutMarginsGuide': @0, 'IBNSSafeAreaLayoutGuide': @0, 'NS.resolvesNaturalAlignmentWithBaseWritingDirection': False, 'NSAllowsLogicalLayoutDirection': False, 'NSAllowsWritingTools': True, 'NSCell': @44, 'NSControlContinuous': False, 'NSControlLineBreakMode': 0, 'NSControlRefusesFirstResponder': False, 'NSControlSendActionMask': 4, 'NSControlSize': 0, 'NSControlTextAlignment': 4, 'NSControlUsesSingleLineMode': False, 'NSControlWritingDirection': -1, 'NSEnabled': True, 'NSFrame': @43, 'NSNextResponder': @13, 'NSNibTouchBar': @0, 'NSSuperview': @13, 'NSTextFieldAlignmentRectInsetsVersion': 2, 'NSTextFieldAllowsWritingToolsAffordance': False, 'NSViewWantsBestResolutionOpenGLSurface': True, 'NSvFlags': 296}
+43 '{{20, 160}, {100, 17}}'
+44 {'$class': @40, 'NSCellFlags': 67108864, 'NSCellFlags2': 268435456, 'NSContents': @45, 'NSControlView': @42, 'NSSupport': @30, 'NSTextColor': @32}
+45 'Name'
+46 {'$class': @25, 'IBNSClipsToBounds': 0, 'IBNSLayoutMarginsGuide': @0, 'IBNSSafeAreaLayoutGuide': @0, 'IBNSShadowedSymbolConfiguration': @0, 'NSAllowsLogicalLayoutDirection': False, 'NSCell': @48, 'NSControlContinuous': False, 'NSControlLineBreakMode': 0, 'NSControlRefusesFirstResponder': False, 'NSControlSendActionMask': 4, 'NSControlSize': 0, 'NSControlTextAlignment': 4, 'NSControlUsesSingleLineMode': False, 'NSControlWritingDirection': -1, 'NSEnabled': True, 'NSFrame': @47, 'NSNextResponder': @13, 'NSNibTouchBar': @0, 'NSSuperview': @13, 'NSViewWantsBestResolutionOpenGLSurface': True, 'NSvFlags': 296}
+47 '{{20, 70}, {100, 18}}'
+48 {'$class': @24, 'NSAlternateContents': @11, 'NSAuxButtonType': 7, 'NSBezelStyle': 2, 'NSButtonFlags': -2043150336, 'NSButtonFlags2': 2, 'NSCellFlags': -2080374784, 'NSCellFlags2': 268435456, 'NSContents': @49, 'NSControlView': @46, 'NSKeyEquivalent': @23, 'NSPeriodicDelay': 400, 'NSPeriodicInterval': 75, 'NSSupport': @20}
+49 'Check'
+50 {'$classes': ['NSMutableArray', 'NSArray', 'NSObject'], '$classname': 'NSMutableArray'}
+51 '{320, 200}'
+52 {'$classes': ['NSView', 'NSResponder', 'NSObject'], '$classname': 'NSView'}
+53 '{{0, 0}, {0, 0}}'
+54 '{10000000000000, 10000000000000}'
+55 '{0, 0}'
+56 {'$classes': ['NSWindowTemplate', 'NSObject'], '$classname': 'NSWindowTemplate'}
+57 {'$classes': ['NSMutableSet', 'NSSet', 'NSObject'], '$classname': 'NSMutableSet'}
+58 {'$class': @50, 'NS.objects': [@59, @62, @64, @67]}
+59 {'$class': @61, 'NSChildControllerCreationSelectorName': @0, 'NSDestination': @26, 'NSLabel': @60, 'NSSource': @2}
+60 'field'
+61 {'$classes': ['NSNibOutletConnector', 'NSNibConnector', 'NSObject'], '$classname': 'NSNibOutletConnector'}
+62 {'$class': @61, 'NSChildControllerCreationSelectorName': @0, 'NSDestination': @8, 'NSLabel': @63, 'NSSource': @2}
+63 'window'
+64 {'$class': @66, 'NSDestination': @2, 'NSLabel': @65, 'NSSource': @15}
+65 'press:'
+66 {'$classes': ['NSNibControlConnector', 'NSNibConnector', 'NSObject'], '$classname': 'NSNibControlConnector'}
+67 {'$class': @66, 'NSLabel': @65, 'NSSource': @68}
+68 {'$class': @83, 'NSAllowsKeyEquivalentLocalization': True, 'NSAllowsKeyEquivalentMirroring': True, 'NSHiddenInRepresentation': False, 'NSKeyEquiv': @71, 'NSKeyEquivModMask': 1048576, 'NSMenu': @69, 'NSMixedImage': @79, 'NSMnemonicLoc': 2147483647, 'NSOnImage': @72, 'NSTitle': @70}
+69 {'$class': @96, 'NSMenuItems': @95, 'NSTitle': @93}
+70 'Open'
+71 'o'
+72 {'$class': @78, 'IBDesignImageConfiguration': @0, 'IBDesignSize': @75, 'IBNamespaceID': @0, 'NSClassName': @73, 'NSResourceName': @74}
+73 'NSImage'
+74 'NSMenuCheckmark'
+75 {'$class': @77, 'NS.sizeval': @76, 'NS.special': 2}
+76 '{18, 16}'
+77 {'$classes': ['NSValue', 'NSObject'], '$classname': 'NSValue'}
+78 {'$classes': ['NSCustomResource', 'NSObject'], '$classname': 'NSCustomResource'}
+79 {'$class': @78, 'IBDesignImageConfiguration': @0, 'IBDesignSize': @81, 'IBNamespaceID': @0, 'NSClassName': @73, 'NSResourceName': @80}
+80 'NSMenuMixedState'
+81 {'$class': @77, 'NS.sizeval': @82, 'NS.special': 2}
+82 '{18, 4}'
+83 {'$classes': ['NSMenuItem', 'NSObject'], '$classname': 'NSMenuItem'}
+84 {'$class': @98, 'NS.objects': [@85, @8, @13, @15, @18, @26, @28, @42, @44, @46, @48, @89, @92, @69, @68]}
+85 {'$class': @6, 'IBClassReference': @86, 'NSClassName': @88}
+86 {'$class': @5, 'IBClassName': @87, 'IBModuleName': @0, 'IBModuleProvider': @0}
+87 'NSObject'
+88 'NSApplication'
+89 {'$class': @96, 'NSMenuItems': @91, 'NSName': @97, 'NSTitle': @90}
+90 'Main Menu'
+91 {'$class': @50, 'NS.objects': [@92]}
+92 {'$class': @83, 'NSAction': @94, 'NSAllowsKeyEquivalentLocalization': True, 'NSAllowsKeyEquivalentMirroring': True, 'NSHiddenInRepresentation': False, 'NSKeyEquiv': @11, 'NSKeyEquivModMask': 1048576, 'NSMenu': @89, 'NSMixedImage': @79, 'NSMnemonicLoc': 2147483647, 'NSOnImage': @72, 'NSSubmenu': @69, 'NSTarget': @69, 'NSTitle': @93}
+93 'File'
+94 'submenuAction:'
+95 {'$class': @50, 'NS.objects': [@68]}
+96 {'$classes': ['NSMenu', 'NSObject'], '$classname': 'NSMenu'}
+97 '_NSMainMenu'
+98 {'$classes': ['NSArray', 'NSObject'], '$classname': 'NSArray'}
+99 {'$class': @98, 'NS.objects': [@2, @2, @8, @13, @15, @13, @26, @13, @42, @13, @46, @2, @89, @92, @69]}
+100 {'$class': @98, 'NS.objects': [@2, @85, @8, @13, @15, @18, @26, @28, @42, @44, @46, @48, @89, @92, @69, @68, @59, @62, @64, @67]}
+101 {'$class': @98, 'NS.objects': [@102, @103, @104, @105, @106, @107, @108, @109, @110, @111, @112, @113, @114, @115, @116, @117, @118, @119, @120, @121]}
+102 1
+103 2
+104 3
+105 4
+106 5
+107 6
+108 7
+109 8
+110 9
+111 10
+112 11
+113 12
+114 13
+115 14
+116 15
+117 16
+118 17
+119 18
+120 19
+121 20
+122 {'$class': @50, 'NS.objects': []}
+123 {'$class': @98, 'NS.objects': []}
+124 {'$classes': ['NSIBObjectData', 'NSObject'], '$classname': 'NSIBObjectData'}

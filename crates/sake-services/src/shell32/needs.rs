@@ -30,7 +30,7 @@ pub(super) fn the_malloc(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, End> {
 ///
 /// # 契約
 /// - 拒む: [`sake_user32::caption::accept_files`] の拒むもの
-/// - 後: ウィンドウが無ければ `None`。他は WM_STYLECHANGING・WM_STYLECHANGED を送る列を始める答え @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 後: ウィンドウの表に無いデスクトップなどは `None`。他は WM_STYLECHANGING・WM_STYLECHANGED を送る列を始める答え @test(sake::guests dragaccept::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, AcceptFiles) -> Result<Option<sake::win::Reply>, End>)]
 pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, AcceptFiles { window, accept }: AcceptFiles) -> Result<Option<sake::win::Reply>, End> {
     sake_user32::caption::accept_files(&mut ctx.on::<User>(), window.0, accept)

@@ -50,19 +50,6 @@ const USERNAME: u32 = 25;
 /// これより大きい番号は測っていない。
 const LAST: u32 = 26;
 
-/// DIPROPHEADER の後ろの三つの語と dwSize。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Header {
-    /// dwSize。
-    pub size: u32,
-    /// dwHeaderSize。
-    pub header_size: u32,
-    /// dwObj。
-    pub object: u32,
-    /// dwHow。
-    pub how: u32,
-}
-
 /// GetProperty の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {
@@ -155,17 +142,6 @@ fn target(gear: Kind, shape: Option<Shape>, header: Header) -> Result<Target, Op
     }
 }
 
-/// プロパティ `id` の構造体の大きさ (合わないと DIERR_INVALIDPARAM)。`None` はどの大きさでも合わない。
-const fn size_of(id: u32) -> Option<u32> {
-    match id {
-        11 | 21 => None,
-        4 | 18 | 19 => Some(24),
-        12 => Some(552),
-        13 | 14 | 16 | KEYNAME | USERNAME | 26 => Some(536),
-        _ => Some(20),
-    }
-}
-
 /// 番号・指す相手・大きさを確かめた相手。失敗は返す値か測っていないこと。
 fn checked(gear: Kind, shape: Option<Shape>, id: u32, header: Header) -> Result<Target, Option<u32>> {
     if id == 0 || id > LAST {
@@ -173,7 +149,7 @@ fn checked(gear: Kind, shape: Option<Shape>, id: u32, header: Header) -> Result<
     }
     let target = target(gear, shape, header)?;
     // DIPROP_AUTOCENTER の隣の 17 番は大きさを見ない。
-    if id != 17 && size_of(id) != Some(header.size) {
+    if id != 17 && size_of(id, header.pointer) != Some(header.size) {
         return Err(Some(DIERR_INVALIDPARAM));
     }
     if target == Target::Usage && !matches!(id, BUFFERSIZE | AXISMODE) {
@@ -295,6 +271,11 @@ pub fn set(api: Api, gear: Kind, shape: Option<Shape>, id: u32, header: Header) 
         _ => Change::Fail(DIERR_UNSUPPORTED),
     }
 }
+
+mod shape;
+
+pub use shape::Header;
+use shape::size_of;
 
 #[cfg(test)]
 mod tests;

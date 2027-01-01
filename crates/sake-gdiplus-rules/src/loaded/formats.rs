@@ -66,6 +66,13 @@ impl Resolution {
         Resolution([across.bits(), down.bits()])
     }
 
+    /// 横と縦を入れ替えたもの。
+    #[must_use]
+    pub const fn swapped(self) -> Resolution {
+        let Resolution([across, down]) = self;
+        Resolution([down, across])
+    }
+
     /// 1 m の画素の数 (横と縦) の書き方。
     ///
     /// # 契約

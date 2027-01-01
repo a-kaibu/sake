@@ -5,6 +5,7 @@ mod model;
 
 use super::Pane;
 use super::{Reach, WindowSurfaces};
+use crate::surface::{Area, Region};
 use sake_geom::Rect;
 use sake_host::Shown;
 use sake_host::screen::Screen;
@@ -88,6 +89,22 @@ fn a_moved_form_is_shown_again() {
     assert_eq!(surfaces.take_drawn(Hwnd(2)), Some(Shown::Pixels(vec![7; 4])));
     surfaces.redraw_same(Hwnd(2));
     assert_eq!(surfaces.take_drawn(Hwnd(2)), Some(Shown::Pixels(vec![7; 4])));
+}
+
+/// 領域は画面と一緒に長方形の並びで渡り、変えると描いてある画素をもう一度見せる。子は持たない。
+#[test]
+fn a_shape_travels_with_the_screen() {
+    let mut surfaces = parent_and_child(4);
+    assert_eq!(surfaces.draw(Hwnd(2), |pixels| { pixels.fill(7); Ok::<(), u8>(()) }), Some(Ok(())));
+    assert!(surfaces.take_drawn(Hwnd(2)).is_some());
+    let shape = Region::rect(Area { left: 1, top: 0, right: 3, bottom: 1 });
+    surfaces.shape(Hwnd(2), Some(shape.clone()));
+    assert_eq!(surfaces.outline(Hwnd(2)), Some(Box::from([rect(1, 0, 2, 1)])));
+    assert!(surfaces.take_drawn(Hwnd(2)).is_some());
+    surfaces.shape(Hwnd(4), Some(shape.clone()));
+    assert_eq!(surfaces.shaped(Hwnd(4)), None);
+    surfaces.shape(Hwnd(2), None);
+    assert_eq!(surfaces.outline(Hwnd(2)), None);
 }
 
 proptest::proptest! {
