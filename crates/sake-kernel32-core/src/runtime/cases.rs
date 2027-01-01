@@ -1,6 +1,6 @@
 //! crt の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// crt の、扱わない使い方。
     CrtCase {
         AddToMusicGraph = "音楽を鳴らすグラフへ足すフィルタ",
