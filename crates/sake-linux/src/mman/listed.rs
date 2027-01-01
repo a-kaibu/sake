@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use sake_files::Mapped;
 use sake_linux_core::maps::{Backing, Line, Rights};
-use sake_process::areas::{KernelPage, Attachment, Area, Kind, Queued, SharedObject};
+use sake_process::areas::{Attachment, Area, Kind, Queued, SharedObject};
 
 use super::Layout;
 use crate::calls::stat::{DEVICE, inode_of};
@@ -84,8 +84,7 @@ impl Layout {
         let heap = range.start < self.break_now && range.end > self.break_start;
         match area.kind {
             Kind::Stack => unbacked(range, rights, b"[stack]"),
-            Kind::Kernel(KernelPage::Code) => unbacked(range, rights, b"[vdso]"),
-            Kind::Kernel(KernelPage::Data) => unbacked(range, rights, b"[vvar]"),
+            Kind::Kernel(page) => unbacked(range, rights, page.listed_name()),
             Kind::Shared(shared) => shared_line(shared, range, rights),
             Kind::Private | Kind::Unreserved if heap => unbacked(range, rights, b"[heap]"),
             Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Absent(_) | Kind::Shown(_) => unbacked(range, rights, b""),

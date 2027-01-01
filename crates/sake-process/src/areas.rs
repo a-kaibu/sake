@@ -45,6 +45,17 @@ pub enum KernelPage {
     Data,
 }
 
+impl KernelPage {
+    /// /proc/<番号>/maps に出る名前。
+    #[must_use]
+    pub const fn listed_name(self) -> &'static [u8] {
+        match self {
+            KernelPage::Code => b"[vdso]",
+            KernelPage::Data => b"[vvar]",
+        }
+    }
+}
+
 /// 使われている範囲 (終わりは含まない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Area {
