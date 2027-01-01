@@ -1,0 +1,192 @@
+--- guest/twotop.golden
++++ windows-2025/twotop
+@@ -6 +6 @@
+-state active=a focus=a foreground=a
++state active=a focus=a foreground=other
+@@ -18 +18 @@
+-  proc=b msg=0x00000086 wparam=0x00000001 lparam=a
++  proc=b msg=0x00000086 wparam=0x00000000 lparam=a
+@@ -40 +40 @@
+-  proc=b msg=0x00000047 wparam=0x00000000 pos=0x000000c8,0x0000000a,0x00000088,0x0000005a flags=0x10001843 after=other
++  proc=b msg=0x00000047 wparam=0x00000000 pos=0x000000c8,0x0000000a,0x00000088,0x0000005a flags=0x10001847 after=other
+@@ -51 +51 @@
+-state active=b focus=b foreground=b
++state active=b focus=b foreground=other
+@@ -61 +61 @@
+-  proc=a msg=0x00000086 wparam=0x00000001 lparam=b
++  proc=a msg=0x00000086 wparam=0x00000000 lparam=b
+@@ -76 +76 @@
+-state active=a focus=a foreground=a
++state active=a focus=a foreground=other
+@@ -81 +81 @@
+-state active=a focus=a foreground=a
++state active=a focus=a foreground=other
+@@ -88,2 +87,0 @@
+-  proc=a msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+-  ret=a msg=0x00000046 result=0x00000000
+@@ -96,3 +94 @@
+-  proc=a msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=other
+-  ret=a msg=0x00000046 result=0x00000000
+-  proc=c msg=0x00000086 wparam=0x00000001 lparam=a
++  proc=c msg=0x00000086 wparam=0x00000000 lparam=a
+@@ -121 +117 @@
+-state active=c focus=c foreground=c
++state active=c focus=c foreground=other
+@@ -131 +127 @@
+-  proc=b msg=0x00000086 wparam=0x00000001 lparam=c
++  proc=b msg=0x00000086 wparam=0x00000000 lparam=c
+@@ -146 +142 @@
+-state active=b focus=b foreground=b
++state active=b focus=b foreground=other
+@@ -160 +156 @@
+-  proc=a msg=0x00000086 wparam=0x00000001 lparam=b
++  proc=a msg=0x00000086 wparam=0x00000000 lparam=b
+@@ -175 +171 @@
+-state active=a focus=a foreground=a
++state active=a focus=a foreground=other
+@@ -193 +189 @@
+-state active=a focus=a foreground=a
++state active=a focus=a foreground=other
+@@ -205,20 +201,4 @@
+-  proc=a msg=0x00000086 wparam=0x00000000 lparam=b
+-  ret=a msg=0x00000086 result=0x00000001
+-  proc=a msg=0x00000006 wparam=0x00000000 window=b
+-  ret=a msg=0x00000006 result=0x00000000
+-  proc=b msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+-  ret=b msg=0x00000046 result=0x00000000
+-  proc=b msg=0x00000047 wparam=0x00000000 pos=0x000000c8,0x0000000a,0x00000088,0x0000005a flags=0x00001803 after=other
+-  ret=b msg=0x00000047 result=0x00000000
+-  proc=b msg=0x00000086 wparam=0x00000001 lparam=a
+-  ret=b msg=0x00000086 result=0x00000001
+-  proc=b msg=0x00000006 wparam=0x00000001 window=a
+-    proc=a msg=0x00000008 window=b lparam=0x00000000
+-    ret=a msg=0x00000008 result=0x00000000
+-    proc=a msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+-    ret=a msg=0x00000281 result=0x00000000
+-    proc=b msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+-    ret=b msg=0x00000281 result=0x00000000
+-    proc=b msg=0x00000007 window=a lparam=0x00000000
+-    ret=b msg=0x00000007 result=0x00000000
+-  ret=b msg=0x00000006 result=0x00000000
++  proc=a msg=0x00000008 window=0 lparam=0x00000000
++  ret=a msg=0x00000008 result=0x00000000
++  proc=a msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
++  ret=a msg=0x00000281 result=0x00000000
+@@ -227 +207 @@
+-state active=b focus=b foreground=b
++state active=a focus=0 foreground=other
+@@ -229,38 +209,2 @@
+-  proc=b msg=0x00000090 wparam=0x00000000 lparam=0x00000000
+-  ret=b msg=0x00000090 result=0x00000000
+-  proc=b msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000097 after=0x00000000
+-  ret=b msg=0x00000046 result=0x00000000
+-  proc=b msg=0x00000047 wparam=0x00000000 pos=0x000000c8,0x0000000a,0x00000088,0x0000005a flags=0x20001897 after=0x00000000
+-  ret=b msg=0x00000047 result=0x00000000
+-  proc=b msg=0x00000086 wparam=0x00000000 lparam=c
+-  ret=b msg=0x00000086 result=0x00000001
+-  proc=b msg=0x00000006 wparam=0x00000000 window=c
+-  ret=b msg=0x00000006 result=0x00000000
+-  proc=c msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+-  ret=c msg=0x00000046 result=0x00000000
+-  proc=a msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=c
+-  ret=a msg=0x00000046 result=0x00000000
+-  proc=c msg=0x00000047 wparam=0x00000000 pos=0x00000028,0x0000000a,0x00000078,0x0000005a flags=0x00001803 after=other
+-  ret=c msg=0x00000047 result=0x00000000
+-  proc=a msg=0x00000047 wparam=0x00000000 pos=0x0000000a,0x0000000a,0x00000088,0x0000005a flags=0x0000181b after=c
+-  ret=a msg=0x00000047 result=0x00000000
+-  proc=c msg=0x00000086 wparam=0x00000001 lparam=b
+-  ret=c msg=0x00000086 result=0x00000001
+-  proc=c msg=0x00000006 wparam=0x00000001 window=b
+-    proc=b msg=0x00000008 window=c lparam=0x00000000
+-    ret=b msg=0x00000008 result=0x00000000
+-    proc=b msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+-    ret=b msg=0x00000281 result=0x00000000
+-    proc=c msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
+-    ret=c msg=0x00000281 result=0x00000000
+-    proc=c msg=0x00000007 window=b lparam=0x00000000
+-    ret=c msg=0x00000007 result=0x00000000
+-  ret=c msg=0x00000006 result=0x00000000
+-  proc=b msg=0x00000002 wparam=0x00000000 lparam=0x00000000
+-  ret=b msg=0x00000002 result=0x00000000
+-  proc=b msg=0x00000082 wparam=0x00000000 lparam=0x00000000
+-  ret=b msg=0x00000082 result=0x00000000
+-destroy.active result=0x00000001
+-peeked_all=0x00000001
+-state active=c focus=c foreground=c
+-destroy.next.call
++  proc=a msg=0x00000090 wparam=0x00000000 lparam=0x00000000
++  ret=a msg=0x00000090 result=0x00000000
+@@ -273,5 +217,9 @@
+-  proc=c msg=0x00000086 wparam=0x00000000 lparam=d
+-  ret=c msg=0x00000086 result=0x00000001
+-  proc=c msg=0x00000006 wparam=0x00000000 window=d
+-  ret=c msg=0x00000006 result=0x00000000
+-  proc=d msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
++  proc=c msg=0x00000002 wparam=0x00000000 lparam=0x00000000
++  ret=c msg=0x00000002 result=0x00000000
++  proc=c msg=0x00000082 wparam=0x00000000 lparam=0x00000000
++  ret=c msg=0x00000082 result=0x00000000
++  proc=a msg=0x00000086 wparam=0x00000000 lparam=d
++  ret=a msg=0x00000086 result=0x00000001
++  proc=a msg=0x00000006 wparam=0x00000000 window=d
++  ret=a msg=0x00000006 result=0x00000000
++  proc=d msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=a
+@@ -279,3 +227 @@
+-  proc=d msg=0x00000047 wparam=0x00000000 pos=0x00000190,0x0000000a,0x00000078,0x0000005a flags=0x00001803 after=other
+-  ret=d msg=0x00000047 result=0x00000000
+-  proc=d msg=0x00000086 wparam=0x00000001 lparam=c
++  proc=d msg=0x00000086 wparam=0x00000000 lparam=a
+@@ -283,5 +229 @@
+-  proc=d msg=0x00000006 wparam=0x00000001 window=c
+-    proc=c msg=0x00000008 window=d lparam=0x00000000
+-    ret=c msg=0x00000008 result=0x00000000
+-    proc=c msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
+-    ret=c msg=0x00000281 result=0x00000000
++  proc=d msg=0x00000006 wparam=0x00000001 window=a
+@@ -290 +232 @@
+-    proc=d msg=0x00000007 window=c lparam=0x00000000
++    proc=d msg=0x00000007 window=0 lparam=0x00000000
+@@ -293,4 +235,36 @@
+-  proc=c msg=0x00000002 wparam=0x00000000 lparam=0x00000000
+-  ret=c msg=0x00000002 result=0x00000000
+-  proc=c msg=0x00000082 wparam=0x00000000 lparam=0x00000000
+-  ret=c msg=0x00000082 result=0x00000000
++  proc=a msg=0x00000002 wparam=0x00000000 lparam=0x00000000
++  ret=a msg=0x00000002 result=0x00000000
++  proc=a msg=0x00000082 wparam=0x00000000 lparam=0x00000000
++  ret=a msg=0x00000082 result=0x00000000
++destroy.active result=0x00000001
++peeked_all=0x00000001
++state active=d focus=d foreground=other
++destroy.next.call
++  proc=d msg=0x00000090 wparam=0x00000000 lparam=0x00000000
++  ret=d msg=0x00000090 result=0x00000000
++  proc=d msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000097 after=0x00000000
++  ret=d msg=0x00000046 result=0x00000000
++  proc=d msg=0x00000047 wparam=0x00000000 pos=0x00000190,0x0000000a,0x00000078,0x0000005a flags=0x20001897 after=0x00000000
++  ret=d msg=0x00000047 result=0x00000000
++  proc=d msg=0x00000086 wparam=0x00000000 lparam=b
++  ret=d msg=0x00000086 result=0x00000001
++  proc=d msg=0x00000006 wparam=0x00000000 window=b
++  ret=d msg=0x00000006 result=0x00000000
++  proc=b msg=0x00000046 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=d
++  ret=b msg=0x00000046 result=0x00000000
++  proc=b msg=0x00000086 wparam=0x00000000 lparam=d
++  ret=b msg=0x00000086 result=0x00000001
++  proc=b msg=0x00000006 wparam=0x00000001 window=d
++    proc=d msg=0x00000008 window=b lparam=0x00000000
++    ret=d msg=0x00000008 result=0x00000000
++    proc=d msg=0x00000281 wparam=0x00000000 lparam=0xc000000f
++    ret=d msg=0x00000281 result=0x00000000
++    proc=b msg=0x00000281 wparam=0x00000001 lparam=0xc000000f
++    ret=b msg=0x00000281 result=0x00000000
++    proc=b msg=0x00000007 window=d lparam=0x00000000
++    ret=b msg=0x00000007 result=0x00000000
++  ret=b msg=0x00000006 result=0x00000000
++  proc=d msg=0x00000002 wparam=0x00000000 lparam=0x00000000
++  ret=d msg=0x00000002 result=0x00000000
++  proc=d msg=0x00000082 wparam=0x00000000 lparam=0x00000000
++  ret=d msg=0x00000082 result=0x00000000
+@@ -299 +273 @@
+-state active=d focus=d foreground=d
++state active=b focus=b foreground=other

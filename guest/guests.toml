@@ -6244,6 +6244,12 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "avrttasks"
+about = "時間を守る仕事の、Pro Audio と Audio の他の登録のある名前の優先度を確かめるゲスト (`guest/avrttasks.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "avrtset"
 about = "時間を守る仕事のスレッドの優先度 (avrt の AvSetMmThreadCharacteristicsA・AvRevertMmThreadCharacteristics)を確かめるゲスト (`guest/avrtset.c`)。"
 golden = true
@@ -6481,6 +6487,11 @@ golden = true
 [[guest]]
 name = "d3d8managed2"
 about = "MANAGED の立体テクスチャ、離れた二つの書き換えた所、Reset の後を測る Direct3D 8 のゲスト (`guest/d3d8managed2.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8mbuf"
+about = "頂点と番号のバッファの、Lock した範囲の外の書き込みが描画に出るかを測る Direct3D 8 のゲスト (`guest/d3d8mbuf.c`)。"
 golden = true
 
 [[guest]]
@@ -7774,6 +7785,12 @@ about = "guest/windowrgn.c の x64 版。"
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "twotop"
+about = "同じスレッドの二つ目のトップのウィンドウを見せ、活性を移すゲスト (`guest/twotop.c`)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "showtree"
@@ -11762,6 +11779,21 @@ codepage = 1252
 [[guest]]
 name = "x64shownfocus"
 about = "guest/shownfocus.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dlgafter"
+about = "子にした活性のダイアログの後のフォーカス移動 (`guest/dlgafter.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dlgafter"
+about = "guest/dlgafter.c の x64 版。"
 machine = "x64"
 golden = true
 exit = 42
@@ -16552,6 +16584,17 @@ about = "CreateRemoteThread を自分のプロセスに使うゲスト (`guest/c
 golden = true
 
 [[guest]]
+name = "crtbegin"
+about = "msvcrt の _beginthread と _endthread のゲスト (`guest/crtbegin.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtbegin"
+about = "x64 の msvcrt の _beginthread と _endthread のゲスト (`guest/x64crtbegin.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "dpisys"
 about = "user32 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/dpisys.c`、Notepad++)。"
 golden = true
@@ -18441,6 +18484,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "shlocked"
+about = "SHFileOperationA の断られる操作のゲスト (`guest/shlocked.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shlocked"
+about = "SHFileOperationA の断られる操作のx64 のゲスト (`guest/shlocked.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18576,6 +18634,19 @@ name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "playstate"
+about = "SetMetaFileBitsEx が受けるバイト列と、PlayMetaFile の戻り値と再生の後の DC の状態。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "playdraw"
+about = "PlayMetaFile が描く画素。引数は固定の場面なので、性質試験は作らない。"
+exit = 42
+golden = true
+codepage = 1252
 behaviors = "none"
 
 [[guest]]
@@ -18649,5 +18720,11 @@ safeseh = false
 [[guest]]
 name = "regvolatile"
 about = "`RegCreateKeyExA` の揮発のキーとセキュリティ属性、`RegOpenKeyExA` の options のゲスト (`guest/regvolatile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "regwowcreate"
+about = "`RegCreateKeyExA` の WOW64 の見え方の印のゲスト (`guest/regwowcreate.c`)。"
 golden = true
 codepage = 1252
