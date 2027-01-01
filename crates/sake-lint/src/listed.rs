@@ -4,16 +4,18 @@ use std::collections::BTreeSet;
 
 use crate::{Repo, Report, numbered};
 
-/// x64 のゲストのソースの一覧。
-const X64_SOURCES: &str = "crates/sake/tests/common/x64sources.rs";
+/// x64 のゲストのソースの一覧 (二つのファイルで一つの一覧)。
+const X64_SOURCES: [&str; 2] = ["crates/sake/tests/common/x64sources.rs", "crates/sake/tests/common/x64sources/media.rs"];
 
-/// [`X64_SOURCES`] の二つ目より後の `include_str!` の行。
+/// [`X64_SOURCES`] の二つ目より後の `include_str!` の行 (二つのファイルの間の重なりも、階層の違いを除いて比べる)。
 pub(crate) fn listed_once(repo: &Repo, report: &mut Report) {
     let mut seen = BTreeSet::new();
-    for (line, text) in numbered(repo.text(X64_SOURCES)) {
-        let entry = text.trim();
-        if entry.starts_with("include_str!(") && !seen.insert(entry) {
-            report.add(X64_SOURCES, line, "同じソースを二度並べている。二つ目を消す");
+    for list in X64_SOURCES {
+        for (line, text) in numbered(repo.text(list)) {
+            let entry = text.trim();
+            if entry.starts_with("include_str!(") && !seen.insert(entry.rsplit_once("guest/").map(|(_, name)| name.to_owned())) {
+                report.add(list, line, "同じソースを二度並べている。二つ目を消す");
+            }
         }
     }
 }
@@ -24,7 +26,7 @@ mod tests {
 
     #[test]
     fn a_source_listed_twice_is_found() {
-        let list = "const X64_SOURCES: &[&str] = &[\n    include_str!(\"a.c\"),\n    include_str!(\"b.c\"),\n    include_str!(\"a.c\"),\n];\n";
+        let list = "const X64_SOURCES: &[&str] = &[\n    include_str!(\"guest/a.c\"),\n    include_str!(\"guest/b.c\"),\n    include_str!(\"guest/a.c\"),\n];\n";
         let files = [("crates/sake/tests/common/x64sources.rs", list)];
         assert_eq!(found("listed-once", &files), ["crates/sake/tests/common/x64sources.rs:4"]);
     }

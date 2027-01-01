@@ -3,7 +3,7 @@
 use crate::notice::{Change, Entry};
 use std::borrow::Cow;
 
-use crate::{Answer, Case, Failure, Files, Manner, Names, Refusal};
+use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 use crate::name::whole;
 use crate::open::{place, stored};
 use crate::store::Store;
@@ -266,13 +266,10 @@ impl<S: Store> Files<S> {
     /// 根から今のディレクトリまでの名前。`/` で始まる。
     ///
     /// # 契約
-    /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry`、名前を元の字のまま覚えていない置き場所なら `Failure::Unmeasured`
-    /// - 後: 根からたどると今のディレクトリに着く @test(files_match_linux)
+    /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry`
+    /// - 後: 根からたどると今のディレクトリに着く、書かれた綴りの名前 @test(files_match_linux), @test(every_dynamic_file_ends_as_on_macos)
     pub fn current(&self) -> Answer<Vec<u8>> {
-        match self.rules.names {
-            Names::Exact => self.tree.path(self.tree.current()?),
-            Names::FoldCase => Err(Failure::Unmeasured(Case::NameBytes)),
-        }
+        self.tree.path(self.tree.current()?)
     }
 
     /// 開いてあるディレクトリを、今のディレクトリにする。

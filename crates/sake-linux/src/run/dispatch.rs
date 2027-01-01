@@ -70,10 +70,7 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Exit(code) => End::Exited(code),
             calls::Outcome::Killed(signal) => End::Signaled(signal),
             calls::Outcome::Execute(loaded) => {
-                return match self.replace(memories, task, input, *loaded, options)? {
-                    Some(stop) => Self::trace_stop(task, stop),
-                    None => Ok(Step::Again),
-                };
+                return self.replace(memories, task, input, *loaded, options);
             }
             calls::Outcome::Spawn(spawn) => {
                 let child = match self.spawn(memories, task, disk, spawn, host.now().nanos())? {

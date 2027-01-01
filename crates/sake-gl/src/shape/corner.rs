@@ -5,11 +5,11 @@ use sake_save::Save;
 use crate::enable::{Cap, Enables};
 use crate::state::{UNITS, unit_coords};
 
-/// 切り取る面の数 (GL_MAX_CLIP_PLANES)。
-const PLANES: usize = 6;
+/// 切り取る面の数。ドライバーの文脈は全て、GDI Generic は初めの 6 枚 ([`crate::state::Groups::clip_planes`])。
+pub const PLANES: usize = 8;
 
 /// 切り取る面の入り切り。
-const CAPS: [Cap; PLANES] = [Cap::ClipPlane0, Cap::ClipPlane1, Cap::ClipPlane2, Cap::ClipPlane3, Cap::ClipPlane4, Cap::ClipPlane5];
+const CAPS: [Cap; PLANES] = [Cap::ClipPlane0, Cap::ClipPlane1, Cap::ClipPlane2, Cap::ClipPlane3, Cap::ClipPlane4, Cap::ClipPlane5, Cap::ClipPlane6, Cap::ClipPlane7];
 
 /// 描く形の頂点。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
@@ -69,7 +69,7 @@ impl Corner {
     #[must_use]
     fn toward(&self, outside: &Corner, t: f32) -> Corner {
         let mix = |inside: f32, outside: f32| inside + t * (outside - inside);
-        Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), fog: mix(self.fog, outside.fog), coords: core::array::from_fn(|unit| zip(unit_coords(&self.coords, unit), unit_coords(&outside.coords, unit), mix)), inner: zip6(self.inner, outside.inner, mix), edge: self.edge }
+        Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), fog: mix(self.fog, outside.fog), coords: core::array::from_fn(|unit| zip(unit_coords(&self.coords, unit), unit_coords(&outside.coords, unit), mix)), inner: zip_planes(self.inner, outside.inner, mix), edge: self.edge }
     }
 }
 
@@ -86,8 +86,12 @@ pub fn zip([a, b, c, d]: [f32; 4], [e, f, g, h]: [f32; 4], join: impl Fn(f32, f3
 ///
 /// # 契約
 /// - 後: 同じ場所の二つの値の `join` の答え @test(planes_cut_polygons_and_lines)
-fn zip6([a, b, c, d, e, f]: [f32; PLANES], [g, h, i, j, k, l]: [f32; PLANES], join: impl Fn(f32, f32) -> f32) -> [f32; PLANES] {
-    [join(a, g), join(b, h), join(c, i), join(d, j), join(e, k), join(f, l)]
+fn zip_planes(a: [f32; PLANES], b: [f32; PLANES], join: impl Fn(f32, f32) -> f32) -> [f32; PLANES] {
+    let mut joined = a;
+    for (value, other) in joined.iter_mut().zip(b) {
+        *value = join(*value, other);
+    }
+    joined
 }
 
 /// 目の座標 `eye` の、切り取る面 `planes` の内側への長さ。
@@ -131,7 +135,7 @@ enum Axis {
 const VIEW: [Wall; 6] = [Wall::Low(Axis::X), Wall::High(Axis::X), Wall::Low(Axis::Y), Wall::High(Axis::Y), Wall::Low(Axis::Z), Wall::High(Axis::Z)];
 
 /// glClipPlane の面。切る順。
-const OWN: [Wall; PLANES] = [Wall::Plane(0), Wall::Plane(1), Wall::Plane(2), Wall::Plane(3), Wall::Plane(4), Wall::Plane(5)];
+const OWN: [Wall; PLANES] = [Wall::Plane(0), Wall::Plane(1), Wall::Plane(2), Wall::Plane(3), Wall::Plane(4), Wall::Plane(5), Wall::Plane(6), Wall::Plane(7)];
 
 impl Wall {
     /// 頂点 `corner` の、内側への長さ。

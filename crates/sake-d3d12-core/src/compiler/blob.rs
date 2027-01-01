@@ -8,6 +8,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::cases::D3dcompilerCase;
@@ -154,15 +155,15 @@ pub fn answers(wanted: &[u8; 16]) -> bool {
 ///
 /// # Errors
 /// ID3DBlob でないポインタ。出力先に書けないか IID を読めない。
-pub fn query_interface(mut state: State<'_>, (this, iid, out): (ComObject, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_interface(mut state: State<'_>, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Answer, Halt> {
     state.blobs.blob(this.0)?;
-    state.guest.write(out, &[0; 4])?;
+    state.guest.write(out.at(), &out.encoded(0))?;
     let wanted = state.guest.read(iid)?;
     if !answers(&wanted) {
         return Ok(Answer::new(E_NOINTERFACE));
     }
     state.blobs.retain(this.0)?;
-    state.guest.write(out, &this.0.to_le_bytes())?;
+    state.guest.write(out.at(), &out.encoded(this.0))?;
     Ok(Answer::new(S_OK))
 }
 
