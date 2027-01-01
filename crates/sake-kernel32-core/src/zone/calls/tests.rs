@@ -6,6 +6,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Answer;
 
 use super::{Zoned, get_dynamic_time_zone_information, get_time_zone_information_for_year, system_time_to_tz_specific_local_time, tz_specific_local_time_to_system_time};
+use crate::codepage::CodePage;
 use crate::testing::Bytes;
 
 const FROM: u32 = 0x1_0000;
@@ -24,6 +25,10 @@ impl Zoned for Program {
 
     fn bias(&mut self) -> i32 {
         -540
+    }
+
+    fn page(&self) -> CodePage {
+        CodePage::Japanese
     }
 
     fn zones_used(&mut self) -> &mut bool {

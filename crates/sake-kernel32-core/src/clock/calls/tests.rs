@@ -1,3 +1,4 @@
+use crate::codepage::CodePage;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 use sake_winapi::error::WinError;
@@ -32,8 +33,8 @@ proptest! {
         let (_kernel, id) = process();
         let mut memory = memory(utc);
         let wall = Wall { utc: 0, bias };
-        file_time_to_local_file_time(Clocked { wall, guest: Guest::new(&mut memory, id) }, (Va::new(IN), Va::new(OUT))).unwrap();
-        local_file_time_to_file_time(Clocked { wall, guest: Guest::new(&mut memory, id) }, (Va::new(OUT), Va::new(OUT))).unwrap();
+        file_time_to_local_file_time(Clocked { wall, page: CodePage::Japanese, guest: Guest::new(&mut memory, id) }, (Va::new(IN), Va::new(OUT))).unwrap();
+        local_file_time_to_file_time(Clocked { wall, page: CodePage::Japanese, guest: Guest::new(&mut memory, id) }, (Va::new(OUT), Va::new(OUT))).unwrap();
         prop_assert_eq!(word(&memory, OUT), utc);
         let same = compare_file_time(Guest::new(&mut memory, id), (Va::new(IN), Va::new(OUT))).unwrap();
         prop_assert_eq!(same.value, 0);
@@ -54,7 +55,7 @@ proptest! {
         let mut memory = memory(0);
         let wall = Wall { utc, bias };
         let call = |memory: &mut BTreeMap<u32, u8>, function: fn(Clocked<'_>, (Va,)) -> _, at: u32| {
-            function(Clocked { wall, guest: Guest::new(memory, id) }, (Va::new(at),))
+            function(Clocked { wall, page: CodePage::Japanese, guest: Guest::new(memory, id) }, (Va::new(at),))
         };
         call(&mut memory, get_system_time_as_file_time, OUT).unwrap();
         call(&mut memory, get_system_time, OUT.saturating_add(16)).unwrap();

@@ -899,7 +899,8 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   `Singapore Standard Time` は `Malay Peninsula Standard Time`、`Cape Verde Standard Time` は `Cabo Verde Standard Time`。
 - DaylightName は StandardName の `Standard` を `Daylight` にしたもの (`UTC`・`UTC+13`・`UTC+12`・`UTC-02` は同じ)。戻り値は 0、
   切り替えの日付は 0。
-- 表示の言語が日本語の Windows の名前は測っていない。
+- 日本語版 Windows (表示の言語 ja-JP) の名前は、時間帯の一覧 (TimeZoneInfo の StandardName と DaylightName) で測った。表は
+  `sake-kernel32-core` の `zone/names.rs`。現在の時間帯 (東京) は GetTimeZoneInformation も同じ「東京 (標準時)」「東京 (夏時間)」を返す。
 
 ## 暦の情報の列挙 EnumCalendarInfoA (calinfo.golden・calera.golden、英語版 Windows)
 
