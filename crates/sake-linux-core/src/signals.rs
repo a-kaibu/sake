@@ -7,6 +7,8 @@ mod cause;
 mod timers;
 
 pub mod frame64;
+pub mod frame_a64;
+pub mod siginfo;
 
 pub use self::cause::Cause;
 
@@ -115,6 +117,15 @@ impl AltStack {
         self.size != 0
     }
 
+    /// `SA_ONSTACK` の指定 `alternate` の動作を配るときに移る、このスタックの末尾の次の番地。`pointer` のまま置くなら `None`。
+    ///
+    /// # 契約
+    /// - 後: 指定があり、使うスタックがあって、`pointer` がその上に無いときだけ末尾 @test(an_alternate_stack_is_entered_only_from_outside)
+    #[must_use]
+    pub const fn entered(self, alternate: bool, pointer: u64) -> Option<u64> {
+        if alternate && self.enabled() && !self.holds(pointer) { Some(self.end()) } else { None }
+    }
+
     /// `pointer` が先頭より上でバイト数以内にあるか。
     #[must_use]
     pub const fn covers(self, pointer: u64) -> bool {
@@ -129,6 +140,11 @@ impl AltStack {
     pub const fn holds(self, pointer: u64) -> bool {
         self.flags & AUTO_DISARM == 0 && self.covers(pointer)
     }
+}
+
+/// `words` の 8 バイトの並び。
+fn words(words: &[u64]) -> impl Iterator<Item = u8> {
+    words.iter().flat_map(|word| word.to_le_bytes())
 }
 
 /// 止めているシグナルの替え方 (rt_sigprocmask の how)。

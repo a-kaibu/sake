@@ -1,5 +1,6 @@
 //! メモリの使い方を調べ、内容を読み書きする。
 
+use sake_linux_core::signals::frame_a64::Level;
 use sake_linux_core::memory_lock::Allowance;
 use sake_linux_core::stat::Memory as Measures;
 use sake_linux_core::stat::Span;
@@ -92,6 +93,22 @@ impl<R: Region> ProcessMemory<'_, R> {
         let mapped = self.layout.areas.at_or_above(at).is_some_and(|area| area.start <= at);
         let present = mapped && self.space.read(at, &mut [0])?;
         Ok((mapped, present))
+    }
+
+    /// 内容の無い番地 `at` の変換が、ページ表のどの段で止まるか。4 KiB のページの表は、下の段から 2 MiB・1 GiB・512 GiB の
+    /// 範囲を一つの表が受け持ち、範囲に内容のあるページが無ければその表も無い。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 内容のあるページを含む、最も狭い範囲の段 @test(handlers_run_like_linux)
+    pub(crate) fn table_level(&mut self, at: u64) -> Result<Level, End> {
+        for (span, level) in [(1_u64 << 21, Level::Three), (1 << 30, Level::Two), (1 << 39, Level::One)] {
+            let start = at & !(span - 1);
+            if self.space.resident_between(&(start..start.saturating_add(span)))? > 0 {
+                return Ok(level);
+            }
+        }
+        Ok(Level::Zero)
     }
 
     /// 内容を置いてあるバイト数。

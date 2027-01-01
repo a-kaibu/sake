@@ -3,6 +3,7 @@
 use sake_cpu::{Flags, Masked};
 use sake_guestmem::region::Region;
 use sake_linux_core::signals::frame64::{self, CODE, CONTEXT_AT, CONTEXT_LEN, Context, DATA, INFO_AT, Stacking, UserContext};
+use sake_linux_core::signals::siginfo;
 use sake_x64::context::{self, FX_BYTES, WRITTEN};
 use sake_x64::{Cpu, Reg};
 
@@ -68,7 +69,7 @@ pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_,
     let image = context::saved(&state.cpu, true);
     let math = image.get(..WRITTEN).map(|image| write(memory, place.math, image)).transpose()?;
     let fits = math == Some(true) && write(memory, place.frame, &restorer.to_le_bytes())? && write(memory, place.frame.wrapping_add(CONTEXT_AT), &written.bytes())?;
-    let fits = fits && (!caught.detailed || write(memory, place.frame.wrapping_add(INFO_AT), &frame64::info(caught.number, cause))?);
+    let fits = fits && (!caught.detailed || write(memory, place.frame.wrapping_add(INFO_AT), &siginfo::info(caught.number, cause))?);
     if !fits {
         return Ok(Delivered::Overflowed);
     }

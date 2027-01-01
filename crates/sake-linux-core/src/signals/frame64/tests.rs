@@ -37,17 +37,6 @@ proptest! {
     }
 
     #[test]
-    fn the_cause_is_written_as_siginfo(number in 1_u8..=64, process: u32, user: u32, address: u64) {
-        let fault = info(number, Cause::Fault { code: 1, address });
-        prop_assert_eq!(fault[0], number);
-        prop_assert_eq!(&fault[8..12], &1_u32.to_le_bytes());
-        prop_assert_eq!(&fault[16..24], &address.to_le_bytes());
-        let sent = info(number, Cause::Sent { process, user });
-        prop_assert_eq!(&sent[16..20], &process.to_le_bytes());
-        prop_assert_eq!(&sent[20..24], &user.to_le_bytes());
-    }
-
-    #[test]
     fn the_first_pending_exception_names_the_code(pending: u32) {
         let order = [(0x01, 7), (0x04, 3), (0x08, 4), (0x12, 5)];
         let expected = order.iter().find(|(bits, _)| pending & bits != 0).map_or(6, |(_, code)| *code);

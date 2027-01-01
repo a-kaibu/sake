@@ -68,7 +68,7 @@ impl<R: Region, G: Growth> Demand<'_, R, G> {
                 let window = Window { object: Object::Queue { number: mapped.number, part: mapped.part }, base: mapped.base, within: found.start..found.end };
                 return self.space.place_sparse(&window, page, found.prot);
             }
-            Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Shared(SharedObject::Anonymous { .. }) => {}
+            Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Vdso | Kind::Shared(SharedObject::Anonymous { .. }) => {}
         }
         let window = page.saturating_sub(page % WINDOW);
         self.space.populate(page, &(window.max(found.start.min(page))..window.saturating_add(WINDOW).min(found.end)), found.prot)?;

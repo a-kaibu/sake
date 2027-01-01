@@ -6,7 +6,7 @@ use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Kind};
-use sake_process::space::{page_down, page_up};
+use sake_process::space::{PAGE_BYTES, page_down, page_up};
 use kome::{Access, Prot};
 
 use super::{ProcessMemory, STACK_EXTRA, Strings, align_down, read_executes};
@@ -100,6 +100,29 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Private, locked: false });
         }
         Ok(())
+    }
+
+    /// CPU がシグナルの関数から戻る命令のページを持つなら、mmap と同じ所に置く (Linux の arch_setup_additional_pages)。
+    ///
+    /// # 契約
+    /// - 拒む: 置ける空きが無いか、資源の上限か kome の失敗なら `End`
+    /// - 後: 命令を持つ CPU では、読めて実行できる `[vdso]` のページ @test(handlers_run_like_linux)
+    /// - 失敗: 変えうる self — 場所を取った後で資源が尽きる
+    pub(crate) fn place_trampoline(&mut self) -> Result<(), End> {
+        let Some(code) = self.layout.abi.trampoline() else { return Ok(()) };
+        let start = self.free(PAGE_BYTES).ok_or(End::BadImage(Malformed::Segment))?;
+        let (end, prot) = (start.saturating_add(PAGE_BYTES), Prot::READ.with(Access::Execute));
+        let mut page = code.to_vec();
+        page.resize(usize::try_from(PAGE_BYTES).map_err(|_| state("ページがこの機械で扱えない大きさ"))?, 0);
+        self.space.place(&(start..end), prot, &page)?.map_err(Abort::Limit)?;
+        self.layout.areas.insert(Area { start, end, prot, kind: Kind::Vdso, locked: false });
+        self.layout.trampoline = start;
+        Ok(())
+    }
+
+    /// 戻る命令のページの番地。置かない CPU は 0。
+    pub(crate) const fn trampoline(&self) -> u64 {
+        self.layout.trampoline
     }
 
     /// 最初のスタック `stack` を置く。`mark` は実行ファイルのスタックの印。

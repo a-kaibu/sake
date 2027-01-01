@@ -38,6 +38,18 @@ impl Abi {
         }
     }
 
+    /// カーネルがプロセスに置く、シグナルの関数から戻る命令。戻る関数を必ず指定させる CPU は `None`。
+    ///
+    /// # 契約
+    /// - 後: Arm64 は `mov x8, #139` (rt_sigreturn) と `svc #0` @test(handlers_run_like_linux)
+    #[must_use]
+    pub const fn trampoline(self) -> Option<&'static [u8]> {
+        match self {
+            Abi::Arm64 => Some(&[0x68, 0x11, 0x80, 0xD2, 0x01, 0x00, 0x00, 0xD4]),
+            Abi::I386 | Abi::X64 => None,
+        }
+    }
+
     /// 利用者の番地の終わり (含まない)。最初のスタックもここで終わる (TASK_SIZE)。
     ///
     /// # 契約

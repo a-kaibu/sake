@@ -84,6 +84,7 @@ impl Layout {
         let heap = range.start < self.break_now && range.end > self.break_start;
         match area.kind {
             Kind::Stack => unbacked(range, rights, b"[stack]"),
+            Kind::Vdso => unbacked(range, rights, b"[vdso]"),
             Kind::Shared(shared) => shared_line(shared, range, rights),
             Kind::Private | Kind::Unreserved if heap => unbacked(range, rights, b"[heap]"),
             Kind::Private | Kind::Unreserved | Kind::Object(_) | Kind::Absent(_) | Kind::Shown(_) => unbacked(range, rights, b""),

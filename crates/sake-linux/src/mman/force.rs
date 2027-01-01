@@ -24,7 +24,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             return act(self);
         }
         match area.kind {
-            Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) => {}
+            Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_) | Kind::Vdso => {}
             Kind::Shared(_) if !write => {}
             Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) => return Ok(false),
         }
