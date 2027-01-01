@@ -18344,6 +18344,11 @@ about = "ずれのある標本を調べるゲスト (`guest/d3d11offset.c`)。"
 golden = true
 
 [[guest]]
+name = "d3d11sizes"
+about = "テクスチャの大きさの読み方を調べるゲスト (`guest/d3d11sizes.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
