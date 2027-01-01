@@ -3,27 +3,23 @@ class=0x00000001
 last_input=0x00000002
 before:
   count=0x00000000
-  showing=0x00000000
   x=0x00000096
   y=0x000000b4
   capture=0x00000000
 coop.mouse=0x00000000 error=0x000004d2
 cooperative:
   count=0x00000000
-  showing=0x00000000
   x=0x00000096
   y=0x000000b4
   capture=0x00000000
 acquire=0x00000000 error=0x00000000
 acquired:
   count=0xfffffffe
-  showing=0x00000000
   x=0x00000104
   y=0x000000dc
   capture=0x00000000
 pumped:
   count=0xfffffffe
-  showing=0x00000000
   x=0x00000104
   y=0x000000dc
   capture=0x00000000
@@ -46,14 +42,10 @@ exclusive:
   word=0x00000000
 played:
   count=0xfffffffe
-  showing=0x00000000
-  x=0x00000107
-  y=0x000000de
   capture=0x00000000
 set_cursor:
 moved:
   count=0xfffffffe
-  showing=0x00000000
   x=0x000000c8
   y=0x000000b4
   capture=0x00000000
@@ -63,33 +55,52 @@ moved.state=0x00000000 error=0x000004d2
   word=0x00000000
   word=0x00000000
 coop.second=0x00000000 error=0x000004d2
-second.acquire=0x00000000 error=0x00000000
+second.acquire=0x00000000 error=0x000004d2
 second.acquired:
   count=0xfffffffc
-  showing=0x00000000
   x=0x00000104
   y=0x000000dc
   capture=0x00000000
 coop.shared=0x00000000 error=0x000004d2
-shared.acquire=0x00000000 error=0x00000000
+shared.acquire=0x00000000 error=0x000004d2
 shared.unacquire=0x00000000 error=0x000004d2
 second.unacquire=0x00000000 error=0x000004d2
 second.unacquired:
   count=0xfffffffe
-  showing=0x00000000
-  x=0x00000104
-  y=0x000000dc
+  x=0x000000c8
+  y=0x000000b4
   capture=0x00000000
-unacquire=0x00000000 error=0x000004d2
-unacquired:
-  count=0x00000000
-  showing=0x00000000
+order.second=0x00000000 error=0x000004d2
+order.first=0x00000000 error=0x000004d2
+order.first.unacquired:
+  count=0xfffffffe
   x=0x00000096
   y=0x000000b4
   capture=0x00000000
+order.second.unacquire=0x00000000 error=0x000004d2
+order.second.unacquired:
+  count=0x00000000
+  x=0x000000d2
+  y=0x000000be
+  capture=0x00000000
+order.again=0x00000000 error=0x00000000
+with.keyboard.coop=0x00000000 error=0x000004d2
+with.keyboard.acquire=0x00000000 error=0x000004d2
+with.keyboard.unacquire=0x00000000 error=0x000004d2
+unacquire=0x00000000 error=0x000004d2
+unacquired:
+  count=0x00000000
+  x=0x00000096
+  y=0x000000b4
+  capture=0x00000000
+  message=0x00000084
+    wparam=0x00000000
+  message=0x00000020
+    wparam=0x00010002
+  message=0x00000200
+    wparam=0x00000000
 unacquired.pumped:
   count=0x00000000
-  showing=0x00000000
   x=0x00000096
   y=0x000000b4
   capture=0x00000000
@@ -131,11 +142,16 @@ coop.keyboard=0x00000000 error=0x000004d2
 keyboard.acquire=0x00000000 error=0x00000000
 keyboard.acquired:
   count=0x00000000
-  showing=0x00000000
-  x=0x00000099
-  y=0x000000b6
+  x=0x00000096
+  y=0x000000b4
   capture=0x00000000
 keyboard:
+  message=0x00000084
+    wparam=0x00000000
+  message=0x00000020
+    wparam=0x00010002
+  message=0x00000200
+    wparam=0x00000000
   async.a=0x00000001
   sync.a=0x00000000
   state.down=0x00000000 error=0x000004d2
@@ -152,17 +168,58 @@ keyboard.after:
   key=0x0000001e
   message=0x00000101
     wparam=0x00000041
+raw.keyboard.start=0x00000000 error=0x00000000
+raw.register=0x00000001
+raw.exclusive:
+  message=0x000000ff
+    wparam=0x00000000
+  message=0x00000100
+    wparam=0x00000041
+  message=0x00000102
+    wparam=0x00000061
+  async.a=0x00000001
+  sync.a=0x00000001
+  state.down=0x00000000 error=0x000004d2
+  key=0x0000001e
+  message=0x000000ff
+    wparam=0x00000000
+  message=0x00000101
+    wparam=0x00000041
+raw.unacquire=0x00000000 error=0x000004d2
+raw.after:
+  message=0x00000100
+    wparam=0x00000041
+  message=0x00000102
+    wparam=0x00000061
+  async.a=0x00000001
+  sync.a=0x00000001
+  state.down=0x8007000c error=0x000004d2
+  key=0x0000001e
+  message=0x00000101
+    wparam=0x00000041
+raw.acquire=0x00000000 error=0x00000000
+raw.again:
+  async.a=0x00000001
+  sync.a=0x00000000
+  state.down=0x00000000 error=0x000004d2
+  key=0x0000001e
+raw.register.again=0x00000001
+raw.remove=0x00000001
+raw.removed:
+  async.a=0x00000001
+  sync.a=0x00000000
+  state.down=0x00000000 error=0x000004d2
+  key=0x0000001e
+raw.keyboard.end=0x00000000 error=0x000004d2
 lose.acquire=0x00000000 error=0x00000000
 lose.foreground=0x00000001
 lose.unpumped:
   count=0xfffffffe
-  showing=0x00000000
   x=0x00000104
   y=0x000000dc
   capture=0x00000000
 lost:
   count=0x00000000
-  showing=0x00000000
   x=0x00000096
   y=0x000000b4
   capture=0x00000000
@@ -173,7 +230,6 @@ lost.state=0x8007001e error=0x000004d2
   word=0x55555555
 lost.read:
   count=0x00000000
-  showing=0x00000000
   x=0x00000096
   y=0x000000b4
   capture=0x00000000
@@ -181,41 +237,18 @@ lost.acquire=0x80070005 error=0x000004d2
 lose.return=0x00000001
 returned:
   count=0x00000000
-  showing=0x00000000
   x=0x00000096
   y=0x000000b4
   capture=0x00000000
 returned.acquire=0x00000000 error=0x00000000
 returned.acquired:
   count=0xfffffffe
-  showing=0x00000000
   x=0x00000104
   y=0x000000dc
   capture=0x00000000
 peer.ended=0x00000000
 raw.register=0x00000001
 raw.exclusive:
-  message=0x000000ff
-    wparam=0x00000000
-  message=0x000000ff
-    wparam=0x00000000
-  async.left=0x00000001
-  state.down=0x00000000 error=0x000004d2
-  word=0x00000003
-  word=0x00000002
-  word=0x00000000
-  word=0x00000080
-  message=0x000000ff
-    wparam=0x00000000
-  message=0x000000ff
-    wparam=0x00000000
-  state.up=0x00000000 error=0x000004d2
-  word=0x00000000
-  word=0x00000000
-  word=0x00000078
-  word=0x00000000
-raw.unacquire=0x00000000 error=0x000004d2
-raw.after:
   message=0x000000ff
     wparam=0x00000000
   message=0x00000084
@@ -233,11 +266,11 @@ raw.after:
   message=0x00000201
     wparam=0x00000001
   async.left=0x00000001
-  state.down=0x8007000c error=0x000004d2
-  word=0x55555555
-  word=0x55555555
-  word=0x55555555
-  word=0x55555555
+  state.down=0x00000000 error=0x000004d2
+  word=0x00000003
+  word=0x00000002
+  word=0x00000000
+  word=0x00000080
   message=0x000000ff
     wparam=0x00000000
   message=0x00000084
@@ -252,6 +285,47 @@ raw.after:
     wparam=0x00000000
   message=0x0000020a
     wparam=0x00780000
+  state.up=0x00000000 error=0x000004d2
+  word=0x00000000
+  word=0x00000000
+  word=0x00000078
+  word=0x00000000
+raw.unacquire=0x00000000 error=0x000004d2
+raw.after:
+  message=0x00000084
+    wparam=0x00000000
+  message=0x00000020
+    wparam=0x00010002
+  message=0x00000200
+    wparam=0x00000000
+  message=0x00000084
+    wparam=0x00000000
+  message=0x00000020
+    wparam=0x00010002
+  message=0x00000200
+    wparam=0x00000000
+  message=0x00000084
+    wparam=0x00000000
+  message=0x00000020
+    wparam=0x00010002
+  message=0x00000201
+    wparam=0x00000001
+  async.left=0x00000001
+  state.down=0x8007000c error=0x000004d2
+  word=0x55555555
+  word=0x55555555
+  word=0x55555555
+  word=0x55555555
+  message=0x00000084
+    wparam=0x00000000
+  message=0x00000020
+    wparam=0x00010002
+  message=0x00000202
+    wparam=0x00000000
+  message=0x00000084
+    wparam=0x00000000
+  message=0x0000020a
+    wparam=0x00780000
   state.up=0x8007000c error=0x000004d2
   word=0x55555555
   word=0x55555555
@@ -259,20 +333,26 @@ raw.after:
   word=0x55555555
 raw.acquire=0x00000000 error=0x00000000
 raw.again:
-  message=0x000000ff
-    wparam=0x00000000
-  message=0x000000ff
-    wparam=0x00000000
   async.left=0x00000001
   state.down=0x00000000 error=0x000004d2
   word=0x00000003
   word=0x00000002
   word=0x00000000
   word=0x00000080
-  message=0x000000ff
-    wparam=0x00000000
-  message=0x000000ff
-    wparam=0x00000000
+  state.up=0x00000000 error=0x000004d2
+  word=0x00000000
+  word=0x00000000
+  word=0x00000078
+  word=0x00000000
+raw.register.again=0x00000001
+raw.remove=0x00000001
+raw.removed:
+  async.left=0x00000001
+  state.down=0x00000000 error=0x000004d2
+  word=0x00000003
+  word=0x00000002
+  word=0x00000000
+  word=0x00000080
   state.up=0x00000000 error=0x000004d2
   word=0x00000000
   word=0x00000000
@@ -281,7 +361,6 @@ raw.again:
 release=0x00000000
 released:
   count=0x00000000
-  showing=0x00000000
   x=0x00000099
   y=0x000000b6
   capture=0x00000000

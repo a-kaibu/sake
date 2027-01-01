@@ -8,6 +8,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use super::Hwnd;
+use crate::Point;
 
 /// 行き先の装置の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -29,6 +30,17 @@ pub struct Alarm {
     pub event: ObjectId,
 }
 
+/// 排他の取得が持つもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(crate) struct Grab {
+    /// ウィンドウのスレッド。
+    pub(crate) thread: ThreadId,
+    /// 取得したプロセス。
+    pub(crate) process: ProcessId,
+    /// 取得する前のカーソルの位置。
+    pub(crate) before: Point,
+}
+
 /// 一つの行き先。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Watch {
@@ -41,8 +53,8 @@ pub struct Watch {
     active: bool,
     /// 立てるイベント。
     alarm: Option<Alarm>,
-    /// 排他に取得している間の、ウィンドウのスレッド。
-    grab: Option<ThreadId>,
+    /// 排他に取得している間の持ち物。
+    grab: Option<Grab>,
 }
 
 impl Watch {
@@ -115,17 +127,17 @@ impl Feeds {
         self.watches.get_mut(&number)
     }
 
-    /// 番号 `number` の行き先を、スレッド `thread` の排他の取得にする。
-    pub(crate) fn take_grab(&mut self, number: u32, thread: ThreadId) -> Option<Listener> {
+    /// 番号 `number` の行き先を排他の取得にする。
+    pub(crate) fn take_grab(&mut self, number: u32, grab: Grab) -> Option<Listener> {
         let watch = self.watches.get_mut(&number)?;
-        watch.grab = Some(thread);
+        watch.grab = Some(grab);
         Some(watch.listener)
     }
 
-    /// 番号 `number` の行き先の排他の取得をやめ、していたならその装置の種類とスレッドを返す。
-    pub(crate) fn give_grab(&mut self, number: u32) -> Option<(Listener, ThreadId)> {
+    /// 番号 `number` の行き先の排他の取得をやめ、していたならその装置の種類と持ち物を返す。
+    pub(crate) fn give_grab(&mut self, number: u32) -> Option<(Listener, Grab)> {
         let watch = self.watches.get_mut(&number)?;
-        watch.grab.take().map(|thread| (watch.listener, thread))
+        watch.grab.take().map(|grab| (watch.listener, grab))
     }
 
     /// ウィンドウ `hwnd` に結び付いた排他の取得の行き先の番号。
@@ -139,13 +151,12 @@ impl Feeds {
         numbers
     }
 
-    /// キーボード (`keyboard`) かマウスを排他に取得している行き先があるか。
+    /// キーボード (`keyboard`) かマウスを排他に取得している行き先があるか。`replaced` は、取得したプロセスがその後にその装置の生の入力を登録し直したか。
     ///
     /// # 契約
-    /// - 後: その種類の装置の排他の取得があるときだけ真 @test(grabs_are_told_apart_by_kind)
-    #[must_use]
-    pub fn grabbed(&self, keyboard: bool) -> bool {
-        self.watches.values().any(|watch| watch.grab.is_some() && (watch.listener == Listener::Keyboard) == keyboard)
+    /// - 後: その種類の装置の排他の取得で、登録し直されていないものがあるときだけ真 @test(grabs_are_told_apart_by_kind)
+    pub(crate) fn grabbed(&self, keyboard: bool, replaced: impl Fn(ProcessId) -> bool) -> bool {
+        self.watches.values().any(|watch| (watch.listener == Listener::Keyboard) == keyboard && watch.grab.is_some_and(|grab| !replaced(grab.process)))
     }
 
     /// ウィンドウ `hwnd` が `now` 回目に活性でなくなったときに、取得を失う行き先の立てるイベント。
@@ -167,15 +178,16 @@ impl Feeds {
     /// 時刻 `time` の出来事 `report` を、受けている行き先に渡し、状態が変わった行き先の立てるイベントを返す。`deactivations` はウィンドウが活性でなくなった回数。
     ///
     /// # 契約
-    /// - 後: 取得していて、前面に結び付いていればそのウィンドウがまだ活性を失っていない同じ種類の行き先に渡す。渡す行き先があるときだけ通し番号を一つ進める @test(only_live_listeners_of_the_kind_receive) @test(sake::guests dinputdata::the_default_host_matches_windows)
-    pub(crate) fn report(&mut self, report: Report, time: u32, deactivations: impl Fn(Hwnd) -> Option<u32>) -> Vec<Alarm> {
+    /// - 後: 取得していて、前面に結び付いていればそのウィンドウがまだ活性を失っておらず、排他の取得が生の入力の登録し直しで外れていない同じ種類の行き先に渡す。渡す行き先があるときだけ通し番号を一つ進める @test(only_live_listeners_of_the_kind_receive) @test(sake::guests dinputdata::the_default_host_matches_windows)
+    pub(crate) fn report(&mut self, report: Report, time: u32, deactivations: impl Fn(Hwnd) -> Option<u32>, replaced: impl Fn(bool, ProcessId) -> bool) -> Vec<Alarm> {
         let sequence = self.events.wrapping_add(1);
         let stamp = Stamp { sequence, time };
         let mut reached = false;
         let mut alarms = Vec::new();
         for watch in self.watches.values_mut() {
             let lost = watch.window.is_some_and(|(hwnd, seen)| deactivations(hwnd) != Some(seen));
-            if !watch.active || lost {
+            let keyboard = watch.listener == Listener::Keyboard;
+            if !watch.active || lost || watch.grab.is_some_and(|grab| replaced(keyboard, grab.process)) {
                 continue;
             }
             let feed = &mut watch.feed;
@@ -226,15 +238,15 @@ mod tests {
         let keys = feeds.open(watch(Listener::Keyboard, None));
         let mouse = feeds.open(watch(Listener::Mouse, Some((Hwnd(5), 0))));
         let classic = feeds.open(watch(Listener::ClassicMouse, None));
-        feeds.report(Report::Key(30, true), 1, |_| Some(0));
-        feeds.report(Report::Place { at: [0, 0], by: [3, 0] }, 2, |_| Some(0));
-        feeds.report(Report::Place { at: [640, 0], by: [10, 0] }, 3, |_| Some(0));
-        feeds.report(Report::Button(0, true), 4, |_| Some(1));
+        feeds.report(Report::Key(30, true), 1, |_| Some(0), |_, _| false);
+        feeds.report(Report::Place { at: [0, 0], by: [3, 0] }, 2, |_| Some(0), |_, _| false);
+        feeds.report(Report::Place { at: [640, 0], by: [10, 0] }, 3, |_| Some(0), |_, _| false);
+        feeds.report(Report::Button(0, true), 4, |_| Some(1), |_, _| false);
         assert_eq!(read(&mut feeds, keys), [(30, 0x80)]);
         assert_eq!(read(&mut feeds, mouse), [(0, 640)]);
         assert_eq!(read(&mut feeds, classic), [(0, 3), (0, 10), (12, 0x80)]);
         feeds.get_mut(classic).unwrap().stop();
-        feeds.report(Report::Button(0, false), 5, |_| Some(0));
+        feeds.report(Report::Button(0, false), 5, |_| Some(0), |_, _| false);
         assert_eq!(read(&mut feeds, classic), []);
     }
 
@@ -242,14 +254,17 @@ mod tests {
     fn grabs_are_told_apart_by_kind() {
         let mut feeds = Feeds::default();
         let mouse = feeds.open(watch(Listener::Mouse, Some((Hwnd(5), 0))));
-        assert!(!feeds.grabbed(false));
+        assert!(!feeds.grabbed(false, |_| false));
         let thread = kome::ThreadId::saved(3, core::num::NonZeroU32::MIN, kome::InstanceId::new(1));
-        assert_eq!(feeds.take_grab(mouse, thread), Some(Listener::Mouse));
-        assert_eq!((feeds.grabbed(false), feeds.grabbed(true)), (true, false));
+        let process = kome::ProcessId::saved(1, core::num::NonZeroU32::MIN, kome::InstanceId::new(1));
+        let grab = super::Grab { thread, process, before: crate::Point { x: 7, y: 8 } };
+        assert_eq!(feeds.take_grab(mouse, grab), Some(Listener::Mouse));
+        assert_eq!((feeds.grabbed(false, |_| false), feeds.grabbed(true, |_| false)), (true, false));
+        assert!(!feeds.grabbed(false, |_| true));
         assert_eq!(feeds.grabbed_by(Hwnd(5)), [mouse]);
-        assert_eq!(feeds.give_grab(mouse), Some((Listener::Mouse, thread)));
+        assert_eq!(feeds.give_grab(mouse), Some((Listener::Mouse, grab)));
         assert_eq!(feeds.give_grab(mouse), None);
-        assert!(!feeds.grabbed(false));
+        assert!(!feeds.grabbed(false, |_| false));
     }
 
     #[test]

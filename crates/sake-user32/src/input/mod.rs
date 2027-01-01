@@ -171,8 +171,6 @@ pub struct Desktop {
     pub(crate) ime_host: Option<Hwnd>,
     /// 取得した DirectInput の装置の出来事の行き先。
     pub feeds: feeds::Feeds,
-    /// マウスを排他に取得する前のカーソルの位置。
-    pub(super) ungrabbed: Option<Point>,
     /// 登録したホットキー。
     pub hot_keys: sake_user32_core::hotkey::HotKeys<crate::hotkey::Target>,
     /// Alt を押した WM_SYSKEYDOWN を DefWindowProc に渡したウィンドウ。離した WM_SYSKEYUP を同じ所が受けると SC_KEYMENU を送る
@@ -244,7 +242,6 @@ impl Desktop {
             sunk: Vec::new(),
             ime_host: None,
             feeds: feeds::Feeds::default(),
-            ungrabbed: None,
             hot_keys: sake_user32_core::hotkey::HotKeys::default(),
             alt_tap: None,
         }
@@ -403,7 +400,7 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
 /// - 失敗: 変えうる env, user — `queue_input` の失敗
 #[flux_rs::spec(fn(&mut User, &mut Env, u32) -> Result<(), End>)]
 pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Result<(), End> {
-    if user.desktop.feeds.grabbed(false) {
+    if user.grabbed(false) {
         return Ok(());
     }
     track::moved_out(user, env)?;
@@ -504,7 +501,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
                 return Err(unsupported(INPUT, User32Case::AltOrF10Key));
             }
             let legacy = raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::button_flags(button, down), dx: 0, dy: 0 })?;
-            if !legacy || user.desktop.feeds.grabbed(false) {
+            if !legacy || user.grabbed(false) {
                 return Ok(());
             }
             let pt = user.desktop.cursor;
@@ -533,7 +530,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
             let legacy = raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::wheel_flags(delta), dx: 0, dy: 0 })?;
             user.desktop.pointer.moved(pointer::Travel { x: 0, y: 0, wheel: i32::from(delta) });
             report(user, env, feeds::Report::Wheel(i32::from(delta)))?;
-            if !legacy || user.desktop.feeds.grabbed(false) {
+            if !legacy || user.grabbed(false) {
                 return Ok(());
             }
             let pt = user.desktop.cursor;
@@ -548,7 +545,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
                 report(user, env, feeds::Report::Key(number, down))?;
             }
             let legacy = raw::sent(user, env, raw::USAGE_KEYBOARD, Raw::Key { origin, vk, scan, down })?;
-            let legacy = legacy && !user.desktop.feeds.grabbed(true);
+            let legacy = legacy && !user.grabbed(true);
             key(user, env, KeyEvent { vk, scan, down, packet: None, legacy }, origin.extra())
         }
         InputEvent::Text { unit, down } => {
@@ -592,8 +589,9 @@ struct KeyEvent {
 /// 出来事 `report` を DirectInput の装置の行き先に渡し、状態が変わった装置のイベントを立てる。
 fn report(user: &mut User, env: &mut Env<'_>, report: feeds::Report) -> Result<(), End> {
     let time = TickCount::at(env.kernel.now()).get();
-    let User { desktop, windows, marks, .. } = user;
-    let alarms = desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|_| marks.deactivations(hwnd)));
+    let User { desktop, windows, marks, raw_inputs, .. } = user;
+    let replaced = |keyboard, process| grab::registered(raw_inputs, keyboard, process);
+    let alarms = desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|_| marks.deactivations(hwnd)), replaced);
     ring(env, alarms)
 }
 
@@ -668,7 +666,7 @@ fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, le
     // Alt だけを押して離すキー (他の修飾キーが無い) は WM_SYSKEYDOWN・WM_SYSKEYUP で届ける。他のキーとの組と F10 は測っていない。
     let held = held_modifiers(&user.desktop.keys);
     let lone_alt = generic == VK_MENU && !held.shift && !held.control && !held.win;
-    if !lone_alt && (held.alt || generic == VK_F10 || generic == VK_MENU) && !user.desktop.feeds.grabbed(true) {
+    if !lone_alt && (held.alt || generic == VK_F10 || generic == VK_MENU) && !user.grabbed(true) {
         return Err(unsupported(INPUT, User32Case::AltOrF10Key));
     }
     if lone_alt && down {

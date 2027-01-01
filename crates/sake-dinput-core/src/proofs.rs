@@ -235,12 +235,12 @@ fn dinput_device_guids() {
 fn dinput_last_errors() {
     use super::device::{Before, error_after_acquire, error_after_unacquire};
     use sake_winapi::error::WinError;
-    let (classic, before_any, foreground): (bool, bool, bool) = kani::any();
+    let (classic, before_any, foreground, others): (bool, bool, bool, bool) = kani::any();
     let result: u32 = kani::any();
-    let before = if classic { Before::Classic { others: before_any } } else { Before::Eight { first: before_any } };
+    let before = if classic { Before::Classic { others: before_any } } else { Before::Eight { first: before_any, others } };
     let expected = if classic {
         Some(if foreground && !before_any { WinError::SUCCESS } else { WinError::INVALID_HANDLE })
-    } else if foreground || before_any {
+    } else if (foreground && !others) || before_any {
         Some(WinError::SUCCESS)
     } else {
         None

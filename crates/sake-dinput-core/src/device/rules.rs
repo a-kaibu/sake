@@ -50,6 +50,8 @@ pub enum Before {
     Eight {
         /// このプロセスで初めての取得か。
         first: bool,
+        /// 前面に結び付いた他の装置を取得しているか。
+        others: bool,
     },
 }
 
@@ -57,13 +59,13 @@ pub enum Before {
 ///
 /// # 契約
 /// - 拒む: 無し
-/// - 後: dinput.dll は、他の装置を取得していなくて DISCL_FOREGROUND なら 0、他は ERROR_INVALID_HANDLE。dinput8.dll は、DISCL_FOREGROUND かプロセスで初めての取得なら 0、他は変えない @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_last_errors)
+/// - 後: dinput.dll は、他の装置を取得していなくて DISCL_FOREGROUND なら 0、他は ERROR_INVALID_HANDLE。dinput8.dll は、前面に結び付いた他の装置を取得していなくて DISCL_FOREGROUND か、プロセスで初めての取得なら 0、他は変えない @test(sake::guests dinputexcl::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_last_errors)
 #[must_use]
 pub const fn error_after_acquire(before: Before, foreground: bool) -> Option<WinError> {
     match (before, foreground) {
-        (Before::Classic { others: false } | Before::Eight { .. }, true) | (Before::Eight { first: true }, false) => Some(WinError::SUCCESS),
+        (Before::Classic { others: false } | Before::Eight { others: false, .. }, true) | (Before::Eight { first: true, .. }, _) => Some(WinError::SUCCESS),
         (Before::Classic { .. }, _) => Some(WinError::INVALID_HANDLE),
-        (Before::Eight { first: false }, false) => None,
+        (Before::Eight { first: false, .. }, _) => None,
     }
 }
 

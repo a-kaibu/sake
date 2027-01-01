@@ -175,7 +175,7 @@ impl Desk for UserDesk<'_> {
         let alarm = event.map(|event| Alarm { process, event });
         let number = self.user.desktop.feeds.open(Watch::new(feed, listener, window, alarm));
         if exclusive && let Some((hwnd, _)) = window {
-            self.user.grab(number, hwnd);
+            self.user.grab(number, hwnd, self.process);
         }
         number
     }

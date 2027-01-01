@@ -2,13 +2,15 @@
  * DirectInput 8 の排他の前面の取得 (DISCL_EXCLUSIVE | DISCL_FOREGROUND、全画面のゲームのマウスとキーボード): 取得の前・間・後の
  * カーソル (ShowCursor の数、GetCursorInfo、GetCursorPos、GetCapture)、ウィンドウに届く入力のメッセージ、GetAsyncKeyState、
  * 装置の状態を書く。同じ装置をもう一つ排他と非排他で取得した答えも書く。取得したまま前面を失ったとき、取得したまま
- * 放したときのカーソルも書く。ウィンドウは枠と見出しのあるもの (カーソルの移る先がウィンドウの中央かクライアントの中央かを分ける)。raw.*: マウスの生の入力を登録しているとき。
+ * 放したときのカーソル、二つ取得して初めの方から放したときのカーソル、マウスを取得している間のキーボードの取得の最後のエラーも書く。ウィンドウは枠と見出しのあるもの (カーソルの移る先がウィンドウの中央かクライアントの中央かを分ける)。raw.*: 生の入力を登録しているときと、その後に登録を消したとき。
  *
  * 入力を送る前に前面がこのプロセスのウィンドウであることを確かめ、違えば送らずに終える。
  */
 #include "out.h"
 #include "input.h"
 #include "dinput.h"
+
+#define WM_INPUT 0x00FFu
 
 typedef struct {
     DWORD size;
@@ -33,8 +35,6 @@ static DATAFORMAT keyboard_format;
 static HWND window;
 static HANDLE idle;
 static BOOL recording;
-
-#define WM_INPUT 0x00FFu
 
 typedef struct {
     WORD page;
@@ -75,23 +75,36 @@ static void result(const char *name, HRESULT hr) {
     put("\r\n");
 }
 
-static void cursor(const char *name) {
+/* 表示の数は、初めに読んだ数との差を書く (始めの数は環境で違う)。`place` が偽なら位置を書かない (相対の動きの後の位置は
+ * ポインタの速さと加速の設定で違う)。 */
+static void cursor_at(const char *name, BOOL place) {
+    static BOOL first = TRUE;
+    static int base;
     CURSORSTATE info;
     POINT at;
     int count;
     info.size = sizeof info;
-    info.flags = 0x55u;
+    info.flags = 0;
     GetCursorInfo(&info);
     GetCursorPos(&at);
     count = ShowCursor(TRUE);
     ShowCursor(FALSE);
+    if (first) {
+        first = FALSE;
+        base = count;
+    }
     put(name);
     put(":\r\n");
-    line("  count", (DWORD)count);
-    line("  showing", info.flags);
-    line("  x", (DWORD)at.x);
-    line("  y", (DWORD)at.y);
+    line("  count", (DWORD)(count - base));
+    if (place) {
+        line("  x", (DWORD)at.x);
+        line("  y", (DWORD)at.y);
+    }
     line("  capture", GetCapture() == window ? 2 : GetCapture() != NULL);
+}
+
+static void cursor(const char *name) {
+    cursor_at(name, TRUE);
 }
 
 static void require_front(void) {
@@ -282,16 +295,26 @@ static void lose(void *device) {
     settle();
 }
 
-/* アプリが生の入力を登録しているときの排他の取得。 */
-static void raw(void *device) {
-    RAWDEVICE wanted = {1, 2, 0, NULL};
+static void play_keys_open(const char *name, void *device) {
+    play_keys(name, device, FALSE);
+}
+
+/* アプリが生の入力を登録しているときの排他の取得 (使い道 6 はキーボード、2 はマウス)。 */
+static void raw(void *device, WORD usage, void (*play)(const char *, void *)) {
+    RAWDEVICE wanted = {1, 0, 0, NULL};
+    wanted.usage = usage;
     wanted.target = window;
     line("raw.register", (DWORD)RegisterRawInputDevices(&wanted, 1, sizeof wanted));
-    play_mouse("raw.exclusive", device);
+    play("raw.exclusive", device);
     unacquire("raw.unacquire", device);
-    play_mouse("raw.after", device);
+    play("raw.after", device);
     acquire("raw.acquire", device);
-    play_mouse("raw.again", device);
+    play("raw.again", device);
+    line("raw.register.again", (DWORD)RegisterRawInputDevices(&wanted, 1, sizeof wanted));
+    wanted.flags = 1; /* RIDEV_REMOVE */
+    wanted.target = NULL;
+    line("raw.remove", (DWORD)RegisterRawInputDevices(&wanted, 1, sizeof wanted));
+    play("raw.removed", device);
 }
 
 void entry(void) {
@@ -329,7 +352,7 @@ void entry(void) {
     cursor("pumped");
     mouse_state("first.state", mouse);
     play_mouse("exclusive", mouse);
-    cursor("played");
+    cursor_at("played", FALSE);
     recording = TRUE;
     put("set_cursor:\r\n");
     SetCursorPos(200, 180);
@@ -346,6 +369,18 @@ void entry(void) {
     unacquire("shared.unacquire", shared);
     unacquire("second.unacquire", second);
     cursor("second.unacquired");
+    SetCursorPos(210, 190);
+    acquire("order.second", second);
+    SetCursorPos(220, 200);
+    unacquire("order.first", mouse);
+    cursor("order.first.unacquired");
+    unacquire("order.second.unacquire", second);
+    cursor("order.second.unacquired");
+    SetCursorPos(150, 180);
+    acquire("order.again", mouse);
+    keys = create(input, &KEYBOARD, &keyboard_format, "with.keyboard.coop", 6u);
+    acquire("with.keyboard.acquire", keys);
+    unacquire("with.keyboard.unacquire", keys);
 
     recording = TRUE;
     unacquire("unacquire", mouse);
@@ -355,15 +390,19 @@ void entry(void) {
     cursor("unacquired.pumped");
     play_mouse("after", shared);
 
+    SetCursorPos(150, 180);
     keys = create(input, &KEYBOARD, &keyboard_format, "coop.keyboard", 5u);
     acquire("keyboard.acquire", keys);
     cursor("keyboard.acquired");
     play_keys("keyboard", keys, TRUE);
     unacquire("keyboard.unacquire", keys);
     play_keys("keyboard.after", keys, FALSE);
+    acquire("raw.keyboard.start", keys);
+    raw(keys, 6, play_keys_open);
+    unacquire("raw.keyboard.end", keys);
 
     lose(mouse);
-    raw(mouse);
+    raw(mouse, 2, play_mouse);
     line("release", SLOT(mouse, 2, REFFN)(mouse));
     cursor("released");
     leave_keyboard_last();
