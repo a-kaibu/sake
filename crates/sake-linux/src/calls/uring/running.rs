@@ -6,6 +6,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::uring::{Completion, Direction, Manner, Operation, Poll, Sending, Then};
 
+use sake_num::{Absent, OrAbsent};
 use super::perform::{Performed, negative};
 use super::polling::sense;
 use super::state::Window;
@@ -77,10 +78,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     /// `operation` を記述子 `fd` で行ってみる。`resumed` は、行い直すときの移し終えた長さ。
     fn ring_try(&mut self, operation: Operation, fd: i32, resumed: Option<u32>) -> Result<Attempt, Failure> {
-        let done = match resumed {
-            Some(done) => done,
-            None => 0,
-        };
+        let done = resumed.absent(Absent::Omitted, 0);
         let before = self.resumed;
         self.resumed = resumed.map(|done| Waits { case: Case::EndlessPipe, done: done.into(), until: None, input: false, opened: None, queued: 0 });
         let outcome = self.ring_call(operation, fd);
