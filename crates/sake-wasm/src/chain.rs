@@ -8,9 +8,10 @@
 //! ブロックの Instance は表の大きさにも、それまでに作った Instance の数にも依らない。
 //!
 //! `chain` は、残りの実行量 `remaining` が 0 でなく、`eip` の欄 ([`abi::link_slot`]) かその組の相方の欄
-//! ([`abi::link_partner`]) の印 (状態の記憶の [`LINK_TAGS`] から) が `eip` で、その欄に関数があれば、`remaining` でその関数へ末尾呼び出し
+//! ([`abi::link_partner`]) の印 (状態の記憶の [`LINK_TAGS`] から) が `eip` なら、`remaining` でその欄の関数へ末尾呼び出し
 //! (`return_call_indirect`) で移る。どれかが欠ければ [`Code::Next`] を返す (ブロックは Next で抜けた
-//! ときだけ `chain` を呼ぶので、つながらなければそのまま Next で返る)。
+//! ときだけ `chain` を呼ぶので、つながらなければそのまま Next で返る)。表の欄は空にしない (ブロックを置いていない欄は
+//! [`MISS_EXPORT`] の Next を返すだけの関数) ので、欄を外した後に印が残っていても Next で返る。
 //!
 //! もう一つの export `flags(op, a, b, prior) -> eflags` は、状態に置いた遅延したフラグ ([`abi::LAZY_OP`]) から
 //! EFLAGS を作る。式は sake-ssa の [`sake_ssa::lazy::materialize`] (持ち上げと同じ式) をそのまま Wasm にした
@@ -40,14 +41,16 @@
 //! `call`・`warm` を export する。欄と印の引き方は同じ形で、番地の幅と式の定数だけが違う ([`Key`])。`call` が写すのは、その CPU の
 //! 状態の記憶の長さ。64 ビットのブロックは TF を見ないので、`warm` は実行量 0 で呼び、ブロックは入口で何もせずに Short で返る。
 
-use wasm_encoder::{BlockType, CodeSection, EntityType, ExportKind, ExportSection, FunctionSection, ImportSection, Instruction, Module, RefType, TableType, TypeSection, ValType};
+use std::borrow::Cow;
+
+use wasm_encoder::{BlockType, CodeSection, ElementSection, Elements, EntityType, ExportKind, ExportSection, FunctionSection, ImportSection, Instruction, Module, RefType, StartSection, TableType, TypeSection, ValType};
 
 use crate::abi::{self, LINK_SLOTS};
 
 pub use crate::flags::{FLAGS_MAX_VALUES, Formula, formula, function as flags_function};
 
 mod bodies;
-use self::bodies::{warm_body, call_body, Key, chain_body};
+use self::bodies::{warm_body, call_body, Key, chain_body, fill_body, miss_body};
 
 /// `flags` の関数の本体 (局所変数の宣言と命令)。式を組み立てるのは、どのエンジンでも同じ仕事なので、ビルドの
 /// ときに build.rs が [`crate::flags::function`] で作る (エンジンを作るたびの約 93 万命令が無くなる)。
@@ -92,6 +95,12 @@ pub const WARM_RESULTS: [ValType; 1] = [ValType::I32];
 const WARM_TYPE: u32 = 3;
 /// `warm` の引数: ブロックの番号 (i32)。
 const WARM_MODULE: u32 = 0;
+/// ブロックを置いていないつなぎの表の欄の関数の export の名前。型はブロックの `run` と同じで、何もせずに Next を返す。
+/// つなぎの表の欄は空にしない: module は読み込むときに全ての欄をこの関数にし、実行器は欄を外すときにこの関数へ戻す
+/// (`chain` は欄が空かを確かめない。V8 の `table.get` はブロックを移るたびに呼ぶには高い)。
+pub const MISS_EXPORT: &str = "miss";
+/// 始まりの関数の型 () -> () の番号 (この module の中)。
+const START_TYPE: u32 = 5;
 /// 状態の記憶 (記憶の番号)。
 const STATE_MEMORY: u32 = 0;
 /// ホストの記憶 (記憶の番号)。
@@ -169,6 +178,7 @@ fn assemble(key: Key, state_bytes: u32) -> Vec<u8> {
     types.ty().function(CALL_PARAMS, CALL_RESULTS);
     types.ty().function(WARM_PARAMS, WARM_RESULTS);
     types.ty().function(FLAGS_PARAMS, FLAGS_RESULTS);
+    types.ty().function([], []);
     let mut imports = ImportSection::new();
     crate::emit::import_memories(&mut imports);
     imports.import("env", "links", EntityType::Table(table_type()));
@@ -185,16 +195,26 @@ fn assemble(key: Key, state_bytes: u32) -> Vec<u8> {
     code.function(&chain_body(key));
     code.function(&call_body(state_bytes));
     code.function(&warm_body(key));
-    match key {
+    let miss = match key {
         Key::Narrow => {
             functions.function(FLAGS_TYPE);
             exports.export(FLAGS_EXPORT, ExportKind::Func, 3);
             code.raw(FLAGS_BODY);
+            4
         }
-        Key::Wide => {}
-    }
+        Key::Wide => 3,
+    };
+    functions.function(RUN_TYPE);
+    exports.export(MISS_EXPORT, ExportKind::Func, miss);
+    code.function(&miss_body());
+    functions.function(START_TYPE);
+    code.function(&fill_body(miss));
+    // `ref.func` で指す関数は、要素の区画で宣言する。
+    let mut elements = ElementSection::new();
+    elements.declared(Elements::Functions(Cow::Borrowed(&[miss])));
     let mut module = Module::new();
-    module.section(&types).section(&imports).section(&functions).section(&exports).section(&code);
+    module.section(&types).section(&imports).section(&functions).section(&exports);
+    module.section(&StartSection { function_index: miss.saturating_add(1) }).section(&elements).section(&code);
     module.finish()
 }
 

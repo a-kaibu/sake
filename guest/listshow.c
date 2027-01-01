@@ -345,6 +345,7 @@ static void listed(const char *name, HWND parent, DWORD style, void *images, HGD
     watching = 0;
     rects(list);
     dumped(name, list);
+    if (flags & FOCUSED) SetFocus(parent);
     DestroyWindow(list);
 }
 
@@ -414,7 +415,11 @@ static void run(void) {
     scene("empty", parent, 0x46010241u, font);
     rows_at("hidden plain", parent, 0x46010241u, 0, 1, font);
     rows_at("hidden extended", parent, 0x46010241u, 0x10, 1, font);
+    listed("items", parent, 0x46010241u, images, font, 0);
     listed("no images", parent, 0x46010241u, NULL, font, 0);
+    listed("selected", parent, 0x46010241u, images, font, SELECTED);
+    listed("selected always", parent, 0x46010249u, images, font, SELECTED);
+    listed("focused", parent, 0x46010241u, images, font, SELECTED | FOCUSED);
 }
 
 void entry(void) {

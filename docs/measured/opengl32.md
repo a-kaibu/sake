@@ -287,6 +287,12 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 
 - 座標は `vec3` なら `xy / z`、`vec4` なら `xy / w` で引く。
 
+## GLSL の 1 次元テクスチャ (guest/gl2texture1d)
+
+- `texture1D`・`texture1DProj` は単位の今の 1D のテクスチャを引く。`texture1DProj` は `vec2` なら y、`vec4` なら w で x を割る。
+- 同じ単位を `sampler1D` と `sampler2D` の両方が指すと、描画は GL_INVALID_OPERATION で何も描かない。
+- 同じ名前のテクスチャを複数の単位に束ねると、glTexParameter の値はどの単位からも見える。
+
 ## GLSL の構造体 (guest/gl2struct)
 
 - 一様変数の名前は欄ごとで、`lamp.tone.color`、配列の欄は `lamp.weight[0]`。構造体と途中の欄の名前の場所は -1。

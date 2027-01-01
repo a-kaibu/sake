@@ -133,7 +133,7 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
         } else if from == bind::LIBSYSTEM {
             // (`_Block_object_assign` などは libclosure の名前で、本体は libobjc の頁にある)
             library.find(name).map(|at| LIBRARY.saturating_add(len64(at))).or_else(|| runtime.as_ref()?.find(name))
-        } else if from == APPKIT {
+        } else if from == APPKIT || from == appkit::COREGRAPHICS {
             application.as_ref()?.find(name)
         } else {
             // (`NSTimer` と実行ループは Foundation の名前で、本体は AppKit の頁にある)

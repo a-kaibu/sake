@@ -1,5 +1,5 @@
 //! 触れた所だけに内容を置く、番地と別に持つ内容。どのプロセスの番地にも同じ内容を見せる (System V の共有メモリと、
-//! 利用者とカーネルが分け合う輪)。番地を通さずに読み書きもできる。
+//! 利用者とカーネルが分け合う輪と、ファイルを映す所)。番地を通さずに読み書きもできる。
 
 use std::num::TryFromIntError;
 use std::ops::Range;
@@ -27,6 +27,8 @@ pub enum Object {
         /// 輪の中の部分。
         part: u8,
     },
+    /// ファイルの内容の番号。
+    File(u32),
 }
 
 /// 内容の一つ。
@@ -167,18 +169,18 @@ impl<R: Region> Space<'_, R> {
     }
 }
 
-impl<R: Region> Space<'_, R> {
+impl<R: Region> Spaces<R> {
     /// 内容 `object` の `at` から `out` の長さを、番地を通さずに読む。置いていない所は 0。
     ///
     /// # 契約
     /// - 拒む: 内容の外へ出れば何も読まない @test(sparse_contents_are_read_and_written_without_addresses)
     /// - 後: `out` は今の内容 @test(sparse_contents_are_read_and_written_without_addresses)
     pub fn read_sparse(&self, object: Object, at: u64, out: &mut [u8]) -> Result<(), Abort> {
-        let found = self.all.sparse.objects.get(&object).filter(|found| within(found.size, at, out.len())).ok_or(state("分け合う内容の外を読む"))?;
+        let found = self.sparse.objects.get(&object).filter(|found| within(found.size, at, out.len())).ok_or(state("分け合う内容の外を読む"))?;
         for (piece, start, range) in spans(at, out.len()) {
             let Some(part) = out.get_mut(range) else { return Err(state("分け合う内容の外を読む")) };
             match found.pieces.get(&piece) {
-                Some(backing) if !self.all.backings.read(&self.all.region, *backing, start, part) => return Err(state("分け合う内容の外を読む")),
+                Some(backing) if !self.backings.read(&self.region, *backing, start, part) => return Err(state("分け合う内容の外を読む")),
                 Some(_) => {}
                 None => part.fill(0),
             }
@@ -192,17 +194,38 @@ impl<R: Region> Space<'_, R> {
     /// - 拒む: 内容の外へ出れば何も書かない @test(sparse_contents_are_read_and_written_without_addresses)
     /// - 後: 置いてあるどの番地からも `data` が見える @test(sparse_contents_are_read_and_written_without_addresses)
     pub fn write_sparse(&mut self, object: Object, at: u64, data: &[u8]) -> Result<(), Abort> {
-        if !self.all.sparse.objects.get(&object).is_some_and(|found| within(found.size, at, data.len())) {
+        if !self.sparse.objects.get(&object).is_some_and(|found| within(found.size, at, data.len())) {
             return Err(state("分け合う内容の外へ書く"));
         }
         for (piece, start, range) in spans(at, data.len()) {
-            let backing = self.all.backing_of(object, piece)?;
             let part = data.get(range).ok_or(state("分け合う内容の外へ書く"))?;
-            if !self.all.backings.write(&mut self.all.region, backing, start, part) {
+            // (作っていない区切りは 0 なので、0 を書くためには作らない)
+            if part.iter().all(|byte| *byte == 0) && !self.sparse.objects.get(&object).is_some_and(|found| found.pieces.contains_key(&piece)) {
+                continue;
+            }
+            let backing = self.backing_of(object, piece)?;
+            if !self.backings.write(&mut self.region, backing, start, part) {
                 return Err(state("分け合う内容の外へ書く"));
             }
         }
         Ok(())
+    }
+}
+
+impl<R: Region> Space<'_, R> {
+    /// [`Spaces::read_sparse`] と同じ。
+    pub fn read_sparse(&self, object: Object, at: u64, out: &mut [u8]) -> Result<(), Abort> {
+        self.all.read_sparse(object, at, out)
+    }
+
+    /// [`Spaces::write_sparse`] と同じ。
+    pub fn write_sparse(&mut self, object: Object, at: u64, data: &[u8]) -> Result<(), Abort> {
+        self.all.write_sparse(object, at, data)
+    }
+
+    /// このプロセスの入っている、全てのアドレス空間。
+    pub const fn all(&mut self) -> &mut Spaces<R> {
+        self.all
     }
 }
 

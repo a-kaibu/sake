@@ -83,11 +83,11 @@ impl Extended {
     }
 }
 
-/// 高さ `icon` の小さい像を持つ、既定のフォントの一覧の行の高さ。
+/// 高さ `icon` の小さい像を持つ、文字の行が `text` の一覧の行の高さ。
 ///
 /// # 契約
-/// - 後: 既定の行と、像の高さに 1 を足した大きい方 @test(a_row_holds_the_icon) @test(sake::guests listimages::the_default_host_matches_windows)
+/// - 後: 文字の行と、像の高さに 1 を足した大きい方 @test(a_row_holds_the_icon) @test(sake::guests listimages::the_default_host_matches_windows)
 #[must_use]
-pub fn row_for_icon(icon: u32) -> RowHeight {
-    RowHeight(RowHeight::DEFAULT.0.max(icon.saturating_add(1)))
+pub fn row_for_icon(icon: u32, text: RowHeight) -> RowHeight {
+    RowHeight(text.0.max(icon.saturating_add(1)))
 }

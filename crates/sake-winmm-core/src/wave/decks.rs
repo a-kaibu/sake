@@ -1,10 +1,9 @@
-//! 開いた WAVE の装置の表。読み込みの要求 (`R`) は、答え方を知る層が持つ。
+//! 開いた WAVE の装置の表。
 
-use kome::{IoId, ThreadId};
+use kome::ThreadId;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
-use super::clip::Clip;
 use super::deck::Deck;
 use crate::unit::Unit;
 
@@ -17,33 +16,14 @@ pub enum Waited {
     Close(u32),
 }
 
-/// 読んでいるファイルと、読んだ中身。
-#[derive(Debug, Save)]
-pub struct Load<R> {
-    /// 読み終えた後に続ける要求。
-    pub request: R,
-    /// 読んだ中身。
-    pub clip: Option<Clip>,
-}
-
 /// WAVE の装置の全て。
-#[derive(Debug, Save)]
-pub struct WaveDecks<R> {
+#[derive(Debug, Default, Save)]
+pub struct WaveDecks {
     /// 装置の番号から装置へ。
     decks: BTreeMap<u32, Deck>,
-    /// 読んでいるファイル (要求の番号ごと)。
-    loads: BTreeMap<IoId, Load<R>>,
-    /// 再生の終わりを待つスレッド。
-    waits: BTreeMap<ThreadId, Waited>,
 }
 
-impl<R> Default for WaveDecks<R> {
-    fn default() -> Self {
-        WaveDecks { decks: BTreeMap::new(), loads: BTreeMap::new(), waits: BTreeMap::new() }
-    }
-}
-
-impl<R> WaveDecks<R> {
+impl WaveDecks {
     /// 番号 `id` の装置を開いているか。
     #[must_use]
     pub fn open(&self, id: u32) -> bool {
@@ -118,44 +98,6 @@ impl<R> WaveDecks<R> {
     /// 装置を番号と書き換えられる形で順に。
     pub fn decks_mut(&mut self) -> impl Iterator<Item = (u32, &mut Deck)> {
         self.decks.iter_mut().map(|(id, deck)| (*id, deck))
-    }
-
-    /// 要求 `io` で WAVE のファイルを読んでいるか。
-    #[must_use]
-    pub fn loading(&self, io: IoId) -> bool {
-        self.loads.contains_key(&io)
-    }
-
-    /// 要求 `io` で読み始める。
-    pub fn load(&mut self, io: IoId, request: R) {
-        self.loads.insert(io, Load { request, clip: None });
-    }
-
-    /// 要求 `io` の読み込み。
-    #[must_use]
-    pub fn load_mut(&mut self, io: IoId) -> Option<&mut Load<R>> {
-        self.loads.get_mut(&io)
-    }
-
-    /// 要求 `io` の読み込みを取り出す。待っていたスレッドが終わった読み込みは、これで忘れる。
-    pub fn take_load(&mut self, io: IoId) -> Option<Load<R>> {
-        self.loads.remove(&io)
-    }
-
-    /// スレッド `thread` の待った後にすることを覚える。
-    pub fn wait(&mut self, thread: ThreadId, then: Waited) {
-        self.waits.insert(thread, then);
-    }
-
-    /// スレッド `thread` の待った後にすることを取り出す。
-    pub fn take_wait(&mut self, thread: ThreadId) -> Option<Waited> {
-        self.waits.remove(&thread)
-    }
-
-    /// 読み込みと待ちの覚えを捨てる (プロセスの終わり)。
-    pub fn forget_all(&mut self) {
-        self.loads.clear();
-        self.waits.clear();
     }
 }
 

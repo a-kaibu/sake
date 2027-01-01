@@ -1,17 +1,12 @@
 //! 子が縁と棒を描くかの性質。
 
-use kome::ThreadId;
 use proptest::prelude::*;
-use sake_gdi32_core::windowed::WindowSurfaces;
-use sake_geom::{Point, Rect};
-use sake_host::screen::Screen;
-use sake_text::Wide;
 use sake_winapi::args::Hwnd;
 
 use super::{Painter, barred, edged_field, frame_style, framed_itself, open_frame};
 use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VISIBLE, WS_VSCROLL};
-use crate::testing::thread_of;
-use crate::window::{Family, Life, NewWindow};
+use crate::testing::{Styled, windows_styled};
+use crate::window::Family;
 use crate::windows::Windows;
 
 const PARENT: Hwnd = Hwnd(0x1_0010);
@@ -19,15 +14,9 @@ const CHILD: Hwnd = Hwnd(0x1_0020);
 
 /// 親 (`parent_shown` なら見える) と、様式 `style`・`ex_style` の子がある表。
 fn family_of(parent_shown: bool, style: u32, ex_style: u32) -> Windows {
-    let mut windows = Windows::default();
-    let mut surfaces = WindowSurfaces::new(Screen::Xga);
-    let at = Rect { left: 0, top: 0, right: 100, bottom: 100 }.wrapped(Point { x: 0, y: 0 });
-    let thread: ThreadId = thread_of(1);
-    let parent = NewWindow { atom: 0xC001, thread, proc_addr: 0, style: 0, ex_style: 0, instance: 0, window: at, client: at, visible: parent_shown, text: Wide::default(), life: Life::Alive, family: Family::Top, children: vec![CHILD] };
-    let child = NewWindow { atom: 0xC001, thread, proc_addr: 0, style, ex_style, instance: 0, window: at, client: at, visible: style & WS_VISIBLE != 0, text: Wide::default(), life: Life::Alive, family: Family::Child { parent: PARENT, id: 1 }, children: Vec::new() };
-    windows.open(&mut surfaces, PARENT, parent);
-    windows.open(&mut surfaces, CHILD, child);
-    windows
+    let parent = Styled { thread: 1, family: Family::Top, children: vec![CHILD], style: 0, ex_style: 0, visible: parent_shown };
+    let child = Styled { thread: 1, family: Family::Child { parent: PARENT, id: 1 }, children: Vec::new(), style, ex_style, visible: style & WS_VISIBLE != 0 };
+    windows_styled([(PARENT, parent), (CHILD, child)])
 }
 
 fn any_painter() -> impl Strategy<Value = Painter> {

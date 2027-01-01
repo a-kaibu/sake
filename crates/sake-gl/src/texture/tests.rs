@@ -265,3 +265,15 @@ fn units_keep_their_own_names() {
     assert_eq!(loom.bound(), [0, 0]);
     assert_eq!(loom.apply(&Command::ActiveTexture(0x84c0 + 160)), Err(GlError::InvalidEnum));
 }
+
+#[test]
+fn units_share_the_values_of_one_name() {
+    let mut loom = Loom::new().with(&[Command::BindTexture(TWO, 5), Command::TexParameter(TWO, 0x2802, Given::One(10496.0))]);
+    let wrap = |loom: &Loom| loom.context.texture_value(&loom.shared, Ask { of: TWO, name: 0x2802 }).map(|values| values.into_iter().map(Value::float).collect::<Vec<_>>());
+    loom.context.textures.switch_unit(1);
+    loom.apply(&Command::BindTexture(TWO, 5)).unwrap();
+    assert_eq!(wrap(&loom), Ok(vec![10496.0]));
+    loom.apply(&Command::TexParameter(TWO, 0x2802, Given::One(10497.0))).unwrap();
+    loom.context.textures.switch_unit(0);
+    assert_eq!(wrap(&loom), Ok(vec![10497.0]));
+}
