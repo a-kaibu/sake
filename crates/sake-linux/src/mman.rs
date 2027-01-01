@@ -11,7 +11,7 @@ use sake_linux_core::stat::Span;
 use kome::{Prot, Resource};
 use sake_guestmem::region::Region;
 use sake_process::areas::{Area, Areas, Kind, SharedObject};
-use sake_linux_core::ipc::shm::Change;
+use sake_linux_core::ipc::shm::{Backing, Change};
 mod attach;
 pub(crate) use attach::{Placement, Segment as SharedSegment};
 use sake_process::space::{PAGE_BYTES, Space, Allowed, granting};
@@ -141,7 +141,7 @@ pub struct Layout {
     /// 読めるページを全て実行できるようにする (READ_IMPLIES_EXEC。スタックの印の無い実行ファイル)。
     read_executes: bool,
     /// System V の共有メモリの対応づけの、まだ数えていない変化。
-    changes: Vec<(u32, Change)>,
+    changes: Vec<(Backing, Change)>,
     /// 写したファイルが外れたかもしれない (空間の始まりを含む)。
     unmapped: bool,
 }

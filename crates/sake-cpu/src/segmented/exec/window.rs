@@ -83,7 +83,7 @@ pub(super) const fn stopped(exit: exec::Exit, refused: bool, reg: SegReg) -> Sto
             Trap::Breakpoint => Stop::Interrupt(3),
             Trap::Overflow => Stop::Interrupt(4),
             Trap::Interrupt(vector) => Stop::Interrupt(vector),
-            Trap::SingleStep => Stop::SingleStep,
+            Trap::SingleStep | Trap::Int1 => Stop::SingleStep,
         },
     }
 }

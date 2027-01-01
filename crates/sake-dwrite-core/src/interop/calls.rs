@@ -44,7 +44,7 @@ pub struct Interop<'a> {
 }
 
 impl Interop<'_> {
-    fn factory(&self, this: ComObject) -> Result<u32, Halt> {
+    pub(super) fn factory(&self, this: ComObject) -> Result<u32, Halt> {
         self.table.interop(this).ok_or(Halt::Refused(DwriteCase::NotObject.into()))
     }
 }

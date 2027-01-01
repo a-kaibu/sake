@@ -10,13 +10,14 @@ use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_oleaut32_core::picture::Gallery;
 use sake_oleaut32_core::picture::calls::{OleLoadPicture, PictureAsk, Pictured, Release, Render, get_handle, get_height, get_type, get_width};
+use sake::win::word::Word;
 use sake_save::Save;
 
 use crate::Oleaut32;
 
 /// OLE の絵の関数。
 pub static APIS: [Api; 1] = [
-    api!(Oleaut32, "OleLoadPicture", narrow step(gallery) OleLoadPicture, loads Unmeasured),
+    api!(Oleaut32, "OleLoadPicture", step(gallery) OleLoadPicture, loads Unmeasured),
 ];
 
 /// IPicture (ocidl.h の宣言の順)。
@@ -26,13 +27,13 @@ pub static IPICTURE: Interface = Interface {
     slots: &[
         Slot::Missing("IPicture::QueryInterface"),
         Slot::Missing("IPicture::AddRef"),
-        Slot::Api(api!(Oleaut32, "IPicture::Release", narrow step(gallery) Release)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Handle", narrow pure(gallery) get_handle)),
+        Slot::Api(api!(Oleaut32, "IPicture::Release", step(gallery) Release)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Handle", pure(gallery) get_handle)),
         Slot::Missing("IPicture::get_hPal"),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Type", narrow pure(gallery) get_type)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Width", narrow pure(gallery) get_width)),
-        Slot::Api(api!(Oleaut32, "IPicture::get_Height", narrow pure(gallery) get_height)),
-        Slot::Api(api!(Oleaut32, "IPicture::Render", narrow step(gallery) Render)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Type", pure(gallery) get_type)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Width", pure(gallery) get_width)),
+        Slot::Api(api!(Oleaut32, "IPicture::get_Height", pure(gallery) get_height)),
+        Slot::Api(api!(Oleaut32, "IPicture::Render", step(gallery) Render)),
         Slot::Missing("IPicture::set_hPal"),
         Slot::Missing("IPicture::get_CurDC"),
         Slot::Missing("IPicture::SelectPicture"),
@@ -52,8 +53,9 @@ pub static INTERFACES: [&Interface; 1] = [
 /// 絵の方法が借りる状態。
 fn gallery<'a>(ctx: &'a mut Ctx<'_, '_, Oleaut32>) -> Gallery<'a> {
     let process = ctx.process();
+    let word = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
     let (oleaut32, _, env) = ctx.neighbours();
-    Gallery { guest: Guest::new(env, process), pictures: &mut oleaut32.pictures }
+    Gallery { guest: Guest::new(env, process), pictures: &mut oleaut32.pictures, word }
 }
 
 /// 絵の方法の頼みは、流れを ole32 に、ビットマップを gdi32 に頼む。

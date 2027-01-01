@@ -4,7 +4,7 @@ use sake_ordered::BTreeMap;
 
 use super::{Last, Message, Queue, Selection};
 use crate::errno::Errno;
-use crate::ipc::{Credentials, Found, Get, Table, Want};
+use crate::ipc::{Caller, Found, Get, Table, Want};
 
 #[cfg(test)]
 mod tests;
@@ -15,7 +15,7 @@ pub struct Sender {
     /// スレッドの番号。
     pub thread: u32,
     /// 実効の利用者とグループ。
-    pub caller: Credentials,
+    pub caller: Caller,
     /// プロセスと今の時刻。
     pub now: Last,
 }
@@ -94,10 +94,10 @@ impl Queues {
     /// # 契約
     /// - 拒む: [`Table::find`] の通り
     /// - 後: 列の番号 @test(sake-linux-core ipc::msg::queues::tests::a_message_reaches_the_first_waiting_receiver)
-    pub fn open(&mut self, get: Get, caller: Credentials, now: u64) -> Result<u32, Errno> {
+    pub fn open(&mut self, get: Get, caller: Caller, now: u64) -> Result<u32, Errno> {
         match self.table.find(get, caller)? {
             Found::Old(id) => Ok(id),
-            Found::New => self.table.insert(get, caller, Queue::new(now)),
+            Found::New => self.table.insert(get, caller.ids(), Queue::new(now)),
         }
     }
 
@@ -207,7 +207,7 @@ impl Queues {
     /// # 契約
     /// - 拒む: 無ければ EINVAL、持ち主でも特権でもなければ EPERM
     /// - 後: 待っていた呼び出しは EIDRM @test(sake-linux-core ipc::msg::queues::tests::senders_go_in_the_order_they_waited)
-    pub fn remove(&mut self, id: u32, caller: Credentials) -> Result<(), Errno> {
+    pub fn remove(&mut self, id: u32, caller: Caller) -> Result<(), Errno> {
         self.table.get(id)?.permission.governs(caller)?;
         self.table.remove(id)?;
         for receiver in &self.receivers {

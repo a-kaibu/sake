@@ -6,6 +6,7 @@
 use sake_geom::{Point, Rect, Size};
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 
+mod copy;
 mod picture;
 
 pub(super) use self::picture::{Paint, Picture};
@@ -197,54 +198,6 @@ impl Server {
         Ok(())
     }
 
-    pub(super) fn copy_area(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let source = fields.u32()?;
-        let destination = fields.u32()?;
-        let context = ContextId(fields.u32()?);
-        let from = fields.point()?;
-        let to = fields.point()?;
-        let size = fields.size()?;
-        fields.done()?;
-        let (target, context) = self.drawing(destination, context)?;
-        let (origin, depth) = self.paintable(source)?;
-        if depth != context.depth {
-            return Err(Fail::Error(Code::Match, 0));
-        }
-        // ウィンドウの画素は持たないので、ウィンドウからは写せない。
-        let Drawable::Pixmap = origin else { return Err(Fail::Unsupported(Unsupported::Argument(62))) };
-        let picture = self.picture(PixmapId(source))?.clone();
-        let shift = Point { x: to.x.saturating_sub(from.x), y: to.y.saturating_sub(from.y) };
-        let available = Region::new(placed(from, size)).intersection(&Region::new(picture.bounds()));
-        let drawn = available.moved(shift).intersection(&clipped(&context, placed(to, size)));
-        let inside = match target {
-            Drawable::Pixmap => {
-                let into = self.picture(PixmapId(destination))?;
-                into.draw(&drawn, context.paint, |point| {
-                    picture.read(Point { x: point.x.saturating_sub(shift.x), y: point.y.saturating_sub(shift.y) })
-                })?;
-                // 写し元の計算できない所は、写し先でも計算できない。
-                into.lose(&picture.unknown.moved(shift).intersection(&drawn));
-                into.bounds()
-            }
-            Drawable::Window(window) => {
-                let read = drawn.moved(Point { x: shift.x.saturating_neg(), y: shift.y.saturating_neg() });
-                // 写し元に無い所は、ウィンドウでは背景で塗り直される。背景は持たないので扱わない。
-                if !picture.knows(&read) || !Region::new(placed(from, size)).subtract(&available).is_empty() {
-                    return Err(Fail::Unsupported(Unsupported::Argument(62)));
-                }
-                let inside = self.image_over(window, &context, &drawn, 62)?;
-                self.ink(window, &drawn, context.paint, |point| picture.read(Point { x: point.x.saturating_sub(shift.x), y: point.y.saturating_sub(shift.y) }))?;
-                self.smudge(window, &picture.unknown.moved(shift).intersection(&drawn));
-                inside
-            }
-        };
-        if context.paint.exposures {
-            let wanted = clipped(&context, placed(to, size)).intersection(&Region::new(inside));
-            self.copied(client, destination, wanted.subtract(&available.moved(shift)).rects());
-        }
-        Ok(())
-    }
-
     /// 画素の画像をウィンドウに重ねる。覆われた文字は消える。返すのはウィンドウの中の全体。
     fn image_over(&mut self, window: WindowId, context: &Context, drawn: &Region, opcode: u8) -> Result<Rect<i32>, Fail> {
         match context.function {
@@ -254,29 +207,5 @@ impl Server {
         }
         let size = self.window(window)?.size;
         Ok(Rect { left: 0, top: 0, right: size.width, bottom: size.height })
-    }
-
-    /// `CopyArea` の後の知らせ。`missing` は、写し元が無くて写せなかった所。
-    fn copied(&mut self, client: Client, drawable: u32, missing: &[Rect<i32>]) {
-        const COPY_AREA: u8 = 62;
-        if missing.is_empty() {
-            // NoExposure。
-            self.event(client, 14, 0, |out| out.u32(drawable).u16(0).u8(COPY_AREA));
-            return;
-        }
-        for (index, rect) in missing.iter().enumerate() {
-            let more = u16::clamped(missing.len().saturating_sub(index).saturating_sub(1));
-            // GraphicsExposure。
-            self.event(client, 13, 0, |out| {
-                out.u32(drawable)
-                    .i16(rect.left)
-                    .i16(rect.top)
-                    .i16(rect.right.saturating_sub(rect.left))
-                    .i16(rect.bottom.saturating_sub(rect.top))
-                    .u16(0)
-                    .u16(more)
-                    .u8(COPY_AREA)
-            });
-        }
     }
 }

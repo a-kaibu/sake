@@ -251,6 +251,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             }
             Op::Stack(stack @ (Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })) => self.frame_stack(stack),
             Op::Selector(op) => self.selector(op),
+            Op::System(op) => self.system(op),
             Op::Str { op, width, rep, seg, addr } => self.string(op, width, rep, seg, addr),
             Op::Nop => Ok(Done::NOTHING),
             Op::Sse(op) => self.sse(op),
@@ -270,7 +271,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 Ok(Done::after(Exit::Syscall))
             }
             Op::Trap(trap) => match trap {
-                Trap::Breakpoint | Trap::Interrupt(_) | Trap::SingleStep => Ok(Done::after(Exit::Trap(trap))),
+                Trap::Breakpoint | Trap::Interrupt(_) | Trap::SingleStep | Trap::Int1 => Ok(Done::after(Exit::Trap(trap))),
                 Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Stack | Trap::SimdError(_) | Trap::FloatError(_) => Err(Exit::Trap(trap)),
             },
         }
