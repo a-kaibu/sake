@@ -102,7 +102,14 @@ static void scene(HDC dc, const char *face, int height, int weight, int italic, 
         field(" x=", extra);
         put(" ");
         put(one->name);
-        field(" extent=", extent(dc, one->text, n));
+        {
+            int at, plain = 1;
+            for (at = 0; at < n; at++) {
+                plain &= one->text[at] >= 0x20;
+            }
+            /* 制御文字のある並びの GetTextExtentPoint32W は問わない。 */
+            field(" extent=", plain ? extent(dc, one->text, n) : 0);
+        }
         field(" calc=", (int)calc.right);
         field("x", tall);
         put("\r\n");
