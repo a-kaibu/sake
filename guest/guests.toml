@@ -16563,6 +16563,17 @@ about = "CreateRemoteThread を自分のプロセスに使うゲスト (`guest/c
 golden = true
 
 [[guest]]
+name = "crtbegin"
+about = "msvcrt の _beginthread と _endthread のゲスト (`guest/crtbegin.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtbegin"
+about = "x64 の msvcrt の _beginthread と _endthread のゲスト (`guest/x64crtbegin.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "dpisys"
 about = "user32 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/dpisys.c`、Notepad++)。"
 golden = true
