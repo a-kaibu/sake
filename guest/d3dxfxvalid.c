@@ -17,6 +17,7 @@ typedef D3DXHANDLE(WINAPI *CURRENT_OF)(void *);
 typedef BOOL(WINAPI *USED)(void *, D3DXHANDLE, D3DXHANDLE);
 typedef D3DXHANDLE(WINAPI *TECHNIQUE_AT)(void *, UINT);
 typedef D3DXHANDLE(WINAPI *TECHNIQUE_NAMED)(void *, const char *);
+typedef HRESULT(WINAPI *OBJECT_AT)(void *, D3DXHANDLE, void *);
 typedef D3DXHANDLE(WINAPI *ELEMENT_OF)(void *, D3DXHANDLE, UINT);
 typedef HRESULT(WINAPI *BEGIN)(void *, UINT *, DWORD);
 typedef HRESULT(WINAPI *PASS)(void *, UINT);
@@ -258,10 +259,24 @@ static void referenced(const char *name, const DWORD *data, DWORD bytes) {
 
 /* 頂点シェーダーの入力の宣言と、テクスチャを書くパスで、ValidateTechnique が装置に呼ぶもの。 */
 static void declarations(const char *name, const DWORD *data, DWORD bytes) {
+    DWORD i;
     if (!opened(name, data, bytes)) {
         return;
     }
-    validate(name, technique_at(0));
+    for (i = 0; i < 2; i++) {
+        const char *const names[] = {"t0", "t1"};
+        D3DXHANDLE at = METHOD(effect, 9, NAMED_OF)(effect, NULL, names[i]);
+        if (at != NULL) {
+            said("SetTexture", METHOD(effect, 52, OBJECT_AT)(effect, at, &textures[i]));
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        D3DXHANDLE technique = technique_at(i);
+        if (technique == NULL) {
+            break;
+        }
+        validate(name, technique);
+    }
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
 }
 
@@ -269,9 +284,11 @@ static void inputs(void) {
     declarations("all", ALL_EFFECT, sizeof ALL_EFFECT);
     declarations("mixed", MIXED_EFFECT, sizeof MIXED_EFFECT);
     declarations("positiont", POSITIONT_EFFECT, sizeof POSITIONT_EFFECT);
-    declarations("none", NONE_EFFECT, sizeof NONE_EFFECT);
     declarations("two", TWO_EFFECT, sizeof TWO_EFFECT);
     declarations("textures", TEXTURES_EFFECT, sizeof TEXTURES_EFFECT);
+    declarations("pass states", PASS_STATES, sizeof PASS_STATES);
+    declarations("pass fixed", PASS_FIXED, sizeof PASS_FIXED);
+    declarations("pass shaders", PASS_SHADERS, sizeof PASS_SHADERS);
 }
 
 static void shared_effects(void) {

@@ -193,17 +193,6 @@ static const DWORD POSITIONT_EFFECT[] = {
     0x900f0000, 0x00000001, 0xc00f0000, 0x90e40000, 0x0000ffff,
 };
 
-/* none:
- * technique none { pass p { VertexShader = asm { vs_1_1 def c0, 0, 0, 0, 1\nmov oPos, c0 }; } } */
-static const DWORD NONE_EFFECT[] = {
-    0xfeff0901, 0x00000030, 0x00000000, 0x00000001, 0x00000010, 0x00000004, 0x00000000, 0x00000000,
-    0x00000000, 0x00000002, 0x00000070, 0x00000005, 0x656e6f6e, 0x6c6f6f00, 0x00000000, 0x00000001,
-    0x00000002, 0x00000002, 0x00000024, 0x00000000, 0x00000001, 0x0000001c, 0x00000000, 0x00000001,
-    0x00000092, 0x00000000, 0x00000008, 0x00000004, 0x00000000, 0x00000001, 0x00000000, 0x00000000,
-    0xffffffff, 0x00000000, 0x00000000, 0x0000002c, 0xfffe0101, 0x00000051, 0xa00f0000, 0x00000000,
-    0x00000000, 0x00000000, 0x3f800000, 0x00000001, 0xc00f0000, 0xa0e40000, 0x0000ffff,
-};
-
 /* two:
  * technique two { pass p0 { VertexShader = asm { vs_1_1 dcl_position v0\nmov oPos, v0 }; } pass p1 { VertexShader = asm { vs_1_1 dcl_normal v1\ndcl_position v0\nmov oPos, v0 }; } pass p2 { VertexShader = null; } } */
 static const DWORD TWO_EFFECT[] = {
