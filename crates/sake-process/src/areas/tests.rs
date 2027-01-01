@@ -1,6 +1,7 @@
 //! 使われている範囲の表を、ページごとの表 (一ページずつ書き換えるだけのもの) と比べる。
 
 use super::{Wanted, Area, Areas, Kind, highest_gap, lowest_gap};
+use crate::areas::KernelPage;
 use kome::Prot;
 use proptest::prelude::*;
 
@@ -148,5 +149,13 @@ proptest! {
         };
         prop_assert_eq!(highest_gap(areas.as_slice(), &(at(low)..at(high)), Wanted { len: at(len), gap: at(gap) }), (low..PAGES).rev().find(fits).map(at));
         prop_assert_eq!(lowest_gap(areas.as_slice(), &(at(low)..at(high)), Wanted { len: at(len), gap: at(gap) }), (low..PAGES).find(fits).map(at));
+    }
+}
+
+proptest! {
+    #[test]
+    fn kernel_pages_are_listed_by_their_names(page in prop::sample::select(vec![KernelPage::Code, KernelPage::Data])) {
+        let expected: &[u8] = if page == KernelPage::Code { b"[vdso]" } else { b"[vvar]" };
+        prop_assert_eq!(page.listed_name(), expected);
     }
 }

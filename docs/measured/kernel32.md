@@ -893,6 +893,14 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - SetTimeZoneInformation で時差 -15 だけを置いた後の GetDynamicTimeZoneInformation (診断、golden にはしない) は、鍵の名前が空で
   DynamicDaylightTimeDisabled が 1、答えは TIME_ZONE_ID_UNKNOWN。sake はホストの時差に合う地域の名前が無いとき、これと同じ答えにする。
 
+## 時間帯の名前 (GetTimeZoneInformation、英語版 Windows Server 2025)
+
+- tzutil で地域を選んで測った。夏時間の無い地域の StandardName は鍵の名前と同じで、違うのは三つ: `UTC` は `Coordinated Universal Time`、
+  `Singapore Standard Time` は `Malay Peninsula Standard Time`、`Cape Verde Standard Time` は `Cabo Verde Standard Time`。
+- DaylightName は StandardName の `Standard` を `Daylight` にしたもの (`UTC`・`UTC+13`・`UTC+12`・`UTC-02` は同じ)。戻り値は 0、
+  切り替えの日付は 0。
+- 表示の言語が日本語の Windows の名前は測っていない。
+
 ## 暦の情報の列挙 EnumCalendarInfoA (calinfo.golden・calera.golden、英語版 Windows)
 
 - 地域の暦: 英語 (米国) 1・2、日本語 (日本) 1・3・2 (ENUM_ALL_CALENDARS の順)。地域に無い暦は ERROR_INVALID_PARAMETER

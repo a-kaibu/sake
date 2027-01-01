@@ -7,7 +7,7 @@ use sake_cpu::decode::sse::Mandatory;
 
 use sake_cpu::segmented::SegReg;
 use crate::inst::Stack;
-use crate::inst::{BitIndex, BitOp, Branch, Count, Op, Place, Rep, Trap, Value};
+use crate::inst::{BitIndex, BitOp, Branch, Count, Op, Place, Rep, SelectorMove, Trap, Value};
 use crate::state::{Reg, Width};
 
 use super::mmx::{mmx, ssse3};
@@ -146,6 +146,16 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, rip: u64) -> R
             }
             Op::Bswap { width: wide, reg: Reg::from_bits(prefixes.low(opcode)) }
         }
-        0x34 | 0x77 | 0xB2 | 0xB4 | 0xB5 | 0xB8 => return Err(DecodeError::Unsupported),
+        // LSS・LFS・LGS。
+        0xB2 | 0xB4 | 0xB5 => {
+            let modrm = modrm(cur, prefixes)?;
+            let dst = match opcode {
+                0xB2 => SegReg::Ss,
+                0xB4 => SegReg::Fs,
+                _ => SegReg::Gs,
+            };
+            Op::Selector(SelectorMove::LoadFar { dst, register: modrm.full(), width: prefixes.wide(), src: modrm.memory()? })
+        }
+        0x34 | 0x77 | 0xB8 => return Err(DecodeError::Unsupported),
     })
 }
