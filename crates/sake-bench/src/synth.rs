@@ -172,17 +172,9 @@ pub fn read_loop<const TIMES: u32>() -> Vec<u8> {
 /// - 後: 三つの API の呼び出しを TIMES 回繰り返す実行ファイル @test(the_scenarios_of_shard_0_exit)
 #[must_use]
 pub fn find_loop<const TIMES: u32>() -> Vec<u8> {
-    // 名前の型と、その後ろに 320 バイトの WIN32_FIND_DATAA。
-    const DATA: [u8; 336] = {
-        let mut data = [0; 336];
-        let name = *b"C:\\*.txt";
-        let mut at = 0;
-        while at < name.len() {
-            data[at] = name[at];
-            at += 1;
-        }
-        data
-    };
+    // 名前の型 (16 バイトに揃える) と、その後ろに 320 バイトの WIN32_FIND_DATAA。
+    let mut data = b"C:\\*.txt\0\0\0\0\0\0\0\0".to_vec();
+    data.resize(336, 0);
     program_prepared(
         0,
         &[
@@ -190,7 +182,7 @@ pub fn find_loop<const TIMES: u32>() -> Vec<u8> {
             call("FindNextFileA", &[Arg::Result(0), Arg::Data(16)]),
             call("FindClose", &[Arg::Result(0)]),
         ],
-        &DATA,
+        &data,
         times::<TIMES>(),
     )
 }
