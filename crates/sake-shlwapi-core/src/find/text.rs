@@ -5,11 +5,11 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::{CodePage, cp932::{self, Invalid}, western::western_unit};
 use sake_num::{Absent, OrAbsent};
 
 use super::{Before, First, Letter, Weight, before, begins, begins_alone, begun, mark_group};
-use crate::family::Family;
 mod table;
 use self::table::*;
 
@@ -210,7 +210,7 @@ pub struct Extent {
     /// 文字列の初めの番地。
     pub text: u32,
     /// 族。
-    pub family: Family,
+    pub family: Encoding,
     /// 長さ (族の単位の数)。
     pub len: usize,
 }
@@ -225,9 +225,9 @@ impl Extent {
     pub fn offset(self, last: u32) -> Option<usize> {
         let bytes = usize::try_from(last.checked_sub(self.text)?).ok()?;
         let units = match self.family {
-            Family::Wide if bytes & 1 != 0 => return None,
-            Family::Wide => bytes >> 1,
-            Family::Ansi => bytes,
+            Encoding::Wide if bytes & 1 != 0 => return None,
+            Encoding::Wide => bytes >> 1,
+            Encoding::Ansi => bytes,
         };
         (units <= self.len).then_some(units)
     }

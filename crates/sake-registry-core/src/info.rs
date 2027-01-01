@@ -5,7 +5,7 @@
 mod tests;
 
 use sake_kernel32_core::codepage;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Capacity, Hkey, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -50,11 +50,11 @@ type InfoArgs = (Hkey, Va, Va, Va, Va, Va, Va, Va, Va, Va, Va, Va);
 ///
 /// 上の拒むもの。
 pub fn reg_query_info_key<F: Form>(mut keys: Keys<'_>, args: InfoArgs) -> Result<Answer, Halt> {
-    finish(query_info(&mut keys, F::CHARS, args))
+    finish(query_info(&mut keys, F::ENCODING, args))
 }
 
 /// [`reg_query_info_key`] の中身。
-fn query_info(keys: &mut Keys<'_>, chars: Chars, (key, class, class_len, reserved, children, longest_key, longest_class, values, longest_value, longest_data, security, time): InfoArgs) -> Result<(), Stop> {
+fn query_info(keys: &mut Keys<'_>, chars: Encoding, (key, class, class_len, reserved, children, longest_key, longest_class, values, longest_value, longest_data, security, time): InfoArgs) -> Result<(), Stop> {
     if reserved.get() != 0 || (class.get() != 0 && class_len.get() == 0) {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
@@ -122,7 +122,7 @@ fn query_default(keys: &mut Keys<'_>, (key, name, data, size): (Hkey, Va, Va, Va
     if data.get() != 0 && size.get() == 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
-    let name = keys.name(Chars::Ansi, name)?;
+    let name = keys.name(Encoding::Ansi, name)?;
     let Some(opened) = keys.resolve(key)? else {
         if data.get() == 0 {
             keys.put(size, 0)?;
@@ -131,7 +131,7 @@ fn query_default(keys: &mut Keys<'_>, (key, name, data, size): (Hkey, Va, Va, Va
     };
     let (Reading { bytes, under, .. }, done) = match found(keys.below(opened, &name)?, &[])? {
         None => (Reading { kind: REG_SZ, bytes: vec![0], under: None }, Ok(())),
-        Some(value) => (read_as(Chars::Ansi, keys.code_page, &value.data)?, if matches!(value.data, Data::Text(..)) { Ok(()) } else { Err(Stop::Told(WinError::INVALID_DATA)) }),
+        Some(value) => (read_as(Encoding::Ansi, keys.code_page, &value.data)?, if matches!(value.data, Data::Text(..)) { Ok(()) } else { Err(Stop::Told(WinError::INVALID_DATA)) }),
     };
     if size.get() == 0 {
         return done;
@@ -166,7 +166,7 @@ fn set_default(keys: &mut Keys<'_>, (key, name, kind, data, _size): (Hkey, Va, V
     if kind.0 != REG_SZ || data.get() == 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
-    let name = keys.name(Chars::Ansi, name)?;
+    let name = keys.name(Encoding::Ansi, name)?;
     let text = refuse_fault(keys.guest.c_string(data, LONGEST), RegistryCase::UnreadableArgs)?.ok_or_else(|| refused(RegistryCase::UnreadableArgs))?;
     let text = codepage::wide(&text, keys.code_page).ok_or_else(|| refused(RegistryCase::UnconvertibleString))?;
     let Opened { id: from, rights } = keys.opened(key)?;

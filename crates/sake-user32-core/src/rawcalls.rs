@@ -133,8 +133,14 @@ pub fn register_raw_input_devices(mut view: Registry<'_>, (devices, count, size)
             return Err(Halt::Refused(Case::from(User32Case::OtherProcessWindow)));
         }
         match registering(Asked { page, usage, flags, target }, owned.is_some()).map_err(|case| Halt::Refused(Case::from(case)))? {
-            Registering::Put(registration) => drop(registrations.0.insert((page, usage), registration)),
-            Registering::Remove => drop(registrations.0.remove(&(page, usage))),
+            Registering::Put(registration) => {
+                registrations.0.insert((page, usage), registration);
+                registrations.1.insert((page, usage));
+            }
+            Registering::Remove => {
+                registrations.0.remove(&(page, usage));
+                registrations.1.insert((page, usage));
+            }
             Registering::BadFlags => return Ok(Answer::fail(WinError::INVALID_FLAGS, FALSE)),
             Registering::Refused => return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE)),
         }

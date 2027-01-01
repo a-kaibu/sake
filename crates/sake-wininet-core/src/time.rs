@@ -8,13 +8,13 @@
 //! - 年は 80 より小さければ 2000、80 から 99 は 1900 を足す。
 //! - 日は 31、時は 23、分と秒は 59 までで正しい。月と年は確かめない。
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::clock::calendar;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::args::Number;
 
-use crate::http::Kind;
 use crate::http::strings::{put, read};
 
 /// SYSTEMTIME の欄 (年・月・曜日・日・時・分・秒・ミリ秒)。
@@ -184,7 +184,7 @@ pub struct Timing<'a> {
 }
 
 /// `InternetTimeToSystemTime(文字列, SYSTEMTIME, 予約)`。
-fn to_system_time(mut state: Timing<'_>, (text, out, reserved): (Va, Va, Number), kind: Kind) -> Result<Answer, Halt> {
+fn to_system_time(mut state: Timing<'_>, (text, out, reserved): (Va, Va, Number), kind: Encoding) -> Result<Answer, Halt> {
     let invalid = Answer::fail(WinError::INVALID_PARAMETER, 0);
     if out.get() == 0 || reserved.0 != 0 {
         return Ok(invalid);
@@ -203,7 +203,7 @@ fn to_system_time(mut state: Timing<'_>, (text, out, reserved): (Va, Va, Number)
 ///
 /// 読み書きできない番地。
 pub fn time_a(state: Timing<'_>, args: (Va, Va, Number)) -> Result<Answer, Halt> {
-    to_system_time(state, args, Kind::Ansi)
+    to_system_time(state, args, Encoding::Ansi)
 }
 
 /// `InternetTimeToSystemTimeW`。
@@ -212,7 +212,7 @@ pub fn time_a(state: Timing<'_>, args: (Va, Va, Number)) -> Result<Answer, Halt>
 ///
 /// 読み書きできない番地。
 pub fn time_w(state: Timing<'_>, args: (Va, Va, Number)) -> Result<Answer, Halt> {
-    to_system_time(state, args, Kind::Wide)
+    to_system_time(state, args, Encoding::Wide)
 }
 
 #[cfg(test)]

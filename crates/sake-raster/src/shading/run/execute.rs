@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::shading::wave;
+use crate::shading::sizes;
 
 /// 進めるのを止めた訳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +53,17 @@ impl Machine<'_> {
         let found = from.texel(load.view, &at);
         let made = load.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
         self.write(&load.to, &made, live);
+    }
+
+    /// 大きさを読む命令 `ask`。
+    ///
+    /// # 契約
+    /// - 後: 画素ごとの段の大きさを並べ替えて書いた @test(sake::guests d3d11sizes::the_default_host_matches_windows)
+    fn size<S: Sampling>(&mut self, ask: &SizeAsk, live: &Lane, from: &S) {
+        let levels = self.integer(&ask.level, 0);
+        let found: [[u32; PARTS]; LANES] = levels.map(|level| sizes::answer(ask.form, ask.answer, from.extent(ask.view, level)));
+        let made = ask.parts.map(|part| found.map(|words| words.get(part).copied().absent(Absent::PastEnd, 0)));
+        self.write(&ask.to, &made, live);
     }
 
     /// 入力から終わりまで進める。
@@ -123,6 +135,7 @@ impl Machine<'_> {
                 }
                 Step::Sample(sample) => self.sample(sample, &live, from),
                 Step::Texel(load) => self.load_texel(load, &live, from),
+                Step::Size(ask) => self.size(ask, &live, from),
                 Step::Store(slot, at, value) => {
                     let element = self.integer(at, 0);
                     let value = self.integer(value, 0);

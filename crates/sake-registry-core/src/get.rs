@@ -4,7 +4,7 @@
 mod tests;
 
 use sake_kernel32_core::codepage::CodePage;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_winapi::args::{Hkey, Options};
 use sake_winapi::error::WinError;
@@ -43,7 +43,7 @@ pub trait Expanding {
 type GetArgs = (Hkey, Va, Va, Options, Va, Va, Va);
 
 /// RegGetValue の読む中身: 大きさ 0 の文字列も、他の関数と違って 0 で終わらせる。
-fn closed(chars: Chars, code_page: CodePage, data: &Data) -> Result<Reading, Halt> {
+fn closed(chars: Encoding, code_page: CodePage, data: &Data) -> Result<Reading, Halt> {
     let mut reading = read_as(chars, code_page, data)?;
     if matches!(data, Data::Text(..)) && reading.bytes.is_empty() {
         reading.bytes = unit_of(chars).terminated(&[]);
@@ -52,7 +52,7 @@ fn closed(chars: Chars, code_page: CodePage, data: &Data) -> Result<Reading, Hal
 }
 
 /// `data` を版 `chars` で読んだ種類と中身。展開する文字列は展開した中身も持つ。
-fn stored_of(state: &mut dyn Expanding, chars: Chars, data: &Data, expands: bool) -> Result<(u32, Stored), Halt> {
+fn stored_of(state: &mut dyn Expanding, chars: Encoding, data: &Data, expands: bool) -> Result<(u32, Stored), Halt> {
     let unit = unit_of(chars);
     let Reading { kind, bytes, under } = closed(chars, state.keys().code_page, data)?;
     let once = len32(bytes.len())?;
@@ -78,7 +78,7 @@ fn stored_of(state: &mut dyn Expanding, chars: Chars, data: &Data, expands: bool
 }
 
 /// 中身を書くまでの答え。
-fn read(state: &mut dyn Expanding, chars: Chars, (key, subkey, name, flags, kind, data, size): GetArgs) -> Result<(), Stop> {
+fn read(state: &mut dyn Expanding, chars: Encoding, (key, subkey, name, flags, kind, data, size): GetArgs) -> Result<(), Stop> {
     let flags = flags.0;
     if (data.get() != 0 && size.get() == 0) || flags & BOTH_VIEWS == BOTH_VIEWS || flags & ANY_TYPE == 0 {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
@@ -107,7 +107,7 @@ fn read(state: &mut dyn Expanding, chars: Chars, (key, subkey, name, flags, kind
 }
 
 /// 読んだ値を受け取り先に書いて、その成否を返す。
-fn deliver(keys: &mut Keys<'_>, chars: Chars, value: Stored, to: Receivers) -> Result<Result<(), WinError>, Halt> {
+fn deliver(keys: &mut Keys<'_>, chars: Encoding, value: Stored, to: Receivers) -> Result<Result<(), WinError>, Halt> {
     if to.size.get() == 0 {
         return Ok(Ok(()));
     }
@@ -133,11 +133,11 @@ fn deliver(keys: &mut Keys<'_>, chars: Chars, value: Stored, to: Receivers) -> R
 ///
 /// 上の拒むもの。
 pub fn reg_get_value<F: Form, E: Expanding>(mut state: E, args: GetArgs) -> Result<Answer, Halt> {
-    finish(get(&mut state, F::CHARS, args))
+    finish(get(&mut state, F::ENCODING, args))
 }
 
 /// [`reg_get_value`] の中身。
-fn get(state: &mut dyn Expanding, chars: Chars, args: GetArgs) -> Result<(), Stop> {
+fn get(state: &mut dyn Expanding, chars: Encoding, args: GetArgs) -> Result<(), Stop> {
     let (_, _, _, flags, _, data, size) = args;
     // 失敗したときに 0 で埋める入れ物の大きさは、呼んだときの値。
     let zeroes = flags.0 & ZERO_ON_FAILURE != 0 && data.get() != 0 && size.get() != 0;

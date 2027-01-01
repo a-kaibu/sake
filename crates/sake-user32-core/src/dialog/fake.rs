@@ -7,7 +7,7 @@ use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_geom::Rect;
 use sake_host::screen::Screen;
 use sake_input_core::key::Vk;
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_ordered::BTreeMap;
 use sake_text::Wide;
 use sake_winapi::args::Hwnd;

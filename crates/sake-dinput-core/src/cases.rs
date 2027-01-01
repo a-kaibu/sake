@@ -9,7 +9,6 @@ sake_core::cases! {
         NotInput = "IDirectInput8 でないポインタ",
         NotObject = "DirectInput のオブジェクトでないポインタ",
         NullInterfaceOut = "照会の出力先か IID が NULL",
-        OtherCooperativeFlags = "DISCL_EXCLUSIVE | DISCL_FOREGROUND の協調レベル",
         OtherDataFormat = "c_dfDIKeyboard・c_dfDIMouse でも、マウスの軸を一つだけ読む形式でもないデータの形式",
         OtherDevice = "システムのキーボードの他の装置",
         OtherEnumeration = "測っていない種類の EnumDevices",

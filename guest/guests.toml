@@ -1140,6 +1140,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphic"
+about = "アイコンから作る GDI+ の絵 (GdipCreateBitmapFromHICON) の形と画素を測るゲスト (`guest/gdiphic.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiplg"
 about = "GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。"
 golden = true
@@ -8340,6 +8346,12 @@ about = "遅れて DLL を読み込む関数 (SHCreateMemStream・PathRemoveFile
 golden = true
 
 [[guest]]
+name = "dinputexcl"
+about = "DirectInput 8 のマウスとキーボードを排他の前面で取得したときのカーソルとメッセージのゲスト (`guest/dinputexcl.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputwheel"
 about = "DINPUT.dll のマウスに軸を一つだけ読む自作の形式を据え、持ち主のあるウィンドウの前面で回転・動きを読むゲスト (`guest/dinputwheel.c`、体験版 9ecf)。"
 golden = true
@@ -10805,6 +10817,12 @@ exit = 42
 [[guest]]
 name = "d2dfail"
 about = "Direct2D の描画先の失敗や普段と違う状態の戻り値のゲスト (`guest/d2dfail.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dchild"
+about = "Direct2D の装置の文脈の合わせた描画先のゲスト (`guest/d2dchild.c`)。"
 golden = true
 exit = 42
 
@@ -16699,6 +16717,19 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "crtstrf"
+about = "msvcrt の strftime・wcsftime のゲスト (`guest/crtstrf.c`)。時間帯の名前は、地域の名前がある時差 (実在の Windows) でだけ決まる。"
+behaviors = "none"
+golden = true
+
+[[guest]]
+name = "x64crtstrf"
+about = "x64 の msvcrt の strftime のゲスト (`guest/x64crtstrf.c`)。時間帯の名前は、地域の名前がある時差 (実在の Windows) でだけ決まる。"
+behaviors = "none"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "dpisys"
 about = "user32 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/dpisys.c`、Notepad++)。"
 golden = true
@@ -18422,6 +18453,11 @@ golden = true
 [[guest]]
 name = "d3d11offset"
 about = "ずれのある標本を調べるゲスト (`guest/d3d11offset.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11sizes"
+about = "テクスチャの大きさの読み方を調べるゲスト (`guest/d3d11sizes.c`)。"
 golden = true
 
 [[guest]]

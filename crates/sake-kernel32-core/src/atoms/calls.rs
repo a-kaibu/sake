@@ -32,7 +32,7 @@ use super::{Atoms, FIRST_STRING_ATOM, NAME_MAX, Named, classify};
 use crate::cases::Kernel32Case;
 use crate::codepage::{self, CodePage};
 use crate::counts::{Cells, Grown, Word};
-use crate::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use crate::word::TRUE;
 
 /// アトムの表。

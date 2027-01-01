@@ -2,9 +2,10 @@
 
 use proptest::prelude::*;
 use sake_host::{FoldedPath, HostPath};
-use sake_kernel32_core::files::chars::{Ansi, Form, Wide};
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::resources::Screen;
+use sake_winapi::args::{Ansi, Wide};
+use sake_winapi::encoding::Form;
 use sake_ordered::BTreeMap;
 use sake_pe::{Data, Key, Resources};
 use sake_winapi::args::{Capacity, Reserved};
