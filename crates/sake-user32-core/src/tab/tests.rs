@@ -152,3 +152,28 @@ proptest! {
         prop_assert_eq!(body::adjusted(inner, body::Band { height, side, adjust: body::Adjust::Outer }), rect);
     }
 }
+
+proptest! {
+    #[test]
+    fn the_selection_follows_its_heading_when_inserting(count in 1u32..20, pick in any::<prop::sample::Index>(), at in any::<prop::sample::Index>()) {
+        let selected = u32::try_from(pick.index(sake_num::host_len(count))).map_err(|_| TestCaseError::fail("count"))?;
+        let index = u32::try_from(at.index(sake_num::host_len(count.saturating_add(1)))).map_err(|_| TestCaseError::fail("count"))?;
+        let mut headings: Vec<u32> = (0..count).collect();
+        let chosen = headings.get(sake_num::host_len(selected)).copied();
+        headings.insert(sake_num::host_len(index), count);
+        let after = super::selection_after_insert(super::Choice { count, selected }, index);
+        prop_assert_eq!(headings.get(sake_num::host_len(after)).copied(), chosen);
+    }
+
+    #[test]
+    fn the_selection_follows_its_heading_when_deleting(count in 1u32..20, pick in any::<prop::sample::Index>(), at in any::<prop::sample::Index>()) {
+        let selected = u32::try_from(pick.index(sake_num::host_len(count))).map_err(|_| TestCaseError::fail("count"))?;
+        let index = u32::try_from(at.index(sake_num::host_len(count))).map_err(|_| TestCaseError::fail("count"))?;
+        let mut headings: Vec<u32> = (0..count).collect();
+        let chosen = headings.get(sake_num::host_len(selected)).copied();
+        headings.remove(sake_num::host_len(index));
+        let after = super::selection_after_delete(super::Choice { count, selected }, index);
+        let found = headings.get(sake_num::host_len(after)).copied();
+        prop_assert_eq!(found, if selected == index { None } else { chosen });
+    }
+}

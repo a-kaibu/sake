@@ -16,6 +16,7 @@ use sake_ordered::BTreeMap;
 use std::rc::Rc;
 
 use sake_image::{Container, Fault, File, Unread};
+use sake_num::{Absent, OrAbsent as _};
 
 mod frames;
 
@@ -119,12 +120,12 @@ pub(super) use sake_windowscodecs_core::refusal::faulted;
 /// - 拒む: 読めないファイルは [`faulted`]、先頭から始まらない BMP は `UnknownImage`、GIF は `BadHeader`。読み方を測っていない作りは `UnmeasuredFile` で止まる
 /// - 後: 読んだファイル @test(sake::guests wicdecoder::the_default_host_matches_windows)
 fn parsed(api: &'static str, base: u64, data: &[u8]) -> Result<File, Halt> {
-    let icon = File::names_icon(data);
-    // ゲームの流れの途中から始まるアイコンは測っていない。
-    if icon && base != 0 {
+    let alone = File::decoded_alone(data);
+    // ゲームの流れの途中から始まるアイコンと TIFF は測っていない。
+    if alone.is_some() && base != 0 {
         return Err(unsupported(api, WindowscodecsCase::UnmeasuredFile).into());
     }
-    let read = if icon { File::icon(data) } else { File::read(data) };
+    let read = alone.absent_with(Absent::Declined, || File::read(data));
     if base != 0 && !matches!(read, Err(Unread::Fault(Fault::Unknown))) {
         if data.starts_with(b"BM") {
             return Err(Refusal::UnknownImage.into());
@@ -150,6 +151,7 @@ pub(super) const fn container_guid(container: Container) -> [u8; 16] {
         Container::Png => guid(0x1B7CFAF4_713F_473C_BBCD_6137425FAEAF),
         Container::Gif => guid(0x1F8A5601_7D4D_4CBD_9C82_1BC8D4EEB9A5),
         Container::Ico => guid(0xA3A860C4_338F_4C17_919A_FBA4B5628F21),
+        Container::Tiff => guid(0x163BCC30_E2E9_4F0B_961D_A3E9FDB788A3),
         Container::Jpeg => guid(0x19E4A5AA_5662_4FC5_A0C0_1758028E1057),
     }
 }

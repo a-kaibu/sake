@@ -18,12 +18,12 @@ pub struct Coloring {
 }
 
 impl Draw {
-    /// 画素シェーダーがテクセルを整数の番地で読むか。
+    /// 画素シェーダーを WGSL で走らせられるか。
     ///
     /// # 契約
-    /// - 後: [`Recipe::loads`] の答え @test(sake::guests d3d11fetch::the_default_host_matches_windows)
-    pub(in crate::shading) fn loads(&self) -> bool {
-        self.pixel.code.loads()
+    /// - 後: [`Recipe::translatable`] の答え @test(sake::guests d3d11fetch::the_default_host_matches_windows)
+    pub(in crate::shading) fn translatable(&self) -> bool {
+        self.pixel.code.translatable()
     }
 
     /// 色の描く先の中身の数。深さの面の中身は、この次の番号。

@@ -49,4 +49,20 @@ proptest! {
             }
         }
     }
+
+    #[test]
+    fn dc_and_child_targets_change_the_usage(kind in 0u32..3, usage in 0u32..4) {
+        let held = Support { kind, usage };
+        prop_assert_eq!(held.dc(), Support { kind, usage: usage | 2 });
+        prop_assert_eq!(held.child(false), Support { kind, usage: usage & 1 });
+        prop_assert_eq!(held.child(true), Support { kind, usage: usage & 1 | 2 });
+    }
+
+    #[test]
+    fn occlusion_follows_the_last_present(minimized in any::<bool>(), later in any::<bool>()) {
+        let (answer, held) = Occlusion::presented(minimized).asked(later);
+        prop_assert_eq!(answer, u32::from(minimized));
+        prop_assert_eq!(held.asked(later).0, u32::from(minimized && later));
+        prop_assert_eq!(Occlusion::default().asked(later), (0, Occlusion::Shown));
+    }
 }
