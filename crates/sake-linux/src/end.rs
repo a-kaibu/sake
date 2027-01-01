@@ -59,6 +59,8 @@ pub enum Case {
     RingRegister(u32),
     /// io_uring の答えがそろっていないのに、そろうのを待つ。
     RingWait,
+    /// io_uring の、待たないと終わらない操作。
+    RingBlocked,
     /// io_uring の輪の、番地を指定する・分け合わない・輪より長い対応づけ。
     RingMapping,
     /// ソケットの節と、番号が 0 の文字装置を `mknod` で作る。

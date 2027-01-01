@@ -2,6 +2,7 @@
 
 use kome::{Instant, InstanceId, ThreadId};
 use proptest::prelude::*;
+use sake_vector::real::Real;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::Guest;
 
@@ -44,7 +45,7 @@ proptest! {
 
     #[test]
     fn prop_source_voices_are_planned(flags in 0u32..16, channels in 1u16..3, out in prop_oneof![Just(0u32), Just(OUT)]) {
-        let args = (EngineRef(ENGINE), Va::new(out), Va::new(WAVE), VoiceFlags(flags), 2.0, VoiceCallbackRef(0), Va::new(0), Va::new(0));
+        let args = (EngineRef(ENGINE), Va::new(out), Va::new(WAVE), VoiceFlags(flags), Real::from_bits(2.0f32.to_bits()), VoiceCallbackRef(0), Va::new(0), Va::new(0));
         let plan = run((Generation::Current, true), &mut memory(channels), |calls| source(calls, args));
         // 周波数を変えない声 (44100 Hz) は、48000 Hz の主の声へは送れない。
         let taken = out != 0 && flags & !(NO_PITCH | NO_SRC | USE_FILTER) == 0 && flags & NO_SRC == 0;

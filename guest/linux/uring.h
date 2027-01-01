@@ -262,3 +262,177 @@ static void rings(void) {
     ring_issuers(RING_SINGLE_ISSUER);
     ring_registrations();
 }
+
+enum { ENTRY_FIXED = 1, OP_READ_VECTOR = 1, OP_WRITE_VECTOR = 2, OP_SYNC = 3, OP_CLOSE = 19, OP_READ = 22, OP_WRITE = 23 };
+
+// 要求の欄の全て。
+struct ring_request {
+    u32 opcode, flags, priority;
+    sword fd;
+    int offset, offset_high;
+    word address;
+    u32 length, operation_flags, buffer_index, file_index;
+};
+
+static void ring_put(struct ring_view *ring, const struct ring_request *asked) {
+    u32 slot = ring_word(ring, ring->sq[O_TAIL]) & (ring->sq_entries - 1);
+    ring_push(ring, asked->opcode, asked->flags, asked->priority, 0, slot);
+    volatile u32 *entry = ring->entries + slot * 16;
+    entry[1] = (u32)asked->fd;
+    entry[2] = (u32)asked->offset;
+    entry[3] = (u32)asked->offset_high;
+    entry[4] = (u32)asked->address;
+    entry[6] = asked->length;
+    entry[7] = asked->operation_flags;
+    entry[10] = asked->buffer_index;
+    entry[11] = asked->file_index;
+}
+
+// 一件を出して答えを待ち、答えだけを書く。
+static void ring_one(const char *name, struct ring_view *ring, struct ring_request asked) {
+    ring_put(ring, &asked);
+    number(name, ring_enter(ring->fd, 1, 1, RING_GETEVENTS));
+    u32 head = ring_word(ring, ring->cq[O_HEAD]), tail = ring_word(ring, ring->cq[O_TAIL]);
+    number("completions", (sword)(tail - head));
+    for (; head != tail; head++) number("result", (sword)(int)ring->rings[ring->cq[CQ_O_CQES] / 4 + (head & (ring->cq_entries - 1)) * 4 + 2]);
+    ring->rings[ring->cq[O_HEAD] / 4] = head;
+}
+
+#define REQUEST(...) (struct ring_request){__VA_ARGS__}
+
+static void ring_position(sword file) { number("position", call3(CALL_LSEEK, (word)file, 0, 1)); }
+
+static char ring_buffer[64];
+
+static void ring_bytes(const char *name) {
+    text(name);
+    text(" ");
+    put(ring_buffer, sizeof ring_buffer);
+    text("\n");
+    for (word i = 0; i < sizeof ring_buffer; i++) ring_buffer[i] = 0;
+}
+
+static void ring_files(struct ring_view *ring) {
+    static const char *path = "/dev/shm/ring_file";
+    static word pieces[2 * 1025];
+    sword file = opened_at(path, 01102);
+    number("file", file >= 0);
+    ring_one("write here", ring, REQUEST(OP_WRITE, .fd = file, .offset = -1, .offset_high = -1, .address = (word)"hello", .length = 5));
+    ring_position(file);
+    ring_one("write at", ring, REQUEST(OP_WRITE, .fd = file, .offset = 2, .address = (word)"XY", .length = 2));
+    ring_position(file);
+    ring_one("write here again", ring, REQUEST(OP_WRITE, .fd = file, .offset = -1, .offset_high = -1, .address = (word)"!", .length = 1));
+    ring_one("read at", ring, REQUEST(OP_READ, .fd = file, .address = (word)ring_buffer, .length = 63));
+    ring_bytes("got");
+    ring_position(file);
+    call3(CALL_LSEEK, (word)file, 1, 0);
+    ring_one("read here", ring, REQUEST(OP_READ, .fd = file, .offset = -1, .offset_high = -1, .address = (word)ring_buffer, .length = 2));
+    ring_bytes("got");
+    ring_position(file);
+    ring_one("read past the end", ring, REQUEST(OP_READ, .fd = file, .offset = 100, .address = (word)ring_buffer, .length = 2));
+    ring_one("read nothing", ring, REQUEST(OP_READ, .fd = file, .address = (word)ring_buffer));
+    ring_one("read negative", ring, REQUEST(OP_READ, .fd = file, .offset = -2, .offset_high = -1, .address = (word)ring_buffer, .length = 2));
+    ring_one("write negative", ring, REQUEST(OP_WRITE, .fd = file, .offset = -2, .offset_high = -1, .address = (word)"a", .length = 1));
+    ring_one("read to nowhere", ring, REQUEST(OP_READ, .fd = file, .address = 8, .length = 4));
+    ring_one("read nothing to nowhere", ring, REQUEST(OP_READ, .fd = file, .address = 8));
+    ring_one("write from nowhere", ring, REQUEST(OP_WRITE, .fd = file, .address = 8, .length = 4));
+    ring_one("read closed", ring, REQUEST(OP_READ, .fd = 999, .address = (word)ring_buffer, .length = 4));
+    ring_one("read registered", ring, REQUEST(OP_READ, .flags = ENTRY_FIXED, .fd = file, .address = (word)ring_buffer, .length = 4));
+    ring_one("priority without class", ring, REQUEST(OP_READ, .priority = 4, .fd = file, .address = (word)ring_buffer, .length = 1));
+    ring_one("unknown read flag", ring, REQUEST(OP_READ, .fd = file, .address = (word)ring_buffer, .length = 1, .operation_flags = 0x1000));
+    sword only_read = opened_at(path, 0), only_write = opened_at(path, 1), path_only = opened_at(path, PATH_ONLY), appended = opened_at(path, 02001), directory = opened_at("/dev/shm", 0);
+    ring_one("write read only", ring, REQUEST(OP_WRITE, .fd = only_read, .address = (word)"a", .length = 1));
+    ring_one("read write only", ring, REQUEST(OP_READ, .fd = only_write, .address = (word)ring_buffer, .length = 1));
+    ring_one("read path only", ring, REQUEST(OP_READ, .fd = path_only, .address = (word)ring_buffer, .length = 1));
+    ring_one("read directory", ring, REQUEST(OP_READ, .fd = directory, .address = (word)ring_buffer, .length = 1));
+    ring_one("append at start", ring, REQUEST(OP_WRITE, .fd = appended, .address = (word)"Z", .length = 1));
+    number("size", call3(CALL_LSEEK, (word)file, 0, 2));
+    call3(CALL_LSEEK, (word)file, 0, 0);
+    pieces[0] = (word)ring_buffer, pieces[1] = 2, pieces[2] = (word)(ring_buffer + 10), pieces[3] = 3;
+    ring_one("read vector at", ring, REQUEST(OP_READ_VECTOR, .fd = file, .address = (word)pieces, .length = 2));
+    ring_bytes("got");
+    ring_position(file);
+    ring_one("read vector here", ring, REQUEST(OP_READ_VECTOR, .fd = file, .offset = -1, .offset_high = -1, .address = (word)pieces, .length = 2));
+    ring_bytes("got");
+    ring_position(file);
+    ring_one("write vector at", ring, REQUEST(OP_WRITE_VECTOR, .fd = file, .offset = 4, .address = (word)pieces, .length = 2));
+    ring_one("too many pieces", ring, REQUEST(OP_READ_VECTOR, .fd = file, .address = (word)pieces, .length = 1025));
+    ring_one("no pieces", ring, REQUEST(OP_READ_VECTOR, .fd = file, .address = (word)pieces));
+    ring_one("pieces nowhere", ring, REQUEST(OP_READ_VECTOR, .fd = file, .address = 8, .length = 1));
+    ring_one("sync", ring, REQUEST(OP_SYNC, .fd = file));
+    ring_one("sync data", ring, REQUEST(OP_SYNC, .fd = file, .operation_flags = 1));
+    ring_one("sync range", ring, REQUEST(OP_SYNC, .fd = file, .offset = 10, .length = 100));
+    ring_one("sync negative", ring, REQUEST(OP_SYNC, .fd = file, .offset = -1, .offset_high = -1));
+    ring_one("sync read only", ring, REQUEST(OP_SYNC, .fd = only_read));
+    ring_one("sync closed", ring, REQUEST(OP_SYNC, .fd = 999));
+    ring_one("sync bad flag", ring, REQUEST(OP_SYNC, .fd = file, .operation_flags = 2));
+    ring_one("sync address", ring, REQUEST(OP_SYNC, .fd = file, .address = 1));
+    ring_one("close", ring, REQUEST(OP_CLOSE, .fd = only_read));
+    ring_one("close again", ring, REQUEST(OP_CLOSE, .fd = only_read));
+    number("really closed", call3(CALL_FCNTL, (word)only_read, 1, 0));
+    ring_one("close the ring", ring, REQUEST(OP_CLOSE, .fd = ring->fd));
+    ring_one("close offset", ring, REQUEST(OP_CLOSE, .fd = only_write, .offset = 1));
+    ring_one("close address", ring, REQUEST(OP_CLOSE, .fd = only_write, .address = 1));
+    ring_one("close length", ring, REQUEST(OP_CLOSE, .fd = only_write, .length = 1));
+    ring_one("close flags", ring, REQUEST(OP_CLOSE, .fd = only_write, .operation_flags = 1));
+    ring_one("close registered", ring, REQUEST(OP_CLOSE, .flags = ENTRY_FIXED, .fd = only_write));
+    ring_one("close slot and descriptor", ring, REQUEST(OP_CLOSE, .fd = only_write, .file_index = 1));
+    number("still open", call3(CALL_FCNTL, (word)only_write, 1, 0));
+}
+
+static void ring_streams(struct ring_view *ring) {
+    int ends[2];
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    ring_one("pipe write", ring, REQUEST(OP_WRITE, .fd = ends[1], .address = (word)"abc", .length = 3));
+    ring_one("pipe write offset", ring, REQUEST(OP_WRITE, .fd = ends[1], .offset = 5, .address = (word)"de", .length = 2));
+    ring_one("pipe write negative", ring, REQUEST(OP_WRITE, .fd = ends[1], .offset = -2, .offset_high = -1, .address = (word)"f", .length = 1));
+    ring_one("pipe read", ring, REQUEST(OP_READ, .fd = ends[0], .offset = 7, .address = (word)ring_buffer, .length = 63));
+    ring_bytes("got");
+    ring_one("pipe sync", ring, REQUEST(OP_SYNC, .fd = ends[0]));
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    sword child = fork_process();
+    if (child == 0) {
+        ring_one("broken pipe", ring, REQUEST(OP_WRITE, .fd = ends[1], .address = (word)"a", .length = 1));
+        leave(0);
+    }
+    reap(child);
+    sword zero = opened_at("/dev/zero", 2), nothing = opened_at("/dev/null", 2);
+    ring_buffer[0] = 'x';
+    ring_one("zero read", ring, REQUEST(OP_READ, .fd = zero, .address = (word)ring_buffer, .length = 4));
+    number("zeroed", ring_buffer[0]);
+    ring_one("null write", ring, REQUEST(OP_WRITE, .fd = nothing, .address = (word)ring_buffer, .length = 4));
+    ring_one("null read", ring, REQUEST(OP_READ, .fd = nothing, .address = (word)ring_buffer, .length = 4));
+    ring_one("standard output", ring, REQUEST(OP_WRITE, .fd = 1, .offset = -1, .offset_high = -1, .address = (word)"printed\n", .length = 8));
+}
+
+// 欄の確かめで断られた要求の後は受け付けず、行って失敗した要求の後は続ける。
+static void ring_batches(u32 flags) {
+    struct ring_view ring;
+    ring_open_view(&ring, 8, flags);
+    struct ring_request bad = REQUEST(OP_SYNC, .fd = 1, .address = 1), closed = REQUEST(OP_READ, .fd = 999), plain = REQUEST(0);
+    ring_put(&ring, &closed);
+    ring_put(&ring, &bad);
+    ring_put(&ring, &plain);
+    number("batch", ring_enter(ring.fd, 3, 0, 0));
+    ring_drain(&ring);
+    call3(CALL_CLOSE, (word)ring.fd, 0, 0);
+}
+
+static void ring_moves(void) {
+    struct ring_view ring;
+    ring_open_view(&ring, 8, 0);
+    ring_files(&ring);
+    ring_streams(&ring);
+    call3(CALL_CLOSE, (word)ring.fd, 0, 0);
+    ring_batches(0);
+    ring_batches(RING_SUBMIT_ALL);
+}
+
+// 空のパイプの読みは、io_uring では待たない印があっても後で終わる。
+static void ring_blocks(void) {
+    struct ring_view ring;
+    int ends[2];
+    ring_open_view(&ring, 2, 0);
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    ring_one("empty pipe", &ring, REQUEST(OP_READ, .fd = ends[0], .address = (word)ring_buffer, .length = 1));
+}

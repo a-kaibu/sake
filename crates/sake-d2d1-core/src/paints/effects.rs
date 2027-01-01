@@ -5,6 +5,7 @@
 //! guest/d2dtransfer.golden、
 //! guest/d2dtile.golden、
 //! guest/d2dmove.golden、
+//! guest/d2dnoise.golden、
 //! guest/d2dkernel.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
@@ -57,6 +58,10 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
             let Area { left, top, right, bottom } = canvas.area;
             let whole = [left, top, right, bottom].map(|edge| Real::from_int(edge.min(i32::MAX.unsigned_abs()).cast_signed()));
             Ok(canvas.place(whole)?.map(|placed| Step::Fill(placed, Box::new(Source::Solid(flood(color))))))
+        }
+        Effect::Noise(noise) => {
+            let (image, origin) = noise.laid().ok_or(D2d1Case::UnmeasuredEffect)?;
+            shifted(canvas, image, (origin, offset))
         }
         Effect::ColorMatrix { matrix, input } => {
             let pixels = picture(painting, input)?;

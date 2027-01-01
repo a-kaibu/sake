@@ -1,9 +1,8 @@
 //! プロセスの xaudio2_9 の状態。
 
-use sake_xaudio2_core::queries::VoiceCase;
 use sake::end::End;
 use sake::win::ctx::Ctx;
-use sake_xaudio2_core::engine::{Caller, Time};
+use sake_xaudio2_core::engine::Time;
 use sake_xaudio2_core::state;
 use sake::win::step::Guest;
 use sake_xaudio2_core::queries::Looking;
@@ -16,16 +15,14 @@ use sake_winapi::wait::{Wait, Woken};
 use sake::win::ole32::com::Interface;
 use kome::SignalOp;
 use sake_save::Save;
-use sake_xaudio2_core::voice::{Voice, VoiceId};
 
-use sake::win::api::unsupported;
 
-/// プロセスの全てのエンジン ([`state::Xaudio2`])。効果の列を作る途中の控えは [`super::chain::Build`]。
+/// プロセスの全てのエンジン ([`state::Xaudio2`])。
 #[derive(Debug, Default, Save)]
-pub struct Xaudio2(state::Xaudio2<super::chain::Build>);
+pub struct Xaudio2(state::Xaudio2);
 
 impl std::ops::Deref for Xaudio2 {
-    type Target = state::Xaudio2<super::chain::Build>;
+    type Target = state::Xaudio2;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -49,7 +46,7 @@ impl Xaudio2 {
         self.0.instance_mut(engine).ok_or(sake::win::state("XAudio2 のエンジンが無い"))
     }
 }
-pub(super) use sake_xaudio2_core::state::{Generation, Heard, Instance, Resting, Service};
+pub(super) use sake_xaudio2_core::state::{Generation, Instance};
 
 /// 声を尋ねる方法の借りるもの。
 pub(super) fn looking<'a>(ctx: &'a mut Ctx<'_, '_, Xaudio2>) -> Looking<'a> {
@@ -69,26 +66,6 @@ pub(crate) fn controlling<'a>(ctx: &'a mut Ctx<'_, '_, Xaudio2>) -> Controlling<
 /// 今の時刻。
 pub(super) const fn time(ctx: &Ctx<'_, '_, Xaudio2>) -> Time {
     Time(ctx.now().nanos())
-}
-
-/// Initialize の前でも呼べる方法の `this` のエンジン (IUnknown ならその持ち主)。
-pub(super) fn any_owner(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<u32, End> {
-    let audio = ctx.dll();
-    sake_xaudio2_core::control::engine::any_owner(&audio.engines, &audio.unknowns, this).map_err(|case| unsupported(api, case))
-}
-
-/// 声 `this` のエンジンの番地と声。
-pub(super) fn voice<'c>(ctx: &'c Ctx<'_, '_, Xaudio2>, api: &'static str, this: u32) -> Result<(u32, &'c Voice), End> {
-    let audio = ctx.dll();
-    let engine = audio.voices.get(&this).copied().ok_or(unsupported(api, VoiceCase::NotVoice))?;
-    let found = audio.instance(engine)?.engine.voice(VoiceId(this)).ok_or(sake::win::state("XAudio2 の声が無い"))?;
-    Ok((engine, found))
-}
-
-/// 呼び出したスレッドが、エンジン `engine` の鳴らすスレッド (知らせの中) か。
-pub(super) fn caller(ctx: &Ctx<'_, '_, Xaudio2>, engine: u32) -> Result<Caller, End> {
-    let inside = ctx.dll().instance(engine)?.service == Some(ctx.thread());
-    Ok(if inside { Caller::Sound } else { Caller::Other })
 }
 
 impl sake::win::ctx::SetsLastError for Xaudio2 {}

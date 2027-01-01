@@ -145,6 +145,18 @@ pub enum Function {
     ThreadAttrStackSize,
     /// `pthread_detach`
     ThreadDetach,
+    /// `opendir`
+    Opendir,
+    /// `readdir`
+    Readdir,
+    /// `readdir_r`
+    ReaddirR,
+    /// `dirfd`
+    Dirfd,
+    /// `closedir`
+    Closedir,
+    /// `getcwd`
+    Getcwd,
     /// `signal`
     Signal,
     /// `pthread_sigmask`

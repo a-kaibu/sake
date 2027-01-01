@@ -12,6 +12,7 @@ use sake_process::areas::{Area, Kind};
 use sake_process::space::{page_down, page_up};
 use crate::end::{Case, state};
 use crate::errno::Errno;
+use super::limited::{EVERYWHERE, held, is_data};
 use super::{MOVED_PIECE, MACHINE_MEMORY, PROT_READ, PROT_WRITE, PROT_EXEC, PROT_SEM, PROT_GROWSDOWN, PROT_GROWSUP, ProcessMemory, no_memory};
 
 impl<R: Region> ProcessMemory<'_, R> {
@@ -97,6 +98,17 @@ impl<R: Region> ProcessMemory<'_, R> {
             area.kind == Kind::Private && prot.allows(Access::Write) && !area.prot.allows(Access::Write) && part > MACHINE_MEMORY
         });
         let reach = too_large.map(|area| area.start.max(start)).absent(Absent::NotFound, end);
+        // 書けるようになってデータに数える量が上限を超える範囲は、その前で止まる。
+        let mut data = held(&self.layout.areas, &EVERYWHERE, is_data);
+        let over = self.layout.areas.as_slice().iter().find(|area| {
+            let part = area.end.min(end).saturating_sub(area.start.max(start));
+            if part == 0 || is_data(area) || !is_data(&Area { prot, ..**area }) {
+                return false;
+            }
+            data = data.saturating_add(part);
+            !self.layout.memory_limit.holds_data(data)
+        });
+        let reach = reach.min(over.map(|area| area.start.max(start)).absent(Absent::NotFound, end));
         // ファイルを映す所は、書けるようにできない。書けないように開いた対応はその前で止まり (EACCES)、書けるように開いた対応は、
         // Linux では書いた内容がファイルに戻るので、扱わない使い方。
         let guarded = self.layout.backings.shown().into_iter().find(|(range, _)| prot.allows(Access::Write) && range.start < end && start < range.end);
@@ -209,6 +221,15 @@ impl<R: Region> ProcessMemory<'_, R> {
             return Err(Errno::NoMemory.into());
         }
         if self.layout.areas.count() >= self.layout.area_limit {
+            return Err(Errno::NoMemory.into());
+        }
+        // (動かすだけなら量は増えない。決まった番地へは、そこにあるものを外してから数える)
+        let added = length.saturating_sub(old.length);
+        let replaced = match place {
+            Place::At(to) => to..to.saturating_add(length),
+            Place::Here | Place::Anywhere | Place::Beside => 0..0,
+        };
+        if added > 0 && !self.admits(&replaced, added, is_data(&area)) {
             return Err(Errno::NoMemory.into());
         }
         let grown = old.at.saturating_add(length);

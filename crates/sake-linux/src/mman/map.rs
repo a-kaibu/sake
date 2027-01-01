@@ -81,6 +81,9 @@ impl<R: Region> ProcessMemory<'_, R> {
         if reserves && (kind == MAP_SHARED || prot.allows(Access::Write)) && bytes > MACHINE_MEMORY {
             return Err(Errno::NoMemory.into());
         }
+        if !self.admits(&(start..end), bytes, kind == MAP_PRIVATE && prot.allows(Access::Write)) {
+            return Err(Errno::NoMemory.into());
+        }
         if occupied {
             self.remove(start, end)?;
         }
@@ -225,7 +228,8 @@ impl<R: Region> ProcessMemory<'_, R> {
         } else if new > old {
             let reach = new.saturating_add(PAGE_BYTES);
             let blocked = new > self.layout.abi.task_end() || !self.is_clear(old, reach);
-            if blocked || new.saturating_sub(old) > MACHINE_MEMORY || self.layout.areas.count() > self.layout.area_limit {
+            let limited = !self.layout.memory_limit.extends_break() || !self.admits(&(old..old), new.saturating_sub(old), true);
+            if blocked || limited || new.saturating_sub(old) > MACHINE_MEMORY || self.layout.areas.count() > self.layout.area_limit {
                 return Ok(now);
             }
             self.layout.areas.insert(Area { start: old, end: new, prot: self.asked(PROT_READ | PROT_WRITE), kind: Kind::Private, locked: false });

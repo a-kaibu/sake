@@ -4,9 +4,8 @@
 #[cfg(test)]
 mod tests;
 
-use sake_kernel32_core::codepage::{self, CodePage};
+use sake_kernel32_core::codepage;
 use sake_kernel32_core::files::chars::Chars;
-use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Capacity, Hkey, ValueType};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -16,7 +15,7 @@ use crate::answers::{Buffer, Reading, read_as, unit_of};
 use crate::cases::RegistryCase;
 use crate::create::create_path;
 use crate::keys::{Form, Keys, Opened, Stop, finish, len32, lost, refused};
-use crate::tree::{Data, Node, REG_SZ, Registry, TextKind};
+use crate::tree::{Data, Node, REG_SZ, TextKind};
 use crate::values::found;
 
 /// 既定の値の文字列の長さの上限 (バイト)。
@@ -31,18 +30,10 @@ struct Totals {
     longest_data: u32,
 }
 
-/// `node` の子と値を数える。
-fn totals(registry: &Registry, code_page: CodePage, node: &Node) -> Result<Totals, Halt> {
-    let mut longest_key = 0;
-    for child in node.children.values() {
-        longest_key = longest_key.max(registry.node(*child).ok_or(lost())?.name.len());
-    }
-    let mut longest_data = 0;
-    for value in &node.values {
-        longest_data = longest_data.max(read_as(Chars::Wide, code_page, &value.data)?.bytes.len());
-    }
-    let longest_value = node.values.iter().map(|value| value.name.len()).max().absent(Absent::Empty, 0);
-    Ok(Totals { keys: len32(node.children.len())?, longest_key: len32(longest_key)?, values: len32(node.values.len())?, longest_value: len32(longest_value)?, longest_data: len32(longest_data)? })
+/// `node` の子と値の数と、[`crate::tree`] が持つ長さの最大。
+fn totals(node: &Node) -> Result<Totals, Halt> {
+    let (children, values) = (&node.children, &node.values);
+    Ok(Totals { keys: len32(children.len())?, longest_key: len32(children.longest_name())?, values: len32(values.len())?, longest_value: len32(values.longest_name())?, longest_data: len32(values.longest_data())? })
 }
 
 /// `RegQueryInfoKey` の引数。
@@ -52,7 +43,7 @@ type InfoArgs = (Hkey, Va, Va, Va, Va, Va, Va, Va, Va, Va, Va, Va);
 ///
 /// # 契約
 /// - 拒む: 記述子の大きさ、Windows の持つキー、書けない受け取り先
-/// - 後: クラスは空 (クラスのあるキーは作れない)。値の中身の最大は、どちらの版も UTF-16 で持つ大きさ。キーでないハンドルは、NULL でなければ
+/// - 後: クラスは空 (クラスのあるキーは作れない)。値の中身の最大は、どちらの版も UTF-16 で持つ大きさ。長さの最大は、空でなかった間の最大 @test(sake::guests regmax::the_default_host_matches_windows)。キーでないハンドルは、NULL でなければ
 ///   受け取り先の全てを 0 にして ERROR_INVALID_HANDLE @test(the_totals_count_every_child_and_value) @test(sake::guests reginfo::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -86,7 +77,7 @@ fn query_info(keys: &mut Keys<'_>, chars: Chars, (key, class, class_len, reserve
         return Err(Stop::Told(WinError::ACCESS_DENIED));
     }
     let written = node.written;
-    let totals = totals(keys.registry, keys.code_page, node)?;
+    let totals = totals(node)?;
     if class.get() != 0 && keys.argument(class_len)? > 0 {
         keys.put_bytes(class, &unit_of(chars).terminated(&[]))?;
     }
@@ -184,7 +175,7 @@ fn set_default(keys: &mut Keys<'_>, (key, name, kind, data, _size): (Hkey, Va, V
     }
     let at = if name.is_empty() { from } else { create_path(keys.registry, from, &name, keys.now)?.0 };
     let units = text.into_iter().chain([0]).collect();
-    keys.registry.node_mut(at).ok_or(lost())?.store(Vec::new(), Data::Text(TextKind::Plain, units));
+    keys.registry.node_mut(at).ok_or(lost())?.values.store(Vec::new(), Data::Text(TextKind::Plain, units));
     keys.registry.touch(at, keys.now);
     Ok(())
 }

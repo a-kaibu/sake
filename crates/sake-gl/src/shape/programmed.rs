@@ -109,7 +109,7 @@ impl Context {
     pub(crate) const fn unshaded(&self, place: [f32; 4], drawing: Primitive) -> Vertex {
         let current = &self.groups.current;
         let edge = current.edge != 0 || !matches!(drawing, Primitive::Triangles | Primitive::Quads | Primitive::Polygon);
-        let corner = Corner { clip: place, color: current.color, eye: 0.0, fog: 1.0, coords: current.coords, inner: [0.0; 6], edge };
+        let corner = Corner { clip: place, color: current.color, eye: 0.0, fog: 1.0, coords: current.coords, inner: [0.0; crate::shape::corner::PLANES], edge };
         Vertex { corner, back: None, generic: 0 }
     }
 

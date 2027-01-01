@@ -61,9 +61,9 @@ pub struct Service {
     pub rested: ObjectId,
 }
 
-/// プロセスの全てのエンジン。効果の列を作る途中の控え (`B`) は、列を組む層が持つ。
+/// プロセスの全てのエンジン。
 #[derive(Debug, Save)]
-pub struct Xaudio2<B> {
+pub struct Xaudio2 {
     /// IXAudio2 の番地ごとのエンジン。
     pub engines: BTreeMap<u32, Instance>,
     /// IUnknown の番地から IXAudio2 の番地。
@@ -72,57 +72,23 @@ pub struct Xaudio2<B> {
     pub voices: BTreeMap<u32, u32>,
     /// 鳴らすスレッドごとの控え。
     pub services: BTreeMap<ThreadId, Service>,
-    /// 拍の終わりを待っているスレッドの、待った後で行うこと。
-    pub resting: BTreeMap<ThreadId, Resting>,
-    /// 拍の終わりを待っている、作る途中の効果の列。
-    pub building: BTreeMap<ThreadId, B>,
     /// 音量メーター。
     pub meters: Meters,
 }
 
-/// 拍の終わりを待った後で行うこと。
-#[derive(Clone, Copy, Debug, Save)]
-pub enum Resting {
-    /// IXAudio2::Release。
-    Release {
-        /// エンジン。
-        engine: u32,
-    },
-    /// IXAudio2Voice::DestroyVoice。
-    Destroy {
-        /// エンジン。
-        engine: u32,
-        /// 声。
-        voice: u32,
-    },
-    /// 効果の列を外す。作る途中のものは [`Xaudio2::building`] にある。
-    Chain {
-        /// エンジン。
-        engine: u32,
-    },
-}
-
-impl<B> Default for Xaudio2<B> {
+impl Default for Xaudio2 {
     fn default() -> Self {
         Xaudio2 {
             engines: BTreeMap::new(),
             unknowns: BTreeMap::new(),
             voices: BTreeMap::new(),
             services: BTreeMap::new(),
-            resting: BTreeMap::new(),
-            building: BTreeMap::new(),
             meters: Meters::default(),
         }
     }
 }
 
-impl<B> Xaudio2<B> {
-    /// 終わったスレッドの、拍の終わりの待ちを忘れる。
-    pub fn forget_wait(&mut self, thread: ThreadId) {
-        self.resting.remove(&thread);
-        self.building.remove(&thread);
-    }
-
+impl Xaudio2 {
     /// エンジン `engine`。
     #[must_use]
     pub fn instance(&self, engine: u32) -> Option<&Instance> {

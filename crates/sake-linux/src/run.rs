@@ -23,7 +23,7 @@ use crate::disk::Disk;
 use crate::elf::{ElfError, Malformed};
 use crate::program::{self, Unreadable};
 use crate::groups::Member;
-use sake_linux_core::limits::StackLimit;
+use sake_linux_core::limits::{Limits as Resources, StackLimit};
 use sake_linux_core::robust;
 use sake_linux_core::futex::{Key, Order, Wake};
 use sake_linux_core::system::Load;
@@ -198,7 +198,7 @@ impl<M: Machine> Processes<M> {
             return Err(End::ArgumentsTooLong);
         }
         let mut layouts = BTreeMap::new();
-        let placed = place(&mut Memories { spaces, layouts: &mut layouts }, input, &machine, loaded, contents, (options, 0, StackLimit::default()))?;
+        let placed = place(&mut Memories { spaces, layouts: &mut layouts }, input, &machine, loaded, contents, (options, 0, &Resources::default()))?;
         let (first, own) = (contents.identity.process, Thread::new(contents.path, contents.identity));
         let mut process = ProcessState::new(contents.identity);
         process.started = host.now().nanos();
@@ -228,13 +228,14 @@ impl<M: Machine> Processes<M> {
 /// - 拒む: スタックと重なる実行ファイル、乱数を作れないホスト、kome の失敗と資源の上限なら `End`
 /// - 後: 区画と最初のスタックだけがある空間と、そのスレッドと、入口から始まる CPU の状態 @test(running_programs_match_linux)
 /// - 失敗: 変えうる input, memories — 途中まで置いて止まる
-fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &mut I, machine: &M, loaded: program::Read, contents: Contents<'_>, (options, serial, stack_limit): (Options, u32, StackLimit)) -> Result<Placed<M::Cpu>, End> {
+fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &mut I, machine: &M, loaded: program::Read, contents: Contents<'_>, (options, serial, limits): (Options, u32, &Resources)) -> Result<Placed<M::Cpu>, End> {
     let abi: Abi = M::ABI;
     let mut random = [0; 16];
     input.random(&mut random).map_err(End::Host)?;
     let process = memories.spaces.create(abi.width())?;
-    memories.layouts.insert(process, Layout::new(abi, options.lowest.absent(Absent::Omitted, abi.lowest()), serial, stack_limit));
+    memories.layouts.insert(process, Layout::new(abi, options.lowest.absent(Absent::Omitted, abi.lowest()), serial, limits.stack()));
     let mut memory = memories.of(process)?;
+    memory.obey(limits);
     let (start, mark) = memory.place_program(loaded.program, loaded.sources)?;
     let stack = stack::initial(abi, start, contents, machine.features(), random).ok_or(End::ArgumentsTooLong)?;
     memory.place_stack(&stack, mark)?;
