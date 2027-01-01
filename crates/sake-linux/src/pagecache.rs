@@ -65,16 +65,14 @@ impl PageCache {
     /// - 後: 内容の `part` はファイルの今の内容 @test(file_mappings_match_linux)
     pub(crate) fn open<S: Store, R: Region>(&mut self, files: &mut Files<S>, space: &mut Space<R>, (file, part): (FileId, Range<u64>)) -> Result<(u32, u64), End> {
         let length = files.length(file).map_err(broken)?;
-        let cached = match self.files.get_mut(&file) {
-            Some(cached) => cached,
-            None => {
-                let object = self.made;
-                self.made = self.made.wrapping_add(1);
-                space.open_sparse(Object::File(object), page_down(u64::MAX));
-                let watched = files.watch(file).map_err(broken)?;
-                self.files.entry(file).or_insert(Cached { watched, object, span: part.start..part.start })
-            }
-        };
+        if !self.files.contains_key(&file) {
+            let object = self.made;
+            self.made = self.made.wrapping_add(1);
+            space.open_sparse(Object::File(object), page_down(u64::MAX));
+            let watched = files.watch(file).map_err(broken)?;
+            self.files.insert(file, Cached { watched, object, span: part.start..part.start });
+        }
+        let cached = self.files.get_mut(&file).ok_or(state("映すファイルの内容が無い"))?;
         cached.span = cached.span.start.min(part.start)..cached.span.end.max(part.end);
         let object = cached.object;
         let held = part.start..part.end.min(page_up(length));
@@ -109,7 +107,7 @@ impl PageCache {
     }
 
     /// 書いたページ `written` をファイルへ戻す。
-    fn put_back<S: Store, R: Region>(&mut self, spaces: &Spaces<R>, files: &mut Files<S>, Written { object, offset }: Written) -> Result<(), End> {
+    fn put_back<S: Store, R: Region>(&self, spaces: &Spaces<R>, files: &mut Files<S>, Written { object, offset }: Written) -> Result<(), End> {
         let Some((file, cached)) = self.files.iter().find(|(_, cached)| cached.object == object) else { return Ok(()) };
         if offset >= files.length(*file).map_err(broken)? {
             return Ok(());
