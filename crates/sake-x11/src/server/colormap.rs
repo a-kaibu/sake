@@ -1,12 +1,30 @@
 //! 色の表を作る・捨てる要求と、ウィンドウの色の表。
 //!
-//! 画面は深さ 24 の TrueColor の見た目一つで、表の中身は決まっている。表はウィンドウの属性に出る番号だけを持つ。
+//! 画面は深さ 24 の TrueColor の見た目一つで、表の中身は決まっている。表が持つのは、接続が確保した欄の数だけ。
+
+pub(super) use self::cells::Cells;
 
 use super::id::WindowId;
 use super::resource::Resource;
 use super::window::mask;
 use super::{COLORMAP, Client, Code, Fail, Server, Unsupported, VISUAL};
 use crate::wire::Fields;
+
+mod cells;
+mod installed;
+
+/// 色の表の状態。
+#[derive(Debug)]
+pub(super) struct Colormaps {
+    pub(super) installed: u32,
+    pub(super) cells: Cells,
+}
+
+impl Default for Colormaps {
+    fn default() -> Colormaps {
+        Colormaps { installed: COLORMAP, cells: Cells::default() }
+    }
+}
 
 impl Server {
     pub(super) fn create_colormap(&mut self, client: Client, alloc: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
@@ -41,6 +59,7 @@ impl Server {
         self.colormap(id)?;
         let [red, green, blue] = asked.map(|value| value.to_le_bytes()[1]);
         let pixel = u32::from_le_bytes([blue, green, red, 0]);
+        self.colormaps.cells.take(id, client, pixel);
         let [red, green, blue] = channels(pixel);
         self.reply(client, 0, |out| out.u16(red).u16(green).u16(blue).zeros(2).u32(pixel).zeros(12));
         Ok(())
@@ -84,6 +103,10 @@ impl Server {
     /// 捨てた表 `id` を持つウィンドウは、表が無くなる。親と同じ表を持つウィンドウには知らせない (Xorg は親から順に表を外し、
     /// 親の表を共にするウィンドウは親の欄を読むので、その時にはもう表が合わない)。
     pub(super) fn drop_colormap(&mut self, id: u32) {
+        if self.colormaps.installed == id {
+            self.install(COLORMAP);
+        }
+        self.colormaps.cells.drop_colormap(id);
         let mut holders = Vec::new();
         for window in self.windows.subtree(super::ROOT) {
             let Some(found) = self.windows.get(window) else { continue };
@@ -108,12 +131,23 @@ impl Server {
         if core::mem::replace(&mut found.colormap, colormap) == colormap {
             return;
         }
-        // 画面に入っている表は、始めの表だけ。
-        let installed = u8::from(colormap == COLORMAP);
+        let installed = u8::from(colormap == self.colormaps.installed);
         for client in self.listeners(window, mask::COLORMAP_CHANGE) {
             // ColormapNotify。
             self.event(client, 32, 0, |out| out.u32(window.0).u32(colormap).u8(1).u8(installed));
         }
+    }
+
+    /// `CopyColormapAndFree`。新しい表を作り、この接続が元の表で確保した欄を移す。
+    pub(super) fn copy_colormap_and_free(&mut self, client: Client, fields: &mut Fields<'_>) -> Result<(), Fail> {
+        let id = fields.u32()?;
+        let source = fields.u32()?;
+        fields.done()?;
+        self.fresh(client, id)?;
+        self.colormap(source)?;
+        self.resources.insert(id, Resource::Colormap);
+        self.colormaps.cells.shift(client, [source, id]);
+        Ok(())
     }
 
     /// 属性の値 `chosen` (0 は親から写す) の指す表。写せる表が無ければ `Match` の誤り。
