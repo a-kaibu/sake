@@ -18341,3 +18341,10 @@ about = "GDI+ の領域の切り抜き"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdiprf"
+about = "GDI+ の絵の回転と反転"
+golden = true
+codepage = 1252
+behaviors = "none"

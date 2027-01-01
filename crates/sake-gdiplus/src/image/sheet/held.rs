@@ -33,3 +33,19 @@ impl Carry<Gdiplus> for Discard {
         Err(End::Broken(Broken::State("その場で済む画素の後始末の頼みに、後からの知らせが届いた")))
     }
 }
+
+impl Carry<Gdiplus> for Need {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Gdiplus>, keep: Keep<N>) -> Result<Carried<Option<Vec<u32>>, N>, End> {
+        match self {
+            Need::Pixels(allocate) => allocate.carry(ctx, keep),
+            Need::Discard(left) => {
+                discard(ctx, left)?;
+                Ok(Carried::Now(None, keep))
+            }
+        }
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Option<Vec<u32>>, End> {
+        <Allocate as Carry<Gdiplus>>::received(arrived)
+    }
+}
