@@ -84,6 +84,14 @@ impl Picture {
         self.index(at).and_then(|index| self.pixels.get(index)).copied().absent(Absent::NotFound, 0)
     }
 
+    /// この画素の `origin` から大きさ `size` の所を、左上を原点にして切り出す。`area` (切り出した中の座標) の外は写さない。
+    pub(in crate::server) fn cut(&self, origin: Point<i32>, size: Size<u16>, area: &Region) -> Result<Picture, Fail> {
+        let mut part = Picture::new(size, 24);
+        part.draw(area, Paint::default(), |at| self.read(Point { x: at.x.saturating_add(origin.x), y: at.y.saturating_add(origin.y) }))?;
+        part.lose(&self.unknown.moved(Point { x: origin.x.saturating_neg(), y: origin.y.saturating_neg() }).intersection(area));
+        Ok(part)
+    }
+
     /// `area` の pixmap の中の各点に `over` の画素を合わせる。
     pub(in crate::server) fn draw(&mut self, area: &Region, paint: Paint, over: impl Fn(Point<i32>) -> u32) -> Result<(), Fail> {
         let area = area.intersection(&Region::new(self.bounds()));
