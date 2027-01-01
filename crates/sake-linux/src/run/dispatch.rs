@@ -33,7 +33,7 @@ impl<M: Machine> Processes<M> {
     pub(super) fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
         // (追われて中断した時間の待ちは、restart_syscall で元の呼び出しを続ける)
         let (request, resumed) = match (request.number, task.own.resumable) {
-            (0, Some((original, waits))) => (original, Some(waits)),
+            (number, Some((original, waits))) if number == M::RESTART_CALL => (original, Some(waits)),
             _ => (request, resumed),
         };
         if let Some(form) = M::returning(request.number) {

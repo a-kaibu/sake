@@ -112,6 +112,9 @@ impl<M: Machine> Processes<M> {
         if field == UserField::Debug && asking.data != 0 {
             return Ok(Err(Refusal::Case(Case::Trace)));
         }
+        if field == UserField::ReadOnly {
+            return Ok(Err(Errno::Io.into()));
+        }
         if field != UserField::Register {
             return Ok(Ok(0));
         }
