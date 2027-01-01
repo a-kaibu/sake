@@ -20,9 +20,6 @@ const TRANSLATED_POLICY: [&str; 4] = [
     "crates/sake-ci/src/suite/fixtures/translated/",
 ];
 
-/// 試験と実機に渡すフォントの一覧。
-const FONT_LISTS: [&str; 3] = ["crates/sake-ci/src/fonts.rs", "crates/sake-guestbuild/src/fonts.rs", "crates/sake-testkit/src/fonts.rs"];
-
 impl Selection<'_> {
     pub(super) fn fixtures(&mut self, change: &Change) -> Result<(), String> {
         let known = guests::listed(self.repo)?;
@@ -58,10 +55,6 @@ impl Selection<'_> {
         // 一覧に加え忘れた源や記録には名前から引ける試験が無い。
         if change.touches(&["guest/"]) || change.touches(&guests::TOOLS) {
             self.chosen.fresh.insert(("sake-guestbuild::records".to_owned(), Part::Whole));
-        }
-        // 試験に渡すフォントを足すと、偽ホストが並べる族が変わる。
-        if change.touches(&FONT_LISTS) {
-            self.chosen.fresh.insert((GUESTS.to_owned(), Part::Module("listed".to_owned())));
         }
         let linux = change.touches(&["guest/linux/", "crates/sake-testkit/src/linux.rs", "crates/sake-guestbuild/src/linux.rs"]);
         if linux {
