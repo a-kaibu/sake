@@ -12,6 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 use crate::cases::GdiplusCase;
 use crate::objects::{Shelf, answer, give, held, held_mut, refused};
 
+pub mod ends;
 #[cfg(test)]
 mod tests;
 

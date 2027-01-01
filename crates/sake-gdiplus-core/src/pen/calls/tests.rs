@@ -2,6 +2,7 @@
 
 use proptest::prelude::*;
 
+use super::ends::*;
 use super::*;
 use sake_winapi::args::GpBrush;
 use sake_gdiplus_rules::brush::Brush;
@@ -37,6 +38,31 @@ proptest! {
         prop_assert_eq!(made, Ok(status(if expected.is_some() { Status::Ok } else { Status::InvalidParameter })));
         prop_assert_eq!(world.pens.values().next().map(|pen| (pen.color(), pen.unit())), expected.map(|pen| (pen.color(), pen.unit())));
         prop_assert_eq!(create_pen_from_brush(world.state(true), (GpBrush(0), width, EnumNumber(unit), Va::new(BASE))), Ok(status(Status::InvalidParameter)));
+    }
+
+    #[test]
+    fn the_ends_are_read_and_changed(start: u32, finish: u32, dash in 0_u32..6, join: u32, miter: u32) {
+        let mut world = World { made: 0, pens: BTreeMap::new(), brushes: BTreeMap::new(), memory: Mapped::new(&[0; PLACES]) };
+        let Some(pen) = Pen::of(Spec { color: 1, width: Real::ONE, unit: 2 }) else { return Ok(()) };
+        world.pens.insert(1, pen);
+        let (pen, limit) = (GpPen(1), Real::from_bits(miter));
+        let ok = || Ok(status(Status::Ok));
+        prop_assert_eq!(set_pen_line_cap(world.state(true), (pen, EnumNumber(start), EnumNumber(finish), EnumNumber(dash))), ok());
+        prop_assert_eq!(set_pen_start_cap(world.state(true), (pen, EnumNumber(start))), ok());
+        prop_assert_eq!(set_pen_end_cap(world.state(true), (pen, EnumNumber(finish))), ok());
+        prop_assert_eq!(set_pen_dash_cap(world.state(true), (pen, EnumNumber(dash))), ok());
+        prop_assert_eq!(set_pen_line_join(world.state(true), (pen, EnumNumber(join))), ok());
+        prop_assert_eq!(set_pen_miter_limit(world.state(true), (pen, limit)), ok());
+        let mut ends = sake_gdiplus_rules::pen::ends::Ends::default();
+        (ends.start, ends.finish, ends.join) = (start, finish, join);
+        ends.set_dash(dash);
+        ends.set_miter(limit);
+        prop_assert_eq!(world.pens.get(&1).map(|found| found.ends), Some(ends));
+        for get in [get_pen_start_cap, get_pen_end_cap, get_pen_dash_cap, get_pen_line_join, get_pen_miter_limit] {
+            prop_assert_eq!(get(world.state(true), (pen, Va::new(BASE))), ok());
+            prop_assert_eq!(get(world.state(true), (pen, Va::new(0))), Ok(status(Status::InvalidParameter)));
+            prop_assert_eq!(get(world.state(true), (GpPen(0), Va::new(BASE))), Ok(status(Status::InvalidParameter)));
+        }
     }
 
     #[test]

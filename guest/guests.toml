@@ -18355,3 +18355,38 @@ about = "GDI+ の筆から作るペン"
 golden = true
 codepage = 1252
 behaviors = "none"
+
+[[guest]]
+name = "gdippcd"
+about = "GDI+ の一画素の線の端と継ぎ目"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippcp"
+about = "GDI+ のペンの端と継ぎ目と尖りの限りの値"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippz"
+about = "GDI+ の太さ 0 の線一本"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippz2"
+about = "GDI+ の太さ 0 の図形の線"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdippz3"
+about = "GDI+ の太さ 0 の短い図形の線"
+golden = true
+codepage = 1252
+behaviors = "none"
