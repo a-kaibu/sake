@@ -49,7 +49,13 @@ static void fx_data(DWORD slot, const DWORD *a) {
     }
 }
 
+/* 二つ目の失敗させる呼び出し (引数は見ない)。 */
+static DWORD second_slot, second_result;
+
 static DWORD fx_result(DWORD slot, const DWORD *a) {
+    if (slot == second_slot) {
+        return second_result;
+    }
     return slot == fail_slot && (fail_argument > 3 || a[fail_argument] == fail_value) ? fail_result : 0;
 }
 
@@ -143,6 +149,16 @@ static void validation(void) {
     validate("good", technique_named("good"));
     failing("ValidateDevice positive", 70, 4, 0, 1);
     validate("good", technique_named("good"));
+    /* 一つのパスで二つ失敗する時の値と、その後のパス。 */
+    failing("ZEnable then stage", 57, 4, 0, 0x8876086cu);
+    second_slot = 67;
+    second_result = 0x80004005u;
+    validate("good", technique_named("good"));
+    failing("stage then ValidateDevice", 67, 4, 0, 0x80004005u);
+    second_slot = 70;
+    second_result = 0x88760819u;
+    validate("later", technique_named("later"));
+    second_slot = 0;
     failing("nothing", 0, 4, 0, 0);
     validate("by name", "good");
     validate("unknown name", "nosuch");
@@ -291,6 +307,21 @@ static void inputs(void) {
     declarations("pass shaders", PASS_SHADERS, sizeof PASS_SHADERS);
 }
 
+/* プレシェーダーの出力と定数を渡す並びを、確かめない BeginPass でも見る。 */
+static void passes_of(DWORD flags) {
+    UINT passes = 0, i;
+    if (!opened("shaders passes", PASS_SHADERS, sizeof PASS_SHADERS)) {
+        return;
+    }
+    said("Begin", METHOD(effect, 63, BEGIN)(effect, &passes, flags));
+    for (i = 0; i < passes; i++) {
+        said("BeginPass", METHOD(effect, 64, PASS)(effect, i));
+        said("EndPass", METHOD(effect, 66, EFFECT_PLAIN)(effect));
+    }
+    said("End", METHOD(effect, 67, EFFECT_PLAIN)(effect));
+    line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
+}
+
 static void shared_effects(void) {
     referenced("states", PASS_STATES, sizeof PASS_STATES);
     referenced("fixed", PASS_FIXED, sizeof PASS_FIXED);
@@ -307,6 +338,8 @@ void entry(void) {
     validation();
     shared_effects();
     inputs();
+    passes_of(0);
+    passes_of(1);
     put("d3dxfxvalid: end\r\n");
     ExitProcess(42);
 }
