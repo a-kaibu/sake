@@ -27,6 +27,8 @@ use crate::seq::{self, Check, Done, Param, Send, Step};
 use crate::{Hwnd, User, needs};
 use sake::win::{Reply, state};
 
+pub(crate) mod winrgn;
+
 /// 関数の表。
 pub static APIS: [Api; 4] = [
     row!(User32, "GetUpdateRgn", step(crate::paint::update_view) GetUpdateRgn),

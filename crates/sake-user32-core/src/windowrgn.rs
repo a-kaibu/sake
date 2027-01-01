@@ -10,7 +10,6 @@ use sake_save::Save;
 use sake_winapi::args::{Bool32, Hrgn, Hwnd};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
-use crate::cases::User32Case;
 use crate::invalidate::{Change, change};
 use crate::paints::{Paints, local};
 use crate::stray::{Strays, missing};
@@ -18,8 +17,10 @@ use crate::styles::WS_CLIPCHILDREN;
 use crate::window::{Family, Window};
 use crate::windows::Windows;
 
+mod cases;
 mod plan;
 
+pub use cases::RegionCase;
 pub use plan::{Before, Plan, plan};
 
 /// ウィンドウの表の外の状態。
@@ -107,7 +108,7 @@ pub enum Rest {
 
 type Next = Result<Step<RegionAsk, Rest>, Halt>;
 
-fn refused(case: User32Case) -> Halt {
+fn refused(case: RegionCase) -> Halt {
     Halt::Refused(Case::from(case))
 }
 
@@ -122,26 +123,26 @@ fn absent(view: &View<'_>, hwnd: Hwnd) -> Result<Option<Answer>, Halt> {
 
 /// 領域を置けると測った形のウィンドウ: ゲストのクラスの、クライアントの外の無いウィンドウ。子は、子を切り抜く親のただ一つの見える子。
 /// 最上位で描き直すものは、見える子が無い。
-fn check(view: &View<'_>, hwnd: Hwnd, window: &Window, redraw: bool) -> Result<(), User32Case> {
+fn check(view: &View<'_>, hwnd: Hwnd, window: &Window, redraw: bool) -> Result<(), RegionCase> {
     if !view.kinds.plain(hwnd) {
-        return Err(User32Case::RegionOnSystemWindow);
+        return Err(RegionCase::RegionOnSystemWindow);
     }
     if window.window != window.client() {
-        return Err(User32Case::RegionWithFrame);
+        return Err(RegionCase::RegionWithFrame);
     }
     let visible = |child: &Hwnd| view.windows.get(child).is_some_and(Window::visible);
     match window.family {
         Family::Child { parent, .. } => {
-            let outer = view.windows.get(&parent).ok_or(User32Case::RegionOnChild)?;
+            let outer = view.windows.get(&parent).ok_or(RegionCase::RegionOnChild)?;
             let alone = outer.children.iter().all(|child| *child == hwnd || !visible(child));
             let seen = view.windows.shown(hwnd);
             if outer.style & WS_CLIPCHILDREN == 0 || !alone || !seen || window.children.iter().any(visible) {
-                return Err(User32Case::RegionOnChild);
+                return Err(RegionCase::RegionOnChild);
             }
         }
         Family::Top | Family::Owned { .. } => {
             if redraw && view.windows.shown(hwnd) && window.children.iter().any(visible) {
-                return Err(User32Case::RegionWithChildren);
+                return Err(RegionCase::RegionWithChildren);
             }
         }
     }
@@ -245,7 +246,7 @@ impl Operation for GetWindowRgn {
     fn resume(_: View<'_>, rest: Rest, copied: Option<Vec<Area>>) -> Next {
         let Rest::Got { kind } = rest else { return Err(Halt::Broken(Broken::State("GetWindowRgn の続きが違う"))) };
         if copied.is_none() {
-            return Err(refused(User32Case::RegionNotARegion));
+            return Err(refused(RegionCase::RegionNotARegion));
         }
         Ok(Step::Done(Answer::new(kind)))
     }

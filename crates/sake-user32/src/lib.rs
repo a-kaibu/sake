@@ -77,7 +77,6 @@ mod hung;
 pub mod hotkey;
 mod reparent;
 pub mod threadinfo;
-mod winrgn;
 mod words;
 pub(crate) mod wintext;
 pub mod syscolor;

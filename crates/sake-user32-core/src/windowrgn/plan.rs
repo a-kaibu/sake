@@ -8,7 +8,7 @@ use sake_gdi32_core::surface::{Area, Region};
 use sake_geom::{Point, Size};
 use sake_raster::gdi::region::{Mode, combine_scanline};
 
-use crate::cases::User32Case;
+use super::RegionCase;
 
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED と、SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE と名前の無い旗。
 const FLAGS: u32 = 0x0100_1837;
@@ -55,7 +55,7 @@ pub struct Plan {
 ///
 /// # 契約
 /// - 後: 描き直さないか見えないなら三つの領域は空。更新の領域は新しい領域の中 (空にする最上位は全体) @test(a_shrink_repaints_nothing_of_its_own) @test(an_empty_region_repaints_the_whole_window)
-pub fn plan(before: &Before) -> Result<Plan, User32Case> {
+pub fn plan(before: &Before) -> Result<Plan, RegionCase> {
     let Before { size, ref old, ref new, redraw, shown, child } = *before;
     let whole = Area::at(Point { x: 0, y: 0 }, size);
     let within = |shape: &Option<Region>| match shape {
@@ -64,7 +64,7 @@ pub fn plan(before: &Before) -> Result<Plan, User32Case> {
     };
     let (old, new) = (within(old), within(new));
     if child && before.new.as_ref().is_some_and(Region::is_empty) {
-        return Err(User32Case::RegionEmptyChild);
+        return Err(RegionCase::RegionEmptyChild);
     }
     let asked = if redraw { FLAGS } else { FLAGS | NOREDRAW };
     let placed = if shown { asked } else { FLAGS | NOREDRAW };
@@ -80,7 +80,7 @@ pub fn plan(before: &Before) -> Result<Plan, User32Case> {
     }
     if !child && new.is_empty() && !changed.is_empty() {
         if old != Region::rect(whole) {
-            return Err(User32Case::RegionEmptiedPart);
+            return Err(RegionCase::RegionEmptiedPart);
         }
         plan.frame = changed;
         plan.update = Region::rect(whole);
@@ -111,14 +111,14 @@ mod tests {
         assert!(top.frame.is_empty() && top.update.is_empty() && top.parent.is_empty());
         let child = plan(&shown(None, Some(part(0, 0, 30, 20)), true)).unwrap();
         assert!(child.frame.is_empty() && child.update.is_empty() && !child.parent.is_empty());
-        assert_eq!(plan(&shown(None, Some(part(0, 0, 0, 0)), true)), Err(User32Case::RegionEmptyChild));
+        assert_eq!(plan(&shown(None, Some(part(0, 0, 0, 0)), true)), Err(RegionCase::RegionEmptyChild));
     }
 
     #[test]
     fn an_empty_region_repaints_the_whole_window() {
         let emptied = plan(&shown(None, Some(Region::default()), false)).unwrap();
         assert_eq!((emptied.frame, emptied.update), (part(0, 0, 200, 150), part(0, 0, 200, 150)));
-        assert_eq!(plan(&shown(Some(part(0, 0, 5, 5)), Some(Region::default()), false)), Err(User32Case::RegionEmptiedPart));
+        assert_eq!(plan(&shown(Some(part(0, 0, 5, 5)), Some(Region::default()), false)), Err(RegionCase::RegionEmptiedPart));
     }
 
     #[test]

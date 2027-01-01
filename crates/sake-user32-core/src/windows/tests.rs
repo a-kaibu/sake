@@ -109,8 +109,8 @@ proptest! {
                 for inside in shaped.iter().flat_map(Region::areas) {
                     let point = Point { x: inside.left, y: inside.top };
                     let own_has = windows.shape(hwnd).is_none_or(|shape| {
-                        let (own, client) = (window.map(|window| window.window), window.map(|window| window.client()));
-                        let shift = own.zip(client).map(|(own, client)| (i64::from(client.left) - i64::from(own.left), i64::from(client.top) - i64::from(own.top)));
+                        let (own, client) = (window.map(|window| window.window), window.map(crate::window::Window::client));
+                        let shift = own.zip(client).map(|(own, client)| (i64::from(client.left).saturating_sub(own.left.into()), i64::from(client.top).saturating_sub(own.top.into())));
                         shift.is_some_and(|(x, y)| shape.contains(Point { x: point.x.saturating_add(x), y: point.y.saturating_add(y) }))
                     });
                     prop_assert!(own_has);
