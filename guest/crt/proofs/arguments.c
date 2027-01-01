@@ -275,6 +275,12 @@ void msvcrt_other_refuses(void) {
     REFUSED(_beginthreadex(NULL, nondet_dword(), NULL, NULL, nondet_dword(), NULL) == (HANDLE)-1);
     REFUSED(_beginthread(NULL, nondet_dword(), NULL) == (HANDLE)-1);
     REFUSED(mktime(NULL) == -1);
+    REFUSED(_msize(NULL) == (size_t)-1);
+    REFUSED(_aligned_malloc(count, 3) == NULL);
+    REFUSED(_lfind(text, text, NULL, 1, compares) == NULL);
+    REFUSED(_lsearch(NULL, text, NULL, 1, compares) == NULL);
+    REFUSED((qsort_s(NULL, 2, 1, NULL, NULL), 1));
+    REFUSED(bsearch_s(text, text, 2, 0, NULL, NULL) == NULL);
     REFUSED(asctime(NULL) == NULL);
     REFUSED(ctime(NULL) == NULL);
     REFUSED(getenv(NULL) == NULL);
@@ -292,9 +298,9 @@ void msvcrt_other_refuses(void) {
         ANSWERS(localtime(&early) == NULL, UNTOUCHED, 0);
     }
     if ((place == NULL && count != 0) || width == 0 || compare == NULL) {
-        REFUSED(nothing_to_sort(place, count, width, compare) == 1);
+        REFUSED(nothing_to_sort(place, count, width, compare != NULL) == 1);
     } else {
-        PASSES(nothing_to_sort(place, count, width, compare) == (count < 2));
+        PASSES(nothing_to_sort(place, count, width, compare != NULL) == (count < 2));
     }
     REFUSED((qsort(NULL, 2, 1, compares), 1));
     REFUSED((qsort(text, 2, 0, compares), 1));

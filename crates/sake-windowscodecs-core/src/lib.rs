@@ -16,6 +16,7 @@ pub mod cases;
 pub mod color;
 pub mod converting;
 pub mod decoder;
+pub mod encoder;
 pub mod factory;
 pub mod foreign;
 pub mod format;

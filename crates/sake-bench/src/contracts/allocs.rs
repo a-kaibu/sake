@@ -38,7 +38,7 @@ pub const PER_ITERATION: [u16; 13] = [
     1,  // SetFilePointer と ReadFile (ホストが返す内容の置き場)
     1,  // BitBlt と PatBlt (転送元の画素の置き場)
     0,  // GetFileAttributesA と CreateFileA と CloseHandle
-    4,  // GetModuleHandleA と GetProcAddress (名前の読み出し 2、比べる名前、DLL の名前)
+    2,  // GetModuleHandleA と GetProcAddress (GetProcAddress が読む名前と DLL の名前)
 ];
 
 /// 回数とともに増える確保のうち、回数によらないと見なす数 (表や列が伸びるときの取り直し)。一回ごとに一つ

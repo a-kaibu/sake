@@ -13,7 +13,7 @@ use super::answers::Nested;
 use super::vectored::List;
 
 /// 連なりの終わりの印 (EXCEPTION_CHAIN_END)。
-pub(super) const NO_HANDLER: u32 = 0xFFFF_FFFF;
+pub(crate) const NO_HANDLER: u32 = 0xFFFF_FFFF;
 /// スレッド環境の、連なりの先頭の欄と、スタックの範囲の欄 (StackBase と StackLimit の二つの語)。
 const EXCEPTION_LIST: u32 = 0;
 const STACK: u32 = 4;
@@ -133,12 +133,12 @@ pub trait Delivering: Memory {
 }
 
 /// 配送の途中で起きてはならないこと `what`。
-pub(super) const fn broken(what: &'static str) -> Halt {
+pub(crate) const fn broken(what: &'static str) -> Halt {
     Halt::Broken(Broken::State(what))
 }
 
 /// 必ず触れられる所の読み書き。触れられなければ、障害 `what` にする。
-pub(super) fn surely<T>(result: Result<T, Halt>, what: &'static str) -> Result<T, Halt> {
+pub(crate) fn surely<T>(result: Result<T, Halt>, what: &'static str) -> Result<T, Halt> {
     result.or_fault()?.map_err(|_| broken(what))
 }
 

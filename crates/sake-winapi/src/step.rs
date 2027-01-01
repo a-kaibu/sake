@@ -138,6 +138,15 @@ pub enum Halt {
     Broken(Broken),
 }
 
+/// 訳をそのまま書く。試験は、止まらないはずの関数を `?` で呼べる。
+impl core::fmt::Display for Halt {
+    fn fmt(&self, out: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(out, "{self:?}")
+    }
+}
+
+impl core::error::Error for Halt {}
+
 impl From<kome::Error> for Halt {
     fn from(error: kome::Error) -> Self {
         match error {

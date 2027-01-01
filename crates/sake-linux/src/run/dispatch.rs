@@ -8,6 +8,7 @@ use sake_mem::guest::len64;
 use sake_files::store::Store;
 use sake_files::Told;
 use crate::abi::Abi;
+use crate::calls::timer::{moment, ringing};
 use crate::calls::{self, Kind, Interruption, Request, SchedulerCall, Service, Sharing};
 use crate::disk::Disk;
 use sake_linux_core::system::Passed;
@@ -43,11 +44,13 @@ impl<M: Machine> Processes<M> {
         }
         // (呼んでいるプロセスは、表から外れている。残っているシグナルがあれば、ホストでは待たずに中断を調べる)
         // (タイマーが掛かっていれば、待つ呼び出しは SIGALRM で中断できるように外で待つ)
-        let others = self.tasks.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || options.yields;
+        let others = self.tasks.alive().is_some() || task.signals.any_pending(&task.process.handlers) || task.process.timer.deadline().is_some() || ringing(host, &disk.files).is_some() || options.yields;
         // (呼び出しの中でホストの時刻を待つのは、他に進むプロセスの無いときだけ。その前までは、呼んだプロセスも動いていた)
         let (now, active) = (host.now().nanos(), self.active().saturating_add(1));
         self.seconds = calls::since_1970(host.wall()).seconds;
         self.load.advance(Passed { now, active });
+        // (記述子のタイマーは、呼び出しの見る前に時刻を数える)
+        disk.files.pass_alarms(moment(host));
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
             && let Some((told @ (Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::IdMap(..) | Told::Fixed(_)), at)) = disk.files.told_read(source)

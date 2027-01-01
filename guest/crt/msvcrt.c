@@ -52,6 +52,7 @@ int _fltused = 0;
 #include "msvcrt/time.c"
 #include "msvcrt/strftime.c"
 #include "msvcrt/clock.c"
+#include "msvcrt/bytes_moves.c"
 #include "msvcrt/math.c"
 #include "msvcrt/folder.c"
 #include "msvcrt/files.c"

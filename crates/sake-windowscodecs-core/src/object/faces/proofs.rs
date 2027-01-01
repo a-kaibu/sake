@@ -5,9 +5,12 @@ use crate::scaling::State;
 use crate::turning::Turning;
 
 /// 作ったときの面と、その IID。
-const MAIN: [(Face, [u8; 16]); 13] = [
+const MAIN: [(Face, [u8; 16]); 16] = [
     (Face::Factory, IID_FACTORY),
     (Face::Palette, IID_PALETTE),
+    (Face::Encoder, IID_ENCODER),
+    (Face::EncodeFrame, IID_ENCODE_FRAME),
+    (Face::Options, IID_OPTIONS),
     (Face::ColorContext, IID_COLOR),
     (Face::Bitmap, IID_BITMAP),
     (Face::Lock, IID_LOCK),

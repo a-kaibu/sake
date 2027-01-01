@@ -38,14 +38,18 @@ const fn interface_of(thing: Thing) -> &'static Interface {
         Thing::Store => &vtables::IPROPERTYSTORE,
         Thing::Client => &vtables::IAUDIOCLIENT,
         Thing::Render(_) => &vtables::IAUDIORENDERCLIENT,
+        Thing::Clock(_) => &vtables::IAUDIOCLOCK,
+        Thing::Simple(_) => &vtables::ISIMPLEAUDIOVOLUME,
+        Thing::Levels(_) => &vtables::IAUDIOSTREAMVOLUME,
     }
 }
 
-/// 種類ごとの、もう一つのポインタの仮想関数の表 (終端は IMMEndpoint、他は IUnknown)。
-const fn second_interface_of(thing: Thing) -> &'static Interface {
-    match thing {
-        Thing::Device(_) => &vtables::IMMENDPOINT,
-        Thing::Enumerator | Thing::Collection(_) | Thing::Store | Thing::Client | Thing::Render(_) => &vtables::IUNKNOWN,
+/// 種類ごとの、主なポインタの他の面の仮想関数の表 (終端は IMMEndpoint、時計の三つ目は IAudioClock2、他は IUnknown)。
+const fn other_interface_of(thing: Thing, face: Face) -> &'static Interface {
+    match (thing, face) {
+        (Thing::Device(_), _) => &vtables::IMMENDPOINT,
+        (Thing::Clock(_), Face::Third) => &vtables::IAUDIOCLOCK2,
+        _ => &vtables::IUNKNOWN,
     }
 }
 

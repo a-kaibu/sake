@@ -13,7 +13,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::answers::{View, empty_name_handle};
 use crate::cases::RegistryCase;
-use crate::keys::{Form, Keys, Opened, Stop, finish, refused};
+use crate::keys::{Need, Form, Keys, Opened, Stop, finish, refused};
 use crate::names::{BACKSLASH, Spelling, walk};
 use crate::tree::{Node, Root};
 
@@ -28,16 +28,13 @@ impl Keys<'_> {
         }
     }
 
-    /// 引数のキー。キーでないハンドルは受け取り先を NULL にして ERROR_INVALID_HANDLE。
+    /// 引数のキー。使えないハンドルは受け取り先を NULL にして [`Unusable::error`](crate::keys::Unusable::error)。
     pub(crate) fn opened_into(&mut self, key: Hkey, result: HandleOut) -> Result<Opened, Stop> {
-        self.resolve(key)?.ok_or_else(|| self.cleared(result, WinError::INVALID_HANDLE))
+        self.lookup(key, Need::Nothing)?.map_err(|unusable| self.cleared(result, unusable.error()))
     }
 
-    /// 値を読む、開いたキーの下の副キー `name`。副キーが空なら値を読む権利の無いハンドルは ERROR_ACCESS_DENIED、無ければ ERROR_FILE_NOT_FOUND。
-    pub(crate) fn below(&self, Opened { id, rights }: Opened, name: &[u16]) -> Result<&Node, Stop> {
-        if name.is_empty() && !rights.query() {
-            return Err(Stop::Told(WinError::ACCESS_DENIED));
-        }
+    /// 値を読む、開いたキーの下の副キー `name`。無ければ ERROR_FILE_NOT_FOUND。
+    pub(crate) fn below(&self, Opened { id, .. }: Opened, name: &[u16]) -> Result<&Node, Stop> {
         let id = walk(self.registry, id, name, Spelling::Open)?.ok_or(Stop::Told(WinError::FILE_NOT_FOUND))?;
         Ok(self.node(id)?)
     }
@@ -93,7 +90,7 @@ fn open_ex(keys: &mut Keys<'_>, chars: Encoding, (key, name, options, access, re
 ///
 /// # 契約
 /// - 拒む: 読めない名前、[`walk`] の拒む名前、書けない受け取り先
-/// - 後: 空か NULL の名前は、渡されたハンドルをそのまま `*result` に書く。他は [`reg_open_key_ex`] と同じ
+/// - 後: 空か NULL の名前は、渡されたハンドル (消したキーのものも) をそのまま `*result` に書く。他は [`reg_open_key_ex`] と同じ
 ///   @test(a_created_key_opens_by_any_spelling) @test(sake::guests regopen::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -106,9 +103,9 @@ pub fn reg_open_key<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va, HandleOut)) ->
 /// [`reg_open_key`] の中身。
 fn open(keys: &mut Keys<'_>, chars: Encoding, (key, name, result): (Hkey, Va, HandleOut)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
-    let from = keys.opened_into(key, result)?.id;
-    if name.is_empty() {
+    if name.is_empty() && keys.is_key(key)? {
         return Ok(keys.put_handle(result, key.0)?);
     }
+    let from = keys.opened_into(key, result)?.id;
     keys.open_named(from, &name, (AccessMask(MAXIMUM_ALLOWED), result))
 }
