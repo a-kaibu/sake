@@ -319,6 +319,8 @@ static void rest(void) {
 static void mixed(void) {
     static const unsigned char iv[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     static const DWORD cfb = 4, ecb = 2;
+    static const DWORD longer[] = {0x800du, 0x800eu};
+    int i;
     unsigned char data[64], value[32];
     DWORD size;
     HCRYPT hash = 0;
@@ -389,6 +391,21 @@ static void mixed(void) {
     put("\r\n");
     CryptDestroyHash(hash);
     CryptDestroyKey(key);
+
+    key = derive("export.derive", CALG_AES_256, CALG_SHA1, 1);
+    param("export.permissions", key, 6);
+    param("export.keylen", key, 9);
+    param("export.algid", key, 7);
+    CryptDestroyKey(key);
+    for (i = 0; i < 2; i++) {
+        put("long ");
+        put_hex(longer[i]);
+        put("\r\n");
+        key = derive(" derive", CALG_AES_256, longer[i], 0);
+        fill64(data);
+        encrypt(" encrypt", key, 0, 1, 20, 64, data);
+        CryptDestroyKey(key);
+    }
 }
 
 void entry(void) {
