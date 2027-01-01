@@ -1427,6 +1427,29 @@ static void groups_exiting(void) {
     waited(pid);
 }
 
+// 終わりの停止にいる子を残して、追う側が終わる。
+static void exit_orphaned(void) {
+    for (int killing = 0; killing < 2; killing++) {
+        int go[2];
+        call3(CALL_PIPE, (word)go, 0, 0);
+        sword pid = fork_process();
+        if (pid == 0) {
+            receive(go);
+            leave(6);
+        }
+        sword tracer = fork_process();
+        if (tracer == 0) {
+            number("seize", ptrace(SEIZE, pid, 0, TRACEEXIT));
+            if (killing) call3(CALL_KILL, (word)pid, SIGKILL, 0);
+            else send(go);
+            waited(pid);
+            leave(0);
+        }
+        waited(tracer);
+        waited(pid);
+    }
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -1434,7 +1457,7 @@ int start(word *stack) {
         { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
         { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
-        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting },
+        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries }, { "floating", floating }, { "exiting", exiting }, { "groups exiting", groups_exiting }, { "exit orphaned", exit_orphaned },
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
         if (same(scene, scenes[i].name)) scenes[i].run();
