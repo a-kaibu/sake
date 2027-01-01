@@ -136,7 +136,7 @@ bytes
   swab [badcfe..........abcdefgh]
   strnset [---defgh]
   strnset [++++++++]
-  strset [********]
+  strset [########]
 rotate
   rotl=0x12345678
   rotr=0x12345678

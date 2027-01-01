@@ -136,7 +136,7 @@ void entry(void) {
     shown("  swab", moved);
     shown("  strnset", _strnset(text, '-', 3));
     shown("  strnset", _strnset(text, '+', 40));
-    shown("  strset", _strset(text, '*'));
+    shown("  strset", _strset(text, '#'));
     put("rotate\r\n");
     for (at = 0; at < 6; at++) {
         static const int shifts[6] = {0, 1, 31, 32, 33, -1};
