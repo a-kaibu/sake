@@ -13,6 +13,7 @@ use crate::inst::Trap;
 use crate::state::{RegBits, Width};
 
 use crate::f80::low;
+use crate::sse::ssse3::ssse3;
 use crate::sse::binary::{converted, first};
 use crate::sse::lanes::{Span, bits, int, lane, lanewise, mix, move_mask, narrow_to, shift, shuffle, with_lane};
 use super::moves::masked;
@@ -169,6 +170,10 @@ impl<B: Bus> Ctx<'_, B> {
                 let (ints, results, count) = converted(kind, value, self.old.sse.mxcsr.mode());
                 self.settle(first(&results, count))?;
                 Ok(self.write_mm(dst, low(ints)))
+            }
+            Mmx::Ssse3 { op, dst, src } => {
+                let (a, b) = self.mm_pair(dst, src)?;
+                Ok(self.write_mm(dst, ssse3(op, low(a), low(b))))
             }
             Mmx::Empty => {
                 let old = self.old.fpu;

@@ -1,5 +1,6 @@
 //! 一つの描画を、頂点から画素まで動かす。
 
+use crate::shading::bias::Bias;
 use super::*;
 
 /// 三角形を描く命令。
@@ -33,6 +34,8 @@ pub struct Draw {
     pub counter: bool,
     /// 手前と奥でも切るか。
     pub clips: bool,
+    /// 深さの偏り。
+    pub bias: Bias,
     /// 色の描く先。深さだけの描画では空。
     pub colors: Vec<Coloring>,
     /// 出力の 0 番のアルファから覆いを作るか。
@@ -127,7 +130,7 @@ impl Draw {
         for [a, b, c] in self.indices.as_chunks::<3>().0 {
             // 補間しない語は、切る前の三角形の初めの頂点のもの。
             let held = vertices.held(*a);
-            for face in faces(&[vertices.corner(*a), vertices.corner(*b), vertices.corner(*c)], &self.view, self.cull, self.clips) {
+            for face in faces(&[vertices.corner(*a), vertices.corner(*b), vertices.corner(*c)], &self.view, (self.cull, self.clips, &self.bias)) {
                 act(&face, held);
             }
         }

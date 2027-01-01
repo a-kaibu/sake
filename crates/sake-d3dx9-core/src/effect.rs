@@ -8,6 +8,7 @@ pub mod image;
 pub mod lookup;
 pub mod operation;
 pub mod parse;
+mod usage;
 pub mod values;
 pub mod written;
 #[cfg(test)]
@@ -177,6 +178,12 @@ pub struct Effect {
     pub coverage: BTreeMap<u32, operation::saving::Coverage>,
     /// 持っている状態のブロックの番地。
     pub blocks: BTreeMap<operation::saving::Slot, u32>,
+    /// 確かめている途中のテクニック。
+    pub validation: Option<operation::validate::Validation>,
+    /// 確かめる前に置く頂点の宣言。
+    pub probe: Option<u32>,
+    /// パスに合わせて作った頂点の宣言。
+    pub declared: Option<u32>,
     /// 呼ぶもの (次に呼ぶ順の逆)。
     pub script: Vec<operation::script::Item>,
 }

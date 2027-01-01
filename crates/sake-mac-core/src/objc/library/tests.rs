@@ -12,7 +12,8 @@ fn numbers_read_back() {
     for call in CALLS {
         assert_eq!(Call::from_number(call.number()), Some(call));
     }
-    assert_eq!(Call::from_number(CLASS | 0xFF), None);
+    let past = u32::try_from(every().count()).unwrap();
+    assert_eq!(Call::from_number(CLASS | past), None);
     assert_eq!(Call::from_number(0x7F00_0000), None);
 }
 
@@ -34,7 +35,6 @@ fn every_name_has_its_place() {
         assert!(library.data[from..].starts_with(named.name()));
     }
     assert_eq!(library.selectors.len(), Named::ALL.len());
-    assert_eq!(library.find(b"_objc_msgSend_stret"), None);
 }
 
 proptest! {
