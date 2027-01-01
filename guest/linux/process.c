@@ -5566,6 +5566,8 @@ int start(word *stack) {
     else if (same(scene, "route_tables")) route_tables();
     else if (same(scene, "interface_requests")) interface_requests();
     else if (same(scene, "rings")) rings();
+    else if (same(scene, "ring_moves")) ring_moves();
+    else if (same(scene, "ring_blocks")) ring_blocks();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();
