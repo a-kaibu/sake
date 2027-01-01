@@ -145,8 +145,7 @@ const fn crossed<T>() -> Result<T, Halt> {
 }
 
 /// 続きを進める。
-fn resumed(mut desk: Desk<'_>, next: Next, reply: MciReply) -> Move {
-    let desk = &mut desk;
+fn resumed(desk: &mut Desk<'_>, next: Next, reply: MciReply) -> Move {
     match (next, reply) {
         (Next::Kind(call), MciReply::Text(kind)) => command::kind_known(call, Some(kind)),
         (Next::File(call, kind), MciReply::Text(file)) => command::file_known(desk, call, kind, file),

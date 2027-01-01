@@ -55,16 +55,16 @@ proptest! {
         let first = wave::wait(&mut held.desk(&mut memory), id, Waited::Answer);
         let matched1 = matches!(first, Ok(Step::Ask(MciAsk::NewSignal, Next::Signalled { .. })));
         prop_assert!(matched1);
-        let made = resumed(held.desk(&mut memory), Next::Signalled { id, then: Waited::Answer }, MciReply::Signal(signal));
+        let made = resumed(&mut held.desk(&mut memory), Next::Signalled { id, then: Waited::Answer }, MciReply::Signal(signal));
         let matched2 = matches!(made, Ok(Step::Ask(MciAsk::Wait(_), Next::Woken(Waited::Answer))));
         prop_assert!(matched2);
         let again = wave::wait(&mut held.desk(&mut memory), id, Waited::Answer);
         let matched3 = matches!(again, Ok(Step::Ask(MciAsk::Reset(_), Next::Lowered { .. })));
         prop_assert!(matched3);
-        let woken = resumed(held.desk(&mut memory), Next::Woken(Waited::Answer), MciReply::Woken(Woken::Signaled(0)));
+        let woken = resumed(&mut held.desk(&mut memory), Next::Woken(Waited::Answer), MciReply::Woken(Woken::Signaled(0)));
         let matched4 = matches!(woken, Ok(Step::Done(_)));
         prop_assert!(matched4);
-        let crossed = resumed(held.desk(&mut memory), Next::Woken(Waited::Answer), MciReply::Done);
+        let crossed = resumed(&mut held.desk(&mut memory), Next::Woken(Waited::Answer), MciReply::Done);
         prop_assert!(crossed.is_err());
         prop_assert!(wave::wait(&mut held.desk(&mut memory), id.wrapping_add(1), Waited::Answer).is_err());
     }

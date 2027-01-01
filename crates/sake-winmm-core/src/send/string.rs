@@ -144,8 +144,8 @@ macro_rules! send_string {
                 send($chars, args)
             }
 
-            fn resume(state: Desk<'_>, next: Next, reply: MciReply) -> Move {
-                resumed(state, next, reply)
+            fn resume(mut state: Desk<'_>, next: Next, reply: MciReply) -> Move {
+                resumed(&mut state, next, reply)
             }
         }
     };

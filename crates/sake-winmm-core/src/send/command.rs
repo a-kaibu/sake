@@ -29,8 +29,7 @@ const MPEGVIDEO: &str = "mpegvideo";
 type Args = (DeviceNumber, MessageNumber, SizeT, MciParamsAt);
 
 /// 構造体の命令を始める。
-fn send(mut desk: Desk<'_>, chars: Chars, (id, message, flags, param): Args) -> Move {
-    let desk = &mut desk;
+fn send(desk: &mut Desk<'_>, chars: Chars, (id, message, flags, param): Args) -> Move {
     // fdwCommand は番地の幅。定義された旗はどれも下の 32 ビットにある。
     let flags = u32::try_from(flags.0).map_err(|_| refused(MciCase::UnmeasuredMciFlags))?;
     let params = Params { width: param.width(), at: sake_winapi::guest::Va::new(param.at().get()) };
@@ -125,12 +124,12 @@ macro_rules! send_command {
             type Ask = MciAsk;
             type Next = Next;
 
-            fn start(state: Desk<'_>, args: Args) -> Move {
-                send(state, $chars, args)
+            fn start(mut state: Desk<'_>, args: Args) -> Move {
+                send(&mut state, $chars, args)
             }
 
-            fn resume(state: Desk<'_>, next: Next, reply: MciReply) -> Move {
-                resumed(state, next, reply)
+            fn resume(mut state: Desk<'_>, next: Next, reply: MciReply) -> Move {
+                resumed(&mut state, next, reply)
             }
         }
     };
