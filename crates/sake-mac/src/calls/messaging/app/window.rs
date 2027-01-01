@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console};
 use sake_mac_core::appkit::library::{Class, Window};
-use sake_mac_core::appkit::views::{Handing, Opening};
+use sake_mac_core::appkit::views::{Content, Handing, Opening};
 use sake_x64::{Cpu, Reg};
 use super::super::Messaging;
 use crate::calls::{Service, Stop};
@@ -15,9 +15,15 @@ use super::{yes, receiver, argument, send, app};
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `NSWindow` のメソッド。
-    pub(super) fn window(&mut self, messaging: &mut Messaging, this: u64, method: Window, value: u64) -> Result<u64, Stop> {
+    pub(super) fn window(&mut self, messaging: &mut Messaging, cpu: &Cpu, method: Window) -> Result<u64, Stop> {
+        let (this, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
         match method {
-            Window::Init => {
+            Window::Init | Window::InitOnScreen => {
+                // (画面は一つで、置く画面は nil かその画面)
+                let screen = cpu.reg(Reg::R9);
+                if method == Window::InitOnScreen && screen != 0 && app(messaging)?.main_screen != Some(screen) {
+                    return Err(argument());
+                }
                 // (コードで窓を作るアプリは、`NSWindow` の下のクラスを作って `super` で初める)
                 let isa = self.pointer(this)?;
                 let window = app(messaging)?.class(Class::Window)?;
@@ -70,6 +76,25 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 if app(messaging)?.lifecycle.ran() {
                     return Err(receiver());
                 }
+                Ok(0)
+            }
+            Window::SetContentView => {
+                Self::shown(messaging, this)?;
+                let old = app(messaging)?.screen.set_content(Content { window: this, view: value }).ok_or_else(argument)?;
+                // (窓は中身の部品を持つ)
+                messaging.objects.retain(value);
+                messaging.objects.autorelease(old);
+                Ok(0)
+            }
+            Window::Level => Ok(Self::shown(messaging, this)?.level.cast_unsigned()),
+            Window::SetLevel => {
+                Self::shown(messaging, this)?.level = value.cast_signed();
+                Ok(0)
+            }
+            Window::CanBecomeKey => Ok(u64::from(Self::shown(messaging, this)?.keyable)),
+            // (画面の木にも位置と大きさは無く、描くものも無いので、描き直しと枠の変更で変わるものは無い)
+            Window::Display | Window::SetFrameAnimated => {
+                Self::shown(messaging, this)?;
                 Ok(0)
             }
             Window::MakeFirstResponder => {

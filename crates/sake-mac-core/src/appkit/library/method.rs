@@ -28,6 +28,8 @@ pub enum Method {
     Array(Array),
     /// `NSScreen` のメソッド。
     Screen(ScreenMethod),
+    /// `NSText` と `NSTextView`。
+    Text(super::TextMethod),
     /// 部品を作るクラスのメソッド。
     Factory(Factory),
     /// `NSFont` のメソッド。
@@ -58,7 +60,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 225] = [
+    pub const ALL: [Self; 239] = [
         Self::Events(EventMethod::Next),
         Self::Events(EventMethod::UpdateWindows),
         Self::Events(EventMethod::Type),
@@ -170,6 +172,20 @@ impl Method {
         Self::Screen(ScreenMethod::Frame),
         Self::Screen(ScreenMethod::Visible),
         Self::Screen(ScreenMethod::Scale),
+        Self::Window(Window::InitOnScreen),
+        Self::Window(Window::SetContentView),
+        Self::Window(Window::Level),
+        Self::Window(Window::SetLevel),
+        Self::Window(Window::CanBecomeKey),
+        Self::Window(Window::Display),
+        Self::Window(Window::SetFrameAnimated),
+        Self::Text(super::TextMethod::String),
+        Self::Text(super::TextMethod::DrawsBackground),
+        Self::Text(super::TextMethod::SetDrawsBackground),
+        Self::Text(super::TextMethod::IsEditable),
+        Self::Text(super::TextMethod::IsSelectable),
+        Self::Text(super::TextMethod::Insert),
+        Self::View(View::SetBounds),
         Self::Alert(AlertMethod::SetMessage),
         Self::Alert(AlertMethod::Message),
         Self::Alert(AlertMethod::SetInformative),

@@ -138,6 +138,37 @@ pub enum Window {
     IsMain,
     /// `-makeFirstResponder:`
     MakeFirstResponder,
+    /// `-initWithContentRect:styleMask:backing:defer:screen:`
+    InitOnScreen,
+    /// `-setContentView:`
+    SetContentView,
+    /// `-level`
+    Level,
+    /// `-setLevel:`
+    SetLevel,
+    /// `-canBecomeKeyWindow`
+    CanBecomeKey,
+    /// `-display`
+    Display,
+    /// `-setFrame:display:animate:`
+    SetFrameAnimated,
+}
+
+/// `NSText` と `NSTextView` のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextMethod {
+    /// `-[NSText string]`
+    String,
+    /// `-[NSText drawsBackground]`
+    DrawsBackground,
+    /// `-[NSText setDrawsBackground:]`
+    SetDrawsBackground,
+    /// `-[NSText isEditable]`
+    IsEditable,
+    /// `-[NSText isSelectable]`
+    IsSelectable,
+    /// `-[NSTextView insertText:]`
+    Insert,
 }
 
 /// `NSView` と下のクラスのメソッド。
@@ -169,6 +200,8 @@ pub enum View {
     TextColor,
     /// `-[NSScrollView borderType]`
     Border,
+    /// `-[NSView setBounds:]`
+    SetBounds,
 }
 
 /// 部品の持ち物を決めるメソッド。
