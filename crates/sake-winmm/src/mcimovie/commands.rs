@@ -2,6 +2,7 @@
 
 use sake_winmm_core::movie::motion::Replay;
 use sake::end::End;
+use sake_winmm_core::mci::MciCase;
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
@@ -44,7 +45,7 @@ pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, (command, flags): (
         MCI_RESUME => resume(ctx, flags, param),
         MCI_WINDOW => aim(ctx, flags, param),
         MCI_PUT => put(ctx, flags, param),
-        _ => Err(unsupported(API, WinmmCase::UnmeasuredMciCommand)),
+        _ => Err(unsupported(API, MciCase::UnmeasuredMciCommand)),
     }
 }
 
@@ -67,7 +68,7 @@ pub(super) fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) 
     let [_, target, show, _] = mciparams::read::<4>(ctx, API, param, &WINDOW)?;
     let target = Hwnd(target);
     if flags != WINDOW_FLAGS || show != 0 {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     let player = player(&mut ctx.dll_mut().movies)?;
     if player.stage.is_some() {
@@ -91,7 +92,7 @@ pub(super) fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) 
 pub(super) fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
     let [_, left, top, width, height] = mciparams::read::<5>(ctx, API, param, &RECTANGLE)?;
     if flags != PUT_FLAGS {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     let player = player(&mut ctx.dll_mut().movies)?;
     let size = player.movie.size();
@@ -109,7 +110,7 @@ pub(super) fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) 
 pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
     let [callback, from, _] = mciparams::read::<3>(ctx, API, param, &PLAY)?;
     if flags & !(MCI_NOTIFY | MCI_FROM) != 0 || (flags & MCI_FROM != 0 && from != 0) {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     advance(ctx)?;
     let asked = Replay { from: flags & MCI_FROM != 0, notify: flags & MCI_NOTIFY != 0 };
@@ -134,7 +135,7 @@ fn proceed(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Stage, End> {
 fn transport(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<u32, End> {
     let [callback] = mciparams::read::<1>(ctx, API, param, &GENERIC)?;
     if flags & !(MCI_NOTIFY | MCI_WAIT) != 0 || flags == MCI_NOTIFY | MCI_WAIT {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     advance(ctx)?;
     Ok(callback)
@@ -180,7 +181,7 @@ pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsA
 pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
     let [callback] = mciparams::read::<1>(ctx, API, param, &GENERIC)?;
     if flags != MCI_NOTIFY && flags != MCI_WAIT {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     advance(ctx)?;
     let notify = (flags == MCI_NOTIFY).then_some(Hwnd(callback));
