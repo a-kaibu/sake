@@ -18499,6 +18499,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "shprepare"
+about = "SHPathPrepareForWriteA の旗と持ち主のゲスト (`guest/shprepare.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shprepare"
+about = "SHPathPrepareForWriteA の旗と持ち主のx64 のゲスト (`guest/shprepare.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
