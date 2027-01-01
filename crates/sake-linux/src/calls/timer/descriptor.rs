@@ -5,7 +5,6 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Arming, Due, Files, Moment, Remaining, Timeline};
 use sake_guestmem::region::Region;
-use sake_linux_core::time::span;
 use sake_linux_core::timer::Setting;
 
 use crate::calls::time::{Shape, since_1970};
@@ -64,14 +63,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: タイマーは頼みの通りで、`old` には前の残り @test(descriptor_timers_match_linux)
     /// - 失敗: 変えうる self.disk — `old` を書けない番地なら、掛け直した後で EFAULT
     pub(super) fn arm_descriptor_timer(&mut self, fd: i32, flags: u32, (new, old): (Address, Address), shape: Shape) -> Result<u64, Failure> {
-        let size = shape.size(self.abi);
-        let Some(bytes) = self.given(new, size.saturating_add(size))? else { return Err(Errno::BadAddress.into()) };
+        let Some(Setting { value, every }) = self.given_spec(new, shape)? else { return Err(Errno::BadAddress.into()) };
         if flags & !(ABSOLUTE | CANCEL_ON_SET) != 0 {
             return Err(Errno::Invalid.into());
         }
-        let (every, value) = bytes.split_at_checked(size).ok_or(Errno::BadAddress)?;
-        let every = span(shape.pair(self.abi, every))?;
-        let value = span(shape.pair(self.abi, value))?;
         let due = match value {
             0 => Due::Never,
             at if flags & ABSOLUTE != 0 => Due::At(at),

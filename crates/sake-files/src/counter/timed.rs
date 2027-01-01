@@ -65,7 +65,10 @@ impl<S: Store> Files<S> {
             if let Counter::Alarm(alarm) = counter
                 && let Some(at) = alarm.deadline(now)
             {
-                next = Some(next.map_or(at, |earlier| earlier.min(at)));
+                next = match next {
+                    Some(earlier) if earlier <= at => Some(earlier),
+                    Some(_) | None => Some(at),
+                };
             }
         }
         next

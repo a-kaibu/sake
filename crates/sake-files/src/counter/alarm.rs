@@ -92,7 +92,11 @@ impl Alarm {
     /// 次の時刻までの残り。
     pub(crate) fn remaining(mut self, now: Moment) -> Remaining {
         self.pass(now);
-        let value = self.next.map_or(0, |(timeline, at)| at.saturating_sub(now.on(timeline)));
+        // (掛かっていなければ残りは 0)
+        let value = match self.next {
+            Some((timeline, at)) => at.saturating_sub(now.on(timeline)),
+            None => 0,
+        };
         Remaining { value, every: self.every }
     }
 
