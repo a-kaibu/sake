@@ -44,6 +44,8 @@ pub enum Case {
     Poll,
     /// 確かめていない `qsort` の形 (大きすぎる要素や個数)。
     Sort,
+    /// 確かめていない形の巻き戻し。
+    Unwind,
     /// macOS の答えを作る計算を特定できていない数学関数。
     Math,
     /// 覚えていない semaphore か、壁時計の `dispatch_time_t`。

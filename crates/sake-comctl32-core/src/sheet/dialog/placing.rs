@@ -44,7 +44,7 @@ fn client(frame: Frame) -> layout::Extent {
 
 /// タブのシートの置き場。
 fn plan(frame: Frame) -> layout::Sheet {
-    layout::sheet(frame.template, layout::Shown { apply: frame.sheet.apply, help: frame.sheet.help })
+    layout::sheet(frame.template, layout::Shown { apply: frame.sheet.apply, help: frame.sheet.help, icons: frame.sheet.images != 0 })
 }
 
 /// ページに合わせてシートを置き直す順。

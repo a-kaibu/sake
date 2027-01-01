@@ -99,6 +99,8 @@ pub struct Timer {
     pub expiry_succeeds: bool,
     /// 成功の答えを置かない。
     pub quiet: bool,
+    /// 終われば先へ進む鎖の番号。
+    pub chain: Option<u64>,
 }
 
 impl Timer {
@@ -108,7 +110,7 @@ impl Timer {
     }
 
     const fn answer(self, result: i32) -> Completion {
-        Completion { user_data: self.user_data, result, flags: 0 }
+        Completion { user_data: self.user_data, result, flags: 0, chain: self.chain, hidden: false }
     }
 }
 
@@ -192,8 +194,9 @@ impl Timers {
         let mut answers = Vec::new();
         for (timer, result) in done {
             self.ended = self.ended.wrapping_add(1);
-            if !(timer.quiet && (result == 0 || timer.expiry_succeeds)) {
-                answers.push(timer.answer(result));
+            let hidden = timer.quiet && (result == 0 || timer.expiry_succeeds);
+            if !hidden || timer.chain.is_some() {
+                answers.push(Completion { hidden, ..timer.answer(result) });
             }
         }
         answers

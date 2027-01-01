@@ -44,6 +44,14 @@ pub enum Export {
         /// W の関数か。
         wide: bool,
     },
+    /// ImageList_Create。
+    ImageListCreate,
+    /// ImageList_ReplaceIcon。
+    ImageListAdd,
+    /// ImageList_Destroy。
+    ImageListDestroy,
+    /// DestroyIcon。
+    DestroyIcon,
     /// GetDlgItem。
     Item,
     /// MoveWindow。
@@ -111,6 +119,10 @@ impl Export {
             Self::CreateDialog { wide: true } => "CreateDialogIndirectParamW",
             Self::WindowRect => "GetWindowRect",
             Self::ClientRect => "GetClientRect",
+            Self::ImageListCreate => "ImageList_Create",
+            Self::ImageListAdd => "ImageList_ReplaceIcon",
+            Self::ImageListDestroy => "ImageList_Destroy",
+            Self::DestroyIcon => "DestroyIcon",
             Self::Item => "GetDlgItem",
             Self::LoadImage { wide: false } => "LoadImageA",
             Self::LoadImage { wide: true } => "LoadImageW",
@@ -145,7 +157,7 @@ impl Export {
     pub const fn library(self) -> Library {
         match self {
             Self::FinishDialog | Self::SheetDialog | Self::EraseAgain => Library::Sakeuser32,
-            Self::CreatePage { .. } => Library::Comctl32,
+            Self::CreatePage { .. } | Self::ImageListCreate | Self::ImageListAdd | Self::ImageListDestroy => Library::Comctl32,
             Self::FindResource { .. } | Self::SizeofResource | Self::LoadResource => Library::Kernel32,
             Self::SetWindowText { .. }
             | Self::MapDialogRect
@@ -157,6 +169,7 @@ impl Export {
             | Self::WindowRect
             | Self::ClientRect
             | Self::Item
+            | Self::DestroyIcon
             | Self::LoadImage { .. }
             | Self::Move
             | Self::Show

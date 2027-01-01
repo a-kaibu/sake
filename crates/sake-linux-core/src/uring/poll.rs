@@ -131,6 +131,8 @@ pub struct Poll {
     pub held: bool,
     /// 成功の答えを置かない。
     pub quiet: bool,
+    /// 終われば先へ進む鎖の番号。
+    pub chain: Option<u64>,
     /// 出したスレッド。終われば要求は取り消される。
     pub thread: u32,
     /// 使えるようになったら行う操作。
@@ -154,7 +156,7 @@ impl Poll {
             Some(Then { done: done @ 1.., .. }) => done.cast_signed(),
             Some(_) | None => Errno::Canceled.number().cast_signed().wrapping_neg(),
         };
-        Completion { user_data: self.user_data, result, flags: 0 }
+        Completion { user_data: self.user_data, result, flags: 0, chain: self.chain, hidden: false }
     }
 }
 
@@ -226,8 +228,8 @@ impl Polls {
             let happened = ready(poll)?;
             if happened != 0 {
                 let poll = self.0.remove(at);
-                let answer = Completion { user_data: poll.user_data, result: happened.into(), flags: 0 };
-                fired.push((poll, (!poll.quiet).then_some(answer)));
+                let answer = Completion { user_data: poll.user_data, result: happened.into(), flags: 0, chain: poll.chain, hidden: poll.quiet };
+                fired.push((poll, (!poll.quiet || poll.chain.is_some()).then_some(answer)));
             }
         }
         Ok(fired)

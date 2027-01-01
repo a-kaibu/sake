@@ -1,7 +1,6 @@
 //! タブの状態 ([`super`])。
 
 use sake_save::Save;
-use sake_num::{Absent, OrAbsent};
 use sake_user32_core::tab::{Choice, selection_after_delete, selection_after_insert};
 
 use super::owner::Owner;
@@ -38,6 +37,10 @@ pub struct Tab {
     pub(super) owner: Option<Owner>,
     /// TCM_SETTOOLTIPS で覚えたツールチップ (0 は無い)。
     pub(super) tooltips: u32,
+    /// TCM_SETIMAGELIST で受けた像の一覧 (0 は無い)。
+    pub(super) images: u32,
+    /// 像の一覧の像の幅と高さ (一覧が無ければ `None`)。
+    pub(super) icon: Option<(u32, u32)>,
     /// 最後に描いた見出しの長方形 (クライアント)。描いた後で見出しかフォントが替われば空。
     drawn: Vec<[i32; 4]>,
 }
@@ -89,9 +92,9 @@ impl Tab {
 
     /// [`TCM_GETTOOLTIPS`] は覚えた値、[`TCM_SETTOOLTIPS`] は `value` を覚えて、前の値でなく 0 (guest/tooltip.golden)。TCM_GETIMAGELIST は
     /// 覚えた像の一覧で、受けていないタブは 0 (guest/sheeticon.golden の list none)。
-    pub(super) fn reference(&mut self, message: u32, value: u32) -> u32 {
+    pub(super) const fn reference(&mut self, message: u32, value: u32) -> u32 {
         if message == TCM_GETIMAGELIST {
-            return self.owner.map(|owner| owner.images).absent(Absent::Omitted, 0);
+            return self.images;
         }
         if message == TCM_SETTOOLTIPS {
             self.tooltips = value;

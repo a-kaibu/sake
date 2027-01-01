@@ -1,6 +1,6 @@
 //! 偽の kome と偽のメモリを持つプロセス。
 
-use kome::{ProcessId, Prot, Resource};
+use kome::{BackingId, ProcessId, Prot, Resource};
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::{Access, Cause, MemFault, Memory, Va};
 use sake_winapi::step::Halt;
@@ -10,6 +10,7 @@ use sake_mem::guest::host_len;
 use crate::memory::regions::Region;
 use crate::memory::space::tests::fake::Fake;
 use crate::memory::space::{Mapped, Mapper};
+use crate::memory::views::Source;
 
 const PAGE: u32 = 0x1000;
 
@@ -89,6 +90,18 @@ impl Mapper for Machine {
 
     fn protect(&mut self, region: Region, prot: Prot) -> Result<Result<(), Resource>, Halt> {
         self.kernel.protect(region, prot)
+    }
+
+    fn show(&mut self, process: ProcessId, region: Region, source: Source, prot: Prot) -> Result<Result<(), Resource>, Halt> {
+        self.kernel.show(process, region, source, prot)
+    }
+
+    fn uncover(&mut self, process: ProcessId, region: Region) -> Result<(), Halt> {
+        self.kernel.uncover(process, region)
+    }
+
+    fn shown(&mut self, page: u32) -> Result<Option<BackingId>, Halt> {
+        self.kernel.shown(page)
     }
 
     fn unwritten(&mut self, at: u32, end: u32) -> (bool, u32) {

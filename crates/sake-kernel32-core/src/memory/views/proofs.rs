@@ -1,9 +1,9 @@
 //! 見え方のページの権限の指定 (`reprotect`・`commit_protect`) の、全ての値についての性質。Windows 実機との照合は
 //! guest/filemap.c・guest/filemap2.c の縦断試験。
 
-use super::{Found, Reprotect, Unmap, commit_protect, flushable, reprotect, unmap_answer, view_free};
-use crate::win::error::WinError;
-use crate::win::kernel32::mapping::{SectionProtect, ViewKind};
+use super::rules::{Found, Reprotect, Unmap, commit_protect, flushable, reprotect, unmap_answer, view_free};
+use sake_winapi::error::WinError;
+use crate::sync::{SectionProtect, ViewKind};
 
 /// 書くまで共有の見え方の写していないページは書ける権限にならず、確定も VirtualProtect も実行を足さない。
 #[kani::proof]

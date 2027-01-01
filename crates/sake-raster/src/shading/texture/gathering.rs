@@ -92,7 +92,7 @@ mod tests {
         #[test]
         fn only_unorm_depths_bound_the_reference(reference in -4.0f32..4.0, unorm in any::<bool>()) {
             let texels = Texels::Wide(if unorm { Wide::Word1 } else { Wide::Single1 });
-            let texture = Texture { memory: Contents::default(), texels, surfaces: Surfaces::Layers(Vec::new()), truncates: false };
+            let texture = Texture { memory: Contents::default(), texels, surfaces: Surfaces::Layers(Vec::new()), truncates: false, line: false };
             let wanted = if unorm { reference.clamp(0.0, 1.0) } else { reference };
             prop_assert_eq!(texture.bounded(reference).to_bits(), wanted.to_bits());
         }

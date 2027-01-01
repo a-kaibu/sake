@@ -87,6 +87,15 @@ impl Table {
     }
 }
 
+/// SetClientProperties で据えた性質。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub struct Chosen {
+    /// AUDIO_STREAM_CATEGORY。
+    pub category: u32,
+    /// AUDCLNT_STREAMOPTIONS。
+    pub options: u32,
+}
+
 /// 一つのクライアントの知らせのスレッド。
 #[derive(Debug, Save)]
 pub struct Pacer {
@@ -118,6 +127,8 @@ pub struct Audio {
     pub things: Table,
     /// もう一つのポインタから主なポインタへ。
     pub seconds: BTreeMap<u32, u32>,
+    /// クライアントから、SetClientProperties で据えた性質へ (据えていないものは無い)。
+    pub chosen: BTreeMap<u32, Chosen>,
     /// クライアントから、用意した流れへ。
     pub streams: BTreeMap<u32, Stream>,
     /// 知らせのスレッドから、その知らせへ。

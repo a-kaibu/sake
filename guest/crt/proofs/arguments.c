@@ -24,6 +24,7 @@
 #include "../msvcrt/locale.c"
 #include "../msvcrt/signal.c"
 #include "../msvcrt/time.c"
+#include "../msvcrt/clock.c"
 #include "../msvcrt/folder.c"
 
 DWORD nondet_dword(void);
@@ -273,6 +274,9 @@ void msvcrt_other_refuses(void) {
     long early = nondet_long();
     REFUSED(_beginthreadex(NULL, nondet_dword(), NULL, NULL, nondet_dword(), NULL) == (HANDLE)-1);
     REFUSED(_beginthread(NULL, nondet_dword(), NULL) == (HANDLE)-1);
+    REFUSED(mktime(NULL) == -1);
+    REFUSED(asctime(NULL) == NULL);
+    REFUSED(ctime(NULL) == NULL);
     REFUSED(getenv(NULL) == NULL);
     REFUSED(_wgetenv(NULL) == NULL);
     REFUSED(_putenv(NULL) == -1);

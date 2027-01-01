@@ -100,7 +100,7 @@ fn a_shader_runs_every_lane() {
 /// 2×1 と 1×1 の二段の、赤が 0・200 と 100 のテクスチャ。
 fn ramp() -> (Texture, Vec<u8>) {
     let bytes = vec![0, 0, 0, 255, 200, 0, 0, 255, 100, 0, 0, 255];
-    (Texture { memory: Contents::of(bytes.clone()), texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![vec![surface(2, 1), Slab { offset: 8, ..surface(1, 1) }]]), truncates: false }, bytes)
+    (Texture { memory: Contents::of(bytes.clone()), texels: Texels::Octets(Octets::Rgba), surfaces: Surfaces::Layers(vec![vec![surface(2, 1), Slab { offset: 8, ..surface(1, 1) }]]), truncates: false, line: false }, bytes)
 }
 
 /// 座標 `u` と段 `lod` の標本の赤。
@@ -145,7 +145,7 @@ fn packed_texels_are_read_from_their_blocks() {
         let [near, far] = alphas;
         let bytes = [near, first.to_vec(), far, second.to_vec()].concat();
         let level = Slab { offset: 0, row: bytes.len() / 2, width: 4, height: 8 };
-        let texture = Texture { memory: Contents::of(bytes.clone()), texels: Texels::Packed(kind), surfaces: Surfaces::Layers(vec![vec![level]]), truncates: false };
+        let texture = Texture { memory: Contents::of(bytes.clone()), texels: Texels::Packed(kind), surfaces: Surfaces::Layers(vec![vec![level]]), truncates: false, line: false };
         [(0, 0), (1, 0), (3, 7)].map(|(column, row): (u8, u8)| {
             let at = [(f32::from(column) + 0.5) / 4.0, (f32::from(row) + 0.5) / 8.0].map(f32::to_bits);
             let lanes = texture.sample(&bytes, &nearest, &[[at[0]; LANES], [at[1]; LANES], NONE, NONE], Level::Given(&[0; LANES]), None, [0; 3]);
@@ -208,7 +208,7 @@ fn a_shader_that_only_samples_passes_through() {
     let to = |place| Write { place: Some(place), moved: None, mask: all, saturate: false };
     let read = |place| Read { value: Value::Register { place, moved: None, parts: [2, 1, 0, 3] }, absolute: false, negative: false };
     let literal = |value: f32| Read { value: Value::Literal([value.to_bits(); PARTS]), absolute: false, negative: false };
-    let sample = |place| Step::Sample(Sample { to: to(place), at: read(Place::Input(0)), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] });
+    let sample = |place| Step::Sample(Sample { form: crate::shading::program::Form::Plane, to: to(place), at: read(Place::Input(0)), view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] });
     let passes = |steps: Vec<Step>| {
         let mut code = Recipe::nothing(Stage::Pixel);
         code.steps = steps;
@@ -242,8 +242,8 @@ proptest::proptest! {
         let read = Read { value: Value::Register { place: Place::Input(0), moved: None, parts: [0, 1, 2, 3] }, absolute: false, negative: false };
         let mut code = Recipe::nothing(Stage::Pixel);
         code.steps = kinds.iter().map(|kind| match kind {
-            0 => Step::Sample(Sample { to: to(Place::Output(0)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] }),
-            1 => Step::Sample(Sample { to: to(Place::Temp(1)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] }),
+            0 => Step::Sample(Sample { form: crate::shading::program::Form::Plane, to: to(Place::Output(0)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] }),
+            1 => Step::Sample(Sample { form: crate::shading::program::Form::Plane, to: to(Place::Temp(1)), at: read, view: 0, parts: [0, 1, 2, 3], sampler: 0, lod: Lod::Slopes, reference: None, moved: [0; 3] }),
             _ => Step::Two(Binary::Mul, to(Place::Temp(0)), read, read),
         }).collect();
         proptest::prop_assert_eq!(code.passes_through(), kinds.contains(&0));

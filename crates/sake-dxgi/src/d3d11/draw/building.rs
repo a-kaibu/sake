@@ -106,7 +106,7 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
             }
         };
         let memory = store::contents(ctx, view.resource)?;
-        textures.push((slot, Texture { memory, texels, surfaces, truncates: false }));
+        textures.push((slot, Texture { memory, texels, surfaces, truncates: false, line: form.is_line() }));
     }
     let dxgi = ctx.dll();
     let pipeline = dxgi.pipeline(context)?;

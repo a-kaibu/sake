@@ -28,6 +28,28 @@ pub struct Loaded {
     pub exports: Vec<(&'static [u8], u64)>,
     /// `_dyld_get_image_name` が返した文字列。
     pub name: Option<u64>,
+    /// 巻き戻しの表 (始めに要る時に読む)。
+    pub unwind: Option<std::rc::Rc<Image>>,
+}
+
+/// 実行ファイルの巻き戻しの表の写し。
+#[derive(Debug)]
+pub struct Image {
+    /// Mach-O の頭の番地。
+    pub base: u64,
+    /// `__unwind_info`。
+    pub unwind_info: Vec<u8>,
+    /// `__eh_frame` の番地と中身。
+    pub eh_address: u64,
+    pub eh_frame: Vec<u8>,
+}
+
+impl Image {
+    /// 表を引く形。
+    pub(super) fn tables(&self) -> sake_mac_unwind::Tables<'_> {
+        let eh_frame = sake_mac_unwind::Section { data: &self.eh_frame, address: self.eh_address };
+        sake_mac_unwind::Tables { base: self.base, unwind_info: &self.unwind_info, eh_frame }
+    }
 }
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {

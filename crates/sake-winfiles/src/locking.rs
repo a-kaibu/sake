@@ -13,7 +13,7 @@ mod proofs;
 mod waits;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use kome::{Deadline, ObjectId, ThreadId, WaitMode};
 use sake_core::end::Broken;

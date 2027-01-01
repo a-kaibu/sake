@@ -327,6 +327,9 @@ void entry(void) {
     known[0] = listener;
 
     heading("== arguments");
+    /* 混んだ Windows では、初めの select が待たないのに 100ms かかることがある。測る前に一度呼んでおく。 */
+    static const Time zero = {0, 0};
+    select_of(0, NULL, NULL, NULL, &zero);
     ask("nothing", NULL, NULL, NULL, 0);
     ask("nothing wait", NULL, NULL, NULL, 100);
     ask("empty", "", NULL, NULL, 0);
