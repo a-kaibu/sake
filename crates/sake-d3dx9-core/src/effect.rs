@@ -191,6 +191,8 @@ pub struct Effect {
     pub probe: Option<u32>,
     /// パスに合わせて作った頂点の宣言。
     pub declared: Option<u32>,
+    /// パラメーターブロック (作った順)。
+    pub parameter_blocks: Vec<operation::block::Block>,
     /// 呼ぶもの (次に呼ぶ順の逆)。
     pub script: Vec<operation::script::Item>,
 }
@@ -202,6 +204,8 @@ pub struct Effects {
     pub each: BTreeMap<u32, Effect>,
     /// 最後に作ったもの。
     pub newest: u32,
+    /// 作ったパラメーターブロックの数 (ハンドルを使い回さない)。
+    pub blocks_made: u32,
 }
 
 impl Effects {

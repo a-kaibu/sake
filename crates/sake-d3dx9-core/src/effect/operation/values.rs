@@ -25,6 +25,7 @@ use super::{Begun, EffectCase, Screen, refused};
 use crate::effect::Effect;
 use crate::effect::lookup::Item;
 use crate::effect::values::{Kind, Shape, convert};
+use crate::effect::written::Patch;
 use crate::sprite::operation::INVALIDCALL;
 
 /// 失敗の答え。
@@ -76,9 +77,15 @@ pub(super) fn stored<'a>(effect: &'a Effect, target: &Target) -> Result<&'a [u32
     effect.values.get(target.words()).ok_or(refused(EffectCase::BrokenEffect))
 }
 
-/// `target` の値の語を書く。
-pub(super) fn storing<'a>(effect: &'a mut Effect, target: &Target) -> Result<&'a mut [u32], Halt> {
-    effect.values.write(target.words()).ok_or(refused(EffectCase::BrokenEffect))
+/// `target` の値の語のうち、(引数の中の場所, 語) のものを書く。引数の外の場所は書かない。
+pub(super) fn storing(effect: &mut Effect, target: &Target, words: impl IntoIterator<Item = (u32, u32)>) -> Result<(), Halt> {
+    let mut patches = Vec::new();
+    for (index, word) in words {
+        if index < target.shape.words {
+            patches.push(Patch::whole(target.at.checked_add(index).ok_or(refused(EffectCase::BrokenEffect))?, word));
+        }
+    }
+    effect.values.store(target.words(), patches).ok_or(refused(EffectCase::BrokenEffect))
 }
 
 /// 呼び出し側の語の場所。NULL は測っていない。
@@ -115,11 +122,7 @@ pub(super) fn kind(target: &Target) -> Option<(Target, Kind)> {
 
 /// 値の場所 `target` の語に、呼び出し側の (引数の中の場所, `from` の型の語) を引数の型にして置く。
 pub(super) fn assign(screen: &mut Screen<'_>, this: ComObject, (target, to): (&Target, Kind), given: Vec<(u32, u32)>, from: Kind) -> Result<Begun, Halt> {
-    let values = storing(screen.effect(this)?, target)?;
-    for (index, word) in given {
-        if let Some(slot) = values.get_mut(sake_num::host_len(index)) {
-            *slot = convert(word, from, to);
-        }
-    }
+    let words = given.into_iter().map(|(index, word)| (index, convert(word, from, to)));
+    storing(screen.effect(this)?, target, words)?;
     Ok(done())
 }

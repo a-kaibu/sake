@@ -451,3 +451,18 @@ BeginPass の呼び出しは、確かめない時と次の点が違う。
 - SetArrayRange は、始まりと終わりがどちらも要素の数以下なら S_OK (配列でなければ要素は 0)。送る定数は変わらない。テクニックのハンドルを渡すと実機は落ちる。
 - SetRawValue の並びは定数レジスタと同じ。スカラーとベクトルは 16 バイト、行列は 64 バイトで列ごとに 16 バイト (row_major も同じ)、配列と構造体は中身を順に並べる。並びの外と空きは捨てる。真偽値は非 0 が 1。書かなくても CommitChanges が引数を送り直す。
 - オブジェクトの引数への SetRawValue は S_OK だが、その後の GetString や GetTexture で実機は落ちる。sake はその引数を使う呼び出しを止める。
+
+## ID3DXEffect のパラメーターブロック (guest/d3dxfxblock.golden)
+
+- BeginParameterBlock は記録中と、Begin と End の間では D3DERR_INVALIDCALL。記録中でない EndParameterBlock は NULL。
+- 記録中の Set 系と SetValue、SetString、SetTexture、SetRawValue は S_OK を返して値を変えない。SetTechnique はすぐ変わり、記録されない。
+  引数が違う呼び出しは失敗し、記録されない。
+- 記録するのは書いた語だけ (配列の一部を書けば、その一部)。中身は記録の時に写す。
+- SetTexture は記録の時に AddRef し、DeleteParameterBlock で Release する。同じものを置く適用は何もしない。
+- ID3DXEffect::Begin は記録をやめる。やめた記録の参照は次の BeginParameterBlock で返す。
+- 何も記録していないブロックと NULL と名前の ApplyParameterBlock は D3DERR_INVALIDCALL。記録中の適用は、中身を記録する。
+- 記録した SetRawValue は、位置と長さを入れ替えて呼び直される (位置 8、長さ 32 で記録すると、位置 32 に 8 バイトを書く)。
+  写すのは長さの分だけで、その先は実機ではヒープの中身になる。sake は 0 を書く。
+- Release はブロックと記録の持つ参照、状態のブロック、シェーダー、引数の持つテクスチャの順に返す。
+- 消したブロックのハンドルは、実機では解放した場所を読み、他のブロックの中身になることがある。番地もヒープしだいで使い回される。
+  sake は消したハンドルに D3DERR_INVALIDCALL を返し、ハンドルを使い回さない。消していないブロックの中身は変わらない。

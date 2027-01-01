@@ -4,6 +4,7 @@ use sake_winapi::step::Halt;
 
 use super::{EffectCase, Sort, refused};
 use crate::effect::Effect;
+use crate::effect::written::Patch;
 
 /// 置いた写し。
 #[derive(Clone, Copy, Debug)]
@@ -50,9 +51,9 @@ impl Effect {
     /// @test(effect::tests::a_new_copy_hands_back_the_old_one)
     pub fn keep_copy(&mut self, Kept { at, address }: Kept) -> Option<u32> {
         let start = sake_num::host_len(at);
-        if let Some(value) = self.values.write(start..start.saturating_add(1)).and_then(<[u32]>::first_mut) {
-            *value = address;
-        }
+        // 値の語の外の写しは置かない (写しを頼む時に確かめた場所)。
+        let stored = self.values.store(start..start.saturating_add(1), vec![Patch::whole(at, address)]);
+        debug_assert!(stored.is_some());
         self.copies.insert(at, address)
     }
 }
