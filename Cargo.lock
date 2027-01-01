@@ -1559,8 +1559,10 @@ dependencies = [
  "sake-host-native",
  "sake-linux",
  "sake-mac",
+ "sake-mac-core",
  "sake-meter",
  "sake-net-core",
+ "sake-nib",
  "sake-process",
  "sake-prof",
  "sake-scene",
@@ -3769,6 +3771,7 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
+ "sake-text",
  "sake-winapi",
 ]
 

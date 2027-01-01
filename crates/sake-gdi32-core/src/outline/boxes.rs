@@ -10,9 +10,9 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::arcs::reach;
 use super::sink::{Paper, Sink, sink};
-use super::{Drawn, FALSE, Lay, TRUE, lay, on};
+use super::{figure_lay, Drawn, FALSE, Lay, TRUE, lay, on};
 use crate::brushing::{Inside, fill_shape};
-use crate::clipping::{drawn, shift};
+use crate::clipping::drawn;
 use crate::dash::Phase;
 use crate::drawing::{Drawing, selected_brush};
 use crate::figures::box_interior;
@@ -103,7 +103,7 @@ fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl Fn
         Sink::Path(tape) => tape.record(lent.table, |path| path.add(figure))?,
         Sink::Paper(paper) => {
             let target = paper.target();
-            let Some(area) = boxed(Lay::Shift(shift(&target.dc)?), corners) else { return Ok(Answer::new(TRUE)) };
+            let Some(area) = boxed(figure_lay(&target.dc, lent.bits)?, corners) else { return Ok(Answer::new(TRUE)) };
             let frame = shape_frame(lent.table, paper.dc(), target)?;
             let brush = selected_brush(lent.table, &target.dc)?;
             if frame.is_some() {

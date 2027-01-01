@@ -3,8 +3,14 @@
 
 use proptest::prelude::*;
 
-use super::record::{self, recorded};
+use super::record;
+use super::writing::Model;
 use crate::{Archive, Connection, Interface, Item, Kind, Menu, Rect, Style, View, Window};
+
+/// appkit-nib の記録の中身の nib。
+fn recorded() -> Model {
+    record::read(include_str!("../../testdata/appkit-nib.nib.txt"))
+}
 
 fn read() -> Interface {
     let archive = Archive::parse(&recorded().bytes()).expect("archive");

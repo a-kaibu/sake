@@ -6016,6 +6016,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listshow"
+about = "画面に出した空のレポート表示の SysListView32 と見出しの大きさと絵と親への知らせを問うゲスト (`guest/listshow.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarshow"
 about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow.c`、コモンコントロール版 5.82)。"
 golden = true
@@ -6367,11 +6373,6 @@ about = "画素シェーダーが立方体のテクスチャを読む描画を�
 golden = true
 
 [[guest]]
-name = "d3d8vsclip"
-about = "頂点シェーダーの出力を切り取りの面で切る描画を測る Direct3D 8 のゲスト (`guest/d3d8vsclip.c`)。"
-golden = true
-
-[[guest]]
 name = "d3d8psvolume"
 about = "画素シェーダーが体積のテクスチャを読む描画を測る Direct3D 8 のゲスト (`guest/d3d8psvolume.c`)。"
 golden = true
@@ -6404,6 +6405,11 @@ golden = true
 [[guest]]
 name = "d3d8cubetie"
 about = "立方体の面の境目に補間した向きが乗る画素を測る Direct3D 8 のゲスト (`guest/d3d8cubetie.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8bumpcube"
+about = "凹凸の段の次の立方体と体積のテクスチャを測る Direct3D 8 のゲスト (`guest/d3d8bumpcube.c`)。"
 golden = true
 
 [[guest]]
@@ -6804,6 +6810,11 @@ golden = true
 [[guest]]
 name = "d3d9sm3flow"
 about = "3.0 の頂点シェーダーの分岐と繰り返しと述語を、検査と CreateVertexShader に渡すゲスト (`guest/d3d9sm3flow.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9ps3"
+about = "3.0 のピクセルシェーダーを、検査と CreatePixelShader に渡すゲスト (`guest/d3d9ps3.c`)。"
 golden = true
 
 [[guest]]
@@ -7816,6 +7827,13 @@ golden = true
 name = "drawtext"
 about = "DrawTextA の DT_CALCRECT のゲスト (`guest/drawtext.c`、体験版 b502)。"
 golden = true
+
+[[guest]]
+name = "wrapdraw"
+about = "幅で折り返して字を描く DrawTextA (`guest/wrapdraw.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "wrapa"
@@ -16033,6 +16051,11 @@ about = "IDirect3D の最初の版の実行バッファの変換と光のゲス�
 golden = true
 
 [[guest]]
+name = "d3d1texload"
+about = "IDirect3D の最初の版の実行バッファの TEXTURELOAD のゲスト (`guest/d3d1texload.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d1exec"
 about = "Direct3D の最初の版のビューポートと実行バッファの答えと描く画素"
 golden = true
@@ -17164,6 +17187,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2matattr"
+about = "行列の頂点属性の場所と値を確かめるゲスト (`guest/gl2matattr.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
@@ -17893,6 +17922,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicctx"
+about = "色のプロファイルを持つ絵の GetColorContexts の数"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicthumb"
 about = "JPEG の Exif の縮小の絵を返す GetThumbnail"
 golden = true
@@ -17962,6 +17997,11 @@ golden = true
 [[guest]]
 name = "d3d11nanmix"
 about = "Direct3D 11 の非数と無限大を含むテクスチャの標本を調べるゲスト (`guest/d3d11nanmix.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11a2c"
+about = "Direct3D 11 のアルファから覆いを作る混ぜの状態を調べるゲスト (`guest/d3d11a2c.c`)。"
 golden = true
 
 [[guest]]
@@ -18096,6 +18136,21 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "shexe"
+about = "SHGetFileInfoA の実行形式の種類のゲスト (`guest/shexe.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shexe"
+about = "SHGetFileInfoA の実行形式の種類のx64 のゲスト (`guest/shexe.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18139,6 +18194,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "penmap"
+about = "写像を変えた DC のペンの線 (`guest/penmap.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "gdippr"
 about = "GDI+ の元の範囲を指定して位置だけ決める絵の描き込み (DrawImagePointRect)"
 golden = true
@@ -18153,9 +18214,42 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipcrv"
+about = "GDI+ の点を通る曲線を道へ足す"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipcrvd"
+about = "GDI+ の点を通る曲線の枠線と塗り"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "dwabs"
 about = "DirectWrite: 集まりに無い家族の名前を指定したレイアウト"
 golden = true
 exit = 42
 codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwyugo"
+about = "DirectWrite: 日本語の混じるレイアウトと Yu Gothic UI"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwcover"
+about = "DirectWrite: 機械に置かない書体の持つ文字を実機で測るゲスト (`guest/dwcover.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+tests = "dwfallmap"
 safeseh = false

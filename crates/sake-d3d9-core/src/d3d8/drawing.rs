@@ -71,6 +71,7 @@ fn halted(refusal: Refusal) -> Halt {
         Refusal::Vertex => D3d8Case::DrawVertex,
         Refusal::IndexedBlend => D3d8Case::IndexedBlend,
         Refusal::PackedWeight => D3d8Case::PackedWeight,
+        Refusal::ShaderPlane => D3d8Case::ShaderPlane,
     })
 }
 

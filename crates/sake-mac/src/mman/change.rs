@@ -190,7 +190,7 @@ impl<R: Region> ProcessMemory<'_, R> {
                 Kind::Absent(number)
             }
         };
-        self.layout.areas.insert(Area { start, end, prot, kind });
+        self.layout.areas.insert(Area { start, end, prot, kind, locked: false });
         self.follow(files)?;
         Ok(if anonymous { start } else { start.saturating_add(within) })
     }

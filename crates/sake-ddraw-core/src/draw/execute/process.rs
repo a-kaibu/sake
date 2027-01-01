@@ -64,20 +64,18 @@ pub(super) fn process(state: &mut Surfaces<'_>, walk: &mut Walk<'_>, Process { m
     let screen = Screen::early(&device.viewport);
     let vertices = transformed(state.table, core, bytes, (fvf, lighting))?;
     let clipped = walk.mode == (Mode::Execute { clipped: true });
-    let mut outer = 0;
+    let mut outer = Vec::new();
     let mut inside = Vec::new();
     for at in &vertices {
         let codes = codes(at);
-        outer |= codes;
+        outer.push(if clipped { codes } else { 0 });
         // 範囲は、切り取る実行では中の頂点だけ、切り取らない実行では全ての頂点を囲む (guest/d3d1xf.golden の part left)。
         if (codes == 0 || !clipped) && at.w != 0.0 {
             inside.push(screen.placed([at.x, at.y], 1.0 / at.w).map(f32::to_bits));
         }
     }
     let executed = &mut state.table.early_mut(core)?.executed;
-    if clipped {
-        executed.status |= outer;
-    }
+    executed.note(&outer);
     executed.transformed(&inside);
     let made: Vec<Slot> = vertices.into_iter().map(Slot::Clip).collect();
     walk.slots.put(dest, &made).map_err(|_refusal| refused())
