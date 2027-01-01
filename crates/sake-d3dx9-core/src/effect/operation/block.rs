@@ -12,7 +12,7 @@ use super::script::Item;
 use super::values::{done, invalid};
 use super::{Begun, EffectCase, Function, Screen, refused};
 use crate::effect::Effect;
-use crate::effect::written::{Placed, Record};
+use crate::effect::written::{Placed, Record, Texture};
 
 /// 最初のハンドル。ゲストの番地にも引数のハンドルにもならない。
 const FIRST_HANDLE: u32 = 0xF000_0000;
@@ -25,12 +25,12 @@ pub struct Block {
 }
 
 /// テクスチャを置くのに呼ぶもの (呼ぶ順)。
-pub(super) fn place(effect: &mut Effect, at: u32, object: u32) -> Result<Vec<Item>, Halt> {
-    let hold = |object: u32| (object != 0).then_some(Item::Hold(object));
-    Ok(match effect.values.place(at, object).ok_or(refused(EffectCase::BrokenEffect))? {
+pub(super) fn place(effect: &mut Effect, texture: Texture) -> Result<Vec<Item>, Halt> {
+    let hold = (texture.object != 0).then_some(Item::Hold(texture.object));
+    Ok(match effect.values.place(texture).ok_or(refused(EffectCase::BrokenEffect))? {
         Placed::Same => Vec::new(),
-        Placed::Recorded => hold(object).into_iter().collect(),
-        Placed::Swapped(held) => hold(object).into_iter().chain((held != 0).then_some(Item::Unhold(held))).collect(),
+        Placed::Recorded => hold.into_iter().collect(),
+        Placed::Swapped(held) => hold.into_iter().chain((held != 0).then_some(Item::Unhold(held))).collect(),
     })
 }
 
@@ -46,7 +46,7 @@ pub(super) fn released(effect: &Effect) -> Vec<Item> {
 }
 
 /// 呼ぶ順の `items` を呼んでから S_OK を答える。
-fn call(screen: &mut Screen<'_>, this: ComObject, items: Vec<Item>) -> Result<Begun, Halt> {
+pub(super) fn call(screen: &mut Screen<'_>, this: ComObject, items: Vec<Item>) -> Result<Begun, Halt> {
     if items.is_empty() {
         return Ok(done());
     }
@@ -96,7 +96,7 @@ fn replay(effect: &mut Effect, records: Vec<Record>) -> Result<Vec<Item>, Halt> 
                 let range = sake_num::host_len(start)..sake_num::host_len(end);
                 effect.values.store(range, patches).ok_or(refused(EffectCase::BrokenEffect))?;
             }
-            Record::Texture { at, object } => items.extend(place(effect, at, object)?),
+            Record::Texture(texture) => items.extend(place(effect, texture)?),
             Record::Text { at, text } => items.extend(effect.values.text(at, text).map(|text| Item::Keep { at, text })),
             // 記録した SetRawValue は、位置と長さを入れ替えて呼び直される。記録の中で呼び直すと、また入れ替わって覚える。
             Record::Raw { index, offset, bytes, data } => raw(effect, index, Span { offset: bytes, bytes: offset }, data)?,

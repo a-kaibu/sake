@@ -38,8 +38,8 @@ fn commit_goes_parameter_by_parameter_in_reverse() {
     let mut values = Values::new(vec![0, 0, 0, 0, 3]);
     let planner_states = vec![state(127, 0, 0), state(60, 0, 1), state(133, 2, 0), state(131, 0, 1)];
     let pass = Pass { states: planner_states, ..Pass::default() };
-    values.store(4..5, vec![Patch::whole(4, 7)]).unwrap();
-    values.store(0..4, (0..4).map(|word| Patch::whole(word, 1)).collect()).unwrap();
+    values.store(4..5, vec![Patch { word: 4, bits: 7, ..Patch::WHOLE }]).unwrap();
+    values.store(0..4, (0..4).map(|word| Patch { word, bits: 1, ..Patch::WHOLE }).collect()).unwrap();
     let planner = Planner { table: &table, values: &values, created: &[], grouping: Grouping::Passing };
     let calls = planner.commit(&pass, &mut Lighting::default()).unwrap();
     let kinds: Vec<u32> = calls.iter().map(|call| call.method(0).slot).collect();
@@ -66,7 +66,7 @@ proptest::proptest! {
         let table = table();
         let mut values = Values::new(vec![0, 0, 0, 0, 3]);
         for at in &writes {
-            values.store(*at..at.saturating_add(1), vec![Patch::whole(u32::try_from(*at).unwrap(), 1)]).unwrap();
+            values.store(*at..at.saturating_add(1), vec![Patch { word: u32::try_from(*at).unwrap(), bits: 1, ..Patch::WHOLE }]).unwrap();
         }
         let states = vec![state(127, 0, 0), state(60, 0, 1), state(133, 2, 0), state(131, 0, 1)];
         let planner = Planner { table: &table, values: &values, created: &[], grouping: Grouping::Passing };

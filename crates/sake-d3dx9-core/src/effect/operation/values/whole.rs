@@ -8,7 +8,7 @@ use sake_winapi::step::Halt;
 use super::{done, invalid, named, pointed, read, write};
 use crate::effect::operation::script::Item;
 use crate::effect::operation::{Begun, EffectCase, Function, Screen, block, refused};
-use crate::effect::written::Patch;
+use crate::effect::written::{Patch, Texture};
 use crate::effect::values::{Kind, Sort, convert};
 
 /// 引数の扱い方と値の場所。
@@ -57,7 +57,7 @@ impl Function for SetValue {
                     given.push(if *kind == Kind::Bool { convert(word, Kind::Int, Kind::Bool) } else { word });
                 }
                 let end = found.at.saturating_add(given.len());
-                let patches = (found.at..end).zip(given).map(|(at, word)| sake_num::len32(at).map(|at| Patch::whole(at, word))).collect::<Option<Vec<_>>>();
+                let patches = (found.at..end).zip(given).map(|(at, word)| sake_num::len32(at).map(|at| Patch { word: at, bits: word, ..Patch::WHOLE })).collect::<Option<Vec<_>>>();
                 let patches = patches.ok_or(refused(EffectCase::BrokenEffect))?;
                 screen.effect(this)?.values.store(found.at..end, patches).ok_or(refused(EffectCase::BrokenEffect))?;
                 Ok(done())
@@ -70,13 +70,8 @@ impl Function for SetValue {
 /// 番地 `at` の値の語のテクスチャを `object` にする。
 pub(in crate::effect::operation) fn texture(screen: &mut Screen<'_>, this: ComObject, at: usize, object: u32) -> Result<Begun, Halt> {
     let at = sake_num::len32(at).ok_or(refused(EffectCase::BrokenEffect))?;
-    let items = block::place(screen.effect(this)?, at, object)?;
-    if items.is_empty() {
-        return Ok(done());
-    }
-    // 次に呼ぶ順の逆に並べる。
-    screen.effect(this)?.script.extend(items.into_iter().rev());
-    Ok(Begun::Run { effect: this.0, answer: 0 })
+    let items = block::place(screen.effect(this)?, Texture { at, object })?;
+    block::call(screen, this, items)
 }
 
 /// ID3DXEffect::GetValue。テクスチャは AddRef する。

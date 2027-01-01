@@ -1,16 +1,16 @@
 use proptest::prelude::*;
 
-use super::{Patch, Placed, Record, Values};
+use super::{Patch, Placed, Record, Texture, Values};
 
 #[test]
 fn writes_are_remembered_until_settled() {
     let mut values = Values::new(vec![1, 2, 3]);
     assert_eq!(values.written().count(), 0);
     for (at, word) in [(1..2, 1), (0..1, 0), (1..2, 1)] {
-        assert_eq!(values.store(at, vec![Patch::whole(word, 7)]), Some(()));
+        assert_eq!(values.store(at, vec![Patch { word, bits: 7, ..Patch::WHOLE }]), Some(()));
     }
     assert_eq!(values.store(2..4, Vec::new()), None);
-    assert_eq!(values.store(0..1, vec![Patch::whole(1, 0)]), None);
+    assert_eq!(values.store(0..1, vec![Patch { word: 1, bits: 0, ..Patch::WHOLE }]), None);
     assert_eq!(values.written().collect::<Vec<_>>(), [1..2, 0..1]);
     assert_eq!((values.all(), values.get(0..1)), (&[7, 7, 3][..], Some(&[7][..])));
     values.settle();
@@ -26,23 +26,34 @@ fn nothing_changes_while_recording() {
     assert_eq!(values.record(), Some(Vec::new()));
     assert!(values.recording());
     assert_eq!(values.record(), None);
-    assert_eq!(values.store(0..2, vec![Patch::whole(0, 9)]), Some(()));
-    assert_eq!(values.place(1, 5), Some(Placed::Recorded));
+    assert_eq!(values.store(0..2, vec![Patch { word: 0, bits: 9, ..Patch::WHOLE }]), Some(()));
+    assert_eq!(values.place(Texture { at: 1, object: 5 }), Some(Placed::Recorded));
     assert_eq!(values.text(0, b"a".to_vec()), None);
     assert_eq!(values.call(Record::Overwritten(1)), None);
     assert_eq!((values.all(), values.written().count()), (&[1, 2][..], 0));
     assert_eq!(values.records().iter().filter_map(Record::held).collect::<Vec<_>>(), [5]);
     assert_eq!(values.finish().map(|records| records.len()), Some(4));
-    assert_eq!(values.place(1, 5), Some(Placed::Swapped(2)));
-    assert_eq!(values.place(1, 5), Some(Placed::Same));
+    assert_eq!(values.place(Texture { at: 1, object: 5 }), Some(Placed::Swapped(2)));
+    assert_eq!(values.place(Texture { at: 1, object: 5 }), Some(Placed::Same));
     assert_eq!(values.record(), Some(Vec::new()));
-    assert_eq!(values.place(1, 0), Some(Placed::Recorded));
+    assert_eq!(values.place(Texture { at: 1, object: 0 }), Some(Placed::Recorded));
     values.abandon();
     assert!(!values.recording());
-    assert_eq!(values.record(), Some(vec![Record::Texture { at: 1, object: 0 }]));
+    assert_eq!(values.record(), Some(vec![Record::Texture(Texture { at: 1, object: 0 })]));
 }
 
 proptest! {
+    #[test]
+    fn a_recording_returns_what_was_stored(words in proptest::collection::vec((0_u32..4, any::<u32>()), 0..8)) {
+        let mut values = Values::new(vec![0; 4]);
+        prop_assert_eq!(values.record(), Some(Vec::new()));
+        for &(word, bits) in &words {
+            prop_assert_eq!(values.store(0..4, vec![Patch { word, bits, ..Patch::WHOLE }]), Some(()));
+        }
+        prop_assert_eq!(values.finish().map(|records| records.len()), Some(words.len()));
+        prop_assert_eq!((values.finish(), values.all()), (None, &[0; 4][..]));
+    }
+
     #[test]
     fn a_patch_keeps_the_other_bits(held: u32, mask: u32, bits: u32, boolean: bool) {
         let mut values = Values::new(vec![held]);

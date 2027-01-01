@@ -82,7 +82,8 @@ pub(super) fn storing(effect: &mut Effect, target: &Target, words: impl IntoIter
     let mut patches = Vec::new();
     for (index, word) in words {
         if index < target.shape.words {
-            patches.push(Patch::whole(target.at.checked_add(index).ok_or(refused(EffectCase::BrokenEffect))?, word));
+            let at = target.at.checked_add(index).ok_or(refused(EffectCase::BrokenEffect))?;
+            patches.push(Patch { word: at, bits: word, ..Patch::WHOLE });
         }
     }
     effect.values.store(target.words(), patches).ok_or(refused(EffectCase::BrokenEffect))

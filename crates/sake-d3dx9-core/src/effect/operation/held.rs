@@ -52,7 +52,7 @@ impl Effect {
     pub fn keep_copy(&mut self, Kept { at, address }: Kept) -> Option<u32> {
         let start = sake_num::host_len(at);
         // 値の語の外の写しは置かない (写しを頼む時に確かめた場所)。
-        let stored = self.values.store(start..start.saturating_add(1), vec![Patch::whole(at, address)]);
+        let stored = self.values.store(start..start.saturating_add(1), vec![Patch { word: at, bits: address, ..Patch::WHOLE }]);
         debug_assert!(stored.is_some());
         self.copies.insert(at, address)
     }

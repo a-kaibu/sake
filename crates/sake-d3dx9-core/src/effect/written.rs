@@ -19,18 +19,22 @@ pub struct Patch {
 }
 
 impl Patch {
-    /// 語の全てを `bits` にする。
-    ///
-    /// @test(effect::written::tests::a_patch_keeps_the_other_bits)
-    #[must_use]
-    pub const fn whole(word: u32, bits: u32) -> Self {
-        Self { word, mask: u32::MAX, bits, boolean: false }
-    }
+    /// 語の全てを書き換える形 (場所と中身は呼ぶ側が名前で入れる)。
+    pub const WHOLE: Self = Self { word: 0, mask: u32::MAX, bits: 0, boolean: false };
 
     const fn applied(self, held: u32) -> u32 {
         let merged = held & !self.mask | self.bits & self.mask;
         if self.boolean && merged != 0 { 1 } else { merged }
     }
+}
+
+/// テクスチャの値の語に置くもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Texture {
+    /// 値の語の場所。
+    pub at: u32,
+    /// テクスチャ (0 は NULL)。
+    pub object: u32,
 }
 
 /// 記録した呼び出し一つ。
@@ -46,12 +50,7 @@ pub enum Record {
         patches: Vec<Patch>,
     },
     /// SetTexture。記録の間テクスチャの参照を持つ。
-    Texture {
-        /// 値の語の場所。
-        at: u32,
-        /// テクスチャ (0 は NULL)。
-        object: u32,
-    },
+    Texture(Texture),
     /// SetString。
     Text {
         /// 値の語の場所。
@@ -81,8 +80,8 @@ impl Record {
     #[must_use]
     pub const fn held(&self) -> Option<u32> {
         match *self {
-            Self::Texture { object, .. } if object != 0 => Some(object),
-            Self::Texture { .. } | Self::Words { .. } | Self::Text { .. } | Self::Raw { .. } | Self::Overwritten(_) => None,
+            Self::Texture(Texture { object, .. }) if object != 0 => Some(object),
+            Self::Texture(_) | Self::Words { .. } | Self::Text { .. } | Self::Raw { .. } | Self::Overwritten(_) => None,
         }
     }
 }
@@ -161,17 +160,18 @@ impl Values {
     /// テクスチャの値の語 `at` に `object` を置く。同じものは書いたことにしない (CommitChanges は送り直さない)。
     ///
     /// @test(effect::written::tests::nothing_changes_while_recording)
-    pub fn place(&mut self, at: u32, object: u32) -> Option<Placed> {
+    pub fn place(&mut self, texture: Texture) -> Option<Placed> {
         if self.recording {
-            self.records.push(Record::Texture { at, object });
+            self.records.push(Record::Texture(texture));
             return Some(Placed::Recorded);
         }
+        let Texture { at, object } = texture;
         let start = sake_num::host_len(at);
         let held = *self.words.get(start)?;
         if held == object {
             return Some(Placed::Same);
         }
-        self.store(start..start.checked_add(1)?, vec![Patch::whole(at, object)])?;
+        self.store(start..start.checked_add(1)?, vec![Patch { word: at, bits: object, ..Patch::WHOLE }])?;
         Some(Placed::Swapped(held))
     }
 
