@@ -4,13 +4,12 @@
 //! 取り出したメッセージ (残して見るものも) をゲストの MSG に書いた後で呼び、wParam は取り除くなら 1。関数の書き換えた MSG が
 //! GetMessage と PeekMessage の答えになる。
 
-use sake::win::portable::MsgAt;
+use sake::win::portable::{CodeAt, MessageLparam, MessageWparam, MsgAt};
 use kome::ThreadId;
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, TRUE, api, unsupported};
-use sake::win::args::{Hinstance, HookHandle, Lparam, Number, ThreadNumber, Wparam};
+use sake::win::args::{Hinstance, HookHandle, Number, ThreadNumber};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
@@ -24,10 +23,10 @@ use crate::{Message, User};
 
 /// フックの関数の表。
 pub static APIS: [Api; 4] = [
-    api!(User32, "SetWindowsHookExA", set_windows_hook_ex),
-    api!(User32, "SetWindowsHookExW", set_windows_hook_ex),
-    api!(User32, "UnhookWindowsHookEx", unhook_windows_hook_ex),
-    api!(User32, "CallNextHookEx", call_next_hook_ex),
+    api!(User32, "SetWindowsHookExA", portable set_windows_hook_ex),
+    api!(User32, "SetWindowsHookExW", portable set_windows_hook_ex),
+    api!(User32, "UnhookWindowsHookEx", portable unhook_windows_hook_ex),
+    api!(User32, "CallNextHookEx", portable call_next_hook_ex),
 ];
 
 /// 取り出すメッセージのフックの種類。
@@ -102,9 +101,9 @@ pub enum HookAfter {
 }
 
 /// スレッド `thread` のフック (ハンドル `handle`) を引数 `args` で呼ぶ。
-fn call(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, (handle, hook): (u32, Hook), args: [u32; 3], after: HookAfter) -> Reply {
+fn call(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, (handle, hook): (u32, Hook), args: [Arg; 3], after: HookAfter) -> Reply {
     ctx.dll_mut().local.hooks.running.entry(thread).or_default().push(handle);
-    Reply::Call(Callback { target: hook.function, args: args.map(Arg::Value).to_vec(), then: UserThen::Hook(after).then() })
+    Reply::Call(Callback { target: hook.function, args: args.to_vec(), then: UserThen::Hook(after).then() })
 }
 
 /// 取り出して書いたメッセージ `message` を、フックがあれば見せてから返す。
@@ -114,7 +113,7 @@ fn call(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, (handle, hook): (u32, Hoo
 /// - 後: 最後に掛けたフックを、code 0、wParam は取り除くなら 1、lParam は MSG で呼ぶ。無ければ返す @test(sake::guests hookown::the_default_host_matches_windows)
 pub(crate) fn fetched(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, taken: Taken, message: Message) -> Result<Reply, End> {
     match ctx.dll().local.hooks.latest(thread, None) {
-        Some(hook) => Ok(call(ctx, thread, hook, [0, u32::from(taken.removed), taken.msg.at().get()], HookAfter::Fetched(taken))),
+        Some(hook) => Ok(call(ctx, thread, hook, [Arg::Value(0), Arg::Value(u32::from(taken.removed)), Arg::Value(taken.msg.at().get())], HookAfter::Fetched(taken))),
         None => crate::retrieve::taken(ctx, message.message, taken.get, taken.removed),
     }
 }
@@ -143,17 +142,17 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, after: Hoo
 /// # 契約
 /// - 拒む: 関数も種類も正しくない、WH_GETMESSAGE の他の種類、全てのスレッド、呼んだスレッドの他に掛けるなら `Unsupported`
 /// - 後: 関数が NULL なら ERROR_INVALID_FILTER_PROC、範囲の外の種類は ERROR_INVALID_HOOK_FILTER、モジュール無しで全てのスレッドは ERROR_HOOK_NEEDS_HMOD、無いスレッドは ERROR_INVALID_PARAMETER で NULL。他はハンドル @test(sake::guests hookown::the_default_host_matches_windows) @test(sake::guests hookw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Number, Va, Hinstance, ThreadNumber)) -> Result<Reply, End>)]
-fn set_windows_hook_ex(ctx: &mut Ctx<'_, '_, User>, (kind, function, module, id): (Number, Va, Hinstance, ThreadNumber)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Number, CodeAt, Hinstance, ThreadNumber)) -> Result<Reply, End>)]
+fn set_windows_hook_ex(ctx: &mut Ctx<'_, '_, User>, (kind, function, module, id): (Number, CodeAt, Hinstance, ThreadNumber)) -> Result<Reply, End> {
     const API: &str = "SetWindowsHookEx";
     let kind = kind.0.cast_signed();
     if !KINDS.contains(&kind) {
-        if function.get() == 0 {
+        if function.at().get() == 0 {
             return Err(unsupported(API, User32Case::HookTwoRefusals));
         }
         return ctx.fail(WinError::INVALID_HOOK_FILTER, 0);
     }
-    if function.get() == 0 {
+    if function.at().get() == 0 {
         return ctx.fail(WinError::INVALID_FILTER_PROC, 0);
     }
     if id.0 == 0 {
@@ -180,7 +179,7 @@ fn set_windows_hook_ex(ctx: &mut Ctx<'_, '_, User>, (kind, function, module, id)
     let hooks = &mut ctx.dll_mut().local.hooks;
     let handle = hooks.handed.checked_add(FIRST).ok_or(unsupported(API, User32Case::HookHandlesExhausted))?;
     hooks.handed = hooks.handed.checked_add(1).ok_or(unsupported(API, User32Case::HookHandlesExhausted))?;
-    hooks.installed.insert(handle, Hook { thread, function: function.get() });
+    hooks.installed.insert(handle, Hook { thread, function: function.at().get() });
     Ok(Reply::Return(handle))
 }
 
@@ -200,12 +199,12 @@ fn unhook_windows_hook_ex(ctx: &mut Ctx<'_, '_, User>, (handle,): (HookHandle,))
 ///
 /// # 契約
 /// - 後: 呼んでいる途中のフックより前に掛けたフックがあれば呼んでその値、無いかフックの外なら 0 @test(sake::guests hookown::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (HookHandle, Number, Wparam, Lparam)) -> Result<Reply, End>)]
-fn call_next_hook_ex(ctx: &mut Ctx<'_, '_, User>, (_, code, wparam, lparam): (HookHandle, Number, Wparam, Lparam)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (HookHandle, Number, MessageWparam, MessageLparam)) -> Result<Reply, End>)]
+fn call_next_hook_ex(ctx: &mut Ctx<'_, '_, User>, (_, code, wparam, lparam): (HookHandle, Number, MessageWparam, MessageLparam)) -> Result<Reply, End> {
     let thread = ctx.thread();
     let hooks = &ctx.dll().local.hooks;
     let current = hooks.running.get(&thread).and_then(|running| running.last()).copied();
     let next = current.and_then(|current| hooks.latest(thread, Some(current)));
-    let answer = next.map(|hook| call(ctx, thread, hook, [code.0, wparam.0, lparam.0], HookAfter::Next));
+    let answer = next.map(|hook| call(ctx, thread, hook, [Arg::Signed(code.0), Arg::Exact(wparam.0), Arg::Exact(lparam.0)], HookAfter::Next));
     Ok(answer.absent(Absent::Empty, Reply::Return(0)))
 }

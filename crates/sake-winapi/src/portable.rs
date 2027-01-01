@@ -180,7 +180,7 @@ crate::portable_low! {
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpCap, GpFormat, GpGraphics, GpMatrix, GpPath, GpAttributes, GpRegion, GpPen, Htheme,
     Himc, Csidl, Span, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PropertyPage, FloodKind,
     GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, WaveOut, MmioHandle, Fourcc, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
-    GlBits, Shade, DxgiFormat, DeviceNotify, AcmHandle, VariantBool, MovieNumber, PriorityNumber, Period,
+    GlBits, HookHandle, Shade, DxgiFormat, DeviceNotify, AcmHandle, VariantBool, MovieNumber, PriorityNumber, Period,
 }
 // HDRAWDIB と HPAINTBUFFER は型の表でポインタの幅の符号付きの整数なので、64 ビットの全部を読み、下の 32 ビットの符号を広げた値だけを受ける。
 macro_rules! signed_handles {
