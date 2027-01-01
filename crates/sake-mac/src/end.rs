@@ -104,7 +104,8 @@ pub enum Unsupported {
     Instruction(sake_x64::exec::Unsupported),
     /// セグメントレジスタへの読み込み。XNU の記述子の表は、比べる実機が無いので持たない。値はセレクタ。
     Segment(u16),
-    /// 表のレジスタ (SGDT など) や記述子 (LAR など) を調べる命令。XNU の値は比べる実機が無いので持たない。
+    /// 表のレジスタ (SGDT など) や記述子 (LAR など) を調べる命令と、遠い分岐・呼び出し・復帰・IRET。XNU の表は比べる実機が
+    /// 無いので持たない。
     Descriptor,
     /// 実装していないシステムコール。値は RAX の下の 32 ビット (種類と番号)。
     Call(u32),

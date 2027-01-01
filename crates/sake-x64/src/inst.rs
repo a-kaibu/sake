@@ -9,6 +9,7 @@ pub use sake_cpu::inst::{Alu, Atomicity, BitOp, Count, FlagOp, LoopKind, MulDiv,
 
 
 mod effects;
+mod far;
 mod flow;
 mod operand;
 mod selector;
@@ -16,6 +17,7 @@ mod system;
 pub mod sse;
 
 pub use effects::Inst;
+pub use far::FarOp;
 pub use flow::{Branch, Stack};
 pub use selector::SelectorMove;
 pub use system::{DescriptorQuery, SystemDestination, SystemOp, SystemRegister, TableRegister};
@@ -290,6 +292,8 @@ pub enum Op {
     Selector(SelectorMove),
     /// 記述子の表とシステムのレジスタを調べる命令。
     System(SystemOp),
+    /// コードセグメントをまたいで移る命令。
+    Far(FarOp),
     /// CPU の機能の表。
     Cpuid,
     /// 時刻のカウンター。
