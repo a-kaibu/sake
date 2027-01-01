@@ -7,6 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::canvases::Support;
 use crate::cases::D2d1Case;
 use crate::state::State;
 use crate::tests::{put, words};
@@ -42,7 +43,7 @@ struct World {
 }
 
 fn world(kind: Option<u32>, pixels: [u32; 2], dots: [u32; 2]) -> World {
-    let facts = Facts { kind, format: Format { code: 87, alpha: 1 }, pixels, dots: dots.map(Real::from_bits), endless: false };
+    let facts = Facts { support: kind.map(|kind| Support { kind, usage: 0 }), format: Format { code: 87, alpha: 1 }, pixels, dots: dots.map(Real::from_bits), endless: false };
     let state = State::new([0; 12]);
     World { one: One { state, facts }, memory: (BASE..BASE.wrapping_add(LENGTH)).map(|at| (at, 0xEE)).collect() }
 }
@@ -157,15 +158,17 @@ proptest! {
     }
 
     #[test]
-    fn support_follows_the_shape(asked in (0u32..4, prop::sample::select(vec![0u32, 87, 28]), 0u32..4), held in prop::option::of(0u32..3), extra in prop::sample::select(vec![0u32, 1])) {
-        let mut world = world(held, [1, 1], [0, 0]);
-        world.put(BASE, &[asked.0, asked.1, asked.2, 0, 0, extra, 0]);
+    fn support_follows_the_shape(asked in (0u32..4, prop::sample::select(vec![0u32, 87, 28]), 0u32..4, 0u32..6), held in prop::option::of((0u32..3, 0u32..4)), level in prop::sample::select(vec![0u32, 0x9100, 0x9300, 0xA000, 0xB000])) {
+        let mut world = world(None, [1, 1], [0, 0]);
+        world.one.facts.support = held.map(|(kind, usage)| Support { kind, usage });
+        world.put(BASE, &[asked.0, asked.1, asked.2, 0, 0, asked.3, level]);
         let answer = is_supported(world.drawing(), (ComObject(1), Va::new(BASE)));
         match held {
-            Some(held) if extra == 0 => {
-                let held = if held == 0 { 2 } else { held };
-                let fits = (asked.0 == 0 || asked.0 == held) && (asked.1 == 0 || asked.1 == 87) && (asked.2 == 0 || asked.2 == 1);
-                prop_assert_eq!(answer, Ok(Answer::new(u32::from(fits))));
+            Some((kind, usage)) if asked.3 < 4 => {
+                let kind = if kind == 0 { 2 } else { kind };
+                let fits = (asked.0 == 0 || asked.0 == kind) && (asked.1 == 0 || asked.1 == 87) && (asked.2 == 0 || asked.2 == 1);
+                let known = [0, 0x9100, 0xA000].contains(&level) && asked.3 & usage == asked.3;
+                prop_assert_eq!(answer, Ok(Answer::new(u32::from(fits && known))));
             }
             _ => prop_assert_eq!(answer, refusal(D2d1Case::UnmeasuredSupport)),
         }

@@ -54,7 +54,7 @@ impl Operation for CreateHwndRenderTarget {
         if pixels.iter().any(|side| *side > LARGEST) {
             return failed(&mut hosted, out, TOO_LARGE);
         }
-        making(Plan { factory, canvas: Canvas::Window { kind, hwnd, pixels }, format, dots }, out)
+        making(Plan { factory, canvas: Canvas::Window { kind, usage, hwnd, pixels }, format, dots }, out)
     }
 }
 
@@ -82,7 +82,7 @@ impl Operation for CreateDcRenderTarget {
             Ok(format) => format,
             Err(failure) => return failed(&mut hosted, out.get(), failure),
         };
-        making(Plan { factory: this.0, canvas: Canvas::Dc { kind }, format, dots }, out.get())
+        making(Plan { factory: this.0, canvas: Canvas::Dc { kind, usage }, format, dots }, out.get())
     }
 
     fn resume(mut hosted: Hosted<'_>, next: Resumed, address: u32) -> Stepped {

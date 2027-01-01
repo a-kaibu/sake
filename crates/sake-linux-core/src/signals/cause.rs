@@ -1,6 +1,7 @@
 //! シグナルの原因。
 
 use crate::posix_timer::Stamp;
+use crate::ptrace::Rewritten;
 use crate::userns::Global;
 
 /// シグナルの原因 (siginfo に書くもの)。
@@ -50,6 +51,13 @@ pub enum Cause {
         code: u32,
         /// si_addr。
         address: u64,
+    },
+    /// 追う側が PTRACE_SETSIGINFO で書き換えたもの。
+    Rewritten {
+        /// 書いた内容。
+        info: Rewritten,
+        /// 命令の例外を書き換えたか。配る枠の CPU の状態は例外のまま。
+        instruction: bool,
     },
     /// POSIX のタイマーが鳴った (SI_TIMER)。
     Timer {

@@ -11,6 +11,7 @@
 mod tests;
 
 use kome::ThreadId;
+use sake_save::Save;
 use sake_kernel32_core::codepage::CodePage;
 use sake_winapi::args::Hwnd;
 use sake_winapi::error::WinError;
@@ -115,9 +116,19 @@ const fn activation_error(code_page: CodePage) -> WinError {
     }
 }
 
+/// モードレスのダイアログがどこから活性を受けたか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Woken {
+    /// 他のアプリが前面の、アプリに活性のウィンドウの無いところから (WM_ACTIVATEAPP を受ける)。
+    FromOtherApp,
+    /// 持ち主の子になった同じ組の活性のダイアログから。
+    WithinGroup,
+}
+
 /// 活性にしたモードレスのダイアログ `hwnd` の初めのフォーカスの行き先 ([`initial_focus`]) へフォーカスを移し、DM_GETDEFID と WM_CHANGEUISTATE を送る段。
-/// 見えないテンプレートの最後のエラーは言語の版で決まり、見えるテンプレート (`visible`) は見せた後で 0 (Windows 実機
-/// guest/dlgshown.golden)。
+///
+/// 他のアプリから活性を受けた見えないテンプレートの最後のエラーは言語の版で決まる。見えるテンプレート (`visible`) は見せた後で
+/// 0 (Windows 実機 guest/dlgshown.golden)、同じ組の中で活性を受けたものも 0 (guest/dlgmade.golden)。
 ///
 /// # Errors
 ///
@@ -125,7 +136,7 @@ const fn activation_error(code_page: CodePage) -> WinError {
 ///
 /// # 契約
 /// - 後: 上の段の列 @test(dialog::show::tests::a_hidden_modeless_box_keeps_the_activation_error) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-pub fn focused(stage: &dyn Stage, hwnd: Hwnd, visible: bool, code_page: CodePage) -> Result<Vec<Act>, User32Case> {
+pub fn focused(stage: &dyn Stage, hwnd: Hwnd, visible: bool, woken: Woken, code_page: CodePage) -> Result<Vec<Act>, User32Case> {
     let first = initial_focus(stage.windows(), hwnd).ok_or(User32Case::DialogWithoutTabStop)?;
     let mut acts = vec![Act::Focus(first)];
     // フォーカスの行き先がシステムの押しボタンでなければ、既定の番号が無くても DM_GETDEFID を送る (Windows 実機
@@ -137,7 +148,10 @@ pub fn focused(stage: &dyn Stage, hwnd: Hwnd, visible: bool, code_page: CodePage
         acts.extend(showing(stage.windows(), stage.behind(), hwnd));
         acts.push(Act::Succeed);
     } else {
-        acts.push(Act::Error(activation_error(code_page)));
+        acts.push(match woken {
+            Woken::FromOtherApp => Act::Error(activation_error(code_page)),
+            Woken::WithinGroup => Act::Succeed,
+        });
     }
     Ok(acts)
 }

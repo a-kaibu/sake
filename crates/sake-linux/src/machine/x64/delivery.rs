@@ -57,6 +57,8 @@ pub(super) fn enter<R: Region>(state: &mut State, memory: &mut ProcessMemory<'_,
     let Some(place) = stacking.place() else { return Ok(Delivered::Overflowed) };
     let exception = state.exception;
     let (cause, faulting) = match cause {
+        // (追う側が例外の siginfo を書き換えても、CPU の状態は例外のまま)
+        Some(cause @ Cause::Rewritten { instruction: true, .. }) => (cause, exception.faulting),
         Some(cause) => (cause, false),
         None => (Cause::Fault { code: exception.code, address: exception.at }, exception.faulting),
     };

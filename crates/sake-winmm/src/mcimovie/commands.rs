@@ -14,26 +14,18 @@ use sake::win::args::Hwnd;
 use sake::win::{Reply, state};
 use super::super::needs::{self};
 use super::super::Winmm;
-use sake_winmm_core::code::Code;
 use super::super::mciparams;
 use sake_winapi::portable::MciParamsAt;
 use super::*;
 
-/// 開いているか閉じた動画の装置 `id` への構造体の命令 (mciSendCommandA)。
+/// 開いている動画の装置への構造体の命令 (mciSendCommandA)。
 ///
 /// # 契約
-/// - 前: `id` は開いているか最後に閉じた動画の装置の番号 @caller
+/// - 前: 呼んだ番号は開いている動画の装置の番号 ([`route`](sake_winmm_core::command::route::route)) @caller
 /// - 拒む: [`movie_command`] の拒むものと、各々の命令の拒むものは `End`
-/// - 後: 開いている装置への命令は各々の答え。閉じた装置の番号への MCI_CLOSE は MCIERR_INVALID_DEVICE_ID で、MCI_STOP は 0x112 (どれも最後のエラーは変えない) @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
+/// - 後: 各々の命令の答え @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 各々の命令の失敗
-pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, message: Message, param: MciParamsAt) -> Result<Reply, End> {
-    if ctx.dll().movies.player.as_ref().is_none_or(|player| player.id != id) {
-        return match message.number {
-            MCI_STOP => Ok(Reply::Return(CLOSED_DEVICE)),
-            MCI_CLOSE => Ok(Reply::Return(Code::InvalidDeviceId.word())),
-            _ => Err(unsupported(API, WinmmCase::UnmeasuredMciDevice)),
-        };
-    }
+pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, message: Message, param: MciParamsAt) -> Result<Reply, End> {
     let process = ctx.process();
     let mut guest = Guest::new(ctx.env(), process);
     let asked = movie_command(&mut guest, mciparams::places(param), message).map_err(|halt| ended(API, halt))?;

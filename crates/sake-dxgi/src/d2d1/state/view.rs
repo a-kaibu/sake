@@ -21,12 +21,8 @@ fn held(dll: &mut D2d1, at: u32) -> Option<&mut Target> {
 impl Targets for D2d1 {
     fn facts(&self, at: u32) -> Option<Facts> {
         let Some(Object::Owned(_, Thing::Target(target))) = self.objects.kind_ref(at) else { return None };
-        let kind = match target.place {
-            Place::Window { kind, .. } | Place::Dc { kind, .. } => Some(kind),
-            Place::Bitmap(_) | Place::Context | Place::Recording(_) | Place::Bound(_) | Place::Wic { .. } => None,
-        };
         let endless = matches!(target.place, Place::Recording(_));
-        Some(Facts { kind, format: target.format, pixels: target.pixels, dots: target.dots, endless })
+        Some(Facts { support: target.support, format: target.format, pixels: target.pixels, dots: target.dots, endless })
     }
 
     fn state(&mut self, at: u32) -> Option<&mut State> {
