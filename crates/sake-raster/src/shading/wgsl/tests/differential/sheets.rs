@@ -17,6 +17,10 @@ impl Sampling for Sheets {
         self.texture.sample(&self.bytes, &self.sampler, at, level, reference, moved)
     }
 
+    fn extent(&self, _view: usize, _level: u32) -> crate::shading::sizes::Extent {
+        crate::shading::sizes::Extent::default()
+    }
+
     fn texel(&self, _view: usize, at: &Register) -> Register {
         self.texture.texels_at(&self.bytes, at)
     }
