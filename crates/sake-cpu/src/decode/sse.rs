@@ -12,6 +12,8 @@ use crate::state::{Reg, RegBits, RegRef, Width};
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
 mod lanewise;
+mod sse3;
+use self::sse3::sse3;
 pub(super) use self::lanewise::{Lanewise};
 
 /// 欠かせない接頭辞。
@@ -87,6 +89,9 @@ impl Rm {
 /// - 失敗: 何も変えない @test(sake-cpu::iced any_bytes_agree_with_iced)
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefix: Mandatory, opcode: u8) -> Result<Option<Binary>, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 pub fn binary(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8) -> Result<Option<Binary>, DecodeError> {
+    if let Some(op) = sse3(prefix, opcode) {
+        return Ok(Some(Binary::Sse3(op)));
+    }
     let lanes = prefix.lanes();
     let packed = matches!(prefix, Mandatory::None | Mandatory::Op);
     if prefix == Mandatory::Op
@@ -185,6 +190,11 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
     }
     let op = match opcode {
         0x10 | 0x11 | 0x28 | 0x29 | 0x2A | 0x2B | 0x2C | 0x2D | 0x2E | 0x2F | 0x12..=0x17 | 0x50..=0x5F | 0xC2 | 0xC6 => float_op(cur, prefixes, prefix, opcode)?,
+        0x7C | 0x7D | 0xD0 if matches!(prefix, Mandatory::Op | Mandatory::Repne) => float_op(cur, prefixes, prefix, opcode)?,
+        0xF0 if prefix == Mandatory::Repne => {
+            let (reg, rm) = modrm(cur, prefixes)?;
+            Sse::Move { aligned: false, way: Way::Load, xmm: reg, other: Xmm::Mem(rm.mem()?) }
+        }
         0x18 => {
             let _ = modrm(cur, prefixes)?;
             Sse::Hint

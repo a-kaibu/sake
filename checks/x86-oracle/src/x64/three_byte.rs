@@ -1,4 +1,4 @@
-//! SSSE3・SSE4.1・AES-NI・PCLMULQDQ (0x66 0x0F 0x38 か 0x3A と番号) の命令の先頭。無作為なバイトではほとんど出ないので、番号を選んで置く。
+//! SSE3・SSSE3・SSE4.1・AES-NI・PCLMULQDQ の命令の先頭。無作為なバイトではほとんど出ないので、番号を選んで置く。
 
 use super::Rng;
 
@@ -12,9 +12,22 @@ const PLAIN: [u8; 59] = [
 /// sake-x64 が扱う 0x0F 0x3A の後の番号。
 const IMMEDIATE: [u8; 27] = [0x08, 0x09, 0x0A, 0x0B, 0x08, 0x0A, 0x40, 0x41, 0x40, 0x41, 0x40, 0x41, 0x0C, 0x0D, 0x0E, 0x0F, 0x14, 0x15, 0x16, 0x17, 0x20, 0x21, 0x22, 0x42, 0x21, 0x44, 0xDF];
 
-/// 接頭辞の後の番号の始め: 16 に 1 回は 0x66、あるときは REX、0x0F、0x38 か 0x3A、番号 (前の REX は働かなくなるので除く)。
+/// SSE3 の 0x0F の後の番号 (MOVSLDUP・MOVSHDUP・MOVDDUP・HADD・HSUB・ADDSUB・LDDQU)。
+const SSE3: [u8; 6] = [0x12, 0x16, 0x7C, 0x7D, 0xD0, 0xF0];
+
+/// 接頭辞の後の番号の始め: 32 に 1 回は欠かせない接頭辞、あるときは REX、0x0F、SSE3 の番号。
+/// 残りの 16 に 1 回は 0x66、あるときは REX、0x0F、0x38 か 0x3A、番号 (前の REX は働かなくなるので除く)。
 /// 他は半分が 2 バイトの番号の 0x0F。
 pub(super) fn escape(rng: &mut Rng, head: &mut Vec<u8>) {
+    if rng.below(32) == 0 {
+        head.retain(|byte| !matches!(byte, 0x40..=0x4F));
+        head.push(rng.pick(&[0x66, 0xF2, 0xF3]));
+        if rng.0.chance() {
+            head.push(0x40 | rng.below(16) as u8);
+        }
+        head.extend_from_slice(&[0x0F, rng.pick(&SSE3)]);
+        return;
+    }
     if rng.below(16) != 0 {
         if rng.0.chance() {
             head.push(0x0F);
