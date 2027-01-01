@@ -1,7 +1,6 @@
 //! FO_RENAME: 名前を一つ、同じディレクトリの中で変える。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake_kernel32::shellfile;
 use sake_shell32_core::fileop::{self, Question};
