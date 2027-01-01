@@ -18343,14 +18343,6 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
-name = "d3dxfxinputsrc"
-about = "ID3DXEffect の ValidateTechnique、FindNextValidTechnique、IsParameterUsed のゲスト (`guest/d3dxfxvalid.c`)。"
-golden = true
-behaviors = "none"
-safeseh = false
-codepage = 1252
-
-[[guest]]
 name = "d3dxfxvalid"
 about = "ID3DXEffect の ValidateTechnique、FindNextValidTechnique、IsParameterUsed のゲスト (`guest/d3dxfxvalid.c`)。"
 golden = true

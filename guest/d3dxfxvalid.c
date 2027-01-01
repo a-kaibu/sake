@@ -256,6 +256,24 @@ static void referenced(const char *name, const DWORD *data, DWORD bytes) {
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
 }
 
+/* 頂点シェーダーの入力の宣言と、テクスチャを書くパスで、ValidateTechnique が装置に呼ぶもの。 */
+static void declarations(const char *name, const DWORD *data, DWORD bytes) {
+    if (!opened(name, data, bytes)) {
+        return;
+    }
+    validate(name, technique_at(0));
+    line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
+}
+
+static void inputs(void) {
+    declarations("all", ALL_EFFECT, sizeof ALL_EFFECT);
+    declarations("mixed", MIXED_EFFECT, sizeof MIXED_EFFECT);
+    declarations("positiont", POSITIONT_EFFECT, sizeof POSITIONT_EFFECT);
+    declarations("none", NONE_EFFECT, sizeof NONE_EFFECT);
+    declarations("two", TWO_EFFECT, sizeof TWO_EFFECT);
+    declarations("textures", TEXTURES_EFFECT, sizeof TEXTURES_EFFECT);
+}
+
 static void shared_effects(void) {
     referenced("states", PASS_STATES, sizeof PASS_STATES);
     referenced("fixed", PASS_FIXED, sizeof PASS_FIXED);
@@ -271,6 +289,7 @@ void entry(void) {
     usage();
     validation();
     shared_effects();
+    inputs();
     put("d3dxfxvalid: end\r\n");
     ExitProcess(42);
 }
