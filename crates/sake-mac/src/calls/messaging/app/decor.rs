@@ -119,7 +119,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn frame(messaging: &mut Messaging, at: u64) -> Result<&mut u64, Stop> {
         match Self::kind(messaging, at)? {
             Kind::Image { frame } => Ok(frame),
-            Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(receiver()),
+            Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Tabs { .. } | Kind::Combo { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Text { .. } | Kind::Level { .. } => Err(receiver()),
         }
     }
 
@@ -127,7 +127,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     fn tab_side(messaging: &mut Messaging, at: u64) -> Result<&mut u64, Stop> {
         match Self::kind(messaging, at)? {
             Kind::Tabs { position, .. } => Ok(position),
-            Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Image { .. } | Kind::Combo { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(receiver()),
+            Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Image { .. } | Kind::Combo { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Text { .. } | Kind::Level { .. } => Err(receiver()),
         }
     }
 }

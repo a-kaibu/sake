@@ -1,5 +1,6 @@
 //! execve(2) と execveat(2)、`#!` で始まるファイルの読み手。
 
+use crate::thread::Crowding;
 use std::ffi::CString;
 
 use sake_num::{Absent, OrAbsent as _};
@@ -135,6 +136,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn execute(&mut self, from: u32, name: Address, arguments: Address, environment: Address, flags: u32) -> Result<Outcome, Failure> {
         self.tick();
         let name = self.name_at(name)?;
+        // (上限を超えた利用者に替わったプロセスは、超えている間は実行するファイルを入れ替えられない)
+        match self.thread.crowding {
+            Crowding::Flagged { over: true } => return Err(Errno::Again.into()),
+            Crowding::Flagged { over: false } => self.thread.crowding = Crowding::Within,
+            Crowding::Within => {}
+        }
         if flags & !(NO_FOLLOW | AT_EMPTY_PATH) != 0 {
             return Err(Errno::Invalid.into());
         }

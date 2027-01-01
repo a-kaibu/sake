@@ -7,6 +7,6 @@ use crate::dinput8::desk::{UserDesks, view};
 
 /// 実装している dinput の関数。
 pub static APIS: [Api; 2] = [
-    api!(Dinput, "DirectInputCreateA", narrow step(view) factory::Create<UserDesks, factory::DirectInputCreateA>),
-    api!(Dinput, "DirectInputCreateEx", narrow step(view) factory::Create<UserDesks, factory::DirectInputCreateEx>),
+    api!(Dinput, "DirectInputCreateA", step(view) factory::Create<UserDesks, factory::DirectInputCreateA>),
+    api!(Dinput, "DirectInputCreateEx", step(view) factory::Create<UserDesks, factory::DirectInputCreateEx>),
 ];

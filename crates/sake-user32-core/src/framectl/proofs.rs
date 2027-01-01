@@ -9,7 +9,7 @@ fn user_frame_control_states() {
     let asked = Asked { kind: kani::any(), state: kani::any() };
     if let Some(control) = read(asked) {
         assert!(asked.kind == DFC_BUTTON || asked.kind == DFC_SCROLL);
-        assert!(control.is_arrow() == (asked.kind == DFC_SCROLL));
+        assert!(control.is_scroll() == (asked.kind == DFC_SCROLL));
         assert!(asked.state & (FLAT_STATE | MONO_STATE) != (FLAT_STATE | MONO_STATE));
         assert!(control.adjusts() == (asked.state & 0x2000 != 0));
     }

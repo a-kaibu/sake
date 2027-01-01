@@ -18,6 +18,7 @@ GdipGetImageHorizontalResolution@8
 GdipBitmapSetResolution@12
 GdipBitmapLockBits@20
 GdipBitmapSetPixel@16
+GdipSaveImageToFile@16
 GdipBitmapUnlockBits@8
 GdipCloneBrush@8
 GdipCloneCustomLineCap@8
@@ -425,3 +426,5 @@ GdipDrawImagePointsRectI@48
   GdipCreateBitmapFromHBITMAP@12
   GdipCreateFontFromDC@8
   GdipCreateBitmapFromHICON@8
+  GdipCreateHICONFromBitmap@8
+  GdipCreateBitmapFromResource@12

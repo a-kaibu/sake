@@ -35,7 +35,7 @@ impl Machine {
     /// 書き込みを行ったブロックの命令。
     fn writing<A: Placed, P: PageOf<A>>(&self, code: Running<A, P>, chain: &Chain<A, P>) -> Result<Running<A, P>, Failure> {
         let running = A::running(self)?;
-        if running == code.span.start { Ok(code) } else { chain.running(running).ok_or(Failure::State) }
+        if running == code.span.first.start { Ok(code) } else { chain.running(running).ok_or(Failure::State) }
     }
 
     /// `block` を実行量 `budget` で呼び始める。

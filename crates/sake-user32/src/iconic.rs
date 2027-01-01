@@ -9,6 +9,7 @@
 //! 元に戻す: WM_QUERYOPEN、WM_WINDOWPOSCHANGING (前の長方形)、WM_NCCALCSIZE (1)、活性でなければ活性化、ウィンドウと見える子の WM_NCPAINT と
 //! WM_ERASEBKGND、WM_WINDOWPOSCHANGED、活性だったならフォーカス、WM_ACTIVATE (1)。描き直しは WM_PAINT で届く。
 
+mod asks;
 #[cfg(test)]
 mod tests;
 
@@ -17,12 +18,11 @@ use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
 
 use sake::end::End;
-use sake::win::api::{Api, TRUE, unsupported};
+use sake::win::api::{Api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
 
 use sake_user32_core::styles::WS_MINIMIZE;
-use crate::api::own_window_or_fail;
 use crate::cases::User32Case;
 use crate::family;
 use crate::frame::{WS_CLIPCHILDREN, captioned};
@@ -31,6 +31,8 @@ use crate::input::{self, Focused, OTHER_APP_THREAD, Place, WM_ACTIVATE, WM_WINDO
 use crate::place::WM_NCCALCSIZE;
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::{Hwnd, Rect, User};
+use asks::iconizing;
+use sake_user32_core::iconic::operations::{CloseWindow, OpenIcon};
 use sake_user32_core::iconic::{OUTSIDE, SW_SHOWMINIMIZED, SW_SHOWNORMAL, View, get_window_placement};
 
 pub(crate) use sake_user32_core::iconic::{Iconics, Order, Parked};
@@ -42,8 +44,8 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
 
 /// 最小化と、置き場所の関数。
 pub static APIS: [Api; 3] = [
-    row!(User32, "OpenIcon", open_icon),
-    row!(User32, "CloseWindow", close_window),
+    row!(User32, "OpenIcon", narrow step(iconizing) OpenIcon, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "CloseWindow", narrow step(iconizing) CloseWindow, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "GetWindowPlacement", pure(view) get_window_placement),
 ];
 
@@ -289,25 +291,3 @@ fn measured(user: &User, hwnd: Hwnd) -> bool {
         && children.len() <= usize::from(window.style & WS_CLIPCHILDREN != 0)
 }
 
-/// 最小化したウィンドウを SW_RESTORE と同じ列で元に戻す。最小化していなければ何も送らない。
-fn open_icon(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    const API: &str = "OpenIcon";
-    if let Err(reply) = own_window_or_fail(ctx, API, hwnd.0)? {
-        return Ok(reply);
-    }
-    let window = ctx.dll().window(hwnd.0).ok_or(state("元に戻すウィンドウが無い"))?;
-    if !window.visible() {
-        return Err(unsupported(API, User32Case::RestoreOtherForm));
-    }
-    if ctx.dll().iconics.minimized(hwnd) { restore(ctx, API, hwnd, TRUE) } else { Ok(Reply::Return(TRUE)) }
-}
-
-/// SW_SHOWMINIMIZED と同じ列で最小化する。
-fn close_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    const API: &str = "CloseWindow";
-    if let Err(reply) = own_window_or_fail(ctx, API, hwnd.0)? {
-        return Ok(reply);
-    }
-    ctx.dll().refuse_minimized(API, hwnd)?;
-    minimize(ctx, API, hwnd, (Order::Kept, After::Active), (TRUE, None))
-}

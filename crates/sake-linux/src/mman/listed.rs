@@ -43,7 +43,7 @@ impl Layout {
         let mut entries: Vec<Entry> = Vec::new();
         for area in self.areas.as_slice() {
             for piece in self.backings.split(&(area.start..area.end)) {
-                let shared = matches!(area.kind, Kind::Shared(_) | Kind::Shown(_)) || piece.backing.is_some_and(|backing| backing.shown.is_some());
+                let shared = matches!(area.kind, Kind::Shared(_) | Kind::Shown(_));
                 let rights = Rights { read: area.prot.allows(Access::Read), write: area.prot.allows(Access::Write), execute: area.prot.allows(Access::Execute), shared };
                 let entry = Entry { area: *area, start: piece.range.start, end: piece.range.end, rights, backing: piece.backing };
                 match entries.last_mut() {
@@ -103,6 +103,8 @@ fn shared_line(shared: SharedObject, range: Range<u64>, rights: Rights) -> Vec<u
         SharedObject::Anonymous { number, .. } => Line { range, rights, offset: 0, device: SHARED_DEVICE, inode: u64::from(number).saturating_add(1), name: b"/dev/zero (deleted)" }.text(),
         SharedObject::Segment(attached) => segment_line(attached, range, rights),
         SharedObject::Queue(mapped) => queue_line(mapped, range, rights),
+        // (ファイルを映す所は、いつもファイルを覚えているので、ここには来ない)
+        SharedObject::File(_) => unbacked(range, rights, b""),
     }
 }
 

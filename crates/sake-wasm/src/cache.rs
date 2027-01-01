@@ -14,7 +14,7 @@ use sake_guestmem::PageOf;
 use sake_guestmem::backing::{Backing, Generation, Stamp};
 use sake_isa::{Address, Gate};
 
-use crate::abi::{Linked, Running, Span, Watch};
+use crate::abi::{Linked, Running, Spans, Watch};
 use crate::shelf::{Image, Kept, Placed};
 
 mod cold;
@@ -54,13 +54,13 @@ pub(crate) struct Entry<A, P, M, T> {
     called: bool,
 }
 
-impl<A, P: Copy, M, T: Placed<A>> Entry<A, P, M, T> {
+impl<A: Copy, P: Copy, M, T: Placed<A>> Entry<A, P, M, T> {
     /// 命令が占めるバイトと頁、翻訳したときの頁の世代。
     ///
     /// # 契約
     /// - 後: 中身の占めるバイトと、置いたときの頁と世代 @test(a_write_through_an_alias_rewrites_the_running_block)
     pub(crate) fn running(&self) -> Running<A, P> {
-        Running { span: self.content.span(), watch: self.watch }
+        Running { span: self.content.spans(), watch: self.watch }
     }
 
     /// 入口から呼ぶ印を付け、初めての呼び出しなら `true`。
@@ -73,26 +73,31 @@ impl<A, P: Copy, M, T: Placed<A>> Entry<A, P, M, T> {
     }
 }
 
-/// `span` の命令が占める頁と、今の世代。
-fn pages_of<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &B, span: Span<A>) -> Vec<(P, Generation)> {
-    let first = P::holding(span.start);
-    let last = P::holding(span.start.plus(u64::from(span.bytes.saturating_sub(1))));
-    let mut pages = vec![(first, bus.generation(first))];
-    let mut page = first;
-    while page != last {
-        page = page.after();
-        pages.push((page, bus.generation(page)));
+/// `spans` の命令が占める頁と、今の世代 (同じ頁は一度)。一つの範囲が三頁以上に掛かれば `None`。
+fn pages_of<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &B, spans: Spans<A>) -> Option<Vec<(P, Generation)>> {
+    let mut pages: Vec<(P, Generation)> = Vec::new();
+    for span in spans.iter() {
+        let first = P::holding(span.start);
+        let last = P::holding(span.start.plus(u64::from(span.bytes.saturating_sub(1))));
+        if last != first && last != first.after() {
+            return None;
+        }
+        for page in [first, last] {
+            if pages.iter().all(|(held, _)| *held != page) {
+                pages.push((page, bus.generation(page)));
+            }
+        }
     }
-    pages
+    Some(pages)
 }
 
-/// `span` の命令が占める頁をコードの頁にし (速い経路で書かせない: 以後の書き込みは全て遅い経路を通り、世代を進める。保護は
+/// `spans` の命令が占める頁をコードの頁にし (速い経路で書かせない: 以後の書き込みは全て遅い経路を通り、世代を進める。保護は
 /// 世代を変えない)、置くブロックの命令とする。
-pub(crate) fn guarded<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &mut B, span: Span<A>) -> Option<Running<A, P>> {
-    let pages = pages_of(bus, span);
+pub(crate) fn guarded<A: Address, P: PageOf<A>, B: Backing<A, P>>(bus: &mut B, spans: Spans<A>) -> Option<Running<A, P>> {
+    let pages = pages_of(bus, spans)?;
     let protected = pages.iter().all(|(page, _)| bus.protect_code(*page));
     let watch = Watch::new(&pages).filter(|_| protected)?;
-    Some(Running { span, watch })
+    Some(Running { span: spans, watch })
 }
 
 /// 翻訳したブロックの置き場。先頭の番地で引く。

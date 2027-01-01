@@ -267,6 +267,9 @@ static void sized(const char *name, HWND top, int fonted, int late, HGDIOBJ font
 #define FOCUSED 2
 #define LONG 4
 #define CALLBACKS 8
+#define CARET 16
+#define LONE 32
+#define LIVE 64
 
 static void rects(HWND list) {
     int item;
@@ -330,9 +333,9 @@ static void listed(const char *name, HWND parent, DWORD style, void *images, HGD
     sub(list, 0, "dir");
     sub(list, 1, (flags & LONG) != 0 ? "a very long kind of file" : "text");
     }
-    if (flags & SELECTED) {
+    if (flags & (SELECTED | CARET | LONE)) {
         Item state = {0};
-        state.state = 3;
+        state.state = (flags & CARET) != 0 ? 1 : (flags & LONE) != 0 ? 2 : 3;
         state.state_mask = 3;
         SendMessageA(list, LVM_FIRST + 43u, 1, (LPARAM)&state);
     }
@@ -342,9 +345,16 @@ static void listed(const char *name, HWND parent, DWORD style, void *images, HGD
     if (flags & FOCUSED) SetFocus(list);
     header_at("shown", list);
     UpdateWindow(list);
+    if (flags & LIVE) {
+        put("add\r\n");
+        add(list, 3, "New", "7", 0);
+        put("added\r\n");
+        UpdateWindow(list);
+    }
     watching = 0;
     rects(list);
     dumped(name, list);
+    if (flags & FOCUSED) SetFocus(parent);
     DestroyWindow(list);
 }
 
@@ -416,6 +426,11 @@ static void run(void) {
     rows_at("hidden extended", parent, 0x46010241u, 0x10, 1, font);
     listed("items", parent, 0x46010241u, images, font, 0);
     listed("no images", parent, 0x46010241u, NULL, font, 0);
+    listed("selected", parent, 0x46010241u, images, font, SELECTED);
+    listed("selected always", parent, 0x46010249u, images, font, SELECTED);
+    listed("focused", parent, 0x46010241u, images, font, SELECTED | FOCUSED);
+    listed("caret", parent, 0x46010241u, images, font, FOCUSED | CARET);
+    listed("lone selection", parent, 0x46010241u, images, font, FOCUSED | LONE);
 }
 
 void entry(void) {

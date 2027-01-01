@@ -4,7 +4,7 @@ use sake_ordered::BTreeMap;
 
 use super::Namespace;
 use super::shm::{Backing, Change, Visit};
-use crate::userns::places::{Place, inherit};
+use crate::userns::places::{Place, Renumbering, inherit, renumber};
 use crate::userns::table::Fork;
 
 /// 作った名前空間の、初めの nsfs の inode の番号。
@@ -16,15 +16,6 @@ struct Made {
     owner: Place,
     number: u32,
     namespace: Namespace,
-}
-
-/// `execve` で替わるスレッドの番号。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Renumbering {
-    /// 替わる前の番号。
-    pub from: u32,
-    /// 替わった後の番号。
-    pub to: u32,
 }
 
 /// IPC の名前空間の表。
@@ -108,11 +99,8 @@ impl Spaces {
     }
 
     /// `execve` で、スレッドの番号が替わった。
-    pub fn renumber(&mut self, Renumbering { from, to }: Renumbering) {
-        match self.members.remove(&from) {
-            Some(at) => self.members.insert(to, at),
-            None => self.members.remove(&to),
-        };
+    pub fn renumber(&mut self, threads: Renumbering) {
+        renumber(&mut self.members, threads);
     }
 
     /// `thread` が名前空間から居なくなる。最後の一つなら名前空間は無くなり、消えた共有メモリの内容の番号を返す。

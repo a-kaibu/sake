@@ -19,7 +19,6 @@ use sake::text::{Wide, Wtf8};
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
-use sake::win::kernel32::file::{Started, Unstarted};
 use sake_kernel32::folders::{Chars, Named, read_name, read_name_units};
 use sake::win::kernel32::path::PathError;
 use sake::win::kernel32::vm::Origin;
@@ -124,7 +123,7 @@ pub(super) fn movie_path(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: 
     match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
-        Named::Fail(_) => Err(unsupported(api, WinmmCase::UnopenableMovie)),
+        Named::Fail(_) => Err(unsupported(api, MciCase::UnopenableMovie)),
     }
 }
 
@@ -161,25 +160,15 @@ pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str)
     let current = ctx.view().current_dir();
     let units: Vec<u16> = name.encode_utf16().collect();
     let refused = |error: PathError| match error {
-        PathError::Guest(_) => unsupported(api, WinmmCase::BrokenWaveFile),
+        PathError::Guest(_) => unsupported(api, MciCase::BrokenWaveFile),
         PathError::Unsupported(case) => unsupported(api, case),
     };
-    let full = sake_kernel32::fullpath::full_units(&units, current).ok_or(unsupported(api, WinmmCase::BrokenWaveFile))?;
+    let full = sake_kernel32::fullpath::full_units(&units, current).ok_or(unsupported(api, MciCase::BrokenWaveFile))?;
     let resolved = sake_kernel32::path::resolve_wide(&Wide::new(units), current).map_err(refused)?;
     let full = Wtf8::from_units(&full.bytes).as_str().map(str::to_owned).ok_or(unsupported(api, MciCase::LoneSurrogateCommand))?;
     Ok((resolved, full))
 }
 
-/// 道筋 `path` の動画のファイル全体の読み込みを始める (kernel32 の [`read_whole`](sake::win::kernel32::file::read_whole))。
-///
-/// # 契約
-/// - 拒む: kernel32 の `read_whole` の拒むものなら `End`
-/// - 後: kernel32 の `read_whole` の答え @test(sake::guests mcistop::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 開いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &HostPath) -> Result<Result<Started, Unstarted>, End>)]
-pub(super) fn read_movie(ctx: &mut Ctx<'_, '_, Winmm>, path: &HostPath) -> Result<Result<Started, Unstarted>, End> {
-    sake::win::kernel32::file::read_whole(ctx, path, sake::win::kernel32::file::Writers::Allowed)
-}
 
 /// ウィンドウ `target` のクライアントの幅と高さ (user32 の [`screen::client_size`])。
 ///

@@ -2,10 +2,10 @@
 
 use super::{Call, Named, Returns};
 use crate::appkit::library::Method;
-use crate::foundation::library::{Info, Text};
+use crate::foundation::library::{Info, Text, Value};
 
 /// 番号の順。
-pub(super) const CALLS: [Call; 38] = [
+pub(super) const CALLS: [Call; 42] = [
     Call::Send(Returns::Registers),
     Call::SendSuper(Returns::Registers),
     Call::Send(Returns::Memory),
@@ -44,6 +44,10 @@ pub(super) const CALLS: [Call; 38] = [
     Call::Info(Info::ProcessName),
     Call::Info(Info::MainBundle),
     Call::Info(Info::Localized),
+    Call::Value(Value::DictionaryWithObject),
+    Call::Value(Value::InitAttributed),
+    Call::Value(Value::AttributedString),
+    Call::Value(Value::AttributedLength),
 ];
 
 /// 全ての呼び出し (番号の順): libobjc と Foundation の後に AppKit。

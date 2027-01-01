@@ -2251,6 +2251,7 @@ dependencies = [
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
@@ -2569,6 +2570,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-variant",
+ "sake-win64",
  "sake-winapi",
  "smallvec",
 ]
@@ -2647,6 +2649,7 @@ dependencies = [
  "sake-host-fake",
  "sake-jit",
  "sake-mac-core",
+ "sake-mac-unwind",
  "sake-macho",
  "sake-mem",
  "sake-net-core",
@@ -2670,6 +2673,7 @@ dependencies = [
  "libm",
  "proptest",
  "sake-geom",
+ "sake-mac-unwind",
  "sake-macho",
  "sake-nib",
  "sake-num",
@@ -3166,6 +3170,7 @@ dependencies = [
  "sake-pe",
  "sake-save",
  "sake-win64",
+ "sake-winapi",
  "sha2",
 ]
 
@@ -3856,10 +3861,12 @@ name = "sake-x11"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "libm",
  "proptest",
  "sake-geom",
  "sake-num",
  "sake-ordered",
+ "sake-raster",
  "sake-scene",
 ]
 

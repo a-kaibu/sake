@@ -1251,6 +1251,7 @@ dependencies = [
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-save",
  "sake-tablegen",
  "sake-user32-core",
@@ -1497,6 +1498,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-variant",
+ "sake-win64",
  "sake-winapi",
  "smallvec",
 ]
@@ -1827,6 +1829,7 @@ dependencies = [
  "sake-pe",
  "sake-save",
  "sake-win64",
+ "sake-winapi",
  "sha2",
 ]
 

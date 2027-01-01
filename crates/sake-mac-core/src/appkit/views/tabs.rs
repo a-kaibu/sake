@@ -36,7 +36,7 @@ impl Screen {
     pub fn tabs(&self, tabs: u64) -> Option<(&[u64], Option<u64>)> {
         match self.views.get(&tabs).map(|view| &view.kind) {
             Some(Kind::Tabs { items, selected, .. }) => Some((items, *selected)),
-            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => None,
+            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Combo { .. } | Kind::Image { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Text { .. } | Kind::Level { .. }) | None => None,
         }
     }
 

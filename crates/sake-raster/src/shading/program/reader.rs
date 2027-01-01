@@ -1,6 +1,7 @@
 //! 命令の区画の語を [`Recipe`] に読む。
 
 mod instructions;
+mod textures;
 
 mod atomics;
 
@@ -12,7 +13,7 @@ mod operand;
 
 use self::operand::{Operand, ZERO, LITERAL, thread};
 
-use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Exit, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Shared, Source, Space, Atomic};
+use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Exit, Stage, Step, System, Unary, Value, Write, Binding, Layout, Shared, Source, Space, Atomic};
 use sake_num::{Absent, OrAbsent as _, host_len};
 mod declared;
 use declared::Declared;
@@ -124,7 +125,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
             let extra = body.next()?;
             // ずれは、テクセルを読む命令と標本の命令の持つもの。模型 5 の読む命令の、資源の次元と要素の型の語は読み飛ばす。
             let known = match extra & 0x3F {
-                1 if matches!(token & 0x7FF, 45 | 69..=74) => {
+                1 if matches!(token & 0x7FF, 45 | 69..=74 | 109 | 126) => {
                     reader.offsets = [9, 13, 17].map(|at| signed(extra, at));
                     true
                 }

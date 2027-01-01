@@ -9,12 +9,14 @@ use sake_num::guid;
 use sake_winapi::args::{ComObject, Hwnd, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
+use sake_winapi::word::Word;
 use sake_winfiles::path::terminated;
 
 use super::{APP_USER_MODEL, E_INVALIDARG, Key, Kind, S_OK, Store, Target, Value};
 use crate::cases::Shell32Case;
-use crate::com::{Class, Face, IID_IUNKNOWN, Interface, created, object, put};
+use crate::com::{Class, Face, IID_IUNKNOWN, Interface, created, object, put, put_pointer};
 use crate::item::E_NOINTERFACE;
 use crate::objects::Objects;
 use crate::shell::{Known, Shell, Window, guest, heap_copy, refused};
@@ -67,8 +69,8 @@ fn missing() -> Halt {
 ///
 /// # Errors
 /// 上の拒むものと、触れられない番地。
-pub fn sh_get_property_store_for_window(state: &mut dyn Shell, (window, iid, out): (Hwnd, Va, Va)) -> Result<Answer, Halt> {
-    if out.get() == 0 {
+pub fn sh_get_property_store_for_window(state: &mut dyn Shell, (window, iid, out): (Hwnd, Va, WordOut)) -> Result<Answer, Halt> {
+    if out.at().get() == 0 {
         return Err(refused(Shell32Case::NullStoreOutput));
     }
     let iid = guest(state).read(iid)?;
@@ -76,7 +78,7 @@ pub fn sh_get_property_store_for_window(state: &mut dyn Shell, (window, iid, out
         return Ok(Answer::new(E_INVALIDARG));
     }
     let Some(face) = Stored::wanted(iid).map_err(refused)? else {
-        return put(state, out, 0, Answer::new(E_NOINTERFACE));
+        return put_pointer(state, out, 0, Answer::new(E_NOINTERFACE));
     };
     let answer = match state.window(window) {
         Window::Desktop => return Err(refused(Shell32Case::DesktopStore)),
@@ -84,7 +86,7 @@ pub fn sh_get_property_store_for_window(state: &mut dyn Shell, (window, iid, out
         Window::Absent => Answer::fail(WinError::INVALID_WINDOW_HANDLE, S_OK),
     };
     let address = created::<Stored>(state, Store::of(window.0), face)?;
-    put(state, out, address, answer)
+    put_pointer(state, out, address, answer)
 }
 
 /// ポインタ `this` の保管所と、そのウィンドウが在るか。
@@ -132,11 +134,15 @@ fn key_at(state: &mut dyn Shell, at: Va) -> Result<Key, Halt> {
     Key::of([f0, f1, f2, f3], id).ok_or_else(|| refused(Shell32Case::UnmeasuredPropertyKey))
 }
 
-/// PROPVARIANT のバイト列。型 `kind` と 8 バイト目の語 `word`。
-const fn variant(kind: u16, word: u32) -> [u8; 16] {
+/// PROPVARIANT のバイト列 (32 ビットは 16 バイト、x64 は 24 バイト)。型 `kind` と 8 バイト目の語 `word` (番地も 4 GB 未満)。
+fn variant(kind: u16, word: u32, width: Word) -> Vec<u8> {
     let [k0, k1] = kind.to_le_bytes();
     let [a0, a1, a2, a3] = word.to_le_bytes();
-    [k0, k1, 0, 0, 0, 0, 0, 0, a0, a1, a2, a3, 0, 0, 0, 0]
+    let mut bytes = vec![k0, k1, 0, 0, 0, 0, 0, 0, a0, a1, a2, a3, 0, 0, 0, 0];
+    if width == Word::Wide {
+        bytes.resize(24, 0);
+    }
+    bytes
 }
 
 /// `IPropertyStore::GetValue(this, 鍵, 出力先)`。
@@ -151,10 +157,11 @@ pub fn get_value(state: &mut dyn Shell, (this, key, out): (ComObject, Va, Va)) -
     let target = target(state, this)?;
     let key = key_at(state, key)?;
     let (answer, value) = state.known().stores.get(target, key).ok_or_else(missing)?;
+    let width = state.word();
     let bytes = match value {
-        None => variant(VT_EMPTY, 0),
-        Some(Value::Flag(flag)) => variant(VT_BOOL, u32::from(flag)),
-        Some(Value::Text(text)) => variant(VT_LPWSTR, heap_copy(state, &terminated(&text))?),
+        None => variant(VT_EMPTY, 0, width),
+        Some(Value::Flag(flag)) => variant(VT_BOOL, u32::from(flag), width),
+        Some(Value::Text(text)) => variant(VT_LPWSTR, heap_copy(state, &terminated(&text))?, width),
     };
     guest(state).write(out, &bytes)?;
     Ok(answer)
@@ -171,8 +178,13 @@ fn value_at(state: &mut dyn Shell, key: Key, at: Va) -> Result<Option<Value>, Ha
             _ => Err(unmeasured()),
         },
         (VT_LPWSTR, Kind::Text) => {
+            // x64 の番地は 8 バイト。4 GB 以上の番地は、この実行のプログラムには無い。
+            let high = match state.word() {
+                Word::Narrow => 0,
+                Word::Wide => u32::from_le_bytes(guest(state).read::<4>(Va::new(at.get().wrapping_add(12)))?),
+            };
             let text = Va::new(u32::from_le_bytes([a0, a1, a2, a3]));
-            if text.get() == 0 {
+            if text.get() == 0 || high != 0 {
                 return Err(unmeasured());
             }
             let units = refuse_fault(guest(state).wide_string(text, MAX_TEXT), Shell32Case::UnmeasuredPropertyValue)?;

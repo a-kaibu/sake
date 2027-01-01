@@ -13,19 +13,18 @@ static void *d3d;
 static const DWORD display[] = {22, 21, 23, 24, 25, 26, 20};
 static const DWORD depths[] = {80, 73, 77, 75, 79, 71, 70};
 
-/* 使い道と資源の形 (面 1・立体 2・テクスチャ 3・立体のテクスチャ 4・立方体のテクスチャ 5・頂点 6・番号 7)。 */
-static const struct {
-    DWORD usage;
-    DWORD type;
-} uses[] = {
-    {0, 3}, {0, 1}, {0, 5}, {0, 4}, {0, 2}, {0, 6}, {0, 7}, {1, 1}, {1, 3}, {1, 5}, {2, 1}, {2, 3}, {0x200, 3}, {0x200, 1}, {0x4000, 3}, {1, 4}, {0x400, 3},
-};
+/* 使い道。資源の形 (面 1・立体 2・テクスチャ 3・立体のテクスチャ 4・立方体のテクスチャ 5・頂点 6・番号 7) のそれぞれと組にして問う。 */
+static const DWORD usages[] = {0, 1, 2, 3, 8, 0x10, 0x100, 0x200, 0x201, 0x202, 0x400, 0x4000};
 
-static const DWORD formats[] = {
-    20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 34, 40, 41, 50, 51, 52, 60, 61, 62, 63, 64, 65, 67,
-    70, 71, 73, 75, 77, 79, 80, 100, 101, 102, 0x31545844, 0x32545844, 0x33545844, 0x34545844, 0x35545844, 0x59565955, 0x32595559, 31, 32, 33, 35, 36,
-    81, 82, 83,
+/* 0 から 120 の番号の後に問う、四文字の形式。 */
+static const DWORD fourccs[] = {
+    0x31545844, 0x32545844, 0x33545844, 0x34545844, 0x35545844, 0x59565955, 0x32595559, 0x47424752, 0x42475247, 0x56555941,
+    0x5A544E49, 0x36314644, 0x34324644, 0x5A574152, 0x4244564E, 0x5A534552, 0x4C4C554E, 0x31495441, 0x32495441, 0x434F5441,
+    0x41535353, 0x41563252, 0x54534E49, 0x3231564E, 0x32315659, 0x30313050, 0x31544547, 0x34544547, 0x5348564E, 0x5548564E,
+    0x5343564E, 0x36545844, 0xFFFFFFFF,
 };
+#define NUMBERED 121u
+#define FORMATS (NUMBERED + sizeof fourccs / sizeof fourccs[0])
 
 static char digit(DWORD hr) {
     switch (hr) {
@@ -137,20 +136,24 @@ static void types(DWORD device) {
 }
 
 static void checks(DWORD device, DWORD adapter) {
-    DWORD i, k;
-    char digits[64];
-    for (i = 0; i < sizeof formats / sizeof formats[0]; i++) {
-        for (k = 0; k < sizeof uses / sizeof uses[0]; k++) {
-            digits[k] = digit(SLOT(CALL6, d3d, D3D8_CHECK_DEVICE_FORMAT)(d3d, 0, device, adapter, uses[k].usage, uses[k].type, formats[i]));
+    DWORD i, k, type;
+    char digits[128];
+    for (i = 0; i < FORMATS; i++) {
+        DWORD format = i < NUMBERED ? i : fourccs[i - NUMBERED];
+        DWORD at = 0;
+        for (k = 0; k < sizeof usages / sizeof usages[0]; k++) {
+            for (type = 1; type <= 7; type++) {
+                digits[at++] = digit(SLOT(CALL6, d3d, D3D8_CHECK_DEVICE_FORMAT)(d3d, 0, device, adapter, usages[k], type, format));
+            }
         }
         put("format.");
         put_hex(device);
         put(" ");
         put_hex(adapter);
         put(" ");
-        put_hex(formats[i]);
+        put_hex(format);
         put(" ");
-        put_digits(digits, k);
+        put_digits(digits, at);
     }
 }
 

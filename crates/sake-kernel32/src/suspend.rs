@@ -25,7 +25,7 @@ use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
 use crate::priority::{Aimed, aimed};
 use crate::seh::context::{CONTEXT_I386, part};
-use sake::win::kernel32::seh::context::encode;
+use sake_kernel32_core::exception::context::encode;
 use sake::win::{Reply, state};
 
 /// 他のスレッドを止める関数の表。

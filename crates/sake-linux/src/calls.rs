@@ -165,6 +165,8 @@ pub(crate) struct Service<'a, R, H, I, S> {
     pub futexes: &'a mut Futexes,
     /// System V IPC の列と組。
     pub ipc: &'a mut Spaces,
+    /// ファイルを映す `MAP_SHARED` の内容。
+    pub(crate) pages: &'a mut crate::pagecache::PageCache,
     /// inotify の知らせの列。
     pub notify: &'a mut Notifiers,
     /// 開いている輪。
@@ -265,7 +267,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
     fn name(&mut self, at: u64) -> Result<u64, Failure> {
         let mut names = Vec::with_capacity(UTS_FIELD.saturating_mul(6));
-        let host = self.disk.host_names(self.process.number());
+        let host = self.disk.host_names(self.number);
         for name in [SYSTEM_NAME.to_bytes(), &host.node, RELEASE.to_bytes(), BUILD.to_bytes(), self.abi.platform().to_bytes(), &host.domain] {
             let end = names.len().saturating_add(UTS_FIELD);
             names.extend_from_slice(name);

@@ -2,11 +2,9 @@
 //!
 //! 装置は WAVE と動画。番号は両方で分け合い、最も小さい空いている数を使う。
 
-use kome::{IoId, ObjectId, ThreadId};
-use sake_host::FoldedPath;
+use kome::{ObjectId, ThreadId};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
-use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
 use crate::code::Code;
@@ -26,17 +24,6 @@ pub struct Mci {
     pub missed: bool,
 }
 
-/// 読み込み中の動画のファイル。
-#[derive(Clone, Debug, Save)]
-pub struct MovieRead {
-    /// 開けたときの装置の番号。
-    pub id: u32,
-    /// ファイルの道筋。
-    pub path: FoldedPath,
-    /// 装置の番号を書く所。
-    pub answer: Va,
-}
-
 /// 動画の装置の状態。
 #[derive(Debug, Default, Save)]
 pub struct Movies {
@@ -46,8 +33,8 @@ pub struct Movies {
     pub closed: Option<u32>,
     /// 映像のスレッドと、それを起こす資源。
     pub service: Option<(ThreadId, ObjectId)>,
-    /// 読み込み中のファイル (要求の番号ごと)。
-    pub reads: BTreeMap<IoId, MovieRead>,
+    /// ファイルを読んでいる装置の番号 (読んでいるスレッドごと)。
+    pub reads: BTreeMap<ThreadId, u32>,
 }
 
 impl Movies {
@@ -57,7 +44,7 @@ impl Movies {
     /// - 後: 番号を使っていれば真 @test(prop_numbers_in_use_are_not_given_again) @test(sake::guests mcistop::the_default_host_matches_windows)
     #[must_use]
     pub fn open(&self, id: u32) -> bool {
-        self.player.as_ref().is_some_and(|player| player.id == id) || self.reads.values().any(|read| read.id == id)
+        self.player.as_ref().is_some_and(|player| player.id == id) || self.reads.values().any(|read| *read == id)
     }
 
     /// 動画の装置を開いているか、開くために読んでいるか。

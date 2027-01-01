@@ -4,11 +4,11 @@ use sake_guestmem::Page;
 use sake_guestmem::backing::Generation;
 
 use super::{Chain, Claim, Placements};
-use crate::abi::{Running, Slot, Span, Watch};
+use crate::abi::{Running, Slot, Span, Spans, Watch};
 
 /// `start` から 1 バイトのブロックの命令。
 fn running(start: u32) -> Running {
-    Running { span: Span { start, bytes: 1 }, watch: Watch::new(&[(Page::of(start), Generation::default())]).unwrap() }
+    Running { span: Spans::one(Span { start, bytes: 1 }), watch: Watch::new(&[(Page::of(start), Generation::default())]).unwrap() }
 }
 
 proptest! {

@@ -52,7 +52,7 @@ fn forget<K: Latching>(objects: &mut Table<K>, texture: u32) -> Result<(), Halt>
 
 /// `texture` の `index` 番目の段の写しへ、段 0 の書き換えた所 `parts` の分をゲストから送る。写しの無い段は何もしない。
 fn send<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, (texture, index, level): (u32, usize, u32), parts: &[Area]) -> Result<(), Halt> {
-    let (found, _) = latch(objects, Spot::Level { texture, index })?;
+    let (found, ..) = latch(objects, Spot::Level { texture, index })?;
     let (shape, Some(base), Some(copy)) = (found.shape, found.base, found.seen.as_mut()) else { return Ok(()) };
     let mut now = vec![0; copy.len()];
     guest.read_into(base, &mut now).map_err(|_| broken("テクスチャの画素を読めない"))?;
@@ -83,7 +83,7 @@ pub(in crate::d3d8) fn see<K: Latching>(objects: &mut Table<K>, guest: &mut Gues
         }
     }
     for index in 0..images(mips) {
-        let (found, _) = latch(objects, Spot::Level { texture, index })?;
+        let (found, ..) = latch(objects, Spot::Level { texture, index })?;
         let Some(base) = found.base.filter(|_| found.seen.is_none()) else { continue };
         let len = found.shape.bytes().ok_or_else(|| broken("面のバイト数"))?;
         let mut read = vec![0; host_len(len)];
