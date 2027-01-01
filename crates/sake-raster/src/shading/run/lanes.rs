@@ -1,6 +1,7 @@
 //! 並びごとの演算。
 
 use super::*;
+use crate::shading::texture::wide;
 
 /// 一つの要素ずつ `act` で求めた並び。
 ///
@@ -85,6 +86,17 @@ pub(super) fn unary(op: Unary, a: &Lane) -> Lane {
         Unary::Root => of(f32::sqrt),
         Unary::Not => each(a, |a| !a),
         Unary::Negate => each(a, u32::wrapping_neg),
+        Unary::Reciprocal => of(|a| 1.0 / a),
+        Unary::ToHalf => each(a, |a| bits::to_half(math::flushed(math::real(a)))),
+        Unary::FromHalf => each(a, |a| {
+            let [low, high, ..] = a.to_le_bytes();
+            wide::half(u16::from_le_bytes([low, high])).to_bits()
+        }),
+        Unary::CountBits => each(a, u32::count_ones),
+        Unary::FirstHigh => each(a, bits::first_high),
+        Unary::FirstLow => each(a, bits::first_low),
+        Unary::FirstHighSigned => each(a, bits::first_high_signed),
+        Unary::ReverseBits => each(a, u32::reverse_bits),
         Unary::SlopeAcross => slope(a, |lane| (lane % ACROSS) & !1, 1),
         Unary::SlopeDown => slope(a, |lane| (lane % ACROSS) & !1, ACROSS),
         Unary::SlopeAcrossFine => slope(a, |lane| lane & !1, 1),

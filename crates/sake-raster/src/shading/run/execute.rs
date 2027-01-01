@@ -192,6 +192,11 @@ impl Machine<'_> {
                     let moved = pair(&machine.integer(value, part), &machine.integer(offset, part), u32::wrapping_shl);
                     select(&field, &moved, &machine.integer(base, part))
                 }),
+                Step::Extract(signed, to, width, offset, value) => self.parts(to, &live, |machine, part| {
+                    let shifts = pair(&machine.integer(width, part), &machine.integer(offset, part), bits::extract_shifts);
+                    let moved = pair(&machine.integer(value, part), &shifts, |value, shifts| bits::extract(*signed, value, shifts));
+                    moved
+                }),
                 Step::Meet => {
                     self.live = live;
                     self.frames = frames;
