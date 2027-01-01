@@ -139,6 +139,57 @@ static void stream(const char *name, DWORD flags, DWORD frames) {
     SetLastError(1234u);
 }
 
+/* 引数の誤りと、誤りの重なったときの順。 */
+static void edges(void) {
+    static const DWORD CATEGORIES[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12};
+    static const DWORD OPTIONS[] = {3, 4, 8, 0xFFFFFFFFu};
+    static const DWORD SIZES[] = {0, 8, 11, 13, 15, 17};
+    static const DWORD FLAGS[] = {1, 8, 0x10000, 0x80000, 0x100000, 0x200000, 0x10000000, 0x80000000u, 0x88000000u, 0x000C0000};
+    void *client, *second;
+    DWORD i, usual = 0;
+    client = activate("edges", &IID_CLIENT3);
+    if (!usable(client)) {
+        return;
+    }
+    for (i = 0; i < sizeof CATEGORIES / sizeof CATEGORIES[0]; i++) {
+        properties(client, "each.category", 16, FALSE, CATEGORIES[i], 0);
+    }
+    for (i = 0; i < sizeof OPTIONS / sizeof OPTIONS[0]; i++) {
+        properties(client, "each.options", 16, FALSE, 0, OPTIONS[i]);
+    }
+    for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) {
+        properties(client, "each.size", SIZES[i], FALSE, 0, 0);
+    }
+    properties(client, "short.options", 12, FALSE, 6, 0x100);
+    properties(client, "offload.value", 16, 2, 6, 0);
+    properties(client, "offload.category", 16, TRUE, 99, 0);
+    line("null.properties", SLOT(WORD_OUT, client, CLIENT2_SET_CLIENT_PROPERTIES)(client, NULL));
+    line("null.capable", SLOT(CAPABLE, client, CLIENT2_IS_OFFLOAD_CAPABLE)(client, 0, NULL));
+    line("null.periods", SLOT(PERIODS, client, CLIENT3_GET_SHARED_MODE_ENGINE_PERIOD)(client, NULL, &usual, &usual, &usual, &usual));
+    line("null.usual", SLOT(PERIODS, client, CLIENT3_GET_SHARED_MODE_ENGINE_PERIOD)(client, mix, NULL, &usual, &usual, &usual));
+    line("null.current.format", SLOT(CURRENT, client, CLIENT3_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD)(client, NULL, &usual));
+    {
+        FORMAT *format = NULL;
+        line("null.current.frames", SLOT(CURRENT, client, CLIENT3_GET_CURRENT_SHARED_MODE_ENGINE_PERIOD)(client, &format, NULL));
+    }
+    line("null.stream", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, NULL, NULL));
+    for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+        second = activate("flagged", &IID_CLIENT3);
+        line("  flags", FLAGS[i]);
+        line("  initialize", SLOT(SHARED, second, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(second, FLAGS[i], 480, mix, NULL));
+        line("  period", SLOT(SHARED, second, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(second, FLAGS[i], 1, mix, NULL));
+        release(second);
+        SetLastError(1234u);
+    }
+    line("ready", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 480, mix, NULL));
+    line("ready.flags", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 1, 480, mix, NULL));
+    line("ready.period", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0, 1, mix, NULL));
+    line("ready.initialize", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0, 400000, 0, mix, NULL));
+    properties(client, "ready.size", 20, FALSE, 0, 0);
+    release(client);
+    SetLastError(1234u);
+}
+
 /* 二度目の用意や今の周期の問いの後の SetEventHandle。`between` は 0 なら二度目の InitializeSharedAudioStream、1 なら
  * GetCurrentSharedModeEnginePeriod、2 なら Initialize の後の二度目の Initialize。 */
 static void later(const char *name, DWORD between) {
@@ -240,6 +291,7 @@ void entry(void) {
     stream("stream.convert", 0x80000000u, 480);
     stream("stream.loopback", 0x20000u, 480);
 
+    edges();
     later("later.again", 0);
     later("later.current", 1);
     later("later.classic", 2);
