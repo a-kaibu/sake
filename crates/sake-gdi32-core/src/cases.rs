@@ -138,6 +138,7 @@ sake_core::cases! {
 
         SpriteDepth = "32 ビットでない面に重ねる視覚スタイルの絵",
         StartBeyondCount = "項目の数より後の始め",
+        PlayedRecord = "再生できないメタファイルのレコード",
         EscapeInput = "測っていない形の Escape の入力",
         EscapeOutput = "長すぎる ExtEscape の出力",
         GammaRampChange = "色を変えるガンマの表",
