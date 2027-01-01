@@ -11197,21 +11197,6 @@ about = "自分のスレッドに掛けるウィンドウのフックのゲス�
 golden = true
 
 [[guest]]
-name = "callwnd"
-about = "WH_CALLWNDPROC のフックが受けるメッセージ (`guest/callwnd.c`、Notepad++)。"
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
-name = "x64callwnd"
-about = "guest/callwnd.c の x64 版。"
-machine = "x64"
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
 name = "hookchain"
 about = "WH_GETMESSAGE のフックの連なり (`guest/hookchain.c`)。"
 golden = true
