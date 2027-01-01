@@ -47,6 +47,9 @@ static void fx_data(DWORD slot, const DWORD *a) {
     if (slot == 70) { /* ValidateDevice */
         *(DWORD *)a[0] = 1;
     }
+    if (slot == 94 || slot == 109) { /* 定数の中身 */
+        words("constants", (const DWORD *)a[1], a[2] < 8 ? a[2] * 4 : 32);
+    }
 }
 
 static DWORD fx_result(DWORD slot, const DWORD *a) {
@@ -259,6 +262,59 @@ static void ranges(void) {
     pass_over("after f");
 }
 
+static void upload(const char *what, UINT start, UINT end) {
+    range(what, named("v"), start, end);
+    pass_over(what);
+}
+
+static void shaped(void) {
+    static const float FLOATS[40] = {101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120,
+                                     121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140};
+    static const struct {
+        const char *name;
+        UINT values, bytes;
+    } SHAPES[] = {{"mc", 12, 128}, {"mr", 12, 128}, {"r3", 9, 64}, {"iv", 8, 32}, {"bv", 3, 16}, {"s", 12, 96}, {"w", 6, 48}};
+    float data[16];
+    UINT passes = 0;
+    DWORD i;
+    pass_over("shaped first");
+    upload("range 1 2", 1, 2);
+    upload("range 2 1", 2, 1);
+    upload("range 0 0", 0, 0);
+    upload("range 3 3", 3, 3);
+    upload("range 4 4", 4, 4);
+    upload("range 4 0", 4, 0);
+    range("v", named("v"), 5, 0);
+    range("v", named("v"), 0, 5);
+    range("v", named("v"), 4, 5);
+    range("v", named("v"), 5, 5);
+    range("r3", named("r3"), 1, 0);
+    range("r3", named("r3"), 0, 1);
+    range("v", named("v"), 1, 2);
+    said("Begin", METHOD(effect, 63, BEGIN)(effect, &passes, 1));
+    said("BeginPass", METHOD(effect, 64, PASS)(effect, 0));
+    for (i = 0; i < 16; i++) {
+        data[i] = (float)(200 + i);
+    }
+    said("SetValue", METHOD(effect, 20, VALUE_OF)(effect, named("v"), data, 64));
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    raw_to("inside", named("v"), FLOATS, 0, 4);
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    said("CommitChanges again", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    range("inside", named("v"), 0, 3);
+    said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
+    said("EndPass", METHOD(effect, 66, EFFECT_PLAIN)(effect));
+    said("End", METHOD(effect, 67, EFFECT_PLAIN)(effect));
+    for (i = 0; i < sizeof SHAPES / sizeof *SHAPES; i++) {
+        raw_to(SHAPES[i].name, named(SHAPES[i].name), FLOATS, 0, SHAPES[i].bytes);
+        values_of(SHAPES[i].name, SHAPES[i].values);
+        raw_to(SHAPES[i].name, named(SHAPES[i].name), FLOATS + 20, 20, 24);
+        values_of(SHAPES[i].name, SHAPES[i].values);
+    }
+    raw_to("mc1", METHOD(effect, 11, ELEMENT_OF)(effect, named("mc"), 1), FLOATS + 30, 0, 20);
+    values_of("mc", 12);
+}
+
 void entry(void) {
     void *errors = NULL;
     (void)plain_font;
@@ -276,6 +332,12 @@ void entry(void) {
         raws();
         pass_over("after raw");
         ranges();
+        line("Release", METHOD(effect, 2, COUNTED)(effect));
+    }
+    effect = NULL;
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, SHAPED_EFFECT, sizeof SHAPED_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
+    if (effect != NULL) {
+        shaped();
         line("Release", METHOD(effect, 2, COUNTED)(effect));
     }
     put("d3dxfxmore: end\r\n");
