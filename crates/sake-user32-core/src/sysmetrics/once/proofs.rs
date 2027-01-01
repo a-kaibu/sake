@@ -1,12 +1,12 @@
-//! LoadStringW 後の観測を GetSystemMetrics に限る遷移と、ダイアログとその子の一度だけの準備。
+//! LoadStringW 後の観測を GetSystemMetrics に限る遷移と、ダイアログとその子の一度だけの準備と、版ごとの枠の太さ。
 
-use sake_user32_core::screen::Metric;
+use sake_pe::SubsystemVersion;
+
 use super::super::{FrameEra, SM_CXFRAME, SM_CXPADDEDBORDER};
-use super::{History, MetricsOnce, Once, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
 use super::dialog::Prepares;
-use crate::frame::bars::without_bars;
-use crate::Rect;
-use sake::pe::SubsystemVersion;
+use super::{CAPTION_INDEX, History, MetricsOnce, Role, SM_CXSIZE, metric_preparation};
+use crate::screen::Metric;
+use crate::spi::Once;
 
 fn history(number: u8) -> History {
     match number % 5 {
@@ -81,27 +81,6 @@ fn user_metrics_first_dialog() {
     assert!(!after.first_dialog(kani::any()));
 }
 
-/// スクロールバーを除いたクライアントは、任意の様式と長方形で、左上を変えず、WS_VSCROLL (0x200000) と WS_HSCROLL (0x100000) の
-/// ある側だけを 17 縮め、縮めた後も幅と高さが残る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_frame_without_bars() {
-    let client = Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() };
-    let style: u32 = kani::any();
-    let (vertical, horizontal) = (style & 0x0020_0000 != 0, style & 0x0010_0000 != 0);
-    let wide = i64::from(client.right) - 17 > i64::from(client.left) && client.right.checked_sub(17).is_some();
-    let tall = i64::from(client.bottom) - 17 > i64::from(client.top) && client.bottom.checked_sub(17).is_some();
-    let fits = (!vertical || wide) && (!horizontal || tall);
-    match without_bars(client, style) {
-        Some(inner) => {
-            assert!(fits && (inner.left, inner.top) == (client.left, client.top));
-            assert!(client.right.checked_sub(inner.right) == Some(if vertical { 17 } else { 0 }));
-            assert!(client.bottom.checked_sub(inner.bottom) == Some(if horizontal { 17 } else { 0 }));
-        }
-        None => assert!(!fits),
-    }
-}
-
 /// 枠の太さは、上の番号だけで決まる: 4 と 5 は細く、6 からは太い枠と同じ。4 より古い版は拒む。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -140,12 +119,4 @@ fn user_metrics_focused() {
     after.focused();
     assert_eq!(after, MetricsOnce { dialog: true, ..initial });
     assert!(!after.first_dialog(kani::any()));
-}
-
-/// 題名の欄のある様式: WS_BORDER と WS_DLGFRAME が共に立つ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_captioned_style() {
-    let style: u32 = kani::any();
-    assert_eq!(crate::frame::captioned(style), style & 0x0080_0000 != 0 && style & 0x0040_0000 != 0);
 }

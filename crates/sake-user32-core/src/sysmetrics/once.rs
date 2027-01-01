@@ -1,19 +1,18 @@
-//! GetSystemMetrics と、プロセスで一度だけの準備 ([`MetricsOnce`])。
+//! GetSystemMetrics と、プロセスで一度だけの準備 ([`MetricsOnce`]) の状態。
 //!
-//! 番号ごとの値と最後のエラーは [`MEASURED_METRICS`]、最初の呼び出しの番号ごとの準備は guest/oncemetricall.golden の表を引く。
+//! 番号ごとの値と最後のエラーは [`super::MEASURED_METRICS`]、最初の呼び出しの番号ごとの準備は guest/oncemetricall.golden の表を引く。
+
+pub mod dialog;
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
 
 use sake_save::Save;
-use sake::win::args::Index;
-use super::{FIRST_LEAVES, FIRST_PREPARES, MEASURED_METRICS, ONCE_CLEAN, ONCE_TRIGGERS, VARYING_METRICS, on_screen};
-use sake_user32_core::screen::Metric;
-pub use sake_user32_core::spi::Once;
-use sake::end::End;
-use sake::win::Reply;
-use sake::win::api::unsupported;
+
+use super::{FIRST_LEAVES, FIRST_PREPARES, ONCE_CLEAN, ONCE_TRIGGERS};
 use crate::cases::User32Case;
-use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
-use crate::User;
+use crate::spi::Once;
 
 /// GetSystemMetrics だけで使える LoadStringW の観測を、共有する呼出しの状態と区別する。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
@@ -125,14 +124,14 @@ pub struct MetricsOnce {
 }
 
 /// GetSystemMetrics の一般の準備を先に済ませる実測の番号 (guest/metrics.c)。
-pub(super) const SM_CXSCREEN: i32 = 0;
+const SM_CXSCREEN: i32 = 0;
 /// 題名と幅の要求番号。生成表の SM_CYCAPTION は番号ではなく実測した高さ。
 const CAPTION_INDEX: i32 = 4;
 const SM_CXSIZE: i32 = 0x1E;
 
 /// 番号が、一度だけの準備 ([`ONCE_TRIGGERS`]) を共にするか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Role {
+pub(super) enum Role {
     Trigger,
     Clean,
     Unknown,
@@ -140,7 +139,7 @@ enum Role {
 
 /// # 契約
 /// - 後: [`ONCE_TRIGGERS`] にあれば `Trigger`、[`ONCE_CLEAN`] の続きにあれば `Clean`、他は `Unknown` @test(sake::translated guest::metricfirst::the_translated_run_matches_windows)
-fn role(index: i32) -> Role {
+pub(super) fn role(index: i32) -> Role {
     if ONCE_TRIGGERS.contains(&index) {
         return Role::Trigger;
     }
@@ -205,17 +204,17 @@ impl MetricsOnce {
     /// プロセスで最初の GetSystemMetrics の準備を共にする関数 (AdjustWindowRect・AdjustWindowRectEx・CreateWindowExA) の `api` が、まだなら準備を済ませる。
     ///
     /// # 契約
-    /// - 拒む: 準備の状態が分からない (測っていない user32 の関数の後) なら `api` の `End`
+    /// - 拒む: 準備の状態が分からない (測っていない user32 の関数の後) なら扱わない使い方
     /// - 後: まだなら `Done` にして真 (呼び手が最後のエラーを 0 にする)、済んでいれば偽 @test(sake::guests onceadjust::the_default_host_matches_windows) @test(sake::guests oncemetrics::the_default_host_matches_windows)
     /// - 失敗: 何も変えない @test(sake::guests onceadjust::the_default_host_matches_windows)
-    pub fn first(&mut self, api: &'static str) -> Result<bool, End> {
+    pub const fn first(&mut self) -> Result<bool, User32Case> {
         match self.called() {
             Once::Pending => {
                 self.called = History::Done;
                 Ok(true)
             }
             Once::Done => Ok(false),
-            Once::Unknown => Err(unsupported(api, User32Case::FirstSharedMetricsCall)),
+            Once::Unknown => Err(User32Case::FirstSharedMetricsCall),
         }
     }
 
@@ -232,7 +231,7 @@ impl MetricsOnce {
 
     /// 最初の SM_CXSCREEN は一般の準備だけを済ませる。W の後の SM_CYCAPTION は幅の観測を残す。
     #[flux_rs::spec(fn(&mut Self, i32, bool, bool))]
-    fn finish_metric(&mut self, index: i32, called: bool, sized: bool) {
+    pub(super) fn finish_metric(&mut self, index: i32, called: bool, sized: bool) {
         if !called && !sized && self.called.awaiting() {
             return;
         }
@@ -242,33 +241,6 @@ impl MetricsOnce {
             self.sized = self.sized.after_shared_prefix();
         }
         self.done(sized);
-    }
-}
-
-/// # 契約
-/// - 拒む: 測った範囲の外の番号、プロセスで最初の呼び出しが測っていない番号か測っていない user32 の関数の後、一度だけの準備がまだなのに準備を共にするか測っていない番号は `End`
-/// - 後: 測った値を返す ([`FrameEra::metric`] の番号は実行ファイルの版で変わる)。最後のエラーはプロセスで最初の呼び出しとプロセスで最初の SM_CXSIZE (と準備を共にする番号) なら 0、他は番号の測った通り (多くは変えない、0x61-0x17FF・0x1801-0x1FFF・0x2007-0x2710・-0x100 から -1 は ERROR_INVALID_PARAMETER、SM_MEDIACENTER は ERROR_FILE_NOT_FOUND) @test(sake::translated guest::metrics::the_translated_run_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Index,)) -> Result<Reply, End>)]
-pub(crate) fn get_system_metrics(ctx: &mut Ctx<'_, '_, User>, (index,): (Index,)) -> Result<Reply, End> {
-    const API: &str = "GetSystemMetrics";
-    let index = index.0.cast_signed();
-    let found = MEASURED_METRICS.partition_point(|metric| metric.last < index);
-    if VARYING_METRICS.contains(&index) {
-        return Err(unsupported(API, User32Case::VaryingIndex));
-    }
-    let Some(metric) = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index) else {
-        return Err(unsupported(API, User32Case::IndexOutsideMeasured));
-    };
-    let value = on_screen(ctx.dll().desktop.screen(), Metric { index, value: super::era(API, ctx.core())?.metric(Metric { index, value: metric.value }) }).cast_unsigned();
-    let (called, sized) = metric_preparation(ctx.dll().local.metrics, index, role(index))?;
-    let error = match (called || sized, metric.error) {
-        (true, None | Some(WinError::SUCCESS)) => Some(WinError::SUCCESS),
-        (_, error) => error,
-    };
-    ctx.dll_mut().local.metrics.finish_metric(index, called, sized);
-    match error {
-        Some(error) => ctx.fail(error, value),
-        None => Ok(Reply::Return(value)),
     }
 }
 
@@ -302,33 +274,26 @@ fn first_call(index: i32) -> FirstCall {
 ///
 /// # 契約
 /// - 前: role は index の測った幅の準備の役割
-/// - 拒む: 未測定の番号、履歴、一度だけの準備は End
+/// - 拒む: 未測定の番号、履歴、一度だけの準備は扱わない使い方
 /// - 後: 一般の準備と幅の準備を消費するか。状態を変えない @test(sake::metricwide observed_metric_transitions_match_windows)
-fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool, bool), End> {
-    const API: &str = "GetSystemMetrics";
+pub(super) fn metric_preparation(once: MetricsOnce, index: i32, role: Role) -> Result<(bool, bool), User32Case> {
     let called = match once.called {
         // W 経由では題名だけを測った。
         History::WidePending if index == CAPTION_INDEX => true,
         History::Pending | History::SharedPending => match first_call(index) {
             FirstCall::Prepares => true,
             FirstCall::Leaves => false,
-            FirstCall::Unmeasured => return Err(unsupported(API, User32Case::FirstCallUnmeasuredIndex)),
+            FirstCall::Unmeasured => return Err(User32Case::FirstCallUnmeasuredIndex),
         },
-        History::WidePending | History::Unknown => return Err(unsupported(API, User32Case::FirstCallAfterUnmeasured)),
+        History::WidePending | History::Unknown => return Err(User32Case::FirstCallAfterUnmeasured),
         History::Done => false,
     };
     let sized = match (once.sized, role) {
         (History::Pending | History::SharedPending, Role::Trigger) => true,
         (History::WidePending, Role::Trigger) if index == SM_CXSIZE => true,
         (History::Done, _) | (_, Role::Clean) => false,
-        (_, Role::Unknown) => return Err(unsupported(API, User32Case::SharedSetupOrUnmeasured)),
-        (History::WidePending | History::Unknown, Role::Trigger) => return Err(unsupported(API, User32Case::SharedSetupIndexAfterUnmeasured)),
+        (_, Role::Unknown) => return Err(User32Case::SharedSetupOrUnmeasured),
+        (History::WidePending | History::Unknown, Role::Trigger) => return Err(User32Case::SharedSetupIndexAfterUnmeasured),
     };
     Ok((called, sized))
 }
-
-pub mod dialog;
-#[cfg(kani)]
-mod proofs;
-#[cfg(test)]
-mod tests;

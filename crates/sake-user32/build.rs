@@ -6,8 +6,6 @@ mod caption;
 mod charpages;
 #[path = "build/checkboxes.rs"]
 mod checkboxes;
-#[path = "build/firstcalls.rs"]
-mod firstcalls;
 #[path = "build/indexed.rs"]
 mod indexed;
 #[path = "build/menu.rs"]
@@ -24,13 +22,6 @@ fn menu_tables(guest: &Path, out: &Path, cp932: &str) -> Done {
     write(out, "menu_table.rs", &of("メニューの書体", menu::generate(&sources, &decoded(cp932)?))?)
 }
 
-/// 番号で引く表: GetSystemMetrics とシステムのアイコン。
-fn indexed_tables(guest: &Path, out: &Path) -> Done {
-    let [metrics, first, every] = ["metrics.golden", "metricfirst.golden", "oncemetricall.golden"].map(|name| read(&guest.join(name)));
-    write(out, "metrics_table.rs", &of("metrics.golden", indexed::metrics(&metrics?, &first?, &every?))?)?;
-    emit(out, &guest.join("icons.golden"), "icons_table.rs", indexed::system_icons)
-}
-
 fn main() -> Done {
     let (guest, out) = places()?;
     let (guest, out) = (guest.as_path(), out.as_path());
@@ -38,5 +29,5 @@ fn main() -> Done {
     emit(out, &guest.join("wizfont.ja-golden"), "checkboxes_table.rs", checkboxes::check_boxes)?;
     emit(out, &guest.join("oembmp.golden"), "caption_table.rs", caption::caption_buttons)?;
     menu_tables(guest, out, &read(&guest.join("cp932.golden"))?)?;
-    indexed_tables(guest, out)
+    emit(out, &guest.join("icons.golden"), "icons_table.rs", indexed::system_icons)
 }
