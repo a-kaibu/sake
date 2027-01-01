@@ -1,6 +1,7 @@
 //! SetScrollRange・SetScrollPos・ShowScrollBar の相手のウィンドウ。
 
 use super::*;
+use crate::frame::{WS_HSCROLL, WS_VSCROLL};
 
 /// 枠を変えた後の、位置も大きさも変わらない WM_WINDOWPOSCHANGED の旗。題名の欄のある子はこの旗から枠を測り直す
 /// (guest/childscroll.golden)。
@@ -28,14 +29,14 @@ pub(super) fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, se
     }
     crate::paint::own(ctx, api, hwnd.0)?;
     // 見える棒のある子の枠は、見える子の作成で断る形なので、隠れた形を確かめる ([`crate::child::nonclient::barred`])。
-    let barred = seen == Seen::Child && crate::child::nonclient::barred(ctx.dll(), hwnd);
-    if !barred {
+    let open = seen == Seen::Child && crate::child::nonclient::open_frame(ctx.dll(), hwnd);
+    if !open {
         crate::menu::set::own_frame(ctx, api, at, hwnd.0)?;
     }
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
     let child = window.style & WS_CHILD != 0;
     let shown = window.visible()
-        && !barred
+        && !open
         && !(seen == Seen::Child
             && crate::child::nonclient::captioned_child(window.style, window.ex_style)
             && matches!(window.family, crate::Family::Child { parent, .. } if !ctx.dll().windows.shown(parent)));
@@ -58,7 +59,9 @@ pub(super) fn for_child(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, settled: Settled) -
     let error = if crate::child::nonclient::captioned_child(window.style, window.ex_style) {
         Some(LastError::Success)
     } else {
-        settled.error.filter(|_| !crate::child::nonclient::barred(ctx.dll(), hwnd))
+        let barred = crate::child::nonclient::barred(ctx.dll(), hwnd);
+        // 見える子の最後のバーを消した呼び出しは ERROR_NO_SCROLLBARS (guest/paneadd.golden)。
+        if barred && settled.style & (WS_HSCROLL | WS_VSCROLL) == 0 { Some(LastError::NoScrollBars) } else { settled.error.filter(|_| !barred) }
     };
     Settled { draws: 0, error, ..settled }
 }
@@ -71,12 +74,9 @@ pub(super) fn for_child(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, settled: Settled) -
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, (Settled, u32), bool, Done) -> Result<Reply, End>)]
 pub(super) fn put_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (settled, style): (Settled, u32), redraw: bool, done: Done) -> Result<Reply, End> {
     let barred = crate::child::nonclient::barred(ctx.dll(), hwnd);
-    if barred && settled.style != style {
-        return Err(unsupported(api, User32Case::VisibleWindow));
-    }
     let settled = for_child(ctx, hwnd, settled);
     let reply = put(ctx, api, hwnd, &settled, false, done)?;
-    if barred && redraw {
+    if barred && redraw && settled.style == style {
         crate::child::nonclient::paint(ctx, api, hwnd, 0)?;
     }
     Ok(reply)

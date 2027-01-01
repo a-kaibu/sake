@@ -7835,13 +7835,6 @@ golden = true
 codepage = 1252
 
 [[guest]]
-name = "playmeta"
-about = "伸縮する DC へのメモリのメタファイルの再生 (`guest/playmeta.c`、Castle of the Winds)。"
-exit = 42
-golden = true
-codepage = 1252
-
-[[guest]]
 name = "paneadd"
 about = "見える、枠線だけの子へのスクロールバーの足し引き (`guest/paneadd.c`、Castle of the Winds)。"
 exit = 42

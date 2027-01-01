@@ -1,5 +1,7 @@
 //! 棒 (スクロールバー) の絵の形: つまみの長さと、地とつまみと矢印の塗り。大きさと色は Windows 実機 (wizard の golden) で測った。
 
+mod child;
+pub use child::child_fills;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -10,8 +12,6 @@ use sake_num::{Absent, OrAbsent};
 use sake_raster::color::Rgb;
 use sake_raster::gdi::region::Area;
 
-use crate::scroll::{Memory, Range};
-use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VSCROLL};
 
 /// 縦の棒の幅 (SM_CXVSCROLL)。
 pub const SM_CXVSCROLL: i32 = 17;
@@ -211,38 +211,6 @@ pub fn bordered_fills(whole: Area, range: Option<Extent>, inks: Inks) -> Option<
         fills.extend(lying_fills(inside, range, inks.window)?);
     }
     Some(fills)
-}
-
-/// 子の様式 `style` と棒の覚え `memory` の、ウィンドウの矩形 `whole` の非クライアントの塗り: 縁だけ、縁と横の棒、縦の棒だけの三つの形。
-///
-/// # 契約
-/// - 拒む: ほかの様式、棒の範囲を置いていないか最小が 0 でないもの、横の棒の位置が 0 でないもの、縦の棒の位置が負のもの、[`bordered_fills`] と [`placed_fills`] の拒むものは `None`
-/// - 後: 縁だけと縁と横の棒は [`bordered_fills`]、縦の棒は [`placed_fills`] @test(the_child_frame_follows_the_style) @test(sake::guests childframe::the_default_host_matches_windows)
-#[must_use]
-pub fn child_fills(style: u32, memory: Memory, whole: Area, inks: Inks) -> Option<Vec<Fill>> {
-    let ranges = match memory {
-        Memory::Held(ranges) => Some(ranges),
-        Memory::Absent | Memory::Erased => None,
-    };
-    let extent = |range: Range| match range {
-        Range { min: 0, max, page, .. } => u32::try_from(max).ok().map(|max| Extent { max, page }),
-        Range { .. } => None,
-    };
-    match (style & WS_BORDER != 0, style & WS_HSCROLL != 0, style & WS_VSCROLL != 0) {
-        (true, false, false) => bordered_fills(whole, None, inks),
-        (true, true, false) => {
-            let across = ranges?.horizontal;
-            if across.pos != 0 {
-                return None;
-            }
-            bordered_fills(whole, Some(extent(across)?), inks)
-        }
-        (false, false, true) => {
-            let down = ranges?.vertical;
-            placed_fills(whole, extent(down)?, u32::try_from(down.pos).ok()?, inks.window)
-        }
-        _ => None,
-    }
 }
 
 /// クライアントの矩形 `client` の右と下の、動かせない縦と横の棒の塗り。`window` はウィンドウの色。

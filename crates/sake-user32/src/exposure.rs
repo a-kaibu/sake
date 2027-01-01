@@ -115,6 +115,28 @@ pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     Ok(())
 }
 
+/// 枠を変えた開いた子 `hwnd` と親の描き直し。親は子の長方形の所を、子は前のクライアント `old` と今のクライアントの違う所 (棒の帯) を
+/// 枠から描き直し、クライアントが広がったときだけ背景を消す (Windows 実機 guest/paneadd.golden)。
+///
+/// # 契約
+/// - 拒む: 子か親が無ければ内部の不変条件の違反
+/// - 後: 親の更新の領域に子の長方形があり、子の更新の領域は違う所だけ @test(sake::guests paneadd::the_default_host_matches_windows)
+/// - 失敗: 変えうる user — 親の領域を足した後で子が無いと分かる
+pub(super) fn rebarred(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End> {
+    let parent = user.parent_of(hwnd).ok_or(state("描き直す子の親が無い"))?;
+    let (around, whole) = (user.window(parent.0).ok_or(state("描き直す子の親が無い"))?.client(), user.window(hwnd.0).ok_or(state("描き直す子が無い"))?.window);
+    user.paints.get_mut(parent).ok_or(state("描き直すウィンドウが無い"))?.uncover(around, whole);
+    let new = user.window(hwnd.0).ok_or(state("描き直す子が無い"))?.client();
+    let origin = Point { x: new.left, y: new.top };
+    let (before, after) = (Region::rect(local(old, origin)), Region::rect(local(new, origin)));
+    let grown = after.clone().without(local(old, origin));
+    let paint = user.paints.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
+    paint.erase = !grown.is_empty();
+    paint.update.replace(if grown.is_empty() { before.without(local(new, origin)) } else { grown });
+    paint.border.shown(true);
+    Ok(())
+}
+
 /// `old` の大きさで `new` の左上にある長方形: 左上も替える子で、前の画素が運ばれる所。
 ///
 /// # 契約
