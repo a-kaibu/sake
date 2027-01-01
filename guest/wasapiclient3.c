@@ -139,6 +139,33 @@ static void stream(const char *name, DWORD flags, DWORD frames) {
     SetLastError(1234u);
 }
 
+/* 二度目の用意や今の周期の問いの後の SetEventHandle。`between` は 0 なら二度目の InitializeSharedAudioStream、1 なら
+ * GetCurrentSharedModeEnginePeriod、2 なら Initialize の後の二度目の Initialize。 */
+static void later(const char *name, DWORD between) {
+    void *client = activate(name, &IID_CLIENT3);
+    HANDLE event = CreateEventA(NULL, FALSE, FALSE, NULL);
+    if (!usable(client)) {
+        return;
+    }
+    line("  between", between);
+    if (between == 2) {
+        line("  initialize", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0x40000u, 400000, 0, mix, NULL));
+        line("  again", SLOT(INITIALIZE, client, CLIENT_INITIALIZE)(client, 0, 0x40000u, 400000, 0, mix, NULL));
+    } else {
+        line("  initialize", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0x40000u, 480, mix, NULL));
+        if (between == 0) {
+            line("  again", SLOT(SHARED, client, CLIENT3_INITIALIZE_SHARED_AUDIO_STREAM)(client, 0x40000u, 480, mix, NULL));
+        } else {
+            current("  current", client);
+        }
+    }
+    line("  set", SLOT(SET_HANDLE, client, CLIENT_SET_EVENT_HANDLE)(client, event));
+    line("  start", SLOT(PLAIN, client, CLIENT_START)(client));
+    line("  stop", SLOT(PLAIN, client, CLIENT_STOP)(client));
+    release(client);
+    SetLastError(1234u);
+}
+
 void entry(void) {
     static const DWORD CATEGORIES[] = {0, 1, 2, 3, 6, 11, 12, 13};
     static const DWORD FRAMES[] = {0, 1, 128, 479, 480, 481, 960, 4800};
@@ -213,6 +240,9 @@ void entry(void) {
     stream("stream.convert", 0x80000000u, 480);
     stream("stream.loopback", 0x20000u, 480);
 
+    later("later.again", 0);
+    later("later.current", 1);
+    later("later.classic", 2);
     CoTaskMemFree(mix);
     CoUninitialize();
     put("wasapiclient3: end\r\n");
