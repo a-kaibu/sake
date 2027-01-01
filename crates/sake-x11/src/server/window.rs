@@ -12,9 +12,8 @@ pub(super) use self::events::{EventMask, mask};
 
 use super::draw::Written;
 use super::id::WindowId;
-use super::property::Property;
+use super::property::Properties;
 use super::{Client, ROOT, owner};
-use crate::atom::Atom;
 
 /// ウィンドウに残して `GetWindowAttributes` で返すだけの属性。
 #[derive(Clone, Copy, Debug)]
@@ -57,7 +56,7 @@ pub(super) struct Window {
     /// 接続ごとの、選んだ出来事。
     pub(super) selected: Map<Client, EventMask>,
     pub(super) do_not_propagate: EventMask,
-    pub(super) properties: Map<Atom, Property>,
+    pub(super) properties: Properties,
     /// 描いて残っている文字。
     pub(super) written: Vec<Written>,
     /// 最後に知らせた覆われ方。見えうるウィンドウでなければ `None`。
@@ -124,7 +123,7 @@ impl Windows {
                 colormap: super::COLORMAP,
                 selected: Map::new(),
                 do_not_propagate: EventMask::default(),
-                properties: Map::new(),
+                properties: Properties::default(),
                 written: Vec::new(),
                 visibility: Some(Visibility::Unobscured),
             },

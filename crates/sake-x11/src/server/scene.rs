@@ -51,13 +51,13 @@ impl Server {
 
     fn title(&self, window: &Window) -> Text {
         let utf8 = self.atoms.find(b"UTF8_STRING");
-        let net = self.atoms.find(b"_NET_WM_NAME").and_then(|atom| window.properties.get(&atom));
+        let net = self.atoms.find(b"_NET_WM_NAME").and_then(|atom| window.properties.get(atom));
         match net.filter(|property| Some(property.kind) == utf8) {
             Some(property) => {
                 let units: Vec<u16> = String::from_utf8_lossy(&property.data).encode_utf16().collect();
                 Text::new(&units)
             }
-            None => match window.properties.get(&WM_NAME).filter(|property| property.kind == STRING) {
+            None => match window.properties.get(WM_NAME).filter(|property| property.kind == STRING) {
                 Some(property) => latin1(&property.data),
                 None => Text::default(),
             },

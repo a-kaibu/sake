@@ -3,6 +3,7 @@
 mod attributes;
 mod contexts;
 mod drawing;
+mod manage;
 mod fonts;
 mod properties;
 mod resources;
@@ -62,9 +63,11 @@ impl Server {
             2 => self.change_window_attributes(client, fields),
             3 => self.get_window_attributes(client, fields),
             4 => self.destroy_window(fields),
+            5 => self.destroy_subwindows(fields),
             8 => self.map_window(fields),
             9 => self.map_subwindows(fields),
             10 => self.unmap_window(fields),
+            11 => self.unmap_subwindows(fields),
             12 => self.configure_window(fields),
             14 => self.get_geometry(client, fields),
             15 => self.query_tree(client, fields),
@@ -73,6 +76,7 @@ impl Server {
             18 => self.change_property(head.data, fields),
             19 => self.delete_property(fields),
             20 => self.get_property(client, head.data, fields),
+            21 => self.list_properties(client, fields),
             22 => self.set_selection_owner(client, fields),
             23 => self.get_selection_owner(client, fields),
             24 => self.convert_selection(client, fields),
@@ -108,6 +112,7 @@ impl Server {
             60 => {
                 self.free(fields, |resource| matches!(resource, Resource::Context(_)), Code::GContext)
             }
+            57 => self.copy_context(fields),
             59 => self.set_clip_rectangles(head.data, fields),
             61 => self.clear_area(head.data, fields),
             62 => self.copy_area(client, fields),
@@ -122,6 +127,8 @@ impl Server {
             76 => self.image_text(head.data, fields),
             78 => self.create_colormap(client, head.data, fields),
             79 => self.free_colormap(fields),
+            84 => self.alloc_color(client, fields),
+            91 => self.query_colors(client, fields),
             93 => self.create_cursor(client, fields),
             94 => self.create_glyph_cursor(client, fields),
             95 => self.free(fields, |resource| matches!(resource, Resource::Cursor), Code::Cursor),
@@ -135,7 +142,7 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            5..=7 | 11 | 13 | 21 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 57..=58 | 63..=65 | 68..=69 | 71 | 75 | 77 | 80..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6..=7 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 58 | 63..=65 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
