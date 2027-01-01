@@ -19270,3 +19270,10 @@ about = "IWICBitmapEncoder の BMP のゲスト (`guest/wicencbmp.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicencsrc"
+about = "IWICBitmapFrameEncode::WriteSource のゲスト (`guest/wicencsrc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
