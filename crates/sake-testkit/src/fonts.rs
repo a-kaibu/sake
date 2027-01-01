@@ -18,7 +18,7 @@ pub fn machine_fonts() -> Result<Vec<(&'static str, Vec<u8>)>, String> {
     use sha2::{Digest, Sha256};
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/fonts");
     let mut fonts = Vec::new();
-    for (name, sum) in MACHINE_FONTS {
+    for (name, _, sum) in MACHINE_FONTS {
         let path = dir.join(name);
         let bytes = std::fs::read(&path).map_err(|error| format!("{} を読めない ({error})。`cargo run -p sake-ci fonts` で置く", path.display()))?;
         if Sha256::digest(&bytes).as_slice() != sum {
