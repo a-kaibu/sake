@@ -4,7 +4,7 @@
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::outside::{endpoints, listening};
-use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events};
+use sake_winmm_core::wasapi::calls::{enumeration, properties, unknown, formats, streaming, render, control, prepare, events, shared};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -100,6 +100,12 @@ pub static IAUDIOCLIENT: Interface = Interface {
         Slot::Api(api!(Winmm, "IAudioClient::Reset", narrow step(endpoints) streaming::Reset)),
         Slot::Api(api!(Winmm, "IAudioClient::SetEventHandle", narrow step(listening) events::SetEventHandle)),
         Slot::Api(api!(Winmm, "IAudioClient::GetService", narrow step(endpoints) control::GetService)),
+        Slot::Api(api!(Winmm, "IAudioClient::IsOffloadCapable", narrow step(endpoints) shared::IsOffloadCapable)),
+        Slot::Api(api!(Winmm, "IAudioClient::SetClientProperties", narrow step(endpoints) shared::SetClientProperties)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetBufferSizeLimits", narrow step(endpoints) shared::GetBufferSizeLimits)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetSharedModeEnginePeriod", narrow step(endpoints) shared::GetSharedModeEnginePeriod)),
+        Slot::Api(api!(Winmm, "IAudioClient::GetCurrentSharedModeEnginePeriod", narrow step(endpoints) shared::GetCurrentSharedModeEnginePeriod)),
+        Slot::Api(api!(Winmm, "IAudioClient::InitializeSharedAudioStream", narrow step(endpoints) shared::InitializeSharedAudioStream, loads SoundPrepare)),
     ],
 };
 

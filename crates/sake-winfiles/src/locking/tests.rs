@@ -27,20 +27,24 @@ fn opened(files: &mut Files, token: u64) -> FileKey {
 }
 
 /// 二つのハンドルが同じファイルを開いた世界。
-struct World {
-    files: Files,
-    keys: [FileKey; 2],
+pub(crate) struct World {
+    pub(crate) files: Files,
+    pub(crate) keys: [FileKey; 2],
     waits: LockWaits,
     woken: Vec<ThreadId>,
     done: Vec<FileKey>,
     memory: BTreeMap<u32, u8>,
+    /// ハンドルを閉じる試験の覚え。
+    pub(crate) handles: sake_kernel32_core::handles::Handles,
+    pub(crate) closed: Vec<FileKey>,
+    pub(crate) released: Vec<Object>,
 }
 
 impl World {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let mut files = Files::default();
         let keys = [opened(&mut files, 1), opened(&mut files, 1)];
-        World { files, keys, waits: LockWaits::default(), woken: Vec::new(), done: Vec::new(), memory: BTreeMap::new() }
+        World { files, keys, waits: LockWaits::default(), woken: Vec::new(), done: Vec::new(), memory: BTreeMap::new(), handles: sake_kernel32_core::handles::Handles::default(), closed: Vec::new(), released: Vec::new() }
     }
 }
 

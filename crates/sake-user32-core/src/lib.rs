@@ -137,6 +137,7 @@ pub mod restyle;
 pub mod shift;
 pub mod hit;
 pub mod hung;
+pub mod hooks;
 pub mod iconic;
 pub mod inquiry;
 pub mod insets;

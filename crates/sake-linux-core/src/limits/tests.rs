@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{DATA, DESCRIPTOR_COUNT, Declined, SPACE, Limit, Limits, MOST_DESCRIPTORS, STACK, UNLIMITED, Unlimited, default_limit};
+use super::{CPU_TIME, DATA, DESCRIPTOR_COUNT, Declined, SPACE, Limit, Limits, MOST_DESCRIPTORS, STACK, UNLIMITED, Unlimited, default_limit, Overrun};
 use crate::errno::Errno;
 
 proptest! {
@@ -64,5 +64,23 @@ proptest! {
         let most = if soft == 0 { hard } else { soft };
         prop_assert_eq!(memory.holds_data(total), total <= (most / 4096).saturating_mul(4096));
         prop_assert_eq!(memory.extends_break(), soft != 0);
+    }
+}
+
+proptest! {
+    #[test]
+    fn cpu_time_overruns_like_linux(soft in prop_oneof![0_u64..8, Just(UNLIMITED)], beyond in prop_oneof![0_u64..8, Just(UNLIMITED)], mut times in proptest::collection::vec(0_u64..20_000_000_000, 0..30)) {
+        let hard = soft.saturating_add(beyond);
+        let mut limits = Limits::default();
+        limits.set(CPU_TIME, Limit { soft, hard }, true).unwrap();
+        times.sort_unstable();
+        for used in times {
+            let before = limits.get(CPU_TIME).unwrap().soft;
+            let reached = |limit: u64| limit != UNLIMITED && used >= limit.saturating_mul(1_000_000_000);
+            let expected = if before == UNLIMITED { None } else if reached(hard) { Some(Overrun::Kill) } else if reached(before) { Some(Overrun::Warn) } else { None };
+            prop_assert_eq!(limits.charge(used), expected);
+            let raised = u64::from(expected == Some(Overrun::Warn));
+            prop_assert_eq!(limits.get(CPU_TIME).unwrap().soft, before.saturating_add(raised));
+        }
     }
 }
