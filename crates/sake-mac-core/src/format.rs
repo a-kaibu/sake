@@ -189,6 +189,22 @@ fn convert<A: Arguments>(out: &mut Vec<u8>, strings: &mut Vec<(usize, usize)>, s
     }
 }
 
+/// `%.{precision}g` で書いた `value`。
+///
+/// # 契約
+/// - 後: [`format`] の `%g` と同じ文字 @test(general_is_percent_g)
+pub(crate) fn general(value: f64, precision: usize) -> Option<String> {
+    let sign = if value.is_sign_negative() && !value.is_nan() { "-" } else { "" };
+    let body = if value.is_finite() {
+        String::from_utf8(float::finite(value.abs(), b'g', precision, false, false)?).ok()?
+    } else if value.is_nan() {
+        "nan".to_owned()
+    } else {
+        "inf".to_owned()
+    };
+    Some(format!("{sign}{body}"))
+}
+
 /// `format` (終わりの 0 を含まない) を `arguments` で書いた結果。
 ///
 /// # 契約

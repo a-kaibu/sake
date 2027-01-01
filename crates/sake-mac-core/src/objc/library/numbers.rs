@@ -2,7 +2,7 @@
 
 use super::{Call, Named, Returns};
 use crate::appkit::library::Method;
-use crate::foundation::library::{Collection, Info, Text, Value};
+use crate::foundation::library::{Collection, Info, Number, Text, Value};
 
 /// 番号の順。
 pub(super) const CALLS: [Call; 64] = [
@@ -74,5 +74,5 @@ pub(super) const CALLS: [Call; 64] = [
 
 /// 全ての呼び出し (番号の順): libobjc と Foundation の後に AppKit。
 pub(super) fn every() -> impl Iterator<Item = Call> {
-    CALLS.into_iter().chain(Method::ALL.into_iter().map(Call::App))
+    CALLS.into_iter().chain(Number::every().map(Call::Number)).chain(Method::ALL.into_iter().map(Call::App))
 }
