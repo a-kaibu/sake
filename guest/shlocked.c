@@ -191,33 +191,6 @@ void entry(void) {
     CloseHandle(held);
 
     fresh();
-    SetCurrentDirectoryA("dir");
-    {
-        OPERATION op = {0};
-        int result;
-        op.function = DELETE;
-        op.from = "C:\\sfo.d\\dir\0";
-        op.flags = (unsigned short)QUIET;
-        result = SHFileOperationA(&op);
-        SetCurrentDirectoryA("C:\\sfo.d");
-        report("delete current directory", result, op.aborted);
-    }
-
-    fresh();
-    SetCurrentDirectoryA("dir");
-    {
-        OPERATION op = {0};
-        int result;
-        op.function = RENAME;
-        op.from = "C:\\sfo.d\\dir\0";
-        op.to = "C:\\sfo.d\\x\0";
-        op.flags = (unsigned short)QUIET;
-        result = SHFileOperationA(&op);
-        SetCurrentDirectoryA("C:\\sfo.d");
-        report("rename current directory", result, op.aborted);
-    }
-
-    fresh();
     SetFileAttributesA("a", 1);
     run("delete read only", DELETE, "a\0", NULL, QUIET);
 

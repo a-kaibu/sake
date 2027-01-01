@@ -163,6 +163,8 @@ pub enum Held {
     Source,
     /// 写しの先のファイル。
     Target,
+    /// 移すか名前を変える先の、置き換えられるファイル。
+    Replaced,
 }
 
 /// kernel32 の関数の答え `reply` が TRUE でなければ、最後のエラーの [`Refused`]。`held` は共有の衝突で塞いでいる所。
@@ -195,10 +197,13 @@ pub fn copy_file(ctx: &mut Ctx<'_, '_, Kernel32>, from: &HostPath, to: &HostPath
 pub fn move_entry(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, from: &HostPath, to: &HostPath) -> Result<Result<(), Refused>, End> {
     let both = pair(from, to);
     let below = source_held_below(ctx, &both);
+    let replaced = target_held(ctx, &both);
     let reply = move_pair(ctx, api, &both, true)?;
     Ok(match answered(ctx, &reply, Held::Source)? {
         // 中のファイルを開いたディレクトリは、MoveFile が ERROR_ACCESS_DENIED を返す。
-        Err(refused) if below && refused.error == WinError::ACCESS_DENIED.number() => Err(Refused { held: Some(Held::Source), ..refused }),
+        Err(refused) if refused.error == WinError::ACCESS_DENIED.number() && (below || replaced) => {
+            Err(Refused { held: Some(if below { Held::Source } else { Held::Replaced }), ..refused })
+        }
         moved => moved,
     })
 }

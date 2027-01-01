@@ -11,7 +11,7 @@ use sake_kernel32::shellfile::{self, Held, Refused};
 use sake::win::error::WinError;
 use sake_shell32_core::fileop::{self, Flags, Function, Question};
 
-use super::{HELD_TARGET, MISSING};
+use super::{HELD_REPLACED, HELD_TARGET, MISSING};
 use crate::shell32::cases::Shell32Case;
 use crate::shell32::Shell32;
 
@@ -64,11 +64,12 @@ impl Run {
     }
 
     /// 操作の結果 `done` が断られていれば [`Stop`]。開いているファイルの衝突は、写しの先なら 0x7C、他は 0x20
-    /// (guest/shlocked.golden)。他の断りは測っていないので `End`。
+    /// 置き換える先を塞がれた移動は 0x78 (guest/shlocked.golden)。他の断りは測っていないので `End`。
     pub(super) fn check(&self, done: Result<(), Refused>) -> Result<(), Stop> {
         let Err(refused) = done else { return Ok(()) };
         Err(match refused.held {
             Some(Held::Target) => Stop::Refused(HELD_TARGET),
+            Some(Held::Replaced) => Stop::Refused(HELD_REPLACED),
             Some(Held::Source) => Stop::Refused(WinError::SHARING_VIOLATION.number()),
             None => Stop::End(unsupported(self.api, Shell32Case::FileOperationRefused)),
         })

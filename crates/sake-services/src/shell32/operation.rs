@@ -58,6 +58,8 @@ const MOVE_ONTO_FILE: u32 = 0x7E;
 const MOVE_INTO_ITSELF: u32 = 0x85;
 /// 写しの先を開いたハンドルが塞いでいるとき (DE_INVALIDFILES)。
 const HELD_TARGET: u32 = 0x7C;
+/// 移す先の置き換えるファイルを開いたハンドルが塞いでいるとき (DE_ACCESSDENIEDSRC)。
+const HELD_REPLACED: u32 = 0x78;
 
 /// `SHFileOperationA(操作)` (名前は既定の ANSI コードページ)。
 ///
