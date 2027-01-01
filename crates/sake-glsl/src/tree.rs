@@ -66,7 +66,7 @@ pub(crate) enum Node {
     /// 成分の取り出し。`xyzw` で書く。
     Pick(Box<Expr>, String),
     /// 一様変数の名前の `sampler2D` を、座標で標本する (`texture2D`)。
-    Sample(String, Box<Expr>),
+    Sample(String, Box<Expr>, Option<Box<Expr>>),
     /// HLSL での名前の配列の要素。
     Element(String, Box<Expr>),
     /// 単項の `-`。
@@ -206,6 +206,8 @@ pub struct Shader {
     pub(crate) sided: bool,
     /// 画面の差 (`dFdx`・`dFdy`・`fwidth`) を読むか。
     pub(crate) sloped: bool,
+    /// 画素の段が段を選ばず引く (`texture2D` など) 標本の変数の名前。
+    pub(crate) implicit: Vec<Vec<u8>>,
     /// 画素の段が `gl_FragColor` と `gl_FragData` のどちらを使うか。
     pub(crate) outputs: [bool; 2],
     /// 固定の機能の色 `gl_Color` を使う。
