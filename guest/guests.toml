@@ -4927,6 +4927,14 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64d3dcomp"
+about = "x64 の D3DPreprocess・D3DCompile・D3DCompile2・D3DCompileFromFile のゲスト (`guest/x64d3dcomp.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "d3dstrip"
 about = "シェーダーの入れ物から区画を剥がし、区画を置く d3dcompiler_47.dll の関数のゲスト (`guest/d3dstrip.c`)。"
 golden = true
