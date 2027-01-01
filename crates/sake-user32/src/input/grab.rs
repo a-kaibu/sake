@@ -4,13 +4,24 @@
 use sake_geom::Point;
 
 use super::Hwnd;
-use super::feeds::Listener;
+use super::feeds::{Alarm, Listener};
 use crate::User;
 
 /// 排他のマウス一つにつき、表示の数を減らす回数。
 const HIDES: i32 = 2;
 
 impl User {
+    /// ウィンドウ `hwnd` が `now` 回目に活性でなくなった: 結び付いた排他の取得をやめ、取得を失う装置の立てるイベントを返す。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` の排他の取得はすぐにやめ、返すのは失う装置のイベント @test(sake::guests dinputexcl::the_default_host_matches_windows) @test(sake::guests dinputnotify::the_default_host_matches_windows)
+    pub(crate) fn deactivate_feeds(&mut self, hwnd: Hwnd, now: u32) -> Vec<Alarm> {
+        for number in self.desktop.feeds.grabbed_by(hwnd) {
+            self.release_grab(number);
+        }
+        self.desktop.feeds.lost(hwnd, now)
+    }
+
     /// 行き先 `number` を、ウィンドウ `hwnd` の排他の取得にする。
     ///
     /// # 契約

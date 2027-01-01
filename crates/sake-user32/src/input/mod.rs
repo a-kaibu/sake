@@ -16,7 +16,8 @@ pub(crate) mod cases;
 pub(crate) mod keyboard;
 mod maximize;
 pub(crate) mod focus;
-pub(super) mod grab;
+mod grab;
+mod messages;
 pub(crate) mod late;
 /// カーソルの位置と囲い。
 pub(crate) mod cursor;
@@ -51,6 +52,7 @@ use crate::cases::User32Case;
 use kome::{SignalOp, ThreadId};
 
 use self::activation::Activation;
+use self::messages::{button_message, button_vk};
 use sake_user32_core::rawdata::{Origin, Raw};
 pub(crate) use self::target::mouse_target;
 pub use self::apply::apply;
@@ -411,25 +413,6 @@ pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Resu
     let lparam = client_lparam(user, hwnd, pt)?;
     let mk = user.desktop.mk();
     queue_input(user, env, hwnd, (WM_MOUSEMOVE, mk, lparam), Kind::Mouse { button: None, captured }, extra)
-}
-
-/// ボタンのメッセージの番号 (押したか離したか)。
-const fn button_message(button: Button, down: bool) -> u32 {
-    let base = match button {
-        Button::Left => WM_LBUTTONDOWN,
-        Button::Right => 0x0204,
-        Button::Middle => 0x0207,
-    };
-    if down { base } else { base.wrapping_add(1) }
-}
-
-/// ボタンの仮想キー。
-const fn button_vk(button: Button) -> Vk {
-    match button {
-        Button::Left => VK_LBUTTON,
-        Button::Right => VK_RBUTTON,
-        Button::Middle => VK_MBUTTON,
-    }
 }
 
 /// 機器の動きでカーソルを動かす。動いたら、下のウィンドウへ WM_MOUSEMOVE を積む。登録したプロセスへは生の入力を先に積む。
