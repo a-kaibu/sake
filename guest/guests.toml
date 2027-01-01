@@ -17179,6 +17179,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2matattr"
+about = "行列の頂点属性の場所と値を確かめるゲスト (`guest/gl2matattr.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2texmatrix"
 about = "GLSL の gl_TextureMatrix を確かめるゲスト (`guest/gl2texmatrix.c`)。"
 golden = true
@@ -18117,6 +18123,21 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "shexe"
+about = "SHGetFileInfoA の実行形式の種類のゲスト (`guest/shexe.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shexe"
+about = "SHGetFileInfoA の実行形式の種類のx64 のゲスト (`guest/shexe.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -18160,6 +18181,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "penmap"
+about = "写像を変えた DC のペンの線 (`guest/penmap.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "gdippr"
 about = "GDI+ の元の範囲を指定して位置だけ決める絵の描き込み (DrawImagePointRect)"
 golden = true
@@ -18174,9 +18201,42 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "gdipcrv"
+about = "GDI+ の点を通る曲線を道へ足す"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdipcrvd"
+about = "GDI+ の点を通る曲線の枠線と塗り"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
 name = "dwabs"
 about = "DirectWrite: 集まりに無い家族の名前を指定したレイアウト"
 golden = true
 exit = 42
 codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwyugo"
+about = "DirectWrite: 日本語の混じるレイアウトと Yu Gothic UI"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwcover"
+about = "DirectWrite: 機械に置かない書体の持つ文字を実機で測るゲスト (`guest/dwcover.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+measured_only = true
+tests = "dwfallmap"
 safeseh = false

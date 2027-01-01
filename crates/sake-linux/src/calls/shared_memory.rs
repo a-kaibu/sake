@@ -1,6 +1,7 @@
 //! System V の共有メモリの呼び出し (`shmget`・`shmat`・`shmdt`・`shmctl`) と、対応づけの変化の数え方。
 
 use sake_process::space::Object;
+use sake_linux_core::limits::LOCKED_MEMORY;
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
@@ -36,9 +37,6 @@ pub(in crate::calls) struct ControlSegment {
     pub(in crate::calls) at: u64,
     pub(in crate::calls) layout: Layout,
 }
-
-/// 押さえてよい量の資源の番号 (`RLIMIT_MEMLOCK`)。
-const LOCKED_MEMORY: u32 = 8;
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 共有メモリの呼び出し `call` を行う。

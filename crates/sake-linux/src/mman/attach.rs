@@ -89,7 +89,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         }
         let kind = Kind::Shared(SharedObject::Segment(Attachment { segment: id, key, base: start, writable }));
         let prot = self.asked(bits);
-        self.layout.areas.insert(Area { start, end, prot, kind });
+        self.layout.areas.insert(Area { start, end, prot, kind, locked: false });
         self.layout.changes.push((id, Change { opened: 1, closed: 0 }));
         Ok(start)
     }
@@ -106,7 +106,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         let start = self.place_for(0, len, false)?;
         let kind = Kind::Shared(SharedObject::Queue(Queued { number, part, base: start }));
         let prot = self.asked(bits);
-        self.layout.areas.insert(Area { start, end: start.saturating_add(len), prot, kind });
+        self.layout.areas.insert(Area { start, end: start.saturating_add(len), prot, kind, locked: false });
         Ok(start)
     }
 

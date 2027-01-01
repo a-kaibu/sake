@@ -1,5 +1,6 @@
 //! thread を一歩ずつ進め、止まった訳を処理する。
 
+use sake_linux_core::memory_lock::Allowance;
 use crate::mman::Layout;
 use super::broken;
 use super::ringing;
@@ -144,6 +145,7 @@ impl<M: Machine> Processes<M> {
         let mut memory = memories.of(task.placed.process)?;
         // (空間を分け合うプロセスは上限が違いうるので、進めるプロセスの上限にする)
         memory.limit_stack(task.process.limits.stack());
+        memory.allow_locks(Allowance { limit: task.process.limits.locked_memory(), privileged: task.process.identity(&task.own).user == 0 });
         // (命令へ戻る前に、他の変更したファイルの内容を映す)
         memory.refresh(&mut disk.files)?;
         let before = host.now().nanos();

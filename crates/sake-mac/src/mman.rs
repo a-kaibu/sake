@@ -178,7 +178,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     pub fn place(&mut self, image: &Image<'_>, stack: Taken, stack_top: u64) -> Result<(), End> {
         for region in &image.regions {
             let end = region.start.saturating_add(region.size);
-            let area = Area { start: region.start, end, prot: granted(region.rights), kind: Kind::Object(0) };
+            let area = Area { start: region.start, end, prot: granted(region.rights), kind: Kind::Object(0), locked: false };
             let filled = range_end(region.start, len64(region.bytes.len())).absent(Absent::OutOfRange, end).min(end);
             if region.start < filled {
                 self.space.place(&(region.start..filled), area.prot, region.bytes)?.map_err(Abort::Limit)?;
@@ -190,8 +190,8 @@ impl<R: Region> ProcessMemory<'_, R> {
                 return Err(End::Unsupported(Unsupported::StackTaken));
             }
             let usable = stack_top.saturating_sub(stack.size);
-            self.layout.areas.insert(Area { start: stack.start, end: usable, prot: Prot::NONE, kind: Kind::Object(0) });
-            self.layout.areas.insert(Area { start: usable, end: stack_top, prot: Prot::READ_WRITE, kind: Kind::Object(0) });
+            self.layout.areas.insert(Area { start: stack.start, end: usable, prot: Prot::NONE, kind: Kind::Object(0), locked: false });
+            self.layout.areas.insert(Area { start: usable, end: stack_top, prot: Prot::READ_WRITE, kind: Kind::Object(0), locked: false });
         }
         Ok(())
     }
@@ -214,8 +214,8 @@ impl<R: Region> ProcessMemory<'_, R> {
             return Err(End::Unsupported(Unsupported::Linking(Linkage::Occupied)));
         }
         self.space.place(&(at..data), Prot::READ_EXECUTE, code)?.map_err(Abort::Limit)?;
-        self.layout.areas.insert(Area { start: at, end: data, prot: Prot::READ_EXECUTE, kind: Kind::Object(0) });
-        self.layout.areas.insert(Area { start: data, end, prot: Prot::READ_WRITE, kind: Kind::Object(0) });
+        self.layout.areas.insert(Area { start: at, end: data, prot: Prot::READ_EXECUTE, kind: Kind::Object(0), locked: false });
+        self.layout.areas.insert(Area { start: data, end, prot: Prot::READ_WRITE, kind: Kind::Object(0), locked: false });
         Ok(())
     }
 
