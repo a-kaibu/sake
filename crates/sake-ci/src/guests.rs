@@ -17,6 +17,8 @@ pub(crate) const TOOLS: [&str; 4] = [
     "crates/sake-guestbuild/", "crates/sake-testkit/build.rs",
     ".github/actions/llvm/action.yml", ".github/actions/llvm/install.rs",
 ];
+/// [`TOOLS`] のうち、Linux と Mac のゲストしか作らないもの。Windows の実機との照合には響かない。
+const OTHER_SYSTEMS: [&str; 3] = ["crates/sake-guestbuild/src/elf.rs", "crates/sake-guestbuild/src/linux.rs", "crates/sake-guestbuild/src/mac.rs"];
 /// 実機の環境を作るもの。
 const MACHINE: [&str; 2] = [".github/actions/windows-machine/", "crates/sake-guestbuild/src/fonts.rs"];
 
@@ -144,7 +146,8 @@ pub fn compared(change: &Change, repo: &Repo) -> Result<Compared, String> {
     }
     let changed = changed(change, repo)?;
     let golden: Vec<String> = rows(repo.text(LIST))?.into_iter().filter(|(_, row)| row.get("golden").and_then(toml::Value::as_bool) == Some(true)).map(|(name, _)| name).collect();
-    let everywhere = change.touches(&TOOLS) || change.touches(&MACHINE);
+    let tool = |path: &str| TOOLS.iter().any(|tool| path.starts_with(tool)) && !OTHER_SYSTEMS.contains(&path);
+    let everywhere = change.paths().any(tool) || change.touches(&MACHINE);
     let shared = golden.iter().filter(|name| !SLOW.contains(&name.as_str()) && (everywhere || changed.through.contains(*name))).cloned().collect();
     let native: BTreeSet<String> = golden.iter().filter(|name| changed.own.contains(*name)).cloned().chain(spread(shared, NATIVE_SAMPLE)).collect();
     // 実ホストを変えたときだけ。偽のホストとの照合は試験がするので、標本でよい。
@@ -214,6 +217,8 @@ mod tests {
             (".github/actions/windows-machine/action.yml", Some("alpha beta"), Some("")),
             ("crates/sake-guestbuild/src/lib.rs", Some("alpha beta"), Some("")),
             (".github/actions/llvm/install.rs", Some("alpha beta"), Some("")),
+            ("crates/sake-guestbuild/src/mac.rs", Some(""), Some("")),
+            ("crates/sake-guestbuild/src/linux.rs", Some(""), Some("")),
             ("rust-toolchain.toml", None, None),
             (".gitattributes", None, None),
             ("crates/sake-ci/src/times.rs", None, None),
