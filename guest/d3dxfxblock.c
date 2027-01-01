@@ -112,6 +112,7 @@ static void string_now(void) {
 }
 
 static void basics(void) {
+    seen_count = 0;
     D3DXHANDLE first, second, empty;
     UINT passes = 0;
     static const float RAW_FLOATS[4] = {601, 602, 603, 604};
@@ -196,6 +197,7 @@ static void end_effect(void) {
 }
 
 static void edges(void) {
+    seen_count = 0;
     D3DXHANDLE a, b, texture_block, empty;
     float one = 10;
     said("SetFloat", METHOD(effect, 30, FLOAT_OF)(effect, named("one"), one));
@@ -217,12 +219,12 @@ static void edges(void) {
     values_of("one", 1);
     apply("b", b);
     values_of("one", 1);
+    delete_block("b", b);
+    apply("b deleted", b);
+    values_of("one", 1);
     delete_block("a", a);
     delete_block("a again", a);
     apply("a deleted", a);
-    apply("b after a", b);
-    values_of("one", 1);
-    delete_block("b", b);
     begin_block();
     empty = end_block("empty");
     apply("empty", empty);
@@ -294,24 +296,21 @@ static void after(const char *what, D3DXHANDLE block) {
     values_of("one", 1);
 }
 
-/* 消すと他のハンドルが何を指すか。 */
+/* 消していないブロックは、他を消しても自分の中身のまま。 */
 static void positions(void) {
+    seen_count = 0;
     D3DXHANDLE a, b, c, d;
     a = one_block("a", 1);
     b = one_block("b", 2);
     c = one_block("c", 3);
     delete_block("b", b);
     after("a", a);
-    after("b", b);
     after("c", c);
     d = one_block("d", 4);
     after("a", a);
-    after("b", b);
     after("c", c);
     after("d", d);
     delete_block("a", a);
-    after("a", a);
-    after("b", b);
     after("c", c);
     after("d", d);
     delete_block("d", d);
@@ -350,52 +349,49 @@ static void begun_while_recording(void) {
     values_of("one", 1);
 }
 
-static D3DXHANDLE wide_block(const char *what, float value) {
-    begin_block();
-    set_float("one", value);
-    set_value("v", value, 16);
-    return end_block(what);
+typedef HRESULT(WINAPI *FLOATS)(void *, D3DXHANDLE, const float *, UINT);
+
+static void whole_v(const char *what) {
+    put(what);
+    put("\r\n");
+    values_of("v", 16);
 }
 
-static void all(D3DXHANDLE *blocks, const char *const *names, int count) {
+/* 記録は呼び出しの何を覚えるか。 */
+static void what_is_kept(void) {
+    static float data[16];
+    D3DXHANDLE block;
     int i;
-    for (i = 0; i < count; i++) {
-        after(names[i], blocks[i]);
-    }
-}
-
-/* 詰め方と、次の記録が使う場所。大きさの違うブロックを混ぜる。 */
-static void packed(void) {
-    static const char *const names[] = {"p", "q", "r", "s", "t", "u"};
-    D3DXHANDLE blocks[6];
-    blocks[0] = one_block("p", 11);
-    blocks[1] = one_block("q", 12);
-    blocks[2] = one_block("r", 13);
-    blocks[3] = one_block("s", 14);
-    delete_block("q", blocks[1]);
-    all(blocks, names, 4);
-    blocks[4] = one_block("t", 15);
-    all(blocks, names, 5);
-    blocks[5] = one_block("u", 16);
-    all(blocks, names, 6);
-    delete_block("p", blocks[0]);
-    delete_block("r", blocks[2]);
-    delete_block("s", blocks[3]);
-    delete_block("t", blocks[4]);
-    delete_block("u", blocks[5]);
-    all(blocks, names, 6);
-    blocks[0] = wide_block("p", 21);
-    blocks[1] = one_block("q", 22);
-    blocks[2] = wide_block("r", 23);
-    blocks[3] = one_block("s", 24);
-    delete_block("p", blocks[0]);
-    all(blocks, names, 4);
-    blocks[4] = one_block("t", 25);
-    all(blocks, names, 5);
-    delete_block("t", blocks[4]);
-    all(blocks, names, 5);
-    blocks[5] = wide_block("u", 26);
-    all(blocks, names, 6);
+    for (i = 0; i < 16; i++) data[i] = 701.0f + i;
+    set_value("v", 100, 16);
+    said("SetRawValue 32 8", METHOD(effect, 78, RAW)(effect, named("v"), data, 32, 8));
+    whole_v("direct");
+    set_value("v", 100, 16);
+    begin_block();
+    said("SetRawValue 32 8", METHOD(effect, 78, RAW)(effect, named("v"), data, 32, 8));
+    block = end_block("raw");
+    for (i = 0; i < 16; i++) data[i] = 801.0f + i;
+    apply("raw", block);
+    whole_v("raw applied");
+    set_value("v", 100, 16);
+    begin_block();
+    said("SetFloatArray", METHOD(effect, 32, FLOATS)(effect, named("v"), data, 2));
+    block = end_block("two");
+    for (i = 0; i < 16; i++) data[i] = 901.0f + i;
+    set_value("v", 200, 16);
+    apply("two", block);
+    whole_v("two applied");
+    set_value("v", 100, 16);
+    begin_block();
+    said("SetValue", METHOD(effect, 20, VALUE_OF)(effect, named("v"), data, sizeof data));
+    block = end_block("whole");
+    for (i = 0; i < 16; i++) data[i] = 1001.0f + i;
+    apply("whole", block);
+    whole_v("whole applied");
+    begin_block();
+    said("SetTexture", METHOD(effect, 52, OBJECT_SET)(effect, named("t"), &textures[0]));
+    begin_effect(1);
+    end_effect();
 }
 
 static void strings(void) {
@@ -415,6 +411,7 @@ static void strings(void) {
 }
 
 static void techniques(void) {
+    seen_count = 0;
     D3DXHANDLE block, current;
     void *errors = NULL;
     effect = NULL;
@@ -457,14 +454,9 @@ void entry(void) {
     said("D3DXCreateEffect", D3DXCreateEffect(&device, MORE_EFFECT, sizeof MORE_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
     if (effect != NULL) {
         positions();
+        what_is_kept();
         strings();
         begun_while_recording();
-        line("Release", METHOD(effect, 2, COUNTED)(effect));
-    }
-    effect = NULL;
-    said("D3DXCreateEffect", D3DXCreateEffect(&device, MORE_EFFECT, sizeof MORE_EFFECT, NULL, NULL, 0, NULL, &effect, &errors));
-    if (effect != NULL) {
-        packed();
         line("Release", METHOD(effect, 2, COUNTED)(effect));
     }
     techniques();
