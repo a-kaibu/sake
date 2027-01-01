@@ -16239,6 +16239,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetref"
+about = "comctl32 の PropertySheetA の、PSP_USEREFPARENT と PSP_PREMATURE のページを問うゲスト (`guest/sheetref.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetres"
 about = "comctl32 の PropertySheetA の、資源のひな形のページと旗の少ないページを問うゲスト (`guest/sheetres.c`)。"
 golden = true
