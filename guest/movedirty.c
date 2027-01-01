@@ -85,6 +85,39 @@ static void family(const char *name, DWORD style, int invalid, int width, int he
     drain();
 }
 
+/* 重なるウィンドウの中の帯 panel の中の `style` の子 bar (と孫 one) を大きくする。`dirty` は描き直し待ちを残すウィンドウ (0 は無し、
+   1 は top、2 は panel、3 は bar、4 は一度も描かない)。 */
+static void nested(const char *name, DWORD style, int dirty) {
+    HWND top, panel, bar, one;
+    put(name);
+    put("\r\n");
+    top = make("top", 0, NULL, 0x00CF0000u, 60, 60, 400, 260);
+    panel = make("panel", 1, top, 0x50000000u, 0, 0, 360, 200);
+    bar = make("bar", 2, panel, style, 0, 20, 300, 60);
+    one = make("one", 3, bar, 0x50000000u, 0, 0, 300, 20);
+    ShowWindow(top, 5);
+    if (dirty != 4) {
+        drain();
+    }
+    if (dirty >= 1 && dirty <= 3) {
+        InvalidateRect(dirty == 1 ? top : dirty == 2 ? panel : bar, NULL, 1);
+    }
+    logging = 1;
+    call_begin("size");
+    call_end("size", (DWORD)MoveWindow(bar, 0, 20, 304, 100, 1));
+    region("panel.rgn", panel);
+    region("bar.rgn", bar);
+    region("one.rgn", one);
+    call_begin("child");
+    call_end("child", (DWORD)MoveWindow(one, 0, 0, 304, 20, 1));
+    region("bar.rgn", bar);
+    region("one.rgn", one);
+    drain();
+    logging = 0;
+    DestroyWindow(top);
+    drain();
+}
+
 void entry(void) {
     WNDCLASSA wc;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -119,5 +152,15 @@ void entry(void) {
     family("grown.dirty", 0x56000000u, 1, 300, 24, 0);
     family("grown.wider", 0x56000000u, 0, 400, 24, 0);
     family("grown.plain", 0x50000000u, 0, 300, 24, 0);
+    nested("nested.clean", 0x50000000u, 0);
+    nested("nested.top", 0x50000000u, 1);
+    nested("nested.panel", 0x50000000u, 2);
+    nested("nested.bar", 0x50000000u, 3);
+    nested("nested.fresh", 0x50000000u, 4);
+    nested("nested.clip.clean", 0x56000000u, 0);
+    nested("nested.clip.top", 0x56000000u, 1);
+    nested("nested.clip.panel", 0x56000000u, 2);
+    nested("nested.clip.bar", 0x56000000u, 3);
+    nested("nested.clip.fresh", 0x56000000u, 4);
     ExitProcess(42);
 }

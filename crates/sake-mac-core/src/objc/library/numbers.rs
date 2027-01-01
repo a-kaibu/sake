@@ -1,13 +1,15 @@
 //! ホストの呼び出しの番号の順。
 
-use super::{Call, Named};
+use super::{Call, Named, Returns};
 use crate::appkit::library::Method;
 use crate::foundation::library::{Info, Text};
 
 /// 番号の順。
-pub(super) const CALLS: [Call; 36] = [
-    Call::Send,
-    Call::SendSuper,
+pub(super) const CALLS: [Call; 38] = [
+    Call::Send(Returns::Registers),
+    Call::SendSuper(Returns::Registers),
+    Call::Send(Returns::Memory),
+    Call::SendSuper(Returns::Memory),
     Call::SendNamed(Named::Alloc),
     Call::SendNamed(Named::Init),
     Call::SendNamed(Named::New),

@@ -37,6 +37,7 @@ const fn written(op: Mmx) -> Option<Width> {
         | Mmx::FromXmm { .. }
         | Mmx::FromInts { .. }
         | Mmx::ToInts { .. }
+        | Mmx::Ssse3 { .. }
         | Mmx::Empty => None,
     }
 }

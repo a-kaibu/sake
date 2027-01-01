@@ -88,7 +88,7 @@ pub(crate) mod time;
 mod touch;
 mod uring;
 pub use self::uring::RingCall;
-pub(crate) use self::uring::Rings;
+pub(crate) use self::uring::{Rings, instants, settle as settle_rings};
 mod transfer;
 mod terminal;
 

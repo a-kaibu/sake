@@ -5,6 +5,12 @@ use super::*;
 
 proptest! {
     #[test]
+    fn a_header_prepaint_names_the_header(header: u32, dc: u32, width: u32, height: u32) {
+        let words = super::header_prepaint(super::HeaderCanvas { header, dc, client: sake_geom::Size { width, height } });
+        prop_assert_eq!(words, [header, 0, 0xFFFF_FFF4, 1, dc, 0, 0, width, height, 0, 0, 0]);
+    }
+
+    #[test]
     fn only_reading_keeps_the_picture(message in 0u32..0x2000) {
         let changes = [0x0005, 0x000B, 0x0030, 0x0201, 0x1003, 0x1006, 0x1008, 0x100F, 0x101B, 0x101E, 0x102B, 0x1036, 0x104C, 0x104D];
         if changes.contains(&message) {

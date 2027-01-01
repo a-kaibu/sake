@@ -47,7 +47,7 @@ pub fn leave(sheets: &mut Sheets, pixels: &mut BTreeSet<u32>, key: u32) -> Resul
         sheet.users = users;
         return Ok(None);
     }
-    let block = if sheet.owned { Some(sheet.plane.scan0) } else { None };
+    let block = sheet.block;
     let source = sheets.held.remove(&key).and_then(|sheet| sheet.source);
     if let Some(block) = block {
         pixels.remove(&block);

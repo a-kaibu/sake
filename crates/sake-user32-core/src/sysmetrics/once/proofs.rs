@@ -1,0 +1,122 @@
+//! LoadStringW 後の観測を GetSystemMetrics に限る遷移と、ダイアログとその子の一度だけの準備と、版ごとの枠の太さ。
+
+use sake_pe::SubsystemVersion;
+
+use super::super::{FrameEra, SM_CXFRAME, SM_CXPADDEDBORDER};
+use super::dialog::Prepares;
+use super::{CAPTION_INDEX, History, MetricsOnce, Role, SM_CXSIZE, metric_preparation};
+use crate::screen::Metric;
+use crate::spi::Once;
+
+fn history(number: u8) -> History {
+    match number % 5 {
+        0 => History::Pending,
+        1 => History::SharedPending,
+        2 => History::WidePending,
+        3 => History::Done,
+        _ => History::Unknown,
+    }
+}
+
+/// 範囲: 二つの準備それぞれの全5状態。LoadStringW の観測の合成、不明の保持、共有APIへの投影と GetSystemMetrics の番号別の範囲。Windows 自体の振る舞いは縦断試験。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_metric_wide_history_scope() {
+    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), dialog: kani::any() };
+    let after = MetricsOnce { called: initial.called.after_wide(), sized: initial.sized.after_wide(), dialog: initial.dialog };
+    assert_eq!(after.called.after_wide(), after.called);
+    assert_eq!(after.sized.after_wide(), after.sized);
+    assert_eq!(after.called() == Once::Done, initial.called() == Once::Done);
+    assert_eq!(after.sized() == Once::Done, initial.sized() == Once::Done);
+    assert_ne!(after.called(), Once::Pending);
+    assert_ne!(after.sized(), Once::Pending);
+    if matches!(initial.called, History::SharedPending | History::Unknown) {
+        assert_eq!(after.called, History::Unknown);
+        assert!(metric_preparation(after, CAPTION_INDEX, Role::Clean).is_err());
+    }
+    if matches!(initial.sized, History::SharedPending | History::Unknown) {
+        assert_eq!(after.sized, History::Unknown);
+        assert!(metric_preparation(after, SM_CXSIZE, Role::Trigger).is_err());
+    }
+    assert_eq!(History::Pending.after_shared_prefix().after_wide(), History::Unknown);
+    assert_eq!(History::Pending.after_wide().after_shared_prefix(), History::Unknown);
+    if initial.called == History::Pending {
+        assert_eq!(metric_preparation(after, CAPTION_INDEX, Role::Clean), Ok((true, false)));
+        assert!(metric_preparation(after, 0, Role::Clean).is_err());
+    }
+    if initial.sized == History::Pending && initial.called == History::Done {
+        assert_eq!(metric_preparation(after, SM_CXSIZE, Role::Trigger), Ok((false, true)));
+        let other: i32 = kani::any();
+        kani::assume(other != SM_CXSIZE);
+        assert!(metric_preparation(after, other, Role::Trigger).is_err());
+    }
+}
+
+/// 子の準備は済ませるものだけを済みにし、他の準備を変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_metrics_control_created() {
+    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), dialog: kani::any() };
+    let (prepares, sized, dialog) = match kani::any::<u8>() % 3 {
+        0 => (Prepares::Nothing, false, false),
+        1 => (Prepares::Size, true, false),
+        _ => (Prepares::SizeAndDialog, true, true),
+    };
+    let mut after = initial;
+    after.control_created(prepares);
+    assert_eq!(after.called, initial.called);
+    assert_eq!(after.sized, if sized { History::Done } else { initial.sized });
+    assert_eq!(after.dialog, initial.dialog || dialog);
+}
+
+/// 最初のダイアログの準備は一度だけで、GetSystemMetrics の準備を変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_metrics_first_dialog() {
+    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), dialog: kani::any() };
+    let rich: bool = kani::any();
+    let mut after = initial;
+    assert_eq!(after.first_dialog(rich), !initial.dialog && !rich);
+    assert_eq!(after, MetricsOnce { dialog: true, ..initial });
+    assert!(!after.first_dialog(kani::any()));
+}
+
+/// 枠の太さは、上の番号だけで決まる: 4 と 5 は細く、6 からは太い枠と同じ。4 より古い版は拒む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_frame_era_versions() {
+    let version = SubsystemVersion { major: kani::any(), minor: kani::any() };
+    match FrameEra::of(version) {
+        Ok(FrameEra::Thin) => assert!(version.major == 4 || version.major == 5),
+        Ok(FrameEra::Padded) => assert!(version.major >= 6),
+        Err(_) => assert!(version.major < 4),
+    }
+    assert!(FrameEra::Thin.captioned() < FrameEra::Padded.captioned());
+    assert_eq!(FrameEra::Padded.captioned(), FrameEra::sizing());
+}
+
+/// 決まり方が替えるのは枠の三つの番号だけで、SM_CXFRAME と SM_CXPADDEDBORDER の和は変わらない。
+#[kani::proof]
+#[kani::unwind(3)]
+fn user_frame_era_metrics() {
+    let (index, value): (i32, i32) = (kani::any(), kani::any());
+    assert_eq!(FrameEra::Padded.metric(Metric { index, value: value }), value);
+    if !matches!(index, 32 | 33 | 92) {
+        assert_eq!(FrameEra::Thin.metric(Metric { index, value: value }), value);
+    }
+    let (frame, padded) = (SM_CXFRAME, SM_CXPADDEDBORDER);
+    for index in [32, 33] {
+        assert_eq!(FrameEra::Thin.metric(Metric { index, value: frame }) + FrameEra::Thin.metric(Metric { index: 92, value: padded }), frame + padded);
+    }
+}
+
+/// フォーカスを当てると最初のダイアログの準備だけが済む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_metrics_focused() {
+    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), dialog: kani::any() };
+    let mut after = initial;
+    after.focused();
+    assert_eq!(after, MetricsOnce { dialog: true, ..initial });
+    assert!(!after.first_dialog(kani::any()));
+}

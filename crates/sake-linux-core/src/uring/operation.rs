@@ -1,6 +1,8 @@
 //! 記述子に触れる操作の、受け付けるときの欄の確かめ。行うのは OS の層。
 
 use super::entry::Entry;
+use super::poll::{self, Criteria, Repoll};
+use super::timeout::{self, TimeoutRequest, Update};
 
 /// `IORING_OP_READV`。
 pub(super) const READ_VECTOR: u8 = 1;
@@ -95,6 +97,42 @@ pub enum Operation {
         /// 記述子。
         descriptor: i32,
     },
+    /// 時間切れ。
+    Timeout(TimeoutRequest),
+    /// 時間切れの取り消しか付け直し。
+    TimeoutRemove {
+        /// 時間切れの要求の `user_data`。
+        target: u64,
+        /// 付け直す時刻。`None` なら取り消し。
+        update: Option<Update>,
+    },
+    /// 使えるのを待つ。
+    Poll {
+        /// 記述子。
+        descriptor: i32,
+        /// 待つこと (`POLL*`)。
+        events: u16,
+    },
+    /// 待つのを取り消すか付け直す。
+    PollRemove {
+        /// 待つ要求の `user_data`。
+        target: u64,
+        /// 付け直す中身。`None` なら取り消し。
+        update: Option<Repoll>,
+    },
+    /// 取り消し。
+    Cancel(Criteria),
+}
+
+impl Operation {
+    /// 記述子の指すものに対して行うか (`IOSQE_FIXED_FILE` は登録した記述子を指す)。
+    #[must_use]
+    pub(super) const fn takes_file(&self) -> bool {
+        match self {
+            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Poll { .. } => true,
+            Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => false,
+        }
+    }
 }
 
 /// 欄の確かめで断る理由。
@@ -161,6 +199,11 @@ pub(super) const fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unp
             }
             Ok(Operation::Close { descriptor: entry.descriptor })
         }
+        poll::ADD => poll::add(entry),
+        poll::REMOVE => poll::remove(entry),
+        poll::CANCEL => poll::cancel(entry),
+        timeout::TIMEOUT => timeout::timeout(entry),
+        timeout::REMOVE => timeout::removal(entry, fixed),
         _ => Err(Unprepared::Unheld),
     }
 }

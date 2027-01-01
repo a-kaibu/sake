@@ -5,9 +5,9 @@ use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::Operation;
 
 use super::messages::{
-    IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_CHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
+    ID_PSREBOOTSYSTEM, ID_PSRESTARTWINDOWS, IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_APPLY, PSM_CANCELTOCLOSE, PSM_CHANGED, PSM_GETTABCONTROL, PSM_QUERYSIBLINGS, PSM_REBOOTSYSTEM, PSM_RESTARTWINDOWS, PSM_SETCURSELID, PSM_SETFINISHTEXTA, PSM_SETFINISHTEXTW, PSM_SETTITLEA, PSM_SETTITLEW, PSM_UNCHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
 };
-use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, placing, premature, refused, stepping, switching, words};
+use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, placing, posted, premature, refused, stepping, switching, words};
 use crate::cases::Comctl32Case;
 use crate::sheet::wizard::{BACK_ID, FINISH_ID, NEXT_ID};
 
@@ -47,12 +47,22 @@ impl Operation for SheetProc {
                 let intent = wizard_intent(&state, hwnd, number.0, value)?.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
                 closing::begin(&state, hwnd, intent)
             }
-            PSM_SETWIZBUTTONS if wizard(&state, hwnd)? => stepping::set_buttons(hwnd, pointer),
+            PSM_SETWIZBUTTONS if wizard(&state, hwnd)? => stepping::set_buttons(hwnd, stepping::Plan::Flags(pointer)),
+            PSM_SETFINISHTEXTA | PSM_SETFINISHTEXTW if wizard(&state, hwnd)? => stepping::set_finish_text(hwnd, pointer, number.0 == PSM_SETFINISHTEXTW),
             PSM_PRESSBUTTON if value == PSBTN_OK => closing::begin(&state, hwnd, closing::Intent::Accept),
             PSM_PRESSBUTTON if value == PSBTN_CANCEL => closing::begin(&state, hwnd, closing::Intent::Cancel),
             PSM_SETCURSEL if pointer == 0 => switching::switch(&state, hwnd, value),
             PSM_PRESSBUTTON if value == PSBTN_APPLYNOW => closing::begin(&state, hwnd, closing::Intent::Apply),
-            PSM_CHANGED => apply::changed(&state, hwnd, value),
+            PSM_CHANGED => apply::changed(&mut state, hwnd, value),
+            PSM_UNCHANGED => posted::unchanged(&mut state, hwnd, value),
+            PSM_CANCELTOCLOSE => posted::cancel_to_close(&state, hwnd),
+            PSM_SETTITLEA | PSM_SETTITLEW => posted::title(&mut state, hwnd, (value, pointer), number.0 == PSM_SETTITLEW),
+            PSM_APPLY => posted::apply(&mut state, hwnd),
+            PSM_GETTABCONTROL => posted::tab_control(hwnd),
+            PSM_QUERYSIBLINGS => posted::siblings(&state, hwnd, (value, pointer)),
+            PSM_RESTARTWINDOWS => posted::restart(&mut state, hwnd, ID_PSRESTARTWINDOWS),
+            PSM_REBOOTSYSTEM => posted::restart(&mut state, hwnd, ID_PSREBOOTSYSTEM),
+            PSM_SETCURSELID if value == 0 => posted::select_id(&mut state, hwnd, pointer),
             PSM_GETCURRENTPAGEHWND => apply::current(&state, hwnd),
             PSM_HWNDTOINDEX => apply::index_of(&state, hwnd, value),
             PSM_FIRST..=PSM_LAST => Err(refused(Comctl32Case::SheetMessage)),
@@ -101,5 +111,6 @@ pub(super) fn resumed(mut state: Sheets<'_>, next: Next, reply: Told) -> Procedu
         Next::Switching(stage) => switching::resumed(&mut state, stage, reply),
         Next::Stepping(stage) => stepping::resumed(&mut state, stage, reply),
         Next::Premature(stage) => premature::resumed(&mut state, stage, reply),
+        Next::Posted(stage) => posted::resumed(&state, stage, reply),
     }
 }

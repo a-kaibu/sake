@@ -82,7 +82,8 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::LoadControl(_)
         | Sse::SaveAll(_)
         | Sse::RestoreAll(_)
-        | Sse::Flush(_) => false,
+        | Sse::Flush(_)
+        | Sse::Sse3 { .. } => false,
     }
 }
 
@@ -193,7 +194,8 @@ impl Exec<'_> {
             | Sse::LoadControl(_)
             | Sse::SaveAll(_)
             | Sse::RestoreAll(_)
-            | Sse::Flush(_) => return false,
+            | Sse::Flush(_)
+            | Sse::Sse3 { .. } => return false,
         }
         true
     }

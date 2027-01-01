@@ -32,6 +32,7 @@ mod contents;
 mod counter;
 mod directory;
 mod epoll;
+mod held;
 mod interest;
 mod linux;
 mod lock;
@@ -73,6 +74,7 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use held::Holding;
 pub use terminal::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};
 pub use crate::epoll::{Happening, Stirred, Watch, Watchable};
 pub use crate::refusal::{Answer, Case, Failure, Refusal};

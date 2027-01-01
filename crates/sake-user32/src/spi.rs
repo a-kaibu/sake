@@ -4,25 +4,11 @@ use sake::win::api::Api;
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_user32_core::spi::rules::BorderForm;
-use sake_user32_core::spi::{self as calls, Once, Preparation, View};
+use sake_user32_core::spi::{self as calls, View};
 pub(crate) use sake_user32_core::spi::{area, structures, work_area};
 
 use crate::User;
-use crate::frame::{FrameEra, MetricsOnce};
-
-impl Preparation for MetricsOnce {
-    fn called(&self) -> Once {
-        MetricsOnce::called(self)
-    }
-
-    fn sized(&self) -> Once {
-        MetricsOnce::sized(self)
-    }
-
-    fn done(&mut self, sized: bool) {
-        MetricsOnce::done(self, sized);
-    }
-}
+use crate::frame::FrameEra;
 
 /// SystemParametersInfo の借りる状態。
 pub(crate) fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
