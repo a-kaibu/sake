@@ -7,11 +7,13 @@ use crate::signal::Signal;
 use crate::signals::Cause;
 
 mod follow;
+mod inquiry;
 mod request;
 mod stop;
 pub use self::request::{Request, Asked, Options};
 pub use self::stop::{Stop, Origin, Onward};
 pub use self::follow::{Event, Events, Birth, Following};
+pub use self::inquiry::{register_set, described, Regset, Called, Range, Place};
 
 /// 再開の仕方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

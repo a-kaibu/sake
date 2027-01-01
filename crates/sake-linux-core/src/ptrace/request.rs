@@ -91,6 +91,12 @@ pub enum Request {
     EventMessage,
     /// PTRACE_GETSIGINFO。
     Information,
+    /// PTRACE_GETREGSET。
+    RegisterSet,
+    /// PTRACE_SETREGSET。
+    SetRegisterSet,
+    /// PTRACE_GET_SYSCALL_INFO。
+    CallInformation,
 }
 
 impl Request {
@@ -118,6 +124,9 @@ impl Request {
             0x4200 => Request::SetOptions,
             0x4201 => Request::EventMessage,
             0x4202 => Request::Information,
+            0x4204 => Request::RegisterSet,
+            0x4205 => Request::SetRegisterSet,
+            0x420E => Request::CallInformation,
             0x4206 => Request::Seize,
             0x4207 => Request::Interrupt,
             0x4208 => Request::Listen,

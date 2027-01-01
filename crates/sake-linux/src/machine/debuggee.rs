@@ -59,6 +59,21 @@ pub trait Debuggee {
     /// 次に実行する命令の番地。
     fn pointer(&self) -> u64;
 
+    /// AUDIT_ARCH の番号。
+    fn architecture(&self) -> u32;
+
+    /// 呼び出しの番号 (`orig_eax` を符号を広げたもの)。
+    fn number(&self) -> u64;
+
+    /// 呼び出しの引数のレジスタ。
+    fn arguments(&self) -> [u64; 6];
+
+    /// 戻り値のレジスタ (符号を広げたもの)。
+    fn result(&self) -> i64;
+
+    /// スタックポインタ。
+    fn stack(&self) -> u64;
+
     /// 一命令ごとに止まるかを決める。止まるなら `next` は次の命令の始めのバイト。
     fn step(&mut self, next: Option<&[u8]>);
 

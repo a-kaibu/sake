@@ -21,7 +21,7 @@ const LONGEST_INSTRUCTION: usize = 15;
 
 impl<M: Machine> Processes<M> {
     /// 追われているスレッド `thread` の CPU。
-    fn cpu_of(&mut self, thread: u32) -> Result<&mut dyn Debuggee, End> {
+    pub(super) fn cpu_of(&mut self, thread: u32) -> Result<&mut dyn Debuggee, End> {
         let Some(held) = self.tasks.thread_mut(thread) else { return Err(state("追われているスレッドが無い")) };
         Self::debuggee(&mut held.entry.strand.placed.cpu)
     }

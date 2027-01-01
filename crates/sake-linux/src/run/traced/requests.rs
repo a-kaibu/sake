@@ -16,6 +16,7 @@ use super::release;
 
 mod access;
 mod attach;
+mod inquiry;
 
 /// 頼みを断る理由。
 pub(super) enum Refusal {
@@ -97,6 +98,9 @@ impl<M: Machine> Processes<M> {
             Request::SetOptions => self.set_options(asking),
             Request::EventMessage => Self::event_message(memories, task, asking)?,
             Request::Information => self.information_of(memories, task, asking)?,
+            Request::RegisterSet => self.get_register_set(memories, task, asking)?,
+            Request::SetRegisterSet => self.set_register_set(memories, task, asking)?,
+            Request::CallInformation => self.call_information(memories, task, asking)?,
         };
         Ok(match answer {
             Ok(value) => Ok(value),

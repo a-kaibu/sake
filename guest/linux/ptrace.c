@@ -1090,6 +1090,97 @@ static void executed(void) {
     replaced(0, 1);
 }
 
+enum { GETREGSET = 0x4204, SETREGSET = 0x4205, GET_SYSCALL_INFO = 0x420e, NT_PRSTATUS = 1 };
+
+struct vector {
+    void *base;
+    word length;
+};
+
+// 呼び出しの様子の、番地に依らない欄を書く。
+static void inquired(sword pid, word room) {
+    unsigned char bytes[96];
+    memset(bytes, 0xee, sizeof bytes);
+    sword answer = ptrace(GET_SYSCALL_INFO, pid, room, (word)bytes);
+    number("info", answer);
+    number("operation", bytes[0]);
+    number("padding", bytes[1]);
+    number("arch", *(word *)(bytes + 4));
+    struct regs regs = registers(pid);
+    number("instruction", *(word *)(bytes + 8) == regs.ip);
+    number("stack", *(word *)(bytes + 16) == regs.sp);
+    if (bytes[0] == 1) {
+        number("number", *(sword *)(bytes + 24));
+        number("high", *(sword *)(bytes + 28));
+        number("first", *(word *)(bytes + 32) == regs.bx);
+        number("second", *(word *)(bytes + 40) == regs.cx);
+        number("sixth", *(word *)(bytes + 72) == regs.bp);
+    }
+    if (bytes[0] == 2) {
+        number("value", *(sword *)(bytes + 24));
+        number("high", *(sword *)(bytes + 28));
+        number("error", bytes[32]);
+    }
+    number("beyond", bytes[room < 95 ? room : 95]);
+}
+
+static void inquiries(void) {
+    sword pid = stopped_child();
+    if (pid == 0) {
+        call3(SYS_close, 1000, 0, 0);
+        call3(SYS_write, (word)-1, 0, 0);
+        leave(call3(SYS_getppid, 0, 0, 0) == 7 ? 7 : 2);
+    }
+    // シグナルの停止と、印の無いシステムコールの停止は、様子が無い。
+    inquired(pid, 96);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    inquired(pid, 96);
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    number("options", ptrace(SETOPTIONS, pid, 0, TRACESYSGOOD));
+    for (int i = 0; i < 2; i++) {
+        ptrace(SYSCALL, pid, 0, 0);
+        waited(pid);
+        inquired(pid, 96);
+    }
+    ptrace(SYSCALL, pid, 0, 0);
+    waited(pid);
+    inquired(pid, 24);
+    inquired(pid, 0);
+    number("nowhere", ptrace(GET_SYSCALL_INFO, pid, 96, 0));
+    struct regs regs = { 0 }, plain = registers(pid);
+    struct vector vector = { &regs, sizeof regs + 8 };
+    number("regset", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    number("length", vector.length);
+    number("same", regs.orig_ax == plain.orig_ax && regs.ip == plain.ip && regs.sp == plain.sp && regs.bx == plain.bx);
+    memset(&regs, 0xee, sizeof regs);
+    vector.length = 8;
+    number("part", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    number("length", vector.length);
+    number("first", regs.bx == plain.bx && regs.cx == plain.cx);
+    number("rest", (sword)regs.dx);
+    vector.length = 6;
+    number("uneven", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    number("length", vector.length);
+    vector.length = 8;
+    number("unknown", ptrace(GETREGSET, pid, 0x1234, (word)&vector));
+    number("no vector", ptrace(GETREGSET, pid, NT_PRSTATUS, 0));
+    vector.base = 0;
+    number("no room", ptrace(GETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    number("length", vector.length);
+    // 先頭の 2 語 (ebx と ecx) だけを替える。
+    word words[2] = { 11, 22 };
+    vector.base = words, vector.length = sizeof words;
+    number("set", ptrace(SETREGSET, pid, NT_PRSTATUS, (word)&vector));
+    regs = registers(pid);
+    number("bx", regs.bx);
+    number("cx", regs.cx);
+    number("dx", regs.dx == plain.dx);
+    ptrace(CONT, pid, 0, 0);
+    waited(pid);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     const char *scene = stack[0] > 1 ? (const char *)stack[2] : "";
@@ -1097,7 +1188,7 @@ int start(word *stack) {
         { "errors", errors }, { "stops", stops }, { "delivery", delivery }, { "calls", calls }, { "memory", memory }, { "steps", steps },
         { "faults", faults }, { "interrupted", interrupted }, { "waits", waits }, { "leaving", leaving }, { "gone", gone }, { "executing", executing },
         { "attaching", attaching }, { "siblings", siblings }, { "threads", threads },
-        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed },
+        { "seizing", seizing }, { "followed", followed }, { "threaded event", threaded_event }, { "seized fork", seized_fork }, { "executed", executed }, { "inquiries", inquiries },
     };
     for (word i = 0; i < sizeof scenes / sizeof *scenes; i++) {
         if (same(scene, scenes[i].name)) scenes[i].run();

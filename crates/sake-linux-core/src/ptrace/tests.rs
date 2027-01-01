@@ -137,6 +137,38 @@ proptest! {
     }
 
     #[test]
+    fn register_sets_are_bounded(kind in prop_oneof![Just(1_u64), Just(2), Just(0x200), Just(0x201), Just(0x202), Just(0x46E6_2B7F), 0_u64..0x300, any::<u64>()], length in prop_oneof![0_u64..80, any::<u64>()], size in 0_usize..80) {
+        let other = [2, 0x200, 0x201, 0x202, 0x46E6_2B7F].contains(&kind);
+        let expected = if other {
+            Ok((Regset::Unmeasured, 0))
+        } else if kind == 1 && length % 4 == 0 {
+            Ok((Regset::General, usize::try_from(length).map_or(size, |length| length.min(size))))
+        } else {
+            Err(Errno::Invalid)
+        };
+        prop_assert_eq!(register_set(Range { kind, length }, size), expected);
+    }
+
+    #[test]
+    fn calls_are_described(instruction: u64, stack: u64, number: u64, arguments: [u64; 6], value in prop_oneof![-5000_i64..10, any::<i64>()]) {
+        let place = Place { architecture: 3, instruction, stack };
+        let none = described(place, Called::None);
+        prop_assert_eq!(none.len(), 24);
+        prop_assert_eq!(&none[..8], &[0, 0, 0, 0, 3, 0, 0, 0]);
+        prop_assert_eq!(&none[8..16], instruction.to_le_bytes());
+        prop_assert_eq!(&none[16..], stack.to_le_bytes());
+        let entry = described(place, Called::Entry { number, arguments });
+        prop_assert_eq!((entry[0], entry.len()), (1, 80));
+        prop_assert_eq!(&entry[24..32], number.to_le_bytes());
+        let (words, _) = entry[32..].as_chunks::<8>();
+        prop_assert_eq!(words, arguments.map(u64::to_le_bytes));
+        let exit = described(place, Called::Exit { value });
+        prop_assert_eq!((exit[0], exit.len()), (2, 33));
+        prop_assert_eq!(&exit[24..32], value.to_le_bytes());
+        prop_assert_eq!(exit[32], u8::from((-4095..0).contains(&value)));
+    }
+
+    #[test]
     fn unknown_options_are_refused(bits in prop_oneof![Just(0_u64), Just(1), Just(0x10_0000), 0_u64..=0x30_00FF, any::<u64>()]) {
         let known = bits & !0x30_00FF == 0;
         match Options::parsed(bits) {
