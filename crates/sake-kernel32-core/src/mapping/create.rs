@@ -97,7 +97,7 @@ pub fn create_mapping(space: &mut dyn Sections, asked: Asked, name: Name) -> Res
         Err(error) => return Ok(Made::Done(Answer::fail(error, 0))),
     };
     if asked.protect == IMAGE_READONLY && asked.file.0 != INVALID_HANDLE_VALUE && asked.file.0 != 0 {
-        return image_file(space, asked, &name);
+        return image_file(space, asked, name.as_ref());
     }
     let existing = name.as_ref().and_then(|name| space.objects().find(name));
     let (protect, reserve) = match section_spec(asked.protect) {
@@ -142,7 +142,7 @@ fn opened(space: &mut dyn Sections, file: Handle) -> Result<Result<FileFacts, An
 }
 
 /// ファイルを像 (SEC_IMAGE) として写像する。読めるハンドルのファイル全体を読んでから像にする。名前と大きさを指定した像は測っていない。
-fn image_file(space: &mut dyn Sections, asked: Asked, name: &Option<ObjectName>) -> Result<Made, Halt> {
+fn image_file(space: &mut dyn Sections, asked: Asked, name: Option<&ObjectName>) -> Result<Made, Halt> {
     let FileFacts { readable, busy, length, writable: _ } = match opened(space, asked.file)? {
         Ok(open) => open,
         Err(answer) => return Ok(Made::Done(answer)),

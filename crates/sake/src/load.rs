@@ -152,7 +152,7 @@ pub(crate) fn map_pages(env: &mut Env<'_>, recording: &crate::win::kernel32::vm:
     // 権限が同じページの並びごとに置く。
     let mut first = 0usize;
     while first < pages.len() {
-        let Run { prot, offset, len, next } = run_from(&pages, first).ok_or(state("ページの表"))?;
+        let Run { prot, offset, len, next } = run_from(pages, first).ok_or(state("ページの表"))?;
         let range = Region { base, len: offset }.end().map(Va::new).and_then(|at| at.range(u64::from(len))).ok_or(state("ページの範囲"))?;
         let source = match prot {
             Some(_) => MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset)) },

@@ -23,7 +23,7 @@ pub struct PageRights {
 impl PageRights {
     /// 権限 `prot` の読み・書き・実行。
     #[must_use]
-    pub fn of(prot: Prot) -> PageRights {
+    pub const fn of(prot: Prot) -> PageRights {
         PageRights { read: prot.allows(Access::Read), write: prot.allows(Access::Write), execute: prot.allows(Access::Execute) }
     }
 

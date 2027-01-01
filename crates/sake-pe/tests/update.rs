@@ -147,7 +147,7 @@ proptest! {
     fn adding_changes_only_the_named_bytes(mut contents in prop::collection::vec(any::<u8>(), 0..32), at in 0u32..40, bytes in prop::sample::select(vec![4u32, 8]), delta in any::<u64>()) {
         let before = contents.clone();
         let done = add_at(&mut contents, Slot { at, bytes }, delta);
-        let (start, end) = (usize::try_from(at).unwrap_or(usize::MAX), usize::try_from(at + bytes).unwrap_or(usize::MAX));
+        let (start, end) = (usize::try_from(at).unwrap_or(usize::MAX), usize::try_from(at.saturating_add(bytes)).unwrap_or(usize::MAX));
         prop_assert_eq!(done.is_some(), end <= before.len());
         for (index, (old, new)) in before.iter().zip(&contents).enumerate() {
             if done.is_none() || index < start || index >= end {
