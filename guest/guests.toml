@@ -18293,6 +18293,11 @@ about = "Direct3D 11 の深さの偏りを調べるゲスト (`guest/d3d11bias.c
 golden = true
 
 [[guest]]
+name = "d3d11sm5"
+about = "シェーダー模型 5.0 のシェーダーでの Direct3D 11 の描画を調べるゲスト (`guest/d3d11sm5.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true

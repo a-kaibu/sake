@@ -68,6 +68,45 @@ impl Rings {
         self.instances().find(|(_, instance)| instance.waiters.contains_key(&thread)).map(|(number, _)| number)
     }
 
+    /// 使えるようになったら行う要求を出したスレッド。
+    pub(crate) fn submitters(&self) -> BTreeSet<u32> {
+        let mut threads = BTreeSet::new();
+        for (_, instance) in self.instances() {
+            for poll in instance.polls.newest_first() {
+                if poll.then.is_some() {
+                    threads.insert(poll.thread);
+                }
+            }
+        }
+        threads
+    }
+
+    /// 出したスレッドが `alive` でない要求を取り消し、取り消した答えを置いて、持っていた開いたものを放す。取り消せば `true`。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`
+    /// - 後: 残る要求のスレッドは全て `alive` @test(uring::rings_talk_over_sockets_like_linux)
+    pub(crate) fn cancel_orphans<R: Region, S: Store>(&mut self, (space, files): (&mut Space<'_, R>, &mut Files<S>), alive: impl Fn(u32) -> bool) -> Result<bool, End> {
+        let mut canceled = false;
+        for (number, instance) in self.instances_mut() {
+            let gone = instance.polls.orphaned(&alive);
+            let mut answers = Vec::new();
+            for poll in &gone {
+                if !poll.quiet {
+                    answers.push(poll.canceled());
+                }
+            }
+            canceled |= !gone.is_empty();
+            instance.publish(&mut Window { space: &mut *space, number }, &answers, &[])?;
+            for poll in &gone {
+                if poll.held {
+                    files.unhold(poll.description).map_err(crate::run::broken)?;
+                }
+            }
+        }
+        Ok(canceled)
+    }
+
     /// 開いている輪が無いか。
     pub(crate) const fn is_empty(&self) -> bool {
         self.0.is_empty()
