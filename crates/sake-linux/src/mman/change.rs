@@ -13,7 +13,7 @@ use sake_process::space::{page_down, page_up};
 use crate::end::{Case, state};
 use crate::errno::Errno;
 use super::limited::{EVERYWHERE, held, is_data};
-use super::{MOVED_PIECE, MACHINE_MEMORY, PROT_READ, PROT_WRITE, PROT_EXEC, PROT_SEM, PROT_GROWSDOWN, PROT_GROWSUP, ProcessMemory, no_memory};
+use super::{MACHINE_MEMORY, PROT_READ, PROT_WRITE, PROT_EXEC, PROT_SEM, PROT_GROWSDOWN, PROT_GROWSUP, ProcessMemory, no_memory};
 
 impl<R: Region> ProcessMemory<'_, R> {
     /// 端 `edges` のうち、使われている範囲の途中にあるものの数だけ範囲を増やしても、上限に収まるか。
@@ -257,23 +257,10 @@ impl<R: Region> ProcessMemory<'_, R> {
         Ok(start)
     }
 
-    /// `from` に置いてある内容を `to` からの同じ所へ写す。`from` の権限は読めるものになる (呼ぶ側がすぐに外す)。
+    /// `from` に置いてある内容を `to` からの同じ所へ移す。内容の実体は変わらないので、固定したページは移した先と同じ内容を持つ。
+    /// `from` の対応は呼ぶ側がすぐに外す。
     pub(super) fn move_pages(&mut self, from: Range<u64>, to: u64, prot: Prot) -> Result<(), Failure> {
-        let readable = self.asked(PROT_READ);
-        for placed in self.space.placed_between(&from)? {
-            self.space.protect(&placed, readable)?.map_err(no_memory)?;
-            let mut at = placed.start;
-            while at < placed.end {
-                let next = placed.end.min(at.saturating_add(MOVED_PIECE));
-                let mut contents = vec![0; usize::try_from(next.saturating_sub(at)).map_err(|_| Errno::NoMemory)?];
-                if !self.space.read(at, &mut contents)? {
-                    return Err(state("対応を移すページが読めない").into());
-                }
-                let target = to.saturating_add(at.saturating_sub(from.start));
-                self.space.place(&(target..target.saturating_add(next.saturating_sub(at))), prot, &contents)?.map_err(no_memory)?;
-                at = next;
-            }
-        }
+        self.space.alias(&from, to, prot)?;
         Ok(())
     }
 }
