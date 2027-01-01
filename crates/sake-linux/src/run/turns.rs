@@ -3,6 +3,7 @@
 use sake_linux_core::userns::Ids;
 use sake_linux_core::memory_lock::Allowance;
 use crate::mman::Layout;
+use crate::mman::Opened;
 use super::broken;
 use super::ringing;
 use sake_core::host::{Clock, Console, Control};
@@ -31,11 +32,7 @@ impl<M: Machine> Processes<M> {
     /// - 失敗: 変えうる self, spaces, host, input, disk — 途中まで処理して止まる
     pub fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Progress, End> {
         let mut layouts = std::mem::take(&mut self.layouts);
-        let mut memories = Memories { spaces, layouts: &mut layouts };
-        let progress = match self.settle_rings(&mut memories, host, input, disk) {
-            Ok(_) => self.turn(&mut memories, host, input, disk, options),
-            Err(end) => Err(end),
-        };
+        let progress = self.synced(&mut Memories { spaces, layouts: &mut layouts, orphans: Vec::new() }, host, input, disk, options);
         self.layouts = layouts;
         let progress = progress?;
         self.release_mapped(disk)?;
@@ -152,10 +149,12 @@ impl<M: Machine> Processes<M> {
         // (空間を分け合うプロセスは上限が違いうるので、進めるプロセスの上限にする)
         memory.obey(&task.process.limits);
         memory.allow_locks(Allowance { limit: task.process.limits.locked_memory(), privileged: task.process.identity(&task.own).superuser() });
-        // (命令へ戻る前に、他の変更したファイルの内容を映す)
-        memory.refresh(&mut disk.files)?;
         let before = host.now().nanos();
         let (stop, steps) = self.machine.turn(&mut task.placed.cpu, &mut memory, task.placed.thread, host, left)?;
+        // (命令の書いた映す所を、呼び出しがファイルを読む前に戻す。失敗で止まった命令はやり直すので、書けるままにする)
+        let after = if matches!(stop, Stop::Fault { .. }) { Opened::Kept } else { Opened::Closed };
+        self.pages.sync(memories, &mut disk.files, after)?;
+        let mut memory = memories.of(task.placed.process)?;
         let ran = host.now().nanos().saturating_sub(before);
         task.spend(Used { time: ran, ..Used::default() });
         self.busy = self.busy.saturating_add(ran);

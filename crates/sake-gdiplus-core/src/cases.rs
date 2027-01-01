@@ -73,6 +73,7 @@ sake_core::cases! {
         ScaledFontDc = "論理の単位が画素でない DC の字のフォント",
         BitmapPalette = "パレットを指定して GDI のビットマップから絵を作ること",
         UnmeasuredBitmap = "既定のビットマップか Windows の絵の写しから絵を作ること",
+        IconFormat = "測っていない色の並びの絵からアイコンを作ること",
         RotatedInUse = "画素を貸し出しているか、描く先のある絵の回転と反転",
         ImageShape = "整数でないか負の、位置か大きさで絵を描くこと",
         ImageDpi = "画面と違う解像度の絵がかかわる、大きさを指定しない描画と、その絵の描く先で長さの単位を使うこと",

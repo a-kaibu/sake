@@ -46,8 +46,11 @@ impl Server {
                     at_most(value, 1)?;
                     context.winding = value == 1;
                 }
-                // graphics-exposures・arc-mode は二つに一つ。
-                22 => at_most(value, 1)?,
+                // arc-mode と graphics-exposures は二つに一つ。
+                22 => {
+                    at_most(value, 1)?;
+                    context.pie = value == 1;
+                }
                 16 => {
                     at_most(value, 1)?;
                     context.paint.exposures = value == 1;
@@ -100,7 +103,7 @@ impl Server {
         let list = values(fields, chosen, COMPONENTS)?;
         self.fresh(client, id)?;
         let (_, depth) = self.paintable(drawable)?;
-        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None, paint: Paint::default(), line: Line::default(), winding: false }, &list, 55)?;
+        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None, paint: Paint::default(), line: Line::default(), winding: false, pie: true }, &list, 55)?;
         self.resources.insert(id, Resource::Context(context));
         Ok(())
     }

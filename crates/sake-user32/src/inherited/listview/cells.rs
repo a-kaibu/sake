@@ -7,6 +7,7 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage;
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::act::Act;
+use sake_geom::Size;
 use sake_user32_core::listview::items_face::{self, Cell};
 use sake_user32_core::listview::notice::Ask;
 use sake_user32_core::listview::rows::wide_bytes;
@@ -14,7 +15,7 @@ use sake_user32_core::listview::rows::wide_bytes;
 use super::{API, WM_NOTIFY, height_of, state_of, text, then};
 use super::view::measure;
 use crate::cases::User32Case;
-use crate::seq::{Check, Param, Send, Step};
+use crate::seq::{Check, Param, Picture, Send, Step};
 use crate::{Encoding, User};
 
 /// 問う文字の入れ物の単位の数。
@@ -46,9 +47,27 @@ pub(super) fn steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>
             let lparam = Param::ListAsk { list: hwnd, ask };
             steps.push(Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam, check: Check::ListText(0, true) }));
         }
+        steps.extend(picture(ctx, hwnd, Cell { item, column }, height)?);
         steps.push(then(hwnd, Act::Cell { item, column, lent }));
     }
     Ok(steps)
+}
+
+/// 枡 `cell` の像を描く段。像の無い枡は無い。
+fn picture(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, cell: Cell, height: u32) -> Result<Option<Step>, End> {
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let images = list.images.small;
+    let (Some(place), Some(row)) = (list.place(cell, height), list.row(cell.item)) else {
+        return Ok(None);
+    };
+    let index = row.image;
+    let Some(at) = items_face::image_at(place).filter(|_| images != 0) else {
+        return Ok(None);
+    };
+    let (Ok(x), Ok(y)) = (i32::try_from(at.x), i32::try_from(at.y)) else {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    };
+    Ok(Some(Step::Image(Picture { window: hwnd, images, index, x, y })))
 }
 
 /// 枡 `cell` を描く。`lent` が 0 でなければ文字は親の指した `given`、他は一覧の持つ文字。無くなった項目は描かない。
@@ -78,11 +97,9 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: u32, cell: Ce
         return Ok(Vec::new());
     };
     let bytes = codepage::ansi(&units, ctx.core().code_page).ok_or(unsupported(API, User32Case::VisibleControlRepaint))?;
-    let (extent, _) = measure(ctx, hwnd, &bytes)?;
-    let draws = items_face::cell_ops::<Hgdi>(place, bytes, extent.unsigned_abs()).map_err(|case| unsupported(API, case))?;
-    if draws.is_empty() {
-        return Ok(Vec::new());
-    }
+    let (width, height) = measure(ctx, hwnd, &bytes)?;
+    let extent = Size { width: width.unsigned_abs(), height: height.unsigned_abs() };
+    let draws = items_face::cell_ops::<Hgdi>(place, bytes, extent).map_err(|case| unsupported(API, case))?;
     super::view::drawn(ctx, hwnd, hwnd, draws)?;
     Ok(Vec::new())
 }

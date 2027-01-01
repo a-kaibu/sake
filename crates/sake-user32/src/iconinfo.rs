@@ -36,6 +36,14 @@ pub fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case
     iconinfo::copied(&reading(user), handle)
 }
 
+/// `user` のアイコンを置く表。gdiplus が使う。
+///
+/// # 契約
+/// - 後: 渡した user32 の状態の表 @test(sake::guests gdiphbi::the_default_host_matches_windows)
+pub fn icon_table(user: &mut User) -> &mut dyn sake_user32_core::iconres::Icons {
+    &mut user.cursors
+}
+
 /// `user` のカーソルの面を読む状態。gdiplus も使う。
 ///
 /// # 契約

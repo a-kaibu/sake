@@ -4,10 +4,7 @@ use kome::{Instant, SignalOp};
 use sake::end::End;
 use sake::host::Output;
 use sake::win::ctx::Ctx;
-use sake::win::step::ended;
-use sake_winmm_core::command::WaveCommand;
 use sake_winmm_core::effect::{Effect, Effects};
-use sake_winmm_core::wave::run::{self, Modes, Outcome};
 use sake_winmm_core::wave::transport::Playing;
 
 use super::super::Winmm;
@@ -51,17 +48,4 @@ pub(super) fn operate<T>(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, act: impl FnOnce
     let answer = act(Playing { id, deck: deck(ctx, id)? }, now, &mut effects);
     apply(ctx, effects)?;
     Ok(answer)
-}
-
-/// 番号 `id` の装置へ、関数 `api` の命令 `command` を行う。
-///
-/// # 契約
-/// - 拒む: [`run::run`] の拒むもの
-/// - 後: 装置を書き換え、する事を順に済ませて、命令の結果 @test(sake::guests mciwave::the_default_host_matches_windows)
-pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, command: WaveCommand, modes: Modes) -> Result<Outcome, End> {
-    let now = ctx.now();
-    let mut effects = Effects::default();
-    let outcome = run::run(&mut ctx.dll_mut().decks, id, command, modes, now, &mut effects).map_err(|halt| ended(api, halt))?;
-    apply(ctx, effects)?;
-    Ok(outcome)
 }

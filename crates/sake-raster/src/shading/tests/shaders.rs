@@ -67,6 +67,10 @@ impl Sampling for Seven {
         [[7; LANES]; 4]
     }
 
+    fn gather(&self, _view: usize, _sampler: usize, _at: &Register, _pick: &crate::shading::run::Pick) -> Register {
+        [[7; LANES]; 4]
+    }
+
     fn extent(&self, _view: usize, _level: u32) -> crate::shading::sizes::Extent {
         crate::shading::sizes::Extent { size: Some([7; 3]), layers: 7, levels: 7 }
     }

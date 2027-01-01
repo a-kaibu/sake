@@ -9,6 +9,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, refuse_fault};
+use sake_winapi::word::Word;
 
 use super::calls::kind;
 use super::found::{Sought, seek};
@@ -42,6 +43,11 @@ fn named(state: &mut dyn Shell, name: Va) -> Result<(Result<Item, u32>, Read), H
 /// `call` が `read` の後に残す最後のエラーと、値 `value` の答え。
 fn told(state: &mut dyn Shell, (call, read): (Call, Read), value: u32) -> Answer {
     let error: Option<WinError> = last_error(call, read, state.com_ready());
+    // 32 ビットで ERROR_MORE_DATA が残る読み方では、x64 の実機は 0 を残す。
+    let error = match (state.word(), error) {
+        (Word::Wide, Some(WinError::MORE_DATA)) => Some(WinError::SUCCESS),
+        (Word::Narrow | Word::Wide, error) => error,
+    };
     Answer { error, ..Answer::new(value) }
 }
 
