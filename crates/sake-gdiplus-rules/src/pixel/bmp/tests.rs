@@ -30,7 +30,8 @@ proptest! {
     #[test]
     fn a_meter_count_is_near_the_dots(dpi in 1.0_f32..10000.0) {
         let meter = f64::from(per_meter(Real::of(dpi)));
-        prop_assert!((meter * 0.0254 - f64::from(dpi)).abs() <= 0.013);
+        // 単精度の積と商の丸めは、大きい dpi では画素の数の丸めの半分に加わる。
+        prop_assert!((meter * 0.0254 - f64::from(dpi)).abs() <= f64::from(dpi).mul_add(0.000_001, 0.013));
     }
 
     #[test]
