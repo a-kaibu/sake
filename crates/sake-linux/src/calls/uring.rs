@@ -7,6 +7,7 @@ mod expect;
 mod enter;
 mod perform;
 mod polling;
+mod sensing;
 mod running;
 mod mapping;
 mod register;
@@ -15,7 +16,7 @@ mod state;
 mod timing;
 
 pub(crate) use self::state::Rings;
-pub(crate) use self::polling::settle;
+pub(crate) use self::sensing::settle;
 pub(crate) use self::timing::instants;
 
 use sake_core::host::{Clock, Console, Control};

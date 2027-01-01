@@ -9,7 +9,7 @@ use sake_linux_core::uring::{MORE, Completion, Direction, Manner, Operation, Pol
 use sake_num::{Absent, OrAbsent};
 use super::chain::Tag;
 use super::perform::{Performed, negative};
-use super::polling::sense;
+use super::sensing::sense;
 use super::state::Window;
 use crate::calls::{Failure, Service};
 use crate::end::{Case, Signal, state};
