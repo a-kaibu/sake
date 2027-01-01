@@ -132,6 +132,7 @@ impl<M: Machine> Processes<M> {
             Stop::Signal(signal, origin) => (u32::from(signal.number()), Origin::cause(origin)),
             // (出来事の番号は、番号の上の 8 ビットに置く)
             Stop::Event(signal) => (u32::from(signal.number()), Cause::Trapped { code: u32::from(signal.number()) | EVENT_STOP, process: asking.thread, user }),
+            Stop::Happened(event, _) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: u32::from(Signal::TRAP.number()) | event.number() << 8, process: asking.thread, user }),
             Stop::Group(_) => return Ok(Err(Errno::Invalid.into())),
         };
         let mut bytes = self.cpu_of(asking.thread)?.information(number, cause);

@@ -55,6 +55,8 @@ pub enum Export {
     ControlId,
     /// EnableWindow。
     Enable,
+    /// IsChild。
+    IsChild,
     /// SetWindowLongA。
     SetLong,
     /// CreatePropertySheetPageA か CreatePropertySheetPageW。
@@ -108,6 +110,7 @@ impl Export {
             Self::NextTabItem => "GetNextDlgTabItem",
             Self::ControlId => "GetDlgCtrlID",
             Self::Enable => "EnableWindow",
+            Self::IsChild => "IsChild",
             Self::SetLong => "SetWindowLongA",
             Self::CreatePage { wide: false } => "CreatePropertySheetPageA",
             Self::CreatePage { wide: true } => "CreatePropertySheetPageW",
@@ -148,6 +151,7 @@ impl Export {
             | Self::NextTabItem
             | Self::ControlId
             | Self::Enable
+            | Self::IsChild
             | Self::SetLong => Library::User32,
         }
     }

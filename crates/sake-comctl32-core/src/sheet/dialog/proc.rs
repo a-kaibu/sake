@@ -5,7 +5,7 @@ use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::step::Operation;
 
 use super::messages::{
-    IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_CHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
+    IDCANCEL, IDHELP, IDOK, PSBTN_APPLYNOW, PSBTN_BACK, PSBTN_CANCEL, PSBTN_FINISH, PSBTN_NEXT, PSBTN_OK, PSM_SETWIZBUTTONS, PSM_CHANGED, PSM_FIRST, PSM_GETCURRENTPAGEHWND, PSM_HWNDTOINDEX, PSM_LAST, PSM_PRESSBUTTON, PSM_SETCURSEL, WM_ACTIVATE, WM_COMMAND, WM_DESTROY, WM_ERASEBKGND, WM_INITDIALOG, WM_PAINT,
 };
 use super::{Export, Next, Procedure, Request, Sheet, Sheets, Told, activation, apply, call, closing, done, gathering, open_of, opening, placing, refused, stepping, switching, words};
 use crate::cases::Comctl32Case;
@@ -54,6 +54,7 @@ impl Operation for SheetProc {
             PSM_PRESSBUTTON if value == PSBTN_APPLYNOW => closing::begin(&state, hwnd, closing::Intent::Apply),
             PSM_CHANGED => apply::changed(&state, hwnd, value),
             PSM_GETCURRENTPAGEHWND => apply::current(&state, hwnd),
+            PSM_HWNDTOINDEX => apply::index_of(&state, hwnd, value),
             PSM_FIRST..=PSM_LAST => Err(refused(Comctl32Case::SheetMessage)),
             // ボタンの BN_CLICKED は、同じボタンの PSM_PRESSBUTTON と同じ順で閉じる。
             WM_COMMAND if value == IDOK => closing::begin(&state, hwnd, closing::Intent::Accept),
