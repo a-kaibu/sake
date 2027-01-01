@@ -98,7 +98,7 @@ pub const IID_TRANSFORM: [u8; 16] = guid(0x3B16811B_6A43_4EC9_B713_3D5A0C13B940)
 /// 入れ物 `container` のデコーダーか絵 (`frame`) が、`iid` に答えないと測ったか。
 ///
 /// # 契約
-/// - 拒む: GIF のデコーダーの絵・塊・変換の IID と、BMP でない絵の塊と変換の IID は `UnmeasuredInterface`
+/// - 拒む: GIF と ICO のデコーダーの絵・塊・変換の IID と、BMP でない絵の塊と変換の IID は `UnmeasuredInterface`
 /// - 後: 塊と変換の IID で、答えないと測ったものなら真。ほかの IID は偽 @kani(wic_blocks_are_refused) @test(sake::guests wicdecoder::the_default_host_matches_windows)
 pub const fn denied(container: Container, frame: bool, iid: [u8; 16]) -> Result<bool, WindowscodecsCase> {
     let other = match iid {
@@ -106,7 +106,7 @@ pub const fn denied(container: Container, frame: bool, iid: [u8; 16]) -> Result<
         IID_FRAME => false,
         _ => return Ok(false),
     };
-    let unmeasured = if frame { other && !matches!(container, Container::Bmp) } else { matches!(container, Container::Gif) };
+    let unmeasured = if frame { other && !matches!(container, Container::Bmp) } else { matches!(container, Container::Gif | Container::Ico) };
     if unmeasured { Err(WindowscodecsCase::UnmeasuredInterface) } else { Ok(other) }
 }
 

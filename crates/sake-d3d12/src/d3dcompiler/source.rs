@@ -22,11 +22,11 @@ use super::{D3dcompiler, blob};
 
 /// ソースとファイルを扱う関数。
 pub static APIS: [Api; 7] = [
-    api!(D3dcompiler, "D3DCompile", narrow step(guest) Compile),
-    api!(D3dcompiler, "D3DCompile2", narrow step(guest) Compile2),
-    api!(D3dcompiler, "D3DCompileFromFile", narrow step(guest) CompileFromFile),
+    api!(D3dcompiler, "D3DCompile", step(program) Compile),
+    api!(D3dcompiler, "D3DCompile2", step(program) Compile2),
+    api!(D3dcompiler, "D3DCompileFromFile", step(program) CompileFromFile),
     api!(D3dcompiler, "D3DDisassemble", step(guest) Disassemble),
-    api!(D3dcompiler, "D3DPreprocess", narrow step(guest) Preprocess),
+    api!(D3dcompiler, "D3DPreprocess", step(program) Preprocess),
     api!(D3dcompiler, "D3DReadFileToBlob", step(guest) ReadFileToBlob),
     api!(D3dcompiler, "D3DWriteBlobToFile", step(program) WriteBlobToFile),
 ];
@@ -36,7 +36,8 @@ fn invoke<N: Save + Clone + Debug + 'static>(target: u32, args: Vec<Argument>, k
     let args = args.into_iter().map(|argument| match argument {
         Argument::Value(value) => Arg::Value(value),
         Argument::LongPtr(value) => Arg::Exact(value),
-        Argument::Block(bytes) => Arg::Block(bytes),
+        // 手続きへ渡すのは文字列か出力の場所で、どちらの幅でも形は同じ。
+        Argument::Block(bytes) => Arg::Record(bytes),
         Argument::Double(value) => Arg::Double(value),
     });
     Carried::Later(Reply::Call(Callback { target, args: args.collect(), then: keep.then() }))

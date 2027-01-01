@@ -70,6 +70,8 @@ sake_core::cases! {
         OversizedText = "32 ビットの整数に入らない大きさの文章",
         PenEnds = "太い線か、矢印などの形の端か、範囲の外の継ぎ目のペンの線",
         PenBrush = "一色でない筆のペン",
+        BitmapPalette = "パレットを指定して GDI のビットマップから絵を作ること",
+        UnmeasuredBitmap = "既定のビットマップか Windows の絵の写しから絵を作ること",
         RotatedInUse = "画素を貸し出しているか、描く先のある絵の回転と反転",
         ImageShape = "整数でないか負の、位置か大きさで絵を描くこと",
         ImageDpi = "画面と違う解像度の絵がかかわる、大きさを指定しない描画と、その絵の描く先で長さの単位を使うこと",

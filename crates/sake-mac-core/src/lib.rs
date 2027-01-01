@@ -17,6 +17,7 @@ pub mod foundation;
 pub mod handling;
 pub mod format;
 pub mod heap;
+pub mod identity;
 pub mod libsystem;
 pub mod locale;
 pub mod locals;

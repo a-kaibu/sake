@@ -137,18 +137,20 @@ proptest! {
     }
 
     #[test]
-    fn register_sets_are_bounded(kind in prop_oneof![Just(1_u64), Just(2), Just(0x200), Just(0x201), Just(0x202), Just(0x46E6_2B7F), 0_u64..0x300, any::<u64>()], length in prop_oneof![0_u64..600, any::<u64>()], general in 0_usize..80) {
+    fn register_sets_are_bounded(kind in prop_oneof![Just(1_u64), Just(2), Just(0x200), Just(0x201), Just(0x202), Just(0x46E6_2B7F), 0_u64..0x300, any::<u64>()], length in prop_oneof![0_u64..600, any::<u64>()], general in 0_usize..240, layout in prop_oneof![Just(Layout::I386), Just(Layout::X64)]) {
         let fits = |size: usize| usize::try_from(length).map_or(size, |length| length.min(size));
-        let expected = match kind {
-            0x200 | 0x201 => Ok((Regset::Unmeasured, 0)),
-            0x202 => Err(if length % 8 == 0 { Errno::NoDevice } else { Errno::Invalid }),
-            1 | 2 | 0x46E6_2B7F if length % 4 != 0 => Err(Errno::Invalid),
-            1 => Ok((Regset::General, fits(general))),
-            2 => Ok((Regset::Float, fits(108))),
-            0x46E6_2B7F => Ok((Regset::Extended, fits(512))),
+        let expected = match (layout, kind) {
+            (Layout::I386, 0x200 | 0x201) => Ok((Regset::Unmeasured, 0)),
+            (Layout::X64, 0x201) => Err(Errno::NothingThere),
+            (_, 0x202) => Err(if length % 8 == 0 { Errno::NoDevice } else { Errno::Invalid }),
+            (Layout::I386, 1 | 2 | 0x46E6_2B7F) if length % 4 != 0 => Err(Errno::Invalid),
+            (Layout::X64, 1 | 2) if length % 8 != 0 => Err(Errno::Invalid),
+            (_, 1) => Ok((Regset::General, fits(general))),
+            (Layout::I386, 2) => Ok((Regset::Float, fits(108))),
+            (Layout::I386, 0x46E6_2B7F) | (Layout::X64, 2) => Ok((Regset::Extended, fits(512))),
             _ => Err(Errno::Invalid),
         };
-        prop_assert_eq!(register_set(Range { kind, length }, general), expected);
+        prop_assert_eq!(register_set(layout, Range { kind, length }, general), expected);
     }
 
     #[test]
@@ -181,13 +183,15 @@ proptest! {
     }
 
     #[test]
-    fn only_popf_and_iret_load_the_trap_flag(prefixes in proptest::collection::vec(prop_oneof![Just(0x66_u8), Just(0x67), Just(0xF3), Just(0x2E), Just(0x64)], 0..5), opcode in any::<u8>().prop_filter("接頭辞でない命令", |byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)), rest: Vec<u8>) {
+    fn only_popf_and_iret_load_the_trap_flag(prefixes in proptest::collection::vec(prop_oneof![Just(0x66_u8), Just(0x67), Just(0xF3), Just(0x2E), Just(0x64), Just(0x40), Just(0x48), Just(0x4F)], 0..5), opcode in any::<u8>().prop_filter("接頭辞でない命令", |byte| !matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)), rest: Vec<u8>, layout in prop_oneof![Just(Layout::I386), Just(Layout::X64)]) {
         let mut code = prefixes.clone();
         code.push(opcode);
         code.extend(rest);
-        let loads = loads_flags(&code);
-        prop_assert_eq!(loads, opcode == 0x9D || opcode == 0xCF);
-        let cut = loads_flags(&prefixes);
+        let loads = layout.loads_flags(&code);
+        // (32 ビットの 0x40-0x4F は inc と dec の命令)
+        let hidden = layout == Layout::I386 && prefixes.iter().any(|byte| (0x40..=0x4F).contains(byte));
+        prop_assert_eq!(loads, !hidden && (opcode == 0x9D || opcode == 0xCF));
+        let cut = layout.loads_flags(&prefixes);
         prop_assert!(!cut);
     }
 }

@@ -70,10 +70,10 @@ proptest! {
     }
 
     #[test]
-    fn only_followed_levels_take_a_copy(pool in 0u32..4, index in 0usize..4, layout in proptest::sample::select(vec![Layout::Flat, Layout::Cube])) {
+    fn only_followed_levels_take_a_copy(pool in 0u32..4, layout in proptest::sample::select(vec![Layout::Flat, Layout::Cube])) {
         let flat = layout == Layout::Flat;
-        let expected = pool == POOL_DEFAULT || pool == POOL_SYSTEMMEM && flat || pool == POOL_MANAGED && flat && index == 0;
-        prop_assert_eq!(is_followed(layout, pool, index), expected);
+        let expected = pool == POOL_DEFAULT || flat && (pool == POOL_SYSTEMMEM || pool == POOL_MANAGED);
+        prop_assert_eq!(is_followed(layout, pool), expected);
     }
 
     #[test]

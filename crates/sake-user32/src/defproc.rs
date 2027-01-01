@@ -15,11 +15,14 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use sake::guest::Va;
 mod context;
+mod position;
 pub(crate) mod mdi;
 mod wide;
 
 pub(crate) use wide::{Copied, def_window_proc_row_a, def_window_proc_row_w, words};
 use wide::window_pos_flags;
+use position::window_pos_changed;
+pub(crate) use position::position_steps;
 
 use super::derived::{WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE};
 use sake_user32_core::clipcalls::{WM_CHANGECBCHAIN, WM_CLIPBOARDUPDATE, WM_DESTROYCLIPBOARD, WM_DRAWCLIPBOARD, WM_RENDERALLFORMATS, WM_RENDERFORMAT};
@@ -27,9 +30,9 @@ use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_
 use super::destroy::begin_destroy;
 use super::accel::{WM_COMMAND, WM_INITMENU, WM_INITMENUPOPUP, WM_UNINITMENUPOPUP};
 use super::control::WM_GETDLGCODE;
-use super::input::{WM_LBUTTONUP, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
+use super::input::{WM_LBUTTONUP, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::retrieve::{HTCLIENT, MA_ACTIVATE, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
-use super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step, WM_IME_NOTIFY, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
+use super::seq::{self, Check, Done, Effect, Param, Send, Step, WM_IME_NOTIFY, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::{Encoding, Hwnd, Point, Rect, WM_TIMER};
 use sake::end::End;
 use sake::run::CodePage;
@@ -228,45 +231,6 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, lpara
         Reply::Return(value) => Ok(Reply::Return(value)),
         reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),
     }
-}
-
-/// WM_WINDOWPOSCHANGED の既定の処理。
-///
-/// クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。位置と大きさが共に
-/// 変われば WM_MOVE (クライアントの左上の画面の座標。子は親のクライアントの座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
-/// 付け外しした SetMenu)。位置だけなら WM_MOVE だけ (guest/swpmenu.golden・flatsb.golden)。
-/// 最小化したウィンドウの WM_SIZE は SIZE_MINIMIZED (guest/minimize.golden)、最大化したウィンドウは SIZE_MAXIMIZED (guest/showmax.golden)。
-///
-/// # 契約
-/// - 拒む: 送る列を始められなければ `End`
-/// - 後: 上のメッセージを送って 0。WINDOWPOS を読めなければ access violation を上げる @test(sake::guests sdlwindow::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests swpmenu::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, Option<&Copied>, Rect) -> Result<Reply, End>)]
-fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, copied: Option<&Copied>, client_rect: Rect) -> Result<Reply, End> {
-    let thread = ctx.at().thread;
-    let flags = match window_pos_flags(ctx, lparam, copied)? {
-        Ok(flags) => flags,
-        Err(raise) => return Ok(raise),
-    };
-    let (width, height) = client_rect.size();
-    let zoomed = ctx.dll().window(handle.0).is_some_and(|window| window.style & crate::frame::WS_MAXIMIZE != 0);
-    let kind = if ctx.dll().iconics.minimized(handle) {
-        SIZE_MINIMIZED
-    } else if zoomed {
-        SIZE_MAXIMIZED
-    } else {
-        SIZE_RESTORED
-    };
-    let size = Send::values(handle, Words { message: WM_SIZE, wparam: kind, lparam: point_lparam(Point { x: width.cast_signed(), y: height.cast_signed() }) });
-    let family = ctx.dll().window(handle.0).ok_or(state("位置の変わったウィンドウが無い"))?.family;
-    let corner = super::family::relative(ctx.dll(), family, client_rect).ok_or(state("子の親が無い"))?;
-    let origin = Send::values(handle, Words { message: WM_MOVE, wparam: 0, lparam: point_lparam(corner) });
-    let steps = match (flags & SWP_NOCLIENTMOVE != 0, flags & SWP_NOCLIENTSIZE != 0) {
-        (true, true) => return Ok(Reply::Return(0)),
-        (true, false) => vec![Step::Send(size)],
-        (false, false) => vec![Step::Send(origin), Step::Send(size)],
-        (false, true) => vec![Step::Send(origin)],
-    };
-    seq::run(ctx, thread, steps, Done::Value(0))
 }
 
 /// # 契約
@@ -502,11 +466,11 @@ fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result
 
 /// メニューの行のある見えるウィンドウの WM_NCPAINT の既定の処理: 全体 (wParam 1) を描くときも領域を描くとき (メニューの行が
 /// 領域の外でも。guest/fullwin.golden の widen) も、活性のウィンドウなら活性の色でメニューの行を描いて 0 (Windows 実機
-/// guest/showframed.golden。前面でない活性のウィンドウも活性の色)。
+/// guest/showframed.golden。前面でない活性のウィンドウも活性の色。持ち主にした箱の後ろの持ち主は非活性の色)。
 ///
 /// # 契約
 /// - 前: `handle` はメニューの行のある見えるウィンドウ @caller
-/// - 拒む: wParam が 1 でも領域のハンドルでもない、活性でないウィンドウ、[`super::menu::draw_steps`] の拒むものなら `End`
+/// - 拒む: wParam が 1 でも領域のハンドルでもない、[`super::menu::set::inactive_row`] の拒むウィンドウ、[`super::menu::draw_steps`] の拒むものなら `End`
 /// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
@@ -514,10 +478,8 @@ pub(super) fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hand
     if wparam != 1 && !super::needs::is_region(ctx, wparam) {
         return Err(unsupported(api, User32Case::PartialNcPaintWithMenu));
     }
-    if ctx.dll().desktop.activation.active() != Some(handle) {
-        return Err(unsupported(api, User32Case::NcPaintInactiveWithMenu));
-    }
-    let steps = super::menu::draw_steps(ctx, handle, false)?;
+    let inactive = super::menu::set::inactive_row(ctx, api, handle)?;
+    let steps = super::menu::draw_steps(ctx, handle, inactive)?;
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }
 

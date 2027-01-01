@@ -50,13 +50,22 @@ impl Named {
     }
 }
 
+/// メソッドが値を返す場所。構造体を呼び出し元のメモリに返す送り (`_stret`) は、RDI がその番地で、受け手とセレクタが一つ後ろに来る。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Returns {
+    /// レジスタ。受け手は RDI、セレクタは RSI。
+    Registers,
+    /// 呼び出し元のメモリ。番地は RDI、受け手は RSI、セレクタは RDX。
+    Memory,
+}
+
 /// ホストの呼び出し。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Call {
-    /// RDI の受け手へ RSI のセレクタを送る: R11 に実装を置く。
-    Send,
-    /// RDI の `objc_super` の受け手へ、そのクラスの上から送る: RDI を受け手にして R11 に実装を置く。
-    SendSuper,
+    /// 受け手へセレクタを送る ([`Returns`] のレジスタ): R11 に実装を置く。
+    Send(Returns),
+    /// `objc_super` の受け手へ、そのクラスの上から送る: 受け手のレジスタを `objc_super` の受け手にして、R11 に実装を置く。
+    SendSuper(Returns),
     /// RDI の受け手へ決まったセレクタを送る: RSI にセレクタ、R11 に実装を置く。
     SendNamed(Named),
     /// クラス RDI のインスタンスを確保して RAX に返す。

@@ -15,6 +15,7 @@ use crate::unit::Unit;
 use crate::wave::status::capability;
 use crate::words::{Goal, Reach, Track};
 
+pub mod movie;
 #[cfg(test)]
 mod tests;
 
