@@ -123,7 +123,10 @@ impl Flow<'_> {
             Node::Negate(one) | Node::Not(one) => Self::read(state, one),
             Node::Sample(_, one, level) => {
                 Self::read(state, one)?;
-                level.as_deref().map_or(Ok(()), |level| Self::read(state, level))
+                if let Some(level) = level {
+                    Self::read(state, level)?;
+                }
+                Ok(())
             }
             Node::Binary(_, left, right) => {
                 Self::read(state, left)?;
