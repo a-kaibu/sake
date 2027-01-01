@@ -11,6 +11,7 @@
 
 IMPORT BOOL WINAPI DrawMenuBar(HWND hwnd);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
+IMPORT LRESULT WINAPI CallWindowProcA(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
 static void draw_bar(const char *when, HWND window) {
     BOOL drawn;
@@ -21,6 +22,21 @@ static void draw_bar(const char *when, HWND window) {
     drain();
     logging = 0;
     state(when, window);
+}
+
+static WNDPROC plain_proc;
+
+/* WM_UAHDRAWMENU の旗と、WM_UAHDRAWMENUITEM の項目の状態 (非活性の色で描くか) を書く。 */
+static LRESULT CALLBACK menu_state_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (logging && msg == 0x0091u) {
+        put_value("    menu_flags", ((const DWORD *)lparam)[2]);
+        put("\r\n");
+    }
+    if (logging && msg == 0x0092u) {
+        put_value("    item_state", ((const DWORD *)lparam)[4]);
+        put("\r\n");
+    }
+    return CallWindowProcA(plain_proc, hwnd, msg, wparam, lparam);
 }
 
 /* 箱が前面にある間に、持ち主を押せるようにして枠を描き直させる (Castle of the Winds の遊びの画面の順)。 */
@@ -34,6 +50,7 @@ static LRESULT CALLBACK box_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpar
     }
     if (msg == 0x0113u) {
         EnableWindow(owner, TRUE);
+        plain_proc = (WNDPROC)SetWindowLongA(owner, -4, (LONG)menu_state_proc);
         draw_bar("behind_box", owner);
         EndDialog(hwnd, 1);
         return TRUE;
