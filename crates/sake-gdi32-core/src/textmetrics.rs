@@ -11,7 +11,8 @@ use sake_winapi::step::{Answer, Halt};
 use crate::cases::Gdi32Case;
 use crate::dc::Hgdi;
 use crate::fonted::{default_font, memfont, raster, sans_serif, system_face};
-use crate::lettering::{Lettered, written_true, refused, system_halt, translated};
+use crate::lettering::{Lettered, Lettering, written_true, refused, system_halt, translated};
+use crate::ruler;
 use crate::logfont::Font;
 use crate::measured;
 use crate::typeface::system::{self, SystemError};
@@ -39,6 +40,18 @@ fn memfont_longs(ttf: &Ttf, logical: &Font) -> Result<([i64; 11], u8), Halt> {
 #[must_use]
 pub fn system_longs(m: &system::Metrics) -> [i64; 11] {
     [m.height, m.ascent, m.descent, m.internal, 0, m.average, m.maximum, m.weight, 0, 96, 96].map(i64::from)
+}
+
+/// DC に選んだフォントの tmHeight と tmAveCharWidth。登録した TrueType の書体はその寸法、他は [`ruler::cell`]。
+///
+/// # 契約
+/// - 拒む: [`memfont_longs`] か [`ruler::cell`] の拒むもの
+/// - 後: 二つの寸法 @test(sake::guests tabpaint::the_default_host_matches_windows) @test(sake::guests sheeticon::the_default_host_matches_windows)
+pub fn line_cell(fonts: &dyn Lettering, dc: u32) -> Result<(i32, i32), Halt> {
+    let Some((ttf, logical)) = memfont(fonts, dc) else { return ruler::cell(fonts, dc) };
+    let (values, _) = memfont_longs(ttf, logical)?;
+    let [height, _, _, _, _, average, ..] = longs(values)?;
+    Ok((height, average))
 }
 
 /// GetTextMetricsA: TEXTMETRICA の 53 バイトを書いて TRUE。

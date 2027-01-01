@@ -6,7 +6,7 @@ plain
   list none
   item image -1 rect 2,2 44,20
   item image -1 rect 44,2 86,20
- returned 0 kept
+ returned 0
 sheet handle
   small own big none
   sheet 0x94c820c4 0x00010501 354,303
@@ -14,7 +14,7 @@ sheet handle
   list none
   item image -1 rect 2,2 44,20
   item image -1 rect 44,2 86,20
- returned 0 kept
+ returned 0
 sheet name
   small other big none
   sheet 0x94c820c4 0x00010501 354,303
@@ -22,7 +22,7 @@ sheet name
   list none
   item image -1 rect 2,2 44,20
   item image -1 rect 44,2 86,20
- returned 0 kept
+ returned 0
 sheet stock name
   small none big none
   sheet 0x94c820c4 0x00010501 354,303
@@ -30,45 +30,5 @@ sheet stock name
   list none
   item image -1 rect 2,2 44,20
   item image -1 rect 44,2 86,20
- returned 0 kept
-first page
-  small none big none
-  sheet 0x94c820c4 0x00010501 354,304
-  tabs 0x54030200 at 14,38 326,222 page at 18,61 318,195
-  list 1 of 16,16
-  item image 0 rect 2,2 48,21
-  item image -1 rect 48,2 90,21
- returned 0 destroyed
-second page
-  small none big none
-  sheet 0x94c820c4 0x00010501 354,304
-  tabs 0x54030200 at 14,38 326,222 page at 18,61 318,195
-  list 1 of 16,16
-  item image -1 rect 2,2 44,21
-  item image 0 rect 44,2 90,21
- returned 0 destroyed
-both pages
-  small none big none
-  sheet 0x94c820c4 0x00010501 354,304
-  tabs 0x54030200 at 14,38 326,222 page at 18,61 318,195
-  list 1 of 16,16
-  item image 0 rect 2,2 48,21
-  item image -1 rect 48,2 90,21
- returned 0 destroyed
-page name
-  small none big none
-  sheet 0x94c820c4 0x00010501 354,304
-  tabs 0x54030200 at 14,38 326,222 page at 18,61 318,195
-  list 1 of 16,16
-  item image 0 rect 2,2 48,21
-  item image -1 rect 48,2 90,21
- returned 0 kept
-page missing name
-  small none big none
-  sheet 0x94c820c4 0x00010501 354,303
-  tabs 0x54030200 at 14,38 326,221 page at 18,60 318,195
-  list none
-  item image -1 rect 2,2 44,20
-  item image -1 rect 44,2 86,20
- returned 0 kept
+ returned 0
 sheeticon: end

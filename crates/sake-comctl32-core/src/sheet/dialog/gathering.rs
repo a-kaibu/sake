@@ -32,6 +32,8 @@ pub struct Given {
     pub parent: u32,
     /// dwFlags。
     pub options: u32,
+    /// PSH_USEHICON か PSH_USEICONID のアイコン。指定が無ければ 0。
+    pub icon: u32,
 }
 
 /// 呼んだ関数の戻りを待つ段。
@@ -199,7 +201,7 @@ fn record(state: &mut Sheets<'_>, block: u32, index: u32, address: u32, copied: 
 /// - 拒む: 読めないひな形
 /// - 後: 枠のひな形のブロックを取る @test(sake::guests sheetpages::the_default_host_matches_windows)
 fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped }: Place) -> Procedure {
-    let Given { instance, caption, callback, list, pages, start, apply, wide, parent, options } = given;
+    let Given { instance, caption, callback, list, pages, start, apply, wide, parent, options, icon } = given;
     let help = helped || options & PSH_HASHELP != 0;
     // シートの大きさは全てのページの大きい方の幅と高さで決まる (guest/sheetpages.golden の wider second)。
     let size = paging::extent(state, block, start)?;
@@ -210,7 +212,7 @@ fn sized(state: &mut Sheets<'_>, Place { given, owned, block, resources, helped 
     let larger = if largest == size { 0 } else { largest };
     let all = handles(&mut state.guest, list, pages)?;
     let (page, _) = paging::page_at(state, &all, start)?;
-    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources, parent, options, help };
+    let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide, apply, owned, templates: block, resources, parent, options, help, icon };
     let frame = if sheet.wizard() { template::wizard() } else { template::frame(options & PSH_NOCONTEXTHELP == 0) };
     allocate(Vec::new(), frame, opening::Stage::Framed { sheet })
 }

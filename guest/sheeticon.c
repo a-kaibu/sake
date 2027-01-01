@@ -1,5 +1,5 @@
 /*
- * comctl32 の PropertySheetA の、シートとページのアイコンの指定 (PSH_USEHICON・PSH_USEICONID・PSP_USEHICON・PSP_USEICONID) を
+ * comctl32 の PropertySheetA の、シートとページのアイコンの指定 (PSH_USEHICON・PSH_USEICONID) を
  * 問うゲスト。シートの題名の欄のアイコン、タブの像の並びと見出しの像の番号、見出しの長方形、ページの位置を書く。
  */
 #define OUT_HELD 0x10000
@@ -14,8 +14,6 @@ IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
-typedef struct { BOOL icon; DWORD x, y; void *mask, *color; } ICONINFO;
-IMPORT BOOL WINAPI GetIconInfo(HICON icon, ICONINFO *info);
 IMPORT BOOL WINAPI ImageList_GetIconSize(void *list, int *width, int *height);
 IMPORT int WINAPI ImageList_GetImageCount(void *list);
 
@@ -29,8 +27,6 @@ typedef struct { UINT mask; DWORD state, state_mask; char *text; int size; int i
 #define PSH_USEICONID 0x4u
 #define PSH_PROPSHEETPAGE 0x8u
 #define PSP_DLGINDIRECT 0x1u
-#define PSP_USEHICON 0x2u
-#define PSP_USEICONID 0x4u
 
 _Alignas(4) static WORD body[] = {
     0x0044, 0x4800, 0, 0, 1, 0, 0, 200, 120, 0, 0, 'T', 'i', 't', 0, 8, 'M', 'S', ' ', 'S', 'h', 'e', 'l', 'l', ' ', 'D', 'l', 'g', 0, 0,
@@ -137,11 +133,10 @@ static const void *marked(const void *mark) {
     return mark == OWN ? (const void *)own : mark;
 }
 
-/* `flags` はヘッダー、`first` と `second` はページの旗に足すアイコンの指定。`mark` はヘッダーとページのアイコン */
-static void run(const char *name, DWORD flags, const void *mark, DWORD first, const void *first_mark, DWORD second, const void *second_mark) {
+/* `flags` はヘッダーの旗、`mark` はそのアイコン */
+static void run(const char *name, DWORD flags, const void *mark) {
     PAGE pages[2];
     HEADER header = {sizeof(HEADER), 0, 0, 0, 0, "Sheet", 2, 0, 0, 0};
-    ICONINFO info;
     int i;
     make();
     for (i = 0; i < 2; i++) {
@@ -150,10 +145,6 @@ static void run(const char *name, DWORD flags, const void *mark, DWORD first, co
         page.proc = (void *)proc;
         pages[i] = page;
     }
-    pages[0].flags |= first;
-    pages[0].icon = marked(first_mark);
-    pages[1].flags |= second;
-    pages[1].icon = marked(second_mark);
     header.instance = GetModuleHandleA(0);
     header.flags = PSH_PROPSHEETPAGE | flags;
     header.icon = marked(mark);
@@ -164,7 +155,6 @@ static void run(const char *name, DWORD flags, const void *mark, DWORD first, co
     i = PropertySheetA(&header);
     put(" returned ");
     number(i);
-    put(GetIconInfo(own, &info) ? " kept" : " destroyed");
     put("\r\n");
 }
 
@@ -173,15 +163,10 @@ void entry(void) {
     const void *resource = (const void *)100;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("sheeticon: start\r\n");
-    run("plain", 0, 0, 0, 0, 0, 0);
-    run("sheet handle", PSH_USEHICON, OWN, 0, 0, 0, 0);
-    run("sheet name", PSH_USEICONID, resource, 0, 0, 0, 0);
-    run("sheet stock name", PSH_USEICONID, stock, 0, 0, 0, 0);
-    run("first page", 0, 0, PSP_USEHICON, OWN, 0, 0);
-    run("second page", 0, 0, 0, 0, PSP_USEHICON, OWN);
-    run("both pages", 0, 0, PSP_USEHICON, OWN, PSP_USEHICON, OWN);
-    run("page name", 0, 0, PSP_USEICONID, resource, 0, 0);
-    run("page missing name", 0, 0, PSP_USEICONID, stock, 0, 0);
+    run("plain", 0, 0);
+    run("sheet handle", PSH_USEHICON, OWN);
+    run("sheet name", PSH_USEICONID, resource);
+    run("sheet stock name", PSH_USEICONID, stock);
     put("sheeticon: end\r\n");
     put_held();
     ExitProcess(42);

@@ -165,7 +165,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         TCM_SETCURSEL | selection::TCM_DELETEITEM => selection::message(ctx, holder, message.0, wparam.0),
         TCM_GETTOOLTIPS | TCM_SETTOOLTIPS => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.tooltips(message.0, wparam.0))),
         TCM_GETITEMRECT => view::item_rect(ctx, holder, wparam.0, lparam.0),
-        owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT | owner::TCM_SETMINTABWIDTH => owner::message(ctx, holder, message.0, wparam.0, lparam.0),
+        owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_GETIMAGELIST | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT | owner::TCM_SETMINTABWIDTH => owner::message(ctx, holder, message.0, wparam.0, lparam.0),
         WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_PAINT if wparam.0 == 0 && holder.visible => repaint(ctx, holder),
         WM_PAINT if wparam.0 != 0 => view::paint(ctx, holder, wparam.0),

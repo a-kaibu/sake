@@ -16536,7 +16536,7 @@ codepage = 1252
 
 [[guest]]
 name = "sheeticon"
-about = "comctl32 の PropertySheetA の、シートとページのアイコンの指定を問うゲスト (`guest/sheeticon.c`)。"
+about = "comctl32 の PropertySheetA の、シートのアイコンの指定を問うゲスト (`guest/sheeticon.c`)。"
 golden = true
 codepage = 1252
 

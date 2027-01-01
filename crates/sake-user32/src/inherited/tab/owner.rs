@@ -22,6 +22,7 @@ use crate::cases::User32Case;
 use crate::needs;
 use crate::then::UserThen;
 
+pub(super) const TCM_GETIMAGELIST: u32 = 0x1302;
 pub(super) const TCM_SETIMAGELIST: u32 = 0x1303;
 pub(super) const TCM_SETITEMSIZE: u32 = 0x1329;
 pub(super) const TCM_SETPADDING: u32 = 0x132B;
@@ -133,15 +134,23 @@ pub(super) fn set_font(ctx: &mut Ctx<'_, '_, User>, holder: Holder, font: u32) -
     }
 }
 
-/// TCM_SETPADDING・TCM_SETITEMSIZE・TCM_SETIMAGELIST・TCM_GETROWCOUNT。
+/// TCM_SETPADDING・TCM_SETITEMSIZE・TCM_GETIMAGELIST・TCM_SETIMAGELIST・TCM_GETROWCOUNT。
 ///
 /// # 契約
-/// - 拒む: 自分で描くタブでないか、測っていない形なら `End`
+/// - 拒む: TCM_GETIMAGELIST の他は、自分で描くタブでないか、測っていない形なら `End`
 /// - 後: guest/tabown.golden の答え @test(sake::guests tabown::the_default_host_matches_windows)
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     // 見出しが無ければ行も無く、書体や自分で描く様式が無くてもよい (guest/tabown.golden の vacant)。
     if message == TCM_GETROWCOUNT && wparam == 0 && state_of(ctx.dll_mut(), holder)?.items.is_empty() {
         return Ok(Reply::Return(0));
+    }
+    // 像の一覧を受けていないタブは 0 (guest/sheeticon.golden の list none)。
+    if message == TCM_GETIMAGELIST {
+        let images = match state_of(ctx.dll_mut(), holder)?.owner {
+            Some(owner) => owner.images,
+            None => 0,
+        };
+        return Ok(Reply::Return(images));
     }
     let mut state = owner_of(ctx, holder)?;
     let [low, high] = halves(lparam);
