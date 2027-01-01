@@ -220,7 +220,7 @@ fn recovered(run: &Run, failure: bool, api: &mut Api<'_>, log: &mut impl FnMut(u
             slower = true;
             continue;
         }
-        if !failure || job.conclusion != "failure" || !(name == "flux" || name == "windows" || name == "test" || name.starts_with("test (")) {
+        if !failure || job.conclusion != "failure" || !(name == "flux" || name == "windows" || name == "trials" || name == "test" || name.starts_with("test (")) {
             return Ok(Recovery::Unknown);
         }
         failed = failed.saturating_add(1);

@@ -15,6 +15,8 @@ pub enum Event {
     Exec,
     /// vfork の子がメモリを手放した。
     VforkDone,
+    /// スレッドの終わり。
+    Exit,
 }
 
 impl Event {
@@ -27,6 +29,7 @@ impl Event {
             Event::Clone => 3,
             Event::Exec => 4,
             Event::VforkDone => 5,
+            Event::Exit => 6,
         }
     }
 
@@ -51,7 +54,7 @@ impl Events {
     /// - 後: 出来事の旗だけ @test(sake-linux-core ptrace::tests::events_follow_the_options)
     #[must_use]
     pub const fn among(bits: u64) -> Events {
-        Events(bits & (Event::Fork.option() | Event::Vfork.option() | Event::Clone.option() | Event::Exec.option() | Event::VforkDone.option()))
+        Events(bits & (Event::Fork.option() | Event::Vfork.option() | Event::Clone.option() | Event::Exec.option() | Event::VforkDone.option() | Event::Exit.option()))
     }
 
     /// `event` の知らせを頼まれているか。

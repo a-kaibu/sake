@@ -8,7 +8,7 @@ use crate::calls::{since_1970, Interruption, Loaded};
 use crate::disk::Disk;
 use sake_linux_core::system::Passed;
 use sake_linux_core::schedule::{self, Idle, Reap};
-use crate::end::{End, Unsupported, state};
+use crate::end::{End, Signal, Unsupported, state};
 use crate::input::{Input, Span};
 use crate::machine::Machine;
 use crate::stack::Contents;
@@ -45,7 +45,7 @@ impl<M: Machine> Processes<M> {
                             Run::Waiting(wanted) => entry.strand.signals.interrupting(&held.handlers).is_some() || self.reap(held.number(), held.member().group, wanted) != Reap::Wait,
                             Run::Suspended => false,
                             // (追う側を待つスレッドは、SIGKILL だけが起こす)
-                            Run::Traced => entry.strand.signals.killed(&held.handlers) || (entry.strand.signals.trapped() && entry.strand.own.trace.is_some_and(|tracee| tracee.listening())),
+                            Run::Traced => (entry.strand.signals.killed(&held.handlers) && entry.strand.own.parting.is_none()) || (entry.strand.signals.trapped() && entry.strand.own.trace.is_some_and(|tracee| tracee.listening())),
                         },
                         held.number(),
                     ),
@@ -89,7 +89,12 @@ impl<M: Machine> Processes<M> {
                             moved = true;
                             let now = since_1970(host.wall()).seconds;
                             self.seconds = now;
-                            self.over(memories, disk, process, task, (end, now))?;
+                            match self.part(&mut task, Step::Over(end))? {
+                                Step::Over(end) => self.over(memories, disk, process, task, (end, now))?,
+                                Step::Traced(stop) => self.trace_halt(task, stop),
+                                Step::Suspend => self.tasks.put(task, Run::Suspended),
+                                Step::Again | Step::Wait(_) | Step::Block(_) | Step::Left(_) | Step::Halt(_) => return Err(state("終わりを待たせた結果が終わりでも停止でもない")),
+                            }
                         }
                         Step::Wait(_) | Step::Suspend | Step::Halt(_) | Step::Traced(_) | Step::Left(_) => return Err(state("続けた呼び出しが子を待ったか、止まったか、終わった")),
                     },
@@ -179,9 +184,11 @@ impl<M: Machine> Processes<M> {
     /// - 後: 前の空間は無く、新しい空間のスレッドが入口から始まるのを待っている @test(running_programs_match_linux)
     /// - 失敗: 変えうる input, self, task — 前の空間を放した後で止まる
     /// - 順序: 前の空間を放してから新しい空間を作る (同時に置くバイト数を増やさない)
-    pub(super) fn replace<I: Input>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<Option<sake_linux_core::ptrace::Stop>, End> {
+    pub(super) fn replace<I: Input>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, input: &mut I, loaded: Loaded, options: Options) -> Result<Step, End> {
         let Loaded { program, path, arguments, environment } = loaded;
         // (他のスレッドは終わり、呼んだスレッドが長の番号になる)
+        // (execve で終わる他のスレッドの終わりの知らせは、扱わない使い方)
+        self.refuse_silent_exits(task.process.number())?;
         self.mourn_siblings(task, &End::Exited(0))?;
         self.dismiss(memories, task)?;
         let number = task.process.number();
@@ -195,7 +202,14 @@ impl<M: Machine> Processes<M> {
         let environment: Vec<_> = environment.iter().map(CString::as_c_str).collect();
         let contents = Contents { path: &path, arguments: &arguments, environment: &environment, identity: task.process.identity(&task.own) };
         let serial = self.serial()?;
-        task.placed = place(memories, input, &self.machine, program, contents, (options, serial, task.process.limits.stack()))?;
-        Self::trace_executed(task, former)
+        task.placed = place(memories, input, &self.machine, program, contents, (options, serial, &task.process.limits))?;
+        // (上限に収まらないプログラムは、始まる前に SIGSEGV で終わる)
+        if !memories.of(task.placed.process)?.within_limits() {
+            return Ok(Step::Over(End::Signaled(Signal::SEGMENTATION)));
+        }
+        match Self::trace_executed(task, former)? {
+            Some(stop) => Self::trace_stop(task, stop),
+            None => Ok(Step::Again),
+        }
     }
 }

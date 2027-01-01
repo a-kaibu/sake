@@ -1,5 +1,6 @@
 //! システムコールとスケジューラの呼び出し。
 
+use crate::thread::Departure;
 use sake_core::host::{Clock, Console, Control};
 use sake_mem::guest::len64;
 use sake_files::store::Store;
@@ -67,13 +68,13 @@ impl<M: Machine> Processes<M> {
         }
         let end = match outcome {
             calls::Outcome::Answer(value) => return Self::answer(memories, task, value),
-            calls::Outcome::Exit(code) => End::Exited(code),
+            calls::Outcome::Exit(code) => {
+                Self::leaving_call(task)?;
+                End::Exited(code)
+            }
             calls::Outcome::Killed(signal) => End::Signaled(signal),
             calls::Outcome::Execute(loaded) => {
-                return match self.replace(memories, task, input, *loaded, options)? {
-                    Some(stop) => Self::trace_stop(task, stop),
-                    None => Ok(Step::Again),
-                };
+                return self.replace(memories, task, input, *loaded, options);
             }
             calls::Outcome::Spawn(spawn) => {
                 let child = match self.spawn(memories, task, disk, spawn, host.now().nanos())? {
@@ -94,7 +95,10 @@ impl<M: Machine> Processes<M> {
                     Kind::Process { sharing: Sharing::CopyAndWait | Sharing::Borrow, .. } => Ok(Step::Suspend),
                 };
             }
-            calls::Outcome::Left(code) => return Ok(Step::Left(code)),
+            calls::Outcome::Left(code) => {
+                Self::leaving_call(task)?;
+                return Ok(Step::Left(Departure::Exited(code)));
+            }
             calls::Outcome::Await(wanted) => {
                 return match self.collect(memories, task, disk, wanted)? {
                     Some(value) => Self::answer(memories, task, value),

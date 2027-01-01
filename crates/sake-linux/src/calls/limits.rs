@@ -5,7 +5,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_linux_core::memory_lock::{self, Allowance, Pages};
 use sake_linux_core::remap::Stretch;
-use sake_linux_core::limits::{DESCRIPTOR_COUNT, Declined, FILE_SIZE, LOCKED_MEMORY, Limit, STACK, UNLIMITED};
+use sake_linux_core::limits::{DATA, DESCRIPTOR_COUNT, Declined, FILE_SIZE, LOCKED_MEMORY, Limit, SPACE, STACK, UNLIMITED};
 
 use crate::calls::Service;
 use crate::end::{Case, state};
@@ -104,8 +104,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if resource == FILE_SIZE {
             self.disk.files.set_file_size_limit(wanted.soft);
         }
-        if resource == STACK {
-            self.memory.limit_stack(self.process.limits.stack());
+        if matches!(resource, DATA | SPACE | STACK) {
+            self.memory.obey(&self.process.limits);
         }
         if resource == LOCKED_MEMORY {
             let allowance = self.allowance();

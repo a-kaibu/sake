@@ -16,7 +16,7 @@ use crate::state::{Reg, Width, XmmReg};
 mod extended;
 
 use super::narrow::Window;
-use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach, segment_of, touch};
+use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach, segment_base, segment_of, touch};
 
 /// 隠していない SSE の例外 `raised` の #XM。
 pub(super) const fn simd_error(raised: Exceptions) -> Exit {
@@ -218,11 +218,17 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             touch(self.bus, addr, &mut bytes, Access::Write)?;
             Ok((addr, u128::from(u64::from_le_bytes(bytes))))
         };
-        let (_, high) = half(start.wrapping_add(8))?;
+        // Intel の CPU は上の 8 バイトの位置を番地の幅で回してからセグメントの基底を足す (0x67 で 4 GiB を越えると下へ戻る)。
+        let base = segment_base(self.old, at.seg);
+        let above = base.wrapping_add(start.wrapping_sub(base).wrapping_add(8) & at.addr.width().mask());
+        let (upper, high) = half(above)?;
         let (addr, low) = half(start)?;
         let old = low | (high << 64);
         let chosen = lanewise(Lane::B, Operands { a: self.old.xmm(mask), b: 0 }, |byte, _| if byte & 0x80 == 0 { 0 } else { 0xFF });
-        Ok(Done::store(Some(Store::wide(addr, (self.old.xmm(src) & chosen) | (old & !chosen), 16))))
+        let value = (self.old.xmm(src) & chosen) | (old & !chosen);
+        // 二つの半分はどちらも書けると確かめてあるので、上の半分を先に書いても失敗しない。
+        Store::wide(upper, value >> 64, 8).write(self.bus)?;
+        Ok(Done::store(Some(Store::wide(addr, value, 8))))
     }
 
     /// MOVSS・MOVSD。

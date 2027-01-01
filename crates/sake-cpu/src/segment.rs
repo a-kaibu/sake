@@ -21,6 +21,11 @@ impl Selectors {
     /// 64 ビットの Linux の上の 32 ビットのプロセスの初めの値 (FS と GS は空)。
     pub const LINUX: Selectors = Selectors { es: 0x2B, cs: 0x23, ss: 0x2B, ds: 0x2B, fs: 0, gs: 0 };
 
+    /// 64 ビットの Linux の 64 ビットのプロセスの初めの値 (ES・DS・FS・GS は空)。
+    pub const LONG_LINUX: Selectors = Selectors { es: 0, cs: 0x33, ss: 0x2B, ds: 0, fs: 0, gs: 0 };
+    /// 64 ビットの Windows の 64 ビットのスレッドの初めの値。
+    pub const LONG_WINDOWS: Selectors = Selectors { es: 0x2B, cs: 0x33, ss: 0x2B, ds: 0x2B, fs: 0x53, gs: 0x2B };
+
     /// `sreg` のセレクタ。
     ///
     /// # 契約
@@ -81,6 +86,22 @@ impl Selectors {
 #[must_use]
 pub const fn is_empty(selector: u16) -> bool {
     selector <= 3
+}
+
+/// 64 ビットの Linux の 64 ビットのプロセスが、`sreg` へ `selector` を読み込めるか。読み込めなければ CPU は #GP を起こす。
+///
+/// 記述子の表 (GDT) で利用者が使えるのは、32 ビットのコード (4)、データ (5)、64 ビットのコード (6)、CPU の番号を限界に持つ
+/// 読むだけのデータ (15) で、プロセスごとの表 (LDT) は無い。64 ビットのモードは限界を調べず、FS・GS の基底はどれでも 0。
+///
+/// # 契約
+/// - 後: SS は特権 3 のデータ (0x2B) だけ、他 (CS を除く) は空か利用者の記述子なら `true` @test(long_mode_selectors_follow_the_linux_table) @test(sake-linux::native x86_64_handlers_run_like_linux)
+#[must_use]
+pub const fn loads_in_long_mode(sreg: SegReg, selector: u16) -> bool {
+    match sreg {
+        SegReg::Cs => false,
+        SegReg::Ss => selector == 0x2B,
+        SegReg::Es | SegReg::Ds | SegReg::Fs | SegReg::Gs => is_empty(selector) || (selector & 4 == 0 && matches!(selector >> 3, 4 | 5 | 6 | 15)),
+    }
 }
 
 /// IRET が書き戻すセレクタ。

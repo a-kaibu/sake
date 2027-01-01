@@ -194,6 +194,10 @@ gl_enum! {
         ClipPlane4 = 0x3004,
         /// 5 番の切り取る面。
         ClipPlane5 = 0x3005,
+        /// 6 番の切り取る面。
+        ClipPlane6 = 0x3006,
+        /// 7 番の切り取る面。
+        ClipPlane7 = 0x3007,
         /// 0 番の光。
         Light0 = 0x4000,
         /// 1 番の光。
@@ -218,13 +222,13 @@ gl_enum! {
 }
 
 impl Cap {
-    /// 語 `word` の機能。`exact` でない文脈 (GDI Generic) には、2.0 で足された両面の色が無い。
+    /// 語 `word` の機能。`exact` でない文脈 (GDI Generic) には、2.0 で足された両面の色と、6 番と 7 番の切り取る面が無い。
     ///
     /// # 契約
-    /// - 後: [`Cap::new`] の答えから、`exact` でないときの両面の色を除いたもの @test(caps_have_one_group)
+    /// - 後: [`Cap::new`] の答えから、`exact` でないときの両面の色と 6 番と 7 番の切り取る面を除いたもの @test(caps_have_one_group)
     #[must_use]
     pub fn offered(word: u32, exact: bool) -> Option<Cap> {
-        Cap::new(word).filter(|&cap| exact || cap != Cap::VertexProgramTwoSide)
+        Cap::new(word).filter(|&cap| exact || !matches!(cap, Cap::VertexProgramTwoSide | Cap::ClipPlane6 | Cap::ClipPlane7))
     }
 
     /// `mask` の組で戻る機能か。
@@ -249,7 +253,7 @@ impl Cap {
             Cap::Fog => Some(Group::Fog),
             Cap::DepthTest => Some(Group::DepthBuffer),
             Cap::StencilTest => Some(Group::StencilBuffer),
-            Cap::Normalize | Cap::ClipPlane0 | Cap::ClipPlane1 | Cap::ClipPlane2 | Cap::ClipPlane3 | Cap::ClipPlane4 | Cap::ClipPlane5 => Some(Group::Transform),
+            Cap::Normalize | Cap::ClipPlane0 | Cap::ClipPlane1 | Cap::ClipPlane2 | Cap::ClipPlane3 | Cap::ClipPlane4 | Cap::ClipPlane5 | Cap::ClipPlane6 | Cap::ClipPlane7 => Some(Group::Transform),
             Cap::AlphaTest | Cap::Dither | Cap::Blend | Cap::IndexLogicOp | Cap::ColorLogicOp => Some(Group::ColorBuffer),
             Cap::ScissorTest => Some(Group::Scissor),
             Cap::TextureGenS | Cap::TextureGenT | Cap::TextureGenR | Cap::TextureGenQ | Cap::Texture1d | Cap::Texture2d => Some(Group::Texture),

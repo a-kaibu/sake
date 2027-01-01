@@ -2319,6 +2319,7 @@ dependencies = [
  "sake-tablegen",
  "sake-text",
  "sake-winapi",
+ "sake-winfiles",
 ]
 
 [[package]]

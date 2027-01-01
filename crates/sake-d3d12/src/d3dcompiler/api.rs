@@ -7,12 +7,12 @@ use super::views::guest;
 
 /// 実装している d3dcompiler_47 の関数。
 pub static APIS: [Api; 8] = [
-    api!(D3dcompiler, "D3DCreateBlob", narrow step(guest) CreateBlob),
-    api!(D3dcompiler, "D3DGetBlobPart", narrow step(guest) GetBlobPart),
-    api!(D3dcompiler, "D3DGetDebugInfo", narrow step(guest) GetPart<DebugInfo>),
-    api!(D3dcompiler, "D3DGetInputAndOutputSignatureBlob", narrow step(guest) GetPart<BothSignatures>),
-    api!(D3dcompiler, "D3DGetInputSignatureBlob", narrow step(guest) GetPart<InputSignature>),
-    api!(D3dcompiler, "D3DGetOutputSignatureBlob", narrow step(guest) GetPart<OutputSignature>),
-    api!(D3dcompiler, "D3DSetBlobPart", narrow step(guest) SetBlobPart),
-    api!(D3dcompiler, "D3DStripShader", narrow step(guest) StripShader),
+    api!(D3dcompiler, "D3DCreateBlob", step(guest) CreateBlob),
+    api!(D3dcompiler, "D3DGetBlobPart", step(guest) GetBlobPart),
+    api!(D3dcompiler, "D3DGetDebugInfo", step(guest) GetPart<DebugInfo>),
+    api!(D3dcompiler, "D3DGetInputAndOutputSignatureBlob", step(guest) GetPart<BothSignatures>),
+    api!(D3dcompiler, "D3DGetInputSignatureBlob", step(guest) GetPart<InputSignature>),
+    api!(D3dcompiler, "D3DGetOutputSignatureBlob", step(guest) GetPart<OutputSignature>),
+    api!(D3dcompiler, "D3DSetBlobPart", step(guest) SetBlobPart),
+    api!(D3dcompiler, "D3DStripShader", step(guest) StripShader),
 ];

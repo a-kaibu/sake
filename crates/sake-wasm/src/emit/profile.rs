@@ -60,6 +60,10 @@ impl TargetProfile {
     /// 短い周よりも長く参照実行器で走らせる。まとめるのは同じく四分の三まで届いた入口。
     pub const V8: TargetProfile = TargetProfile { tiering: Tiering::Adaptive, translate_after: 64, batch_after: 48, ..Self::OPTIMIZING };
 
+    /// V8 上の 32 ビット Linux。コマンドは一度しか走らないコードが多い (gcc は driver・cc1・as・ld の
+    /// 別々のプロセスになる) ので、長く参照実行器で走らせる (docs/measurements.md「Linux のコマンドは長く数えてから訳す」)。
+    pub const V8_LINUX: TargetProfile = TargetProfile { translate_after: 64, batch_after: 48, ..Self::OPTIMIZING };
+
     /// 初めて入るときから最適化の段で翻訳する (意味の差分の試験で、最適化の段を必ず通すため。持ち上げない・
     /// 作れないブロックは [`Tiering::Direct`] のとおり baseline になる)。
     pub const OPTIMIZED_AT_ONCE: TargetProfile = TargetProfile { block_limit: BlockLimit::MAX, tiering: Tiering::Direct, translate_after: 0, batch_after: 0, regions: Regions::Joined };

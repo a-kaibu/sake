@@ -52,6 +52,8 @@ pub enum Wanted {
     Substitution,
     /// 代わりの書体を渡す準備をして、工場の参照を一つ持つ新しい代わりの書体の決まりを作る。
     Fallback(ComObject),
+    /// 工場の GDI との行き来。生きていれば参照を足し、無ければ工場の参照を一つ持つものを作る。
+    Interop(ComObject),
     /// 最後のエラーを (あれば) 変えてから、投げる仕組みの準備をする。
     Thrown(Option<WinError>),
 }
@@ -256,4 +258,18 @@ operation! {
 fn system_fallback(mut makers: Makers<'_>, (this, out): (ComObject, WordOut)) -> Result<Step<Wanted, Made>, Halt> {
     begun(&mut makers, this, out)?;
     Ok(Step::Ask(Wanted::Fallback(this), Made::Written(out, None)))
+}
+
+operation! {
+    /// IDWriteFactory::GetGdiInterop。
+    ///
+    /// 後: 工場ごとに一つの GDI との行き来を、参照を一つ足して書いて S_OK。
+    GetGdiInterop((ComObject, WordOut)) = gdi_interop
+}
+
+/// # 契約
+/// - 後: 工場の GDI との行き来を頼む @test(tests::the_interop_is_wanted_of_a_factory) @test(sake::guests dwgdi::the_default_host_matches_windows)
+fn gdi_interop(mut makers: Makers<'_>, (this, out): (ComObject, WordOut)) -> Result<Step<Wanted, Made>, Halt> {
+    begun(&mut makers, this, out)?;
+    Ok(Step::Ask(Wanted::Interop(this), Made::Written(out, None)))
 }

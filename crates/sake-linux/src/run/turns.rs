@@ -73,7 +73,8 @@ impl<M: Machine> Processes<M> {
         };
         let slice = task.own.niceness.slice(options.slice);
         let left = remaining(host, Spent { steps: self.steps, limit: options.step_limit })?.min(slice.saturating_sub(self.used).max(1));
-        match self.step(memories, &mut task, host, input, disk, (options, left))? {
+        let step = self.step(memories, &mut task, host, input, disk, (options, left))?;
+        match self.part(&mut task, step)? {
             Step::Again => {
                 if self.used >= slice && self.tasks.count(|run, _| run == Run::Ready) > 0 {
                     task.spend(Used { involuntary: 1, ..Used::default() });
@@ -103,10 +104,10 @@ impl<M: Machine> Processes<M> {
             }
             Step::Halt(signal) => self.halt(task, signal),
             Step::Traced(stop) => self.trace_halt(task, stop),
-            Step::Left(code) => {
+            Step::Left(departure) => {
                 let now = since_1970(host.wall()).seconds;
                 self.seconds = now;
-                self.left(memories, disk, task, (code, now))?;
+                self.left(memories, disk, task, (departure.end(), now))?;
             }
         }
         self.schedule(memories, host, input, disk, options, pid)
@@ -144,7 +145,7 @@ impl<M: Machine> Processes<M> {
         Self::settle_call(task, None);
         let mut memory = memories.of(task.placed.process)?;
         // (空間を分け合うプロセスは上限が違いうるので、進めるプロセスの上限にする)
-        memory.limit_stack(task.process.limits.stack());
+        memory.obey(&task.process.limits);
         memory.allow_locks(Allowance { limit: task.process.limits.locked_memory(), privileged: task.process.identity(&task.own).user == 0 });
         // (命令へ戻る前に、他の変更したファイルの内容を映す)
         memory.refresh(&mut disk.files)?;

@@ -2,6 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::Point;
+use sake_raster::surface::plane::{Cell, Format};
 use sake_save::Save;
 use sake_winapi::args::{ComObject, Flags};
 use sake_winapi::guest::Va;
@@ -16,8 +17,11 @@ use crate::objects::Table;
 use crate::planes::Chain;
 use crate::quads::placed_at;
 
+pub mod region;
 #[cfg(test)]
 mod tests;
+
+use region::Region;
 
 /// Load で揃えて写す、一つの段の面の組。
 #[derive(Clone, Copy, Debug, Save)]
@@ -35,12 +39,14 @@ const fn answer<N>(value: u32) -> Result<Step<BlitAsk, N>, Halt> {
 
 /// IDirect3DDevice7::Load。
 ///
+/// 段は全て写す。段ごとの矩形は [`Region`]。源の段が行き先より多ければ、差の数だけ源の上の段を飛ばす (guest/ddloadxt.golden)。
+///
 /// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、面でないポインタ、形式の違う面、読めない引数は扱わない使い方
-/// - 後: どちらかがテクスチャでない、上の面の大きさが違う、転送元の矩形が空か外、転送先が外なら
-///   DDERR_INVALIDPARAMS。そうでなければ転送元の矩形を同じ大きさで転送先の点へ写す。point/rect が NULL なら
-///   原点と面全体。flags は立体テクスチャでない面では検査しない (実機: d3d7load.golden)
-///   @test(ddraw_texture_loads_need_textures) @test(sake::guests d3d7load::the_default_host_matches_windows)
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、面でないポインタ、形式の違う面、画素のまとまりでも DXT でもない形式、下の段の矩形が面に
+///   収まらない矩形と点、源の段が多いときの矩形か点、読めない引数は扱わない使い方
+/// - 後: どちらかがテクスチャでない、源の段が少ないか上の面の大きさが違う、転送元の矩形が空か外、転送先が外なら
+///   DDERR_INVALIDPARAMS。そうでなければ各段の矩形を写す。point/rect が NULL なら原点と面全体。flags は立体テクスチャでない面では
+///   検査しない (実機: d3d7load.golden) @test(ddraw_texture_loads_need_textures) @test(sake::guests ddloadxt::the_default_host_matches_windows)
 pub struct DeviceLoad;
 
 impl Operation for DeviceLoad {
@@ -50,25 +56,60 @@ impl Operation for DeviceLoad {
     type Next = ();
 
     fn start(mut state: Surfaces<'_>, (this, dst, point, src, rect, _flags): Self::Args) -> Result<Step<BlitAsk, ()>, Halt> {
-        state.table.device7(this.0)?;
+        state.table.any_device7(this.0)?;
         let target = state.table.surface(dst.0)?;
         let (dst_plane, dst_format, dst_texture) = (target.plane, target.described, target.is(DDSCAPS_TEXTURE));
         let source = state.table.surface(src.0)?;
         let (src_plane, src_format, src_texture) = (source.plane, source.described, source.is(DDSCAPS_TEXTURE));
-        if !dst_texture || !src_texture || dst_plane.width() != src_plane.width() || dst_plane.height() != src_plane.height() {
+        if !dst_texture || !src_texture {
             return answer(DDERR_INVALIDPARAMS);
         }
-        if !dst_format.same(&src_format) || !dst_plane.format().is_flat() {
+        let (targets, sources) = (state.table.levels(dst.0)?, state.table.levels(src.0)?);
+        let skipped = sources.len().checked_sub(targets.len()).filter(|more| *more > 0 && src_plane.width() >= dst_plane.width());
+        if skipped.is_none() && (sources.len() != targets.len() || dst_plane.width() != src_plane.width() || dst_plane.height() != src_plane.height()) {
+            return answer(DDERR_INVALIDPARAMS);
+        }
+        let format = dst_plane.format();
+        if !dst_format.same(&src_format) || !(format.is_flat() || matches!(format, Format::Raw(Cell::Block8 | Cell::Block16))) {
             return Err(Halt::Refused(DdrawCase::LoadMixedTextureFormats.into()));
         }
-        let from = state.rect(rect)?.absent(Absent::Omitted, src_plane.bounds());
-        if !src_plane.contains(from) {
-            return answer(DDERR_INVALIDPARAMS);
+        // 源の段が多ければ、段の数の差だけ上の段を飛ばして、残りの段をそれぞれ左上へ写す。
+        let copies = if let Some(more) = skipped {
+            if rect.get() != 0 || point.get() != 0 {
+                return Err(Halt::Refused(DdrawCase::OtherTextureLoad.into()));
+            }
+            let mut copies = Vec::new();
+            for (to, from) in targets.into_iter().zip(sources.into_iter().skip(more)) {
+                let (into, out_of) = (state.table.surface(to)?.plane, state.table.surface(from)?.plane);
+                let region = Region { from: out_of.bounds(), at: Point { x: 0, y: 0 } };
+                copies.push(((to, from), region.rects(out_of, into).ok_or(Halt::Refused(DdrawCase::OtherTextureLoad.into()))?));
+            }
+            copies
+        } else {
+            let from = state.rect(rect)?.absent(Absent::Omitted, src_plane.bounds());
+            if !src_plane.contains(from) {
+                return answer(DDERR_INVALIDPARAMS);
+            }
+            let at = if point.get() == 0 { [0, 0] } else { state.words::<2>(point)? };
+            let [x, y] = at.map(u32::cast_signed);
+            let at = Point { x, y };
+            if !placed_at(at, &from).is_some_and(|to| dst_plane.contains(to)) {
+                return answer(DDERR_INVALIDPARAMS);
+            }
+            let mut region = Region { from, at };
+            let mut copies = Vec::new();
+            for (to, from) in targets.into_iter().zip(sources) {
+                let (into, out_of) = (state.table.surface(to)?.plane, state.table.surface(from)?.plane);
+                // 収まらない段があると、Windows は行き先の面を Lock できなくする。
+                let rects = region.rects(out_of, into).ok_or(Halt::Refused(DdrawCase::OtherTextureLoad.into()))?;
+                copies.push(((to, from), rects));
+                region = region.below();
+            }
+            copies
+        };
+        for (ends, rects) in copies {
+            copy::load(&mut state, ends, rects)?;
         }
-        let at = if point.get() == 0 { [0, 0] } else { state.words::<2>(point)? };
-        let [x, y] = at.map(u32::cast_signed);
-        let Some(to) = placed_at(Point { x, y }, &from).filter(|to| dst_plane.contains(*to)) else { return answer(DDERR_INVALIDPARAMS) };
-        copy::load(&mut state, (dst.0, src.0), (from, to))?;
         Ok(Step::Ask(BlitAsk::Present(dst.0), ()))
     }
 
@@ -78,6 +119,17 @@ impl Operation for DeviceLoad {
 }
 
 impl Table {
+    /// 面 `of` とその下の全ての段。
+    fn levels(&self, of: u32) -> Result<Vec<u32>, Halt> {
+        let mut levels = vec![of];
+        let mut last = of;
+        while let Some(next) = self.level_below(last)? {
+            levels.push(next);
+            last = next;
+        }
+        Ok(levels)
+    }
+
     /// ミップマップの次の段。
     fn level_below(&self, of: u32) -> Result<Option<u32>, Halt> {
         let (Chain::Whole { parts } | Chain::Part { parts }) = &self.surface(of)?.chain else { return Ok(None) };

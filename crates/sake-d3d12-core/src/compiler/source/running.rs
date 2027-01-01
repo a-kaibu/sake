@@ -6,6 +6,7 @@ use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::Argument;
 use sake_winapi::step::Halt;
+use sake_winapi::word::Word;
 
 use super::super::cases::D3dcompilerCase;
 use super::super::container::E_FAIL;
@@ -87,7 +88,7 @@ impl Preprocessing {
             if place == 0 {
                 continue;
             }
-            let target = method_at(guest, ComObject(object), CLOSE)?;
+            let target = method_at(guest, ComObject(object), CLOSE, Word::Narrow)?;
             return self.wait(Stage::Closing(outcome), Work::At(target, vec![Argument::Value(object), Argument::Value(place)]));
         }
         let Verdict::Open(Request { name, system, parent }) = outcome.verdict else { return self.wait(Stage::Finishing(outcome), Work::ClearError) };
@@ -99,7 +100,7 @@ impl Preprocessing {
                 };
                 let name = Argument::Block([name.as_slice(), b"\0"].concat());
                 let args = vec![Argument::Value(object), Argument::Value(u32::from(system)), name, Argument::Value(parent), Argument::Block(vec![0; 4]), Argument::Block(vec![0; 4])];
-                let target = method_at(guest, ComObject(object), OPEN)?;
+                let target = method_at(guest, ComObject(object), OPEN, Word::Narrow)?;
                 self.wait(Stage::Opening, Work::At(target, args))
             }
             Handler::Standard | Handler::Absent => {
