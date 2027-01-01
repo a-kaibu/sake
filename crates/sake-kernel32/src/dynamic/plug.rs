@@ -151,7 +151,7 @@ fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, sea
     let needs = if path.is_some() { Vec::new() } else { vec![wanted.clone()] };
     let fetch = Fetch { root: wanted.clone(), search, found: BTreeMap::new(), needs, reading: None, refused: None };
     let row = called(crate::TABLES, api)?;
-    ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api: row, phase: Phase::Fetch(fetch) });
+    ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api: row, phase: Phase::Fetch(Box::new(fetch)) });
     if let Some(path) = path
         && let Some(reply) = open(ctx, api, &wanted, &path)?
     {

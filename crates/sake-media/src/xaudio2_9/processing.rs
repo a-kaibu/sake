@@ -14,9 +14,9 @@ use sake_save::Save;
 use sake_xaudio2_core::piece::{self, size_of, write};
 use sake_xaudio2_core::xapo::Block;
 use sake_xaudio2_core::rack::Job;
-use super::super::cases::Xaudio2Case;
-use super::super::state::Xaudio2;
-use super::super::{Next, service};
+use super::cases::Xaudio2Case;
+use super::state::Xaudio2;
+use super::{Next, service};
 
 /// 一拍を通す時の、扱わない使い方の名前。
 const API: &str = "IXAPO::Process";

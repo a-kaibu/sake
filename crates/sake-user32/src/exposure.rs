@@ -19,6 +19,9 @@ use super::place::spanned;
 use super::seq::{self, Param};
 use sake_user32_core::paints::local;
 use super::{Hwnd, Rect, Role, User, Window};
+use super::grow::area;
+use sake::win::api::unsupported;
+use sake_user32_core::order::Reach;
 
 /// ウィンドウ `hwnd` の更新の領域に、画面の座標の範囲 `region` のうちクライアントの中の所を足し、消去を求める。
 ///
@@ -168,7 +171,20 @@ pub(super) fn resized(user: &mut User, hwnd: Hwnd, (old, waited): (Rect, bool)) 
             renew_tree(user, sibling, &uncovered)?;
         }
     }
-    let exposed = if waited || outside(user, parent, old)? { Region::rect(new) } else { grown };
+    let mut exposed = if waited || outside(user, parent, old)? { Region::rect(new) } else { grown };
+    // 大きくして重なった兄弟は描き直す。子が切り抜く上の兄弟の所は子と親にも残さない (guest/movefocus.golden の onto)。
+    let mut entered = Vec::new();
+    if !area(old).is_empty() {
+        for (sibling, reach) in crate::child::shift::crossed(user, hwnd, now).map_err(|case| unsupported("SetWindowPos", case))? {
+            match reach {
+                Reach::Renewed => entered.push(sibling),
+                Reach::Masked => exposed = exposed.without(local(user.window(sibling.0).ok_or(state("重なる兄弟が無い"))?.window, Point { x: 0, y: 0 })),
+            }
+        }
+    }
+    for sibling in entered {
+        renew_tree(user, sibling, &exposed)?;
+    }
     renew(user, parent, &exposed)?;
     renew_tree(user, hwnd, &exposed)?;
     clip(user, hwnd)

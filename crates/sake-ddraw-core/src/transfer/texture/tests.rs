@@ -1,7 +1,10 @@
 use proptest::prelude::*;
+use sake_raster::geom::{Point, Size};
+use sake_raster::surface::plane::{Cell, Format, Plane, Rect};
 use sake_winapi::args::{ComObject, Flags};
 use sake_winapi::step::{Operation as _, Step};
 
+use super::region::Region;
 use super::{DeviceLoad, Pair, TextureLoad, load_texture};
 use crate::borrow::bench::{DATA, THIS, memory, run, surface, table};
 use crate::codes::{DD_OK, DDERR_INVALIDOBJECT, E_NOTIMPL};
@@ -32,5 +35,26 @@ proptest! {
         let mut memory = memory();
         let loaded = run(&mut table, &mut memory, |mut state| load_texture(&mut state, Pair { to: THIS.0, from: THIS.0 + 1 })).unwrap();
         prop_assert_eq!(loaded, if bits == 32 { DD_OK } else { E_NOTIMPL });
+    }
+
+    #[test]
+    fn load_regions_halve_outwards(left in 0..512_i32, top in 0..512_i32, wide in 1..512_i32, high in 1..512_i32, x in 0..512_i32) {
+        let (right, bottom) = (left.saturating_add(wide), top.saturating_add(high));
+        let below = (Region { from: Rect { left, top, right, bottom }, at: Point { x, y: x } }).below();
+        let twice = |edge: i32| edge.saturating_mul(2);
+        prop_assert!(twice(below.from.left) <= left && twice(below.from.right) >= right);
+        prop_assert!(twice(below.from.top) <= top && twice(below.from.bottom) >= bottom);
+        prop_assert!(twice(below.at.x) <= x && twice(below.at.x).saturating_add(1) >= x);
+    }
+
+    #[test]
+    fn load_rects_stay_inside_both_planes(left in 0..12_i32, top in 0..12_i32, wide in 1..12_i32, high in 1..12_i32, x in 0..12_i32, blocks: bool) {
+        let format = if blocks { Format::Raw(Cell::Block8) } else { Format::Rgb565 };
+        let plane = Plane::surface(Size { width: 8, height: 8 }, format).unwrap();
+        let region = Region { from: Rect { left, top, right: left.saturating_add(wide), bottom: top.saturating_add(high) }, at: Point { x, y: x } };
+        if let Some((from, to)) = region.rects(plane, plane) {
+            prop_assert!(plane.contains(from) && plane.contains(to));
+            prop_assert_eq!(from.size(), to.size());
+        }
     }
 }

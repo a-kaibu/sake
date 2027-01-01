@@ -80,7 +80,7 @@ fn delete_tree(keys: &mut Keys<'_>, chars: Encoding, (key, name): (Hkey, Va)) ->
     let mut below = Vec::new();
     let mut pending = vec![top];
     while let Some(id) = pending.pop() {
-        pending.extend(keys.whole(id)?.children.values().copied());
+        pending.extend(keys.whole(id)?.children.ids());
         below.push(id);
     }
     // 親を子より先に積んだので、後ろから消すと子のないキーになっている。`top` は `below` の先頭。

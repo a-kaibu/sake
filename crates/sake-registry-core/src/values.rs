@@ -170,7 +170,7 @@ fn set(keys: &mut Keys<'_>, chars: Encoding, (key, name, reserved, kind, data, s
     let bytes = keys.bytes(data, size.0)?;
     let stored = stored_of(chars, keys.code_page, kind, bytes)?;
     let (node, Opened { id, .. }) = writable(keys, key)?;
-    node.store(name, stored);
+    node.values.store(name, stored);
     keys.registry.touch(id, keys.now);
     Ok(())
 }
@@ -193,7 +193,7 @@ pub fn reg_delete_value<F: Form>(mut keys: Keys<'_>, args: (Hkey, Va)) -> Result
 fn delete(keys: &mut Keys<'_>, chars: Encoding, (key, name): (Hkey, Va)) -> Result<(), Stop> {
     let name = keys.name(chars, name)?;
     let (node, Opened { id, .. }) = writable(keys, key)?;
-    if !node.forget(&name) {
+    if !node.values.forget(&name) {
         return Err(Stop::Told(WinError::FILE_NOT_FOUND));
     }
     keys.registry.touch(id, keys.now);

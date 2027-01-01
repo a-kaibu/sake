@@ -113,7 +113,7 @@ pub fn create_file(state: &mut dyn Creating, chars: Encoding, (name, access, sha
     // 無いデバイスは、権利 0 でも開き方を確かめる前に ERROR_FILE_NOT_FOUND (guest/devopen.golden・guest/devshare.golden)。
     // 測ったのは A 版の読み書き・読むだけ・権利 0 を、共有の読み書きか読み込みだけと OPEN_EXISTING で開くとき。
     if chars == Encoding::Ansi && how.0 == OPEN_EXISTING && DEVICE_SHARES.contains(&share.0) && DEVICE_ACCESS.contains(&access.0) {
-        let bytes = state.guest().c_string(name, MAX_PATH_CHARS)?.ok_or_else(|| refused(Kernel32Case::NameOverMaxPath))?;
+        let bytes = state.guest().short_c_string(name, MAX_PATH_CHARS)?.ok_or_else(|| refused(Kernel32Case::NameOverMaxPath))?;
         if absent_device(&bytes) {
             return Ok(invalid(WinError::FILE_NOT_FOUND));
         }

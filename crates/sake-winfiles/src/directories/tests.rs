@@ -215,7 +215,7 @@ fn ansi_path_names_stop_at_the_original_limit_and_fault() {
         world.memory.insert(BUFFER.strict_add(u32::try_from(index).unwrap()), byte);
     }
     // The byte after the NUL is unmapped. Do not probe it.
-    assert_eq!(world.ansi_path_name(at, limit), Ok(Some(b"written.txt".to_vec())));
+    assert_eq!(world.ansi_path_name(at, limit), Ok(Some(b"written.txt".iter().copied().collect())));
     let expected = HostPath::new(vec![Wtf8::from("base"), Wtf8::from("written.txt")]);
     assert_eq!(read_path(&mut world, at, Encoding::Ansi), Ok(Ok((expected, Ending::Name))));
     assert_eq!(world.ansi_path_name(at, 11), Ok(None));
