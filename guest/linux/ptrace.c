@@ -1430,13 +1430,18 @@ static void groups_exiting(void) {
 // 終わりの停止にいる子を残して、追う側が終わる。
 static void exit_orphaned(void) {
     for (int killing = 0; killing < 2; killing++) {
-        int go[2];
+        int go[2], ready[2];
         call3(CALL_PIPE, (word)go, 0, 0);
+        call3(CALL_PIPE, (word)ready, 0, 0);
         sword pid = fork_process();
         if (pid == 0) {
+            // (追う側は兄弟なので、Yama のある機械では追ってよいと告げる)
+            call3(SYS_prctl, PR_SET_PTRACER, (word)-1, 0);
+            send(ready);
             receive(go);
             leave(6);
         }
+        receive(ready);
         sword tracer = fork_process();
         if (tracer == 0) {
             number("seize", ptrace(SEIZE, pid, 0, TRACEEXIT));
