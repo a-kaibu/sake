@@ -50,8 +50,6 @@ const STACK_EXTRA: u64 = 128 * 1024;
 /// 使われている範囲の数の上限の既定 (vm.max_map_count)。
 const AREA_LIMIT: usize = 65_530;
 
-/// mremap が一度に写す大きさ。
-const MOVED_PIECE: u64 = 0x10_0000;
 
 /// この機械のメモリの量 (16 GiB。スワップは無い)。Linux は既定 (vm.overcommit_memory = 0) で、一度に書けるようにするページがこれを
 /// 超えるときだけ断る。
