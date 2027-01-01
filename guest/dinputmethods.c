@@ -162,10 +162,10 @@ static void forces(const char *phase, void *d) {
     result("effect_info.bad_size", SLOT(d, 20, EFFECTINFO)(d, info, &CONSTANT));
     line("effect_info.untouched", info[1] == 0x55555555u);
     result("create_effect", SLOT(d, 18, CREATEEFFECT)(d, &CONSTANT, NULL, &made, NULL));
-    line("create_effect.out", (DWORD)made);
+    line("create_effect.out", (DWORD)(__UINTPTR_TYPE__)made);
     made = (void *)0x55555555u;
     result("create_effect.nothing", SLOT(d, 18, CREATEEFFECT)(d, &NOTHING, NULL, &made, NULL));
-    line("create_effect.nothing.out", (DWORD)made);
+    line("create_effect.nothing.out", (DWORD)(__UINTPTR_TYPE__)made);
     result("ff_state", SLOT(d, 21, STATE)(d, &state));
     line("ff_state.value", state);
     result("ff_state.null", SLOT(d, 21, STATE)(d, NULL));
