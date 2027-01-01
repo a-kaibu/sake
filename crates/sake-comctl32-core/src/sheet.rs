@@ -1,6 +1,7 @@
 //! プロパティシートのページの欄の形。
 
 pub mod calls;
+pub mod redirect;
 
 use sake_save::Save;
 

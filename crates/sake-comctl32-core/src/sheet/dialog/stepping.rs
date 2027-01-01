@@ -153,6 +153,10 @@ fn stepped(state: &mut Sheets<'_>, closing: Closing, way: Way, answer: u32) -> P
         Way::Forward => found.checked_add(1).filter(|&next| next < pages.len()),
     });
     let index = next.and_then(|found| u32::try_from(found).ok()).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
-    let switch = Switch { closing, index, answer: Asked::Button };
+    let answer = match way {
+        Way::Back => Asked::Back,
+        Way::Forward => Asked::Next,
+    };
+    let switch = Switch { closing, index, answer };
     closing::tell(state, Vec::new(), closing, Notice::KillActive, switching::Stage::Deselecting { switch })
 }

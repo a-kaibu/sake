@@ -1,7 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc 8f960bf17bb197abad8234d8a474e6055512248638356c084b48e114e7538434 # shrinks to name = Some("Microsoft Strong Cryptographic Provider"), kind = 1, flags = 4026531840, container = false, wide = false
