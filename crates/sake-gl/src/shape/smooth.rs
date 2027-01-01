@@ -93,6 +93,8 @@ impl Place {
 /// # 契約
 /// - 後: 三つの角を並べ替えたもの。同じ行の角は測った順 @test(corners_are_sorted_by_row) @kani(gl_shape_sorted)
 #[must_use]
+// 呼び手に埋め込むと、LTO を切った release で自動のベクトル化が並べ替えを壊し、三角形が描かれない (tests/optimized.rs)。
+#[inline(never)]
 pub fn by_row<T>([a, b, c]: [(T, Place); 3]) -> [(T, Place); 3] {
     let (p, q, r) = (a.1.y, b.1.y, c.1.y);
     if p < q {
