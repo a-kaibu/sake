@@ -146,6 +146,16 @@ static void occlusion(void *target) {
     state("resized", target);
     draw(target);
     state("resized.drawn", target);
+    /* 読まないまま戻して大きさを変えた後と、読んだ後にウィンドウを無くしたとき。 */
+    ShowWindow(window, MINIMIZE);
+    draw(target);
+    ShowWindow(window, RESTORE);
+    line("resize.unread", SLOT(CALL1, target, TARGET_RESIZE)(target, (DWORD)size));
+    state("unread.resized", target);
+    state("unread.resized.again", target);
+    ShowWindow(window, MINIMIZE);
+    draw(target);
+    state("lost.read", target);
     line("destroy", DestroyWindow(window) != 0);
     state("destroyed", target);
     draw(target);
