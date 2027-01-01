@@ -9,7 +9,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_process::abort::{Spent, remaining};
 use sake_process::space::Spaces;
-use crate::calls::{self, smallest_stack, since_1970, Interruption};
+use crate::calls::{smallest_stack, since_1970, Interruption};
 use crate::disk::Disk;
 use sake_linux_core::priority::Niceness;
 use crate::end::{End, Signal, Unsupported, state};
@@ -30,7 +30,6 @@ impl<M: Machine> Processes<M> {
     /// - 後: 進めた結果。`Waiting` は [`Options::yields`] のときだけ
     /// - 失敗: 変えうる self, spaces, host, input, disk — 途中まで処理して止まる
     pub fn advance<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Progress, End> {
-        self.settle_rings(spaces, host, input, disk)?;
         let mut layouts = std::mem::take(&mut self.layouts);
         let progress = self.synced(&mut Memories { spaces, layouts: &mut layouts, orphans: Vec::new() }, host, input, disk, options);
         self.layouts = layouts;
@@ -38,26 +37,6 @@ impl<M: Machine> Processes<M> {
         self.release_mapped(disk)?;
         self.release_rings(spaces, disk)?;
         Ok(progress)
-    }
-
-    /// [`Processes::turn`] の後で、呼び出しが映す所へ書いた分と、ファイルの変更を揃える。
-    fn synced<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, options: Options) -> Result<Progress, End> {
-        let progress = self.turn(memories, host, input, disk, options)?;
-        self.pages.sync(memories, &mut disk.files, Opened::Kept)?;
-        self.pages.release(memories, &mut disk.files)?;
-        Ok(progress)
-    }
-
-    /// io_uring の待っている要求のうち、終わったものの答えを置く。
-    fn settle_rings<H: Clock + Console + Control, I: Input, S: Store>(&mut self, spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>) -> Result<(), End> {
-        if !self.rings.waiting() {
-            return Ok(());
-        }
-        // (分け合うメモリはどの空間からも同じに読み書きできる)
-        let Some(&process) = self.layouts.keys().next() else { return Ok(()) };
-        let monotonic = host.now().nanos();
-        let now = calls::instants(monotonic, host.wall());
-        calls::settle_rings(&mut self.rings, (&mut spaces.of(process), disk, input), now)
     }
 
     /// どの空間も写さなくなったファイルを手放し、閉じたことを見張りに知らせる。

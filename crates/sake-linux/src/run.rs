@@ -42,6 +42,7 @@ use crate::thread::{ProcessState, Thread};
 use crate::usage::TICK_NANOS;
 
 mod turns;
+mod synced;
 mod dispatch;
 mod control;
 mod told;
@@ -58,6 +59,7 @@ mod raised;
 mod traced;
 pub(crate) mod ringing;
 mod table;
+mod uring;
 mod dying;
 mod options;
 mod report;

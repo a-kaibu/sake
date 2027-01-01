@@ -15,9 +15,11 @@ fn sample(view: u32, sampler: u32, at: Reg, given: bool, level: vec4<u32>) -> Re
 @compute @workgroup_size(1) fn main() { shade(); }
 ";
 
-const UNARY: [Unary; 18] = [
+const UNARY: [Unary; 28] = [
     Unary::Move, Unary::Exp, Unary::Fraction, Unary::ToInt, Unary::ToUint, Unary::FromInt, Unary::FromUint, Unary::Log,
     Unary::Nearest, Unary::Floor, Unary::Ceil, Unary::Trunc, Unary::InverseRoot, Unary::Root, Unary::Not, Unary::Negate, Unary::SlopeAcross, Unary::SlopeDown,
+    Unary::SlopeAcrossFine, Unary::SlopeDownFine,
+    Unary::Reciprocal, Unary::ToHalf, Unary::FromHalf, Unary::CountBits, Unary::FirstHigh, Unary::FirstLow, Unary::FirstHighSigned, Unary::ReverseBits,
 ];
 
 const BINARY: [Binary; 27] = [

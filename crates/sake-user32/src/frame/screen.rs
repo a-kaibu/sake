@@ -1,18 +1,9 @@
 //! 画面の大きさに付いて動く GetSystemMetrics の値と、WM_GETMINMAXINFO の初めの値。
 
-use super::{FrameEra, Insets, Rect, MAX_TRACK, MIN_TRACK};
+use super::{Insets, Rect, MAX_TRACK, MIN_TRACK};
 use sake_geom::Size;
 use sake_user32_core::screen as core;
-use sake_user32_core::sysmetrics;
 use sake::run::Screen;
-
-/// 画面 `screen` と決まり方 `era` での GetSystemMetrics の番号 `index` の値 ([`sysmetrics::measured_metric`])。
-///
-/// # 契約
-/// - 後: GetSystemMetrics の答える値 @test(sake::guests dpimetrics::the_default_host_matches_windows)
-pub(crate) fn measured_metric(screen: Screen, era: FrameEra, index: u32) -> Option<u32> {
-    sysmetrics::measured_metric(size(screen), era, index)
-}
 
 /// 画面の大きさ。
 pub(super) const fn size(screen: Screen) -> Size<i32> {
