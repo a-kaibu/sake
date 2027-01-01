@@ -63,7 +63,13 @@ typedef struct {
 
 #define BUFFERS 2
 static Object device = {device_table, 0};
-static Object blocks[8];
+/* 状態ブロックを使い回すと番号が混ざるので、テクニックを多く通す d3dxfxvalid.c は多く持つ。 */
+#ifdef D3DXFXVALID
+#define BLOCKS 128
+#else
+#define BLOCKS 8
+#endif
+static Object blocks[BLOCKS];
 static DWORD block_made;
 static DWORD quiet;
 static Object factory = {factory_table, 0};
@@ -219,7 +225,7 @@ static void caps(DWORD *to) {
 }
 
 static Object *new_block(void) {
-    Object *made = &blocks[block_made % 8];
+    Object *made = &blocks[block_made % BLOCKS];
     made->table = block_table;
     made->number = ++block_made;
     put("    made block ");

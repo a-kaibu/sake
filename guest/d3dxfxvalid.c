@@ -139,14 +139,28 @@ static void validation(void) {
     next = technique_at(1);
     said("FindNext unknown", METHOD(effect, 61, NEXT)(effect, "nosuch", &next));
     handle("next", next);
+    /* 今のテクニックでないものを NULL で確かめる時、どれを通すか。 */
+    said("SetTechnique", METHOD(effect, 58, CHOOSE)(effect, technique_named("badop")));
+    failing("ColorOp 100 for null", 67, 2, 100, 0x8876086cu);
+    validate("null is badop", NULL);
+    said("FindNextValidTechnique", METHOD(effect, 61, NEXT)(effect, NULL, &next));
+    handle("next", next);
+    current();
+    failing("nothing", 0, 4, 0, 0);
     /* パスの途中で確かめる。 */
     said("SetTechnique", METHOD(effect, 58, CHOOSE)(effect, technique_named("good")));
     said("Begin", METHOD(effect, 63, BEGIN)(effect, &passes, 0));
+    validate("inside begin", technique_named("last"));
+    said("FindNextValidTechnique", METHOD(effect, 61, NEXT)(effect, NULL, &next));
+    handle("next", next);
     said("BeginPass", METHOD(effect, 64, PASS)(effect, 0));
     validate("inside pass", technique_named("last"));
     current();
     said("CommitChanges", METHOD(effect, 65, EFFECT_PLAIN)(effect));
     said("EndPass", METHOD(effect, 66, EFFECT_PLAIN)(effect));
+    said("End", METHOD(effect, 67, EFFECT_PLAIN)(effect));
+    said("Begin DONOTSAVESTATE", METHOD(effect, 63, BEGIN)(effect, &passes, 1));
+    validate("inside unsaved begin", technique_named("last"));
     said("End", METHOD(effect, 67, EFFECT_PLAIN)(effect));
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
 }
@@ -179,6 +193,12 @@ static void usage(void) {
     used("null technique", "world", NULL);
     used("technique as parameter", technique_named("used"), technique_named("used"));
     for (j = 0; j < 3; j++) {
+        said("SetTechnique", METHOD(effect, 58, CHOOSE)(effect, technique_named(TECHNIQUES[j])));
+        used("null technique world", "world", NULL);
+        used("null technique power", "power", NULL);
+        used("null technique unused", "unused", NULL);
+    }
+    for (j = 0; j < 3; j++) {
         validate(TECHNIQUES[j], technique_named(TECHNIQUES[j]));
     }
     line("Release", ((DWORD(WINAPI *)(void *))(*(void ***)effect)[2])(effect));
@@ -189,6 +209,7 @@ void entry(void) {
     (void)queried;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
+    put("d3dxfxvalid: start\r\n");
     usage();
     validation();
     put("d3dxfxvalid: end\r\n");
