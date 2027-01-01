@@ -188,7 +188,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &openfile::APIS,
     &ordinal::APIS,
     &othermem::APIS,
-    &overlapped::APIS,
     &pipe::APIS,
     &pipe::ops::APIS,
     &named_pipes::APIS,

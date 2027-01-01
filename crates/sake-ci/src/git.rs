@@ -1,11 +1,14 @@
 //! git から変更とソースを読む。
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use sake_ci::change::{Change, File, hunks};
+use sake_ci::flux::{self, Checked};
+use sake_ci::flux_shared::{shared, uses};
+use sake_ci::pick::Choice;
 use sake_ci::repo::Repo;
 use sake_guestbuild::tool::{at, output};
 
@@ -47,6 +50,39 @@ pub fn repo() -> Result<Repo, String> {
         Ok((path, found))
     };
     Ok(Repo { files: paths()?.into_iter().map(read).collect::<Result<_, String>>()? })
+}
+
+/// 変更 `change` が変えた公開の定数と篩型の関数を使う、他の crate のソース。
+pub fn users(change: &Change, repo: &Repo) -> Result<Vec<String>, String> {
+    let shared = shared(change);
+    let mut found = Vec::new();
+    if shared.is_empty() {
+        return Ok(found);
+    }
+    for path in repo.files.keys().filter(|path| path.starts_with("crates/") && path.contains("/src/")) {
+        if text(path)?.is_some_and(|text| uses(path, &text, &shared)) {
+            found.push(path.clone());
+        }
+    }
+    Ok(found)
+}
+
+/// 変更 `change` が触れた crate のソース (道 -> 中身)。
+pub fn sources(change: &Change, repo: &Repo) -> Result<BTreeMap<String, String>, String> {
+    let folders: BTreeSet<String> = change.paths().filter_map(|path| Some(format!("crates/{}/src/", path.strip_prefix("crates/")?.split('/').next()?))).collect();
+    let mut found = BTreeMap::new();
+    for path in repo.files.keys().filter(|path| std::path::Path::new(path).extension().is_some_and(|kind| kind == "rs") && !path.ends_with("/proofs.rs") && folders.iter().any(|folder| path.starts_with(folder.as_str()))) {
+        if let Some(text) = text(path)? {
+            found.insert(path.clone(), text);
+        }
+    }
+    Ok(found)
+}
+
+/// `base` からの変更で Flux が検査するもの。
+pub fn refined(base: &str, repo: &Repo) -> Result<Choice<Checked>, String> {
+    let change = change(base)?;
+    flux::select(&change, repo, &users(&change, repo)?)
 }
 
 /// `git cat-file --batch` の答えから、頼んだ `count` 個の中身を順に読む。無かったものは `None`。

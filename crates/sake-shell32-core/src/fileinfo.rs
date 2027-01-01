@@ -5,6 +5,7 @@ use sake_winapi::word::Word;
 pub mod exe;
 pub mod names;
 pub mod request;
+pub mod sfgao;
 
 /// 幅 `word` の SHFILEINFOA の hIcon の大きさ。後ろの欄はその分だけ後ろにある。
 const fn icon_room(word: Word) -> u32 {
@@ -46,24 +47,24 @@ pub struct Texts<'a> {
     pub display: &'a [u8],
     /// 型の名前。
     pub kind: &'a [u8],
-    /// 属性の欄に 0 を書くか。
-    pub attributes: bool,
+    /// 属性の欄に書く値 (`None` は書かない)。
+    pub attributes: Option<u32>,
 }
 
 impl Texts<'_> {
-    /// 番地 `info` の構造体への書き込みを、書く順に返す: hIcon 0、属性 0、表示する名前、型の名前 (どちらも終わりの 0 を足す)。
+    /// 番地 `info` の構造体への書き込みを、書く順に返す: hIcon 0、属性、表示する名前、型の名前 (どちらも終わりの 0 を足す)。
     ///
     /// # 契約
     /// - 後: 欄の番地と中身 @test(prop_the_texts_go_to_their_fields)
     #[must_use]
     pub fn writes(&self, info: u32, word: Word) -> Vec<(u32, Vec<u8>)> {
         let icon = icon_room(word);
-        let attributes = info.wrapping_add(icon).wrapping_add(4);
+        let field = info.wrapping_add(icon).wrapping_add(4);
         let display = info.wrapping_add(icon).wrapping_add(8);
         let ended = |text: &[u8]| text.iter().copied().chain([0]).collect::<Vec<u8>>();
         let mut writes = vec![(info, vec![0; sake_num::host_len(icon)])];
-        if self.attributes {
-            writes.push((attributes, vec![0; 4]));
+        if let Some(attributes) = self.attributes {
+            writes.push((field, attributes.to_le_bytes().to_vec()));
         }
         writes.extend([(display, ended(self.display)), (display.wrapping_add(260), ended(self.kind))]);
         writes

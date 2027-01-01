@@ -3,6 +3,7 @@
 use kome::ThreadId;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
+use sake_winapi::portable::ProcedureLparam;
 use sake_winapi::step::{Ask, MessageAnswer};
 use sake_winapi::word::Word;
 
@@ -36,10 +37,8 @@ pub struct Letter {
     pub message: u32,
     /// 一つ目の引数。
     pub wparam: u64,
-    /// 二つ目の引数。
-    pub lparam: u64,
-    /// 呼んだプログラムの番地の幅。
-    pub width: Word,
+    /// 二つ目の引数と、呼んだプログラムの番地の幅。幅を知らずに 32 ビットの処理へ渡せないように、組で持つ。
+    pub lparam: ProcedureLparam,
 }
 
 /// DefDlgProc の外への頼み。答えは手続きか箱の答えで、扱わなければ `None`。

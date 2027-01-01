@@ -1,0 +1,179 @@
+dwgdi: start
+factory=0x00000000
+collection=0x00000000
+factory=2
+collection=1
+after get factory=3
+after get interop=1
+release=0
+after release factory=2
+again same=1
+again interop=1
+again factory=3
+isolated same=0
+isolated interop=1
+isolated factory=2
+shared factory=3
+isolated released factory=1
+before font factory=3
+before font collection=1
+create=0
+font=1
+font factory=3
+font collection=3
+font interop=1
+fresh=1
+two factory=3
+two collection=5
+family=2
+same collection=1
+collection via family=6
+after releases collection=3
+after font collection=1
+after font factory=3
+new factory before=2
+new factory font=3
+new factory collection=3
+new factory after collection=3
+new factory released=2
+miss=2291683330
+miss out null=1
+miss error=1234
+hit error=1234
+unterminated=2291683330
+convert=0
+bytes000000000000000000000000000000009001000000000001080000005300650067006f006500200055004900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+null font=2147942487
+null font system=0
+null font byte0=0
+null font byte27=0
+null font byte28=0
+null font last=0
+null font error=1234
+face=0
+bytes000000000000000000000000000000009001000000000001080000005300650067006f006500200055004900000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+null face=2147942487
+null face byte0=0
+null face byte28=0
+null face last=0
+interop=0 same=1 left=2
+interop1=0 same=1 left=2
+unknown=0 same=1 left=2
+other=2147500034 same=0
+null logfont=2147942487
+null logfont out=1
+from "MS Gothic" 400 0 hr=0 weight=400 style=0 sim=0 lf=400 0 "MS Gothic" system=1
+from "MS Gothic" 400 1 hr=0 weight=400 style=1 sim=2 lf=400 1 "MS Gothic" system=1
+from "MS Gothic" 551 0 hr=0 weight=700 style=0 sim=1 lf=551 0 "MS Gothic" system=1
+from "MS Gothic" 551 1 hr=0 weight=700 style=1 sim=3 lf=551 1 "MS Gothic" system=1
+from "MS Gothic" 700 0 hr=0 weight=700 style=0 sim=1 lf=551 0 "MS Gothic" system=1
+from "MS Gothic" 700 1 hr=0 weight=700 style=1 sim=3 lf=551 1 "MS Gothic" system=1
+from "MS Gothic" 900 0 hr=0 weight=700 style=0 sim=1 lf=551 0 "MS Gothic" system=1
+from "MS Gothic" 900 1 hr=0 weight=700 style=1 sim=3 lf=551 1 "MS Gothic" system=1
+from "ms gothic" 400 0 hr=0 weight=400 style=0 sim=0 lf=400 0 "MS Gothic" system=1
+from "ms gothic" 400 1 hr=0 weight=400 style=1 sim=2 lf=400 1 "MS Gothic" system=1
+from "ms gothic" 551 0 hr=0 weight=700 style=0 sim=1 lf=551 0 "MS Gothic" system=1
+from "ms gothic" 551 1 hr=0 weight=700 style=1 sim=3 lf=551 1 "MS Gothic" system=1
+from "ms gothic" 700 0 hr=0 weight=700 style=0 sim=1 lf=551 0 "MS Gothic" system=1
+from "ms gothic" 700 1 hr=0 weight=700 style=1 sim=3 lf=551 1 "MS Gothic" system=1
+from "ms gothic" 900 0 hr=0 weight=700 style=0 sim=1 lf=551 0 "MS Gothic" system=1
+from "ms gothic" 900 1 hr=0 weight=700 style=1 sim=3 lf=551 1 "MS Gothic" system=1
+from "Segoe UI" 400 0 hr=0 weight=400 style=0 sim=0 lf=400 0 "Segoe UI" system=1
+from "Segoe UI" 400 1 hr=0 weight=400 style=2 sim=0 lf=400 1 "Segoe UI" system=1
+from "Segoe UI" 551 0 hr=0 weight=700 style=0 sim=1 lf=551 0 "Segoe UI" system=1
+from "Segoe UI" 551 1 hr=0 weight=700 style=2 sim=1 lf=551 1 "Segoe UI" system=1
+from "Segoe UI" 700 0 hr=0 weight=700 style=0 sim=0 lf=700 0 "Segoe UI" system=1
+from "Segoe UI" 700 1 hr=0 weight=700 style=2 sim=0 lf=700 1 "Segoe UI" system=1
+from "Segoe UI" 900 0 hr=0 weight=700 style=0 sim=1 lf=851 0 "Segoe UI" system=1
+from "Segoe UI" 900 1 hr=0 weight=700 style=2 sim=1 lf=851 1 "Segoe UI" system=1
+from "SEGOE UI" 400 0 hr=0 weight=400 style=0 sim=0 lf=400 0 "Segoe UI" system=1
+from "SEGOE UI" 400 1 hr=0 weight=400 style=2 sim=0 lf=400 1 "Segoe UI" system=1
+from "SEGOE UI" 551 0 hr=0 weight=700 style=0 sim=1 lf=551 0 "Segoe UI" system=1
+from "SEGOE UI" 551 1 hr=0 weight=700 style=2 sim=1 lf=551 1 "Segoe UI" system=1
+from "SEGOE UI" 700 0 hr=0 weight=700 style=0 sim=0 lf=700 0 "Segoe UI" system=1
+from "SEGOE UI" 700 1 hr=0 weight=700 style=2 sim=0 lf=700 1 "Segoe UI" system=1
+from "SEGOE UI" 900 0 hr=0 weight=700 style=0 sim=1 lf=851 0 "Segoe UI" system=1
+from "SEGOE UI" 900 1 hr=0 weight=700 style=2 sim=1 lf=851 1 "Segoe UI" system=1
+from "Segoe UI Light" 400 0 hr=0 weight=300 style=0 sim=0 lf=300 0 "Segoe UI Light" system=1
+from "Segoe UI Light" 400 1 hr=0 weight=300 style=2 sim=0 lf=300 1 "Segoe UI Light" system=1
+from "Segoe UI Light" 551 0 hr=0 weight=700 style=0 sim=1 lf=451 0 "Segoe UI Light" system=1
+from "Segoe UI Light" 551 1 hr=0 weight=700 style=2 sim=1 lf=451 1 "Segoe UI Light" system=1
+from "Segoe UI Light" 700 0 hr=0 weight=700 style=0 sim=1 lf=451 0 "Segoe UI Light" system=1
+from "Segoe UI Light" 700 1 hr=0 weight=700 style=2 sim=1 lf=451 1 "Segoe UI Light" system=1
+from "Segoe UI Light" 900 0 hr=0 weight=700 style=0 sim=1 lf=451 0 "Segoe UI Light" system=1
+from "Segoe UI Light" 900 1 hr=0 weight=700 style=2 sim=1 lf=451 1 "Segoe UI Light" system=1
+from "Segoe UI Semibold" 400 0 hr=0 weight=600 style=0 sim=0 lf=600 0 "Segoe UI Semibold" system=1
+from "Segoe UI Semibold" 400 1 hr=0 weight=600 style=2 sim=0 lf=600 1 "Segoe UI Semibold" system=1
+from "Segoe UI Semibold" 551 0 hr=0 weight=600 style=0 sim=0 lf=600 0 "Segoe UI Semibold" system=1
+from "Segoe UI Semibold" 551 1 hr=0 weight=600 style=2 sim=0 lf=600 1 "Segoe UI Semibold" system=1
+from "Segoe UI Semibold" 700 0 hr=0 weight=600 style=0 sim=0 lf=600 0 "Segoe UI Semibold" system=1
+from "Segoe UI Semibold" 700 1 hr=0 weight=600 style=2 sim=0 lf=600 1 "Segoe UI Semibold" system=1
+from "Segoe UI Semibold" 900 0 hr=0 weight=700 style=0 sim=1 lf=751 0 "Segoe UI Semibold" system=1
+from "Segoe UI Semibold" 900 1 hr=0 weight=700 style=2 sim=1 lf=751 1 "Segoe UI Semibold" system=1
+from "Segoe UI Bold" 400 0 hr=0 weight=700 style=0 sim=0 lf=700 0 "Segoe UI" system=1
+from "Segoe UI Bold" 400 1 hr=0 weight=700 style=1 sim=2 lf=700 1 "Segoe UI" system=1
+from "Segoe UI Bold" 551 0 hr=0 weight=700 style=0 sim=0 lf=700 0 "Segoe UI" system=1
+from "Segoe UI Bold" 551 1 hr=0 weight=700 style=1 sim=2 lf=700 1 "Segoe UI" system=1
+from "Segoe UI Bold" 700 0 hr=0 weight=700 style=0 sim=0 lf=700 0 "Segoe UI" system=1
+from "Segoe UI Bold" 700 1 hr=0 weight=700 style=1 sim=2 lf=700 1 "Segoe UI" system=1
+from "Segoe UI Bold" 900 0 hr=0 weight=700 style=0 sim=1 lf=851 0 "Segoe UI" system=1
+from "Segoe UI Bold" 900 1 hr=0 weight=700 style=1 sim=3 lf=851 1 "Segoe UI" system=1
+from "Verdana" 400 0 hr=0 weight=400 style=0 sim=0 lf=400 0 "Verdana" system=1
+from "Verdana" 400 1 hr=0 weight=400 style=2 sim=0 lf=400 1 "Verdana" system=1
+from "Verdana" 551 0 hr=0 weight=700 style=0 sim=1 lf=551 0 "Verdana" system=1
+from "Verdana" 551 1 hr=0 weight=700 style=2 sim=1 lf=551 1 "Verdana" system=1
+from "Verdana" 700 0 hr=0 weight=700 style=0 sim=0 lf=700 0 "Verdana" system=1
+from "Verdana" 700 1 hr=0 weight=700 style=2 sim=0 lf=700 1 "Verdana" system=1
+from "Verdana" 900 0 hr=0 weight=700 style=0 sim=1 lf=851 0 "Verdana" system=1
+from "Verdana" 900 1 hr=0 weight=700 style=2 sim=1 lf=851 1 "Verdana" system=1
+from "Arial" 400 0 hr=0 weight=400 style=0 sim=0 lf=400 0 "Arial" system=1
+from "Arial" 400 1 hr=0 weight=400 style=2 sim=0 lf=400 1 "Arial" system=1
+from "Arial" 551 0 hr=0 weight=700 style=0 sim=1 lf=551 0 "Arial" system=1
+from "Arial" 551 1 hr=0 weight=700 style=2 sim=1 lf=551 1 "Arial" system=1
+from "Arial" 700 0 hr=0 weight=700 style=0 sim=0 lf=700 0 "Arial" system=1
+from "Arial" 700 1 hr=0 weight=700 style=2 sim=0 lf=700 1 "Arial" system=1
+from "Arial" 900 0 hr=0 weight=700 style=0 sim=1 lf=851 0 "Arial" system=1
+from "Arial" 900 1 hr=0 weight=700 style=2 sim=1 lf=851 1 "Arial" system=1
+from "Helvetica" 400 0 hr=2291683330
+from "Helvetica" 400 1 hr=2291683330
+from "Helvetica" 551 0 hr=2291683330
+from "Helvetica" 551 1 hr=2291683330
+from "Helvetica" 700 0 hr=2291683330
+from "Helvetica" 700 1 hr=2291683330
+from "Helvetica" 900 0 hr=2291683330
+from "Helvetica" 900 1 hr=2291683330
+from "MS Shell Dlg" 400 0 hr=2291683330
+from "MS Shell Dlg" 400 1 hr=2291683330
+from "MS Shell Dlg" 551 0 hr=2291683330
+from "MS Shell Dlg" 551 1 hr=2291683330
+from "MS Shell Dlg" 700 0 hr=2291683330
+from "MS Shell Dlg" 700 1 hr=2291683330
+from "MS Shell Dlg" 900 0 hr=2291683330
+from "MS Shell Dlg" 900 1 hr=2291683330
+from "@MS Gothic" 400 0 hr=2291683330
+from "@MS Gothic" 400 1 hr=2291683330
+from "@MS Gothic" 551 0 hr=2291683330
+from "@MS Gothic" 551 1 hr=2291683330
+from "@MS Gothic" 700 0 hr=2291683330
+from "@MS Gothic" 700 1 hr=2291683330
+from "@MS Gothic" 900 0 hr=2291683330
+from "@MS Gothic" 900 1 hr=2291683330
+from "" 400 0 hr=2291683330
+from "" 400 1 hr=2291683330
+from "" 551 0 hr=2291683330
+from "" 551 1 hr=2291683330
+from "" 700 0 hr=2291683330
+from "" 700 1 hr=2291683330
+from "" 900 0 hr=2291683330
+from "" 900 1 hr=2291683330
+from "Meiryo" 400 0 hr=2291683330
+from "Meiryo" 400 1 hr=2291683330
+from "Meiryo" 551 0 hr=2291683330
+from "Meiryo" 551 1 hr=2291683330
+from "Meiryo" 700 0 hr=2291683330
+from "Meiryo" 700 1 hr=2291683330
+from "Meiryo" 900 0 hr=2291683330
+from "Meiryo" 900 1 hr=2291683330
+release interop=1
+end factory=3
+dwgdi: done

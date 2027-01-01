@@ -199,20 +199,20 @@ impl<M: Machine> Processes<M> {
         Ok(leader)
     }
 
-    /// 呼んだスレッド `task` が終了コード `code` で終わる。残りのスレッドが無ければ、プロセスが終わる。
+    /// 呼んだスレッド `task` が `end` で終わる。残りのスレッドが無ければ、プロセスが終わる。
     ///
     /// # 契約
-    /// - 後: 残りがあれば、呼んだスレッドだけが無くなる。無ければ、長が先に終わっていても `code` でプロセスが終わる @test(threads_behave_like_linux)
+    /// - 後: 残りがあれば、呼んだスレッドだけが無くなる。無ければ、長が先に終わっていても `end` でプロセスが終わる @test(threads_behave_like_linux)
     /// - 失敗: 変えうる self, disk — 途中まで放して止まる (実行は終わる)
-    pub(super) fn left<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, mut task: Task<M::Cpu>, (code, now): (u8, u64)) -> Result<(), End> {
+    pub(super) fn left<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, mut task: Task<M::Cpu>, (end, now): (End, u64)) -> Result<(), End> {
         let pid = task.process.number();
         if self.tasks.siblings(pid).is_empty() {
-            return self.over(memories, disk, pid, task, (End::Exited(code), now));
+            return self.over(memories, disk, pid, task, (end, now));
         }
         if task.thread == pid {
             task.process.departed = Some(task.own);
         }
-        self.mourn(task.thread, &task.own, (pid, task.process.member().group), &End::Exited(code))?;
+        self.mourn(task.thread, &task.own, (pid, task.process.member().group), &end)?;
         self.release(memories, task.leaving())?;
         self.tasks.rejoin(task.process);
         Ok(())

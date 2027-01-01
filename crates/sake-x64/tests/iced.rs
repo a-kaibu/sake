@@ -21,9 +21,9 @@ use sake_x64::decode::{DecodeError, decode};
 use sake_x64::inst::Op;
 
 /// sake-x64 が扱わない、整数と x87 の基本の命令。
-const OUTSIDE: [&str; 37] = [
-    "Bswap", "Call", "Clts", "Enter", "Int1", "Invd", "Invlpg", "Iret", "Iretd", "Iretq", "Jmp", "Lar", "Lfs", "Lgdt", "Lgs", "Lidt", "Lldt", "Lmsw",
-    "Lsl", "Lss", "Ltr", "Mov", "Pop", "Push", "Reservednop", "Retf", "Sgdt", "Sidt", "Sldt", "Smsw", "Str", "Swapgs", "Ud0", "Ud1", "Verr", "Verw",
+const OUTSIDE: [&str; 34] = [
+    "Bswap", "Call", "Clts", "Int1", "Invd", "Invlpg", "Iret", "Iretd", "Iretq", "Jmp", "Lar", "Lfs", "Lgdt", "Lgs", "Lidt", "Lldt", "Lmsw",
+    "Lsl", "Lss", "Ltr", "Mov", "Reservednop", "Retf", "Sgdt", "Sidt", "Sldt", "Smsw", "Str", "Swapgs", "Ud0", "Ud1", "Verr", "Verw",
     "Wbinvd",
 ];
 
@@ -138,7 +138,7 @@ proptest! {
 }
 
 /// 整数と x87 の命令の基本の組 (拡張の機能でないもの) のうち、sake-x64 が扱わないものの全て。OS の核だけが使う命令、セグメントと
-/// 遠い分岐、結果の定義されない形 (BSWAP の 16 ビット)、重なる枠を作る ENTER、機能で決まる `0F 0D`。
+/// 遠い分岐、結果の定義されない形 (BSWAP の 16 ビット)、機能で決まる `0F 0D`。
 #[test]
 fn the_basic_instructions_outside_the_scope_are_these() {
     const BASE: [&str; 21] = [

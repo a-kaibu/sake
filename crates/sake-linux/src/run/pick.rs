@@ -46,7 +46,7 @@ impl<M: Machine> Processes<M> {
                             Run::Waiting(wanted) => entry.strand.signals.interrupting(&held.handlers).is_some() || self.reap(held.number(), held.member().group, wanted) != Reap::Wait,
                             Run::Suspended => false,
                             // (追う側を待つスレッドは、SIGKILL だけが起こす)
-                            Run::Traced => entry.strand.signals.killed(&held.handlers) || (entry.strand.signals.trapped() && entry.strand.own.trace.is_some_and(|tracee| tracee.listening())),
+                            Run::Traced => (entry.strand.signals.killed(&held.handlers) && entry.strand.own.parting.is_none()) || (entry.strand.signals.trapped() && entry.strand.own.trace.is_some_and(|tracee| tracee.listening())),
                         },
                         held.number(),
                     ),
@@ -90,7 +90,12 @@ impl<M: Machine> Processes<M> {
                             moved = true;
                             let now = since_1970(host.wall()).seconds;
                             self.seconds = now;
-                            self.over(memories, disk, process, task, (end, now))?;
+                            match self.part(&mut task, Step::Over(end))? {
+                                Step::Over(end) => self.over(memories, disk, process, task, (end, now))?,
+                                Step::Traced(stop) => self.trace_halt(task, stop),
+                                Step::Suspend => self.tasks.put(task, Run::Suspended),
+                                Step::Again | Step::Wait(_) | Step::Block(_) | Step::Left(_) | Step::Halt(_) => return Err(state("終わりを待たせた結果が終わりでも停止でもない")),
+                            }
                         }
                         Step::Wait(_) | Step::Suspend | Step::Halt(_) | Step::Traced(_) | Step::Left(_) => return Err(state("続けた呼び出しが子を待ったか、止まったか、終わった")),
                     },
@@ -183,6 +188,8 @@ impl<M: Machine> Processes<M> {
     pub(super) fn replace<I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, (input, disk): (&mut I, &mut Disk<S>), loaded: Loaded, options: Options) -> Result<Step, End> {
         let Loaded { program, path, arguments, environment } = loaded;
         // (他のスレッドは終わり、呼んだスレッドが長の番号になる)
+        // (execve で終わる他のスレッドの終わりの知らせは、扱わない使い方)
+        self.refuse_silent_exits(task.process.number())?;
         self.mourn_siblings(task, &End::Exited(0))?;
         self.dismiss(memories, task)?;
         let number = task.process.number();

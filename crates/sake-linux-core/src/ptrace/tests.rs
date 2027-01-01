@@ -11,7 +11,7 @@ fn signal() -> impl Strategy<Value = Signal> {
 }
 
 fn event() -> impl Strategy<Value = Event> {
-    prop_oneof![Just(Event::Fork), Just(Event::Vfork), Just(Event::Clone), Just(Event::Exec), Just(Event::VforkDone)]
+    prop_oneof![Just(Event::Fork), Just(Event::Vfork), Just(Event::Clone), Just(Event::Exec), Just(Event::VforkDone), Just(Event::Exit)]
 }
 
 fn stop() -> impl Strategy<Value = Stop> {
@@ -122,7 +122,7 @@ proptest! {
     #[test]
     fn events_follow_the_options(bits: u64, seized: bool, thread: bool, vfork: bool, untraced: bool, asks: bool) {
         let events = Events::among(bits);
-        for (event, bit) in [(Event::Fork, 2), (Event::Vfork, 4), (Event::Clone, 8), (Event::Exec, 0x10), (Event::VforkDone, 0x20)] {
+        for (event, bit) in [(Event::Fork, 2), (Event::Vfork, 4), (Event::Clone, 8), (Event::Exec, 0x10), (Event::VforkDone, 0x20), (Event::Exit, 0x40)] {
             prop_assert_eq!((events.wants(event), event.option()), (bits & bit != 0, bit));
         }
         let options = Options { marks_calls: false, kills_on_exit: true, events };
@@ -178,7 +178,7 @@ proptest! {
         let known = bits & !0x30_00FF == 0;
         match Options::parsed(bits) {
             Err(errno) => prop_assert_eq!((errno, known), (Errno::Invalid, false)),
-            Ok(Asked::Unmeasured) => prop_assert!(known && bits & !0x10_003F != 0),
+            Ok(Asked::Unmeasured) => prop_assert!(known && bits & !0x10_007F != 0),
             Ok(Asked::Options(options)) => prop_assert_eq!((u64::from(options.marks_calls) | u64::from(options.kills_on_exit) << 20, options.events), (bits & 0x10_0001, Events::among(bits))),
         }
     }
