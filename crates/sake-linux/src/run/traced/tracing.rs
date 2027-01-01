@@ -124,7 +124,7 @@ impl<M: Machine> Processes<M> {
         self.mourn(task.thread, &task.own, (pid, group), end)?;
         for thread in self.tasks.siblings(pid) {
             let Some(entry) = self.tasks.sibling(pid, thread) else { return Err(state("数えたスレッドが無い")) };
-            let own = entry.strand.own;
+            let own = entry.strand.own.clone();
             self.mourn(thread, &own, (pid, group), end)?;
         }
         Ok(())
