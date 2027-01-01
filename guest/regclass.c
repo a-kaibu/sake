@@ -108,6 +108,78 @@ static void list_wide(const char *label, HANDLE key, DWORD index, DWORD room, in
     put("\r\n");
 }
 
+/* 入れ物の大きさを文字数の前後で変える。 */
+static void sized(HANDLE key, HANDLE parent, DWORD room) {
+    put("room");
+    number("room", room);
+    put("\r\n");
+    query(" query.a", key, room, 1);
+    query_wide(" query.w", key, room, 1);
+    list(" list.a", parent, 0, room, 1);
+    list_wide(" list.w", parent, 0, room, 1);
+}
+
+static void rooms(HANDLE root) {
+    static const DWORD short_rooms[] = {1, 2, 3, 5, 9, 10, 11};
+    static char longer[301];
+    HANDLE under = 0, ten = 0, above = 0, three = 0, none = 0, z = 0, q = 0;
+    for (int at = 0; at < 300; at++) longer[at] = (char)('a' + at % 26);
+    made("rooms.make", root, "r", 0, &under);
+    made("rooms.ten", under, "t", "0123456789", &ten);
+    for (int at = 0; at < 7; at++) sized(ten, under, short_rooms[at]);
+    RegCloseKey(ten);
+    RegDeleteKeyA(under, "t");
+    made("rooms.three", under, "t", "Ab\xe9", &three);
+    sized(three, under, 1);
+    sized(three, under, 2);
+    RegCloseKey(three);
+    RegDeleteKeyA(under, "t");
+    made("rooms.long", under, "t", longer, &above);
+    sized(above, under, 16);
+    sized(above, under, 299);
+    sized(above, under, 300);
+    RegCloseKey(above);
+    RegDeleteKeyA(under, "t");
+    made("rooms.none", under, "t", 0, &none);
+    sized(none, under, 1);
+    sized(none, under, 0);
+    RegCloseKey(none);
+    RegDeleteKeyA(under, "t");
+    RegCloseKey(under);
+    RegDeleteKeyA(root, "r");
+
+    made("keep.make", root, "z", 0, &z);
+    made("keep.child", root, "z\\q", "K", &q);
+    query("keep.parent", z, 16, 1);
+    RegCloseKey(q);
+    RegCloseKey(z);
+    RegDeleteKeyA(root, "z\\q");
+    RegDeleteKeyA(root, "z");
+}
+
+static void limits(HANDLE root) {
+    static const DWORD sizes[] = {0x3fff, 0x4000, 0x7fff, 0x8000, 0xffff, 0x10000};
+    static char huge[0x10001];
+    for (int at = 0; at < 6; at++) {
+        HANDLE key = 0;
+        DWORD disposition = UNSET, length = 0;
+        for (DWORD i = 0; i < sizes[at]; i++) huge[i] = 'h';
+        huge[sizes[at]] = 0;
+        LONG result = RegCreateKeyExA(root, "h", 0, huge, 0, KEY_ALL, 0, &key, &disposition);
+        put("limit");
+        number("size", sizes[at]);
+        number("answer", (DWORD)result);
+        number("disposition", disposition);
+        if (result == 0) {
+            number("query", (DWORD)RegQueryInfoKeyA(key, 0, &length, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+            number("length", length);
+            RegCloseKey(key);
+            number("delete", (DWORD)RegDeleteKeyA(root, "h"));
+        }
+        put("\r\n");
+    }
+}
+
 void entry(void) {
     static const unsigned short wide_class[] = {'W', 0xe9, 0x3042, 0};
     static const unsigned short wide_name[] = {'w', 0};
@@ -181,6 +253,8 @@ void entry(void) {
     RegDeleteKeyA(root, "w");
     RegDeleteKeyA(root, "p");
     query("empty.parent", root, 16, 1);
+    rooms(root);
+    limits(root);
     RegCloseKey(root);
     RegDeleteKeyA(HKCU, ROOT);
     put("regclass: end\r\n");
