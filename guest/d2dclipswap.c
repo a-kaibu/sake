@@ -117,6 +117,50 @@ void entry(void) {
     pop();
     both("swap without pop");
 
+    wiped();
+    begin(context);
+    push();
+    aimed(left);
+    clear(red);
+    pop();
+    line("same cleared", end(context));
+    both("same cleared");
+
+    wiped();
+    begin(context);
+    push();
+    aimed(right);
+    aimed(left);
+    clear(red);
+    pop();
+    line("there and back", end(context));
+    both("there and back");
+
+    wiped();
+    begin(context);
+    push();
+    aimed(NULL);
+    aimed(left);
+    clear(red);
+    pop();
+    line("off and back", end(context));
+    both("off and back");
+
+    wiped();
+    begin(context);
+    push();
+    aimed(right);
+    push();
+    clear(red);
+    pop();
+    clear(green);
+    line("inner pair", end(context));
+    both("inner pair");
+    begin(context);
+    clear(red);
+    line("next frame", end(context));
+    both("next frame");
+
     aimed(NULL);
     release_line("left.release", left);
     release_line("right.release", right);
