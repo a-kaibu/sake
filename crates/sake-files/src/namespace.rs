@@ -119,7 +119,7 @@ impl<S: Store> Files<S> {
     /// - 後: 閉じれば並ばない @test(namespaces_look_like_linux)
     #[must_use]
     pub fn opened_namespaces(&self, space: Space) -> Vec<u32> {
-        self.tree.opened_namespaces().filter(|namespace| namespace.space == space).map(|namespace| namespace.number).collect()
+        self.tree.opened_namespaces(space)
     }
 
     /// 記述子の指す名前空間。

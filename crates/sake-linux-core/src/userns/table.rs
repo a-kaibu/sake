@@ -6,6 +6,8 @@ use sake_ordered::BTreeMap;
 use super::{Global, Ids, Mapping, Setgroups, Target, View, Writer, map, setgroups_change, setgroups_word};
 use crate::errno::Errno;
 
+mod join;
+
 /// 作った名前空間の、初めの nsfs の inode の番号。
 const FIRST_NUMBER: u32 = 0xF000_1000;
 
@@ -184,21 +186,6 @@ impl Users {
         self.spaces.push(Space { parent, owner: own.user, users: None, groups: None, setgroups, creator_capable, level: level.saturating_add(1), number });
         self.members.insert(process, Member { space: at, capable: true });
         Ok(())
-    }
-
-    /// `process` を名前空間 `place` に入れる (`setns`)。入ってよいかは呼ぶ側が確かめる。
-    ///
-    /// # 契約
-    /// - 後: 入った名前空間の権限を全て持つ @test(sake-linux-core userns::tests::a_joined_space_is_capable)
-    pub fn join(&mut self, process: u32, place: super::places::Place) {
-        match place.space() {
-            Some(space) => {
-                self.members.insert(process, Member { space, capable: true });
-            }
-            None => {
-                self.members.remove(&process);
-            }
-        }
     }
 
     /// `child` は `parent` の名前空間と権限を継ぐ。

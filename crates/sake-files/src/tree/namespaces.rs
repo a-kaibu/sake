@@ -4,7 +4,7 @@ use sake_ordered::BTreeMap;
 
 use crate::{Answer, Failure, Identity, Refusal, Rules};
 use crate::name::{Part, parts, Step};
-use crate::namespace::{LINKS, Namespace};
+use crate::namespace::{LINKS, Namespace, Space};
 use crate::processes::Process;
 use crate::times::Times;
 
@@ -32,9 +32,16 @@ impl Tree {
         self.namespaces.get(&namespace).copied().ok_or(Failure::Broken("名前空間の節が無い"))
     }
 
-    /// 節の他に使うもの (開いた記述子) のある名前空間。
-    pub(crate) fn opened_namespaces(&self) -> impl Iterator<Item = Namespace> {
-        self.namespaces.iter().filter(|(_, id)| self.nodes.get(id).is_some_and(|node| node.holds > 1)).map(|(namespace, _)| *namespace)
+    /// 節の他に使うもの (開いた記述子) のある `space` の名前空間の番号。
+    pub(crate) fn opened_namespaces(&self, space: Space) -> Vec<u32> {
+        let mut numbers = Vec::new();
+        for (namespace, id) in &self.namespaces {
+            let Some(node) = self.nodes.get(id) else { continue };
+            if namespace.space == space && node.holds > 1 {
+                numbers.push(namespace.number);
+            }
+        }
+        numbers
     }
 
     /// 木の使い続けている名前空間の節。
