@@ -11,6 +11,10 @@ impl Sampling for Echo {
         *at
     }
 
+    fn extent(&self, _view: usize, _level: u32) -> crate::shading::sizes::Extent {
+        crate::shading::sizes::Extent::default()
+    }
+
     fn texel(&self, _view: usize, at: &Register) -> Register {
         *at
     }

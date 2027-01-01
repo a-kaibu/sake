@@ -4,6 +4,7 @@ pub mod calls;
 pub mod create;
 pub mod file;
 pub mod from_gdi;
+pub mod from_icon;
 pub mod handle;
 pub mod leave;
 pub mod lock;

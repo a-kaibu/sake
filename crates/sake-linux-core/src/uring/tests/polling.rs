@@ -11,7 +11,7 @@ fn entry(opcode: u8, length: u32, operation_flags: u32, offset: u64) -> Entry {
 }
 
 fn perform(operation: Operation) -> Verdict {
-    Verdict::Perform { operation, user_data: 9, quiet: false }
+    Verdict::Perform { operation, user_data: 9, quiet: false, fixed: false }
 }
 
 const REFUSED: Verdict = Verdict::Refused(Completion { user_data: 9, result: -22, flags: 0 });
