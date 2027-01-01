@@ -28,8 +28,8 @@ static char letter(DWORD color) {
     return color == 0x00FF00FFu ? '.' : '?';
 }
 
-IMPORT void *WINAPI GetProcAddress(HMODULE module, const char *name);
-IMPORT HMODULE WINAPI LoadLibraryA(const char *name);
+IMPORT void *WINAPI GetProcAddress(HANDLE module, const char *name);
+IMPORT HANDLE WINAPI LoadLibraryA(const char *name);
 typedef BOOL(WINAPI *SetColors)(int count, const int *indices, const DWORD *values);
 
 static void one(HDC dc, HBRUSH ground, UINT type, UINT state, int left, int width, int height) {
