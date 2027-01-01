@@ -6,7 +6,7 @@ use sake_raster::gdi::region::Area;
 
 use crate::scroll::{Memory, Range, Ranges, Side};
 use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VSCROLL};
-use super::{child_fills, ARROW, Extent, SM_CXVSCROLL, TRACK, faded_fills, placed_fills, thumb, track_fills, Inks, bordered_fills, lying_fills};
+use super::{child_fills, ARROW, Extent, SM_CXVSCROLL, TRACK, faded_fills, placed_fills, thumb, track_fills, Inks, bordered_fills, lying_fills, lying_placed};
 
 const WINDOW: Rgb = Rgb { red: 1, green: 2, blue: 3 };
 
@@ -60,7 +60,7 @@ proptest! {
     fn the_border_and_the_lying_bar_stay_inside(left in -500i64..500, top in -500i64..500, width in 60i64..400, height in 20i64..400, max in 40u32..2000) {
         let whole = Area { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
         let frame = Rgb { red: 3, green: 2, blue: 1 };
-        let Some(fills) = bordered_fills(whole, (max % 2 == 0).then_some(Extent { max, page: 0 }), Inks { frame, window: WINDOW }) else { return Ok(()) };
+        let Some(fills) = bordered_fills(whole, (max % 2 == 0).then_some((Extent { max, page: 0 }, max / 2)), Inks { frame, window: WINDOW }) else { return Ok(()) };
         prop_assert!(fills.iter().all(|&(area, _)| within(area, whole)), "{fills:?}");
         prop_assert!(fills.iter().take(4).all(|&(_, color)| color == frame));
     }
@@ -86,6 +86,16 @@ proptest! {
         prop_assert!(top(max.saturating_add(1)).is_none());
     }
 
+    /// 横のつまみは位置が増えるほど右へ下がり、最大を超える位置は無い。
+    #[test]
+    fn the_lying_thumb_slides_in_proportion(width in 51u32..600, max in 1u32..2000, a in 0u32..2000, b in 0u32..2000) {
+        let inside = Area { left: 0, top: 0, right: i64::from(width), bottom: 40 };
+        let (low, high) = (a.min(b).min(max), a.max(b).min(max));
+        let left = |pos| lying_placed(inside, Extent { max, page: 0 }, pos, WINDOW).and_then(|fills| fills.get(2).map(|&(area, _)| area.left));
+        prop_assert!(left(low) <= left(high));
+        prop_assert!(left(max.saturating_add(1)).is_none());
+    }
+
     /// 子の枠は、様式の三つの形だけを描き、ほかは描かない。
     #[test]
     fn the_child_frame_follows_the_style(bordered in any::<bool>(), across in any::<bool>(), down in any::<bool>(), held in any::<bool>(), pos in 0i32..3, max in 2i32..3) {
@@ -96,7 +106,7 @@ proptest! {
         let fills = child_fills(style, memory, whole, Inks { frame: WINDOW, window: WINDOW });
         let drawn = match (bordered, across, down) {
             (true, false, false) => true,
-            (true, true, false | true) => held && pos == 0,
+            (true, true, false | true) => held && pos <= max,
             (false | true, false, true) => held && pos <= max,
             (false, true, _) | (false, false, false) => false,
         };
