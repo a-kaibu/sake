@@ -11,6 +11,7 @@
 //! - A は既定の ANSI コードページの間を往復する (変換できない列は置き換えの文字になる)。長さはバイトの数。空の URL の A だけが、最後の
 //!   エラーを ERROR_INVALID_PARAMETER にする。他は最後のエラーを変えない。
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::{ansi, cp932::Invalid, widen};
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
@@ -19,7 +20,6 @@ use sake_winapi::step::{Answer, Halt, refuse_fault};
 
 use super::{Part, Refusal, applied_text};
 use crate::cases::ShlwapiCase;
-use crate::family::Family;
 use crate::view::Texts;
 
 #[cfg(kani)]
@@ -117,15 +117,15 @@ fn part_text(url: &[u16], which: Part, keep: bool) -> Result<Vec<u16>, u32> {
 /// # 契約
 /// - 拒む: 読めない列は `Refused`
 /// - 後: 終わりの 0 の前までの単位 (A は置き換えのある変換) と、空の A の最後のエラー @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests japan::urlgrid::the_japanese_host_matches_windows)
-fn read_url(state: &mut Texts<'_>, family: Family, url: Va) -> Result<(Vec<u16>, Option<WinError>), Halt> {
+fn read_url(state: &mut Texts<'_>, family: Encoding, url: Va) -> Result<(Vec<u16>, Option<WinError>), Halt> {
     let unreadable = Halt::Refused(ShlwapiCase::UnreadableText.into());
     match family {
-        Family::Ansi => {
+        Encoding::Ansi => {
             let bytes = refuse_fault(state.guest.c_string(url, usize::MAX), ShlwapiCase::UnreadableText)?.ok_or(unreadable)?;
             let error = bytes.is_empty().then_some(WinError::INVALID_PARAMETER);
             Ok((widen(&bytes, state.code_page, Invalid::Replace).ok_or(unreadable)?, error))
         }
-        Family::Wide => {
+        Encoding::Wide => {
             let units = refuse_fault(state.guest.wide_string(url, usize::MAX), ShlwapiCase::UnreadableText)?.ok_or(unreadable)?;
             Ok((units, None))
         }
@@ -137,16 +137,16 @@ fn read_url(state: &mut Texts<'_>, family: Family, url: Va) -> Result<(Vec<u16>,
 /// # 契約
 /// - 拒む: 1252 に無い文字の A と、32 ビットに収まらない長さは `Refused`。書けない出力先はアクセス違反
 /// - 後: [`fitted`] の値を大きさの引数に書き、収まればバッファに終わりの 0 まで書いて `done`、収まらなければ E_POINTER @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests urlgridw::the_default_host_matches_windows)
-fn write_text(state: &mut Texts<'_>, family: Family, out: Output, opened: &Opened, text: &[u16], done: u32) -> Result<Answer, Halt> {
+fn write_text(state: &mut Texts<'_>, family: Encoding, out: Output, opened: &Opened, text: &[u16], done: u32) -> Result<Answer, Halt> {
     let unmappable = Halt::Refused(ShlwapiCase::UnmappableText.into());
     let (len, bytes): (usize, Vec<u8>) = match family {
-        Family::Ansi => {
+        Encoding::Ansi => {
             let mut bytes = ansi(text, state.code_page).ok_or(unmappable)?;
             let len = bytes.len();
             bytes.push(0);
             (len, bytes)
         }
-        Family::Wide => (text.len(), text.iter().chain(core::iter::once(&0)).flat_map(|unit| unit.to_le_bytes()).collect()),
+        Encoding::Wide => (text.len(), text.iter().chain(core::iter::once(&0)).flat_map(|unit| unit.to_le_bytes()).collect()),
     };
     let (value, fits) = fitted(len, opened.room).ok_or(unmappable)?;
     if fits {
@@ -161,7 +161,7 @@ fn write_text(state: &mut Texts<'_>, family: Family, out: Output, opened: &Opene
 /// # 契約
 /// - 拒む: NULL の引数か 0 の大きさは E_INVALIDARG の答え、読めない大きさの引数はアクセス違反。[`read_url`] の拒むもの
 /// - 後: 大きさと URL @test(sake::guests urlgridw::the_default_host_matches_windows)
-fn opened(state: &mut Texts<'_>, family: Family, url: Va, out: Output) -> Result<Result<Opened, Answer>, Halt> {
+fn opened(state: &mut Texts<'_>, family: Encoding, url: Va, out: Output) -> Result<Result<Opened, Answer>, Halt> {
     let invalid = Answer::new(E_INVALIDARG);
     if url.get() == 0 || out.buffer.get() == 0 || out.size.get() == 0 {
         return Ok(Err(invalid));
@@ -179,7 +179,7 @@ fn opened(state: &mut Texts<'_>, family: Family, url: Va, out: Output) -> Result
 /// # 契約
 /// - 拒む: [`opened`] と [`write_text`] の拒むもの
 /// - 後: 部分の列を書いて S_OK (A の空の部分は S_FALSE)。無い部分は何も書かずに失敗の値 @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests urlgridw::the_default_host_matches_windows)
-fn get_part(state: &mut Texts<'_>, family: Family, (url, buffer, size, which, flags): (Va, Va, Va, u32, u32)) -> Result<Answer, Halt> {
+fn get_part(state: &mut Texts<'_>, family: Encoding, (url, buffer, size, which, flags): (Va, Va, Va, u32, u32)) -> Result<Answer, Halt> {
     let out = Output { buffer, size };
     let opened = match opened(state, family, url, out)? {
         Ok(opened) => opened,
@@ -189,7 +189,7 @@ fn get_part(state: &mut Texts<'_>, family: Family, (url, buffer, size, which, fl
         Ok(text) => text,
         Err(failure) => return Ok(opened.answer(failure)),
     };
-    let done = if text.is_empty() && family == Family::Ansi { S_FALSE } else { S_OK };
+    let done = if text.is_empty() && family == Encoding::Ansi { S_FALSE } else { S_OK };
     write_text(state, family, out, &opened, &text, done)
 }
 
@@ -198,7 +198,7 @@ fn get_part(state: &mut Texts<'_>, family: Family, (url, buffer, size, which, fl
 /// # 契約
 /// - 拒む: [`opened`] と [`write_text`] の拒むもの
 /// - 後: [`applied_text`] の列を書いて S_OK。付けないなら何も書かずに S_FALSE @test(sake::guests urlgrid::the_default_host_matches_windows) @test(sake::guests urlgridw::the_default_host_matches_windows)
-fn apply_scheme(state: &mut Texts<'_>, family: Family, (url, buffer, size, flags): (Va, Va, Va, u32)) -> Result<Answer, Halt> {
+fn apply_scheme(state: &mut Texts<'_>, family: Encoding, (url, buffer, size, flags): (Va, Va, Va, u32)) -> Result<Answer, Halt> {
     let out = Output { buffer, size };
     let opened = match opened(state, family, url, out)? {
         Ok(opened) => opened,
@@ -214,34 +214,34 @@ fn apply_scheme(state: &mut Texts<'_>, family: Family, (url, buffer, size, flags
 ///
 /// # 契約
 /// - 拒む: [`apply_scheme`] の拒むもの
-/// - 後: `Family::Ansi` の [`apply_scheme`] @test(sake::guests urlgrid::the_default_host_matches_windows)
+/// - 後: `Encoding::Ansi` の [`apply_scheme`] @test(sake::guests urlgrid::the_default_host_matches_windows)
 pub fn url_apply_scheme_a(mut state: Texts<'_>, (url, buffer, size, flags): (Va, Va, Va, Number)) -> Result<Answer, Halt> {
-    apply_scheme(&mut state, Family::Ansi, (url, buffer, size, flags.0))
+    apply_scheme(&mut state, Encoding::Ansi, (url, buffer, size, flags.0))
 }
 
 /// UrlApplySchemeW。
 ///
 /// # 契約
 /// - 拒む: [`apply_scheme`] の拒むもの
-/// - 後: `Family::Wide` の [`apply_scheme`] @test(sake::guests urlgridw::the_default_host_matches_windows)
+/// - 後: `Encoding::Wide` の [`apply_scheme`] @test(sake::guests urlgridw::the_default_host_matches_windows)
 pub fn url_apply_scheme_w(mut state: Texts<'_>, (url, buffer, size, flags): (Va, Va, Va, Number)) -> Result<Answer, Halt> {
-    apply_scheme(&mut state, Family::Wide, (url, buffer, size, flags.0))
+    apply_scheme(&mut state, Encoding::Wide, (url, buffer, size, flags.0))
 }
 
 /// UrlGetPartA。
 ///
 /// # 契約
 /// - 拒む: [`get_part`] の拒むもの
-/// - 後: `Family::Ansi` の [`get_part`] @test(sake::guests urlgrid::the_default_host_matches_windows)
+/// - 後: `Encoding::Ansi` の [`get_part`] @test(sake::guests urlgrid::the_default_host_matches_windows)
 pub fn url_get_part_a(mut state: Texts<'_>, (url, buffer, size, which, flags): (Va, Va, Va, Number, Number)) -> Result<Answer, Halt> {
-    get_part(&mut state, Family::Ansi, (url, buffer, size, which.0, flags.0))
+    get_part(&mut state, Encoding::Ansi, (url, buffer, size, which.0, flags.0))
 }
 
 /// UrlGetPartW。
 ///
 /// # 契約
 /// - 拒む: [`get_part`] の拒むもの
-/// - 後: `Family::Wide` の [`get_part`] @test(sake::guests urlgridw::the_default_host_matches_windows)
+/// - 後: `Encoding::Wide` の [`get_part`] @test(sake::guests urlgridw::the_default_host_matches_windows)
 pub fn url_get_part_w(mut state: Texts<'_>, (url, buffer, size, which, flags): (Va, Va, Va, Number, Number)) -> Result<Answer, Halt> {
-    get_part(&mut state, Family::Wide, (url, buffer, size, which.0, flags.0))
+    get_part(&mut state, Encoding::Wide, (url, buffer, size, which.0, flags.0))
 }

@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{CutDay, DYNAMIC_LEN, FIXED_ZONES, Summer, Way, Zone, ZONE_INFO_LEN, cut_at, cut_day, cut_ticks, dynamic_info, in_summer, key_name, named_bias, plain_info, shifted, ticks_of, year_of};
+use super::{CutDay, DYNAMIC_LEN, FIXED_ZONES, Summer, Way, Zone, ZONE_INFO_LEN, cut_at, cut_day, cut_ticks, dynamic_info, in_summer, key_name, named_bias, plain_info, shifted, ticks_of, year_of, zone_info, zone_names};
 use crate::files::dostime::from_fields;
 
 #[test]
@@ -62,3 +62,17 @@ proptest! {
 }
 
 const _: usize = ZONE_INFO_LEN;
+
+proptest! {
+    /// 名前は鍵の名前のある時差にだけ付き、夏時間の名前は Standard を Daylight にしたもので、決まりの値は変わらない。
+    #[test]
+    fn the_names_follow_the_key(bias in -900_i32..900) {
+        let names = zone_names(bias);
+        prop_assert_eq!(names.is_some(), FIXED_ZONES.iter().any(|(zone, _)| *zone == bias));
+        let named = names.is_some();
+        prop_assert!(names.is_none_or(|(standard, daylight)| standard.replace("Standard", "Daylight") == *daylight && standard.len() < 32));
+        let info = zone_info(bias);
+        prop_assert_eq!(Zone::of(&info), Zone::fixed(bias));
+        prop_assert_eq!(info.get(4) != Some(&0), named);
+    }
+}

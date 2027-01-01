@@ -5,6 +5,7 @@ use sake_geom::{Point, Size};
 use sake_num::{Absent, OrAbsent as _};
 use crate::server::{Client, Code, Fail, ROOT, Server, Unsupported, VISUAL};
 use crate::server::id::{PixmapId, WindowId};
+use crate::server::property::Properties;
 use crate::server::window::{EventMask, Kept, Window, mask};
 use crate::wire::{Fields, Writer};
 use super::values;
@@ -66,7 +67,7 @@ impl Server {
             colormap,
             selected,
             do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, EventMask::default()),
-            properties: Map::new(),
+            properties: Properties::default(),
             written: Vec::new(),
             visibility: None,
         };

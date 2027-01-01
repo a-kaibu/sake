@@ -11,6 +11,7 @@
 //! 測っていない使い方 (NULL の文字列・NULL の拡張子の PathRenameExtension、読めない・書けない文字列、MAX_PATH を超える
 //! 文字列、初めの A の呼び出しが PathRemoveFileSpecA でないとき、W の後の初めの A の呼び出し) は `Refused`。
 
+use sake_winapi::encoding::Encoding;
 use core::marker::PhantomData;
 
 use sake_kernel32_core::codepage::{CodePage, cp932};
@@ -22,7 +23,6 @@ use sake_winapi::step::{Answer as Reply, Halt, Operation, Step, refuse_fault};
 
 use super::{Answer, Buffer, DOT_EXE, Form, MAX_PATH, Op, Walk, apply, walks};
 use crate::cases::ShlwapiCase;
-use crate::family::Family;
 use crate::find::calls::{Prepare, Prepared};
 use crate::view::Texts;
 
@@ -44,25 +44,25 @@ pub const fn form(code_page: CodePage) -> Form {
 }
 
 /// 族 `family` の文字列の形。
-pub(crate) const fn form_of(code_page: CodePage, family: Family) -> Form {
+pub(crate) const fn form_of(code_page: CodePage, family: Encoding) -> Form {
     match family {
-        Family::Ansi => form(code_page),
-        Family::Wide => Form::Wide,
+        Encoding::Ansi => form(code_page),
+        Encoding::Wide => Form::Wide,
     }
 }
 
 /// ゲストの文字列 `at` (終わりの 0 まで) を単位の列で読む (終わりの 0 を含めない。A はバイトを単位にする)。
-pub(crate) fn read_units(state: &mut Texts<'_>, family: Family, at: Va) -> Result<Vec<u16>, Halt> {
+pub(crate) fn read_units(state: &mut Texts<'_>, family: Encoding, at: Va) -> Result<Vec<u16>, Halt> {
     let unreadable = Halt::Refused(ShlwapiCase::UnreadablePath.into());
     let read = match family {
-        Family::Ansi => refuse_fault(state.guest.c_string(at, usize::MAX), ShlwapiCase::UnreadablePath)?.map(|bytes| bytes.into_iter().map(u16::from).collect()),
-        Family::Wide => refuse_fault(state.guest.wide_string(at, usize::MAX), ShlwapiCase::UnreadablePath)?,
+        Encoding::Ansi => refuse_fault(state.guest.c_string(at, usize::MAX), ShlwapiCase::UnreadablePath)?.map(|bytes| bytes.into_iter().map(u16::from).collect()),
+        Encoding::Wide => refuse_fault(state.guest.wide_string(at, usize::MAX), ShlwapiCase::UnreadablePath)?,
     };
     read.ok_or(unreadable)
 }
 
 /// [`read_units`] のうち、MAX_PATH までの文字列。
-fn read_text(state: &mut Texts<'_>, family: Family, at: Va) -> Result<Vec<u16>, Halt> {
+fn read_text(state: &mut Texts<'_>, family: Encoding, at: Va) -> Result<Vec<u16>, Halt> {
     let units = read_units(state, family, at)?;
     if units.len() > MAX_PATH {
         return Err(Halt::Refused(ShlwapiCase::LongPath.into()));
@@ -71,11 +71,11 @@ fn read_text(state: &mut Texts<'_>, family: Family, at: Va) -> Result<Vec<u16>, 
 }
 
 /// 単位の列のゲストのバイト。
-pub(crate) fn bytes_of(family: Family, units: &[u16]) -> Vec<u8> {
+pub(crate) fn bytes_of(family: Encoding, units: &[u16]) -> Vec<u8> {
     match family {
         // A の単位はゲストのバイトか規則が足す ASCII の字なので、下のバイトがそのバイト。
-        Family::Ansi => units.iter().map(|&unit| unit.to_le_bytes()[0]).collect(),
-        Family::Wide => units.iter().flat_map(|&unit| unit.to_le_bytes()).collect(),
+        Encoding::Ansi => units.iter().map(|&unit| unit.to_le_bytes()[0]).collect(),
+        Encoding::Wide => units.iter().flat_map(|&unit| unit.to_le_bytes()).collect(),
     }
 }
 
@@ -104,8 +104,8 @@ pub(crate) fn finish(state: &mut Texts<'_>, Pending { to, bytes, value, error }:
 }
 
 /// A の関数が字を歩くなら、準備を頼んでから `pending` を済ませる。他は直ぐに済ませる。
-pub(crate) fn walking(mut state: Texts<'_>, api: &'static str, family: Family, walked: bool, pending: Pending) -> Result<Step<Prepare, Pending>, Halt> {
-    if family == Family::Ansi && walked {
+pub(crate) fn walking(mut state: Texts<'_>, api: &'static str, family: Encoding, walked: bool, pending: Pending) -> Result<Step<Prepare, Pending>, Halt> {
+    if family == Encoding::Ansi && walked {
         return Ok(Step::Ask(Prepare { api, walks: true, sorts: false }, pending));
     }
     Ok(Step::Done(finish(&mut state, pending, None)?))
@@ -146,7 +146,7 @@ pub trait PathCall {
     /// 関数の名前。
     const API: &'static str;
     /// 引数の文字列の族。
-    const FAMILY: Family;
+    const FAMILY: Encoding;
     /// 規則。
     const OP: Op;
     /// 引数の組。
@@ -162,7 +162,7 @@ macro_rules! path_call {
 
         impl PathCall for $name {
             const API: &'static str = $api;
-            const FAMILY: Family = Family::$family;
+            const FAMILY: Encoding = Encoding::$family;
             const OP: Op = Op::$op;
             type Args = (Va,);
 
@@ -177,7 +177,7 @@ macro_rules! path_call {
 
         impl PathCall for $name {
             const API: &'static str = $api;
-            const FAMILY: Family = Family::$family;
+            const FAMILY: Encoding = Encoding::$family;
             const OP: Op = Op::$op;
             type Args = (Va, Va);
 

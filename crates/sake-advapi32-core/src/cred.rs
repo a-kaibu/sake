@@ -11,13 +11,13 @@ pub mod storing;
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::{self, CodePage};
 use sake_winapi::alloc::Blocks;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, OrFault, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::account::text::Chars;
 use crate::cases::Advapi32Case;
 use crate::store::{Refusal, Store};
 
@@ -78,14 +78,14 @@ fn guest(vault: &mut dyn Vault) -> Guest<'_> {
 /// 番地 `at` の、0 で終わる文字列の UTF-16 の単位。NULL は `None`。
 ///
 /// [`LONGEST`] を超える文字列と、変換できない A 版の文字列は扱わない。
-fn text(vault: &mut dyn Vault, chars: Chars, at: Va) -> Result<Option<Vec<u16>>, Halt> {
+fn text(vault: &mut dyn Vault, chars: Encoding, at: Va) -> Result<Option<Vec<u16>>, Halt> {
     if at.get() == 0 {
         return Ok(None);
     }
     let long = || refused(Advapi32Case::CredentialTextOver32k);
     Ok(Some(match chars {
-        Chars::Wide => guest(vault).wide_string(at, LONGEST)?.ok_or_else(long)?,
-        Chars::Ansi => {
+        Encoding::Wide => guest(vault).wide_string(at, LONGEST)?.ok_or_else(long)?,
+        Encoding::Ansi => {
             let bytes = guest(vault).c_string(at, LONGEST)?.ok_or_else(long)?;
             codepage::wide(&bytes, vault.code_page()).ok_or_else(|| refused(Advapi32Case::UnreadableName))?
         }

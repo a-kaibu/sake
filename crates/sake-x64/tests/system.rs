@@ -103,6 +103,31 @@ proptest! {
     }
 }
 
+    #[test]
+    fn far_pointer_loads_write_the_register_when_the_segment_is_loaded() {
+        // lss rcx, [rax]; lfs ecx, [rax]; lgs cx, [rax]
+        for (code, width, want) in [
+            (&[0x48, 0x0F, 0xB2, 0x08][..], 8, 0x1122_3344_5566_7788),
+            (&[0x0F, 0xB4, 0x08], 4, 0x5566_7788),
+            (&[0x66, 0x0F, 0xB5, 0x08], 2, 0xAAAA_AAAA_AAAA_7788),
+        ] {
+            let mut ram = memory(code);
+            let at = 0x800;
+            ram.bytes[at..at + 8].copy_from_slice(&0x1122_3344_5566_7788_u64.to_le_bytes());
+            ram.bytes[at + width..at + width + 2].copy_from_slice(&0x2B_u16.to_le_bytes());
+            let mut cpu = Cpu::new(BASE);
+            cpu.set_reg(Reg::Rax, BASE + 0x800);
+            cpu.set_reg(Reg::Rcx, 0xAAAA_AAAA_AAAA_AAAA);
+            cpu.flags = Flags::from_bits(Flags::TF);
+            let before = cpu;
+            let Err(Exit::LoadSegment(load)) = step(&mut cpu, &mut ram) else { panic!("{code:02x?} は止まる") };
+            assert_eq!((cpu, load.selector()), (before, 0x2B));
+            // LSS は SS への MOV と違い、直後の一命令ごとのトラップが起きる。
+            assert_eq!(cpu.load_segment(load), Some(Trap::SingleStep));
+            assert_eq!((cpu.reg(Reg::Rcx), cpu.selectors.get(load.register())), (want, 0x2B), "{code:02x?}");
+        }
+    }
+
     proptest! {
         /// OS の値で終えると、レジスタの形は下の幅の分だけが替わり、記述子を調べる命令は答えがあるときだけ ZF を立てて書く。
         /// 書く番地が -1 の命令だけは肩代わりされない。

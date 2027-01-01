@@ -16,7 +16,9 @@ pub(crate) mod cases;
 pub(crate) mod keyboard;
 mod maximize;
 pub(crate) mod focus;
-pub(super) mod late;
+mod grab;
+mod messages;
+pub(crate) mod late;
 /// カーソルの位置と囲い。
 pub(crate) mod cursor;
 #[cfg(kani)]
@@ -50,6 +52,7 @@ use crate::cases::User32Case;
 use kome::{SignalOp, ThreadId};
 
 use self::activation::Activation;
+use self::messages::{button_message, button_vk};
 use sake_user32_core::rawdata::{Origin, Raw};
 pub(crate) use self::target::mouse_target;
 pub use self::apply::apply;
@@ -397,6 +400,9 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
 /// - 失敗: 変えうる env, user — `queue_input` の失敗
 #[flux_rs::spec(fn(&mut User, &mut Env, u32) -> Result<(), End>)]
 pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Result<(), End> {
+    if user.grabbed(false) {
+        return Ok(());
+    }
     track::moved_out(user, env)?;
     let pt = user.desktop.cursor;
     let Some((hwnd, captured)) = mouse_target(user, pt, false)? else { return Ok(()) };
@@ -404,25 +410,6 @@ pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>, extra: u32) -> Resu
     let lparam = client_lparam(user, hwnd, pt)?;
     let mk = user.desktop.mk();
     queue_input(user, env, hwnd, (WM_MOUSEMOVE, mk, lparam), Kind::Mouse { button: None, captured }, extra)
-}
-
-/// ボタンのメッセージの番号 (押したか離したか)。
-const fn button_message(button: Button, down: bool) -> u32 {
-    let base = match button {
-        Button::Left => WM_LBUTTONDOWN,
-        Button::Right => 0x0204,
-        Button::Middle => 0x0207,
-    };
-    if down { base } else { base.wrapping_add(1) }
-}
-
-/// ボタンの仮想キー。
-const fn button_vk(button: Button) -> Vk {
-    match button {
-        Button::Left => VK_LBUTTON,
-        Button::Right => VK_RBUTTON,
-        Button::Middle => VK_MBUTTON,
-    }
 }
 
 /// 機器の動きでカーソルを動かす。動いたら、下のウィンドウへ WM_MOUSEMOVE を積む。登録したプロセスへは生の入力を先に積む。
@@ -513,7 +500,8 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
             if down && user.desktop.keys.down(VK_MENU) {
                 return Err(unsupported(INPUT, User32Case::AltOrF10Key));
             }
-            if !raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::button_flags(button, down), dx: 0, dy: 0 })? {
+            let legacy = raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::button_flags(button, down), dx: 0, dy: 0 })?;
+            if !legacy || user.grabbed(false) {
                 return Ok(());
             }
             let pt = user.desktop.cursor;
@@ -539,11 +527,12 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
             queue_input(user, env, hwnd, (button_message(button, down), mk, lparam), Kind::Mouse { button: Some((button, down)), captured }, origin.extra())
         }
         InputEvent::Wheel { delta } => {
-            if !raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::wheel_flags(delta), dx: 0, dy: 0 })? {
-                return Ok(());
-            }
+            let legacy = raw::sent(user, env, raw::USAGE_MOUSE, Raw::Mouse { origin, buttons: raw::wheel_flags(delta), dx: 0, dy: 0 })?;
             user.desktop.pointer.moved(pointer::Travel { x: 0, y: 0, wheel: i32::from(delta) });
             report(user, env, feeds::Report::Wheel(i32::from(delta)))?;
+            if !legacy || user.grabbed(false) {
+                return Ok(());
+            }
             let pt = user.desktop.cursor;
             let Some(hit) = user.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
@@ -556,6 +545,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
                 report(user, env, feeds::Report::Key(number, down))?;
             }
             let legacy = raw::sent(user, env, raw::USAGE_KEYBOARD, Raw::Key { origin, vk, scan, down })?;
+            let legacy = legacy && !user.grabbed(true);
             key(user, env, KeyEvent { vk, scan, down, packet: None, legacy }, origin.extra())
         }
         InputEvent::Text { unit, down } => {
@@ -599,8 +589,9 @@ struct KeyEvent {
 /// 出来事 `report` を DirectInput の装置の行き先に渡し、状態が変わった装置のイベントを立てる。
 fn report(user: &mut User, env: &mut Env<'_>, report: feeds::Report) -> Result<(), End> {
     let time = TickCount::at(env.kernel.now()).get();
-    let User { desktop, windows, marks, .. } = user;
-    let alarms = desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|_| marks.deactivations(hwnd)));
+    let User { desktop, windows, marks, raw_inputs, .. } = user;
+    let replaced = |keyboard, process| grab::replaced(raw_inputs, keyboard, process);
+    let alarms = desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|_| marks.deactivations(hwnd)), replaced);
     ring(env, alarms)
 }
 
@@ -675,7 +666,7 @@ fn key(user: &mut User, env: &mut Env<'_>, KeyEvent { vk, scan, down, packet, le
     // Alt だけを押して離すキー (他の修飾キーが無い) は WM_SYSKEYDOWN・WM_SYSKEYUP で届ける。他のキーとの組と F10 は測っていない。
     let held = held_modifiers(&user.desktop.keys);
     let lone_alt = generic == VK_MENU && !held.shift && !held.control && !held.win;
-    if !lone_alt && (held.alt || generic == VK_F10 || generic == VK_MENU) {
+    if !lone_alt && (held.alt || generic == VK_F10 || generic == VK_MENU) && !user.grabbed(true) {
         return Err(unsupported(INPUT, User32Case::AltOrF10Key));
     }
     if lone_alt && down {

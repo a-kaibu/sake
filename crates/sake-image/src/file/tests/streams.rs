@@ -118,7 +118,7 @@ fn files_tell_their_own_palette() {
 #[test]
 fn files_tell_their_extras() {
     let of = |data: &[u8]| File::read(data).unwrap().extras;
-    let profiled = Extras { profiles: Profiles::Listed(1) };
+    let profiled = Extras::new(vec![Profiles::Listed(1)]);
     for name in ["bmp", "gif", "png", "jpeg"] {
         assert_eq!(of(&guest_file(name)), Extras::default(), "{name}");
     }
@@ -129,6 +129,15 @@ fn files_tell_their_extras() {
     };
     assert_eq!(with("png", 33, b"\0\0\0\x01iCCP\0\0\0\0\0"), profiled);
     assert_eq!(with("jpeg", 2, b"\xff\xe2\0\x10ICC_PROFILE\0\x01\x01"), profiled);
-    assert_eq!(with("jpeg", 2, b"\xff\xff\xe1\0\x08Exif\0\0"), Extras { profiles: Profiles::Broken(Fault::Short) });
+    assert_eq!(with("jpeg", 2, b"\xff\xff\xe1\0\x08Exif\0\0"), Extras::new(vec![Profiles::Broken(Fault::Short)]));
     assert_eq!(with("jpeg", 2, b"\xff\xe1\0\x07http\0"), Extras::default());
+}
+
+proptest::proptest! {
+    #[test]
+    fn extras_answer_by_their_frame(counts in proptest::collection::vec(0_u32..3, 0..5), frame in 0_u32..7) {
+        let extras = Extras::new(counts.iter().copied().map(Profiles::Listed).collect());
+        let told = usize::try_from(frame).ok().and_then(|at| counts.get(at).copied()).unwrap_or(0);
+        proptest::prop_assert_eq!(extras.profiles(frame), Profiles::Listed(told));
+    }
 }

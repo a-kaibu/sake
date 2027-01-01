@@ -63,7 +63,7 @@ impl Server {
         self.atom(property)?;
         self.atom(kind)?;
         let Some(window) = self.windows.get_mut(id) else { return Ok(()) };
-        let next = match (window.properties.get(&property), mode) {
+        let next = match (window.properties.get(property), mode) {
             (None, _) | (Some(_), 0) => Property { kind, format, data },
             (Some(old), _) => {
                 if old.kind != kind || old.format != format {
@@ -84,7 +84,7 @@ impl Server {
         fields.done()?;
         self.window(id)?;
         self.atom(property)?;
-        let removed = self.windows.get_mut(id).and_then(|window| window.properties.remove(&property)).is_some();
+        let removed = self.windows.get_mut(id).and_then(|window| window.properties.remove(property)).is_some();
         if removed {
             self.property_notify(id, property, true);
         }
@@ -106,7 +106,7 @@ impl Server {
         if let Some(wanted) = wanted {
             self.atom(wanted)?;
         }
-        let Some(found) = window.properties.get(&property) else {
+        let Some(found) = window.properties.get(property) else {
             self.reply(client, 0, |out| out.u32(0).u32(0).u32(0));
             return Ok(());
         };
@@ -130,7 +130,7 @@ impl Server {
         }
         self.reply(client, format.bits(), |out| out.u32(kind.0).u32(after32).u32(units).zeros(12).raw(&value));
         if deleted && let Some(window) = self.windows.get_mut(id) {
-            window.properties.remove(&property);
+            window.properties.remove(property);
         }
         Ok(())
     }

@@ -3,6 +3,32 @@
 use crate::atom::Atom;
 use crate::wire::Order;
 
+/// ウィンドウの性質の表。作った順の逆 (新しいものが先) に並ぶ (`ListProperties` が返す順)。値の置き換えでは順は変わらない。
+#[derive(Clone, Debug, Default)]
+pub(super) struct Properties(Vec<(Atom, Property)>);
+
+impl Properties {
+    pub(super) fn get(&self, name: Atom) -> Option<&Property> {
+        self.0.iter().find(|(known, _)| *known == name).map(|(_, property)| property)
+    }
+
+    pub(super) fn insert(&mut self, name: Atom, property: Property) {
+        match self.0.iter_mut().find(|(known, _)| *known == name) {
+            Some((_, found)) => *found = property,
+            None => self.0.insert(0, (name, property)),
+        }
+    }
+
+    pub(super) fn remove(&mut self, name: Atom) -> Option<Property> {
+        let at = self.0.iter().position(|(known, _)| *known == name)?;
+        Some(self.0.remove(at).1)
+    }
+
+    pub(super) fn names(&self) -> impl ExactSizeIterator<Item = Atom> + '_ {
+        self.0.iter().map(|(name, _)| *name)
+    }
+}
+
 /// 値の一つの大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Format {

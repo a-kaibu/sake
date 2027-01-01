@@ -2,7 +2,7 @@
 //!
 //! Windows 実機 guest/classlong.golden・classicon.golden。
 
-use sake_kernel32_core::encoding::Encoding;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Hwnd, Index, WindowWord};
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};

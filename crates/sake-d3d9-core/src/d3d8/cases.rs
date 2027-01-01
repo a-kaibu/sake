@@ -7,7 +7,6 @@ sake_core::cases! {
         BlockType = "中身を測っていない種類 0 の状態の塊の適用か取り直し、または 3 を超える種類",
         ClearFormat = "X8R8G8B8 か A8R8G8B8 でない描く先の色の Clear",
         ConstantIndex = "定数の数を超えるシェーダーの定数",
-        CopyHeld = "Lock している面の UpdateTexture",
         CopyShape = "写し先より大きい元の全体の写し (実機はヒープを壊す)、または深度の面の写し",
         DeviceBehavior = "測っていない装置の振る舞いの旗",
         DrawShader = "頂点シェーダーか画素シェーダーの描画",
