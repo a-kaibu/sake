@@ -14,6 +14,7 @@ IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT HWND WINAPI SetParent(HWND child, HWND parent);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
+IMPORT HWND WINAPI GetDesktopWindow(void);
 IMPORT HWND WINAPI GetAncestor(HWND hwnd, UINT flags);
 IMPORT HWND WINAPI GetWindow(HWND hwnd, UINT command);
 IMPORT BOOL WINAPI IsChild(HWND parent, HWND hwnd);
@@ -51,6 +52,8 @@ static const char *whose(HWND hwnd, HWND popup) {
         return "none";
     if (hwnd == owner)
         return "owner";
+    if (hwnd == GetDesktopWindow())
+        return "desktop";
     return hwnd == popup ? "popup" : "other";
 }
 
@@ -106,6 +109,11 @@ static void state(const char *label, HWND popup) {
     put(whose(GetParent(popup), popup));
     put(" ancestor=");
     put(whose(GetAncestor(popup, 1), popup));
+    /* 2 は GA_ROOT、3 は GA_ROOTOWNER。 */
+    put(" root=");
+    put(whose(GetAncestor(popup, 2), popup));
+    put(" rootowner=");
+    put(whose(GetAncestor(popup, 3), popup));
     put(" owned=");
     put(whose(GetWindow(popup, 4), popup));
     put_value(" child", (DWORD)IsChild(owner, popup));
