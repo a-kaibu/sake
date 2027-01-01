@@ -214,17 +214,20 @@ pub struct Located {
 
 impl Located {
     /// 番地の幅 `word` のプロセスに残る最後のエラー。デスクトップの根の初めての問い合わせは ERROR_MOD_NOT_FOUND を残す
-    /// (guest/knownfolders.golden)。x64 の Windows はネットワークのフォルダーでは初めての
+    /// (guest/knownfolders.golden)。CSIDL_FLAG_CREATE は初めての問い合わせでは 0 (guest/folderflags.golden)、以後と
+    /// デスクトップの根とネットワークのフォルダーでは ERROR_ALREADY_EXISTS。x64 の Windows はネットワークのフォルダーでは初めての
     /// 問い合わせでも ERROR_NO_TOKEN を残す (Windows Server 2025 の guest/x64sysicons.golden)。
     #[must_use]
     pub const fn error(self, word: Word) -> WinError {
         if self.desktop && self.first && !self.creating {
             return WinError::MOD_NOT_FOUND;
         }
+        if self.creating && (!self.first || self.desktop || self.network) {
+            return WinError::ALREADY_EXISTS;
+        }
         match (self.creating, self.first, self.network, word) {
-            (true, ..) => WinError::ALREADY_EXISTS,
-            (false, true, false, _) | (false, true, true, Word::Narrow) => WinError::SUCCESS,
-            (false, true, true, Word::Wide) | (false, false, ..) => WinError::NO_TOKEN,
+            (_, true, false, _) | (false, true, true, Word::Narrow) => WinError::SUCCESS,
+            _ => WinError::NO_TOKEN,
         }
     }
 }

@@ -732,3 +732,12 @@ MS Gothic の 11〜36px、滑らかさ 5 通り、並べ方 2 通りで、`Hotke
 - 枠線は開いた曲線が 2 点以上、閉じた曲線が 3 点以上。足りなければ InvalidParameter。塗りは 1 点と 2 点も Ok で何も塗らない。
 - 区間の指定 (offset, segments) は offset が点の中、segments が 1 以上で点の数 - offset より小さい。
 - 枠線は続きのベジエ、塗りは道の塗りと同じ画素。
+
+## 道の切り抜き (GdipSetClipPath、guest/gdipclp.golden)
+
+- 道を滑らかにせず塗る画素が切り抜きになり、長方形の切り抜きと同じに 6 つの組み合わせ方で合わせる。縁を滑らかにする設定によらない。
+- 回転の下の直線の辺の道は、滑らかにしない FillPath と画素が違う。sake は回転や傾きのある変換の下と、点が -4096 から 4096 の外の道を拒む。
+
+## 領域の切り抜き (GdipSetClipRegion、guest/gdipclr.golden)
+
+- 長方形と限りの無い領域は、同じ長方形を GdipSetClipRect で切り抜くのと同じ画素になる。長さの単位の画素数が 1 でないと、長方形の切り抜きと画素が違うので sake は拒む。

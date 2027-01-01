@@ -21,7 +21,7 @@ use sake_winapi::word::Word;
 
 use super::{Located, Shown, append_item, encode, first_located, item_at, items, split_csidl};
 use crate::cases::Shell32Case;
-use crate::folders::calls::CREATE;
+use crate::folders::flags::location_creates;
 use crate::folders::standing::{Place, place};
 use crate::folders::{Asked, Folder};
 use crate::shell::{Shell, ensure, give, guest, refused};
@@ -45,14 +45,14 @@ fn listed(folder: Folder, documents: &str, word: Word) -> Shown<'_> {
 /// 番号 `csidl` (旗を含む) のフォルダーの ITEMIDLIST を `out` に置いて HRESULT を返す。
 ///
 /// # 契約
-/// - 拒む: CSIDL_FLAG_CREATE の他の旗、測っていない番号、取れないヒープ、書けない出力先
+/// - 拒む: [`location_creates`] の拒む旗、測っていない番号、取れないヒープ、書けない出力先
 /// - 後: 知らない番号は `out` に NULL を書いて E_INVALIDARG。他は ITEMIDLIST を置き、最後のエラーは
 ///   [`Located::error`] @test(sake::guests shpaths::the_default_host_matches_windows) @test(sake::guests shlocs::the_default_host_matches_windows) @test(sake::guests shfolder::the_default_host_matches_windows)
 fn locate(state: &mut dyn Shell, csidl: Csidl, out: WordOut) -> Result<Answer, Halt> {
     let (number, flags) = split_csidl(csidl.0);
-    if flags & !CREATE != 0 {
+    let Some(create) = location_creates(flags) else {
         return Err(refused(Shell32Case::FolderFlags));
-    }
+    };
     let word = state.word();
     let documents = Folder::Documents.path(word);
     // 道筋の無いフォルダーは作る指定を見ない (guest/knownfolders.golden)。ネットワークは測っていないので、作る指定を見る。
@@ -71,7 +71,7 @@ fn locate(state: &mut dyn Shell, csidl: Csidl, out: WordOut) -> Result<Answer, H
     let shown = if desktop { Shown::Root } else { shown };
     let bytes = encode(&items(shown)).ok_or_else(|| refused(Shell32Case::HeapExhausted))?;
     give(state, &bytes, out)?;
-    let creating = flags == CREATE && heeds;
+    let creating = create && heeds;
     if let Some(folder) = folder {
         ensure(state, folder.parts(word))?;
     }
@@ -103,7 +103,7 @@ pub fn sh_get_special_folder_location(state: &mut dyn Shell, (_, folder, out): (
 /// `SHGetFolderLocation(持ち主, CSIDL と旗, トークン, 予約, 出力先)`。
 ///
 /// # 契約
-/// - 拒む: NULL でないトークン、0 と 1 の他の予約の値、NULL の出力先、[`locate`] の拒むもの
+/// - 拒む: NULL でないトークン、2 を超える予約の値、NULL の出力先、[`locate`] の拒むもの
 /// - 後: [`locate`] (予約の値は見ない、guest/shpaths.golden) @test(the_two_ways_locate_the_same) @test(sake::guests shpaths::the_default_host_matches_windows)
 ///
 /// # Errors
@@ -112,7 +112,7 @@ pub fn sh_get_folder_location(state: &mut dyn Shell, (_, folder, token, reserved
     if token.0 != 0 {
         return Err(refused(Shell32Case::FolderToken));
     }
-    if reserved.0 > 1 || out.at().get() == 0 {
+    if reserved.0 > 2 || out.at().get() == 0 {
         return Err(refused(Shell32Case::FolderFlags));
     }
     locate(state, folder, out)

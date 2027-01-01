@@ -5,7 +5,7 @@
 
 use sake_save::Save;
 
-use super::blocks::{Block, Blocks, Moved};
+use super::{Block, Blocks, Moved};
 
 /// 開いている一つの繰り返し。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
@@ -23,7 +23,7 @@ impl Blocks {
     ///
     /// # 契約
     /// - 後: 動的な分岐の中、実行で決まる呼び出しの先、直下の繰り返しに break があれば真 @test(sake::guests d3d9ps3::the_default_host_matches_windows)
-    pub(super) fn varying(&self) -> bool {
+    pub(in super::super) fn varying(&self) -> bool {
         self.open.iter().any(|block| matches!(block, Block::Branch { dynamic: true, .. }))
             || self.current().is_some_and(|label| label.varying)
             || self.loops_open.last().is_some_and(|looping| looping.broke)
@@ -33,7 +33,7 @@ impl Blocks {
     ///
     /// # 契約
     /// - 後: 実行で決まる所か述語付きなら真。他は直下の繰り返しに数える @test(sake::guests d3d9ps3::the_default_host_matches_windows)
-    pub(super) fn gradient(&mut self, predicated: bool) -> bool {
+    pub(in super::super) fn gradient(&mut self, predicated: bool) -> bool {
         if predicated || self.varying() {
             return true;
         }
@@ -47,7 +47,7 @@ impl Blocks {
     ///
     /// # 契約
     /// - 後: 実行で決まる呼び出しなら呼び出し先も実行で決まる @test(sake::guests d3d9ps3::the_default_host_matches_windows)
-    pub(super) fn called_from(&mut self, number: u32, dynamic: bool) {
+    pub(in super::super) fn called_from(&mut self, number: u32, dynamic: bool) {
         let varying = dynamic || self.varying();
         if let Some(looping) = self.loops_open.last_mut() {
             looping.calls.push(number);
@@ -64,7 +64,7 @@ impl Blocks {
     /// # 契約
     /// - 拒む: 前の命令が二つ以上なら (何度報告するか測っていないので) `Err`
     /// - 後: 直下の繰り返しから呼んだ先も実行で決まる @test(sake::guests d3d9ps3::the_default_host_matches_windows)
-    pub(super) fn broken(&mut self) -> Result<bool, Moved> {
+    pub(in super::super) fn broken(&mut self) -> Result<bool, Moved> {
         let Some(looping) = self.loops_open.last_mut() else {
             return Ok(false);
         };

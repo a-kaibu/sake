@@ -72,7 +72,7 @@ fn args(size: u32) -> (Handle, Va, Va, DataLength, Va) {
     (CURRENT_PROCESS, Va::new(FROM), Va::new(TO), DataLength(size), Va::new(COUNT))
 }
 
-fn value(answer: Result<Answer, Halt>) -> Result<(u32, Option<WinError>), TestCaseError> {
+pub(crate) fn value(answer: Result<Answer, Halt>) -> Result<(u32, Option<WinError>), TestCaseError> {
     answer.map(|answer| (answer.value, answer.error)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))
 }
 

@@ -1,0 +1,26 @@
+// guest/sheetactive.c の資源: guest/sheet.h の body と同じ形のページのひな形三つ。
+LANGUAGE 0, 0
+
+100 DIALOG 0, 0, 200, 120
+STYLE 0x48000044
+CAPTION "First"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    CONTROL "Go", 300, "Button", 0x50010000, 10, 20, 50, 14
+END
+
+101 DIALOG 0, 0, 200, 120
+STYLE 0x48000044
+CAPTION "Second"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    CONTROL "Go", 300, "Button", 0x50010000, 10, 20, 50, 14
+END
+
+102 DIALOG 0, 0, 200, 120
+STYLE 0x48000044
+CAPTION "Third"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    CONTROL "Go", 300, "Button", 0x50010000, 10, 20, 50, 14
+END

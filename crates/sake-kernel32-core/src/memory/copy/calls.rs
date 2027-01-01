@@ -25,7 +25,7 @@ use crate::thread::access::{Held, granted, own_access};
 
 mod ranges;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use ranges::{virtual_alloc_ex, virtual_free_ex, virtual_lock, virtual_protect_ex, virtual_query_ex, virtual_unlock};
 

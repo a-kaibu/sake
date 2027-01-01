@@ -15,7 +15,7 @@ use sake_guestmem::backing::{Backing, Generation, Stamp};
 use sake_isa::{Address, Gate};
 
 use crate::abi::{Linked, Running, Span, Watch};
-use crate::shelf::Placed;
+use crate::shelf::{Image, Kept, Placed};
 
 mod cold;
 pub(crate) use self::cold::{Cold, Heat};
@@ -44,6 +44,8 @@ pub(crate) struct Entry<A, P, M, T> {
     watch: Watch<P>,
     /// 翻訳したときの境界。
     gate: Option<Gate<A>>,
+    /// 翻訳したときの頁の内容。命令として読めない頁があれば `None` (置き場の外へは残さない)。
+    image: Option<Image>,
     /// 頁の世代が翻訳したときと同じだと最後に確かめた時の、メモリの印。印が同じ間は確かめ直さない。
     checked: Option<Stamp>,
     /// 追い出しの時計 ([`Cache::evict`]) が前に通ってから、入口から呼んだか、つないだ。
@@ -166,11 +168,11 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// # 契約
     /// - 拒む: 同じ先頭のブロックを置いていなければ `None` (新しいブロックは置く)
     /// - 後: `running` のブロックを、まだ世代を確かめず使ってもいないものとして置く。同じ先頭の古いブロックは外し、その module @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
-    pub(crate) fn insert(&mut self, running: Running<A, P>, module: M, gate: Option<Gate<A>>, content: T) -> Option<M> {
+    pub(crate) fn insert(&mut self, running: Running<A, P>, module: M, gate: Option<Gate<A>>, content: T, image: Option<Image>) -> Option<M> {
         let start = content.entry();
         let old = self.remove(start);
         self.bytes = self.bytes.saturating_add(content.wasm().len());
-        self.entries.insert(start, Entry { module, content, watch: running.watch, gate, checked: None, used: false, called: false });
+        self.entries.insert(start, Entry { module, content, watch: running.watch, gate, image, checked: None, used: false, called: false });
         old
     }
 
@@ -185,13 +187,16 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
         Some(entry.module)
     }
 
-    /// 全てのブロックを外し、その module を先頭の順に返す。
+    /// 全てのブロックを外して返す (先頭の順)。頁の内容を持たないブロックは、module を `Err` で返す。
     ///
     /// # 契約
-    /// - 後: 何も置いていず、置いていたブロックの module @test(another_memory_with_the_same_generations_is_translated_again)
-    pub(crate) fn drain(&mut self) -> Vec<M> {
+    /// - 後: 何も置いていず、置いていたブロック @test(another_memory_with_the_same_generations_is_translated_again) @test(programs_taking_turns_keep_their_translations)
+    pub(crate) fn drain(&mut self) -> Vec<Result<Kept<A, M, T>, M>> {
         self.bytes = 0;
-        self.entries.drain().map(|entry| entry.module).collect()
+        self.entries.drain().map(|Entry { module, content, gate, image, .. }| match image {
+            Some(image) => Ok(Kept { module, content, gate, image }),
+            None => Err(module),
+        }).collect()
     }
 
     /// 中身が `which` を満たすブロックの先頭。

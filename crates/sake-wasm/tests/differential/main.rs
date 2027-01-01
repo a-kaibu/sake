@@ -59,6 +59,8 @@ mod mmx;
 #[cfg(test)]
 mod packed;
 #[cfg(test)]
+mod parked;
+#[cfg(test)]
 mod region;
 #[cfg(test)]
 mod rewrite;

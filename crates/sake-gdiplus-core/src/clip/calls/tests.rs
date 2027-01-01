@@ -5,6 +5,7 @@ use sake_gdiplus_rules::graphics::Target;
 use sake_gdiplus_rules::matrix::Matrix;
 
 use super::*;
+use sake_winapi::args::{GpPath, GpRegion};
 use crate::testing::{BASE, Mapped, PLACES};
 
 fn status(status: Status) -> Answer {
@@ -13,12 +14,14 @@ fn status(status: Status) -> Answer {
 
 struct World {
     graphics: BTreeMap<u32, Graphics>,
+    paths: BTreeMap<u32, sake_gdiplus_rules::path::Path>,
+    regions: BTreeMap<u32, sake_gdiplus_rules::region::Region>,
     memory: Mapped,
 }
 
 impl World {
     fn state(&mut self) -> State<'_> {
-        State { graphics: &mut self.graphics, guest: self.memory.guest() }
+        State { graphics: &mut self.graphics, paths: &self.paths, regions: &self.regions, guest: self.memory.guest() }
     }
 
     /// 描く先 1 の切り抜き。
@@ -47,8 +50,37 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
+    fn a_rectangle_region_clips_like_a_rectangle(x in 0_i32..30, y in 0_i32..30, width in 0_i32..30, height in 0_i32..30, mode in 0_u32..6) {
+        let rect = [x, y, width, height].map(Real::from_int);
+        let graphics = GpGraphics(1);
+        let region = sake_gdiplus_rules::region::Region::Rects(vec![rect]);
+        let mut world = World { graphics: BTreeMap::from([(1, Graphics::on(Target::Image(1)))]), paths: BTreeMap::new(), regions: BTreeMap::from([(3, region)]), memory: Mapped::new(&[0; PLACES]) };
+        let held = |world: &World| world.graphics.get(&1).map(|found| found.clip.bounds());
+        prop_assert_eq!(set_clip_region(world.state(), (graphics, GpRegion(3), EnumNumber(mode))), Ok(status(Status::Ok)));
+        let by_region = held(&world);
+        prop_assert_eq!(reset_clip(world.state(), (graphics,)), Ok(status(Status::Ok)));
+        prop_assert_eq!(set_clip_rect(world.state(), (graphics, rect[0], rect[1], rect[2], rect[3], EnumNumber(mode))), Ok(status(Status::Ok)));
+        prop_assert_eq!(by_region, held(&world));
+    }
+
+    #[test]
+    fn a_rectangle_path_clips_like_a_rectangle(x in 0_i32..30, y in 0_i32..30, width in 1_i32..30, height in 1_i32..30, mode in 0_u32..6) {
+        let mut world = World { graphics: BTreeMap::from([(1, Graphics::on(Target::Image(1)))]), paths: BTreeMap::new(), regions: BTreeMap::new(), memory: Mapped::new(&[0; PLACES]) };
+        let graphics = GpGraphics(1);
+        let mut path = sake_gdiplus_rules::path::Path::new(0);
+        prop_assert_eq!(path.add_rectangle([x, y, width, height].map(Real::from_int)), Status::Ok);
+        world.paths.insert(2, path);
+        let held = |world: &World| world.graphics.get(&1).map(|found| found.clip.bounds());
+        prop_assert_eq!(set_clip_path(world.state(), (graphics, GpPath(2), EnumNumber(mode))), Ok(status(Status::Ok)));
+        let by_path = held(&world);
+        prop_assert_eq!(reset_clip(world.state(), (graphics,)), Ok(status(Status::Ok)));
+        prop_assert_eq!(set_clip_rect_i(world.state(), (graphics, Coord(x), Coord(y), Extent(width), Extent(height), EnumNumber(mode))), Ok(status(Status::Ok)));
+        prop_assert_eq!(by_path, held(&world));
+    }
+
+    #[test]
     fn a_clip_is_set_moved_and_told(rects in prop::collection::vec((-50_i32..50, -50_i32..50, 0_i32..50, 0_i32..50, 0_u32..8), 0..4), dx in -20_i16..20, dy in -20_i16..20) {
-        let mut world = World { graphics: BTreeMap::from([(1, Graphics::on(Target::Image(1)))]), memory: Mapped::new(&[0; PLACES]) };
+        let mut world = World { graphics: BTreeMap::from([(1, Graphics::on(Target::Image(1)))]), paths: BTreeMap::new(), regions: BTreeMap::new(), memory: Mapped::new(&[0; PLACES]) };
         let graphics = GpGraphics(1);
         let mut expected = Area::everything();
         check(&mut world, &expected)?;
