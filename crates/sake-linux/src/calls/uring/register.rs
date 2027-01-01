@@ -1,0 +1,64 @@
+//! io_uring_register(2)。
+
+use sake_core::host::{Clock, Console, Control};
+use sake_files::store::Store;
+use sake_guestmem::region::Region;
+use sake_linux_core::uring::{flags, probe};
+
+use crate::calls::{Failure, Service};
+use crate::end::{Case, state};
+use crate::errno::Errno;
+use crate::input::Input;
+
+/// `IORING_REGISTER_USE_REGISTERED_RING`。
+const BY_REGISTERED: u32 = 1 << 31;
+/// 6.8 の登録の操作の数 (`IORING_REGISTER_LAST`)。
+const OPERATIONS: u32 = 27;
+/// `IORING_REGISTER_PROBE`。
+const PROBE: u32 = 8;
+/// 尋ねられる操作の数の上限。
+const MOST_PROBED: u32 = 256;
+
+impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
+    /// io_uring_register(2)。
+    ///
+    /// # 契約
+    /// - 拒む: Linux の順に、EINVAL・EBADF・EOPNOTSUPP・EEXIST。`PROBE` の他の操作は扱わない使い方
+    /// - 後: `PROBE` は、行える操作の一覧を書いて 0 @test(uring::rings_behave_like_linux)
+    pub(super) fn ring_register(&mut self, fd: i32, asked: u32, argument: u64, count: u32) -> Result<u64, Failure> {
+        let operation = asked & !BY_REGISTERED;
+        if operation >= OPERATIONS {
+            return Err(Errno::Invalid.into());
+        }
+        if asked & BY_REGISTERED != 0 {
+            // (輪の記述子は登録できないので、表は空)
+            return Err(if fd.cast_unsigned() >= 16 { Errno::Invalid.into() } else { Errno::BadDescriptor.into() });
+        }
+        let number = self.ring_number(fd)?;
+        let instance = self.rings.get(number).ok_or(state("輪が無い"))?;
+        if instance.flags & flags::SINGLE_ISSUER != 0 && instance.submitter != self.number {
+            return Err(Errno::Exists.into());
+        }
+        if operation != PROBE {
+            return Err(Failure::Unsupported(Case::RingRegister(operation)));
+        }
+        self.probe(argument, count)
+    }
+
+    /// `IORING_REGISTER_PROBE`。
+    ///
+    /// # 契約
+    /// - 拒む: `argument` が 0 か `count` が 256 を超えるか、並びが 0 でなければ EINVAL。読み書きできなければ EFAULT
+    /// - 後: 並びに、行える操作 @test(uring::rings_behave_like_linux)
+    fn probe(&mut self, argument: u64, count: u32) -> Result<u64, Failure> {
+        if argument == 0 || count > MOST_PROBED {
+            return Err(Errno::Invalid.into());
+        }
+        let size = usize::try_from(u64::from(count).saturating_mul(8).saturating_add(16)).map_err(|_| Errno::Invalid)?;
+        if self.read_all(argument, size)?.iter().any(|byte| *byte != 0) {
+            return Err(Errno::Invalid.into());
+        }
+        self.write_all(argument, &probe(count))?;
+        Ok(0)
+    }
+}

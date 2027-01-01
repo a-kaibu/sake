@@ -105,7 +105,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let position = self.disk.files.position(fd).map_err(failure)?;
         let size = match self.disk.files.stat_open(fd).map_err(failure)? {
             Shown::Node(stat) => i64::try_from(stat.size).map_err(|_| state("ファイルの大きさ"))?,
-            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous => 0,
+            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => 0,
         };
         let (first, last) = locks::range(record, Bases { position, size })?;
         Ok(Extent { first, last })

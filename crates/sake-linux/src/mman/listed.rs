@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use sake_files::Mapped;
 use sake_linux_core::maps::{Backing, Line, Rights};
-use sake_process::areas::{Attachment, Area, Kind, SharedObject};
+use sake_process::areas::{Attachment, Area, Kind, Queued, SharedObject};
 
 use super::Layout;
 use crate::calls::stat::{DEVICE, inode_of};
@@ -13,6 +13,8 @@ use kome::Access;
 
 /// 無名の共有ページの装置の番号 (tmpfs は 0 の組の 1 番)。
 const SHARED_DEVICE: u32 = 1;
+/// 名前の無い節の装置の番号 (0 の組の中)。
+const ANONYMOUS_DEVICE: u32 = 0x10;
 
 /// `/proc/<番号>/maps` の一行になる範囲。
 struct Entry {
@@ -93,7 +95,15 @@ fn shared_line(shared: SharedObject, range: Range<u64>, rights: Rights) -> Vec<u
     match shared {
         SharedObject::Anonymous { number, .. } => Line { range, rights, offset: 0, device: SHARED_DEVICE, inode: u64::from(number).saturating_add(1), name: b"/dev/zero (deleted)" }.text(),
         SharedObject::Segment(attached) => segment_line(attached, range, rights),
+        SharedObject::Queue(mapped) => queue_line(mapped, range, rights),
     }
+}
+
+/// 輪の部分を置いた範囲の一行。位置は `IORING_OFF_*` から数える。
+fn queue_line(Queued { number, part, base }: Queued, range: Range<u64>, rights: Rights) -> Vec<u8> {
+    let start = u64::from(part).saturating_mul(0x1000_0000);
+    let offset = start.saturating_add(range.start.wrapping_sub(base));
+    Line { range, rights, offset, device: ANONYMOUS_DEVICE, inode: inode_of(sake_files::pipe_number(number)), name: b"anon_inode:[io_uring]" }.text()
 }
 
 /// System V の共有メモリを置いた範囲の一行。名前は組の鍵、inode は組の番号。
