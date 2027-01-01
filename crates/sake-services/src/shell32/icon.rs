@@ -66,7 +66,7 @@ enum SystemIcon {
 #[flux_rs::spec(fn(u32) -> Result<SystemIcon, Shell32Case>)]
 const fn system_icon(index: u32) -> Result<SystemIcon, Shell32Case> {
     match index.cast_signed() {
-        super::fileinfo::DIRECTORY_ICON => Ok(SystemIcon::Folder),
+        sake_shell32_core::fileinfo::request::DIRECTORY_ICON => Ok(SystemIcon::Folder),
         -31999 => Ok(SystemIcon::Absent),
         _ => Err(Shell32Case::ExtractIconIndex),
     }
@@ -89,7 +89,7 @@ fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (Hin
     if needs::exe_path(ctx).is_some_and(|path| path.eq_ignore_ascii_case(&name)) {
         return of_own(ctx, index.0);
     }
-    if !super::fileinfo::is_location(&name) {
+    if !sake_shell32_core::fileinfo::calls::is_location(&name) {
         return of_file(ctx, file, index.0);
     }
     let icon = system_icon(index.0).map_err(|case| unsupported(API, case))?;

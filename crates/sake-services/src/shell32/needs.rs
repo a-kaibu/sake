@@ -120,17 +120,6 @@ pub(super) const fn word(ctx: &Ctx<'_, '_, Shell32>) -> Word {
     if ctx.view().is_wide() { Word::Wide } else { Word::Narrow }
 }
 
-/// kernel32 に、C: の `parts` のフォルダーを無ければ作らせる (道筋を答えたフォルダーは Windows では必ずある)。
-///
-/// # 契約
-/// - 拒む: [`sake::win::kernel32::folders::present`] の拒むもの
-/// - 後: 記憶域にフォルダーがある @test(sake::guests folderw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 上のフォルダーだけを作って止まる
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[&str]) -> Result<(), End>)]
-pub(super) fn present(ctx: &mut Ctx<'_, '_, Shell32>, parts: &[&str]) -> Result<(), End> {
-    sake::win::kernel32::folders::present(ctx.env(), parts)
-}
-
 /// このスレッドが COM を初期化しているか (ole32 の状態)。
 pub(super) fn com_initialized(ctx: &mut Ctx<'_, '_, Shell32>) -> bool {
     let thread = ctx.thread();
