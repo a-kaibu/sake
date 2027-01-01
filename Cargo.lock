@@ -2352,6 +2352,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-text",
+ "smallvec",
 ]
 
 [[package]]

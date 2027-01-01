@@ -11,11 +11,13 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use sake_gdi32::surface::Region;
 use sake::win::state;
+use sake_num::{Absent, OrAbsent};
 use super::super::family;
 use super::super::grow::area;
 use super::super::place::{MOVE_FLAGS, SWP_NOMOVE, asking};
 use super::super::seq::{self, Step};
-use super::super::{Hwnd, Rect};
+use super::super::{Hwnd, Rect, Window};
+use sake_user32_core::order::{self, Crossing, Reach};
 
 pub(crate) mod shown;
 
@@ -61,25 +63,78 @@ fn overlaps_sibling(user: &User, siblings: &[Hwnd], hwnd: Hwnd, span: &Region) -
     false
 }
 
-/// 見える子 `hwnd` を `target` (画面の座標) に置くと測った形か。
+/// 子と、その親。
+struct Placed<'a> {
+    window: &'a Window,
+    parent: Hwnd,
+    above: &'a Window,
+}
+
+/// 子 `hwnd` とその親。
 ///
 /// # 契約
-/// - 拒む: 大きさのある子で、後の長方形が見える兄弟に重なるか、前の長方形が重なって切り抜きの様式があるか なら `ShrinkShownChild`。子でなければ `ChildInShownParent`
-/// - 後: 他は `Ok(())` @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests rebarshow6::the_default_host_matches_windows)
-pub(crate) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) -> Result<(), User32Case> {
+/// - 拒む: ウィンドウが無いか子でなければ `ChildInShownParent`
+fn placed(user: &User, hwnd: Hwnd) -> Result<Placed<'_>, User32Case> {
     let window = user.window(hwnd.0).ok_or(User32Case::ChildInShownParent)?;
     let family::Family::Child { parent, .. } = window.family else { return Err(User32Case::ChildInShownParent) };
     let above = user.window(parent.0).ok_or(User32Case::ChildInShownParent)?;
+    Ok(Placed { window, parent, above })
+}
+
+/// 見える子 `hwnd` を `target` (画面の座標) に置くと重なる見える兄弟と、その扱い。
+///
+/// # 契約
+/// - 拒む: [`order::crossing`] の測っていない重なりは `ShrinkShownChild`。子でなければ `ChildInShownParent`
+/// - 後: 重なる兄弟を並びの順に @test(sake::guests movefocus::the_default_host_matches_windows)
+pub(crate) fn crossed(user: &User, hwnd: Hwnd, target: Rect) -> Result<Vec<(Hwnd, Reach)>, User32Case> {
+    let Placed { window, parent, above } = placed(user, hwnd)?;
+    let covered = Region::rect(area(target));
+    let mut higher = true;
+    let mut crossed = Vec::new();
+    for child in &above.children {
+        if *child == hwnd {
+            higher = false;
+            continue;
+        }
+        let Some(sibling) = user.window(child.0).filter(|sibling| sibling.visible() && !covered.intersect(area(sibling.window)).is_empty()) else { continue };
+        let at = Crossing {
+            above: higher,
+            moved_clips: window.style & WS_CLIPSIBLINGS != 0,
+            sibling_clips: sibling.style & WS_CLIPSIBLINGS != 0,
+            parent_clips: crate::child::clips_children(user, parent),
+        };
+        crossed.push((*child, order::crossing(at).ok_or(User32Case::ShrinkShownChild)?));
+    }
+    Ok(crossed)
+}
+
+/// 見える子 `hwnd` を `target` (画面の座標) に置くと測った形か。
+///
+/// # 契約
+/// - 拒む: 大きさのある子で、前の長方形が子の切り抜く上の兄弟か親の切り抜く兄弟に重なるか、大きさを変えずに兄弟に重ねるか、[`crossed`] の拒む重なりなら `ShrinkShownChild`。子でなければ `ChildInShownParent`
+/// - 後: 他は `Ok(())` @test(sake::guests movefocus::the_default_host_matches_windows) @test(sake::guests movetree::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests rebarshow6::the_default_host_matches_windows)
+pub(crate) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) -> Result<(), User32Case> {
+    let Placed { window, parent, above } = placed(user, hwnd)?;
     let now = window.window;
     // 大きさの無い子は何も覆っていないので、どこへ置いても新しく見えるものは無い。
     if now.right <= now.left || now.bottom <= now.top {
         return Ok(());
     }
-    // 兄弟の下から外へ出るときは、現れた所を兄弟も描き直す (guest/movefocus.golden の under・over)。測ったのは、行き先が兄弟に
-    // 重ならず、親にも子にも切り抜きの様式が無い形。
-    let clipping = window.style & WS_CLIPSIBLINGS != 0 || crate::child::clips_children(user, parent);
-    let crowded = overlaps_sibling(user, &above.children, hwnd, &Region::rect(area(target))) || clipping && overlaps_sibling(user, &above.children, hwnd, &Region::rect(area(now)));
-    if crowded {
+    // 兄弟の下から外へ出るときは、現れた所を兄弟も描き直す (guest/movefocus.golden の under・over)。測ったのは、親にも子にも
+    // 切り抜きの様式が無い形。
+    // 子が自分で切り抜くのは上の兄弟だけで、下の兄弟の上から出る形は測った (guest/movefocus.golden の onto.over.both)。
+    let higher = above.children.split(|child| *child == hwnd).next().absent(Absent::NotFound, &[]);
+    let clipped: &[Hwnd] = if crate::child::clips_children(user, parent) {
+        &above.children
+    } else if window.style & WS_CLIPSIBLINGS != 0 {
+        higher
+    } else {
+        &[]
+    };
+    let leaving = overlaps_sibling(user, clipped, hwnd, &Region::rect(area(now)));
+    // 重なりに入るのは、大きくする形を測った (guest/movefocus.golden の onto)。
+    let entering = crossed(user, hwnd, target)?;
+    if leaving || !entering.is_empty() && now.size() == target.size() {
         return Err(User32Case::ShrinkShownChild);
     }
     Ok(())

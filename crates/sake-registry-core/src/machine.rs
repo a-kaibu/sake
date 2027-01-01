@@ -8,7 +8,7 @@ use sake_kernel32_core::handles::key::KeyId;
 
 pub(crate) use windows::SESSION_MANAGER;
 
-use crate::tree::{Data, Known, REG_DWORD, Registry, Root, TextKind, Value, units};
+use crate::tree::{Data, Known, REG_DWORD, Registry, Root, TextKind, units};
 
 /// CI の Windows 実機の HKEY_CURRENT_USER\Software の下のキー (動かすたびに見えたものの和)。Microsoft は別に足す。
 const USER_VENDORS: [&str; 8] = ["appdatalow", "ChangeTracker", "Classes", "Google", "Mozilla", "Policies", "RegisteredApplications", "Wow6432Node"];
@@ -105,9 +105,9 @@ fn describe(registry: &mut Registry, machine: KeyId, Processor { vendor, name, h
     let [a, b, c, d, ..] = hertz.div_euclid(1_000_000).to_le_bytes();
     if let Some(node) = registry.node_mut(at) {
         for (label, text) in [("VendorIdentifier", vendor), ("ProcessorNameString", name)] {
-            node.values.push(Value { name: units(label), data: Data::Text(TextKind::Plain, text) });
+            node.values.store(units(label), Data::Text(TextKind::Plain, text));
         }
-        node.values.push(Value { name: units("~MHz"), data: Data::Bytes(REG_DWORD, vec![a, b, c, d]) });
+        node.values.store(units("~MHz"), Data::Bytes(REG_DWORD, vec![a, b, c, d]));
     }
 }
 

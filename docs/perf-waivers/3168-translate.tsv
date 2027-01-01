@@ -103,7 +103,6 @@ headless.optimizing.chunk16	jit.wasm_bytes	118	PR 3168: 周で変わらない表
 heap.optimizing	alloc_bytes [段] 初回呼び出し	74400	PR 3168: 遅延フラグと周の前への持ち出しで、翻訳の段の作業領域と読み込む module が増えた分
 heap.optimizing	allocs [段] 初回呼び出し	9	PR 3168: 周の前への持ち出しと遅延フラグで翻訳の仕事が増えた分
 heap.optimizing	allocs [段] 生成(最適化の段)	11	PR 3168: 周の前への持ち出しと遅延フラグで翻訳の仕事が増えた分
-heap.optimizing	instructions	8067623	PR 3168: フラグの値が要る所で env.flags を呼ぶ形になり、呼び出しと起動時に翻訳する module の分が増えた (翻訳を速くした代わり)
 input.optimizing	alloc_bytes [段] 初回呼び出し	81176	PR 3168: 遅延フラグと周の前への持ち出しで、翻訳の段の作業領域と読み込む module が増えた分
 input.optimizing	alloc_bytes [段] 実行	391	PR 3168: 遅延フラグと周の前への持ち出しで、翻訳の段の作業領域と読み込む module が増えた分
 input.optimizing	alloc_bytes [段] 読み込み(instantiate)	391	PR 3168: 遅延フラグと周の前への持ち出しで、翻訳の段の作業領域と読み込む module が増えた分

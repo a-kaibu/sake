@@ -7,14 +7,15 @@ use sake_save::Save;
 use sake_shader::container::{Chunk, Container};
 use sake_shader::dxbc::assemble;
 use sake_shader::part::{Part, Tag, part, settable, stripped};
-use sake_winapi::args::{DataLength, Flags, Number};
+use sake_winapi::args::{Flags, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{ByteSize, WordOut};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::blob::{EmptyBlob, NewBlob};
 use super::container::{E_FAIL, content, open};
-use super::{BlobAsk, INVALID_CALL, blob_refused};
+use super::{BLOB_HEAD, BlobAsk, INVALID_CALL, blob_refused};
 
 /// S_OK。
 const S_OK: u32 = 0;
@@ -25,14 +26,14 @@ const E_OUTOFMEMORY: u32 = 0x8007_000E;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Giving {
     /// 出力先。
-    out: Va,
+    out: WordOut,
 }
 
 /// 一手の結果。
 type Moved = Result<Step<NewBlob, Giving>, Halt>;
 
 /// `bytes` の ID3DBlob を作って `out` へ書くことを頼む。
-const fn give(bytes: Vec<u8>, out: Va) -> Step<NewBlob, Giving> {
+const fn give(bytes: Vec<u8>, out: WordOut) -> Step<NewBlob, Giving> {
     Step::Ask(NewBlob(bytes), Giving { out })
 }
 
@@ -43,12 +44,12 @@ const fn done(value: u32) -> Moved {
 
 /// 作った ID3DBlob `blob` を出力先へ書いて S_OK。
 fn given(guest: &mut Guest<'_>, Giving { out }: Giving, blob: u32) -> Moved {
-    guest.write(out, &blob.to_le_bytes())?;
+    guest.write(out.at(), &out.encoded(blob))?;
     done(S_OK)
 }
 
 /// 入れ物 `from` の区画 `chunks` と、あれば最後に `added` を入れた新しい入れ物を `out` へ渡す。
-fn give_container(guest: &mut Guest<'_>, from: &Container, chunks: &[Chunk], added: Option<(Tag, Vec<u8>)>, out: Va) -> Moved {
+fn give_container(guest: &mut Guest<'_>, from: &Container, chunks: &[Chunk], added: Option<(Tag, Vec<u8>)>, out: WordOut) -> Moved {
     let mut contents = Vec::new();
     for chunk in chunks {
         contents.push((chunk.tag, content(from, guest, *chunk)?));
@@ -70,7 +71,7 @@ struct Taking {
     /// 旗。
     flags: u32,
     /// 出力先。
-    out: Va,
+    out: WordOut,
 }
 
 /// 入れ物から部品を取り出す。
@@ -78,7 +79,7 @@ struct Taking {
 /// # 契約
 /// - 後: NULL の出力先・立っている旗・壊れた入れ物・知らない番号は D3DERR_INVALIDCALL、検査和の違いと無い部品は E_FAIL で、出力先は元のまま。部品があれば ID3DBlob と S_OK @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)
 fn take_part(guest: &mut Guest<'_>, Taking { data, size, number, flags, out }: Taking) -> Moved {
-    if out.get() == 0 || flags != 0 {
+    if out.at().get() == 0 || flags != 0 {
         return done(INVALID_CALL);
     }
     let container = match open(guest, data, size)? {
@@ -103,7 +104,7 @@ fn take_part(guest: &mut Guest<'_>, Taking { data, size, number, flags, out }: T
 pub struct GetBlobPart;
 
 impl Operation for GetBlobPart {
-    type Args = (Va, DataLength, Number, Flags, Va);
+    type Args = (Va, ByteSize, Number, Flags, WordOut);
     type State<'a> = Guest<'a>;
     type Ask = NewBlob;
     type Next = Giving;
@@ -153,7 +154,7 @@ impl Fixed for DebugInfo {
 pub struct GetPart<P>(core::marker::PhantomData<P>);
 
 impl<P: Fixed> Operation for GetPart<P> {
-    type Args = (Va, DataLength, Va);
+    type Args = (Va, ByteSize, WordOut);
     type State<'a> = Guest<'a>;
     type Ask = NewBlob;
     type Next = Giving;
@@ -173,7 +174,7 @@ impl<P: Fixed> Operation for GetPart<P> {
 pub struct SetBlobPart;
 
 impl Operation for SetBlobPart {
-    type Args = (Va, DataLength, Number, Flags, Va, DataLength, Va);
+    type Args = (Va, ByteSize, Number, Flags, Va, ByteSize, WordOut);
     type State<'a> = Guest<'a>;
     type Ask = NewBlob;
     type Next = Giving;
@@ -182,7 +183,7 @@ impl Operation for SetBlobPart {
     /// - 後: NULL の出力先・立っている旗・置けない番号・NULL か 0 バイトの中身・壊れた入れ物は D3DERR_INVALIDCALL (引数を検査和より先に確かめる)、検査和の違いは E_FAIL で、出力先は元のまま。他は、置く印の区画を全て除いて最後に置いた入れ物と S_OK。残す区画は、同じ印が並べばどれも最初のものの中身になる @test(sake::guests d3dstrip::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)
     fn start(mut guest: Guest<'_>, (data, size, number, flags, added, length, out): Self::Args) -> Moved {
         let Some(tag) = settable(number.0) else { return done(INVALID_CALL) };
-        if out.get() == 0 || flags.0 != 0 || added.get() == 0 || length.0 == 0 {
+        if out.at().get() == 0 || flags.0 != 0 || added.get() == 0 || length.0 == 0 {
             return done(INVALID_CALL);
         }
         let container = match open(&mut guest, data, size.0)? {
@@ -209,7 +210,7 @@ impl Operation for SetBlobPart {
 pub struct StripShader;
 
 impl Operation for StripShader {
-    type Args = (Va, DataLength, Flags, Va);
+    type Args = (Va, ByteSize, Flags, WordOut);
     type State<'a> = Guest<'a>;
     type Ask = NewBlob;
     type Next = Giving;
@@ -217,7 +218,7 @@ impl Operation for StripShader {
     /// # 契約
     /// - 後: NULL の出力先は (引数の中で最初に確かめて) E_FAIL、壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いは E_FAIL で、出力先は元のまま。他は、残る区画を並びのまま入れた入れ物と S_OK @test(sake::guests d3dstrip::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)
     fn start(mut guest: Guest<'_>, (data, size, flags, out): Self::Args) -> Moved {
-        if out.get() == 0 {
+        if out.at().get() == 0 {
             return done(E_FAIL);
         }
         let container = match open(&mut guest, data, size.0)? {
@@ -242,7 +243,7 @@ impl Operation for StripShader {
 pub struct CreateBlob;
 
 impl Operation for CreateBlob {
-    type Args = (DataLength, Va);
+    type Args = (ByteSize, WordOut);
     type State<'a> = Guest<'a>;
     type Ask = EmptyBlob;
     type Next = Giving;
@@ -250,7 +251,11 @@ impl Operation for CreateBlob {
     /// # 契約
     /// - 後: NULL の出力先は D3DERR_INVALIDCALL。取れない大きさは E_OUTOFMEMORY (最後のエラーは ERROR_NOT_ENOUGH_MEMORY、オブジェクトの頭を足してあふれる大きさなら元のまま) で、出力先は元のまま。取れれば参照 1 の ID3DBlob と S_OK で、最後のエラーは変えない @test(sake::guests d3dparts::the_default_host_matches_windows)
     fn start(_: Guest<'_>, (size, out): Self::Args) -> Result<Step<EmptyBlob, Giving>, Halt> {
-        Ok(match blob_refused(BlobAsk { size: size.0, out: out.get() }) {
+        // x64 の SIZE_T は 32 ビットであふれないので、頭を足すと 4 GiB を超える大きさは sake が持てない量として止まる。
+        if !out.is_narrow() && size.0.checked_add(BLOB_HEAD).is_none() {
+            return Err(Halt::Exhausted(kome::Resource::BackingBytes));
+        }
+        Ok(match blob_refused(BlobAsk { size: size.0, out: out.at().get() }) {
             Some(refused) => Step::Done(Answer::new(refused)),
             None => Step::Ask(EmptyBlob(size.0), Giving { out }),
         })
@@ -259,7 +264,7 @@ impl Operation for CreateBlob {
     fn resume(mut guest: Guest<'_>, Giving { out }: Giving, blob: Option<u32>) -> Result<Step<EmptyBlob, Giving>, Halt> {
         Ok(Step::Done(match blob {
             Some(blob) => {
-                guest.write(out, &blob.to_le_bytes())?;
+                guest.write(out.at(), &out.encoded(blob))?;
                 Answer::new(S_OK)
             }
             None => Answer::fail(WinError::NOT_ENOUGH_MEMORY, E_OUTOFMEMORY),

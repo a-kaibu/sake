@@ -185,7 +185,7 @@ mod tests {
         }
         let camera = context.camera();
         let vertex = context.vertex(&camera, [1.0, 2.0, 3.0, 1.0], Primitive::Triangles);
-        assert_eq!((vertex.corner.clip, vertex.corner.color, vertex.corner.eye, vertex.corner.inner, vertex.corner.edge, vertex.back), ([2.0, 4.0, 6.0, 1.0], [0.5; 4], 6.0, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0], false, None));
+        assert_eq!((vertex.corner.clip, vertex.corner.color, vertex.corner.eye, vertex.corner.inner, vertex.corner.edge, vertex.back), ([2.0, 4.0, 6.0, 1.0], [0.5; 4], 6.0, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], false, None));
         assert!(context.vertex(&camera, [0.0; 4], Primitive::TriangleStrip).corner.edge);
         // 光: 倍率 2 の行列では法線は半分になり、GL_NORMALIZE で戻る。裏には拡散光が届かない。
         for cap in [Cap::Lighting, Cap::Light0] {

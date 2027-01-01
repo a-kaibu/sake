@@ -66,3 +66,29 @@ fn window_pixels_match_xvfb() {
     compare(Order::Little, shown);
     compare(Order::Big, shown);
 }
+
+/// ウィンドウに輪郭を描く。子がある間は切り抜きが幾つもの長方形になり、外せば一つになる。
+fn outlined(talk: &mut Talk<'_>) {
+    let [window, child, ink] = built(talk);
+    for id in [window, child] {
+        let request = talk.request(8, 0).u32(id);
+        talk.send(request);
+    }
+    for id in [None, Some(child)] {
+        if let Some(id) = id {
+            let request = talk.request(10, 0).u32(id);
+            talk.send(request);
+        }
+        // 全て内側の形、下や右へはみ出る形、幅の無い形。
+        for (left, top, width, height) in [(3_i16, 3_i16, 20_u16, 12_u16), (5, 25, 10, 30), (45, 5, 30, 10), (26, 2, 0, 0)] {
+            let request = talk.request(67, 0).u32(window).u32(ink).i16(left).i16(top).u16(width).u16(height);
+            step(talk, window, request);
+        }
+    }
+}
+
+#[test]
+fn window_outlines_match_xvfb() {
+    compare(Order::Little, outlined);
+    compare(Order::Big, outlined);
+}

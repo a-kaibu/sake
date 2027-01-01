@@ -29,7 +29,7 @@ pub struct Replayer {
     wall: WallClock,
     /// 記録の開始 ([`Event::Begin`]) が返した、この実行の識別。
     instance: Option<u64>,
-    divergence: Option<Divergence>,
+    divergence: Option<Box<Divergence>>,
 }
 
 impl Replayer {
@@ -48,12 +48,12 @@ impl Replayer {
     /// - 拒む: 食い違いを覚えていればそれ、記録が残っていれば残りの最初の位置 (来なかったやり取り) @test(a_removed_event_is_found)
     /// - 後: 記録を全て同じ順で使い終えた @test(any_recorded_run_replays_the_same)
     /// - 失敗: 何も変えない @test(a_removed_event_is_found)
-    pub fn finish(self) -> Result<(), Divergence> {
+    pub fn finish(self) -> Result<(), Box<Divergence>> {
         if let Some(divergence) = self.divergence {
             return Err(divergence);
         }
         match self.events.get(self.at) {
-            Some(event) => Err(Divergence { index: self.at, expected: Some(event.clone()), got: None }),
+            Some(event) => Err(Box::new(Divergence { index: self.at, expected: Some(event.clone()), got: None })),
             None => Ok(()),
         }
     }
@@ -69,7 +69,7 @@ impl Replayer {
                 Some(event.clone())
             }
             expected => {
-                self.divergence = Some(Divergence { index: self.at, expected: expected.cloned(), got: Some(got()) });
+                self.divergence = Some(Box::new(Divergence { index: self.at, expected: expected.cloned(), got: Some(got()) }));
                 None
             }
         }
@@ -79,7 +79,7 @@ impl Replayer {
     fn diverge(&mut self, got: String) {
         if self.divergence.is_none() {
             let index = self.at.saturating_sub(1);
-            self.divergence = Some(Divergence { index, expected: self.events.get(index).cloned(), got: Some(got) });
+            self.divergence = Some(Box::new(Divergence { index, expected: self.events.get(index).cloned(), got: Some(got) }));
         }
     }
 

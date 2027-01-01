@@ -24,6 +24,8 @@ impl Context {
             0x84e0 => one(word(TEXTURE0.saturating_add(groups.units.active))),
             0x84e1 => one(word(TEXTURE0.saturating_add(u32::try_from(self.arrays.unit).ok()?))),
             0x84e2 => one(count(UNITS)),
+            // GL_MAX_CLIP_PLANES。
+            0xd32 => one(count(groups.clip_planes())),
             // GL_MAX_TEXTURE_COORDS と GL_MAX_TEXTURE_IMAGE_UNITS、頂点の段のものと全ての段を合わせたもの。
             0x8871 if groups.exact => one(count(UNITS)),
             0x8872 | 0x8b4c if groups.exact => one(word(32)),

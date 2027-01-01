@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn seams_step_along_the_line() {
         let window = Window::new(&Viewport { area: Area { x: 0, y: 0, width: 8, height: 8 }, depth: [0.0, 1.0] }, 8);
-        let corner = |x: f32, y: f32, s: f32, fog: f32| Corner { clip: [x, y, 0.0, 1.0], color: [1.0; 4], eye: 0.0, fog, coords: [[s, 0.0, 9.0, 1.0]; 8], inner: [0.0; 6], edge: true };
+        let corner = |x: f32, y: f32, s: f32, fog: f32| Corner { clip: [x, y, 0.0, 1.0], color: [1.0; 4], eye: 0.0, fog, coords: [[s, 0.0, 9.0, 1.0]; 8], inner: [0.0; crate::shape::corner::PLANES], edge: true };
         // 列 4 から 8 へ。初めの画素の中心は端から半画素。
         let seam = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(1.001, 0.0, 4.0, 1.0)], (&window, 0), None, true, [0.0, 2.0, 0.0]);
         assert_eq!([seam.at(4), seam.at(6)].map(|worn| (worn.coords.at, worn.coords.across, worn.left)), [([0.5, 0.0, 1.0], [1.0, 0.0, 0.0], Some(0.125)), ([2.5, 0.0, 1.0], [1.0, 0.0, 0.0], Some(0.625))]);

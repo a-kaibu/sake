@@ -94,6 +94,10 @@ static void state(const char *when, HWND hwnd) {
     put("\r\n");
 }
 
+#ifdef AFTER_MAXIMIZE
+static void AFTER_MAXIMIZE(HWND window, HINSTANCE module);
+#endif
+
 void entry(void) {
     static WNDCLASSA wc;
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -135,6 +139,9 @@ void entry(void) {
     logging = 1;
     drain();
     logging = 0;
+#ifdef AFTER_MAXIMIZE
+    AFTER_MAXIMIZE(window, module);
+#endif
     put("showmax: end\r\n");
     ExitProcess(42);
 }

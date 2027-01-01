@@ -4,6 +4,7 @@ use sake_vector::blit::Composite;
 use sake_vector::effect::Recolor;
 use sake_vector::effect::blends::Blend;
 use sake_vector::effect::neighborhood::{Convolve, Neighborhood};
+use sake_vector::effect::noise::Turbulence;
 use sake_vector::effect::shapes::{Scaling, Warp};
 use sake_vector::effect::spread::{Edge, Spread};
 use sake_vector::effect::tones::Tone;
@@ -63,11 +64,14 @@ pub(super) const SCALE: u128 = 0xD7A5_3479_600C_4EA4_4D0E_3846_9DAF_9369;
 /// CLSID_D2D1Atlas。
 pub(super) const ATLAS: u128 = 0x08F4_4FF1_5424_F0A5_4FE2_FDCF_913E_2BE4;
 
+/// CLSID_D2D1Turbulence。
+pub(super) const TURBULENCE: u128 = 0xC99F_2C73_FDA2_29BA_4AD7_889A_CF2B_B6AE;
+
 impl Effect {
     /// CLSID のエフェクトの、作ったときの値。測っていない CLSID は `None`。
     ///
     /// # 契約
-    /// - 後: Flood は不透明な黒、ColorMatrix は色を変えない行列、Composite は SOURCE_OVER、Crop は切り抜かない、アフィン変換は変えない。縁は透けた黒へ移り、引き方は線形。算術合成は積だけ、彩度は 0.5、透明度は 1、色相の回転は 0 度、Blend は乗算、変換の関数は値を変えず、変換表は {0, 1}、並べる長方形は (0, 0, 100, 100)、縁は端の画素、膨張と収縮は 1x1 の収縮、畳み込みは画を変えない。拡大縮小は 1 倍、切り出しは全体。入力は無し @test(sake_d2d1_core::effects::tests::effects_start_with_their_defaults) @test(sake::guests d2dcompose::the_default_host_matches_windows)
+    /// - 後: Flood は不透明な黒、ColorMatrix は色を変えない行列、Composite は SOURCE_OVER、Crop は切り抜かない、アフィン変換は変えない。縁は透けた黒へ移り、引き方は線形。算術合成は積だけ、彩度は 0.5、透明度は 1、色相の回転は 0 度、Blend は乗算、変換の関数は値を変えず、変換表は {0, 1}、並べる長方形は (0, 0, 100, 100)、縁は端の画素、膨張と収縮は 1x1 の収縮、畳み込みは画を変えない。拡大縮小は 1 倍、切り出しは全体、ノイズは大きさの指定なし。入力は無し @test(sake_d2d1_core::effects::tests::effects_start_with_their_defaults) @test(sake::guests d2dcompose::the_default_host_matches_windows)
     #[must_use]
     pub const fn of(clsid: [u8; 16]) -> Option<Effect> {
         match u128::from_le_bytes(clsid) {
@@ -94,6 +98,7 @@ impl Effect {
             CONVOLVE => Some(Effect::Neighbor { neighborhood: Neighborhood::Convolve(Convolve::IDENTITY), input: 0 }),
             SCALE => Some(Effect::Scale { scaling: Scaling::IDENTITY, nearest: false, hard: false, input: 0 }),
             ATLAS => Some(Effect::Atlas { area: [0, 0, i32::MAX, i32::MAX], input: 0 }),
+            TURBULENCE => Some(Effect::Noise(Turbulence::DEFAULT)),
             _ => None,
         }
     }
