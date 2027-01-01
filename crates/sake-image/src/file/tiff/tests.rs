@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 
 use super::packed::Compression;
+use super::widen::widened;
 use super::{named, read};
 use crate::file::{Color, Container, File, Profiles, Unread, colors};
 use crate::{Depth, Format};
@@ -108,7 +109,7 @@ fn unmeasured_tiffs_are_not_read() {
     let tags: &[(u16, u16, &[u32])] = &[(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8]), (262, 3, &[1])];
     let with = |more: (u16, u16, &'static [u32])| tiff(&[tags, &[more]].concat(), &[1, 2]);
     assert!(read(&tiff(tags, &[1, 2])).is_ok());
-    for file in [with((259, 3, &[7])), with((322, 3, &[8])), with((322, 3, &[16])), with((284, 3, &[2])), with((259, 3, &[5])), b"II*\0\0\0\0\0".to_vec(), b"II*\0\xff\0\0\0".to_vec()] {
+    for file in [with((259, 3, &[7])), with((322, 3, &[8])), with((322, 3, &[16])), with((284, 3, &[3])), with((259, 3, &[5])), b"II*\0\0\0\0\0".to_vec(), b"II*\0\xff\0\0\0".to_vec()] {
         assert_eq!(read(&file), Err(Unread::Unmeasured), "{file:?}");
     }
 }
@@ -144,5 +145,25 @@ proptest! {
         let mut tags: Vec<(u16, u16, &[u32])> = vec![(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8]), (262, 3, &[1])];
         tags.extend(std::iter::repeat_n((tag, 3, &[1_u32][..]), times));
         prop_assert_eq!(read(&tiff(&tags, &[1, 2])).is_ok(), times < 2);
+    }
+}
+
+#[test]
+fn planes_are_woven_into_pixels() {
+    // 幅 2 の RGB。赤、緑、青の面の順の帯。
+    let file = tiff(&[(256, 3, &[2]), (257, 3, &[1]), (258, 3, &[8, 8, 8]), (262, 3, &[2]), (277, 3, &[3]), (278, 3, &[1]), (284, 3, &[2]), (273, 4, &[8, 10, 12])], &[1, 2, 3, 4, 5, 6]);
+    assert_eq!(first_row(&file, 0).2, [5, 3, 1, 6, 4, 2]);
+}
+
+proptest! {
+    #[test]
+    fn two_bit_rows_are_widened(row in proptest::collection::vec(any::<u8>(), 2..4), width in 1_usize..9, scale in prop_oneof![Just(1_u8), Just(5)]) {
+        let wide = widened(&row, width, scale);
+        prop_assert_eq!(wide.len(), (width * 4).div_ceil(8));
+        for at in 0..width {
+            let value = (row[at / 4] >> (6 - 2 * (at % 4))) & 3;
+            let held = (wide[at / 2] >> (4 * (1 - at % 2))) & 0xf;
+            prop_assert_eq!(held, value * scale);
+        }
     }
 }
