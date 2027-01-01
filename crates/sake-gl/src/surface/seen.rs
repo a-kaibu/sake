@@ -28,13 +28,13 @@ impl Seen {
     /// # 契約
     /// - 拒む: 消した DC は測っていないので [`Unmeasured::EndedDc`]
     /// - 後: 選べたら 1。同じ形式をもう一度選んでも 1。DC でなければ ERROR_INVALID_HANDLE、番号の外は ERROR_INVALID_PARAMETER、違う形式を選んだ後は ERROR_INVALID_PIXEL_FORMAT、ウィンドウに描けない形式は ERROR_INVALID_FLAGS、色のビット数の違うビットマップは ERROR_INVALID_FUNCTION で 0。ビットマップに描けない形式は `error` のまま 0 @kani(gl_format_kept) @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests pixfmt::the_default_host_matches_windows)
-        pub fn settle(self, index: u32, error: Option<Refused>) -> Result<(Answer, Option<(Target, Number)>), Unmeasured> {
+        pub fn settle(self, (index, list): (u32, List), error: Option<Refused>) -> Result<(Answer, Option<(Target, Number)>), Unmeasured> {
         let (target, depth, chosen) = match self {
             Seen::NotDc => return Ok((Answer::fail(Refused::InvalidHandle), None)),
             Seen::Ended => return Err(Unmeasured::EndedDc),
             Seen::Live { target, depth, chosen, .. } => (target, depth, chosen),
         };
-        let Some(number) = Number::new(index) else { return Ok((Answer::fail(Refused::InvalidParameter), None)) };
+        let Some(number) = Number::listed(list, index) else { return Ok((Answer::fail(Refused::InvalidParameter), None)) };
         if let Some(chosen) = chosen {
             return Ok((if chosen == number { Answer { value: 1, error } } else { Answer::fail(Refused::InvalidPixelFormat) }, None));
         }
@@ -43,6 +43,7 @@ impl Seen {
             Target::Window(_) | Target::Screen if !format.draws_to_window() => (Answer::fail(Refused::InvalidFlags), None),
             Target::Memory(_) if !format.draws_to_bitmap() => (Answer { value: 0, error }, None),
             Target::Memory(_) if u32::from(format.color.bits()) != depth => (Answer::fail(Refused::InvalidFunction), None),
+            Target::Window(_) | Target::Screen if !number.drawable() => return Err(Unmeasured::UndrawnFormat),
             Target::Window(_) | Target::Screen | Target::Memory(_) => (Answer { value: 1, error }, Some((target, number))),
         })
     }
@@ -107,10 +108,10 @@ impl Seen {
     /// # 契約
     /// - 後: いつも 0。DC でなければ ERROR_INVALID_HANDLE、形式の番号の外と主の面でない番号は ERROR_INVALID_PARAMETER、主の面なら最後のエラーは変えない @kani(gl_layer_planes) @test(sake::guests wglctx::the_default_host_matches_windows)
     #[must_use]
-    pub const fn described(self, index: u32, plane: i32) -> Answer {
+    pub const fn described(self, (index, list): (u32, List), plane: i32) -> Answer {
         match self {
             Seen::NotDc => Answer::fail(Refused::InvalidHandle),
-            Seen::Live { .. } | Seen::Ended if Number::new(index).is_some() && plane == 0 => Answer::quiet(0),
+            Seen::Live { .. } | Seen::Ended if Number::listed(list, index).is_some() && plane == 0 => Answer::quiet(0),
             Seen::Live { .. } | Seen::Ended => Answer::fail(Refused::InvalidParameter),
         }
     }
