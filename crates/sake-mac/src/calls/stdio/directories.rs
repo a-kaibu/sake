@@ -101,7 +101,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// `closedir(directory)`。
     pub(super) fn close_directory(&mut self, block: u64) -> Result<u64, Stop> {
-        let listing = self.libc.listings.remove(self.listing(block)?);
+        let at = self.listing(block)?;
+        let listing = self.libc.listings.remove(at);
         self.files.close(listing.fd)?;
         self.libc.heap.release(listing.block);
         Ok(0)
