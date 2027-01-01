@@ -15,7 +15,7 @@ mod pinned {
     }
 
     fn at(page: u64) -> u64 {
-        BASE + page * PAGE
+        BASE.saturating_add(page.saturating_mul(PAGE))
     }
 
     proptest! {
@@ -26,16 +26,16 @@ mod pinned {
             let mut space = spaces.of(process);
             space.place(&(at(0)..at(3)), read_write(), &[]).unwrap().unwrap();
             space.place(&(at(3)..at(12)), read_write(), &[]).unwrap().unwrap();
-            let range = at(first)..at(first + count);
+            let range = at(first)..at(first.saturating_add(count));
             prop_assert!(space.write(range.start, &[byte]).unwrap());
             let pinned = space.pin(&range).unwrap();
-            prop_assert_eq!(pinned.length(), count * PAGE);
+            prop_assert_eq!(pinned.length(), count.saturating_mul(PAGE));
             space.unmap(&(at(0)..at(12))).unwrap().unwrap();
-            let shown = space.show_pinned(&pinned, &(BASE..BASE + 100 * PAGE)).unwrap().unwrap();
+            let shown = space.show_pinned(&pinned, &(BASE..BASE.saturating_add(PAGE.saturating_mul(100)))).unwrap().unwrap();
             let mut seen = [0];
             prop_assert!(space.read(shown.start, &mut seen).unwrap());
             prop_assert_eq!(seen, [byte]);
-            prop_assert!(space.write(shown.start + count * PAGE - 1, &[byte]).unwrap());
+            prop_assert!(space.write(shown.start.saturating_add(count.saturating_mul(PAGE)).saturating_sub(1), &[byte]).unwrap());
             space.unmap(&shown).unwrap().unwrap();
             spaces.unpin(pinned).unwrap();
             spaces.of(process).finish().unwrap();
@@ -47,16 +47,16 @@ mod pinned {
             let (mut spaces, process) = Spaces::alone(kernel, VecRegion::default(), AddrWidth::Bits32).unwrap();
             let mut space = spaces.of(process);
             space.place(&(at(0)..at(4)), read_write(), &[]).unwrap().unwrap();
-            prop_assert!(space.write(at(skip) + 5, &[byte]).unwrap());
-            let pinned = space.pin(&(at(skip)..at(skip + 1))).unwrap();
+            prop_assert!(space.write(at(skip).saturating_add(5), &[byte]).unwrap());
+            let pinned = space.pin(&(at(skip)..at(skip.saturating_add(1)))).unwrap();
             space.alias(&(at(0)..at(4)), at(20), read_write()).unwrap();
             space.unmap(&(at(0)..at(4))).unwrap().unwrap();
             let mut seen = [0];
-            prop_assert!(space.read(at(20 + skip) + 5, &mut seen).unwrap());
+            prop_assert!(space.read(at(skip.saturating_add(20)).saturating_add(5), &mut seen).unwrap());
             prop_assert_eq!(seen, [byte]);
-            prop_assert!(space.write(at(20 + skip) + 5, &[byte ^ 1]).unwrap());
-            let shown = space.show_pinned(&pinned, &(BASE..BASE + 100 * PAGE)).unwrap().unwrap();
-            prop_assert!(space.read(shown.start + 5, &mut seen).unwrap());
+            prop_assert!(space.write(at(skip.saturating_add(20)).saturating_add(5), &[byte ^ 1]).unwrap());
+            let shown = space.show_pinned(&pinned, &(BASE..BASE.saturating_add(PAGE.saturating_mul(100)))).unwrap().unwrap();
+            prop_assert!(space.read(shown.start.saturating_add(5), &mut seen).unwrap());
             prop_assert_eq!(seen, [byte ^ 1]);
             space.unmap(&shown).unwrap().unwrap();
             spaces.unpin(pinned).unwrap();

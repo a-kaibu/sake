@@ -75,7 +75,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 今のプロセスが固定してよい量。
-    const fn allowance(&self) -> Allowance {
+    pub(in crate::calls) const fn allowance(&self) -> Allowance {
         Allowance { limit: self.process.limits.locked_memory(), privileged: self.identity().superuser() }
     }
 

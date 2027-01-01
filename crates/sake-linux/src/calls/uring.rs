@@ -1,6 +1,7 @@
 //! io_uring_setup(2)・io_uring_enter(2)・io_uring_register(2)。輪の並びと進め方は [`sake_linux_core::uring`]、記述子は
 //! [`sake_files`] が持ち、ここは番号と引数を読んで、要求を行う。
 
+mod buffers;
 mod enter;
 mod perform;
 mod polling;
@@ -85,7 +86,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let ring = Ring::new(setup.layout);
         ring.prepare(&mut Window { space: &mut self.memory.space, number })?;
-        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), waiters: BTreeMap::new(), eventfd: None, files: None });
+        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), waiters: BTreeMap::new(), eventfd: None, files: None, buffers: None, retired: Vec::new(), unlimited: self.allowance().privileged });
         Ok(u64::from(fd.cast_unsigned()))
     }
 

@@ -10,7 +10,7 @@ use sake_cpu::alu::low32;
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Kind};
 use sake_process::space::{page_down, page_up};
-use crate::end::{Case, state};
+use crate::end::Case;
 use crate::errno::Errno;
 use super::limited::{EVERYWHERE, held, is_data};
 use super::{MACHINE_MEMORY, PROT_READ, PROT_WRITE, PROT_EXEC, PROT_SEM, PROT_GROWSDOWN, PROT_GROWSUP, ProcessMemory, no_memory};

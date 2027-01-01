@@ -7,6 +7,10 @@ use super::timeout::{self, TimeoutRequest, Update};
 
 /// `IORING_OP_READV`。
 pub(super) const READ_VECTOR: u8 = 1;
+/// `IORING_OP_READ_FIXED`。
+pub(super) const READ_FIXED: u8 = 4;
+/// `IORING_OP_WRITE_FIXED`。
+pub(super) const WRITE_FIXED: u8 = 5;
 /// `IORING_OP_WRITEV`。
 pub(super) const WRITE_VECTOR: u8 = 2;
 /// `IORING_OP_FSYNC`。
@@ -58,6 +62,24 @@ pub enum Buffer {
         address: u64,
         /// 並びの個数。
         count: u32,
+    },
+    /// 登録したバッファの中の範囲 (`READ_FIXED`・`WRITE_FIXED`)。
+    Fixed {
+        /// 番地。
+        address: u64,
+        /// 長さ。
+        length: u32,
+        /// 登録した表の枠。
+        index: u16,
+    },
+    /// 固定したページの中の範囲。`pin` が `None` なら、範囲はバッファに収まらない (EFAULT)。
+    Pinned {
+        /// 固定の番号。
+        pin: Option<u64>,
+        /// 固定したページの先頭からの位置。
+        offset: u64,
+        /// 長さ。
+        length: u32,
     },
 }
 
@@ -172,6 +194,8 @@ impl Operation {
     #[must_use]
     pub(super) const fn opcode(&self) -> u8 {
         match self {
+            Operation::Transfer { direction: Direction::Read, buffer: Buffer::Fixed { .. } | Buffer::Pinned { .. }, .. } => READ_FIXED,
+            Operation::Transfer { direction: Direction::Write, buffer: Buffer::Fixed { .. } | Buffer::Pinned { .. }, .. } => WRITE_FIXED,
             Operation::Transfer { direction: Direction::Read, buffer: Buffer::One { .. }, .. } => READ,
             Operation::Transfer { direction: Direction::Write, buffer: Buffer::One { .. }, .. } => WRITE,
             Operation::Transfer { direction: Direction::Read, buffer: Buffer::Vector { .. }, .. } => READ_VECTOR,
@@ -244,6 +268,8 @@ pub(super) const fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unp
     let one = Buffer::One { address: entry.address, length: entry.length };
     let vector = Buffer::Vector { address: entry.address, count: entry.length };
     match entry.opcode {
+        READ_FIXED => transfer(entry, Direction::Read, Buffer::Fixed { address: entry.address, length: entry.length, index: entry.buffer_index }),
+        WRITE_FIXED => transfer(entry, Direction::Write, Buffer::Fixed { address: entry.address, length: entry.length, index: entry.buffer_index }),
         READ => transfer(entry, Direction::Read, one),
         WRITE => transfer(entry, Direction::Write, one),
         READ_VECTOR => transfer(entry, Direction::Read, vector),

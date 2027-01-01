@@ -12,6 +12,7 @@ mod poll;
 mod timeout;
 mod timers;
 mod registered;
+mod buffers;
 mod ring;
 mod setup;
 #[cfg(test)]
@@ -26,6 +27,7 @@ pub use self::poll::{Criteria, Poll, Polls, Repoll, Then};
 pub use self::timeout::{TimeoutRequest, Update};
 pub use self::timers::{Instants, Schedule, Timebase, Timer, Timers, Timespec, nanoseconds};
 pub use self::registered::{Asking, Registered, Span, admits};
+pub use self::buffers::{Registration, Vector, Wanted, admits_buffers};
 pub use self::ring::{Ring, Shared, Taken};
 pub use self::setup::{Asked, FEATURES, PARAMETERS, Rejected, Setup, asked, negotiate};
 

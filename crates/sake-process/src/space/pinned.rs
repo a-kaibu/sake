@@ -72,6 +72,11 @@ impl<R: Region> Spaces<R> {
 }
 
 impl<R: Region> Space<'_, R> {
+    /// [`Spaces::unpin`] と同じ。
+    pub fn unpin(&mut self, pinned: Pinned) -> Result<(), Abort> {
+        self.all.unpin(pinned)
+    }
+
     /// 内容を置いてある `range` の内容を固定する。置いていない所があれば `Abort`。
     ///
     /// # 契約
