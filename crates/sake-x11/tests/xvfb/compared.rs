@@ -1,6 +1,7 @@
 //! 比較の台本と補助の集まり。
 
 mod basics;
+mod arcs;
 mod configure;
 mod controls;
 mod measure;
