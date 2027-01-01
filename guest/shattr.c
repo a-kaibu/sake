@@ -1,0 +1,147 @@
+/*
+ * shell32 の SHGetFileInfoA の SHGFI_ATTRIBUTES の縦断シナリオ。
+ *
+ * 自分のディレクトリ si.attr に、拡張子と属性を変えたファイルと、中身を変えたディレクトリを作って尋ねる。SHFILEINFOA は呼ぶ前に
+ * 0xAA で埋め、属性の欄を書く。道筋は書かない。各呼び出しの前に最後のエラーを 0x1234 にする。
+ */
+#include "out.h"
+
+typedef unsigned int UINT;
+
+typedef struct {
+    HANDLE icon;
+    int index;
+    DWORD attributes;
+    char display[260];
+    char type[80];
+} FILEINFO;
+
+IMPORT DWORD WINAPI SHGetFileInfoA(LPCSTR path, DWORD attributes, FILEINFO *info, UINT size, UINT flags);
+IMPORT BOOL WINAPI CreateDirectoryA(LPCSTR name, void *security);
+IMPORT BOOL WINAPI RemoveDirectoryA(LPCSTR name);
+IMPORT BOOL WINAPI DeleteFileA(LPCSTR name);
+IMPORT BOOL WINAPI SetCurrentDirectoryA(LPCSTR name);
+IMPORT void WINAPI SetLastError(DWORD code);
+IMPORT DWORD WINAPI GetLastError(void);
+
+#define MARK 0x1234
+#define USE 0x10u
+#define DISPLAY 0x200u
+#define TYPE 0x400u
+#define ATTRIBUTES 0x800u
+#define NORMAL 0x80u
+#define DIRECTORY 0x10u
+
+
+static FILEINFO info;
+
+static void ask(const char *name, LPCSTR file, DWORD attributes, UINT flags) {
+    unsigned char *bytes = (unsigned char *)&info;
+    DWORD i, value, error;
+    for (i = 0; i < sizeof info; i++) {
+        bytes[i] = 0xAA;
+    }
+    SetLastError(MARK);
+    value = SHGetFileInfoA(file, attributes, &info, sizeof info, flags);
+    error = GetLastError();
+    put(name);
+    put("=");
+    put_hex(value != 0);
+    put(" error=");
+    put_hex(error);
+    if (info.attributes != 0xAAAAAAAAu) {
+        put(" attributes=");
+        put_hex(info.attributes);
+    }
+    put("\r\n");
+}
+
+static void create(const char *name, DWORD attributes) {
+    DWORD written = 0;
+    HANDLE file = CreateFileA(name, 0x40000000u, 0, NULL, 2, 0x80, NULL);
+    WriteFile(file, "x", 1, &written, NULL);
+    CloseHandle(file);
+    SetFileAttributesA(name, attributes);
+}
+
+static const char *const NAMES[] = {
+    "a.txt", "a.exe", "a.dll", "a.zip", "a.lnk", "a.bat", "a.sakeq", "plain", "a.cab", "a.url",
+};
+
+#define COUNT (sizeof NAMES / sizeof *NAMES)
+
+void entry(void) {
+    DWORD i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("shattr: start\r\n");
+    CreateDirectoryA("si.attr", NULL);
+    SetCurrentDirectoryA("si.attr");
+    for (i = 0; i < COUNT; i++) {
+        create(NAMES[i], 0x80);
+    }
+    create("ro.txt", 0x01);
+    create("hid.txt", 0x02);
+    create("sys.txt", 0x04);
+    create("arc.txt", 0x20);
+    create("rohid.txt", 0x03);
+    CreateDirectoryA("empty", NULL);
+    CreateDirectoryA("files", NULL);
+    create("files\\f.txt", 0x80);
+    CreateDirectoryA("subs", NULL);
+    CreateDirectoryA("subs\\inner", NULL);
+    CreateDirectoryA("hidden", NULL);
+    SetFileAttributesA("hidden", 0x02);
+    CreateDirectoryA("rodir", NULL);
+    SetFileAttributesA("rodir", 0x01);
+
+    ask("first", "a.txt", 0, ATTRIBUTES);
+    ask("again", "a.txt", 0, ATTRIBUTES);
+    for (i = 0; i < COUNT; i++) {
+        put(NAMES[i]);
+        ask(" file", NAMES[i], 0, ATTRIBUTES);
+    }
+    ask("read only", "ro.txt", 0, ATTRIBUTES);
+    ask("hidden", "hid.txt", 0, ATTRIBUTES);
+    ask("system", "sys.txt", 0, ATTRIBUTES);
+    ask("archive bit", "arc.txt", 0, ATTRIBUTES);
+    ask("read only hidden", "rohid.txt", 0, ATTRIBUTES);
+    ask("empty directory", "empty", 0, ATTRIBUTES);
+    ask("directory with a file", "files", 0, ATTRIBUTES);
+    ask("directory with a directory", "subs", 0, ATTRIBUTES);
+    ask("hidden directory", "hidden", 0, ATTRIBUTES);
+    ask("read only directory", "rodir", 0, ATTRIBUTES);
+    ask("own directory", ".", 0, ATTRIBUTES);
+    ask("missing", "none.txt", 0, ATTRIBUTES);
+    ask("missing after", "a.txt", 0, ATTRIBUTES);
+    ask("with names", "a.txt", 0, ATTRIBUTES | DISPLAY | TYPE);
+    ask("directory with names", "empty", 0, ATTRIBUTES | DISPLAY);
+    ask("by attributes", "a.txt", 0x80, ATTRIBUTES | USE);
+    ask("by directory attributes", "d", 0x10, ATTRIBUTES | USE);
+    ask("by attributes with names", "a.txt", 0x80, ATTRIBUTES | USE | DISPLAY | TYPE);
+
+    DeleteFileA("files\\f.txt");
+    RemoveDirectoryA("files");
+    RemoveDirectoryA("subs\\inner");
+    RemoveDirectoryA("subs");
+    RemoveDirectoryA("empty");
+    SetFileAttributesA("hidden", 0x80);
+    RemoveDirectoryA("hidden");
+    SetFileAttributesA("rodir", 0x80);
+    RemoveDirectoryA("rodir");
+    for (i = 0; i < COUNT; i++) {
+        DeleteFileA(NAMES[i]);
+    }
+    SetFileAttributesA("ro.txt", 0x80);
+    SetFileAttributesA("hid.txt", 0x80);
+    SetFileAttributesA("sys.txt", 0x80);
+    SetFileAttributesA("rohid.txt", 0x80);
+    DeleteFileA("ro.txt");
+    DeleteFileA("hid.txt");
+    DeleteFileA("sys.txt");
+    DeleteFileA("arc.txt");
+    DeleteFileA("rohid.txt");
+    SetCurrentDirectoryA("..");
+    RemoveDirectoryA("si.attr");
+    put("shattr: done\r\n");
+    ExitProcess(42);
+}
