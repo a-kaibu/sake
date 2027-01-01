@@ -7,6 +7,8 @@ mod writing;
 mod position;
 mod handles;
 mod passing;
+mod unnamed;
+pub use unnamed::Tmpfile;
 pub use self::passing::{Carried, Installed};
 
 use crate::{Answer, Case, Failure, Files, Refusal};
