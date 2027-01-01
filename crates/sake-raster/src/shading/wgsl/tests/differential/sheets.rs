@@ -74,7 +74,7 @@ pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
                 Surfaces::Layers((0..stack).map(|_| (0..count).map(&mut slab).collect()).collect())
             };
             let bytes = noise.iter().copied().take(offset).collect();
-            let texture = Texture { memory: Contents::of(Vec::new()), texels, surfaces, truncates };
+            let texture = Texture { memory: Contents::of(Vec::new()), texels, surfaces, truncates, line: false };
             Sheets { texture, bytes, sampler: Sampler { reduction: Reduction::Weighted, blends, reach, bias, range: [least, most], border, anisotropy: 1 } }
         },
     )
