@@ -142,9 +142,17 @@ impl Server {
                 self.reply(client, PER_MODIFIER, |out| out.zeros(24).raw(&MODIFIERS));
                 Ok(())
             }
+            102 => self.change_keyboard_control(fields),
+            103 => self.get_keyboard_control(client, fields),
+            104 => super::controls::bell(head.data, fields),
+            105 => self.change_pointer_control(fields),
+            106 => self.get_pointer_control(client, fields),
+            107 => self.set_screen_saver(fields),
+            108 => self.get_screen_saver(client, fields),
+            115 => super::controls::force_screen_saver(head.data, fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 58 | 63 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 48 | 50..=52 | 58 | 63 | 68..=69 | 71 | 75 | 77 | 80..=83 | 85..=90 | 92 | 96..=97 | 99..=100 | 109..=114 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }

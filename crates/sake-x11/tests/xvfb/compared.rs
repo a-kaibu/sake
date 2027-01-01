@@ -2,6 +2,7 @@
 
 mod basics;
 mod configure;
+mod controls;
 mod events;
 mod focus;
 mod fonts;
