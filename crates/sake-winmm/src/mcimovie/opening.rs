@@ -1,7 +1,5 @@
 //! 動画の装置を開き、ファイルを読み終えて装置にする。
 
-use sake_winmm_core::movie::motion::Motion;
-use kome::Duration;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Dll, unsupported};
@@ -63,8 +61,7 @@ pub fn settled(ctx: &mut Ctx<'_, '_, Winmm>, Finished { io, file, outcome, data 
     mci::write_number(ctx, API, read.answer, read.id)?;
     let (winmm, core, env) = ctx.parts();
     core.files.finish_reading(file, expected, env.host);
-    let motion = Motion::Stopped { at: Duration::from_nanos(0) };
-    winmm.movies.player = Some(Player { id: read.id, path: read.path, movie: start.clone(), start, motion, format: TimeFormat::default(), ends: TimeFormat::default(), notify: None, stage: None, sounding: false });
+    winmm.movies.player = Some(Device::new(read.id, read.path, start));
     let first = !std::mem::replace(&mut winmm.mci.used, true);
     // x64 の Windows は最初の命令でも 0 を残す (guest/x64mcipause.golden)。
     let error = if first && !ctx.view().is_wide() { WinError::MOD_NOT_FOUND } else { WinError::SUCCESS };

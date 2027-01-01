@@ -5,7 +5,8 @@ use proptest::prelude::*;
 use sake_host::Sound;
 use sake_winapi::args::Hwnd;
 
-use super::{Effect, Effects, Playing, sound, stream};
+use super::{Playing, sound, stream};
+use crate::effect::{Effect, Effects};
 use crate::mci::Notice;
 use crate::unit::Unit;
 use crate::wave::clip::Clip;
