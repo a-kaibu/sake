@@ -1,8 +1,9 @@
 /*
  * SHPathPrepareForWriteA の旗と持ち主の答え。
  *
- * C: の根に spw.d を作り、在る・無い・ファイルの道筋を旗ごとに渡す。戻り値、呼んだ後に在る名前、失敗のときの最後の
- * エラーを書く (呼ぶ前は 0x1234、無い道筋の 3 と 0xEA は機械と実行で変わるので 3 と書く)。持ち主は自分の窓。
+ * C: の根に spw.d を作り、在る・無い・ファイルの道筋を旗ごとに渡す。戻り値、呼んだ後に在る名前、最後のエラーを書く
+ * (呼ぶ前は 0x1234、無い道筋の 3 と 0xEA と 0x12A は機械と実行で変わるので 3 と書く)。持ち主は自分の窓で、持ち主の
+ * ある呼び出しの最後のエラーは実行ごとに違うので書かない。
  */
 #include "out.h"
 
@@ -23,6 +24,7 @@ IMPORT DWORD WINAPI GetLastError(void);
 static const char *const WATCHED[] = {"deep\\sub\\f.txt", "deep\\sub", "deep", "one", "f.txt", "f.txt\\x", "name.ext", "rel"};
 
 static void clean(void) {
+    RemoveDirectoryA("C:\\spw-none");
     DWORD i;
     for (i = 0; i < sizeof WATCHED / sizeof *WATCHED; i++) {
         DeleteFileA(WATCHED[i]);
@@ -48,9 +50,9 @@ static void prepare(const char *name, HANDLE owner, LPCSTR path, DWORD flags) {
     put_hex(flags);
     put("=");
     put_hex(result);
-    if (result != 0) {
+    if (owner == NULL) {
         put(" error=");
-        put_hex(error == MORE_DATA ? 3u : error);
+        put_hex(result != 0 && (error == MORE_DATA || error == 0x12Au) ? 3u : error);
     }
     put(" left=");
     for (i = 0; i < sizeof WATCHED / sizeof *WATCHED; i++) {
@@ -80,6 +82,8 @@ static const struct {
     {"relative", "rel"},
     {"invalid", "C:\\spw.d\\a<b"},
     {"empty", ""},
+    {"drive root", "C:\\"},
+    {"under root", "C:\\spw-none"},
 };
 
 void entry(void) {
