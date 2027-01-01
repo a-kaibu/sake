@@ -15,8 +15,7 @@ use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, western_fit};
 use sake::win::kernel32::file::{self, Started, Unstarted, Writers};
-use sake::win::encoding::Encoding;
-use sake_kernel32::folders::{Named, read_path_in};
+use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake::win::ole32::flow::Spot;
 use sake_ole32::flow;
 use sake::win::state;
@@ -167,7 +166,7 @@ pub(super) fn open_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
     let at = ctx.at();
     let named = {
         let (win, env) = ctx.whole();
-        read_path_in(&mut Ctx::new(win, env, at), api, name.get(), Encoding::Wide)?
+        read_path_in(&mut Ctx::new(win, env, at), api, name.get(), Chars::Wide)?
     };
     match named {
         Named::Path(path) => file::read_whole(ctx, &path, Writers::Refused).map(Ok),

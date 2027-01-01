@@ -46,7 +46,7 @@ impl Exec<'_> {
                 self.shifted(op, lane, a, by)
             }
             Binary::Shuffle(kind, imm) => self.vector(Packed::Shuffle([a, b], shuffle(kind, imm))),
-            Binary::Float(..) | Binary::Resize(_) | Binary::Convert(_) => return None,
+            Binary::Float(..) | Binary::Resize(_) | Binary::Convert(_) | Binary::Sse3(_) => return None,
         })
     }
 

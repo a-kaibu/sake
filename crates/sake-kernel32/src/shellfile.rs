@@ -13,8 +13,7 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use sake::win::encoding::Encoding;
-use crate::folders::{change_path, read_name, read_name_units, refused};
+use crate::folders::{Chars, change_path, read_name, read_name_units, refused};
 use sake::win::kernel32::look::Kind;
 use crate::look::kind_of;
 use crate::names::name_page;
@@ -28,13 +27,13 @@ use crate::relocate::{Pair, copy_pair, move_pair};
 /// - 拒む: NULL の番地と MAX_PATH を超える名前、読めない文字なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 名前の列 (空の名前は含まない)。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests shfileop::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Encoding) -> Result<Result<Vec<Vec<u16>>, Reply>, End>)]
-pub fn read_list(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, list: u32, chars: Encoding) -> Result<Result<Vec<Vec<u16>>, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Result<Vec<Vec<u16>>, Reply>, End>)]
+pub fn read_list(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, list: u32, chars: Chars) -> Result<Result<Vec<Vec<u16>>, Reply>, End> {
     let mut names = Vec::new();
     let mut at = list;
     loop {
         let (units, bytes) = match chars {
-            Encoding::Ansi => {
+            Chars::Ansi => {
                 let here = ctx.at();
                 match read_name(ctx.process(), ctx.env(), here, api, at)? {
                     Ok(text) => {
@@ -44,7 +43,7 @@ pub fn read_list(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, list: u32, 
                     Err(reply) => return Ok(Err(reply)),
                 }
             }
-            Encoding::Wide => match read_name_units(ctx, api, at)? {
+            Chars::Wide => match read_name_units(ctx, api, at)? {
                 Ok(text) => {
                     let units = text.units().to_vec();
                     let bytes = Cells { count: units.len(), width: 2 }.terminated_bytes();

@@ -21,8 +21,7 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::{Kernel32, needs};
-use sake::win::encoding::Encoding;
-use crate::folders::{Named, read_path_in};
+use crate::folders::{Chars, Named, read_path_in};
 use crate::library::Counting;
 use sake::win::kernel32::library::{module_stem, with_extension};
 use sake::win::modules::table_runtime;
@@ -43,8 +42,8 @@ fn split_file(path: &HostPath) -> Option<(HostPath, String)> {
 /// - 拒む: [`read_path_in`] の拒む名前、ASCII でないファイルの名前、同じ名前で別のファイルの DLL が読み込んで
 ///   あるとき、[`advance`] の拒むものなら `End`
 /// - 後: 同じファイルを読み込んであれば数を一つ増やしてその基底 (最後のエラーは変えない)。なければ読み込みを始め、[`advance`] の答え @test(sake::guests loadplug::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Encoding, bool) -> Result<Reply, End>)]
-pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Encoding, altered: bool) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, bool) -> Result<Reply, End>)]
+pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, altered: bool) -> Result<Reply, End> {
     let path = match read_path_in(ctx, api, name, chars)? {
         Named::Path(path) => path,
         Named::Fail(error) => return ctx.fail(error, 0),

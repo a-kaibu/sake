@@ -6,7 +6,7 @@ use crate::stdio::Function;
 ///
 /// (`_exit` は C の `exit`、`__exit` は C の `_exit`。C の `exit` は `atexit` の関数を後に足した順に呼び、stdio の溜めた分を
 /// 書いてから終わる)
-pub const WRAPPERS: [(&[u8], u16); 39] = [
+pub const WRAPPERS: [(&[u8], u16); 44] = [
     (b"_exit", 1),
     (b"__exit", 1),
     (b"_read", 3),
@@ -25,6 +25,11 @@ pub const WRAPPERS: [(&[u8], u16); 39] = [
     (b"_mkdir", 136),
     (b"_rmdir", 137),
     (b"_symlink", 57),
+    (b"_ioctl", 54),
+    (b"_setuid", 23),
+    (b"_setgid", 181),
+    (b"_setgroups", 80),
+    (b"_setpgid", 82),
     (b"_lstat$INODE64", 340),
     (b"_stat$INODE64", 338),
     (b"_fstat$INODE64", 339),
@@ -87,7 +92,7 @@ pub(super) const SORT: &[u8] = b"_qsort";
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 117] = [
+pub(super) const HOSTED: [(&[u8], Function); 124] = [
     (b"_dispatch_semaphore_create", Function::SemaphoreCreate),
     (b"_dispatch_semaphore_signal", Function::SemaphoreSignal),
     (b"_dispatch_semaphore_wait", Function::SemaphoreWait),
@@ -114,6 +119,13 @@ pub(super) const HOSTED: [(&[u8], Function); 117] = [
     (b"_dirfd", Function::Dirfd),
     (b"_closedir", Function::Closedir),
     (b"_getcwd", Function::Getcwd),
+    (b"_uname", Function::Uname),
+    (b"_gethostname", Function::Gethostname),
+    (b"__dyld_image_count", Function::ImageCount),
+    (b"__dyld_get_image_header", Function::ImageHeader),
+    (b"__dyld_get_image_name", Function::ImageName),
+    (b"__dyld_get_image_vmaddr_slide", Function::ImageSlide),
+    (b"_dlsym", Function::Dlsym),
     (b"_signal", Function::Signal),
     (b"_pthread_sigmask", Function::ThreadMask),
     (b"_printf", Function::Printf),

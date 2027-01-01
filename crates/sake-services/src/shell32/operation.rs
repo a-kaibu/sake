@@ -9,7 +9,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::encoding::Encoding;
+use sake_kernel32::folders::Chars;
 use sake_kernel32::shellfile;
 use sake_shell32_core::fileop::layout::{field, layout, pointer};
 use sake_shell32_core::fileop::{Flags, Function, Question};
@@ -65,7 +65,7 @@ const MOVE_INTO_ITSELF: u32 = 0x85;
 /// - 失敗: 変えうる ctx — 途中まで操作して止まる
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (FileOpAt,)) -> Result<Reply, End>)]
 fn sh_file_operation_a(ctx: &mut Ctx<'_, '_, Shell32>, (operation,): (FileOpAt,)) -> Result<Reply, End> {
-    operate(ctx, "SHFileOperationA", operation, Encoding::Ansi)
+    operate(ctx, "SHFileOperationA", operation, Chars::Ansi)
 }
 
 /// `SHFileOperationW(操作)` (名前は UTF-16)。
@@ -76,7 +76,7 @@ fn sh_file_operation_a(ctx: &mut Ctx<'_, '_, Shell32>, (operation,): (FileOpAt,)
 /// - 失敗: 変えうる ctx — 途中まで操作して止まる
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (FileOpAt,)) -> Result<Reply, End>)]
 fn sh_file_operation_w(ctx: &mut Ctx<'_, '_, Shell32>, (operation,): (FileOpAt,)) -> Result<Reply, End> {
-    operate(ctx, "SHFileOperationW", operation, Encoding::Wide)
+    operate(ctx, "SHFileOperationW", operation, Chars::Wide)
 }
 
 /// 読んだ操作を行い、戻り値を返す。
@@ -87,8 +87,8 @@ fn sh_file_operation_w(ctx: &mut Ctx<'_, '_, Shell32>, (operation,): (FileOpAt,)
 ///   mappings を避けて作った名前の対応表か 0 にし、最後のエラーを 0 にして操作の番号を返す
 ///   @test(sake::guests shfileop2::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 途中まで操作して止まる
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, FileOpAt, Encoding) -> Result<Reply, End>)]
-fn operate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, operation: FileOpAt, chars: Encoding) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, FileOpAt, Chars) -> Result<Reply, End>)]
+fn operate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, operation: FileOpAt, chars: Chars) -> Result<Reply, End> {
     let (word, layout) = (operation.width(), layout(operation.width()));
     let mut bytes = vec![0u8; layout.size];
     abi::read_into(ctx.process(), ctx.env(), operation.at(), &mut bytes).or_unsupported(api, Shell32Case::UnreadableFileOperation)?;

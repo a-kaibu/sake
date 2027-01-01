@@ -15,7 +15,7 @@ use sake_advapi32_core::inherit::Node;
 use sake_core::end::Broken;
 use sake_host::{Change, FoldedPath, HostPath, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::portable::SecurityIn;
@@ -162,14 +162,14 @@ pub fn change_path(state: &mut dyn Changing, path: &HostPath, change: Change) ->
 ///
 /// # Errors
 /// [`read_path`] と [`change_path`] の拒むもの。
-pub fn change_name(state: &mut dyn Changing, name: Va, chars: Encoding, change: Change) -> Result<Answer, Halt> {
+pub fn change_name(state: &mut dyn Changing, name: Va, chars: Chars, change: Change) -> Result<Answer, Halt> {
     match read_path(state, name, chars)? {
         Ok((path, _)) => change_path(state, &path, change),
         Err(error) => Ok(Answer::fail(error, FALSE)),
     }
 }
 
-fn create(state: &mut dyn Changing, chars: Encoding, (name, security): (Va, SecurityIn)) -> Result<Answer, Halt> {
+fn create(state: &mut dyn Changing, chars: Chars, (name, security): (Va, SecurityIn)) -> Result<Answer, Halt> {
     plain_security(state.guest(), security)?;
     change_name(state, name, chars, Change::CreateDirectory)
 }
@@ -179,7 +179,7 @@ fn create(state: &mut dyn Changing, chars: Encoding, (name, security): (Va, Secu
 /// # Errors
 /// [`plain_security`] と [`change_name`] の拒むもの。
 pub fn create_directory_a(state: &mut dyn Changing, args: (Va, SecurityIn)) -> Result<Answer, Halt> {
-    create(state, Encoding::Ansi, args)
+    create(state, Chars::Ansi, args)
 }
 
 /// `CreateDirectoryW`: UTF-16 の名前の [`create_directory_a`]。
@@ -187,7 +187,7 @@ pub fn create_directory_a(state: &mut dyn Changing, args: (Va, SecurityIn)) -> R
 /// # Errors
 /// [`create_directory_a`] と同じ。
 pub fn create_directory_w(state: &mut dyn Changing, args: (Va, SecurityIn)) -> Result<Answer, Halt> {
-    create(state, Encoding::Wide, args)
+    create(state, Chars::Wide, args)
 }
 
 /// `RemoveDirectoryA`。
@@ -195,7 +195,7 @@ pub fn create_directory_w(state: &mut dyn Changing, args: (Va, SecurityIn)) -> R
 /// # Errors
 /// [`change_name`] の拒むもの。
 pub fn remove_directory_a(state: &mut dyn Changing, (name,): (Va,)) -> Result<Answer, Halt> {
-    change_name(state, name, Encoding::Ansi, Change::RemoveDirectory)
+    change_name(state, name, Chars::Ansi, Change::RemoveDirectory)
 }
 
 /// `RemoveDirectoryW`。
@@ -203,7 +203,7 @@ pub fn remove_directory_a(state: &mut dyn Changing, (name,): (Va,)) -> Result<An
 /// # Errors
 /// [`change_name`] の拒むもの。
 pub fn remove_directory_w(state: &mut dyn Changing, (name,): (Va,)) -> Result<Answer, Halt> {
-    change_name(state, name, Encoding::Wide, Change::RemoveDirectory)
+    change_name(state, name, Chars::Wide, Change::RemoveDirectory)
 }
 
 /// `DeleteFileA`。
@@ -211,7 +211,7 @@ pub fn remove_directory_w(state: &mut dyn Changing, (name,): (Va,)) -> Result<An
 /// # Errors
 /// [`change_name`] の拒むもの。
 pub fn delete_file_a(state: &mut dyn Changing, (name,): (Va,)) -> Result<Answer, Halt> {
-    change_name(state, name, Encoding::Ansi, Change::RemoveFile)
+    change_name(state, name, Chars::Ansi, Change::RemoveFile)
 }
 
 /// `DeleteFileW`。
@@ -219,5 +219,5 @@ pub fn delete_file_a(state: &mut dyn Changing, (name,): (Va,)) -> Result<Answer,
 /// # Errors
 /// [`change_name`] の拒むもの。
 pub fn delete_file_w(state: &mut dyn Changing, (name,): (Va,)) -> Result<Answer, Halt> {
-    change_name(state, name, Encoding::Wide, Change::RemoveFile)
+    change_name(state, name, Chars::Wide, Change::RemoveFile)
 }

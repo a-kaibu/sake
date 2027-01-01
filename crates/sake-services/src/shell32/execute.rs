@@ -34,8 +34,7 @@ use sake::win::kernel32::child::shell::{Answer as Written, MISSING_INSTANCE, UNA
 use sake::win::kernel32::child::Given;
 use sake::win::kernel32::look::Kind;
 use sake_kernel32::child::{Shown, shell_launch, system_dirs};
-use sake::win::encoding::Encoding;
-use sake_kernel32::folders::read_text;
+use sake_kernel32::folders::{Chars, read_text};
 use sake_kernel32::shellfile::{current, look, resolve_from};
 use sake_shell32_core::execute::info::Mask;
 use sake_shell32_core::execute::{Program, Reach, Verb, command_line, info, program_of, shown, verb_of};
@@ -58,7 +57,7 @@ const MAX_PARAMETERS: usize = 32_767;
 #[derive(Clone, Copy, Debug)]
 struct Asked {
     answer: Answer,
-    chars: Encoding,
+    chars: Chars,
     verb: u32,
     file: u32,
     parameters: u32,
@@ -86,14 +85,14 @@ enum Outcome {
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Handle, Va, Va, Va, Va, Number)) -> Result<Reply, End>)]
 fn shell_execute_a(ctx: &mut Ctx<'_, '_, Shell32>, (_window, verb, file, parameters, directory, show): (Handle, Va, Va, Va, Va, Number)) -> Result<Reply, End> {
-    let asked = Asked { answer: Answer::Instance, chars: Encoding::Ansi, verb: verb.get(), file: file.get(), parameters: parameters.get(), directory: directory.get(), show: show.0, expands: false };
+    let asked = Asked { answer: Answer::Instance, chars: Chars::Ansi, verb: verb.get(), file: file.get(), parameters: parameters.get(), directory: directory.get(), show: show.0, expands: false };
     instance(ctx, asked)
 }
 
 /// `ShellExecuteW`。`ShellExecuteA` と同じで、文字列は UTF-16。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Handle, Va, Va, Va, Va, Number)) -> Result<Reply, End>)]
 fn shell_execute_w(ctx: &mut Ctx<'_, '_, Shell32>, (_window, verb, file, parameters, directory, show): (Handle, Va, Va, Va, Va, Number)) -> Result<Reply, End> {
-    let asked = Asked { answer: Answer::InstanceWide, chars: Encoding::Wide, verb: verb.get(), file: file.get(), parameters: parameters.get(), directory: directory.get(), show: show.0, expands: false };
+    let asked = Asked { answer: Answer::InstanceWide, chars: Chars::Wide, verb: verb.get(), file: file.get(), parameters: parameters.get(), directory: directory.get(), show: show.0, expands: false };
     instance(ctx, asked)
 }
 
@@ -116,21 +115,21 @@ fn instance(ctx: &mut Ctx<'_, '_, Shell32>, asked: Asked) -> Result<Reply, End> 
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (ShellExecuteAt,)) -> Result<Reply, End>)]
 fn shell_execute_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (ShellExecuteAt,)) -> Result<Reply, End> {
-    extended(ctx, info, Encoding::Ansi)
+    extended(ctx, info, Chars::Ansi)
 }
 
 /// `ShellExecuteExW`。`ShellExecuteExA` と同じで、文字列は UTF-16。
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (ShellExecuteAt,)) -> Result<Reply, End>)]
 fn shell_execute_ex_w(ctx: &mut Ctx<'_, '_, Shell32>, (info,): (ShellExecuteAt,)) -> Result<Reply, End> {
-    extended(ctx, info, Encoding::Wide)
+    extended(ctx, info, Chars::Wide)
 }
 
 /// `ShellExecuteEx` の A 版と W 版の本体。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, ShellExecuteAt, Encoding) -> Result<Reply, End>)]
-fn extended(ctx: &mut Ctx<'_, '_, Shell32>, info: ShellExecuteAt, chars: Encoding) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, ShellExecuteAt, Chars) -> Result<Reply, End>)]
+fn extended(ctx: &mut Ctx<'_, '_, Shell32>, info: ShellExecuteAt, chars: Chars) -> Result<Reply, End> {
     let api = match chars {
-        Encoding::Ansi => "ShellExecuteExA",
-        Encoding::Wide => "ShellExecuteExW",
+        Chars::Ansi => "ShellExecuteExA",
+        Chars::Wide => "ShellExecuteExW",
     };
     let word = info.width();
     let mut bytes = vec![0u8; sake_num::host_len(info::size(word))];
@@ -145,8 +144,8 @@ fn extended(ctx: &mut Ctx<'_, '_, Shell32>, info: ShellExecuteAt, chars: Encodin
     let info::Info { mask, verb, file, parameters, directory, show } = fields;
     let given = Given { process: mask.keeps_process(), pending: mask.pending() };
     let answer = match chars {
-        Encoding::Ansi => Answer::Shell(info, given),
-        Encoding::Wide => Answer::ShellWide(info, given),
+        Chars::Ansi => Answer::Shell(info, given),
+        Chars::Wide => Answer::ShellWide(info, given),
     };
     let asked = Asked { answer, chars, verb, file, parameters, directory, show, expands: mask.expands() };
     match execute(ctx, asked, true)? {
@@ -266,8 +265,8 @@ fn found(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, program: &Program, d
 }
 
 /// 番地 `at` の文字列 (MAX_PATH まで)。NULL なら `None`、読めなければ access violation の答え。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, Encoding) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
-fn text_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, at: u32, chars: Encoding) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, Chars) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
+fn text_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, at: u32, chars: Chars) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
     if at == 0 {
         return Ok(Ok(None));
     }
@@ -275,19 +274,19 @@ fn text_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, at: u32, chars: En
 }
 
 /// 番地 `at` の引数 (NULL なら空)。
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, Encoding) -> Result<Vec<u16>, End>)]
-fn parameters_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, at: u32, chars: Encoding) -> Result<Vec<u16>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, Chars) -> Result<Vec<u16>, End>)]
+fn parameters_of(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, at: u32, chars: Chars) -> Result<Vec<u16>, End> {
     if at == 0 {
         return Ok(Vec::new());
     }
     let too_long = unsupported(api, Shell32Case::UnreadableExecuteText);
     match chars {
-        Encoding::Ansi => {
+        Chars::Ansi => {
             let text = abi::read_name(ctx.process(), ctx.env(), Va::new(at), MAX_PARAMETERS, too_long).or_unsupported(api, Shell32Case::UnreadableExecuteText)?;
             let code_page = ctx.core().code_page;
             sake::win::kernel32::codepage::wide(&text, code_page).ok_or(unsupported(api, Shell32Case::UnreadableExecuteText))
         }
-        Encoding::Wide => {
+        Chars::Wide => {
             let text = abi::read_wide(ctx.process(), ctx.env(), Va::new(at), MAX_PARAMETERS).or_unsupported(api, Shell32Case::UnreadableExecuteText)?;
             Ok(text.ok_or(too_long)?.units().to_vec())
         }

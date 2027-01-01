@@ -58,7 +58,7 @@ fn cut_sections_answer_as_windows() {
         Fault::Short => "0x88982f72",
         Fault::Range => "0x88982f05",
         Fault::Argument => "0x80070057",
-        Fault::Unknown | Fault::Header | Fault::Empty | Fault::Pixels | Fault::Nothing | Fault::Overflow | Fault::Memory | Fault::MetadataHeader | Fault::MetadataShape | Fault::Failed | Fault::Interface => panic!("{fault:?}"),
+        Fault::Unknown | Fault::Header | Fault::Empty | Fault::Pixels | Fault::Nothing | Fault::Overflow | Fault::Memory | Fault::Buffer | Fault::MetadataHeader | Fault::MetadataShape | Fault::Failed | Fault::Interface => panic!("{fault:?}"),
     };
     let head = b"GIF89a\x01\0\x01\0\xf0\x01\x02\x01\x02\x03\x04\x05\x06".as_slice();
     let shot = b",\0\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0".as_slice();

@@ -48,12 +48,22 @@ fn dwfall_table(guest: &Path, out: &Path) -> Done {
     write(out, "dwfall_table.rs", &source)
 }
 
+/// IDWriteGdiInterop の GDI の名前の表 (機械ごと)。
+fn dwgdi_table(guest: &Path, out: &Path) -> Done {
+    let mut source = String::new();
+    for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
+        let golden = format!("dwgdiname.{extension}");
+        source.push_str(&of(&golden, dwgdi::generate(machine, &read(&guest.join(&golden))?))?);
+    }
+    write(out, "dwgdi_table.rs", &source)
+}
+
 fn main() -> Done {
     let (guest, out) = places()?;
     dwfonts_table(&guest, &out)?;
     dwfall_table(&guest, &out)?;
     write(&out, "dwcover_table.rs", &dwcover::generate(&read(&guest.join("dwcover.golden"))?)?)?;
-    write(&out, "dwgdi_table.rs", &dwgdi::generate(&read(&guest.join("dwgdiname.golden"))?)?)?;
+    dwgdi_table(&guest, &out)?;
     for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
         let golden = format!("dwjustset.{extension}");
         let stretches = of(&golden, stretch::generate(&read(&guest.join(&golden))?))?;

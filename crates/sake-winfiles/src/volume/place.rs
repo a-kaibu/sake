@@ -11,7 +11,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
-use super::{Encoding, Kind, Volumes, read_text};
+use super::{Chars, Kind, Volumes, read_text};
 use crate::path::{BACKSLASH, COLON, DOT, Ending, PathError, QUESTION, SPACE, resolve_wide, separator};
 
 /// 名前の指すもの。
@@ -153,7 +153,7 @@ const fn root_of(drive: u16) -> Target {
 /// # 契約
 /// - 拒む: 測っていない形、`read_text` と `resolve_wide` の扱わない名前。記憶域の失敗は [`Halt::Storage`]
 /// - 後: [`spelling`] で決まるもの、またはファイルの名前として解いて記憶域に在るもの。読めなければ access violation @test(sake::guests volinfo::the_default_host_matches_windows) @test(sake::guests fileattr::the_default_host_matches_windows)
-pub(super) fn look(state: &mut dyn Volumes, root: Va, chars: Encoding) -> Result<Place, Halt> {
+pub(super) fn look(state: &mut dyn Volumes, root: Va, chars: Chars) -> Result<Place, Halt> {
     if root.get() == 0 {
         return Ok(Place { target: Target::Root, closed: true });
     }

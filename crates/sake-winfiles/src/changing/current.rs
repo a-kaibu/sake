@@ -2,7 +2,7 @@
 
 use sake_host::{HostPath, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
@@ -62,7 +62,7 @@ pub fn set_current_directory_a(state: &mut dyn Changing, (name,): (Va,)) -> Resu
 /// # Errors
 /// [`read_path`] と [`move_to`] の拒むもの。
 pub fn set_current_directory_w(state: &mut dyn Changing, (name,): (Va,)) -> Result<Answer, Halt> {
-    match read_path(state, name, Encoding::Wide)? {
+    match read_path(state, name, Chars::Wide)? {
         Ok((path, _)) => move_to(state, path),
         Err(error) => Ok(Answer::fail(wide_directory_error(error), FALSE)),
     }

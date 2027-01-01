@@ -16,7 +16,7 @@ use sake::win::step;
 use sake::win::kernel32::pipe::naming::pipe_key;
 use sake::guest::Va;
 use sake::win::args::Millis;
-use sake::win::encoding::Encoding;
+use crate::folders::Chars;
 use sake::win::kernel32::ports::signal_of;
 use sake::win::kernel32::wait::deadline_after;
 use sake::win::kernel32::pipe::waits::Waiter;
@@ -35,7 +35,7 @@ const BAD_PATHNAME: WinError = WinError::code::<161>();
 /// - 失敗: 変えうる ctx — [`wait_named_pipe`] に従う
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Millis)) -> Result<Reply, End>)]
 fn wait_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Millis)) -> Result<Reply, End> {
-    wait_named_pipe(ctx, "WaitNamedPipeA", Encoding::Ansi, args)
+    wait_named_pipe(ctx, "WaitNamedPipeA", Chars::Ansi, args)
 }
 
 /// `WaitNamedPipeW(名前, 待つミリ秒)`。
@@ -46,7 +46,7 @@ fn wait_named_pipe_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Millis)) -> Res
 /// - 失敗: 変えうる ctx — [`wait_named_pipe`] に従う
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Millis)) -> Result<Reply, End>)]
 fn wait_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Millis)) -> Result<Reply, End> {
-    wait_named_pipe(ctx, "WaitNamedPipeW", Encoding::Wide, args)
+    wait_named_pipe(ctx, "WaitNamedPipeW", Chars::Wide, args)
 }
 
 /// A 版か W 版の WaitNamedPipe。
@@ -55,8 +55,8 @@ fn wait_named_pipe_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Millis)) -> Res
 /// - 拒む: NULL の名前と、[`read`] の拒む名前は `Unsupported`。待ちを始められなければ `End`
 /// - 後: 空きがあれば TRUE (最後のエラーは変えない)。無ければ `millis` ミリ秒 (0 なら最初のパイプの決めた時間、INFINITE ならいつまでも) まで待ち、空けば TRUE、時間が過ぎれば ERROR_SEM_TIMEOUT、名前が無いか無くなれば ERROR_FILE_NOT_FOUND で FALSE。`\\.\pipe\` と `\\localhost\pipe\` は ERROR_INVALID_PARAMETER、パイプの下でない名前は ERROR_BAD_PATHNAME で FALSE @test(sake::guests npopen::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 待ちを始めた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Encoding, (Va, Millis)) -> Result<Reply, End>)]
-fn wait_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, (name, millis): (Va, Millis)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Millis)) -> Result<Reply, End>)]
+fn wait_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, millis): (Va, Millis)) -> Result<Reply, End> {
     let units = match read_units(ctx, name, chars) {
         Ok(units) => units,
         Err(halt) => return step::halted(api, ctx.at(), halt),

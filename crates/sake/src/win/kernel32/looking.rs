@@ -1,7 +1,7 @@
 //! 名前を調べる処理 ([`sake_winfiles::looking`]) の触る所を、実行の文脈で与える。
 
 use sake_host::{Create, OpenHow, StorageError};
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::pipe::naming as pipes;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -22,7 +22,7 @@ pub fn looking<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Looking {
 }
 
 impl Looking for Ctx<'_, '_, Kernel32> {
-    fn pipe_attributes(&mut self, name: Va, chars: Encoding) -> Result<Option<Result<u32, WinError>>, Halt> {
+    fn pipe_attributes(&mut self, name: Va, chars: Chars) -> Result<Option<Result<u32, WinError>>, Halt> {
         pipes::open::look(self, name, chars)
     }
 }

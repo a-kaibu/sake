@@ -7,8 +7,7 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3dx9::cases::D3dx9Case;
 use sake::win::ctx::Ctx;
-use sake::win::encoding::Encoding;
-use sake_kernel32::folders::{Named, read_path_in};
+use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake::svc::files::FileKey;
 use crate::d3dcompiler::blob;
 
@@ -48,8 +47,8 @@ pub(super) fn floats(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str) -> Result<
 /// # 契約
 /// - 拒む: kernel32 の `read_path_in` の拒むものなら `End`
 /// - 後: kernel32 の `read_path_in` の答え @test(sake::guests d3dximage::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, Va, Encoding) -> Result<Named, End>)]
-pub(super) fn named_path(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, name: Va, chars: Encoding) -> Result<Named, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, Va, Chars) -> Result<Named, End>)]
+pub(super) fn named_path(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, name: Va, chars: Chars) -> Result<Named, End> {
     read_path_in(&mut ctx.base(), api, name.get(), chars)
 }
 

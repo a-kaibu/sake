@@ -10,7 +10,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::args::{Ansi, Flags, Hwnd, TextIn};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -56,7 +56,7 @@ pub fn sh_path_prepare_for_write_a(state: &mut dyn Shell, (owner, site, path, fl
     if owner.0 != 0 || site.get() != 0 || flags.0 != 0 {
         return Err(refused(case));
     }
-    let found = refuse_fault(look(state.files(), path.va(), Encoding::Ansi), case)?.map(|seen| seen.kind);
+    let found = refuse_fault(look(state.files(), path.va(), Chars::Ansi), case)?.map(|seen| seen.kind);
     let known = state.known();
     let (value, error) = answer(found, !known.path_prepared).ok_or_else(|| refused(case))?;
     known.path_prepared = true;

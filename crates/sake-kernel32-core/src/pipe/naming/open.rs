@@ -9,7 +9,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::{Naming, names::Place, names::place, overlong, read_units};
 use crate::cases::Kernel32Case;
 use crate::error::WinError;
-use sake_winapi::encoding::Encoding;
+use crate::files::chars::Chars;
 use crate::files::name::separator;
 use crate::pipe::flow;
 use crate::pipe::make::{OVERLAPPED, tells_existing};
@@ -22,9 +22,9 @@ const MEASURED_FLAGS: u32 = 0x0200_0000 | 0x001F_0000 | 0x80;
 const NORMAL: u32 = 0x80;
 
 /// 名前の引数 `name` が二つの区切りで始まるか (装置と他の計算機の名前)。読めない番地は偽。
-fn doubled<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, name: Va, chars: Encoding) -> Result<bool, Halt> {
+fn doubled<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, name: Va, chars: Chars) -> Result<bool, Halt> {
     let mut head = [0; 4];
-    let wide = chars == Encoding::Wide;
+    let wide = chars == Chars::Wide;
     let Some(read) = head.get_mut(..if wide { 4 } else { 2 }) else { return Ok(false) };
     match state.guest().read_into(name, read) {
         Ok(()) => {}
@@ -39,7 +39,7 @@ fn doubled<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, name: Va,
 /// 名前の引数 `name` がパイプの名前ならその名前。
 ///
 /// `\\.\pipe\` か `\\localhost\pipe\` の下ならその名前 (259 より長く `\\?\` でなければ ERROR_PATH_NOT_FOUND)、他は `None`。
-fn piped<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, name: Va, chars: Encoding) -> Result<Option<Result<N, WinError>>, Halt> {
+fn piped<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, name: Va, chars: Chars) -> Result<Option<Result<N, WinError>>, Halt> {
     if !doubled(state, name, chars)? {
         return Ok(None);
     }
@@ -77,7 +77,7 @@ pub struct PipeOpen {
 ///
 /// # 契約
 /// - 後: パイプの名前だけを開く @test(a_pipe_name_opens_a_waiting_server)
-pub fn open<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, chars: Encoding, asked: PipeOpen) -> Result<Option<Answer>, Halt> {
+pub fn open<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, chars: Chars, asked: PipeOpen) -> Result<Option<Answer>, Halt> {
     let failed = |error| Ok(Some(Answer::fail(error, INVALID_HANDLE_VALUE)));
     let name = match piped(state, asked.name, chars)? {
         Some(Ok(name)) => name,
@@ -117,7 +117,7 @@ pub fn open<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, chars: E
 ///
 /// # 契約
 /// - 後: 読めない名前は `None` (ファイルの名前として読むときに答える) @test(a_pipe_name_opens_a_waiting_server)
-pub fn look<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, name: Va, chars: Encoding) -> Result<Option<Result<u32, WinError>>, Halt> {
+pub fn look<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, name: Va, chars: Chars) -> Result<Option<Result<u32, WinError>>, Halt> {
     let name = match piped(state, name, chars) {
         Ok(Some(Ok(name))) => name,
         Ok(Some(Err(error))) => return Ok(Some(Err(error))),

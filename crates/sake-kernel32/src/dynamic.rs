@@ -38,11 +38,11 @@ use sake::win::{Reply, Windows, abi, state};
 use sake::win::abi::Guest;
 use sake::win::handles::Handle;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::folders::read_name as read_file_name;
+use crate::folders::{Chars, read_name as read_file_name};
 use crate::names::name_page;
 use sake::win::kernel32::path::{PathError, resolve};
 use sake::host::{Create, OpenHow, StorageError};
-use sake::win::{encoding::Encoding, error::WinError};
+use sake::win::error::WinError;
 use sake::win::kernel32::library::{compared, module_file, module_stem, served};
 use crate::library::read_wide_name;
 use sake::end::End;
@@ -229,7 +229,7 @@ fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> R
 /// - 後: `C:\Windows\system32\` の下の表に無い DLL は NULL と ERROR_MOD_NOT_FOUND。読み込んだゲストの DLL と実行ファイルはその基底、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (最後のエラーは [`needs::left_by_load`] のとおり)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn load_library_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
-    load(ctx, "LoadLibraryA", name.get(), Encoding::Ansi, false)
+    load(ctx, "LoadLibraryA", name.get(), Chars::Ansi, false)
 }
 
 /// `LoadLibraryA` と同じく、名前を UTF-16 で受ける。
@@ -240,7 +240,7 @@ fn load_library_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Rep
 /// - 失敗: 変えうる ctx — [`load`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn load_library_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
-    load(ctx, "LoadLibraryW", name.get(), Encoding::Wide, false)
+    load(ctx, "LoadLibraryW", name.get(), Chars::Wide, false)
 }
 
 /// LOAD_WITH_ALTERED_SEARCH_PATH
@@ -261,8 +261,8 @@ fn load_library_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
         return Err(unsupported(API, Kernel32Case::NonzeroReservedArg));
     }
     match flags.0 {
-        0 => load(ctx, API, name.get(), Encoding::Ansi, false),
-        LOAD_WITH_ALTERED_SEARCH_PATH => load(ctx, API, name.get(), Encoding::Ansi, true),
+        0 => load(ctx, API, name.get(), Chars::Ansi, false),
+        LOAD_WITH_ALTERED_SEARCH_PATH => load(ctx, API, name.get(), Chars::Ansi, true),
         LOAD_LIBRARY_AS_DATAFILE => data_file(ctx, name.get()),
         _ => Err(unsupported(API, Kernel32Case::OtherLoadFlags)),
     }
@@ -290,8 +290,8 @@ fn load_library_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, file, flags): (Va, 
     };
     if text.contains(['\\', '/']) {
         return match flags.0 {
-            0 => load(ctx, API, name.get(), Encoding::Wide, false),
-            LOAD_WITH_ALTERED_SEARCH_PATH => load(ctx, API, name.get(), Encoding::Wide, true),
+            0 => load(ctx, API, name.get(), Chars::Wide, false),
+            LOAD_WITH_ALTERED_SEARCH_PATH => load(ctx, API, name.get(), Chars::Wide, true),
             _ => Err(unsupported(API, Kernel32Case::NameWithPath)),
         };
     }
@@ -390,14 +390,14 @@ fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str
 /// # 契約
 /// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL)、API の集まりの名前で読み込んでいない表の無い行き先は `Unsupported`
 /// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (最後のエラーは [`needs::left_by_load`] のとおり)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Encoding, bool) -> Result<Reply, End>)]
-fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Encoding, altered: bool) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, bool) -> Result<Reply, End>)]
+fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, altered: bool) -> Result<Reply, End> {
     if name == 0 {
         return Err(unsupported(api, Kernel32Case::NullName));
     }
     let read = match chars {
-        Encoding::Ansi => read_name(ctx, api, name)?,
-        Encoding::Wide => read_wide_name(ctx, api, Va::new(name))?,
+        Chars::Ansi => read_name(ctx, api, name)?,
+        Chars::Wide => read_wide_name(ctx, api, Va::new(name))?,
     };
     let text = match read {
         Ok(text) => text,

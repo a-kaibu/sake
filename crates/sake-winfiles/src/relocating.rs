@@ -15,7 +15,7 @@ mod tests;
 
 use sake_host::{FileIdentity, FoldedPath, HostPath, Relocation, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
@@ -136,7 +136,7 @@ pub fn same_file(state: &mut dyn Relocating, left: &HostPath, right: &HostPath) 
 ///
 /// # Errors
 /// [`read_path`] の拒むものと、名前の無い道筋 (根)。
-pub fn read_pair(state: &mut dyn Relocating, chars: Encoding, from: Va, to: Va) -> Result<Result<Pair, WinError>, Halt> {
+pub fn read_pair(state: &mut dyn Relocating, chars: Chars, from: Va, to: Va) -> Result<Result<Pair, WinError>, Halt> {
     let mut read = |name: Va| -> Result<Result<HostPath, WinError>, Halt> {
         match read_path(state, name, chars)? {
             Ok((path, _)) if path.parts().is_empty() => Err(refused(Kernel32Case::PathWithoutName)),

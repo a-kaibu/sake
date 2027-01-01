@@ -16,8 +16,7 @@ use sake_kernel32_core::movefile::{Marked, pending};
 
 use sake::win::kernel32::Kernel32;
 use sake::win::cases::Kernel32Case;
-use sake::win::encoding::Encoding;
-use crate::folders::{Named, read_path_in};
+use crate::folders::{Chars, Named, read_path_in};
 use crate::look::length_of;
 use crate::path::terminated;
 
@@ -36,7 +35,7 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> View<'a> {
 }
 
 /// 名前 `name` の道筋。読めないか拒む名前はその答え。
-fn path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Encoding) -> Result<Result<HostPath, Reply>, End> {
+fn path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: Va, chars: Chars) -> Result<Result<HostPath, Reply>, End> {
     match read_path_in(ctx, api, name.get(), chars)? {
         Named::Path(path) if path.parts().is_empty() => Err(unsupported(api, Kernel32Case::PathWithoutName)),
         Named::Path(path) => Ok(Ok(path)),
@@ -74,7 +73,7 @@ impl Ask for Moving {
 
 impl Carry<Kernel32> for Moving {
     fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Kernel32>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
-        let chars = |wide| if wide { (Encoding::Wide, "MoveFileExW") } else { (Encoding::Ansi, "MoveFileExA") };
+        let chars = |wide| if wide { (Chars::Wide, "MoveFileExW") } else { (Chars::Ansi, "MoveFileExA") };
         match self.0 {
             MoveAsk::Immediate { from, to, flags, wide } => {
                 let (chars, api) = chars(wide);

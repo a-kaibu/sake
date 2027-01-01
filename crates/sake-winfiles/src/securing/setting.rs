@@ -7,7 +7,7 @@ use sake_advapi32_core::cases::Advapi32Case;
 use sake_advapi32_core::inherit::{Ace, Node, Protection, Record, listed};
 use sake_advapi32_core::sid::memory::read_valid;
 use sake_host::FoldedPath;
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::args::{Flags, Handle, Number, Psid};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -124,7 +124,7 @@ fn entitled(state: &dyn Securing, record: &Record, right: Desired) -> Result<(),
 type Named = (Va, Number, Flags, Psid, Psid, Va, Va);
 
 /// A 版か W 版の `SetNamedSecurityInfo`。
-fn setting_named(state: &mut dyn Securing, chars: Encoding, (name, kind, info, owner, group, dacl, sacl): Named) -> Result<Answer, Stop> {
+fn setting_named(state: &mut dyn Securing, chars: Chars, (name, kind, info, owner, group, dacl, sacl): Named) -> Result<Answer, Stop> {
     if name.get() == 0 {
         return Err(told(WinError::INVALID_PARAMETER));
     }
@@ -161,7 +161,7 @@ fn setting_named(state: &mut dyn Securing, chars: Encoding, (name, kind, info, o
 ///
 /// 上の拒むもの。
 pub fn set_named_security_info_a<S: Securing>(mut state: S, args: Named) -> Result<Answer, Halt> {
-    finish(setting_named(&mut state, Encoding::Ansi, args))
+    finish(setting_named(&mut state, Chars::Ansi, args))
 }
 
 /// `SetNamedSecurityInfoW`。
@@ -173,7 +173,7 @@ pub fn set_named_security_info_a<S: Securing>(mut state: S, args: Named) -> Resu
 ///
 /// [`set_named_security_info_a`] と同じ。
 pub fn set_named_security_info_w<S: Securing>(mut state: S, args: Named) -> Result<Answer, Halt> {
-    finish(setting_named(&mut state, Encoding::Wide, args))
+    finish(setting_named(&mut state, Chars::Wide, args))
 }
 
 /// `SetSecurityInfo(ハンドル, 種類, 部分, 所有者, 組, DACL, SACL)` の引数。

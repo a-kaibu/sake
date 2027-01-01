@@ -11,7 +11,7 @@ use sake::win::leaf::Finished;
 use sake::win::step::{Arrived, Carried, Carry, Keep, Resume};
 use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_gdi32_core::fontfiles::{Add, AddEx, Fonting, Got, Remove, RemoveEx, Wanted};
-use sake::win::encoding::Encoding;
+use sake_kernel32::folders::Chars;
 use sake_save::Save;
 use sake_winapi::error::WinError;
 
@@ -53,7 +53,7 @@ pub(crate) struct Reading {
 
 /// 名前の引数の道筋。読めない名前は呼び出し元の例外の答えを `Err` で返す。
 fn located(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (name, wide): (u32, bool)) -> Result<Result<sake::host::HostPath, Reply>, End> {
-    font_path(ctx, api, name, if wide { Encoding::Wide } else { Encoding::Ansi })
+    font_path(ctx, api, name, if wide { Chars::Wide } else { Chars::Ansi })
 }
 
 impl Carry<Gdi> for Wanted {

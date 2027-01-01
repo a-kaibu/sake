@@ -11,7 +11,7 @@
 #[cfg(test)]
 mod tests;
 
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::args::{Bool32, Csidl, Flags, Handle, Hwnd};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -51,14 +51,14 @@ type SpecialPath = (Hwnd, Va, Csidl, Bool32);
 ///
 /// # 契約
 /// - 後: 文字と終わりの 0 @test(a_known_folder_is_written_and_made)
-fn encoded(text: &str, chars: Encoding) -> Vec<u8> {
+fn encoded(text: &str, chars: Chars) -> Vec<u8> {
     let mut bytes = Vec::new();
     match chars {
-        Encoding::Ansi => {
+        Chars::Ansi => {
             bytes.extend_from_slice(text.as_bytes());
             bytes.push(0);
         }
-        Encoding::Wide => {
+        Chars::Wide => {
             for unit in text.encode_utf16() {
                 bytes.extend_from_slice(&unit.to_le_bytes());
             }
@@ -100,7 +100,7 @@ pub fn sh_get_known_folder_path(state: &mut dyn Shell, (id, flags, token, out): 
     };
     let word = state.word();
     let path = if asked == Asked::Default { folder.default_path(word) } else { folder.path(word) };
-    give(state, &encoded(&path, Encoding::Wide), out)?;
+    give(state, &encoded(&path, Chars::Wide), out)?;
     found(state, folder, asked, S_OK)
 }
 
@@ -109,7 +109,7 @@ pub fn sh_get_known_folder_path(state: &mut dyn Shell, (id, flags, token, out): 
 /// # 契約
 /// - 拒む: 測っていない番号、[`path_creates`] の拒む旗、3 を超える道筋の種類、NULL でないトークン、書けない入れ物
 /// - 後: 道筋と終わりの 0 を入れ物に書いて S_OK。CSIDL_DRIVES と仮想のフォルダーは E_FAIL と最後のエラー 0、知らない番号は E_INVALIDARG で、どちらも入れ物に触れない (知らない番号は最後のエラーにも) @test(sake::guests folderw::the_default_host_matches_windows) @test(sake::guests shdir::the_default_host_matches_windows)
-fn folder_path(state: &mut dyn Shell, chars: Encoding, (_, csidl, token, kind, buffer): FolderPath) -> Result<Answer, Halt> {
+fn folder_path(state: &mut dyn Shell, chars: Chars, (_, csidl, token, kind, buffer): FolderPath) -> Result<Answer, Halt> {
     if token.0 != 0 {
         return Err(refused(Shell32Case::FolderToken));
     }
@@ -142,7 +142,7 @@ fn folder_path(state: &mut dyn Shell, chars: Encoding, (_, csidl, token, kind, b
 /// # Errors
 /// [`folder_path`] の拒むもの。
 pub fn sh_get_folder_path_a(state: &mut dyn Shell, args: FolderPath) -> Result<Answer, Halt> {
-    folder_path(state, Encoding::Ansi, args)
+    folder_path(state, Chars::Ansi, args)
 }
 
 /// `SHGetFolderPathW(持ち主, CSIDL と旗, トークン, 道筋の種類, 入れ物)`。
@@ -150,7 +150,7 @@ pub fn sh_get_folder_path_a(state: &mut dyn Shell, args: FolderPath) -> Result<A
 /// # Errors
 /// [`folder_path`] の拒むもの。
 pub fn sh_get_folder_path_w(state: &mut dyn Shell, args: FolderPath) -> Result<Answer, Halt> {
-    folder_path(state, Encoding::Wide, args)
+    folder_path(state, Chars::Wide, args)
 }
 
 /// `SHGetSpecialFolderPath` の A か W。
@@ -158,7 +158,7 @@ pub fn sh_get_folder_path_w(state: &mut dyn Shell, args: FolderPath) -> Result<A
 /// # 契約
 /// - 拒む: [`path_creates`] の拒む旗、測っていない番号、書けない入れ物
 /// - 後: 道筋と終わりの 0 を書いて TRUE。道筋の無い番号は FALSE と最後のエラー 0、知らない番号は FALSE で、どちらも入れ物に触れない @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests shpaths::the_default_host_matches_windows)
-fn special_path(state: &mut dyn Shell, chars: Encoding, (_, buffer, csidl, create): SpecialPath) -> Result<Answer, Halt> {
+fn special_path(state: &mut dyn Shell, chars: Chars, (_, buffer, csidl, create): SpecialPath) -> Result<Answer, Halt> {
     let (number, flags) = split_csidl(csidl.0);
     let Some(creates) = path_creates(flags) else {
         return Err(refused(Shell32Case::FolderFlags));
@@ -179,7 +179,7 @@ fn special_path(state: &mut dyn Shell, chars: Encoding, (_, buffer, csidl, creat
 /// # Errors
 /// [`special_path`] の拒むもの。
 pub fn sh_get_special_folder_path_a(state: &mut dyn Shell, args: SpecialPath) -> Result<Answer, Halt> {
-    special_path(state, Encoding::Ansi, args)
+    special_path(state, Chars::Ansi, args)
 }
 
 /// `SHGetSpecialFolderPathW(持ち主, 入れ物, CSIDL, fCreate)`。
@@ -187,7 +187,7 @@ pub fn sh_get_special_folder_path_a(state: &mut dyn Shell, args: SpecialPath) ->
 /// # Errors
 /// [`special_path`] の拒むもの。
 pub fn sh_get_special_folder_path_w(state: &mut dyn Shell, args: SpecialPath) -> Result<Answer, Halt> {
-    special_path(state, Encoding::Wide, args)
+    special_path(state, Chars::Wide, args)
 }
 
 /// `IsUserAnAdmin()`。

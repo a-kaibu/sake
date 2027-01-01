@@ -10,7 +10,7 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::relocating::relocating;
 use sake::win::step;
-use sake::win::encoding::Encoding;
+use crate::folders::Chars;
 use sake_winfiles::relocating::{self as moves, copy, moving};
 pub use sake_winfiles::relocating::Pair;
 pub use sake_winfiles::relocating::rules::{copied, copy_error, guarded, move_error};
@@ -31,7 +31,7 @@ pub static APIS: [Api; 6] = [
 ///
 /// # Errors
 /// [`moves::read_pair`] の拒むもの。
-pub(super) fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, from: u32, to: u32) -> Result<Result<Pair, Reply>, End> {
+pub(super) fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, from: u32, to: u32) -> Result<Result<Pair, Reply>, End> {
     match moves::read_pair(relocating(ctx), chars, Va::new(from), Va::new(to)) {
         Ok(Ok(pair)) => Ok(Ok(pair)),
         Ok(Err(error)) => ctx.fail(error, sake::win::api::FALSE).map(Err),
@@ -43,7 +43,7 @@ pub(super) fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, char
 ///
 /// # Errors
 /// [`moving::move_file_ex`] の拒むもの。
-pub(super) fn move_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, args: (Va, Va, Flags)) -> Result<Reply, End> {
+pub(super) fn move_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, args: (Va, Va, Flags)) -> Result<Reply, End> {
     let outcome = moving::move_file_ex(relocating(ctx), chars, args);
     step::concluded(ctx, api, outcome)
 }

@@ -10,7 +10,7 @@ mod tests;
 
 use kome::{Kernel, ProcessId, SignalMode, SignalOp, SignalSpec};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::handles::{ChangeWatch, Handles, Object};
 use sake_winapi::args::{Bool32, Flags, Handle};
 use sake_winapi::error::{INVALID_HANDLE_VALUE, WinError};
@@ -79,7 +79,7 @@ fn refused(case: Kernel32Case) -> Halt {
 }
 
 /// 通知を作る。
-fn find_first(state: &mut dyn Watching, chars: Encoding, (name, subtree, filter): (Va, Bool32, Flags)) -> Result<Answer, Halt> {
+fn find_first(state: &mut dyn Watching, chars: Chars, (name, subtree, filter): (Va, Bool32, Flags)) -> Result<Answer, Halt> {
     let (path, ending) = match read_path(state, name, chars)? {
         Ok(read) => read,
         Err(error) => return Ok(Answer::fail(error, INVALID_HANDLE_VALUE)),
@@ -120,7 +120,7 @@ fn find_first(state: &mut dyn Watching, chars: Encoding, (name, subtree, filter)
 /// # Errors
 /// 扱わない使い方、読めない名前、記憶域と kome の失敗。
 pub fn find_first_change_notification_a(state: &mut dyn Watching, args: (Va, Bool32, Flags)) -> Result<Answer, Halt> {
-    find_first(state, Encoding::Ansi, args)
+    find_first(state, Chars::Ansi, args)
 }
 
 /// `FindFirstChangeNotificationW(ディレクトリ, 下も見るか, フィルタ)`。
@@ -131,7 +131,7 @@ pub fn find_first_change_notification_a(state: &mut dyn Watching, args: (Va, Boo
 /// # Errors
 /// [`find_first_change_notification_a`] と同じ。
 pub fn find_first_change_notification_w(state: &mut dyn Watching, args: (Va, Bool32, Flags)) -> Result<Answer, Halt> {
-    find_first(state, Encoding::Wide, args)
+    find_first(state, Chars::Wide, args)
 }
 
 /// ハンドル `handle` の指す通知。INVALID_HANDLE_VALUE か開いていないハンドルは `None`。

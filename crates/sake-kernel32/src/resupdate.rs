@@ -15,10 +15,10 @@ use sake::svc::watches::Kinds;
 use sake::win::api::{FALSE, TRUE, unsupported, Api, api};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
-use sake::win::{encoding::Encoding, error::WinError};
+use sake::win::error::WinError;
 use sake::win::kernel32::{Kernel32, notify, needs};
 use sake::win::kernel32::file::{Started, Unstarted, Writers, issue, read_whole, whole_bytes, writing};
-use crate::folders::{file_removed, Named, read_path_in, read_text};
+use crate::folders::{file_removed, Chars, Named, read_path_in, read_text};
 use sake::win::kernel32::stat::file_time;
 use sake::win::pending::Answered;
 use sake::win::{Outgoing, Pending, Reply, Whole, state, abi, access_violation};
@@ -58,15 +58,15 @@ const UPDATE_FIELD: u32 = 0x18;
 const NAME_LIMIT: usize = 0xFFFF;
 
 fn begin_update_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, discard): (Va, Bool32)) -> Result<Reply, End> {
-    begin(ctx, "BeginUpdateResourceA", Encoding::Ansi, name, discard)
+    begin(ctx, "BeginUpdateResourceA", Chars::Ansi, name, discard)
 }
 
 fn begin_update_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, discard): (Va, Bool32)) -> Result<Reply, End> {
-    begin(ctx, "BeginUpdateResourceW", Encoding::Wide, name, discard)
+    begin(ctx, "BeginUpdateResourceW", Chars::Wide, name, discard)
 }
 
 /// 名前のファイルを開けるかを確かめ、中身を読む。
-fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, name: Va, discard: Bool32) -> Result<Reply, End> {
+fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, name: Va, discard: Bool32) -> Result<Reply, End> {
     if name.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
@@ -97,25 +97,25 @@ fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, na
 type UpdateArgs = (Handle, Va, Va, Number, Va, DataLength);
 
 fn update_resource_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: UpdateArgs) -> Result<Reply, End> {
-    update_resource(ctx, "UpdateResourceA", Encoding::Ansi, args)
+    update_resource(ctx, "UpdateResourceA", Chars::Ansi, args)
 }
 
 fn update_resource_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: UpdateArgs) -> Result<Reply, End> {
-    update_resource(ctx, "UpdateResourceW", Encoding::Wide, args)
+    update_resource(ctx, "UpdateResourceW", Chars::Wide, args)
 }
 
-fn update_resource(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, (handle, kind, name, language, data, size): UpdateArgs) -> Result<Reply, End> {
+fn update_resource(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (handle, kind, name, language, data, size): UpdateArgs) -> Result<Reply, End> {
     if kind.get() == 0 || name.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     // A 版は文字列を UTF-16 へ直してから、データと大きさの食い違いとハンドルを見る。W 版は文字列を後で読む。
     let mismatched = (data.get() == 0) != (size.0 == 0);
     let read = match chars {
-        Encoding::Ansi => match keys(ctx, api, chars, [kind, name])? {
+        Chars::Ansi => match keys(ctx, api, chars, [kind, name])? {
             Ok(read) => updatable(ctx, handle, mismatched)?.map(|()| read),
             Err(reply) => Err(reply),
         },
-        Encoding::Wide => match updatable(ctx, handle, mismatched)? {
+        Chars::Wide => match updatable(ctx, handle, mismatched)? {
             Ok(()) => keys(ctx, api, chars, [kind, name])?,
             Err(reply) => Err(reply),
         },
@@ -155,21 +155,21 @@ fn update_resource(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: En
 }
 
 /// 資源の種類か名前の引数 `given`。0x10000 未満は番号、他は文字列で、ASCII の英小文字は大文字にする。読めなければ例外。
-fn key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, given: Va) -> Result<Result<Key, Reply>, End> {
+fn key(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, given: Va) -> Result<Result<Key, Reply>, End> {
     if let [low, high, 0, 0] = given.get().to_le_bytes() {
         return Ok(Ok(Key::Id(u16::from_le_bytes([low, high]))));
     }
     let at = ctx.at();
     let too_long = || unsupported(api, Kernel32Case::UpdateNameTooLong);
     let units = match chars {
-        Encoding::Ansi => {
+        Chars::Ansi => {
             let text = match abi::read_name(ctx.process(), ctx.env(), given, NAME_LIMIT, too_long()).or_fault()? {
                 Ok(text) => text,
                 Err(fault) => return Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
             };
             decode(&text, name_page(ctx)).map_err(|error| crate::folders::refused(api, error))?
         }
-        Encoding::Wide => match abi::read_wide(ctx.process(), ctx.env(), given, NAME_LIMIT.saturating_add(1)).or_fault()? {
+        Chars::Wide => match abi::read_wide(ctx.process(), ctx.env(), given, NAME_LIMIT.saturating_add(1)).or_fault()? {
             Ok(Some(text)) => text.units().to_vec(),
             Ok(None) => return Err(too_long()),
             Err(fault) => return Ok(Err(Reply::Raise(access_violation(at.eip, fault)))),
@@ -219,7 +219,7 @@ fn locked(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle) -> Result<Held, End> 
 }
 
 /// `UpdateResource` の種類と名前を順に読む。読めなければ例外の返し。
-fn keys(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, [kind, name]: [Va; 2]) -> Result<Result<[Key; 2], Reply>, End> {
+fn keys(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, [kind, name]: [Va; 2]) -> Result<Result<[Key; 2], Reply>, End> {
     Ok(match key(ctx, api, chars, kind)? {
         Ok(kind) => key(ctx, api, chars, name)?.map(|name| [kind, name]),
         Err(reply) => Err(reply),

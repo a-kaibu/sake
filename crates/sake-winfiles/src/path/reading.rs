@@ -2,7 +2,7 @@
 
 use sake_host::HostPath;
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
@@ -18,17 +18,17 @@ fn refused(case: Kernel32Case) -> Halt {
 ///
 /// # Errors
 /// NULL の名前、MAX_PATH を超える引数は止まる。読めなければ [`Halt::Fault`]。
-pub(crate) fn spelled(state: &mut (impl Directories + ?Sized), name: Va, chars: Encoding) -> Result<Result<(HostPath, Ending), PathError>, Halt> {
+pub(crate) fn spelled(state: &mut (impl Directories + ?Sized), name: Va, chars: Chars) -> Result<Result<(HostPath, Ending), PathError>, Halt> {
     if name.get() == 0 {
         return Err(refused(Kernel32Case::NullName));
     }
     let limit = MAX_PATH_CHARS.saturating_add(1);
     Ok(match chars {
-        Encoding::Ansi => {
+        Chars::Ansi => {
             let text = state.ansi_path_name(name, limit)?.ok_or_else(|| refused(Kernel32Case::NameOverMaxPath))?;
             resolve_ending(&text, state.name_page(), state.current_dir())
         }
-        Encoding::Wide => {
+        Chars::Wide => {
             let text = state.guest().wide_string(name, limit)?.ok_or_else(|| refused(Kernel32Case::NameOverMaxPath))?;
             let ending = ending_of(&text);
             resolve_wide(&sake_text::Wide::new(text), state.current_dir()).map(|path| (path, ending))
@@ -41,7 +41,7 @@ pub(crate) fn spelled(state: &mut (impl Directories + ?Sized), name: Va, chars: 
 ///
 /// # Errors
 /// NULL の名前、MAX_PATH を超える名前、`resolve` の扱わない道筋は止まる。読めなければ [`Halt::Fault`]。
-pub fn read_path(state: &mut (impl Directories + ?Sized), name: Va, chars: Encoding) -> Result<Result<(HostPath, Ending), WinError>, Halt> {
+pub fn read_path(state: &mut (impl Directories + ?Sized), name: Va, chars: Chars) -> Result<Result<(HostPath, Ending), WinError>, Halt> {
     let resolved = spelled(state, name, chars)?;
     match resolved {
         Ok((path, ending)) => {

@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::args::Hwnd;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -55,7 +55,7 @@ fn make_all(files: &mut dyn Searching, name: &[u16]) -> Result<WinError, Halt> {
 /// # 契約
 /// - 拒む: MAX_PATH を超える名前、記述子のある属性、扱わない形の名前、持ち主のある失敗 (持ち主に知らせる窓が出るかは測っていない)
 /// - 後: NULL・空・相対の名前は ERROR_BAD_PATHNAME、他は [`make_all`] の答え @test(sake::guests shmkdir::the_default_host_matches_windows)
-fn create(state: &mut dyn Shell, chars: Encoding, (owner, path, security): (Hwnd, Va, SecurityIn)) -> Result<Answer, Halt> {
+fn create(state: &mut dyn Shell, chars: Chars, (owner, path, security): (Hwnd, Va, SecurityIn)) -> Result<Answer, Halt> {
     let files = state.files();
     let name = if path.get() == 0 { Vec::new() } else { read_text(files, path, chars)? };
     let error = if relative(&name) {
@@ -75,7 +75,7 @@ fn create(state: &mut dyn Shell, chars: Encoding, (owner, path, security): (Hwnd
 /// # Errors
 /// [`create`] の拒むもの。
 pub fn sh_create_directory(state: &mut dyn Shell, (owner, path): (Hwnd, Va)) -> Result<Answer, Halt> {
-    create(state, Encoding::Wide, (owner, path, SecurityIn::narrow(Va::new(0))))
+    create(state, Chars::Wide, (owner, path, SecurityIn::narrow(Va::new(0))))
 }
 
 /// `SHCreateDirectoryExA(持ち主, 道筋, セキュリティ属性)` (既定の ANSI コードページ)。
@@ -83,7 +83,7 @@ pub fn sh_create_directory(state: &mut dyn Shell, (owner, path): (Hwnd, Va)) -> 
 /// # Errors
 /// [`create`] の拒むもの。
 pub fn sh_create_directory_ex_a(state: &mut dyn Shell, args: (Hwnd, Va, SecurityIn)) -> Result<Answer, Halt> {
-    create(state, Encoding::Ansi, args)
+    create(state, Chars::Ansi, args)
 }
 
 /// `SHCreateDirectoryExW(持ち主, 道筋, セキュリティ属性)` (UTF-16)。
@@ -91,5 +91,5 @@ pub fn sh_create_directory_ex_a(state: &mut dyn Shell, args: (Hwnd, Va, Security
 /// # Errors
 /// [`create`] の拒むもの。
 pub fn sh_create_directory_ex_w(state: &mut dyn Shell, args: (Hwnd, Va, SecurityIn)) -> Result<Answer, Halt> {
-    create(state, Encoding::Wide, args)
+    create(state, Chars::Wide, args)
 }

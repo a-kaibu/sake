@@ -2,7 +2,7 @@
 
 use core::marker::PhantomData;
 
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_ordered::BTreeSet;
 use sake_save::Save;
 use sake_winapi::alloc::Blocks;
@@ -174,7 +174,7 @@ impl<D: 'static> Operation for WinVerifyTrust<D> {
         if info.size != file_size(word) || info.handle != 0 || info.subject != 0 {
             return Err(refused(WintrustCase::UnreadData));
         }
-        let Ok((path, _)) = read_path(state.names(), address(info.path)?, Encoding::Wide)? else { return Err(refused(WintrustCase::UnopenableFile)) };
+        let Ok((path, _)) = read_path(state.names(), address(info.path)?, Chars::Wide)? else { return Err(refused(WintrustCase::UnopenableFile)) };
         Ok(Step::Ask(ReadWhole { path, writers: Writers::Allowed }, Waiting { handle: (request.action == VERIFY).then_some(out) }))
     }
 

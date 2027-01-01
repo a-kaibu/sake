@@ -5,7 +5,7 @@ use sake_host::{FoldedPath, HostPath, StorageError};
 use sake_kernel32_core::files::attributes::Marks;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::environ::Environment;
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::files::names::NamePage;
 use sake_ordered::BTreeMap;
 use sake_text::Wtf8;
@@ -87,11 +87,11 @@ proptest! {
     #[test]
     fn both_forms_read_the_same_name(name in "[a-z]{0,270}") {
         let units: Vec<u16> = name.encode_utf16().collect();
-        for chars in [Encoding::Ansi, Encoding::Wide] {
+        for chars in [Chars::Ansi, Chars::Wide] {
             let mut world = World::new("", Ok(Kind::File));
             let bytes: Vec<u8> = match chars {
-                Encoding::Ansi => name.bytes().chain([0]).collect(),
-                Encoding::Wide => units.iter().chain([&0]).flat_map(|unit| unit.to_le_bytes()).collect(),
+                Chars::Ansi => name.bytes().chain([0]).collect(),
+                Chars::Wide => units.iter().chain([&0]).flat_map(|unit| unit.to_le_bytes()).collect(),
             };
             world.memory.extend((NAME..).zip(bytes));
             let read = read_text(&mut world, Va::new(NAME), chars);

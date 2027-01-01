@@ -7,7 +7,7 @@ use sake::end::End;
 use sake::win::companions::Deed;
 use sake::win::error::WinError;
 use sake::win::ctx::Ctx;
-use sake::win::encoding::Encoding;
+use sake_kernel32::folders::Chars;
 use sake_kernel32::look::{Looked, look};
 use sake_kernel32::compare;
 use sake::win::args::Hwnd;
@@ -64,7 +64,7 @@ pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Shlwapi>) -> Result<bool, End>
 /// - 後: [`look`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, bool) -> Result<Looked, End>)]
 pub(super) fn file_look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, name: u32, wide: bool) -> Result<Looked, End> {
-    look(&mut ctx.base(), api, name, if wide { Encoding::Wide } else { Encoding::Ansi })
+    look(&mut ctx.base(), api, name, if wide { Chars::Wide } else { Chars::Ansi })
 }
 
 /// A の関数 `api` が文字列の字を歩くために、user32 を遅れて読み込む。

@@ -98,6 +98,7 @@ impl Mxcsr {
                 lanewise(size, Operands { a, b: 0 }, |x, _| shift(op, size, x, Turns(count)))
             }
             Binary::Shuffle(kind, order) => shuffle(kind, order, a, b),
+            Binary::Sse3(op) => self.sse3(op, Operands { a, b })?,
         })
     }
 

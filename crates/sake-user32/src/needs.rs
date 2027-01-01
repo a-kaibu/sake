@@ -10,9 +10,9 @@ use kome::IoOutcome;
 use sake::end::End;
 use sake::host::HostPath;
 use sake::win::kernel32::file::{Started, Unstarted, Writers};
-use sake_kernel32::folders::Named;
+use sake_kernel32::folders::{Chars, Named};
 use sake::win::ctx::Ctx;
-use sake::win::{encoding::Encoding, error::WinError};
+use sake::win::error::WinError;
 use sake_gdi32::{Gdi, Hgdi};
 use sake_gdi32::colorref::ColorRef;
 use sake_gdi32::draw::{Copied, Grain};
@@ -700,8 +700,8 @@ pub(super) fn text_order(first: &[u8], second: &[u8], code_page: sake::run::Code
 /// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
 /// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests curfile::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, Encoding) -> Result<Result<HostPath, sake::win::Reply>, End>)]
-pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32, chars: Encoding) -> Result<Result<HostPath, sake::win::Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, Chars) -> Result<Result<HostPath, sake::win::Reply>, End>)]
+pub(super) fn cursor_path(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32, chars: Chars) -> Result<Result<HostPath, sake::win::Reply>, End> {
     match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, chars)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),

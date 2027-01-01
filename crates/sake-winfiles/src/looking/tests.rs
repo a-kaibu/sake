@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 use sake_kernel32_core::files::attributes::{Attributes, Marks};
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_ordered::BTreeMap;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -15,7 +15,7 @@ use crate::volume::Kind;
 use crate::volume::tests::{NAME, World};
 
 impl Looking for World {
-    fn pipe_attributes(&mut self, _: Va, _: Encoding) -> Result<Option<Result<u32, WinError>>, Halt> {
+    fn pipe_attributes(&mut self, _: Va, _: Chars) -> Result<Option<Result<u32, WinError>>, Halt> {
         Ok(None)
     }
 }
@@ -37,7 +37,7 @@ proptest! {
     #[test]
     fn a_name_that_is_there_has_its_kind(wide in any::<bool>(), directory in any::<bool>()) {
         let kind = if directory { Kind::Directory } else { Kind::File };
-        let chars = if wide { Encoding::Wide } else { Encoding::Ansi };
+        let chars = if wide { Chars::Wide } else { Chars::Ansi };
         let seen = look(&mut World::new("name", Ok(kind)), Va::new(NAME), chars).map(|found| found.map(|seen| seen.kind));
         prop_assert_eq!(seen, Ok(Ok(kind)));
     }

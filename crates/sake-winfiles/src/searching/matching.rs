@@ -2,7 +2,7 @@
 
 use sake_host::{FoldedPath, HostPath, ListedKind, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_num::{Absent, OrAbsent as _};
 use sake_text::Wtf8;
 use sake_winapi::error::WinError;
@@ -31,18 +31,18 @@ pub fn marked_path(dir: &HostPath, entry: &Wtf8) -> FoldedPath {
 ///
 /// # Errors
 /// NULL と長すぎる名前、ファイルの中を探す道筋、記憶域の他の失敗。読めなければ [`Halt::Fault`]。
-pub(super) fn matching(state: &mut dyn Searching, chars: Encoding, name: Va) -> Result<Result<Vec<Found>, WinError>, Halt> {
+pub(super) fn matching(state: &mut dyn Searching, chars: Chars, name: Va) -> Result<Result<Vec<Found>, WinError>, Halt> {
     if name.get() == 0 {
         return Err(refused(Kernel32Case::NullName));
     }
     let limit = MAX_PATH_CHARS.saturating_add(1);
     let too_long = || refused(Kernel32Case::NameOverMaxPath);
     let wanted = match chars {
-        Encoding::Ansi => {
+        Chars::Ansi => {
             let text = state.guest().c_string(name, limit)?.ok_or_else(too_long)?;
             search(&text, state.name_page(), state.current_dir())
         }
-        Encoding::Wide => {
+        Chars::Wide => {
             let text = state.guest().wide_string(name, limit)?.ok_or_else(too_long)?;
             search_units(&text, state.current_dir())
         }

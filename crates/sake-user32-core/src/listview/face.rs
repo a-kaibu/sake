@@ -50,11 +50,12 @@ const EMPTY_ROOM: u32 = 80;
 pub const fn keeps_picture(message: u32) -> bool {
     matches!(
         message,
-        // WM_CREATE, WM_DESTROY, WM_MOVE, WM_SETFOCUS, WM_KILLFOCUS, WM_PAINT, WM_ERASEBKGND
-        0x0001..=0x0003 | 0x0007 | 0x0008 | 0x000F | 0x0014
+        // WM_CREATE, WM_DESTROY, WM_MOVE, WM_SIZE (見出しは WM_WINDOWPOSCHANGED で置き直し済み), WM_SETFOCUS, WM_KILLFOCUS, WM_PAINT,
+        // WM_ERASEBKGND
+        0x0001..=0x0003 | 0x0005 | 0x0007 | 0x0008 | 0x000F | 0x0014
             // WM_SHOWWINDOW, WM_SETCURSOR, WM_GETFONT, WM_WINDOWPOSCHANGING, WM_WINDOWPOSCHANGED, WM_CONTEXTMENU,
-            // WM_STYLECHANGING, WM_STYLECHANGED
-            | 0x0018 | 0x0020 | 0x0031 | 0x0046 | 0x0047 | 0x007B..=0x007D
+            // WM_STYLECHANGING, WM_STYLECHANGED, WM_NOTIFY (見出しの描く前の知らせ)
+            | 0x0018 | 0x0020 | 0x0031 | 0x0046 | 0x0047 | 0x004E | 0x007B..=0x007D
             // WM_NCCREATE..WM_NCPAINT, WM_GETDLGCODE, WM_UAHDESTROYWINDOW, WM_MOUSEMOVE, WM_PARENTNOTIFY
             | 0x0081..=0x0085 | 0x0087 | 0x0090 | 0x0200 | 0x0210
             // WM_CAPTURECHANGED, WM_IME_SETCONTEXT, WM_IME_NOTIFY
@@ -168,6 +169,27 @@ pub fn prepaint_bytes(list: &Sender<'_>, canvas: Canvas) -> Vec<u8> {
     let mut words = vec![list.hwnd, list.id, NM_CUSTOMDRAW, PREPAINT, dc, 0, header, client.width, client.height];
     words.resize(CUSTOM_WORDS, 0);
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
+}
+
+/// 描く前の見出し。
+#[derive(Clone, Copy, Debug)]
+pub struct HeaderCanvas {
+    /// 見出しのウィンドウ。
+    pub header: u32,
+    /// 描く DC。
+    pub dc: u32,
+    /// クライアントの大きさ。
+    pub client: Size<u32>,
+}
+
+/// 大きさ `client` の見出しが DC `dc` に描く前に一覧へ送る NMCUSTOMDRAW の語。項目の欄 (itemSpec、状態、利用者の値) は 0。
+///
+/// # 契約
+/// - 後: 描く前の段と見出しのクライアントの長方形 @test(a_header_prepaint_names_the_header) @test(sake::guests listgrow::the_default_host_matches_windows)
+#[must_use]
+pub const fn header_prepaint(at: HeaderCanvas) -> [u32; 12] {
+    let HeaderCanvas { header, dc, client } = at;
+    [header, 0, NM_CUSTOMDRAW, PREPAINT, dc, 0, 0, client.width, client.height, 0, 0, 0]
 }
 
 /// 項目の無い一覧の文字を問う NMLVDISPINFO と、後ろの入れ物。pszText の番地は送るときに入れる。

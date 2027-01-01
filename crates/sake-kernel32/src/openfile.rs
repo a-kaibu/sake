@@ -17,8 +17,7 @@ use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
 use sake_kernel32_core::files::dostime::to_dos;
 use crate::close::close_handle;
-use sake::win::encoding::Encoding;
-use crate::folders::read_name;
+use crate::folders::{Chars, read_name};
 use crate::fullpath::{full_name, name_error};
 use sake_kernel32_core::files::hfile::{Opening, open_mode};
 use crate::names::name_page;
@@ -83,7 +82,7 @@ fn open_file(ctx: &mut Ctx<'_, '_, Kernel32>, (name, opened, style): (Va, Va, Fl
         return filled(ctx, opened, &[(0, &[OPENED_SIZE, 1, 0, 0, 0, 0, 0, 0]), (PATH_AT, &path)], 0);
     }
     if style.0 & DELETE != 0 {
-        let reply = crate::folders::change(ctx, API, source.get(), Encoding::Ansi, Change::RemoveFile)?;
+        let reply = crate::folders::change(ctx, API, source.get(), Chars::Ansi, Change::RemoveFile)?;
         return match reply {
             Reply::Return(TRUE) => {
                 ctx.set_last_error(WinError::SUCCESS)?;
@@ -98,7 +97,7 @@ fn open_file(ctx: &mut Ctx<'_, '_, Kernel32>, (name, opened, style): (Va, Va, Fl
     }
     let Opening { access, share } = open_mode(style.0);
     let how = if style.0 & CREATE != 0 { CREATE_ALWAYS } else { OPEN_EXISTING };
-    let reply = create_file(ctx, API, Encoding::Ansi, (source, AccessMask(access), Flags(share), SecurityIn::narrow(Va::new(0)), Number(how), Flags(NORMAL), Handle(0)))?;
+    let reply = create_file(ctx, API, Chars::Ansi, (source, AccessMask(access), Flags(share), SecurityIn::narrow(Va::new(0)), Number(how), Flags(NORMAL), Handle(0)))?;
     let Reply::Return(handle) = reply else { return Ok(reply) };
     if handle == HFILE_ERROR {
         let code = ctx.last_error()?;

@@ -8,7 +8,7 @@
 
 use sake_host::{HostPath, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::counts::Clusters;
 use sake_kernel32_core::files::drives::{Drives, Strings, mask};
 use sake_num::host_len;
@@ -77,14 +77,14 @@ pub trait Volumes: Directories {
 ///
 /// # Errors
 /// 上の拒むものと、読めない名前。
-pub fn read_text(state: &mut dyn Volumes, at: Va, chars: Encoding) -> Result<Vec<u16>, Halt> {
+pub fn read_text(state: &mut dyn Volumes, at: Va, chars: Chars) -> Result<Vec<u16>, Halt> {
     if at.get() == 0 {
         return Err(Halt::Refused(Kernel32Case::NullName.into()));
     }
     let over = || Halt::Refused(Kernel32Case::NameOverMaxPath.into());
     match chars {
-        Encoding::Wide => state.guest().wide_string(at, MAX_PATH_CHARS.saturating_add(1))?.ok_or_else(over),
-        Encoding::Ansi => {
+        Chars::Wide => state.guest().wide_string(at, MAX_PATH_CHARS.saturating_add(1))?.ok_or_else(over),
+        Chars::Ansi => {
             let text = state.guest().c_string(at, MAX_PATH_CHARS.saturating_add(1))?.ok_or_else(over)?;
             decode(&text, state.name_page()).map_err(|error| match error {
                 PathError::Unsupported(case) => Halt::Refused(case.into()),
@@ -169,7 +169,7 @@ const fn clears_bytes(place: Place) -> bool {
 /// # 契約
 /// - 拒む: [`look`] の拒むもの。書けない出力先はアクセス違反
 /// - 後: ドライブが C: なら、NULL でない出力先へクラスタのセクタ数・セクタのバイト数・空きと全体のクラスタ数を書いて TRUE (最後のエラーは変えない)。他は [`free_refusal`] のエラーで FALSE (バイト数の出力先は [`clears_bytes`] なら 0) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-fn disk_free_space(state: &mut dyn Volumes, chars: Encoding, (root, sectors, bytes, free, total): (Va, Va, Va, Va, Va)) -> Result<Answer, Halt> {
+fn disk_free_space(state: &mut dyn Volumes, chars: Chars, (root, sectors, bytes, free, total): (Va, Va, Va, Va, Va)) -> Result<Answer, Halt> {
     let place = look(state, root, chars)?;
     if let Some(error) = free_refusal(place, Form::Clusters) {
         if clears_bytes(place) {
@@ -188,7 +188,7 @@ fn disk_free_space(state: &mut dyn Volumes, chars: Encoding, (root, sectors, byt
 /// # Errors
 /// [`look`] の拒むものと書けない出力先。
 pub fn get_disk_free_space_a(state: &mut dyn Volumes, args: (Va, Va, Va, Va, Va)) -> Result<Answer, Halt> {
-    disk_free_space(state, Encoding::Ansi, args)
+    disk_free_space(state, Chars::Ansi, args)
 }
 
 /// [`get_disk_free_space_a`] の UTF-16 版。
@@ -196,7 +196,7 @@ pub fn get_disk_free_space_a(state: &mut dyn Volumes, args: (Va, Va, Va, Va, Va)
 /// # Errors
 /// [`look`] の拒むものと書けない出力先。
 pub fn get_disk_free_space_w(state: &mut dyn Volumes, args: (Va, Va, Va, Va, Va)) -> Result<Answer, Halt> {
-    disk_free_space(state, Encoding::Wide, args)
+    disk_free_space(state, Chars::Wide, args)
 }
 
 /// `GetDiskFreeSpaceEx` の A 版と W 版。
@@ -204,7 +204,7 @@ pub fn get_disk_free_space_w(state: &mut dyn Volumes, args: (Va, Va, Va, Va, Va)
 /// # 契約
 /// - 拒む: [`look`] の拒むもの。書けない出力先はアクセス違反
 /// - 後: ドライブが C: なら、NULL でない出力先へ使える空きのバイト (空きと同じ)・全体のバイト・空きのバイトを書いて TRUE (最後のエラーは変えない)。他は [`free_refusal`] のエラーで FALSE (disk.*) @test(sake::guests fileattr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-fn disk_free_space_ex(state: &mut dyn Volumes, chars: Encoding, (root, available, total, free): (Va, Va, Va, Va)) -> Result<Answer, Halt> {
+fn disk_free_space_ex(state: &mut dyn Volumes, chars: Chars, (root, available, total, free): (Va, Va, Va, Va)) -> Result<Answer, Halt> {
     let place = look(state, root, chars)?;
     if let Some(error) = free_refusal(place, Form::Bytes) {
         return Ok(Answer::fail(error, FALSE));
@@ -221,7 +221,7 @@ fn disk_free_space_ex(state: &mut dyn Volumes, chars: Encoding, (root, available
 /// # Errors
 /// [`look`] の拒むものと書けない出力先。
 pub fn get_disk_free_space_ex_a(state: &mut dyn Volumes, args: (Va, Va, Va, Va)) -> Result<Answer, Halt> {
-    disk_free_space_ex(state, Encoding::Ansi, args)
+    disk_free_space_ex(state, Chars::Ansi, args)
 }
 
 /// `GetDiskFreeSpaceExW`。
@@ -229,7 +229,7 @@ pub fn get_disk_free_space_ex_a(state: &mut dyn Volumes, args: (Va, Va, Va, Va))
 /// # Errors
 /// [`look`] の拒むものと書けない出力先。
 pub fn get_disk_free_space_ex_w(state: &mut dyn Volumes, args: (Va, Va, Va, Va)) -> Result<Answer, Halt> {
-    disk_free_space_ex(state, Encoding::Wide, args)
+    disk_free_space_ex(state, Chars::Wide, args)
 }
 
 /// 機械のドライブの文字。ドライブは C: だけ。
@@ -248,7 +248,7 @@ pub const fn get_logical_drives(_: &mut dyn Volumes, (): ()) -> Result<Answer, H
 /// # 契約
 /// - 拒む: なし。書く先に書けなければ access violation
 /// - 後: [`Drives::strings_in`] の数だけ、それぞれ 0 で終わるドライブの根 ([`DRIVES`] の `x:\`) を文字の形 `chars` で並べて終わりの 0 を書き (一つも書かなければ終わりの 0 も書かない)、長さを文字の数で返す。最後のエラーは変えない @test(sake::guests drivestr::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-fn logical_drive_strings(state: &mut dyn Volumes, chars: Encoding, size: u32, buffer: Va) -> Result<Answer, Halt> {
+fn logical_drive_strings(state: &mut dyn Volumes, chars: Chars, size: u32, buffer: Va) -> Result<Answer, Halt> {
     let broken = |message| Halt::Broken(sake_core::end::Broken::State(message));
     let count = u32::try_from(DRIVES.len()).map_err(|_| broken("ドライブの数"))?;
     let Strings { written, returned } = Drives(count).strings_in(size);
@@ -260,9 +260,9 @@ fn logical_drive_strings(state: &mut dyn Volumes, chars: Encoding, size: u32, bu
         return Ok(Answer::new(returned));
     }
     let bytes = match chars {
-        Encoding::Wide => terminated(&roots),
+        Chars::Wide => terminated(&roots),
         // 根は ASCII だけなので、どの既定の ANSI コードページでも一つの単位が一つのバイト。
-        Encoding::Ansi => {
+        Chars::Ansi => {
             roots.push(0);
             encode_units(&roots, state.code_page()).map_err(|_| broken("ドライブの根を ANSI にできない"))?
         }
@@ -276,7 +276,7 @@ fn logical_drive_strings(state: &mut dyn Volumes, chars: Encoding, size: u32, bu
 /// # Errors
 /// 書けない出力先。
 pub fn get_logical_drive_strings_a(state: &mut dyn Volumes, (Capacity(size), buffer): (Capacity, Va)) -> Result<Answer, Halt> {
-    logical_drive_strings(state, Encoding::Ansi, size, buffer)
+    logical_drive_strings(state, Chars::Ansi, size, buffer)
 }
 
 /// `GetLogicalDriveStringsW`。
@@ -284,5 +284,5 @@ pub fn get_logical_drive_strings_a(state: &mut dyn Volumes, (Capacity(size), buf
 /// # Errors
 /// 書けない出力先。
 pub fn get_logical_drive_strings_w(state: &mut dyn Volumes, (Capacity(size), buffer): (Capacity, Va)) -> Result<Answer, Halt> {
-    logical_drive_strings(state, Encoding::Wide, size, buffer)
+    logical_drive_strings(state, Chars::Wide, size, buffer)
 }

@@ -3,7 +3,7 @@
 use sake_advapi32_core::acl::Base;
 use sake_advapi32_core::cases::Advapi32Case;
 use sake_advapi32_core::inherit::{Owners, Parts, Record};
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::args::{Flags, Handle, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -81,7 +81,7 @@ const fn parts(info: Flags) -> Parts {
 type Named = (Va, Number, Flags, WordOut, WordOut, WordOut, WordOut, WordOut);
 
 /// A 版か W 版の `GetNamedSecurityInfo`。
-fn reading_named(state: &mut dyn Securing, chars: Encoding, (name, kind, info, owner, group, dacl, sacl, descriptor): Named) -> Result<Answer, Stop> {
+fn reading_named(state: &mut dyn Securing, chars: Chars, (name, kind, info, owner, group, dacl, sacl, descriptor): Named) -> Result<Answer, Stop> {
     let outputs = Outputs { info, places: [owner, group, dacl, sacl], descriptor };
     if name.get() == 0 {
         return Err(told(WinError::INVALID_PARAMETER));
@@ -109,7 +109,7 @@ fn reading_named(state: &mut dyn Securing, chars: Encoding, (name, kind, info, o
 ///
 /// 上の拒むもの。
 pub fn get_named_security_info_a<S: Securing>(mut state: S, args: Named) -> Result<Answer, Halt> {
-    finish(reading_named(&mut state, Encoding::Ansi, args))
+    finish(reading_named(&mut state, Chars::Ansi, args))
 }
 
 /// `GetNamedSecurityInfoW`。
@@ -121,7 +121,7 @@ pub fn get_named_security_info_a<S: Securing>(mut state: S, args: Named) -> Resu
 ///
 /// [`get_named_security_info_a`] と同じ。
 pub fn get_named_security_info_w<S: Securing>(mut state: S, args: Named) -> Result<Answer, Halt> {
-    finish(reading_named(&mut state, Encoding::Wide, args))
+    finish(reading_named(&mut state, Chars::Wide, args))
 }
 
 /// `GetSecurityInfo(ハンドル, 種類, 部分, 所有者, 組, DACL, SACL, 記述子)` の引数。

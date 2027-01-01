@@ -7,8 +7,7 @@ use sake::guest::{PageLen, Va};
 use sake::host::HostPath;
 use sake::win::ctx::Ctx;
 use sake_kernel32::global;
-use sake::win::encoding::Encoding;
-use sake_kernel32::folders::Named;
+use sake_kernel32::folders::{Chars, Named};
 use sake::win::kernel32::vm::Origin;
 
 use super::Gdi;
@@ -51,8 +50,8 @@ pub(super) fn unlock_global(ctx: &mut Ctx<'_, '_, Gdi>, handle: u32) -> Result<(
 /// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
 /// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests fontfile::the_default_host_matches_windows) @test(sake::guests japan::fontfilew::the_japanese_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Encoding) -> Result<Result<HostPath, sake::win::Reply>, End>)]
-pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32, chars: Encoding) -> Result<Result<HostPath, sake::win::Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Chars) -> Result<Result<HostPath, sake::win::Reply>, End>)]
+pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32, chars: Chars) -> Result<Result<HostPath, sake::win::Reply>, End> {
     match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, chars)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),

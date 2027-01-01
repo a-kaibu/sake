@@ -16,7 +16,7 @@ use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_gdi32_core::metafile::calls as reads;
 use sake_gdi32_core::metafile::making::{Close, CreateEnhMetaFile, CreateMetaFile, Delete, Files, Got, Making, Wanted};
 use sake_geom::Size;
-use sake::win::encoding::Encoding;
+use sake_kernel32::folders::Chars;
 use sake_kernel32::output::{self, Created};
 use sake_save::Save;
 use sake_winapi::error::WinError;
@@ -120,7 +120,7 @@ pub(crate) struct Writing {
 
 /// 名前の引数のファイルを作り直して開く。
 fn open(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: Va, (wide, format): (bool, Format)) -> Result<Result<Got, Reply>, End> {
-    let chars = if wide { Encoding::Wide } else { Encoding::Ansi };
+    let chars = if wide { Chars::Wide } else { Chars::Ansi };
     // WMF は、他が読む共有で開いているファイルを共有なしでなく作り直すが、そのときの GDI の共有は測っていない。
     if format == Format::Windows && output::held_by_reader(ctx, api, chars, name)? {
         return Err(unsupported(api, Gdi32Case::MetafileHeldElsewhere));

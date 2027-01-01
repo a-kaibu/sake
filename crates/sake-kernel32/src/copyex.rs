@@ -15,7 +15,7 @@ use sake::win::api::{FALSE, TRUE, unsupported, Api, api};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
-use sake::win::{encoding::Encoding, error::WinError};
+use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
 use crate::relocate::{copied, Pair, copy_error, guarded, read_pair};
 use sake::win::kernel32::{Kernel32, notify, stat::file_time};
@@ -24,7 +24,7 @@ use crate::secured::Doing;
 use sake::win::kernel32::look::marks_of_name;
 use sake::svc::attributes;
 use sake::win::args::Flags;
-use crate::{look::length_of, open::register};
+use crate::{folders::Chars, look::length_of, open::register};
 use crate::mapping::backed::{USER_MAPPED_FILE, held};
 use sake_winfiles::{files::obstacle_error, relocating::same_file};
 use sake::win::{kernel32::relocating::relocating, step::ended};
@@ -52,7 +52,7 @@ type CopyArgs = (Va, Va, Va, Va, Va, Flags);
 /// - 後: `copy_file_ex` の答え (名前は既定の ANSI コードページ) @test(sake::guests copyex::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, CopyArgs) -> Result<Reply, End>)]
 fn copy_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: CopyArgs) -> Result<Reply, End> {
-    copy_file_ex(ctx, "CopyFileExA", Encoding::Ansi, args)
+    copy_file_ex(ctx, "CopyFileExA", Chars::Ansi, args)
 }
 
 /// # 契約
@@ -60,12 +60,12 @@ fn copy_file_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: CopyArgs) -> Result<Rep
 /// - 後: CopyFileExA と同じ (名前は UTF-16) @test(sake::guests copyex::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, CopyArgs) -> Result<Reply, End>)]
 fn copy_file_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: CopyArgs) -> Result<Reply, End> {
-    copy_file_ex(ctx, "CopyFileExW", Encoding::Wide, args)
+    copy_file_ex(ctx, "CopyFileExW", Chars::Wide, args)
 }
 
 /// 写しを始める: 旗と名前を確かめ、写し先を作り、進みの手続きがあれば最初の呼び出しをする。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Encoding, CopyArgs) -> Result<Reply, End>)]
-fn copy_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Encoding, (from, to, routine, data, cancel, flags): CopyArgs) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, CopyArgs) -> Result<Reply, End>)]
+fn copy_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (from, to, routine, data, cancel, flags): CopyArgs) -> Result<Reply, End> {
     if flags.0 & REFUSED != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }

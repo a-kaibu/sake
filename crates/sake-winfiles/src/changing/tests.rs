@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 use sake_host::{Change, FileToken, FoldedPath, HostPath, StorageError};
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::portable::SecurityIn;
@@ -100,7 +100,7 @@ proptest! {
     #[test]
     fn a_name_is_read_before_the_change(removing in any::<bool>()) {
         let change = if removing { Change::RemoveFile } else { Change::CreateDirectory };
-        prop_assert_eq!(change_name(&mut world(), Va::new(NAME), Encoding::Wide, change), Ok(Answer::new(1)));
+        prop_assert_eq!(change_name(&mut world(), Va::new(NAME), Chars::Wide, change), Ok(Answer::new(1)));
     }
 
     #[test]

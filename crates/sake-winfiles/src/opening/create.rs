@@ -4,7 +4,7 @@ use sake_advapi32_core::inherit::{Node, Opened as Wanted};
 use sake_host::{FoldedPath, HostPath, OpenHow, Opened, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
 use sake_kernel32_core::files::attributes::{Attributes, Marks};
-use sake_winapi::encoding::Encoding;
+use sake_kernel32_core::files::chars::Chars;
 use sake_kernel32_core::files::open::{Asked, BACKUP_SEMANTICS, CREATE_ALWAYS, DELETE_ON_CLOSE, OPEN_ALWAYS, OPEN_EXISTING, OVERLAPPED, TRUNCATE_EXISTING, marks_after, plain_attributes, refused as marks_refuse, rights, undeletable};
 use sake_kernel32_core::pipe::naming::open::{PipeOpen};
 use sake_winapi::args::{AccessMask, Flags, Handle, Number};
@@ -60,7 +60,7 @@ pub fn create_file_2(state: &mut dyn Creating, (name, access, share, how, extend
     if size < EXTENDED_SIZE {
         return Ok(invalid(WinError::INVALID_PARAMETER));
     }
-    create_file(state, Encoding::Wide, (name, access, share, SecurityIn::narrow(Va::new(security)), how, Flags(attributes | flags), Handle(template)))
+    create_file(state, Chars::Wide, (name, access, share, SecurityIn::narrow(Va::new(security)), how, Flags(attributes | flags), Handle(template)))
 }
 
 /// `CreateFileA` (名前は既定の ANSI コードページ)。
@@ -68,7 +68,7 @@ pub fn create_file_2(state: &mut dyn Creating, (name, access, share, how, extend
 /// # Errors
 /// [`create_file`] の拒むもの。
 pub fn create_file_a(state: &mut dyn Creating, args: CreateArgs) -> Result<Answer, Halt> {
-    create_file(state, Encoding::Ansi, args)
+    create_file(state, Chars::Ansi, args)
 }
 
 /// `CreateFileW`。
@@ -76,7 +76,7 @@ pub fn create_file_a(state: &mut dyn Creating, args: CreateArgs) -> Result<Answe
 /// # Errors
 /// [`create_file`] の拒むもの。
 pub fn create_file_w(state: &mut dyn Creating, args: CreateArgs) -> Result<Answer, Halt> {
-    create_file(state, Encoding::Wide, args)
+    create_file(state, Chars::Wide, args)
 }
 
 /// A 版か W 版の CreateFile。
@@ -95,7 +95,7 @@ pub fn create_file_w(state: &mut dyn Creating, args: CreateArgs) -> Result<Answe
 /// # Errors
 /// 読めない SECURITY_ATTRIBUTES、テンプレート、測った属性と旗以外、拒む権利と共有、書けない TRUNCATE_EXISTING、
 /// [`read_path`] の拒む名前、写さない記憶域の失敗、ハンドルが尽きること。
-pub fn create_file(state: &mut dyn Creating, chars: Encoding, (name, access, share, security, how, flags, template): CreateArgs) -> Result<Answer, Halt> {
+pub fn create_file(state: &mut dyn Creating, chars: Chars, (name, access, share, security, how, flags, template): CreateArgs) -> Result<Answer, Halt> {
     let inherit = !security.is_null() && inherits(state.guest(), security)?;
     if template.0 != 0 {
         return Err(refused(Kernel32Case::TemplateFile));
@@ -112,7 +112,7 @@ pub fn create_file(state: &mut dyn Creating, chars: Encoding, (name, access, sha
     }
     // 無いデバイスは、権利 0 でも開き方を確かめる前に ERROR_FILE_NOT_FOUND (guest/devopen.golden・guest/devshare.golden)。
     // 測ったのは A 版の読み書き・読むだけ・権利 0 を、共有の読み書きか読み込みだけと OPEN_EXISTING で開くとき。
-    if chars == Encoding::Ansi && how.0 == OPEN_EXISTING && DEVICE_SHARES.contains(&share.0) && DEVICE_ACCESS.contains(&access.0) {
+    if chars == Chars::Ansi && how.0 == OPEN_EXISTING && DEVICE_SHARES.contains(&share.0) && DEVICE_ACCESS.contains(&access.0) {
         let bytes = state.guest().short_c_string(name, MAX_PATH_CHARS)?.ok_or_else(|| refused(Kernel32Case::NameOverMaxPath))?;
         if absent_device(&bytes) {
             return Ok(invalid(WinError::FILE_NOT_FOUND));

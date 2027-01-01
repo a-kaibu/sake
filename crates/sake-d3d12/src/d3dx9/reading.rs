@@ -14,8 +14,7 @@ use sake::win::leaf::Finished;
 use sake::win::step::{Carried, Keep, Resume};
 use sake::win::{Answered, Pending, Reply, Whole, state};
 use sake_d3dx9_core::calls::{Text, Unopened};
-use sake::win::encoding::Encoding;
-use sake_kernel32::folders::Named;
+use sake_kernel32::folders::{Chars, Named};
 use sake_save::Save;
 use sake_winapi::invoke::Returned;
 
@@ -33,10 +32,10 @@ pub struct Parked {
 }
 
 /// 名前の番地と文字の形。
-const fn spelled(text: Text) -> (Encoding, Va) {
+const fn spelled(text: Text) -> (Chars, Va) {
     match text {
-        Text::Ansi(at) => (Encoding::Ansi, at),
-        Text::Wide(at) => (Encoding::Wide, at),
+        Text::Ansi(at) => (Chars::Ansi, at),
+        Text::Wide(at) => (Chars::Wide, at),
     }
 }
 
