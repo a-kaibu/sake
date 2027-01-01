@@ -183,6 +183,29 @@ pub fn lying_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>
     Some(fills)
 }
 
+/// [`lying_fills`] のつまみと両端の点を、位置 `pos` の分だけ右へ下げた塗り。
+///
+/// # 契約
+/// - 拒む: [`lying_fills`] の拒むものと、頭でない位置でページが 0 でないもの (測っていない) と、最大を超える位置は `None`
+/// - 後: 位置が 0 なら [`lying_fills`] と同じ。他はつまみと両端の点を [`slid`] の画素数だけ右へ下げる @test(the_lying_thumb_slides_in_proportion) @test(sake::guests childpan::the_default_host_matches_windows)
+#[must_use]
+pub fn lying_placed(inside: Area, range: Extent, pos: u32, window: Rgb) -> Option<Vec<Fill>> {
+    let mut fills = lying_fills(inside, range, window)?;
+    if pos != 0 {
+        if range.page != 0 {
+            return None;
+        }
+        let width = u32::try_from(inside.right.saturating_sub(inside.left)).ok()?;
+        let room = width.checked_sub(ARROWS)?.checked_sub(thumb(width, range)?)?;
+        let along = i64::from(slid(Slide { room, pos, max: range.max })?);
+        for (area, _) in fills.iter_mut().skip(2) {
+            area.left = area.left.saturating_add(along);
+            area.right = area.right.saturating_add(along);
+        }
+    }
+    Some(fills)
+}
+
 /// 縁と横の棒の色。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Inks {
@@ -192,14 +215,14 @@ pub struct Inks {
     pub window: Rgb,
 }
 
-/// WS_BORDER を持つ子の、ウィンドウの矩形 `whole` の非クライアントの塗り: 1 画素の縁と、横の範囲 `range` があれば縁の内側の下の横の
-/// 棒 ([`lying_fills`])。
+/// WS_BORDER を持つ子の、ウィンドウの矩形 `whole` の非クライアントの塗り: 1 画素の縁と、横の範囲と位置 `across` があれば縁の内側の下の
+/// 横の棒 ([`lying_placed`])。
 ///
 /// # 契約
-/// - 拒む: [`lying_fills`] の拒むものは `None`
+/// - 拒む: [`lying_placed`] の拒むものは `None`
 /// - 後: 上下左右の縁と、横の棒の並び @test(the_border_and_the_lying_bar_stay_inside) @test(sake::guests childframe::the_default_host_matches_windows)
 #[must_use]
-pub fn bordered_fills(whole: Area, range: Option<Extent>, inks: Inks) -> Option<Vec<Fill>> {
+pub fn bordered_fills(whole: Area, across: Option<(Extent, u32)>, inks: Inks) -> Option<Vec<Fill>> {
     let inside = Area { left: whole.left.saturating_add(1), top: whole.top.saturating_add(1), right: whole.right.saturating_sub(1), bottom: whole.bottom.saturating_sub(1) };
     let mut fills = vec![
         (Area { bottom: inside.top, ..whole }, inks.frame),
@@ -207,8 +230,8 @@ pub fn bordered_fills(whole: Area, range: Option<Extent>, inks: Inks) -> Option<
         (Area { right: inside.left, ..whole }, inks.frame),
         (Area { left: inside.right, ..whole }, inks.frame),
     ];
-    if let Some(range) = range {
-        fills.extend(lying_fills(inside, range, inks.window)?);
+    if let Some((range, pos)) = across {
+        fills.extend(lying_placed(inside, range, pos, inks.window)?);
     }
     Some(fills)
 }

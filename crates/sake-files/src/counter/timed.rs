@@ -78,7 +78,7 @@ impl<S: Store> Files<S> {
         let Target::Counter(id) = self.table.description(fd)?.target else { return Err(Refusal::Invalid.into()) };
         match self.table.counter_mut(id)? {
             Counter::Alarm(alarm) => Ok(alarm),
-            Counter::Event { .. } => Err(Refusal::Invalid.into()),
+            Counter::Event { .. } | Counter::Signals { .. } => Err(Refusal::Invalid.into()),
         }
     }
 }

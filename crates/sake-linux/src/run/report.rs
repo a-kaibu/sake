@@ -73,6 +73,8 @@ pub(super) fn describe(own: &Thread, state: &ProcessState, signals: &Signals, li
         capable: seen.capable,
         named: seen.named,
         queued,
+        no_new_privileges: own.no_new_privileges,
+        seccomp: (own.confinement.mode(), own.confinement.filters()),
         queue_limit: calls::SIGNAL_QUEUE,
         signals: [thread, state.handlers.queued(), blocked, ignored, caught],
         switches: [used.voluntary, used.involuntary],

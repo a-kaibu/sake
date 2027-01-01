@@ -39,19 +39,19 @@ pub const NOT_ADDED: u32 = u32::MAX;
 pub const SPARE: u32 = 1;
 /// マスクのある並びの印。
 const ILC_MASK: u32 = 1;
+/// ImageList_Create が受ける印: 下の 8 ビットと 0x100・ILC_PALETTE (0x800)・ILC_MIRROR (0x2000)。版 5.82 では 0x100・0x800・
+/// 0x2000 は並びも描いた画素も変えない (Windows 実機 guest/imageflags.golden)。
+pub const ACCEPTED: u32 = 0x29FF;
 
-/// 印 `flags` の並びの、帯の画素の形とマスクの有無。
+/// 印 `flags` の並びの、帯の画素の形とマスクの有無。作れない印は `None` (ImageList_Create は NULL で、最後のエラーは変えない)。
 ///
 /// # 契約
-/// - 拒む: 色の形でない印は `Ok(None)` (ImageList_Create は NULL)。下の 8 ビットの他の印は、測っていないので `ListFlags`
+/// - 拒む: [`ACCEPTED`] の外の印と、色の形でない印は `None` @test(sake::guests imageflags::the_default_host_matches_windows)
 /// - 後: 色の印の表の形と、ILC_MASK があれば真 @kani(imagelist_flags) @test(sake::guests imageops::the_default_host_matches_windows)
-///
-/// # Errors
-///
-/// 下の 8 ビットの他の印。
-pub const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl32Case> {
-    if flags > 0xFF {
-        return Err(Comctl32Case::ListFlags);
+#[must_use]
+pub const fn shape_of(flags: u32) -> Option<(Grain, bool)> {
+    if flags & !ACCEPTED != 0 {
+        return None;
     }
     let grain = match colour_bits(flags) {
         0 | 4 => Grain::Section(Depth::Indexed4),
@@ -60,9 +60,9 @@ pub const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl32Case>
         0x18 => Grain::Section(Depth::Rgb24),
         0x20 => Grain::Section(Depth::Rgb32),
         0xFE => Grain::Screen,
-        _ => return Ok(None),
+        _ => return None,
     };
-    Ok(Some((grain, flags & ILC_MASK != 0)))
+    Some((grain, flags & ILC_MASK != 0))
 }
 
 /// 形 `grain` で画像 `cells` 枚の枠のある色の帯と、`masked` ならマスクの帯を作る手順。
@@ -216,7 +216,7 @@ impl Begin for Create {
         if width.0 <= 0 || height.0 <= 0 {
             return Ok(Step::Done(Answer::new(0)));
         }
-        let Some((grain, masked)) = shape_of(flags.0).map_err(|case| Halt::Refused(case.into()))? else { return Ok(Step::Done(Answer::new(0))) };
+        let Some((grain, masked)) = shape_of(flags.0) else { return Ok(Step::Done(Answer::new(0))) };
         let size = [width.0, height.0].map(i32::cast_unsigned);
         let Capacity { initial: capacity, grow } = capacities(Capacity { initial: initial.0, grow: grow.0 });
         let mut script = Script::default();
