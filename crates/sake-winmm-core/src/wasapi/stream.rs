@@ -7,8 +7,10 @@ use sake_save::Save;
 use std::collections::VecDeque;
 
 use kome::Instant;
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 
+use self::position::Position;
+use self::volume::Master;
 use super::format::{Layout, RATE};
 
 /// 装置が一度に取る時間 (ナノ秒)。
@@ -39,6 +41,8 @@ const fn grid(now: Instant) -> u64 {
 }
 
 mod pace;
+pub mod position;
+pub mod volume;
 pub use self::pace::Pace;
 use self::pace::taken;
 
@@ -122,6 +126,22 @@ pub struct Stream {
     pub base: u32,
     /// 出力の面 (参照があるとき)。
     pub render: Option<u32>,
+    /// IAudioClock (参照があるとき)。
+    pub clock: Option<u32>,
+    /// ISimpleAudioVolume (参照があるとき)。
+    pub simple: Option<u32>,
+    /// IAudioStreamVolume (参照があるとき)。
+    pub levels: Option<u32>,
+    /// セッションの GUID。
+    pub session: [u8; 16],
+    /// セッションの音量 (同じセッションの流れは同じ値)。
+    pub master: Master,
+    /// チャンネルごとの音量のビット。
+    pub channels: Vec<u32>,
+    /// 再生の位置。
+    position: Position,
+    /// 止まるか装置を進めるまでに数えた、装置の周期の数。
+    periods: u64,
     /// もう一度の Initialize を断ったか (その後の GetStreamLatency が失敗する)。
     pub refused_again: bool,
     /// 装置の周期ごとにイベントで知らせる流れ (AUDCLNT_STREAMFLAGS_EVENTCALLBACK)。
@@ -142,9 +162,28 @@ impl Stream {
     /// # 契約
     /// - 後: `area` の空の区画の流れ @test(the_device_takes_a_period_at_each_grid_line)
     #[must_use]
-    pub const fn new(layout: Layout, area: Area) -> Stream {
+    pub fn new(layout: Layout, area: Area) -> Stream {
         let Area { frames, base } = area;
-        Stream { layout, pace: Pace::Device, frames, base, render: None, refused_again: false, evented: false, queue: VecDeque::new(), queued: 0, lent: None, running: None }
+        let channels = vec![volume::FULL; usize::from(layout.channels)];
+        let (position, master) = (Position::new(RATE), Master { level: volume::FULL, muted: 0 });
+        Stream { layout, pace: Pace::Device, frames, base, render: None, clock: None, simple: None, levels: None, session: [0; 16], master, channels, position, periods: 0, refused_again: false, evented: false, queue: VecDeque::new(), queued: 0, lent: None, running: None }
+    }
+
+    /// 流れのフレームの周波数。
+    ///
+    /// # 契約
+    /// - 後: 作った時の周波数 @test(the_device_takes_a_period_at_each_grid_line)
+    #[must_use]
+    pub const fn rate(&self) -> u32 {
+        self.position.rate
+    }
+
+    /// フレームの周波数を `rate` にする (返される前)。
+    ///
+    /// # 契約
+    /// - 後: 位置は 0 で、`rate` で進む @test(a_converting_stream_is_primed_once)
+    pub const fn retime(&mut self, rate: u32) {
+        self.position = Position::new(rate);
     }
 
     /// 溜まっているフレームの数。
@@ -167,6 +206,7 @@ impl Stream {
         let line = grid(now);
         self.running = Some(line);
         let passed = line.saturating_sub(from);
+        self.periods = self.periods.saturating_add(passed);
         let count = taken(self.queued, self.pace.wanted(passed));
         if count == 0 {
             return None;
@@ -176,7 +216,9 @@ impl Stream {
         }
         self.queued = self.queued.saturating_sub(count);
         let bytes = host_len(count).saturating_mul(self.kept_frame()).min(self.queue.len());
-        Some(self.queue.drain(..bytes).collect())
+        let mut taken: Vec<u8> = self.queue.drain(..bytes).collect();
+        volume::apply(&mut taken, self.master, &self.channels);
+        Some(taken)
     }
 
     /// 溜まりの一つのフレームのバイト数。
@@ -196,15 +238,40 @@ impl Stream {
             return false;
         }
         self.running = Some(grid(now));
+        self.position.start(now);
         true
     }
 
-    /// 止める (溜まりは残る)。
+    /// 時刻 `now` に止める (溜まりは残る)。
     ///
     /// # 契約
-    /// - 後: 鳴っていたなら真 @test(the_device_takes_a_period_at_each_grid_line)
-    pub const fn stop(&mut self) -> bool {
-        self.running.take().is_some()
+    /// - 後: 鳴っていたなら真で、再生の位置は装置が取った所まで進む @test(the_device_takes_a_period_at_each_grid_line)
+    pub fn stop(&mut self, now: Instant) -> bool {
+        if self.running.take().is_none() {
+            return false;
+        }
+        let written = self.position.written;
+        self.position.stop(now, written.saturating_sub(u64::from(self.queued)));
+        true
+    }
+
+    /// 時刻 `now` の再生の位置 (フレーム)。
+    ///
+    /// # 契約
+    /// - 後: [`Position::at`] の答え @test(the_device_takes_a_period_at_each_grid_line)
+    #[must_use]
+    pub fn position(&self, now: Instant) -> u64 {
+        self.position.at(now)
+    }
+
+    /// 時刻 `now` の装置の位置 (フレーム): 鳴っていた間に過ぎた周期の分。
+    ///
+    /// # 契約
+    /// - 後: 周期のフレームの数の倍数で、戻らない @test(the_device_takes_a_period_at_each_grid_line)
+    #[must_use]
+    pub fn device_position(&self, now: Instant) -> u64 {
+        let ahead = self.running.map(|from| grid(now).saturating_sub(from)).absent(Absent::Unset, 0);
+        self.periods.saturating_add(ahead).saturating_mul(u64::from(self::pace::PERIOD_FRAMES))
     }
 
     /// 鳴っているか。
@@ -232,6 +299,7 @@ impl Stream {
     pub fn clear(&mut self) {
         self.queued = 0;
         self.queue.clear();
+        self.position.clear();
     }
 
     /// `wanted` フレームを貸す。
@@ -260,13 +328,14 @@ impl Stream {
         answer
     }
 
-    /// 返されたフレームを溜まりの終わりに足す。`bytes` が `None` なら無音の `frames` フレーム。
+    /// 時刻 `now` に返されたフレームを溜まりの終わりに足す。`bytes` が `None` なら無音の `frames` フレーム。
     ///
     /// # 契約
     /// - 前: `frames` は [`Stream::finish`] が受け取った数で、`bytes` があればその数のフレームの中身 @caller
     /// - 後: 溜まりが `frames` フレーム増える @test(a_returned_part_is_queued_and_ends_the_loan)
-    #[flux_rs::spec(fn(&mut Self, u32, Option<&[u8]>))]
-    pub fn append(&mut self, frames: u32, bytes: Option<&[u8]>) {
+    #[flux_rs::spec(fn(&mut Self, Instant, u32, Option<&[u8]>))]
+    pub fn append(&mut self, now: Instant, frames: u32, bytes: Option<&[u8]>) {
+        self.position.wrote(now, frames);
         self.queued = self.queued.saturating_add(frames);
         if let Some(bytes) = bytes {
             self.queue.extend(self.layout.sample.sixteen(bytes));

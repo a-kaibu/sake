@@ -6,7 +6,9 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::{AudioCase, E_NOINTERFACE, Endpoints, Gone, S_OK, Wanting, put, refused, thing};
+use crate::wasapi::audio::Audio;
 use crate::wasapi::objects::{Face, Thing, Wanted};
+use crate::wasapi::stream::Stream;
 
 /// QueryInterface の続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -15,10 +17,12 @@ pub struct Queried {
     main: u32,
     /// 出力先。
     out: u32,
+    /// 作る面。
+    face: Face,
 }
 
 /// 参照を一つ増やして `found` を書き、S_OK。
-fn hand(state: &mut Endpoints<'_>, Queried { main, out }: Queried, found: u32) -> Result<Step<Wanting, Queried>, Halt> {
+fn hand(state: &mut Endpoints<'_>, Queried { main, out, .. }: Queried, found: u32) -> Result<Step<Wanting, Queried>, Halt> {
     state.audio.things.add(main)?;
     put(&mut state.guest, Va::new(out), &found.to_le_bytes())?;
     Ok(Step::Done(Answer::new(S_OK)))
@@ -37,14 +41,15 @@ impl Operation for QueryInterface {
         let (main, thing) = thing(state.audio, this.0)?;
         let bytes = refuse_fault(state.guest.read::<16>(iid), AudioCase::UnreadableArgument)?;
         let wanted = Wanted::of(&bytes).ok_or(Halt::Refused(AudioCase::Interface.into()))?;
-        let queried = Queried { main, out: out.get() };
-        match thing.face(wanted) {
+        let face = thing.face(wanted);
+        let queried = Queried { main, out: out.get(), face };
+        match face {
             Face::Main => hand(&mut state, queried, main),
-            Face::Second => {
-                let held = state.audio.seconds.iter().find(|(_, held)| **held == main).map(|(second, _)| *second);
+            Face::Second | Face::Third => {
+                let held = state.audio.seconds.iter().find(|(_, held)| **held == (main, face)).map(|(other, _)| *other);
                 match held {
-                    Some(second) => hand(&mut state, queried, second),
-                    None => Ok(Step::Ask(Wanting::MakeSecond(thing), queried)),
+                    Some(other) => hand(&mut state, queried, other),
+                    None => Ok(Step::Ask(Wanting::MakeFace { thing, face }, queried)),
                 }
             }
             Face::Refused => Ok(Step::Done(Answer::new(refused(&mut state.guest, out, E_NOINTERFACE)?))),
@@ -52,7 +57,7 @@ impl Operation for QueryInterface {
     }
 
     fn resume(mut state: Endpoints<'_>, queried: Queried, address: u32) -> Result<Step<Wanting, Queried>, Halt> {
-        state.audio.seconds.insert(address, queried.main);
+        state.audio.seconds.insert(address, (queried.main, queried.face));
         hand(&mut state, queried, address)
     }
 }
@@ -76,10 +81,15 @@ impl Operation for AddRef {
     }
 }
 
+/// クライアント `client` のサービスが使う流れ。
+fn served(audio: &mut Audio, client: u32) -> Result<&mut Stream, Halt> {
+    audio.streams.get_mut(&client).ok_or(Halt::Broken(sake_core::end::Broken::State("サービスのクライアントの流れが無い")))
+}
+
 /// 参照の無くなったオブジェクト `thing` を表から外して、後片付けを返す。
 fn forget(state: &mut Endpoints<'_>, main: u32, thing: Thing) -> Result<Gone, Halt> {
     let audio = &mut *state.audio;
-    let mut gone = Gone { wake: None, stream: None, second: None, main };
+    let mut gone = Gone { wake: None, stream: None, others: Vec::new(), main };
     match thing {
         Thing::Client => {
             if let Some(pacer) = audio.pacers.values_mut().find(|pacer| pacer.serves(main)) {
@@ -90,12 +100,15 @@ fn forget(state: &mut Endpoints<'_>, main: u32, thing: Thing) -> Result<Gone, Ha
             gone.stream = audio.streams.remove(&main).map(|stream| (main, stream));
         }
         Thing::Enumerator => audio.enumerator = None,
-        Thing::Render(client) => audio.streams.get_mut(&client).ok_or(Halt::Broken(sake_core::end::Broken::State("出力の面のクライアントの流れが無い")))?.render = None,
+        Thing::Render(client) => served(audio, client)?.render = None,
+        Thing::Clock(client) => served(audio, client)?.clock = None,
+        Thing::Simple(client) => served(audio, client)?.simple = None,
+        Thing::Levels(client) => served(audio, client)?.levels = None,
         Thing::Collection(_) | Thing::Device(_) | Thing::Store => {}
     }
-    gone.second = audio.seconds.iter().find(|(_, held)| **held == main).map(|(second, _)| *second);
-    if let Some(second) = gone.second {
-        audio.seconds.remove(&second);
+    gone.others = audio.seconds.iter().filter(|(_, (held, _))| *held == main).map(|(other, _)| *other).collect();
+    for other in &gone.others {
+        audio.seconds.remove(other);
     }
     Ok(gone)
 }

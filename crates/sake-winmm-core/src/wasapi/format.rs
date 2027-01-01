@@ -96,7 +96,7 @@ impl Sample {
 ///
 /// # 契約
 /// - 後: 32768 倍して最も近い整数 (半分は 0 から遠い方) へ丸め、16 ビットの範囲へ詰めた値。数でない値は 0 @kani(wasapi_narrowed)
-fn narrowed(bits: u32) -> i16 {
+pub(super) fn narrowed(bits: u32) -> i16 {
     let exponent = (bits >> 23) & 0xFF;
     let fraction = bits & 0x7F_FFFF;
     if exponent == 0xFF && fraction != 0 {

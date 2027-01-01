@@ -106,7 +106,7 @@ static void shared(const char *name, void *client, void *object, const GUID *own
 
 static void position(const char *name, void *clock, WIDE *kept) {
     WIDE at = 0x55, when = 0x66;
-    DWORD result = SLOT(POSITION, clock, 4)(clock, &at, &when);
+    DWORD result = SLOT(POSITION, clock, CLOCK_GET_POSITION)(clock, &at, &when);
     put(name);
     put("\r\n");
     line("  position", result);
@@ -126,25 +126,25 @@ static void clock(void) {
         return;
     }
     shared("clock", client, object, &IID_CLOCK);
-    line("frequency", SLOT(WIDE_OUT, object, 3)(object, &frequency));
+    line("frequency", SLOT(WIDE_OUT, object, CLOCK_GET_FREQUENCY)(object, &frequency));
     line("  low", (DWORD)frequency);
     line("  high", (DWORD)(frequency >> 32));
-    line("characteristics", SLOT(WORD_OUT, object, 5)(object, &characteristics));
+    line("characteristics", SLOT(WORD_OUT, object, CLOCK_GET_CHARACTERISTICS)(object, &characteristics));
     line("  value", characteristics);
-    line("null.frequency", SLOT(WIDE_OUT, object, 3)(object, NULL));
-    line("null.position", SLOT(POSITION, object, 4)(object, NULL, NULL));
-    line("null.characteristics", SLOT(WORD_OUT, object, 5)(object, NULL));
-    line("untimed", SLOT(POSITION, object, 4)(object, &at, NULL));
+    line("null.frequency", SLOT(WIDE_OUT, object, CLOCK_GET_FREQUENCY)(object, NULL));
+    line("null.position", SLOT(POSITION, object, CLOCK_GET_POSITION)(object, NULL, NULL));
+    line("null.characteristics", SLOT(WORD_OUT, object, CLOCK_GET_CHARACTERISTICS)(object, NULL));
+    line("untimed", SLOT(POSITION, object, CLOCK_GET_POSITION)(object, &at, NULL));
     line("  zero", at == 0);
     position("before", object, &last);
     SLOT(QUERY, object, QUERY_INTERFACE)(object, &IID_CLOCK2, &second);
     if (usable(second)) {
         WIDE frames = 0x55, when = 0x66;
-        line("device.before", SLOT(POSITION, second, 3)(second, &frames, &when));
+        line("device.before", SLOT(POSITION, second, CLOCK2_GET_DEVICE_POSITION)(second, &frames, &when));
         line("  zero", frames == 0);
         line("  timed", when != 0 && when != 0x66);
-        line("null.device", SLOT(POSITION, second, 3)(second, NULL, &when));
-        line("null.device.time", SLOT(POSITION, second, 3)(second, &frames, NULL));
+        line("null.device", SLOT(POSITION, second, CLOCK2_GET_DEVICE_POSITION)(second, NULL, &when));
+        line("null.device.time", SLOT(POSITION, second, CLOCK2_GET_DEVICE_POSITION)(second, &frames, NULL));
     }
     SLOT(SERVICE, client, CLIENT_GET_SERVICE)(client, &IID_RENDER, &render);
     if (usable(render)) {
@@ -172,7 +172,7 @@ static void clock(void) {
         release(second);
     }
     line("release.client", release(client));
-    line("orphan.frequency", SLOT(WIDE_OUT, object, 3)(object, &frequency));
+    line("orphan.frequency", SLOT(WIDE_OUT, object, CLOCK_GET_FREQUENCY)(object, &frequency));
     position("orphan", object, &last);
     line("release.object", release(object));
     SetLastError(1234u);
@@ -183,8 +183,8 @@ static void master(void *object, const char *name, DWORD level) {
     put(name);
     put("\r\n");
     line("  given", level);
-    line("  set", SLOT(SET_MASTER, object, 3)(object, real(level), NULL));
-    line("  get", SLOT(GET_LEVEL, object, 4)(object, &now));
+    line("  set", SLOT(SET_MASTER, object, SIMPLE_SET_MASTER_VOLUME)(object, real(level), NULL));
+    line("  get", SLOT(GET_LEVEL, object, SIMPLE_GET_MASTER_VOLUME)(object, &now));
     line("  now", bits(now));
 }
 
@@ -204,21 +204,21 @@ static void simple(void) {
     master(object, "above", 0x3fc00000u);
     master(object, "nan", 0x7fc00000u);
     master(object, "minus.zero", 0x80000000u);
-    line("mute.get", SLOT(GET_MUTE, object, 6)(object, &muted));
+    line("mute.get", SLOT(GET_MUTE, object, SIMPLE_GET_MUTE)(object, &muted));
     line("  value", (DWORD)muted);
-    line("mute.set", SLOT(SET_MUTE, object, 5)(object, TRUE, NULL));
-    line("mute.again", SLOT(SET_MUTE, object, 5)(object, TRUE, NULL));
-    SLOT(GET_MUTE, object, 6)(object, &muted);
+    line("mute.set", SLOT(SET_MUTE, object, SIMPLE_SET_MUTE)(object, TRUE, NULL));
+    line("mute.again", SLOT(SET_MUTE, object, SIMPLE_SET_MUTE)(object, TRUE, NULL));
+    SLOT(GET_MUTE, object, SIMPLE_GET_MUTE)(object, &muted);
     line("  value", (DWORD)muted);
-    line("mute.two", SLOT(SET_MUTE, object, 5)(object, 2, NULL));
-    SLOT(GET_MUTE, object, 6)(object, &muted);
+    line("mute.two", SLOT(SET_MUTE, object, SIMPLE_SET_MUTE)(object, 2, NULL));
+    SLOT(GET_MUTE, object, SIMPLE_GET_MUTE)(object, &muted);
     line("  value", (DWORD)muted);
-    line("mute.off", SLOT(SET_MUTE, object, 5)(object, FALSE, NULL));
-    line("null.level", SLOT(GET_LEVEL, object, 4)(object, NULL));
-    line("null.mute", SLOT(GET_MUTE, object, 6)(object, NULL));
+    line("mute.off", SLOT(SET_MUTE, object, SIMPLE_SET_MUTE)(object, FALSE, NULL));
+    line("null.level", SLOT(GET_LEVEL, object, SIMPLE_GET_MASTER_VOLUME)(object, NULL));
+    line("null.mute", SLOT(GET_MUTE, object, SIMPLE_GET_MUTE)(object, NULL));
     master(object, "restored", 0x3f800000u);
     line("release.client", release(client));
-    line("orphan.get", SLOT(GET_MUTE, object, 6)(object, &muted));
+    line("orphan.get", SLOT(GET_MUTE, object, SIMPLE_GET_MUTE)(object, &muted));
     line("release.object", release(object));
     SetLastError(1234u);
 }
@@ -227,7 +227,7 @@ static void channels(void *object, const char *name) {
     float levels[3] = {0, 0, 0};
     put(name);
     put("\r\n");
-    line("  all", SLOT(GET_ALL, object, 7)(object, 2, levels));
+    line("  all", SLOT(GET_ALL, object, LEVELS_GET_ALL_VOLUMES)(object, 2, levels));
     line("  left", bits(levels[0]));
     line("  right", bits(levels[1]));
 }
@@ -243,37 +243,37 @@ static void volume(DWORD flags) {
         return;
     }
     shared("streamvolume", client, object, &IID_STREAM_VOLUME);
-    line("count", SLOT(WORD_OUT, object, 3)(object, &count));
+    line("count", SLOT(WORD_OUT, object, LEVELS_GET_CHANNEL_COUNT)(object, &count));
     line("  value", count);
     channels(object, "initial");
     for (i = 0; i < sizeof GIVEN / sizeof GIVEN[0]; i++) {
         line("set", GIVEN[i]);
-        line("  result", SLOT(SET_CHANNEL, object, 4)(object, 1, real(GIVEN[i])));
+        line("  result", SLOT(SET_CHANNEL, object, LEVELS_SET_CHANNEL_VOLUME)(object, 1, real(GIVEN[i])));
         channels(object, "  after");
     }
-    line("set.index", SLOT(SET_CHANNEL, object, 4)(object, 2, real(0x3f000000u)));
-    line("get.index", SLOT(GET_CHANNEL, object, 5)(object, 2, &level));
+    line("set.index", SLOT(SET_CHANNEL, object, LEVELS_SET_CHANNEL_VOLUME)(object, 2, real(0x3f000000u)));
+    line("get.index", SLOT(GET_CHANNEL, object, LEVELS_GET_CHANNEL_VOLUME)(object, 2, &level));
     line("  value", bits(level));
-    line("get.right", SLOT(GET_CHANNEL, object, 5)(object, 1, &level));
+    line("get.right", SLOT(GET_CHANNEL, object, LEVELS_GET_CHANNEL_VOLUME)(object, 1, &level));
     line("  value", bits(level));
     pair[0] = real(0x3e800000u);
     pair[1] = real(0x3f400000u);
     pair[2] = real(0x3f800000u);
-    line("all.set", SLOT(SET_ALL, object, 6)(object, 2, pair));
+    line("all.set", SLOT(SET_ALL, object, LEVELS_SET_ALL_VOLUMES)(object, 2, pair));
     channels(object, "  after");
-    line("all.short", SLOT(SET_ALL, object, 6)(object, 1, pair));
-    line("all.long", SLOT(SET_ALL, object, 6)(object, 3, pair));
+    line("all.short", SLOT(SET_ALL, object, LEVELS_SET_ALL_VOLUMES)(object, 1, pair));
+    line("all.long", SLOT(SET_ALL, object, LEVELS_SET_ALL_VOLUMES)(object, 3, pair));
     pair[1] = real(0x3fc00000u);
-    line("all.bad", SLOT(SET_ALL, object, 6)(object, 2, pair));
+    line("all.bad", SLOT(SET_ALL, object, LEVELS_SET_ALL_VOLUMES)(object, 2, pair));
     channels(object, "  after");
-    line("get.short", SLOT(GET_ALL, object, 7)(object, 1, pair));
-    line("get.long", SLOT(GET_ALL, object, 7)(object, 3, pair));
-    line("null.count", SLOT(WORD_OUT, object, 3)(object, NULL));
-    line("null.get", SLOT(GET_CHANNEL, object, 5)(object, 0, NULL));
-    line("null.set.all", SLOT(SET_ALL, object, 6)(object, 2, NULL));
-    line("null.get.all", SLOT(GET_ALL, object, 7)(object, 2, NULL));
+    line("get.short", SLOT(GET_ALL, object, LEVELS_GET_ALL_VOLUMES)(object, 1, pair));
+    line("get.long", SLOT(GET_ALL, object, LEVELS_GET_ALL_VOLUMES)(object, 3, pair));
+    line("null.count", SLOT(WORD_OUT, object, LEVELS_GET_CHANNEL_COUNT)(object, NULL));
+    line("null.get", SLOT(GET_CHANNEL, object, LEVELS_GET_CHANNEL_VOLUME)(object, 0, NULL));
+    line("null.set.all", SLOT(SET_ALL, object, LEVELS_SET_ALL_VOLUMES)(object, 2, NULL));
+    line("null.get.all", SLOT(GET_ALL, object, LEVELS_GET_ALL_VOLUMES)(object, 2, NULL));
     line("release.client", release(client));
-    line("orphan.count", SLOT(WORD_OUT, object, 3)(object, &count));
+    line("orphan.count", SLOT(WORD_OUT, object, LEVELS_GET_CHANNEL_COUNT)(object, &count));
     line("release.object", release(object));
     SetLastError(1234u);
 }
@@ -309,13 +309,13 @@ static void format(const char *name, DWORD rate, unsigned short width) {
     object = service("  clock", client, &IID_CLOCK);
     SLOT(SERVICE, client, CLIENT_GET_SERVICE)(client, &IID_RENDER, &render);
     if (usable(object) && usable(render)) {
-        line("  frequency", SLOT(WIDE_OUT, object, 3)(object, &frequency));
+        line("  frequency", SLOT(WIDE_OUT, object, CLOCK_GET_FREQUENCY)(object, &frequency));
         line("  value", (DWORD)frequency);
         line("  buffer", SLOT(BUFFER, render, RENDER_GET_BUFFER)(render, 1000, &buffer));
         SLOT(RELEASED, render, RENDER_RELEASE_BUFFER)(render, 1000, 2);
         SLOT(PLAIN, client, CLIENT_START)(client);
         Sleep(400);
-        SLOT(POSITION, object, 4)(object, &at, NULL);
+        SLOT(POSITION, object, CLOCK_GET_POSITION)(object, &at, NULL);
         line("  drained", (DWORD)at);
         SLOT(PLAIN, client, CLIENT_STOP)(client);
         release(render);
@@ -344,7 +344,7 @@ static void running(void) {
     for (i = 0; i < 20; i++) {
         DWORD before;
         SLOT(WORD_OUT, client, CLIENT_GET_CURRENT_PADDING)(client, &before);
-        SLOT(POSITION, object, 4)(object, &at, &when);
+        SLOT(POSITION, object, CLOCK_GET_POSITION)(object, &at, &when);
         SLOT(WORD_OUT, client, CLIENT_GET_CURRENT_PADDING)(client, &padding);
         if (before == padding && (DWORD)at == (4800 - padding) * 8) {
             agreed++;
@@ -362,24 +362,24 @@ static void running(void) {
     line("whole.periods", whole == 20);
     line("ordered", ordered == 20);
     Sleep(400);
-    SLOT(POSITION, object, 4)(object, &at, &when);
-    SLOT(POSITION, second, 3)(second, &frames, &when);
+    SLOT(POSITION, object, CLOCK_GET_POSITION)(object, &at, &when);
+    SLOT(POSITION, second, CLOCK2_GET_DEVICE_POSITION)(second, &frames, &when);
     line("drained.position", (DWORD)at);
     line("device.ahead", frames > 4800);
     line("device.periods", (DWORD)frames % 480);
     earlier = frames;
     Sleep(100);
-    SLOT(POSITION, second, 3)(second, &frames, &when);
+    SLOT(POSITION, second, CLOCK2_GET_DEVICE_POSITION)(second, &frames, &when);
     line("device.advances", frames > earlier);
     SLOT(PLAIN, client, CLIENT_STOP)(client);
-    SLOT(POSITION, second, 3)(second, &earlier, &when);
+    SLOT(POSITION, second, CLOCK2_GET_DEVICE_POSITION)(second, &earlier, &when);
     Sleep(100);
-    SLOT(POSITION, second, 3)(second, &frames, &when);
+    SLOT(POSITION, second, CLOCK2_GET_DEVICE_POSITION)(second, &frames, &when);
     line("device.stopped", frames == earlier);
     ahead = frames != 0;
     line("device.kept", ahead);
     SLOT(PLAIN, client, CLIENT_RESET)(client);
-    SLOT(POSITION, second, 3)(second, &frames, &when);
+    SLOT(POSITION, second, CLOCK2_GET_DEVICE_POSITION)(second, &frames, &when);
     line("device.reset", frames == 0);
     release(second);
     release(render);
@@ -395,18 +395,18 @@ static void sessions(void) {
     float now = real(0x55u);
     BOOL muted = 0x55;
     SLOT(SERVICE, first, CLIENT_GET_SERVICE)(first, &IID_SIMPLE, &one);
-    SLOT(SET_MASTER, one, 3)(one, real(0x3e800000u), NULL);
-    SLOT(SET_MUTE, one, 5)(one, TRUE, NULL);
+    SLOT(SET_MASTER, one, SIMPLE_SET_MASTER_VOLUME)(one, real(0x3e800000u), NULL);
+    SLOT(SET_MUTE, one, SIMPLE_SET_MUTE)(one, TRUE, NULL);
     SLOT(SERVICE, second, CLIENT_GET_SERVICE)(second, &IID_SIMPLE, &two);
     line("shared.same", one == two);
-    line("shared.get", SLOT(GET_LEVEL, two, 4)(two, &now));
+    line("shared.get", SLOT(GET_LEVEL, two, SIMPLE_GET_MASTER_VOLUME)(two, &now));
     line("  now", bits(now));
-    SLOT(GET_MUTE, two, 6)(two, &muted);
+    SLOT(GET_MUTE, two, SIMPLE_GET_MUTE)(two, &muted);
     line("  muted", (DWORD)muted);
     third = speaker();
     line("other.initialize", SLOT(INITIALIZE, third, CLIENT_INITIALIZE)(third, 0, 0, 1000000, 0, mix, &OTHER));
     SLOT(SERVICE, third, CLIENT_GET_SERVICE)(third, &IID_SIMPLE, &three);
-    SLOT(GET_LEVEL, three, 4)(three, &now);
+    SLOT(GET_LEVEL, three, SIMPLE_GET_MASTER_VOLUME)(three, &now);
     line("other.now", bits(now));
     release(one);
     release(two);
@@ -417,65 +417,14 @@ static void sessions(void) {
     first = stream(0);
     one = KEPT;
     SLOT(SERVICE, first, CLIENT_GET_SERVICE)(first, &IID_SIMPLE, &one);
-    SLOT(GET_LEVEL, one, 4)(one, &now);
+    SLOT(GET_LEVEL, one, SIMPLE_GET_MASTER_VOLUME)(one, &now);
     line("again.now", bits(now));
-    SLOT(GET_MUTE, one, 6)(one, &muted);
+    SLOT(GET_MUTE, one, SIMPLE_GET_MUTE)(one, &muted);
     line("again.muted", (DWORD)muted);
-    SLOT(SET_MASTER, one, 3)(one, real(0x3f800000u), NULL);
-    SLOT(SET_MUTE, one, 5)(one, FALSE, NULL);
+    SLOT(SET_MASTER, one, SIMPLE_SET_MASTER_VOLUME)(one, real(0x3f800000u), NULL);
+    SLOT(SET_MUTE, one, SIMPLE_SET_MUTE)(one, FALSE, NULL);
     release(one);
     release(first);
-    SetLastError(1234u);
-}
-
-/* 鳴っている間の値そのもの (規則を読むための走りで、値は走るたびに違う)。 */
-static void raw(void) {
-    void *client = stream(0), *object = KEPT, *second = KEPT, *render = KEPT, *buffer = NULL;
-    DWORD i, padding = 0;
-    WIDE at = 0, frames = 0, when = 0, first = 0, ignored = 0;
-    SLOT(SERVICE, client, CLIENT_GET_SERVICE)(client, &IID_CLOCK, &object);
-    SLOT(SERVICE, client, CLIENT_GET_SERVICE)(client, &IID_RENDER, &render);
-    SLOT(QUERY, object, QUERY_INTERFACE)(object, &IID_CLOCK2, &second);
-    SLOT(BUFFER, render, RENDER_GET_BUFFER)(render, 4800, &buffer);
-    SLOT(RELEASED, render, RENDER_RELEASE_BUFFER)(render, 4800, 2);
-    SLOT(POSITION, object, 4)(object, &at, &first);
-    SLOT(PLAIN, client, CLIENT_START)(client);
-    for (i = 0; i < 16; i++) {
-        SLOT(WORD_OUT, client, CLIENT_GET_CURRENT_PADDING)(client, &padding);
-        SLOT(POSITION, object, 4)(object, &at, &when);
-        SLOT(POSITION, second, 3)(second, &frames, &ignored);
-        line("raw.padding", padding);
-        line("raw.position", (DWORD)at);
-        line("raw.device", (DWORD)frames);
-        line("raw.time", (DWORD)(when - first));
-        line("raw.device.time", (DWORD)(ignored - first));
-        if (i < 8) {
-            Sleep(1);
-        } else if (i < 12) {
-            Sleep(7);
-        } else {
-            SLOT(PLAIN, client, CLIENT_STOP)(client);
-            Sleep(15);
-        }
-    }
-    SLOT(PLAIN, client, CLIENT_START)(client);
-    Sleep(20);
-    SLOT(PLAIN, client, CLIENT_STOP)(client);
-    SLOT(WORD_OUT, client, CLIENT_GET_CURRENT_PADDING)(client, &padding);
-    SLOT(POSITION, object, 4)(object, &at, &when);
-    SLOT(POSITION, second, 3)(second, &frames, &ignored);
-    line("raw.again.padding", padding);
-    line("raw.again.position", (DWORD)at);
-    line("raw.again.device", (DWORD)frames);
-    SLOT(PLAIN, client, CLIENT_RESET)(client);
-    SLOT(POSITION, object, 4)(object, &at, &when);
-    SLOT(POSITION, second, 3)(second, &frames, &ignored);
-    line("raw.reset.position", (DWORD)at);
-    line("raw.reset.device", (DWORD)frames);
-    release(second);
-    release(render);
-    release(object);
-    release(client);
     SetLastError(1234u);
 }
 
@@ -492,7 +441,6 @@ void entry(void) {
     format("format.cd", 44100, 16);
     running();
     sessions();
-    raw();
     CoTaskMemFree(mix);
     CoUninitialize();
     put("wasapiservice: end\r\n");

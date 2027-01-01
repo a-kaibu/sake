@@ -13,7 +13,7 @@ use sake_winmm_core::wasapi::beat::Beat;
 use sake_winmm_core::wasapi::calls::events::Listening;
 use sake_winmm_core::wasapi::calls::{Block, Endpoints, Gone, Wanting};
 
-use super::{finish, interface_of, second_interface_of};
+use super::{finish, interface_of, other_interface_of};
 use crate::views::sounding;
 use crate::needs::{self, Service};
 use crate::Winmm;
@@ -41,7 +41,7 @@ fn pace(ctx: &mut Ctx<'_, '_, Winmm>, client: u32, event: ObjectId) -> Result<()
 }
 
 /// 参照の無くなった物を片付ける: 知らせのスレッドを起こし、流れを終え、区画を空ける。
-fn dispose(ctx: &mut Ctx<'_, '_, Winmm>, Gone { wake, stream, second, main }: Gone) -> Result<(), End> {
+fn dispose(ctx: &mut Ctx<'_, '_, Winmm>, Gone { wake, stream, others, main }: Gone) -> Result<(), End> {
     if let Some(wake) = wake {
         let process = ctx.process();
         ctx.env().kernel.signal(process, wake, SignalOp::Set(1))?;
@@ -51,8 +51,8 @@ fn dispose(ctx: &mut Ctx<'_, '_, Winmm>, Gone { wake, stream, second, main }: Go
         finish(&mut stream, ctx.env(), client);
         lent = Some(Va::new(stream.base));
     }
-    if let Some(second) = second {
-        ctx.free_com_object(second)?;
+    for other in others {
+        ctx.free_com_object(other)?;
     }
     if let Some(base) = lent {
         ctx.free_pages(base)?;
@@ -74,7 +74,7 @@ impl Carry<Winmm> for Wanting {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Winmm>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
         let address = match self {
             Wanting::Make(thing) => ctx.com_object(interface_of(thing))?,
-            Wanting::MakeSecond(thing) => ctx.com_object(second_interface_of(thing))?,
+            Wanting::MakeFace { thing, face } => ctx.com_object(other_interface_of(thing, face))?,
             Wanting::Block { bytes, of } => needs::task_block(ctx, name(of), &bytes)?,
             Wanting::Pages(len) => needs::allocate_sound(ctx, len)?.map(Va::get).absent(Absent::Declined, 0),
             Wanting::Open { client, rate, channels } => {
