@@ -8,11 +8,11 @@ use sake::win::kernel32::codepage;
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::act::Act;
 use sake_geom::Size;
-use sake_user32_core::listview::items_face::{self, Cell};
+use sake_user32_core::listview::items_face::{self, Cell, Mark, Painting};
 use sake_user32_core::listview::notice::Ask;
 use sake_user32_core::listview::rows::wide_bytes;
 
-use super::{API, WM_NOTIFY, height_of, state_of, text, then};
+use super::{API, WM_NOTIFY, state_of, text, then};
 use super::view::measure;
 use crate::cases::User32Case;
 use crate::seq::{Check, Param, Picture, Send, Step};
@@ -22,6 +22,15 @@ use crate::{Encoding, User};
 const ROOM: u32 = 260;
 /// 描くときに問う知らせの iImage (-1)。
 const NO_IMAGE: u32 = u32::MAX;
+/// LVS_SHOWSELALWAYS。
+const SHOWS_SELECTION: u32 = 0x0008;
+
+/// 一覧を描くときの様子。
+fn painting(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Painting, End> {
+    let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("一覧のウィンドウが無い"))?;
+    let keeps_selection = window.style & SHOWS_SELECTION != 0;
+    Ok(Painting { height: window.client().size().1, focused: crate::family::holds_focus(ctx.dll(), hwnd), keeps_selection })
+}
 
 /// 画面に入る枡を順に描く段。持たない文字の枡は、先に親に問う。
 ///
@@ -30,9 +39,9 @@ const NO_IMAGE: u32 = u32::MAX;
 /// - 後: 枡の順の段 @test(sake::guests listshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 入れ物を取った後で止まる
 pub(super) fn steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    let height = height_of(ctx.dll(), hwnd)?;
+    let shown = painting(ctx, hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let cells = items_face::cells(list, height).map_err(|case| unsupported(API, case))?;
+    let cells = items_face::cells(list, shown).map_err(|case| unsupported(API, case))?;
     let (parent, id, unicode) = (Hwnd(list.parent), list.id, list.unicode);
     let mut missing = Vec::new();
     for cell in &cells {
@@ -47,17 +56,17 @@ pub(super) fn steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>
             let lparam = Param::ListAsk { list: hwnd, ask };
             steps.push(Step::Send(Send { hwnd: parent, message: WM_NOTIFY, wparam: Param::Value(id), lparam, check: Check::ListText(0, true) }));
         }
-        steps.extend(picture(ctx, hwnd, Cell { item, column }, height)?);
+        steps.extend(picture(ctx, hwnd, Cell { item, column }, shown)?);
         steps.push(then(hwnd, Act::Cell { item, column, lent }));
     }
     Ok(steps)
 }
 
 /// 枡 `cell` の像を描く段。像の無い枡は無い。
-fn picture(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, cell: Cell, height: u32) -> Result<Option<Step>, End> {
+fn picture(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, cell: Cell, shown: Painting) -> Result<Option<Step>, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let images = list.images.small;
-    let (Some(place), Some(row)) = (list.place(cell, height), list.row(cell.item)) else {
+    let (Some(place), Some(row)) = (list.place(cell, shown), list.row(cell.item)) else {
         return Ok(None);
     };
     let index = row.image;
@@ -67,7 +76,8 @@ fn picture(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, cell: Cell, height: u32) -> 
     let (Ok(x), Ok(y)) = (i32::try_from(at.x), i32::try_from(at.y)) else {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     };
-    Ok(Some(Step::Image(Picture { window: hwnd, images, index, x, y })))
+    let selected = place.mark == Mark::Lit;
+    Ok(Some(Step::Image(Picture { window: hwnd, images, index, x, y, selected })))
 }
 
 /// 枡 `cell` を描く。`lent` が 0 でなければ文字は親の指した `given`、他は一覧の持つ文字。無くなった項目は描かない。
@@ -77,9 +87,9 @@ fn picture(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, cell: Cell, height: u32) -> 
 /// - 後: 一覧のフォントで枡に文字を描く @test(sake::guests listshow::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: u32, cell: Cell, lent: u32) -> Result<Vec<Step>, End> {
-    let height = height_of(ctx.dll(), hwnd)?;
+    let shown = painting(ctx, hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let (unicode, place) = (list.unicode, list.place(cell, height));
+    let (unicode, place) = (list.unicode, list.place(cell, shown));
     let held = list.row(cell.item).and_then(|row| row.cell(cell.column).cloned());
     let units = if lent == 0 {
         held
