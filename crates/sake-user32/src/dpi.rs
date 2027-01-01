@@ -132,7 +132,8 @@ fn parameters_for_dpi(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags, d
         if nonclient {
             prepare(ctx, API)?;
         }
-        return crate::spi::system_parameters_info_w(ctx, (action, param, out, flags));
+        let outcome = sake_user32_core::spi::system_parameters_info_w(crate::spi::view(ctx), (action, param, out, flags));
+        return concluded(ctx, API, outcome);
     }
     prepare(ctx, API)?;
     let process = ctx.process();

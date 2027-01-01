@@ -15,6 +15,7 @@ use super::options::{Options, Memories, Step};
 use super::table::Task;
 use super::{Processes, failure};
 
+mod follow;
 mod requests;
 mod tracing;
 
@@ -33,6 +34,11 @@ impl<M: Machine> Processes<M> {
     pub(super) fn trace_stop(task: &mut Task<M::Cpu>, stop: Stop) -> Result<Step, End> {
         Self::debuggee(&mut task.placed.cpu)?.step(None);
         let Some(tracee) = &mut task.own.trace else { return Err(state("追われていないスレッドが追う側を待つ")) };
+        // (PTRACE_SEIZE で追う相手のグループの停止は、PTRACE_EVENT_STOP になる)
+        let stop = match stop {
+            Stop::Group(signal) if tracee.seized() => Stop::Event(signal),
+            Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => stop,
+        };
         tracee.halt(stop);
         Ok(Step::Traced(stop))
     }
@@ -70,6 +76,15 @@ impl<M: Machine> Processes<M> {
         if let Some(onward) = task.own.onward.take()
             && let Some(step) = self.onward(memories, task, onward)?
         {
+            return Ok(Some(step));
+        }
+        // (出来事を待っていたスレッドは、出来事が起きたので走り出す)
+        if let Some(tracee) = &mut task.own.trace
+            && tracee.listening()
+        {
+            tracee.wake();
+        }
+        if let Some(step) = self.answer_told(memories, task)? {
             return Ok(Some(step));
         }
         let Some(tracee) = &mut task.own.trace else {
@@ -200,17 +215,6 @@ impl<M: Machine> Processes<M> {
         task.own.resumable = None;
     }
 
-    /// 実行するファイルを入れ替えた、追われているスレッドに、SIGTRAP を残す。
-    pub(super) fn trace_executed(task: &mut Task<M::Cpu>) {
-        if task.own.trace.is_none() {
-            return;
-        }
-        if let Some(debuggee) = M::debuggee(&mut task.placed.cpu) {
-            debuggee.executed();
-        }
-        let cause = Cause::Sent { process: task.thread, user: task.own.user() };
-        let _sent = task.signals.post(&mut task.process.handlers, Signal::TRAP, cause, Queue::Thread);
-    }
 }
 
 /// `strand` を追うのをやめる。`stop` はやめる前に止まっていた理由。入りで止まっていた呼び出しは、この後で行う。
@@ -218,7 +222,9 @@ impl<M: Machine> Processes<M> {
 /// # 契約
 /// - 後: グループの停止に居たスレッドは、止まったまま @test(ptrace_behaves_like_linux)
 pub(super) fn release(own: &mut Thread, signals: &mut Signals, stop: Option<Stop>) {
-    if let Some(Stop::Group(signal)) = stop {
+    if let Some(Stop::Group(signal) | Stop::Event(signal)) = stop
+        && signal != Signal::TRAP
+    {
         own.onward = Some(Onward::Deliver(signal, Origin::Queued(Cause::Kernel)));
     }
     if let Some(tracee) = own.trace.take() {

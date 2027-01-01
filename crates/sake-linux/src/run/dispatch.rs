@@ -81,6 +81,9 @@ impl<M: Machine> Processes<M> {
                         return Self::answer(memories, task, value);
                     }
                 };
+                if task.own.trace.is_some() {
+                    return Self::follow(task, spawn, child);
+                }
                 M::answer(&mut task.placed.cpu, child.into());
                 M::returned(&mut task.placed.cpu);
                 return match spawn.kind {
@@ -106,6 +109,10 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
+            calls::Outcome::OpenProcess { process, nonblocking } => {
+                let value = self.open_process(task, disk, (process, nonblocking))?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::Send(sending) => match self.send(task, sending) {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),

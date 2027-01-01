@@ -106,6 +106,8 @@ pub enum Param {
         /// 更新の領域を取り出してそこだけに描くか (偽ならクライアントの全体)。
         update: bool,
     },
+    /// 画面に出した一覧の NM_CUSTOMDRAW (描く前の段)。描く DC は送る間だけ貸す。
+    ListPrepaint(Hwnd),
     /// ボタンの NM_CUSTOMDRAW の NMCUSTOMDRAW ([`crate::derived::paint::custom_draw`])。
     CustomDraw {
         /// ボタン。

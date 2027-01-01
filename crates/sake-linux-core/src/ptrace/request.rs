@@ -1,11 +1,14 @@
 //! `ptrace` の頼みの番号と旗。
 
 use crate::errno::Errno;
+use super::Events;
 
 /// 旗: システムコールの停止に印を付ける。
 const SYSGOOD: u64 = 1;
 /// 旗: 追う側が終わったら、追われる側を終わらせる。
 const EXITKILL: u64 = 0x10_0000;
+/// 知らせる出来事の旗。
+const EVENTS: u64 = 0x3E;
 /// Linux の知る全ての旗 (PTRACE_O_MASK)。
 const KNOWN: u64 = 0x30_00FF;
 
@@ -16,6 +19,8 @@ pub struct Options {
     pub marks_calls: bool,
     /// PTRACE_O_EXITKILL。
     pub kills_on_exit: bool,
+    /// PTRACE_O_TRACEFORK などの知らせ。
+    pub events: Events,
 }
 
 /// 旗の語の読み。
@@ -23,7 +28,7 @@ pub struct Options {
 pub enum Asked {
     /// この旗にする。
     Options(Options),
-    /// Linux にはあるが、sake の知らせない出来事の旗。
+    /// Linux にはあるが、sake の知らせない終わりと seccomp の旗。
     Unmeasured,
 }
 
@@ -32,15 +37,16 @@ impl Options {
     ///
     /// # 契約
     /// - 拒む: Linux の知らないビットがあれば EINVAL
-    /// - 後: TRACESYSGOOD と EXITKILL だけなら旗、他の知るビットがあれば `Unmeasured` @test(sake-linux-core ptrace::tests::unknown_options_are_refused)
+    /// - 後: TRACESYSGOOD、EXITKILL、fork・vfork・clone・exec・vfork の終わりの知らせだけなら旗、他の知るビットがあれば `Unmeasured` @test(sake-linux-core ptrace::tests::unknown_options_are_refused)
     pub const fn parsed(bits: u64) -> Result<Asked, Errno> {
         if bits & !KNOWN != 0 {
             return Err(Errno::Invalid);
         }
-        if bits & !(SYSGOOD | EXITKILL) != 0 {
+        let events = Events::among(bits);
+        if bits & !(SYSGOOD | EXITKILL | EVENTS) != 0 {
             return Ok(Asked::Unmeasured);
         }
-        Ok(Asked::Options(Options { marks_calls: bits & SYSGOOD != 0, kills_on_exit: bits & EXITKILL != 0 }))
+        Ok(Asked::Options(Options { marks_calls: bits & SYSGOOD != 0, kills_on_exit: bits & EXITKILL != 0, events }))
     }
 }
 
@@ -67,6 +73,12 @@ pub enum Request {
     Registers,
     /// PTRACE_SETREGS。
     SetRegisters,
+    /// PTRACE_SEIZE。
+    Seize,
+    /// PTRACE_INTERRUPT。
+    Interrupt,
+    /// PTRACE_LISTEN。
+    Listen,
     /// PTRACE_ATTACH。
     Attach,
     /// PTRACE_DETACH。
@@ -106,6 +118,9 @@ impl Request {
             0x4200 => Request::SetOptions,
             0x4201 => Request::EventMessage,
             0x4202 => Request::Information,
+            0x4206 => Request::Seize,
+            0x4207 => Request::Interrupt,
+            0x4208 => Request::Listen,
             _ => return None,
         })
     }

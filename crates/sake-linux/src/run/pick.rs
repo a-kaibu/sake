@@ -45,7 +45,7 @@ impl<M: Machine> Processes<M> {
                             Run::Waiting(wanted) => entry.strand.signals.interrupting(&held.handlers).is_some() || self.reap(held.number(), held.member().group, wanted) != Reap::Wait,
                             Run::Suspended => false,
                             // (追う側を待つスレッドは、SIGKILL だけが起こす)
-                            Run::Traced => entry.strand.signals.killed(&held.handlers),
+                            Run::Traced => entry.strand.signals.killed(&held.handlers) || (entry.strand.signals.trapped() && entry.strand.own.trace.is_some_and(|tracee| tracee.listening())),
                         },
                         held.number(),
                     ),
@@ -188,6 +188,7 @@ impl<M: Machine> Processes<M> {
         if self.running == task.thread {
             self.running = number;
         }
+        let former = task.thread;
         task.thread = number;
         task.signals.defer(None);
         let arguments: Vec<_> = arguments.iter().map(CString::as_c_str).collect();
@@ -199,7 +200,9 @@ impl<M: Machine> Processes<M> {
         if !memories.of(task.placed.process)?.within_limits() {
             return Ok(Step::Over(End::Signaled(Signal::SEGMENTATION)));
         }
-        Self::trace_executed(task);
-        Ok(Step::Again)
+        match Self::trace_executed(task, former)? {
+            Some(stop) => Self::trace_stop(task, stop),
+            None => Ok(Step::Again),
+        }
     }
 }

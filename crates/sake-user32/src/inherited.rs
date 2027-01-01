@@ -98,6 +98,7 @@ pub(crate) fn notice_arg(user: &User, notice: Notice) -> Result<Arg, End> {
     let bytes = notice_bytes(user, notice)?;
     Ok(match notice {
         Notice::List { note: listview::Note::Heading { .. }, .. } => Arg::Linked { bytes, pointer: listview::HEADING_POINTER, target: listview::HEADING_ITEM },
+        Notice::List { note: listview::Note::EmptyText, .. } => Arg::Linked { bytes, pointer: listview::EMPTY_POINTER, target: listview::EMPTY_TEXT },
         Notice::List { .. } | Notice::Tab { .. } | Notice::TabKey { .. } => Arg::Block(bytes),
     })
 }
