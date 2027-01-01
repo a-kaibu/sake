@@ -170,9 +170,13 @@ void entry(void) {
         use_program(program);
         at_column = location_of(program, "column");
         at_row = location_of(program, "row");
-        for (kind = 0; kind <= 24; kind++) {
+        /* 投影の行列 (19・20) や読み込んだ行列 (15) の後でも、同じ作り方が同じ値になるかを見るための順。 */
+        static const int ORDER[] = {23, 24, 21, 8,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16,
+                                    17, 18, 19, 20, 21, 22, 23, 24, 8,  7,  15, 8,  7,  19, 8,  7,  20, 8,  7};
+        for (i = 0; i < (int)(sizeof ORDER / sizeof ORDER[0]); i++) {
+            kind = ORDER[i];
             for (round = 0; round < 3; round++) {
-                line("kind", (DWORD)(kind * 10 + round));
+                line("kind", (DWORD)(i * 1000 + kind * 10 + round));
                 placed(kind);
                 matrix();
                 for (column = 0; column < 3; column++) {
