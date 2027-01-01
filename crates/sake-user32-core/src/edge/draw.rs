@@ -7,7 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 use sake_winapi::word::{FALSE, TRUE};
 
-use super::{ADJUST, BOTTOM, FLAT, LEFT, MIDDLE, MONO, RIGHT, SOFT, TOP, edge};
+use super::{ADJUST, BOTTOM, DIAGONAL, FLAT, LEFT, MIDDLE, MONO, RIGHT, SOFT, TOP, diagonal, edge, shaped};
 use crate::cases::User32Case;
 use crate::masks::Mask;
 
@@ -41,7 +41,7 @@ pub struct Drawing<'a> {
     pub guest: Guest<'a>,
 }
 
-/// `DrawEdge(DC, 矩形, 縁の形, 旗)`。16 以上の縁の形、対角線などの測っていない旗、二つ以上の塗り方は扱わない。
+/// `DrawEdge(DC, 矩形, 縁の形, 旗)`。16 以上の縁の形、測っていない旗、二つ以上の塗り方、画面より長い対角線は扱わない。
 pub struct DrawEdge;
 
 impl Operation for DrawEdge {
@@ -54,11 +54,16 @@ impl Operation for DrawEdge {
         let refused = || Halt::Refused(Case::from(User32Case::DrawEdgeFlags));
         let shape = u8::try_from(shape.0).ok().filter(|shape| *shape < 16).ok_or_else(refused)?;
         let styles = Mask(SOFT | FLAT | MONO).kept(flags.0);
-        if flags.0 & !(LEFT | TOP | RIGHT | BOTTOM | MIDDLE | SOFT | ADJUST | FLAT | MONO) != 0 || styles.count_ones() > 1 {
+        if flags.0 & !(LEFT | TOP | RIGHT | BOTTOM | DIAGONAL | MIDDLE | SOFT | ADJUST | FLAT | MONO) != 0 || styles.count_ones() > 1 {
             return Err(refused());
         }
         let rect = read_sides(&mut view.guest, at)?;
-        let done = edge(rect, shape, flags.0);
+        let done = if flags.0 & DIAGONAL != 0 {
+            let (valid, shown) = shaped(shape, flags.0);
+            diagonal(rect, shown, flags.0, valid).ok_or_else(refused)?
+        } else {
+            edge(rect, shape, flags.0)
+        };
         let adjust = (flags.0 & ADJUST != 0).then_some(at.get());
         Ok(Step::Ask(Fills { dc: dc.0, fills: done.fills }, Rest { done: done.done, adjust, rect: done.rect }))
     }
