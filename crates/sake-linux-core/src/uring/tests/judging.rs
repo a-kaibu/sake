@@ -39,12 +39,12 @@ proptest! {
             Some(Verdict::Unheld(opcode))
         } else if flags & 0x20 != 0 {
             Some(if reads || opcode == 10 || opcode == 27 { Verdict::Unheld(opcode) } else { refused(95) })
-        } else if flags & 0x0E != 0 {
+        } else if flags & 0x02 != 0 {
             Some(Verdict::Unheld(opcode))
         } else if (!moves && ![9, 10, 13, 26, 27].contains(&opcode) && priority != 0) || personality != 0 {
             Some(refused(22))
         } else if opcode == 0 {
-            Some(Verdict::Done { completion: Completion { user_data, result: 0, flags: 0, chain: None, hidden: false }, quiet: flags & 0x40 != 0 })
+            Some(Verdict::Done { completion: Completion { user_data, result: 0, flags: 0, chain: None, hidden: flags & 0x40 != 0 }, quiet: flags & 0x40 != 0 })
         } else if opcode == 13 && priority != 0 {
             Some(Verdict::Unheld(opcode))
         } else if moves && priority != 0 {
