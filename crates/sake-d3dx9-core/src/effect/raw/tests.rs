@@ -33,6 +33,6 @@ proptest! {
         prop_assert_eq!(layout.len(), if class < 2 { 4 } else { 16 });
         let mut words: Vec<u32> = layout.iter().flatten().map(|slot| slot.word).collect();
         words.sort_unstable();
-        prop_assert_eq!(words, (0..rows * columns).collect::<Vec<_>>());
+        prop_assert_eq!(words, (0..rows.saturating_mul(columns)).collect::<Vec<_>>());
     }
 }
