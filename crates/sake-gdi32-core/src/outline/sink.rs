@@ -96,7 +96,7 @@ impl Sink {
                 settled.settle();
                 Ok(Plane::of(&settled, Bits::Wide))
             }
-            _ => self.plane(),
+            Sink::Path(_) | Sink::Paper(_) => self.plane(),
         }
     }
 
