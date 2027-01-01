@@ -120,6 +120,7 @@ pub mod queued;
 pub mod queuestatus;
 pub mod fronting;
 pub mod rects;
+pub mod redraw;
 pub mod screenchange;
 pub mod screenmode;
 pub mod richdoc;

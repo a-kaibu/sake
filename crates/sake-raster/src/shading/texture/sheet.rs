@@ -78,22 +78,24 @@ impl Sheet<'_> {
         self.bytes.get(start..).and_then(|raw| texel(kind, raw, (row & 3) << 2 | column & 3)).absent(Absent::PastEnd, [0; 4])
     }
 
-    /// 座標 (`u`, `v`) を、テクセルを読む `load` で標本する。`blend` は隣との混ぜ方。
+    /// 座標 (`u`, `v`) を、テクセルを読む `load` で標本する。`moved` は列と行の番号に足すずれ (端の扱いはずらした後の番号に掛かる)。
+    /// `blend` は隣との混ぜ方。
     ///
     /// # 契約
     /// - 後: 冒頭の規則の、一つの段の標本 @test(texels_are_mixed_in_order)
     #[inline]
-    pub(in crate::shading) fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blend: Blend, sampler: &Sampler, load: F) -> Four<T> {
+    pub(in crate::shading) fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], [over, under, _]: [i32; 3], blend: Blend, sampler: &Sampler, load: F) -> Four<T> {
         let Slab { width, height, .. } = self.surface;
         let ([sideways, downward, _], reduction) = (sampler.reach, sampler.reduction);
         let (x, y) = (u * f32::from(width), v * f32::from(height));
         if blend == Blend::Nearest {
-            return load(self, place(sideways.index(floor(x), width), downward.index(floor(y), height)));
+            return load(self, place(sideways.index(floor(x).saturating_add(over), width), downward.index(floor(y).saturating_add(under), height)));
         }
         // 配列の `map` と `zip` は呼び出しが残って遅いので、四つのテクセルを一つずつ読む。
         let (x, y) = (floor((x - 0.5) * 256.0), floor((y - 0.5) * 256.0));
-        let (left, right) = (sideways.index(x >> 8, width), sideways.index((x >> 8).saturating_add(1), width));
-        let (top, bottom) = (downward.index(y >> 8, height), downward.index((y >> 8).saturating_add(1), height));
+        let (column, row) = ((x >> 8).saturating_add(over), (y >> 8).saturating_add(under));
+        let (left, right) = (sideways.index(column, width), sideways.index(column.saturating_add(1), width));
+        let (top, bottom) = (downward.index(row, height), downward.index(row.saturating_add(1), height));
         // 一つしかテクセルの無い向きは、隣が縁の色でなければ混ぜない。他は端数が 0 でも混ぜる。
         let mix = (height > 1 || top != bottom).then_some((reduction, y & 255));
         // 横にも混ぜるか。広げるときに両方の向きを混ぜる場合だけ、縦の混ぜは差の側から足す (guest/d3d11nanmix.golden)。

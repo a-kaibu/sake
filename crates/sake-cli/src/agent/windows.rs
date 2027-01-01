@@ -5,6 +5,7 @@ use sake::host::{Button, Clock, InputEvent, Scan, Transfers, Vk};
 use sake::run::{Options, Pause, Program, Reference, Requests, Slice, Wait};
 use sake::session::{Advanced, Ended, Flow, Started};
 use sake_host_native::NativeHost;
+use sake_scene::keys::Chord;
 use sake_scene::{Id, Scene};
 use sake_windows::Session;
 
@@ -21,6 +22,10 @@ const HELD: Duration = millis(50);
 
 /// 実行中の Windows のプログラム。
 pub(crate) struct Running(Session<NativeHost, Reference>);
+
+mod keys;
+
+use keys::strokes;
 
 /// 区切りで返った実行を、次にどうするか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,6 +130,12 @@ impl Screen for Running {
         let now = self.now();
         let mut events = units.iter().flat_map(|&unit| [true, false].map(|down| InputEvent::Text { unit, down }));
         events.try_for_each(|event| self.0.input(now, event).map_err(|refused| format!("入力を渡せない: {refused:?}")))
+    }
+
+    fn key(&mut self, chord: Chord) -> Result<(), String> {
+        let now = self.now();
+        let events = strokes(chord)?;
+        events.into_iter().try_for_each(|(vk, scan, down)| self.0.input(now, InputEvent::Key { vk, scan, down }).map_err(|refused| format!("入力を渡せない: {refused:?}")))
     }
 
     fn set(&mut self, _: Id, _: &[u16]) -> Result<(), String> {

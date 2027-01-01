@@ -122,6 +122,8 @@ pub enum Case {
     MessagePeer,
     /// 端末などの外の口への、ファイルの操作。
     Outside,
+    /// 数を数える口の数が `u64::MAX` になる知らせ。
+    FullCounter,
     /// 書き込みの終わりが 64 ビットの位置を超える。
     FarWrite,
     /// 在るものを置き換えない、名前の付け替え。

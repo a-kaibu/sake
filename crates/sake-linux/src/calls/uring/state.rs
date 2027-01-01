@@ -8,6 +8,7 @@ use sake_ordered::{BTreeMap, BTreeSet};
 use sake_process::abort::Abort;
 use sake_process::space::{Object, Space, Spaces};
 
+use crate::calls::Failure;
 use crate::end::End;
 
 /// 一つの輪の OS の側の様子。
@@ -24,6 +25,8 @@ pub(super) struct Instance {
     pub(super) polls: Polls,
     /// 答えを待っている `enter`。鍵はスレッドの番号。
     pub(super) waiters: BTreeMap<u32, Waiter>,
+    /// 答えを置くたびに知らせる eventfd の開いたもの。
+    pub(super) eventfd: Option<u64>,
 }
 
 /// 答えを待っている `enter`。
@@ -107,6 +110,23 @@ impl Rings {
         Ok(canceled)
     }
 
+    /// 新しい答えのある輪の eventfd に知らせる。知らせたものがあれば `true`。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗は `Abort`、数が上限の口は扱わない使い方
+    /// - 後: 新しい答えは全て知らせた @test(uring::rings_signal_event_counters_like_linux)
+    pub(crate) fn announce<R: Region, S: Store>(&mut self, (space, files): (&mut Space<'_, R>, &mut Files<S>)) -> Result<bool, Failure> {
+        let mut told = false;
+        for (number, instance) in self.instances_mut() {
+            let Some(eventfd) = instance.eventfd else { continue };
+            if instance.ring.announce(&mut Window { space: &mut *space, number })? {
+                files.signal_counter(eventfd).map_err(crate::calls::files::failure)?;
+                told = true;
+            }
+        }
+        Ok(told)
+    }
+
     /// 開いている輪が無いか。
     pub(crate) const fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -127,8 +147,14 @@ impl Rings {
         }
         for number in gone {
             // (待っていた要求は取り消し、持っていた開いたものを放す)
-            for poll in self.0.remove(&number).iter().flat_map(|instance| instance.polls.newest_first()).filter(|poll| poll.held) {
-                files.unhold(poll.description).map_err(crate::run::broken)?;
+            let Some(instance) = self.0.remove(&number) else { continue };
+            for poll in instance.polls.newest_first() {
+                if poll.held {
+                    files.unhold(poll.description).map_err(crate::run::broken)?;
+                }
+            }
+            if let Some(eventfd) = instance.eventfd {
+                files.unhold(eventfd).map_err(crate::run::broken)?;
             }
             for part in [Part::Rings, Part::Entries] {
                 spaces.discard_sparse(Object::Queue { number, part: part.index() })?;
