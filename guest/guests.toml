@@ -6484,6 +6484,11 @@ about = "MANAGED の立体テクスチャ、離れた二つの書き換えた所
 golden = true
 
 [[guest]]
+name = "d3d8mbuf"
+about = "頂点と番号のバッファの、Lock した範囲の外の書き込みが描画に出るかを測る Direct3D 8 のゲスト (`guest/d3d8mbuf.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
@@ -7774,6 +7779,12 @@ about = "guest/windowrgn.c の x64 版。"
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "twotop"
+about = "同じスレッドの二つ目のトップのウィンドウを見せ、活性を移すゲスト (`guest/twotop.c`)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "showtree"
@@ -18576,6 +18587,19 @@ name = "gdiprf"
 about = "GDI+ の絵の回転と反転"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "playstate"
+about = "SetMetaFileBitsEx が受けるバイト列と、PlayMetaFile の戻り値と再生の後の DC の状態。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "playdraw"
+about = "PlayMetaFile が描く画素。引数は固定の場面なので、性質試験は作らない。"
+exit = 42
+golden = true
+codepage = 1252
 behaviors = "none"
 
 [[guest]]
@@ -18649,5 +18673,11 @@ safeseh = false
 [[guest]]
 name = "regvolatile"
 about = "`RegCreateKeyExA` の揮発のキーとセキュリティ属性、`RegOpenKeyExA` の options のゲスト (`guest/regvolatile.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "regwowcreate"
+about = "`RegCreateKeyExA` の WOW64 の見え方の印のゲスト (`guest/regwowcreate.c`)。"
 golden = true
 codepage = 1252
