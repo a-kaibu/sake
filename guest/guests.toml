@@ -9898,6 +9898,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "listgrow"
+about = "見える一覧を描く前に大きくして下の帯に重ね、見出しの置き直しと描き直しを問うゲスト (`guest/listgrow.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "movedirty"
 about = "user32: resize a child with shown children and pending updates"
 golden = true

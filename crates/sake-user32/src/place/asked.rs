@@ -116,7 +116,9 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
                 crate::child::shift::shown::resized(ctx.dll(), (hwnd, parent), (now, target), [calculate, after])?
             } else {
                 let mut steps = vec![calculate];
-                if shown {
+                if shown && crate::child::shift::shown::deferred(ctx.dll(), hwnd) {
+                    steps.push(Step::Effect(Effect::Postponed(hwnd)));
+                } else if shown {
                     steps.extend(crate::reshape::repaint(hwnd, row));
                 }
                 // メニューの行の数が変われば、左上が同じでもクライアントの原点は動く (Windows 実機 guest/formbar.golden)。

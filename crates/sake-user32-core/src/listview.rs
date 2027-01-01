@@ -19,6 +19,7 @@ pub mod face;
 pub mod images;
 pub mod keyboard;
 pub mod keys;
+pub mod layout;
 pub mod label;
 mod mark;
 pub mod mouse;
