@@ -136,7 +136,9 @@ impl Server {
             78 => self.create_colormap(client, head.data, fields),
             79 => self.free_colormap(fields),
             84 => self.alloc_color(client, fields),
+            85 => self.alloc_named_color(client, fields),
             91 => self.query_colors(client, fields),
+            92 => self.lookup_color(client, fields),
             93 => self.create_cursor(client, fields),
             94 => self.create_glyph_cursor(client, fields),
             95 => self.free(fields, |resource| matches!(resource, Resource::Cursor), Code::Cursor),
@@ -159,7 +161,7 @@ impl Server {
             115 => super::controls::force_screen_saver(head.data, fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 50..=52 | 58 | 63 | 68..=69 | 71 | 80..=83 | 85..=90 | 92 | 96 | 99..=100 | 109..=114 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 13 | 28..=30 | 33..=35 | 39 | 41 | 44 | 50..=52 | 58 | 63 | 68..=69 | 71 | 80..=83 | 86..=90 | 96 | 99..=100 | 109..=114 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
