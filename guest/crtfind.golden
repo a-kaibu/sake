@@ -129,11 +129,11 @@ lfind
   count=0x00000006
 bytes
   found=0x00000004
-  moved [abcd............abcdefgh]
+  moved [abcd............]
   none=0x00000001
-  moved [abcdef..........abcdefgh]
-  swab [badcfe..........abcdefgh]
-  swab [badcfe..........abcdefgh]
+  moved [abcdef..........]
+  swab [badcfe..........]
+  swab [badcfe..........]
   strnset [---defgh]
   strnset [++++++++]
   strset [########]

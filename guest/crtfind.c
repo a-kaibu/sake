@@ -65,7 +65,7 @@ void entry(void) {
     unsigned int at;
     char *block;
     char text[16] = "abcdefgh";
-    char moved[16] = "................";
+    char moved[24] = "................";
     SIZE_T size;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     *_errno() = 0;
