@@ -568,3 +568,9 @@
 - 源の段が行き先より少ないか、上の面の大きさが違えば DDERR_INVALIDPARAMS。源の段が多ければ、段の数の差だけ源の上の段を飛ばし、残りの段をそれぞれ行き先の段の左上へ写す (源の段が行き先の段より小さくても写す)。
 - 下の段の矩形が面に収まらない指定では、Windows は行き先の面を Lock できなくする (sake は扱わない使い方で止める)。
 - DXT1 から DXT3 への Load は DD_OK で圧縮し直される (sake は扱わない使い方で止める)。
+
+## Direct3D 7 — HAL の明るさとアルファだけのテクスチャ (guest/d3d7halfmt.golden、CI の Windows Server 2025)
+
+- L8 と A8L8 は色が三つとも明るさ。A8 は色が 0 (黒)。点と線形の補間、頂点を掛ける混ぜ、アルファで混ぜた画素を測った。
+- ビデオメモリの X4R4G4B4・8 ビットの色表・A8P8 のテクスチャは CI の Windows Server 2025 では作れるが、guest/ddformat.golden の実機は E_NOTIMPL。sake は ddformat の記録に従うので、この三つは描かない。
+- IDirect3DDevice (5・6) でのこれらの形式は測っていないので止める。

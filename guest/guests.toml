@@ -9819,7 +9819,7 @@ golden = true
 
 [[guest]]
 name = "d3d7halfmt"
-about = "Direct3D 7 の HAL の装置の明るさ・アルファだけ・色表・X4R4G4B4 のテクスチャを確かめるゲスト (`guest/d3d7halfmt.c`)。"
+about = "Direct3D 7 の HAL の装置の明るさとアルファだけのテクスチャを確かめるゲスト (`guest/d3d7halfmt.c`)。"
 golden = true
 
 [[guest]]

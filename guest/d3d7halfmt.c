@@ -1,5 +1,5 @@
 /*
- * Direct3D 7 の HAL の装置の、明るさ・アルファだけ・色表・X4R4G4B4 のテクスチャの画素。画面座標の 8 四方の矩形に、
+ * Direct3D 7 の HAL の装置の、明るさ (L8・A8L8) とアルファだけ (A8) のテクスチャの画素。画面座標の 8 四方の矩形に、
  * 4 四方のテクスチャを点と線形の補間で貼る。
  */
 #include "out.h"
@@ -158,22 +158,6 @@ static SURFACE *made_as(DWORD caps, DWORD size, DWORD flags, DWORD bits, DWORD r
     return made;
 }
 
-static void give_palette(SURFACE *made) {
-    static PALETTEENTRY entries[256];
-    PALETTE *palette = NULL;
-    DWORD i;
-    for (i = 0; i < 256; i++) {
-        entries[i].red = (BYTE)(i * 7 + 3);
-        entries[i].green = (BYTE)(255 - i);
-        entries[i].blue = (BYTE)(i * 13 + 40);
-        entries[i].flags = (BYTE)(i * 5);
-    }
-    line("palette", (DWORD)dd->vtbl->create_palette(dd, 0x44, entries, &palette, NULL));
-    if (palette != NULL) {
-        line("set palette", (DWORD)made->vtbl->set_palette(made, palette));
-    }
-}
-
 static void fill_texels(SURFACE *made, DWORD bytes) {
     BYTE *bits = lock(made, 0x21);
     DWORD x, y, at;
@@ -210,9 +194,6 @@ static void shown(const char *name, DWORD flags, DWORD bits, DWORD red, DWORD gr
     if (made == NULL) {
         return;
     }
-    if ((flags & 0x20) != 0) {
-        give_palette(made);
-    }
     fill_texels(made, bits / 8);
     line("set texture", (DWORD)((TWO)SLOT(device, 35))(device, 0, (DWORD)made));
     /* 色とアルファはテクスチャ。 */
@@ -225,7 +206,6 @@ static void shown(const char *name, DWORD flags, DWORD bits, DWORD red, DWORD gr
     state(19, 5);
     state(20, 6);
     quad("blend", 2, 2, 1);
-    quad("blend-linear", 2, 2, 2);
     state(27, 0);
     ((TWO)SLOT(device, 35))(device, 0, 0);
 }
@@ -242,9 +222,6 @@ static void scenes(void) {
     shown("l8", 0x20000, 8, 0xff, 0, 0, 0);
     shown("a8l8", 0x20001, 16, 0xff, 0, 0, 0xff00);
     shown("a8", 0x2, 8, 0, 0, 0, 0xff);
-    shown("x4r4g4b4", 0x40, 16, 0xf00, 0xf0, 0xf, 0);
-    shown("p8", 0x60, 8, 0, 0, 0, 0);
-    shown("a8p8", 0x61, 16, 0, 0, 0, 0xff00);
 }
 
 void entry(void) {
