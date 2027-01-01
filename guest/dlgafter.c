@@ -15,6 +15,8 @@ IMPORT HWND WINAPI CreateDialogIndirectParamA(HINSTANCE instance, const void *tm
 IMPORT HWND WINAPI GetDlgItem(HWND hwnd, int id);
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT HWND WINAPI GetFocus(void);
+IMPORT DWORD WINAPI GetLastError(void);
+IMPORT void WINAPI SetLastError(DWORD error);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI SetParent(HWND child, HWND parent);
 IMPORT HWND WINAPI GetDesktopWindow(void);
@@ -120,6 +122,10 @@ static void log_message(const char *who, UINT msg, WPARAM wparam, LPARAM lparam)
         put_value(" wparam", (DWORD)wparam);
         put(" other=");
         put(whose((HWND)lparam));
+    } else if (msg == 0x0086u) {
+        put_value(" wparam", (DWORD)wparam);
+        put(" other=");
+        put(whose((HWND)lparam));
     } else if (msg == 0x0007u || msg == 0x0008u) {
         put(" other=");
         put(whose((HWND)wparam));
@@ -128,6 +134,8 @@ static void log_message(const char *who, UINT msg, WPARAM wparam, LPARAM lparam)
     }
     if (msg == 0x0046u || msg == 0x0047u) {
         const DWORD *pos = (const DWORD *)lparam;
+        put(" after=");
+        put(whose(((const HWND *)lparam)[1]));
         put_value(" flags", pos[sizeof(HWND) == 8 ? 8 : 6]);
     }
     put("\r\n");
@@ -174,13 +182,19 @@ void entry(void) {
     state("second made");
     put("focus the second button\r\n");
     logging = 1;
+    SetLastError(0x4d2);
     SetFocus(second_button);
     logging = 0;
+    put_value("  error", GetLastError());
+    put("\r\n");
     state("focused the second");
     put("focus the first button\r\n");
     logging = 1;
+    SetLastError(0x4d2);
     SetFocus(button);
     logging = 0;
+    put_value("  error", GetLastError());
+    put("\r\n");
     state("focused the first");
     put("dlgafter: end\r\n");
     ExitProcess(42);
