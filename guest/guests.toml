@@ -17640,6 +17640,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2texture1d"
+about = "sampler1D と texture1D・texture1DProj のゲスト (`guest/gl2texture1d.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2npot"
 about = "2 の累乗でない大きさのテクスチャのゲスト (`guest/gl2npot.c`)。"
 golden = true
