@@ -195,24 +195,35 @@ pub fn copy(effects: &mut Effects, address: u32) -> Option<Copied> {
     Some(Copied { effect: address, at, text })
 }
 
-/// `address` の効果の次の呼び出し。最後の呼び出しの後の効果は忘れる。
-///
-/// @test(sake::guests d3dxfx::the_default_host_matches_windows)
-pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
-    let effect = effects.each.get_mut(&address)?;
-    while let Some(Item::Retire(_) | Item::Nested) = effect.script.last() {
-        if let Some(Item::Retire(slot)) = effect.script.pop()
+/// 次が装置の呼び出しでない組の付け替えと区切りなら、済ませて取り除く。
+fn retire(effect: &mut Effect) {
+    loop {
+        let slot = match effect.script.last() {
+            Some(&Item::Retire(slot)) => Some(slot),
+            Some(Item::Nested) => None,
+            _ => return,
+        };
+        effect.script.truncate(effect.script.len().saturating_sub(1));
+        if let Some(slot) = slot
             && let Some(old) = effect.blocks.remove(&slot)
         {
             effect.blocks.insert(Slot { role: Role::Old, ..slot }, old);
         }
     }
+}
+
+/// `address` の効果の次の呼び出し。最後の呼び出しの後の効果は忘れる。
+///
+/// @test(sake::guests d3dxfx::the_default_host_matches_windows)
+pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
+    let effect = effects.each.get_mut(&address)?;
+    retire(effect);
     let item = effect.script.pop()?;
     let mut method = method(effect, &item)?;
     let over = effect.references == 0 && effect.script.is_empty();
     method.frees = over.then_some(address);
     let made = match item {
-        Item::Pass(_) if effect.manager != 0 => Some(Made::Managed),
+        Item::Pass(_) => (effect.manager != 0).then_some(Made::Managed),
         Item::Create(index) => Some(Made::Shader(index)),
         Item::Nest => Some(Made::Nest),
         Item::EndRecord(slot) => Some(Made::Block(slot)),
@@ -231,7 +242,6 @@ pub fn pop(effects: &mut Effects, address: u32) -> Option<Popped> {
         | Item::Hold(_)
         | Item::Unhold(_)
         | Item::Apply(_)
-        | Item::Pass(_)
         | Item::BeginRecord
         | Item::Nested
         | Item::Retire(_)
