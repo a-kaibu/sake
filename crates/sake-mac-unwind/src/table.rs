@@ -3,7 +3,7 @@
 use crate::compact::{self, Malformed};
 use crate::dwarf::{Described, Section, Sought};
 use crate::step::{Function, stepped};
-use crate::Registers;
+use crate::{Registers, Stepped};
 
 /// 符号の種類と、DWARF の種類の FDE の位置。
 const MODE: u32 = 0x0F00_0000;
@@ -90,9 +90,9 @@ impl<'a> Tables<'a> {
     /// # 契約
     /// - 拒む: 形に合わない表と読めない番地は `None`
     /// - 後: 呼んだ側のレジスタ。命令の番地が 0 なら積み重ねの始まり @test(frames_are_found_in_either_table)
-    pub fn caller<R: FnMut(u64) -> Option<u64>>(&self, frame: &Frame, pc: u64, registers: &Registers, read: R) -> Option<Registers> {
+    pub fn caller<R: FnMut(u64) -> Option<u64>>(&self, frame: &Frame, pc: u64, registers: &Registers, read: R) -> Option<Stepped> {
         match frame.how {
-            How::Compact(encoding) => stepped(Function { encoding, start: frame.start }, registers, read),
+            How::Compact(encoding) => stepped(Function { encoding, start: frame.start }, registers, read).map(|caller| Stepped { caller, arguments: 0 }),
             How::Dwarf(sought) => self.eh_frame.find(sought).ok()??.stepped(pc, registers, read),
         }
     }

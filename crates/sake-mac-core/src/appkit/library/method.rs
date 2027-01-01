@@ -1,6 +1,6 @@
 //! AppKit のメソッドのホストの呼び出しの一覧。
 
-use super::{MenuMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, CenterMethod, NoteMethod, EventMethod, DateMethod, PanelMethod, FileMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window, NibMethod};
+use super::{MenuMethod, ScreenMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, CenterMethod, NoteMethod, EventMethod, DateMethod, PanelMethod, FileMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window, NibMethod};
 use crate::appkit::fonts::Channel;
 
 /// AppKit のメソッドのホストの呼び出し。引数のレジスタはメソッドの呼び出しのまま (4 番目の RCX は R10 に移す)。
@@ -26,6 +26,8 @@ pub enum Method {
     Menu(MenuMethod),
     /// `NSArray` のメソッド。
     Array(Array),
+    /// `NSScreen` のメソッド。
+    Screen(ScreenMethod),
     /// 部品を作るクラスのメソッド。
     Factory(Factory),
     /// `NSFont` のメソッド。
@@ -56,7 +58,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 218] = [
+    pub const ALL: [Self; 225] = [
         Self::Events(EventMethod::Next),
         Self::Events(EventMethod::UpdateWindows),
         Self::Events(EventMethod::Type),
@@ -163,6 +165,11 @@ impl Method {
         Self::Sending(Sending::PerformItem),
         Self::Array(Array::Count),
         Self::Array(Array::ObjectAt),
+        Self::Screen(ScreenMethod::Screens),
+        Self::Screen(ScreenMethod::Main),
+        Self::Screen(ScreenMethod::Frame),
+        Self::Screen(ScreenMethod::Visible),
+        Self::Screen(ScreenMethod::Scale),
         Self::Alert(AlertMethod::SetMessage),
         Self::Alert(AlertMethod::Message),
         Self::Alert(AlertMethod::SetInformative),
@@ -192,6 +199,8 @@ impl Method {
         Self::Decor(DecorMethod::Color(Named::Green)),
         Self::Decor(DecorMethod::Color(Named::Blue)),
         Self::Decor(DecorMethod::Color(Named::Yellow)),
+        Self::Decor(DecorMethod::Color(Named::White)),
+        Self::Decor(DecorMethod::Color(Named::Black)),
         Self::Decor(DecorMethod::CgColor),
         Self::Decor(DecorMethod::SetWantsLayer),
         Self::Decor(DecorMethod::WantsLayer),

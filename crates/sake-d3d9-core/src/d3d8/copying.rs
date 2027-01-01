@@ -132,7 +132,7 @@ fn surface<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<(Shape, bo
 ///
 /// # 契約
 /// - 拒む: テクスチャでないか、段が欠けていれば止まる
-/// - 後: 種類と段の数と、段の形 @test(tests::only_the_marked_part_is_updated)
+/// - 後: 種類と段の数と、段の形 @test(tests::only_the_marked_part_is_updated) @test(sake::guests d3d8update::the_default_host_matches_windows)
 fn chain<K: Latching>(objects: &mut Table<K>, texture: u32) -> Result<Chain, Halt> {
     let mips = mips(objects, texture)?;
     let kind = &objects.get(&texture).ok_or_else(|| refused(D3d8Case::NotDirect3dObject))?.kind;
@@ -153,7 +153,7 @@ struct Levels {
 ///
 /// # 契約
 /// - 拒む: 段が無いか、読み書きできないか、範囲が先の段に収まらなければ止まる
-/// - 後: 範囲の画素を写した @test(tests::only_the_marked_part_is_updated)
+/// - 後: 範囲の画素を写した @test(tests::only_the_marked_part_is_updated) @test(sake::guests d3d8update::the_default_host_matches_windows)
 fn update_level<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, Levels { from, into, level }: Levels, parts: &[Area]) -> Result<(), Halt> {
     let shapes = (surface(objects, from)?.0, surface(objects, into)?.0);
     let pixels = load(objects, guest, from)?;
@@ -168,8 +168,8 @@ fn update_level<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, Leve
 /// IDirect3DDevice8::UpdateTexture。
 ///
 /// # 契約
-/// - 拒む: IDirect3DDevice8 かテクスチャでない、書き換えた所の残る測っていない形の組、測っていない形式の組、Lock している段なら止まる
-/// - 後: 書き換えた所を写して D3D_OK。元が SYSTEMMEM でないか、先が DEFAULT でなければ INVALIDCALL @test(tests::only_the_marked_part_is_updated)
+/// - 拒む: IDirect3DDevice8 かテクスチャでない、書き換えた所の残る測っていない形の組、測っていない形式の組なら止まる
+/// - 後: 書き換えた所を、Lock している段があっても写して D3D_OK。元が SYSTEMMEM でないか、先が DEFAULT でなければ INVALIDCALL @test(tests::only_the_marked_part_is_updated) @test(sake::guests d3d8update::the_default_host_matches_windows)
 /// - 失敗: 変えうる objects — 記録を取り出した後か、途中の段まで写して止まる
 ///
 /// # Errors
@@ -194,13 +194,6 @@ pub fn update_texture<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, so
     }
     let update = Update { source: chain(objects, source.0)?, target: chain(objects, target.0)? };
     let skip = update.skipped().ok_or_else(|| refused(D3d8Case::UpdateShape))?;
-    for (texture, count) in [(source.0, update.source.shapes.len()), (target.0, update.target.shapes.len())] {
-        for index in 0..count {
-            if surface(objects, Spot::Level { texture, index })?.1 {
-                return Err(refused(D3d8Case::CopyHeld));
-            }
-        }
-    }
     for (face, parts) in (0..).zip(&faces) {
         for pair in update.pairs(skip, face) {
             let levels = Levels { from: Spot::Level { texture: source.0, index: pair.from }, into: Spot::Level { texture: target.0, index: pair.into }, level: pair.level };

@@ -31,7 +31,7 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, E
 /// # 契約
 /// - 拒む: スレッドを作れなければ `Limit`
 /// - 後: プロセスに一つのスレッドと、それを起こす資源 @test(sake::guests mcivideo::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-pub(super) fn service_thread(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(ThreadId, ObjectId), End> {
+pub(in super::super) fn service_thread(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(ThreadId, ObjectId), End> {
     if let Some(service) = ctx.dll().movies.service {
         return Ok(service);
     }

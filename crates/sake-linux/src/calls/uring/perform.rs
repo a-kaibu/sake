@@ -92,6 +92,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     /// read・readv・write・writev。
     pub(super) fn ring_transfer(&mut self, direction: Direction, fd: i32, offset: Offset, buffer: Buffer, flags: TransferFlags) -> Result<u64, Failure> {
+        if let Buffer::Pinned { pin: Some(id), offset: at, length } = buffer {
+            return self.ring_pinned(direction, fd, offset, flags, (id, at, length));
+        }
         let descriptor = fd.cast_unsigned();
         let allowed: fn(Access) -> bool = match direction {
             Direction::Read => Access::reads,
@@ -117,6 +120,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let pieces = match buffer {
             Buffer::One { address, length } => vec![(address, u64::from(length))],
             Buffer::Vector { address, count } => self.pieces(descriptor, address, u64::from(count))?,
+            // (範囲がバッファに収まらない)
+            Buffer::Fixed { .. } | Buffer::Pinned { .. } => return Err(Errno::BadAddress.into()),
         };
         let wanted: u64 = pieces.iter().fold(0, |sum, (_, length)| sum.saturating_add(*length));
         let vector = matches!(buffer, Buffer::Vector { .. });

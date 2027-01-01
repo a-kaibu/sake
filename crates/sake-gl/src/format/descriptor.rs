@@ -3,7 +3,7 @@
 use super::*;
 
 impl Format {
-    /// PIXELFORMATDESCRIPTOR の dwFlags。
+    /// GDI Generic の PIXELFORMATDESCRIPTOR の dwFlags。
     ///
     /// # 契約
     /// - 後: ウィンドウの一枚は 0x807C、二枚は 0x8465、ビットマップだけは 0x78 @test(the_table_is_the_measured_one)
@@ -98,6 +98,11 @@ impl Format {
     /// - 後: 色の番号の形式は 0。他は色のビット数で決まる大きさと、成分のビット数 @test(the_table_is_the_measured_one)
     #[must_use]
     pub const fn accum(self) -> Accum {
+        match self.origin {
+            Origin::Driver { accum: false, .. } => return (0, [0; 4]),
+            Origin::Driver { accum: true, .. } => return (64, [16; 4]),
+            Origin::Generic => {}
+        }
         match (self.color, self.kind) {
             (Color::Bits32 | Color::Bits24 | Color::Bits16 | Color::Bits8 | Color::Bits4, Kind::Index) => (0, [0; 4]),
             (Color::Bits32 | Color::Bits24, Kind::Rgb) => (64, [16, 16, 16, 0]),
@@ -106,6 +111,18 @@ impl Format {
             (Color::Bits16 | Color::Bits8, Kind::Rgba) => (32, [8; 4]),
             (Color::Bits4, Kind::Rgb) => (16, [5, 6, 5, 0]),
             (Color::Bits4, Kind::Rgba) => (16, [4; 4]),
+        }
+    }
+
+    /// ステンシルのビット数 (GL_STENCIL_BITS)。
+    ///
+    /// # 契約
+    /// - 後: ステンシルの無いドライバーの形式は 0、他は 8 @test(driver_numbers_follow_the_measured_list)
+    #[must_use]
+    pub const fn stencil_bits(self) -> u8 {
+        match self.origin {
+            Origin::Driver { stencil: false, .. } => 0,
+            Origin::Driver { stencil: true, .. } | Origin::Generic => STENCIL_BITS,
         }
     }
 

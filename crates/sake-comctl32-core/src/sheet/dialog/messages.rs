@@ -16,6 +16,20 @@ pub(super) const PSP_USECALLBACK: u32 = 0x0080;
 pub(super) const RT_DIALOG: u32 = 5;
 /// 資源のひな形のページのあるシートで、PSCB_INITIALIZED の前に残る最後のエラー (ERROR_MUI_FILE_NOT_FOUND)。
 pub(super) const RESOURCE_ERROR: WinError = WinError::code::<15106>();
+/// PSH_USEHICON。
+pub(super) const PSH_USEHICON: u32 = 0x0002;
+/// PSH_USEICONID。
+pub(super) const PSH_USEICONID: u32 = 0x0004;
+/// WM_SETICON。
+pub(super) const WM_SETICON: u32 = 0x0080;
+/// WM_SETICON の ICON_SMALL。
+pub(super) const ICON_SMALL: u32 = 0;
+/// LoadImage の IMAGE_ICON。
+pub(super) const IMAGE_ICON: u32 = 1;
+/// LoadImage の LR_SHARED。
+pub(super) const LR_SHARED: u32 = 0x8000;
+/// 小さいアイコンの幅と高さ (guest/sheeticon.golden の像の並び)。
+pub(super) const SMALL_ICON: u32 = 16;
 /// PSH_PROPTITLE。
 pub(super) const PSH_PROPTITLE: u32 = 0x0001;
 /// PSH_HASHELP。

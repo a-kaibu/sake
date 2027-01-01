@@ -8,10 +8,12 @@ mod entry;
 mod layout;
 mod network;
 mod operation;
+mod transfer;
 mod poll;
 mod timeout;
 mod timers;
 mod registered;
+mod buffers;
 mod ring;
 mod setup;
 #[cfg(test)]
@@ -21,11 +23,13 @@ pub use self::completion::Completion;
 pub use self::entry::{Entry, Verdict, judge, probe, supported};
 pub use self::layout::{Layout, Part, Region, region};
 pub use self::network::{Manner, Sending};
-pub use self::operation::{Buffer, Direction, Offset, Operation, TransferFlags};
+pub use self::operation::Operation;
+pub use self::transfer::{Buffer, Direction, Offset, TransferFlags};
 pub use self::poll::{Criteria, Poll, Polls, Repoll, Then};
 pub use self::timeout::{TimeoutRequest, Update};
 pub use self::timers::{Instants, Schedule, Timebase, Timer, Timers, Timespec, nanoseconds};
 pub use self::registered::{Asking, Registered, Span, admits};
+pub use self::buffers::{Registration, Vector, Wanted, admits_buffers};
 pub use self::ring::{Ring, Shared, Taken};
 pub use self::setup::{Asked, FEATURES, PARAMETERS, Rejected, Setup, asked, negotiate};
 

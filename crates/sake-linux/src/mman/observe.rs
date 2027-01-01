@@ -67,8 +67,8 @@ impl<R: Region> ProcessMemory<'_, R> {
 
     /// 触れるまで内容を置かないメモリとして見る。スタックは伸びる。
     #[flux_rs::spec(fn(&mut Self) -> Demand<R, Growing>)]
-    pub(super) const fn demand(&mut self) -> Demand<'_, R, Growing> {
-        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised, limit: self.layout.stack_limit, allowance: self.layout.allowance, memory: self.layout.memory_limit, entry: match self.layout.abi.kernel_pages() { Some(pages) => pages.entry, None => &[] } } }
+    pub(super) const fn demand(&mut self) -> Demand<'_, R, Growing<'_>> {
+        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised, limit: self.layout.stack_limit, allowance: self.layout.allowance, memory: self.layout.memory_limit, entry: match self.layout.abi.kernel_pages() { Some(pages) => pages.entry, None => &[] }, views: &mut self.layout.views } }
     }
 
     /// 内容を置いていない番地 `at` への `access` を、できるなら許されるようにする: スタックの下ならそこまで伸ばし、使われていて
@@ -176,6 +176,14 @@ impl<R: Region> ProcessMemory<'_, R> {
         let arguments = Span { start: at, end: middle };
         let environment = Span { start: middle, end: middle.saturating_add(environment) };
         Ok(Measures { size, resident, code, data, stack, heap, arguments, environment })
+    }
+
+    /// `range` にファイルを映した所があるか。
+    ///
+    /// # 契約
+    /// - 後: あれば真 @test(uring::rings_use_registered_buffers_like_linux)
+    pub(crate) fn maps_files(&self, range: &std::ops::Range<u64>) -> bool {
+        self.layout.backings.split(range).iter().any(|piece| piece.backing.is_some())
     }
 
     /// ゲストの `at` から `out` の長さだけ読む。触れられない番地に当たれば、その前までの長さを返す。
