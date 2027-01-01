@@ -45,3 +45,9 @@ fn a_ring_operation_that_would_wait_stops_the_run() {
     let seen = only_on_sake("ring_blocks").unwrap();
     assert!(matches!(&seen.end, Finish::Other(end) if end.contains("RingBlocked")), "{seen:?}");
 }
+
+/// 輪の完了を eventfd に知らせる登録。
+#[test]
+fn rings_signal_event_counters_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_events"], &[]).unwrap();
+}

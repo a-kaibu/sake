@@ -60,6 +60,12 @@ impl<M: Machine> Processes<M> {
             }
         }
         disk.files.switch(before).map_err(broken)?;
+        moved |= match self.rings.announce((&mut memories.spaces.of(process), &mut disk.files)) {
+            Ok(told) => told,
+            Err(Failure::End(end)) => return Err(end),
+            Err(Failure::Unsupported(case)) => return Err(End::Unsupported(Unsupported::Use { call: ENTER, case })),
+            Err(Failure::Errno(_) | Failure::Waits(_) | Failure::Killed(_)) => return Err(state("eventfd への知らせが答えの外で終わった")),
+        };
         Ok(moved)
     }
 }
