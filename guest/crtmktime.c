@@ -102,6 +102,12 @@ static int shaped(const char *text, char between) {
     return text[8] == 0;
 }
 
+static void gap(const char *name, stamp later, stamp earlier) {
+    *_errno() = 0;
+    line(name, (DWORD)(int)difftime(later, earlier));
+    line("  errno", (DWORD)*_errno());
+}
+
 void entry(void) {
     TIME_ZONE_INFORMATION zone;
     char text[16];
@@ -147,9 +153,12 @@ void entry(void) {
     *_errno() = 0;
     text_of("ctime null", ctime(NULL));
     put("difftime\r\n");
-    line("a", (DWORD)(int)difftime(1000, 10));
-    line("b", (DWORD)(int)difftime(10, 1000));
-    line("c", (DWORD)(int)(difftime(0x7FFFFFFF, -2) - 2147483647.0));
+    gap("a", 1000, 10);
+    gap("b", 10, 1000);
+    gap("c", 0x7FFFFFFF, 0);
+    gap("d", 10, -2);
+    gap("e", -2, 10);
+    gap("f", -2, -1);
     put("clock\r\n");
     first = clock();
     Sleep(100);

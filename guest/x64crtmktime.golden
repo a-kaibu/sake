@@ -141,12 +141,21 @@ asctime null errno=0x00000016 NULL
 ctime
 ctime errno=0x00000000 [Tue Feb 29 12:34:56 2000$]
 _wctime errno=0x00000000 [Tue Feb 29 12:34:56 2000$]
-ctime negative errno=0x00000000 NULL
+ctime negative errno=0x00000016 NULL
 ctime null errno=0x00000016 NULL
 difftime
 a=0x000003de
+  errno=0x00000000
 b=0xfffffc22
-c=0x00000002
+  errno=0x00000000
+c=0x7fffffff
+  errno=0x00000000
+d=0x00000000
+  errno=0x00000016
+e=0x00000000
+  errno=0x00000016
+f=0x00000000
+  errno=0x00000016
 clock
 soon=0x00000001
 advanced=0x00000001

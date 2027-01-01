@@ -20,7 +20,12 @@ long clock(void) {
     return (long)now;
 }
 
+/* 負の時刻は 0 と EINVAL (差が負になるのは許す)。 */
 double difftime(stamp later, stamp earlier) {
+    if (later < 0 || earlier < 0) {
+        set_errno(EINVAL);
+        return 0.0;
+    }
     return (double)later - (double)earlier;
 }
 
@@ -125,6 +130,11 @@ char *ctime(const stamp *timer) {
     const int *tm;
     if (timer == NULL) {
         invalid_parameter();
+        return NULL;
+    }
+    /* 負の時刻は、errno を変えない localtime と違って EINVAL。 */
+    if (*timer < 0) {
+        set_errno(EINVAL);
         return NULL;
     }
     tm = localtime(timer);
