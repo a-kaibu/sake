@@ -428,6 +428,57 @@ static void sessions(void) {
     SetLastError(1234u);
 }
 
+/* 鳴っている間の値そのもの (規則を読むための走りで、値は走るたびに違う)。 */
+static void raw(void) {
+    void *client = stream(0), *object = KEPT, *second = KEPT, *render = KEPT, *buffer = NULL;
+    DWORD i, padding = 0;
+    WIDE at = 0, frames = 0, when = 0, first = 0, ignored = 0;
+    SLOT(SERVICE, client, CLIENT_GET_SERVICE)(client, &IID_CLOCK, &object);
+    SLOT(SERVICE, client, CLIENT_GET_SERVICE)(client, &IID_RENDER, &render);
+    SLOT(QUERY, object, QUERY_INTERFACE)(object, &IID_CLOCK2, &second);
+    SLOT(BUFFER, render, RENDER_GET_BUFFER)(render, 4800, &buffer);
+    SLOT(RELEASED, render, RENDER_RELEASE_BUFFER)(render, 4800, 2);
+    SLOT(POSITION, object, 4)(object, &at, &first);
+    SLOT(PLAIN, client, CLIENT_START)(client);
+    for (i = 0; i < 16; i++) {
+        SLOT(WORD_OUT, client, CLIENT_GET_CURRENT_PADDING)(client, &padding);
+        SLOT(POSITION, object, 4)(object, &at, &when);
+        SLOT(POSITION, second, 3)(second, &frames, &ignored);
+        line("raw.padding", padding);
+        line("raw.position", (DWORD)at);
+        line("raw.device", (DWORD)frames);
+        line("raw.time", (DWORD)(when - first));
+        line("raw.device.time", (DWORD)(ignored - first));
+        if (i < 8) {
+            Sleep(1);
+        } else if (i < 12) {
+            Sleep(7);
+        } else {
+            SLOT(PLAIN, client, CLIENT_STOP)(client);
+            Sleep(15);
+        }
+    }
+    SLOT(PLAIN, client, CLIENT_START)(client);
+    Sleep(20);
+    SLOT(PLAIN, client, CLIENT_STOP)(client);
+    SLOT(WORD_OUT, client, CLIENT_GET_CURRENT_PADDING)(client, &padding);
+    SLOT(POSITION, object, 4)(object, &at, &when);
+    SLOT(POSITION, second, 3)(second, &frames, &ignored);
+    line("raw.again.padding", padding);
+    line("raw.again.position", (DWORD)at);
+    line("raw.again.device", (DWORD)frames);
+    SLOT(PLAIN, client, CLIENT_RESET)(client);
+    SLOT(POSITION, object, 4)(object, &at, &when);
+    SLOT(POSITION, second, 3)(second, &frames, &ignored);
+    line("raw.reset.position", (DWORD)at);
+    line("raw.reset.device", (DWORD)frames);
+    release(second);
+    release(render);
+    release(object);
+    release(client);
+    SetLastError(1234u);
+}
+
 void entry(void) {
     out = GetStdHandle((DWORD)-11);
     CoInitialize(NULL);
@@ -441,6 +492,7 @@ void entry(void) {
     format("format.cd", 44100, 16);
     running();
     sessions();
+    raw();
     CoTaskMemFree(mix);
     CoUninitialize();
     put("wasapiservice: end\r\n");
