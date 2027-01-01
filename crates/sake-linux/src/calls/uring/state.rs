@@ -3,13 +3,15 @@
 use sake_guestmem::region::Region;
 use sake_files::Files;
 use sake_files::store::Store;
-use sake_linux_core::uring::{Buffer, Operation, Part, Polls, Registered, Ring, Shared, Then, Timers};
+use sake_linux_core::uring::{Completion, Buffer, Operation, Part, Polls, Registered, Ring, Shared, Timers};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::{BTreeMap, BTreeSet};
+use std::collections::VecDeque;
 use sake_process::abort::Abort;
 use sake_process::space::{Object, Pinned, Space, Spaces};
 
 use super::buffers::Fixed;
+use super::chain::{Chain, Step};
 use crate::calls::Failure;
 use crate::end::End;
 
@@ -37,6 +39,12 @@ pub(super) struct Instance {
     pub(super) retired: Vec<Fixed>,
     /// 作ったときに固定の量の上限を越えられた (`CAP_IPC_LOCK`)。
     pub(super) unlimited: bool,
+    /// 待っている要求の後ろに残る鎖。
+    pub(super) chains: BTreeMap<u64, Chain>,
+    /// 鎖の次にすること。古い順に行う。
+    pub(super) ready: VecDeque<Step>,
+    /// 直前に使った鎖の番号。
+    pub(super) chain_number: u64,
 }
 
 /// 答えを待っている `enter`。
@@ -75,7 +83,8 @@ impl Rings {
         for instance in self.0.values_mut() {
             let mut kept = Vec::new();
             for fixed in std::mem::take(&mut instance.retired) {
-                let used = instance.polls.newest_first().any(|poll| matches!(poll.then, Some(Then { operation: Operation::Transfer { buffer: Buffer::Pinned { pin: Some(pin), .. }, .. }, .. }) if pin == fixed.id));
+                let uses = |operation: &Operation| matches!(operation, Operation::Transfer { buffer: Buffer::Pinned { pin: Some(pin), .. }, .. } if *pin == fixed.id);
+                let used = instance.polls.newest_first().filter_map(|poll| poll.then.as_ref()).map(|then| &then.operation).chain(instance.chained()).any(uses);
                 if used {
                     kept.push(fixed);
                 } else {
@@ -124,6 +133,11 @@ impl Rings {
                     threads.insert(poll.thread);
                 }
             }
+            for step in &instance.ready {
+                if let Step::Run { thread, .. } = step {
+                    threads.insert(*thread);
+                }
+            }
         }
         threads
     }
@@ -139,12 +153,13 @@ impl Rings {
             let gone = instance.polls.orphaned(&alive);
             let mut answers = Vec::new();
             for poll in &gone {
-                if !poll.quiet {
-                    answers.push(poll.canceled());
-                }
+                answers.push(Completion { hidden: poll.quiet, ..poll.canceled() });
             }
             canceled |= !gone.is_empty();
-            instance.publish(&mut Window { space: &mut *space, number }, &answers, &[])?;
+            let mut window = Window { space: &mut *space, number };
+            instance.publish(&mut window, &answers, &[])?;
+            instance.abandon(&alive);
+            instance.flush_posts(&mut window)?;
             for poll in &gone {
                 if poll.held {
                     files.unhold(poll.description).map_err(crate::run::broken)?;
