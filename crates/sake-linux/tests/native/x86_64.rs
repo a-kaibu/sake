@@ -204,7 +204,7 @@ fn x86_64_memory_calls_match_linux() {
 #[test]
 fn x86_64_handlers_run_like_linux() {
     let caught = place(guests::CAUGHT).unwrap();
-    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted", "sent", "threads", "thread_signals", "thread_ends", "futex", "robust", "timers", "posix", "vsyscall"] {
+    for scene in ["segmentation", "outside", "arithmetic", "state", "redzone", "nested", "pipe", "overflow", "bare", "broken", "ended", "interrupted", "sent", "threads", "thread_signals", "thread_ends", "futex", "robust", "timers", "posix", "vsyscall", "segments"] {
         caught.compare64(&[scene], &[]).unwrap();
     }
 }

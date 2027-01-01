@@ -2,9 +2,10 @@
 
 use sake_cpu::alu::{Cond, Shift};
 use sake_cpu::decode::{Cursor, x87};
+use sake_cpu::segmented::SegReg;
 use sake_cpu::inst::x87::{Layout, X87};
 
-use crate::inst::{AddrSize, Alu, Base, Branch, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, Rep, Stack, StrOp, Target, Trap, Unary, Value};
+use crate::inst::{AddrSize, Alu, Base, Branch, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, Rep, SelectorMove, Stack, StrOp, Target, Trap, Unary, Value};
 use crate::state::{Reg, RegRef, Width};
 
 use super::{DecodeError, Prefixes, Rm, imm, imm8, imm32, imm64, modrm, relative};
@@ -79,6 +80,23 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
         0x8A | 0x8B => {
             let modrm = modrm(cur, prefixes)?;
             Op::Mov { width, dst: Place::Reg(prefixes.reg(width, modrm.reg)), src: Value::Place(modrm.place(prefixes, width)) }
+        }
+        // セグメントレジスタの番号は ModRM の reg の欄 (REX.R は働かない)。6 と 7 は無く、CS は書けない (#UD)。
+        0x8C => {
+            let modrm = modrm(cur, prefixes)?;
+            let src = SegReg::from_bits(modrm.field).ok_or(DecodeError::Invalid)?;
+            Op::Selector(SelectorMove::Store { width: wide, dst: modrm.place(prefixes, wide), src })
+        }
+        0x8E => {
+            let modrm = modrm(cur, prefixes)?;
+            match SegReg::from_bits(modrm.field) {
+                Some(dst @ (SegReg::Es | SegReg::Ss | SegReg::Ds | SegReg::Fs | SegReg::Gs)) => Op::Selector(SelectorMove::Load { dst, src: modrm.place(prefixes, Width::W16) }),
+                Some(SegReg::Cs) | None => return Err(DecodeError::Invalid),
+            }
+        }
+        0xC8 => {
+            let size = cur.u16()?;
+            Op::Stack(Stack::Enter { width: prefixes.stack(), size, level: cur.u8()? % 32 })
         }
         0x8D => {
             let modrm = modrm(cur, prefixes)?;
@@ -233,8 +251,8 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
         0x06 | 0x07 | 0x0E | 0x16 | 0x17 | 0x1E | 0x1F | 0x27 | 0x2F | 0x37 | 0x3F | 0x60 | 0x61 | 0x82 | 0x9A | 0xCE | 0xD4 | 0xD5 | 0xD6 | 0xEA => {
             return Err(DecodeError::Invalid);
         }
-        // EVEX・VEX の接頭辞、セグメントレジスタの MOV、ENTER、遠い復帰、IRET、INT1。
-        0x62 | 0x8C | 0x8E | 0xC4 | 0xC5 | 0xC8 | 0xCA | 0xCB | 0xCF | 0xF1 => return Err(DecodeError::Unsupported),
+        // EVEX・VEX の接頭辞、遠い復帰、IRET、INT1。
+        0x62 | 0xC4 | 0xC5 | 0xCA | 0xCB | 0xCF | 0xF1 => return Err(DecodeError::Unsupported),
         // 接頭辞と 2 バイト命令の先頭は、ここへ来る前に読み終えている。
         0x0F | 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3 => return Err(DecodeError::Invalid),
     })

@@ -255,6 +255,10 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let rbp = self.pop(width)?;
                 self.put(width, Place::Reg(RegRef::Low(Reg::Rbp)), rbp)
             }
+            Op::Stack(Stack::Enter { width, size, level }) => self.enter(width, size, level),
+            Op::Stack(Stack::PushSelector { width, src }) => self.push_selector(width, src),
+            Op::Stack(Stack::PopSelector { width, dst }) => self.pop_selector(width, dst),
+            Op::Selector(op) => self.selector(op),
             Op::Str { op, width, rep, seg, addr } => self.string(op, width, rep, seg, addr),
             Op::Nop => Ok(Done::NOTHING),
             Op::Sse(op) => self.sse(op),

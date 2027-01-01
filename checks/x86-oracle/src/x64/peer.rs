@@ -23,7 +23,7 @@ impl Peer {
         matches!(self, Peer::Cpu(Vendor::Intel) | Peer::Model(Vendor::Intel))
     }
 
-    const fn model(self) -> bool {
+    pub(super) const fn model(self) -> bool {
         matches!(self, Peer::Model(_))
     }
 
@@ -98,6 +98,10 @@ pub(super) fn differs_by_cpu(op: Op, bytes: &[u8], peer: Peer) -> bool {
         // 32 ビットの形の予約の欄に書く値を仕様書は定めていない (実 CPU は 1 を並べ、模型は 0 にする)。
         Op::X87 { op: X87::StoreEnv(_, layout) | X87::Save(_, layout), .. } => !peer.pointers(Some(op)) || peer.model() && layout == Layout::Bits32,
         Op::Cpuid | Op::Rdtsc | Op::Syscall | Op::Trap(Trap::Interrupt(_)) => true,
+        // SS への MOV の直後は一命令ごとのトラップが起きず、次の命令まで走るので、一命令ずつは比べられない。
+        Op::Selector(SelectorMove::Load { dst: SegReg::Ss, .. }) => true,
+        // 模型にはセグメントレジスタと記述子の表が無い。AMD の CPU は、空のセレクタを読み込んでも FS・GS の基底を残すことがある。
+        Op::Selector(_) | Op::Stack(Stack::PushSelector { .. } | Stack::PopSelector { .. }) => peer.model() || !intel,
         _ => false,
     }
 }
