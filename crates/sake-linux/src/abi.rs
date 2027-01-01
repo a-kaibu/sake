@@ -13,17 +13,8 @@ use sake_cpu::alu::low32;
 
 #[cfg(kani)]
 mod proofs;
-
-/// カーネルがプロセスに置くページ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct KernelPages {
-    /// データのページのバイト数。
-    pub data: u64,
-    /// 命令のページのバイト数。
-    pub code: u64,
-    /// 命令のページの先頭の命令 (シグナルの関数から戻る呼び出し)。
-    pub entry: &'static [u8],
-}
+mod kernel_pages;
+pub use self::kernel_pages::KernelPages;
 
 /// 実行ファイルの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,19 +37,6 @@ impl Abi {
         match self {
             Abi::I386 => AddrWidth::Bits32,
             Abi::Arm64 | Abi::X64 => AddrWidth::Bits64,
-        }
-    }
-
-    /// カーネルがプロセスに置くページ。戻る関数を必ず指定させる CPU は `None`。
-    ///
-    /// # 契約
-    /// - 後: Arm64 は 4 ページのデータと 2 ページの命令で、命令の先頭は `mov x8, #139` (rt_sigreturn) と `svc #0`
-    ///   @test(only_arm64_places_kernel_pages)
-    #[must_use]
-    pub const fn kernel_pages(self) -> Option<KernelPages> {
-        match self {
-            Abi::Arm64 => Some(KernelPages { data: 0x4000, code: 0x2000, entry: &[0x68, 0x11, 0x80, 0xD2, 0x01, 0x00, 0x00, 0xD4] }),
-            Abi::I386 | Abi::X64 => None,
         }
     }
 
