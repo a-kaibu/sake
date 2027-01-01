@@ -20,7 +20,7 @@ use super::input::foreground::set_foreground_window;
 use crate::input::api::asked as inputask;
 use sake_user32_core::inputask as ask;
 use super::input::cursor::set_cursor_pos;
-use super::paint::{begin_paint, end_paint, get_dc, release_dc, update_window, window_from_dc, get_window_dc};
+use super::paint::{begin_paint, end_paint, get_dc, release_dc, update_window, get_window_dc};
 use super::timers::timing;
 use super::imewnd::Known;
 use super::seq::Step;
@@ -86,7 +86,7 @@ pub static APIS: [Api; 61] = [
     row!(User32, "GetKeyState", pure(inputask::key_state) ask::get_key_state),
     row!(User32, "GetAsyncKeyState", narrow pure(inputask::async_keys) ask::get_async_key_state, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "TranslateMessage", step(crate::msg::queued::translating) TranslateMessage<crate::seq::Step>),
-    row!(User32, "WindowFromDC", portable window_from_dc),
+    row!(User32, "WindowFromDC", step(super::paint::dc_lookup) sake_user32_core::dcwindow::WindowFromDc),
     row!(User32, "GetDC", portable get_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "GetDCEx", portable crate::paint::dcex::get_dc_ex, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "ReleaseDC", portable release_dc, crate::frame::FirstUse::BOTH),
