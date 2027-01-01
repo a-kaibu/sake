@@ -1096,6 +1096,7 @@ dependencies = [
  "kome",
  "sake-core",
  "sake-font",
+ "sake-gdi32-core",
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",

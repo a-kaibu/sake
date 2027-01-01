@@ -18904,3 +18904,10 @@ about = "DirectWrite: CreateFontFaceFromHdc が DC の GDI の書体から作る
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "dwgdi1"
+about = "DirectWrite: IDWriteGdiInterop1 の CreateFontFromLOGFONT と GetFontSignature (`guest/dwgdi1.c`)。"
+golden = true
+exit = 42
+codepage = 1252
