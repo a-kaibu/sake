@@ -58,7 +58,6 @@ pub(super) fn operate<T>(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, act: impl FnOnce
 /// # 契約
 /// - 拒む: [`run::run`] の拒むもの
 /// - 後: 装置を書き換え、する事を順に済ませて、命令の結果 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — する事の途中で止まる
 pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, id: u32, command: WaveCommand, modes: Modes) -> Result<Outcome, End> {
     let now = ctx.now();
     let mut effects = Effects::default();
