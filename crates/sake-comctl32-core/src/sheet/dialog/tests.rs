@@ -68,6 +68,13 @@ impl World {
                 let value = match target {
                     Target::Export(export) => {
                         self.calls.push(export);
+                        // モーダルの箱は、手続きに WM_INITDIALOG を届けてから、閉じて WM_DESTROY を届けて戻る。
+                        if matches!(export, Export::DialogBox { .. }) {
+                            let cookie = args.last().copied().unwrap();
+                            self.send(0x0110, 0, cookie).unwrap();
+                            self.send(0x0471, 3, 0).unwrap();
+                            self.send(0x0002, 0, 0).unwrap();
+                        }
                         // ボタンの WM_GETDLGCODE は DLGC_DEFPUSHBUTTON、ページへの知らせは 0 (続ける) を答える。
                         let code = export == Export::Send && args.get(1) == Some(&0x0087);
                         if matches!(export, Export::CreateDialog { .. }) { DIALOG } else if code { 0x10 } else { u32::from(export != Export::Send) }
@@ -144,9 +151,11 @@ proptest! {
         let step = PropertySheet::<false>::start(World::state(&mut world.memory, &mut world.pages, &mut world.sheets), (Va::new(HEADER),)).unwrap();
         // DialogBoxIndirectParamA の答えは 1。
         prop_assert_eq!(world.drive(step).unwrap(), 1);
+        prop_assert!(world.sheets.is_empty());
         prop_assert!(world.pages.is_empty());
         prop_assert_eq!(world.blocks.len(), 0);
-        prop_assert_eq!(world.calls.as_slice(), &[Export::DialogBox { wide: false }][..]);
+        prop_assert_eq!(world.calls.first(), Some(&Export::DialogBox { wide: false }));
+        prop_assert_eq!(world.calls.last(), Some(&Export::FinishDialog));
     }
 
     #[test]
@@ -158,9 +167,9 @@ proptest! {
         world.calls.clear();
         let message = if cancel { 5 } else { 3 };
         prop_assert_eq!(world.send(0x0471, message, 0).unwrap(), 0);
-        // 覚えは WM_DESTROY で捨てる。
+        // 覚えは、閉じた後に入口がページを解き終えてから捨てる。
         prop_assert_eq!(world.send(0x0002, 0, 0).unwrap(), 0);
-        prop_assert!(world.sheets.is_empty());
+        prop_assert!(world.sheets.contains_key(&SHEET));
         prop_assert_eq!(world.blocks.len(), 0);
         prop_assert_eq!(world.calls.last(), Some(&Export::FinishDialog));
     }
