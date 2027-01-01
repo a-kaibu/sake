@@ -121,7 +121,12 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
         Stage::Closed { block, cookie, owned, templates } => {
             let [hwnd] = words::<1>(&mut state.guest, cookie)?;
             let pages = &open_of(state.sheets, hwnd)?.pages;
-            let mut free: Returns = pages.iter().filter(|page| page.copied).map(|page| (page.template, "プロパティシートのひな形の写しのブロック")).collect();
+            let mut free = Returns::new();
+            for page in pages {
+                if page.copied {
+                    free.push((page.template, "プロパティシートのひな形の写しのブロック"));
+                }
+            }
             free.extend([(block, "プロパティシートの枠のブロック"), (cookie, "プロパティシートの枠のブロック"), (templates, "プロパティシートのひな形の並びのブロック")]);
             let left = u32::try_from(pages.len()).map_err(|_| refused(Comctl32Case::SheetPages))?;
             release(state, free, Listing { hwnd, left, owned }, result)

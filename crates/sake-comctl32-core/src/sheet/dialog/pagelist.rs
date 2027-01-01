@@ -205,10 +205,7 @@ pub(super) fn delete_current(state: &mut Sheets<'_>, Switch { closing, index, ..
     let slot = *open.pages.get(at).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
     open.pages.remove(at);
     // 切り替える先を消す前の番号 (始めのページを消すなら 1、他は前) が知らせる番号に残る。
-    open.active = match index.checked_sub(1) {
-        Some(before) => before,
-        None => 1,
-    };
+    open.active = if index == 0 { 1 } else { index.saturating_sub(1) };
     let answer = Asked::Removal { handle: slot.copy.wrapping_sub(super::PAGE_HEAD), template: freed(slot) };
     let switch = Switch { closing: Closing { page: slot.window, ..closing }, index: index.saturating_sub(1), answer };
     delete_tab(closing.hwnd, index, Stage::Deleted { switch }.into())
