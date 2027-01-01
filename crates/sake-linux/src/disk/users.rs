@@ -18,11 +18,11 @@ impl<S: Store> Disk<S> {
     /// # 契約
     /// - 拒む: もう居る番号なら内部の食い違い
     /// - 後: 子は親と同じ開いたものを分け合い、`/proc/<番号>` がある @test(processes_behave_like_linux)
-    pub(crate) fn fork(&mut self, parent: u32, child: u32) -> Answer<()> {
+    pub(crate) fn fork(&mut self, Who { process: parent, thread }: Who, child: u32) -> Answer<()> {
         self.files.fork(Process(child))?;
         self.files.reveal(Process(child), SYSTEM)?;
         self.users.fork(Fork { parent, child });
-        self.hosts.fork(Fork { parent, child });
+        self.hosts.fork(Fork { parent: thread, child });
         self.settle_user(child)?;
         self.settle_host(child)
     }
@@ -73,9 +73,11 @@ impl<S: Store> Disk<S> {
             self.settle_user(process).map_err(Entry::Files)?;
         }
         if entering.uts {
-            let names = self.host_names(process);
-            self.hosts.create(process, self.users.place(process), names);
-            self.settle_host(process).map_err(Entry::Files)?;
+            let names = self.host_names(thread);
+            self.hosts.create(thread, self.users.place(process), names);
+            if thread == process {
+                self.settle_host(process).map_err(Entry::Files)?;
+            }
         }
         if !entering.ipc {
             return Ok(Vec::new());
@@ -96,16 +98,16 @@ impl<S: Store> Disk<S> {
         self.files.join_namespace(Process(process), space, SYSTEM)
     }
 
-    /// プロセス `process` の見る機械と領域の名前。
-    pub(crate) fn host_names(&self, process: u32) -> Names {
-        match self.hosts.names(process) {
+    /// スレッド `thread` の見る機械と領域の名前。
+    pub(crate) fn host_names(&self, thread: u32) -> Names {
+        match self.hosts.names(thread) {
             Some(names) => names.clone(),
             None => Names { node: NODE_NAME.to_bytes().to_vec(), domain: DOMAIN_NAME.to_bytes().to_vec() },
         }
     }
 
     /// 名前の名前空間の表の通りに、`/proc/<番号>/ns/uts` を合わせる。
-    fn settle_host(&mut self, process: u32) -> Answer<()> {
+    pub(crate) fn settle_host(&mut self, process: u32) -> Answer<()> {
         let Some(number) = self.hosts.number(process) else { return Ok(()) };
         self.files.join_namespace(Process(process), Namespace { space: Space::Uts, number }, SYSTEM)
     }

@@ -2,6 +2,7 @@
 
 use sake_linux_core::userns::table::Credentials;
 use crate::disk::{Entry, Who};
+use sake_linux_core::clone::Entering;
 use sake_linux_core::userns::table::Fork;
 use sake_linux_core::ipc::shm::Visit;
 use crate::mman::Layout;
@@ -93,6 +94,9 @@ impl<M: Machine> Processes<M> {
                 let mut child = Strand { placed, own, signals: parent.signals.spawned(), lease };
                 Self::adopt(&parent.own, spawn, &mut child, &mut parent.process.handlers);
                 self.ipc.fork(Fork { parent: parent.thread, child: pid });
+                disk.hosts.fork(Fork { parent: parent.thread, child: pid });
+                let who = Who { process: parent.process.number(), thread: pid };
+                self.enter_spawned(memories, disk, who, &child, spawn.entering)?;
                 self.tasks.join(parent.process.number(), pid, child);
             }
             Kind::Process { sharing, resets_handlers } => {
@@ -106,20 +110,25 @@ impl<M: Machine> Processes<M> {
                 }
                 let mut child = Strand { placed, own, signals: parent.signals.forked(), lease };
                 Self::adopt(&parent.own, spawn, &mut child, &mut state.handlers);
-                disk.fork(parent.process.number(), pid).map_err(broken)?;
-                let ids = child.own.credentials();
-                let own = Credentials { user: ids.user, group: ids.group };
-                // (呼び出しの側で確かめた後なので、断られるのは内部の食い違い)
+                disk.fork(Who { process: parent.process.number(), thread: parent.thread }, pid).map_err(broken)?;
                 self.ipc.fork(Fork { parent: parent.thread, child: pid });
-                let who = Who { process: pid, thread: pid };
-                for backing in disk.enter(who, own, spawn.entering, &mut self.ipc).map_err(unentered)? {
-                    memories.spaces.discard_sparse(sake_process::space::Object::Segment(backing.0))?;
-                }
+                self.enter_spawned(memories, disk, Who { process: pid, thread: pid }, &child, spawn.entering)?;
                 disk.settle_ipc(pid, &self.ipc).map_err(broken)?;
                 self.tasks.insert(pid, Slot::Live(Box::new(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) })));
             }
         }
         Ok(Ok(pid))
+    }
+
+    /// 作ったスレッド `child` を、旗の頼む新しい名前空間に入れる。
+    fn enter_spawned<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, who: Who, child: &Strand<M::Cpu>, entering: Entering) -> Result<(), End> {
+        let ids = child.own.credentials();
+        let own = Credentials { user: ids.user, group: ids.group };
+        // (呼び出しの側で確かめた後なので、断られるのは内部の食い違い)
+        for backing in disk.enter(who, own, entering, &mut self.ipc).map_err(unentered)? {
+            memories.spaces.discard_sparse(sake_process::space::Object::Segment(backing.0))?;
+        }
+        Ok(())
     }
 
     /// 番号 `number` の指すプロセス。`task` は表から外れている呼んだスレッド。
