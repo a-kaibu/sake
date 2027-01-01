@@ -117,6 +117,24 @@ impl TabStep {
     }
 }
 
+/// 詰めをかける単位の、続く文字の並び。行の終わりとタブで分け、下線の印では分けない。
+///
+/// # 契約
+/// - 後: 並びの文字を順につなぐと、全ての文字 @test(kerning_runs_keep_every_letter)
+#[must_use]
+pub fn kerning_runs(text: impl Iterator<Item = Piece>) -> Vec<Vec<u16>> {
+    let (mut runs, mut run) = (Vec::new(), Vec::new());
+    for next in text {
+        match next {
+            Piece::Letter(letter) => run.push(letter),
+            Piece::Mark => {}
+            Piece::Break | Piece::Tab => runs.push(core::mem::take(&mut run)),
+        }
+    }
+    runs.push(run);
+    runs
+}
+
 /// 幅の決まった一つ分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Advance {
@@ -259,6 +277,8 @@ pub enum Laid {
         letter: u16,
         /// 幅。
         width: i32,
+        /// 次の字との詰め幅。0 でなければ、次の字は別の並びで描く。
+        kern: i32,
     },
 }
 
@@ -293,7 +313,8 @@ impl Lines {
                 }
                 self.marking = Marking::Next;
             }
-            Laid::Letter { letter, width } => {
+            Laid::Letter { letter, width, kern } => {
+                let width = width.checked_add(kern).ok_or(Refusal::TooLong)?;
                 let from = self.line.width;
                 self.line.width = from.checked_add(width).ok_or(Refusal::TooLong)?;
                 if self.marking == Marking::Next {
@@ -304,7 +325,7 @@ impl Lines {
                     Some(run) if self.open => run.letters.push(letter),
                     _ => self.line.runs.push(Run { at: i64::from(from), letters: vec![letter] }),
                 }
-                self.open = true;
+                self.open = kern == 0;
             }
         }
         Ok(())

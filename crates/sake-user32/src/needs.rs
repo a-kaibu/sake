@@ -445,6 +445,16 @@ pub(super) fn text_letter(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, u
     sake_gdi32::text::extent::letter(ctx.under(), api, dc, ctx.core().code_page, unit)
 }
 
+/// DrawText が文字 `letters` の字ごとの幅へ足す詰め幅 ([`sake_gdi32::text::extent::kerns`])。
+///
+/// # 契約
+/// - 拒む: gdi32 の拒むもの
+/// - 後: 字と同じ数の画素の数 @test(sake::guests kernpair::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32, &[u16]) -> Result<Vec<i32>, End>)]
+pub(super) fn text_kerns(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, letters: &[u16]) -> Result<Vec<i32>, End> {
+    sake_gdi32::text::extent::kerns(ctx.under(), api, dc, letters)
+}
+
 /// 既定のフォントの文字の列の高さと、文字 `letters` ごとの幅 ([`sake_gdi32::text::extent::stock`])。
 ///
 /// # 契約

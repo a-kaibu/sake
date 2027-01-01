@@ -6,6 +6,7 @@
 //! - 中央は、残りの幅の半分 (負でも小さい方へ丸める) だけ右から始める。長方形より広い行は左へはみ出し、文字は長方形の中だけに描く。
 //! - `&` の次の文字の下の、基線から 1 行空けた 1 行に、文字の進みの幅の下線を引く。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_user32_core::extents::lines_height;
 use super::super::User;
 use super::super::needs::{self, text_cell, text_letter};
@@ -37,12 +38,13 @@ pub(crate) fn lines(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool)
     let (height, average) = text_cell(ctx, API, dc)?;
     let step = TabStep::of(average).ok_or_else(|| refused(API, Refusal::TooLong))?;
     let mut lines = Lines::new(step);
+    let mut kerns = super::kerns(ctx, API, dc, text, marks)?.into_iter();
     for next in pieces(text, marks) {
         let next = match next {
             Piece::Break => Laid::Break,
             Piece::Tab => Laid::Tab,
             Piece::Mark => Laid::Mark,
-            Piece::Letter(letter) => Laid::Letter { letter, width: text_letter(ctx, API, dc, letter)? },
+            Piece::Letter(letter) => Laid::Letter { letter, width: text_letter(ctx, API, dc, letter)?, kern: kerns.next().absent(Absent::PastEnd, 0) },
         };
         lines.put(next).map_err(|why| refused(API, why))?;
     }

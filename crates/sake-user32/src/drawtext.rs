@@ -12,7 +12,8 @@
 
 use sake_geom::{Point, Size};
 use sake_user32_core::extents::{box_at, lines_height, row_bottom, wide_bytes, width_between};
-use sake_user32_core::drawtext::{Advance, Measured, Measuring, Piece, Refusal, TabStep, pieces, wrap};
+use sake_num::{Absent, OrAbsent as _};
+use sake_user32_core::drawtext::{Advance, Measured, Measuring, Piece, Refusal, TabStep, kerning_runs, pieces, wrap};
 use self::caption::draw_text_a;
 use sake_winapi::encoding::Encoding;
 use super::User;
@@ -43,6 +44,30 @@ const NO_PREFIX: u32 = 0x800;
 /// 読む文字の数の上限。
 const TEXT_LIMIT: u32 = 0x1_0000;
 
+/// 並び `text` の文字ごとの、次の字との詰め幅 ([`needs::text_kerns`])。行の終わりとタブをまたいでは詰めない。
+///
+/// # 契約
+/// - 拒む: gdi32 の拒むもの
+/// - 後: 文字と同じ数の画素の数 @test(sake::guests kernpair::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32, &[u16], bool) -> Result<Vec<i32>, End>)]
+pub(crate) fn kerns(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, text: &[u16], marks: bool) -> Result<Vec<i32>, End> {
+    let mut found = Vec::new();
+    for run in kerning_runs(pieces(text, marks)) {
+        found.extend(needs::text_kerns(ctx, api, dc, &run)?);
+    }
+    Ok(found)
+}
+
+/// 並び `text` の詰め幅の和 (一行の DrawText の幅が、GetTextExtentPoint32 の幅と違う分)。
+///
+/// # 契約
+/// - 拒む: [`kerns`] の拒むもの
+/// - 後: 詰め幅の和 @test(sake::guests kernpair::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32, &[u16], bool) -> Result<i32, End>)]
+pub(crate) fn kerned_by(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, text: &[u16], marks: bool) -> Result<i32, End> {
+    Ok(kerns(ctx, api, dc, text, marks)?.into_iter().fold(0, i32::saturating_add))
+}
+
 /// 並び `text` を測る。
 ///
 /// # 契約
@@ -53,12 +78,13 @@ fn measure(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool, step: Ta
     let (line, _) = text_cell(ctx, API, dc)?;
     let too_wide = || refused(API, Refusal::TooLong);
     let mut found = Measuring::new(line, step);
+    let mut kerns = kerns(ctx, API, dc, text, marks)?.into_iter();
     for next in pieces(text, marks) {
         let next = match next {
             Piece::Break => Advance::Break,
             Piece::Tab => Advance::Tab,
             Piece::Mark => Advance::Mark,
-            Piece::Letter(letter) => Advance::Letter(text_letter(ctx, API, dc, letter)?),
+            Piece::Letter(letter) => Advance::Letter(text_letter(ctx, API, dc, letter)?.saturating_add(kerns.next().absent(Absent::PastEnd, 0))),
         };
         found.put(next).ok_or_else(too_wide)?;
     }
@@ -73,12 +99,16 @@ fn measure(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool, step: Ta
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<Vec<wrap::Glyph>, End>)]
 fn glyphs(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<Vec<wrap::Glyph>, End> {
     let mut glyphs = Vec::with_capacity(text.len());
+    let mut kerns = kerns(ctx, API, dc, text, marks)?.into_iter();
     for next in pieces(text, marks) {
         match next {
             Piece::Break => glyphs.push(wrap::Glyph::Break),
             Piece::Tab => glyphs.push(wrap::Glyph::Tab),
             Piece::Mark => {}
-            Piece::Letter(letter) => glyphs.push(wrap::Glyph::Letter(text_letter(ctx, API, dc, letter)?, wrap::class_of(letter).map_err(|why| refused(API, why))?)),
+            Piece::Letter(letter) => {
+                let width = text_letter(ctx, API, dc, letter)?.saturating_add(kerns.next().absent(Absent::PastEnd, 0));
+                glyphs.push(wrap::Glyph::Letter(width, wrap::class_of(letter).map_err(|why| refused(API, why))?));
+            }
         }
     }
     Ok(glyphs)

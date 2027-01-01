@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_raster::gdi::region::Area;
 
-use super::{Advance, Align, Laid, Line, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, pieces, placed};
+use super::{Advance, Align, Laid, Line, Lines, Measuring, Metrics, Piece, Refusal, Shape, TabStep, Underline, kerning_runs, pieces, placed};
 use super::wrap::{Glyph, class_of, rows, rows_within, wrapped};
 use super::wrap::paragraph::{Height, Item, backgrounds, kept, paragraph};
 
@@ -79,11 +79,11 @@ proptest! {
     fn the_lines_keep_the_letters_and_the_underline(before in proptest::collection::vec(0x41u16..0x5B, 0..6), marked in 0x41u16..0x5B, width in 1i32..20) {
         let mut lines = Lines::new(TabStep::of(5).unwrap());
         for &letter in &before {
-            lines.put(Laid::Letter { letter, width }).unwrap();
+            lines.put(Laid::Letter { letter, width, kern: 0 }).unwrap();
         }
         lines.put(Laid::Mark).unwrap();
         prop_assert_eq!(lines.put(Laid::Tab), Err(Refusal::UnmeasuredMark));
-        lines.put(Laid::Letter { letter: marked, width }).unwrap();
+        lines.put(Laid::Letter { letter: marked, width, kern: 0 }).unwrap();
         lines.put(Laid::Break).unwrap();
         prop_assert_eq!(lines.put(Laid::Mark), Err(Refusal::UnmeasuredMark));
         let done = lines.finish().unwrap();
@@ -107,7 +107,7 @@ proptest! {
             if at > 0 {
                 lines.put(Laid::Break).unwrap();
             }
-            lines.put(Laid::Letter { letter: 0x41, width }).unwrap();
+            lines.put(Laid::Letter { letter: 0x41, width, kern: 0 }).unwrap();
         }
         let done = lines.finish().unwrap();
         let room = Area { left: 10, top: 20, right: 210, bottom: 400 };
@@ -156,7 +156,7 @@ proptest! {
 
 /// 幅と種類の決まった一つ分の並び。
 fn items() -> impl Strategy<Value = Vec<Item>> {
-    let letter = (1i32..16, prop_oneof![Just(0x41u16), Just(0x2E), Just(0x20), Just(0x3042)]).prop_filter_map("測った文字", |(width, letter)| Some(Item::Letter { letter, width, class: class_of(letter).ok()? }));
+    let letter = (1i32..16, prop_oneof![Just(0x41u16), Just(0x2E), Just(0x20), Just(0x3042)]).prop_filter_map("測った文字", |(width, letter)| Some(Item::Letter { letter, width, kern: 0, class: class_of(letter).ok()? }));
     proptest::collection::vec(prop_oneof![1 => Just(Item::Break), 8 => letter], 0..24)
 }
 
@@ -215,5 +215,17 @@ proptest! {
             prop_assert_eq!(area.bottom, area.top.saturating_add(height));
             prop_assert_eq!(area.left, 3);
         }
+    }
+}
+
+proptest! {
+    /// 詰めの単位は全ての文字を順に保ち、行の終わりとタブの数より一つ多い。
+    #[test]
+    fn kerning_runs_keep_every_letter(text in proptest::collection::vec(prop_oneof![Just(Piece::Break), Just(Piece::Tab), Just(Piece::Mark), any::<u16>().prop_map(Piece::Letter)], 0..24)) {
+        let runs = kerning_runs(text.iter().copied());
+        let letters: Vec<u16> = text.iter().filter_map(|piece| match piece { Piece::Letter(letter) => Some(*letter), Piece::Break | Piece::Tab | Piece::Mark => None }).collect();
+        let cuts = text.iter().filter(|piece| matches!(piece, Piece::Break | Piece::Tab)).count();
+        prop_assert_eq!(runs.concat(), letters);
+        prop_assert_eq!(runs.len(), cuts.saturating_add(1));
     }
 }

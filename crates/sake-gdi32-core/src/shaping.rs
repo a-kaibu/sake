@@ -3,6 +3,7 @@
 //! usp10 は SCRIPT_CACHE に書体を写しておき、DC を渡されなくても答える。写しは論理フォント ([`Font`]) そのもの。
 
 use sake_font::sysface::{Kerning, kerning_at};
+use sake_num::{Absent, OrAbsent as _};
 use sake_font::ttf::glyph_of;
 use sake_shape::{Em, Positioning, kerned};
 use sake_winapi::step::Halt;
@@ -109,6 +110,36 @@ pub fn kerns(fonts: &dyn Lettering, logical: &Font, glyphs: &[u16]) -> Result<Ve
         Fonted::Raster(_) | Fonted::Stock => return Err(refused(Gdi32Case::NonDefaultFont)),
     };
     added(tables, em, exact, glyphs).ok_or_else(unmeasured)
+}
+
+/// DC `dc` の書体で、DrawText が文字の並び `letters` の字ごとの送り幅へ足す詰め幅 (画素)。字と同じ数。
+///
+/// Windows 実機 (CI、guest/kernpair.golden) の DrawTextW は、Segoe UI と Verdana の字の組に GPOS の kern の値を一組ずつ画素に丸めて
+/// 足し (ScriptPlace と同じ [`machine_kerns`])、Tahoma・Microsoft Sans Serif・MS Shell Dlg・Courier New には足さない。
+/// GetTextExtentPoint32W と TextOutW は詰めない。
+///
+/// # 契約
+/// - 拒む: ASCII でない字を含む組に詰め幅のある並びと、読めない表は UnmeasuredKerning
+/// - 後: 合成でない立体の Segoe UI と Verdana は [`machine_kerns`] の数、他の書体は全て 0 @test(a_dc_without_a_font_is_not_kerned) @test(sake::guests kernpair::the_default_host_matches_windows)
+pub fn drawn_kerns(fonts: &dyn Lettering, dc: u32, letters: &[u16]) -> Result<Vec<i32>, Halt> {
+    let unkerned = vec![0; letters.len()];
+    let Some(logical) = font(fonts, dc) else { return Ok(unkerned) };
+    let [_, _, _, _, _, styles, _] = logical.header;
+    let [italic, ..] = styles.to_le_bytes();
+    let Bound::System(face) = logical.bound else { return Ok(unkerned) };
+    if face.choice == Choice::Shell || italic != 0 {
+        return Ok(unkerned);
+    }
+    let Fonted::Machine(found, _) = machine(fonts.files(), face, &logical)? else { return Ok(unkerned) };
+    let named = |name: &str| found.face.english.iter().copied().eq(name.encode_utf16());
+    if found.bold || !(named("Segoe UI") || named("Verdana")) {
+        return Ok(unkerned);
+    }
+    // 面に無い字は詰めの組にならないので、グリフ 0 を置く。
+    let glyphs: Vec<u16> = letters.iter().map(|&unit| found.face.glyph_of(u32::from(unit)).absent(Absent::NotFound, 0)).collect();
+    let added = machine_kerns(&found, &glyphs).ok_or_else(|| refused(Gdi32Case::UnmeasuredKerning))?;
+    let unmeasured = letters.windows(2).zip(&added).any(|(pair, &add)| add != 0 && pair.iter().any(|&unit| unit > 0x7F));
+    if unmeasured { Err(refused(Gdi32Case::UnmeasuredKerning)) } else { Ok(added) }
 }
 
 /// 書体 `logical` の持つグリフの数。
