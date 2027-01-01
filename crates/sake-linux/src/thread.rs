@@ -19,6 +19,7 @@ use crate::stack::Identity;
 
 mod answering;
 mod identity;
+pub(crate) use identity::Crowding;
 mod process;
 
 pub(crate) use self::process::{Living, ProcessState};
@@ -53,6 +54,8 @@ pub(crate) struct Thread {
     cleared_at: u64,
     /// robust futex の並びの頭 (`set_robust_list`)。0 なら無い。
     robust: u64,
+    /// 利用者を替えた時に、その利用者のプロセスが多過ぎたか。
+    pub(crate) crowding: Crowding,
     /// nice 値。
     pub(crate) niceness: Niceness,
     /// I/O の優先度。
@@ -98,7 +101,7 @@ impl Thread {
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { user: Global::new(identity.user), group: Global::new(identity.group), dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, resumable: None, answering: None, parting: None }
+        Thread { user: Global::new(identity.user), group: Global::new(identity.group), dumpable: true, name: field(last), restartable: None, cleared_at: 0, robust: 0, crowding: Crowding::default(), niceness: Niceness::default(), io: IoPriority::default(), persona: Persona::default(), used: Usage::default(), trace: None, onward: None, interrupted: false, stepped: false, entered: false, resumable: None, answering: None, parting: None }
     }
 
     /// 実行ファイル `path` に入れ替わる。
