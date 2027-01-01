@@ -13,7 +13,6 @@ IMPORT COLORREF WINAPI SetBkColor(HDC dc, COLORREF color);
 IMPORT COLORREF WINAPI SetTextColor(HDC dc, COLORREF color);
 IMPORT UINT WINAPI SetTextAlign(HDC dc, UINT align);
 IMPORT BOOL WINAPI MoveToEx(HDC dc, int x, int y, POINT *old);
-IMPORT BOOL WINAPI GetCurrentPositionEx(HDC dc, POINT *point);
 
 IMPORT BOOL WINAPI ExtTextOutA(HDC dc, int x, int y, UINT options, const RECT *rect, LPCSTR text, UINT count, const int *pace);
 IMPORT BOOL WINAPI TextOutA(HDC dc, int x, int y, LPCSTR text, int count);
@@ -40,7 +39,7 @@ static void dumped(const char *name, DWORD result) {
     POINT at;
     DWORD error = GetLastError();
     int x, y;
-    GetCurrentPositionEx(memory, &at);
+    MoveToEx(memory, 9, 1, &at);
     GdiFlush();
     put(name);
     put("\r\n");
@@ -68,6 +67,7 @@ static void draw_at(int start, const char *name, const char *text, int count, in
     dumped(name, TabbedTextOutA(memory, start, 2, text, count, tabs, stops, origin));
 }
 
+#ifndef TABBED_ONLY
 /* ETO_OPAQUE の ExtTextOutA (`width` が 0 でなければ) か TextOutA で同じ字を描く。 */
 static void single(const char *name, const char *text, int count, int width) {
     RECT rect;
@@ -78,6 +78,8 @@ static void single(const char *name, const char *text, int count, int width) {
     cleared(0, 2);
     dumped(name, width ? ExtTextOutA(memory, 40, 2, 2, &rect, text, count, 0) : TextOutA(memory, 40, 2, text, count));
 }
+
+#endif
 
 static void draw(const char *name, const char *text, int count, int tabs, const int *stops, int origin, UINT align, int mode) {
     draw_at(40, name, text, count, tabs, stops, origin, align, mode);
@@ -96,6 +98,7 @@ static const int one[1] = {30};
 static const int right[2] = {-60, -110};
 static const int mixed[3] = {20, -80, 100};
 
+#ifndef TABBED_ONLY
 /* 既定の GUI フォントの ASCII の一字ごとの、背景の左端と右端の次の列。 */
 static void cells(void) {
     int letter, x;
@@ -114,6 +117,8 @@ static void cells(void) {
         line("cell", (DWORD)letter * 0x10000u + (DWORD)left * 0x100u + (DWORD)right);
     }
 }
+
+#endif
 
 void entry(void) {
     HBITMAP bitmap;
@@ -158,12 +163,14 @@ void entry(void) {
     SelectObject(memory, GetStockObject(17));
     draw("gui", "a\tb\tc", 5, 0, 0, 40, 0, 2);
     draw("gui.two", "a\tb\tc", 5, 2, two, 40, 0, 2);
+#ifndef TABBED_ONLY
     single("gui.ext.a", "a", 1, 6);
     single("gui.text.a", "a", 1, 0);
     single("gui.ext.b", "b", 1, 6);
     single("gui.text.b", "b", 1, 0);
     single("gui.text.j", "j", 1, 0);
     cells();
+#endif
     SelectObject(memory, GetStockObject(13));
     draw("fit", "aa\t12", 5, 2, fit, 40, 0, 2);
     draw("short", "aa\t12", 5, 2, short_of, 40, 0, 2);
