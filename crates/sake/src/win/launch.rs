@@ -5,6 +5,7 @@ mod child;
 
 use sake_kernel32_core::memory::regions::At;
 use sake_kernel32_core::memory::regions::Wide;
+use sake_kernel32_core::thread::stack::{Asked, reservation};
 use kome::ProcessId;
 use sake_ordered::{BTreeMap, BTreeSet};
 
@@ -247,7 +248,7 @@ impl Windows {
     /// - 失敗: 変えうる env, self — スタックを取った後で止まる (後片付けは実行統括がプロセスごと行う)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, Va) -> Result<(u32, PageLen), End>)]
     pub(super) fn first_thread(&mut self, env: &mut Env<'_>, start: Va, environment: Va) -> Result<(u32, PageLen), End> {
-        let stack = super::stack::reservation(self.core.stack, super::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
+        let stack = reservation(self.core.stack, Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
         let id = self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
         Ok((id, stack))
     }

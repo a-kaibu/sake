@@ -56,7 +56,6 @@ pub use self::records::Lifespan;
 pub mod resources;
 pub mod report;
 pub mod security;
-pub mod stack;
 mod teb;
 mod threads;
 mod tls;
