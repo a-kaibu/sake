@@ -14380,6 +14380,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wictifft"
+about = "タイルに分けた TIFF のファイルのデコーダーの答えのゲスト (`guest/wictifft.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wictiff"
 about = "TIFF のファイルのデコーダーの答えのゲスト (`guest/wictiff.c`)。"
 golden = true
