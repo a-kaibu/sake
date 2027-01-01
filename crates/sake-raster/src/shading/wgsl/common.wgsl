@@ -436,6 +436,14 @@ fn slope_down(a: vec4<u32>) -> vec4<u32> {
     return added(a.zzzz, a.xxxx ^ vec4<u32>(0x80000000u));
 }
 
+fn slope_across_fine(a: vec4<u32>) -> vec4<u32> {
+    return added(a.yyww, a.xxzz ^ vec4<u32>(0x80000000u));
+}
+
+fn slope_down_fine(a: vec4<u32>) -> vec4<u32> {
+    return added(a.zwzw, a.xyxy ^ vec4<u32>(0x80000000u));
+}
+
 fn fraction(a: vec4<u32>) -> vec4<u32> {
     let value = real(a);
     return stored_word(value - floor(value));

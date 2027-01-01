@@ -24,9 +24,12 @@ static const char SOURCE[] =
     "float4 recip_(IN i) : SV_Target { return rcp(float4(i.p.x, i.p.y - 4, i.p.x * 0.7 + 3, i.p.y * 1e-20)); }\n"
     "float4 bits_(IN i) : SV_Target { uint v = n.x * (uint)i.p.x + (uint)i.p.y; return float4(countbits(v), firstbithigh(v), firstbitlow(v), reversebits(v) >> 16); }\n"
     "float4 halves_(IN i) : SV_Target { float v = (i.p.x - 4) * 1234.5 * i.p.y; return float4(f32tof16(v), f16tof32(f32tof16(v * 0.001)), asfloat(n.y >> ((uint)i.p.x & 31)) , (n.z >> 3) & 0x1f); }\n"
-    "float4 size_(IN i) : SV_Target { uint w, h, m; t.GetDimensions(1, w, h, m); return float4(w, h, m, 0); }\n";
+    "float4 size_(IN i) : SV_Target { uint w, h, m; t.GetDimensions(1, w, h, m); return float4(w, h, m, 0); }\n"
+    "static const uint B[8] = { 0x7f800000, 0xff800000, 0x7fc00000, 0x47800000, 0x477fefff, 0x33800001, 0x387fc000, 0x80000001 };\n"
+    "static const uint H[8] = { 0x7c00, 0xfc00, 0x7fff, 0x0001, 0x03ff, 0x8001, 0x7bff, 0xffffffff };\n"
+    "float4 ends_(IN i) : SV_Target { uint x = (uint)i.p.x, y = (uint)i.p.y; return float4(f32tof16(asfloat(B[x])), f16tof32(H[x]), firstbithigh(H[x] - y), firstbithigh(asint(H[x] - y))); }\n";
 
-static const char *const PIXELS[] = {"plain_", "sample_", "level_", "grad_", "load_", "cut_", "slopes_", "recip_", "bits_", "halves_", "size_"};
+static const char *const PIXELS[] = {"plain_", "sample_", "level_", "grad_", "load_", "cut_", "slopes_", "recip_", "bits_", "halves_", "size_", "ends_"};
 
 static COMPILE compile;
 

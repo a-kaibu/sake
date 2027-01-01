@@ -78,6 +78,8 @@ pub(super) const fn unary(opcode: u32) -> Option<Unary> {
         // `deriv_rtx` と `deriv_rtx_coarse` (縦も同じ)。実機の値は組で一つ。
         11 | 122 => Unary::SlopeAcross,
         12 | 124 => Unary::SlopeDown,
+        123 => Unary::SlopeAcrossFine,
+        125 => Unary::SlopeDownFine,
         25 => Unary::Exp,
         26 => Unary::Fraction,
         27 => Unary::ToInt,

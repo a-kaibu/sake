@@ -41,6 +41,20 @@ pub(in crate::shading) enum Unary {
     SlopeAcross,
     /// 2×2 の画素の組の、上の行から下の行への差 (左の列で取り、組の全てに同じ値)。
     SlopeDown,
+    /// 2×2 の画素の組の、左の列から右の列への差 (行ごと)。
+    SlopeAcrossFine,
+    /// 2×2 の画素の組の、上の行から下の行への差 (列ごと)。
+    SlopeDownFine,
+}
+
+impl Unary {
+    /// 画素の組の差を取る命令か (画素の段だけにある)。
+    ///
+    /// # 契約
+    /// - 後: 差の四つの命令だけが真 @test(cases_run_on_the_cpu)
+    pub(in crate::shading) const fn slopes(self) -> bool {
+        matches!(self, Self::SlopeAcross | Self::SlopeDown | Self::SlopeAcrossFine | Self::SlopeDownFine)
+    }
 }
 
 /// 引数二つの命令。
