@@ -5667,6 +5667,22 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64dinput8"
+about = "x64 の DirectInput 8 の作る・照会・装置・データの形式・協調レベル・取得・状態のゲスト (`guest/x64dinput8.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64dinputwide"
+about = "x64 の DirectInput 8 で番地の幅により形の変わる出力先・データの形式・緩衝の記録・APPDATA のゲスト (`guest/x64dinputwide.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "dinputformat"
 about = "DirectInput 8 のキーボードとマウスへ自作のデータの形式を据える答えと、状態の並び方のゲスト (`guest/dinputformat.c`)。"
 golden = true
@@ -7836,6 +7852,13 @@ golden = true
 [[guest]]
 name = "wrapdraw"
 about = "幅で折り返して字を描く DrawTextA (`guest/wrapdraw.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "paneadd"
+about = "見える、枠線だけの子へのスクロールバーの足し引き (`guest/paneadd.c`、Castle of the Winds)。"
 exit = 42
 golden = true
 codepage = 1252
@@ -11637,6 +11660,21 @@ codepage = 1252
 [[guest]]
 name = "x64restylechild"
 about = "guest/restylechild.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "shownfocus"
+about = "隠れた親の中のフォーカスのあるボタンを見せて隠すゲスト (`guest/shownfocus.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64shownfocus"
+about = "guest/shownfocus.c の x64 版。"
 machine = "x64"
 golden = true
 exit = 42
@@ -18028,6 +18066,11 @@ about = "Direct3D 11 のアルファから覆いを作る混ぜの状態を調�
 golden = true
 
 [[guest]]
+name = "d3d11ignored"
+about = "Direct3D 11 の働かない GenerateMips と ResolveSubresource を調べるゲスト (`guest/d3d11ignored.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -18302,6 +18345,13 @@ behaviors = "none"
 [[guest]]
 name = "gdipclr"
 about = "GDI+ の領域の切り抜き"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "gdiprf"
+about = "GDI+ の絵の回転と反転"
 golden = true
 codepage = 1252
 behaviors = "none"

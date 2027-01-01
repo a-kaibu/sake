@@ -190,7 +190,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     return if count == 0 { Ok(0) } else { Err(Errno::Invalid.into()) };
                 }
             },
-            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous => return Err(Errno::Invalid.into()),
+            Shown::Pipe { .. } | Shown::Outside(_) | Shown::Anonymous | Shown::Ring { .. } => return Err(Errno::Invalid.into()),
             // (ソケットからは、読むのと同じ理由で断られる。読めるようになるのは、繋いでから)
             Shown::Socket { .. } if self.disk.files.socket_piece(source).is_some() => return Err(Failure::Unsupported(Case::SocketOperation)),
             Shown::Socket { .. } => {
