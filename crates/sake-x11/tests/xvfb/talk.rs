@@ -112,6 +112,8 @@ pub(super) struct Talk<'a> {
     pub(super) interned: BTreeSet<u16>,
     /// `QueryFont` の要求の番号。返事の性質の名前の番号はサーバーが選ぶ。
     pub(super) fonts: BTreeSet<u16>,
+    /// `ListInstalledColormaps` の要求の番号。返事の使わない欄に Xorg は残りの値を送る。
+    pub(super) installed: BTreeSet<u16>,
 }
 
 impl<'a> Talk<'a> {
@@ -123,7 +125,7 @@ impl<'a> Talk<'a> {
         let screen = vendor.next_multiple_of(4).saturating_add(formats.saturating_mul(8)).saturating_add(40);
         let root = order.u32(&setup[screen..]);
         let colormap = order.u32(&setup[screen.saturating_add(4)..]);
-        Talk { target, order, base, mask, root, colormap, sent: 0, heard: Vec::new(), interned: BTreeSet::new(), fonts: BTreeSet::new() }
+        Talk { target, order, base, mask, root, colormap, sent: 0, heard: Vec::new(), interned: BTreeSet::new(), fonts: BTreeSet::new(), installed: BTreeSet::new() }
     }
 
     pub(super) fn id(&self, number: u32) -> u32 {
@@ -142,6 +144,9 @@ impl<'a> Talk<'a> {
             }
             Some(47) => {
                 self.fonts.insert(self.sent);
+            }
+            Some(83) => {
+                self.installed.insert(self.sent);
             }
             _ => {}
         }
@@ -243,6 +248,10 @@ impl<'a> Talk<'a> {
                             property[4..].fill(0);
                         }
                     }
+                }
+                if packet[0] == 1 && self.installed.contains(&self.order.u16(&packet[2..4])) {
+                    packet[1] = 0;
+                    packet[10..32].fill(0);
                 }
                 if packet[0] == 1 && self.interned.contains(&self.order.u16(&packet[2..4])) {
                     let atom = self.order.u32(&packet[8..12]);

@@ -146,6 +146,15 @@ impl Server {
             77 => self.image_text(Width::Two, head.data, fields),
             78 => self.create_colormap(client, head.data, fields),
             79 => self.free_colormap(fields),
+            80 => self.copy_colormap_and_free(client, fields),
+            81 => self.install_colormap(fields),
+            82 => self.uninstall_colormap(fields),
+            83 => self.list_installed_colormaps(client, fields),
+            86 => self.alloc_cells(head.data, 2, fields),
+            87 => self.alloc_cells(head.data, 6, fields),
+            88 => self.free_colors(client, fields),
+            89 => self.store_colors(fields),
+            90 => self.store_named_color(fields),
             84 => self.alloc_color(client, fields),
             85 => self.alloc_named_color(client, fields),
             91 => self.query_colors(client, fields),
@@ -173,7 +182,7 @@ impl Server {
             114 => self.rotate_properties(fields),
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            6 | 30 | 39 | 44 | 50..=52 | 58 | 63 | 80..=83 | 86..=90 | 96 | 99..=100 | 109..=113 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            6 | 30 | 39 | 44 | 50..=52 | 58 | 63 | 96 | 99..=100 | 109..=113 | 116..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=132 | 134..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }

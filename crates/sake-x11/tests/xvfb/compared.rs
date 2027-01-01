@@ -2,6 +2,7 @@
 
 mod basics;
 mod arcs;
+mod colormaps;
 mod configure;
 mod controls;
 mod measure;
