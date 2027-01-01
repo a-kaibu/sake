@@ -9,7 +9,7 @@ impl Signals {
     /// 残っていて止めていないシグナルを、配る順に一つ取り出す。捨てる動作のものは捨てる。
     ///
     /// # 契約
-    /// - 後: ゲストの関数が受けるか、終わらせるか、止めるシグナル @test(handlers_run_like_linux) @test(signals_are_sent_like_linux)
+    /// - 後: ゲストの関数が受けるか、終わらせるか、止めるシグナル @test(handlers_run_like_linux) @test(signals::signals_are_sent_like_linux)
     pub fn due(&mut self, process: &mut ProcessSignals) -> Option<Due> {
         // (SIGKILL は、加わる停止より先)
         if !self.killed(process)

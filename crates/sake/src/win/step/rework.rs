@@ -5,7 +5,7 @@ use core::fmt::Debug;
 use kome::IoOutcome;
 use sake_save::Save;
 use sake_winfiles::rework::{Act, Doing, Rework, Reworking};
-use sake_winfiles::whole::{ReadWhole, Unread};
+use sake_winfiles::whole::{Transfer as WholeTransfer, Unread};
 
 use super::{Arrived, Carried, Carry, Keep, whole};
 use crate::end::End;
@@ -56,7 +56,7 @@ impl<D: DllState> Carry<D> for Rework {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Result<Vec<u8>, Unread>, End> {
-        <ReadWhole as Carry<D>>::received(arrived)
+        <WholeTransfer as Carry<D>>::received(arrived)
     }
 }
 

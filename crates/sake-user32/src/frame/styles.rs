@@ -9,12 +9,8 @@ use super::{CAPTIONED_POPUP_BODY, OVERLAPPED_STYLES, WS_BORDER, WS_CAPTION, WS_C
 use crate::cases::User32Case;
 use sake_geom::Size;
 
-/// 様式の下の語。意味はウィンドウのクラスが決め (TTS_* など)、枠には関わらない (guest/tooltip.golden)。
-pub(super) const CLASS_STYLES: u32 = 0xFFFF;
-/// WS_EX_CONTROLPARENT。
-const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
-/// WS_EX_LAYERED。重ね方の様式で、枠には関わらない。
-pub(super) const WS_EX_LAYERED: u32 = 0x0008_0000;
+pub(super) use sake_user32_core::winframe::CLASS_STYLES;
+use sake_user32_core::winframe::WS_EX_CONTROLPARENT;
 
 /// 重なるウィンドウの様式 `style` の、作った後の様式 (WS_CLIPSIBLINGS を足す前)。
 ///

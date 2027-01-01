@@ -3,7 +3,7 @@
 use crate::notice::{Change, Entry};
 use std::borrow::Cow;
 
-use crate::{Answer, Case, Failure, Files, Manner, Names, Refusal};
+use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 use crate::name::whole;
 use crate::open::{place, stored};
 use crate::store::Store;
@@ -64,28 +64,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self.tree — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
     pub fn link(&mut self, from: Path<'_>, follow: bool, to: Path<'_>) -> Answer<()> {
         let id = self.existing(from, follow)?;
-        let found = match self.rules.manner {
-            Manner::Xnu => {
-                self.tree.linkable(id)?;
-                let found = self.vacant_name(to)?;
-                self.tree.permit(found.parent, self.own.identity, WRITE)?;
-                found
-            }
-            Manner::Linux => {
-                let found = self.vacant_name(to)?;
-                if self.tree.is_shared(id)? != self.tree.is_shared(found.parent)? {
-                    return Err(Refusal::CrossDevice.into());
-                }
-                self.tree.enterable(found.parent, self.own.identity)?;
-                self.tree.linkable(id)?;
-                found
-            }
-        };
-        let name = named(found.last, Refusal::Exists)?;
-        self.tree.name(found.parent, name.clone(), id)?;
-        self.tree.tell_alone(id, Change::Attributes)?;
-        self.tree.tell_entry(found.parent, &name, false, Entry::Created);
-        Ok(())
+        self.link_node(id, to)
     }
 
     /// 名前を消す。
@@ -266,13 +245,10 @@ impl<S: Store> Files<S> {
     /// 根から今のディレクトリまでの名前。`/` で始まる。
     ///
     /// # 契約
-    /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry`、名前を元の字のまま覚えていない置き場所なら `Failure::Unmeasured`
-    /// - 後: 根からたどると今のディレクトリに着く @test(files_match_linux)
+    /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry`
+    /// - 後: 根からたどると今のディレクトリに着く、書かれた綴りの名前 @test(files_match_linux), @test(every_dynamic_file_ends_as_on_macos)
     pub fn current(&self) -> Answer<Vec<u8>> {
-        match self.rules.names {
-            Names::Exact => self.tree.path(self.tree.current()?),
-            Names::FoldCase => Err(Failure::Unmeasured(Case::NameBytes)),
-        }
+        self.tree.path(self.tree.current()?)
     }
 
     /// 開いてあるディレクトリを、今のディレクトリにする。

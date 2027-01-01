@@ -13,7 +13,8 @@ use super::group::set_active_window;
 use super::create::{create_window_ex_a, create_window_ex_w};
 use super::defproc::{def_window_proc_row_a, def_window_proc_row_w};
 use super::input::send::send_input;
-use super::input::api::{show_window, show_window_async, translate_message};
+use super::input::api::{show_window, show_window_async};
+use sake_user32_core::translating::TranslateMessage;
 use super::input::focus::{keyboard, set_focus};
 use super::input::foreground::set_foreground_window;
 use crate::input::api::asked as inputask;
@@ -83,7 +84,7 @@ pub static APIS: [Api; 60] = [
     row!(User32, "SendInput", send_input, crate::frame::FirstUse::CALLED),
     row!(User32, "GetKeyState", pure(inputask::key_state) ask::get_key_state),
     row!(User32, "GetAsyncKeyState", narrow pure(inputask::async_keys) ask::get_async_key_state, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "TranslateMessage", portable translate_message),
+    row!(User32, "TranslateMessage", step(crate::msg::queued::translating) TranslateMessage<crate::seq::Step>),
     row!(User32, "WindowFromDC", portable window_from_dc),
     row!(User32, "GetDC", portable get_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "GetDCEx", portable crate::paint::dcex::get_dc_ex, crate::frame::FirstUse::UNMEASURED),
@@ -93,7 +94,7 @@ pub static APIS: [Api; 60] = [
     row!(User32, "EndPaint", portable end_paint),
     row!(User32, "InvalidateRect", pure(super::paint::update_view) sake_user32_core::invalidate::invalidate_rect, crate::frame::FirstUse::SIZED),
     row!(User32, "RedrawWindow", portable redraw_window),
-    row!(User32, "GetUpdateRect", narrow pure(super::paint::update_view) sake_user32_core::invalidate::get_update_rect, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "GetUpdateRect", pure(super::paint::update_view) sake_user32_core::invalidate::get_update_rect, crate::frame::FirstUse::UNMEASURED),
     row!(User32, "UpdateWindow", portable update_window),
     row!(User32, "RegisterClassExW", step(registering) sake_user32_core::classes::register::RegisterClass<true, true>, crate::frame::FirstUse::BOTH),
     row!(User32, "GetClassInfoExA", narrow step(class_info) GetClassInfoExAnsi, crate::frame::FirstUse::UNMEASURED),

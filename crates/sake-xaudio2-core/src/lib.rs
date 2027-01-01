@@ -21,6 +21,8 @@ pub mod engine;
 pub mod filter;
 pub mod format;
 pub mod levels;
+pub mod lifecycle;
+pub mod making;
 pub mod meter;
 pub mod mix;
 pub mod pace;

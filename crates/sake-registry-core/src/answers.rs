@@ -199,6 +199,14 @@ pub(crate) fn narrow(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     (codepage::wide(&bytes, code_page)? == units).then_some(bytes)
 }
 
+/// 値の中身を Windows が持つ大きさ (文字列は 0 で終わらせた UTF-16 のバイト)。
+pub(crate) fn wide_len(data: &Data) -> usize {
+    match data {
+        Data::Text(_, units) => ended(units).len().saturating_mul(2),
+        Data::Bytes(_, bytes) => bytes.len(),
+    }
+}
+
 /// A 版か W 版で読む値の種類と中身。
 ///
 /// # 契約

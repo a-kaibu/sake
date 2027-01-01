@@ -30,6 +30,13 @@ pub enum Outcome {
     Await(Await),
     /// プロセスへシグナルを送る。
     Send(Sending),
+    /// 番号 `process` のプロセスを指す記述子を開く。
+    OpenProcess {
+        /// プロセスの番号 (正)。
+        process: u32,
+        /// `PIDFD_NONBLOCK`。
+        nonblocking: bool,
+    },
     /// 他のスレッドを追う呼び出し (ptrace)。
     Trace(Tracing),
     /// プロセスグループとセッションの呼び出し。
@@ -125,6 +132,8 @@ pub struct Await {
     pub continues: bool,
     /// 終了のシグナルが SIGCHLD でない子だけを待つ (そのような子は作れないので、どの子も当たらない)。
     pub cloned_only: bool,
+    /// 受け取るものがまだ無ければ EAGAIN (`PIDFD_NONBLOCK` の pidfd を、待つ頼みで待つ)。
+    pub would_block: bool,
     /// `waitid` なら、知らせを書く形。
     pub information: Option<Information>,
 }

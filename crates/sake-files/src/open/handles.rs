@@ -30,13 +30,14 @@ impl<S: Store> Files<S> {
             Target::Fifo { pipe, quiet, .. } => self.table.fifo_ready(pipe, quiet, description.opened.access, &self.rules),
             Target::Terminal { number, end, .. } => self.table.terminal_ready(number, end),
             // (epoll が読めるかは、見張る物を調べる呼ぶ側が [`Files::epoll_pending`] で知る)
-            Target::Outside(_) | Target::Watcher(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Outside(_) | Target::Watcher(_) | Target::Ring(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if self.table.listening(id) => Ok(Ready { read: self.table.has_pending(id), write: false, ended: false, unread: false, banded: false, shut: false, urgent: false }),
             Target::Socket(id) if self.table.mail().holds(id) => Ok(self.table.mail().ready(id)?),
             Target::Socket(id) if self.table.pairs().holds(id) => Ok(self.table.pairs().ready(id)?),
             Target::Route(id) => Ok(Ready { read: self.table.datagrams().front(id).is_some(), write: true, ended: false, unread: false, banded: true, shut: false, urgent: false }),
             Target::Counter(id) => Ok(self.table.counter_state(id)?.ready()),
             Target::Notifier(id) => self.table.notifier_ready(id),
+            Target::Process(id) => self.table.watched_ready(id),
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => {
                 let (datagrams, shut) = (self.table.datagrams(), self.table.datagrams().shut(id));
                 Ok(Ready { read: datagrams.front(id).is_some() || shut.read, write: true, ended: shut.read && shut.write, unread: datagrams.failed(id), banded: true, shut: shut.read, urgent: false })
@@ -68,7 +69,8 @@ impl<S: Store> Files<S> {
             Target::PipeRead(id) | Target::PipeWrite(id) => self.table.pipe_state(id),
             Target::Outside(outside) => Ok(Shown::Outside(outside)),
             Target::Socket(id) | Target::Inet(id) | Target::Route(id) => self.table.socket_shown(id),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => Ok(Shown::Anonymous),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => Ok(Shown::Anonymous),
+            Target::Ring(id) => self.table.ring_shown(id),
         }
     }
 
@@ -248,7 +250,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) => Ok(self.table.socket_state(id)?.kind),
             Target::Inet(id) => self.table.internet_kind(id),
             Target::Route(_) => Ok(SocketKind::Datagram),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::NotSocket.into()),
         }
     }
 

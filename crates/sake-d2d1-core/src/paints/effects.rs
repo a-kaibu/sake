@@ -4,6 +4,8 @@
 //! guest/d2dtone.golden、
 //! guest/d2dtransfer.golden、
 //! guest/d2dtile.golden、
+//! guest/d2dmove.golden、
+//! guest/d2dnoise.golden、
 //! guest/d2dkernel.golden)。
 
 use sake_num::{Absent, OrAbsent as _};
@@ -57,6 +59,10 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
             let whole = [left, top, right, bottom].map(|edge| Real::from_int(edge.min(i32::MAX.unsigned_abs()).cast_signed()));
             Ok(canvas.place(whole)?.map(|placed| Step::Fill(placed, Box::new(Source::Solid(flood(color))))))
         }
+        Effect::Noise(noise) => {
+            let (image, origin) = noise.laid().ok_or(D2d1Case::UnmeasuredEffect)?;
+            shifted(canvas, image, (origin, offset))
+        }
         Effect::ColorMatrix { matrix, input } => {
             let pixels = picture(painting, input)?;
             let placed = placed(canvas, pixels, offset)?;
@@ -71,6 +77,17 @@ fn planned(painting: &dyn Painting, canvas: &Canvas, effect: Effect, offset: Opt
             let sampling = Sampling::of(Choice { nearest, hard }).ok_or(D2d1Case::UnmeasuredEffect)?;
             let (image, [left, top]) = warped(picture(painting, input)?, warp, sampling).ok_or(D2d1Case::UnmeasuredEffect)?;
             shifted(canvas, image, ([left, top], offset))
+        }
+        Effect::Scale { scaling, nearest, hard, input } => {
+            let warp = scaling.warp().ok_or(D2d1Case::UnmeasuredEffect)?;
+            planned(painting, canvas, Effect::Affine { warp, nearest, hard, input }, offset)
+        }
+        // 長方形の左上をずれの所へ置く。
+        Effect::Atlas { area: [left, top, right, bottom], input } => {
+            let pixels = picture(painting, input)?;
+            let Aligned { origin: [x, y], part: [_, _, wide, high] } = placed(canvas, pixels, offset)?;
+            let placed = Aligned { origin: [x.saturating_sub(left), y.saturating_sub(top)], part: [left, top, right.min(wide), bottom.min(high)] };
+            Ok(Some(laid(canvas, pixels.clone(), placed)))
         }
         Effect::Arithmetic { coefficients, inputs: [first, second] } => {
             let pair = Pair { first: picture(painting, first)?, second: picture(painting, second)? };

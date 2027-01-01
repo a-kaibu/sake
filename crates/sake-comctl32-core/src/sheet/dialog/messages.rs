@@ -6,6 +6,10 @@ use sake_winapi::error::WinError;
 pub(super) const PSP_DLGINDIRECT: u32 = 0x0001;
 /// PSP_USETITLE。
 pub(super) const PSP_USETITLE: u32 = 0x0008;
+/// PSP_USEREFPARENT。
+pub(super) const PSP_USEREFPARENT: u32 = 0x0040;
+/// PSP_PREMATURE。
+pub(super) const PSP_PREMATURE: u32 = 0x0400;
 /// PSP_USECALLBACK。
 pub(super) const PSP_USECALLBACK: u32 = 0x0080;
 /// RT_DIALOG。
@@ -82,6 +86,8 @@ pub(super) const PSBTN_APPLYNOW: u32 = 4;
 pub(super) const PSM_CHANGED: u32 = 0x0468;
 /// PSM_GETCURRENTPAGEHWND。
 pub(super) const PSM_GETCURRENTPAGEHWND: u32 = 0x0476;
+/// PSM_HWNDTOINDEX。
+pub(super) const PSM_HWNDTOINDEX: u32 = 0x0481;
 /// 適用のボタンの番号。
 pub(super) const APPLY_ID: u32 = 0x3021;
 /// SWP_NOSIZE。

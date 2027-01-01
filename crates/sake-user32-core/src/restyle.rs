@@ -22,6 +22,10 @@ const WS_MAXIMIZEBOX: u32 = 0x0001_0000;
 pub const WS_EX_TOPMOST: u32 = 0x0000_0008;
 /// WS_EX_ACCEPTFILES。
 pub const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
+/// WS_EX_TOOLWINDOW。
+const WS_EX_TOOLWINDOW: u32 = 0x0000_0080;
+/// WS_EX_CONTROLPARENT。
+const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
 /// WS_EX_CLIENTEDGE。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 /// WS_EX_WINDOWEDGE。
@@ -149,6 +153,19 @@ pub struct ExStyles {
 #[must_use]
 pub const fn edge_rewrite(Change { old, new }: Change) -> Option<ExStyles> {
     if (old ^ new) & !WS_EX_CLIENTEDGE == 0 { Some(ExStyles { told: new, stored: new }) } else { None }
+}
+
+/// 隠れた子の様式のウィンドウ (様式 `style`) から WS_EX_CONTROLPARENT と WS_EX_TOOLWINDOW を一緒に外す書き換え。渡した値のまま変わる
+/// (guest/restylechild.golden の plain)。
+///
+/// # 契約
+/// - 拒む: 子の様式でないか見えるか、二つを一緒に外すほかの変化は `None` @test(a_hidden_child_drops_the_tool_bits)
+/// - 後: 知らせる拡張様式もウィンドウの拡張様式も渡した値 @test(sake::guests restylechild::the_default_host_matches_windows)
+#[must_use]
+pub const fn child_rewrite(Change { old, new }: Change, style: u32) -> Option<ExStyles> {
+    let tool = WS_EX_CONTROLPARENT | WS_EX_TOOLWINDOW;
+    let hidden = style & (WS_CHILD | WS_VISIBLE) == WS_CHILD;
+    if hidden && old ^ new == tool && new & tool == 0 { Some(ExStyles { told: new, stored: new }) } else { None }
 }
 
 /// GWL_EXSTYLE の書き換えの答え。

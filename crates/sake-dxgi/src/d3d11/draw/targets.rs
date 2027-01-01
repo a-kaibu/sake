@@ -1,7 +1,7 @@
 //! 描画の描く先。結び付いた色の見え方の全てと深さを、塗る面と中身の番号に直す。
 
 use super::*;
-use sake_d3d11_core::draw::{for_target, merge, pixels, surface};
+use sake_d3d11_core::draw::{alpha_to_coverage, for_target, merge, pixels, surface};
 use sake_d3d11_core::pipeline::TARGETS;
 use sake_raster::shading::paint::{Coloring, Pixels};
 
@@ -11,6 +11,8 @@ pub(super) struct Colored {
     pub(super) colors: Vec<Coloring>,
     /// 中身を持つ資源。`colors` の中身の番号はこの並びの中。
     pub(super) planes: Vec<Id>,
+    /// 出力の 0 番のアルファから覆いを作るか。
+    pub(super) alpha_coverage: bool,
 }
 
 impl Colored {
@@ -33,8 +35,9 @@ impl Colored {
 pub(super) fn colored(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline<Id>) -> Result<Colored, End> {
     let refused = || unsupported(api, D3d11Case::DrawTarget);
     let unknown = || unsupported(api, D3d11Case::DrawState);
-    let mut made = Colored { colors: Vec::new(), planes: Vec::new() };
+    let mut made = Colored { colors: Vec::new(), planes: Vec::new(), alpha_coverage: false };
     let blend = words(dxgi, pipeline, Slot::Blend, Class::Blend);
+    made.alpha_coverage = blend.is_some_and(alpha_to_coverage);
     for number in 0..TARGETS {
         let Some((id, surface, format)) = target(dxgi, api, pipeline, Slot::Target(number))? else { continue };
         if made.surface().is_some_and(|first| (first.width, first.height) != (surface.width, surface.height)) {

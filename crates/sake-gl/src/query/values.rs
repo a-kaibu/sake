@@ -66,8 +66,6 @@ pub(super) fn limit(name: u32) -> Option<Vec<Value>> {
         // GL_MAX_EVAL_ORDER
         0xd30 => vec![Value::Int(30)],
         0xd31 => vec![count(LIGHTS)],
-        // GL_MAX_CLIP_PLANES
-        0xd32 => vec![Value::Int(6)],
         // GL_MAX_TEXTURE_SIZE
         0xd33 => vec![Value::Int(1024)],
         // GL_MAX_PIXEL_MAP_TABLE

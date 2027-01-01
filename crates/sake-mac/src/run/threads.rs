@@ -145,6 +145,13 @@ fn open(signals: &Threaded, number: Number) -> bool {
 /// 入力を待つスレッドと時間を待つスレッドがあるときに、一度に眠る長さ (ナノ秒)。
 const SLICE: u64 = 1_000_000;
 
+impl Parked {
+    /// `nanosleep` の途中か。
+    pub(super) const fn sleeps(&self) -> bool {
+        self.local.sleeps()
+    }
+}
+
 impl Process {
     /// システムコールの結果に合わせて、今のスレッドを戻すか、順番を回すか、終わらせる。`over` は順番を使い切ったか。
     pub(super) fn called<R: Region, S: Store, H: Clock>(&mut self, spaces: &mut super::Spaces<R>, files: &mut Files<S>, host: &mut H, called: Called, over: bool) -> Result<Step, End> {

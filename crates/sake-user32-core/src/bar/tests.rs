@@ -96,9 +96,9 @@ proptest! {
         let fills = child_fills(style, memory, whole, Inks { frame: WINDOW, window: WINDOW });
         let drawn = match (bordered, across, down) {
             (true, false, false) => true,
-            (true, true, false) => held && pos == 0,
-            (false, false, true) => held && pos <= max,
-            _ => false,
+            (true, true, false | true) => held && pos == 0,
+            (false | true, false, true) => held && pos <= max,
+            (false, true, _) | (false, false, false) => false,
         };
         prop_assert_eq!(fills.is_some(), drawn);
     }
@@ -118,5 +118,22 @@ proptest! {
         let moved = Area { left: client.left.saturating_add(i64::from(dx)), right: client.right.saturating_add(i64::from(dx)), ..client };
         let shifted: Vec<_> = fills.iter().map(|&(area, color)| (Area { left: area.left.saturating_add(i64::from(dx)), right: area.right.saturating_add(i64::from(dx)), ..area }, color)).collect();
         prop_assert_eq!(faded_fills(moved, WINDOW), shifted);
+    }
+
+    /// 二つの棒のある子の塗りは、ウィンドウの中にあり、右下の角は地の色。
+    #[test]
+    fn the_cornered_bars_do_not_overlap(width in 60i64..300, height in 40i64..300, max in 2i32..100) {
+        let range = Range { min: 0, max, page: 0, pos: 0 };
+        let memory = Memory::Held(Ranges::DEFAULT.with(Side::Horizontal, range).with(Side::Vertical, range));
+        let whole = Area { left: 0, top: 0, right: width, bottom: height };
+        let fills = child_fills(WS_BORDER | WS_HSCROLL | WS_VSCROLL, memory, whole, Inks { frame: WINDOW, window: WINDOW });
+        if let Some(fills) = fills {
+            let bar = i64::from(SM_CXVSCROLL);
+            let corner = Area { left: width.saturating_sub(1).saturating_sub(bar), top: height.saturating_sub(1).saturating_sub(bar), right: width.saturating_sub(1), bottom: height.saturating_sub(1) };
+            prop_assert!(fills.contains(&(corner, TRACK)));
+            for &(area, _) in &fills {
+                prop_assert!(within(area, whole), "{area:?}");
+            }
+        }
     }
 }

@@ -77,25 +77,15 @@ pub(super) fn space(state: &State, layout: Layout) -> Option<Space> {
         unit: word(143) != 0,
         light: if word(LIGHTING) != 0 { Some(lighting(state, layout)?) } else { None },
         haze: if word(28) != 0 && vertex != 0 { Some(Haze { mode: fog_mode(state, vertex)?, range: word(48) != 0 }) } else { None },
-        planes: enabled_planes(state),
+        planes: (0..6).filter_map(|plane| if word(152) >> plane & 1 == 0 { None } else { Some(std::array::from_fn(|at| real(state, Key::Plane(plane), at))) }).collect(),
     })
 }
 
-/// 頂点シェーダーの出力を描くときの空間。位置は切り取りの空間の値なので、切り取りの面はその値にそのまま掛け、変換の行列は読まない。
+/// 頂点シェーダーの出力を描くときの空間。位置は切り取りの空間の値なので、行列は面を作るときだけに使う。
 ///
 /// # 契約
-/// - 後: 光も霧の計算も無く、有効な切り取りの面を持つ、行列が単位行列の空間 @test(sake::guests d3d8vsclip::the_default_host_matches_windows)
-pub(super) fn unmoved(state: &State) -> Space {
-    // 四つおきの五番目ごとが対角。
-    let same = std::array::from_fn(|at| if at % 5 == 0 { 1.0 } else { 0.0 });
-    Space { worlds: Vec::new(), view: same, projection: same, local: false, unit: false, light: None, haze: None, planes: enabled_planes(state) }
-}
-
-/// D3DRS_CLIPPLANEENABLE の立てた面の係数。
-///
-/// # 契約
-/// - 後: 番号の順の、立てた面 @test(sake::guests d3d8planes::the_default_host_matches_windows)
-fn enabled_planes(state: &State) -> Vec<[f32; 4]> {
-    let enabled = state.word(Key::Render(152), 0);
-    (0..6).filter_map(|plane| if enabled >> plane & 1 == 0 { None } else { Some(std::array::from_fn(|at| real(state, Key::Plane(plane), at))) }).collect()
+/// - 拒む: 切り取りの面が有効 (実機と画素が 1 違う場面がある。docs/measured/d3d8.md) なら `None`
+/// - 後: 光も霧の計算も面も無い空間 @test(crate::d3d8::draw::tests::a_plane_stops_shader_draws) @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
+pub(super) fn unmoved(state: &State) -> Option<Space> {
+    (state.word(Key::Render(152), 0) == 0).then(|| Space { worlds: Vec::new(), view: matrix(state, 2), projection: matrix(state, PROJECTION), local: false, unit: false, light: None, haze: None, planes: Vec::new() })
 }

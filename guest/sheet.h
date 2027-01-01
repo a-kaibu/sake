@@ -42,6 +42,11 @@ enum { BACK, NEXT, FINISH, OK, APPLY, CANCEL };
 static int refused_code;
 static LONG refused_with;
 static HWND sheet, pages[5];
+/* 番号 skipper のページは PSN_SETACTIVE に skip_with を、番号 chooser のページは PSN_QUERYINITIALFOCUS に自分の chosen_id の部品 (0 ならシートの取り消しのボタン) を答える */
+static int skipper = -1, chooser = -1, chosen_id;
+/* PSP_USEREFPARENT のページが数える参照の数 */
+static DWORD counted;
+static LONG skip_with;
 #ifdef SHEET_VARIANTS
 /* ヘッダーの変種: 持ち主、呼び返しの無い形、PSH_PROPSHEETPAGE の配列 */
 static HWND owner;
@@ -176,6 +181,16 @@ static void dump(void) {
     put("\r\n");
     each(sheet, 0);
     EnumChildWindows(sheet, each, 0);
+#ifdef DUMP_REFERENCES
+    put("  references ");
+    number((LONG)counted);
+    put("\r\n");
+#endif
+#ifdef DUMP_SELECTION
+    put("  selected ");
+    number((LONG)SendMessageA(GetDlgItem(sheet, 12320), 0x130b, 0, 0));
+    put("\r\n");
+#endif
     SetLastError(now);
 }
 
@@ -365,6 +380,12 @@ static int CALLBACK page_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     if (message == 0x4e) {
         i = hwnd == pages[0] ? 0 : hwnd == pages[1] ? 1 : 2;
         SetWindowLongA(hwnd, 0, ((const NOTIFY *)lparam)->code == refused_code ? refused_with : i == veto && ((const NOTIFY *)lparam)->code == -201 ? 1 : i == answer && ((const NOTIFY *)lparam)->code == -200 ? -1 : 0);
+        if (hwnd == pages[skipper < 0 ? 4 : skipper] && ((const NOTIFY *)lparam)->code == -200) {
+            SetWindowLongA(hwnd, 0, skip_with);
+        }
+        if (hwnd == pages[chooser < 0 ? 4 : chooser] && ((const NOTIFY *)lparam)->code == -213) {
+            SetWindowLongA(hwnd, 0, (LONG)(chosen_id != 0 ? GetDlgItem(hwnd, chosen_id) : GetDlgItem(sheet, 2)));
+        }
         return TRUE;
     }
     return FALSE;
@@ -459,7 +480,9 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
 #ifdef WATCH_CLOSE
         watching = TRUE;
 #endif
-        if (now == 199) {
+        if (now == 193) {
+            skipper = (int)ask(HWNDTOINDEX, (WPARAM)ask(CURRENTPAGE, 0, 0), 0);
+        } else if (now == 199) {
             veto = (int)ask(HWNDTOINDEX, (WPARAM)ask(CURRENTPAGE, 0, 0), 0);
         } else if (now == 198) {
             veto = -1;
@@ -580,8 +603,14 @@ static int CALLBACK sheet_call(HWND hwnd, UINT message, LPARAM lparam) {
     put(" sheet call ");
     number((LONG)message);
     put(hwnd == NULL ? " none" : " window");
-    put(" e=");
-    number((LONG)now);
+#ifdef HIDE_RESOURCE_ERROR
+    /* 資源のひな形のシートの初期化の呼び返しでの最後のエラーは、機械の MUI の状態で 0 か 15106 になる */
+    if (!(resources && message == 1))
+#endif
+    {
+        put(" e=");
+        number((LONG)now);
+    }
     put("\r\n");
     if (message == 1) {
         sheet = hwnd;
@@ -645,6 +674,9 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
         page[i] = (PAGE){sizeof(PAGE), 0x1 | 0x8 | 0x80, GetModuleHandleA(NULL), i == 1 && other != NULL ? other : body, 0, titles[i], (void *)page_proc, (DWORD)i, (void *)page_call, NULL, NULL, NULL};
 #ifdef SHEET_VARIANTS
         page[i].flags = i == 1 && second_flags != 0 ? second_flags : page_flags;
+        if (page[i].flags & 0x40) {
+            page[i].refs = &counted;
+        }
         if (resources) {
             page[i].template_ = (const void *)(DWORD)(resource_base + i);
         }

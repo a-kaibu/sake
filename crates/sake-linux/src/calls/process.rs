@@ -5,7 +5,7 @@ use super::*;
 /// kill(2)。
 ///
 /// # 契約
-/// - 後: 宛先は `target` (0 と負はプロセスグループ) @test(signals_are_sent_like_linux) @test(groups_behave_like_linux)
+/// - 後: 宛先は `target` (0 と負はプロセスグループ) @test(signals::signals_are_sent_like_linux) @test(groups_behave_like_linux)
 pub(super) const fn kill(target: u32, signal: u32) -> Outcome {
     Outcome::Send(Sending { target, group: None, signal, directed: false })
 }
@@ -14,7 +14,7 @@ pub(super) const fn kill(target: u32, signal: u32) -> Outcome {
 ///
 /// # 契約
 /// - 拒む: 0 以下の番号は EINVAL
-/// - 後: 宛先のスレッドは `target` @test(signals_are_sent_like_linux)
+/// - 後: 宛先のスレッドは `target` @test(signals::signals_are_sent_like_linux)
 pub(super) fn thread_kill(group: Option<u32>, target: u32, signal: u32) -> Result<Outcome, Failure> {
     if target.cast_signed() <= 0 || group.is_some_and(|group| group.cast_signed() <= 0) {
         return Err(Errno::Invalid.into());
@@ -37,13 +37,17 @@ pub struct Spawn {
     pub child_id_at: Option<u64>,
     /// 子のスレッドの局所の場所にする値 (`tls` の引数)。
     pub thread_local: Option<u64>,
+    /// CLONE_PTRACE。
+    pub asks_trace: bool,
+    /// CLONE_UNTRACED。
+    pub untraced: bool,
 }
 
 impl Spawn {
     /// `fork` と `vfork` の頼み。
     pub(super) const fn forking(sharing: Sharing) -> Spawn {
         let kind = Kind::Process { sharing, resets_handlers: false };
-        Spawn { kind, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, thread_local: None }
+        Spawn { kind, cleared_at: 0, stack: 0, parent_id_at: None, child_id_at: None, thread_local: None, asks_trace: false, untraced: false }
     }
 }
 
@@ -56,7 +60,7 @@ pub(super) const fn spawned(cloning: Cloning, stack: u64, parent_id_at: u64, chi
     let parent_id_at = if cloning.tells_parent { Some(parent_id_at) } else { None };
     let child_id_at = if cloning.tells_child { Some(child_id_at) } else { None };
     let thread_local = if cloning.sets_tls { Some(tls) } else { None };
-    Spawn { kind: cloning.kind, cleared_at, stack, parent_id_at, child_id_at, thread_local }
+    Spawn { kind: cloning.kind, cleared_at, stack, parent_id_at, child_id_at, thread_local, asks_trace: cloning.asks_trace, untraced: cloning.untraced }
 }
 
 /// 作れない理由の、呼び出しの失敗。
@@ -98,5 +102,5 @@ pub(super) const fn await_child(who: u32, status_at: u64, options: u32, usage_at
         Ok(child) => child,
         Err(errno) => return Err(Failure::Errno(errno)),
     };
-    Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, stops: options & UNTRACED != 0, continues: options & CONTINUED != 0, cloned_only: options & CLONED != 0 && options & ALL == 0, information: None })
+    Ok(Await { child, status_at, usage_at, at_once: options & NO_HANG != 0, would_block: false, stops: options & UNTRACED != 0, continues: options & CONTINUED != 0, cloned_only: options & CLONED != 0 && options & ALL == 0, information: None })
 }

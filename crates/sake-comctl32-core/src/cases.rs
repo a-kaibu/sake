@@ -33,7 +33,7 @@ sake_core::cases! {
         SheetChangedItems = "PSCB_PRECREATE で部品を書き換えた枠のひな形",
         SheetPages = "ページの数の外の始めのページと、配列に無いページの番号",
         MixedPages = "PropertySheet の A と W の違うページ",
-        SheetPageShape = "PSP_DLGINDIRECT・PSP_USETITLE・PSP_USECALLBACK の他の旗のページか、読めないひな形",
+        SheetPageShape = "PSP_DLGINDIRECT・PSP_USETITLE・PSP_USECALLBACK・PSP_HASHELP・PSP_USEREFPARENT・PSP_PREMATURE の他の旗のページか、読めないひな形",
         SheetRefusedPage = "PSPCB_CREATE が 0 を返すか、作れないページのダイアログ",
         SheetNotify = "PSN_SETACTIVE の後の知らせと、モーダルの輪",
         SheetMessage = "PSBTN_OK の他のシートへのメッセージと、開いていないシート",

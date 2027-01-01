@@ -1,6 +1,7 @@
 //! 書く前に、絵だけが使う画素にする処理。写しと分け合っていれば、新しい画素を確保して写してから分かれる (guest/gdipshare.golden)。
 
 use sake_gdiplus_rules::pixel::palette::Palette;
+use sake_gdiplus_rules::loaded::Resolution;
 use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::status::Status;
 use sake_save::Save;
@@ -12,7 +13,7 @@ use sake_winapi::step::{Answer, Halt, Step};
 use crate::cases::GdiplusCase;
 use crate::image::calls::{State, keyed};
 use crate::image::create::{MOST_SIDE, owned_size};
-use crate::image::leave::{leave, lost};
+use crate::image::leave::{Discard, leave, lost};
 use crate::image::lock::{Blocking, blocked, lend};
 use crate::objects::{answer, held};
 
@@ -103,29 +104,60 @@ pub(crate) fn finish(mut state: State<'_>, next: Waiting, reply: Option<Vec<u32>
         Waiting::Split(splitting) => splitting,
         Waiting::Block(blocking) => return blocked(state, blocking, reply),
     };
-    let Some(block) = reply.and_then(|blocks| blocks.first().copied()) else {
-        return Ok(Step::Done(Answer::fail(WinError::NOT_ENOUGH_MEMORY, Status::GenericError.code())));
+    let taken = match take(&mut state, next.image, reply)? {
+        Ok(taken) => taken,
+        Err(answered) => return Ok(Step::Done(answered)),
     };
-    state.pixels.insert(block);
-    let shared = match held(state.images, next.image)? {
-        Ok(found) => found.sheet,
-        Err(status) => return Ok(Step::Done(answer(status))),
-    };
-    let Some(sheet) = state.sheets.held.get(&shared) else { return Err(Halt::Broken(lost())) };
-    let (from, palette, resolution, flags) = (sheet.plane, sheet.palette.clone(), sheet.resolution, sheet.flags);
-    let plane = Plane { scan0: block, ..next.plane };
-    copy(&mut state, &from, &plane)?;
-    let Some(key) = state.sheets.add(plane, palette, true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
-    if let Some(sheet) = state.sheets.held.get_mut(&key) {
-        (sheet.resolution, sheet.flags) = (resolution, flags);
-    }
-    if leave(state.sheets, state.pixels, shared).map_err(Halt::Broken)?.is_some() {
+    let plane = Plane { scan0: taken.block, ..next.plane };
+    copy(&mut state, &taken.plane, &plane)?;
+    let (key, left) = adopt(&mut state, next.image, &taken, (plane, taken.resolution))?;
+    if left.is_some() {
         return Err(Halt::Broken(lost()));
     }
-    if let Some(image) = state.images.get_mut(&next.image) {
+    write(state, key, next.job)
+}
+
+/// 確保した画素のブロックと、絵が今使っている画素。
+pub(crate) struct Taken {
+    /// 確保したブロック。
+    pub(crate) block: u32,
+    /// 今の画素の番号。
+    shared: u32,
+    /// 今の画素の並び。
+    pub(crate) plane: Plane,
+    /// パレット。
+    palette: Palette,
+    /// 解像度。
+    pub(crate) resolution: Resolution,
+    /// `GdipGetImageFlags` の答え。
+    flags: u32,
+}
+
+/// 確保の答えを受けて、絵 `image` の今の画素を読む。確保できないか絵が無ければ、関数の答え。
+pub(crate) fn take(state: &mut State<'_>, image: u32, reply: Option<Vec<u32>>) -> Result<Result<Taken, Answer>, Halt> {
+    let Some(block) = reply.and_then(|blocks| blocks.first().copied()) else {
+        return Ok(Err(Answer::fail(WinError::NOT_ENOUGH_MEMORY, Status::GenericError.code())));
+    };
+    state.pixels.insert(block);
+    let shared = match held(state.images, image)? {
+        Ok(found) => found.sheet,
+        Err(status) => return Ok(Err(answer(status))),
+    };
+    let Some(sheet) = state.sheets.held.get(&shared) else { return Err(Halt::Broken(lost())) };
+    Ok(Ok(Taken { block, shared, plane: sheet.plane, palette: sheet.palette.clone(), resolution: sheet.resolution, flags: sheet.flags }))
+}
+
+/// 書き終えた画素 `plane` (解像度 `resolution`) へ絵 `image` を移して、元の画素を手放す。番号と、手放した画素の後始末の頼みを返す。
+pub(crate) fn adopt(state: &mut State<'_>, image: u32, taken: &Taken, (plane, resolution): (Plane, Resolution)) -> Result<(u32, Option<Discard>), Halt> {
+    let Some(key) = state.sheets.add(plane, taken.palette.clone(), true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
+    if let Some(sheet) = state.sheets.held.get_mut(&key) {
+        (sheet.resolution, sheet.flags) = (resolution, taken.flags);
+    }
+    let left = leave(state.sheets, state.pixels, taken.shared).map_err(Halt::Broken)?;
+    if let Some(image) = state.images.get_mut(&image) {
         image.sheet = key;
     }
-    write(state, key, next.job)
+    Ok((key, left))
 }
 
 /// 画素 `from` の行を全て `to` へ写す。

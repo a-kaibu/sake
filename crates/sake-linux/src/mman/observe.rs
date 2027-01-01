@@ -1,6 +1,5 @@
 //! メモリの使い方を調べ、内容を読み書きする。
 
-use sake_linux_core::limits::StackLimit;
 use sake_linux_core::memory_lock::Allowance;
 use sake_linux_core::stat::Memory as Measures;
 use sake_linux_core::stat::Span;
@@ -60,11 +59,6 @@ impl<R: Region> ProcessMemory<'_, R> {
         if self.layout.read_executes && bits & PROT_READ != 0 { protection(bits | PROT_EXEC) } else { protection(bits) }
     }
 
-    /// このメモリを使うプロセスの、スタックの今の上限を `limit` にする。
-    pub(crate) const fn limit_stack(&mut self, limit: StackLimit) {
-        self.layout.stack_limit = limit;
-    }
-
     /// このメモリを使うプロセスの、固定してよい量を `allowance` にする。
     pub(crate) const fn allow_locks(&mut self, allowance: Allowance) {
         self.layout.allowance = allowance;
@@ -73,7 +67,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// 触れるまで内容を置かないメモリとして見る。スタックは伸びる。
     #[flux_rs::spec(fn(&mut Self) -> Demand<R, Growing>)]
     pub(super) const fn demand(&mut self) -> Demand<'_, R, Growing> {
-        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised, limit: self.layout.stack_limit, allowance: self.layout.allowance } }
+        Demand { space: self.space.again(), areas: &mut self.layout.areas, grow: Growing { raised: self.layout.raised, limit: self.layout.stack_limit, allowance: self.layout.allowance, memory: self.layout.memory_limit } }
     }
 
     /// 内容を置いていない番地 `at` への `access` を、できるなら許されるようにする: スタックの下ならそこまで伸ばし、使われていて

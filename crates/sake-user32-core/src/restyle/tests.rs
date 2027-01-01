@@ -33,6 +33,14 @@ proptest! {
     }
 
     #[test]
+    fn a_hidden_child_drops_the_tool_bits(rest in any::<u32>(), style in any::<u32>()) {
+        let (old, new) = (rest | 0x0001_0080, rest & !0x0001_0080);
+        let hidden = style & (WS_CHILD | WS_VISIBLE) == WS_CHILD;
+        prop_assert_eq!(child_rewrite(Change { old, new }, style), hidden.then_some(ExStyles { told: new, stored: new }));
+        prop_assert_eq!(child_rewrite(Change { old, new: old }, style), None);
+    }
+
+    #[test]
     fn a_window_without_a_caption_loses_its_edge(style in any::<u32>(), ex_style in any::<u32>()) {
         let kept = edge_kept(Styles { style, ex_style });
         let captioned = style & WS_CAPTION == WS_CAPTION;

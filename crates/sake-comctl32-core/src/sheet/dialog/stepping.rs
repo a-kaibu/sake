@@ -3,7 +3,7 @@
 use sake_save::Save;
 
 use super::messages::{DM_SETDEFID, SW_SHOW, WM_ENABLE};
-use super::{Asked, Closing, Export, Notice, Procedure, Sheets, Switch, Told, call, closing, done, open_of, refused, switching, value};
+use super::{Asked, Closing, Export, Notice, Procedure, Sheets, Switch, Told, call, closing, done, open_of, refused, switching, templates_of, value};
 use crate::cases::Comctl32Case;
 use crate::sheet::wizard::{self, BACK_ID, FINISH_ID, NEXT_ID};
 
@@ -138,21 +138,34 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
 
 /// ページが `answer` を答えた後、`way` の向きの隣のページへ移る。
 ///
+///
+/// 0 は隣のページ、-1 はとどまり、他の答えは pszTemplate がその値のページ (無ければとどまる、guest/sheetactive.golden の jump)。
+///
 /// # 契約
-/// - 拒む: 0 と -1 の他の答え (ひな形の番号のページへ移る形) と、隣の無いページ
-/// - 後: PSN_KILLACTIVE の送信か、とどまるシートの PSHNOTIFY の返却 @test(sake::guests sheetwizard::the_default_host_matches_windows)
+/// - 拒む: 隣の無いページ
+/// - 後: PSN_KILLACTIVE の送信か、とどまるシートの PSHNOTIFY の返却 @test(sake::guests sheetwizard::the_default_host_matches_windows) @test(sake::guests sheetactive::the_default_host_matches_windows)
 fn stepped(state: &mut Sheets<'_>, closing: Closing, way: Way, answer: u32) -> Procedure {
+    let stayed = || super::give_back(vec![(closing.header, "ウィザードの PSHNOTIFY")], Stage::Stayed);
     if answer == STAY {
-        return super::give_back(vec![(closing.header, "ウィザードの PSHNOTIFY")], Stage::Stayed);
+        return stayed();
     }
-    closing::accepted(answer)?;
-    let pages = &open_of(state.sheets, closing.hwnd)?.pages;
+    let pages = open_of(state.sheets, closing.hwnd)?.pages.clone();
     let current = pages.iter().position(|page| page.window == closing.page);
-    let next = current.and_then(|found| match way {
-        Way::Back => found.checked_sub(1),
-        Way::Forward => found.checked_add(1).filter(|&next| next < pages.len()),
-    });
+    let next = if answer == 0 {
+        current.and_then(|found| match way {
+            Way::Back => found.checked_sub(1),
+            Way::Forward => found.checked_add(1).filter(|&next| next < pages.len()),
+        })
+    } else {
+        let templates = templates_of(&mut state.guest, &pages)?;
+        let Some(found) = templates.iter().position(|&template| template == answer) else { return stayed() };
+        Some(found)
+    };
     let index = next.and_then(|found| u32::try_from(found).ok()).ok_or_else(|| refused(Comctl32Case::SheetPages))?;
-    let switch = Switch { closing, index, answer: Asked::Button };
+    let answer = match way {
+        Way::Back => Asked::Back,
+        Way::Forward => Asked::Next,
+    };
+    let switch = Switch { closing, index, answer };
     closing::tell(state, Vec::new(), closing, Notice::KillActive, switching::Stage::Deselecting { switch })
 }

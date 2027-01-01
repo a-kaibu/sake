@@ -83,7 +83,7 @@ impl Draw {
         let (Some(Coloring { register, surface, merge, .. }), None) = (sharing.next(), sharing.next()) else { return false };
         let [across, down] = &self.bounds;
         let tested = self.deep.as_ref().is_some_and(|(_, test)| !test.always());
-        if self.indices.len() > FEW || !merge.replaces() || !self.pixel.code.writes(*register) || self.pixel.code.discards || tested || *across != (0..surface.width) || *down != (0..surface.height) {
+        if self.indices.len() > FEW || !merge.replaces() || !self.pixel.code.writes(*register) || self.pixel.code.discards || self.alpha_coverage || tested || *across != (0..surface.width) || *down != (0..surface.height) {
             return false;
         }
         let mut spans = vec![Vec::new(); usize::from(surface.height)];

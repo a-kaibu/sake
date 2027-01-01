@@ -6,6 +6,7 @@ use sake_save::Save;
 use sake::win::args::Index;
 use super::{FIRST_LEAVES, FIRST_PREPARES, MEASURED_METRICS, ONCE_CLEAN, ONCE_TRIGGERS, VARYING_METRICS, on_screen};
 use sake_user32_core::screen::Metric;
+pub use sake_user32_core::spi::Once;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -13,19 +14,6 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
-
-/// プロセスで一度だけ起きる、最後のエラーを 0 にする準備の状態 (Windows 実機: プロセスで最初の GetSystemMetrics と、
-/// プロセスで最初の [`ONCE_TRIGGERS`] の番号 (SM_CXSIZE など) が 0 にする。スレッドごとではない)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Once {
-    /// まだ起きていない (前に呼んだ user32 の関数は、測った前置き [`FirstUse::Prefix`] の測った関数 だけ)。
-    #[default]
-    Pending,
-    /// 起きた。
-    Done,
-    /// まだ起きていないが、測っていない user32 の関数を先に呼んだ (それが準備を済ませたかは測っていない)。
-    Unknown,
-}
 
 /// GetSystemMetrics だけで使える LoadStringW の観測を、共有する呼出しの状態と区別する。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]

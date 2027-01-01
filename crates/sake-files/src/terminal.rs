@@ -131,7 +131,7 @@ impl<S: Store> Files<S> {
     pub fn terminal_of(&self, fd: i32) -> Answer<Option<(u32, End)>> {
         Ok(match self.table.description(fd)?.target {
             Target::Terminal { number, end, .. } => Some((number, end)),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => None,
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) => None,
         })
     }
 

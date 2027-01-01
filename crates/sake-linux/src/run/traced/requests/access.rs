@@ -21,7 +21,7 @@ const LONGEST_INSTRUCTION: usize = 15;
 
 impl<M: Machine> Processes<M> {
     /// 追われているスレッド `thread` の CPU。
-    fn cpu_of(&mut self, thread: u32) -> Result<&mut dyn Debuggee, End> {
+    pub(super) fn cpu_of(&mut self, thread: u32) -> Result<&mut dyn Debuggee, End> {
         let Some(held) = self.tasks.thread_mut(thread) else { return Err(state("追われているスレッドが無い")) };
         Self::debuggee(&mut held.entry.strand.placed.cpu)
     }
@@ -72,8 +72,8 @@ impl<M: Machine> Processes<M> {
     /// PTRACE_SETREGS。
     pub(super) fn set_registers(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking) -> Answer {
         let mut bytes = self.cpu_of(asking.thread)?.registers();
-        if memories.of(task.placed.process)?.copy_in(asking.data, &mut bytes)? < bytes.len() {
-            return Ok(Err(Errno::BadAddress.into()));
+        if let Err(errno) = Self::take(memories, task, asking.data, &mut bytes)? {
+            return Ok(Err(errno.into()));
         }
         Ok(if self.cpu_of(asking.thread)?.set_registers(&bytes) { Ok(0) } else { Err(Errno::Io.into()) })
     }
@@ -132,6 +132,7 @@ impl<M: Machine> Processes<M> {
             Stop::Signal(signal, origin) => (u32::from(signal.number()), Origin::cause(origin)),
             // (出来事の番号は、番号の上の 8 ビットに置く)
             Stop::Event(signal) => (u32::from(signal.number()), Cause::Trapped { code: u32::from(signal.number()) | EVENT_STOP, process: asking.thread, user }),
+            Stop::Happened(event, _) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: u32::from(Signal::TRAP.number()) | event.number() << 8, process: asking.thread, user }),
             Stop::Group(_) => return Ok(Err(Errno::Invalid.into())),
         };
         let mut bytes = self.cpu_of(asking.thread)?.information(number, cause);

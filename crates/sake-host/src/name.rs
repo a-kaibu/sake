@@ -7,7 +7,10 @@ use super::*;
 /// 名前は WTF-8 ([`Wtf8`]): W 版の関数の名前の対になっていないサロゲートも損なわずに記憶域へ渡す (Windows の
 /// NTFS は名前を UTF-16 の単位の並びのまま持つ。guest/lonename.golden)。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub struct HostPath(Vec<Wtf8>);
+pub struct HostPath(Parts);
+
+/// 道筋の名前の列。よくある深さの道筋は置き場を確保しない。
+pub type Parts = smallvec::SmallVec<[Wtf8; 3]>;
 
 impl HostPath {
     /// 区切った名前の列から作る。
@@ -15,7 +18,16 @@ impl HostPath {
     /// # 契約
     /// - 後: 区切った名前の列そのままの道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
-    pub const fn new(parts: Vec<Wtf8>) -> HostPath {
+    pub fn new(parts: Vec<Wtf8>) -> HostPath {
+        HostPath(Parts::from_vec(parts))
+    }
+
+    /// 置き場を確保せずに組んだ名前の列から作る。
+    ///
+    /// # 契約
+    /// - 後: 区切った名前の列そのままの道筋 @test(folding_ignores_case_like_windows)
+    #[must_use]
+    pub const fn of(parts: Parts) -> HostPath {
         HostPath(parts)
     }
 
@@ -52,7 +64,7 @@ impl HostPath {
 /// 大文字と小文字の違いを除いた道筋。同じファイルかどうかの照合と、道筋ごとの表の鍵に使う。[`HostPath::folded`] だけが
 /// 作るので、畳んでいない道筋で開いているファイルを照合する誤り (共有の衝突を見落とす) は型で書けない。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub struct FoldedPath(Box<[Wtf8]>);
+pub struct FoldedPath(Parts);
 
 impl FoldedPath {
     /// 畳んだ道筋を取り出す (道筋を自分で組み立てて鍵にする記憶域の表に使う)。
@@ -61,7 +73,7 @@ impl FoldedPath {
     /// - 後: 各々の名前を畳んだ道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn into_path(self) -> HostPath {
-        HostPath(self.0.into_vec())
+        HostPath(self.0)
     }
 
     /// 畳んだ名前の列。
@@ -80,7 +92,7 @@ impl FoldedPath {
     /// - 後: 終わりの名前を除いた道筋 @test(folding_ignores_case_like_windows)
     #[must_use]
     pub fn parent(&self) -> Option<FoldedPath> {
-        self.parts().split_last().map(|(_, parent)| FoldedPath(parent.into()))
+        self.parts().split_last().map(|(_, parent)| FoldedPath(parent.iter().cloned().collect()))
     }
 
     /// `from` の下 (`from` 自身を含む) の道筋なら、`from` を `to` に付け替えた道筋。

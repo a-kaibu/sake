@@ -4,7 +4,7 @@ use crate::unit::Uses;
 use crate::draw::{Elements, Run};
 use crate::layout::Level;
 use crate::resource::{Part, Subresource};
-use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
+use super::{Unfit, unfit, Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, width};
 use crate::inputs::wide;
 use crate::describe::{self, plane};
 use crate::states::{blend, depth, raster, sampler as sampled};
@@ -172,13 +172,11 @@ fn a_blend_state_becomes_a_merge() {
     // 標本の覆いの 0 番が 0 なら、どの状態でも書かない。
     assert_eq!(merge(Some(&mixed), [0; 4], 2, Pixels::Rgba).map(|merge| (merge.mixes, merge.mask)), Some((None, [false; 4])));
     assert_eq!(merge(None, [0; 4], u32::MAX, Pixels::Single).map(|merge| (merge.mixes, merge.mask)), Some((None, [true; 4])));
-    // 二つ目の色の係数・覆いへのアルファ・論理の演算。
+    // 二つ目の色の係数と論理の演算。
     assert_eq!(merge(Some(&words([1, 16, 1, 1, 2, 1, 1, 15])), [0; 4], 1, Pixels::Rgba), None);
-    for at in [0, 3] {
-        let mut other = mixed.clone();
-        other[at] = 1;
-        assert_eq!(merge(Some(&other), [0; 4], 1, Pixels::Rgba), None);
-    }
+    let mut logical = mixed.clone();
+    logical[3] = 1;
+    assert_eq!(merge(Some(&logical), [0; 4], 1, Pixels::Rgba), None);
 }
 
 /// 深さとステンシルの状態の語と基準の値は、それぞれの欄へ写る。
@@ -231,18 +229,6 @@ fn a_raster_state_becomes_faces() {
         let mut other = state(3, 0);
         other[at] = to;
         assert_eq!(faces(Some(&other)), None, "{at} 番目の語");
-    }
-}
-
-/// 描く範囲は画素の境目から始まって終わるものだけを受ける。
-#[test]
-fn a_viewport_stands_on_whole_pixels() {
-    let words = [2.0f32, -3.0, 8.0, 4.0, 0.25, 0.75];
-    assert_eq!(viewport(words.map(f32::to_bits)), Some(Viewport { corner: [2.0, -3.0], size: [8.0, 4.0], depths: [0.25, 0.75] }));
-    for at in 0..4 {
-        let mut other = words;
-        other[at] = 1.5;
-        assert_eq!(viewport(other.map(f32::to_bits)), None, "{at} 番目の語");
     }
 }
 

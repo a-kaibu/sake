@@ -15,13 +15,16 @@ use crate::wave::decks::WaveDecks;
 mod tests;
 
 sake_core::cases! {
-    /// MCI の名前を読む関数と装置を探す関数の、扱わない使い方。
+    /// MCI の名前と命令を読む関数と装置を探す関数の、扱わない使い方。
     MciCase {
         NullName = "NULL の名前",
         NameOverMaxPath = "MAX_PATH を超える名前",
         DeviceTypeOrEmptyName = "装置の種類の名前か空の名前",
         LoneSurrogateCommand = "サロゲートの片割れのある MCI の命令",
         MciOfOtherThread = "別のスレッドが開いた MCI の装置",
+        UnmeasuredMciCommand = "測っていない MCI の命令",
+        UnmeasuredMciFlags = "測っていない MCI の命令の旗か値",
+        UnreadableMciStruct = "読めない MCI の命令の構造体",
     }
 }
 
@@ -36,6 +39,32 @@ const DEVICE_TYPES: [&str; 13] =
     ["cdaudio", WAVEAUDIO, "sequencer", "avivideo", "mpegvideo", "videodisc", "vcr", "overlay", "scanner", "digitalvideo", "dat", "other", "mmmovie"];
 /// 文字列の終わりの 0 まで含めて読む文字の数 (MAX_PATH)。
 const TEXT_LIMIT: usize = 260;
+
+/// 知らせの理由 (MM_MCINOTIFY の wParam)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notice {
+    /// 命令を終えた (MCI_NOTIFY_SUCCESSFUL)。
+    Finished,
+    /// 途中で止めた (MCI_NOTIFY_ABORTED)。
+    Aborted,
+    /// 別の命令の知らせに置き換えた (MCI_NOTIFY_SUPERSEDED)。
+    Superseded,
+}
+
+impl Notice {
+    /// wParam の値。
+    ///
+    /// # 契約
+    /// - 後: MCI_NOTIFY_SUCCESSFUL か MCI_NOTIFY_ABORTED か MCI_NOTIFY_SUPERSEDED @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcipause::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn word(self) -> u32 {
+        match self {
+            Notice::Finished => 1,
+            Notice::Superseded => 2,
+            Notice::Aborted => 4,
+        }
+    }
+}
 
 /// 開かずに使える装置の種類の名前か、空の名前か。
 ///

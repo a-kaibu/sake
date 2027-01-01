@@ -64,7 +64,7 @@ impl<S: Store> Files<S> {
                 }
                 Ok(count)
             }
-            Target::Terminal { .. } => Err(Refusal::Invalid.into()),
+            Target::Terminal { .. } | Target::Ring(_) => Err(Refusal::Invalid.into()),
             Target::Outside(_) => Err(Failure::Unmeasured(Case::Outside)),
             Target::Socket(id) if !out.is_empty() && self.table.mail().holds(id) => Ok(self.receive(fd, out, Reception::default())?.copied),
             Target::Socket(_) if self.table.paired(fd).is_some() => {
@@ -80,7 +80,7 @@ impl<S: Store> Files<S> {
             Target::Inet(id) if self.table.internet_kind(id)? == SocketKind::Datagram => Ok(self.datagram_receive(fd, out, Reception::default())?.copied),
             Target::Inet(_) => self.internet_receive(fd, out, false),
             Target::Route(_) => Ok(self.route_receive(fd, out, Reception::default())?.0),
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => {
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => {
                 let Some(room) = out.first_chunk_mut::<COUNT_LEN>() else { return Err(Refusal::Invalid.into()) };
                 *room = self.take_count(fd)?.to_le_bytes();
                 Ok(COUNT_LEN)
@@ -107,7 +107,7 @@ impl<S: Store> Files<S> {
             Target::Socket(id) if self.table.paired(fd).is_some() => Ok(self.table.pairs().look(id, out)?),
             Target::Fifo { pipe, .. } if description.opened.access.reads() => self.table.look(pipe, out),
             Target::Inet(id) if self.table.streams().holds(id) => Ok(self.table.streams().peek(id, out)?),
-            Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
+            Target::PipeWrite(_) | Target::Node(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
 
@@ -160,7 +160,7 @@ impl<S: Store> Files<S> {
         let (target, status) = (description.target, description.opened.status);
         match target {
             Target::Node(id) | Target::Fifo { node: id, .. } | Target::Terminal { node: id, .. } => self.noticed(id, status),
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) => Ok(()),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) => Ok(()),
         }
     }
 

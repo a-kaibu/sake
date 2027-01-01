@@ -257,6 +257,7 @@ SetWindowLongPtrW@12
 GetWindowPlacement@8
 SetWindowPlacement@8
 GetWindowRect@8
+GetWindowRgn@8
 GetWindowTextA@12
 GetWindowTextLengthA@4
 GetWindowTextLengthW@4
@@ -450,6 +451,7 @@ UnregisterDeviceNotification@4
 UnregisterHotKey@8
 UnregisterTouchWindow@4
 UpdateWindow@4
+SetWindowRgn@12
 ValidateRect@8
 ValidateRgn@8
 VkKeyScanA@4

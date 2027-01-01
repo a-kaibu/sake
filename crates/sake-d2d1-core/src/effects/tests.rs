@@ -7,6 +7,7 @@ use sake_vector::effect::Recolor;
 
 use sake_vector::effect::transfer::{Curve, Line, Steps};
 use sake_vector::effect::spread::Edge;
+use sake_vector::effect::noise::Turbulence;
 use sake_vector::effect::neighborhood::{Convolve, Neighborhood};
 use super::classes::*;
 use super::*;
@@ -54,13 +55,15 @@ fn bound(input: u32) -> Effect {
     Effect::ColorMatrix { matrix: Recolor::IDENTITY, input }
 }
 
+mod newer;
+
 proptest! {
     #[test]
     fn effects_start_with_their_defaults(clsid in any::<[u8; 16]>()) {
-        let known = [FLOOD.to_le_bytes(), COLOR_MATRIX.to_le_bytes(), COMPOSITE.to_le_bytes(), CROP.to_le_bytes(), AFFINE.to_le_bytes(), ARITHMETIC.to_le_bytes(), SATURATION.to_le_bytes(), OPACITY.to_le_bytes(), INVERT.to_le_bytes(), GRAYSCALE.to_le_bytes(), HUE.to_le_bytes(), BLEND.to_le_bytes(), LINEAR.to_le_bytes(), GAMMA.to_le_bytes(), DISCRETE.to_le_bytes(), PREMULTIPLY.to_le_bytes(), UNPREMULTIPLY.to_le_bytes(), TILE.to_le_bytes(), BORDER.to_le_bytes(), MORPHOLOGY.to_le_bytes(), CONVOLVE.to_le_bytes()];
+        let known = [FLOOD.to_le_bytes(), COLOR_MATRIX.to_le_bytes(), COMPOSITE.to_le_bytes(), CROP.to_le_bytes(), AFFINE.to_le_bytes(), ARITHMETIC.to_le_bytes(), SATURATION.to_le_bytes(), OPACITY.to_le_bytes(), INVERT.to_le_bytes(), GRAYSCALE.to_le_bytes(), HUE.to_le_bytes(), BLEND.to_le_bytes(), LINEAR.to_le_bytes(), GAMMA.to_le_bytes(), DISCRETE.to_le_bytes(), PREMULTIPLY.to_le_bytes(), UNPREMULTIPLY.to_le_bytes(), TILE.to_le_bytes(), BORDER.to_le_bytes(), MORPHOLOGY.to_le_bytes(), CONVOLVE.to_le_bytes(), SCALE.to_le_bytes(), ATLAS.to_le_bytes(), TURBULENCE.to_le_bytes()];
         prop_assert_eq!(Effect::of(clsid).is_some(), known.contains(&clsid));
         let whole = [i32::MIN, i32::MIN, i32::MAX, i32::MAX];
-        let defaults = [Effect::Flood([Real::ZERO, Real::ZERO, Real::ZERO, Real::ONE]), bound(0), Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, Effect::Crop { area: whole, hard: false, input: 0 }, Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 0 }, Effect::Arithmetic { coefficients: [Real::ONE, Real::ZERO, Real::ZERO, Real::ZERO], inputs: [0; 2] }, Effect::Tone { tone: Tone::Saturation(Real::HALF), input: 0 }, Effect::Tone { tone: Tone::Opacity(Real::ONE), input: 0 }, Effect::Tone { tone: Tone::Invert, input: 0 }, Effect::Tone { tone: Tone::Grayscale, input: 0 }, Effect::Tone { tone: Tone::Hue(Real::ZERO), input: 0 }, Effect::Blend { mode: Blend::MULTIPLY, inputs: [0; 2] }, Effect::Transfer { transfer: Transfer::Linear([Line::IDENTITY; 4]), input: 0 }, Effect::Transfer { transfer: Transfer::Gamma([Curve::IDENTITY; 4]), input: 0 }, Effect::Transfer { transfer: Transfer::Discrete([Steps::DEFAULT; 4]), input: 0 }, Effect::Tone { tone: Tone::Premultiply, input: 0 }, Effect::Tone { tone: Tone::Unpremultiply, input: 0 }, Effect::Spread { spread: Spread::Tile([0, 0, 100, 100]), input: 0 }, Effect::Spread { spread: Spread::Border([Edge::Clamp; 2]), input: 0 }, Effect::Neighbor { neighborhood: Neighborhood::Morphology { dilate: false, size: [1, 1] }, input: 0 }, Effect::Neighbor { neighborhood: Neighborhood::Convolve(Convolve::IDENTITY), input: 0 }];
+        let defaults = [Effect::Flood([Real::ZERO, Real::ZERO, Real::ZERO, Real::ONE]), bound(0), Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, Effect::Crop { area: whole, hard: false, input: 0 }, Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 0 }, Effect::Arithmetic { coefficients: [Real::ONE, Real::ZERO, Real::ZERO, Real::ZERO], inputs: [0; 2] }, Effect::Tone { tone: Tone::Saturation(Real::HALF), input: 0 }, Effect::Tone { tone: Tone::Opacity(Real::ONE), input: 0 }, Effect::Tone { tone: Tone::Invert, input: 0 }, Effect::Tone { tone: Tone::Grayscale, input: 0 }, Effect::Tone { tone: Tone::Hue(Real::ZERO), input: 0 }, Effect::Blend { mode: Blend::MULTIPLY, inputs: [0; 2] }, Effect::Transfer { transfer: Transfer::Linear([Line::IDENTITY; 4]), input: 0 }, Effect::Transfer { transfer: Transfer::Gamma([Curve::IDENTITY; 4]), input: 0 }, Effect::Transfer { transfer: Transfer::Discrete([Steps::DEFAULT; 4]), input: 0 }, Effect::Tone { tone: Tone::Premultiply, input: 0 }, Effect::Tone { tone: Tone::Unpremultiply, input: 0 }, Effect::Spread { spread: Spread::Tile([0, 0, 100, 100]), input: 0 }, Effect::Spread { spread: Spread::Border([Edge::Clamp; 2]), input: 0 }, Effect::Neighbor { neighborhood: Neighborhood::Morphology { dilate: false, size: [1, 1] }, input: 0 }, Effect::Neighbor { neighborhood: Neighborhood::Convolve(Convolve::IDENTITY), input: 0 }, Effect::Scale { scaling: Scaling::IDENTITY, nearest: false, hard: false, input: 0 }, Effect::Atlas { area: [0, 0, i32::MAX, i32::MAX], input: 0 }, Effect::Noise(Turbulence::DEFAULT)];
         prop_assert_eq!(known.map(Effect::of), defaults.map(Some));
     }
 
@@ -70,12 +73,15 @@ proptest! {
         prop_assert_eq!(Effect::Crop { area: [0; 4], hard: false, input: first }.inputs(), (first, 0));
         prop_assert_eq!(Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: first }.inputs(), (first, 0));
         prop_assert_eq!(Effect::Composite { mode: Composite::Xor, inputs: [first, second] }.inputs(), (first, second));
+        prop_assert_eq!(Effect::Scale { scaling: Scaling::IDENTITY, nearest: false, hard: false, input: first }.inputs(), (first, 0));
+        prop_assert_eq!(Effect::Atlas { area: [0; 4], input: second }.inputs(), (second, 0));
         prop_assert_eq!(Effect::Flood([Real::ONE; 4]).inputs(), (0, 0));
+        prop_assert_eq!(Effect::Noise(Turbulence::DEFAULT).inputs(), (0, 0));
     }
 
     #[test]
     fn each_effect_has_its_own_inputs(index in 0u32..4, held in 1u32..100) {
-        let effects = [(bound(0), 1), (Effect::Crop { area: [0; 4], hard: false, input: 0 }, 1), (Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 0 }, 1), (Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, 2), (Effect::Flood([Real::ONE; 4]), 0)];
+        let effects = [(bound(0), 1), (Effect::Crop { area: [0; 4], hard: false, input: 0 }, 1), (Effect::Affine { warp: Warp::IDENTITY, nearest: false, hard: false, input: 0 }, 1), (Effect::Composite { mode: Composite::Over, inputs: [0; 2] }, 2), (Effect::Flood([Real::ONE; 4]), 0), (Effect::Scale { scaling: Scaling::IDENTITY, nearest: false, hard: false, input: 0 }, 1), (Effect::Atlas { area: [0; 4], input: 0 }, 1), (Effect::Noise(Turbulence::DEFAULT), 0)];
         for (mut effect, count) in effects {
             let slotted = effect.slot(index).map(|slot| *slot = held).is_some();
             prop_assert_eq!(slotted, index < count);

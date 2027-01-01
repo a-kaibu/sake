@@ -42,6 +42,7 @@ impl Tree {
     pub(crate) fn name(&mut self, parent: NodeId, name: Name, id: NodeId) -> Answer<()> {
         let node = self.node_mut(id)?;
         node.names = node.names.saturating_add(1);
+        node.adoptable = false;
         self.directory_mut(parent)?.insert(name, id, None);
         self.altered(id)?;
         self.written(parent)
@@ -82,7 +83,7 @@ impl Tree {
         Ok(self.directory(id)?.parent)
     }
 
-    /// 根からディレクトリ `id` までの名前。
+    /// 根からディレクトリ `id` までの名前。大文字と小文字を区別しない所でも、書かれた綴り。
     pub(crate) fn path(&self, id: NodeId) -> Answer<Vec<u8>> {
         self.way(id, false)
     }
@@ -100,7 +101,7 @@ impl Tree {
         let mut path = Vec::new();
         for name in names.iter().rev() {
             path.push(b'/');
-            path.extend_from_slice(name.bytes());
+            path.extend_from_slice(name.spelled());
         }
         if path.is_empty() {
             path.push(b'/');

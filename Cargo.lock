@@ -2352,6 +2352,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-text",
+ "smallvec",
 ]
 
 [[package]]
@@ -3765,6 +3766,7 @@ dependencies = [
  "kome",
  "proptest",
  "sake-core",
+ "sake-host",
  "sake-kernel32-core",
  "sake-mpeg1",
  "sake-num",

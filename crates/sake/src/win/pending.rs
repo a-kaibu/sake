@@ -133,14 +133,14 @@ impl Pending {
 /// ファイル全体を読み終えてから答える関数の種類 (問い合わせはそれぞれの DLL の表に要求の番号で覚える)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Whole {
-    /// 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、kernel32 の profile_reads)。
-    Profile,
     /// ファイルを裏にする写像の中身 (CreateFileMappingA・CreateFileMappingW、kernel32 の section_reads)。ファイルはゲストのもの。
     Section,
     /// DLL の読むファイル (AddFontResourceExA・LoadCursorFromFileA・GdipPrivateAddFontFile など、続きは [`super::leaf::Reads`])。
     Leaf(super::api::Dll),
     /// 純粋な形の関数の頼んだファイル ([`sake_winfiles::whole::ReadWhole`])。続きは [`super::step`] の読み込みが持つ。
     Step,
+    /// 純粋な形の関数の頼んだ、ファイル全体の書き込み ([`sake_winfiles::whole::Store`])。
+    Stored,
     /// 純粋な形の関数が、ゲストの開いたファイルに頼んだこと ([`sake_winfiles::rework::Rework`])。ファイルはゲストのもの。
     Opened(Doing),
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。

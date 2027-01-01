@@ -37,7 +37,7 @@ impl<M: Machine> Processes<M> {
         let child = match self.reap(pid, own, wanted) {
             Reap::Take(child) => child,
             Reap::NoChild => return Self::unanswered(memories, task, wanted, failure(Errno::NoChild)).map(Some),
-            Reap::Nothing => return Self::unanswered(memories, task, wanted, 0).map(Some),
+            Reap::Nothing => return Self::unanswered(memories, task, wanted, if wanted.would_block { failure(Errno::Again) } else { 0 }).map(Some),
             Reap::Wait => return Ok(None),
         };
         let kept = wanted.information.is_some_and(|information| information.kept);
@@ -110,6 +110,7 @@ impl<M: Machine> Processes<M> {
         let alive = self.tasks.alive();
         if let Some(next) = alive {
             disk.files.exit(sake_files::Process(next)).map_err(broken)?;
+            disk.files.process_ended(pid); // (指す pidfd が読めるようになる)
             self.notify.settle(&mut disk.files);
         }
         self.release_tracees(pid)?;

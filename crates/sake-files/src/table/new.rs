@@ -10,6 +10,7 @@ use sake_ordered::BTreeMap;
 
 use crate::{Answer, Failure, Refusal};
 use crate::counter::Counter;
+use crate::pidfd::Watched;
 use crate::interest::{Interests, Side, Source};
 use crate::shown::SocketKind;
 
@@ -22,7 +23,7 @@ use super::status::{Access, Status};
 impl Table {
     /// 開いたものの無い表。
     pub(crate) const fn new(limit: i32) -> Table {
-        Table { raised: Vec::new(), mappings: mapped::Mappings::empty(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0, 0, limit), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), notifiers: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), orphaned: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, changes: 0, locks: crate::lock::Locks::new(), records: crate::lock::Records::new() }
+        Table { raised: Vec::new(), mappings: mapped::Mappings::empty(), descriptions: BTreeMap::new(), kept: BTreeMap::new(), descriptors: Descriptors(BTreeMap::new(), 0, 0, limit), pipes: BTreeMap::new(), sockets: BTreeMap::new(), internet: BTreeMap::new(), ports: Ports::new(), streams: Streams::new(), datagrams: Datagrams::new(), owners: BTreeMap::new(), attempts: Attempts::new(), linked: BTreeMap::new(), pairs: Pairs::new(), mail: Mail::new(), hosted: Vec::new(), routes: BTreeMap::new(), counters: BTreeMap::new(), notifiers: BTreeMap::new(), rings: BTreeMap::new(), watched_processes: BTreeMap::new(), terminals: BTreeMap::new(), unplugged: Vec::new(), watchers: BTreeMap::new(), networked: None, remote: Vec::new(), bound: BTreeMap::new(), released: Vec::new(), orphaned: Vec::new(), names: 0, listeners: Listeners::new(), fifos: BTreeMap::new(), next: 0, changes: 0, locks: crate::lock::Locks::new(), records: crate::lock::Records::new() }
     }
 
     /// 記述子の番号の上限か (その番号は使えない)。
@@ -73,6 +74,15 @@ impl Table {
         self.open(fd, Target::Notifier(id), Opened { access: Access::Read, status, written: false, kept: 0 }, close_on_exec)?;
         self.notifiers.insert(id, false);
         Ok((fd, id))
+    }
+
+    /// 空いている記述子に、プロセスを指す記述子を開く。
+    pub(crate) fn watched(&mut self, watched: Watched, status: Status) -> Answer<i32> {
+        let fd = self.lowest(0)?;
+        let id = self.fresh()?;
+        self.open(fd, Target::Process(id), Opened { access: Access::ReadWrite, status, written: false, kept: 0 }, true)?;
+        self.watched_processes.insert(id, watched);
+        Ok(fd)
     }
 
     /// 見張り `id` の、待たずにできること。

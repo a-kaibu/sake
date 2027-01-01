@@ -30,6 +30,9 @@ pub use threads::{Local, Spawned};
 mod standard;
 mod mutexes;
 mod semaphores;
+mod attributes;
+mod utility;
+mod directories;
 mod program;
 mod state;
 use state::Done;
@@ -71,8 +74,12 @@ pub struct Libc {
     handlers: Vec<u64>,
     /// 今のスレッドだけのもの。
     pub(crate) local: Local,
+    /// 開いている `DIR`。
+    listings: Vec<directories::Listing>,
     /// 作ったスレッド。
     threads: Threads,
+    /// 実行ファイルの道 (`_NSGetExecutablePath` の答え)。
+    pub(crate) executable: Vec<u8>,
     /// `dispatch_semaphore_create` の作った semaphore (番地ごと)。
     semaphores: BTreeMap<u64, Semaphore>,
     /// `pthread_key_create` の鍵と値。

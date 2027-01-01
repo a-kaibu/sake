@@ -8,7 +8,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
-    fn kinds_name_children(kind in 0_u32..6, id in any::<u32>(), options in prop_oneof![0_u32..16, any::<u32>()]) {
+    fn kinds_name_children(kind in 0_u32..6, id in any::<u32>(), options in prop_oneof![0_u32..16, any::<u32>()], held in any::<Option<u32>>()) {
         let states = options & 0xE != 0;
         let known = options & !0xE100_000F == 0;
         let negative = id.cast_signed() < 0;
@@ -18,10 +18,10 @@ proptest! {
             1 if !negative && id != 0 => Ok(Wanted::Child(id)),
             2 if id == 0 => Ok(Wanted::OwnGroup),
             2 if !negative => Ok(Wanted::Group(id)),
-            3 if !negative => Err(Errno::BadDescriptor),
+            3 if !negative => held.map(Wanted::Child).ok_or(Errno::BadDescriptor),
             _ => Err(Errno::Invalid),
         };
-        let wanted = wanting(Asked { kind, id, options });
+        let wanted = wanting(Asked { kind, id, options }, held);
         prop_assert_eq!(wanted.map(|wanted| wanted.child), expected);
         if let Ok(wanted) = wanted {
             prop_assert_eq!(wanted.at_once, options & 1 != 0);
