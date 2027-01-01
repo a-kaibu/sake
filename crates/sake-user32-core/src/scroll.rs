@@ -10,7 +10,6 @@ pub use store::{Scroll, Scrolls};
 
 mod arrows;
 mod child;
-
 #[cfg(kani)]
 mod proofs;
 mod store;
