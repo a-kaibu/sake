@@ -1,4 +1,4 @@
-//! `texture1D`・`texture2D` とその `Proj`。読むのは画素の段の、一様変数の `sampler1D`・`sampler2D` を引く形。
+//! `texture1D`・`texture2D` とその `Proj`・`Lod`。読むのは一様変数の `sampler1D`・`sampler2D` を引く形。
 
 use crate::Refused;
 use crate::algebra::Operator;
@@ -7,26 +7,48 @@ use crate::lower::invokes;
 use crate::parse::Parser;
 use crate::tree::{Expr, Node, Stage, Storage};
 
-/// テクスチャを引く組み込みの関数 `word` の、引く型と、座標を最後の成分で割るか。
+/// テクスチャを引く組み込みの関数の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Form {
+    /// 引く型。
+    pub(crate) kind: Kind,
+    /// 座標を最後の成分で割る。
+    pub(crate) projected: bool,
+    /// 三つ目の引数で段を指す。
+    pub(crate) levelled: bool,
+}
+
+impl Form {
+    const fn some(kind: Kind, projected: bool, levelled: bool) -> Option<Self> {
+        Some(Self { kind, projected, levelled })
+    }
+}
+
+/// テクスチャを引く組み込みの関数 `word` の形。
 ///
 /// # 契約
 /// - 後: 他の名前は `None` @test(samplers_are_told_apart)
-pub(crate) const fn lookup(word: &[u8]) -> Option<(Kind, bool)> {
+pub(crate) const fn lookup(word: &[u8]) -> Option<Form> {
     match word {
-        b"texture1D" => Some((Kind::Sampler1D, false)),
-        b"texture1DProj" => Some((Kind::Sampler1D, true)),
-        b"texture2D" => Some((Kind::Sampler2D, false)),
-        b"texture2DProj" => Some((Kind::Sampler2D, true)),
+        b"texture1D" => Form::some(Kind::Sampler1D, false, false),
+        b"texture1DProj" => Form::some(Kind::Sampler1D, true, false),
+        b"texture1DLod" => Form::some(Kind::Sampler1D, false, true),
+        b"texture1DProjLod" => Form::some(Kind::Sampler1D, true, true),
+        b"texture2D" => Form::some(Kind::Sampler2D, false, false),
+        b"texture2DProj" => Form::some(Kind::Sampler2D, true, false),
+        b"texture2DLod" => Form::some(Kind::Sampler2D, false, true),
+        b"texture2DProjLod" => Form::some(Kind::Sampler2D, true, true),
         _ => None,
     }
 }
 
 impl Parser {
-    /// テクスチャを引く関数の名前の後。`kind` は引く型、`projected` は座標を最後の成分で割る形。
-    pub(crate) fn sampled(&mut self, depth: u8, kind: Kind, projected: bool) -> Result<Expr, Refused> {
-        // 頂点の段の標本は読まない。
-        if self.shader.stage != Stage::Fragment {
-            return Err(Refused::Syntax);
+    /// テクスチャを引く関数の名前の後。
+    pub(crate) fn sampled(&mut self, depth: u8, Form { kind, projected, levelled }: Form) -> Result<Expr, Refused> {
+        let vertex = self.shader.stage == Stage::Vertex;
+        // 画素の段の段を指す形は、拡張が要る。
+        if levelled && !vertex && !self.lod {
+            return Err(Refused::Invalid);
         }
         self.expect(b"(")?;
         let name = self.word()?;
@@ -37,7 +59,18 @@ impl Parser {
         }
         self.expect(b",")?;
         let at = self.ternary(depth)?;
-        // 三つ目の引数の偏りは読まない。
+        let level = if levelled {
+            self.expect(b",")?;
+            let level = self.ternary(depth)?;
+            if level.kind != Kind::Float {
+                return Err(Refused::Invalid);
+            }
+            Some(level)
+        } else {
+            // 頂点の段には微分が無く、段を指さない形は初めの段を引く。
+            vertex.then(|| Expr { node: Node::Literal(b"0.0".to_vec()), kind: Kind::Float })
+        };
+        // 画素の段の三つ目の引数の偏りは読まない。
         self.expect(b")")?;
         let line = kind == Kind::Sampler1D;
         let at = if projected { divided(at, line)? } else { at };
@@ -46,8 +79,11 @@ impl Parser {
         }
         // 1 次元のテクスチャは高さ 1 で、縦はいつも中央を引く。
         let at = if line { Expr { node: Node::Build(vec![at, Expr { node: Node::Literal(b"0.5".to_vec()), kind: Kind::Float }]), kind: Kind::Vec2 } } else { at };
+        if level.is_none() && !self.shader.implicit.contains(&name) {
+            self.shader.implicit.push(name.clone());
+        }
         let name = String::from_utf8_lossy(&name).into_owned();
-        Ok(Expr { node: Node::Sample(name, Box::new(at)), kind: Kind::Vec4 })
+        Ok(Expr { node: Node::Sample(name, Box::new(at), level.map(Box::new)), kind: Kind::Vec4 })
     }
 }
 

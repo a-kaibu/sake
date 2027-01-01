@@ -252,6 +252,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Op::Stack(stack @ (Stack::Enter { .. } | Stack::PushSelector { .. } | Stack::PopSelector { .. })) => self.frame_stack(stack),
             Op::Selector(op) => self.selector(op),
             Op::System(op) => self.system(op),
+            Op::Far(op) => self.far(op),
             Op::Str { op, width, rep, seg, addr } => self.string(op, width, rep, seg, addr),
             Op::Nop => Ok(Done::NOTHING),
             Op::Sse(op) => self.sse(op),

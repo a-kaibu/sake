@@ -104,6 +104,57 @@ pub const fn loads_in_long_mode(sreg: SegReg, selector: u16) -> bool {
     }
 }
 
+/// コードセグメントへ移る仕方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CodeReach {
+    /// 遠い分岐と呼び出し。記述子の権限は CPU の権限 (3) と同じで、セレクタの RPL は調べない。
+    Transfer,
+    /// 遠い復帰と IRET。セレクタの RPL も 3。
+    Return,
+}
+
+/// 遠く移った先のコードセグメントの種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CodeSegment {
+    /// 64 ビットのコード。
+    Long,
+    /// 32 ビットのコード (互換モード)。
+    Compatibility,
+    /// 移れない (#GP)。
+    Refused,
+}
+
+/// 遠い分岐、呼び出し、復帰、IRET が調べる記述子の表。表は OS が持つ。
+pub trait DescriptorTable {
+    /// セレクタ `selector` へ `reach` で移った先のコードセグメント。
+    fn code(&self, reach: CodeReach, selector: u16) -> CodeSegment;
+    /// IRET が SS へ `selector` を読み込めるか。
+    fn stack(&self, selector: u16) -> bool;
+}
+
+/// 64 ビットの Linux の記述子の表 (64 ビットのプロセス)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LinuxTable;
+
+impl DescriptorTable for LinuxTable {
+    /// GDT の 32 ビットのコード (4) と 64 ビットのコード (6) だけが利用者のコード。
+    fn code(&self, reach: CodeReach, selector: u16) -> CodeSegment {
+        let privileged = match reach {
+            CodeReach::Transfer => true,
+            CodeReach::Return => selector & 3 == 3,
+        };
+        match (privileged && selector & 4 == 0, selector >> 3) {
+            (true, 6) => CodeSegment::Long,
+            (true, 4) => CodeSegment::Compatibility,
+            _ => CodeSegment::Refused,
+        }
+    }
+
+    fn stack(&self, selector: u16) -> bool {
+        loads_in_long_mode(SegReg::Ss, selector)
+    }
+}
+
 /// IRET が書き戻すセレクタ。
 ///
 /// # 契約
