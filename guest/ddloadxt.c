@@ -1,7 +1,7 @@
 /*
- * IDirect3DDevice7::Load の DXT テクスチャ: 全体、塊に揃った矩形、揃わない矩形、違う形式、ミップマップの連鎖。
+ * IDirect3DDevice7::Load の DXT と RGB565 のテクスチャ: 全体、塊に揃った矩形、揃わない矩形、違う形式、ミップマップの連鎖。
  *
- * テクスチャは Lock して塊を書き、読み戻す。
+ * テクスチャは Lock して書き、読み戻す。最後に RGB565 のミップマップの連鎖の矩形と段の数の違い。
  */
 #include "out.h"
 #include "ddraw.h"
@@ -51,8 +51,16 @@ static SURFACE *made(DWORD caps, DWORD four_cc, DWORD width, DWORD levels) {
         desc.caps.caps |= MIPPED;
     }
     desc.format.size = 32;
-    desc.format.flags = 4;
-    desc.format.four_cc = four_cc;
+    if (four_cc == 0) {
+        desc.format.flags = 0x40;
+        desc.format.bit_count = 16;
+        desc.format.red_mask = 0xf800;
+        desc.format.green_mask = 0x07e0;
+        desc.format.blue_mask = 0x001f;
+    } else {
+        desc.format.flags = 4;
+        desc.format.four_cc = four_cc;
+    }
     if (dd->vtbl->create_surface(dd, &desc, &surface, NULL) != 0) {
         return NULL;
     }
@@ -76,6 +84,11 @@ static DWORD words_of(DWORD four_cc, DWORD width) {
     return blocks * blocks * (four_cc == DXT(1) ? 2u : 4u);
 }
 
+/* Lock した 16 ビットの面の、左上から `at` 番目の画素。 */
+static WORD *pixel(DWORD at) {
+    return (WORD *)((BYTE *)desc.surface + at / desc.width * (DWORD)desc.pitch) + at % desc.width;
+}
+
 static void fill(SURFACE *surface, DWORD four_cc, DWORD seed) {
     while (surface != NULL) {
         DWORD i;
@@ -84,8 +97,14 @@ static void fill(SURFACE *surface, DWORD four_cc, DWORD seed) {
             line("  lock", 1);
             return;
         }
-        for (i = 0; i < words_of(four_cc, desc.width); i++) {
-            ((DWORD *)desc.surface)[i] = seed + i * 0x01010101u;
+        if (four_cc == 0) {
+            for (i = 0; i < desc.width * desc.height; i++) {
+                *pixel(i) = (WORD)((seed >> 16) + i);
+            }
+        } else {
+            for (i = 0; i < words_of(four_cc, desc.width); i++) {
+                ((DWORD *)desc.surface)[i] = seed + i * 0x01010101u;
+            }
         }
         surface->vtbl->unlock(surface, NULL);
         seed += 0x10000000u;
@@ -105,9 +124,16 @@ static void show(const char *name, SURFACE *surface, DWORD four_cc) {
         put(name);
         put(" ");
         put_hex(desc.width);
-        for (i = 0; i < words_of(four_cc, desc.width); i++) {
-            put(" ");
-            put_hex(((const DWORD *)desc.surface)[i]);
+        if (four_cc == 0) {
+            for (i = 0; i < desc.width * desc.height; i++) {
+                put(" ");
+                put_hex(*pixel(i));
+            }
+        } else {
+            for (i = 0; i < words_of(four_cc, desc.width); i++) {
+                put(" ");
+                put_hex(((const DWORD *)desc.surface)[i]);
+            }
         }
         put("\r\n");
         surface->vtbl->unlock(surface, NULL);
@@ -164,6 +190,16 @@ static const struct kind KINDS[] = {
     {"chain rect", SYS, VID, DXT(1), DXT(1), 16, 16, 5, 5, 1, {8, 8, 16, 16}, {0, 0}},
     {"system to system", SYS, SYS, DXT(1), DXT(1), 8, 8, 0, 0, 0, {0, 0, 0, 0}, {0, 0}},
     {"video to video", VID, VID, DXT(1), DXT(1), 8, 8, 0, 0, 0, {0, 0, 0, 0}, {0, 0}},
+    {"flat chain", SYS, VID, 0, 0, 8, 8, 4, 4, 0, {0, 0, 0, 0}, {0, 0}},
+    {"flat chain rect", SYS, VID, 0, 0, 16, 16, 5, 5, 1, {3, 5, 11, 12}, {1, 2}},
+    {"flat chain narrow rect", SYS, VID, 0, 0, 16, 16, 5, 5, 1, {7, 7, 8, 10}, {15, 9}},
+    {"flat chain from more", SYS, VID, 0, 0, 8, 8, 4, 2, 0, {0, 0, 0, 0}, {0, 0}},
+    {"flat chain from fewer", SYS, VID, 0, 0, 8, 8, 2, 4, 0, {0, 0, 0, 0}, {0, 0}},
+    {"flat chain from smaller", SYS, VID, 0, 0, 8, 16, 4, 5, 0, {0, 0, 0, 0}, {0, 0}},
+    {"flat chain from larger", SYS, VID, 0, 0, 16, 8, 5, 4, 0, {0, 0, 0, 0}, {0, 0}},
+    {"dxt chain point", SYS, VID, DXT(1), DXT(1), 16, 16, 5, 5, 1, {4, 4, 12, 12}, {6, 10}},
+    {"dxt chain from more", SYS, VID, DXT(1), DXT(1), 16, 16, 5, 3, 0, {0, 0, 0, 0}, {0, 0}},
+    {"dxt chain from fewer", SYS, VID, DXT(1), DXT(1), 16, 16, 3, 5, 0, {0, 0, 0, 0}, {0, 0}},
 };
 
 void entry(void) {
