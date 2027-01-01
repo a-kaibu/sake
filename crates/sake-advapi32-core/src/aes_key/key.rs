@@ -80,10 +80,8 @@ pub struct AesKey {
     mode: Mode,
     /// 初期の並び (KP_IV)。
     iv: Block,
-    /// 暗号化の連鎖。
-    sealing: Block,
-    /// 復号の連鎖。
-    opening: Block,
+    /// 連鎖の帰還の並び (暗号化と復号で一つ)。
+    chain: Block,
 }
 
 impl AesKey {
@@ -100,8 +98,7 @@ impl AesKey {
             exportable,
             mode: Mode::Cbc,
             iv: [0; BLOCK],
-            sealing: [0; BLOCK],
-            opening: [0; BLOCK],
+            chain: [0; BLOCK],
         }
     }
 
@@ -144,25 +141,26 @@ impl AesKey {
     /// 連鎖のしかたを変える。
     ///
     /// # 契約
-    /// - 後: 両方の連鎖は初期の並びから始まる @test(messages_round_trip)
+    /// - 後: 帰還の並びはそのまま @test(messages_round_trip)
     pub fn set_mode(&mut self, mode: Mode) {
         self.mode = mode;
-        self.rewind();
     }
 
     /// 初期の並びを変える。
     ///
     /// # 契約
-    /// - 後: 両方の連鎖は新しい並びから始まる @test(messages_round_trip)
+    /// - 後: 新しい並びから連鎖する @test(messages_round_trip)
     pub fn set_iv(&mut self, iv: Block) {
         self.iv = iv;
         self.rewind();
     }
 
-    /// 両方の連鎖を初期の並びに戻す。
-    fn rewind(&mut self) {
-        self.sealing = self.iv;
-        self.opening = self.iv;
+    /// 帰還の並びを初期の並びに戻す。
+    ///
+    /// # 契約
+    /// - 後: 次の塊は作ったときや [`AesKey::set_iv`] の直後と同じ並びから連鎖する @test(messages_round_trip)
+    pub fn rewind(&mut self) {
+        self.chain = self.iv;
     }
 
     /// 鍵を並べた AES。長さは作るときに確かめた。
@@ -186,59 +184,62 @@ impl AesKey {
         }
     }
 
-    /// 塊の倍数の `data` をその場で暗号にする。`last` なら連鎖を初期の並びに戻す。
+    /// `data` をその場で暗号にする。`last` なら帰還の並びを初期の並びに戻す。
     ///
     /// # 契約
-    /// - 前: `data` の長さは塊の倍数
+    /// - 前: CBC と ECB では `data` の長さは塊の倍数
     /// - 後: 分けて (`last` でなく) 通しても、まとめて通したのと同じ暗号文 @test(messages_round_trip)
     pub fn seal(&mut self, data: &mut [u8], last: bool) {
-        let schedule = self.schedule();
-        let mut chain = self.sealing;
-        for chunk in data.chunks_exact_mut(BLOCK) {
-            let mut block = [0; BLOCK];
-            block.copy_from_slice(chunk);
-            let out = match self.mode {
-                Mode::Cbc => {
-                    chain = schedule.through(Way::Seal, mixed(block, &chain));
-                    chain
-                }
-                Mode::Ecb => schedule.through(Way::Seal, block),
-                Mode::Cfb => fed_back(&schedule, Way::Seal, &mut chain, block),
-            };
-            chunk.copy_from_slice(&out);
-        }
-        self.sealing = if last { self.iv } else { chain };
+        self.run(Way::Seal, data, last);
     }
 
-    /// 塊の倍数の `data` をその場で復号する。`last` なら連鎖を初期の並びに戻す。
+    /// `data` をその場で復号する。`last` なら帰還の並びを初期の並びに戻す。
     ///
     /// # 契約
-    /// - 前: `data` の長さは塊の倍数
+    /// - 前: CBC と ECB では `data` の長さは塊の倍数
     /// - 後: [`AesKey::seal`] の逆 @test(messages_round_trip)
     pub fn open(&mut self, data: &mut [u8], last: bool) {
+        self.run(Way::Open, data, last);
+    }
+
+    /// `data` を向き `way` に通す。
+    fn run(&mut self, way: Way, data: &mut [u8], last: bool) {
         let schedule = self.schedule();
-        let mut chain = self.opening;
-        for chunk in data.chunks_exact_mut(BLOCK) {
-            let mut block = [0; BLOCK];
-            block.copy_from_slice(chunk);
-            let out = match self.mode {
-                Mode::Cbc => {
-                    let plain = mixed(schedule.through(Way::Open, block), &chain);
-                    chain = block;
-                    plain
+        match self.mode {
+            Mode::Cfb => fed_back(&schedule, way, &mut self.chain, data),
+            Mode::Cbc | Mode::Ecb => {
+                for chunk in data.chunks_exact_mut(BLOCK) {
+                    let mut block = [0; BLOCK];
+                    block.copy_from_slice(chunk);
+                    chunk.copy_from_slice(&self.block(&schedule, way, block));
                 }
-                Mode::Ecb => schedule.through(Way::Open, block),
-                Mode::Cfb => fed_back(&schedule, Way::Open, &mut chain, block),
-            };
-            chunk.copy_from_slice(&out);
+            }
         }
-        self.opening = if last { self.iv } else { chain };
+        if last {
+            self.rewind();
+        }
+    }
+
+    /// CBC か ECB の一つの塊。
+    fn block(&mut self, schedule: &Schedule, way: Way, block: Block) -> Block {
+        match (self.mode, way) {
+            (Mode::Cbc, Way::Seal) => {
+                self.chain = schedule.through(way, mixed(block, &self.chain));
+                self.chain
+            }
+            (Mode::Cbc, Way::Open) => {
+                let plain = mixed(schedule.through(way, block), &self.chain);
+                self.chain = block;
+                plain
+            }
+            (Mode::Ecb | Mode::Cfb, _) => schedule.through(way, block),
+        }
     }
 }
 
-/// 1 バイトずつの帰還 (CFB-8) で `block` を向き `way` に通す。帰還の並び `chain` には暗号文のバイトが下から入る。
-fn fed_back(schedule: &Schedule, way: Way, chain: &mut Block, mut block: Block) -> Block {
-    for byte in &mut block {
+/// 1 バイトずつの帰還 (CFB-8) で `data` を向き `way` に通す。帰還の並び `chain` には暗号文のバイトが下から入る。
+fn fed_back(schedule: &Schedule, way: Way, chain: &mut Block, data: &mut [u8]) {
+    for byte in data {
         let [stream, ..] = schedule.through(Way::Seal, *chain);
         let out = *byte ^ stream;
         let cipher = match way {
@@ -251,5 +252,4 @@ fn fed_back(schedule: &Schedule, way: Way, chain: &mut Block, mut block: Block) 
         }
         *byte = out;
     }
-    block
 }

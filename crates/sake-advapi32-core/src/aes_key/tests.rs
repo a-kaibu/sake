@@ -72,6 +72,7 @@ fn padding_is_removed_as_windows_does() {
     assert_eq!(told(&block(&[0xFF])), (0xFFFF_FF11, 1, false));
     assert_eq!(told(&[16; 16]), (0, 0, true));
     assert_eq!(told(&[[0; 16].as_slice(), &block(&[0x11])].concat()), (15, 31, false));
+    assert_eq!(told(&[[0; 16].as_slice(), &[0x51]].concat()), (0xFFFF_FFC0, 16, false));
 }
 
 /// 連鎖のしかたの一つ。

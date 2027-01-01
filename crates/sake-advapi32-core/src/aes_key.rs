@@ -142,18 +142,18 @@ pub struct Unpadded {
     pub good: bool,
 }
 
-/// 長さが塊の倍数の平文 `plain` の詰め物。
+/// 復号した最後の平文 `plain` の詰め物。
 ///
 /// # 契約
-/// - 前: `plain` は空でない塊の倍数
-/// - 後: 正しい詰め物 (1 から 16 の同じ値がその数だけ) なら `size` と `written` は詰め物を除いた長さ。崩れていても大きさは
-///   長さから最後のバイトを引いた値で、書くのは手前の塊の全部と、その値の下位 4 ビットの分 @test(padding_is_removed_as_windows_does)
+/// - 前: `plain` は空でない
+/// - 後: 大きさは長さから最後のバイトを引いた値で、書くのは最後の (端の) 塊より手前の全部と、その値の下位 4 ビットの分。
+///   長さが塊の倍数で詰め物が正しい (1 から 16 の同じ値がその数だけ) なら、どちらも詰め物を除いた長さ @test(padding_is_removed_as_windows_does)
 #[must_use]
 pub fn unpadded(plain: &[u8]) -> Unpadded {
     let length = u32::try_from(plain.len()).unwrap_or(u32::MAX);
     let last = *plain.last().absent(Absent::PastEnd, &0);
     let size = length.wrapping_sub(u32::from(last));
-    let written = length.saturating_sub(16).saturating_add(size & 15);
+    let written = (length.saturating_sub(1) / 16).saturating_mul(16).saturating_add(size & 15);
     let good = (1..=16).contains(&last) && plain.iter().rev().take(usize::from(last)).all(|&byte| byte == last);
     Unpadded { size, written, good }
 }
