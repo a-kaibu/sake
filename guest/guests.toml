@@ -1122,6 +1122,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphfb"
+about = "GdipCreateBitmapFromHBITMAP でできる絵の大きさ・色の並び・画素・色表を、GDI のビットマップの種類ごとに測るゲスト (`guest/gdiphfb.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphfc"
+about = "画素を作り直した後の絵の印を、流れから読んだ BMP と GDI のビットマップの絵で測るゲスト (`guest/gdiphfc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiplg"
 about = "GDI の PlgBlt のゲスト (`guest/gdiplg.c`)。"
 golden = true

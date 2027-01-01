@@ -21,6 +21,7 @@ pub(crate) mod x64;
 
 pub use self::arm64::Arm64;
 pub use self::debuggee::{Debuggee, Interrupted, UserField};
+pub(crate) use self::debuggee::placed;
 pub use self::i386::I386;
 pub use self::x64::X64;
 
@@ -95,6 +96,8 @@ fn page_error(present: bool, access: kome::Access) -> u8 {
 pub trait Machine {
     /// 実行ファイルの種類。
     const ABI: Abi;
+    /// restart_syscall の番号。
+    const RESTART_CALL: u32;
     /// ゲストの内容を置く所。
     type Region: Region;
     /// 一つのスレッドの CPU の状態。写せば、同じ所から同じように進むもう一つのスレッドになる。

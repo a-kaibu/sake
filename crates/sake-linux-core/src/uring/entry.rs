@@ -3,7 +3,7 @@
 use std::num::TryFromIntError;
 use super::completion::Completion;
 use super::operation::{self, Operation, Unprepared};
-use super::timeout;
+use super::{poll, timeout};
 use crate::errno::Errno;
 
 /// `IORING_OP_NOP`。
@@ -165,10 +165,10 @@ pub fn judge(entry: &Entry) -> Verdict {
 /// 操作 `opcode` を行えるか。
 ///
 /// # 契約
-/// - 後: NOP・読み書き・fsync・close・時間切れとその取り消し @test(sake-linux-core uring::tests::judging::entries_are_judged_as_linux_does)
+/// - 後: NOP・読み書き・fsync・close・時間切れ・使えるのを待つことと、それらの取り消し @test(sake-linux-core uring::tests::judging::entries_are_judged_as_linux_does)
 #[must_use]
 pub const fn supported(opcode: u8) -> bool {
-    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | timeout::TIMEOUT | timeout::REMOVE)
+    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | timeout::TIMEOUT | timeout::REMOVE | poll::ADD | poll::REMOVE | poll::CANCEL)
 }
 
 /// `IORING_REGISTER_PROBE` の答え。`struct io_uring_probe` の先頭 16 バイトと、続く 8 バイトずつの `wanted` 個までの操作。
