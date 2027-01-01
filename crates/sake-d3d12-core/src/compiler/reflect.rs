@@ -8,8 +8,10 @@ use sake_core::end::Broken;
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake_shader::reflection::{Reflection, Unread};
-use sake_winapi::args::{ComObject, DataLength};
+use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{ByteSize, WordOut};
+use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::blob::IID_IUNKNOWN;
@@ -18,6 +20,7 @@ use super::container::{E_FAIL, open};
 
 mod asks;
 pub mod buffers;
+mod layout;
 #[cfg(test)]
 mod tests;
 pub mod objects;
@@ -71,6 +74,8 @@ pub struct State<'a> {
     pub reflections: &'a mut Reflections,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// プログラムの番地の幅。
+    pub word: Word,
 }
 
 impl Reflections {
@@ -161,7 +166,7 @@ pub fn answers(wanted: &[u8; 16]) -> bool {
 #[derive(Clone, Debug, Save)]
 pub struct Reflecting {
     /// 出力先。
-    out: Va,
+    out: WordOut,
     /// 読んだ中身。
     read: Reflection,
     /// Direct3D 12 の IID か。
@@ -172,7 +177,7 @@ pub struct Reflecting {
 pub struct Reflect;
 
 impl Operation for Reflect {
-    type Args = (Va, DataLength, Va, Va);
+    type Args = (Va, ByteSize, Va, WordOut);
     type State<'a> = State<'a>;
     type Ask = NewReflection;
     type Next = Reflecting;
@@ -191,7 +196,7 @@ impl Operation for Reflect {
             Err(Unread::Missing) => return Ok(Step::Done(Answer::new(E_INVALIDARG))),
             Err(Unread::Broken) => return Err(Halt::Refused(D3dcompilerCase::BrokenReflection.into())),
         };
-        if out.get() == 0 {
+        if out.at().get() == 0 {
             return Ok(Step::Done(Answer::new(E_FAIL)));
         }
         let (buffers, variables, types) = match &read.resources {
@@ -204,7 +209,7 @@ impl Operation for Reflect {
     fn resume(mut state: State<'_>, next: Reflecting, made: Made) -> Result<Step<NewReflection, Reflecting>, Halt> {
         let this = made.this;
         state.reflections.adopt(made, next.read, next.twelve);
-        state.guest.write(next.out, &this.to_le_bytes())?;
+        state.guest.write(next.out.at(), &next.out.encoded(this))?;
         Ok(Step::Done(Answer::new(S_OK)))
     }
 }
@@ -216,14 +221,14 @@ impl Operation for Reflect {
 ///
 /// # Errors
 /// 反映でないポインタ。出力先に書けないか IID を読めない。
-pub fn query_interface(mut state: State<'_>, (this, iid, out): (ComObject, Va, Va)) -> Result<Answer, Halt> {
+pub fn query_interface(mut state: State<'_>, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Answer, Halt> {
     state.reflections.held(this.0)?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(Answer::new(E_FAIL));
     }
     let wanted = state.guest.read(iid)?;
     let known = answers(&wanted);
-    state.guest.write(out, &(if known { this.0 } else { 0 }).to_le_bytes())?;
+    state.guest.write(out.at(), &out.encoded(if known { this.0 } else { 0 }))?;
     if !known {
         return Ok(Answer::new(E_NOINTERFACE));
     }
