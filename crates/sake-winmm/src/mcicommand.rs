@@ -13,7 +13,7 @@ use sake::win::args::Hwnd;
 use sake::win::Reply;
 
 use super::Winmm;
-use super::mci::{ALL_DEVICES, fail, play, settle};
+use super::mci::{ALL_DEVICES, MciCase, fail, play, settle};
 use super::mciparams;
 use sake_winapi::portable::{MciParamsAt, SizeT};
 use sake_winmm_core::mciparams::{CAPABILITY, GENERIC, PLAY, SEEK, SET, STATUS};
@@ -98,7 +98,7 @@ fn send_command(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (
     }
     match ctx.dll().decks.owner(id.0) {
         Some(owner) if owner == ctx.thread() => return wave_command(ctx, api, id.0, (command.0, flags.0, param)),
-        Some(_) => return Err(unsupported(api, WinmmCase::MciOfOtherThread)),
+        Some(_) => return Err(unsupported(api, MciCase::MciOfOtherThread)),
         None => {}
     }
     if ctx.dll().movies.knows(id.0) {

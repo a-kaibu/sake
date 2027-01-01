@@ -2315,6 +2315,7 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-tablegen",
+ "sake-text",
  "sake-winapi",
 ]
 
