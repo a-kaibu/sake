@@ -1,5 +1,5 @@
 //! 名前空間の記述子への `ioctl` (`include/uapi/linux/nsfs.h`)。答えは普通の利用者で測った
-//! (`guest/linux/namespaces.h`)。どのプロセスも起動のときからの名前空間に居る。
+//! (`guest/linux/namespaces.h`、`guest/linux/uts.h`)。持ち主や親の利用者の名前空間は、呼んだプロセスの名前空間かその中にあるときだけ見せる。
 
 use crate::errno::Errno;
 
@@ -80,18 +80,33 @@ pub enum Reply {
     WriteUser(u32),
 }
 
-/// 起動のときからある `kind` の名前空間への問い `query` の答え。
+/// 問われた名前空間と、呼んだプロセスの関わり。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Relation {
+    /// 持ち主 (利用者の名前空間なら親) の利用者の名前空間があって、呼んだプロセスの名前空間かその中か。
+    pub visible: bool,
+    /// 利用者の名前空間を作った利用者の、呼んだプロセスから見た番号。
+    pub owner_user: u32,
+}
+
+/// `kind` の名前空間への問い `query` の答え。
 ///
 /// # 契約
-/// - 拒む: 始めの利用者の名前空間には持ち主が無く EPERM。親は、利用者と PID の名前空間だけが持ち (始めのものは見せず EPERM)、他は EINVAL。
+/// - 拒む: 見せられない持ち主と親は EPERM。親は、利用者と PID の名前空間だけが持ち (PID は始めのものだけなので EPERM)、他は EINVAL。
 ///   持ち主の番号は利用者の名前空間だけが答え、他は EINVAL
-/// - 後: 種類は `clone` の旗、持ち主の番号は root の 0 @test(sake-linux-core namespace::tests::each_kind_answers_as_linux_did)
-pub const fn answer(query: Query, kind: Kind) -> Result<Reply, Errno> {
+/// - 後: 種類は `clone` の旗、持ち主の番号は `related` のもの @test(sake-linux-core namespace::tests::each_kind_answers_as_linux_did)
+pub const fn answer(query: Query, kind: Kind, related: Relation) -> Result<Reply, Errno> {
     match (query, kind) {
         (Query::Kind, _) => Ok(Reply::Value(kind.flag())),
-        (Query::Owner | Query::Parent, Kind::User) | (Query::Parent, Kind::Pid) => Err(Errno::NotPermitted),
-        (Query::Owner, _) => Ok(Reply::OpenOwner),
-        (Query::OwnerUser, Kind::User) => Ok(Reply::WriteUser(0)),
+        (Query::Parent, Kind::Pid) => Err(Errno::NotPermitted),
+        (Query::Owner, _) | (Query::Parent, Kind::User) => {
+            if related.visible {
+                Ok(Reply::OpenOwner)
+            } else {
+                Err(Errno::NotPermitted)
+            }
+        }
+        (Query::OwnerUser, Kind::User) => Ok(Reply::WriteUser(related.owner_user)),
         (Query::Parent | Query::OwnerUser, _) => Err(Errno::Invalid),
     }
 }

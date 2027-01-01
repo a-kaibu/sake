@@ -290,7 +290,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u16) -> Result<Option<WinError>, End>)]
 fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, atom: u16) -> Result<Option<WinError>, End> {
     let error = super::class::icon::window_begins(ctx.dll_mut(), api, atom)?;
-    let first = ctx.dll_mut().local.metrics.first(api)?;
+    let first = ctx.dll_mut().local.metrics.first().map_err(|case| unsupported(api, case))?;
     Ok(if first { Some(WinError::SUCCESS) } else { error })
 }
 

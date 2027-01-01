@@ -2,6 +2,8 @@ use proptest::prelude::*;
 
 use super::convert::{Alpha, Color, Way, joined, narrowed, narrowed_alpha, premultiplied, turned, widened, widened_alpha, words};
 use super::format::PixelFormat;
+use super::gdi::{Depth, Flags, HANDLE_FLAGS, Row, indexed_colors, padded_row, split_flags};
+use sake_raster::color::Quad;
 use super::rotate::{Column, Turn, copy_pixel};
 use sake_geom::{Point, Size};
 use super::palette::{Chooser, Palette};
@@ -100,5 +102,39 @@ proptest! {
             }
         }
         prop_assert_eq!(copy_pixel(bits, Column { row: &row, x: 400 }, Column { row: &mut into, x: 0 }), None);
+    }
+}
+
+proptest! {
+    #[test]
+    fn only_a_handle_image_loses_its_flags_on_a_split(plain in 0_u32..3, loaded: u32) {
+        prop_assert_eq!(split_flags(Flags { kept: HANDLE_FLAGS | plain, plain }), plain);
+        prop_assert_eq!(split_flags(Flags { kept: loaded & !0x0004_0000, plain }), loaded & !0x0004_0000);
+    }
+
+    #[test]
+    fn a_color_table_is_filled_with_black(table in prop::collection::vec(any::<[u8; 4]>(), 0..300), depth in prop::sample::select(vec![Depth::One, Depth::Four, Depth::Eight])) {
+        let quads: Vec<Quad> = table.iter().map(|bytes| Quad::from_bytes(*bytes)).collect();
+        let colors = indexed_colors(&quads, depth);
+        prop_assert_eq!(colors.len(), depth.colors());
+        for (index, color) in colors.iter().enumerate() {
+            let [blue, green, red, _] = table.get(index).copied().unwrap_or_default();
+            prop_assert_eq!(color.to_le_bytes(), [blue, green, red, u8::MAX]);
+        }
+    }
+
+    #[test]
+    fn a_row_keeps_only_the_used_bits(given in prop::collection::vec(any::<u8>(), 16), used in 0_u32..129, extra in 0_usize..4) {
+        let stride = sake_num::host_len(used.div_ceil(32)).saturating_mul(4).saturating_add(extra);
+        let line = padded_row(&given, Row { stride, used });
+        prop_assert_eq!(line.len(), stride);
+        for (index, byte) in line.iter().enumerate() {
+            for bit in 0..8_u32 {
+                let at = sake_num::host_len(bit).saturating_add(index.saturating_mul(8));
+                let mask = 0x80_u8.rotate_right(bit);
+                let wanted = if at < sake_num::host_len(used) { given.get(index).copied().unwrap_or_default() & mask } else { 0 };
+                prop_assert_eq!(byte & mask, wanted);
+            }
+        }
     }
 }

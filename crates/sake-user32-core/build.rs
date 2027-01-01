@@ -4,6 +4,10 @@
 mod keys;
 #[path = "build/accesskeys.rs"]
 mod accesskeys;
+#[path = "build/firstcalls.rs"]
+mod firstcalls;
+#[path = "build/metrics.rs"]
+mod metrics;
 #[path = "build/oem.rs"]
 mod oem;
 #[path = "build/spi.rs"]
@@ -27,11 +31,18 @@ fn spi_tables(guest: &Path, out: &Path) -> Done {
     write(out, "spi_table.rs", &table)
 }
 
+/// GetSystemMetrics の表。
+fn metrics_tables(guest: &Path, out: &Path) -> Done {
+    let [every, first, once] = ["metrics.golden", "metricfirst.golden", "oncemetricall.golden"].map(|name| read(&guest.join(name)));
+    write(out, "metrics_table.rs", &of("metrics.golden", metrics::metrics(&every?, &first?, &once?))?)
+}
+
 fn main() -> Done {
     let (guest, out) = places()?;
     emit(&out, &guest.join("dcstate.golden"), "syscolor_table.rs", syscolor::system_colors)?;
     emit(&out, &guest.join("oemchar.golden"), "oem_table.rs", oem::generate)?;
     emit(&out, &guest.join("keynames.golden"), "keys_table.rs", keys::generate)?;
     spi_tables(&guest, &out)?;
+    metrics_tables(&guest, &out)?;
     emit(&out, &guest.join("dxutwin.golden"), "access_keys_table.rs", accesskeys::generate)
 }

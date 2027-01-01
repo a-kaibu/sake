@@ -12,7 +12,6 @@ use sake_winmm_core::movie::query::{Asked, Status, TimeFormat, capability, recta
 use sake::win::args::Hwnd;
 use super::super::mci::fail;
 
-use crate::cases::WinmmCase;
 
 use super::super::Winmm;
 use super::super::mciparams;
@@ -48,7 +47,7 @@ pub(super) fn set_format(ctx: &mut Ctx<'_, '_, Winmm>, format: TimeFormat, notif
         return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
     }
     if notify.is_some() && player.notify.is_some() {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciNotify));
+        return Err(unsupported(API, MciCase::UnmeasuredMciNotify));
     }
     player.format = format;
     answered_at_once(ctx, notify)?;

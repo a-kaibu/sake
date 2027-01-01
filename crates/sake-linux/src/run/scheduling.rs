@@ -1,6 +1,7 @@
 //! `sched_getattr`・`sched_setattr` のゲストのメモリとの受け渡し。判断は [`sched_attr`]。
 
 use sake_linux_core::sched_attr::{self, Attributes, Declined, Reading, SIZE_FIELD};
+use sake_linux_core::sched_policy::{self, Query, Users, Wanted};
 use kome::ProcessId;
 use sake_mem::guest::len64;
 
@@ -18,6 +19,16 @@ pub(super) struct Setting {
     pub(super) process: u32,
     pub(super) at: u64,
     pub(super) flags: u32,
+    pub(super) call: u32,
+}
+
+/// 順番の決め方と優先度の呼び出しの引数と呼んだ番号。
+#[derive(Clone, Copy)]
+pub(super) struct Asked {
+    pub(super) query: Query,
+    pub(super) first: u32,
+    pub(super) second: u64,
+    pub(super) third: u64,
     pub(super) call: u32,
 }
 
@@ -96,5 +107,52 @@ impl<M: Machine> Processes<M> {
             Err(Declined::Error(errno)) => Ok(failure(errno)),
             Err(Declined::Unhandled) => Err(End::Unsupported(Unsupported::Use { call, case: Case::Scheduling })),
         }
+    }
+
+    /// `task` の呼んだ sched_getscheduler・sched_getparam・sched_setscheduler・sched_setparam・sched_get_priority_max・min の答え。
+    ///
+    /// # 契約
+    /// - 拒む: 引数の誤りは EINVAL、居ないスレッドは ESRCH、読み書きできない番地は EFAULT。`SCHED_NORMAL` の他への切り替えは扱わない使い方
+    /// - 後: どのスレッドの決め方も `SCHED_NORMAL` で、優先度は 0 @test(processes_behave_like_linux)
+    pub(super) fn scheduling_policy(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, Asked { query, first, second, third, call }: Asked) -> Result<u64, End> {
+        // (`sched_setscheduler` の二つ目は決め方で、構造体は三つ目。他は二つ目が構造体)
+        let (chosen, at) = match query {
+            Query::SetScheduler => (u32::try_from(second & u64::from(u32::MAX)).map_err(|_| state("順番の決め方の値"))?, third),
+            Query::Highest | Query::Lowest => {
+                return Ok(match sched_policy::priorities(first) {
+                    Ok((lowest, highest)) => u64::from(if query == Query::Highest { highest } else { lowest }),
+                    Err(errno) => failure(errno),
+                });
+            }
+            Query::SetParameter | Query::Parameter | Query::Scheduler => (0, second),
+        };
+        let structured = query != Query::Scheduler;
+        if first.cast_signed() < 0 || chosen.cast_signed() < 0 || (structured && at == 0) {
+            return Ok(failure(Errno::Invalid));
+        }
+        let mut priority = [0; 4];
+        if (query == Query::SetParameter || query == Query::SetScheduler) && !fill(memories, task.placed.process, M::ABI, at, &mut priority)? {
+            return Ok(failure(Errno::BadAddress));
+        }
+        let thread = if first == 0 { task.thread } else { first };
+        let Some(holder) = self.holders(task).into_iter().find(|holder| holder.process == thread) else { return Ok(failure(Errno::NoProcess)) };
+        let users = Users { caller: task.process.holder(task.thread, &task.own).user, target: holder.user };
+        let priority = u32::from_le_bytes(priority);
+        Ok(match query {
+            Query::Parameter => {
+                if store(memories, task.placed.process, M::ABI, at, &0_u32.to_le_bytes())? { 0 } else { failure(Errno::BadAddress) }
+            }
+            Query::SetParameter => match sched_policy::parameter(priority, users) {
+                Ok(()) => 0,
+                Err(errno) => failure(errno),
+            },
+            Query::SetScheduler => match sched_policy::scheduler(Wanted { policy: chosen, priority }, users) {
+                Ok(()) => 0,
+                Err(Declined::Error(errno)) => failure(errno),
+                Err(Declined::Unhandled) => return Err(End::Unsupported(Unsupported::Use { call, case: Case::Scheduling })),
+            },
+            // (`SCHED_NORMAL` の番号)
+            Query::Scheduler | Query::Highest | Query::Lowest => 0,
+        })
     }
 }

@@ -7,16 +7,18 @@ use sake_num::host_len;
 use sake_save::Save;
 use sake_shader::preprocess::{Input, Naming, Outcome, State as Source, sealed};
 use sake_shader::resources::read_resources;
-use sake_winapi::args::{DataLength, Flags};
+use sake_winapi::args::Flags;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::{ByteSize, WordOut};
+use sake_winapi::word::Word;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::super::cases::D3dcompilerCase;
 use super::super::container::open;
 use super::super::INVALID_CALL;
 use super::preprocessing::{Given, Goal, begin};
-use super::{E_INVALIDARG, Got, Job, Moved, Work, ask, broken, c_text, done};
+use super::{E_INVALIDARG, Got, Job, Moved, Program, Work, ask, broken, c_text, done};
 
 mod from_file;
 
@@ -133,25 +135,34 @@ fn translate(guest: &mut Guest<'_>, source: Text, asked: Asked) -> Moved {
     guest.read::<1>(Va::new(asked.target))?;
     let target = c_text(guest, asked.target)?;
     if is_library(&target) {
-        if asked.given.errors.get() != 0 {
+        if asked.given.errors.at().get() != 0 {
             return ask(Work::Blob(LIBRARY.to_vec()), Job::Library { errors: asked.given.errors });
         }
         return done(INVALID_CALL);
     }
     let (text, nameless, naming) = match source {
         Text::Memory { at: 0, size } if size != 0 => return Ok(Step::Done(Answer::fail(WinError::SUCCESS, INVALID_CALL))),
-        Text::Memory { at, size } => (sealed(&guest.read_vec(Va::new(at), host_len(size))?), format!("Shader@0x{at:08X}").into_bytes(), Naming::Ascii),
+        Text::Memory { at, size } => (sealed(&guest.read_vec(Va::new(at), host_len(size))?), nameless(at, asked.given.word), Naming::Ascii),
         Text::File { text, name } => (sealed(&text), name.into_iter().take_while(|&byte| byte != 0).collect(), Naming::Whole),
     };
     let goal = Goal::Shader(Translation { entry: asked.entry, target, flags: asked.flags, effect: asked.effect, rival: asked.rival, naming });
     begin(guest, goal, text, nameless, asked.given)
 }
 
+/// 名前の無いソースの名前 (番地を `%p` で書く: x64 は 16 桁)。
+fn nameless(at: u32, word: Word) -> Vec<u8> {
+    match word {
+        Word::Narrow => format!("Shader@0x{at:08X}"),
+        Word::Wide => format!("Shader@0x{at:016X}"),
+    }
+    .into_bytes()
+}
+
 /// 出力先を NULL にする。NULL の出力先には書かない。
 fn cleared(guest: &mut Guest<'_>, given: Given) -> Result<(), Halt> {
     for out in [given.code, given.errors] {
-        if out.get() != 0 {
-            guest.write(out, &[0; 4])?;
+        if out.at().get() != 0 {
+            guest.write(out.at(), &out.encoded(0))?;
         }
     }
     Ok(())
@@ -180,20 +191,20 @@ enum Text {
 pub struct Compile;
 
 impl Operation for Compile {
-    type Args = (Va, DataLength, Va, Va, Va, Va, Va, Flags, Flags, Va, Va);
-    type State<'a> = Guest<'a>;
+    type Args = (Va, ByteSize, Va, Va, Va, Va, Va, Flags, Flags, WordOut, WordOut);
+    type State<'a> = Program<'a>;
     type Ask = Work;
     type Next = Job;
 
     /// # 契約
     /// - 後: 容器と誤りの文を書き、最後のエラーを 0 にする @test(sake::guests d3dcompargs::the_default_host_matches_windows) @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    fn start(mut guest: Guest<'_>, (at, size, name, defines, include, entry, target, flags, effect, code, errors): Self::Args) -> Moved {
-        let given = Given { name: name.get(), defines: defines.get(), include: include.get(), code, errors };
+    fn start(Program { mut guest, word }: Program<'_>, (at, size, name, defines, include, entry, target, flags, effect, code, errors): Self::Args) -> Moved {
+        let given = Given { name: name.get(), defines: defines.get(), include: include.get(), code, errors, word };
         translate(&mut guest, Text::Memory { at: at.get(), size: size.0 }, Asked { given, entry: entry.get(), target: target.get(), flags: flags.0, effect: effect.0, rival: None })
     }
 
-    fn resume(guest: Guest<'_>, job: Job, got: Got) -> Moved {
-        job.resume(guest, got)
+    fn resume(program: Program<'_>, job: Job, got: Got) -> Moved {
+        job.resume(program.guest, got)
     }
 }
 
@@ -201,15 +212,15 @@ impl Operation for Compile {
 pub struct Compile2;
 
 impl Operation for Compile2 {
-    type Args = (Va, DataLength, Va, Va, Va, Va, Va, Flags, Flags, Flags, Va, DataLength, Va, Va);
-    type State<'a> = Guest<'a>;
+    type Args = (Va, ByteSize, Va, Va, Va, Va, Va, Flags, Flags, Flags, Va, ByteSize, WordOut, WordOut);
+    type State<'a> = Program<'a>;
     type Ask = Work;
     type Next = Job;
 
     /// # 契約
     /// - 後: 知らない旗か、旗の無い相手か、相手の無い大きさは、出力先を NULL にして E_INVALIDARG で、最後のエラーは変えない。壊れた相手は、旗と対象を確かめた後、ソースを調べる前に、内部の誤りで断る。他は D3DCompile の答え @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-    fn start(mut guest: Guest<'_>, (at, size, name, defines, include, entry, target, flags, effect, secondary, data, data_size, code, errors): Self::Args) -> Moved {
-        let given = Given { name: name.get(), defines: defines.get(), include: include.get(), code, errors };
+    fn start(Program { mut guest, word }: Program<'_>, (at, size, name, defines, include, entry, target, flags, effect, secondary, data, data_size, code, errors): Self::Args) -> Moved {
+        let given = Given { name: name.get(), defines: defines.get(), include: include.get(), code, errors, word };
         let (secondary, data, data_size) = (secondary.0, data.get(), data_size.0);
         if secondary & !SECONDARY != 0 || (data != 0 && secondary == 0) || (data == 0 && data_size != 0) {
             cleared(&mut guest, given)?;
@@ -219,7 +230,7 @@ impl Operation for Compile2 {
         translate(&mut guest, Text::Memory { at: at.get(), size: size.0 }, Asked { given, entry: entry.get(), target: target.get(), flags: flags.0, effect: effect.0, rival })
     }
 
-    fn resume(guest: Guest<'_>, job: Job, got: Got) -> Moved {
-        job.resume(guest, got)
+    fn resume(program: Program<'_>, job: Job, got: Got) -> Moved {
+        job.resume(program.guest, got)
     }
 }

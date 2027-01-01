@@ -13,6 +13,7 @@ mod internet;
 mod remote;
 mod local;
 mod descriptors;
+mod held;
 mod mapped;
 mod pipes;
 mod passing;
@@ -204,6 +205,8 @@ pub(crate) struct Table {
     released: Vec<NodeId>,
     /// 届かなくなった (受け手の閉じた) 開いたもの。持つものを一つ減らして片付ける。
     orphaned: Vec<u64>,
+    /// 記述子ではないものが持つ、開いたもの。
+    held: Vec<u64>,
     /// 次に選ぶ、名前の無い名前の番号。
     names: u32,
     listeners: Listeners,

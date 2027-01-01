@@ -34,7 +34,7 @@ impl<S: Store> Files<S> {
             }
         };
         let found = self.vacant_name(path)?;
-        self.tree.create(&self.rules, self.own.identity, found, NewBody::Link(to.into()), mode).map(|_| ())
+        self.tree.create(&self.rules, self.own, found, NewBody::Link(to.into()), mode).map(|_| ())
     }
 
     /// シンボリックリンクの指す名前。
@@ -82,7 +82,7 @@ impl<S: Store> Files<S> {
                 if self.tree.is_directory(id)? {
                     return Err(Refusal::NotPermitted.into());
                 }
-                self.tree.permit(found.parent, self.own.identity, WRITE)?;
+                self.tree.permit(found.parent, self.own, WRITE)?;
                 (found.parent, name)
             }
             Manner::Linux => self.unlinked_by_linux(path)?,
@@ -105,7 +105,7 @@ impl<S: Store> Files<S> {
                 if found.last == Last::Here {
                     return Err(Refusal::Invalid.into());
                 }
-                self.tree.permit(found.parent, self.own.identity, WRITE)?;
+                self.tree.permit(found.parent, self.own, WRITE)?;
                 // (`..` の指すディレクトリには、たどってきたディレクトリが入っている)
                 match named(found.last, Refusal::NotEmpty) {
                     Ok(name) if empty => (found.parent, name),
@@ -136,7 +136,7 @@ impl<S: Store> Files<S> {
         if self.tree.is_directory(id)? {
             return Err(Refusal::IsDirectory.into());
         }
-        self.tree.permit(id, self.own.identity, WRITE)?;
+        self.tree.permit(id, self.own, WRITE)?;
         self.idle(id)?;
         // (Linux の tmpfs は、名前で呼ばれて長さが同じなら、捨てる内容を置いていなければ時刻を残さない)
         let kept = self.store.size(id.get()).map_err(stored)? == size && self.store.held(id.get()).map_err(stored)? == 0;
@@ -223,13 +223,13 @@ impl<S: Store> Files<S> {
         if directory && (target.parent == id || self.tree.parent(target.parent)? == id) {
             return Err(Refusal::Invalid.into());
         }
-        self.tree.permit(source.parent, self.own.identity, WRITE)?;
+        self.tree.permit(source.parent, self.own, WRITE)?;
         if into != source.parent {
             if directory {
                 // (`..` が変わる)
-                self.tree.permit(id, self.own.identity, WRITE)?;
+                self.tree.permit(id, self.own, WRITE)?;
             }
-            self.tree.permit(into, self.own.identity, WRITE)?;
+            self.tree.permit(into, self.own, WRITE)?;
         }
         if directory && self.tree.within(target.parent, id)? {
             return Err(Refusal::Invalid.into());

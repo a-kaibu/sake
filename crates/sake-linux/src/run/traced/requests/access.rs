@@ -1,5 +1,6 @@
 //! 追われて止まっているスレッドのメモリとレジスタと `siginfo` を読み書きする。
 
+use sake_linux_core::userns::Ids;
 use sake_linux_core::ptrace::{Origin, Stop};
 use sake_mem::guest::len64;
 
@@ -112,6 +113,9 @@ impl<M: Machine> Processes<M> {
         if field == UserField::Debug && asking.data != 0 {
             return Ok(Err(Refusal::Case(Case::Trace)));
         }
+        if field == UserField::ReadOnly {
+            return Ok(Err(Errno::Io.into()));
+        }
         if field != UserField::Register {
             return Ok(Ok(0));
         }
@@ -124,7 +128,7 @@ impl<M: Machine> Processes<M> {
     }
 
     /// PTRACE_GETSIGINFO。
-    pub(super) fn information_of(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking) -> Answer {
+    pub(super) fn information_of(&mut self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, asking: Asking, users: Ids) -> Answer {
         let Some((held, entry)) = self.tasks.thread(asking.thread) else { return Err(state("追われているスレッドが無い")) };
         let user = held.identity(&entry.strand.own).user;
         let (number, cause) = match asking.stop {
@@ -135,7 +139,7 @@ impl<M: Machine> Processes<M> {
             Stop::Happened(event, _) => (u32::from(Signal::TRAP.number()), Cause::Trapped { code: u32::from(Signal::TRAP.number()) | event.number() << 8, process: asking.thread, user }),
             Stop::Group(_) => return Ok(Err(Errno::Invalid.into())),
         };
-        let mut bytes = self.cpu_of(asking.thread)?.information(number, cause);
+        let mut bytes = self.cpu_of(asking.thread)?.information(number, cause, users);
         bytes.resize(INFORMATION, 0);
         Self::put(memories, task, asking.data, &bytes)
     }
