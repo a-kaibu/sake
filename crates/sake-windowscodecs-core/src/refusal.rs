@@ -40,8 +40,10 @@ pub enum Refusal {
     StreamRead,
     /// WINCODEC_ERR_BADMETADATAHEADER。
     BadMetadataHeader,
-    /// x:xmpmeta の中の形の違う XMP の HRESULT (0x88982F8F)。
-    BadMetadataShape,
+    /// WINCODEC_ERR_UNEXPECTEDSIZE。x:xmpmeta の中の形の違う XMP と、行の足りない絵の Commit が答える。
+    UnexpectedSize,
+    /// WINCODEC_ERR_CODECTOOMANYSCANLINES。
+    TooManyLines,
     /// E_FAIL。
     Failed,
     /// WINCODEC_ERR_BADIMAGE。
@@ -119,7 +121,8 @@ pub const fn code(refusal: Refusal) -> u32 {
         Refusal::BadHeader => 0x8898_2F61,
         Refusal::StreamRead => 0x8898_2F72,
         Refusal::BadMetadataHeader => 0x8898_2F63,
-        Refusal::BadMetadataShape => 0x8898_2F8F,
+        Refusal::UnexpectedSize => 0x8898_2F8F,
+        Refusal::TooManyLines => 0x8898_2F46,
         Refusal::Failed => 0x8000_4005,
         Refusal::BadImage => 0x8898_2F60,
         Refusal::FrameMissing => 0x8898_2F62,
@@ -163,7 +166,7 @@ pub const fn faulted(fault: Fault) -> Refusal {
         Fault::Range => Refusal::ValueOutOfRange,
         Fault::Buffer => Refusal::InsufficientBuffer,
         Fault::MetadataHeader => Refusal::BadMetadataHeader,
-        Fault::MetadataShape => Refusal::BadMetadataShape,
+        Fault::MetadataShape => Refusal::UnexpectedSize,
         Fault::Failed => Refusal::Failed,
         Fault::Interface => Refusal::NoInterface,
     }

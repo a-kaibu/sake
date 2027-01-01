@@ -27,6 +27,9 @@ sake_core::cases! {
         FileAccess = "読むだけでないアクセスで開くファイル",
         UnopenableFile = "空のファイルと、無い・共有できないの他の理由で読めないファイル",
         StreamSetTwice = "ファイルを読んでいる間に、別のスレッドが初期化した IWICStream",
+        UnmeasuredEncoder = "BMP のほかの入れ物のエンコーダー",
+        CutStream = "流れの一部に入りきらない書き込み",
+        EncoderArgument = "エンコーダーの、答えを測っていない引数",
         UnmeasuredComponent = "画素の形式でない、登録された部品の情報",
         UnmeasuredName = "印字できる ASCII でない字のある短い名前 (Windows は言葉として比べる)",
     }
