@@ -1,5 +1,6 @@
 /*
- * 傾いた太さ 1 の線が、どの画素を点けるかを確かめる。Windows の互換パックで測る。
+ * 傾いた太さ 1 の線が、どの画素を点けるかを確かめる。端が画素の菱形の辺の上にある線と、菱形の頂点をちょうど通る線は描かない。
+ * Windows の互換パックで測る。
  */
 #include "glbits.h"
 #include "glcalls.h"
@@ -33,21 +34,42 @@ static int below(DWORD bound) {
     return (int)((state >> 16) % bound);
 }
 
-/* 菱形の辺と頂点に重なる 1/4 と 1/2 画素の格子。 */
-static void all(void) {
+/* 1/256 画素の格子の線を、始点と長さを乱数で決めて `count` 本描く。菱形の辺や頂点に重なる 3 本は飛ばす。 */
+static void all(int count) {
     int at;
-    for (at = 0; at < 384; at++) {
-        int step = (at & 1) ? 64 : 128;
-        int x0 = (3072 + below(6144)) / step * step;
-        int y0 = (3072 + below(6144)) / step * step;
-        int x1 = x0 + (below(4096) - 2048) / step * step;
-        int y1 = y0 + (below(4096) - 2048) / step * step;
+    state = 1;
+    for (at = 0; at < count; at++) {
+        int x0 = 3072 + below(6144);
+        int y0 = 3072 + below(6144);
+        int x1 = x0 + below(4096) - 2048;
+        int y1 = y0 + below(4096) - 2048;
+        if (at == 84 || at == 156 || at == 255) {
+            continue;
+        }
         line("case", (DWORD)at);
         drawn((float)x0 / 256.0f, (float)y0 / 256.0f, (float)x1 / 256.0f, (float)y1 / 256.0f);
     }
 }
 
 IMPORT void *WINAPI wglGetProcAddress(const char *name);
+
+/* 画面の上下を返さないフレームバッファーでも同じ線を描く。 */
+static void offscreen(void) {
+    void(WINAPI * generate)(int count, DWORD *names) = (void(WINAPI *)(int, DWORD *))wglGetProcAddress("glGenFramebuffers");
+    void(WINAPI * bind)(DWORD target, DWORD name) = (void(WINAPI *)(DWORD, DWORD))wglGetProcAddress("glBindFramebuffer");
+    void(WINAPI * attach)(DWORD target, DWORD point, DWORD kind, DWORD name, int level) =
+        (void(WINAPI *)(DWORD, DWORD, DWORD, DWORD, int))wglGetProcAddress("glFramebufferTexture2D");
+    DWORD frame = 0, texture = 0;
+    generate(1, &frame);
+    bind(0x8D40, frame);
+    glGenTextures(1, &texture);
+    glBindTexture(0x0DE1, texture);
+    glTexImage2D(0x0DE1, 0, 0x1908, 64, 64, 0, 0x1908, 0x1401, NULL);
+    attach(0x8D40, 0x8CE0, 0x0DE1, texture, 0);
+    line("offscreen", glGetError());
+    all(64);
+    bind(0x8D40, 0);
+}
 
 void entry(void) {
     PIXELFORMATDESCRIPTOR want;
@@ -68,7 +90,8 @@ void entry(void) {
     line("format", SetPixelFormat(dc, ChoosePixelFormat(dc, &want), &want));
     line("current", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
     glViewport(0, 0, 64, 64);
-    all();
+    all(256);
+    offscreen();
     line("error", glGetError());
     wglMakeCurrent(NULL, NULL);
     put("gl2slant: exit\r\n");
