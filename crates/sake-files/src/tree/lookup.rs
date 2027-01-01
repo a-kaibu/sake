@@ -2,7 +2,8 @@
 
 use std::borrow::Cow;
 
-use crate::{Answer, Failure, Identity, Manner, Refusal, Rules};
+use crate::{Answer, Failure, Manner, Refusal, Rules};
+use crate::processes::Own;
 use crate::name::{Part, parts, Step};
 
 use super::Origin;
@@ -11,8 +12,8 @@ use super::node::{Body, End, Found, Held, Last, Magic};
 
 impl Tree {
     /// `start` から名前をたどる。最後の区切りは `end` の通りに扱う。
-    #[flux_rs::spec(fn(&mut Self, &Rules, Identity, NodeId, &[u8], End) -> Result<Found, Failure>)]
-    pub(crate) fn find(&mut self, rules: &Rules, who: Identity, start: NodeId, path: &[u8], end: End) -> Answer<Found> {
+    #[flux_rs::spec(fn(&mut Self, &Rules, Own, NodeId, &[u8], End) -> Result<Found, Failure>)]
+    pub(crate) fn find(&mut self, rules: &Rules, who: Own, start: NodeId, path: &[u8], end: End) -> Answer<Found> {
         let mut rest = parts(rules, path)?;
         let mut at = if path.starts_with(b"/") { Tree::ROOT } else { start };
         let mut links = 0_u32;

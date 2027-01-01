@@ -1,5 +1,6 @@
 //! i386: `int 0x80` の EAX の番号と、EBX・ECX・EDX・ESI・EDI・EBP の引数。答えは EAX に戻る。
 
+use sake_linux_core::userns::Ids;
 use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::cpuinfo::Processor;
 use kome::ThreadId;
@@ -88,6 +89,7 @@ impl<X: Executor> I386<'_, X> {
 
 impl<X: Executor> Machine for I386<'_, X> {
     const ABI: Abi = Abi::I386;
+    const RESTART_CALL: u32 = debugger::RESTART_SYSCALL;
     type Region = X::Region;
     type Cpu = State;
 
@@ -231,11 +233,11 @@ impl<X: Executor> Machine for I386<'_, X> {
         Ok(())
     }
 
-    fn deliver(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End> {
+    fn deliver(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>, users: Ids) -> Result<Delivered, End> {
         // (戻る関数の無い動作は vDSO へ戻るが、vDSO は置かない)
         let Some(restorer) = caught.restorer else { return Ok(Delivered::Refused) };
         let entry = (narrow(caught.handler)?, narrow(restorer)?);
-        Ok(if enter(registers, memory, caught, entry, cause)? { Delivered::Entered } else { Delivered::Overflowed })
+        Ok(if enter(registers, memory, caught, entry, (cause, users))? { Delivered::Entered } else { Delivered::Overflowed })
     }
 
     fn returning(number: u32) -> Option<Return> {

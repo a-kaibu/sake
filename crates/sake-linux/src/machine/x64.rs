@@ -4,6 +4,7 @@
 //! `arch_prctl` か `clone` の引数で決める。
 
 use kome::ThreadId;
+use sake_linux_core::userns::Ids;
 use sake_core::end::Broken;
 use sake_core::exec::WideExecutor;
 use sake_core::host::{Clock, Work};
@@ -16,15 +17,17 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_process::space::{Ran, Why};
 use sake_x64::exec::{Exit, cpuid};
 use sake_x64::{Cpu, Reg};
+use sake_x64::inst::Trap;
 
 use crate::abi::Abi;
 use crate::calls::Request;
-use crate::end::{End, Unsupported, state};
+use crate::end::{End, Signal, Unsupported, state};
 use crate::machine::{page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
 
 mod arch;
+mod debugger;
 mod delivery;
 pub(crate) mod vsyscall;
 mod exception;
@@ -79,10 +82,15 @@ fn name() -> [u8; 48] {
 pub struct State {
     cpu: Cpu,
     exception: Exception,
+    /// 今いる呼び出しの番号 (`orig_rax`)。呼び出しの外は [`debugger::NO_CALL`]。
+    original: u64,
+    /// TF を追う側が立てた。
+    stepping: bool,
 }
 
 impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
     const ABI: Abi = Abi::X64;
+    const RESTART_CALL: u32 = debugger::RESTART_SYSCALL;
     type Region = X::Region;
     type Cpu = State;
 
@@ -104,7 +112,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         let mut cpu = Cpu::new(entry);
         cpu.selectors = Selectors::LONG_LINUX;
         cpu.set_reg(Reg::Rsp, pointer);
-        Ok(State { cpu, exception: Exception::default() })
+        Ok(State { cpu, exception: Exception::default(), original: debugger::NO_CALL, stepping: false })
     }
 
     #[flux_rs::spec(fn(&mut State, u64) -> Result<(), End>)]
@@ -125,7 +133,9 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
 
     #[flux_rs::spec(fn<H>(&mut Self, &mut State, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
-        let (executor, State { cpu, exception }) = (&mut *self.executor, registers);
+        let (executor, State { cpu, exception, original, stepping }) = (&mut *self.executor, registers);
+        // (命令を実行した後は、呼び出しの外)
+        *original = debugger::NO_CALL;
         let ran = memory.space.turn(thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
             let why = match exit {
@@ -140,7 +150,10 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
             Exit::Budget => Stop::Budget,
             Exit::Syscall => Stop::Call(Request {
                 // (カーネルは番号を int で受けるので、下の 32 ビットだけを見る)
-                number: low32(cpu.reg(Reg::Rax)),
+                number: {
+                    *original = cpu.reg(Reg::Rax);
+                    low32(*original)
+                },
                 arguments: [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg)),
                 pointer: cpu.reg(Reg::Rsp),
             }),
@@ -151,7 +164,13 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
                 cpu.set_reg(Reg::Rax, now & 0xFFFF_FFFF);
                 cpu.set_reg(Reg::Rdx, now >> 32);
                 cpu.rip = cpu.rip.wrapping_add(TIME_STAMP_LEN);
-                Stop::Resume
+                // (追う側の一命令ごとの実行は、代わりに済ませた命令の後でも止まる)
+                if *stepping {
+                    *exception = recorded(cpu, Trap::SingleStep, *exception);
+                    Stop::Failed(Signal::TRAP)
+                } else {
+                    Stop::Resume
+                }
             }
             Exit::LoadSegment(load) => segment::finish(cpu, load, exception),
             Exit::System(request) => system::finish(cpu, memory, request, exception)?,
@@ -191,8 +210,8 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         Ok(())
     }
 
-    fn deliver(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>) -> Result<Delivered, End> {
-        delivery::enter(registers, memory, caught, cause)
+    fn deliver(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, caught: &Caught, cause: Option<Cause>, users: Ids) -> Result<Delivered, End> {
+        delivery::enter(registers, memory, caught, cause, users)
     }
 
     fn returning(number: u32) -> Option<Return> {
@@ -213,7 +232,7 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
 
     fn returned(_: &mut State) {}
 
-    fn debuggee(_: &mut State) -> Option<&mut dyn Debuggee> {
-        None
+    fn debuggee(registers: &mut State) -> Option<&mut dyn Debuggee> {
+        Some(registers)
     }
 }

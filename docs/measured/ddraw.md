@@ -468,6 +468,8 @@
 - 転送元だけが色表を持てば DDERR_NOPALETTEATTACHED。両方が持てば項目を転送先の色表へ写し、色表のオブジェクトは変わらない。転送元に色表が無ければ転送先の色表は変わらない。
 - 転送元の色のキーは転送先へ移る。転送元にキーが無ければ転送先のキーは残る。
 - NULL は DDERR_INVALIDOBJECT。どちらかを Lock していれば DDERR_SURFACEBUSY (形式の違いより先)。
+- DXT は、同じ形式と大きさなら塊のバイトがそのまま写り、段の規則も同じ (guest/ddtexdxt.golden)。大きさか形式の違う DXT は DD_OK で
+  圧縮し直される (sake は扱わない使い方で止める)。
 
 ## Direct3D 7 の HAL の装置の描画 (guest/d3d7haltri.golden・d3d7halcopy.golden、CI の Windows Server 2025、2026-12-27)
 

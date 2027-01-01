@@ -10,16 +10,19 @@ use crate::calls::{Failure, Service};
 use crate::end::{Case, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
+use crate::mman::Waits;
 
 /// 操作を行った結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Performed {
     /// 完了の答えが出た (成功は 0 以上、失敗は負の errno)。`later` は、この答えの後で置く答え。
     Done {
         /// 答え。
         result: i32,
+        /// 答えの旗。
+        flags: u32,
         /// 続けて置く答え。
-        later: Option<Completion>,
+        later: Vec<Completion>,
         /// 操作がプロセスを終わらせるシグナルを送った。答えを置いた後、呼び出しから戻る所で終わる。
         killed: Option<Signal>,
     },
@@ -29,8 +32,15 @@ pub(super) enum Performed {
     Armed,
 }
 
+impl Performed {
+    /// 答えが一つだけ出た。
+    pub(super) const fn answered(result: i32) -> Performed {
+        Performed::Done { result, flags: 0, later: Vec::new(), killed: None }
+    }
+}
+
 /// 失敗の答え。
-const fn negative(errno: Errno) -> i32 {
+pub(super) const fn negative(errno: Errno) -> i32 {
     errno.number().cast_signed().wrapping_neg()
 }
 
@@ -51,9 +61,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 同じシステムコールの答えと、送ったシグナル @test(uring::rings_move_bytes_like_linux)。時間切れは待たせる @test(uring::rings_time_out_like_linux)
     pub(super) fn ring_perform(&mut self, number: u64, operation: Operation, asked: (u64, bool)) -> Result<Performed, Failure> {
         let done = match operation {
-            Operation::Transfer { direction, descriptor, offset, buffer, flags } => self.ring_transfer(direction, descriptor, offset, buffer, flags),
+            Operation::Transfer { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => return self.ring_attempt(number, operation, descriptor, asked),
             Operation::Sync { descriptor, ranged } => self.ring_sync(descriptor, ranged),
             Operation::Close { descriptor } => self.ring_close(descriptor),
+            Operation::Poll { descriptor, events } => return self.ring_poll(number, descriptor, events, asked),
+            Operation::PollRemove { target, update } => return self.ring_poll_remove(number, target, update),
+            Operation::Cancel(criteria) => return self.ring_cancel(number, criteria),
             Operation::Timeout(request) => {
                 return match self.ring_timeout(number, request, asked) {
                     Ok(()) => Ok(Performed::Armed),
@@ -63,27 +76,22 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Operation::TimeoutRemove { target, update } => {
                 return match self.ring_timeout_remove(number, target, update) {
-                    Ok(Ok(later)) => Ok(Performed::Done { result: 0, later, killed: None }),
-                    Ok(Err(missing)) => Ok(Performed::Done { result: negative(missing), later: None, killed: None }),
+                    Ok(Ok(later)) => Ok(Performed::Done { result: 0, flags: 0, later: later.into_iter().collect(), killed: None }),
+                    Ok(Err(missing)) => Ok(Performed::answered(negative(missing))),
                     Err(Failure::Errno(refused)) => Ok(Performed::Refused(negative(refused))),
                     Err(other) => Err(other),
                 };
             }
         };
-        let answered = |result, killed| Performed::Done { result, later: None, killed };
         match done {
-            // (io_uring は待たない印があっても待つので、EAGAIN は答えにしない)
-            Err(Failure::Errno(Errno::Again) | Failure::Waits(_)) => Err(Failure::Unsupported(Case::RingBlocked)),
-            Ok(length) => Ok(answered(i32::try_from(length).map_err(|_| state("輪の答えの長さ"))?, None)),
-            Err(Failure::Errno(refused)) => Ok(answered(negative(refused), None)),
-            // (SIGPIPE の既定は、EPIPE を答えに置いてから終わる)
-            Err(Failure::Killed(signal @ Signal::PIPE)) => Ok(answered(negative(Errno::NoReader), Some(signal))),
+            Ok(length) => Ok(Performed::answered(i32::try_from(length).map_err(|_| state("輪の答えの長さ"))?)),
+            Err(Failure::Errno(refused)) => Ok(Performed::answered(negative(refused))),
             Err(other) => Err(other),
         }
     }
 
     /// read・readv・write・writev。
-    fn ring_transfer(&mut self, direction: Direction, fd: i32, offset: Offset, buffer: Buffer, flags: TransferFlags) -> Result<u64, Failure> {
+    pub(super) fn ring_transfer(&mut self, direction: Direction, fd: i32, offset: Offset, buffer: Buffer, flags: TransferFlags) -> Result<u64, Failure> {
         let descriptor = fd.cast_unsigned();
         let allowed: fn(Access) -> bool = match direction {
             Direction::Read => Access::reads,
@@ -122,7 +130,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             };
             // (パイプやソケットへの書き込みが途中で終わると、io_uring は残りを待って書く)
             if direction == Direction::Write && position == Position::Stream && moved < wanted && self.disk.files.queued(fd).is_some() {
-                return Err(Failure::Unsupported(Case::RingBlocked));
+                return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: moved, until: None, input: false, opened: None, queued: 0 }));
             }
             return Ok(moved);
         };

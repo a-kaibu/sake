@@ -37,7 +37,7 @@ pub(crate) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, placement: Placemen
     };
     let text = super::super::wintext::title(ctx, &text)?;
     let alone = !ctx.dll().windows.values().any(|window| window.thread == at.thread);
-    if !ctx.dll_mut().local.metrics.first(API)? && !alone {
+    if !ctx.dll_mut().local.metrics.first().map_err(|case| unsupported(API, case))? && !alone {
         return Err(unsupported(API, User32Case::TopStaticAmongWindows));
     }
     let insets = super::super::frame::insets(API, super::super::frame::era(API, ctx.core())?, Styles { style: placement.style, ex_style: placement.ex_style }, false)?;

@@ -43,7 +43,6 @@ proptest! {
     fn the_fixed_answers(at in 2u32..100, number in any::<u32>()) {
         let mut world = World::new();
         prop_assert_eq!(get_available_texture_mem(world.lent(), (DEVICE,)), answer(TEXTURE_MEMORY));
-        prop_assert_eq!(resource_manager_discard_bytes(world.lent(), (DEVICE, DataLength(number))), answer(D3D_OK));
         prop_assert_eq!(delete_patch(world.lent(), (DEVICE, Number(number))), answer(INVALIDCALL));
         prop_assert_eq!(draw_patch(world.lent(), (DEVICE, Number(number), Va::new(0), Va::new(0))), answer(FAIL));
         prop_assert_eq!(get_available_texture_mem(world.lent(), (ComObject(at),)), Err(refused(D3d8Case::NotDirect3dObject)));

@@ -6,6 +6,7 @@
 use sake_num::{Absent, OrAbsent as _};
 
 use super::{AltStack, Cause};
+use crate::userns::Ids;
 
 /// レッドゾーンのバイト数。
 const REDZONE: u64 = 128;
@@ -150,18 +151,18 @@ impl UserContext {
 /// siginfo の並び。
 ///
 /// # 契約
-/// - 後: 番号と原因の 128 バイト (64 ビットの並び) @test(the_cause_is_written_as_siginfo)
+/// - 後: 番号と原因の 128 バイト (64 ビットの並び)。利用者の番号は `users` で受ける側のもの @test(the_cause_is_written_as_siginfo)
 #[must_use]
-pub fn info(number: u8, cause: Cause) -> [u8; INFO_LEN] {
+pub fn info(number: u8, cause: Cause, users: Ids) -> [u8; INFO_LEN] {
     let (code, fields): (u32, [u64; 4]) = match cause {
-        Cause::Sent { process, user } => (0, [pair(process, user), 0, 0, 0]),
+        Cause::Sent { process, user } => (0, [pair(process, users.seen(user)), 0, 0, 0]),
         // (SI_TKILL は -6)
-        Cause::Directed { process, user } => (6_u32.wrapping_neg(), [pair(process, user), 0, 0, 0]),
+        Cause::Directed { process, user } => (6_u32.wrapping_neg(), [pair(process, users.seen(user)), 0, 0, 0]),
         // (SI_KERNEL)
         Cause::Kernel => (0x80, [0; 4]),
-        Cause::Child { code, process, user, status, ticks } => (code, [pair(process, user), status.into(), ticks.into(), 0]),
+        Cause::Child { code, process, user, status, ticks } => (code, [pair(process, users.seen(user)), status.into(), ticks.into(), 0]),
         // (ptrace の停止は、止まったプロセスの番号と利用者)
-        Cause::Trapped { code, process, user } => (code, [pair(process, user), 0, 0, 0]),
+        Cause::Trapped { code, process, user } => (code, [pair(process, users.seen(user)), 0, 0, 0]),
         Cause::Fault { code, address } => (code, [address, 0, 0, 0]),
         // (SI_TIMER は -2)
         Cause::Timer { stamp, value, overrun } => (2_u32.wrapping_neg(), [pair(stamp.id, overrun), value, 0, 0]),

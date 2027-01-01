@@ -218,3 +218,12 @@ fn x86_64_dynamic_programs_start_like_linux() {
         dynamic.placed.compare64(&[&dynamic.missing, &dynamic.directory, &dynamic.unreadable, next], b"").unwrap();
     }
 }
+
+/// ptrace の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
+#[test]
+fn x86_64_ptrace_behaves_like_linux() {
+    let guest = place(guests::PTRACE).unwrap();
+    for scene in super::ptrace::SCENES.into_iter().chain(["wide"]) {
+        guest.compare64(&[scene], &[]).unwrap();
+    }
+}

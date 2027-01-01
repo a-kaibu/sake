@@ -1,8 +1,10 @@
 //! 開いた動画の装置への命令の構造体を読み、答える。
 
 use sake_winmm_core::movie::motion::Replay;
+use sake_winmm_core::command::{Message, movie::{MovieCommand, movie_command}};
+use sake::win::step::{Guest, ended};
+use super::super::mci::fail;
 use sake::end::End;
-use sake_winmm_core::mci::MciCase;
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
@@ -15,37 +17,39 @@ use super::super::Winmm;
 use sake_winmm_core::code::Code;
 use super::super::mciparams;
 use sake_winapi::portable::MciParamsAt;
-use sake_winmm_core::mciparams::{GENERIC, PLAY, RECTANGLE, WINDOW};
 use super::*;
 
 /// 開いているか閉じた動画の装置 `id` への構造体の命令 (mciSendCommandA)。
 ///
 /// # 契約
 /// - 前: `id` は開いているか最後に閉じた動画の装置の番号 @caller
-/// - 拒む: 測っていない命令・旗と、各々の命令の拒むものは `End`
+/// - 拒む: [`movie_command`] の拒むものと、各々の命令の拒むものは `End`
 /// - 後: 開いている装置への命令は各々の答え。閉じた装置の番号への MCI_CLOSE は MCIERR_INVALID_DEVICE_ID で、MCI_STOP は 0x112 (どれも最後のエラーは変えない) @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 各々の命令の失敗
-pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, (command, flags): (u32, u32), param: MciParamsAt) -> Result<Reply, End> {
+pub(crate) fn command(ctx: &mut Ctx<'_, '_, Winmm>, id: u32, message: Message, param: MciParamsAt) -> Result<Reply, End> {
     if ctx.dll().movies.player.as_ref().is_none_or(|player| player.id != id) {
-        return match command {
+        return match message.number {
             MCI_STOP => Ok(Reply::Return(CLOSED_DEVICE)),
             MCI_CLOSE => Ok(Reply::Return(Code::InvalidDeviceId.word())),
             _ => Err(unsupported(API, WinmmCase::UnmeasuredMciDevice)),
         };
     }
-    match command {
-        MCI_CLOSE if flags == 0 || flags == MCI_WAIT => close(ctx),
-        MCI_PLAY => play(ctx, flags, param),
-        MCI_STOP => stop(ctx, flags, param),
-        MCI_STATUS => status(ctx, flags, param),
-        MCI_SET => set(ctx, flags, param),
-        MCI_GETDEVCAPS => capabilities(ctx, flags, param),
-        MCI_WHERE => place(ctx, flags, param),
-        MCI_PAUSE => pause(ctx, flags, param),
-        MCI_RESUME => resume(ctx, flags, param),
-        MCI_WINDOW => aim(ctx, flags, param),
-        MCI_PUT => put(ctx, flags, param),
-        _ => Err(unsupported(API, MciCase::UnmeasuredMciCommand)),
+    let process = ctx.process();
+    let mut guest = Guest::new(ctx.env(), process);
+    let asked = movie_command(&mut guest, mciparams::places(param), message).map_err(|halt| ended(API, halt))?;
+    match asked {
+        Err(code) => fail(ctx, code),
+        Ok(MovieCommand::Close) => close(ctx),
+        Ok(MovieCommand::Play { asked, callback }) => play(ctx, asked, callback),
+        Ok(MovieCommand::Stop { notify }) => stop(ctx, notify),
+        Ok(MovieCommand::Status(item)) => status(ctx, item, param),
+        Ok(MovieCommand::SetFormat { format, notify }) => set_format(ctx, format, notify),
+        Ok(MovieCommand::Capability(item)) => capabilities(ctx, item, param),
+        Ok(MovieCommand::Where) => place(ctx, param),
+        Ok(MovieCommand::Pause { notify }) => pause(ctx, notify),
+        Ok(MovieCommand::Resume { notify }) => resume(ctx, notify),
+        Ok(MovieCommand::Window(target)) => aim(ctx, target),
+        Ok(MovieCommand::Put(rectangle)) => put(ctx, rectangle),
     }
 }
 
@@ -61,15 +65,10 @@ pub(super) fn player(movies: &mut Movies) -> Result<&mut Device, End> {
 /// MCI_WINDOW: 映すウィンドウを決め、その子に VideoRenderer のウィンドウを作り、渡されたウィンドウを隠す。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗か見せ方、二度目の指定、動画と違う大きさのウィンドウは `Unsupported`。スレッドかウィンドウを作れなければ `Limit`
+/// - 拒む: 二度目の指定、動画と違う大きさのウィンドウは `Unsupported`。スレッドかウィンドウを作れなければ `Limit`
 /// - 後: 渡されたウィンドウのクライアントを覆う子が出来て、最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — スレッドを作った後で止まる
-pub(super) fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
-    let [_, target, show, _] = mciparams::read::<4>(ctx, API, param, &WINDOW)?;
-    let target = Hwnd(target);
-    if flags != WINDOW_FLAGS || show != 0 {
-        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
-    }
+pub(super) fn aim(ctx: &mut Ctx<'_, '_, Winmm>, target: Hwnd) -> Result<Reply, End> {
     let player = player(&mut ctx.dll_mut().movies)?;
     if player.stage.is_some() {
         return Err(unsupported(API, WinmmCase::SecondMovieWindow));
@@ -87,16 +86,12 @@ pub(super) fn aim(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) 
 /// MCI_PUT: 動画を置く長方形を決める。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗、映すウィンドウの無い装置、動画の大きさと違う長方形は `Unsupported`
+/// - 拒む: 映すウィンドウの無い装置、動画の大きさと違う長方形は `Unsupported`
 /// - 後: 映すウィンドウの全体なら、最後のエラーは 0 で 0 @test(sake::guests mcivideo::the_default_host_matches_windows)
-pub(super) fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
-    let [_, left, top, width, height] = mciparams::read::<5>(ctx, API, param, &RECTANGLE)?;
-    if flags != PUT_FLAGS {
-        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
-    }
+pub(super) fn put(ctx: &mut Ctx<'_, '_, Winmm>, rectangle: [u32; 4]) -> Result<Reply, End> {
     let player = player(&mut ctx.dll_mut().movies)?;
     let size = player.movie.size();
-    if player.stage.is_none() || [left, top, width, height] != [0, 0, u32::from(size.width()), u32::from(size.height())] {
+    if player.stage.is_none() || rectangle != [0, 0, u32::from(size.width()), u32::from(size.height())] {
         return Err(unsupported(API, WinmmCase::ScaledMovie));
     }
     succeed(ctx, WinError::SUCCESS)
@@ -105,16 +100,11 @@ pub(super) fn put(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) 
 /// MCI_PLAY: 今の所 (MCI_FROM なら頭) から再生を始め、渡されたウィンドウを見せる。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗か 0 でない始まり、映すウィンドウの無い装置は `Unsupported`
+/// - 拒む: 映すウィンドウの無い装置は `Unsupported`
 /// - 後: 待っていた知らせを中断として届け、今から再生が進む。MCI_NOTIFY なら終わりに知らせる。最後のエラーは 0 で 0 @test(sake::guests mcistop::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
-pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
-    let [callback, from, _] = mciparams::read::<3>(ctx, API, param, &PLAY)?;
-    if flags & !(MCI_NOTIFY | MCI_FROM) != 0 || (flags & MCI_FROM != 0 && from != 0) {
-        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
-    }
+pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, asked: Replay, callback: Hwnd) -> Result<Reply, End> {
     advance(ctx)?;
-    let asked = Replay { from: flags & MCI_FROM != 0, notify: flags & MCI_NOTIFY != 0 };
-    operate(ctx, |device, _, effects| device.replay(asked, Hwnd(callback), effects))?;
+    operate(ctx, |device, _, effects| device.replay(asked, callback, effects))?;
     let stage = proceed(ctx)?;
     needs::show_stage(ctx, stage.target)
 }
@@ -128,63 +118,41 @@ fn proceed(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Stage, End> {
     operate(ctx, |device, now, effects| device.proceed(now, audible, effects))?.ok_or(unsupported(API, WinmmCase::MovieWithoutWindow))
 }
 
-/// MCI_PAUSE と MCI_RESUME の引数を読んで、知らせ先を返す。
-///
-/// # 契約
-/// - 拒む: 測っていない旗は `Unsupported`
-fn transport(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<u32, End> {
-    let [callback] = mciparams::read::<1>(ctx, API, param, &GENERIC)?;
-    if flags & !(MCI_NOTIFY | MCI_WAIT) != 0 || flags == MCI_NOTIFY | MCI_WAIT {
-        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
-    }
-    advance(ctx)?;
-    Ok(callback)
-}
-
-/// MCI_PAUSE と MCI_RESUME の知らせ。MCI_NOTIFY なら、待っている知らせを置き換えて、終えたことを直ちに届ける。
-pub(super) fn answered_at_once(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, callback: u32) -> Result<(), End> {
-    if flags & MCI_NOTIFY == 0 {
-        return Ok(());
-    }
-    operate(ctx, |device, _, effects| device.answer_at_once(Hwnd(callback), effects))
+/// MCI_PAUSE と MCI_RESUME の知らせ。求めていれば、待っている知らせを置き換えて、終えたことを直ちに届ける。
+pub(super) fn answered_at_once(ctx: &mut Ctx<'_, '_, Winmm>, notify: Option<Hwnd>) -> Result<(), End> {
+    let Some(window) = notify else { return Ok(()) };
+    operate(ctx, |device, _, effects| device.answer_at_once(window, effects))
 }
 
 /// MCI_PAUSE: 今の所で一時停止する。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗は `Unsupported`
 /// - 後: どの状態からでも一時停止になり、最後のエラーは 0 で 0。MCI_NOTIFY なら直ちに知らせる @test(sake::guests mcipause::the_default_host_matches_windows)
-pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
-    let callback = transport(ctx, flags, param)?;
+pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, notify: Option<Hwnd>) -> Result<Reply, End> {
+    advance(ctx)?;
     operate(ctx, Device::pause)?;
-    answered_at_once(ctx, flags, callback)?;
+    answered_at_once(ctx, notify)?;
     succeed(ctx, WinError::SUCCESS)
 }
 
 /// MCI_RESUME: 止まった所から進める。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗、映すウィンドウの無い装置は `Unsupported`
+/// - 拒む: 映すウィンドウの無い装置は `Unsupported`
 /// - 後: 今の所から再生が進み、最後のエラーは 0 で 0。MCI_NOTIFY なら直ちに知らせる @test(sake::guests mcipause::the_default_host_matches_windows)
-pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
-    let callback = transport(ctx, flags, param)?;
+pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, notify: Option<Hwnd>) -> Result<Reply, End> {
+    advance(ctx)?;
     let stage = proceed(ctx)?;
-    answered_at_once(ctx, flags, callback)?;
+    answered_at_once(ctx, notify)?;
     needs::show_stage(ctx, stage.target)
 }
 
 /// MCI_STOP: 今の所で止める。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗は `Unsupported`
 /// - 後: 待っていた知らせを中断として届け、MCI_NOTIFY ならその後で終わりを知らせる。最後のエラーは、進んでいたなら ERROR_SXS_KEY_NOT_FOUND、止まっていたなら 0 で、0 @test(sake::guests mcistop::the_default_host_matches_windows)
-pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: MciParamsAt) -> Result<Reply, End> {
-    let [callback] = mciparams::read::<1>(ctx, API, param, &GENERIC)?;
-    if flags != MCI_NOTIFY && flags != MCI_WAIT {
-        return Err(unsupported(API, MciCase::UnmeasuredMciFlags));
-    }
+pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, notify: Option<Hwnd>) -> Result<Reply, End> {
     advance(ctx)?;
-    let notify = (flags == MCI_NOTIFY).then_some(Hwnd(callback));
     let moving = operate(ctx, |device, now, effects| device.stop(notify, now, effects))?;
     succeed(ctx, if moving { WinError::SXS_KEY_NOT_FOUND } else { WinError::SUCCESS })
 }

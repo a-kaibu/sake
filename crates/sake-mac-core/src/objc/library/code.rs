@@ -1,6 +1,6 @@
 //! libobjc の機械語の組み立て: 関数の始まり、ホストの呼び出し、頁の中と外への呼び出し。
 
-use super::Call;
+use super::{Call, Returns};
 
 /// 組み立てているコード。
 pub(crate) struct Code {
@@ -41,22 +41,30 @@ impl Code {
         self.put(&[0x41, 0xFF, 0xD3]);
     }
 
-    /// 引数を残して送り先を聞き、飛ぶ。`nil` なら受け手が 0 のとき 0 を返す。
-    pub(super) fn send(&mut self, call: Call, nil: bool) -> u64 {
+    /// 引数を残して送り先を聞き、飛ぶ。`nil` があれば、受け手が 0 のとき何も呼ばずに戻る: レジスタに返す形は 0 を返し、
+    /// メモリに返す形は書かずに、その番地を RAX に返す。
+    pub(super) fn send(&mut self, call: Call, nil: Option<Returns>) -> u64 {
         let at = self.begin();
         // push rax ; push rcx ; 呼び出し ; pop rcx ; pop rax ; jmp r11
         let mut body = Self { bytes: Vec::new(), base: 0 };
         body.put(&[0x50, 0x51]);
         body.host(call);
         body.put(&[0x59, 0x58, 0x41, 0xFF, 0xE3]);
-        if nil {
-            // test rdi, rdi ; jz 後ろ (送る部分は 14 バイト)
-            self.put(&[0x48, 0x85, 0xFF, 0x74, 0x0E]);
+        if let Some(returns) = nil {
+            // test 受け手, 受け手 ; jz 後ろ (送る部分は 14 バイト)
+            let receiver = match returns {
+                Returns::Registers => 0xFF,
+                Returns::Memory => 0xF6,
+            };
+            self.put(&[0x48, 0x85, receiver, 0x74, 0x0E]);
         }
         self.put(&body.bytes);
-        if nil {
+        match nil {
             // xor eax, eax ; xor edx, edx ; xorps xmm0, xmm0 ; xorps xmm1, xmm1 ; ret
-            self.put(&[0x31, 0xC0, 0x31, 0xD2, 0x0F, 0x57, 0xC0, 0x0F, 0x57, 0xC9, 0xC3]);
+            Some(Returns::Registers) => self.put(&[0x31, 0xC0, 0x31, 0xD2, 0x0F, 0x57, 0xC0, 0x0F, 0x57, 0xC9, 0xC3]),
+            // mov rax, rdi ; ret
+            Some(Returns::Memory) => self.put(&[0x48, 0x89, 0xF8, 0xC3]),
+            None => {}
         }
         at
     }

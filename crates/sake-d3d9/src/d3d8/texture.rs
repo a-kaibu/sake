@@ -29,7 +29,7 @@ pub(super) struct Texture {
     pub(super) memory: Option<Va>,
     /// 使う最も細かい段。
     pub(super) lod: u32,
-    /// SYSTEMMEM の平らなテクスチャの、書き換えた所。
+    /// SYSTEMMEM (UpdateTexture が写す) と MANAGED (描画の写しへ送る) の、面ごとの書き換えた所。
     pub(super) dirty: Vec<Dirty<Area>>,
     /// 渡した段の面と立体の段。
     pub(super) handed: BTreeMap<usize, u32>,

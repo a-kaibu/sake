@@ -32,6 +32,7 @@ mod contents;
 mod counter;
 mod directory;
 mod epoll;
+mod held;
 mod interest;
 mod linux;
 mod lock;
@@ -73,6 +74,7 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use held::Holding;
 pub use terminal::{Aim, Claim, Claimant, Ending, Handover, Raise, Raised};
 pub use crate::epoll::{Happening, Stirred, Watch, Watchable};
 pub use crate::refusal::{Answer, Case, Failure, Refusal};
@@ -111,7 +113,7 @@ pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketRow, Stat, outside
 pub use crate::descriptors::Unnamed;
 pub use crate::mapped::Mapped;
 pub use crate::owner::{Ownership, owned};
-pub use crate::tree::{Fixed, MountList, Told};
+pub use crate::tree::{Fixed, IdFile, MountList, Told};
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};
 
@@ -148,7 +150,7 @@ impl<S: Store> Files<S> {
     pub fn new(rules: Rules, start: Start, store: S) -> Files<S> {
         let mut tree = Tree::new(start.root, start.mode, start.now, start.process);
         tree.hold(Tree::ROOT);
-        Files { rules, own: Own { identity: start.identity, mask: start.mask, terminal: None, size_limit: u64::MAX }, others: BTreeMap::new(), departed: BTreeMap::new(), tree, table: Table::new(start.descriptors), store: Kept::new(store) }
+        Files { rules, own: Own { identity: start.identity, mask: start.mask, terminal: None, overridden: None, size_limit: u64::MAX }, others: BTreeMap::new(), departed: BTreeMap::new(), tree, table: Table::new(start.descriptors), store: Kept::new(store) }
     }
 
     /// この後の操作の時刻を決める。

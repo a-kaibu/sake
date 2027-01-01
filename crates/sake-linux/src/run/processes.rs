@@ -1,5 +1,7 @@
 //! 答えを返し、プロセスを作り、手放す。
 
+use sake_linux_core::userns::table::Credentials;
+use crate::disk::Entry;
 use sake_linux_core::ipc::shm::Visit;
 use crate::mman::Layout;
 use super::table;
@@ -102,7 +104,11 @@ impl<M: Machine> Processes<M> {
                 }
                 let mut child = Strand { placed, own, signals: parent.signals.forked(), lease };
                 Self::adopt(&parent.own, spawn, &mut child, &mut state.handlers);
-                disk.fork(sake_files::Process(pid)).map_err(broken)?;
+                disk.fork(parent.process.number(), pid).map_err(broken)?;
+                let ids = child.own.credentials();
+                let own = Credentials { user: ids.user, group: ids.group };
+                // (呼び出しの側で確かめた後なので、断られるのは内部の食い違い)
+                disk.enter(pid, own, spawn.entering).map_err(unentered)?;
                 self.tasks.insert(pid, Slot::Live(Box::new(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) })));
             }
         }
@@ -227,5 +233,13 @@ impl<M: Machine> Processes<M> {
             memories.spaces.of(space).close_sparse(sake_process::space::Object::Segment(segment))?;
         }
         Ok(())
+    }
+}
+
+/// 作った子が名前空間に入れないことは、呼び出しの側で確かめた後なので内部の食い違い。
+const fn unentered(entry: Entry) -> End {
+    match entry {
+        Entry::Refused(_) => state("名前空間に入れない"),
+        Entry::Files(refused) => broken(refused),
     }
 }

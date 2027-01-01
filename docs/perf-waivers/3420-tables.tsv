@@ -1,0 +1,40 @@
+# シナリオ	数の名前	増え幅	理由
+# 起点 a28f1c66 との比較で、PR 3521 の直しの後もまだ 105 % と認めた幅を超える分。
+empty.baseline	instructions	60000	PR 3389 (つなぎの表を 16,384 欄) と PR 3420 (速い経路の表を 16,384 項目) で、起動のときに表を用意する命令が増えた (V8 の実行時間を縮めるための大きさ。docs/measurements.md)
+allocloop.1x.optimizing	instructions	100000	PR 3389 (つなぎの表を 16,384 欄) と PR 3420 (速い経路の表を 16,384 項目) で、起動のときに表を用意する命令が増えた (V8 の実行時間を縮めるための大きさ。docs/measurements.md)
+apiloop.1x.optimizing	instructions	320000	PR 3389 (つなぎの表を 16,384 欄) と PR 3420 (速い経路の表を 16,384 項目) で、起動のときに表を用意する命令が増えた (V8 の実行時間を縮めるための大きさ。docs/measurements.md)
+apiloop.2x.optimizing	instructions	310000	PR 3389 (つなぎの表を 16,384 欄) と PR 3420 (速い経路の表を 16,384 項目) で、起動のときに表を用意する命令が増えた (V8 の実行時間を縮めるための大きさ。docs/measurements.md)
+gateloop.1x.optimizing	instructions	200000	PR 3389 (つなぎの表を 16,384 欄) と PR 3420 (速い経路の表を 16,384 項目) で、起動のときに表を用意する命令が増えた (V8 の実行時間を縮めるための大きさ。docs/measurements.md)
+gateloop.2x.optimizing	instructions	170000	PR 3389 (つなぎの表を 16,384 欄) と PR 3420 (速い経路の表を 16,384 項目) で、起動のときに表を用意する命令が増えた (V8 の実行時間を縮めるための大きさ。docs/measurements.md)
+rewriteloop.1x.optimizing	instructions	150000	PR 3389 (つなぎの表を 16,384 欄) と PR 3420 (速い経路の表を 16,384 項目) で、起動のときに表を用意する命令が増えた (V8 の実行時間を縮めるための大きさ。docs/measurements.md)
+rewriteloop.2x.optimizing	instructions	100000	PR 3389 (つなぎの表を 16,384 欄) と PR 3420 (速い経路の表を 16,384 項目) で、起動のときに表を用意する命令が増えた (V8 の実行時間を縮めるための大きさ。docs/measurements.md)
+allocloop.1x.optimizing	jit.wasm_bytes	16	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+allocloop.2x.optimizing	jit.wasm_bytes	16	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+apiloop.1x.optimizing	jit.wasm_bytes	13	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+apiloop.2x.optimizing	jit.wasm_bytes	13	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+audio.optimizing	jit.wasm_bytes	222	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+codegen.epilogue	wasm.bytes	2	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+codegen.load-store	wasm.bytes	3	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+codegen.partial	wasm.bytes	1	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+codegen.prologue	wasm.bytes	2	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+codegen.sse-move	wasm.bytes	2	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+compute.baseline	jit.wasm_bytes	256	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+ddraw.optimizing	jit.wasm_bytes	649	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+empty.baseline	jit.wasm_bytes	3	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+frame.optimizing	jit.wasm_bytes	564	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+gateloop.1x.optimizing	jit.wasm_bytes	9	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+gateloop.2x.optimizing	jit.wasm_bytes	9	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+gui.optimizing	jit.wasm_bytes	577	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+headless.baseline	jit.wasm_bytes	360	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+headless.optimizing	jit.wasm_bytes	87	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+headless.optimizing.chunk16	jit.wasm_bytes	87	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+input.optimizing	jit.wasm_bytes	838	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+peekloop.1x.optimizing	jit.wasm_bytes	24	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+peekloop.2x.optimizing	jit.wasm_bytes	24	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+ramloop.1x.baseline	jit.wasm_bytes	7	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+ramloop.2x.baseline	jit.wasm_bytes	7	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+rewriteloop.1x.optimizing	jit.wasm_bytes	12	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+rewriteloop.2x.optimizing	jit.wasm_bytes	12	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+window.optimizing	jit.wasm_bytes	424	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+writeloop.1x.optimizing	jit.wasm_bytes	25	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
+writeloop.2x.optimizing	jit.wasm_bytes	25	PR 3420 (速い経路の表を 16,384 項目に) で番地の欄を選ぶ定数が長くなった分と、PR 3469 の CF をその場で作る式の分
