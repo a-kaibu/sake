@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/dlglist.golden): 見出しは一覧の子で、LVS_NOCOLUMNHEADER の一覧にもある。列の幅を替えると、一覧は
 //! 親へ見出しからの HDN_ITEMCHANGINGW と HDN_ITEMCHANGEDW を WM_NOTIFY で送る。
 
+use sake_user32_core::answered::Expect;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
@@ -168,7 +169,7 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Reply, End> {
     let (_, painted) = crate::derived::paint::begin(ctx, header)?;
     let mut steps = super::paint::framing(ctx, header)?;
     steps.extend(painted);
-    let ask = Send { hwnd: list, message: crate::defproc::WM_NOTIFY, wparam: Param::Value(0), lparam: Param::ListPrepaint(header), check: seq::Check::Equals(0) };
+    let ask = Send { hwnd: list, message: crate::defproc::WM_NOTIFY, wparam: Param::Value(0), lparam: Param::ListPrepaint(header), check: seq::Check::Expect(Expect::Equals(0)) };
     steps.extend([Step::Send(ask), then(list, Act::DrawHeader(header.0))]);
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, seq::Done::Value(0))

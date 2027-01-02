@@ -3,6 +3,7 @@
 //! Windows の quartz は、映す先のウィンドウの子として、自分のスレッドに枠の無いウィンドウを作り、再生する間そこへ絵を
 //! 描く。壊すときに親の活性とフォーカスが一度映すウィンドウへ移って戻る (Windows 実機 guest/mcivideo.golden)。
 
+use sake_user32_core::answered::Expect;
 use crate::seq::Words;
 use std::rc::Rc;
 
@@ -199,7 +200,7 @@ fn handover(parent: Hwnd, screen: Hwnd, owner: u32) -> Vec<Step> {
     vec![
         Step::Effect(Effect::Partner(Some(screen))),
         Step::Effect(Effect::Deactivate),
-        Step::Send(Send { hwnd: parent, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(screen.0), check: Check::ZeroUnsupported }),
+        Step::Send(Send { hwnd: parent, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(screen.0), check: Check::Expect(Expect::Activation) }),
         values(WM_ACTIVATE, 0, screen.0),
         values(WM_ACTIVATEAPP, 0, owner),
         Step::Unfocus,

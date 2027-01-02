@@ -1,5 +1,6 @@
 //! ダイアログを終える EndDialog の送りの列の運び方と、そのダイアログの状態。処理は [`sake_user32_core::dialog::end`]。
 
+use sake_user32_core::answered::Expect;
 use sake::win::step::MessageAnswer;
 use crate::defproc::WM_ERASEBKGND;
 use crate::input::WM_NCACTIVATE;
@@ -120,7 +121,7 @@ pub(super) fn step(act: Act) -> Step {
         Act::Disable(hwnd) => Step::Effect(Effect::Disabled { hwnd, disabled: true }),
         Act::Default { hwnd, default } => Step::Effect(Effect::Default { hwnd, default }),
         Act::Invalidate(hwnd) => Step::Effect(Effect::Invalidate(hwnd)),
-        Act::Yield { from, to } => Step::Send(Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::ZeroUnsupported }),
+        Act::Yield { from, to } => Step::Send(Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::Expect(Expect::Activation) }),
     }
 }
 

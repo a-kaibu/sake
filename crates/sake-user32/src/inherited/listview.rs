@@ -9,6 +9,7 @@
 //! - LVN_INSERTITEM の欄は番号だけ。状態を持たせて足すと、CHANGING と CHANGED を INSERTITEM の前に送る。
 //! - LVM_DELETEALLITEMS と破棄は LVN_DELETEALLITEMS を送り、親が 0 を返せば終わりの項目から順に LVN_DELETEITEM を送る。
 
+use sake_user32_core::answered::Expect;
 use sake_user32_core::listview::column::{LVS_EDITLABELS, LVS_NOCOLUMNHEADER, LVS_SHAREIMAGELISTS, without_options};
 use crate::api::WS_VISIBLE;
 use crate::defproc::{WM_ERASEBKGND, WM_NCPAINT};
@@ -281,7 +282,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
         header::lay_out(ctx, hwnd)?;
     }
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
-    let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });
+    let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Equals(0)) });
     seq::answering(ctx, vec![ask, then(hwnd, Act::Format), state, Step::Succeed], 0)
 }
 

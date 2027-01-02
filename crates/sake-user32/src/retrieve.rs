@@ -8,6 +8,7 @@
 //! 変える (Windows 実機: guest/input.golden)。
 
 pub use sake_user32_core::dispatching::WM_PAINT;
+use sake_user32_core::answered::Expect;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::cases::User32Case;
@@ -446,7 +447,7 @@ fn press_steps(user: &User, entry: &Queued, hit: Hit) -> Result<Vec<Step>, End> 
     let root = user.root(hwnd).ok_or(missing())?;
     let mut steps = vec![Step::Succeed];
     steps.extend(press::steps(user, hwnd, entry.message.message, entry.message.pt)?);
-    steps.push(Step::Send(Send { hwnd, message: WM_MOUSEACTIVATE, wparam: Param::Value(root.0), lparam: Param::Value(pointed(entry, hit)), check: Check::Equals(MA_ACTIVATE) }));
+    steps.push(Step::Send(Send { hwnd, message: WM_MOUSEACTIVATE, wparam: Param::Value(root.0), lparam: Param::Value(pointed(entry, hit)), check: Check::Expect(Expect::Equals(MA_ACTIVATE)) }));
     Ok(steps)
 }
 

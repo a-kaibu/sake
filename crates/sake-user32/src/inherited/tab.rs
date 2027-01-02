@@ -7,6 +7,7 @@
 //! - TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
 //! - TCM_ADJUSTRECT は、左右と下を 4、上を見出しの行の高さ (tmHeight + 9) だけ縮める。
 
+use sake_user32_core::answered::Expect;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -199,7 +200,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::new(themed, owner_drawn.then(owner::Owner::default))));
-    let ask = |message, wparam, lparam, answer| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Equals(answer) });
+    let ask = |message, wparam, lparam, answer| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Expect(Expect::Equals(answer)) });
     // comctl32 のタブは作成で WS_CLIPSIBLINGS を足す (guest/sheetinit.golden のシートのタブ)。
     let clipped = style | WS_CLIPSIBLINGS;
     // 自分で描くタブは TCS_HOTTRACK を足さない (guest/tabown.golden の style)。

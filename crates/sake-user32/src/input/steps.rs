@@ -1,5 +1,6 @@
 //! ウィンドウを活性・非活性にするときに送る段。
 
+use sake_user32_core::answered::Expect;
 use sake_user32_core::control::calc::size_word;
 use sake_user32_core::shapes::xywh;
 use crate::seq::Words;
@@ -106,7 +107,7 @@ pub(crate) fn activated_steps(hwnd: Hwnd, place: Place, focused: Focused) -> [St
 /// - 後: WM_NCACTIVATE (0。扱わなければ終わる)・WM_ACTIVATE (非活性) の段 @test(sake::guests zorder::the_default_host_matches_windows) @test(sake::guests msgbox::the_default_host_matches_windows)
 pub(crate) const fn handed_over(previous: Hwnd) -> [Step; 2] {
     [
-        Step::Send(Send { hwnd: previous, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported }),
+        Step::Send(Send { hwnd: previous, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Activation) }),
         Step::Send(Send { hwnd: previous, message: WM_ACTIVATE, wparam: Param::Inactive(previous), lparam: Param::Value(0), check: Check::Nothing }),
     ]
 }
@@ -118,7 +119,7 @@ pub(crate) const fn handed_over(previous: Hwnd) -> [Step; 2] {
 #[must_use]
 pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
     vec![
-        Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported }),
+        Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Activation) }),
         Step::Send(Send { hwnd, message: WM_ACTIVATE, wparam: Param::Inactive(hwnd), lparam: Param::Value(0), check: Check::Nothing }),
         Step::Send(Send::values(hwnd, Words { message: WM_ACTIVATEAPP, wparam: 0, lparam: next_thread })),
         Step::Unfocus,

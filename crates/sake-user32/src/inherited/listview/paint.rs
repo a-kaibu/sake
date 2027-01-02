@@ -1,5 +1,6 @@
 //! 画面に出した一覧の描画: 背景を塗り、親に NM_CUSTOMDRAW を送る (Windows 実機 guest/listshow.golden)。
 
+use sake_user32_core::answered::Expect;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
@@ -65,11 +66,11 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
     steps.extend(framing(ctx, hwnd)?);
     steps.extend(painted);
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let prepaint = Send { hwnd: Hwnd(list.parent), message: crate::defproc::WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::ListPrepaint(hwnd), check: Check::Equals(0) };
+    let prepaint = Send { hwnd: Hwnd(list.parent), message: crate::defproc::WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::ListPrepaint(hwnd), check: Check::Expect(Expect::Equals(0)) };
     steps.push(Step::Send(prepaint));
     if list.rows.is_empty() && !list.asked_empty {
         list.asked_empty = true;
-        steps.push(notify(list, hwnd, Note::EmptyText, Check::Equals(0)));
+        steps.push(notify(list, hwnd, Note::EmptyText, Check::Expect(Expect::Equals(0))));
     }
     steps.extend(cells);
     steps.push(Step::Effect(Effect::Validate(hwnd)));

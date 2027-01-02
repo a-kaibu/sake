@@ -13,6 +13,7 @@ mod asks;
 #[cfg(test)]
 mod tests;
 
+use sake_user32_core::answered::Expect;
 use sake_user32_core::showwindow::{SW_SHOW, SW_MINIMIZE, SW_SHOWMINNOACTIVE, SW_RESTORE};
 use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
@@ -210,7 +211,7 @@ pub(crate) fn restore(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd
     };
     let [changing, calc, changed] = moved_steps(hwnd, normal, restore_flags(order));
     let mut steps = vec![
-        Step::Send(Send { hwnd, message: WM_QUERYOPEN, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Opens }),
+        Step::Send(Send { hwnd, message: WM_QUERYOPEN, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Opening) }),
         Step::Effect(Effect::Unpark(hwnd)),
         changing,
         calc,

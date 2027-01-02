@@ -11,6 +11,7 @@
 //!   並びが整っているので form への WM_WINDOWPOSCHANGING だけで、最後のエラーも変えない。
 //! - 活性でないものを SetWindowPos で前へ出すと、前へ出す WM_WINDOWPOSCHANGING の列の後に、上の活性の移りの列を送る。
 
+use sake_user32_core::answered::Expect;
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
@@ -132,7 +133,7 @@ pub(super) fn paint_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
 /// - 後: WM_NCACTIVATE (0。0 の答えは扱わない) と WM_ACTIVATE (0) @test(sake::guests wizshow::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Hwnd, Hwnd) -> [Step; 2])]
 pub(super) const fn yield_steps(from: Hwnd, to: Hwnd) -> [Step; 2] {
-    let send = Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::ZeroUnsupported };
+    let send = Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::Expect(Expect::Activation) };
     [Step::Send(send), Step::Send(Send::values(from, Words { message: WM_ACTIVATE, wparam: 0, lparam: to.0 }))]
 }
 

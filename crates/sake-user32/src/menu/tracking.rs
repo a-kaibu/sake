@@ -8,6 +8,7 @@
 //!
 //! ポップアップの絵はまだ Windows と同じ画素で描けないので、[`PopupMenus::Undrawn`] の実行でだけ開く。
 
+use sake_user32_core::answered::Expect;
 use crate::seq::Words;
 use sake_user32_core::insets::placed;
 use std::collections::VecDeque;
@@ -317,7 +318,7 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<R
                 let mut send = Send::values(owner, Words { message: told.message, wparam: told.wparam, lparam: told.lparam });
                 if matches!(effect, Effect::MenuChar { .. }) {
                     // WM_MENUCHAR の 0 (MNC_IGNORE) でない答えは測っていない。
-                    send.check = seq::Check::Equals(0);
+                    send.check = seq::Check::Expect(Expect::Equals(0));
                 }
                 return seq::run(ctx, thread, vec![Step::Send(send)], Done::Menu);
             }
