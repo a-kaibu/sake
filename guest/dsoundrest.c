@@ -76,7 +76,7 @@ static void waveformat(BYTE *wfx, DWORD rate, DWORD channels, DWORD bits) {
 /* DSBUFFERDESC (大きさ size、旗 flags、バイト bytes、形式 wfx、3D の算法 alg) で作る。 */
 static void *make(void *ds, const char *name, DWORD size, DWORD flags, DWORD bytes, BYTE *wfx, const GUID *alg) {
     BYTE desc[0x24];
-    void *buf = NULL;
+    void *buf = (void *)0x1111;
     DWORD i;
     HRESULT hr;
     for (i = 0; i < sizeof desc; i++) {
@@ -94,6 +94,10 @@ static void *make(void *ds, const char *name, DWORD size, DWORD flags, DWORD byt
     }
     hr = ((CSB)(*(void ***)ds)[3])(ds, desc, &buf, NULL);
     pair(name, hr, buf);
+    if (hr < 0) {
+        line("  out", (DWORD)buf);
+        buf = NULL;
+    }
     return buf;
 }
 
@@ -159,12 +163,13 @@ static const GUID IID_DS8 = {0xc50a7e93, 0xf395, 0x4834, {0x9e, 0xf6, 0x7f, 0xa9
 static const GUID IID_DSB = {0x279afa85, 0x4981, 0x11ce, {0xa5, 0x21, 0x00, 0x20, 0xaf, 0x0b, 0xe5, 0x60}};
 static const GUID IID_DSB8 = {0x6825a449, 0x7524, 0x4d82, {0x92, 0x0f, 0x50, 0xe3, 0x6a, 0xb3, 0xab, 0x1e}};
 
-static void query_row(void *object, const char *name, const GUID *iid) {
+static void query_row(void *object, const char *name, const GUID *iid, void *main) {
     void *got = NULL;
     HRESULT hr = ((QIFN)(*(void ***)object)[0])(object, iid, &got);
     pair(name, hr, got);
     if (got != NULL) {
         line("  same", got == object);
+        line("  main", got == main);
         release(got);
     }
 }
@@ -181,6 +186,25 @@ static void bit_rows(void *ds) {
             buffer = make(ds, "  create", 0x24, BITS[i] | primary, primary ? 0 : 8192, primary ? NULL : wfx, NULL);
             if (buffer != NULL) {
                 caps_row(buffer, "  caps");
+                release(buffer);
+            }
+        }
+    }
+}
+
+static void effect_rows(void *ds) {
+    static const DWORD FLAGS[] = {0x200, 0x204, 0x208, 0x210, 0x2000};
+    static const DWORD SIZES[] = {100, 6614, 6615, 6616};
+    BYTE wfx[18];
+    DWORD i, j;
+    waveformat(wfx, 22050, 1, 16);
+    for (i = 0; i < 5; i++) {
+        for (j = 0; j < 4; j++) {
+            void *buffer;
+            line("effects", FLAGS[i]);
+            line("  bytes", SIZES[j]);
+            buffer = make(ds, "  create", 0x24, FLAGS[i], SIZES[j], wfx, NULL);
+            if (buffer != NULL) {
                 release(buffer);
             }
         }
@@ -228,18 +252,18 @@ static void queries(void *ds, void *primary, void *second) {
     void *face = NULL;
     void *buffer_face = NULL;
     line("face", (DWORD)((QIFN)(*(void ***)ds)[0])(ds, &IID_UNKNOWN, &face));
-    query_row(face, "face-ds", &IID_DS);
-    query_row(face, "face-ds8", &IID_DS8);
-    query_row(face, "face-unknown", &IID_UNKNOWN);
-    query_row(face, "face-buffer", &IID_DSB);
+    query_row(face, "face-ds", &IID_DS, ds);
+    query_row(face, "face-ds8", &IID_DS8, ds);
+    query_row(face, "face-unknown", &IID_UNKNOWN, ds);
+    query_row(face, "face-buffer", &IID_DSB, ds);
     release(face);
     line("second-face", (DWORD)((QIFN)(*(void ***)second)[0])(second, &IID_UNKNOWN, &buffer_face));
-    query_row(buffer_face, "second-face-dsb", &IID_DSB);
-    query_row(buffer_face, "second-face-dsb8", &IID_DSB8);
+    query_row(buffer_face, "second-face-dsb", &IID_DSB, second);
+    query_row(buffer_face, "second-face-dsb8", &IID_DSB8, second);
     release(buffer_face);
-    query_row(primary, "primary-dsb", &IID_DSB);
-    query_row(primary, "primary-dsb8", &IID_DSB8);
-    query_row(primary, "primary-unknown", &IID_UNKNOWN);
+    query_row(primary, "primary-dsb", &IID_DSB, primary);
+    query_row(primary, "primary-dsb8", &IID_DSB8, primary);
+    query_row(primary, "primary-unknown", &IID_UNKNOWN, primary);
 }
 
 static void orphan(void *ds, HWND window) {
@@ -298,6 +322,7 @@ void entry(void) {
         line("level", (DWORD)((COOP)(*(void ***)ds)[6])(ds, window, 2));
         bit_rows(ds);
         size_rows(ds);
+        effect_rows(ds);
         waveformat(wfx, 22050, 1, 16);
         primary = make(ds, "primary", 0x24, 1, 0, NULL, NULL);
         second = make(ds, "second", 0x24, 0, 8192, wfx, NULL);
