@@ -42,7 +42,7 @@ proptest! {
             }
             Ok(Step::Ask(Wanted::Before { .. }, _)) => prop_assert!(position > 0 && length > 0),
             Ok(Step::Ask(Wanted::Text { .. }, _)) => prop_assert!(position == 0 && length > 0),
-            Ok(Step::Ask(Wanted::Set { .. }, _)) => return Err(TestCaseError::fail("渡し手を呼ぶ前に受け手を呼んだ")),
+            Ok(Step::Ask(Wanted::Script { .. } | Wanted::Set { .. }, _)) => return Err(TestCaseError::fail("渡し手を呼ぶ前に受け手を呼んだ")),
         }
     }
 

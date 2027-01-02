@@ -16,6 +16,7 @@ use crate::unknown::Owners;
 use crate::unknown::ids::Class;
 
 pub mod points;
+pub mod script;
 #[cfg(test)]
 mod tests;
 
@@ -40,6 +41,17 @@ pub enum Wanted {
         source: u32,
         /// 位置。
         position: u32,
+    },
+    /// 受け手の SetScriptAnalysis。
+    Script {
+        /// 受け手。
+        sink: u32,
+        /// 区切りの初めの位置。
+        position: u32,
+        /// 区切りの長さ。
+        length: u32,
+        /// DWRITE_SCRIPT_ANALYSIS の 8 バイト。
+        analysis: [u8; 8],
     },
     /// 受け手の SetLineBreakpoints。
     Set {
