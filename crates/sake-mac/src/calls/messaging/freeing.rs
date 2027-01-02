@@ -12,6 +12,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// `at` のオブジェクトを返す。
     pub(super) fn free_object(&mut self, messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
         messaging.strings.remove(&at);
+        let (buffer, owned) = messaging.held.forget(at);
+        for object in owned {
+            messaging.objects.autorelease(object);
+        }
+        if let Some(buffer) = buffer
+            && !self.libc.heap.release(buffer)
+        {
+            return Err(Stop::End(crate::end::state("データのメモリが確保の帳簿に無い")));
+        }
         messaging.values.forget(at, &mut messaging.objects);
         if let Some(app) = &mut messaging.app {
             app.forget(at)?;
