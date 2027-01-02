@@ -15,7 +15,7 @@ typedef HRESULT(WINAPI *ANALYZEFN)(void *self, void *source, DWORD position, DWO
 
 static void *analyzer;
 static unsigned char got[70000];
-static DWORD got_position, got_length, sets;
+static DWORD sets;
 static HRESULT sink_failing;
 static BOOL sink_shown;
 
@@ -42,8 +42,6 @@ static HRESULT WINAPI sink_breaks(void *self, DWORD position, DWORD length, cons
     DWORD i;
     (void)self;
     sets++;
-    got_position = position;
-    got_length = length;
     for (i = 0; i < length && position + i < sizeof got; i++) {
         got[position + i] = breaks_[i];
     }
@@ -62,7 +60,6 @@ static HRESULT analyze(const WCHAR *string, DWORD total, DWORD position, DWORD l
     source_length = total;
     source_locale = (const WCHAR *)L"en-us";
     sets = 0;
-    got_length = 0;
     for (i = 0; i < position + length && i < sizeof got; i++) {
         got[i] = 0xEE;
     }
