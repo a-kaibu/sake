@@ -33,8 +33,6 @@ mod macos {
     const EPOCH: i64 = 1_000_000_000;
     /// 穴のあるファイルの塊の列。
     const SPACE: &str = include_str!("macos/space.txt");
-    /// 列挙の列のうち、ASCII でない名前に当たるものの数。
-    const NAMES_UNMEASURED: usize = 44;
     /// ディレクトリの列挙の列。
     const LISTS: &str = include_str!("macos/lists.txt");
 
@@ -58,40 +56,37 @@ mod macos {
     /// 全ての列の全ての操作に macOS と同じに答え、どの操作の後でも内部の表が合っている。
     #[test]
     fn every_case_answers_as_macos_did() {
-        assert_eq!(compare(&SUITES), (14_509, 0, Vec::new()));
+        assert_eq!(compare(&SUITES), (14_509, Vec::new()));
     }
 
-    /// ディレクトリの列挙の順・位置・終わりは macOS と同じ。ASCII でない名前の列は、比べ方を確かめていないので、そこで止める。
+    /// ディレクトリの列挙の順・位置・終わりは macOS と同じ。ASCII でない名前の列も含む。
     #[test]
     fn every_listing_is_as_on_macos() {
-        assert_eq!(compare(&[LISTS]), (247, NAMES_UNMEASURED, Vec::new()));
+        assert_eq!(compare(&[LISTS]), (247, Vec::new()));
     }
 
     /// 四つの時刻は macOS と同じ。
     #[test]
     fn every_time_is_as_on_macos() {
-        assert_eq!(compare(&[TIMES]), (1730, 0, Vec::new()));
+        assert_eq!(compare(&[TIMES]), (1730, Vec::new()));
     }
 
     /// ファイルの取る場所は macOS と同じ。
     #[test]
     fn every_file_takes_room_as_on_macos() {
-        assert_eq!(compare(&[SPACE]), (89, 0, Vec::new()));
+        assert_eq!(compare(&[SPACE]), (89, Vec::new()));
     }
 
     /// 列の数と、macOS と違う答え。
-    fn compare(suites: &[&str]) -> (usize, usize, Vec<String>) {
-        let (mut cases, mut stopped) = (0_usize, 0_usize);
+    fn compare(suites: &[&str]) -> (usize, Vec<String>) {
+        let mut cases = 0_usize;
         let mut wrong = Vec::new();
         for suite in suites {
-            let (mut files, mut case, mut ended, mut ticks, mut calls) = (system(room()), "", false, 0_i64, 0_u32);
+            let (mut files, mut case, mut ticks, mut calls) = (system(room()), "", 0_i64, 0_u32);
             for line in suite.lines() {
                 if let Some(name) = line.strip_prefix("case ") {
-                    (files, case, ended, ticks, calls) = (system(room()), name, false, 0, 0);
+                    (files, case, ticks, calls) = (system(room()), name, 0, 0);
                     cases = cases.checked_add(1).unwrap();
-                    continue;
-                }
-                if ended {
                     continue;
                 }
                 let (operation, expected) = line.split_once(" = ").unwrap();
@@ -104,10 +99,6 @@ mod macos {
                 files.set_now(Time { seconds: EPOCH.saturating_add(ticks), nanos: calls });
                 let words: Vec<&str> = operation.split_ascii_whitespace().collect();
                 let answer = match call(&mut files, &words, EPOCH.saturating_add(ticks)) {
-                    Err(Failure::Unmeasured(sake_files::Case::NameBytes)) => {
-                        (ended, stopped) = (true, stopped.saturating_add(1));
-                        continue;
-                    }
                     Ok(answer) => answer,
                     Err(Failure::Refused(refusal)) => format!("errno {}", errno(refusal)),
                     // (知らない fcntl の命令は、置き場所が ENOTTY で断る。番号は OS の層が持つ)
@@ -123,7 +114,7 @@ mod macos {
             }
         }
         wrong.truncate(20);
-        (cases, stopped, wrong)
+        (cases, wrong)
     }
 
 }

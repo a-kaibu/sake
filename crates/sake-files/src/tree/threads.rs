@@ -67,7 +67,7 @@ impl Tree {
             let name = match part {
                 Part::Named(name) => name,
                 Part::Here => continue,
-                Part::Up | Part::Long => return Err(Failure::Broken("木の中の名前でない")),
+                Part::Up | Part::Long | Part::Unusable => return Err(Failure::Broken("木の中の名前でない")),
             };
             let Some(next) = self.directory(at)?.entry(&name) else { return Ok(None) };
             at = next;
