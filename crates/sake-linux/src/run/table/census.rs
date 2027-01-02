@@ -1,5 +1,6 @@
 //! 表の全体を数え、並べる。
 
+use sake_linux_core::seccomp::Confinement;
 use sake_linux_core::userns::Global;
 use sake_linux_core::groups::Waiter;
 use sake_linux_core::jobcontrol::Asked;
@@ -75,6 +76,11 @@ impl<C> Table<C> {
             }
         }
         None
+    }
+
+    /// 番号 `listener` の通知の記述子の濾過を持つ、終わっていないスレッドがあるか。
+    pub(in crate::run) fn holds_listener(&self, listener: u64) -> bool {
+        self.0.values().filter_map(Slot::entries).flat_map(BTreeMap::values).any(|entry| matches!(&entry.strand.own.confinement, Confinement::Filtered(filters) if filters.holds(listener)))
     }
 
     /// 全てのプロセス (終わって受け取られていないものも) の、グループの判断に要るものを `members` に足す。

@@ -2,13 +2,17 @@
 
 use crate::thread::Departure;
 use sake_core::host::{Clock, Console, Control};
+use sake_mem::guest::len64;
 use sake_files::store::Store;
 use sake_files::Told;
+use crate::abi::Abi;
 use crate::calls::timer::{moment, ringing};
-use crate::calls::{self, Kind, Interruption, Request, Service, Sharing};
+use crate::calls::{self, Kind, Interruption, Request, SchedulerCall, Service, Sharing};
 use crate::disk::Disk;
 use sake_linux_core::system::Passed;
 use crate::groups;
+use sake_linux_core::affinity;
+use sake_linux_core::{ioprio::{self, IoPriority}, priority::{self, Niceness, Which}};
 use crate::end::{End, Unsupported, state};
 use crate::input::Input;
 use crate::machine::Machine;
@@ -17,7 +21,8 @@ use crate::errno::Errno;
 use super::joining;
 use super::options::{Options, clocks, Memories, Step};
 use crate::run::table::{Pending, Task};
-use super::{Processes, failure, broken};
+use super::scheduling::{Asked, Setting, named_user, PRIO_USER, IOPRIO_WHO_USER};
+use super::{Processes, confined::Admitted, failure, broken};
 
 impl<M: Machine> Processes<M> {
     /// `task` のシステムコール `request` を処理する。`resumed` は、待っていた呼び出しを続けるときの、待った理由。
@@ -27,10 +32,10 @@ impl<M: Machine> Processes<M> {
     /// - 後: 呼び出しの結果に従う、次の一歩 @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
     pub(super) fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
-        // (seccomp の縛りは、呼び出しを始めるときに一度だけ調べる。番号は restart_syscall に置き替える前のもの)
-        if resumed.is_none() && let Some(step) = Self::confined(memories, task, &request)? {
-            return Ok(step);
-        }
+        let resumed = match self.admitted(memories, task, disk, (request, resumed))? {
+            Admitted::Goes(goes) => goes,
+            Admitted::Stops(step) => return Ok(step),
+        };
         // (追われて中断した時間の待ちは、restart_syscall で元の呼び出しを続ける)
         let (request, resumed) = match (request.number, task.own.resumable) {
             (number, Some((original, waits))) if number == M::RESTART_CALL => (original, Some(waits)),
@@ -66,7 +71,7 @@ impl<M: Machine> Processes<M> {
         self.recount(task);
         let user = task.own.user();
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
-            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, others, sole, renamed: &mut None }.call(&request)?,
+            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole, renamed: &mut None }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
@@ -140,8 +145,12 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
+            calls::Outcome::Inject(injecting) => {
+                let value = self.inject(disk, injecting)?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::Confine(confining) => {
-                let value = self.confine(task, confining);
+                let value = self.confine(task, disk, confining)?;
                 return Self::answer(memories, task, value);
             }
             calls::Outcome::Trace(asked) => match self.ptrace(memories, task, asked, &disk.users)? {
@@ -169,7 +178,7 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = memories.of(task.placed.process)?;
-                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, others, sole, renamed: &mut None }.interrupted(&request)?;
+                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole, renamed: &mut None }.interrupted(&request)?;
                 if task.own.trace.is_some() && otherwise == Interruption::Sleeping {
                     task.own.resumable = Some((request, waits));
                 }
@@ -177,5 +186,109 @@ impl<M: Machine> Processes<M> {
             }
         };
         Ok(Step::Over(end))
+    }
+
+    /// `task` の順番と CPU の呼び出しを行い、戻す答えを返す。
+    ///
+    /// # 契約
+    /// - 後: 実行の外のプロセス (番号 1 と始めの親) も指せる @test(processes_behave_like_linux)
+    /// - 後: nice 値は写したプロセスと実行し直したプロセスに引き継ぎ、大きいほど順番が短い @test(processes_behave_like_linux)
+    /// - 失敗: 変えうる self, task — 結果を一部書いた後で断る
+    pub(super) fn scheduler<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, disk: &Disk<S>, (wanted, call): (SchedulerCall, u32)) -> Result<u64, End> {
+        let caller = task.process.holder(task.thread, &task.own);
+        Ok(match wanted {
+            SchedulerCall::Priority { which, who } => match Which::numbered(priority::Named { which, who: named_user(disk, task.process.number(), which == PRIO_USER, who) }, &caller) {
+                Ok(which) => match priority::strongest(&self.holders(task), which) {
+                    Ok(value) => value,
+                    Err(errno) => failure(errno),
+                },
+                Err(errno) => failure(errno),
+            },
+            SchedulerCall::SetPriority { which, who, value } => match Which::numbered(priority::Named { which, who: named_user(disk, task.process.number(), which == PRIO_USER, who) }, &caller) {
+                Ok(which) => {
+                    let niceness = Niceness::clamped(value);
+                    let (changed, answer) = priority::change(&self.holders(task), caller.user, which, niceness);
+                    for thread in changed {
+                        if let Some((held, _)) = self.standing(task, thread) {
+                            *held = niceness;
+                        }
+                    }
+                    match answer {
+                        Ok(()) => 0,
+                        Err(errno) => failure(errno),
+                    }
+                }
+                Err(errno) => failure(errno),
+            },
+            SchedulerCall::IoPriority { which, who } => match ioprio::whom(priority::Named { which, who: named_user(disk, task.process.number(), which == IOPRIO_WHO_USER, who) }, &caller).and_then(|which| ioprio::reported(&self.holders(task), which)) {
+                Ok(value) => value.into(),
+                Err(errno) => failure(errno),
+            },
+            // (値を確かめてから、相手を探す)
+            SchedulerCall::SetIoPriority { which, who, value } => match IoPriority::parsed(value, caller.user == 0).and_then(|wanted| Ok((wanted, ioprio::whom(priority::Named { which, who: named_user(disk, task.process.number(), which == IOPRIO_WHO_USER, who) }, &caller)?))) {
+                Ok((wanted, which)) => {
+                    let (changed, answer) = ioprio::assigned(&self.holders(task), caller.user, which);
+                    for thread in changed {
+                        if let Some((_, held)) = self.standing(task, thread) {
+                            *held = wanted;
+                        }
+                    }
+                    match answer {
+                        Ok(()) => 0,
+                        Err(errno) => failure(errno),
+                    }
+                }
+                Err(errno) => failure(errno),
+            },
+            SchedulerCall::Policy { query, first, second, third } => self.scheduling_policy(memories, task, Asked { query, first, second, third, call })?,
+            SchedulerCall::Attributes(wanted) => self.scheduling_attributes(memories, task, wanted)?,
+            SchedulerCall::SetAttributes { process, at, flags } => self.set_attributes(memories, task, Setting { process, at, flags, call })?,
+            // (持ち分を使い切ったことにして、待っている相手に順番を譲る)
+            SchedulerCall::Yield => {
+                self.used = u64::MAX;
+                0
+            }
+            SchedulerCall::Affinity { process, length, at } => {
+                let wide = match M::ABI {
+                    Abi::I386 => false,
+                    Abi::Arm64 | Abi::X64 => true,
+                };
+                match affinity::told(length, wide) {
+                    Ok(mask) => {
+                        if process != 0 && self.holders(task).iter().all(|holder| holder.process != process) {
+                            failure(Errno::NoProcess)
+                        } else {
+                            let mut memory = memories.of(task.placed.process)?;
+                            if M::ABI.reaches(at, len64(mask.len())) && memory.copy_out(at, mask)? == mask.len() { len64(mask.len()) } else { failure(Errno::BadAddress) }
+                        }
+                    }
+                    Err(errno) => failure(errno),
+                }
+            }
+            SchedulerCall::SetAffinity { process, length, at } => {
+                // (CPU の集まりは 8 バイトまでを読む)
+                let mut mask = [0; 8];
+                let length = match usize::try_from(length) {
+                    Ok(length) => length.min(mask.len()),
+                    // (番地の幅に収まらない長さは、CPU の集まりより長い)
+                    Err(std::num::TryFromIntError { .. }) => mask.len(),
+                };
+                let read = mask.get_mut(..length).ok_or(state("CPU の集まりの長さ"))?;
+                let mut memory = memories.of(task.placed.process)?;
+                if !M::ABI.reaches(at, len64(length)) || memory.copy_in(at, read)? != length {
+                    return Ok(failure(Errno::BadAddress));
+                }
+                let holders = self.holders(task);
+                let target = holders.iter().find(|holder| holder.process == if process == 0 { caller.process } else { process });
+                match target {
+                    None => failure(Errno::NoProcess),
+                    Some(holder) if caller.user != 0 && caller.user != holder.user => failure(Errno::NotPermitted),
+                    Some(_) => match affinity::accepted(&mask) {
+                        Ok(()) => 0,
+                        Err(errno) => failure(errno),
+                    },
+                }
+            }
+        })
     }
 }

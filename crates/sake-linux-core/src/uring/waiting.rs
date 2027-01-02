@@ -1,7 +1,7 @@
 //! 一つの輪の、使えるのを待っている要求の並び。
 
 use super::completion::{Completion, MORE};
-use super::poll::{Poll, Woke};
+use super::poll::{Poll, Then, Woke};
 
 /// 一つの輪の、使えるのを待っている要求。出した順に持つ。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -44,12 +44,10 @@ impl Polls {
         }
     }
 
-    /// 要求を入れ替える (移し終えた長さを覚える)。並びは変えない。
-    pub fn advance(&mut self, at: &Poll, done: u32) {
-        if let Some(poll) = self.0.iter_mut().find(|poll| *poll == at)
-            && let Some(then) = &mut poll.then
-        {
-            then.done = done;
+    /// 後で行う操作を入れ替える (移し終えた長さと、選んだ長さを覚える)。並びは変えない。
+    pub fn advance(&mut self, at: &Poll, next: Then) {
+        if let Some(poll) = self.0.iter_mut().find(|poll| *poll == at) {
+            poll.then = Some(next);
         }
     }
 

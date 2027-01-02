@@ -1,13 +1,9 @@
 //! `sched_getattr`・`sched_setattr` のゲストのメモリとの受け渡し。判断は [`sched_attr`]。
 
-use sake_files::store::Store;
-use sake_linux_core::affinity;
-use sake_linux_core::ioprio::{self, IoPriority};
-use sake_linux_core::priority::{self, Niceness, Which};
 use sake_linux_core::userns::Global;
-use sake_num::{Absent, OrAbsent as _};
-use crate::calls::SchedulerCall;
+use sake_files::store::Store;
 use crate::disk::Disk;
+use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::sched_attr::{self, Attributes, Declined, Reading, SIZE_FIELD};
 use sake_linux_core::sched_policy::{self, Query, Users, Wanted};
 use kome::ProcessId;
@@ -165,120 +161,14 @@ impl<M: Machine> Processes<M> {
     }
 }
 
-impl<M: Machine> Processes<M> {
-    /// `task` の順番と CPU の呼び出しを行い、戻す答えを返す。
-    ///
-    /// # 契約
-    /// - 後: 実行の外のプロセス (番号 1 と始めの親) も指せる @test(processes_behave_like_linux)
-    /// - 後: nice 値は写したプロセスと実行し直したプロセスに引き継ぎ、大きいほど順番が短い @test(processes_behave_like_linux)
-    /// - 失敗: 変えうる self, task — 結果を一部書いた後で断る
-    pub(super) fn scheduler<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, disk: &Disk<S>, (wanted, call): (SchedulerCall, u32)) -> Result<u64, End> {
-        let caller = task.process.holder(task.thread, &task.own);
-        Ok(match wanted {
-            SchedulerCall::Priority { which, who } => match Which::numbered(priority::Named { which, who: named_user(disk, task.process.number(), which == PRIO_USER, who) }, &caller) {
-                Ok(which) => match priority::strongest(&self.holders(task), which) {
-                    Ok(value) => value,
-                    Err(errno) => failure(errno),
-                },
-                Err(errno) => failure(errno),
-            },
-            SchedulerCall::SetPriority { which, who, value } => match Which::numbered(priority::Named { which, who: named_user(disk, task.process.number(), which == PRIO_USER, who) }, &caller) {
-                Ok(which) => {
-                    let niceness = Niceness::clamped(value);
-                    let (changed, answer) = priority::change(&self.holders(task), caller.user, which, niceness);
-                    for thread in changed {
-                        if let Some((held, _)) = self.standing(task, thread) {
-                            *held = niceness;
-                        }
-                    }
-                    match answer {
-                        Ok(()) => 0,
-                        Err(errno) => failure(errno),
-                    }
-                }
-                Err(errno) => failure(errno),
-            },
-            SchedulerCall::IoPriority { which, who } => match ioprio::whom(priority::Named { which, who: named_user(disk, task.process.number(), which == IOPRIO_WHO_USER, who) }, &caller).and_then(|which| ioprio::reported(&self.holders(task), which)) {
-                Ok(value) => value.into(),
-                Err(errno) => failure(errno),
-            },
-            // (値を確かめてから、相手を探す)
-            SchedulerCall::SetIoPriority { which, who, value } => match IoPriority::parsed(value, caller.user == 0).and_then(|wanted| Ok((wanted, ioprio::whom(priority::Named { which, who: named_user(disk, task.process.number(), which == IOPRIO_WHO_USER, who) }, &caller)?))) {
-                Ok((wanted, which)) => {
-                    let (changed, answer) = ioprio::assigned(&self.holders(task), caller.user, which);
-                    for thread in changed {
-                        if let Some((_, held)) = self.standing(task, thread) {
-                            *held = wanted;
-                        }
-                    }
-                    match answer {
-                        Ok(()) => 0,
-                        Err(errno) => failure(errno),
-                    }
-                }
-                Err(errno) => failure(errno),
-            },
-            SchedulerCall::Policy { query, first, second, third } => self.scheduling_policy(memories, task, Asked { query, first, second, third, call })?,
-            SchedulerCall::Attributes(wanted) => self.scheduling_attributes(memories, task, wanted)?,
-            SchedulerCall::SetAttributes { process, at, flags } => self.set_attributes(memories, task, Setting { process, at, flags, call })?,
-            // (持ち分を使い切ったことにして、待っている相手に順番を譲る)
-            SchedulerCall::Yield => {
-                self.used = u64::MAX;
-                0
-            }
-            SchedulerCall::Affinity { process, length, at } => {
-                let wide = match M::ABI {
-                    Abi::I386 => false,
-                    Abi::Arm64 | Abi::X64 => true,
-                };
-                match affinity::told(length, wide) {
-                    Ok(mask) => {
-                        if process != 0 && self.holders(task).iter().all(|holder| holder.process != process) {
-                            failure(Errno::NoProcess)
-                        } else {
-                            let mut memory = memories.of(task.placed.process)?;
-                            if M::ABI.reaches(at, len64(mask.len())) && memory.copy_out(at, mask)? == mask.len() { len64(mask.len()) } else { failure(Errno::BadAddress) }
-                        }
-                    }
-                    Err(errno) => failure(errno),
-                }
-            }
-            SchedulerCall::SetAffinity { process, length, at } => {
-                // (CPU の集まりは 8 バイトまでを読む)
-                let mut mask = [0; 8];
-                let length = match usize::try_from(length) {
-                    Ok(length) => length.min(mask.len()),
-                    // (番地の幅に収まらない長さは、CPU の集まりより長い)
-                    Err(std::num::TryFromIntError { .. }) => mask.len(),
-                };
-                let read = mask.get_mut(..length).ok_or(state("CPU の集まりの長さ"))?;
-                let mut memory = memories.of(task.placed.process)?;
-                if !M::ABI.reaches(at, len64(length)) || memory.copy_in(at, read)? != length {
-                    return Ok(failure(Errno::BadAddress));
-                }
-                let holders = self.holders(task);
-                let target = holders.iter().find(|holder| holder.process == if process == 0 { caller.process } else { process });
-                match target {
-                    None => failure(Errno::NoProcess),
-                    Some(holder) if caller.user != 0 && caller.user != holder.user => failure(Errno::NotPermitted),
-                    Some(_) => match affinity::accepted(&mask) {
-                        Ok(()) => 0,
-                        Err(errno) => failure(errno),
-                    },
-                }
-            }
-        })
-    }
-}
-
 /// `PRIO_USER`。
-const PRIO_USER: u32 = 2;
+pub(super) const PRIO_USER: u32 = 2;
 /// `IOPRIO_WHO_USER`。
-const IOPRIO_WHO_USER: u32 = 3;
+pub(super) const IOPRIO_WHO_USER: u32 = 3;
 
 /// `setpriority` などの相手の番号。利用者を指すなら、呼んだプロセス `process` の名前空間の番号を始めの番号にする
 /// (対応の無い番号は、どの利用者も指さない)。
-fn named_user<S: Store>(disk: &Disk<S>, process: u32, user: bool, who: u32) -> u32 {
+pub(super) fn named_user<S: Store>(disk: &Disk<S>, process: u32, user: bool, who: u32) -> u32 {
     if !user || who == 0 {
         return who;
     }

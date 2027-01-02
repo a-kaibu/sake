@@ -13,7 +13,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn ring_expect(&mut self, verdict: &Verdict) -> Result<Expect, Failure> {
         let Verdict::Perform { operation, .. } = *verdict else { return Ok(Expect::Success) };
         Ok(match operation {
-            Operation::Transfer { buffer: Buffer::One { length, .. } | Buffer::Fixed { length, .. } | Buffer::Pinned { length, .. }, .. } => Expect::Length(length.into()),
+            Operation::Transfer { buffer: Buffer::One { length, .. } | Buffer::Fixed { length, .. } | Buffer::Pinned { length, .. } | Buffer::Selected { length, .. }, .. } => Expect::Length(length.into()),
             Operation::Transfer { buffer: Buffer::Vector { address, count }, .. } => self.ring_total(address, count)?,
             Operation::Message { sending, descriptor, address, length, manner, .. } if manner.wait_all => match sending {
                 Sending::Send { .. } | Sending::Receive => Expect::Length(length.into()),
@@ -21,7 +21,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
             Operation::Sync { .. } => Expect::Sync,
             Operation::Timeout(request) => Expect::Timeout { expiry_succeeds: request.expiry_succeeds },
-            Operation::Message { .. } | Operation::Close { .. } | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => Expect::Success,
+            Operation::Message { .. } | Operation::Close { .. } | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => Expect::Success,
         })
     }
 

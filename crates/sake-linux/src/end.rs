@@ -84,6 +84,8 @@ pub enum Case {
     EndlessLock,
     /// 送り手の来ない伝文の受け取りか、空きのできない列への送り。
     EndlessMessage,
+    /// 通知を限りなく待つ。
+    EndlessNotification,
     /// ソケット、端末、`/proc`、他の epoll の見張りと、`EPOLLEXCLUSIVE`。
     Watching,
     /// 写しに渡さない指定、ファイルに穴を空ける指定、先にページを置く指定の madvise と、ファイルの内容に戻す `MADV_DONTNEED`。
@@ -134,8 +136,6 @@ pub enum Case {
     ChangeLimit,
     /// 名前の読み書きと権限の読み取りでない命令 (`prctl`)。
     ProcessControl,
-    /// 通知の記述子を作る濾過 (`SECCOMP_FILTER_FLAG_NEW_LISTENER`)。
-    SeccompListener,
     /// 届くはずの無いシグナルを、限りなく待つ。
     EndlessSignal,
     /// 区間の番地を入れたまま、やり直せる区間を届ける (`rseq`)。

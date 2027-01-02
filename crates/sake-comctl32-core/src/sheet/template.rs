@@ -213,6 +213,18 @@ pub const fn page_style(style: u32) -> u32 {
     style & !PAGE_REMOVED | PAGE_ADDED
 }
 
+/// WS_VISIBLE。
+const WS_VISIBLE: u32 = 0x1000_0000;
+
+/// モードレスのシートの枠のひな形の様式。WS_VISIBLE を外し、作った後に見せる。
+///
+/// # 契約
+/// - 後: WS_VISIBLE だけを外した様式 @proptest(a_modeless_frame_is_shown_later)
+#[must_use]
+pub const fn hidden_style(style: u32) -> u32 {
+    style & !WS_VISIBLE
+}
+
 /// ひな形の見出しを読むのに要る始めのバイト (DLGTEMPLATEEX の大きさの欄まで)。
 pub const HEAD_PREFIX: usize = 26;
 

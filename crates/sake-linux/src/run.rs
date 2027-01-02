@@ -58,6 +58,8 @@ mod scheduling;
 mod pick;
 mod described;
 mod raised;
+mod notifying;
+pub(crate) use self::notifying::{Awaiting, listening};
 mod peers;
 mod traced;
 pub(crate) mod ringing;
@@ -97,6 +99,8 @@ pub struct Processes<M: Machine> {
     /// ファイルを映す `MAP_SHARED` の内容。
     pages: crate::pagecache::PageCache,
     notify: calls::Notifiers,
+    /// seccomp の通知の列。
+    listeners: sake_linux_core::seccomp::Listeners,
     rings: calls::Rings,
     /// 次に進めるスレッドを選ぶ順。
     turns: Order,
@@ -212,7 +216,7 @@ impl<M: Machine> Processes<M> {
         process.started = host.now().nanos();
         let load = Load::new(process.started);
         let tasks = Table::of(first, process, Strand { placed, own, signals: Signals::default(), lease: Lease::Own });
-        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Ipc::default(), pages: crate::pagecache::PageCache::default(), notify: calls::Notifiers::default(), rings: calls::Rings::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), mourned: Vec::new(), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), ipc: Ipc::default(), pages: crate::pagecache::PageCache::default(), notify: calls::Notifiers::default(), rings: calls::Rings::default(), listeners: sake_linux_core::seccomp::Listeners::default(), turns: options.turns, serials: 1, seconds: 0, running: first, used: 0, first, outer: outer(contents.identity), outsiders: outsiders(contents.identity), mourned: Vec::new(), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
 
     /// 次の番地の使い方の通し番号。
