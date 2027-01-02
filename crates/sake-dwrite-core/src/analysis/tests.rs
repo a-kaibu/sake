@@ -12,7 +12,7 @@ use crate::layout::grips::Grip;
 use crate::unknown::ids::Class;
 use crate::unknown::{Owners, Table};
 
-struct Only;
+pub(super) struct Only;
 
 impl Table for Only {
     fn class(&self, ComObject(this): ComObject) -> Option<Class> {
@@ -24,7 +24,7 @@ impl Table for Only {
     }
 }
 
-fn owners<'a>(table: &'a mut Only, memory: &'a mut BTreeMap<u32, u8>) -> Owners<'a> {
+pub(super) fn owners<'a>(table: &'a mut Only, memory: &'a mut BTreeMap<u32, u8>) -> Owners<'a> {
     Owners { table, guest: Guest::new(memory, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
 }
 
@@ -42,7 +42,7 @@ proptest! {
             }
             Ok(Step::Ask(Wanted::Before { .. }, _)) => prop_assert!(position > 0 && length > 0),
             Ok(Step::Ask(Wanted::Text { .. }, _)) => prop_assert!(position == 0 && length > 0),
-            Ok(Step::Ask(Wanted::Set { .. }, _)) => return Err(TestCaseError::fail("渡し手を呼ぶ前に受け手を呼んだ")),
+            Ok(Step::Ask(Wanted::Script { .. } | Wanted::Set { .. }, _)) => return Err(TestCaseError::fail("渡し手を呼ぶ前に受け手を呼んだ")),
         }
     }
 

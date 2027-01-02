@@ -1167,3 +1167,11 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 - QueryFullProcessImageName は、大きさが道筋の長さ以下なら何も書かず ERROR_INSUFFICIENT_BUFFER。旗 1 は `\Device\` の形。
 - 版の比べの条件 0 は、major・minor・サービスパックの major では等しいかを比べ、ビルド番号とプラットフォームでは成り立たない。
   A と W は同じ答えで、A は構造の大きさの欄を見ない。
+
+## 数と通貨の書式 (guest/numfmt.golden)
+
+- 値は `-`、数字、`.`、数字の順で、どれも省ける。空や `-`、`.` だけは 0。ほかの文字は ERROR_INVALID_PARAMETER。
+- 小数は桁数へ四捨五入し、丸めて 0 なら符号を付けない。
+- `Grouping` は上の位の桁から組の大きさを並べた値で、最後が 0 なら最後の組を繰り返さない (100 は「123456,,7」)。
+- 表に無い正しい形の地域名は不変の地域の書式。名前の形でないものと番号の表に無い地域は ERROR_INVALID_PARAMETER。
+- A 版は地域の ANSI コードページで書き (ja-JP の ¥ は 0x5C)、足りなければ入る分を書いて ERROR_INSUFFICIENT_BUFFER。

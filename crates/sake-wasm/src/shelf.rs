@@ -15,9 +15,11 @@ use crate::links::{Chain, Claim};
 
 mod moves;
 mod parked;
+mod saved;
 mod stored;
-pub(crate) use self::parked::{Image, Kept, PAGE_LEN};
-pub(crate) use self::stored::Record;
+pub(crate) use self::parked::{Image, Kept};
+pub(crate) use self::saved::Keep;
+pub use self::saved::{Build, Refused};
 use self::parked::{Pages, Parked};
 use self::stored::Stored;
 
