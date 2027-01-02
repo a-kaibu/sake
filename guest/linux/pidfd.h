@@ -12,7 +12,7 @@ static void pidfd_polled(const char *name, sword fd, long milliseconds) {
         int fd;
         short events, returned;
     } asked = {(int)fd, 1, 0};
-#ifdef __aarch64__
+#ifndef __i386__
     long time[2] = {milliseconds / 1000, milliseconds % 1000 * 1000000};
     number(name, call5(CALL_PPOLL, (word)&asked, 1, (word)time, 0, 8));
 #else

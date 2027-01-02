@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_SEMGET = 190, CALL_SEMCTL = 191, CALL_SEMTIMEDOP = 192 };
+#elif defined(__x86_64__)
+enum { CALL_SEMGET = 64, CALL_SEMCTL = 66, CALL_SEMTIMEDOP = 220 };
 #else
 enum { CALL_SEMGET = 393, CALL_SEMCTL = 394, CALL_SEMTIMEDOP = 420 };
 #endif
@@ -16,6 +18,12 @@ struct set_state {
     unsigned short sequence, padding;
     unsigned long long unused[2];
     unsigned long long operated, changed, semaphores, unused_tail[2];
+#elif defined(__x86_64__)
+    // x86 の semid64_ds は、時刻の後にそれぞれ予備の欄がある。
+    unsigned int mode;
+    unsigned short sequence, padding;
+    unsigned long long unused[2];
+    unsigned long long operated, operated_unused, changed, changed_unused, semaphores, unused_tail[2];
 #else
     unsigned short mode, padding, sequence, padding2;
     unsigned int unused[2];
@@ -260,7 +268,7 @@ static void set_waits(void) {
     set_control(set, 0, IPC_REMOVE, 0);
 }
 
-#ifndef __aarch64__
+#ifdef __i386__
 // i386 の `ipc` にまとめた呼び出し。`semctl` の引数は、番地の指す先にある。
 static void set_old_calls(void) {
     static unsigned short state[22];
@@ -289,7 +297,7 @@ static void semaphores(void) {
     set_values();
     set_settings();
     set_waits();
-#ifndef __aarch64__
+#ifdef __i386__
     set_old_calls();
 #endif
 }
