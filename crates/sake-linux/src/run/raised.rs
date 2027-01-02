@@ -1,13 +1,15 @@
-//! 端末と、`O_ASYNC` の開いたものの起こしたシグナルを配る。
+//! 端末と、`O_ASYNC` の開いたものの起こしたシグナルの持ち主を決め、配る。
 
 use sake_files::store::Store;
 use sake_files::{Aim, Raise, Raised, Waking};
 use sake_linux_core::jobcontrol;
 
-use super::Processes;
+use super::{Processes, failure};
 use super::table::{self, Task};
 use crate::disk::Disk;
-use crate::end::Signal;
+use crate::end::{Case, Signal};
+use crate::errno::Errno;
+use crate::groups::Member;
 use crate::machine::Machine;
 use crate::signals::{Cause, Queue, Sent};
 
@@ -51,6 +53,22 @@ fn wanted(raise: Raise) -> Wanted {
 }
 
 impl<M: Machine> Processes<M> {
+    /// `fd` の開いたものの知らせの持ち主を `owner` にし、戻す答えを返す。
+    ///
+    /// # 契約
+    /// - 後: 居ないグループ・プロセスは ESRCH (番号 0 と 1 は通る) @test(asynchronous_signals_match_linux)
+    pub(super) fn own_signals<S: Store>(&self, task: &Task<M::Cpu>, disk: &mut Disk<S>, members: &[Member], fd: i32, owner: Aim, by: u32) -> Result<u64, Case> {
+        let known = match owner {
+            Aim::Group(group) => group == 0 || members.iter().any(|member| member.group == group),
+            Aim::Process(_) | Aim::Thread(_) => owner.number() <= 1 || [task.process.number(), task.thread].contains(&owner.number()) || self.tasks.process_of(owner.number()).is_some(),
+        };
+        if !known {
+            return Ok(failure(Errno::NoProcess));
+        }
+        disk.files.set_owner_of_signals(fd, owner, by).map_err(|_| Case::OtherProcess)?;
+        Ok(0)
+    }
+
     /// 起こしたシグナルを、相手のプロセスかスレッドに残す。`caller` は表から外れている呼んだプロセス。
     ///
     /// # 契約

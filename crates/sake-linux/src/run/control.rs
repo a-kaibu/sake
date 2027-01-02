@@ -151,17 +151,7 @@ impl<M: Machine> Processes<M> {
         let absent = failure(Errno::NoProcess);
         let seen = |global: u32| u64::from(self.pids.view(task.thread).shown(global).number());
         Ok(match wanted {
-            JobCall::Owner { fd, owner, by } => {
-                let known = match owner {
-                    sake_files::Aim::Group(group) => group == 0 || members.iter().any(|member| member.group == group),
-                    sake_files::Aim::Process(_) | sake_files::Aim::Thread(_) => owner.number() <= 1 || [caller, task.thread].contains(&owner.number()) || self.tasks.process_of(owner.number()).is_some(),
-                };
-                if !known {
-                    return Ok(absent);
-                }
-                disk.files.set_owner_of_signals(fd, owner, by).map_err(|_| Case::OtherProcess)?;
-                0
-            }
+            JobCall::Owner { fd, owner, by } => self.own_signals(task, disk, &members, fd, owner, by)?,
             JobCall::Group(process) => found(process)?.map(|member| seen(member.group)).absent(Absent::NotFound, absent),
             JobCall::Session(process) => found(process)?.map(|member| seen(member.session)).absent(Absent::NotFound, absent),
             JobCall::Join { process, group } => {
