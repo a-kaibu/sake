@@ -1,3 +1,4 @@
+use super::Shape;
 use proptest::prelude::*;
 use sake_winapi::guest::Va;
 
@@ -12,7 +13,7 @@ proptest! {
     fn a_byte_array_gives_back_its_contents(bytes in prop::collection::vec(any::<u8>(), 0..64), wide: bool) {
         let word = if wide { Word::Wide } else { Word::Narrow };
         let mut fake = Fake::new();
-        let made = make(Heap { machine: &mut fake, word }, &bytes).unwrap();
+        let made = make(Heap { machine: &mut fake, word }, Shape::Bytes, &bytes).unwrap();
         prop_assert_eq!(contents(Heap { machine: &mut fake, word }, Va::new(made)).unwrap(), bytes);
         let null = contents(Heap { machine: &mut fake, word }, Va::new(0));
         prop_assert!(null.is_err());

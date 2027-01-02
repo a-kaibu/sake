@@ -132,6 +132,26 @@ pub fn apart(heap: &mut Heap<'_>, vartype: u16, bounds: &[Bound]) -> Result<u32,
     Ok(0)
 }
 
+/// 型を持たない記述 (fFeatures は 0) で、要素 `element` バイトの一次元の範囲 `bound` の配列。SafeArrayAllocDescriptor と
+/// SafeArrayAllocData を続けたものと同じ。記述かデータが取れなければ 0。
+///
+/// # 契約
+/// - 後: 全ての要素が 0 の配列の番地 @test(a_byte_array_gives_back_its_contents)
+///
+/// # Errors
+///
+/// ヒープの覚えの失敗。
+pub(super) fn bare(heap: &mut Heap<'_>, element: u32, bound: Bound) -> Result<u32, Fail> {
+    let word = heap.word;
+    let machine = &mut *heap.machine;
+    let (made, array) = linear(machine, (Front { dims: 1, vartype: None, element, features: 0 }, 0), (bound, word))?;
+    if fill(machine, array, &[bound])? {
+        return Ok(made);
+    }
+    release(machine, made.wrapping_sub(HIDDEN))?;
+    Ok(0)
+}
+
 /// 型 `vartype` と、番地 `bounds` の `dims` 個の範囲 (左の次元から) の配列。`iid` は要素の IID の番地 (0 なら決まった IID)。
 fn create(heap: &mut Heap<'_>, (vartype, dims): (u16, u32), bounds: Va, iid: Va) -> Result<u32, Fail> {
     layout::element(vartype, heap.word).ok_or(Fail::Code(0))?;
@@ -147,15 +167,22 @@ fn create(heap: &mut Heap<'_>, (vartype, dims): (u16, u32), bounds: Va, iid: Va)
     Ok(made)
 }
 
+/// 後ろに `room` バイトを持つ一次元の記述を作り、範囲 `bound` を書く。取れなければ失敗。
+fn linear(machine: &mut dyn Blocks, (front, room): (Front, u32), (bound, word): (Bound, Word)) -> Result<(u32, Array), Fail> {
+    let made = descriptor(machine, front, (room, word))?.ok_or(Fail::Code(0))?;
+    let array = Array::read(&mut guest(machine), (Va::new(made), word), 0)?;
+    guest(machine).write(array.bounds(), &bound.to_bytes())?;
+    Ok((made, array))
+}
+
 /// 型 `vartype` の、下限 `low` で `count` 個の一次元の配列。
 fn vector(heap: &mut Heap<'_>, vartype: u16, bound: Bound) -> Result<u32, Fail> {
     let word = heap.word;
     let machine = &mut *heap.machine;
     let (element, features) = layout::element(vartype, word).ok_or(Fail::Code(0))?;
     let room = vector_room(element, bound, word).ok_or(Fail::Code(0))?;
-    let made = descriptor(machine, Front { dims: 1, vartype: Some(vartype), element, features: features | CREATE_VECTOR }, (room, word))?.ok_or(Fail::Code(0))?;
-    let array = Array::read(&mut guest(machine), (Va::new(made), word), 0)?;
-    guest(machine).write(array.bounds(), &bound.to_bytes())?;
+    let front = Front { dims: 1, vartype: Some(vartype), element, features: features | CREATE_VECTOR };
+    let (made, array) = linear(machine, (front, room), (bound, word))?;
     array.set_data(&mut guest(machine), after(made, vector_data(word)).get())?;
     Ok(made)
 }

@@ -21,7 +21,7 @@ use crate::input::Input;
 /// - 拒む: 直前の要求が無いか、見張りなら EINVAL
 /// - 後: 見張りは単独で鎖に残らない @test(uring::rings_guard_requests_with_link_timeouts_like_linux)
 pub(super) fn join(links: &mut Vec<Link>, mut link: Link) -> bool {
-    if let (Verdict::Perform { operation: Operation::LinkTimeout(request), user_data, quiet, .. }, Some(schedule)) = (link.verdict, link.schedule) {
+    if let (Verdict::Perform { operation: Operation::LinkTimeout(request), user_data, quiet, .. }, Some(schedule)) = (link.verdict, link.fetched.schedule) {
         if let Some(head) = links.last_mut()
             && head.guard.takes_guard()
         {

@@ -1,6 +1,8 @@
 //! 色の描く先。画素シェーダーの出力のレジスタと同じ番号の口に結び付いた面へ、同じ画素を一度に書く。
 
+use smallvec::SmallVec;
 use super::*;
+use super::super::wire::Cover;
 
 /// 色の描く先の一つと、そこへの書き方。
 #[derive(Debug, Save)]
@@ -78,6 +80,8 @@ impl Draw {
     pub fn covers(&self, plane: usize) -> bool {
         /// 確かめる三角形の番号の数の限り。
         const FEW: usize = 6;
+        /// 置き場を確保せずに持つ、塗る三角形の数 (2 つの三角形を切り分けた分)。
+        const FACES: usize = 14;
         let mut sharing = self.colors.iter().filter(|coloring| coloring.plane == plane);
         // 一つの中身を二つの口が分け持つと、一つの面を塗り替えても他の面の前の色が残る。
         let (Some(Coloring { register, surface, merge, .. }), None) = (sharing.next(), sharing.next()) else { return false };
@@ -86,14 +90,10 @@ impl Draw {
         if self.indices.len() > FEW || !merge.replaces() || !self.pixel.code.writes(*register) || self.pixel.code.discards || self.alpha_coverage || tested || *across != (0..surface.width) || *down != (0..surface.height) {
             return false;
         }
-        let mut spans = vec![Vec::new(); usize::from(surface.height)];
-        self.each(|face, _| {
-            for (spans, y) in spans.iter_mut().zip(0i64..) {
-                let span = face.outline.span(y, i64::from(surface.width));
-                spans.push((span.start, span.end));
-            }
-        });
-        spans.into_iter().all(|mut spans| {
+        let mut outlines: SmallVec<[Cover; FACES]> = SmallVec::new();
+        self.each(|face, _| outlines.push(face.outline));
+        (0..i64::from(surface.height)).all(|y| {
+            let mut spans: SmallVec<[(i64, i64); FACES]> = outlines.iter().map(|outline| outline.span(y, i64::from(surface.width))).map(|span| (span.start, span.end)).collect();
             spans.sort_unstable();
             // 左から続けて塗れた所の端。
             spans.into_iter().fold(0, |reached, (start, end)| if start <= reached { reached.max(end) } else { reached }) >= i64::from(surface.width)

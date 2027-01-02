@@ -37,7 +37,7 @@ mod dsound {
                     streams.get_mut(&stream.0).expect("再生前に開く").1 += bytes.len();
                 }
                 Sound::Music { stream, .. } => panic!("DirectSound は音楽のファイルを渡さない: {stream:?}"),
-                Sound::Volume { .. } | Sound::Loudness { .. } => panic!("音量を変えるゲストではない"),
+                Sound::Volume { .. } | Sound::Loudness { .. } | Sound::Midi { .. } | Sound::Gain { .. } => panic!("音量を変えるゲストではない"),
                 Sound::Speed { stream, .. } => panic!("速さを変えるゲストではない: {stream:?}"),
                 Sound::Close { stream } => {
                     let (rate, bytes) = streams.remove(&stream.0).expect("一度だけ閉じる");

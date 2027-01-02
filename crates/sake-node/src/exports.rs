@@ -14,7 +14,7 @@ use sake_drive::scenes::Scenes;
 use sake::run::{CodePage, ExeName, Executor, Library, MachineFont, Metered, Options, Outcome, Pause, Program, Reference, Screen, Slice, Speakers, Wait};
 use sake::session::{Advanced, Ended, Flow, Started};
 use sake_num::{Absent, OrAbsent as _};
-use sake_windows::{All, Session, run_program, run_with};
+use sake_windows::{All, Session, run_program};
 use sake_isa::Addr64;
 use sake_jit::WideJit;
 use sake_linux::abi::Abi;
@@ -45,6 +45,7 @@ mod measured;
 mod saving;
 use saving::Beside;
 mod tracing;
+mod program;
 mod unix;
 mod mounting;
 mod translations;
@@ -61,9 +62,9 @@ thread_local! {
     static HELPER_CALLS: Cell<u64> = const { Cell::new(0) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
-    /// 次の sake_run_mac か sake_run_linux の引数 (sake_arguments が置く)。
+    /// 次の sake_run_mac か sake_run_linux の引数、または Windows の実行の指定の語 (sake_arguments が置く)。
     static ARGUMENTS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
-    /// 次の sake_run_linux の標準入力 (sake_standard_input が置く)。
+    /// 次の sake_run_linux と Windows の実行の標準入力 (sake_standard_input が置く)。
     static STANDARD_INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_run_linux の環境変数 (0 で区切る。sake_environment が置く)。
     static ENVIRONMENT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };

@@ -25,6 +25,7 @@ pub mod folders;
 pub mod fullpath;
 pub mod heap;
 pub mod identity;
+pub mod inquiry;
 pub mod inifile;
 pub mod region;
 pub mod link;
@@ -159,7 +160,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &hfile::APIS,
     &identity::APIS,
     &inifile::APIS,
-    &region::APIS,
+    &region::APIS, &inquiry::APIS,
     &interlocked::APIS,
     &interlocked::slist::APIS,
     &language::APIS,

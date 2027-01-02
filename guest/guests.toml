@@ -1994,6 +1994,13 @@ codepage = 1252
 translated = "Western"
 
 [[guest]]
+name = "rtlcapture"
+about = "x86 の RtlCaptureContext が CONTEXT のどの欄を何で書くかのゲスト (`guest/rtlcapture.c`、ripgrep・Go・Firefox)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "calendar"
 about = "暦 (msvcrt の gmtime・localtime) のゲスト (`guest/calendar.c`)。"
 golden = true
@@ -3707,6 +3714,10 @@ name = "d3d9loop"
 about = "性能の契約の Direct3D 9 のゲスト (`guest/d3d9loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
+name = "d3d11loop"
+about = "性能の契約の Direct3D 11 のゲスト (`guest/d3d11loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
+
+[[guest]]
 name = "ddrawloop"
 about = "性能の契約の DirectDraw のゲスト (`guest/ddrawloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
@@ -4183,6 +4194,12 @@ codepage = 1252
 [[guest]]
 name = "region"
 about = "国と表示言語、GetTempPath2、パッケージ、DEP の方針を調べる関数のゲスト (`guest/region.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "procinfo"
+about = "自分のプロセスと機械を調べる関数のゲスト (`guest/procinfo.c`)。"
 golden = true
 codepage = 1252
 
@@ -6593,6 +6610,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "midiout"
+about = "winmm の midiOut のゲスト (`guest/midiout.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "playsound"
 about = "winmm の PlaySound と sndPlaySound のゲスト (`guest/playsound.c`、資源は `guest/playsound.rc`)。"
 golden = true
@@ -7673,6 +7697,11 @@ about = "選んだソース 825 個を翻訳する d3dcompiler_47.dll の D3DCom
 golden = true
 
 [[guest]]
+name = "d3dcasfloat"
+about = "asfloat の定数の D3DCompile の答えのゲスト (`guest/d3dcasfloat.c`)。"
+golden = true
+
+[[guest]]
 name = "d3dcfold"
 about = "定数をまとめる式の D3DCompile の答えのゲスト (`guest/d3dcfold.c`)。"
 golden = true
@@ -8313,6 +8342,13 @@ undrawn_menus = true
 [[guest]]
 name = "clipsib"
 about = "重なる子のウィンドウの WS_CLIPSIBLINGS を画素で比べるゲスト (`guest/clipsib.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "wrapalign"
+about = "幅で折り返して中央に寄せて字を描くゲスト (`guest/wrapalign.c`)。"
 golden = true
 codepage = 1252
 exit = 42
@@ -10787,6 +10823,17 @@ golden = true
 [[guest]]
 name = "x64wsaevent"
 about = "x64 の ws2_32 のイベントの関数のゲスト (`guest/x64wsaevent.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "wsaselect"
+about = "ws2_32 の WSAEventSelect・WSAEnumNetworkEvents のゲスト (`guest/wsaselect.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaselect"
+about = "x64 の ws2_32 の WSAEventSelect のゲスト (`guest/x64wsaselect.c`)。"
 golden = true
 machine = "x64"
 
@@ -17715,6 +17762,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "imageresload"
+about = "ImageList_LoadImageA と ImageList_LoadImageW を確かめるゲスト (`guest/imageresload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true
@@ -20766,6 +20819,20 @@ codepage = 1252
 [[guest]]
 name = "wicencpopt"
 about = "PNG と BMP の絵の設定で書き出すゲスト (`guest/wicencpopt.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicenctab"
+about = "JPEG の量子化の表とハフマン表の指定のゲスト (`guest/wicenctab.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicenchuf"
+about = "libjpeg の受けないハフマン表の絵のゲスト (`guest/wicenchuf.c`)。"
 golden = true
 exit = 42
 codepage = 1252

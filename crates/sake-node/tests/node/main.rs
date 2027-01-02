@@ -23,3 +23,5 @@ mod scenarios;
 mod scenes;
 #[cfg(test)]
 mod tracing;
+#[cfg(test)]
+mod running;

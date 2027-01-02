@@ -44,6 +44,8 @@ pub enum Expect {
     Success,
     /// 負の答えか、頼んだ長さと違う答え。
     Length(u64),
+    /// statx: 失敗でも後ろを取り消さない。
+    Never,
     /// fsync: 記述子が使えない (EBADF) ときだけ。同期できない種類の EINVAL は続ける。
     Sync,
     /// 時間切れ: 負の答え。時刻が来たことを成功にする指定なら ETIME は除く。
@@ -63,6 +65,7 @@ impl Expect {
         let is = |errno: Errno| result == errno.number().cast_signed().wrapping_neg();
         match self {
             Expect::Success => result < 0,
+            Expect::Never => false,
             Expect::Length(wanted) => u64::try_from(result) != Ok(wanted),
             Expect::Sync => is(Errno::BadDescriptor),
             Expect::Timeout { expiry_succeeds } => result < 0 && !(expiry_succeeds && is(Errno::Expired)),

@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 use sake_winapi::word::Word;
 
+use super::layout::variant;
 use super::*;
 use crate::encoder::Container;
 use crate::encoder::tests::{blank, lent};

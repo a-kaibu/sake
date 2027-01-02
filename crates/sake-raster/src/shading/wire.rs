@@ -10,6 +10,8 @@ use sake_save::Save;
 use super::math;
 use super::bias::Bias;
 use super::mesh::{self, Corner, Cull, Face, Facing, Point, Spot, Viewport};
+use smallvec::SmallVec;
+use super::mesh::Faces;
 use crate::drawing::{Outline, Plane};
 use crate::fixed3d::Line;
 use crate::single::trunc_i32;
@@ -185,14 +187,14 @@ pub(super) fn dot(at: &Corner<'_>, view: &Viewport, clips: bool, clockwise: bool
 /// # 契約
 /// - 拒む: 向きが `cull` か、位置が数でなければ空
 /// - 後: 冒頭の規則の線。手前と奥は `clips` のときだけ切る @test(sake::guests d3d11wire::the_default_host_matches_windows) @test(sake::guests d3d11wire2::the_default_host_matches_windows)
-pub(super) fn edges(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clips: bool) -> Vec<Face> {
+pub(super) fn edges(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clips: bool) -> Faces {
     let points = corners.each_ref().map(Point::of);
     if points.iter().flat_map(|point| point.depths).any(f32::is_nan) {
-        return Vec::new();
+        return Faces::new();
     }
     let sides = sides(clips);
     let [a, b, c] = points;
-    let cut: Vec<[Spot; 2]> = [[a.clone(), b.clone()], [b, c.clone()], [c, a]]
+    let cut: SmallVec<[[Spot; 2]; 3]> = [[a.clone(), b.clone()], [b, c.clone()], [c, a]]
         .into_iter()
         .filter_map(|ends| clipped(ends, sides.clone()))
         .map(|ends| ends.map(|point| Spot::of(&point, view)))
@@ -201,7 +203,7 @@ pub(super) fn edges(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clip
     let solid = mesh::faces(corners, view, Facing { cull: Cull::None, clips, bias: &Bias::default(), fill: FillMode::Solid });
     let clockwise = solid.first().is_some_and(|face| face.clockwise);
     if cull == (if clockwise { Cull::Clockwise } else { Cull::Counter }) {
-        return Vec::new();
+        return Faces::new();
     }
     cut.iter().filter_map(|[from, to]| stroke([from, to], clockwise)).collect()
 }

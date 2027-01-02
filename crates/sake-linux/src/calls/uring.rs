@@ -13,6 +13,7 @@ mod sensing;
 mod running;
 mod selecting;
 mod mapping;
+mod naming;
 mod register;
 mod registered;
 mod state;

@@ -65,6 +65,7 @@ mod namespaces;
 mod netlink;
 mod numbering;
 mod opening;
+use opening::Name;
 pub mod numbers;
 mod poll;
 mod privileged;

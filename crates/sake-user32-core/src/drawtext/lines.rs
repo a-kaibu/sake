@@ -27,9 +27,14 @@ pub struct Line {
     pub runs: Vec<Run>,
     /// 幅。
     pub width: i32,
+    /// 終わりの空白とタブを除いた幅。折り返した行を中央に寄せる位置はこの幅で決め、並びの終わりと改行の行は全体の幅にする (guest/wrapalign.golden)。
+    pub ink: i32,
     /// 下線。
     pub mark: Option<Underline>,
 }
+
+/// 空白。
+const SPACE: u16 = 0x20;
 
 /// 次の文字の下線の印の覚え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,6 +123,9 @@ impl Lines {
                 if self.marking == Marking::Next {
                     self.line.mark = Some(Underline { at: i64::from(from), width: i64::from(width) });
                     self.marking = Marking::Done;
+                }
+                if letter != SPACE {
+                    self.line.ink = self.line.width;
                 }
                 match self.line.runs.last_mut() {
                     Some(run) if self.open => run.letters.push(letter),

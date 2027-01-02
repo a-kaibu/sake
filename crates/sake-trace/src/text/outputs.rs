@@ -3,7 +3,7 @@
 //! | やり取り | 形 |
 //! | --- | --- |
 //! | frame | `frame <ウィンドウ> <左> <上> <幅> <高さ> <時刻> <画素のバイト数> <画素の SHA-256>` |
-//! | sound | `sound open <流れ> <周波数> <チャンネル数> <8・16・float32>`、`sound play <流れ> <時刻> <PCM のバイト数> <PCM の SHA-256>`、`sound music <流れ> <時刻> <始める所> <ファイルのバイト数> <ファイルの SHA-256>`、`sound speed <流れ> <単精度の速さのビット>`、`sound close <流れ>`、`sound volume <左> <右>` |
+//! | sound | `sound open <流れ> <周波数> <チャンネル数> <8・16・float32>`、`sound play <流れ> <時刻> <PCM のバイト数> <PCM の SHA-256>`、`sound music <流れ> <時刻> <始める所> <ファイルのバイト数> <ファイルの SHA-256>`、`sound midi <流れ> <時刻> <バイト数> <SHA-256>`、`sound gain <流れ> <左> <右>`、`sound speed <流れ> <単精度の速さのビット>`、`sound close <流れ>`、`sound volume <左> <右>` |
 //! | page | `page open <部品> <左> <上> <幅> <高さ> <shown か hidden>`、`page place ...` (同じ形)、`page load <部品> <時刻> <文書のバイト数> <文書の SHA-256>`、`page close <部品>` |
 
 use kome::Duration;
@@ -36,12 +36,14 @@ fn words(key: &FrameKey) -> String {
 /// 音の行 (`sound` の後ろ)。
 ///
 /// # 契約
-/// - 後: 音の種類 (open, play, music, speed, close, volume) と中身を空白で区切った語の列。`read_sound` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
+/// - 後: 音の種類 (open, play, music, midi, gain, speed, close, volume) と中身を空白で区切った語の列。`read_sound` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
 pub(super) fn sound(key: &SoundKey) -> String {
     match key {
         SoundKey::Open { stream, format } => format!("sound open {} {} {} {}", stream.0, format.rate, format.channels, sample_word(format.sample)),
         SoundKey::Play { stream, at, len, pcm } => format!("sound play {} {} {len} {}", stream.0, at.nanos(), hex(pcm)),
         SoundKey::Music { stream, at, from, len, file } => format!("sound music {} {} {} {len} {}", stream.0, at.nanos(), from.nanos(), hex(file)),
+        SoundKey::Midi { stream, at, len, message } => format!("sound midi {} {} {len} {}", stream.0, at.nanos(), hex(message)),
+        SoundKey::Gain { stream, left, right } => format!("sound gain {} {left} {right}", stream.0),
         SoundKey::Speed { stream, speed } => format!("sound speed {} {}", stream.0, speed.ratio().to_bits()),
         SoundKey::Close { stream } => format!("sound close {}", stream.0),
         SoundKey::Volume { left, right } => format!("sound volume {left} {right}"),
@@ -133,6 +135,8 @@ pub(super) fn read_sound(words: &mut Words<'_>) -> Result<SoundKey, ReplayError>
         }
         "play" => Ok(SoundKey::Play { stream: SoundStream(words.u32()?), at: words.instant()?, len: words.u64()?, pcm: words.digest()? }),
         "music" => Ok(SoundKey::Music { stream: SoundStream(words.u32()?), at: words.instant()?, from: Duration::from_nanos(words.u64()?), len: words.u64()?, file: words.digest()? }),
+        "midi" => Ok(SoundKey::Midi { stream: SoundStream(words.u32()?), at: words.instant()?, len: words.u64()?, message: words.digest()? }),
+        "gain" => Ok(SoundKey::Gain { stream: SoundStream(words.u32()?), left: words.u16()?, right: words.u16()? }),
         "speed" => {
             let stream = SoundStream(words.u32()?);
             let speed = SoundSpeed::new(f32::from_bits(words.u32()?)).ok_or(words.bad("有限の正の数でない速さ"))?;
@@ -141,7 +145,7 @@ pub(super) fn read_sound(words: &mut Words<'_>) -> Result<SoundKey, ReplayError>
         "close" => Ok(SoundKey::Close { stream: SoundStream(words.u32()?) }),
         "volume" => Ok(SoundKey::Volume { left: words.u16()?, right: words.u16()? }),
         "loudness" => Ok(SoundKey::Loudness { left: words.u32()?, right: words.u32()? }),
-        _ => Err(words.bad("open か play か music か speed か close か volume か loudness")),
+        _ => Err(words.bad("open か play か music か midi か gain か speed か close か volume か loudness")),
     }
 }
 
