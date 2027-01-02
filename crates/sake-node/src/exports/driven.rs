@@ -6,7 +6,7 @@ use super::program::Refusal;
 use super::unix::fresh;
 use super::*;
 
-/// 次の [`sake_run`] か [`sake_run_profiled`] の入力の台本の領域を `len` バイトにし、その先頭を返す (JavaScript が台本のファイルを書く)。
+/// 次の [`sake_run`]・[`sake_run_profiled`]・[`sake_record`](super::tracing::sake_record) の入力の台本の領域を `len` バイトにし、その先頭を返す (JavaScript が台本のファイルを書く)。
 ///
 /// # 契約
 /// - 後: 台本の領域を 0 の `len` バイトにし、その先頭を返す (次の実行が使って空にする) @test(a_script_on_the_virtual_clock_runs_on_node_as_on_the_native_host)
@@ -15,7 +15,7 @@ pub extern "C" fn sake_script(len: usize) -> *mut u8 {
     SCRIPT.with(|script| fresh(script, len))
 }
 
-/// 次の [`sake_run`] か [`sake_run_profiled`] の時計を仮想の時刻にする。
+/// 次の [`sake_run`]・[`sake_run_profiled`]・[`sake_record`](super::tracing::sake_record) の時計を仮想の時刻にする。
 ///
 /// # 契約
 /// - 後: 次の実行だけ、時刻は 0 から、した仕事と眠りでだけ進む @test(a_script_on_the_virtual_clock_runs_on_node_as_on_the_native_host)
