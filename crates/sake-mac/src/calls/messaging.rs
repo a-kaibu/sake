@@ -33,6 +33,7 @@ use crate::end::{self, Case, End, Name, Signal, Unsupported};
 const LONGEST: usize = 1024;
 
 /// 一つのプロセスの Objective-C のランタイムの状態。
+#[derive(Clone)]
 pub struct Messaging {
     runtime: Runtime,
     objects: Objects,
@@ -114,6 +115,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Err(Stop::Errno(_)) => Err(End::Unsupported(Unsupported::Use(number, Case::Heap))),
             // (`run` が操作を待つ。何も変えていないので、操作の後に同じ呼び出しを行う)
             Err(Stop::Wait) => Ok(Outcome::Wait),
+            Err(Stop::Blocked) => Ok(Outcome::Blocked),
+            Err(Stop::Sleeping(until)) => Ok(Outcome::Sleeping(until)),
         }
     }
 

@@ -20,7 +20,7 @@ const HOME: &str = "/Users/sake";
 
 
 /// パネルと道の、オブジェクトの状態。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Filings {
     /// パネルのオブジェクトから、設定と選んだもの。
     pub(super) panels: BTreeMap<u64, Filing>,

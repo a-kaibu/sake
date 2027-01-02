@@ -16,7 +16,7 @@ use crate::calls::{Service, Stop};
 use crate::end;
 
 /// 辞書の一組。鍵は文字列で、中身で比べる。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Entry {
     pub(super) key: u64,
     pub(super) units: Vec<u16>,
@@ -24,7 +24,7 @@ pub(super) struct Entry {
 }
 
 /// 一つの値の中身。持っているオブジェクトは、値を手放すときに手放す。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) enum Held {
     /// 並び。
     Array(Vec<u64>),
@@ -35,7 +35,7 @@ pub(super) enum Held {
 }
 
 /// 作った値。番地はオブジェクトの番地。
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Values {
     pub(super) held: BTreeMap<u64, Held>,
     /// 中身から外して、まだ手放していないオブジェクト。外した順。

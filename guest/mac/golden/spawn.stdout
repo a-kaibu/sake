@@ -1,0 +1,18 @@
+init 0 0
+add 0 0
+set 0 0 0
+spawned 0 1
+fed child argc=3 arg=one env=SAKE=1 parented=1
+echo reaped=1 status=700
+destroy 0 0
+child open5=1 open6=0
+inherit reaped=1 status=0
+abort reaped=1 status=6
+missing 2 -5
+forked child value=2 parented=1
+fork reaped=1 status=300
+value=1
+child open5=1 open6=0
+exec reaped=1 status=0
+noexec reaped=1 status=200
+childless -1 10
