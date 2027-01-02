@@ -20,6 +20,7 @@ static const char *one[2];
 static const WCHAR *wide_one[2];
 static unsigned char blob[70000];
 static const char *many[300];
+static WCHAR wider[40000];
 
 static void told(const char *label, DWORD ok) {
     DWORD error = GetLastError();
@@ -125,6 +126,22 @@ void entry(void) {
     longer[39999] = 0;
     one[0] = longer;
     report("chars_39999", log, 4, 1, 0, one, NULL);
+    longer[32766] = 0;
+    report("chars_32766", log, 4, 1, 0, one, NULL);
+    longer[32766] = 'x';
+    longer[32767] = 0;
+    report("chars_32767", log, 4, 1, 0, one, NULL);
+    for (i = 0; i < 39999; i++) {
+        wider[i] = 'x';
+    }
+    wide_one[0] = wider;
+    wider[32766] = 0;
+    SetLastError(MARK);
+    told("wide_32766", (DWORD)ReportEventW(log, 4, 0, 0x100, NULL, 1, 0, wide_one, NULL));
+    wider[32766] = 'x';
+    wider[32767] = 0;
+    SetLastError(MARK);
+    told("wide_32767", (DWORD)ReportEventW(log, 4, 0, 0x100, NULL, 1, 0, wide_one, NULL));
     one[0] = "sake probe";
     SetLastError(MARK);
     told("close", (DWORD)DeregisterEventSource(log));
