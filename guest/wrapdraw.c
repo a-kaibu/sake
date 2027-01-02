@@ -1,6 +1,6 @@
 /*
- * 幅で折り返して字を描く DrawTextA (user32)。Win16 の Castle of the Winds は、知らせの文を旗 0x50 (DT_EXPANDTABS | DT_WORDBREAK) で
- * 描く。
+ * 幅で折り返して字を描く DrawTextA (user32)。Win16 の Castle of the Winds は、知らせの文を旗 0x50 (DT_EXPANDTABS | DT_WORDBREAK) で、
+ * 町の話を旗 0x810 (DT_NOPREFIX | DT_WORDBREAK) で描く。
  *
  * 画面の DC の既定の書体 (System) で、白く塗った DIB の上に赤い字を描き、答えと長方形と最後のエラーと、画素を行ごとに色と続く数で書く
  * (前の行と同じなら =)。
@@ -150,6 +150,14 @@ void entry(void) {
     draw("measure40", SPELL, -1, 0x450u, 0, 0, 40, 112, 2);
     draw("breaks", "ab\r\n\r\ncd\r\n", -1, 0x50u, 2, 3, 122, 100, 2);
     draw("spaces", "  ab     cd   ", -1, 0x50u, 2, 3, 32, 100, 2);
+    draw("bare", MIXED, -1, 0x10u, 3, 2, 63, 110, 1);
+    draw("bare_noprefix", MIXED, -1, 0x810u, 3, 2, 63, 110, 2);
+    draw("bare_noclip", MIXED, -1, 0x910u, 5, 3, 85, 30, 1);
+    draw("bare_spell", SPELL, -1, 0x810u, 2, 3, 122, 100, 2);
+    draw("bare_story", "Ruins.  Grimly,\r\n\r\nThe farm.\r\n", -1, 0x810u, 2, 3, 122, 100, 2);
+    draw("bare_tabs", "ab\tcd\t\tef gh\t", -1, 0x810u, 2, 3, 122, 100, 2);
+    draw("bare_narrow", "ab\tcd ef\tgh", -1, 0x810u, 2, 3, 24, 100, 1);
+    draw("bare_head", "\tab cd", -1, 0x810u, 2, 3, 40, 100, 1);
     ReleaseDC(NULL, screen);
     put("wrapdraw: end\r\n");
     ExitProcess(42);

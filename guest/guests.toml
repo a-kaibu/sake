@@ -6281,6 +6281,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listcolumns"
+about = "SysListView32 の列を問うて消すのと、画面に出した一覧の列の入れ替えを問うゲスト (`guest/listcolumns.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listredraw"
 about = "画面に出した SysListView32 の WM_SETREDRAW で描き直しを止めて戻す動きを問うゲスト (`guest/listredraw.c`、7-Zip File Manager)。"
 golden = true
@@ -6765,6 +6771,11 @@ golden = true
 [[guest]]
 name = "d3d8shortproj"
 about = "成分の足りない座標の組を割る旗を測る Direct3D 8 のゲスト (`guest/d3d8shortproj.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8voldxt"
+about = "圧縮形式の体積テクスチャを測る Direct3D 8 のゲスト (`guest/d3d8voldxt.c`)。"
 golden = true
 
 [[guest]]
@@ -16084,6 +16095,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawcaption"
+about = "DrawFrameControl のキャプションのボタンを描くゲスト (`guest/drawcaption.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+codepage = 1252
+
+[[guest]]
 name = "drawmenu"
 about = "DrawFrameControl のメニューの印を描くゲスト (`guest/drawmenu.c`)。"
 golden = true
@@ -19497,6 +19516,14 @@ codepage = 1252
 [[guest]]
 name = "d3dxfxblock"
 about = "ID3DXEffect のパラメーターブロックのゲスト (`guest/d3dxfxblock.c`)。"
+golden = true
+behaviors = "none"
+safeseh = false
+codepage = 1252
+
+[[guest]]
+name = "d3dxfxlost"
+about = "ID3DXEffect の OnLostDevice のテクスチャのゲスト (`guest/d3dxfxlost.c`)。"
 golden = true
 behaviors = "none"
 safeseh = false

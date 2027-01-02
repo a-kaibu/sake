@@ -3,6 +3,7 @@
 use crate::userns::Global;
 use crate::errno::Errno;
 
+pub mod listing;
 pub mod msg;
 pub mod sem;
 pub mod shm;

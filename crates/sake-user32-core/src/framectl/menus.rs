@@ -1,6 +1,6 @@
 //! メニューの印の一辺ごとの絵 (一辺 1 から 22)。Windows 実機 guest/drawmenu.golden。`#` が黒い画素。
 
-use super::menu::Art;
+use super::art::Art;
 
 /// DFCS_MENUARROW の一辺ごとの印: 左端の列、上端の行 (どちらも正方形の左上から)、黒い画素の行。
 pub(super) const ARROW: [Art; 22] = [
