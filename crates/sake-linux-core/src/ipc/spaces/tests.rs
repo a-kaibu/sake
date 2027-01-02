@@ -25,7 +25,7 @@ proptest! {
         let mut spaces = Spaces::default();
         let outside = open(&mut spaces, 1, key);
         spaces.fork(Fork { parent: 1, child: 2 });
-        prop_assert!(spaces.create(2, Place::INITIAL).is_empty());
+        spaces.create(2, Place::INITIAL);
         prop_assert!(spaces.of(2).segments.is_empty());
         let inside = open(&mut spaces, 2, key);
         prop_assert_eq!(inside, outside);
@@ -36,7 +36,7 @@ proptest! {
     #[test]
     fn the_last_member_takes_the_segments(attached in any::<bool>()) {
         let mut spaces = Spaces::default();
-        prop_assert!(spaces.create(2, Place::INITIAL).is_empty());
+        spaces.create(2, Place::INITIAL);
         spaces.fork(Fork { parent: 2, child: 3 });
         let id = open(&mut spaces, 2, 7);
         let backing = spaces.of(2).segments.backing(id).unwrap();
@@ -44,8 +44,12 @@ proptest! {
             let opened = [(backing, Change { opened: 1, closed: 0 })];
             prop_assert!(spaces.settle(&opened, BY).is_empty());
         }
-        prop_assert!(spaces.leave(2).is_empty());
-        let gone = spaces.leave(3);
+        spaces.leave(2);
+        prop_assert!(!spaces.orphaned() && spaces.reap(&[]).is_empty());
+        spaces.leave(3);
+        prop_assert!(spaces.orphaned());
+        let gone = spaces.reap(&[]);
+        prop_assert!(!spaces.orphaned());
         if attached {
             prop_assert!(gone.is_empty());
             let closed = [(backing, Change { opened: 0, closed: 1 })];
@@ -56,9 +60,27 @@ proptest! {
     }
 
     #[test]
+    fn an_opened_space_outlives_its_members(opened: bool, key in 1_u32..) {
+        let mut spaces = Spaces::default();
+        spaces.create(2, Place::INITIAL);
+        let number = spaces.number(2).unwrap();
+        let id = open(&mut spaces, 2, key);
+        let backing = spaces.of(2).segments.backing(id).unwrap();
+        spaces.leave(2);
+        let held: &[u32] = if opened { &[number] } else { &[] };
+        prop_assert_eq!(spaces.reap(held), if opened { vec![] } else { vec![backing] });
+        spaces.join(3, Some(number));
+        // (開いている間は戻れて中のものがあり、消した名前空間には戻れない)
+        prop_assert_eq!(spaces.number(3), opened.then_some(number));
+        prop_assert_eq!(spaces.of(3).segments.count(), u64::from(opened));
+        spaces.join(3, None);
+        prop_assert_eq!(spaces.number(3), None);
+    }
+
+    #[test]
     fn a_renumbered_thread_keeps_its_space(former in 3_u32..100) {
         let mut spaces = Spaces::default();
-        prop_assert!(spaces.create(former, Place::INITIAL).is_empty());
+        spaces.create(former, Place::INITIAL);
         let number = spaces.number(former);
         spaces.renumber(Renumbering { from: former, to: 2 });
         prop_assert_eq!(spaces.number(2), number);
@@ -72,7 +94,7 @@ proptest! {
     fn waits_and_undos_are_dropped_in_every_space(inside in any::<bool>()) {
         let mut spaces = Spaces::default();
         if inside {
-            prop_assert!(spaces.create(2, Place::INITIAL).is_empty());
+            spaces.create(2, Place::INITIAL);
         }
         let id = spaces.of_mut(2).semaphores.open(Get { key: PRIVATE, flags: 0o600, most: 1 }, 1, CALLER, 1).unwrap();
         let member = sem::Member { set: id, number: 0 };

@@ -146,6 +146,7 @@ pub(super) const fn call(number: u32) -> Option<Call> {
         41 => Call::Privileged(Privileged::PivotRoot),
         51 => Call::Privileged(Privileged::ChangeRoot),
         97 => Call::Privileged(Privileged::Unshare),
+        268 => Call::SetNamespace,
         105 => Call::Privileged(Privileged::InitModule),
         106 => Call::Privileged(Privileged::DeleteModule),
         142 => Call::Privileged(Privileged::Reboot),

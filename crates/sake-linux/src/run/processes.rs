@@ -100,7 +100,7 @@ impl<M: Machine> Processes<M> {
                 disk.hosts.fork(Fork { parent: parent.thread, child: pid });
                 let who = Who { process: parent.process.number(), thread: pid };
                 disk.add_thread(who.process, pid).map_err(broken)?;
-                self.enter_spawned(memories, disk, who, &child, spawn.entering)?;
+                self.enter_spawned(disk, who, &child, spawn.entering)?;
                 self.tasks.join(parent.process.number(), pid, child);
             }
             Kind::Process { sharing, resets_handlers } => {
@@ -116,7 +116,7 @@ impl<M: Machine> Processes<M> {
                 Self::adopt(&parent.own, spawn, &mut child, &mut state.handlers);
                 disk.fork(Who { process: parent.process.number(), thread: parent.thread }, pid).map_err(broken)?;
                 self.ipc.fork(Fork { parent: parent.thread, child: pid });
-                self.enter_spawned(memories, disk, Who { process: pid, thread: pid }, &child, spawn.entering)?;
+                self.enter_spawned(disk, Who { process: pid, thread: pid }, &child, spawn.entering)?;
                 disk.settle_ipc(pid, &self.ipc).map_err(broken)?;
                 self.tasks.insert(pid, Slot::Live(Box::new(table::Process { state, threads: BTreeMap::from([(pid, table::Entry { strand: child, run: Run::Ready })]) })));
             }
@@ -125,14 +125,11 @@ impl<M: Machine> Processes<M> {
     }
 
     /// 作ったスレッド `child` を、旗の頼む新しい名前空間に入れる。
-    fn enter_spawned<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, who: Who, child: &Strand<M::Cpu>, entering: Entering) -> Result<(), End> {
+    fn enter_spawned<S: Store>(&mut self, disk: &mut Disk<S>, who: Who, child: &Strand<M::Cpu>, entering: Entering) -> Result<(), End> {
         let ids = child.own.credentials();
         let own = Credentials { user: ids.user, group: ids.group };
         // (呼び出しの側で確かめた後なので、断られるのは内部の食い違い)
-        for backing in disk.enter(who, own, entering, &mut self.ipc).map_err(unentered)? {
-            memories.spaces.discard_sparse(sake_process::space::Object::Segment(backing.0))?;
-        }
-        Ok(())
+        disk.enter(who, own, entering, &mut self.ipc).map_err(unentered)
     }
 
     /// 番号 `number` の指すプロセス。`task` は表から外れている呼んだスレッド。
@@ -181,9 +178,7 @@ impl<M: Machine> Processes<M> {
         }
         self.futexes.waiters.leave(thread);
         self.ipc.forget_waiting(thread);
-        for backing in self.ipc.leave(thread) {
-            memories.spaces.discard_sparse(sake_process::space::Object::Segment(backing.0))?;
-        }
+        self.ipc.leave(thread);
         // (待っていた親は、終わっていることもある)
         if let Lease::Waited { parent } = std::mem::replace(lease, Lease::Own)
             && let Some((waiting, run)) = self.tasks.take(parent)
