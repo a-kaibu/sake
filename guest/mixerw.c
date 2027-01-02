@@ -17,6 +17,16 @@ IMPORT UINT WINAPI mixerGetLineControlsW(HMIXER mixer, void *controls, DWORD fla
 IMPORT UINT WINAPI mixerGetControlDetailsW(HMIXER mixer, void *details, DWORD flags);
 IMPORT UINT WINAPI mixerGetID(HMIXER mixer, UINT *id, DWORD flags);
 
+typedef struct {
+    WORD tag, channels;
+    DWORD rate, bytes;
+    WORD align, bits, extra;
+} FORMAT;
+IMPORT UINT WINAPI waveOutOpen(HMIXER *handle, UINT device, const FORMAT *format, WORD_PTR callback, WORD_PTR instance, DWORD flags);
+IMPORT UINT WINAPI waveOutClose(HMIXER handle);
+IMPORT UINT WINAPI midiOutOpen(HMIXER *handle, UINT device, WORD_PTR callback, WORD_PTR instance, DWORD flags);
+IMPORT UINT WINAPI midiOutClose(HMIXER handle);
+
 #define MARK 1234u
 /* MIXERLINEW は 1 バイト詰めで、x64 では dwUser が 8 バイト。書かれた後は上の 4 バイトを抜いて 32 ビットと同じ並びにして読む。 */
 #ifdef _WIN64
@@ -228,6 +238,45 @@ static void get_id(const char *label, HMIXER object, DWORD flags, int null) {
     error_line();
 }
 
+/* 物の種類と、指すものの組。結果と番号だけを一行に並べる。 */
+static void ids(HMIXER mixer) {
+    static const DWORD flags[] = {0, 0x10000000u, 0x20000000u, 0x30000000u, 0x40000000u, 0x50000000u, 0x60000000u, 0x70000000u,
+        0x80000000u, 0x90000000u, 0xA0000000u, 0xB0000000u, 0xC0000000u, 0xD0000000u, 0xF0000000u, 1, 0x100u, 0x01000000u, 0x80000001u};
+    static const FORMAT format = {1, 1, 8000, 8000, 1, 8, 0};
+    HMIXER wave = NULL;
+    HMIXER midi = NULL;
+    HMIXER objects[7];
+    DWORD f;
+    DWORD o;
+    waveOutOpen(&wave, 0, &format, 0, 0, 0);
+    midiOutOpen(&midi, 0, 0, 0, 0);
+    objects[0] = (HMIXER)0;
+    objects[1] = (HMIXER)(WORD_PTR)1;
+    objects[2] = mixer;
+    objects[3] = (HMIXER)(WORD_PTR)0x1234;
+    objects[4] = wave;
+    objects[5] = midi;
+    objects[6] = (HMIXER)(WORD_PTR)0xFFFFFFFFu;
+    for (f = 0; f < sizeof flags / sizeof flags[0]; f++) {
+        for (o = 0; o < 7; o++) {
+            UINT id = 9;
+            UINT result;
+            SetLastError(MARK);
+            result = mixerGetID(objects[o], &id, flags[f]);
+            put_value("flags", flags[f]);
+            put_value(" object", o);
+            put_value(" result", result);
+            put_value(" id", id);
+            error_line();
+        }
+        SetLastError(MARK);
+        put_value("  null", mixerGetID((HMIXER)0, NULL, flags[f]));
+        error_line();
+    }
+    waveOutClose(wave);
+    midiOutClose(midi);
+}
+
 void entry(void) {
     HMIXER mixer = NULL;
     static DWORD line[LINE_WORDS];
@@ -283,6 +332,7 @@ void entry(void) {
     get_id("id.waveout", (HMIXER)0, 0x10000000u, 0);
     get_id("id.wavein", (HMIXER)0, 0x20000000u, 0);
     get_id("id.bad-flags", (HMIXER)0, 0x00000005u, 0);
+    ids(mixer);
     mixerClose(mixer);
     get_id("id.closed", mixer, 0x80000000u, 0);
     ExitProcess(42);
