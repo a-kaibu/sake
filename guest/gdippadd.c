@@ -122,6 +122,14 @@ static void refusals(void) {
     refused("polygon.i", GdipAddPathPolygonI(NULL, whole, 3));
     refused("rectangles", GdipAddPathRectangles(NULL, reals, 1));
     refused("rectangles.i", GdipAddPathRectanglesI(NULL, whole, 1));
+    refused("lines.negative", GdipAddPathLine2(NULL, reals, -1));
+    refused("lines.i.negative", GdipAddPathLine2I(NULL, whole, -1));
+    refused("beziers.negative", GdipAddPathBeziers(NULL, reals, -1));
+    refused("beziers.i.negative", GdipAddPathBeziersI(NULL, whole, -1));
+    refused("polygon.negative", GdipAddPathPolygon(NULL, reals, -1));
+    refused("polygon.i.negative", GdipAddPathPolygonI(NULL, whole, -1));
+    refused("rectangles.negative", GdipAddPathRectangles(NULL, reals, -1));
+    refused("rectangles.i.negative", GdipAddPathRectanglesI(NULL, whole, -1));
 }
 
 void entry(void) {

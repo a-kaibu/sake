@@ -89,8 +89,11 @@ pub fn add_path_rectangles(state: State<'_>, args: (GpPath, Va, DataLength)) -> 
 ///
 /// # 契約
 /// - 拒む: [`add_path_rectangles`] の拒むもの
-/// - 後: [`add_path_rectangles`] と同じで、整数は最も近い REAL に直す @test(sake::guests gdiprd::the_default_host_matches_windows)
+/// - 後: 数が負なら他の引数によらず OutOfMemory。他は [`add_path_rectangles`] と同じで、整数は最も近い REAL に直す @test(sake::guests gdiprd::the_default_host_matches_windows)
 pub fn add_path_rectangles_i(state: State<'_>, args: (GpPath, Va, DataLength)) -> Result<Answer, Halt> {
+    if args.2.0.cast_signed() < 0 {
+        return Ok(answer(Status::OutOfMemory));
+    }
     let arithmetic = state.arithmetic;
     add_rectangles(state, args, |value| arithmetic.whole(value.cast_signed()))
 }
