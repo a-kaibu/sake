@@ -91,6 +91,8 @@ pub struct Call {
     pub(super) name: Va,
     /// 資源のモジュール。
     pub(super) module: u32,
+    /// 呼んだときに音が鳴っていたか。
+    pub(super) sounding: bool,
 }
 
 /// 鳴らす音を探している段。

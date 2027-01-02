@@ -217,7 +217,7 @@
 - 一つのプロセスで鳴る音は一つ。次の音が読めたときに前の音が止まる。読めない名前、空の名前 ""、知らないビットの指定は前の音を止めない。
   NULL の名前は止める。SND_NOSTOP は鳴っていれば何もせず FALSE (NULL の名前でも止めない)。
 - 成功の最後のエラーは、winmm が同じ音を覚えているかで変わる。ファイルが無いときは 2。待たない呼び出しは、ファイルが無くても TRUE。
-- SND_NODEFAULT で無いファイルは FALSE (2)、WAVE でないファイルは FALSE (0)。SND_MEMORY の WAVE でないものは最後のエラーを変えず FALSE。
+- SND_NODEFAULT で無いファイルは FALSE (2。待つ呼び出しは、音が鳴っている間は 3)、WAVE でないファイルは FALSE (0)。SND_MEMORY の WAVE でないものは最後のエラーを変えず FALSE。
   無い資源は 0x716、SND_ALIAS_ID の知らない番号も 0x716。
 - 拡張子の無い名前は、そのままで読めなければ ".wav" を付けて読む。SND_LOOP は SND_ASYNC が無ければ一度だけ鳴らす。
 - 音の割り当て (HKCU\AppEvents\Schemes\Apps\<アプリ>\<別名>\.Current) を替えて測った (ゲストには無い。PR 3909 の CI の記録):

@@ -43,8 +43,17 @@ async-missing-nodefault result=0x00000001
   then result=0x00000001 error=0x00000002
   nostop result=0x00000000 error=0x000004d2
 async-missing-nodefault-sync result=0x00000001
-  then result=0x00000000 error=0x00000002 at-once
+  then result=0x00000000 error=0x00000003 at-once
   nostop result=0x00000000 error=0x000004d2
+missing-while-playing-noflag result=0x00000001
+  then result=0x00000000 error=0x00000003 at-once
+  nostop result=0x00000000 error=0x000004d2
+missing-while-playing-directory result=0x00000001
+  then result=0x00000000 error=0x00000003 at-once
+  nostop result=0x00000000 error=0x000004d2
+missing-after-stop result=0x00000000 error=0x00000002 at-once
+short-async result=0x00000001
+missing-after-end result=0x00000000 error=0x00000002 at-once
 async-nodata result=0x00000001
   then result=0x00000000 error=0x00000000 at-once
   nostop result=0x00000000 error=0x000004d2

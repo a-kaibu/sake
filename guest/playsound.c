@@ -169,30 +169,6 @@ static DWORD WINAPI looping(void *unused) {
     return 0;
 }
 
-IMPORT LONG WINAPI RegCreateKeyExA(HANDLE key, const char *path, DWORD reserved, char *type, DWORD options, DWORD access, void *security, HANDLE *result, DWORD *disposition);
-IMPORT LONG WINAPI RegOpenKeyExA(HANDLE key, const char *path, DWORD options, DWORD access, HANDLE *result);
-IMPORT LONG WINAPI RegQueryValueExA(HANDLE key, const char *name, DWORD *reserved, DWORD *type, BYTE *data, DWORD *size);
-IMPORT LONG WINAPI RegSetValueExA(HANDLE key, const char *name, DWORD reserved, DWORD type, const BYTE *data, DWORD size);
-IMPORT LONG WINAPI RegCloseKey(HANDLE key);
-#define HKCU ((HANDLE)(unsigned int)0x80000001u)
-static void silent_probe(void) {
-    static const char path[] = "AppEvents\\Schemes\\Apps\\.Default\\.Default\\.Current";
-    static char old[600];
-    HANDLE key = NULL;
-    DWORD type = 1, size = sizeof old;
-    if (RegOpenKeyExA(HKCU, path, 0, 0xF003Fu, &key) != 0) {
-        CASE("probe-no-key", 0);
-        return;
-    }
-    RegQueryValueExA(key, NULL, NULL, &type, (BYTE *)old, &size);
-    RegSetValueExA(key, NULL, 0, 1, (const BYTE *)"", 1);
-    CASE("probe-silent-missing", PlaySoundA("none.wav", NULL, SND_FILENAME));
-    playing("probe-silent-sync", SND_ASYNC, "none.wav", SND_FILENAME);
-    playing("probe-silent-async", SND_ASYNC, "none.wav", SND_FILENAME | SND_ASYNC);
-    RegSetValueExA(key, NULL, 0, type, (const BYTE *)old, size);
-    RegCloseKey(key);
-}
-
 void entry(void) {
     static const WORD short_w[] = {'s', 'h', 'o', 'r', 't', '.', 'w', 'a', 'v', 0};
     static const WORD bell_w[] = {'B', 'E', 'L', 'L', 0};
@@ -261,7 +237,6 @@ void entry(void) {
     ASYNC_CASE("short-async", PlaySoundA("short.wav", NULL, SND_FILENAME | SND_ASYNC));
     Sleep(2000);
     CASE("missing-after-end", PlaySoundA("none.wav", NULL, SND_FILENAME | SND_NODEFAULT));
-    silent_probe();
     playing("async-nodata", SND_ASYNC, "nodata.wav", SND_FILENAME | SND_NODEFAULT);
     playing("async-unknown-flag", SND_ASYNC, long_sound(), SND_MEMORY | 0x80000000u);
     playing("async-empty", SND_ASYNC, "", SND_NODEFAULT);

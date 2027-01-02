@@ -36,7 +36,7 @@ fn missing(flags: Flags, error: WinError) -> Step<Wanting, Waiting> {
 
 /// 鳴らすかを決めた後、指し方ごとに読む。
 fn locate<const WIDE: bool>(call: Call) -> Step<Wanting, Waiting> {
-    let Call { flags, name, module } = call;
+    let Call { flags, name, module, .. } = call;
     match flags.source() {
         Source::Resource => Step::Ask(Wanting::Resource { module, name, wide: WIDE }, Waiting::Held(call)),
         Source::Memory => Step::Ask(Wanting::Memory(name), Waiting::Held(call)),
@@ -80,6 +80,8 @@ fn fallback(call: Call, error: WinError) -> Step<Wanting, Waiting> {
         return match error {
             // WAVE でないファイルは最後のエラーを 0 にする。
             WinError::SUCCESS => Step::Done(Answer::fail(error, 0)),
+            // 鳴っている間に、待つ呼び出しがファイルを見つけないときの最後のエラーは 3。
+            WinError::FILE_NOT_FOUND if call.sounding && !call.flags.nonblocking() => missing(call.flags, WinError::PATH_NOT_FOUND),
             _ => missing(call.flags, error),
         };
     }
@@ -143,14 +145,15 @@ fn held(call: Call, bytes: Result<Vec<u8>, Unread>) -> Step<Wanting, Waiting> {
 /// 始め。
 const fn begin(name: Va, module: u32, bits: u32) -> Step<Wanting, Waiting> {
     let Some(flags) = Flags::read(bits) else { return silently() };
-    let call = Call { flags, name, module };
+    let call = Call { flags, name, module, sounding: false };
     Step::Ask(Wanting::Busy, Waiting::Busy(call))
 }
 
 /// 続き。
 fn proceed<const WIDE: bool>(next: Waiting, told: Told) -> Result<Step<Wanting, Waiting>, Halt> {
     Ok(match (next, told) {
-        (Waiting::Busy(call), Told::Busy(busy)) => {
+        (Waiting::Busy(mut call), Told::Busy(busy)) => {
+            call.sounding = busy;
             if busy && call.flags.no_stop() {
                 silently()
             } else if call.name.get() == 0 {
