@@ -14,6 +14,10 @@ WSASocketW@24
 WSAWaitForMultipleEvents@20
 WSAStartup@8
 WSAIoctl@36
+WSASend@28
+WSARecv@28
+WSASendTo@36
+WSARecvFrom@36
 closesocket@4
 getaddrinfo@16
 getpeername@12
