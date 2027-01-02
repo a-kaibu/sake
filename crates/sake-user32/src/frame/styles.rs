@@ -56,7 +56,7 @@ pub const fn visible_popup(style: u32, size: Size<u32>) -> Option<VisiblePopup> 
 /// ポップアップの様式 `style` と渡した拡張の様式 `ex_style` の、作ったウィンドウの拡張の様式と、WM_GETMINMAXINFO を送るか。
 ///
 /// # 契約
-/// - 拒む: 道具のウィンドウの大きさを変える枠だけのものを除き、WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、縁 (WS_BORDER) だけのもの (拡張の様式は 0 だけ)、ダイアログの枠 (WS_DLGFRAME) だけのもの、題名の欄、題名の欄とシステムメニュー、それに大きさを変える枠 (と最大化のボタン)、最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外なら `OtherThanHiddenPopup`。拡張の様式が 0 と、枠の無いものの WS_EX_TOPMOST か WS_EX_TOOLWINDOW、題名の欄のあるものの WS_EX_WINDOWEDGE、[`modal_window`]、題名の欄のあるものの WS_EX_TOOLWINDOW、題名の欄・システムメニュー・最小化のボタンだけのものの WS_EX_APPWINDOW、大きさを変える枠のある道具のウィンドウの WS_EX_CONTROLPARENT の他なら `ExtendedStyle`
+/// - 拒む: 道具のウィンドウの大きさを変える枠だけのものを除き、WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が、枠の無いもの、縁 (WS_BORDER) だけのもの (拡張の様式は 0 だけ)、ダイアログの枠 (WS_DLGFRAME) だけのもの (拡張の様式は 0 か WS_EX_WINDOWEDGE だけ)、題名の欄、題名の欄とシステムメニュー、それに大きさを変える枠 (と最大化のボタン)、最小化のボタン、それに最大化のボタンか大きさを変える枠 (か両方) を足したもの以外なら `OtherThanHiddenPopup`。拡張の様式が 0 と、枠の無いものの WS_EX_TOPMOST か WS_EX_TOOLWINDOW、題名の欄のあるものの WS_EX_WINDOWEDGE、[`modal_window`]、題名の欄のあるものの WS_EX_TOOLWINDOW、題名の欄・システムメニュー・最小化のボタンだけのものの WS_EX_APPWINDOW、大きさを変える枠のある道具のウィンドウの WS_EX_CONTROLPARENT の他なら `ExtendedStyle`
 /// - 後: 枠の無いものは (渡した拡張の様式, 偽) @test(sake::guests toolpopup::the_default_host_matches_windows)。題名の欄のあるものは渡した拡張の様式に WS_EX_WINDOWEDGE を足したもの (guest/bgiwin.golden・wizpop.golden) と、大きさを変える枠があるときだけ真 @test(sake::guests popsized::the_default_host_matches_windows) @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::guests restylechild::the_default_host_matches_windows) @test(sake::guests childowner::the_default_host_matches_windows) @kani(user_popup_frame)
 pub(crate) const fn popup_frame(style: u32, ex_style: u32) -> Result<(u32, bool), User32Case> {
     let body = Bit { mask: WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, on: false }.applied(style);
@@ -73,7 +73,11 @@ pub(crate) const fn popup_frame(style: u32, ex_style: u32) -> Result<(u32, bool)
     if body == WS_BORDER {
         return if ex_style == 0 { Ok((ex_style, false)) } else { Err(User32Case::ExtendedStyle) };
     }
-    if !sized && !resizable && body != WS_DLGFRAME && body != WS_CAPTION && body != WS_CAPTION | WS_SYSMENU {
+    // ダイアログの枠だけのものは、拡張の様式 0 だけを測った (guest/childowner.golden)。
+    if body == WS_DLGFRAME {
+        return if ex_style & !WS_EX_WINDOWEDGE == 0 { Ok((ex_style | WS_EX_WINDOWEDGE, false)) } else { Err(User32Case::ExtendedStyle) };
+    }
+    if !sized && !resizable && body != WS_CAPTION && body != WS_CAPTION | WS_SYSMENU {
         return Err(User32Case::OtherThanHiddenPopup);
     }
     let on_taskbar = body == CAPTIONED_POPUP_BODY && ex_style == WS_EX_APPWINDOW;
