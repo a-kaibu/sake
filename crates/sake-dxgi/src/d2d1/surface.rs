@@ -122,6 +122,11 @@ fn shared(dll: &D2d1, at: u32) -> Option<Shared> {
 }
 
 /// `used` が引く面のビットマップの今の画素を、描く源として持つ。
+///
+/// # 契約
+/// - 拒む: 画素を持てない大きさか、面を読めなければ `End`
+/// - 後: [`super::bitmap::drawn_from`] が面の画素を返す @test(sake::guests d2doffeffect::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, u32) -> Result<(), End>)]
 fn snapshot(ctx: &mut Ctx<'_, '_, D2d1>, used: u32) -> Result<(), End> {
     for bitmap in sampled(ctx.dll(), used) {
         let Some(held) = shared(ctx.dll(), bitmap) else { continue };
