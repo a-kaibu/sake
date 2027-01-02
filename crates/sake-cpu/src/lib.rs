@@ -37,7 +37,7 @@ pub mod segmented;
 pub mod sse;
 mod state;
 
-pub use sake_isa::{Fraction, Operands};
+pub use sake_isa::{Fraction, Operands, QuietNan};
 pub use self::state::{Cpu, Flags, Masked, Part, Reg, RegBits, RegRef, Regs, Width};
 
 // Flux は `From` の整数の広げ方を透過に見られず、機械整数の上限も篩型には入らない。

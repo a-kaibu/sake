@@ -70,7 +70,7 @@ impl Action for Effect {
             Effect::Float(Float::FromInt { size, dst, value }) => Effect::Float(Float::FromInt { size, dst, value: map(value) }),
             Effect::Float(Float::ToIntPair { fraction, values, upper }) => Effect::Float(Float::ToIntPair { fraction, values: values.map(map), upper }),
             Effect::Float(Float::ToInt { size, fraction, low, high }) => Effect::Float(Float::ToInt { size, fraction, low: map(low), high: map(high) }),
-            Effect::Float(Float::CompareFlags { size, signaling, a, low, high }) => Effect::Float(Float::CompareFlags { size, signaling, a, low: map(low), high: map(high) }),
+            Effect::Float(Float::CompareFlags { size, quiet, a, low, high }) => Effect::Float(Float::CompareFlags { size, quiet, a, low: map(low), high: map(high) }),
             Effect::Float(Float::Resize { from, dst, low, high }) => Effect::Float(Float::Resize { from, dst, low: map(low), high: map(high) }),
             Effect::Float(Float::Vector { op, dst, src }) => Effect::Float(Float::Vector { op, dst, src: src.map(map) }),
             Effect::Float(Float::Shift { op, lane, dst, count }) => Effect::Float(Float::Shift { op, lane, dst, count: count.map(map) }),

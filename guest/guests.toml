@@ -14803,6 +14803,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "dbgmods"
+about = "dbghelp のモジュールの列挙のゲスト (`guest/dbgmods.c`、ripgrep・Firefox)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgmods"
+about = "dbgmods の x64 版 (`guest/x64dbgmods.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "stackwalk"
 about = "dbghelp の StackWalk64 のゲスト (`guest/stackwalk.c`)。"
 golden = true
@@ -20623,6 +20638,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "svcconfig"
+about = "サービスの設定と記述子の advapi32 の関数のゲスト (`guest/svcconfig.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64svcconfig"
+about = "guest/svcconfig.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -21340,6 +21370,11 @@ codepage = 1252
 [[guest]]
 name = "d3d9line"
 about = "Direct3D 9 の線の画素のゲスト (`guest/d3d9line.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9dots"
+about = "Direct3D 9 の点の画素のゲスト (`guest/d3d9dots.c`)。"
 golden = true
 
 [[guest]]

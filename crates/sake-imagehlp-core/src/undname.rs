@@ -37,8 +37,6 @@ pub mod flag {
     pub const NO_CV_THISTYPE: u32 = 0x40;
     /// `public: ` などを書かない。
     pub const NO_ACCESS_SPECIFIERS: u32 = 0x80;
-    /// 例外の指定を書かない。
-    pub const NO_THROW_SIGNATURES: u32 = 0x100;
     /// `static ` と `virtual ` を書かない。
     pub const NO_MEMBER_TYPE: u32 = 0x200;
     /// 名前だけ。

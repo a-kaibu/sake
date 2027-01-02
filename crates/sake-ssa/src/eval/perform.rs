@@ -87,7 +87,7 @@ pub(super) fn perform<B: Bus>(machine: &Machine<'_, X86>, entry: &Cpu, bus: &mut
             }
             ints.map(|ints| sake_cpu::alu::low32(if upper { ints >> 32 } else { ints })).map_err(simd)
         }
-        Effect::Float(Float::CompareFlags { size, signaling, a, low, high }) => sse.compare_flags(size, signaling, a, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(Update::value).map_err(simd),
+        Effect::Float(Float::CompareFlags { size, quiet, a, low, high }) => sse.compare_flags(size, quiet, a, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(Update::value).map_err(simd),
         Effect::Float(Float::Resize { from, dst, low, high }) => sse.binary(Binary::Resize(from), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
         Effect::Float(Float::Shift { op, lane, dst, count: [low, high] }) => sse.binary(Binary::Shift(op, lane), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
         Effect::Float(Float::Packed { op, size, dst, src }) => sse.binary(Binary::Float(op.op(), FloatLanes::packed(size)), dst, machine.whole(src)?).map(|()| 0).map_err(simd),

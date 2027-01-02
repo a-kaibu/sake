@@ -162,6 +162,35 @@ fn a_wide_inner_block_loops_inside_its_region() {
     }
 }
 
+/// フラグは遅延した形のままブロックの境を越える。CF を残す命令 (INC・DEC) の次のブロックが、その前の CMP の CF を読んでも、
+/// どの実行量でも参照実行器と同じ。
+#[test]
+fn x64_flags_cross_blocks_until_they_are_read() {
+    let code = [
+        0x48, 0x39, 0xD8, //       0: cmp rax,rbx
+        0x74, 0x00, //             3: je 5
+        0x48, 0xFF, 0xC2, //       5: inc rdx
+        0x74, 0x00, //             8: je 10
+        0x72, 0x04, //            10: jc 16
+        0x48, 0xFF, 0xC6, //      12: inc rsi
+        0x90, //                  15: nop
+        0x48, 0x83, 0xD7, 0x00, // 16: adc rdi,0
+        0x48, 0x01, 0xD8, //      20: add rax,rbx
+        0x48, 0xFF, 0xC9, //      23: dec rcx
+        0x75, 0xE4, //            26: jne 0
+        0xF4, //                  28: hlt
+    ];
+    let mut pair = program(jit(0, Limits::DEFAULT), &code, true);
+    pair.cpu.set_reg(Reg::Rax, 1);
+    pair.cpu.set_reg(Reg::Rbx, 7);
+    let start = pair.cpu;
+    for budget in 1..=100 {
+        pair.cpu = start;
+        pair.cpu.set_reg(Reg::Rcx, 8);
+        pair.run(&format!("実行量 {budget}"), None, budget);
+    }
+}
+
 /// 領域はどの実行量でも参照実行器と同じ命令の数で止まり、入口でないブロックが書き換わっても新しい命令を実行する。
 #[test]
 fn an_x64_region_stops_at_every_budget() {

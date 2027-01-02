@@ -8,6 +8,7 @@
 //! - 本文の Static は (7, 14) から、幅は箱の幅 - 27、高さは行の数 × 8 + 1 (本文が空なら 2)。
 //! - 箱の高さは Static の高さ + 53。ボタンは下から 20 の所に 50 × 14 で、右の端から 10 を空けて右に寄せる。
 
+use crate::dialog::walk::Way;
 use sake_geom::Rect;
 
 /// ダイアログの単位の横の基準 (画素)。
@@ -204,15 +205,6 @@ pub enum Press {
     Letter,
     /// 宛先へ配るだけ。
     Pass,
-}
-
-/// フォーカスを移す向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Way {
-    /// 右へ。
-    Next,
-    /// 左へ。
-    Previous,
 }
 
 /// 仮想キー `vk` を押したとき (`shift` は Shift を押しているか) の箱の輪の動き。

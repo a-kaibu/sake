@@ -27,7 +27,7 @@ mod sigio;
 mod smaps;
 mod ptrace;
 mod seccomp;
-mod comparing;
+pub(crate) mod comparing;
 mod watchpoint;
 mod scenes;
 mod segments;

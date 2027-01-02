@@ -3,6 +3,8 @@
 use crate::process::toolhelp::Walk;
 use crate::process::toolhelp::Closed;
 use proptest::prelude::*;
+use sake_winapi::alloc::{Blocks, SoleHeap};
+use sake_winapi::guest::Va;
 
 use super::{Loaded, NAME_LEN, Running, SnapshotKey, Snapshots, entry_bytes, file_name, numbers, terminated, wide_entry_bytes};
 
@@ -25,6 +27,17 @@ fn field(bytes: &[u8], at: usize) -> Option<u32> {
 }
 
 proptest! {
+    /// SizeOfImage は PE の見出しの位置の欄が指す見出しから読む。
+    #[test]
+    fn image_size_reads_the_header(at in (1_u32..0x20).prop_map(|word| word.wrapping_mul(4)), size in any::<u32>()) {
+        let mut heap = SoleHeap::new();
+        let base = heap.take(0x200, true).unwrap().unwrap();
+        let mut guest = heap.guest();
+        guest.write_words(Va::new(base.wrapping_add(0x3C)), &[at]).unwrap();
+        guest.write_words(Va::new(base.wrapping_add(at).wrapping_add(0x50)), &[size]).unwrap();
+        prop_assert_eq!(super::taking::image_size(&mut guest, Va::new(base)).unwrap(), size);
+    }
+
     /// 二つの写しを混ぜて読んでも、各々は自分の一覧を始めから順に答え、終わりで止まり、最初からやり直せる。閉じた写しは答えない。
     #[test]
     fn snapshots_walk_their_own_lists(one in proptest::collection::vec(running(), 0..4), other in proptest::collection::vec(running(), 0..4), modules in proptest::collection::vec(loaded(), 0..4), steps in proptest::collection::vec((any::<bool>(), any::<bool>()), 0..24)) {

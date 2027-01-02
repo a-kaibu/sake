@@ -4,7 +4,8 @@ use sake_vector::blit::Composite;
 use sake_vector::effect::Recolor;
 use sake_vector::effect::blends::Blend;
 use sake_vector::effect::shapes::{Given, Scaling, Warp, cropping};
-use sake_vector::effect::spread::{Edge, Spread};
+use sake_vector::effect::spread::Spread;
+use sake_vector::picture::Extend;
 use sake_vector::effect::tones::Tone;
 use sake_vector::real::Real;
 use sake_winapi::args::Capacity;
@@ -116,9 +117,9 @@ pub(super) fn changed(guest: &mut Guest<'_>, held: Effect, index: u32, value: (V
         }
         (Effect::Spread { spread: Spread::Border(edges), input }, 0 | 1) => {
             let edge = match sized::<1>(guest, value)? {
-                [0] => Edge::Clamp,
-                [1] => Edge::Wrap,
-                [2] => Edge::Mirror,
+                [0] => Extend::Clamp,
+                [1] => Extend::Wrap,
+                [2] => Extend::Mirror,
                 _ => return Err(unmeasured()),
             };
             let [across, down] = edges;

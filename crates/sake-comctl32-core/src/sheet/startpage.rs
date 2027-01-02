@@ -2,13 +2,15 @@
 //!
 //! 題名は lstrcmpi と同じに大文字と小文字を区別せず、同じ題名のページが二つ以上あれば後ろのページ、無ければ初めのページ。
 
+use sake_winapi::encoding::Encoding;
+
 /// ゲストから読んだ題名か始めのページの名前。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Text {
     /// 終わりの 0 を除いた単位。ANSI は一バイトが一単位。
     pub units: Vec<u16>,
-    /// UTF-16 か。
-    pub wide: bool,
+    /// 文字種。
+    pub encoding: Encoding,
 }
 
 /// 照らし合わせの結果。

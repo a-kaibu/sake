@@ -212,6 +212,7 @@ api!(User32, "FlashWindow", step(flasher) FlashWindow)
 - 件数は 500 に留める。PR を出す前に一度だけ `--release` で 15 万件まで増やして走らせる。見つかった反例は、固定した入力の試験として残す。
 - 比べ方・定数・境の判定をわざと一つずつ壊し、試験が落ちることを確かめる。落ちなければ試験を足す。
 - 試験のゲストのメモリは `Guest::sole(&mut memory)` で作る。プロセスの番号が要る試験だけ `ProcessId` を自分で書く。
+- 試験のメモリの模型は `sake_winapi::guest::Cells`。広い範囲は `Cells::filled(範囲, バイト)` で作る。一つずつのバイトの `BTreeMap` は、性質の試験の一回ごとに作ると遅い。
 - 全ての入力で成り立つ短い計算は、Kani の証明にもする。
 - 状態のある DLL は、それを使うゲストの名前を `crates/sake/tests/dst.rs` の `subjects!` に足す。保存に書き落とした状態と、失敗を差し込んだときの
   panic がそこで見つかる ([dst.md](dst.md))。

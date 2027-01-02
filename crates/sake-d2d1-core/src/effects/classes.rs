@@ -6,7 +6,8 @@ use sake_vector::effect::blends::Blend;
 use sake_vector::effect::neighborhood::{Convolve, Neighborhood};
 use sake_vector::effect::noise::Turbulence;
 use sake_vector::effect::shapes::{Scaling, Warp};
-use sake_vector::effect::spread::{Edge, Spread};
+use sake_vector::effect::spread::Spread;
+use sake_vector::picture::Extend;
 use sake_vector::effect::tones::Tone;
 use sake_vector::effect::transfer::{Curve, Line, Steps, Transfer};
 use sake_vector::real::Real;
@@ -93,7 +94,7 @@ impl Effect {
             PREMULTIPLY => Some(Effect::Tone { tone: Tone::Premultiply, input: 0 }),
             UNPREMULTIPLY => Some(Effect::Tone { tone: Tone::Unpremultiply, input: 0 }),
             TILE => Some(Effect::Spread { spread: Spread::Tile([0, 0, 100, 100]), input: 0 }),
-            BORDER => Some(Effect::Spread { spread: Spread::Border([Edge::Clamp; 2]), input: 0 }),
+            BORDER => Some(Effect::Spread { spread: Spread::Border([Extend::Clamp; 2]), input: 0 }),
             MORPHOLOGY => Some(Effect::Neighbor { neighborhood: Neighborhood::Morphology { dilate: false, size: [1, 1] }, input: 0 }),
             CONVOLVE => Some(Effect::Neighbor { neighborhood: Neighborhood::Convolve(Convolve::IDENTITY), input: 0 }),
             SCALE => Some(Effect::Scale { scaling: Scaling::IDENTITY, nearest: false, hard: false, input: 0 }),

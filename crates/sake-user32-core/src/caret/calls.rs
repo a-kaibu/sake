@@ -170,6 +170,11 @@ impl Ask for Blinking {
 /// - 後: 入力欄が扱えば TRUE、他は呼んだスレッドの挿入点が `hwnd` のものなら TRUE、違えば FALSE @test(hiding_answers_by_the_owner) @test(sake::guests japan::wizlong::the_japanese_host_matches_windows)
 pub struct SetCaretShown<const SHOW: bool>;
 
+/// ShowCaret。
+pub type ShowCaret = SetCaretShown<true>;
+/// HideCaret。
+pub type HideCaret = SetCaretShown<false>;
+
 impl<const SHOW: bool> Operation for SetCaretShown<SHOW> {
     type Args = (Hwnd,);
     type State<'a> = View<'a>;
