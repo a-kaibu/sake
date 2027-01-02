@@ -10,7 +10,8 @@ use sake_winapi::guest::Va;
 use sake_winapi::portable::{DsBufferDescAt, WordOut};
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
-use super::desc::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Fallback, Verdict, algorithm_of, buffer8, algorithm_place, desc_shape_at, primary_flags, verdict};
+use super::desc::{Algorithm, Desc, DescShape, PRIMARYBUFFER, Fallback, Verdict, algorithm_of, buffer8, algorithm_place, desc_shape_at, verdict};
+use super::flags::{Asked, Refusal, Sized, effect_refusal, flag_refusal};
 use super::{Shape, new_buffer, place};
 use crate::buffer::formats::{Primary, described, read_wave};
 use crate::cases::DsoundCase;
@@ -113,11 +114,22 @@ pub struct Request {
     pub out: WordOut,
 }
 
+/// 旗を断る答えを返し、決まりに従って出力先に NULL を書く。
+fn told(view: &mut Devices<'_>, out: WordOut, refusal: Refusal) -> Result<Result<Plan, u32>, Halt> {
+    match refusal {
+        Refusal::Untouched(answer) => Ok(Err(answer)),
+        Refusal::Cleared(answer) => {
+            give(view, out, 0)?;
+            Ok(Err(answer))
+        }
+    }
+}
+
 /// 記述を読んで作るバッファを決める。答えが決まるものは `Err`。
 ///
 /// # Errors
 ///
-/// 読めない記述、測っていない大きさ・旗・算法・形式、大きすぎるバッファなら拒む。
+/// 読めない記述、測っていない大きさ・形式、大きすぎるバッファなら拒む。
 ///
 /// # 契約
 /// - 後: 実機の行列通りに、作るものか断りの答え @test(prop_descriptions_are_planned_or_refused) @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @test(sake::guests dsformat::the_default_host_matches_windows)
@@ -125,16 +137,19 @@ pub fn plan(view: &mut Devices<'_>, Request { this, device, desc, out }: Request
     let version = version_of(view, device)?;
     let (width, desc) = (desc.width(), desc.at());
     let size = u32::from_le_bytes(refuse_fault(view.guest.read(desc), DsoundCase::UnreadableArgs)?);
-    let shape = match desc_shape_at(version, width, size) {
+    let shape = match desc_shape_at(width, size) {
         Desc::Taken(shape) => shape,
         Desc::Refused => return Ok(Err(E_INVALIDARG)),
         Desc::Unmeasured => return Err(refused(DsoundCase::BufferDescSize)),
     };
+    let [_size, flags, bytes, _reserved, wfx] = refuse_fault(view.guest.words::<5>(desc), DsoundCase::UnreadableArgs)?;
+    if let Some(refusal) = flag_refusal(Asked { version, shape, flags }) {
+        return told(view, out, refusal);
+    }
     let algorithm = match shape {
         DescShape::Short => Algorithm::Default,
         DescShape::WithAlgorithm => algorithm_of(&refuse_fault(view.guest.read(desc.wrapping_add(algorithm_place(width))), DsoundCase::UnreadableArgs)?),
     };
-    let [_size, flags, bytes, _reserved, wfx] = refuse_fault(view.guest.words::<5>(desc), DsoundCase::UnreadableArgs)?;
     let fallback = match verdict(flags, algorithm) {
         Verdict::Accept(fallback) => fallback,
         Verdict::Invalid => {
@@ -146,13 +161,6 @@ pub fn plan(view: &mut Devices<'_>, Request { this, device, desc, out }: Request
     if !described(Primary(primary), bytes, Va::new(wfx)) {
         return Ok(Err(E_INVALIDARG));
     }
-    if primary {
-        match primary_flags(shape, flags) {
-            PrimaryFlags::Made => {}
-            PrimaryFlags::Refused => return Ok(Err(E_INVALIDARG)),
-            PrimaryFlags::Unmeasured => return Err(refused(DsoundCase::PrimaryBufferFlags)),
-        }
-    }
     let wave = if primary {
         Wave::pcm(Pcm { rate: PRIMARY_RATE, channels: PRIMARY_CHANNELS, bits: PRIMARY_BITS })
     } else {
@@ -161,6 +169,9 @@ pub fn plan(view: &mut Devices<'_>, Request { this, device, desc, out }: Request
             Err(answer) => return Ok(Err(answer)),
         }
     };
+    if !primary && let Some(refusal) = effect_refusal(Sized { flags, bytes, rate: wave.rate, align: wave.align }) {
+        return told(view, out, refusal);
+    }
     let bytes = FrameLen::covering(if primary { PRIMARY_BYTES } else { bytes }, wave.align).ok_or(refused(DsoundCase::SoundBufferTooLarge))?;
     Ok(Ok(Plan { device, this, version, flags, bytes, wave, primary, fallback, memory: None, out }))
 }
