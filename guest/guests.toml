@@ -4194,6 +4194,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "procinfo"
+about = "自分のプロセスと機械を調べる関数のゲスト (`guest/procinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "profile"
 about = "初期化ファイルを読むゲスト (`guest/profile.c`)。"
 golden = true

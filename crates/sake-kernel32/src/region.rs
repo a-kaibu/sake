@@ -31,7 +31,8 @@ fn located<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Located<'a> {
     Located { code_page: core.code_page, named: &mut dll.geo_named, guest: Guest::new(env, process) }
 }
 
-fn speaking<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Speaking<'a> {
+/// 呼び出しの文脈を、表示言語の関数の借りる状態にする。
+pub fn speaking<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Speaking<'a> {
     let process = ctx.process();
     let thread = ctx.thread();
     let (dll, core, env) = ctx.parts();
