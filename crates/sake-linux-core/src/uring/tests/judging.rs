@@ -60,9 +60,7 @@ proptest! {
         } else if opcode == 31 {
             // (記述子の欄の数が -1)
             Some(refused(7))
-        } else if opcode == 32 {
-            Some(refused(22))
-        } else if moves && priority != 0 {
+        } else if opcode == 32 || (moves && priority != 0) {
             Some(refused(22))
         } else if opcode == 11 || opcode == 15 || (fixed && opcode == 12) {
             // (長さが 1 でない時間切れと連結の時間切れ、登録した記述子を指す取り消し)
