@@ -50,6 +50,14 @@ proptest! {
     }
 }
 
+/// 三つで分け合う三ページは、ページごとに切り捨てて足すので 12 KiB の三分の一に一バイト足りない (Linux の `smaps_account`)。
+#[test]
+fn a_third_is_rounded_down_page_by_page() {
+    let mine = ranges(&[true; 3]);
+    let all = [mine.clone(), mine.clone(), mine.clone()].concat();
+    assert_eq!(shared_among(&mine, &all).proportional, 4095);
+}
+
 /// 本物の Linux の `/proc/self/smaps` の一つの範囲と同じ欄と幅。
 #[test]
 fn a_block_is_written_like_linux() {
