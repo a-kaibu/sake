@@ -1,7 +1,6 @@
 //! 不透明度のマスクの透け。色の引き方と違い、混ぜた透けを 1 バイトに丸めない。
 
 use sake_geom::Point;
-use sake_num::{Absent, OrAbsent as _};
 
 use super::{Picture, Route};
 use crate::real::Real;
@@ -35,7 +34,7 @@ impl Picture {
 
 /// 24 ビットに収まる数の値。
 fn whole(value: u32) -> Real {
-    Real::from_int(i32::try_from(value).ok().absent(Absent::PastEnd, 0))
+    Real::from_int(value.cast_signed())
 }
 
 #[cfg(test)]
