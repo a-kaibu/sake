@@ -1,0 +1,167 @@
+/*
+ * comctl32 の FlatSB_GetScrollInfo・SetScrollPos・GetScrollRange・SetScrollRange・ShowScrollBar・EnableScrollBar・GetScrollProp を
+ * 問うゲストの本体。InitializeFlatSB を呼ばない隠れた窓と、呼んだ隠れた窓で、答えと最後のエラーと様式を書く。
+ */
+#include "out.h"
+#include "user.h"
+
+typedef struct {
+    UINT size;
+    UINT mask;
+    int min;
+    int max;
+    UINT page;
+    int pos;
+    int track;
+} SCROLLINFO;
+
+IMPORT BOOL WINAPI InitializeFlatSB(HWND hwnd);
+IMPORT BOOL WINAPI FlatSB_GetScrollInfo(HWND hwnd, int bar, SCROLLINFO *info);
+IMPORT int WINAPI FlatSB_SetScrollPos(HWND hwnd, int bar, int pos, BOOL redraw);
+IMPORT BOOL WINAPI FlatSB_GetScrollRange(HWND hwnd, int bar, int *min, int *max);
+IMPORT int WINAPI FlatSB_SetScrollRange(HWND hwnd, int bar, int min, int max, BOOL redraw);
+IMPORT BOOL WINAPI FlatSB_ShowScrollBar(HWND hwnd, int bar, BOOL show);
+IMPORT BOOL WINAPI FlatSB_EnableScrollBar(HWND hwnd, int bar, UINT arrows);
+IMPORT BOOL WINAPI FlatSB_GetScrollProp(HWND hwnd, int index, int *value);
+
+#define MARK 1234u
+#define GWL_STYLE (-16)
+
+static void value(const char *name, DWORD v) {
+    put(" ");
+    put(name);
+    put("=");
+    put_hex(v);
+}
+
+static void answered(const char *name, DWORD v) {
+    DWORD error = GetLastError();
+    put(name);
+    value("answer", v);
+    if (error != MARK) {
+        value("error", error);
+    }
+    put("\r\n");
+    SetLastError(MARK);
+}
+
+static void style(HWND window) {
+    put("  style");
+    value("", (DWORD)GetWindowLongA(window, GWL_STYLE));
+    put("\r\n");
+}
+
+static void info(HWND window, int bar, UINT mask) {
+    SCROLLINFO at;
+    DWORD *words = (DWORD *)&at;
+    DWORD i;
+    for (i = 0; i < sizeof at / 4; i++) {
+        words[i] = 0xEEEEEEEEu;
+    }
+    at.size = sizeof at;
+    at.mask = mask;
+    SetLastError(MARK);
+    answered("  info", (DWORD)FlatSB_GetScrollInfo(window, bar, &at));
+    put("   ");
+    for (i = 0; i < sizeof at / 4; i++) {
+        value("", words[i]);
+    }
+    put("\r\n");
+}
+
+static void range(HWND window, int bar) {
+    int min = 0x11111111;
+    int max = 0x22222222;
+    SetLastError(MARK);
+    answered("  range", (DWORD)FlatSB_GetScrollRange(window, bar, &min, &max));
+    put("   ");
+    value("min", (DWORD)min);
+    value("max", (DWORD)max);
+    put("\r\n");
+}
+
+static void calls(HWND window) {
+    static const int PROPS[5] = {0x100, 0x200, 0x2, 0x80, 0x1000};
+    int i;
+    int bar;
+    for (bar = 0; bar < 2; bar++) {
+        put("bar");
+        value("", (DWORD)bar);
+        put("\r\n");
+        info(window, bar, 0x17);
+        range(window, bar);
+        SetLastError(MARK);
+        answered("  pos.empty", (DWORD)FlatSB_SetScrollPos(window, bar, 5, FALSE));
+        style(window);
+        SetLastError(MARK);
+        answered("  range.set", (DWORD)FlatSB_SetScrollRange(window, bar, 10, 100, FALSE));
+        style(window);
+        range(window, bar);
+        SetLastError(MARK);
+        answered("  pos.set", (DWORD)FlatSB_SetScrollPos(window, bar, 50, FALSE));
+        SetLastError(MARK);
+        answered("  pos.past", (DWORD)FlatSB_SetScrollPos(window, bar, 200, FALSE));
+        info(window, bar, 0x17);
+        info(window, bar, 0x4);
+        SetLastError(MARK);
+        answered("  hide", (DWORD)FlatSB_ShowScrollBar(window, bar, FALSE));
+        style(window);
+        SetLastError(MARK);
+        answered("  show", (DWORD)FlatSB_ShowScrollBar(window, bar, TRUE));
+        style(window);
+        SetLastError(MARK);
+        answered("  disable", (DWORD)FlatSB_EnableScrollBar(window, bar, 3));
+        SetLastError(MARK);
+        answered("  disable.again", (DWORD)FlatSB_EnableScrollBar(window, bar, 3));
+        SetLastError(MARK);
+        answered("  enable", (DWORD)FlatSB_EnableScrollBar(window, bar, 0));
+    }
+    SetLastError(MARK);
+    answered("bad.bar", (DWORD)FlatSB_SetScrollPos(window, 7, 1, FALSE));
+    info(window, 7, 0x17);
+    for (i = 0; i < 5; i++) {
+        int got = 0x33333333;
+        put("prop");
+        value("", (DWORD)PROPS[i]);
+        SetLastError(MARK);
+        put("\r\n");
+        answered("  get", (DWORD)FlatSB_GetScrollProp(window, PROPS[i], &got));
+        put("   ");
+        value("value", (DWORD)got);
+        put("\r\n");
+    }
+}
+
+static LRESULT CALLBACK form_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+    return DefWindowProcA(window, message, wparam, lparam);
+}
+
+static HWND made(HINSTANCE self) {
+    return CreateWindowExA(0, "SakeFlatInfo", "form", 0x00CF0000u, 10, 10, 200, 150, NULL, NULL, self, NULL);
+}
+
+static void run(const char *name) {
+    HINSTANCE self = GetModuleHandleA(NULL);
+    HWND window;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put(name);
+    put(": start\r\n");
+    {
+        WNDCLASSA wc = {0, form_proc, 0, 0, NULL, NULL, NULL, NULL, NULL, "SakeFlatInfo"};
+        wc.instance = self;
+        RegisterClassA(&wc);
+    }
+    window = made(self);
+    line("plain", window != NULL);
+    calls(window);
+    window = made(self);
+    line("flat", window != NULL);
+    SetLastError(MARK);
+    answered("init", (DWORD)InitializeFlatSB(window));
+    calls(window);
+    SetLastError(MARK);
+    answered("null.pos", (DWORD)FlatSB_SetScrollPos(NULL, 0, 1, FALSE));
+    info(NULL, 0, 0x17);
+    put(name);
+    put(": end\r\n");
+}

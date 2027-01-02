@@ -6533,6 +6533,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "flatinfo"
+about = "版 5.82 の平らなスクロールバーの GetScrollInfo などのゲスト (`guest/flatinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatinfo6"
+about = "コモンコントロール版 6 の平らなスクロールバーの GetScrollInfo などのゲスト (`guest/flatinfo6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "flatuninit"
 about = "コモンコントロール版 5.82 の UninitializeFlatSB のゲスト (`guest/flatuninit.c`)。"
 golden = true
