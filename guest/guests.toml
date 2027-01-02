@@ -19728,3 +19728,10 @@ about = "書くだけに開いた WIC のファイルの流れと、そこへの
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "dwmore"
+about = "DirectWrite: 書体と実体の、符号位置の範囲・キャレット・縦の字形・色・PANOSE・手元にあるかの呼び出し (`guest/dwmore.c`)。"
+golden = true
+exit = 42
+codepage = 1252
