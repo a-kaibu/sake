@@ -36,3 +36,12 @@ proptest! {
         prop_assert_eq!(Some(narrow.slot(index).get()), index.checked_mul(4).and_then(|by| at.checked_add(by)));
     }
 }
+
+proptest! {
+    #[test]
+    fn only_a_wide_negative_index_has_no_offset(value: i32) {
+        let offset = |width| crate::portable::ArrayIndex { value, width }.offset();
+        prop_assert_eq!(offset(crate::word::Word::Narrow), Some(value.cast_unsigned()));
+        prop_assert_eq!(offset(crate::word::Word::Wide), u32::try_from(value).ok());
+    }
+}
