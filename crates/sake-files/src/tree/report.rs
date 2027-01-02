@@ -67,7 +67,9 @@ impl Tree {
             count(&mut holds, *id);
         }
         for attached in self.mounts.all() {
-            count(&mut holds, attached.point.node);
+            if let Some(point) = attached.point.on() {
+                count(&mut holds, point.node);
+            }
         }
         for root in self.mounts.roots() {
             count(&mut holds, root);
