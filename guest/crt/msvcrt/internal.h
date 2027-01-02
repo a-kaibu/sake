@@ -67,6 +67,8 @@ int strncmp(const char *a, const char *b, size_t n);
 size_t strnlen(const char *s, size_t most);
 size_t wcsnlen(const WCHAR *s, size_t most);
 char *strchr(const char *s, int c);
+char *strrchr(const char *s, int c);
+char *strncat(char *to, const char *from, size_t n);
 
 /* 文字の種類 (ctype.c)。 */
 int isspace(int c);
@@ -159,6 +161,7 @@ typedef struct {
     /* strtok と wcstok の続きの位置。 */
     char *token;
     WCHAR *wide_token;
+    unsigned char *mb_token;
     /* _XcptFilter が関数を呼ぶ間の EXCEPTION_POINTERS (無ければ NULL)。 */
     void *pointers;
     /* 動いている catch の本体 (内側から) と、`throw;` が投げ直す例外の記録 (cxx.c)。 */
