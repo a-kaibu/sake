@@ -1,5 +1,6 @@
 //! 二つ目のオペランドがレジスタの一つの要素である命令の解読。
 
+use sake_isa::{Sign, Fraction};
 use super::Fields;
 use crate::bits::{field, flag};
 use crate::fp::Precision;
@@ -43,8 +44,8 @@ pub(super) const fn decode(word: u32, fields: Fields) -> Option<Inst> {
     let add_or_sub = if flag(word, 14) { AddSub::Sub } else { AddSub::Add };
     // 二倍の積の命令だけが、一つの形を持つ。
     let same = match (code, second) {
-        (0b1100, false) => Some(LaneOp::DoubleMulHigh { round: false }),
-        (0b1101, false) => Some(LaneOp::DoubleMulHigh { round: true }),
+        (0b1100, false) => Some(LaneOp::DoubleMulHigh { fraction: Fraction::Cut }),
+        (0b1101, false) => Some(LaneOp::DoubleMulHigh { fraction: Fraction::Rounded }),
         (0b0000, true) if !scalar => Some(LaneOp::MulAdd),
         (0b0100, true) if !scalar => Some(LaneOp::MulSub),
         (0b1000, false) if !scalar => Some(LaneOp::Mul),
@@ -52,7 +53,7 @@ pub(super) const fn decode(word: u32, fields: Fields) -> Option<Inst> {
     };
     if let Some(op) = same {
         return match fields.shape(lane) {
-            Some(shape) => Some(Inst::Vector(Vector::Lanes { op, signed: true, shape, rd, rn, rm })),
+            Some(shape) => Some(Inst::Vector(Vector::Lanes { op, sign: Sign::Signed, shape, rd, rn, rm })),
             None => None,
         };
     }
@@ -63,5 +64,5 @@ pub(super) const fn decode(word: u32, fields: Fields) -> Option<Inst> {
         (0b1010, _) if !scalar => LongOp::Mul,
         _ => return None,
     };
-    Some(Inst::Vector(Vector::Long { op, signed: !second, shape: fields.narrow(lane), high: fields.high(), rd, rn, rm }))
+    Some(Inst::Vector(Vector::Long { op, sign: Sign::from_unsigned_bit(second), shape: fields.narrow(lane), high: fields.high(), rd, rn, rm }))
 }

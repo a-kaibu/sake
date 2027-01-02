@@ -5,7 +5,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::objc::library::{Named, Reflect};
 use sake_mac_core::objc::weak::Reference;
-use sake_mac_core::objc::{Declared, documented_by_root};
+use sake_mac_core::objc::{Declared, Unregistered, documented_by_root};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
@@ -14,6 +14,11 @@ use sake_x64::{Cpu, Reg};
 use super::{LONGEST, Messaging, unhandled};
 use crate::calls::{Service, Stop};
 use crate::end::{self, Name};
+
+/// 登録していないクラスを渡された呼び出しの終わり。
+const fn unregistered(Unregistered: Unregistered) -> Stop {
+    unhandled(end::Messaging::Receiver)
+}
 
 /// システムのクラスの名前の接頭辞。その名前で登録の無いクラスは、実機にはあるので「無い」と答えられない。
 const SYSTEM: [&[u8]; 7] = [b"NS", b"CA", b"CI", b"CF", b"QL", b"WK", b"_"];
@@ -53,7 +58,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Reflect::AddMethod | Reflect::ReplaceMethod => self.install(messaging, function, (first, second), third)?,
             Reflect::SetImplementation => {
                 let (place, selector) = messaging.handles.method.get(&first).ok_or_else(|| unhandled(end::Messaging::Argument))?;
-                messaging.runtime.replace(*place, selector, second).flatten().absent(Absent::NotFound, 0)
+                messaging.runtime.replace(*place, selector, second).map_err(unregistered)?.absent(Absent::NotFound, 0)
             }
             Reflect::InstanceVariable => self.variable_named(messaging, first, second)?,
             Reflect::IvarName | Reflect::IvarOffset => self.variable_question(messaging, function, first)?,
@@ -100,7 +105,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let runtime = &messaging.runtime;
         if function == Reflect::Superclass {
-            return Ok(runtime.superclass(class).ok_or_else(unknown)?.absent(Absent::Empty, 0));
+            return Ok(runtime.superclass(class).map_err(unregistered)?.absent(Absent::Empty, 0));
         }
         if function == Reflect::IsMeta {
             return Ok(u64::from(runtime.is_meta(class)));
@@ -162,7 +167,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if function == Reflect::AddMethod && had {
             return Ok(0);
         }
-        let old = messaging.runtime.replace(place, &selector, imp).flatten().absent(Absent::NotFound, 0);
+        let old = messaging.runtime.replace(place, &selector, imp).map_err(unregistered)?.absent(Absent::NotFound, 0);
         Ok(if function == Reflect::AddMethod { 1 } else { old })
     }
 

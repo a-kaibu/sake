@@ -32,7 +32,7 @@ pub(super) fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&
     let operands = match float {
         Float::Scalar { dst, low, high, op: _, size: _ } | Float::Resize { dst, low, high, from: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(low), v(high)])),
         Float::FromInt { dst, value, size: _ } => Some(([lane(dst, 0), lane(dst, 1)], [v(value), zero])),
-        Float::ToInt { low, high, size: _, truncate: _ } | Float::ToIntPair { values: [low, high], truncate: _, upper: _ } => Some(([zero.clone(), zero], [v(low), v(high)])),
+        Float::ToInt { low, high, size: _, fraction: _ } | Float::ToIntPair { values: [low, high], fraction: _, upper: _ } => Some(([zero.clone(), zero], [v(low), v(high)])),
         // 128 ビットの演算: 整数の演算は必ず成功して MXCSR を読まず変えず、変換は一つ目を読まない。
         Float::Vector { op, dst, src } => {
             let convert = matches!(op, Vector::Convert(_));

@@ -1,5 +1,6 @@
 //! XMM レジスタと番地の間の移動。
 
+use sake_isa::Alignment;
 use sake_cpu::ieee::Size;
 use sake_x64::inst::sse::{Half as Side, Way, Xmm};
 use sake_x64::inst::{MemRef, Place};
@@ -16,9 +17,9 @@ use sake_num::{Absent, OrAbsent as _};
 
 impl Exec<'_> {
     /// 16 バイトのアクセスの番地。
-    pub(super) fn wide_address(&mut self, mem: MemRef, aligned: bool) -> Value {
+    pub(super) fn wide_address(&mut self, mem: MemRef, alignment: Alignment) -> Value {
         let addr = self.address(self.old, mem);
-        if aligned { self.on_sixteen(addr) } else { addr }
+        if alignment == Alignment::Sixteen { self.on_sixteen(addr) } else { addr }
     }
 
     /// 16 の倍数の番地。
@@ -29,11 +30,11 @@ impl Exec<'_> {
     }
 
     /// 128 ビットのオペランド。
-    pub(in crate::x64) fn whole(&mut self, src: Xmm, aligned: bool) -> V128 {
+    pub(in crate::x64) fn whole(&mut self, src: Xmm, alignment: Alignment) -> V128 {
         match src {
             Xmm::Reg(reg) => self.xmm(reg),
             Xmm::Mem(mem) => {
-                let addr = self.wide_address(mem, aligned);
+                let addr = self.wide_address(mem, alignment);
                 V128(self.b.yielding(Effect::LoadVector { addr }))
             }
         }

@@ -14,7 +14,7 @@ pub mod weak;
 use sake_ordered::BTreeMap;
 
 pub use lookup::{Ancestor, Unrecognized};
-pub use reflection::{Declared, Side, documented_by_root};
+pub use reflection::{Declared, Side, Unregistered, documented_by_root};
 
 /// インスタンス変数。
 #[derive(Clone, Debug, PartialEq, Eq)]

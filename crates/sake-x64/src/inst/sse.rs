@@ -1,22 +1,16 @@
 //! SSE・SSE2・SSSE3・SSE4.1 の命令の意味定義。演算の種類と計算は sake-cpu のものを使い、レジスタの数・番地・汎用レジスタの幅だけが違う。
 
+mod operand;
 mod strings;
+pub use operand::Xmm;
 pub use strings::{Lengths, StringCompare, StringOutput};
 
 use sake_cpu::ieee::Size;
+use sake_isa::{Alignment, Fraction};
 pub use sake_cpu::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended, Half, Lane, Lanes, Pair, Shift, Way, Widening};
 
 use crate::inst::{MemRef, Place};
 use crate::state::{Reg, Width, XmmReg};
-
-/// XMM レジスタかメモリのオペランド (ModRM の r/m の側)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Xmm {
-    /// レジスタ。
-    Reg(XmmReg),
-    /// メモリ。
-    Mem(MemRef),
-}
 
 /// SSE・SSE2・SSSE3・SSE4.1 の命令 (MM レジスタに触れるものを除く)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +18,7 @@ pub enum Sse {
     /// 128 ビットを動かす (MOVAPS・MOVUPS・MOVDQA・MOVDQU・MOVNTPS など)。
     Move {
         /// メモリの番地が 16 の倍数でなければ #GP。
-        aligned: bool,
+        alignment: Alignment,
         /// 向き (`xmm` へ読むか、`other` へ書くか)。
         way: Way,
         /// ModRM の reg の XMM。
@@ -144,7 +138,7 @@ pub enum Sse {
         /// 欄の大きさ。
         size: Size,
         /// 0 の方向へ切り捨てる (CVTT)。
-        truncate: bool,
+        fraction: Fraction,
         /// 整数の幅。
         width: Width,
         /// 書くレジスタ。

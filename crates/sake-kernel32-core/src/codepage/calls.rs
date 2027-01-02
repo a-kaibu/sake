@@ -121,7 +121,7 @@ fn conversion(code_page: u32, run: CodePage) -> Result<Conversion, Halt> {
 ///
 /// # Errors
 /// 失敗しない。
-pub fn get_acp(state: &mut dyn Conversions, (): ()) -> Result<Answer, Halt> {
+pub fn get_acp(state: &dyn Conversions, (): ()) -> Result<Answer, Halt> {
     Ok(Answer::new(state.code_page().number()))
 }
 
@@ -146,7 +146,7 @@ fn in_lead_ranges(ranges: &[u8; 12], byte: u8) -> bool {
 ///
 /// # Errors
 /// 測っていない地域は扱わない使い方。
-pub fn is_dbcs_lead_byte(state: &mut dyn Conversions, (byte,): (CharByte,)) -> Result<Answer, Halt> {
+pub fn is_dbcs_lead_byte(state: &dyn Conversions, (byte,): (CharByte,)) -> Result<Answer, Halt> {
     let [ansi, _] = ANSI_PAGES;
     is_dbcs_lead_byte_ex(state, (CodePageNumber(ansi), byte))
 }
@@ -158,7 +158,7 @@ pub fn is_dbcs_lead_byte(state: &mut dyn Conversions, (byte,): (CharByte,)) -> R
 ///
 /// # Errors
 /// 測っていないコードページは扱わない使い方。
-pub fn is_dbcs_lead_byte_ex(state: &mut dyn Conversions, (code_page, byte): (CodePageNumber, CharByte)) -> Result<Answer, Halt> {
+pub fn is_dbcs_lead_byte_ex(state: &dyn Conversions, (code_page, byte): (CodePageNumber, CharByte)) -> Result<Answer, Halt> {
     // 引数は BYTE で、上位のバイトは呼ぶ側の残りなので読まない。
     let [byte, ..] = byte.0.to_le_bytes();
     let lead = match page(named(state, code_page.0)?, state.code_page()).map_err(refused)? {

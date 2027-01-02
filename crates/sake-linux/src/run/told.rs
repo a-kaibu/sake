@@ -96,9 +96,10 @@ impl<M: Machine> Processes<M> {
             Told::AuxiliaryVector(process) => self.auxiliary(memories, task, self.process_behind(task, process.0))?,
             Told::Maps(process) => self.maps(memories, task, disk, self.process_behind(task, process.0))?,
             Told::Sizes(process) => self.statm(memories, task, self.process_behind(task, process.0))?,
-            Told::Mounts(_, list) => {
+            Told::Mounts(process, list) => {
                 let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
-                Some(calls::volume::listed(list, root))
+                let attached = disk.files.attachments(sake_files::Process(self.process_behind(task, process.0))).map_err(broken)?;
+                Some(calls::volume::listed(list, root, &attached))
             }
             Told::IdMap(process, file) => Some(id_file(disk, Touching { actor: task.process.number(), target: self.process_behind(task, process.0) }, file)),
             Told::TimeOffsets(process) => Some(disk.times.offsets_for_children(self.process_behind(task, process.0)).listed()),

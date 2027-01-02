@@ -1,11 +1,13 @@
 //! 入力の列に並ぶもの: 入力のメッセージの種類と、列の一つと、二度押しの判定のための最後の押し。
 
-use sake_geom::Point;
+use sake_geom::{Point, Size};
 use sake_host::Button;
 use sake_input_core::key::Vk;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 
+use crate::hotkey::Modifying;
+use crate::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MBUTTON, VK_MENU, VK_RBUTTON, VK_RWIN, VK_SHIFT};
 use crate::message::{Msg, TickCount};
 use crate::rawdata::Raw;
 
@@ -71,3 +73,42 @@ pub struct Click {
     /// 位置 (画面の座標)。
     pub pt: Point<i32>,
 }
+
+/// 押しているマウスのボタンと Shift・Ctrl の MK_* の組。
+#[must_use]
+pub fn mouse_keys(keys: &Keys) -> u32 {
+    // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
+    let mut mk = 0;
+    for (vk, flag) in [(VK_LBUTTON, MK_LBUTTON), (VK_RBUTTON, MK_RBUTTON), (VK_SHIFT, MK_SHIFT), (VK_CONTROL, MK_CONTROL), (VK_MBUTTON, MK_MBUTTON)] {
+        if keys.down(vk) {
+            mk |= flag;
+        }
+    }
+    mk
+}
+
+/// 押している修飾キー。
+#[must_use]
+pub fn modifying(keys: &Keys) -> Modifying {
+    Modifying { shift: keys.down(VK_SHIFT), control: keys.down(VK_CONTROL), alt: keys.down(VK_MENU), win: keys.down(VK_LWIN) || keys.down(VK_RWIN) }
+}
+
+/// 大きさ `screen` の画面の内へ収めた、`at` に最も近い点。
+#[must_use]
+pub fn cursor_within(screen: Size<i32>, at: Point<i32>) -> Point<i32> {
+    Point { x: at.x.min(screen.width.saturating_sub(1)).max(0), y: at.y.min(screen.height.saturating_sub(1)).max(0) }
+}
+
+/// MK_LBUTTON。
+pub const MK_LBUTTON: u32 = 0x0001;
+/// MK_RBUTTON。
+pub const MK_RBUTTON: u32 = 0x0002;
+/// MK_SHIFT。
+pub const MK_SHIFT: u32 = 0x0004;
+/// MK_CONTROL。
+pub const MK_CONTROL: u32 = 0x0008;
+/// MK_MBUTTON。
+pub const MK_MBUTTON: u32 = 0x0010;
+
+#[cfg(test)]
+mod tests;

@@ -96,13 +96,13 @@ proptest! {
 
     #[test]
     fn lead_bytes_follow_the_code_page(byte in any::<u8>()) {
-        let mut japanese = state(CodePage::Japanese);
+        let japanese = state(CodePage::Japanese);
         let expected = Answer::new(u32::from(cp932::is_lead(byte)));
         let passed = CharByte(u32::from(byte));
-        prop_assert_eq!(is_dbcs_lead_byte(&mut japanese, (passed,)), Ok(expected));
-        prop_assert_eq!(is_dbcs_lead_byte_ex(&mut japanese, (CodePageNumber(932), passed)), Ok(expected));
-        let mut western = state(CodePage::Western);
-        prop_assert_eq!(is_dbcs_lead_byte(&mut western, (passed,)), Ok(Answer::new(0)));
+        prop_assert_eq!(is_dbcs_lead_byte(&japanese, (passed,)), Ok(expected));
+        prop_assert_eq!(is_dbcs_lead_byte_ex(&japanese, (CodePageNumber(932), passed)), Ok(expected));
+        let western = state(CodePage::Western);
+        prop_assert_eq!(is_dbcs_lead_byte(&western, (passed,)), Ok(Answer::new(0)));
     }
 
     #[test]
@@ -143,6 +143,6 @@ proptest! {
 
 #[test]
 fn the_default_page_is_the_one_of_the_run() {
-    assert_eq!(get_acp(&mut state(CodePage::Japanese), ()), Ok(Answer::new(932)));
-    assert_eq!(get_acp(&mut state(CodePage::Western), ()), Ok(Answer::new(1252)));
+    assert_eq!(get_acp(&state(CodePage::Japanese), ()), Ok(Answer::new(932)));
+    assert_eq!(get_acp(&state(CodePage::Western), ()), Ok(Answer::new(1252)));
 }

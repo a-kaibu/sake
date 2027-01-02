@@ -50,7 +50,7 @@ const fn operand_lifted(operand: Operand) -> bool {
 pub const fn lifted(op: X87) -> bool {
     match op {
         X87::Load(src) | X87::Arith { op: _, src } | X87::Compare { src, pops: _, unordered: _ } => operand_lifted(src),
-        X87::Store { dst, pop: _, truncate: _ } => operand_lifted(dst),
+        X87::Store { dst, pop: _, fraction: _ } => operand_lifted(dst),
         X87::Constant(_)
         | X87::ArithTo { .. }
         | X87::CompareFlags { .. }
@@ -123,7 +123,7 @@ const fn read_of(op: X87) -> Option<(MemRef, Size)> {
 /// 命令 `op` が書くメモリの番地の式。
 const fn write_of(op: X87) -> Option<MemRef> {
     match op {
-        X87::Store { dst, pop: _, truncate: _ } => match memory(dst) {
+        X87::Store { dst, pop: _, fraction: _ } => match memory(dst) {
             Some((mem, _)) => Some(mem),
             None => None,
         },

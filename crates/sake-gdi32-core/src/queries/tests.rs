@@ -46,7 +46,7 @@ impl Table for Model {
 proptest! {
     #[test]
     fn stock_objects_follow_the_table(index in prop_oneof![Just(ABSENT), Just(STOCKED), any::<u32>()]) {
-        let got = get_stock_object(&mut Model::new([1, 2, 3, 4]), (Index(index),));
+        let got = get_stock_object(&Model::new([1, 2, 3, 4]), (Index(index),));
         match index {
             ABSENT => prop_assert_eq!(got, Ok(Answer::new(0))),
             STOCKED => prop_assert_eq!(got, Ok(Answer::new(0x1000_0007))),
@@ -56,7 +56,7 @@ proptest! {
 
     #[test]
     fn the_current_object_is_the_selected_one(picked in any::<[u32; 4]>(), kind in 0_u32..20, dc in prop_oneof![Just(0), Just(SHOWN.0), Just(DEAD.0)]) {
-        let got = get_current_object(&mut Model::new(picked), (Hdc(dc), ValueType(kind)));
+        let got = get_current_object(&Model::new(picked), (Hdc(dc), ValueType(kind)));
         let [brush, palette, pen, font] = picked;
         if dc == 0 {
             prop_assert_eq!(got, Ok(Answer::fail(WinError::INVALID_HANDLE, 0)));

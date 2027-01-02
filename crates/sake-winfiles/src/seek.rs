@@ -257,7 +257,7 @@ pub fn get_file_size_ex(state: &mut dyn Seeking, (handle, size_at): (Handle, Va)
 ///
 /// # Errors
 /// [`file_type`] の拒むもの。
-pub fn get_file_type(state: &mut dyn Seeking, (handle,): (Handle,)) -> Result<Answer, Halt> {
+pub fn get_file_type(state: &dyn Seeking, (handle,): (Handle,)) -> Result<Answer, Halt> {
     match file_type(state.object(handle)).map_err(refused)? {
         Some(kind) => Ok(Answer::new(kind)),
         None => Ok(Answer::fail(WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN)),

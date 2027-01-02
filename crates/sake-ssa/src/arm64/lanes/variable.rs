@@ -1,5 +1,6 @@
 //! 要素ごとに違う量のシフト (SSHL・USHL と、丸め・飽和の付くもの)。量は二つ目の元の要素の下位 8 ビットの符号つきの値で、負なら右へ。
 
+use sake_isa::{Sign, Fraction};
 use sake_arm64::inst::{Lane, MemSize, Shape};
 use sake_cpu::inst::sse::{Lane as Width, Shift};
 use crate::ir::{Bin, Node, V128, Value};
@@ -33,14 +34,14 @@ fn shift_or_zero(builder: &mut Builder<Arm64>, direction: Shift, lane: Lane, val
 /// 同じ幅の DUP が全ての要素を作ったとき、量の下位 8 ビットは一語から取り出せる。
 /// 算術右シフトは幅を超えたら符号だけになるように量を止める。左と論理右は幅の外を 0 にする。
 /// DUP の形でなければ builder に節を足さない。
-fn try_uniform_shift(builder: &mut Builder<Arm64>, signed: bool, lane: Lane, value: V128, source: V128) -> Option<V128> {
+fn try_uniform_shift(builder: &mut Builder<Arm64>, sign: Sign, lane: Lane, value: V128, source: V128) -> Option<V128> {
     let count = splat_count(builder, source, width(lane))?;
     let amount = builder.sign_extend(MemSize::B1, count);
     let limit = builder.c(u64::from(lane.bits()));
     let zero = builder.c(0);
     let down = builder.bin(Bin::Sub, zero, amount);
     let left = shift_or_zero(builder, Shift::Left, lane, value, amount, limit);
-    let result = if signed {
+    let result = if sign.is_signed() {
         let inside = builder.bin(Bin::Ult, down, limit);
         let last = builder.c(u64::from(lane.bits().wrapping_sub(1)));
         let clamped = builder.select(inside, down, last);
@@ -67,10 +68,10 @@ impl ArmExec<'_> {
             let moved = self.moved(direction, lane, value, 1u32.wrapping_shl(at));
             value = self.packed(Packed::Pick(mask, [moved, value]));
         }
-        let (above, zero) = (self.right(false, lane, count, used, false), self.constant(0));
+        let (above, zero) = (self.right(Sign::Unsigned, lane, count, used, Fraction::Cut), self.constant(0));
         let big = self.differs(lane, above, zero);
         let emptied = match direction {
-            Shift::Arithmetic => self.right(true, lane, value, top, false),
+            Shift::Arithmetic => self.right(Sign::Signed, lane, value, top, Fraction::Cut),
             Shift::Left | Shift::Right => zero,
         };
         self.packed(Packed::Pick(big, [emptied, value]))
@@ -80,18 +81,18 @@ impl ArmExec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の shift_by と同じ値と QC @test(arm64_vector_shifts_by_register_match_the_reference) @test(arm64_uniform_vector_shifts_match_the_reference)
-    pub(super) fn variable_shift(&mut self, signed: bool, shape: Shape, (round, saturate): (bool, bool), n: V128, m: V128) -> V128 {
+    pub(super) fn variable_shift(&mut self, sign: Sign, shape: Shape, (fraction, saturate): (Fraction, bool), n: V128, m: V128) -> V128 {
         let lane = shape.lane;
-        if !round && !saturate && shape.count == u32::from(full(lane))
-            && let Some(result) = try_uniform_shift(self.b, signed, lane, n, m)
+        if fraction == Fraction::Cut && !saturate && shape.count == u32::from(full(lane))
+            && let Some(result) = try_uniform_shift(self.b, sign, lane, n, m)
         {
             return result;
         }
         let spare = lane.bits().wrapping_sub(8);
         let raised = self.moved(Shift::Left, lane, m, spare);
-        let amount = self.right(true, lane, raised, spare, false);
-        let negative = self.right(true, lane, amount, lane.bits().wrapping_sub(1), false);
-        let right = if signed { Shift::Arithmetic } else { Shift::Right };
+        let amount = self.right(Sign::Signed, lane, raised, spare, Fraction::Cut);
+        let negative = self.right(Sign::Signed, lane, amount, lane.bits().wrapping_sub(1), Fraction::Cut);
+        let right = if sign.is_signed() { Shift::Arithmetic } else { Shift::Right };
 
         let mut left = self.shifted_by(Shift::Left, lane, n, amount);
         if saturate {
@@ -100,7 +101,7 @@ impl ArmExec<'_> {
             let differs = self.differs(lane, back, n);
             let over = self.both(VectorBin::AndNot, differs, negative);
             self.raise(shape, over);
-            left = if signed {
+            left = if sign.is_signed() {
                 let end = self.end_of(lane, n);
                 self.packed(Packed::Pick(over, [end, left]))
             } else {
@@ -112,7 +113,7 @@ impl ArmExec<'_> {
         let less = self.each(VectorUn::Not, amount);
         let almost = self.shifted_by(right, lane, n, less);
         let mut down = self.moved(right, lane, almost, 1);
-        if round {
+        if fraction == Fraction::Rounded {
             let one = self.all(lane, 1);
             let dropped = self.both(VectorBin::And, almost, one);
             down = self.both(VectorBin::Add(width(lane)), down, dropped);

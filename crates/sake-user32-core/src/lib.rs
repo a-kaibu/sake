@@ -53,6 +53,7 @@ pub mod msgfilter;
 pub mod retrieving;
 pub mod setfocus;
 pub mod setforeground;
+pub mod setpos;
 pub mod showwindow;
 pub mod getdcex;
 pub mod dialog;

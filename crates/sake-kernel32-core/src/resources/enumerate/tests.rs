@@ -1,5 +1,6 @@
 //! 資源の列挙を偽のイメージとメモリで呼ぶ。
 
+use crate::resources::calls::NotModule;
 use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_pe::{Data, Key, Resources};
@@ -32,8 +33,8 @@ impl Images for State {
         CodePage::Western
     }
 
-    fn resources_of(&self, module: u32) -> Option<Option<&Resources>> {
-        (module == 0x40_0000).then_some(Some(&self.resources))
+    fn resources_of(&self, module: u32) -> Result<Option<&Resources>, NotModule> {
+        if module == 0x40_0000 { Ok(Some(&self.resources)) } else { Err(NotModule) }
     }
 }
 
@@ -92,7 +93,7 @@ proptest! {
     #[test]
     fn languages_are_listed_and_missing_keys_answer(language in any::<u16>(), missing in 11_u32..100) {
         let mut state = state(Key::Id(7), language);
-        let kinds = calls(types(&mut state, asked(Encoding::Wide, 0)));
+        let kinds = calls(types(&state, asked(Encoding::Wide, 0)));
         prop_assert_eq!(kinds, vec![vec![Argument::Value(0), Argument::Value(10), Argument::Value(9)]]);
         let listed = calls(languages(&mut state, asked(Encoding::Ansi, 0), (Va::new(10), Va::new(7))));
         prop_assert_eq!(listed[0].get(3), Some(&Argument::Value(u32::from(language))));
@@ -102,8 +103,8 @@ proptest! {
 
     #[test]
     fn an_unknown_module_is_refused(module in 1_u32..0x1000) {
-        let mut state = state(Key::Id(7), 0);
-        let listed = types(&mut state, asked(Encoding::Ansi, module));
+        let state = state(Key::Id(7), 0);
+        let listed = types(&state, asked(Encoding::Ansi, module));
         prop_assert!(matches!(listed, Err(Halt::Refused(_))));
     }
 

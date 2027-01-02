@@ -61,16 +61,16 @@ impl Level {
     ///
     /// # 契約
     /// - 後: 色の変え方 `reading` を通した値。足りない所は書かない @test(sake-gl texture::upload::tests::images_are_read_back)
-    #[flux_rs::spec(fn(&Self, &Reading, &PixelFormat, Element, bool, u32, &mut [u8]))]
-    pub fn read(&self, reading: &Reading<'_>, format: &PixelFormat, element: Element, swap: bool, row: u32, out: &mut [u8]) {
+    #[flux_rs::spec(fn(&Self, &Reading, PixelFormat, Element, bool, u32, &mut [u8]))]
+    pub fn read(&self, reading: &Reading<'_>, format: PixelFormat, element: Element, swap: bool, row: u32, out: &mut [u8]) {
         let mut slots = out.chunks_exact_mut(element.bytes());
-        if *format == PixelFormat::ColorIndex {
+        if format == PixelFormat::ColorIndex {
             for (held, slot) in (0..self.looks.width).map_while(|column| self.index_at(At { column, row })).zip(&mut slots) {
                 put_word(slot, element.from_index(index_word(reading.change.index(f64::from(held)))), swap);
             }
             return;
         }
-        let is_plain = self.is_plain(*format) || (*format == PixelFormat::Bgra && matches!(element, Element::Float | Element::Int | Element::UnsignedInt) && self.looks.internal.keep == Keep::Bytes);
+        let is_plain = self.is_plain(format) || (format == PixelFormat::Bgra && matches!(element, Element::Float | Element::Int | Element::UnsignedInt) && self.looks.internal.keep == Keep::Bytes);
         for color in (0..self.looks.width).map_while(|column| self.spread(reading, is_plain, column, row)) {
             let [red, green, blue, alpha] = color;
             for (part, slot) in format.parts().iter().zip(&mut slots) {

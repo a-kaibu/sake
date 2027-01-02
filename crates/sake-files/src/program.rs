@@ -158,6 +158,8 @@ impl<S: Store> Files<S> {
             self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         }
         self.expose(b"/proc/sysvipc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
+        self.expose(b"/proc/tty", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
+        self.expose(b"/proc/tty/drivers", NewBody::Told(Told::Fixed(Fixed::TtyDrivers)), (system, TOLD_RIGHTS), system)?;
         for (name, list) in [(&b"/proc/sysvipc/msg"[..], Ipc::Messages), (b"/proc/sysvipc/sem", Ipc::Semaphores), (b"/proc/sysvipc/shm", Ipc::Segments)] {
             self.expose(name, NewBody::Told(Told::Listed(list)), (system, TOLD_RIGHTS), system)?;
         }

@@ -6,6 +6,7 @@ pub mod filled;
 pub mod nearest;
 mod dashes;
 pub mod outlines;
+mod stroking;
 pub mod pies;
 pub mod ellipse;
 mod canvas;

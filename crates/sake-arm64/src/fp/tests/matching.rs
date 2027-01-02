@@ -1,5 +1,6 @@
 //! 任意の値で、実 CPU の答えか定義と比べる。
 
+use sake_isa::Sign;
 use super::*;
 
 proptest! {
@@ -72,21 +73,21 @@ proptest! {
         let signed = i64::try_from(near.clamp(i64::MIN.into(), i64::MAX.into())).unwrap().cast_unsigned();
         let unsigned = u64::try_from(near.clamp(0, u64::MAX.into())).unwrap();
         let word = u64::from(i32::try_from(near.clamp(i32::MIN.into(), i32::MAX.into())).unwrap().cast_unsigned());
-        let fixed = |size, signed| Fixed { size, signed, fraction: 0 };
-        prop_assert_eq!(to_fixed(wide, x, fixed(Size::X, true), Rounding::Zero, &mut now), signed);
-        prop_assert_eq!(to_fixed(wide, x, fixed(Size::X, false), Rounding::Zero, &mut now), unsigned);
-        prop_assert_eq!(to_fixed(wide, x, fixed(Size::W, true), Rounding::Zero, &mut now), word);
+        let fixed = |size, sign| Fixed { size, sign, fraction: 0 };
+        prop_assert_eq!(to_fixed(wide, x, fixed(Size::X, Sign::Signed), Rounding::Zero, &mut now), signed);
+        prop_assert_eq!(to_fixed(wide, x, fixed(Size::X, Sign::Unsigned), Rounding::Zero, &mut now), unsigned);
+        prop_assert_eq!(to_fixed(wide, x, fixed(Size::W, Sign::Signed), Rounding::Zero, &mut now), word);
         let text = format!("{whole}");
-        let from_signed: f64 = format!("{}", whole.cast_signed()).parse().unwrap();
+        let from: f64 = format!("{}", whole.cast_signed()).parse().unwrap();
         let (from_unsigned, low): (f64, f32) = (text.parse().unwrap(), text.parse().unwrap());
-        let made = from_fixed(wide, whole, fixed(Size::X, true), &mut now);
-        prop_assert!(same_double(made, from_signed));
-        let made = from_fixed(wide, whole, fixed(Size::X, false), &mut now);
+        let made = from_fixed(wide, whole, fixed(Size::X, Sign::Signed), &mut now);
+        prop_assert!(same_double(made, from));
+        let made = from_fixed(wide, whole, fixed(Size::X, Sign::Unsigned), &mut now);
         prop_assert!(same_double(made, from_unsigned));
-        let made = from_fixed(narrow, whole, fixed(Size::X, false), &mut now);
+        let made = from_fixed(narrow, whole, fixed(Size::X, Sign::Unsigned), &mut now);
         prop_assert!(same_single(made, low));
         // 小数部のビットは、2 の冪で割るのと同じ。
-        let halves = Fixed { size: Size::X, signed: false, fraction: 1 };
+        let halves = Fixed { size: Size::X, sign: Sign::Unsigned, fraction: 1 };
         let made = from_fixed(wide, whole, halves, &mut now);
         prop_assert!(same_double(made, from_unsigned / 2.0));
     }

@@ -8,6 +8,8 @@
 //! - ANSI は終わりの 0 までの名前とパスを書き、W は欄の全てを書く。ANSI の `Module32Next` は th32ProcessID を書かない。
 //! - 成功は最後のエラーを変えない。
 
+use crate::process::toolhelp::Closed;
+use crate::process::toolhelp::Walk;
 use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Handle;
 use sake_winapi::error::WinError;
@@ -113,7 +115,7 @@ fn put(state: &mut dyn Walking, entry: Va, offset: u32, bytes: &[u8]) -> Result<
 }
 
 /// 次のプロセスの項目を書く。
-fn process(state: &mut dyn Walking, args: Args, first: bool, width: Encoding) -> Result<Answer, Halt> {
+fn process(state: &mut dyn Walking, args: Args, walk: Walk, width: Encoding) -> Result<Answer, Halt> {
     let least = match width {
         Encoding::Ansi => PROCESS_LEN,
         Encoding::Wide => WIDE_PROCESS_LEN,
@@ -122,7 +124,7 @@ fn process(state: &mut dyn Walking, args: Args, first: bool, width: Encoding) ->
         Ok(key) => key,
         Err(answer) => return Ok(answer),
     };
-    let Some(process) = state.snapshots().process(key, first).ok_or(broken("ハンドルの写しが無い"))? else {
+    let Some(process) = state.snapshots().process(key, walk).map_err(|Closed| broken("ハンドルの写しが無い"))? else {
         return Ok(Answer::fail(WinError::NO_MORE_FILES, FALSE));
     };
     let bytes = match width {
@@ -134,7 +136,7 @@ fn process(state: &mut dyn Walking, args: Args, first: bool, width: Encoding) ->
 }
 
 /// 次のモジュールの項目を書く。
-fn module(state: &mut dyn Walking, args: Args, first: bool, width: Encoding) -> Result<Answer, Halt> {
+fn module(state: &mut dyn Walking, args: Args, walk: Walk, width: Encoding) -> Result<Answer, Halt> {
     let (least, short) = match width {
         Encoding::Ansi => (MODULE_LEN, WinError::INVALID_PARAMETER),
         Encoding::Wide => (WIDE_MODULE_LEN, WinError::BAD_LENGTH),
@@ -143,7 +145,7 @@ fn module(state: &mut dyn Walking, args: Args, first: bool, width: Encoding) -> 
         Ok(key) => key,
         Err(answer) => return Ok(answer),
     };
-    let Some(module) = state.snapshots().module(key, first).ok_or(broken("ハンドルの写しが無い"))? else {
+    let Some(module) = state.snapshots().module(key, walk).map_err(|Closed| broken("ハンドルの写しが無い"))? else {
         return Ok(Answer::fail(WinError::NO_MORE_FILES, FALSE));
     };
     let entry = args.1;
@@ -158,7 +160,7 @@ fn module(state: &mut dyn Walking, args: Args, first: bool, width: Encoding) -> 
             put(state, entry, 4, &bytes)?;
         }
         Encoding::Ansi => {
-            if first {
+            if walk == Walk::First {
                 put(state, entry, 4, &bytes)?;
             } else {
                 // Next は th32ProcessID を飛ばして、その前と後を書く。
@@ -179,7 +181,7 @@ fn module(state: &mut dyn Walking, args: Args, first: bool, width: Encoding) -> 
 /// # Errors
 /// 項目を読み書きできなければアクセス違反。小さい dwSize と写しでないハンドルの組は扱わない使い方。
 pub fn process32_first(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    process(state, args, true, Encoding::Ansi)
+    process(state, args, Walk::First, Encoding::Ansi)
 }
 
 /// `Process32Next(写し, 項目)`。
@@ -187,7 +189,7 @@ pub fn process32_first(state: &mut dyn Walking, args: Args) -> Result<Answer, Ha
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn process32_next(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    process(state, args, false, Encoding::Ansi)
+    process(state, args, Walk::Next, Encoding::Ansi)
 }
 
 /// `Process32FirstW(写し, 項目)`。
@@ -195,7 +197,7 @@ pub fn process32_next(state: &mut dyn Walking, args: Args) -> Result<Answer, Hal
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn process32_first_wide(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    process(state, args, true, Encoding::Wide)
+    process(state, args, Walk::First, Encoding::Wide)
 }
 
 /// `Process32NextW(写し, 項目)`。
@@ -203,7 +205,7 @@ pub fn process32_first_wide(state: &mut dyn Walking, args: Args) -> Result<Answe
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn process32_next_wide(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    process(state, args, false, Encoding::Wide)
+    process(state, args, Walk::Next, Encoding::Wide)
 }
 
 /// `Module32First(写し, 項目)`。
@@ -211,7 +213,7 @@ pub fn process32_next_wide(state: &mut dyn Walking, args: Args) -> Result<Answer
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn module32_first(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    module(state, args, true, Encoding::Ansi)
+    module(state, args, Walk::First, Encoding::Ansi)
 }
 
 /// `Module32Next(写し, 項目)`。
@@ -219,7 +221,7 @@ pub fn module32_first(state: &mut dyn Walking, args: Args) -> Result<Answer, Hal
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn module32_next(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    module(state, args, false, Encoding::Ansi)
+    module(state, args, Walk::Next, Encoding::Ansi)
 }
 
 /// `Module32FirstW(写し, 項目)`。
@@ -227,7 +229,7 @@ pub fn module32_next(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn module32_first_wide(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    module(state, args, true, Encoding::Wide)
+    module(state, args, Walk::First, Encoding::Wide)
 }
 
 /// `Module32NextW(写し, 項目)`。
@@ -235,5 +237,5 @@ pub fn module32_first_wide(state: &mut dyn Walking, args: Args) -> Result<Answer
 /// # Errors
 /// [`process32_first`] と同じ。
 pub fn module32_next_wide(state: &mut dyn Walking, args: Args) -> Result<Answer, Halt> {
-    module(state, args, false, Encoding::Wide)
+    module(state, args, Walk::Next, Encoding::Wide)
 }

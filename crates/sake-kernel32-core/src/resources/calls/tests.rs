@@ -1,5 +1,6 @@
 //! 資源の関数を偽のイメージとメモリで呼ぶ。
 
+use crate::resources::calls::NotModule;
 use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_pe::{Data, Key, Resources};
@@ -32,8 +33,8 @@ impl Images for State {
         CodePage::Japanese
     }
 
-    fn resources_of(&self, module: u32) -> Option<Option<&Resources>> {
-        (module == BASE).then_some(Some(&self.resources))
+    fn resources_of(&self, module: u32) -> Result<Option<&Resources>, NotModule> {
+        if module == BASE { Ok(Some(&self.resources)) } else { Err(NotModule) }
     }
 }
 
@@ -56,8 +57,8 @@ proptest! {
         let info = Hrsrc(BASE.saturating_add(entry));
         let found = find_resource_a(&mut state, (Hinstance(0), Va::new(7), Va::new(10)));
         prop_assert_eq!(found, Ok(Answer::new(info.0)));
-        prop_assert_eq!(load_resource(&mut state, (Hinstance(0), info)), Ok(Answer::new(BASE.saturating_add(rva))));
-        prop_assert_eq!(sizeof_resource(&mut state, (Hinstance(BASE), info)), Ok(Answer::new(size)));
+        prop_assert_eq!(load_resource(&state, (Hinstance(0), info)), Ok(Answer::new(BASE.saturating_add(rva))));
+        prop_assert_eq!(sizeof_resource(&state, (Hinstance(BASE), info)), Ok(Answer::new(size)));
     }
 
     #[test]
@@ -90,10 +91,10 @@ proptest! {
 
     #[test]
     fn a_leaf_of_no_module_is_refused(info in 0x1000_u32..0x2000) {
-        let mut state = state(Data { entry: 0, rva: 0, size: 0, language: 0 });
-        let loaded = load_resource(&mut state, (Hinstance(0), Hrsrc(info)));
+        let state = state(Data { entry: 0, rva: 0, size: 0, language: 0 });
+        let loaded = load_resource(&state, (Hinstance(0), Hrsrc(info)));
         prop_assert!(matches!(loaded, Err(Halt::Refused(_))));
-        let null = load_resource(&mut state, (Hinstance(0), Hrsrc(0)));
+        let null = load_resource(&state, (Hinstance(0), Hrsrc(0)));
         prop_assert_eq!(null, Ok(Answer::fail(WinError::INVALID_PARAMETER, 0)));
     }
 

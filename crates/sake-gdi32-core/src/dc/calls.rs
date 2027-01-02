@@ -139,7 +139,7 @@ pub fn set_dc_brush_color(dcs: &mut dyn Dcs, (dc, color): (Hdc, Color)) -> Resul
 /// # Errors
 ///
 /// 無い。
-pub fn get_dc_brush_color(dcs: &mut dyn Dcs, (dc,): (Hdc,)) -> Result<Answer, Halt> {
+pub fn get_dc_brush_color(dcs: &dyn Dcs, (dc,): (Hdc,)) -> Result<Answer, Halt> {
     Ok(kept(dcs, dc, Value::BrushColor))
 }
 
@@ -157,7 +157,7 @@ pub fn set_dc_pen_color(dcs: &mut dyn Dcs, (dc, color): (Hdc, Color)) -> Result<
 /// # Errors
 ///
 /// 無い。
-pub fn get_dc_pen_color(dcs: &mut dyn Dcs, (dc,): (Hdc,)) -> Result<Answer, Halt> {
+pub fn get_dc_pen_color(dcs: &dyn Dcs, (dc,): (Hdc,)) -> Result<Answer, Halt> {
     Ok(kept(dcs, dc, Value::PenColor))
 }
 
@@ -176,7 +176,7 @@ pub fn set_layout(dcs: &mut dyn Dcs, (dc, layout): (Hdc, Number)) -> Result<Answ
 /// # Errors
 ///
 /// 無い。
-pub fn get_layout(dcs: &mut dyn Dcs, (dc,): (Hdc,)) -> Result<Answer, Halt> {
+pub fn get_layout(dcs: &dyn Dcs, (dc,): (Hdc,)) -> Result<Answer, Halt> {
     Ok(kept(dcs, dc, Value::Layout))
 }
 

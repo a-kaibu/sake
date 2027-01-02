@@ -1,5 +1,6 @@
 //! 並んだ要素の浮動小数点の命令の解読。形式はビット 22、ビット 23 は演算の番号の続きである。
 
+use sake_isa::Sign;
 use super::Fields;
 use crate::bits::{field, flag};
 use crate::fp::{Extreme, Fixed, Precision, Rounding};
@@ -78,7 +79,7 @@ pub(super) const fn two_misc(word: u32, fields: Fields) -> Option<Inst> {
         return resize(word, fields);
     }
     let Some((precision, count)) = format(word, fields) else { return None };
-    let form = Fixed { size: if double { Size::X } else { Size::W }, signed: !second, fraction: 0 };
+    let form = Fixed { size: if double { Size::X } else { Size::W }, sign: Sign::from_unsigned_bit(second), fraction: 0 };
     let (op, single) = match (code, upper, second) {
         (0b01100, true, false) => (FloatUnary::Compare(ZeroTest::Greater), true),
         (0b01100, true, true) => (FloatUnary::Compare(ZeroTest::GreaterEqual), true),

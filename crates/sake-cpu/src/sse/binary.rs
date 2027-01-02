@@ -1,7 +1,7 @@
 //! 二つの 128 ビットの値から一つを作る命令 ([`Binary`]) の計算。オペランドをどこから読むかは使い手が決める
 //! (32 ビットの sake-cpu と 64 ビットの sake-x64 の実行器、SSA の評価が同じ計算を使う)。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Fraction};
 use core::cmp::Ordering;
 
 use crate::alu::{Turns, Update, low32};
@@ -26,8 +26,8 @@ pub(crate) fn first(results: &[Ieee; 4], count: u32) -> &[Ieee] {
 /// - 後: (書く値、欄ごとの結果、結果の欄の数)。書かない欄は 0 @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
 #[flux_rs::spec(fn(Convert, u128, Mode) -> (u128, [Ieee; 4], u32{v: v <= 4}))]
 pub(crate) fn converted(kind: Convert, b: u128, mode: Mode) -> (u128, [Ieee; 4], u32) {
-    let to_int = |size: Size, bits: u64, truncate: bool| {
-        let (value, raised) = ieee::to_int(size, bits, mode, truncate, IntWidth::Dword);
+    let to_int = |size: Size, bits: u64, fraction: Fraction| {
+        let (value, raised) = ieee::to_int(size, bits, mode, fraction, IntWidth::Dword);
         Ieee::exact(value, raised)
     };
     let from_int = |size: Size, bits: u64| ieee::from_int(size, i64::from(i32::from_ne_bytes(low32(bits).to_ne_bytes())), mode);
@@ -45,8 +45,8 @@ pub(crate) fn converted(kind: Convert, b: u128, mode: Mode) -> (u128, [Ieee; 4],
             Convert::Packed(size) => ieee::convert(size, size.other(), x, mode),
             Convert::IntsToSingles => from_int(Size::Single, x),
             Convert::IntsToDoubles => from_int(Size::Double, x),
-            Convert::SinglesToInts(truncate) => to_int(Size::Single, x, truncate),
-            Convert::DoublesToInts(truncate) => to_int(Size::Double, x, truncate),
+            Convert::SinglesToInts(fraction) => to_int(Size::Single, x, fraction),
+            Convert::DoublesToInts(fraction) => to_int(Size::Double, x, fraction),
         };
         value = with_lane(value, to_bits, index, result.bits);
     }

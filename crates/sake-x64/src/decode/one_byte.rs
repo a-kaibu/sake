@@ -1,5 +1,6 @@
 //! 1 バイトの命令の番号 (0x0F 以外) の続き。
 
+use sake_isa::Sign;
 use sake_cpu::alu::{Cond, Shift};
 use sake_cpu::decode::{Cursor, x87};
 use sake_cpu::segmented::SegReg;
@@ -47,7 +48,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ri
         0x63 => {
             let modrm = modrm(cur, prefixes)?;
             let from = if wide == Width::W16 { Width::W16 } else { Width::W32 };
-            Op::MovExtend { signed: true, width: wide, from, dst: modrm.full(), src: modrm.place(prefixes, from) }
+            Op::MovExtend { sign: Sign::Signed, width: wide, from, dst: modrm.full(), src: modrm.place(prefixes, from) }
         }
         0x68 => Op::Stack(Stack::Push { width: prefixes.stack(), src: Value::Imm(imm(cur, prefixes.stack())?) }),
         0x6A => Op::Stack(Stack::Push { width: prefixes.stack(), src: Value::Imm(imm8(cur)?) }),

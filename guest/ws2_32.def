@@ -32,6 +32,12 @@ ntohs@4
 setsockopt@20
 socket@12
 accept@12
+gethostbyaddr@12
+gethostbyname@4
+getprotobyname@4
+getprotobynumber@4
+getservbyname@8
+getservbyport@8
 bind@12
 connect@12
 listen@8

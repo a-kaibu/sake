@@ -124,7 +124,7 @@ impl Dashes {
     /// # 契約
     /// - 後: 切り上げた長さだけ進んだ所 @test(dashes_blend_neighbouring_bits)
     #[must_use]
-    pub fn after(&self, from: Place, to: Place) -> Phase {
+    pub fn after(self, from: Place, to: Place) -> Phase {
         let steps = cut(length(from, to).ceil());
         let factor = i64::from(self.factor);
         let position = i64::from(self.phase.position).saturating_add(steps.checked_div(factor).absent(Absent::DividedByZero, 0)) & 15;

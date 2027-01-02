@@ -15,3 +15,4 @@ SymGetSearchPath@12
 SymGetSearchPathW@12
 SymSetSearchPath@8
 SymSetSearchPathW@8
+StackWalkEx@40

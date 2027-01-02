@@ -5,6 +5,7 @@
 //! 引数を読み直した写し (番号はそのまま)、W 版は呼び出し元の番地そのもの。呼び返しが FALSE を返せば FALSE と
 //! ERROR_RESOURCE_ENUM_USER_STOP。呼び尽くせば TRUE で、言語の列挙だけは最後のエラーを 0 にする。
 
+use crate::resources::calls::NotModule;
 use sake_winapi::encoding::Encoding;
 use sake_core::end::Broken;
 use sake_pe::{Key, Resources};
@@ -45,8 +46,8 @@ impl Enumeration {
     fn resources(&self, state: &dyn Modules) -> Result<Option<Resources>, Halt> {
         let module = if self.module.0 == 0 { state.image_base() } else { self.module.0 };
         match state.resources_of(module) {
-            Some(resources) => Ok(resources.cloned()),
-            None => Err(refused(Kernel32Case::NotImageHandle)),
+            Ok(resources) => Ok(resources.cloned()),
+            Err(NotModule) => Err(refused(Kernel32Case::NotImageHandle)),
         }
     }
 
@@ -122,7 +123,7 @@ const fn answered(error: WinError) -> Answer {
 ///
 /// # Errors
 /// 扱わない使い方。
-pub fn types(state: &mut dyn Modules, call: Enumeration) -> Result<Listed, Halt> {
+pub fn types(state: &dyn Modules, call: Enumeration) -> Result<Listed, Halt> {
     let Some(resources) = call.resources(state)? else { return Ok(Err(answered(WinError::RESOURCE_DATA_NOT_FOUND))) };
     let mut calls = Vec::new();
     for kind in resources.kinds() {

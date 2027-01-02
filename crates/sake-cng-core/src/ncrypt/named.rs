@@ -109,6 +109,10 @@ pub(super) const fn algorithm_name(algorithm: Algorithm) -> &'static str {
     }
 }
 
+/// 番地の一覧を始めていない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotWalking;
+
 /// `NCryptOpenKey` の引数。
 #[derive(Debug, Clone, Copy)]
 pub struct Lookup<'a> {
@@ -239,34 +243,36 @@ impl NcryptKeys {
         self.walks.insert(state, names);
     }
 
-    /// 番地 `state` の一覧の次の鍵。始めていない番地は `None`、終わりは `Some(None)`。
+    /// 番地 `state` の一覧の次の鍵。終わりは `None`。
     ///
     /// # 契約
     /// - 後: 始めた後で消えた鍵は飛ばす @test(named_keys_match_a_model)
-    pub fn walk(&mut self, state: u32) -> Option<Option<KeyName>> {
-        let names = self.walks.get_mut(&state)?;
+    pub fn walk(&mut self, state: u32) -> Result<Option<KeyName>, NotWalking> {
+        let names = self.walks.get_mut(&state).ok_or(NotWalking)?;
         while let Some(identity) = names.pop() {
             if let Some(stored) = self.stored.get(&identity) {
-                return Some(Some(key_name(stored)));
+                return Ok(Some(key_name(stored)));
             }
         }
-        Some(None)
+        Ok(None)
     }
 
     /// [`NcryptKeys::walk`] が次に返すもの。一覧は進めない。
     ///
     /// # 契約
     /// - 後: 同じ番地の次の [`NcryptKeys::walk`] と同じ値 @test(named_keys_match_a_model)
-    #[must_use]
-    pub fn next_name(&self, state: u32) -> Option<Option<KeyName>> {
-        let names = self.walks.get(&state)?;
-        Some(names.iter().rev().find_map(|identity| self.stored.get(identity)).map(key_name))
+    ///
+    /// # Errors
+    /// 始めていない番地。
+    pub fn next_name(&self, state: u32) -> Result<Option<KeyName>, NotWalking> {
+        let names = self.walks.get(&state).ok_or(NotWalking)?;
+        Ok(names.iter().rev().find_map(|identity| self.stored.get(identity)).map(key_name))
     }
 
     /// 番地 `state` の一覧を忘れる (`NCryptFreeBuffer`)。
     ///
     /// # 契約
-    /// - 後: [`NcryptKeys::walk`] は `None` @test(named_keys_match_a_model)
+    /// - 後: [`NcryptKeys::walk`] は `NotWalking` @test(named_keys_match_a_model)
     pub fn end_walk(&mut self, state: u32) {
         self.walks.remove(&state);
     }

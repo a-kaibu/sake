@@ -65,6 +65,10 @@ pub(crate) mod reveal;
 #[cfg(kani)]
 mod proofs;
 
+pub(super) use sake_user32_core::setpos::{MOVE_FLAGS, MOVED_HIDDEN, SHOW_QUIET, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER};
+use sake_user32_core::setpos::{HiddenPlace, Popup, Quiet, SHOW_KEEP_SIZE, SWP_NOCOPYBITS, SWP_SHOWWINDOW, ShownMove, hidden_shape, quiet_show_case, shown_move_case};
+pub(crate) use sake_user32_core::setpos::Presence;
+
 /// ウィンドウを置く関数。
 pub static APIS: [Api; 7] = [
     row!(User32, "SetWindowPos", portable set_window_pos),
@@ -92,18 +96,8 @@ const HWND_BOTTOM: u32 = 1;
 const REFRAME: u32 = 0x0033;
 /// 持ち主の Z 順を変えない枠を変える SetWindowPos の旗 (REFRAME | SWP_NOOWNERZORDER)。
 const REFRAME_KEEP_OWNER: u32 = REFRAME | 0x0200;
-/// SWP_NOSIZE・SWP_NOZORDER・SWP_NOREDRAW。
-pub(super) const SWP_NOSIZE: u32 = 0x0001;
-pub(super) const SWP_NOZORDER: u32 = 0x0004;
-pub(super) const SWP_NOREDRAW: u32 = 0x0008;
 /// 隠れたウィンドウの Z 順の WM_WINDOWPOSCHANGED の旗 (Windows 実機 guest/dxmenu.golden の move)。
 const SWP_ZORDER_HIDDEN: u32 = super::input::SWP_ZORDER_CHANGED | SWP_NOREDRAW;
-/// SWP_NOMOVE・SWP_SHOWWINDOW・SWP_NOCOPYBITS。
-pub(super) const SWP_NOMOVE: u32 = 0x0002;
-const SWP_SHOWWINDOW: u32 = 0x0040;
-const SWP_NOCOPYBITS: u32 = 0x0100;
-/// SWP_NOSIZE | SWP_SHOWWINDOW (DXUT がウィンドウを見せる旗)。
-const SHOW_KEEP_SIZE: u32 = SWP_NOSIZE | SWP_SHOWWINDOW;
 /// 左上も大きさも変えずに見せた WM_WINDOWPOSCHANGED の旗 (guest/dxutwin.golden の show)。
 const SHOWN_IN_PLACE: u32 = 0x1000_0000 | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE | SHOW_KEEP_SIZE | SWP_NOMOVE;
 /// WM_NCCALCSIZE の WINDOWPOS の flags (SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE が付く。Windows 実機)。
@@ -364,28 +358,6 @@ fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], flags:
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
-/// 隠れた重なるウィンドウへの SetWindowPos(HWND_NOTOPMOST) の形 (DXUT。Windows 実機 guest/dxutwin.golden の move と show)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum HiddenPlace {
-    /// 旗 0: 置いて活性にする (隠れたまま)。
-    Activated,
-    /// SWP_NOSIZE | SWP_SHOWWINDOW: 活性のウィンドウを見せる。
-    Shown,
-}
-
-/// SetWindowPos(HWND_NOTOPMOST) の旗の、隠れた重なるウィンドウに測った形。
-///
-/// # 契約
-/// - 拒む: 旗 0 と SWP_NOSIZE | SWP_SHOWWINDOW でなければ `None`
-/// - 後: その旗の形 @kani(user_hidden_shape)
-pub(crate) const fn hidden_shape(flags: u32) -> Option<HiddenPlace> {
-    match flags {
-        0 => Some(HiddenPlace::Activated),
-        SHOW_KEEP_SIZE => Some(HiddenPlace::Shown),
-        _ => None,
-    }
-}
-
 /// ウィンドウ `hwnd` へ送る段。
 ///
 /// # 契約
@@ -483,51 +455,6 @@ const fn changing(handle: Hwnd, rect: [i32; 4], flags: u32) -> Step {
     positioning(handle, OTHER_APP_WINDOW, rect, flags)
 }
 
-/// SetWindowPos の SWP_NOZORDER で動かせると測ったウィンドウか: 見えて活性の (`presence`)、題名の欄がありメニューの
-/// 無い (`menu` が偽) ポップアップを、クライアントの大きさが 0 の (`client_empty`) まま初めて置く形と、置いた後に今の
-/// 長方形と同じ長方形 (`unchanged`) へもう一度置く形 (体験版 f5b8。Windows 実機 guest/swpmove.golden の pos・pos2・pos3)。
-///
-/// # 契約
-/// - 拒む: 隠れた、題名の欄の無いかポップアップでないかメニューのある、長方形を変えるのにクライアントの大きさが 0 でない、同じ長方形なのにクライアントの大きさが 0、活性でないなら、その場合 @kani(user_shown_move_case)
-/// - 後: 測った形なら同じ長方形か新しく置くか
-pub(crate) const fn shown_move_case(presence: Presence, style: u32, menu: bool, client_empty: bool, unchanged: bool) -> Result<ShownMove, User32Case> {
-    if matches!(presence, Presence::Hidden) {
-        return Err(User32Case::PosMoveHidden);
-    }
-    if style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || style & (super::frame::WS_POPUP | super::family::WS_CHILD) != super::frame::WS_POPUP || menu {
-        return Err(User32Case::PosMoveOtherStyle);
-    }
-    match (unchanged, client_empty) {
-        (false, false) => return Err(User32Case::PosMoveDrawnClient),
-        (true, true) => return Err(User32Case::PosSameEmptyClient),
-        (false, true) | (true, false) => {}
-    }
-    if matches!(presence, Presence::Inactive) {
-        return Err(User32Case::PosMoveInactive);
-    }
-    Ok(if unchanged { ShownMove::Same } else { ShownMove::Placed })
-}
-
-/// SetWindowPos の SWP_NOZORDER で見えるポップアップを動かす形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ShownMove {
-    /// 今の長方形と同じ: WM_WINDOWPOSCHANGING だけを送り、最後のエラーは変えない。
-    Same,
-    /// 新しい長方形に置く。
-    Placed,
-}
-
-/// ウィンドウが見えるか、見えて活性か。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Presence {
-    /// 隠れている。
-    Hidden,
-    /// 見えるが活性でない。
-    Inactive,
-    /// 見えて活性。
-    Active,
-}
-
 /// 後ろの窓が NULL の WM_WINDOWPOSCHANGED (送るときの位置と大きさ、旗 `flags`) を送る段。
 ///
 /// # 契約
@@ -558,7 +485,8 @@ fn move_shown(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Resu
         (true, true) => Presence::Active,
     };
     let target = spanned(rect);
-    let shape = shown_move_case(presence, window.style, ctx.dll().bars.has(handle), window.client().is_empty(), target == window.window).map_err(|case| unsupported(API, case))?;
+    let popup = Popup { presence, style: window.style, menu: ctx.dll().bars.has(handle), client_empty: window.client().is_empty(), unchanged: target == window.window };
+    let shape = shown_move_case(popup).map_err(|case| unsupported(API, case))?;
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
     let changing = positioning(handle, HWND_TOP, rect, SWP_NOZORDER);
@@ -577,71 +505,8 @@ fn move_shown(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Resu
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
-/// MoveWindow の WM_WINDOWPOSCHANGING の旗 (SWP_NOZORDER | SWP_NOACTIVATE。Windows 実機 guest/movewin.golden)。
-pub(super) const MOVE_FLAGS: u32 = SWP_NOZORDER | SWP_NOACTIVATE;
-/// SWP_NOACTIVATE。
-pub(super) const SWP_NOACTIVATE: u32 = 0x0010;
-/// 隠れたウィンドウを動かした WM_WINDOWPOSCHANGED の旗 (MOVE_FLAGS に SWP_NOREDRAW)。
-pub(super) const MOVED_HIDDEN: u32 = MOVE_FLAGS | SWP_NOREDRAW;
-/// 活性にせずに見せる SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW)。
-pub(super) const SHOW_QUIET: u32 = SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW;
 /// [`SHOW_QUIET`] で見せた WM_WINDOWPOSCHANGED の旗 (SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE と、見えるようになった印。Windows 実機)。
 const SHOWN_QUIET: u32 = SHOW_QUIET | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE | 0x1000_0000;
-
-/// ウィンドウの長方形の変わり方と、送る WINDOWPOS の旗。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Relocation {
-    /// 変わらない: 他には何も送らない。
-    Same,
-    /// 位置だけが変わる: WM_NCCALCSIZE を送らずに WM_WINDOWPOSCHANGED (旗 `placed`)。
-    Moved {
-        /// WM_WINDOWPOSCHANGED の旗。
-        placed: u32,
-    },
-    /// 大きさが変わる: WM_NCCALCSIZE (旗 `calc`) と WM_WINDOWPOSCHANGED (旗 `placed` に、変わらなかったクライアントの旗)。
-    Sized {
-        /// WM_NCCALCSIZE の WINDOWPOS の旗。
-        calc: u32,
-        /// WM_WINDOWPOSCHANGED の旗。
-        placed: u32,
-    },
-}
-
-/// ウィンドウの長方形が、位置 (`moved`) と大きさ (`sized`) のどちらを変えるかから、変わり方と旗。`base` は隠れたウィンドウなら
-/// [`MOVED_HIDDEN`]、見えるウィンドウなら [`MOVE_FLAGS`]。
-///
-/// # 契約
-/// - 後: どちらも変わらなければ `Same`。WM_WINDOWPOSCHANGED の旗は `base` に、大きさが変わらなければ SWP_NOSIZE と SWP_NOCLIENTSIZE、位置が変わらなければ SWP_NOMOVE を足したもの (大きさが変わるときのクライアントの旗は、送るときに [`Param::Reshaped`] が足す)。WM_NCCALCSIZE の旗はその旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの (Windows 実機 guest/flatsb.golden の place・guest/formmove.golden) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_relocation)
-pub(crate) const fn relocation(base: u32, moved: bool, sized: bool) -> Relocation {
-    match (moved, sized) {
-        (false, false) => Relocation::Same,
-        (true, false) => Relocation::Moved { placed: base | SWP_NOSIZE | seq::SWP_NOCLIENTSIZE },
-        (false, true) => {
-            let placed = base | SWP_NOMOVE;
-            Relocation::Sized { calc: placed | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed }
-        }
-        (true, true) => Relocation::Sized { calc: base | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed: base },
-    }
-}
-
-/// 活性にせずに見せる SetWindowPos ([`SHOW_QUIET`]) で測ったウィンドウか: 題名の欄がありメニューの無い (`menu` が偽)、
-/// 大きさ 0 の (`empty`) ポップアップで、他に見えるウィンドウが無い (`alone`)。
-///
-/// # 契約
-/// - 拒む: 題名の欄の無いかポップアップでないかメニューのあるウィンドウ、大きさのあるウィンドウ、他に見えるウィンドウがあるときは、その場合 @kani(user_quiet_show_case)
-/// - 後: 測った形なら `Ok(())`
-pub(crate) const fn quiet_show_case(style: u32, menu: bool, empty: bool, alone: bool) -> Result<(), User32Case> {
-    if !super::frame::is_captioned_popup(sake_user32_core::styles::hidden(style)) || menu {
-        return Err(User32Case::QuietShowOtherStyle);
-    }
-    if !empty {
-        return Err(User32Case::QuietShowWithArea);
-    }
-    if !alone {
-        return Err(User32Case::QuietShowAmongVisible);
-    }
-    Ok(())
-}
 
 /// SetWindowPos([`SHOW_QUIET`]) でウィンドウを活性にせずに見せる。
 ///
@@ -653,7 +518,7 @@ fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Res
     const API: &str = "SetWindowPos";
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let alone = ctx.dll().windows.keys().all(|other| *other == handle || !ctx.dll().windows.shown(*other));
-    quiet_show_case(window.style, ctx.dll().bars.has(handle), window.window.size() == (0, 0), alone).map_err(|case| unsupported(API, case))?;
+    quiet_show_case(Quiet { style: window.style, menu: ctx.dll().bars.has(handle), empty: window.window.size() == (0, 0), alone }).map_err(|case| unsupported(API, case))?;
     let visible = window.visible();
     let mut steps = vec![positioning(handle, HWND_TOP, given, SHOW_QUIET)];
     if !visible {

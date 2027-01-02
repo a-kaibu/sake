@@ -43,6 +43,17 @@ proptest! {
     }
 
     #[test]
+    fn the_compound_keeps_ordered_marks(marks in proptest::collection::vec(-0.5_f32..1.5, 0..8), width in 1_i32..40) {
+        let values: Vec<Real> = marks.iter().map(|&mark| Real::of(mark)).collect();
+        let mut compound = compound::Compound::default();
+        let ordered = marks.windows(2).all(|pair| !matches!(pair, [first, next] if next < first));
+        let accepted = marks.len() >= 2 && marks.len().is_multiple_of(2) && marks.iter().all(|mark| (0.0..=1.0).contains(mark)) && ordered;
+        prop_assert_eq!(compound.set(values.clone()), accepted);
+        prop_assert_eq!(compound.marks(), if accepted { values.as_slice() } else { &[] });
+        prop_assert_eq!(compound.bands(Real::from_int(width)).len(), compound.marks().len() / 2);
+    }
+
+    #[test]
     fn the_ends_keep_what_is_set(start in 0_u32..8, finish in 0_u32..8, join in 0_u32..8, cap: u32, miter: u32, thin: bool) {
         let miter = Real::from_bits(miter);
         let mut ends = Ends::default();

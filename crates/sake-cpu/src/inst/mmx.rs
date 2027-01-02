@@ -8,6 +8,7 @@
 //! 欄ごとの演算の種類 ([`Int`]・[`Mix`]・[`Shift`]・[`Bits`]) は XMM の形 ([`crate::inst::sse`]) と同じものを
 //! 使い、意味も同じ関数で計算する (幅が 64 ビットになるだけ)。
 
+use sake_isa::Fraction;
 use crate::ieee::Size;
 use crate::inst::sse::{Bits, Int, Lane, Mix, Shift, Way, Xmm};
 use crate::inst::{MemRef, Place};
@@ -183,12 +184,12 @@ pub enum Mmx {
         src: Mm,
     },
     /// CVTPS2PI・CVTTPS2PI (単精度: XMM かメモリの 64 ビットの 2 つ)・CVTPD2PI・CVTTPD2PI (倍精度: XMM か 16 に揃った
-    /// メモリの 128 ビット): 32 ビットの整数 2 つを MM へ (`truncate` なら 0 の方向)。
+    /// メモリの 128 ビット): 32 ビットの整数 2 つを MM へ (`fraction` が `Cut` なら 0 の方向)。
     ToInts {
         /// 読む値の大きさ。
         size: Size,
         /// 0 の方向へ切り捨てる (CVTT)。
-        truncate: bool,
+        fraction: Fraction,
         /// 書く MM。
         dst: RegBits,
         /// 読む XMM かメモリ。
@@ -258,7 +259,7 @@ impl Mmx {
             Mmx::Ssse3 { op, dst, src } => Mmx::Ssse3 { op, dst, src: src.at_address(addr) },
             Mmx::MaskedStore { src, mask, at: _ } => Mmx::MaskedStore { src, mask, at: mem },
             Mmx::FromInts { size, dst, src } => Mmx::FromInts { size, dst, src: src.at_address(addr) },
-            Mmx::ToInts { size, truncate, dst, src: Xmm::Mem(_) } => Mmx::ToInts { size, truncate, dst, src: Xmm::Mem(mem) },
+            Mmx::ToInts { size, fraction, dst, src: Xmm::Mem(_) } => Mmx::ToInts { size, fraction, dst, src: Xmm::Mem(mem) },
             Mmx::MoveFromMm { dst: Place::Reg(_), .. }
             | Mmx::Shift { count: MmCount::Imm(_), .. }
             | Mmx::MoveMask { .. }

@@ -63,6 +63,19 @@ struct Snapshot {
     next_module: usize,
 }
 
+/// 一覧の歩き方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Walk {
+    /// 初めへ戻る。
+    First,
+    /// 次へ進む。
+    Next,
+}
+
+/// 開いていない写しの鍵。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Closed;
+
 /// 開いている写し。
 #[derive(Debug, Default, Save)]
 pub struct Snapshots {
@@ -86,30 +99,30 @@ impl Snapshots {
         Some(key)
     }
 
-    /// 写し `key` の、最初 (`first`) か次のプロセス。
+    /// 写し `key` の、`walk` の所のプロセス。
     ///
     /// # 契約
-    /// - 拒む: 開いていない鍵は `None`
-    /// - 後: [`step`] の位置のプロセス。終わりなら内側の `None` @test(snapshots_walk_their_own_lists)
-    #[flux_rs::spec(fn(&mut Self, SnapshotKey, bool) -> Option<Option<Running>>)]
-    pub fn process(&mut self, key: SnapshotKey, first: bool) -> Option<Option<Running>> {
-        let snapshot = self.open.get_mut(&key)?;
-        let stepped = step(snapshot.processes.len(), snapshot.next, first);
+    /// - 拒む: 開いていない鍵は `Closed`
+    /// - 後: [`step`] の位置のプロセス。終わりなら `None` @test(snapshots_walk_their_own_lists)
+    #[flux_rs::spec(fn(&mut Self, SnapshotKey, Walk) -> Result<Option<Running>, Closed>)]
+    pub fn process(&mut self, key: SnapshotKey, walk: Walk) -> Result<Option<Running>, Closed> {
+        let snapshot = self.open.get_mut(&key).ok_or(Closed)?;
+        let stepped = step(snapshot.processes.len(), snapshot.next, walk);
         snapshot.next = stepped.next;
-        Some(stepped.shown.and_then(|at| snapshot.processes.get(at)).cloned())
+        Ok(stepped.shown.and_then(|at| snapshot.processes.get(at)).cloned())
     }
 
-    /// 写し `key` の、最初 (`first`) か次のモジュール。
+    /// 写し `key` の、`walk` の所のモジュール。
     ///
     /// # 契約
-    /// - 拒む: 開いていない鍵は `None`
-    /// - 後: [`step`] の位置のモジュール。終わりなら内側の `None` @test(snapshots_walk_their_own_lists)
-    #[flux_rs::spec(fn(&mut Self, SnapshotKey, bool) -> Option<Option<Loaded>>)]
-    pub fn module(&mut self, key: SnapshotKey, first: bool) -> Option<Option<Loaded>> {
-        let snapshot = self.open.get_mut(&key)?;
-        let stepped = step(snapshot.modules.len(), snapshot.next_module, first);
+    /// - 拒む: 開いていない鍵は `Closed`
+    /// - 後: [`step`] の位置のモジュール。終わりなら `None` @test(snapshots_walk_their_own_lists)
+    #[flux_rs::spec(fn(&mut Self, SnapshotKey, Walk) -> Result<Option<Loaded>, Closed>)]
+    pub fn module(&mut self, key: SnapshotKey, walk: Walk) -> Result<Option<Loaded>, Closed> {
+        let snapshot = self.open.get_mut(&key).ok_or(Closed)?;
+        let stepped = step(snapshot.modules.len(), snapshot.next_module, walk);
         snapshot.next_module = stepped.next;
-        Some(stepped.shown.and_then(|at| snapshot.modules.get(at)).cloned())
+        Ok(stepped.shown.and_then(|at| snapshot.modules.get(at)).cloned())
     }
 
     /// 閉じた写しを忘れる。
@@ -153,12 +166,15 @@ struct Stepped {
     next: usize,
 }
 
-/// `count` 個の写しの、次に返す位置が `next` のときの答え。`first` は Process32First。
+/// `count` 個の写しの、次に返す位置が `next` のときの答え。Process32First なら `walk` は `First`。
 ///
 /// # 契約
 /// - 後: Process32First は最初の項目、Process32Next は `next` の項目を答え、次はその後。`count` に着いていれば答えは無く、位置は動かない @test(sake::guests toolhelp::the_default_host_matches_windows) @kani(toolhelp_positions)
-const fn step(count: usize, next: usize, first: bool) -> Stepped {
-    let at = if first { 0 } else { next };
+const fn step(count: usize, next: usize, walk: Walk) -> Stepped {
+    let at = match walk {
+        Walk::First => 0,
+        Walk::Next => next,
+    };
     if at < count { Stepped { shown: Some(at), next: at.saturating_add(1) } } else { Stepped { shown: None, next: at } }
 }
 

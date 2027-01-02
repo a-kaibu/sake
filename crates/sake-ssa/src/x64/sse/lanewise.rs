@@ -1,9 +1,10 @@
 //! 要素ごとの整数と小数の演算。
 
+use sake_isa::Sign;
 use sake_x64::inst::sse::{Binary, Lane, Shift};
 use sake_cpu::inst::sse::{Bits, Int, Mix};
 use crate::exact::Floats;
-use crate::ir::vector::{Half, Middle, Packed, Short, Sign, Tiny, VectorBin, VectorUn};
+use crate::ir::vector::{Half, Middle, Packed, Short, Tiny, VectorBin, VectorUn};
 use crate::ir::{Bin, Value, V128};
 use crate::x64::exec::Exec;
 use super::{lanes, short, shuffle, tiny, unpack};

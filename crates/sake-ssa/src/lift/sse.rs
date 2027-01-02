@@ -5,6 +5,7 @@
 //! 命令の中の順は、止まりうる作用 (読み出し・揃っていない番地の #GP・浮動小数点の作用) が先で、書く作用
 //! (XMM の欄の書き込み・メモリへの書き込み) が後 ([`crate::ir::Block::well_formed`])。
 
+use sake_isa::Alignment;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::{Bits, Convert, Count, Float as FloatOp, Half, Lane, Lanes, Mix, Shift, Sse, Way, Xmm};
 use sake_cpu::inst::Place;
@@ -97,10 +98,10 @@ impl Exec<'_> {
             return false;
         }
         match op {
-            Sse::Move { aligned, way, xmm, other } => {
+            Sse::Move { alignment, way, xmm, other } => {
                 let (dst, src) = way.ends(xmm, other);
-                let value = self.xmm_lanes(src, Span::Sixteen, aligned);
-                self.put(dst, &value, aligned);
+                let value = self.xmm_lanes(src, Span::Sixteen, alignment);
+                self.put(dst, &value, alignment);
             }
             Sse::MoveScalar { size, way, xmm, other } => self.move_scalar(size, way, xmm, other),
             Sse::MoveToXmm { xmm, src } => {
@@ -114,20 +115,20 @@ impl Exec<'_> {
             }
             Sse::MoveQuad { way, xmm, other } => {
                 let (dst, src) = way.ends(xmm, other);
-                let mut lanes = self.xmm_lanes(src, Span::Eight, false);
+                let mut lanes = self.xmm_lanes(src, Span::Eight, Alignment::Any);
                 lanes.truncate(2);
                 if let Xmm::Reg(_) = dst {
                     let zero = self.b.c(0);
                     lanes.resize(4, zero);
                 }
-                self.put(dst, &lanes, false);
+                self.put(dst, &lanes, Alignment::Any);
             }
             Sse::StoreInt { dst, src } => {
                 let value = self.old_part(src);
                 self.write(Width::W32, Place::Mem(dst), value);
             }
             Sse::Bits { op, dst, src } => {
-                let b = self.xmm_lanes(src, Span::Sixteen, true);
+                let b = self.xmm_lanes(src, Span::Sixteen, Alignment::Sixteen);
                 let a: alloc::vec::Vec<Value> = (0..4).map(|lane| self.xmm_load(dst, lane)).collect();
                 let result: alloc::vec::Vec<Value> = a.iter().zip(&b).map(|(x, y)| self.bitwise(op, *x, *y)).collect();
                 self.xmm_write(dst, &result);
@@ -137,9 +138,9 @@ impl Exec<'_> {
                 let value = self.read(Width::W32, src);
                 self.b.effect(Effect::Float(Float::FromInt { size, dst, value }));
             }
-            Sse::ConvertToInt { size, truncate, dst, src } => {
+            Sse::ConvertToInt { size, fraction, dst, src } => {
                 let [low, high] = self.scalar_operand(size, src);
-                let value = self.b.yielding(Effect::Float(Float::ToInt { size, truncate, low, high }));
+                let value = self.b.yielding(Effect::Float(Float::ToInt { size, fraction, low, high }));
                 self.set_part(dst, value);
             }
             Sse::Convert { kind, dst, src } => self.convert(kind, dst, src),
@@ -148,17 +149,17 @@ impl Exec<'_> {
                 self.b.effect(Effect::Float(Float::Resize { from, dst, low, high }));
             }
             Sse::MoveHalf { half, xmm, other } => return self.move_half(half, xmm, other),
-            Sse::Int { op, lane, dst, src } => self.vector(Vector::Int(op, lane), dst, src, Span::Sixteen, true),
+            Sse::Int { op, lane, dst, src } => self.vector(Vector::Int(op, lane), dst, src, Span::Sixteen, Alignment::Sixteen),
             // 32・64 ビットの欄の並べ替えは、欄の移動だけで済む (スカラーの計算の前後に多い)。
             Sse::Mix { op: Mix::UnpackLow(lane @ (Lane::D | Lane::Q)), dst, src } => self.unpack(lane == Lane::Q, 0, dst, src),
             Sse::Mix { op: Mix::UnpackHigh(lane @ (Lane::D | Lane::Q)), dst, src } => self.unpack(lane == Lane::Q, 2, dst, src),
-            Sse::Mix { op, dst, src } => self.vector(Vector::Mix(op), dst, src, Span::Sixteen, true),
+            Sse::Mix { op, dst, src } => self.vector(Vector::Mix(op), dst, src, Span::Sixteen, Alignment::Sixteen),
             Sse::Shift { op, lane, dst, count } => {
                 let count = match count {
                     Count::Imm(count) => [self.b.c(u32::from(count)), self.b.c(0)],
                     // 量は下位の 64 ビットだけだが、メモリのオペランドは 16 バイトを読み、揃っていなければ #GP。
                     Count::Xmm(src) => {
-                        let source = self.sse_source(src, Span::Sixteen, true);
+                        let source = self.sse_source(src, Span::Sixteen, Alignment::Sixteen);
                         [self.source_lane(source, 0), self.source_lane(source, 1)]
                     }
                 };
@@ -213,7 +214,7 @@ impl Exec<'_> {
                 Float::Scalar { op, size, dst, low, high }
             }
             // パックのメモリのオペランドは 16 バイトに揃っていなければ #GP。
-            Lanes::Ps | Lanes::Pd => Float::Packed { op, size, dst, src: self.whole_operand(src, Span::Sixteen, true) },
+            Lanes::Ps | Lanes::Pd => Float::Packed { op, size, dst, src: self.whole_operand(src, Span::Sixteen, Alignment::Sixteen) },
         };
         self.b.effect(Effect::Float(float));
         true
@@ -226,21 +227,21 @@ impl Exec<'_> {
     pub(super) fn convert(&mut self, kind: Convert, dst: RegBits, src: Xmm) {
         match kind {
             Convert::IntsToDoubles => {
-                let source = self.sse_source(src, Span::Eight, false);
+                let source = self.sse_source(src, Span::Eight, Alignment::Any);
                 let values = [self.source_lane(source, 0), self.source_lane(source, 1)];
                 self.b.effect(Effect::Float(Float::FromInts { dst, values }));
             }
-            Convert::Packed(Size::Single) => self.vector(Vector::Convert(kind), dst, src, Span::Eight, false),
-            Convert::Packed(Size::Double) | Convert::IntsToSingles | Convert::SinglesToInts(_) | Convert::DoublesToInts(_) => self.vector(Vector::Convert(kind), dst, src, Span::Sixteen, true),
+            Convert::Packed(Size::Single) => self.vector(Vector::Convert(kind), dst, src, Span::Eight, Alignment::Any),
+            Convert::Packed(Size::Double) | Convert::IntsToSingles | Convert::SinglesToInts(_) | Convert::DoublesToInts(_) => self.vector(Vector::Convert(kind), dst, src, Span::Sixteen, Alignment::Sixteen),
         }
     }
 
-    /// 128 ビットの演算 `op`: 二つ目のオペランドはメモリなら大きさ `span` (`aligned` なら番地が 16 の倍数でなければ #GP)。
+    /// 128 ビットの演算 `op`: 二つ目のオペランドはメモリなら大きさ `span` (`alignment` が `Sixteen` なら番地が 16 の倍数でなければ #GP)。
     ///
     /// # 契約
     /// - 後: 二つ目のオペランドの四つの欄 (8 バイトの読み出しの上の二つは 0) を読む作用と、演算の作用を足す @test(sse_blocks_match_the_reference)
-    pub(super) fn vector(&mut self, op: Vector, dst: RegBits, src: Xmm, span: Span, aligned: bool) {
-        let src = self.whole_operand(src, span, aligned);
+    pub(super) fn vector(&mut self, op: Vector, dst: RegBits, src: Xmm, span: Span, alignment: Alignment) {
+        let src = self.whole_operand(src, span, alignment);
         self.b.effect(Effect::Float(Float::Vector { op, dst, src }));
     }
 
@@ -268,7 +269,7 @@ impl Exec<'_> {
             }
             (Way::Store, Xmm::Mem(mem)) => {
                 let lanes = [self.xmm_load(xmm, 0), self.xmm_load(xmm, 1)];
-                self.put_mem(mem, lanes.get(..count).absent(Absent::PastEnd, &[]), false);
+                self.put_mem(mem, lanes.get(..count).absent(Absent::PastEnd, &[]), Alignment::Any);
             }
         }
     }

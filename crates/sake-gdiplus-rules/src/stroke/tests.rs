@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
 
-use super::{Nib, cosmetic, figures, is_bezier, outlined, placed_nib, traced, polygon, reached, spent, stretches, stroke, stroke_to, under};
+use super::{Nib, cosmetic, figures, is_bezier, outlined, placed_nib, traced, polygon, reached, spent, stretches, stroke, stroke_to, under, wide, banded};
 use crate::paint::shape::{Cut, Quadrant, Shape};
 use crate::paint::cover::Line;
 use crate::matrix::Matrix;
@@ -99,6 +99,23 @@ proptest! {
         prop_assume!(from != to);
         let reach = stroke([point(from), point(to)], HAIR, (Real::ONE, crate::paint::area::ROUGH), Size { width: 64, height: 64 });
         prop_assert!(matches!(reach, Reach::Touches(Some(Cover::Trace(_)))), "{reach:?}");
+    }
+
+    #[test]
+    fn a_wide_pen_is_one_over_one_and_a_half(thickness in 0_i32..8) {
+        let thickness = Real::from_int(thickness) * Real::HALF;
+        prop_assert_eq!(wide(Nib { thickness, ..HAIR }), Real::of(1.5).below(thickness));
+    }
+
+    #[test]
+    fn the_bands_reach_as_the_line_does(from in (0i32..40, 0i32..40), to in (0i32..40, 0i32..40), width in 2i32..12, smoothing in 0u32..6) {
+        let ends = [point(from), point(to)];
+        let size = Size { width: 64, height: 64 };
+        let width = Real::from_int(width);
+        let nib = Nib { thickness: width, width, widens: true, ..HAIR };
+        let half = width * Real::HALF;
+        let whole = stroke(ends, nib, (Real::ONE, smoothing), size);
+        prop_assert_eq!(banded(ends, nib, (&[[half, half - width]], smoothing), size), whole);
     }
 
     #[test]
