@@ -14,11 +14,13 @@ use crate::cases::D2d1Case;
 use crate::drawing::{given, put, refused, words};
 use crate::places::Table;
 
+mod contains;
 mod extent;
 mod stroke;
 #[cfg(test)]
 mod tests;
 
+pub use contains::fill_contains_point;
 pub use extent::get_bounds;
 pub use stroke::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_transform_type};
 

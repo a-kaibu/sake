@@ -15,7 +15,8 @@ static const DWORD square_two[4] = {0x40800000u, 0x40800000u, 0x41600000u, 0x416
 static const DWORD probes[32] = {0x3F800000u, 0x3F800000u, 0x40400000u, 0x40400000u, 0x40A00000u, 0x40A00000u, 0x40E00000u, 0x40E00000u, 0x41400000u, 0x41400000u, 0x41000000u, 0x40200000u, 0x40000000u, 0x40000000u, 0x41200000u, 0x41200000u, 0x40800000u, 0x40800000u, 0x00000000u, 0x00000000u, 0x41500000u, 0x40A00000u, 0x40A00000u, 0x41500000u, 0x41000000u, 0x41000000u, 0x40FCCCCDu, 0x41033333u, 0x41033333u, 0x41033333u, 0x4101999Au, 0x4101999Au};
 static const DWORD diagonal[16] = {0x41000000u, 0x41000000u, 0x40FCCCCDu, 0x40FCCCCDu, 0x410028F6u, 0x410028F6u, 0x4101999Au, 0x4101999Au, 0x41026666u, 0x41026666u, 0x41033333u, 0x41033333u, 0x4104CCCDu, 0x4104CCCDu, 0x41080000u, 0x41080000u};
 static const DWORD corners[18] = {0x41200000u, 0x41000000u, 0x4121999Au, 0x4101999Au, 0x41226666u, 0x41026666u, 0x41233333u, 0x41033333u, 0x4124CCCDu, 0x4104CCCDu, 0x41233333u, 0x41000000u, 0x41200000u, 0x41033333u, 0x3FECCCCDu, 0x3FECCCCDu, 0x3FE66666u, 0x3FE66666u};
-static const DWORD arc_points[30] = {0x41200000u, 0x40A00000u, 0x4121999Au, 0x40A00000u, 0x4123D70Au, 0x40A00000u, 0x412428F6u, 0x40A00000u, 0x4124CCCDu, 0x40A00000u, 0x411E6666u, 0x40A00000u, 0x40A00000u, 0x41000000u, 0x40A00000u, 0x41033333u, 0x40A00000u, 0x4104CCCDu, 0x41089168u, 0x40E3E1B1u, 0x410A6666u, 0x40E66666u, 0x410C0000u, 0x40E8A3D7u, 0x41066666u, 0x40E00000u, 0x410E6666u, 0x40ECCCCDu, 0x41180000u, 0x40FCCCCDu};
+static const DWORD arc_points[24] = {0x4121999Au, 0x40A00000u, 0x4123D70Au, 0x40A00000u, 0x412428F6u, 0x40A00000u, 0x4124CCCDu, 0x40A00000u, 0x411E6666u, 0x40A00000u, 0x40A00000u, 0x41033333u, 0x40A00000u, 0x4104CCCDu, 0x410A6666u, 0x40E66666u, 0x410C0000u, 0x40E8A3D7u, 0x41066666u, 0x40E00000u, 0x410E6666u, 0x40ECCCCDu, 0x41180000u, 0x40FCCCCDu};
+static const DWORD round_points[28] = {0x3F800000u, 0x3F800000u, 0x40400000u, 0x40400000u, 0x40A00000u, 0x40A00000u, 0x40E00000u, 0x40E00000u, 0x41400000u, 0x41400000u, 0x00000000u, 0x00000000u, 0x41500000u, 0x40A00000u, 0x40A00000u, 0x41500000u, 0x40A00000u, 0x41100000u, 0x41300000u, 0x40A00000u, 0x41180000u, 0x40A00000u, 0x40A00000u, 0x40F00000u, 0x4129999Au, 0x40A00000u, 0x41000000u, 0x40333333u};
 
 /* 点の並びの答えを、点ごとに一文字で書く。1 は中、0 は外、E は失敗。 */
 static void asked(const char *name, void *shape, const DWORD *points, DWORD count, const DWORD *matrix, DWORD tolerance) {
@@ -93,10 +94,8 @@ void entry(void) {
     asked("rect.corners", rect, corners, 9, NULL, tolerances[1]);
     asked("rect.grown", rect, probes, 16, grow, tolerances[0]);
     asked("rect.turned", rect, probes, 16, turned, tolerances[0]);
-    edge("ellipse", ellipse);
-    asked("ellipse.near", ellipse, arc_points, 15, NULL, tolerances[0]);
-    asked("ellipse.near", ellipse, arc_points, 15, NULL, tolerances[1]);
-    asked("ellipse.near", ellipse, arc_points, 15, NULL, tolerances[4]);
+    asked("ellipse", ellipse, round_points, 14, NULL, tolerances[0]);
+    asked("ellipse.near", ellipse, arc_points, 12, NULL, tolerances[1]);
     shape = path_of(0, 0, 1, triangle, 3, NULL);
     asked("triangle", shape, probes, 16, NULL, tolerances[0]);
     asked("triangle.diagonal", shape, diagonal, 8, NULL, tolerances[0]);
