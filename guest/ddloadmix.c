@@ -10,6 +10,7 @@ IMPORT HRESULT WINAPI DirectDrawCreateEx(GUID *driver, void **dd, const GUID *ii
 
 static const GUID IID_DD7 = {0x15e65ec0u, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
 static const GUID IID_D3D7 = {0xf5049e77u, 0x4861, 0x11d2, {0xa4, 0x07, 0x00, 0xa0, 0xc9, 0x06, 0x29, 0xa8}};
+static const GUID GUID_RGB = {0xa4665c60u, 0x2673, 0x11cf, {0xa3, 0x1a, 0x00, 0xaa, 0x00, 0xb9, 0x33, 0x56}};
 static const GUID GUID_HAL = {0x84e63de0u, 0x46aa, 0x11cf, {0x81, 0x6f, 0x00, 0x00, 0xc0, 0x20, 0x15, 0x6e}};
 
 #define SLOT(object, at) ((*(void ***)(object))[at])
@@ -101,10 +102,11 @@ static void access(SURFACE *surface, DWORD bits, int writing, const DWORD *value
     surface->vtbl->unlock(surface, NULL);
 }
 
-static void run(DWORD caps, const struct format *from, const struct format *to) {
+static void run(DWORD source_caps, DWORD caps, const struct format *from, const struct format *to) {
     static const DWORD BLANK[16] = {0};
-    SURFACE *source = made(TEXTURED | MEMORY, from);
+    SURFACE *source = made(TEXTURED | source_caps, from);
     SURFACE *target = made(caps, to);
+    put((source_caps & MEMORY) != 0 ? "memory " : "video ");
     put(from->name);
     put(" to ");
     put(to->name);
@@ -121,6 +123,15 @@ static void run(DWORD caps, const struct format *from, const struct format *to) 
     put("\r\n");
     source->vtbl->release(source);
     target->vtbl->release(target);
+}
+
+/* 源と行き先の置き場を変えた、形の代表の組。 */
+static void pairs(DWORD source_caps, DWORD caps) {
+    static const BYTE PAIRS[6][2] = {{0, 4}, {5, 0}, {1, 2}, {3, 1}, {2, 3}, {4, 5}};
+    DWORD i;
+    for (i = 0; i < 6; i++) {
+        run(source_caps, caps, &FORMATS[PAIRS[i][0]], &FORMATS[PAIRS[i][1]]);
+    }
 }
 
 void entry(void) {
@@ -148,12 +159,29 @@ void entry(void) {
     for (i = 0; i < 6; i++) {
         for (j = 0; j < 6; j++) {
             if (i != j) {
-                run(TEXTURED | VIDEO, &FORMATS[i], &FORMATS[j]);
+                run(MEMORY, TEXTURED | VIDEO, &FORMATS[i], &FORMATS[j]);
             }
         }
     }
-    run(TEXTURED | MEMORY, &FORMATS[0], &FORMATS[4]);
-    run(TEXTURED | MEMORY, &FORMATS[5], &FORMATS[0]);
+    run(MEMORY, TEXTURED | MEMORY, &FORMATS[0], &FORMATS[4]);
+    run(MEMORY, TEXTURED | MEMORY, &FORMATS[5], &FORMATS[0]);
+    pairs(VIDEO, TEXTURED | VIDEO);
+    pairs(VIDEO, TEXTURED | MEMORY);
+    zero();
+    desc.flags = 7;
+    desc.width = 16;
+    desc.height = 16;
+    desc.caps.caps = 0x2840;
+    if (dd->vtbl->create_surface(dd, &desc, &target, NULL) != 0) {
+        ExitProcess(46);
+    }
+    device = NULL;
+    line("software", (DWORD)((CREATE_DEVICE)SLOT(d3d, 4))(d3d, &GUID_RGB, target, &device));
+    if (device == NULL) {
+        ExitProcess(47);
+    }
+    pairs(MEMORY, TEXTURED | MEMORY);
+    pairs(MEMORY, TEXTURED | VIDEO);
     put("ddloadmix: exit\r\n");
     ExitProcess(42);
 }
