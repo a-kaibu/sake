@@ -18,3 +18,9 @@
 - 版の情報は種類 RT_VERSION・名前 1 の資源。言語は言語を指定しない FindResource と同じで、言語なし、画面の言語 (1033)、その主な言語 (9)、先頭の順。
 - 版の情報が無い (名前が 1 でないだけでも) 実行ファイルは ERROR_RESOURCE_TYPE_NOT_FOUND。
 - 無いファイル・無いディレクトリ・使えない名前は ERROR_FILE_NOT_FOUND。空の名前・ディレクトリ・書き手のいるファイル・共有を許さないファイルは ERROR_RESOURCE_DATA_NOT_FOUND。
+
+## 全ての大きさより小さい入れ物 (guest/verroom.golden、CI の windows-2025)
+
+- A 版も W 版も、書く資源の長さ n は (大きさ - 4) / 2 を 4 の倍数へ切り下げたもの。大きさが固定情報の終わり (92) より小さければ何も書かずに ERROR_INSUFFICIENT_BUFFER。
+- 92 から 95 は根の wLength を n にして n バイトと "FE2X" を書き、FALSE と ERROR_INVALID_DATA。96 以上は同じものを書いて TRUE。n が 92 に届かなければ 92 バイトまで書き直す。
+- 切り詰めた版の情報への VerQueryValue は、wLength が親を超える節を無いものとする (ERROR_RESOURCE_TYPE_NOT_FOUND)。
