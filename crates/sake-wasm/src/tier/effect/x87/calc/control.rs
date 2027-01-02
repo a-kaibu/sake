@@ -2,6 +2,7 @@
 
 use sake_cpu::Flags;
 use sake_cpu::inst::x87::MoveIf;
+use sake_isa::QuietNan;
 use sake_ssa::ir::{Step, Value};
 use wasm_encoder::Instruction;
 use crate::tier::effect::x87::{C0, C1, C1_BIT, C3, CF_ZF, CONDITION, Track};
@@ -15,9 +16,9 @@ impl Tier<'_> {
     /// # 契約
     /// - 後: sw の C3・C2・C0 を、小さいなら C0、等しいなら C3、大きいなら 0 (80 ビットの形で順序が無いなら三つとも) にする命令を足す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     #[flux_rs::spec(fn(&mut Self, u32, Option<u32>, bool, Option<Step>, u32) -> ())]
-    pub(in crate::tier::effect::x87) fn x87_condition(&mut self, a: u32, b: Option<u32>, unordered: bool, before: Option<Step>, step: u32) {
+    pub(in crate::tier::effect::x87) fn x87_condition(&mut self, a: u32, b: Option<u32>, quiet: QuietNan, before: Option<Step>, step: u32) {
         if self.x87.plan.form.extended() {
-            self.x87_extended_compare(a, b, unordered, before, step);
+            self.x87_extended_compare(a, b, quiet, before, step);
             return self.x87_answered(CONDITION);
         }
         let sw = self.x87.locals.sw;

@@ -1,7 +1,7 @@
 //! 二つの 128 ビットの値から一つを作る命令 ([`Binary`]) の計算。オペランドをどこから読むかは使い手が決める
 //! (32 ビットの sake-cpu と 64 ビットの sake-x64 の実行器、SSA の評価が同じ計算を使う)。
 
-use sake_isa::{Operands, Fraction};
+use sake_isa::{Fraction, Operands, QuietNan};
 use core::cmp::Ordering;
 
 use crate::alu::{Turns, Update, low32};
@@ -102,16 +102,16 @@ impl Mxcsr {
         })
     }
 
-    /// 最下位の欄を比べた順のフラグ (COMISS・COMISD は `signaling`、UCOMISS・UCOMISD は偽)。
+    /// 最下位の欄を比べた順のフラグ (静かな NaN は COMISS・COMISD だけが無効な演算にする)。
     ///
     /// # 契約
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外を MXCSR のフラグへ足し、順序が無ければ ZF・PF・CF、小さければ CF、等しければ ZF だけを立てる (OF・SF・AF は 0) 更新を返す @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
     /// - 失敗: 変えうる self — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
     #[flux_rs::spec(fn(&mut Self, Size, bool, Operands<u128>) -> Result<Update, Exceptions>)]
-    pub fn compare_flags(&mut self, size: Size, signaling: bool, Operands { a, b }: Operands<u128>) -> Result<Update, Exceptions> {
+    pub fn compare_flags(&mut self, size: Size, quiet: QuietNan, Operands { a, b }: Operands<u128>) -> Result<Update, Exceptions> {
         let bits = width(size).1;
-        let (order, raised) = ieee::compare(size, Operands { a: lane(a, bits, 0), b: lane(b, bits, 0) }, signaling, self.mode());
+        let (order, raised) = ieee::compare(size, Operands { a: lane(a, bits, 0), b: lane(b, bits, 0) }, quiet, self.mode());
         self.settle(&[Ieee::exact(0, raised)])?;
         let value = match order {
             None => Flags::ZF | Flags::PF | Flags::CF,

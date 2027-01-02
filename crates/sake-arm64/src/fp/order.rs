@@ -1,6 +1,6 @@
 //! 浮動小数の比較と、大きい方・小さい方。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, QuietNan};
 use core::cmp::Ordering;
 
 use super::{Env, Kind, Operand, Precision, Status, nans, unpack};
@@ -8,13 +8,13 @@ use super::{Env, Kind, Operand, Precision, Status, nans, unpack};
 /// 二つの値を比べる。
 ///
 /// # 契約
-/// - 拒む: どちらかが NaN なら `None`。信号を出す NaN か、`signal` なら IOC が積もる
+/// - 拒む: どちらかが NaN なら `None`。信号を出す NaN か、`quiet` が例外を起こす扱いなら IOC が積もる
 /// - 後: 大小 (0 の符号は区別しない) @test(comparisons_match_the_host)
 #[flux_rs::spec(fn(Precision, Operands<u64>, bool, &mut Env) -> Option<Ordering>)]
-pub fn compare(precision: Precision, Operands { a, b }: Operands<u64>, signal: bool, env: &mut Env) -> Option<Ordering> {
+pub fn compare(precision: Precision, Operands { a, b }: Operands<u64>, quiet: QuietNan, env: &mut Env) -> Option<Ordering> {
     let (x, y) = (unpack(precision, a, env), unpack(precision, b, env));
     if x.is_nan() || y.is_nan() {
-        if signal || x.kind == Kind::Signaling || y.kind == Kind::Signaling {
+        if quiet.raises() || x.kind == Kind::Signaling || y.kind == Kind::Signaling {
             env.status.raise(Status::INVALID);
         }
         return None;

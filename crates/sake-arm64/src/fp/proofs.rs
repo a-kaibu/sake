@@ -13,7 +13,7 @@ fn float_comparisons_agree_with_ieee() {
     let (a, b): (u64, u64) = (kani::any(), kani::any());
     let mut env = NEAREST;
     let expected = f64::from_bits(a).partial_cmp(&f64::from_bits(b));
-    assert!(compare(Precision::Double, Operands { a, b }, false, &mut env) == expected);
+    assert!(compare(Precision::Double, Operands { a, b }, QuietNan::Passes, &mut env) == expected);
 }
 
 /// 範囲: 全ての単精度の値から倍精度へ。

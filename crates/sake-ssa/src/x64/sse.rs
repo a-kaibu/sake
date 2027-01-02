@@ -142,7 +142,7 @@ impl Exec<'_> {
                 let value = self.convert(kind, src);
                 self.set_xmm(dst, value);
             }
-            Sse::CompareFlags { size, signaling: _, a, b } => self.compare_flags(size, a, b),
+            Sse::CompareFlags { size, quiet: _, a, b } => self.compare_flags(size, a, b),
             Sse::ConvertFromInt { size, width, dst, src } => {
                 let value = self.float_from_int(size, width, dst, src);
                 self.set_xmm(dst, value);

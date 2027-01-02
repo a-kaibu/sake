@@ -1,6 +1,6 @@
 //! 浮動小数の演算。
 
-use sake_isa::Fraction;
+use sake_isa::{Fraction, QuietNan};
 use sake_cpu::ieee::Size;
 use sake_cpu::RegBits;
 use sake_cpu::inst::sse::{Lane, Shift};
@@ -88,7 +88,7 @@ pub enum Float {
         /// 単精度か倍精度か。
         size: Size,
         /// 静かな NaN でも無効な演算か (COMIS)。
-        signaling: bool,
+        quiet: QuietNan,
         /// 一つ目のオペランドの XMM の番号。
         a: RegBits,
         /// 二つ目のオペランドの下位 32 ビット。

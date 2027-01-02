@@ -108,6 +108,35 @@ impl Fraction {
     }
 }
 
+/// 大小を比べる命令の、静かな NaN の扱い。信号を出す NaN はどちらでも無効な演算になる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum QuietNan {
+    /// 例外を起こさず、順序が無いとだけ答える。
+    Passes,
+    /// 無効な演算にする。
+    Raises,
+}
+
+impl QuietNan {
+    /// 命令の、静かな NaN でも例外を起こすかを表す欄の読み方。
+    ///
+    /// # 契約
+    /// - 後: 立っていれば無効な演算にする @test(a_signaling_bit_names_the_quiet_nan)
+    #[must_use]
+    pub const fn raises_if(set: bool) -> Self {
+        if set { Self::Raises } else { Self::Passes }
+    }
+
+    /// 無効な演算にするか。
+    ///
+    /// # 契約
+    /// - 後: [`QuietNan::Raises`] だけが `true` @test(a_signaling_bit_names_the_quiet_nan)
+    #[must_use]
+    pub const fn raises(self) -> bool {
+        matches!(self, Self::Raises)
+    }
+}
+
 /// 16 バイトのメモリの番地に求める揃い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Alignment {
