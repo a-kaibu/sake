@@ -71,7 +71,7 @@ pub(crate) mod station;
 pub(crate) mod atoms;
 pub(crate) mod enumerate;
 mod ancestry;
-mod childpoint; mod layered; mod hook;
+mod childpoint; mod layered; mod hook; mod power;
 mod hung;
 pub mod hotkey;
 mod reparent;

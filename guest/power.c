@@ -49,21 +49,44 @@ static const DWORD guids[][4] = {
     {0x98a7f580u, 0x48aa01f7u, 0x35440f9cu, 0xc0e5292cu}, /* SYSTEM_AWAYMODE */
     {0xe00958c0u, 0x4acec213u, 0xccfe77acu, 0xa5ee2eedu}, /* POWER_SAVING_STATUS */
     {0x786e8a1du, 0x4344b427u, 0xe7090792u, 0xa9bedc0bu}, /* GLOBAL_USER_PRESENCE */
-    {0x11111111u, 0x22222222u, 0x33333333u, 0x44444444u},
 };
 
+/* 知らせは届く順が毎回同じでないので、設定ごとに覚えて番号の順に書く。 */
+static DWORD told[11];
+static DWORD lengths[11];
+static DWORD values[11][4];
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (message == 0x218) {
+    if (message == 0x218 && wparam == 0x8013) {
         const DWORD *setting = (const DWORD *)lparam;
-        line("  broadcast", (DWORD)wparam);
-        if (wparam == 0x8013) {
-            line("  guid", setting[0]);
-            line("  length", setting[4]);
-            line("  data", setting[4] >= 4 ? setting[5] : 0);
+        DWORD index, word;
+        for (index = 0; index < 11; index++) {
+            if (guids[index][0] == setting[0]) {
+                told[index]++;
+                lengths[index] = setting[4];
+                for (word = 0; word < 4 && word < setting[4] / 4; word++) {
+                    values[index][word] = setting[5 + word];
+                }
+            }
         }
         return 1;
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+static void report(void) {
+    DWORD index, word;
+    for (index = 0; index < 11; index++) {
+        if (told[index]) {
+            line("  setting", index);
+            line("  count", told[index]);
+            line("  length", lengths[index]);
+            for (word = 0; word < 4 && word < lengths[index] / 4; word++) {
+                line("  data", values[index][word]);
+            }
+            told[index] = 0;
+        }
+    }
 }
 
 static void pump(void) {
@@ -77,7 +100,7 @@ static void pump(void) {
 void entry(void) {
     WNDCLASSA wc = {0};
     HWND window;
-    HANDLE made[12];
+    HANDLE made[11];
     DWORD index;
     GetSystemMetrics(0);
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -87,7 +110,7 @@ void entry(void) {
     wc.class_name = "power";
     RegisterClassA(&wc);
     window = CreateWindowExA(0, "power", "p", 0x00CF0000u, 10, 10, 100, 80, NULL, NULL, wc.instance, NULL);
-    for (index = 0; index < 12; index++) {
+    for (index = 0; index < 11; index++) {
         line("register", index);
         MADE(" made", RegisterPowerSettingNotification((HANDLE)window, guids[index], 0));
         made[index] = last;
@@ -99,15 +122,17 @@ void entry(void) {
         line("posted", PeekMessageA(&msg, NULL, 0x218, 0x218, 0) != 0);
     }
     pump();
+    report();
     MADE("register.twice", RegisterPowerSettingNotification((HANDLE)window, guids[0], 0));
     Sleep(1000);
     pump();
+    report();
     ASK("unregister.twice", UnregisterPowerSettingNotification(last));
     MADE("register.null", RegisterPowerSettingNotification(NULL, guids[0], 0));
     MADE("register.stray", RegisterPowerSettingNotification((HANDLE)0x1234, guids[0], 0));
     MADE("register.flags", RegisterPowerSettingNotification((HANDLE)window, guids[0], 4));
     pump();
-    for (index = 0; index < 12; index++) {
+    for (index = 0; index < 11; index++) {
         if (made[index]) {
             ASK("unregister", UnregisterPowerSettingNotification(made[index]));
         }

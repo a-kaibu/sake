@@ -124,6 +124,7 @@ pub mod scrollread;
 pub mod inputcase;
 pub mod invalidate;
 pub mod gesture;
+pub mod power;
 pub mod touch;
 pub mod progress;
 pub mod queue;
