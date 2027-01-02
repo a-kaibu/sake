@@ -18568,6 +18568,14 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxfxclone"
+about = "ID3DXEffect の CloneEffect を調べるゲスト (`guest/d3dxfxclone.c`)。"
+golden = true
+behaviors = "none"
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "wicstpg"
 about = "ゲストの作った流れの段階のある JPEG: 終わりまでの読み、戻っての読み足しと、読みの失敗"
 golden = true
