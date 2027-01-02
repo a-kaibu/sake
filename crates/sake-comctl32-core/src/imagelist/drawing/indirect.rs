@@ -3,22 +3,37 @@
 //! 日本語版の Windows 実機 (comctl32 5.82、guest/drawindirect.golden) で測った決まり:
 //! - cbSize は dwRop までか、全ての欄の大きさだけを受ける。他は何も描かず FALSE (最後のエラーは変えない)。
 //! - xBitmap・yBitmap は画像の枠の左上からのずれで、帯のビットマップの中なら隣の画像も描く。cx・cy が 0 なら、そのずれから画像の端まで。
+//!   重ねは同じずれから、重ねの覚えた大きさで描く。負の cx は BitBlt と同じで、左へその幅の矩形になる。
+//! - dwRop は ILD_ROP と ILD_IMAGE か、ILD_ROP と ILD_MASK (背景の色なし) のときだけ効く。fState は効かない。
 
+use sake_gdi32_core::strip::Stamp;
 use sake_winapi::args::ImageList;
 use sake_winapi::portable::DrawParamsAt;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::word::Word;
 
-use super::{BLEND, FALSE, IMAGE, Job, MASK, Next, advance, begin};
+use super::{BLEND, FALSE, IMAGE, Job, MASK, Next, TRANSPARENT, advance, back_of, begin};
 use crate::cases::Comctl32Case;
-use crate::imagelist::Lists;
 use crate::imagelist::ink::{Request, Told};
+use crate::imagelist::{List, Lists};
+use crate::pixels::CLR_NONE;
 
 const API: &str = "ImageList_DrawIndirect";
 /// dwRop の転送の方法で描く (ILD_ROP)。
-const ROP: u32 = 0x40;
+pub(super) const ROP: u32 = 0x40;
 /// 重ねの番号の欄 (ILD_OVERLAYMASK)。
 const OVERLAY: u32 = 0xF00;
+
+/// 描ける dwRop の写し方 (SRCCOPY・SRCAND・SRCPAINT・SRCINVERT)。
+pub(super) const fn transfer_of(rop: u32) -> Option<Stamp> {
+    match rop {
+        0x00CC_0020 => Some(Stamp::Copy),
+        0x0088_00C6 => Some(Stamp::And),
+        0x00EE_0086 => Some(Stamp::Or),
+        0x0066_0046 => Some(Stamp::Xor),
+        _ => None,
+    }
+}
 
 /// 番地の幅ごとの、構造体の大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,24 +52,50 @@ pub(super) const fn sizes(width: Word) -> Sizes {
     }
 }
 
-/// dwRop までの語 `words` から、並びと描く頼み。語の数が合わなければ `None`。
-pub(super) fn request(width: Word, words: &[u32]) -> Option<(ImageList, Job)> {
+/// dwRop までの語から読んだ指定。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Asked {
+    /// 並び。
+    pub list: ImageList,
+    /// 描く頼み。
+    pub job: Job,
+    /// 指定の幅 (符号付き)。
+    pub cx: i32,
+}
+
+/// dwRop までの語 `words` から指定を読む。語の数が合わなければ `None`。
+pub(super) fn request(width: Word, words: &[u32]) -> Option<Asked> {
     let (list, index, dc, rest) = match (width, words) {
         (Word::Narrow, [_, list, index, dc, rest @ ..]) | (Word::Wide, [_, _, list, _, index, _, dc, _, rest @ ..]) => (*list, *index, *dc, rest),
         _ => return None,
     };
-    let [x, y, cx, cy, left, top, back, fore, style, _rop] = <[u32; 10]>::try_from(rest).ok()?;
-    let at = (x.cast_signed(), y.cast_signed());
-    let from = (left.cast_signed(), top.cast_signed());
-    Some((ImageList(list), Job { index, dc, at, size: (cx, cy), from, back, fore, style }))
+    let [x, y, cx, cy, left, top, back, fore, style, rop] = <[u32; 10]>::try_from(rest).ok()?;
+    // 負の幅は、左上からその幅だけ左の矩形。
+    let (wide, across) = (cx.cast_signed().min(0), cx.cast_signed().unsigned_abs());
+    let at = (x.cast_signed().saturating_add(wide), y.cast_signed());
+    let from = (left.cast_signed().saturating_add(wide), top.cast_signed());
+    let job = Job { index, dc, at, size: (across, cy), from, back, fore, style, rop };
+    Some(Asked { list: ImageList(list), job, cx: cx.cast_signed() })
 }
 
-/// 測っていない指定か。`side` は画像の大きさ。
-pub(super) fn unmeasured(job: &Job, side: (i32, i32)) -> bool {
-    let ropped = job.style & ROP != 0 && job.style & (BLEND | MASK | IMAGE) != 0;
-    let cut = job.from != (0, 0) || job.size != (0, 0);
-    let bad = |asked: u32, from: i32, own: i32| asked.cast_signed() < 0 || (asked == 0 && !(0..own).contains(&from));
-    ropped || (job.style & OVERLAY != 0 && cut) || bad(job.size.0, job.from.0, side.0) || bad(job.size.1, job.from.1, side.1)
+/// 描く前の指定の、測っていないもの。`list` は描く並び、`cx` は指定の幅 (符号付き)。
+pub(super) fn unmeasured(job: &Job, cx: i32, list: &List) -> bool {
+    let [wide, high] = list.size.map(u32::cast_signed);
+    let rest = |asked: u32, from: i32, own: i32| asked == 0 && !(0..own).contains(&from);
+    let negative = (cx < 0 && job.style & (BLEND | OVERLAY) != 0) || job.size.1.cast_signed() < 0;
+    let outside = rest(job.size.0, job.from.0, wide) || rest(job.size.1, job.from.1, high);
+    negative || outside || (job.style & ROP != 0 && ropped(job, list))
+}
+
+/// ILD_ROP のある指定のうち、測っていないもの。
+fn ropped(job: &Job, list: &List) -> bool {
+    let (image, mask) = (job.style & IMAGE != 0, job.style & MASK != 0);
+    if !image && !mask {
+        return false;
+    }
+    // 背景の色のある ILD_MASK はマスクを写すので、dwRop と組む形を測っていない。
+    let copied = mask && list.mask.is_some() && back_of(list, job) != CLR_NONE && job.style & TRANSPARENT == 0;
+    (image && mask) || job.style & (BLEND | OVERLAY) != 0 || copied || (transfer_of(job.rop).is_none() && (image || list.mask.is_some()))
 }
 
 /// `ImageList_DrawIndirect(IMAGELISTDRAWPARAMS)`。
@@ -77,8 +118,8 @@ impl Operation for DrawIndirect {
         }
         let bytes = state.guest.read_vec(params.at(), sake_num::host_len(short))?;
         let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-        let Some((handle, job)) = request(width, &words) else { return Err(Halt::Refused(Comctl32Case::DrawParams.into())) };
-        if state.list(handle)?.is_some_and(|list| unmeasured(&job, (list.size[0].cast_signed(), list.size[1].cast_signed()))) {
+        let Some(Asked { list: handle, job, cx }) = request(width, &words) else { return Err(Halt::Refused(Comctl32Case::DrawParams.into())) };
+        if state.list(handle)?.is_some_and(|list| unmeasured(&job, cx, list)) {
             return Err(Halt::Refused(Comctl32Case::DrawParams.into()));
         }
         begin(&state, API, handle, job)

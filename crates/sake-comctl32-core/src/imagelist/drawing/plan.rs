@@ -3,9 +3,11 @@
 use sake_gdi32_core::dc::Hgdi;
 use sake_gdi32_core::strip::{Grain, Place, Stamp};
 use sake_gdi32_core::surface::{Depth, Rgb};
+use sake_num::{Absent, OrAbsent};
 use sake_winapi::step::Halt;
 
 use super::picture::{Made, Picture, blended, kept, positive};
+use super::indirect::{ROP, transfer_of};
 use super::{BLEND, CLR_DEFAULT, IMAGE, Job, MASK, Paint, TRANSPARENT, Way, back_of, way_of};
 use crate::imagelist::ink::{Bitmap, Cmd, Edit, Script, Strips, Survey, Target};
 use crate::cases::Comctl32Case;
@@ -34,6 +36,14 @@ pub(super) struct Drawn {
     pub blend: Option<Blend>,
     /// 作業用のビットマップに大きさを入れるか。
     pub rebench: bool,
+}
+
+/// `flag` の描き方で帯を描く先へ出すときの写し方: ILD_ROP と `flag` があれば dwRop、他はそのまま写す。
+fn transfer(job: &Job, flag: u32) -> Stamp {
+    if job.style & ROP == 0 || job.style & flag == 0 {
+        return Stamp::Copy;
+    }
+    transfer_of(job.rop).absent(Absent::Unset, Stamp::Copy)
 }
 
 /// 写しの左上からを、`drawn` の描く先と大きさで `onto` に描き、写しを消す手順。
@@ -112,7 +122,9 @@ impl Plan<'_> {
         let ((x, y), _) = frame(shown, list.size);
         let offset = (left.cast_signed(), top.cast_signed());
         let size = (width.cast_signed(), height.cast_signed());
-        let place = Place { to: (job.at.0.saturating_add(offset.0), job.at.1.saturating_add(offset.1)), size, from: (x.saturating_add(offset.0), y.saturating_add(offset.1)) };
+        // 重ねも画像の中の同じ左上からで、大きさは描く大きさによらない (Windows 実機 guest/drawindirect.golden)。
+        let (left, top) = (x.saturating_add(job.from.0), y.saturating_add(job.from.1));
+        let place = Place { to: (job.at.0.saturating_add(offset.0), job.at.1.saturating_add(offset.1)), size, from: (left.saturating_add(offset.0), top.saturating_add(offset.1)) };
         let onto = Target::Dc(job.dc);
         let strip = Target::Bitmap(Bitmap::Held(list.image));
         let stencil = Target::Bitmap(Bitmap::Held(mask));
@@ -156,11 +168,14 @@ impl Plan<'_> {
                     let canvas = canvas_of(script, picture, None, size);
                     show(script, job.dc, canvas, drawn, Stamp::Copy);
                 } else {
-                    stamped(script, source, drawn, Stamp::Copy);
+                    stamped(script, source, drawn, transfer(job, IMAGE));
                 }
             }
             Way::MaskCopy(mask) => stamped(script, Target::Bitmap(Bitmap::Held(mask)), veil, Stamp::Copy),
-            Way::MaskOnly(mask) => stamped(script, Target::Bitmap(Bitmap::Held(mask)), veil, Stamp::And),
+            Way::MaskOnly(mask) => {
+                let stamp = if job.style & ROP == 0 { Stamp::And } else { transfer(job, MASK) };
+                stamped(script, Target::Bitmap(Bitmap::Held(mask)), veil, stamp);
+            }
             Way::Clear(mask) => match picture.made {
                 Made::Strip | Made::Speckled => {
                     let tinted = list.background != CLR_NONE && picture.made == Made::Strip;

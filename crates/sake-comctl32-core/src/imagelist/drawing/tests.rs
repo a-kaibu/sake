@@ -6,7 +6,7 @@ use sake_gdi32_core::surface::Depth;
 use sake_winapi::step::{Halt, Step};
 use sake_winapi::word::Word;
 
-use super::indirect::{Sizes, request, sizes, unmeasured};
+use super::indirect::{Asked, Sizes, request, sizes, transfer_of, unmeasured};
 use super::{Draw, DrawEx, Job, Spot, advance, begin, silhouette};
 use crate::imagelist::List;
 use crate::imagelist::ink::Survey;
@@ -74,9 +74,14 @@ proptest! {
             words.extend([list, index, dc]);
         }
         words.extend(rest);
-        let [x, y, cx, cy, left, top, back, fore, style, _] = rest;
-        let job = Job { index, dc, at: (x.cast_signed(), y.cast_signed()), size: (cx, cy), from: (left.cast_signed(), top.cast_signed()), back, fore, style };
-        prop_assert_eq!(request(width, &words), Some((ImageList(list), job)));
+        let [x, y, cx, cy, left, top, back, fore, style, rop] = rest;
+        let asked = request(width, &words);
+        prop_assert_eq!(asked.map(|asked| (asked.list, asked.cx)), Some((ImageList(list), cx.cast_signed())));
+        let job = asked.map(|Asked { job, .. }| job);
+        prop_assert_eq!(job.map(|job| (job.index, job.dc, job.back, job.fore, job.style, job.rop)), Some((index, dc, back, fore, style, rop)));
+        let shift = cx.cast_signed().min(0);
+        prop_assert_eq!(job.map(|job| job.size), Some((cx.cast_signed().unsigned_abs(), cy)));
+        prop_assert_eq!(job.map(|job| (job.at, job.from)), Some(((x.cast_signed().saturating_add(shift), y.cast_signed()), (left.cast_signed().saturating_add(shift), top.cast_signed()))));
         let bytes = u32::try_from(words.len()).map(|count| count.saturating_mul(4));
         prop_assert_eq!(bytes, Ok(sizes(width).short));
         prop_assert_eq!(request(width, &words[..words.len().saturating_sub(1)]), None);
@@ -84,13 +89,24 @@ proptest! {
         prop_assert!(short < full);
     }
 
-    /// 切り出しも重ねも ILD_ROP も無い指定は、大きさが負でなければ断らない。
+    /// ILD_ROP の無い指定は、幅も高さも負でなければ断らない。切り出す重ねも同じ。
     #[test]
-    fn a_whole_image_is_measured(side in (1..64_i32, 1..64_i32), size in (0..64_u32, 0..64_u32), style in 0..0x40_u32) {
-        let job = Job { size, style, ..Job::clear(0, Spot { dc: 1, at: (0, 0) }) };
-        prop_assert!(!unmeasured(&job, side));
-        let negative = Job { size: (u32::MAX, size.1), ..job };
-        prop_assert!(unmeasured(&negative, side));
+    fn cuts_without_a_rop_are_measured(side in (1..64_u32, 1..64_u32), size in (1..64_u32, 1..64_u32), from in (-8..8_i32, -8..8_i32), style in 0..0x40_u32) {
+        let list = List { size: side.into(), ..listed(1, Grain::Screen, true) };
+        let job = Job { size, from, style: style & !0x40, ..Job::clear(0, Spot { dc: 1, at: (0, 0) }) };
+        prop_assert!(!unmeasured(&job, 1, &list));
+        let negative = Job { size: (size.0, u32::MAX), ..job };
+        prop_assert!(unmeasured(&negative, 1, &list));
+    }
+
+    /// 知らない dwRop は、帯やマスクをそのまま出すときだけ断る。
+    #[test]
+    fn unknown_rops_are_refused_only_where_they_apply(rop: u32, image: bool) {
+        prop_assume!(transfer_of(rop).is_none());
+        let list = listed(1, Grain::Screen, true);
+        let style = if image { 0x60 } else { 0x40 };
+        let job = Job { style, rop, ..Job::clear(0, Spot { dc: 1, at: (0, 0) }) };
+        prop_assert_eq!(unmeasured(&job, 0, &list), image);
     }
 
     /// 他の部品が描く頼みも、尋ねてから一度の手順で描く。

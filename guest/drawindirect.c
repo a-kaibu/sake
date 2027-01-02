@@ -173,6 +173,17 @@ static void widened(HANDLE list, COLORREF back) {
     shot("tall", params);
 }
 
+/* 切り出して描いた後の帯に残る色 (ILD_IMAGE は帯をそのまま出す)。 */
+static void leftover(HANDLE list) {
+    int i;
+    for (i = 0; i < 3; i++) {
+        PARAMS params = base(list, 56);
+        params.index = i;
+        params.style = 0x20u;
+        shot("leftover", params);
+    }
+}
+
 /* 重ねのある切り出し。 */
 static void overlaid(HANDLE list) {
     static const int cuts[5][4] = {{0, 0, 0, 0}, {0, 0, 2, 2}, {1, 1, 2, 2}, {1, 0, 4, 3}, {2, 0, 0, 0}};
@@ -225,6 +236,7 @@ void entry(void) {
     ImageList_SetBkColor(masked, 0x00405060u);
     widened(masked, CLR_DEFAULT);
     widened(masked, CLR_NONE);
+    leftover(masked);
     overlaid(masked);
     put("drawindirect: end\r\n");
     ExitProcess(42);
