@@ -1,0 +1,7 @@
+// guest/loadmapped.c のビットマップの資源 (guest/loadmapped/ の .bmp)。
+LANGUAGE 0, 0
+1 BITMAP "loadmapped/magenta8.bmp"
+2 BITMAP "loadmapped/gray8.bmp"
+3 BITMAP "loadmapped/near8.bmp"
+4 BITMAP "loadmapped/magenta4.bmp"
+5 BITMAP "loadmapped/magenta24.bmp"
