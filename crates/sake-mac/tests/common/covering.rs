@@ -84,3 +84,16 @@ fn runtime_questions_outside_the_records_stop() {
     let (end, out) = runs::execute(&build("runtime-system", false), b"/private/tmp/a", &[b"a"], &[]);
     assert_eq!((end, out), (End::Unsupported(Unsupported::Messaging(Messaging::Framework(Name::new(b"NSFileManager")))), Vec::new()));
 }
+
+/// データ・誤り・番号の集合・ロック (kikizake の `mac/objc/appkit-data.m` と同じ源)。
+#[test]
+fn data_locks_and_indexes_answer_as_recorded() {
+    answers_as_recorded("appkit-data");
+}
+
+/// 一つのスレッドが持っているロックを待つと終わらないので、名前を付けて止まる。
+#[test]
+fn waiting_for_a_held_lock_stops() {
+    let (end, out) = runs::execute(&build("lock-waiting", false), b"/private/tmp/a", &[b"a"], &[]);
+    assert_eq!((end, out), (End::Unsupported(Unsupported::Messaging(Messaging::Argument)), Vec::new()));
+}

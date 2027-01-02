@@ -1,5 +1,6 @@
 //! 演算と例外を式の中の番号にする表と、未解釈の関数。
 
+use sake_isa::Fraction;
 use sake_cpu::Width;
 use sake_cpu::alu::DivideError;
 use sake_cpu::inst::Trap;
@@ -36,8 +37,8 @@ pub(crate) fn float_code(float: Float) -> u32 {
         Float::Packed { op, size: s, dst: _, src: _ } => 0x40 | (arith(op) << 1) | size(s),
         Float::FromInt { size: s, dst: _, value: _ } => 0x10 | size(s),
         Float::FromInts { dst: _, values: _ } => 0x18,
-        Float::ToInt { size: s, truncate, low: _, high: _ } => 0x20 | (u32::from(truncate) << 1) | size(s),
-        Float::ToIntPair { truncate, upper, values: _ } => 0x28 | (u32::from(truncate) << 1) | u32::from(upper),
+        Float::ToInt { size: s, fraction, low: _, high: _ } => 0x20 | (u32::from(fraction == Fraction::Cut) << 1) | size(s),
+        Float::ToIntPair { fraction, upper, values: _ } => 0x28 | (u32::from(fraction == Fraction::Cut) << 1) | u32::from(upper),
         Float::CompareFlags { size: s, signaling, a: _, low: _, high: _ } => 0x30 | (u32::from(signaling) << 1) | size(s),
         Float::Resize { from, dst: _, low: _, high: _ } => 0x38 | size(from),
         Float::Vector { op, dst: _, src: _ } => 0x100 | vector_code(op),
@@ -95,8 +96,8 @@ pub(super) fn vector_code(op: Vector) -> u32 {
         Vector::Convert(Convert::Packed(from)) => 0x60 | size(from),
         Vector::Convert(Convert::IntsToSingles) => 0x62,
         Vector::Convert(Convert::IntsToDoubles) => 0x63,
-        Vector::Convert(Convert::SinglesToInts(truncate)) => 0x64 | u32::from(truncate),
-        Vector::Convert(Convert::DoublesToInts(truncate)) => 0x66 | u32::from(truncate),
+        Vector::Convert(Convert::SinglesToInts(fraction)) => 0x64 | u32::from(fraction == Fraction::Cut),
+        Vector::Convert(Convert::DoublesToInts(fraction)) => 0x66 | u32::from(fraction == Fraction::Cut),
     }
 }
 

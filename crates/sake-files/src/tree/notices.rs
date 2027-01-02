@@ -1,6 +1,7 @@
 //! ものを引いた所と、知らせの記録。内容や様子を変える木の操作は、引いた所を受け取る。
 
 use super::{NodeId, Tree};
+use super::mounts::Spot;
 use crate::name::Name;
 use crate::notice::{Change, Entry, Notice, Under};
 use crate::program::Program;
@@ -17,31 +18,33 @@ pub(crate) struct Reached {
 impl Reached {
     /// 引いた名前の分かるもの。
     pub(crate) fn by(program: &Program) -> Reached {
-        Reached { node: program.node, under: Some(program.clone()) }
+        Reached { node: program.node.node, under: Some(program.clone()) }
     }
 }
 
 impl Tree {
     /// 名前の導いた、在るもの。
     pub(crate) fn reached(&self, found: &Found) -> Answer<Reached> {
-        let node = found.node.ok_or(Failure::Refused(crate::Refusal::NoEntry))?;
+        let spot = found.node.ok_or(Failure::Refused(crate::Refusal::NoEntry))?;
+        let node = spot.node;
         match &found.last {
-            Last::Named(name) if !self.is_directory(node)? => Ok(Reached { node, under: Some(Program { node, parent: found.parent, name: name.clone(), gone: false }) }),
+            Last::Named(name) if !self.is_directory(node)? => Ok(Reached { node, under: Some(Program { node: spot, parent: found.parent, name: name.clone(), gone: false }) }),
             Last::Program(program) | Last::Opened(program) => Ok(Reached::by(program)),
-            Last::Named(_) | Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Unusable => self.about(node),
+            Last::Named(_) | Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Unusable => self.about(spot),
         }
     }
 
     /// 名前を知らずに持っているもの。ディレクトリなら、今の (消したものは前の) 名前を引く。
-    pub(crate) fn about(&self, node: NodeId) -> Answer<Reached> {
+    pub(crate) fn about(&self, spot: Spot) -> Answer<Reached> {
+        let node = spot.node;
         if node == Tree::ROOT || !self.is_directory(node)? {
             return Ok(Reached { node, under: None });
         }
         let directory = self.directory(node)?;
         let parent = directory.parent;
         let under = match self.directory(parent)?.name_of(node) {
-            Some(name) => Some(Program { node, parent, name: name.clone(), gone: false }),
-            None => directory.lost.as_ref().map(|name| Program { node, parent, name: name.clone(), gone: true }),
+            Some(name) => Some(Program { node: spot, parent: spot.at(parent), name: name.clone(), gone: false }),
+            None => directory.lost.as_ref().map(|name| Program { node: spot, parent: spot.at(parent), name: name.clone(), gone: true }),
         };
         Ok(Reached { node, under })
     }
@@ -49,8 +52,8 @@ impl Tree {
     /// 開いたもの `description` の指す `node`。
     pub(crate) fn reached_open(&self, description: u64, node: NodeId) -> Answer<Reached> {
         match self.opening(description) {
-            Some(program) if program.node == node => Ok(Reached::by(program)),
-            Some(_) | None => self.about(node),
+            Some(program) if program.node.node == node => Ok(Reached::by(program)),
+            Some(_) | None => self.about(self.mounts.opened_at(description, node)),
         }
     }
 
@@ -76,7 +79,7 @@ impl Tree {
             return Ok(());
         }
         let directory = self.is_directory(reached.node)?;
-        let under = reached.under.as_ref().map(|program| Under { directory: FileId(program.parent), name: program.name.spelled().to_vec(), unlinked: program.gone });
+        let under = reached.under.as_ref().map(|program| Under { directory: FileId(program.parent.node), name: program.name.spelled().to_vec(), unlinked: program.gone });
         self.keep(Notice::Object { file: FileId(reached.node), directory, under, change });
         Ok(())
     }

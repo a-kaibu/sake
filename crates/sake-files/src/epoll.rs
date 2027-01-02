@@ -50,6 +50,8 @@ pub enum Happening {
     },
     /// 呼ぶ側の持つ口の番号。起きていることは呼ぶ側が知る。
     Outside(u32),
+    /// 輪の番号。輪の様子は分け合うメモリにあり、呼ぶ側が知る。
+    Ring(u64),
 }
 
 impl<S: Store> Files<S> {
@@ -78,12 +80,12 @@ impl<S: Store> Files<S> {
     /// - 後: 指すものの種類で決まる @test(processes_behave_like_linux)
     pub fn watchable(&self, fd: i32) -> Answer<Watchable> {
         Ok(match self.table.description(fd)?.target {
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Notifier(_) | Target::Process(_) | Target::Listener(_) | Target::Socket(_) | Target::Inet(_) | Target::Outside(_) | Target::Terminal { .. } => Watchable::Yes,
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Notifier(_) | Target::Process(_) | Target::Listener(_) | Target::Socket(_) | Target::Inet(_) | Target::Outside(_) | Target::Terminal { .. } | Target::Ring(_) => Watchable::Yes,
             Target::Node(id) => match self.tree.node(id)?.body {
                 Body::File | Body::Directory(_) | Body::Device(Device::Null | Device::Zero | Device::Full) | Body::Namespace(_) => Watchable::Never,
                 Body::Link(_) | Body::Magic(_) | Body::Device(Device::Random | Device::Urandom | Device::Ptmx | Device::Tty | Device::Terminal(_) | Device::KernelLog) | Body::Fifo | Body::Socket | Body::Told(_) => Watchable::Unheld,
             },
-            Target::Route(_) | Target::Watcher(_) | Target::Ring(_) => Watchable::Unheld,
+            Target::Route(_) | Target::Watcher(_) => Watchable::Unheld,
         })
     }
 
@@ -203,6 +205,10 @@ impl<S: Store> Files<S> {
         let held = self.table.held_open(description)?;
         if let Target::Outside(outside) = held.target {
             return Ok(Happening::Outside(outside));
+        }
+        // (輪の様子は分け合うメモリにあり、OS の層が知る)
+        if let Target::Ring(number) = held.target {
+            return Ok(Happening::Ring(number));
         }
         let counter = matches!(held.target, Target::Counter(_));
         Ok(Happening::Held { ready: self.ready_of(held)?, counter })

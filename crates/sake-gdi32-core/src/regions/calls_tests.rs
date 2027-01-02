@@ -92,11 +92,11 @@ proptest! {
         prop_assert!(with(&mut kept, &area, |state| create_rect_rgn_indirect(state, (AT,))).is_ok());
         prop_assert_eq!(set_rect_rgn(&mut kept, (Hrgn(2), Coord(l), Coord(t), Coord(r), Coord(b))), Ok(Answer::new(1)));
         for other in [2, 3] {
-            prop_assert_eq!(equal_rgn(&mut kept, (Hrgn(1), Hrgn(other))), Ok(Answer::new(1)));
+            prop_assert_eq!(equal_rgn(&kept, (Hrgn(1), Hrgn(other))), Ok(Answer::new(1)));
         }
         prop_assert!(create_elliptic_rgn(&mut kept, (Coord(l), Coord(t), Coord(r), Coord(b))).is_ok());
         prop_assert!(with(&mut kept, &area, |state| create_elliptic_rgn_indirect(state, (AT,))).is_ok());
-        prop_assert_eq!(equal_rgn(&mut kept, (Hrgn(4), Hrgn(5))), Ok(Answer::new(1)));
+        prop_assert_eq!(equal_rgn(&kept, (Hrgn(4), Hrgn(5))), Ok(Answer::new(1)));
     }
 
     /// 合わせた領域に入る点 (pt_in_region) は、元の領域の和・積・差・対称差のとおり (combine_rgn)。
@@ -132,7 +132,7 @@ proptest! {
         prop_assert_eq!(written, Ok(needed));
         let again = ext_create_region(Shaping { regions: &mut kept, guest: Guest::sole(&mut memory), bits: Bits::Wide }, (Va::new(0), DataLength(256), OUT));
         prop_assert_eq!(again, Ok(Answer::new(4)));
-        prop_assert_eq!(equal_rgn(&mut kept, (Hrgn(3), Hrgn(4))), Ok(Answer::new(1)));
+        prop_assert_eq!(equal_rgn(&kept, (Hrgn(3), Hrgn(4))), Ok(Answer::new(1)));
         let boxed = with(&mut kept, &[], |state| get_rgn_box(state, (Hrgn(3), OUT))).expect("囲む矩形");
         prop_assert!([Answer::new(1), Answer::new(2), Answer::new(3)].contains(&boxed));
     }
@@ -152,7 +152,7 @@ proptest! {
         }
         let shaping = Shaping { regions: &mut kept, guest: Guest::sole(&mut memory), bits: Bits::Wide };
         prop_assert!(create_poly_polygon_rgn(shaping, (AT, Va::new(0x3000), Number(1), Number(mode))).is_ok());
-        prop_assert_eq!(equal_rgn(&mut kept, (Hrgn(1), Hrgn(2))), Ok(Answer::new(1)));
+        prop_assert_eq!(equal_rgn(&kept, (Hrgn(1), Hrgn(2))), Ok(Answer::new(1)));
         // 丸い角の矩形は、対角の矩形の外の点を持たない。
         prop_assert!(create_round_rect_rgn(&mut kept, (Coord(l), Coord(t), Coord(r), Coord(b), Extent(4), Extent(4))).is_ok());
         prop_assert!(create_rect_rgn(&mut kept, (Coord(l), Coord(t), Coord(r), Coord(b))).is_ok());

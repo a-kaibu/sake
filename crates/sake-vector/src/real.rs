@@ -8,6 +8,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_cpu::alu::low32;
 use sake_cpu::f80::{F80, Function, Rounding, Trig};
+use sake_cpu::Fraction;
 use sake_cpu::ieee::{self, IntWidth, Mode, Size};
 use self::ops::{narrow, single};
 
@@ -85,7 +86,7 @@ impl Real {
     #[must_use]
     pub fn floored(self) -> i32 {
         let down = Mode { rounding: Rounding::Down, ..Mode::NEAREST };
-        low32(ieee::to_int(Size::Single, u64::from(self.0), down, false, IntWidth::Dword).0).cast_signed()
+        low32(ieee::to_int(Size::Single, u64::from(self.0), down, Fraction::Rounded, IntWidth::Dword).0).cast_signed()
     }
 
     /// 最も近い整数 (CVTPS2DQ、同じ近さなら偶数)。
@@ -94,7 +95,7 @@ impl Real {
     /// - 後: 最も近い整数。NaN か 32 ビットに入らなければ -2^31 @kani(real_nearest) @test(sake::guests d2dpaint::the_default_host_matches_windows)
     #[must_use]
     pub fn nearest(self) -> i32 {
-        low32(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, false, IntWidth::Dword).0).cast_signed()
+        low32(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, Fraction::Rounded, IntWidth::Dword).0).cast_signed()
     }
 
     /// 0 の方向へ丸めた整数 (CVTTSS2SI) を、また単精度にした数。
@@ -103,7 +104,7 @@ impl Real {
     /// - 後: INT に入らない数と NaN は -2^31 @test(sake::guests gdipline::the_default_host_matches_windows)
     #[must_use]
     pub fn through_int(self) -> Real {
-        Real::from_int(low32(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, true, IntWidth::Dword).0).cast_signed())
+        Real::from_int(low32(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, Fraction::Cut, IntWidth::Dword).0).cast_signed())
     }
 
     /// `other` との小さい方 (MINSS)。

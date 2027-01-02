@@ -6,6 +6,7 @@
 //! - 画像の幅は `cx` (0 ならビットマップの高さ) で、数は幅に入る数。画像の幅がビットマップより広ければ NULL。
 //! - 印が無ければ並びは 16 色で、透かす色が `CLR_NONE` でなければマスクのある並びで、ImageList_AddMasked で足し、他は ImageList_Add で足す。読んだビットマップは消す。
 
+use sake_ordered::BTreeMap;
 use sake_core::end::Broken;
 use sake_num::{Absent, OrAbsent};
 use sake_gdi32_core::dc::Hgdi;
@@ -182,7 +183,7 @@ fn striped(wanted: Wanted, bitmap: u32, shape: Shape) -> Result<Step<Loader, Sta
     let masked = wanted.color != CLR_NONE;
     let mut script = Script::default();
     strips(&mut script, grain, masked, size, capacity.saturating_add(SPARE));
-    let list = List { size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: true, blend: None };
+    let list = List { size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: true, overlays: BTreeMap::new(), blend: None };
     Ok(Step::Ask(Loader::Ink(script.run("ImageList_LoadImage")), Stage::Striped(wanted, bitmap, Box::new(list))))
 }
 

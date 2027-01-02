@@ -45,7 +45,7 @@ impl queries::Table for Gdi {
     }
 
     fn absent_stock(&self, index: u32) -> bool {
-        self.absent_stock(index)
+        Gdi::absent_stock(index)
     }
 }
 

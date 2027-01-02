@@ -6,6 +6,7 @@ mod follow;
 mod links;
 pub use follow::Links;
 
+use crate::tree::mounts::Spot;
 use crate::{Answer, Case, Failure, Files, Manner, Refusal};
 use crate::descriptors::Unnamed;
 use crate::name::{Name, whole};
@@ -82,7 +83,7 @@ impl<S: Store> Files<S> {
         self.settle_descriptors()?;
         let start = match path.from {
             From::Open(fd) if !path.name.starts_with(b"/") => match self.table.located(fd)?.target {
-                Target::Node(id) => id,
+                Target::Node(id) => self.tree.mounts.opened_at(self.table.description_id(fd)?, id),
                 Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => return Err(Refusal::NotDirectory.into()),
             },
             From::Current | From::Open(_) => self.tree.current()?,
@@ -91,7 +92,7 @@ impl<S: Store> Files<S> {
     }
 
     /// 名前の指す、在るもの。
-    pub(crate) fn existing(&mut self, path: Path<'_>, follow: Links) -> Answer<NodeId> {
+    pub(crate) fn existing(&mut self, path: Path<'_>, follow: Links) -> Answer<Spot> {
         self.find(path, follow.end())?.node.ok_or(Failure::Refused(Refusal::NoEntry))
     }
 
@@ -117,7 +118,7 @@ impl<S: Store> Files<S> {
     /// - 後: 種類・権限・リンク数・持ち主・大きさ。`follow` が `Keep` なら、最後のシンボリックリンクそのもの @test(every_case_answers_as_macos_did)
     /// - 失敗: 変えうる self.tree — Linux で、たどったリンクの読んだ時刻だけ @test(a_refused_call_changes_nothing)
     pub fn stat(&mut self, path: Path<'_>, follow: Links) -> Answer<Stat> {
-        let id = self.existing(path, follow)?;
+        let id = self.existing(path, follow)?.node;
         self.tree.look(id)?;
         self.show(id)
     }
@@ -127,7 +128,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 後: 種類・権限・リンク数・持ち主・大きさ @test(files_match_linux)
     pub fn stat_current(&self) -> Answer<Stat> {
-        self.show(self.tree.current()?)
+        self.show(self.tree.current()?.node)
     }
 
     /// 名前のものに `want` の全てをしてよいか。ビットは 4 が読み、2 が書き、1 が実行。
@@ -139,7 +140,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, Path, u16) -> Result<(), Failure>)]
     pub fn may(&mut self, path: Path<'_>, want: u16) -> Answer<()> {
         match self.existing(path, Links::Follow) {
-            Ok(id) => self.tree.permit(id, self.own, want),
+            Ok(spot) => self.tree.permit(spot.node, self.own, want),
             Err(Failure::Unnamed(what)) => self.permit_unnamed(what, want),
             Err(other) => Err(other),
         }
@@ -169,10 +170,10 @@ impl<S: Store> Files<S> {
     /// - 後: 今のディレクトリは名前の指すもの @test(every_case_answers_as_macos_did)
     /// - 失敗: 変えうる self.tree.places, self.store, self.tree — 置き場所の失敗か、内部の食い違いのときだけ @test(a_refused_call_changes_nothing), @test(a_failed_store_leaves_the_tables_whole)
     pub fn enter(&mut self, path: Path<'_>) -> Answer<()> {
-        let id = self.existing(path, Links::Follow)?;
-        self.tree.directory(id)?;
-        self.tree.permit(id, self.own, SEARCH)?;
-        let freed = self.tree.stand(self.tree.process(), Some(id))?;
+        let spot = self.existing(path, Links::Follow)?;
+        self.tree.directory(spot.node)?;
+        self.tree.permit(spot.node, self.own, SEARCH)?;
+        let freed = self.tree.stand(self.tree.process(), Some(spot))?;
         self.discard(freed)?;
         self.sweep()
     }
@@ -283,7 +284,7 @@ impl<S: Store> Files<S> {
             Special::Fifo => self.tree.create(&self.rules, self.own, found, NewBody::Fifo, mode).map(|_| ()),
             Special::Socket => self.tree.create(&self.rules, self.own, found, NewBody::Socket, mode).map(|_| ()),
             Special::Device => {
-                self.tree.permit(found.parent, self.own, WRITE)?;
+                self.tree.permit(found.parent.node, self.own, WRITE)?;
                 Err(Refusal::NotPermitted.into())
             }
         }

@@ -42,7 +42,7 @@ impl Sniffing {
     /// # 契約
     /// - 後: `Long` @test(sake_windowscodecs_core::incoming::sniffing::tests::the_length_follows_the_readers)
     #[must_use]
-    pub const fn read(self) -> Self {
+    pub const fn read() -> Self {
         Sniffing::Long
     }
 

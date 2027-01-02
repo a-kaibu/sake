@@ -49,9 +49,9 @@ impl<B: Bus> Ctx<'_, B> {
                 let value = self.value(width, src)?;
                 Done::store(self.write(width, dst, value))
             }
-            Op::MovExtend { signed, width: _, from, dst, src } => {
+            Op::MovExtend { sign, width: _, from, dst, src } => {
                 let value = self.read(from, src)?;
-                self.next.set_part(dst, if signed { from.sign_extend(value) } else { value });
+                self.next.set_part(dst, if sign.is_signed() { from.sign_extend(value) } else { value });
                 Done::NOTHING
             }
             Op::Lea { dst, mem } => {

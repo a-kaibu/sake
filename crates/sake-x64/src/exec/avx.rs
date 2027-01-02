@@ -2,7 +2,7 @@
 
 mod other;
 
-use sake_isa::{Addr64, Bus, Operands};
+use sake_isa::{Addr64, Alignment, Bus, Operands};
 use sake_cpu::inst::sse::Binary;
 
 use crate::inst::avx::{Avx, Lanewise, Length, Way};
@@ -79,7 +79,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         if aligned && !linear(self.old, self.next.rip, mem).is_multiple_of(u64::from(length.bytes())) {
             return Err(Exit::Trap(Trap::Protection));
         }
-        self.simd_address(mem, length.bytes(), false)
+        self.simd_address(mem, length.bytes(), Alignment::Any)
     }
 
     /// レジスタの値。128 ビットの形は上の半分を 0 として読む。

@@ -34,6 +34,23 @@ proptest! {
     }
 
     #[test]
+    fn setting_a_property_changes_only_it(index in indices(), value: u32) {
+        let before = super::Props::INITIAL;
+        let after = before.with(super::Setting { index, value });
+        let read = |props: super::Props, at: u32| super::prop_read(super::PropAsk { index: at, set: Some(props) });
+        for at in [0x40u32, 0x80, 0x100, 0x200] {
+            let expected = if at == index { Some(super::PropRead { value, answer: 1 }) } else { read(before, at) };
+            prop_assert_eq!(read(after, at), expected);
+        }
+    }
+
+    #[test]
+    fn an_unpatched_window_reads_zero(index in indices()) {
+        let measured = index.is_power_of_two() && index <= 0x2000;
+        prop_assert_eq!(super::prop_read(super::PropAsk { index, set: None }), measured.then_some(super::PropRead { value: 0, answer: 0 }));
+    }
+
+    #[test]
     fn only_the_measured_properties_are_answered(version6: bool, index in indices(), initialized: bool) {
         let measured = [0x40u32, 0x80, 0x100, 0x200].contains(&index);
         let expected = if version6 { Some(0) } else { measured.then_some(u32::from(initialized)) };

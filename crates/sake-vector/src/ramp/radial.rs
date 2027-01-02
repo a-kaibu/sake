@@ -3,6 +3,7 @@
 //! 中心と二つの半径の端を画素の座標へ移し、表の端を対角にした正方形をその平行四辺形へ移す行列の逆で、画素の真ん中を
 //! 中心からの距離 (原点をずらした時は焦点からの二次方程式の解) に直す (guest/d2dradialfill.golden の全ての画素で確かめた)。
 
+use sake_cpu::Fraction;
 use sake_cpu::ieee::{self, IntWidth, Mode, Size};
 use sake_cpu::f80::Rounding;
 use sake_save::Save;
@@ -247,7 +248,7 @@ fn whole(value: Real) -> i64 {
         return i64::MAX;
     }
     let down = Mode { rounding: Rounding::Down, ..Mode::NEAREST };
-    ieee::to_int(Size::Single, u64::from(value.bits()), down, false, IntWidth::Qword).0.cast_signed()
+    ieee::to_int(Size::Single, u64::from(value.bits()), down, Fraction::Rounded, IntWidth::Qword).0.cast_signed()
 }
 
 impl Ramp {

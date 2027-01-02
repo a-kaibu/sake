@@ -1,10 +1,11 @@
 //! PMULL の広げた要素の上位 8 ビットが 0 であることを、旧の 16 段と実行で確かめる。
 
+use sake_isa::Sign;
 use sake_arm64::{Nzcv, Vreg};
 use sake_cpu::inst::sse::{Lane, Shift};
 use sake_ssa::arm64::{Arm64, Block, Input};
 use sake_ssa::ir::{Node, V128, Value};
-use sake_ssa::ir::vector::{Half, Packed, Short, Sign, VectorBin, VectorUn};
+use sake_ssa::ir::vector::{Half, Packed, Short, VectorBin, VectorUn};
 use sake_ssa::simplify::simplify;
 use sake_wasm::abi::Code;
 use sake_wasm::wide::head::Head;

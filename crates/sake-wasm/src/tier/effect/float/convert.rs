@@ -1,5 +1,6 @@
 //! 整数との変換、幅の変換、比較。
 
+use sake_isa::Fraction;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::Predicate;
 use sake_ssa::ir::{Arith, Step, Value};
@@ -13,8 +14,8 @@ use super::{kind};
 impl Tier<'_> {
     /// CVT(T)SS2SI・CVT(T)SD2SI・CVT(T)PS2PI の一つの欄: 変換した値を作用 `k` の値にする。MXCSR が既定でないか、範囲の外か
     /// NaN なら `before` で抜ける。
-    #[flux_rs::spec(fn(&mut Self, u32, (Size, bool), [Value; 2], Option<Step>, u32) -> ())]
-    pub(super) fn float_as_int(&mut self, k: u32, (size, truncate): (Size, bool), [low, high]: [Value; 2], before: Option<Step>, step: u32) {
+    #[flux_rs::spec(fn(&mut Self, u32, (Size, Fraction), [Value; 2], Option<Step>, u32) -> ())]
+    pub(super) fn float_as_int(&mut self, k: u32, (size, fraction): (Size, Fraction), [low, high]: [Value; 2], before: Option<Step>, step: u32) {
         self.require_fast_mxcsr(before, step);
         let r = self.float_local(Size::Double, 2);
         match self.direct(k) {
@@ -25,7 +26,7 @@ impl Tier<'_> {
         if size == Size::Single {
             self.op(Instruction::F64PromoteF32);
         }
-        self.op(if truncate { Instruction::F64Trunc } else { Instruction::F64Nearest });
+        self.op(if fraction == Fraction::Cut { Instruction::F64Trunc } else { Instruction::F64Nearest });
         self.op(Instruction::LocalSet(r));
         // 範囲の外と NaN (比べると偽) は IE。
         self.op(Instruction::LocalGet(r));

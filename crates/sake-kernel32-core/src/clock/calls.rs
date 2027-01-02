@@ -69,7 +69,7 @@ pub trait Uptime {
 ///
 /// # 契約
 /// - 後: 同じ時計のミリ秒の下の 32 ビットを返し、最後のエラーを変えない @test(the_tick_counts_share_one_clock) @test(sake::guests x64system::the_default_host_matches_windows)
-pub fn get_tick_count(state: &mut dyn Uptime, (): ()) -> Result<Answer, Halt> {
+pub fn get_tick_count(state: &dyn Uptime, (): ()) -> Result<Answer, Halt> {
     let (low, _) = return_words_64(state.millis());
     Ok(Answer::wide(None, u64::from(low)))
 }
@@ -82,7 +82,7 @@ pub fn get_tick_count(state: &mut dyn Uptime, (): ()) -> Result<Answer, Halt> {
 ///
 /// # 契約
 /// - 後: 同じ時計のミリ秒を 64 ビットで返し、最後のエラーを変えない @test(the_tick_counts_share_one_clock) @test(sake::tickcount64 native_clock_invariants_match_windows)
-pub fn get_tick_count64(state: &mut dyn Uptime, (): ()) -> Result<Answer, Halt> {
+pub fn get_tick_count64(state: &dyn Uptime, (): ()) -> Result<Answer, Halt> {
     Ok(Answer::wide(None, state.millis()))
 }
 

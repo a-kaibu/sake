@@ -6,7 +6,7 @@ use sake_host::Output;
 use sake_host::screen::{Screen, Viewer};
 use sake_winapi::args::Hwnd;
 
-use super::{Blend, LWA_ALPHA, LWA_COLORKEY, overlap, unkeyed};
+use super::{Blend, LWA_ALPHA, LWA_COLORKEY, overlap, Seen, unkeyed};
 use crate::windowed::{Reach, WindowSurfaces};
 
 fn holds(rects: &[Rect<i32>], x: i32, y: i32) -> usize {
@@ -68,9 +68,9 @@ proptest! {
         let mut viewer = Viewer { now: kome::Instant::ZERO, outputs: &mut outputs };
         surfaces.present(&mut viewer, window);
         prop_assert!(viewer.outputs.is_empty());
-        prop_assert_eq!(surfaces.layering(window), Some(None));
+        prop_assert_eq!(surfaces.layering(window), Seen::Unset);
         surfaces.blend(window, asked);
-        prop_assert_eq!(surfaces.layering(window), Some(Some(Blend::default().with(asked))));
+        prop_assert_eq!(surfaces.layering(window), Seen::Blended(Blend::default().with(asked)));
         surfaces.present(&mut viewer, window);
         let shown = match viewer.outputs.pop() {
             Some(Output::Frame(frame)) => Some(frame.alpha),
@@ -80,6 +80,6 @@ proptest! {
         surfaces.layer(window, false);
         surfaces.present(&mut viewer, window);
         prop_assert!(matches!(viewer.outputs.pop(), Some(Output::Frame(frame)) if frame.alpha == 255 && frame.shape.is_none()));
-        prop_assert_eq!(surfaces.layering(window), None);
+        prop_assert_eq!(surfaces.layering(window), Seen::Plain);
     }
 }

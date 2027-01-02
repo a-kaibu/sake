@@ -5,6 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use super::numbers::every;
 use crate::appkit::library::Method;
 use super::Reflect;
+use crate::foundation::library::Added;
 use crate::foundation::library::{Collection, Editing, Geometry, Info, Number, Preference, SetCall, Text, Value};
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。
@@ -127,6 +128,8 @@ pub enum Call {
     Editing(Editing),
     /// Foundation の矩形の関数。
     Geometry(Geometry),
+    /// `NSIndexSet` とロックのメソッド。レジスタはメソッドの呼び出しのままで、RCX は R10 に移す。
+    Added(Added),
     /// ランタイムの関数。
     Reflect(Reflect),
     /// AppKit のメソッド。

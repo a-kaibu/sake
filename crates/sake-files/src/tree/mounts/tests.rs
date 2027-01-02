@@ -1,52 +1,61 @@
 use proptest::prelude::*;
 
-use super::{Attached, Locking, MountFlags, Mounts, first};
+use super::{Attached, Locking, MountFlags, MountId, Mounts, Spot, first};
 use crate::processes::Process;
 use crate::tree::NodeId;
 
-fn attached(point: u64, root: u64) -> Attached {
-    Attached { point: NodeId(point), root: NodeId(root), source: Box::default(), flags: MountFlags::default(), locked: false }
+/// `point` に根 `root` を繋いで、繋ぎの番号を返す。
+fn attach(mounts: &mut Mounts, point: Spot, root: u64) -> MountId {
+    let id = mounts.mount_id();
+    mounts.attach(first(), Attached { id, point, root: NodeId(root), source: Box::default(), flags: MountFlags::default(), locked: false });
+    id
+}
+
+const fn built(node: u64) -> Spot {
+    Spot::built(NodeId(node))
 }
 
 proptest! {
-    /// 渡った先は、繋いだ順の列を後ろから一つずつ辿る遅い数え方と同じで、`covered` を逆に辿ると元の節に戻る。
+    /// 渡った先は、繋いだ順の列を後ろから一つずつ辿る遅い数え方と同じで、`covered` を逆に辿ると元の所に戻る。
     #[test]
     fn crossing_follows_the_newest_attachment(points in proptest::collection::vec(0..4_u64, 0..8), start in 0..4_u64) {
         let mut mounts = Mounts::default();
-        let mut list: Vec<(u64, u64)> = Vec::new();
+        let mut list: Vec<(Spot, Spot)> = Vec::new();
         for (root, point) in (100_u64..).zip(&points) {
             // (繋いだ先は、そのとき名前で届く所 = 渡った先)
-            let reached = mounts.cross(first(), NodeId(*point));
-            mounts.attach(first(), attached(reached.0, root));
-            list.push((reached.0, root));
+            let reached = mounts.cross(first(), built(*point));
+            let id = attach(&mut mounts, reached, root);
+            list.push((reached, Spot { mount: id, node: NodeId(root) }));
         }
-        let mut expected = start;
+        let mut expected = built(start);
         while let Some(&(_, root)) = list.iter().rev().find(|(point, _)| *point == expected) {
             expected = root;
         }
-        let mut at = mounts.cross(first(), NodeId(start));
-        prop_assert_eq!(at, NodeId(expected));
-        while let Some(point) = mounts.covered(first(), at) {
+        let mut at = mounts.cross(first(), built(start));
+        prop_assert_eq!(at, expected);
+        while let Some(point) = mounts.covered(at) {
             at = point;
         }
-        prop_assert_eq!(at, NodeId(start));
+        prop_assert_eq!(at, built(start));
     }
 
-    /// 写した名前空間の並びは、後で外しても元に残る。
+    /// 写した名前空間の並びは、番号が新しく、後で外しても元に残る。
     #[test]
     fn a_copy_changes_alone(count in 1..6_u64) {
         let mut mounts = Mounts::default();
         for index in 0..count {
-            mounts.attach(first(), attached(index, index.saturating_add(100)));
+            attach(&mut mounts, built(index), index.saturating_add(100));
         }
-        mounts.copy((first(), 7), Locking::Kept);
+        let renamed = mounts.copy((first(), 7), Locking::Kept);
         mounts.enter(Process(2), 7);
         prop_assert!(mounts.empty().is_empty());
-        let removed = mounts.detach(7, NodeId(100), &[]);
+        prop_assert!(renamed.iter().all(|(old, new)| old != new));
+        let Some(&(old, new)) = renamed.first() else { return Err(TestCaseError::fail("写した繋ぎが無い")) };
+        prop_assert!(mounts.detach(7, old).is_empty());
+        let removed = mounts.detach(7, new);
         prop_assert_eq!(removed.len(), 1);
         prop_assert_eq!(Ok(mounts.table(7).len()), usize::try_from(count.saturating_sub(1)));
         prop_assert_eq!(Ok(mounts.table(first()).len()), usize::try_from(count));
-        prop_assert!(mounts.is_root(NodeId(100)));
         mounts.enter(Process(2), first());
         prop_assert_eq!(mounts.empty(), vec![7]);
     }
@@ -55,11 +64,26 @@ proptest! {
 #[test]
 fn detaching_takes_what_was_attached_inside() {
     let mut mounts = Mounts::default();
-    mounts.attach(first(), attached(1, 100));
-    // (100 の所の中の節 101 に繋ぐ)
-    mounts.attach(first(), attached(101, 200));
-    mounts.attach(first(), attached(2, 300));
-    let removed = mounts.detach(first(), NodeId(100), &[(NodeId(200), NodeId(100))]);
-    assert_eq!(removed.len(), 2);
+    let outer = attach(&mut mounts, built(1), 100);
+    // (外の繋ぎの中の節 101 に繋ぎ、その中にも繋ぐ)
+    let inner = attach(&mut mounts, Spot { mount: outer, node: NodeId(101) }, 200);
+    attach(&mut mounts, Spot { mount: inner, node: NodeId(201) }, 400);
+    // (同じ節でも、外の繋ぎを通らない繋ぎは残る)
+    attach(&mut mounts, built(101), 300);
+    assert_eq!(mounts.detach(first(), outer).len(), 3);
     assert_eq!(mounts.table(first()).len(), 1);
+}
+
+#[test]
+fn a_detached_root_is_remembered_until_buried() {
+    let mut mounts = Mounts::default();
+    let id = attach(&mut mounts, built(1), 100);
+    let root = Spot { mount: id, node: NodeId(100) };
+    assert_eq!(mounts.covered(root), Some(built(1)));
+    for attached in mounts.detach(first(), id) {
+        mounts.doom(attached.id, attached.root);
+    }
+    assert_eq!((mounts.covered(root), mounts.is_root(root)), (None, true));
+    mounts.buried(NodeId(100));
+    assert!(!mounts.is_root(root));
 }

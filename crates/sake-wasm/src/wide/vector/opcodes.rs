@@ -1,6 +1,7 @@
 //! ベクトルの演算に当たる Wasm の命令。
 
-use sake_ssa::ir::vector::{Change, FloatBin, FloatUn, Half, Middle, Order, Short, Sign, Tiny, Toward, VectorBin, VectorUn};
+use sake_isa::Sign;
+use sake_ssa::ir::vector::{Change, FloatBin, FloatUn, Half, Middle, Order, Short, Tiny, Toward, VectorBin, VectorUn};
 use wasm_encoder::Instruction;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::Lane;

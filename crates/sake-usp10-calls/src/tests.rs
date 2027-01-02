@@ -148,9 +148,9 @@ proptest! {
     fn an_analysed_string_is_read_and_freed(units in text(), letter: prop::sample::Index) {
         let mut world = World::new();
         let string = StringHandle(analysed(&mut world, &units, 0xC0));
-        prop_assert_eq!(world.call(script_string_size, (string,)), Ok((string.0, false)));
-        prop_assert_eq!(world.call(script_string_out_chars, (string,)), Ok((string.0.saturating_add(8), false)));
-        prop_assert_eq!(world.call(script_string_log_attr, (string,)), Ok((string.0.saturating_add(12), false)));
+        prop_assert_eq!(world.call(|view, args| script_string_size(view, args), (string,)), Ok((string.0, false)));
+        prop_assert_eq!(world.call(|view, args| script_string_out_chars(view, args), (string,)), Ok((string.0.saturating_add(8), false)));
+        prop_assert_eq!(world.call(|view, args| script_string_log_attr(view, args), (string,)), Ok((string.0.saturating_add(12), false)));
         prop_assert_eq!(world.word(string.0.saturating_add(8)), count(&units).cast_unsigned());
         prop_assert_eq!(world.call(script_string_get_logical_widths, (string, at(STEPS))), Ok((S_OK, true)));
         let widths = world.longs(STEPS, units.len());

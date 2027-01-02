@@ -1,5 +1,6 @@
 //! 形式の変換: 精度・整数・固定小数点。
 
+use sake_isa::Sign;
 use super::{Env, Kind, Precision, Rounding, Status, Value, drop_bits, nans, nonzero, round, unpack};
 use crate::bits::{low64, ones, sign_extend, wide128};
 use crate::state::Size;
@@ -10,7 +11,7 @@ pub struct Fixed {
     /// 幅。
     pub size: Size,
     /// 符号つきか。
-    pub signed: bool,
+    pub sign: Sign,
     /// 小数点より下のビット数 (0 から 64)。
     pub fraction: u32,
 }
@@ -92,11 +93,11 @@ pub fn to_fixed(precision: Precision, bits: u64, to: Fixed, rounding: Rounding, 
         drop_bits(significand, exponent.unsigned_abs(), rounding, negative)
     };
     // 符号ごとの、絶対値の上限。
-    let limit = match (to.signed, negative) {
-        (true, true) => wide128(to.size.sign()),
-        (true, false) => wide128(to.size.sign().wrapping_sub(1)),
-        (false, true) => 0,
-        (false, false) => wide128(to.size.cut(u64::MAX)),
+    let limit = match (to.sign, negative) {
+        (Sign::Signed, true) => wide128(to.size.sign()),
+        (Sign::Signed, false) => wide128(to.size.sign().wrapping_sub(1)),
+        (Sign::Unsigned, true) => 0,
+        (Sign::Unsigned, false) => wide128(to.size.cut(u64::MAX)),
     };
     if magnitude > limit {
         env.status.raise(Status::INVALID);
@@ -113,11 +114,11 @@ pub fn to_fixed(precision: Precision, bits: u64, to: Fixed, rounding: Rounding, 
 /// - 後: FPCR の丸め方で正しく丸めた値。0 は +0 @test(conversions_match_the_host)
 #[flux_rs::spec(fn(Precision, u64, Fixed, &mut Env) -> u64)]
 pub const fn from_fixed(precision: Precision, value: u64, from: Fixed, env: &mut Env) -> u64 {
-    let value = if from.signed { sign_extend(value, from.size.bits()) } else { from.size.cut(value) };
+    let value = if from.sign.is_signed() { sign_extend(value, from.size.bits()) } else { from.size.cut(value) };
     if value == 0 {
         return precision.zero(false);
     }
-    let negative = from.signed && value.cast_signed() < 0;
+    let negative = from.sign.is_signed() && value.cast_signed() < 0;
     let significand = wide128(if negative { value.wrapping_neg() } else { value });
     round(precision, Value { negative, exponent: from.fraction.cast_signed().wrapping_neg(), significand }, env.control.rounding, env)
 }

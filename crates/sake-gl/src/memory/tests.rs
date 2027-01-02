@@ -29,7 +29,7 @@ proptest! {
         for batch in (Batches { count, size }).split() {
             prop_assert_eq!(batch.start, next);
             prop_assert!(batch.count >= 1 && batch.count <= size.max(1));
-            let names = name_bytes(first, &batch);
+            let names = name_bytes(first, batch);
             prop_assert_eq!(span_length(&batch.range(first)), batch.count);
             prop_assert_eq!(names.len(), usize::try_from(batch.count).unwrap().saturating_mul(4));
             prop_assert_eq!(&names[..4], &first.saturating_add(batch.start).to_le_bytes()[..]);

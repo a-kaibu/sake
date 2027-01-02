@@ -1,5 +1,6 @@
 //! 制御と状態のレジスタ MXCSR。
 
+use sake_isa::Fraction;
 use crate::f80::{Exceptions, Rounding};
 use crate::ieee::{self, Ieee, IntWidth, Mode, Size};
 use super::{MXCSR_INIT, lane_mask};
@@ -61,7 +62,7 @@ impl Mxcsr {
     /// # 契約
     /// - 後: 下位 16 ビット @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
     #[must_use]
-    pub const fn bits(&self) -> u16 {
+    pub const fn bits(self) -> u16 {
         self.0
     }
 
@@ -70,7 +71,7 @@ impl Mxcsr {
     /// # 契約
     /// - 後: 予約のビットが 0 の値 @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
     #[must_use]
-    pub fn get(&self) -> u32 {
+    pub fn get(self) -> u32 {
         u32::from(self.0)
     }
 
@@ -79,7 +80,7 @@ impl Mxcsr {
     /// # 契約
     /// - 後: MXCSR の RC の方向、FTZ が立ち下位桁あふれを隠していれば flush、DAZ が立っていれば daz @test(sse_instructions_match_the_cpu)
     #[must_use]
-    pub const fn mode(&self) -> Mode {
+    pub const fn mode(self) -> Mode {
         let rounding = Rounding::from_control((self.0 >> 3) & 0xC00);
         let flush = self.0 & FTZ != 0 && self.masked().contains(Exceptions::UNDERFLOW);
         Mode { rounding, flush, daz: self.0 & DAZ != 0 }
@@ -90,7 +91,7 @@ impl Mxcsr {
     /// # 契約
     /// - 後: MXCSR のビット 7 から 12 の例外 @test(sse_instructions_match_the_cpu)
     #[must_use]
-    pub const fn masked(&self) -> Exceptions {
+    pub const fn masked(self) -> Exceptions {
         Exceptions::from_bits((self.0 >> MASK_SHIFT) & 0x3F)
     }
 
@@ -162,9 +163,9 @@ impl Mxcsr {
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外をフラグへ足し、変換した値 (範囲の外と NaN は符号のビットだけが 1。幅の上は 0) を返す @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
     /// - 失敗: 変えうる self — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    #[flux_rs::spec(fn(&mut Self, Size, bool, u64, IntWidth) -> Result<u64, Exceptions>)]
-    pub fn to_int(&mut self, size: Size, truncate: bool, bits: u64, width: IntWidth) -> Result<u64, Exceptions> {
-        let (result, raised) = ieee::to_int(size, bits & lane_mask(size), self.mode(), truncate, width);
+    #[flux_rs::spec(fn(&mut Self, Size, Fraction, u64, IntWidth) -> Result<u64, Exceptions>)]
+    pub fn to_int(&mut self, size: Size, fraction: Fraction, bits: u64, width: IntWidth) -> Result<u64, Exceptions> {
+        let (result, raised) = ieee::to_int(size, bits & lane_mask(size), self.mode(), fraction, width);
         self.settle(&[Ieee::exact(0, raised)])?;
         Ok(result)
     }

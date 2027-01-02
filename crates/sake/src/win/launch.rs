@@ -160,6 +160,7 @@ impl Windows {
         self.core.subsystem_version = version;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         self.core.peb = environment;
+        self.own.kernel32.console.name_fresh(&mut self.own.kernel32.consoles, &exe_path);
         self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
 
         match streams {

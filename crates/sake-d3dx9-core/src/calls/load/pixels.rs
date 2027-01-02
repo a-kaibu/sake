@@ -138,7 +138,7 @@ fn from_blocks(state: &mut Math<'_>, rows: Rows, codec: Codec, from: [u32; 4], i
     let format = Format::from_code(into.format).ok_or(refused(D3dx9Case::UnmeasuredSurfaceFormat))?;
     let [_, _, width, height] = from;
     let within = Size { width, height };
-    let bytes = lines(&mut state.guest, rows, codec.rows(height), codec.row_bytes(width))?;
+    let bytes = lines(&mut state.guest, rows, Codec::rows(height), codec.row_bytes(width))?;
     let colors = dxt::decode(codec, &bytes, within, control(state)?).ok_or(short())?;
     rules::load_colors(Colors { size: within, colors: &colors }, format, into.size, into.filter, into.key).ok_or(short())
 }
@@ -178,7 +178,7 @@ fn store_blocks(state: &mut Math<'_>, rows: Rows, from: [u32; 4], (codec, into, 
     }
     let source = Codec::from_code(rows.format);
     let (format, bytes) = if let Some(source) = source {
-        (Format::A8R8G8B8, lines(&mut state.guest, rows, source.rows(height), source.row_bytes(width))?)
+        (Format::A8R8G8B8, lines(&mut state.guest, rows, Codec::rows(height), source.row_bytes(width))?)
     } else {
         let format = Format::from_code(rows.format).ok_or(refused(D3dx9Case::UnmeasuredSurfaceFormat))?;
         (format, lines(&mut state.guest, rows, height, format.row_bytes(width))?)

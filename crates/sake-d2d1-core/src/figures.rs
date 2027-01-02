@@ -14,10 +14,12 @@ use crate::cases::D2d1Case;
 use crate::drawing::{given, put, refused, words};
 use crate::places::Table;
 
+mod extent;
 mod stroke;
 #[cfg(test)]
 mod tests;
 
+pub use extent::get_bounds;
 pub use stroke::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, get_dashes_count, get_end_cap, get_line_join, get_miter_limit, get_start_cap, get_transform_type};
 
 /// 工場の作った物の、読む値。
@@ -41,6 +43,8 @@ pub enum Figure<'a> {
 pub trait Objects: References {
     /// 番地 `at` の図形か線の書式。
     fn figure(&self, at: u32) -> Option<Figure<'_>>;
+    /// 番地 `at` の図形の輪郭。開いたままか書けなかった道は無し。
+    fn shape(&self, at: u32) -> Result<Option<sake_vector::figure::Figure>, D2d1Case>;
     /// 番地 `at` の描画の状態の 12 語。
     fn block(&mut self, at: u32) -> Option<&mut Block>;
 }

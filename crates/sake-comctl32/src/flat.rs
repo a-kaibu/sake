@@ -7,7 +7,10 @@ use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
-use sake_comctl32_core::flat::calls::{Flats, GetScrollPos, InitializeFlatSb, Probe, Request, SetScrollInfo, SetScrollProp, Told, UninitializeFlatSb};
+use sake_comctl32_core::flat::calls::{
+    Delegated, EnableScrollBar, Flats, GetScrollInfo, GetScrollPos, GetScrollProp, GetScrollRange, InitializeFlatSb, Probe, Request, SetScrollInfo, SetScrollPos, SetScrollProp, SetScrollRange,
+    ShowScrollBar, Told, UninitializeFlatSb,
+};
 use sake_comctl32_core::flat::proc::FlatProc;
 use sake_save::Save;
 use sake_winapi::guest::Guest;
@@ -16,7 +19,14 @@ use sake_winapi::invoke::Invoke;
 use crate::Comctl32;
 
 /// 平らなスクロールバーの関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 12] = [
+    api!(Comctl32, "FlatSB_EnableScrollBar", step(flats) Delegated<EnableScrollBar>),
+    api!(Comctl32, "FlatSB_GetScrollInfo", step(flats) Delegated<GetScrollInfo>),
+    api!(Comctl32, "FlatSB_GetScrollProp", step(flats) GetScrollProp),
+    api!(Comctl32, "FlatSB_GetScrollRange", step(flats) Delegated<GetScrollRange>),
+    api!(Comctl32, "FlatSB_SetScrollPos", step(flats) Delegated<SetScrollPos>),
+    api!(Comctl32, "FlatSB_SetScrollRange", step(flats) Delegated<SetScrollRange>),
+    api!(Comctl32, "FlatSB_ShowScrollBar", step(flats) Delegated<ShowScrollBar>),
     api!(Comctl32, "FlatSB_GetScrollPos", step(flats) GetScrollPos),
     api!(Comctl32, "FlatSB_SetScrollInfo", step(flats) SetScrollInfo),
     api!(Comctl32, "FlatSB_SetScrollProp", step(flats) SetScrollProp),
@@ -53,8 +63,9 @@ impl Carry<Comctl32> for Request {
             }
             Request::Replace(hwnd) => Carried::Now(Told::Old(super::needs::replace_proc(ctx, hwnd, ENTRY.name)?), keep),
             Request::Restore { hwnd, old } => Carried::Now(Told::Restored(super::needs::restore(ctx, hwnd, ENTRY.name, old)?), keep),
-            Request::SetScrollInfo(args) => Carried::Later(super::needs::set_scroll_info(ctx, "FlatSB_SetScrollInfo", args)?),
-            Request::ScrollPos(args) => Carried::Later(super::needs::scroll_pos(ctx, "FlatSB_GetScrollPos", args)?),
+            Request::SetScrollInfo(args) => Carried::Later(super::needs::flat::set_scroll_info(ctx, "FlatSB_SetScrollInfo", args)?),
+            Request::ScrollPos(args) => Carried::Later(super::needs::flat::scroll_pos(ctx, "FlatSB_GetScrollPos", args)?),
+            Request::Scroll(call) => Carried::Later(super::needs::flat::scroll_call(ctx, call)?),
             Request::Call(invoke) => match invoke.carry(ctx, keep)? {
                 Carried::Later(reply) => Carried::Later(reply),
                 Carried::Now(..) => return Err(state("ゲストの関数を呼ぶ頼みがその場で済んだ")),

@@ -6,6 +6,7 @@
 //! 結果だけで、どちらも抜ける。比較・最大・最小と正確な変換は、抜けない入力では印も丸めも関わらないので、MXCSR を見ない。
 //! 近似の命令 (RCPPS・RSQRTPS など) は持ち上げない。
 
+use sake_isa::{Sign, Fraction, Alignment};
 use sake_cpu::Flags;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::{Convert, Float, Lanes, Predicate};
@@ -15,7 +16,7 @@ use sake_x64::{Reg, Width, XmmReg};
 
 use crate::exact::lossless::Lossless;
 use crate::exact::{Extent, Floats, Rounding, Settled};
-use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Sign, Toward, VectorUn};
+use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Toward, VectorUn};
 use crate::ir::{Bin, Node, V128, Value};
 
 use super::Effect;
@@ -58,8 +59,11 @@ const fn extent(lanes: Lanes) -> Extent {
 }
 
 /// 丸めの向き。
-const fn toward(truncate: bool) -> Toward {
-    if truncate { Toward::Zero } else { Toward::Nearest }
+const fn toward(fraction: Fraction) -> Toward {
+    match fraction {
+        Fraction::Cut => Toward::Zero,
+        Fraction::Rounded => Toward::Nearest,
+    }
 }
 
 impl Exec<'_> {
@@ -106,7 +110,7 @@ impl Exec<'_> {
         let (size, extent) = (lanes.size(), extent(lanes));
         let b = match extent {
             Extent::Low => self.scalar(size, src),
-            Extent::All => self.whole(src, true),
+            Extent::All => self.whole(src, Alignment::Sixteen),
         };
         let old = self.xmm(dst);
         let a = match extent {
@@ -220,12 +224,12 @@ impl Exec<'_> {
                 self.promoted(Extent::All, b)
             }
             Convert::Packed(Size::Double) => {
-                let b = self.whole(src, true);
+                let b = self.whole(src, Alignment::Sixteen);
                 self.steady();
                 self.narrowed(Extent::All, b)
             }
             Convert::IntsToSingles => {
-                let b = self.whole(src, true);
+                let b = self.whole(src, Alignment::Sixteen);
                 self.steady();
                 let value = self.vector(Packed::Un(VectorUn::Change(Change::FromInts(Sign::Signed, Size::Single)), b));
                 self.kept_ints(Sign::Signed, Extent::All, b, value);
@@ -236,16 +240,16 @@ impl Exec<'_> {
                 let value = self.vector(Packed::Un(VectorUn::Change(Change::FromInts(Sign::Signed, Size::Double)), b));
                 self.readable(Size::Double, Extent::All, value)
             }
-            Convert::SinglesToInts(truncate) => self.integers(Size::Single, truncate, src),
-            Convert::DoublesToInts(truncate) => self.integers(Size::Double, truncate, src),
+            Convert::SinglesToInts(fraction) => self.integers(Size::Single, fraction, src),
+            Convert::DoublesToInts(fraction) => self.integers(Size::Double, fraction, src),
         }
     }
 
     /// 全ての欄を符号つきの 32 ビットの整数にした値。
-    fn integers(&mut self, size: Size, truncate: bool, src: Xmm) -> V128 {
-        let b = self.whole(src, true);
+    fn integers(&mut self, size: Size, fraction: Fraction, src: Xmm) -> V128 {
+        let b = self.whole(src, Alignment::Sixteen);
         self.steady();
-        let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(truncate)), size), b));
+        let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(fraction)), size), b));
         self.require_range(size, Extent::All, whole, Sign::Signed, 31);
         self.kept_whole(size, Extent::All, b, whole);
         self.vector(Packed::Un(VectorUn::Change(Change::ToInts(Sign::Signed, size)), whole))
@@ -272,10 +276,10 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: `dst` を、丸めた幅 `width` の符号つきの整数 (上は 0) にする。範囲の外か NaN なら抜ける @test(x64_blocks_and_their_rewrites_match_the_reference)
-    pub(super) fn float_to_int(&mut self, size: Size, truncate: bool, width: Width, dst: Reg, src: Xmm) {
+    pub(super) fn float_to_int(&mut self, size: Size, fraction: Fraction, width: Width, dst: Reg, src: Xmm) {
         let b = self.scalar(size, src);
         self.steady();
-        let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(truncate)), size), b));
+        let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(fraction)), size), b));
         self.require_range(size, Extent::Low, whole, Sign::Signed, if width == Width::W64 { 63 } else { 31 });
         self.kept_whole(size, Extent::Low, b, whole);
         let value = self.packed(Packed::ToWord(Sign::Signed, size, whole));

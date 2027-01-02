@@ -97,7 +97,7 @@ pub(crate) fn signed_magic<W: Word>(divisor: W) -> Option<(W, u32)> {
 }
 
 impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
-    /// 被除数が一語に収まる割り算 (`signed` なら `hi` が `lo` の符号だけを残す算術シフト、そうでなければ `hi` が 0) か。
+    /// 被除数が一語に収まる割り算 (`sign` が `Signed` なら `hi` が `lo` の符号だけを残す算術シフト、そうでなければ `hi` が 0) か。
     fn narrow(&self, signed: bool, hi: Value, lo: Value) -> bool {
         if !signed {
             return self.constant(hi) == Some(W::from(0));
