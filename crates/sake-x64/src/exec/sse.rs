@@ -81,7 +81,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
 
     /// 汎用レジスタ `dst` へ、上を 0 にして書く。
     #[flux_rs::spec(fn(&mut Self, Reg, u64) -> Done)]
-    const fn set_whole(&mut self, dst: Reg, value: u64) -> Done {
+    pub(super) const fn set_whole(&mut self, dst: Reg, value: u64) -> Done {
         self.next.set_reg(dst, value);
         Done::NOTHING
     }

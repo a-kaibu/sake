@@ -18,6 +18,7 @@ pub mod extended;
 pub mod strings;
 mod aes;
 mod sse3;
+mod wide;
 pub(crate) mod ssse3;
 mod rounding;
 pub(crate) mod binary;
