@@ -7,7 +7,7 @@ use sake_winapi::portable::SizeT;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::caps::{CapsArgs, midi_in_get_dev_caps, wave_in_get_dev_caps_a, wave_in_get_dev_caps_w};
-use super::handle::{closed_input, input_message, midi_in_get_id, wave_in_get_id, wave_in_get_position};
+use super::handle::{closed_input, input_message, input_get_id, wave_in_get_position};
 use super::header::{
     midi_in_add_buffer, midi_in_prepare_header, midi_in_unprepare_header, wave_in_add_buffer, wave_in_prepare_header, wave_in_unprepare_header,
 };
@@ -44,9 +44,8 @@ proptest! {
     fn prop_no_handle_is_an_open_input(handle: u32, out in prop_oneof![Just(0_u32), any::<u32>()], message: u32) {
         let (handle, out) = (Handle(handle), Va::new(out));
         prop_assert_eq!(closed_input((), (handle,)).unwrap(), Answer::new(5));
-        prop_assert_eq!(midi_in_get_id((), (handle, out)).unwrap(), Answer::new(5));
         let refused = Answer::new(if out.get() == 0 { 11 } else { 5 });
-        prop_assert_eq!(wave_in_get_id((), (handle, out)).unwrap(), refused);
+        prop_assert_eq!(input_get_id((), (handle, out)).unwrap(), refused);
         prop_assert_eq!(wave_in_get_position((), (handle, out, Flags(0))).unwrap(), refused);
         prop_assert_eq!(input_message((), (handle, Flags(message), SizeT(0), SizeT(0))).unwrap(), Answer::new(2));
     }

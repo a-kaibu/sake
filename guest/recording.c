@@ -84,12 +84,12 @@ static void fill(void) {
 }
 
 /* 文字列の終わりの後は Windows の側の作業域の残りで、毎回違う。 */
-static void mask_name(DWORD start, DWORD end, DWORD width) {
+static void mask_name(DWORD start, DWORD end, DWORD width, DWORD size) {
     DWORD i, ended = 0;
-    for (i = start; i + width <= end; i += width) {
-        if (ended && caps[i] != 0xCC) {
+    for (i = start; i + width <= end && i < size; i += width) {
+        if (ended) {
             caps[i] = 0xAA;
-            if (width == 2 && caps[i + 1] != 0xCC) {
+            if (width == 2 && i + 1 < size) {
                 caps[i + 1] = 0xAA;
             }
         }
@@ -99,8 +99,8 @@ static void mask_name(DWORD start, DWORD end, DWORD width) {
     }
 }
 
-static void mask_reserved(DWORD at) {
-    if (caps[at] != 0xCC) {
+static void mask_reserved(DWORD at, DWORD size) {
+    if (at + 2 <= size) {
         caps[at] = 0xAA;
         caps[at + 1] = 0xAA;
     }
@@ -151,13 +151,13 @@ static void mapper(void) {
         line("size", sizes[i]);
         fill();
         CALL("  wave.a", waveInGetDevCapsA(0xFFFFFFFFu, caps, sizes[i]));
-        mask_name(8, 40, 1);
-        mask_reserved(46);
+        mask_name(8, 40, 1, sizes[i]);
+        mask_reserved(46, sizes[i]);
         dump("  a", 104);
         fill();
         CALL("  wave.w", waveInGetDevCapsW(0xFFFFFFFFu, caps, sizes[i]));
-        mask_name(8, 72, 2);
-        mask_reserved(78);
+        mask_name(8, 72, 2, sizes[i]);
+        mask_reserved(78, sizes[i]);
         dump("  w", 104);
     }
     CALL("mapper.null.a", waveInGetDevCapsA(0xFFFFFFFFu, NULL, 48));
@@ -384,6 +384,8 @@ static void order(void) {
         OPEN("  wave.flags.null-format", waveInOpen(&handle, ids[i], NULL, 0, 0, 0x200u));
         OPEN("  wave.mapped.null-format", waveInOpen(&handle, ids[i], NULL, 0, 0, 4));
         OPEN("  wave.null-format", waveInOpen(&handle, ids[i], NULL, 0, 0, 0));
+        OPEN("  wave.flags.null-out", waveInOpen(NULL, ids[i], &format, 0, 0, 0x200u));
+        OPEN("  midi.flags.null-out", midiInOpen(NULL, ids[i], 0, 0, 0x200u));
         OPEN("  midi.flags.200", midiInOpen(&handle, ids[i], 0, 0, 0x200u));
         OPEN("  midi.window.flags", midiInOpen(&handle, ids[i], 0x7777, 0, CALLBACK_WINDOW | 0x200u));
         OPEN("  midi.window", midiInOpen(&handle, ids[i], 0x7777, 0, CALLBACK_WINDOW));

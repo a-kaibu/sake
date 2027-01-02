@@ -699,35 +699,43 @@ order.id=0x00000000
     handle=0x00000055
   wave.window.flags result=0x0000000b error=0x000004d2
     handle=0x00000055
-  wave.flags.null-format result=0x0000000a error=0x000004d2
+  wave.flags.null-format result=0x0000000b error=0x000004d2
     handle=0x00000055
   wave.mapped.null-format result=0x0000000b error=0x000004d2
     handle=0x00000055
   wave.null-format result=0x0000000b error=0x000004d2
     handle=0x00000055
+  wave.flags.null-out result=0x0000000a error=0x000004d2
+    handle=0x00000055
+  midi.flags.null-out result=0x0000000b error=0x000004d2
+    handle=0x00000055
   midi.flags.200 result=0x0000000a error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
   midi.window.flags result=0x0000000a error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
   midi.window result=0x0000000b error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
 order.id=0xffffffff
   wave.flags.200 result=0x0000000a error=0x000004d2
     handle=0x00000055
   wave.window.flags result=0x0000000b error=0x000004d2
     handle=0x00000055
-  wave.flags.null-format result=0x0000000a error=0x000004d2
+  wave.flags.null-format result=0x0000000b error=0x000004d2
     handle=0x00000055
   wave.mapped.null-format result=0x0000000b error=0x000004d2
     handle=0x00000055
   wave.null-format result=0x0000000b error=0x000004d2
     handle=0x00000055
+  wave.flags.null-out result=0x0000000a error=0x000004d2
+    handle=0x00000055
+  midi.flags.null-out result=0x0000000b error=0x000004d2
+    handle=0x00000055
   midi.flags.200 result=0x0000000a error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
   midi.window.flags result=0x0000000a error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
   midi.window result=0x0000000b error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
 bit=0x00000000
   wave result=0x00000002 error=0x000004d2
     handle=0x00000055
@@ -736,8 +744,8 @@ bit=0x00000000
 bit=0x00000001
   wave result=0x00000002 error=0x000004d2
     handle=0x00000000
-  midi result=0x00000002 error=0x000004d2
-    handle=0x00000000
+  midi result=0x0000000a error=0x000004d2
+    handle=0x00000055
 bit=0x00000002
   wave result=0x00000002 error=0x000004d2
     handle=0x00000000
@@ -746,13 +754,13 @@ bit=0x00000002
 bit=0x00000003
   wave result=0x00000002 error=0x000004d2
     handle=0x00000000
-  midi result=0x00000002 error=0x000004d2
-    handle=0x00000000
+  midi result=0x0000000a error=0x000004d2
+    handle=0x00000055
 bit=0x00000004
-  wave result=0x00000002 error=0x000004d2
-    handle=0x00000000
-  midi result=0x00000002 error=0x000004d2
-    handle=0x00000000
+  wave result=0x0000000a error=0x000004d2
+    handle=0x00000055
+  midi result=0x0000000a error=0x000004d2
+    handle=0x00000055
 bit=0x00000005
   wave result=0x00000002 error=0x000004d2
     handle=0x00000000
@@ -761,47 +769,47 @@ bit=0x00000005
 bit=0x00000006
   wave result=0x00000002 error=0x000004d2
     handle=0x00000000
-  midi result=0x00000002 error=0x000004d2
-    handle=0x00000000
+  midi result=0x0000000a error=0x000004d2
+    handle=0x00000055
 bit=0x00000007
   wave result=0x00000002 error=0x000004d2
     handle=0x00000000
-  midi result=0x00000002 error=0x000004d2
-    handle=0x00000000
+  midi result=0x0000000a error=0x000004d2
+    handle=0x00000055
 bit=0x00000008
   wave result=0x00000002 error=0x000004d2
     handle=0x00000000
-  midi result=0x00000002 error=0x000004d2
-    handle=0x00000000
+  midi result=0x0000000a error=0x000004d2
+    handle=0x00000055
 bit=0x00000009
   wave result=0x0000000a error=0x000004d2
     handle=0x00000055
   midi result=0x0000000a error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
 bit=0x0000000a
   wave result=0x0000000a error=0x000004d2
     handle=0x00000055
   midi result=0x0000000a error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
 bit=0x0000000b
   wave result=0x0000000a error=0x000004d2
     handle=0x00000055
   midi result=0x0000000a error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
 bit=0x0000000c
   wave result=0x0000000a error=0x000004d2
     handle=0x00000055
   midi result=0x0000000a error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
 bit=0x0000000d
   wave result=0x0000000a error=0x000004d2
     handle=0x00000055
   midi result=0x0000000a error=0x000004d2
-    handle=0x00000000
+    handle=0x00000055
 bit=0x0000000e
   wave result=0x0000000a error=0x000004d2
     handle=0x00000055
-  midi result=0x0000000a error=0x000004d2
+  midi result=0x00000002 error=0x000004d2
     handle=0x00000000
 bit=0x0000000f
   wave result=0x00000002 error=0x000004d2
@@ -874,5 +882,5 @@ bit=0x0000001f
   midi result=0x00000002 error=0x000004d2
     handle=0x00000000
 midi.id result=0x00000005 error=0x000004d2
-midi.id.null result=0x00000005 error=0x000004d2
+midi.id.null result=0x0000000b error=0x000004d2
   id=0x00000009

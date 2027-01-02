@@ -19,7 +19,7 @@ pub const fn closed_input((): (), (_handle,): (Handle,)) -> Result<Answer, Halt>
     Ok(Answer::new(INVALHANDLE))
 }
 
-/// `waveInGetID(ハンドル, 番号の出力先)`。
+/// `waveInGetID` と `midiInGetID` (ハンドル, 番号の出力先)。
 ///
 /// # 契約
 /// - 後: 出力先が NULL なら MMSYSERR_INVALPARAM、他は MMSYSERR_INVALHANDLE で何も書かない @test(prop_no_handle_is_an_open_input)
@@ -27,20 +27,8 @@ pub const fn closed_input((): (), (_handle,): (Handle,)) -> Result<Answer, Halt>
 /// # Errors
 ///
 /// 止まらない。
-pub const fn wave_in_get_id((): (), (_handle, out): (Handle, Va)) -> Result<Answer, Halt> {
+pub const fn input_get_id((): (), (_handle, out): (Handle, Va)) -> Result<Answer, Halt> {
     Ok(Answer::new(if out.get() == 0 { INVALPARAM } else { INVALHANDLE }))
-}
-
-/// `midiInGetID(ハンドル, 番号の出力先)`。
-///
-/// # 契約
-/// - 後: MMSYSERR_INVALHANDLE で何も書かない @test(prop_no_handle_is_an_open_input)
-///
-/// # Errors
-///
-/// 止まらない。
-pub const fn midi_in_get_id((): (), (_handle, _out): (Handle, Va)) -> Result<Answer, Halt> {
-    Ok(Answer::new(INVALHANDLE))
 }
 
 /// `waveInGetPosition(ハンドル, MMTIME, 大きさ)`。

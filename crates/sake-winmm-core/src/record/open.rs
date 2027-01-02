@@ -9,13 +9,16 @@ use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
 use super::cases::RecordCase;
 use super::{BADDEVICEID, INVALFLAG, INVALPARAM};
-use crate::flags::{CallbackKind, callback_kind, unaccepted};
+use crate::flags::{CallbackKind, callback_kind};
 use crate::wave::open::WAVE_MAPPER;
 
 /// WAVE_FORMAT_QUERY。
 const QUERY: u32 = 0x0000_0001;
 /// WAVE_MAPPED。
 const MAPPED: u32 = 0x0000_0004;
+/// waveInOpen と midiInOpen の受けない指定のビット (guest/recording.golden)。
+const WAVE_UNACCEPTED: u32 = 0x0000_7E10;
+const MIDI_UNACCEPTED: u32 = 0x0000_3FDA;
 
 /// 処理が関数の外へ頼むこと。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,8 +58,8 @@ fn clear(guest: &mut Guest<'_>, out: Va) -> Result<(), Halt> {
 pub enum Waiting {
     /// waveInOpen の窓を調べた後。
     Wave(Request),
-    /// midiInOpen の窓を調べた後。
-    Midi,
+    /// midiInOpen の窓を調べた後 (HMIDIIN の出力先)。
+    Midi(Va),
 }
 
 const fn done(value: u32) -> Step<Asked, Waiting> {
@@ -65,11 +68,14 @@ const fn done(value: u32) -> Step<Asked, Waiting> {
 
 /// waveInOpen の、窓の確かめの後の確かめ。
 fn wave_checked(mut guest: Guest<'_>, Request { out, device, format, flags }: Request) -> Result<Step<Asked, Waiting>, Halt> {
-    if unaccepted(flags) {
+    if format.get() == 0 {
+        return Ok(done(INVALPARAM));
+    }
+    if flags & WAVE_UNACCEPTED != 0 {
         return Ok(done(INVALFLAG));
     }
     let query = flags & QUERY != 0;
-    if (!query && out.get() == 0) || format.get() == 0 {
+    if !query && out.get() == 0 {
         return Ok(done(INVALPARAM));
     }
     if flags & MAPPED != 0 && device == WAVE_MAPPER {
@@ -88,7 +94,7 @@ pub type WaveArgs = (Va, DeviceNumber, Va, SizeT, SizeT, Flags);
 ///
 /// # 契約
 /// - 拒む: 書けない出力先
-/// - 後: 無い窓への知らせなら MMSYSERR_INVALPARAM、受けない指定なら MMSYSERR_INVALFLAG、形式か (問い合わせでないときの) 出力先が NULL なら MMSYSERR_INVALPARAM、WAVE_MAPPER に WAVE_MAPPED なら MMSYSERR_INVALFLAG、他は (問い合わせでなければ出力先に 0 を書いて) MMSYSERR_BADDEVICEID @test(prop_no_input_can_be_opened) @test(sake::guests recording::the_default_host_matches_windows)
+/// - 後: 無い窓への知らせか形式が NULL なら MMSYSERR_INVALPARAM、受けない指定なら MMSYSERR_INVALFLAG、問い合わせでないのに出力先が NULL なら MMSYSERR_INVALPARAM、WAVE_MAPPER に WAVE_MAPPED なら MMSYSERR_INVALFLAG、他は (問い合わせでなければ出力先に 0 を書いて) MMSYSERR_BADDEVICEID @test(prop_no_input_can_be_opened) @test(sake::guests recording::the_default_host_matches_windows)
 pub struct WaveInOpen;
 
 impl Operation for WaveInOpen {
@@ -109,7 +115,7 @@ impl Operation for WaveInOpen {
         match (next, exists) {
             (Waiting::Wave(_), false) => Ok(done(INVALPARAM)),
             (Waiting::Wave(request), true) => wave_checked(guest, request),
-            (Waiting::Midi, _) => Err(Halt::Broken(Broken::State("waveInOpen の続きと答えが合わない"))),
+            (Waiting::Midi(_), _) => Err(Halt::Broken(Broken::State("waveInOpen の続きと答えが合わない"))),
         }
     }
 }
@@ -121,7 +127,7 @@ pub type MidiArgs = (Va, DeviceNumber, SizeT, SizeT, Flags);
 ///
 /// # 契約
 /// - 拒む: 書けない出力先
-/// - 後: 出力先が NULL なら MMSYSERR_INVALPARAM、他は出力先に 0 を書き、受けない指定なら MMSYSERR_INVALFLAG、無い窓への知らせなら MMSYSERR_INVALPARAM、他は MMSYSERR_BADDEVICEID @test(prop_no_input_can_be_opened) @test(sake::guests recording::the_default_host_matches_windows)
+/// - 後: 出力先が NULL なら MMSYSERR_INVALPARAM、受けない指定なら MMSYSERR_INVALFLAG、無い窓への知らせなら MMSYSERR_INVALPARAM、他は出力先に 0 を書いて MMSYSERR_BADDEVICEID @test(prop_no_input_can_be_opened) @test(sake::guests recording::the_default_host_matches_windows)
 pub struct MidiInOpen;
 
 impl Operation for MidiInOpen {
@@ -134,20 +140,25 @@ impl Operation for MidiInOpen {
         if out.get() == 0 {
             return Ok(done(INVALPARAM));
         }
-        clear(&mut guest, out)?;
-        if unaccepted(flags) {
+        if flags & MIDI_UNACCEPTED != 0 {
             return Ok(done(INVALFLAG));
         }
         match window_of(flags, callback) {
-            Some(hwnd) => Ok(Step::Ask(Asked::Window(hwnd), Waiting::Midi)),
-            None => Ok(done(BADDEVICEID)),
+            Some(hwnd) => Ok(Step::Ask(Asked::Window(hwnd), Waiting::Midi(out))),
+            None => {
+                clear(&mut guest, out)?;
+                Ok(done(BADDEVICEID))
+            }
         }
     }
 
-    fn resume(_: Guest<'_>, next: Waiting, exists: bool) -> Result<Step<Asked, Waiting>, Halt> {
+    fn resume(mut guest: Guest<'_>, next: Waiting, exists: bool) -> Result<Step<Asked, Waiting>, Halt> {
         match (next, exists) {
-            (Waiting::Midi, false) => Ok(done(INVALPARAM)),
-            (Waiting::Midi, true) => Ok(done(BADDEVICEID)),
+            (Waiting::Midi(_), false) => Ok(done(INVALPARAM)),
+            (Waiting::Midi(out), true) => {
+                clear(&mut guest, out)?;
+                Ok(done(BADDEVICEID))
+            }
             (Waiting::Wave(_), _) => Err(Halt::Broken(Broken::State("midiInOpen の続きと答えが合わない"))),
         }
     }
