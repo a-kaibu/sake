@@ -7,8 +7,7 @@ mod tests;
 use sake_mem::guest::Va;
 
 use super::{Class, Lost, Portable};
-use crate::args::FromArg;
-use crate::word::Word;
+use crate::{args::FromArg, word::Word};
 
 /// 指す先の形が番地の幅で違う引数の型を作る。番地と幅を持ち、32 ビットの呼び出しは `narrow` で作る。
 macro_rules! width_shaped {
@@ -73,6 +72,8 @@ width_shaped! {
     GdiplusOutputAt,
     /// IMAGEINFO を指す引数。二つのビットマップのハンドルが番地の幅で、枠の位置は幅で決まる。
     ImageInfoAt,
+    /// IMAGELISTDRAWPARAMS を指す引数。並びと DC が番地の幅なので、後ろの欄の場所と大きさは幅で決まる。
+    DrawParamsAt,
     /// MMIOINFO を指す引数。pIOProc・htask・入れ物の番地と hmmio が番地の幅。
     MmioInfoAt,
     /// WAVEHDR を指す引数。lpData・dwUser・lpNext・reserved が番地の幅なので、欄の場所は幅で決まる。
