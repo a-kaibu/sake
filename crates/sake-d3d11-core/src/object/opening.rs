@@ -102,26 +102,10 @@ pub enum Born {
     Entering(Switching, u32),
 }
 
+mod refusing;
+use refusing::{flawed, refused};
+
 type Opened = Result<Step<Screen, Born>, Halt>;
-
-/// 渡した出力先の全てに 0 を書いて `answer`。
-fn refused(mut state: Watching<'_>, outs: Outs, answer: Answer) -> Opened {
-    for out in [outs.device, outs.level, outs.context, outs.chain] {
-        if out != 0 {
-            state.guest.write(Va::new(out), &0u32.to_le_bytes())?;
-        }
-    }
-    Ok(Step::Done(answer))
-}
-
-/// 鎖の説明の誤りで、装置を作らずに返す答え。最後のエラーは装置を作った後の 0 (作りかけの鎖は ERROR_FILE_NOT_FOUND)。
-fn flawed(state: Watching<'_>, outs: Outs, flaw: Flaw) -> Opened {
-    match flaw {
-        Flaw::Unmeasured(case) => Err(Halt::Refused(case.into())),
-        Flaw::Early(code) => refused(state, outs, Answer::fail(WinError::SUCCESS, code)),
-        Flaw::Late(code) => refused(state, outs, Answer::fail(WinError::FILE_NOT_FOUND, code)),
-    }
-}
 
 /// アダプタ `adapter` の面の番号。0 は `None`。
 fn owner(state: &Watching<'_>, adapter: u32) -> Result<Option<Id>, Halt> {

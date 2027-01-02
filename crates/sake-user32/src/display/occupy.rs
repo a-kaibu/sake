@@ -54,22 +54,22 @@ fn announced(ctx: &Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Step>, En
 }
 
 /// 枠を計算して移す段。
-fn placing(hwnd: Hwnd, after: u32, flags: u32) -> Step {
+const fn placing(hwnd: Hwnd, after: u32, flags: u32) -> Step {
     sending(hwnd, WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after, flags }, Check::CalcSize(hwnd))
 }
 
 /// 枠を塗らせる段。
-fn painted(hwnd: Hwnd) -> Step {
+const fn painted(hwnd: Hwnd) -> Step {
     sending(hwnd, WM_NCPAINT, Param::Repaint(hwnd), Param::Value(0), Check::Nothing)
 }
 
 /// 背景を塗らせる段。
-fn erased(hwnd: Hwnd) -> Step {
+const fn erased(hwnd: Hwnd) -> Step {
     sending(hwnd, WM_ERASEBKGND, Param::UpdateDc, Param::Value(0), Check::Erase(hwnd))
 }
 
 /// 移った後の WM_WINDOWPOSCHANGED の段。
-fn moved(hwnd: Hwnd, after: u32, flags: u32, since: Rect) -> Step {
+const fn moved(hwnd: Hwnd, after: u32, flags: u32, since: Rect) -> Step {
     sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Reshaped { hwnd, after, flags, since }, Check::Nothing)
 }
 
