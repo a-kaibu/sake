@@ -23,6 +23,7 @@ typedef struct {
 } LEGACY;
 
 typedef DWORD(WINAPI *CREATE_FOR_HWND)(void *factory, void *device, HWND hwnd, const CHAIN *desc, const void *full, void *output, void **chain);
+IMPORT DWORD WINAPI D3D11CreateDeviceAndSwapChain(void *adapter, DWORD type, HANDLE software, DWORD flags, const DWORD *levels, DWORD count, DWORD sdk, const LEGACY *desc, void **chain, void **device, DWORD *level, void **context);
 typedef DWORD(WINAPI *CREATE_LEGACY)(void *factory, void *device, LEGACY *desc, void **chain);
 typedef DWORD(WINAPI *SET_FULL)(void *chain, DWORD full, void *output);
 typedef DWORD(WINAPI *GET_FULL)(void *chain, DWORD *full, void **output);
@@ -180,6 +181,44 @@ static void on_adapter(void *adapter) {
         pump();
         shape(chain);
         SLOT(COUNT, chain, RELEASE)(chain);
+    }
+    listening = 0;
+    DestroyWindow(window);
+    window = CreateWindowExA(0, "full", "full", 0x00CF0000u, 10, 10, 206, 109, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    ShowWindow(window, 5);
+    pump();
+    listening = 1;
+    {
+        static const DWORD full[5] = {60, 1, 0, 0, 0};
+        static void *made_device, *made_context;
+        static LEGACY both;
+        chain = NULL;
+        answer = SLOT(CREATE_FOR_HWND, factory, FACTORY2_CREATE_SWAP_CHAIN_FOR_HWND)(factory, device, window, &desc, full, NULL, &chain);
+        call("hwnd.full", answer);
+        if (chain != NULL) {
+            pump();
+            shape(chain);
+            SLOT(COUNT, chain, RELEASE)(chain);
+        }
+        both = legacy;
+        both.window = window;
+        chain = NULL;
+        answer = D3D11CreateDeviceAndSwapChain(adapter, 0, NULL, 0, levels, 4, 7, &both, &chain, &made_device, &level, &made_context);
+        call("both.full", answer);
+        put_value("device", made_device != NULL);
+        put_value("context", made_context != NULL);
+        done();
+        if (chain != NULL) {
+            pump();
+            shape(chain);
+            SLOT(COUNT, chain, RELEASE)(chain);
+        }
+        if (made_context != NULL) {
+            SLOT(COUNT, made_context, RELEASE)(made_context);
+        }
+        if (made_device != NULL) {
+            SLOT(COUNT, made_device, RELEASE)(made_device);
+        }
     }
     listening = 0;
     DestroyWindow(window);
