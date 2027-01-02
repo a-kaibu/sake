@@ -66,7 +66,7 @@ proptest! {
         let Some(format) = PixelFormat::of(code) else { return Err(TestCaseError::fail("並びが無い")) };
         let plane = Plane { format, width, height, stride: 400, scan0: 0x4000 };
         let palette = Palette { flags, colors: colors.clone() };
-        let all = [RawFormat::Memory, RawFormat::Bmp, RawFormat::Jpeg, RawFormat::Png, RawFormat::Gif];
+        let all = [RawFormat::Memory, RawFormat::Bmp, RawFormat::Jpeg, RawFormat::Png, RawFormat::Gif, RawFormat::Icon];
         let raw = all.get(which_raw).copied().unwrap_or_default();
         let held = Sheet { plane, palette, loan: None, busy: Status::WrongState, users: 1, block: Some(0), flags: format.image_flags(), source: None, raw, written: false, resolution: Resolution::SCREEN, animation: None, cached: false, selected: false };
         let mut sheets = Sheets::default();

@@ -27,11 +27,20 @@ pub fn items(job: &str, log: &str) -> BTreeSet<String> {
     if tests.is_empty() { BTreeSet::from([name.to_owned()]) } else { tests }
 }
 
-/// `before` に無い `now` の赤を知らせる本文。増えていなければ無い。`at` はこの run の、`range` は前の run からの変更の URL。
+/// コミットの題 (一行に一つ) の終わりの `(#番号)` が指す PR。
+fn merged(titles: &str) -> impl Iterator<Item = u64> + '_ {
+    titles.lines().filter_map(|title| title.trim_end().strip_suffix(')')?.rsplit_once("(#")?.1.parse().ok())
+}
+
+/// `before` に無い `now` の赤を知らせる本文。増えていなければ無い。`at` はこの run の、`range` は前の run からの変更の URL、`titles` はその
+/// コミットの題。PR の番号を本文に書くと、その PR に Issue への参照が付き、持ち主に届く。
 #[must_use]
-pub fn said(before: &BTreeSet<String>, now: &BTreeSet<String>, at: &str, range: &str) -> Option<String> {
+pub fn said(before: &BTreeSet<String>, now: &BTreeSet<String>, at: &str, range: &str, titles: &str) -> Option<String> {
     let new: Vec<String> = now.difference(before).map(|item| format!("- {item}")).collect();
-    (!new.is_empty()).then(|| format!("全件の run {at} で、前の完走した run より増えた赤:\n\n{}\n\n起こした変更はこの範囲にある: {range}", new.join("\n")))
+    (!new.is_empty()).then(|| {
+        let pulls: Vec<String> = merged(titles).map(|number| format!("#{number}")).collect();
+        format!("全件の run {at} で、前の完走した run より増えた赤:\n\n{}\n\n起こした変更はこの範囲にある: {range}\n入った PR: {}\n持ち主は自分の PR の分を確かめ、直すならこの Issue に「直す: (名前かスレッドの題)」と書く。", new.join("\n"), pulls.join(" "))
+    })
 }
 
 #[cfg(test)]
@@ -59,8 +68,8 @@ mod tests {
     #[test]
     fn only_what_was_not_red_before_is_said() {
         let set = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<BTreeSet<_>>();
-        assert_eq!(said(&set(&["a", "b"]), &set(&["a"]), "r", "c"), None);
-        let body = said(&set(&["a"]), &set(&["a", "b"]), "r", "c");
-        assert_eq!(body.map(|body| (body.contains("- b"), body.contains("- a"))), Some((true, false)));
+        assert_eq!(said(&set(&["a", "b"]), &set(&["a"]), "r", "c", ""), None);
+        let body = said(&set(&["a"]), &set(&["a", "b"]), "r", "c", "user32: 消す (#12)\n番号の無い題\nCI: 直す (一) (#34)");
+        assert_eq!(body.map(|body| (body.contains("- b"), body.contains("- a"), body.contains("入った PR: #12 #34\n"))), Some((true, false, true)));
     }
 }
