@@ -82,6 +82,82 @@ static void fill(void) {
     header.buffer_length = sizeof buffer;
 }
 
+static void dump(const char *label, DWORD size) {
+    DWORD i;
+    put(label);
+    put(" bytes=");
+    for (i = 0; i < size; i++) {
+        put_hex(caps[i]);
+        put(" ");
+    }
+    put("\r\n");
+}
+
+static void mapper(void) {
+    static const DWORD sizes[] = {0, 2, 4, 6, 8, 40, 44, 48, 52, 76, 80, 100};
+    DWORD i;
+    for (i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        line("size", sizes[i]);
+        fill();
+        CALL("  wave.a", waveInGetDevCapsA(0xFFFFFFFFu, caps, sizes[i]));
+        dump("  a", 104);
+        fill();
+        CALL("  wave.w", waveInGetDevCapsW(0xFFFFFFFFu, caps, sizes[i]));
+        dump("  w", 104);
+    }
+    CALL("mapper.null.a", waveInGetDevCapsA(0xFFFFFFFFu, NULL, 48));
+    CALL("mapper.null.w", waveInGetDevCapsW(0xFFFFFFFFu, NULL, 80));
+    CALL("mapper.null.size0", waveInGetDevCapsA(0xFFFFFFFFu, NULL, 0));
+}
+
+static void prepared(void) {
+    static const DWORD values[] = {0, 0x1234};
+    static const DWORD flags[] = {2, 3, 0x12};
+    DWORD i, j;
+    for (i = 0; i < 2; i++) {
+        HIN handle = (HIN)(DWORD_PTR)values[i];
+        line("prepared.handle", values[i]);
+        for (j = 0; j < 3; j++) {
+            fill();
+            header.flags = flags[j];
+            line(" flags", flags[j]);
+            CALL("  wave.prepare", waveInPrepareHeader(handle, &header, 32));
+            line("  after", header.flags);
+            header.flags = flags[j];
+            CALL("  wave.unprepare", waveInUnprepareHeader(handle, &header, 32));
+            line("  after", header.flags);
+            header.flags = flags[j];
+            CALL("  wave.add", waveInAddBuffer(handle, &header, 32));
+            line("  after", header.flags);
+            header.flags = flags[j];
+            CALL("  midi.prepare", midiInPrepareHeader(handle, &header, 64));
+            line("  after", header.flags);
+            header.flags = flags[j];
+            CALL("  midi.unprepare", midiInUnprepareHeader(handle, &header, 64));
+            line("  after", header.flags);
+            header.flags = flags[j];
+            CALL("  midi.add", midiInAddBuffer(handle, &header, 64));
+            line("  after", header.flags);
+        }
+        fill();
+        CALL("  wave.unprepare.null", waveInUnprepareHeader(handle, NULL, 32));
+        CALL("  wave.unprepare.small", waveInUnprepareHeader(handle, &header, 4));
+        CALL("  wave.add.null", waveInAddBuffer(handle, NULL, 32));
+        CALL("  wave.add.small", waveInAddBuffer(handle, &header, 4));
+        CALL("  midi.prepare.null", midiInPrepareHeader(handle, NULL, 64));
+        CALL("  midi.prepare.small", midiInPrepareHeader(handle, &header, 4));
+        CALL("  midi.unprepare.null", midiInUnprepareHeader(handle, NULL, 64));
+        CALL("  midi.unprepare.small", midiInUnprepareHeader(handle, &header, 4));
+        CALL("  midi.add.null", midiInAddBuffer(handle, NULL, 64));
+        CALL("  midi.add.small", midiInAddBuffer(handle, &header, 4));
+        CALL("  wave.position.null", waveInGetPosition(handle, NULL, 12));
+        CALL("  wave.position.small", waveInGetPosition(handle, caps, 0));
+        CALL("  wave.id.null", waveInGetID(handle, NULL));
+        CALL("  wave.message.0", waveInMessage(handle, 0, 0, 0));
+        CALL("  midi.message.0", midiInMessage(handle, 0, 0, 0));
+    }
+}
+
 static void devcaps(void) {
     static const DWORD ids[] = {0, 0xFFFFFFFFu, 1};
     DWORD i;
@@ -104,6 +180,7 @@ static void opening(void) {
     static const DWORD ids[] = {0, 0xFFFFFFFFu, 1};
     HIN handle;
     DWORD i;
+    waveInOpen(&handle, 0, &format, 0x7777, 0, CALLBACK_WINDOW);
     for (i = 0; i < 3; i++) {
         handle = (HIN)(DWORD_PTR)0x55;
         line("open.id", ids[i]);
@@ -164,5 +241,7 @@ void entry(void) {
     devcaps();
     opening();
     handles();
+    mapper();
+    prepared();
     ExitProcess(42);
 }
