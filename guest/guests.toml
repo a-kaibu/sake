@@ -21364,3 +21364,10 @@ about = "GM_ADVANCED の図形のゲスト (`guest/gmadv.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "gmworld"
+about = "伸縮のある世界の変換の下の GM_ADVANCED の線と図形のゲスト (`guest/gmworld.c`)。"
+golden = true
+exit = 42
+codepage = 1252
