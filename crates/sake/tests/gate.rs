@@ -7,7 +7,7 @@ use proptest::prelude::*;
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
 use sake::run::{Options, Outcome};
-use sake_testkit::synth::{Arg, Call, Dll, Name, from_bytes, program};
+use sake_testkit::synth::{Arg, Call, Dll, Name, from_bytes, program, program_after};
 use sake_testkit::HEADLESS_DATA;
 use sake_windows::Run;
 
@@ -28,6 +28,17 @@ fn call(function: &'static str, args: &[Arg]) -> Call {
 fn a_built_program_calls_functions_in_order() {
     let exe = program(&[call("SetLastError", &[Arg::Value(7)]), call("GetLastError", &[])], &[]);
     assert_eq!(execute(&exe).end, End::Exited { code: 7, exception: None });
+}
+
+/// ランタイムの境界の入口は OS の中の番地で、ゲストが壊れた戻り番地などからそこへ飛んでも、内部の障害にしない。
+#[test]
+fn jumping_into_a_gate_keeps_the_runtime_whole() {
+    for gate in 0..8_u32 {
+        // mov eax, 入口の番地; jmp eax
+        let code: Vec<u8> = core::iter::once(0xB8).chain(0x7FF0_0000_u32.wrapping_add(gate.wrapping_mul(0x10)).to_le_bytes()).chain([0xFF, 0xE0]).collect();
+        let outcome = execute(&program_after(&code, &[], &[]));
+        assert!(!matches!(outcome.end, End::Broken(_)), "{gate}: {:?}", outcome.end);
+    }
 }
 
 #[test]

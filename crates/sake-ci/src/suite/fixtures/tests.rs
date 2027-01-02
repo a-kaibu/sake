@@ -4,6 +4,7 @@ use super::*;
 use crate::change::{File, edit};
 use crate::map::{map, test};
 use crate::pick::Choice;
+use crate::reach::Reach;
 use crate::repo::repo;
 use crate::suite::{Picked, select};
 
@@ -40,7 +41,7 @@ fn picked(files: Vec<File>) -> Picked {
         ("crates/sake-node/tests/mac.rs", "let files = sake_testkit::mac::files();"),
     ]);
     let table = map(&[(DEFAULT, &[]), (NATIVE, &[])]);
-    let Ok(Choice::Some(picked)) = select(&Change { files }, Some(&table), &repo) else { panic!("試験を選べない") };
+    let Ok(Choice::Some(picked)) = select(&Change { files }, Some(&table), &repo, Reach::Main) else { panic!("試験を選べない") };
     picked
 }
 
@@ -80,7 +81,7 @@ fn a_dedicated_comparison_can_share_a_name_with_other_guests_in_a_different_crat
     ]);
     for (name, expected) in [("alpha", vec!["sake-draw::matrix", "sake-guestbuild::records"]), ("unlisted", vec!["sake-guestbuild::records"])] {
         let files = vec![edit(&format!("guest/{name}.golden"), None, Some("a"))];
-        let Ok(Choice::Some(picked)) = select(&Change { files }, Some(&map(&[])), &repo) else { panic!("試験を選べない") };
+        let Ok(Choice::Some(picked)) = select(&Change { files }, Some(&map(&[])), &repo, Reach::Main) else { panic!("試験を選べない") };
         assert_eq!(whole(&picked), expected.into_iter().collect());
         assert_eq!(picked.len(), whole(&picked).len());
     }
@@ -97,7 +98,7 @@ fn a_first_japanese_record_runs_the_test_it_makes() {
 fn a_guest_newly_compared_when_translated_runs_that_test_too() {
     let repo = repo(&[("guest/guests.toml", "[[guest]]\nname = \"alpha\"\ngolden = true\ntranslated = \"Western\"\n"), ("crates/sake/Cargo.toml", ""), ("crates/sake/tests/guests.rs", ""), ("crates/sake/tests/translated.rs", "")]);
     let files = vec![edit("guest/guests.toml", Some("[[guest]]\nname = \"alpha\"\ngolden = true\n"), Some(repo.text("guest/guests.toml")))];
-    let Ok(Choice::Some(picked)) = select(&Change { files }, Some(&map(&[(DEFAULT, &[])])), &repo) else { panic!("試験を選べない") };
+    let Ok(Choice::Some(picked)) = select(&Change { files }, Some(&map(&[(DEFAULT, &[])])), &repo, Reach::Main) else { panic!("試験を選べない") };
     assert!(picked.fresh.contains(&("sake::translated".to_owned(), Part::Module("alpha".to_owned()))));
 }
 
@@ -146,7 +147,7 @@ fn editing_translated_fixture_policy_runs_the_entire_translated_binary() {
         "crates/sake-ci/src/scope.rs",
     ] {
         let change = Change { files: vec![edit(path, Some("fn old() {}"), Some("fn new() {}"))] };
-        let Ok(Choice::Some(picked)) = select(&change, Some(&map), &repo) else { panic!("試験を選べない") };
+        let Ok(Choice::Some(picked)) = select(&change, Some(&map), &repo, Reach::Main) else { panic!("試験を選べない") };
         assert_eq!(picked.fresh.contains(&whole), !path.ends_with("scope.rs"), "{path}");
     }
 }

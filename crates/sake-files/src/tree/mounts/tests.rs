@@ -6,13 +6,13 @@ use crate::tree::NodeId;
 
 /// 根の繋ぎだけの表。
 fn table() -> Mounts {
-    Mounts::new(Attached { id: MountId::BUILT, point: Point::Top, root: NodeId(0), source: Box::default(), flags: MountFlags::default(), locked: false })
+    Mounts::new(Attached { id: MountId::BUILT, point: Point::Top, root: NodeId(0), source: Box::default(), flags: MountFlags::default(), locked: false, pinned: MountFlags::default() })
 }
 
 /// `point` に根 `root` を繋いで、繋ぎの番号を返す。
 fn attach(mounts: &mut Mounts, point: Spot, root: u64) -> MountId {
     let id = mounts.mount_id();
-    mounts.attach(first(), Attached { id, point: Point::On(point), root: NodeId(root), source: Box::default(), flags: MountFlags::default(), locked: false });
+    mounts.attach(first(), Attached { id, point: Point::On(point), root: NodeId(root), source: Box::default(), flags: MountFlags::default(), locked: false, pinned: MountFlags::default() });
     id
 }
 
@@ -88,7 +88,7 @@ fn a_detached_root_is_remembered_until_buried() {
     let root = Spot { mount: id, node: NodeId(100) };
     assert_eq!(mounts.covered(root), Some(built(1)));
     for attached in mounts.detach(first(), id) {
-        mounts.doom(attached.id, attached.root);
+        mounts.doom(attached.id, attached.root, attached.flags);
     }
     assert_eq!((mounts.covered(root), mounts.is_root(root)), (None, true));
     mounts.buried(id);

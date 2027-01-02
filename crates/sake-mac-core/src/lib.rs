@@ -51,6 +51,7 @@ pub mod spawn;
 pub mod iconv;
 pub mod zlib;
 pub mod stdio;
+pub mod strhash;
 mod strings;
 pub mod thread;
 pub mod threads;
