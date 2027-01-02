@@ -73,13 +73,8 @@ impl Graphics {
         let drawn = || {
             let world = self.world.computed_in::<N>();
             if self.shifted() {
-                let half = Real::from_bits(0xbf00_0000);
-                if base.is_identity() {
-                    let back = arithmetic.quotient(half, dots);
-                    device(world.translated(back, back, Order::Append))
-                } else {
-                    device(world).translated(half, half, Order::Append)
-                }
+                let back = arithmetic.quotient(Real::from_bits(0xbf00_0000), dots);
+                device(world.translated(back, back, Order::Append))
             } else {
                 device(world)
             }
