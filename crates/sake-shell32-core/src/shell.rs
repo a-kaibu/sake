@@ -14,6 +14,7 @@ use sake_winapi::step::{Halt, refuse_fault};
 use sake_winapi::word::Word;
 use sake_winfiles::arranging::Arranging;
 
+use crate::notify::Icons;
 use crate::cases::Shell32Case;
 use crate::change::Namespace;
 use crate::com::Interface;
@@ -47,6 +48,8 @@ pub struct Known {
     pub items: Objects<Item>,
     /// ウィンドウのプロパティの保管所。
     pub stores: Stores,
+    /// 通知領域に登録したアイコン。
+    pub icons: Icons,
 }
 
 /// ウィンドウのハンドルの指すもの。

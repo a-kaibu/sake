@@ -1268,6 +1268,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdippca"
+about = "GDI+ のペンの線の分け方"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdippca"
+about = "gdippca.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -6507,6 +6521,12 @@ codepage = 1252
 [[guest]]
 name = "listensure"
 about = "画面に出した SysListView32 の動かさなくて済む LVM_ENSUREVISIBLE が何を描き直すかを問うゲスト (`guest/listensure.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "listedge"
+about = "縁を持つ SysListView32 のスクロールバーを問うゲスト (`guest/listedge.c`、7-Zip File Manager)。"
 golden = true
 codepage = 1252
 
@@ -14662,6 +14682,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "stackex"
+about = "dbghelp の StackWalkEx のゲスト (`guest/stackex.c`、ripgrep・Emacs・Firefox)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64stackex"
+about = "stackex の x64 版 (`guest/x64stackex.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "stackwalk"
 about = "dbghelp の StackWalk64 のゲスト (`guest/stackwalk.c`)。"
 golden = true
@@ -20435,6 +20470,21 @@ codepage = 1252
 [[guest]]
 name = "x64services"
 about = "guest/services.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "trayicon"
+about = "通知領域のアイコンの shell32 の関数のゲスト (`guest/trayicon.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64trayicon"
+about = "guest/trayicon.c の x64 版。"
 golden = true
 exit = 42
 codepage = 1252

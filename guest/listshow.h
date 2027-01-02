@@ -91,6 +91,9 @@ static void answered(DWORD *words) {
 
 __declspec(dllimport) int WINAPI GetClipBox(HDC dc, RECT *box);
 
+/* 開く一覧の拡張の様式。 */
+static DWORD list_ex;
+
 /* 親の背景の消去の範囲も書くか。 */
 static int boxes;
 
@@ -249,7 +252,7 @@ static HWND opened(const char *name, HWND parent, DWORD style, void *images, HGD
     put("== ");
     put(name);
     put("\r\n");
-    list = CreateWindowExA(0, "SysListView32", "", style, 0, 0, WIDTH, HEIGHT, parent, NULL, GetModuleHandleA(NULL), NULL);
+    list = CreateWindowExA(list_ex, "SysListView32", "", style, 0, 0, WIDTH, HEIGHT, parent, NULL, GetModuleHandleA(NULL), NULL);
     ShowWindow(list, 0);
     SendMessageA(list, LVM_FIRST + 54u, 0, 0x10);
     SendMessageA(list, 0x0030u, (WPARAM)font, 0);

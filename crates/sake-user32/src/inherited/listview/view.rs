@@ -1,5 +1,6 @@
 //! フォント・行の高さ・当たり判定・見える行 ([`super`])。
 
+use sake_user32_core::listview::bars::Occasion;
 use sake_user32_core::listview::repaint::{Ensuring, Redraw, Shift, Stale};
 use sake_user32_core::invalidate::Change;
 use super::{redraw, then};
@@ -94,7 +95,7 @@ pub(super) fn ensure_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (item, vis
     if !visible || !matches!(shift, Shift::Moved { .. }) {
         return Ok(Reply::Return(answer));
     }
-    let steps = vec![then(hwnd, Act::Bars)];
+    let steps = vec![then(hwnd, Act::Bars(Occasion::Changed))];
     crate::seq::answering(ctx, steps, answer)
 }
 
