@@ -157,6 +157,13 @@ pub enum Effect {
     Slide(Hwnd),
     /// 大きさを替えた子をその場で描かず、次の WM_PAINT で枠から描くものにする ([`crate::exposure::postponed`])。
     Postponed(Hwnd),
+    /// 一覧のスクロールバーが出入りしたか動いた ([`crate::exposure::rebarred_list`])。
+    ListBars {
+        /// 一覧。
+        hwnd: Hwnd,
+        /// バーが消えてクライアントが広がったので、全体を描き直す。
+        whole: bool,
+    },
     /// 見せたダイアログの中の子を、WM_NCPAINT から描き直しの要るものにする。
     Expose(Hwnd),
     /// 見える親の中で、左上か大きさを `old` から変えた子の、変わった所を描き直しの要るものにする ([`crate::exposure::resized`])。
