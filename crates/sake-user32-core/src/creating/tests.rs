@@ -47,7 +47,7 @@ proptest! {
     #[test]
     fn only_a_desktop_overlapped_window_ignores_its_parent(parent in prop_oneof![Just(0_u32), Just(DESKTOP), 1_u32..], style: u32) {
         let unparented = parent == 0 || parent == DESKTOP && style >> 30 == 0;
-        prop_assert_eq!(parentage(parent, style), if unparented { Parentage::Unparented } else { Parentage::Parented });
+        prop_assert_eq!(parentage(Hwnd(parent), style), if unparented { Parentage::Unparented } else { Parentage::Parented });
     }
 
     #[test]

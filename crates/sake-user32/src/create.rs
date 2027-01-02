@@ -71,7 +71,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
     super::msg::ensure_queue_in(ctx, at.thread)?;
     let args = [ex_style.0, class.get(), title.get(), style.0, x.0.cast_unsigned(), y.0.cast_unsigned(), cx.0.cast_unsigned(), cy.0.cast_unsigned(), parent.0, menu.0, instance.0, param.0];
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
-    if parentage(parent, style) == Parentage::Parented {
+    if parentage(Hwnd(parent), style) == Parentage::Parented {
         if encoding == Encoding::Wide {
             return system::wide_child(ctx, args);
         }

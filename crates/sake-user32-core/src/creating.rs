@@ -85,8 +85,8 @@ pub enum Parentage {
 
 /// 親の引数 `parent` と様式 `style` から。デスクトップを親にした重なるウィンドウは持ち主が無い (guest/widewin.golden)。
 #[must_use]
-pub const fn parentage(parent: u32, style: u32) -> Parentage {
-    if parent == 0 || parent == DESKTOP && style & (WS_POPUP | WS_CHILD) == 0 { Parentage::Unparented } else { Parentage::Parented }
+pub const fn parentage(parent: Hwnd, style: u32) -> Parentage {
+    if parent.0 == 0 || parent.0 == DESKTOP && style & (WS_POPUP | WS_CHILD) == 0 { Parentage::Unparented } else { Parentage::Parented }
 }
 
 /// CreateWindowExA に渡した持ち主 `parent` の、持ち主になるウィンドウ。呼んだスレッドの生きた (WM_CREATE の中の作成の途中も。
