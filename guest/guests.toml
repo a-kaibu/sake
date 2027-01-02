@@ -9991,6 +9991,11 @@ about = "Direct3D 7 の HAL の装置の明るさとアルファだけのテク�
 golden = true
 
 [[guest]]
+name = "d3d7halkey"
+about = "Direct3D 7 の HAL の装置のカラーキーを付けたテクスチャの描画を確かめるゲスト (`guest/d3d7halkey.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d7haltri"
 about = "Direct3D 7 の HAL の装置の三角形・線・点の描画を確かめるゲスト (`guest/d3d7haltri.c`)。"
 golden = true
