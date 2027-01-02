@@ -8,6 +8,7 @@ IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT BOOL WINAPI TranslateMessage(const MSG *msg);
 IMPORT HANDLE WINAPI RegisterPowerSettingNotification(HANDLE recipient, const DWORD *guid, DWORD flags);
 IMPORT BOOL WINAPI UnregisterPowerSettingNotification(HANDLE handle);
+IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define MARK 1234
 
@@ -84,10 +85,16 @@ void entry(void) {
         line("register", index);
         MADE(" made", RegisterPowerSettingNotification((HANDLE)window, guids[index], 0));
         made[index] = last;
-        put(" pump\r\n");
-        pump();
     }
+    /* 知らせは遅れて届くので、待ってから一度だけ受け取る。 */
+    Sleep(3000);
+    {
+        MSG msg;
+        line("posted", PeekMessageA(&msg, NULL, 0x218, 0x218, 0) != 0);
+    }
+    pump();
     MADE("register.twice", RegisterPowerSettingNotification((HANDLE)window, guids[0], 0));
+    Sleep(1000);
     pump();
     ASK("unregister.twice", UnregisterPowerSettingNotification(last));
     MADE("register.null", RegisterPowerSettingNotification(NULL, guids[0], 0));
