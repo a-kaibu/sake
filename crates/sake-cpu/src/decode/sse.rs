@@ -4,7 +4,7 @@
 //! MMX のレジスタを読み書きする形 (接頭辞の無い 0x60 から 0x7F、0xD0 から 0xFE など) は [`super::mmx`] が解読する。
 //! SSE3 以降の命令は扱わない。
 
-use sake_isa::{Alignment, Fraction};
+use sake_isa::{Alignment, Fraction, QuietNan};
 use crate::ieee::Size;
 use crate::inst::{MemRef, Op, Rep, sse::{Binary, Bits, Convert, Count, Float, Half, Lane, Lanes, Mix, Predicate, Shift, Shuffle, Sse, Way, Xmm}};
 use crate::state::{Reg, RegBits, RegRef, Width};
@@ -248,7 +248,7 @@ fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode
         0x2B if packed => Sse::Move { alignment: Alignment::Sixteen, way: Way::Store, xmm: reg, other: Xmm::Mem(rm.mem()?) },
         0x2A if !packed => Sse::ConvertFromInt { size: scalar_size, dst: reg, src: rm.place(Width::W32) },
         0x2C | 0x2D if !packed => Sse::ConvertToInt { size: scalar_size, fraction: Fraction::rounded_if(opcode == 0x2D), dst: RegRef::full(Reg::from_bits(reg)), src: rm.xmm() },
-        0x2E | 0x2F if packed => Sse::CompareFlags { size: lanes.size(), signaling: opcode == 0x2F, a: reg, b: rm.xmm() },
+        0x2E | 0x2F if packed => Sse::CompareFlags { size: lanes.size(), quiet: QuietNan::raises_if(opcode == 0x2F), a: reg, b: rm.xmm() },
         0x50 if packed => Sse::MoveMask { lane: if prefix == Mandatory::Op { Lane::Q } else { Lane::D }, dst: RegRef::full(Reg::from_bits(reg)), src: rm.reg()? },
         _ => return Err(DecodeError::Unsupported),
     })

@@ -11,7 +11,7 @@ use sake_winapi::args::{Coord, Extent, Hdc};
 use sake_winapi::step::{Answer, Halt};
 
 use super::arcs::reach;
-use super::sink::{Paper, Sink, sink};
+use super::sink::{Edges, Paper, Sink, sink};
 use super::{figure_lay, refused, Drawn, FALSE, Lay, TRUE, lay, on};
 use crate::brushing::{Inside, fill_shape};
 use crate::cases::Gdi32Case;
@@ -41,10 +41,12 @@ fn device_size(lay: Lay, Size { width, height }: Size<i32>) -> Result<Size<i32>,
     Ok(Size { width: span(origin.x, far.x), height: span(origin.y, far.y) })
 }
 
-/// 対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。幅か高さが 0 なら `None`。
-fn boxed(lay: Lay, Corners(from, to): Corners) -> Option<Area> {
+/// 対角の二点の装置の座標を囲む箱 (二点はどの順でもよい)。`edges` が縁を入れるなら右と下へ 1 画素広い。幅か高さが 0 なら
+/// `None`。
+fn boxed(lay: Lay, Corners(from, to): Corners, edges: Edges) -> Option<Area> {
     let [from, to] = [lay.point(from.x, from.y), lay.point(to.x, to.y)];
-    let area = Area { left: from.x.min(to.x), top: from.y.min(to.y), right: from.x.max(to.x), bottom: from.y.max(to.y) };
+    let beyond = i64::from(edges == Edges::Included);
+    let area = Area { left: from.x.min(to.x), top: from.y.min(to.y), right: from.x.max(to.x).saturating_add(beyond), bottom: from.y.max(to.y).saturating_add(beyond) };
     (area.left < area.right && area.top < area.bottom).then_some(area)
 }
 
@@ -75,13 +77,16 @@ pub fn rectangle(mut lent: Drawing<'_>, (dc, left, top, right, bottom): (Hdc, Co
 fn draw_rectangle(lent: &mut Drawing<'_>, paper: &Paper, turn: Turn, corners: Corners) -> Result<(), Halt> {
     let target = paper.target();
     let pen = pen_draw(lent.table, paper.dc(), target)?;
-    let Some(area) = boxed(lay(paper, lent.bits, Drawn::Frame(&pen))?, corners) else { return Ok(()) };
+    let placed = lay(paper, lent.bits, Drawn::Frame(&pen))?;
+    // 太い PS_INSIDEFRAME の箱は、GM_ADVANCED でも縁を入れない (guest/gmadv.golden の inside)。
+    let inset = pen.style & 0xF == 6 && stroke::nib(target, &pen)?.is_some();
+    let Some(area) = boxed(placed, corners, if inset { Edges::Excluded } else { paper.edges() }) else { return Ok(()) };
     let Some(figure) = Frame::of_pixels(area, Reach::Framed, turn).map(|frame| Figure::rectangle(&frame)) else { return Ok(()) };
     // 楕円の先の矩形の枠と、整数倍でない写像の太い PS_INSIDEFRAME の矩形は測っていない (guest/scaleshape.golden と合わない)。
     if matches!(pen.tip, Some(Tip::Oval(_))) || (pen.style & 0xF == 6 && pen.tip.is_some() && !pen.magnified) {
         return Err(refused(Gdi32Case::MappedDrawing));
     }
-    if pen.style & 0xF == 6 && stroke::nib(target, &pen)?.is_some() {
+    if inset {
         return on(lent.table, &mut lent.guest, paper, |board| board.insideframe_rectangle(area, &pen));
     }
     let mut frame = pen_frame(lent.table, paper.dc(), target)?;
@@ -123,14 +128,18 @@ fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl Fn
         Sink::Paper(paper) => {
             let target = paper.target();
             let placed = figure_lay(&target.dc, lent.bits)?;
-            let Some(area) = boxed(placed, corners) else { return Ok(Answer::new(TRUE)) };
+            let Some(area) = boxed(placed, corners, paper.edges()) else { return Ok(Answer::new(TRUE)) };
             let frame = pen_frame(lent.table, paper.dc(), target)?;
             let figure = match inside_diameter(frame.as_ref())? {
-                Some(pen) => outline(&boxed_in.inside(pen).ok_or(refused(Gdi32Case::InsideFrameShape))?),
+                Some(pen) => {
+                    let exact = sink.inside_plane()?.frame(corners, reach(lent.table, &sink), sink.turn());
+                    outline(&exact.and_then(|exact| exact.inside(pen)).ok_or(refused(Gdi32Case::InsideFrameShape))?)
+                }
                 None => figure,
             };
             let brush = selected_brush(lent.table, &target.dc)?;
-            if frame.is_some() {
+            // 縁まで入る面の枠の無い図形は、パスの FillPath と同じ画素 (guest/gmadv.golden の null)。
+            if frame.is_some() || paper.edges() == Edges::Included {
                 if let Some(figure) = figure {
                     let rows = inside_rows(target, &figure);
                     on(lent.table, &mut lent.guest, paper, |board| board.enclose(frame.as_ref(), Phase::Afresh, &[figure], &rows))?;

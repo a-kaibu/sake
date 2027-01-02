@@ -1,6 +1,7 @@
 //! LoadBitmapA・W。処理は [`sake_user32_core::bitmapload`]。資源の在りかと系のビットマップの画素はここで答え、
 //! ビットマップは gdi32 に作る。
 
+use sake_winapi::args::{Ansi, Wide};
 use core::fmt::Debug;
 
 use sake::end::End;
@@ -21,8 +22,8 @@ use crate::cases::User32Case;
 
 /// 資源のビットマップの関数。
 pub static APIS: [Api; 2] = [
-    row!(User32, "LoadBitmapA", narrow step(view) LoadBitmap<false>, crate::frame::FirstUse::UNMEASURED),
-    row!(User32, "LoadBitmapW", narrow step(view) LoadBitmap<true>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "LoadBitmapA", narrow step(view) LoadBitmap<Ansi>, crate::frame::FirstUse::UNMEASURED),
+    row!(User32, "LoadBitmapW", narrow step(view) LoadBitmap<Wide>, crate::frame::FirstUse::UNMEASURED),
 ];
 
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Loading<'a> {

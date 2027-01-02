@@ -83,6 +83,9 @@ fn node_tests_build_on_the_wasm_left_by_the_same_warm_run() {
     let (before, after) = warm.split_once("--release --locked --target-dir target-node\n").unwrap_or_default();
     assert!(before.contains("name: test\n") && before.contains("restore-keys: target-node-\n"));
     assert!(after.contains("uses: actions/cache/save@") && after.contains("key: target-node-${{ github.run_id }}\n"));
+    // test の途中結果が見える時には、同じ run の wasm の途中結果がもうある。
+    let saved = after.split_once("key: target-node-${{ github.run_id }}\n").map(|(_, rest)| rest);
+    assert_eq!(saved.map(|rest| rest.contains("uses: ./.github/actions/keep") && rest.contains("name: test\n")), Some(true));
     assert!(restore.contains("key=target-node-${MATCHED##*-}") && restore.contains("key: ${{ steps.node.outputs.key }}\n"));
     assert!(ci.contains("SAKE_NODE_TARGET_DIR: target-node\n") && ci.contains("node: ${{ needs.scope.outputs.test-node == 'true'"));
 }

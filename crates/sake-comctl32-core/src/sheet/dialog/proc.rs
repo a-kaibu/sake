@@ -1,5 +1,6 @@
 //! PropSheetDlgProc のメッセージの振り分けと、続きの振り分け。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::{Hwnd, MessageNumber};
 use sake_winapi::portable::{MessageLparam, MessageWparam};
 use sake_winapi::guest::Va;
@@ -26,10 +27,10 @@ impl Operation for SheetProc {
         let (hwnd, value, pointer) = (hwnd.0, sake_num::low_word(wparam.0), sake_num::low_word(lparam.0));
         match number.0 {
             WM_INITDIALOG => {
-                let [instance, caption, callback, page, list, pages, wide, start, larger, apply, owned, templates, resources, parent, options, help, icon] = words::<17>(&mut state.guest, pointer)?;
+                let [instance, caption, callback, page, list, pages, encoding, start, larger, apply, owned, templates, resources, parent, options, help, icon] = words::<17>(&mut state.guest, pointer)?;
                 // 閉じた後にシートを引けるように、欄の始め (読み終えた hInstance) にウィンドウを置く。
                 state.guest.write(Va::new(pointer), &hwnd.to_le_bytes()).map_err(|_| refused(Comctl32Case::OutOfHeap))?;
-                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, wide: wide != 0, apply: apply != 0, owned, templates, resources: resources != 0, parent, options, help: help != 0, icon, images: 0, dropped: None };
+                let sheet = Sheet { instance, caption, callback, page, list, pages, start, larger, encoding: if encoding == 0 { Encoding::Ansi } else { Encoding::Wide }, apply: apply != 0, owned, templates, resources: resources != 0, parent, options, help: help != 0, icon, images: 0, dropped: None };
                 icon::set(&mut state, sheet, hwnd)
             }
             // 開いているシートの覚えは、閉じた後にページを解き終えてから捨てる。
@@ -58,7 +59,8 @@ impl Operation for SheetProc {
                 closing::begin(&state, hwnd, intent)
             }
             PSM_SETWIZBUTTONS if wizard(&state, hwnd)? => stepping::set_buttons(hwnd, stepping::Plan::Flags(pointer)),
-            PSM_SETFINISHTEXTA | PSM_SETFINISHTEXTW if wizard(&state, hwnd)? => stepping::set_finish_text(hwnd, pointer, number.0 == PSM_SETFINISHTEXTW),
+            PSM_SETFINISHTEXTA if wizard(&state, hwnd)? => stepping::set_finish_text(hwnd, pointer, Encoding::Ansi),
+            PSM_SETFINISHTEXTW if wizard(&state, hwnd)? => stepping::set_finish_text(hwnd, pointer, Encoding::Wide),
             PSM_PRESSBUTTON if value == PSBTN_OK => closing::begin(&state, hwnd, closing::Intent::Accept),
             PSM_PRESSBUTTON if value == PSBTN_CANCEL => closing::begin(&state, hwnd, closing::Intent::Cancel),
             PSM_SETCURSEL if pointer == 0 => switching::switch(&state, hwnd, value),
@@ -66,7 +68,8 @@ impl Operation for SheetProc {
             PSM_CHANGED => apply::changed(&mut state, hwnd, value),
             PSM_UNCHANGED => posted::unchanged(&mut state, hwnd, value),
             PSM_CANCELTOCLOSE => posted::cancel_to_close(&state, hwnd),
-            PSM_SETTITLEA | PSM_SETTITLEW => posted::title(&mut state, hwnd, (value, pointer), number.0 == PSM_SETTITLEW),
+            PSM_SETTITLEA => posted::title(&mut state, hwnd, (value, pointer), Encoding::Ansi),
+            PSM_SETTITLEW => posted::title(&mut state, hwnd, (value, pointer), Encoding::Wide),
             PSM_APPLY => posted::apply(&mut state, hwnd),
             PSM_GETTABCONTROL => posted::tab_control(hwnd),
             PSM_QUERYSIBLINGS => posted::siblings(&state, hwnd, (value, pointer)),

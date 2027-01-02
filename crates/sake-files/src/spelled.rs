@@ -16,6 +16,7 @@ impl<S: Store> Files<S> {
         let found = self.find(path, End::Keep)?;
         match found.last {
             Last::Named(name) => self.tree.directory(found.parent.node)?.spelled(&name).map(<[u8]>::to_vec).ok_or(Failure::Refused(Refusal::NoEntry)),
+            Last::Unusable => Err(Failure::Refused(Refusal::NoEntry)),
             Last::Here | Last::Up | Last::Root | Last::Long(_) | Last::Program(_) | Last::Opened(_) => Err(Failure::Unmeasured(Case::NameBytes)),
         }
     }

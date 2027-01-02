@@ -172,7 +172,7 @@ pub struct Room {
 }
 
 mod added;
-pub use added::{Added, Parent};
+pub use added::{Added, Builtin, Contents, Parent};
 
 /// 繋いである一つの所。
 struct Listed {
@@ -213,10 +213,16 @@ pub const fn mount_number(mount: Mount) -> u32 {
         Mount::Sockets => 6,
         Mount::Anonymous => 7,
         Mount::Namespaces => 8,
-        // (繋いだ所の番号は繋ぎごとで、[`Added::number`] が持つ)
+        // (後から繋いだ所の行の番号は繋ぎごとで、[`added_number`] が出す)
         Mount::Temporary(number) => return FIRST_ADDED.saturating_add(number),
     };
     FIRST_MOUNT.saturating_add(after)
+}
+
+/// 後から繋いだ、繋ぎの番号 `id` の所の、`mountinfo` の番号。
+#[must_use]
+pub const fn added_number(id: u32) -> u32 {
+    FIRST_ADDED.saturating_add(id)
 }
 
 /// ファイルシステムの側の設定。
@@ -234,7 +240,7 @@ pub fn mounts(room: Room, added: &[Added<'_>]) -> Vec<u8> {
     let line = |listed: &Listed| format!("{} {} {} rw,relatime{} 0 0\n", listed.source, listed.point, listed.kind, settings(listed, room));
     let mut out = LISTED.iter().map(line).collect::<String>().into_bytes();
     for one in added {
-        one.table_line(&mut out);
+        one.table_line(room, &mut out);
     }
     out
 }
@@ -257,7 +263,7 @@ pub fn mount_info(room: Room, added: &[Added<'_>]) -> Vec<u8> {
     };
     let mut out = (FIRST_MOUNT..).zip(&LISTED).map(line).collect::<String>().into_bytes();
     for one in added {
-        one.info_line(&mut out);
+        one.info_line(room, &mut out);
     }
     out
 }

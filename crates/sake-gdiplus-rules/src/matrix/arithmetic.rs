@@ -91,3 +91,19 @@ impl Arithmetic {
         }
     }
 }
+
+/// `world` の入れ物の中のワールド変換を、外の変換 `base` と合わせて、数 `N` で求める。
+fn contained<N: Single>(world: &Matrix, base: &Matrix, dots: Real) -> Matrix {
+    world.computed_in::<N>().contained(&base.computed_in(), dots).computed_in()
+}
+
+impl Arithmetic {
+    /// 外の変換 `base` の中でワールド変換が `world` の時に開く入れ物の外の変換 ([`Matrix::contained`])。
+    #[must_use]
+    pub fn contained(self, world: &Matrix, base: &Matrix, dots: Real) -> Matrix {
+        match self {
+            Arithmetic::Nearest => contained::<Real>(world, base, dots),
+            Arithmetic::Lowered => contained::<Lowered>(world, base, dots),
+        }
+    }
+}

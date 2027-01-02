@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Access, Addr64, Address, Alignment, Cause, Fraction, Gate, MemFault, Sign};
+use super::{Access, Addr64, Address, Alignment, Cause, Fraction, Gate, MemFault, QuietNan, Sign};
 
 /// 端と小さな数の混ざる 64 ビットの数。
 fn edgy() -> impl Strategy<Value = u64> {
@@ -21,6 +21,13 @@ proptest! {
     #[test]
     fn only_whole_operands_need_alignment(bytes in prop_oneof![any::<u8>(), Just(16)]) {
         prop_assert_eq!(Alignment::of_operand(bytes) == Alignment::Sixteen, bytes == 16);
+    }
+
+    /// 静かな NaN でも例外を起こすことを表す欄が立っているときだけ無効な演算にする。
+    #[test]
+    fn a_signaling_bit_names_the_quiet_nan(set: bool) {
+        prop_assert_eq!(QuietNan::raises_if(set).raises(), set);
+        prop_assert_eq!(QuietNan::raises_if(set) == QuietNan::Raises, set);
     }
 
     /// 丸めるかを表す欄が立っているときだけ丸める。

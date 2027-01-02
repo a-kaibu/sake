@@ -28,6 +28,11 @@ const fn key<const PIXEL: bool>() -> Key {
 /// IDirect3DDevice9::SetVertexShader (`PIXEL` が偽) と SetPixelShader (真) の、答えと返すもの。
 pub struct SetShader<const PIXEL: bool>;
 
+/// IDirect3DDevice9::SetVertexShader。
+pub type SetVertexShader = SetShader<false>;
+/// IDirect3DDevice9::SetPixelShader。
+pub type SetPixelShader = SetShader<true>;
+
 impl<const PIXEL: bool> Reclaiming for SetShader<PIXEL> {
     type Args = (ComObject, ComObject);
     type State<'a> = Calling<'a>;

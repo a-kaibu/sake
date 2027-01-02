@@ -23,6 +23,7 @@ sake_core::cases! {
         UnmeasuredSocketCommand = "FIONBIO でない ioctlsocket の命令",
         UnmeasuredTransferFlags = "測っていない send と recv の旗",
         SendTooLarge = "16 MiB を超える一度の send",
+        ProtocolInfo = "目録の番号を持つ WSAPROTOCOL_INFO の WSASocket",
         LargeSocketSet = "4096 を超える fd_set",
         NegativeTimeout = "負の百万分の一秒の select の期限",
         UnmeasuredSocketOption = "測っていないソケットの設定",

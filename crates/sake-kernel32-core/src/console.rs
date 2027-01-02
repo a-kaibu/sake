@@ -2,8 +2,10 @@
 
 #[cfg(kani)]
 mod proofs;
+pub mod attach;
 pub mod calls;
 pub mod control;
+pub mod input;
 pub mod title;
 
 use sake_save::Save;
@@ -114,8 +116,9 @@ impl Console {
         self.attached = match (subsystem, self.attached) {
             (CONSOLE_SUBSYSTEM, Some(shared)) => Some(shared),
             (CONSOLE_SUBSYSTEM, None) => {
-                consoles.0.push(Screen { pages: ConsolePages::new(oem), title: None });
-                consoles.0.len().checked_sub(1).map(ConsoleId)
+                let mut fresh = Console::default();
+                fresh.open(consoles, oem);
+                fresh.attached
             }
             (_, _) => None,
         };
@@ -145,6 +148,50 @@ impl Console {
     /// - 後: 印は `ignore` で、登録した関数は変わらない @test(sake::guests signal::the_default_host_matches_windows)
     pub const fn ignore_ctrl_c(&mut self, ignore: bool) {
         self.ignore_ctrl_c = ignore;
+    }
+
+    /// コンソールが付いているか。
+    ///
+    /// # 契約
+    /// - 後: 付いていれば true @test(a_process_holds_at_most_one_console)
+    #[must_use]
+    pub const fn is_attached(&self) -> bool {
+        self.attached.is_some()
+    }
+
+    /// 新しいコンソールを付ける。付けられたか。
+    ///
+    /// # 契約
+    /// - 後: 付いていなければ地域の設定 `oem` の新しいコンソールを足して付けて true、付いていれば何も変えず false @test(a_process_holds_at_most_one_console)
+    pub fn open(&mut self, consoles: &mut Consoles, oem: u32) -> bool {
+        if self.is_attached() {
+            return false;
+        }
+        consoles.0.push(Screen { pages: ConsolePages::new(oem), title: None });
+        self.attached = consoles.0.len().checked_sub(1).map(ConsoleId);
+        true
+    }
+
+    /// コンソールを外す。付いていたか。
+    ///
+    /// # 契約
+    /// - 後: 付いていない。付いていたなら true @test(a_process_holds_at_most_one_console)
+    pub const fn close(&mut self) -> bool {
+        let held = self.is_attached();
+        self.attached = None;
+        held
+    }
+
+    /// `other` のコンソールを付ける。付けられたか。
+    ///
+    /// # 契約
+    /// - 後: `other` に付いていれば同じものを付けて true、無ければ何も変えず false @test(a_process_holds_at_most_one_console)
+    pub const fn join(&mut self, other: &Console) -> bool {
+        if other.attached.is_none() {
+            return false;
+        }
+        self.attached = other.attached;
+        true
     }
 
     /// `consoles` の中の、このプロセスのコンソールのコードページ。

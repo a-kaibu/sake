@@ -19,8 +19,14 @@ use sake::win::error::WinError;
 use crate::User;
 use sake::win::{Reply, state};
 
-use super::super::{Hwnd, Role};
-use super::{Control, Kind, TEXT_LIMIT, WM_SETTEXT};
+use sake::text::Wide;
+use sake_user32_core::dialog::layout::{self, ComboEdit};
+use sake_user32_core::template::Styles;
+
+use super::super::dialog::{Shape, insert};
+use super::super::family::Family;
+use super::super::{Hwnd, Rect, Role};
+use super::{Control, Kind, SystemClass, TEXT_LIMIT, WM_SETTEXT};
 use sake_user32_core::control::list::List;
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 
@@ -47,6 +53,35 @@ pub(super) fn edited(ctx: &mut Ctx<'_, '_, User>, combo: Hwnd, message: u32, wpa
         }
         _ => Err(unsupported("ControlProc", User32Case::UnmeasuredControlMessage)),
     }
+}
+
+/// ComboBox の中の Edit を作るもの。
+pub(crate) struct InnerEdit {
+    /// コンボボックスの様式。
+    pub styles: Styles,
+    /// コンボボックスのウィンドウの長方形。
+    pub window: Rect,
+    /// Edit の始めの文字。
+    pub text: Wide,
+    /// Edit の書体。
+    pub font: u32,
+}
+
+/// コンボボックス `combo` の中の Edit を作る。
+///
+/// # 契約
+/// - 拒む: ウィンドウの番号が尽きれば `Limit`
+/// - 後: 開くボタンの幅を残した Edit を子にする @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests combomake::the_default_host_matches_windows)
+pub(crate) fn insert_edit(ctx: &mut Ctx<'_, '_, User>, instance: u32, combo: Hwnd, edit: InnerEdit) -> Result<(), End> {
+    let InnerEdit { styles, window, text, font } = edit;
+    let ComboEdit { at, style } = layout::combo_edit(styles, window);
+    let shape = Shape {
+        class: SystemClass::Edit, style, ex_style: 0, window: at, client: at, text,
+        family: Family::Child { parent: combo, id: super::COMBO_EDIT_ID },
+        role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true, selection: sake_user32_core::selection::Selection::default() }, font)),
+    };
+    insert(ctx, instance, shape)?;
+    Ok(())
 }
 
 /// コンボボックス `hwnd` の一覧。

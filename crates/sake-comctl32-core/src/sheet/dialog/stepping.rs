@@ -1,5 +1,6 @@
 //! ウィザードの戻る・次へ・完了と、PSM_SETWIZBUTTONS のボタンの状態。
 
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 
 use super::messages::{DM_SETDEFID, SW_SHOW, WM_ENABLE};
@@ -22,9 +23,9 @@ pub enum Stage {
     /// 進まずにとどまるシートの PSHNOTIFY を返した。
     Stayed,
     /// 完了の文字の前の GetFocus が戻った。
-    Asked { hwnd: u32, text: u32, wide: bool },
+    Asked { hwnd: u32, text: u32, encoding: Encoding },
     /// 焦点のある部品の GetDlgCtrlID が戻った。
-    Identified { hwnd: u32, text: u32, wide: bool },
+    Identified { hwnd: u32, text: u32, encoding: Encoding },
     /// `step` 番目のボタンの GetDlgItem が戻った。
     Found { hwnd: u32, plan: Plan, step: u32 },
     /// `step` 番目のボタンの状態を置いた。
@@ -44,7 +45,7 @@ pub enum Plan {
     /// PSM_SETWIZBUTTONS の旗。
     Flags(u32),
     /// PSM_SETFINISHTEXT の文字。`refocus` は隠すボタン (戻るか次へ) が焦点を持っていたか。
-    Finish { text: u32, wide: bool, refocus: bool },
+    Finish { text: u32, encoding: Encoding, refocus: bool },
 }
 
 /// PSM_SETWIZBUTTONS と PSM_SETFINISHTEXT。
@@ -60,8 +61,8 @@ pub(super) fn set_buttons(hwnd: u32, plan: Plan) -> Procedure {
 ///
 /// # 契約
 /// - 後: GetFocus @test(sake::guests sheetmsg::the_default_host_matches_windows)
-pub(super) fn set_finish_text(hwnd: u32, text: u32, wide: bool) -> Procedure {
-    call(Export::FocusedWindow, Vec::new(), Stage::Asked { hwnd, text, wide })
+pub(super) fn set_finish_text(hwnd: u32, text: u32, encoding: Encoding) -> Procedure {
+    call(Export::FocusedWindow, Vec::new(), Stage::Asked { hwnd, text, encoding })
 }
 
 /// ボタン一つへの操作。
@@ -81,7 +82,7 @@ enum Act {
     /// 見せ隠しする。
     Show(u32),
     /// 文字を置く。
-    Name { text: u32, wide: bool },
+    Name { text: u32, encoding: Encoding },
     /// 焦点を置いて既定にする。
     Choose,
     /// 焦点を動かさずに既定にする。
@@ -103,10 +104,10 @@ fn changes(plan: Plan) -> Result<Vec<Change>, sake_winapi::step::Halt> {
             out.extend([Change { id: shown, act: Act::Show(SW_SHOW) }, Change { id: hidden, act: Act::Show(0) }, Change { id: state.chosen, act: Act::Choose }]);
             Ok(out)
         }
-        Plan::Finish { text, wide, refocus } => Ok(vec![
+        Plan::Finish { text, encoding, refocus } => Ok(vec![
             Change { id: BACK_ID, act: Act::Show(0) },
             Change { id: NEXT_ID, act: Act::Show(0) },
-            Change { id: FINISH_ID, act: Act::Name { text, wide } },
+            Change { id: FINISH_ID, act: Act::Name { text, encoding } },
             Change { id: FINISH_ID, act: Act::Show(SW_SHOW) },
             Change { id: FINISH_ID, act: if refocus { Act::Choose } else { Act::Default } },
         ]),
@@ -149,19 +150,19 @@ pub(super) fn resumed(state: &mut Sheets<'_>, stage: Stage, reply: Told) -> Proc
             closing::finish(state, closing, 1)
         }
         Stage::Kept { closing } => super::give_back(vec![(closing.header, "ウィザードの PSHNOTIFY")], Stage::Stayed),
-        Stage::Asked { hwnd, text, wide } => {
+        Stage::Asked { hwnd, text, encoding } => {
             if result == 0 {
-                return step(hwnd, Plan::Finish { text, wide, refocus: false }, 0);
+                return step(hwnd, Plan::Finish { text, encoding, refocus: false }, 0);
             }
-            call(Export::ControlId, vec![result], Stage::Identified { hwnd, text, wide })
+            call(Export::ControlId, vec![result], Stage::Identified { hwnd, text, encoding })
         }
-        Stage::Identified { hwnd, text, wide } => step(hwnd, Plan::Finish { text, wide, refocus: result == BACK_ID || result == NEXT_ID }, 0),
+        Stage::Identified { hwnd, text, encoding } => step(hwnd, Plan::Finish { text, encoding, refocus: result == BACK_ID || result == NEXT_ID }, 0),
         Stage::Found { hwnd, plan, step } => {
             let next = change(plan, step)?.ok_or_else(|| refused(Comctl32Case::SheetMessage))?;
             match next.act {
                 Act::Enable(usable) => call(Export::Enable, vec![result, usable], Stage::Set { hwnd, plan, step }),
                 Act::Show(how) => call(Export::Show, vec![result, how], Stage::Set { hwnd, plan, step }),
-                Act::Name { text, wide } => call(Export::SetWindowText { wide }, vec![result, text], Stage::Set { hwnd, plan, step }),
+                Act::Name { text, encoding } => call(Export::SetWindowText { encoding }, vec![result, text], Stage::Set { hwnd, plan, step }),
                 Act::Choose => call(Export::Focus, vec![result], Stage::Focused { hwnd, plan, step }),
                 Act::Default => call(Export::Send, vec![hwnd, DM_SETDEFID, next.id, 0], Stage::Set { hwnd, plan, step }),
             }

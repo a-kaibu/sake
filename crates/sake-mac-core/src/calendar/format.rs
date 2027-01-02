@@ -23,8 +23,19 @@ fn short(name: &'static str) -> &'static str {
     name.get(..3).absent(Absent::PastEnd, name)
 }
 
-/// 年 (`%Y`・`%C`・`%y`): 世紀と下の二桁を別々に書く。
-fn year(out: &mut Vec<u8>, since: i32, century: bool, rest: bool) {
+/// 年の書く所。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Digits {
+    /// 世紀 (`%C`)。
+    Century,
+    /// 下の二桁 (`%y`・`%g`)。
+    Rest,
+    /// 両方 (`%Y`・`%G`)。
+    Both,
+}
+
+/// 年の `digits` の所: 世紀と下の二桁を別々に書く。
+fn year(out: &mut Vec<u8>, since: i32, digits: Digits) {
     let since = i64::from(since);
     // (1900 の下の二桁は 0 なので、下の二桁は `since` のもの)
     let trail = since % 100;
@@ -37,11 +48,11 @@ fn year(out: &mut Vec<u8>, since: i32, century: bool, rest: bool) {
         trail = trail.saturating_sub(100);
         lead = lead.saturating_add(1);
     }
-    if century {
+    if digits != Digits::Rest {
         let text = if lead == 0 && trail < 0 { "-0".to_owned() } else { format!("{lead:02}") };
         out.extend_from_slice(text.as_bytes());
     }
-    if rest {
+    if digits != Digits::Century {
         out.extend_from_slice(format!("{:02}", trail.unsigned_abs()).as_bytes());
     }
 }
@@ -98,7 +109,7 @@ fn convert(out: &mut Vec<u8>, conversion: u8, at: Zoned<'_>) {
         b'a' => out.extend_from_slice(short(name(&WEEKDAYS, tm.weekday)).as_bytes()),
         b'B' => out.extend_from_slice(name(&MONTHS, tm.month).as_bytes()),
         b'b' | b'h' => out.extend_from_slice(short(name(&MONTHS, tm.month)).as_bytes()),
-        b'C' => year(out, tm.year, true, false),
+        b'C' => year(out, tm.year, Digits::Century),
         b'c' => compound(out, "%a %b %e %H:%M:%S %Y"),
         b'D' | b'x' => compound(out, "%m/%d/%y"),
         b'd' => text(out, format!("{:02}", tm.day)),
@@ -122,13 +133,13 @@ fn convert(out: &mut Vec<u8>, conversion: u8, at: Zoned<'_>) {
         b'U' => text(out, format!("{:02}", counted(tm.yearday, tm.weekday))),
         b'u' => text(out, format!("{}", if tm.weekday == 0 { 7 } else { tm.weekday })),
         b'V' => text(out, format!("{:02}", week(&tm).1)),
-        b'G' => year(out, narrowed(week(&tm).0), true, true),
-        b'g' => year(out, narrowed(week(&tm).0), false, true),
+        b'G' => year(out, narrowed(week(&tm).0), Digits::Both),
+        b'g' => year(out, narrowed(week(&tm).0), Digits::Rest),
         b'v' => compound(out, "%e-%b-%Y"),
         b'W' => text(out, format!("{:02}", counted(tm.yearday, tm.weekday.saturating_add(6) % 7))),
         b'w' => text(out, format!("{}", tm.weekday)),
-        b'y' => year(out, tm.year, false, true),
-        b'Y' => year(out, tm.year, true, true),
+        b'y' => year(out, tm.year, Digits::Rest),
+        b'Y' => year(out, tm.year, Digits::Both),
         b'Z' => zone(out, at),
         // (`%z` は `tm_gmtoff` でなく地域の時刻の差。ゲストは協定世界時。夏時間の旗が負なら何も書かない)
         b'z' if tm.summer >= 0 => out.extend_from_slice(b"+0000"),

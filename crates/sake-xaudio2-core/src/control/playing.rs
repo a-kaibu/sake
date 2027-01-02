@@ -72,6 +72,11 @@ impl Request for ExitLoop {
 /// IXAudio2SourceVoice::Discontinuity と FlushSourceBuffers。`F` が真なら掃き出し。
 pub struct Cut<const F: bool>;
 
+/// IXAudio2SourceVoice::FlushSourceBuffers。
+pub type FlushSourceBuffers = Cut<true>;
+/// IXAudio2SourceVoice::Discontinuity。
+pub type Discontinuity = Cut<false>;
+
 impl<const F: bool> Request for Cut<F> {
     type Args = (VoiceRef,);
 

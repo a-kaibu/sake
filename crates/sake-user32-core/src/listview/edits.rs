@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::Encoding;
 use super::{Differs, edited, mark_deleted, Removed};
 use super::rows::Row;
 use crate::cases::User32Case;
@@ -72,15 +73,15 @@ pub fn remove(rows: &mut Vec<Row>, mark: &mut Option<u32>, item: u32) {
     *mark = mark_deleted(*mark, Removed { at: item, left });
 }
 
-/// 親の WM_NOTIFYFORMAT の答え `answer` が、W の知らせを選ぶか。
+/// 親の WM_NOTIFYFORMAT の答え `answer` が選ぶ、知らせの文字種。
 ///
 /// # 契約
 /// - 拒む: ANSI でも UNICODE でもない答えは `NonDefaultAnswer`
-/// - 後: NFR_UNICODE は真、NFR_ANSI は偽 @test(only_the_two_formats_are_taken)
-pub const fn wants_wide(answer: u32) -> Result<bool, User32Case> {
+/// - 後: NFR_UNICODE は W 版、NFR_ANSI は A 版 @test(only_the_two_formats_are_taken)
+pub const fn notice_encoding(answer: u32) -> Result<Encoding, User32Case> {
     match answer {
-        NFR_ANSI => Ok(false),
-        NFR_UNICODE => Ok(true),
+        NFR_ANSI => Ok(Encoding::Ansi),
+        NFR_UNICODE => Ok(Encoding::Wide),
         _ => Err(User32Case::NonDefaultAnswer),
     }
 }

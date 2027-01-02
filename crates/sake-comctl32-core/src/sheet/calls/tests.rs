@@ -1,8 +1,9 @@
 //! ページを作って壊すと、ヒープと親の数が元に戻ることを、ヒープの模型で確かめる。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
-use sake_winapi::args::PropertyPage;
+use sake_winapi::args::{PropertyPage, Ansi, Wide};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::invoke::{Argument, Returned};
 use sake_winapi::step::{Halt, Operation, Step};
@@ -91,7 +92,7 @@ proptest! {
         world.put(TITLE, &[title.as_bytes(), &[0]].concat());
         world.put(COUNT, &count.to_le_bytes());
 
-        let Ok(page) = world.run::<CreatePage<false>>((Va::new(SOURCE),)) else { return Err(TestCaseError::fail("作れない")) };
+        let Ok(page) = world.run::<CreatePage<Ansi>>((Va::new(SOURCE),)) else { return Err(TestCaseError::fail("作れない")) };
         prop_assert_eq!(world.held.len(), if titled { 2 } else { 1 });
         let raised = count.wrapping_add(u32::from(counted));
         prop_assert_eq!(world.view().guest.words::<1>(Va::new(COUNT)), Ok([raised]));
@@ -105,15 +106,15 @@ proptest! {
 
     /// シートが閉じるときは、写しの番地で呼び返しを呼んでから、同じブロックを返す。
     #[test]
-    fn a_closing_sheet_releases_the_same_blocks(title in "[a-z]{0,8}", wide in any::<bool>()) {
+    fn a_closing_sheet_releases_the_same_blocks(title in "[a-z]{0,8}", encoding in prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)]) {
         let mut world = World::default();
         world.put(SOURCE, &vec![0; sake_num::host_len(SMALLEST)]);
         world.put(SOURCE, &[SMALLEST, PSP_USECALLBACK | PSP_USETITLE].map(u32::to_le_bytes).concat());
         world.put(SOURCE.saturating_add(AT_TITLE), &TITLE.to_le_bytes());
         world.put(SOURCE.saturating_add(AT_CALLBACK), &CALLBACK.to_le_bytes());
-        let text: Vec<u8> = if wide { title.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() } else { [title.as_bytes(), &[0]].concat() };
+        let text: Vec<u8> = if encoding == Encoding::Wide { title.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect() } else { [title.as_bytes(), &[0]].concat() };
         world.put(TITLE, &text);
-        let made = if wide { world.run::<CreatePage<true>>((Va::new(SOURCE),)) } else { world.run::<CreatePage<false>>((Va::new(SOURCE),)) };
+        let made = if encoding == Encoding::Wide { world.run::<CreatePage<Wide>>((Va::new(SOURCE),)) } else { world.run::<CreatePage<Ansi>>((Va::new(SOURCE),)) };
         let Ok(page) = made else { return Err(TestCaseError::fail("作れない")) };
         let copy = page.saturating_add(8);
         let call = release_call(world.view(), copy);
@@ -130,7 +131,7 @@ proptest! {
     fn refuses_other_sizes(size in 0..SMALLEST) {
         let mut world = World::default();
         world.put(SOURCE, &[size, 0].map(u32::to_le_bytes).concat());
-        prop_assert_eq!(world.run::<CreatePage<true>>((Va::new(SOURCE),)), Ok(0));
+        prop_assert_eq!(world.run::<CreatePage<Wide>>((Va::new(SOURCE),)), Ok(0));
         prop_assert!(world.held.is_empty());
     }
 }

@@ -28,14 +28,29 @@ pub const KEPT: [(&str, &str, &str); 2] = [
     ("user32", "imm32", r"C:\Windows\System32\IMM32.DLL"),
 ];
 
+/// dbghelp を import した実行ファイルで、dbghelp と一緒に読み込まれる DLL のうち他の表に無いもののパス (guest/dbgmods.golden)。
+pub const BROUGHT_PATHS: [(&str, &str); 1] = [("oleaut32", r"C:\Windows\System32\OLEAUT32.dll")];
+
+/// import に `spelled` と書いた DLL の、Windows が覚えているパス (guest/dbgmods.golden)。測った綴りでなければ `None`。
+///
+/// # 契約
+/// - 後: 測った綴りならそのパス、他は `None` @test(sake::guests dbgmods::the_default_host_matches_windows)
+#[must_use]
+pub(super) fn imported(spelled: &str) -> Option<&'static str> {
+    match spelled {
+        "dbghelp.dll" => Some(r"C:\Windows\SYSTEM32\dbghelp.dll"),
+        _ => None,
+    }
+}
+
 /// DLL `stem` のファイルを Windows が覚えるパスのうち、測ったもの。
 ///
 /// # 契約
 /// - 拒む: どの表にも無ければ `None`
-/// - 後: [`RESIDENT`]・[`APISET_PATHS`]・[`KEPT`]・[`together::TOGETHER`] のその名前のパス @test(sake::guests toolmod::the_default_host_matches_windows)
+/// - 後: [`RESIDENT`]・[`APISET_PATHS`]・[`BROUGHT_PATHS`]・[`KEPT`]・[`together::TOGETHER`] のその名前のパス @test(sake::guests toolmod::the_default_host_matches_windows)
 #[must_use]
 pub(super) fn measured(stem: &str) -> Option<&'static str> {
-    for &(name, path) in RESIDENT.iter().chain(&APISET_PATHS) {
+    for &(name, path) in RESIDENT.iter().chain(&APISET_PATHS).chain(&BROUGHT_PATHS) {
         if name == stem {
             return Some(path);
         }

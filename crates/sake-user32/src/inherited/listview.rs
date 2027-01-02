@@ -9,7 +9,6 @@
 //! - LVN_INSERTITEM の欄は番号だけ。状態を持たせて足すと、CHANGING と CHANGED を INSERTITEM の前に送る。
 //! - LVM_DELETEALLITEMS と破棄は LVN_DELETEALLITEMS を送り、親が 0 を返せば終わりの項目から順に LVN_DELETEITEM を送る。
 
-use sake_user32_core::listview::column::{LVS_EDITLABELS, LVS_NOCOLUMNHEADER, LVS_SHAREIMAGELISTS, without_options};
 use crate::api::WS_VISIBLE;
 use crate::defproc::{WM_ERASEBKGND, WM_NCPAINT};
 use crate::retrieve::{WM_NCHITTEST, WM_PAINT, WM_SETCURSOR};
@@ -19,10 +18,9 @@ use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::{self as model, query, scroll::RowHeight, taking::{Taking, taking}};
+use sake_user32_core::listview::{query, taking::{Taking, taking}};
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::ex::ExChange;
-use sake_user32_core::listview::images::Images;
 use crate::{Encoding, User};
 use crate::cases::User32Case;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
@@ -31,10 +29,9 @@ use super::Notice;
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT};
 use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::input::api::WM_CHAR;
-use super::super::derived::WM_QUERYUISTATE;
-use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, def_window_proc_w, WM_SHOWWINDOW};
-use super::super::seq::{self, Check, Effect, Param, Send, Step, Expect};
-use super::{Inherited, Holder, application, holder};
+use super::super::defproc::{NFR_ANSI, WM_NOTIFY, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, def_window_proc_w, WM_SHOWWINDOW};
+use super::super::seq::{self, Check, Effect, Param, Send, Step};
+use super::{Inherited, application, holder};
 
 mod bars;
 mod header;
@@ -43,6 +40,7 @@ mod act;
 mod cells;
 mod fetch;
 mod columns;
+mod creating;
 mod images;
 mod sort;
 mod items;
@@ -71,6 +69,7 @@ pub(crate) use paint::prepaint_bytes;
 pub(crate) use fetch::received;
 pub(crate) use sort::compared;
 pub(crate) use tracking::{awaiting, deliver};
+use creating::create;
 use press::button_down;
 use messages::*;
 use items::{delete, get_item, get_text, insert, insert_column, set_item, set_state, set_text};
@@ -257,34 +256,6 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
     }
 }
 
-/// WM_CREATE: 状態を作り、親に知らせの形式を問う。
-///
-/// # 契約
-/// - 拒む: レポート表示の他の測っていない様式なら `End`
-/// - 後: 列も項目も無い状態を覚え、WM_NOTIFYFORMAT を問うて 0 @test(sake::guests listview::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 状態を覚えた後で止まる
-fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
-    let Holder { hwnd, parent, style, visible: _ } = holder;
-    let split = model::style(style);
-    if !super::measured_style(without_options(split.rest), LVS_REPORT) {
-        return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
-    }
-    let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("作るウィンドウが無い"))?;
-    let id = super::super::family::menu_field(window.family, None);
-    let wide_window = ctx.dll().inherited.get(&hwnd).is_some_and(Inherited::made_wide);
-    let images = Images { shared: split.rest & LVS_SHAREIMAGELISTS != 0, ..Images::default() };
-    let headless = split.rest & LVS_NOCOLUMNHEADER != 0;
-    let list = ListView { headless, images, wide_window, single: split.single, id, parent: parent.0, edit_labels: split.rest & LVS_EDITLABELS != 0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
-    ctx.dll_mut().inherited.insert(hwnd, Inherited::List(Box::new(list)));
-    header::create(ctx, hwnd)?;
-    if style & WS_VISIBLE != 0 {
-        header::lay_out(ctx, hwnd)?;
-    }
-    let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
-    let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Equals(0)) });
-    seq::answering(ctx, vec![ask, then(hwnd, Act::Format), state, Step::Succeed], 0)
-}
-
 /// 一覧の状態だけで答える問いを答える。他のメッセージは測っていない。
 ///
 /// # 契約
@@ -292,7 +263,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
 /// - 後: [`query::answer`] の答え @test(sake::guests listview::the_default_host_matches_windows)
 fn queried(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, asked: query::Query) -> Result<Reply, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let table = query::Table { columns: &list.columns, rows: &list.rows, mark: &mut list.mark, unicode: &mut list.unicode };
+    let table = query::Table { columns: &list.columns, rows: &list.rows, mark: &mut list.mark, encoding: &mut list.encoding };
     match query::answer(table, asked) {
         Some(answer) => Ok(Reply::Return(answer.map_err(|case| unsupported(API, case))?)),
         None => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),

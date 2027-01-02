@@ -4,7 +4,6 @@ use sake_user32_core::listview::bars::Occasion;
 use sake_user32_core::listview::state::ListView;
 use crate::User;
 use crate::cases::User32Case;
-use crate::Encoding;
 use crate::seq::Check;
 use crate::seq::Step;
 use sake::end::End;
@@ -35,12 +34,12 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
     }
     let height = height_of(ctx.dll(), hwnd)?;
     Ok(match act {
-        Act::Edit { item, mask, subitem, text, param, image, wide } => {
+        Act::Edit { item, mask, subitem, text, param, image, encoding } => {
             if subitem == 0 && answer != 0 {
                 return Ok(vec![Step::Finish(0)]);
             }
             let cell = if mask & LVIF_TEXT != 0 {
-                match cell_at(ctx, text, encoding_of(wide))? {
+                match cell_at(ctx, text, encoding)? {
                     Ok(cell) => edits::Cell::Set(cell),
                     Err(_) => return Err(unsupported(API, User32Case::UnreadableWritableMemory)),
                 }
@@ -55,7 +54,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             let list = state_of(ctx.dll_mut(), hwnd)?;
             changed.map(|changed| notify(list, hwnd, Note::Edited { item, after: true, changed }, Check::Nothing)).into_iter().collect()
         }
-        Act::Copy { buffer, room, wanted, wide, lent } => vec![Step::Finish(fetch::deliver(ctx, hwnd, answer, (buffer, room, wanted, wide, lent))?)],
+        Act::Copy { buffer, room, wanted, encoding, lent } => vec![Step::Finish(fetch::deliver(ctx, hwnd, answer, (buffer, room, wanted, encoding, lent))?)],
         Act::Cell { item, column, lent } => cells::draw(ctx, hwnd, answer, Cell { item, column }, lent)?,
         Act::Lay(buffer) => header::placing::moved(ctx, hwnd, buffer)?,
         Act::DrawHeader(head) => header::draw(ctx, Hwnd(head))?,
@@ -83,7 +82,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         Act::Resize { .. } | Act::Start { .. } | Act::Asked { .. } | Act::Released { .. } | Act::Commit { .. } | Act::DeleteAll | Act::Cleared | Act::DropLast | Act::Remove(_) | Act::Inserted(_) | Act::Clear | Act::Release { .. } | Act::Unfocus { .. } | Act::Follow(_) | Act::Format => {
             let list = state_of(ctx.dll_mut(), hwnd)?;
             let before = list.states();
-            let table = Table { rows: &mut list.rows, mark: &mut list.mark, top: &mut list.top, columns: &mut list.columns, unicode: &mut list.unicode, single: list.single, head: list.head };
+            let table = Table { rows: &mut list.rows, mark: &mut list.mark, top: &mut list.top, columns: &mut list.columns, encoding: &mut list.encoding, single: list.single, head: list.head };
             let todos = match advance(table, act, answer) {
                 Some(Ok(todos)) => todos,
                 Some(Err(Stuck::Case(case))) => return Err(unsupported(API, case)),
@@ -115,9 +114,4 @@ pub(super) fn steps(list: &ListView, hwnd: Hwnd, todos: Vec<Todo>) -> Vec<Step> 
 
 const fn check_of(answer: bool) -> Check {
     if answer { Check::Answer } else { Check::Nothing }
-}
-
-/// UTF-16 の呼び方か ANSI の呼び方か。
-const fn encoding_of(wide: bool) -> Encoding {
-    if wide { Encoding::Wide } else { Encoding::Ansi }
 }

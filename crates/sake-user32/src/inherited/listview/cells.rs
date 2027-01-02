@@ -46,12 +46,12 @@ pub(super) fn steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>
     let update = ctx.dll().paints.get(hwnd).ok_or(sake::win::state("描く一覧が無い"))?.update.areas().to_vec();
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let cells = list.repainted(cells, shown, &update);
-    let (parent, id, unicode) = (Hwnd(list.parent), list.id, list.unicode);
+    let (parent, id, encoding) = (Hwnd(list.parent), list.id, list.encoding);
     let mut missing = Vec::new();
     for cell in &cells {
         missing.push(list.row(cell.item).is_none_or(|row| row.cell(cell.column).is_none()));
     }
-    let size = if unicode { wide_bytes(ROOM).ok_or(unsupported(API, User32Case::ListItemForm))? } else { ROOM };
+    let size = if encoding == Encoding::Wide { wide_bytes(ROOM).ok_or(unsupported(API, User32Case::ListItemForm))? } else { ROOM };
     let mut steps = Vec::new();
     for (&Cell { item, column }, missing) in cells.iter().zip(missing) {
         // 問う知らせの答えは次の段が受け取るので、像は問う前に描く。
@@ -101,12 +101,11 @@ fn sized(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, units: &[u16]) -> Result<(Vec<
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: u32, cell: Cell, lent: u32) -> Result<Vec<Step>, End> {
     let shown = painting(ctx, hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let (unicode, place) = (list.unicode, list.place(cell, shown));
+    let (encoding, place) = (list.encoding, list.place(cell, shown));
     let held = list.row(cell.item).and_then(|row| row.cell(cell.column).cloned());
     let units = if lent == 0 {
         held
     } else {
-        let encoding = if unicode { Encoding::Wide } else { Encoding::Ansi };
         let Ok(units) = text::read(ctx, given, encoding)? else {
             return Err(unsupported(API, User32Case::UnreadableWritableMemory));
         };

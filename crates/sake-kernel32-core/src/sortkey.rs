@@ -33,20 +33,12 @@
 //!
 //! 0x00、英語 (米国) の地域の 0x80 以上のバイトは測っていない (扱わない使い方として止める)。
 
+use crate::codepage::CodePage;
 use std::cmp::Ordering;
 
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::codepage::is_lead;
-
-/// 地域 (コードページの設定)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Page {
-    /// 932 (日本語)。
-    Japanese,
-    /// 1252 (西欧)。
-    Western,
-}
 
 /// 比べる二つの列。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -174,7 +166,7 @@ pub struct Rules {
     /// ASCII の英数字でない文字を無いものとする (NORM_IGNORESYMBOLS)。
     pub ignore_symbols: bool,
     /// 地域 (コードページの設定)。
-    pub code_page: Page,
+    pub code_page: CodePage,
 }
 
 impl Rules {
@@ -184,7 +176,7 @@ impl Rules {
     /// - 拒む: NORM_IGNORECASE と SORT_STRINGSORT の他の旗は `None`
     /// - 後: 旗ごとの決まり @kani(sort_rules_of_flags)
     #[must_use]
-    pub const fn of(flags: u32, code_page: Page) -> Option<Self> {
+    pub const fn of(flags: u32, code_page: CodePage) -> Option<Self> {
         if flags & !(NORM_IGNORECASE | SORT_STRINGSORT) != 0 {
             return None;
         }
@@ -197,7 +189,7 @@ impl Rules {
     /// - 拒む: 決まっていない旗と、NORM_IGNORECASE と LINGUISTIC_IGNORECASE の組、NORM_IGNORENONSPACE と LINGUISTIC_IGNOREDIACRITIC の組は `None` (ERROR_INVALID_FLAGS)
     /// - 後: 旗ごとの決まり。ASCII の文字の順を変えない旗は決まりにならない @kani(linguistic_rules_of_flags)
     #[must_use]
-    pub fn linguistic(flags: u32, code_page: Page) -> Option<Self> {
+    pub fn linguistic(flags: u32, code_page: CodePage) -> Option<Self> {
         let both = |pair: u32| flags & pair == pair;
         if flags & !LINGUISTIC != 0 || both(NORM_IGNORECASE | LINGUISTIC_IGNORECASE) || both(IGNORE_MARKS) {
             return None;
@@ -230,8 +222,8 @@ impl Rules {
 /// - 後: 932 の設定で日本語の表にある文字はその重み、他は英語 (米国) の表の重み (表の外は測っていない) を、[`Rules::placed`] で移したもの @test(sake::guests sortkey::the_default_host_matches_windows) @test(the_japanese_yen_sorts_where_measured)
 fn weight(byte: u8, rules: Rules) -> Weight {
     let japanese = match rules.code_page {
-        Page::Japanese => JAPANESE_WEIGHTS.iter().find(|(measured, _)| *measured == byte).map(|(_, weight)| *weight),
-        Page::Western => None,
+        CodePage::Japanese => JAPANESE_WEIGHTS.iter().find(|(measured, _)| *measured == byte).map(|(_, weight)| *weight),
+        CodePage::Western => None,
     };
     rules.placed(japanese.absent_with(Absent::Omitted, || SORT_WEIGHTS.get(usize::from(byte)).copied().absent(Absent::PastEnd, Weight::Unmeasured)))
 }
@@ -255,8 +247,8 @@ fn japanese_char(code: u16) -> Weight {
 fn char_weight(text: &[u8], at: usize, rules: Rules) -> Option<(Weight, usize)> {
     let byte = *text.get(at)?;
     let (found, len) = match rules.code_page {
-        Page::Japanese if is_lead(byte) => text.get(at.checked_add(1)?).map(|trail| (japanese_char(u16::from_be_bytes([byte, *trail])), 2)).absent(Absent::PastEnd, (Weight::Wide(LONE_LEAD), 1)),
-        Page::Japanese | Page::Western => (weight(byte, rules), 1),
+        CodePage::Japanese if is_lead(byte) => text.get(at.checked_add(1)?).map(|trail| (japanese_char(u16::from_be_bytes([byte, *trail])), 2)).absent(Absent::PastEnd, (Weight::Wide(LONE_LEAD), 1)),
+        CodePage::Japanese | CodePage::Western => (weight(byte, rules), 1),
     };
     if found == Weight::Unmeasured { None } else { Some((found, len)) }
 }
@@ -424,7 +416,7 @@ pub fn sort_key(text: &[u8], rules: Rules) -> Option<Vec<u8>> {
 /// - 後: 主・大文字小文字・特別の重みを所定の順で組み立てて 00 で終える。932 の設定の 0x80 以上は測ったキー (どの決まりでも同じ) @test(sake::guests japan::lonebyte::the_japanese_host_matches_windows)
 fn single_byte_key(byte: u8, rules: Rules) -> Option<Vec<u8>> {
     const S: u8 = SEPARATOR;
-    if let (Page::Japanese, Some(at)) = (rules.code_page, byte.checked_sub(0x80)) {
+    if let (CodePage::Japanese, Some(at)) = (rules.code_page, byte.checked_sub(0x80)) {
         return LONE_KEYS.get(usize::from(at)).map(|key| key.to_vec());
     }
     match weight(byte, rules) {
@@ -542,8 +534,8 @@ pub fn compare_keys(Pair { first, second }: Pair<'_>, rules: Rules) -> Option<Or
         return None;
     }
     match rules.code_page {
-        Page::Western => None,
-        Page::Japanese => {
+        CodePage::Western => None,
+        CodePage::Japanese => {
             let (a, b) = (primary::primaries(first, rules)?, primary::primaries(second, rules)?);
             if rules.string_sort && a.known.strip_prefix(b.known.as_slice()).or_else(|| b.known.strip_prefix(a.known.as_slice())).is_some_and(only_symbols) {
                 return None;

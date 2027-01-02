@@ -164,7 +164,7 @@ impl Tier<'_> {
             }
             Float::FromInt { size, dst, value } => self.convert_int(size, dst, value, before, step),
             Float::FromInts { dst, values } => self.convert_ints(dst, values),
-            Float::CompareFlags { size, signaling: _, a, low, high } => self.compare_flags(k, size, a, [low, high], before, step),
+            Float::CompareFlags { size, quiet: _, a, low, high } => self.compare_flags(k, size, a, [low, high], before, step),
             Float::Resize { from, dst, low, high } => self.resize(k, from, dst, [low, high], before, step),
             Float::Vector { op, dst, src } => self.vector(k, op, dst, src, before, step),
             Float::Shift { op, lane, dst, count } => self.shift_by(k, (op, lane), dst, count),

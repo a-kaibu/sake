@@ -12,7 +12,7 @@ mod tests;
 use kome::Resource;
 use sake_winapi::args::{Flags, Handle, ProcessNumber};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::{Va, OrFault as _};
+use sake_winapi::guest::{Guest, OrFault as _, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::calls::{Walking, broken};
@@ -83,9 +83,12 @@ fn running(state: &dyn Taking) -> Result<Vec<Running>, Halt> {
 }
 
 /// 基底 `base` のイメージの見出しの SizeOfImage。
-fn image_size(state: &mut dyn Taking, base: Va) -> Result<u32, Halt> {
-    let [header] = state.guest().words::<1>(base.wrapping_add(PE_AT))?;
-    let [size] = state.guest().words::<1>(base.wrapping_add(header).wrapping_add(IMAGE_SIZE_AT))?;
+///
+/// # Errors
+/// 見出しを読めないとき。
+pub fn image_size(guest: &mut Guest<'_>, base: Va) -> Result<u32, Halt> {
+    let [header] = guest.words::<1>(base.wrapping_add(PE_AT))?;
+    let [size] = guest.words::<1>(base.wrapping_add(header).wrapping_add(IMAGE_SIZE_AT))?;
     Ok(size)
 }
 
@@ -93,7 +96,7 @@ fn image_size(state: &mut dyn Taking, base: Va) -> Result<u32, Halt> {
 fn loaded(state: &mut dyn Taking) -> Result<Vec<Loaded>, Halt> {
     let mut modules = Vec::new();
     for base in state.bases()? {
-        let size = image_size(state, Va::new(base)).or_fault()?.map_err(|_| broken("モジュールの見出しを読めない"))?;
+        let size = image_size(&mut state.guest(), Va::new(base)).or_fault()?.map_err(|_| broken("モジュールの見出しを読めない"))?;
         let (path, usage) = state.module(base).ok_or(Halt::Refused(Kernel32Case::ModulePathUnmeasured.into()))?;
         modules.push(Loaded { base, size, path: path.to_vec(), usage });
     }

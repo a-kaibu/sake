@@ -4,9 +4,13 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
+use sake_user32_core::template::ItemClass;
 
 use crate::class::{class_key, class_name};
 use crate::{Encoding, User};
+
+/// ComboBox のクラスの大文字の名前。
+const COMBO_KEY: &[u8] = b"COMBOBOX";
 
 /// 子に作るクラスの名前 `name` が、ゲストのクラスに無いシステムのクラスなら、大文字にしたその名前。
 ///
@@ -41,6 +45,7 @@ pub(super) fn wide_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result
         Ok(system) if system.as_deref() == Some(crate::inherited::tab::CLASS_KEY) && crate::needs::comctl32_loaded(ctx) => {
             crate::inherited::tab::create_window(ctx, Encoding::Wide, args)
         }
+        Ok(system) if system.as_deref() == Some(COMBO_KEY) => crate::control::child::create_child(ctx, Encoding::Wide, args, &ItemClass::ComboBox),
         Ok(_) => crate::child::create(ctx, Encoding::Wide, args),
         Err(reply) => Ok(reply),
     }

@@ -1,5 +1,6 @@
 //! 名前の引数の読み取りの性質。
 
+use sake_winapi::args::Wide;
 use proptest::prelude::*;
 use sake_winapi::guest::Va;
 
@@ -27,7 +28,7 @@ proptest! {
             bytes.resize(16, 0);
             let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|chunk| u32::from_le_bytes(*chunk)).collect();
             let mut memory = memory_at(AT, &words);
-            let found = class_name::<true>(&mut guest_of(&mut memory), Va::new(AT));
+            let found = class_name::<Wide>(&mut guest_of(&mut memory), Va::new(AT));
             prop_assert_eq!(found.ok(), plain.then(|| Ok(text.clone().into_bytes())));
         }
     }

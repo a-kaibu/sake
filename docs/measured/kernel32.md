@@ -1185,3 +1185,12 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 - `SetConsoleTitle` の NULL は FALSE と ERROR_INVALID_ACCESS (12)。長さ 69999 の題名も受ける。成功は最後のエラーを変えない。
 - `QueryProcessCycleTime` は `SET_INFORMATION` だけのハンドルを ERROR_ACCESS_DENIED にする。NULL の出力先はアクセス違反。
 - `GetSystemTimeAdjustment` の間隔は 156250 で、調整は間隔の近く。
+
+## コンソールの入力と付け外し (guest/concalls.c)
+
+- コンソールでないハンドルへの `ReadConsoleInput` は `ReadConsole` と同じ断り方で、`PeekConsoleInput`・`WriteConsoleInput`・`FillConsoleOutput*`・カーソルの関数は ERROR_INVALID_HANDLE。
+- 断っても、読みと覗きは読んだ数に 0 を書き、`FillConsoleOutput*` は書いた数に長さ (NULL のハンドルは 0) を書く。
+- `AllocConsole` は付いていれば ERROR_ACCESS_DENIED。新しいコンソールの題名は実行ファイルのパスで、成功の最後のエラーは ERROR_SEM_NOT_FOUND。
+- `FreeConsole` はいつも TRUE で、外したときだけ最後のエラーが ERROR_INVALID_HANDLE。
+- `AttachConsole` は付いていれば ERROR_ACCESS_DENIED、コンソールの無いプロセスは ERROR_INVALID_HANDLE、無いプロセスは ERROR_INVALID_PARAMETER。
+- 付け外しでパイプの標準ハンドルは変わらない。

@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod tests;
 
+use crate::dialog::walk::Way;
+
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_DISABLED。
@@ -53,15 +55,6 @@ pub enum Start {
     Listed(usize),
     /// ダイアログの子孫で、並びに無いもの (中を並べた親や、隠れた親の中の子)。
     Unlisted,
-}
-
-/// 進む向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Way {
-    /// 次へ。
-    Next,
-    /// 前へ。
-    Previous,
 }
 
 /// 答え。

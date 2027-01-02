@@ -3,23 +3,12 @@
 //! 装置が持つのは行き先の番号だけで、中身 ([`Feed`]) はここにある。出来事の通し番号は全ての装置で一つ。
 
 use kome::{ObjectId, ProcessId, ThreadId};
-use sake_input_core::dinput::queue::{Arrival, Feed, Stamp};
+use sake_input_core::dinput::queue::{Arrival, Feed, Listener, Stamp};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use super::Hwnd;
 use crate::Point;
-
-/// 行き先の装置の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Listener {
-    /// キーボード。
-    Keyboard,
-    /// dinput.dll のマウス。SendInput の絶対の位置の移動も画素の動きで受ける。
-    ClassicMouse,
-    /// dinput8.dll のマウス。SendInput の絶対の位置の移動は位置の差で受ける。
-    Mouse,
-}
 
 /// 状態が変わったときと取得を失ったときに立てるイベント (SetEventNotification)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

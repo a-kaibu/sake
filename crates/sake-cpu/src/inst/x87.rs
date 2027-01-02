@@ -3,7 +3,7 @@
 //! レジスタの番号 `i` は、スタックの先頭 ST(0) からの相対 (ST(i))。物理的なレジスタは
 //! [`crate::fpu::Fpu`] がスタックの先頭 (TOP) から引く。
 
-use sake_isa::Fraction;
+use sake_isa::{Fraction, QuietNan};
 use crate::f80::{Function, Math};
 use crate::inst::MemRef;
 use crate::state::RegBits;
@@ -56,7 +56,7 @@ pub enum X87 {
         /// 下ろす回数 (0 から 2)。
         pops: PopCount,
         /// 静かな NaN を許す (FUCOM)。
-        unordered: bool,
+        quiet: QuietNan,
     },
     /// FCOMI・FCOMIP・FUCOMI・FUCOMIP: ST(0) と ST(i) を比べて ZF・PF・CF を書く。
     CompareFlags {
@@ -65,7 +65,7 @@ pub enum X87 {
         /// 下ろす。
         pop: bool,
         /// 静かな NaN を許す。
-        unordered: bool,
+        quiet: QuietNan,
     },
     /// FTST: ST(0) と 0 を比べる。
     Test,
