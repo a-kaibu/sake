@@ -50,7 +50,13 @@ pub fn changed(before: &[u32], after: &[u32]) -> Vec<Stale> {
             Ok(first) => Stale::From(first),
         }];
     }
-    (0u32..).zip(before.iter().zip(after)).filter(|(_, (was, is))| was != is).map(|(item, _)| Stale::Row(item)).collect()
+    let mut rows = Vec::new();
+    for (item, (was, is)) in (0u32..).zip(before.iter().zip(after)) {
+        if was != is {
+            rows.push(Stale::Row(item));
+        }
+    }
+    rows
 }
 
 impl ListView {
