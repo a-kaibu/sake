@@ -22,16 +22,10 @@ pub fn area(figure: &Figure, world: Matrix) -> Option<Real> {
     if filled.next().is_some() {
         return None;
     }
-    let found = match (outline.kind, contour.pieces.as_slice()) {
-        (Kind::Rectangle([left, top, right, bottom]), _) => ((right - left) * (bottom - top)).abs() * determinant(world).abs(),
-        (Kind::Path, [] | [Piece::Line(_)]) => Real::ZERO,
-        (Kind::Path, &[Piece::Line(second), Piece::Line(third)]) => {
-            let [x, y] = moved(world, contour.start);
-            let (to, on) = (moved(world, second), moved(world, third));
-            let ([ax, ay], [bx, by]) = ([to[0] - x, to[1] - y], [on[0] - x, on[1] - y]);
-            (ax * by - ay * bx).abs() * Real::HALF
-        }
-        (Kind::Path | Kind::Round(..) | Kind::Segment, _) => return None,
+    let found = match outline.kind {
+        Kind::Rectangle([left, top, right, bottom]) => ((right - left) * (bottom - top)).abs() * determinant(world).abs(),
+        Kind::Path => spanned(contour, world)?,
+        Kind::Round(..) | Kind::Segment => return None,
     };
     found.is_finite().then_some(found)
 }
@@ -53,6 +47,24 @@ pub fn length(figure: &Figure, world: Matrix) -> Option<Real> {
         }
     }
     sum.is_finite().then_some(sum)
+}
+
+/// 二本までの直線の道の、移した点が囲む面積。
+fn spanned(contour: &Contour, world: Matrix) -> Option<Real> {
+    let mut ends = Vec::new();
+    for piece in &contour.pieces {
+        let Piece::Line(to) = *piece else { return None };
+        ends.push(moved(world, to));
+    }
+    let [x, y] = moved(world, contour.start);
+    match (ends.first(), ends.get(1), ends.len()) {
+        (_, _, 0 | 1) => Some(Real::ZERO),
+        (Some(&[across, down]), Some(&[right, low]), 2) => {
+            let ([ax, ay], [bx, by]) = ([across - x, down - y], [right - x, low - y]);
+            Some((ax * by - ay * bx).abs() * Real::HALF)
+        }
+        _ => None,
+    }
 }
 
 /// 和 `sum` に、輪郭 `contour` の移した線の長さを順に足す。
