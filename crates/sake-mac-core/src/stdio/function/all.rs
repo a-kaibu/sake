@@ -1,10 +1,10 @@
 //! 全ての呼び出しの表。
 
-use super::{Locking, Zone, Function, Spawning, Unwind};
+use super::{Locking, Zone, Function, Spawning, Unwind, Codec};
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 185] = [
+    pub const ALL: [Function; 196] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -190,5 +190,16 @@ impl Function {
         Function::Spawning(Spawning::BeforeFork),
         Function::Spawning(Spawning::AfterForkParent),
         Function::Spawning(Spawning::AfterForkChild),
+        Function::Codec(Codec::ZlibVersion),
+        Function::Codec(Codec::Crc32),
+        Function::Codec(Codec::InflateInit),
+        Function::Codec(Codec::Inflate),
+        Function::Codec(Codec::InflateEnd),
+        Function::Codec(Codec::DeflateInit),
+        Function::Codec(Codec::Deflate),
+        Function::Codec(Codec::DeflateEnd),
+        Function::Codec(Codec::IconvOpen),
+        Function::Codec(Codec::Iconv),
+        Function::Codec(Codec::IconvClose),
     ];
 }

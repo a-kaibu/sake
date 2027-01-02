@@ -789,7 +789,7 @@ process_globals = []
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
-dependencies = ["sake-num", "sake-geom", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-mac-unwind", "sake-net-core", "sake-macho", "sake-mem", "sake-nib", "sake-process", "sake-x64", "sake-ordered", "sake-scene"]
+dependencies = ["sake-num", "sake-geom", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-mac-unwind", "sake-net-core", "sake-macho", "sake-mem", "sake-nib", "sake-process", "sake-x64", "sake-ordered", "sake-scene", "sake-zlib", "zlib-rs"]
 unsafe = false
 host_io = ["tests/messaging.rs"]
 io_paths = []
@@ -1651,6 +1651,17 @@ about = "XInput の関数の処理。ゲストの実行には触れない"
 dependencies = ["flux-rs", "kome", "sake-save", "sake-winapi"]
 optional = ["proptest", "sake-ordered"]
 unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-zlib]
+about = "zlib の inflate を、zlib と同じ欄まで見せる安全な包み。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["libz-rs-sys", "sake-num"]
+optional = ["proptest", "zlib-rs"]
+unsafe = true
 host_io = []
 io_paths = []
 real_time = []
