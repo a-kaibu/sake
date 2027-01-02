@@ -84,6 +84,6 @@ fn a_detached_root_is_remembered_until_buried() {
         mounts.doom(attached.id, attached.root);
     }
     assert_eq!((mounts.covered(root), mounts.is_root(root)), (None, true));
-    mounts.buried(NodeId(100));
+    mounts.buried(id);
     assert!(!mounts.is_root(root));
 }

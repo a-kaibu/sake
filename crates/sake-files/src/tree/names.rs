@@ -4,6 +4,7 @@ use crate::tree::Origin;
 use crate::name::Name;
 use crate::tree::{Collected, NodeId, Tree};
 use crate::tree::mounts::Spot;
+use crate::tree::node::Body;
 use crate::{Answer, Failure, Reading, Refusal};
 
 /// 名前と、それが根の下にあるか。
@@ -139,8 +140,17 @@ impl Tree {
             if self.mounts.is_root(at) {
                 break;
             }
-            let parent = self.own_directory(at.node)?.parent;
-            let name = self.directory(parent)?.name_of(at.node).or(self.directory(at.node)?.lost.as_ref().filter(|_| lost));
+            let (parent, name) = match &self.node(at.node)?.body {
+                Body::Directory(directory) => {
+                    let named = self.directory(directory.parent)?.name_of(at.node).or(directory.lost.as_ref().filter(|_| lost));
+                    (directory.parent, named.cloned())
+                }
+                // (ファイルを繋いだ所は、繋いだ先がファイル)
+                Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => match self.holder(at.node)? {
+                    Some(held) => held,
+                    None => return Err(Refusal::NoEntry.into()),
+                },
+            };
             names.push(name.ok_or(Failure::Refused(Refusal::NoEntry))?);
             at = at.at(parent);
         }

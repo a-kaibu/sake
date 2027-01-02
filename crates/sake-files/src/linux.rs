@@ -38,6 +38,9 @@ impl<S: Store> Files<S> {
             return Err(if directory { Refusal::IsDirectory } else { Refusal::NotDirectory }.into());
         }
         self.tree.removable(found.parent.node, id.node, self.own)?;
+        if !directory && self.tree.is_mount_point(found.parent, id)? {
+            return Err(Refusal::Busy.into());
+        }
         if directory { Err(Refusal::IsDirectory.into()) } else { Ok((found.parent.node, name)) }
     }
 
