@@ -16337,6 +16337,7 @@ codepage = 1252
 [[guest]]
 name = "copyimage"
 about = "CopyImage でビットマップを写すゲスト (`guest/copyimage.c`)。"
+behaviors = "none"
 golden = true
 exit = 42
 codepage = 1252
