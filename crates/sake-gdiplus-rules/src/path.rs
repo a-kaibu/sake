@@ -214,7 +214,7 @@ impl Path {
     ///
     /// # 契約
     /// - 後: 幅か高さが [`THIN`] 以下なら変わらない (NaN は足す)。他は左上・右上・右下・左下の多角形 ([`Path::add_polygon`]) を足す @test(the_shapes_match_the_windows_grid)
-    #[flux_rs::spec(fn(&mut Self, [Real; 4]) -> Status)]
+    #[flux_rs::spec(fn(&mut Self, [Real; 4], Arithmetic) -> Status)]
     #[must_use]
     pub fn add_rectangle(&mut self, [x, y, width, height]: [Real; 4], arithmetic: Arithmetic) -> Status {
         if width.at_most(THIN) || height.at_most(THIN) {
