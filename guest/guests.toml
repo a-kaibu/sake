@@ -16078,6 +16078,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawcaption"
+about = "DrawFrameControl のキャプションのボタンを描くゲスト (`guest/drawcaption.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+codepage = 1252
+
+[[guest]]
 name = "drawmenu"
 about = "DrawFrameControl のメニューの印を描くゲスト (`guest/drawmenu.c`)。"
 golden = true
