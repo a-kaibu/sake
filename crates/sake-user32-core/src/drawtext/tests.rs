@@ -187,7 +187,7 @@ proptest! {
             let found = inked(&mut lines.iter().flat_map(|line| line.runs.iter()).flat_map(|run| run.letters.iter().copied()));
             let given = inked(&mut items.iter().filter_map(|item| match item {
                 Item::Letter { letter, .. } => Some(*letter),
-                Item::Break | Item::Tab | Item::Mark => None,
+                Item::Break | Item::Tab | Item::Mark | Item::Gap => None,
             }));
             prop_assert_eq!(found, given);
         }

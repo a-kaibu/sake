@@ -106,8 +106,6 @@ crate::word_args! {
     ImageList,
     /// ビットマップのハンドル (HBITMAP)。
     Hbitmap,
-    /// 領域のハンドル (HRGN)。
-    Hrgn,
     /// ブラシのハンドル (HBRUSH)。
     Hbrush,
     /// パレットのハンドル (HPALETTE)。

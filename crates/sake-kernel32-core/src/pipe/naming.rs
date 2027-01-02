@@ -5,6 +5,7 @@
 
 pub mod names;
 pub mod open;
+pub mod waits;
 
 #[cfg(test)]
 mod tests;

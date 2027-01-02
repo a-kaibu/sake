@@ -26,12 +26,14 @@ pub(super) struct Bitmap {
     pub(super) dots: [Real; 2],
     /// 装置の文脈で作ったビットマップの D2D1_BITMAP_OPTIONS。他の作り方は測っていないので `None`。
     pub(super) options: Option<u32>,
+    /// Map 中の画素を写した、呼んだプログラムのメモリの区画。
+    pub(super) mapped: Option<u32>,
 }
 
 impl Bitmap {
     /// 画素 `image` を持ち、一インチの点の数が `dots` のビットマップ。
     pub(super) fn plain(image: Image, dots: [Real; 2]) -> Bitmap {
-        Bitmap { image, scale: per_dip(dots), dots, options: None }
+        Bitmap { image, scale: per_dip(dots), dots, options: None, mapped: None }
     }
 }
 

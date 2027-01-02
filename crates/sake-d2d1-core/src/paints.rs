@@ -82,6 +82,9 @@ pub trait Painting: Targets + References + Lists {
     ///
     /// ビットマップでないか、測っていない使い方。
     fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case>;
+
+    /// 番地 `bitmap` が、描く源にできない CPU で読むビットマップか。
+    fn undrawable(&self, bitmap: u32) -> bool;
     /// `bitmap` が DXGI の面のビットマップで、描く前にその画素を読まなければならないか。描画先 `this` の描く先と同じ面は読まない。
     ///
     /// # Errors

@@ -107,7 +107,7 @@ pub(super) fn label_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Re
     Ok(Label { text: width, column, icon })
 }
 
-/// LVM_GETITEMRECT。無い項目の答えは測っていない。
+/// LVM_GETITEMRECT。番号が項目の数以上なら何も書かず FALSE (guest/listcolumns.golden)。番号 -1 の答えは測っていない。
 pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect: u32) -> Result<Reply, End> {
     let Ok([code, ..]) = ctx.read_or_raise::<[u32; 4]>(Va::new(rect))? else {
         return Err(unsupported(API, User32Case::UnreadableWritableMemory));
@@ -115,7 +115,10 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect
     let height = height_of(ctx.dll(), hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     unmoved(list)?;
-    if list.row(item).is_none() || list.columns.is_empty() {
+    if item != NONE && list.row(item).is_none() {
+        return Ok(Reply::Return(0));
+    }
+    if item == NONE || list.columns.is_empty() {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
     let mut widths = Vec::new();

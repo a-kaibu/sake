@@ -2,11 +2,28 @@
 
 use crate::Process;
 
+/// `/proc/sysvipc` の下の一覧の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ipc {
+    /// `msg`。
+    Messages,
+    /// `sem`。
+    Semaphores,
+    /// `shm`。
+    Segments,
+}
+
 /// `/proc` の、OS の層が内容を作るファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Told {
     /// プロセスのメモリの対応の並び (`/proc/<番号>/maps`)。
     Maps(Process),
+    /// `/proc/sysvipc` の下の一覧。
+    Listed(Ipc),
+    /// `/proc/vmstat`。
+    Paging,
+    /// `/proc/<番号>/statm`。
+    Sizes(Process),
     /// プロセスの引数の並び (`/proc/<番号>/cmdline`)。読むたびに今のメモリから作る。
     Arguments(Process),
     /// プロセスの名前 (`/proc/<番号>/comm`)。先頭から読むときに作る。そのプロセス自身が書くと名前が替わる。
@@ -86,6 +103,10 @@ pub enum Fixed {
     Release,
     /// 一つのプロセスの持てる補助のグループの数 (`/proc/sys/kernel/ngroups_max`)。
     GroupLimit,
+    /// `/proc/<番号>/cgroup`。制御グループの根に居る。
+    ControlGroups,
+    /// `/proc/sys/kernel/pid_max`。
+    MostProcesses,
     /// inotify の列に積める知らせの数 (`/proc/sys/fs/inotify/max_queued_events`)。
     MostEvents,
     /// inotify の記述子の数の上限 (`max_user_instances`)。
