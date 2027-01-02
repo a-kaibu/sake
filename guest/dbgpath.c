@@ -110,6 +110,11 @@ static void sized(DWORD length) {
     put("\r\n");
 }
 
+static void cleaned(const char *label) {
+    SetLastError(0xdeadbeef);
+    answered(label, (DWORD)SymCleanup(GetCurrentProcess()));
+}
+
 static void initialized(const char *label, const char *path) {
     HANDLE process = GetCurrentProcess();
     SetLastError(0xdeadbeef);
@@ -167,6 +172,29 @@ void entry(void) {
     answered("initw.null", (DWORD)SymInitializeW(process, 0, FALSE));
     shown("wide.default");
     SymCleanup(process);
+    /* 二度始めたときの数え方と、道の置き換え。 */
+    while (SymCleanup(process)) {}
+    put("counted\r\n");
+    initialized("a.first", "C:\\first");
+    SetLastError(0xdeadbeef);
+    answered("w.second", (DWORD)SymInitializeW(process, two, FALSE));
+    shown("a.w");
+    initialized("a.third", "C:\\third");
+    shown("a.w.a");
+    cleaned("clean1");
+    shown("after1");
+    cleaned("clean2");
+    shown("after2");
+    cleaned("clean3");
+    cleaned("clean4");
+    SetLastError(0xdeadbeef);
+    answered("w.first", (DWORD)SymInitializeW(process, two, FALSE));
+    initialized("a.second", "C:\\second");
+    shown("w.a");
+    cleaned("w.clean1");
+    shown("w.after1");
+    cleaned("w.clean2");
+    sized(4);
     put("dbgpath: end\r\n");
     ExitProcess(42);
 }
