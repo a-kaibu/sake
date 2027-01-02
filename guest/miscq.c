@@ -12,6 +12,7 @@ typedef unsigned short WCHAR16;
 IMPORT BOOL WINAPI Wow64DisableWow64FsRedirection(void **old);
 IMPORT BOOL WINAPI Wow64RevertWow64FsRedirection(void *old);
 IMPORT BOOL WINAPI Wow64EnableWow64FsRedirection(BOOL enable);
+IMPORT BOOL WINAPI HeapSetInformation(HANDLE heap, DWORD class_, void *information, DWORD length);
 IMPORT BOOL WINAPI HeapQueryInformation(HANDLE heap, DWORD class_, void *information, DWORD length, DWORD *needed);
 IMPORT HANDLE WINAPI GetProcessHeap(void);
 IMPORT HANDLE WINAPI HeapCreate(DWORD options, DWORD initial, DWORD maximum);
@@ -111,6 +112,18 @@ static void heaps(void) {
     heap_query(5, GetProcessHeap(), 0, 0, 1);
     heap_query(6, GetProcessHeap(), 0, 2, 1);
     heap_query(7, GetProcessHeap(), 0, 4, 0);
+    {
+        HANDLE made[3] = {own, serial, fixed};
+        DWORD two = 2, i;
+        for (i = 0; i < 3; i++) {
+            BOOL got;
+            SetLastError(MARK);
+            got = HeapSetInformation(made[i], 0, &two, 4);
+            head("lfh", i, (DWORD)got);
+            end();
+            heap_query(8 + i, made[i], 0, 4, 1);
+        }
+    }
 }
 
 static void restart(void) {
@@ -190,7 +203,13 @@ static void queries(void) {
         name[0] = 0x55;
         got = GetComputerNameExA(i, name, &size);
         head("computer", i, (DWORD)got);
-        field("size", size);
+        {
+            DWORD n = 0;
+            while (got && n < 63 && name[n] != 0) {
+                n++;
+            }
+            field("counted", got && n == size);
+        }
         field("empty", name[0] == 0);
         end();
     }
