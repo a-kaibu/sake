@@ -2,9 +2,9 @@
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Attachment, Counts, MountList, MountedUnder, Mounted, Path};
+use sake_files::{AttachedVolume, Attachment, BuiltPart, Counts, Holder, MountList, Mounted, Path};
 use sake_guestmem::region::Region;
-use sake_linux_core::volume::{self, Mount, Record, Volume};
+use sake_linux_core::volume::{self, Mount, Record, Unlisted, Volume};
 
 use crate::abi::Abi;
 use crate::calls::files::{AT_CURRENT, failure, start};
@@ -29,6 +29,17 @@ pub(crate) const fn mount(mounted: Mounted) -> Mount {
     }
 }
 
+/// 開いたものを持つ繋ぎの、`fdinfo` の番号。
+pub(crate) const fn mount_number(holder: Holder) -> u32 {
+    match holder {
+        Holder::Listed(id) => volume::listed_number(id),
+        Holder::Pipes => Unlisted::Pipes.number(),
+        Holder::Sockets => Unlisted::Sockets.number(),
+        Holder::Anonymous => Unlisted::Anonymous.number(),
+        Holder::Namespaces => Unlisted::Namespaces.number(),
+    }
+}
+
 /// ファイルの層の大きさを、欄に書く値にする。
 const fn measured(counts: Counts) -> Volume {
     let Counts { mounted, blocks, free, files, free_files } = counts;
@@ -47,12 +58,23 @@ pub(crate) fn listed(list: MountList, root: Counts, attached: &[Attachment]) -> 
 
 /// ファイルの層の繋ぎを、並びの一行にする。
 fn added(attachment: &Attachment) -> volume::Added<'_> {
-    let Attachment { under, point, instance, source, flags, mode, owner } = attachment;
-    let parent = match *under {
-        MountedUnder::Attached(number) => volume::Parent::Added(number),
-        MountedUnder::Built(mounted) => volume::Parent::Built(mount(mounted)),
+    let &Attachment { id, under, ref point, volume: ref attached, ref root, flags } = attachment;
+    let contents = match *attached {
+        AttachedVolume::Temporary { instance, ref source, mode, owner } => volume::Contents::Temporary { instance, source, mode, user: owner.user, group: owner.group },
+        AttachedVolume::Built(part) => volume::Contents::Built(builtin(part)),
     };
-    volume::Added { parent, mount: Mount::Temporary(*instance), point, source, nosuid: flags.nosuid, nodev: flags.nodev, mode: *mode, user: owner.user, group: owner.group }
+    volume::Added { id, under, contents, root, point, nosuid: flags.nosuid, nodev: flags.nodev }
+}
+
+/// 起動のときからある所を繋いだものの行。
+const fn builtin(part: BuiltPart) -> volume::Builtin {
+    match part {
+        BuiltPart::Root => volume::Builtin::Root,
+        BuiltPart::System => volume::Builtin::System,
+        BuiltPart::Processes => volume::Builtin::Processes,
+        BuiltPart::Devices => volume::Builtin::Devices,
+        BuiltPart::Shared => volume::Builtin::Shared,
+    }
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {

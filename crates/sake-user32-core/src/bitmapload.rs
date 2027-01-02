@@ -8,6 +8,8 @@
 //!
 //! 系のビットマップ (hinst が NULL) は、実機の画素を持つものを呼ぶたびに新しく作る。
 
+use std::marker::PhantomData;
+use sake_winapi::encoding::Letters;
 use sake_core::end::{Broken, Case};
 use sake_gdi32_core::cases::Gdi32Case;
 use sake_gdi32_core::packed::{self, Header, Pixels};
@@ -87,9 +89,9 @@ fn refused(case: User32Case) -> Halt {
 }
 
 /// `LoadBitmapA`・`LoadBitmapW`。
-pub struct LoadBitmap<const WIDE: bool>;
+pub struct LoadBitmap<L>(PhantomData<L>);
 
-impl<const WIDE: bool> Operation for LoadBitmap<WIDE> {
+impl<L: Letters> Operation for LoadBitmap<L> {
     type Args = (Hinstance, Va);
     type State<'a> = Loading<'a>;
     type Ask = BitmapAsk;
@@ -99,7 +101,7 @@ impl<const WIDE: bool> Operation for LoadBitmap<WIDE> {
         if module.0 == 0 {
             return Ok(Step::Ask(BitmapAsk::System(name.get()), Next::Return));
         }
-        let key = name_at::<WIDE>(view.guest.reborrow(), name)?;
+        let key = name_at::<L>(view.guest.reborrow(), name)?;
         Ok(Step::Ask(BitmapAsk::Find { module: module.0, key }, Next::Read))
     }
 

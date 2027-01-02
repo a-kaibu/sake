@@ -1,3 +1,4 @@
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 
 use super::{Act, Stuck, Table, Todo, advance, key_steps, phase_steps};
@@ -8,8 +9,8 @@ use crate::listview::rows::{Column, Row};
 
 /// `count` 項目の一覧に段を進める。
 fn run(count: usize, act: Act, answer: u32) -> (Option<Result<Vec<Todo>, Stuck>>, Vec<Row>, Vec<Column>) {
-    let (mut rows, mut mark, mut top, mut columns, mut unicode) = (Row::blank(count), None, None, Vec::new(), false);
-    let table = Table { rows: &mut rows, mark: &mut mark, top: &mut top, columns: &mut columns, unicode: &mut unicode, single: false, head: 7 };
+    let (mut rows, mut mark, mut top, mut columns, mut encoding) = (Row::blank(count), None, None, Vec::new(), Encoding::Ansi);
+    let table = Table { rows: &mut rows, mark: &mut mark, top: &mut top, columns: &mut columns, encoding: &mut encoding, single: false, head: 7 };
     (advance(table, act, answer), rows, columns)
 }
 

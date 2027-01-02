@@ -2,7 +2,8 @@
 //!
 //! Windows 実機 guest/classlong.golden・classicon.golden。
 
-use sake_winapi::encoding::Encoding;
+use std::marker::PhantomData;
+use sake_winapi::encoding::Letters;
 use sake_winapi::args::{Hwnd, Index, WindowWord};
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
@@ -28,14 +29,14 @@ impl Ask for IconChange {
     type Reply = (u32, Option<WinError>);
 }
 
-/// `SetClassLongA` (`WIDE` が偽) と `SetClassLongW`。
+/// `SetClassLongA` (`L` が [`Ansi`](sake_winapi::args::Ansi)) と `SetClassLongW`。
 ///
 /// # 契約
 /// - 拒む: [`value`] の拒む値の書き換え、名前の文字列のメニュー、1024 を超えるウィンドウの追加のバイト数、今か新しい様式に [`crate::classes::STYLES_WITHOUT_DC`] と `CS_PARENTDC` の他の印があるか `CS_PARENTDC` を付け外すもの、システムのクラスの小さいアイコンは止まる
 /// - 後: 前の値を返して替え、最後のエラーは変えない (アイコンは DLL に尋ねた答え)。`GCL_CBCLSEXTRA` と `GCW_ATOM` は `ERROR_INVALID_PARAMETER`、名前の無い番号・追加のバイトに収まらない位置・`Outside` は `ERROR_INVALID_INDEX`、デスクトップは `ERROR_ACCESS_DENIED`、無いウィンドウは `ERROR_INVALID_WINDOW_HANDLE` で 0 @test(a_set_class_long_returns_the_previous_value) @test(sake::guests classlong::the_default_host_matches_windows) @test(sake::guests classstyle::the_default_host_matches_windows)
-pub struct SetClassLong<const WIDE: bool>;
+pub struct SetClassLong<L>(PhantomData<L>);
 
-impl<const WIDE: bool> Operation for SetClassLong<WIDE> {
+impl<L: Letters> Operation for SetClassLong<L> {
     type Args = (Hwnd, Index, WindowWord);
     type State<'a> = View<'a>;
     type Ask = IconChange;
@@ -45,7 +46,7 @@ impl<const WIDE: bool> Operation for SetClassLong<WIDE> {
         if hwnd.0 == DESKTOP {
             return Ok(Step::Done(Answer::fail(WinError::ACCESS_DENIED, 0)));
         }
-        let encoding = if WIDE { Encoding::Wide } else { Encoding::Ansi };
+        let encoding = L::ENCODING;
         let field = field(index.0);
         let strays = view.strays;
         let Some((class, extra)) = view.class_of(hwnd)? else { return missing(&strays, hwnd, 0).map(Step::Done) };

@@ -1,5 +1,6 @@
 //! PSH_USEPSTARTPAGE の始めのページの番号を、開く前に揃ったページの題名から決める。照らし合わせは [`startpage`]。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
 
@@ -13,16 +14,15 @@ use crate::sheet::startpage::{self, Text};
 const LIMIT: usize = 4096;
 
 /// 番地 `at` の題名。番号 (0x10000 未満) と、上限までに終わらない文字列は扱わない。
-fn text(state: &mut Sheets<'_>, at: u32, wide: bool) -> Result<Text, Halt> {
+fn text(state: &mut Sheets<'_>, at: u32, encoding: Encoding) -> Result<Text, Halt> {
     if at <= 0xFFFF {
         return Err(refused(Comctl32Case::SheetShape));
     }
-    let units = if wide {
-        state.guest.wide_string(Va::new(at), LIMIT)?
-    } else {
-        state.guest.c_string(Va::new(at), LIMIT)?.map(|bytes| bytes.into_iter().map(u16::from).collect())
+    let units = match encoding {
+        Encoding::Wide => state.guest.wide_string(Va::new(at), LIMIT)?,
+        Encoding::Ansi => state.guest.c_string(Va::new(at), LIMIT)?.map(|bytes| bytes.into_iter().map(u16::from).collect()),
     };
-    Ok(Text { units: units.ok_or_else(|| refused(Comctl32Case::SheetShape))?, wide })
+    Ok(Text { units: units.ok_or_else(|| refused(Comctl32Case::SheetShape))?, encoding })
 }
 
 /// シートの始めのページの番号。PSH_USEPSTARTPAGE でなければ nStartPage、あれば pStartPage の名前の題名のページ (NULL は初めのページ)。
@@ -37,14 +37,14 @@ pub(super) fn index(state: &mut Sheets<'_>, given: Given, block: u32) -> Result<
     if given.start == 0 {
         return Ok(0);
     }
-    let name = text(state, given.start, given.wide)?;
+    let name = text(state, given.start, given.encoding)?;
     let all = handles(&mut state.guest, given.list, given.pages)?;
     let mut titles = Vec::new();
     for page in 0..given.pages {
         let (copy, _) = paging::page_at(state, &all, page)?;
         let [template, _] = paging::found(state, block, page)?;
-        let (at, wide) = paging::title_of(state, given.wide, copy, template)?;
-        titles.push(text(state, at, wide)?);
+        let (at, encoding) = paging::title_of(state, given.encoding, copy, template)?;
+        titles.push(text(state, at, encoding)?);
     }
     startpage::chosen(&name, &titles).ok_or_else(|| refused(Comctl32Case::SheetShape))
 }

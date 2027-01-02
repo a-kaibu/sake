@@ -12,25 +12,21 @@ pub const FAMILIES: [Family; 4] = [Family::Arial, Family::Helvetica, Family::Men
 /// 書体の一覧の長さの上限。
 const MOST_FACES: usize = 6;
 
-const fn face(family: Family, bold: bool, italic: bool) -> Face {
-    Face { family, bold, italic }
-}
-
 /// 斜体、太字の順の四つの書体。
 const fn four(family: Family) -> [Face; 4] {
-    [face(family, false, false), face(family, false, true), face(family, true, false), face(family, true, true)]
+    [Face::regular(family), Face::regular(family).slanted(), Face::regular(family).bolder(), Face::regular(family).bolder().slanted()]
 }
 
 const ARIAL: [Face; 4] = four(Family::Arial);
 const MENLO: [Face; 4] = four(Family::Menlo);
 const TIMES: [Face; 4] = four(Family::Times);
 const HELVETICA: [Face; MOST_FACES] = [
-    face(Family::Helvetica, false, false),
-    face(Family::Helvetica, false, true),
-    face(Family::HelveticaLight, false, false),
-    face(Family::HelveticaLight, false, true),
-    face(Family::Helvetica, true, false),
-    face(Family::Helvetica, true, true),
+    Face::regular(Family::Helvetica),
+    Face::regular(Family::Helvetica).slanted(),
+    Face::regular(Family::HelveticaLight),
+    Face::regular(Family::HelveticaLight).slanted(),
+    Face::regular(Family::Helvetica).bolder(),
+    Face::regular(Family::Helvetica).bolder().slanted(),
 ];
 
 /// 家族 `family` の書体の一覧。一覧に無い家族は空。

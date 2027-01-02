@@ -84,3 +84,24 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn the_limits_are_listed_in_columns(resource in 0_u32..16, soft: u64, extra: u64) {
+        let mut limits = Limits::default();
+        let wanted = Limit { soft: soft.min(soft.saturating_add(extra)), hard: soft.saturating_add(extra) };
+        let changed = limits.set(resource, wanted, true).is_ok();
+        let text = String::from_utf8(limits.listed()).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        prop_assert_eq!(lines.len(), 17);
+        let read = |field: &str| if field.trim() == "unlimited" { UNLIMITED } else { field.trim().parse().unwrap() };
+        for (number, line) in (0_u32..).zip(&lines[1..]) {
+            let limit = limits.get(number).unwrap();
+            prop_assert_eq!(read(&line[26..46]), limit.soft);
+            prop_assert_eq!(read(&line[47..67]), limit.hard);
+        }
+        if changed {
+            prop_assert_eq!(limits.get(resource), Some(wanted));
+        }
+    }
+}

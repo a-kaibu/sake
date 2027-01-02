@@ -2,7 +2,8 @@
 //!
 //! Windows 実機 guest/sendtimeout.golden。
 
-use sake_winapi::encoding::Encoding;
+use std::marker::PhantomData;
+use sake_winapi::encoding::Letters;
 use sake_winapi::args::{Flags, Hwnd, Lresult, MessageNumber, Millis};
 use sake_winapi::portable::{MessageWparam, ProcedureLparam};
 use sake_winapi::error::WinError;
@@ -50,21 +51,21 @@ fn write(guest: &mut Guest<'_>, out: Va, value: u32) -> Result<(), Halt> {
     refuse_fault(guest.write_words(out, &[value]), User32Case::UnwritableSendResult)
 }
 
-/// `SendMessageTimeoutA` (`WIDE` が偽) と `SendMessageTimeoutW`。
+/// `SendMessageTimeoutA` (`L` が [`Ansi`](sake_winapi::args::Ansi)) と `SendMessageTimeoutW`。
 ///
 /// # 契約
 /// - 拒む: `HWND_BROADCAST`、知らない旗、別のスレッドのウィンドウ、既定の IME のウィンドウ、中身の変わるメッセージを文字種の違うウィンドウへ送るもの、書けない `out` は止まる
 /// - 後: 無いウィンドウは `out` に 0 を書き `ERROR_INVALID_WINDOW_HANDLE` で 0。他は手続きを呼び、答えを `out` に書いて TRUE。手続きの置いた最後のエラーは変えない @test(a_timeout_writes_the_result) @test(sake::guests sendtimeout::the_default_host_matches_windows)
-pub struct SendMessageTimeout<const WIDE: bool>;
+pub struct SendMessageTimeout<L>(PhantomData<L>);
 
-impl<const WIDE: bool> Operation for SendMessageTimeout<WIDE> {
+impl<L: Letters> Operation for SendMessageTimeout<L> {
     type Args = TimeoutArgs;
     type State<'a> = Timing<'a>;
     type Ask = Call;
     type Next = Va;
 
     fn start(mut view: Timing<'_>, (hwnd, message, wparam, lparam, flags, _, out): TimeoutArgs) -> Result<Step<Call, Va>, Halt> {
-        let (api, encoding) = if WIDE { ("SendMessageTimeoutW", Encoding::Wide) } else { ("SendMessageTimeoutA", Encoding::Ansi) };
+        let (api, encoding) = (L::ENCODING.pick("SendMessageTimeoutA", "SendMessageTimeoutW"), L::ENCODING);
         let state = &view.sending;
         if hwnd.0 == BROADCAST {
             return Err(refused(User32Case::Broadcast));

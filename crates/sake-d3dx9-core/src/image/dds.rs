@@ -1,6 +1,7 @@
 //! DDS。画素の形式の欄から D3DFORMAT を決め、全部の段と面の画素があるかを見る。
 
-use super::{FileFormat, Info, Resource, array, format};
+use crate::texture::Kind;
+use super::{FileFormat, Info, array, format};
 
 /// DDS_PIXELFORMAT の dwFlags。
 const ALPHA: u32 = 0x2;
@@ -131,13 +132,13 @@ pub(super) fn read(data: &[u8]) -> Option<Info> {
         if caps & FACES != FACES {
             return None;
         }
-        (Resource::Cube, 6)
+        (Kind::Cube, 6)
     } else if flags & DEPTH != 0 {
-        (Resource::Volume, 1)
+        (Kind::Volume, 1)
     } else {
-        (Resource::Texture, 1)
+        (Kind::Flat, 1)
     };
-    let depth = if resource == Resource::Volume { depth.max(1) } else { 1 };
+    let depth = if resource == Kind::Volume { depth.max(1) } else { 1 };
     let mips = mips.max(1);
     let palette = if matches!(layout, Layout::Indexed) { 1024 } else { 0 };
     let mut need = 128u64.saturating_add(palette);

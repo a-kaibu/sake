@@ -4,7 +4,7 @@ use super::*;
 
 impl<W: World> Run<'_, W> {
     /// セグメント `reg` の位置 `offset` から `len` バイトの線形番地 (命令の前のセグメントで決める)。
-    pub(super) const fn linear(&self, reg: SegReg, offset: u32, len: u32, touch: Touch) -> Result<u32, Stop> {
+    pub(super) const fn linear(&self, reg: SegReg, offset: u32, len: u32, touch: Access) -> Result<u32, Stop> {
         match self.old.segments.get(reg).linear(Reach { offset, len }, touch) {
             Some(linear) => Ok(linear),
             None => Err(Stop::Exception(violation(reg))),
@@ -14,14 +14,14 @@ impl<W: World> Run<'_, W> {
     /// 幅 `width` の値を読む。
     #[flux_rs::spec(fn(&mut Self, SegReg, offset: u32, Width) -> Result<u32, Stop>)]
     pub(super) fn load(&mut self, reg: SegReg, offset: u32, width: Width) -> Result<u32, Stop> {
-        let linear = self.linear(reg, offset, width.bytes(), Touch::Read)?;
+        let linear = self.linear(reg, offset, width.bytes(), Access::Read)?;
         load_value(self.world, width, linear).map_err(Stop::Memory)
     }
 
     /// 幅 `width` の値を書く。
     #[flux_rs::spec(fn(&mut Self, SegReg, offset: u32, Width, u32) -> Result<(), Stop>)]
     pub(super) fn store(&mut self, reg: SegReg, offset: u32, width: Width, value: u32) -> Result<(), Stop> {
-        let linear = self.linear(reg, offset, width.bytes(), Touch::Write)?;
+        let linear = self.linear(reg, offset, width.bytes(), Access::Write)?;
         let bytes = value.to_le_bytes();
         let data = match width {
             Width::W8 => &bytes[..1],

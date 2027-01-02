@@ -1,5 +1,6 @@
 //! DDEML の処理の性質。
 
+use sake_winapi::encoding::Encoding;
 use core::num::NonZeroU32;
 
 use kome::{InstanceId, ThreadId};
@@ -59,7 +60,7 @@ fn start(dde: &mut Dde, memory: &mut BTreeMap<u32, u8>) -> u32 {
 proptest! {
     #[test]
     fn a_string_keeps_its_handle_until_its_references_are_freed(text in "[a-zA-Z0-9]{1,40}", keeps in 0_usize..4) {
-        let strings = Strings { wide: false, page: CodePage::Western };
+        let strings = Strings { encoding: Encoding::Ansi, page: CodePage::Western };
         let mut dde = Dde::default();
         let mut memory = memory(&text);
         let id = start(&mut dde, &mut memory);
@@ -81,7 +82,7 @@ proptest! {
 
     #[test]
     fn a_query_copies_a_prefix_and_a_terminator(text in "[a-z]{1,30}", room in 2_u32..40) {
-        let strings = Strings { wide: false, page: CodePage::Western };
+        let strings = Strings { encoding: Encoding::Ansi, page: CodePage::Western };
         let mut dde = Dde::default();
         let mut memory = memory(&text);
         let id = start(&mut dde, &mut memory);
@@ -128,9 +129,9 @@ proptest! {
     }
 
     #[test]
-    fn only_the_three_code_pages_are_read(code in any::<u32>(), wide in any::<bool>()) {
-        let strings = Strings { wide, page: CodePage::Western };
-        let unicode = strings.unicode(code);
-        prop_assert_eq!(unicode.is_some(), matches!(code, 0 | 1004 | 1200));
+    fn only_the_three_code_pages_are_read(code in any::<u32>(), encoding in prop_oneof![Just(Encoding::Ansi), Just(Encoding::Wide)]) {
+        let strings = Strings { encoding, page: CodePage::Western };
+        let encoding = strings.encoding_of(code);
+        prop_assert_eq!(encoding.is_some(), matches!(code, 0 | 1004 | 1200));
     }
 }

@@ -1,6 +1,6 @@
 //! 一つの値の浮動小数点の命令の解読。
 
-use sake_isa::Sign;
+use sake_isa::{QuietNan, Sign};
 use super::{cond, reg, size};
 use crate::bits::{field, field5, flag, ones, wide, wide128};
 use crate::fp::{Extreme, Fixed, Precision, Rounding};
@@ -78,7 +78,7 @@ pub(super) const fn decode(word: u32) -> Option<Inst> {
         }
         1 => Float::ConditionalCompare {
             precision,
-            signal: flag(word, 4),
+            quiet: QuietNan::raises_if(flag(word, 4)),
             cond: cond(field(word, 12, 4)),
             rn,
             rm,
@@ -208,5 +208,5 @@ const fn compare(word: u32, precision: Precision) -> Option<Inst> {
         return None;
     }
     let rm = if zero { None } else { Some(vreg(word, 16)) };
-    Some(Inst::Float(Float::Compare { precision, signal: flag(word, 4), rn: vreg(word, 5), rm }))
+    Some(Inst::Float(Float::Compare { precision, quiet: QuietNan::raises_if(flag(word, 4)), rn: vreg(word, 5), rm }))
 }

@@ -6,6 +6,8 @@ mod compositions;
 mod dwfall;
 #[path = "build/dwfonts.rs"]
 mod dwfonts;
+#[path = "build/dwbidi.rs"]
+mod dwbidi;
 #[path = "build/dwgdi.rs"]
 mod dwgdi;
 #[path = "build/dwscripts.rs"]
@@ -75,6 +77,8 @@ fn main() -> Done {
     dwfall_table(&guest, &out)?;
     dwgdi_table(&guest, &out)?;
     dwscript_table(&guest, &out)?;
+    emit(&out, &guest.join("ucd/BidiClass.txt"), "bidi_class_table.rs", dwbidi::classes)?;
+    emit(&out, &guest.join("ucd/BidiBrackets.txt"), "bidi_bracket_table.rs", dwbidi::brackets)?;
     for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
         let golden = format!("dwjustset.{extension}");
         let stretches = of(&golden, stretch::generate(&read(&guest.join(&golden))?))?;

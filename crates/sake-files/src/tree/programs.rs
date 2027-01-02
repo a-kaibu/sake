@@ -9,6 +9,7 @@ use crate::processes::Process;
 use crate::program::Program;
 use crate::tree::{Body, NewBody, NodeId, OPEN_DIRECTORY, Origin, Tree};
 use crate::tree::descriptors::place_of_descriptor;
+use crate::tree::mounts::{Spot, first};
 use self::places::place_in_processes;
 
 /// `/proc` の列挙の中の名前一つ。
@@ -21,27 +22,28 @@ pub(crate) struct ProcessName {
 impl Tree {
     /// 権限を確かめずに、根からの名前 `path` のものを置く。途中に無いディレクトリは、`above` の持つ、誰でもたどれるものを作る。
     pub(crate) fn plant(&mut self, rules: &Rules, path: &[u8], body: NewBody, above: Identity, owner: Identity, mode: u16) -> Answer<Program> {
-        let mut rest = parts(rules, path)?;
-        let mut at = Tree::ROOT;
+        let (mut at, path) = self.entrance(path);
+        let mut rest = if path.is_empty() { Vec::new() } else { parts(rules, path)? };
         while let Some(Step { part, .. }) = rest.pop() {
             let name = match part {
                 Part::Here => continue,
                 Part::Up => {
-                    at = self.parent(at)?;
+                    at = self.parent_in(first(), at)?;
                     continue;
                 }
                 Part::Long => return Err(Refusal::TooLong.into()),
+                Part::Unusable => return Err(Refusal::IllegalSequence.into()),
                 Part::Named(name) => name,
             };
-            let there = self.directory(at)?.entry(&name);
+            let there = self.directory(at.node)?.entry(&name);
             at = match there {
                 Some(_) if rest.is_empty() => return Err(Refusal::Exists.into()),
-                Some(id) => id,
+                Some(id) => at.at(id),
                 None if rest.is_empty() => {
-                    let node = self.add((at, name.clone()), body, owner, mode)?;
-                    return Ok(Program { node, parent: at, name, gone: false });
+                    let node = self.add((at.node, name.clone()), body, owner, mode)?;
+                    return Ok(Program { node: at.at(node), parent: at, name, gone: false });
                 }
-                None => self.add((at, name), NewBody::Directory, above, OPEN_DIRECTORY)?,
+                None => at.at(self.add((at.node, name), NewBody::Directory, above, OPEN_DIRECTORY)?),
             };
         }
         Err(Refusal::Exists.into())
@@ -60,7 +62,7 @@ impl Tree {
             return Ok(false);
         }
         Ok(match &node.body {
-            Body::Directory(directory) => directory.parent == Tree::ROOT,
+            Body::Directory(directory) => directory.parent == id,
             Body::File | Body::Link(_) | Body::Magic(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) | Body::Namespace(_) => false,
         })
     }
@@ -148,14 +150,15 @@ impl Tree {
         Ok(self.node(id)?.origin == Origin::Shared)
     }
 
-    /// `id` が、今の名前空間で `parent` の下に繋いだ所の根か。
-    pub(crate) fn is_mount_point(&self, parent: NodeId, id: NodeId) -> Answer<bool> {
+    /// 今の名前空間で、`parent` の下の `id` が、繋いだ所のある名前か。
+    pub(crate) fn is_mount_point(&self, parent: Spot, id: Spot) -> Answer<bool> {
         self.is_mount_point_in(self.mounts.space_of(self.process), parent, id)
     }
 
-    /// `id` が、名前空間 `space` で `parent` の下に繋いだ所の根か。
-    pub(crate) fn is_mount_point_in(&self, space: u32, parent: NodeId, id: NodeId) -> Answer<bool> {
-        Ok(self.mounts.covered(space, id).is_some() || (self.is_shared(id)? && !self.is_shared(parent)?))
+    /// 名前空間 `space` で、`parent` の下の `id` が、繋いだ所のある名前か。引いた先が別の繋ぎか、別の繋ぎから繋いだ所がある。
+    pub(crate) fn is_mount_point_in(&self, space: u32, parent: Spot, id: Spot) -> Answer<bool> {
+        let covered = self.mounts.table(space).iter().any(|attached| attached.point.node == id.node);
+        Ok(id.mount != parent.mount || covered)
     }
 
     /// 今のスレッド。
@@ -178,31 +181,31 @@ impl Tree {
     /// # 契約
     /// - 拒む: もう終わっていれば `Refusal::NoEntry`
     /// - 後: 移った先 @test(processes_behave_like_linux)
-    pub(crate) fn place(&self, process: Process) -> Answer<NodeId> {
+    pub(crate) fn place(&self, process: Process) -> Answer<Spot> {
         self.places.get(&process).copied().ok_or(Failure::Refused(Refusal::NoEntry))
     }
 
     /// 今のプロセスの今のディレクトリ。
-    pub(crate) fn current(&self) -> Answer<NodeId> {
+    pub(crate) fn current(&self) -> Answer<Spot> {
         self.places.get(&self.process).copied().ok_or(Failure::Broken("今のプロセスの居る所が無い"))
     }
 
     /// `process` の今のディレクトリを `place` にする。`None` なら、プロセスは終わっている。前の場所を使い終える。
-    pub(crate) fn stand(&mut self, process: Process, place: Option<NodeId>) -> Answer<Option<NodeId>> {
+    pub(crate) fn stand(&mut self, process: Process, place: Option<Spot>) -> Answer<Option<NodeId>> {
         let before = match place {
             Some(place) => {
-                self.hold(place);
+                self.hold(place.node);
                 self.places.insert(process, place)
             }
             None => self.places.remove(&process),
         };
         let Some(before) = before else { return Ok(None) };
-        self.release(before)
+        self.release(before.node)
     }
 
     /// プロセスの居る所。
-    pub(crate) fn places(&self) -> Vec<NodeId> {
-        let mut places: Vec<NodeId> = self.roots().collect();
+    pub(crate) fn places(&self) -> Vec<Spot> {
+        let mut places: Vec<Spot> = self.roots().collect();
         for place in self.places.values() {
             places.push(*place);
         }
@@ -216,7 +219,7 @@ impl Tree {
 
     /// どれかのプロセスの動かしているプログラムのファイルか。
     pub(crate) fn runs(&self, id: NodeId) -> bool {
-        self.programs.values().any(|program| program.node == id)
+        self.programs.values().any(|program| program.node.node == id)
     }
 
     /// 動いているプログラムの使っているもの。
@@ -232,15 +235,15 @@ impl Tree {
     pub(crate) fn run(&mut self, process: Process, program: Option<Program>) -> Answer<Option<NodeId>> {
         let before = match program {
             Some(program) => {
-                self.hold(program.node);
-                self.hold(program.parent);
+                self.hold(program.node.node);
+                self.hold(program.parent.node);
                 self.programs.insert(process, program)
             }
             None => self.programs.remove(&process),
         };
         let Some(before) = before else { return Ok(None) };
-        self.release(before.parent)?;
-        self.release(before.node)
+        self.release(before.parent.node)?;
+        self.release(before.node.node)
     }
 
 }

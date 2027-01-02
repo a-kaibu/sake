@@ -15,6 +15,7 @@ pub mod calls;
 #[cfg(test)]
 mod tests;
 
+use sake_ordered::BTreeSet;
 use sake_save::Save;
 use sake_winapi::error::WinError;
 use sake_winapi::step::Answer;
@@ -28,6 +29,8 @@ pub(crate) const FIRST: u32 = 0x00F0_0008;
 const LONGEST_NAME: usize = 256;
 /// 昇格していない利用者に与えるアクセス。
 const GRANTED: u32 = 0x0002_0015;
+/// `READ_CONTROL`。
+const READ_CONTROL: u32 = 0x0002_0000;
 /// `MAXIMUM_ALLOWED`。
 const MAXIMUM: u32 = 0x0200_0000;
 /// `ACCESS_SYSTEM_SECURITY`。
@@ -35,6 +38,26 @@ const SYSTEM_SECURITY: u32 = 0x0100_0000;
 /// 汎用のアクセスと、マネージャーの持つアクセスへの写し。
 const GENERIC: [(u32, u32); 4] =
     [(0x8000_0000, 0x0002_0014), (0x4000_0000, 0x0002_0022), (0x2000_0000, 0x0002_0009), (0x1000_0000, 0x000F_003F)];
+
+/// 汎用のアクセスをマネージャーの持つアクセスに写し、`MAXIMUM_ALLOWED` を除いたもの。
+fn mapped(access: u32) -> u32 {
+    let mut wanted = access & !MAXIMUM;
+    for (generic, mapped) in GENERIC {
+        if wanted & generic != 0 {
+            wanted = (wanted & !generic) | mapped;
+        }
+    }
+    wanted
+}
+
+/// `access` で開いたマネージャーが、記述子を読めるか。
+///
+/// # 契約
+/// - 後: `READ_CONTROL` を含むか `MAXIMUM_ALLOWED` なら真 @test(prop_only_read_control_reads_the_descriptor)
+#[must_use]
+pub fn reads_descriptor(access: u32) -> bool {
+    access & MAXIMUM != 0 || mapped(access) & READ_CONTROL != 0
+}
 
 /// `OpenSCManager` の求めるアクセスを与えるか。
 ///
@@ -44,12 +67,7 @@ const GENERIC: [(u32, u32); 4] =
 /// # Errors
 /// 権限の無いアクセスと与えられないアクセスの両方。
 pub fn denial(access: u32) -> Result<Option<WinError>, ServiceCase> {
-    let mut wanted = access & !MAXIMUM;
-    for (generic, mapped) in GENERIC {
-        if wanted & generic != 0 {
-            wanted = (wanted & !generic) | mapped;
-        }
-    }
+    let wanted = mapped(access);
     let beyond = wanted & !(GRANTED | SYSTEM_SECURITY) != 0;
     match (wanted & SYSTEM_SECURITY != 0, beyond) {
         (true, true) => Err(ServiceCase::PrivilegeAndDenied),
@@ -100,6 +118,8 @@ pub fn open_error(bytes: &[u8], length: Option<usize>) -> Result<WinError, Servi
 pub struct Services {
     /// 閉じていないマネージャーのハンドル。
     pub managers: Opened,
+    /// 記述子を読めるアクセスで開いたマネージャー。
+    pub readers: BTreeSet<u32>,
     /// `StartServiceCtrlDispatcher` を呼んだか。
     dispatched: bool,
 }

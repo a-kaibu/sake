@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use sake_winapi::encoding::{Encoding, Letters};
 use sake_core::end::Case;
 use sake_num::Clamped as _;
 use sake_winapi::guest::{Guest, Va};
@@ -42,8 +43,8 @@ pub fn name(guest: &mut Guest<'_>, at: Va) -> Result<Result<Vec<u8>, u16>, Halt>
 /// # 契約
 /// - 拒む: W 版の ASCII でない名前と 256 語を超える名前
 /// - 後: A 版は [`name`] と同じ、W 版は ASCII の名前のバイトかアトム @test(a_wide_class_name_is_ascii)
-pub fn class_name<const WIDE: bool>(guest: &mut Guest<'_>, at: Va) -> Result<Result<Vec<u8>, u16>, Halt> {
-    if !WIDE || at.get() >> 16 == 0 {
+pub fn class_name<L: Letters>(guest: &mut Guest<'_>, at: Va) -> Result<Result<Vec<u8>, u16>, Halt> {
+    if L::ENCODING == Encoding::Ansi || at.get() >> 16 == 0 {
         return name(guest, at);
     }
     let units = guest.wide_string(at, NAME_LIMIT)?.ok_or(refused(User32Case::ClassNameOver256Words))?;

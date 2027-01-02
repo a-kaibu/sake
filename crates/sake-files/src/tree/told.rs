@@ -18,6 +18,8 @@ pub enum Ipc {
 pub enum Told {
     /// プロセスのメモリの対応の並び (`/proc/<番号>/maps`)。
     Maps(Process),
+    /// 対応ごとの量と旗 (`/proc/<番号>/smaps`)。
+    Smaps(Process),
     /// `/proc/locks`。
     Locks,
     /// `/proc/<番号>/fdinfo/<記述子>`。
@@ -32,6 +34,8 @@ pub enum Told {
     Paging,
     /// `/proc/<番号>/statm`。
     Sizes(Process),
+    /// `/proc/<番号>/limits`。
+    Limits(Process),
     /// プロセスの引数の並び (`/proc/<番号>/cmdline`)。読むたびに今のメモリから作る。
     Arguments(Process),
     /// プロセスの名前 (`/proc/<番号>/comm`)。先頭から読むときに作る。そのプロセス自身が書くと名前が替わる。

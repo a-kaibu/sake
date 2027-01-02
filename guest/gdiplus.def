@@ -485,3 +485,7 @@ GdipAddPathString@32
     GdipSetPenCompoundArray@12
     GdipGetPenCompoundCount@8
     GdipGetPenCompoundArray@12
+    GdipSetPenCustomStartCap@8
+    GdipSetPenCustomEndCap@8
+    GdipGetPenCustomStartCap@8
+    GdipGetPenCustomEndCap@8

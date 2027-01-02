@@ -2,11 +2,12 @@
 //!
 //! 見出しの 128 バイトの後に、面ごとに段が上から詰めて並ぶ。立体の段は奥行きの面が順に続き、キューブは面 0 から 5 が順に続く。
 
+use crate::texture::Kind;
 use sake_geom::Size;
 
 use super::{Bitmap, Unread};
 use crate::dxt::Codec;
-use crate::image::{FileFormat, Info, Resource};
+use crate::image::{FileFormat, Info};
 use crate::load::Format;
 
 /// 見出しのバイト数。
@@ -100,7 +101,7 @@ enum Depth {
 }
 
 fn read(data: &[u8], info: Info, Place { face, level }: Place, depth: Depth) -> Result<Bitmap, Unread> {
-    let faces = if info.resource == Resource::Cube { FACES } else { 1 };
+    let faces = if info.resource == Kind::Cube { FACES } else { 1 };
     if face >= faces {
         return Err(Unread::Broken);
     }
@@ -114,7 +115,7 @@ fn read(data: &[u8], info: Info, Place { face, level }: Place, depth: Depth) -> 
         Some(codec) => codec.level_bytes(Size { width: info.width, height: info.height }),
         None => u64::from(info.width).saturating_mul(u64::from(info.height)).saturating_mul(u64::from(format.bytes())),
     };
-    let slices = |info: Info| if info.resource == Resource::Volume { u64::from(info.depth) } else { 1 };
+    let slices = |info: Info| if info.resource == Kind::Volume { u64::from(info.depth) } else { 1 };
     let sized = |level: u32| below(info, level).map(|info| slice(info).saturating_mul(slices(info))).ok_or(Unread::Broken);
     let mut chain = 0u64;
     for each in 0..info.mips {

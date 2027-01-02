@@ -72,7 +72,7 @@ impl<S: Store> Files<S> {
     /// - 後: `/proc` は全て 0、他は置き場所の大きさと残り @test(files_match_linux)
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
     pub fn volume(&mut self, path: Path<'_>) -> Answer<Counts> {
-        let id = self.existing(path, Links::Follow)?;
+        let id = self.existing(path, Links::Follow)?.node;
         self.counted(id)
     }
 

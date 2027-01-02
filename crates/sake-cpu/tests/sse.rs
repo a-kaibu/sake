@@ -1,7 +1,7 @@
 //! SSE・SSE2 の計算の性質。整数の欄は広い整数で計算して欄の幅で割った余り、実数の欄はホストの浮動小数点と比べる。
 //! 全ての丸め方と例外の旗の値は checks/x86-oracle が実 CPU と比べる。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, QuietNan};
 use core::cmp::Ordering;
 
 use proptest::prelude::*;
@@ -122,11 +122,11 @@ proptest! {
         let answers = [x == y, x < y, x <= y, order.is_none(), x != y, !matches!(order, Some(Ordering::Less)), order.is_none_or(Ordering::is_gt), order.is_some()];
         for (predicate, holds) in Predicate::ALL.into_iter().zip(answers) {
             prop_assert_eq!(predicate.holds(order), holds, "{:?}", predicate);
-            prop_assert_eq!(predicate.signaling(), matches!(predicate.number(), 1 | 2 | 5 | 6));
+            prop_assert_eq!(predicate.quiet().raises(), matches!(predicate.number(), 1 | 2 | 5 | 6));
             let made = sse::float(Float::Compare(predicate), size, Operands { a, b }, Mode::NEAREST);
             let all = if size == Size::Single { 0xFFFF_FFFF } else { u64::MAX };
             prop_assert_eq!(made.bits, if holds { all } else { 0 });
-            let invalid = signals(size, a) || signals(size, b) || (order.is_none() && predicate.signaling());
+            let invalid = signals(size, a) || signals(size, b) || (order.is_none() && predicate.quiet().raises());
             prop_assert_eq!(made.raised.contains(Exceptions::INVALID), invalid);
         }
         // 旗へ書く比較: 順が無ければ ZF・PF・CF の全て、小さければ CF、等しければ ZF。
@@ -136,14 +136,14 @@ proptest! {
             Some(Ordering::Equal) => Flags::ZF,
             Some(Ordering::Greater) => 0,
         };
-        for signaling in [false, true] {
+        for quiet in [QuietNan::Passes, QuietNan::Raises] {
             let mut sse = Sse::INIT;
             sse.set_xmm(3, a.into());
-            let update = sse.compare_flags(size, signaling, 3, b.into());
+            let update = sse.compare_flags(size, quiet, 3, b.into());
             prop_assert_eq!(update.map(|update| (update.mask(), update.value())), Ok((Flags::STATUS, flags)));
             let mut control = Mxcsr::INIT;
-            prop_assert_eq!(control.compare_flags(size, signaling, Operands { a: a.into(), b: b.into() }).map(Update::value), Ok(flags));
-            let invalid = signals(size, a) || signals(size, b) || (signaling && order.is_none());
+            prop_assert_eq!(control.compare_flags(size, quiet, Operands { a: a.into(), b: b.into() }).map(Update::value), Ok(flags));
+            let invalid = signals(size, a) || signals(size, b) || (quiet.raises() && order.is_none());
             prop_assert_eq!(control.bits() & Exceptions::INVALID.bits() != 0, invalid);
             prop_assert_eq!(sse.mxcsr_bits(), control.bits());
         }

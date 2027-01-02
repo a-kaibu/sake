@@ -577,6 +577,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipgrd"
+about = "GDI+ の描く先を DC とウィンドウから作る関数と、設定、ワールド変換、入れ物、点の移し替えを確かめるゲスト (`guest/gdipgrd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipedge"
 about = "GDI+ の長方形の塗りの端を、位置と大きさ・長さの単位と倍率・縁の滑らかさの格子に通すゲスト (`guest/gdipedge.c`)。"
 golden = true
@@ -1276,6 +1282,20 @@ codepage = 1252
 [[guest]]
 name = "x64gdippca"
 about = "gdippca.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "gdipcua"
+about = "GDI+ のペンの矢じりの端"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipcua"
+about = "gdipcua.c の x64 版。"
 golden = true
 exit = 42
 machine = "x64"
@@ -2974,6 +2994,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64procgroups"
+about = "CPU の組と組の CPU の数を尋ねる x64 のゲスト (`guest/x64procgroups.c`、7-Zip)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "largepage"
 about = "大きいページの最小の大きさ (GetLargePageMinimum) のゲスト (`guest/largepage.c`、7-Zip)。"
 golden = true
@@ -3747,6 +3774,10 @@ name = "d3d11loop"
 about = "性能の契約の Direct3D 11 のゲスト (`guest/d3d11loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
+name = "d3d8loop"
+about = "性能の契約の Direct3D 8 のゲスト (`guest/d3d8loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
+
+[[guest]]
 name = "ddrawloop"
 about = "性能の契約の DirectDraw のゲスト (`guest/ddrawloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
@@ -4241,6 +4272,18 @@ codepage = 1252
 [[guest]]
 name = "profnames"
 about = "初期化ファイルの節の名前の一覧のゲスト (`guest/profnames.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "concalls"
+about = "コンソールの入力の関数と付け外しのゲスト (`guest/concalls.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "contitle"
+about = "コンソールの題名、サイクル数、時刻の調整のゲスト (`guest/contitle.c`)。"
 golden = true
 codepage = 1252
 
@@ -6488,6 +6531,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "combomake"
+about = "ダイアログの外で作る ComboBox を問うゲスト (`guest/combomake.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "comboex"
 about = "コモンコントロール版 5.82 の ComboBoxEx32 と ReBar の帯のゲスト (`guest/comboex.c`、7-Zip File Manager)。"
 golden = true
@@ -6608,6 +6657,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "flatinfo"
+about = "版 5.82 の平らなスクロールバーの GetScrollInfo などのゲスト (`guest/flatinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatinfo6"
+about = "コモンコントロール版 6 の平らなスクロールバーの GetScrollInfo などのゲスト (`guest/flatinfo6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "flatuninit"
 about = "コモンコントロール版 5.82 の UninitializeFlatSB のゲスト (`guest/flatuninit.c`)。"
 golden = true
@@ -6688,6 +6749,13 @@ golden = true
 name = "wasapiservice"
 about = "IAudioClient::GetService の時計と音量のゲスト (`guest/wasapiservice.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "recording"
+about = "録音の装置 (waveIn・midiIn) の無い機械のゲスト (`guest/recording.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -7926,6 +7994,14 @@ codepage = 1252
 name = "gdippadd"
 about = "GDI+ の道へ線・ベジエ・多角形・長方形を足す関数を測るゲスト (`guest/gdippadd.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipgrd"
+about = "gdipgrd.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -10962,6 +11038,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "wsasocket"
+about = "ws2_32 の WSASocketA・WSASocketW のゲスト (`guest/wsasocket.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsasocket"
+about = "x64 の ws2_32 の WSASocketA・WSASocketW のゲスト (`guest/x64wsasocket.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wsaevent"
 about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
 golden = true
@@ -11824,6 +11911,12 @@ exit = 42
 [[guest]]
 name = "d2dgeombox"
 about = "ID2D1Geometry::GetBounds の値のゲスト。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dcontains"
+about = "ID2D1Geometry::FillContainsPoint の答えのゲスト。"
 golden = true
 exit = 42
 
@@ -14715,6 +14808,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "dbgmods"
+about = "dbghelp のモジュールの列挙のゲスト (`guest/dbgmods.c`、ripgrep・Firefox)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgmods"
+about = "dbgmods の x64 版 (`guest/x64dbgmods.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "stackwalk"
 about = "dbghelp の StackWalk64 のゲスト (`guest/stackwalk.c`)。"
 golden = true
@@ -16881,8 +16989,23 @@ name = "x64power"
 about = "power を x64 で動かすゲスト (`guest/x64power.c`)。"
 golden = true
 exit = 42
-machine = "x64"
 codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "dwmget"
+about = "dwmapi の枠と合成の関数を読むゲスト (`guest/dwmget.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dwmget"
+about = "dwmget を x64 で動かすゲスト (`guest/x64dwmget.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "appask"
@@ -17967,6 +18090,12 @@ codepage = 1252
 [[guest]]
 name = "imageresload"
 about = "ImageList_LoadImageA と ImageList_LoadImageW を確かめるゲスト (`guest/imageresload.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecount"
+about = "ImageList_SetImageCount と ImageList_SetOverlayImage のゲスト (`guest/imagecount.c`)。"
 golden = true
 codepage = 1252
 
@@ -20168,6 +20297,11 @@ about = "整数の形のテクスチャを番地で読む (ld) と大きさの�
 golden = true
 
 [[guest]]
+name = "dxginoscreen"
+about = "画面の出力の無いアダプタの鎖の全画面の切り替えのゲスト (`guest/dxginoscreen.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -20488,6 +20622,36 @@ codepage = 1252
 [[guest]]
 name = "x64trayicon"
 about = "guest/trayicon.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "appmodel"
+about = "AppUserModelID の shell32 の関数のゲスト (`guest/appmodel.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64appmodel"
+about = "guest/appmodel.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "svcconfig"
+about = "サービスの設定と記述子の advapi32 の関数のゲスト (`guest/svcconfig.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64svcconfig"
+about = "guest/svcconfig.c の x64 版。"
 golden = true
 exit = 42
 codepage = 1252
@@ -21099,6 +21263,27 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dwbdi"
+about = "DirectWrite の文字の分析の、双方向の階層 (IDWriteTextAnalyzer::AnalyzeBidi)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwbdc"
+about = "DirectWrite の AnalyzeBidi の、文字ごとの双方向の分類"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwbde"
+about = "DirectWrite の AnalyzeBidi の、文字ごとの双方向の分類の後ろの方"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dwscr"
 about = "DirectWrite の文字の分析の、用字系の区切り (IDWriteTextAnalyzer::AnalyzeScript)"
 golden = true
@@ -21193,6 +21378,11 @@ about = "Direct3D 9 の線の画素のゲスト (`guest/d3d9line.c`)。"
 golden = true
 
 [[guest]]
+name = "d3d9dots"
+about = "Direct3D 9 の点の画素のゲスト (`guest/d3d9dots.c`)。"
+golden = true
+
+[[guest]]
 name = "wicencidx"
 about = "WriteSource のパレットの形式の源"
 golden = true
@@ -21209,6 +21399,20 @@ codepage = 1252
 [[guest]]
 name = "wicencgraybmp"
 about = "WriteSource の灰色の源の索引の BMP"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencdeep"
+about = "WriteSource の不透明度や深い色の形式の源"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "gmadv"
+about = "GM_ADVANCED の図形のゲスト (`guest/gmadv.c`)。"
 golden = true
 exit = 42
 codepage = 1252

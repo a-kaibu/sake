@@ -7,7 +7,7 @@ use sake_winapi::step::Step as Stepped;
 
 use super::{DEFAULT, POOL_MANAGED, Texturing};
 use crate::calls::outside::Text;
-use crate::calls::texture::Shape;
+use crate::texture::Kind;
 use crate::calls::Need;
 
 /// 画像の出所。
@@ -67,7 +67,7 @@ pub struct Ask {
     /// 立体の奥行き。
     pub(super) depth: u32,
     /// 作るテクスチャの形。
-    pub(super) shape: Shape,
+    pub(super) shape: Kind,
 }
 
 /// 作ったテクスチャ。
@@ -216,7 +216,7 @@ pub struct Job {
 impl Ask {
     /// Ex でない版の頼み。
     pub(super) const fn plain(device: u32, data: Data, out: Va) -> Ask {
-        Ask { device, data, width: DEFAULT, height: DEFAULT, mips: DEFAULT, usage: 0, format: 0, pool: POOL_MANAGED, filter: DEFAULT, mip_filter: DEFAULT, key: 0, info: Va::new(0), out, palette: Va::new(0), depth: DEFAULT, shape: Shape::Flat }
+        Ask { device, data, width: DEFAULT, height: DEFAULT, mips: DEFAULT, usage: 0, format: 0, pool: POOL_MANAGED, filter: DEFAULT, mip_filter: DEFAULT, key: 0, info: Va::new(0), out, palette: Va::new(0), depth: DEFAULT, shape: Kind::Flat }
     }
 
     /// 装置。
@@ -235,7 +235,7 @@ impl Ask {
     }
 
     /// 作るテクスチャの形。
-    pub(in crate::calls) const fn shape(&self) -> Shape {
+    pub(in crate::calls) const fn shape(&self) -> Kind {
         self.shape
     }
 }

@@ -10,7 +10,6 @@ mod tests;
 mod types;
 
 pub use require::*;
-pub(in crate::calls) use types::Shape;
 pub use types::Job;
 
 /// D3DERR_INVALIDCALL。

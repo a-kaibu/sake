@@ -10,6 +10,7 @@ mod status;
 
 mod new;
 mod notify;
+mod group;
 mod internet;
 mod remote;
 mod local;

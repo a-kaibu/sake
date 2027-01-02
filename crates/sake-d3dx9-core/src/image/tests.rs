@@ -1,9 +1,10 @@
 //! 画像の見出しの読み方の性質。
 
+use crate::texture::Kind;
 use proptest::collection::vec;
 use proptest::prelude::{Just, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{FileFormat, Info, Resource, info, png};
+use super::{FileFormat, Info, info, png};
 use crate::samples::config;
 
 /// 24 ビットの BMP の 1 行のバイト数 (詰め物を含む)。
@@ -39,7 +40,7 @@ fn dds(width: u32, height: u32, mips: u32) -> Vec<u8> {
 #[test]
 fn a_flat_picture_has_one_level() {
     let found = Info::flat(3, 2, 21, FileFormat::Png);
-    assert_eq!(found.words(), [3, 2, 1, 1, 21, Resource::Texture.code(), 3]);
+    assert_eq!(found.words(), [3, 2, 1, 1, 21, Kind::Flat.resource(), 3]);
 }
 
 #[test]
@@ -53,7 +54,7 @@ proptest! {
     #[test]
     fn only_chained_paletted_bitmaps_lose_their_palette(format in any::<u32>(), chained in any::<bool>(), file in prop_oneof![Just(FileFormat::Bmp), Just(FileFormat::Dib), Just(FileFormat::Png)], paletted in any::<bool>()) {
         let format = if paletted { 41 } else { format };
-        let found = Info { width: 4, height: 4, depth: 1, mips: 1, format, resource: Resource::Texture, file };
+        let found = Info { width: 4, height: 4, depth: 1, mips: 1, format, resource: Kind::Flat, file };
         let dropped = chained && format == 41 && file != FileFormat::Png;
         prop_assert_eq!(found.loaded_format(chained), if dropped { 22 } else { format });
     }

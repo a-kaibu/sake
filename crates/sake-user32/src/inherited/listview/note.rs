@@ -15,7 +15,7 @@ fn sender(user: &User, hwnd: Hwnd) -> Result<Sender<'_>, End> {
     let Some(Inherited::List(list)) = user.inherited.get(&hwnd) else {
         return Err(unsupported(API, User32Case::DerivedControlState));
     };
-    Ok(Sender { hwnd: hwnd.0, id: list.id, unicode: list.unicode, rows: &list.rows })
+    Ok(Sender { hwnd: hwnd.0, id: list.id, encoding: list.encoding, rows: &list.rows })
 }
 
 /// NMLISTVIEW などの中身。

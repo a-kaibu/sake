@@ -5,12 +5,24 @@ use sake_vector::real::Real;
 
 use super::{DOTS, Length, Page, Shift, Unit};
 use crate::Point;
+use crate::arithmetic::Arithmetic;
 
 fn unit() -> impl Strategy<Value = Unit> {
     (1u32..=6).prop_map(|number| Unit::of(number).unwrap())
 }
 
 proptest! {
+    #[test]
+    fn the_lowered_dots_are_not_above_the_exact_ones(unit in unit(), scale in 1.0e-3_f32..1.0e3) {
+        let made = Page { unit, scale: Real::from_bits(scale.to_bits()) }.dots_in(Arithmetic::Lowered);
+        let exact = match unit.per_inch() {
+            Some(per_inch) => f64::from(scale) * 96.0 / f64::from(f32::from_bits(per_inch.bits())),
+            None if unit == Unit::Display => 1.0,
+            None => f64::from(scale),
+        };
+        prop_assert!(f64::from(f32::from_bits(made.bits())) <= exact);
+    }
+
     #[test]
     fn a_unit_keeps_its_number(number in any::<u32>()) {
         match Unit::of(number) {

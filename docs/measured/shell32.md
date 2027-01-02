@@ -239,3 +239,11 @@ guest/trayicon・x64trayicon。`Shell_NotifyIconA`・`W` と `Shell_NotifyIconGe
 - 版は 0・3・4 が成り、9 は失敗。指図 5 は失敗。大きさの欄は 0・1・5000 でも受ける。
 - 成ると最後のエラーは 0、失敗は 0x80004005。データが NULL なら 87。
 - `Shell_NotifyIconGetRect` は HRESULT を返して最後のエラーを変えない: NULL の識別子は 0x80004003、大きさ 0 は 0x80070057、登録の無いアイコンは 0x80004005。
+
+## プロセスの AppUserModelID
+
+guest/appmodel・x64appmodel。
+
+- `SetCurrentProcessExplicitAppUserModelID` は 127 字までを受け、NULL と 128 字以上は 0x80070057。空の文字列は決めていない状態にする。
+- `GetCurrentProcessExplicitAppUserModelID` は決めた ID をタスクのメモリに写して S_OK、決めていなければ NULL を書いて 0x80004005。出力先が NULL ならプロセスが落ちる。
+- どちらも最後のエラーを変えない。

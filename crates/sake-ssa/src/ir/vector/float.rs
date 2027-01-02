@@ -4,7 +4,7 @@
 //! ここでは正の静かな NaN ([`NAN32`]・[`NAN64`]) とするが、持ち上げる側は、結果が NaN になりうる計算の後に必ず
 //! [`Leave`](crate::x64::Effect::Leave) を置き、NaN のビットを誰にも見せない ([`crate::exact`])。
 
-use sake_isa::{Operands, Sign};
+use sake_isa::{Operands, QuietNan, Sign};
 use core::cmp::Ordering;
 
 use sake_cpu::ieee::{self, Mode, Size};
@@ -134,7 +134,7 @@ fn is_nan(size: Size, x: u64) -> bool {
 
 /// 二つの値の順序。
 fn order(size: Size, a: u64, b: u64) -> Option<Ordering> {
-    ieee::compare(size, Operands { a, b }, false, Mode::NEAREST).0
+    ieee::compare(size, Operands { a, b }, QuietNan::Passes, Mode::NEAREST).0
 }
 
 /// 計算の結果 `bits`。NaN なら、決まった NaN。

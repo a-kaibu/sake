@@ -1,5 +1,6 @@
 //! `CreateMetaFile` と `CreateEnhMetaFile` の引数の読み方。
 
+use sake_winapi::encoding::Encoding;
 use sake_geom::Rect;
 use sake_kernel32_core::codepage::{self, cp932};
 use sake_winapi::args::Hdc;
@@ -17,21 +18,21 @@ use crate::state::Surface;
 const DESCRIPTION_LIMIT: usize = 0x1_0000;
 
 /// 名前 `name` (NULL ならメモリ) の先に `recording` の DC を作る。空の名前は ERROR_INVALID_NAME で NULL。
-fn create(state: &mut Making<'_>, (name, wide): (Va, bool), recording: Recording) -> Result<Step<Wanted, Next>, Halt> {
+fn create(state: &mut Making<'_>, (name, encoding): (Va, Encoding), recording: Recording) -> Result<Step<Wanted, Next>, Halt> {
     if name.get() == 0 {
         return open_dc(state, recording, None);
     }
     // 1 単位の内に NUL がある名前は空。
-    let empty = if wide { state.guest.wide_string(name, 1)?.is_some() } else { state.guest.c_string(name, 1)?.is_some() };
+    let empty = if encoding == Encoding::Wide { state.guest.wide_string(name, 1)?.is_some() } else { state.guest.c_string(name, 1)?.is_some() };
     if empty {
         return Ok(Step::Done(Answer::fail(WinError::INVALID_NAME, 0)));
     }
-    Ok(Step::Ask(Wanted::Open { name, wide, format: recording.format() }, Next::Record(recording)))
+    Ok(Step::Ask(Wanted::Open { name, encoding, format: recording.format() }, Next::Record(recording)))
 }
 
 /// `CreateMetaFileA` と `CreateMetaFileW`。
-pub(super) fn windows(state: &mut Making<'_>, (name, wide): (Va, bool)) -> Result<Step<Wanted, Next>, Halt> {
-    create(state, (name, wide), Recording::Windows(Drawing::default()))
+pub(super) fn windows(state: &mut Making<'_>, (name, encoding): (Va, Encoding)) -> Result<Step<Wanted, Next>, Halt> {
+    create(state, (name, encoding), Recording::Windows(Drawing::default()))
 }
 
 /// 参照の DC の値 `reference` を使えるか。DC でも GDI のオブジェクトでもない値は偽。画面とウィンドウの DC の他は断る。
@@ -54,13 +55,13 @@ fn asked_frame(state: &mut Making<'_>, at: Va) -> Result<Option<Rect<i32>>, Halt
     Ok(Some(Rect { left, top, right, bottom }))
 }
 
-/// 説明の番地 `at` を、初めて NUL が 2 つ続く所まで読む。`wide` なら単位が 2 バイト、他は既定の ANSI コードページのバイト。
-fn description(state: &mut Making<'_>, at: Va, wide: bool) -> Result<Vec<u16>, Halt> {
+/// 説明の番地 `at` を、初めて NUL が 2 つ続く所まで読む。`encoding` が W なら単位が 2 バイト、他は既定の ANSI コードページのバイト。
+fn description(state: &mut Making<'_>, at: Va, encoding: Encoding) -> Result<Vec<u16>, Halt> {
     let mut at = at;
     let mut bytes = Vec::new();
     let mut units = Vec::new();
     while units.len() < DESCRIPTION_LIMIT {
-        if wide {
+        if encoding == Encoding::Wide {
             units.push(u16::from_le_bytes(state.guest.read::<2>(at)?));
             at = at.wrapping_add(2);
         } else {
@@ -70,7 +71,7 @@ fn description(state: &mut Making<'_>, at: Va, wide: bool) -> Result<Vec<u16>, H
             at = at.wrapping_add(1);
         }
         if let Some(length) = metafile::description_length(&units) {
-            if wide {
+            if encoding == Encoding::Wide {
                 units.truncate(length);
                 return Ok(units);
             }
@@ -83,7 +84,7 @@ fn description(state: &mut Making<'_>, at: Va, wide: bool) -> Result<Vec<u16>, H
 
 /// `CreateEnhMetaFileA` と `CreateEnhMetaFileW`: DC でない値を参照に渡すと、最後のエラーを変えずに NULL (guest/gdimeta.golden の
 /// badreference)。逆向きの枠は ERROR_INVALID_PARAMETER で NULL。
-pub(super) fn enhanced(state: &mut Making<'_>, (reference, name, frame, text): (Hdc, Va, Va, Va), wide: bool) -> Result<Step<Wanted, Next>, Halt> {
+pub(super) fn enhanced(state: &mut Making<'_>, (reference, name, frame, text): (Hdc, Va, Va, Va), encoding: Encoding) -> Result<Step<Wanted, Next>, Halt> {
     if reference.0 != 0 && !usable_reference(state, Hgdi(reference.0))? {
         return Ok(Step::Done(Answer::new(0)));
     }
@@ -91,10 +92,10 @@ pub(super) fn enhanced(state: &mut Making<'_>, (reference, name, frame, text): (
     if frame.is_some_and(|frame| !metafile::accepts(frame)) {
         return Ok(Step::Done(Answer::fail(WinError::INVALID_PARAMETER, 0)));
     }
-    let described = if text.get() == 0 { Vec::new() } else { description(state, text, wide)? };
+    let described = if text.get() == 0 { Vec::new() } else { description(state, text, encoding)? };
     if state.screen != metafile::MEASURED.pixels {
         return Err(refused(Gdi32Case::MetafileOtherScreen));
     }
     let heading = Heading { frame, description: described, device: metafile::MEASURED };
-    create(state, (name, wide), Recording::Enhanced(Drawing::default(), heading))
+    create(state, (name, encoding), Recording::Enhanced(Drawing::default(), heading))
 }

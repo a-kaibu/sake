@@ -6,9 +6,11 @@ use sake_gdi32_core::surface::{Depth, Rgb};
 use sake_winapi::step::Halt;
 
 use super::picture::{Made, Picture, blended, kept, positive};
-use super::{BLEND, CLR_DEFAULT, Job, MASK, Paint, TRANSPARENT, Way, back_of, way_of};
+use super::{BLEND, CLR_DEFAULT, IMAGE, Job, MASK, Paint, TRANSPARENT, Way, back_of, way_of};
 use crate::imagelist::ink::{Bitmap, Cmd, Edit, Script, Strips, Survey, Target};
+use crate::cases::Comctl32Case;
 use crate::imagelist::making::tint;
+use crate::imagelist::overlay::{Bounds, OVERLAYS};
 use crate::imagelist::{Blend, List};
 use crate::layout::frame;
 use crate::pixels::{CLR_NONE, under};
@@ -89,10 +91,50 @@ impl Plan<'_> {
             script.push(Cmd::Edit { bitmap: Bitmap::Held(list.image), area: [0, 0, 1, 1], edit: Edit::Cleared });
         }
         let rebench = self.put(&mut script, way, picture, through && !blends, through);
+        self.overlay(&mut script)?;
         if matches!(picture.made, Made::Mixed | Made::Speckled) {
             script.push(Cmd::Delete(picture.bitmap));
         }
         Ok(Drawn { script, blend, rebench })
+    }
+
+    /// 印の重ねの番号の画像を、覚えた矩形の位置へ描く手順。混ぜる印は重ねに掛からない (Windows 実機 guest/imagecount.golden)。
+    fn overlay(&self, script: &mut Script) -> Result<(), Halt> {
+        let Self { list, job, .. } = *self;
+        let number = job.style >> 8 & OVERLAYS;
+        let (Some(overlay), Some(mask)) = (list.overlays.get(&number), list.mask) else { return Ok(()) };
+        let Bounds { at: [left, top], size: [width, height], solid } = overlay.bounds;
+        // 番号の画像が無ければ画像 0 の同じ矩形をそのまま写す。
+        if overlay.image >= list.count && !solid {
+            return Err(Halt::Refused(Comctl32Case::OverlayImage.into()));
+        }
+        let shown = if overlay.image < list.count { overlay.image } else { 0 };
+        let ((x, y), _) = frame(shown, list.size);
+        let offset = (left.cast_signed(), top.cast_signed());
+        let size = (width.cast_signed(), height.cast_signed());
+        let place = Place { to: (job.at.0.saturating_add(offset.0), job.at.1.saturating_add(offset.1)), size, from: (x.saturating_add(offset.0), y.saturating_add(offset.1)) };
+        let onto = Target::Dc(job.dc);
+        let strip = Target::Bitmap(Bitmap::Held(list.image));
+        let stencil = Target::Bitmap(Bitmap::Held(mask));
+        if job.style & MASK != 0 {
+            script.push(Cmd::Stamp { onto, source: stencil, place, stamp: Stamp::And });
+        } else if solid {
+            script.push(Cmd::Stamp { onto, source: strip, place, stamp: Stamp::Copy });
+        } else if job.style & IMAGE != 0 {
+            return Err(Halt::Refused(Comctl32Case::OverlayImage.into()));
+        } else {
+            let tinted = list.background != CLR_NONE;
+            let strips = Strips::of(list);
+            if tinted {
+                tint(script, list, strips, shown, under(CLR_NONE));
+            }
+            script.push(Cmd::Stamp { onto, source: stencil, place, stamp: Stamp::And });
+            script.push(Cmd::Stamp { onto, source: strip, place, stamp: Stamp::Or });
+            if tinted {
+                tint(script, list, strips, shown, under(list.background));
+            }
+        }
+        Ok(())
     }
 
     /// 用意した画像を描く先へ出す手順。作業用のビットマップに大きさを入れるなら真。

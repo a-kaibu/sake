@@ -21,6 +21,7 @@ pub mod icons;
 pub mod ink;
 pub mod loading;
 pub mod making;
+pub mod overlay;
 pub mod reading;
 pub mod system;
 #[cfg(test)]
@@ -56,6 +57,8 @@ pub struct List {
     pub mask: Option<Hgdi>,
     /// まだ画像を足していない DIB セクションの並びか (初めて足すと最後のエラーが変わる)。
     pub untouched: bool,
+    /// 重ねの番号ごとの画像。
+    pub overlays: BTreeMap<u32, overlay::Overlay>,
     /// 色表を混ぜた色 (16 色と 256 色の帯。`None` は一度も混ぜていない、全て黒の色表)。
     pub blend: Option<Blend>,
 }

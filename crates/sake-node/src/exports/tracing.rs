@@ -7,6 +7,7 @@ use sake_node_core::given::Given;
 use sake_trace::{Keep, ReplayError, Trace, text};
 
 use super::measured::metered;
+use super::driven::driven;
 use super::program::{Refusal, applied, placed};
 use super::unix::fresh;
 use super::*;
@@ -59,10 +60,9 @@ pub(super) enum Metering {
 }
 
 /// 記録と再生の仕方。
-#[derive(Clone, Copy)]
 enum Drive<'t> {
-    /// 実行して記録する。`bench` なら台本でクリックする。
-    Record { options: Options, bench: bool },
+    /// 置かれた指定のホスト ([`driven`]) で実行して記録する。
+    Record { options: Options, host: Box<JsHost> },
     /// 記録を再生する。`cross` なら記録と違う実行器で。
     Replay { recorded: &'t Trace, cross: bool },
 }
@@ -79,9 +79,8 @@ impl Drive<'_> {
     /// `executor` で `program` を進める。
     fn go<X: Executor>(self, executor: &mut X, program: Program<'_>) -> Driven {
         match self {
-            Drive::Record { options, bench } => {
-                let host = if bench { JsHost::with_bench() } else { JsHost::default() };
-                let (outcome, trace, _) = sake_windows::trace::record(host, executor, program, options);
+            Drive::Record { options, host } => {
+                let (outcome, trace, _) = sake_windows::trace::record(*host, executor, program, options);
                 Driven::Recorded(outcome, Box::new(trace))
             }
             Drive::Replay { recorded, cross } => Driven::Replayed(recorded.header.options().and_then(|options| {
@@ -107,7 +106,8 @@ impl Drive<'_> {
 }
 
 /// 入力の領域の実行ファイルを、引数の領域の指定 ([`Given`])、添えるファイル ([`sake_beside`](super::saving::sake_beside))、
-/// 標準入力の領域と一緒に動かし、ホストとのやり取りを記録する。`translate` と `bench` は [`sake_run`] と同じ。
+/// 標準入力の領域と一緒に動かし、ホストとのやり取りを記録する。`translate` と `bench`、入力の台本 ([`sake_script`](super::driven::sake_script)) と
+/// 仮想の時計 ([`sake_virtual_clock`](super::driven::sake_virtual_clock)) は [`sake_run`] と同じ。
 ///
 /// # 契約
 /// - 後: 記録を記録の領域へ置き、ゲストの終了コードの下位 8 ビット (終了しなかったら 125、ベンチの台本の終わりなら 0) を返す。指定が使えなければ理由を出力の領域へ書いて 2 を返し、記録の領域は空になる @test(a_run_recorded_on_node_replays_and_minimizes_on_both_hosts)
@@ -116,7 +116,8 @@ pub extern "C" fn sake_record(translate: u32, step_limit: u64, speakers: u32, co
     TRACE.with(taken);
     said(with_given(|program, given| {
         let options = applied(given, program.exe, options(step_limit, speakers, code_page)?)?;
-        let Driven::Recorded(outcome, trace) = Drive::Record { options, bench: bench != 0 }.run(translate, program)? else { return Err("記録していない".to_owned()) };
+        let host = Box::new(driven(bench)?);
+        let Driven::Recorded(outcome, trace) = Drive::Record { options, host }.run(translate, program)? else { return Err("記録していない".to_owned()) };
         keep_trace(&trace);
         Ok(match &outcome.end {
             End::Halted if bench != 0 => (0, format!("sake: ベンチの台本が終わった ({} 命令)\n", outcome.steps)),

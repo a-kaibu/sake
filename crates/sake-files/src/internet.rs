@@ -3,7 +3,7 @@
 mod connect;
 mod stream;
 
-use sake_net_core::inet::{ANY, Claim, Endpoint, InternetRow, Right, Taken, Transport};
+use sake_net_core::inet::{ANY, Claim, Endpoint, Group, InternetRow, Right, Taken, Transport};
 use sake_net_core::inet::attempts::{Attempt, Unreached};
 
 use crate::{Answer, Failure, Files, Refusal, SocketKind};
@@ -32,6 +32,15 @@ pub enum Family {
     Route(RouteKind),
 }
 
+/// 組に入るか抜けるか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Joining {
+    /// 入る。
+    Join,
+    /// 抜ける。
+    Leave,
+}
+
 /// ソケットの種類と、待ち受けているか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Facts {
@@ -43,6 +52,8 @@ pub struct Facts {
     pub listening: bool,
     /// 番地の使い回しを頼んでいるか (`SO_REUSEADDR`)。
     pub reuse: bool,
+    /// port を分け合う組の頼み。
+    pub group: Group,
     /// `SO_KEEPALIVE`。
     pub keepalive: bool,
     /// 届かなかった知らせをいつも受けるか (`IP_RECVERR`)。
@@ -100,7 +111,7 @@ impl<S: Store> Files<S> {
     pub fn internet_bind(&mut self, fd: i32, wanted: Endpoint) -> Answer<()> {
         let Target::Inet(id) = self.table.description(fd)?.target else { return Err(Refusal::NotSocket.into()) };
         let right = if self.own.identity.user == 0 { Right::Privileged } else { Right::Ordinary };
-        let claim = Claim { transport: self.transport(id)?, wanted, reuse: self.table.reuse(fd)? };
+        let claim = Claim { transport: self.transport(id)?, wanted, reuse: self.table.reuse(fd)?, group: self.table.group(fd)? };
         self.table.ports_mut().bind(id, claim, right).map_err(taken)
     }
 
@@ -126,7 +137,7 @@ impl<S: Store> Files<S> {
         if self.table.ports().endpoint(id).port != 0 {
             return Ok(());
         }
-        let claim = Claim { transport: self.transport(id)?, wanted: Endpoint { address: ANY, port: 0 }, reuse: false };
+        let claim = Claim { transport: self.transport(id)?, wanted: Endpoint { address: ANY, port: 0 }, reuse: false, group: Group::Alone };
         self.table.ports_mut().bind(id, claim, Right::Ordinary).map_err(taken)?;
         self.table.datagrams_mut().choose(id);
         Ok(())
@@ -159,6 +170,15 @@ impl<S: Store> Files<S> {
     /// - 後: 重なる番地と port は、双方が頼んでいて待ち受けていなければ持てる @test(sake-files internet::tests::a_closed_server_port_stays_for_a_minute)
     pub fn set_reuse(&mut self, fd: i32, reuse: bool) -> Answer<()> {
         self.table.set_reuse(fd, reuse)
+    }
+
+    /// ソケット `fd` の、port を分け合う組の頼み (`SO_REUSEPORT`) を変える。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ `Refusal::NotSocket`
+    /// - 後: 同じ利用者の組の者どうしは、待ち受けていても同じ番地と port を持てる @test(sake-linux::native processes_behave_like_linux)
+    pub fn set_port_group(&mut self, fd: i32, joining: Joining) -> Answer<()> {
+        self.table.set_group(fd, joining)
     }
 
     /// ソケット `fd` の、相手の確かめの頼み (`SO_KEEPALIVE`) を変える。
@@ -204,10 +224,10 @@ impl<S: Store> Files<S> {
     /// - 後: `AF_INET` のソケットは流れ @test(sake-files internet::tests::a_nonblocking_connection_reports_later)
     pub fn socket_facts(&self, fd: i32) -> Answer<Facts> {
         match self.table.description(fd)?.target {
-            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)?, keepalive: self.table.keepalive(fd)?, reports: self.table.reports(id) }),
-            Target::Route(id) => Ok(Facts { family: Family::Route(self.table.route(id)?.kind), kind: SocketKind::Datagram, listening: false, reuse: false, keepalive: self.table.keepalive(fd)?, reports: false }),
+            Target::Inet(id) => Ok(Facts { family: Family::Internet, kind: self.table.internet_kind(id)?, listening: self.table.listening(id), reuse: self.table.reuse(fd)?, group: self.table.group(fd)?, keepalive: self.table.keepalive(fd)?, reports: self.table.reports(id) }),
+            Target::Route(id) => Ok(Facts { family: Family::Route(self.table.route(id)?.kind), kind: SocketKind::Datagram, listening: false, reuse: false, group: self.table.group(fd)?, keepalive: self.table.keepalive(fd)?, reports: false }),
             Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => {
-                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)?, keepalive: self.table.keepalive(fd)?, reports: false })
+                Ok(Facts { family: Family::Local, kind: self.socket_kind(fd)?, listening: self.listening(fd), reuse: self.table.reuse(fd)?, group: self.table.group(fd)?, keepalive: self.table.keepalive(fd)?, reports: false })
             }
         }
     }

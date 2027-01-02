@@ -1,7 +1,6 @@
 //! 弧: `Arc`・`ArcTo`・`AngleArc`・`Chord`・`Pie` (28.4 の固定小数点の走査、guest/gdiarc.golden)。
 
 use sake_raster::gdi::arc::Reach;
-use sake_raster::gdi::plane::Frame;
 use sake_raster::gdi::figure::{Between, Figure, Segment, Slice, Sweep};
 use sake_raster::geom::Point;
 use sake_winapi::args::{Coord, Hdc, Number, SingleBits};
@@ -32,14 +31,12 @@ fn arc_figure(lent: &Drawing<'_>, dc: Hdc, [left, top, right, bottom, sx, sy, ex
     let sink = sink(lent.table, lent.bits, dc)?;
     let frame = sink.plane()?.frame(opposite(left, top, right, bottom), reach(lent.table, &sink), sink.turn());
     let between = Between { start: Point { x: sx.0, y: sy.0 }, end: Point { x: ex.0, y: ey.0 } };
-    let found = frame.and_then(|frame| Some(Arced { figure: Figure::arc(&frame, between, slice)?, frame, between }));
+    let found = frame.and_then(|frame| Some(Arced { figure: Figure::arc(&frame, between, slice)?, between }));
     Ok(found.map(|arced| (sink, arced)).ok_or(Answer::new(TRUE)))
 }
 
 /// 弧の図形と、それを作った箱と径の点。
 struct Arced {
-    /// 図形の箱。
-    frame: Frame,
     /// 弧の両端を決める点。
     between: Between,
     /// 箱の弧の輪郭。
@@ -48,7 +45,7 @@ struct Arced {
 
 /// `Arc`・`Chord`・`Pie` の共通部。描いて TRUE。記録の途中ならパスへ足して TRUE。
 fn draw_arc_shape(mut lent: Drawing<'_>, dc: Hdc, corners: [Coord; 8], slice: Slice) -> Result<Answer, Halt> {
-    let (sink, Arced { frame: boxed_in, between, figure }) = match arc_figure(&lent, dc, corners, slice)? {
+    let (sink, Arced { between, figure }) = match arc_figure(&lent, dc, corners, slice)? {
         Ok(found) => found,
         Err(answer) => return Ok(answer),
     };
@@ -57,7 +54,10 @@ fn draw_arc_shape(mut lent: Drawing<'_>, dc: Hdc, corners: [Coord; 8], slice: Sl
         Sink::Paper(paper) => {
             let frame = pen_frame(lent.table, paper.dc(), paper.target())?;
             let figure = match inside_diameter(frame.as_ref())? {
-                Some(pen) => boxed_in.inside(pen).and_then(|inner| Figure::arc(&inner, between, slice)).ok_or(refused(Gdi32Case::InsideFrameShape))?,
+                Some(pen) => {
+                    let exact = sink.inside_plane()?.frame(opposite(corners[0], corners[1], corners[2], corners[3]), reach(lent.table, &sink), sink.turn());
+                    exact.and_then(|exact| exact.inside(pen)).and_then(|inner| Figure::arc(&inner, between, slice)).ok_or(refused(Gdi32Case::InsideFrameShape))?
+                }
                 None => figure,
             };
             if figure.closed {

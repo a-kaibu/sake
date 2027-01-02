@@ -5,20 +5,25 @@
 //! クラス) になる。
 
 use crate::libsystem::PAGE;
+mod added;
+mod bare;
 mod branches;
 mod collections;
 mod defaults;
 mod editing;
 mod geometry;
+mod kinds;
 mod number;
 mod pool;
 mod sets;
 mod values;
 
+pub use added::Added;
 pub use collections::{Collection, Releasing};
 pub use defaults::Preference;
 pub use editing::Editing;
 pub use geometry::Geometry;
+pub use kinds::{Info, Text};
 pub use number::{Kind, Number};
 pub use pool::Pools;
 pub use sets::SetCall;
@@ -32,46 +37,6 @@ use crate::objc::{Definition, Methods};
 pub const FOUNDATION: &[u8] = b"/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation";
 /// CoreFoundation の場所。
 pub const COREFOUNDATION: &[u8] = b"/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation";
-
-/// `NSString` のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Text {
-    /// `length`
-    Length,
-    /// `characterAtIndex:`
-    CharacterAtIndex,
-    /// `UTF8String`
-    Utf8String,
-    /// `uppercaseString`
-    UppercaseString,
-    /// `lowercaseString`
-    LowercaseString,
-    /// `stringByAppendingString:`
-    StringByAppendingString,
-    /// `isEqualToString:` と `isEqual:`
-    IsEqualToString,
-    /// `+stringWithUTF8String:`
-    StringWithUtf8String,
-    /// `+stringWithFormat:`
-    StringWithFormat,
-    /// `hash`
-    Hash,
-}
-
-/// `NSLog` と、`NSProcessInfo`・`NSBundle` のメソッド。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Info {
-    /// `NSLog`
-    Log,
-    /// `+processInfo`
-    ProcessInfo,
-    /// `-processName`
-    ProcessName,
-    /// `+mainBundle`
-    MainBundle,
-    /// `-localizedStringForKey:value:table:`
-    Localized,
-}
 
 /// インスタンスメソッドの名前と、することの表。
 const METHODS: [(&[u8], Text); 9] = [
@@ -144,8 +109,10 @@ pub struct Framework {
     /// 取り込める名前と、番地。
     pub symbols: Vec<(&'static [u8], u64)>,
     /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`、`NSAutoreleasePool`、`NSDictionary`、
-    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`、`NSNumber`、`NSSet`、`NSMutableSet`、`NSUserDefaults`、`NSMutableString`)。
-    pub classes: [Definition; 15],
+    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`、`NSNumber`、`NSSet`、`NSMutableSet`、`NSUserDefaults`、`NSMutableString`、`NSIndexSet`、`NSLock`、`NSConditionLock`、`NSData`、`NSError`)。
+    pub classes: [Definition; 20],
+    /// まだメソッドの無いクラス。
+    pub bare: Vec<Definition>,
 }
 
 impl Framework {
@@ -282,7 +249,17 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
     ];
     symbols.extend(geometry::functions(&mut code));
     symbols.push((b"_NSStringFromSelector", code.ask(Call::Reflect(Reflect::SelectorString))));
-    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers, set, mutable_set, defaults, mutable_string] }
+    let added = added::classes(&mut code, &added::Place { at: place(END), object: object.0, meta: place(STRING_META), cache: place(CACHE) });
+    let after = place(END).wrapping_add(sake_num::len64(added.data.len()));
+    let bare = bare::classes(&bare::Place { at: after, object: object.0, attributed: place(ATTRIBUTED), meta: place(STRING_META), cache: place(CACHE) });
+    data.extend(added.data);
+    data.extend(bare.data);
+    symbols.extend(bare.symbols);
+    symbols.extend(added.symbols);
+    let [indexes, lock, condition_lock, bytes, error] = added.classes;
+    let string = Definition { methods: string.methods.iter().cloned().chain(added.text).collect(), ..string };
+    let classes = [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers, set, mutable_set, defaults, mutable_string, indexes, lock, condition_lock, bytes, error];
+    Framework { code: code.bytes, data, symbols, classes, bare: bare.classes }
 }
 
 #[cfg(test)]

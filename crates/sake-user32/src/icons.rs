@@ -6,6 +6,7 @@
 //! ([`ARROW`]) は IDC_ARROW の共有のハンドルとは違う。資源のディレクトリの無いモジュールは NULL と
 //! ERROR_RESOURCE_DATA_NOT_FOUND。
 
+use sake_winapi::args::{Ansi, Wide};
 use sake_num::{Absent, OrAbsent};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -20,10 +21,10 @@ use sake::win::error::WinError;
 
 /// アイコンの関数。
 pub static APIS: [Api; 7] = [
-    row!(User32, "LoadIconA", narrow step(loading) Load<Icons<false>>, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadIconW", step(loading) Load<Icons<true>>, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadCursorA", narrow step(loading) Load<Pointers<false>>, crate::frame::FirstUse::BOTH),
-    row!(User32, "LoadCursorW", step(loading) Load<Pointers<true>>, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadIconA", narrow step(loading) Load<Icons<Ansi>>, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadIconW", step(loading) Load<Icons<Wide>>, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadCursorA", narrow step(loading) Load<Pointers<Ansi>>, crate::frame::FirstUse::BOTH),
+    row!(User32, "LoadCursorW", step(loading) Load<Pointers<Wide>>, crate::frame::FirstUse::BOTH),
     row!(User32, "CreateIcon", pure(crate::cursor::creating) icons::create_icon, crate::frame::FirstUse::CALLED),
     row!(User32, "DestroyIcon", pure(iconing) icons::destroy_icon, crate::frame::FirstUse::CALLED),
     row!(User32, "CopyIcon", pure(iconing) icons::copy_icon, crate::frame::FirstUse::CALLED),

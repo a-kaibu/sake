@@ -1,5 +1,7 @@
 //! SSE の単精度の値。
 
+use sake_cpu::QuietNan;
+
 use super::*;
 
 /// 単精度の値。計算は SSE の命令と同じ規則で、演算ごとに単精度へ丸める。
@@ -88,7 +90,7 @@ impl Single {
     /// - 後: 大小と、二つの値の旗に比較の旗を足したもの @test(sake::guests dxmath::the_default_host_matches_windows)
     #[must_use]
     pub fn order(self, other: Single) -> (Option<Ordering>, Raised) {
-        let (order, raised) = ieee::compare(Size::Single, Operands { a: u64::from(self.bits), b: u64::from(other.bits) }, true, self.floats.mode);
+        let (order, raised) = ieee::compare(Size::Single, Operands { a: u64::from(self.bits), b: u64::from(other.bits) }, QuietNan::Raises, self.floats.mode);
         (order, self.raised.with(other.raised).with(Raised::sse(raised)))
     }
 
@@ -107,7 +109,7 @@ impl Single {
     #[must_use]
     pub fn is_zero(self) -> (bool, Raised) {
         let (loaded, zero) = (self.wide(), self.floats.integer(0));
-        let (order, raised) = loaded.value.compare(zero.value, true);
+        let (order, raised) = loaded.value.compare(zero.value, QuietNan::Raises);
         (order == Some(Ordering::Equal), loaded.raised.with(Raised::x87(raised)))
     }
 

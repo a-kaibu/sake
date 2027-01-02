@@ -277,3 +277,12 @@ fn x86_64_asynchronous_signals_match_linux() {
         guest.compare64(&[scene], &[]).unwrap();
     }
 }
+
+/// `smaps` の場面を、64 ビットのプロセスと x86-64 の機械で比べる。
+#[test]
+fn x86_64_smaps_match_linux() {
+    let guest = place(guests::SIZED_MAPS).unwrap();
+    for scene in super::smaps::SCENES {
+        guest.compare64(&[scene], &[]).unwrap();
+    }
+}
