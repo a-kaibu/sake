@@ -10184,6 +10184,11 @@ about = "Direct3D 7 の HAL の装置の明るさとアルファだけのテク�
 golden = true
 
 [[guest]]
+name = "d3d7dpflags"
+about = "Direct3D 7 の描画の旗 (D3DDP_*) の答えを確かめるゲスト (`guest/d3d7dpflags.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d7halkey"
 about = "Direct3D 7 の HAL の装置のカラーキーを付けたテクスチャの描画を確かめるゲスト (`guest/d3d7halkey.c`)。"
 golden = true
@@ -20018,6 +20023,13 @@ codepage = 1252
 [[guest]]
 name = "wicencpngbig"
 about = "IWICBitmapEncoder の PNG の大きい絵のゲスト (`guest/wicencpngbig.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwgca"
+about = "DirectWrite: IDWriteFontFace1 の GDI に合わせた送り幅と書体の寸法 (`guest/dwgca.c`)。"
 golden = true
 exit = 42
 codepage = 1252

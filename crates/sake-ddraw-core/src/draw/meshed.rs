@@ -27,7 +27,6 @@ pub(super) struct Meshed {
     pub(super) fvf: u32,
     pub(super) vertices: u32,
     pub(super) count: u32,
-    pub(super) flags: u32,
     pub(super) indices: Option<Indices>,
 }
 
@@ -62,9 +61,6 @@ pub(super) fn meshed(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) 
 
 /// TLVERTEX の頂点を読み、必要なら索引で並べ替えて描く。
 fn placed(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) -> Result<u32, Halt> {
-    if args.flags != 0 {
-        return Err(refused(DdrawCase::NonzeroFlag));
-    }
     state.table.device7(args.this)?;
     // 実機: 未知の種類 99 は何もせず DD_OK (d3d7tri.golden の draw-badtype)。
     let Some((read, indices)) = reading(args.asked(), args.indices) else { return Ok(DD_OK) };
@@ -75,11 +71,7 @@ fn placed(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) -> Result<u
 
 /// XYZ 系の頂点を world・view・projection の順に写し、clip 空間で z を切って描く。
 pub(super) fn projected(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) -> Result<u32, Halt> {
-    let Meshed { this, fvf, vertices: at, count, flags, indices, kind: _ } = args;
-    // 実機: 画面座標の頂点の DrawPrimitive は、旗のどの値でも同じに描く (d3d7halcopy.golden の flag*)。
-    if flags != 0 && (indices.is_some() || fvf & 0x0e != 0x04) {
-        return Err(refused(DdrawCase::NonzeroFlag));
-    }
+    let Meshed { this, fvf, vertices: at, count, indices, kind: _ } = args;
     if !state.table.any_device7(this)?.rasterizer.draws_in_software() {
         return hal::draw(state, args, shown);
     }
@@ -139,10 +131,7 @@ pub(super) fn gathered_bytes(state: &mut Surfaces<'_>, this: u32, asked: Asked, 
 ///
 /// 位置が XYZ でなければ 0x887602e1。ライティングが切れていれば法線の配列は読まない (実機: d3d7dps.golden)。
 pub(super) fn strided(state: &mut Surfaces<'_>, args: Meshed, shown: &mut Shown) -> Result<u32, Halt> {
-    let Meshed { this, fvf, vertices: data, count, flags, indices, kind: _ } = args;
-    if flags != 0 {
-        return Err(refused(DdrawCase::NonzeroFlag));
-    }
+    let Meshed { this, fvf, vertices: data, count, indices, kind: _ } = args;
     let dev = state.table.device7(this)?;
     if fvf & 0x0e != 0x02 {
         // 実機: TLVERTEX (XYZRHW) は変換済みなので strided では受けず、primitive の種類・
