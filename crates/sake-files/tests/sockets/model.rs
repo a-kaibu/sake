@@ -246,9 +246,14 @@ impl Model {
         Ok(if self.ends[peer].closed { self.ends[id].gone.clone() } else { self.ends[peer].shown() })
     }
 
-    /// 相手がまだ読んでいないものがあるか。
-    pub(super) fn unsent(&self, id: usize) -> bool {
+    /// `TIOCOUTQ` の答え。流れは、相手の読み終えていない塊一つに 768 (本物の Linux の、192 バイトまでの塊の大きさ)。
+    /// 伝文は、読まれていないものがあれば測っていない (`None`)。
+    pub(super) fn unsent(&self, id: usize) -> Option<usize> {
         let end = &self.ends[id];
-        if end.stream { !end.hung && end.peer.is_some_and(|peer| !self.ends[peer].chunks.is_empty()) } else { self.unread(id) != 0 }
+        if !end.stream {
+            return (self.unread(id) == 0).then_some(0);
+        }
+        let chunks = end.peer.filter(|_| !end.hung).map_or(0, |peer| self.ends[peer].chunks.len());
+        Some(chunks.saturating_mul(768))
     }
 }

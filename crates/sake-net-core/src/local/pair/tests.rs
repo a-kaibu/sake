@@ -16,7 +16,7 @@ proptest! {
     fn what_is_sent_arrives_in_order(sent in prop::collection::vec(prop::collection::vec(any::<u8>(), 0..200), 0..8), room in 1usize..300) {
         let mut pairs = joined();
         for data in &sent {
-            prop_assert_eq!(pairs.send(1, data), Ok(()));
+            prop_assert_eq!(pairs.send(1, data), Ok(data.len()));
         }
         let all = sent.concat();
         prop_assert_eq!(pairs.waiting(2), Some(all.len()));
@@ -38,9 +38,9 @@ proptest! {
     #[test]
     fn what_is_carried_arrives_once(before in prop::collection::vec(any::<u8>(), 0..50), data in prop::collection::vec(any::<u8>(), 1..50), after in prop::collection::vec(any::<u8>(), 1..50), carried in prop::collection::vec(any::<u64>(), 1..4), room in 1usize..200) {
         let mut pairs = joined();
-        prop_assert_eq!(pairs.send(1, &before), Ok(()));
-        prop_assert_eq!(pairs.send_carrying(1, &data, carried.clone()), Ok(Vec::new()));
-        prop_assert_eq!(pairs.send(1, &after), Ok(()));
+        prop_assert_eq!(pairs.send(1, &before), Ok(before.len()));
+        prop_assert_eq!(pairs.send_carrying(1, &data, carried.clone()), Ok(Sent { length: data.len(), unsent: Vec::new() }));
+        prop_assert_eq!(pairs.send(1, &after), Ok(after.len()));
         prop_assert!(pairs.carrying(2));
         prop_assert_eq!(pairs.front_carries(2), before.is_empty());
         for id in &carried {
@@ -60,8 +60,8 @@ proptest! {
     #[test]
     fn what_nobody_reads_is_given_back(carried in prop::collection::vec(any::<u64>(), 1..4), gone in any::<bool>()) {
         let mut pairs = joined();
-        prop_assert_eq!(pairs.send_carrying(1, b"", carried.clone()), Ok(carried.clone()));
-        prop_assert_eq!(pairs.send_carrying(1, b"x", carried.clone()), Ok(Vec::new()));
+        prop_assert_eq!(pairs.send_carrying(1, b"", carried.clone()), Ok(Sent { length: 0, unsent: carried.clone() }));
+        prop_assert_eq!(pairs.send_carrying(1, b"x", carried.clone()), Ok(Sent { length: 1, unsent: Vec::new() }));
         let dropped = if gone { pairs.leave(2, None) } else { pairs.abandon(2, None) };
         prop_assert_eq!(dropped, carried);
     }
@@ -70,9 +70,9 @@ proptest! {
 #[test]
 fn a_closed_peer_is_reported_once() {
     let mut pairs = joined();
-    assert_eq!(pairs.send(1, b"unread"), Ok(()));
-    assert_eq!(pairs.send(2, b"kept"), Ok(()));
-    assert_eq!(pairs.unsent(1), Err(Trouble::Unmeasured));
+    assert_eq!(pairs.send(1, b"unread"), Ok(6));
+    assert_eq!(pairs.send(2, b"kept"), Ok(4));
+    assert_eq!(pairs.unsent(1), Ok(768));
     pairs.leave(2, Some(b"gone".to_vec()));
     assert_eq!(pairs.peer_name(1, |_| None), Some(b"gone".to_vec()));
     assert_eq!(pairs.send(1, b"late"), Err(Trouble::NoReader));
@@ -87,32 +87,56 @@ fn a_closed_peer_is_reported_once() {
 fn a_reset_is_taken_once() {
     let mut pairs = joined();
     assert!(!pairs.fault(1));
-    assert_eq!(pairs.send(1, b"unread"), Ok(()));
+    assert_eq!(pairs.send(1, b"unread"), Ok(6));
     pairs.leave(2, None);
     assert!(pairs.fault(1));
     assert!(!pairs.fault(1));
     assert_eq!(pairs.take(1, &mut [0]).map(|taken| taken.count), Ok(0));
 }
 
+/// 本物の Linux (x86-64、6.18) で、待たない書き込みを EAGAIN まで繰り返した回数と量 (`TIOCOUTQ`) と、
+/// `POLLOUT` の消える回数。
 #[test]
-fn a_queue_near_the_limit_is_not_answered() {
+fn writes_stop_where_linux_stops() {
+    let measured = [
+        (1, 278, 213_504, 70), (192, 278, 213_504, 70), (193, 167, 213_760, 42), (960, 93, 214_272, 24), (961, 93, 214_272, 24),
+        (2000, 49, 213_248, 13), (3777, 44, 214_016, 11), (8000, 24, 215_040, 6), (16000, 13, 216_320, 4), (36544, 6, 222_720, 2),
+    ];
+    for (len, writes, outq, writable) in measured {
+        let mut pairs = joined();
+        let data = vec![0; len];
+        let mut count = 0;
+        let mut unwritable = None;
+        loop {
+            if unwritable.is_none() && !pairs.ready(1).unwrap().write {
+                unwritable = Some(count);
+            }
+            match pairs.send(1, &data) {
+                Ok(taken) => assert_eq!(taken, len),
+                Err(failure) => {
+                    assert_eq!(failure, Trouble::WouldBlock);
+                    break;
+                }
+            }
+            count += 1;
+        }
+        assert_eq!((count, pairs.unsent(1), unwritable), (writes, Ok(outq), Some(writable)), "{len}");
+    }
     let mut pairs = joined();
-    assert_eq!(pairs.send(1, &vec![0; 40_000]), Ok(()));
-    assert_eq!(pairs.ready(1), Err(Trouble::Unmeasured));
-    assert_eq!(pairs.send(1, &vec![0; 100_000]), Err(Trouble::Unmeasured));
+    assert_eq!(pairs.send(1, &vec![0; 300_000]), Ok(219_264));
 }
 
 #[test]
 fn a_shut_direction_stays_shut() {
     let mut pairs = joined();
-    assert_eq!(pairs.send(1, b"kept"), Ok(()));
+    assert_eq!(pairs.send(1, b"kept"), Ok(4));
     assert_eq!(pairs.shutdown(1, Shut { read: false, write: true }), Ok(()));
     assert_eq!(pairs.send(1, b"x"), Err(Trouble::NoReader));
     let mut out = [0; 8];
     assert_eq!(pairs.peek(2, &mut out), Ok(4));
     assert_eq!(pairs.take(2, &mut out).map(|taken| taken.count), Ok(4));
     assert_eq!(pairs.take(2, &mut out).map(|taken| taken.count), Ok(0));
-    assert_eq!(pairs.send(2, b"back"), Ok(()));
+    assert_eq!(pairs.send(2, b"back"), Ok(4));
     assert_eq!(pairs.take(1, &mut out).map(|taken| taken.count), Ok(4));
 }
 
@@ -130,13 +154,13 @@ proptest! {
         abandoned in any::<bool>(),
     ) {
         let mut pairs = joined();
-        prop_assert_eq!(pairs.send(1, &to_second), Ok(()));
-        prop_assert_eq!(pairs.send(2, &to_first), Ok(()));
+        prop_assert_eq!(pairs.send(1, &to_second), Ok(to_second.len()));
+        prop_assert_eq!(pairs.send(2, &to_first), Ok(to_first.len()));
         prop_assert_eq!(pairs.link(1), SocketLink::Joined);
         prop_assert_eq!(pairs.link(3), SocketLink::Alone);
         prop_assert_eq!(pairs.peer_name(1, |id| (id == 2).then(|| live.clone())), Some(live.clone()));
         prop_assert_eq!(pairs.peer_name(3, |_| None), None);
-        prop_assert_eq!(pairs.unsent(1), if to_second.is_empty() { Ok(0) } else { Err(Trouble::Unmeasured) });
+        prop_assert_eq!(pairs.unsent(1), Ok(if to_second.is_empty() { 0 } else { 768 }));
         if abandoned {
             pairs.abandon(2, name.clone());
         } else {

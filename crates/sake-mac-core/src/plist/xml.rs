@@ -11,7 +11,7 @@ mod scan;
 use scan::{Scan, Tag};
 
 /// 2001 年 1 月 1 日の、1970 年からの秒。
-const REFERENCE: i64 = 978_307_200;
+use crate::foundation::time::REFERENCE;
 
 /// 日時 `2026-12-31T23:59:59Z` の、2001 年からの秒のビット。
 fn date(text: &str) -> Result<u64, Broken> {

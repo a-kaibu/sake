@@ -1302,6 +1302,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipfx"
+about = "GDI+ の画像の効果 (ぼかし)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64gdipfx"
+about = "gdipfx.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -6539,6 +6554,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "comboshow"
+about = "画面に出した ComboBox の色の知らせと画素 (`guest/comboshow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "combomake"
 about = "ダイアログの外で作る ComboBox を問うゲスト (`guest/combomake.c`)。"
 golden = true
@@ -11057,6 +11078,17 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "wsaioctl"
+about = "ws2_32 の WSAIoctl のゲスト (`guest/wsaioctl.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaioctl"
+about = "x64 の ws2_32 の WSAIoctl のゲスト (`guest/x64wsaioctl.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "wsaevent"
 about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
 golden = true
@@ -11925,6 +11957,12 @@ exit = 42
 [[guest]]
 name = "d2dcontains"
 about = "ID2D1Geometry::FillContainsPoint の答えのゲスト。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dmeasure"
+about = "ID2D1Geometry::ComputeArea と ComputeLength の値のゲスト。"
 golden = true
 exit = 42
 

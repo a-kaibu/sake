@@ -12,7 +12,7 @@ use super::super::input::api::OTHER_APP_WINDOW;
 use super::super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Step};
 use super::super::{Hwnd, Rect, User};
 use super::hidden::changes;
-use super::{SWP_NOACTIVATE, SWP_NOCOPYBITS, SWP_SHOWWINDOW, WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, changing, sending, spanned};
+use super::{WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, changing, sending, spanned};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
@@ -20,8 +20,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
-/// 渡す旗。
-pub(super) const REVEAL_FLAGS: u32 = SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOCOPYBITS;
+pub(super) use sake_user32_core::setpos::REVEAL_FLAGS;
 /// 見えるようになった WM_WINDOWPOSCHANGED の旗に付く印 (Windows 実機)。
 const BECAME_VISIBLE: u32 = 0x1000_0000;
 
@@ -31,8 +30,7 @@ pub(crate) enum Reveal {
     /// もう見えて、長方形も同じ。
     Same,
     /// 隠れたウィンドウの左上と大きさの両方を変えて見せる。
-    Shown,
-}
+    Shown}
 
 /// 長方形が `from` のウィンドウ (`visible` は見えるか) を `to` に見せる形。
 ///
@@ -45,8 +43,7 @@ pub(crate) const fn reveal_shape(visible: bool, from: Rect, to: Rect) -> Result<
         (true, false, false) => Ok(Reveal::Same),
         (false, true, true) => Ok(Reveal::Shown),
         (true, _, _) => Err(User32Case::RevealMovesVisible),
-        (false, _, _) => Err(User32Case::RevealInPlace),
-    }
+        (false, _, _) => Err(User32Case::RevealInPlace)}
 }
 
 /// SetWindowPos(`handle`, HWND_NOTOPMOST, `rect` (左、上、幅、高さ), [`REVEAL_FLAGS`])。

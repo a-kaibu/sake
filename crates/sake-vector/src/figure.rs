@@ -17,6 +17,7 @@ mod fence;
 mod within;
 pub mod contains;
 pub mod extent;
+pub mod measure;
 pub use shapes::{fitting, rounded, ordered};
 pub use fence::{GUARD, Figure, same};
 
