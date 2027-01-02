@@ -5,7 +5,7 @@ use sake_ordered::BTreeMap;
 use crate::directory::Directory;
 use crate::notice::Change;
 use crate::times::Times;
-use crate::{Answer, Failure, Identity, Mounted, Reading, Refusal};
+use crate::{Answer, Failure, Identity, Reading, Refusal};
 
 use super::mounts::{Attached, MountFlags, MountId, Spot};
 use crate::processes::Process;
@@ -57,14 +57,8 @@ impl Tree {
     }
 
     /// `at` が、繋いだ所の根か。
-    pub(crate) fn is_mount_root(&self, at: Spot) -> Answer<bool> {
-        if at == Spot::ROOT || self.mounts.covered(at).is_some() {
-            return Ok(true);
-        }
-        // (起動のときからある所は、作った者の分けが親と違う)
-        let node = self.node(at.node)?;
-        let Body::Directory(directory) = &node.body else { return Ok(false) };
-        Ok(directory.parent != at.node && Mounted::holding(node) != Mounted::holding(self.node(directory.parent)?))
+    pub(crate) fn is_mount_root(&self, at: Spot) -> bool {
+        at == Spot::ROOT || self.mounts.covered(at).is_some()
     }
 
     /// 今の名前空間で `at` を根とする繋ぎを外せるか。`lazy` でなければ、使う者が居れば外せない。
@@ -184,7 +178,7 @@ impl Tree {
     /// 繋いだ tmpfs の根の全て (名前の代わりに、繋ぎの表が持つ)。
     pub(super) fn mounted_roots(&self) -> Vec<NodeId> {
         let mut roots = Vec::new();
-        for root in self.mounts.roots() {
+        for root in self.mounts.roots().chain(self.volume_roots()) {
             if self.is_new_root(root) && !roots.contains(&root) {
                 roots.push(root);
             }

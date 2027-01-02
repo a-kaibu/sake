@@ -50,6 +50,7 @@ pub mod beginpaint;
 pub mod dcex;
 pub mod dispatching;
 pub mod msgfilter;
+pub mod clicks;
 pub mod retrieving;
 pub mod setfocus;
 pub mod setforeground;

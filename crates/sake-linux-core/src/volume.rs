@@ -172,7 +172,7 @@ pub struct Room {
 }
 
 mod added;
-pub use added::{Added, Builtin, Contents, Parent};
+pub use added::{Added, Builtin, Contents};
 
 /// 繋いである一つの所。
 struct Listed {
@@ -186,7 +186,7 @@ struct Listed {
     sized: bool,
 }
 
-/// 繋いである所の全て。始めが根。
+/// 起動のときからある所の全て。始めが根。
 const LISTED: [Listed; 5] = [
     Listed { mount: Mount::Root, point: "/", kind: "tmpfs", source: "tmpfs", sized: true },
     Listed { mount: Mount::System, point: "/sys", kind: "sysfs", source: "sysfs", sized: false },
@@ -197,32 +197,40 @@ const LISTED: [Listed; 5] = [
 /// `mountinfo` の根の繋ぎの番号。続く所は一つずつ大きく、根の親は 1。
 const FIRST_MOUNT: u32 = 21;
 
-/// 後から繋いだ所の `mountinfo` の番号の始まり。
-const FIRST_ADDED: u32 = 40;
+/// `mountinfo` に出ない所の番号の始まり。
+const FIRST_UNLISTED: u32 = 10;
 
-/// `mount` の所の番号。`mountinfo` に出る四つの後に、出ないパイプ・ソケット・名前の無い節・名前空間の所が続く。
+/// `mountinfo` の繋ぎの番号。`id` は繋ぎの番号で、根の木は 0。
 #[must_use]
-pub const fn mount_number(mount: Mount) -> u32 {
-    let after = match mount {
-        Mount::Root => 0,
-        Mount::System => 1,
-        Mount::Processes => 2,
-        Mount::Devices => 3,
-        Mount::Shared => 4,
-        Mount::Pipes => 5,
-        Mount::Sockets => 6,
-        Mount::Anonymous => 7,
-        Mount::Namespaces => 8,
-        // (後から繋いだ所の行の番号は繋ぎごとで、[`added_number`] が出す)
-        Mount::Temporary(number) => return FIRST_ADDED.saturating_add(number),
-    };
-    FIRST_MOUNT.saturating_add(after)
+pub const fn listed_number(id: u32) -> u32 {
+    FIRST_MOUNT.saturating_add(id)
 }
 
-/// 後から繋いだ、繋ぎの番号 `id` の所の、`mountinfo` の番号。
-#[must_use]
-pub const fn added_number(id: u32) -> u32 {
-    FIRST_ADDED.saturating_add(id)
+/// `mountinfo` に出ない所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unlisted {
+    /// パイプ。
+    Pipes,
+    /// ソケット。
+    Sockets,
+    /// 名前の無い節。
+    Anonymous,
+    /// 名前空間の節。
+    Namespaces,
+}
+
+impl Unlisted {
+    /// `fdinfo` の繋ぎの番号。`mountinfo` のどの行の番号とも違う。
+    #[must_use]
+    pub const fn number(self) -> u32 {
+        let after = match self {
+            Unlisted::Pipes => 0,
+            Unlisted::Sockets => 1,
+            Unlisted::Anonymous => 2,
+            Unlisted::Namespaces => 3,
+        };
+        FIRST_UNLISTED.saturating_add(after)
+    }
 }
 
 /// ファイルシステムの側の設定。
@@ -231,14 +239,14 @@ fn settings(listed: &Listed, Room { blocks, files }: Room) -> String {
     if listed.sized { format!(",size={kibibytes}k,nr_inodes={files}") } else { String::new() }
 }
 
-/// `/proc/<番号>/mounts` の内容。
+/// `/proc/<番号>/mounts` の内容。根の木の行の後に、繋いだ順の行が続く。
 ///
 /// # 契約
-/// - 後: 根の木と `/proc` と `/dev` と `/dev/shm` の四行 @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
+/// - 後: 根の木の一行と、`added` の一行ずつ @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mounts_are_listed)
 #[must_use]
 pub fn mounts(room: Room, added: &[Added<'_>]) -> Vec<u8> {
-    let line = |listed: &Listed| format!("{} {} {} rw,relatime{} 0 0\n", listed.source, listed.point, listed.kind, settings(listed, room));
-    let mut out = LISTED.iter().map(line).collect::<String>().into_bytes();
+    let [root, ..] = &LISTED;
+    let mut out = format!("{} {} {} rw,relatime{} 0 0\n", root.source, root.point, root.kind, settings(root, room)).into_bytes();
     for one in added {
         one.table_line(room, &mut out);
     }
@@ -248,20 +256,12 @@ pub fn mounts(room: Room, added: &[Added<'_>]) -> Vec<u8> {
 /// `/proc/<番号>/mountinfo` の内容。
 ///
 /// # 契約
-/// - 後: [`mounts`] と同じ四つの所で、装置の番号は [`Mount::device`] @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mount_information_names_the_devices)
+/// - 後: [`mounts`] と同じ所で、装置の番号は [`Mount::device`] @test(processes_behave_like_linux) @test(sake-linux-core volume::tests::the_mount_information_names_the_devices)
 #[must_use]
 pub fn mount_info(room: Room, added: &[Added<'_>]) -> Vec<u8> {
-    let line = |(number, listed): (u32, &Listed)| {
-        let Listed { mount, point, kind, source, .. } = listed;
-        // (`/dev/shm` は `/dev` の下、他は根の下)
-        let parent = match mount {
-            Mount::Root => 1,
-            Mount::Shared => FIRST_MOUNT.saturating_add(3),
-            Mount::System | Mount::Processes | Mount::Devices | Mount::Pipes | Mount::Sockets | Mount::Anonymous | Mount::Namespaces | Mount::Temporary(_) => FIRST_MOUNT,
-        };
-        format!("{number} {parent} 0:{} / {point} rw,relatime - {kind} {source} rw{}\n", mount.device(), settings(listed, room))
-    };
-    let mut out = (FIRST_MOUNT..).zip(&LISTED).map(line).collect::<String>().into_bytes();
+    let [root, ..] = &LISTED;
+    // (根の親は、見えない番号 1 の繋ぎ)
+    let mut out = format!("{} 1 0:{} / {} rw,relatime - {} {} rw{}\n", listed_number(0), root.mount.device(), root.point, root.kind, root.source, settings(root, room)).into_bytes();
     for one in added {
         one.info_line(room, &mut out);
     }
