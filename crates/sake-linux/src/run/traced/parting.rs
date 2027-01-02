@@ -76,7 +76,8 @@ impl<M: Machine> Processes<M> {
         let (code, status) = stop.child(tracee.options().marks_calls);
         let ticks = sake_cpu::alu::low32(entry.strand.own.used.ticks());
         let user = entry.strand.own.user();
-        self.tell_tracer(tracee.tracer(), Cause::Child { code, process: thread, user, status, ticks });
+        let process = self.pids.view(tracee.tracer()).shown(thread);
+        self.tell_tracer(tracee.tracer(), Cause::Child { code, process, user, status, ticks });
         Ok(())
     }
 

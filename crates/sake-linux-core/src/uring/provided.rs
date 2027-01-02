@@ -1,5 +1,6 @@
 //! バッファの組 (`IORING_OP_PROVIDE_BUFFERS`) の要求の欄と、組から選ぶ要求の扱い。Linux 6.8 の `io_uring/kbuf.c` と `net.c` による。
 
+use super::framed::Framing;
 use super::entry::Entry;
 use super::groups::{Offered, buffer_flags};
 use super::network::{Choice, Sending};
@@ -77,7 +78,7 @@ impl Operation {
     pub const fn selecting(&self) -> Option<Selecting> {
         match *self {
             Operation::Transfer { direction: Direction::Read, buffer: Buffer::Selected { group, length, vector: _ }, .. } => Some(Selecting { group, wanted: length, used: Use::Read }),
-            Operation::Message { sending: Sending::Receive | Sending::ReceiveMessage, choice: Choice::Group(group), length, manner, .. } => Some(Selecting { group, wanted: length, used: Use::Receive { dont_wait: manner.dont_wait } }),
+            Operation::Message { sending: Sending::Receive | Sending::ReceiveMessage | Sending::ReceiveFramed(_), choice: Choice::Group(group), length, manner, .. } => Some(Selecting { group, wanted: length, used: Use::Receive { dont_wait: manner.dont_wait } }),
             Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => None,
         }
     }
@@ -113,6 +114,18 @@ impl Operation {
             Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Selected { group, length: _, vector }, flags } => Operation::Transfer { direction, descriptor, offset, buffer: Buffer::Selected { group, length: length.0, vector }, flags },
             Operation::Message { sending, descriptor, address, length: _, flags, manner, choice } => Operation::Message { sending, descriptor, address, length: length.0, flags, manner, choice },
             Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => self,
+        }
+    }
+
+    /// 繰り返す recvmsg を、受け付けで読んだ場所の長さの形にする。他の要求は変わらない。
+    ///
+    /// # 契約
+    /// - 後: recvmsg の形だけ変わる @test(sake-linux-core uring::tests::providing::listed_lengths_are_read_as_linux_does)
+    #[must_use]
+    pub const fn framed(self, framing: Framing) -> Operation {
+        match self {
+            Operation::Message { sending: Sending::ReceiveMessage, descriptor, address, length, flags, manner, choice } => Operation::Message { sending: Sending::ReceiveFramed(framing), descriptor, address, length, flags, manner, choice },
+            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => self,
         }
     }
 

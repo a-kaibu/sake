@@ -4,6 +4,7 @@
 //! 範囲は絵の Initialize で調べる。
 
 use sake_image::jpeg_write::{Quality, Sampling};
+use sake_image::Turn;
 use sake_save::Save;
 use sake_winapi::step::Halt;
 
@@ -36,16 +37,14 @@ pub struct Settings {
     pub sampling: Sampling,
     /// JPEG の JFIF の区切りを書かないか。
     pub bare: bool,
-    /// WriteSource で絵を回すか裏返すか。
-    pub turned: bool,
+    /// WriteSource で絵を回して裏返す向き。何も変えないなら `None`。
+    pub turn: Option<Turn>,
     /// 32bppBGRA の BMP を V5 の見出しにするか。
     pub v5: bool,
 }
 
 /// VARIANT_TRUE。
 const TRUE: u32 = 0xFFFF;
-/// WICBitmapTransformOptions の、向きを変える旗 (回転の 2 ビットと左右・上下の反転)。
-const TURNING: u32 = 0x1B;
 
 impl Bag {
     /// 形式 `container` のエンコーダーの、何も書いていない入れ物。
@@ -144,7 +143,7 @@ impl Bag {
             Some(TRUE) => true,
             Some(_) => return Ok(Err(Refusal::ValueOutOfRange)),
         };
-        settings.turned = self.written_of(table::TRANSFORM).is_some_and(|transform| transform & TURNING != 0);
+        settings.turn = self.written_of(table::TRANSFORM).map(Turn::of_options).filter(|turn| !turn.keeps());
         settings.v5 = self.written_of(table::V5_HEADER).is_some_and(|flag| flag != 0);
         if self.written_of(table::INTERLACE).is_some_and(|flag| flag != 0) {
             return Err(unmeasured());

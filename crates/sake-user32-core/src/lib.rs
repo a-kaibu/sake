@@ -54,6 +54,7 @@ pub mod setforeground;
 pub mod getdcex;
 pub mod dialog;
 pub mod dde;
+pub mod defwindow;
 pub mod derived;
 pub mod displayconfig;
 pub mod displaydevices;

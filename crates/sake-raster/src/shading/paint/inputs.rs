@@ -1,5 +1,6 @@
 //! 描画の入力の置き方と、シェーダーの組。
 
+use super::super::element::Element as Whole;
 use super::super::compute::Window;
 use super::*;
 
@@ -77,6 +78,8 @@ pub enum Pixels {
     Halves,
     /// 赤・緑・青・アルファの 8 ビットの符号の無い整数。
     Uints,
+    /// 他の整数の形。混ぜず、形に入らない値は近い方の端にする。
+    Whole(Whole),
     /// 他の DXGI_FORMAT の形。欄の書き方は [`crate::texel::fields`]。
     Coded(u32),
 }
@@ -93,7 +96,7 @@ impl Pixels {
             Pixels::Halves => Some(0x0A),
             Pixels::Single => Some(0x29),
             Pixels::Coded(format @ (0x10 | 0x1A | 0x22 | 0x36)) => Some(format),
-            Pixels::Rgba | Pixels::Bgra | Pixels::Uints | Pixels::Coded(_) => None,
+            Pixels::Rgba | Pixels::Bgra | Pixels::Uints | Pixels::Whole(_) | Pixels::Coded(_) => None,
         }
     }
 
@@ -106,6 +109,7 @@ impl Pixels {
             Pixels::Coded(format) => crate::texel::fields(format).map(crate::texel::bytes).absent(Absent::NotFound, 0),
             Pixels::Rgba | Pixels::Bgra | Pixels::Single | Pixels::Uints => 4,
             Pixels::Halves => 8,
+            Pixels::Whole(element) => sake_num::host_len(element.size()),
             Pixels::Singles => 16,
         }
     }

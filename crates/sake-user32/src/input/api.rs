@@ -46,7 +46,7 @@ pub(crate) const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
 pub(crate) const SWP_SHOWN: u32 = 0x1000_1843;
 /// WM_CHAR。
-pub(crate) const WM_CHAR: u32 = 0x0102;
+pub(crate) use sake_user32_core::wm::WM_CHAR;
 
 /// 呼んだスレッドの、見えるか隠れたウィンドウ。
 ///

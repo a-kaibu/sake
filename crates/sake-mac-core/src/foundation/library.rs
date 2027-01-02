@@ -7,12 +7,14 @@
 use crate::libsystem::PAGE;
 mod branches;
 mod collections;
+mod defaults;
 mod number;
 mod pool;
 mod sets;
 mod values;
 
 pub use collections::{Collection, Releasing};
+pub use defaults::Preference;
 pub use number::{Kind, Number};
 pub use pool::Pools;
 pub use sets::SetCall;
@@ -108,7 +110,9 @@ const SET: usize = NUMBER_META + STRUCT;
 const SET_META: usize = SET + STRUCT;
 const MUTABLE_SET: usize = SET_META + STRUCT;
 const MUTABLE_SET_META: usize = MUTABLE_SET + STRUCT;
-const CACHE: usize = MUTABLE_SET_META + STRUCT;
+const DEFAULTS: usize = MUTABLE_SET_META + STRUCT;
+const DEFAULTS_META: usize = DEFAULTS + STRUCT;
+const CACHE: usize = DEFAULTS_META + STRUCT;
 const END: usize = CACHE + 16;
 
 /// Foundation の機械語が呼ぶ libobjc の関数。
@@ -130,8 +134,8 @@ pub struct Framework {
     /// 取り込める名前と、番地。
     pub symbols: Vec<(&'static [u8], u64)>,
     /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`、`NSAutoreleasePool`、`NSDictionary`、
-    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`、`NSNumber`、`NSSet`、`NSMutableSet`)。
-    pub classes: [Definition; 13],
+    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`、`NSNumber`、`NSSet`、`NSMutableSet`、`NSUserDefaults`)。
+    pub classes: [Definition; 14],
 }
 
 impl Framework {
@@ -175,7 +179,7 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
     let [process_info, process_name, main_bundle] = [Info::ProcessInfo, Info::ProcessName, Info::MainBundle].map(|info| code.ask(Call::Info(info)));
     let mut data = Vec::new();
     // クラス: isa はメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
-    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META), place(DICTIONARY_META), place(STRING_META), place(ATTRIBUTED_META), place(STRING_META), place(ARRAY_META), place(STRING_META), place(MUTABLE_ARRAY_META), place(STRING_META), place(MUTABLE_DICTIONARY_META), place(STRING_META), place(NUMBER_META), place(STRING_META), place(SET_META), place(STRING_META), place(MUTABLE_SET_META), place(STRING_META)] {
+    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META), place(DICTIONARY_META), place(STRING_META), place(ATTRIBUTED_META), place(STRING_META), place(ARRAY_META), place(STRING_META), place(MUTABLE_ARRAY_META), place(STRING_META), place(MUTABLE_DICTIONARY_META), place(STRING_META), place(NUMBER_META), place(STRING_META), place(SET_META), place(STRING_META), place(MUTABLE_SET_META), place(STRING_META), place(DEFAULTS_META), place(STRING_META)] {
         for word in [meta, 0, place(CACHE), 0, 0] {
             data.extend_from_slice(&word.to_le_bytes());
         }
@@ -220,6 +224,8 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
     let holding = sets::tables(&mut code, runtime.releasing);
     let set = valued(SET, SET_META, b"NSSet", holding.set, holding.set_class);
     let mutable_set = Definition { superclass: Some(place(SET)), ..valued(MUTABLE_SET, MUTABLE_SET_META, b"NSMutableSet", holding.mutable_set, Methods::new()) };
+    let (methods, class_methods) = defaults::tables(&mut code);
+    let defaults = valued(DEFAULTS, DEFAULTS_META, b"NSUserDefaults", methods, class_methods);
     // (中身で比べる他の入れ物は、同じ物の他は確かめていない)
     let [dictionary, array, attributed] = [dictionary, array, attributed].map(|mut class| {
         class.methods.push((b"isEqual:".to_vec(), holding.same));
@@ -252,8 +258,10 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
         (b"_OBJC_METACLASS_$_NSSet", place(SET_META)),
         (b"_OBJC_CLASS_$_NSMutableSet", place(MUTABLE_SET)),
         (b"_OBJC_METACLASS_$_NSMutableSet", place(MUTABLE_SET_META)),
+        (b"_OBJC_CLASS_$_NSUserDefaults", place(DEFAULTS)),
+        (b"_OBJC_METACLASS_$_NSUserDefaults", place(DEFAULTS_META)),
     ];
-    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers, set, mutable_set] }
+    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers, set, mutable_set, defaults] }
 }
 
 #[cfg(test)]

@@ -36,6 +36,8 @@ IMPORT void *WINAPI SelectObject(void *dc, void *object);
 
 static void number(const char *name, DWORD value) { say(name); say_hex(value); }
 
+static DWORD pixels[24 * 20];
+
 static void texts(void) {
     static const REAL RECTS[2][4] = {{0, 0, 0, 0}, {0x40000000, 0x40400000, 0, 0}};
     static const U16 *const WORDS[4] = {u"Ag", u"l", u"A A", u"jf"};
@@ -49,7 +51,7 @@ static void texts(void) {
     for (w = 0; w < 4; w++)
     for (mode = 1; mode >= 0; mode--) {
         GPOBJ image = new_bitmap(24, 20, ARGB), g = 0, brush = 0;
-        DWORD status, color = 0;
+        DWORD status;
         if (mode == 0 && w) continue;
         GdipGetImageGraphicsContext(image, &g);
         GdipGraphicsClear(g, 0xc00000ff);
@@ -58,7 +60,8 @@ static void texts(void) {
         GdipSetCompositingMode(g, mode);
         status = GdipDrawString(g, WORDS[w], -1, font, RECTS[w & 1], format, brush);
         number("t ", (DWORD)HINTS[h]); number(" ", (DWORD)w); number(" ", (DWORD)mode); number(" ", status); end_line();
-        for (x = 0; x < 24 * 20; x++) { GdipBitmapGetPixel(image, x % 24, x / 24, &color); number(" ", color); if (x % 24 == 23) end_line(); }
+        read_pixels(image, 24, 20, pixels);
+        for (x = 0; x < 24 * 20; x++) { number(" ", pixels[x]); if (x % 24 == 23) end_line(); }
         GdipDeleteGraphics(g);
     }
 }

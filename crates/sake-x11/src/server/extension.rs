@@ -5,6 +5,9 @@ use crate::server::xinput::XINPUT;
 use crate::server::xkb::{self, XKEYBOARD};
 use crate::wire::Fields;
 
+/// XInput の出来事の一番小さい番号。
+pub(super) const XINPUT_EVENT: u8 = 66;
+
 /// Generic Event Extension の要求の番号。
 pub(super) const GENERIC_EVENT: u8 = 128;
 
@@ -14,7 +17,7 @@ pub(super) const BIG_REQUESTS: u8 = 133;
 const EXTENSIONS: [(&[u8], [u8; 4]); 4] = [
     (b"BIG-REQUESTS", [1, BIG_REQUESTS, 0, 0]),
     (b"Generic Event Extension", [1, GENERIC_EVENT, 0, 0]),
-    (b"XInputExtension", [1, XINPUT, 66, 129]),
+    (b"XInputExtension", [1, XINPUT, XINPUT_EVENT, 129]),
     (b"XKEYBOARD", [1, XKEYBOARD, xkb::EVENT, 137]),
 ];
 /// 長い要求の大きさの上限 (4 バイト単位、Xorg の `maxBigRequestSize`)。

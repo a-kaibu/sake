@@ -62,6 +62,10 @@ pub trait Lender {
     /// プロセス `process` の葉の DLL `dll` の状態。葉の DLL でなければ `None`。
     fn lend(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any>;
 
+    /// [`Lender::lend`] と同じだが、プロセスの状態がまだ無ければ作らずに `None`。終わりの片付けが使う (使わなかった DLL の状態は、
+    /// 返すものが無いのに大きな確保になる)。
+    fn lend_kept(&mut self, process: ProcessId, dll: Dll) -> Option<&mut dyn Any>;
+
     /// プロセス `process` の二つの葉の DLL の状態を同時に。どちらかが葉の DLL でないか、同じ DLL なら `None`。
     fn lend_two(&mut self, process: ProcessId, dlls: (Dll, Dll)) -> Option<(&mut dyn Any, &mut dyn Any)>;
 
@@ -109,6 +113,11 @@ impl<'a> Loans<'a> {
     /// 葉の DLL の状態を貸すものと、画面の DLL の状態。
     pub fn both(&mut self) -> (&mut dyn Lender, &mut dyn Gui) {
         (self.leaves, self.gui)
+    }
+
+    /// プロセス `process` の葉の DLL `dll` の状態が作られていれば借りる ([`Lender::lend_kept`])。
+    pub fn kept<S: 'static>(&mut self, process: ProcessId, dll: Dll) -> Option<&mut S> {
+        self.leaves.lend_kept(process, dll)?.downcast_mut::<S>()
     }
 
     /// 画面の DLL の状態。

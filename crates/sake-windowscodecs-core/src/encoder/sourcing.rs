@@ -1,13 +1,15 @@
 //! IWICBitmapFrameEncode::WriteSource。源は WIC の物で、画素を一行ずつ読むのと流れへ書くのは殻に頼む。
 //!
-//! 全て Windows 実機 (guest/wicencsrc.golden) で測った。
+//! 全て Windows 実機 (guest/wicencsrc.golden、向きを変える設定は guest/wicencturn.golden) で測った。
 //! - 決めていない大きさは矩形 (無ければ源) の大きさ、形式は源の形式から決まる形式、解像度は源の解像度になる。この三つは、
 //!   矩形を断るときも残る。
 //! - 矩形の幅は絵の幅に切り詰め、絵の幅に足りないか源の幅を越えれば SOURCERECTDOESNOTMATCHDIMENSIONS。
 //! - 書く行は、矩形の高さ・源の残りの高さ・絵の残りの行の一番小さい数。残りが無ければ何もせず S_OK。
 //! - 見出しは、最初の行を読む前に書く。
+//! - 向きを変える設定は [`turning`] の通り。
 
 use sake_image::bmp_write::{Row, row_bytes};
+use sake_image::Turn;
 use sake_image::{Format, Rect, Size, jpeg_write, png_write};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -28,6 +30,7 @@ use super::{Chosen, Container, Draft};
 #[cfg(test)]
 mod tests;
 mod convert;
+mod turning;
 
 use self::convert::{conversion, plain};
 
@@ -44,6 +47,10 @@ pub struct Job {
     top: u32,
     /// 残りの行の数。
     rows: u32,
+    /// 源から一度に読む行の数。向きを変えるときは残りの全て。
+    lines: u32,
+    /// 読んだ画素の向き。
+    turn: Option<Turn>,
 }
 
 /// 呼び出しの矩形 (WICRect)。
@@ -117,12 +124,13 @@ fn next_row(state: &mut State<'_>, job: Job) -> Stepped {
     }
     let draft = state.encoding(job.encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
     let width = draft.size.ok_or_else(mismatched)?.width;
-    let rect = Rect { x: job.left, y: job.top, size: Size { width, height: 1 } };
+    let from = facts(state.objects, job.source).map_err(|_| mismatched())?.size;
+    let rect = turning::read(job, from, width).ok_or_else(mismatched)?;
     Ok(Step::Ask(Wanted::Row { source: job.source, rect }, Next::Read(job)))
 }
 
-/// 源から読んだ一行 `line` を、書き出す形式にして書く。
-fn sourced(state: &mut State<'_>, job: Job, line: &[u8]) -> Stepped {
+/// 源から読んだ行 `read` を、向きを変えて書き出す形式にして書く。
+fn sourced(state: &mut State<'_>, job: Job, read: &[u8]) -> Stepped {
     let from = facts(state.objects, job.source).map_err(|_| mismatched())?.format;
     let encoding = state.encoding(job.encoder)?;
     let tap = encoding.sink().map_err(|_| mismatched())?;
@@ -134,7 +142,7 @@ fn sourced(state: &mut State<'_>, job: Job, line: &[u8]) -> Stepped {
             let (layout, _) = headed(size, pixel, draft.density.absent(Absent::Unset, [0, 0]), &draft.colors).map_err(|_| mismatched())?;
             let pitch = row_bytes(Row { width: size.width, bits: u32::from(pixel.bits()) }).ok_or_else(mismatched)?;
             let mut out = vec![0; sake_num::host_len(layout.row)];
-            convert.row(size.width, line, &mut out);
+            convert.row(size.width, read, &mut out);
             pixel.store(&mut out);
             out.resize(sake_num::host_len(pitch), 0);
             let below = u64::from(size.height.saturating_sub(draft.written).saturating_sub(1));
@@ -142,8 +150,7 @@ fn sourced(state: &mut State<'_>, job: Job, line: &[u8]) -> Stepped {
             Ok(Step::Ask(Wanted::Emit { tap, header: Vec::new(), at, bytes: out }, Next::Sourced(job)))
         }
         Chosen::Png(_) | Chosen::Jpeg(_) => {
-            let mut out = vec![0; pixel.row(size.width).ok_or_else(mismatched)?];
-            convert.row(size.width, line, &mut out);
+            let out = turning::rows(job, from, convert, (size.width, pixel.row(size.width).ok_or_else(mismatched)?), read)?;
             let bytes = pixel.fed(draft, out)?;
             if bytes.is_empty() {
                 return advanced(state, job);
@@ -158,8 +165,8 @@ fn sourced(state: &mut State<'_>, job: Job, line: &[u8]) -> Stepped {
 fn advanced(state: &mut State<'_>, job: Job) -> Stepped {
     let draft = state.encoding(job.encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
     draft.failed = false;
-    draft.written = draft.written.saturating_add(1);
-    next_row(state, Job { top: job.top.saturating_add(1), rows: job.rows.saturating_sub(1), ..job })
+    draft.written = draft.written.saturating_add(job.lines);
+    next_row(state, Job { top: job.top.saturating_add(job.lines), rows: job.rows.saturating_sub(job.lines), ..job })
 }
 
 /// IWICBitmapFrameEncode::WriteSource。
@@ -178,10 +185,11 @@ impl Operation for WriteSource {
     ///   (この順)。ほかはモジュールの通り、行を一つずつ頼む @test(sake::guests wicencsrc::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::sourcing::tests::a_bitmap_source_is_written_row_by_row)
     fn start(mut state: State<'_>, (this, source, rect): Self::Args) -> Stepped {
         let (encoder, encoding) = state.owner(this.0)?;
-        let open = encoding.stage().and_then(|stage| stage.draft().map(|_| ()));
-        if let Err(refusal) = open.and_then(|()| given(source.0)) {
-            return settled(Err(Stop::Refused(refusal))).map(Step::Done);
-        }
+        let open = encoding.stage().and_then(|stage| stage.draft().map(|draft| draft.settings.turn));
+        let turn = match open.and_then(|turn| given(source.0).map(|()| turn)) {
+            Ok(turn) => turn,
+            Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),
+        };
         let asked = if rect.get() == 0 {
             None
         } else {
@@ -201,11 +209,12 @@ impl Operation for WriteSource {
             Ok(told) => told,
             Err(unread) => return settled(Err(Stop::from(unread))).map(Step::Done),
         };
+        let view = turning::view(turn, asked.is_some(), told.size)?;
         let asked = if let Some(asked) = asked {
             asked
         } else {
             let whole = |length: u32| i32::try_from(length).map_err(|_| unmeasured());
-            Asked { x: 0, y: 0, width: whole(told.size.width)?, height: whole(told.size.height)? }
+            Asked { x: 0, y: 0, width: whole(view.width)?, height: whole(view.height)? }
         };
         let (_, encoding) = state.owner(this.0)?;
         let container = encoding.container;
@@ -217,7 +226,7 @@ impl Operation for WriteSource {
             }
             let pixel = chosen(container, draft.pixel, told.format)?;
             conversion(told.format, pixel)?;
-            let size = sized(draft.size, asked)?;
+            let size = turning::sized(turn, draft.size, asked)?;
             if size.width.max(size.height) > container.largest_side() {
                 return Err(unmeasured().into());
             }
@@ -225,11 +234,11 @@ impl Operation for WriteSource {
                 draft.density = density(container, told.resolution);
             }
             (draft.size, draft.pixel) = (Some(size), Some(pixel));
-            if draft.settings.turned || draft.widened() {
+            if draft.widened() {
                 return Err(Halt::Refused(WindowscodecsCase::UnmeasuredOption.into()).into());
             }
-            let Some(part) = placed(asked, told.size, size.width)? else { return Err(unmeasured().into()) };
-            let rows = part.size.height.min(size.height.saturating_sub(draft.written));
+            let Some(part) = placed(asked, view, size.width)? else { return Err(unmeasured().into()) };
+            let (rows, lines) = turning::counted(turn, part, size.height.saturating_sub(draft.written));
             // BMP は最初の行を読む前に見出しを書く。PNG と JPEG の書き出しは、行がそろった区切りごと。
             let head = match pixel {
                 Chosen::Bmp(pixel) => {
@@ -238,7 +247,7 @@ impl Operation for WriteSource {
                 }
                 Chosen::Png(_) | Chosen::Jpeg(_) => None,
             };
-            Ok((tap, Job { encoder, source: source.0, left: part.x, top: part.y, rows }, head))
+            Ok((tap, Job { encoder, source: source.0, left: part.x, top: part.y, rows, lines, turn }, head))
         });
         stepped(planned.and_then(|(tap, job, head)| {
             let Some((at, header)) = head else { return Ok(next_row(&mut state, job)?) };
