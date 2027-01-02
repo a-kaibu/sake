@@ -10,6 +10,7 @@
 //! "WinSta0\Default"、題は実行ファイルのパス、標準のハンドルは `GetStdHandle` と同じ、他は 0
 //! (guest/modules.golden)。
 
+use sake_kernel32_core::process::toolhelp::taking::Member;
 use sake_kernel32_core::memory::regions::Region;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -61,29 +62,12 @@ impl Process {
     }
 }
 
-/// 終わっていないプロセスの一つ。
-#[derive(Clone, Copy, Debug)]
-pub struct Member<'a> {
-    /// プロセス ID。
-    pub pid: u32,
-    /// 起こしたプロセスのプロセス ID。
-    pub parent: u32,
-    /// スレッドの数。
-    pub threads: usize,
-    /// 優先度 (種類の基の値)。
-    pub priority: u32,
-    /// 実行ファイルのファイルの名前。
-    pub name: &'a str,
-}
-
-impl<'a> Member<'a> {
-    /// 核 `core` と kernel32 の状態 `kernel32` のプロセス。
-    ///
-    /// # 契約
-    /// - 後: `core` の番号・親・スレッドの数と、`kernel32` の覚える種類の優先度と実行ファイルの名前 @test(sake::guests childsnap::the_default_host_matches_windows)
-    fn of(core: &crate::win::Core, kernel32: &'a Kernel32) -> Member<'a> {
-        Member { pid: core.pid, parent: core.parent_pid, threads: core.threads.len(), priority: kernel32.settings.class.base(), name: kernel32.process_text.exe_file_name() }
-    }
+/// 核 `core` と kernel32 の状態 `kernel32` のプロセス。
+///
+/// # 契約
+/// - 後: `core` の番号・親・スレッドの数と、`kernel32` の覚える種類の優先度と実行ファイルの名前 @test(sake::guests childsnap::the_default_host_matches_windows)
+fn member<'a>(core: &crate::win::Core, kernel32: &'a Kernel32) -> Member<'a> {
+    Member { pid: core.pid, parent: core.parent_pid, threads: core.threads.len(), priority: kernel32.settings.class.base(), name: kernel32.process_text.exe_file_name() }
 }
 
 impl Windows {
@@ -140,10 +124,10 @@ impl Windows {
     /// # 契約
     /// - 後: 動いているプロセスと、終わっていない休んでいるプロセスを一つずつ、プロセス ID の順に @test(sake::guests childsnap::the_default_host_matches_windows)
     pub(super) fn running_processes(&self) -> Vec<Member<'_>> {
-        let mut members = vec![Member::of(&self.core, &self.own.kernel32)];
+        let mut members = vec![member(&self.core, &self.own.kernel32)];
         for parked in self.procs.parked.values() {
             if parked.core.exit.is_none() {
-                members.push(Member::of(&parked.core, &parked.own.kernel32));
+                members.push(member(&parked.core, &parked.own.kernel32));
             }
         }
         members.sort_unstable_by_key(|member| member.pid);

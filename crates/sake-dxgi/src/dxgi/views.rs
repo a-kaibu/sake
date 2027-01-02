@@ -15,6 +15,7 @@ use sake_d3d11_core::object::swapping::Swapping;
 use sake_d3d11_core::object::storing::Storing;
 use sake_d3d11_core::object::watching::Watching;
 use sake_gdi32::windowed::refresh::FREQUENCY;
+use sake_d3d11_core::object::chain::showing::Presenter;
 use sake_kernel32::memstatus::PHYSICAL_LIMIT;
 use sake_user32::display::SIZES;
 use sake_user32::monitors::PRIMARY;
@@ -102,6 +103,12 @@ pub(crate) fn watching<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Watching<'a> {
     let process = ctx.process();
     let (dll, _, _, env) = ctx.layers();
     Watching { objects: &mut dll.objects, guest: Guest::new(env, process) }
+}
+
+/// Present の状態。時刻は今、画面の更新の速さは gdi32 の画面と同じ。
+pub(crate) fn presenting<'a>(ctx: &'a mut Ctx<'_, '_, Dxgi>) -> Presenter<'a> {
+    let now = ctx.now();
+    Presenter { watching: watching(ctx), now, refresh: FREQUENCY }
 }
 
 /// 開いた番の読み書きの方法の、オブジェクトの表とゲストのメモリ。

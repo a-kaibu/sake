@@ -91,6 +91,9 @@ fn discard(ctx: &mut Ctx<'_, '_, D2d1>, effects: Vec<Effect>) -> Result<(), End>
         match effect {
             Effect::Free(face) => ctx.free_com_object(face)?,
             Effect::Return(source) => needs::return_reference(ctx, source)?,
+            Effect::Vacate(block) => {
+                ctx.heap_return(block, "Map の区画")?;
+            }
         }
     }
     Ok(())
@@ -115,7 +118,7 @@ impl Carry<D2d1> for Cleanup {
 impl Releasing for D2d1 {
     fn going(&self, at: u32) -> Option<Going> {
         let object = self.objects.kind_ref(at)?;
-        Some(Going { holds: object.holds(), shares: object.shares(), outside: object.outside(), returns: object.returns() })
+        Some(Going { holds: object.holds(), shares: object.shares(), outside: object.outside(), returns: object.returns(), block: object.block() })
     }
 
     fn lower(&mut self, at: u32) -> Option<Lowered> {

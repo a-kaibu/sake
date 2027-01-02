@@ -1,5 +1,6 @@
 //! 描き方の設定を替える関数。
 
+use sake_gdiplus_rules::page::Page;
 use sake_gdiplus_rules::status::Status;
 use sake_vector::real::Real;
 use sake_winapi::args::{Coord, EnumNumber, GpGraphics, Number};
@@ -111,4 +112,16 @@ pub fn set_text_contrast(mut state: State<'_>, (graphics, value): (GpGraphics, N
 /// - 後: 描く先が NULL なら InvalidParameter。他は `Graphics::set_hint` の答え @test(sake_gdiplus_core::graphics::calls::tests::a_setting_written_is_read_back)
 pub fn set_text_rendering_hint(mut state: State<'_>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Answer, Halt> {
     state.adjust(graphics, |held| held.set_hint(value.0))
+}
+
+/// `GdipResetPageTransform(描く先)`。
+///
+/// # 契約
+/// - 拒む: 知らないポインタは `UnknownObject`
+/// - 後: 描く先が NULL なら InvalidParameter、他は長さの単位を Display、倍率を 1 にして Ok @test(sake::guests gdiphit::the_default_host_matches_windows)
+pub fn reset_page_transform(mut state: State<'_>, (graphics,): (GpGraphics,)) -> Result<Answer, Halt> {
+    state.adjust(graphics, |held| {
+        held.page = Page::FIRST;
+        Ok::<(), Status>(())
+    })
 }

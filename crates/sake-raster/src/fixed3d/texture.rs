@@ -164,7 +164,8 @@ impl Texture<'_> {
                 }
             }
             let total = near.saturating_add(far).saturating_mul(above.saturating_add(below));
-            return Weighted::Whole(if self.key.is_some() { sums.map(|sum| evened(sum, total)) } else { sums });
+            let [red, green, blue, alpha] = sums;
+            return Weighted::Whole(if self.key.is_some() { [evened(red, total), evened(green, total), evened(blue, total), evened(alpha, total)] } else { sums });
         }
         // 縦に二組を混ぜてから、横に混ぜる。
         let [across, down] = [far, below].map(|weight| low_f32(weight) / low_f32(STEPS.unsigned_abs()));

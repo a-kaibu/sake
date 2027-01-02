@@ -63,7 +63,7 @@ const fn owned_case(style: u32, pending: bool, others: bool) -> Result<(), User3
 /// - 拒む: アプリが前面でないか、持ち主が活性でないか、持ち主の持つウィンドウが他にあるか、見える常に手前のウィンドウがあれば、その場合
 /// - 後: ポップアップへ WM_SHOWWINDOW と WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、最後のエラーを 0 に、持ち主へ並べ替えの
 ///   WM_WINDOWPOSCHANGING、持ち主の非活性化、ポップアップと持ち主へもう一度 WM_WINDOWPOSCHANGING、ポップアップの活性化と
-///   WM_WINDOWPOSCHANGED @test(sake::guests showpopup::the_default_host_matches_windows) @test(sake::guests childowner::the_default_host_matches_windows)
+///   WM_WINDOWPOSCHANGED @test(sake::guests showpopup::the_default_host_matches_windows) @test(sake::guests childowner::the_default_host_matches_windows) @test(sake::guests showkids::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> Result<Vec<Step>, User32Case>)]
 pub(super) fn popup_steps(user: &User, popup: Hwnd, owner: Hwnd) -> Result<Vec<Step>, User32Case> {
     let activation = &user.desktop.activation;
@@ -78,7 +78,7 @@ pub(super) fn popup_steps(user: &User, popup: Hwnd, owner: Hwnd) -> Result<Vec<S
         pos(popup, SWP_SHOW),
         Step::Succeed,
         pos(owner, SWP_OWNER),
-        Step::Effect(Effect::Show(popup)),
+        Step::Effect(Effect::ShowFamily(popup)),
     ];
     steps.extend(super::group::yield_steps(owner, popup));
     steps.extend([pos(popup, FRONT), pos(owner, SWP_OWNER)]);

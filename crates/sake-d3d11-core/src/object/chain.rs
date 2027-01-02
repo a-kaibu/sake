@@ -6,6 +6,7 @@
 use sake_raster::shown::Shaded;
 use sake_winapi::args::{ComObject, Hwnd};
 use sake_winapi::step::{Ask, Halt};
+use sake_winapi::wait::Wait;
 
 use super::{Chain, Kind};
 use super::lookup::{missing, object_of};
@@ -17,6 +18,7 @@ use crate::cases::D3d11CoreCase;
 use crate::lives::{Id, Objects};
 
 pub mod founding;
+pub mod pacing;
 pub mod resizing;
 pub mod showing;
 pub mod spec;
@@ -41,6 +43,8 @@ pub enum Screen {
         /// 裏の面。
         buffer: Box<Resource>,
     },
+    /// 呼んだスレッドを期限まで待たせる。答えは 0。
+    Wait(Wait),
     /// 裏の面の画素を窓に見せる。答えは 0。
     Show {
         /// 窓。

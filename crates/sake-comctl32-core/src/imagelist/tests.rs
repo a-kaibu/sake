@@ -20,7 +20,7 @@ fn list() -> impl Strategy<Value = List> {
         size: [width, height],
         count,
         capacity: count,
-        grow: None,
+        grow: 4,
         grain: Grain::Screen,
         background,
         image: Hgdi(200),

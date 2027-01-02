@@ -1,0 +1,298 @@
+dwmore: start
+factory=0x00000000
+collection=0x00000000
+segoe weight=400 style=0
+font color=0
+font locality=2
+font ranges max=0 hr=8007007a count=159 error=1234
+font ranges first
+font ranges max=2 hr=8007007a count=159 error=1234
+font ranges first 0000d 0000d 00020 0007e
+font ranges max=8192 hr=00000000 count=159 error=1234
+font ranges first 0000d 0000d 00020 0007e 000a0 00377 0037a 0037f 00384 0038a 0038c 0038c
+face color=0
+palettes=0
+entries=0
+vertical=0
+caret=010000000000aaaa error=1234
+face ranges max=0 hr=8007007a count=159 error=1234
+face ranges first
+face ranges max=1 hr=8007007a count=159 error=1234
+face ranges first 0000d 0000d
+face ranges max=8192 hr=00000000 count=159 error=1234
+face ranges first 0000d 0000d 00020 0007e 000a0 00377 0037a 0037f 00384 0038a 0038c 0038c
+panose=020b0502040204020203aaaa
+character local=1
+glyph local=1
+character local=0
+glyph local=1
+character local=0
+glyph local=1
+characters hr=0
+local=1
+glyphs hr=0
+local=1
+characters hr=0
+local=0
+glyphs hr=0
+local=1
+segoe bold italic weight=700 style=2
+font color=0
+font locality=2
+font ranges max=0 hr=8007007a count=110 error=1234
+font ranges first
+font ranges max=2 hr=8007007a count=110 error=1234
+font ranges first 0000d 0000d 00020 0007e
+font ranges max=8192 hr=00000000 count=110 error=1234
+font ranges first 0000d 0000d 00020 0007e 000a0 00377 0037a 0037f 00384 0038a 0038c 0038c
+face color=0
+palettes=0
+entries=0
+vertical=0
+caret=0008b3010000aaaa error=1234
+face ranges max=0 hr=8007007a count=110 error=1234
+face ranges first
+face ranges max=1 hr=8007007a count=110 error=1234
+face ranges first 0000d 0000d
+face ranges max=8192 hr=00000000 count=110 error=1234
+face ranges first 0000d 0000d 00020 0007e 000a0 00377 0037a 0037f 00384 0038a 0038c 0038c
+panose=020b0802040204090203aaaa
+character local=1
+glyph local=1
+character local=0
+glyph local=1
+character local=0
+glyph local=1
+characters hr=0
+local=1
+glyphs hr=0
+local=1
+characters hr=0
+local=0
+glyphs hr=0
+local=1
+verdana weight=400 style=0
+font color=0
+font locality=2
+font ranges max=0 hr=8007007a count=106 error=1234
+font ranges first
+font ranges max=2 hr=8007007a count=106 error=1234
+font ranges first 00020 0007e 000a0 0017f
+font ranges max=8192 hr=00000000 count=106 error=1234
+font ranges first 00020 0007e 000a0 0017f 0018f 0018f 00192 00192 001a0 001a1 001af 001b0
+sum=207508154
+face color=0
+palettes=0
+entries=0
+vertical=0
+caret=010000000000aaaa error=1234
+face ranges max=0 hr=8007007a count=106 error=1234
+face ranges first
+face ranges max=1 hr=8007007a count=106 error=1234
+face ranges first 00020 0007e
+face ranges max=8192 hr=00000000 count=106 error=1234
+face ranges first 00020 0007e 000a0 0017f 0018f 0018f 00192 00192 001a0 001a1 001af 001b0
+sum=207508154
+panose=020b0604030504040204aaaa
+character local=1
+glyph local=1
+character local=0
+glyph local=1
+character local=0
+glyph local=1
+characters hr=0
+local=1
+glyphs hr=0
+local=1
+characters hr=0
+local=0
+glyphs hr=0
+local=1
+verdana oblique weight=400 style=1
+font color=0
+font locality=2
+font ranges max=0 hr=8007007a count=106 error=1234
+font ranges first
+font ranges max=2 hr=8007007a count=106 error=1234
+font ranges first 00020 0007e 000a0 0017f
+font ranges max=8192 hr=00000000 count=106 error=1234
+font ranges first 00020 0007e 000a0 0017f 0018f 0018f 00192 00192 001a0 001a1 001af 001b0
+sum=207508154
+face color=0
+palettes=0
+entries=0
+vertical=0
+caret=0008b8020000aaaa error=1234
+face ranges max=0 hr=8007007a count=106 error=1234
+face ranges first
+face ranges max=1 hr=8007007a count=106 error=1234
+face ranges first 00020 0007e
+face ranges max=8192 hr=00000000 count=106 error=1234
+face ranges first 00020 0007e 000a0 0017f 0018f 0018f 00192 00192 001a0 001a1 001af 001b0
+sum=207508154
+panose=020b0604030504040204aaaa
+character local=1
+glyph local=1
+character local=0
+glyph local=1
+character local=0
+glyph local=1
+characters hr=0
+local=1
+glyphs hr=0
+local=1
+characters hr=0
+local=0
+glyphs hr=0
+local=1
+gothic weight=400 style=0
+font color=0
+font locality=2
+font ranges max=0 hr=8007007a count=4655 error=1234
+font ranges first
+font ranges max=2 hr=8007007a count=4655 error=1234
+font ranges first 00000 00000 0000d 0000d
+font ranges max=8192 hr=00000000 count=4655 error=1234
+font ranges first 00000 00000 0000d 0000d 00020 0007e 000a0 0017f 00192 00193 001c2 001c2
+sum=1496396208
+face color=0
+palettes=0
+entries=0
+vertical=1
+caret=010000000000aaaa error=1234
+face ranges max=0 hr=8007007a count=4655 error=1234
+face ranges first
+face ranges max=1 hr=8007007a count=4655 error=1234
+face ranges first 00000 00000
+face ranges max=8192 hr=00000000 count=4655 error=1234
+face ranges first 00000 00000 0000d 0000d 00020 0007e 000a0 0017f 00192 00193 001c2 001c2
+sum=1496396208
+panose=020b0609070205080204aaaa
+character local=1
+glyph local=1
+character local=1
+glyph local=1
+character local=0
+glyph local=1
+characters hr=0
+local=1
+glyphs hr=0
+local=1
+characters hr=0
+local=1
+glyphs hr=0
+local=1
+gothic simulated weight=700 style=2
+font color=0
+font locality=2
+font ranges max=0 hr=8007007a count=4655 error=1234
+font ranges first
+font ranges max=2 hr=8007007a count=4655 error=1234
+font ranges first 00000 00000 0000d 0000d
+font ranges max=8192 hr=00000000 count=4655 error=1234
+font ranges first 00000 00000 0000d 0000d 00020 0007e 000a0 0017f 00192 00193 001c2 001c2
+sum=1496396208
+face color=0
+palettes=0
+entries=0
+vertical=1
+caret=000157000000aaaa error=1234
+face ranges max=0 hr=8007007a count=4655 error=1234
+face ranges first
+face ranges max=1 hr=8007007a count=4655 error=1234
+face ranges first 00000 00000
+face ranges max=8192 hr=00000000 count=4655 error=1234
+face ranges first 00000 00000 0000d 0000d 00020 0007e 000a0 0017f 00192 00193 001c2 001c2
+sum=1496396208
+panose=020b0609070205080204aaaa
+character local=1
+glyph local=1
+character local=1
+glyph local=1
+character local=0
+glyph local=1
+characters hr=0
+local=1
+glyphs hr=0
+local=1
+characters hr=0
+local=1
+glyphs hr=0
+local=1
+sans weight=400 style=0
+font color=0
+font locality=2
+font ranges max=0 hr=8007007a count=124 error=1234
+font ranges first
+font ranges max=2 hr=8007007a count=124 error=1234
+font ranges first 00020 0007e 000a0 00377
+font ranges max=8192 hr=00000000 count=124 error=1234
+font ranges first 00020 0007e 000a0 00377 0037a 0037f 00384 0038a 0038c 0038c 0038e 003a1
+face color=0
+palettes=0
+entries=0
+vertical=0
+caret=010000000000aaaa error=1234
+face ranges max=0 hr=8007007a count=124 error=1234
+face ranges first
+face ranges max=1 hr=8007007a count=124 error=1234
+face ranges first 00020 0007e
+face ranges max=8192 hr=00000000 count=124 error=1234
+face ranges first 00020 0007e 000a0 00377 0037a 0037f 00384 0038a 0038c 0038c 0038e 003a1
+panose=020b0604020202020204aaaa
+character local=1
+glyph local=1
+character local=0
+glyph local=1
+character local=0
+glyph local=1
+characters hr=0
+local=1
+glyphs hr=0
+local=1
+characters hr=0
+local=0
+glyphs hr=0
+local=1
+segoe light weight=300 style=0
+font color=0
+font locality=2
+font ranges max=0 hr=8007007a count=158 error=1234
+font ranges first
+font ranges max=2 hr=8007007a count=158 error=1234
+font ranges first 0000d 0000d 00020 0007e
+font ranges max=8192 hr=00000000 count=158 error=1234
+font ranges first 0000d 0000d 00020 0007e 000a0 00377 0037a 0037f 00384 0038a 0038c 0038c
+face color=0
+palettes=0
+entries=0
+vertical=0
+caret=010000000000aaaa error=1234
+face ranges max=0 hr=8007007a count=158 error=1234
+face ranges first
+face ranges max=1 hr=8007007a count=158 error=1234
+face ranges first 0000d 0000d
+face ranges max=8192 hr=00000000 count=158 error=1234
+face ranges first 0000d 0000d 00020 0007e 000a0 00377 0037a 0037f 00384 0038a 0038c 0038c
+panose=020b0502040204020203aaaa
+character local=1
+glyph local=1
+character local=0
+glyph local=1
+character local=0
+glyph local=1
+characters hr=0
+local=1
+glyphs hr=0
+local=1
+characters hr=0
+local=0
+glyphs hr=0
+local=1
+null ranges hr=2147942487
+count=0
+null characters hr=2147942487
+local=0
+null glyphs hr=2147942487
+local=0
+dwmore: done

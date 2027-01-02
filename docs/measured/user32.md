@@ -1800,3 +1800,17 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - DFC_BUTTON の DFCS_BUTTONRADIO は、チェックボックスと同じ正方形に描く。TRUE を返し、最後のエラーは 0。
 - 丸い縁の色はチェックボックスの箱と同じ層 (3DSHADOW・3DDKSHADOW・3DLIGHT・3DHILIGHT、FLAT と MONO は全て WINDOWFRAME)。中は COLOR_WINDOW (PUSHED と INACTIVE は 3DFACE)、印は COLOR_WINDOWTEXT (INACTIVE は 3DSHADOW)。
 - 形は一辺ごとに違う (1 から 19 を測った)。小さい一辺では正方形の左上の一画素外にも塗る。
+
+## DrawFrameControl のメニューの印 (guest/drawmenu.golden、CI の Windows)
+
+- DFC_MENU の DFCS_MENUARROW・MENUCHECK・MENUBULLET・MENUARROWRIGHT は、矩形を白で塗り、黒で印を置く。システムの色 9 色を替えても、DC の文字と背景の色を替えても、白と黒のまま。TRUE を返し、最後のエラーは 0。幅か高さが 0 以下なら何も描かず FALSE で、最後のエラーは変えない。
+- 状態の旗 (INACTIVE・PUSHED・CHECKED・HOT・ADJUSTRECT・FLAT・MONO) は一つずつ試してどれも絵を変えず、ADJUSTRECT でも矩形は変わらない。旗を二つ以上組んだものは扱わない。
+- 形は短い辺ごとに違う。置く正方形の上端は (高さ - 短い辺) / 2 下、左端は (幅 - 短い辺) / 2 右 (切り捨て) で、短い辺が 12 未満かつ幅が 12 以上なら 1 画素左。一辺 1 と 2 では矩形の外にも黒を置く。
+- 測ったのは幅と高さが 22 まで。それより大きい矩形は扱わない。
+
+## DrawFrameControl のキャプションのボタン (guest/drawcaption.golden、CI の Windows)
+
+- DFC_CAPTION の閉じる・最小化・最大化・元に戻す・ヘルプは、押しボタン (DFCS_BUTTONPUSH) と同じ面を塗ってから COLOR_BTNTEXT で記号を置く。TRUE を返し、最後のエラーは 0。
+- 状態の旗は押しボタンと同じ面になる。記号は、PUSHED で右下へ 1 画素、INACTIVE は 3DHILIGHT を右下に 3DSHADOW を元の位置に、HOT は COLOR_HOTLIGHT (スクロールの矢印と同じ)。CHECKED は記号をずらさない。
+- 記号は短い辺ごとに違う絵を、矩形の中ほどの正方形 (端数は切り捨て) に置く。短い辺が 5 未満なら無い。1x1 の閉じるボタンだけは FALSE でも最後のエラーが 0 になる。
+- 測ったのは幅と高さが 22 まで。それより大きい矩形は扱わない。

@@ -25,6 +25,8 @@ const UNRESERVED: u32 = 0o10000;
 const DESTROYED: u16 = 0o1000;
 /// 押さえた組の権限の旗 (`SHM_LOCKED`)。
 const LOCKED: u16 = 0o2000;
+/// `shm_perm.mode` に出る、消す印と押さえる印。
+pub(in crate::ipc) const MARKS: u16 = DESTROYED | LOCKED;
 /// 約束した量に数えない組の印 (`flags` の、権限の旗の外のビット)。
 const NOT_COUNTED: u16 = 0o10000;
 /// ページのバイト数。
@@ -134,7 +136,7 @@ pub struct Attaching {
 /// 共有メモリの全ての組。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Segments {
-    table: Table<Segment>,
+    pub(in crate::ipc) table: Table<Segment>,
 }
 
 impl Segments {

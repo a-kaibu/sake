@@ -32,6 +32,15 @@ impl Area {
         &self.blocks
     }
 
+    /// 画素の長方形 `block` のどれかの画素を含むか。
+    ///
+    /// # 契約
+    /// - 後: 重なる長方形があれば true @proptest(sake_gdiplus_rules::clip::tests::an_area_is_reached_at_its_pixels)
+    #[must_use]
+    pub fn reaches(&self, block: Block) -> bool {
+        self.blocks.iter().any(|held| !held.met(block).is_empty())
+    }
+
     /// 画素が一つも無いか。
     #[must_use]
     pub const fn is_empty(&self) -> bool {
