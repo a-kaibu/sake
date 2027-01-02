@@ -11575,6 +11575,21 @@ about = "自分のスレッドに掛けるウィンドウのフックのゲス�
 golden = true
 
 [[guest]]
+name = "callsend"
+about = "WH_CALLWNDPROC のフックと送るメッセージ (`guest/callsend.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64callsend"
+about = "guest/callsend.c の x64 版。"
+machine = "x64"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "hookchain"
 about = "WH_GETMESSAGE のフックの連なり (`guest/hookchain.c`)。"
 golden = true
