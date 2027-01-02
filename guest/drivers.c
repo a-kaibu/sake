@@ -29,6 +29,7 @@ void entry(void) {
                                      16, 0x800, 0x801, 0x4000, 0x4001, 0x4002, 0x5000, 0x6000, 0xFFFFFFFF};
     static const DWORD handles[] = {0, 1, 0x1234, 0xFFFFFFFF};
     DWORD i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
 
     for (i = 0; i < sizeof messages / sizeof messages[0]; i++) {
         SetLastError(1234);
