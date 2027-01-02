@@ -175,6 +175,16 @@ impl FromArg for Hdc {
     }
 }
 
+/// 領域のハンドル (HRGN)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
+pub struct Hrgn(pub u32);
+
+impl FromArg for Hrgn {
+    fn from_arg(raw: u32) -> Self {
+        Hrgn(raw)
+    }
+}
+
 /// ウィンドウのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, sake_save::Save)]
 pub struct Hwnd(pub u32);

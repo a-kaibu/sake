@@ -11,7 +11,7 @@ use crate::listview::state::ListView;
 use crate::look::Draw;
 
 fn list(rows: usize, columns: u32) -> ListView {
-    let columns = (0..columns).map(|_| Column { text: Vec::new(), width: 50, format: 0 }).collect();
+    let columns = (0..columns).map(|_| Column { text: Vec::new(), width: 50, format: 0, subitem: 0 }).collect();
     ListView { rows: Row::blank(rows), columns, line: 14, header: 17, spaced: true, ..ListView::default() }
 }
 
