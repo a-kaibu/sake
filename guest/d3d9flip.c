@@ -1,7 +1,7 @@
 /*
  * DISCARD の裏の面が二つと三つ、FLIP の裏の面が一つから三つの装置の Present の縦断シナリオ (d3d9)。裏の面が二つの装置 (窓に描く、DISCARD、裏の面二つ、D24X8、
  * D3DPRESENTFLAG_DISCARD_DEPTHSTENCIL、間隔なし) と、三つの装置で、0 番の裏の面を違う色で塗って Present する度に、全ての裏の面の
- * 画素と、窓の画素を書く。最後に矩形と領域を渡す Present を呼ぶ。
+ * 画素と、窓の画素を書く。最後に矩形と領域を渡す Present を呼ぶ。裏の面が二つの FLIP の装置では、足したスワップチェーンと、作り直しも調べる。
  */
 #include "d3d9target.h"
 #include "input.h"
@@ -24,6 +24,81 @@ static void show(const char *name, void *const *backs, DWORD count) {
         pixels[i] = pixel_of(backs[i]);
     }
     d3d_words(name, 0, pixels, count);
+}
+
+/* 書き戻された D3DPRESENT_PARAMETERS。窓の番地は、窓と同じかだけを書く。 */
+static void parameters(const DWORD *words) {
+    DWORD copy[14];
+    DWORD i;
+    for (i = 0; i < 14; i++) {
+        copy[i] = i == 7 ? (DWORD)(words[i] == (DWORD)window) : words[i];
+    }
+    d3d_words("parameters", 0, copy, 14);
+}
+
+/* 足した FLIP のスワップチェーンの Present と、その裏の面。 */
+static void additional(void) {
+    static const RECT source = {0, 0, 32, 48};
+    DWORD words[14];
+    void *chain = NULL;
+    void *backs[2] = {NULL, NULL};
+    HDC dc;
+    DWORD i;
+    d3d_fill(words, 14, 0);
+    words[0] = 64;
+    words[1] = 48;
+    words[2] = D3DFMT_X8R8G8B8;
+    words[3] = 2;
+    words[6] = 2;
+    words[7] = (DWORD)window;
+    words[8] = 1;
+    line("additional", SLOT(CALL2, dev, DEVICE9_CREATE_ADDITIONAL_SWAP_CHAIN)(dev, (DWORD)words, (DWORD)&chain));
+    if (chain == NULL) {
+        return;
+    }
+    for (i = 0; i < 2; i++) {
+        line("back", SLOT(CALL3, chain, SWAPCHAIN9_GET_BACK_BUFFER)(chain, i, 0, (DWORD)&backs[i]));
+    }
+    for (i = 0; i < 3; i++) {
+        SLOT(CALL3, dev, DEVICE9_COLOR_FILL)(dev, (DWORD)backs[0], 0, 0xFF224466u + i * 0x222222u);
+        SetLastError(1234);
+        line("present", SLOT(CALL5, chain, SWAPCHAIN9_PRESENT)(chain, 0, 0, 0, 0, 0));
+        line("error", GetLastError());
+        show("presented", backs, 2);
+        dc = GetDC(window);
+        line("window", GetPixel(dc, 5, 9));
+        ReleaseDC(window, dc);
+    }
+    SetLastError(1234);
+    line("part", SLOT(CALL5, chain, SWAPCHAIN9_PRESENT)(chain, (DWORD)&source, 0, 0, 0, 0));
+    line("error", GetLastError());
+    show("after", backs, 2);
+    for (i = 0; i < 2; i++) {
+        d3d_release("back.release", backs[i]);
+    }
+    d3d_release("chain.release", chain);
+}
+
+/* 裏の面が一つの FLIP へ作り直した後の Present。 */
+static void reset(DWORD *words) {
+    void *back = NULL;
+    HDC dc;
+    DWORD i;
+    words[3] = 1;
+    words[6] = 2;
+    line("reset", SLOT(CALL1, dev, DEVICE9_RESET)(dev, (DWORD)words));
+    parameters(words);
+    line("back", SLOT(CALL4, dev, DEVICE9_GET_BACK_BUFFER)(dev, 0, 0, 0, (DWORD)&back));
+    show("fresh", &back, 1);
+    for (i = 0; i < 3; i++) {
+        SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 0, 0, 3, 0xFF446688u + i * 0x111111u, 0x3F800000u, 0);
+        line("present", SLOT(CALL4, dev, DEVICE9_PRESENT)(dev, 0, 0, 0, 0));
+        show("presented", &back, 1);
+        dc = GetDC(window);
+        line("window", GetPixel(dc, 5, 9));
+        ReleaseDC(window, dc);
+    }
+    d3d_release("back.release", back);
 }
 
 /* 矩形か領域を渡す Present の戻り値と、裏の面と窓の画素。 */
@@ -74,6 +149,7 @@ static void chain(DWORD swap, DWORD count) {
     if (dev == NULL) {
         ExitProcess(1);
     }
+    parameters(words);
     SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, 64, 48, D3DFMT_X8R8G8B8, SYSTEMMEM, (DWORD)&memory, 0);
     for (i = 0; i < count; i++) {
         line("back", SLOT(CALL4, dev, DEVICE9_GET_BACK_BUFFER)(dev, 0, i, 0, (DWORD)&backs[i]));
@@ -93,6 +169,14 @@ static void chain(DWORD swap, DWORD count) {
         SLOT(CALL0, again, D3D9_RELEASE)(again);
     }
     parts(backs, count);
+    if (swap == 2 && count == 2) {
+        additional();
+        for (i = 0; i < count; i++) {
+            d3d_release("back.release", backs[i]);
+        }
+        reset(words);
+        count = 0;
+    }
     for (i = 0; i < count; i++) {
         d3d_release("back.release", backs[i]);
     }
