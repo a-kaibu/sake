@@ -31,9 +31,10 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
     let word = raw.to_le_bytes();
     let pixel = usize::try_from(plane.format().bytes()).ok()?;
     let texel = word.get(..pixel)?;
-    let (starts, length) = rows_of(plane, rect)?;
-    for at in starts {
-        let at = at?;
+    let rows = rows_of(plane, rect)?;
+    let length = rows.length;
+    for y in rows.ys.clone() {
+        let at = rows.start(y)?;
         for cell in bytes.get_mut(at..at.checked_add(length)?)?.chunks_mut(pixel) {
             cell.copy_from_slice(texel);
         }
@@ -41,46 +42,37 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
     Some(())
 }
 
-/// 矩形の行ごとの始まりの位置 (位置を求められない行は `None`)。[`rows_of`] が作る。
-#[derive(Clone, Copy, Debug)]
+/// 面の中の矩形の行の並び。[`rows_of`] が作る。
+#[derive(Clone, Debug)]
 pub struct Rows {
     /// 面の並び。
     plane: Plane,
     /// 矩形の左の画素。
     left: u32,
-    /// 次に答える行。
-    next: u32,
-    /// 最後の行の次。
-    end: u32,
+    /// 矩形の行の番号。
+    pub ys: core::ops::Range<u32>,
+    /// 一行のバイト数。
+    pub length: usize,
 }
 
-impl Iterator for Rows {
-    type Item = Option<usize>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        if self.next >= self.end {
-            return None;
-        }
-        let at = self.plane.offset(Point { x: self.left, y: self.next });
-        self.next = self.next.saturating_add(1);
-        Some(match at {
-            Some(at) => usize::try_from(at).ok(),
-            None => None,
-        })
+impl Rows {
+    /// 行 `y` の始まりの位置。面の外なら `None`。
+    #[must_use]
+    pub fn start(&self, y: u32) -> Option<usize> {
+        usize::try_from(self.plane.offset(Point { x: self.left, y })?).ok()
     }
 }
 
-/// 面の中の矩形 `rect` の行ごとの始まりの位置と、行のバイト数。矩形が空か面の外にはみ出すなら `None`。
+/// 面の中の矩形 `rect` の行の並び。矩形が空か面の外にはみ出すなら `None`。
 #[must_use]
-pub fn rows_of(plane: Plane, rect: Rect) -> Option<(Rows, usize)> {
+pub fn rows_of(plane: Plane, rect: Rect) -> Option<Rows> {
     if !plane.contains(rect) {
         return None;
     }
     let length = usize::try_from(rect.width()?.checked_mul(plane.format().bytes())?).ok()?;
     let left = u32::try_from(rect.left).ok()?;
-    let next = u32::try_from(rect.top).ok()?;
-    let end = u32::try_from(rect.bottom).ok()?;
-    Some((Rows { plane, left, next, end }, length))
+    let ys = u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()?;
+    Some(Rows { plane, left, ys, length })
 }
 
 /// 画素に書く値と、書く桁。
@@ -100,9 +92,10 @@ pub struct Masked {
 pub fn fill_masked(bytes: &mut [u8], plane: Plane, rect: Rect, with: Masked) -> Option<()> {
     let (value, mask) = (with.value.to_le_bytes(), with.mask.to_le_bytes());
     let pixel = usize::try_from(plane.format().bytes()).ok()?;
-    let (starts, length) = rows_of(plane, rect)?;
-    for at in starts {
-        let at = at?;
+    let rows = rows_of(plane, rect)?;
+    let length = rows.length;
+    for y in rows.ys.clone() {
+        let at = rows.start(y)?;
         for (index, old) in bytes.get_mut(at..at.checked_add(length)?)?.iter_mut().enumerate() {
             let place = index.checked_rem(pixel)?;
             let (value, mask) = (*value.get(place)?, *mask.get(place)?);

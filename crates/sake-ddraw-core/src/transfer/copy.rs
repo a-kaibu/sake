@@ -107,10 +107,11 @@ fn spread(state: &mut Surfaces<'_>, this: u32, part: Rect, value: u32) -> Result
     let texel = word.get(..pixel).ok_or(broken("画素の大きさ"))?;
     let mut strip = [0; STRIP];
     strip.chunks_exact_mut(pixel).for_each(|cell| cell.copy_from_slice(texel));
-    let (starts, length) = blit::rows_of(band.plane, band.rect).ok_or(broken("確かめた塗りつぶしができない"))?;
-    for at in starts {
-        let mut from = at.and_then(|at| u32::try_from(at).ok()).and_then(|at| band.addr.checked_add(at)).ok_or(broken("帯の中の行"))?;
-        let mut left = length;
+    let rows = blit::rows_of(band.plane, band.rect).ok_or(broken("確かめた塗りつぶしができない"))?;
+    for y in rows.ys.clone() {
+        let at = rows.start(y).and_then(|at| u32::try_from(at).ok());
+        let mut from = at.and_then(|at| band.addr.checked_add(at)).ok_or(broken("帯の中の行"))?;
+        let mut left = rows.length;
         while left > 0 {
             let piece = strip.get(..left.min(STRIP)).ok_or(broken("塗りの並び"))?;
             state.guest.write(Va::new(from), piece).map_err(|_| broken("面の画素へ書けない"))?;
