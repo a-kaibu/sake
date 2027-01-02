@@ -5,7 +5,7 @@ use super::*;
 const SIZES: Sizes = Sizes { size: 0x5000, largest: 0x9000, own: 0x2000, shared: 0x1000, most: 0x1000, data: 0x2000, stack: 0x1000, executable: 0x2000, tables: 3, locked: 0 };
 
 fn report(life: Life) -> Report<'static> {
-    Report { name: b"a\nb\\", life, process: 5, thread: 5, parent: 1, tracer: 0, group: 4, session: 3, user: 1000, user_group: 1001, no_new_privileges: false, seccomp: (0, 0), capable: false, named: false, queued: 2, queue_limit: 16_384, signals: [1, 2, 3, 4, 5], switches: [6, 7], threads: 8 }
+    Report { name: b"a\nb\\", life, process: 5, thread: 5, parent: 1, tracer: 0, group: 4, session: 3, user: 1000, user_group: 1001, no_new_privileges: false, huge_pages: HugePages::Allowed, seccomp: (0, 0), capable: false, named: false, queued: 2, queue_limit: 16_384, signals: [1, 2, 3, 4, 5], switches: [6, 7], threads: 8 }
 }
 
 fn text(out: Vec<u8>) -> String {
@@ -125,5 +125,14 @@ proptest! {
         prop_assert_eq!(u32::from_str_radix(field("flags"), 8).unwrap(), flags);
         prop_assert_eq!(field("mnt_id").parse::<usize>().unwrap(), mount);
         prop_assert_eq!(field("ino").parse::<u64>().unwrap(), inode);
+    }
+}
+
+#[test]
+fn disabled_huge_pages_are_shown() {
+    let sizes = Sizes { size: 4096, largest: 4096, locked: 0, own: 4096, shared: 0, most: 4096, data: 0, stack: 0, executable: 0, tables: 1 };
+    for (huge_pages, line) in [(HugePages::Allowed, "THP_enabled:\t1\n"), (HugePages::Disabled, "THP_enabled:\t0\n")] {
+        let life = Life::Alive { activity: Activity::Running, umask: 0o22, descriptors: 64, sizes, text: 0 };
+        assert!(text(status(&Report { huge_pages, ..report(life) })).contains(line));
     }
 }

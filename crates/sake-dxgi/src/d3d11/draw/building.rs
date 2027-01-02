@@ -78,7 +78,8 @@ pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
             Form::Volume => Dimension::Volume,
             Form::Cube => Dimension::Cube,
         };
-        let texels = texels(view.format).filter(|_| view.dimension == wanted && resource.samples == 1).ok_or_else(refused)?;
+        let class = code.class(slot);
+        let texels = texels(view.format).filter(|texels| texels.class() == class && view.dimension == wanted && resource.samples == 1).ok_or_else(refused)?;
         let surfaces = if form == Form::Volume {
             let mut levels = Vec::new();
             for mip in (Slots { start: first, count }).range() {

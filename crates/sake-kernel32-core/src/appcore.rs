@@ -27,8 +27,12 @@ const SUCCESS: u32 = 0;
 const INVALID_PARAMETER: u32 = 87;
 /// HRESULT_FROM_NT(STATUS_NO_TOKEN)。
 const NO_TOKEN: u32 = 0xD000_007C;
-/// デスクトップのアプリの方針の値 (測った二つの方針のどちらも)。
+/// デスクトップのアプリの、スレッドの初期化とプロセスの終了の方針の値。
 const DESKTOP: u32 = 0;
+/// AppPolicyWindowingModel_ClassicDesktop。
+const CLASSIC_DESKTOP: u32 = 2;
+/// AppPolicyShowDeveloperDiagnostic_ShowUI。
+const SHOW_UI: u32 = 1;
 
 /// 方針を聞くトークン。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,12 +64,12 @@ const fn token(value: u32) -> Token {
 ///
 /// # 契約
 /// - 拒む: 開いたトークンは `OpenedToken`
-/// - 後: プロセスと実効のトークンは方針と ERROR_SUCCESS、スレッドのトークンは方針 0 と STATUS_NO_TOKEN の HRESULT、NULL は書かずに ERROR_INVALID_PARAMETER @kani(policy_answers_by_token)
-const fn answer(token: Token) -> Result<(Option<u32>, u32), AppcoreCase> {
+/// - 後: プロセスと実効のトークンは `own` と ERROR_SUCCESS、スレッドのトークンは方針 0 と STATUS_NO_TOKEN の HRESULT、NULL は書かずに ERROR_INVALID_PARAMETER @kani(policy_answers_by_token)
+const fn answer(token: Token, own: u32) -> Result<(Option<u32>, u32), AppcoreCase> {
     match token {
         Token::Null => Ok((None, INVALID_PARAMETER)),
-        Token::Own => Ok((Some(DESKTOP), SUCCESS)),
-        Token::Thread => Ok((Some(DESKTOP), NO_TOKEN)),
+        Token::Own => Ok((Some(own), SUCCESS)),
+        Token::Thread => Ok((Some(0), NO_TOKEN)),
         Token::Opened => Err(AppcoreCase::OpenedToken),
     }
 }
@@ -79,8 +83,39 @@ const fn answer(token: Token) -> Result<(Option<u32>, u32), AppcoreCase> {
 /// # Errors
 ///
 /// 上の拒むもの。
-pub fn app_policy(mut guest: Guest<'_>, (handle, policy): (Handle, Va)) -> Result<Answer, Halt> {
-    let (value, returned) = answer(token(handle.0)).map_err(|case| Halt::Refused(case.into()))?;
+pub fn app_policy(guest: Guest<'_>, args: (Handle, Va)) -> Result<Answer, Halt> {
+    asked(guest, args, DESKTOP)
+}
+
+/// `AppPolicyGetWindowingModel(トークン, 方針)`。
+///
+/// # 契約
+/// - 拒む: [`app_policy`] と同じ
+/// - 後: デスクトップのアプリは 2 (ClassicDesktop) @test(sake::guests region::the_default_host_matches_windows) @test(sake::guests x64sidedlls::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// [`app_policy`] と同じ。
+pub fn windowing_model(guest: Guest<'_>, args: (Handle, Va)) -> Result<Answer, Halt> {
+    asked(guest, args, CLASSIC_DESKTOP)
+}
+
+/// `AppPolicyGetShowDeveloperDiagnostic(トークン, 方針)`。
+///
+/// # 契約
+/// - 拒む: [`app_policy`] と同じ
+/// - 後: デスクトップのアプリは 1 (ShowUI) @test(sake::guests region::the_default_host_matches_windows) @test(sake::guests x64sidedlls::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// [`app_policy`] と同じ。
+pub fn developer_diagnostic(guest: Guest<'_>, args: (Handle, Va)) -> Result<Answer, Halt> {
+    asked(guest, args, SHOW_UI)
+}
+
+/// 方針の値 `own` を聞くトークンに応じて書く。
+fn asked(mut guest: Guest<'_>, (handle, policy): (Handle, Va), own: u32) -> Result<Answer, Halt> {
+    let (value, returned) = answer(token(handle.0), own).map_err(|case| Halt::Refused(case.into()))?;
     if let Some(value) = value {
         guest.write(policy, &value.to_le_bytes())?;
     }

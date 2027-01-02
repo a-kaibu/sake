@@ -1,7 +1,7 @@
 #define OUT_HELD 65536
 #include "gdiplus.h"
+#include "gdippen-imports.h"
 #include "gdipbmp.h"
-IMPORT DWORD WINAPI GdipCreatePen1(DWORD color, REAL width, int unit, GPOBJ *made);
 IMPORT DWORD WINAPI GdipClonePen(GPOBJ pen, GPOBJ *made);
 IMPORT DWORD WINAPI GdipDeletePen(GPOBJ pen);
 IMPORT DWORD WINAPI GdipSetPenStartCap(GPOBJ pen, int cap);
@@ -9,7 +9,6 @@ IMPORT DWORD WINAPI GdipSetPenEndCap(GPOBJ pen, int cap);
 IMPORT DWORD WINAPI GdipSetPenDashCap197819(GPOBJ pen, int cap);
 IMPORT DWORD WINAPI GdipSetPenLineCap197819(GPOBJ pen, int start, int end, int dash);
 IMPORT DWORD WINAPI GdipSetPenLineJoin(GPOBJ pen, int join);
-IMPORT DWORD WINAPI GdipSetPenMiterLimit(GPOBJ pen, DWORD limit);
 IMPORT DWORD WINAPI GdipGetPenStartCap(GPOBJ pen, int *cap);
 IMPORT DWORD WINAPI GdipGetPenEndCap(GPOBJ pen, int *cap);
 IMPORT DWORD WINAPI GdipGetPenDashCap197819(GPOBJ pen, int *cap);

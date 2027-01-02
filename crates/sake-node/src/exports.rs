@@ -14,11 +14,11 @@ use sake_drive::scenes::Scenes;
 use sake::run::{CodePage, ExeName, Executor, Library, MachineFont, Metered, Options, Outcome, Pause, Program, Reference, Screen, Slice, Speakers, Wait};
 use sake::session::{Advanced, Ended, Flow, Started};
 use sake_num::{Absent, OrAbsent as _};
-use sake_windows::{All, Session, run_program, run_with};
+use sake_windows::{All, Session, run_program};
 use sake_isa::Addr64;
 use sake_jit::WideJit;
 use sake_linux::abi::Abi;
-use sake_linux::disk::{Executable, home as linux_home};
+use sake_linux::disk::{Executable, home_outside as linux_home};
 use sake_linux::end::End as LinuxEnd;
 use sake_linux::machine::{Arm64, I386, X64 as X64Machine};
 use sake_linux::run::{Options as LinuxOptions, Outcome as LinuxOutcome};
@@ -44,7 +44,11 @@ mod blocks;
 mod measured;
 mod saving;
 use saving::Beside;
+mod tracing;
+mod program;
 mod unix;
+mod mounting;
+mod translations;
 use unix::{fresh, taken, wide_translator, wide_counts, settled};
 
 /// 数 `calls` を一つ増やす。
@@ -58,16 +62,28 @@ thread_local! {
     static HELPER_CALLS: Cell<u64> = const { Cell::new(0) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
-    /// 次の sake_run_mac か sake_run_linux の引数 (sake_arguments が置く)。
+    /// 次の sake_run_mac か sake_run_linux の引数、または Windows の実行の指定の語 (sake_arguments が置く)。
     static ARGUMENTS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
-    /// 次の sake_run_linux の標準入力 (sake_standard_input が置く)。
+    /// 次の sake_run_linux と Windows の実行の標準入力 (sake_standard_input が置く)。
     static STANDARD_INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_run_linux の環境変数 (0 で区切る。sake_environment が置く)。
+    static ENVIRONMENT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// ホストが置いた、翻訳器の印と前の実行の保存 (sake_translations が置く)。
+    static GIVEN: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 直前の実行の後の翻訳の保存 (頼まれていないか、64 ビットの翻訳でなければ空)。
+    static KEPT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_mount の名前 (sake_mount_name が置く)。
+    static MOUNT_NAME: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_run_linux の木に置く物 (sake_mount が足す)。
+    static MOUNTS: RefCell<Vec<mounting::Mounted>> = const { RefCell::new(Vec::new()) };
     /// 直前の演算の結果の二語目 (受け口の `jit_high` が読む。掛け算と割り算を演算し直さない)。
     static HIGH: Cell<i64> = const { Cell::new(-1) };
     /// 直前の sake_run_profiled の記録 (sake_profile が出力の領域へ移す)。
     static PROFILE: RefCell<String> = const { RefCell::new(String::new()) };
     /// 次の sake_run_scenes の実行ファイルに添えるファイル (sake_beside が置く)。
     static BESIDE: RefCell<Vec<Beside>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_replay と sake_minimize が読む記録 (sake_recorded が置く) と、sake_record と sake_minimize の書いた記録 (sake_trace が移す)。
+    static TRACE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_run_profiled で引数を記録する API の型と、一つの API ごとの回数 (sake_capture が置く)。
     static CAPTURE: RefCell<(Vec<u8>, u32)> = const { RefCell::new((Vec::new(), 0)) };
 }

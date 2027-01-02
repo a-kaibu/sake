@@ -2,6 +2,7 @@
 
 use sake_gdiplus_rules::status::Status;
 use sake_winapi::args::{EnumNumber, GpPen};
+use sake_vector::real::Real;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
@@ -48,7 +49,7 @@ pub fn get_dash_count(state: State<'_>, (pen, out): (GpPen, Va)) -> Result<Answe
 /// - 拒む: [`get_dash_style`] の拒むもの
 /// - 後: ペンか出力先が NULL なら InvalidParameter、他は始めの位置を書いて Ok @test(sake::guests gdipdash::the_default_host_matches_windows)
 pub fn get_dash_offset(state: State<'_>, (pen, out): (GpPen, Va)) -> Result<Answer, Halt> {
-    tell(state, pen, out, |pen| pen.dash.offset())
+    tell(state, pen, out, |pen| pen.dash.offset().bits())
 }
 
 /// `GdipSetPenDashOffset(ペン, 位置)`。
@@ -56,9 +57,9 @@ pub fn get_dash_offset(state: State<'_>, (pen, out): (GpPen, Va)) -> Result<Answ
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`
 /// - 後: ペンが NULL なら InvalidParameter、他は位置を持って Ok (確かめない) @test(sake::guests gdipdash::the_default_host_matches_windows)
-pub fn set_dash_offset(state: State<'_>, (pen, offset): (GpPen, EnumNumber)) -> Result<Answer, Halt> {
+pub fn set_dash_offset(state: State<'_>, (pen, offset): (GpPen, Real)) -> Result<Answer, Halt> {
     change(state, pen, |pen| {
-        pen.dash.set_offset(offset.0);
+        pen.dash.set_offset(offset);
         Status::Ok
     })
 }

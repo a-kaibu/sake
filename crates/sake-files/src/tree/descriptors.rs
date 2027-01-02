@@ -113,7 +113,7 @@ impl Tree {
         let (listing, process) = match self.node(directory)?.origin {
             Origin::Descriptors(process) => (Listing::Links, process),
             Origin::Details(process) => (Listing::Details, process),
-            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => {
+            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread | Origin::System => {
                 return Err(Failure::Broken("記述子を並べないディレクトリ"));
             }
         };

@@ -79,8 +79,8 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, code: u32) -> Res
 /// # 契約
 /// - 拒む: 作っている子が無ければ内部の不変条件の違反
 /// - 後: 子への WM_GETDLGCODE を送る答え。戻れば [`resumed`] @test(sake::guests dlgownclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<Reply, End>)]
-pub(super) fn ask_code(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
+pub(super) fn ask_code(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let Building { child, .. } = ctx.dll().dialogs.get(&hwnd).and_then(|(_, building, _)| *building).ok_or(state("作っている子が無い"))?;
     crate::api::send(ctx, child, WM_GETDLGCODE, Arg::Value(0), Arg::Value(0), UserThen::Dialog { hwnd, step: DialogStep::ItemCode }.then())
 }

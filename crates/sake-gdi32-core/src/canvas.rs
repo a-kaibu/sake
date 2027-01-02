@@ -20,6 +20,9 @@ use crate::windowed::WindowSurfaces;
 
 /// 描く先が借りる、ビットマップの表とウィンドウの面。
 pub trait Canvas {
+    /// 転送元の画素を読む置き場 (`StretchDIBits`・`BitBlt`)。
+    fn scanned(&mut self) -> &mut crate::blt::Scanned;
+
     /// ハンドルのビットマップ。
     fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap>;
 

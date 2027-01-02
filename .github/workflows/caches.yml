@@ -11,6 +11,8 @@ on:
 permissions:
   contents: read
   actions: write
+  # main の全件の run で増えた赤の Issue (`sake-ci reds`)。job は増やさず、CI が終わるたびに走るここで言う。
+  issues: write
 
 concurrency:
   group: caches
@@ -19,7 +21,7 @@ jobs:
   prune:
     name: caches
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       # 超えると、最後に使った時刻の古い順に消される。main の run は一回に数 GB を新しい名前で残すので、二、三回分で溢れ、一番新しいものまで消えて PR が
       # 全てを一から作っていた (2026-12-22、clippy が 60 秒でなく 145〜216 秒)。戻す側は名前の先頭で最も新しいものを選ぶので、名前の終わりだけが run ごとに
@@ -37,3 +39,12 @@ jobs:
             # 一覧を取った後に、置き場が自分で消したものは無い。
             gone=$(gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" 2>&1) || [[ "$gone" == *"HTTP 404"* ]] || { echo "$gone"; exit 1; }
           done < old.tsv
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: "!cancelled()"
+      - uses: ./.github/actions/tools
+        if: "!cancelled()"
+      - name: main の全件で増えた赤を Issue にする
+        if: "!cancelled()"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sake-ci reds

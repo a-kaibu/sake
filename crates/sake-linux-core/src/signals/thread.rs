@@ -126,7 +126,7 @@ impl Signals {
     /// # 契約
     /// - 後: 止めているか無視していれば、動作を既定に戻して止めるのをやめる。その後でスレッドの列に残る @test(sake-linux-core seccomp::tests::forced_signals_are_always_due)
     pub fn force(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause) {
-        if self.blocks(signal) || process.ignores(signal) {
+        if self.blocks(signal) || process.ignores(signal) || process.shields(signal) {
             process.surrender(signal);
             self.block(Change::Unblock, signal.bit());
         }
@@ -146,7 +146,7 @@ impl Signals {
     /// # 契約
     /// - 後: 止めていないシグナルは、捨てる動作なら捨て、既定が終わりなら `Ends` (残らない)。他は [`Signals::post`] @test(handlers_run_like_linux) @test(writing_without_a_reader_matches_linux)
     pub fn send(&mut self, process: &mut ProcessSignals, signal: Signal, cause: Cause, queue: Queue) -> Sent {
-        if (!self.traced || signal == Signal::KILL) && !self.blocks(signal) && process.defaults(signal) && signal.default_action() == DefaultAction::Ends {
+        if (!self.traced || signal == Signal::KILL) && !self.blocks(signal) && !process.refuses(signal, cause) && process.defaults(signal) && signal.default_action() == DefaultAction::Ends {
             return Sent::Ends;
         }
         self.post(process, signal, cause, queue)
@@ -163,7 +163,7 @@ impl Signals {
         } else if STOPPING & signal.bit() != 0 {
             self.discard(process, Signal::CONTINUE);
         }
-        if !self.traced && !self.blocks(signal) && process.ignores(signal) {
+        if !self.blocks(signal) && (!self.traced && process.ignores(signal) || (!self.traced || signal == Signal::KILL) && process.refuses(signal, cause)) {
             return Sent::Passed;
         }
         let same = |waiting: &Waiting| waiting.signal == signal;

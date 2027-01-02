@@ -37,14 +37,14 @@ fn sharing_view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> sharing::State<'a> {
 
 /// 筆の関数。
 pub static APIS: [Api; 10] = [
-    api!(Gdiplus, "GdipCloneBrush", narrow pure(sharing_view) calls::sharing::clone_brush),
-    api!(Gdiplus, "GdipCreateHatchBrush", narrow pure(view) calls::solid::create_hatch_brush),
-    api!(Gdiplus, "GdipCreateSolidFill", narrow pure(view) calls::solid::create_solid_fill),
-    api!(Gdiplus, "GdipDeleteBrush", narrow step(sharing_view) calls::sharing::Delete),
-    api!(Gdiplus, "GdipGetBrushType", narrow pure(view) calls::solid::get_brush_type),
-    api!(Gdiplus, "GdipGetHatchBackgroundColor", narrow pure(view) calls::solid::get_hatch_background_color),
-    api!(Gdiplus, "GdipGetHatchForegroundColor", narrow pure(view) calls::solid::get_hatch_foreground_color),
-    api!(Gdiplus, "GdipGetHatchStyle", narrow pure(view) calls::solid::get_hatch_style),
-    api!(Gdiplus, "GdipGetSolidFillColor", narrow pure(view) calls::solid::get_solid_fill_color),
-    api!(Gdiplus, "GdipSetSolidFillColor", narrow pure(view) calls::solid::set_solid_fill_color),
+    api!(Gdiplus, "GdipCloneBrush", pure(sharing_view) calls::sharing::clone_brush),
+    api!(Gdiplus, "GdipCreateHatchBrush", pure(view) calls::solid::create_hatch_brush),
+    api!(Gdiplus, "GdipCreateSolidFill", pure(view) calls::solid::create_solid_fill),
+    api!(Gdiplus, "GdipDeleteBrush", step(sharing_view) calls::sharing::Delete),
+    api!(Gdiplus, "GdipGetBrushType", pure(view) calls::solid::get_brush_type),
+    api!(Gdiplus, "GdipGetHatchBackgroundColor", pure(view) calls::solid::get_hatch_background_color),
+    api!(Gdiplus, "GdipGetHatchForegroundColor", pure(view) calls::solid::get_hatch_foreground_color),
+    api!(Gdiplus, "GdipGetHatchStyle", pure(view) calls::solid::get_hatch_style),
+    api!(Gdiplus, "GdipGetSolidFillColor", pure(view) calls::solid::get_solid_fill_color),
+    api!(Gdiplus, "GdipSetSolidFillColor", pure(view) calls::solid::set_solid_fill_color),
 ];

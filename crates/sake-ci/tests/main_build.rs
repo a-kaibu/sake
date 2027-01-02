@@ -49,14 +49,13 @@ fn only_restores(name: &str, next: &str) -> Option<bool> {
     Some(job.contains(&format!("name: {name}\n")) && !job.contains("actions/keep"))
 }
 
-/// PR の戻す途中結果を、合流のたびに残す: clippy は main build、test・wasm・flux は warm。
+/// PR の戻す途中結果を、合流のたびに残す: clippy は main build、test と wasm は warm。
 #[test]
 fn every_merge_leaves_the_results_pull_requests_restore() {
     let warm = include_str!("../../../.github/workflows/warm.yml");
     assert_eq!(leaves(WORKFLOW, "clippy", "run: cargo clippy --workspace --all-targets --locked -- -D warnings"), Some(true));
     assert_eq!(leaves(warm, "wasm", "cargo clippy -p sake-node --target wasm32-unknown-unknown"), Some(true));
     assert_eq!(leaves(warm, "test", "run: sake-ci test-build"), Some(true));
-    assert_eq!(leaves(warm, "flux", "run: sake-ci flux \"\"\n"), Some(true));
     assert_eq!(leaves(WORKFLOW, "test", "run: sake-ci test-build"), None);
     assert_eq!(only_restores("clippy", "\n  test-wasm:\n"), Some(true));
     assert_eq!(only_restores("test", "\n  bench:\n"), Some(true));
@@ -73,4 +72,11 @@ fn every_merge_leaves_the_tools_of_the_windows_job() {
     for job in [job(warm, "windows-tools"), job(ci, "windows")] {
         assert_eq!(job.map(|job| ["runs-on: windows-2025\n", "uses: ./.github/actions/tools\n"].map(|part| job.contains(part))), Some([true, true]));
     }
+}
+
+/// main の全件で増えた赤は、CI が終わるたびに走る caches の job が Issue にする。
+#[test]
+fn new_reds_of_main_are_filed() {
+    let cleanup = include_str!("../../../.github/workflows/caches.yml");
+    assert!(["\n  issues: write\n", "uses: ./.github/actions/tools\n", "run: sake-ci reds\n"].iter().all(|part| cleanup.contains(part)));
 }

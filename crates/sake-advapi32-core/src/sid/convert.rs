@@ -33,7 +33,7 @@ fn refused(case: Advapi32Case) -> Halt {
 }
 
 /// 呼んだプログラムのメモリ。
-pub(super) fn memory(machine: &mut dyn Blocks) -> Guest<'_> {
+pub(crate) fn memory(machine: &mut dyn Blocks) -> Guest<'_> {
     let process = machine.process();
     Guest::new(machine, process)
 }
@@ -55,7 +55,7 @@ pub(super) fn placed(machine: &mut dyn Blocks, bytes: &[u8]) -> Result<u32, Halt
 /// # 契約
 /// - 拒む: ヒープが尽きたもの。`out` に触れなければ `Fault`
 /// - 後: TRUE を返して最後のエラーを 0 にする @test(a_sid_goes_through_its_text)
-fn hand_over(machine: &mut dyn Blocks, bytes: &[u8], out: WordOut) -> Result<Answer, Halt> {
+pub(crate) fn hand_over(machine: &mut dyn Blocks, bytes: &[u8], out: WordOut) -> Result<Answer, Halt> {
     let block = placed(machine, bytes)?;
     memory(machine).write(out.at(), &out.encoded(block))?;
     Ok(Answer::fail(WinError::SUCCESS, 1))

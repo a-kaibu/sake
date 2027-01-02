@@ -1,7 +1,7 @@
 //! JPEG (baseline の JFIF) の書き出し。Windows の WIC の JPEG のエンコーダーと同じバイトにする
 //! (docs/measured/windowscodecs.md 「JPEG の書き出し」)。
 //!
-//! 色は YCbCr、ハフマン表は JPEG の附属書 K のもの、DCT は整数の正確な方。画質と色差の間引きは選べる (既定は IJG の 90 と縦横半分)。
+//! 色は YCbCr (CMYK は Adobe の YCCK)、ハフマン表は JPEG の附属書 K のもの、DCT は整数の正確な方。画質と色差の間引きは選べる (既定は IJG の 90 と縦横半分)。
 
 mod dct;
 mod entropy;
@@ -30,6 +30,8 @@ pub enum Pixels {
     Gray,
     /// 一画素 3 バイト、青・緑・赤の順。
     Bgr,
+    /// 一画素 4 バイト、シアン・マゼンタ・黄・黒の順。
+    Cmyk,
 }
 
 impl Pixels {
@@ -39,6 +41,16 @@ impl Pixels {
         match self {
             Pixels::Gray => 1,
             Pixels::Bgr => 3,
+            Pixels::Cmyk => 4,
+        }
+    }
+
+    /// ファイルの成分の数。
+    const fn components(self) -> usize {
+        match self {
+            Pixels::Gray => 1,
+            Pixels::Bgr => 3,
+            Pixels::Cmyk => 4,
         }
     }
 }
@@ -52,11 +64,11 @@ pub struct Header {
     pub height: u32,
     /// 画素の並び。
     pub pixels: Pixels,
-    /// JFIF の 1 インチの画素数 (横と縦)。決めていなければ 0。`None` は JFIF の区切りを書かない。
+    /// JFIF の 1 インチの画素数 (横と縦)。決めていなければ 0。`None` は JFIF の区切りを書かない。CMYK は JFIF を持たない。
     pub jfif: Option<[u16; 2]>,
     /// 画質。
     pub quality: Quality,
-    /// 色差の間引き。灰色の絵は持たない。
+    /// 色差の間引き。灰色の絵は持たず、CMYK は常に縦横半分。
     pub sampling: Sampling,
 }
 
@@ -66,6 +78,7 @@ impl Header {
         match self.pixels {
             Pixels::Gray => [1, 1],
             Pixels::Bgr => self.sampling.factors(),
+            Pixels::Cmyk => Sampling::Quarter.factors(),
         }
     }
 }
@@ -91,11 +104,16 @@ fn segment(out: &mut Vec<u8>, marker: u8, data: &[u8]) -> Option<()> {
     Some(())
 }
 
-/// 画素の前のバイト: SOI・JFIF・量子化の表・大きさと色差の比・ハフマン表・走査の見出し。
+/// Adobe の区切り (APP14): 版 100、旗は無し、色の変換は 2 (YCCK)。
+const ADOBE: &[u8] = b"Adobe\x00\x64\x00\x00\x00\x00\x02";
+
+/// 画素の前のバイト: SOI・JFIF か Adobe・量子化の表・大きさと色差の比・ハフマン表・走査の見出し。
 fn prelude(header: &Header, parts: &[Component]) -> Option<Vec<u8>> {
     let mut out = vec![0xff, 0xd8];
-    // 版 1.01、単位はインチ、解像度、縮小画像は無し。
-    if let Some([x, y]) = header.jfif {
+    if header.pixels == Pixels::Cmyk {
+        segment(&mut out, 0xee, ADOBE)?;
+    } else if let Some([x, y]) = header.jfif {
+        // 版 1.01、単位はインチ、解像度、縮小画像は無し。
         let [[x_high, x_low], [y_high, y_low]] = [x.to_be_bytes(), y.to_be_bytes()];
         segment(&mut out, 0xe0, &[b'J', b'F', b'I', b'F', 0, 1, 1, 1, x_high, x_low, y_high, y_low, 0, 0])?;
     }

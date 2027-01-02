@@ -1,0 +1,18 @@
+dbghelp
+ step=0x00000000 answer=0x00000001 error=0x000001e7 pc=middle return=outer ip=ip0 ret=ip1 frame=fp0 stack=sp0 own=middle params_frame=0x00000001 home=0x00000001 cip=ip0 csp=sp0 cfp=fp0 entry=0x00000000 far=0x00000000 virtual=0x00000001 mode=0x00000003 return_mode=0x00000003 context_pc_is_frame_pc=0x00000001
+ step=0x00000001 answer=0x00000001 error=0x000001e7 pc=outer return=entry ip=ip1 ret=ip2 frame=fp1 stack=sp1 own=outer params_frame=0x00000001 home=0x00000001 cip=ip1 csp=sp1 cfp=fp1 entry=0x00000000 far=0x00000000 virtual=0x00000001 mode=0x00000003 return_mode=0x00000003 context_pc_is_frame_pc=0x00000001
+ step=0x00000002 answer=0x00000001 error=0x000001e7 pc=entry return=outside ip=ip2 ret=ip3 stack=sp2 own=entry home=0x00000001 cip=ip2 csp=sp2 entry=0x00000000 far=0x00000000 virtual=0x00000001 mode=0x00000003 return_mode=0x00000003 context_pc_is_frame_pc=0x00000001
+dbghelp read=0x00000000 table=0x00000000 base=0x00000000
+own
+ step=0x00000000 answer=0x00000001 error=0x000001e7 pc=middle return=outer ip=ip0 ret=ip1 frame=fp0 stack=sp0 own=middle params_frame=0x00000001 home=0x00000001 cip=ip0 csp=sp0 cfp=fp0 entry=0x00000000 far=0x00000000 virtual=0x00000001 mode=0x00000003 return_mode=0x00000003 context_pc_is_frame_pc=0x00000001
+ step=0x00000001 answer=0x00000001 error=0x000001e7 pc=outer return=entry ip=ip1 ret=ip2 frame=fp1 stack=sp1 own=outer params_frame=0x00000001 home=0x00000001 cip=ip1 csp=sp1 cfp=fp1 entry=0x00000000 far=0x00000000 virtual=0x00000001 mode=0x00000003 return_mode=0x00000003 context_pc_is_frame_pc=0x00000001
+ step=0x00000002 answer=0x00000001 error=0x000001e7 pc=entry return=outside ip=ip2 ret=ip3 stack=sp2 own=entry home=0x00000001 cip=ip2 csp=sp2 entry=0x00000000 far=0x00000000 virtual=0x00000001 mode=0x00000003 return_mode=0x00000003 context_pc_is_frame_pc=0x00000001
+own read=0x00000001 table=0x00000001 base=0x00000001
+none
+ step=0x00000000 answer=0x00000001 error=0x000001e7 pc=middle return=outer ip=ip0 ret=ip1 frame=fp0 stack=sp0 own=middle params_frame=0x00000001 home=0x00000001 cip=ip0 csp=sp0 cfp=fp0 entry=0x00000000 far=0x00000000 virtual=0x00000001 mode=0x00000003 return_mode=0x00000003 context_pc_is_frame_pc=0x00000001
+ step=0x00000001 answer=0x00000001 error=0x000001e7 pc=outer return=entry ip=ip1 ret=ip2 frame=fp1 stack=sp1 own=outer params_frame=0x00000001 home=0x00000001 cip=ip1 csp=sp1 cfp=fp1 entry=0x00000000 far=0x00000000 virtual=0x00000001 mode=0x00000003 return_mode=0x00000003 context_pc_is_frame_pc=0x00000001
+ step=0x00000002 answer=0x00000001 error=0x000001e7 pc=entry return=outside ip=ip2 ret=ip3 stack=sp2 own=entry home=0x00000001 cip=ip2 csp=sp2 entry=0x00000000 far=0x00000000 virtual=0x00000001 mode=0x00000003 return_mode=0x00000003 context_pc_is_frame_pc=0x00000001
+none read=0x00000000 table=0x00000000 base=0x00000000
+0x00000033
+outer
+stackwalk: end

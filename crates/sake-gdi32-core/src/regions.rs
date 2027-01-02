@@ -3,6 +3,7 @@
 //! 規則は Windows 実機の出力 (guest/gdirgn.golden と guest/gdiclip.golden) で確かめる。領域の持ち方と演算は [`sake_raster::gdi`] にあり、
 //! GetRegionData の並びがその正規の形。
 
+use sake_geom::FillRule;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_raster::gdi::region::{Area, Held, Region};
 
@@ -63,12 +64,12 @@ pub fn ordered_box(points: [i32; 4]) -> Area {
 ///
 /// # 契約
 /// - 拒む: 知らない番号なら `None` @kani(gdi_polygon_fill_modes)
-/// - 後: WINDING なら真 @kani(gdi_polygon_fill_modes)
+/// - 後: 1 なら偶奇、2 なら向きの和 @kani(gdi_polygon_fill_modes)
 #[must_use]
-pub const fn is_winding(mode: u32) -> Option<bool> {
+pub const fn fill_rule(mode: u32) -> Option<FillRule> {
     match mode {
-        1 => Some(false),
-        2 => Some(true),
+        1 => Some(FillRule::Alternate),
+        2 => Some(FillRule::Winding),
         _ => None,
     }
 }

@@ -1,5 +1,6 @@
 //! 資格情報の関数。処理は [`sake_advapi32_core::cred`]。
 
+use sake::win::word::Word;
 use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 use sake::run::CodePage;
@@ -54,8 +55,8 @@ impl Vault for Safe<'_, '_, '_> {
         self.0.core().code_page
     }
 
-    fn is_wide(&self) -> bool {
-        self.0.view().is_wide()
+    fn word(&self) -> Word {
+        self.0.view().word()
     }
 
     fn now(&mut self) -> u64 {

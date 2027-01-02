@@ -19,9 +19,6 @@ use crate::windowed::written::{Written, add, crosses, digest, start};
 
 /// ビットマップの文字の覚えを持つ表。
 pub trait Remembering: Table {
-    /// `StretchDIBits` が画素を読む置き場。
-    fn scanned(&mut self) -> &mut crate::blt::Scanned;
-
     /// ビットマップ `bitmap` の覚え。
     fn memory_texts(&self, bitmap: Hgdi) -> &[Written];
 

@@ -61,7 +61,7 @@ pub const fn query(flags: u32) -> Result<Query, u32> {
 /// - 後: 六つの語と、文字の欄 @kani(acm_tag_queries)
 #[must_use]
 pub const fn size(kind: Encoding) -> u32 {
-    Layout { head: 24, letters: ROOM }.full(matches!(kind, Encoding::Wide))
+    Layout { head: 24, letters: ROOM }.full(kind)
 }
 
 /// 一つの答え: dwFormatTagIndex から cStandardFormats までの語と szFormatTag。

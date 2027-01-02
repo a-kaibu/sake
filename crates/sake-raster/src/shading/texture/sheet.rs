@@ -1,6 +1,7 @@
 //! 一つの面の段から、テクセルを読んで混ぜる。
 
 use super::*;
+use super::super::element::Element;
 use super::mixing::{across, across_from_step};
 
 /// 開いたテクスチャの一つの段。
@@ -66,6 +67,16 @@ impl Sheet<'_> {
             }
         }
         kind.read(raw)
+    }
+
+    /// 整数の形 `element` のテクセルの四つの語。
+    ///
+    /// # 契約
+    /// - 後: 資源の外は 0 のバイトの値 @test(sake::guests d3d11intload::the_default_host_matches_windows)
+    pub(in crate::shading) fn whole(&self, element: Element, column: u32, row: u32) -> [u32; 4] {
+        let size = host_len(element.size());
+        let start = host_len(row).saturating_mul(self.surface.row).saturating_add(host_len(column).saturating_mul(size)).saturating_add(self.surface.offset);
+        element.read(self.bytes.get(start..start.saturating_add(size)).absent(Absent::PastEnd, &[]))
     }
 
     /// 種類 `kind` の塊に縮めたテクセル。

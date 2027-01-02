@@ -11,7 +11,7 @@ use crate::canvases::Target;
 use crate::canvases::clips::Targets;
 use crate::cases::D2d1Case;
 use crate::drawing::{put, refused};
-use crate::state::State;
+use crate::state::{Block, State};
 
 #[cfg(test)]
 mod tests;
@@ -19,7 +19,7 @@ mod tests;
 /// 描画先と、描画の状態の控え。
 pub trait Keeps: Targets {
     /// 番地 `at` の控えの状態の語と描画の設定。
-    fn block(&mut self, at: u32) -> Option<(&mut [u32; 12], &mut u32)>;
+    fn block(&mut self, at: u32) -> Option<(&mut Block, &mut u32)>;
 }
 
 /// 受け渡す方法の借りる状態。
@@ -84,7 +84,7 @@ fn target<'b>(handing: &'b mut Handing<'_>, this: ComObject) -> Result<&'b mut T
 }
 
 /// 番地 `this` の控え。
-fn block<'b>(handing: &'b mut Handing<'_>, this: ComObject) -> Result<(&'b mut [u32; 12], &'b mut u32), Halt> {
+fn block<'b>(handing: &'b mut Handing<'_>, this: ComObject) -> Result<(&'b mut Block, &'b mut u32), Halt> {
     handing.keeps.block(this.0).ok_or_else(|| refused(D2d1Case::NotObject))
 }
 
@@ -157,9 +157,9 @@ handing! {
 
 fn save(mut handing: Handing<'_>, this: ComObject, saved: ComObject) -> Handed {
     let held = target(&mut handing, this)?;
-    let (words, params) = (held.state.words(), held.params);
+    let (kept, params) = (Block { words: held.state.words(), modes: held.modes.numbers() }, held.params);
     let (state, slot) = block(&mut handing, saved)?;
-    *state = words;
+    *state = kept;
     let old = core::mem::replace(slot, params);
     call(&mut handing.guest, Exchange { new: params, old, refs: 1 }.owed())
 }
@@ -175,10 +175,11 @@ handing! {
 
 fn restore(mut handing: Handing<'_>, this: ComObject, saved: ComObject) -> Handed {
     target(&mut handing, this)?;
-    let (words, params) = block(&mut handing, saved)?;
-    let (state, params) = (State::new(*words), *params);
+    let (kept, params) = block(&mut handing, saved)?;
+    let (state, [blend, unit], params) = (State::new(kept.words), kept.modes, *params);
     let held = target(&mut handing, this)?;
     held.state = held.state.restored(state);
+    held.modes = held.modes.blending(blend).measuring(unit);
     let old = core::mem::replace(&mut held.params, params);
     call(&mut handing.guest, Exchange { new: params, old, refs: 2 }.owed())
 }

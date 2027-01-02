@@ -124,7 +124,7 @@ proptest::proptest! {
     /// 辺の上限いっぱいの絵を、その入れ物の書き手が受け取る。
     #[test]
     fn the_largest_side_is_taken_by_the_writer(short in 1_u32..4) {
-        let png = png_write::Header { width: Container::Png.largest_side(), height: short, sample: png_write::Sample::Gray8, per_metre: None, colors: &[], filtering: png_write::Filtering::Adaptive };
+        let png = png_write::Header { width: Container::Png.largest_side(), height: short, sample: png_write::Sample::Gray8, per_metre: None, colors: &[], filtering: png_write::Filtering::Adaptive, scan: png_write::Scan::Progressive };
         proptest::prop_assert!(png_write::Writer::new(&png).is_some());
         let jpeg = jpeg_write::Header { width: Container::Jpeg.largest_side(), height: short, pixels: jpeg_write::Pixels::Gray, jfif: None, quality: jpeg_write::Quality::default(), sampling: jpeg_write::Sampling::default() };
         proptest::prop_assert!(jpeg_write::Writer::new(&jpeg).is_some());
@@ -159,10 +159,10 @@ proptest::proptest! {
     #[test]
     fn only_a_bgra_bitmap_widens_its_header(asked: [u8; 16], v5: bool) {
         let settings = options::Settings { v5, ..options::Settings::default() };
-        for container in [Container::Bmp, Container::Png, Container::Jpeg] {
-            let pixel = Chosen::negotiated(container, asked);
-            let draft = Draft { settings, pixel: Some(pixel), ..Draft::default() };
-            proptest::prop_assert_eq!(draft.widened(), v5 && pixel == Chosen::Bmp(Pixel::Bgra32));
-        }
+        let draft = Draft { settings, ..Draft::default() };
+        let Chosen::Bmp(pixel) = Chosen::negotiated(Container::Bmp, asked) else { return Err(TestCaseError::fail("not a bitmap")) };
+        let head = bmp::headed(Size { width: 1, height: 1 }, pixel, ([0, 0], draft.heading()), &[]).ok().map(|(layout, _)| layout.offset);
+        let wide = v5 && pixel == Pixel::Bgra32;
+        proptest::prop_assert_eq!(head.is_some_and(|offset| offset == 150), wide);
     }
 }

@@ -2,6 +2,7 @@
 //!
 //! 楕円と角の丸い長方形は、四つの曲線と四つの線の輪郭になる (guest/d2dshape.golden の ellipse.*、guest/d2dgeom.golden の shape.*)。
 
+use sake_geom::FillRule;
 use sake_save::Save;
 use super::cover::{Edges, moved};
 use super::marks::Flags;
@@ -64,7 +65,7 @@ pub enum Kind {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Outline {
     /// 巻き数が 0 でない所を塗るか。そうでなければ奇数の所を塗る。
-    pub winding: bool,
+    pub rule: FillRule,
     /// 作った形。
     pub kind: Kind,
     /// 次に足す線の旗。
@@ -81,7 +82,7 @@ impl Outline {
     /// - 後: 左上から時計回りの、閉じた三つの線 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     pub fn rectangle([left, top, right, bottom]: Edges) -> Outline {
         let pieces = [[right, top], [right, bottom], [left, bottom]].map(Piece::Line).to_vec();
-        Outline { winding: false, kind: Kind::Rectangle([left, top, right, bottom]), mark: Flags::PLAIN, contours: vec![Contour { start: [left, top], pieces, marks: Vec::new(), closed: true, filled: true }] }
+        Outline { rule: FillRule::Alternate, kind: Kind::Rectangle([left, top, right, bottom]), mark: Flags::PLAIN, contours: vec![Contour { start: [left, top], pieces, marks: Vec::new(), closed: true, filled: true }] }
     }
 
     /// 点 `from` から `to` への、閉じない一本の線の輪郭。
@@ -91,7 +92,7 @@ impl Outline {
     #[must_use]
     pub fn segment(from: Point, to: Point) -> Outline {
         let contour = Contour { start: from, pieces: vec![Piece::Line(to)], marks: vec![Flags::PLAIN; 2], closed: false, filled: false };
-        Outline { winding: false, kind: Kind::Segment, mark: Flags::PLAIN, contours: vec![contour] }
+        Outline { rule: FillRule::Alternate, kind: Kind::Segment, mark: Flags::PLAIN, contours: vec![contour] }
     }
 
     /// 長方形の全ての、巻き数で塗る輪郭 (重なる所は一度だけ塗る)。
@@ -101,7 +102,7 @@ impl Outline {
     #[must_use]
     pub fn rectangles(rects: &[Edges]) -> Outline {
         let contours = rects.iter().flat_map(|&rect| Outline::rectangle(rect).contours).collect();
-        Outline { winding: true, kind: Kind::Path, mark: Flags::PLAIN, contours }
+        Outline { rule: FillRule::Winding, kind: Kind::Path, mark: Flags::PLAIN, contours }
     }
 
     /// 角の丸い長方形 (長方形と、横と縦の半径) の輪郭。
@@ -129,7 +130,7 @@ impl Outline {
     /// - 後: [`fitting`] の半径の [`rounded`] の輪郭 @test(sake::guests d2dgeom::the_default_host_matches_windows)
     fn curled(rect: Edges, radii: Point) -> Outline {
         let radii = fitting(rect, radii);
-        Outline { winding: false, kind: Kind::Round(rect, radii), mark: Flags::PLAIN, contours: vec![rounded(rect, radii)] }
+        Outline { rule: FillRule::Alternate, kind: Kind::Round(rect, radii), mark: Flags::PLAIN, contours: vec![rounded(rect, radii)] }
     }
 
     /// `matrix` で移した輪郭。
@@ -145,7 +146,7 @@ impl Outline {
             closed: contour.closed,
             filled: contour.filled,
         });
-        Outline { winding: self.winding, kind: self.kind, mark: self.mark, contours: contours.collect() }
+        Outline { rule: self.rule, kind: self.kind, mark: self.mark, contours: contours.collect() }
     }
 
     /// 塗らない輪郭も含めて、点の全てが有限か。

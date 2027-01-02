@@ -6,8 +6,7 @@ use core::fmt::Debug;
 
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::callback::{Arg, Callback};
+use sake::win::callback::Arg;
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_user32_core::clipask::{Opening, ListView, ListenerView, NameView, View};
@@ -62,9 +61,8 @@ impl Carry<User> for ClipAsk {
         let api = keep.api();
         let reply = match self {
             ClipAsk::Send { to, message, wparam, lparam } => {
-                let window = ctx.dll().window(to.0).ok_or(sake::win::state("クリップボードの窓が無い"))?;
-                let args = crate::api::procedure_args(to, message, Arg::Value(wparam), Arg::Value(lparam));
-                return Ok(Carried::Later(Reply::Call(Callback { target: window.proc_addr, args, then: keep.then() })));
+                let target = ctx.dll().window(to.0).ok_or(sake::win::state("クリップボードの窓が無い"))?.proc_addr;
+                return Ok(Carried::Later(crate::api::sent(ctx, target, (to, message, Arg::Value(wparam), Arg::Value(lparam)), keep.then())));
             }
             ClipAsk::Post(notice) => {
                 super::post_updates(ctx, &notice)?;

@@ -11,8 +11,14 @@ fn signal() -> impl Strategy<Value = Signal> {
     (1_u32..=64).prop_filter_map("番号", Signal::numbered)
 }
 
-fn event() -> impl Strategy<Value = Event> {
-    prop_oneof![Just(Event::Fork), Just(Event::Vfork), Just(Event::Clone), Just(Event::Exec), Just(Event::VforkDone), Just(Event::Exit)]
+fn happening() -> impl Strategy<Value = Happening> {
+    (0_u8..7, any::<u32>()).prop_map(|(kind, value)| match (kind, Shown::initial(value)) {
+        (0..3, thread) => Happening::Born([Born::Fork, Born::Vfork, Born::Clone][usize::from(kind)], thread),
+        (3, thread) => Happening::VforkDone(thread),
+        (4, thread) => Happening::Exec(thread),
+        (5, _) => Happening::Exit(value),
+        _ => Happening::Seccomp(value),
+    })
 }
 
 fn stop() -> impl Strategy<Value = Stop> {
@@ -22,7 +28,7 @@ fn stop() -> impl Strategy<Value = Stop> {
         signal().prop_map(|signal| Stop::Signal(signal, Origin::Queued(Cause::Kernel))),
         signal().prop_map(Stop::Group),
         signal().prop_map(Stop::Event),
-        (event(), any::<u32>()).prop_map(|(event, id)| Stop::Happened(event, id)),
+        happening().prop_map(Stop::Happened),
     ]
 }
 
@@ -99,12 +105,12 @@ proptest! {
         prop_assert_eq!(number & 0x80 != 0, call && marked);
         prop_assert_eq!(stop.word(marked) & 0xFF, 0x7F);
         prop_assert_eq!(stop.filtered(), match stop {
-            Stop::Happened(Event::Seccomp, data) => Some(data),
+            Stop::Happened(Happening::Seccomp(data)) => Some(data),
             Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) | Stop::Happened(..) => None,
         });
         let event = match stop {
             Stop::Event(_) => 128,
-            Stop::Happened(event, _) => event.number(),
+            Stop::Happened(happening) => happening.event().number(),
             Stop::Entry | Stop::Exit | Stop::Signal(..) | Stop::Group(_) => 0,
         };
         prop_assert_eq!(stop.word(marked) >> 8, event << 8 | number);
@@ -116,7 +122,8 @@ proptest! {
             Stop::Entry => 1,
             Stop::Exit => 2,
             Stop::Signal(..) | Stop::Group(_) | Stop::Event(_) => 0,
-            Stop::Happened(_, id) => u64::from(id),
+            Stop::Happened(Happening::Born(_, id) | Happening::VforkDone(id) | Happening::Exec(id)) => u64::from(id.number()),
+            Stop::Happened(Happening::Exit(word) | Happening::Seccomp(word)) => u64::from(word),
         };
         prop_assert_eq!(stop.message(), message);
         if let Stop::Signal(_, origin) = stop {
@@ -132,12 +139,12 @@ proptest! {
         }
         let options = Options { marks_calls: false, kills_on_exit: true, events, suspends_seccomp: false };
         let following = options.follows(Birth { thread, vfork, untraced, asks });
-        let event = match (vfork, thread) {
-            (true, _) => Event::Vfork,
-            (false, true) => Event::Clone,
-            (false, false) => Event::Fork,
+        let (born, event) = match (vfork, thread) {
+            (true, _) => (Born::Vfork, Event::Vfork),
+            (false, true) => (Born::Clone, Event::Clone),
+            (false, false) => (Born::Fork, Event::Fork),
         };
-        let report = (!untraced && events.wants(event)).then_some(event);
+        let report = (!untraced && events.wants(event)).then_some(born);
         prop_assert_eq!(following, Following { report, traced: report.is_some() || asks });
         let parent = if seized { Tracee::seize(3, options) } else { Tracee::new(3) };
         let child = parent.inherited();

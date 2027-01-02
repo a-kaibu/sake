@@ -7,10 +7,8 @@ use sake_core::end::Broken;
 use sake_gdiplus_rules::brush::Image;
 use sake_gdiplus_rules::loaded::{self, Loaded, Refusal, Shape};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
-use sake_gdiplus_rules::pixel::palette::Palette;
 use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::status::Status;
-use sake_geom::Size;
 use sake_save::Save;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -82,8 +80,8 @@ pub enum Loading {
         stream: u32,
         /// 出力先。
         out: Va,
-        /// 流れの中身。
-        data: Vec<u8>,
+        /// 読んだ絵。
+        loaded: Box<Loaded>,
     },
     /// 画素のブロックを待つ。
     Allocating {
@@ -91,8 +89,8 @@ pub enum Loading {
         stream: u32,
         /// 出力先。
         out: Va,
-        /// 流れの中身。
-        data: Vec<u8>,
+        /// 読んだ絵。
+        loaded: Box<Loaded>,
     },
     /// 流れへの参照が増えるのを待つ。
     Holding {
@@ -132,19 +130,19 @@ const fn out_of_memory() -> Answer {
 }
 
 /// 読めた中身。測っていない作りは断り、読めなければ `None`。
-pub(super) fn read_picture(data: &[u8]) -> Result<Option<Loaded>, Halt> {
+pub(super) fn read_picture(data: &[u8]) -> Result<Option<Box<Loaded>>, Halt> {
     match loaded::load(data) {
-        Ok(loaded) => Ok(Some(loaded)),
+        Ok(loaded) => Ok(Some(Box::new(loaded))),
         Err(Refusal::Invalid) => Ok(None),
         Err(Refusal::Unmeasured) => Err(unmeasured()),
     }
 }
 
 /// 読んだ絵の画素のブロックを頼む。大きさが決まらなければ OutOfMemory の答え。
-fn allocate(loaded: &Loaded, stream: u32, out: Va, data: Vec<u8>) -> Step<Wanted, Loading> {
-    let size = Size { width: loaded.size.0, height: loaded.size.1 };
+fn allocate(loaded: Box<Loaded>, stream: u32, out: Va) -> Step<Wanted, Loading> {
+    let size = loaded.size;
     match owned_size(format_of(loaded.shape), size) {
-        Some((_, bytes)) => Step::Ask(Wanted::Block(bytes), Loading::Allocating { stream, out, data }),
+        Some((_, bytes)) => Step::Ask(Wanted::Block(bytes), Loading::Allocating { stream, out, loaded }),
         None => Step::Done(answer(Status::OutOfMemory)),
     }
 }
@@ -153,14 +151,14 @@ fn allocate(loaded: &Loaded, stream: u32, out: Va, data: Vec<u8>) -> Step<Wanted
 pub(super) fn lay(state: &mut State<'_>, loaded: &Loaded, block: u32) -> Result<Option<u32>, Halt> {
     state.pixels.insert(block);
     let format = format_of(loaded.shape);
-    let size = Size { width: loaded.size.0, height: loaded.size.1 };
+    let size = loaded.size;
     let Some((stride, _)) = owned_size(format, size) else { return Ok(None) };
     let plane = Plane { format, width: size.width, height: size.height, stride, scan0: block };
     for (y, row) in (0..plane.height).zip(&loaded.rows) {
         let kept = row.get(..plane.span(plane.width)).ok_or_else(unmeasured)?;
         state.guest.write(plane.place(Point { x: 0, y }).0, kept)?;
     }
-    let palette = Palette { flags: loaded.palette.0, colors: loaded.palette.1.clone() };
+    let palette = loaded.palette.clone();
     let Some(key) = state.sheets.add(plane, palette, true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
         sheet.resolution = loaded.resolution;
@@ -221,18 +219,14 @@ impl Operation for LoadFromStream {
                 };
                 if let Some(header) = loaded.header_only {
                     let at = u32::try_from(header).map_err(|_| foreign())?;
-                    return Ok(Step::Ask(Wanted::Seek { stream, at }, Loading::Seeking { stream, out, data }));
+                    return Ok(Step::Ask(Wanted::Seek { stream, at }, Loading::Seeking { stream, out, loaded }));
                 }
-                Ok(allocate(&loaded, stream, out, data))
+                Ok(allocate(loaded, stream, out))
             }
             (Loading::Refusing { out }, Got::Done) => Ok(Step::Done(give_nothing(&mut state.guest, Status::InvalidParameter, out)?)),
-            (Loading::Seeking { stream, out, data }, Got::Done) => {
-                let loaded = read_picture(&data)?.ok_or_else(unmeasured)?;
-                Ok(allocate(&loaded, stream, out, data))
-            }
-            (Loading::Allocating { stream, out, data }, Got::Block(block)) => {
+            (Loading::Seeking { stream, out, loaded }, Got::Done) => Ok(allocate(loaded, stream, out)),
+            (Loading::Allocating { stream, out, loaded }, Got::Block(block)) => {
                 let Some(block) = block else { return Ok(Step::Done(out_of_memory())) };
-                let loaded = read_picture(&data)?.ok_or_else(unmeasured)?;
                 keep(state, (stream, out), &loaded, block)
             }
             (Loading::Holding { sheet, out }, Got::Done) => Ok(Step::Done(given(state, sheet, out)?)),

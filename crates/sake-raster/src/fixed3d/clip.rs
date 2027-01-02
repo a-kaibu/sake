@@ -4,6 +4,7 @@
 //! 頂点は切り取りの空間で切る)、D3D8.CLIP.MADE (作った頂点は端の外へ出ない)、D3D8.CLIP.DEPTH (手前と奥は、左右と上下より先に切る)。
 //! 切った多角形は扇に分ける。
 
+use super::generation::Generation;
 use super::vertex::{Values, View};
 
 /// 切る多角形の頂点。
@@ -136,7 +137,7 @@ fn within(corners: [Marked; 3], sides: &[Side]) -> Vec<Corner<[f32; 4]>> {
 ///
 /// # 契約
 /// - 後: 初めの多角形のどれかの頂点が外にある面ごとに、最後の頂点から始めて切った多角形。前の面が外の頂点を落としていて切る所が無くても、始まりは一つ戻る (D3D8.CLIP.TURN)。作った頂点の色と反射の色は 8 ビットへ丸める @test(sake::guests d3d8light::the_default_host_matches_windows)
-fn within_bounds(corners: &[Corner<[f32; 4]>], bounds: &[Side]) -> Vec<Corner<[f32; 4]>> {
+fn within_bounds(corners: &[Corner<[f32; 4]>], bounds: &[Side], generation: Generation) -> Vec<Corner<[f32; 4]>> {
     let mut polygon = corners.to_vec();
     for side in bounds {
         if corners.iter().any(|corner| side.beyond(corner.place) < 0.0) {
@@ -145,7 +146,7 @@ fn within_bounds(corners: &[Corner<[f32; 4]>], bounds: &[Side]) -> Vec<Corner<[f
             let measured: Vec<(Corner<[f32; 4]>, f32)> = polygon.iter().map(|corner| (*corner, side.beyond(corner.place))).collect();
             polygon = cut(&measured, |a, b, t, leaves| {
                 let made = between(a, b, t);
-                Corner { values: made.values.rounded(), edge: made.edge && !leaves, ..made }
+                Corner { values: made.values.rounded(generation), edge: made.edge && !leaves, ..made }
             });
         }
     }
@@ -156,9 +157,9 @@ fn within_bounds(corners: &[Corner<[f32; 4]>], bounds: &[Side]) -> Vec<Corner<[f
 ///
 /// # 契約
 /// - 後: 手前の面で切った多角形を、残りの面で切った多角形 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8light::the_default_host_matches_windows)
-pub(super) fn in_bounds(corners: &[Corner<[f32; 4]>; 3], bounds: &[Side]) -> Vec<Corner<[f32; 4]>> {
+pub(super) fn in_bounds(corners: &[Corner<[f32; 4]>; 3], bounds: &[Side], generation: Generation) -> Vec<Corner<[f32; 4]>> {
     let (near, others) = bounds.split_at(bounds.len().min(1));
-    within_bounds(&within_bounds(corners, near), others)
+    within_bounds(&within_bounds(corners, near, generation), others, generation)
 }
 
 /// 切り取りの空間の三角形 `corners` の、大きさ `view` の画面の中の多角形。

@@ -68,11 +68,11 @@ const PROCESSOR: Processor = {
 /// レジストリの関数が借りるもの。
 fn keys<'a>(ctx: &'a mut Ctx<'_, '_, Advapi32>) -> Keys<'a> {
     let process = ctx.process();
-    let wide = ctx.view().is_wide();
+    let word = ctx.view().word();
     let now = ctx.env().host.wall().utc;
     let code_page = ctx.core().code_page;
     let (advapi, _, core, env) = ctx.layers();
-    Keys { guest: Guest::new(env, process), registry: &mut advapi.registry, handles: &mut core.handles, now, wide, processor: PROCESSOR, code_page }
+    Keys { guest: Guest::new(env, process), registry: &mut advapi.registry, handles: &mut core.handles, now, word, processor: PROCESSOR, code_page }
 }
 
 /// 環境変数も引く関数が借りるもの。

@@ -36,5 +36,5 @@ pub fn vertex_attrib<T: Stored, const N: u32>(state: View<'_>, (GlEnum(number), 
 ///
 /// 読めない番地がある。
 pub fn vertex_attrib_scaled<T: Stored, const N: u32>(state: View<'_>, (GlEnum(number), at): (GlEnum, Va)) -> Result<Answer, Halt> {
-    put::<T, N>(state, number, at, Component::color)
+    put::<T, N>(state, number, at, Component::attribute)
 }

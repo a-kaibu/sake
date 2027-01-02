@@ -28,6 +28,7 @@ use sake_d2d1_core::held as held_calls;
 use crate::d2d1::made::maker;
 use sake_d2d1_core::made::{CreateBitmap, CreateSolidColorBrush, CreateLinearGradientBrush, CreateRadialGradientBrush, CreateBitmapBrush, CreateContextBitmapBrush, CreateImageBrush, CreateCommandList, CreateEffect, CreateLayer, CreateStopCollection, CreateContextStopCollection, CreateDeviceContext};
 use crate::d2d1::paints::painter;
+use sake_d2d1_core::bounds;
 use sake_d2d1_core::paints as paint_calls;
 use crate::d2d1::clips::clipping;
 use sake_d2d1_core::canvases::clips as clip_calls;
@@ -107,8 +108,8 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateCommandList", step(maker) CreateCommandList)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::IsDxgiFormatSupported", narrow pure(settings) setting_calls::is_dxgi_format_supported)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::IsBufferPrecisionSupported", narrow pure(settings) setting_calls::is_buffer_precision_supported)),
-        Slot::Missing("ID2D1DeviceContext::GetImageLocalBounds"),
-        Slot::Missing("ID2D1DeviceContext::GetImageWorldBounds"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetImageLocalBounds", narrow pure(painter) bounds::get_image_local_bounds)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetImageWorldBounds", narrow pure(painter) bounds::get_image_world_bounds)),
         Slot::Missing("ID2D1DeviceContext::GetGlyphRunWorldBounds"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetDevice", narrow pure(settings) setting_calls::get_device)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTarget", narrow step(surfacing) SetTarget)),

@@ -29,7 +29,11 @@ proptest! {
         state.guest.write(Va::new(VARIANTS), &variant(layout, 17, value)).ok();
         state.word = word;
         let args = (ComObject(THIS), DataLength(1), Va::new(OPTION), Va::new(VARIANTS));
-        prop_assert_eq!(write(state, args).ok(), Some(Answer::new(0)));
+        let Ok(Step::Ask(Wanted::Notice(Notice::Option), next)) = Write::start(state, args) else { return Err(TestCaseError::fail("no notice")) };
+        let mut state = lent(&mut objects, &mut memory);
+        state.word = word;
+        let done = Write::resume(state, next, Supplied::Done).ok();
+        prop_assert!(matches!(done, Some(Step::Done(answer)) if answer == Answer::new(0)));
         let mut state = lent(&mut objects, &mut memory);
         state.word = word;
         let args = (ComObject(THIS), DataLength(1), Va::new(OPTION), Va::new(0), Va::new(BACK), Va::new(ERRORS));

@@ -1,5 +1,6 @@
 //! 非同期の仕事の性質: 裏のスレッドが知らせと完了を呼び、閉じると取り消す。
 
+use sake_winapi::encoding::Encoding;
 use proptest::prelude::*;
 use sake_winapi::args::Number;
 use sake_winapi::guest::Va;
@@ -22,7 +23,7 @@ impl World {
             *asynchronous = true;
         }
         let request = self.request(connection)?;
-        self.handles.set_callback(request, Status { target: CALLBACK, wide: false })?;
+        self.handles.set_callback(request, Status { target: CALLBACK, text: Encoding::Ansi })?;
         self.handles.get_mut(request).map(|entry: &mut Entry| entry.context = 1)?;
         Some(request)
     }

@@ -14,7 +14,7 @@ use crate::api::{WM_GETMINMAXINFO, WM_NCCALCSIZE};
 /// # 契約
 /// - 拒む: 親が無ければ内部の不変条件の違反
 /// - 後: 上のメッセージを送る @test(sake::guests childcaption::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows)
-pub(super) fn first_message(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, args: &[u32; 12]) -> Result<Reply, End> {
+pub(super) fn first_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, args: &[u32; 12]) -> Result<Reply, End> {
     let [ex_style, _, _, style, _, _, _, _, _, _, _, _] = *args;
     let then = |step| UserThen::Create { hwnd, step }.then();
     if captioned_child(Styles { style, ex_style }) {

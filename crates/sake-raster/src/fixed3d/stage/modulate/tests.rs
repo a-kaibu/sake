@@ -10,6 +10,7 @@ use crate::fixed3d::texture::{Address, Body, Filter, Level, Texture};
 const DIFFUSE: u32 = 0;
 const CURRENT: u32 = 1;
 const TEXTURE: u32 = 2;
+const FACTOR: u32 = 3;
 /// D3DTOP の番号。
 const SELECT_FIRST: u32 = 2;
 const SELECT_SECOND: u32 = 3;
@@ -38,8 +39,9 @@ fn a_modulate_stage_takes_the_direct_path_and_others_do_not() {
         (modulate, select, true, true),
         ((MODULATE, [CURRENT, TEXTURE, DIFFUSE]), select, true, true),
         (modulate, select, false, false),
+        (select, select, false, false),
         ((MODULATE, [CURRENT, CURRENT, TEXTURE]), select, true, false),
-        (select, select, true, false),
+        (select, select, true, true),
         (modulate, modulate, true, true),
         (modulate, (SELECT_FIRST, [CURRENT, DIFFUSE, CURRENT]), true, true),
         (modulate, (MODULATE, [CURRENT, DIFFUSE, TEXTURE]), true, false),
@@ -51,17 +53,35 @@ fn a_modulate_stage_takes_the_direct_path_and_others_do_not() {
     }
 }
 
+#[test]
+fn a_stage_selecting_a_plain_color_needs_no_decoding() {
+    let select = |from| (SELECT_FIRST, [CURRENT, from, CURRENT]);
+    for (color, alpha, taken) in [
+        (select(DIFFUSE), select(CURRENT), true),
+        (select(CURRENT), select(DIFFUSE), true),
+        (select(FACTOR), select(FACTOR), true),
+        (select(TEXTURE), select(DIFFUSE), false),
+        (select(DIFFUSE), select(TEXTURE), false),
+        ((SELECT_SECOND, [CURRENT, DIFFUSE, DIFFUSE]), select(DIFFUSE), false),
+        ((MODULATE, [CURRENT, DIFFUSE, CURRENT]), select(DIFFUSE), false),
+    ] {
+        let stage = stage(color, alpha, None);
+        assert_eq!(Unsampled::of(&[step(&stage)]).is_some(), taken, "{color:?} {alpha:?}");
+        assert!(Unsampled::of(&[step(&stage), step(&stage)]).is_none());
+    }
+}
+
 proptest! {
     /// 段を順に重ねる手順の一段目と同じ値。CURRENT は段の前の頂点の色で、`bounded` ならそれを止めてから読む。
     #[test]
-    fn the_direct_color_is_what_the_stage_combines(texel in any::<[u8; 4]>(), vertex in prop::array::uniform4(-0.5f32..1.5), bounded in any::<bool>(), color in prop::sample::select(vec![DIFFUSE, CURRENT]), own in prop::sample::select(vec![DIFFUSE, CURRENT]), form in 0..3) {
+    fn the_direct_color_is_what_the_stage_combines(texel in any::<[u8; 4]>(), vertex in prop::array::uniform4(-0.5f32..1.5), bounded in any::<bool>(), operation in prop::sample::select(vec![SELECT_FIRST, MODULATE]), color in prop::sample::select(vec![DIFFUSE, CURRENT]), own in prop::sample::select(vec![DIFFUSE, CURRENT]), form in 0..3) {
         let texel = texel.map(|value| f32::from(value) / 255.0);
         let alpha = match form {
             0 => (SELECT_FIRST, [CURRENT, TEXTURE, CURRENT]),
             1 => (SELECT_FIRST, [CURRENT, own, CURRENT]),
             _ => (MODULATE, [CURRENT, TEXTURE, own]),
         };
-        let stage = stage((MODULATE, [CURRENT, TEXTURE, color]), alpha, Some(texture()));
+        let stage = stage((operation, [CURRENT, TEXTURE, color]), alpha, Some(texture()));
         let direct = Modulate::of(&[step(&stage)]).unwrap();
         let before = if bounded { vertex.map(|value| value.clamp(0.0, 1.0)) } else { vertex };
         let registers = Registers { diffuse: vertex, specular: [0.0; 4], shines: false, current: before, temp: [0.0; 4], texel: Some(texel), factor: [0.0; 4] };

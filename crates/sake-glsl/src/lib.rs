@@ -11,6 +11,7 @@ pub const TEXTURE_MATRIX: (&str, u16) = ("gl_TextureMatrix", 8);
 
 mod active;
 mod algebra;
+mod alone;
 mod build;
 mod arrays;
 mod builtins;
@@ -45,6 +46,7 @@ mod write;
 mod tests;
 
 pub use self::active::{Active, Listed};
+pub use self::alone::link_alone;
 pub use self::build::Built;
 pub use self::emit::{Backed, Linked, Uniform, link};
 pub use self::kind::Kind;

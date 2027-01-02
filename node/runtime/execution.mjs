@@ -26,10 +26,24 @@ function wtf8Units(bytes) {
   return units;
 }
 
+// UTC から地方時を引いた分を返す関数。getTimezoneOffset は遅く、システムコールのたびに呼ばれるので、同じ 15 分の間は
+// 前の値を返す (時刻帯のずれと夏時間の切り替えは、UTC の 15 分の区切りでだけ変わる)。
+function timezoneBias() {
+  let quarter;
+  let bias;
+  return () => {
+    const now = Math.floor(Date.now() / 900000);
+    if (now !== quarter) [quarter, bias] = [now, new Date().getTimezoneOffset()];
+    return bias;
+  };
+}
+
 export class Execution extends Jit {
   constructor(now, profile = false) {
     super(now, profile);
     this.start = now();
+    // Linux のコマンドに貸しているファイルの中身 (番号はこの並びの位置)。
+    this.lent = [];
   }
 
   imports() {
@@ -38,7 +52,23 @@ export class Execution extends Jit {
       host_now: () => this.now() - this.start,
       // 壁時計: 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒と、UTC から地方時を引いた分。
       host_wall_utc: () => BigInt(Date.now()) * 10000n + 116444736000000000n,
-      host_wall_bias: () => new Date().getTimezoneOffset(),
+      host_wall_bias: timezoneBias(),
+      // 貸したファイル `key` を `offset` から読む。読んだバイト数、読めなければ -1。
+      host_lent_read: (key, offset, out, len) => {
+        try {
+          const source = this.lent[Number(key)];
+          const view = this.bytes(out, len);
+          let done = 0;
+          while (done < len) {
+            const got = source.read(Number(offset) + done, view.subarray(done));
+            if (got === 0) break;
+            done += got;
+          }
+          return done;
+        } catch {
+          return -1;
+        }
+      },
       host_sleep_until: (nanos) => {
         const wait = nanos - (this.now() - this.start);
         if (wait <= 0n) return;
@@ -91,7 +121,8 @@ export class Execution extends Jit {
   // `record` なら、プロファイラーの記録 ("sake-prof 2" の形の文字列) を結果の `record` に返す。`every` は
   // ゲストの呼び出しの連なりの標本の間隔 (命令の数。0n なら取らない)。`args` (`モジュール!名前` を `,` で
   // 区切った型) に合う API は、一つにつき `argsLimit` 回まで引数と戻り値も記録する。
-  run(exe, { translate = true, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, record = false, every = 10_000n, args = "", argsLimit = 16 } = {}) {
+  run(exe, { translate = true, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, record = false, every = 10_000n, args = "", argsLimit = 16, given } = {}) {
+    if (given !== undefined) this.give(given);
     if (record) {
       const patterns = new TextEncoder().encode(args);
       this.bytes(this.exports.sake_capture(patterns.length, argsLimit), patterns.length).set(patterns);
@@ -105,16 +136,72 @@ export class Execution extends Jit {
     return result;
   }
 
+  // Windows の実行ファイルに添えるもの `given` ({ name, libraries, fonts, stdin, words }) を Wasm の領域に置く (次の run・保存・記録・
+  // 再生・縮小が使う)。libraries と fonts は同じディレクトリの DLL と機械のフォントの [名前, 中身] の並び、stdin は標準入力の中身
+  // (渡さなければ undefined)、words は指定の語 (crates/sake-node-core/src/given.rs の Given の、名前より後の順)。
+  give({ name, libraries, fonts, stdin = new Uint8Array(0), words }) {
+    this.beside(libraries, fonts);
+    const text = new TextEncoder().encode([name, ...words].join("\0"));
+    this.bytes(this.exports.sake_arguments(text.length), text.length).set(text);
+    this.bytes(this.exports.sake_standard_input(stdin.length), stdin.length).set(stdin);
+  }
+
+  // 次の実行に添える DLL と機械のフォント (どちらも [名前, 中身] の並び) を置く。
+  beside(libraries, fonts) {
+    const encoder = new TextEncoder();
+    for (const [font, files] of [[0, libraries], [1, fonts]]) {
+      for (const [file, contents] of files) {
+        const label = encoder.encode(file);
+        const at = this.exports.sake_beside(font, label.length, contents.length);
+        this.bytes(at, label.length).set(label);
+        this.bytes(at + label.length, contents.length).set(contents);
+      }
+    }
+  }
+
   // Mac の実行ファイル `exe` (静的リンクの x86-64) を、`args` (実行ファイルの道から始まる引数の文字列) で実行する。
   // `translate` なら翻訳したブロックを V8 で動かす (`eager` なら、初めて実行するときから全てを訳す)。
   runMac(exe, args, options = {}) {
     return this.command(this.exports.sake_run_mac, exe, args, options);
   }
 
-  // Linux の実行ファイル `exe` (静的リンクの i386 か Arm64) を、runMac と同じ引数と、標準入力 `input` で実行する。
-  runLinux(exe, args, { input = new Uint8Array(0), ...options } = {}) {
+  // Linux の実行ファイル `exe` (i386・x86-64・Arm64) を、runMac と同じ引数と、標準入力 `input`、環境変数
+  // (`名前=値` の並び) `environment` で実行する。`mounts` はゲストの木に置く物の並び (node/mount.mjs の entries の形)。
+  // `translations` ({ build, saved }) を渡すと、前の実行の保存 saved (無ければ空) の翻訳を使い、今の保存を結果の
+  // translations に返す (64 ビットだけ。作らなければ空)。build は sake_node.wasm の SHA-256。
+  runLinux(exe, args, { input = new Uint8Array(0), environment = [], mounts = [], translations, ...options } = {}) {
     this.bytes(this.exports.sake_standard_input(input.length), input.length).set(input);
-    return this.command(this.exports.sake_run_linux, exe, args, options);
+    const words = new TextEncoder().encode(environment.join("\0"));
+    this.bytes(this.exports.sake_environment(words.length), words.length).set(words);
+    this.mount(mounts);
+    if (translations) {
+      const { build, saved = new Uint8Array(0) } = translations;
+      const given = this.bytes(this.exports.sake_translations(build.length + saved.length), build.length + saved.length);
+      given.set(build);
+      given.set(saved, build.length);
+    }
+    try {
+      const result = this.command(this.exports.sake_run_linux, exe, args, options);
+      if (translations) result.translations = this.bytes(this.exports.sake_kept(), this.exports.sake_kept_len()).slice();
+      return result;
+    } finally {
+      for (const source of this.lent) source.close?.();
+      this.lent = [];
+    }
+  }
+
+  // 次の Linux のコマンドの木に `mounts` の物を置く。
+  mount(mounts) {
+    const encoder = new TextEncoder();
+    this.lent = [];
+    for (const { path, kind, seconds, nanos, size = 0n, source, to = "" } of mounts) {
+      const name = encoder.encode(path);
+      const bytes = new Uint8Array([...name, ...encoder.encode(to)]);
+      this.bytes(this.exports.sake_mount_name(bytes.length), bytes.length).set(bytes);
+      const key = kind === "file" ? this.lent.push(source) - 1 : 0;
+      const code = { folder: 0, file: 1, link: 2 }[kind];
+      if (this.exports.sake_mount(code, name.length, BigInt(key), size, seconds, nanos) !== 0) throw new Error(`mount: ${path}`);
+    }
   }
 
   // 引数を置いて、コマンドの入口 `start` を呼ぶ。

@@ -74,6 +74,10 @@ impl Fake {
 }
 
 impl Canvas for Fake {
+    fn scanned(&mut self) -> &mut crate::blt::Scanned {
+        &mut self.scanned
+    }
+
     fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
         self.bitmaps.get(&handle)
     }
@@ -167,10 +171,6 @@ impl clipping::Table for Fake {
 }
 
 impl Remembering for Fake {
-    fn scanned(&mut self) -> &mut crate::blt::Scanned {
-        &mut self.scanned
-    }
-
     fn memory_texts(&self, bitmap: Hgdi) -> &[Written] {
         self.texts.get(&bitmap).map(Vec::as_slice).absent(Absent::NotFound, &[])
     }

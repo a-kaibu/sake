@@ -68,7 +68,7 @@ pub struct List {
     pub commands: Vec<Command>,
     /// 段階。
     pub state: State,
-    /// 描く先にした文脈が持つ参照があるか。Close が放す。
+    /// 描く先にした文脈の、今の描く先としての参照があるか。描く先を替えるか Close が放す。
     pub pinned: bool,
 }
 
@@ -113,6 +113,17 @@ pub trait Lists {
     fn list(&mut self, at: u32) -> Option<&mut List>;
     /// 描く先にした文脈が持った、番地 `at` の参照を一つ放す。
     fn unpin(&mut self, at: u32);
+}
+
+/// Flush か EndDraw で、持つ参照 `held` を残すものと放すものに分ける。`recording` は今の描く先の、開いた記録。
+///
+/// 描く先の開いた記録の参照だけが残る (guest/d2dbounds.golden の freed と drawn.first)。
+///
+/// # 契約
+/// - 後: 残すものは `recording` だけで、他は順のまま放す @test(sake_d2d1_core::lists::tests::only_the_recording_list_stays_held)
+#[must_use]
+pub fn settled(held: Vec<u32>, recording: Option<u32>) -> (Vec<u32>, Vec<u32>) {
+    held.into_iter().partition(|at| Some(*at) == recording)
 }
 
 /// Close の借りる状態。

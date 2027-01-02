@@ -2,7 +2,7 @@
 
 use crate::store::Store;
 use crate::tree::{SEARCH, Tree};
-use crate::{Answer, Files, Path, Refusal};
+use crate::{Answer, Files, Links, Path, Refusal};
 
 impl<S: Store> Files<S> {
     /// 今のプロセスの根を、名前の指すディレクトリにする (`chroot`)。`allowed` は、呼んだプロセスに権限がある。
@@ -12,7 +12,7 @@ impl<S: Store> Files<S> {
     /// - 後: 根からの名前は名前の指すディレクトリから引き、今のディレクトリは変わらない @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self.tree — 内部の食い違いのときだけ @test(a_refused_call_changes_nothing)
     pub fn change_root(&mut self, path: Path<'_>, allowed: bool) -> Answer<()> {
-        let id = self.existing(path, true)?;
+        let id = self.existing(path, Links::Follow)?;
         self.tree.directory(id)?;
         self.tree.permit(id, self.own, SEARCH)?;
         if !allowed {

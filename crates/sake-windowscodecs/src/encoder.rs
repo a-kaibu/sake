@@ -74,7 +74,7 @@ pub static IPROPERTYBAG2: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
         Slot::Api(api!(Windowscodecs, "IPropertyBag2::Read", step(encoding) bag::Read)),
-        Slot::Api(api!(Windowscodecs, "IPropertyBag2::Write", pure(encoding) bag::write)),
+        Slot::Api(api!(Windowscodecs, "IPropertyBag2::Write", step(encoding) bag::Write)),
         Slot::Api(api!(Windowscodecs, "IPropertyBag2::CountProperties", pure(encoding) bag::count_properties)),
         Slot::Api(api!(Windowscodecs, "IPropertyBag2::GetPropertyInfo", step(encoding) bag::GetPropertyInfo)),
         Slot::Missing("IPropertyBag2::LoadObject"),
