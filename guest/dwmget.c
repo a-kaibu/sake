@@ -90,11 +90,30 @@ static void extend(const char *name, HWND hwnd, const int *margins) {
     ASK(name, DwmExtendFrameIntoClientArea(hwnd, margins));
 }
 
-static void defproc(HWND hwnd, UINT message) {
+static void defproc_at(HWND hwnd, UINT message, WPARAM wparam, int x, int y) {
     LRESULT result = 0x5A5A;
     line("defproc", message);
-    ASK(" handled", DwmDefWindowProc(hwnd, message, 0, 0x00780078, &result));
+    line(" x", (DWORD)x);
+    line(" y", (DWORD)y);
+    ASK(" handled", DwmDefWindowProc(hwnd, message, wparam, (LPARAM)((DWORD)x | ((DWORD)y << 16)), &result));
     line(" lresult", (DWORD)result);
+}
+
+static void defproc(HWND hwnd, UINT message) {
+    defproc_at(hwnd, message, 0, 120, 120);
+}
+
+/* 枠を広げたウィンドウの、見出しのボタンの上と外。 */
+static void buttons(HWND hwnd) {
+    static const int points[][2] = {{400, 115}, {355, 115}, {310, 115}, {200, 115}, {120, 220}, {400, 101}, {500, 500}};
+    DWORD i;
+    for (i = 0; i < sizeof points / sizeof points[0]; i++) {
+        defproc_at(hwnd, 0x0084, 0, points[i][0], points[i][1]);
+    }
+    defproc_at(hwnd, 0x00A0, 20, 400, 115);
+    defproc_at(hwnd, 0x00A1, 20, 400, 115);
+    defproc_at(hwnd, 0x00A2, 20, 400, 115);
+    defproc_at(hwnd, 0x02A2, 0, 0, 0);
 }
 
 void entry(void) {
@@ -183,6 +202,12 @@ void entry(void) {
     extend("extend.none", window, none);
     extend("extend.some", window, some);
     extend("extend.sheet", window, sheet);
+    buttons(window);
+    extend("extend.none.again", window, none);
+    buttons(window);
+    extend("extend.none.third", window, none);
+    ASK("composition.null.again", DwmIsCompositionEnabled(NULL));
+    extend("extend.some.again", window, some);
     bounds("after.extend", window);
     /* 余白の NULL は Windows でアクセス違反になるので呼ばない。 */
     extend("extend.child", child, some);
