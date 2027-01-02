@@ -207,4 +207,7 @@ SetServiceStatus@8
 StartServiceCtrlDispatcherA@4
 RegisterServiceCtrlHandlerA@8
 ImpersonateLoggedOnUser@4
-EnumServicesStatusA@32
+CreateServiceW@52
+StartServiceW@12
+StartServiceCtrlDispatcherW@4
+RegisterServiceCtrlHandlerW@8

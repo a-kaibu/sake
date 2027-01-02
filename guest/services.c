@@ -20,6 +20,10 @@ IMPORT void *WINAPI OpenSCManagerW(const WCHAR *machine, const WCHAR *database, 
 IMPORT void *WINAPI OpenServiceA(void *manager, const char *name, DWORD access);
 IMPORT void *WINAPI OpenServiceW(void *manager, const WCHAR *name, DWORD access);
 IMPORT void *WINAPI CreateServiceA(void *manager, const char *name, const char *display, DWORD access, DWORD type, DWORD start, DWORD control, const char *path, const char *group, DWORD *tag, const char *dependencies, const char *account, const char *password);
+IMPORT void *WINAPI CreateServiceW(void *manager, const WCHAR *name, const WCHAR *display, DWORD access, DWORD type, DWORD start, DWORD control, const WCHAR *path, const WCHAR *group, DWORD *tag, const WCHAR *dependencies, const WCHAR *account, const WCHAR *password);
+IMPORT BOOL WINAPI StartServiceW(void *service, DWORD count, const WCHAR **arguments);
+IMPORT BOOL WINAPI StartServiceCtrlDispatcherW(const ENTRY *table);
+IMPORT void *WINAPI RegisterServiceCtrlHandlerW(const WCHAR *name, void *handler);
 IMPORT BOOL WINAPI CloseServiceHandle(void *handle);
 IMPORT BOOL WINAPI QueryServiceStatus(void *service, STATUS *status);
 IMPORT BOOL WINAPI QueryServiceStatusEx(void *service, DWORD level, void *buffer, DWORD size, DWORD *needed);
@@ -85,29 +89,6 @@ static void accesses(void) {
     open("open.system_security", 0, 0, 0x01000000u);
 }
 
-typedef struct {
-    char *name;
-    char *display;
-    STATUS status;
-} LISTED;
-
-IMPORT BOOL WINAPI EnumServicesStatusA(void *manager, DWORD type, DWORD state, LISTED *listed, DWORD size, DWORD *needed, DWORD *count, DWORD *resume);
-
-static void names(void) {
-    static unsigned char buffer[0x40000];
-    DWORD needed = 0;
-    DWORD count = 0;
-    DWORD i;
-    void *manager = OpenSCManagerA(0, 0, 4);
-    EnumServicesStatusA(manager, 0x30, 3, (LISTED *)buffer, sizeof(buffer), &needed, &count, 0);
-    for (i = 0; i < count; i++) {
-        put("svc ");
-        put(((LISTED *)buffer)[i].name);
-        put("\r\n");
-    }
-    CloseServiceHandle(manager);
-}
-
 static void WINAPI main_entry(DWORD count, char **arguments) {
     (void)count;
     (void)arguments;
@@ -158,6 +139,8 @@ void entry(void) {
     result("create.connect_only", CreateServiceA(manager, "sake_none", "sake none", 0xF01FF, 0x10, 3, 1, "C:\\sake_none.exe", 0, 0, 0, 0, 0) != 0);
     result("create.null_name", CreateServiceA(manager, 0, 0, 0xF01FF, 0x10, 3, 1, "C:\\sake_none.exe", 0, 0, 0, 0, 0) != 0);
     result("create.garbage", CreateServiceA(GARBAGE, "sake_none", 0, 0xF01FF, 0x10, 3, 1, "C:\\sake_none.exe", 0, 0, 0, 0, 0) != 0);
+    result("create.wide", CreateServiceW(manager, absent, 0, 0xF01FF, 0x10, 3, 1, absent, 0, 0, 0, 0, 0) != 0);
+    result("start.wide", (DWORD)StartServiceW(0, 0, 0));
     result("query.manager", (DWORD)QueryServiceStatus(manager, &status));
     result("query.null", (DWORD)QueryServiceStatus(0, &status));
     result("query.garbage", (DWORD)QueryServiceStatus(GARBAGE, &status));
@@ -203,6 +186,7 @@ void entry(void) {
     SetLastError(MARK);
     result("dispatcher", (DWORD)StartServiceCtrlDispatcherA(table));
     result("dispatcher.again", (DWORD)StartServiceCtrlDispatcherA(table));
-    names();
+    result("dispatcher.wide", (DWORD)StartServiceCtrlDispatcherW(table));
+    result("handler.wide", RegisterServiceCtrlHandlerW(absent, (void *)main_entry) != 0);
     ExitProcess(42);
 }

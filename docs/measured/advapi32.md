@@ -279,3 +279,15 @@ guest/sddlconv・x64sddlconv (32bit と x64 で同じ)。`ConvertStringSecurityD
 - 対象の型のある項目があると一覧の版は 4。
 - 扱わないもの (名前を付けて止める): 条件の項目 (`XA`)、`D:` の後に `(` の無い項目、項目の後の余分な文字、両方の型か型の無い `OA`、ASCII の外の字のある A の文字列。
 - `LA`・`LG` は機械の SID に 500・501 を足す (機械の SID は入れるたびに違うので記録には入れない)。
+
+## サービス制御マネージャー
+
+guest/services・x64services (32bit と x64 で同じ)。昇格していない利用者の値は、同じプロセスで `CreateRestrictedToken` の `LUA_TOKEN` になりすまして測った。CI の昇格した値との違いは guest/windows-2025/services.diff。
+
+- `OpenSCManager` が昇格していない利用者に与えるのは接続、列挙、鎖の状態の問い合わせ、読み取り制御 (と `MAXIMUM_ALLOWED`)。他は 5、`ACCESS_SYSTEM_SECURITY` は 1314。
+- データベースは NULL か `ServicesActive` (大文字と小文字を区別しない)。`ServicesFailed` は 1065、空と他の名前は 123。開けると最後のエラーは 0。
+- `OpenService`: 開いていないハンドルは 6、NULL の名前は 487、空か `/`・`\` は 123、256 字を超えると 1783、無いサービスは 1060。
+- `CreateService`: 6、NULL の名前の 487、作るアクセスが無い 5 の順。
+- サービスのハンドルを受ける関数にマネージャーや違うハンドルを渡すと 6。`CloseHandle` はマネージャーを閉じない (6)。
+- サービスでないプロセスでは、`RegisterServiceCtrlHandler` は 0 で最後のエラーが 0xC0000005、`StartServiceCtrlDispatcher` は初め 1063、後は 1056。
+- 0 でないハンドルの `SetServiceStatus` と、NULL の引数の `RegisterServiceCtrlHandler` はプロセスが落ちる。
