@@ -18,8 +18,8 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> State<'a> {
 
 /// メモリの確保の関数。
 pub static APIS: [Api; 2] = [
-    api!(Gdiplus, "GdipAlloc", narrow step(view) Alloc),
-    api!(Gdiplus, "GdipFree", narrow step(view) Free),
+    api!(Gdiplus, "GdipAlloc", step(view) Alloc),
+    api!(Gdiplus, "GdipFree", step(view) Free),
 ];
 
 /// 渡して返されていないブロックと、絵の画素のブロックを全て返す (GDI+ が終わるとき)。
