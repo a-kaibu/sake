@@ -168,7 +168,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 輪の様子を `rings` として、取り出せる物があるか。
-    fn epoll_has(&mut self, epoll: i32, rings: BTreeMap<u64, u32>) -> Result<bool, Failure> {
+    fn epoll_has(&self, epoll: i32, rings: BTreeMap<u64, u32>) -> Result<bool, Failure> {
         let input = self.disk.fed.bits();
         self.disk.files.epoll_pending(epoll, |happening| bits(happening, input, &rings)).map_err(failure)
     }
