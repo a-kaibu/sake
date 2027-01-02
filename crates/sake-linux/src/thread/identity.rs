@@ -3,6 +3,7 @@
 use sake_linux_core::userns::{Global, Ids};
 
 use super::Thread;
+use crate::calls::widen;
 use crate::mman::Failure;
 use crate::end::Case;
 use crate::errno::Errno;
@@ -18,6 +19,25 @@ const fn changed(now: Global, wanted: u32, ids: Ids, privileged: bool) -> Result
         Ok(wanted)
     } else {
         Err(Errno::NotPermitted)
+    }
+}
+
+/// 識別の番号の幅。16 ビットの古い呼び出しは、溢れた番号を別の番号にする。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IdWidth {
+    /// 16 ビット。
+    Short,
+    /// 32 ビット。
+    Full,
+}
+
+impl IdWidth {
+    /// 引数の番号。16 ビットの -1 は 32 ビットの -1。
+    pub(crate) const fn wanted(self, argument: u32) -> u32 {
+        match self {
+            IdWidth::Short => widen(argument),
+            IdWidth::Full => argument,
+        }
     }
 }
 

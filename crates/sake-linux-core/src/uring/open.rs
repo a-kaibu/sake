@@ -1,4 +1,5 @@
-//! ファイルを開く要求 (`IORING_OP_OPENAT`) と状態を読む要求 (`IORING_OP_STATX`) の欄の確かめ。名前は受け付けで読む。
+//! ファイルを開く要求 (`IORING_OP_OPENAT`)、状態を読む要求 (`IORING_OP_STATX`)、epoll の登録 (`IORING_OP_EPOLL_CTL`) の欄の確かめ。
+//! ゲストのメモリの名前と事象は受け付けで読む。
 
 use super::entry::Entry;
 use super::operation::{Operation, Unprepared};
@@ -7,6 +8,18 @@ use super::operation::{Operation, Unprepared};
 pub(super) const OPEN: u8 = 18;
 /// `IORING_OP_STATX`。
 pub(super) const STATUS: u8 = 21;
+
+/// `IORING_OP_EPOLL_CTL`。
+pub(super) const CONTROL: u8 = 29;
+
+/// `epoll_ctl` の欄を確かめる。
+pub(super) const fn control(entry: &Entry) -> Result<Operation, Unprepared> {
+    if entry.buffer_index != 0 || entry.file_index != 0 {
+        return Err(Unprepared::Invalid);
+    }
+    let [a, b, c, d, ..] = entry.offset.to_le_bytes();
+    Ok(Operation::EpollControl { epoll: entry.descriptor, operation: entry.length, descriptor: i32::from_le_bytes([a, b, c, d]), address: entry.address })
+}
 
 /// `openat` の欄を確かめる。`fixed` は `IOSQE_FIXED_FILE`。登録した表の枠へ開く指定は持たない。
 pub(super) const fn open(entry: &Entry, fixed: bool) -> Result<Operation, Unprepared> {

@@ -80,6 +80,17 @@ pub enum Operation {
         /// 状態を書く番地。
         answer: u64,
     },
+    /// epoll_ctl。`struct epoll_event` は受け付けで読む。
+    EpollControl {
+        /// epoll の記述子。
+        epoll: i32,
+        /// `EPOLL_CTL_*`。
+        operation: u32,
+        /// 見張る記述子。
+        descriptor: i32,
+        /// `struct epoll_event` の番地。
+        address: u64,
+    },
     /// 時間切れ。
     Timeout(TimeoutRequest),
     /// 連結の時間切れ。受け付けで直前の要求の見張りになり、単独では行わない。
@@ -174,6 +185,7 @@ impl Operation {
             Operation::Close { .. } => CLOSE,
             Operation::Open { .. } => open::OPEN,
             Operation::Stat { .. } => open::STATUS,
+            Operation::EpollControl { .. } => open::CONTROL,
             Operation::Timeout(_) => timeout::TIMEOUT,
             Operation::TimeoutRemove { .. } => timeout::REMOVE,
             Operation::LinkTimeout(_) => timeout::LINK_TIMEOUT,
@@ -197,7 +209,7 @@ impl Operation {
     pub(super) const fn takes_file(&self) -> bool {
         match self {
             Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Poll { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => true,
-            Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => false,
+            Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => false,
         }
     }
 }
@@ -254,6 +266,7 @@ pub(super) fn prepare(entry: &Entry, fixed: bool) -> Result<Operation, Unprepare
         provided::PROVIDE => provided::provide(entry),
         open::OPEN => open::open(entry, fixed),
         open::STATUS => open::status(entry, fixed),
+        open::CONTROL => open::control(entry),
         provided::REMOVE => provided::removal(entry),
         poll::ADD => poll::add(entry),
         poll::REMOVE => poll::remove(entry),

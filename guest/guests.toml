@@ -3716,6 +3716,10 @@ name = "benchclick"
 about = "ベンチの台本の駆動のゲスト (`guest/benchclick.c`): `BENCH-WAIT 1 click` と書いてクリックを待つ。 Windows 実機ではクリックする者がいないので golden を持たない。"
 
 [[guest]]
+name = "glloop"
+about = "性能の契約の OpenGL のゲスト (`guest/glloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
+
+[[guest]]
 name = "d3d9loop"
 about = "性能の契約の Direct3D 9 のゲスト (`guest/d3d9loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
@@ -20325,6 +20329,21 @@ codepage = 1252
 [[guest]]
 name = "x64sddlconv"
 about = "guest/sddlconv.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "services"
+about = "advapi32 のサービス制御の関数のゲスト (`guest/services.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64services"
+about = "guest/services.c の x64 版。"
 golden = true
 exit = 42
 codepage = 1252

@@ -1,6 +1,5 @@
 //! ゲストの呼んだシステムコールの形。
 
-use sake_linux_core::userns::table::Side;
 use super::*;
 use super::uring::RingCall;
 use sake_linux_core::select::Timeout;
@@ -9,6 +8,8 @@ mod schedule;
 pub use self::schedule::SchedulerCall;
 mod request;
 pub use self::request::Request;
+mod identity;
+pub use self::identity::IdentityCall;
 
 /// 実装しているシステムコール。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -185,18 +186,8 @@ pub enum Call {
     ThreadKill,
     /// tgkill。
     ThreadGroupKill,
-    /// setuid (16 ビット)。
-    SetUser16,
-    /// setgid (16 ビット)。
-    SetGroup16,
-    /// setuid32。
-    SetUser,
-    /// setgid32。
-    SetGroup,
-    /// setfsuid・setfsgid (16 ビット)。
-    FileOwner16(Side),
-    /// setfsuid32・setfsgid32。
-    FileOwner(Side),
+    /// 利用者とグループの番号と、権限の呼び出し。
+    Identity(IdentityCall),
     /// getrandom。
     Random,
     /// i386 の getrlimit (値の上限が符号つきの 32 ビットの、古いもの)。

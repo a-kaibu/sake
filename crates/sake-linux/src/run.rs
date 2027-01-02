@@ -70,6 +70,8 @@ mod namespaces;
 mod options;
 mod report;
 mod init;
+mod capability;
+mod blocking;
 mod answers;
 use self::answers::{exit, hear};
 pub(crate) use self::answers::{broken, failure};
