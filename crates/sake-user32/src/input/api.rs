@@ -11,6 +11,11 @@ pub(crate) mod asked;
 mod proofs;
 
 use sake::win::args::ShowCommand;
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
+use sake_user32_core::showasync::{Post, Posting};
+use sake_user32_core::stray::Strays;
+use core::fmt::Debug;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
@@ -87,25 +92,27 @@ pub(crate) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hw
     Ok(previous)
 }
 
-/// `ShowWindowAsync(hwnd, command)`。
-///
-/// # 契約
-/// - 後: 無いウィンドウなら ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば持ち主のスレッドの列に積んで TRUE (最後のエラーは
-///   変えない)。見せる・隠すは、持ち主のスレッドが投函の尽きた取り出しで行う @test(sake::guests showasync::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ShowCommand)) -> Result<Reply, End>)]
-pub(crate) fn show_window_async(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, ShowCommand)) -> Result<Reply, End> {
-    let thread = match crate::api::window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(window) => window.thread,
-        Err(reply) => return Ok(reply),
-    };
-    let (user, _, env) = ctx.parts();
-    crate::msg::ensure_queue(user, env, thread)?;
-    let queue = crate::msg::queue(user, thread)?;
-    queue.show_asked();
-    let wake = queue.wake;
-    user.shows.entry(thread).or_default().push(Step::ShowAsync { hwnd, command: command.0 });
-    crate::msg::signal_from(env, thread, wake)?;
-    Ok(Reply::Return(TRUE))
+/// ShowWindowAsync の借りる状態。
+pub(crate) fn posting<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Posting<'a> {
+    let user = ctx.dll();
+    Posting { windows: &user.windows, strays: Strays { combo: &user.inherited, ime: &user.ime_windows } }
+}
+
+impl Carry<User> for Post {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let (user, _, env) = ctx.parts();
+        crate::msg::ensure_queue(user, env, self.thread)?;
+        let queue = crate::msg::queue(user, self.thread)?;
+        queue.show_asked();
+        let wake = queue.wake;
+        user.shows.entry(self.thread).or_default().push(Step::ShowAsync { hwnd: self.hwnd, command: self.command });
+        crate::msg::signal_from(env, self.thread, wake)?;
+        Ok(Carried::Now((), keep))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("表示の指定の投函は、後から届かない"))
+    }
 }
 
 /// # 契約
