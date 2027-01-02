@@ -4,5 +4,7 @@ pub mod case;
 pub mod library;
 pub mod log;
 pub mod numeral;
+pub mod path;
 pub mod preferences;
+pub mod search;
 pub mod string;
