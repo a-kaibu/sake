@@ -34,6 +34,56 @@ static const void *build(const char *entry, DWORD *size) {
     return SLOT(BLOB_DATA, code, 3)(code);
 }
 
+/* 描く先の形の一画素のバイト数。 */
+static DWORD texel_size(DWORD format) {
+    if (format <= 4) {
+        return 16;
+    }
+    if (format <= 8) {
+        return 12;
+    }
+    if (format <= 18) {
+        return 8;
+    }
+    if (format >= 60) {
+        return 1;
+    }
+    return format >= 48 ? 2 : 4;
+}
+
+static void show_target(const char *name, TARGET *from, DWORD raw) {
+    const TEXTURE2 *desc = &from->desc;
+    void *memory = from->memory;
+    TEXTURE2 copy = *desc;
+    MAPPED mapped;
+    DWORD x, y, hash = 2166136261u, words = desc->width * texel_size(desc->format) / 4;
+    void *read;
+    copy.usage = USAGE_STAGING;
+    copy.bind = 0;
+    copy.cpu = CPU_READ;
+    read = texture(&copy, NULL);
+    CTX(PAIR_CALL, CONTEXT2_COPY_RESOURCE)(context, read, memory);
+    must("map", CTX(MAP_CALL, CONTEXT2_MAP)(context, read, 0, 1, 0, &mapped));
+    put(name);
+    for (y = 0; y < desc->height; y++) {
+        const DWORD *row = (const DWORD *)((const unsigned char *)mapped.data + y * mapped.row);
+        if (raw) {
+            put("\r\n ");
+        }
+        for (x = 0; x < words; x++) {
+            hash = (hash ^ row[x]) * 16777619u;
+            if (raw) {
+                put(" ");
+                put_hex(row[x]);
+            }
+        }
+    }
+    put_value("hash", hash);
+    done();
+    CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, read, 0);
+    release(read);
+}
+
 void entry(void) {
     /* 混ぜない、混ぜる指定、赤と青だけ書く、の三つ。 */
     static const DWORD BLENDS[][2] = {{0, 15}, {1, 15}, {0, 5}};
@@ -75,7 +125,7 @@ void entry(void) {
             use(shaders[FORMATS[format][1]]);
             clear(&into, 9.5f, 2, 70000, 1);
             whole(0.5f, -0.31f, -0.17f, 1.29f, 1.43f, 0, 0);
-            show(PIXELS[FORMATS[format][1]], &into, 1);
+            show_target(PIXELS[FORMATS[format][1]], &into, 1);
         }
         drop(&into);
     }
@@ -89,7 +139,7 @@ void entry(void) {
     use(shaders[3]);
     clear(&into, 9, 9, 9, 9);
     whole(0.5f, -0.31f, -0.17f, 1.29f, 1.43f, 0, 0);
-    show("first", &into, 1);
-    show("second", &second, 1);
+    show_target("first", &into, 1);
+    show_target("second", &second, 1);
     ExitProcess(42);
 }
