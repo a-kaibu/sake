@@ -1,5 +1,6 @@
 //! 要求 (`struct io_uring_sqe`) の欄と、受け付けるときの判断。
 
+use super::slots;
 use std::num::TryFromIntError;
 use super::completion::Completion;
 use super::operation::{self, Operation, Unprepared};
@@ -46,6 +47,8 @@ pub struct Entry {
     pub personality: u16,
     /// 登録した記述子の枠か、splice の元の記述子。
     pub file_index: u32,
+    /// 三つ目の番地 (`addr3`)。
+    pub address3: u64,
 }
 
 impl Entry {
@@ -71,6 +74,7 @@ impl Entry {
             buffer_index: u16::from_le_bytes(take(part(40))),
             personality: u16::from_le_bytes(take(part(42))),
             file_index: u32::from_le_bytes(take(part(44))),
+            address3: u64::from_le_bytes(take(part(48))),
         }
     }
 }
@@ -155,7 +159,7 @@ pub fn judge(entry: &Entry) -> Verdict {
 /// - 後: NOP・読み書き・fsync・close・ソケット・時間切れ・使えるのを待つことと、それらの取り消し @test(sake-linux-core uring::tests::judging::entries_are_judged_as_linux_does)
 #[must_use]
 pub const fn supported(opcode: u8) -> bool {
-    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_FIXED | operation::WRITE_FIXED | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | open::OPEN | open::STATUS | open::CONTROL | naming::RENAME | naming::UNLINK | naming::DIRECTORY | naming::SYMLINK | naming::LINK | timeout::TIMEOUT | timeout::REMOVE | timeout::LINK_TIMEOUT | poll::ADD | poll::REMOVE | poll::CANCEL | network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT | network::CONNECT | network::SHUTDOWN | provided::PROVIDE | provided::REMOVE)
+    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_FIXED | operation::WRITE_FIXED | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | open::OPEN | open::STATUS | open::CONTROL | naming::RENAME | naming::UNLINK | naming::DIRECTORY | naming::SYMLINK | naming::LINK | timeout::TIMEOUT | timeout::REMOVE | timeout::LINK_TIMEOUT | poll::ADD | poll::REMOVE | poll::CANCEL | network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT | network::CONNECT | network::SHUTDOWN | network::SOCKET | slots::INSTALL | provided::PROVIDE | provided::REMOVE)
 }
 
 /// `IORING_REGISTER_PROBE` の答え。`struct io_uring_probe` の先頭 16 バイトと、続く 8 バイトずつの `wanted` 個までの操作。

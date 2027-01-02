@@ -205,7 +205,7 @@ impl Operation {
         match self {
             Operation::Accept { repeating, .. } => *repeating,
             Operation::Message { manner, .. } => manner.repeating,
-            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Connect { .. } | Operation::Shutdown { .. } => false,
+            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Socket { .. } | Operation::Install { .. } => false,
         }
     }
 
@@ -218,7 +218,7 @@ impl Operation {
         match self {
             Operation::Accept { repeating, .. } => *repeating && result >= 0,
             Operation::Message { manner, .. } => manner.repeating && result > 0,
-            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Connect { .. } | Operation::Shutdown { .. } => false,
+            Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Socket { .. } | Operation::Install { .. } => false,
         }
     }
 
@@ -226,8 +226,8 @@ impl Operation {
     #[must_use]
     pub const fn destination(&self) -> Option<Destination> {
         match self {
-            Operation::Accept { into, .. } | Operation::Open { into, .. } => *into,
-            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Connect { .. } | Operation::Shutdown { .. } => None,
+            Operation::Accept { into, .. } | Operation::Open { into, .. } | Operation::Socket { into, .. } => *into,
+            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Install { .. } => None,
         }
     }
 
@@ -238,8 +238,8 @@ impl Operation {
     #[must_use]
     pub const fn descriptor(&self) -> Option<i32> {
         match self {
-            Operation::Transfer { descriptor, .. } | Operation::Sync { descriptor, .. } | Operation::Poll { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => Some(*descriptor),
-            Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => None,
+            Operation::Transfer { descriptor, .. } | Operation::Sync { descriptor, .. } | Operation::Poll { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } | Operation::Install { descriptor, .. } => Some(*descriptor),
+            Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Socket { .. } => None,
         }
     }
 
@@ -258,7 +258,8 @@ impl Operation {
             Operation::Accept { descriptor: _, at, size, flags, repeating, into } => Operation::Accept { descriptor: fd, at, size, flags, repeating, into },
             Operation::Connect { descriptor: _, at, length } => Operation::Connect { descriptor: fd, at, length },
             Operation::Shutdown { descriptor: _, how } => Operation::Shutdown { descriptor: fd, how },
-            Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => self,
+            Operation::Install { descriptor: _, on_exec } => Operation::Install { descriptor: fd, on_exec },
+            Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Socket { .. } => self,
         }
     }
 }

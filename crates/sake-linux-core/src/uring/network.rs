@@ -19,6 +19,10 @@ pub(super) const SEND: u8 = 26;
 pub(super) const RECEIVE: u8 = 27;
 /// `IORING_OP_SHUTDOWN`。
 pub(super) const SHUTDOWN: u8 = 34;
+/// `IORING_OP_SOCKET`。
+pub(super) const SOCKET: u8 = 45;
+/// `SOCK_TYPE_MASK`。
+const TYPE_MASK: u32 = 0xf;
 /// `IORING_RECVSEND_POLL_FIRST`。
 const POLL_FIRST: u16 = 1;
 /// `IORING_RECV_MULTISHOT`。
@@ -173,6 +177,20 @@ pub(super) const fn connect(entry: &Entry) -> Result<Operation, Unprepared> {
     }
     let [a, b, c, d, ..] = entry.offset.to_le_bytes();
     Ok(Operation::Connect { descriptor: entry.descriptor, at: entry.address, length: u32::from_le_bytes([a, b, c, d]) })
+}
+
+/// socket の欄を確かめる。領域は記述子の欄、種類は位置の欄の下の 32 ビット、取り決めは長さの欄。
+pub(super) const fn socket(entry: &Entry) -> Result<Operation, Unprepared> {
+    if entry.priority != 0 || entry.address != 0 || entry.buffer_index != 0 || entry.operation_flags != 0 {
+        return Err(Unprepared::Invalid);
+    }
+    let [a, b, c, d, ..] = entry.offset.to_le_bytes();
+    let kind = u32::from_le_bytes([a, b, c, d]);
+    let flags = kind & !TYPE_MASK;
+    if flags & !(CLOSE_ON_EXEC | NONBLOCK) != 0 || (entry.file_index != 0 && flags & CLOSE_ON_EXEC != 0) {
+        return Err(Unprepared::Invalid);
+    }
+    Ok(Operation::Socket { domain: entry.descriptor.cast_unsigned(), kind, protocol: entry.length, into: Destination::named(entry.file_index) })
 }
 
 /// shutdown の欄を確かめる。

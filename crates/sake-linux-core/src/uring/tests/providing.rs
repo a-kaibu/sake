@@ -10,7 +10,7 @@ type Model = sake_ordered::BTreeMap<u16, VecDeque<Offered>>;
 
 /// `IOSQE_BUFFER_SELECT` の要求。
 fn selecting(opcode: u8, operation_flags: u32, length: u32, group: u16) -> Option<Operation> {
-    let entry = Entry { opcode, flags: 0x20, priority: 0, descriptor: 4, offset: 0, address: 0, length, operation_flags, user_data: 1, buffer_index: group, personality: 0, file_index: 0 };
+    let entry = Entry { opcode, flags: 0x20, priority: 0, descriptor: 4, offset: 0, address: 0, length, operation_flags, user_data: 1, buffer_index: group, personality: 0, file_index: 0, address3: 0 };
     match judge(&entry) {
         Verdict::Perform { operation, .. } => Some(operation),
         Verdict::Done { .. } | Verdict::Refused(_) | Verdict::Unheld(_) => None,
@@ -105,7 +105,7 @@ proptest! {
                 prop_assert_eq!(taken, Buffer::One { address: 0x2000, length: buffer.fitted(length) });
                 0
             }
-            other @ (Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. }) => return Err(TestCaseError::fail(format!("選んだ要求の形: {other:?}"))),
+            other @ (Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Socket { .. } | Operation::Install { .. }) => return Err(TestCaseError::fail(format!("選んだ要求の形: {other:?}"))),
         };
         prop_assert_eq!(concrete.held_flags(), held);
         let narrowed = operation.narrowed(BufferLength(next)).selecting().unwrap();
@@ -114,7 +114,7 @@ proptest! {
 
     #[test]
     fn repeating_requests_go_on_while_they_move(multishot in any::<bool>(), selects in any::<bool>(), wait_all in any::<bool>(), length in 0_u32..2, result in -2_i32..3) {
-        let entry = Entry { opcode: 27, flags: if selects { 0x20 } else { 0 }, priority: if multishot { 2 } else { 0 }, descriptor: 4, offset: 0, address: 0, length, operation_flags: if wait_all { 0x100 } else { 0 }, user_data: 1, buffer_index: 5, personality: 0, file_index: 0 };
+        let entry = Entry { opcode: 27, flags: if selects { 0x20 } else { 0 }, priority: if multishot { 2 } else { 0 }, descriptor: 4, offset: 0, address: 0, length, operation_flags: if wait_all { 0x100 } else { 0 }, user_data: 1, buffer_index: 5, personality: 0, file_index: 0, address3: 0 };
         let valid = !multishot || (selects && !wait_all && length == 0);
         match judge(&entry) {
             Verdict::Perform { operation, .. } => {
@@ -134,7 +134,7 @@ proptest! {
         let low = u32::try_from(listed & 0xFFFF_FFFF).unwrap();
         prop_assert_eq!(listed_length(listed, Word::Wide), Ok(low));
         prop_assert_eq!(listed_length(listed, Word::Narrow), if low >= 0x8000_0000 { Err(Errno::Invalid) } else { Ok(low) });
-        let entry = Entry { opcode: 1, flags: 0x20, priority: 0, descriptor: 4, offset: 0, address: 0x3000, length: count, operation_flags: 0, user_data: 1, buffer_index: group, personality: 0, file_index: 0 };
+        let entry = Entry { opcode: 1, flags: 0x20, priority: 0, descriptor: 4, offset: 0, address: 0x3000, length: count, operation_flags: 0, user_data: 1, buffer_index: group, personality: 0, file_index: 0, address3: 0 };
         let listing = match judge(&entry) {
             Verdict::Perform { operation, .. } => {
                 prop_assert_eq!(operation.selecting(), None);
@@ -159,7 +159,7 @@ proptest! {
         let buffer = Offered { address: 0x5000, length: 16, id: 9 };
         match message.with_buffer(buffer) {
             Operation::Message { address, choice, .. } => prop_assert_eq!((address, choice), (0, Choice::Held { group, id: 9, buffer: 0x5000 })),
-            other @ (Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. }) => return Err(TestCaseError::fail(format!("recvmsg の形: {other:?}"))),
+            other @ (Operation::Transfer { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Socket { .. } | Operation::Install { .. }) => return Err(TestCaseError::fail(format!("recvmsg の形: {other:?}"))),
         }
     }
 
@@ -174,7 +174,7 @@ proptest! {
     ) {
         let opcode = if removes { 32 } else { 31 };
         let (address, length, offset) = if removes && flags == 0 && offset == 0 && length == 0 { (0, 0, 0) } else { (address, length, offset) };
-        let entry = Entry { opcode, flags: 0, priority: 0, descriptor: count, offset, address, length, operation_flags: flags, user_data: 1, buffer_index: 5, personality: 0, file_index: 0 };
+        let entry = Entry { opcode, flags: 0, priority: 0, descriptor: count, offset, address, length, operation_flags: flags, user_data: 1, buffer_index: 5, personality: 0, file_index: 0, address3: 0 };
         let refused = |result: i32| Verdict::Refused(Completion { user_data: 1, result, flags: 0, chain: None, hidden: false });
         let perform = |change| Verdict::Perform { operation: Operation::Buffers(change), user_data: 1, quiet: false, fixed: false };
         let known = u32::try_from(count).ok().filter(|count| (1..=65536).contains(count));

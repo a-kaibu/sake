@@ -7,7 +7,7 @@ use crate::uring::{Cancellation, Entry, Guard, Guarding, Instants, LINK_TIMEOUT,
 proptest! {
     #[test]
     fn link_timeouts_are_checked_as_linux_does(flags in 0_u32..256, length in 0_u32..3, offset in 0_u64..3, buffer_index in 0_u16..2, file_index in 0_u32..2, address in any::<u64>()) {
-        let entry = Entry { opcode: LINK_TIMEOUT, flags: 0, priority: 0, descriptor: -1, offset, address, length, operation_flags: flags, user_data: 5, buffer_index, personality: 0, file_index };
+        let entry = Entry { opcode: LINK_TIMEOUT, flags: 0, priority: 0, descriptor: -1, offset, address, length, operation_flags: flags, user_data: 5, buffer_index, personality: 0, file_index, address3: 0 };
         // 手本: 6.8 の `__io_timeout_prep`。
         let (absolute, boot, real, repeating) = (flags & 1 != 0, flags & 4 != 0, flags & 8 != 0, flags & 64 != 0);
         let valid = buffer_index == 0 && file_index == 0 && length == 1 && offset == 0 && flags & !(1 | 4 | 8 | 32 | 64) == 0 && !(boot && real) && !(repeating && absolute);

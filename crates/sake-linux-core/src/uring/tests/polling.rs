@@ -7,7 +7,7 @@ use proptest::prelude::*;
 use crate::uring::{Completion, Criteria, Entry, Fired, MORE, Operation, Poll, Polls, Repeating, Repoll, Verdict, Woke, judge};
 
 fn entry(opcode: u8, length: u32, operation_flags: u32, offset: u64) -> Entry {
-    Entry { opcode, flags: 0, priority: 0, descriptor: 5, offset, address: 77, length, operation_flags, user_data: 9, buffer_index: 0, personality: 0, file_index: 0 }
+    Entry { opcode, flags: 0, priority: 0, descriptor: 5, offset, address: 77, length, operation_flags, user_data: 9, buffer_index: 0, personality: 0, file_index: 0, address3: 0 }
 }
 
 fn perform(operation: Operation) -> Verdict {

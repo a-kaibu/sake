@@ -7,13 +7,13 @@ use super::index;
 use crate::uring::{Buffer, Completion, Direction, Entry, Offset, Operation, TransferFlags, Verdict, judge, probe, supported};
 
 /// 行える操作。
-const HELD: [u8; 32] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 21, 22, 23, 26, 27, 29, 31, 32, 34, 35, 36, 37, 38, 39];
+const HELD: [u8; 34] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 21, 22, 23, 26, 27, 29, 31, 32, 34, 35, 36, 37, 38, 39, 45, 54];
 
 /// 乱数で見つかった入力: 成功の答えを置かない指定の付いた、連ねる繰り返しの accept。6.8 の `io_accept_prep` は断らず、
 /// 本物の Linux の答えは場面 `ring_quiet_repeats` で比べる。
 #[test]
 fn a_quiet_repeating_accept_is_performed() {
-    let entry = Entry { opcode: 13, flags: 68, priority: 1, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data: 5, buffer_index: 0, personality: 0, file_index: 0 };
+    let entry = Entry { opcode: 13, flags: 68, priority: 1, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data: 5, buffer_index: 0, personality: 0, file_index: 0, address3: 0 };
     let operation = Operation::Accept { descriptor: -1, at: 0, size: 0, flags: 0, repeating: true, into: None };
     assert_eq!(judge(&entry), Verdict::Perform { operation, user_data: 5, quiet: true, fixed: false });
 }
@@ -38,7 +38,7 @@ proptest! {
 
     #[test]
     fn entries_are_judged_as_linux_does(opcode in prop_oneof![any::<u8>(), Just(0_u8)], flags in any::<u8>(), priority in 0_u16..2, personality in 0_u16..2, user_data in any::<u64>()) {
-        let entry = Entry { opcode, flags, priority, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data, buffer_index: 0, personality, file_index: 0 };
+        let entry = Entry { opcode, flags, priority, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data, buffer_index: 0, personality, file_index: 0, address3: 0 };
         let refused = |number: i32| Verdict::Refused(Completion { user_data, result: number.wrapping_neg(), flags: 0, chain: None, hidden: false });
         let held = HELD.contains(&opcode);
         let moves = [1, 2, 22, 23].contains(&opcode);
@@ -66,7 +66,7 @@ proptest! {
             Some(refused(22))
         } else if [6, 7, 12, 14].contains(&opcode) && !(fixed && opcode == 6) {
             None
-        } else if fixed && [18, 19, 21, 35, 36, 37, 38, 39].contains(&opcode) {
+        } else if (fixed && [18, 19, 21, 35, 36, 37, 38, 39].contains(&opcode)) || (!fixed && opcode == 54) {
             Some(refused(9))
         } else {
             None
@@ -91,7 +91,7 @@ proptest! {
         buffer_index in prop_oneof![Just(0_u16), any::<u16>()],
         file_index in prop_oneof![Just(0_u32), any::<u32>()],
     ) {
-        let entry = Entry { opcode, flags: 0, priority, descriptor: 7, offset, address, length, operation_flags, user_data: 1, buffer_index, personality: 0, file_index };
+        let entry = Entry { opcode, flags: 0, priority, descriptor: 7, offset, address, length, operation_flags, user_data: 1, buffer_index, personality: 0, file_index, address3: 0 };
         let refused = Verdict::Refused(Completion { user_data: 1, result: -22, flags: 0, chain: None, hidden: false });
         let at = match offset.cast_signed() {
             -1 => Offset::Current,

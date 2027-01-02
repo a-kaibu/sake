@@ -1,6 +1,6 @@
 // 記述子でなく登録した表の枠に開く要求と、枠を閉じる要求の場面。process.c が uring_drain.h の後に取り込む。
 
-enum { ALLOC_RANGE = 25, ANY_SLOT = -1, DIRECT_SLOTS = 4 };
+enum { OP_INSTALL = 54, OP_SOCKET = 45, ALLOC_RANGE = 25, ANY_SLOT = -1, DIRECT_SLOTS = 4 };
 
 struct ring_range { u32 offset, length; unsigned long long reserved; };
 
@@ -112,6 +112,58 @@ static void ring_accept_into(struct ring_view *ring) {
     call3(CALL_CLOSE, (word)server, 0, 0);
 }
 
+static struct ring_request ring_socket_of(sword domain, u32 kind, u32 protocol) {
+    return REQUEST(OP_SOCKET, .fd = domain, .offset = (int)kind, .length = protocol);
+}
+
+static void ring_socket_requests(struct ring_view *ring) {
+    static int slots[2] = {-1, -1};
+    ring_one("plain", ring, ring_socket_of(1, 1, 0));
+    struct ring_request pointed = ring_socket_of(1, 1, 0);
+    pointed.flags = ENTRY_FIXED;
+    ring_one("fixed flag", ring, pointed);
+    call3(CALL_CLOSE, 5, 0, 0);
+    number("descriptor flags", call3(CALL_FCNTL, 4, 1, 0));
+    number("status flags", call3(CALL_FCNTL, 4, 3, 0) & 07003);
+    ring_one("flagged", ring, ring_socket_of(1, 2 | OPEN_CLOEXEC | OPEN_NONBLOCK, 0));
+    number("descriptor flags", call3(CALL_FCNTL, 5, 1, 0));
+    number("status flags", call3(CALL_FCNTL, 5, 3, 0) & 07003);
+    ring_one("internet", ring, ring_socket_of(2, 1, 6));
+    ring_one("unknown flag", ring, ring_socket_of(1, 1 | 0x10, 0));
+    struct ring_request wrong = ring_socket_of(1, 1, 0);
+    wrong.address = 1;
+    ring_one("address", ring, wrong);
+    wrong = ring_socket_of(1, 1, 0);
+    wrong.priority = 1;
+    ring_one("priority", ring, wrong);
+    ring_one("no table", ring, ring_into(ring_socket_of(1, 1, 0), 0));
+    number("register", ring_register(ring->fd, REGISTER_FILES, slots, 2));
+    ring_one("into a slot", ring, ring_into(ring_socket_of(1, 1, 0), 1));
+    ring_one("any slot", ring, ring_into(ring_socket_of(1, 1, 0), ANY_SLOT));
+    ring_one("full", ring, ring_into(ring_socket_of(1, 1, 0), ANY_SLOT));
+    ring_one("outside", ring, ring_into(ring_socket_of(1, 1, 0), 2));
+    ring_one("cloexec", ring, ring_into(ring_socket_of(1, 1 | OPEN_CLOEXEC, 0), 0));
+    ring_one("not connected", ring, ring_slot(REQUEST(OP_SEND, .address = (word)ring_buffer, .length = 1), 1));
+    ring_lowest();
+    struct ring_request install = ring_slot(REQUEST(OP_INSTALL, .flags = 0), 1);
+    ring_one("install", ring, install);
+    number("descriptor flags", call3(CALL_FCNTL, 7, 1, 0));
+    install.operation_flags = 1;
+    ring_one("install kept", ring, install);
+    number("descriptor flags", call3(CALL_FCNTL, 8, 1, 0));
+    install.operation_flags = 2;
+    ring_one("install flags", ring, install);
+    ring_one("install a descriptor", ring, REQUEST(OP_INSTALL, .fd = 1));
+    ring_one("install nothing", ring, ring_slot(REQUEST(OP_INSTALL, .flags = 0), 5));
+    struct ring_request placed = ring_slot(REQUEST(OP_INSTALL, .flags = 0), 1);
+    placed.length = 1;
+    ring_one("install length", ring, placed);
+    call3(CALL_CLOSE, 7, 0, 0);
+    call3(CALL_CLOSE, 8, 0, 0);
+    number("unregister", ring_register(ring->fd, UNREGISTER_FILES, 0, 0));
+    for (int fd = 4; fd < 7; fd++) call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
 static void ring_direct(void) {
     struct ring_view ring;
     ring_open_view(&ring, 8, 0);
@@ -119,6 +171,7 @@ static void ring_direct(void) {
     ring_without_a_table(&ring);
     ring_open_slots(&ring);
     ring_accept_into(&ring);
+    ring_socket_requests(&ring);
     call3(CALL_UNLINKAT, (word)HERE, (word)ring_direct_path, 0);
     call3(CALL_CLOSE, (word)ring.fd, 0, 0);
 }
