@@ -14050,6 +14050,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dbgsym"
+about = "dbghelp の始めと終わり・番地のモジュール (`guest/dbgsym.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgsym"
+about = "dbgsym を x64 で (`guest/x64dbgsym.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "dbgstra"
 about = "デバッガの付いていないプロセスの OutputDebugStringAを確かめるゲスト (`guest/dbgstra.c`)。"
 golden = true
