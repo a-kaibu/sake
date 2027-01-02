@@ -5,7 +5,6 @@
  * 決められる手で作った表。効果の中身は実機で作ったもの (d3dxfxmoredata.h と d3dxfxpassdata.h)。
  */
 #define D3DXFXPASS
-#define D3DXFXVALID
 #include "d3dxfx.c"
 
 #include "d3dxfxmoredata.h"
@@ -22,30 +21,10 @@ typedef DWORD(WINAPI *COUNTED)(void *);
 
 int _fltused = 1;
 
-static DWORD recording;
-
-static DWORD fx_hidden(DWORD slot) {
-    if (slot == 60) {
-        recording++;
-        return 1;
-    }
-    if (slot == 61) {
-        recording--;
-        return 1;
-    }
-    return recording != 0;
-}
-
 static void fx_data(DWORD slot, const DWORD *a) {
     if (slot == 70) { /* ValidateDevice */
         *(DWORD *)a[0] = 1;
     }
-}
-
-static DWORD fx_result(DWORD slot, const DWORD *a) {
-    (void)slot;
-    (void)a;
-    return 0;
 }
 
 /* 先頭の二つの欄は d3dxsprite.c の Texture と同じで、残りの方法はその表のものを使う。 */
@@ -250,6 +229,40 @@ static void inside_pass(void) {
     line("count 1", pooled[1].count);
 }
 
+/* ブロックの記録がいつ手放され、適用が何を置くか。 */
+static void block_orders(void) {
+    D3DXHANDLE first, second, mixed;
+    if (!created(MORE_EFFECT, sizeof MORE_EFFECT)) {
+        return;
+    }
+    said("BeginParameterBlock", METHOD(effect, 73, EFFECT_PLAIN)(effect));
+    set("t", &pooled[4]);
+    first = METHOD(effect, 74, ENDED)(effect);
+    said("BeginParameterBlock", METHOD(effect, 73, EFFECT_PLAIN)(effect));
+    set("t", &pooled[5]);
+    set("t", &pooled[1]);
+    set("t", &pooled[6]);
+    second = METHOD(effect, 74, ENDED)(effect);
+    set("t", &pooled[0]);
+    lost("lost with two blocks");
+    got("t");
+    set("t", &pooled[1]);
+    said("ApplyParameterBlock first", METHOD(effect, 75, BLOCK)(effect, first));
+    got("t");
+    set("t", &pooled[2]);
+    said("ApplyParameterBlock second", METHOD(effect, 75, BLOCK)(effect, second));
+    got("t");
+    said("BeginParameterBlock", METHOD(effect, 73, EFFECT_PLAIN)(effect));
+    set("t", &pooled[4]);
+    mixed = METHOD(effect, 74, ENDED)(effect);
+    said("DeleteParameterBlock first", METHOD(effect, 76, BLOCK)(effect, first));
+    lost("lost after delete");
+    said("DeleteParameterBlock mixed", METHOD(effect, 76, BLOCK)(effect, mixed));
+    released();
+    line("count 1", pooled[1].count);
+    line("count 4", pooled[4].count);
+}
+
 /* パラメーターブロックの持つテクスチャと、記録中の OnLostDevice。 */
 static void blocks_of(void) {
     D3DXHANDLE block;
@@ -287,6 +300,7 @@ void entry(void) {
     two_parameters();
     inside_pass();
     blocks_of();
+    block_orders();
     put("d3dxfxlost: end\r\n");
     ExitProcess(42);
 }
