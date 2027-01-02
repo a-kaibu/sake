@@ -109,7 +109,7 @@ proptest! {
         prop_assert!(left(max.saturating_add(1)).is_none());
     }
 
-    /// 子の枠は、様式の三つの形だけを描き、ほかは描かない。
+    /// 子の枠は、測った様式の形だけを描き、ほかは描かない。
     #[test]
     fn the_child_frame_follows_the_style(bordered in any::<bool>(), across in any::<bool>(), down in any::<bool>(), held in any::<bool>(), pos in 0i32..3, max in 2i32..3) {
         let style = [(bordered, WS_BORDER), (across, WS_HSCROLL), (down, WS_VSCROLL)].into_iter().filter(|&(set, _)| set).fold(0, |all, (_, bit)| all | bit);
@@ -119,8 +119,8 @@ proptest! {
         let fills = child_fills(style, memory, whole, Inks { frame: WINDOW, window: WINDOW });
         let drawn = match (bordered, across, down) {
             (true, false, false) => true,
-            (true, true, false | true) | (false | true, false, true) => held && pos <= max,
-            (false, true, _) | (false, false, false) => false,
+            (true, true, _) | (_, false, true) | (false, true, true) => held && pos <= max,
+            (false, _, false) => false,
         };
         prop_assert_eq!(fills.is_some(), drawn);
     }

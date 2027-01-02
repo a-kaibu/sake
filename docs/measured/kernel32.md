@@ -1156,3 +1156,14 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 - パッケージに入っていないプロセスの GetCurrentPackageId・FullName は 15700 (長さの番地が NULL なら 87)。
 - NX_COMPAT の印のある 32 ビットのプロセスの DEP は旗 3 で恒久。SetProcessDEPPolicy は 0・1・3 が 5、2 と 0x80 が 87。
 - AppPolicy の窓の型は 2 (ClassicDesktop)、開発者の診断は 1 (ShowUI)。
+
+## プロセスと機械を調べる関数 (guest/procinfo.golden)
+
+- ワーキングセットの大きさは始め 0x32000 と 0x159000。置くときはそれぞれをページに切り下げて 20 ページ (0x14000) 以上にする。
+  最大の -1 はそのまま残り、両方 -1 は何も変えずに成功する。0 と、切り下げた最小が最大を超える組は ERROR_INVALID_PARAMETER。
+- 問うのは PROCESS_QUERY_INFORMATION か LIMITED、置くのは PROCESS_SET_QUOTA、道筋は問うのと同じ、デバッガの有無は
+  PROCESS_QUERY_INFORMATION が要る。無ければ ERROR_ACCESS_DENIED。
+- GetThreadUILanguage はスレッドに置いた一覧の最初の言語、無ければ UI の言語。SetThreadLocale では変わらない。
+- QueryFullProcessImageName は、大きさが道筋の長さ以下なら何も書かず ERROR_INSUFFICIENT_BUFFER。旗 1 は `\Device\` の形。
+- 版の比べの条件 0 は、major・minor・サービスパックの major では等しいかを比べ、ビルド番号とプラットフォームでは成り立たない。
+  A と W は同じ答えで、A は構造の大きさの欄を見ない。

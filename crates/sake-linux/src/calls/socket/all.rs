@@ -41,7 +41,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 if got == 0 || received >= asked || !carried.is_empty() {
                     return Ok((received, carried));
                 }
-                match self.blocked(fd, received)? {
+                match self.blocked_receiving(fd, received)? {
                     Failure::Errno(_) => Ok((received, carried)),
                     other @ (Failure::Waits(_) | Failure::Unsupported(_) | Failure::End(_) | Failure::Killed(_)) => {
                         self.disk.files.release(carried).map_err(crate::calls::files::failure)?;

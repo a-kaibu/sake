@@ -3,6 +3,7 @@
 //! | モジュール | 中身 |
 //! | --- | --- |
 //! | [`affinity`] | 動ける CPU の集まり |
+//! | [`capability`] | `capget`・`capset` の欄と、持つ権限 |
 //! | [`clone`] | `clone`・`clone3` の旗と引数 |
 //! | [`cmdline`] | `/proc/<番号>/cmdline` の内容 |
 //! | [`cpuinfo`] | `/proc/cpuinfo` の内容 |
@@ -36,6 +37,7 @@ extern crate flux_core;
 pub mod adjtime;
 pub mod advice;
 pub mod affinity;
+pub mod capability;
 pub mod clone;
 pub mod cmdline;
 pub mod cpuinfo;

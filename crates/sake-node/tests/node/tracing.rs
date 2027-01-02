@@ -105,3 +105,40 @@ fn what_goes_with_the_program_is_recorded_on_node() {
     assert!(!replays_here(&trace, whole.with_arguments(Arguments::NONE)));
     assert!(!replays_here(&trace, whole.with_libraries(&[])));
 }
+
+/// 計測しながら録った記録は、同じ実行器でも、違う実行器 (`--cross`) でも再生でき、再生の計測の記録も書く。
+#[test]
+fn a_recorded_run_is_profiled_and_replayed_on_node() {
+    let dir = guests("trace-profile");
+    let exe = dir.join("headless.exe");
+    let trace = dir.join("node.trace");
+    let exit = i32::try_from(HEADLESS_EXIT).unwrap();
+    let prof = |profile: &Path, rest: &[&str]| {
+        let mut command = Command::new("node");
+        command.arg(repository().join("node/prof.mjs")).arg(wasm()).arg(&exe).arg(&dir).arg("-o").arg(profile).args(["--codepage", "1252"]).args(rest);
+        command.output().unwrap()
+    };
+    let written = |profile: &Path| std::fs::read_to_string(profile).unwrap();
+    let recorded = dir.join("recorded.sakeprof");
+    let output = prof(&recorded, &["--record", trace.to_str().unwrap()]);
+    assert_eq!(code(&output), exit, "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
+    assert!(written(&recorded).starts_with("sake-prof 2"));
+
+    // 終了コードが 0 なら、計測の記録も書いている。
+    let replays = |profile: &str, rest: &[&str]| {
+        let profile = dir.join(profile);
+        let mut words = rest.to_vec();
+        words.extend(["--replay", trace.to_str().unwrap()]);
+        let output = prof(&profile, &words);
+        assert_eq!(code(&output), 0, "{}", String::from_utf8_lossy(&output.stderr));
+        assert!(written(&profile).starts_with("sake-prof 2"));
+    };
+    replays("replayed.sakeprof", &[]);
+
+    // 翻訳した実行の記録を参照実行器で再生するのは、`--cross` だけ。
+    let refused = dir.join("refused.sakeprof");
+    assert_eq!(code(&prof(&refused, &["--reference", "--replay", trace.to_str().unwrap()])), 3);
+    assert!(!refused.exists());
+    replays("crossed.sakeprof", &["--reference", "--cross"]);
+}

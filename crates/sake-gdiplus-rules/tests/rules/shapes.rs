@@ -1,5 +1,6 @@
 //! 道と、線の跡と、線の端。
 
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use proptest::prelude::*;
 use sake_gdiplus_rules::Point;
 use sake_gdiplus_rules::cap::fits;
@@ -60,12 +61,12 @@ proptest! {
         let none = Path::new(0);
         let stroke = open(&line);
         let whole = if line.len() == 1 { Err(Status::InvalidParameter) } else { Ok(()) };
-        prop_assert_eq!(fits(&none, &stroke), whole);
-        prop_assert_eq!(fits(&open(&fill), &stroke), Err(Status::InvalidParameter));
+        prop_assert_eq!(fits(&none, &stroke, Arithmetic::Nearest), whole);
+        prop_assert_eq!(fits(&open(&fill), &stroke, Arithmetic::Nearest), Err(Status::InvalidParameter));
         let left = wide.wrapping_neg();
         let below = open(&[(left, deep.wrapping_neg()), (wide, deep.wrapping_neg()), (0, deep)]);
-        prop_assert_eq!(fits(&below, &stroke), whole);
+        prop_assert_eq!(fits(&below, &stroke, Arithmetic::Nearest), whole);
         let above = open(&[(left, deep), (wide, deep), (0, deep.saturating_mul(2))]);
-        prop_assert_eq!(fits(&above, &stroke), Err(Status::NotImplemented));
+        prop_assert_eq!(fits(&above, &stroke, Arithmetic::Nearest), Err(Status::NotImplemented));
     }
 }

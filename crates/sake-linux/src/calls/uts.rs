@@ -42,8 +42,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         if entering.user {
             self.disk.users.may_create(self.process.number(), self.effective())?;
-        } else if (entering.uts || entering.ipc) && !self.owns_current() {
+        } else if (entering.uts || entering.ipc || entering.time || entering.cgroup || entering.pid) && !self.owns_current() {
             return Err(Errno::NotPermitted.into());
+        }
+        if entering.pid {
+            self.pids.may_create(self.number)?;
         }
         Ok(())
     }
@@ -67,13 +70,24 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !wanted.user && !self.owns_current() {
             return Err(Errno::NotPermitted.into());
         }
+        // (他の名前空間を作る前に、PID の名前空間を作れることを確かめる)
+        if wanted.pid {
+            self.pids.may_create(self.number)?;
+        }
         let (process, own) = (self.process.number(), self.effective());
         let who = Who { process, thread: self.number };
-        match self.disk.enter(who, own, Entering { user: wanted.user, uts: wanted.uts, ipc: wanted.ipc, time: wanted.time, cgroup: wanted.cgroup }, self.ipc) {
-            Ok(()) => Ok(0),
-            Err(Entry::Refused(errno)) => Err(errno.into()),
-            Err(Entry::Files(broken)) => Err(failure(broken)),
+        match self.disk.enter(who, own, Entering { user: wanted.user, uts: wanted.uts, ipc: wanted.ipc, time: wanted.time, cgroup: wanted.cgroup, pid: wanted.pid }, self.ipc) {
+            Ok(()) => {}
+            Err(Entry::Refused(errno)) => return Err(errno.into()),
+            Err(Entry::Files(broken)) => return Err(failure(broken)),
         }
+        if wanted.pid {
+            self.pids.create(self.number, self.disk.users.place(process))?;
+            if self.number == process {
+                self.disk.settle_pid(process, self.pids).map_err(failure)?;
+            }
+        }
+        Ok(0)
     }
 
     /// `sethostname` と `setdomainname`。

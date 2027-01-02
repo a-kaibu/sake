@@ -1,12 +1,13 @@
-//! 実行の記録・再生・縮小。ネイティブの `sake record`・`sake replay`・`sake minimize` と同じく参照実行器で動かし、同じ記録を読み書きする。
+//! 実行の記録・再生・縮小。ネイティブの `sake record`・`sake replay`・`sake minimize` と同じ記録を読み書きする。記録と再生の実行器は
+//! [`sake_run`] と同じく選び (ネイティブのコマンドは参照実行器)、[`sake_metered`] の後なら計測もする (`sake prof run --record`・`sake prof replay`)。
 //!
 //! どの関数も、そのコマンドの終了コードを返し、標準エラーに書く文を出力の領域へ置く。
 
-use sake::compat::Profile as Compat;
-use sake::run::{Arguments, FontList, OpenGl, PopupMenus, Screen, Stdin, join_arguments};
 use sake_node_core::given::Given;
-use sake_trace::{Keep, Trace, text};
+use sake_trace::{Keep, ReplayError, Trace, text};
 
+use super::measured::metered;
+use super::program::{Refusal, applied, placed};
 use super::unix::fresh;
 use super::*;
 
@@ -16,9 +17,6 @@ const MISMATCH: u32 = 1;
 const USAGE: u32 = 2;
 /// 実行が終了コードを持たずに終わった。
 const NOT_EXITED: u32 = 125;
-
-/// 使えない指定の理由。
-type Refusal = String;
 
 /// 次の [`sake_replay`] か [`sake_minimize`] が読む記録の領域を `len` バイトにし、その先頭を返す (JavaScript が記録のファイルを書く)。
 ///
@@ -40,18 +38,85 @@ pub extern "C" fn sake_trace() -> usize {
     trace.len()
 }
 
+/// 次の [`sake_record`] か [`sake_replay`] を [`sake_run_profiled`] と同じく計測する。`every` は標本の間隔 (0 なら取らない)。
+/// 記録は [`sake_profile`] が出力の領域へ移す。
+///
+/// # 契約
+/// - 後: 次の sake_record か sake_replay だけを、この間隔で計測する @test(a_recorded_run_is_profiled_and_replayed_on_node)
+#[unsafe(no_mangle)]
+pub extern "C" fn sake_metered(every: u64) {
+    METER.with(|meter| meter.set(Metering::On(NonZeroU64::new(every))));
+}
+
+/// 記録か再生を計測するか。
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) enum Metering {
+    /// しない。
+    #[default]
+    Off,
+    /// する。標本の間隔 (取らないなら `None`)。
+    On(Option<NonZeroU64>),
+}
+
+/// 記録と再生の仕方。
+#[derive(Clone, Copy)]
+enum Drive<'t> {
+    /// 実行して記録する。`bench` なら台本でクリックする。
+    Record { options: Options, bench: bool },
+    /// 記録を再生する。`cross` なら記録と違う実行器で。
+    Replay { recorded: &'t Trace, cross: bool },
+}
+
+/// 実行した結果。
+enum Driven {
+    /// 実行の結果とその記録。
+    Recorded(Outcome, Box<Trace>),
+    /// 再生の結果。
+    Replayed(Result<Outcome, ReplayError>),
+}
+
+impl Drive<'_> {
+    /// `executor` で `program` を進める。
+    fn go<X: Executor>(self, executor: &mut X, program: Program<'_>) -> Driven {
+        match self {
+            Drive::Record { options, bench } => {
+                let host = if bench { JsHost::with_bench() } else { JsHost::default() };
+                let (outcome, trace, _) = sake_windows::trace::record(host, executor, program, options);
+                Driven::Recorded(outcome, Box::new(trace))
+            }
+            Drive::Replay { recorded, cross } => Driven::Replayed(recorded.header.options().and_then(|options| {
+                if cross { sake_windows::trace::cross_replay(recorded, executor, program, options) } else { sake_windows::trace::replay(recorded, executor, program, options) }
+            })),
+        }
+    }
+
+    /// 番号 `translate` ([`sake_run`] と同じ) の実行器で `program` を進める。[`sake_metered`] の後なら計測する。
+    fn run(self, translate: u32, program: Program<'_>) -> Result<Driven, Refusal> {
+        let meter = METER.with(Cell::take);
+        let Some(profile) = target(translate)? else { return Ok(self.on(Reference, meter, program)) };
+        Ok(self.on(&mut translator(profile)?, meter, program))
+    }
+
+    /// `executor` で、`meter` に従って計測して進める。
+    fn on<X: Executor>(self, mut executor: X, meter: Metering, program: Program<'_>) -> Driven {
+        match meter {
+            Metering::Off => self.go(&mut executor, program),
+            Metering::On(every) => metered(executor, every, |metered| self.go(metered, program)),
+        }
+    }
+}
+
 /// 入力の領域の実行ファイルを、引数の領域の指定 ([`Given`])、添えるファイル ([`sake_beside`](super::saving::sake_beside))、
-/// 標準入力の領域と一緒に参照実行器で動かし、ホストとのやり取りを記録する。`bench` は [`sake_run`] と同じ。
+/// 標準入力の領域と一緒に動かし、ホストとのやり取りを記録する。`translate` と `bench` は [`sake_run`] と同じ。
 ///
 /// # 契約
 /// - 後: 記録を記録の領域へ置き、ゲストの終了コードの下位 8 ビット (終了しなかったら 125、ベンチの台本の終わりなら 0) を返す。指定が使えなければ理由を出力の領域へ書いて 2 を返し、記録の領域は空になる @test(a_run_recorded_on_node_replays_and_minimizes_on_both_hosts)
 #[unsafe(no_mangle)]
-pub extern "C" fn sake_record(step_limit: u64, speakers: u32, code_page: u32, bench: u32) -> u32 {
+pub extern "C" fn sake_record(translate: u32, step_limit: u64, speakers: u32, code_page: u32, bench: u32) -> u32 {
     TRACE.with(taken);
-    said(with_program(|program, given| {
-        let options = recorded_options(given, program.exe, options(step_limit, speakers, code_page)?)?;
-        let host = if bench != 0 { JsHost::with_bench() } else { JsHost::default() };
-        let (outcome, trace, _) = sake_windows::trace::record(host, &mut Reference, program, options);
+    said(with_given(|program, given| {
+        let options = applied(given, program.exe, options(step_limit, speakers, code_page)?)?;
+        let Driven::Recorded(outcome, trace) = Drive::Record { options, bench: bench != 0 }.run(translate, program)? else { return Err("記録していない".to_owned()) };
         keep_trace(&trace);
         Ok(match &outcome.end {
             End::Halted if bench != 0 => (0, format!("sake: ベンチの台本が終わった ({} 命令)\n", outcome.steps)),
@@ -69,14 +134,15 @@ pub extern "C" fn sake_record(step_limit: u64, speakers: u32, code_page: u32, be
 }
 
 /// 記録の領域の記録を、入力の領域の実行ファイル (添えるものは [`sake_record`] と同じ) で再生する。設定は記録のもの。
+/// `translate` は実行器で、`cross` が 0 なら記録と同じ実行器、他なら違う実行器の記録を再生する。
 ///
 /// # 契約
-/// - 後: 記録と同じ実行なら 0、違えば 1、記録か指定が使えなければ 2 を返し、どれも一行を出力の領域へ書く @test(a_run_recorded_on_node_replays_and_minimizes_on_both_hosts)
+/// - 後: 記録と同じ実行なら 0、違えば 1、記録か指定が使えなければ 2 を返し、どれも一行を出力の領域へ書く @test(a_run_recorded_on_node_replays_and_minimizes_on_both_hosts) @test(a_recorded_run_is_profiled_and_replayed_on_node)
 #[unsafe(no_mangle)]
-pub extern "C" fn sake_replay() -> u32 {
-    said(with_program(|program, _| {
+pub extern "C" fn sake_replay(translate: u32, cross: u32) -> u32 {
+    said(with_given(|program, _| {
         let recorded = read_recorded()?;
-        let replayed = recorded.header.options().and_then(|options| sake_windows::trace::replay(&recorded, &mut Reference, program, options));
+        let Driven::Replayed(replayed) = Drive::Replay { recorded: &recorded, cross: cross != 0 }.run(translate, program)? else { return Err("再生していない".to_owned()) };
         Ok(match replayed {
             Ok(outcome) => (0, format!("sake: 記録と同じ実行 ({:?}、{} 命令、{} のやり取り)\n", outcome.end, outcome.steps, recorded.events.len())),
             Err(error) => (MISMATCH, format!("sake: 記録と違う: {error:?}\n")),
@@ -90,7 +156,7 @@ pub extern "C" fn sake_replay() -> u32 {
 /// - 後: 縮めた記録を記録の領域へ置いて 0 を返す。記録を再生できないか保つ条件を満たさなければ 1、記録か指定が使えなければ 2 を返し、記録の領域は空になる。どれも一行を出力の領域へ書く @test(a_run_recorded_on_node_replays_and_minimizes_on_both_hosts)
 #[unsafe(no_mangle)]
 pub extern "C" fn sake_minimize() -> u32 {
-    said(with_program(|program, given| {
+    said(with_given(|program, given| {
         let recorded = read_recorded()?;
         let keep = match given.keep {
             Some("") => return Err("--keep-output の値が空".to_owned()),
@@ -130,57 +196,7 @@ fn read_recorded() -> Result<Trace, Refusal> {
     text::parse(text).map_err(|error| format!("記録を読めない: {error:?}"))
 }
 
-/// 置かれた実行ファイル・指定・添えるファイル・標準入力から実行するものを組み、`use_it` へ渡す。置かれた領域は空になる。
-fn with_program<R>(use_it: impl FnOnce(Program<'_>, &Given<'_>) -> Result<R, Refusal>) -> Result<R, Refusal> {
-    let exe = INPUT.with(taken);
-    let words = ARGUMENTS.with(taken);
-    let stdin = STANDARD_INPUT.with(taken);
-    let beside = BESIDE.with(|beside| core::mem::take(&mut *beside.borrow_mut()));
-    let given = Given::read(&words).ok_or_else(|| "指定の語が使えない".to_owned())?;
-    let name = ExeName::new(given.name).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", given.name))?;
-    let (mut libraries, mut fonts) = (Vec::new(), Vec::new());
-    for file in &beside {
-        let (name, bytes) = file.parts().ok_or_else(|| "添えるファイルの名前が UTF-8 でない".to_owned())?;
-        if file.is_font() {
-            fonts.push(MachineFont { name, bytes });
-        } else {
-            libraries.push(Library { name, bytes: bytes.into() });
-        }
-    }
-    let arguments: Vec<String> = given.arguments.iter().map(|&argument| argument.to_owned()).collect();
-    let line = join_arguments(&arguments);
-    let arguments = Arguments::new(&line).ok_or_else(|| "引数に制御文字がある".to_owned())?;
-    let font_list = match given.font_list {
-        "supplied" => FontList::Supplied,
-        "measured" => FontList::Measured,
-        other => return Err(format!("書体の一覧 {other}")),
-    };
-    let stdin = match given.stdin {
-        "nul" => Stdin::Nul,
-        "pipe" => Stdin::Pipe(&stdin),
-        other => return Err(format!("標準入力 {other}")),
-    };
-    let program = Program::exe(&exe).with_libraries(&libraries).with_fonts(&fonts).named(name).listing(font_list).with_arguments(arguments).with_stdin(stdin);
-    use_it(program, &given)
-}
-
-/// 記録する実行の設定: `base` に指定の画面・ポップアップメニュー・OpenGL・互換設定を当てる。
-fn recorded_options(given: &Given<'_>, exe: &[u8], base: Options) -> Result<Options, Refusal> {
-    let mut options = base;
-    if let Some(screen) = given.screen {
-        options.screen = Screen::from_name(screen).ok_or_else(|| format!("--screen の値 {screen}"))?;
-    }
-    options.popup_menus = match given.popup_menus {
-        "unsupported" => PopupMenus::Unsupported,
-        "undrawn" => PopupMenus::Undrawn,
-        other => return Err(format!("ポップアップメニュー {other}")),
-    };
-    options.opengl = match given.opengl {
-        "generic" => OpenGl::Generic,
-        "driver" => OpenGl::Driver,
-        other => return Err(format!("OpenGL {other}")),
-    };
-    let Some(compat) = given.compat else { return Ok(options) };
-    let compat = Compat::parse(compat).map_err(|error| format!("互換設定の {} 行目: {}", error.line, error.reason))?;
-    compat.apply(exe, options).map_err(|_| "実行ファイルが互換設定の対象 (sha256) と違う".to_owned())
+/// [`placed`] の実行するものと指定を `use_it` へ渡す。指定の無い呼び出しは使えない。
+fn with_given<R>(use_it: impl FnOnce(Program<'_>, &Given<'_>) -> Result<R, Refusal>) -> Result<R, Refusal> {
+    placed(|program, given| use_it(program, given.ok_or_else(|| "指定の語が無い".to_owned())?))
 }

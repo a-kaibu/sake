@@ -14,6 +14,7 @@ extern crate flux_core;
 pub mod cases;
 pub mod api;
 mod chime;
+mod midi;
 pub mod device;
 pub mod errortext;
 pub mod joystick;
@@ -64,6 +65,8 @@ pub struct Winmm {
     pub(crate) decks: mciwave::WaveDecks,
     /// PlaySound で鳴っている音 ([`chime`])。
     chime: Option<sake_winmm_core::chime::ring::Chime>,
+    /// midiOut ([`midi`])。
+    midi: sake_winmm_core::midi::Ports,
     /// ミキサー ([`mixer`])。
     pub mixers: sake_winmm_core::mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
@@ -177,6 +180,7 @@ fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
     mciwave::release(&mut winmm.decks, env);
     let chime = chime::release(winmm, env.kernel.now());
     mciwave::release_sounds(env, chime);
+    midi::release(&mut winmm.midi, env);
     for (handle, wave) in &mut winmm.waves {
         if !wave.closed {
             wave.closed = true;
@@ -192,6 +196,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &errortext::APIS,
     &joystick::APIS,
     &mci::APIS,
+    &midi::APIS,
     &mcisend::APIS,
     &mixer::APIS,
     &mmio::APIS,

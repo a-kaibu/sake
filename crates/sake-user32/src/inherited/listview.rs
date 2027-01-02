@@ -33,9 +33,10 @@ use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM
 use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, def_window_proc_w, WM_SHOWWINDOW};
-use super::super::seq::{self, Check, Effect, Param, Send, Step};
+use super::super::seq::{self, Check, Effect, Param, Send, Step, Expect};
 use super::{Inherited, Holder, application, holder};
 
+mod bars;
 mod header;
 mod note;
 mod act;
@@ -72,7 +73,6 @@ pub(crate) use sort::compared;
 pub(crate) use tracking::{awaiting, deliver};
 use press::button_down;
 use messages::*;
-
 use items::{delete, get_item, get_text, insert, insert_column, set_item, set_state, set_text};
 use keyboard::key_down;
 use typing::typed;
@@ -251,7 +251,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_SETEXTENDEDLISTVIEWSTYLE => images::set_extended(ctx, hwnd, ExChange { mask: wparam.0, value: lparam.0 }),
         LVM_GETEXTENDEDLISTVIEWSTYLE => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.extended.flags)),
         LVM_DELETEITEM => delete(ctx, hwnd, wparam.0),
-        LVM_DELETEALLITEMS => seq::answering(ctx, vec![then(hwnd, Act::DeleteAll)], TRUE),
+        LVM_DELETEALLITEMS => seq::answering(ctx, bars::clearing_steps(hwnd), TRUE),
         _ if application(message.0) => fallback(ctx, (hwnd, message, wparam, lparam)),
         number => queried(ctx, hwnd, query::Query { message: number, wparam: wparam.0, lparam: lparam.0 }),
     }
@@ -281,7 +281,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
         header::lay_out(ctx, hwnd)?;
     }
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Answer });
-    let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });
+    let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Equals(0)) });
     seq::answering(ctx, vec![ask, then(hwnd, Act::Format), state, Step::Succeed], 0)
 }
 

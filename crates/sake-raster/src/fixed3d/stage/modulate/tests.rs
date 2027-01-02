@@ -10,6 +10,7 @@ use crate::fixed3d::texture::{Address, Body, Filter, Level, Texture};
 const DIFFUSE: u32 = 0;
 const CURRENT: u32 = 1;
 const TEXTURE: u32 = 2;
+const FACTOR: u32 = 3;
 /// D3DTOP の番号。
 const SELECT_FIRST: u32 = 2;
 const SELECT_SECOND: u32 = 3;
@@ -53,11 +54,12 @@ fn a_modulate_stage_takes_the_direct_path_and_others_do_not() {
 }
 
 #[test]
-fn a_stage_selecting_the_vertex_color_needs_no_decoding() {
+fn a_stage_selecting_a_plain_color_needs_no_decoding() {
     let select = |from| (SELECT_FIRST, [CURRENT, from, CURRENT]);
     for (color, alpha, taken) in [
         (select(DIFFUSE), select(CURRENT), true),
         (select(CURRENT), select(DIFFUSE), true),
+        (select(FACTOR), select(FACTOR), true),
         (select(TEXTURE), select(DIFFUSE), false),
         (select(DIFFUSE), select(TEXTURE), false),
         ((SELECT_SECOND, [CURRENT, DIFFUSE, DIFFUSE]), select(DIFFUSE), false),

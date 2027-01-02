@@ -75,7 +75,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Ok(data) => self.scatter(&data, pieces).map(|()| len64(data.len())),
             Err(sake_tty_core::Stall::Broken) => Err(Errno::Io.into()),
             Err(sake_tty_core::Stall::Wait) if nonblocking => Err(Errno::Again.into()),
-            Err(sake_tty_core::Stall::Wait) => Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: patience.until, input: false, opened: None, queued: patience.queued })),
+            Err(sake_tty_core::Stall::Wait) => Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: patience.until, input: false, opened: None, queued: patience.queued, reading: None })),
         }
     }
 
@@ -148,7 +148,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Err(sake_tty_core::Stall::Broken) => return if written > 0 { Ok(written) } else { Err(Errno::Io.into()) },
                 Err(sake_tty_core::Stall::Wait) if nonblocking => return if written > 0 { Ok(written) } else { Err(Errno::Again.into()) },
                 Err(sake_tty_core::Stall::Wait) => {
-                    return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: len64(written), until: None, input: false, opened: None, queued: 0 }));
+                    return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: len64(written), until: None, input: false, opened: None, queued: 0, reading: None }));
                 }
             }
             if written >= data.len() {

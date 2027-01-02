@@ -44,6 +44,9 @@ node node/prof.mjs target/wasm32-unknown-unknown/release/sake_node.wasm game.exe
 $P report v8.sakeprof
 ```
 
+`node/prof.mjs` も `--record <sake の記録>` で録りながら計測し、`--replay <sake の記録>` で記録を再生しながら計測する
+(記録と違えば終了コード 3。`sake record` や `--reference` の記録を翻訳の実行器で再生するのは `--cross`)。
+
 - `run` の選択肢: `--engine reference|baseline|optimizing`、`--every <命令の数>` (標本の間隔、既定 10000)、
   `--no-guest` (標本を取らない)、`--args <型,…>` (`モジュール!名前`、`*` は何にでも合う。大小を区別しない)、
   `--args-limit <回数>` (一つの API ごと、既定 16)、`--root <C:\ にするディレクトリ>`、`--steps <上限>`、

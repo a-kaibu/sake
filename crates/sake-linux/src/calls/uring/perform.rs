@@ -4,10 +4,11 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Access, Whence};
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Buffer, Completion, Direction, Offset, Operation, Schedule, TransferFlags};
+use sake_linux_core::uring::{Buffer, Completion, Direction, Offset, Operation, TransferFlags};
 
 use super::polling::Awaiting;
 use super::chain::Tag;
+use super::naming::Fetched;
 
 use crate::calls::{Failure, Service};
 use crate::end::{Case, Signal, state};
@@ -62,10 +63,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 待たないと終わらない読み書きは扱わない使い方 @test(uring::a_ring_operation_that_would_wait_stops_the_run)。メモリやホストの障害はそのまま
     /// - 後: 同じシステムコールの答えと、送ったシグナル @test(uring::rings_move_bytes_like_linux)。時間切れは待たせる @test(uring::rings_time_out_like_linux)
-    pub(super) fn ring_perform(&mut self, number: u64, operation: Operation, (tag, schedule): (Tag, Option<Schedule>)) -> Result<Performed, Failure> {
+    pub(super) fn ring_perform(&mut self, number: u64, operation: Operation, (tag, fetched): (Tag, &Fetched)) -> Result<Performed, Failure> {
+        let schedule = fetched.schedule;
         let done = match operation {
             Operation::Transfer { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => return self.ring_attempt(number, operation, descriptor, tag),
             Operation::Buffers(change) => return self.ring_buffers(number, change),
+            Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } => return self.ring_with_fetched(operation, fetched),
             Operation::Sync { descriptor, ranged } => self.ring_sync(descriptor, ranged),
             Operation::Close { descriptor } => self.ring_close(descriptor),
             Operation::Poll { descriptor, events, repeating } => return self.ring_poll(number, Awaiting { descriptor, events, repeating }, tag),
@@ -147,7 +150,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             };
             // (パイプやソケットへの書き込みが途中で終わると、io_uring は残りを待って書く)
             if direction == Direction::Write && position == Position::Stream && moved < wanted && self.disk.files.queued(fd).is_some() {
-                return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: moved, until: None, input: false, opened: None, queued: 0 }));
+                return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: moved, until: None, input: false, opened: None, queued: 0, reading: None }));
             }
             return Ok(moved);
         };

@@ -9,7 +9,7 @@ use sake_ci::guests::{Compared, compared};
 use sake_ci::jobs::{BUSY, CI, Selected, plan};
 use sake_ci::pick::Choice;
 use sake_ci::recorded::SUITES;
-use sake_ci::{hourly, length, proof, suite, touched};
+use sake_ci::{hourly, length, proof, reds, suite, touched};
 use sake_guestbuild::tool::{output, read, tell};
 
 use crate::{git, run};
@@ -143,6 +143,50 @@ fn hold_bench(planned: &mut BTreeMap<&'static str, String>, older: &BTreeMap<&'s
             planned.insert(name, value.clone());
         }
     }
+}
+
+/// 完走した main の run `id` の赤。
+fn red(id: u64) -> Result<BTreeSet<String>, String> {
+    let failed = api(&format!("actions/runs/{id}/jobs?per_page=100"), r#".jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "\(.id)\t\(.name)""#)?;
+    let mut found = BTreeSet::new();
+    for line in failed.lines() {
+        let (job, name) = line.split_once('\t').ok_or_else(|| format!("ジョブの一覧を読めない: {line}"))?;
+        let job = job.parse().map_err(|error| format!("ジョブの番号 {job}: {error}"))?;
+        found.extend(reds::items(name, &read_log(job)?.unwrap_or_default()));
+    }
+    Ok(found)
+}
+
+/// main の最新の完走した run で増えた赤を、ラベル `main-full` の Issue にする。赤が無くなれば閉じる。何度走らせても、一つの run は一度だけ言う。
+pub fn said_reds() -> Result<bool, String> {
+    let mut done = String::new();
+    for query in reds::FINISHED {
+        done += &api(query, r#".workflow_runs[] | "\(.id)\t\(.head_sha)""#)?;
+        done.push('\n');
+    }
+    let Some([(now, sha), (before, from_sha)]) = reds::newest_two(&done) else { return Ok(true) };
+    let open = api("issues?labels=main-full&state=open&per_page=1", ".[0].number // empty")?;
+    let repo = format!("{}/{}", from("GITHUB_SERVER_URL"), from("GITHUB_REPOSITORY"));
+    let (at, issues) = (format!("{repo}/actions/runs/{now}"), format!("repos/{}/issues", from("GITHUB_REPOSITORY")));
+    let post = |args: &[&str]| output(Command::new("gh").arg("api").args(args)).map(|_| ());
+    let red_now = red(now)?;
+    if red_now.is_empty() {
+        if !open.is_empty() {
+            post(&[&format!("{issues}/{open}"), "-X", "PATCH", "-f", "state=closed"])?;
+        }
+        return Ok(true);
+    }
+    let Some(body) = reds::said(&red(before)?, &red_now, &at, &format!("{repo}/compare/{from_sha}...{sha}")) else { return Ok(true) };
+    let body = format!("body={body}");
+    if open.is_empty() {
+        post(&[&issues, "-f", "title=main の全件の検査で赤が増えた", "-f", &body, "-f", "labels[]=main-full"])?;
+    } else {
+        let told = api(&format!("issues/{open}"), ".body")? + &api(&format!("issues/{open}/comments?per_page=100"), ".[].body")?;
+        if !told.contains(&at) {
+            post(&[&format!("{issues}/{open}/comments"), "-f", &body])?;
+        }
+    }
+    Ok(true)
 }
 
 /// この run の答えを `GITHUB_OUTPUT` に書く。

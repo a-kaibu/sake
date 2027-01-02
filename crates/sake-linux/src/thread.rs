@@ -21,6 +21,7 @@ use crate::stack::Identity;
 mod answering;
 mod identity;
 pub(crate) use identity::{Crowding, file_owner};
+pub use identity::IdWidth;
 mod process;
 
 pub(crate) use self::process::{Living, ProcessState};

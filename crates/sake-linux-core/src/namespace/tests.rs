@@ -21,7 +21,7 @@ fn measured(kind: Kind, related: Relation) -> [Result<Reply, Errno>; 4] {
     let seen = if related.visible { Ok(Reply::OpenOwner) } else { denied };
     let (owner, parent, user) = match kind {
         Kind::User => (seen, seen, Ok(Reply::WriteUser(related.owner_user))),
-        Kind::Pid => (seen, denied, invalid),
+        Kind::Pid => (seen, related.parent_pids.map_or(denied, |parent| Ok(Reply::OpenPids(parent))), invalid),
         Kind::Cgroup | Kind::Ipc | Kind::Mount | Kind::Network | Kind::Time | Kind::Uts => (seen, invalid, invalid),
     };
     [Ok(Reply::Value(flag)), owner, parent, user]
@@ -31,8 +31,8 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
-    fn each_kind_answers_as_linux_did(kind in proptest::sample::select(KINDS.to_vec()), visible: bool, owner_user: u32) {
-        let related = Relation { visible, owner_user };
+    fn each_kind_answers_as_linux_did(kind in proptest::sample::select(KINDS.to_vec()), visible: bool, owner_user: u32, parent_pids in proptest::option::of(proptest::option::of(any::<u32>()))) {
+        let related = Relation { visible, owner_user, parent_pids };
         let wanted = measured(kind, related);
         let queries = [Query::Kind, Query::Owner, Query::Parent, Query::OwnerUser];
         for (query, wanted) in queries.into_iter().zip(wanted) {

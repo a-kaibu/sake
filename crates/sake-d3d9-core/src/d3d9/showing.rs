@@ -2,7 +2,7 @@
 //!
 //! 実機 (guest/d3d9state.golden): COPY の裏の面は写した後も変わらない。裏の面が二つ以上の DISCARD は、Present の後、どの裏の面も
 //! 一つ後の裏の面の画素を持ち、最後の裏の面は、今まで表に出ていた面の画素を持つ (初めの表の面は 0。guest/d3d9flip.golden)。面の
-//! オブジェクトは変わらない。
+//! オブジェクトは変わらない。FLIP は裏の面の数に依らず同じように回し、矩形と領域は INVALIDCALL (guest/d3d9flip.golden)。
 //!
 //! 実機 (guest/d3d9present.golden): 矩形と領域を渡した Present と、大きさの違う窓への Present は、窓の指した所だけを書く ([`placing`])。空や面の外の矩形は
 //! D3D_OK で何も出さない。矩形の無い領域は、最後のエラーも変えない。
@@ -146,7 +146,7 @@ fn back_mut(objects: &mut Table<Kind, Private>, this: u32) -> Result<&mut Image,
 ///
 /// # 契約
 /// - 拒む: スワップチェーンでないか、裏の面が無ければ止まる
-/// - 後: 裏の面が一つなら何も変えず、他は画素が一つずつ前へ回る @test(tests::the_pixels_rotate_one_step) @test(sake::guests d3d9flip::the_default_host_matches_windows)
+/// - 後: 回す連なりが無ければ何も変えず、他は画素が一つずつ前へ回る @test(tests::the_pixels_rotate_one_step) @test(sake::guests d3d9flip::the_default_host_matches_windows)
 /// - 失敗: 変えうる objects — 途中まで回して止まる
 fn rotate(objects: &mut Table<Kind, Private>, this: u32) -> Result<(), Halt> {
     let Kind::SwapChain(chain) = kind_mut(objects, this)? else {
@@ -216,9 +216,9 @@ fn show(state: Presenting<'_>, this: u32, Request { source, target, over, region
     let Presenting { objects, windows, mut guest } = state;
     let found = chain(objects, this)?;
     let parts = (source.get(), target.get(), changed.get()) != (0, 0, 0);
-    // 裏の面を回す順を測っていない FLIP と、裏の面が二つ以上の矩形・領域は、止まる。
-    if found.settled.swap == FLIP || (parts && found.backs.flip.is_some()) {
-        return Err(refused(D3d9Case::PresentPart));
+    // FLIP と、裏の面が二つ以上の出し方は、矩形も領域も受けない (最後のエラーも変えない)。
+    if parts && (found.settled.swap == FLIP || !found.backs.later().is_empty()) {
+        return Ok(Step::Done(Answer::new(INVALIDCALL)));
     }
     let back = found.backs.first;
     // 渡した窓は装置の窓に優先する。
@@ -255,7 +255,7 @@ impl<S: Source> Operation for Present<S> {
     /// Present。
     ///
     /// # 契約
-    /// - 拒む: 出し元の種類でない、無い窓、裏の面を回す順を測っていない FLIP、裏の面が二つ以上の矩形・領域、矩形の並びでない領域なら止まる
+    /// - 拒む: 出し元の種類でない、無い窓、矩形の並びでない領域なら止まる
     /// - 後: D3D_OK で最後のエラーは 0、見えている窓の指した所は 0 番の裏の面の色 (大きさが違えば引き伸ばす)。裏の面が二つ以上なら画素を回す @test(sake::guests d3d9present::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9flip::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
     /// - 順序: 窓へ写してから画素を回し、最後のエラーを 0 にする
     fn start(state: Presenting<'_>, args: S::Args) -> Result<Step<Face, u32>, Halt> {

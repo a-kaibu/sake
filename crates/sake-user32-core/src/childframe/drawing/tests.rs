@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use sake_winapi::args::Hwnd;
 
-use super::{Painter, barred, edged_field, frame_style, framed_itself, open_frame};
+use super::{Painter, barred, edged_field, frame_style, barred_window, framed_itself, open_frame};
 use crate::styles::{WS_BORDER, WS_HSCROLL, WS_VISIBLE, WS_VSCROLL};
 use crate::testing::{Styled, windows_styled};
 use crate::window::Family;
@@ -47,6 +47,13 @@ proptest! {
     }
 
     #[test]
+    fn only_visible_children_with_bar_styles_are_barred_windows(style in any_style()) {
+        let windows = family_of(true, style, 0);
+        let barred = windows.get(&CHILD).map(barred_window);
+        prop_assert_eq!(barred, Some(style & WS_VISIBLE != 0 && style & (WS_VSCROLL | WS_HSCROLL) != 0));
+    }
+
+    #[test]
     fn only_visible_edged_line_edits_are_edged_fields(style in any_style(), ex_style in prop_oneof![Just(0x200u32), any::<u32>()], painter in any_painter()) {
         let windows = family_of(true, style, ex_style);
         let edged = windows.get(&CHILD).map(|window| edged_field(window, painter));
@@ -61,5 +68,18 @@ proptest! {
         prop_assert!(!open || framed && shown);
         let bars = style & (WS_VSCROLL | WS_HSCROLL) != 0;
         prop_assert_eq!(barred(&windows, CHILD, painter), open && bars);
+    }
+}
+
+proptest! {
+    #[test]
+    fn bar_strips_widen_the_update_bounds(left in 0i64..50, top in 0i64..50, vertical: bool, horizontal: bool) {
+        let bounds = sake_raster::gdi::region::Area { left, top, right: 60, bottom: 60 };
+        let style = if vertical { WS_VSCROLL } else { 0 } | if horizontal { WS_HSCROLL } else { 0 };
+        let got = super::with_bars(bounds, style, sake_geom::Size { width: 223, height: 79 });
+        prop_assert_eq!(got.left, if horizontal { 0 } else { left });
+        prop_assert_eq!(got.top, if vertical { 0 } else { top });
+        let widened = vertical || horizontal;
+        prop_assert_eq!((got.right, got.bottom), if widened { (223, 79) } else { (60, 60) });
     }
 }
