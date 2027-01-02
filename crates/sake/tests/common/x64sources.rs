@@ -284,8 +284,6 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dragdrop.c"),
     include_str!("../../../../guest/wintheme.c"),
     include_str!("../../../../guest/product.c"),
-    include_str!("../../../../guest/d2dbasic.c"),
-    include_str!("../../../../guest/dwbasic.c"),
     include_str!("../../../../guest/loadsets.c"),
     include_str!("../../../../guest/x64mdiproc.c"),
     include_str!("../../../../guest/userask.c"),
@@ -296,5 +294,6 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/rawinfo.c"),
     include_str!("../../../../guest/rawbuffer.c"),
     include_str!("../../../../guest/shellwin.c"),
+    include_str!("../../../../guest/eventsrc.c"),
 ];
 include!("x64sources/media.rs");
