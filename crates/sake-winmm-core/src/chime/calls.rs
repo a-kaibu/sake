@@ -2,6 +2,7 @@
 
 use core::marker::PhantomData;
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{Flags as Bits, Hinstance};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -63,7 +64,7 @@ fn file(call: Call, search: Search, name: String) -> Step<Wanting, Waiting> {
 /// # 契約
 /// - 後: 最後の区切りより後に "." が無ければ付け足した名前 @test(a_name_without_extension_gets_wav)
 fn extended(name: &str) -> Option<String> {
-    let last = name.rsplit_once(['\\', '/']).map_or(name, |(_, last)| last);
+    let last = name.rsplit_once(['\\', '/']).map(|(_, last)| last).absent(Absent::Omitted, name);
     (!last.contains('.')).then(|| format!("{name}.wav"))
 }
 
