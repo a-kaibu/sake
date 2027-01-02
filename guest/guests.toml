@@ -8277,6 +8277,13 @@ codepage = 1252
 exit = 42
 
 [[guest]]
+name = "wrapalign"
+about = "幅で折り返して中央か右に寄せて字を描くゲスト (`guest/wrapalign.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42
