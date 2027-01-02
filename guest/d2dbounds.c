@@ -105,6 +105,48 @@ static void images(void) {
     release_line("bitmap.release", bitmap);
 }
 
+/* 記録の参照が、閉じる時と描く先を替える時にどう変わるか。leave は閉じる前に描く先を替えるか (0 は替えない、1 は無し、2 は面)、
+   draws は記録に描くか。 */
+static void pins(const char *name, void *brush, void *screen, int leave, int draws) {
+    static const DWORD rect[4] = {ZERO, ZERO, ONE, ONE};
+    void *list = NULL;
+    put(name);
+    put("\r\n");
+    SLOT(CALL1, context, CONTEXT_CREATE_COMMAND_LIST)(context, (DWORD)&list);
+    SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, (DWORD)list);
+    if (draws) {
+        begin(context);
+        SLOT(CALL2, context, TARGET_FILL_RECTANGLE)(context, (DWORD)rect, (DWORD)brush);
+        line("  recorded", end(context));
+    }
+    line("  set", references(list));
+    if (leave)
+        SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, leave == 1 ? 0 : (DWORD)screen);
+    line("  left", references(list));
+    line("  close", SLOT(CALL0, list, LIST_CLOSE)(list));
+    line("  closed", references(list));
+    SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, (DWORD)screen);
+    line("  screen", references(list));
+    SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, 0);
+    line("  none", references(list));
+    release_line("  release", list);
+}
+
+static void lists(void) {
+    static const DWORD properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 1, 0};
+    static const DWORD red[4] = {0x3F800000u, ZERO, ZERO, 0x3F800000u};
+    void *brush = NULL, *screen = NULL;
+    SLOT(CALL3, context, TARGET_CREATE_SOLID_COLOR_BRUSH)(context, (DWORD)red, 0, (DWORD)&brush);
+    line("screen", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, 0, 0, (DWORD)properties, (DWORD)&screen));
+    pins("null", brush, screen, 1, 1);
+    pins("bitmap.left", brush, screen, 2, 1);
+    pins("kept", brush, screen, 0, 1);
+    pins("null.empty", brush, screen, 1, 0);
+    pins("bitmap.empty", brush, screen, 2, 0);
+    release_line("screen.release", screen);
+    release_line("brush.release", brush);
+}
+
 static void described(const char *name, void *block) {
     DWORD got[16];
     put(name);
@@ -177,6 +219,7 @@ void entry(void) {
     context = context_new(device, 0);
     images();
     blocks();
+    lists();
     release_line("context.release", context);
     release_line("device.release", device);
     measure_end("d2dbounds");
