@@ -662,7 +662,7 @@ process_globals = []
 
 [component.sake-imagehlp-core]
 about = "imagehlp の計算と処理の関数。実行の文脈は知らない"
-dependencies = ["flux-rs", "sake-core", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-text", "sake-winapi", "sake-winfiles"]
+dependencies = ["flux-rs", "sake-core", "sake-host", "sake-isa", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-pe", "sake-save", "sake-text", "sake-win64", "sake-winapi", "sake-winfiles", "sake-x64"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -789,7 +789,7 @@ process_globals = []
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
-dependencies = ["sake-num", "sake-geom", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-mac-unwind", "sake-net-core", "sake-macho", "sake-mem", "sake-nib", "sake-process", "sake-x64", "sake-ordered", "sake-scene"]
+dependencies = ["sake-num", "sake-geom", "flux-rs", "kome", "sake-core", "sake-cpu", "sake-files", "sake-guestmem", "sake-mac-core", "sake-mac-unwind", "sake-net-core", "sake-macho", "sake-mem", "sake-nib", "sake-process", "sake-x64", "sake-ordered", "sake-scene", "sake-zlib", "zlib-rs"]
 unsafe = false
 host_io = ["tests/messaging.rs"]
 io_paths = []
@@ -935,7 +935,7 @@ process_globals = []
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
-dependencies = ["sake-drive", "flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-node-core", "sake-num", "sake-ssa", "sake-wasm", "sake-windows", "sake-ordered"]
+dependencies = ["sake-drive", "flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-input-core", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-node-core", "sake-num", "sake-ssa", "sake-wasm", "sake-windows", "sake-ordered", "sake-files"]
 unsafe = true
 host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/command/mod.rs", "tests/common/mod.rs", "tests/linux.rs", "tests/mac.rs"]
 io_paths = ["crate::imports"]
@@ -1575,7 +1575,7 @@ process_globals = []
 
 [component.sake-winmm]
 about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-mpeg1", "sake-num", "sake-save", "sake-user32", "sake-winapi", "sake-winmm-core", "sake-ordered"]
+dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-mpeg1", "sake-num", "sake-pe", "sake-save", "sake-user32", "sake-winapi", "sake-winfiles", "sake-winmm-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1652,6 +1652,17 @@ about = "XInput の関数の処理。ゲストの実行には触れない"
 dependencies = ["flux-rs", "kome", "sake-save", "sake-winapi"]
 optional = ["proptest", "sake-ordered"]
 unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-zlib]
+about = "zlib の inflate を、zlib と同じ欄まで見せる安全な包み。ゲストのメモリも実行の文脈も知らない"
+dependencies = ["libz-rs-sys", "sake-num"]
+optional = ["proptest", "zlib-rs"]
+unsafe = true
 host_io = []
 io_paths = []
 real_time = []

@@ -59,6 +59,11 @@ impl Default for Sessions {
 }
 
 impl Sessions {
+    /// SymInitialize したプロセスがあるか。
+    pub(crate) const fn opened_any(&self) -> bool {
+        !self.opened.is_empty()
+    }
+
     /// SYMOPT_UNDNAME が立っているか。
     pub(crate) const fn undecorates(&self) -> bool {
         self.options & 2 != 0

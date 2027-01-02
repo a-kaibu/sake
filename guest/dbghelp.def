@@ -9,3 +9,4 @@ SymGetModuleBase64@12
 SymFromAddr@20
 SymGetLineFromAddr64@20
 SymFunctionTableAccess64@12
+StackWalk64@36

@@ -832,3 +832,14 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - 裏返すだけの向き (2、8、16 とその組) は、大きさと矩形の決まりがそのまま (絵の幅が矩形より狭ければ左の列を書く)。
 - 縦と横を入れ替える向きは SetSize の大きさを見ず、向きを変えた源の大きさの絵になる。解像度は入れ替えない。
 - 入れ替える向きで源の一部の矩形を渡すと、Windows は異常終了する。
+
+### PNG と BMP の絵の設定 (guest/wicencpopt・wicencpint・wicencadam)
+
+- プロセスで最初の Read か Write は、最後のエラーを 0 にする。
+- 真偽の設定は VARIANT_TRUE (0xFFFF) と偽だけで、ほかは Initialize が VALUEOUTOFRANGE。
+- FilterOption は 0 が行ごとに選ぶ (8 ビット未満は掛けない)、1〜5 がどの行にも None・Sub・Up・Average・Paeth、6 が 8 ビット未満も
+  行ごとに選ぶ。8 ビット未満の行にフィルターを掛けると、圧縮は段 7 のまま長さ 5 以下の一致を捨てる (Z_FILTERED)。
+- InterlaceOption が真なら Adam7。全ての行がそろう WritePixels で初めて書き出し、圧縮の窓は 6 回目までのバイト数で選ぶ。8 ビット未満の
+  回の行の最後のバイトの余りには、幅の先にある元の行の余りのビットが同じ間隔で入る。
+- EnableV5Header32bppBGRA が真の 32bppBGRA は、124 バイトの BITMAPV5HEADER (BI_BITFIELDS、色空間は 'Win ') の後に、青・緑・赤の順の
+  覆いを 12 バイト続ける。ほかの形式は変わらない。

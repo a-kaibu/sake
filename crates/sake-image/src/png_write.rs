@@ -4,6 +4,7 @@
 //! Windows は行を受け取りながら、ファイルを 64KiB ずつ書き出す。各 IDAT は 64KiB の区切りで中身が終わる長さになる
 //! ([`Writer`])。
 
+mod adam7;
 mod deflate;
 mod filter;
 mod huffman;
@@ -16,6 +17,8 @@ pub use writer::Writer;
 mod tests;
 
 use sake_save::Save;
+
+pub use filter::Filter;
 
 use crate::linear::{narrow, whole};
 
@@ -89,11 +92,14 @@ impl Sample {
     /// 行の選び方と圧縮の仕方。フィルターを掛けなければ、色の行も絵具の行と同じ仕方で圧縮する。
     const fn effort(self, filtering: Filtering) -> deflate::Effort {
         match self {
-            Sample::Gray1 | Sample::Gray2 | Sample::Gray4 | Sample::Indexed1 | Sample::Indexed2 | Sample::Indexed4 => deflate::Effort::Packed,
+            Sample::Gray1 | Sample::Gray2 | Sample::Gray4 | Sample::Indexed1 | Sample::Indexed2 | Sample::Indexed4 => match filtering {
+                Filtering::Every | Filtering::Fixed(Filter::Sub | Filter::Up | Filter::Average | Filter::Paeth) => deflate::Effort::PackedFiltered,
+                Filtering::Adaptive | Filtering::Off | Filtering::Fixed(Filter::None) => deflate::Effort::Packed,
+            },
             Sample::Indexed8 => deflate::Effort::Palette,
             Sample::Gray8 | Sample::Gray16 | Sample::Rgb8 | Sample::Rgb16 | Sample::Rgba8 | Sample::Rgba16 => match filtering {
-                Filtering::Adaptive => deflate::Effort::Filtered,
-                Filtering::Off => deflate::Effort::Palette,
+                Filtering::Adaptive | Filtering::Every | Filtering::Fixed(Filter::Sub | Filter::Up | Filter::Average | Filter::Paeth) => deflate::Effort::Filtered,
+                Filtering::Off | Filtering::Fixed(Filter::None) => deflate::Effort::Palette,
             },
         }
     }
@@ -114,15 +120,32 @@ pub struct Header<'a> {
     pub colors: &'a [[u8; 4]],
     /// 行のフィルター。
     pub filtering: Filtering,
+    /// 行を並べる順。
+    pub scan: Scan,
+}
+
+/// 行を並べる順。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum Scan {
+    /// 上から一行ずつ。
+    #[default]
+    Progressive,
+    /// Adam7 の七回の飛び越し。全ての行がそろうまで書き出さない。
+    Adam7,
 }
 
 /// 行に掛けるフィルター。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum Filtering {
+    #[default]
     /// 8 ビット以上の灰色と色の行ごとに選ぶ (WIC)。
     Adaptive,
     /// どの行も掛けない (GDI+)。
     Off,
+    /// 8 ビット未満の行も、行ごとに選ぶ (WIC の FilterOption の Adaptive)。
+    Every,
+    /// どの行にも同じものを掛ける (WIC の FilterOption)。
+    Fixed(Filter),
 }
 
 /// 行を一つも持たない絵のファイル (IEND だけ)。WIC が大きさを決めずに終えた絵に書く。

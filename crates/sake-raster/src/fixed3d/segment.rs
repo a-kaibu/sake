@@ -5,6 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
+use super::generation::Generation;
 use super::clip::{Corner, SIDES, Side, along, between, shifted};
 use super::color::Rgba;
 use super::cover::{places, snap};
@@ -74,7 +75,7 @@ fn inside([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [width, height]: [f32; 2]) -> 
 /// - 後: 手前と奥の面 (作った端の色は 8 ビットへ丸める)、外に端のある辺の順に切った線。切った線の両端と、前に切った線の頂点 (`cuts`) の横と縦は、同次の座標の外へ出ない @test(sake::guests d3d8scene::the_default_host_matches_windows)
 fn in_space(mut ends: [Corner<[f32; 4]>; 2], cuts: [bool; 2], view: &View, bounds: &[Side]) -> Option<[(Corner<[f32; 4]>, bool); 2]> {
     for side in bounds {
-        ends = trimmed(ends, *side, |made| Corner { values: made.values.rounded(), ..made })?;
+        ends = trimmed(ends, *side, |made| Corner { values: made.values.rounded(Generation::Eight), ..made })?;
     }
     let outside = SIDES.map(|side| ends.map(|end| side.beyond(end.place) < 0.0));
     if outside.contains(&[true; 2]) {

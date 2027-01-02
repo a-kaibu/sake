@@ -20,6 +20,15 @@ pub extern "C" fn sake_standard_input(len: usize) -> *mut u8 {
     STANDARD_INPUT.with(|bytes| fresh(bytes, len))
 }
 
+/// 次の [`sake_run_linux`] の環境変数の領域を `len` バイトにし、その先頭を返す (JavaScript が、`<名前>=<値>` を 0 で区切って書く)。
+///
+/// # 契約
+/// - 後: 環境変数の領域を 0 の `len` バイトにし、その先頭を返す (次の sake_run_linux が使って空にする) @test(a_dynamic_linux_program_runs_from_a_mounted_folder)
+#[unsafe(no_mangle)]
+pub extern "C" fn sake_environment(len: usize) -> *mut u8 {
+    ENVIRONMENT.with(|bytes| fresh(bytes, len))
+}
+
 /// 領域 `region` を 0 の `len` バイトにし、その先頭を返す。
 pub(super) fn fresh(region: &RefCell<Vec<u8>>, len: usize) -> *mut u8 {
     let mut region = region.borrow_mut();
@@ -133,7 +142,8 @@ fn run_linux(translate: u32, abi: Abi, exe: &[u8], input: &mut JsInput, contents
     let host = &mut host;
     // Linux のコマンドは長く数えてから訳す。初めから全てを訳す形 (`translate_after` が 0) はそのままにする。
     let profile = wide_profile(translate)?.map(|profile| if profile.translate_after == 0 { profile } else { Profile::V8_LINUX });
-    let disk = &mut linux_home(contents.identity, host.wall(), Executable { name: contents.path, contents: exe }).map_err(|error| format!("error files {error:?}\n"))?;
+    let disk = &mut linux_home(contents.identity, host.wall(), Executable { name: contents.path, contents: exe }, crate::host::JsOrigin).map_err(|error| format!("error files {error:?}\n"))?;
+    mounting::place(disk)?;
     Ok(match (abi, profile) {
         (Abi::I386, None) => (sake_linux::run::run(host, input, disk, I386::new(&mut Reference), contents, options), None),
         (Abi::I386, Some(wide)) => {
@@ -175,7 +185,16 @@ pub extern "C" fn sake_run_linux(translate: u32, step_limit: u64) -> u32 {
     for word in &owned {
         arguments.push(word.as_c_str());
     }
-    let contents = linux::Contents { path: arguments.first().copied().absent_default(Absent::Empty), arguments: &arguments, environment: &[], identity: LINUX_IDENTITY };
+    let given = ENVIRONMENT.with(taken);
+    let mut named = Vec::new();
+    for word in given.split(|byte| *byte == 0).filter(|word| !word.is_empty()) {
+        named.extend(CString::new(word));
+    }
+    let mut environment = Vec::new();
+    for word in &named {
+        environment.push(word.as_c_str());
+    }
+    let contents = linux::Contents { path: arguments.first().copied().absent_default(Absent::Empty), arguments: &arguments, environment: &environment, identity: LINUX_IDENTITY };
     let options = LinuxOptions { step_limit, ..LinuxOptions::default() };
     let ran = sake_linux::elf::machine(&exe).ok_or_else(|| "error 動かせる CPU の ELF でない\n".to_owned()).and_then(|abi| run_linux(translate, abi, &exe, &mut input, contents, options));
     let Some((outcome, stats)) = settled(ran) else { return u32::MAX };

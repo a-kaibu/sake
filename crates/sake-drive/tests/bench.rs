@@ -9,7 +9,7 @@ mod bench {
     use sake_host::{Button, Frame, InputEvent, Shown};
 
     fn frame(left: i32, top: i32) -> Frame {
-        Frame { window: 1, left, top, width: 1280, height: 720, at: Instant::from_nanos(0), shown: Shown::Pixels(Vec::new()), shape: None }
+        Frame { window: 1, left, top, width: 1280, height: 720, at: Instant::from_nanos(0), shown: Shown::Pixels(Vec::new()), shape: None, alpha: 255 }
     }
 
     fn at(ms: u64) -> Instant {

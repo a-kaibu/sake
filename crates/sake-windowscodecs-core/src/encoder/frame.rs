@@ -63,7 +63,7 @@ pub fn initialize(mut state: State<'_>, (this, options): (ComObject, ComObject))
         Ok(Settings::default())
     } else {
         let Some(Object::Options(bag)) = state.objects.kind_ref(options.0) else { return Err(foreign()) };
-        if bag.container == container { bag.settings()? } else { Err(Refusal::InvalidArgument) }
+        if bag.container == container { bag.settings() } else { Err(Refusal::InvalidArgument) }
     };
     match settings {
         Ok(settings) => state.staged(this.0, |stage| Ok(stage.open(settings)?)),

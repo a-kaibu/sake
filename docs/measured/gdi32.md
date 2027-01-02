@@ -856,3 +856,9 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - SetEnhMetaFileBits は、見出しの言う長さ (nBytes) が渡した長さ以下なら先頭 nBytes を持つ。足りなければ ERROR_INVALID_DATA。種類か署名が違えば 0 で、最後のエラーは変えない。NULL の番地は例外になる。
 - GetEnhMetaFileDescriptionW は終わりの NUL を足さずに入るだけ写す。A は入れ物が 0 なら全部の長さ、短ければ入るだけ書いて ERROR_INSUFFICIENT_BUFFER で GDI_ERROR。
 - GetEnhMetaFilePaletteEntries は終わりの記録の色を写す。メタファイルでないハンドルや別の形のハンドルには ERROR_INVALID_HANDLE (説明とパレットは GDI_ERROR、写しは 0)。
+
+## GetCharacterPlacementW (guest/charplace.golden、CI の Windows、2027-01-02)
+- GCP_RESULTSW を渡すと、送り幅と戻り値の幅は DrawText と同じ字の組の詰めを含む。NULL なら GetTextExtentPoint32W と同じで詰めない。
+- GCP_REORDER・GCP_USEKERNING・GCP_GLYPHSHAPE は、左から右の ASCII の結果を変えない。lpClass は 1、lpOrder は順のまま、lpCaretPos は字の始まり。
+- GCP_MAXEXTENT は幅に収まる字だけを書き、nMaxFit にその数を入れる (nGlyphs は字の数のまま)。収まる分は詰め直す。収まらない字の lpCaretPos は 0 にし、ほかの欄は変えない。
+- 字の数が 0 なら ERROR_INVALID_PARAMETER で 0 を返し、何も書かない。

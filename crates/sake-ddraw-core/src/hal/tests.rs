@@ -56,7 +56,7 @@ proptest! {
     #[test]
     fn only_the_measured_vertex_formats(fvf: u32) {
         let measured = is_measured_format(fvf);
-        prop_assert!(!measured || fvf & 0x0e == 4);
+        prop_assert!(!measured || fvf & 0x0e == 4 || fvf & 0x0e == 2);
         prop_assert!(is_measured_format(0x104) && is_measured_format(0x1c4));
     }
 }

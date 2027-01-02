@@ -1,10 +1,12 @@
 //! ファイルの内容の置き場所。ブラウザやホストのファイルが持てるように、口だけを決める。
 
 mod memory;
+mod outside;
 
 use std::ops::Range;
 
 pub use self::memory::InMemory;
+pub use self::outside::{Borrowed, Key, Origin, Outside};
 pub(crate) use self::memory::split;
 
 /// 置き場所の失敗。

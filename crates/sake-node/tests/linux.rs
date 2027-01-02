@@ -105,6 +105,30 @@ process.stdout.write(`${translated > 500} ${sake.liveBlocks()} ${sake.linkedSlot
         }
     }
 
+    /// 動的リンカを持つ実行ファイルは、`--mount` で写したディレクトリの動的リンカ (ホストのシンボリックリンクを通しても) を
+    /// 読んで動き、翻訳しても参照実行器と同じ出力になる。中身は読むときに取りに行く。
+    #[test]
+    fn a_dynamic_linux_program_runs_from_a_mounted_folder() {
+        let dir = empty("linux-mounted");
+        let guests = [("i386", i386::LOADER, i386::DYNAMIC), ("arm64", arm64::LOADER, arm64::DYNAMIC), ("x64", x64::LOADER, x64::DYNAMIC)];
+        for (cpu, loader, dynamic) in guests {
+            let libraries = dir.join(cpu);
+            std::fs::create_dir_all(&libraries).unwrap();
+            std::fs::write(libraries.join("loader"), loader).unwrap();
+            let link = libraries.join("ld");
+            if link.symlink_metadata().is_err() {
+                std::os::unix::fs::symlink("loader", &link).unwrap();
+            }
+            std::fs::write(dir.join(cpu).join("program"), i386::interpreted(dynamic, &format!("/opt/{cpu}/ld")).unwrap()).unwrap();
+            let mount = format!("/opt/{cpu}={}", libraries.to_str().unwrap());
+            let program = format!("{cpu}/program");
+            let [translated, reference] = [false, true].map(|reference| run_args(&dir, &program, reference, &["--mount", &mount, "--env", "SAKE=1", "--linux"]));
+            let said = String::from_utf8(translated.stdout.clone()).unwrap();
+            assert_eq!((translated.code, said.contains("image ")), (Some(42), true), "{cpu}: {said}");
+            assert_eq!((reference.code, reference.stdout), (translated.code, translated.stdout), "{cpu}");
+        }
+    }
+
     /// 機械語 `code` だけの Arm64 の実行ファイル。
     fn arm64_program(code: &[u32]) -> Vec<u8> {
         const AT: u64 = 0x1_0000;

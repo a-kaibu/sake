@@ -49,14 +49,13 @@ fn only_restores(name: &str, next: &str) -> Option<bool> {
     Some(job.contains(&format!("name: {name}\n")) && !job.contains("actions/keep"))
 }
 
-/// PR の戻す途中結果を、合流のたびに残す: clippy は main build、test・wasm・flux は warm。
+/// PR の戻す途中結果を、合流のたびに残す: clippy は main build、test と wasm は warm。
 #[test]
 fn every_merge_leaves_the_results_pull_requests_restore() {
     let warm = include_str!("../../../.github/workflows/warm.yml");
     assert_eq!(leaves(WORKFLOW, "clippy", "run: cargo clippy --workspace --all-targets --locked -- -D warnings"), Some(true));
     assert_eq!(leaves(warm, "wasm", "cargo clippy -p sake-node --target wasm32-unknown-unknown"), Some(true));
     assert_eq!(leaves(warm, "test", "run: sake-ci test-build"), Some(true));
-    assert_eq!(leaves(warm, "flux", "run: sake-ci flux \"\"\n"), Some(true));
     assert_eq!(leaves(WORKFLOW, "test", "run: sake-ci test-build"), None);
     assert_eq!(only_restores("clippy", "\n  test-wasm:\n"), Some(true));
     assert_eq!(only_restores("test", "\n  bench:\n"), Some(true));

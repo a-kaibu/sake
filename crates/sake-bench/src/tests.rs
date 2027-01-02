@@ -206,7 +206,7 @@ fn clean() -> Table {
     }
     let calls = i64::from(crate::synth::CALLS);
     crate::contracts::nudge(&mut out, "writeloop.2x.optimizing", "host.write_bytes", calls.saturating_mul(16));
-    for (scenario, per) in [("allocloop", 0), ("writeloop", 2), ("rewriteloop", 1), ("readloop", 1), ("blitloop", 1), ("openloop", 0), ("moduleloop", 2), ("findloop", 17), ("d3d9loop", 0), ("ddrawloop", 0), ("dsoundloop", 0), ("wndprocloop", 0), ("dibloop", 0), ("waveoutloop", 0)] {
+    for (scenario, per) in [("allocloop", 0), ("writeloop", 2), ("rewriteloop", 1), ("readloop", 1), ("blitloop", 0), ("openloop", 0), ("moduleloop", 2), ("findloop", 17), ("d3d9loop", 0), ("ddrawloop", 0), ("dsoundloop", 0), ("wndprocloop", 0), ("dibloop", 0), ("waveoutloop", 0)] {
         crate::contracts::nudge(&mut out, &format!("{scenario}.2x.optimizing"), "allocs", calls.saturating_mul(per));
     }
     out
