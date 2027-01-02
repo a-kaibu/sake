@@ -1,5 +1,6 @@
 //! `-[NSSavePanel runModal]`: パネルを出し、決めるか取り消すまで、操作とタイマーを回す。
 
+use sake_files::Links;
 use kome::Instant;
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
@@ -29,7 +30,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         filing.chosen.clear();
         self.filing(messaging, this)?.chosen.clear();
         let directory = match &filing.directory {
-            Some(path) if self.files.stat(Path::here(path), true).is_ok_and(|found| matches!(found.kind, Kind::Directory)) => path.clone(),
+            Some(path) if self.files.stat(Path::here(path), Links::Follow).is_ok_and(|found| matches!(found.kind, Kind::Directory)) => path.clone(),
             // (指定が無いか、無い道なら、Documents)
             Some(_) | None => self.user_directory("Documents")?,
         };
@@ -61,7 +62,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     Kind::Directory => true,
                     Kind::Link => {
                         let full = [directory.as_slice(), b"/", &found.name].concat();
-                        self.files.stat(Path::here(&full), true).is_ok_and(|target| matches!(target.kind, Kind::Directory))
+                        self.files.stat(Path::here(&full), Links::Follow).is_ok_and(|target| matches!(target.kind, Kind::Directory))
                     }
                     Kind::File | Kind::Device(_) | Kind::Fifo | Kind::Socket => false,
                 };

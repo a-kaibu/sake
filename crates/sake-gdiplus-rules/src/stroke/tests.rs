@@ -1,5 +1,6 @@
 //! 一本の線の形の性質。
 
+use sake_geom::FillRule;
 use proptest::prelude::*;
 use sake_geom::Size;
 use sake_vector::real::Real;
@@ -126,14 +127,14 @@ proptest! {
     }
 
     #[test]
-    fn a_polygon_of_fewer_than_three_corners_paints_nothing(at in (0i32..30, 0i32..30), to in (0i32..30, 0i32..30), alternate in any::<bool>(), smoothing in 0u32..6) {
-        prop_assert_eq!(polygon(&[point(at), point(to)], alternate, smoothing), Some(Reach::Outside));
-        prop_assert_eq!(polygon(&[point(at)], alternate, smoothing), Some(Reach::Outside));
+    fn a_polygon_of_fewer_than_three_corners_paints_nothing(at in (0i32..30, 0i32..30), to in (0i32..30, 0i32..30), rule in prop::sample::select(&FillRule::EACH), smoothing in 0u32..6) {
+        prop_assert_eq!(polygon(&[point(at), point(to)], rule, smoothing), Some(Reach::Outside));
+        prop_assert_eq!(polygon(&[point(at)], rule, smoothing), Some(Reach::Outside));
     }
 
     #[test]
     fn a_curve_far_from_the_picture_is_refused(far in 20_000_000i32..30_000_000, smoothing in 0u32..6) {
-        prop_assert_eq!(figures(&[(point((far, 0)), 0), (point((0, 0)), 3), (point((0, 1)), 3), (point((1, 1)), 3)], false, smoothing), None);
+        prop_assert_eq!(figures(&[(point((far, 0)), 0), (point((0, 0)), 3), (point((0, 1)), 3), (point((1, 1)), 3)], FillRule::Winding, smoothing), None);
     }
 
     #[test]

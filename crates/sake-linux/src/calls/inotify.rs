@@ -1,5 +1,6 @@
 //! inotify の呼び出し (`inotify_init`・`inotify_init1`・`inotify_add_watch`・`inotify_rm_watch` と読み出し)。
 
+use sake_files::Links;
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
@@ -141,7 +142,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let mask = Mask::checked(mask)?;
         let id = self.notifier(fd)?;
         let name = self.name_at(path)?;
-        let file = self.disk.files.watchable_file(Path::here(&name), Sought { follow: mask.follows(), only_directory: mask.only_directory() }).map_err(failure)?;
+        let file = self.disk.files.watchable_file(Path::here(&name), Sought { follow: if mask.follows() { Links::Follow } else { Links::Keep }, only_directory: mask.only_directory() }).map_err(failure)?;
         // (ここまでの出来事は、新しい見張りに届けない)
         self.notify.settle(&mut self.disk.files);
         let instance = self.notify.0.get_mut(&id).ok_or_else(|| crate::end::state("inotify の列が無い"))?;

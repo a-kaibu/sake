@@ -1,5 +1,6 @@
 //! 長方形と楕円の縁の線の、決まった形の輪郭。線を太らせる計算を使わずに作る (guest/d2dstroke.golden の frame.* と ring.* の行)。
 
+use sake_geom::FillRule;
 use super::cover::Edges;
 use super::figure::{Contour, Outline, Piece, Point, fitting, ordered, rounded};
 use super::rail::Join;
@@ -49,9 +50,9 @@ pub fn tiles(rect: Edges, width: Real) -> Vec<Edges> {
 /// 長方形の並び `tiles` を塗る輪郭。
 ///
 /// # 契約
-/// - 後: 長方形ごとの、直線だけの閉じた輪郭。`winding` は塗り方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-pub fn paved(tiles: Vec<Edges>, winding: bool) -> Outline {
-    Outline { winding, contours: tiles.into_iter().map(plate).collect(), ..Outline::empty() }
+/// - 後: 長方形ごとの、直線だけの閉じた輪郭。`rule` は塗り方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+pub fn paved(tiles: Vec<Edges>, rule: FillRule) -> Outline {
+    Outline { rule, contours: tiles.into_iter().map(plate).collect(), ..Outline::empty() }
 }
 
 /// 角 `join` の、太さ `width` の線で引いた長方形 `rect` の縁の輪郭。

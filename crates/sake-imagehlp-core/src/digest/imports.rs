@@ -19,9 +19,9 @@ fn readable(image: &Headers<'_>, rva: u32) -> Option<u64> {
 
 /// 位置 `thunk` の列の、終わりの 0 を含む項目の数。終わりが無ければ `None`。
 fn entries(image: &Headers<'_>, mut thunk: u64) -> Option<u64> {
-    let width: u64 = if image.wide { 8 } else { 4 };
+    let width = u64::from(image.pointers.size());
     let mut counted: u64 = 1;
-    while image.word(thunk) != 0 || (image.wide && image.word(thunk.saturating_add(4)) != 0) {
+    while image.word(thunk) != 0 || (image.pointers.is_wide() && image.word(thunk.saturating_add(4)) != 0) {
         thunk = thunk.saturating_add(width);
         counted = counted.saturating_add(1);
         if thunk >= image.bound() {
@@ -47,7 +47,7 @@ pub(super) fn cuts(image: &Headers<'_>) -> Option<Vec<Cut>> {
     if let Some(start) = listed {
         out.push(Cut::wrapping(start, table.size));
     }
-    let width: u64 = if image.wide { 8 } else { 4 };
+    let width = u64::from(image.pointers.size());
     loop {
         if descriptor >= image.bound() {
             return None;
