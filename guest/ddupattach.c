@@ -90,7 +90,9 @@ static void duplicated(DD *dd, const char *name, SURFACE *surface) {
     attached(copy, "copy z", 0x20000);
     attached(copy, "copy level", 0x400000);
     put("shared");
-    first_word(surface, &value);
+    word("wrote", first_word(surface, &value));
+    word("source", first_word(surface, NULL));
+    put(" copy");
     word("read", first_word(copy, NULL));
     put("\r\n");
     word("release", copy->vtbl->release(copy));
