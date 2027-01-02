@@ -145,7 +145,7 @@ fn class_made(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>) -> Result<Op
 /// - 拒む: ANSI にできない文字か、取れないヒープなら `End`
 /// - 後: 置いたブロックの番地 @test(sake::guests dlgownclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, &[u16], bool) -> Result<u32, End>)]
+#[flux_rs::spec(fn(&mut Ctx<User>, &[u16], Encoding) -> Result<u32, End>)]
 fn placed_text(ctx: &mut Ctx<'_, '_, User>, units: &[u16], encoding: Encoding) -> Result<u32, End> {
     let bytes = guestchild::terminated(units, encoding, ctx.core().code_page).map_err(|case| unsupported(API, case))?;
     let size = u32::try_from(bytes.len()).map_err(|_| state("項目の文字列が長すぎる"))?;
