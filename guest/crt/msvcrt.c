@@ -15,6 +15,7 @@ int _fltused = 0;
 
 #include "msvcrt/lock.c"
 #include "msvcrt/heap.c"
+#include "msvcrt/memory.c"
 #include "msvcrt/string.c"
 #include "msvcrt/ctype.c"
 #include "msvcrt/thread.c"
