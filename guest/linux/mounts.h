@@ -298,7 +298,8 @@ static void mounts_sealed(void) {
     number("may write", call3(CALL_FACCESSAT, (word)-100, (word)(MOUNTS_DIRECTORY "/file"), 2));
     number("may read", call3(CALL_FACCESSAT, (word)-100, (word)(MOUNTS_DIRECTORY "/file"), 4));
     mounts_opened("device through bind", MOUNTS_DIRECTORY "/devices/null", 1);
-    number("no device remount", mounts_remount(MOUNTS_DIRECTORY "/devices/null", NO_DEVICE));
+    /* 元の /dev に付いている旗は機械で違い、外せないので、全て付ける。*/
+    number("no device remount", mounts_remount(MOUNTS_DIRECTORY "/devices/null", NO_SUID | NO_DEVICE | NO_EXEC));
     mounts_opened("device without", MOUNTS_DIRECTORY "/devices/null", 1);
     number("writable again", mounts_remount(at, 0));
     mounts_listed(MOUNTS_DIRECTORY);
