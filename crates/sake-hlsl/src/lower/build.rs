@@ -1,5 +1,6 @@
 //! 命令を順に積む。
 
+use crate::lower::flush::marked;
 use sake_num::{Absent, OrAbsent as _};
 use crate::numbers::{short, small};
 use sake_ordered::{BTreeMap, BTreeSet};
@@ -199,9 +200,10 @@ impl Builder {
         }
         let kept = self.saturate || self.exact && op.rounds() && op != Op::DIV;
         if !kept && let Some(made) = self.reformed(op, arguments) {
-            return made;
+            return marked(op, arguments, made);
         }
-        self.direct(op, arguments)
+        let made = self.direct(op, arguments);
+        marked(op, arguments, made)
     }
 
     /// 書かれた `mad`。

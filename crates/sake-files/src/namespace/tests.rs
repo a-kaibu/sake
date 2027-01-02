@@ -79,3 +79,21 @@ proptest! {
         files.audit().unwrap();
     }
 }
+
+proptest! {
+    /// 番号 1 の生まれる前の `pid_for_children` は指すものが無く、生まれた後はその番号。`pid` は変わらない。
+    #[test]
+    fn the_unborn_pid_link_points_nowhere(born in 1_u32..1000) {
+        let mut files = files();
+        files.show_processes(SYSTEM).unwrap();
+        let target = |files: &mut crate::Files<crate::store::InMemory>, name: &[u8]| files.link_target(Path::here(&[b"/proc/self/ns/".as_slice(), name].concat())).map(std::borrow::Cow::into_owned);
+        let first = format!("pid:[{}]", Namespace::initial(Space::Pid).number).into_bytes();
+        files.join_pid_for_children(Process(2), None, SYSTEM).unwrap();
+        prop_assert_eq!(target(&mut files, b"pid_for_children"), Err(Failure::Refused(Refusal::NoEntry)));
+        prop_assert!(reading(b"/proc/self/ns/pid_for_children", &mut files).is_err());
+        files.join_pid_for_children(Process(2), Some(Namespace { space: Space::Pid, number: born }), SYSTEM).unwrap();
+        prop_assert_eq!(target(&mut files, b"pid_for_children"), Ok(format!("pid:[{born}]").into_bytes()));
+        prop_assert_eq!(target(&mut files, b"pid"), Ok(first));
+        files.audit().unwrap();
+    }
+}

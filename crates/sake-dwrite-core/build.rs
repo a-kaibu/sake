@@ -1,4 +1,4 @@
-//! Unicode のデータ (guest/ucd/) から行分割と合成と用字系の表を、測った出力 (guest/) から両端揃えの広がり方の表を `OUT_DIR` に作る。
+//! Unicode のデータ (guest/ucd/) から行分割と合成と用字系の表を、測った出力 (guest/) から両端揃えの広がり方と分析の用字系の表を `OUT_DIR` に作る。
 
 #[path = "build/compositions.rs"]
 mod compositions;
@@ -8,6 +8,8 @@ mod dwfall;
 mod dwfonts;
 #[path = "build/dwgdi.rs"]
 mod dwgdi;
+#[path = "build/dwscripts.rs"]
+mod dwscripts;
 #[path = "build/linebreak.rs"]
 mod linebreak;
 #[path = "build/scripts.rs"]
@@ -56,11 +58,23 @@ fn dwgdi_table(guest: &Path, out: &Path) -> Done {
     write(out, "dwgdi_table.rs", &source)
 }
 
+/// AnalyzeScript の用字系の表 (面ごと・前の字ごとの測った出力から一つ)。
+fn dwscript_table(guest: &Path, out: &Path) -> Done {
+    let mut measured = String::new();
+    for name in ["dwsct0", "dwsct1", "dwsct2", "dwsct3", "dwsct14"] {
+        for context in ["", "a"] {
+            measured.push_str(&read(&guest.join(format!("{name}{context}.golden")))?);
+        }
+    }
+    write(out, "script_table.rs", &dwscripts::generate(&measured)?)
+}
+
 fn main() -> Done {
     let (guest, out) = places()?;
     dwfonts_table(&guest, &out)?;
     dwfall_table(&guest, &out)?;
     dwgdi_table(&guest, &out)?;
+    dwscript_table(&guest, &out)?;
     for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
         let golden = format!("dwjustset.{extension}");
         let stretches = of(&golden, stretch::generate(&read(&guest.join(&golden))?))?;

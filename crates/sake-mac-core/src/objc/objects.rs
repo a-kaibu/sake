@@ -40,6 +40,15 @@ impl Objects {
         self.counts.get(&at).copied()
     }
 
+    /// 参照が無くなって片付けている途中か。
+    ///
+    /// # 契約
+    /// - 後: 最後の `release` の後、`free` まで真 @test(sake-mac-core objc::objects::tests::counts_match_the_model)
+    #[must_use]
+    pub fn dying(&self, at: u64) -> bool {
+        self.dying.contains_key(&at)
+    }
+
     /// 参照を一つ足す。ここで作っていないもの (クラス・定数) と片付けているものは変わらない。
     ///
     /// # 契約

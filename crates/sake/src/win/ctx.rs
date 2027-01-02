@@ -37,6 +37,7 @@ use crate::guest::{PageLen, Va};
 
 mod access;
 mod args;
+mod environment;
 pub use args::{Args, Then, args_of};
 mod handle;
 pub use handle::{Typed, Handle, Requesting, dispatch};
@@ -226,15 +227,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// 自分の DLL の状態を変えるために借りる。
     pub fn dll_mut(&mut self) -> &mut D {
         D::split(self.win, self.lent).0
-    }
-
-    /// プロセスの環境変数で UTF-16 の `units` の `%名前%` を展開する。
-    ///
-    /// # Errors
-    ///
-    /// ExpandEnvironmentStringsA の扱わない文字。
-    pub fn expand_environment(&self, units: &[u16]) -> Result<Vec<u16>, super::step::Halt> {
-        super::kernel32::environ::expand::expanded_units(&self.win.own.kernel32.environment, units, self.win.core.code_page)
     }
 
     /// 呼ぶと Windows が DLL を読み込む動作 `deed` をしたことにする。

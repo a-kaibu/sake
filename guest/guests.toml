@@ -3716,6 +3716,10 @@ name = "benchclick"
 about = "ベンチの台本の駆動のゲスト (`guest/benchclick.c`): `BENCH-WAIT 1 click` と書いてクリックを待つ。 Windows 実機ではクリックする者がいないので golden を持たない。"
 
 [[guest]]
+name = "glloop"
+about = "性能の契約の OpenGL のゲスト (`guest/glloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
+
+[[guest]]
 name = "d3d9loop"
 about = "性能の契約の Direct3D 9 のゲスト (`guest/d3d9loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
@@ -4208,6 +4212,46 @@ name = "procinfo"
 about = "自分のプロセスと機械を調べる関数のゲスト (`guest/procinfo.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "numfmt"
+about = "数と通貨の書式のゲスト (`guest/numfmt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "profnames"
+about = "初期化ファイルの節の名前の一覧のゲスト (`guest/profnames.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64profnames"
+about = "初期化ファイルの節の名前の一覧の x64 のゲスト (`guest/x64profnames.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "x64profilew"
+about = "初期化ファイルの Unicode の関数の x64 のゲスト (`guest/x64profilew.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "x64profile"
+about = "初期化ファイルを読む x64 のゲスト (`guest/x64profile.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "x64profwrite"
+about = "初期化ファイルを書く x64 のゲスト (`guest/x64profwrite.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "profile"
@@ -7848,6 +7892,20 @@ codepage = 1252
 [[guest]]
 name = "x64gdipcap"
 about = "gdipcap.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "gdippadd"
+about = "GDI+ の道へ線・ベジエ・多角形・長方形を足す関数を測るゲスト (`guest/gdippadd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdippadd"
+about = "gdippadd.c の x64 版。"
 golden = true
 exit = 42
 machine = "x64"
@@ -14612,6 +14670,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "dbgpath"
+about = "dbghelp のシンボルを探す道のゲスト (`guest/dbgpath.c`、ripgrep・Firefox・Node.js)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgpath"
+about = "dbgpath の x64 版 (`guest/x64dbgpath.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "dbgstra"
 about = "デバッガの付いていないプロセスの OutputDebugStringAを確かめるゲスト (`guest/dbgstra.c`)。"
 golden = true
@@ -20316,6 +20389,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "services"
+about = "advapi32 のサービス制御の関数のゲスト (`guest/services.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64services"
+about = "guest/services.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -20921,6 +21009,83 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dwscr"
+about = "DirectWrite の文字の分析の、用字系の区切り (IDWriteTextAnalyzer::AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct0"
+about = "DirectWrite の面 0 の字の単独の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct0a"
+about = "DirectWrite の面 0 の字の、a の後の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct1"
+about = "DirectWrite の面 1 の字の単独の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct1a"
+about = "DirectWrite の面 1 の字の、a の後の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct2"
+about = "DirectWrite の面 2 の字の単独の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct2a"
+about = "DirectWrite の面 2 の字の、a の後の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct3"
+about = "DirectWrite の面 3 の字の単独の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct3a"
+about = "DirectWrite の面 3 の字の、a の後の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct14"
+about = "DirectWrite の面 14 の字の単独の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwsct14a"
+about = "DirectWrite の面 14 の字の、a の後の用字系 (AnalyzeScript)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "d3d7halxf"
 about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲスト (`guest/d3d7halxf.c`)。"
 golden = true
@@ -20940,6 +21105,13 @@ golden = true
 [[guest]]
 name = "wicencidx"
 about = "WriteSource のパレットの形式の源"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgray"
+about = "WriteSource の灰色の源"
 golden = true
 exit = 42
 codepage = 1252

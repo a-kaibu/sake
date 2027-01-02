@@ -72,7 +72,10 @@ fn module(state: &mut impl Debugging, process: Handle, address: LargeInteger) ->
     let (at, base, search) = match locate(state, process, address)? {
         Located::Unopened => return Ok(Err(WinError::INVALID_HANDLE)),
         Located::Nowhere => return Ok(Err(WinError::MOD_NOT_FOUND)),
-        Located::Module { at, base, search } => (at, base, search),
+        Located::Module { at, base, search } => {
+            // ファイル名の形 (WTF-8) にして、シンボルのファイルを探す。
+            (at, base, sake_text::Wtf8::from_units(&search).as_bytes().to_vec())
+        }
     };
     let image = Loaded::at(&mut guest(state), base)?;
     exports_only(state, image, &search)?;

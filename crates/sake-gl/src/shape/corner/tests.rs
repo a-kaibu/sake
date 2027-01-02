@@ -11,7 +11,7 @@ fn at(x: f32, y: f32) -> Corner {
 fn polygons_are_cut_by_the_view() {
     let whole = [at(-0.5, -0.5), at(0.5, -0.5), at(0.0, 0.5)];
     let same = cut(&whole);
-    assert_eq!((same.corners, same.crossings, same.changed), (whole.to_vec(), 0, false));
+    assert_eq!((same.corners.as_slice(), same.crossings, same.changed), (whole.as_slice(), 0, false));
     let some = cut(&[at(0.0, 0.0), at(2.0, 0.0), at(0.0, 0.5)]);
     assert_eq!(some.corners.iter().map(|corner| (corner.clip[0], corner.clip[1], corner.color[0], corner.edge)).collect::<Vec<_>>(), [(0.0, 0.0, 0.0, false), (1.0, 0.0, 1.0, true), (1.0, 0.25, 1.0, false), (0.0, 0.5, 0.0, false)]);
     assert_eq!((some.crossings, some.changed), (2, true));

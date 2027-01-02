@@ -49,6 +49,7 @@ use self::exception::{Exception, recorded, signal};
 use self::thread_area::{get_thread_area, set_thread_area};
 /// シグナルの枠。
 mod frame;
+pub(super) use self::frame::info as information;
 
 /// sigreturn の番号。
 const SIGRETURN: u32 = 119;

@@ -9,7 +9,7 @@ use sake_files::{Ownership, Kind, Path, Replace, Special};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use crate::calls::stat::NO_FOLLOW;
-use crate::calls::{Address, Service};
+use crate::calls::{Address, Name, Service};
 use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
@@ -23,21 +23,24 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 知らない旗なら EINVAL、名前と権限が許さなければその理由
     /// - 後: 二つの名前が同じものを指す @test(files_match_linux)
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断る
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, Address, u32) -> Result<u64, Failure>)]
-    pub(super) fn link(&mut self, from: u32, old: Address, to: u32, new: Address, flags: u32) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Name, u32, Name, u32) -> Result<u64, Failure>)]
+    pub(in crate::calls) fn link(&mut self, from: u32, old: Name, to: u32, new: Name, flags: u32) -> Result<u64, Failure> {
         if flags & !(AT_FOLLOW | AT_EMPTY_PATH) != 0 {
             return Err(Errno::Invalid.into());
         }
-        let old = self.name_or_empty(old, flags)?;
+        let old = match old {
+            Name::Guest(at) => self.name_or_empty(at, flags)?,
+            Name::Copied(name) => name,
+        };
         // (空の名前は記述子そのもので、今のディレクトリなら `.` と同じ)
         let held = old.is_empty() && flags & AT_EMPTY_PATH != 0;
         if held && from != AT_CURRENT {
-            let new = self.name_at(new)?;
+            let new = self.fetched_name(new)?;
             return done(self.disk.files.link_open(from.cast_signed(), Path { from: start(to), name: &new }));
         }
         let links = if flags & AT_FOLLOW == 0 { Links::Keep } else { Links::Follow };
         let source = Path { from: start(from), name: if held { b"." } else { &old } };
-        let new = match self.name_at(new) {
+        let new = match self.fetched_name(new) {
             Ok(new) => new,
             // (Linux は、元の名前をたどった後で、読めない名前を断る)
             Err(refused) => return self.disk.files.stat(source, links).map_err(failure).and(Err(refused)),
@@ -51,12 +54,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 知らない旗なら EINVAL、名前と権限と種類が許さなければその理由
     /// - 後: 名前は無い @test(files_match_linux)
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u64, Failure>)]
-    pub(super) fn remove(&mut self, from: u32, name: Address, flags: u32) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Name, u32) -> Result<u64, Failure>)]
+    pub(in crate::calls) fn remove(&mut self, from: u32, name: Name, flags: u32) -> Result<u64, Failure> {
         if flags & !AT_REMOVE_DIRECTORY != 0 {
             return Err(Errno::Invalid.into());
         }
-        let name = self.name_at(name)?;
+        let name = self.fetched_name(name)?;
         let path = Path { from: start(from), name: &name };
         done(if flags == 0 { self.disk.files.unlink(path) } else { self.disk.files.remove_directory(path) })
     }
@@ -125,8 +128,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 知らない旗か並べられない旗なら EINVAL、名前と権限と種類が許さなければその理由。入れ替えと覆いは扱わない使い方
     /// - 後: 元の名前は無く、行き先の名前が同じものを指す @test(files_match_linux)
     /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, Address, u32) -> Result<u64, Failure>)]
-    pub(super) fn rename(&mut self, from: u32, old: Address, to: u32, new: Address, flags: u32) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, u32, Name, u32, Name, u32) -> Result<u64, Failure>)]
+    pub(in crate::calls) fn rename(&mut self, from: u32, old: Name, to: u32, new: Name, flags: u32) -> Result<u64, Failure> {
         let replace = match flags {
             0 => Replace::Over,
             1 => Replace::Never,
@@ -134,9 +137,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             2 | 4 | 5 => return Err(Failure::Unsupported(Case::ExchangingRename)),
             _ => return Err(Errno::Invalid.into()),
         };
-        let old = self.name_at(old)?;
+        let old = self.fetched_name(old)?;
         let source = Path { from: start(from), name: &old };
-        let new = match self.name_at(new) {
+        let new = match self.fetched_name(new) {
             Ok(new) => new,
             // (Linux は、元の名前の親までたどった後で、読めない名前を断る)
             Err(refused) => return self.disk.files.reaches(source).map_err(failure).and(Err(refused)),
@@ -150,9 +153,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 名前と権限が許さなければその理由
     /// - 後: 空のディレクトリ @test(files_match_linux)
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32) -> Result<u64, Failure>)]
-    pub(super) fn make_directory(&mut self, from: u32, name: Address, permissions: u32) -> Result<u64, Failure> {
-        let name = self.name_at(name)?;
+    #[flux_rs::spec(fn(&mut Self, u32, Name, u32) -> Result<u64, Failure>)]
+    pub(in crate::calls) fn make_directory(&mut self, from: u32, name: Name, permissions: u32) -> Result<u64, Failure> {
+        let name = self.fetched_name(name)?;
         done(self.disk.files.make_directory(Path { from: start(from), name: &name }, low_half(permissions)))
     }
 
@@ -184,14 +187,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 名前と権限が許さなければその理由
     /// - 後: `to` を指すシンボリックリンク @test(files_match_linux)
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    #[flux_rs::spec(fn(&mut Self, Address, u32, Address) -> Result<u64, Failure>)]
-    pub(super) fn make_link(&mut self, to: Address, from: u32, name: Address) -> Result<u64, Failure> {
-        let to = self.name_at(to)?;
+    #[flux_rs::spec(fn(&mut Self, Name, u32, Name) -> Result<u64, Failure>)]
+    pub(in crate::calls) fn make_link(&mut self, to: Name, from: u32, name: Name) -> Result<u64, Failure> {
+        let to = self.fetched_name(to)?;
         // (Linux は、指す名前を読むときに空の名前を断る。置く所の名前は、まだ読んでいない)
         if to.is_empty() {
             return Err(Errno::NoEntry.into());
         }
-        let name = self.name_at(name)?;
+        let name = self.fetched_name(name)?;
         done(self.disk.files.make_link(&to, Path { from: start(from), name: &name }))
     }
 

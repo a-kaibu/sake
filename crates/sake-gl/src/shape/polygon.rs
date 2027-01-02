@@ -9,7 +9,7 @@ use crate::frame::{Bounds, indexed};
 use crate::names::{Face, HintMode, HintTarget, PolygonMode, Winding};
 use crate::number::{wide, word};
 use crate::shape::camera::Vertex;
-use crate::shape::corner::{Corner, area, cut, zip};
+use crate::shape::corner::{Corner, Corners, area, cut, zip};
 use crate::shape::fill::{Lift, Post, Sheet, Slant, Tilt, triangle};
 use crate::shape::grid::Window;
 use crate::shape::painter::Painter;
@@ -36,8 +36,8 @@ impl Painter<'_> {
     /// # 契約
     /// - 拒む: GL_CULL_FACE が描かない面と、目の後ろに角があって何も残らない多角形は `None`
     /// - 後: 裏なら、あれば裏の色 @test(sake-gl shape::tests::polygons_know_their_face)
-    fn faced(&self, vertices: &[Vertex]) -> Option<(Vec<Corner>, bool)> {
-        let corners: Vec<Corner> = vertices.iter().map(|vertex| vertex.corner).collect();
+    fn faced(&self, vertices: &[Vertex]) -> Option<(Corners, bool)> {
+        let corners: Corners = vertices.iter().map(|vertex| vertex.corner).collect();
         let behind = corners.iter().any(|corner| {
             let [_, _, _, w] = corner.clip;
             w <= 0.0
@@ -140,6 +140,6 @@ impl Painter<'_> {
 ///
 /// # 契約
 /// - 後: 色の他は同じ角 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
-fn scaled(corners: &[Corner], scales: [f32; 4]) -> Vec<Corner> {
+fn scaled(corners: &[Corner], scales: [f32; 4]) -> Corners {
     corners.iter().map(|corner| Corner { color: zip(corner.color, scales, |color, scale| color * scale), ..*corner }).collect()
 }

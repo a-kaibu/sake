@@ -5,11 +5,14 @@
 
 mod calls;
 mod code;
+mod properties;
+mod reflect;
 
 use crate::libsystem::PAGE;
 use data::data;
 
 pub use calls::{CLASS, Call, Named, Returns, Root};
+pub use reflect::Reflect;
 pub(crate) use code::Code;
 
 /// クラスの構造体の大きさ。
@@ -163,6 +166,9 @@ pub fn library(base: u64) -> Library {
         (b"_OBJC_METACLASS_$_NSObject", place(META)),
     ];
     symbols.extend(taken);
+    let [copy, mutable_copy] = [Named::CopyWithZone, Named::MutableCopyWithZone].map(|named| code.send(Call::SendNamed(named), Some(Returns::Registers)));
+    symbols.extend(properties::functions(&mut code, properties::Sends { retain, release, autorelease, copy, mutable_copy }));
+    symbols.extend(reflect::functions(&mut code));
     let methods = vec![
         (Named::Init.name(), method_init),
         (b"class".as_slice(), method_class),
