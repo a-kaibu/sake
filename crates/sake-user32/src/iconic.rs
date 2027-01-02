@@ -13,7 +13,6 @@ mod asks;
 #[cfg(test)]
 mod tests;
 
-use sake_user32_core::answered::Expect;
 use sake_user32_core::showwindow::{SW_SHOW, SW_MINIMIZE, SW_SHOWMINNOACTIVE, SW_RESTORE};
 use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
@@ -31,7 +30,7 @@ use crate::frame::{WS_CLIPCHILDREN, captioned};
 use crate::input::api::{OTHER_APP_WINDOW, WAS_VISIBLE, WM_ERASEBKGND, WM_NCPAINT};
 use crate::input::{self, Focused, OTHER_APP_THREAD, Place, WM_ACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps};
 use crate::place::WM_NCCALCSIZE;
-use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos, Expect};
 use crate::{Hwnd, Rect, User};
 use asks::iconizing;
 use sake_user32_core::iconic::operations::{CloseWindow, OpenIcon};

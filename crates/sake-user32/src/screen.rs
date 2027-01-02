@@ -3,7 +3,6 @@
 //! Windows の quartz は、映す先のウィンドウの子として、自分のスレッドに枠の無いウィンドウを作り、再生する間そこへ絵を
 //! 描く。壊すときに親の活性とフォーカスが一度映すウィンドウへ移って戻る (Windows 実機 guest/mcivideo.golden)。
 
-use sake_user32_core::answered::Expect;
 use crate::seq::Words;
 use std::rc::Rc;
 
@@ -19,7 +18,7 @@ use sake::win::{Reply, state};
 use super::control::SystemClass;
 use super::dialog::{Shape, insert};
 use super::input::{SWP_ZORDER, SWP_ZORDER_CHANGED, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos, Expect};
 use super::child::{self, Drawing, Spot};
 use super::{Family, Hwnd, Role, User};
 

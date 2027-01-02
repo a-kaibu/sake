@@ -7,7 +7,6 @@
 //! - TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
 //! - TCM_ADJUSTRECT は、左右と下を 4、上を見出しの行の高さ (tmHeight + 9) だけ縮める。
 
-use sake_user32_core::answered::Expect;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -31,7 +30,7 @@ use super::super::control::WM_SETFONT;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
+use super::super::seq::{self, Check, Done, Effect, Param, Send, Step, Expect};
 use super::super::derived::restyle;
 use super::super::derived::paint::{self as derived_paint, Stage};
 use super::super::defproc::WM_ERASEBKGND;

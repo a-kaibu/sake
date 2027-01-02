@@ -9,7 +9,6 @@
 //! - LVN_INSERTITEM の欄は番号だけ。状態を持たせて足すと、CHANGING と CHANGED を INSERTITEM の前に送る。
 //! - LVM_DELETEALLITEMS と破棄は LVN_DELETEALLITEMS を送り、親が 0 を返せば終わりの項目から順に LVN_DELETEITEM を送る。
 
-use sake_user32_core::answered::Expect;
 use sake_user32_core::listview::column::{LVS_EDITLABELS, LVS_NOCOLUMNHEADER, LVS_SHAREIMAGELISTS, without_options};
 use crate::api::WS_VISIBLE;
 use crate::defproc::{WM_ERASEBKGND, WM_NCPAINT};
@@ -34,7 +33,7 @@ use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM
 use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, NFR_ANSI, WM_NOTIFY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, def_window_proc_w, WM_SHOWWINDOW};
-use super::super::seq::{self, Check, Effect, Param, Send, Step};
+use super::super::seq::{self, Check, Effect, Param, Send, Step, Expect};
 use super::{Inherited, Holder, application, holder};
 
 mod header;

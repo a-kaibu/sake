@@ -2,7 +2,7 @@
 
 use sake_gdi32::Hgdi;
 use sake_save::Save;
-use sake_user32_core::answered::Expect;
+pub use sake_user32_core::answered::Expect;
 
 use super::outgoing::Words;
 use super::param::Param;

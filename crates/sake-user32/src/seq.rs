@@ -25,7 +25,7 @@ mod param;
 mod place;
 pub(crate) mod step;
 
-pub use check::{Check, Send};
+pub use check::{Check, Expect, Send};
 pub use outgoing::Words;
 pub(crate) use returned::returned;
 use finish::finish;

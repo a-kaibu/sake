@@ -8,7 +8,6 @@
 //! 変える (Windows 実機: guest/input.golden)。
 
 pub use sake_user32_core::dispatching::WM_PAINT;
-use sake_user32_core::answered::Expect;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::cases::User32Case;
@@ -27,7 +26,7 @@ pub use out::Out;
 use super::hit::{Fate, Hit};
 use super::input::raw::Raw;
 use super::input::{Kind, Queued, point_lparam};
-use super::seq::{self, Check, Done, Param, Send, Step};
+use super::seq::{self, Check, Done, Param, Send, Step, Expect};
 use sake_user32_core::changes::{MessageRange, QS_PAINT, covered};
 use super::queue::Last;
 use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};

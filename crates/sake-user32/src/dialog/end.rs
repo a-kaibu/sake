@@ -1,6 +1,5 @@
 //! ダイアログを終える EndDialog の送りの列の運び方と、そのダイアログの状態。処理は [`sake_user32_core::dialog::end`]。
 
-use sake_user32_core::answered::Expect;
 use sake::win::step::MessageAnswer;
 use crate::defproc::WM_ERASEBKGND;
 use crate::input::WM_NCACTIVATE;
@@ -20,7 +19,7 @@ use sake_user32_core::windows::Windows;
 
 use crate::cases::User32Case;
 use crate::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use crate::seq::{Check, Done, Effect, Param, Send, Step, WindowPos, Words};
+use crate::seq::{Check, Done, Effect, Param, Send, Step, WindowPos, Words, Expect};
 use crate::{Hwnd, User};
 use sake_user32_core::dialog::state::Mode;
 use super::{Modal, modal, modal_mut};

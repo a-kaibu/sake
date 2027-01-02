@@ -17,7 +17,6 @@
 //!   エラーを 0 にする (guest/wizmemo.ja-golden)。
 //! - フォーカスが移ると、どちらのボタンも消去を求めずに全体を描き直す。
 
-use sake_user32_core::answered::Expect;
 use sake_user32_core::extents::{negated, wide_room};
 use sake_geom::{Point, Size};
 use sake_save::Save;
@@ -34,7 +33,7 @@ use sake::win::kernel32::codepage;
 use sake::win::{Reply, state};
 use super::super::control::look::{FOCUS_INSET, Slack, middle, nested};
 use super::super::defproc::{PRF_CLIENT, WM_CTLCOLORBTN, WM_CTLCOLORSTATIC, WM_ERASEBKGND, WM_NOTIFY, WM_PRINTCLIENT};
-use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
+use super::super::seq::{self, Check, Done, Effect, Param, Send, Step, Expect};
 use super::super::syscolor::{Color, rgb};
 use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
 use super::super::{Family, Hwnd, Role, Window, needs};

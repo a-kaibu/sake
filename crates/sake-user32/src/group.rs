@@ -11,7 +11,6 @@
 //!   並びが整っているので form への WM_WINDOWPOSCHANGING だけで、最後のエラーも変えない。
 //! - 活性でないものを SetWindowPos で前へ出すと、前へ出す WM_WINDOWPOSCHANGING の列の後に、上の活性の移りの列を送る。
 
-use sake_user32_core::answered::Expect;
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
@@ -22,7 +21,7 @@ use sake::win::Reply;
 use super::defproc::WM_ERASEBKGND;
 use super::input::api::{OTHER_APP_WINDOW, own_window};
 use super::input::{SWP_ZORDER, WM_ACTIVATE, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos, Expect};
 use super::Hwnd;
 
 /// WM_NCPAINT。

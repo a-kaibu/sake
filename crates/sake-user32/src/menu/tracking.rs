@@ -8,7 +8,6 @@
 //!
 //! ポップアップの絵はまだ Windows と同じ画素で描けないので、[`PopupMenus::Undrawn`] の実行でだけ開く。
 
-use sake_user32_core::answered::Expect;
 use crate::seq::Words;
 use sake_user32_core::insets::placed;
 use std::collections::VecDeque;
@@ -35,7 +34,7 @@ use sake_user32_core::dialog::modal::WM_ENTERIDLE;
 use crate::dialog::{Shape, insert};
 use crate::msg::Dispatcher;
 use crate::retrieve::{How, Out, Retrieve, retrieve_with};
-use crate::seq::{self, Done, Send, Step};
+use crate::seq::{self, Done, Send, Step, Expect};
 use crate::{Family, Filter, Hwnd, Message, Role, Target, TickCount, User, WM_QUIT};
 
 /// メニューの行の追跡を始める呼び出し。

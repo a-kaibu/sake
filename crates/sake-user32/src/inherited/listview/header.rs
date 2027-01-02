@@ -3,7 +3,6 @@
 //! Windows 実機 (guest/dlglist.golden): 見出しは一覧の子で、LVS_NOCOLUMNHEADER の一覧にもある。列の幅を替えると、一覧は
 //! 親へ見出しからの HDN_ITEMCHANGINGW と HDN_ITEMCHANGEDW を WM_NOTIFY で送る。
 
-use sake_user32_core::answered::Expect;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
@@ -24,7 +23,7 @@ use sake_gdi32::Hgdi;
 use sake_user32_core::listview::cut;
 use sake_user32_core::listview::face;
 use sake_user32_core::listview::rows::Column;
-use crate::seq::{Effect, Param, Send, Step};
+use crate::seq::{Effect, Param, Send, Step, Expect};
 use sake_user32_core::listview::layout;
 use crate::User;
 use crate::cases::User32Case;

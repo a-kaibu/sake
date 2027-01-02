@@ -1,6 +1,5 @@
 //! 画面に出した一覧の描画: 背景を塗り、親に NM_CUSTOMDRAW を送る (Windows 実機 guest/listshow.golden)。
 
-use sake_user32_core::answered::Expect;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
@@ -17,7 +16,7 @@ use super::{API, Inherited, notify, state::state_of};
 use crate::User;
 use crate::cases::User32Case;
 use crate::needs;
-use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
+use crate::seq::{self, Check, Done, Effect, Param, Send, Step, Expect};
 use crate::syscolor::{Color, rgb};
 
 /// 一覧の WM_ERASEBKGND: DC `dc` のクライアントを COLOR_WINDOW で塗って TRUE。

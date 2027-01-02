@@ -1,6 +1,5 @@
 //! ウィンドウを活性・非活性にするときに送る段。
 
-use sake_user32_core::answered::Expect;
 use sake_user32_core::control::calc::size_word;
 use sake_user32_core::shapes::xywh;
 use crate::seq::Words;
@@ -8,7 +7,7 @@ use super::api::OTHER_APP_WINDOW;
 use super::{point_lparam, OTHER_APP_THREAD, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use sake::end::End;
 use sake::win::state;
-use crate::seq::{Check, Effect, Param, Send, Step, WindowPos};
+use crate::seq::{Check, Effect, Param, Send, Step, WindowPos, Expect};
 use crate::api::{WM_MOVE, WM_SIZE};
 use crate::defproc::SIZE_RESTORED;
 use crate::{Hwnd, Point, Rect, User};
