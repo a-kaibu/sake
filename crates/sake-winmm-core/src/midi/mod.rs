@@ -9,6 +9,7 @@ pub mod caps;
 pub mod cases;
 pub mod headers;
 pub mod message;
+pub mod query;
 #[cfg(test)]
 mod tests;
 

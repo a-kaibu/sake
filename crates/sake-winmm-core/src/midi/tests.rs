@@ -48,6 +48,17 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
 
     #[test]
+    fn prop_a_set_level_is_the_level_kept(level: u32, synth: bool, handle in 1_u32..10) {
+        let route = if synth { Route::Device } else { Route::Mapper };
+        let mut ports = Ports { open: Some(Port { handle, route, notify: Notify::Nothing, running: None }), ..Ports::default() };
+        let kept = ports.set_volume(route, level);
+        prop_assert_eq!(ports.volume(route), kept);
+        prop_assert_eq!(kept & 0xFFFF, level & 0xFFFF);
+        prop_assert!(ports.port(handle).is_some());
+        prop_assert!(ports.port(handle.wrapping_add(1)).is_none());
+    }
+
+    #[test]
     fn prop_the_message_starts_with_a_status(words in proptest::collection::vec(any::<u32>(), 1..8)) {
         let mut running = None;
         for word in words {

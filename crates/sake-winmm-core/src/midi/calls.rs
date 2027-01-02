@@ -4,14 +4,13 @@ use kome::Instant;
 use sake_core::end::Broken;
 use sake_host::{Sound, SoundStream};
 use sake_save::Save;
-use sake_winapi::args::{DataLength, DeviceNumber, Flags, Handle, Hwnd};
-use sake_winapi::encoding::Encoding;
+use sake_winapi::args::{DeviceNumber, Flags, Handle, Hwnd};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::SizeT;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step, refuse_fault};
 
 use super::cases::MidiCase;
-use super::{ALLOCATED, BADDEVICEID, INVALFLAG, INVALHANDLE, INVALPARAM, MOM_CLOSE, MOM_OPEN, NODRIVER, NOERROR, NOTSUPPORTED, Notify, Port, Ports, Route, caps, message};
+use super::{ALLOCATED, BADDEVICEID, INVALFLAG, INVALHANDLE, INVALPARAM, MOM_CLOSE, MOM_OPEN, NOERROR, Notify, Port, Ports, Route, message};
 use crate::flags::{CallbackKind, callback_kind};
 use crate::wave::effects::Notice;
 
@@ -101,7 +100,7 @@ pub(super) const fn sent(port: Port, at: Instant, bytes: Vec<u8>) -> Sound {
 }
 
 /// 装置の音量の知らせ。
-const fn gain(port: Port, volume: u32) -> Sound {
+pub(super) const fn gain(port: Port, volume: u32) -> Sound {
     let [a, b, c, d] = volume.to_le_bytes();
     Sound::Gain { stream: SoundStream(port.handle), left: u16::from_le_bytes([a, b]), right: u16::from_le_bytes([c, d]) }
 }
@@ -188,89 +187,6 @@ fn reset(state: Midi<'_>, (handle,): (Handle,)) -> Result<Step<Wanting, Waiting>
     Ok(delivering(sounds, None, NOERROR))
 }
 
-/// 音量の関数の指す先。開いた装置でない値は、NULL なら MMSYSERR_NODRIVER、他は MMSYSERR_BADDEVICEID。
-fn volume_route(ports: &Ports, handle: Handle) -> Result<Port, u32> {
-    ports.port(handle.0).ok_or(if handle.0 == 0 { NODRIVER } else { BADDEVICEID })
-}
-
-fn get_volume(mut state: Midi<'_>, (handle, out): (Handle, Va)) -> Result<Step<Wanting, Waiting>, Halt> {
-    let port = match volume_route(state.ports, handle) {
-        Ok(port) => port,
-        Err(code) => return Ok(done(code)),
-    };
-    if out.get() == 0 {
-        return Ok(done(INVALPARAM));
-    }
-    store(&mut state.guest, out, state.ports.volume(port.route), MidiCase::UnwritableMidiResult)?;
-    Ok(done(NOERROR))
-}
-
-fn set_volume(state: Midi<'_>, (handle, Flags(volume)): (Handle, Flags)) -> Result<Step<Wanting, Waiting>, Halt> {
-    let port = match volume_route(state.ports, handle) {
-        Ok(port) => port,
-        Err(code) => return Ok(done(code)),
-    };
-    let level = state.ports.set_volume(port.route, volume);
-    Ok(delivering(vec![gain(port, level)], None, NOERROR))
-}
-
-fn get_id(mut state: Midi<'_>, (handle, out): (Handle, Va)) -> Result<Step<Wanting, Waiting>, Halt> {
-    let Some(port) = state.ports.port(handle.0) else { return Ok(done(INVALHANDLE)) };
-    if out.get() == 0 {
-        return Ok(done(INVALPARAM));
-    }
-    store(&mut state.guest, out, port.route.id(), MidiCase::UnwritableMidiResult)?;
-    Ok(done(NOERROR))
-}
-
-fn driver_message(state: Midi<'_>, (handle, Flags(message), _, _): (Handle, Flags, SizeT, SizeT)) -> Result<Step<Wanting, Waiting>, Halt> {
-    if state.ports.port(handle.0).is_none() {
-        return Err(Halt::Refused(MidiCase::ClosedHandleMessage.into()));
-    }
-    // ドライバー独自の知らせ (DRV_USER より上) は、合成器が受けない。
-    if message < 0x4000 {
-        return Err(Halt::Refused(MidiCase::OtherDriverMessage.into()));
-    }
-    Ok(done(NOTSUPPORTED))
-}
-
-fn count(state: &Midi<'_>) -> u32 {
-    u32::from(state.sounds)
-}
-
-fn num_devs(state: Midi<'_>, (): ()) -> Result<Step<Wanting, Waiting>, Halt> {
-    Ok(done(count(&state)))
-}
-
-/// `midiOutGetDevCapsA`・`W` の引数。
-pub type CapsArgs = (DeviceNumber, Va, DataLength);
-
-fn dev_caps(mut state: Midi<'_>, (device, out, size): CapsArgs, encoding: Encoding) -> Result<Step<Wanting, Waiting>, Halt> {
-    if out.get() == 0 {
-        return Ok(done(INVALPARAM));
-    }
-    let Some(route) = Route::of(device.0).filter(|_| state.sounds) else {
-        if state.ports.port(device.0).is_some() {
-            return Err(Halt::Refused(MidiCase::DeviceNumberAsHandle.into()));
-        }
-        return Ok(done(BADDEVICEID));
-    };
-    let bytes = caps::bytes(route, encoding);
-    let length = bytes.len().min(sake_num::host_len(size.0));
-    if let Some(head) = bytes.get(..length).filter(|head| !head.is_empty()) {
-        refuse_fault(state.guest.write(out, head), MidiCase::UnwritableMidiCaps)?;
-    }
-    Ok(done(NOERROR))
-}
-
-fn caps_a(state: Midi<'_>, args: CapsArgs) -> Result<Step<Wanting, Waiting>, Halt> {
-    dev_caps(state, args, Encoding::Ansi)
-}
-
-fn caps_w(state: Midi<'_>, args: CapsArgs) -> Result<Step<Wanting, Waiting>, Halt> {
-    dev_caps(state, args, Encoding::Wide)
-}
-
 /// `midiOut` の関数の処理の型。
 macro_rules! midi {
     ($(#[$doc:meta])* $name:ident, $args:ty, $start:path) => {
@@ -296,18 +212,6 @@ macro_rules! midi {
 pub(super) use midi;
 
 midi!(
-    /// `midiOutGetNumDevs`。
-    GetNumDevs, (), num_devs
-);
-midi!(
-    /// `midiOutGetDevCapsA`。
-    GetDevCapsA, CapsArgs, caps_a
-);
-midi!(
-    /// `midiOutGetDevCapsW`。
-    GetDevCapsW, CapsArgs, caps_w
-);
-midi!(
     /// `midiOutOpen`。
     Open, OpenArgs, open
 );
@@ -322,20 +226,4 @@ midi!(
 midi!(
     /// `midiOutReset`。
     Reset, (Handle,), reset
-);
-midi!(
-    /// `midiOutGetVolume`。
-    GetVolume, (Handle, Va), get_volume
-);
-midi!(
-    /// `midiOutSetVolume`。
-    SetVolume, (Handle, Flags), set_volume
-);
-midi!(
-    /// `midiOutGetID`。
-    GetId, (Handle, Va), get_id
-);
-midi!(
-    /// `midiOutMessage`。
-    Message, (Handle, Flags, SizeT, SizeT), driver_message
 );

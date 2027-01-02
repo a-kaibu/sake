@@ -45,29 +45,29 @@ fn set_flags(guest: &mut Guest<'_>, at: Va, flags: u32) -> Result<(), Halt> {
 /// ヘッダの関数の引数。
 pub type HeaderArgs = (Handle, Va, DataLength);
 
-fn prepare(mut state: Midi<'_>, (handle, at, size): HeaderArgs) -> Result<Step<Wanting, Waiting>, Halt> {
+/// 開いている装置のヘッダの dwFlags を `change` の値にする。`change` の拒む値は、その番号を答える。
+fn marked(mut state: Midi<'_>, (handle, at, size): HeaderArgs, change: fn(u32) -> Result<u32, u32>) -> Result<Step<Wanting, Waiting>, Halt> {
     if state.ports.port(handle.0).is_none() {
         return Ok(done(INVALHANDLE));
     }
     let Some(found) = header(&mut state.guest, at, size)? else { return Ok(done(INVALPARAM)) };
-    if found.flags & !(DONE | PREPARED) != 0 {
-        return Ok(done(INVALPARAM));
+    match change(found.flags) {
+        Ok(flags) => {
+            if flags != found.flags {
+                set_flags(&mut state.guest, at, flags)?;
+            }
+            Ok(done(NOERROR))
+        }
+        Err(code) => Ok(done(code)),
     }
-    if found.flags & PREPARED == 0 {
-        set_flags(&mut state.guest, at, found.flags | PREPARED)?;
-    }
-    Ok(done(NOERROR))
 }
 
-fn unprepare(mut state: Midi<'_>, (handle, at, size): HeaderArgs) -> Result<Step<Wanting, Waiting>, Halt> {
-    if state.ports.port(handle.0).is_none() {
-        return Ok(done(INVALHANDLE));
-    }
-    let Some(found) = header(&mut state.guest, at, size)? else { return Ok(done(INVALPARAM)) };
-    if found.flags & PREPARED != 0 {
-        set_flags(&mut state.guest, at, found.flags & !PREPARED)?;
-    }
-    Ok(done(NOERROR))
+fn prepare(state: Midi<'_>, args: HeaderArgs) -> Result<Step<Wanting, Waiting>, Halt> {
+    marked(state, args, |flags| if flags & !(DONE | PREPARED) == 0 { Ok(flags | PREPARED) } else { Err(INVALPARAM) })
+}
+
+fn unprepare(state: Midi<'_>, args: HeaderArgs) -> Result<Step<Wanting, Waiting>, Halt> {
+    marked(state, args, |flags| Ok(flags & !PREPARED))
 }
 
 fn long(mut state: Midi<'_>, (handle, at, size): HeaderArgs) -> Result<Step<Wanting, Waiting>, Halt> {
