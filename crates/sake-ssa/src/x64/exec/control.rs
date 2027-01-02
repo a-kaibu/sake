@@ -59,7 +59,7 @@ impl Exec<'_> {
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
             | Op::BitScan { .. }
-            | Op::Popcnt { .. }
+            | Op::Bits(..)
             | Op::Bswap { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }

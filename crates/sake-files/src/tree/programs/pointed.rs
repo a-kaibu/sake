@@ -1,8 +1,7 @@
 //! 指す先の文字列と、隠し。
 
-use crate::{Answer, Failure, Identity, Rules};
+use crate::{Answer, Failure};
 use crate::descriptors::Unnamed;
-use crate::name::{Part, parts, Step};
 use crate::processes::Process;
 use crate::program::Program;
 use crate::shown::{outside_number, pipe_number};
@@ -39,6 +38,7 @@ impl Tree {
     pub(crate) fn pointed(&self, magic: Magic) -> Answer<Vec<u8>> {
         match magic {
             Magic::Current => Ok(self.process.name()),
+            Magic::CurrentThread => Ok([self.process.name(), b"/task/".to_vec(), Process(self.thread).name()].concat()),
             Magic::Program(process) => self.program_path(process),
             Magic::Place(process) => {
                 let place = self.place(process)?;
@@ -78,30 +78,4 @@ impl Tree {
         }
     }
 
-    /// `/proc` からプロセス `process` を除く。
-    pub(crate) fn hide(&mut self, rules: &Rules, process: Process) -> Answer<()> {
-        let absent = Failure::Broken("/proc に見せていないプロセス");
-        let name = |text: &[u8]| match parts(rules, text)?.pop() {
-            Some(Step { part: Part::Named(name), .. }) => Ok(name),
-            Some(_) | None => Err(absent),
-        };
-        let (shown, number) = (name(b"proc")?, name(&process.name())?);
-        self.fill_descriptors(rules, process, Identity { user: 0, group: 0 }, &[])?;
-        self.drop_descriptors(process);
-        let files = [name(b"fd")?, name(b"exe")?, name(b"cwd")?, name(b"root")?, name(b"cmdline")?, name(b"stat")?, name(b"mounts")?, name(b"mountinfo")?, name(b"comm")?, name(b"environ")?, name(b"status")?, name(b"maps")?, name(b"uid_map")?, name(b"gid_map")?, name(b"setgroups")?];
-        let all = self.directory(Tree::ROOT)?.entry(&shown).ok_or(absent)?;
-        let own = self.directory(all)?.entry(&number).ok_or(absent)?;
-        for file in &files {
-            self.unname(own, file, rules.reading)?;
-        }
-        self.drop_namespaces(rules, own)?;
-        let network = name(b"net")?;
-        let listed = self.directory(own)?.entry(&network).ok_or(absent)?;
-        for file in &[name(b"tcp")?, name(b"udp")?, name(b"raw")?, name(b"unix")?, name(b"route")?, name(b"dev")?] {
-            self.unname(listed, file, rules.reading)?;
-        }
-        self.unname(own, &network, rules.reading)?;
-        self.unname(all, &number, rules.reading)?;
-        Ok(())
-    }
 }

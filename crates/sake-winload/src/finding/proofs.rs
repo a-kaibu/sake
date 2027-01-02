@@ -1,10 +1,8 @@
 //! GetModuleHandleExW の旗と名前の答え (`ex_request`) の、全ての 32 ビットの値についての性質。Windows 実機との照合は
 //! guest/modex.c の縦断試験。
 
-use crate::library::Counting;
-use crate::library::ExRequest;
-use crate::library::Sought;
-use crate::library::ex_request;
+use super::ex::{ExRequest, Sought, ex_request};
+use crate::modules::Counting;
 
 /// 8 より大きい旗だけを測っていないとし、旗 3・7・8 と、アドレスで引く旗の NULL だけを断る。引く物は旗 4 と名前が
 /// NULL かだけで決まり、数え方は旗の下の 2 ビットだけで決まる。

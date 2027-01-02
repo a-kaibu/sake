@@ -54,9 +54,26 @@ impl Machine<'_> {
     /// - 後: 画素ごとの段の大きさを並べ替えて書いた @test(sake::guests d3d11sizes::the_default_host_matches_windows)
     pub(super) fn size<S: Sampling>(&mut self, ask: &SizeAsk, live: &Lane, from: &S) {
         let levels = self.integer(&ask.level, 0);
-        let found: [[u32; PARTS]; LANES] = levels.map(|level| sizes::answer(ask.form, ask.answer, from.extent(ask.view, level)));
-        let made = ask.parts.map(|part| found.map(|words| words.get(part).copied().absent(Absent::PastEnd, 0)));
+        // 画素ごとに走るので、配列の `map` を使わず書き下す。
+        let mut made = [NONE; PARTS];
+        for (lane, level) in levels.into_iter().enumerate() {
+            let words = sizes::answer(ask.form, ask.answer, from.extent(ask.view, level));
+            for (to, part) in made.iter_mut().zip(ask.parts) {
+                if let Some(to) = to.get_mut(lane) {
+                    *to = words.get(part).copied().absent(Absent::PastEnd, 0);
+                }
+            }
+        }
         self.write(&ask.to, &made, live);
+    }
+
+    /// 読み `read` の `part` の要素の、画素ごとのテクセルのずれ。
+    fn shifts(&self, read: &Read, part: usize) -> [i32; LANES] {
+        let mut made = [0; LANES];
+        for (to, word) in made.iter_mut().zip(self.integer(read, part)) {
+            *to = six(word);
+        }
+        made
     }
 
     /// 四つのテクセルをまとめて読む命令 `gather`。
@@ -66,12 +83,14 @@ impl Machine<'_> {
     pub(super) fn gather<S: Sampling>(&mut self, gather: &Gather, live: &Lane, from: &S) {
         let at = self.register(&gather.at);
         let shift = match gather.shift {
-            Shift::Fixed([across, down, _]) => [across, down].map(|moved| [moved; LANES]),
-            Shift::Given(read) => [0, 1].map(|part| self.integer(&read, part).map(six)),
+            Shift::Fixed([across, down, _]) => [[across; LANES], [down; LANES]],
+            Shift::Given(read) => [self.shifts(&read, 0), self.shifts(&read, 1)],
         };
         let pick = Pick { channel: gather.channel, reference: gather.reference.map(|reference| self.read(&reference, 0)), shift };
         let found = from.gather(gather.view, gather.sampler, &at, &pick);
-        let made = gather.parts.map(|part| found.get(part).copied().absent(Absent::PastEnd, NONE));
+        let [first, second, third, fourth] = gather.parts;
+        let part = |part: usize| found.get(part).copied().absent(Absent::PastEnd, NONE);
+        let made = [part(first), part(second), part(third), part(fourth)];
         self.write(&gather.to, &made, live);
     }
 }

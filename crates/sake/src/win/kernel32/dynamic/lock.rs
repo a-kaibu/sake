@@ -153,7 +153,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, LoaderResume) -> Result<Option<Reply>, End>)]
     pub(in crate::win) fn loader_enter(&mut self, env: &mut Env<'_>, thread: ThreadId, resume: LoaderResume) -> Result<Option<Reply>, End> {
         let process = self.core.process;
-        let lock = &mut self.own.kernel32.loader.lock;
+        let lock = &mut self.own.kernel32.loader;
         if !lock.held_by_other(thread) {
             lock.enter(thread).ok_or(state("ローダの錠の深さがあふれた"))?;
             return Ok(None);
@@ -170,14 +170,14 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 空けた後で合図を送れずに止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(), End>)]
     pub(in crate::win) fn loader_leave(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-        self.own.kernel32.loader.lock.leave(thread).ok_or(state("持っていないローダの錠から出た"))?;
-        self.own.kernel32.loader.lock.pass(env, self.core.process)
+        self.own.kernel32.loader.leave(thread).ok_or(state("持っていないローダの錠から出た"))?;
+        self.own.kernel32.loader.pass(env, self.core.process)
     }
 
     /// 錠を待っていたスレッドが、起こされたか終わったので、待つ数から外す。
     #[flux_rs::spec(fn(&mut Self) -> Result<(), End>)]
     pub(in crate::win) fn loader_waited(&mut self) -> Result<(), End> {
-        self.own.kernel32.loader.lock.waited()
+        self.own.kernel32.loader.waited()
     }
 
     /// スレッド `thread` が終わった。プロセスが生きていて (`alive`) 錠が空いていれば、待つスレッドを起こす (起こされたスレッドが錠に入る前に
@@ -187,9 +187,9 @@ impl Windows {
         if !alive {
             return Ok(());
         }
-        if self.own.kernel32.loader.lock.held_by(thread) {
+        if self.own.kernel32.loader.held_by(thread) {
             return Err(crate::win::api::unsupported("ExitThread", crate::win::cases::Kernel32Case::ThreadEndedInDllMain));
         }
-        self.own.kernel32.loader.lock.pass(env, self.core.process)
+        self.own.kernel32.loader.pass(env, self.core.process)
     }
 }

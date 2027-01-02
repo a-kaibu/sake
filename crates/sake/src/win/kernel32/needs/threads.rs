@@ -76,8 +76,8 @@ pub fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: 
 /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
 /// - 後: 知らせる関数が無ければスレッドは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 知らせる関数の表を読んだ後で、スレッドを終えられずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, u32) -> Result<Reply, End>)]
-pub fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, code: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &mut Requests, u32) -> Result<Reply, End>)]
+pub fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: &mut Requests<'_, '_>, code: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
     requests.end_thread(ctx.whole(), thread, code)
 }

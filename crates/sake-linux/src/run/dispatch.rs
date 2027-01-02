@@ -1,7 +1,5 @@
 //! システムコールとスケジューラの呼び出し。
 
-use sake_num::{Absent, OrAbsent as _};
-use sake_linux_core::userns::Global;
 use crate::thread::Departure;
 use sake_core::host::{Clock, Console, Control};
 use sake_mem::guest::len64;
@@ -22,7 +20,7 @@ use crate::mman::Waits;
 use crate::errno::Errno;
 use super::options::{Options, clocks, Memories, Step};
 use crate::run::table::{Pending, Task};
-use super::scheduling::{Asked, Setting};
+use super::scheduling::{Asked, Setting, named_user, PRIO_USER, IOPRIO_WHO_USER};
 use super::{Processes, confined::Admitted, failure, broken};
 
 impl<M: Machine> Processes<M> {
@@ -56,6 +54,7 @@ impl<M: Machine> Processes<M> {
         disk.files.pass_alarms(moment(host));
         // (シグナルの口が読めるかは、呼んだスレッドに残るシグナルで決まる)
         disk.files.notice_signals(task.signals.raised(&task.process.handlers));
+        disk.files.enter_thread(task.thread);
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
             && let Some((told @ (Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::IdMap(..) | Told::Fixed(_)), at)) = disk.files.told_read(source)
@@ -71,7 +70,7 @@ impl<M: Machine> Processes<M> {
         self.recount(task);
         let user = task.own.user();
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
-            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole }.call(&request)?,
+            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole, renamed: &mut None }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
@@ -154,6 +153,7 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
+            calls::Outcome::Renamed { renaming, value } => return self.renamed(memories, task, (&renaming, value)),
             calls::Outcome::Told(read) => {
                 let clocks = clocks(host);
                 let value = self.tell(memories, task, disk, read, clocks)?;
@@ -170,7 +170,7 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = memories.of(task.placed.process)?;
-                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole }.interrupted(&request)?;
+                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole, renamed: &mut None }.interrupted(&request)?;
                 if task.own.trace.is_some() && otherwise == Interruption::Sleeping {
                     task.own.resumable = Some((request, waits));
                 }
@@ -283,18 +283,4 @@ impl<M: Machine> Processes<M> {
             }
         })
     }
-}
-
-/// `PRIO_USER`。
-const PRIO_USER: u32 = 2;
-/// `IOPRIO_WHO_USER`。
-const IOPRIO_WHO_USER: u32 = 3;
-
-/// `setpriority` などの相手の番号。利用者を指すなら、呼んだプロセス `process` の名前空間の番号を始めの番号にする
-/// (対応の無い番号は、どの利用者も指さない)。
-fn named_user<S: Store>(disk: &Disk<S>, process: u32, user: bool, who: u32) -> u32 {
-    if !user || who == 0 {
-        return who;
-    }
-    disk.users.view(process).users.global(who).map(Global::number).absent(Absent::NotFound, u32::MAX)
 }
