@@ -4,6 +4,7 @@
 use sake_mem::guest::Va;
 use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::{GlEnum, GlInt};
+use sake_winapi::portable::{PtrDiff, WordOut};
 use sake_winapi::step::{Answer, Halt};
 
 use super::{Buffer, Part, Target};
@@ -65,8 +66,8 @@ pub fn is_buffer(mut state: View<'_>, (GlEnum(name),): (GlEnum,)) -> Result<Answ
 ///
 /// # 契約
 /// - 後: 中身の一部に書く。はみ出しは GL_INVALID_VALUE、写していれば GL_INVALID_OPERATION @test(sake-gl buffer::calls::tests::calls_fill_and_read_back)
-pub fn buffer_sub_data(mut state: View<'_>, (GlEnum(target), GlInt(offset), GlInt(size), from): (GlEnum, GlInt, GlInt, Va)) -> Result<Answer, Halt> {
-    let Some(at) = state.bound(target, |buffer| buffer.span(Part { offset, size })) else { return Ok(Answer::new(0)) };
+pub fn buffer_sub_data(mut state: View<'_>, (GlEnum(target), offset, size, from): (GlEnum, PtrDiff, PtrDiff, Va)) -> Result<Answer, Halt> {
+    let Some(at) = state.bound(target, |buffer| buffer.span(Part { offset: offset.clamped(), size: size.clamped() })) else { return Ok(Answer::new(0)) };
     let mut data = vec![0; at.len()];
     state.guest.read_into(from, &mut data)?;
     state.bound(target, |buffer| {
@@ -80,8 +81,8 @@ pub fn buffer_sub_data(mut state: View<'_>, (GlEnum(target), GlInt(offset), GlIn
 ///
 /// # 契約
 /// - 後: 中身の一部を書き出す。誤りは glBufferSubData と同じで、何も書かない @test(sake-gl buffer::calls::tests::calls_fill_and_read_back)
-pub fn get_buffer_sub_data(mut state: View<'_>, (GlEnum(target), GlInt(offset), GlInt(size), out): (GlEnum, GlInt, GlInt, Va)) -> Result<Answer, Halt> {
-    let part = state.bound(target, |buffer| buffer.span(Part { offset, size }).map(|at| buffer.data().get(at).map(<[u8]>::to_vec)));
+pub fn get_buffer_sub_data(mut state: View<'_>, (GlEnum(target), offset, size, out): (GlEnum, PtrDiff, PtrDiff, Va)) -> Result<Answer, Halt> {
+    let part = state.bound(target, |buffer| buffer.span(Part { offset: offset.clamped(), size: size.clamped() }).map(|at| buffer.data().get(at).map(<[u8]>::to_vec)));
     state.put(out, part.flatten())
 }
 
@@ -101,7 +102,7 @@ pub fn get_buffer_parameter(mut state: View<'_>, (GlEnum(target), GlEnum(name), 
 ///
 /// # 契約
 /// - 後: 写しの番地 (写していなければ NULL) を書く @test(sake-gl buffer::calls::tests::calls_map_and_release)
-pub fn get_buffer_pointer(mut state: View<'_>, (GlEnum(target), GlEnum(name), out): (GlEnum, GlEnum, Va)) -> Result<Answer, Halt> {
+pub fn get_buffer_pointer(mut state: View<'_>, (GlEnum(target), GlEnum(name), out): (GlEnum, GlEnum, WordOut)) -> Result<Answer, Halt> {
     let at = state.bound(target, |buffer| buffer.pointer(name));
-    state.put(out, at.map(|at| at.to_le_bytes().to_vec()))
+    state.put(out.at(), at.map(|at| out.encoded(at).to_vec()))
 }

@@ -98,6 +98,7 @@ impl Machine<'_> {
                 Step::Load(to, source, index, offset, parts) => self.pick(to, &self.load(source, index, offset), parts, &live),
                 Step::Fetch(to, source, element, parts) => self.pick(to, &self.fetch(source, element), parts, &live),
                 Step::Count(to, slot, taking) => self.count(to, *slot, *taking, &live),
+                Step::Length(to, source) => self.length(to, source, &live),
                 Step::Poke(source, count, index, offset, value) => self.poke(source, *count, (index, offset), value, &live),
                 Step::Discard(wanted, test) => {
                     let gone = pair(&live, &self.passes(*wanted, test), |live, passed| live & passed);

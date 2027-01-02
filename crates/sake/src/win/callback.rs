@@ -12,6 +12,7 @@ mod steps;
 
 pub use arg::Arg;
 
+use sake_kernel32_core::exception::trap;
 use sake_kernel32_core::exception::guard::guard_at;
 use sake_save::Save;
 use sake_win64::types::Kind;
@@ -107,7 +108,7 @@ impl Windows {
             Some(Ok(bits)) => bits,
             Some(Err(sake_cpu::exec::Exit::Trap(trap))) => {
                 let (eip, mxcsr) = (entry.cpu.eip, entry.cpu.sse.mxcsr());
-                return self.raise(env, thread, crate::run::exception(eip, trap, mxcsr)?);
+                return self.raise(env, thread, crate::run::exception(trap::Stopped { eip, trap, mxcsr })?);
             }
             Some(Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp | sake_cpu::exec::Exit::LoadSegment(_))) => return Err(state("戻り値を取り出せない")),
         };
@@ -139,17 +140,15 @@ impl Windows {
         let at = At { thread, eip: self.cpu(thread).ok_or(state("続きを受けるスレッドが無い"))?.eip };
         match then {
             Then::Result => Ok(Reply::Return64(long)),
-            Then::Step(called) => called.returned_long(loans, (self, env), at, (long, contents)),
+            Then::Step(called) | Then::StepGuarded(called) => called.returned_long(loans, (self, env), at, (long, contents)),
             Then::Value(value) => Ok(Reply::Return(value)),
             Then::Fls { pending, ending } => kernel32::fls::returned(loans, (self, env), thread, pending, ending),
-            Then::Calls(_)
-            | Then::Methods(_)
+            Then::Methods(_)
             | Then::Leaf(_)
             | Then::LeafSingle(_)
             | Then::StepSingle(_)
             | Then::Service
             | Then::Apcs(_)
-            | Then::CopyProgress(_)
             | Then::Observed(_)
             | Then::Notify { .. } => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
         }
@@ -162,12 +161,10 @@ impl Windows {
         match then {
             Then::Result => Ok(Reply::Return(result)),
             Then::Apcs(delivered) => (self.kernel32_steps()?.delivered)(&mut Ctx::new(self, env, at), delivered),
-            Then::CopyProgress(job) => (self.kernel32_steps()?.copied)(&mut Ctx::new(self, env, at), *job, result),
             Then::Value(value) => Ok(Reply::Return(value)),
-            Then::Calls(calls) => calls.returned(&mut Ctx::<kernel32::Kernel32>::new(self, env, at), result),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),
             Then::Leaf(resume) | Then::LeafSingle(resume) => resume.run(loans, (self, env), at, returned),
-            Then::Step(called) | Then::StepSingle(called) => called.returned(loans, (self, env), at, returned),
+            Then::Step(called) | Then::StepSingle(called) | Then::StepGuarded(called) => called.returned(loans, (self, env), at, returned),
             Then::Service => self.serve(loans, env, thread),
             Then::Observed(_) => Err(state("見張りは手続きを呼ぶときに解く")),
             Then::Notify { reason, next, after } => self.notified(loans, env, thread, (reason, next, after), result),

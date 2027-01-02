@@ -2,6 +2,9 @@
 
 use sake_linux_core::userns::table::Users;
 use sake_linux_core::uts::Hosts;
+use sake_linux_core::pidns;
+use sake_linux_core::timens;
+use sake_linux_core::owned::Cgroups;
 use sake_files::{HostListener, HostSocket, SocketName, Wire};
 use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
@@ -51,7 +54,7 @@ pub struct Executable<'a> {
     pub contents: &'a [u8],
 }
 
-pub use sake_files::Hosted;
+pub use sake_files::{Hosted, Stamp};
 
 /// Linux の規則で動く、標準の入出力の開いたファイルの表と木。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,6 +68,12 @@ pub struct Disk<S> {
     pub(crate) users: Users,
     /// 機械の名前の名前空間。
     pub(crate) hosts: Hosts,
+    /// 時刻の名前空間。
+    pub(crate) times: timens::Spaces,
+    /// cgroup の名前空間。
+    pub(crate) cgroups: Cgroups,
+    /// PID の名前空間。
+    pub(crate) pids: pidns::Spaces,
 }
 
 /// メモリの中のファイルの内容の大きさの上限 (バイト)。
@@ -215,8 +224,10 @@ impl<S: Store> Disk<S> {
         files.supply(b"/etc/group", SYSTEM, ACCOUNTS_MODE, groups(identity).as_bytes())?;
         files.supply(b"/etc/hosts", SYSTEM, ACCOUNTS_MODE, HOSTS)?;
         files.show_processes(SYSTEM)?;
-        // (番号 1 と始めの親は実行の外に居る)
-        files.overlook(Process(1));
+        // (番号 1 の init と始めの親は実行の外に居る)
+        if identity.process != 1 {
+            files.reveal_init(SYSTEM)?;
+        }
         files.overlook(Process(identity.parent));
         files.show_devices(SYSTEM)?;
         let Executable { name, contents } = program;
@@ -227,7 +238,7 @@ impl<S: Store> Disk<S> {
         files.attach(0, INPUT, Access::Read)?;
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
-        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default() })
+        Ok(Disk { files, started: now, fed: Fed::default(), users: Users::default(), hosts: Hosts::default(), times: timens::Spaces::default(), cgroups: Cgroups::default(), pids: pidns::Spaces::default() })
     }
 
     /// 名前解決の設定 (`/etc/resolv.conf`) を置く。外への口を引き受ける呼ぶ側が、その内容を持つ。

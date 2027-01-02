@@ -185,12 +185,12 @@ pub(super) fn remove(state: &mut Sheets<'_>, hwnd: u32, index: u32, handle: u32)
 }
 
 /// 返すひな形の写し (写しでなければ 0)。
-const fn freed(slot: Slot) -> u32 {
+pub(super) const fn freed(slot: Slot) -> u32 {
     if slot.copied { slot.template } else { 0 }
 }
 
 /// タブの `index` 番目の見出しを消す。
-fn delete_tab(hwnd: u32, index: u32, next: Next) -> Procedure {
+pub(super) fn delete_tab(hwnd: u32, index: u32, next: Next) -> Procedure {
     call(Export::SendItem { wide: false }, vec![hwnd, template::TAB_ID, TCM_DELETEITEM, index, 0], next)
 }
 

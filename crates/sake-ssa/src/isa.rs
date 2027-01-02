@@ -229,11 +229,11 @@ pub trait LazyFlags: Copy + Debug + Eq {
     /// # 契約
     /// - 後: 演算が決めるフラグのビット @test(lazy_flags_match_the_reference_alu)
     fn defines(self) -> u32;
-    /// 引数 `a`・`b` と前のフラグ `prior` から作ったフラグ (決めないビットは前のまま)。
+    /// 引数 `operands` と前のフラグ `prior` から作ったフラグ (決めないビットは前のまま)。
     ///
     /// # 契約
     /// - 後: 参照実行器の演算の後のフラグ @test(lazy_flags_match_the_reference_alu) @test(x64_blocks_and_their_rewrites_match_the_reference)
-    fn flags(self, a: u64, b: u64, prior: u32) -> u32;
+    fn flags(self, operands: sake_isa::Operands<u64>, prior: u32) -> u32;
     /// 決めない状態フラグ (前の値のまま残すもの) があるか。
     ///
     /// # 契約

@@ -1,5 +1,6 @@
 //! `ExtractIconA` がファイルの中身から決めること (guest/exticon.golden・guest/iconnumbers.golden)。
 
+pub mod calls;
 pub mod icons;
 
 /// ファイルの中身の種類。

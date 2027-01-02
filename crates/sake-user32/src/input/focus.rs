@@ -2,14 +2,18 @@
 
 use crate::seq::Words;
 use sake::end::End;
-use sake::win::error::WinError;
 use sake::run::CodePage;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
-use sake_user32_core::focus::{Focus, Way, way};
+use sake_user32_core::focus::Focus;
+use sake_user32_core::setfocus::{Focusing, Move};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake::win::state;
+use core::fmt::Debug;
+use sake_save::Save;
 use sake::win::ctx::Ctx;
-use crate::input::api::{OTHER_APP_WINDOW, own_window, take_activation};
+use crate::input::api::{OTHER_APP_WINDOW, take_activation};
 use crate::input::{self, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGING};
 use crate::seq::{self, Done, Effect, Param, Send, Step, Check, WindowPos};
 use crate::group::{order_steps, positioning, yield_steps};
@@ -20,43 +24,54 @@ pub(crate) mod hidden;
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE (持ち主のあるダイアログを活性にするとき持ち主が受ける WM_WINDOWPOSCHANGING の旗)。
 const SWP_OWNER_RAISE: u32 = 0x0013;
 
-/// # 契約
-/// - 拒む: 呼んだスレッドのウィンドウでない、[`activate_hidden`] の拒むものなら `End`
-/// - 後: NULL なら [`seq::release`] @test(sake::guests nullfocus::the_default_host_matches_windows)。WS_DISABLED のウィンドウかその子孫へは移さず、NULL と ERROR_INVALID_PARAMETER @test(sake::guests maxbar::the_default_host_matches_windows)。もうフォーカスがあればそのハンドル。親を辿った先のウィンドウが活性ならフォーカスを移して前のフォーカスを返す列を、活性でなければ先に活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let at = ctx.at();
+/// SetFocus の借りる状態。
+pub(crate) fn focusing<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Focusing<'a> {
+    let (thread, user) = (ctx.thread(), ctx.dll());
+    let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd());
+    Focusing { windows: &user.windows, iconics: &user.iconics, thread, focus, active: user.desktop.activation.active() }
+}
+
+impl Carry<User> for Move {
+    /// # 契約
+    /// - 拒む: [`activate_hidden`] の拒むものなら `End`
+    /// - 後: 待ち行列を作るか、フォーカスを外す・移す・活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests nullfocus::the_default_host_matches_windows)
+    /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        let thread = ctx.at().thread;
+        let reply = match self {
+            Move::Queue => {
+                crate::msg::ensure_queue_in(ctx, thread)?;
+                return Ok(Carried::Now((), keep));
+            }
+            Move::Release => {
+                crate::msg::ensure_queue_in(ctx, thread)?;
+                seq::release(ctx, thread)?
+            }
+            Move::Within { hwnd } => seq::refocus(ctx, thread, hwnd)?,
+            Move::Activate { top, hwnd } => activate(ctx, top, hwnd)?,
+        };
+        Ok(Carried::Later(reply))
+    }
+
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        Err(state("SetFocus は頼みから戻らない"))
+    }
+}
+
+/// 先に `top` を活性にしてから `hwnd` へフォーカスを移す列。
+fn activate(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, hwnd: Hwnd) -> Result<Reply, End> {
     const API: &str = "SetFocus";
-    if hwnd.0 == 0 {
-        crate::msg::ensure_queue_in(ctx, at.thread)?;
-        return seq::release(ctx, at.thread);
+    if super::front::applies(ctx.dll(), top) {
+        return super::front::start(ctx, API, top, super::front::Call::Focus, Done::Value(hwnd.0));
     }
-    own_window(ctx, API, hwnd.0)?;
-    let handle = hwnd;
-    crate::msg::ensure_queue_in(ctx, at.thread)?;
-    let current = crate::msg::queue(ctx.dll_mut(), at.thread)?.focus.hwnd();
-    let (top, disabled) = crate::family::ascend(ctx.dll(), handle, |_, window| window.style & crate::family::WS_DISABLED != 0);
-    let way = way(current, ctx.dll().desktop.activation.active(), handle, top);
-    // 無効のウィンドウかその子孫には移さず、NULL と ERROR_INVALID_PARAMETER (guest/maxbar.golden の focus_child・focus_owner)。
-    if way != Way::Kept && disabled {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    let then = Done::Refocus(hwnd);
+    if let Some(pair) = pair(ctx.dll(), top) {
+        return take_over(ctx, pair, then);
     }
-    if way != Way::Kept {
-        ctx.dll().refuse_minimized(API, top)?;
-    }
-    match way {
-        Way::Kept => Ok(Reply::Return(hwnd.0)),
-        Way::Within => seq::refocus(ctx, at.thread, handle),
-        Way::Activate if super::front::applies(ctx.dll(), top) => super::front::start(ctx, API, top, super::front::Call::Focus, Done::Value(handle.0)),
-        Way::Activate => match pair(ctx.dll(), top) {
-            Some(pair) => take_over(ctx, pair, Done::Refocus(handle)),
-            None => match (held_by_owner(ctx.dll(), top), hidden::shape(ctx.dll(), top)) {
-                (Some(owner), _) => take_from_owner(ctx, Takeover { owner, popup: top }, Done::Refocus(handle)),
-                (None, Some(shape)) => hidden::start(ctx, shape, Done::Refocus(handle)),
-                (None, None) => activate_hidden(ctx, top, (None, Behind::OtherApp), Done::Refocus(handle)),
-            },
-        },
+    match (held_by_owner(ctx.dll(), top), hidden::shape(ctx.dll(), top)) {
+        (Some(owner), _) => take_from_owner(ctx, Takeover { owner, popup: top }, then),
+        (None, Some(shape)) => hidden::start(ctx, shape, then),
+        (None, None) => activate_hidden(ctx, top, (None, Behind::OtherApp), then),
     }
 }
 

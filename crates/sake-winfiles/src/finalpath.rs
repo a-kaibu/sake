@@ -12,7 +12,7 @@ mod tests;
 use sake_core::end::Broken;
 use sake_host::HostPath;
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::files::finalpath::{ManyForms, Volume, volume_of};
 use sake_kernel32_core::handles::Object;
 use sake_text::Wtf8;
@@ -24,7 +24,7 @@ use sake_winapi::step::{Answer, Halt};
 use crate::directories::{Out, write_name};
 use crate::files::Files;
 use crate::longname::{LongNames, stored_name};
-use crate::path::{PathError, current_units, encode_units};
+use crate::path::{current_units, encode_units};
 
 /// ディスクの上の名前の関数の触る所。
 pub trait FinalPaths: LongNames {
@@ -77,7 +77,7 @@ fn length_of(length: usize) -> Result<u32, Halt> {
 }
 
 /// `GetFinalPathNameByHandle(ファイル, 入れ物, 大きさ, 旗)` の共通の手順。
-fn answer(state: &mut dyn FinalPaths, chars: Chars, (handle, buffer, size, flags): Args) -> Result<Answer, Halt> {
+fn answer(state: &mut dyn FinalPaths, chars: Encoding, (handle, buffer, size, flags): Args) -> Result<Answer, Halt> {
     let volume = match volume_of(flags.0) {
         Ok(Some(volume)) => volume,
         Ok(None) => return Err(refused(Kernel32Case::FinalPathVolumeName)),
@@ -95,7 +95,7 @@ fn answer(state: &mut dyn FinalPaths, chars: Chars, (handle, buffer, size, flags
     let out = Out { buffer, size: size.0 };
     let dos = (volume == Volume::Dos).then_some(WinError::SUCCESS);
     match chars {
-        Chars::Wide => {
+        Encoding::Wide => {
             // 収まらなければ ERROR_NOT_ENOUGH_MEMORY。収まれば VOLUME_NAME_DOS は 0 にし、VOLUME_NAME_NONE は変えない
             // (guest/finalpath.golden の sizes・flags)。
             let error = if out.size <= length_of(units.len())? { Some(WinError::NOT_ENOUGH_MEMORY) } else { dos };
@@ -103,11 +103,8 @@ fn answer(state: &mut dyn FinalPaths, chars: Chars, (handle, buffer, size, flags
             let written = write_name(state.guest(), out, units.len(), &bytes)?;
             Ok(Answer { error, ..written })
         }
-        Chars::Ansi => {
-            let mut bytes = encode_units(&units, state.code_page()).map_err(|error| match error {
-                PathError::Unsupported(case) => Halt::Refused(case.into()),
-                PathError::Guest(_) => refused(Kernel32Case::InvalidName),
-            })?;
+        Encoding::Ansi => {
+            let mut bytes = encode_units(&units, state.code_page()).map_err(|error| error.stop(Kernel32Case::InvalidName))?;
             // A 版は収まらなくても名前の長さを返し、何も書かない (guest/finalpath.golden の ansi)。
             let length = bytes.len();
             let returned = length_of(length)?;
@@ -127,7 +124,7 @@ fn answer(state: &mut dyn FinalPaths, chars: Chars, (handle, buffer, size, flags
 /// # Errors
 /// GUID と NT の形の名前、NULL の入れ物と 0 でない大きさ、NUL は扱わない使い方。記憶域の失敗と書けない入れ物。
 pub fn get_final_path_name_by_handle_a(state: &mut dyn FinalPaths, args: Args) -> Result<Answer, Halt> {
-    answer(state, Chars::Ansi, args)
+    answer(state, Encoding::Ansi, args)
 }
 
 /// `GetFinalPathNameByHandleW(ファイル, 入れ物, 大きさ, 旗)`。
@@ -135,5 +132,5 @@ pub fn get_final_path_name_by_handle_a(state: &mut dyn FinalPaths, args: Args) -
 /// # Errors
 /// [`get_final_path_name_by_handle_a`] と同じ。
 pub fn get_final_path_name_by_handle_w(state: &mut dyn FinalPaths, args: Args) -> Result<Answer, Halt> {
-    answer(state, Chars::Wide, args)
+    answer(state, Encoding::Wide, args)
 }

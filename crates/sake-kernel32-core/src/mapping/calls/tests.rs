@@ -1,3 +1,4 @@
+use crate::memory::regions::Region;
 use kome::BackingId;
 use proptest::prelude::*;
 use sake_num::Clamped as _;
@@ -26,8 +27,12 @@ pub(crate) struct Table {
     next: u32,
     held: BTreeSet<SectionKey>,
     closed: Vec<SectionKey>,
-    filled: Vec<(u64, Vec<u8>)>,
+    pub(crate) filled: Vec<(u64, Vec<u8>)>,
+    /// 読む間に書かれた中身。
+    pub(crate) later: Vec<(u64, Vec<u8>)>,
     placed: Vec<(View, u32)>,
+    /// 像にした中身。
+    pub(crate) images: Vec<Vec<u8>>,
 }
 
 impl Sections for World {
@@ -55,6 +60,22 @@ impl Sections for World {
         Ok(key)
     }
 
+    fn overwritten(&mut self) -> Result<Vec<(u64, Vec<u8>)>, Halt> {
+        Ok(core::mem::take(&mut self.mappings.later))
+    }
+
+    fn settled(&mut self, made: Option<SectionKey>) -> Result<(), Halt> {
+        if let Some(facts) = made.and_then(|key| self.mappings.sections.get_mut(&key)) {
+            facts.backed = true;
+        }
+        Ok(())
+    }
+
+    fn imaged(&mut self, file: &[u8]) -> Result<Answer, Halt> {
+        self.mappings.images.push(file.to_vec());
+        Ok(Answer::fail(WinError::BAD_EXE_FORMAT, 0))
+    }
+
     fn hold(&mut self, key: SectionKey) -> Result<(), Halt> {
         self.mappings.held.insert(key);
         Ok(())
@@ -65,7 +86,7 @@ impl Sections for World {
         Ok(())
     }
 
-    fn place(&mut self, view: View, len: u32, base: u32) -> Result<Result<u32, WinError>, Halt> {
+    fn place(&mut self, view: View, Region { base, len }: Region) -> Result<Result<u32, WinError>, Halt> {
         self.mappings.placed.push((view, len));
         Ok(Ok(if base == 0 { 0x40_0000 } else { base }))
     }
@@ -74,8 +95,8 @@ impl Sections for World {
         Ok(if addr == 0x40_0000 { Ok(()) } else { Err(WinError::INVALID_ADDRESS) })
     }
 
-    fn flushes(&mut self, addr: u32, _: u32) -> bool {
-        addr == 0x40_0000
+    fn flushes(&mut self, Region { base, .. }: Region) -> bool {
+        base == 0x40_0000
     }
 }
 

@@ -2,14 +2,14 @@
 
 use proptest::prelude::*;
 use sake_host::{Change, FileToken, FoldedPath, HostPath, StorageError};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::portable::SecurityIn;
 use sake_winapi::step::{Answer, Halt};
 
 use super::current::{move_to, set_current_directory_a, set_current_directory_w};
-use super::rules::{Doing, permits, plain_security, too_long_to_create};
+use super::rules::{Doing, permits, too_long_to_create};
 use super::{Changing, change_name, change_path, create_directory_w, delete_file_a, delete_file_w, file_removed, remove_directory_a, remove_directory_w, create_directory_a};
 use crate::looking::stating::Stating;
 use crate::directories::Directories;
@@ -81,12 +81,6 @@ proptest! {
     }
 
     #[test]
-    fn a_null_security_is_plain(_unused in any::<bool>()) {
-        let mut world = world();
-        prop_assert_eq!(plain_security(world.guest(), SecurityIn::narrow(Va::new(0))), Ok(()));
-    }
-
-    #[test]
     fn the_rows_change_the_name(wide in any::<bool>()) {
         // 名前は UTF-16 で置いてあるので、A 版は先頭の 1 文字だけの名前として読む。
         let rows: [Named; 2] = if wide { [delete_file_w, remove_directory_w] } else { [delete_file_a, remove_directory_a] };
@@ -100,7 +94,7 @@ proptest! {
     #[test]
     fn a_name_is_read_before_the_change(removing in any::<bool>()) {
         let change = if removing { Change::RemoveFile } else { Change::CreateDirectory };
-        prop_assert_eq!(change_name(&mut world(), Va::new(NAME), Chars::Wide, change), Ok(Answer::new(1)));
+        prop_assert_eq!(change_name(&mut world(), Va::new(NAME), Encoding::Wide, change), Ok(Answer::new(1)));
     }
 
     #[test]

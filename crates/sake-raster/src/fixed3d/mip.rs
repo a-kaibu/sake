@@ -55,7 +55,9 @@ impl Mips {
     /// # 契約
     /// - 後: 冒頭の規則の段。番号は一番小さい段まで。混ぜるなら次の段も @test(sake::guests d3d8mip::the_default_host_matches_windows) @kani(fixed3d_seats)
     pub(super) fn seat(self, square: f32) -> Seat {
-        self.settled(level(square * narrow(libm::exp2(2.0 * f64::from(self.bias)))))
+        // 偏りが 0 なら掛ける値は 1。指数の呼び出しは画素ごとに走るので、偏りのあるときだけする。
+        let scaled = if self.bias == 0.0 { square } else { square * narrow(libm::exp2(2.0 * f64::from(self.bias))) };
+        self.settled(level(scaled))
     }
 
     /// 段の間の位置 `place` の画素の読む段。

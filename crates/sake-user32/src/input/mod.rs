@@ -512,7 +512,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
                 if !user.desktop.activation.focused() || user.desktop.activation.active() != Some(root) {
                     return Err(unsupported(INPUT, User32Case::ButtonOnInactiveWindow));
                 }
-                if !notifies_measured(user, hwnd, root, button) {
+                if !notifies_measured(user, hwnd, button) {
                     return Err(unsupported(INPUT, User32Case::MouseOverChild));
                 }
                 // 他のアプリが前面なら、押した時に前面になる (Windows 実機 guest/dxclick.golden)。
@@ -558,14 +558,14 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
 }
 
 /// 子 `hwnd` を押したときの親への知らせ (WM_PARENTNOTIFY) を測った形か: WS_EX_NOPARENTNOTIFY の子と一番上のウィンドウは知らせず、他は
-/// 一番上の親 `root` の直の子のコントロールかタブを左のボタンで押したときを測った (Windows 実機 guest/ctlinput.golden・tabinput.golden)。
+/// コントロールかタブ (子の子でもよい) を左のボタンで押したときを測った (Windows 実機 guest/ctlinput・tabinput・nestpush.golden)。
 ///
 /// # 契約
-/// - 後: 知らせないか、測った形なら真 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows) @test(sake::guests tabinput::the_default_host_matches_windows)
-fn notifies_measured(user: &User, hwnd: Hwnd, root: Hwnd, button: Button) -> bool {
+/// - 後: 知らせないか、測った形なら真 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows) @test(sake::guests tabinput::the_default_host_matches_windows) @test(sake::guests nestpush::the_default_host_matches_windows)
+fn notifies_measured(user: &User, hwnd: Hwnd, button: Button) -> bool {
     match user.window(hwnd.0) {
-        Some(Window { family: Family::Child { parent, .. }, ex_style, .. }) => {
-            ex_style & WS_EX_NOPARENTNOTIFY != 0 || (*parent == root && (matches!(user.roles.of(hwnd), Role::Control(_)) || matches!(user.inherited.get(&hwnd), Some(crate::inherited::Inherited::Tab(_)))) && button == Button::Left)
+        Some(Window { family: Family::Child { .. }, ex_style, .. }) => {
+            ex_style & WS_EX_NOPARENTNOTIFY != 0 || ((matches!(user.roles.of(hwnd), Role::Control(_)) || matches!(user.inherited.get(&hwnd), Some(crate::inherited::Inherited::Tab(_)))) && button == Button::Left)
         }
         Some(_) | None => true,
     }

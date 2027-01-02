@@ -14,10 +14,7 @@ use crate::path::{PathError, resolve};
 
 /// 探すディレクトリの道筋を読めないときの止め方。
 fn refused_dir(error: PathError) -> Halt {
-    match error {
-        PathError::Guest(_) => Halt::Refused(Kernel32Case::UnreadableSearchDirectory.into()),
-        PathError::Unsupported(case) => Halt::Refused(case.into()),
-    }
+    error.stop(Kernel32Case::UnreadableSearchDirectory)
 }
 
 /// 所を書いていない名前を探すディレクトリ (実行ファイルと、`SearchPathA` の既定の並び)。

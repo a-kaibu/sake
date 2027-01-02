@@ -1,5 +1,6 @@
 //! 指す先の文字列と、隠し。
 
+use crate::Refusal;
 use crate::{Answer, Failure};
 use crate::descriptors::Unnamed;
 use crate::processes::Process;
@@ -37,6 +38,7 @@ impl Tree {
     /// - 後: 今のプロセスの番号か、プログラムの根からの名前 @test(running_programs_match_linux)
     pub(crate) fn pointed(&self, magic: Magic) -> Answer<Vec<u8>> {
         match magic {
+            Magic::Guarded => Err(Refusal::Denied.into()),
             Magic::Current => Ok(self.process.name()),
             Magic::CurrentThread => Ok([self.process.name(), b"/task/".to_vec(), Process(self.thread).name()].concat()),
             Magic::Program(process) => self.program_path(process),

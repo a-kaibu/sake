@@ -2,21 +2,54 @@
 
 use super::id::WindowId;
 use super::window::{EventMask, mask};
+use super::xinput::events::{self, Notice};
 use super::{Client, ROOT, Server};
 
 impl Server {
     /// ポインタのある一番深いウィンドウを調べ直し、変わっていれば出入りを知らせる。
-    pub(super) fn retarget(&mut self, mode: Mode) {
+    pub(super) fn retarget(&mut self, mode: Mode, source: u16) {
         let now = self.windows.at(self.pointer.at);
         let before = self.pointer.within;
         self.pointer.within = now;
-        self.cross(before, now, Crossing { mode, state: 0 });
+        self.cross(before, now, Crossing { mode, state: 0, source, only: None });
     }
 
-    /// ポインタが `from` から `to` へ移ったことの `LeaveNotify` と `EnterNotify` (X11 の Pointer Window Events)。
+    /// ポインタが `from` から `to` へ移ったことの `LeaveNotify` と `EnterNotify` (X11 の Pointer Window Events) と、
+    /// XInput2 の同じ出入り。中核の知らせを全て送ってから XInput2 を送る。
     pub(super) fn cross(&mut self, from: WindowId, to: WindowId, crossing: Crossing) {
+        let edges = self.edges(from, to);
+        for &(window, edge) in &edges {
+            self.crossing(window, edge, crossing);
+        }
+        self.xi_crossings(&edges, Crossing { state: 0, ..crossing }, events::POINTER);
+    }
+
+    /// 装置の掴みの出入り (中核の知らせは無い)。
+    pub(super) fn xi_cross(&mut self, from: WindowId, to: WindowId, crossing: Crossing) {
+        let edges = self.edges(from, to);
+        self.xi_crossings(&edges, crossing, crossing.source);
+    }
+
+    fn xi_crossings(&mut self, edges: &[(WindowId, Edge)], crossing: Crossing, device: u16) {
+        for &(window, edge) in edges {
+            if crossing.only.is_some_and(|only| only != window) {
+                continue;
+            }
+            let kind = u16::from(edge.code);
+            // 掴みの始めと終わりは、中核の装置では装置自身が出どころ。
+            let source = if crossing.mode == Mode::Normal { crossing.source } else { device };
+            let notice = Notice { kind, device, source, mode: crossing.mode.number(), detail: edge.detail, window, child: None };
+            for client in self.xi_listeners(window, device, kind) {
+                self.xi_notice(client, notice, crossing.state);
+            }
+        }
+    }
+
+    /// `from` から `to` への出入りを、知らせる順に並べる。
+    fn edges(&self, from: WindowId, to: WindowId) -> Vec<(WindowId, Edge)> {
+        let mut edges = Vec::new();
         if from == to {
-            return;
+            return edges;
         }
         let up = self.windows.lineage(from);
         let down = self.windows.lineage(to);
@@ -38,17 +71,18 @@ impl Server {
         // detail: Ancestor 0、Virtual 1、Inferior 2、Nonlinear 3、NonlinearVirtual 4。
         let linear = left.is_empty() || entered.is_empty();
         if left.is_empty() {
-            self.crossing(from, Edge { code: 8, detail: 2, child: None }, crossing);
+            edges.push((from, Edge { code: 8, detail: 2, child: None }));
         }
         for (at, &id) in left.iter().enumerate() {
-            self.crossing(id, Edge::along(&left, at, linear, 8), crossing);
+            edges.push((id, Edge::along(&left, at, linear, 8)));
         }
         for (at, &id) in entered.iter().enumerate().rev() {
-            self.crossing(id, Edge::along(&entered, at, linear, 7), crossing);
+            edges.push((id, Edge::along(&entered, at, linear, 7)));
         }
         if entered.is_empty() {
-            self.crossing(to, Edge { code: 7, detail: 2, child: None }, crossing);
+            edges.push((to, Edge { code: 7, detail: 2, child: None }));
         }
+        edges
     }
 
     fn crossing(&mut self, window: WindowId, edge: Edge, crossing: Crossing) {
@@ -110,7 +144,19 @@ impl Mode {
 #[derive(Clone, Copy)]
 pub(super) struct Crossing {
     pub(super) mode: Mode,
+    /// 中核の出来事の状態の旗。
     pub(super) state: u16,
+    /// XInput2 の、出入りを起こした装置。
+    pub(super) source: u16,
+    /// XInput2 の掴みの出入りは、掴んだウィンドウでだけ知らせる。
+    pub(super) only: Option<WindowId>,
+}
+
+impl Crossing {
+    /// 装置 `source` の掴みの出入り。
+    pub(super) const fn grab(mode: Mode, source: u16) -> Crossing {
+        Crossing { mode, state: 0, source, only: None }
+    }
 }
 
 /// 出入りの出来事の、ウィンドウごとに違う欄。

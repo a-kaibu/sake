@@ -7,6 +7,7 @@ mod report;
 mod node;
 
 pub(crate) use self::notices::Reached;
+pub(crate) use self::rights::{granted, overrides};
 pub(crate) use self::node::{Body, End, Found, Held, Last, Magic, Node, Origin};
 use sake_num::len64;
 use sake_ordered::BTreeMap;
@@ -19,14 +20,15 @@ use crate::notice::Notice;
 use crate::processes::{Own, Process};
 use crate::program::Program;
 use crate::shown::{Device, Kind};
-use crate::store::PAGE;
-use crate::times::{Time, Times};
+use crate::store::{ContentId, PAGE};
+use crate::times::{Time, Times, Touch};
 
 mod names;
 mod unnamed;
 mod descriptors;
 mod mapped;
 mod programs;
+mod rights;
 mod root;
 mod told;
 mod namespaces;
@@ -34,7 +36,8 @@ mod notices;
 mod stamps;
 mod threads;
 
-pub use told::{Fixed, IdFile, MountList, Told};
+pub(crate) use descriptors::Listing;
+pub use told::{Fixed, IdFile, Ipc, MountList, Told};
 
 /// 読む権限。
 pub(crate) const READ: u16 = 4;
@@ -69,6 +72,11 @@ const THREAD_LINKS: u64 = 7;
 
 impl NodeId {
     /// 内容の置き場所での番号。
+    pub(crate) const fn content(self) -> ContentId {
+        ContentId::new(self.0)
+    }
+
+    /// inode の番号。
     pub(crate) const fn get(self) -> u64 {
         self.0
     }
@@ -99,6 +107,8 @@ pub(crate) struct Tree {
     aliases: BTreeMap<NodeId, NodeId>,
     /// 今のスレッドの番号。`/proc/thread-self` が指す。
     thread: u32,
+    /// 権限の列によらず、他の利用者が開けないもの。
+    guarded: Vec<NodeId>,
     /// 開いたものを引いた名前。名前の付け外しを追う。
     openings: BTreeMap<u64, Program>,
     /// `fd` のディレクトリを作ったときの、記述子の表の変更の数。
@@ -119,7 +129,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, adoptable: false, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), roots: BTreeMap::new(), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), roots: BTreeMap::new(), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), threads: BTreeMap::new(), aliases: BTreeMap::new(), thread: process.0, guarded: Vec::new(), openings: BTreeMap::new(), settled: None, notices: None, cookie: 0, namespaces: BTreeMap::new() }
     }
 
     /// 番号のもの。
@@ -133,6 +143,13 @@ impl Tree {
     }
 
     /// 番号のものを変えるために借りる。
+    /// 番号のものの時刻を `touch` の通りにする (ホストが置く時。権限は確かめず、知らせない)。
+    pub(crate) fn set_times(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
+        let now = self.now();
+        self.node_mut(id)?.times.touch(touch, now);
+        Ok(())
+    }
+
     fn node_mut(&mut self, id: NodeId) -> Answer<&mut Node> {
         self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))
     }
@@ -193,6 +210,9 @@ impl Tree {
         let who = caller.identity;
         if who.user == 0 {
             return Err(Failure::Unmeasured(Case::Superuser));
+        }
+        if self.guarded.contains(&id) {
+            return Err(Refusal::Denied.into());
         }
         let node = self.node(id)?;
         // (名前空間は書き換えられない印を持ち、権限より先に断る)
@@ -255,28 +275,4 @@ pub(crate) fn named(last: Last, dots: Refusal) -> Answer<Name> {
         Last::Long(refusal) => Err(refusal.into()),
         Last::Program(_) | Last::Opened(_) => Err(Failure::Unmeasured(Case::Processes)),
     }
-}
-
-/// 対応のある持ち主のものの許しを、名前空間の権限 (`CAP_DAC_OVERRIDE`) で越えられるか。
-///
-/// # 契約
-/// - 後: 実行のできない通常のファイルの実行だけは越えられない @test(sake-linux::native processes_behave_like_linux)
-#[flux_rs::spec(fn(bool, u16, u16) -> bool)]
-pub(crate) const fn overrides(directory: bool, mode: u16, want: u16) -> bool {
-    directory || want & SEARCH == 0 || mode & 0o111 != 0
-}
-
-/// 権限 `mode` と持ち主 `owner` のものに `who` のできること。
-///
-/// # 契約
-/// - 後: 持ち主、グループ、残りのうち、初めに当てはまる三ビット @kani(the_first_class_that_fits_decides)
-pub(crate) const fn granted(mode: u16, owner: Identity, who: Identity) -> u16 {
-    let class = if owner.user == who.user {
-        mode >> 6
-    } else if owner.group == who.group {
-        mode >> 3
-    } else {
-        mode
-    };
-    class & 7
 }

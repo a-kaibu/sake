@@ -4,7 +4,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{MORE, Completion, Direction, Manner, Operation, Poll, Sending, Then};
+use sake_linux_core::uring::{MORE, Choice, Completion, Direction, Manner, Operation, Poll, Sending, Then};
 
 use sake_num::{Absent, OrAbsent};
 use super::chain::Tag;
@@ -101,6 +101,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 持たない使い方は扱わない使い方。メモリやホストの障害はそのまま
     /// - 後: 同じシステムコールの答えと、送ったシグナルか、待つ要求 @test(uring::rings_move_bytes_like_linux) @test(uring::rings_talk_over_sockets_like_linux)
     pub(super) fn ring_attempt(&mut self, number: u64, operation: Operation, fd: i32, tag: Tag) -> Result<Performed, Failure> {
+        let operation = match self.ring_listed(operation, fd)? {
+            Ok(operation) => operation,
+            Err(refused) => return Ok(Performed::answered(negative(refused))),
+        };
         // (始めから待つ指定は、開いていることだけを確かめる。繰り返す受け付けは、受け付けた一括の後で始める)
         if let Operation::Message { manner: Manner { poll_first: true, .. }, .. } | Operation::Accept { repeating: true, .. } = operation {
             return self.ring_arm(number, operation, (fd, 0), tag);
@@ -147,13 +151,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     fn ring_call(&mut self, operation: Operation, fd: i32) -> Result<u64, Failure> {
         match operation {
             Operation::Transfer { direction, offset, buffer, flags, .. } => self.ring_transfer(direction, fd, offset, buffer, flags),
-            Operation::Message { sending, address, length, flags, .. } => {
+            Operation::Message { sending, address, length, flags, choice, .. } => {
                 let piece = (address, u64::from(length));
                 match sending {
                     Sending::Send { to, to_length } => self.send_to(fd, piece, flags, (to, to_length.into())),
                     Sending::Receive => self.receive_from(fd, piece, flags, (0, 0)),
                     Sending::SendMessage => self.send_message(fd, address, flags),
-                    Sending::ReceiveMessage => self.receive_message(fd, address, flags),
+                    Sending::ReceiveMessage => {
+                        let chosen = match choice {
+                            Choice::Held { buffer, .. } => Some((buffer, u64::from(length))),
+                            Choice::Address | Choice::Group(_) => None,
+                        };
+                        self.receive_message_into(fd, address, flags, chosen)
+                    }
                 }
             }
             Operation::Accept { at, size, flags, .. } => self.accept(fd, at, size, flags),

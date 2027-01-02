@@ -13,6 +13,8 @@ use sake_mac_core::heap::Heap;
 use sake_ordered::BTreeMap;
 use sake_mac_core::semaphore::Semaphore;
 use sake_mac_core::locale::Locale;
+use sake_mac_core::atfork::Handlers;
+use sake_mac_core::condition::Queue;
 use sake_mac_core::thread::Keys;
 use sake_mac_core::threads::Threads;
 use sake_macho::Template;
@@ -29,7 +31,9 @@ mod threads;
 mod unwinding;
 pub use threads::{Local, Spawned};
 mod standard;
+mod conditions;
 mod mutexes;
+mod rwlocks;
 mod semaphores;
 mod attributes;
 mod utility;
@@ -46,6 +50,7 @@ mod runtime;
 mod time;
 pub(crate) use time::BOOTED;
 mod variadic;
+mod zone;
 
 
 use super::{Messaging, OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp, xmm};
@@ -88,6 +93,10 @@ pub struct Libc {
     pub(crate) executable: Vec<u8>,
     /// `dispatch_semaphore_create` の作った semaphore (番地ごと)。
     semaphores: BTreeMap<u64, Semaphore>,
+    /// 条件変数の番地ごとの待ち行列。
+    conditions: BTreeMap<u64, Queue>,
+    /// `pthread_atfork` の関数。
+    atfork: Handlers,
     /// `pthread_key_create` の鍵と値。
     keys: Keys,
     /// `setlocale` の地域。

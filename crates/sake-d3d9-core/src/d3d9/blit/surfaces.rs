@@ -40,8 +40,8 @@ const LINEAR: u32 = 2;
 /// IDirect3DDevice9::UpdateSurface — SYSTEMMEM の面の矩形を DEFAULT の面へ写す。
 ///
 /// # 契約
-/// - 拒む: 装置か面でない、読めない矩形か点、Lock か GetDC をしている面、読めないか書けない画素なら止まる
-/// - 後: 冒頭の規則に合う組なら、`point` (NULL なら左上) からの矩形の画素が元の矩形の画素で D3D_OK。他は INVALIDCALL で何も変わらない @test(tests::only_system_memory_is_uploaded)
+/// - 拒む: 装置か面でない、読めない矩形か点、読めないか書けない画素なら止まる
+/// - 後: 冒頭の規則に合う組なら、`point` (NULL なら左上) からの矩形の画素が元の矩形の画素で D3D_OK。他と、Lock か GetDC をしている面は INVALIDCALL で何も変わらない (guest/d3d9held.golden) @test(tests::only_system_memory_is_uploaded)
 /// - 失敗: 変えうる objects — 幾つかの行を写した後で止まる
 pub fn update_surface(state: Calling<'_>, (this, from, rect, to, point): (ComObject, ComObject, Va, ComObject, Va)) -> Result<Answer, Halt> {
     let Calling { objects, mut guest } = state;
@@ -61,7 +61,7 @@ pub fn update_surface(state: Calling<'_>, (this, from, rect, to, point): (ComObj
         return Ok(Answer::new(INVALIDCALL));
     }
     if !idle {
-        return Err(refused(D3d9Case::CopyHeld));
+        return Ok(Answer::new(INVALIDCALL));
     }
     let base = base.ok_or_else(|| broken("SYSTEMMEM の面の画素がゲストのメモリに無い"))?;
     copy_part(Calling { objects, guest }, Source { shape, base, part }, Spot::Surface(to.0), [placing.left, placing.top])?;
@@ -71,7 +71,7 @@ pub fn update_surface(state: Calling<'_>, (this, from, rect, to, point): (ComObj
 /// IDirect3DDevice9::ColorFill — 面の矩形を一つの色で塗る。
 ///
 /// # 契約
-/// - 拒む: 装置か面でない、深度の面、読めない矩形、Lock か GetDC をしている面、書けない画素なら止まる
+/// - 拒む: 装置か面でない、深度の面、読めない矩形、書けない画素なら止まる
 /// - 後: 塗れる種類の面の、面の中の空でない矩形 (NULL なら全体) なら、その画素が `color` で D3D_OK。他は INVALIDCALL で何も変わらない @test(tests::only_targets_and_plain_surfaces_are_filled)
 /// - 失敗: 変えうる objects — 幾つかの行を塗った後で止まる
 pub fn color_fill(state: Calling<'_>, (this, surface, rect, color): (ComObject, ComObject, Va, Color)) -> Result<Answer, Halt> {
@@ -88,7 +88,7 @@ pub fn color_fill(state: Calling<'_>, (this, surface, rect, color): (ComObject, 
         return Ok(Answer::new(INVALIDCALL));
     };
     if !idle {
-        return Err(refused(D3d9Case::CopyHeld));
+        return Ok(Answer::new(INVALIDCALL));
     }
     match &mut Spot::Surface(surface.0).image_mut(objects)?.pixels {
         Pixels::Host(drawing) => {
@@ -111,7 +111,7 @@ pub fn color_fill(state: Calling<'_>, (this, surface, rect, color): (ComObject, 
 ///
 /// # 契約
 /// - 拒む: 装置か面でない、形式と大きさの同じ X8R8G8B8 か A8R8G8B8 の Lock できない面から Lock していない SYSTEMMEM の面への写しでない、または書けなければ止まる
-/// - 後: `memory` の画素は `target` の画素で D3D_OK @test(tests::a_target_is_read_back)
+/// - 後: `target` が Lock か GetDC をしていれば INVALIDCALL で何も変わらず、他は `memory` の画素が `target` の画素で D3D_OK @test(tests::a_target_is_read_back)
 /// - 失敗: 変えうる objects — 描く命令を画素にした後で書けずに止まる
 pub fn get_render_target_data(state: Calling<'_>, (this, target, memory): (ComObject, ComObject, ComObject)) -> Result<Answer, Halt> {
     let Calling { objects, mut guest } = state;
@@ -120,6 +120,10 @@ pub fn get_render_target_data(state: Calling<'_>, (this, target, memory): (ComOb
     let (shape, base, idle) = (into.shape, into.memory(), into.idle());
     let from = Spot::Surface(target.0).image_mut(objects)?;
     let alike = matches!(shape.format, X8R8G8B8 | A8R8G8B8) && from.shape == Shape { usage: from.shape.usage, pool: POOL_DEFAULT, ..shape } && shape.pool == POOL_SYSTEMMEM;
+    // Lock か GetDC をしている面は読み戻せない (guest/d3d9rtlock.golden)。
+    if !from.idle() {
+        return Ok(Answer::new(INVALIDCALL));
+    }
     let (Pixels::Host(drawing), Some(base), true, true) = (&mut from.pixels, base, alike, idle) else {
         return Err(refused(D3d9Case::CopyShape));
     };
@@ -130,12 +134,12 @@ pub fn get_render_target_data(state: Calling<'_>, (this, target, memory): (ComOb
 /// IDirect3DDevice9::StretchRect。
 ///
 /// # 契約
-/// - 拒む: 装置か面でない、深度の面から、読めない矩形、取り方の無い大きさの違う矩形、Lock か GetDC をしている面なら止まる
+/// - 拒む: 装置か面でない、深度の面から、読めない矩形、取り方の無い大きさの違う矩形なら止まる
 /// - 後: 冒頭の規則で拒む組なら INVALIDCALL で何も変わらず、他は写す先の矩形の画素が元の矩形の画素で D3D_OK @test(tests::a_rect_is_stretched_between_targets)
 /// - 失敗: 変えうる objects — 幾つかの行を写した後で止まる
 pub fn stretch_rect(state: Calling<'_>, (this, from, source, to, place, filter): (ComObject, ComObject, Va, ComObject, Va, Flags)) -> Result<Answer, Halt> {
     let Calling { objects, mut guest } = state;
-    let (from_shape, to_shape, _, _) = copied(objects, this.0, (from.0, to.0))?;
+    let (from_shape, to_shape, idle, _) = copied(objects, this.0, (from.0, to.0))?;
     let allowed = match (class(objects, from.0)?, class(objects, to.0)?) {
         (Class::Target | Class::Plain | Class::Texture | Class::Depth, Class::Target) | (Class::Plain, Class::Plain) => true,
         (Class::Target | Class::Plain | Class::Texture | Class::Depth, Class::Plain | Class::Texture | Class::Depth | Class::Memory) | (Class::Memory, _) => false,
@@ -160,10 +164,10 @@ pub fn stretch_rect(state: Calling<'_>, (this, from, source, to, place, filter):
         LINEAR => Some(Filter::Linear),
         _ => return Err(refused(D3d9Case::StretchShape)),
     };
-    if !image(objects, to.0)?.idle() {
-        return Err(refused(D3d9Case::CopyHeld));
+    if !idle {
+        return Ok(Answer::new(INVALIDCALL));
     }
-    let (_, pixels) = texels(Calling { objects: &mut *objects, guest: guest.reborrow() }, Spot::Surface(from.0), D3d9Case::CopyHeld)?;
+    let (_, pixels) = texels(Calling { objects: &mut *objects, guest: guest.reborrow() }, Spot::Surface(from.0), D3d9Case::HeldTexels)?;
     let pitch = row_bytes(from_shape)?;
     let state = Calling { objects, guest };
     if let Some(filter) = scaling {

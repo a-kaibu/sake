@@ -139,19 +139,49 @@ fn a_long_request_of_an_impossible_length_is_skipped() {
     }
 }
 
-/// 拡張の一覧は BIG-REQUESTS だけ。ポインタの割り当てを替えると、どの接続も MappingNotify を受ける。
-#[test]
-fn extensions_are_listed_and_a_new_pointer_mapping_is_announced() {
-    let (mut server, first) = greeted();
+/// 挨拶を済ませた二つ目の接続。
+fn another(server: &mut Server) -> Client {
     let second = server.connect().unwrap();
     server.receive(second, &greeting()).unwrap().unwrap();
     server.take(second);
+    second
+}
+
+/// 拡張の一覧は四つ。ポインタの割り当てを替えると、どの接続も MappingNotify を受ける。
+#[test]
+fn extensions_are_listed_and_a_new_pointer_mapping_is_announced() {
+    let (mut server, first) = greeted();
+    let second = another(&mut server);
     server.receive(first, &request(99, 0, &[])).unwrap().unwrap();
     let listed = server.take(first);
-    assert_eq!((listed[1], &listed[33..45]), (1, &b"BIG-REQUESTS"[..]));
+    assert_eq!((listed[1], &listed[32..70]), (4, &b"\x0cBIG-REQUESTS\x17Generic Event Extension\x0f"[..]));
     server.receive(first, &request(116, 10, &[3, 2, 1, 4, 5, 6, 7, 8, 9, 10, 0, 0])).unwrap().unwrap();
     for (client, length) in [(first, 64), (second, 32)] {
         let heard = server.take(client);
         assert_eq!((heard.len(), heard[0], heard[4]), (length, 34, 2));
     }
+}
+
+/// 選びが一つも無い `XISelectEvents` は `BadValue`。Xorg は誤りの値の欄に前の誤りの残りを書くので、比較の外で確かめる。
+#[test]
+fn selecting_nothing_is_a_value_error() {
+    let (mut server, client) = greeted();
+    server.receive(client, &request(crate::server::xinput::XINPUT, 46, &words(&[super::super::ROOT.0, 0]))).unwrap().unwrap();
+    let error = server.take(client);
+    assert_eq!((error[0], error[1], error[8], error[10]), (0, 2, 46, crate::server::xinput::XINPUT));
+}
+
+/// 触れる出来事は、一つのウィンドウで一つの接続だけが同じ装置で選べる。他の装置なら選べる。
+#[test]
+fn only_one_client_selects_touches_on_a_device() {
+    let (mut server, first) = greeted();
+    let second = another(&mut server);
+    // 装置と旗の 1 語。触れる始め・動き・終わりは 18・19・20 番。
+    let select = |device: u16| request(crate::server::xinput::XINPUT, 46, &words(&[super::super::ROOT.0, 1, pair(device, 1), 0x001C_0000]));
+    server.receive(first, &select(2)).unwrap().unwrap();
+    assert!(server.take(first).is_empty());
+    server.receive(second, &select(2)).unwrap().unwrap();
+    assert_eq!(server.take(second)[..2], [0, 10]);
+    server.receive(second, &select(4)).unwrap().unwrap();
+    assert!(server.take(second).is_empty());
 }

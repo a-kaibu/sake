@@ -13,8 +13,8 @@ use crate::codepage::CodePage;
 use crate::handles::Object;
 use crate::pipe::calls::tests::Desk;
 
-const NAME: u32 = 0x2000;
-const WIDE: u32 = 0x3000;
+pub(super) const NAME: u32 = 0x2000;
+pub(super) const WIDE: u32 = 0x3000;
 const OUTS: u32 = 0x4000;
 const BOTH: u32 = 0xC000_0000;
 const DUPLEX: u32 = 3;
@@ -52,7 +52,7 @@ impl Naming<u8> for Desk {
 }
 
 /// `text` を両方の形で置いた机。
-fn desk(text: &str) -> Desk {
+pub(super) fn desk(text: &str) -> Desk {
     let (mut desk, ..) = Desk::new(Word::Narrow);
     let bytes: Vec<u8> = text.bytes().chain([0]).collect();
     let wide: Vec<u8> = text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
@@ -61,11 +61,11 @@ fn desk(text: &str) -> Desk {
     desk
 }
 
-fn created(at: u32) -> NewPipe {
+pub(super) fn created(at: u32) -> NewPipe {
     (Va::new(at), Flags(DUPLEX), Flags(0), Number(255), DataLength(16), DataLength(16), Millis(0), SecurityIn::narrow(Va::new(0)))
 }
 
-fn asked(at: u32, how: u32) -> PipeOpen {
+pub(super) fn asked(at: u32, how: u32) -> PipeOpen {
     PipeOpen { name: Va::new(at), access: AccessMask(BOTH), inherit: false, how: Number(how), flags: Flags(0) }
 }
 
@@ -74,7 +74,7 @@ proptest! {
     fn a_name_is_read_in_both_forms(letter in b'a'..=b'z') {
         let name = format!(r"\\.\pipe\{}", char::from(letter));
         let mut desk = desk(&name);
-        prop_assert_eq!(read_units(&mut desk, Va::new(NAME), Chars::Ansi), read_units(&mut desk, Va::new(WIDE), Chars::Wide));
+        prop_assert_eq!(read_units(&mut desk, Va::new(NAME), Encoding::Ansi), read_units(&mut desk, Va::new(WIDE), Encoding::Wide));
         let first = create_named_pipe_a(&mut desk, created(NAME)).unwrap();
         prop_assert_eq!(first.error, Some(WinError::SUCCESS));
         let second = create_named_pipe_w(&mut desk, created(WIDE)).unwrap();
@@ -87,18 +87,18 @@ proptest! {
         let name = format!(r"\\.\pipe\{}", char::from(letter));
         let mut desk = desk(&name);
         create_named_pipe_a(&mut desk, created(NAME)).unwrap();
-        let opened = open(&mut desk, Chars::Ansi, asked(NAME, how)).unwrap().unwrap();
+        let opened = open(&mut desk, Encoding::Ansi, asked(NAME, how)).unwrap().unwrap();
         prop_assert!(opened.value != INVALID_HANDLE_VALUE);
-        let again = open(&mut desk, Chars::Ansi, asked(NAME, how)).unwrap().unwrap();
+        let again = open(&mut desk, Encoding::Ansi, asked(NAME, how)).unwrap().unwrap();
         prop_assert_eq!(again.value, INVALID_HANDLE_VALUE);
-        prop_assert!(look(&mut desk, Va::new(WIDE), Chars::Wide).unwrap().unwrap().is_err());
+        prop_assert!(look(&mut desk, Va::new(WIDE), Encoding::Wide).unwrap().unwrap().is_err());
     }
 
     #[test]
     fn a_name_that_is_no_pipe_is_left_to_files(name in "[a-z]{1,8}") {
         let mut desk = desk(&name);
-        prop_assert_eq!(open(&mut desk, Chars::Ansi, asked(NAME, 3)), Ok(None));
-        prop_assert_eq!(look(&mut desk, Va::new(NAME), Chars::Ansi), Ok(None));
+        prop_assert_eq!(open(&mut desk, Encoding::Ansi, asked(NAME, 3)), Ok(None));
+        prop_assert_eq!(look(&mut desk, Va::new(NAME), Encoding::Ansi), Ok(None));
     }
 
     #[test]

@@ -6,12 +6,12 @@ use sake_winapi::step::{Operation, Step};
 
 use super::*;
 use crate::encoder::tests::{ENCODER, FRAME, blank, kept, lent, table, writing};
-use crate::encoder::{Pixel, Stage};
+use crate::encoder::{Chosen, Pixel, Stage};
 
 const DATA: u32 = 0x1000;
 
 fn draft(width: u32, height: u32, written: u32) -> Draft {
-    Draft { size: Some(Size { width, height }), pixel: Some(Pixel::Bgra32), written, ..Draft::default() }
+    Draft { size: Some(Size { width, height }), pixel: Some(Chosen::Bmp(Pixel::Bgra32)), written, ..Draft::default() }
 }
 
 proptest! {

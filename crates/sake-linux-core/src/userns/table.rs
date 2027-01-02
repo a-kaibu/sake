@@ -6,6 +6,8 @@ use sake_ordered::BTreeMap;
 use super::{Global, Ids, Mapping, Setgroups, Target, View, Writer, map, setgroups_change, setgroups_word};
 use crate::errno::Errno;
 
+mod join;
+
 /// 作った名前空間の、初めの nsfs の inode の番号。
 const FIRST_NUMBER: u32 = 0xF000_1000;
 

@@ -16,8 +16,9 @@ use sake_guestmem::region::Region;
 use super::Outgoing;
 use crate::end::{Broken, End, or_limit};
 use crate::guest::Va;
-use crate::host::Drawn;
+use crate::host::Uncounted;
 use crate::mem::{Backings, Memory, OutOfHostMemory};
+use crate::win::kernel32::wait::Started;
 mod memory;
 
 /// 互換層が一度の処理で使う、ランタイムの他の部分。
@@ -40,9 +41,19 @@ pub struct Env<'a> {
     /// まだホストへ出していない要求の中身。互換層は [`Env::send`] で足すだけ。
     outgoing: &'a mut BTreeMap<IoId, Outgoing>,
     /// まだホストへ知らせていない、写した画素の数。互換層は [`Env::drew`] で足すだけ。
-    drawn: &'a mut Drawn,
+    drawn: &'a mut Uncounted,
     /// まだホストへ渡していない出力 (音と画面)。
     pub outputs: &'a mut Vec<crate::host::Output>,
+}
+
+impl Env<'_> {
+    /// 時間を区切る待ちを今から数え始める時刻: ホストの今 (kome の時刻より前にはしない)。
+    ///
+    /// # 契約
+    /// - 後: ホストの今と kome の今の遅い方 @test(sake::sleeptime a_sleep_counts_from_the_call_however_old_the_last_clock_reading_is)
+    pub fn started(&mut self) -> Started {
+        Started(self.host.now().max(self.kernel.now()))
+    }
 }
 
 /// ページを直してからやり直せば通る、ゲストのアクセスの失敗。
@@ -83,7 +94,7 @@ impl<'a> Env<'a> {
         region: &'a mut dyn Region,
         host: &'a mut dyn crate::host::Immediate,
         outgoing: &'a mut BTreeMap<IoId, Outgoing>,
-        drawn: &'a mut Drawn,
+        drawn: &'a mut Uncounted,
         outputs: &'a mut Vec<crate::host::Output>,
     ) -> Env<'a> {
         Env { kernel, backings, region, host, outgoing, drawn, outputs }
@@ -95,7 +106,7 @@ impl<'a> Env<'a> {
     /// - 後: 次の [`crate::host::Clock::ran`] の仕事に `pixels` を足す @test(drawn_pixels_are_reported_once)
     #[flux_rs::spec(fn(&mut Self, u64))]
     pub const fn drew(&mut self, pixels: u64) {
-        self.drawn.add(pixels);
+        self.drawn.drew(pixels);
     }
 
     /// 写しのページの表。

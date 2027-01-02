@@ -233,3 +233,19 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - HKEY_CURRENT_USER の下のキーは、開いたハンドルを親にしても、KEY_WOW64_64KEY と KEY_WOW64_32KEY のどちらでも同じキー。両方の印は ERROR_INVALID_PARAMETER で受け取り先は NULL。
 - Software\Classes\CLSID は別。32 ビットのプロセスが KEY_WOW64_32KEY で作ったキーは、印なしと KEY_WOW64_32KEY と Software\Classes\Wow6432Node\CLSID の下で開け、KEY_WOW64_64KEY では ERROR_FILE_NOT_FOUND。sake は Software\Classes の下の、プロセスの幅と違う見え方で止まる。
 
+
+## イベントログへ書く側
+
+guest/eventsrc・x64eventsrc (32bit と x64 で同じ)。書いたものを読む関数は扱わないので、見たのは答えと最後のエラー。
+
+- `RegisterEventSourceA/W`: サーバーが NULL か空で名前があれば、毎回違うハンドル。プロセスで最初に成った登録は最後のエラーを 0 にし、後の登録は変えない。名前が NULL か空なら NULL と 87。
+- `ReportEvent`: 成ると TRUE で最後のエラーは 203。確かめの順と値は次のとおり。
+  1. 数が 0 でないのに配列か要素が NULL なら 87 (ハンドルが NULL でも)。
+  2. ハンドルが NULL か解いたものなら 6。
+  3. 大きさがあるのにデータが NULL なら 1783。
+  4. 数が 256 超、データが 61440 超、ちょうど 32767 字の W の文字列があれば 1734。
+  5. 大きさの合計が超えれば 87。
+  6. 種類が 0・1・2・4・8・16 でなければ 23。
+- 大きさの合計は、文字列ごとに終わりの 0 を足した UTF-16 のバイトと、データのバイトの和。65464 まで成る (一つなら 32731 字)。登録した名前の長さ (1 から 200 字) には依らない。
+- `DeregisterEventSource`: 開いたハンドルは TRUE で最後のエラーは変えない。NULL と解いたハンドルは FALSE と 6。
+- 扱わないもの (名前を付けて止める): 他の機械のサーバー、NULL でない SID、大きさの上限の近くの ASCII の外の字のある A の文字列。

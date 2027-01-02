@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_PRLIMIT = 261, CALL_SETRLIMIT = 164, CALL_GETRLIMIT = 163 };
+#elif defined(__x86_64__)
+enum { CALL_PRLIMIT = 302, CALL_SETRLIMIT = 160, CALL_GETRLIMIT = 97 };
 #else
 enum { CALL_PRLIMIT = 340, CALL_SETRLIMIT = 75, CALL_GETRLIMIT = 191 };
 #endif
@@ -23,6 +25,8 @@ static struct wide_limit got_limit(word resource) {
 
 #ifdef __aarch64__
 enum { CALL_MLOCK = 228, CALL_MUNLOCK = 229, CALL_MUNLOCKALL = 231, CALL_MLOCK2 = 284, CALL_SETRESUID = 147 };
+#elif defined(__x86_64__)
+enum { CALL_MLOCK = 149, CALL_MUNLOCK = 150, CALL_MUNLOCKALL = 152, CALL_MLOCK2 = 325, CALL_SETRESUID = 117 };
 #else
 enum { CALL_MLOCK = 150, CALL_MUNLOCK = 151, CALL_MUNLOCKALL = 153, CALL_MLOCK2 = 376, CALL_SETRESUID = 208 };
 #endif
@@ -129,7 +133,7 @@ static void resource_limits(void) {
     reap(-1);
     number("kept", got_limit(LIMIT_FILES).soft);
 
-#ifndef __aarch64__
+#ifdef __i386__
     static unsigned narrow[2];
     narrow[0] = 20, narrow[1] = 30;
     number("narrow set", call3(CALL_SETRLIMIT, LIMIT_FILES, (word)narrow, 0));

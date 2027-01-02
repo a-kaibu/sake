@@ -3,7 +3,7 @@
 
 use proptest::prelude::*;
 use sake_host::{Create, FileToken, FoldedPath, HostPath, OpenHow, Opened, StorageError};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::pipe::naming::open::PipeOpen;
 use sake_winapi::args::{AccessMask, Flags, Handle, Number};
 use sake_winapi::error::WinError;
@@ -19,7 +19,7 @@ use crate::volume::tests::{NAME, World, path};
 use crate::volume::Kind;
 
 impl Creating for World {
-    fn open_pipe(&mut self, _: Chars, _: PipeOpen) -> Result<Option<Answer>, Halt> {
+    fn open_pipe(&mut self, _: Encoding, _: PipeOpen) -> Result<Option<Answer>, Halt> {
         Ok(None)
     }
 
@@ -91,7 +91,7 @@ proptest! {
 
     #[test]
     fn a_bad_disposition_is_a_bad_parameter(how in 6_u32..100) {
-        prop_assert_eq!(create_file(&mut world(), Chars::Wide, args(how)), Ok(Answer::fail(WinError::INVALID_PARAMETER, u32::MAX)));
+        prop_assert_eq!(create_file(&mut world(), Encoding::Wide, args(how)), Ok(Answer::fail(WinError::INVALID_PARAMETER, u32::MAX)));
     }
 
     #[test]

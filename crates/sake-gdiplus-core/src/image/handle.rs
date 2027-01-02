@@ -1,5 +1,6 @@
 //! 絵から作る GDI のビットマップ。
 
+use sake_geom::Point;
 use sake_gdi32_core::cases::Gdi32Case;
 use sake_gdi32_core::dibsection::calls::Table;
 use sake_gdi32_core::state::Dib;
@@ -47,7 +48,7 @@ fn lay_over(guest: &mut Guest<'_>, plane: &Plane, background: u32) -> Result<(),
     let under = Background(background.to_le_bytes());
     let mut row = vec![0; plane.span(plane.width)];
     for y in 0..plane.height {
-        let (at, _) = plane.place(0, y);
+        let (at, _) = plane.place(Point { x: 0, y });
         guest.read_into(at, &mut row)?;
         for pixel in row.as_chunks_mut::<4>().0 {
             *pixel = Over(*pixel).onto(under);

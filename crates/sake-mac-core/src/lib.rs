@@ -7,7 +7,13 @@
 extern crate flux_core;
 
 pub mod accounts;
+pub mod membership;
+pub mod usage;
+pub mod atfork;
+pub mod condition;
+pub mod rwlock;
 pub mod advice;
+pub mod vectors;
 pub mod appkit;
 pub mod attributes;
 pub mod bind;
@@ -15,6 +21,7 @@ pub mod calendar;
 pub mod math;
 pub mod ctype;
 pub mod foundation;
+pub mod groups;
 pub mod handling;
 pub mod format;
 pub mod heap;
@@ -48,3 +55,4 @@ pub mod threads;
 pub mod time;
 pub mod working;
 pub mod va;
+pub mod zone;

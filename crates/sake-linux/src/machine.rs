@@ -18,6 +18,7 @@ use crate::signals::{AltStack, Caught, Cause};
 mod arm64;
 mod debuggee;
 mod i386;
+mod watching;
 pub(crate) mod x64;
 
 pub use self::arm64::Arm64;
@@ -25,6 +26,11 @@ pub use self::debuggee::{Debuggee, Interrupted, UserField};
 pub(crate) use self::debuggee::{asm_generic_information, each_changed, placed};
 pub use self::i386::I386;
 pub use self::x64::X64;
+
+/// `si_code`: 一命令ごとの実行の停止 (TRAP_TRACE)。
+pub(crate) const TRAPPED_STEP: u32 = 2;
+/// `si_code`: ハードウェアのブレークポイントか監視点の停止 (TRAP_HWBKPT)。
+pub(crate) const TRAPPED_HARDWARE: u32 = 4;
 
 /// 実行が止まった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,6 +99,15 @@ fn page_error(present: bool, access: kome::Access) -> u8 {
     4 | write | fetch | u8::from(present)
 }
 
+/// 実行ファイルの始まり方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Beginning {
+    /// 入口の番地。
+    pub entry: u64,
+    /// スタックポインタ。
+    pub pointer: u64,
+}
+
 /// 一つのスレッドの CPU と、その命令を実行するもの。
 pub trait Machine {
     /// 実行ファイルの種類。
@@ -119,13 +134,13 @@ pub trait Machine {
     /// - 後: [`Machine::features`] と同じ機能を持つ CPU @test(processes_behave_like_linux)
     fn processor(&self) -> Processor;
 
-    /// 実行ファイルを始める CPU の状態。`pointer` はスタックポインタ。
+    /// 実行ファイルを始める CPU の状態。
     ///
     /// # 契約
     /// - 拒む: CPU の番地の幅に収まらなければ内部の状態の誤り
-    /// - 後: `entry` から始まり、他のレジスタは 0 @test(the_first_stack_is_the_one_linux_makes) @test(running_programs_match_linux)
-    #[flux_rs::spec(fn(u64, u64) -> Result<Self::Cpu, End>)]
-    fn start(entry: u64, pointer: u64) -> Result<Self::Cpu, End>;
+    /// - 後: 入口から始まり、他のレジスタは 0 @test(the_first_stack_is_the_one_linux_makes) @test(running_programs_match_linux)
+    #[flux_rs::spec(fn(Beginning) -> Result<Self::Cpu, End>)]
+    fn start(first: Beginning) -> Result<Self::Cpu, End>;
 
     /// スタックポインタを `pointer` にする (clone の子)。
     ///

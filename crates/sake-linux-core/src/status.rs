@@ -2,6 +2,9 @@
 //!
 //! 機械の様子の欄は、CPU が一つで、節が一つで、大きいページを使わず、命令の投機の弱さを持たない機械のもの。
 
+mod descriptor;
+pub use self::descriptor::{Opening, fdinfo};
+
 use std::ops::Range;
 use sake_num::{Absent, OrAbsent};
 
@@ -166,6 +169,18 @@ pub struct Report<'a> {
     pub no_new_privileges: bool,
     /// seccomp の縛りの番号 (0・1・2) と、重ねた濾過の数。
     pub seccomp: (u32, usize),
+}
+
+/// `/proc/<番号>/statm` の内容。ページの数で、大きさ、置いた量、そのうち分け合う量、実行できる所、0、データとスタック、0。
+///
+/// # 契約
+/// - 後: 七つの数と改行 @test(sake-linux-core status::tests::the_pages_are_counted)
+#[must_use]
+pub fn statm(sizes: &Sizes) -> Vec<u8> {
+    let pages = |bytes: u64| bytes / PAGE;
+    let resident = sizes.own.saturating_add(sizes.shared);
+    let data = sizes.data.saturating_add(sizes.stack);
+    format!("{} {} {} {} 0 {} 0\n", pages(sizes.size), pages(resident), pages(sizes.shared), pages(sizes.executable), pages(data)).into_bytes()
 }
 
 /// `Name` の欄 (改行と `\` は書き替える)。

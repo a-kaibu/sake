@@ -4,6 +4,8 @@ static sword six(word number, word a, word b, word c, word d, word e, word f);
 
 #ifdef __aarch64__
 enum { CALL_MAP = 222, CALL_MOVE_BREAK = 214, CALL_REMAP = 216, CALL_UNMAP = 215, CALL_PROTECT = 226 };
+#elif defined(__x86_64__)
+enum { CALL_MAP = 9, CALL_MOVE_BREAK = 12, CALL_REMAP = 25, CALL_UNMAP = 11, CALL_PROTECT = 10 };
 #else
 enum { CALL_MAP = 192, CALL_MOVE_BREAK = 45, CALL_REMAP = 163, CALL_UNMAP = 91, CALL_PROTECT = 125 };
 #endif

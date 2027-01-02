@@ -186,6 +186,8 @@ impl Process {
             Exit::Budget => {
                 self.moved();
                 if over {
+                    let own = &mut self.libc.kin.account.own;
+                    own.involuntary = own.involuntary.saturating_add(u64::from(company));
                     self.rotate(spaces, files)?;
                     self.yield_process(files)?;
                 }
@@ -193,8 +195,14 @@ impl Process {
             }
             Exit::Syscall => {
                 self.libc.kin.company = company;
+                if sake_mac_core::membership::asks(self.cpu.reg(Reg::Rax)) {
+                    self.enroll();
+                }
+                let asked = host.now().nanos();
                 let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending, signals: &mut self.signals };
                 let called = service.call(&mut self.cpu)?;
+                let own = &mut self.libc.kin.account.own;
+                own.system = own.system.saturating_add(host.now().nanos().saturating_sub(asked));
                 if matches!(called, Called::Sigreturn)
                     && let Some(end) = self.sigreturn(spaces, files)?
                 {
@@ -210,7 +218,11 @@ impl Process {
             }
             Exit::Fault(at) => {
                 match self.memory(spaces).touch(files, at.addr.get(), wanted(at.access))? {
-                    None => return self.resume(spaces),
+                    None => {
+                        let own = &mut self.libc.kin.account.own;
+                        own.faults = own.faults.saturating_add(1);
+                        return self.resume(spaces);
+                    }
                     Some(signal) => match self.exception(spaces, files, signals::page(signal, at.addr.get(), wanted(at.access)), signal)? {
                         None => return self.resume(spaces),
                         Some(end) => end,
@@ -242,14 +254,24 @@ impl Process {
     /// プロセスを `end` で終わらせる。
     fn finish<R: Region, H: Clock, S: Store>(&mut self, spaces: &mut Spaces<R>, host: &mut H, files: &mut Files<S>, end: End) -> Result<Progress, End> {
         files.set_now(stamp(host.wall()));
+        self.observe(spaces)?;
         self.memory(spaces).leave(files)?;
         spaces.of(self.process).finish()?;
         self.leave(files, host, end)
     }
 
+    /// 置いてあるメモリを、最大に数える。
+    fn observe<R: Region>(&mut self, spaces: &mut Spaces<R>) -> Result<(), End> {
+        let resident = spaces.of(self.process).resident()?;
+        let own = &mut self.libc.kin.account.own;
+        own.peak = own.peak.max(resident);
+        Ok(())
+    }
+
     /// `left` 個までの命令を実行し、数える。
     #[flux_rs::spec(fn<R, H, X>(&mut Self, &mut Spaces<R>, &mut H, &mut X, u64) -> Result<Exit, End>)]
     fn execute<R: Region, H: Clock, X: WideExecutor<Cpu, Region = R, Exit = Exit>>(&mut self, spaces: &mut Spaces<R>, host: &mut H, executor: &mut X, left: u64) -> Result<Exit, End> {
+        let started = host.now().nanos();
         let cpu = &mut self.cpu;
         let ran = spaces.of(self.process).turn(self.thread, left, X::base, |memory, budget| {
             let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
@@ -263,6 +285,8 @@ impl Process {
         })?;
         host.ran(Work::steps(ran.steps));
         self.steps = self.steps.saturating_add(ran.steps);
+        let own = &mut self.libc.kin.account.own;
+        own.user = own.user.saturating_add(host.now().nanos().saturating_sub(started));
         Ok(ran.exit)
     }
 

@@ -16,6 +16,7 @@ use crate::cases::Comctl32Case;
 use crate::layout::cell;
 
 pub mod drawing;
+pub mod extract;
 pub mod icons;
 pub mod ink;
 pub mod making;
@@ -42,8 +43,8 @@ pub struct List {
     pub count: u32,
     /// 帯が持てる画像の数。
     pub capacity: u32,
-    /// 帯を伸ばすときに増やす数 (流れから読んだ並びは `None`)。
-    pub grow: Option<u32>,
+    /// 帯を伸ばすときに増やす数。
+    pub grow: u32,
     /// 色の帯の画素の形。
     pub grain: Grain,
     /// 背景の色。
@@ -77,6 +78,8 @@ pub struct Lists<'a> {
     pub destroyed: &'a mut BTreeSet<u32>,
     /// 全ての並びが分け合う作業用のビットマップの大きさ。
     pub bench: &'a mut [i32; 2],
+    /// ImageList_GetIcon でアイコンを作ったことがあるか。
+    pub extracted: &'a mut bool,
     /// システムのイメージ一覧 (絵の一辺の画素の数ごとのハンドル)。
     pub system: &'a mut BTreeMap<u32, u32>,
 }

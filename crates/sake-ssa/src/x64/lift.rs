@@ -122,6 +122,29 @@ impl Lifter {
     }
 }
 
+/// ブロックの入口の値。
+pub(super) struct Entered {
+    pub(super) regs: [Value; 16],
+    pub(super) flags: Value,
+    pub(super) fs: Value,
+    pub(super) gs: Value,
+    pub(super) mxcsr: Value,
+    pub(super) xmm: [V128; 16],
+}
+
+impl Entered {
+    /// `b` に入口の状態の値を置く。
+    pub(super) fn push(b: &mut Builder<X64>) -> Entered {
+        let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
+        let flags = b.push(Node::Input(Input::Flags));
+        let fs = b.push(Node::Input(Input::FsBase));
+        let gs = b.push(Node::Input(Input::GsBase));
+        let mxcsr = b.push(Node::Input(Input::Mxcsr));
+        let xmm = XmmReg::ALL.map(|xmm| V128(b.push(Node::Input(Input::Xmm(xmm)))));
+        Entered { regs, flags, fs, gs, mxcsr, xmm }
+    }
+}
+
 /// `start` から始まる一つのブロック。命令は `bus` から命令として読む。浮動小数点の計算は、不正確の印が `rounding` の仮定どおりのときに
 /// 印を変えずに済むものだけがブロックの中で終わる。仮定が外れていても、終わった命令の答えは正しい。
 ///
@@ -130,12 +153,7 @@ impl Lifter {
 #[flux_rs::spec(fn<B>(&mut B, u64, Option<Gate<Addr64>>, BlockLimit, Rounding) -> Block)]
 pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>, limit: BlockLimit, rounding: Rounding) -> Block {
     let mut b = Builder::<X64>::default();
-    let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
-    let flags = b.push(Node::Input(Input::Flags));
-    let fs = b.push(Node::Input(Input::FsBase));
-    let gs = b.push(Node::Input(Input::GsBase));
-    let mxcsr = b.push(Node::Input(Input::Mxcsr));
-    let xmm = XmmReg::ALL.map(|xmm| V128(b.push(Node::Input(Input::Xmm(xmm)))));
+    let Entered { regs, flags, fs, gs, mxcsr, xmm } = Entered::push(&mut b);
     let mut lifter = Lifter { b, now: Bank::new(regs), rep: crate::flags::Rep::Value(flags), env: flags, carry: crate::flags::Carry::Value(flags), fs, gs, mxcsr, xmm, settled: Settled::new(rounding), steps: Vec::new() };
     let (end, stop) = walk(Addr64::new(start), gate, limit, |rip| {
         let inst = fetch_decode(bus, rip.get()).map_err(|_| Stop::Undecodable)?;

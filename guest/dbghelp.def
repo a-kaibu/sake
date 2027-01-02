@@ -2,3 +2,10 @@ LIBRARY dbghelp.dll
 EXPORTS
 SymInitialize@12
 ImageNtHeader@4
+SymCleanup@4
+SymSetOptions@4
+SymGetOptions@0
+SymGetModuleBase64@12
+SymFromAddr@20
+SymGetLineFromAddr64@20
+SymFunctionTableAccess64@12

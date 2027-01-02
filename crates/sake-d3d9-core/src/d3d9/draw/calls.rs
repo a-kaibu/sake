@@ -4,6 +4,7 @@
 //! 場面の中で一度描いた後は場面の外でも描き、個数 0 は何もせず D3D_OK。場面の外の描画は、装置が場面の中で一度も描いていない間だけ
 //! D3DERR_INVALIDCALL。
 
+use smallvec::SmallVec;
 use std::rc::Rc;
 
 use sake_core::end::Broken;
@@ -78,9 +79,21 @@ fn set_stream(objects: &mut Table<Kind, Private>, this: u32, words: [u32; 3]) ->
     set_value(objects, this, Key::Stream(0), words.as_slice().into())
 }
 
+/// 頂点のバイト。三角形いくつかの分までは確保しない。
+type Bytes = SmallVec<[u8; 256]>;
+
 /// ゲストのメモリの `at` から `len` バイト。
-fn bytes_at(state: &mut Calling<'_>, at: Va, len: u32) -> Result<Vec<u8>, Halt> {
-    state.guest.read_vec(at, host_len(len)).map_err(|_| refused(D3d9Case::UnreadableArgs))
+fn bytes_at(state: &mut Calling<'_>, at: Va, len: u32) -> Result<Bytes, Halt> {
+    let unreadable = |_| refused(D3d9Case::UnreadableArgs);
+    let len = host_len(len);
+    let mut bytes = Bytes::new();
+    if len > bytes.inline_size() {
+        // 大きな長さは、読めると分かった分だけ確保する読み方で読む。
+        return state.guest.read_vec(at, len).map(Bytes::from_vec).map_err(unreadable);
+    }
+    bytes.resize(len, 0);
+    state.guest.read_into(at, &mut bytes).map_err(unreadable)?;
+    Ok(bytes)
 }
 
 /// 据えたテクスチャ `this` の今の画素と形。MANAGED なら装置の写しを書き換えた所だけ合わせ ([`refresh`])、他は [`texels`]。

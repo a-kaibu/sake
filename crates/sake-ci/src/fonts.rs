@@ -109,10 +109,17 @@ const WESTERN: Sliced = Sliced {
     ],
 };
 
+/// 取り寄せる curl。`--retry` だけでは、途中で切れた転送 (exit 18) をやり直さず、main の run が落ちた (2027-01-02)。
+fn download() -> Command {
+    let mut curl = Command::new("curl");
+    curl.args(["-fsSL", "--retry", "4", "--retry-all-errors"]);
+    curl
+}
+
 /// `url` の `at` からの `len` バイト。
 fn range(url: &str, at: u64, len: u64, to: &Path) -> Result<Vec<u8>, String> {
     let last = at.checked_add(len).and_then(|end| end.checked_sub(1)).ok_or_else(|| format!("範囲が大きすぎる ({url} の {at} から {len} バイト)"))?;
-    output(Command::new("curl").args(["-fsSL", "--retry", "4", "--max-filesize"]).arg(len.to_string()).args(["-r"]).arg(format!("{at}-{last}")).arg("-o").arg(to).arg(url))?;
+    output(download().arg("--max-filesize").arg(len.to_string()).args(["-r"]).arg(format!("{at}-{last}")).arg("-o").arg(to).arg(url))?;
     let got = fs::read(to).map_err(self::at(to))?;
     if u64::try_from(got.len()) != Ok(len) {
         return Err(format!("取り寄せた範囲の長さが違う ({url} の {at} から {len} バイトを求めて {} バイト)", got.len()));
@@ -177,7 +184,7 @@ fn place(archive: &Archive, folder: &Path) -> Result<(), String> {
     let fonts: Vec<(&str, &[u8; 32])> = MACHINE_FONTS.iter().filter(|(name, ..)| name.ends_with(archive.kind) && !WESTERN.names.contains(name)).map(|(name, _, sum)| (*name, sum)).collect();
     install(&fonts, folder, |work| {
         let mut from = work.join("archive.cab");
-        output(Command::new("curl").args(["-fsSL", "--retry", "4", "-o"]).arg(&from).arg(archive.url))?;
+        output(download().arg("-o").arg(&from).arg(archive.url))?;
         if !is(&from, &archive.sum)? {
             return Err(format!("取り寄せた書庫の SHA-256 が違う ({})", archive.url));
         }
@@ -199,4 +206,29 @@ pub fn placed(outlines: bool) -> Result<bool, String> {
         slice(&WESTERN, folder)?;
     }
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Read as _;
+    use std::net::TcpListener;
+
+    use super::*;
+
+    #[test]
+    fn a_cut_transfer_is_fetched_again() {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/font", server.local_addr().unwrap());
+        std::thread::spawn(move || {
+            // 一度目は長さの途中で切り、二度目は全てを返す。
+            for body in ["ha", "half"] {
+                let (mut peer, _) = server.accept().unwrap();
+                let _ = peer.read(&mut [0; 4096]).unwrap();
+                write!(peer, "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\n{body}").unwrap();
+            }
+        });
+        let got = download().env("no_proxy", "127.0.0.1").arg(url).output().unwrap();
+        assert!(got.status.success(), "{}", String::from_utf8_lossy(&got.stderr));
+        assert!(got.stdout.ends_with(b"half"));
+    }
 }

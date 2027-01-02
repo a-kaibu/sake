@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_advapi32_core::account::{Account, USER_NAME};
 use sake_advapi32_core::inherit::{Node, Parts, Record};
 use sake_host::{FileToken, FoldedPath};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::{Handles, Object};
 use sake_winapi::alloc::{Blocks, SoleHeap};
 use sake_winapi::args::{Flags, Handle, Number, Psid};
@@ -69,7 +69,7 @@ impl Securing for &mut Model {
         &mut self.files
     }
 
-    fn seen(&mut self, _: Va, _: Chars) -> Result<Result<Seen, WinError>, Halt> {
+    fn seen(&mut self, _: Va, _: Encoding) -> Result<Result<Seen, WinError>, Halt> {
         Ok(Ok(Seen { path: path(&["d", "f"]), kind: self.kind, attributes: 0x20 }))
     }
 

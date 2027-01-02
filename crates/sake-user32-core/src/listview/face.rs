@@ -19,6 +19,8 @@ mod tests;
 
 /// LVCFMT_RIGHT。
 const LVCFMT_RIGHT: u32 = 1;
+/// LVCFMT_CENTER。
+const LVCFMT_CENTER: u32 = 2;
 /// 見出しの文字の左右の余白。
 const MARGIN: i64 = 6;
 /// HDS_HIDDEN。
@@ -42,32 +44,6 @@ pub const EMPTY_TEXT: usize = 72;
 pub const EMPTY_POINTER: usize = 32;
 /// LVN_GETEMPTYTEXT の入れ物の文字数。
 const EMPTY_ROOM: u32 = 80;
-
-/// 一覧の描画で変わらないメッセージ: 画面に出した一覧も受ける、状態の絵を変えないもの。
-///
-/// # 契約
-/// - 後: 枠と位置と入力の問い、描画、項目と列を読むだけのメッセージは真 @test(only_reading_keeps_the_picture)
-#[must_use]
-pub const fn keeps_picture(message: u32) -> bool {
-    matches!(
-        message,
-        // WM_CREATE, WM_DESTROY, WM_MOVE, WM_SIZE (見出しは WM_WINDOWPOSCHANGED で置き直し済み), WM_SETFOCUS, WM_KILLFOCUS, WM_PAINT,
-        // WM_ERASEBKGND
-        0x0001..=0x0003 | 0x0005 | 0x0007 | 0x0008 | 0x000F | 0x0014
-            // WM_SHOWWINDOW, WM_SETCURSOR, WM_GETFONT, WM_WINDOWPOSCHANGING, WM_WINDOWPOSCHANGED, WM_CONTEXTMENU,
-            // WM_STYLECHANGING, WM_STYLECHANGED, WM_NOTIFY (見出しの描く前の知らせ)
-            | 0x0018 | 0x0020 | 0x0031 | 0x0046 | 0x0047 | 0x004E | 0x007B..=0x007D
-            // WM_NCCREATE..WM_NCPAINT, WM_GETDLGCODE, WM_UAHDESTROYWINDOW, WM_MOUSEMOVE, WM_PARENTNOTIFY
-            | 0x0081..=0x0085 | 0x0087 | 0x0090 | 0x0200 | 0x0210
-            // WM_CAPTURECHANGED, WM_IME_SETCONTEXT, WM_IME_NOTIFY
-            | 0x0215 | 0x0281 | 0x0282
-            // LVM_GETIMAGELIST, LVM_GETITEMCOUNT, LVM_GETITEMA, LVM_GETNEXTITEM, LVM_GETITEMRECT, LVM_GETSTRINGWIDTHA, LVM_GETHEADER
-            | 0x1002 | 0x1004 | 0x1005 | 0x100C | 0x100E | 0x1011 | 0x101F
-            // LVM_GETITEMSTATE, LVM_GETITEMTEXTA, LVM_GETSELECTEDCOUNT, LVM_GETEXTENDEDLISTVIEWSTYLE,
-            // LVM_GETCOLUMNORDERARRAY, LVM_GETSELECTIONMARK, LVM_GETITEMW, LVM_GETSTRINGWIDTHW, LVM_GETITEMTEXTW
-            | 0x102C | 0x102D | 0x1032 | 0x1037 | 0x103B | 0x1042 | 0x104B | 0x1057 | 0x1073
-    )
-}
 
 /// 文字の高さ `text_height` のフォントの見出しの高さ。
 ///
@@ -107,12 +83,24 @@ pub struct Heading<'a> {
     pub text: &'a [u8],
     /// 文字の幅。
     pub extent: u32,
+    /// `text` が列に入らずに省いたものか。
+    pub cut: bool,
+}
+
+/// 幅 `width` の見出しの列の、文字に使える幅。
+///
+/// # 契約
+/// - 後: 列の幅から左右の 6 画素ずつを引いた幅 @test(a_cut_heading_is_clipped_to_its_face)
+#[must_use]
+pub fn heading_room(width: u32) -> i64 {
+    i64::from(width).saturating_sub(MARGIN.saturating_mul(2))
 }
 
 /// 大きさ `size` の見出しに、列 `headings` を文字の高さ `text_height` で描くもの。
 ///
 /// # 契約
-/// - 拒む: 左寄せと右寄せの他の書式、列に入らない文字は `None` @test(a_heading_that_does_not_fit_is_refused)
+/// - 拒む: 左寄せ・右寄せ・中央の他の書式は `None` @test(a_cut_heading_is_clipped_to_its_face)
+/// - 後: 省いた文字は左端から、列の面の内側だけに描く (guest/listellipsis.golden) @test(a_cut_heading_is_clipped_to_its_face)
 /// - 後: 列ごとの面と文字、後ろの残りの面 @test(the_faces_cover_the_header) @test(sake::guests listshow::the_default_host_matches_windows)
 #[must_use]
 pub fn heading_ops<B>(size: Size<u32>, headings: &[Heading<'_>], text_height: u32) -> Option<Vec<Draw<B>>> {
@@ -124,13 +112,24 @@ pub fn heading_ops<B>(size: Size<u32>, headings: &[Heading<'_>], text_height: u3
         let right = left.saturating_add(i64::from(heading.width));
         face(&mut ops, Area { left, top: 0, right, bottom: height });
         if !heading.text.is_empty() {
-            let room = right.saturating_sub(left).saturating_sub(MARGIN.saturating_mul(2));
-            let extent = i64::from(heading.extent);
-            if extent > room || heading.format > LVCFMT_RIGHT {
+            if heading.format > LVCFMT_CENTER {
                 return None;
             }
-            let at = if heading.format == LVCFMT_RIGHT { right.saturating_sub(MARGIN).saturating_sub(extent) } else { left.saturating_add(MARGIN) };
+            let extent = i64::from(heading.extent);
+            let start = left.saturating_add(MARGIN);
+            let at = match heading.format {
+                _ if heading.cut => start,
+                LVCFMT_RIGHT => right.saturating_sub(MARGIN).saturating_sub(extent),
+                LVCFMT_CENTER => start.saturating_add(heading_room(heading.width).saturating_sub(extent) / 2),
+                _ => start,
+            };
+            if heading.cut {
+                ops.push(Draw::Within(crate::look::nested(Area { left, top: 0, right, bottom: height }, 2)));
+            }
             ops.push(Draw::Text(Point { x: at, y: down }, heading.text.to_vec(), Ink::System(Color::ButtonText), Smoothing::Font));
+            if heading.cut {
+                ops.push(Draw::Within(Area { left: 0, top: 0, right: width, bottom: height }));
+            }
         }
         left = right;
     }

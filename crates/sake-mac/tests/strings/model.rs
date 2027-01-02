@@ -43,6 +43,14 @@ pub(crate) fn model(call: Call, text: &[u8; SIZE]) -> (u64, [u8; SIZE]) {
             let of = |at: usize| string(text, at).iter().copied().chain([0]).take(length);
             u64::from(difference(of(a), of(b)))
         }
+        Call::CompareCases { a, b } => {
+            let of = |at: usize| string(text, at).iter().copied().chain([0]).map(|byte| byte.to_ascii_lowercase());
+            u64::from(difference(of(a), of(b)))
+        }
+        Call::CompareManyCases { a, b, length } => {
+            let of = |at: usize| string(text, at).iter().copied().chain([0]).map(|byte| byte.to_ascii_lowercase()).take(length);
+            u64::from(difference(of(a), of(b)))
+        }
         Call::Find { at, byte } => {
             let found = string(text, at).iter().copied().chain([0]).position(|each| each == byte);
             found.map_or(0, |offset| place(at.saturating_add(offset)))

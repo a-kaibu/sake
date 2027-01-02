@@ -1,6 +1,14 @@
-//! 配送の状態のバイトの並びの、任意の値についての性質。
+//! 配送の状態のバイトの並びと、CONTEXT の部分の範囲 (`part`) の、任意の値についての性質。
 
 use super::block::{BLOCK_CALL, BLOCK_DISPATCHER, BLOCK_POINTERS, Block, Kind, Stage};
+use super::context::part;
+use super::record::{ExceptionRecord, recorded};
+use super::trap::Stopped;
+use sake_cpu::f80::Exceptions;
+use sake_cpu::fpu::FloatPending;
+use sake_cpu::inst::Trap;
+use sake_win64::context::Record;
+use sake_winapi::exception::{Detail, Exception, Touch, Violation};
 
 /// 配送の状態は、置いた番地で読めば元に戻り、ハンドラの枠・配送の文脈・記録と CONTEXT の組は契約の位置にある。任意の状態と番地。
 #[kani::proof]
@@ -62,4 +70,54 @@ fn unhandled_filter_answer() {
     let value: i32 = kani::any();
     let answer = super::calls::unhandled(value.cast_unsigned()).cast_signed();
     assert_eq!(answer, if value == -1 { -1 } else { 1 });
+}
+
+/// 0x3F までの一つの旗だけが範囲を持ち、範囲は語の境で CONTEXT の中にあって、旗の欄と重ならず、互いに重ならない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn context_part_ranges() {
+    let flag: u32 = kani::any();
+    let other: u32 = kani::any();
+    match part(flag) {
+        Some((from, to)) => {
+            assert!(flag & 0x3F == flag && flag.count_ones() == 1);
+            assert!(from >= 4 && from < to && to <= 716 && from % 4 == 0 && to % 4 == 0);
+            if let Some((start, end)) = part(other)
+                && flag != other
+            {
+                assert!(to <= start || end <= from);
+            }
+        }
+        None => assert!(flag & 0x3F != flag || flag.count_ones() != 1),
+    }
+}
+
+/// 隠していない例外のどの組も、x87 は順の表で最初に当たる番号、SSE は計算の前に見つかるものがあるかで決まる番号になり、場所は命令のまま。
+#[kani::proof]
+#[kani::unwind(8)]
+fn trap_numbers() {
+    let (eip, mxcsr): (u32, u32) = (kani::any(), kani::any());
+    let bits: u16 = kani::any();
+    let unmasked = Exceptions::from_bits(bits);
+    let stack_fault: bool = kani::any();
+    let float = Stopped { eip, trap: Trap::FloatError(FloatPending { unmasked, stack_fault }), mxcsr }.exception().unwrap();
+    let invalid = if stack_fault { 0xC000_0092 } else { 0xC000_0090 };
+    let order = [(0x01, invalid), (0x04, 0xC000_008E), (0x02, 0xC000_0090), (0x08, 0xC000_0091), (0x10, 0xC000_0093)];
+    let expected = order.iter().find(|(flag, _)| bits & flag != 0).map_or(0xC000_008F, |(_, code)| *code);
+    assert!(float == Exception { code: expected, eip, detail: Detail::Plain });
+    let simd = Stopped { eip, trap: Trap::SimdError(unmasked), mxcsr }.exception().unwrap();
+    assert!(simd == Exception { code: if bits & 0x07 == 0 { 0xC000_02B4 } else { 0xC000_02B5 }, eip, detail: Detail::Simd { mxcsr } });
+}
+
+/// x64 の記録から読む例外は、置いた例外と同じ番号と番地で、アクセス違反なら触れ方とアドレスも同じ。
+#[kani::proof]
+#[kani::unwind(16)]
+fn wide_records_read_back() {
+    let access = match kani::any::<u8>() { 0 => Touch::Read, 1 => Touch::Write, _other => Touch::Execute };
+    let detail = if kani::any() { Detail::Access(Violation { addr: kani::any(), access }) } else { Detail::Plain };
+    let code = if detail == Detail::Plain { kani::any() } else { 0xC000_0005 };
+    let exception = Exception { code, eip: kani::any(), detail };
+    let record = ExceptionRecord::of(exception);
+    let wide = Record { code: record.code, flags: record.flags, address: u64::from(record.address), count: record.params, information: record.info.map(u64::from) };
+    assert!(recorded(&wide) == exception);
 }

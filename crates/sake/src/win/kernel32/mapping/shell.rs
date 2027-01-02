@@ -1,12 +1,13 @@
 //! 写像の処理 ([`sake_kernel32_core::mapping`]) の触る所を、実行の文脈で与える。
 
+use sake_kernel32_core::memory::regions::Region;
 use kome::BackingId;
 use sake_geom::Span;
 use sake_kernel32_core::mapping::{Facts, FileFacts, New, Sections};
 use sake_kernel32_core::memory::space::View;
 use sake_kernel32_core::memory::views::view_flushes;
 use sake_kernel32_core::sync::SectionKey;
-use sake_winapi::step::Halt;
+use sake_winapi::step::{Answer, Halt};
 
 use super::release;
 use crate::end::{Broken, or_limit};
@@ -55,6 +56,27 @@ impl Sections for Ctx<'_, '_, Kernel32> {
         self.dll_mut().mappings.insert(new, process, None).map_err(broken)
     }
 
+    fn overwritten(&mut self) -> Result<Vec<(u64, Vec<u8>)>, Halt> {
+        let thread = self.thread();
+        let read = self.dll_mut().section_reads.get_mut(&thread).ok_or(broken("中身を読んでいないスレッド"))?;
+        Ok(core::mem::take(&mut read.writes).into_iter().map(|(offset, data)| (offset, data.bytes().to_vec())).collect())
+    }
+
+    fn settled(&mut self, made: Option<SectionKey>) -> Result<(), Halt> {
+        let thread = self.thread();
+        let read = self.dll_mut().section_reads.remove(&thread).ok_or(broken("中身を読んでいないスレッド"))?;
+        if let Some(key) = made {
+            self.dll_mut().mappings.get_mut(key).ok_or(broken("作った写像が無い"))?.file = read.path;
+        }
+        Ok(())
+    }
+
+    fn imaged(&mut self, file: &[u8]) -> Result<Answer, Halt> {
+        let thread = self.thread();
+        let read = self.dll_mut().section_reads.remove(&thread).ok_or(broken("中身を読んでいないスレッド"))?;
+        super::image::placed(self, file, read.path)
+    }
+
     fn hold(&mut self, key: SectionKey) -> Result<(), Halt> {
         let process = self.process();
         let section = self.dll().mappings.get(key).ok_or(broken("開く写像が無い"))?;
@@ -77,7 +99,7 @@ impl Sections for Ctx<'_, '_, Kernel32> {
         }
     }
 
-    fn place(&mut self, view: View, len: u32, base: u32) -> Result<Result<u32, WinError>, Halt> {
+    fn place(&mut self, view: View, Region { base, len }: Region) -> Result<Result<u32, WinError>, Halt> {
         let (win, env) = self.whole();
         win.map_view(env, "MapViewOfFile", view, len, Va::new(base)).map_err(stopped)
     }
@@ -87,8 +109,8 @@ impl Sections for Ctx<'_, '_, Kernel32> {
         win.unmap_view(env, addr).map_err(stopped)
     }
 
-    fn flushes(&mut self, addr: u32, size: u32) -> bool {
-        view_flushes(&self.dll().space, Span { start: addr, len: size })
+    fn flushes(&mut self, Region { base: start, len }: Region) -> bool {
+        view_flushes(&self.dll().space, Span { start, len })
     }
 }
 
@@ -126,8 +148,8 @@ fn relink(file: &mut Option<FoldedPath>, from: &FoldedPath, to: Option<&FoldedPa
 /// # 契約
 /// - 後: 裏のファイルの道筋が `path` の下 (`path` そのものは除く) の写像があれば真 @test(sake::guests filemapro::the_default_host_matches_windows)
 #[must_use]
-pub fn held_below(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> bool {
-    let dll = ctx.dll();
+pub fn held_below<D: DllState>(ctx: &Ctx<'_, '_, D>, path: &FoldedPath) -> bool {
+    let dll = &ctx.view().own.kernel32;
     let backed = dll.mappings.sections.values().filter_map(|section| section.file.as_ref());
     backed.chain(dll.section_reads.values().filter_map(|read| read.path.as_ref())).any(|file| {
         file.parts().len() > path.parts().len() && file.parts().starts_with(path.parts())

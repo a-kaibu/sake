@@ -7,7 +7,7 @@ use sake_files::Refusal;
 use sake_guestmem::region::Region;
 use sake_mac_core::number::Number;
 use sake_mac_core::thread::Key;
-use sake_mac_core::stdio::Function;
+use sake_mac_core::stdio::{Function, Locking};
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::Input;
@@ -16,6 +16,8 @@ use sake_mac_core::thread::Destructor;
 use super::math::Libm;
 use super::super::{Service, Stop, errno, int};
 use crate::end::Case;
+use super::conditions::Wake;
+use super::rwlocks::Want;
 use super::{Done, EOF, LONGEST, NO_MEMORY, Target};
 
 /// 基数の引数 (`int`)。
@@ -36,6 +38,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let value = match function {
             Function::Spawning(call) => return self.spawning(cpu, call),
+            Function::Zone(call) => return self.time_zone(cpu, call),
             Function::Unwind(call) => return self.unwind(cpu, call, [first, second, third]),
             Function::Signal => match self.set_handler(int(first), second) {
                 Err(Stop::Errno(error)) => self.set_errno(error).map(|()| u64::MAX),
@@ -148,18 +151,29 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::NextHandler => Ok(self.libc.handlers.pop().absent(Absent::Empty, 0)),
             Function::Sysconf => self.configured(first),
             Function::Getentropy => self.entropy(first, second),
+            Function::SecRandomCopyBytes => self.secure_random(first, second, third),
             Function::PthreadSelf => Ok(self.current_thread()),
             Function::StackAddress => self.stack_top(first),
             Function::StackBytes => self.stack_bytes(first),
             Function::SetName => self.name_thread(first),
-            Function::AttributesInit => self.attributes_made(first),
-            Function::AttributesDestroy => self.attributes_gone(first),
-            Function::AttributesSetType => self.attributes_typed(first, second),
-            Function::MutexInit => self.mutex_made(first, second),
-            Function::MutexDestroy => self.mutex_gone(first),
-            Function::MutexLock => return self.mutex_locked(first),
-            Function::MutexTryLock => self.mutex_tried(first),
-            Function::MutexUnlock => self.mutex_unlocked(first),
+            Function::Locking(Locking::AttributesInit) => self.attributes_made(first),
+            Function::Locking(Locking::AttributesDestroy) => self.attributes_gone(first),
+            Function::Locking(Locking::AttributesSetType) => self.attributes_typed(first, second),
+            Function::Locking(Locking::MutexInit) => self.mutex_made(first, second),
+            Function::Locking(Locking::MutexDestroy) => self.mutex_gone(first),
+            Function::Locking(Locking::MutexLock) => return self.mutex_locked(first),
+            Function::Locking(Locking::MutexTryLock) => self.mutex_tried(first),
+            Function::Locking(Locking::MutexUnlock) => self.mutex_unlocked(first),
+            Function::Locking(Locking::RwlockInit) => self.rwlock_made(first, second),
+            Function::Locking(Locking::RwlockDestroy) => self.rwlock_gone(first),
+            Function::Locking(Locking::RwlockRead) => return self.rwlock_locked(first, Want::Read),
+            Function::Locking(Locking::RwlockWrite) => return self.rwlock_locked(first, Want::Write),
+            Function::Locking(Locking::RwlockUnlock) => self.rwlock_unlocked(first),
+            Function::Locking(Locking::CondInit) => self.condition_made(first, second),
+            Function::Locking(Locking::CondSignal) => self.condition_woken(first, Wake::One),
+            Function::Locking(Locking::CondBroadcast) => self.condition_woken(first, Wake::All),
+            Function::Locking(Locking::CondWait) => return self.condition_waited(first, second, third),
+            Function::Locking(Locking::CondDestroy) => self.condition_gone(first),
             Function::ClockGettime => self.clock_time(first, second),
             Function::Nanosleep => return self.slept(first),
             Function::PosixMemalign => self.aligned_block(first, second, third),
@@ -169,6 +183,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::SigAddSet => self.set_added(first, second),
             Function::StrerrorR => self.described_into(first, second, third),
             Function::ToLower => Ok(Self::lower(first)),
+            Function::ToUpper => Ok(Self::upper(first)),
             Function::ExecutablePath => self.executable_path(first, second),
             Function::ThreadAttrInit => self.thread_attributes_made(first),
             Function::ThreadAttrDestroy => self.thread_attributes_gone(first),
@@ -188,6 +203,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::ImageSlide => Ok(if first == 0 { self.libc.loaded.slide } else { 0 }),
             Function::Dlsym => self.symbol(first, second),
             Function::GetpwuidR => self.password_entry(first, (second, third), (fourth, cpu.reg(Reg::R8))),
+            Function::GetpwnamR => self.password_named(first, (second, third), (fourth, cpu.reg(Reg::R8))),
+            Function::GetgrnamR => self.group_named(first, (second, third), (fourth, cpu.reg(Reg::R8))),
             Function::SemaphoreCreate => self.semaphore_made(first),
             Function::SemaphoreSignal => self.semaphore_signalled(first),
             Function::SemaphoreWait => return self.semaphore_waited(first, second),
@@ -211,6 +228,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::SetSpecific => Ok(if self.libc.local.specific.set(&self.libc.keys, Key(first), second) { 0 } else { u64::from(errno(Refusal::Invalid)) }),
             // (作っていない鍵の場所には、何も置かれていない)
             Function::GetSpecific => Ok(self.libc.local.specific.get(&self.libc.keys, Key(first)).absent(Absent::NotFound, 0)),
+            Function::KeyDelete => Ok(if self.libc.keys.delete(Key(first)) { 0 } else { u64::from(errno(Refusal::Invalid)) }),
             Function::Rand => Ok(self.random()),
             Function::Strerror => self.describe(first),
             Function::Perror => self.complain(first),
@@ -238,6 +256,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Nexttoward => return self.math(cpu, Libm::Nexttoward),
             Function::Fdim => return self.math(cpu, Libm::Fdim),
             Function::Logb => return self.math(cpu, Libm::Logb),
+            Function::Floor => return self.math(cpu, Libm::Floor),
+            Function::Trunc => return self.math(cpu, Libm::Trunc),
             Function::UnidentifiedMath => return Err(Stop::Unmeasured(Case::Math)),
         }?;
         Ok(Done::Value(value))

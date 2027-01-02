@@ -15,7 +15,7 @@ use crate::answers::{Buffer, Reading, read_as, unit_of};
 use crate::keys::{Need, Form, Keys, Stop, finish, len32};
 use crate::regget::{Delivery, Expanded, Fill, Filter, Lengths, Shape, Sizes, Stored, ValueKind, delivery, filtered};
 use crate::tree::{Data, TextKind};
-use crate::values::{Receivers, found};
+use crate::values::Receivers;
 
 /// RRF_NOEXPAND: REG_EXPAND_SZ を展開しない。
 const NOEXPAND: u32 = 0x1000_0000;
@@ -97,7 +97,8 @@ fn read(state: &mut dyn Expanding, chars: Encoding, (key, subkey, name, flags, k
             return Err(Stop::Told(unusable.error()));
         }
     };
-    let Some(stored) = found(keys.below(opened, &subkey)?, &name)?.map(|value| value.data.clone()) else {
+    let below = keys.below(opened, &subkey)?;
+    let Some(stored) = keys.value(below, &name)?.map(|value| value.data.clone()) else {
         keys.put_absent(to)?;
         return Err(Stop::Told(WinError::FILE_NOT_FOUND));
     };

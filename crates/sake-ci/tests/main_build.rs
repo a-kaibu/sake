@@ -35,15 +35,42 @@ fn the_tip_of_main_is_checked_and_reported() {
     assert!(report.contains("sha=\"$(git rev-parse HEAD)\"") && !report.contains("$GITHUB_SHA"));
 }
 
-/// PR の clippy が戻す途中結果は、合流のたびの main build だけが残す。毎時の run も残すと、古いコミットのものが新しい名前で勝つ。
+/// `workflow` が `made` の前に途中結果 `name` を戻し、後で残すか。
+fn leaves(workflow: &str, name: &str, made: &str) -> Option<bool> {
+    let (before, after) = workflow.split_once(made)?;
+    let cache = format!("name: {name}\n");
+    Some([(before, "uses: ./.github/actions/restore"), (before, cache.as_str()), (after, "uses: ./.github/actions/keep"), (after, cache.as_str())].iter().all(|(text, part)| text.contains(part)))
+}
+
+/// ci.yml のジョブ `name` (次のジョブ `next` の前まで) が、途中結果を残さないか。毎時の run も残すと、古いコミットのものが新しい名前で勝つ。
+fn only_restores(name: &str, next: &str) -> Option<bool> {
+    let ci = include_str!("../../../.github/workflows/ci.yml");
+    let job = ci.split_once(&format!("\n  {name}:\n"))?.1.split_once(next)?.0;
+    Some(job.contains(&format!("name: {name}\n")) && !job.contains("actions/keep"))
+}
+
+/// PR の戻す途中結果を、合流のたびに残す: clippy は main build、test・wasm・flux は warm。
 #[test]
 fn every_merge_leaves_the_results_pull_requests_restore() {
-    let (before, after) = WORKFLOW.split_once("run: cargo clippy --workspace --all-targets --locked -- -D warnings").unwrap();
-    assert!(before.contains("uses: ./.github/actions/restore") && before.contains("name: clippy\n"));
-    assert!(after.contains("uses: ./.github/actions/keep") && after.contains("name: clippy\n"));
-    let ci = include_str!("../../../.github/workflows/ci.yml");
-    let job = ci.split_once("\n  clippy:\n").unwrap().1.split_once("\n  test-wasm:\n").unwrap().0;
-    assert!(job.contains("name: clippy\n") && !job.contains("actions/keep"));
+    let warm = include_str!("../../../.github/workflows/warm.yml");
+    assert_eq!(leaves(WORKFLOW, "clippy", "run: cargo clippy --workspace --all-targets --locked -- -D warnings"), Some(true));
+    assert_eq!(leaves(warm, "wasm", "cargo clippy -p sake-node --target wasm32-unknown-unknown"), Some(true));
+    assert_eq!(leaves(warm, "test", "run: sake-ci test-build"), Some(true));
+    assert_eq!(leaves(warm, "flux", "run: sake-ci flux \"\"\n"), Some(true));
+    assert_eq!(leaves(WORKFLOW, "test", "run: sake-ci test-build"), None);
+    assert_eq!(only_restores("clippy", "\n  test-wasm:\n"), Some(true));
+    assert_eq!(only_restores("test", "\n  bench:\n"), Some(true));
     let cleanup = include_str!("../../../.github/workflows/caches.yml");
-    assert!(cleanup.contains("workflows: [CI, main build]"));
+    assert!(cleanup.contains("workflows: [CI, main build, warm]"));
+}
+
+/// Windows の照合の戻す道具は、同じ runner の種類の job が main で作って残す (鍵は runner の OS を含む)。
+#[test]
+fn every_merge_leaves_the_tools_of_the_windows_job() {
+    let warm = include_str!("../../../.github/workflows/warm.yml");
+    let ci = include_str!("../../../.github/workflows/ci.yml");
+    let job = |workflow: &'static str, name: &str| workflow.split_once(&format!("\n  {name}:\n")).map(|(_, rest)| rest);
+    for job in [job(warm, "windows-tools"), job(ci, "windows")] {
+        assert_eq!(job.map(|job| ["runs-on: windows-2025\n", "uses: ./.github/actions/tools\n"].map(|part| job.contains(part))), Some([true, true]));
+    }
 }

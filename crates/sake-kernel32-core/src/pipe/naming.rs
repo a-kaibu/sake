@@ -5,6 +5,7 @@
 
 pub mod names;
 pub mod open;
+pub mod waits;
 
 #[cfg(test)]
 mod tests;
@@ -20,7 +21,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::Kernel32Case;
 use crate::error::WinError;
-use crate::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use crate::files::name::MAX_PATH_CHARS;
 use crate::files::names::NamePage;
 use crate::pipe::calls::Calls;
@@ -92,13 +93,13 @@ fn overlong(units: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: 終わりの 0 を含めない単位 @test(a_name_is_read_in_both_forms)
-pub fn read_units<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, name: Va, chars: Chars) -> Result<Vec<u16>, Halt> {
+pub fn read_units<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, name: Va, chars: Encoding) -> Result<Vec<u16>, Halt> {
     if name.get() == 0 {
         return Err(Halt::Refused(Kernel32Case::NullName.into()));
     }
     let limit = LONGEST_MEASURED.saturating_add(1);
     let too_long = || Halt::Refused(Kernel32Case::NameOverMaxPath.into());
-    if chars == Chars::Wide {
+    if chars == Encoding::Wide {
         return state.guest().wide_string(name, limit)?.ok_or_else(too_long);
     }
     let bytes = state.guest().c_string(name, limit)?.ok_or_else(too_long)?;
@@ -117,7 +118,7 @@ pub type NewPipe = (Va, Flags, Flags, Number, DataLength, DataLength, Millis, Se
 /// # 契約
 /// - 後: 名前を既定の ANSI コードページで読む [`create`] @test(a_name_is_read_in_both_forms)
 pub fn create_named_pipe_a<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, args: NewPipe) -> Result<Answer, Halt> {
-    create(state, Chars::Ansi, args)
+    create(state, Encoding::Ansi, args)
 }
 
 /// `CreateNamedPipeW(名前, 開き方, 作り, 数, 書く側の大きさ, 読む側の大きさ, 待つ時間, SECURITY_ATTRIBUTES)`。
@@ -129,14 +130,14 @@ pub fn create_named_pipe_a<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &
 /// # 契約
 /// - 後: 名前を UTF-16 で読む [`create`] @test(a_name_is_read_in_both_forms)
 pub fn create_named_pipe_w<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, args: NewPipe) -> Result<Answer, Halt> {
-    create(state, Chars::Wide, args)
+    create(state, Encoding::Wide, args)
 }
 
 /// 相手を待つパイプを作ってサーバーの端のハンドルを返す。
 ///
 /// 最後のエラーは、新しい名前なら 0、もうある名前なら ERROR_ALREADY_EXISTS (向きの他の作りと数は最初のパイプのまま)。
 /// 断る順は、引数、名前、数、向き。
-fn create<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, chars: Chars, (name, open, mode, most, out_size, in_size, timeout, security): NewPipe) -> Result<Answer, Halt> {
+fn create<N: PartialEq + Clone, S: Naming<N> + ?Sized>(state: &mut S, chars: Encoding, (name, open, mode, most, out_size, in_size, timeout, security): NewPipe) -> Result<Answer, Halt> {
     let failed = |error| Ok(Answer::fail(error, INVALID_HANDLE_VALUE));
     if let Some(refused) = refused(Asked { open: open.0, mode: mode.0, most: most.0 }) {
         return failed(match refused {

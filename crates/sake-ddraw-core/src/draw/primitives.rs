@@ -26,12 +26,12 @@ type Listed = (ComObject, ValueType, Flags, Va, DataLength, Flags);
 /// DrawIndexedPrimitive の引数。
 type Picked = (ComObject, ValueType, Flags, Va, DataLength, Va, DataLength, Flags);
 
-const fn listed((this, kind, fvf, vertices, count, flags): Listed) -> Meshed {
-    Meshed { this: this.0, kind: kind.0, fvf: fvf.0, vertices: vertices.get(), count: count.0, flags: flags.0, indices: None }
+const fn listed((this, kind, fvf, vertices, count, _): Listed) -> Meshed {
+    Meshed { this: this.0, kind: kind.0, fvf: fvf.0, vertices: vertices.get(), count: count.0, indices: None }
 }
 
-const fn chosen((this, kind, fvf, vertices, count, indices, index_count, flags): Picked) -> Meshed {
-    Meshed { indices: Some(Indices { at: indices.get(), count: index_count.0 }), ..listed((this, kind, fvf, vertices, count, flags)) }
+const fn chosen((this, kind, fvf, vertices, count, indices, index_count, _): Picked) -> Meshed {
+    Meshed { indices: Some(Indices { at: indices.get(), count: index_count.0 }), ..listed((this, kind, fvf, vertices, count, Flags(0))) }
 }
 
 /// IDirect3DDevice7::DrawPrimitive。
@@ -87,18 +87,18 @@ pub(super) enum Take {
     Indexed(Indices),
 }
 
-/// 装置と頂点バッファと種類と旗。
+/// 装置と頂点バッファと種類。
 #[derive(Clone, Copy)]
 pub(super) struct Buffered {
     pub(super) this: u32,
     pub(super) buffer: u32,
     pub(super) kind: u32,
-    pub(super) flags: u32,
 }
 
 /// 頂点バッファで描く。
-pub(super) fn draw_buffer(state: &mut Surfaces<'_>, Buffered { this, buffer, kind, flags }: Buffered, take: Take, shown: &mut Shown) -> Result<u32, Halt> {
-    state.table.device7(this)?;
+pub(super) fn draw_buffer(state: &mut Surfaces<'_>, Buffered { this, buffer, kind }: Buffered, take: Take, shown: &mut Shown) -> Result<u32, Halt> {
+    // HAL の装置は、画面の座標の頂点だけを描く (guest/d3d7dpflags.golden)。ほかは HAL の描画が断る。
+    let software = state.table.measured7(this)?.rasterizer.draws_in_software();
     if buffer == 0 {
         return Err(refused(DdrawCase::NullVertexBuffer));
     }
@@ -124,8 +124,8 @@ pub(super) fn draw_buffer(state: &mut Surfaces<'_>, Buffered { this, buffer, kin
         return Err(refused(DdrawCase::FanOfOneVertex));
     }
     let first = Row { base: memory, stride: fvf_stride(fvf) }.at(start).ok_or(broken("頂点の番地"))?;
-    if !placed {
-        return meshed::projected(state, Meshed { this, kind, fvf, vertices: first, count, flags, indices }, shown);
+    if !placed || !software {
+        return meshed::projected(state, Meshed { this, kind, fvf, vertices: first, count, indices }, shown);
     }
     let bytes = read_run(state, first, Run { count: used, stride: 32 })?;
     let (verts, loose) = remap(state, indices, screen_vertices(&bytes, used)?)?;
@@ -138,8 +138,8 @@ pub struct DrawPrimitiveVb;
 impl Painting for DrawPrimitiveVb {
     type Args = (ComObject, ValueType, ComObject, Index, DataLength, Flags);
 
-    fn paint(state: &mut Surfaces<'_>, (this, kind, buffer, start, count, flags): Self::Args, shown: &mut Shown) -> Result<u32, Halt> {
-        draw_buffer(state, Buffered { this: this.0, buffer: buffer.0, kind: kind.0, flags: flags.0 }, Take::Run { start: start.0, count: count.0 }, shown)
+    fn paint(state: &mut Surfaces<'_>, (this, kind, buffer, start, count, _): Self::Args, shown: &mut Shown) -> Result<u32, Halt> {
+        draw_buffer(state, Buffered { this: this.0, buffer: buffer.0, kind: kind.0 }, Take::Run { start: start.0, count: count.0 }, shown)
     }
 }
 
@@ -149,9 +149,9 @@ pub struct DrawIndexedPrimitiveVb;
 impl Painting for DrawIndexedPrimitiveVb {
     type Args = (ComObject, ValueType, ComObject, Index, DataLength, Va, DataLength, Flags);
 
-    fn paint(state: &mut Surfaces<'_>, (this, kind, buffer, _, _, indices, index_count, flags): Self::Args, shown: &mut Shown) -> Result<u32, Halt> {
+    fn paint(state: &mut Surfaces<'_>, (this, kind, buffer, _, _, indices, index_count, _): Self::Args, shown: &mut Shown) -> Result<u32, Halt> {
         // 実機は索引をバッファの先頭から数える: 最初の頂点と数は描く頂点を決めない (d3d7vb.golden)。
         let take = Take::Indexed(Indices { at: indices.get(), count: index_count.0 });
-        draw_buffer(state, Buffered { this: this.0, buffer: buffer.0, kind: kind.0, flags: flags.0 }, take, shown)
+        draw_buffer(state, Buffered { this: this.0, buffer: buffer.0, kind: kind.0 }, take, shown)
     }
 }

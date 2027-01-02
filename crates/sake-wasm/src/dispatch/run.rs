@@ -109,6 +109,7 @@ impl<E, M> Translator<E, M> {
             };
             let module = &entry.module;
             let code = entry.running();
+            let own = code.span.first;
             let left = budget.saturating_sub(steps);
             // 初めての呼び出しだけ枠に入る (よく走るブロックの呼び出しごとに時計を読まない)。
             let open = first.then(|| meter.enter(Frame::Phase(Phase::FirstCall)));
@@ -120,7 +121,7 @@ impl<E, M> Translator<E, M> {
             if let Some(coverage) = self.coverage.as_mut()
                 && called.steps > 0
             {
-                coverage.called.insert((code.span.first.start, stage), code.span.first.bytes);
+                coverage.called.insert((own.start, stage), own.bytes);
             }
             meter.steps(called.steps.min(left));
             self.shelf.stats.calls = self.shelf.stats.calls.saturating_add(1);

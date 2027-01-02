@@ -1,5 +1,6 @@
 //! 呼び出し一つを、担当の処理へ振り分ける。
 
+use sake_linux_core::pidns::Named;
 use sake_linux_core::sched_attr::Reading;
 
 use super::*;
@@ -18,6 +19,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if matches!(call, Call::Break | Call::Map | Call::MapBytes | Call::Unmap | Call::Execute | Call::ExecuteAt) {
             self.observe()?;
         }
+        if let Some(access) = self.remote_access(call, request.arguments)? {
+            return Ok(Outcome::Remote(access));
+        }
         match call {
             Call::Exit => {
                 let [code, ..] = first32.to_le_bytes();
@@ -30,7 +34,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::System => return Ok(Outcome::System(first)),
             Call::Control => return self.device_control(first32, second32, third),
             Call::Message(call) => self.messages(call, request.arguments),
-            Call::MemoryPolicy => Err(Errno::NoCall.into()),
+            Call::Unbuilt => Err(Errno::NoCall.into()),
             Call::Semaphore(call) => self.semaphores(call, request.arguments),
             Call::Segment(call) => self.segments(call, request.arguments),
             Call::Notify(call) => self.inotify(call, request.arguments),
@@ -58,11 +62,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 return Ok(Outcome::Spawn(spawned(cloning, second, third, child, local)));
             }
             Call::CloneWith => return self.clone_with(first, second).map(Outcome::Spawn),
-            Call::WaitPid => return await_child(first32, second, third32, 0).map(Outcome::Await),
-            Call::Wait => return await_child(first32, second, third32, fourth).map(Outcome::Await),
+            Call::WaitPid => return await_child(self.pids(), first32, second, third32, 0).map(Outcome::Await),
+            Call::Wait => return await_child(self.pids(), first32, second, third32, fourth).map(Outcome::Await),
             Call::WaitId => {
                 let (held, nonblocking) = self.waited_descriptor(first32, second32);
-                let wanted = waiting::wanting(waiting::Asked { kind: first32, id: second32, options: fourth32 }, held);
+                let wanted = waiting::wanting(waiting::Asked { kind: first32, id: second32, options: fourth32 }, held, self.pids());
                 return Ok(match wanted {
                     Ok(Wanting { child, at_once, exited, stops, continues, kept, cloned_only }) => {
                         let information = Some(Information { at: third, exited, kept });
@@ -116,14 +120,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::RemoveAttribute => self.attributes(Extended::Remove, Subject::Followed(first), [second, third, fourth, fifth]),
             Call::RemoveLinkAttribute => self.attributes(Extended::Remove, Subject::Link(first), [second, third, fourth, fifth]),
             Call::RemoveOpenAttribute => self.attributes(Extended::Remove, Subject::Open(first32.cast_signed()), [second, third, fourth, fifth]),
-            Call::Process => Ok(self.identity().process.into()),
-            Call::ThreadNumber => Ok(self.number.into()),
+            Call::Process => Ok(self.own_number(self.identity().process)),
+            Call::ThreadNumber => Ok(self.own_number(self.number)),
             // set_tid_address の答えもスレッドの番号。覚えた番地には、このメモリを手放すときに 0 を書く。
             Call::ThreadAddress => {
                 self.thread.clear_at(first);
-                Ok(self.number.into())
+                Ok(self.own_number(self.number))
             }
-            Call::Parent => Ok(self.identity().parent.into()),
+            Call::Parent => Ok(self.own_number(self.identity().parent)),
             Call::User16 => Ok(narrow(self.view().users.seen(self.identity().user)).into()),
             Call::Group16 => Ok(narrow(self.view().groups.seen(self.identity().group)).into()),
             Call::User => Ok(self.view().users.seen(self.identity().user).into()),
@@ -163,17 +167,21 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Call::Trace => return Ok(Outcome::Trace(Tracing { request: first32, thread: second32, address: third, data: fourth })),
             Call::PeerRead => return self.peers(request, false),
             Call::PeerWrite => return self.peers(request, true),
-            Call::Kill => return Ok(kill(first32, second32)),
+            Call::Kill => return kill(self.pids(), first32, second32),
             Call::CurrentProcessor => self.current_processor(first, second),
-            Call::ProcessDescriptor => return process_descriptor(first32, second32),
+            Call::ProcessDescriptor => return process_descriptor(self.pids(), first32, second32),
+            Call::SetNamespace => return Ok(Outcome::Join { fd: first32.cast_signed(), flags: second32 }),
             Call::SignalDescriptor => return self.signal_descriptor(first32, second32, third, fourth32),
-            Call::GroupOf => return Ok(Outcome::Jobs(JobCall::Group(first32))),
+            Call::GroupOf => return Ok(Outcome::Jobs(JobCall::Group(self.named(first32)?))),
             Call::OwnGroup => return Ok(Outcome::Jobs(JobCall::Group(0))),
-            Call::JoinGroup => return Ok(Outcome::Jobs(JobCall::Join { process: first32, group: second32 })),
-            Call::SessionOf => return Ok(Outcome::Jobs(JobCall::Session(first32))),
+            Call::JoinGroup => {
+                let group = self.pids().global_or_special(Named::new(second32));
+                return Ok(Outcome::Jobs(JobCall::Join { process: self.named(first32)?, group }));
+            }
+            Call::SessionOf => return Ok(Outcome::Jobs(JobCall::Session(self.named(first32)?))),
             Call::NewSession => return Ok(Outcome::Jobs(JobCall::Lead)),
-            Call::ThreadKill => return thread_kill(None, first32, second32),
-            Call::ThreadGroupKill => return thread_kill(Some(first32), second32, third32),
+            Call::ThreadKill => return thread_kill(self.pids(), None, first32, second32),
+            Call::ThreadGroupKill => return thread_kill(self.pids(), Some(first32), second32, third32),
             Call::SetUser16 => self.set_user_id(widen(first32)),
             Call::SetGroup16 => self.set_group_id(widen(first32)),
             Call::SetUser => self.set_user_id(first32),

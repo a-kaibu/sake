@@ -245,6 +245,3 @@ impl Windows {
         Ok(())
     }
 }
-
-#[cfg(kani)]
-mod proofs;

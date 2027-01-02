@@ -16,11 +16,13 @@ mod palette;
 mod place;
 mod scale;
 pub mod bmp_write;
+pub mod jpeg_write;
+pub mod png_write;
 pub mod xmp;
 
 pub use self::convert::{Conversion, Refused};
 pub use self::dither::{Converting, Dither, Errors, Order, Pattern, Run, clear_below};
-pub use self::file::{
+pub use self::file::{Shown, Stage, gif_stage, 
     Answer, Block, Close, Container, Ending, Entry, Extras, Profiles, Fault, File, Found, GifPart, Label, Groups, Item, Kind, Meta, Miss, Name, Picture, Place, Reading, Reads, Rows, Scan, Shrink, Tally, Unread, Value, Needed, Partial, Consumed, Plan, Planned, Reached, Stream, png_stream, shrunk, cut_bmp, Thumb, thumbnail, Color, colors};
 pub use self::format::{Depth, Format};
 pub use self::palette::{Census, Palette, Predefined};

@@ -1,6 +1,7 @@
 //! ゲストにポインタで渡す物の表の引き方と、渡し方。どの種類の表にも使う。
 
 use sake_ordered::BTreeMap;
+use sake_winapi::portable::HandleOut;
 use sake_vector::real::Real;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -113,14 +114,22 @@ pub struct Shelf<'a, T> {
     pub table: &'a mut BTreeMap<u32, T>,
 }
 
+/// 32 ビットの行の [`give_to`]。ポインタを 4 バイトで書く。
+///
+/// # 契約
+/// - 後: [`give_to`] と同じ @test(sake_gdiplus_core::matrix::calls::tests::any_calls_match_the_model)
+pub fn give<T>(shelf: Shelf<'_, T>, guest: &mut Guest<'_>, object: T, out: Va) -> Result<Answer, Halt> {
+    give_to(shelf, guest, object, HandleOut::narrow(out))
+}
+
 /// 新しい物 `object` を表に加え、ポインタを `out` へ書く。
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut` で止まる
 /// - 後: ポインタを書いて Ok。書けなければ access violation で、物は作らない @test(sake_gdiplus_core::matrix::calls::tests::any_calls_match_the_model)
-pub fn give<T>(shelf: Shelf<'_, T>, guest: &mut Guest<'_>, object: T, out: Va) -> Result<Answer, Halt> {
+pub fn give_to<T>(shelf: Shelf<'_, T>, guest: &mut Guest<'_>, object: T, out: HandleOut) -> Result<Answer, Halt> {
     let Some((handle, next)) = upcoming(*shelf.made) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
-    guest.write(out, &handle.to_le_bytes())?;
+    guest.write(out.at(), &out.encoded(handle))?;
     *shelf.made = next;
     shelf.table.insert(handle, object);
     Ok(answer(Status::Ok))

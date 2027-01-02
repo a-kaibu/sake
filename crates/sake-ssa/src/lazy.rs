@@ -9,8 +9,9 @@ use alloc::vec::Vec;
 use sake_cpu::Reg;
 use sake_cpu::inst::Atomicity;
 
-use crate::build::{Builder, Shift3};
-use crate::ir::{Bin, Block, LazyKind, LazyOp, State, Step, Stop};
+use crate::build::{Breadth, Builder, Shift3};
+use crate::isa::Isa;
+use crate::ir::{Bin, Block, LazyKind, LazyOp, State, Step, Stop, Value};
 
 /// 引数 `a` を置くレジスタ。
 pub const A: Reg = Reg::Eax;
@@ -26,40 +27,51 @@ pub const B: Reg = Reg::Ecx;
 pub fn materialize(op: LazyOp) -> Block {
     let mut b = Builder::default();
     let (regs, prior) = b.entry();
-    let (a, bb) = (regs[0], regs[1]);
-    let zero = b.c(0);
-    let (a, bb, zero_count) = if matches!(op.kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar) {
-        let a = b.bin_c(Bin::And, a, op.width.mask());
-        let bb = b.bin_n(Bin::And, bb, 31);
-        let zero_count = b.bin(Bin::Eq, bb, zero);
-        (a, bb, Some(zero_count))
-    } else {
-        (a, bb, None)
-    };
-    let (_, status) = match op.kind {
-        LazyKind::Add => b.add(op.width, a, bb, zero),
-        LazyKind::Sub => b.sub(op.width, a, bb, zero),
-        LazyKind::Logic => b.logic(op.width, a),
-        LazyKind::Adc => {
-            let cin = b.flag(prior, sake_cpu::Flags::CF);
-            b.add(op.width, a, bb, cin)
-        }
-        LazyKind::Sbb => {
-            let cin = b.flag(prior, sake_cpu::Flags::CF);
-            b.sub(op.width, a, bb, cin)
-        }
-        LazyKind::Shl => b.shift(Shift3::Shl, op.width, a, bb),
-        LazyKind::Shr => b.shift(Shift3::Shr, op.width, a, bb),
-        LazyKind::Sar => b.shift(Shift3::Sar, op.width, a, bb),
-    };
-    let flags = b.with(prior, op.defines(), status);
-    let flags = match zero_count {
-        Some(zero_count) => b.select(zero_count, prior, flags),
-        None => flags,
-    };
+    let [a, second, ..] = regs;
+    let flags = formula(&mut b, op.kind, op.width, op.defines(), a, second, prior);
     let eip = b.c(0);
     let after = State { regs, flags, eip };
+    single(b, after)
+}
+
+/// `builder` の値を持ち、後の状態が `after` の一つの statepoint だけのブロック (簡約した)。
+pub(crate) fn single<M: Isa>(builder: Builder<M>, after: M::State) -> crate::ir::Block<M> {
     let step = Step { first: 0, end: 0, after, atomicity: Atomicity::Plain, lazy: None };
-    let block = Block { start: 0, end: 0, nodes: b.nodes, effects: Vec::new(), steps: alloc::vec![step], stop: Stop::Branch };
+    let block = crate::ir::Block { start: M::Word::from(0), end: M::Word::from(0), nodes: builder.nodes, effects: Vec::new(), steps: alloc::vec![step], stop: Stop::Branch };
     crate::simplify::simplify(&block)
+}
+
+/// 遅延した演算 `kind` (幅 `width`、決めるビット `defines`) の後の EFLAGS の値。引数は `a`・`b`、前の EFLAGS は
+/// `prior`。CPU の幅によらない (32 ビットの [`materialize`] と 64 ビットの `x64::lazy` が使う)。
+pub(crate) fn formula<M: Isa>(builder: &mut Builder<M>, kind: LazyKind, width: impl Breadth, defines: u32, a: Value, b: Value, prior: Value) -> Value {
+    let zero = builder.c(M::Word::from(0));
+    let (a, b, unshifted) = if matches!(kind, LazyKind::Shl | LazyKind::Shr | LazyKind::Sar) {
+        let a = builder.bin_c(Bin::And, a, width.cover());
+        let b = builder.bin_n(Bin::And, b, if width.bits() == 64 { 63 } else { 31 });
+        let unshifted = builder.bin(Bin::Eq, b, zero);
+        (a, b, Some(unshifted))
+    } else {
+        (a, b, None)
+    };
+    let (_, status) = match kind {
+        LazyKind::Add => builder.add(width, a, b, zero),
+        LazyKind::Sub => builder.sub(width, a, b, zero),
+        LazyKind::Logic => builder.logic(width, a),
+        LazyKind::Adc => {
+            let carry = builder.flag(prior, sake_cpu::Flags::CF);
+            builder.add(width, a, b, carry)
+        }
+        LazyKind::Sbb => {
+            let carry = builder.flag(prior, sake_cpu::Flags::CF);
+            builder.sub(width, a, b, carry)
+        }
+        LazyKind::Shl => builder.shift(Shift3::Shl, width, a, b),
+        LazyKind::Shr => builder.shift(Shift3::Shr, width, a, b),
+        LazyKind::Sar => builder.shift(Shift3::Sar, width, a, b),
+    };
+    let flags = builder.with(prior, M::Word::from(defines), status);
+    match unshifted {
+        Some(unshifted) => builder.select(unshifted, prior, flags),
+        None => flags,
+    }
 }

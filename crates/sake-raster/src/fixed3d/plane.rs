@@ -157,6 +157,23 @@ impl Slopes {
         self.planes.third_of(stage).at(at) * scale
     }
 
+    /// 段 `stage` の座標を割る値の、位置 `at` の値。
+    ///
+    /// # 契約
+    /// - 後: 遠近を戻した値。割らない座標は 1 @test(sake::guests d3d8solidproj::the_default_host_matches_windows)
+    fn divisor(&self, stage: usize, at: [f32; 2]) -> f32 {
+        let rhw = self.planes.rhw();
+        let [_, _, q] = self.planes.coordinates_of(stage);
+        // 割る値が 1 の座標は、割る値の平面が同次の座標の逆数の平面と同じ。
+        if self.near == Near::Even {
+            q.at(at)
+        } else if q == rhw {
+            1.0
+        } else {
+            q.at(at) * (1.0 / rhw.at(at))
+        }
+    }
+
     /// 段 `stage` の座標の四つ目の成分の、位置 `at` の値。
     ///
     /// # 契約

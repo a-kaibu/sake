@@ -13,9 +13,11 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::wait::Woken;
 
 use super::many::{WaitForMultipleObjects, WaitForMultipleObjectsEx};
+use super::pool::{refusal, wait_refusal};
 use super::single::{SignalObjectAndWait, Sleep, SleepEx, WaitForSingleObject, WaitForSingleObjectEx, release_mutex};
-use super::{Clock, deadline_after};
+use super::{Clock, Started, deadline_after};
 use crate::cases::Kernel32Case;
+use crate::wait::handles::{Unwaitable, Waitable};
 use rule::{Caller, Thing};
 use world::{Ran, World, said};
 
@@ -112,7 +114,7 @@ proptest! {
             let caller = Caller { me: how.me, alerted: how.alertable && how.queued };
             let ((answer, waited), want) = match act {
                 Act::Release { handle } => {
-                    let answer = release_mutex(world.signaler(), (value(handle),)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+                    let answer = release_mutex(world.signaler(), (value(handle),))?;
                     ((answer, None), rule::release(&mut things, handle, how.me))
                 }
                 Act::Single { handle } => (waited(handle, how, &mut world), rule::single(&mut things, opened(handle), caller)),
@@ -127,7 +129,7 @@ proptest! {
             prop_assert_eq!(said(answer), want);
             match waited {
                 // 取れなかった待ちは、頼まれた期限まで待つ。
-                Some((deadline, Woken::TimedOut)) if answer.value == 258 => prop_assert_eq!(deadline, deadline_after(&world.periods, world.now, how.millis)),
+                Some((deadline, Woken::TimedOut)) if answer.value == 258 => prop_assert_eq!(deadline, deadline_after(&world.periods, Started(world.now), how.millis)),
                 // 持っている mutex だけで済む待ちは、時を進めない。
                 Some((deadline, Woken::TimedOut)) => prop_assert_eq!(deadline, Deadline::At(world.now)),
                 Some((_, Woken::Signaled(_) | Woken::All | Woken::Alerted | Woken::Refused)) | None => {}
@@ -141,11 +143,11 @@ proptest! {
     #[test]
     fn a_sleep_waits_for_its_deadline(millis in prop_oneof![Just(0u32), Just(INFINITE), any::<u32>()], alertable in any::<bool>()) {
         let world = World::new(&[]);
-        let clock = || Clock { periods: &world.periods, now: world.now };
+        let clock = || Clock { periods: &world.periods, now: Started(world.now) };
         let started = [SleepEx::start(clock(), (Millis(millis), Bool32(u32::from(alertable)))), Sleep::start(clock(), (Millis(millis),))];
         for (step, alertable) in started.into_iter().zip([alertable, false]) {
             let Ok(Step::Ask(wait, ())) = step else { return Err(TestCaseError::fail("待たない")) };
-            prop_assert_eq!(wait.deadline, deadline_after(&world.periods, world.now, millis));
+            prop_assert_eq!(wait.deadline, deadline_after(&world.periods, Started(world.now), millis));
             prop_assert_eq!((wait.signals.as_slice().len(), wait.alertable), (0, alertable));
         }
         for (woken, value) in [(Woken::Alerted, WAIT_IO_COMPLETION), (Woken::TimedOut, 0), (Woken::Refused, 0)] {
@@ -163,4 +165,44 @@ proptest! {
         let step = WaitForMultipleObjects::start(world.gatherer(), (Number(count), HandlesIn::narrow(Va::new(LIST)), Bool32(0), Millis(0)));
         prop_assert_eq!(step, Err(Halt::Refused(Kernel32Case::UnreadableWaitHandles.into())));
     }
+}
+
+/// もの `thing` を、スレッドの置き場の待ちに置けない状態 (0 なら置ける)。
+const fn pool_status(thing: Thing) -> u32 {
+    match thing {
+        Thing::Event { .. } | Thing::Semaphore { .. } => 0,
+        Thing::Mutex { .. } => 0xC000_00F1,
+        Thing::Section => 0xC000_0022,
+        Thing::Missing => 0xC000_0008,
+    }
+}
+
+/// 開いているハンドルの指すもの。
+fn thing() -> impl Strategy<Value = Thing> {
+    prop_oneof![
+        Just(Thing::Mutex { owner: None, depth: 0, abandoned: false }),
+        any::<bool>().prop_map(|set| Thing::Event { set }),
+        (0..3u32).prop_map(|count| Thing::Semaphore { count }),
+        Just(Thing::Section),
+    ]
+}
+
+proptest! {
+    /// スレッドの置き場の待ちは、ハンドルの種類ごとに別の状態で断り、合図の有無では変わらない。
+    #[test]
+    fn a_pool_wait_tells_every_handle_apart(things in prop::collection::vec(thing(), 1..6)) {
+        let mut world = World::new(&things);
+        for (place, thing) in (1..).zip(things.into_iter().chain([Thing::Missing])) {
+            prop_assert_eq!(wait_refusal(world.waiter().lookup, (value(place),)), Ok(Answer::new(pool_status(thing))));
+        }
+        prop_assert_eq!(wait_refusal(world.waiter().lookup, (value(OURSELVES),)), Err(Halt::Refused(Kernel32Case::PseudoHandle.into())));
+    }
+}
+
+/// 権利の無いハンドルは写像と同じ状態で断り、扱わない使い方はそのまま知らせる。
+#[test]
+fn a_pool_wait_names_what_it_refuses() {
+    assert_eq!(refusal(Waitable::Failed(Unwaitable::Forbidden)), Ok(0xC000_0022));
+    assert_eq!(refusal(Waitable::Ourselves), Err(Kernel32Case::WaitProcess));
+    assert_eq!(refusal(Waitable::Refused(Kernel32Case::WaitToken)), Err(Kernel32Case::WaitToken));
 }

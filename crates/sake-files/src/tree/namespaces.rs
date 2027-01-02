@@ -4,7 +4,7 @@ use sake_ordered::BTreeMap;
 
 use crate::{Answer, Failure, Identity, Refusal, Rules};
 use crate::name::{Part, parts, Step};
-use crate::namespace::{LINKS, Namespace};
+use crate::namespace::{LINKS, Namespace, Space};
 use crate::processes::Process;
 use crate::times::Times;
 
@@ -32,6 +32,18 @@ impl Tree {
         self.namespaces.get(&namespace).copied().ok_or(Failure::Broken("名前空間の節が無い"))
     }
 
+    /// 節の他に使うもの (開いた記述子) のある `space` の名前空間の番号。
+    pub(crate) fn opened_namespaces(&self, space: Space) -> Vec<u32> {
+        let mut numbers = Vec::new();
+        for (namespace, id) in &self.namespaces {
+            let Some(node) = self.nodes.get(id) else { continue };
+            if namespace.space == space && node.holds > 1 {
+                numbers.push(namespace.number);
+            }
+        }
+        numbers
+    }
+
     /// 木の使い続けている名前空間の節。
     pub(crate) fn namespace_nodes(&self) -> impl Iterator<Item = NodeId> {
         self.namespaces.values().copied()
@@ -39,9 +51,8 @@ impl Tree {
 
     /// `/proc/<番号>/ns` と、そのスレッドの `ns` の、`namespace` の種類のリンクの指すものを `namespace` にする。
     /// `/proc` に見せていないプロセスは何もしない。
-    pub(crate) fn move_namespace(&mut self, rules: &Rules, process: Process, namespace: Namespace) -> Answer<()> {
+    pub(crate) fn move_namespace(&mut self, rules: &Rules, process: Process, link: &[u8], namespace: Namespace) -> Answer<()> {
         let number = process.name();
-        let (link, _) = LINKS.iter().find(|(_, space)| *space == namespace.space).ok_or(Failure::Broken("名前空間の種類が無い"))?;
         let base = [b"/proc/".as_slice(), &number].concat();
         let mut directories = vec![base.clone()];
         directories.push([base.as_slice(), b"/task/", &number].concat());

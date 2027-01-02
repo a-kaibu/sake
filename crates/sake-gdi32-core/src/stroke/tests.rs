@@ -1,11 +1,12 @@
 //! ペンの線と、走査した区間の塗りの画素。
 
 use proptest::prelude::*;
+use crate::line::Drawn;
 use sake_num::Clamped as _;
 use sake_ordered::BTreeMap;
 use sake_raster::gdi::figure::{Figure, Spot};
 use sake_raster::gdi::map::{Mapping, Mode, Side, Tip};
-use sake_raster::gdi::wide::Uncut;
+use sake_raster::gdi::wide::{Cap, Diameter, Join, Nib, Uncut};
 use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
@@ -70,7 +71,7 @@ proptest! {
 
     #[test]
     fn a_solid_pen_lights_every_spot_and_a_null_pen_none(row in 0i64..8, width in 0u32..8, null in any::<bool>()) {
-        let spots: Vec<(i64, i64)> = (0..i64::from(width)).map(|x| (x, row)).collect();
+        let spots = Drawn { count: u64::from(width), seen: (0..width).map(|x| (u64::from(x), (i64::from(x), row))).collect() };
         let (answer, found) = drawn(pen(if null { 5 } else { 0 }, 1), |board| {
             let drawing = pen_draw(board.canvas, board.dc, board.target)?;
             board.stroke(&drawing, Phase::Onward, &spots)?;
@@ -182,5 +183,22 @@ proptest! {
         } else {
             prop_assert_eq!(found, mapped_tip(&map, pen));
         }
+    }
+}
+
+proptest! {
+    /// 丸い図形を内へ寄せる直径は、太い PS_INSIDEFRAME のペンだけが持ち、測った直径 (縦横が同じ偶数) をそのまま返して他は断る。
+    #[test]
+    fn only_a_wide_inside_frame_pen_has_an_inside_diameter(style in 0u32..7, wide in any::<bool>(), spread in proptest::option::of((1u32..12, 1u32..12))) {
+        let spread = spread.map(|(across, down)| Diameter { across, down });
+        let pen = PenDraw { color: 0, style, width: 5, ext: false, user: sake_raster::gdi::styled::UserRuns::NONE, magnified: false, tip: None, spread };
+        let frame = Tracer { pen, nib: wide.then(|| Nib::new(5, Cap::Round, Join::Round)) };
+        let found = inside_diameter(Some(&frame));
+        match (wide && style == 6, spread) {
+            (true, Some(diameter)) if diameter.across == diameter.down && diameter.across % 2 == 0 => prop_assert!(matches!(found, Ok(Some(given)) if given == diameter)),
+            (true, _) => prop_assert!(found.is_err()),
+            (false, _) => prop_assert!(matches!(found, Ok(None))),
+        }
+        prop_assert!(matches!(inside_diameter(None), Ok(None)));
     }
 }

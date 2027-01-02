@@ -10,7 +10,7 @@ use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_save::Save;
 use sake_windowscodecs_core::encoder::calls::{self, Notice, State, Supplied, Wanted};
-use sake_windowscodecs_core::encoder::{frame, sourcing, writing};
+use sake_windowscodecs_core::encoder::{Encoding, Stage, frame, sourcing, writing};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::object::releasing;
 
@@ -37,7 +37,7 @@ pub static IWICBITMAPENCODER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::SetThumbnail", pure(encoding) calls::set_picture)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::SetPreview", pure(encoding) calls::set_picture)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::CreateNewFrame", step(encoding) calls::CreateNewFrame)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::Commit", pure(encoding) calls::commit)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::Commit", step(encoding) calls::Commit)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapEncoder::GetMetadataQueryWriter", pure(encoding) calls::get_metadata_query_writer)),
     ],
 };
@@ -114,6 +114,15 @@ fn emit(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, header: &[u8], at: u64, 
     Ok(puts)
 }
 
+/// PNG と JPEG の書き手の書き出し。流れの失敗は、どれも STREAMWRITE になる。
+fn appended(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, bytes: &[u8]) -> Result<Vec<Put>, Halt> {
+    match flow::write_all(ctx, "IWICBitmapFrameEncode::WritePixels", tap, bytes) {
+        Ok(put) => Ok(put.into_iter().collect()),
+        Err(Halt::Answer(_)) => Err(Refusal::StreamWrite.into()),
+        Err(Halt::End(end)) => Err(Halt::End(end)),
+    }
+}
+
 /// 初めての `notice` なら最後のエラーを変える。
 fn noticed(ctx: &mut Ctx<'_, '_, Windowscodecs>, notice: Notice) -> Result<(), Halt> {
     let listed = ctx.dll().listed == Listed::Everything;
@@ -129,12 +138,12 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
             noticed(ctx, notice)?;
             Supplied::Done
         }
-        Wanted::Encoder => Supplied::Made(made(ctx, Object::Encoder(Box::default()))?),
+        Wanted::Encoder(container) => Supplied::Made(made(ctx, Object::Encoder(Box::new(Encoding { container, ..Encoding::default() })))?),
         Wanted::Frame { encoder, bag } => {
             super::objects::retain(ctx, "IWICBitmapEncoder::CreateNewFrame", encoder)?;
             let frame = made(ctx, Object::EncodeFrame(encoder))?;
             if let Some(Object::Encoder(held)) = ctx.dll_mut().objects.kind_mut(encoder) {
-                held.frame = Some(sake_windowscodecs_core::encoder::Stage::Blank);
+                held.frame = Some(Stage::Blank);
             }
             let bag = if bag { made(ctx, Object::Options)? } else { 0 };
             Supplied::Framed { frame, bag }
@@ -142,13 +151,13 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
         Wanted::Row { source, rect } => Supplied::Row(crate::source::rows(ctx, "IWICBitmapFrameEncode::WriteSource", source, rect)?.bytes),
         Wanted::Attach { stream } => Supplied::Attached(attached(ctx, stream)?),
         // 書き出す中身は [`emitted`] が運ぶ。
-        Wanted::Emit { .. } => return Err(state("書き出しは別に運ぶ").into()),
+        Wanted::Emit { .. } | Wanted::Append { .. } | Wanted::Offer { .. } => return Err(state("書き出しは別に運ぶ").into()),
     })
 }
 
-/// 書き出す頼みを運ぶ。書くだけのファイルの流れは、ホストへ書き終えるまで呼び出しを止める。
-fn emitted<N: Save + Clone + core::fmt::Debug + 'static>(ctx: &mut Ctx<'_, '_, Windowscodecs>, (tap, at): (Tap, u64), (header, bytes): (&[u8], &[u8]), keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
-    match emit(ctx, tap, header, at, bytes) {
+/// 書き出した結果を答えにする。書くだけのファイルの流れは、ホストへ書き終えるまで呼び出しを止める。
+fn emitted<N: Save + Clone + core::fmt::Debug + 'static>(ctx: &mut Ctx<'_, '_, Windowscodecs>, written: Result<Vec<Put>, Halt>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
+    match written {
         Ok(puts) if puts.is_empty() => Ok(Carried::Now(Supplied::Done, keep)),
         Ok(puts) => Ok(Carried::Later(disk::blocked(ctx, puts, keep.resume(), Vec::new())?)),
         Err(halt) => carried(Err(halt), keep),
@@ -157,8 +166,22 @@ fn emitted<N: Save + Clone + core::fmt::Debug + 'static>(ctx: &mut Ctx<'_, '_, W
 
 impl Carry<Windowscodecs> for Wanted {
     fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Windowscodecs>, keep: Keep<N>) -> Result<Carried<Supplied, N>, End> {
-        if let Wanted::Emit { tap, header, at, bytes } = self {
-            return emitted(ctx, (tap, at), (&header, &bytes), keep);
+        match self {
+            Wanted::Emit { tap, header, at, bytes } => {
+                let written = emit(ctx, tap, &header, at, &bytes);
+                return emitted(ctx, written, keep);
+            }
+            Wanted::Append { tap, bytes } => {
+                let written = appended(ctx, tap, &bytes);
+                return emitted(ctx, written, keep);
+            }
+            Wanted::Offer { tap, bytes } => {
+                return match appended(ctx, tap, &bytes) {
+                    Err(Halt::Answer(_)) => Ok(Carried::Now(Supplied::Lost, keep)),
+                    written => emitted(ctx, written, keep),
+                };
+            }
+            Wanted::Notice(_) | Wanted::Encoder(_) | Wanted::Frame { .. } | Wanted::Row { .. } | Wanted::Attach { .. } => {}
         }
         carried(supplied(ctx, self), keep)
     }

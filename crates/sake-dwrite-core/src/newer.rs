@@ -13,9 +13,11 @@ use crate::fonts::Look;
 use crate::matching::OBLIQUE;
 
 pub mod calls;
+pub mod compatible;
+pub mod coverage;
 pub mod glyphs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// 斜体の模倣が、高さの 256 分のいくつだけ右へずらすか。
 const SLANT: i32 = 87;

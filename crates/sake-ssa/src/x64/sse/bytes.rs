@@ -5,6 +5,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_x64::inst::sse::Lane;
 use sake_cpu::inst::sse::Shuffle;
 use crate::ir::vector::{Short, Tiny};
+pub(super) use crate::ciphers::order;
 
 /// 8・16 ビットの欄。
 pub(super) const fn tiny(lane: Lane) -> Option<Tiny> {
@@ -32,11 +33,6 @@ pub(super) const fn bytes(size: Size) -> u8 {
         Size::Single => 4,
         Size::Double => 8,
     }
-}
-
-/// 番号 i ごとの `each(i)` を並べた、バイトの並べ替えの番号。
-pub(super) fn order<F: Fn(u8) -> u8>(each: F) -> [u8; 16] {
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map(each)
 }
 
 /// 欄の並べ替え: 幅 `size` バイトの欄 i を、並べた 32 バイトの欄 `from(i)` から取る。

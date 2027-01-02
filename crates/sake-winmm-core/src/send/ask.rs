@@ -2,7 +2,7 @@
 
 use kome::ObjectId;
 use sake_host::{FoldedPath, HostPath};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::args::Hwnd;
 use sake_winapi::guest::Va;
@@ -32,7 +32,7 @@ pub enum MciAsk {
         /// 番地。
         at: u32,
         /// 文字の形。
-        chars: Chars,
+        chars: Encoding,
     },
     /// ファイルの名前を、今のディレクトリから解く。
     WaveFile(String),
@@ -83,7 +83,7 @@ impl Ask for MciAsk {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Talk {
     /// 関数の文字の形。
-    pub chars: Chars,
+    pub chars: Encoding,
     /// 答えを書く所。
     pub at: Va,
     /// 答えを書く所の文字数。
@@ -145,7 +145,7 @@ pub struct OpenCall {
     /// 旗。
     pub flags: u32,
     /// 関数の文字の形。
-    pub chars: Chars,
+    pub chars: Encoding,
 }
 
 /// 頼みの後の続き。

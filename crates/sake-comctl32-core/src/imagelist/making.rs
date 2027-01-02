@@ -29,7 +29,7 @@ mod next;
 #[cfg(test)]
 mod tests;
 
-pub use editing::{Remove, SetBkColor, SetIconSize};
+pub use editing::{Remove, Replace, SetBkColor, SetIconSize};
 pub use next::{Next, Noted, Stored};
 pub(crate) use next::resume;
 
@@ -96,15 +96,10 @@ pub fn stamp(script: &mut Script, onto: Bitmap, source: Bitmap, place: Place, st
 }
 
 /// 並び `list` の帯に `more` 枚を足す場所を作る手順。替えた帯があれば、それを返す。
-///
-/// # Errors
-///
-/// 流れから読んだ並びの帯を伸ばすとき (Windows で測っていない)。
-pub fn make_room(script: &mut Script, list: &mut List, more: u32) -> Result<Option<Strips>, Halt> {
-    let grow = list.grow.ok_or(Halt::Refused(Comctl32Case::ReadListGrowth.into()))?;
-    let capacity = room(Adding { capacity: list.capacity, count: list.count, more, grow });
+pub fn make_room(script: &mut Script, list: &mut List, more: u32) -> Option<Strips> {
+    let capacity = room(Adding { capacity: list.capacity, count: list.count, more, grow: list.grow });
     if capacity == list.capacity {
-        return Ok(None);
+        return None;
     }
     let old = Strips::of(list);
     let new = strips(script, list.grain, list.mask.is_some(), list.size, capacity.saturating_add(SPARE));
@@ -113,7 +108,7 @@ pub fn make_room(script: &mut Script, list: &mut List, more: u32) -> Result<Opti
         script.push(Cmd::Delete(source));
     }
     list.capacity = capacity;
-    Ok(Some(new))
+    Some(new)
 }
 
 /// 画像を足す先の並び。NULL の並びかビットマップなら `None`。
@@ -139,7 +134,7 @@ fn append(script: &mut Script, mut list: List, source: Source) -> Result<Option<
     }
     let first = list.count;
     let made = script.made();
-    let stretched = make_room(script, &mut list, more)?;
+    let stretched = make_room(script, &mut list, more);
     let slot = stretched.map(|_| made);
     let held = stretched.absent(Absent::Unset, Strips::of(&list));
     for step in 0..more {
@@ -221,7 +216,7 @@ impl Begin for Create {
         let Capacity { initial: capacity, grow } = capacities(Capacity { initial: initial.0, grow: grow.0 });
         let mut script = Script::default();
         strips(&mut script, grain, masked, size, capacity.saturating_add(SPARE));
-        let list = List { size, count: 0, capacity, grow: Some(grow), grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: grain != Grain::Screen, blend: None };
+        let list = List { size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: grain != Grain::Screen, blend: None };
         Ok(Step::Ask(script.run("ImageList_Create"), Next::Created(Box::new(list))))
     }
 }

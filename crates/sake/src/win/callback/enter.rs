@@ -67,7 +67,7 @@ impl Windows {
         let Callback { target, args, then } = callback;
         let (then, observer) = match then {
             Then::Observed(observed) => (observed.then, Some((observed.observer, observed.leave))),
-            then @ (Then::Result | Then::Value(_) | Then::Calls(_) | Then::Methods(_) | Then::Leaf(_) | Then::Step(_) | Then::StepSingle(_) | Then::LeafSingle(_) | Then::Service | Then::Apcs(_) | Then::CopyProgress(_) | Then::Notify { .. } | Then::Fls { .. }) => (then, None),
+            then @ (Then::Result | Then::Value(_) | Then::Methods(_) | Then::Leaf(_) | Then::Step(_) | Then::StepSingle(_) | Then::StepGuarded(_) | Then::LeafSingle(_) | Then::Service | Then::Apcs(_) | Then::Notify { .. } | Then::Fls { .. }) => (then, None),
         };
         if self.wide_code(target) {
             let (laid, Placed { blocks, shapes }) = match self.lay_wide(env, thread, &args)? {

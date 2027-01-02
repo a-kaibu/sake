@@ -30,6 +30,10 @@ pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-runti
 pub const PROCESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-process.elf"));
 /// 引数の名前の seccomp の場面を動かす (guest/linux/seccomp.c)。
 pub const SECCOMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-seccomp.elf"));
+/// 引数の名前のハードウェアのブレークポイントと監視点の場面を動かす (guest/linux/watchpoint.c)。
+pub const WATCHPOINT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-watchpoint.elf"));
+/// 引数の名前の `/proc/<番号>/mem` の場面を動かす (guest/linux/procmem.c)。
+pub const PROC_MEMORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-procmem.elf"));
 /// 引数の名前の ptrace の場面を動かす (guest/linux/ptrace.c)。
 pub const PTRACE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-ptrace.elf"));
 /// 引数の名前の、シグナルを関数で受ける場面を動かす (guest/linux/caught.c)。
@@ -81,6 +85,8 @@ pub mod arm64 {
     pub const CAUGHT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-caught.elf"));
     /// seccomp の場面。
     pub const SECCOMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-seccomp.elf"));
+    /// 引数の名前のハードウェアのブレークポイントと監視点の場面を動かす (guest/linux/watchpointarm.c)。
+    pub const WATCHPOINT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-watchpoint.elf"));
     /// ptrace の場面。
     pub const PTRACE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-arm64-ptrace.elf"));
     /// [`super::SORT`] と同じもの。
@@ -107,8 +113,14 @@ pub mod arm64 {
 
 /// x86-64 の Linux のゲスト。i386 のものと同じ元の、x86-64 の実行ファイル。
 pub mod x64 {
+    /// [`super::PROCESS`] の x86-64 の実行ファイル。
+    pub const PROCESS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-process.elf"));
     /// 引数の名前の seccomp の場面を動かす (guest/linux/seccomp.c)。
     pub const SECCOMP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-seccomp.elf"));
+    /// [`super::PROC_MEMORY`] の x86-64 の実行ファイル。
+    pub const PROC_MEMORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-procmem.elf"));
+    /// [`super::WATCHPOINT`] の x86-64 の実行ファイル。
+    pub const WATCHPOINT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-watchpoint.elf"));
     /// 引数の名前の ptrace の場面を動かす (guest/linux/ptrace.c)。
     pub const PTRACE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-x64-ptrace.elf"));
     /// [`super::ECHO`] の x86-64 の実行ファイル。

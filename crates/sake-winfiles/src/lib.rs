@@ -1,7 +1,9 @@
 //! OS Personality に共通するサービス。
 
 pub use sake_kernel32_core::files::attributes;
+pub mod arranging;
 pub mod changing;
+pub mod copying;
 pub mod directories;
 pub mod duplicating;
 pub mod files;

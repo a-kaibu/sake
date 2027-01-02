@@ -1,5 +1,6 @@
 //! 遅延したフラグの意味を三つの検証の問いが見落とさない。
 
+use sake_isa::Operands;
 use sake_cpu::{Flags, Width, inst::Atomicity};
 use sake_ssa::{arm64, x64};
 use sake_ssa::ir::{Block, Kind, Lazy, LazyKind, LazyOp, Node, State, Step, Stop, V128, Value};
@@ -79,7 +80,7 @@ fn wide_recipes<M: Isa<Word = u64>>(queries: &mut Vec<String>, state: M::State, 
             let lazy = wide_block::<M>(state, op, a, b, u64::from(prior), placeholder);
             let mut eager = lazy.clone();
             eager.steps[0].lazy = None;
-            eager.nodes[3] = Node::Const(u64::from(op.flags(a, b, prior)));
+            eager.nodes[3] = Node::Const(u64::from(op.flags(Operands { a, b }, prior)));
             let shift = matches!(op.recipe(), FlagRecipe::X86(LazyKind::Shl | LazyKind::Shr | LazyKind::Sar, _));
             if shift {
                 assert!(lazy.well_formed() && eager.well_formed());
@@ -105,7 +106,7 @@ fn all_lazy_flag_recipes_match_the_reference_in_smt() {
             let lazy = x86_block(op, a, b, prior, 2);
             let mut eager = lazy.clone();
             eager.steps[0].lazy = None;
-            eager.nodes[3] = Node::Const(op.flags(u64::from(a), u64::from(b), prior));
+            eager.nodes[3] = Node::Const(op.flags(Operands { a: u64::from(a), b: u64::from(b) }, prior));
             if shift {
                 // 変数の回数のシフトは線形の問いに書けないので、ビット列の問いだけ。
                 queries.push(equivalence(&lazy, &eager).unwrap());
@@ -132,7 +133,7 @@ fn adc64_carry_is_compared_at_the_word_width() {
     let mut queries = Vec::new();
     for (a, cf) in [(u64::MAX, Flags::CF), (u64::from(u32::MAX), 0)] {
         let prior = 3;
-        let expected = op.flags(a, 0, prior);
+        let expected = op.flags(Operands { a, b: 0 }, prior);
         assert_eq!(expected & Flags::CF, cf);
         let lazy = wide_block::<x64::X64>(x64_state(), op, a, 0, u64::from(prior), 2);
         let mut eager = wide_block::<x64::X64>(x64_state(), op, a, 0, u64::from(prior), u64::from(expected));

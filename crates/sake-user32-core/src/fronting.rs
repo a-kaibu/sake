@@ -95,6 +95,28 @@ impl<W: Copy + PartialEq> Scene<'_, W> {
 /// 持ち主の組を持つウィンドウを他のウィンドウの後ろへ動かすなど、測っていない組み合わせなら [`Unmeasured`]。
 // Flux はウィンドウの名前の型引数の繰り返しで内部の誤りになるので、本体は信じる。順の性質は tests の試験で守る。
 pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, to: To<W>, owner: impl Fn(W) -> Option<W>) -> Result<Plan<W>, Unmeasured> {
+    planned(desk, target, to, owner, Notify::Moved)
+}
+
+/// 壊す持たれるウィンドウ (隠れて上にある) から持ち主 `target` へ活性を戻す [`plan`]。順が変わらなくても組の全てに WM_WINDOWPOSCHANGED を
+/// 知らせる (Windows 実機 guest/childowner.golden の destroy)。
+///
+/// # Errors
+/// [`plan`] と同じ。
+pub fn handed_back<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, owner: impl Fn(W) -> Option<W>) -> Result<Plan<W>, Unmeasured> {
+    planned(desk, target, To::Active, owner, Notify::Group)
+}
+
+/// WM_WINDOWPOSCHANGED を知らせる相手の決め方。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Notify {
+    /// 順が変わったときだけ組の全て。
+    Moved,
+    /// いつも組の全て。
+    Group,
+}
+
+fn planned<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, to: To<W>, owner: impl Fn(W) -> Option<W>, notify: Notify) -> Result<Plan<W>, Unmeasured> {
     if !desk.order.contains(&target) {
         return Err(Unmeasured::Unlisted);
     }
@@ -131,7 +153,7 @@ pub fn plan<W: Copy + PartialEq>(desk: Desk<'_, W>, target: W, to: To<W>, owner:
         let flags = if active && *window == target { BRING } else { STILL };
         changing.push(scene.told(*window, flags));
     }
-    let notified: Vec<W> = if moved {
+    let notified: Vec<W> = if moved || notify == Notify::Group {
         group.clone()
     } else if active && hosted {
         vec![target]

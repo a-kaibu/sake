@@ -32,6 +32,8 @@ mod send;
 mod serve;
 mod setup;
 mod window;
+mod xinput;
+mod xkb;
 
 use sake_geom::Size;
 use sake_ordered::BTreeMap as Map;
@@ -101,6 +103,10 @@ struct Connection {
     long_requests: bool,
     /// 上限を超えた要求の、まだ届いていない捨てるバイト数。
     discarding: usize,
+    /// XInput が接続ごとに覚えること。
+    input: xinput::Peer,
+    /// XKB が接続ごとに覚えること。
+    xkb: xkb::Peer,
 }
 
 /// X サーバー。
@@ -114,6 +120,10 @@ pub struct Server {
     windows: Windows,
     resources: Resources,
     pointer: input::Pointer,
+    /// 中核の装置に入力が来たか。
+    switched: xinput::Switched,
+    /// 押している修飾とボタン。
+    held: xkb::state::Held,
     focus: focus::InputFocus,
     /// ポインタとキーボードの掴み。
     grabs: grab::Grabs,
@@ -130,13 +140,13 @@ impl Server {
     /// 画面の大きさ `screen` のサーバー。
     #[must_use]
     pub fn new(screen: Size<u16>) -> Server {
-        Server { screen, pixels: screen::blank(screen), atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), focus: focus::InputFocus::default(), selections: selection::Selections::default(), grab: None, controls: controls::Controls::default(), colormaps: colormap::Colormaps::default(), grabs: grab::Grabs::default(), time: 0 }
+        Server { screen, pixels: screen::blank(screen), atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), switched: xinput::Switched::default(), held: xkb::state::Held::default(), focus: focus::InputFocus::default(), selections: selection::Selections::default(), grab: None, controls: controls::Controls::default(), colormaps: colormap::Colormaps::default(), grabs: grab::Grabs::default(), time: 0 }
     }
 
     /// 新しい接続。接続の数が上限なら `None`。
     pub fn connect(&mut self) -> Option<Client> {
         let number = (1..=CLIENTS).find(|number| !self.clients.contains_key(&Client(*number)))?;
-        self.clients.insert(Client(number), Connection { phase: Phase::Greeting, pending: Vec::new(), outgoing: Vec::new(), sequence: 0, held: false, leaving: false, long_requests: false, discarding: 0 });
+        self.clients.insert(Client(number), Connection { phase: Phase::Greeting, pending: Vec::new(), outgoing: Vec::new(), sequence: 0, held: false, leaving: false, long_requests: false, discarding: 0, input: xinput::Peer::default(), xkb: xkb::Peer::default() });
         Some(Client(number))
     }
 
@@ -224,11 +234,13 @@ impl Server {
         connection.outgoing.extend(reply.finish());
     }
 
-    fn error(&mut self, client: Client, code: Code, value: u32, opcode: u8) {
+    fn error(&mut self, client: Client, code: Code, value: u32, head: request::Head) {
+        // 拡張の要求の誤りは、中の番号も返す。
+        let minor = if head.opcode >= 128 { head.data } else { 0 };
         let Some(connection) = self.clients.get_mut(&client) else { return };
         let Phase::Open(order) = connection.phase else { return };
-        let error = Writer::new(order).u8(0).u8(code.number()).u16(connection.sequence).u32(value).u16(0).u8(opcode).filled(32);
-        connection.outgoing.extend(error.finish());
+        let error = Writer::new(order).u8(0).u8(code.number()).u16(connection.sequence).u32(value).u16(u16::from(minor)).u8(head.opcode).filled(32);
+        connection.core_message(error.finish());
     }
 
     /// 出来事を `client` に送る。`body` は 5 バイト目から。
@@ -236,7 +248,7 @@ impl Server {
         let Some(connection) = self.clients.get_mut(&client) else { return };
         let Phase::Open(order) = connection.phase else { return };
         let event = body(Writer::new(order).u8(code).u8(detail).u16(connection.sequence)).filled(32);
-        connection.outgoing.extend(event.finish());
+        connection.core_message(event.finish());
     }
 
     /// `client` が新しく作る番号として `id` が使えることを確かめる。

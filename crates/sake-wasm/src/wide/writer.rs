@@ -1,7 +1,7 @@
 //! 64 ビットのブロックの本体を書き出す道具 ([`super::module`] が順に呼ぶ)。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_ssa::ir::{Bin, Block, Step, Value};
+use sake_ssa::ir::{Block, Step, Value};
 use sake_ssa::isa::Statepoint;
 use wasm_encoder::{BlockType, Instruction};
 
@@ -68,29 +68,6 @@ pub(super) struct Writer<'a, M: Target> {
     /// 領域の中のブロックなら、その領域。抜け道は状態を局所変数へ移し、領域の出口が記憶へ書く。
     pub(super) region: Option<&'a Shared<M>>,
     pub(super) path: super::MemoryPath,
-}
-
-/// 演算 `op` の Wasm の命令。引数は二つとも i64 で、比較は i32 を、他は i64 を積む。
-///
-/// # 契約
-/// - 拒む: 上位の積なら `None` ([`Far`] で計算する)
-/// - 後: 演算の命令 (シフトの量は下位 6 ビット)
-const fn bin(op: Bin) -> Option<Instruction<'static>> {
-    match op {
-        Bin::Add => Some(Instruction::I64Add),
-        Bin::Sub => Some(Instruction::I64Sub),
-        Bin::And => Some(Instruction::I64And),
-        Bin::Or => Some(Instruction::I64Or),
-        Bin::Xor => Some(Instruction::I64Xor),
-        Bin::Shl => Some(Instruction::I64Shl),
-        Bin::Shr => Some(Instruction::I64ShrU),
-        Bin::Sar => Some(Instruction::I64ShrS),
-        Bin::Mul => Some(Instruction::I64Mul),
-        Bin::Eq => Some(Instruction::I64Eq),
-        Bin::Ult => Some(Instruction::I64LtU),
-        Bin::Slt => Some(Instruction::I64LtS),
-        Bin::MulHigh | Bin::MulHighU => None,
-    }
 }
 
 impl<M: Target> Stack for Writer<'_, M> {

@@ -54,7 +54,7 @@ impl Collect<'_> {
         }
     }
 
-    /// 公開の関数 `sig` が、同じ基本の型の引数を二つ以上取るなら覚える。`extern "C"` の関数を呼ぶのは他の言語で、Rust の型は呼ぶ側に
+    /// 公開の関数か公開の trait の関数 `sig` が、同じ基本の型の引数を二つ以上取るなら覚える。`extern "C"` の関数を呼ぶのは他の言語で、Rust の型は呼ぶ側に
     /// 届かないので見ない。
     fn signature(&mut self, vis: &syn::Visibility, sig: &syn::Signature) {
         if self.testing || sig.abi.is_some() || !matches!(vis, syn::Visibility::Public(_)) {
@@ -112,6 +112,15 @@ impl<'ast> Visit<'ast> for Collect<'_> {
         self.signature(&node.vis, &node.sig);
         self.decides((&node.attrs, &node.vis), &node.sig, &node.block);
         self.within(true, |inner| syn::visit::visit_impl_item_fn(inner, node));
+    }
+
+    fn visit_item_trait(&mut self, node: &'ast syn::ItemTrait) {
+        for item in &node.items {
+            if let syn::TraitItem::Fn(method) = item {
+                self.signature(&node.vis, &method.sig);
+            }
+        }
+        syn::visit::visit_item_trait(self, node);
     }
 
     fn visit_trait_item_fn(&mut self, node: &'ast syn::TraitItemFn) {

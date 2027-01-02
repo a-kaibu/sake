@@ -69,7 +69,7 @@ fn dots(left: bool, side: i32) -> Option<Vec<Dot>> {
 pub fn grip(left: bool, rect: [i32; 4]) -> Option<Frame> {
     let [from_x, from_y, to_x, to_y] = rect;
     let (width, height) = (to_x.saturating_sub(from_x), to_y.saturating_sub(from_y));
-    let mut frame = Frame { fills: Vec::new(), checker: None, glyphs: Vec::new(), rect, done: width > 0 && height > 0 };
+    let mut frame = Frame { fills: Vec::new(), checker: None, glyphs: Vec::new(), rect, done: width > 0 && height > 0, stamp: None };
     if !frame.done {
         return Some(frame);
     }

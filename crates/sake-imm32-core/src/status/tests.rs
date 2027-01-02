@@ -13,11 +13,6 @@ use crate::Imm32Case;
 use crate::context::{FIRST_CONTEXT, imm_get_context};
 use crate::window::fake::World;
 
-/// 性質の途中で止まった失敗。
-fn stopped(halt: Halt) -> TestCaseError {
-    TestCaseError::fail(format!("{halt:?}"))
-}
-
 /// 頼みの尽きるまで続け、送った番号と答えを返す。
 fn drive<O: for<'a> Operation<State<'a> = crate::window::Imm<'a>, Ask = Notice, Next = Telling>>(world: &mut World, args: O::Args, page: CodePage) -> Result<(Vec<u32>, Answer), Halt> {
     let mut sent = Vec::new();
@@ -56,11 +51,11 @@ proptest! {
         let context = Himc(FIRST_CONTEXT);
         let (mut open, mut conversion, mut sentence) = (0, 0x19, 8);
         for (next_open, next_conversion, next_sentence) in writes {
-            let (sent, answer) = drive::<ImmSetOpenStatus>(&mut world, (context, Bool32(next_open)), CodePage::Japanese).map_err(stopped)?;
+            let (sent, answer) = drive::<ImmSetOpenStatus>(&mut world, (context, Bool32(next_open)), CodePage::Japanese)?;
             prop_assert_eq!(sent, if open == next_open { vec![] } else { vec![8] });
             prop_assert_eq!(answer, Answer::fail(WinError::SUCCESS, 1));
             open = next_open;
-            let (sent, _) = drive::<ImmSetConversionStatus>(&mut world, (context, Flags(next_conversion), Flags(next_sentence)), CodePage::Japanese).map_err(stopped)?;
+            let (sent, _) = drive::<ImmSetConversionStatus>(&mut world, (context, Flags(next_conversion), Flags(next_sentence)), CodePage::Japanese)?;
             let expected: Vec<u32> = [(conversion != next_conversion, 6), (sentence != next_sentence, 7)].into_iter().filter_map(|(changed, code)| changed.then_some(code)).collect();
             prop_assert_eq!(sent, expected);
             (conversion, sentence) = (next_conversion, next_sentence);
@@ -98,12 +93,12 @@ proptest! {
         if detached {
             world.screen.associations.insert(Hwnd(2), 0);
         }
-        let step = ImmSetConversionStatus::start(world.imm(CodePage::Japanese), (Himc(FIRST_CONTEXT), Flags(1), Flags(0))).map_err(stopped)?;
+        let step = ImmSetConversionStatus::start(world.imm(CodePage::Japanese), (Himc(FIRST_CONTEXT), Flags(1), Flags(0)))?;
         match step {
             Step::Ask(_, next) => {
                 prop_assert!(!detached);
                 world.screen.windows.remove(&Hwnd(2));
-                let after = ImmSetConversionStatus::resume(world.imm(CodePage::Japanese), next, Lresult(0)).map_err(stopped)?;
+                let after = ImmSetConversionStatus::resume(world.imm(CodePage::Japanese), next, Lresult(0))?;
                 prop_assert_eq!(after, Step::Done(Answer::fail(WinError::SUCCESS, 1)));
             }
             Step::Done(answer) => {

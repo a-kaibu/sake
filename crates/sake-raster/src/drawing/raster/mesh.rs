@@ -6,6 +6,8 @@
 //!   上を正とする座標に替わる。帯と扇の続く三角形は、その頂点を分け持つので、替わった位置と画素の位置を比べる。
 //! - 三頂点とも同じ端を越える三角形は何も描かず、位置も替えない。
 
+use sake_save::Save;
+use smallvec::SmallVec;
 use std::num::NonZeroU16;
 
 use super::pieces::{Axis, Side};
@@ -13,7 +15,7 @@ use super::Corner;
 use crate::geom::{Point, Rect, edge};
 
 /// 描く三角形。[`Mesh`] だけが作る。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub struct Triangle {
     /// 渡された向きに回る頂点。初めの頂点が、画素の値の平面の元。
     corners: [Corner; 3],
@@ -65,7 +67,7 @@ fn least([a, b, c]: [[f32; 2]; 3]) -> usize {
 #[derive(Clone, Debug)]
 pub struct Mesh {
     /// 頂点。
-    kept: Vec<Kept>,
+    kept: SmallVec<[Kept; 6]>,
     /// 描く先の横と縦の範囲。
     axes: [Axis; 2],
 }

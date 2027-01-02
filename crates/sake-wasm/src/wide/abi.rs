@@ -77,6 +77,6 @@ pub(super) fn flags<O: LazyFlags>(bytes: &[u8], index: u32) -> Option<u32> {
     // 番号の欄の後の 4 バイトは表の先頭。
     match u32::try_from(word(bytes, LAZY_OP)? & u64::from(u32::MAX)).ok()? {
         0 => Some(stored),
-        code => Some(O::from_code(code)?.flags(word(bytes, LAZY_A)?, word(bytes, LAZY_B)?, stored)),
+        code => Some(O::from_code(code)?.flags(sake_isa::Operands { a: word(bytes, LAZY_A)?, b: word(bytes, LAZY_B)? }, stored)),
     }
 }

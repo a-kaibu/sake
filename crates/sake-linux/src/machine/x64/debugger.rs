@@ -5,6 +5,8 @@ use sake_cpu::{Flags, Masked};
 use sake_cpu::alu::low32;
 use sake_cpu::segmented::SegReg;
 use sake_linux_core::ptrace::{Layout, Regset, Stop};
+use sake_linux_core::ptrace::hardware::Hardware;
+use sake_x64::Cpu;
 use sake_x64::context::{self, FX_BYTES};
 use sake_x64::Reg;
 
@@ -15,6 +17,9 @@ use crate::machine::{asm_generic_information, each_changed, placed, Debuggee, In
 use crate::signals::Cause;
 
 use super::{State, TASK_END};
+use super::exception::Exception;
+use crate::end::Signal;
+use crate::machine::Stop as Halted;
 
 /// `si_code`: 一命令ごとの停止が、システムコールの後 (TRAP_BRKPT)。
 const AFTER_CALL: u32 = 1;
@@ -28,8 +33,6 @@ const EXECVE: u64 = 59;
 const WORDS: usize = 27;
 /// `struct user_regs_struct` のバイト数。
 const REGISTER_BYTES: u64 = 216;
-/// `struct user` の中のデバッグレジスタの位置。
-const DEBUG_REGISTERS: std::ops::Range<u64> = 848..912;
 /// `struct user` のバイト数。
 const USER_BYTES: u64 = 928;
 /// 追う側が替えられるフラグ (CF・PF・AF・ZF・SF・TF・DF・OF・NT・RF・AC)。
@@ -137,6 +140,12 @@ impl State {
     }
 }
 
+/// #DB の例外を `code` の原因で記録して、その停止を返す。
+pub(super) const fn trapped(cpu: &Cpu, exception: &mut Exception, code: u32) -> Halted {
+    *exception = Exception { trap: 1, error: 0, code, at: cpu.rip, faulting: cpu.flags.any(Flags::RF), ..*exception };
+    Halted::Failed(Signal::TRAP)
+}
+
 impl Debuggee for State {
     fn call(&self) -> Option<Request> {
         (self.original != NO_CALL).then(|| Request {
@@ -171,7 +180,7 @@ impl Debuggee for State {
     fn user_field(&self, offset: u64) -> UserField {
         if offset < REGISTER_BYTES {
             UserField::Register
-        } else if DEBUG_REGISTERS.contains(&offset) {
+        } else if Layout::X64.debug_register(offset).is_some() {
             UserField::Debug
         } else if offset < USER_BYTES {
             UserField::ReadOnly
@@ -187,14 +196,14 @@ impl Debuggee for State {
     fn image(&self, set: Regset) -> Option<Vec<u8>> {
         match set {
             Regset::Float | Regset::Extended => Some(context::saved(&self.cpu, true).to_vec()),
-            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Unmeasured => None,
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Breakpoints | Regset::Watchpoints | Regset::Unmeasured => None,
         }
     }
 
     fn set_image(&mut self, set: Regset, bytes: &[u8]) -> Option<Result<(), Errno>> {
         match set {
             Regset::Float | Regset::Extended => Some(if self.set_extended(bytes) { Ok(()) } else { Err(Errno::Invalid) }),
-            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Unmeasured => None,
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Breakpoints | Regset::Watchpoints | Regset::Unmeasured => None,
         }
     }
 
@@ -257,6 +266,14 @@ impl Debuggee for State {
     }
 
     fn signalling(&mut self) {}
+
+    fn hardware(&mut self) -> Option<&mut Hardware> {
+        Some(&mut self.hardware)
+    }
+
+    fn forget_hardware(&mut self) {
+        self.hardware = Hardware::default();
+    }
 
     fn stepped_call(&mut self, thread: u32, user: Global) -> Cause {
         Cause::Trapped { code: AFTER_CALL, process: thread, user }

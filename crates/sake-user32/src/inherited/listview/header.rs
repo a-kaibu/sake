@@ -20,12 +20,16 @@ use super::{API, notify_from_header, state::state_of, then};
 use super::Inherited;
 use sake::win::kernel32::codepage;
 use sake_gdi32::Hgdi;
+use sake_user32_core::listview::cut;
 use sake_user32_core::listview::face;
+use sake_user32_core::listview::rows::Column;
 use crate::seq::{Effect, Param, Send, Step};
 use sake_user32_core::listview::layout;
 use crate::User;
 use crate::cases::User32Case;
 use crate::control::SystemClass;
+use sake_gdi32::surface::Area;
+use sake_user32_core::invalidate::Change;
 use crate::dialog::{Shape, insert};
 use crate::seq;
 use crate::{Family, Role};
@@ -59,21 +63,32 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<(), End>
     Ok(())
 }
 
+/// HDM_GETITEMCOUNT。
+const HDM_GETITEMCOUNT: u32 = 0x1200;
+
 /// SysHeader32 の手続き (sakeuser32.dll の HeaderProc)。
 ///
 /// # 契約
-/// - 拒む: 描画と壊すときとマウスの位置の問いのほかのメッセージは `UnmeasuredControlMessage`
+/// - 拒む: 描画と壊すときと項目の数とマウスの位置の問いのほかのメッセージは `UnmeasuredControlMessage`
 /// - 後: WM_PAINT は [`paint`]、他は DefWindowProcA と同じ @test(sake::guests dlglist::the_default_host_matches_windows)
 pub(crate) fn header_proc(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match args.1.0 {
         crate::retrieve::WM_PAINT if args.2.0 == 0 => paint(ctx, args.0),
         crate::input::WM_MOUSEMOVE => Ok(Reply::Return(0)),
         layout::HDM_LAYOUT => placing::laid(ctx, args.0, args.3.0),
+        HDM_GETITEMCOUNT => counted(ctx, args.0),
         // 見出しは消去を自分の描画で済ませて TRUE (guest/listgrow.golden)。
         crate::defproc::WM_ERASEBKGND => Ok(Reply::Return(TRUE)),
         crate::api::WM_NCCALCSIZE | crate::api::WM_MOVE | crate::api::WM_SIZE | crate::defproc::WM_NCPAINT | crate::retrieve::WM_NCHITTEST | crate::retrieve::WM_SETCURSOR | crate::api::WM_DESTROY | crate::api::WM_NCDESTROY | crate::input::WM_WINDOWPOSCHANGING | crate::input::WM_WINDOWPOSCHANGED => super::fallback(ctx, args),
         _ => Err(unsupported("HeaderProc", User32Case::UnmeasuredControlMessage)),
     }
+}
+
+/// 見出しの HDM_GETITEMCOUNT: 一覧の列の数。
+fn counted(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Reply, End> {
+    let list = ctx.dll().parent_of(header).ok_or(sake::win::state("見出しの一覧が無い"))?;
+    let count = state_of(ctx.dll_mut(), list)?.columns.len();
+    u32::try_from(count).map(Reply::Return).map_err(|_| sake::win::state("列の数が 32 ビットを超えた"))
 }
 
 /// 見出しを一覧のクライアントの上の端に、一覧のフォントの高さで置いて見せる形にする。見出しを置かない一覧は何もしない。
@@ -98,6 +113,23 @@ pub(super) fn lay_out(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<(), End
     window.style = face::laid_style(window.style);
     state_of(ctx.dll_mut(), list)?.header = height;
     Ok(())
+}
+
+/// 列を足すか消した後: 見出しを置き直し、置いた見出しの全体を描き直させる。
+///
+/// # 契約
+/// - 拒む: [`lay_out`] の拒むもの
+/// - 後: [`relaid`] して見出しのクライアントを更新の領域にする @test(sake::guests listcolumns::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 置き直した後で止まる
+pub(super) fn recolumned(ctx: &mut Ctx<'_, '_, User>, list: Hwnd) -> Result<(), End> {
+    relaid(ctx, list)?;
+    let head = Hwnd(state_of(ctx.dll_mut(), list)?.head);
+    if head.0 == 0 {
+        return Ok(());
+    }
+    let (width, height) = ctx.dll().window(head.0).ok_or(sake::win::state("見出しのウィンドウが無い"))?.client().size();
+    let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
+    crate::validate::change(ctx, head, &[whole], Change::Add { erase: true })
 }
 
 /// 列か項目を足すかフォントを替えた後: WS_VISIBLE の一覧は見出しを置き直す (他の一覧は見せるときに置く)。
@@ -142,6 +174,25 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Reply, End> {
     seq::run(ctx, thread, steps, seq::Done::Value(0))
 }
 
+/// 列 `column` の見出しに描くバイトとその幅と、列に入らずに省いたか。
+fn fitted(ctx: &mut Ctx<'_, '_, User>, list: Hwnd, column: &Column) -> Result<(Vec<u8>, u32, bool), End> {
+    let (bytes, extent) = headed(ctx, list, &column.text)?;
+    let room = face::heading_room(column.width);
+    if i64::from(extent) <= room {
+        return Ok((bytes, extent, false));
+    }
+    let units = cut::cut(&column.text, room, |start| Ok::<i64, End>(i64::from(headed(ctx, list, start)?.1)))?;
+    let (bytes, extent) = headed(ctx, list, &units)?;
+    Ok((bytes, extent, true))
+}
+
+/// `units` の ANSI のバイトと、一覧のフォントでの幅。
+fn headed(ctx: &mut Ctx<'_, '_, User>, list: Hwnd, units: &[u16]) -> Result<(Vec<u8>, u32), End> {
+    let bytes = codepage::ansi(units, ctx.core().code_page).ok_or(unsupported("HeaderProc", User32Case::UnmeasuredControlFace))?;
+    let (width, _) = measure(ctx, list, &bytes)?;
+    Ok((bytes, width.unsigned_abs()))
+}
+
 /// 列ごとの面と文字を描き、更新の領域を空にする。
 ///
 /// # 契約
@@ -152,16 +203,13 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, header: Hwnd) -> Result<Vec<Step
     let refused = || unsupported("HeaderProc", User32Case::UnmeasuredControlFace);
     let list = ctx.dll().parent_of(header).ok_or(sake::win::state("見出しの一覧が無い"))?;
     let columns = state_of(ctx.dll_mut(), list)?.columns.clone();
-    let code_page = ctx.core().code_page;
     let mut texts = Vec::new();
     for column in &columns {
-        let text = codepage::ansi(&column.text, code_page).ok_or_else(refused)?;
-        let (extent, _) = measure(ctx, list, &text)?;
-        texts.push((text, extent.unsigned_abs()));
+        texts.push(fitted(ctx, list, column)?);
     }
     let mut headings = Vec::new();
-    for (column, (text, extent)) in columns.iter().zip(&texts) {
-        headings.push(face::Heading { width: column.width, format: column.format, text, extent: *extent });
+    for (column, (text, extent, cut)) in columns.iter().zip(&texts) {
+        headings.push(face::Heading { width: column.width, format: column.format, text, extent: *extent, cut: *cut });
     }
     let (_, text_height) = measure(ctx, list, &[])?;
     let size = ctx.dll().window(header.0).ok_or(sake::win::state("見出しのウィンドウが無い"))?.client().size();

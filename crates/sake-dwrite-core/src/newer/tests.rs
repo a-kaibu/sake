@@ -4,6 +4,7 @@ use sake_winapi::args::{ComObject, Number};
 use sake_winapi::guest::Va;
 
 use super::calls::*;
+use super::coverage::*;
 use super::glyphs::*;
 use sake_winapi::args::{Bool32, DataLength};
 use super::*;
@@ -11,13 +12,13 @@ use crate::collections::tests::every_font;
 use crate::faces::calls::tests::{Held, OUT, glyphs, memory, read};
 
 /// 機械のフォント `name` のファイル。
-fn file(name: &str) -> FontFile {
+pub(crate) fn file(name: &str) -> FontFile {
     let bytes = sake_testkit::machine_font(name).unwrap();
     FontFile { machine: Some(name.to_owned()), ..FontFile::parse(&bytes).unwrap() }
 }
 
 /// ファイル `name` の書体に、模倣 `added` を足して持つ表。
-fn showing(name: &str, added: u32) -> Held {
+pub(crate) fn showing(name: &str, added: u32) -> Held {
     let row = every_font().into_iter().find(|row| row.simulations == 0 && row.path.to_ascii_lowercase().ends_with(name)).unwrap();
     Held(Look { row, added })
 }
@@ -134,4 +135,93 @@ fn the_fixed_pitch_and_the_panose_agree() {
         }
     }
     assert!(seen > 20);
+}
+
+/// 範囲の数は全て、書くのは上限まで。書き出し先が無くて上限があれば E_INVALIDARG。
+#[test]
+fn ranges_answer_up_to_the_limit() {
+    let (table, files) = (showing("verdana.ttf", 0), vec![file("verdana.ttf")]);
+    let mut memory = memory();
+    let mut asked = |max, out| get_unicode_ranges(glyphs(&table, &files, &mut memory), (ComObject(3), DataLength(max), Va::new(out), Va::new(OUT))).unwrap();
+    assert_eq!(asked(0, 0), Answer::new(0x8007_007A));
+    assert_eq!(asked(1, OUT + 4), Answer::new(0x8007_007A));
+    assert_eq!(read(&memory, OUT, 16), [106, 0, 0, 0, 0x20, 0, 0, 0, 0x7E, 0, 0, 0, 0xAA, 0xAA, 0xAA, 0xAA]);
+    assert_eq!(get_unicode_ranges(glyphs(&table, &files, &mut memory), (ComObject(5), DataLength(5), Va::new(0), Va::new(OUT))), Ok(Answer::new(0x8007_0057)));
+    assert_eq!(read(&memory, OUT, 4), [0; 4]);
+}
+
+/// 斜体の模倣のキャレットは、em と em の 87/256 の傾き。
+#[test]
+fn the_caret_leans_with_the_slant() {
+    let files = vec![file("verdana.ttf")];
+    for (added, expected) in [(0, [1, 0, 0, 0, 0, 0]), (2, [0, 8, 0xB8, 2, 0, 0])] {
+        let table = showing("verdana.ttf", added);
+        let mut memory = memory();
+        assert_eq!(get_caret_metrics(glyphs(&table, &files, &mut memory), (ComObject(3), Va::new(OUT))), Ok(Answer::new(0)));
+        assert_eq!(read(&memory, OUT, 6), expected);
+    }
+}
+
+/// MS Gothic は縦の字形を持つ。機械の書体に色の表は無い。
+#[test]
+fn colors_and_vertical_forms_come_from_the_tables() {
+    let (table, files) = (showing("msgothic.ttc", 0), vec![file("msgothic.ttc")]);
+    let mut memory = memory();
+    let this = (ComObject(3),);
+    assert_eq!(has_vertical_glyph_variants(glyphs(&table, &files, &mut memory), this), Ok(Answer::new(1)));
+    for method in [is_color_font, get_color_palette_count, get_palette_entry_count] {
+        assert_eq!(method(glyphs(&table, &files, &mut memory), this), Ok(Answer::new(0)));
+    }
+}
+
+/// 機械の書体は手元にある。文字は書体に全てあるときだけ。
+#[test]
+fn machine_fonts_are_local() {
+    let (table, files) = (showing("verdana.ttf", 0), vec![file("verdana.ttf")]);
+    let mut memory = memory();
+    assert_eq!(get_locality(glyphs(&table, &files, &mut memory), (ComObject(5),)), Ok(Answer::new(2)));
+    assert_eq!(is_glyph_local(glyphs(&table, &files, &mut memory), (ComObject(3), Number(0xFFFF))), Ok(Answer::new(1)));
+    for (at, byte) in (OUT + 0x80..).zip([0x41_u32, 0x6F22, 0x11_0000].into_iter().flat_map(u32::to_le_bytes)) {
+        memory.insert(at, byte);
+    }
+    let asked = |count, items| (ComObject(3), Va::new(items), DataLength(count), Bool32(0), Va::new(OUT));
+    for (count, items, hr, local) in [(0, 0, 0, 1), (1, OUT + 0x80, 0, 1), (3, OUT + 0x80, 0, 0), (3, 0, 0x8007_0057, 0)] {
+        assert_eq!(are_characters_local(glyphs(&table, &files, &mut memory), asked(count, items)), Ok(Answer::new(hr)));
+        assert_eq!(read(&memory, OUT, 4), [local, 0, 0, 0]);
+    }
+    assert_eq!(are_glyphs_local(glyphs(&table, &files, &mut memory), asked(3, OUT + 0x80)), Ok(Answer::new(0)));
+    assert_eq!(read(&memory, OUT, 4), [1, 0, 0, 0]);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    /// 範囲の書き出しは上限と全体の少ないほうで、上限が足りないときだけ E_NOT_SUFFICIENT_BUFFER。
+    #[test]
+    fn the_written_ranges_stop_at_the_limit(max in 0_u32..130) {
+        let (table, files) = (showing("verdana.ttf", 0), vec![file("verdana.ttf")]);
+        let mut memory: sake_ordered::BTreeMap<u32, u8> = (OUT..OUT + 0x800).map(|at| (at, 0xAA)).collect();
+        let asked = (ComObject(3), DataLength(max), Va::new(OUT + 4), Va::new(OUT));
+        let hr = if max < 106 { 0x8007_007A } else { 0 };
+        prop_assert_eq!(get_unicode_ranges(glyphs(&table, &files, &mut memory), asked), Ok(Answer::new(hr)));
+        let written = max.min(106);
+        prop_assert_eq!(memory.get(&(OUT.wrapping_add(4).wrapping_add(written.wrapping_mul(8)))).copied(), Some(0xAA));
+        prop_assert_eq!(written == 0, memory.get(&OUT.wrapping_add(4)) == Some(&0xAA));
+    }
+
+    /// 文字もグリフも、手元にあるかは書体の対応のとおり。
+    #[test]
+    fn local_answers_follow_the_mapping(points in proptest::collection::vec(0_u32..0x2000, 0..6)) {
+        let (table, files) = (showing("verdana.ttf", 0), vec![file("verdana.ttf")]);
+        let mut memory = memory();
+        for (at, byte) in (OUT + 0x80..).zip(points.iter().flat_map(|point| point.to_le_bytes())) {
+            memory.insert(at, byte);
+        }
+        let asked = (ComObject(3), Va::new(OUT + 0x80), DataLength(u32::try_from(points.len()).unwrap()), Bool32(0), Va::new(OUT));
+        let all = points.iter().all(|&point| files[0].glyph(0, point).unwrap() != 0);
+        prop_assert_eq!(are_characters_local(glyphs(&table, &files, &mut memory), asked), Ok(Answer::new(0)));
+        prop_assert_eq!(read(&memory, OUT, 4), vec![u8::from(all), 0, 0, 0]);
+        prop_assert_eq!(are_glyphs_local(glyphs(&table, &files, &mut memory), asked), Ok(Answer::new(0)));
+        prop_assert_eq!(read(&memory, OUT, 4), vec![1, 0, 0, 0]);
+    }
 }

@@ -196,7 +196,7 @@ impl Lighting {
     /// 点 `spot` の、材質 `material` の色の番号。
     ///
     /// # 契約
-    /// - 後: 環境光の番号から、拡散光の強さで拡散光の番号へ、鏡面光の強さで鏡面光の番号へ動かした番号。鏡面光の番号を
+    /// - 後: 環境光の番号へ、拡散光の強さで拡散光の番号へ動かす分、鏡面光の強さで鏡面光の番号へ動かす分の順に足した番号。鏡面光の番号を
     ///   超えない @test(indexes_move_between_the_material_indexes) @test(sake::guests gldraw::the_default_host_matches_windows)
     #[must_use]
     pub(crate) fn shade_index(&self, enables: Enables, material: &Material, spot: &Spot) -> f32 {
@@ -208,7 +208,7 @@ impl Lighting {
             }
         }
         let ([ambient, diffuse, specular], shone) = (material.indexes, shone.min(1.0));
-        ((ambient + shone * (specular - ambient)) + (1.0 - shone) * (diffused * (diffuse - ambient))).min(specular)
+        ((ambient + (1.0 - shone) * (diffused * (diffuse - ambient))) + shone * (specular - ambient)).min(specular)
     }
 }
 

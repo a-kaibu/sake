@@ -1800,3 +1800,33 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - DFC_BUTTON の DFCS_BUTTONRADIO は、チェックボックスと同じ正方形に描く。TRUE を返し、最後のエラーは 0。
 - 丸い縁の色はチェックボックスの箱と同じ層 (3DSHADOW・3DDKSHADOW・3DLIGHT・3DHILIGHT、FLAT と MONO は全て WINDOWFRAME)。中は COLOR_WINDOW (PUSHED と INACTIVE は 3DFACE)、印は COLOR_WINDOWTEXT (INACTIVE は 3DSHADOW)。
 - 形は一辺ごとに違う (1 から 19 を測った)。小さい一辺では正方形の左上の一画素外にも塗る。
+
+## DrawFrameControl のメニューの印 (guest/drawmenu.golden、CI の Windows)
+
+- DFC_MENU の DFCS_MENUARROW・MENUCHECK・MENUBULLET・MENUARROWRIGHT は、矩形を白で塗り、黒で印を置く。システムの色 9 色を替えても、DC の文字と背景の色を替えても、白と黒のまま。TRUE を返し、最後のエラーは 0。幅か高さが 0 以下なら何も描かず FALSE で、最後のエラーは変えない。
+- 状態の旗 (INACTIVE・PUSHED・CHECKED・HOT・ADJUSTRECT・FLAT・MONO) は一つずつ試してどれも絵を変えず、ADJUSTRECT でも矩形は変わらない。旗を二つ以上組んだものは扱わない。
+- 形は短い辺ごとに違う。置く正方形の上端は (高さ - 短い辺) / 2 下、左端は (幅 - 短い辺) / 2 右 (切り捨て) で、短い辺が 12 未満かつ幅が 12 以上なら 1 画素左。一辺 1 と 2 では矩形の外にも黒を置く。
+- 測ったのは幅と高さが 22 まで。それより大きい矩形は扱わない。
+
+## DrawFrameControl のキャプションのボタン (guest/drawcaption.golden、CI の Windows)
+
+- DFC_CAPTION の閉じる・最小化・最大化・元に戻す・ヘルプは、押しボタン (DFCS_BUTTONPUSH) と同じ面を塗ってから COLOR_BTNTEXT で記号を置く。TRUE を返し、最後のエラーは 0。
+- 状態の旗は押しボタンと同じ面になる。記号は、PUSHED で右下へ 1 画素、INACTIVE は 3DHILIGHT を右下に 3DSHADOW を元の位置に、HOT は COLOR_HOTLIGHT (スクロールの矢印と同じ)。CHECKED は記号をずらさない。
+- 記号は短い辺ごとに違う絵を、矩形の中ほどの正方形 (端数は切り捨て) に置く。短い辺が 5 未満なら無い。1x1 の閉じるボタンだけは FALSE でも最後のエラーが 0 になる。
+- 測ったのは幅と高さが 22 まで。それより大きい矩形は扱わない。
+
+## タッチ・ジェスチャー・ペン・画面の回転 (guest/touchask.golden)
+
+触れる装置もペンも傾きの検出器も無い Windows で測った。
+
+- 入力とジェスチャーのハンドルは一つも無い。CloseTouchInputHandle・CloseGestureInfoHandle は NULL だと最後のエラーを変えずに FALSE、他は ERROR_INVALID_HANDLE。GetTouchInputInfo は大きさが 40 でないか数が 0 か入れ物が NULL なら ERROR_INVALID_PARAMETER、GetGestureInfo は NULL か大きさの欄が 48 でなければ同じで、他は ERROR_INVALID_HANDLE。
+- SetGestureConfig はウィンドウを最初に確かめる (デスクトップも ERROR_INVALID_WINDOW_HANDLE)。大きさ 12・数 1 以上・番地ありで、番号は 0〜7。書ける旗は 0・3・5〜7 が 0x1、4 が 0x1F、1・2 は無し。受けると止めるの両方に同じ旗は書けず、「全て」(0) は旗が要る。二つ以上並べるときは番号が重ならず、0 を含まない。
+- 番号のポインターは一つも無く、ほとんどの GetPointer* は ERROR_INVALID_PARAMETER。GetPointerTouchpadInfo と History は ERROR_NOT_SUPPORTED、SkipPointerFrameMessages は番号 0 以外が ERROR_ACCESS_DENIED。GetPointerDeviceProperties は数の受け取り先と装置があれば ERROR_INVALID_HANDLE。
+- GetPointerDeviceRects は INVALID_HANDLE_VALUE と二つの入れ物だけ成功し、主な画面の HIMETRIC (96 DPI、切り捨て) と画素の長方形を書く。
+- 回転の好みは 0〜15 を覚えて読み返せる (初めは 0)。GetAutoRotationState は AR_NOSENSOR (0x10)。
+
+## 形式名と配列名の W 版、NotifyWinEvent (guest/appask.golden)
+
+- GetClipboardFormatNameW は大きさを字で数え、終端を含めて収まるだけ写して書いた字の数を返す。0 と 1 は ERROR_INSUFFICIENT_BUFFER、負は ERROR_NOACCESS。定義済みと 0xC000 未満の番号は ERROR_INVALID_PARAMETER、登録の無い番号は ERROR_INVALID_HANDLE。
+- GetKeyboardLayoutNameW は "00000409" を書く。
+- NotifyWinEvent はウィンドウが無くても最後のエラーを変えない。sake には SetWinEventHook が無いので、知らせを受ける相手はいない。SetWinEventHook を足すときは、ここで知らせを届ける。

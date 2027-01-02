@@ -3,7 +3,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Access, Kind, Shown, Status, Device};
+use sake_files::{Access, Kind, Shown, Status, Device, Opened};
 use sake_guestmem::region::Region;
 
 use sake_linux_core::interface;
@@ -147,20 +147,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Ok(0)
             }
             // F_GETFL。
-            3 => {
-                let access = match opened.access {
-                    Access::Read | Access::Path => 0,
-                    Access::Write => 1,
-                    Access::ReadWrite => 2,
-                };
-                let mut flags = 0;
-                for (bits, one) in STATUS {
-                    if opened.status.has(one) {
-                        flags |= bits;
-                    }
-                }
-                Ok(self.abi.open_flags(access | flags | opened.kept).into())
-            }
+            3 => Ok(status_word(self.abi, opened).into()),
             // F_SETFL。
             4 => {
                 let value = self.abi.open_flags(value);
@@ -168,8 +155,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Shown::Node(stat) => (false, stat.owner.user != self.identity().user.number()),
                     Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } | Shown::Anonymous | Shown::Ring { .. } => (true, false),
                 };
-                let outside = matches!(self.disk.port(fd.cast_unsigned()).map_err(failure)?, Some(Port::Input | Port::Output(_)));
-                let strange = value & DIRECT != 0 || (pipe && value & ASYNC != 0) || (outside && value & (NONBLOCK | NOATIME) != 0);
+                // (ホストへの出力は待たせないので、待たない印を付けても書き込みは変わらない。入力には、届いていないことがある)
+                let input = matches!(self.disk.port(fd.cast_unsigned()).map_err(failure)?, Some(Port::Input));
+                let strange = value & DIRECT != 0 || (pipe && value & ASYNC != 0) || (input && value & (NONBLOCK | NOATIME) != 0);
                 if strange {
                     return Err(Failure::Unsupported(Case::OpenFlags));
                 }
@@ -191,4 +179,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             _ => Err(Errno::Invalid.into()),
         }
     }
+}
+
+/// `F_GETFL` の答え。開いた向きと状態の旗と、覚えた旗を、`abi` の値で。
+pub(crate) fn status_word(abi: Abi, opened: Opened) -> u32 {
+    let access = match opened.access {
+        Access::Read | Access::Path => 0,
+        Access::Write => 1,
+        Access::ReadWrite => 2,
+    };
+    let mut flags = 0;
+    for (bits, one) in STATUS {
+        if opened.status.has(one) {
+            flags |= bits;
+        }
+    }
+    abi.open_flags(access | flags | opened.kept)
 }

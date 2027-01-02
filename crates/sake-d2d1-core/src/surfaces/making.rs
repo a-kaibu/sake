@@ -9,7 +9,7 @@ use sake_winapi::step::Operation;
 use super::*;
 use crate::bitmaps::fill_rows;
 use crate::drawing::{given, words};
-use crate::surface::{Asked, Surface, TARGET, judge, plain_format};
+use crate::surface::{READBACK, Asked, Surface, TARGET, judge, plain_format};
 
 /// 描けると測った、面のビットマップの形式。
 const DRAWN: Format = Format { code: BGRA, alpha: PREMULTIPLIED };
@@ -103,7 +103,18 @@ fn plain(surfacing: &mut Surfacing<'_>, this: u32, Wish { format, dots, pixels, 
     if from.get() != 0 {
         fill_rows(&mut surfacing.guest, &mut image, Area::whole(pixels.into()), (from, pitch))?;
     }
-    Ok(Step::Ask(Wanting::Plain { maker: this, image, dots }, Surfaced::Writing { out }))
+    Ok(Step::Ask(Wanting::Plain { maker: this, image, dots, options: 0 }, Surfaced::Writing { out }))
+}
+
+/// CPU で読むビットマップ。面は持たない。元の画素の無い BGRA の掛けた値を測った (guest/d2dmap.golden)。
+fn readback(this: u32, Wish { format, dots, pixels, from, .. }: Wish, out: u32) -> Stepped {
+    let Requested { code, alpha } = format;
+    let measured = from.get() == 0 && (Format { code, alpha }) == DRAWN && pixels.iter().all(|side| (1..=LARGEST).contains(side));
+    let (Some(dots), true) = (form::dots(dots.map(Real::from_bits), [DPI; 2]), measured) else {
+        return Err(refused(D2d1Case::UnmeasuredOwnBitmap));
+    };
+    let image = Image::new(pixels, DRAWN).ok_or_else(|| refused(D2d1Case::HugeImage))?;
+    Ok(Step::Ask(Wanting::Plain { maker: this, image, dots, options: READBACK }, Surfaced::Writing { out }))
 }
 
 /// ID2D1DeviceContext::CreateBitmap1: 装置の元の Direct3D 11 の装置に、ビットマップの持つ面を作る。
@@ -116,8 +127,8 @@ impl Operation for CreateOwnBitmap {
     type Next = Surfaced;
 
     /// # 契約
-    /// - 拒む: 描画先でないか、NULL の記述か出力先か、色の文脈、TARGET の面で測っていない記述か元の画素のあるものか装置の元の無い装置
-    /// - 後: 単独で作れない選択肢は E_INVALIDARG で NULL を書く。選択肢が無ければ面を持たないビットマップを頼み、形式の誤りは WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。TARGET なら中身が 0 の面を作る頼み @test(sake_d2d1_core::surfaces::tests::an_own_bitmap_is_measured_only_as_a_target) @test(sake::guests d2dmake1::the_default_host_matches_windows)
+    /// - 拒む: 描画先でないか、NULL の記述か出力先か、色の文脈、TARGET の面で測っていない記述か装置の元の無い装置
+    /// - 後: 単独で作れない選択肢は E_INVALIDARG で NULL を書く。CPU で読む選択肢は面を持たないビットマップを頼む。選択肢が無ければ面を持たないビットマップを頼み、形式の誤りは WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。TARGET なら元の画素か 0 の面を作る頼みで、元の画素の一行が 0 バイトなら E_INVALIDARG @test(sake_d2d1_core::surfaces::tests::an_own_bitmap_is_measured_only_as_a_target) @test(sake::guests d2dmake1::the_default_host_matches_windows) @test(sake::guests d2dseed::the_default_host_matches_windows)
     fn start(mut surfacing: Surfacing<'_>, (this, width, height, from, pitch, properties, out): Self::Args) -> Stepped {
         target(&mut surfacing, this.0)?;
         given(&[properties, out])?;
@@ -130,8 +141,16 @@ impl Operation for CreateOwnBitmap {
             let wish = Wish { format: Requested { code, alpha }, dots: [across, down], pixels, from, pitch: pitch.0 };
             return plain(&mut surfacing, this.0, wish, out.get());
         }
+        if colors == 0 && options == READBACK {
+            let wish = Wish { format: Requested { code, alpha }, dots: [across, down], pixels, from, pitch: pitch.0 };
+            return readback(this.0, wish, out.get());
+        }
         let source = source_of(&mut surfacing, this.0)?;
-        let measured = from.get() == 0 && colors == 0 && options == TARGET && (Format { code, alpha }) == DRAWN && pixels.iter().all(|side| (1..=LARGEST).contains(side));
+        // 元の画素があって一行のバイト数が 0 なら E_INVALIDARG (guest/d2dseed.golden)。
+        if from.get() != 0 && pitch.0 == 0 && colors == 0 && options == TARGET {
+            return turned_down(&mut surfacing, out.get(), Refused::Argument);
+        }
+        let measured = colors == 0 && options == TARGET && (Format { code, alpha }) == DRAWN && pixels.iter().all(|side| (1..=LARGEST).contains(side));
         let (Some(source), true) = (source, measured) else {
             return Err(refused(D2d1Case::UnmeasuredOwnBitmap));
         };
@@ -139,7 +158,14 @@ impl Operation for CreateOwnBitmap {
             return Err(refused(D2d1Case::UnmeasuredOwnBitmap));
         };
         let next = Surfaced::Owning { this: this.0, dots: dots.map(Real::bits), pixels, out: out.get() };
-        Ok(Step::Ask(Wanting::Own { source, pixels, format: code }, next))
+        let seed = if from.get() == 0 {
+            None
+        } else {
+            let mut image = Image::new(pixels, DRAWN).ok_or_else(|| refused(D2d1Case::HugeImage))?;
+            fill_rows(&mut surfacing.guest, &mut image, Area::whole(pixels.into()), (from, pitch.0))?;
+            Some(image)
+        };
+        Ok(Step::Ask(Wanting::Own { source, pixels, format: code, seed }, next))
     }
 
     /// # 契約

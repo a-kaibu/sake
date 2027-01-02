@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use crate::placed::tests::{OWNER, files};
-use crate::{Hosted, Path};
+use crate::{Hosted, Path, Stamp};
 
 fn succeeded<T>(answer: crate::Answer<T>) -> Result<T, TestCaseError> {
     answer.map_err(|failure| TestCaseError::fail(format!("{failure:?}")))
@@ -12,10 +12,10 @@ proptest! {
     #[test]
     fn no_name_leaves_the_root(steps in prop::collection::vec(prop_oneof![Just(".."), Just("."), Just("in"), Just("out"), Just("")], 0..8), absolute in any::<bool>(), allowed in any::<bool>()) {
         let mut files = files();
-        succeeded(files.host_put(b"/jail/in", OWNER, Hosted::Folder))?;
-        succeeded(files.host_put(b"/jail/in/here", OWNER, Hosted::Program(b"in")))?;
-        succeeded(files.host_put(b"/jail/out", OWNER, Hosted::Link(b"../../secret")))?;
-        succeeded(files.host_put(b"/secret", OWNER, Hosted::Program(b"outside")))?;
+        succeeded(files.host_put(b"/jail/in", OWNER, Hosted::Folder(Stamp::Now)))?;
+        succeeded(files.host_put(b"/jail/in/here", OWNER, Hosted::Program(b"in", Stamp::Now)))?;
+        succeeded(files.host_put(b"/jail/out", OWNER, Hosted::Link(b"../../secret", Stamp::Now)))?;
+        succeeded(files.host_put(b"/secret", OWNER, Hosted::Program(b"outside", Stamp::Now)))?;
         succeeded(files.enter(Path::here(b"/jail")))?;
         let changed = files.change_root(Path::here(b"/jail"), allowed);
         prop_assert_eq!((changed.is_ok(), files.rooted()), (allowed, allowed));

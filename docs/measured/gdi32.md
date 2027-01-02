@@ -844,3 +844,15 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 定めの無い番号のレコード、無い番号の選択と削除、表に空きの無いオブジェクトの作成、戻す先の無い `RestoreDC` は何もせずに続ける。
 - 再生の前に積んだ状態を戻した後は、次のレコードを行わず FALSE。そのレコードが終わりなら TRUE。
 - 再生の後は、始めに選んでいたペンとブラシに戻る。写像、色、ROP2、背景の形などはレコードが置いたまま残り、`SaveDC` は積んだまま残る。
+
+## 太い PS_INSIDEFRAME の丸い図形 (guest/insideell・insideround・insidepie・insidechord・insidearc.golden、CI の Windows、2026-12-31)
+- Ellipse・RoundRect・Pie・Chord・Arc の中心線の両端は、画素の箱 [l,r)×[t,b) の端から装置のペンの直径の半分だけ内 (28.4 で 16l+8w … 16r-8w)。塗り方は実線の幾何ペンと同じ。角の丸さと弧の端の角度は元の矩形のまま。
+- 伸縮する写像では、直径は画素に丸める前の値 (太さ 3 を 3/2 倍にすると 4.5 画素)。先の画素の形は丸めた太さのまま。
+- 箱がペンより小さいと、Windows はペンより細い形を描く (8 の太さで幅 7 の箱は幅 6 画素、2 の太さで 1×30 の箱は 1 画素)。形の規則は分かっていないので sake は断る (`InsideFrameShape`)。
+- 直径が縦横で違う写像 (横と縦の倍率が違う) と、直径が 1/16 画素の奇数になる写像では、半分だけ寄せた形が実機と合わないので断る (`InsideFrameShape`)。
+- ArcTo と AngleArc は、現在の位置を測っていないので断る。
+
+## バイト列の拡張メタファイル (guest/emfbytes.golden、CI の Windows、2027-01-02)
+- SetEnhMetaFileBits は、見出しの言う長さ (nBytes) が渡した長さ以下なら先頭 nBytes を持つ。足りなければ ERROR_INVALID_DATA。種類か署名が違えば 0 で、最後のエラーは変えない。NULL の番地は例外になる。
+- GetEnhMetaFileDescriptionW は終わりの NUL を足さずに入るだけ写す。A は入れ物が 0 なら全部の長さ、短ければ入るだけ書いて ERROR_INSUFFICIENT_BUFFER で GDI_ERROR。
+- GetEnhMetaFilePaletteEntries は終わりの記録の色を写す。メタファイルでないハンドルや別の形のハンドルには ERROR_INVALID_HANDLE (説明とパレットは GDI_ERROR、写しは 0)。

@@ -1,0 +1,405 @@
+class=0x00000001
+now.start context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.none_at_start=0x00000000 error=0x00000006
+now.none_at_start context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+create.null=0x00000000 error=0x00000006
+create.not_dc=0x00000000 error=0x00000006
+create.no_format=0x00000000 error=0x000007d0
+create.dib_no_format=0x00000000 error=0x000007d0
+pf.describe.before=0x00000024 error=0x00000057
+pf.describe_past.before=0x00000000 error=0x00000057
+pf.describe_null.before=0x00000024 error=0x00001234
+pf.choose.before=0x00000001 error=0x00001234
+pf.get.before=0x00000000 error=0x000007d0
+pf.describe.null=0x00000000 error=0x00000006
+pf.describe_past.null=0x00000000 error=0x00000006
+pf.describe_null.null=0x00000000 error=0x00000006
+pf.choose.null=0x00000000 error=0x00000006
+pf.get.null=0x00000000 error=0x000007d0
+plane 0xffffffff
+layer.describe.before=0x00000000 error=0x00000057
+layer.describe_past.before=0x00000000 error=0x00000057
+palette.get.before=0x00000000 error=0x00001234
+palette.set.before=0x00000000 error=0x00001234
+palette.realize.before=0x00000000 error=0x00001234
+layer.create.before=0x00000000 error=0x000007d0
+plane 0x00000000
+layer.describe.before=0x00000000 error=0x00001234
+layer.describe_past.before=0x00000000 error=0x00000057
+palette.get.before=0x00000000 error=0x00001234
+palette.set.before=0x00000000 error=0x00001234
+palette.realize.before=0x00000000 error=0x00001234
+layer.create.before=0x00000000 error=0x000007d0
+plane 0x00000001
+layer.describe.before=0x00000000 error=0x00000057
+layer.describe_past.before=0x00000000 error=0x00000057
+palette.get.before=0x00000000 error=0x00001234
+palette.set.before=0x00000000 error=0x00001234
+palette.realize.before=0x00000000 error=0x00001234
+layer.create.before=0x00000000 error=0x000007d0
+plane 0x0000000f
+layer.describe.before=0x00000000 error=0x00000057
+layer.describe_past.before=0x00000000 error=0x00000057
+palette.get.before=0x00000000 error=0x00001234
+palette.set.before=0x00000000 error=0x00001234
+palette.realize.before=0x00000000 error=0x00001234
+layer.create.before=0x00000000 error=0x000007d0
+plane 0xffffffff
+layer.describe.null=0x00000000 error=0x00000006
+layer.describe_past.null=0x00000000 error=0x00000006
+palette.get.null=0x00000000 error=0x00001234
+palette.set.null=0x00000000 error=0x00001234
+palette.realize.null=0x00000000 error=0x00001234
+layer.create.null=0x00000000 error=0x00000006
+plane 0x00000000
+layer.describe.null=0x00000000 error=0x00000006
+layer.describe_past.null=0x00000000 error=0x00000006
+palette.get.null=0x00000000 error=0x00001234
+palette.set.null=0x00000000 error=0x00001234
+palette.realize.null=0x00000000 error=0x00001234
+layer.create.null=0x00000000 error=0x00000006
+plane 0x00000001
+layer.describe.null=0x00000000 error=0x00000006
+layer.describe_past.null=0x00000000 error=0x00000006
+palette.get.null=0x00000000 error=0x00001234
+palette.set.null=0x00000000 error=0x00001234
+palette.realize.null=0x00000000 error=0x00001234
+layer.create.null=0x00000000 error=0x00000006
+plane 0x0000000f
+layer.describe.null=0x00000000 error=0x00000006
+layer.describe_past.null=0x00000000 error=0x00000006
+palette.get.null=0x00000000 error=0x00001234
+palette.set.null=0x00000000 error=0x00001234
+palette.realize.null=0x00000000 error=0x00001234
+layer.create.null=0x00000000 error=0x00000006
+swap.buffers.before=0x00000000 error=0x00000006
+planes 0x00000000 swap.layer.before=0x00000000 error=0x00001234
+planes 0x00000001 swap.layer.before=0x00000000 error=0x00001234
+planes 0x00000002 swap.layer.before=0x00000000 error=0x00001234
+planes 0x00000003 swap.layer.before=0x00000000 error=0x00001234
+planes 0x00010000 swap.layer.before=0x00000000 error=0x00001234
+planes 0x00010001 swap.layer.before=0x00000000 error=0x00001234
+planes 0xffffffff swap.layer.before=0x00000000 error=0x00001234
+swap.buffers.null=0x00000000 error=0x00000006
+planes 0x00000000 swap.layer.null=0x00000000 error=0x00001234
+planes 0x00000001 swap.layer.null=0x00000000 error=0x00001234
+planes 0x00000002 swap.layer.null=0x00000000 error=0x00001234
+planes 0x00000003 swap.layer.null=0x00000000 error=0x00001234
+planes 0x00010000 swap.layer.null=0x00000000 error=0x00001234
+planes 0x00010001 swap.layer.null=0x00000000 error=0x00001234
+planes 0xffffffff swap.layer.null=0x00000000 error=0x00001234
+swap.buffers.dib_before=0x00000001 error=0x00001234
+planes 0x00000000 swap.layer.dib_before=0x00000000 error=0x00001234
+planes 0x00000001 swap.layer.dib_before=0x00000000 error=0x00001234
+planes 0x00000002 swap.layer.dib_before=0x00000000 error=0x00001234
+planes 0x00000003 swap.layer.dib_before=0x00000000 error=0x00001234
+planes 0x00010000 swap.layer.dib_before=0x00000000 error=0x00001234
+planes 0x00010001 swap.layer.dib_before=0x00000000 error=0x00001234
+planes 0xffffffff swap.layer.dib_before=0x00000000 error=0x00001234
+flags 0x00000000 swap.one.before=0x00000000 error=0x00001234
+flags 0x00000001 swap.one.before=0x00000000 error=0x00001234
+flags 0x00000002 swap.one.before=0x00000000 error=0x00001234
+flags 0x00000003 swap.one.before=0x00000000 error=0x00001234
+flags 0x00010000 swap.one.before=0x00000000 error=0x00001234
+flags 0xffffffff swap.one.before=0x00000000 error=0x00001234
+flags 0x00000000 swap.one.null=0x00000000 error=0x00000006
+flags 0x00000001 swap.one.null=0x00000000 error=0x00000006
+flags 0x00000002 swap.one.null=0x00000000 error=0x00000006
+flags 0x00000003 swap.one.null=0x00000000 error=0x00000006
+flags 0x00010000 swap.one.null=0x00000000 error=0x00000006
+flags 0xffffffff swap.one.null=0x00000000 error=0x00000006
+flags 0x00000000 swap.one.dib_before=0x00000001 error=0x00001234
+flags 0x00000001 swap.one.dib_before=0x00000001 error=0x00001234
+flags 0x00000002 swap.one.dib_before=0x00000001 error=0x00001234
+flags 0x00000003 swap.one.dib_before=0x00000001 error=0x00001234
+flags 0x00010000 swap.one.dib_before=0x00000001 error=0x00001234
+flags 0xffffffff swap.one.dib_before=0x00000001 error=0x00001234
+select.window=0x00000001 error=0x00001234
+select.other=0x00000001 error=0x00001234
+select.dib=0x00000001 error=0x00001234
+select.dib_other=0x00000001 error=0x00001234
+create.window=0x00000001 error=0x00001234
+create.window_second=0x00000001 error=0x00001234
+create.other=0x00000001 error=0x00001234
+create.dib=0x00000001 error=0x00001234
+create.dib_other=0x00000001 error=0x00001234
+different=0x00000001
+current.dc_only=0x00000001 error=0x00001234
+now.dc_only context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.context_only=0x00000000 error=0x00000006
+now.context_only context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.not_dc=0x00000000 error=0x00000006
+now.not_dc context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.not_context=0x00000000 error=0x00000006
+now.not_context context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.window=0x00000001 error=0x00001234
+now.window context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.window=0x00000001 error=0x00001234
+now.window context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.not_context_while=0x00000000 error=0x00000006
+now.not_context_while context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.not_dc_while=0x00000000 error=0x00000006
+now.not_dc_while context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.second=0x00000001 error=0x00001234
+now.second context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.other_format=0x00000000 error=0x000007d0
+now.other_format context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.back=0x00000001 error=0x00001234
+now.back context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.dib_other_format=0x00000000 error=0x000007d0
+now.dib_other_format context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.dc_only_while=0x00000001 error=0x00001234
+now.dc_only_while context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.back=0x00000001 error=0x00001234
+now.back context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.release=0x00000001 error=0x00001234
+now.release context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.dib=0x00000001 error=0x00001234
+now.dib context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.dib_other=0x00000001 error=0x00001234
+now.dib_other context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.dib_mixed=0x00000000 error=0x000007d0
+now.dib_mixed context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.release=0x00000000 error=0x00000006
+now.release context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+pf.describe.after=0x00000024 error=0x00001234
+pf.describe_past.after=0x00000000 error=0x00000057
+pf.describe_null.after=0x00000024 error=0x00001234
+pf.choose.after=0x00000001 error=0x00001234
+pf.get.after=0x00000003 error=0x00001234
+plane 0xffffffff
+layer.describe.after=0x00000000 error=0x00000057
+layer.describe_past.after=0x00000000 error=0x00000057
+palette.get.after=0x00000000 error=0x00000057
+palette.set.after=0x00000000 error=0x00000057
+palette.realize.after=0x00000000 error=0x00000057
+layer.create.after=0x00000000 error=0x00001234
+plane 0x00000000
+layer.describe.after=0x00000000 error=0x00001234
+layer.describe_past.after=0x00000000 error=0x00000057
+palette.get.after=0x00000000 error=0x00001234
+palette.set.after=0x00000000 error=0x00001234
+palette.realize.after=0x00000000 error=0x00001234
+layer.create.after=0x00000001 error=0x00001234
+delete.layer=0x00000001 error=0x00001234
+plane 0x00000001
+layer.describe.after=0x00000000 error=0x00000057
+layer.describe_past.after=0x00000000 error=0x00000057
+palette.get.after=0x00000000 error=0x00000057
+palette.set.after=0x00000000 error=0x00000057
+palette.realize.after=0x00000000 error=0x00000057
+layer.create.after=0x00000000 error=0x00000057
+plane 0x0000000f
+layer.describe.after=0x00000000 error=0x00000057
+layer.describe_past.after=0x00000000 error=0x00000057
+palette.get.after=0x00000000 error=0x00000057
+palette.set.after=0x00000000 error=0x00000057
+palette.realize.after=0x00000000 error=0x00000057
+layer.create.after=0x00000000 error=0x00000057
+plane 0xffffffff
+layer.describe.dib=0x00000000 error=0x00000057
+layer.describe_past.dib=0x00000000 error=0x00000057
+palette.get.dib=0x00000000 error=0x00000057
+palette.set.dib=0x00000000 error=0x00000057
+palette.realize.dib=0x00000000 error=0x00000057
+layer.create.dib=0x00000000 error=0x00001234
+plane 0x00000000
+layer.describe.dib=0x00000000 error=0x00001234
+layer.describe_past.dib=0x00000000 error=0x00000057
+palette.get.dib=0x00000000 error=0x00001234
+palette.set.dib=0x00000000 error=0x00001234
+palette.realize.dib=0x00000000 error=0x00001234
+layer.create.dib=0x00000001 error=0x00001234
+delete.layer=0x00000001 error=0x00001234
+plane 0x00000001
+layer.describe.dib=0x00000000 error=0x00000057
+layer.describe_past.dib=0x00000000 error=0x00000057
+palette.get.dib=0x00000000 error=0x00000057
+palette.set.dib=0x00000000 error=0x00000057
+palette.realize.dib=0x00000000 error=0x00000057
+layer.create.dib=0x00000000 error=0x00000057
+plane 0x0000000f
+layer.describe.dib=0x00000000 error=0x00000057
+layer.describe_past.dib=0x00000000 error=0x00000057
+palette.get.dib=0x00000000 error=0x00000057
+palette.set.dib=0x00000000 error=0x00000057
+palette.realize.dib=0x00000000 error=0x00000057
+layer.create.dib=0x00000000 error=0x00000057
+swap.buffers.double=0x00000001 error=0x00001234
+planes 0x00000000 swap.layer.double=0x00000001 error=0x00001234
+planes 0x00000001 swap.layer.double=0x00000001 error=0x00001234
+planes 0x00000002 swap.layer.double=0x00000001 error=0x00001234
+planes 0x00000003 swap.layer.double=0x00000001 error=0x00001234
+planes 0x00010000 swap.layer.double=0x00000001 error=0x00001234
+planes 0x00010001 swap.layer.double=0x00000001 error=0x00001234
+planes 0xffffffff swap.layer.double=0x00000001 error=0x00001234
+swap.buffers.single=0x00000000 error=0x00001234
+planes 0x00000000 swap.layer.single=0x00000001 error=0x00001234
+planes 0x00000001 swap.layer.single=0x00000000 error=0x00001234
+planes 0x00000002 swap.layer.single=0x00000001 error=0x00001234
+planes 0x00000003 swap.layer.single=0x00000000 error=0x00001234
+planes 0x00010000 swap.layer.single=0x00000001 error=0x00001234
+planes 0x00010001 swap.layer.single=0x00000000 error=0x00001234
+planes 0xffffffff swap.layer.single=0x00000000 error=0x00001234
+swap.buffers.dib=0x00000001 error=0x00001234
+planes 0x00000000 swap.layer.dib=0x00000001 error=0x00001234
+planes 0x00000001 swap.layer.dib=0x00000001 error=0x00001234
+planes 0x00000002 swap.layer.dib=0x00000001 error=0x00001234
+planes 0x00000003 swap.layer.dib=0x00000001 error=0x00001234
+planes 0x00010000 swap.layer.dib=0x00000001 error=0x00001234
+planes 0x00010001 swap.layer.dib=0x00000001 error=0x00001234
+planes 0xffffffff swap.layer.dib=0x00000001 error=0x00001234
+count 0x00000000 swap.multiple=0x00000000 error=0x00001234
+count 0x00000001 swap.multiple=0x00000001 error=0x00001234
+count 0x00000002 swap.multiple=0x00000001 error=0x00000006
+count 0x00000003 swap.multiple=0x00000001 error=0x00000006
+count 0x00000004 swap.multiple=0x00000009 error=0x00000006
+count 0x00000005 swap.multiple=0x00000019 error=0x00000006
+count 0x00000006 swap.multiple=0x00000039 error=0x00000006
+count 0x00000007 swap.multiple=0x00000079 error=0x00000006
+count 0x00000008 swap.multiple=0x000000f9 error=0x00000006
+count 0x00000009 swap.multiple=0x000001f9 error=0x00000006
+count 0x0000000a swap.multiple=0x000003f9 error=0x00000006
+count 0x0000000b swap.multiple=0x000007f9 error=0x00000006
+count 0x0000000c swap.multiple=0x00000ff9 error=0x00000006
+count 0x0000000d swap.multiple=0x00001ff9 error=0x00000006
+count 0x0000000e swap.multiple=0x00003ff9 error=0x00000006
+count 0x0000000f swap.multiple=0x00007ff9 error=0x00000006
+count 0x00000010 swap.multiple=0x0000fff9 error=0x00000006
+count 0x00000011 swap.multiple=0x00000000 error=0x00000001
+flags 0x00000000 swap.one.double=0x00000001 error=0x00001234
+flags 0x00000001 swap.one.double=0x00000001 error=0x00001234
+flags 0x00000002 swap.one.double=0x00000001 error=0x00001234
+flags 0x00000003 swap.one.double=0x00000001 error=0x00001234
+flags 0x00010000 swap.one.double=0x00000001 error=0x00001234
+flags 0xffffffff swap.one.double=0x00000001 error=0x00001234
+flags 0x00000000 swap.one.single=0x00000001 error=0x00001234
+flags 0x00000001 swap.one.single=0x00000000 error=0x00001234
+flags 0x00000002 swap.one.single=0x00000001 error=0x00001234
+flags 0x00000003 swap.one.single=0x00000000 error=0x00001234
+flags 0x00010000 swap.one.single=0x00000001 error=0x00001234
+flags 0xffffffff swap.one.single=0x00000000 error=0x00001234
+flags 0x00000000 swap.one.dib=0x00000001 error=0x00001234
+flags 0x00000001 swap.one.dib=0x00000001 error=0x00001234
+flags 0x00000002 swap.one.dib=0x00000001 error=0x00001234
+flags 0x00000003 swap.one.dib=0x00000001 error=0x00001234
+flags 0x00010000 swap.one.dib=0x00000001 error=0x00001234
+flags 0xffffffff swap.one.dib=0x00000001 error=0x00001234
+layer.describe.format_0=0x00000000 error=0x00000057
+current.same_window_other_dc=0x00000001 error=0x00001234
+now.same_window_other_dc context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.release=0x00000001 error=0x00001234
+now.release context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.window=0x00000001 error=0x00001234
+now.window context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+now.thread_start context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.thread=0x00000001 error=0x00001234
+now.thread context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+now.while_other context=0x00000002 error=0x00001234 dc=0x00000002 error=0x00001234
+current.busy=0x00000000 error=0x000000aa
+now.busy context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.busy_other_dc=0x00000000 error=0x000000aa
+now.busy_other_dc context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.busy_not_dc=0x00000000 error=0x00000006
+now.busy_not_dc context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.busy_null_dc=0x00000000 error=0x00000006
+now.busy_null_dc context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.same_dc_second_context=0x00000000 error=0x000007d0
+now.same_dc_second_context context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.none=0x00000000 error=0x00000006
+now.none context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+delete.busy=0x00000000 error=0x000000aa
+now.thread_end context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.thread_release=0x00000001 error=0x00001234
+now.thread_release context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.after_thread=0x00000001 error=0x00001234
+now.after_thread context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.none=0x00000001 error=0x00001234
+now.none context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+now.thread_start context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.thread=0x00000001 error=0x00001234
+now.thread context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+now.while_other context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.busy=0x00000000 error=0x000000aa
+now.busy context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.busy_other_dc=0x00000000 error=0x000000aa
+now.busy_other_dc context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.busy_not_dc=0x00000000 error=0x00000006
+now.busy_not_dc context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.busy_null_dc=0x00000000 error=0x00000006
+now.busy_null_dc context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.same_dc_second_context=0x00000000 error=0x000007d0
+now.same_dc_second_context context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.none=0x00000000 error=0x00000006
+now.none context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+delete.busy=0x00000000 error=0x000000aa
+now.thread_end context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.after_thread=0x00000001 error=0x00001234
+now.after_thread context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.none=0x00000001 error=0x00001234
+now.none context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.window=0x00000001 error=0x00001234
+now.window context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+copy.null=0x00000000 error=0x00000006
+copy_nothing.null=0x00000000 error=0x00000006
+share.null=0x00000000 error=0x00000006
+copy.bad=0x00000000 error=0x00000006
+copy_nothing.bad=0x00000000 error=0x00000006
+share.bad=0x00000000 error=0x00000006
+copy.to_null=0x00000000 error=0x00000006
+copy_nothing.to_null=0x00000000 error=0x00000006
+share.to_null=0x00000000 error=0x00000006
+copy.from_null=0x00000000 error=0x00000006
+copy_nothing.from_null=0x00000000 error=0x00000006
+share.from_null=0x00000000 error=0x00000006
+copy.self=0x00000000 error=0x00000006
+copy_nothing.self=0x00000000 error=0x00000006
+copy.other_format=0x00000001 error=0x00001234
+copy_nothing.other_format=0x00000001 error=0x00001234
+share.other_format=0x00000001 error=0x00001234
+copy.second=0x00000001 error=0x00001234
+copy_nothing.second=0x00000001 error=0x00001234
+share.second=0x00000000 error=0x00000057
+copy.second_again=0x00000001 error=0x00001234
+copy_nothing.second_again=0x00000001 error=0x00001234
+share.second_again=0x00000000 error=0x00000057
+copy.back=0x00000000 error=0x00000006
+copy_nothing.back=0x00000000 error=0x00000006
+share.back=0x00000001 error=0x00001234
+copy.to_current=0x00000000 error=0x00000006
+copy_nothing.to_current=0x00000000 error=0x00000006
+share.to_current=0x00000000 error=0x00000057
+delete.null=0x00000000 error=0x00000006
+delete.bad=0x00000000 error=0x00000006
+delete.current=0x00000001 error=0x00001234
+now.deleted context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+delete.again=0x00000000 error=0x00000006
+current.deleted=0x00000000 error=0x00000006
+now.deleted context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+copy.deleted=0x00000000 error=0x00000006
+copy_nothing.deleted=0x00000000 error=0x00000006
+share.deleted=0x00000000 error=0x00000006
+current.second=0x00000001 error=0x00001234
+now.second context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+release_dc=0x00000001
+now.released_dc context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+destroy=0x00000001
+now.destroyed context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.destroyed=0x00000000 error=0x000007d4
+now.destroyed context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.none=0x00000001 error=0x00001234
+now.none context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+current.destroyed_again=0x00000000 error=0x000007d4
+now.destroyed_again context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+delete.second=0x00000001 error=0x00001234
+delete.other=0x00000001 error=0x00001234
+current.dib=0x00000001 error=0x00001234
+now.dib context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+delete_dc=0x00000001
+now.deleted_dc context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+current.deleted_dc=0x00000000 error=0x000007d4
+now.deleted_dc context=0x00000001 error=0x00001234 dc=0x00000001 error=0x00001234
+delete.dib=0x00000001 error=0x00001234
+now.end context=0x00000000 error=0x00001234 dc=0x00000000 error=0x00001234
+delete.dib_other=0x00000001 error=0x00001234
+wglctx: exit

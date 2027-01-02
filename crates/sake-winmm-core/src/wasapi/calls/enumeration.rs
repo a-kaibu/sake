@@ -2,11 +2,12 @@
 
 use sake_winapi::args::{ComObject, Flags, Index, ValueType};
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Halt, Operation, Step, refuse_fault};
 
 use super::pending::{Pending, operation, resumed};
 use super::values::{Asked, E_NOTFOUND, Listing, listed, named};
-use super::{AudioCase, E_INVALIDARG, E_NOINTERFACE, E_POINTER, Endpoints, S_OK, Wanting, put, refused, thing};
+use super::{AudioCase, E_INVALIDARG, E_NOINTERFACE, E_POINTER, Endpoints, S_OK, Wanting, give, put, refused, thing};
 use crate::wasapi::objects::{Thing, Wanted};
 
 /// 番号の文字列を読む上限 (UTF-16 の単位)。
@@ -41,25 +42,25 @@ fn collection(state: &Endpoints<'_>, this: u32) -> Result<Option<u32>, Halt> {
 }
 
 /// 参照 1 の新しい `thing` を作って `out` に書くことを頼む。
-pub(super) const fn hand_out(thing: Thing, out: Va) -> Step<Wanting, Pending> {
-    Step::Ask(Wanting::Make(thing), Pending::Hand { thing, out: out.get(), activated: false })
+pub(super) const fn hand_out(thing: Thing, out: WordOut) -> Step<Wanting, Pending> {
+    Step::Ask(Wanting::Make(thing), Pending::Hand { thing, out, activated: false })
 }
 
 operation!(
     /// IMMDeviceEnumerator::EnumAudioEndpoints。
-    EnumAudioEndpoints, (ComObject, ValueType, ValueType, Va), enum_audio_endpoints
+    EnumAudioEndpoints, (ComObject, ValueType, ValueType, WordOut), enum_audio_endpoints
 );
 operation!(
     /// IMMDeviceEnumerator::GetDefaultAudioEndpoint。
-    GetDefaultAudioEndpoint, (ComObject, ValueType, ValueType, Va), get_default_audio_endpoint
+    GetDefaultAudioEndpoint, (ComObject, ValueType, ValueType, WordOut), get_default_audio_endpoint
 );
 operation!(
     /// IMMDeviceEnumerator::GetDevice。
-    GetDevice, (ComObject, Va, Va), get_device
+    GetDevice, (ComObject, Va, WordOut), get_device
 );
 operation!(
     /// IMMDevice::Activate。
-    Activate, (ComObject, Va, Flags, Va, Va), activate
+    Activate, (ComObject, Va, Flags, Va, WordOut), activate
 );
 operation!(
     /// IMMDeviceCollection::GetCount。
@@ -67,16 +68,16 @@ operation!(
 );
 operation!(
     /// IMMDeviceCollection::Item。
-    Item, (ComObject, Index, Va), item
+    Item, (ComObject, Index, WordOut), item
 );
 
 pub(super) const fn done(value: u32) -> Step<Wanting, Pending> {
     Step::Done(Answer::new(value))
 }
 
-fn enum_audio_endpoints(mut state: Endpoints<'_>, (this, flow, states, out): (ComObject, ValueType, ValueType, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn enum_audio_endpoints(mut state: Endpoints<'_>, (this, flow, states, out): (ComObject, ValueType, ValueType, WordOut)) -> Result<Step<Wanting, Pending>, Halt> {
     enumerator(&state, this.0)?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(done(E_POINTER));
     }
     let speakers = match listed(Listing { flow: flow.0, states: states.0 }).map_err(|case| Halt::Refused(case.into()))? {
@@ -84,12 +85,12 @@ fn enum_audio_endpoints(mut state: Endpoints<'_>, (this, flow, states, out): (Co
         Asked::Microphones => false,
         Asked::Speakers => state.speakers,
     };
-    Ok(if speakers { Step::Ask(Wanting::Make(Thing::Device([None; 3])), Pending::Collect { out: out.get() }) } else { hand_out(Thing::Collection(None), out) })
+    Ok(if speakers { Step::Ask(Wanting::Make(Thing::Device([None; 3])), Pending::Collect { out }) } else { hand_out(Thing::Collection(None), out) })
 }
 
-fn get_default_audio_endpoint(mut state: Endpoints<'_>, (this, flow, role, out): (ComObject, ValueType, ValueType, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn get_default_audio_endpoint(mut state: Endpoints<'_>, (this, flow, role, out): (ComObject, ValueType, ValueType, WordOut)) -> Result<Step<Wanting, Pending>, Halt> {
     enumerator(&state, this.0)?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(done(E_POINTER));
     }
     if role.0 >= 3 {
@@ -104,7 +105,7 @@ fn get_default_audio_endpoint(mut state: Endpoints<'_>, (this, flow, role, out):
     Ok(hand_out(Thing::Device([None; 3]), out))
 }
 
-fn get_device(mut state: Endpoints<'_>, (this, id, out): (ComObject, Va, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn get_device(mut state: Endpoints<'_>, (this, id, out): (ComObject, Va, WordOut)) -> Result<Step<Wanting, Pending>, Halt> {
     enumerator(&state, this.0)?;
     if id.get() == 0 {
         return Ok(done(refused(&mut state.guest, out, E_POINTER)?));
@@ -116,23 +117,24 @@ fn get_device(mut state: Endpoints<'_>, (this, id, out): (ComObject, Va, Va)) ->
     }
 }
 
-fn activate(mut state: Endpoints<'_>, (this, iid, context, parameters, out): (ComObject, Va, Flags, Va, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn activate(mut state: Endpoints<'_>, (this, iid, context, parameters, out): (ComObject, Va, Flags, Va, WordOut)) -> Result<Step<Wanting, Pending>, Halt> {
     device(&state, this.0)?;
     if !matches!(context.0, 1 | 4 | 0x17) || parameters.get() != 0 {
         return Err(Halt::Refused(AudioCase::Activation.into()));
     }
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(done(E_POINTER));
     }
     let bytes = refuse_fault(state.guest.read::<16>(iid), AudioCase::UnreadableArgument)?;
     match Wanted::of(&bytes).ok_or(Halt::Refused(AudioCase::Interface.into()))? {
         Wanted::Client | Wanted::Client2 | Wanted::Client3 => {}
+        Wanted::Volume => return Ok(Step::Ask(Wanting::Make(Thing::Volume), Pending::Hand { thing: Thing::Volume, out, activated: true })),
         Wanted::Unknown | Wanted::Render => return Ok(done(refused(&mut state.guest, out, E_NOINTERFACE)?)),
-        Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store | Wanted::Capture | Wanted::Clock | Wanted::Clock2 | Wanted::Simple | Wanted::Levels => {
+        Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store | Wanted::Capture | Wanted::Clock | Wanted::Clock2 | Wanted::Simple | Wanted::Levels | Wanted::VolumeEx => {
             return Err(Halt::Refused(AudioCase::Interface.into()));
         }
     }
-    Ok(Step::Ask(Wanting::Make(Thing::Client), Pending::Hand { thing: Thing::Client, out: out.get(), activated: true }))
+    Ok(Step::Ask(Wanting::Make(Thing::Client), Pending::Hand { thing: Thing::Client, out, activated: true }))
 }
 
 fn get_count(mut state: Endpoints<'_>, (this, out): (ComObject, Va)) -> Result<Step<Wanting, Pending>, Halt> {
@@ -144,15 +146,15 @@ fn get_count(mut state: Endpoints<'_>, (this, out): (ComObject, Va)) -> Result<S
     Ok(done(S_OK))
 }
 
-fn item(mut state: Endpoints<'_>, (this, number, out): (ComObject, Index, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn item(mut state: Endpoints<'_>, (this, number, out): (ComObject, Index, WordOut)) -> Result<Step<Wanting, Pending>, Halt> {
     let held = collection(&state, this.0)?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(done(E_POINTER));
     }
     match held {
         Some(device) if number.0 == 0 => {
             state.audio.things.add(device)?;
-            put(&mut state.guest, out, &device.to_le_bytes())?;
+            give(&mut state.guest, out, device)?;
             Ok(done(S_OK))
         }
         _ => Ok(done(refused(&mut state.guest, out, E_INVALIDARG)?)),

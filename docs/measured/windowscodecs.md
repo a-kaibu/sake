@@ -757,3 +757,56 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - 源の画素は一行ずつ読む。行の余りは 0。
 - パレットの要らない形式どうし (bgr555・bgr565・bgr24・rgb24・bgr32・bgra・pbgra の源) は読み替えて書く。索引の形式へは、
   Windows は使われた色でパレットを作る。
+
+## PNG の書き出し (sake_image::png_write の試験の記録)
+
+32 ビットのプロセスで、メモリの流れの PNG のエンコーダーに WritePixels で渡して書いたファイル。
+
+- チャンクは IHDR、sRGB (0)、gAMA (45455)、パレットの形式なら PLTE と tRNS、SetResolution していれば pHYs (dpi / 0.0254 の切り捨て)、IDAT、IEND。
+  ファイルは先頭から 64KiB の区切りごとに流れへ書く。小さい絵は IWICBitmapEncoder::Commit まで何も書かない。圧縮した中身は、
+  IDAT の中身が次の区切りでちょうど終わる長さだけ集まると一つの IDAT になる (前のチャンクが無ければ 65466、後の IDAT は
+  65524 バイト)。区切りに達した分は WritePixels の中で書き、zlib の流れを閉じて残りを書くのは Commit (フレームの Commit では
+  位置は動かない)。
+- フィルターは 8 ビット未満とパレットでは掛けない。他は None・Sub・Up・Average・Paeth のうち、差を符号付きと見た絶対値の和が一番
+  小さいもの (同じなら番号の小さいもの)。Paeth の和にだけ、一行のバイト数の 4 倍を足して比べる (WritePixels も WriteSource も同じ)。
+- 圧縮は zlib の trees.c と deflate_slow で、ハッシュが CRC32C。塊は 32767 記号ごと (memLevel 9)。
+  8 ビット以上は段 4 (4 バイトのハッシュ、パレットの他は Z_FILTERED)、8 ビット未満は段 7 (3 バイトのハッシュ)。
+- zlib の見出しの窓は、フィルター後の大きさが 16384 以下なら libpng と同じに縮める (下限 512)。
+
+## PNG のエンコーダー (guest wicencpng・wicencpngbig・wicencpngsrc)
+
+呼び出しの順の答えと流れの扱いは BMP のエンコーダーと同じで、違いは次の通り。
+
+- SetPixelFormat は、索引の 4 形式、白黒と灰色 (1・2・4・8・16 ビット)、24・32・48・64 ビットの BGR(A) と RGB(A) を受ける。知らない形式は
+  32bppBGRA になる。
+- SetResolution は単精度にして 0.0254 で割って切り捨てる。単精度の最小の正の差より小さい値と負の値は E_INVALIDARG。
+- SetSize の一辺が 65535 を越えると 0x88982f51。
+- 大きさを決めずにフレームを確定しなかったエンコーダーの Commit は、IEND だけを書く。
+- 番号の形式の PLTE は、パレットの色を全て持つ。色の不透明度は、不透明でない最後の色まで tRNS になる。色の形式にパレットを渡すと PLTE
+  だけを書き、灰色はパレットを無視する。
+- 流れへの書き出しが失敗すると 0x88982f71。その後の WritePixels も同じで、行は数えない。Commit の書き出しの失敗も、呼び直すと同じ答え。
+- プロセスで初めて PNG の行を書き始める呼び出しは、部品の表を読んだ後でも最後のエラーを 0 にする。
+- WriteSource は、源の解像度が 0 でなければ pHYs にする。
+
+## JPEG の書き出し (sake_image::jpeg_write の試験の記録)
+
+32 ビットのプロセスで、メモリの流れの JPEG のエンコーダー (性質は既定のまま) に WritePixels で渡して書いたファイル。
+
+- 画素のデータは IJG の libjpeg の画質 90 と同じ: 整数の正確な DCT、色は YCbCr で色差を縦横半分 (灰色は明るさだけ)、附属書 K のハフマン表。
+- JFIF の見出しは版 1.01、単位 1、解像度 0x0。後に DQT、SOF0、DHT (直流と交流を成分の順)、SOS。
+- SetResolution は、0 以下を E_INVALIDARG、他を四捨五入して 65535 までにする (0.4 は 0)。書かなければ 0x0。
+- ファイルは 64KiB の区切りごとに、MCU の段がそろった WritePixels の中で流れへ書き、残りは Commit で書く。
+- SetPixelFormat は、白黒・2・4・8 ビットと 16 ビットの灰色の形式を 8bppGray、CMYK の形式を 32bppCMYK、他 (索引と知らない GUID も) を 24bppBGR にする。
+
+## JPEG のエンコーダー (guest/wicencjpg・wicencjpgsrc・wicencjpgbig)
+
+呼び出しの順の決まりは BMP と PNG と同じで、違うのは次の点。
+
+- SetSize は、辺が 65500 を超えると IMAGESIZEOUTOFRANGE。
+- SetResolution は、単精度にして `f32::EPSILON` に足りない値を E_INVALIDARG にする (PNG と同じ下限)。
+- パレットは受け取るだけで使わない。
+- 大きさを決めずに Commit した絵は、エンコーダーの Commit で何も書かない。
+- 最後のエラーは、最初の行を書いても変えない (PNG は 0 にする)。
+- 流れが書き込みを受け取らなくても WritePixels は S_OK で、行は書いた数に入る。64KiB の区切りを失った後のエンコーダーの Commit は
+  何度でも INTERNALERROR。Commit で書く残りを失っても S_OK。
+- WriteSource は、白黒と灰色の源を 8bppGray へ、色の源を 24bppBGR へ、形式の変換器と同じ画素で読み替える。

@@ -22,6 +22,8 @@ pub struct World {
     pub lists: BTreeMap<u32, List>,
     pub destroyed: BTreeSet<u32>,
     pub bench: [i32; 2],
+    /// アイコンを作ったことがあるか。
+    pub extracted: bool,
     system: BTreeMap<u32, u32>,
     /// 尋ねられた手順 (頼みごと)。
     pub ran: Vec<Vec<Cmd>>,
@@ -41,6 +43,7 @@ impl Default for World {
             lists: BTreeMap::default(),
             destroyed: BTreeSet::default(),
             bench: [0, 0],
+            extracted: false,
             system: BTreeMap::default(),
             ran: Vec::new(),
             shape: Shape { size: (0, 0), depth: Depth::Rgb32 },
@@ -54,7 +57,7 @@ impl Default for World {
 impl World {
     /// 借りるもの。
     pub fn view(&mut self) -> Lists<'_> {
-        Lists { guest: Guest::sole(&mut self.memory), lists: &mut self.lists, destroyed: &mut self.destroyed, bench: &mut self.bench, system: &mut self.system }
+        Lists { guest: Guest::sole(&mut self.memory), lists: &mut self.lists, destroyed: &mut self.destroyed, bench: &mut self.bench, extracted: &mut self.extracted, system: &mut self.system }
     }
 
     /// 頼みに答える。
@@ -70,6 +73,10 @@ impl World {
                 }
                 self.ran.push(commands);
                 Told::Ran(made)
+            }
+            Request::Faces { commands, .. } => {
+                self.ran.push(commands);
+                Told::Made(HANDLE)
             }
             Request::Probe { .. } => Told::Shape(self.shape),
             Request::Survey { .. } => Told::Surveyed(self.survey),
@@ -111,5 +118,5 @@ impl World {
 
 /// 画像 `count` 枚の、16 の大きさで背景の色の無い、帯を持つ並び。
 pub fn listed(count: u32, grain: Grain, mask: bool) -> List {
-    List { size: [16, 16], count, capacity: count.saturating_add(2), grow: Some(3), grain, background: CLR_NONE, image: Hgdi(1), mask: mask.then_some(Hgdi(2)), untouched: false, blend: None }
+    List { size: [16, 16], count, capacity: count.saturating_add(2), grow: 3, grain, background: CLR_NONE, image: Hgdi(1), mask: mask.then_some(Hgdi(2)), untouched: false, blend: None }
 }

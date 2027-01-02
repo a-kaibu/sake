@@ -1,5 +1,6 @@
 //! 優先度、使用量、ジョブ、シグナルを送る呼び出し。
 
+use sake_linux_core::pidns::View;
 use super::table;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -67,7 +68,7 @@ impl<M: Machine> Processes<M> {
     pub(super) fn system<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, uptime: u64, at: u64) -> Result<u64, End> {
         let usage = self.usage(memories, task, disk)?;
         let system = System {
-            uptime,
+            uptime: super::told::boot_shift(disk, task.thread).seen(uptime),
             loads: self.load.levels(),
             total: usage.total,
             free: usage.free,
@@ -149,9 +150,10 @@ impl<M: Machine> Processes<M> {
             Ok(members.iter().find(|member| member.process == process))
         };
         let absent = failure(Errno::NoProcess);
+        let seen = |global: u32| u64::from(disk.pids.view(task.thread).shown(global).number());
         Ok(match wanted {
-            JobCall::Group(process) => found(process)?.map(|member| member.group.into()).absent(Absent::NotFound, absent),
-            JobCall::Session(process) => found(process)?.map(|member| member.session.into()).absent(Absent::NotFound, absent),
+            JobCall::Group(process) => found(process)?.map(|member| seen(member.group)).absent(Absent::NotFound, absent),
+            JobCall::Session(process) => found(process)?.map(|member| seen(member.session)).absent(Absent::NotFound, absent),
             JobCall::Join { process, group } => {
                 found(process)?;
                 match groups::join(&members, groups::Joining { caller, process, group }) {
@@ -170,8 +172,9 @@ impl<M: Machine> Processes<M> {
             JobCall::Lead => match groups::lead(&members, caller) {
                 Ok(session) => {
                     task.process.lead(session);
+                    let shown = seen(session);
                     disk.files.leave_terminal();
-                    session.into()
+                    shown
                 }
                 Err(errno) => failure(errno),
             },
@@ -194,16 +197,15 @@ impl<M: Machine> Processes<M> {
     /// # 契約
     /// - 拒む: 実行の外のプロセス (番号 1 と始めの親) を指すもの、止める既定の動作、子を待って止まっている親を終わらせるシグナルは扱わない使い方
     /// - 後: 相手が居なければ ESRCH、次に知らないシグナルは EINVAL。終わって受け取られていないプロセスへは何もせずに 0。スレッドを指す実時間シグナルが一杯なら EAGAIN。他は相手に残して 0。グループへは中の全員へ (実行の外のプロセスには届かない) @test(signals::signals_are_sent_like_linux) @test(groups_behave_like_linux)
-    pub(super) fn send(&mut self, task: &mut Task<M::Cpu>, sending: Sending) -> Result<u64, Case> {
+    pub(super) fn send(&mut self, task: &mut Task<M::Cpu>, view: View<'_>, sending: Sending) -> Result<u64, Case> {
         let sender = task.process.identity(&task.own);
-        let Sending { target, group, signal, directed } = sending;
-        let recipient = if directed { Recipient::Process(target) } else { Recipient::numbered(target) };
-        let recipients = match recipient {
+        let Sending { to, group, signal, directed } = sending;
+        let recipients = match to {
             Recipient::Process(number) => {
                 // (番号 1 は root のものなので、他の利用者は、番号を確かめた後で断られる)
                 if number == 1 && sender.user.number() != 0 {
                     // (番号 1 のプロセスのスレッドは、番号 1 の一つだけ)
-                    if group.is_some_and(|group| group != target) {
+                    if group.is_some_and(|group| group != number) {
                         return Ok(failure(Errno::NoProcess));
                     }
                     let known = signal == 0 || Signal::numbered(signal).is_some();
@@ -218,7 +220,13 @@ impl<M: Machine> Processes<M> {
                     None => Vec::new(),
                 }
             }
-            Recipient::OwnGroup | Recipient::Group(_) | Recipient::Everyone => groups::recipients(&self.members(task), sender.process, recipient),
+            Recipient::OwnGroup | Recipient::Group(_) => groups::recipients(&self.members(task), sender.process, to),
+            // (名前空間の中の -1 は、見えるもののうち、そこの番号 1 を除く)
+            Recipient::Everyone => {
+                let mut all = groups::recipients(&self.members(task), sender.process, to);
+                all.retain(|&process| view.sees(process) && view.shown(process).number() != 1);
+                all
+            }
         };
         if recipients.is_empty() || group.is_some_and(|group| recipients.first() != Some(&group)) {
             return Ok(failure(Errno::NoProcess));
@@ -234,8 +242,8 @@ impl<M: Machine> Processes<M> {
         let mut signalled = Vec::new();
         for recipient in recipients {
             let own = recipient == sender.process;
-            let thread = if directed {
-                target
+            let thread = if let (true, Recipient::Process(named)) = (directed, to) {
+                named
             } else if own {
                 task.thread
             } else {

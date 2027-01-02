@@ -43,9 +43,9 @@ pub use sake_win64::types::Lost;
 use crate::args::*;
 use crate::word::Word;
 
-pub use outs::{Encoded, HandleOut, WordOut};
-pub use shapes::{BrowseInfoAt, BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, AddrInfoAt, FileInfoAt, FileOpAt, WaveHeaderAt, StreamHeaderAt, PropVariantAt, AuthServicesAt, SafeArrayAt, DsBufferDescAt, DsNotifiesAt, StatStgAt, SuggestedAt, DriverDetailsAt, MixerLineAt, MixerControlsAt, MixerDetailsAt, MciParamsAt, MmioInfoAt, ImageInfoAt, ShellExecuteAt, FdSetAt, FdsaAt, PaintParamsAt, WsaDataOut, UrlComponentsAt, TabDefAt, StringListAt, DnsRecordAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, ProcessInformationOut, StartupInfoIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
-pub use sizes::{AffinityMask, ByteSize, LargeInteger, LongPtr, PointerId, SizeT, TraceHandle};
+pub use outs::{Encoded, HandleOut, PointerList, WordOut};
+pub use shapes::{InterfaceAt, BrowseInfoAt, TouchInputsAt, GestureInfoAt, GdiplusInputAt, GdiplusOutputAt, BufferListAt, PaddingAt, PropertyAt, CredentialAt, MemoryCountersOut, ExplicitAccessAt, TargetInformationAt, CodeAt, FlashInfoIn, HandlesIn, IconInfoIn, IconInfoOut, IoStatusAt, MediaTypeAt, IeProxyOut, AddrInfoAt, FileInfoAt, FileOpAt, WaveHeaderAt, StreamHeaderAt, PropVariantAt, AuthServicesAt, SafeArrayAt, DsBufferDescAt, DsNotifiesAt, StatStgAt, SuggestedAt, DriverDetailsAt, MixerLineAt, MixerControlsAt, MixerDetailsAt, MciParamsAt, MmioInfoAt, ImageInfoAt, ShellExecuteAt, FdSetAt, FdsaAt, PaintParamsAt, WsaDataOut, UrlComponentsAt, TabDefAt, StringListAt, DnsRecordAt, MsgAt, OverlappedAt, PaintStructAt, ProcessorInfoAt, SectionAt, SecurityIn, ProcessInformationOut, StartupInfoIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
+pub use sizes::{AffinityMask, ArrayIndex, ByteSize, LargeInteger, LongPtr, PointerId, PtrDiff, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
 pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
 
@@ -177,7 +177,7 @@ crate::portable_low! {
     ProcessNumber, SeekOrigin, Hkey, ValueType, Reserved, Options, Protection, AlgorithmId,
     InfoClass, ProviderType, CharByte, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color, Pixel,
     Extent, Blend, ClipboardFormat, D3dFormat, D3dPool, ShaderNumber, StateBlockNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
-    ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpCap, GpFormat, GpGraphics, GpMatrix, GpPath, GpAttributes, GpRegion, GpPen, Htheme,
+    ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpCap, GpFormat, GpGraphics, GpPath, GpAttributes, GpRegion, GpPen, Htheme,
     Himc, Csidl, Span, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PropertyPage, FloodKind,
     GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, WaveOut, MmioHandle, Fourcc, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
     GlBits, HookHandle, Shade, DxgiFormat, DeviceNotify, AcmHandle, VariantBool, MovieNumber, PriorityNumber, Period,
@@ -195,6 +195,20 @@ macro_rules! signed_handles {
     )+};
 }
 signed_handles!(DrawDib, PaintBuffer);
+
+// GDI+ の物は中身の見えない構造体を指す番地で、x64 でも 64 ビットの全部が値。sake の渡す番地は 4 GiB より下なので、超える値は呼び出しを止める。
+macro_rules! object_pointers {
+    ($($name:ident),+) => {$(
+        impl Portable for $name {
+            const CLASS: Class = Class::Full;
+
+            fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+                Class::Address.word(slot).map(Self::from_arg)
+            }
+        }
+    )+};
+}
+object_pointers!(GpMatrix);
 
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
 crate::portable_address!(ComObject, Param, WordInOut, Va);

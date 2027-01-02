@@ -1,11 +1,11 @@
 //! IWICBitmapEncoder と IWICBitmapFrameEncode の状態と、呼び出しの順の決まり。
 //!
-//! 全て Windows 実機 (guest/wicencbmp.golden) で測った。書き出せる形式は BMP。
+//! 全て Windows 実機 (guest/wicencbmp.golden・wicencpng.golden・wicencjpg.golden) で測った。書き出せる形式は BMP・PNG・JPEG。
 //! - エンコーダーは、流れを受け取る前・断られた後・書き先を持つ三つの形。キャッシュの作り方が 2 (NoCache) でない初期化を
 //!   断られたエンコーダーは、その後の初期化を全て E_INVALIDARG にする。
 //! - 絵は一つだけで、大きさ・形式・パレット・解像度は、一行でも書くと変えられない。
 
-use sake_image::Size;
+use sake_image::png_write::END_ONLY;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, EnumNumber};
 
@@ -15,17 +15,50 @@ use crate::refusal::Refusal;
 mod asking;
 pub mod bmp;
 pub mod calls;
+mod chosen;
 pub mod frame;
+pub mod jpeg;
 pub mod pixel;
+pub mod png;
 pub mod sourcing;
+mod stage;
 #[cfg(test)]
 mod tests;
 pub mod writing;
 
+pub use chosen::Chosen;
 pub use pixel::Pixel;
+pub use stage::{Coder, Draft, Stage};
 
 /// WICBitmapEncoderNoCache。
 const NO_CACHE: u32 = 2;
+
+/// 入れ物の形式。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum Container {
+    /// BMP。
+    #[default]
+    Bmp,
+    /// PNG。
+    Png,
+    /// JPEG。
+    Jpeg,
+}
+
+impl Container {
+    /// 絵の辺の上限。
+    ///
+    /// # 契約
+    /// - 後: PNG は 65535、JPEG は 65500、BMP は 32 ビットの全て @test(sake::guests wicencjpg::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn largest_side(self) -> u32 {
+        match self {
+            Container::Bmp => u32::MAX,
+            Container::Png => 0xffff,
+            Container::Jpeg => jpeg::LARGEST_SIDE,
+        }
+    }
+}
 
 /// 書き先。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
@@ -39,33 +72,6 @@ pub enum Setup {
     Writing(Tap),
 }
 
-/// 作っている途中の絵。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub struct Draft {
-    /// SetSize の大きさ。
-    pub size: Option<Size>,
-    /// SetPixelFormat で決まった画素の形式。
-    pub pixel: Option<Pixel>,
-    /// 1 メートルの画素数 (横と縦)。決めていなければ 0。
-    pub density: [u32; 2],
-    /// SetPalette の色。
-    pub colors: Vec<u32>,
-    /// 書いた行の数。
-    pub written: u32,
-}
-
-/// 絵の段階。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub enum Stage {
-    /// Initialize の前。
-    #[default]
-    Blank,
-    /// 大きさや画素を受け取る。
-    Open(Draft),
-    /// Commit の後。
-    Done,
-}
-
 /// エンコーダーの状態。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Encoding {
@@ -75,6 +81,12 @@ pub struct Encoding {
     pub frame: Option<Stage>,
     /// エンコーダーを Commit したか。
     pub committed: bool,
+    /// 入れ物の形式。
+    pub container: Container,
+    /// Commit の書き出しに失敗したか。
+    pub failed: bool,
+    /// JPEG の区切りを流れが受け取らなかったか。
+    pub lost: bool,
 }
 
 impl Encoding {
@@ -126,32 +138,62 @@ impl Encoding {
         self.sink()?;
         match self.frame {
             None => Ok(()),
-            Some(Stage::Done) => Err(Refusal::UnsupportedOperation),
+            Some(Stage::Done(_)) => Err(Refusal::UnsupportedOperation),
             Some(Stage::Blank | Stage::Open(_)) => Err(Refusal::WrongState),
         }
     }
 
-    /// エンコーダーの Commit。
+    /// エンコーダーの Commit の始め。書き足すバイトがあれば返し、書けたら [`Encoding::closed`] を呼ぶ。無ければここで終える。
     ///
     /// # Errors
     ///
-    /// 二度目と Commit していない絵があれば WRONGSTATE、流れを受け取る前は NOTINITIALIZED、絵が無ければ FRAMEMISSING。
+    /// 二度目と Commit していない絵があれば WRONGSTATE、流れを受け取る前は NOTINITIALIZED、絵が無ければ FRAMEMISSING、PNG の前の
+    /// 書き出しに失敗していれば STREAMWRITE。JPEG の区切りを失っていれば INTERNALERROR。
     ///
     /// # 契約
-    /// - 後: Commit 済みになる @test(calls_are_refused_out_of_order)
-    pub fn commit(&mut self) -> Result<(), Refusal> {
+    /// - 後: BMP は Commit 済みになり、PNG は残りのファイルを返す @test(calls_are_refused_out_of_order) @test(sake::guests wicencpng::the_default_host_matches_windows)
+    pub fn commit(&mut self) -> Result<Option<Vec<u8>>, Refusal> {
         if self.committed {
             return Err(Refusal::WrongState);
         }
         self.sink()?;
-        match self.frame {
-            None => Err(Refusal::FrameMissing),
-            Some(Stage::Blank | Stage::Open(_)) => Err(Refusal::WrongState),
-            Some(Stage::Done) => {
+        if self.lost {
+            return Err(Refusal::Internal);
+        }
+        let writer = match &mut self.frame {
+            None => return Err(Refusal::FrameMissing),
+            Some(Stage::Blank | Stage::Open(_)) => return Err(Refusal::WrongState),
+            Some(Stage::Done(writer)) => writer,
+        };
+        match self.container {
+            Container::Bmp => {
                 self.committed = true;
-                Ok(())
+                Ok(None)
+            }
+            Container::Png | Container::Jpeg if self.failed => Err(Refusal::StreamWrite),
+            Container::Png | Container::Jpeg => {
+                let rest = match writer.take() {
+                    Some(writer) => writer.finish().ok_or(Refusal::UnexpectedSize)?,
+                    None if self.container == Container::Png => END_ONLY.to_vec(),
+                    // 大きさを決めていない絵の JPEG は、何も書かない。
+                    None => {
+                        self.committed = true;
+                        return Ok(None);
+                    }
+                };
+                // 書けたと知らされるまでは、失敗したことにしておく。
+                self.failed = true;
+                Ok(Some(rest))
             }
         }
+    }
+
+    /// [`Encoding::commit`] の返したバイトを書けた。
+    ///
+    /// # 契約
+    /// - 後: Commit 済みになる @test(sake::guests wicencpng::the_default_host_matches_windows)
+    pub const fn closed(&mut self) {
+        (self.committed, self.failed) = (true, false);
     }
 
     /// 絵の段階。
@@ -167,70 +209,5 @@ impl Encoding {
             return Err(Refusal::WrongState);
         }
         self.frame.as_mut().ok_or(Refusal::NotInitialized)
-    }
-}
-
-impl Stage {
-    /// Initialize。
-    ///
-    /// # Errors
-    ///
-    /// 二度目は WRONGSTATE。
-    ///
-    /// # 契約
-    /// - 後: 空の絵を受け取り始める @test(calls_are_refused_out_of_order)
-    pub fn open(&mut self) -> Result<(), Refusal> {
-        if !matches!(self, Stage::Blank) {
-            return Err(Refusal::WrongState);
-        }
-        *self = Stage::Open(Draft::default());
-        Ok(())
-    }
-
-    /// 作りかけの絵。
-    ///
-    /// # Errors
-    ///
-    /// Initialize の前は NOTINITIALIZED、Commit の後は WRONGSTATE。
-    ///
-    /// # 契約
-    /// - 後: 作りかけの絵を貸す @test(calls_are_refused_out_of_order)
-    pub const fn draft(&mut self) -> Result<&mut Draft, Refusal> {
-        match self {
-            Stage::Blank => Err(Refusal::NotInitialized),
-            Stage::Open(draft) => Ok(draft),
-            Stage::Done => Err(Refusal::WrongState),
-        }
-    }
-
-    /// 絵の Commit。大きさを決めていない絵は、行が無くてもよい。
-    ///
-    /// # Errors
-    ///
-    /// Initialize の前と二度目は WRONGSTATE、行が足りなければ UNEXPECTEDSIZE。
-    ///
-    /// # 契約
-    /// - 後: 絵は Commit 済みになる @test(a_frame_commits_once_its_lines_are_written)
-    pub fn commit(&mut self) -> Result<(), Refusal> {
-        let Stage::Open(draft) = self else { return Err(Refusal::WrongState) };
-        if draft.size.is_some_and(|size| draft.written < size.height) {
-            return Err(Refusal::UnexpectedSize);
-        }
-        *self = Stage::Done;
-        Ok(())
-    }
-}
-
-impl Draft {
-    /// 一行も書いていない絵。
-    ///
-    /// # Errors
-    ///
-    /// 書いた後は WRONGSTATE。
-    ///
-    /// # 契約
-    /// - 後: 書く前なら自分 @test(written_lines_freeze_the_picture)
-    pub const fn unwritten(&mut self) -> Result<&mut Draft, Refusal> {
-        if self.written != 0 { Err(Refusal::WrongState) } else { Ok(self) }
     }
 }

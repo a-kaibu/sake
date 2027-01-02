@@ -5,6 +5,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_x64::inst::sse::{Binary, Sse, Way, Xmm};
+use sake_cpu::inst::sse::Extended;
 use sake_x64::inst::Place;
 use sake_x64::{RegRef, Width, XmmReg};
 
@@ -18,14 +19,16 @@ use super::Effect;
 use super::exec::Exec;
 
 mod bytes;
+mod ciphers;
 use self::bytes::{tiny, short, bytes, order, lanes, unpack, shuffle};
 mod moves;
 mod lanewise;
+mod rearrange;
 
 /// 持ち上げる命令か ([`super::lift::reach`] と [`Exec::sse`] が同じ表を使う)。
 ///
 /// # 契約
-/// - 後: 移動・ビットの演算・整数と浮動小数点 (近似を除く) の欄の演算・比較・変換・並べ替え・シフト・覆い・語の出し入れと、MXCSR の書き出し・FENCE・CLFLUSH なら真 @test(x64_blocks_and_their_rewrites_match_the_reference)
+/// - 後: 移動・ビットの演算・整数と浮動小数点 (近似を除く) の欄の演算・比較・変換・並べ替え・シフト・覆い・語の出し入れと、MXCSR の書き出し・FENCE・CLFLUSH、PSHUFB・PALIGNR・AES-NI・PCLMULQDQ なら真 @test(x64_blocks_and_their_rewrites_match_the_reference)
 #[must_use]
 pub const fn lifted(op: Sse) -> bool {
     match op {
@@ -51,8 +54,8 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::ConvertToInt { .. }
         | Sse::Flush(_)
         | Sse::Fence => true,
-        Sse::Extended { .. }
-        | Sse::Extract { .. }
+        Sse::Extended { op, .. } => matches!(op, Extended::ShuffleBytes | Extended::AlignRight(_) | Extended::AesRound { .. } | Extended::AesInverseMix | Extended::AesKeyAssist(_) | Extended::CarrylessMultiply(_)),
+        Sse::Extract { .. }
         | Sse::BlendBySign { .. }
         | Sse::Round { .. }
         | Sse::DotProduct { .. }
@@ -182,6 +185,12 @@ impl Exec<'_> {
                 self.read(Width::W8, Place::Mem(mem));
             }
             Sse::Fence => {}
+            Sse::Extended { op: Extended::ShuffleBytes, dst, src } => self.shuffle_bytes(dst, src),
+            Sse::Extended { op: Extended::AlignRight(count), dst, src } => self.align_right(count, dst, src),
+            Sse::Extended { op: Extended::AesRound { decrypting, last }, dst, src } => self.aes_round(decrypting, last, dst, src),
+            Sse::Extended { op: Extended::AesInverseMix, dst, src } => self.aes_inverse_mix(dst, src),
+            Sse::Extended { op: Extended::AesKeyAssist(constant), dst, src } => self.aes_key_assist(constant, dst, src),
+            Sse::Extended { op: Extended::CarrylessMultiply(select), dst, src } => self.carryless_multiply(select, dst, src),
             Sse::Extended { .. }
             | Sse::Extract { .. }
             | Sse::BlendBySign { .. }
@@ -195,5 +204,28 @@ impl Exec<'_> {
             | Sse::LoadControl(_) => return false,
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod advertised {
+    use sake_x64::decode::decode;
+    use sake_x64::exec::cpuid::{Subleaf, leaf};
+    use sake_x64::inst::Op;
+
+    use super::lifted;
+
+    /// CPUID に出した拡張は、配布物が選んで使う。翻訳に載っていない命令は一つごとに参照実行器へ戻り、出さないより遅くなるので、
+    /// SSE4.1 と SSE4.2 は代表の命令が翻訳に載ってから出す。
+    #[test]
+    fn sse4_is_advertised_only_when_it_is_translated() {
+        let [_, _, features, _] = leaf(1, Subleaf(0));
+        // ROUNDSD・PMOVZXBD・PTEST と、PCMPISTRI・PCMPGTQ。
+        let sse41: [&[u8]; 3] = [&[0x66, 0x0F, 0x3A, 0x0B, 0xC1, 0x00], &[0x66, 0x0F, 0x38, 0x31, 0xC1], &[0x66, 0x0F, 0x38, 0x17, 0xC1]];
+        let sse42: [&[u8]; 2] = [&[0x66, 0x0F, 0x3A, 0x63, 0xC1, 0x00], &[0x66, 0x0F, 0x38, 0x37, 0xC1]];
+        for (bit, samples) in [(19, &sse41[..]), (20, &sse42[..])] {
+            let translated = samples.iter().all(|bytes| matches!(decode(bytes, 0).map(|inst| inst.op), Ok(Op::Sse(op)) if lifted(op)));
+            assert!(features >> bit & 1 == 0 || translated, "CPUID の番号 1 の ECX のビット {bit} の命令が翻訳に載っていない");
+        }
     }
 }

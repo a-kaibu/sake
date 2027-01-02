@@ -19,7 +19,7 @@ use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
-use sake_user32_core::listview::{self as model, face::keeps_picture, query, repaint, scroll::RowHeight};
+use sake_user32_core::listview::{self as model, query, scroll::RowHeight, taking::{Taking, taking}};
 use sake_gdi32::Hgdi;
 use sake_user32_core::listview::ex::ExChange;
 use sake_user32_core::listview::images::Images;
@@ -51,6 +51,7 @@ mod text;
 mod state;
 mod view;
 mod press;
+mod redraw;
 mod tracking;
 mod typing;
 mod paint;
@@ -149,7 +150,12 @@ const fn then(list: Hwnd, act: Act) -> Step {
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
-    if holder.visible && !keeps_picture(message.0) && !repaint::repaints(message.0) {
+    let taken = match taking(message.0) {
+        Taking::Keeps | Taking::Repaints => true,
+        Taking::Deferred => redraw::deferring(ctx, hwnd)?,
+        Taking::Unmeasured => false,
+    };
+    if holder.visible && !taken {
         return Err(unsupported(API, User32Case::VisibleControlRepaint));
     }
     match message.0 {
@@ -181,6 +187,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         }
         // 隠れた一覧の打った字の問い (LVM_GETISEARCHSTRINGA) は、打った直後でも 0 (Windows 実機 guest/listtype.golden)。
         // 隠れた一覧の WM_SETREDRAW は様式を変えず 0 (guest/listview.golden の redraw)。
+        WM_SETREDRAW if holder.visible => redraw::set(ctx, hwnd, wparam.0 != 0),
         WM_SETREDRAW | WM_KEYUP | WM_MOUSEMOVE | WM_LBUTTONUP | WM_RBUTTONUP | WM_CAPTURECHANGED | LVM_GETISEARCHSTRINGA => Ok(Reply::Return(0)),
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_RBUTTONDBLCLK => button_down(ctx, hwnd, message.0, (wparam.0, lparam.0)),
         WM_SETFOCUS | WM_KILLFOCUS => {
@@ -209,7 +216,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             let view = state_of(ctx.dll_mut(), hwnd)?.view(height);
             Ok(Reply::Return(if message.0 == LVM_GETTOPINDEX { view.top } else { view.page }))
         }
-        LVM_ENSUREVISIBLE => ensure_visible(ctx, hwnd, wparam.0),
+        LVM_ENSUREVISIBLE => ensure_visible(ctx, hwnd, (wparam.0, holder.visible)),
         LVM_GETITEMRECT => item_rect(ctx, hwnd, wparam.0, lparam.0),
         LVM_HITTEST => hit_test(ctx, hwnd, lparam.0),
         LVM_GETSTRINGWIDTHA => string_width(ctx, hwnd, lparam.0),
@@ -226,6 +233,9 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         WM_CHAR => typed(ctx, hwnd, wparam.0),
         LVM_INSERTCOLUMNA => insert_column(ctx, hwnd, wparam.0, (lparam.0, Encoding::Ansi)),
         LVM_INSERTCOLUMNW => insert_column(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
+        LVM_GETCOLUMNA => columns::get(ctx, hwnd, wparam.0, (lparam.0, Encoding::Ansi)),
+        LVM_GETCOLUMNW => columns::get(ctx, hwnd, wparam.0, (lparam.0, Encoding::Wide)),
+        LVM_DELETECOLUMN => columns::delete(ctx, hwnd, wparam.0),
         LVM_INSERTITEMA => insert(ctx, hwnd, (lparam.0, Encoding::Ansi)),
         LVM_INSERTITEMW => insert(ctx, hwnd, (lparam.0, Encoding::Wide)),
         LVM_SETITEMA => set_item(ctx, hwnd, (lparam.0, Encoding::Ansi)),

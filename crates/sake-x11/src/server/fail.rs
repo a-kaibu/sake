@@ -22,12 +22,16 @@ pub(super) enum Code {
     IdChoice,
     Name,
     Length,
+    Device,
+    /// XKB の `BadKeyboard`。
+    Keyboard,
 }
 
 impl Code {
     pub(super) const fn number(self) -> u8 {
         match self {
             Code::Request => 1,
+            Code::Keyboard => 137,
             Code::Value => 2,
             Code::Window => 3,
             Code::Pixmap => 4,
@@ -43,6 +47,8 @@ impl Code {
             Code::IdChoice => 14,
             Code::Name => 15,
             Code::Length => 16,
+            // 拡張の誤りは、QueryExtension の答える始めの番号から。XInput の `BadDevice`。
+            Code::Device => 129,
         }
     }
 }

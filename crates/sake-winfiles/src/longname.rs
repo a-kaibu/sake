@@ -12,7 +12,7 @@ mod tests;
 
 use sake_host::HostPath;
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent as _};
 use sake_text::{Wide, Wtf8};
 use sake_winapi::args::DataLength;
@@ -119,7 +119,7 @@ fn long_name(state: &mut dyn LongNames, name: &[u16]) -> Result<Vec<u16>, Halt> 
 /// # 契約
 /// - 拒む: [`read_text`]・[`resolve_wide`]・[`Volumes::kind_of`]・[`write_name`] の拒むもの
 /// - 後: NULL の名前は 0 と ERROR_INVALID_PARAMETER、使えない名前と無い名前はそのエラーで 0 (無いドライブは ERROR_PATH_NOT_FOUND)。在れば [`write_name`] で形の名前を書く @test(sake::guests searchpath::the_default_host_matches_windows)
-fn answer(state: &mut dyn LongNames, chars: Chars, form: Form, (name, buffer, size): (Va, Va, DataLength)) -> Result<Answer, Halt> {
+fn answer(state: &mut dyn LongNames, chars: Encoding, form: Form, (name, buffer, size): (Va, Va, DataLength)) -> Result<Answer, Halt> {
     if name.get() == 0 {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
@@ -138,12 +138,9 @@ fn answer(state: &mut dyn LongNames, chars: Chars, form: Form, (name, buffer, si
         Form::Short => text,
     };
     let (bytes, length) = match chars {
-        Chars::Wide => (terminated(shown.units()), shown.units().len()),
-        Chars::Ansi => {
-            let mut bytes = encode_units(shown.units(), state.code_page()).map_err(|error| match error {
-                PathError::Unsupported(case) => Halt::Refused(case.into()),
-                PathError::Guest(_) => Halt::Refused(Kernel32Case::InvalidName.into()),
-            })?;
+        Encoding::Wide => (terminated(shown.units()), shown.units().len()),
+        Encoding::Ansi => {
+            let mut bytes = encode_units(shown.units(), state.code_page()).map_err(|error| error.stop(Kernel32Case::InvalidName))?;
             let length = bytes.len();
             bytes.push(0);
             (bytes, length)
@@ -157,7 +154,7 @@ fn answer(state: &mut dyn LongNames, chars: Chars, form: Form, (name, buffer, si
 /// # Errors
 /// 読めない名前、書けない入れ物、記憶域の失敗。
 pub fn get_long_path_name_a(state: &mut dyn LongNames, args: (Va, Va, DataLength)) -> Result<Answer, Halt> {
-    answer(state, Chars::Ansi, Form::Long, args)
+    answer(state, Encoding::Ansi, Form::Long, args)
 }
 
 /// `GetLongPathNameW(name, buffer, size)`。
@@ -165,7 +162,7 @@ pub fn get_long_path_name_a(state: &mut dyn LongNames, args: (Va, Va, DataLength
 /// # Errors
 /// 読めない名前、書けない入れ物、記憶域の失敗。
 pub fn get_long_path_name_w(state: &mut dyn LongNames, args: (Va, Va, DataLength)) -> Result<Answer, Halt> {
-    answer(state, Chars::Wide, Form::Long, args)
+    answer(state, Encoding::Wide, Form::Long, args)
 }
 
 /// `GetShortPathNameA(name, buffer, size)`。
@@ -173,7 +170,7 @@ pub fn get_long_path_name_w(state: &mut dyn LongNames, args: (Va, Va, DataLength
 /// # Errors
 /// 読めない名前、書けない入れ物、記憶域の失敗。
 pub fn get_short_path_name_a(state: &mut dyn LongNames, args: (Va, Va, DataLength)) -> Result<Answer, Halt> {
-    answer(state, Chars::Ansi, Form::Short, args)
+    answer(state, Encoding::Ansi, Form::Short, args)
 }
 
 /// `GetShortPathNameW(name, buffer, size)`。
@@ -181,5 +178,5 @@ pub fn get_short_path_name_a(state: &mut dyn LongNames, args: (Va, Va, DataLengt
 /// # Errors
 /// 読めない名前、書けない入れ物、記憶域の失敗。
 pub fn get_short_path_name_w(state: &mut dyn LongNames, args: (Va, Va, DataLength)) -> Result<Answer, Halt> {
-    answer(state, Chars::Wide, Form::Short, args)
+    answer(state, Encoding::Wide, Form::Short, args)
 }

@@ -32,7 +32,7 @@ use std::collections::VecDeque;
 
 use sake_host::{HostPath, Listed, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::codepage::CodePage;
 use sake_kernel32_core::counts::{Cells, Halves32, Quad};
 use sake_kernel32_core::memory::regions::At as Offset;
@@ -80,10 +80,10 @@ const ALTERNATE_AT_W: u32 = NAMES_AT + 2 * 260;
 
 /// 0 で終わる名前 (cFileName に書くバイト) と、空の別名 (cAlternateFileName に書くバイト)。どちらの欄の残りにも
 /// Windows は触れない (guest/findex.golden の touched)。
-fn name_fields(name: &Wtf8, chars: Chars, code_page: CodePage) -> Result<(Vec<u8>, &'static [u8]), Kernel32Case> {
+fn name_fields(name: &Wtf8, chars: Encoding, code_page: CodePage) -> Result<(Vec<u8>, &'static [u8]), Kernel32Case> {
     let (mut bytes, end): (Vec<u8>, &'static [u8]) = match chars {
-        Chars::Ansi => (encode_name(name, code_page).map_err(|_| Kernel32Case::NameNotAnsi)?, &[0]),
-        Chars::Wide => (name.to_units().iter().flat_map(|unit| unit.to_le_bytes()).collect(), &[0, 0]),
+        Encoding::Ansi => (encode_name(name, code_page).map_err(|_| Kernel32Case::NameNotAnsi)?, &[0]),
+        Encoding::Wide => (name.to_units().iter().flat_map(|unit| unit.to_le_bytes()).collect(), &[0, 0]),
     };
     if bytes.len() >= (Cells { count: NAME_LEN, width: end.len() }).bytes() {
         return Err(Kernel32Case::NameTooLong);
@@ -93,7 +93,7 @@ fn name_fields(name: &Wtf8, chars: Chars, code_page: CodePage) -> Result<(Vec<u8
 }
 
 /// 見つけた一つを WIN32_FIND_DATAA か WIN32_FIND_DATAW にして `out` へ書く。
-fn write_found(state: &mut dyn Searching, chars: Chars, out: Va, found: &Found) -> Result<(), Halt> {
+fn write_found(state: &mut dyn Searching, chars: Encoding, out: Va, found: &Found) -> Result<(), Halt> {
     let (name, alternate) = name_fields(&found.name, chars, state.code_page()).map_err(refused)?;
     let Halves32 { low, high } = Quad(found.len).halves();
     let mut bytes = smallvec::SmallVec::<[u8; 0x200]>::new();
@@ -106,16 +106,16 @@ fn write_found(state: &mut dyn Searching, chars: Chars, out: Va, found: &Found) 
     }
     let at = |offset: u32| Va::new(Offset { base: out.get(), offset }.address());
     let alternate_at = match chars {
-        Chars::Ansi => {
+        Encoding::Ansi => {
             bytes.extend_from_slice(&[0; 8]);
             bytes.extend_from_slice(&name);
             ALTERNATE_AT_A
         }
-        Chars::Wide => ALTERNATE_AT_W,
+        Encoding::Wide => ALTERNATE_AT_W,
     };
     let wide_name = match chars {
-        Chars::Ansi => None,
-        Chars::Wide => Some((at(NAMES_AT), name.as_slice())),
+        Encoding::Ansi => None,
+        Encoding::Wide => Some((at(NAMES_AT), name.as_slice())),
     };
     for (to, part) in core::iter::once((out, bytes.as_slice())).chain(wide_name).chain([(at(alternate_at), alternate)]) {
         refuse_fault(state.guest().write(to, part), Kernel32Case::UnwritableOut)?;
@@ -124,7 +124,7 @@ fn write_found(state: &mut dyn Searching, chars: Chars, out: Va, found: &Found) 
 }
 
 /// FindFirstFile の手順。最初を書けてから検索のハンドルを渡す。
-fn find_first(state: &mut dyn Searching, chars: Chars, name: Va, data: Va) -> Result<Answer, Halt> {
+fn find_first(state: &mut dyn Searching, chars: Encoding, name: Va, data: Va) -> Result<Answer, Halt> {
     let mut found: VecDeque<Found> = match matching(state, chars, name)? {
         Ok(found) => found.into(),
         Err(error) => return Ok(Answer::fail(error, INVALID_HANDLE_VALUE)),
@@ -142,7 +142,7 @@ fn find_first(state: &mut dyn Searching, chars: Chars, name: Va, data: Va) -> Re
 }
 
 /// FindNextFile の手順。
-fn find_next(state: &mut dyn Searching, chars: Chars, handle: Handle, data: Va) -> Result<Answer, Halt> {
+fn find_next(state: &mut dyn Searching, chars: Encoding, handle: Handle, data: Va) -> Result<Answer, Halt> {
     let Some(rest) = state.finds().open.get_mut(&handle.0) else {
         return Err(refused(Kernel32Case::NotOpenFindHandle));
     };
@@ -176,7 +176,7 @@ const fn ex_level(level: u32, search: u32, filter: u32, flags: u32) -> Result<bo
 pub type FindExArgs = (Va, Number, Va, Number, Va, Flags);
 
 /// FindFirstFileEx の手順。sake の別名はいつも空なので、別名を尋ねない FindExInfoBasic も同じ中身になる。
-fn find_first_ex(state: &mut dyn Searching, chars: Chars, (name, level, data, search, filter, flags): FindExArgs) -> Result<Answer, Halt> {
+fn find_first_ex(state: &mut dyn Searching, chars: Encoding, (name, level, data, search, filter, flags): FindExArgs) -> Result<Answer, Halt> {
     if ex_level(level.0, search.0, filter.get(), flags.0).map_err(refused)? {
         find_first(state, chars, name, data)
     } else {
@@ -189,7 +189,7 @@ fn find_first_ex(state: &mut dyn Searching, chars: Chars, (name, level, data, se
 /// # Errors
 /// NULL と長すぎる名前、ファイルの中を探す道筋、書けない出力先、記憶域の失敗。読めなければ [`Halt::Fault`]。
 pub fn find_first_file_a(state: &mut dyn Searching, (name, data): (Va, Va)) -> Result<Answer, Halt> {
-    find_first(state, Chars::Ansi, name, data)
+    find_first(state, Encoding::Ansi, name, data)
 }
 
 /// `FindFirstFileW`。
@@ -197,7 +197,7 @@ pub fn find_first_file_a(state: &mut dyn Searching, (name, data): (Va, Va)) -> R
 /// # Errors
 /// [`find_first_file_a`] と同じ。
 pub fn find_first_file_w(state: &mut dyn Searching, (name, data): (Va, Va)) -> Result<Answer, Halt> {
-    find_first(state, Chars::Wide, name, data)
+    find_first(state, Encoding::Wide, name, data)
 }
 
 /// `FindFirstFileExA`。
@@ -205,7 +205,7 @@ pub fn find_first_file_w(state: &mut dyn Searching, (name, data): (Va, Va)) -> R
 /// # Errors
 /// [`ex_level`] と [`find_first_file_a`] の拒むもの。
 pub fn find_first_file_ex_a(state: &mut dyn Searching, args: FindExArgs) -> Result<Answer, Halt> {
-    find_first_ex(state, Chars::Ansi, args)
+    find_first_ex(state, Encoding::Ansi, args)
 }
 
 /// `FindFirstFileExW`。
@@ -213,7 +213,7 @@ pub fn find_first_file_ex_a(state: &mut dyn Searching, args: FindExArgs) -> Resu
 /// # Errors
 /// [`find_first_file_ex_a`] と同じ。
 pub fn find_first_file_ex_w(state: &mut dyn Searching, args: FindExArgs) -> Result<Answer, Halt> {
-    find_first_ex(state, Chars::Wide, args)
+    find_first_ex(state, Encoding::Wide, args)
 }
 
 /// `FindNextFileA`。
@@ -221,7 +221,7 @@ pub fn find_first_file_ex_w(state: &mut dyn Searching, args: FindExArgs) -> Resu
 /// # Errors
 /// 開いている検索のハンドルでない値と、書けない出力先。
 pub fn find_next_file_a(state: &mut dyn Searching, (handle, data): (Handle, Va)) -> Result<Answer, Halt> {
-    find_next(state, Chars::Ansi, handle, data)
+    find_next(state, Encoding::Ansi, handle, data)
 }
 
 /// `FindNextFileW`。
@@ -229,7 +229,7 @@ pub fn find_next_file_a(state: &mut dyn Searching, (handle, data): (Handle, Va))
 /// # Errors
 /// [`find_next_file_a`] と同じ。
 pub fn find_next_file_w(state: &mut dyn Searching, (handle, data): (Handle, Va)) -> Result<Answer, Halt> {
-    find_next(state, Chars::Wide, handle, data)
+    find_next(state, Encoding::Wide, handle, data)
 }
 
 /// `FindClose`。開いている検索なら閉じて TRUE、閉じたハンドルは ERROR_NOACCESS、INVALID_HANDLE_VALUE は

@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use sake_winapi::args::{Flags, Hwnd};
 use sake_winapi::step::{Answer, Halt};
 
-use super::{TopWindows, Tree, get_ancestor, get_top_window, is_child, parent_answer, parent_word};
+use super::{Lineage, TopWindows, Tree, descends, get_ancestor, get_top_window, is_child, parent_answer, parent_word};
 use crate::stray::{ComboLists, ImeNumbers, Strays};
 use crate::restyle::{WS_CHILD, WS_POPUP};
 use crate::testing::windows_in;
@@ -92,6 +92,7 @@ proptest! {
         let root = chain.last().map_or(handle(i).0, |p| handle(*p).0);
         prop_assert_eq!(value(get_ancestor(tree(&windows, &fixed), (handle(i), Flags(1)))), Some(parent));
         prop_assert_eq!(value(get_ancestor(tree(&windows, &fixed), (handle(i), Flags(2)))), Some(root));
+        prop_assert_eq!(super::root(&windows, handle(i)).0, root);
         prop_assert_eq!(value(get_ancestor(tree(&windows, &fixed), (handle(i), Flags(3)))), Some(root));
         prop_assert_eq!(value(get_ancestor(tree(&windows, &fixed), (handle(i), Flags(4)))), Some(0));
     }
@@ -101,6 +102,7 @@ proptest! {
     fn a_window_is_a_child_of_exactly_its_ancestors(parents in trees(), a in any::<prop::sample::Index>(), b in any::<prop::sample::Index>()) {
         let (windows, fixed) = (forest(&parents), Fixed(None));
         let (a, b) = (a.index(parents.len()), b.index(parents.len()));
+        prop_assert_eq!(descends(&windows, Lineage { child: handle(b), ancestor: handle(a) }), above_of(&parents, b).contains(&a));
         let expected = u32::from(above_of(&parents, b).contains(&a));
         prop_assert_eq!(value(is_child(tree(&windows, &fixed), (handle(a), handle(b)))), Some(expected));
     }

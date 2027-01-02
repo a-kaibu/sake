@@ -8,7 +8,7 @@ use sake_linux_core::errno::Errno;
 use sake_linux_core::socket::{self, Message};
 use crate::calls::files::failure;
 use sake_cpu::alu::low32;
-use super::{Header, total, datagram_message, local_address, internet_message, room, HEADER_FIELDS, CONTROL_LENGTH_FIELD, FLAGS_FIELD, TRUNCATED, CONTROL_TRUNCATED, MOST_PIECES, STORAGE_LENGTH, DONT_WAIT};
+use super::{total, datagram_message, local_address, internet_message, room, HEADER_FIELDS, CONTROL_LENGTH_FIELD, FLAGS_FIELD, TRUNCATED, CONTROL_TRUNCATED, MOST_PIECES, STORAGE_LENGTH, DONT_WAIT};
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 流れのソケットの送り受けの旗を読む。伝文のソケットと扱わない旗は扱わない使い方。
@@ -126,30 +126,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(())
     }
 
-    /// `msghdr` を読む。
-    ///
-    /// # 契約
-    /// - 拒む: 読めなければ EFAULT、名前の長さが負なら EINVAL、並びが 1024 を超えれば EMSGSIZE、
-    /// - 後: 欄の値 @test(processes_behave_like_linux)
-    /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    #[flux_rs::spec(fn(&mut Self, i32, Address) -> Result<Header, Failure>)]
-    pub(super) fn header(&mut self, fd: i32, at: Address) -> Result<Header, Failure> {
-        let mut bytes = vec![0; self.abi.word().saturating_mul(HEADER_FIELDS)];
-        if self.memory.copy_in(at, &mut bytes)? < bytes.len() {
-            return Err(Errno::BadAddress.into());
-        }
-        let words = self.abi.decode(&bytes);
-        let &[name, name_length, table, count, control, control_length, _] = words.as_slice() else { return Err(state("msghdr の欄").into()) };
-        let name_length = if name == 0 { 0 } else { low32(name_length).cast_signed() };
-        let Ok(name_length) = u32::try_from(name_length) else { return Err(Errno::Invalid.into()) };
-        if count > MOST_PIECES {
-            return Err(Errno::MessageTooLong.into());
-        }
-        let descriptor = u32::try_from(fd).map_err(|_| state("記述子"))?;
-        let pieces = self.pieces(descriptor, table, count)?;
-        Ok(Header { name, name_length, pieces, control, control_length })
-    }
-
     /// sendmsg(2)。
     ///
     /// # 契約
@@ -218,8 +194,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 後: 受けた長さ @test(processes_behave_like_linux)
     #[flux_rs::spec(fn(&mut Self, i32, Address, u32) -> Result<u64, Failure>)]
     pub(in crate::calls) fn receive_message(&mut self, fd: i32, at: Address, flags: u32) -> Result<u64, Failure> {
+        self.receive_message_into(fd, at, flags, None)
+    }
+
+    /// [`Service::receive_message`] と同じで、`chosen` があれば `msghdr` の並びの代わりにその範囲へ受ける。
+    pub(in crate::calls) fn receive_message_into(&mut self, fd: i32, at: Address, flags: u32, chosen: Option<Piece>) -> Result<u64, Failure> {
         let kind = self.disk.files.socket_kind(fd).map_err(failure)?;
-        let header = self.header(fd, at)?;
+        let header = match chosen {
+            Some(piece) => self.chosen_header(at, piece)?,
+            None => self.header(fd, at)?,
+        };
         let internet = self.internet_stream(fd);
         let socket::Receiving { flags, returned } = socket::receiving(flags);
         let mut carried = Carried::default();

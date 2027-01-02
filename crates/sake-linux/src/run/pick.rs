@@ -197,6 +197,7 @@ impl<M: Machine> Processes<M> {
         self.dismiss(memories, task)?;
         let number = task.process.number();
         disk.files.end_threads(sake_files::Process(number)).map_err(broken)?;
+        disk.renew_address_space(number).map_err(broken)?;
         if self.running == task.thread {
             self.running = number;
         }
@@ -205,6 +206,13 @@ impl<M: Machine> Processes<M> {
         let threads = Renumbering { from: former, to: number };
         self.ipc.renumber(threads);
         disk.hosts.renumber(threads);
+        disk.times.renumber(threads);
+        disk.cgroups.renumber(threads);
+        disk.pids.renumber(threads);
+        disk.settle_cgroup(number).map_err(broken)?;
+        // (`execve` したスレッドは、子の時刻の名前空間に移る)
+        disk.times.execute(number);
+        disk.settle_time(number).map_err(broken)?;
         disk.settle_host(number).map_err(broken)?;
         disk.settle_ipc(number, &self.ipc).map_err(broken)?;
         task.signals.defer(None);

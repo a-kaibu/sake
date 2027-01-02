@@ -125,6 +125,27 @@ fn make(cursors: &mut Cursors, asked: Asked, mask: &Plane, color: Option<Plane>)
     Ok(Step::Done(Answer::new(handle.ok_or(refused(User32Case::CursorHandlesExhausted))?.0)))
 }
 
+/// 一覧の画像から作るアイコンの面。
+pub struct Faces {
+    /// 白黒のマスク。
+    pub mask: Plane,
+    /// 色の面。マスクと同じ大きさ。
+    pub color: Plane,
+}
+
+/// 面 `faces` のアイコンを作る (熱点は中央)。ハンドルが尽きれば `None`。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば `None`
+/// - 後: 色の面の大きさのアイコン。熱点は幅と高さの半分 (切り捨て) @test(an_icon_from_the_faces_is_centred) @test(sake::guests imagereplace::the_default_host_matches_windows)
+pub fn listed_icon(cursors: &mut Cursors, Faces { mask, color }: Faces) -> Option<u32> {
+    let size = Size { width: color.width, height: color.height };
+    let and = packed_plane(&mask.pixels, size);
+    let hot = hot_spot(true, Point { x: 0, y: 0 }, size);
+    let made = Cursor { hot: (hot.x, hot.y), size: (size.width, size.height), and, xor: Xor::Solid(color.pixels), odd: false };
+    cursors.create_icon(Picture::Indirect(made)).map(|handle| handle.0)
+}
+
 /// `CreateIconIndirect`。面を写した新しいアイコン (fIcon が 0 ならカーソル) のハンドルを返し、最後のエラーは変えない。マスクが NULL か
 /// 無いハンドル、色の面が無いハンドルなら NULL (最後のエラーは変えない)。大きさが違えば NULL と ERROR_INVALID_PARAMETER。
 pub struct CreateIconIndirect;

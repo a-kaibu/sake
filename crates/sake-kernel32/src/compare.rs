@@ -12,13 +12,15 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::collation::{collation, keying};
 use sake_kernel32_core::compare::mapping::lc_map_string_a;
+use sake_kernel32_core::compare::named::compare_string_ex;
 use sake_kernel32_core::compare::{compare_string_a, compare_string_w, lstrcmp_a, lstrcmp_w, lstrcmpi_a, lstrcmpi_w};
 
 pub use sake_kernel32_core::compare::{Unordered, cstr, linguistic_order};
 
 /// 文字列を比べる関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 8] = [
     api!(Kernel32, "CompareStringA", narrow pure(collation) compare_string_a),
+    api!(Kernel32, "CompareStringEx", pure(collation) compare_string_ex),
     api!(Kernel32, "CompareStringW", pure(collation) compare_string_w),
     api!(Kernel32, "LCMapStringA", pure(keying) lc_map_string_a),
     api!(Kernel32, "lstrcmpA", narrow pure(collation) lstrcmp_a),

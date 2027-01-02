@@ -84,8 +84,7 @@ impl World {
 
     /// 操作 `O` を終わりまで進める。
     fn run<O: for<'a> Operation<State<'a> = Math<'a>, Ask = Need, Next = Loading>>(&mut self, args: O::Args) -> Result<Answer, TestCaseError> {
-        let failed = |halt| TestCaseError::fail(format!("{halt:?}"));
-        let mut step = O::start(self.math(), args).map_err(failed)?;
+        let mut step = O::start(self.math(), args)?;
         loop {
             match step {
                 Step::Done(answer) => return Ok(answer),
@@ -102,7 +101,7 @@ impl World {
                         }
                         Need::Take(_) | Need::Return(_) | Need::Face(_) | Need::Discard(_) | Need::Blob(_) | Need::Fill { .. } | Need::Read(_) | Need::Resource { .. } => return Err(TestCaseError::fail("面への読み込みに要らない頼み")),
                     };
-                    step = O::resume(self.math(), next, reply).map_err(failed)?;
+                    step = O::resume(self.math(), next, reply)?;
                 }
             }
         }

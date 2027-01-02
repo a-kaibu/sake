@@ -1,5 +1,7 @@
 //! Arm64: SVC の X8 の番号と、X0 から X5 の引数。答えは X0 に戻る。SVC の中の番号は見ない。
 
+use sake_linux_core::ptrace::arm_hardware::ArmHardware;
+use crate::machine::TRAPPED_HARDWARE;
 use sake_linux_core::cpuinfo::{ARM_FEATURES, Processor};
 use sake_linux_core::signals::frame_a64::{self, Fault, Level, Touch};
 use sake_linux_core::userns::Ids;
@@ -17,13 +19,14 @@ use sake_process::space::{Ran, Why};
 use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{End, Signal, Unsupported, state as broken};
-use crate::machine::{Debuggee, Delivered, Machine, Resumed, Return, Stop};
+use crate::machine::{Beginning, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
 
 mod debugger;
 mod delivery;
 mod seen;
+mod watching;
 mod simd;
 
 /// CPU の機能の語 (AT_HWCAP): 浮動小数点 (FP)、SIMD (ASIMD)、AES、PMULL、SHA1、SHA2、CRC32、一命令の原子的な読み書き (ATOMICS)。
@@ -48,6 +51,8 @@ pub struct State {
     at: u64,
     /// `ptrace` に見える呼び出しの状態。
     trace: seen::Seen,
+    /// 追う側の置いたハードウェアのブレークポイントと監視点。
+    hardware: ArmHardware,
 }
 
 /// Arm64 の CPU を動かす実行器 `X`。
@@ -122,11 +127,11 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         Processor::Arm { features: FEATURES }
     }
 
-    #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
-    fn start(entry: u64, pointer: u64) -> Result<State, End> {
+    #[flux_rs::spec(fn(Beginning) -> Result<State, End>)]
+    fn start(Beginning { entry, pointer }: Beginning) -> Result<State, End> {
         let mut cpu = Cpu::new(entry);
         cpu.sp = pointer;
-        Ok(State { cpu, fault: Fault::default(), code: 0, at: 0, trace: seen::Seen::default() })
+        Ok(State { cpu, fault: Fault::default(), code: 0, at: 0, trace: seen::Seen::default(), hardware: ArmHardware::default() })
     }
 
     #[flux_rs::spec(fn(&mut State, u64) -> Result<(), End>)]
@@ -156,19 +161,26 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         let left = state.trace.budget(left);
         let stepping = state.trace.stepping();
         let cpu = &mut state.cpu;
+        let hardware = &state.hardware;
+        let mut hit = None;
         let ran = memory.space.turn(thread, left, X::base, |memory, budget| {
-            let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
-            let why = match exit {
-                // (一命令を終えた停止も、失敗と同じく処理してから戻る)
-                Exit::Budget if stepping => Why::Trap,
-                Exit::Budget => Why::Budget,
-                Exit::Fault(_) => Why::Fault,
-                Exit::Gate(_) | Exit::Trap(_) | Exit::SupervisorCall(_) | Exit::Counter(_) | Exit::InvalidateCode(_) => Why::Trap,
+            let (exit, steps) = if hardware.armed() {
+                let watched = watching::run(cpu, memory, hardware, budget);
+                hit = watched.hit;
+                (watched.exit, watched.steps)
+            } else {
+                executor.advance(cpu, memory, budget).map_err(Broken::Executor)?
             };
+            // (当たりの停止は、処理を待つ。監視点の当たりはメモリの失敗の形で出る)
+            let why = if hit.is_some() { Why::Trap } else { why_ran(&exit, stepping) };
             Ok(Ran { exit, why, steps })
         })?;
         host.ran(Work::steps(ran.steps));
         state.trace.excepted();
+        if let Some(at) = hit {
+            (state.code, state.at) = (TRAPPED_HARDWARE, at);
+            return Ok((Stop::Failed(Signal::TRAP), ran.steps));
+        }
         let stop = match ran.exit {
             Exit::Budget => Stop::Budget,
             Exit::SupervisorCall(_) => {
@@ -242,5 +254,16 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
     fn returned(state: &mut State) {
         // 戻る命令 (ERET) が、排他の印を消す。
         state.cpu.reservation = None;
+    }
+}
+
+/// 実行器の止まった理由の、スレッドの区切り。
+const fn why_ran(exit: &Exit, stepping: bool) -> Why {
+    match exit {
+        // (一命令を終えた停止も、失敗と同じく処理してから戻る)
+        Exit::Budget if stepping => Why::Trap,
+        Exit::Budget => Why::Budget,
+        Exit::Fault(_) => Why::Fault,
+        Exit::Gate(_) | Exit::Trap(_) | Exit::SupervisorCall(_) | Exit::Counter(_) | Exit::InvalidateCode(_) => Why::Trap,
     }
 }

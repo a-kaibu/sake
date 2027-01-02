@@ -3,7 +3,9 @@ use core::cmp::Ordering;
 use proptest::prelude::*;
 use sake_winapi::args::{DataLength, Flags, LocaleNumber};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::LongPtr;
 
+use super::locale::Collator;
 use super::*;
 use crate::testing::Bytes;
 
@@ -90,6 +92,36 @@ proptest! {
         prop_assert!((1..=3).contains(&answer.value));
     }
 
+    /// 測った表の番号は一つの並べ方だけを持つ。
+    #[test]
+    fn every_listed_locale_has_one_collator(lcid in prop_oneof![Just(0x400_u32), Just(0x409), Just(0x411), Just(0x40c), Just(0x7777), Just(0x406), any::<u32>()]) {
+        let found = Collator::of(lcid);
+        let expected = match lcid {
+            0x400 => Some(Collator::Default),
+            0x409 => Some(Collator::Invariant),
+            0x411 => Some(Collator::Japanese),
+            0x40c => Some(Collator::AsciiInvariant),
+            0x7777 => Some(Collator::Invalid),
+            0x406 => None,
+            _ => found,
+        };
+        prop_assert_eq!(found, expected);
+    }
+
+    /// 無い地域の他は、ASCII の列の順を決める。不変の並びは機械のコードページによらない。
+    #[test]
+    fn ascii_is_ordered_in_every_collator(first in words(), second in words()) {
+        let units = |text: &str| text.encode_utf16().collect::<Vec<_>>();
+        let (wide_first, wide_second) = (units(&first), units(&second));
+        for collator in [Collator::Default, Collator::Japanese, Collator::Invariant, Collator::AsciiInvariant] {
+            for system in [CodePage::Western, CodePage::Japanese] {
+                prop_assert!(collator.wide(&wide_first, &wide_second, system).is_some());
+                prop_assert!(collator.narrow(first.as_bytes(), second.as_bytes(), system).is_some());
+            }
+        }
+        prop_assert_eq!(Collator::Invariant.wide(&wide_first, &wide_second, CodePage::Japanese), Some(CodePage::Western));
+    }
+
     /// 最初の一回だけが最初。
     #[test]
     fn only_the_first_call_is_first(calls in 1_usize..5) {
@@ -126,5 +158,19 @@ proptest! {
         let mut made = vec![0; text.len()];
         Collation::guest(&mut world).read_into(Va::new(TARGET), &mut made).unwrap();
         prop_assert_eq!(made, text.to_ascii_uppercase().into_bytes());
+    }
+}
+
+proptest! {
+    /// 名前が NULL の `CompareStringEx` は既定の地域の `CompareStringW` と同じ順で、ハンドルは受け取らない。
+    #[test]
+    fn a_null_name_compares_as_the_default_locale(first in words(), second in words()) {
+        let mut world = World::default();
+        world.put_wide(FIRST, &first);
+        world.put_wide(SECOND, &second);
+        let wide = compare_string_w(&mut world, (LocaleNumber(0x400), Flags(0), Va::new(FIRST), DataLength(u32::MAX), Va::new(SECOND), DataLength(u32::MAX))).unwrap();
+        let ex = |handle| (Va::new(0), Flags(0), Va::new(FIRST), DataLength(u32::MAX), Va::new(SECOND), DataLength(u32::MAX), Va::new(0), Va::new(0), LongPtr(handle));
+        prop_assert_eq!(named::compare_string_ex(&mut world, ex(0)).unwrap().value, wide.value);
+        prop_assert_eq!(named::compare_string_ex(&mut world, ex(1)).unwrap(), Answer::fail(WinError::INVALID_PARAMETER, 0));
     }
 }

@@ -1,5 +1,7 @@
 //! フォント・行の高さ・当たり判定・見える行 ([`super`])。
 
+use sake_user32_core::listview::repaint::Ensuring;
+use super::redraw;
 use sake_user32_core::listview::state::ListView;
 use sake::win::abi::Guest;
 use crate::User;
@@ -78,14 +80,12 @@ pub(super) fn height_of(user: &User, hwnd: Hwnd) -> Result<u32, End> {
 }
 
 /// LVM_ENSUREVISIBLE。無い項目は FALSE。一部だけ見える行を許す指定は、レポート表示では効かない。
-pub(super) fn ensure_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Result<Reply, End> {
+pub(super) fn ensure_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (item, visible): (u32, bool)) -> Result<Reply, End> {
     let height = height_of(ctx.dll(), hwnd)?;
+    let deferring = visible && redraw::deferring(ctx, hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    if list.row(item).is_none() {
-        return Ok(Reply::Return(0));
-    }
-    list.top = Some(list.view(height).shown(item));
-    Ok(Reply::Return(TRUE))
+    let ensured = list.ensure(Ensuring { item, height, visible, deferring }).map_err(|case| unsupported(API, case))?;
+    Ok(Reply::Return(u32::from(ensured)))
 }
 
 /// 列 0 を左端から動かした一覧の項目の位置は測っていない。
@@ -107,7 +107,7 @@ pub(super) fn label_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Re
     Ok(Label { text: width, column, icon })
 }
 
-/// LVM_GETITEMRECT。無い項目の答えは測っていない。
+/// LVM_GETITEMRECT。番号が項目の数以上なら何も書かず FALSE (guest/listcolumns.golden)。番号 -1 の答えは測っていない。
 pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect: u32) -> Result<Reply, End> {
     let Ok([code, ..]) = ctx.read_or_raise::<[u32; 4]>(Va::new(rect))? else {
         return Err(unsupported(API, User32Case::UnreadableWritableMemory));
@@ -115,7 +115,10 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect
     let height = height_of(ctx.dll(), hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     unmoved(list)?;
-    if list.row(item).is_none() || list.columns.is_empty() {
+    if item != NONE && list.row(item).is_none() {
+        return Ok(Reply::Return(0));
+    }
+    if item == NONE || list.columns.is_empty() {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
     let mut widths = Vec::new();

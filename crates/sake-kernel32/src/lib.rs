@@ -49,7 +49,6 @@ pub mod priority;
 pub mod process;
 pub mod relocate;
 pub mod resupdate;
-mod secured;
 pub mod seek;
 pub mod seh;
 pub mod settings;
@@ -63,7 +62,6 @@ pub mod waitable;
 pub mod whom;
 pub mod atoms;
 mod badptr;
-mod calendar;
 mod cancelio;
 pub mod compare;
 mod conio;
@@ -100,7 +98,6 @@ mod pointer;
 mod processor;
 pub mod resname;
 mod semaphore;
-pub mod shellfile;
 pub mod sakecrt;
 mod steps;
 pub mod sortkey;
@@ -124,7 +121,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &apc::APIS,
     &atoms::APIS,
     &badptr::APIS,
-    &calendar::APIS,
     &cancelio::APIS,
     &child::APIS,
     &class::APIS,
@@ -159,7 +155,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &fullpath::APIS,
     &global::APIS,
     &heap::APIS,
-    &heap::information::APIS,
     &hfile::APIS,
     &identity::APIS,
     &inifile::APIS,
@@ -191,7 +186,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &pipe::APIS,
     &pipe::ops::APIS,
     &named_pipes::APIS,
-    &pipe::waits::APIS,
     &pointer::APIS,
     &ports::APIS,
     &priority::APIS,
@@ -216,7 +210,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &times::APIS,
     &toolhelp::APIS,
     &session::APIS,
-    &toolhelp::modules::APIS,
     &verify::APIS,
     &version::APIS,
     &volume::APIS,

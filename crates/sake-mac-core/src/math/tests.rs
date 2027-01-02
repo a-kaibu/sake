@@ -40,4 +40,20 @@ proptest! {
         prop_assert_eq!(value(Call::Nexttoward { x, toward: extended(y) }).to_bits(), value(Call::Nextafter { x, y }).to_bits());
         prop_assert_eq!(value(Call::Nexttoward { x, toward: extended(x) }).to_bits(), x.to_bits());
     }
+
+    #[test]
+    fn rounding_clears_the_bits_after_the_point(bits in any::<u64>()) {
+        let x = f64::from_bits(bits);
+        let exponent = (bits >> 52) & 0x7FF;
+        // (指数が 1023 未満なら整数の部分は無く、1075 以上なら端数が無い)
+        let cut = match exponent {
+            0..1023 => bits & (1 << 63),
+            1023..1075 => bits & u64::MAX.wrapping_shl(u32::try_from(1075_u64.wrapping_sub(exponent)).unwrap()),
+            _ => bits,
+        };
+        let cut = if x.is_nan() { bits | 1 << 51 } else { cut };
+        prop_assert_eq!(value(Call::Trunc { x }).to_bits(), cut);
+        let low = if x < 0.0 && f64::from_bits(cut) != x { (f64::from_bits(cut) - 1.0).to_bits() } else { cut };
+        prop_assert_eq!(value(Call::Floor { x }).to_bits(), low);
+    }
 }

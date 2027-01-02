@@ -5,20 +5,20 @@
 //!   下の行の位置へ書く。
 //! - 書くのに失敗した呼び出しは、何も書かなかったことになる。
 
-use sake_image::Size;
+use sake_image::{Size, jpeg_write, png_write};
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::Va;
 use sake_winapi::portable::DoubleBits;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::answering::{Stop, foreign, given, settled, stepped};
+use crate::cases::WindowscodecsCase;
 use crate::object::Object;
 use crate::refusal::Refusal;
 
-use super::bmp::per_metre;
+use super::bmp;
 use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched, only_null, unmeasured};
-use super::pixel::negotiated;
-use super::{Draft, Encoding, Stage};
+use super::{Chosen, Container, Draft, Encoding, Stage};
 
 #[cfg(test)]
 mod tests;
@@ -59,11 +59,15 @@ pub fn initialize(mut state: State<'_>, (this, _options): (ComObject, ComObject)
 ///
 /// # 契約
 /// - 拒む: 絵でない物は `NotWicObject` で止まる
-/// - 後: 書いた後は WRONGSTATE、0 の辺は E_INVALIDARG。ほかは大きさを覚える @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+/// - 後: 書いた後は WRONGSTATE、0 の辺は E_INVALIDARG、PNG の 65535、JPEG の 65500 を超える辺は IMAGESIZEOUTOFRANGE。ほかは大きさを覚える @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
 pub fn set_size(mut state: State<'_>, (this, width, height): (ComObject, DataLength, DataLength)) -> Result<Answer, Halt> {
+    let container = state.owner(this.0)?.1.container;
     state.staged(this.0, |stage| {
         let draft = stage.draft()?.unwritten()?;
         given(width.0.min(height.0))?;
+        if width.0.max(height.0) > container.largest_side() {
+            return Err(Refusal::ImageSizeOutOfRange.into());
+        }
         draft.size = Some(Size { width: width.0, height: height.0 });
         Ok(())
     })
@@ -73,13 +77,23 @@ pub fn set_size(mut state: State<'_>, (this, width, height): (ComObject, DataLen
 ///
 /// # 契約
 /// - 拒む: 絵でない物は `NotWicObject` で止まる
-/// - 後: 書いた後は WRONGSTATE、[`per_metre`] にできない値があれば E_INVALIDARG。ほかは 1 メートルの画素数を覚える @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+/// - 後: 書いた後は WRONGSTATE、入れ物の解像度にできない値があれば E_INVALIDARG。ほかは BMP と PNG は 1 メートル、JPEG は 1 インチの画素数を覚える @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
 pub fn set_resolution(mut state: State<'_>, (this, x, y): (ComObject, DoubleBits, DoubleBits)) -> Result<Answer, Halt> {
-    let [x, y] = [x, y].map(|bits| per_metre(f64::from_bits(bits.0)));
+    let [x, y] = [x, y].map(|bits| f64::from_bits(bits.0));
+    let container = state.owner(this.0)?.1.container;
+    // 非数の解像度は、PNG と JPEG の書き手の答えを測っていない。
+    if container != Container::Bmp && (x.is_nan() || y.is_nan()) {
+        return Err(unmeasured());
+    }
+    let [x, y] = [x, y].map(|per_inch| match container {
+        Container::Bmp => bmp::per_metre(per_inch),
+        Container::Png => png_write::per_metre(per_inch),
+        Container::Jpeg => jpeg_write::density(per_inch).map(u32::from),
+    });
     state.staged(this.0, |stage| {
         let draft = stage.draft()?.unwritten()?;
         let (Some(x), Some(y)) = (x, y) else { return Err(Refusal::InvalidArgument.into()) };
-        draft.density = [x, y];
+        draft.density = Some([x, y]);
         Ok(())
     })
 }
@@ -134,6 +148,11 @@ pub fn set_thumbnail(mut state: State<'_>, (this, source): (ComObject, ComObject
 /// - 拒む: 絵でない物は `NotWicObject` で止まる
 /// - 後: Initialize の前は NOTINITIALIZED、後は UNSUPPORTEDOPERATION。出力先は変えない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
 pub fn get_metadata_query_writer(mut state: State<'_>, (this, _out): (ComObject, Va)) -> Result<Answer, Halt> {
+    let (_, encoding) = state.owner(this.0)?;
+    // PNG と JPEG は書き手を返す (測っていない)。
+    if encoding.container != Container::Bmp && encoding.stage().is_ok_and(|stage| stage.draft().is_ok()) {
+        return Err(Halt::Refused(WindowscodecsCase::UnmeasuredEncoder.into()));
+    }
     state.staged(this.0, |stage| {
         stage.draft()?;
         Err(Refusal::UnsupportedOperation.into())
@@ -160,26 +179,27 @@ impl Operation for SetPixelFormat {
 
     /// # 契約
     /// - 拒む: 絵でない物は `NotWicObject` で止まる。読み書きできなければ access violation
-    /// - 後: 書いた後は WRONGSTATE、NULL は E_INVALIDARG。ほかは [`negotiated`] の形式を覚えて、その GUID を書き戻す @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::the_chosen_format_is_written_back)
+    /// - 後: 書いた後は WRONGSTATE、NULL は E_INVALIDARG。ほかは [`Chosen::negotiated`] の形式を覚えて、その GUID を書き戻す @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::the_chosen_format_is_written_back)
     fn start(mut state: State<'_>, (this, format): Self::Args) -> Stepped {
         let (_, encoding) = state.owner(this.0)?;
+        let container = encoding.container;
         let open = encoding.stage().and_then(|stage| stage.draft().and_then(Draft::unwritten).map(|_| ()));
         if let Err(refusal) = open.and_then(|()| given(format.get())) {
             return settled(Err(Stop::Refused(refusal))).map(Step::Done);
         }
-        let pixel = negotiated(state.guest.read::<16>(format)?);
+        let pixel = Chosen::negotiated(container, state.guest.read::<16>(format)?);
         state.guest.write(format, &pixel.guid())?;
         let (_, encoding) = state.owner(this.0)?;
         stepped((|| {
             encoding.stage()?.draft()?.pixel = Some(pixel);
-            Ok(Step::Ask(Wanted::Notice(Notice::Format), Next::Noticed))
+            Ok(Step::Ask(Wanted::Notice(Notice::Format), Next::Noticed(None)))
         })())
     }
 
     /// # 契約
     /// - 後: S_OK @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::the_chosen_format_is_written_back)
     fn resume(_: State<'_>, next: Next, supplied: Supplied) -> Stepped {
-        let (Next::Noticed, Supplied::Done) = (next, supplied) else { return Err(mismatched()) };
+        let (Next::Noticed(_), Supplied::Done) = (next, supplied) else { return Err(mismatched()) };
         Ok(finished())
     }
 }

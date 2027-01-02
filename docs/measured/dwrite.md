@@ -253,7 +253,7 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - ConvertFontToLOGFONT と ConvertFontFaceToLOGFONT は、高さ・幅・角度を 0、lfCharSet を 1、lfOutPrecision を 8 にする。太さの模倣を足した書体の lfWeight は元の書体の太さに 151 を足した値。
 - NULL の書体・実体・LOGFONT は E_INVALIDARG で、書き出し先の LOGFONT は 0、システムの書体の印は FALSE。
 - 日本語版の設定では、日本語版 Windows で測った表 (guest/dwgdiname.ja-golden) を引く。lfFaceName は日本語の名前がある家族ではその名前になる。
-- CreateFontFaceFromHdc は DC に選んだ GDI の書体の実体を渡す (guest/dwhdc.golden)。太字の模倣は lfWeight 600 以上 (550 はそのまま)、斜体の模倣は lfItalic で、家族に本物の書体があればそれを選ぶ。NULL の DC は E_INVALIDARG、DC でないハンドルは E_FAIL、ビットマップの書体は DWRITE_E_FILEFORMAT。書体を引いた呼び出しは最後のエラーを 0 にする。
+- CreateFontFaceFromHdc は DC に選んだ GDI の書体の実体を渡す (guest/dwhdc.golden)。GDI が本物の太字か斜体の面を選べばその面の実体で、GDI が太字を合成する太さ (docs/measured/gdi32.md の「太さと斜体で選ぶ書体」) なら太字の模倣を、直立の面に lfItalic を頼むと斜体の模倣を足す (guest/dwhdcb.golden)。NULL の DC は E_INVALIDARG、DC でないハンドルは E_FAIL、ビットマップの書体は DWRITE_E_FILEFORMAT。書体を引いた呼び出しは最後のエラーを 0 にする。
 - IDWriteGdiInterop1 の CreateFontFromLOGFONT は NULL の集まりをシステムの集まりとして同じように引く。GetFontSignature は書体の OS/2 の表の ulUnicodeRange1〜4 と ulCodePageRange1・2 を書き、模倣の有無で変わらない。NULL の引数は 24 バイトを 0 にして E_INVALIDARG (guest/dwgdi1.golden)。
 
 ## 新しい版のインターフェイス (guest/dwnewer)
@@ -277,3 +277,20 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - 模倣が 3 より大きい、ファイルの数が 1 でない、種類が BITMAP か 8 以上、番号がファイルに無いと E_INVALIDARG。集まりでないファイルに COLLECTION、集まりに CFF か TRUETYPE を頼むと DWRITE_E_FILEFORMAT。実体の種類は頼んだもの (UNKNOWN はファイルのもの)。
 - 工場が作る実体は、書体から引く実体とは別に分け合う。同じ引数なら生きている間は同じポインタ。実体は渡されたファイルのオブジェクトと工場の参照を一つずつ持ち、GetFiles はそのファイルを返す。
 - 太字の模倣は太さ 700、斜体の模倣は傾き OBLIQUE (1) を答える。太い書体に太字の模倣を頼んでも模倣は 1 のまま。
+
+## 書体と実体の問い合わせ (guest/dwmore)
+
+- GetUnicodeRanges の範囲は、cmap がグリフ 0 でない番号を割り当てる符号位置を、隣り合うものをまとめた並び。(3, 10) の形式 12 があればその組、無ければ基本の面の対応。Verdana と MS Gothic は全ての範囲の値が一致した。CI の Windows の Segoe UI と Microsoft Sans Serif は sake の書体と版が違い、範囲の数だけが一致した。
+- 範囲の上限が足りないと E_NOT_SUFFICIENT_BUFFER で、数には全ての数、書き出し先には上限までを書く。書き出し先が NULL で上限が 0 でないと、数に 0 を書いて E_INVALIDARG。
+- GetCaretMetrics は hhea の caretSlopeRise・caretSlopeRun・caretOffset。斜体の模倣は rise が unitsPerEm、run が unitsPerEm×87/256 (切り下げ)。
+- HasVerticalGlyphVariants は GSUB に vert の特徴を持つ MS Gothic だけが TRUE。
+- 色の表の無い書体は IsColorFont が FALSE、配色の数も色の数も 0。
+- GetLocality は 2 (手元)。IsGlyphLocal はどの番号も TRUE、AreGlyphsLocal も TRUE。
+- AreCharactersLocal は、U+10FFFF を超える番号を数えず、残りが全て書体にあれば TRUE。番号の並びが NULL で数が 0 でないと、FALSE を書いて E_INVALIDARG (AreGlyphsLocal も同じ)。
+
+## GDI に合わせた送り幅と寸法 (guest/dwgca)
+
+- IDWriteFontFace1::GetGdiCompatibleGlyphAdvances は、レイアウトと同じ決まりの画素の幅 (GDI の太字の模倣は 1 画素広い) を、em の画素の数 (ppem) で em の単位へ戻して丸める。
+- 大きさが負か非数か、比が正でないか、番号の並びが NULL なら、送り幅を 0 にして E_INVALIDARG。画素の数が 0 になる大きさは 0 を書いて S_OK。数が 0 なら何も書かずに S_OK。
+- IDWriteFontFace1::GetGdiCompatibleMetrics は、GetGdiCompatibleMetrics の 10 語に続けて、箱と添字の 12 語も画素の整数に合わせる。
+- 横向きの送り幅と、回転やせん断のある行列は、規則が分かっていないので呼び出しを止める。回転の行列は Verdana で回転の無いときと違う幅になる。横向きは、Segoe UI・Verdana では縦の送りを画素に丸めた値 (8 ppem だけ 1/64 画素) で、MS PGothic は大きさにより 1 画素広い。

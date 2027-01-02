@@ -18,6 +18,7 @@ use super::cases::D2d1Case;
 use super::object::{Body, Object, Thing, owned};
 use sake_d2d1_core::effects::Effect;
 use sake_d2d1_core::interfaces::Face;
+use sake_winapi::args::ComObject;
 use super::path::Path;
 
 /// 番地 `at` の図形か線の書式。
@@ -36,8 +37,8 @@ impl Painting for D2d1 {
         }
     }
 
-    fn surfaced(&mut self, this: u32, bitmap: u32) -> Result<bool, D2d1Case> {
-        super::surface::readable(self, this, bitmap)
+    fn surfaced(&mut self, this: ComObject, bitmap: u32) -> Result<bool, D2d1Case> {
+        super::surface::readable(self, this.0, bitmap)
     }
 
     fn forget(&mut self) {
@@ -94,6 +95,10 @@ impl Painting for D2d1 {
             Some(Object::Owned(_, Thing::Effect(effect))) => Some(*effect),
             _ => None,
         }
+    }
+
+    fn undrawable(&self, bitmap: u32) -> bool {
+        matches!(self.objects.kind_ref(bitmap), Some(Object::Owned(_, Thing::Bitmap(held))) if held.options == Some(sake_d2d1_core::surface::READBACK))
     }
 
     fn pictured(&self, bitmap: u32) -> Result<(&Image, [Real; 2]), D2d1Case> {

@@ -23,9 +23,11 @@ use sake_x64::inst::Trap;
 use crate::abi::Abi;
 use crate::calls::Request;
 use crate::end::{End, Signal, Unsupported, state};
-use crate::machine::{page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
+use crate::machine::{Beginning, page_error, Debuggee, Delivered, Machine, Resumed, Return, Stop};
 use crate::mman::{Failure, ProcessMemory};
 use crate::signals::{Caught, Cause};
+use crate::machine::watching;
+use sake_linux_core::ptrace::hardware::{Hardware, Hits};
 
 mod arch;
 mod debugger;
@@ -90,6 +92,8 @@ pub struct State {
     original: u64,
     /// TF を追う側が立てた。
     stepping: bool,
+    /// 追う側の置いたハードウェアのブレークポイントと監視点。
+    hardware: Hardware,
 }
 
 impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
@@ -111,12 +115,12 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
         Processor::X64 { maker: cpuid::leaf(0, Subleaf(0)), version: cpuid::leaf(FEATURE_LEAF, Subleaf(0)), extended: cpuid::leaf(EXTENDED_LEAF, Subleaf(0)), structured: cpuid::leaf(STRUCTURED_LEAF, Subleaf(0)), name: name() }
     }
 
-    #[flux_rs::spec(fn(u64, u64) -> Result<State, End>)]
-    fn start(entry: u64, pointer: u64) -> Result<State, End> {
+    #[flux_rs::spec(fn(Beginning) -> Result<State, End>)]
+    fn start(Beginning { entry, pointer }: Beginning) -> Result<State, End> {
         let mut cpu = Cpu::new(entry);
         cpu.selectors = Selectors::LONG_LINUX;
         cpu.set_reg(Reg::Rsp, pointer);
-        Ok(State { cpu, exception: Exception::default(), original: debugger::NO_CALL, stepping: false })
+        Ok(State { cpu, exception: Exception::default(), original: debugger::NO_CALL, stepping: false, hardware: Hardware::default() })
     }
 
     #[flux_rs::spec(fn(&mut State, u64) -> Result<(), End>)]
@@ -137,12 +141,15 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
 
     #[flux_rs::spec(fn<H>(&mut Self, &mut State, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
-        let (executor, State { cpu, exception, original, stepping }) = (&mut *self.executor, registers);
+        let (executor, State { cpu, exception, original, stepping, hardware }) = (&mut *self.executor, registers);
         // (命令を実行した後は、呼び出しの外)
         *original = debugger::NO_CALL;
         let mut far = None;
+        let mut hits = Hits::default();
         let ran = memory.space.turn(thread, left, X::base, |memory, budget| {
-            let (exit, steps) = executor.advance(cpu, memory, budget).map_err(Broken::Executor)?;
+            let watched = watching::advance(cpu, memory, hardware, budget, |cpu, memory, budget| executor.advance(cpu, memory, budget).map_err(Broken::Executor))?;
+            hits = watched.hits;
+            let (exit, steps) = (watched.exit, watched.steps);
             let (exit, outcome) = far::settle(cpu, memory, exit);
             far = outcome;
             let why = match exit {
@@ -150,9 +157,14 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for X64<'_, X> {
                 Exit::Fault(_) => Why::Fault,
                 Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) | Exit::System(_) | Exit::Far(_) => Why::Trap,
             };
+            // (当たりの停止は、処理を待つ)
+            let why = if hits.is_empty() { why } else { Why::Trap };
             Ok(Ran { exit, why, steps })
         })?;
         host.ran(Work::steps(ran.steps));
+        if let Some(code) = watching::debugged::<Cpu>(hardware, &ran.exit, hits) {
+            return Ok((debugger::trapped(cpu, exception, code), ran.steps));
+        }
         let stop = match ran.exit {
             Exit::Budget => Stop::Budget,
             Exit::Syscall => Stop::Call(Request {

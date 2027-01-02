@@ -19,14 +19,13 @@
 //! プロセスのヒープと同じく領域を足し、伸びないヒープは NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。
 //! `HeapDestroy` は全ての領域を返す。
 
-pub mod information;
-
 use sake::win::api::{Api, api};
-use sake::win::kernel32::heap::seat::heap_seat;
+use sake::win::kernel32::heap::seat::{heap_seat, informing};
 use sake_kernel32_core::memory::heaps::entry::{self, HeapAlloc, HeapCompact, HeapFree, HeapLock, HeapReAlloc, HeapValidate, InTurn};
+use sake_kernel32_core::memory::heaps::information::heap_set_information;
 
 /// ヒープの関数。
-pub static APIS: [Api; 12] = [
+pub static APIS: [Api; 13] = [
     api!(Kernel32, "GetProcessHeap", pure(heap_seat) entry::get_process_heap),
     api!(Kernel32, "HeapAlloc", step(heap_seat) InTurn<HeapAlloc>),
     api!(Kernel32, "HeapReAlloc", step(heap_seat) InTurn<HeapReAlloc>),
@@ -39,4 +38,5 @@ pub static APIS: [Api; 12] = [
     api!(Kernel32, "HeapLock", narrow step(heap_seat) InTurn<HeapLock>),
     api!(Kernel32, "HeapUnlock", narrow pure(heap_seat) entry::heap_unlock),
     api!(Kernel32, "HeapWalk", narrow pure(heap_seat) entry::heap_walk),
+    api!(Kernel32, "HeapSetInformation", narrow pure(informing) heap_set_information),
 ];

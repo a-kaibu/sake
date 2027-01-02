@@ -16,6 +16,8 @@ use sake_ssa::x64::lift::{lift, outline, reach};
 use sake_x64::{Cpu, Reg, XmmReg};
 use sake_x64::exec::fetch_decode;
 use sake_x64::inst::sse::{Binary, Sse};
+use sake_cpu::inst::sse::Extended;
+use sake_isa::{Addr64, Gate};
 use sake_x64::inst::Op;
 
 use super::harness::{kind, length};
@@ -44,6 +46,9 @@ fn names(op: &Op) -> Vec<String> {
     let mut names = vec![first];
     if let Op::Sse(op) = op {
         names.push(format!("Sse.{}", kind(op)));
+        if let Sse::Extended { op, .. } = op {
+            names.push(format!("Extended.{}", kind(op)));
+        }
         if let Sse::Binary { op, .. } = op {
             names.push(format!("Binary.{}", kind(op)));
             match op {
@@ -87,7 +92,8 @@ fn x64_blocks_and_their_rewrites_match_the_reference() {
         "Add.Ps", "Add.Pd", "Add.Ss", "Add.Sd", "Sub.Ps", "Sub.Pd", "Sub.Ss", "Sub.Sd", "Mul.Ps", "Mul.Pd", "Mul.Ss", "Mul.Sd", "Div.Ps", "Div.Pd", "Div.Ss", "Div.Sd", "Sqrt.Ps", "Sqrt.Pd", "Sqrt.Ss", "Sqrt.Sd",
         "Min.Ps", "Min.Pd", "Min.Ss", "Min.Sd", "Max.Ps", "Max.Pd", "Max.Ss", "Max.Sd", "Compare.Ps", "Compare.Pd", "Compare.Ss", "Compare.Sd", "Resize.Single", "Resize.Double", "Packed(Single)",
         "Packed(Double)", "IntsToSingles", "IntsToDoubles", "SinglesToInts(true)", "SinglesToInts(false)", "DoublesToInts(true)", "DoublesToInts(false)", "Sse.CompareFlags", "Sse.ConvertFromInt",
-        "Sse.ConvertToInt",
+        "Sse.ConvertToInt", "Extended.ShuffleBytes", "Extended.AlignRight",
+        "Extended.AesRound", "Extended.AesInverseMix", "Extended.AesKeyAssist", "Extended.CarrylessMultiply",
     ];
     // 不正確の印が立っていないという仮定が当たっても外れても、同じに動く。
     sweep(|ram, start, limit| lift(ram, start, None, limit, Rounding::Exact), 0..2000, |seed| length(seed, 16), |_, _| {});
@@ -232,10 +238,29 @@ fn an_x64_outline_agrees_with_the_lifted_block() {
     outlines_agree(lift, outline);
 }
 
+/// AES と PCLMULQDQ の手前で区切ったブロック。この二つは表の引きと多くの掛け算で長い式になり、SMT では 1 個の命令の
+/// 同値も決まらないほど遅い。簡約の前後が同じに動くことは、参照実行器との比較で確かめる
+/// (`x64_blocks_and_their_rewrites_match_the_reference`)。
+fn before_ciphers(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
+    let mut decoding = ram.clone();
+    let cipher = core::iter::successors(fetch_decode(&mut decoding.clone(), start).ok().map(|inst| (start, inst)), |(rip, inst)| {
+        let next = rip.wrapping_add(u64::from(inst.len));
+        fetch_decode(&mut decoding, next).ok().map(|inst| (next, inst))
+    })
+    .take(limit.get())
+    .find(|(_, inst)| matches!(inst.op, Op::Sse(Sse::Extended { op: Extended::AesRound { .. } | Extended::AesInverseMix | Extended::AesKeyAssist(_) | Extended::CarrylessMultiply(_), .. })));
+    let gate = cipher.map(|(at, _)| Gate { first: Addr64::new(at), last: Addr64::new(at) });
+    // 境界はブロックの初めの命令には効かないので、初めが暗号の命令なら、命令の無いメモリを持ち上げる。
+    if cipher.is_some_and(|(at, _)| at == start) {
+        return lift(&mut Flat { base: start, read_only: u64::MAX, bytes: Vec::new() }, start, None, limit, Rounding::Rounded);
+    }
+    lift(ram, start, gate, limit, Rounding::Rounded)
+}
+
 /// 無作為な命令の列のブロックで、簡約の前後は全ての入口の状態で同値である。
 #[test]
 fn simplify_is_equivalent_on_x64_blocks() {
-    random_blocks_simplify(block);
+    random_blocks_simplify(before_ciphers);
 }
 
 /// 命令の種類だけで決めた区切りは、持ち上げが実際に終わる所と同じ。

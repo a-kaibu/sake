@@ -1,6 +1,8 @@
 //! セッションの一覧と問い合わせ。答えはヒープのブロックに置いて渡す。
 
-use sake_winapi::encoding::Encoding;
+use std::marker::PhantomData;
+
+use sake_winapi::encoding::Form;
 use sake_advapi32_core::account::{MACHINE_NAME, USER_NAME};
 use sake_kernel32_core::sessions::{Asked, Clock, Listing, Names, Refusal, Server, Told, query};
 use sake_save::Save;
@@ -27,10 +29,6 @@ pub struct Querying<'a> {
     pub clock: Clock,
 }
 
-const fn form<const WIDE: bool>() -> Encoding {
-    if WIDE { Encoding::Wide } else { Encoding::Ansi }
-}
-
 /// 出力先 `at` に書く。
 fn put(guest: &mut Guest<'_>, at: Va, bytes: &[u8]) -> Result<(), Halt> {
     match guest.write(at, bytes).or_fault()? {
@@ -49,7 +47,7 @@ fn exhausted() -> Halt {
 /// - 拒む: 開いていないハンドル、取れないヒープ、書けない出力先は `Refused`
 /// - 後: NULL の出力先は FALSE と 1784。予約が 0 でないか版が 1 でなければ出力先に 0 を書いて ERROR_INVALID_PARAMETER、`.` は
 ///   ERROR_ACCESS_DENIED、届かない相手は 1722。他は一覧と数を書いて TRUE と最後のエラー 0 @test(listing_sessions) @test(sake::guests wtsquery::the_default_host_matches_windows)
-pub struct Enumerate<const WIDE: bool>;
+pub struct Enumerate<F>(PhantomData<F>);
 
 /// [`Enumerate`] の続き。
 #[derive(Clone, Copy, Debug, Save)]
@@ -58,7 +56,7 @@ pub struct Listed {
     count: Va,
 }
 
-impl<const WIDE: bool> Operation for Enumerate<WIDE> {
+impl<F: Form> Operation for Enumerate<F> {
     type Args = (Handle, Number, Number, WordOut, Va);
     type State<'a> = Querying<'a>;
     type Ask = Block;
@@ -82,13 +80,13 @@ impl<const WIDE: bool> Operation for Enumerate<WIDE> {
             put(&mut state.guest, count, &[0; 4])?;
             return Ok(Step::Done(Answer::fail(error, FALSE)));
         }
-        let size = sake_num::len32(Listing { base: 0, form: form::<WIDE>(), width: out.width() }.bytes().len()).ok_or_else(exhausted)?;
+        let size = sake_num::len32(Listing { base: 0, form: F::ENCODING, width: out.width() }.bytes().len()).ok_or_else(exhausted)?;
         Ok(Step::Ask(Block { size }, Listed { out, count }))
     }
 
     fn resume(mut state: Querying<'_>, next: Listed, block: Option<u32>) -> Result<Step<Block, Listed>, Halt> {
         let base = block.ok_or_else(exhausted)?;
-        put(&mut state.guest, Va::new(base), &Listing { base, form: form::<WIDE>(), width: next.out.width() }.bytes())?;
+        put(&mut state.guest, Va::new(base), &Listing { base, form: F::ENCODING, width: next.out.width() }.bytes())?;
         put(&mut state.guest, next.out.at(), &next.out.encoded(base))?;
         put(&mut state.guest, next.count, &Listing::COUNT.to_le_bytes())?;
         Ok(Step::Done(Answer::fail(WinError::SUCCESS, TRUE)))
@@ -100,7 +98,7 @@ impl<const WIDE: bool> Operation for Enumerate<WIDE> {
 /// # 契約
 /// - 拒む: 開いていないハンドル、取れないヒープ、書けない出力先は `Refused`
 /// - 後: NULL の出力先は FALSE と 1784。この機械でない相手は ERROR_INVALID_PARAMETER。他は [`query`] の答え。失敗は出力先に触れない @test(asking_about_a_session) @test(sake::guests wtsquery::the_default_host_matches_windows)
-pub struct Query<const WIDE: bool>;
+pub struct Query<F>(PhantomData<F>);
 
 /// [`Query`] の続き。
 #[derive(Clone, Debug, Save)]
@@ -124,7 +122,7 @@ const fn refused(refusal: Refusal) -> WinError {
     }
 }
 
-impl<const WIDE: bool> Operation for Query<WIDE> {
+impl<F: Form> Operation for Query<F> {
     type Args = (Handle, Number, Number, WordOut, Va);
     type State<'a> = Querying<'a>;
     type Ask = Block;
@@ -138,7 +136,7 @@ impl<const WIDE: bool> Operation for Query<WIDE> {
             return Ok(Step::Done(Answer::fail(WinError::INVALID_PARAMETER, FALSE)));
         }
         let names = Names { user: USER_NAME, computer: MACHINE_NAME };
-        let answer = match query(Asked { session: session.0, kind: kind.0, form: form::<WIDE>() }, &names, &state.clock) {
+        let answer = match query(Asked { session: session.0, kind: kind.0, form: F::ENCODING }, &names, &state.clock) {
             Ok(answer) => answer,
             Err(refusal) => return Ok(Step::Done(Answer::fail(refused(refusal), FALSE))),
         };

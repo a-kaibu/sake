@@ -1,5 +1,8 @@
 //! システムコールの答えと、実行の側へ渡す頼み。
 
+use sake_linux_core::groups::Recipient;
+use sake_linux_core::uring::Direction;
+
 use super::*;
 
 /// システムコールを処理した結果。
@@ -37,6 +40,13 @@ pub enum Outcome {
     Await(Await),
     /// プロセスへシグナルを送る。
     Send(Sending),
+    /// `setns`: 記述子 `fd` の名前空間か、pidfd の指すプロセスの `flags` の名前空間に入る。
+    Join {
+        /// 名前空間の記述子か pidfd。
+        fd: i32,
+        /// 種類の旗。
+        flags: u32,
+    },
     /// 番号 `process` のプロセスを指す記述子を開く。
     OpenProcess {
         /// プロセスの番号 (正)。
@@ -56,6 +66,8 @@ pub enum Outcome {
     Jobs(JobCall),
     /// 他のプロセスが進んでから、同じ呼び出しを続ける。
     Block(Waits),
+    /// `/proc/<番号>/mem` を読み書きする。
+    Remote(RemoteAccess),
     /// `/proc/<番号>` の、プロセスの様子を書いたファイルを読む。
     Told(ToldRead),
     /// 機械全体の様子 (sysinfo) を、番地に書く。全てのプロセスを知る側が答える。
@@ -133,8 +145,8 @@ pub enum JobCall {
     Join {
         /// 入れるプロセス。
         process: u32,
-        /// 入れる先のグループ。
-        group: u32,
+        /// 入れる先のグループ。`None` は呼んだ側の名前空間に無い番号。
+        group: Option<u32>,
     },
     /// 新しいセッションを作る。
     Lead,
@@ -150,8 +162,8 @@ pub enum JobCall {
 /// シグナルを送る頼み。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sending {
-    /// `kill` の番号 (tkill・tgkill はスレッドの番号)。
-    pub target: u32,
+    /// 宛先 (始めの名前空間の番号。tkill・tgkill はスレッドの番号)。
+    pub to: Recipient,
     /// 宛先のスレッドの属するはずのプロセス (tgkill)。
     pub group: Option<u32>,
     /// シグナルの番号 (まだ確かめていない)。0 は、宛先があるかだけを調べる。
@@ -192,4 +204,17 @@ pub struct Information {
     pub exited: bool,
     /// 知らせた子を残す。
     pub kept: bool,
+}
+
+/// `/proc/<番号>/mem` の読み書き。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteAccess {
+    /// 記述子。
+    pub fd: i32,
+    /// 呼んだプロセスの側の範囲。
+    pub pieces: Vec<Piece>,
+    /// 番地。無ければ記述子の今の位置で、読み書きした長さだけ進む。
+    pub at: Option<i64>,
+    /// 空間から読むか、空間へ書くか。
+    pub direction: Direction,
 }

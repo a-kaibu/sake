@@ -1,6 +1,8 @@
 //! Arm64 のスレッドの、`ptrace` から見た状態 (arch/arm64/kernel/ptrace.c の `struct user_pt_regs` と、
 //! arch/arm64/kernel/signal.c の呼び出しのやり直し)。
 
+use sake_linux_core::ptrace::hardware::Hardware;
+use sake_linux_core::ptrace::arm_hardware::{ArmHardware, Bank};
 use sake_arm64::{Nzcv, Size};
 use sake_linux_core::ptrace::{Layout, Regset, Stop};
 use sake_num::{Absent, OrAbsent as _};
@@ -109,6 +111,14 @@ impl Debuggee for State {
         self.write(0, self.trace.original);
     }
 
+    fn hardware(&mut self) -> Option<&mut Hardware> {
+        None
+    }
+
+    fn forget_hardware(&mut self) {
+        self.hardware = ArmHardware::default();
+    }
+
     fn enter_call(&mut self) {
         // (x0 は引数のまま。番号が -1 の呼び出しだけ、先に -ENOSYS を答えにする)
         if self.trace.number == NO_CALL {
@@ -156,6 +166,8 @@ impl Debuggee for State {
             // (tpidr2_el0 は SME の CPU にだけある)
             Regset::ThreadLocal => Some([self.cpu.tpidr, 0].into_iter().flat_map(u64::to_le_bytes).collect()),
             Regset::CallNumber => Some(self.trace.number.to_le_bytes().to_vec()),
+            Regset::Breakpoints => Some(self.hardware.image(Bank::Break)),
+            Regset::Watchpoints => Some(self.hardware.image(Bank::Watch)),
             Regset::General | Regset::Extended | Regset::Unmeasured => None,
         }
     }
@@ -170,6 +182,8 @@ impl Debuggee for State {
                 self.trace.number = u32::from_le_bytes(*bytes.first_chunk::<4>()?);
                 self.follow_original();
             }
+            Regset::Breakpoints => return Some(self.hardware.write(Bank::Break, bytes)),
+            Regset::Watchpoints => return Some(self.hardware.write(Bank::Watch, bytes)),
             Regset::General | Regset::Extended | Regset::Unmeasured => return None,
         }
         Some(Ok(()))

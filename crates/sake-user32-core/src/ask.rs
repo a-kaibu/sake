@@ -18,6 +18,7 @@ sake_core::cases! {
         ImeStatusJapanese = "932 の設定の WINNLSGetEnableStatus (答えを測っていない)",
         IdleOfAnother = "呼んだプロセスでも NULL でもないハンドルの WaitForInputIdle (子のプロセスの入力待ちを測っていない)",
         UnwritableDeviceList = "GetRawInputDeviceList か GetRawInputBuffer の書けない数か入れ物 (Windows で測っていない)",
+        FarPointer = "4 GiB より上の番地を読み書きする指定",
         ClientWindow = "MDI クライアントのある TranslateMDISysAccel",
         OtherThreadsWindow = "デスクトップか別のスレッドのウィンドウの ChangeWindowMessageFilterEx",
         FilterReset = "メッセージ 0 の MSGFLT_RESET",
@@ -44,6 +45,14 @@ const MOUSE: u32 = 4;
 /// - 後: TRUE @test(sake::guests userask::the_default_host_matches_windows)
 pub const fn message_beep((): (), (_kind,): (Number,)) -> Result<Answer, Halt> {
     Ok(Answer::new(TRUE))
+}
+
+/// NotifyWinEvent。SetWinEventHook の無い sake には知らせを受ける相手が無いので、何もせず戻る (戻り値の無い関数)。
+///
+/// # 契約
+/// - 後: 最後のエラーを変えない @test(sake::guests appask::the_default_host_matches_windows)
+pub const fn notify_win_event((): (), _: (Number, Hwnd, Number, Number)) -> Result<Answer, Halt> {
+    Ok(Answer::new(0))
 }
 
 /// WaitForInputIdle。呼んだプロセス自身は、ウィンドウを作った後でも GUI のプロセスの扱いを受けない (guest/hookw.golden)。

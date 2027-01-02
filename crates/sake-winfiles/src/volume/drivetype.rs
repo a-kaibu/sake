@@ -6,7 +6,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::place::{Place, Target, look};
-use super::{Chars, Volumes};
+use super::{Encoding, Volumes};
 
 /// DRIVE_NO_ROOT_DIR (根でない、または無いドライブ)。
 const DRIVE_NO_ROOT_DIR: u32 = 1;
@@ -31,7 +31,7 @@ pub(super) const fn drive_type(place: Place) -> (u32, Option<WinError>) {
 /// # 契約
 /// - 拒む: [`look`] の拒むもの
 /// - 後: [`drive_type`] の種類と最後のエラー (NULL の名前は現在のドライブ) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
-fn get_drive_type(state: &mut dyn Volumes, chars: Chars, root: Va) -> Result<Answer, Halt> {
+fn get_drive_type(state: &mut dyn Volumes, chars: Encoding, root: Va) -> Result<Answer, Halt> {
     match drive_type(look(state, root, chars)?) {
         (kind, Some(error)) => Ok(Answer::fail(error, kind)),
         (kind, None) => Ok(Answer::new(kind)),
@@ -43,7 +43,7 @@ fn get_drive_type(state: &mut dyn Volumes, chars: Chars, root: Va) -> Result<Ans
 /// # Errors
 /// [`look`] の拒むもの。
 pub fn get_drive_type_a(state: &mut dyn Volumes, (root,): (Va,)) -> Result<Answer, Halt> {
-    get_drive_type(state, Chars::Ansi, root)
+    get_drive_type(state, Encoding::Ansi, root)
 }
 
 /// [`get_drive_type_a`] の UTF-16 版。
@@ -51,5 +51,5 @@ pub fn get_drive_type_a(state: &mut dyn Volumes, (root,): (Va,)) -> Result<Answe
 /// # Errors
 /// [`look`] の拒むもの。
 pub fn get_drive_type_w(state: &mut dyn Volumes, (root,): (Va,)) -> Result<Answer, Halt> {
-    get_drive_type(state, Chars::Wide, root)
+    get_drive_type(state, Encoding::Wide, root)
 }
