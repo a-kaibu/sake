@@ -1,5 +1,6 @@
 //! 線を置き方にする性質。
 
+use sake_geom::FillRule;
 use proptest::prelude::*;
 
 use crate::figure::{Figure, Outline};
@@ -18,7 +19,7 @@ proptest! {
         let ([left, top], [across, down]) = (origin, sides);
         let rect = [left, top, left.strict_add(across), top.strict_add(down)].map(Real::from_int);
         let width = Real::from_int(width);
-        let framed = canvas(smooth).framed(rect, width, false);
+        let framed = canvas(smooth).framed(rect, width, FillRule::Alternate);
         prop_assert!(framed.is_ok_and(|placed| !placed.is_empty()));
         let lined = canvas(smooth).lined(&Figure::of(Outline::rectangle(rect)), width, None);
         prop_assert!(lined.is_ok_and(|placed| !placed.is_empty()));

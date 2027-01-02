@@ -68,6 +68,7 @@ sake_core::cases! {
         AbsentGlyph = "書体に無い字のある文章 (Windows は他の書体で描く)",
         ReshapingFace = "字の並びで形か幅の替わる書体の、行に割り付ける文章",
         TurnedText = "右から左か、縦に書く文章",
+        UnmeasuredPathText = "測っていない文章・書式・並べ方・長方形の GdipAddPathString",
         SubstitutedDigits = "数字を言語の数字に置き換える文章",
         MarkedLine = "折り返すか削る行の、タブかアクセス キーの印",
         TrailingTrim = "終わりの空白も測る並べ方での、入りきらない行の削り方",

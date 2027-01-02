@@ -114,6 +114,7 @@ bytes.get(at).copied().absent(Absent::PastEnd, 0)
 | 番地の幅 (32 ビットか 64 ビット) | `sake_winapi::word::Word` |
 | A の関数か W の関数か | `sake_winapi::encoding::Encoding` |
 | 大きさ・位置・範囲・四辺 | `sake_geom` の `Size`・`Point`・`Span`・`Rect` |
+| 図形の塗り方 (交互か、回った数か) | `sake_geom::FillRule` |
 | 無いときの理由 | `sake_num::Absent` |
 | 待つ頼みと解け方 | `sake_winapi::wait` の `Wait`・`Woken` |
 

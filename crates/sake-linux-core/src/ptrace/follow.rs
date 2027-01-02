@@ -1,6 +1,7 @@
 //! 追われているスレッドの作る子と、新しいプログラムの知らせ。
 
 use super::Options;
+use crate::pidns::Shown;
 
 /// 追う側に知らせる出来事 (PTRACE_EVENT_*)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +41,67 @@ impl Event {
     #[must_use]
     pub const fn option(self) -> u64 {
         1 << self.number()
+    }
+}
+
+/// 子の作り方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Born {
+    /// fork。
+    Fork,
+    /// vfork。
+    Vfork,
+    /// clone (スレッド)。
+    Clone,
+}
+
+impl Born {
+    /// 知らせる出来事。
+    #[must_use]
+    pub const fn event(self) -> Event {
+        match self {
+            Born::Fork => Event::Fork,
+            Born::Vfork => Event::Vfork,
+            Born::Clone => Event::Clone,
+        }
+    }
+}
+
+/// 起きた出来事と、PTRACE_GETEVENTMSG で知らせる値。番号は追う側の名前空間で見える番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Happening {
+    /// 子を作った。後ろは子の番号。
+    Born(Born, Shown),
+    /// vfork の子がメモリを手放した。後ろは子の番号。
+    VforkDone(Shown),
+    /// 新しいプログラムになった。後ろは替わる前の番号。
+    Exec(Shown),
+    /// スレッドが終わる。後ろは終わりの状態の語。
+    Exit(u32),
+    /// seccomp の知らせ。後ろは濾過の返した値。
+    Seccomp(u32),
+}
+
+impl Happening {
+    /// 出来事の種類。
+    #[must_use]
+    pub const fn event(self) -> Event {
+        match self {
+            Happening::Born(born, _) => born.event(),
+            Happening::VforkDone(_) => Event::VforkDone,
+            Happening::Exec(_) => Event::Exec,
+            Happening::Exit(_) => Event::Exit,
+            Happening::Seccomp(_) => Event::Seccomp,
+        }
+    }
+
+    /// PTRACE_GETEVENTMSG の値。
+    #[must_use]
+    pub const fn message(self) -> u32 {
+        match self {
+            Happening::Born(_, thread) | Happening::VforkDone(thread) | Happening::Exec(thread) => thread.number(),
+            Happening::Exit(word) | Happening::Seccomp(word) => word,
+        }
     }
 }
 
@@ -84,7 +146,7 @@ pub struct Birth {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Following {
     /// 親が知らせる出来事。
-    pub report: Option<Event>,
+    pub report: Option<Born>,
     /// 子も同じ追う側に追われる。
     pub traced: bool,
 }
@@ -96,14 +158,14 @@ impl Options {
     /// - 後: CLONE_UNTRACED なら知らせず、他は vfork、スレッドの clone、fork の順に選んだ出来事を旗があれば知らせる。子は知らせるか CLONE_PTRACE なら追う @test(sake-linux-core ptrace::tests::events_follow_the_options)
     #[must_use]
     pub const fn follows(self, birth: Birth) -> Following {
-        let event = if birth.vfork {
-            Event::Vfork
+        let born = if birth.vfork {
+            Born::Vfork
         } else if birth.thread {
-            Event::Clone
+            Born::Clone
         } else {
-            Event::Fork
+            Born::Fork
         };
-        let report = if !birth.untraced && self.events.wants(event) { Some(event) } else { None };
+        let report = if !birth.untraced && self.events.wants(born.event()) { Some(born) } else { None };
         Following { report, traced: report.is_some() || birth.asks }
     }
 }

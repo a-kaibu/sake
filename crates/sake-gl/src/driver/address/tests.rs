@@ -5,7 +5,7 @@ use sake_ordered::BTreeMap;
 use sake_winapi::args::GlEnum;
 use sake_winapi::step::{Operation, Step};
 
-use super::{GetProcAddress, GetString, ProcAddress, TextAddress};
+use super::{GetProcAddress, GetString, ProcAddress, Table, TextAddress};
 use crate::driver::Driver;
 use crate::driver::tests::{thread, wgl, window};
 use crate::held::ContextHandle;
@@ -22,7 +22,7 @@ proptest! {
         let Ok(Step::Done(refused)) = GetProcAddress::<true>::start(wgl(&mut driver, &mut memory), (Va::new(1),)) else { panic!("文脈が無い") };
         prop_assert!(refused.value == 0 && refused.error.is_some());
         let Ok(Step::Ask(asked, ())) = GetProcAddress::<false>::start(wgl(&mut driver, &mut memory), (at,)) else { panic!("尋ねる") };
-        prop_assert_eq!(asked, ProcAddress(name.into_bytes()));
+        prop_assert_eq!(asked, ProcAddress { name: name.into_bytes(), table: Table::Generic });
         let Ok(Step::Done(answer)) = GetProcAddress::<false>::resume(wgl(&mut driver, &mut memory), (), address) else { panic!("答える") };
         prop_assert_eq!(answer.value, address.unwrap_or(0));
         prop_assert_eq!(answer.error.is_some(), address.is_none());

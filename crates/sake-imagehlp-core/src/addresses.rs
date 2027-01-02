@@ -6,7 +6,7 @@ mod tests;
 use sake_num::{Absent, OrAbsent, host_len, len32};
 use sake_winapi::args::Handle;
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Va;
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::LargeInteger;
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
@@ -169,9 +169,8 @@ pub fn sym_get_line_from_addr<D: Debugging>(mut state: D, (process, address, _, 
 }
 
 /// 番地の順に並んだ `.pdata` の、位置 `rva` を含む関数のレコード。
-fn runtime_function(state: &mut impl Debugging, image: Loaded, rva: u32) -> Result<Option<[u8; 12]>, Halt> {
-    let mut memory = guest(state);
-    let (table, size) = image.directory(&mut memory, Directory::Exception)?;
+pub(crate) fn runtime_function(memory: &mut Guest<'_>, image: Loaded, rva: u32) -> Result<Option<[u8; 12]>, Halt> {
+    let (table, size) = image.directory(memory, Directory::Exception)?;
     let (mut low, mut high) = (0_u32, size / 12);
     while low < high {
         let middle = low.midpoint(high);
@@ -218,7 +217,8 @@ pub fn sym_function_table_access<D: Debugging>(mut state: D, (process, address):
     if state.word() == Word::Narrow {
         return Ok(missing);
     }
-    Ok(match runtime_function(&mut state, image, rva)? {
+    let found = runtime_function(&mut guest(&mut state), image, rva)?;
+    Ok(match found {
         Some(record) => {
             let at = room(&mut state)?;
             guest(&mut state).write(Va::new(at), &record)?;

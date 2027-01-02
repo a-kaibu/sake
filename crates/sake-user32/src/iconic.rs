@@ -13,6 +13,7 @@ mod asks;
 #[cfg(test)]
 mod tests;
 
+use sake_user32_core::showwindow::{SW_SHOW, SW_MINIMIZE, SW_SHOWMINNOACTIVE, SW_RESTORE};
 use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
@@ -49,11 +50,6 @@ pub static APIS: [Api; 3] = [
     row!(User32, "GetWindowPlacement", pure(view) get_window_placement),
 ];
 
-/// SW_SHOWNORMAL・SW_SHOWMINIMIZED・SW_SHOW・SW_MINIMIZE・SW_SHOWMINNOACTIVE・SW_RESTORE。
-const SW_SHOW: u32 = 5;
-const SW_MINIMIZE: u32 = 6;
-const SW_SHOWMINNOACTIVE: u32 = 7;
-const SW_RESTORE: u32 = 9;
 /// WM_QUERYOPEN。
 pub(crate) use sake_user32_core::wm::WM_QUERYOPEN;
 /// 最小化したウィンドウの長方形 (160x28)。

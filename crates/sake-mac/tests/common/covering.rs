@@ -59,3 +59,15 @@ fn the_sets_answer_as_on_macos() {
 fn user_defaults_answer_as_recorded() {
     answers_as_recorded("appkit-defaults");
 }
+
+/// 書き換えられる文字列と、文字列の範囲の操作 (kikizake の `mac/objc/appkit-string.m` と同じ源)。
+#[test]
+fn mutable_strings_answer_as_recorded() {
+    answers_as_recorded("appkit-string");
+}
+
+/// 定数の文字列と矩形の関数 (kikizake の `mac/objc/appkit-constants.m` と同じ源)。
+#[test]
+fn constants_and_rects_answer_as_recorded() {
+    answers_as_recorded("appkit-constants");
+}

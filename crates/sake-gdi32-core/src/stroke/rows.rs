@@ -37,7 +37,7 @@ pub const fn halved(target: &Target, x: u32, ink: Inked) -> u32 {
 /// 輪郭 `figure` で囲んだ中の、DC の塗り方の行ごとの区間。
 #[must_use]
 pub fn inside_rows(target: &Target, figure: &Figure) -> Rows {
-    scan::polygon_rows(&[figure.outline()], target.dc.attributes.polyfill() == 2, 0..i64::from(target.pixels.layout().height()))
+    scan::polygon_rows(&[figure.outline()], target.dc.attributes.fill_rule(), 0..i64::from(target.pixels.layout().height()))
 }
 
 impl Board<'_, '_> {

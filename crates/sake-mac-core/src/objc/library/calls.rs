@@ -4,7 +4,7 @@ use sake_num::{Absent, OrAbsent as _};
 
 use super::numbers::every;
 use crate::appkit::library::Method;
-use crate::foundation::library::{Collection, Info, Number, Preference, SetCall, Text, Value};
+use crate::foundation::library::{Collection, Editing, Geometry, Info, Number, Preference, SetCall, Text, Value};
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。
 pub const CLASS: u32 = 0x7E00_0000;
@@ -116,6 +116,10 @@ pub enum Call {
     Set(SetCall),
     /// `NSUserDefaults` のメソッド。
     Preference(Preference),
+    /// 文字列を作る・切り出す・書き換えるメソッド。
+    Editing(Editing),
+    /// Foundation の矩形の関数。
+    Geometry(Geometry),
     /// AppKit のメソッド。
     App(Method),
 }

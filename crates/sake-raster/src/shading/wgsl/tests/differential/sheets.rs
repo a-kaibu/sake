@@ -47,7 +47,7 @@ pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
             // 立方体は 8 ビットの形の正方形の 6 面。
             let cube = match texels {
                 Texels::Octets(kind) if cube => Some(kind),
-                Texels::Octets(_) | Texels::Packed(_) | Texels::Wide(_) => None,
+                Texels::Octets(_) | Texels::Packed(_) | Texels::Wide(_) | Texels::Whole(_) => None,
             };
             let height = if cube.is_some() { width } else { height };
             // 塊に縮めた形は、奥行きを持たせない。
@@ -60,6 +60,7 @@ pub(super) fn sheets() -> impl Strategy<Value = Sheets> {
                     Texels::Octets(Octets::Pair) => (usize::from(width).saturating_mul(2), usize::from(height)),
                     Texels::Octets(Octets::Alpha | Octets::Red) => (usize::from(width), usize::from(height)),
                     Texels::Wide(kind) => (usize::from(width).saturating_mul(kind.size()), usize::from(height)),
+                    Texels::Whole(element) => (usize::from(width).saturating_mul(sake_num::host_len(element.size())), usize::from(height)),
                     Texels::Packed(kind) => (usize::from(width.div_ceil(4)).saturating_mul(kind.size()), usize::from(height.div_ceil(4))),
                 };
                 let made = Slab { offset, row, width, height };

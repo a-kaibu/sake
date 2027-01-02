@@ -16,8 +16,9 @@ fn every_name_has_its_place() {
     assert!(framework.code.len() <= PAGE && framework.data.len() <= PAGE);
     for (name, at) in &framework.symbols {
         assert_eq!(framework.find(name), Some(*at));
-        // (`NSLog` は関数で、他の名前はデータ)
-        let start = if *name == b"_NSLog" { base } else { base + page };
+        // (`NSLog` と矩形の関数はコードで、他の名前はデータ)
+        let functions: [&[u8]; 6] = [b"_NSLog", b"_NSEqualRects", b"_NSEqualSizes", b"_NSIntersectsRect", b"_NSPointInRect", b"_NSDivideRect"];
+        let start = if functions.contains(name) { base } else { base + page };
         assert!((start..start + page).contains(at));
     }
     assert_eq!(framework.find(b"_NSArrayNone"), None);
@@ -53,6 +54,6 @@ proptest! {
                 prop_assert_eq!((name, Some(*imp)), (same, shifted(*from)));
             }
         }
-        prop_assert_eq!(moved.classes.each_ref().map(|class| class.superclass), [Some(object), Some(moved.classes[0].at), Some(object), Some(object), Some(object), Some(object), Some(object), Some(object), Some(moved.classes[7].at), Some(moved.classes[5].at), Some(object), Some(object), Some(moved.classes[11].at), Some(object)]);
+        prop_assert_eq!(moved.classes.each_ref().map(|class| class.superclass), [Some(object), Some(moved.classes[0].at), Some(object), Some(object), Some(object), Some(object), Some(object), Some(object), Some(moved.classes[7].at), Some(moved.classes[5].at), Some(object), Some(object), Some(moved.classes[11].at), Some(object), Some(moved.classes[0].at)]);
     }
 }

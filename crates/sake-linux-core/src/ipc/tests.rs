@@ -22,7 +22,7 @@ fn a_forgotten_thread_waits_for_nothing() {
     let take = sem::Operating { set: id, operations: vec![sem::Operation { number: 0, change: -1, flags: 0 }] };
     assert_eq!(space.semaphores.operate(take, by), Ok(sem::Applied::Waits));
     space.forget(3);
-    assert_eq!(space.semaphores.one(sem::Member { set: id, number: 0 }, sem::Command::Waiting, caller), Ok(0));
+    assert_eq!(space.semaphores.one(sem::Member { set: id, number: 0 }, sem::Command::Waiting, caller, crate::pidns::View::INITIAL), Ok(0));
 }
 
 proptest! {

@@ -218,7 +218,8 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 失敗: 変えうる self — 始める前なので、実行は終わる
     pub(crate) fn library(&mut self, at: u64, code: &[u8]) -> Result<(), End> {
         let data = at.saturating_add(len64(sake_mac_core::libsystem::PAGE));
-        let end = data.saturating_add(PAGE_BYTES);
+        // (データは `libsystem::PAGE` まで。各ライブラリの性質試験がこの大きさに収まることを確かめる)
+        let end = data.saturating_add(len64(sake_mac_core::libsystem::PAGE));
         if self.layout.areas.overlaps(&(at..end)) {
             return Err(End::Unsupported(Unsupported::Linking(Linkage::Occupied)));
         }

@@ -1,0 +1,51 @@
+crc 0 3610a686 3610a686 0 7b
+version 1.2.12
+size 112
+badversion -6 -6 -2
+init 0 in 68 0 out 512 0 adler 1 type 0 msg -
+whole 1 in 0 68 out 330 182 adler 944d374f type 64 msg -
+data 1326410480
+again 1 in 0 68 out 330 182 adler 944d374f type 64 msg -
+end 0 -2 -2
+init 0 in 0 0 out 16 0 adler 1 type 0 msg -
+empty -5 in 0 0 out 16 0 adler 1 type 0 msg -
+step 0 in 0 10 out 9 7 adler ab80293 type 69 msg -
+data 1862595724
+step 0 in 0 20 out 6 17 adler 38080619 type 69 msg -
+data 191598102
+step 0 in 0 30 out 7 26 adler 80690959 type 65 msg -
+data 993498896
+step 0 in 9 31 out 0 42 adler 465c0efe type 65 msg -
+data 2962393391
+step 0 in 10 31 out 0 58 adler 689914c0 type 65 msg -
+data 535153690
+step 0 in 10 31 out 0 74 adler e5c41a90 type 65 msg -
+data 961073348
+step 0 in 10 31 out 0 90 adler bcc92043 type 65 msg -
+data 784341223
+step 0 in 10 31 out 0 106 adler f07425c6 type 65 msg -
+data 901721875
+step 0 in 10 31 out 0 122 adler 7e882bc8 type 65 msg -
+data 1407370140
+step 0 in 10 31 out 0 138 adler 671c3138 type 65 msg -
+data 2741726334
+step 0 in 5 36 out 0 154 adler a8493565 type 65 msg -
+data 1181916947
+step 0 in 0 46 out 5 165 adler f5a235c8 type 65 msg -
+data 551839273
+step 0 in 0 56 out 6 175 adler 137d368b type 65 msg -
+data 1414037861
+step 0 in 0 66 out 9 182 adler 944d374f type 80 msg -
+data 1482911516
+step 1 in 0 68 out 16 182 adler 944d374f type 64 msg -
+data 0
+init 0 in 68 0 out 100 0 adler 1 type 0 msg -
+finishsmall -5 in 37 31 out 0 100 adler 12d72395 type 65 msg -
+finishrest 1 in 0 68 out 318 182 adler 944d374f type 64 msg -
+init 0 in 3 0 out 512 0 adler 1 type 0 msg -
+header -3 in 1 2 out 512 0 adler 1 type 16 msg incorrect header check
+headeragain -3 in 1 2 out 512 0 adler 1 type 16 msg incorrect header check
+init 0 in 68 0 out 512 0 adler 1 type 0 msg -
+check -3 in 0 68 out 330 182 adler 944d374f type 96 msg incorrect data check
+init 0 in 68 0 out 512 0 adler 1 type 0 msg -
+nowhere -2 in 68 0 out 512 0 adler 1 type 0 msg -

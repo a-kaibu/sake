@@ -20,10 +20,10 @@ fn attributes<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 
 /// `ImageAttributes` の関数。
 pub static APIS: [Api; 6] = [
-    api!(Gdiplus, "GdipCreateImageAttributes", narrow pure(attributes) calls::create_image_attributes),
-    api!(Gdiplus, "GdipCloneImageAttributes", narrow pure(attributes) calls::clone_image_attributes),
-    api!(Gdiplus, "GdipDisposeImageAttributes", narrow pure(attributes) calls::dispose_image_attributes),
-    api!(Gdiplus, "GdipSetImageAttributesColorMatrix", narrow pure(attributes) calls::set_image_attributes_color_matrix),
-    api!(Gdiplus, "GdipSetImageAttributesColorKeys", narrow pure(attributes) calls::set_image_attributes_color_keys),
-    api!(Gdiplus, "GdipSetImageAttributesWrapMode", narrow pure(attributes) calls::set_image_attributes_wrap_mode),
+    api!(Gdiplus, "GdipCreateImageAttributes", pure(attributes) calls::create_image_attributes),
+    api!(Gdiplus, "GdipCloneImageAttributes", pure(attributes) calls::clone_image_attributes),
+    api!(Gdiplus, "GdipDisposeImageAttributes", pure(attributes) calls::dispose_image_attributes),
+    api!(Gdiplus, "GdipSetImageAttributesColorMatrix", pure(attributes) calls::set_image_attributes_color_matrix),
+    api!(Gdiplus, "GdipSetImageAttributesColorKeys", pure(attributes) calls::set_image_attributes_color_keys),
+    api!(Gdiplus, "GdipSetImageAttributesWrapMode", pure(attributes) calls::set_image_attributes_wrap_mode),
 ];

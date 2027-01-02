@@ -15,7 +15,7 @@ mod kinds {
 
     use crate::common::{self, OWNER, SYSTEM};
     use sake_files::store::InMemory;
-    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Interest, Kind, LastLink, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Shown, SocketKind, SocketName, Special, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
+    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Interest, Kind, LastLink, Links, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Shown, SocketKind, SocketName, Special, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
 
     const PAGE: usize = 4096;
     /// パイプのページの数。
@@ -262,7 +262,7 @@ mod kinds {
     fn device_names_are_shown() {
         let mut files = files();
         for name in ["null", "zero", "full", "random", "urandom"] {
-            let stat = files.stat(Path::here(format!("/dev/{name}").as_bytes()), true).unwrap();
+            let stat = files.stat(Path::here(format!("/dev/{name}").as_bytes()), Links::Follow).unwrap();
             assert!(matches!(stat.kind, Kind::Device(_)), "{name}");
             assert_eq!((stat.mode, stat.owner), (0o666, SYSTEM));
         }

@@ -1,5 +1,6 @@
 //! 地域とファイルの系を聞く関数 (`setlocale`、`pathconf`、`realpath`)。
 
+use sake_files::Links;
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_files::{Device, Failure, Kind, Path, Refusal};
@@ -101,7 +102,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// `realpath` のたどる途中の `prefix` にあるもの。
     fn walked(&mut self, prefix: &[u8]) -> Result<Seen, Failure> {
-        let stat = self.files.stat(Path::here(prefix), false)?;
+        let stat = self.files.stat(Path::here(prefix), Links::Keep)?;
         Ok(match stat.kind {
             Kind::Link => Seen::Link(self.files.link_target(Path::here(prefix))?.into_owned()),
             Kind::Directory | Kind::File | Kind::Device(_) | Kind::Fifo | Kind::Socket => Seen::Entry(self.files.spelling(Path::here(prefix))?),
@@ -112,7 +113,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn path_limit(&mut self, path: u64, name: u64) -> Result<u64, Stop> {
         let path = self.whole(path)?;
         let [a, b, c, d, ..] = name.to_le_bytes();
-        let stat = match self.files.stat(Path::here(&path), true) {
+        let stat = match self.files.stat(Path::here(&path), Links::Follow) {
             Ok(stat) => stat,
             Err(Failure::Refused(refusal)) => return self.set_errno(errno(refusal)).map(|()| FAILED),
             Err(failure) => return Err(failure.into()),

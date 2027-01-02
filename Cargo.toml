@@ -166,6 +166,7 @@ sake-x11 = { path = "crates/sake-x11" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
 sake-xinput-core = { path = "crates/sake-xinput-core" }
+sake-zlib = { path = "crates/sake-zlib" }
 # Windows のハードリンクの数を読む (sake-host-native。標準ライブラリの安定版に無い)。
 winapi-util = "0.1.11"
 # JPEG の解読 (sake-image)。unsafe の速い経路 (x86・neon) は入れない。libjpeg-turbo との一致は版ごとに試験で確かめるので固定する。
@@ -175,6 +176,8 @@ zune-jpeg = { version = "=0.5.17", default-features = false, features = ["std", 
 # PNG の zlib の流れの解読 (sake-image)。zlib と同じ順に読むので、壊れた流れも同じ所で止まる。std を入れず、CPU ごとの
 # 実行時の切り替えはしない。
 zlib-rs = { version = "=0.6.10", default-features = false, features = ["rust-allocator"] }
+# zlib と同じ形の C の API (sake-zlib)。data_type まで zlib と同じ値が要る所が使う。
+libz-rs-sys = { version = "=0.6.10", default-features = false, features = ["rust-allocator"] }
 # GIF の符号 (LZW) の展開 (sake-image)。
 weezl = { version = "=0.1.12", default-features = false, features = ["std"] }
 # 体験版の置き場 (sake-trials) の層 (tar.zst) の展開と、登録所の JSON。
@@ -425,6 +428,11 @@ opt-level = 2
 opt-level = 2
 # OpenGL の面を画素ごとに塗る計算 (最適化しないと gl2slant が CI で 90 秒を超えた)。
 [profile.test.package.sake-gl]
+opt-level = 2
+# x64 のゲストの命令の解読と実行、x64 の呼び出しの型の表引き (x64glstate が CI で 90 秒を超えた)。
+[profile.test.package.sake-x64]
+opt-level = 2
+[profile.test.package.sake-win64]
 opt-level = 2
 # 字形の輪郭を画素にする計算 (最適化しないと glyphdense などの字形の試験が 2 倍かかる)。
 [profile.test.package.sake-gdi32-core]

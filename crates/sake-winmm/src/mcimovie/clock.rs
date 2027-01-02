@@ -7,6 +7,7 @@ use kome::{Deadline, Instant, ObjectId, SignalOp, ThreadId};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, state};
+use super::super::chime;
 use super::super::needs::{self, Service};
 use super::super::Winmm;
 use super::super::api::RETRIES;
@@ -60,7 +61,8 @@ pub fn wake(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
 pub fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     let thread = ctx.thread();
     for _ in 0..RETRIES {
-        let deadline = match (advance(ctx)?, mciwave::advance_all(ctx)?) {
+        let sounds = mciwave::advance_all(ctx)?.into_iter().chain(chime::advance(ctx)?).min();
+        let deadline = match (advance(ctx)?, sounds) {
             (Some(movie), Some(wave)) => Deadline::At(movie.min(wave)),
             (Some(next), None) | (None, Some(next)) => Deadline::At(next),
             (None, None) => Deadline::Never,

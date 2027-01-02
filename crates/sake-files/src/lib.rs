@@ -104,7 +104,7 @@ pub use crate::namespace::{Namespace, Space};
 pub use crate::notice::{Change, Entry, Notice, Under};
 pub use crate::notifier::{Filled, Sought};
 pub use crate::open::{Carried, Create, Installed, LastLink, Onto, Open, Part, Tmpfile, Whence};
-pub use crate::path::{From, Path, Replace, Special};
+pub use crate::path::{From, Links, Path, Replace, Special};
 pub use crate::pipe::{Capacity, Room};
 pub use crate::processes::Process;
 pub use crate::program::Program;

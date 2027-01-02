@@ -91,6 +91,19 @@ impl Element {
         }
     }
 
+    /// 持つ要素 (赤・緑・青・アルファ)。
+    ///
+    /// # 契約
+    /// - 後: 並べ方の要素の数の分 @test(every_element_fills_what_it_lacks)
+    #[must_use]
+    pub const fn present(self) -> [bool; 4] {
+        match self.pack {
+            Pack::Bytes(count) | Pack::Words(count) | Pack::Longs(count) => [count > 0, count > 1, count > 2, count > 3],
+            Pack::Eleven => [true, true, true, false],
+            Pack::Bgra | Pack::Ten => [true; 4],
+        }
+    }
+
     /// 要素の先頭から [`Element::size`] バイトを持つ `bytes` の、四つの語。
     ///
     /// # 契約
@@ -213,6 +226,9 @@ mod tests {
         #[test]
         fn every_element_fills_what_it_lacks(element in elements(), bytes in any::<[u8; 16]>()) {
             let size = element.size();
+            let empty = element.read(&[]);
+            let lacking = element.present().map(|has| !has);
+            prop_assert!(lacking[3] == (empty[3] != 0) || matches!(element.pack, Pack::Eleven));
             prop_assert!((1..=16).contains(&size));
             let class = element.class();
             prop_assert_eq!(class == Class::Float, matches!(element.number, Number::Unorm | Number::Snorm | Number::Float));

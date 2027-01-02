@@ -28,9 +28,13 @@ use crate::paint::picture::calls::{DrawImage, DrawImageI, DrawImagePoints, DrawI
 use crate::testing::{BASE, Mapped, PLACES};
 
 /// DC もウィンドウも無い GDI。
-struct NoGdi(WindowSurfaces);
+struct NoGdi(WindowSurfaces, sake_gdi32_core::blt::Scanned);
 
 impl Devices for NoGdi {
+    fn scanned(&mut self) -> &mut sake_gdi32_core::blt::Scanned {
+        &mut self.1
+    }
+
     fn bitmap(&self, _: Hgdi) -> Option<&Bitmap> {
         None
     }
@@ -147,7 +151,7 @@ impl World {
             attributes: BTreeMap::new(),
             paths: BTreeMap::new(),
             regions: BTreeMap::new(),
-            gdi: NoGdi(WindowSurfaces::new(Screen::default())),
+            gdi: NoGdi(WindowSurfaces::new(Screen::default()), sake_gdi32_core::blt::Scanned::default()),
             memory,
         }
     }

@@ -8,6 +8,8 @@ use crate::libsystem::PAGE;
 mod branches;
 mod collections;
 mod defaults;
+mod editing;
+mod geometry;
 mod number;
 mod pool;
 mod sets;
@@ -15,6 +17,8 @@ mod values;
 
 pub use collections::{Collection, Releasing};
 pub use defaults::Preference;
+pub use editing::Editing;
+pub use geometry::Geometry;
 pub use number::{Kind, Number};
 pub use pool::Pools;
 pub use sets::SetCall;
@@ -112,7 +116,12 @@ const MUTABLE_SET: usize = SET_META + STRUCT;
 const MUTABLE_SET_META: usize = MUTABLE_SET + STRUCT;
 const DEFAULTS: usize = MUTABLE_SET_META + STRUCT;
 const DEFAULTS_META: usize = DEFAULTS + STRUCT;
-const CACHE: usize = DEFAULTS_META + STRUCT;
+const MUTABLE_STRING: usize = DEFAULTS_META + STRUCT;
+const MUTABLE_STRING_META: usize = MUTABLE_STRING + STRUCT;
+/// `NSZeroPoint` (16 バイト) と `NSZeroRect` (32 バイト)。中身は 0 のまま。
+const ZERO_POINT: usize = MUTABLE_STRING_META + STRUCT;
+const ZERO_RECT: usize = ZERO_POINT + 16;
+const CACHE: usize = ZERO_RECT + 32;
 const END: usize = CACHE + 16;
 
 /// Foundation の機械語が呼ぶ libobjc の関数。
@@ -134,8 +143,8 @@ pub struct Framework {
     /// 取り込める名前と、番地。
     pub symbols: Vec<(&'static [u8], u64)>,
     /// 登録するクラス (`NSString`、定数の文字列のクラス、`NSProcessInfo`、`NSBundle`、`NSAutoreleasePool`、`NSDictionary`、
-    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`、`NSNumber`、`NSSet`、`NSMutableSet`、`NSUserDefaults`)。
-    pub classes: [Definition; 14],
+    /// `NSAttributedString`、`NSArray`、`NSMutableArray`、`NSMutableDictionary`、`NSNumber`、`NSSet`、`NSMutableSet`、`NSUserDefaults`、`NSMutableString`)。
+    pub classes: [Definition; 15],
 }
 
 impl Framework {
@@ -179,12 +188,16 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
     let [process_info, process_name, main_bundle] = [Info::ProcessInfo, Info::ProcessName, Info::MainBundle].map(|info| code.ask(Call::Info(info)));
     let mut data = Vec::new();
     // クラス: isa はメタクラス。上のクラスは表 (`classes`) で決めるので、ここでは 0
-    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META), place(DICTIONARY_META), place(STRING_META), place(ATTRIBUTED_META), place(STRING_META), place(ARRAY_META), place(STRING_META), place(MUTABLE_ARRAY_META), place(STRING_META), place(MUTABLE_DICTIONARY_META), place(STRING_META), place(NUMBER_META), place(STRING_META), place(SET_META), place(STRING_META), place(MUTABLE_SET_META), place(STRING_META), place(DEFAULTS_META), place(STRING_META)] {
+    for meta in [place(STRING_META), place(STRING_META), place(CONSTANT_META), place(STRING_META), place(PROCESS_META), place(STRING_META), place(BUNDLE_META), place(STRING_META), place(POOL_META), place(STRING_META), place(DICTIONARY_META), place(STRING_META), place(ATTRIBUTED_META), place(STRING_META), place(ARRAY_META), place(STRING_META), place(MUTABLE_ARRAY_META), place(STRING_META), place(MUTABLE_DICTIONARY_META), place(STRING_META), place(NUMBER_META), place(STRING_META), place(SET_META), place(STRING_META), place(MUTABLE_SET_META), place(STRING_META), place(DEFAULTS_META), place(STRING_META), place(MUTABLE_STRING_META), place(STRING_META)] {
         for word in [meta, 0, place(CACHE), 0, 0] {
             data.extend_from_slice(&word.to_le_bytes());
         }
     }
     data.resize(END, 0);
+    let editing = editing::tables(&mut code);
+    methods.extend(editing.string);
+    let mut string_methods = vec![(b"stringWithUTF8String:".to_vec(), made), (b"stringWithFormat:".to_vec(), formatted)];
+    string_methods.extend(editing.string_class);
     let string = Definition {
         at: place(STRING),
         meta: place(STRING_META),
@@ -193,7 +206,7 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
         instance_start: 8,
         instance_size: 8,
         methods,
-        class_methods: vec![(b"stringWithUTF8String:".to_vec(), made), (b"stringWithFormat:".to_vec(), formatted)],
+        class_methods: string_methods,
         ivars: Vec::new(),
     };
     let constant = Definition { at: place(CONSTANT), meta: place(CONSTANT_META), superclass: Some(place(STRING)), name: b"__NSCFConstantString".to_vec(), instance_start: 8, instance_size: 32, ..Definition::default() };
@@ -226,12 +239,15 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
     let mutable_set = Definition { superclass: Some(place(SET)), ..valued(MUTABLE_SET, MUTABLE_SET_META, b"NSMutableSet", holding.mutable_set, Methods::new()) };
     let (methods, class_methods) = defaults::tables(&mut code);
     let defaults = valued(DEFAULTS, DEFAULTS_META, b"NSUserDefaults", methods, class_methods);
+    let mutable_string = Definition { superclass: Some(place(STRING)), ..valued(MUTABLE_STRING, MUTABLE_STRING_META, b"NSMutableString", editing.mutable, Methods::new()) };
     // (中身で比べる他の入れ物は、同じ物の他は確かめていない)
     let [dictionary, array, attributed] = [dictionary, array, attributed].map(|mut class| {
         class.methods.push((b"isEqual:".to_vec(), holding.same));
         class
     });
-    let symbols: Vec<(&'static [u8], u64)> = vec![
+    let mut symbols: Vec<(&'static [u8], u64)> = vec![
+        (b"_NSZeroPoint", place(ZERO_POINT)),
+        (b"_NSZeroRect", place(ZERO_RECT)),
         (b"_NSLog", logged),
         (b"_OBJC_CLASS_$_NSProcessInfo", place(PROCESS)),
         (b"_OBJC_METACLASS_$_NSProcessInfo", place(PROCESS_META)),
@@ -260,8 +276,11 @@ pub fn framework(base: u64, object: Root, runtime: Functions) -> Framework {
         (b"_OBJC_METACLASS_$_NSMutableSet", place(MUTABLE_SET_META)),
         (b"_OBJC_CLASS_$_NSUserDefaults", place(DEFAULTS)),
         (b"_OBJC_METACLASS_$_NSUserDefaults", place(DEFAULTS_META)),
+        (b"_OBJC_CLASS_$_NSMutableString", place(MUTABLE_STRING)),
+        (b"_OBJC_METACLASS_$_NSMutableString", place(MUTABLE_STRING_META)),
     ];
-    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers, set, mutable_set, defaults] }
+    symbols.extend(geometry::functions(&mut code));
+    Framework { code: code.bytes, data, symbols, classes: [string, constant, process, bundle, pool, dictionary, attributed, array, mutable_array, mutable_dictionary, numbers, set, mutable_set, defaults, mutable_string] }
 }
 
 #[cfg(test)]

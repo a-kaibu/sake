@@ -1,7 +1,7 @@
 /* GDI+ のペンの点線の形・長さの並び・始めの位置の設定と読み出し。 */
 #include "gdiplus.h"
+#include "gdippen-imports.h"
 #include "gdipbmp.h"
-IMPORT DWORD WINAPI GdipCreatePen1(DWORD color, DWORD width, int unit, GPOBJ *made);
 IMPORT DWORD WINAPI GdipDeletePen(GPOBJ pen);
 IMPORT DWORD WINAPI GdipClonePen(GPOBJ pen, GPOBJ *made);
 IMPORT DWORD WINAPI GdipSetPenDashStyle(GPOBJ pen, int style);
@@ -9,7 +9,6 @@ IMPORT DWORD WINAPI GdipGetPenDashStyle(GPOBJ pen, int *style);
 IMPORT DWORD WINAPI GdipSetPenDashArray(GPOBJ pen, const DWORD *dash, int count);
 IMPORT DWORD WINAPI GdipGetPenDashArray(GPOBJ pen, DWORD *dash, int count);
 IMPORT DWORD WINAPI GdipGetPenDashCount(GPOBJ pen, int *count);
-IMPORT DWORD WINAPI GdipSetPenDashOffset(GPOBJ pen, DWORD offset);
 IMPORT DWORD WINAPI GdipGetPenDashOffset(GPOBJ pen, DWORD *offset);
 
 static void state(GPOBJ pen) {

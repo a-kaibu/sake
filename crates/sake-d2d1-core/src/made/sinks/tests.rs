@@ -1,3 +1,4 @@
+use sake_geom::FillRule;
 use sake_ordered::BTreeMap;
 use sake_vector::figure::{Kind, Outline};
 use sake_vector::marks::Flags;
@@ -11,7 +12,7 @@ use crate::tests::{put, words};
 #[test]
 fn a_path_opens_once() {
     let mut memory: BTreeMap<u32, u8> = (0x100..0x104).map(|at| (at, 0)).collect();
-    let outline = Outline { winding: false, kind: Kind::Path, mark: Flags::of(0), contours: Vec::new() };
+    let outline = Outline { rule: FillRule::Alternate, kind: Kind::Path, mark: Flags::of(0), contours: Vec::new() };
     let mut paths = One { path: Path::New, outline };
     let out = Va::new(0x100);
     let first = OpenSink::start(Sinks { paths: &mut paths, guest: Guest::sole(&mut memory) }, (ComObject(1), out)).unwrap();

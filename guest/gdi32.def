@@ -300,3 +300,4 @@ GetEnhMetaFilePaletteEntries@12
 CopyEnhMetaFileA@8
 CopyEnhMetaFileW@8
 CopyMetaFileW@8
+GetCharacterPlacementW@24

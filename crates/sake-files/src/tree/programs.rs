@@ -9,13 +9,10 @@ use crate::program::Program;
 use crate::tree::{Body, NewBody, NodeId, OPEN_DIRECTORY, Origin, Tree};
 use crate::tree::descriptors::place_of_descriptor;
 
-/// `/proc` の列挙の中の、`net` の位置 (`.` と `..` の次)。
+/// `/proc` の列挙の中の、`net`・`sys`・`stat`・`mounts` の位置 (`net` は `.` と `..` の次)。
 const NETWORK_PLACE: i64 = 2;
-/// `sys` の位置。
 const SYSTEM_PLACE: i64 = 3;
-/// `/proc` の列挙の中の、`stat` の位置。
 const STATISTICS_PLACE: i64 = 4;
-/// `mounts` の位置。
 const MOUNTS_PLACE: i64 = 5;
 /// `uptime`・`cpuinfo`・`loadavg`・`meminfo` の位置。Linux はプロセスでない名前を、長さの順、同じ長さはバイトの順に並べる。
 const UPTIME_PLACE: i64 = 6;
@@ -27,10 +24,11 @@ const MODULES_PLACE: i64 = 10;
 const VERSION_PLACE: i64 = 11;
 const PARTITIONS_PLACE: i64 = 12;
 const FILESYSTEMS_PLACE: i64 = 13;
-/// `vmstat`・`sysvipc`・`locks` の位置。
+/// `vmstat`・`sysvipc`・`locks`・`bus` の位置。
 const PAGING_PLACE: i64 = 14;
 const LISTINGS_PLACE: i64 = 15;
 const LOCKS_PLACE: i64 = 16;
+const BUS_PLACE: i64 = 17;
 /// `/proc` の列挙の中の、`self` と `thread-self` の位置 (Linux の FIRST_PROCESS_ENTRY とその次)。
 const SELF_PLACE: i64 = 256;
 const THREAD_SELF_PLACE: i64 = 257;
@@ -69,6 +67,7 @@ fn place_in_processes(text: &[u8]) -> Answer<i64> {
         b"vmstat" => return Ok(PAGING_PLACE),
         b"sysvipc" => return Ok(LISTINGS_PLACE),
         b"locks" => return Ok(LOCKS_PLACE),
+        b"bus" => return Ok(BUS_PLACE),
         _ => {}
     }
     let unknown = Failure::Broken("/proc の知らない名前");
@@ -130,9 +129,9 @@ impl Tree {
     }
 
     /// `id` の中の名前 `text` が、この機械に無いと分かっている名前か: どのプロセスのものでもない番号と、動いていない syslog の
-    /// 口 `/dev/log` と、FIPS を持たないカーネルに無い `/proc/sys/crypto` と、LSM を持たないカーネルに無い `/proc/<番号>/attr` と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`)。`id` が `/proc` の下か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
+    /// 口 `/dev/log` と、物理メモリの口を持たないカーネルに無い `/dev/mem` と、FIPS を持たないカーネルに無い `/proc/sys/crypto` と、LSM を持たないカーネルに無い `/proc/<番号>/attr` と、無い `/sys` の下の名前 (この機械の持つものは置いたものだけ) と、無い IPv6 の表 (`/proc/<番号>/net` の `tcp6`・`udp6`・`raw6`・`if_inet6`) と、この機械の作りに無い `/proc` の下の名前 (`sysinfo`・`efi`・`xen`・`device-tree`・`iSeries`・`vz`・`bus/pci`)。`id` が `/proc` の下か `/dev` でなければ偽。名前が `id` に無いときに呼ぶ。
     pub(crate) fn names_nobody(&self, id: NodeId, text: &[u8]) -> Answer<bool> {
-        if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Threads) {
+        if matches!(self.node(id)?.origin, Origin::Descriptors(_) | Origin::Details(_) | Origin::NamespaceLinks | Origin::Threads | Origin::System) {
             return Ok(true);
         }
         // (`task/<番号>` の中に `task` は無い)
@@ -140,13 +139,13 @@ impl Tree {
             return Ok(matches!(text, b"task" | b"ctty" | b"attr"));
         }
         if self.node(id)?.origin == Origin::Devices {
-            return Ok(text == b"log");
+            return Ok(matches!(text, b"log" | b"mem"));
         }
         // (FIPS を持たない作りのカーネルには、`/proc/sys/crypto` が無い)
         if self.node(id)?.origin == Origin::Settings {
             return Ok(text == b"crypto");
         }
-        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6" | b"ctty" | b"attr") {
+        if self.node(id)?.origin == Origin::Processes && matches!(text, b"tcp6" | b"udp6" | b"raw6" | b"if_inet6" | b"ctty" | b"attr" | b"sysinfo" | b"device-tree" | b"xen" | b"efi" | b"iSeries" | b"vz" | b"pci") {
             return Ok(true);
         }
         let numbered = !text.is_empty() && text.iter().all(u8::is_ascii_digit);
@@ -197,7 +196,7 @@ impl Tree {
     /// 並びを答えるディレクトリか確かめる。`/proc` と `/dev` の下は、値を持つ名前だけを並べる。
     pub(crate) fn listable(&self, id: NodeId) -> Answer<()> {
         match self.node(id)?.origin {
-            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread => Ok(()),
+            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread | Origin::System => Ok(()),
             Origin::Descriptors(_) | Origin::Details(_) => Err(Failure::Unmeasured(Case::Processes)),
         }
     }

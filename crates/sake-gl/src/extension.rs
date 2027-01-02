@@ -48,6 +48,15 @@ impl Extension {
         }
     }
 
+    /// ドライバーの表にもあるか (guest/gl2callbuffer.golden)。
+    ///
+    /// # 契約
+    /// - 後: glColorSubTableEXT だけ @test(only_the_exact_names_are_found)
+    #[must_use]
+    pub const fn in_driver(self) -> bool {
+        matches!(self, Extension::ColorSubTable)
+    }
+
     /// 名前 `name` の拡張の関数 (大文字と小文字を区別する)。
     ///
     /// # 契約
