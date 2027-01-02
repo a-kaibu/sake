@@ -152,10 +152,12 @@ impl Shapes {
     /// - 後: 同じ図形 @test(sake::guests d3d9fvf::the_default_host_matches_windows) @test(uneven_depths_are_drawn_only_when_nothing_is_interpolated)
     pub(super) fn flat(self, corners: &[Corner], depths: &[f32], textured: bool) -> Result<Self, Refusal> {
         if let Shapes::Triangles(triangles) = &self {
-            for numbers in triangles {
-                let [Some(a), Some(b), Some(c)] = numbers.map(|at| corners.get(at).zip(depths.get(at))) else { return Err(Refusal::Vertex) };
+            for [first, second, third] in triangles {
+                let a = at(corners, depths, *first)?;
+                let b = at(corners, depths, *second)?;
+                let c = at(corners, depths, *third)?;
                 let even = a.1 == b.1 && a.1 == c.1;
-                let plain = !textured && [b, c].iter().all(|(corner, _)| corner.color == a.0.color && corner.glow == a.0.glow);
+                let plain = !textured && a.0.color == b.0.color && a.0.color == c.0.color && a.0.glow == b.0.glow && a.0.glow == c.0.glow;
                 if !even && !plain {
                     return Err(Refusal::Vertex);
                 }
@@ -175,6 +177,13 @@ impl Shapes {
             Figure::Triangles(kind) => Shapes::Triangles(grouped(count, |index| kind.numbers(index), number)),
         }
     }
+}
+
+/// `number` 番の頂点と、その同次座標の逆数。
+fn at<'a>(corners: &'a [Corner], depths: &[f32], number: usize) -> Result<(&'a Corner, f32), Refusal> {
+    let corner = corners.get(number).ok_or(Refusal::Vertex)?;
+    let depth = depths.get(number).ok_or(Refusal::Vertex)?;
+    Ok((corner, *depth))
 }
 
 /// 図形ごとの並びの番号 `places` を頂点の番号 `number` にしたもの。`count` 個までで、番号の無い図形で終える。
