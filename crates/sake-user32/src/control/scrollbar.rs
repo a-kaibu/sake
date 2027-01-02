@@ -26,7 +26,7 @@ use crate::syscolor::system_color;
 use crate::{Family, Hwnd, Role, User, needs};
 
 /// WM_CTLCOLORSCROLLBAR。
-const WM_CTLCOLORSCROLLBAR: u32 = 0x0137;
+use sake_user32_core::wm::WM_CTLCOLORSCROLLBAR;
 /// COLOR_3DFACE。
 const FACE: u8 = 15;
 /// COLOR_3DSHADOW。

@@ -21,6 +21,7 @@ mod operand;
 mod run;
 mod ops;
 mod sse;
+mod avx;
 mod system;
 mod x87;
 
@@ -86,7 +87,7 @@ pub struct Stepped {
 struct Store {
     addr: Addr64,
     /// 小さい順の値。
-    bytes: [u8; 16],
+    bytes: [u8; 32],
     /// 書くバイト数。
     len: usize,
 }

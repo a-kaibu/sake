@@ -37,13 +37,13 @@ const WS_VSCROLL: u32 = 0x0020_0000;
 /// 作った RICHEDIT の文字の数の上限 (guest/richedit.golden の rich.font の limit)。
 const DEFAULT_LIMIT: u32 = 0x7FFF;
 /// WM_CREATE (WM_PARENTNOTIFY の wParam の下の語)。
-const WM_CREATE: u32 = 0x0001;
+use sake_user32_core::wm::WM_CREATE;
 /// WM_GETTEXTLENGTH。
-const WM_GETTEXTLENGTH: u32 = 0x000E;
+use sake_user32_core::wm::WM_GETTEXTLENGTH;
 /// WM_DESTROY。
-const WM_DESTROY: u32 = 0x0002;
+use sake_user32_core::wm::WM_DESTROY;
 /// WM_NCDESTROY。
-const WM_NCDESTROY: u32 = 0x0082;
+use sake_user32_core::wm::WM_NCDESTROY;
 /// EM_GETLIMITTEXT。
 const EM_GETLIMITTEXT: u32 = 0x00D5;
 /// EM_GETLINECOUNT。
@@ -57,7 +57,7 @@ const EM_GETFIRSTVISIBLELINE: u32 = 0x00CE;
 /// EM_POSFROMCHAR。
 const EM_POSFROMCHAR: u32 = 0x00D6;
 /// WM_PRINTCLIENT。
-const WM_PRINTCLIENT: u32 = 0x0318;
+use sake_user32_core::wm::WM_PRINTCLIENT;
 /// EM_GETCHARFORMAT。
 const EM_GETCHARFORMAT: u32 = 0x043A;
 /// EM_GETEVENTMASK。

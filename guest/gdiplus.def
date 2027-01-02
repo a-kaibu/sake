@@ -478,3 +478,6 @@ GdipGetPropertyCount@8
 GdipGetPropertyIdList@12
 GdipGetPropertyItemSize@12
 GdipGetPropertyItem@16
+GdipSetPenMode@8
+GdipGetPenMode@8
+GdipDrawEllipseI@24

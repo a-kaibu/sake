@@ -43,11 +43,11 @@ use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Family, Hwnd, Life, Rect, Role, Window};
 
 /// WM_PARENTNOTIFY。
-pub(super) const WM_PARENTNOTIFY: u32 = 0x0210;
+pub(super) use sake_user32_core::wm::WM_PARENTNOTIFY;
 /// WM_SHOWWINDOW。
-const WM_SHOWWINDOW: u32 = 0x0018;
+use sake_user32_core::wm::WM_SHOWWINDOW;
 /// WM_NCPAINT。
-const WM_NCPAINT: u32 = 0x0085;
+use sake_user32_core::wm::WM_NCPAINT;
 /// WS_CLIPSIBLINGS と WS_CLIPCHILDREN。
 const WS_CLIP: u32 = 0x0600_0000;
 /// WS_VSCROLL。

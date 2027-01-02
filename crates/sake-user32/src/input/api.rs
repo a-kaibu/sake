@@ -38,9 +38,9 @@ const SW_RESTORE: u32 = 9;
 /// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
 pub(crate) const WAS_VISIBLE: u32 = 0x18;
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
-pub(crate) const WM_SHOWWINDOW: u32 = 0x0018;
-pub(crate) const WM_NCPAINT: u32 = 0x0085;
-pub(crate) const WM_ERASEBKGND: u32 = 0x0014;
+pub(crate) use sake_user32_core::wm::WM_SHOWWINDOW;
+pub(crate) use sake_user32_core::wm::WM_NCPAINT;
+pub(crate) use sake_user32_core::wm::WM_ERASEBKGND;
 /// 見せるときの SWP の組 (SWP_SHOWWINDOW・SWP_NOSIZE・SWP_NOMOVE)。
 pub(crate) const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。

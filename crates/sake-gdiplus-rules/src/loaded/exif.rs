@@ -4,6 +4,7 @@
 //! 最初の APP1 が Exif なら、先頭の IFD にある値だけを上書きする (型の合わない値は読まない)。
 //! 単位がインチでも cm でもないか、横か縦が 0 なら解像度は無い。無い値は 1。
 
+use sake_image::Tiff;
 use sake_num::{Absent, OrAbsent as _};
 use sake_vector::real::Real;
 
@@ -42,20 +43,18 @@ impl Fields {
 
     /// Exif の TIFF の先頭の IFD の値を写す。
     fn exif(&mut self, tiff: &[u8]) -> Result<(), Refusal> {
-        let big = tiff.starts_with(b"MM");
-        let word = |at: usize| tiff.get(at..).and_then(|rest| rest.first_chunk()).map(|&bytes| if big { u16::from_be_bytes(bytes) } else { u16::from_le_bytes(bytes) });
-        let long = |at: usize| tiff.get(at..).and_then(|rest| rest.first_chunk()).map(|&bytes| if big { u32::from_be_bytes(bytes) } else { u32::from_le_bytes(bytes) });
-        let start = long(4).and_then(|at| usize::try_from(at).ok()).ok_or(Refusal::Unmeasured)?;
-        for entry in 0..word(start).ok_or(Refusal::Unmeasured)? {
+        let tiff = Tiff::opened(tiff).ok_or(Refusal::Unmeasured)?;
+        let start = tiff.size(4).ok_or(Refusal::Unmeasured)?;
+        for entry in 0..tiff.short(start).ok_or(Refusal::Unmeasured)? {
             let at = start.saturating_add(2).saturating_add(usize::from(entry).saturating_mul(12));
-            let (Some(tag), Some(kind), Some(count)) = (word(at), word(at.saturating_add(2)), long(at.saturating_add(4))) else { return Err(Refusal::Unmeasured) };
+            let (Some(tag), Some(kind), Some(count)) = (tiff.short(at), tiff.short(at.saturating_add(2)), tiff.long(at.saturating_add(4))) else { return Err(Refusal::Unmeasured) };
             let value = at.saturating_add(8);
             match (tag, kind, count) {
-                (0x0128, 3, 1) => self.unit = Some(word(value).ok_or(Refusal::Unmeasured)?),
+                (0x0128, 3, 1) => self.unit = Some(tiff.short(value).ok_or(Refusal::Unmeasured)?),
                 (0x0128, ..) => return Err(Refusal::Unmeasured),
                 (0x011a | 0x011b, 5, 1) => {
-                    let offset = long(value).and_then(|at| usize::try_from(at).ok()).ok_or(Refusal::Unmeasured)?;
-                    let (Some(numerator), Some(denominator)) = (long(offset), long(offset.saturating_add(4))) else { return Err(Refusal::Unmeasured) };
+                    let offset = tiff.size(value).ok_or(Refusal::Unmeasured)?;
+                    let (Some(numerator), Some(denominator)) = (tiff.long(offset), tiff.long(offset.saturating_add(4))) else { return Err(Refusal::Unmeasured) };
                     let held = if tag == 0x011a { &mut self.across } else { &mut self.down };
                     // 分母が 0 の値は 1 (分子が 0 でも 0 の形と、前の値がある形は測っていない)。
                     *held = match numerator.checked_div(denominator) {

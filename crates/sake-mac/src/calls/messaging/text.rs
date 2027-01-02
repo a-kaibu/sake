@@ -23,6 +23,10 @@ pub(super) struct Classes {
     constant: [u64; 2],
     /// `NSArray`。
     array: u64,
+    /// `NSDictionary`。
+    dictionary: u64,
+    /// `NSNumber`。
+    number: u64,
 }
 
 impl Classes {
@@ -31,9 +35,19 @@ impl Classes {
         self.array
     }
 
+    /// `NSDictionary` のクラス。
+    pub(super) const fn dictionary(&self) -> u64 {
+        self.dictionary
+    }
+
+    /// `NSNumber` のクラス。
+    pub(super) const fn number(&self) -> u64 {
+        self.number
+    }
+
     pub(super) const fn new(framework: &Framework) -> Classes {
-        let [string, constant, _, _, _, _, _, array, ..] = &framework.classes;
-        Classes { string: [string.at, string.meta], constant: [constant.at, constant.meta], array: array.at }
+        let [string, constant, _, _, _, dictionary, _, array, _, _, number, ..] = &framework.classes;
+        Classes { string: [string.at, string.meta], constant: [constant.at, constant.meta], array: array.at, dictionary: dictionary.at, number: number.at }
     }
 }
 
