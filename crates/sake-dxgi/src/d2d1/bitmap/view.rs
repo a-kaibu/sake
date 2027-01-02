@@ -2,9 +2,10 @@
 
 use sake::win::ctx::Ctx;
 use sake::win::step::{Guest, Halt};
+use sake_d2d1_core::bitmaps::mapping::Mapping;
 use sake_d2d1_core::bitmaps::{Bitmaps, Held, Shape};
 use sake_d2d1_core::places::per_dip;
-use sake_d2d1_core::surface::CANNOT_DRAW;
+use sake_d2d1_core::surface::{CANNOT_DRAW, READBACK};
 use sake_vector::image::Image;
 
 use crate::d2d1::D2d1;
@@ -38,6 +39,20 @@ impl Bitmaps for D2d1 {
 
     fn forget(&mut self) {
         self.snapshot.clear();
+    }
+
+    fn mapping(&self, at: u32) -> Result<Mapping, Halt> {
+        match self.objects.kind_ref(at) {
+            Some(Object::Owned(_, Thing::Bitmap(held))) if held.options == Some(READBACK) => Ok(held.mapped.map_or(Mapping::Readable, Mapping::Mapped)),
+            Some(Object::Owned(_, Thing::Bitmap(_) | Thing::Shared(_))) => Ok(Mapping::Unmappable),
+            _ => Err(Halt::Refused(D2d1Case::NotObject.into())),
+        }
+    }
+
+    fn set_mapped(&mut self, at: u32, block: Option<u32>) {
+        if let Some(Object::Owned(_, Thing::Bitmap(held))) = self.objects.kind_mut(at) {
+            held.mapped = block;
+        }
     }
 }
 

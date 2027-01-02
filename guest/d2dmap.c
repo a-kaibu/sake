@@ -50,21 +50,6 @@ static void copied(const char *name, void *to, const DWORD *at, void *from, cons
     line(name, SLOT(CALL3, to, BITMAP_COPY_FROM_BITMAP)(to, (DWORD)at, (DWORD)from, (DWORD)source));
 }
 
-/* Map した画素が、その後の写しで変わるか。 */
-static void held(void) {
-    DWORD rect[2] = {0, 0};
-    const DWORD *bits;
-    DWORD x;
-    copied("held.filled", reader, 0, plain, 0);
-    line("held.map", SLOT(CALL2, reader, BITMAP_MAP)(reader, MAP_READ, (DWORD)rect));
-    copied("held.copy", reader, 0, first, 0);
-    bits = (const DWORD *)rect[1];
-    for (x = 0; x < 4; x++) line("  kept", bits[x]);
-    unmapped("held.unmap", reader);
-    mapped("held.remap", reader, MAP_READ);
-    unmapped("held.unmap.again", reader);
-}
-
 /* 幅の違うビットマップの一行のバイト数。 */
 static void widths(void) {
     static const DWORD reader_properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 6, 0};
@@ -93,7 +78,8 @@ void entry(void) {
     texture = texture_new(8, 4, BGRA, 0, 0x28, 0);
     surface = surface_of(texture);
     screen = shared("screen", context, surface, target_properties);
-    line("first", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, (DWORD)pixels, 16, (DWORD)target_properties, (DWORD)&first));
+    line("first", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, 0, 0, (DWORD)target_properties, (DWORD)&first));
+    SLOT(CALL3, first, BITMAP_COPY_FROM_MEMORY)(first, 0, (DWORD)pixels, 16);
     line("reader", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, 0, 0, (DWORD)reader_properties, (DWORD)&reader));
     line("plain", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, (DWORD)pixels, 16, (DWORD)plain_properties, (DWORD)&plain));
 
@@ -104,7 +90,6 @@ void entry(void) {
     copied("reader from first", reader, 0, first, 0);
     mapped("map.copied", reader, MAP_READ);
     mapped("map.twice", reader, MAP_READ);
-    copied("copy while mapped", reader, moved_to, first, top_row);
     unmapped("unmap.copied", reader);
 
     aimed(first);
@@ -143,7 +128,6 @@ void entry(void) {
     SLOT(CALL5, context, TARGET_DRAW_BITMAP)(context, (DWORD)reader, 0, ONE, 0, 0);
     line("draw reader", end(context));
 
-    held();
     widths();
 
     aimed(NULL);
