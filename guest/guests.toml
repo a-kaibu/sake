@@ -20463,3 +20463,10 @@ about = "BitmapTransform を書いた JPEG の絵への WriteSource のゲスト
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "dwlbr"
+about = "DirectWrite の文字の分析の、行の折り返し位置 (IDWriteTextAnalyzer::AnalyzeLineBreakpoints)"
+golden = true
+exit = 42
+codepage = 1252
