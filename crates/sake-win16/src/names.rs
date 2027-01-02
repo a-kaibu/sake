@@ -4,6 +4,8 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_ordered::{BTreeMap, BTreeSet};
 
+use crate::message::{Popups, Submenu};
+
 /// 0 と、`HWND_TOPMOST` (-1) のような負の小さい数が、番号ではなく特別な意味を持つ幅。
 const SPECIAL: u16 = 0x100;
 /// 付ける番号の間隔。
@@ -26,6 +28,8 @@ pub struct Handles {
     narrow: BTreeMap<u32, u16>,
     /// 無くなったハンドルの番号。指していたハンドルを指したままで、付ける番号が他に無くなれば空ける。
     retired: BTreeSet<u16>,
+    /// 16 ビットの手続きへ知らせたサブメニューの、項目の位置。
+    popups: BTreeMap<Submenu, u32>,
 }
 
 /// 二つの幅で同じ意味を持つ特別な値 `value` の 16 ビットの形。
@@ -71,6 +75,31 @@ impl Handles {
         if self.wide.contains_key(&value) {
             self.retired.insert(value);
         }
+    }
+}
+
+impl Handles {
+    /// `at` の項目が開くサブメニューが `popup` (32 ビットのハンドル) であることを覚える。
+    ///
+    /// # 契約
+    /// - 後: `at` は `popup` を、`popup` は `at` の位置を指す。前にどちらかを指していた組は無くなる @test(a_popup_keeps_its_latest_place)
+    #[flux_rs::spec(fn(&mut Self, Submenu, u32))]
+    pub fn note_popup(&mut self, at: Submenu, popup: u32) {
+        let old: Vec<Submenu> = self.popups.iter().filter(|(_, known)| **known == popup).map(|(at, _)| *at).collect();
+        for place in old {
+            self.popups.remove(&place);
+        }
+        self.popups.insert(at, popup);
+    }
+}
+
+impl Popups for Handles {
+    fn popup(&self, at: Submenu) -> Option<u32> {
+        self.popups.get(&at).copied()
+    }
+
+    fn position(&self, popup: u32) -> Option<u16> {
+        self.popups.iter().find(|(_, known)| **known == popup).map(|(at, _)| at.position)
     }
 }
 
