@@ -49,7 +49,7 @@ impl<S: Store> Files<S> {
                 self.table.socket_mut(id)?.times.touch(touch, now);
                 Ok(())
             }
-            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) => Err(Refusal::NotSupported.into()),
+            Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Process(_) | Target::Listener(_) => Err(Refusal::NotSupported.into()),
         }
     }
 
@@ -90,7 +90,7 @@ impl<S: Store> Files<S> {
             }
             Target::PipeRead(id) => self.table.pipe_times(id, true),
             Target::PipeWrite(id) => self.table.pipe_times(id, false),
-            Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) => Err(Failure::Unmeasured(Case::Outside)),
+            Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Process(_) | Target::Listener(_) => Err(Failure::Unmeasured(Case::Outside)),
         }
     }
 }

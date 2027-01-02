@@ -197,10 +197,14 @@ fn perform(state: &mut Wgl<'_>, stack: &mut Vec<Level>, order: Order) -> Result<
                 for command in &commands {
                     context.run(shared, command);
                 }
+                context.matrices.modelview.analyse();
                 return Ok(Job::shape(context).filter(|_| sampled_apart(context, shared)));
             }
         }
-        Order::End => return Ok(Job::shape(context).filter(|_| sampled_apart(context, shared))),
+        Order::End => {
+            context.matrices.modelview.analyse();
+            return Ok(Job::shape(context).filter(|_| sampled_apart(context, shared)));
+        }
         Order::Call(name) => {
             // 一番外の呼び出しが始まったときの基を覚える。
             context.calling_base();
@@ -217,6 +221,8 @@ fn perform(state: &mut Wgl<'_>, stack: &mut Vec<Level>, order: Order) -> Result<
             if matches!(drawn, Order::Rectangle(_)) && !sampled_apart(context, shared) {
                 return Ok(None);
             }
+            // 互換パックは描く呼び出しのたびに行列の形を数える。
+            context.matrices.modelview.analyse();
             return match Job::new(drawn) {
                 Some(job) => job.check(context, shared),
                 None => Ok(None),

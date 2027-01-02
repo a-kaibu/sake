@@ -162,8 +162,8 @@ pub fn get_caps(mut view: Devices<'_>, (this, caps): (ComObject, Va)) -> Result<
         return Ok(Answer::new(answer));
     }
     let [size] = refuse_fault(view.guest.words::<1>(caps), DsoundCase::UnreadableArgs)?;
-    if size < 0x60 {
-        return Err(refused(DsoundCase::CapsTooSmall));
+    if size != 0x60 {
+        return Ok(Answer::new(E_INVALIDARG));
     }
     let mut words = [0u32; 24];
     for (to, from) in words.iter_mut().zip([0x60, 0xf1f, 100, 200_000]) {

@@ -32,7 +32,7 @@ impl<S: Store> Files<S> {
     pub fn process_of(&self, fd: i32) -> Answer<u32> {
         match self.table.description(fd)?.target {
             Target::Process(id) => Ok(self.table.watched_processes.get(&id).ok_or(Failure::Broken("指すプロセスが無い"))?.process),
-            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
+            Target::Node(_) | Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Counter(_) | Target::Watcher(_) | Target::Notifier(_) | Target::Ring(_) | Target::Listener(_) | Target::Terminal { .. } => Err(Refusal::BadDescriptor.into()),
         }
     }
 

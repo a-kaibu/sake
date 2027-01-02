@@ -3,6 +3,7 @@
 use super::spline::{Spline, Stretch};
 use super::{CLOSE, KIND, Path, START, admits, ellipse_points};
 use crate::Point;
+use crate::matrix::Matrix;
 use crate::status::Status;
 use proptest::prelude::*;
 use sake_vector::real::Real;
@@ -206,5 +207,21 @@ proptest! {
         let mut bare = Path::new(0);
         prop_assert_eq!(bare.add_arc(&arc((0, 0, width, height), start, sweep)), status);
         prop_assert_eq!(bare.is_closed(), false);
+    }
+}
+
+proptest! {
+    #[test]
+    fn bounds_hold_every_point(values in prop::collection::vec((-100_i32..100, -100_i32..100), 0..6), shift in -50_i32..50) {
+        let points: Vec<_> = values.iter().map(|&(x, y)| Point { x: Real::from_int(x), y: Real::from_int(y) }).collect();
+        let mut path = Path::of(0, &points, &vec![1; points.len()]);
+        path.fresh = true;
+        let [x, y, width, height] = path.bounds(None);
+        for at in &points {
+            prop_assert!(x.at_most(at.x) && at.x.at_most(x + width) && y.at_most(at.y) && at.y.at_most(y + height));
+        }
+        let moved = path.bounds(Some(&Matrix::of([1, 0, 0, 1, shift, 0].map(Real::from_int))));
+        let expected = if points.is_empty() { [x, y, width, height] } else { [x + Real::from_int(shift), y, width, height] };
+        prop_assert_eq!(moved.map(Real::bits), expected.map(Real::bits));
     }
 }

@@ -110,3 +110,13 @@ proptest! {
         prop_assert_eq!(kept(&copy).is_some(), at < 52 && at != 8);
     }
 }
+
+proptest! {
+    #[test]
+    fn a_modeless_frame_is_shown_later(style: u32) {
+        let hidden = super::hidden_style(style);
+        prop_assert_eq!(hidden & 0x1000_0000, 0);
+        prop_assert_eq!(hidden | style, style);
+        prop_assert_eq!(hidden | style & 0x1000_0000, style);
+    }
+}

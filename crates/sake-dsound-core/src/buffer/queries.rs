@@ -2,7 +2,9 @@
 
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::Va;
-use sake_winapi::step::{Answer, Halt};
+use sake_winapi::step::{Answer, Halt, refuse_fault};
+
+use crate::cases::DsoundCase;
 
 use super::{Buffers, buffer, coop_level, put};
 use crate::access::primary_access;
@@ -17,9 +19,13 @@ use crate::result::{DS_OK, E_INVALIDARG};
 /// バッファでないオブジェクトか、書けない出力先なら拒む。
 ///
 /// # 契約
-/// - 後: 実機のバッファの能力を書いて DS_OK @test(prop_the_queries_report_the_buffer) @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: 大きさが 20 でなければ E_INVALIDARG で書かず、20 なら実機のバッファの能力を書いて DS_OK (guest/dsoundrest.golden の caps-size) @test(sake::guests dsoundrest::the_default_host_matches_windows) @test(prop_the_queries_report_the_buffer) @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
 pub fn get_caps(mut view: Buffers<'_>, (this, caps): (ComObject, Va)) -> Result<Answer, Halt> {
     let buffer = buffer(view.objects, this.0)?;
+    let [size] = refuse_fault(view.guest.words::<1>(caps), DsoundCase::UnreadableArgs)?;
+    if size != 20 {
+        return Ok(Answer::new(E_INVALIDARG));
+    }
     let words = [20, caps_flags(buffer.flags), buffer.bytes.get(), 0, 0];
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
     put(&mut view.guest, caps, &bytes)?;
