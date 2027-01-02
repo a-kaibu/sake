@@ -90,6 +90,18 @@ void entry(void) {
     attributes(layer);
     ASK("set.flags", SetLayeredWindowAttributes(layer, 0x00010203, 11, 4));
     attributes(layer);
+    ASK("set.alpha.later", SetLayeredWindowAttributes(layer, 0x00010203, 55, 2));
+    attributes(layer);
+    {
+        HWND first = CreateWindowExA(0x00080000u, "layered", "k", 0x00CF0000u, 400, 200, 100, 80, NULL, NULL, wc.instance, NULL);
+        HWND none = CreateWindowExA(0x00080000u, "layered", "n", 0x00CF0000u, 400, 300, 100, 80, NULL, NULL, wc.instance, NULL);
+        put("layered: key first\r\n");
+        SetLayeredWindowAttributes(first, 0x00445566, 7, 1);
+        attributes(first);
+        put("layered: none first\r\n");
+        ASK("set.first.none", SetLayeredWindowAttributes(none, 0x00445566, 7, 0));
+        attributes(none);
+    }
     ASK("get.plain", GetLayeredWindowAttributes(plain, NULL, NULL, NULL));
     ASK("get.null.all", GetLayeredWindowAttributes(layer, NULL, NULL, NULL));
     ASK("get.stray", GetLayeredWindowAttributes((HWND)0x1234, NULL, NULL, NULL));
