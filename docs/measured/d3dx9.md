@@ -485,6 +485,17 @@ BeginPass の呼び出しは、確かめない時と次の点が違う。
   頂点の宣言、テクニックを確かめる前のブロック、状態マネージャー、装置の順で Release する。OnLostDevice は確かめる前の
   ブロックを初めに返す。
 
+## ID3DXEffect の OnLostDevice (guest/d3dxfxlost.golden)
+
+- 状態のブロックを返してから、テクスチャを持っている場所を順に調べる。場所は引数 (番号順、同じテクスチャでも場所ごと)、
+  パラメーターブロックの記録 (ブロックの並びの順、記録の順)、終えていない、かやめた記録。
+- 場所ごとに GetLevelDesc(0) だけを聞く。成功して Pool が D3DPOOL_DEFAULT なら Release してその場所を NULL にする。種類 (GetType) は
+  聞かない。GetLevelDesc が失敗したものと他のプールは持ち続ける。
+- 引数を NULL にしても書いたことにならず、パスの途中の CommitChanges は何も送らない。NULL になった記録は残り、適用は NULL を置く。
+- Begin の中で OnLostDevice を呼ぶと、End はブロックを戻さない。次の BeginPass は頂点、頂点のサンプラー、画素、画素のサンプラーの
+  ブロックを作り直し、残りのブロックは次の Begin で作る。
+- DeleteParameterBlock は、消した場所に末尾のブロックを移す。手放す順と調べる順はこの並びになる。
+
 ## ID3DXEffect::CloneEffect (guest/d3dxfxclone.golden)
 
 - 装置か書き先が NULL なら D3DERR_INVALIDCALL。D3DXFX_NOT_CLONEABLE で作った効果は E_FAIL。どちらも書き先は変えない。
