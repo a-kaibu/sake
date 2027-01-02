@@ -54,13 +54,22 @@ proptest! {
         let held = raw.get(..bytes).unwrap();
         let [blue, green, red, top] = raw;
         prop_assert_eq!(format.whole(held, &[]), [red, green, blue, if code == 21 { top } else { 255 }]);
-        // 書く値は、段ごとに 255 を掛けて最も近い整数 (半分は偶数) へ丸めたもの。
-        let rounded = color.map(|value| (value.clamp(0.0, 1.0) * 255.0).round_ties_even() as u8);
-        let [r, g, b, a] = rounded;
+        // 書く値は、段ごとに 0 から 1 で止めて 255 を掛けた値に一番近い整数 (ちょうど中ほどは偶数)。
         let mut made = [7u8; 4];
         format.write(color, made.get_mut(..bytes).unwrap());
-        let expected = [b, g, r, if code == 21 { a } else if bytes == 4 { 0 } else { 7 }];
-        prop_assert_eq!(made, expected);
+        let [made_blue, made_green, made_red, made_top] = made;
+        let [r, g, b, a] = color;
+        let mut written = vec![(made_blue, b), (made_green, g), (made_red, r)];
+        if code == 21 {
+            written.push((made_top, a));
+        } else {
+            prop_assert_eq!(made_top, if bytes == 4 { 0 } else { 7 });
+        }
+        for (byte, value) in written {
+            let exact = value.clamp(0.0, 1.0) * 255.0;
+            let away = (f32::from(byte) - exact).abs();
+            prop_assert!(away < 0.5 || (away.to_bits() == 0.5f32.to_bits() && byte % 2 == 0), "{value} {byte}");
+        }
         let cleared = format.cleared(u32::from_le_bytes(raw));
         let all = [blue, green, red, top];
         prop_assert_eq!(cleared.as_slice(), all.get(..bytes).unwrap());
