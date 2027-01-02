@@ -1,5 +1,5 @@
 /*
- * 伸縮する写像の下の太い PS_INSIDEFRAME のペンで描く図形の形 (gdi32)。パスの記録の中の Rectangle・Ellipse・RoundRect の点を
+ * 伸縮する写像の下の太い PS_INSIDEFRAME のペンで描く図形の形 (gdi32)。パスの記録の中の Rectangle・Ellipse・RoundRect・Pie・Arc の点を
  * 1/16 画素で読む。行は「図形.写像.太さ.箱.線の種類=点の数と点」。Castle of the Winds の持ち物の絵は写像 0 の箱 0 で描く。
  */
 #include "widen.h"
@@ -35,8 +35,12 @@ static void path(HDC dc, int shape, int m, int w, int b, int style) {
         Rectangle(dc, l, t, r, d);
     } else if (shape == 1) {
         Ellipse(dc, l, t, r, d);
-    } else {
+    } else if (shape == 2) {
         RoundRect(dc, l, t, r, d, (r - l) / 3, (d - t) / 2);
+    } else if (shape == 3) {
+        Pie(dc, l, t, r, d, r, t, l, t);
+    } else {
+        Arc(dc, l, t, r, d, r, t, l, d);
     }
     EndPath(dc);
     SetWindowOrgEx(dc, 0, 0, NULL);
@@ -60,7 +64,7 @@ void entry(void) {
     int shape, m, w, b, style;
     out = GetStdHandle((DWORD)-11);
     dc = canvas(32);
-    for (shape = 0; shape < 3; shape++) {
+    for (shape = 0; shape < 5; shape++) {
         for (m = 0; m < 7; m++) {
             for (w = 0; w < 6; w++) {
                 for (b = 0; b < 2; b++) {
@@ -72,7 +76,7 @@ void entry(void) {
         }
     }
     /* 時計回りの図形と、軸を裏返す写像は、奇数の直径になる太さ 9 と、横だけ奇数の太さ 8 で測る。 */
-    for (shape = 0; shape < 3; shape++) {
+    for (shape = 0; shape < 5; shape++) {
         for (m = 0; m < 10; m++) {
             if (m != 0 && m < 7) {
                 continue;
