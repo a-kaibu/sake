@@ -15,7 +15,7 @@ proptest! {
     #[test]
     fn composing_stays_on_the_screen(layers in proptest::collection::vec(layer(), 1..4)) {
         let fits = layers.iter().all(|layer| layer.shown.disposal <= 3 && u32::from(layer.shown.left).saturating_add(layer.width) <= 4 && usize::from(layer.shown.top).saturating_add(layer.rows.len()) <= 4);
-        let frames = compose(Canvas { size: (4, 4), ground: 7, layers: &layers });
+        let frames = compose(Canvas { size: Size { width: 4, height: 4 }, ground: 7, layers: &layers });
         prop_assert_eq!(frames.is_some(), fits);
         if let Some(frames) = frames {
             prop_assert_eq!(frames.len(), layers.len());

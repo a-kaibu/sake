@@ -10,7 +10,6 @@ use sake_core::end::Broken;
 use sake_gdiplus_rules::brush::Image;
 use sake_gdiplus_rules::loaded::Loaded;
 use sake_gdiplus_rules::status::Status;
-use sake_geom::Size;
 use sake_kernel32_core::handles::FileKey;
 use sake_save::Save;
 use sake_winapi::error::WinError;
@@ -116,7 +115,7 @@ fn resume(mut state: State<'_>, next: Loading, reply: Got) -> Result<Step<Wanted
         },
         (Loading::Refusing { failure }, Got::Done) => Ok(Step::Done(told(failure, WinError::SUCCESS))),
         (Loading::Keeping { out, file, loaded }, Got::Done) => {
-            let size = Size { width: loaded.size.0, height: loaded.size.1 };
+            let size = loaded.size;
             match owned_size(format_of(loaded.shape), size) {
                 Some((_, bytes)) => Ok(Step::Ask(Wanted::Block(bytes), Loading::Allocating { out, file, loaded })),
                 None => Ok(Step::Ask(Wanted::Finish { file, read: 0 }, Loading::Abandoning)),

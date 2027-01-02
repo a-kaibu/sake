@@ -7,10 +7,8 @@ use sake_core::end::Broken;
 use sake_gdiplus_rules::brush::Image;
 use sake_gdiplus_rules::loaded::{self, Loaded, Refusal, Shape};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
-use sake_gdiplus_rules::pixel::palette::Palette;
 use sake_gdiplus_rules::pixel::plane::Plane;
 use sake_gdiplus_rules::status::Status;
-use sake_geom::Size;
 use sake_save::Save;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -142,7 +140,7 @@ pub(super) fn read_picture(data: &[u8]) -> Result<Option<Box<Loaded>>, Halt> {
 
 /// 読んだ絵の画素のブロックを頼む。大きさが決まらなければ OutOfMemory の答え。
 fn allocate(loaded: Box<Loaded>, stream: u32, out: Va) -> Step<Wanted, Loading> {
-    let size = Size { width: loaded.size.0, height: loaded.size.1 };
+    let size = loaded.size;
     match owned_size(format_of(loaded.shape), size) {
         Some((_, bytes)) => Step::Ask(Wanted::Block(bytes), Loading::Allocating { stream, out, loaded }),
         None => Step::Done(answer(Status::OutOfMemory)),
@@ -153,14 +151,14 @@ fn allocate(loaded: Box<Loaded>, stream: u32, out: Va) -> Step<Wanted, Loading> 
 pub(super) fn lay(state: &mut State<'_>, loaded: &Loaded, block: u32) -> Result<Option<u32>, Halt> {
     state.pixels.insert(block);
     let format = format_of(loaded.shape);
-    let size = Size { width: loaded.size.0, height: loaded.size.1 };
+    let size = loaded.size;
     let Some((stride, _)) = owned_size(format, size) else { return Ok(None) };
     let plane = Plane { format, width: size.width, height: size.height, stride, scan0: block };
     for (y, row) in (0..plane.height).zip(&loaded.rows) {
         let kept = row.get(..plane.span(plane.width)).ok_or_else(unmeasured)?;
         state.guest.write(plane.place(Point { x: 0, y }).0, kept)?;
     }
-    let palette = Palette { flags: loaded.palette.0, colors: loaded.palette.1.clone() };
+    let palette = loaded.palette.clone();
     let Some(key) = state.sheets.add(plane, palette, true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };
     if let Some(sheet) = state.sheets.held.get_mut(&key) {
         sheet.resolution = loaded.resolution;
