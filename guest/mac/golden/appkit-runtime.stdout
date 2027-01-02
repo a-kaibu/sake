@@ -1,0 +1,33 @@
+names Base Base (nil)
+nil (nil) [nil]
+meta 1 0 Base 1
+meta above NSObject NSObject
+get 1 1 1 1
+size 24 32 0
+selector 1 answer answer 1
+responds 1 0 1 0
+class of Derived 1
+before 1
+method 1 1
+add 1
+added 2 0
+add again 0
+kept 2
+replaced 1 3
+replace new 1
+extra 4
+set 1 4
+base 1
+ivar kept more 8 24 20 1
+ivar value 1 1
+property 1
+dealloc 8
+property cleared 1
+store 1
+load 1 1
+dealloc 9
+after 1 1
+load after 1
+store nil 1
+dealloc 7
+dealloc 0

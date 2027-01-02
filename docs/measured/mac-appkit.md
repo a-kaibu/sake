@@ -59,3 +59,14 @@ CI の実機では `runModal` がパネルのサービスの起動に失敗し�
 - `NSDivideRect` は辺の長さまでを切り取る。負の量はそのまま引く。
 
 この定数で名指しできる窓と文字の知らせは、送る所を測っていないので、通知センターへの登録は止める。
+
+## 実行時の関数と弱い参照 (kikizake `mac/objc/appkit-runtime.m`)
+
+- `class_getName(nil)` は "nil"、`class_getInstanceSize(0)` は 0、`object_getClass(nil)` と `NSStringFromSelector(0)` は nil。
+- 根のメタクラスの上は根のクラス、根のクラスの上は nil、メタクラスの `object_getClass` は根のメタクラス。
+- `class_addMethod` は自分の表に無ければ足して YES、あれば NO で何も変えない。`class_replaceMethod` は無かったら足して NULL を返す。
+- インスタンス変数の位置は 8 から詰める (`id` 二つと `int`・`char` の例で 8・20・24)。
+- `objc_storeWeak` の後にオブジェクトを返すと変数は 0 になる。`objc_destroyWeak` した変数は書き換えない。
+
+止める使い方 (測っていない): 実装の無いシステムのクラスやメソッドを「無い」と答えることになる問い合わせ、ARC の変数への `object_setIvar`、
+片付けている途中のオブジェクトへの弱い参照、`retain` を定め直したオブジェクトの `objc_loadWeak`、`objc_getRequiredClass` の無い名前、nil のセレクタの `sel_getName`。

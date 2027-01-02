@@ -17,7 +17,7 @@ fn every_name_has_its_place() {
     for (name, at) in &framework.symbols {
         assert_eq!(framework.find(name), Some(*at));
         // (`NSLog` と矩形の関数はコードで、他の名前はデータ)
-        let functions: [&[u8]; 6] = [b"_NSLog", b"_NSEqualRects", b"_NSEqualSizes", b"_NSIntersectsRect", b"_NSPointInRect", b"_NSDivideRect"];
+        let functions: [&[u8]; 7] = [b"_NSStringFromSelector", b"_NSLog", b"_NSEqualRects", b"_NSEqualSizes", b"_NSIntersectsRect", b"_NSPointInRect", b"_NSDivideRect"];
         let start = if functions.contains(name) { base } else { base + page };
         assert!((start..start + page).contains(at));
     }

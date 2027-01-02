@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Definition, Extension, Ivar, Runtime, Slide, Unloadable, Unrecognized};
+use super::{Declared, Definition, Extension, Ivar, Runtime, Side, Slide, Unloadable, Unrecognized, documented_by_root};
 
 const NAMES: [&str; 4] = ["init", "run", "title", "value:"];
 
@@ -184,6 +184,53 @@ proptest! {
                 prop_assert_eq!(runtime.ivar(at(number), name.as_bytes()), expected);
             }
         }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(200))]
+
+    #[test]
+    fn reflection_matches_the_model(plan in plan()) {
+        let (mut runtime, _) = register(&plan);
+        for number in 0..plan.classes.len() {
+            let line = lineage(&plan, number);
+            let (class, meta) = (at(number), meta(number));
+            prop_assert!(!runtime.is_meta(class) && runtime.is_meta(meta));
+            let plan_name = format!("C{number}");
+            prop_assert_eq!(runtime.class_name(meta), Some(plan_name.as_bytes()));
+            prop_assert_eq!(runtime.class_name(class), runtime.class_name(meta));
+            prop_assert_eq!(runtime.superclass(class), Some(parent(&plan, number).map(at)));
+            prop_assert_eq!(runtime.superclass(meta), Some(Some(parent(&plan, number).map_or(class, self::meta))));
+            prop_assert_eq!(runtime.isa(class), Some(meta));
+            prop_assert_eq!(runtime.isa(meta), Some(self::meta(0)));
+            let size = u64::from(runtime.instance_size(class).unwrap()).next_multiple_of(8);
+            prop_assert_eq!(runtime.aligned_size(class), Some(size));
+            prop_assert_eq!(runtime.aligned_size(meta), Some(40));
+            prop_assert_eq!(runtime.own_table(meta), Some(Declared { class, side: Side::Class }));
+            for other in 0..plan.classes.len() {
+                prop_assert_eq!(runtime.inherits_any(class, &[at(other)]), line.contains(&other));
+            }
+            for (index, name) in NAMES.iter().enumerate() {
+                let name = name.as_bytes();
+                for isa in [class, meta] {
+                    let found = runtime.declaring(isa, name);
+                    prop_assert_eq!(found.and_then(|place| runtime.declared_at(place, name)), runtime.lookup(isa, name));
+                }
+                prop_assert_eq!(runtime.declared_at(Declared { class, side: Side::Instance }, name), held(&plan, number, 0, index));
+                prop_assert_eq!(runtime.declared_at(Declared { class, side: Side::Class }, name), held(&plan, number, 1, index));
+            }
+            for name in ["_v0", "_v1", "_v2"] {
+                let found = runtime.variable(class, name.as_bytes()).map(|slot| runtime.variable_at(slot).map(|(name, offset)| (name.to_vec(), offset)));
+                prop_assert_eq!(found, runtime.ivar(class, name.as_bytes()).map(|offset| Some((name.as_bytes().to_vec(), offset))));
+            }
+        }
+        prop_assert!(documented_by_root(b"description"));
+        let place = Declared { class: at(0), side: Side::Instance };
+        let before = runtime.declared_at(place, b"run");
+        prop_assert_eq!(runtime.replace(place, b"run", 5), Some(before));
+        prop_assert_eq!(runtime.declared_at(place, b"run"), Some(5));
+        prop_assert_eq!(runtime.replace(Declared { class: 1, side: Side::Class }, b"run", 5), None);
     }
 }
 
