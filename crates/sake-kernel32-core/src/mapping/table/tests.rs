@@ -58,3 +58,15 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    /// 道筋ごとに、最後に覚えた像の基底を返す。
+    #[test]
+    fn the_last_image_base_of_a_path_is_kept(bases in prop::collection::vec((0u8..4, any::<u32>()), 0..12), asked in 0u8..4) {
+        let mut table: Mappings<u8> = Mappings::default();
+        for (path, base) in &bases {
+            table.remember_base(*path, *base);
+        }
+        prop_assert_eq!(table.image_base(&asked), bases.iter().rev().find(|(path, _)| *path == asked).map(|(_, base)| *base));
+    }
+}

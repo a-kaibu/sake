@@ -12,7 +12,7 @@ use crate::error::GlError;
 use crate::fog::FogScalar;
 use crate::format::STENCIL_BITS;
 use crate::light::{Glow, LightScalar, MaterialValue, Shininess, Tracked};
-use crate::matrix::{Matrix, Planes};
+use crate::matrix::{Made, Matrix, Planes};
 use crate::blending::{Equation, Weights};
 use crate::state::{FIRST_COORDS, IMAGE_UNITS, TEXTURE0};
 use crate::enable::Enables;
@@ -74,8 +74,12 @@ pub enum Command {
     LoadIdentity,
     /// glLoadMatrix・glLoadIdentity。
     LoadMatrix(Matrix),
-    /// glMultMatrix・glTranslate・glRotate。
+    /// glMultMatrix。
     MultMatrix(Matrix),
+    /// glTranslate の移動量。
+    Translate([f32; 3]),
+    /// glRotate の度と軸。
+    Rotate([f32; 4]),
     /// glScale。
     Scale([f32; 3]),
     /// glOrtho。

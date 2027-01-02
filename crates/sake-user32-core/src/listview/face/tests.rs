@@ -2,6 +2,7 @@ use proptest::prelude::*;
 use sake_geom::{Rect, Size};
 
 use super::*;
+use sake_raster::gdi::region::Area;
 
 proptest! {
     #[test]
@@ -60,7 +61,7 @@ proptest! {
     #[test]
     fn a_prepaint_names_the_dc_and_the_area_below_the_header(dc in any::<u32>(), width in 0u32..500, height in 0u32..500, header in 0u32..30) {
         let list = Sender { hwnd: 7, id: 3, unicode: false, rows: &[] };
-        let bytes = prepaint_bytes(&list, Canvas { dc, client: Size { width, height }, header });
+        let bytes = prepaint_bytes(&list, Canvas { dc, client: Size { width, height }, header, update: Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) } });
         let words: Vec<u32> = bytes.as_chunks::<4>().0.iter().map(|&word| u32::from_le_bytes(word)).collect();
         prop_assert_eq!(words.len(), CUSTOM_WORDS);
         prop_assert_eq!(&words[..9], &[7, 3, NM_CUSTOMDRAW, PREPAINT, dc, 0, header, width, height][..]);

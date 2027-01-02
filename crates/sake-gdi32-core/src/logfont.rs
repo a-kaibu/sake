@@ -196,10 +196,10 @@ impl Font {
     /// 名前の無いときに機械のフォントの面を選ぶ欄。
     ///
     /// # 契約
-    /// - 後: lfCharSet と lfPitchAndFamily @test(sake::guests japan::facefall::the_japanese_host_matches_windows)
+    /// - 後: lfCharSet と lfPitchAndFamily と lfWeight と lfItalic @test(sake::guests japan::facefall::the_japanese_host_matches_windows)
     #[must_use]
     pub const fn asked(&self) -> Asked {
-        Asked { charset: self.charset(), pitch_and_family: self.header[6].to_le_bytes()[3] }
+        Asked { charset: self.charset(), pitch_and_family: self.header[6].to_le_bytes()[3], weight: self.weight(), italic: self.is_italic() }
     }
 
     /// # 契約

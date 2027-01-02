@@ -3,7 +3,7 @@
 use std::num::TryFromIntError;
 use super::completion::Completion;
 use super::operation::{self, Operation, Unprepared};
-use super::{network, poll, timeout};
+use super::{network, poll, provided, timeout};
 use crate::errno::Errno;
 
 /// `IORING_OP_NOP`。
@@ -15,7 +15,7 @@ const FIXED: u8 = 1;
 /// `IOSQE_IO_DRAIN`。
 const DRAIN: u8 = 1 << 1;
 /// `IOSQE_BUFFER_SELECT`。
-const SELECT: u8 = 1 << 5;
+pub(super) const SELECT: u8 = 1 << 5;
 /// `IOSQE_CQE_SKIP_SUCCESS`。
 pub(super) const SKIP: u8 = 1 << 6;
 /// `IOSQE_*` の全て。
@@ -131,8 +131,13 @@ pub fn judge(entry: &Entry) -> Verdict {
     let reads = matches!(entry.opcode, operation::READ | operation::READ_VECTOR);
     let moves = reads || matches!(entry.opcode, operation::WRITE | operation::WRITE_VECTOR);
     if entry.flags & SELECT != 0 {
-        // (緩衝の組から選ぶ読みと受け取りは、sake が持たない)
-        return if reads || matches!(entry.opcode, network::RECEIVE | network::RECEIVE_MESSAGE) { Verdict::Unheld(entry.opcode) } else { refused(Errno::NotSupported) };
+        // (緩衝の組から選べるのは読みと受け取りだけ。readv と recvmsg は sake が持たない)
+        if matches!(entry.opcode, operation::READ_VECTOR | network::RECEIVE_MESSAGE) {
+            return Verdict::Unheld(entry.opcode);
+        }
+        if !matches!(entry.opcode, operation::READ | network::RECEIVE) {
+            return refused(Errno::NotSupported);
+        }
     }
     if entry.flags & DRAIN != 0 {
         return Verdict::Unheld(entry.opcode);
@@ -151,6 +156,7 @@ pub fn judge(entry: &Entry) -> Verdict {
         Err(Unprepared::Invalid) => refused(Errno::Invalid),
         Err(Unprepared::BadDescriptor) => refused(Errno::BadDescriptor),
         Err(Unprepared::Unheld) => Verdict::Unheld(entry.opcode),
+        Err(Unprepared::Refused(errno)) => refused(errno),
     }
 }
 
@@ -160,7 +166,7 @@ pub fn judge(entry: &Entry) -> Verdict {
 /// - 後: NOP・読み書き・fsync・close・ソケット・時間切れ・使えるのを待つことと、それらの取り消し @test(sake-linux-core uring::tests::judging::entries_are_judged_as_linux_does)
 #[must_use]
 pub const fn supported(opcode: u8) -> bool {
-    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_FIXED | operation::WRITE_FIXED | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | timeout::TIMEOUT | timeout::REMOVE | poll::ADD | poll::REMOVE | poll::CANCEL | network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT | network::CONNECT | network::SHUTDOWN)
+    matches!(opcode, NOP | operation::READ | operation::WRITE | operation::READ_FIXED | operation::WRITE_FIXED | operation::READ_VECTOR | operation::WRITE_VECTOR | operation::SYNC | operation::CLOSE | timeout::TIMEOUT | timeout::REMOVE | poll::ADD | poll::REMOVE | poll::CANCEL | network::SEND | network::RECEIVE | network::SEND_MESSAGE | network::RECEIVE_MESSAGE | network::ACCEPT | network::CONNECT | network::SHUTDOWN | provided::PROVIDE | provided::REMOVE)
 }
 
 /// `IORING_REGISTER_PROBE` の答え。`struct io_uring_probe` の先頭 16 バイトと、続く 8 バイトずつの `wanted` 個までの操作。

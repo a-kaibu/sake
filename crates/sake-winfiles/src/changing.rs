@@ -118,6 +118,9 @@ pub fn change_path(state: &mut dyn Changing, path: &HostPath, change: Change) ->
     if let Some(error) = held_open(state, &folded, change)? {
         return Ok(Answer::fail(error, FALSE));
     }
+    if matches!(change, Change::RemoveFile) && state.table().imaged(&folded) {
+        return Ok(Answer::fail(WinError::ACCESS_DENIED, FALSE));
+    }
     // 248 単位以上の道筋のディレクトリは作らない (guest/treefind.golden の create-long)。
     if matches!(change, Change::CreateDirectory) && too_long_to_create(path) {
         return Ok(Answer::fail(WinError::FILENAME_EXCED_RANGE, FALSE));

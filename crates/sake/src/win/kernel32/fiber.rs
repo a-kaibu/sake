@@ -2,6 +2,7 @@
 
 use kome::ThreadId;
 use sake_kernel32_core::exception::thread::Back;
+use sake_kernel32_core::thread::fiber::deleting::Records;
 use sake_kernel32_core::thread::fiber::switch::{Switched, switch};
 use sake_kernel32_core::thread::fiber::{self, Fibered, Running};
 use sake_kernel32_core::thread::fls::Fls;
@@ -26,6 +27,11 @@ const GONE: Halt = Halt::Broken(Broken::State("スレッドの状態が無い"))
 
 /// 呼び出しの文脈を、ファイバーの関数の触る所にする。
 pub const fn fibered<'a, 'w, 'e>(ctx: &'a mut Ctx<'w, 'e, Kernel32>) -> &'a mut Ctx<'w, 'e, Kernel32> {
+    ctx
+}
+
+/// 呼び出しの文脈を、ファイバーを消す関数の触る所にする。
+pub fn records<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Records {
     ctx
 }
 

@@ -8,3 +8,4 @@ cc 758748e875125cb7338e7657d1bc004621da4064901f8756759a8072c34ad287 # shrinks to
 cc 81934a22a3b494c7e386928947e98aba16b067cd16cead2d0b21241800de5f1f # shrinks to opcode = 4, flags = 0, priority = 0, personality = 0, user_data = 0
 cc a8998eddb86967eac763ec4a5a09b453b44c4cc494c34a9822496f4ede6569fc # shrinks to opcode = 22, flags = 84, priority = 0, personality = 0, user_data = 0
 cc 1a7ecd67bb8285337a65f12cc92b9724fbba73f39e531517af36cd9fafa66218 # shrinks to opcode = 0, flags = 68, priority = 0, personality = 0, user_data = 0
+cc fd307d0e9ccb69f91709454db81195dbc6a9895e906461637e89002d1ced4c54 # shrinks to opcode = 31, flags = 0, priority = 0, personality = 0, user_data = 0

@@ -14,6 +14,7 @@ use crate::inst::{MemRef, Place, Trap};
 use crate::state::{Reg, Width, XmmReg};
 
 mod extended;
+mod strings;
 
 use super::narrow::Window;
 use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach, segment_base, segment_of, touch};
@@ -119,6 +120,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Sse::Extended { op, dst, src } => self.extended(op, dst, src),
             Sse::BlendBySign { choice, dst, src } => self.blend_by_sign(choice, dst, src),
             Sse::Test { a, b } => self.test_bits(a, b),
+            Sse::CompareStrings(compare) => self.compare_strings(compare),
             Sse::Round { lanes, control, dst, src } => self.round(lanes, control, dst, src),
             Sse::DotProduct { size, control, dst, src } => self.dot_product(size, control, dst, src),
             Sse::Shift { op, lane, dst, count } => self.binary(Binary::Shift(op, lane), dst, u128::from(count)),

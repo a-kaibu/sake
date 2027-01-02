@@ -34,6 +34,7 @@ pub mod manifest;
 pub mod mapping;
 pub mod marks;
 pub mod memcounters;
+pub mod moving;
 pub mod mutex;
 pub mod named_pipes;
 pub mod names;
@@ -81,6 +82,7 @@ pub mod global;
 mod hfile;
 mod interlocked;
 pub mod language;
+mod leaving;
 mod longname;
 mod lookup;
 mod machine;
@@ -199,6 +201,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &relocate::ex::APIS,
     &resupdate::APIS,
     &seek::APIS,
+    &seh::APIS,
     &semaphore::APIS,
     &settings::APIS,
     &slots::APIS,

@@ -32,7 +32,7 @@ fn graphics<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 描く先の関数。
-pub static APIS: [Api; 40] = [
+pub static APIS: [Api; 42] = [
     api!(Gdiplus, "GdipGetWorldTransform", narrow pure(graphics) calls::get_world_transform),
     api!(Gdiplus, "GdipMultiplyWorldTransform", narrow pure(graphics) calls::multiply_world_transform),
     api!(Gdiplus, "GdipResetWorldTransform", narrow pure(graphics) calls::reset_world_transform),
@@ -57,6 +57,8 @@ pub static APIS: [Api; 40] = [
     api!(Gdiplus, "GdipGetPageScale", narrow pure(graphics) calls::get_page_scale),
     api!(Gdiplus, "GdipGetDpiX", narrow pure(graphics) calls::get_dpi_x),
     api!(Gdiplus, "GdipGetDpiY", narrow pure(graphics) calls::get_dpi_y),
+    api!(Gdiplus, "GdipTransformPoints", narrow pure(graphics) calls::transform_points),
+    api!(Gdiplus, "GdipTransformPointsI", narrow pure(graphics) calls::transform_points_i),
     api!(Gdiplus, "GdipGetPageUnit", narrow pure(graphics) calls::get_page_unit),
     api!(Gdiplus, "GdipGetRenderingOrigin", narrow pure(graphics) calls::get_rendering_origin),
     api!(Gdiplus, "GdipGetPixelOffsetMode", narrow pure(graphics) calls::get_pixel_offset_mode),

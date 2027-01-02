@@ -32,8 +32,9 @@ mod cases;
 mod system;
 mod far;
 mod bits;
+mod strings;
 mod agree;
-pub use agree::{agree, agree_bits, agree_far};
+pub use agree::{agree, agree_bits, agree_strings, agree_far};
 use cases::{XMM, Rng, bytes, PATTERN, x87_state, state};
 mod peer;
 pub use peer::{vendor, Peer};
@@ -132,7 +133,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64, source: 
         match inst {
             Err(DecodeError::Unsupported | DecodeError::Short) => continue,
             // sake-x64 が #UD にする拡張の命令は、CPU の機能と仮想機械かどうかで答えが替わる。
-            Err(DecodeError::Invalid) if peer::machine_extension(&bytes) => continue,
+            Err(DecodeError::Invalid) if peer::machine_extension(&bytes) || peer::reserved_vex_at_limit(&bytes) => continue,
             Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) if !peer.model() && peer::segment_prefixed_system(&bytes) => continue,
             Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) if !peer.intel() && peer::amd_system(&bytes) => continue,
             Ok(inst) if differs_by_cpu(inst.op, &bytes, peer) => continue,

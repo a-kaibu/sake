@@ -75,7 +75,7 @@ fn refused(refusal: Refusal) -> Stepped {
 const fn unset(flow: Flow) -> Result<(), Refusal> {
     match flow {
         Flow::New => Ok(()),
-        Flow::Memory { .. } | Flow::Over(_) | Flow::Region { .. } | Flow::File(_) => Err(Refusal::WrongState),
+        Flow::Memory { .. } | Flow::Over(_) | Flow::Region { .. } | Flow::File(_) | Flow::Out(_) => Err(Refusal::WrongState),
     }
 }
 

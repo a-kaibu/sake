@@ -19,7 +19,7 @@ pub(super) fn found(state: &mut Sheets<'_>, block: u32, index: u32) -> Result<[u
 /// # 契約
 /// - 拒む: 読めないひな形
 /// - 後: 様式と大きさの位置 @test(sake::guests sheetres::the_default_host_matches_windows)
-fn head(state: &mut Sheets<'_>, address: u32) -> Result<template::Head, Halt> {
+pub(super) fn head(state: &mut Sheets<'_>, address: u32) -> Result<template::Head, Halt> {
     let unreadable = || refused(Comctl32Case::SheetPageShape);
     let start = state.guest.read_vec(Va::new(address), template::HEAD_PREFIX).map_err(|_| unreadable())?;
     template::head(&start).ok_or_else(unreadable)

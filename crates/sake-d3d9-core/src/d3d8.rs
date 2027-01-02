@@ -33,6 +33,7 @@ pub mod pipeline;
 pub mod pixels;
 pub mod present;
 pub mod query;
+pub mod reads;
 pub mod release;
 pub mod render;
 pub mod resource;

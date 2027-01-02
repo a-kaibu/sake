@@ -32,7 +32,7 @@ fn painting(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Painting, End> {
     Ok(Painting { height: window.client().size().1, focused: crate::family::holds_focus(ctx.dll(), hwnd), keeps_selection })
 }
 
-/// 画面に入る枡を順に描く段。持たない文字の枡は、先に親に問う。
+/// 画面に入る枡のうち更新の領域に掛かる行を順に描く段。持たない文字の枡は、先に親に問う。
 ///
 /// # 契約
 /// - 拒む: [`items_face::cells`] の拒むもの、入れ物を取れなければ `End`
@@ -42,6 +42,9 @@ pub(super) fn steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>
     let shown = painting(ctx, hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let cells = items_face::cells(list, shown).map_err(|case| unsupported(API, case))?;
+    let update = ctx.dll().paints.get(hwnd).ok_or(sake::win::state("描く一覧が無い"))?.update.areas().to_vec();
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let cells = list.repainted(cells, shown, &update);
     let (parent, id, unicode) = (Hwnd(list.parent), list.id, list.unicode);
     let mut missing = Vec::new();
     for cell in &cells {

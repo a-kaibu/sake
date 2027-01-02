@@ -97,7 +97,7 @@ impl<S: Store> Files<S> {
             Target::Outside(outside) => Holding::Outside(outside),
             Target::Ring(number) => Holding::Ring(number),
             Target::Watcher(_) => Holding::Epoll,
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Notifier(_) | Target::Process(_) | Target::Terminal { .. } => Holding::Waitable(self.ready_of(&description)?),
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Notifier(_) | Target::Process(_) | Target::Listener(_) | Target::Terminal { .. } => Holding::Waitable(self.ready_of(&description)?),
         })
     }
 }

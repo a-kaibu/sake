@@ -7,6 +7,7 @@
 //!
 //! 中身は開いたときに全て読む。開いている間は書き手がいないので、Windows が後から読む中身と同じ。
 
+use sake_kernel32::output::Created;
 use sake_winapi::portable::WordOut;
 use sake_save::Save;
 use std::rc::Rc;
@@ -30,6 +31,24 @@ use sake::win::{Answered, Pending, Reply, Whole, state};
 
 /// GENERIC_READ。
 const GENERIC_READ: u32 = 0x8000_0000;
+
+/// GENERIC_WRITE。
+const GENERIC_WRITE: u32 = 0x4000_0000;
+
+/// 番号 `number` の流れを、作り直したファイルへ書くだけの流れにする。
+fn written_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va, number: u32) -> Result<Reply, End> {
+    let api = Purpose::Stream(number).api();
+    match needs::create_file(ctx, api, name)? {
+        Created::File(file) => {
+            flow::set_flow(ctx.dll_mut(), number, Flow::Out(0))?;
+            ctx.dll_mut().outputs.insert(number, file);
+            Ok(Reply::Return(S_OK))
+        }
+        Created::Failed => Ok(Reply::Return(of_windows(ctx.last_error()?))),
+        Created::Raised(reply) => Ok(reply),
+        Created::NotAFile => Err(unsupported(api, WindowscodecsCase::UnopenableFile)),
+    }
+}
 
 /// ファイルを読み終えたらすること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -59,15 +78,19 @@ impl Purpose {
 /// 番地 `name` の UTF-16 の名前のファイルを読むために開き、読み込みを出してスレッドを止める。
 ///
 /// # 契約
-/// - 拒む: 書くアクセス、空のファイル、ディレクトリなどの開けないファイル、最後のエラーが 0 のときのアクセスの 0 なら `End`
-/// - 後: 開けなければ CreateFileW のエラーを最後のエラーにして、その HRESULT。アクセスの 0 は前の最後のエラーの HRESULT。他は読み終えたら [`read`] で答える @test(sake::guests wicstream::the_default_host_matches_windows)
+/// - 拒む: 読み書き両方のアクセス、流れでないものの書くアクセス、空のファイル、ディレクトリなどの開けないファイル、最後のエラーが 0 のときのアクセスの 0 なら `End`
+/// - 後: 開けなければ CreateFileW のエラーを最後のエラーにして、その HRESULT。読み書きの権利の無いアクセスは前の最後のエラーの HRESULT。書くだけなら [`written_to`] の答え。他は読み終えたら [`read`] で答える @test(sake::guests wicstream::the_default_host_matches_windows) @test(sake::guests wicfilew::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, u32, Purpose) -> Result<Reply, End>)]
 pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va, access: u32, purpose: Purpose) -> Result<Reply, End> {
     let api = purpose.api();
-    if access == 0 {
+    // 読む権利も書く権利も無ければ、何も開かない。
+    if access & (GENERIC_READ | GENERIC_WRITE) == 0 {
         let before = ctx.last_error()?;
         return if before == 0 { Err(unsupported(api, WindowscodecsCase::FileAccess)) } else { Ok(Reply::Return(of_windows(before))) };
+    }
+    if access == GENERIC_WRITE && let Purpose::Stream(number) = purpose {
+        return written_to(ctx, name, number);
     }
     if access != GENERIC_READ {
         return Err(unsupported(api, WindowscodecsCase::FileAccess));

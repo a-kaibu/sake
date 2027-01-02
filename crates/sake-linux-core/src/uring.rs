@@ -16,6 +16,7 @@ mod timeout;
 mod timers;
 mod registered;
 mod buffers;
+mod provided;
 mod ring;
 mod setup;
 #[cfg(test)]
@@ -24,7 +25,7 @@ mod tests;
 pub use self::completion::{Completion, MORE};
 pub use self::entry::{Entry, Verdict, judge, probe, supported};
 pub use self::layout::{Layout, Part, Region, region};
-pub use self::network::{Manner, Sending};
+pub use self::network::{Choice, Manner, Sending};
 pub use self::operation::Operation;
 pub use self::transfer::{Buffer, Direction, Offset, TransferFlags};
 pub use self::poll::{Criteria, Poll, Repeating, Repoll, Then, Woke};
@@ -34,6 +35,7 @@ pub use self::timers::{Repeat, Instants, Schedule, Timebase, Timer, Timers, Time
 pub use self::registered::{Asking, Registered, Span, admits};
 pub use self::chain::{Expect, Linkage, broken};
 pub use self::buffers::{Registration, Vector, Wanted, admits_buffers};
+pub use self::provided::{BufferLength, Change, Fate, Groups, Offered, Provision, Selecting, Use, buffer_flags, fate};
 pub use self::ring::{Ring, Shared, Taken};
 pub use self::setup::{Asked, FEATURES, PARAMETERS, Rejected, Setup, asked, negotiate};
 
