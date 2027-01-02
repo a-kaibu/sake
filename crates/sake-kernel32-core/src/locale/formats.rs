@@ -8,6 +8,7 @@
 //! - 桁区切りの `Grouping` は十進の各桁を上の位から読んだ組の大きさで、最後が 0 なら最後の組を繰り返さず、他は繰り返す。
 
 pub mod calls;
+pub mod cases;
 #[cfg(kani)]
 mod proofs;
 pub mod styles;

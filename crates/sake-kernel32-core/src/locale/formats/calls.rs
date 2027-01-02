@@ -9,6 +9,8 @@
 #[cfg(test)]
 mod tests;
 
+use super::cases::FormatCase;
+
 use sake_winapi::args::{DataLength, Flags, LocaleNumber};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
@@ -30,19 +32,6 @@ const NAME_MOST: usize = 85;
 const SEPARATOR_MOST: usize = 3;
 /// 通貨の記号の文字数の上限。
 const SYMBOL_MOST: usize = 12;
-
-sake_core::cases! {
-    /// 数と通貨の書式の関数の、扱わない使い方。
-    FormatCase {
-        Locale = "測っていない地域の数と通貨の書式",
-        AcpWithFormat = "書式と LOCALE_USE_CP_ACP の組",
-        NoValue = "値の番地が 0",
-        LongText = "長すぎる値か名前か記号",
-        Buffer = "負の大きさか、大きさのある NULL の入れ物",
-        NarrowFormat = "A 版の書式の指定",
-        CodePage = "932 と 1252 でないコードページの地域の A 版",
-    }
-}
 
 /// 書式の関数の借りる状態。
 pub struct Formatting<'a> {
