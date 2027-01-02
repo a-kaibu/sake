@@ -14,6 +14,24 @@ static const struct placed QUAD[4] = {
 };
 static DWORD form;
 
+/* 知らない桁を含む旗の Clear と Clear2 の答えと、塗られた画素。 */
+static void odd_flags(DWORD version) {
+    static const DWORD FLAGS[] = {5, 6, 7, 8, 9, 10, 11, 0x10, 0x11, 0x12, 0x101, 0x80000000u, 0x80000001u, 0x80000002u};
+    static const LONG WHOLE[4] = {0, 0, SIDE, SIDE};
+    DWORD i;
+    for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+        word("flags", FLAGS[i]);
+        wipe();
+        say("clear", VIEW(view, clear)(view, 1, WHOLE, FLAGS[i]));
+        dump();
+        if (version == 1) {
+            wipe();
+            say("clear2", VIEW(view, clear2)(view, 1, WHOLE, FLAGS[i], 0xff336699u, 1.0f, 0));
+            dump();
+        }
+    }
+}
+
 static void version_of(DWORD version) {
     static const LONG WHOLE[4] = {0, 0, SIDE, SIDE};
     void *other = NULL;
@@ -37,6 +55,7 @@ static void version_of(DWORD version) {
         say("clear2 odd", VIEW(view, clear2)(view, 1, WHOLE, 9, 0xffffffffu, 1.0f, 0));
         dump();
     }
+    odd_flags(version);
     wipe();
     say("no scene", DEVICE(draw_primitive)(device, 5, form, QUAD, 4, 0));
     dump();
