@@ -20882,3 +20882,10 @@ about = "PlayEnhMetaFile のゲスト (`guest/playemf.c`)。"
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "gmadv"
+about = "GM_ADVANCED の図形のゲスト (`guest/gmadv.c`)。"
+golden = true
+exit = 42
+codepage = 1252
