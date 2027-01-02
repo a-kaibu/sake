@@ -93,6 +93,18 @@ static void paint(const char *name, SURFACE *surface, DWORD color) {
     line("paint.unlock", (DWORD)surface->vtbl->unlock(surface, NULL));
 }
 
+/* Flip の旗を一つずつ渡し、答えと、回った後の先頭の面の画素を書く。 */
+static void flip_flags(SURFACE *front) {
+    static const DWORD FLAGS[] = {0x10u, 0x20u, 0x21u, 0x28u, 0x40u, 0x80u, 0x100u, 0x01000000u, 0x02000000u, 0x03000000u, 0x04000000u, 0x05000000u, 0x08000000u, 0x80000000u};
+    DWORD i;
+    for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+        put("flags=");
+        put_hex(FLAGS[i]);
+        line(" flip", (DWORD)front->vtbl->flip(front, NULL, FLAGS[i]));
+        hash("flags.front", front);
+    }
+}
+
 /* 面の記述: フラグと caps と裏の面の数。 */
 static void desc(const char *name, SURFACE *surface) {
     DDSURFACEDESC2 d;
@@ -252,6 +264,7 @@ void entry(void) {
             /* 目標に先頭自身は指定できない。 */
             line("flip.self", (DWORD)front->vtbl->flip(front, front, 0));
         }
+        flip_flags(front);
         if (back2 != NULL) {
             line("release2.back2", (DWORD)back2->vtbl->release(back2));
             line("release2.back2b", (DWORD)back2->vtbl->release(back2));
@@ -307,6 +320,15 @@ void entry(void) {
         locktest("pexcl.front", primary_chain);
         line("flip.primary", (DWORD)primary_chain->vtbl->flip(primary_chain, NULL, 0));
         locktest("pexcl.flipped", primary_chain);
+        {
+            static const DWORD FLAGS[] = {0x10u, 0x20u, 0x40u, 0x03000000u, 0x04000000u};
+            DWORD i;
+            for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
+                put("primary.flags=");
+                put_hex(FLAGS[i]);
+                line(" flip", (DWORD)primary_chain->vtbl->flip(primary_chain, NULL, FLAGS[i]));
+            }
+        }
         if (pback != NULL) {
             locktest("pexcl.back", pback);
             line("release.pback", (DWORD)pback->vtbl->release(pback));
