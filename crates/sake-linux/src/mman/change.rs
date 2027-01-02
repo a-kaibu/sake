@@ -3,10 +3,9 @@
 use super::Failure;
 use core::ops::Range;
 use sake_num::{Absent, OrAbsent as _};
-use sake_linux_core::remap::{self, Advice, Asked, Bounds, Place, Remap, Stretch};
+use sake_linux_core::remap::{Growth, Hinted, Protecting, self, Advice, Asked, Bounds, Place, Remap, Stretch};
 use kome::{Access, Prot};
 use sake_guestmem::region::Region;
-use sake_cpu::alu::low32;
 use sake_process::abort::Abort;
 use sake_process::areas::{Area, Kind};
 use sake_process::space::{page_down, page_up};
@@ -14,7 +13,7 @@ use crate::end::Case;
 use crate::errno::Errno;
 use super::smaps::marking;
 use super::limited::{EVERYWHERE, held, is_data};
-use super::{MACHINE_MEMORY, PROT_READ, PROT_WRITE, PROT_EXEC, PROT_SEM, PROT_GROWSDOWN, PROT_GROWSUP, ProcessMemory, no_memory};
+use super::{MACHINE_MEMORY, ProcessMemory, no_memory};
 
 use sake_linux_core::maps::Naming;
 
@@ -70,25 +69,8 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 失敗: 変えうる self — 断る所の前までは変わっている (Linux と同じ) @test(memory_calls_match_linux)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<u64, Failure>)]
     pub(crate) fn protect(&mut self, at: u64, len: u64, rights: u64) -> Result<u64, Failure> {
-        let bits = low32(rights);
-        let growing = bits & (PROT_GROWSDOWN | PROT_GROWSUP);
-        if growing == PROT_GROWSDOWN | PROT_GROWSUP {
-            return Err(Errno::Invalid.into());
-        }
-        let start = self.layout.abi.untagged(at);
-        if page_down(start) != start {
-            return Err(Errno::Invalid.into());
-        }
-        if len == 0 {
-            return Ok(0);
-        }
-        // 長さをページへ切り上げると 64 ビットを溢れる範囲は、権限を見る前に断られる。
-        let Some(end) = start.checked_add(page_up(len)).filter(|_| len <= page_down(u64::MAX)) else { return Err(Errno::NoMemory.into()) };
-        let bits = bits & !growing;
-        if u64::from(low32(rights)) != rights || bits & !(PROT_READ | PROT_WRITE | PROT_EXEC | PROT_SEM) != 0 {
-            return Err(Errno::Invalid.into());
-        }
-        if growing != 0 {
+        let Some(Protecting { range: Range { start, end }, rights: bits, growth }) = remap::protecting(Stretch { at: self.layout.abi.untagged(at), length: len }, rights)? else { return Ok(0) };
+        if growth == Growth::Grows {
             return Err(Failure::Unsupported(Case::GrowingProtection));
         }
         if !self.can_split([start, end]) {
@@ -155,7 +137,9 @@ impl<R: Region> ProcessMemory<'_, R> {
             match (advice, area.kind) {
                 (Advice::Discard, Kind::Private | Kind::Unreserved | Kind::Stack) => self.space.unmap(&part)?.map_err(no_memory)?,
                 (Advice::Discard, Kind::Object(_)) => return Err(Failure::Unsupported(Case::MemoryAdvice)),
-                (Advice::Lazy, Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) => return Err(Errno::Invalid.into()),
+                // (子で消せるのは、無名の自分だけの所だけ)
+                (Advice::Lazy, Kind::Object(_) | Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) | (Advice::Mark(Hinted::WipeOnFork), Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) => return Err(Errno::Invalid.into()),
+                (Advice::Mark(Hinted::WipeOnFork), Kind::Private | Kind::Unreserved | Kind::Stack | Kind::Object(_)) if self.layout.backings.split(&part).iter().any(|piece| piece.backing.is_some()) => return Err(Errno::Invalid.into()),
                 // (分け合う所とファイルの所は、捨てても同じ内容がまた読める)
                 (Advice::Discard, Kind::Shared(_) | Kind::Absent(_) | Kind::Shown(_) | Kind::Kernel(_)) | (Advice::Lazy, Kind::Private | Kind::Unreserved | Kind::Stack) | (Advice::Hint | Advice::Mark(_) | Advice::Privileged | Advice::Unheld, _) => {}
             }

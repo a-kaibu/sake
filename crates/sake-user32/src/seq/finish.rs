@@ -35,7 +35,7 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) 
         Done::Menu => crate::menu::tracking::advance(ctx, thread),
         Done::Press(hwnd) => crate::control::pressing::awaiting(ctx, thread, hwnd),
         Done::OpenDialog => crate::dialog::owner::open(ctx, thread),
-        Done::RenderingLost { hwnd, caller } => crate::api::deliver(ctx, hwnd, crate::defproc::WM_DWMNCRENDERINGCHANGED, Arg::Value(0), Arg::Value(0), caller.then()),
+        Done::RenderingLost { hwnd, wparam, caller } => crate::api::deliver(ctx, hwnd, crate::defproc::WM_DWMNCRENDERINGCHANGED, Arg::Value(wparam), Arg::Value(0), caller.then()),
         Done::MenuRect(relaying) => crate::menu::rect::relaid(ctx, relaying),
     }
 }

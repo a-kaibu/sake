@@ -197,6 +197,11 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
         Route::Deliver(delivery) => delivery,
     };
     super::wintext::same_encoding(ctx, api, encoding, Hwnd(hwnd), (MessageNumber(message), sake::win::portable::MessageWparam(u64::from(wparam))))?;
+    if message == super::defproc::WM_DWMNCRENDERINGCHANGED
+        && let Some(reframing) = ctx.dll_mut().marks.take_reframing(Hwnd(hwnd))
+    {
+        return super::display::occupy::reframed(ctx, Hwnd(hwnd), reframing, wparam, caller);
+    }
     let then = match delivery {
         Delivery::RenderingLost => return super::menu::set::rendering_lost(ctx, api, Hwnd(hwnd), caller),
         Delivery::Paint => UserThen::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) }.then(),

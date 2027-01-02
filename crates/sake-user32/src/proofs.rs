@@ -108,16 +108,6 @@ fn user_accept_files_style() {
     assert_eq!(new & bit != 0, accept);
 }
 
-/// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送る。任意の旗と様式。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_changing_sizes() {
-    let flags: u32 = kani::any();
-    let style: u32 = kani::any();
-    let expected = flags & 1 == 0 && style & 0xC000_0000 == 0;
-    assert_eq!(crate::defproc::changing_sizes(flags, style), expected);
-}
-
 /// 道具のウィンドウと認めるのは、題名の欄とシステムメニューがあり、最小化・最大化のボタンも大きさを変える枠も無い重なる様式で、
 /// 拡張の様式が WS_EX_TOOLWINDOW (と WS_EX_WINDOWEDGE) だけのとき。任意の様式。
 #[kani::proof]

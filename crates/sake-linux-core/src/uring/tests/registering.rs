@@ -1,3 +1,5 @@
+use sake_ordered::BTreeSet;
+
 use super::*;
 
 proptest! {
@@ -47,5 +49,69 @@ proptest! {
         let remove = Operation::PollRemove { target: 0, update: None };
         prop_assert_eq!(remove.redirected(to), remove);
         prop_assert_eq!(remove.descriptor(), None);
+    }
+}
+
+proptest! {
+    #[test]
+    fn free_slots_are_chosen_from_the_hint(size in 1_u32..8, range in (0_u32..8, 0_u32..8), steps in proptest::collection::vec((0_u8..4, 0_u32..10), 0..40)) {
+        let mut table = Registered::new((0..size).map(|_| None).collect());
+        // (小さなモデル: 埋まった枠の集まりと、探し始める枠と、範囲)
+        let (mut full, mut hint, mut start, mut end) = (BTreeSet::new(), 0, 0, size);
+        for (kind, slot) in steps {
+            match kind {
+                0 => {
+                    let search = |from: u32, to: u32, full: &BTreeSet<u32>| (from..to.min(size)).find(|at| !full.contains(at));
+                    let mut wanted = search(hint, end, &full);
+                    if wanted.is_none() && hint != start {
+                        wanted = search(start, hint, &full);
+                        hint = start;
+                    }
+                    let got = table.install(Destination::Free, 7);
+                    prop_assert_eq!(got.map(|installed| installed.answer), wanted.ok_or(Errno::TooManyInSystem));
+                    if let Some(at) = wanted {
+                        full.insert(at);
+                        hint = at.wrapping_add(1);
+                    }
+                }
+                1 => {
+                    let got = table.install(Destination::Slot(slot), 7);
+                    prop_assert_eq!(got.is_ok(), slot < size);
+                    if slot < size {
+                        full.insert(slot);
+                        hint = slot.wrapping_add(1);
+                    }
+                }
+                2 => {
+                    let wanted = if slot >= size { Err(Errno::Invalid) } else if full.remove(&slot) { Ok(7) } else { Err(Errno::BadDescriptor) };
+                    if wanted.is_ok() {
+                        hint = slot;
+                    }
+                    prop_assert_eq!(table.remove(slot), wanted);
+                }
+                _ => {
+                    let (offset, count) = range;
+                    let fits = offset.wrapping_add(count) <= size;
+                    prop_assert_eq!(table.restrict(Span { offset, count }).is_ok(), fits);
+                    if fits {
+                        (hint, start, end) = (offset, offset, offset.wrapping_add(count));
+                    }
+                }
+            }
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_ring_without_a_table_refuses_every_slot(file_index in prop_oneof![Just(0_u32), Just(u32::MAX), any::<u32>()]) {
+        let opening = Operation::Open { directory: 0, address: 0, flags: 0, mode: 0, into: Destination::named(file_index) };
+        let refused = opening.destination().map(Destination::without_table);
+        let wanted = match file_index {
+            0 => None,
+            u32::MAX => Some(Errno::TooManyInSystem),
+            _ => Some(Errno::NothingThere),
+        };
+        prop_assert_eq!(refused, wanted);
     }
 }

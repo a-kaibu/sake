@@ -6,6 +6,7 @@ pub mod bmp;
 pub mod dib;
 pub mod format;
 pub mod gdi;
+pub mod jpeg;
 pub mod over;
 pub mod palette;
 pub mod plane;

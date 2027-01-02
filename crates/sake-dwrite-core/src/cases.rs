@@ -29,6 +29,8 @@ sake_core::cases! {
         SimulatedOutline = "模した太字の書体と、横に寝かせた模した斜体の書体の輪郭",
         StrangeFace = "集まりに無い書体の実体を渡す GetFontFromFontFace",
         StrangeStretch = "両端揃えの行の中の、広がり方が一つの字の縁の決まりに合わない文字",
+        ForeignSubstitution = "AnalyzeNumberSubstitution の渡し手が答える、CreateNumberSubstitution で作っていない置き換え",
+        ChunkedNumbers = "AnalyzeNumberSubstitution の範囲より短い文章を答える渡し手",
         StrangeSource = "公開されていないインターフェイスの照会に応じるか、長さ 0 の読める文字列か地域を答える IDWriteTextAnalysisSource",
         StrangeLanguage = "英語 (米国) と日本語の他の言語の情報の文字列",
         UncoveredCharacter = "どの書体も持たない文字のあるレイアウトの寸法",

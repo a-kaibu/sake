@@ -7,6 +7,7 @@ use sake_guestmem::region::Region;
 use sake_linux_core::mounting::{self, Declined, Detach, Wanted};
 use sake_linux_core::userns::places::Place;
 use sake_linux_core::userns::places::Asker;
+use sake_linux_core::volume;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::calls::files::failure;
@@ -64,12 +65,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let name = self.name_at(target)?;
         self.disk.files.stat(Path::here(&name), Links::Follow).map_err(failure)?;
         self.may_mount()?;
-        let (nosuid, nodev) = match mounting::wanted(super::low32(flags)).map_err(declined)? {
+        let (nosuid, nodev, noexec) = match mounting::wanted(super::low32(flags)).map_err(declined)? {
             Wanted::Isolate => {
                 return if self.disk.files.is_mount_root(Path::here(&name)).map_err(failure)? { Ok(0) } else { Err(Errno::Invalid.into()) };
             }
             Wanted::Bind { recursive } => return self.bind_over(source.as_deref(), &name, if recursive { Recursion::Recursive } else { Recursion::Single }),
-            Wanted::New { nosuid, nodev } => (nosuid, nodev),
+            Wanted::Remount(settings) => {
+                let volume::Settings { read_only, nosuid, nodev, noexec } = settings;
+                self.disk.files.remount(Path::here(&name), MountFlags { nosuid, nodev, noexec, read_only }).map_err(failure)?;
+                return Ok(0);
+            }
+            Wanted::New { nosuid, nodev, noexec } => (nosuid, nodev, noexec),
         };
         mounting::temporary(kind.as_deref()).map_err(declined)?;
         let mode = mounting::root_mode(&options).map_err(declined)?;
@@ -79,7 +85,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if view.users.inside(identity.user).is_none() || view.groups.inside(identity.group).is_none() {
             return Err(Failure::Unsupported(Case::Administration));
         }
-        let temporary = Temporary { owner: sake_files::Identity { user: identity.user.number(), group: identity.group.number() }, mode, flags: MountFlags { nosuid, nodev } };
+        let temporary = Temporary { owner: sake_files::Identity { user: identity.user.number(), group: identity.group.number() }, mode, flags: MountFlags { nosuid, nodev, noexec, read_only: false } };
         let source = source.absent(Absent::Omitted, Vec::new());
         self.disk.files.mount_temporary(Path::here(&name), &source, temporary).map_err(failure)?;
         Ok(0)

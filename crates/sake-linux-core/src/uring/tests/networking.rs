@@ -51,7 +51,7 @@ proptest! {
         let accepted = if priority > 1 || flags == 1 {
             refused()
         } else {
-            perform(Operation::Accept { descriptor: 5, at: 0x1000, size: offset.into(), flags, repeating: priority == 1 })
+            perform(Operation::Accept { descriptor: 5, at: 0x1000, size: offset.into(), flags, repeating: priority == 1, into: None })
         };
         prop_assert_eq!(judge(&entry(13, priority, [offset, 0], flags)), accepted);
         let connected = if priority != 0 || flags != 0 { refused() } else { perform(Operation::Connect { descriptor: 5, at: 0x1000, length: offset }) };
