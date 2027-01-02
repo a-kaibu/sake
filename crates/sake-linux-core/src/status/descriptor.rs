@@ -17,7 +17,7 @@ pub struct Opening {
     /// 開いた旗。
     pub flags: u32,
     /// ある所の番号。
-    pub mount: usize,
+    pub mount: u32,
     /// inode の番号。
     pub inode: u64,
 }

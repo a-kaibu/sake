@@ -205,7 +205,8 @@ impl<S: Store> Files<S> {
             let freed = self.tree.release(id)?;
             self.discard(freed)?;
         }
-        self.discard_released()
+        self.discard_released()?;
+        self.sweep()
     }
 
     /// 閉じたソケットの名前の節と、元側を閉じた端末の名前を放す。

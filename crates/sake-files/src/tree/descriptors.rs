@@ -113,7 +113,7 @@ impl Tree {
         let (listing, process) = match self.node(directory)?.origin {
             Origin::Descriptors(process) => (Listing::Links, process),
             Origin::Details(process) => (Listing::Details, process),
-            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread | Origin::System => {
+            Origin::User | Origin::Shared | Origin::Devices | Origin::Processes | Origin::Settings | Origin::NamespaceLinks | Origin::Namespaces | Origin::Threads | Origin::Thread | Origin::System | Origin::Temporary(_) => {
                 return Err(Failure::Broken("記述子を並べないディレクトリ"));
             }
         };
@@ -152,6 +152,7 @@ impl Tree {
         self.hold(reference.node);
         self.hold(reference.parent);
         self.openings.insert(description, reference);
+        self.mounts.opened(description, self.mounts.space_of(self.process));
     }
 
     /// 開いたもの `description` を引いた名前。
@@ -162,6 +163,7 @@ impl Tree {
     /// 開いたもの `description` が無くなった。使い終えて空いたファイルを返す。
     pub(crate) fn closed(&mut self, description: u64) -> Answer<Vec<NodeId>> {
         let mut freed = Vec::new();
+        self.mounts.closed(description);
         if let Some(reference) = self.openings.remove(&description) {
             freed.extend(self.release(reference.parent)?);
             freed.extend(self.release(reference.node)?);

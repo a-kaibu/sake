@@ -32,7 +32,7 @@ mod keep;
 mod run;
 mod translate;
 use self::keep::Form;
-pub use self::keep::{Build, Refused};
+pub use crate::shelf::{Build, Refused};
 use self::translate::{compile, interpret, notice};
 
 /// 統括が動かす 64 ビットの CPU: 参照実行器の一命令と、持ち上げと、状態の記憶との行き来。
