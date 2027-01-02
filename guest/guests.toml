@@ -6330,6 +6330,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listellipsis"
+about = "SysListView32 の列に入らない文字の省き方を問うゲスト (`guest/listellipsis.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listensure"
 about = "画面に出した SysListView32 の動かさなくて済む LVM_ENSUREVISIBLE が何を描き直すかを問うゲスト (`guest/listensure.c`、7-Zip File Manager)。"
 golden = true
