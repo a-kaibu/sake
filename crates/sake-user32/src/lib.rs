@@ -108,6 +108,7 @@ pub(crate) mod bytemap;
 mod notices;
 mod rawinput;
 mod touch;
+mod gesture;
 pub(crate) mod charstep;
 pub(crate) mod chartype;
 pub(crate) mod inherited;
@@ -258,6 +259,8 @@ pub struct User {
     pub cursors: cursor::Cursors,
     /// タッチの入力を受けるウィンドウと、登録の旗 (RegisterTouchWindow)。
     pub touches: BTreeMap<Hwnd, u32>,
+    /// 画面の回転の好み。
+    pub rotation: sake_user32_core::gesture::Rotation,
     /// システムのクラスを引き継いだゲストのクラスのウィンドウの、元の手続きの状態。
     pub inherited: BTreeMap<Hwnd, inherited::Inherited>,
     /// アクセラレータの表。

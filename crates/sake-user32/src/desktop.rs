@@ -103,6 +103,7 @@ impl User {
             inherited: BTreeMap::new(),
             cursors: super::cursor::Cursors::default(),
             touches: BTreeMap::new(),
+            rotation: sake_user32_core::gesture::Rotation::default(),
             words: sake_user32_core::windowwords::WindowWords::default(),
             marks: sake_user32_core::marks::WindowMarks::default(),
             shows: BTreeMap::new(),
