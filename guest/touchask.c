@@ -131,7 +131,33 @@ void entry(void) {
             config[2] = 0xFFFFFFFFu;
             ASK(" block", SetGestureConfig(hwnd, 0, 1, config, 12));
         }
+        for (id = 0; id < 8; id++) {
+            DWORD wanted = 0, blocked = 0, both = 0, bit;
+            config[0] = id;
+            for (bit = 0; bit < 32; bit++) {
+                config[1] = 1u << bit;
+                config[2] = 0;
+                wanted |= SetGestureConfig(hwnd, 0, 1, config, 12) ? 1u << bit : 0;
+                config[1] = 0;
+                config[2] = 1u << bit;
+                blocked |= SetGestureConfig(hwnd, 0, 1, config, 12) ? 1u << bit : 0;
+                config[1] = 1u << bit;
+                both |= SetGestureConfig(hwnd, 0, 1, config, 12) ? 1u << bit : 0;
+            }
+            line("bits", id);
+            line(" want", wanted);
+            line(" block", blocked);
+            line(" both", both);
+        }
+        {
+            DWORD two[6] = {3, 1, 0, 3, 0, 1};
+            ASK("config.same.twice", SetGestureConfig(hwnd, 0, 2, two, 12));
+            two[0] = 0;
+            ASK("config.all.and.one", SetGestureConfig(hwnd, 0, 2, two, 12));
+            ASK("touch.get.buffer", GetTouchInputInfo((HANDLE)0x1234, 1, NULL, 40));
+        }
         config[0] = 0;
+        config[1] = 0;
         config[2] = 0;
         config[3] = 99;
         ASK("config.two.bad", SetGestureConfig(hwnd, 0, 2, config, 12));
