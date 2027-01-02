@@ -5,6 +5,7 @@ use sake_d2d1_core::places::per_dip;
 use sake_save::Save;
 use super::D2d1;
 use super::image::Image;
+use sake_d2d1_core::shelf::Stored;
 use super::object::{Object, Thing, owned, stranger};
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -18,8 +19,8 @@ pub(super) mod view;
 /// ビットマップ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Bitmap {
-    /// 画素。
-    pub(super) image: Image,
+    /// 画素の在り処。
+    pub(super) image: Stored,
     /// 1/96 インチあたりの画素の数。
     pub(super) scale: [Real; 2],
     /// 横と縦の一インチの点の数。
@@ -33,7 +34,7 @@ pub(super) struct Bitmap {
 impl Bitmap {
     /// 画素 `image` を持ち、一インチの点の数が `dots` のビットマップ。
     pub(super) fn plain(image: Image, dots: [Real; 2]) -> Bitmap {
-        Bitmap { image, scale: per_dip(dots), dots, options: None, mapped: None }
+        Bitmap { image: Stored::Own(image), scale: per_dip(dots), dots, options: None, mapped: None }
     }
 }
 
@@ -71,11 +72,16 @@ pub(super) fn drawn_from(dll: &D2d1, this: u32) -> Result<&Bitmap, D2d1Case> {
     Ok(held)
 }
 
-/// ビットマップ `this` を変えるために借りる。
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<&mut Bitmap, End>)]
-pub(super) fn change<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Bitmap, End> {
-    match ctx.dll_mut().objects.kind_mut(this) {
-        Some(Object::Owned(_, Thing::Bitmap(bitmap))) => Ok(bitmap),
+/// ビットマップ `held` の画素。
+pub(super) fn pixels_of<'a>(dll: &'a D2d1, held: &'a Bitmap) -> Result<&'a Image, D2d1Case> {
+    dll.shelf.image(&held.image).ok_or(D2d1Case::NotObject)
+}
+
+/// ビットマップ `this` の画素を変えるために借りる。
+pub(super) fn pixels_mut<'c>(ctx: &'c mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<&'c mut Image, End> {
+    let D2d1 { objects, shelf, .. } = ctx.dll_mut();
+    match objects.kind_mut(this) {
+        Some(Object::Owned(_, Thing::Bitmap(bitmap))) => shelf.image_mut(&mut bitmap.image).ok_or_else(|| stranger(api)),
         Some(Object::Owned(_, Thing::Shared(_))) => Err(unsupported(api, D2d1Case::SurfacePixels)),
         _ => Err(stranger(api)),
     }

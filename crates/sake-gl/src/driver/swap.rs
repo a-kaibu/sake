@@ -219,14 +219,8 @@ fn settled<T: Swapper>(state: &mut Wgl<'_>, turn: Turn) -> Stepped {
 
 /// 面 `plane` の行 `rows` を DC に書く。書く行が無ければそのまま済む。
 fn show<T: Swapper>(state: &mut Wgl<'_>, turn: Turn, (target, plane): (Target, Plane), rows: core::ops::Range<u32>) -> Stepped {
-    let lines = match state.driver.surface(target) {
-        Some(frame) => frame.lines(plane, rows.clone()),
-        None => Vec::new(),
-    };
-    if lines.is_empty() {
-        return settled::<T>(state, turn);
-    }
-    Ok(ask(Surfacing::Write { api: T::API, dc: Hgdi(turn.dc), first: rows.start, rows: lines }, turn, Wait::Write))
+    let Some(strip) = state.driver.strip((target, plane), rows.clone()) else { return settled::<T>(state, turn) };
+    Ok(ask(Surfacing::Write { api: T::API, dc: Hgdi(turn.dc), first: rows.start, rows: strip }, turn, Wait::Write))
 }
 
 /// DC が `aim` のときの、今の番目の答えと、入れ替える描く先。
@@ -277,8 +271,11 @@ impl<T: Swapper> Operation for Swap<T> {
         match (turn.wait, replied) {
             (Wait::Aim, Surfaced::Aim(aim)) => aimed::<T>(&mut state, turn, aim.ok_or(Halt::Refused(GlCase::WholeWindowDc.into()))?),
             (Wait::Read { target, height }, Surfaced::Rows(held)) => present::<T>(&mut state, turn, (target, height), held),
-            (Wait::Write, Surfaced::Written) => settled::<T>(&mut state, turn),
-            (Wait::Fail, Surfaced::Written) => next::<T>(&mut state, Turn { index: turn.index.saturating_add(1), ..turn }),
+            (Wait::Write, Surfaced::Written(spare)) => {
+                state.driver.keep(spare);
+                settled::<T>(&mut state, turn)
+            }
+            (Wait::Fail, Surfaced::Written(_)) => next::<T>(&mut state, Turn { index: turn.index.saturating_add(1), ..turn }),
             (Wait::Aim | Wait::Read { .. } | Wait::Write | Wait::Fail, _) => Err(Halt::Broken(Broken::State("頼みと違う答えが返った"))),
         }
     }

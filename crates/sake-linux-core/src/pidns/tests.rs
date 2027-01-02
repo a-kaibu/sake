@@ -1,6 +1,8 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::userns::Global;
+use crate::userns::table::{Credentials, Users};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -98,5 +100,28 @@ proptest! {
         prop_assert_eq!(view.global_or_special(Named::new(special)), Some(special));
         prop_assert_eq!(view.global_or_special(Named::new(1)), Some(child));
         prop_assert_eq!(view.global_or_special(Named::new(2)), None);
+    }
+
+    /// `clone` の作る名前空間は子だけを入れる。親は子の親の名前空間を見られるが、子からは見えない。
+    #[test]
+    fn a_cloned_namespace_leaves_the_parent_alone(after in 0_u32..4) {
+        let mut spaces = Spaces::default();
+        prop_assert_eq!(spaces.fork_apart(Fork { parent: 2, child: 3 }, Place::INITIAL), Ok(()));
+        prop_assert_eq!(spaces.number_for_children(2), Ok(None));
+        prop_assert_eq!((spaces.view(3).shown(3).number(), spaces.leads(3)), (1, spaces.number(3)));
+        for child in 4..4_u32.saturating_add(after) {
+            spaces.fork(Fork { parent: 2, child });
+            prop_assert_eq!(spaces.view(3).sees(child), false);
+        }
+        let made = spaces.number(3).ok_or_else(|| TestCaseError::fail("名前空間が無い"))?;
+        let asked = |reader| ParentAsked { reader, number: made };
+        prop_assert_eq!((spaces.parent_seen(asked(2)), spaces.parent_seen(asked(3))), (Some(None), None));
+        let mut users = Users::default();
+        prop_assert_eq!(users.create(3, Credentials { user: Global::new(1000), group: Global::new(1000) }), Ok(()));
+        let owner = users.place(3);
+        prop_assert_ne!(owner, Place::INITIAL);
+        spaces.adopt_owner(3, owner);
+        prop_assert_eq!(spaces.owner_numbered(made), Some(owner));
+        prop_assert_eq!((spaces.may_join(2, Some(made)), spaces.may_join(3, None)), (Ok(()), Err(Errno::Invalid)));
     }
 }

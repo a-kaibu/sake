@@ -52,7 +52,11 @@ void entry(void) {
         load(IDS[i], 4, CLR_DEFAULT, 0);
     }
     load(7, 4, CLR_NONE, 0);
+    load(7, 4, CLR_NONE, 0x2000u);
+    load(8, 4, CLR_NONE, 0x2000u);
     load(7, 4, 0x00000000u, 0);
+    load(7, 4, 0x00FFFFFFu, 0x2000u);
+    load(7, 13, CLR_DEFAULT, 0x2000u);
     load(7, 20, CLR_NONE, 0);
     load(99, 4, CLR_NONE, 0);
     SetLastError(MARK);

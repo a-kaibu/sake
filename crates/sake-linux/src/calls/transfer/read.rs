@@ -131,7 +131,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         // (まだ届いていなければ、他のプロセスを進めてから続ける)
         if self.others && self.input.wait(Some(Span::from_nanos(0))).map_err(|error| Failure::End(End::Host(error)))? == Arrival::Nothing {
-            return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true, opened: None, queued: 0 }));
+            return Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: true, opened: None, queued: 0, reading: None }));
         }
         let arrived = self.input.arrived().map_err(|error| Failure::End(End::Host(error)))?;
         let data = arrived.get(..wanted).absent(Absent::PastEnd, arrived);

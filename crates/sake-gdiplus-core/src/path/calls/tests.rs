@@ -1,6 +1,9 @@
 //! 道の関数の性質: 作った道・足した図形が規則の答えと同じこと、引数の確かめの順、拒んだ呼び出しが何も変えないこと。形の規則は
 //! `sake-gdiplus-rules` が確かめる。
 
+use crate::objects::whole;
+use sake_gdiplus_rules::arithmetic::Arithmetic;
+use sake_winapi::portable::HandleOut;
 use proptest::prelude::*;
 
 use sake_gdiplus_rules::path::arc::Arc;
@@ -16,6 +19,7 @@ const TYPES: u32 = BASE + 128;
 const COPY: u32 = BASE + 160;
 
 mod rectangles;
+mod wholes;
 
 struct World {
     made: u32,
@@ -29,7 +33,7 @@ impl World {
     }
 
     fn state(&mut self, running: bool) -> State<'_> {
-        State { running, made: &mut self.made, paths: &mut self.paths, guest: self.memory.guest() }
+        State { running, made: &mut self.made, paths: &mut self.paths, guest: self.memory.guest(), arithmetic: Arithmetic::Nearest }
     }
 
     fn word(&self, at: u32) -> u32 {
@@ -37,7 +41,7 @@ impl World {
     }
 
     fn new_path(&mut self, fill: u32) -> GpPath {
-        assert_eq!(create_path(self.state(true), (EnumNumber(fill), Va::new(OUT))), Ok(status(Status::Ok)));
+        assert_eq!(create_path(self.state(true), (EnumNumber(fill), HandleOut::narrow(Va::new(OUT)))), Ok(status(Status::Ok)));
         GpPath(self.word(OUT))
     }
 
@@ -70,9 +74,9 @@ proptest! {
     #[test]
     fn a_new_path_is_empty_and_keeps_the_fill_number(fill: u32, next: u32) {
         let mut world = World::new();
-        prop_assert_eq!(create_path(world.state(false), (EnumNumber(fill), Va::new(OUT))), Ok(status(Status::NotInitialized)));
-        prop_assert_eq!(create_path(world.state(true), (EnumNumber(fill), Va::new(0))), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(create_path(world.state(true), (EnumNumber(fill), Va::new(1))), Err(fault()));
+        prop_assert_eq!(create_path(world.state(false), (EnumNumber(fill), HandleOut::narrow(Va::new(OUT)))), Ok(status(Status::NotInitialized)));
+        prop_assert_eq!(create_path(world.state(true), (EnumNumber(fill), HandleOut::narrow(Va::new(0)))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(create_path(world.state(true), (EnumNumber(fill), HandleOut::narrow(Va::new(1)))), Err(fault()));
         prop_assert!(world.paths.is_empty() && world.made == 0);
         let path = world.new_path(fill);
         prop_assert_eq!(world.path(path), Path::new(fill));
@@ -87,14 +91,14 @@ proptest! {
 
     #[test]
     fn a_listed_path_holds_what_the_rules_make(points in point_words(), types in prop::collection::vec(prop::sample::select(vec![0_u8, 1, 3, 0x81, 0x83, 2]), 8), fill in 0_u32..4, whole_points: bool) {
-        type Create = fn(State<'_>, (Va, Va, DataLength, EnumNumber, Va)) -> Result<Answer, Halt>;
+        type Create = fn(State<'_>, (Va, Va, DataLength, EnumNumber, HandleOut)) -> Result<Answer, Halt>;
         let (create, real): (Create, fn(u32) -> Real) = if whole_points { (create_path2i, whole) } else { (create_path2, Real::from_bits) };
         let mut world = World::new();
         prop_assert!(world.memory.put_words(POINTS, &points.iter().flatten().copied().collect::<Vec<_>>()).is_some());
         prop_assert!(world.memory.put(TYPES, &types).is_some());
         let count = points.len();
         let length = DataLength(u32::try_from(count).unwrap_or(0));
-        let made = create(world.state(true), (Va::new(POINTS), Va::new(TYPES), length, EnumNumber(fill), Va::new(OUT)));
+        let made = create(world.state(true), (Va::new(POINTS), Va::new(TYPES), length, EnumNumber(fill), HandleOut::narrow(Va::new(OUT))));
         if fill > 1 {
             prop_assert_eq!(made, Ok(status(Status::OutOfMemory)));
             prop_assert_eq!(world.word(OUT), 0);
@@ -108,12 +112,12 @@ proptest! {
 
     #[test]
     fn a_listed_path_is_refused_in_order(running: bool, points: bool, types: bool, out: bool, count in prop::sample::select(vec![-1_i32, 0])) {
-        type Create = fn(State<'_>, (Va, Va, DataLength, EnumNumber, Va)) -> Result<Answer, Halt>;
+        type Create = fn(State<'_>, (Va, Va, DataLength, EnumNumber, HandleOut)) -> Result<Answer, Halt>;
         let pick = |present: bool, at: u32| Va::new(if present { at } else { 0 });
         let creates: [(Create, bool); 2] = [(create_path2, false), (create_path2i, true)];
         for (create, integers) in creates {
             let mut world = World::new();
-            let found = create(world.state(running), (pick(points, POINTS), pick(types, TYPES), DataLength(count.cast_unsigned()), EnumNumber(0), pick(out, OUT)));
+            let found = create(world.state(running), (pick(points, POINTS), pick(types, TYPES), DataLength(count.cast_unsigned()), EnumNumber(0), HandleOut::narrow(pick(out, OUT))));
             let expected = if !running {
                 Status::NotInitialized
             } else if !(points && types && out) {
@@ -135,7 +139,7 @@ proptest! {
         type Add = fn(&mut Path, [Real; 4]) -> Status;
         let place = [x, y, width, height].map(Real::from_int);
         let [a, b, c, d] = place;
-        let shapes: [(Real4, Int4, Add); 2] = [(add_path_ellipse, add_path_ellipse_i, Path::add_ellipse), (add_path_rectangle, add_path_rectangle_i, Path::add_rectangle)];
+        let shapes: [(Real4, Int4, Add); 2] = [(add_path_ellipse, add_path_ellipse_i, Path::add_ellipse), (add_path_rectangle, add_path_rectangle_i, |path, place| path.add_rectangle(place, Arithmetic::Nearest))];
         for (real, integer, add) in shapes {
             let mut expected = Path::new(0);
             prop_assert_eq!(add(&mut expected, place), Status::Ok);
@@ -209,12 +213,12 @@ proptest! {
         if let Some(held) = world.paths.get_mut(&path.0) {
             held.nodes = real_points(&points, Real::from_bits).into_iter().map(|at| Node { at, kind: 1 }).collect();
         }
-        prop_assert_eq!(clone_path(world.state(true), (path, Va::new(OUT))), Ok(status(Status::Ok)));
+        prop_assert_eq!(clone_path(world.state(true), (path, HandleOut::narrow(Va::new(OUT)))), Ok(status(Status::Ok)));
         let copy = GpPath(world.word(OUT));
         prop_assert_ne!(copy.0, path.0);
         prop_assert_eq!(bits(&world.path(copy)), bits(&world.path(path)));
-        prop_assert_eq!(clone_path(world.state(true), (GpPath(0), Va::new(OUT))), Ok(status(Status::InvalidParameter)));
-        prop_assert_eq!(clone_path(world.state(true), (path, Va::new(0))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_path(world.state(true), (GpPath(0), HandleOut::narrow(Va::new(OUT)))), Ok(status(Status::InvalidParameter)));
+        prop_assert_eq!(clone_path(world.state(true), (path, HandleOut::narrow(Va::new(0)))), Ok(status(Status::InvalidParameter)));
         prop_assert_eq!(world.paths.len(), 2);
     }
 

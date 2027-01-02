@@ -1,0 +1,59 @@
+open 1
+0 0 0 62 3: c3 a9
+0 0 0 61 6: e3 81 8c
+-1 22 1 64 0:
+-1 22 3 64 0:
+two-below-above 0 0 0 61 5: e1 bb 87
+two-above-below 0 0 0 60 5: c3 aa cc a3
+blocked 0 0 0 59 5: 61 cc 85 cc 81
+same-class 0 0 0 60 5: c3 a1 cc 82
+stacked 0 0 0 61 5: e1 bb a9
+starter-between 0 0 0 60 4: 65 62 cc 81
+mark-first 0 0 0 61 3: cc 81 65
+jamo 0 0 0 61 9: ea b0 81
+composed-in 0 0 0 60 4: c3 a9 cc 82
+kana 0 0 0 58 12: e3 83 91 e3 83 90
+slash 0 0 0 59 6: 2f c3 a9 2e 74
+-1 7 6 0 0:
+-1 7 5 0 1: 61
+-1 7 5 1 1: 61
+-1 7 2 0 4: 61 c3 a9
+-1 7 1 0 5: 61 c3 a9 62
+0 0 0 0 6: 61 c3 a9 62 63
+0 0 0 1 6: 61 c3 a9 62 63
+0 0 0 2 6: 61 c3 a9 62 63
+0 0 0 64 0:
+0 0 0 63 1: 61
+0 0 0 62 2: 61 65
+-1 22 2 63 1: 61
+0 0 0 61 4: 61 c3 a9
+0 0 0 60 5: 61 c3 a9 62
+0 0 0 59 6: 61 c3 a9 62 63
+cedilla-acute 0 0 0 59 5: 61 cc a7 cc 81
+grave-below-acute 0 0 0 59 5: 61 cc 96 cc 81
+acute-cedilla 0 0 0 60 5: c3 a9 cc a7
+ogonek-ring 0 0 0 60 5: c4 84 cc 8a
+dot-below-dot-above 0 0 0 59 5: e1 b9 a1 cc a3
+four-bytes -1 92 4 63 1: 61
+only-four-bytes -1 92 5 64 0:
+cut-four -1 22 3 64 0:
+cut-three -1 22 3 62 2: 61 62
+bad-follow -1 92 3 64 0:
+lone-follow -1 22 3 64 0:
+surrogate -1 92 4 64 0:
+overlong-two -1 92 3 64 0:
+overlong-three -1 92 4 64 0:
+noncharacter -1 92 4 64 0:
+bad-first -1 22 3 64 0:
+composed-then-four -1 92 4 62 3: c3 a9
+two-then-bad -1 22 2 63 1: 61
+five-bytes -1 22 6 64 0:
+beyond -1 92 5 64 0:
+nul-mark 0 0 0 60 4: 61 00 cc 81
+-1 22 3 0 0:
+-1 22 3 1 0:
+-1 22 3 2 0:
+-1 7 6 0 0:
+-1 7 5 0 1: 61
+-1 92 4 0 2: 61 62
+close 0

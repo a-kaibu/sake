@@ -11,6 +11,7 @@ use sake_winapi::args::Flags;
 
 use super::making::{CreateChain, CreateDevice, DeviceArgs, Waiting};
 use super::*;
+use crate::d3d9::present::FLIP;
 use crate::d3d9::adapter::tests::TABLES;
 use crate::d3d9::object::Kind;
 use crate::d3d9::world::{AT, DEVICE, World};

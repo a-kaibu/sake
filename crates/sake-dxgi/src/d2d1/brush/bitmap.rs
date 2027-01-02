@@ -46,7 +46,7 @@ pub(in crate::d2d1) fn fault(dll: &D2d1, this: u32) -> Result<Option<u32>, D2d1C
         return Ok(Some(E_INVALIDARG));
     }
     Ok(match owned(dll, brush.bitmap)?.1 {
-        Thing::Bitmap(held) if held.image.format().read_order().is_none() => Some(UNSUPPORTED_FORMAT),
+        Thing::Bitmap(held) if dll.shelf.image(&held.image).is_some_and(|image| image.format().read_order().is_none()) => Some(UNSUPPORTED_FORMAT),
         Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => None,
     })
 }
@@ -61,7 +61,7 @@ pub(in crate::d2d1) fn ink(dll: &D2d1, brush: &BitmapBrush, (canvas, placed): (&
     let held = crate::d2d1::bitmap::drawn_from(dll, brush.bitmap)?;
     let Modes { across, down, sampling } = brush.modes;
     let (Some(across), Some(down), true) = (Extend::of(across), Extend::of(down), brush.modes.acceptable(Sampling::Bitmap)) else { return Err(unmeasured()) };
-    let Some(image) = brush.repeated(&held.image, Scale(held.scale))? else { return Ok(Source::Solid([0; 4])) };
+    let Some(image) = brush.repeated(crate::d2d1::bitmap::pixels_of(dll, held)?, Scale(held.scale))? else { return Ok(Source::Solid([0; 4])) };
     let drawing = Drawing { image, scale: held.scale, opacity: brush.look.opacity, linear: sampling == 1, opaque: false, extend: [across, down] };
     let picture = drawing.brushed(canvas, placed, brush.look.matrix).map_err(D2d1Case::from)?;
     picture.map(Source::Picture).ok_or_else(unmeasured)

@@ -7,7 +7,7 @@ use super::api::OTHER_APP_WINDOW;
 use super::{point_lparam, OTHER_APP_THREAD, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use sake::end::End;
 use sake::win::state;
-use crate::seq::{Check, Effect, Param, Send, Step, WindowPos};
+use crate::seq::{Check, Effect, Param, Send, Step, WindowPos, Expect};
 use crate::api::{WM_MOVE, WM_SIZE};
 use crate::defproc::SIZE_RESTORED;
 use crate::{Hwnd, Point, Rect, User};
@@ -106,7 +106,7 @@ pub(crate) fn activated_steps(hwnd: Hwnd, place: Place, focused: Focused) -> [St
 /// - 後: WM_NCACTIVATE (0。扱わなければ終わる)・WM_ACTIVATE (非活性) の段 @test(sake::guests zorder::the_default_host_matches_windows) @test(sake::guests msgbox::the_default_host_matches_windows)
 pub(crate) const fn handed_over(previous: Hwnd) -> [Step; 2] {
     [
-        Step::Send(Send { hwnd: previous, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported }),
+        Step::Send(Send { hwnd: previous, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Activation) }),
         Step::Send(Send { hwnd: previous, message: WM_ACTIVATE, wparam: Param::Inactive(previous), lparam: Param::Value(0), check: Check::Nothing }),
     ]
 }
@@ -118,7 +118,7 @@ pub(crate) const fn handed_over(previous: Hwnd) -> [Step; 2] {
 #[must_use]
 pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
     vec![
-        Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported }),
+        Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Expect(Expect::Activation) }),
         Step::Send(Send { hwnd, message: WM_ACTIVATE, wparam: Param::Inactive(hwnd), lparam: Param::Value(0), check: Check::Nothing }),
         Step::Send(Send::values(hwnd, Words { message: WM_ACTIVATEAPP, wparam: 0, lparam: next_thread })),
         Step::Unfocus,

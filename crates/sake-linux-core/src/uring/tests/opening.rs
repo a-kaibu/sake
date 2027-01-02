@@ -6,6 +6,19 @@ use crate::uring::{Completion, Entry, Operation, Verdict, judge};
 
 proptest! {
     #[test]
+    fn epoll_requests_are_checked_as_linux_does(fixed in any::<bool>(), buffer_index in 0_u16..2, file_index in 0_u32..2, address in any::<u64>(), offset in any::<u64>(), length in any::<u32>(), descriptor in any::<i32>()) {
+        let entry = Entry { opcode: 29, flags: u8::from(fixed), priority: 0, descriptor, offset, address, length, operation_flags: 0, user_data: 3, buffer_index, personality: 0, file_index };
+        // 手本: 6.8 の `io_epoll_ctl_prep`。記述子の欄は下の 32 ビット。
+        let watched = i32::from_ne_bytes(u32::try_from(offset & 0xFFFF_FFFF).unwrap().to_ne_bytes());
+        let expected = if buffer_index != 0 || file_index != 0 {
+            Verdict::Refused(Completion { user_data: 3, result: -22, flags: 0, chain: None, hidden: false })
+        } else {
+            Verdict::Perform { operation: Operation::EpollControl { epoll: descriptor, operation: length, descriptor: watched, address }, user_data: 3, quiet: false, fixed: false }
+        };
+        prop_assert_eq!(judge(&entry), expected);
+    }
+
+    #[test]
     fn opening_requests_are_checked_as_linux_does(opens in any::<bool>(), fixed in any::<bool>(), buffer_index in 0_u16..2, file_index in 0_u32..2, address in any::<u64>(), offset in any::<u64>(), length in any::<u32>(), operation_flags in any::<u32>(), descriptor in any::<i32>()) {
         let opcode = if opens { 18 } else { 21 };
         let entry = Entry { opcode, flags: u8::from(fixed), priority: 0, descriptor, offset, address, length, operation_flags, user_data: 3, buffer_index, personality: 0, file_index };

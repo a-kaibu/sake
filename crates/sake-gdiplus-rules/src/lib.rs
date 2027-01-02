@@ -5,6 +5,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod arithmetic;
 pub mod attributes;
 pub mod blend;
 pub mod bounds;

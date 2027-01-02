@@ -17,7 +17,7 @@ use crate::codes::{D3DERR_STENCILBUFFER_NOTPRESENT, D3DERR_VIEWPORTDATANOTSET, D
 use crate::creation::DDPF_STENCILBUFFER;
 use crate::device7::broken;
 use crate::objects::Kind;
-use crate::view::{clearable, material_fill};
+use crate::view::{material_fill, viewport_cleared};
 
 #[cfg(test)]
 mod tests;
@@ -56,11 +56,9 @@ fn areas(state: &mut Surfaces<'_>, (count, rects): (DataLength, Va), bounds: Rec
 /// 装置 `this` を消去する。
 fn device(state: &mut Surfaces<'_>, this: u32, clearing: Clearing, shown: &mut Shown) -> Result<u32, Halt> {
     let Clearing { count, rects, flags, color, z, stencil } = clearing;
-    if flags & !(D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL) != 0 {
-        return Err(Halt::Refused(DdrawCase::OtherClearFlags.into()));
-    }
+    // 実機: TARGET・ZBUFFER・STENCIL のどれも無ければ E_INVALIDARG で、ほかの桁は無視する (d3d7draw.golden の clear-noflags と odd)。
+    let flags = flags & (D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL);
     if flags == 0 {
-        // 実機: フラグ 0 は E_INVALIDARG (d3d7draw.golden の clear-noflags)。
         return Ok(E_INVALIDARG);
     }
     let dev = state.table.measured7(this)?;
@@ -113,9 +111,8 @@ fn device(state: &mut Surfaces<'_>, this: u32, clearing: Clearing, shown: &mut S
 /// IDirect3DDevice7::Clear。
 ///
 /// # 契約
-/// - 拒む: IDirect3DDevice7 のオブジェクトでない、D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ、
-///   対応しない形式の描画先、読めない矩形は扱わない使い方
-/// - 後: フラグ 0 なら E_INVALIDARG、ZBUFFER か STENCIL で z の面が無いなら D3DERR_ZBUFFER_NOTPRESENT、STENCIL で z の面にステンシルが
+/// - 拒む: IDirect3DDevice7 のオブジェクトでない、対応しない形式の描画先、読めない矩形は扱わない使い方
+/// - 後: TARGET・ZBUFFER・STENCIL のどれも無ければ E_INVALIDARG (ほかの桁は無視)、ZBUFFER か STENCIL で z の面が無いなら D3DERR_ZBUFFER_NOTPRESENT、STENCIL で z の面にステンシルが
 ///   無いなら D3DERR_STENCILBUFFER_NOTPRESENT で何も塗らない (ddzdraw.golden の refused) @test(sake::guests ddzdraw::the_default_host_matches_windows)
 ///   TARGET なら矩形の数だけ色で塗る — 数 0 はビューポートの全体。矩形は面とビューポートで切り詰める
 ///   (d3d7draw.golden) @test(ddraw_clear_checks_flags_first) @test(sake::guests d3d7draw::the_default_host_matches_windows)
@@ -183,16 +180,9 @@ impl Painting for ViewportClear {
             Aim::At { device, color } => (device, color),
             Aim::Refused(answer) => return Ok(answer),
         };
-        // 描画先も深度も指さない旗は E_INVALIDARG (guest/d3d6odd.golden の clear)。
-        if flags.0.trailing_zeros() >= 2 {
-            return Ok(E_INVALIDARG);
-        }
-        if flags.0 > 3 {
-            return Err(Halt::Refused(DdrawCase::OtherClearFlags.into()));
-        }
         let target = state.table.any_device7(device_at)?.surface;
         let zbuffer = state.table.surface(target)?.zbuf();
-        let flags = clearable(flags.0, zbuffer.is_some());
+        let Some(flags) = viewport_cleared(flags.0, zbuffer.is_some()) else { return Ok(E_INVALIDARG) };
         if count.0 == 0 || flags == 0 {
             return Ok(DD_OK);
         }
@@ -229,12 +219,7 @@ impl Painting for ViewportClear2 {
         if flags.0 & 2 != 0 && state.table.viewport(this.0)?.depth.is_some() {
             return Ok(E_INVALIDARG);
         }
-        let target = state.table.any_device7(device_at)?.surface;
-        // 深度の面の無い描画先へのステンシルは Z バッファが無いと答え、描画先と一緒の知らない旗 8 は無視する (guest/d3d6odd.golden の clear2)。
-        if flags.0 == 4 && state.table.surface(target)?.zbuf().is_none() {
-            return Ok(D3DERR_ZBUFFER_NOTPRESENT);
-        }
-        let flags = if flags.0 == 9 { 1 } else { flags.0 };
-        device(state, device_at, Clearing { count, rects, flags, color: color.0, z: z.0, stencil: stencil.0 }, shown)
+        // 旗の見方は IDirect3DDevice7::Clear と同じ (guest/d3d6odd.golden の clear2)。
+        device(state, device_at, Clearing { count, rects, flags: flags.0, color: color.0, z: z.0, stencil: stencil.0 }, shown)
     }
 }

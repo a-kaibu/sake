@@ -28,6 +28,7 @@ pub mod inherit;
 pub mod key;
 pub mod lsa;
 pub mod marshal;
+pub mod opened;
 pub mod pieces;
 pub mod perf;
 pub mod private_key;
@@ -37,6 +38,7 @@ pub mod public_key;
 pub mod profile;
 pub mod random;
 pub mod sddl;
+pub mod service;
 pub mod sid;
 pub mod store;
 #[cfg(test)]

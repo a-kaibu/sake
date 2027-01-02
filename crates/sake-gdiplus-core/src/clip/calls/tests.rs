@@ -1,5 +1,6 @@
 //! 切り抜きの関数の性質。限りの無い切り抜きから始め、長方形を合わせ、ずらし、戻すと、範囲は規則の切り抜きと同じになる。
 
+use sake_gdiplus_rules::arithmetic::Arithmetic;
 use proptest::prelude::*;
 use sake_gdiplus_rules::graphics::Target;
 use sake_gdiplus_rules::matrix::Matrix;
@@ -112,7 +113,7 @@ proptest! {
         let mut world = World { graphics: BTreeMap::from([(1, Graphics::on(Target::Image(1)))]), paths: BTreeMap::new(), regions: BTreeMap::new(), memory: Mapped::new(&[0; PLACES]) };
         let graphics = GpGraphics(1);
         let mut path = sake_gdiplus_rules::path::Path::new(0);
-        prop_assert_eq!(path.add_rectangle([x, y, width, height].map(Real::from_int)), Status::Ok);
+        prop_assert_eq!(path.add_rectangle([x, y, width, height].map(Real::from_int), Arithmetic::Nearest), Status::Ok);
         world.paths.insert(2, path);
         let held = |world: &World| world.graphics.get(&1).map(|found| found.clip.bounds());
         prop_assert_eq!(set_clip_path(world.state(), (graphics, GpPath(2), EnumNumber(mode))), Ok(status(Status::Ok)));

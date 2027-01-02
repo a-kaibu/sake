@@ -29,7 +29,7 @@ pub use sake_ssa::ir::Stop;
 pub struct Passes {
     /// 定数畳み込み・共通部分式などの簡約 (重複ロードを除いた後の再簡約も含む)。
     pub simplify: bool,
-    /// 同じ番地の重複ロードを除く。
+    /// 同じ番地の重複ロードを除く (書き込んだ値の転送を含む)。
     pub dedupe_loads: bool,
 }
 

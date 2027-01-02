@@ -21,10 +21,12 @@ mod agent;
 mod app;
 mod collections;
 mod editing;
+mod freeing;
 mod geometry;
 mod info;
 mod numbers;
 mod preferences;
+mod reflect;
 mod sets;
 mod selectors;
 use selectors::Place;
@@ -41,6 +43,9 @@ const LONGEST: usize = 1024;
 pub struct Messaging {
     runtime: Runtime,
     objects: Objects,
+    weak: sake_mac_core::objc::weak::Weak,
+    /// `Method` の値と、指すメソッド。
+    handles: reflect::Handles,
     selectors: BTreeMap<&'static [u8], Place>,
     /// 実行ファイルのセレクタの名前から、欄。
     used: BTreeMap<Vec<u8>, u64>,
@@ -89,7 +94,7 @@ impl Messaging {
             selectors.insert(named.name(), slot.absent(Absent::NotFound, Place::Literal(*at)));
         }
         let used = used.into_iter().collect();
-        Messaging { runtime, objects: Objects::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), values: values::Values::default(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default(), preferences: preferences::Standard::default() }
+        Messaging { runtime, objects: Objects::default(), weak: sake_mac_core::objc::weak::Weak::default(), handles: reflect::Handles::default(), selectors, used, written: BTreeMap::new(), back: library.back, kept: library.kept, released: library.released, receivers: library.receivers, handed: None, object: library.object, strings: BTreeMap::new(), values: values::Values::default(), text: foundation.map(text::Classes::new), app: appkit.map(app::App::new), framework, shared: info::Shared::default(), preferences: preferences::Standard::default() }
     }
 }
 
@@ -281,17 +286,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Call::Preference(method) => self.preference_call(messaging, cpu, method)?,
             Call::Editing(method) => self.editing_call(messaging, cpu, method)?,
             Call::Geometry(function) => self.geometry_call(cpu, function)?,
+            Call::Reflect(function) => self.reflect_call(messaging, cpu, function)?,
             Call::App(method) => self.app_call(messaging, cpu, method)?,
-            Call::Free => {
-                messaging.strings.remove(&first);
-                messaging.values.forget(first, &mut messaging.objects);
-                if let Some(app) = &mut messaging.app {
-                    app.forget(first)?;
-                }
-                if messaging.objects.free(first) && !self.libc.heap.release(first) {
-                    return Err(Stop::End(crate::end::state("オブジェクトのメモリが確保の帳簿に無い")));
-                }
-            }
+            Call::Free => self.free_object(messaging, first)?,
             Call::PoolPush => cpu.set_reg(Reg::Rax, messaging.objects.push()),
             Call::PoolNext => cpu.set_reg(Reg::Rax, messaging.objects.pop(first).absent(Absent::Empty, 0)),
         }

@@ -6,6 +6,7 @@ pub(crate) mod by_name;
 pub mod calls;
 pub mod enumerate;
 mod entries;
+pub mod formats;
 pub mod installed;
 pub mod names;
 pub mod preferred;

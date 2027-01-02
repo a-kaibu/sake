@@ -73,7 +73,7 @@ impl<E, M> Translator<E, M> {
                 break Ran { exit: Exit::Budget, steps };
             }
             let eip = cpu.eip;
-            if !self.shelf.available(bus, eip, gate, self.empty, meter) {
+            if !self.shelf.available(bus, eip, gate, self.empty, meter) && !self.shelf.recall(bus, eip, gate, self.empty, meter).map_err(Broken::Engine)? {
                 // 一つか二つの冷たい入口を回る周のほか、境界へ戻らずに計算が続く所も早く訳す。
                 // 一部だけを訳している間、訳していない続きへ移るたびに実行器を呼び直すため。
                 let threshold = if self.profile.tiering == Tiering::Adaptive && (steps >= 256 || recent.contains(&Some(eip))) {

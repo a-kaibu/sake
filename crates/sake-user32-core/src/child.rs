@@ -5,7 +5,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-use sake_geom::{Point, Rect};
+use sake_geom::{Point, Rect, Size};
 
 use crate::bar::SM_CXVSCROLL;
 
@@ -92,6 +92,16 @@ pub const fn barred(client: Rect<i32>, style: u32) -> Option<Rect<i32>> {
     let right = if style & WS_VSCROLL != 0 && width >= SM_CXVSCROLL { client.right.saturating_sub(SM_CXVSCROLL) } else { client.right };
     let bottom = if style & WS_HSCROLL != 0 && height > SM_CYHSCROLL { client.bottom.saturating_sub(SM_CYHSCROLL) } else { client.bottom };
     Some(Rect { left: client.left, top: client.top, right, bottom })
+}
+
+/// スクロールバーの様式 `style` の子の、バーを含むクライアントの大きさ。
+///
+/// # 契約
+/// - 後: WS_VSCROLL なら幅に SM_CXVSCROLL、WS_HSCROLL なら高さに SM_CYHSCROLL を足す @test(bars_give_their_room_back)
+#[must_use]
+pub fn unbarred(client: Size<u32>, style: u32) -> Size<u32> {
+    let bar = |flag: u32, size: i32| if style & flag != 0 { size.unsigned_abs() } else { 0 };
+    Size { width: client.width.saturating_add(bar(WS_VSCROLL, SM_CXVSCROLL)), height: client.height.saturating_add(bar(WS_HSCROLL, SM_CYHSCROLL)) }
 }
 
 /// 題名の欄の無い枠の内側 `client` の右と下から、様式 `style` のスクロールバーを除いたクライアントの長方形。

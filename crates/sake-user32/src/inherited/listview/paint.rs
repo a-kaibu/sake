@@ -16,7 +16,7 @@ use super::{API, Inherited, notify, state::state_of};
 use crate::User;
 use crate::cases::User32Case;
 use crate::needs;
-use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
+use crate::seq::{self, Check, Done, Effect, Param, Send, Step, Expect};
 use crate::syscolor::{Color, rgb};
 
 /// 一覧の WM_ERASEBKGND: DC `dc` のクライアントを COLOR_WINDOW で塗って TRUE。
@@ -65,11 +65,11 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
     steps.extend(framing(ctx, hwnd)?);
     steps.extend(painted);
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    let prepaint = Send { hwnd: Hwnd(list.parent), message: crate::defproc::WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::ListPrepaint(hwnd), check: Check::Equals(0) };
+    let prepaint = Send { hwnd: Hwnd(list.parent), message: crate::defproc::WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::ListPrepaint(hwnd), check: Check::Expect(Expect::Equals(0)) };
     steps.push(Step::Send(prepaint));
     if list.rows.is_empty() && !list.asked_empty {
         list.asked_empty = true;
-        steps.push(notify(list, hwnd, Note::EmptyText, Check::Equals(0)));
+        steps.push(notify(list, hwnd, Note::EmptyText, Check::Expect(Expect::Equals(0))));
     }
     steps.extend(cells);
     steps.push(Step::Effect(Effect::Validate(hwnd)));

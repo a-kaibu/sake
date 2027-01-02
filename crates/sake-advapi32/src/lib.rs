@@ -22,6 +22,7 @@ mod etw;
 mod eventlog;
 mod perf;
 mod registry;
+mod service;
 mod sid;
 mod token;
 mod trace;
@@ -44,7 +45,9 @@ pub struct Advapi32 {
     /// ETW の提供者の登録と活動の番号。
     pub(crate) etw: sake_advapi32_core::etw::Etw,
     /// 開いたイベントログの登録。
-    pub(crate) events: sake_advapi32_core::eventlog::Sources,
+    pub(crate) events: sake_advapi32_core::opened::Opened,
+    /// サービス制御マネージャー。
+    pub(crate) services: sake_advapi32_core::service::Services,
     /// 性能カウンターの提供側と問い合わせ。
     pub(crate) perf: sake_advapi32_core::perf::Perf,
 }
@@ -70,6 +73,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &perf::APIS,
     &eventlog::APIS,
     &etw::APIS,
+    &service::APIS,
     &unicode::APIS,
     &named::APIS,
     &registry::APIS,

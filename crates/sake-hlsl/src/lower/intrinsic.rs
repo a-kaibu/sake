@@ -7,6 +7,7 @@ use crate::tree::{Binary, Expr};
 use crate::lower::code::{Cell, Op, Step};
 use crate::lower::convert::{Sort, sort_of};
 use crate::lower::{Lower, Stuck};
+use crate::lower::flush::{chosen_zeros, folded_value};
 mod composed;
 mod curves;
 
@@ -75,6 +76,9 @@ impl Lower<'_> {
                 return Ok(vec![ZERO; a.len()]);
             }
         }
+        if name == "asfloat" {
+            return Ok(folded_value(chosen_zeros(&self.build, a.to_vec())));
+        }
         if sort != Sort::Real && let Some(made) = self.integral(name, sort, [a, b, c]) {
             return Ok(made);
         }
@@ -140,7 +144,6 @@ impl Lower<'_> {
                 }
             }
             "f16tof32" => build.widened(a),
-            "asfloat" => a.iter().map(|cell| if cell.as_real().is_some_and(|value| value == 0.0 || value.is_subnormal()) { ZERO } else { *cell }).collect(),
             "abs" | "asint" | "asuint" => a.to_vec(),
             "all" => {
                 let own = self.logic(a);

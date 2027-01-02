@@ -14,18 +14,12 @@ use crate::ir::{EffectId, Kind, Lanes, LazyKind, Value};
 mod x86;
 pub use self::x86::X86;
 
+mod access;
+pub use self::access::{Read, Wide, Written};
+
 mod word;
 pub use self::word::{Word};
 pub(crate) use self::word::{amount};
-
-/// 読み出しの作用: 重複した読み出しの削減が比べる番地と幅 (バイト数)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Read {
-    /// 番地。
-    pub addr: Value,
-    /// バイト数。
-    pub bytes: u32,
-}
 
 /// 検証の問いが比べる、作用が使う値のビット。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +84,22 @@ pub trait Action: Copy + Debug + Eq {
     /// - 拒む: 前の値で置き換えられない作用なら `None`
     /// - 後: 前の同じ読み出しの値で置き換えてよい読み出しなら、その番地と幅 @test(simplify_is_equivalent_on_random_blocks)
     fn read(self) -> Option<Read>;
+    /// 前の書き込みの値で置き換えてよい書き込みなら、その番地と幅と欄の値 (実装が決めなければ転送しない)。
+    ///
+    /// # 契約
+    /// - 拒む: 転送に使えない作用なら `None`
+    /// - 後: 前の書き込みの値で置き換えてよい書き込みなら、その番地と幅と欄の値 @test(forwarded_loads_match_the_reference)
+    fn written(self) -> Option<Written> {
+        None
+    }
+    /// 前の書き込みの値で置き換えてよい広い読み出しか欄の読み出しなら、その形 (実装が決めなければ転送しない)。
+    ///
+    /// # 契約
+    /// - 拒む: 広い読み出しでも欄の読み出しでもない作用なら `None`
+    /// - 後: 広い読み出しか欄の読み出しなら、その形 @test(forwarded_loads_match_the_reference)
+    fn wide_read(self) -> Option<Wide> {
+        None
+    }
     /// 命令 `effects` (作用の列) と、ブロックの全ての作用の並びの約束 (書く作用の後に置けるもの、欄の読み出しが指す
     /// 広い読み出し、混ぜられない作用) が成り立つか。実装が決めなければ、書く作用が命令の最後の一つだけという約束。
     ///

@@ -268,3 +268,12 @@ fn x86_64_proc_memory_behaves_like_linux() {
         guest.compare64(&[scene], &[]).unwrap();
     }
 }
+
+/// `O_ASYNC` の知らせの場面を、64 ビットのプロセスと x86-64 の機械で比べる。
+#[test]
+fn x86_64_asynchronous_signals_match_linux() {
+    let guest = place(guests::ASYNC_SIGNALS).unwrap();
+    for scene in super::sigio::SCENES {
+        guest.compare64(&[scene], &[]).unwrap();
+    }
+}

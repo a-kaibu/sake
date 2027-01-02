@@ -1,5 +1,6 @@
 //! 装置と装置の文脈の仮想関数の表。
 
+use sake_d2d1_core::surfaces::CreateSharedBitmap;
 use crate::d2d1::surface::surfacing;
 use sake_d2d1_core::surfaces::{CreateBitmapFromSurface, CreateOwnBitmap, SetTarget};
 use crate::d2d1::window::hosted;
@@ -44,7 +45,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap", narrow step(maker) CreateBitmap)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
-        Slot::Missing("ID2D1DeviceContext::CreateSharedBitmap"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateSharedBitmap", narrow step(surfacing) CreateSharedBitmap)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateGradientStopCollection", step(maker) CreateStopCollection)),
