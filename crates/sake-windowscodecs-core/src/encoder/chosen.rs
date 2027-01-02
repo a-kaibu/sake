@@ -77,7 +77,7 @@ impl Chosen {
     ///
     /// # 契約
     /// - 後: JPEG は失敗を知らせる [`Wanted::Offer`]、ほかは [`Wanted::Append`] @test(sake::guests wicencjpgbig::the_default_host_matches_windows) @test(sake::guests wicencpngbig::the_default_host_matches_windows)
-    pub(super) fn sent(self, draft: &mut Draft, tap: Tap, bytes: Vec<u8>) -> Wanted {
+    pub(super) const fn sent(self, draft: &mut Draft, tap: Tap, bytes: Vec<u8>) -> Wanted {
         match self {
             Chosen::Jpeg(_) => Wanted::Offer { tap, bytes },
             Chosen::Bmp(_) | Chosen::Png(_) => {

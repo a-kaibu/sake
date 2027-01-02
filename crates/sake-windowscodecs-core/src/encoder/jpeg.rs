@@ -5,7 +5,7 @@
 
 use sake_image::jpeg_write::{Header, Pixels, Writer};
 use sake_image::{Format, Size};
-use sake_num::guid;
+use sake_num::{Absent, OrAbsent as _, guid};
 use sake_save::Save;
 use sake_winapi::step::Halt;
 
@@ -89,6 +89,19 @@ impl Kind {
         }
     }
 
+    /// WriteSource の源の形式 `from` をこの形式へ読み替えた出力を、Windows で測ったか。
+    ///
+    /// # 契約
+    /// - 後: 灰色の書き手は白黒と灰色の源、色の書き手は色の源 @test(gray_and_color_sources_do_not_cross)
+    #[must_use]
+    pub const fn converts(self, from: Format) -> bool {
+        match self {
+            Kind::Gray8 => matches!(from, Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 | Format::Gray16),
+            Kind::Bgr24 => matches!(from, Format::Bgr555 | Format::Bgr565 | Format::Bgr24 | Format::Rgb24 | Format::Bgr32 | Format::Bgra32 | Format::Pbgra32 | Format::Rgb48 | Format::Rgba64),
+            Kind::Cmyk32 => false,
+        }
+    }
+
     /// 書き手に渡せる画素の並び。CMYK は書き手が持たない。
     const fn pixels(self) -> Option<Pixels> {
         match self {
@@ -109,7 +122,7 @@ pub(super) fn fed(draft: &mut Draft, kind: Kind, rows: &[u8]) -> Result<Vec<u8>,
     let Some(pixels) = kind.pixels() else { return Err(Halt::Refused(WindowscodecsCase::UnmeasuredEncoder.into())) };
     if draft.writer.is_none() {
         let Size { width, height } = draft.size.ok_or_else(mismatched)?;
-        let [x, y] = draft.density.unwrap_or_default().map(u16::try_from);
+        let [x, y] = draft.density.absent(Absent::Unset, [0, 0]).map(u16::try_from);
         let (Ok(x), Ok(y)) = (x, y) else { return Err(mismatched()) };
         let header = Header { width, height, pixels, density: [x, y] };
         draft.writer = Some(Coder::Jpeg(Box::new(Writer::new(&header).ok_or_else(mismatched)?)));
