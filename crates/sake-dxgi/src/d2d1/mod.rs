@@ -55,6 +55,7 @@ use crate::dxgi::Dxgi;
 use sake::win::ole32::shared::SharedObjects;
 use sake_d2d1_core::interfaces::Face;
 use self::object::Object;
+use sake_d2d1_core::shelf::Shelf;
 
 /// d2d1.dll の状態。
 #[derive(Debug, Default, Save)]
@@ -63,6 +64,8 @@ pub struct D2d1 {
     objects: SharedObjects<Face, Object>,
     /// 描く間だけ持つ、面のビットマップの番地とその画素。
     snapshot: Vec<(u32, bitmap::Bitmap)>,
+    /// 分け合うビットマップの画素。
+    shelf: Shelf,
     /// D2D1CreateFactory が一度でも失敗したか (最初の失敗の後だけ最後のエラーが違う)。
     refused: bool,
 }

@@ -6461,6 +6461,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listscroll"
+about = "画面に出した SysListView32 の入りきらない項目のスクロールバーと描き直しを問うゲスト (`guest/listscroll.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listredraw"
 about = "画面に出した SysListView32 の WM_SETREDRAW で描き直しを止めて戻す動きを問うゲスト (`guest/listredraw.c`、7-Zip File Manager)。"
 golden = true
@@ -11666,6 +11672,12 @@ exit = 42
 [[guest]]
 name = "d2dbounds"
 about = "Direct2D の画像の範囲と描画状態 1 のゲスト (`guest/d2dbounds.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dshare"
+about = "CreateSharedBitmap の値と画素と断る引数のゲスト。"
 golden = true
 exit = 42
 
@@ -20869,3 +20881,10 @@ codepage = 1252
 name = "d3d7halxf"
 about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲスト (`guest/d3d7halxf.c`)。"
 golden = true
+
+[[guest]]
+name = "icmprof"
+about = "GetICMProfileA・W のゲスト (`guest/icmprof.c`)。"
+golden = true
+exit = 42
+codepage = 1252

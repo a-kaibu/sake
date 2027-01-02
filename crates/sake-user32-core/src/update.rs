@@ -116,6 +116,19 @@ const fn became(was_empty: bool, empty: bool, fresh: bool) -> bool {
 #[cfg(kani)]
 mod proofs;
 
+/// 全体 `whole` の DC を持つ窓の、更新の領域 `update` で描ける所。縮めて空になった領域の WM_PAINT は何も描けない。
+///
+/// # 契約
+/// - 拒む: 空でなく全体を覆わない領域は `None`
+/// - 後: 空なら空、覆うなら全体 @test(only_a_whole_or_empty_update_has_a_clip)
+#[must_use]
+pub fn clip_of(whole: Region, update: &[Area]) -> Option<Region> {
+    if update.is_empty() {
+        return Some(Region::default());
+    }
+    update.iter().fold(whole.clone(), |left, part| left.without(*part)).is_empty().then_some(whole)
+}
+
 #[cfg(test)]
 mod tests {
     use sake_geom::{Point, Size};
@@ -156,5 +169,16 @@ mod tests {
         assert!(update.fresh());
         update.replace(Region::default());
         assert!(!update.fresh());
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn only_a_whole_or_empty_update_has_a_clip(width in 1i64..100, height in 1i64..100, cut in 0i64..100) {
+            let whole = Region::rect(Area { left: 0, top: 0, right: width, bottom: height });
+            proptest::prop_assert_eq!(super::clip_of(whole.clone(), &[]), Some(Region::default()));
+            let part = Area { left: 0, top: 0, right: width.saturating_sub(cut).max(1), bottom: height };
+            let expected = (part.right == width).then(|| whole.clone());
+            proptest::prop_assert_eq!(super::clip_of(whole, &[part]), expected);
+        }
     }
 }

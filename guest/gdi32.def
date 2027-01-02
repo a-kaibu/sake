@@ -150,6 +150,8 @@ GetCharWidthI@20
 GetCharWidthW@16
 GetClipBox@8
 GetClipRgn@8
+GetICMProfileA@12
+GetICMProfileW@12
 GetColorSpace@4
 GetCurrentObject@8
 GetCurrentPositionEx@8

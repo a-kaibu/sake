@@ -17,7 +17,7 @@ const API: &str = "ID2D1RenderTarget";
 impl Frames for D2d1 {
     fn picture(&mut self, bitmap: u32) -> Option<&mut Image> {
         let Some(Object::Owned(_, Thing::Bitmap(bitmap))) = self.objects.kind_mut(bitmap) else { return None };
-        Some(&mut bitmap.image)
+        self.shelf.image_mut(&mut bitmap.image)
     }
 }
 
