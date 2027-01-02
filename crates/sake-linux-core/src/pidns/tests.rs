@@ -115,7 +115,7 @@ proptest! {
         }
         let made = spaces.number(3).ok_or_else(|| TestCaseError::fail("名前空間が無い"))?;
         let asked = |reader| ParentAsked { reader, number: made };
-        prop_assert_eq!((spaces.parent_seen(asked(2)), spaces.parent_seen(asked(3))), (Some(None), None));
+        prop_assert_eq!((spaces.parent_seen(asked(2)), spaces.parent_seen(asked(3))), (Some(crate::namespace::PidSpace::Initial), None));
         let mut users = Users::default();
         prop_assert_eq!(users.create(3, Credentials { user: Global::new(1000), group: Global::new(1000) }), Ok(()));
         let owner = users.place(3);
