@@ -1,6 +1,8 @@
 // sake を Node (V8) で計測して動かす: node node/prof.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [-o <記録>] [--every N|--no-guest] [--reference] [--speakers none] [--codepage 932|1252] [--steps N] [--bench] [--args <モジュール!名前,…>] [--args-limit N]
 //        [--fonts <ディレクトリ>] [--stdin <ファイル|->] [--screen <大きさ>] [--compat <互換設定>] [--measured-font-list] [-- 引数…]
 // 同じディレクトリの DLL を添えて、ファイルの名前で動かす。
+// --record <記録> はホストとのやり取りも記録する。--replay <記録> [--cross] は実行の代わりに記録を再生して計測する (記録と違えば終了コード 3。
+// --cross は sake record や --reference の記録を、違う実行器で再生する)。
 //
 // 段 (翻訳・持ち上げ・生成・V8 の読み込みと初回呼び出し・実行)・Win32 API・kome の操作・ゲストの関数の枠の
 // 記録と、出来事 (画面・入力・音・資源の量・停止)・熱いブロック・翻訳の数・実装していない import の記録
@@ -9,7 +11,7 @@
 
 import fs from "node:fs";
 
-import { PROGRAM_FLAGS, PROGRAM_VALUED, chosen, given, refuse } from "./program.mjs";
+import { PROGRAM_FLAGS, PROGRAM_VALUED, chosen, given, read, refuse } from "./program.mjs";
 import { Sake } from "./sake.mjs";
 
 const usage = "使い方: node node/prof.mjs <sake_node.wasm> <実行ファイル> <記憶域の根> [-o <記録>] [--every N|--no-guest] [--reference] [--speakers none] [--codepage 932|1252] [--steps N] [--bench] [--args <モジュール!名前,…>] [--args-limit N]\n";
@@ -42,16 +44,37 @@ const sake = new Sake(root);
 await sake.load(wasm);
 const named = chosen(rest, PROGRAM_VALUED, PROGRAM_FLAGS);
 if (named.has("--compat") && rest.includes("--speakers")) refuse("--compat と --speakers は一緒に使えない (互換設定が音の装置を決める)");
-const result = sake.run(fs.readFileSync(exe), {
-  given: given(exe, named, guestWords),
-  translate: !rest.includes("--reference"),
+const image = fs.readFileSync(exe);
+const program = given(exe, named, guestWords);
+const translate = !rest.includes("--reference");
+const meter = { every, args: value("--args") ?? "", argsLimit };
+const traced = value("--record") ?? value("--replay");
+if (rest.includes("--record") && rest.includes("--replay")) refuse("--record と --replay は一緒に使えない");
+if (rest.includes("--cross") && !rest.includes("--replay")) refuse("--cross は --replay と一緒に使う");
+if ((rest.includes("--record") || rest.includes("--replay")) && traced === undefined) refuse("--record と --replay には記録のファイルが要る");
+if (traced !== undefined) {
+  const recording = rest.includes("--record");
+  const done = recording
+    ? sake.record(image, program, { translate, speakers: value("--speakers") ?? "virtual", codepage: Number(value("--codepage") ?? 932), stepLimit, bench: rest.includes("--bench"), meter })
+    : sake.replay(image, program, read(traced), { translate, cross: rest.includes("--cross"), meter });
+  process.stderr.write(done.message);
+  // 指定が使えなかったか、記録と違ったら、計測の記録は書かない (違えば終了コード 3)。
+  if (done.code === 2 || (!recording && done.code !== 0)) process.exit(done.code === 2 ? 2 : 3);
+  if (recording) fs.writeFileSync(traced, done.trace);
+  fs.writeFileSync(out, done.profile);
+  process.stderr.write(`sake-prof: 記録を ${out} に書いた\n`);
+  process.exit(done.code);
+}
+const result = sake.run(image, {
+  given: program,
+  translate,
   speakers: value("--speakers") ?? "virtual",
   codepage: Number(value("--codepage") ?? 932),
   stepLimit,
   bench: rest.includes("--bench"),
   record: true,
   every,
-  args: value("--args") ?? "",
+  args: meter.args,
   argsLimit,
 });
 fs.writeFileSync(out, result.record);
