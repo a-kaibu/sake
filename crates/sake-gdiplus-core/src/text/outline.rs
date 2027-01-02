@@ -129,7 +129,10 @@ fn laid(kind: &Type<'_>, units: &[u16], [x, y, width, height]: [Real; 4], size: 
     let scale = size / Real::from_int(i32::from(kind.em));
     let em = Real::from_int(i32::from(kind.em));
     let pad = if set.typographic { Real::ZERO } else { padding(kind.em) };
-    let lines = units.split(|&unit| unit == NEW_LINE).map(|line| kind.glyphs(line)).collect::<Result<Vec<_>, _>>()?;
+    let mut lines = Vec::new();
+    for line in units.split(|&unit| unit == NEW_LINE) {
+        lines.push(kind.glyphs(line)?);
+    }
     let spread = Spread { em: kind.em, typographic: set.typographic };
     let count = Real::from_int(i32::try_from(lines.len()).map_err(|_| refused(GdiplusCase::OversizedText))?);
     let bottom = if set.typographic { Real::ZERO } else { BOTTOM };

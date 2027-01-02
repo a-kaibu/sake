@@ -45,7 +45,7 @@ proptest! {
     #[test]
     fn the_shift_stays_inside_the_spare(given in -20000i32..20000, used in -20000i32..20000) {
         let room = Room { given: Real::from_int(given), used: Real::from_int(used) };
-        let spare = given - used;
+        let spare = given.saturating_sub(used);
         prop_assert!(room.shift(0).is_zero());
         prop_assert_eq!(Room::of(Real::from_int(given), UNITS, Real::from_int(used)), room);
         prop_assert!(room.shift(1).equals(Real::from_int(spare / 2)));
