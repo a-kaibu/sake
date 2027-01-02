@@ -3,6 +3,7 @@
 use proptest::prelude::*;
 
 use super::{Canvas, Channels, Corner, Trace};
+use crate::drawing::{DrawWords, Pipeline};
 use crate::geom::Size;
 
 /// guest/d3d9line.c の描く先の大きさ。
@@ -45,32 +46,35 @@ const WHITE: u32 = 0xFFFF_FFFF;
 const RED: u32 = 0xFFFF_0000;
 const BLUE: u32 = 0xFF00_00FF;
 
+/// 記録の一本の線の場面: 名前、両端の位置と色。
+const SEGMENTS: [(&str, [f32; 2], [f32; 2], [u32; 2]); 20] = [
+    ("flat", [2.0, 3.0], [10.0, 3.0], [WHITE; 2]),
+    ("flat.back", [10.0, 5.0], [2.0, 5.0], [WHITE; 2]),
+    ("upright", [4.0, 2.0], [4.0, 12.0], [WHITE; 2]),
+    ("upright.back", [6.0, 12.0], [6.0, 2.0], [WHITE; 2]),
+    ("diagonal", [1.0, 1.0], [12.0, 12.0], [WHITE; 2]),
+    ("shallow", [1.0, 2.0], [20.0, 7.0], [WHITE; 2]),
+    ("shallow.back", [20.0, 7.0], [1.0, 2.0], [WHITE; 2]),
+    ("steep", [5.0, 1.0], [8.0, 14.0], [WHITE; 2]),
+    ("halves", [2.5, 3.5], [11.5, 3.5], [WHITE; 2]),
+    ("fractions", [2.25, 2.75], [10.75, 6.25], [WHITE; 2]),
+    ("fractions.back", [10.75, 6.25], [2.25, 2.75], [WHITE; 2]),
+    ("short", [3.2, 3.2], [3.4, 3.3], [WHITE; 2]),
+    ("long.short", [3.6, 3.0], [4.4, 3.0], [WHITE; 2]),
+    ("zero", [7.0, 7.0], [7.0, 7.0], [WHITE; 2]),
+    ("outside", [-5.0, 5.0], [40.0, 9.0], [WHITE; 2]),
+    ("above", [3.0, -4.0], [9.0, 20.0], [WHITE; 2]),
+    ("gone", [-9.0, -9.0], [-2.0, -3.0], [WHITE; 2]),
+    ("gouraud", [0.0, 4.0], [31.0, 4.0], [RED, BLUE]),
+    ("gouraud.slope", [2.0, 2.0], [13.0, 9.0], [RED, BLUE]),
+    ("gouraud.cut", [-8.0, 10.0], [24.0, 10.0], [RED, BLUE]),
+];
+
 #[test]
 fn the_traced_pixels_are_the_measured_ones() {
-    let one = |name: &str, from: [f32; 2], first: u32, to: [f32; 2], second: u32| {
+    for (name, from, to, [first, second]) in SEGMENTS {
         assert_eq!(drawn(&[[corner(from, first), corner(to, second)]]), measured(name), "{name}");
-    };
-    let white = |name: &str, from: [f32; 2], to: [f32; 2]| one(name, from, WHITE, to, WHITE);
-    white("flat", [2.0, 3.0], [10.0, 3.0]);
-    white("flat.back", [10.0, 5.0], [2.0, 5.0]);
-    white("upright", [4.0, 2.0], [4.0, 12.0]);
-    white("upright.back", [6.0, 12.0], [6.0, 2.0]);
-    white("diagonal", [1.0, 1.0], [12.0, 12.0]);
-    white("shallow", [1.0, 2.0], [20.0, 7.0]);
-    white("shallow.back", [20.0, 7.0], [1.0, 2.0]);
-    white("steep", [5.0, 1.0], [8.0, 14.0]);
-    white("halves", [2.5, 3.5], [11.5, 3.5]);
-    white("fractions", [2.25, 2.75], [10.75, 6.25]);
-    white("fractions.back", [10.75, 6.25], [2.25, 2.75]);
-    white("short", [3.2, 3.2], [3.4, 3.3]);
-    white("long.short", [3.6, 3.0], [4.4, 3.0]);
-    white("zero", [7.0, 7.0], [7.0, 7.0]);
-    white("outside", [-5.0, 5.0], [40.0, 9.0]);
-    white("above", [3.0, -4.0], [9.0, 20.0]);
-    white("gone", [-9.0, -9.0], [-2.0, -3.0]);
-    one("gouraud", [0.0, 4.0], RED, [31.0, 4.0], BLUE);
-    one("gouraud.slope", [2.0, 2.0], RED, [13.0, 9.0], BLUE);
-    one("gouraud.cut", [-8.0, 10.0], RED, [24.0, 10.0], BLUE);
+    }
 }
 
 /// 続く線は、線を一本ずつ描いた画素になる。
@@ -95,5 +99,22 @@ proptest! {
             prop_assert!(near(at & 0xFFFF, ax, bx) && near(at >> 16, ay, by), "{at:#x}");
             prop_assert_eq!(color, 0x00FF_FFFF);
         }
+    }
+}
+
+/// 状態の語の描き方。テクスチャの段は装置の初めの値。
+fn pipeline(blend: [u32; 3], test: [u32; 3], specular: bool) -> Pipeline {
+    Pipeline::of(&DrawWords { cull: 1, blend, test, specular, color: [4, 2, 1], alpha: [2, 2, 1], address: [1, 1], filter: [1, 1] }).unwrap()
+}
+
+proptest! {
+    /// 線を描く組は、混ぜもアルファの試験も二つ目の色も無く、色が違えば位置が格子の上のものだけ。
+    #[test]
+    fn only_plain_lines_are_traced(blend in any::<bool>(), test in any::<bool>(), specular in any::<bool>(), color in any::<u32>(), other in any::<u32>(), at in 0u16..4096) {
+        let offset = f32::from(at) / 512.0;
+        let ends = [corner([1.0, 2.0], color), Corner { place: [offset, 2.0], ..corner([offset, 2.0], other) }];
+        let state = pipeline([u32::from(blend), 5, 6], [u32::from(test), 1, 7], specular);
+        let on_grid = at % 2 == 0;
+        prop_assert_eq!(state.traces(&ends), !blend && !test && !specular && (color == other || on_grid));
     }
 }

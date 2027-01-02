@@ -30,8 +30,8 @@ impl Trace {
     pub fn new(from: &Corner, to: &Corner, Size { width, height }: Size<u16>) -> Option<Self> {
         let size = [width, height].map(f32::from);
         let [columns, rows] = size;
-        let ends = [from, to].map(|corner| places([corner.x, corner.y]));
-        let [Some(start), Some(end)] = ends else { return None };
+        let start = places([from.x, from.y])?;
+        let end = places([to.x, to.y])?;
         if start == end {
             return None;
         }
