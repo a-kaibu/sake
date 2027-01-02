@@ -46,8 +46,8 @@ id.wavein result=0x00000002 id=0xffffffff error=0x000004d2
 id.bad-flags result=0x0000000a id=0x00000009 error=0x000004d2
 none.waveout.mapper result=0x00000006 id=0xffffffff error=0x000004d2
 none.midiout.mapper result=0x00000006 id=0xffffffff error=0x000004d2
-mapper.hwaveout result=0x00000000 id=0xffffffff error=0x000004d2
-mapper.hmidiout result=0x00000000 id=0xffffffff error=0x000004d2
+mapper.hwaveout result=0x00000000 id=0x00000000 error=0x000004d2
+mapper.hmidiout result=0x00000006 id=0xffffffff error=0x000004d2
 mapper.waveout result=0x00000000 id=0x00000000 error=0x000004d2
 closed.hwaveout result=0x00000005 id=0xffffffff error=0x000004d2
 flags=0x00000000 object=0x00000000 result=0x00000000 id=0x00000000 error=0x000004d2

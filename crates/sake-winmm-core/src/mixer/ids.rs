@@ -53,9 +53,13 @@ fn found<W: Opening>(state: &Identity<'_, W>, kind: u32, object: u32) -> Found {
         0x1 if object == MAPPER && state.waves.values().any(|wave| wave.route().is_some()) => Err((NODRIVER, Some(WinError::SXS_KEY_NOT_FOUND))),
         0x1..=0x3 if object == MAPPER => nodriver,
         0x0..=0x3 | 0x5 => bad,
-        // HWAVEOUT と HMIDIOUT。
-        0x9 => wave.map(Route::id).ok_or((MMSYSERR_INVALHANDLE, None)),
-        0xB => synth.map(|port| port.route.id()).ok_or((MMSYSERR_INVALHANDLE, None)),
+        // HWAVEOUT と HMIDIOUT。WAVE_MAPPER で開いた waveOut は装置 0 のミキサー、MIDI_MAPPER で開いた midiOut にはミキサーが無い。
+        0x9 => wave.map(|route| if route.id() == MAPPER { 0 } else { route.id() }).ok_or((MMSYSERR_INVALHANDLE, None)),
+        0xB => match synth.map(|port| port.route.id()) {
+            Some(MAPPER) => nodriver,
+            Some(id) => Ok(id),
+            None => Err((MMSYSERR_INVALHANDLE, None)),
+        },
         0x8 | 0xA => Err((MMSYSERR_INVALHANDLE, None)),
         _ => Err((INVALPARAM, None)),
     }

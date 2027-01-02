@@ -254,6 +254,11 @@ static void ids(HMIXER mixer) {
     HMIXER objects[7];
     DWORD f;
     DWORD o;
+    /* 最初の呼び出しはエラー値が読み込みの跡で揺れるので、一度呼んでおく。 */
+    {
+        UINT id;
+        mixerGetID((HMIXER)(WORD_PTR)0xFFFFFFFFu, &id, 0x10000000u);
+    }
     get_id("none.waveout.mapper", (HMIXER)(WORD_PTR)0xFFFFFFFFu, 0x10000000u, 0);
     get_id("none.midiout.mapper", (HMIXER)(WORD_PTR)0xFFFFFFFFu, 0x30000000u, 0);
     waveOutOpen(&wave, 0xFFFFFFFFu, &format, 0, 0, 0);
