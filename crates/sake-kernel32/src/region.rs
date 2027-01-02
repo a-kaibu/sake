@@ -11,7 +11,7 @@ use sake_kernel32_core::locale::preferred::{Speaking, get_system_preferred, get_
 use sake_kernel32_core::package::current_package;
 
 /// 関数の表。
-pub static APIS: [Api; 11] = [
+pub static APIS: [Api; 12] = [
     api!(Kernel32, "GetUserGeoID", narrow pure(located) get_user_geo_id),
     api!(Kernel32, "GetGeoInfoA", narrow pure(located) get_geo_info_a),
     api!(Kernel32, "GetGeoInfoW", narrow pure(located) get_geo_info_w),
@@ -21,6 +21,7 @@ pub static APIS: [Api; 11] = [
     api!(Kernel32, "SetThreadPreferredUILanguages", narrow pure(speaking) set_thread_preferred),
     api!(Kernel32, "GetCurrentPackageId", narrow pure(nothing) current_package),
     api!(Kernel32, "GetCurrentPackageFullName", narrow pure(nothing) current_package),
+    api!(Kernel32, "GetCurrentPackageFamilyName", narrow pure(nothing) current_package),
     api!(Kernel32, "GetProcessDEPPolicy", narrow pure(protected) get_process_dep_policy),
     api!(Kernel32, "SetProcessDEPPolicy", narrow pure(protected) set_process_dep_policy),
 ];

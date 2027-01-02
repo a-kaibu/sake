@@ -19,6 +19,10 @@ impl Table for Only {
         (this == 1).then_some(Class::Analyzer)
     }
 
+    fn digits(&self, _: ComObject) -> Option<crate::analysis::numbers::rules::Digits> {
+        None
+    }
+
     fn grips(&self, _: ComObject) -> Vec<Grip> {
         Vec::new()
     }
@@ -42,7 +46,7 @@ proptest! {
             }
             Ok(Step::Ask(Wanted::Before { .. }, _)) => prop_assert!(position > 0 && length > 0),
             Ok(Step::Ask(Wanted::Text { .. }, _)) => prop_assert!(position == 0 && length > 0),
-            Ok(Step::Ask(Wanted::Script { .. } | Wanted::Set { .. } | Wanted::Levels { .. } | Wanted::Direction { .. } | Wanted::Locale { .. }, _)) => return Err(TestCaseError::fail("渡し手を呼ぶ前に受け手を呼んだ")),
+            Ok(Step::Ask(Wanted::Script { .. } | Wanted::Set { .. } | Wanted::Levels { .. } | Wanted::Direction { .. } | Wanted::Locale { .. } | Wanted::Numbers { .. } | Wanted::Substituted { .. } | Wanted::Release { .. }, _)) => return Err(TestCaseError::fail("渡し手を呼ぶ前に受け手を呼んだ")),
         }
     }
 

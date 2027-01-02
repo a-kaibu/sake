@@ -152,11 +152,14 @@ pub fn interleaved_arrays(mut state: View<'_>, (GlEnum(form), GlInt(stride), at)
 /// `glGetPointerv(name, pointer)`。
 ///
 /// # 契約
-/// - 後: 配列の番地を書く。折り返しと選択の置き場は、渡していないので NULL。知らない名前は GL_INVALID_ENUM で何も書かない @test(sake-gl array::calls::tests::pointers_are_kept_and_answered)
+/// - 後: 配列の番地を書く。選択の置き場は glSelectBuffer の番地。折り返しの置き場は、渡していないので NULL。知らない名前は GL_INVALID_ENUM で何も書かない @test(sake-gl array::calls::tests::pointers_are_kept_and_answered)
 pub fn get_pointerv(mut state: View<'_>, (GlEnum(name), out): (GlEnum, WordOut)) -> Result<Answer, Halt> {
     let place = state.act(|context, _| {
-        if matches!(name, FEEDBACK_PLACE | SELECTION_PLACE) {
+        if name == FEEDBACK_PLACE {
             return Ok(0);
+        }
+        if name == SELECTION_PLACE {
+            return Ok(context.selection.buffer().at);
         }
         PlaceName::new(name).map(|name| context.arrays.place(name)).ok_or(GlError::InvalidEnum)
     });

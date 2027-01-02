@@ -15,6 +15,25 @@ IMPORT DWORD WINAPI GetSysColor(int index);
 
 IMPORT HANDLE WINAPI LoadImageA(HANDLE instance, const char *name, UINT type, int cx, int cy, UINT flags);
 
+IMPORT int WINAPI GetDIBits(HDC dc, HBITMAP bitmap, UINT start, UINT lines, void *bits, void *info, UINT usage);
+
+static DWORD words[16 * 16];
+
+/* 上の行と下の行の 32 ビットの値 (上の 8 ビットも)。 */
+static void bytes(HDC dc, HBITMAP bitmap) {
+    BITMAPINFOHEADER head = {sizeof(BITMAPINFOHEADER), 16, -16, 1, 32, 0, 0, 0, 0, 0, 0};
+    int x, row;
+    GetDIBits(dc, bitmap, 0, 16, words, &head, 0);
+    for (row = 0; row < 16; row += 15) {
+        put("  word");
+        for (x = 0; x < 16; x++) {
+            put(" ");
+            put_hex(words[row * 16 + x]);
+        }
+        put("\r\n");
+    }
+}
+
 static void show(HANDLE self, UINT id, int cx, int cy, UINT flags) {
     HBITMAP bitmap;
     DWORD error;
@@ -49,6 +68,9 @@ static void show(HANDLE self, UINT id, int cx, int cy, UINT flags) {
     }
     line("  below", GetPixel(dc, 0, 16));
     SelectObject(dc, old);
+    if (id == 12) {
+        bytes(dc, bitmap);
+    }
     DeleteDC(dc);
     DeleteObject(bitmap);
 }
@@ -69,7 +91,7 @@ void entry(void) {
         put_hex(GetSysColor(colors[i]));
         put("\r\n");
     }
-    for (id = 1; id <= 11; id++) {
+    for (id = 1; id <= 13; id++) {
         for (i = 0; i < 4; i++) {
             show(self, id, 0, 0, flags[i]);
         }

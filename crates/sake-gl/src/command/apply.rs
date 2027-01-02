@@ -34,6 +34,7 @@ impl Context {
             Command::Vertex(place) => self.give(place),
             Command::VertexAttrib(index, value) => self.set_attribute(index, value)?,
             Command::Flush => {}
+            Command::Name(op) => self.selection.name(op)?,
             Command::Enable(cap, on) => {
                 let cap = known(Cap::offered(cap, groups.exact))?;
                 if !fixed && Enables::is_generator(cap) {
