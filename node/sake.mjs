@@ -200,17 +200,18 @@ export class Sake extends Execution {
 
   // 実行ファイル `exe` を実行して記録する (`translate` は run と同じ。既定はネイティブの sake record と同じ参照実行器)。結果の
   // `trace` は記録 (指定が使えなければ undefined)。
-  record(exe, given, { translate = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, meter } = {}) {
-    const flags = [translate ? 1 : 0, stepLimit, speakers === "none" ? 1 : 0, codepage, bench ? 1 : 0];
+  record(exe, given, { translate = false, baseline = false, stepLimit = 1_000_000_000n, speakers = "virtual", codepage = 932, bench = false, script, virtualClock = false, meter } = {}) {
+    const flags = [translate ? (baseline ? 2 : 1) : 0, stepLimit, speakers === "none" ? 1 : 0, codepage, bench ? 1 : 0];
     return this.metered(meter, () => {
+      this.drive(script, virtualClock);
       const result = this.traced(exe, given, undefined, () => this.exports.sake_record(...flags));
       return { ...result, trace: this.takeTrace() };
     });
   }
 
   // 記録 `recorded` を実行ファイル `exe` で再生する。`cross` なら記録と違う実行器の記録を再生する。
-  replay(exe, given, recorded, { translate = false, cross = false, meter } = {}) {
-    return this.metered(meter, () => this.traced(exe, given, recorded, () => this.exports.sake_replay(translate ? 1 : 0, cross ? 1 : 0)));
+  replay(exe, given, recorded, { translate = false, baseline = false, cross = false, meter } = {}) {
+    return this.metered(meter, () => this.traced(exe, given, recorded, () => this.exports.sake_replay(translate ? (baseline ? 2 : 1) : 0, cross ? 1 : 0)));
   }
 
   // 記録 `recorded` を縮める。結果の `trace` は縮めた記録 (縮められなければ undefined)。

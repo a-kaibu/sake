@@ -1,0 +1,26 @@
+get.unset 0x80004005 error=0x000004d2
+  null=0x00000001
+  kept=0x00000000
+set.null 0x80070057 error=0x000004d2
+set.empty 0x00000000 error=0x000004d2
+get.after_empty 0x80004005 error=0x000004d2
+  null=0x00000001
+  kept=0x00000000
+set.128 0x80070057 error=0x000004d2
+set.129 0x80070057 error=0x000004d2
+set.127 0x00000000 error=0x000004d2
+get.127 0x00000000 error=0x000004d2
+  [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+  length=0x0000007f
+set.first 0x00000000 error=0x000004d2
+get.first 0x00000000 error=0x000004d2
+  [Sake.First]
+  length=0x0000000a
+set.spaced 0x00000000 error=0x000004d2
+get.spaced 0x00000000 error=0x000004d2
+  [sake id]
+  length=0x00000007
+set.clear 0x00000000 error=0x000004d2
+get.cleared 0x80004005 error=0x000004d2
+  null=0x00000001
+  kept=0x00000000

@@ -237,7 +237,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Date => (const { &Vec::new() }, &[&events.date_class]),
             Class::ColorPanel => (&panels.panel, &[&panels.panel_class]),
             Class::NotificationCenter => (&center, &[&center_class]),
-            Class::Responder | Class::FontPanel => (const { &Vec::new() }, &[]),
+            Class::Responder | Class::FontPanel | Class::Panel | Class::ButtonCell | Class::ImageCell | Class::SegmentedCell | Class::TableCellView | Class::BezierPath | Class::BitmapImageRep | Class::ColorList | Class::DocumentController | Class::Pasteboard | Class::Toolbar | Class::ToolbarItem | Class::WindowController | Class::Workspace | Class::PreviewPanel => (const { &Vec::new() }, &[]),
         };
         let mut class_methods: Methods = meta_methods.iter().flat_map(|list| list.iter().cloned()).collect();
         if class == Class::Application {

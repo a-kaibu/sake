@@ -61,6 +61,18 @@ pub const fn wave_in_get_num_devs(state: Counting<'_>, (): ()) -> Result<Answer,
     Ok(state.answer(0))
 }
 
+/// midiInGetNumDevs。
+///
+/// # 契約
+/// - 後: sake の機械に録音の装置は無いので 0 で、最後のエラーは変えない @test(prop_there_is_no_midi_input) @test(sake::guests recording::the_default_host_matches_windows)
+///
+/// # Errors
+///
+/// 止まらない。
+pub const fn midi_in_get_num_devs((): (), (): ()) -> Result<Answer, Halt> {
+    Ok(Answer::new(0))
+}
+
 /// waveOutGetNumDevs。
 ///
 /// # 契約
