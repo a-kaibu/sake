@@ -241,13 +241,20 @@ pub const fn edges(area: [u32; 4]) -> Rect<i32> {
     let [x, y, width, height] = area;
     Rect { left: x.cast_signed(), top: y.cast_signed(), right: x.saturating_add(width).cast_signed(), bottom: y.saturating_add(height).cast_signed() }
 }
-/// IDirect3DViewport の Clear の旗 `flags` (描画先 1、深度 2) のうち、塗るもの。`zbuffer` は描画先に深度の面があるか。
+/// IDirect3DViewport の Clear の旗 `flags` (描画先 1、深度 2、ほかの桁は無視) のうち、塗るもの。`zbuffer` は描画先に深度の面があるか。
 ///
 /// # 契約
-/// - 後: 深度の面が無ければ描画先の旗だけ @test(sake_ddraw_core::view::tests::depth_needs_a_depth_surface)
+/// - 拒む: 描画先も深度も無い旗と、深度の面が無い時の深度と知らない桁だけの旗は `None` (E_INVALIDARG)
+/// - 後: 深度の面が無ければ描画先の旗だけ @test(sake_ddraw_core::view::tests::depth_needs_a_depth_surface) @test(sake::guests d3d6odd::the_default_host_matches_windows)
 #[must_use]
-pub const fn clearable(flags: u32, zbuffer: bool) -> u32 {
-    if zbuffer { flags } else { flags & 1 }
+pub const fn viewport_cleared(flags: u32, zbuffer: bool) -> Option<u32> {
+    let known = flags & 3;
+    match (known, zbuffer) {
+        (0, _) => None,
+        (2, false) if flags != 2 => None,
+        (_, true) => Some(known),
+        (_, false) => Some(known & 1),
+    }
 }
 
 #[cfg(test)]
