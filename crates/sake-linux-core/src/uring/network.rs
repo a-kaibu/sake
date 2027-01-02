@@ -1,6 +1,6 @@
 //! ソケットの要求 (受け付け・接続・送受信・shutdown) の欄の確かめ。欄の扱いは Linux 6.8 の `io_uring/net.c` による。
 
-use super::entry::Entry;
+use super::entry::{Entry, SELECT};
 use super::operation::{Operation, Unprepared};
 
 /// `IORING_OP_SENDMSG`。
@@ -61,6 +61,22 @@ impl Sending {
     }
 }
 
+/// 受けるバッファの指し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    /// 要求の番地。
+    Address,
+    /// 組から選ぶ。
+    Group(u16),
+    /// 組 `group` から選んで使いかけのバッファ (`MSG_WAITALL` の続き)。番地と長さは要求の欄に置く。
+    Held {
+        /// 組。
+        group: u16,
+        /// バッファの番号。
+        id: u16,
+    },
+}
+
 /// 送受信の待ち方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Manner {
@@ -79,9 +95,10 @@ const fn transfer(entry: &Entry, sending: Sending) -> Result<Operation, Unprepar
     if flags & !allowed != 0 {
         return Err(Unprepared::Invalid);
     }
-    // (緩衝の組を使わない MULTISHOT は EINVAL。組を使う要求は、ここに来ない)
+    let selects = entry.flags & SELECT != 0;
+    // (緩衝の組を使わない MULTISHOT は EINVAL。組を使う MULTISHOT は sake が持たない)
     if flags & MULTISHOT != 0 {
-        return Err(Unprepared::Invalid);
+        return Err(if selects { Unprepared::Unheld } else { Unprepared::Invalid });
     }
     if flags & FIXED_BUFFER != 0 {
         return Err(Unprepared::Unheld);
@@ -89,7 +106,8 @@ const fn transfer(entry: &Entry, sending: Sending) -> Result<Operation, Unprepar
     // (送る向きは MSG_NOSIGNAL を足すので、SIGPIPE は送られない)
     let message_flags = if sending.receives() { entry.operation_flags } else { entry.operation_flags | NO_SIGNAL };
     let manner = Manner { poll_first: flags & POLL_FIRST != 0, dont_wait: message_flags & DONT_WAIT != 0, wait_all: message_flags & WAIT_ALL != 0 };
-    Ok(Operation::Message { sending, descriptor: entry.descriptor, address: entry.address, length: entry.length, flags: message_flags, manner })
+    let choice = if selects { Choice::Group(entry.buffer_index) } else { Choice::Address };
+    Ok(Operation::Message { sending, descriptor: entry.descriptor, address: entry.address, length: entry.length, flags: message_flags, manner, choice })
 }
 
 /// send の欄を確かめる。`addr2` は番地、`addr_len` はその長さで、続く 2 バイトは 0。

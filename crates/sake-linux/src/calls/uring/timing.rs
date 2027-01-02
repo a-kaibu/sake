@@ -107,7 +107,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let asked = match operation {
             Operation::Timeout(request) => (request.address, request.absolute),
             Operation::TimeoutRemove { update: Some(update), .. } => (update.address, update.absolute),
-            Operation::Transfer { .. } | Operation::TimeoutRemove { update: None, .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => return Ok((verdict, None)),
+            Operation::Transfer { .. } | Operation::TimeoutRemove { update: None, .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => return Ok((verdict, None)),
         };
         match self.ring_schedule(asked.0, asked.1) {
             Ok(schedule) => Ok((verdict, Some(schedule))),

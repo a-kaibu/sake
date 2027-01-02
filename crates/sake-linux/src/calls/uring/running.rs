@@ -9,6 +9,7 @@ use sake_linux_core::uring::{MORE, Completion, Direction, Manner, Operation, Pol
 use sake_num::{Absent, OrAbsent};
 use super::chain::Tag;
 use super::perform::{Performed, negative};
+use super::selecting::Trying;
 use super::sensing::sense;
 use super::state::Window;
 use crate::calls::{Failure, Service};
@@ -25,7 +26,7 @@ const MORE_TO_RECEIVE: u32 = 1 << 2;
 
 /// 行ってみた結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Attempt {
+pub(super) enum Attempt {
     /// 終わった。
     Done {
         /// 答え。
@@ -43,7 +44,7 @@ enum Attempt {
 const fn awaited(operation: &Operation) -> u16 {
     match operation {
         Operation::Transfer { direction: Direction::Write, .. } | Operation::Connect { .. } | Operation::Message { sending: Sending::Send { .. } | Sending::SendMessage, .. } => WRITABLE,
-        Operation::Transfer { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => READABLE,
+        Operation::Transfer { .. } | Operation::Message { .. } | Operation::Accept { .. } | Operation::Shutdown { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => READABLE,
     }
 }
 
@@ -53,7 +54,7 @@ fn answer(moved: u64) -> Result<i32, Failure> {
 }
 
 /// 待たずに終わる答え。
-const fn finished(result: i32) -> Attempt {
+pub(super) const fn finished(result: i32) -> Attempt {
     Attempt::Done { result, flags: 0, killed: None }
 }
 
@@ -106,10 +107,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         // (TCP の接続は、Linux ではすぐに成っても後で終わる。受け付けの側が先に起きる)
         let connecting = matches!(operation, Operation::Connect { .. }) && self.internet_stream(fd);
-        Ok(match self.ring_try(operation, fd, None)? {
-            Attempt::Done { result: 0, .. } if connecting => return self.ring_arm(number, operation, (fd, 0), tag),
+        let (attempt, next) = self.ring_try(number, operation, Trying { fd, resumed: None, chain: tag.chain })?;
+        Ok(match attempt {
+            Attempt::Done { result: 0, .. } if connecting => return self.ring_arm(number, next, (fd, 0), tag),
             Attempt::Done { result, flags, killed } => Performed::Done { result, flags, later: Vec::new(), killed },
-            Attempt::Blocked(done) => return self.ring_arm(number, operation, (fd, done), tag),
+            Attempt::Blocked(done) => return self.ring_arm(number, next, (fd, done), tag),
         })
     }
 
@@ -124,7 +126,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// `operation` を記述子 `fd` で行ってみる。`resumed` は、行い直すときの移し終えた長さ。
-    fn ring_try(&mut self, operation: Operation, fd: i32, resumed: Option<u32>) -> Result<Attempt, Failure> {
+    pub(super) fn ring_tried(&mut self, operation: Operation, fd: i32, resumed: Option<u32>) -> Result<Attempt, Failure> {
         let done = resumed.absent(Absent::Omitted, 0);
         let before = self.resumed;
         self.resumed = resumed.map(|done| Waits { case: Case::EndlessPipe, done: done.into(), until: None, input: false, opened: None, queued: 0 });
@@ -157,7 +159,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Accept { at, size, flags, .. } => self.accept(fd, at, size, flags),
             Operation::Connect { at, length, .. } => self.connect(fd, at, length),
             Operation::Shutdown { how, .. } => self.shutdown(fd, how),
-            Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) => Err(state("待たせない操作").into()),
+            Operation::Sync { .. } | Operation::Close { .. } | Operation::Timeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => Err(state("待たせない操作").into()),
         }
     }
 
@@ -191,12 +193,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if sensed.ok_or(Failure::Unsupported(Case::RingOperation(poll.opcode())))?.happened == 0 {
                 continue;
             }
-            let attempt = if matches!(then.operation, Operation::Accept { repeating: true, .. }) { self.ring_accepts(number, &poll, then)? } else { self.ring_borrowing(&poll, then)? };
+            let (attempt, next) = if matches!(then.operation, Operation::Accept { repeating: true, .. }) { (self.ring_accepts(number, &poll, then)?, then.operation) } else { self.ring_borrowing(number, &poll, then)? };
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
             match attempt {
                 Attempt::Blocked(done) => {
                     moved |= done != then.done;
-                    instance.polls.advance(&poll, done);
+                    instance.polls.advance(&poll, Then { operation: next, done });
                 }
                 Attempt::Done { result, flags, killed: signal } => {
                     moved = true;
@@ -216,7 +218,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 繰り返す受け付けは、接続のある間、続きのある答えを置いて次を受け付ける。待つか、誤りか、答えの置き場が無くなれば返る。
     fn ring_accepts(&mut self, number: u64, poll: &Poll, then: Then) -> Result<Attempt, Failure> {
         loop {
-            let attempt = self.ring_borrowing(poll, then)?;
+            let (attempt, _) = self.ring_borrowing(number, poll, then)?;
             let Attempt::Done { result, flags, killed: None } = attempt else { return Ok(attempt) };
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
             let mut window = Window { space: &mut self.memory.space, number };
@@ -228,9 +230,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// 要求の持つ開いたものを指す記述子を借りて、行い直す。
-    fn ring_borrowing(&mut self, poll: &Poll, then: Then) -> Result<Attempt, Failure> {
+    fn ring_borrowing(&mut self, number: u64, poll: &Poll, then: Then) -> Result<(Attempt, Operation), Failure> {
         let fd = self.disk.files.lend(poll.description).map_err(crate::calls::files::failure)?;
-        let attempt = self.ring_try(then.operation, fd, Some(then.done));
+        let attempt = self.ring_try(number, then.operation, Trying { fd, resumed: Some(then.done), chain: poll.chain });
         self.disk.files.unlend().map_err(crate::calls::files::failure)?;
         attempt
     }

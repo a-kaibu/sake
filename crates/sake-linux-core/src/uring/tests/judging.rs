@@ -6,7 +6,7 @@ use super::index;
 use crate::uring::{Buffer, Completion, Direction, Entry, Offset, Operation, TransferFlags, Verdict, judge, probe, supported};
 
 /// 行える操作。
-const HELD: [u8; 21] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 19, 22, 23, 26, 27, 34];
+const HELD: [u8; 23] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 19, 22, 23, 26, 27, 31, 32, 34];
 
 proptest! {
     #[test]
@@ -31,20 +31,25 @@ proptest! {
         let entry = Entry { opcode, flags, priority, descriptor: -1, offset: 0, address: 0, length: 0, operation_flags: 0, user_data, buffer_index: 0, personality, file_index: 0 };
         let refused = |number: i32| Verdict::Refused(Completion { user_data, result: number.wrapping_neg(), flags: 0, chain: None, hidden: false });
         let held = HELD.contains(&opcode);
-        let (reads, moves) = (opcode == 1 || opcode == 22, [1, 2, 22, 23].contains(&opcode));
+        let moves = [1, 2, 22, 23].contains(&opcode);
         let fixed = flags & 0x01 != 0;
         let expected = if opcode >= 55 || flags & 0x80 != 0 {
             Some(refused(22))
         } else if !held {
             Some(Verdict::Unheld(opcode))
-        } else if flags & 0x20 != 0 {
-            Some(if reads || opcode == 10 || opcode == 27 { Verdict::Unheld(opcode) } else { refused(95) })
+        } else if flags & 0x20 != 0 && opcode != 22 && opcode != 27 {
+            Some(if opcode == 1 || opcode == 10 { Verdict::Unheld(opcode) } else { refused(95) })
         } else if flags & 0x02 != 0 {
             Some(Verdict::Unheld(opcode))
         } else if (!moves && ![9, 10, 13, 26, 27].contains(&opcode) && priority != 0) || personality != 0 {
             Some(refused(22))
         } else if opcode == 0 {
             Some(Verdict::Done { completion: Completion { user_data, result: 0, flags: 0, chain: None, hidden: flags & 0x40 != 0 }, quiet: flags & 0x40 != 0 })
+        } else if opcode == 31 {
+            // (記述子の欄の数が -1)
+            Some(refused(7))
+        } else if opcode == 32 {
+            Some(refused(22))
         } else if opcode == 13 && priority != 0 {
             Some(Verdict::Unheld(opcode))
         } else if moves && priority != 0 {
