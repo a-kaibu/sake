@@ -1,5 +1,6 @@
 //! 描画先と、描画先の作る物 (ビットマップ・ブラシ・色の並び) と装置の表。並びの約束は [`super`] と同じ。
 
+use sake_d2d1_core::surfaces::CreateSharedBitmap;
 use crate::d2d1::surface::surfacing;
 use sake_d2d1_core::surfaces::{GetSurface};
 use crate::d2d1::window::hosted;
@@ -49,7 +50,7 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
-        Slot::Missing("ID2D1HwndRenderTarget::CreateSharedBitmap"),
+        Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateSharedBitmap", narrow step(surfacing) CreateSharedBitmap)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),
@@ -117,7 +118,7 @@ pub static ID2D1BITMAPRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::GetFactory", narrow pure(held) held_calls::get_factory)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmap", narrow step(maker) CreateBitmap)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmapFromWicBitmap", narrow step(maker) CreateBitmapFromWicBitmap)),
-        Slot::Missing("ID2D1BitmapRenderTarget::CreateSharedBitmap"),
+        Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateSharedBitmap", narrow step(surfacing) CreateSharedBitmap)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateBitmapBrush", step(maker) CreateBitmapBrush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateSolidColorBrush", step(maker) CreateSolidColorBrush)),
         Slot::Api(api!(D2d1, "ID2D1BitmapRenderTarget::CreateGradientStopCollection", step(maker) CreateStopCollection)),

@@ -94,7 +94,7 @@ fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
             Some((now_ns, Event::SoundOpen { stream: stream.0, rate: format.rate, bytes_per_second }))
         }
         Output::Sound(Sound::Play { stream, at, bytes }) => Some((at.nanos(), Event::Sound { stream: stream.0, bytes: u32::clamped(bytes.len()) })),
-        Output::Sound(Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } | Sound::Loudness { .. })
+        Output::Sound(Sound::Music { .. } | Sound::Midi { .. } | Sound::Gain { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } | Sound::Loudness { .. })
         // 枠は画面と同じ present で出るので、出来事は画面の一つにする。
         | Output::Border(_)
         | Output::Page(_) => None,

@@ -39,7 +39,8 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32)
         Place::Bitmap(_) | Place::Context | Place::Recording(_) | Place::Bound(_) | Place::Wic { .. } => return Ok(()),
     };
     let Some(bitmap) = super::target::target(ctx.dll(), api, this)?.place.bitmap() else { return Ok(()) };
-    let image = &super::bitmap::bitmap(ctx.dll(), api, bitmap)?.image;
+    let held = super::bitmap::bitmap(ctx.dll(), api, bitmap)?;
+    let image = super::bitmap::pixels_of(ctx.dll(), held).map_err(|case| unsupported(api, case))?;
     let Some(client) = super::needs::client_size(ctx, hwnd) else { return occluded(ctx, api, this, false) };
     let pixels = shown(image, client).map_err(|case| unsupported(api, case))?;
     let minimized = super::needs::window_minimized(ctx, hwnd);

@@ -12,6 +12,7 @@ use sake_save::Save;
 use sake_winapi::error::WinError;
 
 pub mod calls;
+pub mod profile;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
