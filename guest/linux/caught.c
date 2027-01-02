@@ -1702,6 +1702,7 @@ enum { CALL_READ_LINK = 85, CALL_STATX = 383 };
 #include "systemlistings.h"
 #include "descriptorinfo.h"
 #include "lockslisting.h"
+#include "archprctl.h"
 
 int start(word *stack) {
     drop_vdso(stack);
@@ -1738,6 +1739,7 @@ int start(word *stack) {
     else if (same(scene, "listings")) system_listings();
     else if (same(scene, "descriptor_info")) descriptor_details();
     else if (same(scene, "lock_listing")) lock_listing();
+    else if (same(scene, "arch_prctl")) arch_controls();
     else if (same(scene, "thread_signals")) thread_signals();
     else if (same(scene, "thread_ends")) thread_ends();
     else if (same(scene, "thread_executed")) thread_executed();

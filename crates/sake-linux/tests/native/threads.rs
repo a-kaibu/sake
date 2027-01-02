@@ -36,3 +36,8 @@ fn descriptor_details_match_linux() {
 fn lock_listing_matches_linux() {
     place(linux::CAUGHT).unwrap().compare(&["lock_listing"], &[]).unwrap();
 }
+
+#[test]
+fn arch_prctl_matches_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["arch_prctl"], &[]).unwrap();
+}
