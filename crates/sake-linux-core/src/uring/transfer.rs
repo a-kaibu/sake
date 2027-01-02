@@ -43,6 +43,13 @@ pub enum Buffer {
         /// 並びの個数。
         count: u32,
     },
+    /// 行うときに組から選ぶ (`IOSQE_BUFFER_SELECT`)。
+    Selected {
+        /// 組。
+        group: u16,
+        /// 頼んだ長さ。0 は選んだバッファの長さ。
+        length: u32,
+    },
     /// 登録したバッファの中の範囲 (`READ_FIXED`・`WRITE_FIXED`)。
     Fixed {
         /// 番地。
