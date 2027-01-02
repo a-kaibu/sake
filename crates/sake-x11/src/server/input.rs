@@ -162,11 +162,7 @@ impl Server {
                         self.pointer_event(client, code, Delivery { event, child, state });
                     }
                 } else {
-                    // 装置の動きでない動き (`WarpPointer`) の出どころは、中核の装置自身。
-                    let from = if kind == MOTION && self.pointer.touched != self.pointer.at { master } else { slave };
-                    let record = self.record(kind, (master, from), code.1, state);
-                    let valuators = (kind == MOTION).then_some(self.pointer.at);
-                    self.xi_deliver(&Reached { event, child, clients: chosen }, Record { valuators, ..record });
+                    self.master_event((master, slave), (code, state), &Reached { event, child, clients: chosen });
                 }
             }
             return;
@@ -189,13 +185,20 @@ impl Server {
                 if let (None, Some((event, child))) = (xi, core) {
                     self.pointer_event(grab.client, code, Delivery { event, child, state });
                 } else if let Some((event, child)) = xi.or(chosen) {
-                    let from = if kind == MOTION && self.pointer.touched != self.pointer.at { master } else { slave };
-                    let record = self.record(kind, (master, from), code.1, state);
-                    let valuators = (kind == MOTION).then_some(self.pointer.at);
-                    self.xi_deliver(&Reached { event, child, clients: vec![grab.client] }, Record { valuators, ..record });
+                    self.master_event((master, slave), (code, state), &Reached { event, child, clients: vec![grab.client] });
                 }
             }
         }
+    }
+
+    /// 中核の装置 `master` の XInput2 の出来事を送る。`slave` は入力を出した装置。
+    fn master_event(&mut self, (master, slave): (u16, u16), ((number, detail), state): ((u8, u8), u16), reached: &Reached) {
+        let kind = u16::from(number);
+        // 装置の動きでない動き (`WarpPointer`) の出どころは、中核の装置自身。
+        let from = if kind == MOTION && self.pointer.touched != self.pointer.at { master } else { slave };
+        let record = self.record(kind, (master, from), detail, state);
+        let valuators = (kind == MOTION).then_some(self.pointer.at);
+        self.xi_deliver(reached, Record { valuators, ..record });
     }
 
     /// キーの受け身の掴みを調べる順: 根から焦点まで、焦点の中にポインタがあればその下も。
