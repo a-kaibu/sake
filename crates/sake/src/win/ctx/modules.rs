@@ -5,6 +5,12 @@ use sake_winapi::step::Halt;
 use super::{Ctx, DllState};
 
 impl<D: DllState> Ctx<'_, '_, D> {
+    /// 基底 `base` のモジュールの、Windows の覚えているパス (ANSI)。像の基底でないか、パスを測っていなければ `None`。
+    #[must_use]
+    pub fn module_path_of(&self, base: u32) -> Option<Vec<u8>> {
+        self.view().module_entry(base).map(|(path, _)| path.to_vec())
+    }
+
     /// 読み込まれているモジュールの基底と Windows の覚えているパス (ANSI)。先頭は実行ファイル。
     ///
     /// # Errors

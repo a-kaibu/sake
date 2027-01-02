@@ -9,6 +9,19 @@ typedef struct {
     DWORD y;
 } Point;
 static DWORD calls;
+/*
+ * 真の間は、輪郭を頼んだ後の最後のエラーが 0 か据えた値のままなら `?` と書く。どちらになるかは、書体の貯えの係 (FontCache) がその字の
+ * データを持つかで変わる (docs/measured/dwrite.md)。
+ */
+static BOOL outline_error_varies;
+static inline void add_outline_error(void) {
+    DWORD error = GetLastError();
+    if (outline_error_varies && (error == 0 || error == MARK)) {
+        add(" error=?");
+    } else {
+        add_field(" error=", error);
+    }
+}
 
 static void add_points(const Point *points, DWORD count) {
     DWORD i;
@@ -46,7 +59,7 @@ static void WINAPI sink_fill(void *self, DWORD mode) {
     (void)self;
     calls++;
     add_field("  SetFillMode ", mode);
-    add_field(" error=", GetLastError());
+    add_outline_error();
     flush();
 }
 static void WINAPI sink_flags(void *self, DWORD flags) {

@@ -21,3 +21,5 @@ EnumerateLoadedModulesW64@12
 EnumerateLoadedModulesEx@12
 SymGetSymFromAddr64@20
 UnDecorateSymbolName@16
+SymLoadModule64@28
+SymGetModuleInfo64@16

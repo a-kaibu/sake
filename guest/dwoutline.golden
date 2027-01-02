@@ -4,7 +4,7 @@ collection=0x00000000
 face 0
 glyph 36
 size em=3f800000
-  SetFillMode 1 error=0
+  SetFillMode 1 error=?
   BeginFigure 0 3de00000,bc000000
   AddLines 1 3c800000,bc000000
   AddLines 1 3e580000,bf450000
@@ -19,9 +19,9 @@ size em=3f800000
   AddLines 1 3e3c0000,be9c0000
   AddLines 1 3ea20000,be9c0000
   EndFigure 1
- hr=00000000 error=0 calls=15
+ hr=00000000 error=? calls=15
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3fa80000,bdc00000
   AddLines 1 3e400000,bdc00000
   AddLines 1 40220000,c113c000
@@ -36,9 +36,9 @@ size em=41400000
   AddLines 1 400d0000,c06a0000
   AddLines 1 40730000,c06a0000
   EndFigure 1
- hr=00000000 error=4660 calls=15
+ hr=00000000 error=? calls=15
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3faf0000,bdc80000
   AddLines 1 3e480000,bdc80000
   AddLines 1 4028c000,c119e800
@@ -53,9 +53,9 @@ size em=41480000
   AddLines 1 4012e000,c073c000
   AddLines 1 407d2000,c073c000
   EndFigure 1
- hr=00000000 error=4660 calls=15
+ hr=00000000 error=? calls=15
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3fe00000,be000000
   AddLines 1 3e800000,be000000
   AddLines 1 40580000,c1450000
@@ -70,9 +70,9 @@ size em=41800000
   AddLines 1 403c0000,c09c0000
   AddLines 1 40a20000,c09c0000
   EndFigure 1
- hr=00000000 error=4660 calls=15
+ hr=00000000 error=? calls=15
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 412f0000,bf480000
   AddLines 1 3fc80000,bf480000
   AddLines 1 41a8c000,c299e800
@@ -87,9 +87,9 @@ size em=42c80000
   AddLines 1 4192e000,c1f3c000
   AddLines 1 41fd2000,c1f3c000
   EndFigure 1
- hr=00000000 error=4660 calls=15
+ hr=00000000 error=? calls=15
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41e00000,c0000000
   AddLines 1 40800000,c0000000
   AddLines 1 42580000,c3450000
@@ -104,10 +104,10 @@ size em=43800000
   AddLines 1 423c0000,c29c0000
   AddLines 1 42a20000,c29c0000
   EndFigure 1
- hr=00000000 error=4660 calls=15
+ hr=00000000 error=? calls=15
 glyph 68
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3eb00000,be9a0000
   AddBeziers 1 3ea00000,be90aaaa 3e8d5555,be88aaaa 3e700000,be820000
   AddBeziers 1 3e500000,be795555 3e36aaaa,be6aaaaa 3e240000,be580000
@@ -138,9 +138,9 @@ size em=3f800000
   AddLines 1 3eb80000,bc000000
   AddBeziers 1 3eb2aaaa,bc955555 3eb00000,bd1aaaab 3eb00000,bd880000
   EndFigure 1
- hr=00000000 error=4660 calls=31
+ hr=00000000 error=? calls=31
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40840000,c0670000
   AddBeziers 1 406fffff,c058ffff 4053ffff,c04cffff 40340000,c0430000
   AddBeziers 1 401c0000,c03b0000 40090000,c0300000 3ff60000,c0220000
@@ -171,9 +171,9 @@ size em=41400000
   AddLines 1 408a0000,bdc00000
   AddBeziers 1 40860000,be5fffff 40840000,bee80000 40840000,bf4c0000
   EndFigure 1
- hr=00000000 error=4660 calls=31
+ hr=00000000 error=? calls=31
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40898000,c070a000
   AddBeziers 1 407a0000,c0620aaa 405cd555,c0558aaa 403b8000,c04b2000
   AddBeziers 1 40228000,c042caaa 400eb555,c0375555 40002000,c028c000
@@ -204,9 +204,9 @@ size em=41480000
   AddLines 1 408fc000,bdc80000
   AddBeziers 1 408b9555,be695554 40898000,bef1aaaa 40898000,bf548000
   EndFigure 1
- hr=00000000 error=4660 calls=31
+ hr=00000000 error=? calls=31
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40b00000,c09a0000
   AddBeziers 1 40a00000,c090aaaa 408d5555,c088aaaa 40700000,c0820000
   AddBeziers 1 40500000,c0795555 4036aaaa,c06aaaaa 40240000,c0580000
@@ -237,9 +237,9 @@ size em=41800000
   AddLines 1 40b80000,be000000
   AddBeziers 1 40b2aaaa,be955555 40b00000,bf1aaaab 40b00000,bf880000
   EndFigure 1
- hr=00000000 error=4660 calls=31
+ hr=00000000 error=? calls=31
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 42098000,c1f0a000
   AddBeziers 1 41fa0000,c1e20aaa 41dcd555,c1d58aaa 41bb8000,c1cb2000
   AddBeziers 1 41a28000,c1c2caaa 418eb555,c1b75555 41802000,c1a8c000
@@ -270,9 +270,9 @@ size em=42c80000
   AddLines 1 420fc000,bf480000
   AddBeziers 1 420b9555,bfe95554 42098000,c071aaaa 42098000,c0d48000
   EndFigure 1
- hr=00000000 error=4660 calls=31
+ hr=00000000 error=? calls=31
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 42b00000,c29a0000
   AddBeziers 1 42a00000,c290aaaa 428d5555,c288aaaa 42700000,c2820000
   AddBeziers 1 42500000,c2795555 4236aaaa,c26aaaaa 42240000,c2580000
@@ -303,10 +303,10 @@ size em=43800000
   AddLines 1 42b80000,c0000000
   AddBeziers 1 42b2aaaa,c0955555 42b00000,c11aaaab 42b00000,c1880000
   EndFigure 1
- hr=00000000 error=4660 calls=31
+ hr=00000000 error=? calls=31
 glyph 76
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3e920000,bc000000
   AddLines 1 3e540000,bc000000
   AddLines 1 3e540000,bf0b0000
@@ -317,9 +317,9 @@ size em=3f800000
   AddLines 1 3e540000,bf2b0000
   AddLines 1 3e540000,bf450000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 405b0000,bdc00000
   AddLines 1 401f0000,bdc00000
   AddLines 1 401f0000,c0d08000
@@ -330,9 +330,9 @@ size em=41400000
   AddLines 1 401f0000,c1004000
   AddLines 1 401f0000,c113c000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40642000,bdc80000
   AddLines 1 4025a000,bdc80000
   AddLines 1 4025a000,c0d93000
@@ -343,9 +343,9 @@ size em=41480000
   AddLines 1 4025a000,c1059800
   AddLines 1 4025a000,c119e800
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40920000,be000000
   AddLines 1 40540000,be000000
   AddLines 1 40540000,c10b0000
@@ -356,9 +356,9 @@ size em=41800000
   AddLines 1 40540000,c12b0000
   AddLines 1 40540000,c1450000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41e42000,bf480000
   AddLines 1 41a5a000,bf480000
   AddLines 1 41a5a000,c2593000
@@ -369,9 +369,9 @@ size em=42c80000
   AddLines 1 41a5a000,c2859800
   AddLines 1 41a5a000,c299e800
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 42920000,c0000000
   AddLines 1 42540000,c0000000
   AddLines 1 42540000,c30b0000
@@ -382,10 +382,10 @@ size em=43800000
   AddLines 1 42540000,c32b0000
   AddLines 1 42540000,c3450000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 glyph 2102
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f130000,3b800000
   AddBeziers 1 3f2e5555,bbd55554 3f40aaaa,bcf55556 3f4a0000,bd880000
   AddBeziers 1 3f515554,bdc2aaaa 3f54ffff,be0aaaaa 3f550000,be400000
@@ -435,9 +435,9 @@ size em=3f800000
   AddBeziers 1 3f02aaaa,be66aaaa 3f0a5555,be980000 3f0f0000,bec40000
   AddBeziers 1 3f030000,bec40000 3ef00000,bec0aaaa 3edc0000,beba0000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40dc8000,3d400000
   AddBeziers 1 4102c000,bd9fffff 41108000,beb80000 41178000,bf4c0000
   AddBeziers 1 411d0000,bf920000 411fc000,bfd00000 411fc000,c0100000
@@ -487,9 +487,9 @@ size em=41400000
   AddBeziers 1 40c3ffff,c02cffff 40cf7fff,c063ffff 40d68000,c0930000
   AddBeziers 1 40c48000,c0930000 40b40000,c0908000 40a50000,c08b8000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40e5b000,3d480000
   AddBeziers 1 410832aa,bda6aaaa 41168555,bebfaaab 411dd000,bf548000
   AddBeziers 1 41238aaa,bf981555 41266800,bfd8aaaa 41266800,c0160000
@@ -539,9 +539,9 @@ size em=41480000
   AddBeziers 1 40cc2aaa,c0343555 40d82555,c06d8000 40df7000,c0992000
   AddBeziers 1 40ccb000,c0992000 40bb8000,c0968555 40abe000,c0915000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41130000,3d800000
   AddBeziers 1 412e5555,bdd55554 4140aaaa,bef55556 414a0000,bf880000
   AddBeziers 1 41515554,bfc2aaaa 4154ffff,c00aaaaa 41550000,c0400000
@@ -591,9 +591,9 @@ size em=41800000
   AddBeziers 1 4102aaaa,c066aaaa 410a5555,c0980000 410f0000,c0c40000
   AddBeziers 1 41030000,c0c40000 40f00000,c0c0aaaa 40dc0000,c0ba0000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 4265b000,3ec80000
   AddBeziers 1 428832aa,bf26aaaa 42968555,c03faaab 429dd000,c0d48000
   AddBeziers 1 42a38aaa,c1181555 42a66800,c158aaaa 42a66800,c1960000
@@ -643,9 +643,9 @@ size em=42c80000
   AddBeziers 1 424c2aaa,c1b43555 42582555,c1ed8000 425f7000,c2192000
   AddBeziers 1 424cb000,c2192000 423b8000,c2168555 422be000,c2115000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 43130000,3f800000
   AddBeziers 1 432e5555,bfd55554 4340aaaa,c0f55556 434a0000,c1880000
   AddBeziers 1 43515554,c1c2aaaa 4354ffff,c20aaaaa 43550000,c2400000
@@ -695,78 +695,78 @@ size em=43800000
   AddBeziers 1 4302aaaa,c266aaaa 430a5555,c2980000 430f0000,c2c40000
   AddBeziers 1 43030000,c2c40000 42f00000,c2c0aaaa 42dc0000,c2ba0000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 glyph 2893
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f670000,bedc0000
   AddLines 1 3f670000,beb00000
   AddLines 1 3da00000,beb00000
   AddLines 1 3da00000,bedc0000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 412d4000,c0a50000
   AddLines 1 412d4000,c0840000
   AddLines 1 3f700000,c0840000
   AddLines 1 3f700000,c0a50000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41347800,c0abe000
   AddLines 1 41347800,c0898000
   AddLines 1 3f7a0000,c0898000
   AddLines 1 3f7a0000,c0abe000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41670000,c0dc0000
   AddLines 1 41670000,c0b00000
   AddLines 1 3fa00000,c0b00000
   AddLines 1 3fa00000,c0dc0000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 42b47800,c22be000
   AddLines 1 42b47800,c2098000
   AddLines 1 40fa0000,c2098000
   AddLines 1 40fa0000,c22be000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 43670000,c2dc0000
   AddLines 1 43670000,c2b00000
   AddLines 1 41a00000,c2b00000
   AddLines 1 41a00000,c2dc0000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 glyph 3
 size em=3f800000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 size em=41400000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 size em=41480000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 size em=41800000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 size em=42c80000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 size em=43800000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 glyph 0
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3e540000,bf280000
   AddLines 1 3e540000,bd700000
   AddLines 1 3f4c0000,bd700000
@@ -777,9 +777,9 @@ size em=3f800000
   AddLines 1 3f600000,3c800000
   AddLines 1 3e040000,3c800000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 401f0000,c0fc0000
   AddLines 1 401f0000,bf340000
   AddLines 1 41190000,bf340000
@@ -790,9 +790,9 @@ size em=41400000
   AddLines 1 41280000,3e400000
   AddLines 1 3fc60000,3e400000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 4025a000,c1034000
   AddLines 1 4025a000,bf3b8000
   AddLines 1 411f6000,bf3b8000
@@ -803,9 +803,9 @@ size em=41480000
   AddLines 1 412f0000,3e480000
   AddLines 1 3fce4000,3e480000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40540000,c1280000
   AddLines 1 40540000,bf700000
   AddLines 1 414c0000,bf700000
@@ -816,9 +816,9 @@ size em=41800000
   AddLines 1 41600000,3e800000
   AddLines 1 40040000,3e800000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41a5a000,c2834000
   AddLines 1 41a5a000,c0bb8000
   AddLines 1 429f6000,c0bb8000
@@ -829,9 +829,9 @@ size em=42c80000
   AddLines 1 42af0000,3fc80000
   AddLines 1 414e4000,3fc80000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 42540000,c3280000
   AddLines 1 42540000,c1700000
   AddLines 1 434c0000,c1700000
@@ -842,9 +842,9 @@ size em=43800000
   AddLines 1 43600000,40800000
   AddLines 1 42040000,40800000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 run em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40920000,be000000
   AddLines 1 40540000,be000000
   AddLines 1 40540000,c10b0000
@@ -865,9 +865,9 @@ run em=41800000
   AddLines 1 41c30000,c0a80000
   AddLines 1 41c30000,c0c80000
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run advances em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40920000,be000000
   AddLines 1 40540000,be000000
   AddLines 1 40540000,c10b0000
@@ -888,9 +888,9 @@ run advances em=41800000
   AddLines 1 40ac0000,c0a80000
   AddLines 1 40ac0000,c0c80000
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run offsets em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40920000,be000000
   AddLines 1 40540000,be000000
   AddLines 1 40540000,c10b0000
@@ -911,9 +911,9 @@ run offsets em=41800000
   AddLines 1 41bf0000,c0ab3333
   AddLines 1 41bf0000,c0cb3333
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run both em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40920000,be000000
   AddLines 1 40540000,be000000
   AddLines 1 40540000,c10b0000
@@ -934,9 +934,9 @@ run both em=41800000
   AddLines 1 409c0000,c0ab3333
   AddLines 1 409c0000,c0cb3333
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run right em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 c05c0000,be000000
   AddLines 1 c0960000,be000000
   AddLines 1 c0960000,c10b0000
@@ -957,9 +957,9 @@ run right em=41800000
   AddLines 1 c1fd0000,c0a80000
   AddLines 1 c1fd0000,c0c80000
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run right both em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 c05c0000,be000000
   AddLines 1 c0960000,be000000
   AddLines 1 c0960000,c10b0000
@@ -980,9 +980,9 @@ run right both em=41800000
   AddLines 1 c1420000,c0ab3333
   AddLines 1 c1420000,c0cb3333
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run side em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 415a0000,bf100000
   AddLines 1 415a0000,3f300000
   AddLines 1 40a20000,3f300000
@@ -1003,9 +1003,9 @@ run side em=41800000
   AddLines 1 42220000,40680000
   AddLines 1 421e0000,40680000
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run side both em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 415a0000,bf100000
   AddLines 1 415a0000,3f300000
   AddLines 1 40a20000,3f300000
@@ -1026,9 +1026,9 @@ run side both em=41800000
   AddLines 1 41500000,4061999a
   AddLines 1 41400000,4061999a
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run side right both em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 c0180000,bf100000
   AddLines 1 c0180000,3f300000
   AddLines 1 c12f0000,3f300000
@@ -1049,13 +1049,13 @@ run side right both em=41800000
   AddLines 1 c1400000,4061999a
   AddLines 1 c1500000,4061999a
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 none em=41800000
- hr=00000000 error=4660 calls=0
+ hr=00000000 error=? calls=0
 none null em=41800000
- hr=00000000 error=4660 calls=0
+ hr=00000000 error=? calls=0
 beyond em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40540000,c1280000
   AddLines 1 40540000,bf700000
   AddLines 1 414c0000,bf700000
@@ -1066,15 +1066,15 @@ beyond em=41800000
   AddLines 1 41600000,3e800000
   AddLines 1 40040000,3e800000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 wrong em=00000000
- hr=80070057 error=4660 calls=0
+ hr=80070057 error=? calls=0
 wrong em=bf800000
- hr=80070057 error=4660 calls=0
+ hr=80070057 error=? calls=0
 wrong em=7fc00000
- hr=80070057 error=4660 calls=0
+ hr=80070057 error=? calls=0
 wrong em=7f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 7f800000,ff800000
   AddLines 1 7f800000,ff800000
   AddLines 1 7f800000,ff800000
@@ -1085,15 +1085,15 @@ wrong em=7f800000
   AddLines 1 7f800000,ff800000
   AddLines 1 7f800000,ff800000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 null sink em=41800000
- hr=80070057 error=4660 calls=0
+ hr=80070057 error=? calls=0
 null glyphs em=41800000
- hr=80070057 error=4660 calls=0
+ hr=80070057 error=? calls=0
 face 1
 glyph 16109
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3c400000,bc400000
   AddLines 1 3e8e0000,bf300000
   AddLines 1 3eb60000,bf300000
@@ -1107,9 +1107,9 @@ size em=3f800000
   AddLines 1 3e5c0000,be940000
   AddLines 1 3ed60000,be940000
   EndFigure 1
- hr=00000000 error=4660 calls=14
+ hr=00000000 error=? calls=14
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3e100000,be100000
   AddLines 1 40550000,c1040000
   AddLines 1 40888000,c1040000
@@ -1123,9 +1123,9 @@ size em=41400000
   AddLines 1 40250000,c05e0000
   AddLines 1 40a08000,c05e0000
   EndFigure 1
- hr=00000000 error=4660 calls=14
+ hr=00000000 error=? calls=14
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3e160000,be160000
   AddLines 1 405de000,c1098000
   AddLines 1 408e3000,c1098000
@@ -1139,9 +1139,9 @@ size em=41480000
   AddLines 1 402be000,c0674000
   AddLines 1 40a73000,c0674000
   EndFigure 1
- hr=00000000 error=4660 calls=14
+ hr=00000000 error=? calls=14
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3e400000,be400000
   AddLines 1 408e0000,c1300000
   AddLines 1 40b60000,c1300000
@@ -1155,9 +1155,9 @@ size em=41800000
   AddLines 1 405c0000,c0940000
   AddLines 1 40d60000,c0940000
   EndFigure 1
- hr=00000000 error=4660 calls=14
+ hr=00000000 error=? calls=14
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f960000,bf960000
   AddLines 1 41dde000,c2898000
   AddLines 1 420e3000,c2898000
@@ -1171,9 +1171,9 @@ size em=42c80000
   AddLines 1 41abe000,c1e74000
   AddLines 1 42273000,c1e74000
   EndFigure 1
- hr=00000000 error=4660 calls=14
+ hr=00000000 error=? calls=14
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40400000,c0400000
   AddLines 1 428e0000,c3300000
   AddLines 1 42b60000,c3300000
@@ -1187,10 +1187,10 @@ size em=43800000
   AddLines 1 425c0000,c2940000
   AddLines 1 42d60000,c2940000
   EndFigure 1
- hr=00000000 error=4660 calls=14
+ hr=00000000 error=? calls=14
 glyph 16141
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3d600000,bea40000
   AddBeziers 1 3d800000,beb6aaaa 3da2aaaa,bec6aaaa 3dd80000,bed40000
   AddBeziers 1 3e095555,bee2aaaa 3e340000,bee9ffff 3e6c0000,beea0000
@@ -1222,9 +1222,9 @@ size em=3f800000
   AddBeziers 1 3e715554,bd980000 3e8b5555,bdb55555 3e9a0000,bdf00000
   AddBeziers 1 3ea35555,be0aaaaa 3ea8aaaa,be180000 3eaa0000,be200000
   EndFigure 1
- hr=00000000 error=4660 calls=32
+ hr=00000000 error=? calls=32
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f280000,c0760000
   AddBeziers 1 3f3fffff,c0890000 3f73ffff,c0950000 3fa20000,c09f0000
   AddBeziers 1 3fcdffff,c0aa0000 40070000,c0af8000 40310000,c0af8000
@@ -1256,9 +1256,9 @@ size em=41400000
   AddBeziers 1 4034ffff,bf63ffff 4050ffff,bf880000 40670000,bfb40000
   AddBeziers 1 4074ffff,bfcfffff 407cffff,bfe3ffff 407f0000,bff00000
   EndFigure 1
- hr=00000000 error=4660 calls=32
+ hr=00000000 error=? calls=32
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f2f0000,c0802000
   AddBeziers 1 3f480000,c08eb555 3f7e2aaa,c09b3555 3fa8c000,c0a5a000
   AddBeziers 1 3fd69555,c0b11555 400ca000,c0b6d000 40386000,c0b6d000
@@ -1290,9 +1290,9 @@ size em=41480000
   AddBeziers 1 403c8aaa,bf6d8000 4059b554,bf8daaaa 4070a000,bfbb8000
   AddBeziers 1 407f3554,bfd8aaaa 4083c555,bfed8000 4084d000,bffa0000
   EndFigure 1
- hr=00000000 error=4660 calls=32
+ hr=00000000 error=? calls=32
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f600000,c0a40000
   AddBeziers 1 3f800000,c0b6aaaa 3fa2aaaa,c0c6aaaa 3fd80000,c0d40000
   AddBeziers 1 40095555,c0e2aaaa 40340000,c0e9ffff 406c0000,c0ea0000
@@ -1324,9 +1324,9 @@ size em=41800000
   AddBeziers 1 40715554,bf980000 408b5555,bfb55555 409a0000,bff00000
   AddBeziers 1 40a35555,c00aaaaa 40a8aaaa,c0180000 40aa0000,c0200000
   EndFigure 1
- hr=00000000 error=4660 calls=32
+ hr=00000000 error=? calls=32
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40af0000,c2002000
   AddBeziers 1 40c80000,c20eb555 40fe2aaa,c21b3555 4128c000,c225a000
   AddBeziers 1 41569555,c2311555 418ca000,c236d000 41b86000,c236d000
@@ -1358,9 +1358,9 @@ size em=42c80000
   AddBeziers 1 41bc8aaa,c0ed8000 41d9b554,c10daaaa 41f0a000,c13b8000
   AddBeziers 1 41ff3554,c158aaaa 4203c555,c16d8000 4204d000,c17a0000
   EndFigure 1
- hr=00000000 error=4660 calls=32
+ hr=00000000 error=? calls=32
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41600000,c2a40000
   AddBeziers 1 41800000,c2b6aaaa 41a2aaaa,c2c6aaaa 41d80000,c2d40000
   AddBeziers 1 42095555,c2e2aaaa 42340000,c2e9ffff 426c0000,c2ea0000
@@ -1392,10 +1392,10 @@ size em=43800000
   AddBeziers 1 42715554,c1980000 428b5555,c1b55555 429a0000,c1f00000
   AddBeziers 1 42a35555,c20aaaaa 42a8aaaa,c2180000 42aa0000,c2200000
   EndFigure 1
- hr=00000000 error=4660 calls=32
+ hr=00000000 error=? calls=32
 glyph 16149
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3d880000,bf2d0000
   AddLines 1 3e140000,bf2d0000
   AddLines 1 3e140000,bf130000
@@ -1406,9 +1406,9 @@ size em=3f800000
   AddLines 1 3e140000,bc400000
   AddLines 1 3d880000,bc400000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f4c0000,c101c000
   AddLines 1 3fde0000,c101c000
   AddLines 1 3fde0000,c0dc8000
@@ -1419,9 +1419,9 @@ size em=41400000
   AddLines 1 3fde0000,be100000
   AddLines 1 3f4c0000,be100000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f548000,c1072800
   AddLines 1 3fe74000,c1072800
   AddLines 1 3fe74000,c0e5b000
@@ -1432,9 +1432,9 @@ size em=41480000
   AddLines 1 3fe74000,be160000
   AddLines 1 3f548000,be160000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f880000,c12d0000
   AddLines 1 40140000,c12d0000
   AddLines 1 40140000,c1130000
@@ -1445,9 +1445,9 @@ size em=41800000
   AddLines 1 40140000,be400000
   AddLines 1 3f880000,be400000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40d48000,c2872800
   AddLines 1 41674000,c2872800
   AddLines 1 41674000,c265b000
@@ -1458,9 +1458,9 @@ size em=42c80000
   AddLines 1 41674000,bf960000
   AddLines 1 40d48000,bf960000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41880000,c32d0000
   AddLines 1 42140000,c32d0000
   AddLines 1 42140000,c3130000
@@ -1471,10 +1471,10 @@ size em=43800000
   AddLines 1 42140000,c0400000
   AddLines 1 41880000,c0400000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 glyph 18130
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f040000,3b800000
   AddBeziers 1 3f1f5555,bbd55554 3f31aaaa,bcf55556 3f3b0000,bd880000
   AddBeziers 1 3f425554,bdc2aaaa 3f45ffff,be0aaaaa 3f460000,be400000
@@ -1524,9 +1524,9 @@ size em=3f800000
   AddBeziers 1 3ee75555,be66aaaa 3ef6aaaa,be980000 3f000000,bec40000
   AddBeziers 1 3ee80000,bec40000 3ed20000,bec0aaaa 3ebe0000,beba0000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40c60000,3d400000
   AddBeziers 1 40eeffff,bd9fffff 41054000,beb80000 410c4000,bf4c0000
   AddBeziers 1 4111c000,bf920000 41148000,bfd00000 41148000,c0100000
@@ -1576,9 +1576,9 @@ size em=41400000
   AddBeziers 1 40ad8000,c02cffff 40b90000,c063ffff 40c00000,c0930000
   AddBeziers 1 40ae0000,c0930000 409d8000,c0908000 408e8000,c08b8000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40ce4000,3d480000
   AddBeziers 1 40f8f555,bda6aaaa 410acd55,bebfaaab 41121800,bf548000
   AddBeziers 1 4117d2aa,bf981555 411ab000,bfd8aaaa 411ab000,c0160000
@@ -1628,9 +1628,9 @@ size em=41480000
   AddBeziers 1 40b4baaa,c0343555 40c0b555,c06d8000 40c80000,c0992000
   AddBeziers 1 40b54000,c0992000 40a41000,c0968555 40947000,c0915000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41040000,3d800000
   AddBeziers 1 411f5555,bdd55554 4131aaaa,bef55556 413b0000,bf880000
   AddBeziers 1 41425554,bfc2aaaa 4145ffff,c00aaaaa 41460000,c0400000
@@ -1680,9 +1680,9 @@ size em=41800000
   AddBeziers 1 40e75555,c066aaaa 40f6aaaa,c0980000 41000000,c0c40000
   AddBeziers 1 40e80000,c0c40000 40d20000,c0c0aaaa 40be0000,c0ba0000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 424e4000,3ec80000
   AddBeziers 1 4278f555,bf26aaaa 428acd55,c03faaab 42921800,c0d48000
   AddBeziers 1 4297d2aa,c1181555 429ab000,c158aaaa 429ab000,c1960000
@@ -1732,9 +1732,9 @@ size em=42c80000
   AddBeziers 1 4234baaa,c1b43555 4240b555,c1ed8000 42480000,c2192000
   AddBeziers 1 42354000,c2192000 42241000,c2168555 42147000,c2115000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 43040000,3f800000
   AddBeziers 1 431f5555,bfd55554 4331aaaa,c0f55556 433b0000,c1880000
   AddBeziers 1 43425554,c1c2aaaa 4345ffff,c20aaaaa 43460000,c2400000
@@ -1784,78 +1784,78 @@ size em=43800000
   AddBeziers 1 42e75555,c266aaaa 42f6aaaa,c2980000 43000000,c2c40000
   AddBeziers 1 42e80000,c2c40000 42d20000,c2c0aaaa 42be0000,c2ba0000
   EndFigure 1
- hr=00000000 error=4660 calls=50
+ hr=00000000 error=? calls=50
 glyph 2893
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f670000,bedc0000
   AddLines 1 3f670000,beb00000
   AddLines 1 3da00000,beb00000
   AddLines 1 3da00000,bedc0000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 412d4000,c0a50000
   AddLines 1 412d4000,c0840000
   AddLines 1 3f700000,c0840000
   AddLines 1 3f700000,c0a50000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41347800,c0abe000
   AddLines 1 41347800,c0898000
   AddLines 1 3f7a0000,c0898000
   AddLines 1 3f7a0000,c0abe000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41670000,c0dc0000
   AddLines 1 41670000,c0b00000
   AddLines 1 3fa00000,c0b00000
   AddLines 1 3fa00000,c0dc0000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 42b47800,c22be000
   AddLines 1 42b47800,c2098000
   AddLines 1 40fa0000,c2098000
   AddLines 1 40fa0000,c22be000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 43670000,c2dc0000
   AddLines 1 43670000,c2b00000
   AddLines 1 41a00000,c2b00000
   AddLines 1 41a00000,c2dc0000
   EndFigure 1
- hr=00000000 error=4660 calls=6
+ hr=00000000 error=? calls=6
 glyph 16076
 size em=3f800000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 size em=41400000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 size em=41480000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 size em=41800000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 size em=42c80000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 size em=43800000
-  SetFillMode 1 error=4660
- hr=00000000 error=4660 calls=1
+  SetFillMode 1 error=?
+ hr=00000000 error=? calls=1
 glyph 0
 size em=3f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3e540000,bf280000
   AddLines 1 3e540000,bd700000
   AddLines 1 3f4c0000,bd700000
@@ -1866,9 +1866,9 @@ size em=3f800000
   AddLines 1 3f600000,3c800000
   AddLines 1 3e040000,3c800000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41400000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 401f0000,c0fc0000
   AddLines 1 401f0000,bf340000
   AddLines 1 41190000,bf340000
@@ -1879,9 +1879,9 @@ size em=41400000
   AddLines 1 41280000,3e400000
   AddLines 1 3fc60000,3e400000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41480000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 4025a000,c1034000
   AddLines 1 4025a000,bf3b8000
   AddLines 1 411f6000,bf3b8000
@@ -1892,9 +1892,9 @@ size em=41480000
   AddLines 1 412f0000,3e480000
   AddLines 1 3fce4000,3e480000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40540000,c1280000
   AddLines 1 40540000,bf700000
   AddLines 1 414c0000,bf700000
@@ -1905,9 +1905,9 @@ size em=41800000
   AddLines 1 41600000,3e800000
   AddLines 1 40040000,3e800000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=42c80000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 41a5a000,c2834000
   AddLines 1 41a5a000,c0bb8000
   AddLines 1 429f6000,c0bb8000
@@ -1918,9 +1918,9 @@ size em=42c80000
   AddLines 1 42af0000,3fc80000
   AddLines 1 414e4000,3fc80000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 size em=43800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 42540000,c3280000
   AddLines 1 42540000,c1700000
   AddLines 1 434c0000,c1700000
@@ -1931,9 +1931,9 @@ size em=43800000
   AddLines 1 43600000,40800000
   AddLines 1 42040000,40800000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 run em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f880000,c12d0000
   AddLines 1 40140000,c12d0000
   AddLines 1 40140000,c1130000
@@ -1954,9 +1954,9 @@ run em=41800000
   AddLines 1 41d78000,c0a60000
   AddLines 1 419e8000,c0a60000
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run advances em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f880000,c12d0000
   AddLines 1 40140000,c12d0000
   AddLines 1 40140000,c1130000
@@ -1977,9 +1977,9 @@ run advances em=41800000
   AddLines 1 41490000,c0a60000
   AddLines 1 40ae0000,c0a60000
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run offsets em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f880000,c12d0000
   AddLines 1 40140000,c12d0000
   AddLines 1 40140000,c1130000
@@ -2000,9 +2000,9 @@ run offsets em=41800000
   AddLines 1 41d38000,c0a93333
   AddLines 1 419a8000,c0a93333
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run both em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 3f880000,c12d0000
   AddLines 1 40140000,c12d0000
   AddLines 1 40140000,c1130000
@@ -2023,9 +2023,9 @@ run both em=41800000
   AddLines 1 41410000,c0a93333
   AddLines 1 409e0000,c0a93333
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run right em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 c0140000,c12d0000
   AddLines 1 bf880000,c12d0000
   AddLines 1 bf880000,c1130000
@@ -2046,9 +2046,9 @@ run right em=41800000
   AddLines 1 c19e8000,c0a60000
   AddLines 1 c1d78000,c0a60000
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run right both em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 c0140000,c12d0000
   AddLines 1 bf880000,c12d0000
   AddLines 1 bf880000,c1130000
@@ -2069,9 +2069,9 @@ run right both em=41800000
   AddLines 1 c09e0000,c0a93333
   AddLines 1 c1410000,c0a93333
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run side em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 403c0000,3f200000
   AddLines 1 403c0000,bf200000
   AddLines 1 40920000,bf200000
@@ -2092,9 +2092,9 @@ run side em=41800000
   AddLines 1 42224000,c0640000
   AddLines 1 42224000,40640000
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run side both em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 403c0000,3f200000
   AddLines 1 403c0000,bf200000
   AddLines 1 40920000,bf200000
@@ -2115,9 +2115,9 @@ run side both em=41800000
   AddLines 1 41510000,c06a6666
   AddLines 1 41510000,405d999a
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 run side right both em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 c1510000,3f200000
   AddLines 1 c1510000,bf200000
   AddLines 1 c1370000,bf200000
@@ -2138,13 +2138,13 @@ run side right both em=41800000
   AddLines 1 c13f0000,c06a6666
   AddLines 1 c13f0000,405d999a
   EndFigure 1
- hr=00000000 error=4660 calls=21
+ hr=00000000 error=? calls=21
 none em=41800000
- hr=00000000 error=4660 calls=0
+ hr=00000000 error=? calls=0
 none null em=41800000
- hr=00000000 error=4660 calls=0
+ hr=00000000 error=? calls=0
 beyond em=41800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 40540000,c1280000
   AddLines 1 40540000,bf700000
   AddLines 1 414c0000,bf700000
@@ -2155,15 +2155,15 @@ beyond em=41800000
   AddLines 1 41600000,3e800000
   AddLines 1 40040000,3e800000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 wrong em=00000000
- hr=80070057 error=4660 calls=0
+ hr=80070057 error=? calls=0
 wrong em=bf800000
- hr=80070057 error=4660 calls=0
+ hr=80070057 error=? calls=0
 wrong em=7fc00000
- hr=80070057 error=4660 calls=0
+ hr=80070057 error=? calls=0
 wrong em=7f800000
-  SetFillMode 1 error=4660
+  SetFillMode 1 error=?
   BeginFigure 0 7f800000,ff800000
   AddLines 1 7f800000,ff800000
   AddLines 1 7f800000,ff800000
@@ -2174,9 +2174,9 @@ wrong em=7f800000
   AddLines 1 7f800000,ff800000
   AddLines 1 7f800000,ff800000
   EndFigure 1
- hr=00000000 error=4660 calls=11
+ hr=00000000 error=? calls=11
 null sink em=41800000
- hr=80070057 error=4660 calls=0
+ hr=80070057 error=? calls=0
 null glyphs em=41800000
- hr=80070057 error=4660 calls=0
+ hr=80070057 error=? calls=0
 dwoutline: done
