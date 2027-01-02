@@ -25,6 +25,7 @@ sake_core::cases! {
         SaveDevice = "ディスクのファイルでない名前への GdipSaveImageToFile",
         UnmeasuredImage = "読み方を測っていない作りの絵のファイル",
         UnmeasuredAreaClone = "形式の組や元の絵の状態を測っていない GdipCloneBitmapArea",
+        UnmeasuredDib = "見出しの形を測っていない DIB の GdipCreateBitmapFromGdiDib",
         PathBoundsPen = "ペンで引いた道の範囲 (GdipGetPathWorldBounds のペン) ",
         SingularSpace = "逆の無い変換の座標の空間の間で点を移すこと",
         UnmeasuredNearest = "DC かウィンドウの描く先の最も近い色を尋ねること",

@@ -10,6 +10,7 @@ mod proofs;
 mod tests;
 
 use sake_core::end::Case;
+use sake_save::Save;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Flags, Hwnd};
 use sake_winapi::error::WinError;
@@ -18,9 +19,19 @@ use sake_winapi::step::{Answer, Halt, refuse_fault};
 use sake_winapi::word::{FALSE, TRUE};
 
 use crate::cases::User32Case;
+use crate::gesture::Rotation;
 use crate::inputcase::InputCase;
 use crate::stray::{Strays, missing};
 use crate::windows::Windows;
+
+/// 触れる装置への指定を覚える状態。
+#[derive(Clone, Debug, Default, Save)]
+pub struct Digitizer {
+    /// ウィンドウごとの登録の旗 (RegisterTouchWindow)。
+    pub touches: BTreeMap<Hwnd, u32>,
+    /// 画面の回転の好み。
+    pub rotation: Rotation,
+}
 
 /// 掌を待たずに知らせる (TWF_WANTPALM)。
 const WANT_PALM: u32 = 2;

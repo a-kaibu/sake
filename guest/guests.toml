@@ -1206,6 +1206,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprd"
+about = "GdipAddPathRectangles, GdipCreateBitmapFromGdiDib"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -3642,6 +3648,10 @@ name = "ddrawloop"
 about = "性能の契約の DirectDraw のゲスト (`guest/ddrawloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
+name = "dsoundloop"
+about = "性能の契約の DirectSound のゲスト (`guest/dsoundloop.c`): frames.txt の数だけ Lock と Unlock をする。性能のゲートだけが使う。"
+
+[[guest]]
 name = "deadlines"
 about = "期限の処理の順序のゲスト (`guest/deadlines.c`。Windows 実機の golden は持たない)。"
 
@@ -4337,6 +4347,18 @@ name = "lcorder"
 about = "利用者の既定でない地域の CompareStringA・W と並べ方のキーのゲスト (`guest/lcorder.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "locex"
+about = "名前で地域を渡す比較・日付と時刻の文字列と EnumSystemLocalesW のゲスト (`guest/locex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64locex"
+about = "名前で地域を渡す関数を x64 で呼ぶゲスト (`guest/x64locex.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "sortkey"
@@ -16172,6 +16194,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "touchask"
+about = "触れる装置の無い機械でのタッチ・ジェスチャー・ペン・回転の関数のゲスト (`guest/touchask.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64touchask"
+about = "touchask を x64 で動かすゲスト (`guest/x64touchask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "drawcaption"
 about = "DrawFrameControl のキャプションのボタンを描くゲスト (`guest/drawcaption.c`)。"
 golden = true
@@ -19246,6 +19281,11 @@ golden = true
 [[guest]]
 name = "d3d11stretch"
 about = "Direct3D 11 の伸ばして出す Present"
+golden = true
+
+[[guest]]
+name = "d3d11depthbits"
+about = "Direct3D 11 の画素の段の SV_Position の z と w のビット"
 golden = true
 
 [[guest]]

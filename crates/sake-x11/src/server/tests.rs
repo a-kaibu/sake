@@ -178,7 +178,7 @@ proptest! {
         fields.extend(body);
         // 扱わない要求は止め、他は返事か誤りになる。どちらでも画面の木は作れる。
         let refused = server.receive(client, &request(opcode, data, &fields)).unwrap().is_err();
-        prop_assert!(!refused || opcode < 120);
+        prop_assert!(!refused || opcode < 120 || opcode == super::xinput::XINPUT);
         prop_assert!(server.scene().windows.len() <= 8);
         prop_assert_eq!(server.take(client).len() % 4, 0);
     }

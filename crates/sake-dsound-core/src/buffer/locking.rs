@@ -1,10 +1,11 @@
 //! バッファの中身を Lock し Unlock する方法。
 
+use smallvec::SmallVec;
 use sake_core::end::Broken;
 use sake_save::Save;
 use sake_winapi::args::{ComObject, DataLength, Flags, Offset};
 use sake_winapi::guest::{Guest, Va};
-use sake_winapi::portable::WordOut;
+use sake_winapi::portable::{Encoded, WordOut};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winapi::error::WinError;
 
@@ -53,9 +54,9 @@ impl Targets {
     }
 
     /// 値 `values` をそれぞれの幅で書くバイト。
-    fn encoded(self, values: [u32; 4]) -> [Vec<u8>; 4] {
+    fn encoded(self, values: [u32; 4]) -> [Encoded; 4] {
         let [first, first_len, second, second_len] = values;
-        [self.p1.encoded(first).to_vec(), first_len.to_le_bytes().to_vec(), self.p2.encoded(second).to_vec(), second_len.to_le_bytes().to_vec()]
+        [self.p1.encoded(first), Encoded::Narrow(first_len.to_le_bytes()), self.p2.encoded(second), Encoded::Narrow(second_len.to_le_bytes())]
     }
 }
 
@@ -152,7 +153,7 @@ impl Operation for Lock {
         let Some((first, second)) = lock::split(size, lock::Held { at: start, len: length }) else { return Ok(Step::Done(refuse_lock(*view.cursor_locked, mode))) };
         let pending = Locking { this: this.0, targets, start, first, second, flags: flags.0 };
         // 複製元・複製先のどちらで書き換えても、既に消費した音は変えない。
-        let playing: Vec<u32> = view.objects.iter().filter_map(|(&address, object)| match &object.kind {
+        let playing: SmallVec<[u32; 2]> = view.objects.iter().filter_map(|(&address, object)| match &object.kind {
             Kind::Buffer(other) if other.memory == memory && other.output.is_some() => Some(address),
             Kind::Buffer(_) | Kind::Device(_) | Kind::DeviceUnknown { .. } | Kind::BufferUnknown { .. } | Kind::Notify { .. } | Kind::NotifyUnknown { .. } => None,
         }).collect();

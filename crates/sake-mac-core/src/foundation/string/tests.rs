@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{constant, from_utf8, utf8, width};
+use super::{constant, from_utf8, hash, utf8, width};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -23,5 +23,14 @@ proptest! {
         prop_assert_eq!(utf8(&units), Some(text.clone().into_bytes()));
         prop_assert_eq!(utf8(&[lone]), None);
         prop_assert_eq!(from_utf8(&[text.as_bytes(), &[0xFF]].concat()), None);
+    }
+}
+
+proptest! {
+    #[test]
+    fn equal_strings_hash_alike(units: Vec<u16>, other: u16) {
+        prop_assert_eq!(hash(&units), hash(&units.clone()));
+        let longer = [units.as_slice(), &[other]].concat();
+        prop_assert_ne!(hash(&units), hash(&longer));
     }
 }

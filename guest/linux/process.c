@@ -5496,6 +5496,7 @@ static void path_opens(void) {
 #include "timerfd.h"
 #include "signalfd.h"
 #include "timens.h"
+#include "cgroupns.h"
 
 int start(word *stack) {
     word count = stack[0];
@@ -5543,6 +5544,7 @@ int start(word *stack) {
     else if (same(scene, "timens")) timens_scene(words);
     else if (same(scene, "timens_executed")) timens_executed();
     else if (same(scene, "timens_ring")) timens_ring_scene();
+    else if (same(scene, "cgroupns")) cgroupns_scene();
     else if (same(scene, "shared_volume")) shared_volume();
     else if (same(scene, "file_locks")) file_locks();
     else if (same(scene, "record_locks")) record_locks();
