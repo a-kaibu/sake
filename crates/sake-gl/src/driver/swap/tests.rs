@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 use sake_gdi32_core::dc::Hgdi;
-use sake_mem::guest::Va;
+use sake_winapi::args::FromArg as _;
+use sake_winapi::portable::PointerList;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{DataLength, GlBits};
 use sake_winapi::guest::Guest;
@@ -97,11 +98,11 @@ proptest! {
             memory.extend((0x100_u32.saturating_add(index.saturating_mul(8))..).zip(pair));
         }
         let count = u32::try_from(valid.len()).unwrap();
-        let (value, failed, _) = drive::<Swap<Multiple>>(&mut driver, &mut memory, aim, true, (DataLength(count), Va::new(0x100)));
+        let (value, failed, _) = drive::<Swap<Multiple>>(&mut driver, &mut memory, aim, true, (DataLength(count), PointerList::from_arg(0x100)));
         let bits = (0..).zip(&valid).filter(|(_, valid)| **valid).fold(0_u32, |bits, (index, _)| bits | 1_u32.unbounded_shl(index));
         prop_assert_eq!(value, bits);
         prop_assert!(!failed || valid.contains(&false));
-        let (value, failed, written) = drive::<Swap<Multiple>>(&mut driver, &mut memory, aim, true, (DataLength(over), Va::new(0x100)));
+        let (value, failed, written) = drive::<Swap<Multiple>>(&mut driver, &mut memory, aim, true, (DataLength(over), PointerList::from_arg(0x100)));
         prop_assert_eq!((value, failed, written), (0, true, Vec::new()));
     }
 }

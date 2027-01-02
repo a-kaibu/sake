@@ -152,7 +152,7 @@ impl Tiles {
         let Some(line) = self.picture.row(y, self.corner.1) else {
             return Ok(columns.map(|_| 0).collect());
         };
-        memory.read_into(self.plane.place(0, line).0, &mut pixels)?;
+        memory.read_into(self.plane.place(Point { x: 0, y: line }).0, &mut pixels)?;
         let (cells, _) = pixels.as_chunks::<4>();
         let color = |x: u32| {
             let at = self.picture.column(x, self.corner.0);
@@ -178,7 +178,7 @@ impl Turned {
             let color = self.picture.warped(&self.warp, Point { x, y }, |at| {
                 let pixels = lines.entry(at.y).or_try_insert_with(|| {
                     let mut pixels = vec![0; self.plane.span(self.plane.width)];
-                    memory.read_into(self.plane.place(0, at.y).0, &mut pixels).map(|()| pixels)
+                    memory.read_into(self.plane.place(Point { x: 0, y: at.y }).0, &mut pixels).map(|()| pixels)
                 })?;
                 let (cells, _) = pixels.as_chunks::<4>();
                 Ok::<u32, Halt>(cells.get(host_len(at.x)).map(|cell| u32::from_le_bytes(*cell)).absent(Absent::PastEnd, 0))

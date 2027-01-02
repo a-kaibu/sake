@@ -30,7 +30,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 置き場所が調べられなければ `Refusal::Io`
     /// - 後: 内容のバイト数。もう無いファイルなら 0 @test(a_file_shows_its_contents_without_a_descriptor)
     pub fn length(&self, FileId(id): FileId) -> Answer<u64> {
-        if self.tree.has(id) { self.store.size(id.get()).map_err(stored) } else { Ok(0) }
+        if self.tree.has(id) { self.store.size(id.content()).map_err(stored) } else { Ok(0) }
     }
 
     /// `at` からの内容。開き方は問わず、読んだことは何にも残らない。
@@ -40,6 +40,6 @@ impl<S: Store> Files<S> {
     /// - 後: 読んだ長さ。`out` の先頭がその内容で、終わりより先か、もう無いファイルなら 0。写しが終わりの先に書いたもの ([`Files::put_back`]) があれば、内容の後に続く @test(a_file_shows_its_contents_without_a_descriptor) @test(what_is_past_the_end_stays_in_the_page)
     #[flux_rs::spec(fn(&mut Self, FileId, u64, &mut [u8]) -> Result<usize, Failure>)]
     pub fn contents(&mut self, FileId(id): FileId, at: u64, out: &mut [u8]) -> Answer<usize> {
-        if self.tree.has(id) { self.store.shown(id.get(), at, out).map_err(stored) } else { Ok(0) }
+        if self.tree.has(id) { self.store.shown(id.content(), at, out).map_err(stored) } else { Ok(0) }
     }
 }

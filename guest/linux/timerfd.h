@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_TIMERFD_CREATE = 85, CALL_TIMERFD_SETTIME = 86, CALL_TIMERFD_GETTIME = 87, CALL_MONOTONIC = 113 };
+#elif defined(__x86_64__)
+enum { CALL_TIMERFD_CREATE = 283, CALL_TIMERFD_SETTIME = 286, CALL_TIMERFD_GETTIME = 287, CALL_MONOTONIC = 228 };
 #else
 enum { CALL_TIMERFD_CREATE = 322, CALL_TIMERFD_SETTIME = 325, CALL_TIMERFD_GETTIME = 326, CALL_MONOTONIC = 265, CALL_TIMERFD_GETTIME64 = 410, CALL_TIMERFD_SETTIME64 = 411 };
 #endif
@@ -150,7 +152,7 @@ static void descriptor_timers(void) {
     timer_settings();
     timer_expiries();
     timer_waits();
-#if !defined(__aarch64__)
+#ifdef __i386__
     sword fd = new_timer(1, 04000);
     long long spec[4] = {3, 0, 100, 0}, old[4] = {-1, -1, -1, -1};
     number("wide set", call4(CALL_TIMERFD_SETTIME64, (word)fd, 0, (word)spec, 0));

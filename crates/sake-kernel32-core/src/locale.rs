@@ -2,6 +2,7 @@
 
 #[cfg(kani)]
 mod proofs;
+pub(crate) mod by_name;
 pub mod calls;
 pub mod enumerate;
 mod entries;

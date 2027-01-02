@@ -26,3 +26,13 @@ fn process_files_match_linux() {
 fn sysv_listings_match_linux() {
     place(linux::CAUGHT).unwrap().compare(&["listings"], &[]).unwrap();
 }
+
+#[test]
+fn descriptor_details_match_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["descriptor_info"], &[]).unwrap();
+}
+
+#[test]
+fn lock_listing_matches_linux() {
+    place(linux::CAUGHT).unwrap().compare(&["lock_listing"], &[]).unwrap();
+}

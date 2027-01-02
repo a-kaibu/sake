@@ -12,20 +12,11 @@ use std::num::NonZeroUsize;
 
 use kome::{Budget, Effect, Instant, InstanceId, Kernel, RunPermit, SignalOp, Stop, ThreadFate, Timekeeper, WorkerId};
 use sake_cpu::exec::{Exit, Gate};
-use sake_cpu::f80::Exceptions;
-use sake_cpu::fpu::FloatPending;
-use sake_cpu::inst::Trap;
 
-use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation};
+use crate::end::{Broken, End, Unsupported};
 use crate::host::{Host, InputEvent, Output, Ready, Written};
 use crate::mem::Backings;
 use crate::pe;
-use crate::win::error::{
-    STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DIVIDE_BY_ZERO,
-    STATUS_FLOAT_INEXACT_RESULT, STATUS_FLOAT_INVALID_OPERATION, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS,
-    STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK, STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
-    STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
-};
 use crate::win::gui;
 use crate::win::leaf::{Bell, Leaves, Loans};
 use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Windows};
@@ -74,10 +65,6 @@ enum Idle {
 
 const WORKER: WorkerId = WorkerId::new(0);
 const GATE: Option<Gate> = Some(Gate { first: GATE_FIRST, last: GATE_LAST });
-/// 実行権を返すたびには時計を読まず、この数の命令を実行するごとに読む ([`Runtime::advance_when_due`])。
-/// 最適化の段の実行で 1 ミリ秒に満たない量 (遅い参照実行でも数ミリ秒で、Windows の GetTickCount の刻み
-/// 15.6 ミリ秒より細かい)。
-const CLOCK_STEPS: u64 = 1 << 16;
 
 /// 一つの実行。ホスト `H` と実行器 `X` を持つ ([`run_program`] は借りたものを、
 /// [`crate::session::Session`] は渡されたものを持つ)。

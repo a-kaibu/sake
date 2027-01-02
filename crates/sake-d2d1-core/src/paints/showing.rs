@@ -7,7 +7,7 @@ use sake_winapi::args::{ComObject, EnumNumber, Hbitmap};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Operation, Step};
 
-use super::{Painter, draw_bitmap, draw_ellipse, draw_geometry, draw_image, draw_interpolated_bitmap, draw_line, draw_rectangle, draw_rounded_rectangle, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle};
+use super::{Painter, draw_bitmap, draw_ellipse, draw_geometry, draw_image, draw_interpolated_bitmap, draw_line, draw_rectangle, draw_rounded_rectangle, fill_context_opacity_mask, fill_ellipse, fill_geometry, fill_opacity_mask, fill_rectangle, fill_rounded_rectangle};
 use crate::drawing::refused;
 use crate::surfaces::{Replied, Wanting};
 
@@ -102,13 +102,13 @@ macro_rules! shown_methods {
                 /// - 拒む: 描く方法の拒むものと、描けると測っていない面のビットマップ
                 /// - 後: 面のビットマップは画素を読ませてから、他はすぐに描く @test(sake::guests d2doff::the_default_host_matches_windows) @test(sake::guests d2doffimage::the_default_host_matches_windows) @test(sake::guests d2doffbrush::the_default_host_matches_windows)
                 fn start(painter: Painter<'_>, ($this, $($arg),+): Self::Args) -> Result<Step<Wanting, Showing>, Halt> {
-                    let (drawn, used) = ($this.word(), $source.word());
+                    let used = $source.word();
                     let mut words = [0; WORDS];
                     for (slot, word) in words.iter_mut().zip([$this.word(), $($arg.word()),+]) {
                         *slot = word;
                     }
                     let showing = Showing { method: Method::$kind, words };
-                    if painter.painting.surfaced(drawn, used).map_err(refused)? {
+                    if painter.painting.surfaced($this, used).map_err(refused)? {
                         Ok(Step::Ask(Wanting::Snapshot(used), showing))
                     } else {
                         shown(painter, showing)
@@ -165,4 +165,8 @@ shown_methods! {
     DrawGeometry => draw_geometry(this: ComObject, geometry: ComObject, brush: ComObject, width: Real, style: ComObject) from brush;
     /// ID2D1RenderTarget::FillGeometry (装置の文脈)。
     FillGeometry => fill_geometry(this: ComObject, geometry: ComObject, brush: ComObject, mask: Hbitmap) from brush;
+    /// ID2D1RenderTarget::FillOpacityMask (装置の文脈)。
+    FillOpacityMask => fill_opacity_mask(this: ComObject, mask: ComObject, brush: ComObject, content: EnumNumber, place: Va, source: Va) from mask;
+    /// ID2D1DeviceContext::FillOpacityMask。
+    FillContextOpacityMask => fill_context_opacity_mask(this: ComObject, mask: ComObject, brush: ComObject, place: Va, source: Va) from mask;
 }

@@ -16,6 +16,7 @@ use crate::dash::{Phase, dash_pattern, lit_after};
 use crate::dc::{Hgdi, OPAQUE};
 use crate::extpen::PS_GEOMETRIC;
 use crate::ink::{Inked, rop2, style_kind};
+use crate::line::Drawn;
 use crate::surface::Area;
 
 /// 線を引くペン: 転送先の形式の色と線の種類。
@@ -152,7 +153,7 @@ impl Board<'_, '_> {
         Ok(())
     }
 
-    /// 一つの描画の全ての画素 `spots` (引く順、面の外も含む) を、ペンの線の種類で書く。終点は含まない (実機で測った規則)。
+    /// 一つの描画の画素 `drawn` (引く順に数えたもののうち描ける領域のもの) を、ペンの線の種類で書く。終点は含まない (実機で測った規則)。
     ///
     /// 灯る画素はペンの色、消える画素は背景が OPAQUE で CreatePen のペンのときだけ背景の色。DC の破線の位相は `phase` に
     /// 従って画素の数だけ進む。PS_NULL なら何も書かない。
@@ -160,8 +161,8 @@ impl Board<'_, '_> {
     /// # Errors
     ///
     /// 無い DC、決められない背景の色、読み書きできない帯。
-    pub fn stroke(&mut self, pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), Halt> {
-        let start = self.canvas.state_mut(self.dc).ok_or(broken("DC が無い"))?.pen.advance(phase, u32::clamped(spots.len()));
+    pub fn stroke(&mut self, pen: &PenDraw, phase: Phase, drawn: &Drawn) -> Result<(), Halt> {
+        let start = self.canvas.state_mut(self.dc).ok_or(broken("DC が無い"))?.pen.advance(phase, u32::clamped(drawn.count));
         if pen.null() {
             return Ok(());
         }
@@ -172,7 +173,7 @@ impl Board<'_, '_> {
         } else {
             None
         };
-        for (index, &spot) in spots.iter().enumerate() {
+        for &(index, spot) in &drawn.seen {
             let color = if lit_after(&pattern, start, index) {
                 if !pattern.is_empty() {
                     self.lit.insert(spot);

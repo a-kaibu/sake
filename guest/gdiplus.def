@@ -467,3 +467,14 @@ GdipGetClip@8
 GdipSetClipGraphics@12
 GdipSetClipHrgn@12
 GdipGetImageThumbnail@24
+GdipAddPathRectangles@12
+GdipAddPathRectanglesI@12
+GdipCreateBitmapFromGdiDib@12
+GdipImageGetFrameDimensionsCount@8
+GdipImageGetFrameDimensionsList@12
+GdipImageGetFrameCount@12
+GdipImageSelectActiveFrame@12
+GdipGetPropertyCount@8
+GdipGetPropertyIdList@12
+GdipGetPropertyItemSize@12
+GdipGetPropertyItem@16

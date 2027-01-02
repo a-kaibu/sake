@@ -138,7 +138,7 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, a
                         dropping.extend(flow::loosen(ctx, api, tap)?);
                     }
                 }
-                Object::EncodeFrame(_) | Object::Options | Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => {}
+                Object::EncodeFrame(_) | Object::Options(_) | Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) | Object::ColorContext(_) | Object::GuestClipper(_) | Object::GuestTurner(_) | Object::GuestDirect(_) | Object::GuestScaler(_) | Object::GuestDirectScaler(_) | Object::GuestBitmap(_) => {}
             }
         }
     }

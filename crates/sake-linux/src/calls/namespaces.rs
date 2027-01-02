@@ -7,6 +7,7 @@ use sake_guestmem::region::Region;
 use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::namespace::{self, Kind, Relation, Reply};
 use sake_linux_core::userns::places::Place;
+use sake_linux_core::pidns::{Named, View};
 
 use crate::calls::Service;
 use crate::calls::files::{failure, shown};
@@ -53,6 +54,24 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 0
             }
         })
+    }
+
+    /// 始めの名前空間の番号 `global` を、呼んだスレッドの名前空間の番号で戻す値。見えないものは 0。
+    pub(super) fn own_number(&self, global: u32) -> u64 {
+        self.disk.pids.view(self.number).shown(global).number().into()
+    }
+
+    /// 呼んだスレッドの名前空間の番号の見え方。
+    pub(super) fn pids(&self) -> View<'_> {
+        self.disk.pids.view(self.number)
+    }
+
+    /// ゲストの渡した、0 と負が番号でない意味を持つ番号の訳。
+    ///
+    /// # 契約
+    /// - 拒む: 呼んだスレッドの名前空間に無い番号なら ESRCH
+    pub(super) fn named(&self, number: u32) -> Result<u32, Failure> {
+        Ok(self.pids().global_or_special(Named::new(number)).ok_or(Errno::NoProcess)?)
     }
 
     /// `of` の持ち主 (利用者の名前空間なら親) の利用者の名前空間と、呼んだプロセスとの関わり。

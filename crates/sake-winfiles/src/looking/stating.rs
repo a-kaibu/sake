@@ -4,7 +4,7 @@
 mod tests;
 
 use sake_host::{HostPath, StorageError};
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -35,7 +35,7 @@ const TRUE: u32 = 1;
 const FALSE: u32 = 0;
 
 /// `GetFileAttributesEx` の共通の手順。
-fn attributes_ex(state: &mut dyn Stating, chars: Chars, (name, level, out): (Va, Number, Va)) -> Result<Answer, Halt> {
+fn attributes_ex(state: &mut dyn Stating, chars: Encoding, (name, level, out): (Va, Number, Va)) -> Result<Answer, Halt> {
     if level.0 != STANDARD {
         return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE));
     }
@@ -68,7 +68,7 @@ fn attributes_ex(state: &mut dyn Stating, chars: Chars, (name, level, out): (Va,
 /// # Errors
 /// [`look`] の拒むもの、記憶域の失敗、書けない構造。
 pub fn get_file_attributes_ex_a(state: &mut dyn Stating, args: (Va, Number, Va)) -> Result<Answer, Halt> {
-    attributes_ex(state, Chars::Ansi, args)
+    attributes_ex(state, Encoding::Ansi, args)
 }
 
 /// `GetFileAttributesExW(名前, 情報の水準, 構造)`。
@@ -79,5 +79,5 @@ pub fn get_file_attributes_ex_a(state: &mut dyn Stating, args: (Va, Number, Va))
 /// # Errors
 /// [`get_file_attributes_ex_a`] と同じ。
 pub fn get_file_attributes_ex_w(state: &mut dyn Stating, args: (Va, Number, Va)) -> Result<Answer, Halt> {
-    attributes_ex(state, Chars::Wide, args)
+    attributes_ex(state, Encoding::Wide, args)
 }

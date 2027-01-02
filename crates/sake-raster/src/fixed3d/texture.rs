@@ -13,6 +13,8 @@ mod address;
 mod key;
 mod filter;
 mod solid;
+mod single;
+pub(super) use self::single::Single;
 
 pub use self::address::Address;
 pub use self::filter::{Filter, FilterCodes};
@@ -116,8 +118,7 @@ impl Texture<'_> {
         let column = host_len(across.index(column, i32::from(level.width))?.unsigned_abs());
         let row = host_len(down.index(row, i32::from(level.height))?.unsigned_abs());
         let (side, bytes) = (self.format.side(), self.format.bytes());
-        let (left, x) = (column.checked_div(side)?, column.checked_rem(side)?);
-        let (top, y) = (row.checked_div(side)?, row.checked_rem(side)?);
+        let ((left, x), (top, y)) = (self.format.split(column), self.format.split(row));
         let start = top.checked_mul(level.pitch)?.checked_add(left.checked_mul(bytes)?)?;
         let at = u32::try_from(y.checked_mul(side)?.checked_add(x)?).ok()?;
         Some((level.texels.get(start..start.checked_add(bytes)?)?, at))

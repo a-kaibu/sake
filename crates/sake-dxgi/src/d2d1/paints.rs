@@ -9,7 +9,7 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_vector::figure::{Figure, Outline};
 use sake_vector::image::Image;
 use sake_vector::real::Real;
-use sake_vector::paint::{Canvas, Placed};
+use sake_vector::paint::{Canvas, Placed, Tint};
 use sake_vector::queue::Step;
 use sake_vector::stroke::Stroke;
 
@@ -18,6 +18,7 @@ use super::cases::D2d1Case;
 use super::object::{Body, Object, Thing, owned};
 use sake_d2d1_core::effects::Effect;
 use sake_d2d1_core::interfaces::Face;
+use sake_winapi::args::ComObject;
 use super::path::Path;
 
 /// 番地 `at` の図形か線の書式。
@@ -36,8 +37,8 @@ impl Painting for D2d1 {
         }
     }
 
-    fn surfaced(&mut self, this: u32, bitmap: u32) -> Result<bool, D2d1Case> {
-        super::surface::readable(self, this, bitmap)
+    fn surfaced(&mut self, this: ComObject, bitmap: u32) -> Result<bool, D2d1Case> {
+        super::surface::readable(self, this.0, bitmap)
     }
 
     fn forget(&mut self) {
@@ -110,6 +111,15 @@ impl Painting for D2d1 {
             Thing::Solid(solid) => Ok(blend::solid(solid.color, solid.look.opacity)),
             Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => {
                 Err(D2d1Case::UnmeasuredList)
+            }
+        }
+    }
+
+    fn tint(&self, brush: u32) -> Result<Tint, D2d1Case> {
+        match owned(self, brush)?.1 {
+            Thing::Solid(solid) => Ok(Tint { color: solid.color, opacity: solid.look.opacity }),
+            Thing::Target(_) | Thing::Bitmap(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) | Thing::List(_) | Thing::Effect(_) => {
+                Err(D2d1Case::UnmeasuredMask)
             }
         }
     }

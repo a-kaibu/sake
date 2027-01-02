@@ -1,6 +1,6 @@
 //! 構造体の命令 (`mciSendCommandA`・`W`)。装置は WAVE と動画。
 
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::{DeviceNumber, MessageNumber};
 use sake_winapi::portable::{MciParamsAt, SizeT};
@@ -29,7 +29,7 @@ const MPEGVIDEO: &str = "mpegvideo";
 type Args = (DeviceNumber, MessageNumber, SizeT, MciParamsAt);
 
 /// 構造体の命令を始める。
-fn send(desk: &mut Desk<'_>, chars: Chars, (id, message, flags, param): Args) -> Move {
+fn send(desk: &mut Desk<'_>, chars: Encoding, (id, message, flags, param): Args) -> Move {
     // fdwCommand は番地の幅。定義された旗はどれも下の 32 ビットにある。
     let flags = u32::try_from(flags.0).map_err(|_| refused(MciCase::UnmeasuredMciFlags))?;
     let params = Params { width: param.width(), at: sake_winapi::guest::Va::new(param.at().get()) };
@@ -62,7 +62,7 @@ fn wave_message(desk: &mut Desk<'_>, params: Params, id: u32, message: Message) 
 }
 
 /// MCI_OPEN の構造体を読んで装置を開き始める。
-fn open(desk: &mut Desk<'_>, chars: Chars, (id, flags): (u32, u32), params: Params) -> Move {
+fn open(desk: &mut Desk<'_>, chars: Encoding, (id, flags): (u32, u32), params: Params) -> Move {
     let plain = without_wait(flags);
     if id != 0 || plain & OPEN_ELEMENT == 0 || plain & !(OPEN_ELEMENT | OPEN_ALIAS | OPEN_TYPE | OPEN_TYPE_ID) != 0 {
         return Err(refused(MciCase::UnmeasuredMciFlags));
@@ -80,7 +80,7 @@ fn open(desk: &mut Desk<'_>, chars: Chars, (id, flags): (u32, u32), params: Para
 /// 装置の種類の名前が分かった。
 pub(super) fn kind_known(call: OpenCall, kind: Option<String>) -> Move {
     if kind.as_deref().is_some_and(|kind| kind.eq_ignore_ascii_case(MPEGVIDEO)) {
-        return if call.chars == Chars::Ansi && call.flags == OPEN_ELEMENT | OPEN_TYPE {
+        return if call.chars == Encoding::Ansi && call.flags == OPEN_ELEMENT | OPEN_TYPE {
             Ok(Step::Ask(MciAsk::MoviePath(call.element), Next::MovieNamed { answer: call.answer }))
         } else {
             Err(refused(MciCase::WideMovieCommand))
@@ -138,10 +138,10 @@ macro_rules! send_command {
 send_command!(
     /// `mciSendCommandA`。
     SendCommandA,
-    Chars::Ansi
+    Encoding::Ansi
 );
 send_command!(
     /// `mciSendCommandW`。
     SendCommandW,
-    Chars::Wide
+    Encoding::Wide
 );

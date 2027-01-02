@@ -7,6 +7,7 @@ use sake_winapi::error::WinError;
 use sake_winapi::guest::Guest;
 use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Answer, Ask, Halt, Step};
+use sake_winapi::word::Word;
 
 use crate::answering::{Stop, foreign, settled};
 use crate::cases::WindowscodecsCase;
@@ -17,7 +18,7 @@ use sake_winapi::guest::Va;
 use crate::refusal::Refusal;
 use crate::source::Objects;
 
-use super::{Container, Encoding};
+use super::{Container, Encoding, bag};
 use super::sourcing::Job;
 
 /// 初めて使うときにだけ最後のエラーを変えるもの。
@@ -31,6 +32,8 @@ pub enum Notice {
     Format,
     /// PNG の行を書き始めた。
     Rows,
+    /// 絵の設定を読んだ。
+    Option,
 }
 
 /// これまでに一度は使ったもの。
@@ -40,20 +43,22 @@ pub struct Noticed {
     frame: bool,
     format: bool,
     rows: bool,
+    option: bool,
 }
 
 impl Noticed {
     /// `notice` を初めて使うときに最後のエラーにする値。`listed` は部品の表を全て読んだか。
     ///
     /// # 契約
-    /// - 後: 二度目からは `None`。エンコーダーと形式は、全てを読んだ後なら初めてでも `None`。絵は 0xCB。PNG の行は、全てを読んだ後でも初めてなら 0
-    ///   @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_first_use_changes_the_error)
+    /// - 後: 二度目からは `None`。エンコーダーと形式は、全てを読んだ後なら初めてでも `None`。絵は 0xCB。PNG の行と絵の設定の読み取りは、全てを読んだ後でも初めてなら 0
+    ///   @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake::guests wicencbag::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::calls::tests::only_the_first_use_changes_the_error)
     pub fn first(&mut self, notice: Notice, listed: bool) -> Option<WinError> {
         let (seen, value) = match notice {
             Notice::Encoder => (&mut self.encoder, (!listed).then_some(WinError::code::<0>())),
             Notice::Frame => (&mut self.frame, Some(WinError::code::<0xCB>())),
             Notice::Format => (&mut self.format, (!listed).then_some(WinError::code::<0>())),
             Notice::Rows => (&mut self.rows, Some(WinError::code::<0>())),
+            Notice::Option => (&mut self.option, Some(WinError::code::<0>())),
         };
         if core::mem::replace(seen, true) { None } else { value }
     }
@@ -73,6 +78,8 @@ pub enum Wanted {
         /// 設定の入れ物も作るか。
         bag: bool,
     },
+    /// CoTaskMemAlloc の `0` バイトのブロック。
+    Block(u32),
     /// WIC の源 `source` の矩形の画素を、詰めた行で読む。
     Row {
         /// 源。
@@ -92,6 +99,13 @@ pub enum Wanted {
         /// 書くバイト。
         bytes: Vec<u8>,
     },
+    /// JPEG の書き手が、今の位置へ `bytes` の全てを書く。失敗は [`Supplied::Lost`] で知らせる。
+    Offer {
+        /// 書き先。
+        tap: Tap,
+        /// 書くバイト。
+        bytes: Vec<u8>,
+    },
     /// `header` が空でなければ今の位置へ書き、位置を `at` にして `bytes` を書く。
     Emit {
         /// 書き先。
@@ -105,11 +119,13 @@ pub enum Wanted {
     },
 }
 
-/// [`Wanted`] の済み方。失敗は殻がそのまま答える。
+/// [`Wanted`] の済み方。[`Wanted::Offer`] のほかの失敗は殻がそのまま答える。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Supplied {
     /// 済んだ。
     Done,
+    /// [`Wanted::Offer`] のバイトを流れが受け取らなかった。
+    Lost,
     /// 作った物のポインタ。
     Made(u32),
     /// 作った絵と、作ったなら入れ物のポインタ。
@@ -123,6 +139,8 @@ pub enum Supplied {
     Attached(Tap),
     /// 読んだ行。
     Row(Vec<u8>),
+    /// 取ったブロック。
+    Block(Option<u32>),
 }
 
 impl Ask for Wanted {
@@ -169,6 +187,10 @@ pub enum Next {
         /// 置き場。
         pixels: Va,
     },
+    /// 性質の名前のブロックを取った。
+    Filling(bag::Filling),
+    /// 絵の設定を読むことを知らせた。
+    Reading(bag::Reading),
     /// WriteSource の見出しを書いた。
     Headed(Job),
     /// WriteSource の行を読んだ。
@@ -192,6 +214,8 @@ pub struct State<'a> {
     pub objects: &'a mut Objects,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
+    /// ゲストの幅。
+    pub word: Word,
 }
 
 impl State<'_> {

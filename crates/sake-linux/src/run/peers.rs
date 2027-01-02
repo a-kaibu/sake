@@ -3,6 +3,8 @@
 use sake_linux_core::userns::places::Asker;
 use sake_linux_core::userns::table::Users;
 
+mod memory_file;
+
 use crate::calls::PeerMemory;
 use crate::end::{Case, End};
 use crate::errno::Errno;

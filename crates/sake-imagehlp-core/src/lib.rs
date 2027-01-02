@@ -8,11 +8,15 @@ extern crate flux_core;
 
 pub mod calls;
 pub mod cases;
+pub mod addresses;
 pub mod cert;
 pub mod checksum;
 pub mod digest;
 mod header;
+pub mod image;
 pub mod nt_header;
+pub mod pdb;
 mod opened;
+pub mod symbols;
 pub mod tree;
 pub mod undname;

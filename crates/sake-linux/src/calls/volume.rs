@@ -14,7 +14,7 @@ use crate::input::Input;
 use crate::mman::Failure;
 
 /// ファイルの層の所を、Linux の所にする。
-pub(super) const fn mount(mounted: Mounted) -> Mount {
+pub(crate) const fn mount(mounted: Mounted) -> Mount {
     match mounted {
         Mounted::Root => Mount::Root,
         Mounted::Processes => Mount::Processes,

@@ -1,16 +1,42 @@
 //! 作っている途中の絵と、その段階。
 
 use sake_image::Size;
-use sake_image::png_write::Writer;
+use sake_image::{jpeg_write, png_write};
 use sake_save::Save;
 
 use crate::refusal::Refusal;
 
-use super::Chosen;
+use super::{Chosen, Pixel};
+use super::options::Settings;
+
+/// 行を受け取りながらファイルにする書き手。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub enum Coder {
+    /// PNG の書き手。
+    Png(Box<png_write::Writer>),
+    /// JPEG の書き手。
+    Jpeg(Box<jpeg_write::Writer>),
+}
+
+impl Coder {
+    /// 残りのバイト。行が足りなければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 書き手の残りのファイル @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake::guests wicencjpg::the_default_host_matches_windows)
+    #[must_use]
+    pub fn finish(self) -> Option<Vec<u8>> {
+        match self {
+            Coder::Png(writer) => writer.finish(),
+            Coder::Jpeg(writer) => writer.finish(),
+        }
+    }
+}
 
 /// 作っている途中の絵。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Draft {
+    /// Initialize で読み取った設定。
+    pub settings: Settings,
     /// SetSize の大きさ。
     pub size: Option<Size>,
     /// SetPixelFormat で決まった画素の形式。
@@ -21,8 +47,8 @@ pub struct Draft {
     pub colors: Vec<u32>,
     /// 書いた行の数。
     pub written: u32,
-    /// 書き始めた PNG。
-    pub writer: Option<Box<Writer>>,
+    /// 書き始めたファイル。
+    pub writer: Option<Coder>,
     /// 行の書き出しに失敗したか。
     pub failed: bool,
 }
@@ -35,11 +61,23 @@ pub enum Stage {
     Blank,
     /// 大きさや画素を受け取る。
     Open(Draft),
-    /// Commit の後。PNG は、エンコーダーの Commit で終える書きかけを持つ。
-    Done(Option<Box<Writer>>),
+    /// Commit の後。PNG と JPEG は、エンコーダーの Commit で終える書きかけを持つ。
+    Done(Option<Coder>),
 }
 
 impl Stage {
+    /// Initialize の前か。
+    ///
+    /// # Errors
+    ///
+    /// Initialize した後は WRONGSTATE。
+    ///
+    /// # 契約
+    /// - 後: Initialize の前なら `Ok` @test(calls_are_refused_out_of_order)
+    pub const fn blank(&self) -> Result<(), Refusal> {
+        if matches!(self, Stage::Blank) { Ok(()) } else { Err(Refusal::WrongState) }
+    }
+
     /// Initialize。
     ///
     /// # Errors
@@ -48,11 +86,9 @@ impl Stage {
     ///
     /// # 契約
     /// - 後: 空の絵を受け取り始める @test(calls_are_refused_out_of_order)
-    pub fn open(&mut self) -> Result<(), Refusal> {
-        if !matches!(self, Stage::Blank) {
-            return Err(Refusal::WrongState);
-        }
-        *self = Stage::Open(Draft::default());
+    pub fn open(&mut self, settings: Settings) -> Result<(), Refusal> {
+        self.blank()?;
+        *self = Stage::Open(Draft { settings, ..Draft::default() });
         Ok(())
     }
 
@@ -91,6 +127,24 @@ impl Stage {
 }
 
 impl Draft {
+    /// V5 の見出しを頼んだ 32bppBGRA の BMP か。
+    ///
+    /// # 契約
+    /// - 後: 設定と形式の両方がそろう時だけ真 @test(only_a_bgra_bitmap_widens_its_header)
+    #[must_use]
+    pub const fn widened(&self) -> bool {
+        self.settings.v5 && matches!(self.pixel, Some(Chosen::Bmp(Pixel::Bgra32)))
+    }
+
+    /// 次の行が、PNG の書き始めか。書き始めは最後のエラーを変える。
+    ///
+    /// # 契約
+    /// - 後: 書き手の無い PNG だけ真 @test(only_a_new_png_announces_its_rows)
+    #[must_use]
+    pub const fn announces(&self) -> bool {
+        matches!((self.pixel, &self.writer), (Some(Chosen::Png(_)), None))
+    }
+
     /// 一行も書いていない絵。
     ///
     /// # Errors

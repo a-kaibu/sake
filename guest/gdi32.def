@@ -293,3 +293,10 @@ DeleteMetaFile@4
 GetEnhMetaFileBits@12
 GetEnhMetaFileHeader@12
 GetMetaFileBitsEx@12
+SetEnhMetaFileBits@8
+GetEnhMetaFileDescriptionA@12
+GetEnhMetaFileDescriptionW@12
+GetEnhMetaFilePaletteEntries@12
+CopyEnhMetaFileA@8
+CopyEnhMetaFileW@8
+CopyMetaFileW@8

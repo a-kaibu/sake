@@ -1,6 +1,7 @@
 //! 左ボタンで押している間の輪: 矢印と溝は押した形で知らせを送り、つまみは動かした位置を知らせる
 //! (Windows 実機 guest/scrollmsg.golden)。
 
+use sake_user32_core::dispatching::WM_SYSTIMER;
 use kome::{Instant, ThreadId};
 use sake::end::End;
 use sake::win::Reply;
@@ -34,8 +35,6 @@ const WM_MOUSEMOVE: u32 = 0x0200;
 const WM_LBUTTONUP: u32 = 0x0202;
 /// WS_TABSTOP。
 const WS_TABSTOP: u32 = 0x0001_0000;
-/// WM_SYSTIMER。
-const WM_SYSTIMER: u32 = 0x0118;
 /// 繰り返しの WM_SYSTIMER の wParam。
 const REPEAT_ID: u64 = 0xFFFE;
 

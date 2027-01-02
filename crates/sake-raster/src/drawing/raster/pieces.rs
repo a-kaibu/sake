@@ -8,6 +8,7 @@
 //!   求め、残りを一度だけ丸めて補間する。端までの隔たりも同じように補間し、点の位置は最後に範囲の中へ収める。
 //! - 切る多角形は同じ頂点から始め、切ってできた多角形の初めの点から扇に分ける。扇の要が平面の元になる。
 
+use sake_save::Save;
 use std::num::NonZeroU16;
 
 use sake_num::{Absent, OrAbsent as _};
@@ -75,7 +76,7 @@ impl Piece {
 }
 
 /// 描く範囲の、横か縦の一方。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Axis {
     /// 長さ。
     len: f32,

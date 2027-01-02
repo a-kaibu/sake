@@ -1700,6 +1700,8 @@ enum { CALL_READ_LINK = 85, CALL_STATX = 383 };
 #include "processone.h"
 #include "processfiles.h"
 #include "systemlistings.h"
+#include "descriptorinfo.h"
+#include "lockslisting.h"
 
 int start(word *stack) {
     drop_vdso(stack);
@@ -1734,6 +1736,8 @@ int start(word *stack) {
     else if (same(scene, "threads")) threads();
     else if (same(scene, "process_files")) process_files();
     else if (same(scene, "listings")) system_listings();
+    else if (same(scene, "descriptor_info")) descriptor_details();
+    else if (same(scene, "lock_listing")) lock_listing();
     else if (same(scene, "thread_signals")) thread_signals();
     else if (same(scene, "thread_ends")) thread_ends();
     else if (same(scene, "thread_executed")) thread_executed();

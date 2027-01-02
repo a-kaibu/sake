@@ -1,5 +1,6 @@
 //! どの引数でも成り立つ性質の試験。
 
+use sake_geom::Size;
 use sake_winapi::encoding::Encoding;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use sake_ordered::BTreeMap;
@@ -22,19 +23,19 @@ proptest! {
     #[test]
     fn listed_modes_by_program_width(index in 0u32..64, wide in any::<bool>()) {
         let listed = if wide { 13 } else { 39 };
-        let screens = Screens { now: (1, 2), home: (3, 4) };
+        let screens = Screens { now: Size { width: 1, height: 2 }, home: Size { width: 3, height: 4 } };
         let found = setting(index, screens, wide);
         prop_assert_eq!(found.is_some(), index < listed);
         prop_assert!(found.is_none_or(|found| found.kind == Kind::Listed && found.bits >= 8));
-        prop_assert_eq!(setting(CURRENT, screens, wide).map(|found| found.size), Some((1, 2)));
-        prop_assert_eq!(setting(REGISTRY, screens, wide).map(|found| found.size), Some((3, 4)));
+        prop_assert_eq!(setting(CURRENT, screens, wide).map(|found| found.size), Some(Size { width: 1, height: 2 }));
+        prop_assert_eq!(setting(REGISTRY, screens, wide).map(|found| found.size), Some(Size { width: 3, height: 4 }));
         prop_assert_eq!(setting(BARE, screens, wide).map(|found| found.bits), Some(0));
     }
 
     #[test]
     fn pieces_stay_inside(picked in 0u8..3, wide in any::<bool>(), len in 0u32..300) {
         let text = if wide { Encoding::Wide } else { Encoding::Ansi };
-        let setting = Setting { kind: kind(picked), bits: 32, size: (640, 480) };
+        let setting = Setting { kind: kind(picked), bits: 32, size: Size { width: 640, height: 480 } };
         let mut end = 0;
         for (at, bytes) in pieces(setting, text, len) {
             prop_assert!(at >= end && !bytes.is_empty());
@@ -53,7 +54,7 @@ proptest! {
             memory.insert(at, byte);
         }
         let before = memory.clone();
-        let view = View { screens: Screens { now: (1024, 768), home: (1024, 768) }, wide_program: false, guest: Guest::sole(&mut memory) };
+        let view = View { screens: Screens { now: Size { width: 1024, height: 768 }, home: Size { width: 1024, height: 768 } }, wide_program: false, guest: Guest::sole(&mut memory) };
         let (device, devmode) = (Va::new(0), Va::new(AT));
         let answer = match which {
             0 => enum_display_settings_a(view, (device, Index(index), devmode)),

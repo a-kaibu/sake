@@ -122,3 +122,15 @@ proptest! {
         prop_assert_eq!(answer.error.is_none(), room >= need);
     }
 }
+
+proptest! {
+    /// NULL の名前は地域の名前でなく、空の名前はそう (不変の地域)。
+    #[test]
+    fn only_a_null_or_bad_name_is_invalid(page in code_pages()) {
+        let mut world = World::new(page);
+        prop_assert_eq!(world.call(|state| crate::locale::calls::named::is_valid_locale_name(state, (Va::new(0),))).unwrap().value, 0);
+        world.memory.insert(0x1000, 0);
+        world.memory.insert(0x1001, 0);
+        prop_assert_eq!(world.call(|state| crate::locale::calls::named::is_valid_locale_name(state, (Va::new(0x1000),))).unwrap().value, 1);
+    }
+}

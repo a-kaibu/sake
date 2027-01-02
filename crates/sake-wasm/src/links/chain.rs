@@ -82,7 +82,7 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     /// - 後: 先頭が `start` のつないだブロックの命令 (欄を後のブロックに取られても残る) @test(a_chained_store_into_another_linked_block_unlinks_it)
     #[must_use]
     pub fn running(&self, start: A) -> Option<Running<A, P>> {
-        self.running.get(&start).copied()
+        self.running.get(&start).cloned()
     }
 
     /// 欄 `slot` をいま持つブロックの先頭。
@@ -182,12 +182,12 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
             contention.note(&mut self.touched, slot >> 1);
             contention.flags = (contention.flags & !OLDER) | u8::from(slot & 1 == 0);
         }
-        self.running.insert(start, running);
         for mapping in running.watch.mappings() {
             if let Err(at) = self.pages.binary_search(&mapping) {
                 self.pages.insert(at, mapping);
             }
         }
+        self.running.insert(start, running);
     }
 
     /// 実行の終わりに、つなぎが頼るものの印を封じる (印を持たないメモリでは封じない)。

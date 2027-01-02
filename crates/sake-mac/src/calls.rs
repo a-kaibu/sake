@@ -66,6 +66,7 @@ mod stdio;
 pub(crate) use stdio::{Launch, images::Loaded};
 mod stop;
 mod xmm;
+mod resources;
 mod vectors;
 pub use stdio::{Libc, Local, Spawned};
 pub use outcome::Outcome;
@@ -220,7 +221,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             // getpid(2)・getppid(2)・getuid(2)・geteuid(2)・getgid(2)・getegid(2)
             20 => Ok((self.files.process().0.into(), 0)),
             39 => Ok((self.libc.kin.parent.absent(Absent::Omitted, PARENT).into(), 0)),
-            23 | 80 | 82 | 181 => self.switch(number, low32(a), low32(b)),
+            23 | 80 | 82 | 151 | 181 | 310 => self.switch(number, low32(a), low32(b)),
             24 | 25 => Ok((self.files.identity().user.into(), 0)),
             43 | 47 => Ok((self.files.identity().group.into(), 0)),
             33 => self.named(a, |files, path| files.may(path, mode(b) & 7)),
@@ -249,7 +250,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             60 => Ok((self.files.umask(mode(a)).into(), 0)),
             65 => Ok(self.memory.sync(sake_geom::Span { start: a, len: b }, low32(c)).map(|()| DONE)?),
-            73 => Ok(self.memory.unmap(sake_geom::Span { start: a, len: b }).map(|()| DONE)?),
+            73 => self.unmapped(sake_geom::Span { start: a, len: b }),
+            117 => self.resources(int(a), b),
             74 => Ok(self.memory.protect(sake_geom::Span { start: a, len: b }, low32(c)).map(|()| DONE)?),
             90 => Ok(self.files.duplicate_to(int(a), sake_files::Onto(int(b))).map(|()| signed(int(b).into()))?),
             92 => self.fcntl(int(a), int(b), c),

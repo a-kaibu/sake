@@ -91,6 +91,16 @@ pub enum Call {
         /// 引く数。
         y: f64,
     },
+    /// `floor(x)`
+    Floor {
+        /// 下へ丸める数。
+        x: f64,
+    },
+    /// `trunc(x)`
+    Trunc {
+        /// 0 の方へ丸める数。
+        x: f64,
+    },
     /// `logb(x)`
     Logb {
         /// 指数を取る数。
@@ -233,6 +243,8 @@ pub fn evaluate(call: Call) -> Answer {
         Call::Nextafter { x, y } => or_nan(&[x, y], libm::nextafter(x, y)),
         Call::Nexttoward { x, toward } => nexttoward(x, toward),
         Call::Fdim { x, y } => or_nan(&[x, y], if x.partial_cmp(&y) == Some(Ordering::Greater) { x - y } else { 0.0 }),
+        Call::Floor { x } => or_nan(&[x], libm::floor(x)),
+        Call::Trunc { x } => or_nan(&[x], libm::trunc(x)),
         Call::Logb { x } => {
             if x.is_nan() {
                 x

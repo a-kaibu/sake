@@ -147,27 +147,65 @@ pub enum Ready {
     At(Instant),
 }
 
-/// 互換層が写して、まだホストへ知らせていない画素の数。
+/// 互換層がする、実行した命令の数に現れない仕事。写した画素はホストの仮想の時刻を進め、画素と呼び出しは時刻を
+/// 読む間隔に数える。
 #[derive(Debug, Default, Save)]
-pub struct Drawn(u64);
+pub struct Uncounted {
+    /// まだホストへ知らせていない画素の数。
+    unreported: u64,
+    /// 時刻を最後に進めてからの仕事。画素一つと命令一つを 1 と数える。
+    untimed: u64,
+}
 
-impl Drawn {
-    /// 画素 `pixels` 個を足す (u64 の上限で止まる)。
+/// 時刻をホストから読んで進める間隔 (命令の数)。
+const CLOCK_STEPS: u64 = 1 << 16;
+
+/// 互換層への呼び出し一回を、時刻を読む間隔の上では何命令と数えるか。呼び出しの中の仕事 (ファイルの読み書き・変換・描画) は
+/// 命令の数に現れないので、呼び出しを数えないと、呼び出しを繰り返す間は時刻が止まって見える。170 回ほどに一度読む。
+const CALL_STEPS: u64 = 384;
+
+impl Uncounted {
+    /// `pixels` 画素を写した。
     ///
     /// # 契約
-    /// - 後: 次の [`Drawn::with`] の画素の数が `pixels` だけ増える @test(drawn_pixels_are_reported_once)
+    /// - 後: 次の [`Uncounted::with`] の画素の数が `pixels` だけ増える @test(drawn_pixels_are_reported_once)
     #[flux_rs::spec(fn(&mut Self, u64))]
-    pub const fn add(&mut self, pixels: u64) {
-        self.0 = self.0.saturating_add(pixels);
+    pub const fn drew(&mut self, pixels: u64) {
+        self.unreported = self.unreported.saturating_add(pixels);
+        self.untimed = self.untimed.saturating_add(pixels);
     }
 
-    /// 命令 `steps` 個と、溜めた画素の仕事。溜めた数は 0 に戻る。
+    /// ゲストが互換層を一度呼んだ。
+    #[flux_rs::spec(fn(&mut Self))]
+    pub const fn called(&mut self) {
+        self.untimed = self.untimed.saturating_add(CALL_STEPS);
+    }
+
+    /// 前に時刻を進めてから `ran` 命令を実行した今、時刻をもう一度読む時か。
     ///
     /// # 契約
-    /// - 後: 溜めた画素は一度だけ知らせる @test(drawn_pixels_are_reported_once)
+    /// - 後: 命令の数・写した画素の数・呼び出しの数 × [`CALL_STEPS`] の和が [`CLOCK_STEPS`] 以上 @test(time_is_due_by_the_sum_of_all_work)
+    #[must_use]
+    pub const fn is_due(&self, ran: u64) -> bool {
+        ran.saturating_add(self.untimed) >= CLOCK_STEPS
+    }
+
+    /// 時刻を進めた。
+    ///
+    /// # 契約
+    /// - 後: それまでの仕事は次の [`Uncounted::is_due`] に数えない。まだホストへ知らせていない画素は変えない @test(time_is_due_by_the_sum_of_all_work)
+    #[flux_rs::spec(fn(&mut Self))]
+    pub const fn timed(&mut self) {
+        self.untimed = 0;
+    }
+
+    /// `steps` 命令を実行した後に知らせる仕事。画素の数は知らせた分を 0 に戻す。
+    ///
+    /// # 契約
+    /// - 後: 前に知らせてから足した画素の数を持ち、自分の知らせていない数は 0 になる @test(drawn_pixels_are_reported_once)
     #[flux_rs::spec(fn(&mut Self, u64) -> Work)]
     pub const fn with(&mut self, steps: u64) -> Work {
-        Work { steps, pixels: core::mem::replace(&mut self.0, 0) }
+        Work { steps, pixels: core::mem::replace(&mut self.unreported, 0) }
     }
 }
 

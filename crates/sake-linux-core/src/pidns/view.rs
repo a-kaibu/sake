@@ -55,6 +55,12 @@ impl View<'_> {
         }
     }
 
+    /// 0 と負が番号でない意味を持つ引数の訳。正は [`View::global`]、他はそのまま。
+    #[must_use]
+    pub fn global_or_special(self, named @ Named(local): Named) -> Option<u32> {
+        if local.cast_signed() <= 0 { Some(local) } else { self.global(named) }
+    }
+
     /// `global` のスレッドが見えるか。
     #[must_use]
     pub fn sees(self, global: u32) -> bool {

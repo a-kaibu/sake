@@ -5,7 +5,7 @@
 //!   下の行の位置へ書く。
 //! - 書くのに失敗した呼び出しは、何も書かなかったことになる。
 
-use sake_image::{Size, png_write};
+use sake_image::{Size, jpeg_write, png_write};
 use sake_winapi::args::{ComObject, DataLength};
 use sake_winapi::guest::Va;
 use sake_winapi::portable::DoubleBits;
@@ -17,6 +17,7 @@ use crate::object::Object;
 use crate::refusal::Refusal;
 
 use super::bmp;
+use super::options::Settings;
 use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched, only_null, unmeasured};
 use super::{Chosen, Container, Draft, Encoding, Stage};
 
@@ -46,26 +47,41 @@ impl State<'_> {
     }
 }
 
-/// IWICBitmapFrameEncode::Initialize。設定の入れ物は、受け取るだけで読まない。
+/// IWICBitmapFrameEncode::Initialize。設定の入れ物の値は、ここで読み取る。
 ///
 /// # 契約
-/// - 拒む: 絵でない物は `NotWicObject` で止まる
-/// - 後: [`Stage::open`] の答え @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
-pub fn initialize(mut state: State<'_>, (this, _options): (ComObject, ComObject)) -> Result<Answer, Halt> {
-    state.staged(this.0, |stage| Ok(stage.open()?))
+/// - 拒む: 絵でない物と、設定の入れ物でないポインタは `NotWicObject` で止まる
+/// - 後: 二度目は WRONGSTATE、違う形式のエンコーダーの入れ物は E_INVALIDARG、ほかは [`Bag::settings`] の答え。NULL は既定の
+///   設定 @test(sake::guests wicencbag::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+pub fn initialize(mut state: State<'_>, (this, options): (ComObject, ComObject)) -> Result<Answer, Halt> {
+    let (_, encoding) = state.owner(this.0)?;
+    let container = encoding.container;
+    if let Err(refusal) = encoding.stage().and_then(|stage| stage.blank()) {
+        return settled(Err(Stop::Refused(refusal)));
+    }
+    let settings = if options.0 == 0 {
+        Ok(Settings::default())
+    } else {
+        let Some(Object::Options(bag)) = state.objects.kind_ref(options.0) else { return Err(foreign()) };
+        if bag.container == container { bag.settings()? } else { Err(Refusal::InvalidArgument) }
+    };
+    match settings {
+        Ok(settings) => state.staged(this.0, |stage| Ok(stage.open(settings)?)),
+        Err(refusal) => settled(Err(Stop::Refused(refusal))),
+    }
 }
 
 /// IWICBitmapFrameEncode::SetSize。
 ///
 /// # 契約
 /// - 拒む: 絵でない物は `NotWicObject` で止まる
-/// - 後: 書いた後は WRONGSTATE、0 の辺は E_INVALIDARG、PNG の 65535 を超える辺は IMAGESIZEOUTOFRANGE。ほかは大きさを覚える @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+/// - 後: 書いた後は WRONGSTATE、0 の辺は E_INVALIDARG、PNG の 65535、JPEG の 65500 を超える辺は IMAGESIZEOUTOFRANGE。ほかは大きさを覚える @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
 pub fn set_size(mut state: State<'_>, (this, width, height): (ComObject, DataLength, DataLength)) -> Result<Answer, Halt> {
     let container = state.owner(this.0)?.1.container;
     state.staged(this.0, |stage| {
         let draft = stage.draft()?.unwritten()?;
         given(width.0.min(height.0))?;
-        if container == Container::Png && width.0.max(height.0) > u32::from(u16::MAX) {
+        if width.0.max(height.0) > container.largest_side() {
             return Err(Refusal::ImageSizeOutOfRange.into());
         }
         draft.size = Some(Size { width: width.0, height: height.0 });
@@ -77,17 +93,18 @@ pub fn set_size(mut state: State<'_>, (this, width, height): (ComObject, DataLen
 ///
 /// # 契約
 /// - 拒む: 絵でない物は `NotWicObject` で止まる
-/// - 後: 書いた後は WRONGSTATE、入れ物の 1 メートルの画素数にできない値があれば E_INVALIDARG。ほかは 1 メートルの画素数を覚える @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
+/// - 後: 書いた後は WRONGSTATE、入れ物の解像度にできない値があれば E_INVALIDARG。ほかは BMP と PNG は 1 メートル、JPEG は 1 インチの画素数を覚える @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
 pub fn set_resolution(mut state: State<'_>, (this, x, y): (ComObject, DoubleBits, DoubleBits)) -> Result<Answer, Halt> {
     let [x, y] = [x, y].map(|bits| f64::from_bits(bits.0));
     let container = state.owner(this.0)?.1.container;
-    // 非数の解像度は、PNG の書き手の答えを測っていない。
-    if container == Container::Png && (x.is_nan() || y.is_nan()) {
+    // 非数の解像度は、PNG と JPEG の書き手の答えを測っていない。
+    if container != Container::Bmp && (x.is_nan() || y.is_nan()) {
         return Err(unmeasured());
     }
     let [x, y] = [x, y].map(|per_inch| match container {
         Container::Bmp => bmp::per_metre(per_inch),
         Container::Png => png_write::per_metre(per_inch),
+        Container::Jpeg => jpeg_write::density(per_inch).map(u32::from),
     });
     state.staged(this.0, |stage| {
         let draft = stage.draft()?.unwritten()?;
@@ -148,8 +165,8 @@ pub fn set_thumbnail(mut state: State<'_>, (this, source): (ComObject, ComObject
 /// - 後: Initialize の前は NOTINITIALIZED、後は UNSUPPORTEDOPERATION。出力先は変えない @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::frame::tests::a_frame_takes_its_size_and_palette)
 pub fn get_metadata_query_writer(mut state: State<'_>, (this, _out): (ComObject, Va)) -> Result<Answer, Halt> {
     let (_, encoding) = state.owner(this.0)?;
-    // PNG は書き手を返す (測っていない)。
-    if encoding.container == Container::Png && encoding.stage().is_ok_and(|stage| stage.draft().is_ok()) {
+    // PNG と JPEG は書き手を返す (測っていない)。
+    if encoding.container != Container::Bmp && encoding.stage().is_ok_and(|stage| stage.draft().is_ok()) {
         return Err(Halt::Refused(WindowscodecsCase::UnmeasuredEncoder.into()));
     }
     state.staged(this.0, |stage| {

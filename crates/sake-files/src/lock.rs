@@ -6,11 +6,14 @@ use sake_ordered::BTreeMap;
 use crate::table::Target;
 use crate::tree::NodeId;
 
+mod listing;
 pub(crate) mod record;
 mod table;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use self::listing::{Blocked, Holder, Noted, WHOLE};
+pub use self::listing::{ListedLock, LockKind, Waiter};
 pub use self::record::{Extent, Found};
 pub use self::table::{RecordOwner, Taken, Wanted};
 pub(crate) use self::record::Records;
@@ -79,6 +82,16 @@ impl Locks {
         }
         self.0.insert((file, holder), wanted);
         true
+    }
+
+    /// `holder` が `file` に `wanted` を持とうとするとき、ぶつかる初めの持ち主。
+    pub(crate) fn against(&self, file: Locked, holder: u64, wanted: Lock) -> Option<u64> {
+        self.0.range((file, 0)..=(file, u64::MAX)).find(|(key, held)| key.1 != holder && (wanted == Lock::Exclusive || **held == Lock::Exclusive)).map(|(key, _)| key.1)
+    }
+
+    /// 持たれている鍵の、付く先と持ち主と種類。
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (Locked, u64, Lock)> + '_ {
+        self.0.iter().map(|(&(file, holder), &lock)| (file, holder, lock))
     }
 
     /// 無くなった開いたもの `holder` の鍵を外す。

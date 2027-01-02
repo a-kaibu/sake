@@ -2,6 +2,7 @@
 
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
+use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Halt, Operation, Step};
 
 use super::enumeration::done;
@@ -25,7 +26,7 @@ operation!(
 );
 operation!(
     /// IAudioClient::GetService。
-    GetService, (ComObject, Va, Va), get_service
+    GetService, (ComObject, Va, WordOut), get_service
 );
 
 fn start(state: Endpoints<'_>, (this,): (ComObject,)) -> Result<Step<Wanting, Pending>, Halt> {
@@ -38,12 +39,12 @@ fn stop(state: Endpoints<'_>, (this,): (ComObject,)) -> Result<Step<Wanting, Pen
     caught(state, client, Then::Stop { client })
 }
 
-fn get_service(state: Endpoints<'_>, (this, iid, out): (ComObject, Va, Va)) -> Result<Step<Wanting, Pending>, Halt> {
+fn get_service(state: Endpoints<'_>, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Step<Wanting, Pending>, Halt> {
     let client = client(&state, this.0)?;
-    if out.get() == 0 {
+    if out.at().get() == 0 {
         return Ok(done(E_POINTER));
     }
-    caught(state, client, Then::Service { client, iid: iid.get(), out: out.get() })
+    caught(state, client, Then::Service { client, iid: iid.get(), out })
 }
 
 /// 鳴らし始める。知らせを使う流れは、知らせのイベントが要る。

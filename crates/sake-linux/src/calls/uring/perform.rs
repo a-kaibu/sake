@@ -121,13 +121,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if direction == Direction::Read && self.disk.files.told_read(fd).is_some() {
             return Err(Failure::Unsupported(Case::RingBlocked));
         }
+        // (`mem` の読み書きは全てのプロセスを持つ側が行うので、環からは扱わない)
+        if self.disk.files.address_space(fd).is_some() {
+            return Err(Failure::Unsupported(Case::RingBlocked));
+        }
         let pieces = match buffer {
             Buffer::One { address, length } => vec![(address, u64::from(length))],
             Buffer::Vector { address, count } => self.pieces(descriptor, address, u64::from(count))?,
             // (範囲がバッファに収まらない)
             Buffer::Fixed { .. } | Buffer::Pinned { .. } => return Err(Errno::BadAddress.into()),
             // (選んだバッファは一つの範囲にして渡される)
-            Buffer::Selected { .. } => return Err(state("選んでいないバッファ").into()),
+            Buffer::Selected { .. } | Buffer::Listed { .. } => return Err(state("選んでいないバッファ").into()),
         };
         let wanted: u64 = pieces.iter().fold(0, |sum, (_, length)| sum.saturating_add(*length));
         let vector = matches!(buffer, Buffer::Vector { .. });

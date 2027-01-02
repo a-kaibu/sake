@@ -8,7 +8,9 @@
 //!
 //! 元の画素とテクスチャの画素は `Rc` で分け持つ。書き換えるときだけ写すので、溜めた命令はその時のテクスチャを持ち続ける。
 
+mod loan;
 mod pipeline;
+mod saved;
 mod plane;
 mod raster;
 mod sample;
@@ -18,9 +20,11 @@ mod tests;
 
 use std::rc::Rc;
 
-use sake_save::{LoadError, Save};
+use sake_save::Save;
 
+use self::loan::Loan;
 use self::raster::Canvas;
+use self::saved::Painted;
 use sake_mem::guest::host_len;
 use crate::geom::{Rect, Size};
 
@@ -39,7 +43,7 @@ const HEAVIEST: usize = 64 << 20;
 const RECENT: usize = 16;
 
 /// 塗る命令。
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Save)]
 pub enum Stroke {
     /// 矩形を一つの語 (青・緑・赤・アルファの順のバイト) で塗る。
     Fill {
@@ -97,6 +101,8 @@ pub struct Drawing {
     strip: bool,
     /// 命令が持つテクスチャのバイト数。
     held: usize,
+    /// 画素を貸しているか。
+    loan: Loan,
 }
 
 impl Drawing {
@@ -106,7 +112,7 @@ impl Drawing {
     /// - 後: 頼んだ大きさの、命令の無い面 @test(sake::guests d3d9init::the_default_host_matches_windows)
     #[must_use]
     pub fn new(Size { width, height }: Size<u16>, alpha: bool) -> Self {
-        Drawing { width, height, alpha, base: Rc::default(), plain: Some(0), strokes: Rc::default(), strip: false, held: 0 }
+        Drawing { width, height, alpha, base: Rc::default(), plain: Some(0), strokes: Rc::default(), strip: false, held: 0, loan: Loan::Kept }
     }
 
     /// 画素の全てのバイト数。
@@ -128,6 +134,9 @@ impl Drawing {
         if part == (Rect { left: 0, top: 0, right: u32::from(self.width), bottom: u32::from(self.height) }) {
             self.forget();
             self.plain = Some(color);
+            if self.loan == Loan::Out {
+                self.loan = Loan::Covered;
+            }
         } else {
             self.add(Stroke::Fill { part, color });
         }
@@ -138,15 +147,20 @@ impl Drawing {
     /// # 契約
     /// - 後: 塗ると、前の命令の後に `stroke` を塗った画素。溜めた数かテクスチャのバイト数が限りを超えたら塗り終えている @test(deferred_strokes_paint_the_same_pixels) @test(a_long_list_is_painted)
     pub fn add(&mut self, stroke: Stroke) {
+        self.keep(stroke);
+        if self.loan == Loan::Kept && (self.strokes.len() > MOST || self.held > HEAVIEST) {
+            self.settle();
+        }
+    }
+
+    /// 命令 `stroke` を列の終わりに置き、持つテクスチャのバイト数を数える。
+    fn keep(&mut self, stroke: Stroke) {
         if let Some(texels) = stroke.texels()
             && !self.strokes.iter().rev().take(RECENT).filter_map(Stroke::texels).any(|held| Rc::ptr_eq(held, texels))
         {
             self.held = self.held.saturating_add(texels.len());
         }
         Rc::make_mut(&mut self.strokes).push(stroke);
-        if self.strokes.len() > MOST || self.held > HEAVIEST {
-            self.settle();
-        }
     }
 
     /// 溜めた命令を全て捨てる。
@@ -235,38 +249,7 @@ impl Drawing {
     #[must_use]
     pub fn shown(&self) -> Self {
         let base = if self.plain.is_some() { Rc::default() } else { Rc::clone(&self.base) };
-        Drawing { base, strokes: Rc::clone(&self.strokes), strip: true, ..*self }
-    }
-}
-
-/// 保存する [`Drawing`]。溜めた命令は、いつ塗るかを選んでいるだけなので、塗った画素を書く。
-#[derive(Save)]
-struct Painted {
-    width: u16,
-    height: u16,
-    alpha: bool,
-    /// 行の詰まった青・緑・赤・アルファの画素。
-    pixels: Vec<u8>,
-}
-
-impl From<&Drawing> for Painted {
-    fn from(drawing: &Drawing) -> Painted {
-        Painted { width: drawing.width, height: drawing.height, alpha: drawing.alpha, pixels: drawing.clone().into_pixels() }
-    }
-}
-
-/// 大きさに合わない画素を拒む。
-impl TryFrom<Painted> for Drawing {
-    type Error = LoadError;
-
-    fn try_from(saved: Painted) -> Result<Drawing, LoadError> {
-        let mut drawing = Drawing::new(Size { width: saved.width, height: saved.height }, saved.alpha);
-        if saved.pixels.len() != drawing.bytes() {
-            return Err(LoadError::Malformed);
-        }
-        drawing.base = Rc::new(saved.pixels);
-        drawing.plain = None;
-        Ok(drawing)
+        Drawing { base, strokes: Rc::clone(&self.strokes), strip: true, loan: Loan::Kept, ..*self }
     }
 }
 

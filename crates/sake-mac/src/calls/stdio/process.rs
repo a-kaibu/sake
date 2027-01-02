@@ -5,7 +5,10 @@ use sake_files::store::Store;
 use sake_files::{LastLink, Path, Program};
 use sake_guestmem::region::Region;
 use sake_mac_core::spawn::{Attributes, Children, Duplicate, FileActions, Object, Objects, Waited, flag};
+use sake_mac_core::atfork::{Moment, Registration};
+use sake_mac_core::membership::Member;
 use sake_mac_core::stdio::Spawning;
+use sake_mac_core::usage::Account;
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::input::Input;
@@ -57,6 +60,13 @@ pub(crate) struct Kinship {
     pub(crate) parent: Option<u32>,
     /// 受け取っていない子。
     pub(crate) children: Children,
+    /// プロセスの組とセッション。0 は自分の番号 (始めのプロセス)。
+    pub(crate) group: u32,
+    pub(crate) session: u32,
+    /// 他のプロセスの属する所 (`getpgid`・`getsid` の前に実行の側が置く)。
+    pub(crate) members: Vec<Member>,
+    /// このプロセスと受け取った子の使った量。
+    pub(crate) account: Account,
     /// `posix_spawnattr_t` と `posix_spawn_file_actions_t` の中身。
     objects: Objects,
     /// 作るように頼まれた子。
@@ -66,6 +76,12 @@ pub(crate) struct Kinship {
 }
 
 impl Kinship {
+    /// 番号 `pid` のこのプロセスの属する所。
+    pub(crate) fn member(&self, pid: u32) -> Member {
+        let led = |held: u32| if held == 0 { pid } else { held };
+        Member { pid, group: led(self.group), session: led(self.session) }
+    }
+
     /// `fork` した子の帳簿。属性と操作の番地はメモリと同じく写り、子は持たない。
     pub(crate) fn forked(&self) -> Kinship {
         Kinship { objects: self.objects.clone(), ..Kinship::default() }
@@ -120,6 +136,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Spawning::Spawn | Spawning::SpawnPath => return self.spawn_request([first, second, third, fourth, fifth, sixth], call == Spawning::SpawnPath),
             Spawning::Wait => return self.wait_child(int(first), second, third),
             Spawning::Fork => return Ok(Done::Fork),
+            Spawning::AtforkAdd => {
+                self.libc.atfork.add(Registration { prepare: first, parent: second, child: third });
+                0
+            }
+            Spawning::BeforeFork => self.fork_handler(Moment::Prepare, first),
+            Spawning::AfterForkParent => self.fork_handler(Moment::Parent, first),
+            Spawning::AfterForkChild => self.fork_handler(Moment::Child, first),
             Spawning::Execute => return self.execute_request(first, second),
         };
         Ok(Done::Value(value))
@@ -248,7 +271,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         let asked = u32::try_from(pid).ok();
         match self.libc.kin.children.reap(asked) {
-            Waited::Reaped { child, status } => {
+            Waited::Reaped { child, status, usage } => {
+                let account = &mut self.libc.kin.account;
+                account.children = account.children.joined(usage);
                 if status_at != 0 {
                     self.store(status_at, &status.word().to_le_bytes())?;
                 }

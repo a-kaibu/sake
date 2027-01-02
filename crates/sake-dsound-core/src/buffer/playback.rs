@@ -1,12 +1,13 @@
 //! 方法がホストに頼む、再生の出力と通知の処理。
 
+use smallvec::SmallVec;
 use sake_winapi::step::Ask;
 
 /// ホストの出力と通知のスレッドに頼むこと。番地はバッファのオブジェクト。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Playback {
     /// 並んだバッファの再生中の出力を今の時刻まで進める。
-    Advance(Vec<u32>),
+    Advance(SmallVec<[u32; 2]>),
     /// 出力を今の時刻まで進め、越えた通知を合図する。再生の起点を変える前に頼む。
     Sync(u32),
     /// 再生を始めた: 出力を開き、通知を確かめ、出力があれば通知のスレッドを起こして作り、無ければ起こすだけ。

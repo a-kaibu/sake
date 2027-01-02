@@ -9,6 +9,7 @@ use crate::calls::{Failure, Service};
 use crate::end::{Case, state};
 use crate::errno::Errno;
 use crate::input::Input;
+use super::pbuf;
 use super::state::Window;
 
 /// `IORING_REGISTER_USE_REGISTERED_RING`。
@@ -63,6 +64,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             UPDATE_FILES => self.update_files(number, argument, count),
             EVENTFD => self.register_eventfd(number, argument, count),
             NO_EVENTFD => self.unregister_eventfd(number, argument, count),
+            pbuf::REGISTER | pbuf::UNREGISTER | pbuf::STATUS => self.ring_buffer_ring(number, operation, argument, count),
             other => Err(Failure::Unsupported(Case::RingRegister(other))),
         }
     }

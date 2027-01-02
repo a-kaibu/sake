@@ -1,0 +1,91 @@
+# PR が戻す途中結果 (target/) を、合流のたびに作って残す。毎時の main の run は全ての試験を二組ずつ走らせて 2 時間半かかり、その間は次の run が
+# 始まらないので、残るものは数時間古かった (変わったファイル 900〜1400 個、test・wasm・flux がほぼ全ての crate を作り直した。2027-01-02)。
+# main build に足すと壊れの知らせが遅れるので、分ける。使う runner は一つ。壊れを知らせるのは main build と main の CI で、ここは残すだけ。
+name: warm
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  warm:
+    name: warm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref }}
+      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/test-tools
+      - uses: ./.github/actions/tools
+      # 配る設定のまま作る wasm を初めに: 他の restore の渡すビルドの設定は、後の段に残る。
+      - uses: ./.github/actions/restore
+        with:
+          name: wasm
+          base: ${{ github.event.before }}
+          shipped: true
+      - run: rustup target add wasm32-unknown-unknown
+      - name: wasm を作る
+        continue-on-error: true
+        run: CARGO_INCREMENTAL=1 CARGO_PROFILE_DEV_DEBUG=0 cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
+      - uses: ./.github/actions/keep
+        continue-on-error: true
+        with:
+          name: wasm
+      - run: rm -rf target
+      - uses: ./.github/actions/restore
+        with:
+          name: test
+          base: ${{ github.event.before }}
+      - name: 試験を作る
+        continue-on-error: true
+        run: sake-ci test-build
+      - uses: ./.github/actions/keep
+        continue-on-error: true
+        with:
+          name: test
+          host: true
+      - run: rm -rf target
+      - uses: ./.github/actions/flux
+      - uses: ./.github/actions/restore
+        with:
+          name: flux
+          base: ${{ github.event.before }}
+      # 全ての crate を調べる (戻した途中結果から変わった所だけになる)。直前の合流の変更だけを選ぶと、置き換えられた run の分が残らない。
+      - name: flux
+        continue-on-error: true
+        env:
+          FLUXFLAGS: -Fcatch-bugs=yes -Ftimings=yes
+        run: sake-ci flux ""
+      - uses: ./.github/actions/keep
+        continue-on-error: true
+        with:
+          name: flux
+
+  # Windows の照合の道具も、main で残す。毎時の main の run は 2 時間半に一度なので、道具の源の変わる合流の後は、PR の run が毎回作っていた (11 本の
+  # うち 10 本、62〜107 秒。2027-01-02)。鍵が同じなら戻すだけで終わる。
+  windows-tools:
+    name: windows tools
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/tools

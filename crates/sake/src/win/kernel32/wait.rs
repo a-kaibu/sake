@@ -1,19 +1,26 @@
 //! 待つハンドルの中身 (kernel32 の待つ関数は [`sake_kernel32_core::wait::calls`])。
 
-
-use kome::{Deadline, Instant, Kernel, ObjectId, ThreadId};
-pub use sake_kernel32_core::wait::calls::deadline_after;
+use kome::{Deadline, Kernel, ObjectId, ThreadId};
+pub use sake_kernel32_core::wait::calls::{Clock, Started, deadline_after};
 use sake_kernel32_core::handles::FileKey;
 use sake_kernel32_core::wait::handles::{Outside};
 use sake_kernel32_core::wait::signals::Signals;
 
+use crate::win::ctx::{Ctx, DllState};
 use crate::win::{Core, Env};
 
-impl Core {
-    /// 時刻 `now` から `millis` ミリ秒の待ちの期限 ([`deadline_after`])。
+impl<D: DllState> Ctx<'_, '_, D> {
+    /// 呼んだ今から数える時計 (待ちの処理へ貸す)。
+    pub fn wait_clock(&mut self) -> Clock<'_> {
+        let now = self.env().started();
+        Clock { periods: &self.core().periods, now }
+    }
+
+    /// 呼んだ今から `millis` ミリ秒の待ちの期限 ([`deadline_after`])。
     #[must_use]
-    pub fn deadline(&self, now: Instant, millis: u32) -> Deadline {
-        deadline_after(&self.periods, now, millis)
+    pub fn wait_deadline(&mut self, millis: u32) -> Deadline {
+        let now = self.env().started();
+        deadline_after(&self.core().periods, now, millis)
     }
 }
 

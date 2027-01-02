@@ -41,11 +41,6 @@ fn other() -> ProcessId {
     ProcessId::saved(2, NonZeroU32::MIN, InstanceId::new(1))
 }
 
-/// 模型の失敗を試験の失敗にする。
-fn halted(halt: Halt) -> TestCaseError {
-    TestCaseError::fail(format!("{halt:?}"))
-}
-
 /// 一つの写像と、二つのプロセスの覚え。
 struct World {
     space: Space,
@@ -99,9 +94,9 @@ proptest! {
     /// 消え、最後のハンドルが閉じていれば写像も表から外れる。
     #[test]
     fn a_view_shows_its_section_until_it_is_removed((first, count) in any_window(), fixed: bool, reserve: bool, closed: bool, inside: u32, size: u32) {
-        let mut world = World::new(reserve).map_err(halted)?;
+        let mut world = World::new(reserve)?;
         let asked = if fixed { HERE[0] } else { 0 };
-        let base = world.place((first, count), asked, ViewKind::Write).map_err(halted)?.map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
+        let base = world.place((first, count), asked, ViewKind::Write)?.map_err(|error| TestCaseError::fail(format!("{error:?}")))?;
         prop_assert!(!fixed || base == asked);
         let shown = (first..first.wrapping_add(count)).map(|page| (!reserve).then_some(page)).collect::<Vec<_>>();
         prop_assert_eq!(world.faces(sole_process(), base, count), shown);
@@ -121,7 +116,7 @@ proptest! {
         if closed {
             prop_assert!(world.sections.handles_closed(world.section).map_err(TestCaseError::fail)?.is_none());
         }
-        let unused = world.views().unmap(addr).map_err(halted)?;
+        let unused = world.views().unmap(addr)?;
         prop_assert_eq!(unused.map(|unused| unused.map(|unused| unused.backing)), Ok(closed.then_some(backing(7))));
         prop_assert!(world.fake.mapped.is_empty() && world.space.allocations.is_empty());
         prop_assert_eq!(world.sections.get(world.section).map(|section| section.views), (!closed).then_some(0));
@@ -131,14 +126,14 @@ proptest! {
     /// 途中で資源が尽きた見え方は何も残さず、利用者の範囲の外の先頭は測っていない。
     #[test]
     fn a_view_that_does_not_fit_leaves_nothing(taken in prop::collection::btree_set(0..PAGES, 0..4), left in 0u32..3) {
-        let mut world = World::new(true).map_err(halted)?;
+        let mut world = World::new(true)?;
         let section = world.section;
         let runs = taken.iter().filter(|page| page.checked_sub(1).is_none_or(|before| !taken.contains(&before))).count();
         if let Some(section) = world.sections.get_mut(section) {
             section.committed.extend(taken.iter().map(|page| page.wrapping_mul(PAGE)));
         }
         world.fake.commits = Some(left);
-        let placed = world.place((0, PAGES), HERE[0], ViewKind::Write).map_err(halted)?;
+        let placed = world.place((0, PAGES), HERE[0], ViewKind::Write)?;
         if u32::try_from(runs).is_ok_and(|runs| runs <= left) {
             prop_assert_eq!(placed, Ok(HERE[0]));
         } else {
@@ -153,7 +148,7 @@ proptest! {
     /// 権限になるのは求めた見え方の求めた範囲だけ。
     #[test]
     fn a_committed_page_appears_in_every_view(windows: [(u32, u32); 2], asked in prop::collection::vec((0..PAGES, 0..PAGES, any::<bool>()), 1..4)) {
-        let mut world = World::new(true).map_err(halted)?;
+        let mut world = World::new(true)?;
         let windows = windows.map(|(first, count)| {
             let first = first & 7;
             (first, (count & 7).min(PAGES.wrapping_sub(first).wrapping_sub(1)).wrapping_add(1))
@@ -193,7 +188,7 @@ proptest! {
     /// 見え方の権限は、全てのページの答えが同じ時だけ変わる。写したページと写していないページは答えが違う。
     #[test]
     fn a_view_is_protected_as_one(written in prop::collection::btree_set(0..PAGES, 0..5), copy: bool, page in 0..PAGES, pages in 1..=PAGES, value in prop::sample::select(vec![2u32, 4, 8, 0x40, 0x10])) {
-        let mut world = World::new(false).map_err(halted)?;
+        let mut world = World::new(false)?;
         let kind = if copy { ViewKind::Copy } else { ViewKind::Write };
         prop_assert_eq!(world.place((0, PAGES), HERE[0], kind), Ok(Ok(HERE[0])));
         let written = if copy { written } else { std::collections::BTreeSet::new() };

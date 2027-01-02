@@ -7,10 +7,11 @@ use sake::win::api::{Dll, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
-use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_save::Save;
 use sake_windowscodecs_core::encoder::calls::{self, Notice, State, Supplied, Wanted};
-use sake_windowscodecs_core::encoder::{Encoding, Stage, frame, sourcing, writing};
+use sake_windowscodecs_core::encoder::options::Bag;
+use sake_windowscodecs_core::encoder::{Encoding, Stage, bag, frame, sourcing, writing};
 use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::object::releasing;
 
@@ -72,19 +73,18 @@ pub static IPROPERTYBAG2: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", step(releasing) releasing::Release)),
-        Slot::Missing("IPropertyBag2::Read"),
-        Slot::Missing("IPropertyBag2::Write"),
-        Slot::Missing("IPropertyBag2::CountProperties"),
-        Slot::Missing("IPropertyBag2::GetPropertyInfo"),
+        Slot::Api(api!(Windowscodecs, "IPropertyBag2::Read", step(encoding) bag::Read)),
+        Slot::Api(api!(Windowscodecs, "IPropertyBag2::Write", pure(encoding) bag::write)),
+        Slot::Api(api!(Windowscodecs, "IPropertyBag2::CountProperties", pure(encoding) bag::count_properties)),
+        Slot::Api(api!(Windowscodecs, "IPropertyBag2::GetPropertyInfo", step(encoding) bag::GetPropertyInfo)),
         Slot::Missing("IPropertyBag2::LoadObject"),
     ],
 };
 
 /// エンコーダーと絵の方法の借りる状態。
 pub(crate) fn encoding<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> State<'a> {
-    let process = ctx.process();
-    let (windowscodecs, _, _, env) = ctx.layers();
-    State { objects: &mut windowscodecs.objects, guest: Guest::new(env, process) }
+    let (windowscodecs, guest, word) = crate::reached(ctx);
+    State { objects: &mut windowscodecs.objects, guest, word }
 }
 
 /// 番地 `stream` の流れを書き先にして、参照を一つ持つ。
@@ -114,7 +114,7 @@ fn emit(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, header: &[u8], at: u64, 
     Ok(puts)
 }
 
-/// PNG の書き手の書き出し。流れの失敗は、どれも STREAMWRITE になる。
+/// PNG と JPEG の書き手の書き出し。流れの失敗は、どれも STREAMWRITE になる。
 fn appended(ctx: &mut Ctx<'_, '_, Windowscodecs>, tap: Tap, bytes: &[u8]) -> Result<Vec<Put>, Halt> {
     match flow::write_all(ctx, "IWICBitmapFrameEncode::WritePixels", tap, bytes) {
         Ok(put) => Ok(put.into_iter().collect()),
@@ -145,13 +145,20 @@ fn supplied(ctx: &mut Ctx<'_, '_, Windowscodecs>, wanted: Wanted) -> Result<Supp
             if let Some(Object::Encoder(held)) = ctx.dll_mut().objects.kind_mut(encoder) {
                 held.frame = Some(Stage::Blank);
             }
-            let bag = if bag { made(ctx, Object::Options)? } else { 0 };
+            let bag = match ctx.dll().objects.kind_ref(encoder) {
+                Some(Object::Encoder(held)) if bag => {
+                    let options = Bag::new(held.container);
+                    made(ctx, Object::Options(options))?
+                }
+                _ => 0,
+            };
             Supplied::Framed { frame, bag }
         }
+        Wanted::Block(size) => Supplied::Block(ctx.heap_alloc_zeroed(size)?),
         Wanted::Row { source, rect } => Supplied::Row(crate::source::rows(ctx, "IWICBitmapFrameEncode::WriteSource", source, rect)?.bytes),
         Wanted::Attach { stream } => Supplied::Attached(attached(ctx, stream)?),
         // 書き出す中身は [`emitted`] が運ぶ。
-        Wanted::Emit { .. } | Wanted::Append { .. } => return Err(state("書き出しは別に運ぶ").into()),
+        Wanted::Emit { .. } | Wanted::Append { .. } | Wanted::Offer { .. } => return Err(state("書き出しは別に運ぶ").into()),
     })
 }
 
@@ -175,7 +182,13 @@ impl Carry<Windowscodecs> for Wanted {
                 let written = appended(ctx, tap, &bytes);
                 return emitted(ctx, written, keep);
             }
-            Wanted::Notice(_) | Wanted::Encoder(_) | Wanted::Frame { .. } | Wanted::Row { .. } | Wanted::Attach { .. } => {}
+            Wanted::Offer { tap, bytes } => {
+                return match appended(ctx, tap, &bytes) {
+                    Err(Halt::Answer(_)) => Ok(Carried::Now(Supplied::Lost, keep)),
+                    written => emitted(ctx, written, keep),
+                };
+            }
+            Wanted::Notice(_) | Wanted::Block(_) | Wanted::Encoder(_) | Wanted::Frame { .. } | Wanted::Row { .. } | Wanted::Attach { .. } => {}
         }
         carried(supplied(ctx, self), keep)
     }

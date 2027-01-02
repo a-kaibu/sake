@@ -44,6 +44,7 @@ BASE は変える前のコミット (origin/main など)。空なら全てを走
 fn answer(args: &[&str]) -> Result<bool, String> {
     let base = |text: &'_ str| Some(text.to_owned()).filter(|text| !text.is_empty());
     match args {
+        ["test-build"] => run::warm(),
         ["test", from] => run::tests(base(from).as_deref(), Share::read("1/1")?),
         ["test", from, share] => run::tests(base(from).as_deref(), Share::read(share)?),
         ["kani", from] => run::proofs(base(from).as_deref(), Share::read("1/1")?),

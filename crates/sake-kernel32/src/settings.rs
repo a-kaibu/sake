@@ -54,14 +54,3 @@ pub fn own_access(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle
     access::own_access(handle, ctx.core().handles.get(handle)).map_err(|case| unsupported(api, case))
 }
 
-/// ハンドル `handle` が `right` のどれかの権利で指す、自分のプロセス。
-///
-/// # 契約
-/// - 拒む: 子のプロセスのハンドルは `Unsupported`
-/// - 後: 疑似ハンドルか、`right` のどれかを持つ自分のプロセスのハンドルなら `Ok`、権利が無ければ ERROR_ACCESS_DENIED、プロセスでなければ ERROR_INVALID_HANDLE @test(sake::guests procthr::the_default_host_matches_windows)
-///
-/// # Errors
-/// [`own_access`] の拒むもの。
-pub fn own_process(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, right: u32) -> Result<Result<(), WinError>, End> {
-    Ok(own_access(ctx, api, handle)?.and_then(|held| granted(held, right)))
-}

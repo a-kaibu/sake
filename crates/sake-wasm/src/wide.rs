@@ -49,6 +49,7 @@ use self::state_changes::Changes;
 mod target;
 pub use self::target::{Act, Data, Size, Target};
 mod far;
+pub mod flags;
 use self::far::FLAGS;
 pub use self::far::{Far, answer};
 

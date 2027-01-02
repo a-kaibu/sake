@@ -2,7 +2,7 @@
 
 use core::marker::PhantomData;
 
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_save::Save;
 use sake_winapi::args::Flags;
 use sake_winapi::error::WinError;
@@ -103,7 +103,7 @@ impl<D: 'static> Operation for QueryObject<D> {
         if !reads_binary(formats.0) {
             return Ok(Step::Done(Answer::fail(WinError::CRYPT_NO_MATCH, 0)));
         }
-        let Ok((path, _)) = read_path(state.names(), object, Chars::Wide)? else { return Err(refused(Crypt32Case::UnopenableFile)) };
+        let Ok((path, _)) = read_path(state.names(), object, Encoding::Wide)? else { return Err(refused(Crypt32Case::UnopenableFile)) };
         let outputs = Outputs { encoding, content, format, store, message, context };
         Ok(Step::Ask(ReadWhole { path, writers: Writers::Allowed }, Waiting { contents: contents.0, outputs }))
     }

@@ -22,7 +22,7 @@ mod tests;
 pub use arcs::{add_path_arc, add_path_arc_i, add_path_pie, add_path_pie_i};
 pub use curves::{add_path_curve, add_path_curve2, add_path_curve3, add_path_closed_curve, add_path_closed_curve2, add_path_curve_i, add_path_curve2_i, add_path_curve3_i, add_path_closed_curve_i, add_path_closed_curve2_i};
 pub use building::{start_path_figure, close_path_figure, close_path_figures, add_path_line, add_path_line_i, add_path_line2, add_path_line2_i, add_path_bezier, add_path_bezier_i, add_path_beziers, add_path_beziers_i};
-pub use shapes::{add_path_ellipse, add_path_ellipse_i, add_path_polygon, add_path_polygon_i, add_path_rectangle, add_path_rectangle_i};
+pub use shapes::{add_path_ellipse, add_path_ellipse_i, add_path_polygon, add_path_polygon_i, add_path_rectangle, add_path_rectangle_i, add_path_rectangles, add_path_rectangles_i};
 
 /// 道の関数の借りる状態。
 pub struct State<'a> {

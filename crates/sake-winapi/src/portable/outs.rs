@@ -124,3 +124,37 @@ out_types! {
     /// 番地か大きさ (ポインタの幅の符号の無い値) の書き戻し先。
     WordOut: Unsigned,
 }
+
+/// ポインタの幅の欄が並ぶ配列の番地 (文字列の番地の配列、番地の幅の欄を持つ構造体の配列)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct PointerList {
+    /// 初めの欄の番地。
+    pub at: Va,
+    /// 一つの欄の幅。
+    pub width: Word,
+}
+
+impl PointerList {
+    /// `index` 番目の欄の番地。どの欄も下の 4 バイトが値 (sake の渡す番地と値は 4 GiB より下)。
+    ///
+    /// # 契約
+    /// - 後: 幅の `index` 倍だけ先 @test(a_list_steps_by_its_width)
+    #[must_use]
+    pub const fn slot(self, index: u32) -> Va {
+        Va::new(self.at.get().wrapping_add(index.wrapping_mul(self.width.size())))
+    }
+}
+
+impl FromArg for PointerList {
+    fn from_arg(word: u32) -> Self {
+        Self { at: Va::new(word), width: Word::Narrow }
+    }
+}
+
+impl Portable for PointerList {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
+    }
+}

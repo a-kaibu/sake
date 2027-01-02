@@ -1,5 +1,6 @@
 //! 画面の大きさを替える ([`sake_user32_core::screenchange`] の見る画面とウィンドウ) と、その WM_DISPLAYCHANGE。
 
+use sake_geom::Size;
 use core::fmt::Debug;
 
 use kome::ThreadId;
@@ -27,7 +28,7 @@ impl Monitor for User {
         Screens { now: pixels(self.desktop.screen()), home: pixels(self.desktop.home) }
     }
 
-    fn measured(&self, size: (u32, u32)) -> bool {
+    fn measured(&self, size: Size<u32>) -> bool {
         Screen::ALL.into_iter().any(|screen| pixels(screen) == size)
     }
 
@@ -40,7 +41,7 @@ impl Monitor for User {
         }
     }
 
-    fn switch(&mut self, surfaces: &mut WindowSurfaces, size: (u32, u32)) {
+    fn switch(&mut self, surfaces: &mut WindowSurfaces, size: Size<u32>) {
         if let Some(screen) = Screen::ALL.into_iter().find(|screen| pixels(*screen) == size) {
             self.desktop.switch(surfaces, screen);
         }

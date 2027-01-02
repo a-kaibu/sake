@@ -3,6 +3,7 @@
 use sake_winapi::word::Word;
 
 pub mod calls;
+pub mod hostname;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

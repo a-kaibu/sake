@@ -6,19 +6,26 @@ use sake_winapi::step::{Operation, Step};
 
 use super::*;
 use crate::encoder::tests::{FRAME, answers, blank, lent, refuses, table, writing};
-use crate::encoder::{Stage};
+use crate::encoder::Stage;
+use crate::encoder::options::Bag;
+use crate::object::{Face, Object};
 use crate::testing::bytes;
 
 const FORMAT: Va = Va::new(0x1000);
 
 proptest! {
     #[test]
-    fn a_frame_takes_its_size_and_palette(width in 1_u32.., height in 1_u32.., pointer in 1_u32..) {
+    fn a_frame_takes_its_size_and_palette(width in 1_u32.., height in 1_u32.., with_bag: bool) {
         let mut objects = table(writing(Some(Stage::Blank)));
+        let (own, other) = (ComObject(0x500), ComObject(0x600));
+        objects.insert(Face::Options, own.0, Object::Options(Bag::new(Container::Bmp)));
+        objects.insert(Face::Options, other.0, Object::Options(Bag::new(Container::Png)));
+        let pointer = if with_bag { own } else { ComObject(0) };
         let mut memory = blank(FORMAT.get(), 16);
         let this = ComObject(FRAME);
         prop_assert!(refuses(&set_size(lent(&mut objects, &mut memory), (this, DataLength(width), DataLength(height))), Refusal::NotInitialized));
-        prop_assert!(answers(&initialize(lent(&mut objects, &mut memory), (this, ComObject(pointer))), 0));
+        prop_assert!(refuses(&initialize(lent(&mut objects, &mut memory), (this, other)), Refusal::InvalidArgument));
+        prop_assert!(answers(&initialize(lent(&mut objects, &mut memory), (this, pointer)), 0));
         prop_assert!(refuses(&initialize(lent(&mut objects, &mut memory), (this, ComObject(0))), Refusal::WrongState));
         prop_assert!(refuses(&set_size(lent(&mut objects, &mut memory), (this, DataLength(0), DataLength(height))), Refusal::InvalidArgument));
         prop_assert!(answers(&set_size(lent(&mut objects, &mut memory), (this, DataLength(width), DataLength(height))), 0));

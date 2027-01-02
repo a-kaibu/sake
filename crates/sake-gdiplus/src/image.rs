@@ -18,7 +18,7 @@ use crate::Gdiplus;
 
 use sake::win::step::Guest;
 use sake_gdiplus_core::image::rotate;
-use sake_gdiplus_core::image::{area, calls, create, pixel as image_pixel, raw};
+use sake_gdiplus_core::image::{area, calls, create, frames, pixel as image_pixel, raw};
 
 
 /// 絵の関数が借りる状態。
@@ -31,11 +31,12 @@ fn view<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
 }
 
 /// 絵の関数。
-pub static APIS: [Api; 20] = [
+pub static APIS: [Api; 29] = [
     api!(Gdiplus, "GdipBitmapSetResolution", narrow pure(view) calls::set_resolution),
     api!(Gdiplus, "GdipCloneBitmapArea", narrow step(view) area::CloneArea),
     api!(Gdiplus, "GdipCloneBitmapAreaI", narrow step(view) area::CloneAreaI),
     api!(Gdiplus, "GdipCloneImage", narrow pure(view) calls::clone_image),
+    api!(Gdiplus, "GdipCreateBitmapFromGdiDib", narrow pure(view) create::create_from_gdi_dib),
     api!(Gdiplus, "GdipCreateBitmapFromScan0", narrow step(view) create::Create),
     api!(Gdiplus, "GdipDisposeImage", narrow step(view) create::Dispose),
     api!(Gdiplus, "GdipGetImageBounds", narrow pure(view) raw::get_image_bounds),
@@ -50,6 +51,14 @@ pub static APIS: [Api; 20] = [
     api!(Gdiplus, "GdipGetImageType", narrow pure(view) calls::get_image_type),
     api!(Gdiplus, "GdipGetImageVerticalResolution", narrow pure(view) calls::get_vertical_resolution),
     api!(Gdiplus, "GdipGetImageWidth", narrow pure(view) calls::get_image_width),
+    api!(Gdiplus, "GdipGetPropertyCount", narrow pure(view) frames::property_count),
+    api!(Gdiplus, "GdipGetPropertyIdList", narrow pure(view) frames::property_ids),
+    api!(Gdiplus, "GdipGetPropertyItem", narrow pure(view) frames::property_item),
+    api!(Gdiplus, "GdipGetPropertyItemSize", narrow pure(view) frames::property_size),
+    api!(Gdiplus, "GdipImageGetFrameCount", narrow pure(view) frames::frame_count),
+    api!(Gdiplus, "GdipImageGetFrameDimensionsCount", narrow pure(view) frames::dimension_count),
+    api!(Gdiplus, "GdipImageGetFrameDimensionsList", narrow pure(view) frames::dimension_list),
+    api!(Gdiplus, "GdipImageSelectActiveFrame", narrow step(view) frames::SelectFrame),
     api!(Gdiplus, "GdipImageRotateFlip", narrow step(view) rotate::RotateFlip),
     api!(Gdiplus, "GdipSetImagePalette", narrow step(view) image_pixel::SetPalette),
 ];

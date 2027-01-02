@@ -50,5 +50,14 @@ pub fn utf8(units: &[u16]) -> Option<Vec<u8>> {
     text.map(String::into_bytes)
 }
 
+/// `-[NSString hash]`。内容が同じ文字列は同じ値 (FNV-1a)。
+///
+/// # 契約
+/// - 後: 内容だけで決まる値 @test(sake-mac-core foundation::string::tests::equal_strings_hash_alike)
+#[must_use]
+pub fn hash(units: &[u16]) -> u64 {
+    units.iter().fold(0xCBF2_9CE4_8422_2325, |hash, unit| (hash ^ u64::from(*unit)).wrapping_mul(0x0000_0100_0000_01B3))
+}
+
 #[cfg(test)]
 mod tests;

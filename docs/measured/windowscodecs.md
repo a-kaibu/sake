@@ -787,3 +787,41 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - 流れへの書き出しが失敗すると 0x88982f71。その後の WritePixels も同じで、行は数えない。Commit の書き出しの失敗も、呼び直すと同じ答え。
 - プロセスで初めて PNG の行を書き始める呼び出しは、部品の表を読んだ後でも最後のエラーを 0 にする。
 - WriteSource は、源の解像度が 0 でなければ pHYs にする。
+
+## JPEG の書き出し (sake_image::jpeg_write の試験の記録)
+
+32 ビットのプロセスで、メモリの流れの JPEG のエンコーダー (性質は既定のまま) に WritePixels で渡して書いたファイル。
+
+- 画素のデータは IJG の libjpeg の画質 90 と同じ: 整数の正確な DCT、色は YCbCr で色差を縦横半分 (灰色は明るさだけ)、附属書 K のハフマン表。
+- JFIF の見出しは版 1.01、単位 1、解像度 0x0。後に DQT、SOF0、DHT (直流と交流を成分の順)、SOS。
+- SetResolution は、0 以下を E_INVALIDARG、他を四捨五入して 65535 までにする (0.4 は 0)。書かなければ 0x0。
+- ファイルは 64KiB の区切りごとに、MCU の段がそろった WritePixels の中で流れへ書き、残りは Commit で書く。
+- SetPixelFormat は、白黒・2・4・8 ビットと 16 ビットの灰色の形式を 8bppGray、CMYK の形式を 32bppCMYK、他 (索引と知らない GUID も) を 24bppBGR にする。
+
+## JPEG のエンコーダー (guest/wicencjpg・wicencjpgsrc・wicencjpgbig)
+
+呼び出しの順の決まりは BMP と PNG と同じで、違うのは次の点。
+
+- SetSize は、辺が 65500 を超えると IMAGESIZEOUTOFRANGE。
+- SetResolution は、単精度にして `f32::EPSILON` に足りない値を E_INVALIDARG にする (PNG と同じ下限)。
+- パレットは受け取るだけで使わない。
+- 大きさを決めずに Commit した絵は、エンコーダーの Commit で何も書かない。
+- 最後のエラーは、最初の行を書いても変えない (PNG は 0 にする)。
+- 流れが書き込みを受け取らなくても WritePixels は S_OK で、行は書いた数に入る。64KiB の区切りを失った後のエンコーダーの Commit は
+  何度でも INTERNALERROR。Commit で書く残りを失っても S_OK。
+- WriteSource は、白黒と灰色の源を 8bppGray へ、色の源を 24bppBGR へ、形式の変換器と同じ画素で読み替える。
+
+## 絵の設定の IPropertyBag2 (guest/wicencbag)
+
+- 性質は順に、JPEG が Luminance・Chrominance・ImageQuality・BitmapTransform・SuppressApp0・JpegYCrCbSubsampling・ハフマン表の 4 つ、
+  PNG が InterlaceOption・FilterOption、BMP が EnableV5Header32bppBGRA。dwType は 1、cfType と clsid は 0。
+- CountProperties(NULL) は E_INVALIDARG。GetPropertyInfo は出力先の NULL が E_INVALIDARG、数を超える範囲が VALUEOUTOFRANGE (数は書かない)、
+  0 個は S_OK。名前は CoTaskMemFree で返すブロック。
+- Read と Write の名前は大文字と小文字を区別し、知らない名前は E_FAIL。書いていない性質の VARIANT は、画質と表が VT_EMPTY、他は型を持つ 0。
+  プロセスで最初の Read は最後のエラーを 0 にする。
+- Write は種類の違う VARIANT を PROPERTYUNEXPECTEDTYPE にし、値を変えない。並んだ性質は順に書き、失敗で終わる。範囲は調べない。
+- 絵の Initialize で調べる。画質は単精度で 100 倍して切り捨て (1 より小さければ 1、NaN と -0 も 1)、0 から 1 の外は VALUEOUTOFRANGE。
+  間引きは 0・1 が 4:2:0、2 が 4:2:2、3 が 4:4:4、4 が 4:4:0、5 以上は E_INVALIDARG。SuppressApp0 は 0 と 0xFFFF だけで、真なら JFIF を
+  書かない。FilterOption は 7 以上が VALUEOUTOFRANGE。失敗した絵は Initialize の前のままで、やり直せる。
+- 違う形式のエンコーダーの入れ物を渡した Initialize は E_INVALIDARG。NULL は既定の設定。
+- BitmapTransform は WritePixels の画素を変えない (WriteSource では回して裏返す)。

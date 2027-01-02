@@ -3,7 +3,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Buffer, Expect, Operation, Sending, Verdict};
+use sake_linux_core::uring::{Buffer, Choice, Expect, Operation, Sending, Verdict};
 
 use crate::calls::{Failure, Service};
 use crate::input::Input;
@@ -15,13 +15,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(match operation {
             Operation::Transfer { buffer: Buffer::One { length, .. } | Buffer::Fixed { length, .. } | Buffer::Pinned { length, .. } | Buffer::Selected { length, .. }, .. } => Expect::Length(length.into()),
             Operation::Transfer { buffer: Buffer::Vector { address, count }, .. } => self.ring_total(address, count)?,
+            // (組から選ぶ要求の長さは、選んだときに決まる)
+            Operation::Message { length, manner, choice: Choice::Group(_) | Choice::Held { .. }, .. } if manner.wait_all => Expect::Length(length.into()),
             Operation::Message { sending, descriptor, address, length, manner, .. } if manner.wait_all => match sending {
                 Sending::Send { .. } | Sending::Receive => Expect::Length(length.into()),
                 Sending::SendMessage | Sending::ReceiveMessage => self.ring_message_total(descriptor, address)?,
             },
             Operation::Sync { .. } => Expect::Sync,
             Operation::Timeout(request) => Expect::Timeout { expiry_succeeds: request.expiry_succeeds },
-            Operation::Message { .. } | Operation::Close { .. } | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => Expect::Success,
+            // (`Listed` は受け付けるときに `Selected` になる)
+            Operation::Transfer { buffer: Buffer::Listed { .. }, .. } | Operation::Message { .. } | Operation::Close { .. } | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Accept { .. } | Operation::Connect { .. } | Operation::Shutdown { .. } => Expect::Success,
         })
     }
 

@@ -11,11 +11,15 @@ impl Painting for World {
         if brush == BRUSH.0 { Ok(blend::solid([Real::ONE; 4], Real::ONE)) } else { Err(D2d1Case::UnmeasuredList) }
     }
 
+    fn tint(&self, brush: u32) -> Result<Tint, D2d1Case> {
+        if brush == BRUSH.0 { Ok(Tint { color: [Real::ONE; 4], opacity: Real::ONE }) } else { Err(D2d1Case::UnmeasuredMask) }
+    }
+
     fn device_of(&self, at: u32) -> Option<u32> {
         ((1..=5).contains(&at) || at == OUTPUT.0).then_some(if at == FOREIGN.0 { 11 } else { 10 })
     }
 
-    fn surfaced(&mut self, _: u32, _: u32) -> Result<bool, D2d1Case> {
+    fn surfaced(&mut self, _: ComObject, _: u32) -> Result<bool, D2d1Case> {
         Ok(false)
     }
 

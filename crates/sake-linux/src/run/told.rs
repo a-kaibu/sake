@@ -1,5 +1,7 @@
 //! `/proc` の内容を作る。
 
+mod locklist;
+
 use sake_linux_core::inotify;
 use sake_mem::guest::len64;
 use sake_files::{SocketLink, Fixed, IdFile, Ipc, Told, Transport};
@@ -17,7 +19,10 @@ use sake_linux_core::system::{self, Counted};
 use sake_linux_core::stat::{Activity, Life};
 use sake_linux_core::status::self;
 use sake_linux_core::schedule::Exit;
-use crate::end::{End, state};
+use crate::end::{End, Unsupported, state};
+use sake_files::Detail;
+use crate::calls::files::CLOSE_ON_EXEC;
+use crate::calls::stat::shown_inode;
 use crate::machine::Machine;
 use crate::errno::Errno;
 use crate::signals::Signals;
@@ -56,11 +61,12 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(memories, task, self.process_behind(task, process.0))? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::piece(&area, arguments, asked).to_vec()
             }
+            Told::AddressSpace(_) => return Err(state("mem の読み書きは内容を作らない")),
             Told::Environment(process) => {
                 let Some((area, arguments)) = self.arguments(memories, task, self.process_behind(task, process.0))? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, asked).to_vec()
             }
-            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_) => {
+            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Descriptor(..) | Told::Sizes(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::Listed(_) | Told::Paging | Told::Locks | Told::LocalSockets | Told::IdMap(..) | Told::TimeOffsets(_) | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(memories, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
@@ -81,10 +87,11 @@ impl<M: Machine> Processes<M> {
     /// 読むときに内容の全体を作るファイルの内容。居ないプロセスのものは `None`。
     pub(super) fn text<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &mut Disk<S>, told: Told, clocks: Clocks) -> Result<Option<Vec<u8>>, End> {
         Ok(match told {
-            Told::Arguments(_) | Told::Environment(_) => return Err(state("引数と環境の並びは全体を作らない")),
+            Told::Arguments(_) | Told::Environment(_) | Told::AddressSpace(_) => return Err(state("引数と環境の並びと mem は全体を作らない")),
             Told::Name(process) => self.name(task, process.0),
             Told::Status(process) => self.line(memories, task, disk, process.0)?,
             Told::Report(process) => self.report_on(memories, task, disk, process.0)?,
+            Told::Descriptor(process, fd) => Self::descriptor(disk, sake_files::Process(self.process_behind(task, process.0)), fd)?,
             Told::Maps(process) => self.maps(memories, task, disk, self.process_behind(task, process.0))?,
             Told::Sizes(process) => self.statm(memories, task, self.process_behind(task, process.0))?,
             Told::Mounts(_, list) => {
@@ -95,6 +102,7 @@ impl<M: Machine> Processes<M> {
             Told::TimeOffsets(process) => Some(disk.times.offsets_for_children(self.process_behind(task, process.0)).listed()),
             Told::Processors => Some(cpuinfo::cpuinfo(&self.machine.processor())),
             Told::Memory => Some(self.usage(memories, task, disk)?.meminfo()),
+            Told::Locks => Some(locklist::proc_locks(disk)?),
             Told::Paging => Some(self.usage(memories, task, disk)?.vmstat()),
             Told::Listed(list) => Some(self.listed(memories, task, disk, list)?),
             Told::Uptime => Some(system::uptime(system::Ran { uptime: clocks.uptime, busy: self.busy, shift: boot_shift(disk, task.thread) })),
@@ -246,6 +254,20 @@ fn id_file<S: Store>(disk: &Disk<S>, touching: Touching, file: IdFile) -> Vec<u8
 }
 
 impl<M: Machine> Processes<M> {
+    /// プロセス `process` の記述子 `fd` の `fdinfo`。開いていなければ `None`。
+    fn descriptor<S: Store>(disk: &Disk<S>, process: sake_files::Process, fd: i32) -> Result<Option<Vec<u8>>, End> {
+        let details = match disk.files.detail(process, fd).map_err(broken)? {
+            Detail::Closed => return Ok(None),
+            Detail::Untold => return Err(End::Unsupported(Unsupported::DescriptorDetails)),
+            Detail::Plain(details) => details,
+        };
+        let inode = shown_inode(&details.shown);
+        let close = if details.close_on_exec { CLOSE_ON_EXEC } else { 0 };
+        let flags = calls::status_word(M::ABI, details.opened) | close;
+        let mount = volume::mount_number(calls::volume::mount(details.mounted));
+        Ok(Some(status::fdinfo(status::Opening { position: details.offset, flags, mount, inode })))
+    }
+
     /// `/proc/sysvipc` の下の一覧。読むスレッドの IPC の名前空間のもの。
     fn listed<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, list: Ipc) -> Result<Vec<u8>, End> {
         let namespace = self.ipc.of(task.thread);

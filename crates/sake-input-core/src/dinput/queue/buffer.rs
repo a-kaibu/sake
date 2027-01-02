@@ -15,6 +15,15 @@ pub struct Item {
     pub stamp: Stamp,
 }
 
+/// 読み方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Taking {
+    /// 多くて何個か。
+    pub want: u32,
+    /// 読んでも残すか。
+    pub peek: bool,
+}
+
 /// 読み取りの答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Read {
@@ -59,11 +68,11 @@ impl Buffer {
         }
     }
 
-    /// 多くて `want` 個を読む。`peek` なら残す。
+    /// `taking` の分を読む。
     ///
     /// # 契約
     /// - 後: 古い順に多くて `want` 個。捨てた知らせは、何個読んでも、残しても、一度だけ @test(reading_clears_the_overflow_once) @test(sake::guests dinputdata::the_default_host_matches_windows)
-    pub fn read(&mut self, want: u32, peek: bool) -> Read {
+    pub fn read(&mut self, Taking { want, peek }: Taking) -> Read {
         let count = self.items.len().min(host_len(want));
         let overflowed = self.overflow;
         self.overflow = false;

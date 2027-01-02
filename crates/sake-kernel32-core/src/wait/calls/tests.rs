@@ -15,7 +15,7 @@ use sake_winapi::wait::Woken;
 use super::many::{WaitForMultipleObjects, WaitForMultipleObjectsEx};
 use super::pool::{refusal, wait_refusal};
 use super::single::{SignalObjectAndWait, Sleep, SleepEx, WaitForSingleObject, WaitForSingleObjectEx, release_mutex};
-use super::{Clock, deadline_after};
+use super::{Clock, Started, deadline_after};
 use crate::cases::Kernel32Case;
 use crate::wait::handles::{Unwaitable, Waitable};
 use rule::{Caller, Thing};
@@ -114,7 +114,7 @@ proptest! {
             let caller = Caller { me: how.me, alerted: how.alertable && how.queued };
             let ((answer, waited), want) = match act {
                 Act::Release { handle } => {
-                    let answer = release_mutex(world.signaler(), (value(handle),)).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?;
+                    let answer = release_mutex(world.signaler(), (value(handle),))?;
                     ((answer, None), rule::release(&mut things, handle, how.me))
                 }
                 Act::Single { handle } => (waited(handle, how, &mut world), rule::single(&mut things, opened(handle), caller)),
@@ -129,7 +129,7 @@ proptest! {
             prop_assert_eq!(said(answer), want);
             match waited {
                 // 取れなかった待ちは、頼まれた期限まで待つ。
-                Some((deadline, Woken::TimedOut)) if answer.value == 258 => prop_assert_eq!(deadline, deadline_after(&world.periods, world.now, how.millis)),
+                Some((deadline, Woken::TimedOut)) if answer.value == 258 => prop_assert_eq!(deadline, deadline_after(&world.periods, Started(world.now), how.millis)),
                 // 持っている mutex だけで済む待ちは、時を進めない。
                 Some((deadline, Woken::TimedOut)) => prop_assert_eq!(deadline, Deadline::At(world.now)),
                 Some((_, Woken::Signaled(_) | Woken::All | Woken::Alerted | Woken::Refused)) | None => {}
@@ -143,11 +143,11 @@ proptest! {
     #[test]
     fn a_sleep_waits_for_its_deadline(millis in prop_oneof![Just(0u32), Just(INFINITE), any::<u32>()], alertable in any::<bool>()) {
         let world = World::new(&[]);
-        let clock = || Clock { periods: &world.periods, now: world.now };
+        let clock = || Clock { periods: &world.periods, now: Started(world.now) };
         let started = [SleepEx::start(clock(), (Millis(millis), Bool32(u32::from(alertable)))), Sleep::start(clock(), (Millis(millis),))];
         for (step, alertable) in started.into_iter().zip([alertable, false]) {
             let Ok(Step::Ask(wait, ())) = step else { return Err(TestCaseError::fail("待たない")) };
-            prop_assert_eq!(wait.deadline, deadline_after(&world.periods, world.now, millis));
+            prop_assert_eq!(wait.deadline, deadline_after(&world.periods, Started(world.now), millis));
             prop_assert_eq!((wait.signals.as_slice().len(), wait.alertable), (0, alertable));
         }
         for (woken, value) in [(Woken::Alerted, WAIT_IO_COMPLETION), (Woken::TimedOut, 0), (Woken::Refused, 0)] {

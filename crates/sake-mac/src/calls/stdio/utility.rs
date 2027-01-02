@@ -111,6 +111,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         u64::from(ctype::lowered(int(value)).cast_unsigned())
     }
 
+    /// `__toupper(c)`。
+    pub(super) fn upper(value: u64) -> u64 {
+        u64::from(ctype::raised(int(value)).cast_unsigned())
+    }
+
     /// `strerror_r(number, buffer, length)`。
     pub(super) fn described_into(&mut self, number: u64, at: u64, length: u64) -> Result<u64, Stop> {
         let length = usize::try_from(length).map_err(|_| Stop::Unmeasured(Case::Address))?;
