@@ -155,7 +155,8 @@ pub fn plan(change: Option<&Change>, selected: &Selected, ci: &str) -> BTreeMap<
     let rebuilt = edited.contains("trials");
     // ブロックの読み込みと実行は Node の計測と体験版の画面の両方で使う。
     let host = change.touches(&["node/sake.mjs", "node/runtime/"]);
-    let mut benched = trials(change, &["docs/trial-bench/", "docs/trial-input/"], &TRIALS, rebuilt);
+    // 継続ベンチは node/prof.mjs で、題名の画面は node/stage.mjs で体験版を動かす。
+    let mut benched = trials(change, &["docs/trial-bench/", "docs/trial-input/"], &TRIALS, rebuilt || host || change.touches(&["node/prof.mjs", "node/program.mjs"]));
     let mut staged = trials(change, &["docs/trial-scenes/"], &[TRIALS[0], TRIALS[1], "docs/trial-stages.tsv"], rebuilt || host || change.touches(&["node/stage.mjs"]));
     if everything {
         benched = BTreeSet::from(["ALL".to_owned()]);

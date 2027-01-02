@@ -478,7 +478,7 @@ jobs:
         with:
           has: /usr/i686-w64-mingw32/include/windows.h
           packages: mingw-w64-i686-dev
-      # 照合は sake_node.wasm を Node で動かすので、この機械の sake は体験版を動かす run だけが作る。
+      # 照合と体験版は sake_node.wasm を Node で動かす。この機械の sake は体験版の run が計測の記録を読むのに使う。
       - if: needs.scope.outputs.ready == 'true' && (needs.scope.outputs.trials == 'true' || needs.scope.outputs.stages == 'true')
         run: RUSTC_WRAPPER=sake-ci cargo build --release --locked -p sake-cli -p sake-trials
       - if: needs.scope.outputs.kikizake == 'true'
@@ -490,6 +490,10 @@ jobs:
         env:
           SUITES: ${{ needs.scope.outputs.kikizake-suites }}
         run: sake-ci kikizake target/kikizake-src $SUITES
+      # 体験版は Node (V8) で動かす (継続ベンチ・実行器の比較・題名の画面)。
+      - name: 体験版を動かす wasm
+        if: "!cancelled() && needs.scope.outputs.ready == 'true' && (needs.scope.outputs.chosen-trials != '' || needs.scope.outputs.chosen-stages != '')"
+        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked -p sake-node --target wasm32-unknown-unknown
       - name: 継続ベンチ
         if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-trials != ''"
         env:
@@ -504,9 +508,6 @@ jobs:
           CHOSEN: ${{ needs.scope.outputs.chosen-trials }}
           HEAD: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || github.event.schedule == '7 * * * *') && 4 || 1 }}
         run: read -ra chosen <<< "$CHOSEN" && target/release/sake-trials cross --head "$HEAD" "${chosen[@]}"
-      - name: 題名の画面を動かす sake
-        if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-stages != ''"
-        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked -p sake-node --target wasm32-unknown-unknown
       - name: 題名の画面
         # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
         if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-stages != ''"

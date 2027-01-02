@@ -60,7 +60,7 @@ impl Numbers {
     /// 基準の表。
     #[must_use]
     pub fn table(&self) -> String {
-        let mut text = "# 数\t値 (sake-trials bench --update が書く。仮想の時計で動かした sake prof summary)\n".to_owned();
+        let mut text = "# 数\t値 (sake-trials bench --update が書く。仮想の時計で Node (V8) で動かした sake prof summary)\n".to_owned();
         for (key, value) in &self.0 {
             text.push_str(&format!("{key}\t{value}\n"));
         }
