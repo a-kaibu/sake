@@ -1,5 +1,6 @@
 //! テクスチャと標本器の型。
 
+use super::super::element::{Class, Element};
 use super::*;
 use crate::shading::output::Compare;
 pub use super::wide::Wide;
@@ -54,9 +55,23 @@ pub enum Texels {
     Packed(Block),
     /// 8 ビットより広いか sRGB の並び。
     Wide(Wide),
+    /// 整数の並び。番地で読むだけで、標本しない。
+    Whole(Element),
 }
 
 impl Texels {
+    /// 読んだ値の型。
+    ///
+    /// # 契約
+    /// - 後: 整数の並びだけが整数 @test(sake::guests d3d11intload::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn class(self) -> Class {
+        match self {
+            Texels::Whole(element) => element.class(),
+            Texels::Octets(_) | Texels::Packed(_) | Texels::Wide(_) => Class::Float,
+        }
+    }
+
     /// テクセルが持つ要素 (赤・緑・青・アルファ)。
     ///
     /// # 契約
@@ -66,6 +81,7 @@ impl Texels {
             Texels::Octets(octets) => octets.present(),
             Texels::Packed(_) => [true; 4],
             Texels::Wide(kind) => kind.present(),
+            Texels::Whole(element) => element.present(),
         }
     }
 }

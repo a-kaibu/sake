@@ -87,7 +87,7 @@ fn format(texels: Texels) -> (u32, u32) {
         Texels::Packed(Block::Cut) => (BLOCKS, 0),
         Texels::Packed(Block::Listed) => (BLOCKS, 1),
         Texels::Packed(Block::Mixed) => (BLOCKS, 2),
-        Texels::Wide(_) => (SINGLES, 0),
+        Texels::Wide(_) | Texels::Whole(_) => (SINGLES, 0),
     };
     (code | present, kind)
 }
@@ -105,7 +105,7 @@ fn laid(texture: &Texture, bytes: &[u8]) -> (Vec<u8>, Vec<Slab>) {
     let size = match texture.texels {
         Texels::Packed(_) => return (bytes.to_vec(), surfaces),
         Texels::Octets(_) => 4,
-        Texels::Wide(_) => 16,
+        Texels::Wide(_) | Texels::Whole(_) => 16,
     };
     let (mut made, mut levels) = (Vec::new(), Vec::new());
     for surface in surfaces {
@@ -116,6 +116,7 @@ fn laid(texture: &Texture, bytes: &[u8]) -> (Vec<u8>, Vec<Slab>) {
                 match texture.texels {
                     Texels::Wide(kind) => made.extend(sheet.wide(kind, column, row).into_iter().flat_map(|part| part.to_bits().to_le_bytes())),
                     Texels::Octets(kind) => made.extend(sheet.octets(kind, column, row)),
+                    Texels::Whole(element) => made.extend(sheet.whole(element, column, row).into_iter().flat_map(u32::to_le_bytes)),
                     Texels::Packed(_) => {}
                 }
             }
