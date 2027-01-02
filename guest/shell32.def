@@ -42,3 +42,7 @@ SHParseDisplayName@20
 Shell_NotifyIconA@8
 Shell_NotifyIconW@8
 Shell_NotifyIconGetRect@8
+SetCurrentProcessExplicitAppUserModelID@4
+GetCurrentProcessExplicitAppUserModelID@4
+SHQueryUserNotificationState@4
+SHAddToRecentDocs@8
