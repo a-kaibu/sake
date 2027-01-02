@@ -31,6 +31,7 @@ use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use self::columns::Columns;
 pub use self::mesh::{Mesh, Triangle};
 pub use self::trace::Trace;
+pub use self::dot::Dot;
 use self::pieces::{Piece, Spot};
 use super::plane::Plane;
 use super::sample::{Sheet, Texture};
@@ -141,7 +142,10 @@ impl Triangle {
 }
 
 mod columns;
+mod dot;
 mod mesh;
+#[cfg(test)]
+mod recorded;
 mod trace;
 mod pieces;
 mod whole;

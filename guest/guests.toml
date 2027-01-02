@@ -21373,6 +21373,11 @@ about = "Direct3D 9 の線の画素のゲスト (`guest/d3d9line.c`)。"
 golden = true
 
 [[guest]]
+name = "d3d9dots"
+about = "Direct3D 9 の点の画素のゲスト (`guest/d3d9dots.c`)。"
+golden = true
+
+[[guest]]
 name = "wicencidx"
 about = "WriteSource のパレットの形式の源"
 golden = true
