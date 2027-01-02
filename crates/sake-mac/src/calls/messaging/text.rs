@@ -27,6 +27,8 @@ pub(super) struct Classes {
     dictionary: u64,
     /// `NSNumber`。
     number: u64,
+    /// `NSMutableString`。
+    mutable: u64,
 }
 
 impl Classes {
@@ -45,9 +47,19 @@ impl Classes {
         self.number
     }
 
+    /// `NSString` のクラス。
+    pub(super) const fn string(&self) -> u64 {
+        self.string[0]
+    }
+
+    /// `NSMutableString` のクラス。
+    pub(super) const fn mutable(&self) -> u64 {
+        self.mutable
+    }
+
     pub(super) const fn new(framework: &Framework) -> Classes {
-        let [string, constant, _, _, _, dictionary, _, array, _, _, number, ..] = &framework.classes;
-        Classes { string: [string.at, string.meta], constant: [constant.at, constant.meta], array: array.at, dictionary: dictionary.at, number: number.at }
+        let [string, constant, _, _, _, dictionary, _, array, _, _, number, _, _, _, mutable] = &framework.classes;
+        Classes { string: [string.at, string.meta], constant: [constant.at, constant.meta], array: array.at, dictionary: dictionary.at, number: number.at, mutable: mutable.at }
     }
 }
 
@@ -105,9 +117,24 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// 中身が `units` の自動解放する文字列。
     pub(super) fn made(&mut self, messaging: &mut Messaging, units: Vec<u16>) -> Result<u64, Stop> {
         let classes = messaging.text.ok_or_else(|| unhandled(end::Messaging::Receiver))?;
-        let at = self.autoreleased(messaging, classes.string[0], &[])?;
+        self.made_of(messaging, classes.string(), units)
+    }
+
+    /// `isa` のクラスの、中身が `units` の自動解放する文字列。
+    pub(super) fn made_of(&mut self, messaging: &mut Messaging, isa: u64, units: Vec<u16>) -> Result<u64, Stop> {
+        let at = self.autoreleased(messaging, isa, &[])?;
         messaging.strings.insert(at, units);
         Ok(at)
+    }
+
+    /// 後から変わらない文字列: `NSMutableString` はその時の写し、ほかはそのもの。
+    pub(super) fn fixed(&mut self, messaging: &mut Messaging, at: u64) -> Result<u64, Stop> {
+        let classes = messaging.text.ok_or_else(|| unhandled(end::Messaging::Receiver))?;
+        if self.pointer(at)? != classes.mutable() {
+            return Ok(at);
+        }
+        let units = self.units(messaging, at)?;
+        self.made(messaging, units)
     }
 
     /// `method` を行い、答えを RAX に置く。
@@ -123,7 +150,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let format = string::utf8(&self.units(messaging, value)?).ok_or_else(argument)?;
                 let bytes = self.format_string(cpu, &format, messaging)?;
                 let units = string::from_utf8(&bytes).ok_or_else(argument)?;
-                self.made(messaging, units)?
+                // (受け手はクラス)
+                self.made_of(messaging, receiver, units)?
             }
             Text::Length => len64(self.units(messaging, receiver)?.len()),
             Text::CharacterAtIndex => {
@@ -167,7 +195,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 let bytes = self.string(value, LONGEST)?;
                 match string::from_utf8(&bytes) {
-                    Some(units) => self.made(messaging, units)?,
+                    Some(units) => self.made_of(messaging, receiver, units)?,
                     None => 0,
                 }
             }

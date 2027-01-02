@@ -6,7 +6,7 @@ use sake_cpu::Operands;
 use sake_cpu::Flags;
 use sake_cpu::f80::Rounding;
 use sake_cpu::ieee::{self, Size};
-use sake_cpu::inst::sse::{Blend, Choice, Extended};
+use sake_cpu::inst::sse::{Binary, Blend, Choice, Extended, Float, Lanes};
 use sake_cpu::sse::Mxcsr;
 
 proptest! {
@@ -84,5 +84,19 @@ proptest! {
         let value = mxcsr.dot_product(Size::Single, Operands { a: packed(first), b: packed(second) }, control);
         let expected = (0..4).fold(0u128, |all, at| all | u128::from(if control & (1 << at) == 0 { 0 } else { total.to_bits() }) << (at * 32));
         prop_assert_eq!(value, Ok(expected));
+    }
+
+    /// 全ての例外を隠すとき、二つの半分をまとめた演算は、半分ずつの演算を続けたものと同じ値とフラグになる。
+    #[test]
+    fn halves_together_match_one_half_at_a_time(a in any::<[u128; 2]>(), b in any::<[u128; 2]>(), which in 0usize..6, double in any::<bool>()) {
+        let op = [Float::Add, Float::Sub, Float::Mul, Float::Div, Float::Min, Float::Sqrt][which];
+        let lanes = if double { Lanes::Pd } else { Lanes::Ps };
+        let (low, high) = (Operands { a: a[0], b: b[0] }, Operands { a: a[1], b: b[1] });
+        let (mut together, mut apart) = (Mxcsr::INIT, Mxcsr::INIT);
+        let joined = together.float_halves(op, lanes, low, high);
+        let first = apart.binary(Binary::Float(op, lanes), low);
+        let second = apart.binary(Binary::Float(op, lanes), high);
+        prop_assert_eq!(joined, first.and_then(|low| second.map(|high| (low, high))));
+        prop_assert_eq!(together, apart);
     }
 }

@@ -1,0 +1,8 @@
+--- !tapi-tbd
+tbd-version: 4
+targets: [ x86_64-macos ]
+install-name: '/usr/lib/libz.1.dylib'
+exports:
+  - targets: [ x86_64-macos ]
+    symbols: [ _zlibVersion, _crc32, _inflateInit_, _inflate, _inflateEnd, _deflateInit_, _deflate, _deflateEnd ]
+...
