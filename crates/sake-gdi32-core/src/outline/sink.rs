@@ -5,6 +5,7 @@ use sake_raster::gdi::figure::{Segment, Spot};
 use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::path::Recording;
 use sake_raster::gdi::plane::Plane;
+use sake_raster::gdi::wide::Diameter;
 use sake_raster::geom::Point;
 use sake_winapi::args::Hdc;
 use sake_winapi::step::Halt;
@@ -16,6 +17,7 @@ use crate::dc::Hgdi;
 use crate::drawing::draw_target;
 use crate::placement::Start;
 use crate::state::DcState;
+use crate::stroke::{PenDraw, Shaped, inside_diameter};
 
 /// 線と図形を描ける面。パスを記録していない DC のもの。
 pub(super) struct Paper {
@@ -52,6 +54,14 @@ impl Tape {
     /// `from` から新しい輪郭。
     pub(super) fn extend(&self, table: &mut dyn Table, from: Spot, segments: impl IntoIterator<Item = Segment>) -> Result<(), Halt> {
         self.record(table, |path| path.extend(from, segments))
+    }
+
+    /// 記録する図形の箱を内へ寄せるペンの直径 ([`inside_diameter`])。パスの記録でも、太い PS_INSIDEFRAME のペンを選んでいれば
+    /// 図形の箱は内へ寄る (guest/insidepath.golden)。
+    pub(super) fn inside_pen(&self, table: &mut dyn Table) -> Result<Option<Diameter>, Halt> {
+        table.state_mut(self.dc).ok_or(broken("DC が無い"))?.pen.apply();
+        let pen = table.pen_on(&self.state).map(|pen| PenDraw::shaped(self.state.place().map(), Shaped { style: pen.style, width: pen.width, ext: pen.ext }, pen.user));
+        inside_diameter(pen.as_ref())
     }
 
     /// DC の記録の途中のパスへ足す。

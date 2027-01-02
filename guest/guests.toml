@@ -8480,6 +8480,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "insidemap"
+about = "伸縮する写像の下の太いペンの楕円と矩形の画素のゲスト (`guest/insidemap.c`)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showkids"
 about = "見える子のあるポップアップを ShowWindow で見せる (`guest/showkids.c`、Castle of the Winds)。"
 exit = 42

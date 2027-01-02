@@ -12,7 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::arcs::reach;
 use super::sink::{Paper, Sink, sink};
-use super::{figure_lay, refused, Drawn, FALSE, Lay, TRUE, lay, on};
+use super::{figure_lay, framed_within, refused, Drawn, FALSE, Lay, TRUE, lay, on};
 use crate::brushing::{Inside, fill_shape};
 use crate::cases::Gdi32Case;
 use crate::clipping::drawn;
@@ -63,7 +63,8 @@ pub fn rectangle(mut lent: Drawing<'_>, (dc, left, top, right, bottom): (Hdc, Co
     let sink = sink(lent.table, lent.bits, dc)?;
     match &sink {
         Sink::Path(tape) => {
-            let figure = sink.plane()?.frame(corners, Reach::Framed, sink.turn()).map(|frame| Figure::rectangle(&frame));
+            let frame = sink.plane()?.frame(corners, Reach::Framed, sink.turn());
+            let figure = framed_within(tape.inside_pen(lent.table)?, frame)?.map(|frame| Figure::rectangle(&frame));
             tape.record(lent.table, |path| path.add(figure))?;
         }
         Sink::Paper(paper) => draw_rectangle(&mut lent, paper, sink.turn(), corners)?,
@@ -77,18 +78,31 @@ fn draw_rectangle(lent: &mut Drawing<'_>, paper: &Paper, turn: Turn, corners: Co
     let pen = pen_draw(lent.table, paper.dc(), target)?;
     let Some(area) = boxed(lay(paper, lent.bits, Drawn::Frame(&pen))?, corners) else { return Ok(()) };
     let Some(figure) = Frame::of_pixels(area, Reach::Framed, turn).map(|frame| Figure::rectangle(&frame)) else { return Ok(()) };
-    // 楕円の先の矩形の枠と、整数倍でない写像の太い PS_INSIDEFRAME の矩形は測っていない (guest/scaleshape.golden と合わない)。
-    if matches!(pen.tip, Some(Tip::Oval(_))) || (pen.style & 0xF == 6 && pen.tip.is_some() && !pen.magnified) {
+    // 整数倍でない写像の太い PS_INSIDEFRAME の矩形は、内へ寄せた箱を太いペンでなぞる (guest/insidepath.golden・insidemap.golden)。
+    let within = pen.frames_inside() && pen.tip.is_some() && !pen.magnified;
+    // ExtCreatePen の楕円の先の矩形の枠は測っていない。
+    if matches!(pen.tip, Some(Tip::Oval(_))) && pen.ext {
         return Err(refused(Gdi32Case::MappedDrawing));
     }
-    if pen.style & 0xF == 6 && stroke::nib(target, &pen)?.is_some() {
+    let figure = if within {
+        let Some(outer) = Frame::of_pixels(area, Reach::Framed, turn) else { return Ok(()) };
+        framed_within(inside_diameter(Some(&pen))?, Some(outer))?.map_or(figure, |frame| Figure::rectangle(&frame))
+    } else {
+        figure
+    };
+    if !within && pen.frames_inside() {
         return on(lent.table, &mut lent.guest, paper, |board| board.insideframe_rectangle(area, &pen));
     }
     let mut frame = pen_frame(lent.table, paper.dc(), target)?;
     if let Some(Tracer { nib: Some(nib), pen }) = &mut frame
         && !pen.ext
     {
-        *nib = rectangle_nib(pen.width, target.dc.attributes.miter().value());
+        let miter = target.dc.attributes.miter().value();
+        // 縦横で直径の違う先も、角は尖る (guest/insidemap.golden)。
+        *nib = match pen.tip {
+            Some(Tip::Oval(_)) => nib.clone().mitered(miter),
+            Some(Tip::Width(_)) | None => rectangle_nib(pen.width, miter),
+        };
     }
     if frame.as_ref().is_some_and(|frame| frame.nib.is_some()) {
         let rows = inside_rows(target, &figure);
@@ -117,18 +131,18 @@ fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl Fn
     }
     let sink = sink(lent.table, lent.bits, dc)?;
     let Some(boxed_in) = sink.corner_plane()?.frame(corners, reach(lent.table, &sink), sink.turn()) else { return Ok(Answer::new(TRUE)) };
-    let figure = outline(&boxed_in);
     match &sink {
-        Sink::Path(tape) => tape.record(lent.table, |path| path.add(figure))?,
+        Sink::Path(tape) => {
+            let figure = framed_within(tape.inside_pen(lent.table)?, Some(boxed_in))?.and_then(|frame| outline(&frame));
+            tape.record(lent.table, |path| path.add(figure))?;
+        }
         Sink::Paper(paper) => {
             let target = paper.target();
             let placed = figure_lay(&target.dc, lent.bits)?;
             let Some(area) = boxed(placed, corners) else { return Ok(Answer::new(TRUE)) };
             let frame = pen_frame(lent.table, paper.dc(), target)?;
-            let figure = match inside_diameter(frame.as_ref())? {
-                Some(pen) => outline(&boxed_in.inside(pen).ok_or(refused(Gdi32Case::InsideFrameShape))?),
-                None => figure,
-            };
+            let pen = inside_diameter(frame.as_ref().map(|frame| &frame.pen))?;
+            let figure = framed_within(pen, Some(boxed_in))?.and_then(|frame| outline(&frame));
             let brush = selected_brush(lent.table, &target.dc)?;
             if frame.is_some() {
                 if let Some(figure) = figure {

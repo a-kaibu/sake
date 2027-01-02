@@ -1,5 +1,6 @@
 //! 弧: `Arc`・`ArcTo`・`AngleArc`・`Chord`・`Pie` (28.4 の固定小数点の走査、guest/gdiarc.golden)。
 
+use sake_raster::gdi::wide::Diameter;
 use sake_raster::gdi::arc::Reach;
 use sake_raster::gdi::plane::Frame;
 use sake_raster::gdi::figure::{Between, Figure, Segment, Slice, Sweep};
@@ -46,6 +47,12 @@ struct Arced {
     figure: Figure,
 }
 
+/// 直径 `pen` の PS_INSIDEFRAME のペンで引く弧の輪郭。ペンが無ければ `None`。
+fn arced_within(pen: Option<Diameter>, boxed_in: &Frame, between: Between, slice: Slice) -> Result<Option<Figure>, Halt> {
+    let Some(pen) = pen else { return Ok(None) };
+    boxed_in.inside(pen).and_then(|inner| Figure::arc(&inner, between, slice)).map(Some).ok_or(refused(Gdi32Case::InsideFrameShape))
+}
+
 /// `Arc`・`Chord`・`Pie` の共通部。描いて TRUE。記録の途中ならパスへ足して TRUE。
 fn draw_arc_shape(mut lent: Drawing<'_>, dc: Hdc, corners: [Coord; 8], slice: Slice) -> Result<Answer, Halt> {
     let (sink, Arced { frame: boxed_in, between, figure }) = match arc_figure(&lent, dc, corners, slice)? {
@@ -53,13 +60,14 @@ fn draw_arc_shape(mut lent: Drawing<'_>, dc: Hdc, corners: [Coord; 8], slice: Sl
         Err(answer) => return Ok(answer),
     };
     match &sink {
-        Sink::Path(tape) => tape.record(lent.table, |path| path.add(Some(figure)))?,
+        Sink::Path(tape) => {
+            let figure = arced_within(tape.inside_pen(lent.table)?, &boxed_in, between, slice)?.unwrap_or(figure);
+            tape.record(lent.table, |path| path.add(Some(figure)))?;
+        }
         Sink::Paper(paper) => {
             let frame = pen_frame(lent.table, paper.dc(), paper.target())?;
-            let figure = match inside_diameter(frame.as_ref())? {
-                Some(pen) => boxed_in.inside(pen).and_then(|inner| Figure::arc(&inner, between, slice)).ok_or(refused(Gdi32Case::InsideFrameShape))?,
-                None => figure,
-            };
+            let pen = inside_diameter(frame.as_ref().map(|frame| &frame.pen))?;
+            let figure = arced_within(pen, &boxed_in, between, slice)?.unwrap_or(figure);
             if figure.closed {
                 let rows = inside_rows(paper.target(), &figure);
                 on(lent.table, &mut lent.guest, paper, |board| board.enclose(frame.as_ref(), Phase::Framed, &[figure], &rows))?;

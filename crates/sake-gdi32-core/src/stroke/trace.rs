@@ -48,24 +48,27 @@ pub fn pen_frame(canvas: &mut dyn Canvas, dc: Hgdi, target: &Target) -> Result<O
     Ok(Some(Tracer { pen, nib }))
 }
 
-/// 太い PS_INSIDEFRAME のペン `frame` の、装置の上の直径 (1/16 画素)。ほかのペンと細いペンは `None`。丸い図形はこの半分だけ
-/// 内の箱で引く (guest/insideell.golden)。
+/// 箱が内へ寄る一番小さい直径: 1.5 画素 (1/16 画素で 24)。guest/insidepath.golden では 23 までは寄らず、27 からは寄る。
+const INSET_FROM: u32 = 24;
+
+/// 太い PS_INSIDEFRAME のペン `pen` の、装置の上の直径 (1/16 画素)。ほかのペンと細いペンは `None`。図形はこの半分だけ内の
+/// 箱で引く (guest/insideell.golden・guest/insidepath.golden)。
 ///
 /// # Errors
 ///
-/// 丸める向きの分からない直径と、測っていない直径 (縦横で違うか、1/16 画素の奇数)。
+/// 丸める向きの分からない直径。
 ///
 /// # 契約
 /// - 後: 伸縮する写像の下でも、画素に丸める前の直径 @test(only_a_wide_inside_frame_pen_has_an_inside_diameter)
-pub fn inside_diameter(frame: Option<&Tracer>) -> Result<Option<Diameter>, Halt> {
-    let inside = frame.filter(|frame| frame.nib.is_some() && style_kind(frame.pen.style) == 6);
-    inside.map(|frame| frame.pen.spread.filter(|spread| measured(*spread)).ok_or(refused(Gdi32Case::InsideFrameShape))).transpose()
-}
-
-/// 丸い図形を内へ寄せる規則を測った直径か。縦横が同じで半分が 1/16 画素の整数になる直径だけを測った
-/// (guest/insideell.golden)。縦横で違う直径は、半分だけ寄せた形が実機と合わない。
-const fn measured(spread: Diameter) -> bool {
-    spread.across == spread.down && spread.across.is_multiple_of(2)
+pub fn inside_diameter(pen: Option<&PenDraw>) -> Result<Option<Diameter>, Halt> {
+    let Some(pen) = pen.filter(|pen| pen.frames_inside()) else { return Ok(None) };
+    let spread = pen.spread.ok_or(refused(Gdi32Case::InsideFrameShape))?;
+    // 縦横とも 1.5 画素に満たないペンでは、箱は寄らない。片方だけが満たないペンは測っていない。
+    match (spread.across >= INSET_FROM, spread.down >= INSET_FROM) {
+        (true, true) => Ok(Some(spread)),
+        (false, false) => Ok(None),
+        _ => Err(refused(Gdi32Case::InsideFrameShape)),
+    }
 }
 
 /// 箱を持つ図形の輪郭をなぞるペン ([`pen_frame`])。太い PS_INSIDEFRAME は箱を縮めるので拒む。

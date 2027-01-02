@@ -137,7 +137,6 @@ impl Figure {
         }
         let points = match frame.boxing {
             Boxing::Pixels(area, Reach::Framed, turn) => Vec::from(arc::ellipse_frame(area, turn)?),
-            Boxing::Inside(ends, turn) => Vec::from(arc::ellipse_ends(ends, turn)),
             Boxing::Pixels(_, Reach::Filled, _) | Boxing::Mapped => arc::whole_ellipse(&frame.oval),
         };
         Figure::bezier(&points).map(|figure| Figure { closed: true, ..figure })

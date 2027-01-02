@@ -54,6 +54,10 @@ impl Nib {
         Nib { ring: Ring::oval(diameter), width, cap: Cap::Round, join: Join::Round, broken: None }
     }
 
+    /// 継ぎを尖らせた (限り `limit`) ペン。
+    #[must_use]
+    pub fn mitered(self, limit: f32) -> Nib { Nib { join: Join::Miter(limit), ..self } }
+
     /// 破線の種類 `broken` を持つペン。
     #[must_use]
     pub fn broken(self, broken: Broken) -> Nib {
