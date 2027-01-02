@@ -71,7 +71,7 @@ thread_local! {
     static ENVIRONMENT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// ホストが置いた、翻訳器の印と前の実行の保存 (sake_translations が置く)。
     static GIVEN: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
-    /// 直前の実行の後の翻訳の保存 (頼まれていないか、64 ビットの翻訳でなければ空)。
+    /// 直前の実行の後の翻訳の保存 (頼まれていないか、翻訳器を使わなければ空)。
     static KEPT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 次の sake_mount の名前 (sake_mount_name が置く)。
     static MOUNT_NAME: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };

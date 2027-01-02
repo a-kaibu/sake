@@ -7,11 +7,14 @@ pub mod image;
 pub mod library;
 mod lookup;
 pub mod objects;
+mod reflection;
 pub mod returns;
+pub mod weak;
 
 use sake_ordered::BTreeMap;
 
 pub use lookup::{Ancestor, Unrecognized};
+pub use reflection::{Declared, Side, documented_by_root};
 
 /// インスタンス変数。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,8 +96,8 @@ struct Class {
     meta: u64,
     name: Vec<u8>,
     instance_size: u32,
-    /// 自分のインスタンス変数の名前と、決め直した後の位置。
-    ivars: BTreeMap<Vec<u8>, u32>,
+    /// 自分のインスタンス変数の名前から、決め直した後の位置と、位置を持つ欄の番地。
+    ivars: BTreeMap<Vec<u8>, (u32, u64)>,
     methods: BTreeMap<Vec<u8>, u64>,
     class_methods: BTreeMap<Vec<u8>, u64>,
 }
@@ -133,11 +136,11 @@ fn slide(class: &Definition, inherited: u32, slides: &mut Vec<Slide>) -> Option<
 }
 
 /// 名前から位置。同じ名前は先のものが残る。
-fn placed(ivars: &[Ivar], moved: u32) -> Option<BTreeMap<Vec<u8>, u32>> {
+fn placed(ivars: &[Ivar], moved: u32) -> Option<BTreeMap<Vec<u8>, (u32, u64)>> {
     let mut placed = BTreeMap::new();
     for ivar in ivars {
         if !placed.contains_key(&ivar.name) {
-            placed.insert(ivar.name.clone(), ivar.offset.checked_add(moved)?);
+            placed.insert(ivar.name.clone(), (ivar.offset.checked_add(moved)?, ivar.slot));
         }
     }
     Some(placed)

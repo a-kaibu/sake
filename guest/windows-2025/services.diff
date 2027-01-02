@@ -1,0 +1,25 @@
+--- guest/services.golden
++++ windows-2025/services
+@@ -3 +3 @@
+-open.create 0x00000000 error=0x00000005
++open.create 0x00000001 error=0x00000000
+@@ -5 +5 @@
+-open.lock 0x00000000 error=0x00000005
++open.lock 0x00000001 error=0x00000000
+@@ -7,2 +7,2 @@
+-open.boot 0x00000000 error=0x00000005
+-open.delete 0x00000000 error=0x00000005
++open.boot 0x00000001 error=0x00000000
++open.delete 0x00000001 error=0x00000000
+@@ -10,2 +10,2 @@
+-open.write_dac 0x00000000 error=0x00000005
+-open.all 0x00000000 error=0x00000005
++open.write_dac 0x00000001 error=0x00000000
++open.all 0x00000001 error=0x00000000
+@@ -13,3 +13,3 @@
+-open.generic_write 0x00000000 error=0x00000005
+-open.generic_execute 0x00000000 error=0x00000005
+-open.generic_all 0x00000000 error=0x00000005
++open.generic_write 0x00000001 error=0x00000000
++open.generic_execute 0x00000001 error=0x00000000
++open.generic_all 0x00000001 error=0x00000000

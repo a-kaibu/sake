@@ -42,6 +42,7 @@ pub mod named_pipes;
 pub mod names;
 pub mod notice;
 pub mod notify;
+pub mod numbers;
 pub mod open;
 pub mod overlapped;
 pub mod path;
@@ -160,7 +161,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &hfile::APIS,
     &identity::APIS,
     &inifile::APIS,
-    &region::APIS, &inquiry::APIS,
+    &region::APIS, &inquiry::APIS, &numbers::APIS,
     &interlocked::APIS,
     &interlocked::slist::APIS,
     &language::APIS,

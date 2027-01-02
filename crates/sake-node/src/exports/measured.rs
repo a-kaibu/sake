@@ -92,7 +92,7 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page
             None => options,
         };
         let Some(mut translator) = translator else { return Ok((measured(&mut host, Reference, program, options, record), None)) };
-        let outcome = measured(&mut host, &mut translator, program, options, record);
+        let outcome = super::translations::keeping(&mut translator, |translator| measured(&mut host, translator, program, options, record));
         Ok((outcome, Some(counted(&translator))))
     });
     let Some((outcome, stats)) = settled(ran.map_err(refused)) else { return u32::MAX };

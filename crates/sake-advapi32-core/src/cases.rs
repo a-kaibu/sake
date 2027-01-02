@@ -113,3 +113,20 @@ sake_core::cases! {
         UnreadableActivity = "読めない活動の番号",
     }
 }
+
+sake_core::cases! {
+    /// サービス制御マネージャーの、扱わない使い方。
+    ServiceCase {
+        RemoteMachine = "他の機械の OpenSCManager (機械の名前が空でない)",
+        Builtin = "Windows に初めから入っているサービスの OpenService",
+        DatabaseAndAccess = "開けないデータベースと与えられないアクセスを合わせた OpenSCManager",
+        PrivilegeAndDenied = "ACCESS_SYSTEM_SECURITY と与えられないアクセスを合わせた OpenSCManager",
+        UnreadableText = "読めない名前か、ASCII の外の字のある 256 バイトを超える A の名前",
+        UnmeasuredCreate = "名前が空か実行ファイルのパスが NULL の CreateService",
+        UnmeasuredReceiver = "受け取り先が NULL のサービスの状態の関数",
+        UnmeasuredHandler = "名前か関数が NULL の RegisterServiceCtrlHandler",
+        UnmeasuredTable = "表が NULL か空の StartServiceCtrlDispatcher",
+        StatusHandle = "サービスでないプロセスの、0 でないハンドルの SetServiceStatus",
+        HandlesExhausted = "渡すハンドルが尽きた",
+    }
+}
