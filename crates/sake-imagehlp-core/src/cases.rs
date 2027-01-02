@@ -12,6 +12,8 @@ sake_core::cases! {
         LongExportName = "4096 バイト以上の export の名前と PDB のパス",
         DecoratedExport = "飾られた名前を戻す指定の下の、飾られた export の名前",
         EmptyNameBuffer = "名前を受ける長さが 0 の SymFromAddr",
+        SearchPathCharacters = "コードページや UTF-16 にできない文字の探す道",
+        ReinvadingSession = "取り込むかを変えた二度目の SymInitialize",
         LongSearchPath = "4096 バイト以上のシンボルを探す道",
         NoRoomForRecord = "関数の記録の置き場が取れない SymFunctionTableAccess64",
         ForeignMachine = "このプログラムと違う機械の StackWalk64",

@@ -4,6 +4,8 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/x64dbgsym.c"),
     include_str!("../../../../../guest/dbgaddr.c"),
     include_str!("../../../../../guest/x64dbgaddr.c"),
+    include_str!("../../../../../guest/dbgpath.c"),
+    include_str!("../../../../../guest/x64dbgpath.c"),
     include_str!("../../../../../guest/stackwalk.c"),
     include_str!("../../../../../guest/x64stackwalk.c"),
     include_str!("../../../../../guest/stackframe.c"),

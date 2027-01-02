@@ -14616,6 +14616,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "dbgpath"
+about = "dbghelp のシンボルを探す道のゲスト (`guest/dbgpath.c`、ripgrep・Firefox・Node.js)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgpath"
+about = "dbgpath の x64 版 (`guest/x64dbgpath.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "dbgstra"
 about = "デバッガの付いていないプロセスの OutputDebugStringAを確かめるゲスト (`guest/dbgstra.c`)。"
 golden = true
