@@ -4,9 +4,10 @@ use sake_cpu::decode::Cursor;
 use sake_cpu::decode::sse::Mandatory;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::Int;
+use sake_cpu::sse::strings::Control;
 
-use crate::inst::Place;
-use crate::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended, Lane, Lanes, Pair, Sse, Way, Widening, Xmm};
+use crate::inst::{Bmi, Op, Place};
+use crate::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended, Lane, Lanes, Lengths, Pair, Sse, StringCompare, StringOutput, Way, Widening, Xmm};
 use crate::state::{Width, XmmReg};
 
 use super::{DecodeError, ModRm, Prefixes, Rm, modrm};
@@ -45,6 +46,7 @@ const fn without_immediate(number: u8) -> Option<Arithmetic> {
         0x25 => New(Extended::SignExtend(Widening::DwordToQword)),
         0x28 => New(Extended::MulWideSigned),
         0x29 => Lanes(Int::Equal, Lane::Q),
+        0x37 => Lanes(Int::Greater, Lane::Q),
         0x2B => New(Extended::PackUnsignedWords),
         0x30 => New(Extended::ZeroExtend(Widening::ByteToWord)),
         0x31 => New(Extended::ZeroExtend(Widening::ByteToDword)),
@@ -98,6 +100,23 @@ pub(super) fn escaped(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandato
     if escape == 0x3A { immediate(cur, prefixes, &modrm, number) } else { plain(&modrm, number) }
 }
 
+/// F2 の付いた 0x0F 0x38 の CRC32 (番号 F0 は 8 ビット、F1 はオペランドの幅を読む)。
+///
+/// # 契約
+/// - 拒む: 読めなければ `TooLong` か `Short`、他の番号は `Unsupported`
+/// - 後: CRC32 の命令 @test(sake-x64::iced any_bytes_agree_with_iced) @test(random_instructions_match_the_cpu)
+/// - 失敗: 変えうる cur — 読めた分だけ進む
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes) -> Result<Op, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
+pub(super) fn crc32(cur: &mut Cursor<'_>, prefixes: &Prefixes) -> Result<Op, DecodeError> {
+    let number = cur.u8()?;
+    if !matches!(number, 0xF0 | 0xF1) {
+        return Err(DecodeError::Unsupported);
+    }
+    let modrm = modrm(cur, prefixes)?;
+    let width = prefixes.width(number);
+    Ok(Op::Bits(Bmi::Crc32, width, modrm.full(), modrm.place(prefixes, width)))
+}
+
 /// 0x0F 0x38 の後の番号の命令。
 fn plain(modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> {
     let (xmm, other) = (XmmReg::from_bits(modrm.reg), modrm.xmm_operand());
@@ -122,7 +141,7 @@ const fn whole(modrm: &ModRm, prefixes: &Prefixes) -> Place {
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 fn immediate(cur: &mut Cursor<'_>, prefixes: &Prefixes, modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> {
     // 扱わない番号は、即値が足りなくても `Unsupported`。
-    if !matches!(number, 0x08..=0x0F | 0x14..=0x17 | 0x20..=0x22 | 0x40..=0x42 | 0x44 | 0xDF) {
+    if !matches!(number, 0x08..=0x0F | 0x14..=0x17 | 0x20..=0x22 | 0x40..=0x42 | 0x44 | 0x60..=0x63 | 0xDF) {
         return Err(DecodeError::Unsupported);
     }
     let control = cur.u8()?;
@@ -160,6 +179,14 @@ fn immediate(cur: &mut Cursor<'_>, prefixes: &Prefixes, modrm: &ModRm, number: u
         0x42 => binary(Extended::SumsOfDifferences(control)),
         0x44 => binary(Extended::CarrylessMultiply(control)),
         0xDF => binary(Extended::AesKeyAssist(control)),
+        // PCMPESTRM・PCMPESTRI・PCMPISTRM・PCMPISTRI。REX.W は長さのレジスタの幅 (PCMPISTRx では働かない)。
+        0x60..=0x63 => Sse::CompareStrings(StringCompare {
+            control: Control(control),
+            lengths: if number < 0x62 { Lengths::Registers(if prefixes.rex.w { Width::W64 } else { Width::W32 }) } else { Lengths::Terminated },
+            output: if number & 1 == 0 { StringOutput::Mask } else { StringOutput::Index },
+            a: xmm,
+            b: other,
+        }),
         _ => return Err(DecodeError::Unsupported),
     })
 }

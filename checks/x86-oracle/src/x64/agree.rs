@@ -32,6 +32,15 @@ pub fn agree_bits<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, 
     agree_on(machine, peer, bits::bytes);
 }
 
+/// SSE4.2 の文字列の比較だけを、[`agree`] と同じように比べる。
+///
+/// # Panics
+///
+/// 食い違いがあれば、種類ごとに一つずつ見せて。
+pub fn agree_strings<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer) {
+    agree_on(machine, peer, strings::bytes);
+}
+
 fn agree_on<M: Machine>(machine: impl Fn() -> M + Clone + Send + 'static, peer: Peer, source: Source) {
     let workers: Vec<_> = (0..4)
         .map(|seed| {
