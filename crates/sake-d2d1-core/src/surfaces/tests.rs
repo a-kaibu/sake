@@ -1,3 +1,4 @@
+use crate::held::Backing;
 use crate::lists::{List, Lists};
 use crate::References;
 use crate::cases::E_INVALIDARG;
@@ -67,15 +68,15 @@ impl Surfaces for World {
         Some(7)
     }
 
-    fn source(&mut self, _device: u32) -> Option<Option<Id>> {
-        Some(Some(self.source))
+    fn source(&mut self, _device: u32) -> Result<Option<Id>, NotDevice> {
+        Ok(Some(self.source))
     }
 
-    fn bitmap_at(&self, at: u32) -> Option<Option<Shared>> {
+    fn bitmap_at(&self, at: u32) -> Option<Backing<Shared>> {
         let held = Shared { surface: self.source, pixels: [8, 4], format: Format { code: 87, alpha: PREMULTIPLIED }, dots: [DPI; 2], options: TARGET };
         match at {
-            2 => Some(Some(held)),
-            3 => Some(None),
+            2 => Some(Backing::Surface(held)),
+            3 => Some(Backing::Own),
             _ => None,
         }
     }

@@ -64,7 +64,7 @@ pub fn abc(font: &Ttf, logical: &Font, glyph: u16, smooth: Smooth) -> Option<(i6
     let Some((bounds, points)) = font.glyphs.get(usize::from(glyph))? else {
         return Some((0, 1, w.checked_sub(1)?));
     };
-    let Some(reach) = z.reach(Contours { bounds: *bounds, points })? else {
+    let Some(reach) = z.reach(Contours { bounds: *bounds, points }).ok()? else {
         return Some((0, 1, w.checked_sub(1)?));
     };
     let (left, right) = smooth.columns(reach.low..reach.high)?;

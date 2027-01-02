@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// 範囲を測る点の無い輪郭。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoPoints;
+
 /// フォントと要求から決まる大きさの情報。
 #[derive(Clone, Copy, Debug)]
 pub struct Scale {
@@ -133,19 +137,21 @@ impl Scale {
         }
     }
 
-    /// 輪郭の横の範囲。上がりと下がりの外の輪郭は `Ok(None)`。
+    /// 輪郭の横の範囲。上がりと下がりの外の輪郭は `None`。
     ///
     /// # 契約
-    /// - 拒む: 斜体で点の無い輪郭は `None`
+    /// - 拒む: 斜体で点の無い輪郭は `NoPoints`
     /// - 後: 斜体でなければ境界の矩形の横、斜体ならずらした点の範囲 @test(an_upright_reach_is_the_scaled_bounds)
-    #[must_use]
-    pub fn reach(&self, glyph: Contours<'_>) -> Option<Option<Reach>> {
+    ///
+    /// # Errors
+    /// 斜体で点の無い輪郭。
+    pub fn reach(&self, glyph: Contours<'_>) -> Result<Option<Reach>, NoPoints> {
         let (x0, y0, x1, y1) = (i64::from(glyph.bounds.0), i64::from(glyph.bounds.1), i64::from(glyph.bounds.2), i64::from(glyph.bounds.3));
         if y1 < self.descent.wrapping_neg() || y0 > self.ascent {
-            return Some(None);
+            return Ok(None);
         }
         if !self.asked.italic {
-            return Some(Some(Reach { low: self.q(x0), high: self.q(x1) }));
+            return Ok(Some(Reach { low: self.q(x0), high: self.q(x1) }));
         }
         let mut lo = i64::MAX;
         let mut hi = i64::MIN;
@@ -156,7 +162,7 @@ impl Scale {
                 hi = hi.max(qx);
             }
         }
-        (lo != i64::MAX).then_some(Some(Reach { low: lo, high: hi }))
+        if lo == i64::MAX { Err(NoPoints) } else { Ok(Some(Reach { low: lo, high: hi })) }
     }
 
     /// 進み `width` の文字が列 `columns` を黒く塗るときの 3 つの値。

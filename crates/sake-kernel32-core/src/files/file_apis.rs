@@ -17,7 +17,8 @@ mod tests;
 ///
 /// # Errors
 /// 止まらない。
-pub const fn are_file_apis_ansi(kind: &mut NameKind, (): ()) -> Result<Answer, Halt> {
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "処理は、表から状態を参照で受け取る")]
+pub const fn are_file_apis_ansi(kind: &NameKind, (): ()) -> Result<Answer, Halt> {
     Ok(Answer::new(kind.answer()))
 }
 

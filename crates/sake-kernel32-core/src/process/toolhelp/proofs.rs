@@ -24,7 +24,7 @@ fn toolhelp_positions() {
     let count: usize = kani::any();
     let next: usize = kani::any();
     let first: bool = kani::any();
-    let stepped = step(count, next, first);
+    let stepped = step(count, next, if first { Walk::First } else { Walk::Next });
     let at = if first { 0 } else { next };
     match stepped.shown {
         Some(shown) => assert!(shown == at && shown < count && stepped.next == shown + 1),

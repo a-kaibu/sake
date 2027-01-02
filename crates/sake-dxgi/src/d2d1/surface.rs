@@ -9,9 +9,10 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_d2d1_core::held::Backing;
 use sake_d2d1_core::paints::Painting as _;
 use sake_d2d1_core::surface::CANNOT_DRAW;
-use sake_d2d1_core::surfaces::{Found, Replied, Surfaces, Surfacing, Wanting};
+use sake_d2d1_core::surfaces::{Found, NotDevice, Replied, Surfaces, Surfacing, Wanting};
 use sake_d3d11_core::lives::Id;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
@@ -40,17 +41,17 @@ impl Surfaces for D2d1 {
         }
     }
 
-    fn source(&mut self, device: u32) -> Option<Option<Id>> {
+    fn source(&mut self, device: u32) -> Result<Option<Id>, NotDevice> {
         match self.objects.kind_ref(device) {
-            Some(Object::Device(device)) => Some(device.source),
-            _ => None,
+            Some(Object::Device(device)) => Ok(device.source),
+            _ => Err(NotDevice),
         }
     }
 
-    fn bitmap_at(&self, at: u32) -> Option<Option<Shared>> {
+    fn bitmap_at(&self, at: u32) -> Option<Backing<Shared>> {
         match self.objects.kind_ref(at) {
-            Some(Object::Owned(_, Thing::Shared(held))) => Some(Some(*held)),
-            Some(Object::Owned(_, Thing::Bitmap(_))) => Some(None),
+            Some(Object::Owned(_, Thing::Shared(held))) => Some(Backing::Surface(*held)),
+            Some(Object::Owned(_, Thing::Bitmap(_))) => Some(Backing::Own),
             _ => None,
         }
     }

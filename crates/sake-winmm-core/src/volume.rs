@@ -102,7 +102,7 @@ impl Default for Loudness {
 impl Loudness {
     /// 今の大きさ。
     #[must_use]
-    pub const fn volume(&self) -> Volume {
+    pub const fn volume(self) -> Volume {
         self.volume
     }
 

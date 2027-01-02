@@ -1,5 +1,6 @@
 //! ID2D1DeviceContext::SetTarget。
 
+use crate::held::Backing;
 use sake_vector::form::BGRA;
 use sake_vector::image::Area;
 use sake_winapi::args::ComObject;
@@ -41,7 +42,7 @@ impl Operation for SetTarget {
         } else if image.0 != 0 {
             let owner = surfacing.objects.maker(this.0);
             let device = surfacing.objects.maker(image.0);
-            let made = surfacing.objects.bitmap_at(image.0).flatten();
+            let made = surfacing.objects.bitmap_at(image.0).and_then(Backing::surface);
             let Some(made) = made.filter(|_| device == owner) else { return Err(refused(D2d1Case::UnmeasuredTarget)) };
             if made.options & TARGET == 0 {
                 target(&mut surfacing, this.0)?.record(INVALID_TARGET);
@@ -83,7 +84,7 @@ fn retained(surfacing: &mut Surfacing<'_>, image: u32) -> bool {
 fn swap(surfacing: &mut Surfacing<'_>, this: u32, image: u32) -> Stepped {
     let empty = Format { code: 0, alpha: 0 };
     let listed = surfacing.objects.list(image).is_some();
-    let made = surfacing.objects.bitmap_at(image).flatten();
+    let made = surfacing.objects.bitmap_at(image).and_then(Backing::surface);
     let (place, pixels, format) = match made {
         Some(made) => (Place::Bound(image), made.pixels, made.format),
         None if listed => (Place::Recording(image), [0, 0], empty),

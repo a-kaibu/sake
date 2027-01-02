@@ -135,7 +135,7 @@ pub fn offset_rgn(regions: &mut dyn Regions, (region, across, down): (Hrgn, Coor
 /// # Errors
 ///
 /// 領域でないハンドル。
-pub fn equal_rgn(regions: &mut dyn Regions, (first, second): (Hrgn, Hrgn)) -> Result<Answer, Halt> {
+pub fn equal_rgn(regions: &dyn Regions, (first, second): (Hrgn, Hrgn)) -> Result<Answer, Halt> {
     if first.0 == 0 || second.0 == 0 {
         return Ok(Answer::new(0));
     }

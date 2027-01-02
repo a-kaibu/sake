@@ -88,8 +88,8 @@ impl Uptime for Since {
 proptest! {
     #[test]
     fn the_tick_counts_share_one_clock(millis in any::<u64>()) {
-        let long = get_tick_count64(&mut Since(millis), ())?;
-        let short = get_tick_count(&mut Since(millis), ())?;
+        let long = get_tick_count64(&Since(millis), ())?;
+        let short = get_tick_count(&Since(millis), ())?;
         prop_assert_eq!(long.long(), Some(millis));
         prop_assert_eq!(short.long(), Some(millis % (1 << 32)));
         prop_assert_eq!((long.error, short.error), (None, None));

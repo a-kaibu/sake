@@ -27,9 +27,7 @@ impl Datafile {
     }
 }
 
-/// そのハンドルは実行ファイルとゲストの DLL のどちらの基底でもない (資源を問う操作が拒んだ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct NotModule;
+pub use sake_kernel32_core::resources::calls::NotModule;
 
 impl crate::win::Core {
     /// 実行ファイルの資源。

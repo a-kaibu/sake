@@ -41,7 +41,7 @@ proptest! {
         }
         let size = get_file_size(&mut world, (Handle(handle), Va::new(0))).unwrap();
         prop_assert_eq!(u64::from(size.value), if handle == FILE { length } else { 0 });
-        let kind = get_file_type(&mut world, (Handle(handle),)).unwrap();
+        let kind = get_file_type(&world, (Handle(handle),)).unwrap();
         prop_assert_eq!(kind.value, if handle == FILE { 1 } else { 2 });
     }
 

@@ -61,7 +61,7 @@ impl Mxcsr {
     /// # 契約
     /// - 後: 下位 16 ビット @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
     #[must_use]
-    pub const fn bits(&self) -> u16 {
+    pub const fn bits(self) -> u16 {
         self.0
     }
 
@@ -70,7 +70,7 @@ impl Mxcsr {
     /// # 契約
     /// - 後: 予約のビットが 0 の値 @test(sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz)
     #[must_use]
-    pub fn get(&self) -> u32 {
+    pub fn get(self) -> u32 {
         u32::from(self.0)
     }
 
@@ -79,7 +79,7 @@ impl Mxcsr {
     /// # 契約
     /// - 後: MXCSR の RC の方向、FTZ が立ち下位桁あふれを隠していれば flush、DAZ が立っていれば daz @test(sse_instructions_match_the_cpu)
     #[must_use]
-    pub const fn mode(&self) -> Mode {
+    pub const fn mode(self) -> Mode {
         let rounding = Rounding::from_control((self.0 >> 3) & 0xC00);
         let flush = self.0 & FTZ != 0 && self.masked().contains(Exceptions::UNDERFLOW);
         Mode { rounding, flush, daz: self.0 & DAZ != 0 }
@@ -90,7 +90,7 @@ impl Mxcsr {
     /// # 契約
     /// - 後: MXCSR のビット 7 から 12 の例外 @test(sse_instructions_match_the_cpu)
     #[must_use]
-    pub const fn masked(&self) -> Exceptions {
+    pub const fn masked(self) -> Exceptions {
         Exceptions::from_bits((self.0 >> MASK_SHIFT) & 0x3F)
     }
 

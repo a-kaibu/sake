@@ -107,7 +107,7 @@ fn chosen(gdi: &Gdi, dc: Hgdi) -> Vec<[Hgdi; KINDS]> {
 }
 
 fn memory_dc(gdi: &mut Gdi) -> Hgdi {
-    let dc = gdi.new_dc(Surface::Bitmap(gdi.default_bitmap()), None);
+    let dc = Gdi::new_dc(Surface::Bitmap(Gdi::default_bitmap()), None);
     gdi.insert(Object::Dc(dc)).expect("DC")
 }
 
