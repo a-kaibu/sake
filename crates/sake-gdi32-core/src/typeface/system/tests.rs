@@ -124,9 +124,9 @@ proptest! {
         let mut files = msgothic();
         let face = &mut files[0].faces[0];
         face.outline.mac = [1800, -400, gap];
-        face.win_line = u32::try_from(2200 + i32::from(over)).unwrap();
+        face.win_line = u32::try_from(i32::from(over).saturating_add(2200)).unwrap();
         let found = super::answers::external_leading(face, sake_font::bytecode::Ppem { wide: tall, tall }).unwrap();
-        let exact = f64::from((i32::from(gap) - i32::from(over)).max(0)) * f64::from(tall) / f64::from(face.upm);
+        let exact = f64::from(i32::from(gap).saturating_sub(i32::from(over)).max(0)) * f64::from(tall) / f64::from(face.upm);
         prop_assert!((f64::from(found) - exact).abs() <= 0.5);
     }
 }

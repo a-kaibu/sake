@@ -58,7 +58,7 @@ fn western(found: &Sized<'_>, glyph: u16, smooth: Smooth) -> Result<Option<Exten
         (Smooth::Clear, 12) if is("Times New Roman") => b"N|",
         (Smooth::Clear, _) => unmatched_segoe(ppem),
     };
-    if !is("Verdana") && !is("Segoe UI") && !(is("Times New Roman") && ppem == 12) {
+    if !(is("Verdana") || is("Segoe UI") || is("Times New Roman") && ppem == 12) {
         return Ok(None);
     }
     let shown = |byte: &u8| found.face.glyph_of(u32::from(*byte)) == Some(glyph);
