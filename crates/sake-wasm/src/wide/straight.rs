@@ -17,7 +17,7 @@ use crate::body::Body;
 pub(super) fn module<M: Target>(head: &head::Head, block: &Block<M>, path: MemoryPath) -> Option<Vec<u8>> {
     let last = *block.steps.last()?;
     let mut changes = None;
-    let sketch = Sketch::new(block, Some(last.after().next()), false, Some(&mut changes))?;
+    let sketch = Sketch::new(block, Some(last.after().next()), Some(&mut changes))?;
     let reads_flags = sketch.reads(M::Input::FLAGS);
     let needs = |input: M::Input| sketch.reads(input);
     let room = Room::new::<M>(needs).with(sketch.values);
