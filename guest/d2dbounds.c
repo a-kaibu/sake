@@ -56,6 +56,7 @@ static void images(void) {
     static const DWORD rect[4] = {0x3F800000u, ZERO, 0x40400000u, 0x40000000u};
     static const DWORD red[4] = {0x3F800000u, ZERO, ZERO, 0x3F800000u};
     static const DWORD fill_rect[4] = {0x3FC00000u, 0x40000000u, 0x40A00000u, 0x40C00000u};
+    static const DWORD second_rect[4] = {0xC0000000u, 0x40400000u, 0x3F800000u, 0x41000000u};
     void *bitmap = NULL, *fine = NULL, *crop, *flood, *list = NULL, *brush = NULL, *cropped, *flooded;
     line("bitmap", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, 0, 0, (DWORD)properties, (DWORD)&bitmap));
     line("fine", SLOT(CALL6, context, CONTEXT_CREATE_BITMAP)(context, 4, 2, 0, 0, (DWORD)dense, (DWORD)&fine));
@@ -70,6 +71,7 @@ static void images(void) {
     SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, (DWORD)list);
     begin(context);
     SLOT(CALL2, context, TARGET_FILL_RECTANGLE)(context, (DWORD)fill_rect, (DWORD)brush);
+    SLOT(CALL2, context, TARGET_FILL_RECTANGLE)(context, (DWORD)second_rect, (DWORD)brush);
     line("recorded", end(context));
     SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, 0);
     line("close", SLOT(CALL0, list, LIST_CLOSE)(list));
