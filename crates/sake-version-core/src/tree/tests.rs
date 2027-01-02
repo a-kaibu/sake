@@ -131,3 +131,17 @@ fn the_measured_tree_answers_the_measured_queries() {
     assert_eq!(find(&tree, b"\\StringFileInfo\\041104b0\\Missing"), Ok(None));
     assert_eq!(align4(5), Some(8));
 }
+
+proptest! {
+    /// 小さい入れ物へ切り詰めた木 (guest/verroom.golden): 根の固定情報は 92 から、子はその全体が残れば見つかる。
+    #[test]
+    fn a_cut_tree_has_no_cut_nodes(quarter in 11_usize..=78) {
+        let length = quarter.saturating_mul(4);
+        let mut tree = measured_tree();
+        tree.truncate(length);
+        tree.splice(..2, u16::try_from(length).expect("小さい").to_le_bytes());
+        prop_assert_eq!(find(&tree, b"\\").map(|found| found.is_some()), Ok(length >= 92));
+        prop_assert_eq!(find(&tree, b"\\StringFileInfo\\041104b0\\ProductName").map(|found| found.is_some()), Ok(length >= 0xf2));
+        prop_assert_eq!(find(&tree, b"\\VarFileInfo\\Translation").map(|found| found.is_some()), Ok(length >= 0x138));
+    }
+}
