@@ -13,6 +13,7 @@ extern crate flux_core;
 
 pub mod cases;
 pub mod api;
+mod chime;
 pub mod device;
 pub mod errortext;
 pub mod joystick;
@@ -61,6 +62,8 @@ pub struct Winmm {
     pub movies: mcimovie::Movies,
     /// WAVE の装置 ([`mciwave`])。
     pub(crate) decks: mciwave::WaveDecks,
+    /// PlaySound で鳴っている音 ([`chime`])。
+    chime: Option<sake_winmm_core::chime::ring::Chime>,
     /// ミキサー ([`mixer`])。
     pub mixers: sake_winmm_core::mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
@@ -166,12 +169,14 @@ fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread
 /// # 契約
 /// - 後: 開いている音の流れを一度だけ閉じる知らせを出す @test(a_step_limit_anywhere_returns_every_host_file)
 fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
-    let Some((winmm, _, _)) = Winmm::lend(loans, process) else { return };
+    let Some(winmm) = loans.kept::<Winmm>(process, sake::win::api::Dll::Winmm) else { return };
     let mut effects = Effects::default();
     winmm.movies.release(&mut effects);
     mciwave::release_sounds(env, effects);
     wasapi::close(&mut winmm.audio, env);
     mciwave::release(&mut winmm.decks, env);
+    let chime = chime::release(winmm, env.kernel.now());
+    mciwave::release_sounds(env, chime);
     for (handle, wave) in &mut winmm.waves {
         if !wave.closed {
             wave.closed = true;
@@ -183,6 +188,7 @@ fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
 /// この DLL の関数の表。win/winmm/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &api::APIS,
+    &chime::APIS,
     &errortext::APIS,
     &joystick::APIS,
     &mci::APIS,

@@ -230,11 +230,15 @@ impl<S: Store> Files<S> {
         if self.immutable(id)? {
             return Err(Refusal::NotPermitted.into());
         }
-        self.tree.plain(id)?;
         let owner = self.tree.node(id)?.owner;
         if self.own.identity.user == 0 {
             return Err(Failure::Unmeasured(Case::Superuser));
         }
+        // Linux は、/proc の中のものの権限を誰にも変えさせない。/dev の装置は root の持ち物。
+        if self.rules.manner == Manner::Linux && (self.tree.on_proc(id)? || owner.user != self.own.identity.user) {
+            return Err(Refusal::NotPermitted.into());
+        }
+        self.tree.plain(id)?;
         let foreign = mode & SET_GROUP != 0 && owner.group != self.own.identity.group;
         let mode = match self.rules.manner {
             Manner::Xnu if foreign => return Err(Refusal::NotPermitted.into()),

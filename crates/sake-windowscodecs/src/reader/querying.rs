@@ -63,7 +63,7 @@ impl Carry<Windowscodecs> for Wanted {
         match self {
             Wanted::Fetch(demand) => match met(ctx, demand) {
                 Ok(Met::Now(delivered)) => Ok(Carried::Now(Supplied::Fetched(delivered), keep)),
-                Ok(Met::Call { target, args }) => Ok(Carried::Later(Reply::Call(Callback { target, args, then: keep.then() }))),
+                Ok(Met::Call { target, args }) => Ok(Carried::Later(Reply::Call(Callback { target, args: args.into(), then: keep.then() }))),
                 Err(halt) => carried(Err(halt), keep),
             },
             wanted @ (Wanted::Stir { .. } | Wanted::Place(_) | Wanted::LoadReader { .. } | Wanted::Inner(_) | Wanted::Automation | Wanted::Photo) => carried(supplied(ctx, wanted), keep),

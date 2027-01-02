@@ -72,7 +72,7 @@ impl<M: Machine> Processes<M> {
             return self.attach(task, thread, Some((address, data)), spaces);
         }
         let Some(tracee) = self.tasks.tracee_of(thread, caller) else { return Ok(Ok(failure(Errno::NoProcess))) };
-        let cause = Cause::Sent { process: caller, user: task.own.user() };
+        let cause = Cause::Sent { process: self.pids.view(thread).shown(caller), user: task.own.user() };
         if wanted == Some(Request::Kill) {
             self.kill_tracee(thread, cause);
             return Ok(Ok(0));

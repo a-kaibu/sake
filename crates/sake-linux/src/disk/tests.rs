@@ -95,3 +95,19 @@ fn the_host_puts_folders_programs_and_links() {
         }
     });
 }
+
+#[test]
+fn a_lent_library_is_read_from_the_host() {
+    use sake_files::store::Borrowed;
+    let identity = Identity { user: 7, group: 8, process: 2, parent: 1, process_group: 1, session: 1 };
+    let mut disk = home_outside(identity, WallClock::FIXED, Executable { name: c"./guest", contents: b"x" }, vec![b"library".to_vec()]).unwrap();
+    disk.host_lend(b"/usr/lib/a.so", Borrowed { key: sake_files::store::Key(0), size: 7 }, Stamp::Now).unwrap();
+    assert!(disk.host_lend(b"/usr/lib/a.so", Borrowed { key: sake_files::store::Key(0), size: 7 }, Stamp::Now).is_err());
+    let how = sake_files::Open { access: sake_files::Access::Read, status: sake_files::Status::NONE, create: sake_files::Create::No, link: sake_files::LastLink::Follow, truncate: false, directory: false, largest: None, close_on_exec: false, kept: 0 };
+    let fd = disk.files.open(sake_files::Path::here(b"/usr/lib/a.so"), how).unwrap();
+    let mut out = [0u8; 16];
+    assert_eq!(disk.files.read(fd, &mut out).unwrap(), 7);
+    assert_eq!(&out[..7], b"library");
+    let shown = disk.files.stat(sake_files::Path::here(b"/usr/lib/a.so"), sake_files::Links::Follow).unwrap();
+    assert_eq!((shown.size, shown.mode, shown.owner), (7, 0o755, SYSTEM));
+}

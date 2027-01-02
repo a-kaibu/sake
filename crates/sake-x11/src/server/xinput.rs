@@ -4,12 +4,16 @@ use super::{Client, Code, Connection, Fail, Phase, Server, Unsupported, WindowId
 use crate::wire::Fields;
 
 mod deliver;
-mod devices;
+pub(super) mod devices;
+mod grab;
+mod listing;
 pub(super) mod events;
 mod focus;
 mod properties;
 mod query;
 mod select;
+
+pub(super) use select::Mask as XiMask;
 
 pub(super) use deliver::Switched;
 pub(super) use select::Selections;
@@ -83,12 +87,17 @@ impl Server {
     pub(super) fn xinput(&mut self, client: Client, minor: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
         match minor {
             1 => self.extension_version(client, fields),
+            2 => self.xi_list_input_devices(client, fields),
+            3 => self.xi_open_device(client, fields),
+            4 => listing::close_device(fields),
             40 => self.xi_query_pointer(client, fields),
             42 => self.xi_change_cursor(fields),
             45 => self.client_pointer(client, fields),
             46 => self.xi_select_events(client, fields),
             47 => self.xi_query_version(client, fields),
             48 => self.xi_query_device(client, fields),
+            51 => self.xi_grab_device(client, fields),
+            52 => self.xi_ungrab_device(client, fields),
             59 => self.xi_get_property(client, fields),
             _ => Err(Fail::Unsupported(Unsupported::Request(XINPUT))),
         }

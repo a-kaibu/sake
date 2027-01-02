@@ -75,8 +75,8 @@ impl Talk<'_> {
                 if packet[0] == 0 && [1, 8, 10, 15, 16].contains(&packet[1]) {
                     packet[4..8].fill(0);
                 }
-                // `XIChangeCursor`・`XISelectEvents`・`XIGetProperty` の `BadDevice` は、Xorg が値の欄を書かない。
-                if packet[0] == 0 && packet[1] == 129 && packet[10] == 131 && [42, 46, 59].contains(&self.order.u16(&packet[8..10])) {
+                // `OpenDevice`・`CloseDevice`・`XIGrabDevice`・`XIUngrabDevice`・`XIChangeCursor`・`XISelectEvents`・`XIGetProperty` の `BadDevice` は、Xorg が値の欄を書かない。
+                if packet[0] == 0 && packet[1] == 129 && packet[10] == 131 && [3, 4, 42, 46, 51, 52, 59].contains(&self.order.u16(&packet[8..10])) {
                     packet[4..8].fill(0);
                 }
                 // 出来事の 2 バイト目を使わないもの。

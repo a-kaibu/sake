@@ -60,5 +60,5 @@ pub fn call<D: DllState>(ctx: &mut Ctx<'_, '_, D>, object: u32, method: Method, 
     };
     let mut args = vec![Arg::Value(object)];
     args.extend(rest);
-    Ok(Reply::Call(Callback { target, args, then }))
+    Ok(Reply::Call(Callback { target, args: args.into(), then }))
 }

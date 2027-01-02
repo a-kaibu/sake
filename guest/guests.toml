@@ -1605,6 +1605,11 @@ golden = true
 translated = "Japanese"
 
 [[guest]]
+name = "x87extended"
+about = "64 ビットの精度の x87 の足し算・引き算・掛け算の丸めの端と指数の両端のゲスト (`guest/x87extended.c`)。"
+golden = true
+
+[[guest]]
 name = "crt"
 about = "C のランタイムの縦断シナリオのゲスト (`guest/crt.c`)。"
 golden = true
@@ -3686,6 +3691,18 @@ about = "性能の契約の DirectDraw のゲスト (`guest/ddrawloop.c`): frame
 [[guest]]
 name = "dsoundloop"
 about = "性能の契約の DirectSound のゲスト (`guest/dsoundloop.c`): frames.txt の数だけ Lock と Unlock をする。性能のゲートだけが使う。"
+
+[[guest]]
+name = "wndprocloop"
+about = "性能の契約のウィンドウ手続きのゲスト (`guest/wndprocloop.c`): frames.txt の数だけメッセージを送って配る。性能のゲートだけが使う。"
+
+[[guest]]
+name = "dibloop"
+about = "性能の契約の画像転送のゲスト (`guest/dibloop.c`): frames.txt の数だけStretchDIBits をする。性能のゲートだけが使う。"
+
+[[guest]]
+name = "waveoutloop"
+about = "性能の契約のwaveOut のゲスト (`guest/waveoutloop.c`): frames.txt の数だけバッファを送る。性能のゲートだけが使う。"
 
 [[guest]]
 name = "deadlines"
@@ -6548,6 +6565,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "playsound"
+about = "winmm の PlaySound と sndPlaySound のゲスト (`guest/playsound.c`、資源は `guest/playsound.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wasapivolume"
 about = "IAudioEndpointVolume のゲスト (`guest/wasapivolume.c`)。"
 golden = true
@@ -7753,6 +7776,28 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64gdipfmt"
+about = "gdipfmt.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "gdipattr"
+about = "GDI+ の画像の色の調整 (GpImageAttributes) の 6 個の関数と GdipAlloc・GdipFree の引数の確かめを見るゲスト (`guest/gdipattr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipattr"
+about = "gdipattr.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipline"
 about = "GDI+ の線のグラデーションの筆 (GpLineGradient) の、作る関数・値を読み書きする関数・行列を変える関数を、点・長方形・角の格子に通すゲスト (`guest/gdipline.c`)。"
 golden = true
@@ -8186,6 +8231,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "childinfo"
+about = "見える、枠線だけの子への SetScrollInfo と SetScrollPos のゲスト (`guest/childinfo.c`)。"
+exit = 42
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childframe"
 about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
 golden = true
@@ -8216,6 +8268,13 @@ exit = 42
 golden = true
 codepage = 1252
 undrawn_menus = true
+
+[[guest]]
+name = "clipsib"
+about = "重なる子のウィンドウの WS_CLIPSIBLINGS を画素で比べるゲスト (`guest/clipsib.c`)。"
+golden = true
+codepage = 1252
+exit = 42
 
 [[guest]]
 name = "showkids"
@@ -9901,6 +9960,14 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64playsound"
+about = "x64 の PlaySound と sndPlaySound のゲスト (`guest/x64playsound.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64audio"
 about = "x64 の waveOut のゲスト (`guest/x64audio.c`)。"
 golden = true
@@ -10668,6 +10735,17 @@ golden = true
 [[guest]]
 name = "x64hostname"
 about = "x64 の ws2_32 の gethostname のゲスト (`guest/x64hostname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "wsaevent"
+about = "ws2_32 のイベントの作成・合図・待ちのゲスト (`guest/wsaevent.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsaevent"
+about = "x64 の ws2_32 のイベントの関数のゲスト (`guest/x64wsaevent.c`)。"
 golden = true
 machine = "x64"
 
@@ -13741,6 +13819,13 @@ codepage = 1252
 name = "fontlang"
 about = "GetFontLanguageInfo の答えを、面・大きさ・文字集合と、足した詰め幅の表の形ごとに読むゲスト (`guest/fontlang.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "charplace"
+about = "GetCharacterPlacementW のゲスト (`guest/charplace.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -19632,6 +19717,11 @@ about = "描く段のシェーダーが読むバッファ (型のある・構造
 golden = true
 
 [[guest]]
+name = "d3d11inttarget"
+about = "整数の形の描く先への描画 (符号の有無、形より広い値、混ぜ方と書く覆いの指定)"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -19892,6 +19982,21 @@ codepage = 1252
 [[guest]]
 name = "x64eventsrc"
 about = "guest/eventsrc.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "etwprov"
+about = "ETW の提供者の advapi32 の関数のゲスト (`guest/etwprov.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64etwprov"
+about = "guest/etwprov.c の x64 版。"
 golden = true
 exit = 42
 codepage = 1252
@@ -20418,6 +20523,20 @@ codepage = 1252
 [[guest]]
 name = "wicencbag"
 about = "エンコーダーの絵の設定の IPropertyBag2 のゲスト (`guest/wicencbag.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencturn"
+about = "BitmapTransform を書いた JPEG の絵への WriteSource のゲスト (`guest/wicencturn.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwlbr"
+about = "DirectWrite の文字の分析の、行の折り返し位置 (IDWriteTextAnalyzer::AnalyzeLineBreakpoints)"
 golden = true
 exit = 42
 codepage = 1252

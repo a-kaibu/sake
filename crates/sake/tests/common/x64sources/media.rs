@@ -8,6 +8,9 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/d2dbasic.c"),
     include_str!("../../../../../guest/dwbasic.c"),
     include_str!("../../../../../guest/x64gdipmat.c"),
+    include_str!("../../../../../guest/gdipfmt.c"),
+    include_str!("../../../../../guest/gdipattr.c"),
+    include_str!("../../../../../guest/gdipfmt-imports.h"),
     include_str!("../../../../../guest/gdipmat.c"),
     include_str!("../../../../../guest/gdipmat-imports.h"),
     include_str!("../../../../../guest/gdiplus.h"),
@@ -53,4 +56,5 @@ const X64_MEDIA_SOURCES: &[&str] = &[
     include_str!("../../../../../guest/wasapinotify.c"),
     include_str!("../../../../../guest/locex.c"),
     include_str!("../../../../../guest/eventsrc.c"),
+    include_str!("../../../../../guest/etwprov.c"),
 ];

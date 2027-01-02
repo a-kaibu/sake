@@ -27,7 +27,7 @@ const LINE: u32 = 64;
 /// ページの大きさ。
 const PAGE: u64 = 4096;
 
-/// ゲストと分け合うメモリの二つの部分。
+/// ゲストと分け合うメモリの、輪の組の二つの部分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Part {
     /// 二つの輪の先頭と答えと番号の列。
@@ -37,12 +37,12 @@ pub enum Part {
 }
 
 impl Part {
-    /// 分け合うメモリの中の番号。
+    /// 分け合うメモリの中の番号。バッファの輪の置き場所はこの後ろ。
     ///
     /// # 契約
     /// - 後: 部分ごとに違う @test(sake-linux-core uring::tests::only_the_documented_offsets_map)
     #[must_use]
-    pub const fn index(self) -> u8 {
+    pub const fn index(self) -> u32 {
         match self {
             Part::Rings => 0,
             Part::Entries => 1,
@@ -57,28 +57,27 @@ pub enum Region {
     Rings,
     /// 要求の並び (`IORING_OFF_SQES`)。
     Entries,
+    /// 組の、カーネルが取ったバッファの輪 (`IORING_OFF_PBUF_RING`)。
+    BufferRing(u16),
 }
 
-impl Region {
-    /// 指す部分。
-    #[must_use]
-    pub const fn part(self) -> Part {
-        match self {
-            Region::Rings => Part::Rings,
-            Region::Entries => Part::Entries,
-        }
-    }
-}
+/// `mmap` の位置のうち部分を選ぶ所 (`IORING_OFF_MMAP_MASK`)。
+const WHICH: u64 = 0xF800_0000;
+/// バッファの輪の部分 (`IORING_OFF_PBUF_RING`)。
+const BUFFER_RINGS: u64 = 0x8000_0000;
+/// バッファの輪の位置の中の、組の始まるビット (`IORING_OFF_PBUF_SHIFT`)。
+const GROUP_SHIFT: u32 = 16;
 
 /// `mmap` の位置 `offset` の指す部分。他の位置は `None`。
 ///
 /// # 契約
-/// - 後: 三つの決まった位置だけ @test(sake-linux-core uring::tests::only_the_documented_offsets_map)
+/// - 後: 三つの決まった位置と、バッファの輪の範囲だけ @test(sake-linux-core uring::tests::only_the_documented_offsets_map)
 #[must_use]
-pub const fn region(offset: u64) -> Option<Region> {
+pub fn region(offset: u64) -> Option<Region> {
     match offset {
         0 | 0x800_0000 => Some(Region::Rings),
         0x1000_0000 => Some(Region::Entries),
+        _ if offset & WHICH == BUFFER_RINGS => u16::try_from((offset & !WHICH) >> GROUP_SHIFT).ok().map(Region::BufferRing),
         _ => None,
     }
 }

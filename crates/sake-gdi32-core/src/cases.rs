@@ -170,6 +170,7 @@ sake_core::cases! {
         DescriptionTooLong = "64 KiB より長いメタファイルの説明",
         MetafileHeader = "見出しの無いメタファイル",
         MetafileDescription = "ANSI へ直せないか、切れ目を測っていないメタファイルの説明",
+        Placement = "測っていない GetCharacterPlacement の旗・字・書体・入れ物",
         MetafileFile = "ファイルへのメタファイルの写し",
         MetafileOtherScreen = "1024x768 でない画面の拡張メタファイル",
         MetafileDeletedAsObject = "ファイルを持つ WMF の DeleteObject",

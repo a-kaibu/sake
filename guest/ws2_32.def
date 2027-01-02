@@ -3,6 +3,11 @@ EXPORTS
 WSACleanup@0
 WSAGetLastError@0
 WSASetLastError@4
+WSACloseEvent@4
+WSACreateEvent@0
+WSAResetEvent@4
+WSASetEvent@4
+WSAWaitForMultipleEvents@20
 WSAStartup@8
 closesocket@4
 getaddrinfo@16

@@ -170,14 +170,14 @@ impl Portable for VaList {
 
 crate::portable_low! {
     Hdc, Hwnd, Index, WindowWord, Handle, AccessMask, Bool32, Capacity,
-    CodePageNumber, DataLength, GpBrush, GpFamily, GpCollection, GpFont, GpImage, ExceptionCode, ExitNumber, Flags, WorkOrder, HeapHandle, Hglobal, Hinstance,
+    CodePageNumber, DataLength, ExceptionCode, ExitNumber, Flags, WorkOrder, HeapHandle, Hglobal, Hinstance,
     Hfile, Hrsrc, Psid, Psd, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
     ErrorCode, HostLong, HostShort, InAddr, WsaVersion,
     AddressFamily, SocketKind, Protocol, SocketHandle, SockOptLevel, SockOptName, IoctlCode,
     ProcessNumber, SeekOrigin, Hkey, ValueType, Reserved, Options, Protection, AlgorithmId,
     InfoClass, ProviderType, CharByte, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color, Pixel,
     Extent, Blend, ClipboardFormat, D3dFormat, D3dPool, ShaderNumber, StateBlockNumber, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
-    ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, GpCap, GpFormat, GpGraphics, GpPath, GpAttributes, GpRegion, GpPen, Htheme,
+    ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
     Himc, Csidl, Span, Factor, MessageNumber, FileAttributes, SidParts, SubAuthority, Alpha, BufferFormat, PropertyPage, FloodKind,
     GlEnum, GlInt, TimerNumber, DeviceNumber, Mixer, WaveOut, MmioHandle, Fourcc, FeatureLevel, Revision, SidKind, Hcolorspace, Hpalette, Hkl, TaskHandle,
     GlBits, HookHandle, Shade, DxgiFormat, DeviceNotify, AcmHandle, VariantBool, MovieNumber, PriorityNumber, Period,
@@ -208,7 +208,7 @@ macro_rules! object_pointers {
         }
     )+};
 }
-object_pointers!(GpMatrix);
+object_pointers!(GpAttributes, GpBrush, GpCap, GpCollection, GpFamily, GpFont, GpFormat, GpGraphics, GpImage, GpMatrix, GpPath, GpPen, GpRegion);
 
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
 crate::portable_address!(ComObject, Param, WordInOut, Va);

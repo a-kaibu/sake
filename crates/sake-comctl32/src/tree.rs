@@ -56,7 +56,7 @@ fn facts(ctx: &Ctx<'_, '_, Comctl32>, hwnd: sake::win::args::Hwnd) -> Option<Fac
 /// user32 の関数 `name` を `args` で呼び、戻ったら `then`。
 fn call(ctx: &mut Ctx<'_, '_, Comctl32>, name: &str, args: Vec<Arg>, then: Then) -> Result<Reply, End> {
     let target = ctx.whole().0.api_gate(Dll::User32, name)?;
-    Ok(Reply::Call(Callback { target, args, then }))
+    Ok(Reply::Call(Callback { target, args: args.into(), then }))
 }
 
 impl Carry<Comctl32> for Call {

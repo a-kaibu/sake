@@ -1,10 +1,12 @@
-//! VEX の接頭辞 (C4・C5) を持つ命令のうち、汎用レジスタの命令 (BMI1・BMI2)。
+//! VEX の接頭辞 (C4・C5) を持つ命令: 汎用レジスタの命令 (BMI1・BMI2) はここで、SIMD の命令は [`super::avx`] で読む。
 
 use sake_cpu::decode::Cursor;
 
+use crate::inst::avx::Length;
 use crate::inst::{Bmi, Op};
 use crate::state::{Reg, Width};
 
+use super::avx::{Fields, avx};
 use super::{DecodeError, Prefixes, Rex, modrm};
 
 /// VEX の接頭辞の欄。
@@ -38,7 +40,7 @@ fn fields(cur: &mut Cursor<'_>, opcode: u8) -> Result<Vex, DecodeError> {
     Ok(Vex { map, wide, extra: (!second >> 3) & 0xF, long: second & 4 != 0, implied: second & 3, rex })
 }
 
-/// C4 か C5 で始まる命令。SIMD の命令は扱わない。
+/// C4 か C5 で始まる命令。
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8) -> Result<Op, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
 pub(super) fn vex(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Result<Op, DecodeError> {
     // LOCK・0x66・F2・F3・REX の後の VEX は #UD。
@@ -51,14 +53,18 @@ pub(super) fn vex(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
         _ => return Err(DecodeError::Invalid),
     }
     let op = cur.u8()?;
+    let inner = Prefixes { rex: vex.rex, ..*prefixes };
     // 汎用レジスタの命令の番号。他は SIMD の命令。
     if !matches!((vex.map, op), (2, 0xF2 | 0xF3 | 0xF5 | 0xF6 | 0xF7) | (3, 0xF0)) {
-        return Err(DecodeError::Unsupported);
+        if vex.map != 1 {
+            return Err(DecodeError::Unsupported);
+        }
+        let length = if vex.long { Length::Ymm } else { Length::Xmm };
+        return Ok(Op::Avx(avx(cur, &inner, Fields { implied: vex.implied, extra: vex.extra, length, wide: if vex.wide { Width::W64 } else { Width::W32 } }, op)?));
     }
     if vex.long {
         return Err(DecodeError::Invalid);
     }
-    let inner = Prefixes { rex: vex.rex, ..*prefixes };
     let modrm = modrm(cur, &inner)?;
     let width = if vex.wide { Width::W64 } else { Width::W32 };
     let extra = Reg::from_bits(vex.extra);

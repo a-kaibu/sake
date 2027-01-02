@@ -137,3 +137,40 @@ fn xkb_state_events_match_xvfb() {
         compare(order, watched);
     }
 }
+
+/// `XkbGetDeviceInfo` と XInput 1 の `XListInputDevices`。
+fn devices(talk: &mut Talk<'_>) {
+    used(talk);
+    let mut asked = Vec::new();
+    for device in [CORE, 0x0200, 2, 3, 4, 5, 6, 7, 9] {
+        for wanted in [0_u16, 1, 2, 4, 8, 0x10, 0x1E] {
+            asked.push((device, wanted, 1_u8, 0_u8, 0_u8, 0x0500_u16, 0x0400_u16));
+        }
+    }
+    for (first, count) in [(2, 3), (8, 5), (0, 0), (9, 1)] {
+        asked.push((4, 2, 0, first, count, 0x0500, 0x0400));
+    }
+    for (class, id) in [(0x0300, 0x0400), (0, 0x0400), (0x0500, 0x0500), (4, 0x0400), (0, 0), (0x0500, 0), (0x0300, 0x0600), (4, 0)] {
+        asked.push((3, 0x10, 0, 0, 0, class, id));
+    }
+    for (device, wanted, all, first, count, class, id) in asked {
+        let request = talk.request(XKB, 24).u16(device).u16(wanted).u8(all).u8(first).u8(count).u8(0).u16(class).u16(id);
+        talk.send(request);
+    }
+    let request = talk.request(131, 2);
+    talk.send(request);
+    for minor in [3, 4] {
+        for device in [0_u8, 1, 2, 3, 4, 5, 6, 7, 9] {
+            // 閉じるのは中核の装置でもよい。
+            let request = talk.request(131, minor).u8(device).u8(0).u16(0);
+            talk.send(request);
+        }
+    }
+}
+
+#[test]
+fn xkb_device_information_matches_xvfb() {
+    for order in [Order::Little, Order::Big] {
+        compare(order, devices);
+    }
+}

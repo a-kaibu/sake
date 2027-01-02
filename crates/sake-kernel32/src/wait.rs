@@ -50,7 +50,7 @@ fn waiter<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Waiter<'a> {
 }
 
 /// 複数の対象を待つ関数の借りる状態。
-fn gatherer<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Gatherer<'a> {
+pub fn gatherer<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Gatherer<'a> {
     let process = ctx.process();
     let (waiter, env) = split(ctx);
     Gatherer { waiter, guest: Guest::new(env, process) }

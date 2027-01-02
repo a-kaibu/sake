@@ -8,10 +8,11 @@ use sake_ordered::BTreeMap;
 use sake_vector::real::Real;
 use sake_winapi::args::{Bool32, Color, EnumNumber, GpAttributes};
 use sake_winapi::guest::{Guest, Va};
+use sake_winapi::portable::HandleOut;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::cases::GdiplusCase;
-use crate::objects::{Shelf, answer, give, held, held_mut, refused, rows};
+use crate::objects::{Shelf, answer, give_to, held, held_mut, refused, rows};
 
 #[cfg(test)]
 mod tests;
@@ -30,8 +31,8 @@ pub struct State<'a> {
 
 impl State<'_> {
     /// 中身 `attributes` を渡す。
-    fn give(&mut self, attributes: Attributes, out: Va) -> Result<Answer, Halt> {
-        give(Shelf { made: &mut *self.made, table: &mut *self.attributes }, &mut self.guest, attributes, out)
+    fn give(&mut self, attributes: Attributes, out: HandleOut) -> Result<Answer, Halt> {
+        give_to(Shelf { made: &mut *self.made, table: &mut *self.attributes }, &mut self.guest, attributes, out)
     }
 
     /// 番地 `at` の 25 個の REAL。有限でない値は扱わない。
@@ -61,8 +62,8 @@ impl State<'_> {
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut`、書けなければ access violation
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は何も指定していないもののポインタを書いて Ok @test(sake_gdiplus_core::attributes::calls::tests::attributes_are_made_copied_and_disposed)
-pub fn create_image_attributes(mut state: State<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
-    match refused(state.running, &[out]) {
+pub fn create_image_attributes(mut state: State<'_>, (out,): (HandleOut,)) -> Result<Answer, Halt> {
+    match refused(state.running, &[out.at()]) {
         Some(status) => Ok(answer(status)),
         None => state.give(Attributes::default(), out),
     }
@@ -73,8 +74,8 @@ pub fn create_image_attributes(mut state: State<'_>, (out,): (Va,)) -> Result<An
 /// # 契約
 /// - 拒む: 知らないポインタは `UnknownObject`、番号が尽きれば `ObjectsRunOut`
 /// - 後: どちらかが NULL なら InvalidParameter、他は同じ指定の写しのポインタを書いて Ok @test(sake_gdiplus_core::attributes::calls::tests::attributes_are_made_copied_and_disposed)
-pub fn clone_image_attributes(mut state: State<'_>, (attributes, out): (GpAttributes, Va)) -> Result<Answer, Halt> {
-    if out.get() == 0 {
+pub fn clone_image_attributes(mut state: State<'_>, (attributes, out): (GpAttributes, HandleOut)) -> Result<Answer, Halt> {
+    if out.at().get() == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
     let copy = match held(state.attributes, attributes.0)? {

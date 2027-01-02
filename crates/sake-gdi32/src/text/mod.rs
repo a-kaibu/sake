@@ -28,7 +28,7 @@ use sake_gdi32_core::typeface::wire;
 use sake_gdi32_core::fonted;
 use sake_gdi32_core::{ansispan, glyphoutline, outlinemetrics};
 pub use sake_gdi32_core::ruler::default_height;
-use sake_gdi32_core::{fontlanguage, textface, textmetrics};
+use sake_gdi32_core::{fontlanguage, placing, textface, textmetrics};
 use self::tables::lettered;
 use sake_gdi32_core::textmetrics::system_longs;
 pub mod measured;
@@ -39,7 +39,8 @@ use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 
 /// テキストの計測の関数。
-pub static APIS: [Api; 9] = [
+pub static APIS: [Api; 10] = [
+    api!(Gdi32, "GetCharacterPlacementW", narrow pure(lettered) placing::get_character_placement_w),
     api!(Gdi32, "GetTextMetricsA", narrow pure(lettered) textmetrics::get_text_metrics_a),
     api!(Gdi32, "GetTextMetricsW", pure(lettered) textmetrics::get_text_metrics_w),
     api!(Gdi32, "GetTextFaceA", narrow pure(lettered) textface::get_text_face_a),

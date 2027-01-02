@@ -92,7 +92,7 @@ pub fn merge(words: Option<&[u32]>, factor: [u32; 4], samples: u32, pixels: Pixe
         Some(Mix { source: Weight::of(at(first))?, target: Weight::of(at(first.checked_add(1)?))?, join: Join::of(at(first.checked_add(2)?))? })
     };
     // 整数の描く先には混ぜ方が働かない。
-    let mixes = if at(2) == 0 || pixels == Pixels::Uints { None } else { Some([mix(4)?, mix(7)?]) };
+    let mixes = if at(2) == 0 || matches!(pixels, Pixels::Uints | Pixels::Whole(_)) { None } else { Some([mix(4)?, mix(7)?]) };
     Some(Merge { mixes, factor, mask: [1, 2, 4, 8].map(|bit| at(11) & bit != 0), logic })
 }
 

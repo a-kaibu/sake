@@ -180,3 +180,13 @@ RegisterEventSourceA@8
 RegisterEventSourceW@8
 ReportEventA@36
 ReportEventW@36
+EventRegister@16
+EventUnregister@8
+EventSetInformation@20
+EventEnabled@12
+EventProviderEnabled@20
+EventWrite@20
+EventWriteTransfer@28
+EventWriteEx@40
+EventWriteString@24
+EventActivityIdControl@8

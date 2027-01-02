@@ -4,7 +4,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{MORE, Choice, Completion, Direction, Manner, Operation, Poll, Sending, Then};
+use sake_linux_core::uring::{BufferLength, MORE, Choice, Completion, Direction, Manner, Operation, Poll, Sending, Then};
 
 use sake_num::{Absent, OrAbsent};
 use super::chain::Tag;
@@ -12,7 +12,7 @@ use super::perform::{Performed, negative};
 use super::selecting::Trying;
 use super::sensing::sense;
 use super::state::Window;
-use crate::calls::{Failure, Service};
+use crate::calls::{Failure, Framed, Service, Shot};
 use crate::end::{Case, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
@@ -35,6 +35,8 @@ pub(super) enum Attempt {
         flags: u32,
         /// 送ったシグナルがプロセスを終わらせる。
         killed: Option<Signal>,
+        /// 繰り返す要求も、これで終える (繰り返す recvmsg がソケットから 0 以下を受けた)。
+        last: bool,
     },
     /// 待たないと終わらない。`0` は移し終えた長さ。
     Blocked(u32),
@@ -55,7 +57,7 @@ fn answer(moved: u64) -> Result<i32, Failure> {
 
 /// 待たずに終わる答え。
 pub(super) const fn finished(result: i32) -> Attempt {
-    Attempt::Done { result, flags: 0, killed: None }
+    Attempt::Done { result, flags: 0, killed: None, last: false }
 }
 
 /// `operation` が `failure` で終わらなかったときの扱い。`done` は前に移し終えた長さ。
@@ -87,7 +89,7 @@ fn unfinished(operation: Operation, failure: Failure, done: u32, resumed: bool) 
         Failure::Errno(_) if done > 0 => Ok(finished(done.cast_signed())),
         Failure::Errno(refused) => Ok(finished(negative(refused))),
         // (SIGPIPE の既定は、EPIPE を答えに置いてから終わる)
-        Failure::Killed(signal) if signal == Signal::PIPE => Ok(Attempt::Done { result: negative(Errno::NoReader), flags: 0, killed: Some(signal) }),
+        Failure::Killed(signal) if signal == Signal::PIPE => Ok(Attempt::Done { result: negative(Errno::NoReader), flags: 0, killed: Some(signal), last: false }),
         Failure::Killed(signal) => Err(Failure::Killed(signal)),
         Failure::Unsupported(case) => Err(Failure::Unsupported(case)),
         Failure::End(end) => Err(Failure::End(end)),
@@ -114,7 +116,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let (attempt, next) = self.ring_issue(number, operation, Trying { fd, resumed: None, chain: tag.chain }, tag.user_data)?;
         Ok(match attempt {
             Attempt::Done { result: 0, .. } if connecting => return self.ring_arm(number, next, (fd, 0), tag),
-            Attempt::Done { result, flags, killed } => Performed::Done { result, flags, later: Vec::new(), killed },
+            Attempt::Done { result, flags, killed, .. } => Performed::Done { result, flags, later: Vec::new(), killed },
             Attempt::Blocked(done) => return self.ring_arm(number, next, (fd, done), tag),
         })
     }
@@ -131,6 +133,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     /// `operation` を記述子 `fd` で行ってみる。`resumed` は、行い直すときの移し終えた長さ。
     pub(super) fn ring_tried(&mut self, operation: Operation, fd: i32, resumed: Option<u32>) -> Result<Attempt, Failure> {
+        if let Operation::Message { sending: Sending::ReceiveFramed(framing), flags, length, choice: Choice::Held { buffer, .. }, .. } = operation {
+            return match self.receive_framed(fd, Framed { framing, buffer, length }, flags) {
+                Ok(Shot { result, last }) => Ok(Attempt::Done { result: answer(result)?, flags: 0, killed: None, last }),
+                Err(failure) => unfinished(operation, failure, 0, false),
+            };
+        }
         let done = resumed.absent(Absent::Omitted, 0);
         let before = self.resumed;
         self.resumed = resumed.map(|done| Waits { case: Case::EndlessPipe, done: done.into(), until: None, input: false, opened: None, queued: 0 });
@@ -141,7 +149,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Ok(moved) if u64::from(done) < moved && moved < self.ring_goal(operation, fd)? => Ok(Attempt::Blocked(u32::try_from(moved).map_err(|_| state("移した長さ"))?)),
             Ok(moved) => {
                 let flags = self.ring_received(operation, fd);
-                Ok(Attempt::Done { result: answer(moved)?, flags, killed: None })
+                Ok(Attempt::Done { result: answer(moved)?, flags, killed: None, last: false })
             }
             Err(failure) => unfinished(operation, failure, done, resumed.is_some()),
         }
@@ -157,6 +165,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Sending::Send { to, to_length } => self.send_to(fd, piece, flags, (to, to_length.into())),
                     Sending::Receive => self.receive_from(fd, piece, flags, (0, 0)),
                     Sending::SendMessage => self.send_message(fd, address, flags),
+                    // (選んだバッファがあれば `ring_framed` で受ける)
+                    Sending::ReceiveFramed(_) => Err(state("バッファの無い繰り返しの recvmsg").into()),
                     Sending::ReceiveMessage => {
                         let chosen = match choice {
                             Choice::Held { buffer, .. } => Some((buffer, u64::from(length))),
@@ -210,7 +220,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     moved |= done != then.done;
                     instance.polls.advance(&poll, Then { operation: next, done });
                 }
-                Attempt::Done { result, flags, killed: signal } => {
+                Attempt::Done { result, flags, killed: signal, .. } => {
                     moved = true;
                     killed = killed.or(signal);
                     instance.polls.take(|waiting| *waiting == poll);
@@ -228,14 +238,17 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// `operation` を行ってみる。繰り返す要求は、続けられる間、続きのある答えを置いて次を行う。待つか、終わるか、答えの置き場が
     /// 無くなれば返る。
     fn ring_issue(&mut self, number: u64, operation: Operation, trying: Trying, user_data: u64) -> Result<(Attempt, Operation), Failure> {
+        let mut operation = operation;
         loop {
             let (attempt, next) = self.ring_try(number, operation, trying)?;
             // (繰り返す要求は、次も頼まれたとおりに選ぶ)
             let next = if operation.repeating() { operation } else { next };
-            let Attempt::Done { result, flags, killed: None } = attempt else { return Ok((attempt, next)) };
-            if !operation.goes_on(result) {
+            let Attempt::Done { result, flags, killed: None, last } = attempt else { return Ok((attempt, next)) };
+            if last || !operation.goes_on(result) {
                 return Ok((attempt, next));
             }
+            // (6.8: 続けて受けるときは、並びの長さでなくバッファの長さまで受ける)
+            operation = operation.narrowed(BufferLength(0));
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
             let mut window = Window { space: &mut self.memory.space, number };
             if instance.ring.room(&mut window)? == 0 {
