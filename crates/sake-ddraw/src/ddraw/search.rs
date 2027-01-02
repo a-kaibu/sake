@@ -39,7 +39,7 @@ impl Carry<Ddraw> for ModeCall {
     fn carry<N: Save + Clone + Debug + 'static>(self, _: &mut Ctx<'_, '_, Ddraw>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
         let (far, near) = self.cleared;
         let args = vec![Arg::Frame(self.frame), Arg::Cleared { far, near }, Arg::Block(self.desc), Arg::Value(self.context)];
-        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args, then: keep.then() })))
+        Ok(Carried::Later(Reply::Call(Callback { target: self.target, args: args.into(), then: keep.then() })))
     }
 
     fn received(arrived: Arrived<'_>) -> Result<(), End> {

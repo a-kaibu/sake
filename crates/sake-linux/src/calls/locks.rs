@@ -83,7 +83,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     record.start = i64::try_from(found.extent.first).map_err(|_| state("鍵の始め"))?;
                     record.length = if found.extent.last == END { 0 } else { i64::try_from(found.extent.last.saturating_sub(found.extent.first).saturating_add(1)).map_err(|_| state("鍵の長さ"))? };
                     record.pid = match found.pid {
-                        Some(pid) => i32::try_from(pid).map_err(|_| state("プロセスの番号"))?,
+                        Some(pid) => i32::try_from(self.pids().shown(pid).number()).map_err(|_| state("プロセスの番号"))?,
                         None => -1,
                     };
                 }

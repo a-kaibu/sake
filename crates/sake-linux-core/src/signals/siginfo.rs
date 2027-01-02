@@ -13,14 +13,14 @@ pub const INFO_LEN: usize = 128;
 #[must_use]
 pub fn info(number: u8, cause: Cause, users: Ids) -> [u8; INFO_LEN] {
     let (code, fields): (u32, [u64; 4]) = match cause {
-        Cause::Sent { process, user } => (0, [pair(process, users.seen(user)), 0, 0, 0]),
+        Cause::Sent { process, user } => (0, [pair(process.number(), users.seen(user)), 0, 0, 0]),
         // (SI_TKILL は -6)
-        Cause::Directed { process, user } => (6_u32.wrapping_neg(), [pair(process, users.seen(user)), 0, 0, 0]),
+        Cause::Directed { process, user } => (6_u32.wrapping_neg(), [pair(process.number(), users.seen(user)), 0, 0, 0]),
         // (SI_KERNEL)
         Cause::Kernel => (0x80, [0; 4]),
-        Cause::Child { code, process, user, status, ticks } => (code, [pair(process, users.seen(user)), status.into(), ticks.into(), 0]),
+        Cause::Child { code, process, user, status, ticks } => (code, [pair(process.number(), users.seen(user)), status.into(), ticks.into(), 0]),
         // (ptrace の停止は、止まったプロセスの番号と利用者)
-        Cause::Trapped { code, process, user } => (code, [pair(process, users.seen(user)), 0, 0, 0]),
+        Cause::Trapped { code, process, user } => (code, [pair(process.number(), users.seen(user)), 0, 0, 0]),
         Cause::Fault { code, address } => (code, [address, 0, 0, 0]),
         Cause::Rewritten { info, .. } => return info.image(),
         // (SYS_SECCOMP は 1)
@@ -48,6 +48,7 @@ mod tests {
     use proptest::prelude::*;
 
     use super::*;
+    use crate::pidns::Spaces;
     use crate::userns::Global;
 
     proptest! {
@@ -57,10 +58,11 @@ mod tests {
             prop_assert_eq!(fault[0], number);
             prop_assert_eq!(&fault[8..12], &1_u32.to_le_bytes());
             prop_assert_eq!(&fault[16..24], &address.to_le_bytes());
-            let sent = info(number, Cause::Sent { process, user: Global::new(user) }, Ids::Initial);
+            let from = Spaces::default().view(1).shown(process);
+            let sent = info(number, Cause::Sent { process: from, user: Global::new(user) }, Ids::Initial);
             prop_assert_eq!(&sent[16..20], &process.to_le_bytes());
             prop_assert_eq!(&sent[20..24], &user.to_le_bytes());
-            let unmapped = info(number, Cause::Sent { process, user: Global::new(user) }, Ids::Mapped(None));
+            let unmapped = info(number, Cause::Sent { process: from, user: Global::new(user) }, Ids::Mapped(None));
             prop_assert_eq!(&unmapped[20..24], &65534_u32.to_le_bytes());
         }
     }

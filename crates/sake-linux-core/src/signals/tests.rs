@@ -1,5 +1,6 @@
 //! シグナルの判断の性質: どんな順に送り、止め、動作を替えて、配っても保たれること。
 
+use crate::pidns::Shown;
 use crate::userns::Global;
 use proptest::prelude::*;
 
@@ -48,7 +49,7 @@ fn operation() -> impl Strategy<Value = Operation> {
     ]
 }
 
-const CAUSE: Cause = Cause::Sent { process: 2, user: Global::new(3) };
+const CAUSE: Cause = Cause::Sent { process: Shown::initial(2), user: Global::new(3) };
 
 /// 列ごとの、残っているシグナル。
 fn waiting(process: &ProcessSignals, signals: &Signals) -> Vec<(Queue, Signal)> {

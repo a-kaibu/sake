@@ -87,6 +87,17 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
+    fn settling_asks_the_last_unit_at_most_once_more(text in prop::collection::vec(prop_oneof![0x61u16..0x64, 0xD800u16..0xE000], 1..8), chunk in 1usize..5) {
+        let read = |walk: &mut Walk<'_>| (0..text.len()).try_for_each(|at| walk.at(at).map(drop));
+        let (plain, _) = asked(&text, 0, chunk, |mut walk| read(&mut walk));
+        let (settled, done) = asked(&text, 0, chunk, |mut walk| read(&mut walk).and_then(|()| walk.settle()));
+        prop_assert!(done.is_some());
+        prop_assert!(settled.starts_with(&plain));
+        prop_assert!(settled.len() <= plain.len().saturating_add(1));
+        prop_assert!(settled.get(plain.len()..).is_some_and(|more| more.iter().all(|at| *at == text.len().saturating_sub(1))));
+    }
+
+    #[test]
     fn a_name_that_starts_like_no_language_is_other(name in "[abd-gi-np-uw-y][a-z_-]{0,6}") {
         let units: Vec<u16> = name.encode_utf16().collect();
         let japanese = name == "ja" || name.starts_with("ja-") || name.starts_with("ja_");

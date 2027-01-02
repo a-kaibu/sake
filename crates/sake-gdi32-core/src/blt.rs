@@ -9,6 +9,7 @@ mod replace;
 mod scaled;
 mod shaped;
 mod source;
+mod scanned;
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +20,7 @@ pub use replace::{replace, replace_color_device};
 pub use scaled::Scaled;
 pub use shaped::{Masked, parallelogram};
 pub use source::{mix_of, source_pixels};
+pub use scanned::Scanned;
 
 use sake_core::end::Broken;
 use sake_geom::Point;

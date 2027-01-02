@@ -20,12 +20,12 @@ const NOBODY: u32 = i32::MAX.cast_unsigned();
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 始めの名前空間の番号 `global` を、呼んだスレッドの名前空間の番号で戻す値。見えないものは 0。
     pub(super) fn own_number(&self, global: u32) -> u64 {
-        self.disk.pids.view(self.number).shown(global).number().into()
+        self.pids.view(self.number).shown(global).number().into()
     }
 
     /// 呼んだスレッドの名前空間の番号の見え方。
     pub(super) fn pids(&self) -> View<'_> {
-        self.disk.pids.view(self.number)
+        self.pids.view(self.number)
     }
 
     /// ゲストの渡した、0 と負が番号でない意味を持つ番号の訳。

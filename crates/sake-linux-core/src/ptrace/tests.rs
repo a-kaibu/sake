@@ -1,10 +1,11 @@
 use proptest::prelude::*;
 
+use crate::pidns::Shown;
 use crate::userns::Global;
 use crate::userns::places::Reach;
 use super::*;
 
-const TRACER: Cause = Cause::Sent { process: 7, user: Global::new(1000) };
+const TRACER: Cause = Cause::Sent { process: Shown::initial(7), user: Global::new(1000) };
 
 fn signal() -> impl Strategy<Value = Signal> {
     (1_u32..=64).prop_filter_map("番号", Signal::numbered)
