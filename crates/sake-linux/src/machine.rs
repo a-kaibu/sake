@@ -18,6 +18,7 @@ use crate::signals::{AltStack, Caught, Cause};
 mod arm64;
 mod debuggee;
 mod i386;
+mod watching;
 pub(crate) mod x64;
 
 pub use self::arm64::Arm64;
@@ -25,6 +26,11 @@ pub use self::debuggee::{Debuggee, Interrupted, UserField};
 pub(crate) use self::debuggee::{asm_generic_information, each_changed, placed};
 pub use self::i386::I386;
 pub use self::x64::X64;
+
+/// `si_code`: 一命令ごとの実行の停止 (TRAP_TRACE)。
+pub(crate) const TRAPPED_STEP: u32 = 2;
+/// `si_code`: ハードウェアのブレークポイントか監視点の停止 (TRAP_HWBKPT)。
+pub(crate) const TRAPPED_HARDWARE: u32 = 4;
 
 /// 実行が止まった理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

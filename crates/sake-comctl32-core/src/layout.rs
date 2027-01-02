@@ -97,6 +97,16 @@ pub const fn capacities(Capacity { initial, grow }: Capacity) -> Capacity {
     Capacity { initial, grow }
 }
 
+/// ImageList_Read の見出しの持てる数と増やす数から、読んだ並びの帯が持てる数と増やす数。
+///
+/// # 契約
+/// - 後: 持てる数は見出しより一つ少ない (作った並びが帯に空けておく一つ)、増やす数は作るときと同じ丸め @test(sake::guests imagegrow::the_default_host_matches_windows)
+#[must_use]
+pub const fn read_capacities(Capacity { initial: held, grow }: Capacity) -> Capacity {
+    let Capacity { grow, .. } = capacities(Capacity { initial: 0, grow });
+    Capacity { initial: held.saturating_sub(1), grow }
+}
+
 /// 作業用のビットマップの大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bench(pub Size<i32>);

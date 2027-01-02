@@ -1,6 +1,8 @@
-//! DrawFrameControl の押しボタン (DFC_BUTTON の DFCS_BUTTONPUSH)、チェックボックス ([`check`])、ラジオボタン ([`radio`])、スクロールの矢印 (DFC_SCROLL の上下左右) と大きさを変える
-//! つまみ ([`grip`]) が塗るもの
-//! (Windows 実機 guest/drawframe.golden)。色はシステムの色の番号。
+//! DrawFrameControl が塗るもの (Windows 実機 guest/drawframe.golden)。
+//!
+//! 扱うのは押しボタン (DFC_BUTTON の DFCS_BUTTONPUSH)、チェックボックス ([`check`])、ラジオボタン ([`radio`])、
+//! スクロールの矢印 (DFC_SCROLL の上下左右) と大きさを変えるつまみ ([`grip`])、メニューの印 (DFC_MENU、[`menu`])。
+//! 色は、メニューの印の黒と白のほかはシステムの色の番号。
 //!
 //! - 面は DrawEdge の EDGE_RAISED で、押し (DFCS_PUSHED・押しボタンの DFCS_CHECKED) は EDGE_SUNKEN。押しボタンは BF_SOFT も立てる。
 //!   DFCS_FLAT は BF_FLAT、DFCS_MONO は BF_MONO の縁。中はどの塗り方でも COLOR_3DFACE で塗る。
@@ -13,11 +15,14 @@
 mod check;
 mod draw;
 mod grip;
+mod menu;
+mod menus;
 mod radio;
 mod radios;
 mod square;
 pub use self::draw::{DrawFrameControl, Picture};
 pub use self::grip::grip;
+pub use self::menu::Mark;
 
 #[cfg(kani)]
 mod proofs;
@@ -31,6 +36,8 @@ use self::square::{Square, square};
 use crate::edge::{BOTTOM, FLAT, LEFT, MIDDLE, MONO, RIGHT, SOFT, TOP, edge};
 use crate::scrollctl::glyph::{self, Toward};
 
+/// DFC_MENU。
+const DFC_MENU: u32 = 2;
 /// DFC_SCROLL。
 const DFC_SCROLL: u32 = 3;
 /// DFC_BUTTON。
@@ -97,6 +104,8 @@ pub enum Kind {
     Arrow(Toward),
     /// ラジオボタン。
     Radio,
+    /// メニューの印。
+    Menu(Mark),
     /// 大きさを変えるつまみ。`left` は左下の角へ向くもの。
     Grip {
         /// 左向き。
@@ -129,10 +138,10 @@ impl Control {
         self.flags & ADJUSTRECT != 0
     }
 
-    /// 描けたときに LastError を 0 にする (DFC_SCROLL とチェックボックスとラジオボタン)。
+    /// 描けたときに LastError を 0 にする (DFC_SCROLL とチェックボックスとラジオボタンとメニューの印)。
     #[must_use]
     pub const fn clears_error(self) -> bool {
-        matches!(self.kind, Kind::Arrow(_) | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio)
+        matches!(self.kind, Kind::Arrow(_) | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio | Kind::Menu(_))
     }
 }
 
@@ -142,7 +151,13 @@ pub fn read(asked: Asked) -> Option<Control> {
     let shape = asked.state & SHAPE;
     let flags = asked.state & !SHAPE;
     let common = INACTIVE | PUSHED | HOT | ADJUSTRECT | FLAT_STATE | MONO_STATE;
+    // メニューの印は旗を見ない。測ったのは旗が無いか一つのもの。
+    let one = (flags.count_ones() <= 1).then_some(flags);
     let (kind, known) = match (asked.kind, shape) {
+        (DFC_MENU, 0) => (Kind::Menu(Mark::Arrow), one?),
+        (DFC_MENU, 1) => (Kind::Menu(Mark::Check), one?),
+        (DFC_MENU, 2) => (Kind::Menu(Mark::Bullet), one?),
+        (DFC_MENU, 4) => (Kind::Menu(Mark::ArrowRight), one?),
         (DFC_BUTTON, BUTTON_CHECK) if CHECK_STATES.contains(&flags) => (Kind::Check { third: false }, flags),
         (DFC_BUTTON, BUTTON_RADIO) if CHECK_STATES.contains(&flags) => (Kind::Radio, flags),
         (DFC_BUTTON, BUTTON_3STATE) if THIRD_STATES.contains(&flags) => (Kind::Check { third: true }, flags),
@@ -174,12 +189,23 @@ pub struct Frame {
     pub rect: [i32; 4],
     /// TRUE を返すか。
     pub done: bool,
+    /// ほかを塗る代わりに置くメニューの印。
+    pub stamp: Option<Stamp>,
+}
+
+/// 白の地に黒で置く印。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stamp {
+    /// 白で塗る矩形。
+    pub ground: [i32; 4],
+    /// 白の後に黒で塗る矩形。
+    pub ink: Vec<[i32; 4]>,
 }
 
 impl Frame {
     /// 矩形 `rect` が空で、何も塗らず FALSE。
     const fn nothing(rect: [i32; 4]) -> Self {
-        Self { fills: Vec::new(), checker: None, glyphs: Vec::new(), rect, done: false }
+        Self { fills: Vec::new(), checker: None, glyphs: Vec::new(), rect, done: false, stamp: None }
     }
 }
 
@@ -195,6 +221,9 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
     }
     if kind == Kind::Radio {
         return mark(None, flags, rect);
+    }
+    if let Kind::Menu(shape) = kind {
+        return menu::frame(shape, rect);
     }
     let style = if flags & MONO_STATE != 0 {
         MONO
@@ -217,10 +246,10 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
         checker = checked.then_some(middle.0);
     }
     let glyphs = match kind {
-        Kind::Push | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio => Vec::new(),
+        Kind::Push | Kind::Grip { .. } | Kind::Check { .. } | Kind::Radio | Kind::Menu(_) => Vec::new(),
         Kind::Arrow(toward) => arrow(toward, flags, rect)?,
     };
-    Some(Frame { fills: face.fills, checker, glyphs, rect: face.rect, done })
+    Some(Frame { fills: face.fills, checker, glyphs, rect: face.rect, done, stamp: None })
 }
 
 /// チェックボックス (`third` は三状態か) かラジオボタン (`None`) を、矩形の中の正方形に描く。

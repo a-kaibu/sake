@@ -1,6 +1,7 @@
 //! Arm64 のスレッドの、`ptrace` から見た状態 (arch/arm64/kernel/ptrace.c の `struct user_pt_regs` と、
 //! arch/arm64/kernel/signal.c の呼び出しのやり直し)。
 
+use sake_linux_core::ptrace::hardware::Hardware;
 use sake_arm64::{Nzcv, Size};
 use sake_linux_core::ptrace::{Layout, Regset, Stop};
 use sake_num::{Absent, OrAbsent as _};
@@ -107,6 +108,10 @@ impl Debuggee for State {
 
     fn rollback(&mut self) {
         self.write(0, self.trace.original);
+    }
+
+    fn hardware(&mut self) -> Option<&mut Hardware> {
+        None
     }
 
     fn enter_call(&mut self) {

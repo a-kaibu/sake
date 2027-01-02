@@ -19,6 +19,7 @@ pub mod datafile;
 pub mod locale;
 pub mod machine;
 pub mod boundary;
+pub mod callbacks;
 pub mod cases;
 pub mod clock;
 pub mod compare;

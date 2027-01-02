@@ -127,24 +127,6 @@ pub fn thread_life(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> Option<Lifespan> {
     ctx.core().records.life(id)
 }
 
-/// 番号 `id` のスレッドの説明。
-///
-/// # 契約
-/// - 後: 最後に [`describe_thread`] で置いた説明。記録が無ければ `None` @test(sake::guests threadname::the_default_host_matches_windows)
-#[must_use]
-pub fn thread_description<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, id: u32) -> Option<&'a [u16]> {
-    ctx.core().records.description(id)
-}
-
-/// 番号 `id` のスレッドの説明を `units` にする。
-///
-/// # 契約
-/// - 拒む: 記録が無ければ `None`
-/// - 後: 説明は `units` @test(sake::guests threadname::the_default_host_matches_windows)
-pub fn describe_thread(ctx: &mut Ctx<'_, '_, Kernel32>, id: u32, units: Vec<u16>) -> Option<()> {
-    ctx.parts().1.records.describe(id, units)
-}
-
 /// 番号 `id` のスレッドを指すハンドルを一つ数える。
 ///
 /// # 契約

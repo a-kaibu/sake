@@ -63,7 +63,6 @@ pub mod waitable;
 pub mod whom;
 pub mod atoms;
 mod badptr;
-mod calendar;
 mod cancelio;
 pub mod compare;
 mod conio;
@@ -124,7 +123,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &apc::APIS,
     &atoms::APIS,
     &badptr::APIS,
-    &calendar::APIS,
     &cancelio::APIS,
     &child::APIS,
     &class::APIS,

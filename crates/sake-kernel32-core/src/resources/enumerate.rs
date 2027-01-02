@@ -11,44 +11,21 @@ use sake_pe::{Key, Resources};
 use sake_winapi::args::Hinstance;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
+use sake_winapi::invoke::Argument;
 use sake_winapi::step::{Answer, Halt};
 
 use super::calls::{Modules, read_key};
+use crate::callbacks::Callbacks;
 use super::refused;
 use crate::cases::Kernel32Case;
 use crate::codepage::{CP932_INFO, encode_into};
 
+pub mod calls;
 #[cfg(test)]
 mod tests;
 
-/// 呼び返す関数に渡す引数。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Passed {
-    /// 語の値。
-    Value(u32),
-    /// ゲストのメモリに置いて番地を渡すバイト。
-    Bytes(Vec<u8>),
-}
-
-/// 呼び返す列。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Callbacks {
-    /// 呼び返す関数。
-    pub proc: Va,
-    /// 呼び返しごとの引数 (モジュール・種類など・呼ぶ側の値)。
-    pub calls: Vec<Vec<Passed>>,
-    /// 呼び返しが 0 を返して打ち切るときに最後のエラーを消すか。
-    pub clears: bool,
-}
-
-/// 列挙の関数の答え。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Listed {
-    /// この列を呼び返す。
-    Callbacks(Callbacks),
-    /// 呼び返さずに答える。
-    Answer(Answer),
-}
+/// 列挙の関数の答え: 呼び返す列か、呼び返さない答え。
+type Listed = Result<Callbacks, Answer>;
 
 /// 列挙の呼び出し。
 #[derive(Clone, Copy, Debug)]
@@ -74,19 +51,19 @@ impl Enumeration {
     }
 
     /// 呼び返しの列。
-    fn each(&self, middle: Vec<Vec<Passed>>, clears: bool) -> Listed {
+    fn each(&self, middle: Vec<Vec<Argument>>) -> Listed {
         let calls = middle
             .into_iter()
-            .map(|middle| std::iter::once(Passed::Value(self.module.0)).chain(middle).chain(std::iter::once(Passed::Value(self.param))).collect())
+            .map(|middle| std::iter::once(Argument::Value(self.module.0)).chain(middle).chain(std::iter::once(Argument::Value(self.param))).collect())
             .collect();
-        Listed::Callbacks(Callbacks { proc: self.proc, calls, clears })
+        Ok(Callbacks::new(self.proc, calls))
     }
 
     /// 鍵 `key` を呼び返しに渡す引数にする。
-    fn argument(&self, state: &dyn Modules, key: &Key) -> Result<Passed, Halt> {
+    fn argument(&self, state: &dyn Modules, key: &Key) -> Result<Argument, Halt> {
         Ok(match key {
-            Key::Id(id) => Passed::Value(u32::from(*id)),
-            Key::Name(units) => Passed::Bytes(match self.width {
+            Key::Id(id) => Argument::Value(u32::from(*id)),
+            Key::Name(units) => Argument::Block(match self.width {
                 Encoding::Ansi => {
                     let [default, _] = CP932_INFO.default_char;
                     let filled = encode_into(units, state.code_page(), false, default, None);
@@ -101,14 +78,14 @@ impl Enumeration {
     }
 
     /// 名前の引数を読んで、鍵と呼び返しに渡す引数にする。
-    fn asked(&self, state: &mut dyn Modules, given: Va) -> Result<Result<(Key, Passed), Answer>, Halt> {
+    fn asked(&self, state: &mut dyn Modules, given: Va) -> Result<Result<(Key, Argument), Answer>, Halt> {
         let key = match read_key(state, self.width, given)? {
             Ok(key) => key,
             Err(answer) => return Ok(Err(answer)),
         };
         let passed = match self.width {
             Encoding::Ansi => self.argument(state, &key)?,
-            Encoding::Wide => Passed::Value(given.get()),
+            Encoding::Wide => Argument::Value(given.get()),
         };
         Ok(Ok((key, passed)))
     }
@@ -120,7 +97,7 @@ impl Enumeration {
         for given in given {
             match self.asked(state, given)? {
                 Ok(asked) => read.push(asked),
-                Err(answer) => return Ok(Err(Listed::Answer(answer))),
+                Err(answer) => return Ok(Err(answer)),
             }
         }
         let Some(resources) = resources else { return Ok(Err(answered(WinError::RESOURCE_DATA_NOT_FOUND))) };
@@ -130,11 +107,11 @@ impl Enumeration {
 }
 
 /// 読んだ資源と `N` 個の鍵と引数、または呼び返さない答え。
-type Found<const N: usize> = Result<(Resources, [(Key, Passed); N]), Listed>;
+type Found<const N: usize> = Result<(Resources, [(Key, Argument); N]), Answer>;
 
 /// 呼び返さずに `error` で FALSE。
-const fn answered(error: WinError) -> Listed {
-    Listed::Answer(Answer::fail(error, 0))
+const fn answered(error: WinError) -> Answer {
+    Answer::fail(error, 0)
 }
 
 /// 種類の列挙。
@@ -146,12 +123,12 @@ const fn answered(error: WinError) -> Listed {
 /// # Errors
 /// 扱わない使い方。
 pub fn types(state: &mut dyn Modules, call: Enumeration) -> Result<Listed, Halt> {
-    let Some(resources) = call.resources(state)? else { return Ok(answered(WinError::RESOURCE_DATA_NOT_FOUND)) };
+    let Some(resources) = call.resources(state)? else { return Ok(Err(answered(WinError::RESOURCE_DATA_NOT_FOUND))) };
     let mut calls = Vec::new();
     for kind in resources.kinds() {
         calls.push(vec![call.argument(state, kind)?]);
     }
-    Ok(call.each(calls, false))
+    Ok(call.each(calls))
 }
 
 /// 名前の列挙。
@@ -165,16 +142,16 @@ pub fn types(state: &mut dyn Modules, call: Enumeration) -> Result<Listed, Halt>
 pub fn names(state: &mut dyn Modules, call: Enumeration, kind: Va) -> Result<Listed, Halt> {
     let (resources, [(kind, passed)]) = match call.searched(state, [kind])? {
         Ok(found) => found,
-        Err(listed) => return Ok(listed),
+        Err(answer) => return Ok(Err(answer)),
     };
     let mut calls = Vec::new();
     for name in resources.names(&kind) {
         calls.push(vec![passed.clone(), call.argument(state, name)?]);
     }
     if calls.is_empty() {
-        return Ok(answered(WinError::RESOURCE_TYPE_NOT_FOUND));
+        return Ok(Err(answered(WinError::RESOURCE_TYPE_NOT_FOUND)));
     }
-    Ok(call.each(calls, false))
+    Ok(call.each(calls))
 }
 
 /// 言語の列挙。
@@ -188,14 +165,14 @@ pub fn names(state: &mut dyn Modules, call: Enumeration, kind: Va) -> Result<Lis
 pub fn languages(state: &mut dyn Modules, call: Enumeration, (kind, name): (Va, Va)) -> Result<Listed, Halt> {
     let (resources, [(kind, passed_kind), (name, passed_name)]) = match call.searched(state, [kind, name])? {
         Ok(found) => found,
-        Err(listed) => return Ok(listed),
+        Err(answer) => return Ok(Err(answer)),
     };
     if !resources.has_kind(&kind) {
-        return Ok(answered(WinError::RESOURCE_TYPE_NOT_FOUND));
+        return Ok(Err(answered(WinError::RESOURCE_TYPE_NOT_FOUND)));
     }
-    let calls: Vec<Vec<Passed>> = resources.languages(&kind, &name).iter().map(|data| vec![passed_kind.clone(), passed_name.clone(), Passed::Value(u32::from(data.language))]).collect();
+    let calls: Vec<Vec<Argument>> = resources.languages(&kind, &name).iter().map(|data| vec![passed_kind.clone(), passed_name.clone(), Argument::Value(u32::from(data.language))]).collect();
     if calls.is_empty() {
-        return Ok(answered(WinError::RESOURCE_NAME_NOT_FOUND));
+        return Ok(Err(answered(WinError::RESOURCE_NAME_NOT_FOUND)));
     }
-    Ok(call.each(calls, true))
+    Ok(call.each(calls))
 }

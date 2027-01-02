@@ -1176,6 +1176,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphit"
+about = "GdipIsVisiblePoint/Rect, GdipGetNearestColor, GdipResetPageTransform"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippthr"
+about = "GdipGetPathLastPoint, GdipReversePath, GdipAddPathPath, GdipSetEmpty/SetInfinite"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdippvis"
+about = "GdipIsVisiblePathPoint(I) edges and transforms"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -3602,6 +3620,10 @@ about = "読み出しを待つスレッドを残してプロセスが終了す�
 [[guest]]
 name = "benchclick"
 about = "ベンチの台本の駆動のゲスト (`guest/benchclick.c`): `BENCH-WAIT 1 click` と書いてクリックを待つ。 Windows 実機ではクリックする者がいないので golden を持たない。"
+
+[[guest]]
+name = "d3d9loop"
+about = "性能の契約の Direct3D 9 のゲスト (`guest/d3d9loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
 name = "deadlines"
@@ -7491,6 +7513,14 @@ codepage = 1252
 name = "gdipmat"
 about = "GDI+ の行列 (GpMatrix) の 21 個の関数を、選んだ行列と疑似乱数の行列の格子に通すゲスト (`guest/gdipmat.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipmat"
+about = "gdipmat.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -16020,6 +16050,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "drawmenu"
+about = "DrawFrameControl のメニューの印を描くゲスト (`guest/drawmenu.c`)。"
+golden = true
+exit = 42
+behaviors = "none"
+codepage = 1252
+
+[[guest]]
 name = "drawradio"
 about = "DrawFrameControl のラジオボタンを描くゲスト (`guest/drawradio.c`)。"
 golden = true
@@ -17036,6 +17074,12 @@ codepage = 1252
 [[guest]]
 name = "sheetmodeless"
 about = "comctl32 の PSH_MODELESS のシートを問うゲスト (`guest/sheetmodeless.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagegrow"
+about = "ImageList_Read で読んだ画像の並びへ足すときの帯の伸び方を確かめるゲスト (`guest/imagegrow.c`)。"
 golden = true
 codepage = 1252
 
@@ -19028,6 +19072,11 @@ golden = true
 [[guest]]
 name = "d3d11restart"
 about = "Direct3D 11 の番号のバッファから描く帯と切れ目の番号"
+golden = true
+
+[[guest]]
+name = "d3d11vsync"
+about = "Direct3D 11 の Present が垂直の帰線を待つこと"
 golden = true
 
 [[guest]]
