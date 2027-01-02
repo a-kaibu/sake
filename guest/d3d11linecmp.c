@@ -27,7 +27,7 @@ static COMPILE compile;
 
 static const void *build(const char *entry, DWORD *size) {
     void *code = NULL, *errors = NULL;
-    must(entry, compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, entry, "ps_4_0", 0, 0, &code, &errors));
+    must(entry, compile(SOURCE, sizeof SOURCE - 1, NULL, NULL, NULL, entry, "ps_4_1", 0, 0, &code, &errors));
     *size = SLOT(BLOB_SIZE, code, 4)(code);
     return SLOT(BLOB_DATA, code, 3)(code);
 }
