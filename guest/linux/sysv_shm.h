@@ -2,6 +2,8 @@
 
 #ifdef __aarch64__
 enum { CALL_SHMGET = 194, CALL_SHMCTL = 195, CALL_SHMAT = 196, CALL_SHMDT = 197 };
+#elif defined(__x86_64__)
+enum { CALL_SHMGET = 29, CALL_SHMCTL = 31, CALL_SHMAT = 30, CALL_SHMDT = 67 };
 #else
 enum { CALL_SHMGET = 395, CALL_SHMCTL = 396, CALL_SHMAT = 397, CALL_SHMDT = 398 };
 #endif
@@ -11,7 +13,7 @@ enum { SEGMENT_LOCK = 11, SEGMENT_UNLOCK = 12, SEGMENT_STATE_PLACE = 13, SEGMENT
 // shmid64_ds。
 struct segment_state {
     unsigned int key, user, group, creator, creator_group;
-#ifdef __aarch64__
+#ifndef __i386__
     unsigned int mode;
     unsigned short sequence, padding;
     unsigned long long unused[2];
@@ -277,7 +279,7 @@ static void segment_settings(void) {
 
 // i386 の `ipc` にまとめた呼び出し。arm64 には無いので、同じ答えを出す。
 static void segment_multiplexed(void) {
-#ifdef __aarch64__
+#ifndef __i386__
     static const char answers[] = "old attach 0\nold wrote 1\nold stat 0\nold size 4096\nold attached 1\nold version -22\nold detach 0\nold remove 0\n";
     put(answers, sizeof answers - 1);
 #else

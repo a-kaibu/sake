@@ -9,6 +9,7 @@ use super::key;
 use super::keys::{ChangeWatch, ChildProcess, ChildThread, FileKey, PortKey, SectionRights};
 use super::rights::Rights;
 use super::token;
+use crate::sync::Shared;
 use crate::sync::{EndKey, MutexKey, SectionKey, ShareKey};
 
 /// スレッドのハンドルが指すスレッドと、ハンドルの権利。
@@ -131,3 +132,40 @@ pub enum Object {
 /// 確保が増える (変化の通知の 32 バイトの欄が最も大きい)。欄を足すときはこの大きさに収める。
 const SLOT_BYTES: usize = 40;
 const _: () = assert!(core::mem::size_of::<Option<Object>>() <= SLOT_BYTES, "ハンドルの表の枠が大きすぎる (種類の欄を小さくする)");
+
+impl Object {
+    /// システム全体の名前空間に数えたもの。
+    ///
+    /// # 契約
+    /// - 拒む: 名前空間に数えないものは `None` @kani(objects_counted)
+    /// - 後: イベント・セマフォ・mutex・待機可能タイマ・写像はその名前空間の項目 @kani(objects_counted) @test(sake::guests childproc::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn counted(&self) -> Option<Shared> {
+        match *self {
+            Object::Event(event) => Some(Shared::Event(event.object)),
+            Object::Semaphore(semaphore) => Some(Shared::Semaphore(semaphore.object)),
+            Object::Timer(timer) => Some(Shared::Timer(timer.object)),
+            Object::Mutex(mutex) => Some(Shared::Mutex(mutex.key)),
+            Object::Section(key, _) => Some(Shared::Section(key)),
+            Object::Shared(shared) => Some(Shared::Resource(shared.key)),
+            Object::Null
+            | Object::Pipe(_)
+            | Object::ConsoleOutput(_)
+            | Object::File(_)
+            | Object::Thread(_)
+            | Object::Key(..)
+            | Object::Desktop
+            | Object::Station
+            | Object::Process(_)
+            | Object::Change(_) | Object::Port(_)
+            | Object::ChildProcess(_)
+            | Object::ChildThread(_)
+            | Object::Token(..)
+            | Object::Socket(_)
+            | Object::Snapshot(_) | Object::Directory(_) => None,
+        }
+    }
+}
+
+#[cfg(kani)]
+mod proofs;

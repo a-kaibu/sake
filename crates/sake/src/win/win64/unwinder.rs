@@ -18,7 +18,7 @@ use sake_x64::{Cpu, Reg};
 mod walk;
 use walk::{Memory, Placed, Walk};
 
-use super::exception::named;
+use sake_kernel32_core::exception::record::recorded;
 use super::gate::near;
 use crate::end::{End, Exception, Unsupported};
 use crate::pe::exception_table;
@@ -114,7 +114,7 @@ impl Windows {
             Ok(Next::Raise(raised)) => {
                 let (next, record) = *raised;
                 self.task_wide(thread)?.cpu = next;
-                self.present_wide(env, thread, record.bytes(), named(&record))
+                self.present_wide(env, thread, record.bytes(), recorded(&record))
             }
             Ok(Next::End(exception)) => self.end_wide(env, exception),
             Err(GuestError::Fault(fault)) => self.raise(env, thread, access_violation(rip, fault)),
@@ -216,7 +216,7 @@ impl Windows {
             Primitive::TopFilter => next.set_reg(Reg::Rax, u64::from(self.own.kernel32.top_filter)),
             Primitive::Unhandled => {
                 let record = Record::read(&memory.read::<152>(first)?);
-                return Ok(Next::End(named(&record)));
+                return Ok(Next::End(recorded(&record)));
             }
         }
         Ok(Next::Continue(Box::new(next)))

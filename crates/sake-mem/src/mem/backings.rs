@@ -132,8 +132,8 @@ impl Backings {
             return false;
         };
         let placed = match region.reserve(end) {
-            Ok(()) => match self.untouched.claim(at, end) {
-                Some((touched, touched_len)) => region.zero(touched, touched_len),
+            Ok(()) => match self.untouched.claim(at..end) {
+                Some(touched) => region.zero(touched),
                 None => true,
             },
             Err(RegionFull) => false,

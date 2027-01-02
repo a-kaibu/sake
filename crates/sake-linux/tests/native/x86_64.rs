@@ -33,7 +33,7 @@ impl Placed {
     }
 
     /// 三つの結果が同じことを確かめ、その結果を返す。
-    fn compare64(&self, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
+    pub(super) fn compare64(&self, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
         self.compare64_shaped(arguments, input, |seen| seen)
     }
 

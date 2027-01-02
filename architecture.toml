@@ -736,7 +736,7 @@ process_globals = []
 
 [component.sake-kernel32]
 about = "kernel32 の関数のうち、実行の土台が使わないもの。状態は sake の持つ kernel32 の状態を借りる"
-dependencies = ["flux-rs", "kome", "sake", "sake-pe", "sake-mem", "sake-geom", "sake-advapi32-core", "sake-cpu", "sake-guestmem", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-variant", "sake-winfiles", "sake-winload"]
+dependencies = ["flux-rs", "kome", "sake", "sake-pe", "sake-mem", "sake-geom", "sake-advapi32-core", "sake-cpu", "sake-guestmem", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-variant", "sake-winfiles", "sake-winapi", "sake-winload"]
 unsafe = false
 host_io = []
 io_paths = []

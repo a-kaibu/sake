@@ -15,7 +15,7 @@ mod tests;
 
 use sake_host::{FileIdentity, FoldedPath, HostPath, Relocation, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
@@ -27,6 +27,15 @@ use crate::volume::Kind;
 
 const TRUE: u32 = 1;
 const FALSE: u32 = 0;
+
+/// 名前を移したときに、先で起きたこと。
+#[derive(Clone, Copy, Debug)]
+pub struct Move {
+    /// 置き換えたファイルがあったか。
+    pub replaced: bool,
+    /// ARCHIVE が新しく付いたか。
+    pub archived: bool,
+}
 
 /// 移す・写す関数の触る所。
 pub trait Relocating: Changing {
@@ -67,7 +76,7 @@ pub trait Relocating: Changing {
     ///
     /// # Errors
     /// 合図を送れない。
-    fn told_move(&mut self, names: (&FoldedPath, &FoldedPath), kind: Kind, replaced: bool, archived: bool) -> Result<(), Halt>;
+    fn told_move(&mut self, names: (&FoldedPath, &FoldedPath), kind: Kind, seen: Move) -> Result<(), Halt>;
 
     /// ファイルへ `len` バイトを写した変化を知らせる。`before` は在った先の長さ。
     ///
@@ -136,7 +145,7 @@ pub fn same_file(state: &mut dyn Relocating, left: &HostPath, right: &HostPath) 
 ///
 /// # Errors
 /// [`read_path`] の拒むものと、名前の無い道筋 (根)。
-pub fn read_pair(state: &mut dyn Relocating, chars: Chars, from: Va, to: Va) -> Result<Result<Pair, WinError>, Halt> {
+pub fn read_pair(state: &mut dyn Relocating, chars: Encoding, from: Va, to: Va) -> Result<Result<Pair, WinError>, Halt> {
     let mut read = |name: Va| -> Result<Result<HostPath, WinError>, Halt> {
         match read_path(state, name, chars)? {
             Ok((path, _)) if path.parts().is_empty() => Err(refused(Kernel32Case::PathWithoutName)),

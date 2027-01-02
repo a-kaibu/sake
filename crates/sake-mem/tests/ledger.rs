@@ -7,6 +7,7 @@ mod memory_kernel;
 
 #[cfg(test)]
 mod ledger {
+    use core::ops::Range;
     use super::memory_kernel::{PAGE, kernel};
     use kome::BackingId;
     use proptest::prelude::*;
@@ -53,9 +54,9 @@ mod ledger {
         fn write(&mut self, at: u64, data: &[u8]) -> bool {
             self.inner.write(at, data)
         }
-        fn zero(&mut self, at: u64, len: u64) -> bool {
-            self.zeroed = self.zeroed.saturating_add(len);
-            self.inner.zero(at, len)
+        fn zero(&mut self, span: Range<u64>) -> bool {
+            self.zeroed = self.zeroed.saturating_add(span.end.saturating_sub(span.start));
+            self.inner.zero(span)
         }
     }
 

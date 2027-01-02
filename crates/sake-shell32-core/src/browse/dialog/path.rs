@@ -1,5 +1,6 @@
 //! 道筋の名前の列と ITEMIDLIST。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Halt, refuse_fault};
 
@@ -86,21 +87,20 @@ pub(super) fn parts_in(guest: &mut Guest<'_>, list: u32) -> Result<Vec<Vec<u16>>
     Err(refused(BrowseCase::Unreadable))
 }
 
-/// 番地 `at` の、終わりの 0 を含めない文字列の単位。`wide` は UTF-16。NULL は空。
+/// 番地 `at` の、終わりの 0 を含めない文字列の単位。NULL は空。
 ///
 /// # 契約
 /// - 拒む: 読めないか長すぎる文字列は [`BrowseCase::Unreadable`]
 /// - 後: 単位の列 @test(sake::guests shbrowse::the_default_host_matches_windows)
-pub(super) fn text_at(guest: &mut Guest<'_>, at: u32, wide: bool) -> Result<Vec<u16>, Halt> {
+pub(super) fn text_at(guest: &mut Guest<'_>, at: u32, encoding: Encoding) -> Result<Vec<u16>, Halt> {
     let mut units = Vec::new();
     if at == 0 {
         return Ok(units);
     }
     for index in 0..MOST_UNITS {
-        let unit = if wide {
-            u16::from_le_bytes(refuse_fault(guest.read::<2>(Va::new(at.wrapping_add(index.wrapping_mul(2)))), BrowseCase::Unreadable)?)
-        } else {
-            u16::from(u8::from_le_bytes(refuse_fault(guest.read::<1>(Va::new(at.wrapping_add(index))), BrowseCase::Unreadable)?))
+        let unit = match encoding {
+            Encoding::Wide => u16::from_le_bytes(refuse_fault(guest.read::<2>(Va::new(at.wrapping_add(index.wrapping_mul(2)))), BrowseCase::Unreadable)?),
+            Encoding::Ansi => u16::from(u8::from_le_bytes(refuse_fault(guest.read::<1>(Va::new(at.wrapping_add(index))), BrowseCase::Unreadable)?)),
         };
         if unit == 0 {
             return Ok(units);

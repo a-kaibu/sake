@@ -94,7 +94,7 @@ impl<S: Store> Files<S> {
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, &[u8]) -> Result<(), Failure>)]
     pub fn install(&mut self, path: &[u8], owner: Identity, contents: &[u8]) -> Answer<()> {
         let program = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, OPEN_DIRECTORY)?;
-        let content = program.node.get();
+        let content = program.node.content();
         self.store.create(content).map_err(stored)?;
         self.store.write(content, 0, contents).map_err(stored)?;
         self.run(program)
@@ -108,7 +108,7 @@ impl<S: Store> Files<S> {
     /// - 失敗: 変えうる self — 名前を作った後で断る
     pub fn supply(&mut self, path: &[u8], owner: Identity, mode: u16, contents: &[u8]) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, mode)?;
-        let content = planted.node.get();
+        let content = planted.node.content();
         self.store.create(content).map_err(stored)?;
         self.store.write(content, 0, contents).map_err(stored)
     }

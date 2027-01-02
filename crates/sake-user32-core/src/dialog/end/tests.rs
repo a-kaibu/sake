@@ -114,7 +114,7 @@ proptest! {
         let first = release_owner(&mut session, dialog);
         prop_assert_eq!(first.is_some(), sheet);
         if let Some(returned) = first {
-            let acts = returned.map_err(|case| TestCaseError::fail(format!("{case:?}")))?;
+            let acts = returned?;
             prop_assert!(acts.contains(&Act::Undisable(owner)));
             prop_assert_eq!(acts.contains(&Act::Activate(owner)), visible && active);
         }

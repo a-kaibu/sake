@@ -1,6 +1,9 @@
 //! `SHBrowseForFolderA` と `W` の入口: テンプレートを書き、手続きの番地を得て、箱を開いて閉じるのを待つ。
 
+use std::marker::PhantomData;
+
 use sake_save::Save;
+use sake_winapi::encoding::Form;
 use sake_winapi::portable::BrowseInfoAt;
 use sake_winapi::step::{Operation, Step};
 
@@ -23,10 +26,10 @@ pub enum Stage {
     Cleared { list: u32 },
 }
 
-/// SHBrowseForFolderA (`WIDE` は SHBrowseForFolderW)。
-pub struct Browse<const WIDE: bool>;
+/// SHBrowseForFolderA と SHBrowseForFolderW (`F` は関数の文字種)。
+pub struct Browse<F>(PhantomData<F>);
 
-impl<const WIDE: bool> Operation for Browse<WIDE> {
+impl<F: Form> Operation for Browse<F> {
     type Args = (BrowseInfoAt,);
     type State<'a> = Boxes<'a>;
     type Ask = Request;
@@ -41,9 +44,9 @@ impl<const WIDE: bool> Operation for Browse<WIDE> {
         if path::parts_in(&mut state.guest, info.root)?.is_empty() {
             return Err(refused(BrowseCase::DriveRoot));
         }
-        let title = path::text_at(&mut state.guest, info.title, WIDE)?;
+        let title = path::text_at(&mut state.guest, info.title, F::ENCODING)?;
         let mut bytes = Vec::from(address.get().to_le_bytes());
-        bytes.extend_from_slice(&u32::from(WIDE).to_le_bytes());
+        bytes.extend_from_slice(&F::ENCODING.unicode().to_le_bytes());
         bytes.extend_from_slice(&template(box_, &title));
         allocate(Vec::new(), bytes, Stage::Copied { owner: info.owner })
     }

@@ -2,6 +2,7 @@
 //!
 //! 読み方と画素の持ち直し方は [`sake_gdiplus_rules::loaded`]。色の管理の版も、色の情報の無いファイルでは同じ答え。
 
+use sake_geom::Point;
 use sake_core::end::Broken;
 use sake_gdiplus_rules::brush::Image;
 use sake_gdiplus_rules::loaded::{self, Loaded, Refusal, Shape};
@@ -157,7 +158,7 @@ pub(super) fn lay(state: &mut State<'_>, loaded: &Loaded, block: u32) -> Result<
     let plane = Plane { format, width: size.width, height: size.height, stride, scan0: block };
     for (y, row) in (0..plane.height).zip(&loaded.rows) {
         let kept = row.get(..plane.span(plane.width)).ok_or_else(unmeasured)?;
-        state.guest.write(plane.place(0, y).0, kept)?;
+        state.guest.write(plane.place(Point { x: 0, y }).0, kept)?;
     }
     let palette = Palette { flags: loaded.palette.0, colors: loaded.palette.1.clone() };
     let Some(key) = state.sheets.add(plane, palette, true) else { return Err(Halt::Refused(GdiplusCase::ObjectsRunOut.into())) };

@@ -4,6 +4,8 @@ use sake_win64::context::Record;
 use sake_winapi::error::{STATUS_ACCESS_VIOLATION, STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS, STATUS_FLOAT_UNDERFLOW};
 use sake_winapi::exception::{Detail, Exception, Touch, Violation};
 
+use crate::ticks::return_words_64;
+
 /// 例外の記録のバイト数。
 pub(super) const RECORD_BYTES: u32 = 80;
 /// 例外の記録の引数の数の上限 (EXCEPTION_MAXIMUM_PARAMETERS)。
@@ -128,6 +130,26 @@ pub fn wide_record(exception: Exception) -> [u8; 152] {
     let record = ExceptionRecord::of(exception);
     let information = record.info.map(u64::from);
     Record { code: record.code, flags: record.flags, address: u64::from(record.address), count: record.params, information }.bytes()
+}
+
+/// x64 の記録 `record` の例外。
+///
+/// # 契約
+/// - 後: 番号と番地の下の 32 ビット。アクセス違反の二つの引数は触れ方とアドレス @kani(wide_records_read_back)
+#[must_use]
+pub const fn recorded(record: &Record) -> Exception {
+    let [access, addr, ..] = record.information;
+    let touch = match access {
+        0 => Some(Touch::Read),
+        1 => Some(Touch::Write),
+        8 => Some(Touch::Execute),
+        _ => None,
+    };
+    let detail = match touch {
+        Some(access) if record.code == STATUS_ACCESS_VIOLATION && record.count >= 2 => Detail::Access(Violation { addr: return_words_64(addr).0, access }),
+        _ => Detail::Plain,
+    };
+    Exception { code: record.code, eip: return_words_64(record.address).0, detail }
 }
 
 /// 32 ビットの語を順に並べたバイト列。

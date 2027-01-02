@@ -41,7 +41,7 @@ proptest! {
     #[test]
     fn each_call_answers_as_its_step(bytes in 1_u32..5000, grown in 1_u32..5000) {
         let mut seat = Seat::default();
-        let handle = Hglobal(called::<Allocate>(&mut seat, (Flags(MOVEABLE), ByteSize(bytes))).map_err(|halt| TestCaseError::fail(format!("{halt:?}")))?);
+        let handle = Hglobal(called::<Allocate>(&mut seat, (Flags(MOVEABLE), ByteSize(bytes)))?);
         prop_assert_eq!(called::<Measure>(&mut seat, (handle,)), Ok(bytes));
         let data = lock::<Global>(&mut seat, (handle,)).map(|answer| answer.value);
         prop_assert!(data.is_ok_and(|data| data != 0));

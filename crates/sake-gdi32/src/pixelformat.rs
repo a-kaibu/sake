@@ -14,11 +14,11 @@ use sake_save::Save;
 
 /// 画素の形式の関数。
 pub static APIS: [Api; 5] = [
-    api!(Gdi32, "ChoosePixelFormat", narrow step(nothing, via Opengl) ChoosePixelFormat),
-    api!(Gdi32, "DescribePixelFormat", narrow step(nothing, via Opengl) DescribePixelFormat),
-    api!(Gdi32, "GetPixelFormat", narrow step(nothing, via Opengl) GetPixelFormat),
-    api!(Gdi32, "SetPixelFormat", narrow step(nothing, via Opengl) SetPixelFormat),
-    api!(Gdi32, "SwapBuffers", narrow step(nothing, via Opengl) SwapBuffers),
+    api!(Gdi32, "ChoosePixelFormat", step(nothing, via Opengl) ChoosePixelFormat),
+    api!(Gdi32, "DescribePixelFormat", step(nothing, via Opengl) DescribePixelFormat),
+    api!(Gdi32, "GetPixelFormat", step(nothing, via Opengl) GetPixelFormat),
+    api!(Gdi32, "SetPixelFormat", step(nothing, via Opengl) SetPixelFormat),
+    api!(Gdi32, "SwapBuffers", step(nothing, via Opengl) SwapBuffers),
 ];
 
 /// 借りる状態は無い。

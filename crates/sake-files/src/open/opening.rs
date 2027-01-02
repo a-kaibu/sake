@@ -148,7 +148,7 @@ impl<S: Store> Files<S> {
     pub(crate) fn cut(&mut self, reached: &Reached, size: u64) -> Answer<()> {
         let id = reached.node;
         self.disown(id)?;
-        self.store.resize(id.get(), size).map_err(stored)?;
+        self.store.resize(id.content(), size).map_err(stored)?;
         self.tree.modified(reached)
     }
 
@@ -160,7 +160,7 @@ impl<S: Store> Files<S> {
             Manner::Linux => RIGHTS | SET_USER | SET_GROUP | STICKY,
         };
         let id = self.tree.create(&self.rules, self.own, at, NewBody::File, mode & used & !self.own.mask)?;
-        if let Err(error) = self.store.create(id.get()) {
+        if let Err(error) = self.store.create(id.content()) {
             self.tree.unname(parent, &named(last, Refusal::Exists)?, self.rules.reading)?;
             return Err(stored(error));
         }
@@ -170,7 +170,7 @@ impl<S: Store> Files<S> {
     /// 使われなくなったファイルの内容を捨てる。
     pub(crate) fn discard(&mut self, freed: Option<NodeId>) -> Answer<()> {
         match freed {
-            Some(id) => self.store.remove(id.get()).map_err(stored),
+            Some(id) => self.store.remove(id.content()).map_err(stored),
             None => Ok(()),
         }
     }

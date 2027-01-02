@@ -13,7 +13,6 @@ use sake::win::api::{Api, api};
 use sake::win::kernel32::uptime::uptime;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use sake_kernel32_core::clock::{calendar, to_local};
 pub use sake_kernel32_core::clock::calls::PERFORMANCE_FREQUENCY;
 pub use sake_kernel32_core::ticks::performance_count;
 use sake_kernel32_core::clock::calls::{
@@ -57,16 +56,6 @@ pub(crate) fn clocked<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Clocked<'a> {
 fn counting<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Counting<'a> {
     let count = performance_count(ctx.now());
     Counting { count, guest: memory(ctx) }
-}
-
-/// 壁時計の今の地方時の SYSTEMTIME。
-///
-/// # 契約
-/// - 後: 壁時計の今からホストのずれを引いた時刻の欄 @test(sake::guests datefmt::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> [u8; 16])]
-pub fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
-    let wall = ctx.env().host.wall();
-    calendar(to_local(wall.utc, wall.bias))
 }
 
 /// 地方時の今日の (年、月 (1 から)、日 (1 から))。

@@ -5,6 +5,7 @@
 #[cfg(test)]
 pub(crate) mod tests;
 
+use crate::memory::regions::Region;
 use kome::Resource;
 use sake_core::end::Broken;
 use sake_geom::Span as Range;
@@ -124,7 +125,7 @@ pub fn viewed(space: &mut dyn Sections, (key, rights, kind): (SectionKey, Sectio
     if !base.get().is_multiple_of(VIEW_ALIGN) {
         return Ok(Err(MAPPED_ALIGNMENT));
     }
-    space.place(View { section: key, offset, kind }, len, base.get())
+    space.place(View { section: key, offset, kind }, Region { base: base.get(), len })
 }
 
 fn map(space: &mut dyn Sections, asked: Mapped) -> Result<Answer, Halt> {
@@ -195,7 +196,7 @@ pub fn unmap_view_of_file(space: &mut dyn Sections, (base,): (Va,)) -> Result<An
 /// # Errors
 /// 範囲を調べる失敗。
 pub fn flush_view_of_file(space: &mut dyn Sections, (base, size): (Va, DataLength)) -> Result<Answer, Halt> {
-    if space.flushes(base.get(), size.0) { Ok(Answer::new(TRUE)) } else { Ok(Answer::fail(WinError::INVALID_ADDRESS, FALSE)) }
+    if space.flushes(Region { base: base.get(), len: size.0 }) { Ok(Answer::new(TRUE)) } else { Ok(Answer::fail(WinError::INVALID_ADDRESS, FALSE)) }
 }
 
 /// 写像のハンドルを閉じた (CloseHandle) ことを数え、最後のハンドルなら名前を消し、見え方も無ければ実体を放す。

@@ -7,6 +7,9 @@
 //! 書けない所があればそこまで写す。どちらも途中で止まれば ERROR_PARTIAL_COPY (guest/othermem.golden の large)。
 //! WriteProcessMemory は書く前に始めのページの権限を見て、実行のページなら書く間だけ書けるようにする。
 
+use sake_winapi::args::Protection;
+use sake_winapi::portable::ByteSize;
+use sake_geom::Span;
 use sake_winapi::args::{DataLength, Handle, ProcessNumber};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{OrFault, Va};
@@ -57,7 +60,7 @@ pub trait OtherMemory: VirtualMemory {
     ///
     /// # Errors
     /// 測っていない権限と内部の障害。
-    fn readable(&mut self, at: u32, len: u32) -> Result<bool, Halt>;
+    fn readable(&mut self, pages: Span<u32>) -> Result<bool, Halt>;
 
     /// `at` から `len` バイトを、プログラムが読むのと同じに読む。
     ///
@@ -66,7 +69,7 @@ pub trait OtherMemory: VirtualMemory {
     fn probe(&mut self, at: Va, len: u32) -> Result<(), Halt>;
 
     /// `at` から `len` バイトのページを留める (`hold`) か、留めるのをやめる。できなければ何も変えずに偽。
-    fn hold_pages(&mut self, at: u32, len: u32, hold: bool) -> bool;
+    fn hold_pages(&mut self, pages: Span<u32>, hold: bool) -> bool;
 }
 
 /// ハンドルの権利。
@@ -101,7 +104,7 @@ fn transfer(state: &mut dyn OtherMemory, from: u32, to: u32, size: u32) -> Resul
     while done < size {
         let chunk = chunk_left(Progress { size, done });
         let (Some(source), Some(target)) = (Region { base: from, len: done }.end(), Region { base: to, len: done }.end()) else { return Ok(done) };
-        if !state.readable(source, chunk)? {
+        if !state.readable(Span { start: source, len: chunk })? {
             return Ok(done);
         }
         let copied = write_pages(state, Pair { from: source, to: target }, chunk)?;
@@ -224,13 +227,13 @@ pub fn write_process_memory(state: &mut dyn OtherMemory, (process, to, from, siz
         Writing::Refused | Writing::Skipped => return counted(state, count, 0, Ok(())),
         Writing::Plain => transfer(state, from.get(), to.get(), size.0)?,
         Writing::Opened => {
-            let len = size.0.max(1).min(Offset { base: end, offset: to.get() }.back());
-            let old = match state.protect(to, len, EXECUTE_READWRITE)? {
+            let len = ByteSize(size.0.max(1).min(Offset { base: end, offset: to.get() }.back()));
+            let old = match state.protect(to, len, Protection(EXECUTE_READWRITE))? {
                 Ok(old) => old,
                 Err((error, _)) => return Ok(Answer::fail(error, FALSE)),
             };
             let done = transfer(state, from.get(), to.get(), size.0)?;
-            if let Err((error, _)) = state.protect(to, len, old)? {
+            if let Err((error, _)) = state.protect(to, len, Protection(old))? {
                 return Ok(Answer::fail(error, FALSE));
             }
             return counted(state, count, done, Ok(()));

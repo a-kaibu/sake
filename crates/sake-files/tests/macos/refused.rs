@@ -1,5 +1,6 @@
 //! 拒まれた呼び出しは何も変えず、開いたものはプロセスで分け合う。
 
+use core::ops::Range;
 use super::*;
 
 /// 乱数の操作一つ。
@@ -37,37 +38,37 @@ impl Failing {
 }
 
 impl Store for Failing {
-    fn create(&mut self, file: u64) -> Result<(), StoreError> {
+    fn create(&mut self, file: ContentId) -> Result<(), StoreError> {
         self.turn()?.create(file)
     }
-    fn size(&self, file: u64) -> Result<u64, StoreError> {
+    fn size(&self, file: ContentId) -> Result<u64, StoreError> {
         self.inner.size(file)
     }
-    fn read(&mut self, file: u64, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
+    fn read(&mut self, file: ContentId, at: u64, out: &mut [u8]) -> Result<usize, StoreError> {
         self.turn()?.read(file, at, out)
     }
-    fn write(&mut self, file: u64, at: u64, data: &[u8]) -> Result<(), StoreError> {
+    fn write(&mut self, file: ContentId, at: u64, data: &[u8]) -> Result<(), StoreError> {
         self.turn()?.write(file, at, data)
     }
-    fn resize(&mut self, file: u64, size: u64) -> Result<(), StoreError> {
+    fn resize(&mut self, file: ContentId, size: u64) -> Result<(), StoreError> {
         self.turn()?.resize(file, size)
     }
-    fn reserve(&mut self, file: u64, at: u64, end: u64, grow: bool) -> Result<(), StoreError> {
-        self.turn()?.reserve(file, at, end, grow)
+    fn reserve(&mut self, file: ContentId, span: Range<u64>, grow: bool) -> Result<(), StoreError> {
+        self.turn()?.reserve(file, span, grow)
     }
-    fn punch(&mut self, file: u64, at: u64, end: u64) -> Result<(), StoreError> {
-        self.turn()?.punch(file, at, end)
+    fn punch(&mut self, file: ContentId, span: Range<u64>) -> Result<(), StoreError> {
+        self.turn()?.punch(file, span)
     }
-    fn held(&self, file: u64) -> Result<u64, StoreError> {
+    fn held(&self, file: ContentId) -> Result<u64, StoreError> {
         self.inner.held(file)
     }
-    fn next(&self, file: u64, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
+    fn next(&self, file: ContentId, at: u64, side: Side) -> Result<Option<u64>, StoreError> {
         self.inner.next(file, at, side)
     }
     fn space(&self) -> Space {
         self.inner.space()
     }
-    fn remove(&mut self, file: u64) -> Result<(), StoreError> {
+    fn remove(&mut self, file: ContentId) -> Result<(), StoreError> {
         self.turn()?.remove(file)
     }
 }

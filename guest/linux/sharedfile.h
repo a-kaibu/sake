@@ -2,8 +2,12 @@
 
 static sword six(word number, word a, word b, word c, word d, word e, word f);
 
+#ifndef __i386__
 #ifdef __aarch64__
 enum { SECOND_PAGE = 4096, CALL_MAP_FILE = 222, CALL_UNMAP_FILE = 215, CALL_PROTECT_FILE = 226, CALL_SYNC_FILE = 227, CALL_REMAP_FILE = 216 };
+#elif defined(__x86_64__)
+enum { SECOND_PAGE = 4096, CALL_MAP_FILE = 9, CALL_UNMAP_FILE = 11, CALL_PROTECT_FILE = 10, CALL_SYNC_FILE = 26, CALL_REMAP_FILE = 25 };
+#endif
 static sword read_at(sword fd, void *to, word count, word at) { return call4(CALL_PREAD, (word)fd, (word)to, count, at); }
 static sword write_at(sword fd, const void *from, word count, word at) { return call4(CALL_PWRITE, (word)fd, (word)from, count, at); }
 #else

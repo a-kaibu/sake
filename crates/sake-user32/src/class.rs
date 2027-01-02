@@ -83,12 +83,6 @@ pub(super) fn require_encoding(api: &'static str, encoding: Encoding, class: Enc
 pub(crate) mod icon;
 
 impl User {
-    /// アトム `atom` のクラスがモジュール `instance` から引けるならそのアトム (全体のクラスはどのモジュールからも。guest/globalclass.golden)。
-    #[must_use]
-    pub fn atom_class(&self, atom: u16, instance: u32) -> Option<u16> {
-        sake_user32_core::classscope::atomic(&self.local.classes, atom, instance)
-    }
-
     /// 名前とモジュールでクラスを探す。そのモジュールの全体でないクラスが先で、無ければ全体のクラス (guest/globalclass.golden)。
     ///
     /// # 契約

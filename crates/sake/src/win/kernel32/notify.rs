@@ -5,6 +5,7 @@
 //! handler は、変えた後で [`created`]・[`removed`]・[`renamed`]・[`copied`]・[`written`]・[`changed`] のどれかを呼ぶ
 //!。見張る表と、合図の後の変化の溜め方は [`crate::svc::watches`]。
 
+use sake_winfiles::relocating::Move;
 pub use sake_kernel32_core::handles::ChangeWatch;
 pub use sake_winfiles::watching::name_kind;
 use kome::SignalOp;
@@ -70,15 +71,6 @@ pub fn removed(core: &mut Core, env: &mut Env<'_>, path: &FoldedPath, kind: Kind
         raise(env, signals)?;
     }
     Ok(())
-}
-
-/// 名前を移したときに、先で起きたこと。
-#[derive(Clone, Copy, Debug)]
-pub struct Move {
-    /// 置き換えたファイルがあったか。
-    pub replaced: bool,
-    /// ARCHIVE が新しく付いたか。
-    pub archived: bool,
 }
 
 /// 名前 `from` (種類 `kind`) を `to` へ移した。

@@ -12,6 +12,7 @@ use sake::win::kernel32::codepage::ansi;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep, ended};
 use sake_save::Save;
 use sake_shell32_core::browse::{Ask, Boxes, Browse, Export, Returns, Told};
+use sake_winapi::args::{Ansi, Wide};
 use sake_shell32_core::item::found::entries;
 use sake_shell32_core::shell::heap_copy;
 use sake_winapi::step::Halt;
@@ -24,8 +25,8 @@ use crate::shell32::needs::word;
 const API: &str = "SHBrowseForFolderA";
 /// 箱を開く関数。
 pub static APIS: [Api; 2] = [
-    api!(Shell32, "SHBrowseForFolderA", step(boxes) Browse::<false>),
-    api!(Shell32, "SHBrowseForFolderW", step(boxes) Browse::<true>),
+    api!(Shell32, "SHBrowseForFolderA", step(boxes) Browse::<Ansi>),
+    api!(Shell32, "SHBrowseForFolderW", step(boxes) Browse::<Wide>),
 ];
 
 /// 手続きの借りるもの。

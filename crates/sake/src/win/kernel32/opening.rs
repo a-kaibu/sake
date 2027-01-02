@@ -1,7 +1,7 @@
 //! 開く処理 ([`sake_winfiles::opening`]) の触る所を、実行の文脈で与える。
 
 use sake_winapi::args::Handle;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::pipe::naming::open::{PipeOpen, open as open_pipe};
 use sake_winapi::step::{Answer, Halt};
 use sake_winfiles::opening::{Creating, Entering};
@@ -50,7 +50,7 @@ pub fn made_overlapped(ctx: &mut Ctx<'_, '_, Kernel32>, key: FileKey) -> Result<
 }
 
 impl Creating for Ctx<'_, '_, Kernel32> {
-    fn open_pipe(&mut self, chars: Chars, asked: PipeOpen) -> Result<Option<Answer>, Halt> {
+    fn open_pipe(&mut self, chars: Encoding, asked: PipeOpen) -> Result<Option<Answer>, Halt> {
         open_pipe(self, chars, asked)
     }
 

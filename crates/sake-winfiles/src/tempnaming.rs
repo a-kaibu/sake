@@ -14,7 +14,7 @@ mod tests;
 
 use sake_host::{Create, FileToken, HostPath, OpenHow, StorageError};
 use sake_kernel32_core::cases::Kernel32Case;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::files::tempname::{first_number, temp_name, usable_number};
 use sake_text::Wide;
 use sake_winapi::args::Number;
@@ -78,14 +78,14 @@ fn born(state: &mut dyn TempNaming, file: &HostPath) -> Result<(), Halt> {
 }
 
 /// GetTempFileNameA・GetTempFileNameW。
-fn temp_file_name(state: &mut dyn TempNaming, chars: Chars, (dir, prefix, unique, buffer): TempArgs) -> Result<Answer, Halt> {
+fn temp_file_name(state: &mut dyn TempNaming, chars: Encoding, (dir, prefix, unique, buffer): TempArgs) -> Result<Answer, Halt> {
     let dir = read_text(state, dir, chars)?;
     // W 版は接頭辞を読む前に、渡したディレクトリを入れ物へ写す (guest/rawptrk.golden の GetTempFileNameW.prefix)。
-    if chars == Chars::Wide {
+    if chars == Encoding::Wide {
         state.guest().write(buffer, &terminated(&dir))?;
     }
     let prefix = read_text(state, prefix, chars)?;
-    if chars == Chars::Ansi && prefix.iter().any(|unit| *unit >= 0x80) {
+    if chars == Encoding::Ansi && prefix.iter().any(|unit| *unit >= 0x80) {
         return Err(refused(Kernel32Case::NonAsciiTempPrefix));
     }
     let empty = dir.is_empty();
@@ -105,8 +105,8 @@ fn temp_file_name(state: &mut dyn TempNaming, chars: Chars, (dir, prefix, unique
     let given = u16::from_le_bytes([low, high]);
     let (number, name) = if given == 0 { make_free(state, &dir, &prefix)? } else { (given, temp_name(&dir, &prefix, given)) };
     let bytes = match chars {
-        Chars::Wide => terminated(&name),
-        Chars::Ansi => {
+        Encoding::Wide => terminated(&name),
+        Encoding::Ansi => {
             let mut bytes = encode_units(&name, state.code_page()).map_err(|error| match error {
                 PathError::Guest(_) => refused(Kernel32Case::InvalidName),
                 PathError::Unsupported(case) => refused(case),
@@ -132,7 +132,7 @@ fn temp_file_name(state: &mut dyn TempNaming, chars: Chars, (dir, prefix, unique
 /// NULL・長すぎる引数、A 版の ASCII でない接頭辞、扱わない道筋、全ての番号の名前があること、無い・ある以外の記憶域の
 /// 失敗。読めないか書けなければ [`Halt::Fault`]。
 pub fn get_temp_file_name_a(state: &mut dyn TempNaming, args: TempArgs) -> Result<Answer, Halt> {
-    temp_file_name(state, Chars::Ansi, args)
+    temp_file_name(state, Encoding::Ansi, args)
 }
 
 /// `GetTempFileNameW`。
@@ -140,5 +140,5 @@ pub fn get_temp_file_name_a(state: &mut dyn TempNaming, args: TempArgs) -> Resul
 /// # Errors
 /// [`get_temp_file_name_a`] と同じ。
 pub fn get_temp_file_name_w(state: &mut dyn TempNaming, args: TempArgs) -> Result<Answer, Halt> {
-    temp_file_name(state, Chars::Wide, args)
+    temp_file_name(state, Encoding::Wide, args)
 }

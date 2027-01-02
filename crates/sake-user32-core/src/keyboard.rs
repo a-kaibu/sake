@@ -40,6 +40,8 @@ pub const HKL_US: u32 = 0x0409_0409;
 
 /// 米国の配列の名前 (0 で終わる)。
 pub const NAME_US: &[u8; 9] = b"00000409\0";
+/// [`NAME_US`] の UTF-16 (終端込み)。
+pub const NAME_US_WIDE: &[u8; 18] = b"0\x000\x000\x000\x000\x004\x000\x009\x00\x00\x00";
 
 /// LoadKeyboardLayoutA の扱う印 (KLF_ACTIVATE・KLF_SUBSTITUTE_OK・KLF_NOTELLSHELL)。
 pub const KLF_KNOWN: u32 = 0x0001 | 0x0002 | 0x0080;
