@@ -240,7 +240,6 @@ static void version(DWORD index, DWORD bytes_, DWORD major, DWORD minor, DWORD b
 static void rights(void) {
     static const DWORD access[] = {0x100u, 0x200u, 0x400u, 0x1000u, 0x500u, 0x600u, 0x1100u, 0x00100000u, 0x0001u};
     DWORD i, size, error;
-    SIZE_T least, most;
     BOOL got, present;
     for (i = 0; i < 9; i++) {
         HANDLE process = OpenProcess(access[i], 0, GetCurrentProcessId());
