@@ -16927,6 +16927,13 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "cloak"
+about = "DWMWA_CLOAK で隠したウィンドウの当たりを読むゲスト (`guest/cloak.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "appask"
 about = "実際のアプリが使う user32 の小さな関数の答えを読むゲスト (`guest/appask.c`)。"
 golden = true
