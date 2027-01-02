@@ -7,6 +7,7 @@ extern crate flux_core;
 
 mod arrays;
 mod entries;
+pub use entries::ENTRIES;
 mod contexts;
 pub mod glu;
 mod extensions;

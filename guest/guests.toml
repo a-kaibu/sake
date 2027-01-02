@@ -18650,6 +18650,71 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "gl2callcoord"
+about = "glMultiTexCoord の全ての形 を wglGetProcAddress の番地で呼ぶゲスト (`guest/gl2callcoord.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "x64gl2callcoord"
+about = "glMultiTexCoord の全ての形 を x64 で呼ぶゲスト (`guest/x64gl2callcoord.c`)。"
+golden = true
+machine = "x64"
+compat = true
+
+[[guest]]
+name = "gl2callattrib"
+about = "glVertexAttrib の全ての形 を wglGetProcAddress の番地で呼ぶゲスト (`guest/gl2callattrib.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "x64gl2callattrib"
+about = "glVertexAttrib の全ての形 を x64 で呼ぶゲスト (`guest/x64gl2callattrib.c`)。"
+golden = true
+machine = "x64"
+compat = true
+
+[[guest]]
+name = "gl2calluniform"
+about = "glUniform の全ての形 を wglGetProcAddress の番地で呼ぶゲスト (`guest/gl2calluniform.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "x64gl2calluniform"
+about = "glUniform の全ての形 を x64 で呼ぶゲスト (`guest/x64gl2calluniform.c`)。"
+golden = true
+machine = "x64"
+compat = true
+
+[[guest]]
+name = "gl2callshader"
+about = "シェーダーと属性の配列の全ての関数 を wglGetProcAddress の番地で呼ぶゲスト (`guest/gl2callshader.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "x64gl2callshader"
+about = "シェーダーと属性の配列の全ての関数 を x64 で呼ぶゲスト (`guest/x64gl2callshader.c`)。"
+golden = true
+machine = "x64"
+compat = true
+
+[[guest]]
+name = "gl2callbuffer"
+about = "バッファ・フレームバッファ・混ぜ方・色の表の全ての関数 を wglGetProcAddress の番地で呼ぶゲスト (`guest/gl2callbuffer.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "x64gl2callbuffer"
+about = "バッファ・フレームバッファ・混ぜ方・色の表の全ての関数 を x64 で呼ぶゲスト (`guest/x64gl2callbuffer.c`)。"
+golden = true
+machine = "x64"
+compat = true
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true

@@ -18,7 +18,7 @@ use super::entries::{ENTRIES, MODERN};
 use super::{Opengl32, needs};
 
 /// 名前を引く関数。
-pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", narrow step(wgl) GetProcAddress<false>), api!(Opengl32, "wglGetProcAddress", narrow step(wgl) GetProcAddress<true>)];
+pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", step(wgl) GetProcAddress<false>), api!(Opengl32, "wglGetProcAddress", step(wgl) GetProcAddress<true>)];
 
 /// 2.x の関数のうち、名前が `name` のもの。
 ///
