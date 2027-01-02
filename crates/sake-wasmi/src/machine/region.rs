@@ -1,5 +1,6 @@
 //! wasm の線形メモリに置くゲストのメモリ。
 
+use core::ops::Range;
 use super::*;
 
 /// Wasm の記憶の頁の大きさ。
@@ -68,10 +69,10 @@ impl Region for WasmiRegion {
         })
     }
 
-    #[flux_rs::spec(fn(&mut Self, u64, u64) -> bool)]
-    fn zero(&mut self, at: u64, len: u64) -> bool {
+    #[flux_rs::spec(fn(&mut Self, Range<u64>) -> bool)]
+    fn zero(&mut self, Range { start: at, end }: Range<u64>) -> bool {
         let Ok(mut shared) = self.shared.cell.try_borrow_mut() else { return false };
-        let Some(range) = usize::try_from(len).ok().and_then(|len| Self::span(&shared, self.base, self.shared.len.get(), at, len)) else { return false };
+        let Some(range) = usize::try_from(end.saturating_sub(at)).ok().and_then(|len| Self::span(&shared, self.base, self.shared.len.get(), at, len)) else { return false };
         let Shared { store, guest } = &mut *shared;
         guest.data_mut(store).get_mut(range).is_some_and(|bytes| {
             bytes.fill(0);

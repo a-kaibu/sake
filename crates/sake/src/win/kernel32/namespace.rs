@@ -70,15 +70,14 @@ impl Namespace for Ctx<'_, '_, Kernel32> {
         &mut self.dll_mut().objects
     }
 
-    fn create_signal(&mut self, mode: SignalMode, most: u64, start: u64) -> Result<Option<ObjectId>, Halt> {
+    fn create_signal(&mut self, spec: SignalSpec) -> Result<Option<ObjectId>, Halt> {
         let process = self.process();
-        let spec = SignalSpec::new(mode, most).starting_at(start);
         Ok(or_limit(self.env().kernel.create_object(process, spec)).map_err(stopped)?.ok())
     }
 
     fn make_mutex(&mut self, held: bool) -> Result<Option<MutexKey>, Halt> {
         let owner = if held { Some(id_of(self, self.thread()).map_err(stopped)?) } else { None };
-        let Some(signal) = self.create_signal(SignalMode::Consume, 1, u64::from(owner.is_none()))? else { return Ok(None) };
+        let Some(signal) = self.create_signal(SignalSpec::new(SignalMode::Consume, 1).starting_at(u64::from(owner.is_none())))? else { return Ok(None) };
         let Some(key) = self.dll_mut().mutexes.add(Mutex::new(signal, owner)) else {
             Namespace::release(self, signal)?;
             return Err(Halt::Exhausted(Resource::HostMemory));
@@ -87,7 +86,7 @@ impl Namespace for Ctx<'_, '_, Kernel32> {
     }
 
     fn make_timer(&mut self, mode: SignalMode, fine: bool) -> Result<Option<ObjectId>, Halt> {
-        let Some(object) = self.create_signal(mode, 1, 0)? else { return Ok(None) };
+        let Some(object) = self.create_signal(SignalSpec::new(mode, 1))? else { return Ok(None) };
         let owner = self.process();
         let Some(timer) = attached(&mut *self.env().kernel, owner, object).map_err(stopped)? else {
             Namespace::release(self, object)?;

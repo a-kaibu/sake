@@ -9,6 +9,7 @@ pub mod gdi;
 pub mod over;
 pub mod palette;
 pub mod plane;
+pub mod png;
 pub mod rotate;
 pub mod spot;
 

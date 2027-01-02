@@ -4,7 +4,9 @@ use sake_ordered::BTreeMap;
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Operation, Step};
 
-use super::{Asked, CopyBitmap, CreateIconIndirect, Next, Plane, View, extent, hot_spot};
+use super::{Asked, CopyBitmap, CreateIconIndirect, Faces, Next, Plane, View, extent, hot_spot, listed_icon};
+use crate::cursors::Picture;
+use crate::cursors::Hcursor;
 use crate::cursors::Cursors;
 use crate::testing::guest_of;
 
@@ -49,5 +51,18 @@ proptest! {
         } else {
             prop_assert_eq!((answer.value, answer.error), (0, Some(WinError::INVALID_PARAMETER)));
         }
+    }
+
+    /// 一覧の画像の面から作るアイコンは、色の面の大きさで、熱点は中央。
+    #[test]
+    fn an_icon_from_the_faces_is_centred(width in 1_u32..8, height in 1_u32..8) {
+        let mut cursors = Cursors::default();
+        let pixels = usize::try_from(width.wrapping_mul(height)).map_err(|_| TestCaseError::fail("大きさ"))?;
+        let plane = |fill| Plane { width, height, pixels: vec![fill; pixels] };
+        let handle = listed_icon(&mut cursors, Faces { mask: plane(0), color: plane(7) }).ok_or_else(|| TestCaseError::fail("作れない"))?;
+        let picture = cursors.picture(Hcursor(handle)).ok_or_else(|| TestCaseError::fail("無い"))?;
+        let Picture::Indirect(made) = picture else { return Err(TestCaseError::fail("形")) };
+        prop_assert_eq!(made.size, (width, height));
+        prop_assert_eq!(made.hot, ((width / 2).cast_signed(), (height / 2).cast_signed()));
     }
 }

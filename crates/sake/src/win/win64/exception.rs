@@ -7,15 +7,14 @@
 
 use sake_kernel32_core::memory::regions::At;
 use kome::{ExitCode, ThreadId};
-use sake_win64::context::{CONTEXT, Frame, Record, Interrupted, decode, encode, machine_frame};
+use sake_win64::context::{CONTEXT, Frame, Interrupted, decode, encode, machine_frame};
 use sake_x64::{Cpu, Reg};
 
-use crate::end::{Detail, End, Exception, Touch, Unsupported, Violation};
+use crate::end::{End, Exception, Unsupported};
 use crate::guest::Va;
 use crate::pe::Export;
 use crate::win::abi::{self, Guest};
 use crate::win::callback::Arg;
-use crate::win::error::STATUS_ACCESS_VIOLATION;
 use sake_kernel32_core::exception::record::wide_record;
 use sake_kernel32_core::exception::vectored::List;
 use crate::win::{Env, Windows, state};
@@ -24,25 +23,6 @@ use super::gate::{Level, near};
 
 /// EXCEPTION_CONTINUE_EXECUTION。
 const CONTINUE_EXECUTION: u32 = 0xFFFF_FFFF;
-
-/// x64 の記録 `record` の例外。
-///
-/// # 契約
-/// - 後: 番号と番地の下の 32 ビット。アクセス違反の二つの引数は触れ方とアドレス @test(a_record_names_its_exception)
-pub(super) const fn named(record: &Record) -> Exception {
-    let [access, addr, ..] = record.information;
-    let touch = match access {
-        0 => Some(Touch::Read),
-        1 => Some(Touch::Write),
-        8 => Some(Touch::Execute),
-        _ => None,
-    };
-    let detail = match touch {
-        Some(access) if record.code == STATUS_ACCESS_VIOLATION && record.count >= 2 => Detail::Access(Violation { addr: crate::win::ticks::return_words_64(addr).0, access }),
-        _ => Detail::Plain,
-    };
-    Exception { code: record.code, eip: crate::win::ticks::return_words_64(record.address).0, detail }
-}
 
 impl Windows {
     /// x64 のコードで起きた例外 `exception` を配る。
@@ -164,23 +144,5 @@ impl Windows {
         decode(&mut self.task_wide(thread)?.cpu, &bytes);
         env.kernel.continue_thread(thread)?;
         Ok(true)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use sake_win64::context::{PARAMETERS, Record};
-
-    use super::named;
-    use crate::end::{Detail, Touch, Violation};
-
-    #[test]
-    fn a_record_names_its_exception() {
-        let mut information = [0; PARAMETERS];
-        information[..2].copy_from_slice(&[1, 0x1_0000_0010]);
-        for (code, count, detail) in [(0xC000_0005, 2, Detail::Access(Violation { addr: 0x10, access: Touch::Write })), (0xC000_0005, 1, Detail::Plain), (0xE06D_7363, 2, Detail::Plain)] {
-            let exception = named(&Record { code, flags: 0, address: 0x40_1000, count, information });
-            assert_eq!((exception.code, exception.eip, exception.detail), (code, 0x40_1000, detail));
-        }
     }
 }

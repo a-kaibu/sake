@@ -14,7 +14,7 @@ use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
 use super::place::{Place, Target, look};
-use super::{Chars, FALSE, TRUE, Volumes, put};
+use super::{Encoding, FALSE, TRUE, Volumes, put};
 
 /// C: のラベル。
 const LABEL: &[u8] = b"Windows";
@@ -59,12 +59,12 @@ pub(super) struct Written {
 ///
 /// # 契約
 /// - 後: 使えない大きさがあれば何も書かずに ERROR_MORE_DATA。ラベルが足りなければ何も書かずに ERROR_BAD_LENGTH。ファイルシステムの名前が足りなければ、通し番号と (W 版だけ) ラベルを書いて ERROR_BAD_LENGTH。他は全て書く @kani(volume_information_writes) @test(sake::guests volinfo::the_default_host_matches_windows)
-pub(super) const fn writes(chars: Chars, label: Room, system: Room) -> Written {
+pub(super) const fn writes(chars: Encoding, label: Room, system: Room) -> Written {
     const NOTHING: Written = Written { label: false, serial: false, system: false, error: None };
     match (label, system) {
         (Room::Unusable, _) | (_, Room::Unusable) => Written { error: Some(WinError::MORE_DATA), ..NOTHING },
         (Room::Short, _) => Written { error: Some(WinError::BAD_LENGTH), ..NOTHING },
-        (Room::Enough, Room::Short) => Written { label: matches!(chars, Chars::Wide), serial: true, system: false, error: Some(WinError::BAD_LENGTH) },
+        (Room::Enough, Room::Short) => Written { label: matches!(chars, Encoding::Wide), serial: true, system: false, error: Some(WinError::BAD_LENGTH) },
         (Room::Enough, Room::Enough) => Written { label: true, serial: true, system: true, error: None },
     }
 }
@@ -88,11 +88,11 @@ pub(super) const fn refusal(place: Place) -> Option<WinError> {
 ///
 /// # 契約
 /// - 後: A 版は文字ごとに 1 バイト、W 版は 2 バイト @test(sake::guests volinfo::the_default_host_matches_windows)
-fn spelled(text: &[u8], chars: Chars) -> Vec<u8> {
+fn spelled(text: &[u8], chars: Encoding) -> Vec<u8> {
     let mut bytes = Vec::new();
     for byte in text.iter().chain(&[0]) {
         bytes.push(*byte);
-        if chars == Chars::Wide {
+        if chars == Encoding::Wide {
             bytes.push(0);
         }
     }
@@ -124,7 +124,7 @@ type Asked = (Va, Va, DataLength, Va, Va, Va, Va, DataLength);
 /// # 契約
 /// - 拒む: [`look`] の拒むもの。書けない出力先はアクセス違反
 /// - 後: 名前が C: の根なら、[`writes`] の決めたものを NULL でない出力先へ書き、全て書けば TRUE (最後のエラーは変えない)、途中で止まればその理由で FALSE。他は [`refusal`] のエラーで FALSE @test(sake::guests volinfo::the_default_host_matches_windows)
-fn volume_information(state: &mut dyn Volumes, chars: Chars, (root, label, label_size, serial, longest, flags, system, system_size): Asked) -> Result<Answer, Halt> {
+fn volume_information(state: &mut dyn Volumes, chars: Encoding, (root, label, label_size, serial, longest, flags, system, system_size): Asked) -> Result<Answer, Halt> {
     if let Some(error) = refusal(look(state, root, chars)?) {
         return Ok(Answer::fail(error, FALSE));
     }
@@ -153,7 +153,7 @@ fn volume_information(state: &mut dyn Volumes, chars: Chars, (root, label, label
 /// # Errors
 /// [`look`] の拒むものと書けない出力先。
 pub fn get_volume_information_a(state: &mut dyn Volumes, args: Asked) -> Result<Answer, Halt> {
-    volume_information(state, Chars::Ansi, args)
+    volume_information(state, Encoding::Ansi, args)
 }
 
 /// [`get_volume_information_a`] の UTF-16 版。
@@ -161,5 +161,5 @@ pub fn get_volume_information_a(state: &mut dyn Volumes, args: Asked) -> Result<
 /// # Errors
 /// [`look`] の拒むものと書けない出力先。
 pub fn get_volume_information_w(state: &mut dyn Volumes, args: Asked) -> Result<Answer, Halt> {
-    volume_information(state, Chars::Wide, args)
+    volume_information(state, Encoding::Wide, args)
 }

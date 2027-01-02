@@ -36,6 +36,8 @@ pub struct Local {
     pub(super) unwinds: Vec<super::unwinding::Unwinding>,
     /// 途中の `nanosleep` が起きる時刻。
     pub(super) sleeping: Option<u64>,
+    /// 途中の `pthread_cond_timedwait`。
+    pub(super) waking: Option<super::conditions::Waking>,
 }
 
 impl Local {

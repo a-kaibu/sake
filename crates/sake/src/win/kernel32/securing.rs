@@ -1,7 +1,7 @@
 //! 記述子を引き、置く関数 ([`sake_winfiles::securing`]) が、kernel32 の文脈から借りるもの。
 
 use sake_advapi32_core::token::calls::Threads;
-use sake_kernel32_core::files::chars::Chars;
+use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::Object;
 use sake_winapi::alloc::Blocks;
 use sake_winapi::args::Handle;
@@ -24,7 +24,7 @@ impl Securing for Ctx<'_, '_, Kernel32> {
         &mut self.parts().1.files
     }
 
-    fn seen(&mut self, name: Va, chars: Chars) -> Result<Result<Seen, WinError>, Halt> {
+    fn seen(&mut self, name: Va, chars: Encoding) -> Result<Result<Seen, WinError>, Halt> {
         look(self, name, chars)
     }
 

@@ -1,5 +1,6 @@
 //! 緩衝した出来事を読む。
 
+use super::Taking;
 use sake_input_core::dinput::edition::{self, Records};
 use sake_input_core::dinput::queue::DI_BUFFEROVERFLOW;
 use sake_winapi::args::{ComObject, DataLength, Flags};
@@ -44,7 +45,7 @@ pub fn get_device_data<D: Desk>(mut view: View<'_, D>, (this, object, data, coun
         Standing::Acquired { .. } => {}
     }
     let want = u32::from_le_bytes(view.guest.read::<4>(count)?);
-    let read = view.desk.read(held.feed(), want, flags.0 & DIGDD_PEEK != 0).ok_or(broken("取得した DirectInput の装置の行き先が無い"))?;
+    let read = view.desk.read(held.feed(), Taking { want, peek: flags.0 & DIGDD_PEEK != 0 }).ok_or(broken("取得した DirectInput の装置の行き先が無い"))?;
     let taken = u32::try_from(read.items.len()).map_err(|_| broken("DirectInput のバッファが 32 ビットを超えた"))?;
     if data.get() != 0 {
         let mut at = data;

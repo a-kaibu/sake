@@ -40,7 +40,7 @@ proptest! {
     fn prop_commands_reach_their_device(owner in 1u32..3, id in prop_oneof![0u32..4, Just(ALL_DEVICES)], closed in proptest::option::of(2u32..4), message in 0x803u32..0x80A, wide: bool) {
         let waves = Wave(owner);
         let movies = Movies { closed, ..Movies::default() };
-        let chars = if wide { Chars::Wide } else { Chars::Ansi };
+        let chars = if wide { Encoding::Wide } else { Encoding::Ansi };
         let reached = route(&Devices { waves: &waves, movie_open: false, thread: thread(1) }, &movies, Call { id, message, chars });
         let no = |case: MciCase| Err(Halt::Refused(case.into()));
         let expected = if message == MCI_OPEN {

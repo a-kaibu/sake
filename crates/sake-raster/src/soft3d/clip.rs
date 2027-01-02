@@ -1,5 +1,6 @@
 //! XYZ 系の頂点の clip 空間での z のクリッピングと、ビューポートへの投影。
 
+use super::range::Colors;
 use super::vertex::Vertex;
 use super::range::{Bound, Corner, mixed, share, tinted};
 
@@ -62,11 +63,11 @@ impl Corner for ClipVertex {
         [Bound::Near, Bound::Far].iter().all(|&bound| self.inside(bound) >= 0.0)
     }
 
-    fn colors(&self) -> (u32, u32) {
-        (self.color, self.specular)
+    fn colors(&self) -> Colors {
+        Colors { color: self.color, specular: self.specular }
     }
 
-    fn colored(self, color: u32, specular: u32) -> Self {
+    fn colored(self, Colors { color, specular }: Colors) -> Self {
         Self { color, specular, ..self }
     }
 

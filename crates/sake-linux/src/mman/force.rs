@@ -5,7 +5,8 @@ use sake_guestmem::region::Region;
 use sake_process::areas::Kind;
 use sake_process::space::{PAGE_BYTES, page_down};
 
-use crate::end::End;
+use sake_mem::guest::len64;
+use crate::end::{End, state};
 use super::{Allowed, ProcessMemory, granting};
 
 impl<R: Region> ProcessMemory<'_, R> {
@@ -30,9 +31,8 @@ impl<R: Region> ProcessMemory<'_, R> {
         }
         let raised = granting(Allowed { read: true, write: write || area.prot.allows(Access::Write), execute: area.prot.allows(Access::Execute) });
         let whole = page..page.saturating_add(PAGE_BYTES);
-        if !self.space.read(page, &mut [0])? {
-            self.space.populate(page, &whole, raised)?;
-        }
+        // (内容を置いてあって読めないページは、そのまま権限を上げる)
+        self.space.fill(&whole, raised)?;
         if self.space.protect(&whole, raised)?.is_err() {
             return Ok(false);
         }
@@ -45,23 +45,48 @@ impl<R: Region> ProcessMemory<'_, R> {
 
     /// 追う側が `at` から `out` の長さを読む。全部は読めなければ偽。
     pub(crate) fn peek(&mut self, at: u64, out: &mut [u8]) -> Result<bool, End> {
-        for (address, byte) in (at..).zip(out.iter_mut()) {
-            let read = self.forced(address, false, |memory| Ok(memory.space.read(address, std::slice::from_mut(byte))? || memory.copy_in(address, std::slice::from_mut(byte))? == 1))?;
-            if !read {
-                return Ok(false);
-            }
-        }
-        Ok(true)
+        Ok(self.reach_read(at, out)? == out.len())
     }
 
     /// 追う側が `at` から `data` を書く。全部は書けなければ偽。
     pub(crate) fn poke(&mut self, at: u64, data: &[u8]) -> Result<bool, End> {
-        for (address, byte) in (at..).zip(data.iter()) {
-            let wrote = self.forced(address, true, |memory| Ok(memory.copy_out(address, std::slice::from_ref(byte))? == 1))?;
-            if !wrote {
-                return Ok(false);
-            }
-        }
-        Ok(true)
+        Ok(self.reach_write(at, data)? == data.len())
     }
+
+    /// `at` から `out` へ、権限の無いページからも読み、読めた長さを返す。届かないページで止まる。
+    pub(crate) fn reach_read(&mut self, at: u64, out: &mut [u8]) -> Result<usize, End> {
+        let mut done = 0;
+        while done < out.len() {
+            let from = at.wrapping_add(len64(done));
+            let end = done.saturating_add(to_page_end(from, out.len().saturating_sub(done))?);
+            let piece = out.get_mut(done..end).ok_or_else(|| state("読むページの長さ"))?;
+            let length = piece.len();
+            if !self.forced(from, false, |memory| Ok(memory.space.read(from, piece)? || memory.copy_in(from, piece)? == length))? {
+                break;
+            }
+            done = end;
+        }
+        Ok(done)
+    }
+
+    /// `at` から `data` を、権限の無いページにも書き、書けた長さを返す。届かないページで止まる。
+    pub(crate) fn reach_write(&mut self, at: u64, data: &[u8]) -> Result<usize, End> {
+        let mut done = 0;
+        while done < data.len() {
+            let to = at.wrapping_add(len64(done));
+            let end = done.saturating_add(to_page_end(to, data.len().saturating_sub(done))?);
+            let piece = data.get(done..end).ok_or_else(|| state("書くページの長さ"))?;
+            if !self.forced(to, true, |memory| Ok(memory.copy_out(to, piece)? == piece.len()))? {
+                break;
+            }
+            done = end;
+        }
+        Ok(done)
+    }
+}
+
+/// `at` から `left` バイトのうち、`at` のページに収まる長さ。
+fn to_page_end(at: u64, left: usize) -> Result<usize, End> {
+    let room = usize::try_from(PAGE_BYTES.saturating_sub(at % PAGE_BYTES)).map_err(|_| state("ページの残り"))?;
+    Ok(room.min(left))
 }
