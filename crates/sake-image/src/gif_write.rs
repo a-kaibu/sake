@@ -110,32 +110,55 @@ pub fn header(size: Size, global: Option<Table<'_>>) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// 一枚の絵の色の表の決め方。
+/// 一枚の絵の色。絵に決めた表と、ファイル全体の表の組。
 #[derive(Clone, Copy, Debug)]
-pub enum Colors<'a> {
-    /// 全体の表と違う表を、この絵に書く。
-    Own(Table<'a>),
-    /// 絵に決めた表が全体の表と同じなので、書かない。
-    Shared(Table<'a>),
-    /// 絵には決めず、全体の表を使う。符号は 256 色の長さになる。
-    Global,
+pub struct Colors<'a> {
+    frame: Option<Table<'a>>,
+    global: Option<Table<'a>>,
 }
 
-impl Colors<'_> {
-    /// 圧縮の最初の符号の長さより 1 短いビット数。
+impl<'a> Colors<'a> {
+    /// 絵の表 `frame` と全体の表 `global`。どちらも無ければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 少なくとも片方の表を持つ @test(windows_files_are_reproduced)
+    #[must_use]
+    pub const fn new(frame: Option<Table<'a>>, global: Option<Table<'a>>) -> Option<Colors<'a>> {
+        match (frame, global) {
+            (None, None) => None,
+            _ => Some(Colors { frame, global }),
+        }
+    }
+
+    /// 圧縮の最初の符号の長さより 1 短いビット数。絵に表を決めなければ 256 色の長さ。
     const fn bits(self) -> u8 {
-        match self {
-            Colors::Own(table) | Colors::Shared(table) => table.bits,
-            Colors::Global => 8,
+        match self.frame {
+            Some(table) => table.bits,
+            None => 8,
         }
     }
 
     /// 番号の数。
     const fn entries(self) -> usize {
-        match self {
-            Colors::Own(table) | Colors::Shared(table) => table.entries(),
-            Colors::Global => 256,
+        match self.frame {
+            Some(table) => table.entries(),
+            None => 256,
         }
+    }
+
+    /// 透過色の番号。絵の表に無ければ全体の表のもの。
+    fn transparent(self) -> Option<u8> {
+        self.frame.and_then(Table::transparent).or_else(|| self.global.and_then(Table::transparent))
+    }
+
+    /// この絵に書く局所の表。全体の表と書くバイトが同じなら書かない。
+    fn local(self) -> Option<Table<'a>> {
+        let written = |table: Table<'_>| {
+            let mut out = Vec::new();
+            table.write(&mut out);
+            out
+        };
+        self.frame.filter(|&frame| self.global.is_none_or(|global| written(global) != written(frame)))
     }
 }
 
@@ -146,21 +169,17 @@ impl Colors<'_> {
 #[must_use]
 pub fn image(size: Size, colors: Colors<'_>) -> Option<Vec<u8>> {
     let mut out = Vec::new();
-    let transparent = match colors {
-        Colors::Own(table) | Colors::Shared(table) => table.transparent(),
-        Colors::Global => None,
-    };
-    if let Some(transparent) = transparent {
+    if let Some(transparent) = colors.transparent() {
         out.extend_from_slice(&[0x21, 0xF9, 4, 1, 0, 0, transparent, 0]);
     }
     out.extend_from_slice(&[0x2C, 0, 0, 0, 0]);
     out.extend_from_slice(&sides(size)?);
-    match colors {
-        Colors::Own(table) => {
+    match colors.local() {
+        Some(table) => {
             out.push(0x80 | table.size());
             table.write(&mut out);
         }
-        Colors::Shared(_) | Colors::Global => out.push(0),
+        None => out.push(0),
     }
     out.push(colors.bits());
     Some(out)

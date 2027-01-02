@@ -28,11 +28,7 @@ fn stripes(size: Size, colors: u32, step: u32) -> Vec<u8> {
 fn written(size: Size, global: Option<&[u32]>, frames: &[(Option<&[u32]>, Vec<u8>)]) -> Vec<u8> {
     let mut out = header(size, global.and_then(Table::new)).unwrap();
     for (own, indices) in frames {
-        let picked = match own {
-            Some(own) if Some(*own) == global => Colors::Shared(Table::new(own).unwrap()),
-            Some(own) => Colors::Own(Table::new(own).unwrap()),
-            None => Colors::Global,
-        };
+        let picked = Colors::new(own.and_then(Table::new), global.and_then(Table::new)).unwrap();
         out.extend(image(size, picked).unwrap());
         out.extend(data(indices, picked).unwrap());
     }
@@ -72,6 +68,41 @@ fn windows_files_are_reproduced() {
     }
 }
 
+/// 透過色は絵の表のもの、無ければ全体の表のもの。局所の表は書くバイトが違うときだけ。
+#[test]
+fn transparency_and_local_tables_match_windows() {
+    let base = [0xff00_0000, 0xffff_0000, 0xff00_ff00, 0xff00_0000];
+    let clear = [0xff00_0000, 0x00ff_0000, 0xff00_ff00, 0xff00_0000];
+    let later = [0xff00_0000, 0xffff_0000, 0x0000_ff00, 0xff00_0000];
+    let other = [0xffff_ffff, 0xff80_8080, 0xff00_00ff];
+    let zero = [0xff00_0000, 0xffff_0000, 0xff00_ff00, 0x0000_0000];
+    let size = Size { width: 3, height: 2 };
+    let indices = || vec![0, 1, 0, 1, 0, 1];
+    let file = |global: &[u32], frame: &[u32]| {
+        let file = written(size, Some(global), &[(Some(frame), indices())]);
+        (file.len(), zlib_rs::crc32::crc32(0, &file))
+    };
+    let translucent = [0xff00_0000, 0x80ff_0000, 0xff00_ff00, 0xff00_0000];
+    let other_clear = [0xffff_ffff, 0xff80_8080, 0x0000_00ff];
+    let high = [0xff00_0000, 0xffff_0000, 0xff00_ff00, 0x00ff_ffff];
+    let measured: [(&[u32], &[u32], (usize, u32)); 11] = [
+        (&base, &translucent, (42, 0xc9a2_4a00)),
+        (&base, &clear, (50, 0x7f8e_28bf)),
+        (&clear, &base, (50, 0x7f8e_28bf)),
+        (&base, &base[..3], (42, 0xc9a2_4a00)),
+        (&base[..3], &base, (42, 0xc9a2_4a00)),
+        (&zero, &zero[..3], (50, 0x0b3a_2e4e)),
+        (&clear, &other, (62, 0xbc64_9b6e)),
+        (&clear, &other_clear, (62, 0xaf4c_a21d)),
+        (&clear, &later, (50, 0xdcd8_ae16)),
+        (&later, &clear, (50, 0x7f8e_28bf)),
+        (&high, &other[..2], (62, 0x17d3_a791)),
+    ];
+    for (at, (global, frame, expected)) in measured.into_iter().enumerate() {
+        assert_eq!(file(global, frame), expected, "case {at}");
+    }
+}
+
 proptest! {
     /// 書いた画素を別の展開器で戻すと元の番号になり、ファイルは GIF として読める。
     #[test]
@@ -79,7 +110,7 @@ proptest! {
         (colors, indices) in (1usize..=256).prop_flat_map(|count| (Just(vec![0xff10_2030_u32; count]), proptest::collection::vec(0..=u8::try_from(count.checked_sub(1).unwrap()).unwrap(), 1..6000))),
     ) {
         let size = Size { width: u32::try_from(indices.len()).unwrap(), height: 1 };
-        let picked = Colors::Own(Table::new(&colors).unwrap());
+        let picked = Colors::new(Table::new(&colors), None).unwrap();
         let picture = data(&indices, picked).unwrap();
         let mut blocks = picture.as_slice();
         let mut joined = Vec::new();
