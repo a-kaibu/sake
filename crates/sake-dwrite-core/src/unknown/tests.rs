@@ -15,6 +15,10 @@ impl Table for Held {
         (this == 1).then_some(self.0)
     }
 
+    fn digits(&self, _: ComObject) -> Option<crate::analysis::numbers::rules::Digits> {
+        None
+    }
+
     fn grips(&self, _: ComObject) -> Vec<Grip> {
         self.1.clone()
     }

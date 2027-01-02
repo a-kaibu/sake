@@ -7,7 +7,7 @@ use kome::Prot;
 
 pub use self::shared::{Attachment, Content, Queued, SharedObject, View};
 pub use self::gaps::{Wanted, highest_gap, lowest_gap};
-pub use self::marks::{Dumping, HugePages, Marking, Marks, Merging, Reading, Reservation};
+pub use self::marks::{Copying, Dumping, HugePages, Marking, Marks, Merging, Reading, Reservation, Wiping};
 
 #[cfg(kani)]
 mod proofs;

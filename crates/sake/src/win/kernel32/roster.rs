@@ -3,9 +3,11 @@
 use kome::ObjectId;
 use sake_kernel32_core::handles::Object;
 use sake_kernel32_core::thread::calls::Roster;
+use sake_kernel32_core::thread::calls::grouped::Grouped;
 use sake_kernel32_core::thread::calls::running::Running;
 use sake_kernel32_core::thread::records::Records;
 use sake_winapi::args::Handle;
+use sake_winapi::guest::Guest;
 use sake_winapi::step::Halt;
 
 use crate::win::ThreadId;
@@ -13,6 +15,18 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs::{self, id_of};
 use crate::win::step::stopped;
+
+/// 呼び出しの文脈を、グループの割り当ての関数の触る所にする。
+pub fn grouped<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Grouped {
+    ctx
+}
+
+impl Grouped for Ctx<'_, '_, Kernel32> {
+    fn guest(&mut self) -> Guest<'_> {
+        let process = self.process();
+        Guest::new(self.env(), process)
+    }
+}
 
 /// 呼び出しの文脈を、番号の関数の触る所にする。
 pub fn roster<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Roster {

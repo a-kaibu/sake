@@ -47,6 +47,10 @@ pub enum ArenaOp {
     Walk(u32),
     /// `HeapDestroy` の、領域を返す所。
     Destroy,
+    /// 低断片化にする。
+    Fragment,
+    /// HeapCompatibilityInformation の値。
+    Compatibility,
 }
 
 impl Arena<'_> {
@@ -69,6 +73,8 @@ impl Arena<'_> {
             ArenaOp::Create { options, initial, maximum } => self.heap_create(Created { options, initial, maximum }),
             ArenaOp::Walk(entry) => self.heap_walk(heap, Va::new(entry)),
             ArenaOp::Destroy => self.heap_destroy(heap),
+            ArenaOp::Fragment => self.heaps.fragment(target).map(|able| Answer::new(u32::from(able))),
+            ArenaOp::Compatibility => self.heaps.compatibility(target).map(Answer::new),
         }
     }
 }

@@ -12,6 +12,7 @@ use sake_winapi::portable::WordOut;
 use sake_winapi::step::{Halt, Operation, Step};
 
 use super::makers::{Made, Makers, Wanted, begun, done, operation, resumed, thrown};
+use crate::analysis::numbers::rules::{Digits, digits_of};
 use crate::cases::DwriteCase;
 use crate::locales::names::{Found, native};
 use crate::locales::tagged;
@@ -59,10 +60,11 @@ operation! {
 /// - 後: 方法と名前で、数字の置き換えか投げる頼みか E_INVALIDARG @test(tests::the_name_decides_the_substitution) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests dwfirst::the_default_host_matches_windows)
 fn substitution(mut makers: Makers<'_>, (this, method, locale, _ignore, out): (ComObject, EnumNumber, Va, Bool32, WordOut)) -> Result<Step<Wanted, Made>, Halt> {
     begun(&mut makers, this, out)?;
-    let made = |error| Step::Ask(Wanted::Substitution, Made::Written(out, error));
-    let Some(method) = method_of(method.0) else { return Ok(thrown(None, E_INVALIDARG)) };
+    let made = |digits, error| Step::Ask(Wanted::Substitution(digits), Made::Written(out, error));
+    let method_number = method.0;
+    let Some(method) = method_of(method_number) else { return Ok(thrown(None, E_INVALIDARG)) };
     if method == Method::Keep {
-        return Ok(made(None));
+        return Ok(made(Digits::Keep, None));
     }
     if locale.get() == 0 {
         return Ok(done(E_INVALIDARG));
@@ -73,12 +75,12 @@ fn substitution(mut makers: Makers<'_>, (this, method, locale, _ignore, out): (C
             return Ok(thrown(None, E_INVALIDARG));
         }
         if native(&name) {
-            return Ok(made(None));
+            return Ok(made(digits_of(method_number, &name), None));
         }
     }
     Ok(match makers.table.find_name(&name) {
-        Found::Exact => made(None),
-        Found::Shortened => made(Some(WinError::INVALID_PARAMETER)),
+        Found::Exact => made(digits_of(method_number, &name), None),
+        Found::Shortened => made(digits_of(method_number, &name), Some(WinError::INVALID_PARAMETER)),
         Found::Unknown => thrown(Some(WinError::INVALID_PARAMETER), E_INVALIDARG),
     })
 }

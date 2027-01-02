@@ -3,6 +3,7 @@
 
 pub mod ending;
 pub mod inquiry;
+pub mod jobs;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]

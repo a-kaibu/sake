@@ -21,6 +21,7 @@ ImageList_GetBkColor@4
 ImageList_GetIconSize@12
 ImageList_GetIcon@12
 ImageList_Replace@16
+ImageList_DrawIndirect@4
 ImageList_SetImageCount@8
 ImageList_SetOverlayImage@12
 FlatSB_EnableScrollBar@12

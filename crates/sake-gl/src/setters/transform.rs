@@ -11,6 +11,7 @@ use crate::component::{Component, Stored};
 use crate::matrix::{Matrix, Planes};
 use crate::memory::Places;
 use crate::number::index;
+use crate::select::NameOp;
 use crate::view::View;
 
 /// 番地 `at` の列の順の十六の数の行列を読み、`command` の作る呼び出しを行う。文脈が無ければ何も読まない。
@@ -59,6 +60,42 @@ pub fn begin(state: View<'_>, (GlEnum(mode),): (GlEnum,)) -> Result<Answer, Halt
 /// 無い。
 pub fn depth_range(state: View<'_>, (near, far): (DoubleBits, DoubleBits)) -> Result<Answer, Halt> {
     set(state, Command::DepthRange([near, far].map(double)))
+}
+
+/// `glInitNames()`。
+///
+/// # Errors
+///
+/// 無い。
+pub fn init_names(state: View<'_>, (): ()) -> Result<Answer, Halt> {
+    set(state, Command::Name(NameOp::Init))
+}
+
+/// `glLoadName(name)`。
+///
+/// # Errors
+///
+/// 無い。
+pub fn load_name(state: View<'_>, (GlEnum(name),): (GlEnum,)) -> Result<Answer, Halt> {
+    set(state, Command::Name(NameOp::Load(name)))
+}
+
+/// `glPushName(name)`。
+///
+/// # Errors
+///
+/// 無い。
+pub fn push_name(state: View<'_>, (GlEnum(name),): (GlEnum,)) -> Result<Answer, Halt> {
+    set(state, Command::Name(NameOp::Push(name)))
+}
+
+/// `glPopName()`。
+///
+/// # Errors
+///
+/// 無い。
+pub fn pop_name(state: View<'_>, (): ()) -> Result<Answer, Halt> {
+    set(state, Command::Name(NameOp::Pop))
 }
 
 /// `glFlush()` と `glFinish()`。
