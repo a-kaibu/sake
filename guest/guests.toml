@@ -7765,6 +7765,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64gdipfmt"
+about = "gdipfmt.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipline"
 about = "GDI+ の線のグラデーションの筆 (GpLineGradient) の、作る関数・値を読み書きする関数・行列を変える関数を、点・長方形・角の格子に通すゲスト (`guest/gdipline.c`)。"
 golden = true
@@ -20475,6 +20483,13 @@ codepage = 1252
 [[guest]]
 name = "wicencturn"
 about = "BitmapTransform を書いた JPEG の絵への WriteSource のゲスト (`guest/wicencturn.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwlbr"
+about = "DirectWrite の文字の分析の、行の折り返し位置 (IDWriteTextAnalyzer::AnalyzeLineBreakpoints)"
 golden = true
 exit = 42
 codepage = 1252

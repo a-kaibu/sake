@@ -85,6 +85,13 @@ proptest! {
     }
 
     #[test]
+    fn the_analyzer_is_wanted_of_a_factory(this in 0_u32..3) {
+        let (mut table, mut memory) = (Held(Found::Exact), memory());
+        let step = CreateTextAnalyzer::start(makers(&mut table, &mut memory), (ComObject(this), out()));
+        prop_assert_eq!(matches!(step, Ok(Step::Ask(Wanted::Analyzer, _))), this == 1);
+    }
+
+    #[test]
     fn the_interop_is_wanted_of_a_factory(this in 0_u32..3) {
         let (mut table, mut memory) = (Held(Found::Exact), memory());
         let step = GetGdiInterop::start(makers(&mut table, &mut memory), (ComObject(this), out()));
