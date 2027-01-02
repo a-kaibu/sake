@@ -102,13 +102,18 @@ impl Shelf {
         let Stored::Shelved(slot) = stored else { return };
         let Ok(at) = usize::try_from(*slot) else { return };
         let Some(place) = self.slots.get_mut(at) else { return };
-        if let Some(kept) = place {
-            kept.users = kept.users.saturating_sub(1);
-            if kept.users == 0 {
-                *place = None;
-            }
-        }
+        let kept = place.take();
+        *place = lessened(kept);
     }
+}
+
+/// 指している物が一つ減った後の場所。誰も指さなければ空。
+fn lessened(kept: Option<Kept>) -> Option<Kept> {
+    let Some(Kept { users, image }) = kept else { return None };
+    if users <= 1 {
+        return None;
+    }
+    Some(Kept { users: users.saturating_sub(1), image })
 }
 
 #[cfg(test)]
