@@ -1575,7 +1575,7 @@ process_globals = []
 
 [component.sake-winmm]
 about = "葉の DLL の winmm (音・時計・ジョイスティック・MCI) と音の終端 (WASAPI)"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-mpeg1", "sake-num", "sake-save", "sake-user32", "sake-winapi", "sake-winmm-core", "sake-ordered"]
+dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-mpeg1", "sake-num", "sake-pe", "sake-save", "sake-user32", "sake-winapi", "sake-winfiles", "sake-winmm-core", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []
