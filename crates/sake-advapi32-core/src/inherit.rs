@@ -5,7 +5,7 @@
 mod opened;
 mod record;
 pub use self::opened::{LIST, ADD_FILE, ADD_FOLDER, DELETE_CHILD, DELETE, Opened, Above};
-pub use self::record::{Parts, Protection, Record, Descriptor, listed};
+pub use self::record::{Parts, Protection, Record, Descriptor, Inheriting, listed};
 
 use sake_save::Save;
 

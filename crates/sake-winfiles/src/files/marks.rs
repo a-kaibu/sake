@@ -180,6 +180,16 @@ impl Files {
         self.securities.set(self.linked.head(path), record)
     }
 
+    /// `path` に記述子 `record` を置き、下の在るもの `existing` の記述子は変えない。
+    ///
+    /// # 契約
+    /// - 拒む: 下の記述子の中身を測っていなければ偽
+    #[must_use]
+    pub fn place_security(&mut self, path: &FoldedPath, record: Record, existing: &[(FoldedPath, Node)]) -> bool {
+        let existing: Vec<_> = existing.iter().map(|(child, node)| (self.linked.head(child).clone(), *node)).collect();
+        self.securities.place(self.linked.head(path), record, &existing)
+    }
+
     /// `path` を移す前に、今の記述子を持つ。
     pub fn pin_security(&mut self, path: &FoldedPath, node: Node) {
         self.securities.pin(self.linked.head(path), node);

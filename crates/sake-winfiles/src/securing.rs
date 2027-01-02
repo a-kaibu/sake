@@ -7,15 +7,17 @@
 
 mod reading;
 mod setting;
+mod whole;
 #[cfg(test)]
 mod tests;
 
 pub use self::reading::{get_named_security_info_a, get_named_security_info_w, get_security_info};
 pub use self::setting::{set_named_security_info_a, set_named_security_info_w, set_security_info};
+pub use self::whole::{get_file_security_a, get_file_security_w, set_file_security_a, set_file_security_w};
 
 use sake_advapi32_core::cases::Advapi32Case;
 use sake_advapi32_core::inherit::{Node, Record};
-use sake_host::FoldedPath;
+use sake_host::{FoldedPath, HostPath, Listed, StorageError};
 use sake_winapi::encoding::Encoding;
 use sake_kernel32_core::handles::Object;
 use sake_num::{Absent, OrAbsent};
@@ -24,6 +26,7 @@ use sake_winapi::args::{Flags, Handle, Number};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
+use sake_winapi::word::Word;
 
 use crate::files::{Files, SecurityRights};
 use crate::looking::Seen;
@@ -56,6 +59,16 @@ pub trait Securing {
     ///
     /// [`crate::looking::look`] の拒むもの。
     fn seen(&mut self, name: Va, chars: Encoding) -> Result<Result<Seen, WinError>, Halt>;
+
+    /// ディレクトリ `dir` の中のもの。
+    ///
+    /// # Errors
+    ///
+    /// 記憶域の失敗。
+    fn list(&mut self, dir: &HostPath) -> Result<Vec<Listed>, StorageError>;
+
+    /// 呼んだプログラムの番地の幅。
+    fn width(&self) -> Word;
 
     /// ハンドルの指すもの。開いていなければ `None`。
     fn object(&self, handle: Handle) -> Option<Object>;

@@ -226,3 +226,7 @@ BuildTrusteeWithNameA@8
 BuildTrusteeWithNameW@8
 BuildExplicitAccessWithNameA@20
 BuildExplicitAccessWithNameW@20
+GetFileSecurityA@20
+GetFileSecurityW@20
+SetFileSecurityA@12
+SetFileSecurityW@12

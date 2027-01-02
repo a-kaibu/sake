@@ -67,14 +67,31 @@ impl Securities {
         }
         for child in under {
             let Some(repropagated) = next.0.get(&child).and_then(|record| {
-                let parent = next.of(&child.parent()?, Node::Folder)?;
-                record.repropagated(&parent)
+                let above = child.parent()?;
+                record.repropagated(&self.of(&above, Node::Folder)?, &next.of(&above, Node::Folder)?)
             }) else {
                 return false;
             };
             next.0.insert(child, repropagated);
         }
         *self = next;
+        true
+    }
+
+    /// `path` に `record` を置くが、下の記述子は変えない (SetFileSecurity)。既に在る下のもの `existing` は、置く前の記述子を持つ。
+    ///
+    /// # 契約
+    /// - 拒む: `existing` のどれかの中身を測っていなければ偽 (何も変えない)
+    pub(super) fn place(&mut self, path: &FoldedPath, record: Record, existing: &[(FoldedPath, Node)]) -> bool {
+        let mut kept = Vec::new();
+        for (child, node) in existing {
+            let Some(record) = self.of(child, *node) else {
+                return false;
+            };
+            kept.push((child.clone(), record));
+        }
+        self.0.extend(kept);
+        self.0.insert(path.clone(), record);
         true
     }
 

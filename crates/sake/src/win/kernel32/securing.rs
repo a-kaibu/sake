@@ -2,17 +2,19 @@
 
 use sake_advapi32_core::token::calls::Threads;
 use sake_winapi::encoding::Encoding;
+use sake_host::{HostPath, Listed, StorageError};
 use sake_kernel32_core::handles::Object;
 use sake_winapi::alloc::Blocks;
 use sake_winapi::args::Handle;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::Halt;
+use sake_winapi::word::Word;
 use sake_winfiles::files::Files;
 use sake_winfiles::looking::{Seen, look};
 use sake_winfiles::securing::Securing;
 
-use super::Kernel32;
+use super::{Kernel32, needs};
 use crate::win::ctx::Ctx;
 
 impl Securing for Ctx<'_, '_, Kernel32> {
@@ -26,6 +28,14 @@ impl Securing for Ctx<'_, '_, Kernel32> {
 
     fn seen(&mut self, name: Va, chars: Encoding) -> Result<Result<Seen, WinError>, Halt> {
         look(self, name, chars)
+    }
+
+    fn list(&mut self, dir: &HostPath) -> Result<Vec<Listed>, StorageError> {
+        self.env().host.list(dir)
+    }
+
+    fn width(&self) -> Word {
+        needs::word(self)
     }
 
     fn object(&self, handle: Handle) -> Option<Object> {

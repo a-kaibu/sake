@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Above, Ace, Opened, CONTAINERS, INHERIT_ONLY, INHERITED, NO_PROPAGATE, Node, OBJECTS, Owners, Parts, Protection, Record, inherited, listed, settled};
+use super::{Above, Ace, Opened, CONTAINERS, INHERIT_ONLY, INHERITED, Inheriting, NO_PROPAGATE, Node, OBJECTS, Owners, Parts, Protection, Record, inherited, listed, settled};
 
 const USER: &[u8] = &[1, 1, 0, 0, 0, 0, 0, 5, 7, 0, 0, 0];
 const NONE: &[u8] = &[1, 1, 0, 0, 0, 0, 0, 5, 9, 0, 0, 0];
@@ -113,8 +113,21 @@ proptest! {
         let root = Record::root(OWNERS);
         let Some(object) = Record::born(&root, node, OWNERS) else { return Ok(()) };
         let Some(set) = object.with_dacl(Some(&given), Protection::Unprotected, &root) else { return Ok(()) };
-        let once = set.repropagated(&root).expect("親は一覧を持つ");
-        prop_assert_eq!(once.repropagated(&root), Some(once.clone()));
+        let once = set.repropagated(&root, &root).expect("親は一覧を持つ");
+        prop_assert_eq!(once.repropagated(&root, &root), Some(once.clone()));
+    }
+
+    #[test]
+    fn a_manual_child_of_the_old_parent_takes_the_new_entries(mask in 1u32..0x20_0000, next in 1u32..0x20_0000, node in node()) {
+        let root = Record::root(OWNERS);
+        let parent = |mask| Record { inheriting: Inheriting::Manual, protected: true, dacl: Some(vec![ace(OBJECTS | CONTAINERS, mask, EVERYONE)]), ..root.clone() };
+        let child = Record::born(&parent(mask), node, OWNERS).expect("受け継がせる");
+        prop_assert_eq!(child.inheriting, Inheriting::Manual);
+        prop_assert!(child.dacl.iter().flatten().all(|ace| ace.flags & INHERITED == 0));
+        let moved = child.repropagated(&parent(mask), &parent(next)).expect("前の親と同じ一覧");
+        prop_assert_eq!(&moved, &Record { inheriting: Inheriting::Automatic, ..Record::born(&Record { inheriting: Inheriting::Automatic, ..parent(next) }, node, OWNERS).expect("受け継がせる") });
+        // 前の親から受け継ぐものでない中身は測っていない。
+        prop_assert_eq!(child.repropagated(&parent(mask ^ 0x20_0000), &parent(next)), None);
     }
 
     #[test]

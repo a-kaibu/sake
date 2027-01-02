@@ -29,6 +29,15 @@ pub enum Protection {
     Unprotected,
 }
 
+/// DACL の継承の印を付けるか (SE_DACL_AUTO_INHERITED と、子の項目の INHERITED_ACE)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Inheriting {
+    /// 印を付ける (名前かハンドルで DACL を付けた記述子)。
+    Automatic,
+    /// 印を付けない (記述子を丸ごと置いたもの。作った子にも印が無い)。
+    Manual,
+}
+
 /// 一つのファイルかフォルダーの記述子。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Record {
@@ -40,6 +49,8 @@ pub struct Record {
     pub folder: bool,
     /// 親から受け継がないか。
     pub protected: bool,
+    /// 継承の印。
+    pub inheriting: Inheriting,
     /// DACL。`None` は NULL の DACL。
     pub dacl: Option<Vec<Ace>>,
 }
@@ -69,7 +80,7 @@ impl Record {
     /// ドライブの根。
     #[must_use]
     pub fn root(Owners { owner, group }: Owners<'_>) -> Record {
-        Record { owner: owner.to_vec(), group: group.to_vec(), folder: true, protected: false, dacl: Some(root_list()) }
+        Record { owner: owner.to_vec(), group: group.to_vec(), folder: true, protected: false, inheriting: Inheriting::Automatic, dacl: Some(root_list()) }
     }
 
     /// `parent` の下に作った `node` の記述子。
@@ -78,8 +89,14 @@ impl Record {
     /// - 拒む: 親が NULL の DACL か、受け継ぐ項目が一つも無いときの中身は測っていないので `None`
     #[must_use]
     pub fn born(parent: &Record, node: Node, owners: Owners<'_>) -> Option<Record> {
-        let list = inherited(parent.dacl.as_deref()?, node, owners);
-        (!list.is_empty()).then(|| Record { owner: owners.owner.to_vec(), group: owners.group.to_vec(), folder: node == Node::Folder, protected: false, dacl: Some(list) })
+        let mut list = inherited(parent.dacl.as_deref()?, node, owners);
+        let inheriting = parent.inheriting;
+        if inheriting == Inheriting::Manual {
+            for ace in &mut list {
+                ace.flags &= !INHERITED;
+            }
+        }
+        (!list.is_empty()).then(|| Record { owner: owners.owner.to_vec(), group: owners.group.to_vec(), folder: node == Node::Folder, protected: false, inheriting, dacl: Some(list) })
     }
 
     /// 自分の種類。
@@ -121,20 +138,31 @@ impl Record {
                 Some(list)
             }
         };
-        Some(Record { protected, dacl, ..self.clone() })
+        Some(Record { protected, inheriting: Inheriting::Automatic, dacl, ..self.clone() })
     }
 
-    /// 親が `parent` に変わった後の記述子。
+    /// 親の記述子が `before` から `parent` に変わった後の記述子。
+    ///
+    /// 継承の印の無い記述子 (丸ごと置いたものと、その下に作ったもの) は、ここで印の付く形になる。受け継いだ印の項目があれば他の項目を
+    /// 残し、印が無くて前の親から受け継ぐものと同じ一覧なら入れ替える (guest/getsec.golden)。
     ///
     /// # 契約
-    /// - 拒む: 受け継ぐ親の NULL の DACL は `None`
-    /// - 後: 守っていれば変わらない。他は、自分の項目の後に親から受け継ぐ
+    /// - 拒む: 受け継ぐ親の NULL の DACL と、印の無い項目に前の親から受け継ぐものでない中身があるもの (測っていない) は `None`
+    /// - 後: 守っていれば変わらない。他は、自分の項目の後に親から受け継ぐ @test(a_manual_child_of_the_old_parent_takes_the_new_entries)
     #[must_use]
-    pub fn repropagated(&self, parent: &Record) -> Option<Record> {
+    pub fn repropagated(&self, before: &Record, parent: &Record) -> Option<Record> {
         if self.protected {
             return Some(self.clone());
         }
-        self.with_dacl(Some(self.dacl.as_deref()?), Protection::Kept, parent)
+        let list = self.dacl.as_deref()?;
+        if self.inheriting == Inheriting::Manual && !list.iter().any(|ace| ace.flags & INHERITED != 0) {
+            let born = Record::born(before, self.node(), self.owners())?;
+            if born.dacl.as_deref().map(unmarked) != Some(unmarked(list)) {
+                return None;
+            }
+            return self.with_dacl(Some(&[]), Protection::Kept, parent);
+        }
+        self.with_dacl(Some(list), Protection::Kept, parent)
     }
 
     /// 利用者がこの対象に `desired` の権利を全て持つか。
@@ -210,7 +238,8 @@ impl Record {
         let group = if parts.group { place(&self.group)? } else { 0 };
         let mut dacl = 0;
         if parts.dacl {
-            control |= 0x4 | 0x400 | if self.protected { 0x1000 } else { 0 };
+            let inherited = if self.inheriting == Inheriting::Automatic { 0x400 } else { 0 };
+            control |= 0x4 | inherited | if self.protected { 0x1000 } else { 0 };
             if self.dacl.is_some() {
                 dacl = place(&self.acl()?)?;
             }
@@ -236,6 +265,11 @@ pub struct Descriptor {
     pub group: u32,
     /// DACL の位置。
     pub dacl: u32,
+}
+
+/// 受け継いだ印を落とした項目。
+fn unmarked(list: &[Ace]) -> Vec<Ace> {
+    list.iter().map(|ace| Ace { flags: ace.flags & !INHERITED, ..ace.clone() }).collect()
 }
 
 /// ゲストが渡した ACL `acl` (正しさを確かめたもの) の項目。
