@@ -21,6 +21,7 @@ mod timing;
 
 pub(crate) use self::state::Rings;
 pub(crate) use self::sensing::settle;
+pub(in crate::calls) use self::sensing::ring_readiness;
 pub(crate) use self::timing::instants;
 
 use sake_core::host::{Clock, Console, Control};
@@ -95,7 +96,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let unlimited = self.identity().superuser();
         let ring = Ring::new(setup.layout);
         ring.prepare(&mut Window { space: &mut self.memory.space, number })?;
-        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), watch_number: 0, unchecked: BTreeSet::new(), stirred: 0, waiters: BTreeMap::new(), eventfd: None, files: None, buffers: None, retired: Vec::new(), unlimited, groups: Groups::default(), mapped: BTreeMap::new(), pool: Pool::default(), chains: BTreeMap::new(), ready: VecDeque::new(), chain_number: 0 });
+        self.rings.insert(number, Instance { ring, flags: setup.flags, submitter: self.number, timers: Timers::default(), polls: Polls::default(), watch_number: 0, unchecked: BTreeSet::new(), stirred: 0, waiters: BTreeMap::new(), eventfd: None, files: None, buffers: None, retired: Vec::new(), unlimited, groups: Groups::default(), mapped: BTreeMap::new(), pool: Pool::default(), chains: BTreeMap::new(), ready: VecDeque::new(), chain_number: 0, woken: Vec::new() });
         Ok(u64::from(fd.cast_unsigned()))
     }
 

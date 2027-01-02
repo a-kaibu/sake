@@ -51,6 +51,10 @@ impl<M: Machine> Processes<M> {
                 Err(Failure::Errno(_) | Failure::Waits(_) | Failure::Killed(_)) => return Err(state("待たせた操作の行い直しが答えの外で終わった")),
             };
             moved |= ran;
+            // (行い直しは、出したスレッドの task_work)
+            if ran {
+                self.rings.note(vec![thread]);
+            }
             if let Some(renaming) = renamed {
                 self.rename_sibling(&mut task, &renaming);
             }

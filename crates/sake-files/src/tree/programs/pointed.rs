@@ -46,7 +46,7 @@ impl Tree {
             Magic::Place(process) => {
                 let place = self.place(process)?;
                 let mut path = self.way(place, true)?;
-                if self.is_nameless(place)? {
+                if self.is_nameless(place.node)? {
                     path.extend_from_slice(b" (deleted)");
                 }
                 Ok(path)
@@ -65,11 +65,12 @@ impl Tree {
             Magic::Descriptor(Held::Unnamed(Unnamed::Process)) => Ok(b"anon_inode:[pidfd]".to_vec()),
             Magic::Descriptor(Held::Unnamed(Unnamed::Listener)) => Ok(b"anon_inode:seccomp notify".to_vec()),
             Magic::Descriptor(Held::Node { node, description }) => {
+                let spot = self.mounts.opened_at(description, node);
                 if let Body::Namespace(namespace) = self.node(node)?.body {
                     return Ok(namespace.text());
                 }
                 if self.is_directory(node)? {
-                    let mut path = self.way(node, true)?;
+                    let mut path = self.way(spot, true)?;
                     if self.is_nameless(node)? {
                         path.extend_from_slice(b" (deleted)");
                     }

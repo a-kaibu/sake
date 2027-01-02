@@ -5,7 +5,7 @@ use sake_winapi::args::{FromArg, Millis};
 use sake_winapi::error::WinError;
 use sake_winapi::step::{Answer, Operation, Step};
 
-use super::{BeginPeriod, Counting, EndPeriod, RequestPeriod, WithdrawPeriod, wave_in_get_num_devs, wave_out_get_num_devs};
+use super::{BeginPeriod, Counting, EndPeriod, RequestPeriod, WithdrawPeriod, midi_in_get_num_devs, wave_in_get_num_devs, wave_out_get_num_devs};
 
 proptest! {
     /// 最後のエラーを 0 にするのは、装置を開いたことの無いプロセスの初めの問い合わせだけ。
@@ -18,6 +18,12 @@ proptest! {
             prop_assert_eq!(answer.value, u32::from(!input && speakers));
             prop_assert_eq!(answer.error, (at == 0 && next == 0).then_some(WinError::SUCCESS));
         }
+    }
+
+    /// midiIn の装置は無い。
+    #[test]
+    fn prop_there_is_no_midi_input(_seed: u8) {
+        prop_assert_eq!(midi_in_get_num_devs((), ()).unwrap(), Answer::new(0));
     }
 
     /// 範囲の中の分解能だけを数え、外は TIMERR_NOCANDO。

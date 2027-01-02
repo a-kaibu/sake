@@ -28,6 +28,8 @@ pub struct Chain<A = u32, P = Page> {
     pub(super) pages: Vec<(P, MapId)>,
     /// 前の実行の終わりに封じた印 (実行の間と、まだ封じていなければ `None`)。
     pub(super) sealed: Option<Seal<A>>,
+    /// 前に見張りを外してから、ブロックの頁を見張ったか ([`Chain::take_watching`])。
+    watching: bool,
 }
 
 /// 実行の終わりの、つなぎが頼るものの印。次の実行の始まりに同じなら、つないだブロックはどれも、入口で確かめる
@@ -72,7 +74,7 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     /// # 契約
     /// - 後: どの欄も空で、つないだブロックも無い @test(chained_calls_returns_and_jumps_match_at_every_budget)
     pub(crate) const fn new() -> Chain<A, P> {
-        Chain { running: sake_ordered::BTreeMap::new(), slots: Vec::new(), used: Vec::new(), touched: Vec::new(), pages: Vec::new(), sealed: None }
+        Chain { running: sake_ordered::BTreeMap::new(), slots: Vec::new(), used: Vec::new(), touched: Vec::new(), pages: Vec::new(), sealed: None, watching: false }
     }
 
     /// 先頭が `start` のつないだブロックの命令。つないでいなければ `None`。
@@ -167,6 +169,7 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
     #[flux_rs::spec(fn(&mut Self, Slot, A, Running<A, P>) -> ())]
     pub(crate) fn insert(&mut self, slot: Slot, start: A, running: Running<A, P>) {
         let slot = slot.index();
+        self.watching = true;
         if self.slots.is_empty() {
             self.slots.resize(SLOTS, SlotCell::default());
         }
@@ -212,6 +215,16 @@ impl<A: Linked, P: Copy + Ord> Chain<A, P> {
         // 対応が変わったら、つないだブロックの頁の対応と保護を頁ごとに一度確かめる (どこかの対応が変わるたびに
         // 外さない)。内容は見張りの世代が同じなので変わっていない。
         now.map == sealed.map || self.pages.iter().all(|(page, map)| bus.mapping(*page) == *map)
+    }
+
+    /// このつなぎのために見張った頁があれば、その印を下ろして `true` (呼び出し側が見張りを外す)。無ければ見張りは他の統括の
+    /// ものなので、外さない: 外すと見張りの世代が進み、他の統括の封じた印が保たれなくなる。[`Chain::clear`] は印を残す
+    /// (つなぎを外しても、見張りは残る)。
+    ///
+    /// # 契約
+    /// - 後: 前にこの呼び出しをしてから [`Chain::insert`] したなら `true`、そうでなければ `false` @test(another_translator_between_runs_keeps_the_links)
+    pub(crate) const fn take_watching(&mut self) -> bool {
+        core::mem::replace(&mut self.watching, false)
     }
 
     /// 何もつないでいない (並びの容量は手放さない)。

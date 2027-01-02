@@ -1,5 +1,10 @@
 //! 結び付けた口の操作。
+use smallvec::SmallVec;
+use super::Changed;
 use super::*;
+
+/// 書く口とその見え方の列。
+type Bound<I> = SmallVec<[(Slot, View<I>); 8]>;
 
 impl<I: Copy + Ord> Pipeline<I> {
     /// 口 `slot` に結び付いた物。
@@ -73,8 +78,8 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// # 契約
     /// - 拒む: 見え方でない物の付いた書く口があれば `Unseen`
     /// - 後: 口の順の並び @test(sake::guests d3d11clash::the_default_host_matches_windows)
-    fn writing<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F) -> Result<Vec<(Slot, View<I>)>, Unseen> where I: 'a {
-        let mut found = Vec::new();
+    fn writing<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F) -> Result<Bound<I>, Unseen> where I: 'a {
+        let mut found = SmallVec::new();
         for (slot, id) in &self.bound {
             if written(*slot) {
                 found.push((*slot, *seen(*id).ok_or(Unseen)?));
@@ -210,8 +215,8 @@ impl<I: Copy + Ord> Pipeline<I> {
     /// - 拒む: 見え方でない物の付いた書く口があれば `Unseen`
     /// - 後: 空にする口、渡した口の順。断れば、渡した口に付いていた見え方の資源 @test(sake::guests d3d11views::the_default_host_matches_windows) @test(sake::guests d3d11random::the_default_host_matches_windows)
     fn place<'a, F: Fn(I) -> Option<&'a View<I>>>(&self, seen: F, slots: &[(Slot, Option<Seen<I>>)]) -> Result<Placed<I>, Unseen> where I: 'a {
-        let (replaced, mut writing): (Vec<_>, Vec<_>) = self.writing(&seen)?.into_iter().partition(|(slot, _)| slots.iter().any(|(given, _)| given == slot));
-        let mut changes = Vec::new();
+        let (replaced, mut writing): (Bound<I>, Bound<I>) = self.writing(&seen)?.into_iter().partition(|(slot, _)| slots.iter().any(|(given, _)| given == slot));
+        let mut changes = Changed::new();
         for (given, view) in slots.iter().filter_map(|(slot, given)| Some((*slot, given.as_ref()?.1))) {
             if self.watched(&writing, view.resource) {
                 for (slot, _) in writing.iter().filter(|(_, other)| other.overlaps(&view)) {
@@ -247,7 +252,7 @@ impl<I: Copy + Ord> Pipeline<I> {
         let first = views.iter().flatten().map(|(slot, _)| *slot).min().absent(Absent::Empty, VIEWS);
         // 空にする見え方の口の終わり。
         let end = if views.is_some() { VIEWS } else { drawn.as_ref().map(|drawn| drawn.count).absent(Absent::Omitted, 0) };
-        let mut slots = Vec::new();
+        let mut slots: SmallVec<[(Slot, Option<Seen<I>>); 16]> = SmallVec::new();
         if let Some(Targets { slots: targets, depth, .. }) = drawn {
             slots.extend((0..TARGETS).zip(targets.into_iter().chain(core::iter::repeat(None))).map(|(at, found)| (Slot::Target(at), found.filter(|_| at < first))));
             slots.push((Slot::Depth, depth));

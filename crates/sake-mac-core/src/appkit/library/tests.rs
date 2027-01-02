@@ -41,7 +41,7 @@ proptest! {
             let [at, _] = page.class(class).unwrap();
             prop_assert!(runtime.inherits(at, Ancestor(at)) && runtime.inherits(at, Ancestor(object)));
             let under = runtime.inherits(at, Ancestor(page.class(Class::View).unwrap()[0]));
-            prop_assert_eq!(under, matches!(class, Class::View | Class::Control | Class::TextField | Class::Button | Class::Switch | Class::Slider | Class::ProgressIndicator | Class::LevelIndicator | Class::Box | Class::ScrollView | Class::TabView | Class::ComboBox | Class::ImageView | Class::Text | Class::TextView));
+            prop_assert_eq!(under, matches!(class, Class::View | Class::Control | Class::TextField | Class::Button | Class::Switch | Class::Slider | Class::ProgressIndicator | Class::LevelIndicator | Class::Box | Class::ScrollView | Class::TabView | Class::ComboBox | Class::ImageView | Class::Text | Class::TextView | Class::TableCellView));
         }
         let [application, meta] = page.class(Class::Application).unwrap();
         prop_assert!(runtime.lookup(application, b"run").is_some() && runtime.lookup(meta, b"sharedApplication").is_some());

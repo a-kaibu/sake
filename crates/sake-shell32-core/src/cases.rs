@@ -59,6 +59,8 @@ sake_core::cases! {
         ShortIconGuid = "GUID まで届かない大きさの NIF_GUID の Shell_NotifyIcon",
         IconPosition = "登録した通知領域のアイコンの Shell_NotifyIconGetRect",
         UnreadableIcon = "読めない通知領域のアイコンのデータ",
+        NullAppIdOutput = "出力先が NULL の GetCurrentProcessExplicitAppUserModelID (Windows は落ちる)",
+        UnreadableAppId = "読めない AppUserModelID",
         IdentifierSize = "大きさが 0 でも構造体の大きさでもない NOTIFYICONIDENTIFIER",
     }
 }

@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 use kome::Prot;
 use sake_ordered::BTreeSet;
-use sake_process::areas::{Area, Kind};
+use sake_process::areas::{Area, Kind, Marks};
 
 use super::{CHUNK, chunk_of, part, shown_end, unused};
 
@@ -33,7 +33,7 @@ proptest! {
         let start = first.min(u64::MAX - 100 * PAGE + 1);
         let held = start.saturating_add(pages.saturating_mul(PAGE));
         let origin = if origin % 2 == 0 { start.wrapping_sub(shift.saturating_mul(PAGE)) } else { start };
-        let area = Area { start, end: held, prot: Prot::NONE, kind: Kind::Shown(0), locked: false };
+        let area = Area { start, end: held, prot: Prot::NONE, kind: Kind::Shown(0), locked: false, marks: Marks::default() };
         let range = from.saturating_mul(PAGE)..from.saturating_add(length).saturating_mul(PAGE);
         let seen = part(&area, origin, &range);
         for page in 0..130_u64 {

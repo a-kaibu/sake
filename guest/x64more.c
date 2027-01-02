@@ -49,8 +49,17 @@ IMPORT BOOL WINAPI ImageList_GetIconSize(HIMAGELIST list, int *width, int *heigh
 IMPORT BOOL WINAPI ImageList_SetIconSize(HIMAGELIST list, int width, int height);
 IMPORT BOOL WINAPI ImageList_Remove(HIMAGELIST list, int index);
 IMPORT BOOL WINAPI ImageList_Destroy(HIMAGELIST list);
+IMPORT BOOL WINAPI ImageList_SetImageCount(HIMAGELIST list, UINT count);
+IMPORT BOOL WINAPI ImageList_SetOverlayImage(HIMAGELIST list, int image, int overlay);
 IMPORT HICON WINAPI ImageList_GetIcon(HIMAGELIST list, int index, UINT flags);
 IMPORT BOOL WINAPI ImageList_Replace(HIMAGELIST list, int index, HANDLE image, HANDLE mask);
+IMPORT BOOL WINAPI FlatSB_EnableScrollBar(HWND window, int bar, UINT arrows);
+IMPORT BOOL WINAPI FlatSB_GetScrollInfo(HWND window, int bar, UINT *info);
+IMPORT BOOL WINAPI FlatSB_GetScrollProp(HWND window, int index, int *value);
+IMPORT BOOL WINAPI FlatSB_GetScrollRange(HWND window, int bar, int *min, int *max);
+IMPORT int WINAPI FlatSB_SetScrollPos(HWND window, int bar, int pos, BOOL redraw);
+IMPORT int WINAPI FlatSB_SetScrollRange(HWND window, int bar, int min, int max, BOOL redraw);
+IMPORT BOOL WINAPI FlatSB_ShowScrollBar(HWND window, int bar, BOOL show);
 IMPORT HTHEME WINAPI OpenThemeData(HWND window, const WCHAR *classes);
 IMPORT long WINAPI DrawThemeBackground(HTHEME theme, HDC dc, int part, int state, const RECT *rect, const RECT *clip);
 IMPORT long WINAPI CloseThemeData(HTHEME theme);
@@ -161,6 +170,8 @@ static void images(void) {
     line("replace", ImageList_Replace(list, 0, NULL, NULL));
     line("remove", ImageList_Remove(list, 0));
     line("resize", ImageList_SetIconSize(list, 24, 24));
+    line("overlay", ImageList_SetOverlayImage(list, 0, 1));
+    line("count", ImageList_SetImageCount(list, 2));
     line("destroy", ImageList_Destroy(list));
     DestroyIcon(icon);
     DeleteDC(dc);
@@ -168,6 +179,22 @@ static void images(void) {
 
 static LRESULT WINAPI procedure(HWND window, UINT message, ULONG_PTR wparam, long long lparam) {
     return DefWindowProcW(window, message, wparam, lparam);
+}
+
+/* 平らなスクロールバーの関数を、差し替えていないウィンドウで呼ぶ (user32 に任せる)。 */
+static void flat_scroll(HWND window) {
+    UINT info[7] = {28, 0x17};
+    int min;
+    int max;
+    int value;
+    FlatSB_SetScrollRange(window, 0, 0, 10, 0);
+    FlatSB_SetScrollPos(window, 0, 4, 0);
+    FlatSB_GetScrollRange(window, 0, &min, &max);
+    FlatSB_GetScrollInfo(window, 0, info);
+    FlatSB_ShowScrollBar(window, 0, 0);
+    FlatSB_EnableScrollBar(window, 0, 3);
+    FlatSB_GetScrollProp(window, 0x100, &value);
+    line("flat", (DWORD)(min + max + (int)info[5]));
 }
 
 static void themes(void) {
@@ -191,6 +218,7 @@ static void themes(void) {
         void *context = ImmGetContext(window);
         line("context", context != NULL);
         line("context_released", ImmReleaseContext(window, context));
+        flat_scroll(window);
         DestroyWindow(window);
     }
     DeleteDC(dc);

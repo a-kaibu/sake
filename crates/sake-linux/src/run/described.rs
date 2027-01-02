@@ -1,10 +1,12 @@
 //! プロセスを `/proc` に見せる内容。
 
+use crate::mman::Mappers;
 use super::init;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use kome::ProcessId;
 use sake_num::{Absent, OrAbsent as _};
+use sake_linux_core::limits::Limits;
 use sake_linux_core::stat::Activity;
 use sake_linux_core::status::{self, Sizes};
 
@@ -106,17 +108,33 @@ impl<M: Machine> Processes<M> {
 
     /// プロセス `process` の番地の使い方から `show` の作る内容。居なければ `None`、メモリを持たなければ空。
     fn laid(&self, memories: &Memories<'_, M::Region>, task: &Task<M::Cpu>, process: u32, show: impl FnOnce(&Layout) -> Result<Vec<u8>, End>) -> Result<Option<Vec<u8>>, End> {
-        let space = match self.holding(task, process)? {
-            Holding::Nobody => return Ok(None),
-            Holding::Nothing => return Ok(Some(Vec::new())),
-            Holding::Space(space) => space,
-        };
-        show(memories.layouts.get(&space).ok_or(state("番地の使い方の無いプロセス"))?).map(Some)
+        self.in_space(task, process, |space| show(memories.layouts.get(&space).ok_or(state("番地の使い方の無いプロセス"))?))
+    }
+
+    /// プロセス `process` の番地の空間から `show` の作る内容。居なければ `None`、メモリを持たなければ空。
+    fn in_space(&self, task: &Task<M::Cpu>, process: u32, show: impl FnOnce(ProcessId) -> Result<Vec<u8>, End>) -> Result<Option<Vec<u8>>, End> {
+        match self.holding(task, process)? {
+            Holding::Nobody => Ok(None),
+            Holding::Nothing => Ok(Some(Vec::new())),
+            Holding::Space(space) => show(space).map(Some),
+        }
     }
 
     /// プロセス `process` の `/proc/<番号>/maps` の内容。居なければ `None`。
     pub(super) fn maps<S: Store>(&self, memories: &Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
         self.laid(memories, task, process, |layout| layout.listed(|file| disk.files.mapped(file).map_err(broken)))
+    }
+
+    /// プロセス `process` の `/proc/<番号>/smaps` の内容。居なければ `None`。分け合うページは、全ての空間の対応づけで数える。
+    pub(super) fn smaps<S: Store>(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, disk: &Disk<S>, process: u32) -> Result<Option<Vec<u8>>, End> {
+        self.in_space(task, process, |space| {
+            let mut mappers = Mappers::default();
+            let spaces: Vec<ProcessId> = memories.layouts.keys().copied().collect();
+            for other in spaces {
+                memories.of(other)?.add_mappers(&mut mappers)?;
+            }
+            memories.of(space)?.listed_with_sizes(&mappers, |file| disk.files.mapped(file).map_err(broken))
+        })
     }
 
     /// プロセス `process` の `/proc/<番号>/auxv` の内容。居なければ `None`。
@@ -132,6 +150,23 @@ impl<M: Machine> Processes<M> {
             Holding::Space(space) => sizes_of(memories, space)?,
         };
         Ok(Some(status::statm(&sizes)))
+    }
+
+    /// プロセス `process` の `/proc/<番号>/limits` の内容。居なければ `None`。
+    pub(super) fn resource_limits(&self, task: &Task<M::Cpu>, process: u32) -> Result<Option<Vec<u8>>, End> {
+        if process == task.process.number() {
+            return Ok(Some(task.process.limits.listed()));
+        }
+        Ok(match self.tasks.get(process) {
+            None => (process == init::INIT).then(|| Limits::default().listed()),
+            Some(Slot::Zombie(zombie)) => Some(zombie.process.limits.listed()),
+            Some(Slot::Live(live)) => Some(live.state.limits.listed()),
+            Some(Slot::Lent(_)) => {
+                let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
+                let (held, _) = self.tasks.thread(leader).ok_or(state("スレッドの無いプロセス"))?;
+                Some(held.limits.listed())
+            }
+        })
     }
 
     /// プロセス `process` の `/proc/<番号>/comm` の内容。居なければ `None`。

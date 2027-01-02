@@ -8,7 +8,7 @@ use sake_geom::Span;
 use sake_guestmem::region::Region;
 use sake_macho::END as USER_END;
 use sake_process::abort::Abort;
-use sake_process::areas::{Area, Kind, Wanted, lowest_gap};
+use sake_process::areas::{Area, Kind, Wanted, lowest_gap, Marks};
 use sake_process::space::PAGE_BYTES;
 
 use super::request::{self, SEARCH_LOWEST};
@@ -190,7 +190,7 @@ impl<R: Region> ProcessMemory<'_, R> {
                 Kind::Absent(number)
             }
         };
-        self.layout.areas.insert(Area { start, end, prot, kind, locked: false });
+        self.layout.areas.insert(Area { start, end, prot, kind, locked: false, marks: Marks::default() });
         self.follow(files)?;
         Ok(if anonymous { start } else { start.saturating_add(within) })
     }

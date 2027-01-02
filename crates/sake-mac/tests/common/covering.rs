@@ -81,6 +81,30 @@ fn the_runtime_answers_as_on_macos() {
 /// 実機にはあるシステムのクラスは「無い」と答えず、名前を付けて止まる。
 #[test]
 fn runtime_questions_outside_the_records_stop() {
-    let (end, out) = runs::execute(&build("runtime-system", false), b"/private/tmp/a", &[b"a"], &[]);
-    assert_eq!((end, out), (End::Unsupported(Unsupported::Messaging(Messaging::Framework(Name::new(b"NSFileManager")))), Vec::new()));
+    stops_naming("runtime-system", b"NSTask");
+}
+
+/// データ・誤り・番号の集合・ロック (kikizake の `mac/objc/appkit-data.m` と同じ源)。
+#[test]
+fn data_locks_and_indexes_answer_as_recorded() {
+    answers_as_recorded("appkit-data");
+}
+
+/// 一つのスレッドが持っているロックを待つと終わらないので、名前を付けて止まる。
+#[test]
+fn waiting_for_a_held_lock_stops() {
+    let (end, out) = runs::execute(&build("lock-waiting", false), b"/private/tmp/a", &[b"a"], &[]);
+    assert_eq!((end, out), (End::Unsupported(Unsupported::Messaging(Messaging::Argument)), Vec::new()));
+}
+
+/// メソッドの無いクラスも取り込めて、知らないメッセージは名前を付けて止まる。
+#[test]
+fn a_class_without_methods_stops_by_the_message() {
+    stops_naming("bare-class", b"defaultManager");
+}
+
+/// `program` は、`name` を知らないと名前を付けて止まる。
+fn stops_naming(program: &str, name: &[u8]) {
+    let (end, out) = runs::execute(&build(program, false), b"/private/tmp/a", &[b"a"], &[]);
+    assert_eq!((end, out), (End::Unsupported(Unsupported::Messaging(Messaging::Framework(Name::new(name)))), Vec::new()));
 }

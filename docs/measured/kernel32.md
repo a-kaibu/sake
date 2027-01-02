@@ -1175,3 +1175,13 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 - `Grouping` は上の位の桁から組の大きさを並べた値で、最後が 0 なら最後の組を繰り返さない (100 は「123456,,7」)。
 - 表に無い正しい形の地域名は不変の地域の書式。名前の形でないものと番号の表に無い地域は ERROR_INVALID_PARAMETER。
 - A 版は地域の ANSI コードページで書き (ja-JP の ¥ は 0x5C)、足りなければ入る分を書いて ERROR_INSUFFICIENT_BUFFER。
+
+## コンソールの題名とサイクル数 (guest/contitle.c)
+
+- 題名はコンソールの物で、新しいコンソールの題名は実行ファイルのパス。コンソールの無いプロセスは取得も設定も ERROR_INVALID_HANDLE。
+- A の関数は入力のコードページで変換する (出力のコードページは使わない)。
+- `GetConsoleTitleW` は入るだけの単位と終わりの 0 を書いて題名の全体の長さを返す。大きさが 0 なら何も書かず 0。大きさのある NULL は ERROR_NOACCESS。
+- `GetConsoleTitleA` は全部入らなければ 0 を一つ書いて 0。丁度なら終わりの 0 を付けずに書く。題名が空なら何も書かない。
+- `SetConsoleTitle` の NULL は FALSE と ERROR_INVALID_ACCESS (12)。長さ 69999 の題名も受ける。成功は最後のエラーを変えない。
+- `QueryProcessCycleTime` は `SET_INFORMATION` だけのハンドルを ERROR_ACCESS_DENIED にする。NULL の出力先はアクセス違反。
+- `GetSystemTimeAdjustment` の間隔は 156250 で、調整は間隔の近く。

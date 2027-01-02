@@ -5,7 +5,7 @@ mod demand {
     use kome::{Access, AddrWidth, InstanceId, Kernel, Limits, ProcessId, Prot, Resource};
     use proptest::prelude::*;
     use sake_guestmem::region::{Region, VecRegion};
-    use sake_process::areas::{Area, Areas, Kind};
+    use sake_process::areas::{Area, Areas, Kind, Marks};
     use sake_process::abort::Abort;
     use sake_process::demand::{Demand, Growth};
     use sake_process::space::{PAGE_BYTES, Space, Spaces};
@@ -57,7 +57,7 @@ mod demand {
     /// 1 TiB の書ける範囲だけの表。
     fn large() -> Areas {
         let mut areas = Areas::default();
-        areas.insert(Area { start: BASE, end: BASE + (1 << 40), prot: Prot::READ_WRITE, kind: Kind::Private, locked: false });
+        areas.insert(Area { start: BASE, end: BASE + (1 << 40), prot: Prot::READ_WRITE, kind: Kind::Private, locked: false, marks: Marks::default() });
         areas
     }
 
@@ -94,7 +94,7 @@ mod demand {
                 if end > PAGES {
                     break;
                 }
-                areas.insert(Area { start: address(start << sake_guestmem::PAGE_BITS), end: address(end << sake_guestmem::PAGE_BITS), prot, kind, locked: false });
+                areas.insert(Area { start: address(start << sake_guestmem::PAGE_BITS), end: address(end << sake_guestmem::PAGE_BITS), prot, kind, locked: false, marks: Marks::default() });
                 model[start..end].fill(Some((prot, kind)));
                 next = end;
             }
@@ -163,7 +163,7 @@ mod demand {
     fn shown_pages_come_from_the_personality() {
         let ((mut spaces, process), mut areas) = (alone(Limits::DEFAULT), Areas::default());
         for (from, number) in [(0, 1), (4, 0)] {
-            areas.insert(Area { start: BASE + from * PAGE_BYTES, end: BASE + (from + 4) * PAGE_BYTES, prot: Prot::READ, kind: Kind::Shown(number), locked: false });
+            areas.insert(Area { start: BASE + from * PAGE_BYTES, end: BASE + (from + 4) * PAGE_BYTES, prot: Prot::READ, kind: Kind::Shown(number), locked: false, marks: Marks::default() });
         }
         let mut demand = Demand { space: spaces.of(process), areas: &mut areas, grow: Pages };
         assert_eq!(demand.touch(BASE + PAGE_BYTES + 5, Access::Write), Ok(false));

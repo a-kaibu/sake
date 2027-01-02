@@ -5,7 +5,7 @@ use std::ops::Range;
 use kome::{Access, Prot};
 use sake_guestmem::region::Region;
 use sake_linux_core::ipc::shm::{Backing, Change};
-use sake_process::areas::{Area, Attachment, Kind, Queued, SharedObject};
+use sake_process::areas::{Area, Attachment, Kind, Queued, SharedObject, Marks};
 use sake_process::space::page_down;
 
 use super::{Layout, PROT_EXEC, PROT_READ, PROT_WRITE, ProcessMemory};
@@ -105,7 +105,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         }
         let kind = Kind::Shared(SharedObject::Segment(Attachment { segment: id, content: backing.0, key, base: start, writable }));
         let prot = self.asked(bits);
-        self.layout.areas.insert(Area { start, end, prot, kind, locked: false });
+        self.layout.areas.insert(Area { start, end, prot, kind, locked: false, marks: Marks::default() });
         self.layout.changes.push((backing, Change { opened: 1, closed: 0 }));
         Ok(start)
     }
@@ -122,7 +122,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         let start = self.place_for(0, len, false)?;
         let kind = Kind::Shared(SharedObject::Queue(Queued { number, part, offset, base: start }));
         let prot = self.asked(bits);
-        self.layout.areas.insert(Area { start, end: start.saturating_add(len), prot, kind, locked: false });
+        self.layout.areas.insert(Area { start, end: start.saturating_add(len), prot, kind, locked: false, marks: Marks::default() });
         Ok(start)
     }
 
