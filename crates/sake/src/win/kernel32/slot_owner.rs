@@ -1,5 +1,6 @@
 //! 記憶域の番号の処理 ([`sake_kernel32_core::thread::tls::calls`]) の触る所を、呼び出しの文脈にする。
 
+use kome::Resource;
 use sake_kernel32_core::thread::tls::Slots;
 use sake_kernel32_core::thread::tls::calls::SlotOwner;
 use sake_winapi::step::Halt;
@@ -24,5 +25,9 @@ impl SlotOwner for Ctx<'_, '_, Kernel32> {
             needs::clear_slot(self, thread, index).map_err(stopped)?;
         }
         Ok(())
+    }
+
+    fn expand(&mut self) -> Result<Result<(), Resource>, Halt> {
+        needs::expand_slots(self, self.thread()).map_err(stopped)
     }
 }

@@ -22,7 +22,7 @@ use crate::handles::Object;
 use crate::word::{FALSE, TRUE};
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 /// PROCESSENTRY32 の大きさ (dwSize を含む)。
 const PROCESS_LEN: u32 = 296;
@@ -65,7 +65,7 @@ pub trait Walking {
 pub type Args = (Handle, Va);
 
 /// 起こらないはずの状態。
-const fn broken(what: &'static str) -> Halt {
+pub(super) const fn broken(what: &'static str) -> Halt {
     Halt::Broken(Broken::State(what))
 }
 

@@ -36,7 +36,7 @@ pub const fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
 /// # 契約
 /// - 後: 終わっていないプロセスを一つずつ、プロセス ID の順に @test(sake::guests childsnap::the_default_host_matches_windows)
 #[must_use]
-pub fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<super::super::process::Member<'a>> {
+pub fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<sake_kernel32_core::process::toolhelp::taking::Member<'a>> {
     ctx.view().running_processes()
 }
 
