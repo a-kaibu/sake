@@ -12,6 +12,7 @@ use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_dwrite_core::analysis::bidi::operation::AnalyzeBidi;
+use sake_dwrite_core::analysis::numbers::operation::AnalyzeNumberSubstitution;
 use sake_dwrite_core::analysis::script::AnalyzeScript;
 use sake_dwrite_core::analysis::{AnalyzeLineBreakpoints, Answered, Wanted};
 use sake_dwrite_core::unknown::{AddRef, QueryInterface, Release};
@@ -27,7 +28,7 @@ pub(super) static IDWRITETEXTANALYZER2: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteTextAnalyzer::Release", step(owners) Release)),
         Slot::Api(api!(Dwrite, "IDWriteTextAnalyzer::AnalyzeScript", step(owners) AnalyzeScript)),
         Slot::Api(api!(Dwrite, "IDWriteTextAnalyzer::AnalyzeBidi", step(owners) AnalyzeBidi)),
-        Slot::Missing("IDWriteTextAnalyzer::AnalyzeNumberSubstitution"),
+        Slot::Api(api!(Dwrite, "IDWriteTextAnalyzer::AnalyzeNumberSubstitution", step(owners) AnalyzeNumberSubstitution)),
         Slot::Api(api!(Dwrite, "IDWriteTextAnalyzer::AnalyzeLineBreakpoints", step(owners) AnalyzeLineBreakpoints)),
         Slot::Missing("IDWriteTextAnalyzer::GetGlyphs"),
         Slot::Missing("IDWriteTextAnalyzer::GetGlyphPlacements"),
@@ -68,6 +69,9 @@ impl Carry<Dwrite> for Wanted {
             Self::Direction { source } => (source, 5, Vec::new()),
             Self::Locale { source, position } => (source, 6, vec![Arg::Value(position), out(), out()]),
             Self::Levels { sink, position, length, levels } => (sink, 5, vec![Arg::Value(position), Arg::Value(length), Arg::Value(levels.explicit.into()), Arg::Value(levels.resolved.into())]),
+            Self::Numbers { source, position } => (source, 7, vec![Arg::Value(position), out(), out()]),
+            Self::Substituted { sink, position, length, substitution } => (sink, 6, vec![Arg::Value(position), Arg::Value(length), Arg::Value(substitution)]),
+            Self::Release { object } => (object, 2, Vec::new()),
             Self::Set { sink, position, length, breakpoints } => (sink, 4, vec![Arg::Value(position), Arg::Value(length), Arg::Block(breakpoints)]),
         };
         let (target, args) = match aimed(ctx, object, slot, args)? {

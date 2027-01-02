@@ -212,7 +212,7 @@ pub(crate) fn rendering_lost(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwn
         return Err(unsupported(api, User32Case::RenderingLostOtherWindow));
     }
     reframable_in_place(ctx, api, hwnd.0)?;
-    frame_changed(ctx, hwnd, MENU_REFRAME, Done::RenderingLost { hwnd, caller })
+    frame_changed(ctx, hwnd, MENU_REFRAME, Done::RenderingLost { hwnd, wparam: 0, caller })
 }
 
 /// 枠を変える SetWindowPos (SWP_FRAMECHANGED) の列を `reframe` の形で始める。

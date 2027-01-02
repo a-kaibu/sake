@@ -78,6 +78,50 @@ const HOST_FORMATS: [u32; 4] = [0, 1, PHYSICAL, 5];
 /// ComputerNamePhysicalNetBIOS。これより前の形は、クラスタの仮の名前も答える形。
 const PHYSICAL: u32 = 4;
 
+/// ドメインを持たない機械で、名前が空になる形 (DnsDomain と PhysicalDnsDomain)。
+const DOMAIN_FORMATS: [u32; 2] = [2, 6];
+/// COMPUTER_NAME_FORMAT の数。
+const FORMATS: u32 = 8;
+
+/// 拡張の形の答え。`name` は終わりの 0 を含まない長さ、`text` は 0 を含むバイト。
+///
+/// 収まれば書いて長さを `size` へ書き TRUE (Physical でない形は、GetComputerNameW と同じに成功でも最後のエラーを置く)。
+/// 収まらないか入れ物が NULL なら、0 を含めた大きさを書いて FALSE と ERROR_MORE_DATA (guest/computernameex.golden)。
+fn extended(mut guest: Guest<'_>, (format, buffer, size): (Number, Va, Va), (name, text): (u32, &[u8])) -> Result<Answer, Halt> {
+    let [given] = guest.words::<1>(size)?;
+    let fits = buffer.get() != 0 && given > name;
+    if fits {
+        guest.write(buffer, text)?;
+    }
+    guest.write(size, &if fits { name } else { name.saturating_add(1) }.to_le_bytes())?;
+    Ok(if !fits {
+        Answer::fail(WinError::MORE_DATA, FALSE)
+    } else if format.0 < PHYSICAL {
+        Answer::fail(WinError::ENVVAR_NOT_FOUND, TRUE)
+    } else {
+        Answer::new(TRUE)
+    })
+}
+
+/// `GetComputerNameExA(形, 入れ物, 大きさ)`。
+///
+/// # 契約
+/// - 拒む: 大きさを読めないか、書けなければ例外
+/// - 後: 形が 8 以上は FALSE と ERROR_INVALID_PARAMETER。ドメインの形は空の名前、他は名前を返す。収まれば名前と 0 を書いて長さを `size` へ書き TRUE (Physical でない形は最後のエラーを ERROR_ENVVAR_NOT_FOUND にする)。収まらないか NULL なら 0 を含めた大きさを書いて FALSE と ERROR_MORE_DATA @test(the_extended_forms_answer_by_format) @test(sake::guests miscq::the_default_host_matches_windows)
+///
+/// # Errors
+/// 上の拒むもの。
+pub fn get_computer_name_ex_a(guest: Guest<'_>, args: (Number, Va, Va)) -> Result<Answer, Halt> {
+    let format = args.0.0;
+    if format >= FORMATS {
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE));
+    }
+    if DOMAIN_FORMATS.contains(&format) {
+        return extended(guest, args, (0, &[0]));
+    }
+    extended(guest, args, (NAME_LEN, &NAME.into_iter().chain([0]).collect::<Vec<u8>>()))
+}
+
 /// `GetComputerNameExW`。`GetComputerNameW` と違い、足りなければ ERROR_MORE_DATA。
 ///
 /// # 契約
@@ -86,24 +130,9 @@ const PHYSICAL: u32 = 4;
 ///
 /// # Errors
 /// 測っていない形、読み書きできない番地。
-pub fn get_computer_name_ex_w(mut guest: Guest<'_>, (format, buffer, size): (Number, Va, Va)) -> Result<Answer, Halt> {
-    if !HOST_FORMATS.contains(&format.0) {
+pub fn get_computer_name_ex_w(guest: Guest<'_>, args: (Number, Va, Va)) -> Result<Answer, Halt> {
+    if !HOST_FORMATS.contains(&args.0.0) {
         return Err(Halt::Refused(Kernel32Case::ComputerNameFormat.into()));
     }
-    let [given] = guest.words::<1>(size)?;
-    let (fits, told) = fitting(given);
-    let fits = fits && buffer.get() != 0;
-    let told = if fits { told } else { NAME_LEN.saturating_add(1) };
-    if fits {
-        guest.write(buffer, &wide_name())?;
-    }
-    guest.write(size, &told.to_le_bytes())?;
-    Ok(if !fits {
-        Answer::fail(WinError::MORE_DATA, FALSE)
-    } else if format.0 < PHYSICAL {
-        // Physical でない形は、GetComputerNameW と同じに成功でも最後のエラーを置く (guest/computernameex.golden)。
-        Answer::fail(WinError::ENVVAR_NOT_FOUND, TRUE)
-    } else {
-        Answer::new(TRUE)
-    })
+    extended(guest, args, (NAME_LEN, &wide_name()))
 }

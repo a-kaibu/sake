@@ -8,6 +8,8 @@ use sake_save::Save;
 use crate::refusal::Refusal;
 
 use super::Chosen;
+use super::asking::Notice;
+use super::gif;
 use super::bmp::Heading;
 use super::options::Settings;
 use super::sourcing::Grays;
@@ -19,6 +21,8 @@ pub enum Coder {
     Png(Box<png_write::Writer>),
     /// JPEG の書き手。
     Jpeg(Box<jpeg_write::Writer>),
+    /// GIF の行を集めている絵。
+    Gif(Box<gif::Picture>),
 }
 
 impl Coder {
@@ -31,6 +35,7 @@ impl Coder {
         match self {
             Coder::Png(writer) => writer.finish(),
             Coder::Jpeg(writer) => writer.finish().ok(),
+            Coder::Gif(picture) => picture.finish(),
         }
     }
 }
@@ -143,13 +148,17 @@ impl Draft {
         if self.settings.v5 { Heading::V5 } else { Heading::Info }
     }
 
-    /// 次の行が、PNG の書き始めか。書き始めは最後のエラーを変える。
+    /// 次の行が PNG か GIF の書き始めなら、知らせるもの。書き始めは最後のエラーを変える。
     ///
     /// # 契約
-    /// - 後: 書き手の無い PNG だけ真 @test(only_a_new_png_announces_its_rows)
+    /// - 後: 書き手の無い PNG と GIF だけ知らせる @test(only_a_new_png_announces_its_rows)
     #[must_use]
-    pub const fn announces(&self) -> bool {
-        matches!((self.pixel, &self.writer), (Some(Chosen::Png(_)), None))
+    pub const fn announces(&self) -> Option<Notice> {
+        match (self.pixel, &self.writer) {
+            (Some(Chosen::Png(_)), None) => Some(Notice::Rows),
+            (Some(Chosen::Gif), None) => Some(Notice::GifRows),
+            _ => None,
+        }
     }
 
     /// 一行も書いていない絵。

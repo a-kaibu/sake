@@ -14,8 +14,8 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 use super::chain::founding::{back, settled};
 use super::chain::spec::{ALPHA_IGNORE, Flaw, Legacy, legacy};
 use super::machine::shows;
-use super::presenting::windowing;
-use super::chain::{INVALID_CALL, E_INVALIDARG, Opening, Screen, Seen, window};
+use super::chain::fullscreen::{Entry, Switching, is_full, windowing};
+use super::chain::{INVALID_CALL, E_INVALIDARG, Opening, Screen, Seen, chain_of, window};
 use super::device::{Device, LATENCY};
 use super::lookup::{missing, object_of};
 use super::resources::found;
@@ -98,28 +98,14 @@ pub enum Born {
     },
     /// 装置の番地を待つ。
     Writing(Outs, u32, u32),
+    /// 作った鎖を全画面にする途中 (済めば答え `u32`)。
+    Entering(Switching, u32),
 }
+
+mod refusing;
+use refusing::{flawed, refused};
 
 type Opened = Result<Step<Screen, Born>, Halt>;
-
-/// 渡した出力先の全てに 0 を書いて `answer`。
-fn refused(mut state: Watching<'_>, outs: Outs, answer: Answer) -> Opened {
-    for out in [outs.device, outs.level, outs.context, outs.chain] {
-        if out != 0 {
-            state.guest.write(Va::new(out), &0u32.to_le_bytes())?;
-        }
-    }
-    Ok(Step::Done(answer))
-}
-
-/// 鎖の説明の誤りで、装置を作らずに返す答え。最後のエラーは装置を作った後の 0 (作りかけの鎖は ERROR_FILE_NOT_FOUND)。
-fn flawed(state: Watching<'_>, outs: Outs, flaw: Flaw) -> Opened {
-    match flaw {
-        Flaw::Unmeasured(case) => Err(Halt::Refused(case.into())),
-        Flaw::Early(code) => refused(state, outs, Answer::fail(WinError::SUCCESS, code)),
-        Flaw::Late(code) => refused(state, outs, Answer::fail(WinError::FILE_NOT_FOUND, code)),
-    }
-}
 
 /// アダプタ `adapter` の面の番号。0 は `None`。
 fn owner(state: &Watching<'_>, adapter: u32) -> Result<Option<Id>, Halt> {
@@ -161,7 +147,11 @@ fn planned(mut state: Watching<'_>, plan: Plan, desc: Va) -> Opened {
         Some(adapter) => shows(state.objects, adapter)?,
         None => true,
     };
-    let (full, status) = windowing(full, output)?;
+    // アダプタを渡さない装置の鎖はソフトウェアの描画器にあるので、全画面は測っていない。
+    if full[4] == 0 && plan.adapter == 0 {
+        return Err(Halt::Refused(D3d11CoreCase::ChainFullscreen.into()));
+    }
+    let (full, status) = windowing(full, output);
     Ok(Step::Ask(Screen::Face(Hwnd(hwnd)), Born::Seeing { plan, window: Hwnd(hwnd), desc, full, status }))
 }
 
@@ -171,7 +161,7 @@ fn resumed(mut state: Watching<'_>, next: Born, seen: Seen) -> Opened {
         Born::Seeing { plan, window: hwnd, desc, full, status } => {
             let (_, client) = window(seen)?;
             match settled(desc, ALPHA_IGNORE, client)? {
-                Ok(desc) => born(state, plan, Some(Chain { window: hwnd, desc, full, presents: 0, queued: Queue::default() }), status),
+                Ok(desc) => born(state, plan, Some(Chain { window: hwnd, desc, full, presents: 0, queued: Queue::default(), restore: None }), status),
                 Err(flaw) => flawed(state, plan.outs, flaw),
             }
         }
@@ -182,8 +172,16 @@ fn resumed(mut state: Watching<'_>, next: Born, seen: Seen) -> Opened {
                     state.guest.write(Va::new(out), &word.to_le_bytes())?;
                 }
             }
-            Ok(Step::Done(Answer::fail(WinError::SUCCESS, status)))
+            if chain == 0 || !is_full(chain_of(state.objects, ComObject(chain))?.1) {
+                return Ok(Step::Done(Answer::fail(WinError::SUCCESS, status)));
+            }
+            let (ask, next) = Switching::begin(state.objects, chain, Entry::Opened)?;
+            Ok(Step::Ask(ask, Born::Entering(next, status)))
         }
+        Born::Entering(next, status) => Ok(match next.next(state.objects, seen)? {
+            Some((ask, next)) => Step::Ask(ask, Born::Entering(next, status)),
+            None => Step::Done(Answer::fail(WinError::SUCCESS, status)),
+        }),
     }
 }
 

@@ -18,7 +18,7 @@ sake_core::cases! {
         PresetFactors = "色の並びを持つ筆の係数の読み出し (Windows は NULL の並びを読んで落ちる)",
         NullFormat = "NULL を確かめない関数への NULL の文字の並べ方 (Windows は NULL を読み書きして落ちる)",
         ForeignImageStream = "CreateStreamOnHGlobal と SHCreateMemStream の流れでない流れからの絵の読み込み",
-        UnmeasuredSave = "BMP の他の符号化器、個数が 0 でない引数、測っていない色の並びの絵の GdipSaveImageToFile",
+        UnmeasuredSave = "GIF と TIFF の符号化器、JPEG の画質の他の引数、測っていない絵や引数の組、測っていない色の並びの絵の GdipSaveImageToFile",
         ImageNotWritten = "絵のファイルへの書き込みの失敗",
         DashedPen = "点線のペンで線を引くこと",
         NegativeCount = "負の数の点線の長さの読み出し (Windows は落ちる)",

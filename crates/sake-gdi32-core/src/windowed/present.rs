@@ -69,7 +69,7 @@ impl WindowSurfaces {
                     None => seen.into(),
                 });
             }
-            viewer.outputs.push(Output::Frame(Frame { window: root.0, left: client.left, top: client.top, width: size.width, height: size.height, at: viewer.now, shown, shape, alpha: blend.opacity() }));
+            viewer.outputs.push(Output::Frame(Frame { window: root.0, left: client.left, top: client.top, width: size.width, height: size.height, at: viewer.now, shown, shape, alpha: self.layers.opacity(root, blend) }));
         }
         if let Some(layer) = self.frames.get_mut(&root) {
             let (rect, shown) = (layer.rect, layer.take_unshown());

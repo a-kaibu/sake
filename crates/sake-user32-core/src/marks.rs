@@ -54,6 +54,17 @@ struct Held {
     /// 最後に WM_ACTIVATE (WA_INACTIVE) が届いたときのマウスの動きの合計。失った DirectInput の取得の絶対の軸は、ここまでの
     /// 動きを数える。
     left: Moves,
+    /// 取り出す WM_DWMNCRENDERINGCHANGED の前に、DXGI の全画面の切り替えの後の枠の作り直しをする。
+    reframe: Option<Reframing>,
+}
+
+/// DXGI の全画面の切り替えの後の、枠の作り直しの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Reframing {
+    /// 全画面にした後。
+    Entered,
+    /// 全画面から戻した後 (枠を塗り直す知らせがもう一度続く)。
+    Left,
 }
 
 /// 印を持つウィンドウの表。
@@ -61,6 +72,26 @@ struct Held {
 pub struct WindowMarks(BTreeMap<Hwnd, Held>);
 
 impl WindowMarks {
+    /// 次の WM_DWMNCRENDERINGCHANGED の前の枠の作り直しを覚える。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` の作り直しだけが `reframing` になる @test(the_reframing_is_taken_once)
+    pub fn set_reframing(&mut self, hwnd: Hwnd, reframing: Reframing) {
+        self.change(hwnd, |held| held.reframe = Some(reframing));
+    }
+
+    /// 覚えた作り直しを取り出して忘れる。
+    ///
+    /// # 契約
+    /// - 後: 覚えた形を返し、その後は無い @test(the_reframing_is_taken_once)
+    pub fn take_reframing(&mut self, hwnd: Hwnd) -> Option<Reframing> {
+        let taken = self.held(hwnd).reframe;
+        if taken.is_some() {
+            self.change(hwnd, |held| held.reframe = None);
+        }
+        taken
+    }
+
     /// WM_SIZE と WM_MOVE をまだ送っていないか。
     ///
     /// # 契約

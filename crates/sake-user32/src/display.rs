@@ -2,6 +2,7 @@
 
 pub(crate) mod switch;
 pub(crate) mod fullscreen;
+pub(crate) mod occupy;
 
 use sake_geom::Size;
 use sake::win::ctx::Ctx;

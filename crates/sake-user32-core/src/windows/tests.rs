@@ -9,14 +9,9 @@ use sake_text::Wide;
 use sake_winapi::args::Hwnd;
 
 use super::Windows;
-use crate::testing::thread_of;
+use crate::testing::{rect, thread_of};
 use crate::styles::WS_CLIPSIBLINGS;
 use crate::window::{Family, Life, NewWindow};
-
-/// 長方形 (左, 上, 幅, 高さ)。
-const fn rect(left: i32, top: i32, width: i32, height: i32) -> Rect<i32> {
-    Rect { left: 0, top: 0, right: width, bottom: height }.wrapped(Point { x: left, y: top })
-}
 
 /// 長方形 `at` の、枠の無いウィンドウ。
 fn window(at: Rect<i32>, visible: bool, family: Family, children: Vec<Hwnd>) -> NewWindow {

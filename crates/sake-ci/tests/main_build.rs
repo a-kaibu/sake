@@ -90,6 +90,15 @@ fn node_tests_build_on_the_wasm_left_by_the_same_warm_run() {
     assert!(ci.contains("SAKE_NODE_TARGET_DIR: target-node\n") && ci.contains("node: ${{ needs.scope.outputs.test-node == 'true'"));
 }
 
+/// 組に分ける job は、枝で手で起動した run では枠を二つまでしか使わない。
+#[test]
+fn a_run_started_by_hand_on_a_branch_leaves_the_slots_to_pull_requests() {
+    let ci = include_str!("../../../.github/workflows/ci.yml");
+    let limits: Vec<&str> = ci.lines().filter(|line| line.trim_start().starts_with("max-parallel:")).collect();
+    assert_eq!(limits.len(), 3);
+    assert!(limits.iter().all(|line| line.contains("github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'") && line.contains("&& 2 ||")), "{limits:?}");
+}
+
 /// main の全件で増えた赤は、CI が終わるたびに走る caches の job が Issue にする。
 #[test]
 fn new_reds_of_main_are_filed() {
