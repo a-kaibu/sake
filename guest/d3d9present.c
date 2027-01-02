@@ -29,7 +29,40 @@ static void pattern(DWORD w, DWORD h) {
     }
 }
 
-static void window_pixels(void) {
+/* 背景でない画素を囲む矩形 (左、上、右、下)。無ければ全て 0。 */
+static void covered(const DWORD *pixels) {
+    DWORD box[4] = {64, 48, 0, 0};
+    DWORD x, y;
+    for (y = 0; y < 48; y++) {
+        for (x = 0; x < 64; x++) {
+            if (pixels[y * 64 + x] != 0x00101010u) {
+                box[0] = x < box[0] ? x : box[0];
+                box[1] = y < box[1] ? y : box[1];
+                box[2] = x + 1 > box[2] ? x + 1 : box[2];
+                box[3] = y + 1 > box[3] ? y + 1 : box[3];
+            }
+        }
+    }
+    if (box[2] == 0) {
+        box[0] = 0;
+        box[1] = 0;
+    }
+    d3d_words("covered", 0, box, 4);
+}
+
+/* 一行と一列の全ての画素。 */
+static void stripes(const DWORD *pixels) {
+    DWORD column[48];
+    DWORD y;
+    for (y = 0; y < 48; y++) {
+        column[y] = pixels[y * 64 + 20];
+    }
+    d3d_words("row", 0, pixels + 20 * 64, 64);
+    d3d_words("column", 0, column, 48);
+}
+
+static void window_pixels(const char *name) {
+    static DWORD pixels[64 * 48];
     static const int AT[5][2] = {{0, 0}, {5, 5}, {33, 11}, {45, 35}, {63, 47}};
     HDC dc = GetDC(window);
     DWORD hash = 2166136261u;
@@ -37,7 +70,8 @@ static void window_pixels(void) {
     DWORD i;
     for (y = 0; y < 48; y++) {
         for (x = 0; x < 64; x++) {
-            hash = (hash ^ GetPixel(dc, x, y)) * 16777619u;
+            pixels[y * 64 + x] = GetPixel(dc, x, y);
+            hash = (hash ^ pixels[y * 64 + x]) * 16777619u;
         }
     }
     line("hash", hash);
@@ -45,6 +79,10 @@ static void window_pixels(void) {
         line("pixel", GetPixel(dc, AT[i][0], AT[i][1]));
     }
     ReleaseDC(window, dc);
+    covered(pixels);
+    if ((name[0] == 's' && name[7] == 'w') || name[0] == 'b') {
+        stripes(pixels);
+    }
 }
 
 typedef struct {
@@ -64,7 +102,7 @@ static void present(const char *name, DWORD w, DWORD h, const RECT *source, cons
     hr = SLOT(CALL4, dev, DEVICE9_PRESENT)(dev, (DWORD)source, (DWORD)dest, 0, (DWORD)region);
     line("present", hr);
     line("error", GetLastError());
-    window_pixels();
+    window_pixels(name);
 }
 
 static void device(DWORD swap, DWORD w, DWORD h) {
