@@ -111,6 +111,16 @@ pub fn strip_depth(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> R
     Ok(on_bitmap(ctx, api, bitmap)?.pixels.layout().depth())
 }
 
+/// ビットマップの色表 (一色は青・緑・赤・0)。色表の無い形式は空。
+///
+/// # 契約
+/// - 拒む: ビットマップでないハンドルと既定のビットマップは `api` の `Unsupported`
+/// - 後: 色表の色の順の 4 バイトずつ @test(sake::guests imagewrite::the_default_host_matches_windows)
+pub fn strip_palette(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<Vec<u8>, End> {
+    let pixels = on_bitmap(ctx, api, bitmap)?.pixels;
+    Ok(pixels.palette().iter().flat_map(|quad| [quad.blue, quad.green, quad.red, 0]).collect())
+}
+
 /// ビットマップの全体を写した画素。
 #[derive(Debug, PartialEq, Eq)]
 pub struct Copied {

@@ -27,6 +27,7 @@ sake_core::cases! {
         SubclassWideData = "32 ビットの呼び出しの GetWindowSubclass が返せない大きさの値",
         ImageCountSize = "65535 を超える ImageList_SetImageCount",
         DrawParams = "測っていない ImageList_DrawIndirect の指定 (ILD_IMAGE・ILD_MASK・混ぜる印と組む ILD_ROP、負の大きさ、画像の外から残りを描く大きさ、切り出す重ね)",
+        ListWrite = "測っていない ImageList_Write (流れが NULL、システムの並び)",
         HollowOverlay = "透けない画素の無い画像の ImageList_SetOverlayImage",
         OverlayImage = "測っていない重ねの描き方 (画像のある番号の、透ける画素のある重ねの ILD_IMAGE、番号の画像が無い重ね)",
         FlatPositionBar = "FlatSB_GetScrollPos の SB_HORZ・SB_VERT の他",

@@ -12,6 +12,7 @@
 
 mod ink;
 mod reading;
+mod writing;
 pub(crate) mod shaping;
 
 use core::fmt::Debug;
@@ -28,6 +29,7 @@ use sake_comctl32_core::imagelist::loading::LoadImage;
 use sake_comctl32_core::imagelist::making::{Add, AddMasked, Create, Making, Remove, Replace, SetBkColor, SetIconSize, SetImageCount, SetOverlayImage};
 use sake_comctl32_core::imagelist::reading::ImageListRead;
 use sake_comctl32_core::imagelist::system::SystemList;
+use sake_comctl32_core::imagelist::writing::Write;
 
 use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_winapi::guest::Guest;
@@ -38,7 +40,7 @@ use crate::cases::Comctl32Case;
 use crate::{Comctl32, needs};
 
 /// 画像の並びの関数。
-pub static APIS: [Api; 22] = [
+pub static APIS: [Api; 23] = [
     api!(Comctl32, "ImageList_Add", step(lists) Making<Add>),
     api!(Comctl32, "ImageList_AddMasked", step(lists) Making<AddMasked>),
     api!(Comctl32, "ImageList_Create", step(lists) Making<Create>),
@@ -61,6 +63,7 @@ pub static APIS: [Api; 22] = [
     api!(Comctl32, "ImageList_SetIconSize", step(lists) Making<SetIconSize>),
     api!(Comctl32, "ImageList_SetImageCount", step(lists) Making<SetImageCount>),
     api!(Comctl32, "ImageList_SetOverlayImage", step(lists) Making<SetOverlayImage>),
+    api!(Comctl32, "ImageList_Write", narrow step(lists) Write),
 ];
 
 /// shell32 が呼ぶ、export しない入口。引数は一覧の絵の一辺の画素の数。

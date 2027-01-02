@@ -18205,6 +18205,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "imagewrite"
+about = "comctl32 の ImageList_Write を確かめるゲスト (`guest/imagewrite.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listresicon"
 about = "comctl32 の、資源のアイコンを画像の並びへ足すのを問うゲスト (`guest/listresicon.c`)。"
 golden = true

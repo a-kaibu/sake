@@ -23,7 +23,7 @@ use crate::cases::Comctl32Case;
 use crate::imagelist::ink::{Bitmap, Cmd, Request, Script, Shape, Strips, Target, Told};
 use crate::imagelist::{List, Lists};
 use crate::layout::{Adding, Capacity, Cut, Images, capacities, expanse, frame, room};
-use crate::pixels::{CLR_NONE, Key, colour_bits, under};
+use crate::pixels::{CLR_NONE, Key, colour_bits, stored_flags, under};
 
 mod editing;
 mod next;
@@ -224,7 +224,7 @@ impl Begin for Create {
         let Capacity { initial: capacity, grow } = capacities(Capacity { initial: initial.0, grow: grow.0 });
         let mut script = Script::default();
         strips(&mut script, grain, masked, size, capacity.saturating_add(SPARE));
-        let list = List { size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: grain != Grain::Screen, overlays: BTreeMap::new(), blend: None };
+        let list = List { flags: Some(stored_flags(flags.0)), size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: grain != Grain::Screen, overlays: BTreeMap::new(), blend: None };
         Ok(Step::Ask(script.run("ImageList_Create"), Next::Created(Box::new(list))))
     }
 }

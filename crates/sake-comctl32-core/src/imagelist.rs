@@ -24,6 +24,7 @@ pub mod making;
 pub mod overlay;
 pub mod reading;
 pub mod system;
+pub mod writing;
 #[cfg(test)]
 mod world;
 #[cfg(kani)]
@@ -41,6 +42,8 @@ const FALSE: u32 = 0;
 pub struct List {
     /// 画像の幅と高さ。
     pub size: [u32; 2],
+    /// `ImageList_Write` が書く ILC_* の印。書く形を測っていない作り方の並びは `None`。
+    pub flags: Option<u32>,
     /// 画像の数。
     pub count: u32,
     /// 帯が持てる画像の数。

@@ -244,7 +244,7 @@ static void put_bitmap(DWORD width, DWORD height, DWORD bpp) {
     }
 }
 
-static void whole(const Head *head, DWORD bpp) {
+static inline void whole(const Head *head, DWORD bpp) {
     DWORD rows = (head->max + 3) / 4;
     put_head(head);
     put_bitmap(head->cx * 4, head->cy * rows, bpp);

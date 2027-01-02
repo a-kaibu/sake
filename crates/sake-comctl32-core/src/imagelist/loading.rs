@@ -17,6 +17,7 @@ use sake_winapi::args::{Color, DataLength, Extent, Flags};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
+use crate::imagelist::writing::loaded_flags;
 use crate::cases::Comctl32Case;
 use crate::imagelist::ink::{Bitmap, Cmd, Request, Script, Shape, Told};
 use crate::imagelist::making::{self, SPARE, Next, add, add_masked, strips};
@@ -183,7 +184,7 @@ fn striped(wanted: Wanted, bitmap: u32, shape: Shape) -> Result<Step<Loader, Sta
     let masked = wanted.color != CLR_NONE;
     let mut script = Script::default();
     strips(&mut script, grain, masked, size, capacity.saturating_add(SPARE));
-    let list = List { size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: true, overlays: BTreeMap::new(), blend: None };
+    let list = List { flags: Some(loaded_flags(wanted.section.map(Held::grain), masked)), size, count: 0, capacity, grow, grain, background: CLR_NONE, image: Hgdi(0), mask: masked.then_some(Hgdi(0)), untouched: true, overlays: BTreeMap::new(), blend: None };
     Ok(Step::Ask(Loader::Ink(script.run("ImageList_LoadImage")), Stage::Striped(wanted, bitmap, Box::new(list))))
 }
 

@@ -1,0 +1,4 @@
+// guest/imagewrite.c のビットマップの資源 (guest/loadbitmap/ の .bmp)。
+LANGUAGE 0, 0
+2 BITMAP "loadbitmap/four.bmp"
+7 BITMAP "loadbitmap/rgb24.bmp"
