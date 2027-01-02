@@ -9,13 +9,10 @@ use crate::program::Program;
 use crate::tree::{Body, NewBody, NodeId, OPEN_DIRECTORY, Origin, Tree};
 use crate::tree::descriptors::place_of_descriptor;
 
-/// `/proc` の列挙の中の、`net` の位置 (`.` と `..` の次)。
+/// `/proc` の列挙の中の、`net`・`sys`・`stat`・`mounts` の位置 (`net` は `.` と `..` の次)。
 const NETWORK_PLACE: i64 = 2;
-/// `sys` の位置。
 const SYSTEM_PLACE: i64 = 3;
-/// `/proc` の列挙の中の、`stat` の位置。
 const STATISTICS_PLACE: i64 = 4;
-/// `mounts` の位置。
 const MOUNTS_PLACE: i64 = 5;
 /// `uptime`・`cpuinfo`・`loadavg`・`meminfo` の位置。Linux はプロセスでない名前を、長さの順、同じ長さはバイトの順に並べる。
 const UPTIME_PLACE: i64 = 6;
@@ -27,10 +24,11 @@ const MODULES_PLACE: i64 = 10;
 const VERSION_PLACE: i64 = 11;
 const PARTITIONS_PLACE: i64 = 12;
 const FILESYSTEMS_PLACE: i64 = 13;
-/// `vmstat`・`sysvipc`・`locks` の位置。
+/// `vmstat`・`sysvipc`・`locks`・`bus` の位置。
 const PAGING_PLACE: i64 = 14;
 const LISTINGS_PLACE: i64 = 15;
 const LOCKS_PLACE: i64 = 16;
+const BUS_PLACE: i64 = 17;
 /// `/proc` の列挙の中の、`self` と `thread-self` の位置 (Linux の FIRST_PROCESS_ENTRY とその次)。
 const SELF_PLACE: i64 = 256;
 const THREAD_SELF_PLACE: i64 = 257;
@@ -69,6 +67,7 @@ fn place_in_processes(text: &[u8]) -> Answer<i64> {
         b"vmstat" => return Ok(PAGING_PLACE),
         b"sysvipc" => return Ok(LISTINGS_PLACE),
         b"locks" => return Ok(LOCKS_PLACE),
+        b"bus" => return Ok(BUS_PLACE),
         _ => {}
     }
     let unknown = Failure::Broken("/proc の知らない名前");
