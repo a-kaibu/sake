@@ -18177,6 +18177,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2depth"
+about = "GLSL の gl_FragCoord.z・.w の値を確かめるゲスト (`guest/gl2depth.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2ends"
 about = "縦と横の線の端が画素の角や辺の上にあるときの画素を確かめるゲスト (`guest/gl2ends.c`)。"
 golden = true
