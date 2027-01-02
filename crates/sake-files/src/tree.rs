@@ -6,6 +6,8 @@ mod report;
 pub(crate) mod mounts;
 mod mounting;
 pub use mounting::Temporary;
+mod binding;
+pub use binding::Recursion;
 use self::mounts::Spot;
 
 mod node;

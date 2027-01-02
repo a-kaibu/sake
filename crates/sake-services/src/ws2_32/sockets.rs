@@ -9,13 +9,13 @@ use sake_net_core::sockets::halting::shutdown;
 use sake_net_core::sockets::listed::is_set;
 use sake_net_core::sockets::{Live, Winsock};
 use sake_net_core::sockets::bound::{Naming, bind, getpeername, getsockname, listen};
-use sake_net_core::sockets::make::{Making, Marks, closesocket, socket};
+use sake_net_core::sockets::make::{Making, Marks, closesocket, socket, wsa_socket};
 use sake_net_core::sockets::options::{Options, getsockopt, ioctlsocket, setsockopt};
 
 use crate::ws2_32::{Calling, Ringing as _, Ws2_32, calling, guest};
 
 /// その場で答えの出るソケットの関数。
-pub static APIS: [Api; 12] = [
+pub static APIS: [Api; 14] = [
     api!(Ws2_32, "__WSAFDIsSet", pure(guest) is_set),
     api!(Ws2_32, "freeaddrinfo", step(guest) FreeAddrInfo),
     api!(Ws2_32, "getpeername", pure(naming) getpeername),
@@ -28,6 +28,8 @@ pub static APIS: [Api; 12] = [
     api!(Ws2_32, "listen", pure(winsock) listen),
     api!(Ws2_32, "setsockopt", pure(options) setsockopt),
     api!(Ws2_32, "socket", pure(making) socket::<Made>),
+    api!(Ws2_32, "WSASocketA", pure(making) wsa_socket::<Made>),
+    api!(Ws2_32, "WSASocketW", pure(making) wsa_socket::<Made>),
 ];
 
 /// ソケットの状態と、ゲストのメモリを借りる。
@@ -67,8 +69,8 @@ impl Marks for Made<'_> {
 
 /// socket が借りる状態。
 fn making<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Making<'a, Made<'a>> {
-    let (winsock, deeds, _) = lent(ctx);
-    Making { winsock, marks: Made(deeds) }
+    let (winsock, deeds, guest) = lent(ctx);
+    Making { winsock, marks: Made(deeds), guest }
 }
 
 impl Live for Calling<'_, '_, '_> {

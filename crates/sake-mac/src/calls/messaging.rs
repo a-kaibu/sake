@@ -91,7 +91,7 @@ impl Messaging {
     /// `runtime` のクラスを持ち、オブジェクトの無い状態。`used` は実行ファイルのセレクタの名前と欄。
     pub(crate) fn new(runtime: Runtime, used: Vec<(Vec<u8>, u64)>, library: &Library, foundation: Option<&Framework>, appkit: Option<&AppKit>) -> Messaging {
         let mut selectors = BTreeMap::new();
-        let classes = foundation.iter().flat_map(|page| &page.classes).chain(appkit.iter().flat_map(|page| &page.classes));
+        let classes = foundation.iter().flat_map(|page| &page.classes).chain(foundation.iter().flat_map(|page| &page.bare)).chain(appkit.iter().flat_map(|page| &page.classes));
         let framework = classes.flat_map(|class| [class.at, class.meta]).collect();
         for (named, at) in &library.selectors {
             let slot = used.iter().find(|(name, _)| name == named.name()).map(|(_, slot)| Place::Slot(*slot));

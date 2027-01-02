@@ -5,11 +5,11 @@ use sake_linux_core::maps::Backing;
 use sake_mem::guest::len64;
 use sake_num::{Absent, OrAbsent as _};
 use sake_process::abort::Abort;
-use sake_process::areas::{Area, KernelPage, Kind};
+use sake_process::areas::{Area, KernelPage, Kind, Marks};
 use sake_process::space::{page_down, page_up};
 use kome::{Access, Prot};
 
-use super::{ProcessMemory, STACK_EXTRA, Strings, align_down, read_executes};
+use super::{ProcessMemory, STACK_EXTRA, Strings, read_executes};
 use crate::elf::{Addressing, Image, Malformed, Program, Segment, StackMark};
 use crate::end::{End, state};
 use crate::program::Sources;
@@ -91,13 +91,13 @@ impl<R: Region> ProcessMemory<'_, R> {
         if start < middle {
             self.space.place(&(start..middle), prot, &segment.contents)?.map_err(Abort::Limit)?;
             let kind = Kind::Object(self.layout.number());
-            self.layout.areas.insert(Area { start, end: middle, prot, kind, locked: false });
+            self.layout.areas.insert(Area { start, end: middle, prot, kind, locked: false, marks: Marks::default() });
             if let Some(file) = file {
                 self.layout.backings.set(&(start..middle), Backing { file, offset: segment.offset });
             }
         }
         if middle < end {
-            self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Private, locked: false });
+            self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Private, locked: false, marks: Marks::default() });
         }
         Ok(())
     }
@@ -114,8 +114,8 @@ impl<R: Region> ProcessMemory<'_, R> {
         let start = self.free(size).ok_or(End::BadImage(Malformed::Segment))?;
         let code = start.saturating_add(pages.data);
         let end = start.saturating_add(size);
-        self.layout.areas.insert(Area { start, end: code, prot: Prot::READ, kind: Kind::Kernel(KernelPage::Data), locked: false });
-        self.layout.areas.insert(Area { start: code, end, prot: Prot::READ.with(Access::Execute), kind: Kind::Kernel(KernelPage::Code), locked: false });
+        self.layout.areas.insert(Area { start, end: code, prot: Prot::READ, kind: Kind::Kernel(KernelPage::Data), locked: false, marks: Marks::default() });
+        self.layout.areas.insert(Area { start: code, end, prot: Prot::READ.with(Access::Execute), kind: Kind::Kernel(KernelPage::Code), locked: false, marks: Marks::default() });
         self.layout.trampoline = code;
         Ok(())
     }
@@ -140,10 +140,15 @@ impl<R: Region> ProcessMemory<'_, R> {
         if self.layout.areas.overlaps(&(start..end)) {
             return Err(End::BadImage(Malformed::Overlap));
         }
-        self.layout.areas.insert(Area { start, end, prot, kind: Kind::Stack, locked: false });
+        self.layout.areas.insert(Area { start, end, prot, kind: Kind::Stack, locked: false, marks: Marks::default() });
         self.layout.strings = Strings { at: stack.strings, arguments: stack.arguments, environment: stack.environment };
         self.layout.stack = stack.pointer;
         self.layout.auxiliary.clone_from(&stack.auxiliary);
         if self.copy_out(stack.pointer, &stack.bytes)? == stack.bytes.len() { Ok(()) } else { Err(state("置いたばかりのスタックへ書けない")) }
     }
+}
+
+/// `at` を `align` の境へ下げる (`align` が 0 ならそのまま)。
+pub(super) fn align_down(at: u64, align: u64) -> u64 {
+    at.checked_rem(align).map(|over| at.saturating_sub(over)).absent(Absent::Omitted, at)
 }

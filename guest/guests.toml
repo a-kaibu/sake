@@ -577,6 +577,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipgrd"
+about = "GDI+ の描く先を DC とウィンドウから作る関数と、設定、ワールド変換、入れ物、点の移し替えを確かめるゲスト (`guest/gdipgrd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipedge"
 about = "GDI+ の長方形の塗りの端を、位置と大きさ・長さの単位と倍率・縁の滑らかさの格子に通すゲスト (`guest/gdipedge.c`)。"
 golden = true
@@ -2983,6 +2989,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64procgroups"
+about = "CPU の組と組の CPU の数を尋ねる x64 のゲスト (`guest/x64procgroups.c`、7-Zip)。"
+golden = true
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "largepage"
 about = "大きいページの最小の大きさ (GetLargePageMinimum) のゲスト (`guest/largepage.c`、7-Zip)。"
 golden = true
@@ -3754,6 +3767,10 @@ about = "性能の契約の Direct3D 9 のゲスト (`guest/d3d9loop.c`): frames
 [[guest]]
 name = "d3d11loop"
 about = "性能の契約の Direct3D 11 のゲスト (`guest/d3d11loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
+
+[[guest]]
+name = "d3d8loop"
+about = "性能の契約の Direct3D 8 のゲスト (`guest/d3d8loop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
 name = "ddrawloop"
@@ -6503,6 +6520,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "combomake"
+about = "ダイアログの外で作る ComboBox を問うゲスト (`guest/combomake.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "comboex"
 about = "コモンコントロール版 5.82 の ComboBoxEx32 と ReBar の帯のゲスト (`guest/comboex.c`、7-Zip File Manager)。"
 golden = true
@@ -6715,6 +6738,13 @@ golden = true
 name = "wasapiservice"
 about = "IAudioClient::GetService の時計と音量のゲスト (`guest/wasapiservice.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "recording"
+about = "録音の装置 (waveIn・midiIn) の無い機械のゲスト (`guest/recording.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -7953,6 +7983,14 @@ codepage = 1252
 name = "gdippadd"
 about = "GDI+ の道へ線・ベジエ・多角形・長方形を足す関数を測るゲスト (`guest/gdippadd.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipgrd"
+about = "gdipgrd.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -10985,6 +11023,17 @@ golden = true
 [[guest]]
 name = "x64netservices"
 about = "x64 の ws2_32 の getservby*・getprotoby* のゲスト (`guest/x64netservices.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "wsasocket"
+about = "ws2_32 の WSASocketA・WSASocketW のゲスト (`guest/wsasocket.c`)。"
+golden = true
+
+[[guest]]
+name = "x64wsasocket"
+about = "x64 の ws2_32 の WSASocketA・WSASocketW のゲスト (`guest/x64wsasocket.c`)。"
 golden = true
 machine = "x64"
 
@@ -16914,8 +16963,23 @@ name = "x64power"
 about = "power を x64 で動かすゲスト (`guest/x64power.c`)。"
 golden = true
 exit = 42
-machine = "x64"
 codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "dwmget"
+about = "dwmapi の枠と合成の関数を読むゲスト (`guest/dwmget.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dwmget"
+about = "dwmget を x64 で動かすゲスト (`guest/x64dwmget.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "appask"
@@ -20538,6 +20602,21 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "appmodel"
+about = "AppUserModelID の shell32 の関数のゲスト (`guest/appmodel.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64appmodel"
+about = "guest/appmodel.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "shinfo"
 about = "SHGetFileInfoA の表示する名前と型の名前のゲスト (`guest/shinfo.c`)。"
 golden = true
@@ -21253,6 +21332,13 @@ codepage = 1252
 [[guest]]
 name = "wicencgraybmp"
 about = "WriteSource の灰色の源の索引の BMP"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencdeep"
+about = "WriteSource の不透明度や深い色の形式の源"
 golden = true
 exit = 42
 codepage = 1252

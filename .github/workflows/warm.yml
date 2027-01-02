@@ -57,15 +57,9 @@ jobs:
       - name: 試験を作る
         continue-on-error: true
         run: sake-ci test-build
-      - uses: ./.github/actions/keep
-        continue-on-error: true
-        with:
-          name: test
-          host: true
-
       # Node の試験用の wasm (release)。PR の試験が毎回一から作ると約 5 分かかる (2027-01-02、39 本中 10 本)。test の途中結果は wasm32 を残さないので
       # (全ての PR が戻すことになる)、別の置き場 (target-node/) に作り、Node の試験を選んだ PR だけが戻す。test と同じ run の番号で残す: 戻す側は
-      # 同じ組だけを使う。
+      # 同じ組だけを使う。test の途中結果より先に残す: 後に残すと、新しい test の途中結果だけがある数分の間、戻す側に組が無い。
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: target-node
@@ -83,6 +77,11 @@ jobs:
         with:
           path: target-node
           key: target-node-${{ github.run_id }}
+      - uses: ./.github/actions/keep
+        continue-on-error: true
+        with:
+          name: test
+          host: true
 
   # Windows の照合の道具も、main で残す。毎時の main の run は 2 時間半に一度なので、道具の源の変わる合流の後は、PR の run が毎回作っていた (11 本の
   # うち 10 本、62〜107 秒。2027-01-02)。鍵が同じなら戻すだけで終わる。

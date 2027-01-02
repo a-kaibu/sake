@@ -189,6 +189,7 @@ fn prepare(exe: &[u8], slide: u64, linking: &Linking<'_>, library: objc::library
     let mut definitions = vec![object];
     if let Some(page) = &foundation {
         definitions.extend_from_slice(&page.classes);
+        definitions.extend_from_slice(&page.bare);
     }
     if let Some(page) = &appkit {
         definitions.extend_from_slice(&page.classes);

@@ -23,6 +23,7 @@ pub mod mcimovie;
 mod mcisend;
 pub(crate) mod mciwave;
 pub mod mixer;
+mod record;
 pub mod mmio;
 mod needs;
 pub mod timer;
@@ -200,6 +201,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &mcisend::APIS,
     &mixer::APIS,
     &mmio::APIS,
+    &record::APIS,
     &timer::APIS,
     &waveinfo::APIS,
 ];

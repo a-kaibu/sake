@@ -20,6 +20,14 @@ proptest! {
         prop_assert_eq!(wanted(0xC0ED_0000 | 4), Ok(Wanted::New { nosuid: false, nodev: true }));
     }
 
+    /// `MS_BIND` は `MS_REC` の他の旗を見ず、`MS_REMOUNT` とは別の使い方。
+    #[test]
+    fn binding_ignores_the_other_flags(rest: u32) {
+        let flags = rest & 0x001F_DFDF | 4096;
+        let expected = if flags & 32 != 0 { Err(Declined::Unsupported) } else { Ok(Wanted::Bind { recursive: flags & 16384 != 0 }) };
+        prop_assert_eq!(wanted(flags), expected);
+    }
+
     /// 幾つも書いた `mode` は最後が勝ち、8 進として読む。
     #[test]
     fn the_last_mode_wins(modes in proptest::collection::vec(0..0o10000_u16, 1..4)) {

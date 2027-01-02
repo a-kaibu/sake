@@ -1,6 +1,7 @@
 //! ワールド変換の関数。
 
-use sake_gdiplus_rules::matrix::{Matrix, Order};
+use sake_gdiplus_rules::arithmetic::Arithmetic;
+use sake_gdiplus_rules::matrix::{Change, Matrix, Order};
 use sake_gdiplus_rules::status::Status;
 use sake_vector::real::Real;
 use sake_winapi::args::{EnumNumber, GpGraphics, GpMatrix};
@@ -18,8 +19,14 @@ fn turn(state: &mut State<'_>, graphics: GpGraphics, change: impl FnOnce(&Matrix
 }
 
 /// 逆にできる行列だけを通す。
-fn regular(matrix: Matrix) -> Option<Matrix> {
-    matrix.inverted().map(|_| matrix)
+fn regular(arithmetic: Arithmetic, matrix: Matrix) -> Option<Matrix> {
+    arithmetic.changed(&matrix, Change::Invert).map(|_| matrix)
+}
+
+/// ワールド変換を `change` する。順が 0 でも 1 でもないか、結果が逆にできなければ InvalidParameter で変えない。
+fn changed(state: &mut State<'_>, graphics: GpGraphics, order: EnumNumber, change: impl FnOnce(Order) -> Change) -> Result<Answer, Halt> {
+    let arithmetic = state.arithmetic;
+    turn(state, graphics, |world| Order::of(order.0).and_then(|order| arithmetic.changed(world, change(order))).and_then(|made| regular(arithmetic, made)))
 }
 
 /// `GdipGetWorldTransform(描く先, 行列)`。
@@ -51,7 +58,8 @@ pub fn set_world_transform(mut state: State<'_>, (graphics, matrix): (GpGraphics
         Ok(matrix) => *matrix,
         Err(status) => return Ok(answer(status)),
     };
-    turn(&mut state, graphics, |_| regular(by))
+    let arithmetic = state.arithmetic;
+    turn(&mut state, graphics, |_| regular(arithmetic, by))
 }
 
 /// `GdipMultiplyWorldTransform(描く先, 行列, 順)`。
@@ -67,7 +75,7 @@ pub fn multiply_world_transform(mut state: State<'_>, (graphics, matrix, order):
         Ok(matrix) => *matrix,
         Err(status) => return Ok(answer(status)),
     };
-    turn(&mut state, graphics, |world| Order::of(order.0).and_then(|order| regular(world.multiplied(&by, order))))
+    changed(&mut state, graphics, order, |order| Change::Multiply(by, order))
 }
 
 /// `GdipResetWorldTransform(描く先)`。
@@ -94,7 +102,7 @@ pub fn rotate_world_transform(mut state: State<'_>, (graphics, degrees, order): 
 /// - 拒む: 知らないポインタは `UnknownObject`
 /// - 後: 順が 0 でも 1 でもないか、結果が逆にできなければ InvalidParameter で変えない。他は拡大して Ok @test(sake_gdiplus_core::graphics::calls::tests::the_world_transform_goes_through_matrices)
 pub fn scale_world_transform(mut state: State<'_>, (graphics, x, y, order): (GpGraphics, Real, Real, EnumNumber)) -> Result<Answer, Halt> {
-    turn(&mut state, graphics, |world| Order::of(order.0).and_then(|order| regular(world.scaled(x, y, order))))
+    changed(&mut state, graphics, order, |order| Change::Scale(x, y, order))
 }
 
 /// `GdipTranslateWorldTransform(描く先, x, y, 順)`。
@@ -103,5 +111,6 @@ pub fn scale_world_transform(mut state: State<'_>, (graphics, x, y, order): (GpG
 /// - 拒む: 知らないポインタは `UnknownObject`
 /// - 後: 順が 0 でも 1 でもなければ InvalidParameter、他は移して Ok。移動の量は確かめない @test(sake_gdiplus_core::graphics::calls::tests::the_world_transform_goes_through_matrices)
 pub fn translate_world_transform(mut state: State<'_>, (graphics, x, y, order): (GpGraphics, Real, Real, EnumNumber)) -> Result<Answer, Halt> {
-    turn(&mut state, graphics, |world| Order::of(order.0).map(|order| world.translated(x, y, order)))
+    let arithmetic = state.arithmetic;
+    turn(&mut state, graphics, |world| Order::of(order.0).and_then(|order| arithmetic.changed(world, Change::Translate(x, y, order))))
 }

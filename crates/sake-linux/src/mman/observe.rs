@@ -103,7 +103,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 内容のあるページを含む、最も狭い範囲の段 @test(handlers_run_like_linux)
     pub(crate) fn table_level(&self, at: u64) -> Result<Level, End> {
         for (span, level) in [(1_u64 << 21, Level::Three), (1 << 30, Level::Two), (1 << 39, Level::One)] {
-            let start = super::align_down(at, span);
+            let start = super::place::align_down(at, span);
             if self.space.resident_between(&(start..start.saturating_add(span)))? > 0 {
                 return Ok(level);
             }

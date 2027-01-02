@@ -58,6 +58,25 @@ pub(super) fn store<K: Latching>(objects: &mut Table<K>, guest: &mut Guest<'_>, 
     guest.write(base, &pixels).map_err(|_| refused(D3d8Case::UnwritableOut))
 }
 
+/// `spot` の画素を `act` で書き換える。ホストに置いた画素は、写さずにその場で書き換える。
+///
+/// # 契約
+/// - 拒む: 無い段か、深度の面か、読み書きできないか、`act` が止まれば止まる
+/// - 後: [`load`] して `act` を掛け [`store`] したのと同じ画素と描画の写し @test(tests::changed_pixels_are_the_stored_ones)
+/// - 失敗: 変えうる objects — `act` が途中で止まると、ホストに置いた画素は途中まで書き換わる
+pub(super) fn change<K: Latching, F: FnOnce(&mut [u8]) -> Result<(), Halt>>(objects: &mut Table<K>, guest: &mut Guest<'_>, spot: Spot, act: F) -> Result<(), Halt> {
+    let (found, ..) = latch(objects, spot)?;
+    if let Some(kept) = found.host {
+        if found.shape.pool != POOL_MANAGED {
+            *found.seen = None;
+        }
+        return act(kept);
+    }
+    let mut pixels = load(objects, guest, spot)?;
+    act(&mut pixels)?;
+    store(objects, guest, spot, pixels)
+}
+
 /// 深度の面の画素の置き場。
 enum Deep {
     /// CPU が Lock できない面の置き場。
