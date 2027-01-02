@@ -26,6 +26,8 @@ mod tests;
 
 use sake_geom::Rect;
 
+use self::square::{Square, square};
+
 use crate::edge::{BOTTOM, FLAT, LEFT, MIDDLE, MONO, RIGHT, SOFT, TOP, edge};
 use crate::scrollctl::glyph::{self, Toward};
 
@@ -55,6 +57,8 @@ pub const ADJUSTRECT: u32 = 0x2000;
 pub const FLAT_STATE: u32 = 0x4000;
 /// DFCS_MONO。
 pub const MONO_STATE: u32 = 0x8000;
+/// チェックボックスとラジオボタンの、測った一辺の一番大きいもの。
+const MOST_MARK_SIDE: i32 = 19;
 /// 形の番号の下の 8 ビット。
 const SHAPE: u32 = 0x00FF;
 
@@ -187,10 +191,10 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
         return grip(left, rect);
     }
     if let Kind::Check { third } = kind {
-        return check::frame(flags, third, rect);
+        return mark(Some(third), flags, rect);
     }
     if kind == Kind::Radio {
-        return radio::frame(flags, rect);
+        return mark(None, flags, rect);
     }
     let style = if flags & MONO_STATE != 0 {
         MONO
@@ -217,6 +221,17 @@ pub fn frame(control: Control, rect: [i32; 4]) -> Option<Frame> {
         Kind::Arrow(toward) => arrow(toward, flags, rect)?,
     };
     Some(Frame { fills: face.fills, checker, glyphs, rect: face.rect, done })
+}
+
+/// チェックボックス (`third` は三状態か) かラジオボタン (`None`) を、矩形の中の正方形に描く。
+fn mark(third: Option<bool>, flags: u32, rect: [i32; 4]) -> Option<Frame> {
+    let Square::At { x, y, side } = square(rect, MOST_MARK_SIDE)? else { return Some(Frame::nothing(rect)) };
+    let place = Square::At { x, y, side };
+    let drawn = match third {
+        Some(third) => check::frame(flags, third, place),
+        None => radio::frame(flags, place),
+    };
+    drawn.map(|drawn| Frame { rect, ..drawn })
 }
 
 /// 矢印の三角の塗り。

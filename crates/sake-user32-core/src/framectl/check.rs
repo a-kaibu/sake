@@ -1,7 +1,7 @@
 //! DrawFrameControl のチェックボックス (DFC_BUTTON の DFCS_BUTTONCHECK と DFCS_BUTTON3STATE) が塗るもの (Windows 実機
 //! guest/drawcheck.golden)。短い辺を一辺にした正方形を矩形の中ほどに置く。
 
-use super::square::{Square, square};
+use super::square::Square;
 use super::{CHECKED, FACE, FLAT_STATE, Frame, HILIGHT, INACTIVE, MONO_STATE, PUSHED};
 
 /// COLOR_WINDOW。
@@ -16,9 +16,6 @@ const SHADOW: u8 = 16;
 const DARK: u8 = 21;
 /// COLOR_3DLIGHT。
 const LIGHT: u8 = 22;
-
-/// 測った一辺の一番大きいもの。
-const MOST_SIDE: i32 = 19;
 
 /// 一辺ごとの印: 左端の列、そこの一番上の行、一列の高さ、下がる列の数、上がる列の数 (正方形の左上から。一辺 1 から 19)。
 const MARKS: [[i32; 5]; 19] = [
@@ -61,13 +58,9 @@ fn mark(left: i32, top: i32, side: usize) -> Option<Vec<[i32; 4]>> {
     Some(columns)
 }
 
-/// `rect` に描くチェックボックス。`third` は DFCS_BUTTON3STATE。矩形が空なら何も塗らず FALSE。一辺が測った 19 より長ければ
-/// `None`。
-pub(super) fn frame(flags: u32, third: bool, rect: [i32; 4]) -> Option<Frame> {
-    let (x, y, side) = match square(rect, MOST_SIDE)? {
-        Square::Empty => return Some(Frame::nothing(rect)),
-        Square::At { x, y, side } => (x, y, side),
-    };
+/// 正方形 `place` に描くチェックボックス。`third` は DFCS_BUTTON3STATE。返す矩形は呼び側が入れる。
+pub(super) fn frame(flags: u32, third: bool, place: Square) -> Option<Frame> {
+    let Square::At { x, y, side } = place else { return None };
     let at = usize::try_from(side).ok()?;
     let checked = flags & CHECKED != 0;
     let inactive = flags & INACTIVE != 0;
@@ -105,5 +98,5 @@ pub(super) fn frame(flags: u32, third: bool, rect: [i32; 4]) -> Option<Frame> {
             glyphs.push((column, color));
         }
     }
-    Some(Frame { fills, checker, glyphs, rect, done: true })
+    Some(Frame { fills, checker, glyphs, rect: [0; 4], done: true })
 }

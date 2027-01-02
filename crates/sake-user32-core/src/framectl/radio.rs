@@ -2,11 +2,8 @@
 //! 短い辺を一辺にした正方形を矩形の中ほどに置き、一辺ごとの絵 ([`RADIOS`]) と印 ([`DOTS`]) を塗る。
 
 use super::radios::{DOTS, RADIOS};
-use super::square::{Square, square};
+use super::square::Square;
 use super::{CHECKED, FACE, FLAT_STATE, Frame, HILIGHT, INACTIVE, MONO_STATE, PUSHED};
-
-/// 測った一辺の一番大きいもの。
-const MOST_SIDE: i32 = 19;
 
 /// COLOR_WINDOW。
 const WINDOW: u8 = 5;
@@ -60,12 +57,9 @@ fn row(fills: &mut Vec<([i32; 4], u8)>, origin: [i32; 2], y: i32, letters: &str,
     }
 }
 
-/// `rect` に描くラジオボタン。矩形が空なら何も塗らず FALSE。一辺が測った 19 より長ければ `None`。
-pub(super) fn frame(flags: u32, rect: [i32; 4]) -> Option<Frame> {
-    let (x, y, side) = match square(rect, MOST_SIDE)? {
-        Square::Empty => return Some(Frame::nothing(rect)),
-        Square::At { x, y, side } => (x, y, side),
-    };
+/// 正方形 `place` に描くラジオボタン。返す矩形は呼び側が入れる。
+pub(super) fn frame(flags: u32, place: Square) -> Option<Frame> {
+    let Square::At { x, y, side } = place else { return None };
     let at = usize::try_from(side.saturating_sub(1)).ok()?;
     let (picture, dots) = (RADIOS.get(at)?, DOTS.get(at)?);
     // 絵と印は正方形の左上の一画素左上から (小さい一辺では正方形の外にも塗る)。
@@ -84,5 +78,5 @@ pub(super) fn frame(flags: u32, rect: [i32; 4]) -> Option<Frame> {
             glyphs.push((run(origin, x, y, wide), mark));
         }
     }
-    Some(Frame { fills, checker: None, glyphs, rect, done: true })
+    Some(Frame { fills, checker: None, glyphs, rect: [0; 4], done: true })
 }
