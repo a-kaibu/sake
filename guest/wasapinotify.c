@@ -101,9 +101,10 @@ static void *activate(void *device) {
     return found;
 }
 
-/* 終端の音量はシステムで一つで前の実行の値が残るので、両方のチャンネルを最大にして消音を解く。 */
+/* 終端の音量はシステムで一つで前の実行の値が残るので、全体の値を持つチャンネルを左にしてから両方を最大にし、消音を解く。 */
 static void level_out(void *volume) {
     SLOT(SET_MUTE, volume, VOLUME_SET_MUTE)(volume, 0, NULL);
+    SLOT(SET_CHANNEL, volume, VOLUME_SET_CHANNEL_SCALAR)(volume, 1, 0.5f, NULL);
     SLOT(SET_CHANNEL, volume, VOLUME_SET_CHANNEL_SCALAR)(volume, 0, 1.0f, NULL);
     SLOT(SET_CHANNEL, volume, VOLUME_SET_CHANNEL_SCALAR)(volume, 1, 1.0f, NULL);
 }

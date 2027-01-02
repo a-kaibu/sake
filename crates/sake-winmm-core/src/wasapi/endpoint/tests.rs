@@ -28,6 +28,15 @@ fn steps_are_the_nearest_fiftieths() {
 }
 
 #[test]
+fn equal_channels_keep_the_leader() {
+    let mut volume = Volume::default();
+    assert!(volume.set_channel(1, -1.0) && volume.set_channel(0, -20.0));
+    volume.set_master(LOWEST);
+    volume.set_master(-10.0);
+    assert_eq!(volume.channel(1), Some(-10.0));
+}
+
+#[test]
 fn muting_twice_says_nothing_changed() {
     let mut volume = Volume::default();
     assert_eq!([volume.set_muted(1), volume.set_muted(1), volume.set_muted(2), volume.set_muted(0)], [true, false, true, true]);

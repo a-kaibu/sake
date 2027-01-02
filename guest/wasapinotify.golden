@@ -19,21 +19,21 @@ master=0x00000000 error=0x000004d2
   muted=0x00000000
   master=0x3f000000
   channels=0x00000002
-  volume=0x3ed7645e
+  volume=0x3f000000
   volume=0x3f000000
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3f000000
   channels=0x00000002
-  volume=0x3ed7645e
+  volume=0x3f000000
   volume=0x3f000000
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3f000000
   channels=0x00000002
-  volume=0x3ed7645e
+  volume=0x3f000000
   volume=0x3f000000
   calls-later=0x00000003
 master-same=0x00000000 error=0x000004d2
@@ -44,21 +44,21 @@ no-context=0x00000000 error=0x000004d2
   muted=0x00000000
   master=0x3e88acef
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3e88acef
   notify-own-thread=0x00000000
   context=0x00000000
   muted=0x00000000
   master=0x3e88acef
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3e88acef
   notify-own-thread=0x00000000
   context=0x00000000
   muted=0x00000000
   master=0x3e88acef
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3e88acef
   calls-later=0x00000003
 channel=0x00000000 error=0x000004d2
@@ -67,21 +67,21 @@ channel=0x00000000 error=0x000004d2
   muted=0x00000000
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   calls-later=0x00000003
 channel-same=0x00000000 error=0x000004d2
@@ -90,21 +90,21 @@ channel-same=0x00000000 error=0x000004d2
   muted=0x00000000
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   calls-later=0x00000003
 mute=0x00000000 error=0x000004d2
@@ -113,21 +113,21 @@ mute=0x00000000 error=0x000004d2
   muted=0x00000001
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000001
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000001
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   calls-later=0x00000003
 mute-same=0x00000001 error=0x000004d2
@@ -138,21 +138,21 @@ unmute=0x00000000 error=0x000004d2
   muted=0x00000000
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3f400000
   channels=0x00000002
-  volume=0x3e65daac
+  volume=0x3e88acef
   volume=0x3f400000
   calls-later=0x00000003
 up=0x00000000 error=0x000004d2
@@ -161,21 +161,21 @@ up=0x00000000 error=0x000004d2
   muted=0x00000000
   master=0x3f47ae14
   channels=0x00000002
-  volume=0x3e6f19a5
+  volume=0x3e8e2a97
   volume=0x3f47ae14
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3f47ae14
   channels=0x00000002
-  volume=0x3e6f19a5
+  volume=0x3e8e2a97
   volume=0x3f47ae14
   notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3f47ae14
   channels=0x00000002
-  volume=0x3e6f19a5
+  volume=0x3e8e2a97
   volume=0x3f47ae14
   calls-later=0x00000003
   notify-own-thread=0x00000000
@@ -204,8 +204,7 @@ down-at-bottom=0x00000000 error=0x000004d2
 refused=0x80070057 error=0x000004d2
   calls-later=0x00000000
 from-other=0x00000000 error=0x000004d2
-  notify-own-thread=  calls-on-return=0x00000001
-0x00000000
+  notify-own-thread=0x00000000
   context=0x11223344
   muted=0x00000000
   master=0x3e7fffff

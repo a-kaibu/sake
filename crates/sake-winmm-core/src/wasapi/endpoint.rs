@@ -60,6 +60,8 @@ pub struct Volume {
     decibels: [u32; 2],
     /// SetMute に渡した値 (0 でなければ消音)。
     muted: u32,
+    /// 全体の値を持つチャンネルが右か。大きい方で、差が [`SAME`] 以内になっても前のまま。
+    right_leads: bool,
 }
 
 impl Volume {
@@ -72,20 +74,25 @@ impl Volume {
         usize::try_from(channel).ok().and_then(|channel| self.decibels.get(channel)).map(|bits| f32::from_bits(*bits))
     }
 
-    /// 全体の値を持つチャンネル: 大きい方。差が [`SAME`] 以内なら左。
-    fn leader(self) -> usize {
+    /// 左右の差が開いていれば、大きい方を全体の値を持つチャンネルにする。
+    fn lead(&mut self) {
         let [left, right] = self.decibels.map(f32::from_bits);
-        usize::from(right > left + SAME)
+        if right > left + SAME {
+            self.right_leads = true;
+        } else if left > right + SAME {
+            self.right_leads = false;
+        }
     }
 
-    /// 全体のデシベル ([`Volume::leader`] のチャンネルの値)。
+    /// 全体のデシベル (全体の値を持つチャンネルの値。数でなければ他の値)。
     ///
     /// # 契約
-    /// - 後: 二つの大きい方 (差が [`SAME`] 以内なら左) @test(the_master_keeps_the_balance)
+    /// - 後: 大きい方。差が [`SAME`] 以内なら、前に大きかった方 @test(the_master_keeps_the_balance) @test(equal_channels_keep_the_leader)
     #[must_use]
     pub fn master(self) -> f32 {
         let [left, right] = self.decibels.map(f32::from_bits);
-        if self.leader() == 0 && !left.is_nan() { left } else { right }
+        let (first, second) = if self.right_leads { (right, left) } else { (left, right) };
+        if first.is_nan() { second } else { first }
     }
 
     /// 全体を `decibels` にする。全体の値を持つチャンネルはその値に、他は差を保ってずらし、下限で止める。
@@ -95,10 +102,10 @@ impl Volume {
     /// - 後: 全体は `decibels` @test(the_master_keeps_the_balance)
     pub fn set_master(&mut self, decibels: f32) {
         let decibels = settled(decibels);
-        let (old, leader) = (self.master(), self.leader());
+        let (old, leader) = (self.master(), usize::from(self.right_leads));
         for (channel, bits) in self.decibels.iter_mut().enumerate() {
             let value = f32::from_bits(*bits);
-            let moved = if channel == leader { decibels } else { (value + (decibels - old)).clamp(LOWEST, 0.0) };
+            let moved = if channel == leader { decibels } else { (value + (decibels - old)).min(0.0).max(LOWEST) };
             *bits = moved.to_bits();
         }
     }
@@ -110,6 +117,7 @@ impl Volume {
     pub fn set_channel(&mut self, channel: u32, decibels: f32) -> bool {
         let Some(bits) = usize::try_from(channel).ok().and_then(|channel| self.decibels.get_mut(channel)) else { return false };
         *bits = decibels.to_bits();
+        self.lead();
         true
     }
 
