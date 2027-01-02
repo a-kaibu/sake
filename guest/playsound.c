@@ -46,7 +46,7 @@ static void word32(BYTE *to, DWORD value) {
 }
 
 static void build(void) {
-    static const char head[] = "RIFF....WAVEfmt ................data....";
+    static const char head[] = "RIFF....WAVEfmt ....................data....";
     DWORD i;
     for (i = 0; i < 44; i++) {
         wave[i] = (BYTE)head[i];
@@ -108,7 +108,7 @@ static void playing(const char *label, DWORD flags) {
     CASE(label, PlaySoundA("short.wav", NULL, flags));
     CASE("  nostop-while", PlaySoundA("short.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NOSTOP));
     CASE("  nostop-missing-while", PlaySoundA("none.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NOSTOP | SND_NODEFAULT));
-    Sleep(1200);
+    Sleep(3000);
     CASE("  nostop-after", PlaySoundA("short.wav", NULL, SND_FILENAME | SND_ASYNC | SND_NOSTOP));
     quiet();
 }
@@ -129,6 +129,9 @@ void entry(void) {
     build();
     save("short.wav");
     save("plain");
+    wave[36] = '.';
+    save("nodata.wav");
+    wave[36] = 'd';
     line("devices", waveOutGetNumDevs() != 0);
 
     CASE("stop-idle", PlaySoundA(NULL, NULL, 0));
@@ -143,6 +146,9 @@ void entry(void) {
     files("missing-nodefault-async", "none.wav", SND_FILENAME | SND_NODEFAULT | SND_ASYNC);
     files("missing-default-async", "none.wav", SND_FILENAME | SND_ASYNC);
     files("noflag-missing-nodefault", "none.wav", SND_NODEFAULT);
+    files("missing-default-sync", "none.wav", SND_FILENAME);
+    files("nodata-nodefault", "nodata.wav", SND_FILENAME | SND_NODEFAULT);
+    files("nodata-default", "nodata.wav", SND_FILENAME);
     files("empty-name", "", SND_NODEFAULT);
     files("alias-asterisk", "SystemAsterisk", SND_ALIAS | SND_ASYNC);
     files("alias-asterisk-nodefault", "SystemAsterisk", SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
@@ -160,6 +166,10 @@ void entry(void) {
     quiet();
     files("memory-garbage-nodefault", "garbage", SND_MEMORY | SND_NODEFAULT);
     files("memory-garbage-async", "garbage", SND_MEMORY | SND_ASYNC);
+
+    wave[36] = '.';
+    files("memory-nodata", (const char *)wave, SND_MEMORY);
+    wave[36] = 'd';
 
     CASE("resource-name", PlaySoundA("BELL", self, SND_RESOURCE));
     CASE("resource-number", PlaySoundA((const char *)7, self, SND_RESOURCE));
@@ -193,5 +203,6 @@ void entry(void) {
 
     DeleteFileA("short.wav");
     DeleteFileA("plain");
+    DeleteFileA("nodata.wav");
     ExitProcess(0);
 }
