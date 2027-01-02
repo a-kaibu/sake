@@ -12,7 +12,7 @@ use crate::wave::pcm::{Pcm, WaveFormat};
 /// 4000 Hz の 16 ビット 1 チャンネルで `bytes` バイトの音。
 fn clip(bytes: u32) -> Clip {
     let pcm = Pcm::new(WaveFormat { tag: 1, channels: 1, rate: 4000, avg: 8000, block: 2, bits: 16 }).expect("形式");
-    Clip { pcm, rate: 8000, data: vec![7; bytes as usize], len: bytes }
+    Clip { pcm, rate: 8000, data: vec![7; sake_num::host_len(bytes)], len: bytes }
 }
 
 /// ミリ秒 `millis` の時刻。
@@ -31,8 +31,8 @@ proptest! {
     #[test]
     fn a_chime_ends_after_its_length(half_frames in 0_u32..2000, looping: bool, later in 0_u64..3000) {
         let owner = ThreadId::saved(1, core::num::NonZeroU32::MIN, InstanceId::new(1));
-        let bytes = half_frames * 2;
-        let length = u64::from(bytes) / 8;
+        let bytes = half_frames.saturating_mul(2);
+        let length = u64::from(bytes).div_euclid(8);
         let mut started = Effects::default();
         let chime = Chime::begin(owner, clip(bytes), looping, None, at(0), &mut started);
         let mut effects = Effects::default();

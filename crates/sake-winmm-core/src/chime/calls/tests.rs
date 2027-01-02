@@ -23,7 +23,7 @@ fn run(flags: u32, name: &str, scheme: Option<&str>) -> Option<(Answer, u32)> {
             Wanting::Name { .. } => Told::Name(name.to_owned()),
             Wanting::Resolve(path) => Told::Path(HostPath::new(vec![path.as_str().into()])),
             Wanting::Memory(_) | Wanting::Resource { .. } | Wanting::Read(_) => {
-                reads += 1;
+                reads = reads.saturating_add(1);
                 Told::Bytes(Err(Unread::Missing))
             }
             Wanting::Scheme { .. } => Told::Scheme(scheme.map(str::to_owned)),

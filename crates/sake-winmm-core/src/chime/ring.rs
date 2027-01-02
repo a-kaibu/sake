@@ -28,7 +28,7 @@ impl Chime {
     /// - 後: 音の流れを開いて鳴り始め、映像と音のスレッドを起こす @test(a_chime_ends_after_its_length)
     #[must_use]
     pub fn begin(owner: ThreadId, clip: Clip, looping: bool, ended: Option<ObjectId>, now: Instant, effects: &mut Effects) -> Chime {
-        let mut deck = Deck::new(owner, String::new(), Some(Media { full: String::new(), clip }));
+        let deck = Deck::new(owner, String::new(), Some(Media { full: String::new(), clip }));
         let mut chime = Chime { deck, looping };
         chime.restart(now, effects);
         // 鳴らし始める処理は前の再生を終わらせるので、終わりの資源はその後に付ける。始めた所で終わる音はここで立てる。

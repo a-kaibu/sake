@@ -131,12 +131,12 @@ pub enum Waiting {
 }
 
 /// 成功の答え。待つ呼び出しは最後のエラーを 0 にする。
-fn done(flags: Flags) -> Step<Wanting, Waiting> {
+const fn done(flags: Flags) -> Step<Wanting, Waiting> {
     Step::Done(if flags.nonblocking() { Answer::new(1) } else { Answer::fail(WinError::SUCCESS, 1) })
 }
 
 /// 最後のエラーを変えない失敗。
-fn silently() -> Step<Wanting, Waiting> {
+const fn silently() -> Step<Wanting, Waiting> {
     Step::Done(Answer::new(0))
 }
 
@@ -151,7 +151,7 @@ fn locate<const WIDE: bool>(call: Call) -> Step<Wanting, Waiting> {
     match flags.source() {
         Source::Resource => Step::Ask(Wanting::Resource { module, name, wide: WIDE }, Waiting::Held(call)),
         Source::Memory => Step::Ask(Wanting::Memory(name), Waiting::Held(call)),
-        Source::AliasId => match u32::try_from(name.get()).ok().and_then(alias_of) {
+        Source::AliasId => match alias_of(name.get()) {
             Some(alias) => scheme(call, alias.to_owned()),
             None => Step::Done(Answer::fail(WinError::RESOURCE_NAME_NOT_FOUND, 0)),
         },
@@ -180,7 +180,7 @@ fn extended(name: &str) -> Option<String> {
 }
 
 /// 読めた音を鳴らすか、読めなければ次を探す。
-fn played(call: Call, clip: Clip) -> Step<Wanting, Waiting> {
+const fn played(call: Call, clip: Clip) -> Step<Wanting, Waiting> {
     let wait = !call.flags.nonblocking();
     Step::Ask(Wanting::Play { clip, looping: call.flags.looping(), wait }, Waiting::Played(call))
 }
@@ -221,7 +221,7 @@ fn read(call: Call, search: Search, name: &str, read: Result<Vec<u8>, Unread>) -
 }
 
 /// 始め。
-fn begin(name: Va, module: u32, bits: u32) -> Step<Wanting, Waiting> {
+const fn begin(name: Va, module: u32, bits: u32) -> Step<Wanting, Waiting> {
     let Some(flags) = Flags::read(bits) else { return silently() };
     let call = Call { flags, name, module };
     Step::Ask(Wanting::Busy, Waiting::Busy(call))
