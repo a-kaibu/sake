@@ -51,6 +51,7 @@ pub mod msgfilter;
 pub mod retrieving;
 pub mod setfocus;
 pub mod setforeground;
+pub mod showwindow;
 pub mod getdcex;
 pub mod dialog;
 pub mod dde;

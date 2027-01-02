@@ -8,7 +8,7 @@ use sake_gdiplus_rules::status::Status;
 use sake_ordered::BTreeSet;
 use sake_save::Save;
 use sake_winapi::alloc::{Heap, Heaped};
-use sake_winapi::args::DataLength;
+use sake_winapi::portable::ByteSize;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt, Operation, Step};
@@ -48,7 +48,7 @@ const fn mismatched() -> Halt {
 pub struct Alloc;
 
 impl Operation for Alloc {
-    type Args = (DataLength,);
+    type Args = (ByteSize,);
     type State<'a> = State<'a>;
     type Ask = Heap;
     type Next = Waiting;

@@ -71,6 +71,7 @@ pub mod stockraster;
 pub mod packed;
 pub mod paint;
 pub mod palette;
+pub mod placing;
 pub mod paths;
 pub mod parallelogram;
 pub mod pixels;

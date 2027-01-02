@@ -18,10 +18,12 @@ pub(super) fn bytes(rng: &mut Rng) -> [u8; 15] {
     } else {
         head.extend([0xC4, rng.0.byte() & 0xE0 | 1, rng.0.byte() & 0x80 | rest]);
     }
-    let moves = [0x10, 0x11, 0x28, 0x29, 0x6F, 0x7F, 0x77];
-    let opcode = match rng.below(3) {
+    let moves = [0x10, 0x11, 0x28, 0x29, 0x6E, 0x6F, 0x70, 0x71, 0x72, 0x73, 0x77, 0x7E, 0x7F, 0xD6, 0xD7];
+    let opcode = match rng.below(4) {
         0 => rng.pick(&moves),
         1 => 0x60 + (rng.0.byte() & 0x1F),
+        // 浮動小数点の混ぜ・印・演算。
+        2 => 0x50 | (rng.0.byte() & 0x0F) ^ if rng.below(4) == 0 { 0x40 } else { 0 },
         _ => 0xD0 | (rng.0.byte() & 0x2F),
     };
     head.push(opcode);

@@ -39,6 +39,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let value = match function {
             Function::Spawning(call) => return self.spawning(cpu, call),
             Function::Zone(call) => return self.time_zone(cpu, call),
+            Function::Codec(call) => self.codec(cpu, call, [first, second, third, fourth]),
             Function::Unwind(call) => return self.unwind(cpu, call, [first, second, third]),
             Function::Signal => match self.set_handler(int(first), second) {
                 Err(Stop::Errno(error)) => self.set_errno(error).map(|()| u64::MAX),
