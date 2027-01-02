@@ -796,4 +796,17 @@ XMP を持つアプリの拡張 (名前が `XMP DataXMP`、ゲスト wicstreamgi
 - JFIF の見出しは版 1.01、単位 1、解像度 0x0。後に DQT、SOF0、DHT (直流と交流を成分の順)、SOS。
 - SetResolution は、0 以下を E_INVALIDARG、他を四捨五入して 65535 までにする (0.4 は 0)。書かなければ 0x0。
 - ファイルは 64KiB の区切りごとに、MCU の段がそろった WritePixels の中で流れへ書き、残りは Commit で書く。
-- SetPixelFormat は、8 ビットの灰色と索引の形式と 16 ビットの灰色を 8bppGray、CMYK の形式を 32bppCMYK、他を 24bppBGR にする。
+- SetPixelFormat は、白黒・2・4・8 ビットと 16 ビットの灰色の形式を 8bppGray、CMYK の形式を 32bppCMYK、他 (索引と知らない GUID も) を 24bppBGR にする。
+
+## JPEG のエンコーダー (guest/wicencjpg・wicencjpgsrc・wicencjpgbig)
+
+呼び出しの順の決まりは BMP と PNG と同じで、違うのは次の点。
+
+- SetSize は、辺が 65500 を超えると IMAGESIZEOUTOFRANGE。
+- SetResolution は、単精度にして `f32::EPSILON` に足りない値を E_INVALIDARG にする (PNG と同じ下限)。
+- パレットは受け取るだけで使わない。
+- 大きさを決めずに Commit した絵は、エンコーダーの Commit で何も書かない。
+- 最後のエラーは、最初の行を書いても変えない (PNG は 0 にする)。
+- 流れが書き込みを受け取らなくても WritePixels は S_OK で、行は書いた数に入る。64KiB の区切りを失った後のエンコーダーの Commit は
+  何度でも INTERNALERROR。Commit で書く残りを失っても S_OK。
+- WriteSource は、白黒と灰色の源を 8bppGray へ、色の源を 24bppBGR へ、形式の変換器と同じ画素で読み替える。

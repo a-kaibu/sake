@@ -143,3 +143,13 @@ fn pieces_leave_when_windows_writes_them() {
         assert_eq!((made.as_slice(), sent), (jumps, length), "{width}x{height} {step}");
     }
 }
+
+proptest! {
+    /// 解像度は 0.5 を足して切り捨て、65535 で止める。単精度の ε に足りない値は持たない。
+    #[test]
+    fn density_rounds_half_up(per_inch in prop_oneof![-10.0_f64..100_000.0, 0.0_f64..2.5e-7, any::<f64>()]) {
+        let expected = (per_inch >= f64::from(f32::EPSILON)).then(|| (0..=u16::MAX).rev().find(|&whole| f64::from(whole) - 0.5 <= per_inch).unwrap_or(0));
+        let got = density(per_inch);
+        prop_assert_eq!(got, expected);
+    }
+}
