@@ -17,8 +17,10 @@ pub fn directory(path: &[u8]) -> &[u8] {
 pub fn candidates(pdb: &[u8], beside: &[u8], search: &[u8]) -> Vec<Vec<u8>> {
     let name = pdb.get(directory(pdb).len()..).absent(Absent::PastEnd, &[]);
     let mut found = vec![pdb.to_vec(), name.to_vec(), [beside, name].concat()];
-    for entry in search.split(|&byte| byte == b';').filter(|entry| !entry.is_empty()) {
-        found.push([entry, b"\\", name].concat());
+    for entry in search.split(|&byte| byte == b';') {
+        if !entry.is_empty() {
+            found.push([entry, b"\\", name].concat());
+        }
     }
     found
 }

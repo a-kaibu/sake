@@ -3,8 +3,6 @@
 #[cfg(test)]
 mod tests;
 
-use core::cmp::Reverse;
-
 use sake_num::{Absent, OrAbsent, host_len, len32};
 use sake_winapi::args::Handle;
 use sake_winapi::error::WinError;
@@ -33,8 +31,18 @@ struct Nearest {
 
 /// 位置が `rva` 以下で一番大きいシンボル。同じ位置なら名前の表の先のもの。大きさは次の位置のシンボルまで (最後は 0)。
 fn nearest(exports: &[Export], rva: u32) -> Option<Nearest> {
-    let export = *exports.iter().filter(|export| export.rva <= rva).min_by_key(|export| (Reverse(export.rva), export.index))?;
-    let next = exports.iter().map(|other| other.rva).filter(|&other| other > export.rva).min();
+    let mut found: Option<Export> = None;
+    let mut next = None;
+    for &export in exports {
+        if export.rva > rva {
+            if next.is_none_or(|nearer| export.rva < nearer) {
+                next = Some(export.rva);
+            }
+        } else if found.is_none_or(|best| export.rva > best.rva) {
+            found = Some(export);
+        }
+    }
+    let export = found?;
     let size = next.map(|next| next.wrapping_sub(export.rva)).absent(Absent::NotFound, 0);
     Some(Nearest { export, size })
 }
@@ -180,16 +188,13 @@ fn runtime_function(state: &mut impl Debugging, image: Loaded, rva: u32) -> Resu
     Ok(None)
 }
 
-/// レコードを dbghelp の置き場に写して、その番地を返す。
-fn keep(state: &mut impl Debugging, record: &[u8; 12]) -> Result<u32, Halt> {
-    let at = if let Some(at) = state.sessions().record {
-        at
-    } else {
-        let at = state.memory().take(12, false)?.ok_or(Halt::Refused(ImagehlpCase::NoRoomForRecord.into()))?;
-        state.sessions().record = Some(at);
-        at
-    };
-    guest(state).write(Va::new(at), record)?;
+/// dbghelp の記録の置き場。初めの一度だけ取る。
+fn room(state: &mut impl Debugging) -> Result<u32, Halt> {
+    if let Some(at) = state.sessions().record {
+        return Ok(at);
+    }
+    let at = state.memory().take(12, false)?.ok_or(Halt::Refused(ImagehlpCase::NoRoomForRecord.into()))?;
+    state.sessions().record = Some(at);
     Ok(at)
 }
 
@@ -214,7 +219,11 @@ pub fn sym_function_table_access<D: Debugging>(mut state: D, (process, address):
         return Ok(missing);
     }
     Ok(match runtime_function(&mut state, image, rva)? {
-        Some(record) => Answer::fail(WinError::SUCCESS, keep(&mut state, &record)?),
+        Some(record) => {
+            let at = room(&mut state)?;
+            guest(&mut state).write(Va::new(at), &record)?;
+            Answer::fail(WinError::SUCCESS, at)
+        }
         None => missing,
     })
 }
