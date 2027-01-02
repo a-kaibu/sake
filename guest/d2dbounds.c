@@ -132,6 +132,33 @@ static void pins(const char *name, void *brush, void *screen, int leave, int dra
     release_line("  release", list);
 }
 
+/* 記録の参照を Close の後で放すのがいつかを測る。before は Close の前に面へ描くか。 */
+static void freed(const char *name, void *brush, void *screen, int before) {
+    static const DWORD rect[4] = {ZERO, ZERO, ONE, ONE};
+    void *list = NULL;
+    put(name);
+    put("\r\n");
+    SLOT(CALL1, context, CONTEXT_CREATE_COMMAND_LIST)(context, (DWORD)&list);
+    SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, (DWORD)list);
+    begin(context);
+    SLOT(CALL2, context, TARGET_FILL_RECTANGLE)(context, (DWORD)rect, (DWORD)brush);
+    line("  recorded", end(context));
+    SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, (DWORD)screen);
+    if (before) {
+        begin(context);
+        line("  drawn", end(context));
+        line("  after.drawn", references(list));
+    }
+    line("  close", SLOT(CALL0, list, LIST_CLOSE)(list));
+    line("  closed", references(list));
+    begin(context);
+    line("  begun", references(list));
+    line("  ended", end(context));
+    line("  after.end", references(list));
+    SLOT(CALL1, context, CONTEXT_SET_TARGET)(context, 0);
+    release_line("  release", list);
+}
+
 static void lists(void) {
     static const DWORD properties[6] = {BGRA, PREMULTIPLIED, 0, 0, 1, 0};
     static const DWORD red[4] = {0x3F800000u, ZERO, ZERO, 0x3F800000u};
@@ -143,6 +170,8 @@ static void lists(void) {
     pins("kept", brush, screen, 0, 1);
     pins("null.empty", brush, screen, 1, 0);
     pins("bitmap.empty", brush, screen, 2, 0);
+    freed("freed", brush, screen, 0);
+    freed("drawn.first", brush, screen, 1);
     release_line("screen.release", screen);
     release_line("brush.release", brush);
 }
