@@ -33,3 +33,36 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn a_texel_splits_into_its_block_and_offset(code in prop::sample::select(CODES.to_vec()), at in 0usize..100_000) {
+        let format = Format::of(code).unwrap();
+        let side = format.side();
+        prop_assert_eq!(format.split(at), (at.checked_div(side).unwrap(), at.checked_rem(side).unwrap()));
+    }
+}
+
+/// 青・緑・赤の順の 8 ビットの形式 (R8G8B8・A8R8G8B8・X8R8G8B8)。
+const COLORS: [u32; 3] = [20, 21, 22];
+
+proptest! {
+    #[test]
+    fn colour_bytes_are_read_and_written_in_place(code in prop::sample::select(COLORS.to_vec()), raw in any::<[u8; 4]>(), color in prop::array::uniform4(-1.0f32..2.0)) {
+        let format = Format::of(code).unwrap();
+        let bytes = format.bytes();
+        let held = raw.get(..bytes).unwrap();
+        let [blue, green, red, top] = raw;
+        prop_assert_eq!(format.whole(held, &[]), [red, green, blue, if code == 21 { top } else { 255 }]);
+        // 書く値は、段ごとに 255 を掛けて最も近い整数 (半分は偶数) へ丸めたもの。
+        let rounded = color.map(|value| (value.clamp(0.0, 1.0) * 255.0).round_ties_even() as u8);
+        let [r, g, b, a] = rounded;
+        let mut made = [7u8; 4];
+        format.write(color, made.get_mut(..bytes).unwrap());
+        let expected = [b, g, r, if code == 21 { a } else if bytes == 4 { 0 } else { 7 }];
+        prop_assert_eq!(made, expected);
+        let cleared = format.cleared(u32::from_le_bytes(raw));
+        let all = [blue, green, red, top];
+        prop_assert_eq!(cleared.as_slice(), all.get(..bytes).unwrap());
+    }
+}
