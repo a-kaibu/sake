@@ -200,6 +200,14 @@ impl Queue {
         })
     }
 
+    /// 呼んだスレッドがもう待っていない知らせを取り除く。`waiting` は、スレッドと知らせの番号が今も待っているか。
+    ///
+    /// # 契約
+    /// - 後: 待っている知らせだけが残る @test(sake-linux-core seccomp::notify::tests::notices_move_through_their_states)
+    pub fn retain(&mut self, waiting: impl Fn(u32, u64) -> bool) {
+        self.notices.retain(|notice| waiting(notice.thread, notice.id));
+    }
+
     /// 待ちをやめた知らせを取り除く。
     ///
     /// # 契約

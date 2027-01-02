@@ -592,6 +592,18 @@ end exit 0
 out "status 4991\nstatus 8063\nresult register 55\ntrapped 55\nstatus 0\nstatus 4991\nrefused -5\nstatus 4991\nsuspend -1\nsuspended 0\nstatus 4991\nagain 0\nresumed -5\nstatus 0\nstatus 4991\nsuspend by confined -1\nstatus 0\nwaited 1\nstatus 0\n"
 err ""
 
+case seccomp ["notified"]
+identity 1001 118 3000 2999
+end exit 0
+out "listener 3\nclose on exec 1\nsecond listener -16\nwithout listener 0\nready 0\nnot zero -22\nreceive nowhere -14\nunknown command -22\nsend unknown -2\nsend flags -22\ncontinue with value -22\nsend nowhere -14\nvalid unknown -2\nset flags unknown -22\nset flags 0\nset flags back 0\nread -22\nready 1\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nready 4\nvalid 0\nvalue 1234\nsent 0\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nerror -13\nsent 0\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\ncontinued 1\nsent 0\nreceived 0\nthread 1\nflags 0\ncall 2\narch 1\nargument 22\nadd bad source -9\nadd bad flags -22\nadd number without flag -22\nadd unknown -2\nadd short -22\nadded 1\nread 3\nabc\nadded 1\nreceived 0\nthread 1\nflags 0\ncall 2\narch 1\nargument 22\nplaced 100\nplaced 100\nread 3\ndef\ncloexec 1\nsent 0\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\ninterrupted 1234\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\ngone -2\nsend gone -2\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nrestarted 7\nsent 0\nreceived 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nwaited 1\nstatus 9\nkilled -2\nready 0\nclosed -38\n"
+err ""
+
+case seccomp ["orphaned"]
+identity 1001 118 3000 2999
+end exit 0
+out "received 0\nthread 1\nflags 0\ncall 1\narch 1\nargument 55\nsent 0\nready 16\nreceived -2\n"
+err ""
+
 case memory 0
 identity 1001 1001 24489 24326
 end exit 0

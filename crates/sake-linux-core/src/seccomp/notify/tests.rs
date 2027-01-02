@@ -52,7 +52,9 @@ proptest! {
         // 受け取る前に取り下げた知らせの分は、起こせる数に残る。
         let other = queue.post(thread, DATA);
         prop_assert_ne!(other, id);
-        queue.withdraw(other);
+        queue.retain(|asker, notice| asker == thread && notice == other);
+        prop_assert_eq!(queue.ready(), (true, false));
+        queue.retain(|_, _| false);
         prop_assert_eq!(queue.receive(), Err(Errno::NoEntry));
         prop_assert_eq!(queue.receive(), Ok(Received::Waits));
         if orphaned {

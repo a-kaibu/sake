@@ -34,10 +34,19 @@ impl<M: Machine> Processes<M> {
     /// - 後: 呼び出しの結果に従う、次の一歩 @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
     pub(super) fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
-        // (seccomp の縛りは、呼び出しを始めるときに一度だけ調べる。番号は restart_syscall に置き替える前のもの)
-        if resumed.is_none() && let Some(step) = Self::confined(memories, task, &request)? {
-            return Ok(step);
-        }
+        // (seccomp の縛りは、呼び出しを始めるときに一度だけ調べる。番号は restart_syscall に置き替える前のもの。通知の答えを
+        // 待っていれば、その続き。続けて行うなら、始めて行う呼び出し)
+        let resumed = if let Some(awaiting) = task.own.awaiting {
+            if let Some(step) = self.awaited(memories, task, disk, awaiting, request)? {
+                return Ok(step);
+            }
+            None
+        } else {
+            if resumed.is_none() && let Some(step) = self.confined(memories, task, disk, &request)? {
+                return Ok(step);
+            }
+            resumed
+        };
         // (追われて中断した時間の待ちは、restart_syscall で元の呼び出しを続ける)
         let (request, resumed) = match (request.number, task.own.resumable) {
             (number, Some((original, waits))) if number == M::RESTART_CALL => (original, Some(waits)),
@@ -72,7 +81,7 @@ impl<M: Machine> Processes<M> {
         self.recount(task);
         let user = task.own.user();
         let outcome = match M::own_call(&mut task.placed.cpu, &mut memory, &request) {
-            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, others, sole }.call(&request)?,
+            Ok(None) => Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed, space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole }.call(&request)?,
             Ok(Some(value)) => calls::Outcome::Answer(value),
             Err(failure) => calls::settle(request.number, Err(failure))?,
         };
@@ -139,8 +148,12 @@ impl<M: Machine> Processes<M> {
                 Ok(value) => return Self::answer(memories, task, value),
                 Err(case) => End::Unsupported(Unsupported::Use { call: request.number, case }),
             },
+            calls::Outcome::Inject(injecting) => {
+                let value = self.inject(disk, injecting)?;
+                return Self::answer(memories, task, value);
+            }
             calls::Outcome::Confine(confining) => {
-                let value = self.confine(task, confining);
+                let value = self.confine(task, disk, confining)?;
                 return Self::answer(memories, task, value);
             }
             calls::Outcome::Trace(asked) => match self.ptrace(memories, task, asked, &disk.users)? {
@@ -167,7 +180,7 @@ impl<M: Machine> Processes<M> {
             calls::Outcome::Block(waits) => {
                 let Some(restarts) = task.signals.interrupting(&task.process.handlers) else { return Ok(Step::Block(Pending { request, waits })) };
                 let memory = memories.of(task.placed.process)?;
-                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, others, sole }.interrupted(&request)?;
+                let otherwise = Service { abi: M::ABI, memory, host, input, disk, number: task.thread, thread: &mut task.own, process: &mut task.process, signals: &mut task.signals, resumed: Some(waits), space: task.placed.process, futexes: &mut self.futexes, ipc: &mut self.ipc, pages: &mut self.pages, notify: &mut self.notify, rings: &mut self.rings, listeners: &mut self.listeners, others, sole }.interrupted(&request)?;
                 if task.own.trace.is_some() && otherwise == Interruption::Sleeping {
                     task.own.resumable = Some((request, waits));
                 }
