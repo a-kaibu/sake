@@ -19735,3 +19735,10 @@ about = "DirectWrite: 書体と実体の、符号位置の範囲・キャレッ�
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "dwhdcb"
+about = "DirectWrite: 太さと斜体を変えて DC に選んだ書体の CreateFontFaceFromHdc (`guest/dwhdcb.c`)。"
+golden = true
+exit = 42
+codepage = 1252
