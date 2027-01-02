@@ -4,6 +4,7 @@ pub mod audio;
 pub mod beat;
 pub mod calls;
 pub mod convert;
+pub mod endpoint;
 pub mod format;
 pub mod objects;
 pub mod request;
