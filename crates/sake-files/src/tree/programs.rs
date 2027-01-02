@@ -27,14 +27,12 @@ const MODULES_PLACE: i64 = 10;
 const VERSION_PLACE: i64 = 11;
 const PARTITIONS_PLACE: i64 = 12;
 const FILESYSTEMS_PLACE: i64 = 13;
-/// `vmstat` と `sysvipc` の位置。
+/// `vmstat`・`sysvipc`・`locks` の位置。
 const PAGING_PLACE: i64 = 14;
 const LISTINGS_PLACE: i64 = 15;
-/// `locks` の位置。
 const LOCKS_PLACE: i64 = 16;
-/// `/proc` の列挙の中の、`self` の位置 (Linux の FIRST_PROCESS_ENTRY)。
+/// `/proc` の列挙の中の、`self` と `thread-self` の位置 (Linux の FIRST_PROCESS_ENTRY とその次)。
 const SELF_PLACE: i64 = 256;
-/// `thread-self` の位置。
 const THREAD_SELF_PLACE: i64 = 257;
 /// 番号 0 のプロセスの位置 (Linux の TGID_OFFSET)。
 const PROCESS_PLACE: i64 = 258;

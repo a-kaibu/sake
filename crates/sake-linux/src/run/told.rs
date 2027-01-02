@@ -1,5 +1,7 @@
 //! `/proc` の内容を作る。
 
+mod locklist;
+
 use sake_linux_core::inotify;
 use sake_mem::guest::len64;
 use sake_files::{SocketLink, Fixed, IdFile, Ipc, Told, Transport};
@@ -12,7 +14,7 @@ use sake_files::store::Store;
 use sake_linux_core::{netlink, limits, net, cmdline, cpuinfo, volume};
 use crate::calls::{self, ToldRead};
 use crate::disk::Disk;
-use super::{init, locklist};
+use super::init;
 use sake_linux_core::system::{self, Counted};
 use sake_linux_core::stat::{Activity, Life};
 use sake_linux_core::status::self;

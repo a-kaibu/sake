@@ -4,7 +4,7 @@ use sake_files::store::Store;
 use sake_files::{Extent, Lock, LockKind};
 use sake_linux_core::locks::listed;
 
-use super::broken;
+use super::super::broken;
 use crate::calls;
 use crate::calls::stat::shown_inode;
 use crate::disk::Disk;
