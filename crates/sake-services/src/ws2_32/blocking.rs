@@ -10,6 +10,7 @@ use sake::win::step::{Arrived, Carried, Carry, Keep};
 use sake_net_core::sockets::blocking::{Blocking, SocketAsk};
 use sake_net_core::sockets::connect::{Accept, Connect};
 use sake_net_core::sockets::datagram::{RecvFrom, SendTo};
+use sake_net_core::sockets::events::{EnumNetworkEvents, EventSelect};
 use sake_net_core::sockets::select::Select;
 use sake_net_core::sockets::stream::{Recv, Send};
 use sake_save::Save;
@@ -19,7 +20,9 @@ use crate::ws2_32::sockets::lent;
 use crate::ws2_32::{Ws2_32, waits};
 
 /// 待つ関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 9] = [
+    api!(Ws2_32, "WSAEnumNetworkEvents", step(blocking) EnumNetworkEvents),
+    api!(Ws2_32, "WSAEventSelect", step(blocking) EventSelect),
     api!(Ws2_32, "accept", step(blocking) Accept),
     api!(Ws2_32, "connect", step(blocking) Connect),
     api!(Ws2_32, "recv", step(blocking) Recv),
@@ -31,7 +34,7 @@ pub static APIS: [Api; 7] = [
 
 /// 待つ関数が借りる状態。
 fn blocking<'a>(ctx: &'a mut Ctx<'_, '_, Ws2_32>) -> Blocking<'a> {
-    let now = ctx.now().nanos();
+    let now = ctx.env().started().0.nanos();
     let (winsock, _, guest) = lent(ctx);
     Blocking { winsock, guest, now }
 }
