@@ -14,18 +14,16 @@ use crate::disk::Disk;
 use sake_linux_core::system::Passed;
 use crate::groups;
 use sake_linux_core::affinity;
-use sake_linux_core::priority::{self, Niceness, Which};
-use sake_linux_core::ioprio::{self, IoPriority};
+use sake_linux_core::{ioprio::{self, IoPriority}, priority::{self, Niceness, Which}};
 use crate::end::{End, Unsupported, state};
 use crate::input::Input;
 use crate::machine::Machine;
 use crate::mman::Waits;
 use crate::errno::Errno;
-use super::confined::Admitted;
 use super::options::{Options, clocks, Memories, Step};
 use crate::run::table::{Pending, Task};
 use super::scheduling::{Asked, Setting};
-use super::{Processes, failure, broken};
+use super::{Processes, confined::Admitted, failure, broken};
 
 impl<M: Machine> Processes<M> {
     /// `task` のシステムコール `request` を処理する。`resumed` は、待っていた呼び出しを続けるときの、待った理由。
@@ -36,7 +34,7 @@ impl<M: Machine> Processes<M> {
     /// - 失敗: 変えうる self, task, host, input, disk — 途中まで処理して止まる (実行は終わる)
     pub(super) fn call<H: Clock + Console + Control, I: Input, S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, task: &mut Task<M::Cpu>, host: &mut H, input: &mut I, disk: &mut Disk<S>, (options, request, resumed): (Options, Request, Option<Waits>)) -> Result<Step, End> {
         let resumed = match self.admitted(memories, task, disk, (request, resumed))? {
-            Admitted::Goes(resumed) => resumed,
+            Admitted::Goes(goes) => goes,
             Admitted::Stops(step) => return Ok(step),
         };
         // (追われて中断した時間の待ちは、restart_syscall で元の呼び出しを続ける)
