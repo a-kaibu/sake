@@ -12,33 +12,15 @@ fn move_points(mut state: State<'_>, (handle, points, count): (GpMatrix, Va, Dat
     if points.get() == 0 || count <= 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    if matrix.is_identity() {
-        return Ok(answer(Status::Ok));
-    }
-    let mut at = points;
-    for _ in 0..count {
-        let x = words::<1>(&mut state.guest, at)?;
-        let y = words::<1>(&mut state.guest, at.wrapping_add(4))?;
-        let Point { x, y } = transform(&matrix, Point { x: Real::from_bits(x[0]), y: Real::from_bits(y[0]) });
-        state.guest.write(at, &x.bits().to_le_bytes())?;
-        state.guest.write(at.wrapping_add(4), &y.bits().to_le_bytes())?;
-        at = at.wrapping_add(8);
+    if !matrix.is_identity() {
+        crate::points::reals(&mut state.guest, points, count, |point| transform(&matrix, point))?;
     }
     Ok(answer(Status::Ok))
 }
 
 /// INT の点の並びの変換 `transform` を、`points` の `count` 個の点へ当てる。GDI+ は全ての点を REAL の写しに読んでから変換し、丸めて書き戻す。
 fn move_whole_points(mut state: State<'_>, (handle, points, count): (GpMatrix, Va, usize), transform: fn(&Matrix, Point) -> Point) -> Result<Answer, Halt> {
-    if count > MOST_POINTS {
-        return Err(Halt::Refused(GdiplusCase::ManyPoints.into()));
-    }
-    let mut copy = Vec::new();
-    let mut at = points;
-    for _ in 0..count {
-        let [x, y] = words::<2>(&mut state.guest, at)?;
-        copy.push(Point { x: whole(x), y: whole(y) });
-        at = at.wrapping_add(8);
-    }
+    let copy = crate::points::read_wholes(&mut state.guest, points, count)?;
     let matrix = match held(state.matrices, handle.0)? {
         Ok(matrix) => *matrix,
         Err(status) => return Ok(answer(status)),
@@ -46,13 +28,7 @@ fn move_whole_points(mut state: State<'_>, (handle, points, count): (GpMatrix, V
     if count == 0 {
         return Ok(answer(Status::InvalidParameter));
     }
-    let mut at = points;
-    for point in &copy {
-        let Point { x, y } = transform(&matrix, *point);
-        state.guest.write(at, &x.to_int().to_le_bytes())?;
-        state.guest.write(at.wrapping_add(4), &y.to_int().to_le_bytes())?;
-        at = at.wrapping_add(8);
-    }
+    crate::points::write_wholes(&mut state.guest, points, &copy, |point| transform(&matrix, point))?;
     Ok(answer(Status::Ok))
 }
 
