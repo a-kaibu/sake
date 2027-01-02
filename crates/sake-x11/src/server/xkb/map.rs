@@ -3,7 +3,6 @@
 use super::*;
 use crate::keyboard::xkb::{self, ACTIONS, BEHAVIORS, EXPLICIT, MAX_KEY, MIN_KEY, MODIFIER_MAP, TYPE_COUNT, VIRTUAL_MODIFIERS, VIRTUAL_MODIFIER_MAP};
 use crate::wire::Writer;
-use sake_num::{Absent, OrAbsent as _};
 
 const TYPES: u16 = 1;
 const SYMS: u16 = 2;
@@ -131,35 +130,74 @@ impl Server {
 }
 
 /// キーごとの表のうち、範囲にある行。
-fn within<T: Copy>(table: &'static [(u8, T)], run: Run) -> impl Iterator<Item = (u8, T)> {
-    table.iter().copied().filter(move |&(code, _)| run.holds(code))
+fn within<T: Copy>(table: &[(u8, T)], run: Run) -> Vec<(u8, T)> {
+    let mut found = Vec::new();
+    for &(code, held) in table {
+        if run.holds(code) {
+            found.push((code, held));
+        }
+    }
+    found
+}
+
+/// 範囲にあるキーと記号と動作の数。
+fn totals(syms: Run, acts: Run) -> (usize, usize) {
+    let (mut sym_count, mut act_count) = (0_usize, 0_usize);
+    for code in syms.codes() {
+        if let Some(keys) = xkb::key_symbols(code) {
+            sym_count = sym_count.saturating_add(keys.syms.len());
+        }
+    }
+    for (_, chosen) in within(&ACTIONS, acts) {
+        act_count = act_count.saturating_add(chosen.len());
+    }
+    (sym_count, act_count)
+}
+
+/// 範囲にあるキーの振る舞い。
+fn behaved(run: Run) -> Vec<[u8; 3]> {
+    let mut found = Vec::new();
+    for &[code, kind, data] in &BEHAVIORS {
+        if run.holds(code) {
+            found.push([code, kind, data]);
+        }
+    }
+    found
+}
+
+/// 範囲にあるキーの (番号, 値) の並び。
+fn pairs(table: &[(u8, u8)], run: Run) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for (code, held) in within(table, run) {
+        bytes.push(code);
+        bytes.push(held);
+    }
+    bytes
 }
 
 /// 32 バイトより後の欄と、部分の中身。
 fn written(out: Writer, asked: &Asked) -> Writer {
     let [syms, acts, behaviors, explicit, modmap, vmodmap] = asked.keyed;
-    let total_syms: usize = syms.codes().filter_map(xkb::key_symbols).map(|keys| keys.syms.len()).fold(0, usize::saturating_add);
-    let total_acts: usize = within(&ACTIONS, acts).map(|(_, acts)| acts.len()).fold(0, usize::saturating_add);
-    let behaved = BEHAVIORS.iter().filter(|&&[code, ..]| behaviors.holds(code)).count();
+    let (total_syms, total_acts) = totals(syms, acts);
+    let behaved = behaved(behaviors);
     let count = |number: usize| -> u8 { sake_num::Clamped::clamped(number) };
     let mut out = out.u16(0).u8(MIN_KEY).u8(MAX_KEY).u16(asked.present).u8(asked.types.first).u8(asked.types.count).u8(TYPE_COUNT);
     out = out.u8(syms.first).u16(sake_num::Clamped::clamped(total_syms)).u8(syms.count);
     out = out.u8(acts.first).u16(sake_num::Clamped::clamped(total_acts)).u8(acts.count);
-    out = out.u8(behaviors.first).u8(behaviors.count).u8(count(behaved));
-    out = out.u8(explicit.first).u8(explicit.count).u8(count(within(&EXPLICIT, explicit).count()));
-    out = out.u8(modmap.first).u8(modmap.count).u8(count(within(&MODIFIER_MAP, modmap).count()));
-    out = out.u8(vmodmap.first).u8(vmodmap.count).u8(count(within(&VIRTUAL_MODIFIER_MAP, vmodmap).count()));
+    out = out.u8(behaviors.first).u8(behaviors.count).u8(count(behaved.len()));
+    out = out.u8(explicit.first).u8(explicit.count).u8(count(within(&EXPLICIT, explicit).len()));
+    out = out.u8(modmap.first).u8(modmap.count).u8(count(within(&MODIFIER_MAP, modmap).len()));
+    out = out.u8(vmodmap.first).u8(vmodmap.count).u8(count(within(&VIRTUAL_MODIFIER_MAP, vmodmap).len()));
     // 仮の修飾の旗の欄と、仮の修飾を持つキーの表の値は、Xorg が相手のバイトの順に直さない。
     out = out.u8(0).raw(&asked.virtual_mods.to_le_bytes());
     let out = types(out, asked.types);
     let out = symbols(out, syms);
     let mut out = actions(out, acts);
-    for &[code, kind, data] in BEHAVIORS.iter().filter(|&&[code, ..]| behaviors.holds(code)) {
+    for [code, kind, data] in behaved {
         out = out.u8(code).u8(kind).u8(data).u8(0);
     }
-    let chosen: Vec<u8> = (0..16_u32).zip(VIRTUAL_MODIFIERS).filter(|&(number, _)| asked.virtual_mods & 1_u16.wrapping_shl(number) != 0).map(|(_, real)| real).collect();
+    let chosen = virtual_mods(asked.virtual_mods);
     let out = out.padded(&chosen);
-    let pairs = |table: &'static [(u8, u8)], run: Run| within(table, run).flat_map(|(code, held)| [code, held]).collect::<Vec<u8>>();
     let mut out = out.padded(&pairs(&EXPLICIT, explicit)).padded(&pairs(&MODIFIER_MAP, modmap));
     for (code, held) in within(&VIRTUAL_MODIFIER_MAP, vmodmap) {
         out = out.u8(code).u8(0).raw(&held.to_le_bytes());
@@ -167,8 +205,22 @@ fn written(out: Writer, asked: &Asked) -> Writer {
     out
 }
 
+/// `asked` の旗の仮の修飾の、実の修飾。
+fn virtual_mods(asked: u16) -> Vec<u8> {
+    let mut found = Vec::new();
+    let mut flag = 1_u16;
+    for real in VIRTUAL_MODIFIERS {
+        if asked & flag != 0 {
+            found.push(real);
+        }
+        flag = flag.wrapping_shl(1);
+    }
+    found
+}
+
 fn types(mut out: Writer, run: Run) -> Writer {
-    for named in run.codes().filter_map(xkb::key_type) {
+    for index in run.codes() {
+        let Some(named) = xkb::key_type(index) else { continue };
         out = out.u8(named.mods.mask).u8(named.mods.real).u16(named.mods.virtual_mods).u8(named.levels);
         out = out.u8(sake_num::Clamped::clamped(named.entries.len())).u8(u8::from(named.preserve.is_some())).u8(0);
         for entry in named.entries {
@@ -182,7 +234,8 @@ fn types(mut out: Writer, run: Run) -> Writer {
 }
 
 fn symbols(mut out: Writer, run: Run) -> Writer {
-    for keys in run.codes().filter_map(xkb::key_symbols) {
+    for code in run.codes() {
+        let Some(keys) = xkb::key_symbols(code) else { continue };
         for named in keys.types {
             out = out.u8(named);
         }
@@ -199,7 +252,14 @@ fn actions(out: Writer, run: Run) -> Writer {
     if run.count == 0 {
         return out;
     }
-    let counts: Vec<u8> = run.codes().map(|code| within(&ACTIONS, Run { first: code, count: 1 }).map(|(_, acts)| sake_num::Clamped::clamped(acts.len())).next().absent(Absent::NotFound, 0)).collect();
+    let mut counts = Vec::new();
+    for code in run.codes() {
+        let mut count = 0;
+        for (_, chosen) in within(&ACTIONS, Run { first: code, count: 1 }) {
+            count = sake_num::Clamped::clamped(chosen.len());
+        }
+        counts.push(count);
+    }
     let mut out = out.padded(&counts);
     for (_, acts) in within(&ACTIONS, run) {
         for act in acts {

@@ -20,7 +20,7 @@ impl Server {
             return Err(Fail::Error(Code::Value, value(5, u32::from(total))));
         }
         let chosen: Vec<&Interpret> = INTERPRETS.iter().skip(usize::from(first)).take(usize::from(count)).collect();
-        let named: Vec<&Mods> = (0..4_u8).zip(&GROUP_COMPAT).filter(|&(number, _)| groups & 1_u8.wrapping_shl(u32::from(number)) != 0).map(|(_, mods)| mods).collect();
+        let named: Vec<&Mods> = selected(&GROUP_COMPAT, u32::from(groups));
         self.reply(client, device, |out| {
             let mut out = out.u8(groups).u8(0).u16(first).u16(count).u16(total).zeros(16);
             for interpret in chosen {
@@ -37,7 +37,7 @@ impl Server {
         let which = fields.u32()?;
         fields.done()?;
         let device = keyboard(spec)?;
-        let chosen: Vec<&Indicator> = (0..32_u32).zip(&INDICATORS).filter(|&(number, _)| which & 1_u32.wrapping_shl(number) != 0).map(|(_, map)| map).collect();
+        let chosen: Vec<&Indicator> = selected(&INDICATORS, which);
         self.reply(client, device, |out| {
             let count: u8 = sake_num::Clamped::clamped(chosen.len());
             let out = out.u32(which).u32(REAL_INDICATORS).u8(count).zeros(15);
@@ -67,6 +67,19 @@ impl Server {
         self.reply(client, device, controls);
         Ok(())
     }
+}
+
+/// `which` の旗が立つ番号の行。
+fn selected<T>(table: &[T], which: u32) -> Vec<&T> {
+    let mut found = Vec::new();
+    let mut flag = 1_u32;
+    for row in table {
+        if which & flag != 0 {
+            found.push(row);
+        }
+        flag = flag.wrapping_shl(1);
+    }
+    found
 }
 
 fn controls(out: Writer) -> Writer {

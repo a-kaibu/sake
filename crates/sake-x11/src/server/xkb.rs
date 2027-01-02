@@ -48,8 +48,8 @@ const fn matching(reason: u32, affect: u32, chosen: u32) -> Result<(), Fail> {
 /// キーボードを指す装置の指定から、装置の番号。
 fn keyboard(spec: u16) -> Result<u8, Fail> {
     let chosen = if spec == CORE_KEYBOARD || spec == DEFAULT_DEVICE { u16::from(MASTER_KEYBOARD) } else { spec };
-    if let Some(&device) = KEYBOARDS.iter().find(|&&known| known == chosen) {
-        let [low, _] = device.to_le_bytes();
+    if KEYBOARDS.contains(&chosen) {
+        let [low, _] = chosen.to_le_bytes();
         return Ok(low);
     }
     // 装置はあるがキーボードでなければ `BadKeyboard`、装置が無ければ XInput の `BadDevice`。
