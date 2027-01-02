@@ -145,6 +145,11 @@ void entry(void) {
     put("\r\n");
     sizes(FALSE);
     sizes(TRUE);
+    ask("w91", 91, TRUE);
+    ask("w92", 92, TRUE);
+    ask("w95", 95, TRUE);
+    ask("w96", 96, TRUE);
+    ask("w200", 200, TRUE);
     queries("s0", 0);
     queries("s1", 1);
     queries("s65", 65);
