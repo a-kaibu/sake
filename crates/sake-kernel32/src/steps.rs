@@ -13,7 +13,6 @@ pub(crate) const HOOKS: Hooks = Hooks {
         read,
         overlapped: sake::win::kernel32::overlapped::settled,
         delivered: crate::apc::returned,
-        copied: crate::copyex::returned,
     }),
     ..Hooks::NONE
 };

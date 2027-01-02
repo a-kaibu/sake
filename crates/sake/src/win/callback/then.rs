@@ -25,8 +25,6 @@ pub enum Then {
     Service,
     /// 積まれた手続き (APC) の続き (次の手続きか、呼び終えた後の答え)。
     Apcs(crate::win::kernel32::apc::Delivered),
-    /// CopyFileEx の進みの手続きの戻り ([`crate::win::kernel32::copyex`])。
-    CopyProgress(Box<crate::win::kernel32::copyex::Job>),
     /// DLL の初期化の関数と TLS の関数 ([`Windows::notices`]) の、`next` 番目からを呼ぶ。
     Notify {
         /// 関数に渡す理由。
@@ -63,7 +61,6 @@ impl Then {
             | Then::LeafSingle(_)
             | Then::Service
             | Then::Apcs(_)
-            | Then::CopyProgress(_)
             | Then::Notify { .. }
             | Then::Fls { .. } => false,
         }

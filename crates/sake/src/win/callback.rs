@@ -243,7 +243,6 @@ impl Windows {
             | Then::StepSingle(_)
             | Then::Service
             | Then::Apcs(_)
-            | Then::CopyProgress(_)
             | Then::Notify { .. } => Err(state("x64 の手続きの 32 ビットに収まらない答え")),
         }
     }
@@ -255,7 +254,6 @@ impl Windows {
         match then {
             Then::Result => Ok(Reply::Return(result)),
             Then::Apcs(delivered) => (self.kernel32_steps()?.delivered)(&mut Ctx::new(self, env, at), delivered),
-            Then::CopyProgress(job) => (self.kernel32_steps()?.copied)(&mut Ctx::new(self, env, at), *job, result),
             Then::Value(value) => Ok(Reply::Return(value)),
             Then::Calls(calls) => calls.returned(&mut Ctx::<kernel32::Kernel32>::new(self, env, at), result),
             Then::Methods(methods) => methods.next(&mut Ctx::<kernel32::Kernel32>::new(self, env, at)),
