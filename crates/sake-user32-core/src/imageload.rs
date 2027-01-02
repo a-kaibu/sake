@@ -62,6 +62,14 @@ pub enum Next {
     Bitmap(bitmapload::Next),
 }
 
+/// LoadImage の借りる状態。
+pub struct Imaging<'a> {
+    /// アイコンとカーソルの読み込みの状態。
+    pub loading: Loading<'a>,
+    /// 呼び出したプロセスが x64 か。
+    pub long_mode: bool,
+}
+
 /// LoadImageA・LoadImageW。
 pub struct LoadImage<const WIDE: bool>;
 
@@ -78,30 +86,30 @@ fn wrap<A: Ask, N>(step: Step<A, N>, ask: fn(A) -> ImageAsk, next: fn(N) -> Next
 
 impl<const WIDE: bool> Operation for LoadImage<WIDE> {
     type Args = (Hinstance, Va, ValueType, Extent, Extent, Flags);
-    type State<'a> = Loading<'a>;
+    type State<'a> = Imaging<'a>;
     type Ask = ImageAsk;
     type Next = Next;
 
-    fn start(view: Loading<'_>, args: Self::Args) -> Walk {
+    fn start(view: Imaging<'_>, args: Self::Args) -> Walk {
         let (module, name, kind, cx, cy, flags) = args;
         if kind.0 != IMAGE_BITMAP || module.0 == 0 || flags.0 & LR_LOADFROMFILE != 0 {
-            return Ok(wrap(Load::<Images<WIDE>>::start(view, args)?, ImageAsk::Resource, Next::Resource));
+            return Ok(wrap(Load::<Images<WIDE>>::start(view.loading, args)?, ImageAsk::Resource, Next::Resource));
         }
         if flags.0 & !(LR_LOADTRANSPARENT | LR_LOADMAP3DCOLORS) != 0 {
             return Err(Halt::Refused(Case::from(User32Case::ModuleImageWithResources)));
         }
-        let wish = Wish { flags: flags.0, width: cx.0.cast_unsigned(), height: cy.0.cast_unsigned() };
+        let wish = Wish { flags: flags.0, width: cx.0.cast_unsigned(), height: cy.0.cast_unsigned(), long_mode: view.long_mode };
         Ok(Step::Ask(ImageAsk::Resource(ResourceAsk::Directory { module: module.0 }), Next::Directory { module: module.0, name: name.get(), wish }))
     }
 
-    fn resume(mut view: Loading<'_>, next: Next, reply: ImageReply) -> Walk {
+    fn resume(mut view: Imaging<'_>, next: Next, reply: ImageReply) -> Walk {
         match (next, reply) {
-            (Next::Resource(then), ImageReply::Resource(found)) => Ok(wrap(Load::<Images<WIDE>>::resume(view, then, found)?, ImageAsk::Resource, Next::Resource)),
+            (Next::Resource(then), ImageReply::Resource(found)) => Ok(wrap(Load::<Images<WIDE>>::resume(view.loading, then, found)?, ImageAsk::Resource, Next::Resource)),
             (Next::Directory { .. }, ImageReply::Resource(ResourceReply::Present(false))) => Ok(Step::Done(Answer::fail(WinError::RESOURCE_DATA_NOT_FOUND, 0))),
             (Next::Directory { module, name, wish }, ImageReply::Resource(ResourceReply::Present(true))) => {
-                Ok(wrap(bitmapload::find::<WIDE>(view.guest.reborrow(), Hinstance(module), Va::new(name), wish)?, ImageAsk::Bitmap, Next::Bitmap))
+                Ok(wrap(bitmapload::find::<WIDE>(view.loading.guest.reborrow(), Hinstance(module), Va::new(name), wish)?, ImageAsk::Bitmap, Next::Bitmap))
             }
-            (Next::Bitmap(then), ImageReply::Bitmap(found)) => Ok(wrap(bitmapload::answered(view.guest.reborrow(), then, found)?, ImageAsk::Bitmap, Next::Bitmap)),
+            (Next::Bitmap(then), ImageReply::Bitmap(found)) => Ok(wrap(bitmapload::answered(view.loading.guest.reborrow(), then, found)?, ImageAsk::Bitmap, Next::Bitmap)),
             (Next::Directory { .. }, ImageReply::Resource(ResourceReply::Bytes(_)) | ImageReply::Bitmap(_)) | (Next::Resource(_), ImageReply::Bitmap(_)) | (Next::Bitmap(_), ImageReply::Resource(_)) => Err(Halt::Broken(Broken::State("LoadImage の頼みと答えが合わない"))),
         }
     }

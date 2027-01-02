@@ -6,7 +6,7 @@ use sake_save::Save;
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest as Caller, Keep};
 use core::fmt::Debug;
-use sake_user32_core::imageload::{ImageAsk, ImageReply, LoadImage};
+use sake_user32_core::imageload::{ImageAsk, ImageReply, Imaging, LoadImage};
 use crate::cases::User32Case;
 use sake_winapi::encoding::Encoding;
 use sake::win::ctx::Ctx;
@@ -21,8 +21,8 @@ use sake::pe::Key;
 
 /// 資源の関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "LoadImageA", step(crate::icons::loading) LoadImage<false>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
-    row!(User32, "LoadImageW", step(crate::icons::loading) LoadImage<true>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
+    row!(User32, "LoadImageA", step(imaging) LoadImage<false>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
+    row!(User32, "LoadImageW", step(imaging) LoadImage<true>, crate::frame::FirstUse::UNMEASURED, loads Unmeasured),
     row!(User32, "LoadStringA", step(strings) LoadString<false>, crate::frame::FirstUse::BOTH),
     row!(User32, "LoadStringW", step(strings) LoadString<true>, crate::frame::FirstUse::WideString),
 ];
@@ -33,6 +33,12 @@ const RT_STRING: u16 = 6;
 const BLOCK: u32 = 16;
 /// 文字列の表の塊として読む大きさの上限 (16 個の、長さ 65535 の文字列)。
 const BLOCK_LIMIT: u32 = 16 * (2 + 2 * 0xFFFF);
+
+/// LoadImage の借りる状態。
+fn imaging<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Imaging<'a> {
+    let long_mode = ctx.view().is_wide();
+    Imaging { loading: crate::icons::loading(ctx), long_mode }
+}
 
 /// 文字列の資源の関数の借りる状態。
 fn strings<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> loadstring::View<'a> {

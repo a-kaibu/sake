@@ -4,7 +4,8 @@
 //! - RT_BITMAP の番号か名前 (大文字と小文字を区別しない) で引き、在れば中身の詰めた DIB を画面と同じ 32 ビットの装置の
 //!   ビットマップにして返す (画素の読み方は [`sake_gdi32_core::packed`])。最後のエラーは変えない。
 //! - 無い番号と名前は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。
-//! - 上から下の DIB (負の高さ) は NULL で、最後のエラーは変えない。
+//! - 上から下の DIB (負の高さ) は NULL で、最後のエラーは変えない。x64 のプロセスの LoadImage だけは
+//!   ERROR_INVALID_PARAMETER にする (guest/x64loadmapped.golden)。
 //!
 //! 系のビットマップ (hinst が NULL) は、実機の画素を持つものを呼ぶたびに新しく作る。
 
@@ -76,6 +77,8 @@ pub struct Wish {
     pub width: u32,
     /// 頼む高さ (0 は資源の高さ)。
     pub height: u32,
+    /// 呼び出したプロセスが x64 か。
+    pub long_mode: bool,
 }
 
 /// 頼みの答えを受けた後にすること。
@@ -148,6 +151,7 @@ fn read(mut guest: Guest<'_>, start: u32, wish: Wish) -> Result<Step<BitmapAsk, 
     let head = bytes_at(guest.reborrow(), start, HEAD)?;
     let layout = match packed::header_of(&head) {
         Header::Layout(layout) => layout,
+        Header::TopDown(_) if wish.long_mode => return Ok(Step::Done(Answer::fail(WinError::INVALID_PARAMETER, 0))),
         Header::TopDown(_) => return Ok(Step::Done(Answer::new(0))),
         Header::Unmeasured(why) => return Err(Halt::Refused(Case::from(Gdi32Case::from(why)))),
     };
