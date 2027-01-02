@@ -51,7 +51,7 @@ pub struct Executable<'a> {
     pub contents: &'a [u8],
 }
 
-pub use sake_files::Hosted;
+pub use sake_files::{Hosted, Stamp};
 
 /// Linux の規則で動く、標準の入出力の開いたファイルの表と木。
 #[derive(Clone, Debug, PartialEq, Eq)]
