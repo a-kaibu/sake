@@ -118,12 +118,13 @@ void entry(void) {
         line("adapter", i);
         fill(desc, sizeof desc, 0);
         SLOT(GET, adapter, ADAPTER2_GET_DESC1)(adapter, desc);
-        low = desc[74];
-        high = (LONG)desc[75];
+        low = desc[71];
+        high = (LONG)desc[72];
         asked("adapter3", adapter, &IID_ADAPTER3);
         asked("adapter4", adapter, &IID_ADAPTER4);
         found = (void *)0x11;
         answer = SLOT(BY_LUID, factory, FACTORY4_BY_LUID)(factory, low, high, &IID_ADAPTER1, &found);
+        put("luid");
         put_value("same", found == adapter);
         done();
         adapter_of("by.luid", answer, found);
