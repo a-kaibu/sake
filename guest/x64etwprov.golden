@@ -1,1 +1,85 @@
-etwprov: start
+null_guid=0x00000057 error=0x00000057
+null_guid_handle set=0x00000001 all=0x00000000
+register=0x00000000 error=0x000004d2
+first set=0x00000001 all=0x00000000
+register_again=0x00000000 error=0x000004d2
+distinct=0x00000001
+set_traits=0x00000570 error=0x00000570
+set_traits_again=0x00000570 error=0x00000570
+set.0x00000000=0x00000000 error=0x000004d2
+set.0x00000001=0x00000032 error=0x000004d2
+set.0x00000002=0x00000057 error=0x000004d2
+set.0x00000003=0x00000057 error=0x000004d2
+set.0x00000004=0x00000032 error=0x000004d2
+set.0x00000005=0x00000032 error=0x000004d2
+set.0x00000006=0x00000032 error=0x000004d2
+set.0x00000007=0x00000032 error=0x000004d2
+enabled=0x00000000 error=0x000004d2
+provider_enabled=0x00000000 error=0x000004d2
+write=0x00000000 error=0x000004d2
+write_transfer=0x00000000 error=0x000004d2
+write_ex=0x00000000 error=0x000004d2
+write_string=0x00000000 error=0x000004d2
+write_null_descriptor=0x00000057 error=0x000004d2
+write_many=0x00000000 error=0x000004d2
+write_null_data=0x00000000 error=0x000004d2
+write_zero=0x00000006 error=0x000004d2
+write_bad=0x00000006 error=0x000004d2
+enabled_zero=0x00000000 error=0x000004d2
+set_zero=0x00000006 error=0x00000006
+activity_create=0x00000000 error=0x000004d2
+activity_set=0x00000001
+activity_get=0x00000000 error=0x000004d2
+activity_current=0x00000000
+activity_code0=0x00000057 error=0x00000057
+activity_code6=0x00000057 error=0x00000057
+activity_null=0x00000057 error=0x000004d2
+unregister=0x00000000 error=0x000004d2
+unregister_again=0x00000006 error=0x00000006
+write_closed=0x00000006 error=0x000004d2
+unregister_zero=0x00000006 error=0x00000006
+unregister_second=0x00000000 error=0x000004d2
+null_guid_again=0x00000057 error=0x00000057
+null_guid_kept=0x00000001
+null_out=0x00000057 error=0x00000057
+null_both=0x00000057 error=0x00000057
+fresh=0x00000000 error=0x000004d2
+traits_short_length=0x00000570 error=0x00000570
+traits_long_length=0x00000570 error=0x00000570
+traits_only_size=0x00000057 error=0x000004d2
+traits_empty_name=0x00000000 error=0x000004d2
+traits_again=0x0000001f error=0x0000001f
+fresh_two=0x00000000 error=0x000004d2
+traits_unterminated=0x00000570 error=0x00000570
+traits_valid=0x00000000 error=0x000004d2
+traits_valid_again=0x0000001f error=0x0000001f
+traits_null=0x00000057 error=0x000004d2
+binary_data=0x00000057 error=0x000004d2
+closed_class7=0x00000032 error=0x000004d2
+closed_class2_null=0x00000057 error=0x000004d2
+write_bad_null_descriptor=0x00000057 error=0x000004d2
+write_string_null=0x00000057 error=0x000004d2
+write_string_zero=0x00000006 error=0x000004d2
+write_transfer_zero=0x00000006 error=0x000004d2
+write_ex_zero=0x00000006 error=0x000004d2
+unregister_fresh=0x00000000 error=0x000004d2
+set_closed=0x00000006 error=0x00000006
+enabled_closed=0x00000000 error=0x000004d2
+enabled_null_descriptor=0x00000000 error=0x000004d2
+register_third=0x00000000 error=0x000004d2
+unregister_third=0x00000000 error=0x000004d2
+activity_set=0x00000000 error=0x000004d2
+set_kept=0x00000001
+activity_read=0x00000000 error=0x000004d2
+read_pattern=0x00000001
+activity_swap=0x00000000 error=0x000004d2
+swap_gave_pattern=0x00000001
+activity_read_swapped=0x00000000 error=0x000004d2
+read_other=0x00000001
+activity_create_swap=0x00000000 error=0x000004d2
+create_gave_other=0x00000001
+activity_read_created=0x00000000 error=0x000004d2
+created_differs=0x00000001
+activity_create_only=0x00000000 error=0x000004d2
+create_differs=0x00000001
+etwprov: exit
