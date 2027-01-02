@@ -46,14 +46,13 @@ fn weight(values: impl Iterator<Item = u8>) -> u64 {
     values.map(|value| u64::from(value.cast_signed().unsigned_abs())).sum()
 }
 
-/// `row` バイトずつの行 `rows` の前にフィルターの番号を付け、掛けた値にする。
-pub(super) fn rows(rows: &[u8], row: usize, sample: Sample) -> Vec<u8> {
+/// `row` バイトずつの行 `rows` の前にフィルターの番号を付け、掛けた値にする。`above` は直前の行 (最初は 0) で、最後の行に替わる。
+pub(super) fn rows(rows: &[u8], above: &mut Vec<u8>, sample: Sample) -> Vec<u8> {
     let adaptive = matches!(sample.effort(), Effort::Filtered);
     let step = if sample.bits() <= 8 { 1 } else { sake_num::host_len(sample.bits().div_ceil(8)) };
-    let mut out = Vec::with_capacity(rows.len().saturating_add(rows.len().div_ceil(row.max(1))));
-    let blank = vec![0; row];
-    let mut above: &[u8] = &blank;
-    for line in rows.chunks_exact(row.max(1)) {
+    let row = above.len().max(1);
+    let mut out = Vec::with_capacity(rows.len().saturating_add(rows.len().div_ceil(row)));
+    for line in rows.chunks_exact(row) {
         let mut best = Filter::None;
         if adaptive {
             let mut lightest = weight(filtered(Filter::None, line, above, step));
@@ -66,7 +65,8 @@ pub(super) fn rows(rows: &[u8], row: usize, sample: Sample) -> Vec<u8> {
         }
         out.push(best.code());
         out.extend(filtered(best, line, above, step));
-        above = line;
+        above.clear();
+        above.extend_from_slice(line);
     }
     out
 }

@@ -141,7 +141,7 @@ fn windows_files_are_reproduced() {
         let stride = (width * bits).div_ceil(8);
         let rows = arranged(pixels(case.pattern, stride, height), case.sample, bits);
         let colors = colors(case.palette.0, case.palette.1);
-        let made = file(&Picture { width, sample: case.sample, rows: &rows, per_metre: case.per_metre, colors: &colors }).expect("書き出せる絵");
+        let made = file(&Header { width, height, sample: case.sample, per_metre: case.per_metre, colors: &colors }, &rows).expect("書き出せる絵");
         if (made.len(), zlib_rs::crc32::crc32(0, &made)) != case.file {
             wrong.push((index, made.len()));
         }
@@ -162,8 +162,75 @@ proptest! {
         let sample = if packed { Gray4 } else { Gray8 };
         let row = row_length(20, sample).expect("行の長さ");
         let rows = data.chunks_exact(row).flatten().copied().collect::<Vec<u8>>();
-        let made = file(&Picture { width: 20, sample, rows: &rows, per_metre: None, colors: &[] }).expect("書き出せる絵");
+        let height = u32::try_from(rows.len().checked_div(row).expect("行")).expect("高さ");
+        let made = file(&Header { width: 20, height, sample, per_metre: None, colors: &[] }, &rows).expect("書き出せる絵");
         prop_assert_eq!(unfiltered(&made, row), rows);
+    }
+}
+
+/// 大きい絵を 1 行ずつ渡したとき、Windows が区切りを書き出す行と、IDAT の長さと、ファイルの長さ。
+#[test]
+fn large_pictures_leave_in_pieces_as_windows_writes_them() {
+    for &(sample, size, colors_count, per_metre, flushed, idat, length) in PIECES {
+        let (width, height) = size;
+        let stride = width.saturating_mul(sample.bits()).div_ceil(8);
+        let rows = arranged(pixels(Noise, stride, height), sample, sample.bits());
+        let colors = colors(colors_count, true);
+        let mut writer = Writer::new(&Header { width, height, sample, per_metre, colors: &colors }).expect("書き出せる絵");
+        let (mut made, mut after) = (Vec::new(), Vec::new());
+        for (line, row) in (1..).zip(rows.chunks_exact(usize::try_from(stride).expect("長さ"))) {
+            let piece = writer.rows(row).expect("行");
+            if !piece.is_empty() {
+                after.push(line);
+                made.extend(piece);
+            }
+        }
+        made.extend(writer.finish().expect("全ての行"));
+        assert_eq!((after, lengths_of(&made), made.len()), (flushed.to_vec(), idat.to_vec(), length), "{width}x{height}");
+    }
+}
+
+/// IDAT の中身の長さ。
+fn lengths_of(file: &[u8]) -> Vec<u32> {
+    let mut out = Vec::new();
+    let mut rest = &file[8..];
+    while let Some((&length, after)) = rest.split_first_chunk::<4>() {
+        let length = u32::from_be_bytes(length);
+        if after.starts_with(b"IDAT") {
+            out.push(length);
+        }
+        rest = &after[usize::try_from(length).expect("長さ").saturating_add(8)..];
+    }
+    out
+}
+
+type Pieces = (Sample, (u32, u32), u32, Option<[u32; 2]>, &'static [u32], &'static [u32], usize);
+
+const PIECES: &[Pieces] = &[
+    (Rgb8, (128, 170), 0, None, &[], &[0xffba, 0x24], 0x1_0040),
+    (Rgb8, (128, 169), 0, None, &[], &[0xfe39], 0xfe8f),
+    (Rgb8, (128, 171), 0, None, &[171], &[0xffba, 0x1aa], 0x1_01c6),
+    (Rgb8, (190, 400), 0, None, &[116, 230, 345], &[0xffba, 0xfff4, 0xfff4, 0x7d67], 0x3_7d83),
+    (Gray8, (600, 400), 0, None, &[110, 219, 328], &[0xffba, 0xfff4, 0xfff4, 0xac6c], 0x3_ac88),
+    (Indexed8, (600, 400), 32, Some([3779, 3779]), &[110, 219, 328], &[0xff2b, 0xfff4, 0xfff4, 0xacff], 0x3_ad1b),
+];
+
+proptest! {
+    #[test]
+    fn rows_may_arrive_in_any_portions(data in prop::collection::vec(any::<u8>(), 64..4096), portion in 1_usize..40, sample in prop::sample::select(&[Gray4, Gray8, Rgb8][..])) {
+        let row = row_length(16, sample).expect("行の長さ");
+        let rows = data.chunks_exact(row).flatten().copied().collect::<Vec<u8>>();
+        prop_assume!(!rows.is_empty());
+        let header = Header { width: 16, height: u32::try_from(rows.len().checked_div(row).expect("行")).expect("高さ"), sample, per_metre: None, colors: &[] };
+        let mut writer = Writer::new(&header).expect("書き出せる絵");
+        let mut made = Vec::new();
+        for part in rows.chunks(row.saturating_mul(portion)) {
+            let piece = writer.rows(part).expect("行");
+            prop_assert!(piece.len().is_multiple_of(0x1_0000));
+            made.extend(piece);
+        }
+        made.extend(writer.finish().expect("全ての行"));
+        prop_assert_eq!(Some(made), file(&header, &rows));
     }
 }
 

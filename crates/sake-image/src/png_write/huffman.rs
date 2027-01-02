@@ -1,6 +1,7 @@
 //! 塊の符号化 (zlib の trees.c)。記号の数から符号の長さを作り、無圧縮・固定の符号・塊の符号のうち短いものを書く。
 
 use sake_num::{Absent, Clamped, OrAbsent, len64};
+use sake_save::Save;
 
 use super::matching::Token;
 
@@ -10,6 +11,7 @@ mod tree;
 use tree::{codes, lengths};
 
 /// 下の桁から詰めるビットの並び。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Bits {
     out: Vec<u8>,
     held: u64,
@@ -33,15 +35,20 @@ impl Bits {
         }
     }
 
-    fn align(&mut self) {
+    pub(super) fn align(&mut self) {
         if self.count > 0 {
             self.put(0, 8_u32.saturating_sub(self.count));
         }
     }
 
-    pub(super) fn finish(mut self) -> Vec<u8> {
-        self.align();
-        self.out
+    /// 区切りに揃えた後に一バイト足す。
+    pub(super) fn byte(&mut self, value: u8) {
+        self.put(u32::from(value), 8);
+    }
+
+    /// 詰め終えたバイト。
+    pub(super) const fn output(&mut self) -> &mut Vec<u8> {
+        &mut self.out
     }
 }
 

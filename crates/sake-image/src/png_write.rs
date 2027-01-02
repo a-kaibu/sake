@@ -1,17 +1,24 @@
 //! PNG のファイルを書く計算。Windows の WIC の符号化器と同じバイトを出す (docs/measured/windowscodecs.md 「PNG の書き出し」)。
 //!
 //! チャンクは IHDR、sRGB、gAMA、あれば pHYs・PLTE・tRNS、IDAT、IEND。行は [`filter`] が選び、[`deflate`] が圧縮する。
+//! Windows は行を受け取りながら、ファイルを 64KiB ずつ書き出す。各 IDAT は 64KiB の区切りで中身が終わる長さになる
+//! ([`Writer`])。
 
 mod deflate;
 mod filter;
 mod huffman;
 mod matching;
+mod writer;
+
+pub use writer::Writer;
 
 #[cfg(test)]
 mod tests;
 
+use sake_save::Save;
+
 /// 1 画素の色の持ち方と、値一つのビット数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Sample {
     /// 灰色 1 ビット。
     Gray1,
@@ -87,23 +94,20 @@ impl Sample {
     }
 }
 
-/// 書き出す絵。
+/// 書き出す絵の、行の他のこと。
 #[derive(Clone, Copy, Debug)]
-pub struct Picture<'a> {
+pub struct Header<'a> {
     /// 幅 (画素)。
     pub width: u32,
+    /// 高さ (行)。
+    pub height: u32,
     /// 色の持ち方。
     pub sample: Sample,
-    /// 上の行から、幅のバイト数に詰めた行。16 ビットは上の桁が先。端数のビットは上の桁から詰める。
-    pub rows: &'a [u8],
     /// 1 メートルの画素の数 (横と縦)。無ければ pHYs を書かない。
     pub per_metre: Option<[u32; 2]>,
     /// PLTE の色 (赤・緑・青・不透明度)。番号の形式の他は空。
     pub colors: &'a [[u8; 4]],
 }
-
-/// 一つの IDAT に入れる圧縮した中身の上限。
-const IDAT: usize = 65466;
 
 /// 行のバイト数。幅が 0 か 32 ビットに収まらなければ `None`。
 ///
@@ -115,38 +119,16 @@ pub fn row_length(width: u32, sample: Sample) -> Option<usize> {
     usize::try_from(bits.div_ceil(8)).ok().filter(|&length| length != 0)
 }
 
-/// `picture` の PNG のファイル。行の長さで割り切れないか、高さが 0 か 32 ビットを超えれば `None`。
+/// 行 `rows` を全て持つ絵の PNG のファイル。行は上から、幅のバイト数に詰める。16 ビットは上の桁が先で、端数のビットは上の桁から
+/// 詰める。行の数が高さと違えば `None`。
 ///
 /// # 契約
 /// - 後: 上の通りのチャンクの並び @test(sake_image::png_write::tests::windows_files_are_reproduced)
 #[must_use]
-pub fn file(picture: &Picture<'_>) -> Option<Vec<u8>> {
-    let row = row_length(picture.width, picture.sample)?;
-    if picture.rows.is_empty() || !picture.rows.len().is_multiple_of(row) {
-        return None;
-    }
-    let height = u32::try_from(picture.rows.len().checked_div(row)?).ok()?;
-    let (depth, color) = picture.sample.codes();
-    let mut out = vec![0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n'];
-    let mut header = Vec::new();
-    header.extend(picture.width.to_be_bytes());
-    header.extend(height.to_be_bytes());
-    header.extend([depth, color, 0, 0, 0]);
-    chunk(&mut out, *b"IHDR", &header)?;
-    chunk(&mut out, *b"sRGB", &[0])?;
-    chunk(&mut out, *b"gAMA", &45455_u32.to_be_bytes())?;
-    if let Some([x, y]) = picture.per_metre {
-        let mut density = Vec::from(x.to_be_bytes());
-        density.extend(y.to_be_bytes());
-        density.push(1);
-        chunk(&mut out, *b"pHYs", &density)?;
-    }
-    palette(&mut out, picture.colors)?;
-    let filtered = filter::rows(picture.rows, row, picture.sample);
-    for part in deflate::zlib(&filtered, picture.sample.effort())?.chunks(IDAT) {
-        chunk(&mut out, *b"IDAT", part)?;
-    }
-    chunk(&mut out, *b"IEND", &[])?;
+pub fn file(header: &Header<'_>, rows: &[u8]) -> Option<Vec<u8>> {
+    let mut writer = Writer::new(header)?;
+    let mut out = writer.rows(rows)?;
+    out.extend(writer.finish()?);
     Some(out)
 }
 
