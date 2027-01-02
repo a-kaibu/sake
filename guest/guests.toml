@@ -20934,7 +20934,7 @@ codepage = 1252
 
 [[guest]]
 name = "d3d9line"
-about = "Direct3D 9 の点と線の画素のゲスト (`guest/d3d9line.c`)。"
+about = "Direct3D 9 の線の画素のゲスト (`guest/d3d9line.c`)。"
 golden = true
 
 [[guest]]

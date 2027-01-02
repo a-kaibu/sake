@@ -1,6 +1,6 @@
 /*
- * Direct3D 9 の点と線の画素 (d3d9)。XYZRHW と DIFFUSE の頂点を、テクスチャ無し・混ぜ無しで 32×16 の描く先に描き、黒でない画素の位置と色を書く。
- * 整数と半端の端、両向き、急な傾き、描く先の外、長さ 0、続く線、色の補間、LASTPIXEL、点の大きさを測る。
+ * Direct3D 9 の線の画素 (d3d9)。XYZRHW と DIFFUSE の頂点を、テクスチャ無し・混ぜ無しで 32×16 の描く先に描き、黒でない画素の位置と色を書く。
+ * 整数と半端の端、両向き、急な傾き、描く先の外、長さ 0、続く線、色の補間、LASTPIXEL、インデックスで選ぶ頂点を測る。
  */
 #include "d3d9target.h"
 
@@ -80,24 +80,21 @@ static void strips(void) {
     render_state(16, 1);
 }
 
-static void points(void) {
-    CORNER list[6];
-    DWORD size;
-    union {
-        float f;
-        DWORD d;
-    } wide;
+/* インデックスで頂点を選ぶ線。帯は 3、1、0、2 の順、並びは同じ四つの番号を二本にする。 */
+static void chosen(void) {
+    static const unsigned short ORDER[4] = {3, 1, 0, 2};
+    CORNER list[4];
+    DWORD kind;
     corner(&list[0], 2, 2, 0xFFFF0000u, 0, 0);
-    corner(&list[1], 6.5f, 2.5f, 0xFF00FF00u, 0, 0);
-    corner(&list[2], 10.49f, 2.51f, 0xFF0000FFu, 0, 0);
-    corner(&list[3], 14.75f, 3.25f, 0xFFFFFFFFu, 0, 0);
-    corner(&list[4], -0.4f, 8, 0xFFFFFF00u, 0, 0);
-    corner(&list[5], 31.4f, 15.4f, 0xFF00FFFFu, 0, 0);
-    lines("points", 1, 6, list, 6);
-    for (size = 0; size < 3; size++) {
-        wide.f = size == 0 ? 2.0f : (size == 1 ? 3.0f : 0.5f);
-        render_state(154, wide.d);
-        lines("points.sized", 1, 6, list, 6);
+    corner(&list[1], 20, 3, 0xFF00FF00u, 0, 0);
+    corner(&list[2], 25, 12, 0xFF0000FFu, 0, 0);
+    corner(&list[3], 6, 14, 0xFFFFFFFFu, 0, 0);
+    for (kind = 2; kind <= 3; kind++) {
+        clear_target(0xFF000000u);
+        SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
+        line("indexed", SLOT(CALL8, dev, DEVICE9_DRAW_INDEXED_PRIMITIVE_UP)(dev, kind, 0, 4, kind == 2 ? 2 : 3, (DWORD)ORDER, 101, (DWORD)list, sizeof(CORNER)));
+        SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
+        dump(" pixels");
     }
 }
 
@@ -108,13 +105,9 @@ void entry(void) {
     render_state(7, 0);
     render_state(137, 0);
     render_state(22, 1);
-    stage_state(0, 1, 2);
-    stage_state(0, 2, 0);
-    stage_state(0, 4, 2);
-    stage_state(0, 5, 0);
     segments();
     strips();
-    points();
+    chosen();
     close_device();
     put("d3d9line: end\r\n");
     ExitProcess(42);

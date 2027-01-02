@@ -10,7 +10,7 @@ use super::clip::{Corner, SIDES, Side, along, between, shifted};
 use super::color::Rgba;
 use super::cover::{places, snap};
 use super::draw::Brush;
-use super::line::Line;
+use super::line::{Line, clipped};
 use super::pixel::Target;
 use super::plane::{Near, Run, paired};
 use super::vertex::{Values, Vertex, View};
@@ -41,31 +41,6 @@ fn trimmed<F: Fn(Corner<[f32; 4]>) -> Corner<[f32; 4]>>([a, b]: [Corner<[f32; 4]
         (false, true) => Some([a, at()]),
         (false, false) => Some([a, b]),
     }
-}
-
-/// 線 `a` から `b` の、大きさ `size` の描く先の中の部分の、両端の割合。
-///
-/// # 契約
-/// - 拒む: 両端が同じ辺の外にあるか、描く先に掛からなければ `None`
-/// - 後: 外に端のある辺だけを、画素の端で切った割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-fn inside([ax, ay]: [f32; 2], [bx, by]: [f32; 2], [width, height]: [f32; 2]) -> Option<[f32; 2]> {
-    let (mut start, mut end) = (0.0f32, 1.0f32);
-    for (one, two, size) in [(ax, bx, width), (ay, by, height)] {
-        let at = |edge: f32| (edge - one) / (two - one);
-        match (one < 0.0, two < 0.0) {
-            (true, true) => return None,
-            (true, false) => start = start.max(at(-0.5)),
-            (false, true) => end = end.min(at(-0.5)),
-            (false, false) => {}
-        }
-        match (one > size, two > size) {
-            (true, true) => return None,
-            (true, false) => start = start.max(at(size - 0.5)),
-            (false, true) => end = end.min(at(size - 0.5)),
-            (false, false) => {}
-        }
-    }
-    (start <= end).then_some([start, end])
 }
 
 /// 切り取りの空間の線 `ends` の、画面 `view` の中の部分の両端と、それぞれが [`shifted`] の位置か。
@@ -117,27 +92,22 @@ impl Segment {
     /// - 後: 切った線の両端。切った線の端と、前に切った線の頂点は、右と下の画素の端で止まる @test(sake::guests d3d8scene::the_default_host_matches_windows)
     fn placed(a: &Vertex, b: &Vertex, view: &View) -> Option<Self> {
         let size = [view.width, view.height].map(f32::from);
-        let ([width, height], [start, end]) = (size, [a, b].map(|vertex| places(snap(vertex.place))));
+        let [start, end] = [a, b].map(|vertex| places(snap(vertex.place)));
         if start == end {
             return None;
         }
-        let ([ax, ay], [bx, by]) = (start, end);
         let near = if [a, b].iter().any(|vertex| vertex.values.rhw() != 1.0) { Near::Divided } else { Near::Even };
         let [one, two] = [a, b].map(|vertex| near.weighed(vertex.values));
         let is_cut = a.leaves(view) || b.leaves(view);
-        let at = |t: f32, own: bool| {
-            let (place, values) = if t == 0.0 {
-                (start, one)
-            } else if t == 1.0 {
-                (end, two)
-            } else {
-                ([along(ax, bx, t), along(ay, by, t)], one.joined(&two, |one, two| along(one, two, t)))
-            };
-            let [x, y] = place;
-            (snap(if own { [x.min(width - 0.5), y.min(height - 0.5)] } else { place }), values)
+        let [(from, first), (to, last)] = clipped([start, end], size, [is_cut || a.cut, is_cut || b.cut])?;
+        let at = |t: f32| if t == 0.0 {
+            one
+        } else if t == 1.0 {
+            two
+        } else {
+            one.joined(&two, |one, two| along(one, two, t))
         };
-        let [first, last] = inside(start, end, size)?;
-        let ((from, one), (to, two)) = (at(first, is_cut || a.cut), at(last, is_cut || b.cut));
+        let (one, two) = (at(first), at(last));
         Some(Segment { ends: [from, to], values: [one, two], near })
     }
 }

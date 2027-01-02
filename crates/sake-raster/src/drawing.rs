@@ -29,7 +29,7 @@ use sake_mem::guest::host_len;
 use crate::geom::{Rect, Size};
 
 pub use self::pipeline::{Pipeline, DrawWords};
-pub use self::raster::{Blend, Channels, Corner, Dye, Mesh, Shade, Triangle};
+pub use self::raster::{Blend, Channels, Corner, Dye, Mesh, Shade, Trace, Triangle};
 pub(crate) use self::raster::Outline;
 pub use self::sample::{Address, Filter, Mixing, Sheet};
 pub(crate) use self::plane::Plane;
@@ -51,6 +51,11 @@ pub enum Stroke {
         part: Rect<u32>,
         /// 色。
         color: u32,
+    },
+    /// 線を描く。
+    Line {
+        /// 面の中へ切った線。
+        trace: Trace,
     },
     /// 三角形を描く。
     Triangle {
@@ -76,7 +81,7 @@ impl Stroke {
     const fn texels(&self) -> Option<&Rc<Vec<u8>>> {
         match self {
             Stroke::Triangle { shade: Shade::Texture { sheet, .. }, .. } => Some(&sheet.texels),
-            Stroke::Triangle { shade: Shade::Diffuse | Shade::Flat(_), .. } | Stroke::Fill { .. } => None,
+            Stroke::Triangle { shade: Shade::Diffuse | Shade::Flat(_), .. } | Stroke::Fill { .. } | Stroke::Line { .. } => None,
         }
     }
 }
@@ -201,6 +206,7 @@ impl Drawing {
         for stroke in self.strokes.iter() {
             match stroke {
                 Stroke::Fill { part, color } => canvas.fill(*part, color.to_le_bytes()),
+                Stroke::Line { trace } => canvas.trace(trace),
                 Stroke::Triangle { triangle, shade, blend, floor, clip } => canvas.paint(triangle, shade, *blend, *floor, *clip),
             }
         }
