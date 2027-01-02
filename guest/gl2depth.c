@@ -57,6 +57,25 @@ static void seen(const float (*corners)[4]) {
     }
 }
 
+static void every(const float (*corners)[4]) {
+    static DWORD read[64 * 64];
+    int i;
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBegin(4);
+    for (i = 0; i < 3; i++) {
+        const float *at = corners[i];
+        glVertex4f(at[0], at[1], at[2], at[3]);
+    }
+    glEnd();
+    glReadPixels(0, 0, 64, 64, 0x1908, 0x1401, read);
+    for (i = 0; i < 64 * 64; i++) {
+        if (read[i] != 0) {
+            value("at", (DWORD)i);
+            value("is", read[i]);
+        }
+    }
+}
+
 void entry(void) {
     PIXELFORMATDESCRIPTOR want;
     HWND window;
@@ -90,6 +109,9 @@ void entry(void) {
             glDepthRange(0.1, 0.7);
             seen(SHAPES[0]);
             glDepthRange(0.0, 1.0);
+            /* 平面の式を割り出すための、角のそろった三角形と違う三角形の全ての画素。 */
+            every(SHAPES[1]);
+            every(SHAPES[2]);
         }
     }
     wglMakeCurrent(NULL, NULL);
