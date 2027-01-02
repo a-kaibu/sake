@@ -175,6 +175,10 @@ pub enum Function {
     Spawning(Spawning),
     /// `getpwuid_r`
     GetpwuidR,
+    /// `getpwnam_r`
+    GetpwnamR,
+    /// `getgrnam_r`
+    GetgrnamR,
     /// `signal`
     Signal,
     /// `pthread_sigmask`

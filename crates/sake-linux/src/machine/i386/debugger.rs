@@ -178,7 +178,7 @@ impl Debuggee for State {
         match set {
             Regset::Float => Some(self.floats()),
             Regset::Extended => Some(context::fx_saved(&self.cpu.fpu, &self.cpu.sse).to_vec()),
-            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Unmeasured => None,
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Breakpoints | Regset::Watchpoints | Regset::Unmeasured => None,
         }
     }
 
@@ -186,7 +186,7 @@ impl Debuggee for State {
         let (placed, refusal) = match set {
             Regset::Float => (self.set_floats(bytes), Errno::Io),
             Regset::Extended => (self.set_extended(bytes), Errno::Invalid),
-            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Unmeasured => return None,
+            Regset::General | Regset::ThreadLocal | Regset::CallNumber | Regset::Breakpoints | Regset::Watchpoints | Regset::Unmeasured => return None,
         };
         Some(if placed { Ok(()) } else { Err(refusal) })
     }
@@ -251,6 +251,10 @@ impl Debuggee for State {
 
     fn hardware(&mut self) -> Option<&mut Hardware> {
         Some(&mut self.hardware)
+    }
+
+    fn forget_hardware(&mut self) {
+        self.hardware = Hardware::default();
     }
 
     fn signalling(&mut self) {}

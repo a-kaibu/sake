@@ -224,6 +224,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             24 | 25 => Ok((self.files.identity().user.into(), 0)),
             43 | 47 => Ok((self.files.identity().group.into(), 0)),
             33 => self.named(a, |files, path| files.may(path, mode(b) & 7)),
+            466 => self.access_at(int(a), b, mode(c), low32(d)),
             37 => self.kill(int(a), int(b)),
             46 => self.sigaction(int(a), b, c),
             48 => self.sigprocmask(int(a), b, c),
