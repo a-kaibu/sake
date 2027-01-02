@@ -1004,3 +1004,61 @@ Debian の Arm64 の python3 の `hashlib` (libcrypto を使う) で、0 を 100
 | SHA-1 | 1.6〜2.0 秒 | 0.4〜0.7 秒 |
 
 組み込み関数を直接呼ぶ静的な試験のプログラムでは、SHA-256 の暗号の命令は C の実装の約 2.3 倍、AES は表を引く C の実装の約 7 倍速い。
+
+## 本物と比べた速さ (2027-01-02)
+同じ実行ファイルを、本物 (クラウドの 4 コア x86-64 の Linux) と sake で走らせた。main 7cf6319e (64bit の文字列と書式は d57de04e)、release ビルド
+(配る ship ビルドではない)。5 回の中央値 (1 回 30 秒を超えるものは 3 回)。多くは ±20% に収まるが、2 倍ばらつく項目もある。
+数字は「本物の何倍の時間か」。起動の時間は差し引いた (起動の行を除く)。
+
+| 仕事 | Node の翻訳実行 32bit | 同 64bit | 手元の sake (解釈) 32bit | 同 64bit |
+|---|---|---|---|---|
+| 整数の計算 (CRC32) | 5 | 4 | 300 | 510 |
+| 並べ替え (qsort) | 9 | 23 | 250 | 370 |
+| 関数の呼び出し (再帰) | 28 | 24 | 750 | 990 |
+| メモリの書き込みとコピー | 2 | 12 | 1,300 | 1,000 |
+| 文字列 (strlen、strstr など) | 12 | 38 (PR 3821 の前は 2,100) | 1,200 | 5,500 |
+| 書式 (snprintf) | 29 | 70 | 510 | 930 |
+| 小数 (行列の掛け算) | 190 | 20 | 630 | 1,100 |
+| メモリのとびとびの読み | 1.1 | 1.1 | 5 | 4 |
+| malloc と free | 25 | 23 | 560 | 650 |
+| システムコール (getpid) | 32 | 33 | 32 | 34 |
+| ファイルの読み書き | 0.6 | 0.7 | 0.7 | 0.6 |
+| sqlite で 5 万行 | 29 | 70 | 430 | 920 |
+| python で 20 万件 | 測れず | 測れず | 560 | 550 |
+
+### Windows の API と描画 (32bit、crates/sake-bench/speed/winapi.c)
+
+本物は 808 (Core i7-11700、Windows 11)、clang-cl、2 回の平均。sake はクラウドの機械 (main d57de04e)。
+純粋な計算は 808 の方がクラウドより約 1.4 倍速いので、下の倍率にはその差が含まれる。
+
+| 仕事 | 本物の 1 回 | Node の翻訳実行 | 手元の sake |
+|---|---|---|---|
+| 計算 (CRC32 16KB) | 26 µs | 6 | 460 |
+| GetTickCount | 2.7 ns | 15 | 350 |
+| Set+GetLastError | 3.6 ns | 18 | 900 |
+| Enter+LeaveCriticalSection | 23 ns | 5 | 230 |
+| PeekMessage (空) | 10 ns | 5 | 280 |
+| QueryPerformanceCounter | 25 ns | 48 | 51 |
+| HeapAlloc+Free | 64 ns | 45 | 52 |
+| MultiByteToWideChar | 50 ns | 78 | 58 |
+| SendMessage | 250 ns | 17 | 12 |
+| SetEvent+Wait | 550 ns | 5 | 4 |
+| 64KB のファイル書き読み | 0.38〜0.58 ms | 0.8 | 0.7 |
+| BitBlt 256×256 | 15 µs | 9 | 6 |
+| StretchBlt 512×512 | 175 µs | 4 | 3 |
+| FillRect 256×256 | 8.5 µs | 4 | 4 |
+| TextOut 19 文字 | 8.8 µs | 未測定 (フォントが要る) | 未測定 |
+
+- BitBlt、StretchBlt、FillRect の sake の値は外の時計で測った。sake の中の QueryPerformanceCounter が、描画を何千回か
+  呼ぶ間まったく進まないことがあるため (sake の不具合)。
+
+起動: hello は本物 1 ms、Node 0.25 秒、手元の sake 0.04〜0.06 秒。python の `pass` は本物 0.01 秒、手元の sake 5.4 秒。
+
+- python の本物はこの機械の python 3.13、sake は Debian の python 3.13 で、ビルドが違う。Node の run.mjs は動的リンクの実行ファイルを起こせないので測っていない。
+- 64bit の本物の文字列は AVX2 を使い、コンパイラがループの外に出した呼び出しもあるので、倍率は大きめに出る。
+- ファイルは sake のメモリ上のファイルで、本物は実ディスクのキャッシュ。
+- GUI のアプリと体験版のタイトルまでは、まだ本物と比べていない。
+
+### 測り直し方
+
+計測のプログラムと手順は sake の `crates/sake-bench/speed/` (README.md)。sqlite は amalgamation 3.55.0 を同じ指定で静的に作った。
