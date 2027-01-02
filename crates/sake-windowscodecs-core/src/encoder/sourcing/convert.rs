@@ -72,6 +72,16 @@ fn looked_up(from: Format, source: Option<&Palette>, to: Chosen, to_format: Form
     Conversion::new(from, source, to_format, None).map(Convert::By).map_err(|_| unmeasured())
 }
 
+/// 灰色の形式か。
+const fn gray(format: Format) -> bool {
+    matches!(format, Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 | Format::Gray16)
+}
+
+/// 灰色の源を、Windows の出力を測った色の形式か PNG の 8bppGray へ読み替えるか。
+const fn colored(to: Chosen, to_format: Format) -> bool {
+    matches!((to, to_format), (_, Format::Bgr24) | (Chosen::Bmp(_) | Chosen::Png(_), Format::Bgra32) | (Chosen::Png(_), Format::Gray8))
+}
+
 /// 源の形式 `from` の画素を、書き出す形式 `to` にする方法。`source` は索引の源のパレット。
 pub(super) fn conversion(from: Format, source: Option<&Palette>, to: Chosen) -> Result<Convert, Halt> {
     let to_format = format_of(to.guid()).ok_or_else(unmeasured)?;
@@ -80,6 +90,9 @@ pub(super) fn conversion(from: Format, source: Option<&Palette>, to: Chosen) -> 
     }
     if matches!(to, Chosen::Png(_) | Chosen::Jpeg(_)) && from == to_format {
         return Ok(Convert::Same);
+    }
+    if gray(from) && colored(to, to_format) {
+        return Conversion::new(from, None, to_format, None).map(Convert::By).map_err(|_| unmeasured());
     }
     if let Chosen::Jpeg(kind) = to {
         if !kind.converts(from) {
