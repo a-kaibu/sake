@@ -7465,7 +7465,7 @@ golden = true
 
 [[guest]]
 name = "d3d9flip"
-about = "裏の面が二つと三つの装置の Present のゲスト (`guest/d3d9flip.c`)。"
+about = "DISCARD と FLIP の、裏の面が一つから三つの装置の Present のゲスト (`guest/d3d9flip.c`)。"
 golden = true
 
 [[guest]]
