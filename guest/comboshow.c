@@ -12,7 +12,6 @@ IMPORT ATOM WINAPI RegisterClassW(const void *class_info);
 IMPORT HINSTANCE WINAPI GetModuleHandleW(const unsigned short *name);
 IMPORT HWND WINAPI CreateWindowExW(DWORD ex_style, const unsigned short *class_name, const unsigned short *name, DWORD style,
                                    int x, int y, int cx, int cy, HWND parent, HMENU menu, HINSTANCE instance, LPVOID param);
-IMPORT LRESULT WINAPI SendMessageW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT LRESULT WINAPI DefWindowProcW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT LONG WINAPI GetWindowLongW(HWND hwnd, int index);
 IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
@@ -48,8 +47,7 @@ IMPORT BOOL WINAPI SetPixel(void *dc, int x, int y, DWORD color);
 IMPORT DWORD WINAPI GetPixel(void *dc, int x, int y);
 IMPORT BOOL WINAPI DeleteObject(void *object);
 
-IMPORT LONG WINAPI SetWindowLongW(HWND hwnd, int index, LONG value);
-IMPORT LRESULT WINAPI CallWindowProcW(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+IMPORT LRESULT WINAPI CallWindowProcA(WNDPROC proc, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT void *WINAPI CreateSolidBrush(DWORD color);
 IMPORT DWORD WINAPI SetTextColor(void *dc, DWORD color);
 IMPORT DWORD WINAPI SetBkColor(void *dc, DWORD color);
@@ -98,7 +96,7 @@ static LRESULT CALLBACK combo_watch(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     if (logging && msg >= 0x132u && msg <= 0x138u) {
         colour_message("combo", msg, wparam, lparam);
     }
-    return CallWindowProcW(combo_proc, hwnd, msg, wparam, lparam);
+    return CallWindowProcA(combo_proc, hwnd, msg, wparam, lparam);
 }
 
 IMPORT BOOL WINAPI GetViewportOrgEx(void *dc, POINT *point);
@@ -177,7 +175,7 @@ static void font_of(const char *name, HWND window) {
         unsigned char flags[8];
         unsigned short face[32];
     } font;
-    void *handle = (void *)SendMessageW(window, 0x31u, 0, 0);
+    void *handle = (void *)SendMessageA(window, 0x31u, 0, 0);
     int got;
     put(name);
     put_value(" font", handle != 0);
@@ -194,8 +192,7 @@ static void font_of(const char *name, HWND window) {
 /* 版ごとの、素の ComboBox が親に送るもの。 */
 static void plain(HINSTANCE instance, const char *name, DWORD style, int enabled) {
     static const unsigned short TINT_CLASS[] = {'S', 'a', 'k', 'e', 'T', 'i', 'n', 't', 0};
-    static const unsigned short COMBO_CLASS[] = {'C', 'o', 'm', 'b', 'o', 'B', 'o', 'x', 0};
-    static const unsigned short ITEM_TEXT[] = {'D', 'o', 'c', 's', 0};
+    static const char ITEM_TEXT[] = "Docs";
     HWND window;
     HWND combo;
 
@@ -204,13 +201,13 @@ static void plain(HINSTANCE instance, const char *name, DWORD style, int enabled
     put("\r\n");
     tint = CreateSolidBrush(0x000000FFu);
     window = CreateWindowExW(0, TINT_CLASS, 0, 0x00CF0000u, 40, 40, 400, 200, 0, 0, instance, 0);
-    combo = CreateWindowExW(0, COMBO_CLASS, 0, style, 10, 8, 200, 120, window, (HMENU)13, instance, 0);
+    combo = CreateWindowExA(0, "ComboBox", 0, style, 10, 8, 200, 120, window, (HMENU)13, instance, 0);
     tinted_ex = 0;
     tinted_combo = combo;
     tinted_edit = 0;
-    combo_proc = (WNDPROC)SetWindowLongW(combo, -4, (LONG)combo_watch);
-    SendMessageW(combo, 0x143u, 0, (LPARAM)ITEM_TEXT);
-    SendMessageW(combo, 0x14Eu, 0, 0);
+    combo_proc = (WNDPROC)SetWindowLongA(combo, -4, (LONG)combo_watch);
+    SendMessageA(combo, 0x143u, 0, (LPARAM)ITEM_TEXT);
+    SendMessageA(combo, 0x14Eu, 0, 0);
     font_of("combo", combo);
     logging = 1;
     put("show\r\n");

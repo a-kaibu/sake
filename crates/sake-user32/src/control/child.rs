@@ -110,9 +110,6 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args
         family: Family::Child { parent: Hwnd(parent), id }, role: Role::Control(Control::new(kind, 0)),
     };
     let child = insert(ctx, instance, shape)?;
-    if encoding == Encoding::Wide {
-        ctx.dll_mut().control_mut(child).ok_or(state("作ったコントロールが無い"))?.made_wide = true;
-    }
     if combo {
         super::combo::insert_edit(ctx, instance, child, super::combo::InnerEdit { styles: Styles { style: plan.style, ex_style: 0 }, window, text: Wide::default(), font: 0 })?;
     }

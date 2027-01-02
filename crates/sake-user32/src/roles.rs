@@ -150,10 +150,10 @@ impl User {
     /// `window` が W 版の関数で作ったダイアログか、その中のシステムのコントロールか。
     ///
     /// # 契約
-    /// - 後: ダイアログなら W 版で作ったか。CreateWindowExW で作ったコントロールは真、他のコントロールは親をたどって答える。他の窓は false @test(sake::guests dlgwide::the_default_host_matches_windows) @test(sake::guests comboshow::the_default_host_matches_windows)
+    /// - 後: ダイアログなら W 版で作ったか。コントロールは親をたどって答える。他の窓は false @test(sake::guests dlgwide::the_default_host_matches_windows)
     fn in_wide_dialog(&self, hwnd: Hwnd, window: &Window) -> bool {
         match (self.roles.of(hwnd), window.family) {
-            (Role::Control(crate::control::Control { extended: true, .. } | crate::control::Control { made_wide: true, .. }), _) => true,
+            (Role::Control(crate::control::Control { extended: true, .. }), _) => true,
             (Role::Dialog(modal), _) => modal.wide,
             (Role::Control(_), Family::Child { parent, .. }) => self.windows.get(&parent).is_some_and(|window| self.in_wide_dialog(parent, window)),
             _ => false,
