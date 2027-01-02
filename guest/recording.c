@@ -241,6 +241,48 @@ static void bits(void) {
     }
 }
 
+static void three(DWORD (*call)(HIN, HEADER *, UINT, DWORD), DWORD size) {
+    DWORD i;
+    DWORD flags = header.flags;
+    for (i = 0; i < 3; i++) {
+        header.flags = flags;
+        put(" ");
+        put_hex(call((HIN)(DWORD_PTR)0x1234, &header, size, i));
+    }
+    put("\r\n");
+}
+
+static DWORD wave_call(HIN handle, HEADER *at, UINT size, DWORD which) {
+    return which == 0 ? waveInPrepareHeader(handle, at, size) : which == 1 ? waveInUnprepareHeader(handle, at, size) : waveInAddBuffer(handle, at, size);
+}
+
+static DWORD midi_call(HIN handle, HEADER *at, UINT size, DWORD which) {
+    return which == 0 ? midiInPrepareHeader(handle, at, size) : which == 1 ? midiInUnprepareHeader(handle, at, size) : midiInAddBuffer(handle, at, size);
+}
+
+static void matrix(void) {
+    static const DWORD high[] = {0x40, 0x80, 0x200, 0x10000, 0x40000000u};
+    DWORD i, flags;
+    for (i = 0; i < 64 + sizeof high / sizeof high[0]; i++) {
+        flags = i < 64 ? i : high[i - 64];
+        line("matrix", flags);
+        fill();
+        header.flags = flags;
+        put(" wave");
+        three(wave_call, 32);
+        fill();
+        header.flags = flags;
+        put(" midi");
+        three(midi_call, 64);
+    }
+    for (i = 21; i < 31; i++) {
+        fill();
+        line("midi.size", i);
+        put(" midi");
+        three(midi_call, i);
+    }
+}
+
 static void devcaps(void) {
     static const DWORD ids[] = {0, 0xFFFFFFFFu, 1};
     DWORD i;
@@ -328,5 +370,6 @@ void entry(void) {
     prepared();
     variants();
     bits();
+    matrix();
     ExitProcess(42);
 }
