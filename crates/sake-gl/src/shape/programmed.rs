@@ -99,7 +99,7 @@ impl Context {
     fn normal_ready(&self, built: &Built) -> bool {
         let [(normal, _), ..] = sake_glsl::MATRICES;
         let read = built.uniforms.iter().any(|uniform| uniform.name.as_slice() == normal.as_bytes());
-        !read || self.matrices.modelview.top().normal_matrix().is_some()
+        !read || self.matrices.modelview.normal_matrix().is_some()
     }
 
     /// 頂点を段に渡す前の形で持つ (glVertex)。位置は物の座標、色は今の色。
@@ -120,7 +120,7 @@ impl Context {
     pub(crate) fn run_program(&mut self, (built, values): (&Built, &[[u32; 4]]), shared: &Shared, frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
         let (projection, modelview) = (self.matrices.projection.top(), self.matrices.modelview.top());
         // 逆の無い行列で法線の行列を読むプログラムは、描く前に断る ([`Context::draws_shapes`])。
-        let normals = modelview.normal_matrix().absent(Absent::DividedByZero, Matrix::IDENTITY);
+        let normals = self.matrices.modelview.normal_matrix().absent(Absent::DividedByZero, Matrix::IDENTITY);
         let textures = core::array::from_fn(|unit| self.matrix_of(unit));
         let constants = vec![constants(built, values, (&[normals, projection.times(&modelview), projection, modelview], textures))];
         let Some(pictures) = self.pictures(shared, built, values) else { return };
@@ -214,6 +214,8 @@ mod tests {
         let built = sake_glsl::link(&vertex, &fragment).unwrap().build().unwrap();
         assert!(context.normal_ready(&built));
         context.matrices.modelview.load(crate::matrix::Matrix([[0.0; 4]; 4]));
+        context.matrices.modelview.forget();
+        context.matrices.modelview.analyse();
         assert!(!context.normal_ready(&built));
     }
 
