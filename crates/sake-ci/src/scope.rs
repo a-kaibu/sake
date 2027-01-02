@@ -222,8 +222,9 @@ pub fn write() -> Result<bool, String> {
     };
     let node = run::node::needed(&tests);
     let selected = match &change {
-        None => Selected { tests: Choice::All, proofs: every, c_proofs: proof::c_proofs(&repo)?.len(), flux: Choice::All, guests: Compared { native: Choice::All, hosted: Choice::All }, kikizake: BTreeSet::new() },
+        None => Selected { reach: Reach::of(&event), tests: Choice::All, proofs: every, c_proofs: proof::c_proofs(&repo)?.len(), flux: Choice::All, guests: Compared { native: Choice::All, hosted: Choice::All }, kikizake: BTreeSet::new() },
         Some(change) => Selected {
+            reach: Reach::of(&event),
             tests: match tests {
                 Choice::All => Choice::All,
                 Choice::Some(picked) => Choice::Some(picked.len()),

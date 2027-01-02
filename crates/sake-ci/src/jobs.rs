@@ -9,11 +9,10 @@ use crate::change::{Change, File};
 use crate::flux::Checked;
 use crate::guests::Compared;
 use crate::pick::Choice;
+use crate::reach::Reach;
 
 /// 仕事の定義。
 pub const CI: &str = ".github/workflows/ci.yml";
-/// 一つの runner で走らせる試験の数。sake を最適化しない PR の試験は、四つの CPU で一本に 0.5 秒かかる。
-const TESTS_PER_JOB: usize = 700;
 /// 一つの runner で解く証明の数。一つで平均 2 秒だが 3 分近いものもあり、runner は crate を順に一つずつ解くので、数が多いと長い証明が後ろを待たせる
 /// (500 個を一つの runner で解くと 16 分かかった)。
 const PROOFS_PER_JOB: usize = 100;
@@ -130,6 +129,8 @@ pub fn shown(choice: &Choice<BTreeSet<String>>) -> String {
 /// 選んだ検査。
 #[derive(Debug)]
 pub struct Selected {
+    /// この run がどこまで確かめるか。
+    pub reach: Reach,
     /// 試験の数。
     pub tests: Choice<usize>,
     /// Rust の証明の数。
@@ -188,10 +189,10 @@ pub fn plan(change: Option<&Change>, selected: &Selected, ci: &str) -> BTreeMap<
     wanted.insert("oracle", oracle);
     let mut plan: BTreeMap<&'static str, String> = wanted.into_iter().map(|(name, on)| (name, (on || everything || edited.contains(name)).to_string())).collect();
     let count = match selected.tests {
-        Choice::All => ALL_TESTS * TESTS_PER_JOB,
+        Choice::All => ALL_TESTS * selected.reach.tests_per_job(),
         Choice::Some(count) => count,
     };
-    plan.insert("test-shares", shares(count, TESTS_PER_JOB));
+    plan.insert("test-shares", shares(count, selected.reach.tests_per_job()));
     plan.insert("bench-parts", bench_parts(change, everything || edited.contains("bench")).to_owned());
     plan.insert("kani-shares", shares(selected.proofs, PROOFS_PER_JOB));
     // 空は全て。

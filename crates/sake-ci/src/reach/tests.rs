@@ -39,6 +39,13 @@ fn the_jobs_left_to_main_run_there() {
     }
 }
 
+#[test]
+fn main_splits_its_tests_into_fewer_jobs() {
+    // 一組のビルドは二組ずつの main で何度も払う。run 53286745489 の 8,245 本は 6 組に収まる。
+    assert!(8_245_usize.div_ceil(Reach::Main.tests_per_job()) <= 6);
+    assert_eq!(Reach::Pull.tests_per_job(), 700);
+}
+
 proptest! {
     #[test]
     fn main_checks_everything_a_pull_request_checks(binary in "[a-z-]{1,12}(::[a-z]{1,8})?") {
