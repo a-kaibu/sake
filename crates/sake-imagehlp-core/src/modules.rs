@@ -19,6 +19,8 @@ use sake_winapi::word::Word;
 
 use crate::symbols::own;
 
+/// 互換層の DLL の基底は見出しの無い 1 ページで、その長さが番地の上の大きさ。
+const STUB_PAGE: u32 = 0x1000;
 const TRUE: u32 = 1;
 const FALSE: u32 = 0;
 
@@ -106,13 +108,19 @@ fn arguments(word: Word, name: Vec<u8>, module: &Listed, size: u32, context: Va)
     args
 }
 
+/// `base` のモジュールが番地の上で占める大きさ。MZ の見出しがあれば SizeOfImage。
+fn extent(guest: &mut Guest<'_>, base: Va) -> Result<u32, Halt> {
+    let [magic] = guest.words::<1>(base)?;
+    if magic == 0 { Ok(STUB_PAGE) } else { image_size(guest, base) }
+}
+
 /// 次のモジュールで関数を呼ぶ。残りが無ければ TRUE。
 fn next<L: Listing>(mut state: L, chars: Encoding, mut pending: Pending) -> Result<Step<Invoke, Pending>, Halt> {
     if pending.rest.is_empty() {
         return Ok(Step::Done(Answer::new(TRUE)));
     }
     let module = pending.rest.remove(0);
-    let size = image_size(&mut state.guest(), Va::new(module.base))?;
+    let size = extent(&mut state.guest(), Va::new(module.base))?;
     let name = name(&module.path, chars, state.code_page()).ok_or(Halt::Refused(crate::cases::ImagehlpCase::UnconvertedModulePath.into()))?;
     let args = arguments(state.word(), name, &module, size, pending.context);
     Ok(Step::Ask(Invoke { target: pending.callback.get(), args }, pending))

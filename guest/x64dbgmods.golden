@@ -16,6 +16,15 @@ stop.first
 stop.second
  call=0x00000001 exe context=0x00000001 size=0x00000001 path=0x00000001 name=x64dbgmods.exe
  answer=0x00000001 error=0xdeadbeef many=0x00000002
+path ntdll.dll C:\Windows\SYSTEM32\ntdll.dll
+path kernel32.dll C:\Windows\System32\KERNEL32.DLL
+path kernelbase.dll C:\Windows\System32\KERNELBASE.dll
+path dbghelp.dll C:\Windows\SYSTEM32\dbghelp.dll
+path ucrtbase.dll C:\Windows\System32\ucrtbase.dll
+path msvcp_win.dll C:\Windows\System32\msvcp_win.dll
+path combase.dll C:\Windows\System32\combase.dll
+path oleaut32.dll C:\Windows\System32\OLEAUT32.dll
+path rpcrt4.dll C:\Windows\System32\RPCRT4.dll
 null.process
  answer=0x00000000 error=0xc0000008 many=0x00000000
 null.callback

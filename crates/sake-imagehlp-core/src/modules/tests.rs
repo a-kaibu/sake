@@ -47,6 +47,7 @@ impl Host for Fake {
 /// SizeOfImage が `size` の像の見出しを一つ置き、その基底を返す。
 fn image(heap: &mut SoleHeap, size: u32) -> u32 {
     let base = heap.take(0x100, true).unwrap().unwrap();
+    heap.guest().write_words(Va::new(base), &[0x5A4D]).unwrap();
     heap.guest().write_words(Va::new(base.wrapping_add(0x3C)), &[0x40]).unwrap();
     heap.guest().write_words(Va::new(base.wrapping_add(0x90)), &[size]).unwrap();
     base

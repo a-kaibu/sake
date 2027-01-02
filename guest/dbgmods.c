@@ -84,7 +84,7 @@ static BOOL WINAPI seen(const void *name, U64 base, DWORD size, void *context, i
         number("call", calls == 1);
         put(base == exe ? " exe" : " kernel32");
         number("context", context == &context_mark);
-        number("size", size > 0x1000);
+        number("size", size >= 0x1000);
         shape(lower);
         put("\r\n");
     }
