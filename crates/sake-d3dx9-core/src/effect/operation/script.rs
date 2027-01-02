@@ -6,6 +6,7 @@ use super::validate::{Check, Declared};
 use super::{Answered, Copied, EffectCase, Gone, Next, refused};
 use crate::effect::{Effect, Effects};
 use crate::sprite::operation::{Given, Method};
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::step::Halt;
 
 /// IUnknown の AddRef の欄。
@@ -134,10 +135,8 @@ pub fn copy(effects: &mut Effects, address: u32) -> Option<Copied> {
         return None;
     }
     let Item::Keep { on, at, text } = effect.script.pop()? else { return None };
-    let effect = match on {
-        Some(on) => on,
-        None => address,
-    };
+    // 別の効果の指定が無ければ、呼ぶものを並べた効果の写し。
+    let effect = on.absent(Absent::Unset, address);
     Some(Copied { effect, at, text })
 }
 
