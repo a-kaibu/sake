@@ -266,3 +266,20 @@ fn xinput_events_under_grabs_match_xvfb() {
         }
     }
 }
+
+fn cursors(talk: &mut Talk<'_>) {
+    version(talk, 2, 4);
+    let own = talk.id(1);
+    opened(talk, &[(1, 0, 0, 0, 20, 20, 0, 0)], &[]);
+    for (window, cursor, device) in [(own, 0, 2), (talk.root, 0, 2), (own, 0, 3), (own, 0, 4), (own, 0, 9), (5, 0, 2), (own, 5, 2)] {
+        let request = talk.request(XINPUT, 42).u32(window).u32(cursor).u16(device).u16(0);
+        talk.send(request);
+    }
+}
+
+#[test]
+fn xinput_cursor_changes_match_xvfb() {
+    for order in [Order::Little, Order::Big] {
+        compare(order, cursors);
+    }
+}
