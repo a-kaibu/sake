@@ -173,9 +173,10 @@ impl<M: Machine> Processes<M> {
         account.own.peak = account.own.peak.max(resident);
         // (持ったままの robust futex は、メモリを手放す前に、持ち主が終わったと印す)
         let head = own.unguard();
+        let owner = robust::Owner(self.pids.view(thread).shown(thread));
         if head != 0 {
             let mut list = Robust::<M> { memory: memories.of(space)?, space, futexes: &mut self.futexes, failed: None };
-            robust::release(&mut list, M::ABI.longs(), head, robust::Owner(thread));
+            robust::release(&mut list, M::ABI.longs(), head, owner);
             if let Some(end) = list.failed {
                 return Err(end);
             }
@@ -253,9 +254,12 @@ impl<M: Machine> Processes<M> {
         if task.thread != pid {
             disk.times.forget(task.thread);
             disk.cgroups.forget(task.thread);
-            self.pids.forget(task.thread);
         }
         self.release(memories, task.leaving())?;
+        // (robust futex の持ち主の番号を訳すので、名前空間の所属はメモリを手放すまで残す)
+        if task.thread != pid {
+            self.pids.forget(task.thread);
+        }
         self.tasks.rejoin(task.process);
         Ok(())
     }

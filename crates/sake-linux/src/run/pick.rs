@@ -225,7 +225,7 @@ impl<M: Machine> Processes<M> {
         if !memories.of(task.placed.process)?.within_limits() {
             return Ok(Step::Over(End::Signaled(Signal::SEGMENTATION)));
         }
-        match Self::trace_executed(task, (former, self.pids.view(task.thread).shown(task.thread)))? {
+        match self.trace_executed(task, (former, self.pids.view(task.thread).shown(task.thread)))? {
             Some(stop) => Self::trace_stop(task, stop),
             None => Ok(Step::Again),
         }

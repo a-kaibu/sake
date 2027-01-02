@@ -1,6 +1,6 @@
 //! 追われているスレッドの終わりの知らせ (PTRACE_EVENT_EXIT)。
 
-use sake_linux_core::ptrace::{Event, Stop};
+use sake_linux_core::ptrace::{Event, Happening, Stop};
 
 use crate::end::{Case, End, Unsupported};
 use crate::machine::Machine;
@@ -20,7 +20,7 @@ fn told(own: &Thread) -> bool {
 
 /// `departure` で終わるスレッドの知らせの停止。
 fn stop(departure: Departure) -> Result<Stop, End> {
-    Ok(Stop::Happened(Event::Exit, exit(&departure.end())?.word()))
+    Ok(Stop::Happened(Happening::Exit(exit(&departure.end())?.word())))
 }
 
 impl<M: Machine> Processes<M> {
