@@ -17,7 +17,7 @@ use super::super::{Notify, Winmm};
 use super::*;
 
 /// 並びの順に起こす。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, Vec<Effect>) -> Result<(), End>)]
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, sake_winmm_core::wave::effects::Effects) -> Result<(), End>)]
 fn perform(ctx: &mut Ctx<'_, '_, Winmm>, effects: sake_winmm_core::wave::effects::Effects) -> Result<(), End> {
     for effect in effects {
         match effect {
