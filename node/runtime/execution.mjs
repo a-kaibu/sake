@@ -42,6 +42,8 @@ export class Execution extends Jit {
   constructor(now, profile = false) {
     super(now, profile);
     this.start = now();
+    // Linux のコマンドに貸しているファイルの中身 (番号はこの並びの位置)。
+    this.lent = [];
   }
 
   imports() {
@@ -51,6 +53,22 @@ export class Execution extends Jit {
       // 壁時計: 1601 年 1 月 1 日 0 時 (UTC) からの 100 ナノ秒と、UTC から地方時を引いた分。
       host_wall_utc: () => BigInt(Date.now()) * 10000n + 116444736000000000n,
       host_wall_bias: timezoneBias(),
+      // 貸したファイル `key` を `offset` から読む。読んだバイト数、読めなければ -1。
+      host_lent_read: (key, offset, out, len) => {
+        try {
+          const source = this.lent[Number(key)];
+          const view = this.bytes(out, len);
+          let done = 0;
+          while (done < len) {
+            const got = source.read(Number(offset) + done, view.subarray(done));
+            if (got === 0) break;
+            done += got;
+          }
+          return done;
+        } catch {
+          return -1;
+        }
+      },
       host_sleep_until: (nanos) => {
         const wait = nanos - (this.now() - this.start);
         if (wait <= 0n) return;
@@ -123,10 +141,33 @@ export class Execution extends Jit {
     return this.command(this.exports.sake_run_mac, exe, args, options);
   }
 
-  // Linux の実行ファイル `exe` (静的リンクの i386 か Arm64) を、runMac と同じ引数と、標準入力 `input` で実行する。
-  runLinux(exe, args, { input = new Uint8Array(0), ...options } = {}) {
+  // Linux の実行ファイル `exe` (i386・x86-64・Arm64) を、runMac と同じ引数と、標準入力 `input`、環境変数
+  // (`名前=値` の並び) `environment` で実行する。`mounts` はゲストの木に置く物の並び (node/mount.mjs の entries の形)。
+  runLinux(exe, args, { input = new Uint8Array(0), environment = [], mounts = [], ...options } = {}) {
     this.bytes(this.exports.sake_standard_input(input.length), input.length).set(input);
-    return this.command(this.exports.sake_run_linux, exe, args, options);
+    const words = new TextEncoder().encode(environment.join("\0"));
+    this.bytes(this.exports.sake_environment(words.length), words.length).set(words);
+    this.mount(mounts);
+    try {
+      return this.command(this.exports.sake_run_linux, exe, args, options);
+    } finally {
+      for (const source of this.lent) source.close?.();
+      this.lent = [];
+    }
+  }
+
+  // 次の Linux のコマンドの木に `mounts` の物を置く。
+  mount(mounts) {
+    const encoder = new TextEncoder();
+    this.lent = [];
+    for (const { path, kind, seconds, nanos, size = 0n, source, to = "" } of mounts) {
+      const name = encoder.encode(path);
+      const bytes = new Uint8Array([...name, ...encoder.encode(to)]);
+      this.bytes(this.exports.sake_mount_name(bytes.length), bytes.length).set(bytes);
+      const key = kind === "file" ? this.lent.push(source) - 1 : 0;
+      const code = { folder: 0, file: 1, link: 2 }[kind];
+      if (this.exports.sake_mount(code, name.length, BigInt(key), size, seconds, nanos) !== 0) throw new Error(`mount: ${path}`);
+    }
   }
 
   // 引数を置いて、コマンドの入口 `start` を呼ぶ。

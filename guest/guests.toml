@@ -4159,6 +4159,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "region"
+about = "国と表示言語、GetTempPath2、パッケージ、DEP の方針を調べる関数のゲスト (`guest/region.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "profile"
 about = "初期化ファイルを読むゲスト (`guest/profile.c`)。"
 golden = true
@@ -6565,6 +6571,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "playsound"
+about = "winmm の PlaySound と sndPlaySound のゲスト (`guest/playsound.c`、資源は `guest/playsound.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wasapivolume"
 about = "IAudioEndpointVolume のゲスト (`guest/wasapivolume.c`)。"
 golden = true
@@ -7778,6 +7790,20 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipattr"
+about = "GDI+ の画像の色の調整 (GpImageAttributes) の 6 個の関数と GdipAlloc・GdipFree の引数の確かめを見るゲスト (`guest/gdipattr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipattr"
+about = "gdipattr.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "gdipline"
 about = "GDI+ の線のグラデーションの筆 (GpLineGradient) の、作る関数・値を読み書きする関数・行列を変える関数を、点・長方形・角の格子に通すゲスト (`guest/gdipline.c`)。"
 golden = true
@@ -8248,6 +8274,13 @@ exit = 42
 golden = true
 codepage = 1252
 undrawn_menus = true
+
+[[guest]]
+name = "clipsib"
+about = "重なる子のウィンドウの WS_CLIPSIBLINGS を画素で比べるゲスト (`guest/clipsib.c`)。"
+golden = true
+codepage = 1252
+exit = 42
 
 [[guest]]
 name = "showkids"
@@ -9933,6 +9966,14 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "x64playsound"
+about = "x64 の PlaySound と sndPlaySound のゲスト (`guest/x64playsound.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64audio"
 about = "x64 の waveOut のゲスト (`guest/x64audio.c`)。"
 golden = true
@@ -11537,6 +11578,12 @@ exit = 42
 [[guest]]
 name = "d2dopacity"
 about = "Direct2D の FillOpacityMask のゲスト (`guest/d2dopacity.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dbounds"
+about = "Direct2D の画像の範囲と描画状態 1 のゲスト (`guest/d2dbounds.c`)。"
 golden = true
 exit = 42
 
@@ -13784,6 +13831,13 @@ codepage = 1252
 name = "fontlang"
 about = "GetFontLanguageInfo の答えを、面・大きさ・文字集合と、足した詰め幅の表の形ごとに読むゲスト (`guest/fontlang.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "charplace"
+about = "GetCharacterPlacementW のゲスト (`guest/charplace.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -19940,6 +19994,21 @@ codepage = 1252
 [[guest]]
 name = "x64eventsrc"
 about = "guest/eventsrc.c の x64 版。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
+name = "etwprov"
+about = "ETW の提供者の advapi32 の関数のゲスト (`guest/etwprov.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64etwprov"
+about = "guest/etwprov.c の x64 版。"
 golden = true
 exit = 42
 codepage = 1252

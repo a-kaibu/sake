@@ -7,7 +7,7 @@ use sake::host::FileIdentity;
 use sake_num::Clamped;
 mod files;
 pub use files::{open, change, relocate, hard_link, identify, list, close};
-pub(crate) use files::{read, write, resize};
+pub(crate) use files::{read, write, resize, lent_read};
 
 #[link(wasm_import_module = "sake")]
 unsafe extern "C" {
@@ -21,6 +21,7 @@ unsafe extern "C" {
     fn host_read(token: u64, offset: u64, len: u32, out: *mut u8) -> i64;
     fn host_write(token: u64, offset: u64, data: *const u8, len: u32) -> i64;
     fn host_resize(token: u64, len: u64) -> i32;
+    fn host_lent_read(key: u64, offset: u64, out: *mut u8, len: u32) -> i32;
     fn host_now() -> u64;
     fn host_sleep_until(nanos: u64);
     fn host_random(out: *mut u8, len: usize) -> i32;

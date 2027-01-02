@@ -7,6 +7,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
 
 use super::{Built, Placed, placed};
+use crate::state::Block;
 use crate::cases::E_INVALIDARG;
 use crate::cases::WRONG_FACTORY;
 use crate::arguments::known_fill;
@@ -36,7 +37,7 @@ pub enum Shape {
     /// 線の書式。
     Stroke(Stroke),
     /// 描画の状態の語と、持つ描画の設定 (無ければ 0)。
-    Block([u32; 12], u32),
+    Block(Block, u32),
 }
 
 /// 工場と図形を調べる口。

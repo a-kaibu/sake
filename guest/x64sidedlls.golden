@@ -17,6 +17,10 @@ dpi.null=0x80070006 error=0x00000006
 policy=0x00000000 error=0x000004d2
 policy.kind =0x00000000
 policy.null=0x00000057 error=0x000004d2
+windowing=0x00000000 error=0x000004d2
+windowing.kind =0x00000002
+diagnostic=0x00000000 error=0x000004d2
+diagnostic.kind =0x00000001
 draw.open=0x00000001 error=0x00000002
 draw.second=0x00000001 error=0x000004d2
 draw.null=0x00000000 error=0x000004d2

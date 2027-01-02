@@ -38,6 +38,7 @@ impl Libc {
             parent: self.parent,
             template: self.template,
             kin: self.kin.forked(),
+            codecs: self.codecs.forked(),
             messaging: self.messaging.clone(),
         }
     }

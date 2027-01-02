@@ -8,6 +8,7 @@ use sake_vector::real::Real;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Ask, Halt, Step};
 
+use crate::References;
 use crate::canvases::Target;
 use crate::canvases::clips::Targets;
 use crate::made::Factories;
@@ -30,7 +31,7 @@ pub use straight::{CreateContextAlone, CreateSurfaceTarget};
 
 
 /// 描画先と、装置の物。
-pub trait Surfaces: Targets + Factories + Lists {
+pub trait Surfaces: Targets + Factories + Lists + References {
     /// 物 `at` の装置。
     fn maker(&self, at: u32) -> Option<u32>;
     /// 装置 `device` の元の Direct3D 11 の装置。装置でなければ `None`。

@@ -67,10 +67,10 @@ impl Windows {
     }
 
     /// `region` (ウィンドウ `hwnd` のクライアントの座標) のうち、子なら見えている所 ([`Self::child_area`])、WS_CLIPCHILDREN のウィンドウなら
-    /// 見える子の下を除いた所 (Windows 実機 guest/formshow.golden: クライアントを覆う子のあるフォームには WM_PAINT は来るが、rcPaint は空)。
+    /// 見える子の下を除いた所、どちらも覆う兄弟の外 ([`Self::exposed`]。Windows 実機 guest/formshow.golden: クライアントを覆う子のあるフォームには WM_PAINT は来るが、rcPaint は空)。
     ///
     /// # 契約
-    /// - 後: 子なら `region` と見えている所の重なり、他は `region`。WS_CLIPCHILDREN があれば、そこから見える子のウィンドウの長方形を除いた残り @test(the_surfaces_follow_the_windows) @test(sake::guests formshow::the_default_host_matches_windows)
+    /// - 後: 子なら `region` と見えている所の重なりから覆う兄弟を除いた所、他は `region`。WS_CLIPCHILDREN があれば、そこから見える子のウィンドウの長方形を除いた残り @test(the_surfaces_follow_the_windows) @test(sake::guests formshow::the_default_host_matches_windows)
     #[must_use]
     pub fn uncovered(&self, hwnd: Hwnd, region: Region) -> Region {
         let mut left = match self.child_area(hwnd) {
@@ -80,14 +80,14 @@ impl Windows {
         if let Some(shape) = self.client_shape(hwnd) {
             left = left.intersect_region(&shape);
         }
-        let Some(window) = self.0.get(&hwnd).filter(|window| window.style & WS_CLIPCHILDREN != 0) else { return left };
+        let Some(window) = self.0.get(&hwnd) else { return left };
         let origin = Point { x: window.client().left, y: window.client().top };
+        left = self.exposed(hwnd, left, origin);
+        if window.style & WS_CLIPCHILDREN == 0 {
+            return left;
+        }
         for (at, child) in window.children.iter().filter_map(|&at| self.0.get(&at).map(|child| (at, child))).filter(|(_, child)| child.visible()) {
-            let whole = local(child.window, origin);
-            let taken = match self.shape(at) {
-                Some(shape) => shape.offset(Point { x: whole.left, y: whole.top }).intersect(whole),
-                None => Region::rect(whole),
-            };
+            let taken = self.footprint(at, child, origin);
             left = combine_scanline(left.areas(), taken.areas(), Mode::Diff);
         }
         left
@@ -122,6 +122,7 @@ impl Windows {
         let origin = Point { x: window.client().left, y: window.client().top };
         let outer = self.0.get(&parent)?;
         let area = Region::rect(self.within_family(local(outer.client(), origin), parent, origin));
+        let area = self.exposed(hwnd, area, origin);
         Some(match self.client_shape(hwnd) {
             Some(shape) => area.intersect_region(&shape),
             None => area,
@@ -137,7 +138,7 @@ impl Windows {
     pub fn visible_part(&self, hwnd: Hwnd) -> Option<Region> {
         let window = self.0.get(&hwnd)?;
         let clipped = window.style & WS_CLIPCHILDREN != 0 && window.children.iter().any(|child| self.0.get(child).is_some_and(Window::visible));
-        if !clipped && self.child_area(hwnd).is_none() && self.client_shape(hwnd).is_none() {
+        if !clipped && self.child_area(hwnd).is_none() && self.client_shape(hwnd).is_none() && !self.covered(hwnd) {
             return None;
         }
         let (width, height) = window.client().size();

@@ -1830,3 +1830,9 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - GetClipboardFormatNameW は大きさを字で数え、終端を含めて収まるだけ写して書いた字の数を返す。0 と 1 は ERROR_INSUFFICIENT_BUFFER、負は ERROR_NOACCESS。定義済みと 0xC000 未満の番号は ERROR_INVALID_PARAMETER、登録の無い番号は ERROR_INVALID_HANDLE。
 - GetKeyboardLayoutNameW は "00000409" を書く。
 - NotifyWinEvent はウィンドウが無くても最後のエラーを変えない。sake には SetWinEventHook が無いので、知らせを受ける相手はいない。SetWinEventHook を足すときは、ここで知らせを届ける。
+
+## 重なる子の切り抜き (guest/clipsib.golden、CI の Windows、2027-01-02)
+
+- 子は並びの下に足され、先に作った子が上になる。
+- WS_CLIPSIBLINGS の子の DC は上の見える兄弟のウィンドウの長方形を除く。クライアントの全体を覆わない兄弟があると GetClipBox は COMPLEXREGION を返し、囲む長方形はクライアントのまま。塗っても描き直しても上の兄弟の画素は変わらない。
+- WS_CLIPSIBLINGS の無い子は上の兄弟の上にも描く。
