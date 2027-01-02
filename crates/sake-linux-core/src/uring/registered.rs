@@ -1,6 +1,7 @@
 //! 登録した記述子の表 (`IORING_REGISTER_FILES`)。枠ごとに、輪が持つ開いたものの番号。
 
 use super::operation::Operation;
+use super::slots::{Destination, Installed};
 use crate::errno::Errno;
 
 /// 表の枠の最も多い数 (`IORING_MAX_FIXED_FILES`)。
@@ -45,13 +46,21 @@ pub const fn admits(asked: Asking) -> Result<(), Errno> {
 
 /// 登録した記述子の表。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Registered(Vec<Option<u64>>);
+pub struct Registered {
+    slots: Vec<Option<u64>>,
+    /// 空きを探し始める枠。置いた枠の次か、空けた枠。
+    hint: usize,
+    /// 空きを選ぶ範囲 (`IORING_REGISTER_FILE_ALLOC_RANGE`)。
+    start: usize,
+    end: usize,
+}
 
 impl Registered {
     /// 枠ごとに持つものを `slots` にした表。
     #[must_use]
     pub const fn new(slots: Vec<Option<u64>>) -> Registered {
-        Registered(slots)
+        let end = slots.len();
+        Registered { slots, hint: 0, start: 0, end }
     }
 
     /// 枠 `index` の持つもの。枠の外か空なら `None`。
@@ -61,7 +70,7 @@ impl Registered {
     #[must_use]
     pub fn get(&self, index: i32) -> Option<u64> {
         let at = usize::try_from(index).ok()?;
-        self.0.get(at).copied().flatten()
+        self.slots.get(at).copied().flatten()
     }
 
     /// 範囲 `asked` を置き換えられるか。
@@ -76,7 +85,7 @@ impl Registered {
     pub fn check(&self, asked: Span) -> Result<(), Errno> {
         let end = asked.offset.checked_add(asked.count).ok_or(Errno::Overflow)?;
         match usize::try_from(end) {
-            Ok(end) if end <= self.0.len() => Ok(()),
+            Ok(end) if end <= self.slots.len() => Ok(()),
             Ok(_) | Err(_) => Err(Errno::Invalid),
         }
     }
@@ -86,10 +95,93 @@ impl Registered {
     /// # 契約
     /// - 後: 持つものは一つずつ表か答えにある @test(sake-linux-core uring::tests::registering::the_table_keeps_what_it_is_given)
     pub fn replace(&mut self, slot: u32, value: Option<u64>) -> Option<u64> {
-        match usize::try_from(slot).ok().and_then(|at| self.0.get_mut(at)) {
-            Some(held) => std::mem::replace(held, value),
-            None => value,
+        let Ok(at) = usize::try_from(slot) else { return value };
+        let Some(held) = self.slots.get_mut(at) else { return value };
+        let previous = std::mem::replace(held, value);
+        if previous.is_some() {
+            self.hint = at;
         }
+        if value.is_some() {
+            self.hint = at.saturating_add(1);
+        }
+        previous
+    }
+
+    /// 開いた `value` を `into` の枠に置く。
+    ///
+    /// # 契約
+    /// - 拒む: 空きを選べなければ ENFILE、表の外の枠なら EINVAL。拒めば枠は変えない
+    /// - 後: Linux と同じ順で選んだ枠 @test(sake-linux-core uring::tests::registering::free_slots_are_chosen_from_the_hint)
+    ///
+    /// # Errors
+    ///
+    /// 上の条件。
+    pub fn install(&mut self, into: Destination, value: u64) -> Result<Installed, Errno> {
+        let (at, answer) = match into {
+            Destination::Slot(slot) => (slot, 0),
+            Destination::Free => {
+                let free = u32::try_from(self.free()?).map_err(|_| Errno::TooManyInSystem)?;
+                (free, free)
+            }
+        };
+        if !self.holds_slot(at) {
+            return Err(Errno::Invalid);
+        }
+        Ok(Installed { answer, previous: self.replace(at, Some(value)) })
+    }
+
+    /// 枠 `slot` を空けて、持っていたものを返す (`close` の枠の指定)。
+    ///
+    /// # 契約
+    /// - 拒む: 表の外なら EINVAL、空なら EBADF
+    /// - 後: 枠は空 @test(sake-linux-core uring::tests::registering::free_slots_are_chosen_from_the_hint)
+    ///
+    /// # Errors
+    ///
+    /// 上の条件。
+    pub fn remove(&mut self, slot: u32) -> Result<u64, Errno> {
+        if !self.holds_slot(slot) {
+            return Err(Errno::Invalid);
+        }
+        self.replace(slot, None).ok_or(Errno::BadDescriptor)
+    }
+
+    /// 空きを選ぶ範囲を `asked` にする。
+    ///
+    /// # 契約
+    /// - 拒む: [`Registered::check`] と同じ
+    /// - 後: 範囲の始めから探す @test(sake-linux-core uring::tests::registering::free_slots_are_chosen_from_the_hint)
+    ///
+    /// # Errors
+    ///
+    /// 上の条件。
+    pub fn restrict(&mut self, asked: Span) -> Result<(), Errno> {
+        self.check(asked)?;
+        let (Ok(start), Ok(count)) = (usize::try_from(asked.offset), usize::try_from(asked.count)) else { return Err(Errno::Invalid) };
+        (self.start, self.end, self.hint) = (start, start.saturating_add(count), start);
+        Ok(())
+    }
+
+    /// 表に枠 `slot` があるか。
+    fn holds_slot(&self, slot: u32) -> bool {
+        match usize::try_from(slot) {
+            Ok(at) => at < self.slots.len(),
+            Err(_) => false,
+        }
+    }
+
+    /// 空いた枠。探し始める枠から範囲の終わりまで、無ければ範囲の始めから元の所まで (`io_file_bitmap_get`)。
+    fn free(&mut self) -> Result<usize, Errno> {
+        let empty = |from: usize, to: usize| (from..to.min(self.slots.len())).find(|&at| matches!(self.slots.get(at), Some(None)));
+        if let Some(at) = empty(self.hint, self.end) {
+            return Ok(at);
+        }
+        if self.hint == self.start {
+            return Err(Errno::TooManyInSystem);
+        }
+        let found = empty(self.start, self.hint);
+        self.hint = self.start;
+        found.ok_or(Errno::TooManyInSystem)
     }
 
     /// 持っているものの全て。
@@ -99,7 +191,7 @@ impl Registered {
     #[must_use]
     pub fn held(&self) -> Vec<u64> {
         let mut held = Vec::new();
-        for slot in self.0.iter().flatten() {
+        for slot in self.slots.iter().flatten() {
             held.push(*slot);
         }
         held
@@ -130,6 +222,15 @@ impl Operation {
         }
     }
 
+    /// 開くものを記述子でなく置く枠。
+    #[must_use]
+    pub const fn destination(&self) -> Option<Destination> {
+        match self {
+            Operation::Accept { into, .. } | Operation::Open { into, .. } => *into,
+            Operation::Transfer { .. } | Operation::Message { .. } | Operation::Sync { .. } | Operation::Close { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::Poll { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) | Operation::Connect { .. } | Operation::Shutdown { .. } => None,
+        }
+    }
+
     /// 指す記述子。記述子の指すものに対して行わない操作は `None`。
     ///
     /// # 契約
@@ -154,7 +255,7 @@ impl Operation {
             Operation::Sync { descriptor: _, ranged } => Operation::Sync { descriptor: fd, ranged },
             Operation::Poll { descriptor: _, events, repeating } => Operation::Poll { descriptor: fd, events, repeating },
             Operation::Message { sending, descriptor: _, address, length, flags, manner, choice } => Operation::Message { sending, descriptor: fd, address, length, flags, manner, choice },
-            Operation::Accept { descriptor: _, at, size, flags, repeating } => Operation::Accept { descriptor: fd, at, size, flags, repeating },
+            Operation::Accept { descriptor: _, at, size, flags, repeating, into } => Operation::Accept { descriptor: fd, at, size, flags, repeating, into },
             Operation::Connect { descriptor: _, at, length } => Operation::Connect { descriptor: fd, at, length },
             Operation::Shutdown { descriptor: _, how } => Operation::Shutdown { descriptor: fd, how },
             Operation::Close { .. } | Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) | Operation::Timeout(_) | Operation::LinkTimeout(_) | Operation::TimeoutRemove { .. } | Operation::PollRemove { .. } | Operation::Cancel(_) | Operation::Buffers(_) => self,
