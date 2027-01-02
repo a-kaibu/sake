@@ -123,7 +123,10 @@ proptest! {
     #[test]
     fn a_context_menu_goes_to_the_parent(facts in model()) {
         let answer = act(Asked { message: 0x007B, wparam: 0, lparam: 0 }, &facts);
-        prop_assert_eq!(answer, Ok(facts.parent.map_or(Act::Nothing, Act::AskParent)));
+        prop_assert_eq!(answer, Ok(match facts.parent {
+            Some(parent) => Act::AskParent(parent),
+            None => Act::Nothing,
+        }));
     }
 
     #[test]

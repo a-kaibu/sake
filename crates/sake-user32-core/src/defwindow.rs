@@ -234,7 +234,10 @@ pub fn act(asked: Asked, facts: &impl Facts) -> Result<Act, User32Case> {
             None => return Err(User32Case::MouseActivateOffClient),
         },
         // 子は WM_CONTEXTMENU を親へそのまま渡す (Windows 実機 guest/listclick.golden の right)。
-        WM_CONTEXTMENU => facts.parent().map_or(Act::Nothing, Act::AskParent),
+        WM_CONTEXTMENU => match facts.parent() {
+            Some(parent) => Act::AskParent(parent),
+            None => Act::Nothing,
+        },
         WM_SETCURSOR => Act::SetCursor,
         WM_RBUTTONUP => Act::ContextMenu,
         WM_CANCELMODE if facts.capture() == Capture::Held => return Err(User32Case::CancelModeWithCapture),
