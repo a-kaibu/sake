@@ -42,8 +42,6 @@ pub enum LoaderResume {
 pub enum Pending {
     /// 純粋な crate に書いた関数の待ち。続きはスレッドの状態が持つ ([`super::step`])。
     Step,
-    /// 名前のパイプの空きを待つスレッド ([`kernel32::pipe::waits`])。
-    PipeName,
     /// パイプの相手の端を待つスレッド ([`kernel32::pipe`])。
     Pipe {
         /// 答えを書く所。
@@ -110,7 +108,6 @@ impl Pending {
         match self {
             Pending::Pipe { notice, .. } => notice?.event,
             Pending::Step
-            | Pending::PipeName
             | Pending::Overlapped { .. }
             | Pending::Loader { .. }
             | Pending::Heap { .. }

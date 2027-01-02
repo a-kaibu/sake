@@ -44,15 +44,15 @@ proptest! {
         let (key, _) = machine.create(base, "top", rights);
         machine.spell(Encoding::Ansi, NAME, "top");
         let done = reg_delete_tree::<Ansi>(machine.keys(), if named { (base, NAME) } else { (key, NULL) }).unwrap().value;
-        let user = machine.keys().lookup(base, Need::Nothing).unwrap().unwrap().id;
+        let user = machine.keys().lookup(base, Need::Nothing).unwrap().unwrap().at.id();
         let left = machine.registry.child(user, &crate::tree::units("top"));
         if named {
             prop_assert_eq!((done, left), (0, None));
         } else {
             let kept = usize::from(rights == 1);
             prop_assert_eq!(done, if rights == 1 { WinError::ACCESS_DENIED.number() } else { 0 });
-            let Opened { id, .. } = machine.keys().lookup(top, Need::Nothing).unwrap().unwrap();
-            let node = machine.registry.node(id).unwrap();
+            let Opened { at, .. } = machine.keys().lookup(top, Need::Nothing).unwrap().unwrap();
+            let node = machine.registry.node(at.id()).unwrap();
             prop_assert_eq!((node.children.len(), node.values.len()), (0, kept));
         }
     }

@@ -3,6 +3,8 @@
 use serde::Serialize;
 
 use crate::api::{Functions, Methods};
+use crate::apps::Used;
+use crate::apps_page;
 use crate::history::Sample;
 use crate::percent;
 
@@ -31,6 +33,8 @@ pub struct Refusal {
 /// 一回分の全ての数。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Report {
+    /// 実際のアプリが使う関数。
+    pub used: Used,
     /// DLL ごとの関数。
     pub functions: Vec<Functions>,
     /// インターフェイスごとの方法。
@@ -171,7 +175,8 @@ pub fn markdown(report: &Report) -> String {
     let (have, of, wide) = totals(&report.functions);
     let (methods_have, methods_of) = slots(report.methods.iter());
     let mut out = format!("# sake の進み具合\n\nソースから `sake-progress` が数えた。手で直さない。版: {}。\n\n", now.unwrap_or_default());
-    out.push_str("| 全体 | 数 | 分母 | 割合 | |\n|---|---:|---:|---:|---|\n");
+    out.push_str(&apps_page::markdown(&report.used));
+    out.push_str("\n## 参考: 実機の DLL が公開する名前の全て\n\n| 全体 | 数 | 分母 | 割合 | |\n|---|---:|---:|---:|---|\n");
     for (what, have, of) in [("Windows の関数 (32 ビット)", have, of), ("同じく x64 から呼べる", wide, of), ("COM の方法", methods_have, methods_of)] {
         out.push_str(&format!("| {what} | {have} | {of} | {} | `{}` |\n", share(have, of), bar(have, of)));
     }

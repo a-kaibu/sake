@@ -81,8 +81,8 @@ struct Listing {
 }
 
 /// 開いたキーの番号 `index` の子。
-fn child_at(keys: &Keys<'_>, Opened { id, .. }: Opened, index: Index) -> Result<Listing, Stop> {
-    let node = keys.whole(id)?;
+fn child_at(keys: &Keys<'_>, Opened { at, .. }: Opened, index: Index) -> Result<Listing, Stop> {
+    let node = keys.whole(at)?;
     let child = node.children.ids().nth(host_len(index.0)).ok_or(Stop::Told(NO_MORE_ITEMS))?;
     let node = keys.node(child)?;
     Ok(Listing { name: node.name.clone(), class: node.class.units().to_vec(), written: node.written })
@@ -190,7 +190,7 @@ fn enum_value(keys: &mut Keys<'_>, chars: Encoding, (key, index, name, len, rese
     if reserved.get() != 0 || name.get() == 0 || len.get() == 0 || (data.get() != 0 && size.get() == 0) {
         return Err(Stop::Told(WinError::INVALID_PARAMETER));
     }
-    let Opened { id, .. } = match keys.lookup(key, Need::Query)? {
+    let Opened { at, .. } = match keys.lookup(key, Need::Query)? {
         Ok(opened) => opened,
         Err(refusal @ Unusable::Refused(_)) => {
             if chars == Encoding::Wide {
@@ -200,7 +200,7 @@ fn enum_value(keys: &mut Keys<'_>, chars: Encoding, (key, index, name, len, rese
         }
         Err(Unusable::NotAKey) => return Err(Stop::Told(WinError::INVALID_HANDLE)),
     };
-    let node = keys.valued(id)?;
+    let node = keys.valued(at)?;
     let Some(value) = node.values.get(host_len(index.0)) else {
         if chars == Encoding::Wide {
             keys.put_absent(Receivers { kind, data, size })?;
