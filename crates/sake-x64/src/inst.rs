@@ -2,6 +2,7 @@
 //!
 //! 32 ビットの x86 と意味が同じ小さな種類 (演算・条件・文字列の種類など) は sake-cpu のものを使う。
 
+use sake_isa::Sign;
 use sake_cpu::alu::{Cond, Shift};
 use sake_cpu::inst::mmx::Mmx;
 use sake_cpu::inst::x87::X87;
@@ -65,7 +66,7 @@ pub enum Op {
     /// 広げる移動 (MOVZX・MOVSX・MOVSXD)。
     MovExtend {
         /// 符号拡張か。
-        signed: bool,
+        sign: Sign,
         /// 書く幅。
         width: Width,
         /// 読む幅。

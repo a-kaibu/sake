@@ -3,6 +3,7 @@
 //! 欄のビットから直に求める。広げる向きは、信号を出す NaN でなければ正確で印に関わらない。狭める向きは、答えが半精度の正規化数になる
 //! 入力は最も近い値へ丸め、非正規化数・0・無限大は正確なときに求める。他は命令の前で抜ける。
 
+use sake_isa::Sign;
 use sake_arm64::Vreg;
 use sake_arm64::bits::ones;
 use sake_arm64::inst::{Lane, Shape};
@@ -13,7 +14,7 @@ use crate::exact::Floats;
 use crate::exact::lossless::Lossless;
 use crate::arm64::Effect;
 use crate::ir::Bin;
-use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Sign, Toward, VectorBin, VectorUn};
+use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Toward, VectorBin, VectorUn};
 use crate::arm64::exec::ArmExec;
 use crate::arm64::vector::{small, width};
 use super::estimate::layout;
@@ -50,7 +51,7 @@ impl ArmExec<'_> {
         let first = self.all(lane, infinity.wrapping_add(1));
         let past = self.both(VectorBin::Sub(width(lane)), magnitude, first);
         let span = self.all(lane, ones(FRACTION.wrapping_sub(1)).wrapping_sub(1));
-        let ok = self.over(false, lane, past, span);
+        let ok = self.over(Sign::Unsigned, lane, past, span);
         self.require(form.size, form.extent, ok);
         let sign = self.all(lane, 0x8000);
         let sign = self.both(VectorBin::And, half, sign);
@@ -62,14 +63,14 @@ impl ArmExec<'_> {
         let exponent = self.all(lane, bias.wrapping_mul(2).wrapping_add(1).wrapping_shl(fraction));
         let special = self.both(VectorBin::Or, shifted, exponent);
         let largest = self.all(lane, infinity.wrapping_sub(1));
-        let is_special = self.over(false, lane, magnitude, largest);
+        let is_special = self.over(Sign::Unsigned, lane, magnitude, largest);
         let value = self.packed(Packed::Pick(is_special, [special, normal]));
         // 非正規化数と 0 は、仮数の欄の整数の 2^-24 倍。単精度で求めて、倍精度ならそれを広げる。
         let whole = self.each(VectorUn::Change(Change::FromInts(Sign::Signed, Size::Single)), magnitude);
         let unit = self.every(Size::Single, power_of_two(Size::Single, -24));
         let denormal = self.both(VectorBin::Float(FloatBin::Mul, Size::Single), whole, unit);
         let least = self.all(lane, 1u64 << FRACTION);
-        let is_denormal = self.over(false, lane, least, magnitude);
+        let is_denormal = self.over(Sign::Unsigned, lane, least, magnitude);
         let denormal = match form.size {
             Size::Single => denormal,
             Size::Double => {
@@ -99,14 +100,14 @@ impl ArmExec<'_> {
         let least = bias.wrapping_sub(BIAS).wrapping_add(1).wrapping_shl(fraction);
         let limit = bias.wrapping_add(BIAS).wrapping_shl(fraction) | ones(11).wrapping_shl(fraction.wrapping_sub(11));
         let lowest = self.all(lane, least);
-        let tiny = self.over(false, lane, lowest, magnitude);
+        let tiny = self.over(Sign::Unsigned, lane, lowest, magnitude);
         let limit = self.all(lane, limit);
-        let below_limit = self.over(false, lane, limit, magnitude);
+        let below_limit = self.over(Sign::Unsigned, lane, limit, magnitude);
         let mut normal = self.both(VectorBin::AndNot, below_limit, tiny);
         if self.unrounded() {
             let kept = self.all(lane, ones(dropped));
             let lost = self.both(VectorBin::And, magnitude, kept);
-            let whole = self.over(false, lane, one, lost);
+            let whole = self.over(Sign::Unsigned, lane, one, lost);
             normal = self.both(VectorBin::And, normal, whole);
         }
         // 非正規化数と 0 は、2^24 倍が整数なら正確で、印を立てない。整数の値は、2^fraction を足すと仮数の下位に現れる。
@@ -132,14 +133,14 @@ impl ArmExec<'_> {
         let rebiased = self.both(VectorBin::Sub(width(lane)), magnitude, rebias);
         let below = self.all(lane, ones(dropped.wrapping_sub(1)));
         let raised = self.both(VectorBin::Add(width(lane)), rebiased, below);
-        let last = self.right(false, lane, magnitude, dropped, false);
+        let last = self.right(Sign::Unsigned, lane, magnitude, dropped, false);
         let last = self.both(VectorBin::And, last, one);
         let raised = self.both(VectorBin::Add(width(lane)), raised, last);
-        let rounded = self.right(false, lane, raised, dropped, false);
+        let rounded = self.right(Sign::Unsigned, lane, raised, dropped, false);
         let rounded = self.packed(Packed::Pick(tiny, [denormal, rounded]));
         let largest = self.all(lane, 0x7C00);
         let rounded = self.packed(Packed::Pick(infinite, [largest, rounded]));
-        let signs = self.right(false, lane, n, lane.bits().wrapping_sub(16), false);
+        let signs = self.right(Sign::Unsigned, lane, n, lane.bits().wrapping_sub(16), false);
         let kept = self.all(lane, 0x8000);
         let signs = self.both(VectorBin::And, signs, kept);
         let half = self.both(VectorBin::Or, rounded, signs);

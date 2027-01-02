@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Access, Addr64, Address, Cause, Gate, MemFault};
+use super::{Access, Addr64, Address, Cause, Gate, MemFault, Sign};
 
 /// 端と小さな数の混ざる 64 ビットの数。
 fn edgy() -> impl Strategy<Value = u64> {
@@ -16,6 +16,14 @@ fn wrapped(value: u128, bits: u32) -> u64 {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 符号なしを表す欄が立っていなければ符号つきで、逆の見方は欄を裏返すのと同じ。
+    #[test]
+    fn an_unsigned_bit_names_the_sign(unsigned: bool) {
+        let sign = Sign::from_unsigned_bit(unsigned);
+        prop_assert_eq!(sign.is_signed(), !unsigned);
+        prop_assert_eq!(sign.opposite(), Sign::from_unsigned_bit(!unsigned));
+    }
 
     /// 番地は持たせた値のままで、進めると空間の端で回る。
     #[test]

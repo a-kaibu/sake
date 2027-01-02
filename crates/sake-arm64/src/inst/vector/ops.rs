@@ -1,5 +1,6 @@
 //! 要素ごとの演算の種類。
 
+use sake_isa::Sign;
 use super::AddSub;
 
 /// 三つのレジスタのビットごとの演算。
@@ -141,7 +142,7 @@ pub enum LaneUnary {
     /// 元の値に、符号の扱いが逆の値を足して飽和する (SUQADD・USQADD)。`signed` は元の値と結果が符号つきか。
     AddMixed {
         /// 元の値と結果が符号つきか。
-        signed: bool,
+        sign: Sign,
     },
     /// 0 と比べて、成り立てば全て 1。
     Compare(ZeroTest),
@@ -157,7 +158,7 @@ pub enum ShiftOp {
     /// 右へ。
     Right {
         /// 符号つきか。
-        signed: bool,
+        sign: Sign,
         /// 丸めるか。
         round: bool,
         /// 元の値に足すか。
@@ -177,9 +178,9 @@ pub enum ShiftOp {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Saturate {
     /// 元の値を符号つきで読むか。
-    pub from_signed: bool,
+    pub from: Sign,
     /// 結果の範囲が符号つきか。
-    pub to_signed: bool,
+    pub to: Sign,
 }
 
 /// 要素の並べ替え。

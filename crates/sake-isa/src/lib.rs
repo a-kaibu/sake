@@ -47,6 +47,47 @@ impl Addr64 {
     }
 }
 
+/// 整数を符号つきと見るか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Sign {
+    /// 符号つき。
+    Signed,
+    /// 符号なし。
+    Unsigned,
+}
+
+impl Sign {
+    /// 命令の、符号なしを表す欄 (arm64 の U) の読み方。
+    ///
+    /// # 契約
+    /// - 後: 立っていれば符号なし @test(an_unsigned_bit_names_the_sign)
+    #[must_use]
+    pub const fn from_unsigned_bit(set: bool) -> Self {
+        if set { Self::Unsigned } else { Self::Signed }
+    }
+
+    /// 逆の見方。
+    ///
+    /// # 契約
+    /// - 後: 符号つきなら符号なし、符号なしなら符号つき @test(an_unsigned_bit_names_the_sign)
+    #[must_use]
+    pub const fn opposite(self) -> Self {
+        match self {
+            Self::Signed => Self::Unsigned,
+            Self::Unsigned => Self::Signed,
+        }
+    }
+
+    /// 符号つきか。
+    ///
+    /// # 契約
+    /// - 後: [`Sign::Signed`] だけが `true` @test(an_unsigned_bit_names_the_sign)
+    #[must_use]
+    pub const fn is_signed(self) -> bool {
+        matches!(self, Self::Signed)
+    }
+}
+
 /// メモリへのアクセスの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {

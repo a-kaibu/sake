@@ -1,12 +1,13 @@
 //! 要素ごとの 2 オペランドの演算。
 
+use sake_isa::Sign;
 use sake_arm64::Vreg;
 use sake_arm64::inst::{Lane, LaneOp, Shape, VectorLogic};
 use sake_cpu::inst::sse::Shift;
 use crate::ir::V128;
 use crate::ir::vector::{Half, Packed, Short, VectorBin, VectorUn};
 use crate::arm64::exec::ArmExec;
-use crate::arm64::vector::{short, sign, small, tiny, width};
+use crate::arm64::vector::{short, small, tiny, width};
 
 impl ArmExec<'_> {
     /// 128 ビットの論理演算の値。
@@ -29,8 +30,8 @@ impl ArmExec<'_> {
     }
 
     /// 要素ごとの二項の演算 (`d` は前の値)。
-    #[flux_rs::spec(fn(&mut Self, LaneOp, bool, Shape, [V128; 3]) -> Option<V128>)]
-    pub(super) fn lanewise(&mut self, op: LaneOp, signed: bool, shape: Shape, [d, n, m]: [V128; 3]) -> Option<V128> {
+    #[flux_rs::spec(fn(&mut Self, LaneOp, Sign, Shape, [V128; 3]) -> Option<V128>)]
+    pub(super) fn lanewise(&mut self, op: LaneOp, sign: Sign, shape: Shape, [d, n, m]: [V128; 3]) -> Option<V128> {
         let lane = shape.lane;
         let add = VectorBin::Add(width(lane));
         Some(match op {
@@ -47,10 +48,10 @@ impl ArmExec<'_> {
             }
             // a + b = 2 (a & b) + (a ^ b) = 2 (a | b) − (a ^ b)。
             LaneOp::HalvingAdd { round } => match tiny(lane) {
-                Some(tiny) if round && !signed => self.both(VectorBin::Average(tiny), n, m),
+                Some(tiny) if round && !sign.is_signed() => self.both(VectorBin::Average(tiny), n, m),
                 Some(_) | None => {
                     let apart = self.both(VectorBin::Xor, n, m);
-                    let apart = self.right(signed, lane, apart, 1, false);
+                    let apart = self.right(sign, lane, apart, 1, false);
                     let shared = self.both(if round { VectorBin::Or } else { VectorBin::And }, n, m);
                     self.both(if round { VectorBin::Sub(width(lane)) } else { add }, shared, apart)
                 }
@@ -58,15 +59,15 @@ impl ArmExec<'_> {
             // a − b = (a ^ b) − 2 (!a & b)。
             LaneOp::HalvingSub => {
                 let apart = self.both(VectorBin::Xor, n, m);
-                let apart = self.right(signed, lane, apart, 1, false);
+                let apart = self.right(sign, lane, apart, 1, false);
                 let borrowed = self.both(VectorBin::AndNot, m, n);
                 self.both(VectorBin::Sub(width(lane)), apart, borrowed)
             }
-            LaneOp::SaturatingAdd => self.clamped(true, signed, shape, n, m),
-            LaneOp::SaturatingSub => self.clamped(false, signed, shape, n, m),
-            LaneOp::Greater => self.over(signed, lane, n, m),
+            LaneOp::SaturatingAdd => self.clamped(true, sign, shape, n, m),
+            LaneOp::SaturatingSub => self.clamped(false, sign, shape, n, m),
+            LaneOp::Greater => self.over(sign, lane, n, m),
             LaneOp::GreaterEqual => {
-                let below = self.over(signed, lane, m, n);
+                let below = self.over(sign, lane, m, n);
                 self.each(VectorUn::Not, below)
             }
             LaneOp::Equal => self.both(VectorBin::Equal(width(lane)), n, m),
@@ -74,22 +75,22 @@ impl ArmExec<'_> {
                 let (shared, zero) = (self.both(VectorBin::And, n, m), self.constant(0));
                 self.differs(lane, shared, zero)
             }
-            LaneOp::Max => self.extreme(true, signed, lane, n, m),
-            LaneOp::Min => self.extreme(false, signed, lane, n, m),
-            LaneOp::Difference => self.distance(signed, lane, n, m),
+            LaneOp::Max => self.extreme(true, sign, lane, n, m),
+            LaneOp::Min => self.extreme(false, sign, lane, n, m),
+            LaneOp::Difference => self.distance(sign, lane, n, m),
             LaneOp::DifferenceAdd => {
-                let distance = self.distance(signed, lane, n, m);
+                let distance = self.distance(sign, lane, n, m);
                 self.both(add, d, distance)
             }
             LaneOp::DoubleMulHigh { round } => self.double_high(round, shape, n, m)?,
             LaneOp::PolyMul => self.carryless_product(lane, lane, n, m),
-            LaneOp::Shift { round, saturate } => self.variable_shift(signed, shape, (round, saturate), n, m),
+            LaneOp::Shift { round, saturate } => self.variable_shift(sign, shape, (round, saturate), n, m),
         })
     }
 
     /// 要素ごとの差の絶対値。
-    pub(super) fn distance(&mut self, signed: bool, lane: Lane, a: V128, b: V128) -> V128 {
-        let (most, least) = (self.extreme(true, signed, lane, a, b), self.extreme(false, signed, lane, a, b));
+    pub(super) fn distance(&mut self, sign: Sign, lane: Lane, a: V128, b: V128) -> V128 {
+        let (most, least) = (self.extreme(true, sign, lane, a, b), self.extreme(false, sign, lane, a, b));
         self.both(VectorBin::Sub(width(lane)), most, least)
     }
 
@@ -97,7 +98,7 @@ impl ArmExec<'_> {
     pub(super) fn product(&mut self, lane: Lane, a: V128, b: V128) -> V128 {
         match lane {
             Lane::B => {
-                let wide = [Half::Low, Half::High].map(|half| self.both(VectorBin::MulLong(sign(false), half, Short::B), a, b));
+                let wide = [Half::Low, Half::High].map(|half| self.both(VectorBin::MulLong(Sign::Unsigned, half, Short::B), a, b));
                 self.arranged(lane, wide, |at| at.wrapping_mul(2))
             }
             Lane::H => self.both(VectorBin::MulWord, a, b),
@@ -111,7 +112,7 @@ impl ArmExec<'_> {
         let (narrow, lane) = (short(shape.lane)?, shape.lane.doubled());
         let add = VectorBin::Add(width(lane));
         let halves = [Half::Low, Half::High].map(|half| {
-            let product = self.both(VectorBin::MulLong(sign(true), half, narrow), a, b);
+            let product = self.both(VectorBin::MulLong(Sign::Signed, half, narrow), a, b);
             let twice = self.both(add, product, product);
             if !round {
                 return twice;
@@ -124,24 +125,24 @@ impl ArmExec<'_> {
     }
 
     /// 形の要素を一つに畳んだ値 (下位の要素)。
-    pub(super) fn folded(&mut self, op: LaneOp, signed: bool, shape: Shape, mut value: V128) -> Option<V128> {
+    pub(super) fn folded(&mut self, op: LaneOp, sign: Sign, shape: Shape, mut value: V128) -> Option<V128> {
         let mut step = small(shape.count).wrapping_shr(1);
         while step > 0 {
             let above = self.arranged(shape.lane, [value; 2], |at| at.wrapping_add(step));
-            value = self.lanewise(op, signed, shape, [value, value, above])?;
+            value = self.lanewise(op, sign, shape, [value, value, above])?;
             step = step.wrapping_shr(1);
         }
         Some(value)
     }
 
     /// 隣り合う要素の和を、二倍の幅の要素にする。
-    pub(super) fn pair_sums(&mut self, signed: bool, lane: Lane, n: V128) -> V128 {
+    pub(super) fn pair_sums(&mut self, sign: Sign, lane: Lane, n: V128) -> V128 {
         if let Some(tiny) = tiny(lane) {
-            return self.each(VectorUn::AddPairs(sign(signed), tiny), n);
+            return self.each(VectorUn::AddPairs(sign, tiny), n);
         }
         let (to, bits) = (lane.doubled(), lane.bits());
         let raised = self.moved(Shift::Left, to, n, bits);
-        let (firsts, seconds) = (self.right(signed, to, raised, bits, false), self.right(signed, to, n, bits, false));
+        let (firsts, seconds) = (self.right(sign, to, raised, bits, false), self.right(sign, to, n, bits, false));
         self.both(VectorBin::Add(width(to)), firsts, seconds)
     }
 }

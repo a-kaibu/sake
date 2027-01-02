@@ -23,18 +23,18 @@ fn element() -> impl Strategy<Value = u64> {
 }
 
 /// 要素の値を、桁ごとに足し合わせて読む。
-fn read(signed: bool, lane: Lane, bits: u64) -> i128 {
+fn read(sign: Sign, lane: Lane, bits: u64) -> i128 {
     (0..lane.bits()).map(|bit| {
         let weight = i128::from(bits >> bit & 1) << bit;
-        if signed && bit.wrapping_add(1) == lane.bits() { weight.wrapping_neg() } else { weight }
+        if sign.is_signed() && bit.wrapping_add(1) == lane.bits() { weight.wrapping_neg() } else { weight }
     }).sum()
 }
 
 /// 要素へ収まらなければ、最も近い端の値。
-fn clamp(signed: bool, lane: Lane, value: i128) -> (u64, bool) {
+fn clamp(sign: Sign, lane: Lane, value: i128) -> (u64, bool) {
     let bits = lane.bits();
-    let most = i128::from(u64::MAX >> 64u32.wrapping_sub(if signed { bits.wrapping_sub(1) } else { bits }));
-    let least = if signed { most.wrapping_add(1).wrapping_neg() } else { 0 };
+    let most = i128::from(u64::MAX >> 64u32.wrapping_sub(if sign.is_signed() { bits.wrapping_sub(1) } else { bits }));
+    let least = if sign.is_signed() { most.wrapping_add(1).wrapping_neg() } else { 0 };
     let near = value.clamp(least, most);
     (wrap(lane, near), near != value)
 }
@@ -77,13 +77,13 @@ proptest! {
 
     #[test]
     fn integer_lanes_match_wide_arithmetic(
-        lane in lanes(), signed in any::<bool>(), old in element(), n in element(), m in element(), amount in 1u32..=64, round in any::<bool>()
+        lane in lanes(), sign in any::<bool>().prop_map(Sign::from_unsigned_bit), old in element(), n in element(), m in element(), amount in 1u32..=64, round in any::<bool>()
     ) {
-        let [o, a, b] = [old, n, m].map(|bits| read(signed, lane, bits));
+        let [o, a, b] = [old, n, m].map(|bits| read(sign, lane, bits));
         let (sum, difference) = (a.wrapping_add(b), a.wrapping_sub(b));
         let run = |op| {
             let mut status = Status::CLEAR;
-            let found = binary(op, signed, lane, Sources { old, n, m }, &mut status);
+            let found = binary(op, sign, lane, Sources { old, n, m }, &mut status);
             (found & ones(lane.bits()), status == Status::SATURATED)
         };
         let exact = |value| (wrap(lane, value), false);
@@ -92,8 +92,8 @@ proptest! {
         prop_assert_eq!(run(LaneOp::Sub), exact(difference));
         prop_assert_eq!(run(LaneOp::HalvingAdd { round }), exact(quotient(sum, 1, round)));
         prop_assert_eq!(run(LaneOp::HalvingSub), exact(quotient(difference, 1, false)));
-        prop_assert_eq!(run(LaneOp::SaturatingAdd), clamp(signed, lane, sum));
-        prop_assert_eq!(run(LaneOp::SaturatingSub), clamp(signed, lane, difference));
+        prop_assert_eq!(run(LaneOp::SaturatingAdd), clamp(sign, lane, sum));
+        prop_assert_eq!(run(LaneOp::SaturatingSub), clamp(sign, lane, difference));
         prop_assert_eq!(run(LaneOp::Greater), holds(a > b));
         prop_assert_eq!(run(LaneOp::GreaterEqual), holds(a >= b));
         prop_assert_eq!(run(LaneOp::Equal), holds(a == b));
@@ -110,9 +110,9 @@ proptest! {
                 exact(if by > 65 { if round || a >= 0 { 0 } else { -1 } } else { quotient(a, by, round) })
             } else if by >= lane.bits() {
                 let end = a.signum().wrapping_mul(1i128 << 100);
-                if saturate { clamp(signed, lane, end) } else { (0, false) }
+                if saturate { clamp(sign, lane, end) } else { (0, false) }
             } else if saturate {
-                clamp(signed, lane, a << by)
+                clamp(sign, lane, a << by)
             } else {
                 exact(a << by)
             };
@@ -125,14 +125,14 @@ proptest! {
             prop_assert_eq!(run(LaneOp::Mul), exact(product));
             prop_assert_eq!(run(LaneOp::MulAdd), exact(o.wrapping_add(product)));
             prop_assert_eq!(run(LaneOp::MulSub), exact(o.wrapping_sub(product)));
-            if signed {
-                prop_assert_eq!(run(LaneOp::DoubleMulHigh { round }), clamp(true, lane, quotient(product.wrapping_mul(2), lane.bits(), round)));
+            if sign.is_signed() {
+                prop_assert_eq!(run(LaneOp::DoubleMulHigh { round }), clamp(Sign::Signed, lane, quotient(product.wrapping_mul(2), lane.bits(), round)));
             }
             let run = |op| {
                 let mut status = Status::CLEAR;
-                (long(op, signed, lane, Sources { old, n, m }, &mut status), status == Status::SATURATED)
+                (long(op, sign, lane, Sources { old, n, m }, &mut status), status == Status::SATURATED)
             };
-            let base = read(signed, double, old);
+            let base = read(sign, double, old);
             let exact = |value| (wrap(double, value), false);
             prop_assert_eq!(run(LongOp::AddSub(AddSub::Add)), exact(sum));
             prop_assert_eq!(run(LongOp::AddSub(AddSub::Sub)), exact(difference));
@@ -141,29 +141,29 @@ proptest! {
             prop_assert_eq!(run(LongOp::Mul), exact(product));
             prop_assert_eq!(run(LongOp::MulAccumulate(AddSub::Add)), exact(base.wrapping_add(product)));
             prop_assert_eq!(run(LongOp::MulAccumulate(AddSub::Sub)), exact(base.wrapping_sub(product)));
-            if signed {
-                let doubled = clamp(true, double, product.wrapping_mul(2));
+            if sign.is_signed() {
+                let doubled = clamp(Sign::Signed, double, product.wrapping_mul(2));
                 prop_assert_eq!(run(LongOp::DoubleMul), doubled);
-                let sum = clamp(true, double, base.wrapping_sub(read(true, double, doubled.0)));
+                let sum = clamp(Sign::Signed, double, base.wrapping_sub(read(Sign::Signed, double, doubled.0)));
                 prop_assert_eq!(run(LongOp::DoubleMulAccumulate(AddSub::Sub)), (sum.0, sum.1 || doubled.1));
             }
-            prop_assert_eq!(widened(AddSub::Sub, signed, lane, Operands { a: old, b: m }), wrap(double, base.wrapping_sub(b)));
-            let halves = read(false, double, old).wrapping_add(read(false, double, n));
+            prop_assert_eq!(widened(AddSub::Sub, sign, lane, Operands { a: old, b: m }), wrap(double, base.wrapping_sub(b)));
+            let halves = read(Sign::Unsigned, double, old).wrapping_add(read(Sign::Unsigned, double, n));
             prop_assert_eq!(high_half(AddSub::Add, round, lane, Operands { a: old, b: n }), wrap(lane, quotient(halves, lane.bits(), round)));
             // 幅を変えるずらし。
             let less = amount & lane.bits().wrapping_sub(1);
-            prop_assert_eq!(widen(signed, less, lane, n), wrap(double, a << less));
+            prop_assert_eq!(widen(sign, less, lane, n), wrap(double, a << less));
             let amount = less.wrapping_add(1);
             let mut status = Status::CLEAR;
             prop_assert_eq!(narrow(None, round, amount, lane, old, &mut status), wrap(lane, quotient(base, amount, round)));
-            let to_signed = signed && round;
-            let kind = Some(Saturate { from_signed: signed, to_signed });
+            let to = if round { sign } else { Sign::Unsigned };
+            let kind = Some(Saturate { from: sign, to });
             let found = narrow(kind, round, amount, lane, old, &mut status);
-            prop_assert_eq!((found, status == Status::SATURATED), clamp(to_signed, lane, quotient(base, amount, round)));
+            prop_assert_eq!((found, status == Status::SATURATED), clamp(to, lane, quotient(base, amount, round)));
         }
         if lane == Lane::B {
             prop_assert_eq!(run(LaneOp::PolyMul), (polynomial(n, m) & 0xFF, false));
-            prop_assert_eq!(long(LongOp::PolyMul, false, lane, Sources { old: 0, n, m }, &mut Status::CLEAR.clone()), polynomial(n, m));
+            prop_assert_eq!(long(LongOp::PolyMul, Sign::Unsigned, lane, Sources { old: 0, n, m }, &mut Status::CLEAR.clone()), polynomial(n, m));
         }
 
         // 即値だけずらす。
@@ -173,8 +173,8 @@ proptest! {
         };
         let less = amount & lane.bits().wrapping_sub(1);
         let moved = quotient(a, less.wrapping_add(1), round);
-        prop_assert_eq!(run(ShiftOp::Right { signed, round, accumulate: false }, less.wrapping_add(1)), exact(moved));
-        prop_assert_eq!(run(ShiftOp::Right { signed, round, accumulate: true }, less.wrapping_add(1)), exact(o.wrapping_add(moved)));
+        prop_assert_eq!(run(ShiftOp::Right { sign, round, accumulate: false }, less.wrapping_add(1)), exact(moved));
+        prop_assert_eq!(run(ShiftOp::Right { sign, round, accumulate: true }, less.wrapping_add(1)), exact(o.wrapping_add(moved)));
         prop_assert_eq!(run(ShiftOp::Left, less), exact(a << less));
         for bit in 0..lane.bits() {
             let from = |value: u64, at: u32| value >> at & 1;
@@ -184,9 +184,9 @@ proptest! {
             let right = if source < lane.bits() { from(n, source) } else { from(old, bit) };
             prop_assert_eq!(from(run(ShiftOp::RightInsert, less.wrapping_add(1)).0, bit), right);
         }
-        for to_signed in [false, true] {
-            let kind = Saturate { from_signed: signed, to_signed };
-            prop_assert_eq!(run(ShiftOp::LeftSaturate(kind), less), clamp(to_signed, lane, a << less));
+        for to in [Sign::Unsigned, Sign::Signed] {
+            let kind = Saturate { from: sign, to };
+            prop_assert_eq!(run(ShiftOp::LeftSaturate(kind), less), clamp(to, lane, a << less));
         }
     }
 
@@ -205,14 +205,14 @@ proptest! {
         prop_assert_eq!(run(LaneUnary::Ones).0, (0..bits).map(bit).sum::<u64>());
         prop_assert_eq!(run(LaneUnary::Not).0, (0..bits).map(|at| (bit(at) ^ 1) << at).sum::<u64>());
         prop_assert_eq!(run(LaneUnary::ReverseBits).0, (0..bits).map(|at| bit(at) << top.wrapping_sub(at)).sum::<u64>());
-        let value = read(true, lane, n);
+        let value = read(Sign::Signed, lane, n);
         prop_assert_eq!(run(LaneUnary::Abs { saturate: false }), (wrap(lane, value.abs()), false));
-        prop_assert_eq!(run(LaneUnary::Abs { saturate: true }), clamp(true, lane, value.abs()));
+        prop_assert_eq!(run(LaneUnary::Abs { saturate: true }), clamp(Sign::Signed, lane, value.abs()));
         prop_assert_eq!(run(LaneUnary::Neg { saturate: false }), (wrap(lane, value.wrapping_neg()), false));
-        prop_assert_eq!(run(LaneUnary::Neg { saturate: true }), clamp(true, lane, value.wrapping_neg()));
-        for signed in [false, true] {
-            let sum = read(signed, lane, old).wrapping_add(read(!signed, lane, n));
-            prop_assert_eq!(run(LaneUnary::AddMixed { signed }), clamp(signed, lane, sum));
+        prop_assert_eq!(run(LaneUnary::Neg { saturate: true }), clamp(Sign::Signed, lane, value.wrapping_neg()));
+        for sign in [Sign::Unsigned, Sign::Signed] {
+            let sum = read(sign, lane, old).wrapping_add(read(sign.opposite(), lane, n));
+            prop_assert_eq!(run(LaneUnary::AddMixed { sign }), clamp(sign, lane, sum));
         }
         for (test, holds) in [
             (ZeroTest::Greater, value > 0),

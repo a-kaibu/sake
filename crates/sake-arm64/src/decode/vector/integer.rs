@@ -1,5 +1,6 @@
 //! 要素ごとの整数の命令の解読。
 
+use sake_isa::Sign;
 use super::{Fields, float};
 use crate::bits::{field, flag};
 use crate::inst::{AddSub, Arrange, Inst, Lane, LaneOp, LaneUnary, LongOp, Saturate, Second, Shape, Vector, VectorLogic, ZeroTest};
@@ -46,12 +47,12 @@ pub(super) const fn three_same(word: u32, fields: Fields) -> Option<Inst> {
     if (scalar && !single) || (d && !wide) {
         return None;
     }
-    let signed = !unsigned || code == 0b10110;
+    let sign = Sign::from_unsigned_bit(unsigned && code != 0b10110);
     let Some(shape) = fields.shape(lane) else { return None };
     Some(Inst::Vector(if matches!(code, 0b10100 | 0b10101 | 0b10111) {
-        Vector::Pairs { op, signed, shape, rd, rn, rm }
+        Vector::Pairs { op, sign, shape, rd, rn, rm }
     } else {
-        Vector::Lanes { op, signed, shape, rd, rn, rm: Second::All(rm) }
+        Vector::Lanes { op, sign, shape, rd, rn, rm: Second::All(rm) }
     }))
 }
 
@@ -87,7 +88,7 @@ pub(super) const fn three_different(word: u32, fields: Fields) -> Option<Inst> {
         0b1101 if doubles => LongOp::DoubleMul,
         _ if fields.scalar => return None,
         0b0001 | 0b0011 => {
-            return Some(Inst::Vector(Vector::Wide { op: add_or_sub, signed: !unsigned, shape, high, rd, rn, rm }));
+            return Some(Inst::Vector(Vector::Wide { op: add_or_sub, sign: Sign::from_unsigned_bit(unsigned), shape, high, rd, rn, rm }));
         }
         0b0100 | 0b0110 => {
             return Some(Inst::Vector(Vector::NarrowHigh { op: add_or_sub, round: unsigned, shape, high, rd, rn, rm }));
@@ -100,7 +101,7 @@ pub(super) const fn three_different(word: u32, fields: Fields) -> Option<Inst> {
         0b1110 if !unsigned && matches!(lane, Lane::B) => LongOp::PolyMul,
         _ => return None,
     };
-    Some(Inst::Vector(Vector::Long { op, signed: !unsigned, shape, high, rd, rn, rm: Second::All(rm) }))
+    Some(Inst::Vector(Vector::Long { op, sign: Sign::from_unsigned_bit(unsigned), shape, high, rd, rn, rm: Second::All(rm) }))
 }
 
 /// 一つのレジスタの要素ごとの演算。
@@ -119,9 +120,9 @@ pub(super) const fn two_misc(word: u32, fields: Fields) -> Option<Inst> {
         (0b00000 | 0b00001, _) if !scalar => return reverse(word, fields),
         (0b00010 | 0b00110, _) if !scalar && !d => {
             let Some(shape) = fields.shape(lane) else { return None };
-            return Some(Inst::Vector(Vector::PairsLong { signed: !second, accumulate: code == 0b00110, shape, rd, rn }));
+            return Some(Inst::Vector(Vector::PairsLong { sign: Sign::from_unsigned_bit(second), accumulate: code == 0b00110, shape, rd, rn }));
         }
-        (0b00011, _) => (LaneUnary::AddMixed { signed: !second }, true, true),
+        (0b00011, _) => (LaneUnary::AddMixed { sign: Sign::from_unsigned_bit(second) }, true, true),
         (0b00100, false) => (LaneUnary::LeadingSigns, false, false),
         (0b00100, true) => (LaneUnary::LeadingZeros, false, false),
         (0b00101, false) if bytes => (LaneUnary::Ones, false, false),
@@ -174,10 +175,10 @@ const fn narrow_misc(word: u32, fields: Fields) -> Option<Inst> {
     let Fields { scalar, rd, rn, lane, .. } = fields;
     let saturate = match (field(word, 12, 5), fields.second) {
         (0b10010, false) if !scalar => None,
-        (0b10010, true) => Some(Saturate { from_signed: true, to_signed: false }),
-        (0b10100, unsigned) => Some(Saturate { from_signed: !unsigned, to_signed: !unsigned }),
+        (0b10010, true) => Some(Saturate { from: Sign::Signed, to: Sign::Unsigned }),
+        (0b10100, unsigned) => Some(Saturate { from: Sign::from_unsigned_bit(unsigned), to: Sign::from_unsigned_bit(unsigned) }),
         (0b10011, true) if !scalar => {
-            return Some(Inst::Vector(Vector::Widen { signed: false, amount: lane.bits(), shape, high, rd, rn }));
+            return Some(Inst::Vector(Vector::Widen { sign: Sign::Unsigned, amount: lane.bits(), shape, high, rd, rn }));
         }
         _ => return None,
     };
@@ -186,15 +187,15 @@ const fn narrow_misc(word: u32, fields: Fields) -> Option<Inst> {
 
 /// 全ての要素を一つにまとめる命令と、二つの要素を一つにする形。
 pub(super) const fn across(word: u32, fields: Fields) -> Option<Inst> {
-    let (code, signed) = (field(word, 12, 5), !fields.second);
+    let (code, sign) = (field(word, 12, 5), Sign::from_unsigned_bit(fields.second));
     let Fields { scalar, full, lane, rd, rn, .. } = fields;
     if matches!(code, 0b01100 | 0b01101 | 0b01111) {
         return float::across(word, fields);
     }
     if scalar {
         let shape = Shape { lane: Lane::D, count: 2 };
-        return if code == 0b11011 && signed && fields.is_d() {
-            Some(Inst::Vector(Vector::Across { op: LaneOp::Add, signed, shape, rd, rn }))
+        return if code == 0b11011 && sign.is_signed() && fields.is_d() {
+            Some(Inst::Vector(Vector::Across { op: LaneOp::Add, sign, shape, rd, rn }))
         } else {
             None
         };
@@ -204,11 +205,11 @@ pub(super) const fn across(word: u32, fields: Fields) -> Option<Inst> {
     }
     let Some(shape) = fields.shape(lane) else { return None };
     let op = match code {
-        0b00011 => return Some(Inst::Vector(Vector::AcrossLong { signed, shape, rd, rn })),
+        0b00011 => return Some(Inst::Vector(Vector::AcrossLong { sign, shape, rd, rn })),
         0b01010 => LaneOp::Max,
         0b11010 => LaneOp::Min,
-        0b11011 if signed => LaneOp::Add,
+        0b11011 if sign.is_signed() => LaneOp::Add,
         _ => return None,
     };
-    Some(Inst::Vector(Vector::Across { op, signed, shape, rd, rn }))
+    Some(Inst::Vector(Vector::Across { op, sign, shape, rd, rn }))
 }

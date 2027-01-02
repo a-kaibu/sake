@@ -4,14 +4,13 @@
 //! ここでは正の静かな NaN ([`NAN32`]・[`NAN64`]) とするが、持ち上げる側は、結果が NaN になりうる計算の後に必ず
 //! [`Leave`](crate::x64::Effect::Leave) を置き、NaN のビットを誰にも見せない ([`crate::exact`])。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Sign};
 use core::cmp::Ordering;
 
 use sake_cpu::ieee::{self, Mode, Size};
 use sake_cpu::inst::sse::Lane;
 use sake_cpu::sse::lanes::width;
 
-use super::ops::Sign;
 
 mod convert;
 pub use self::convert::{from_word, to_word};

@@ -6,6 +6,7 @@
 //! 結果だけで、どちらも抜ける。比較・最大・最小と正確な変換は、抜けない入力では印も丸めも関わらないので、MXCSR を見ない。
 //! 近似の命令 (RCPPS・RSQRTPS など) は持ち上げない。
 
+use sake_isa::Sign;
 use sake_cpu::Flags;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::{Convert, Float, Lanes, Predicate};
@@ -15,7 +16,7 @@ use sake_x64::{Reg, Width, XmmReg};
 
 use crate::exact::lossless::Lossless;
 use crate::exact::{Extent, Floats, Rounding, Settled};
-use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Sign, Toward, VectorUn};
+use crate::ir::vector::{Change, FloatBin, FloatUn, Order, Packed, Toward, VectorUn};
 use crate::ir::{Bin, Node, V128, Value};
 
 use super::Effect;

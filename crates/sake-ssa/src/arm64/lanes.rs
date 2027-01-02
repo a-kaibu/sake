@@ -1,5 +1,6 @@
 //! 要素ごとの整数の命令の持ち上げ。意味は参照実行器 (sake-arm64 の `exec/vector.rs` と `simd`) と同じ。
 
+use sake_isa::Sign;
 use sake_arm64::Vreg;
 use sake_arm64::inst::{AddSub, Lane, LaneOp, Second, Shape, Vector};
 use sake_cpu::inst::sse::Shift;
@@ -41,35 +42,35 @@ impl ArmExec<'_> {
                 let value = self.vector_logic(op, [rd, rn, rm]);
                 self.finish(shape, rd, value);
             }
-            Vector::Lanes { op, signed, shape, rd, rn, rm } => {
+            Vector::Lanes { op, sign, shape, rd, rn, rm } => {
                 let values = [self.v(rd), self.v(rn), self.second(shape.lane, rm)];
-                let value = self.lanewise(op, signed, shape, values)?;
+                let value = self.lanewise(op, sign, shape, values)?;
                 self.finish(shape, rd, value);
             }
-            Vector::Pairs { op, signed, shape, rd, rn, rm } => {
+            Vector::Pairs { op, sign, shape, rd, rn, rm } => {
                 let (old, pair) = (self.v(rd), [self.v(rn), self.v(rm)]);
                 let firsts = self.gathered(shape, pair, |at| at.wrapping_mul(2));
                 let seconds = self.gathered(shape, pair, |at| at.wrapping_mul(2).wrapping_add(1));
-                let value = self.lanewise(op, signed, shape, [old, firsts, seconds])?;
+                let value = self.lanewise(op, sign, shape, [old, firsts, seconds])?;
                 self.finish(shape, rd, value);
             }
-            Vector::Across { op, signed, shape, rd, rn } => {
+            Vector::Across { op, sign, shape, rd, rn } => {
                 let n = self.v(rn);
-                let value = self.folded(op, signed, shape, n)?;
+                let value = self.folded(op, sign, shape, n)?;
                 self.finish(Shape { lane: shape.lane, count: 1 }, rd, value);
             }
-            Vector::AcrossLong { signed, shape, rd, rn } => {
+            Vector::AcrossLong { sign, shape, rd, rn } => {
                 let n = self.v(rn);
                 let n = self.cut_to(shape, n);
-                let pairs = self.pair_sums(signed, shape.lane, n);
+                let pairs = self.pair_sums(sign, shape.lane, n);
                 let lane = shape.lane.doubled();
-                let value = self.folded(LaneOp::Add, signed, Shape { lane, count: shape.count.wrapping_shr(1) }, pairs)?;
+                let value = self.folded(LaneOp::Add, sign, Shape { lane, count: shape.count.wrapping_shr(1) }, pairs)?;
                 self.finish(Shape { lane, count: 1 }, rd, value);
             }
-            Vector::PairsLong { signed, accumulate, shape, rd, rn } => {
+            Vector::PairsLong { sign, accumulate, shape, rd, rn } => {
                 let (old, n) = (self.v(rd), self.v(rn));
                 let to = Shape { lane: shape.lane.doubled(), count: shape.count.wrapping_shr(1) };
-                let sums = self.pair_sums(signed, shape.lane, n);
+                let sums = self.pair_sums(sign, shape.lane, n);
                 let value = if accumulate { self.both(VectorBin::Add(width(to.lane)), old, sums) } else { sums };
                 self.finish(to, rd, value);
             }
@@ -86,8 +87,11 @@ impl ArmExec<'_> {
             Vector::Narrow { saturate, round, amount, shape, high, rd, rn } => {
                 let n = self.v(rn);
                 let from = doubled(shape);
-                let signed = saturate.is_some_and(|kind| kind.from_signed);
-                let value = self.right(signed, from.lane, n, amount, round);
+                let sign = match saturate {
+                    Some(kind) => kind.from,
+                    None => Sign::Unsigned,
+                };
+                let value = self.right(sign, from.lane, n, amount, round);
                 let value = match saturate {
                     Some(kind) => self.within(kind, shape, value),
                     None => value,
@@ -106,20 +110,20 @@ impl ArmExec<'_> {
                 let value = self.arranged(shape.lane, [value; 2], |at| at.wrapping_mul(2).wrapping_add(1));
                 self.set_narrow(shape, high, rd, value);
             }
-            Vector::Widen { signed, amount, shape, high, rd, rn } => {
+            Vector::Widen { sign, amount, shape, high, rd, rn } => {
                 let n = self.v(rn);
-                let value = self.widened_half(signed, shape.lane, high, n)?;
+                let value = self.widened_half(sign, shape.lane, high, n)?;
                 let value = self.moved(Shift::Left, shape.lane.doubled(), value, amount);
                 self.finish(doubled(shape), rd, value);
             }
-            Vector::Long { op, signed, shape, high, rd, rn, rm } => {
+            Vector::Long { op, sign, shape, high, rd, rn, rm } => {
                 let values = [self.v(rd), self.v(rn), self.second(shape.lane, rm)];
-                let value = self.long(op, signed, shape, high, values)?;
+                let value = self.long(op, sign, shape, high, values)?;
                 self.finish(doubled(shape), rd, value);
             }
-            Vector::Wide { op, signed, shape, high, rd, rn, rm } => {
+            Vector::Wide { op, sign, shape, high, rd, rn, rm } => {
                 let (n, m) = (self.v(rn), self.v(rm));
-                let m = self.widened_half(signed, shape.lane, high, m)?;
+                let m = self.widened_half(sign, shape.lane, high, m)?;
                 let value = self.both(add_or_sub(op, shape.lane.doubled()), n, m);
                 self.finish(doubled(shape), rd, value);
             }

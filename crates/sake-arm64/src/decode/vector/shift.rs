@@ -1,5 +1,6 @@
 //! 即値だけずらす命令と、固定小数点の変換の解読。
 
+use sake_isa::Sign;
 use super::Fields;
 use crate::bits::field;
 use crate::fp::{Fixed, Precision, Rounding};
@@ -31,19 +32,19 @@ pub(super) const fn decode(word: u32, fields: Fields) -> Option<Inst> {
             Lane::D => (Precision::Double, Size::X),
             Lane::B | Lane::H => return None,
         };
-        let form = Fixed { size, signed: !second, fraction: right };
+        let form = Fixed { size, sign: Sign::from_unsigned_bit(second), fraction: right };
         let op = if code == 0b11100 { FloatUnary::FromFixed(form) } else { FloatUnary::ToFixed(form, Rounding::Zero) };
         return Some(Inst::Float(Float::Unary { op, precision, count: shape.count, rd, rn }));
     }
     let (op, amount, single) = match (code, second) {
         (0b00000 | 0b00010 | 0b00100 | 0b00110, _) => {
-            (ShiftOp::Right { signed: !second, round: code & 0b00100 != 0, accumulate: code & 0b00010 != 0 }, right, wide)
+            (ShiftOp::Right { sign: Sign::from_unsigned_bit(second), round: code & 0b00100 != 0, accumulate: code & 0b00010 != 0 }, right, wide)
         }
         (0b01000, true) => (ShiftOp::RightInsert, right, wide),
         (0b01010, false) => (ShiftOp::Left, left, wide),
         (0b01010, true) => (ShiftOp::LeftInsert, left, wide),
-        (0b01100, true) => (ShiftOp::LeftSaturate(Saturate { from_signed: true, to_signed: false }), left, true),
-        (0b01110, _) => (ShiftOp::LeftSaturate(Saturate { from_signed: !second, to_signed: !second }), left, true),
+        (0b01100, true) => (ShiftOp::LeftSaturate(Saturate { from: Sign::Signed, to: Sign::Unsigned }), left, true),
+        (0b01110, _) => (ShiftOp::LeftSaturate(Saturate { from: Sign::from_unsigned_bit(second), to: Sign::from_unsigned_bit(second) }), left, true),
         _ => return None,
     };
     if scalar && !single {
@@ -58,10 +59,10 @@ const fn resize(code: u32, fields: Fields, lane: Lane, amounts: (u32, u32)) -> O
     let (shape, high) = (fields.narrow(lane), fields.high());
     let saturate = match (code, second) {
         (0b10000 | 0b10001, false) if !scalar => None,
-        (0b10000 | 0b10001, true) => Some(Saturate { from_signed: true, to_signed: false }),
-        (0b10010 | 0b10011, _) => Some(Saturate { from_signed: !second, to_signed: !second }),
+        (0b10000 | 0b10001, true) => Some(Saturate { from: Sign::Signed, to: Sign::Unsigned }),
+        (0b10010 | 0b10011, _) => Some(Saturate { from: Sign::from_unsigned_bit(second), to: Sign::from_unsigned_bit(second) }),
         (0b10100, _) if !scalar => {
-            return Some(Inst::Vector(Vector::Widen { signed: !second, amount: amounts.0, shape, high, rd, rn }));
+            return Some(Inst::Vector(Vector::Widen { sign: Sign::from_unsigned_bit(second), amount: amounts.0, shape, high, rd, rn }));
         }
         _ => return None,
     };

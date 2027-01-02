@@ -1,6 +1,6 @@
 //! ベクトルの演算を持つ命令系の値 Packed と、その定数畳み込み。
 
-use sake_isa::Operands;
+use sake_isa::{Operands, Sign};
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Debug;
@@ -13,7 +13,7 @@ use crate::ir::Value;
 use super::float::SIZES;
 use super::fused::fused;
 use super::ops::{WIDTHS, build};
-use super::{Datum, Folded, Half, Kind, Lanes, Order, Sign, V128, VectorBin, VectorUn, from_word, lane_of, to_word};
+use super::{Datum, Folded, Half, Kind, Lanes, Order, V128, VectorBin, VectorUn, from_word, lane_of, to_word};
 
 /// 128 ビットの値を作るか使う演算。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

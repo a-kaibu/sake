@@ -1,5 +1,6 @@
 //! 分岐と、フラグ・累算器・バイトの並びの命令の持ち上げ。
 
+use sake_isa::Sign;
 use sake_cpu::alu::DivideError;
 use sake_cpu::inst::{AddrSize, LoopKind, MulDiv, Op, Place, Target, Trap, SelectorMove, StackOp};
 use sake_cpu::{Flags, Reg, RegRef, Width};
@@ -58,8 +59,8 @@ impl Exec<'_> {
                 self.flags.set(self.b, Flags::STATUS, flags);
                 self.set_part(dst, result);
             }
-            Op::MulDiv { op: op @ (MulDiv::Div | MulDiv::Idiv), width, src } => self.divide(op == MulDiv::Idiv, width, src),
-            Op::MulDiv { op: op @ (MulDiv::Mul | MulDiv::Imul), width, src } => self.multiply(op == MulDiv::Imul, width, src),
+            Op::MulDiv { op: op @ (MulDiv::Div | MulDiv::Idiv), width, src } => self.divide(op.sign(), width, src),
+            Op::MulDiv { op: op @ (MulDiv::Mul | MulDiv::Imul), width, src } => self.multiply(op.sign(), width, src),
             Op::Imul { width, dst, a, b } => {
                 let x = self.read(width, a);
                 let y = match b {
@@ -138,11 +139,11 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: sake-cpu の DIV・IDIV と同じ (0 で割れば #DE (ByZero)、商が幅に収まらなければ #DE (Overflow)、他は低い累算器に商・高い累算器に余り、状態フラグは 0) @test(divisions_in_optimized_blocks_match_the_reference) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    fn divide(&mut self, signed: bool, width: Width, src: Place) {
+    fn divide(&mut self, sign: Sign, width: Width, src: Place) {
         let divisor = self.read(width, src);
         let (low, high) = (RegRef::accumulator(width), RegRef::accumulator_high(width));
         let (a, d) = (self.old_part(low), self.old_part(high));
-        let divided = self.b.divide(signed, width, a, d, divisor);
+        let divided = self.b.divide(sign, width, a, d, divisor);
         // 0 で割ることを先に確かめる (参照実行器と同じ順)。
         self.b.trap(divided.zero, Trap::DivideError(DivideError::ByZero));
         self.b.trap(divided.over, Trap::DivideError(DivideError::Overflow));
@@ -157,11 +158,11 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の MUL・IMUL (オペランド一つ) と同じ: 累算器に積の下位、AH・DX・EDX に上位、CF・OF は積が下位に収まらなければ立ち、他の状態フラグは 0 @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
-    fn multiply(&mut self, signed: bool, width: Width, src: Place) {
+    fn multiply(&mut self, sign: Sign, width: Width, src: Place) {
         let x = self.read(width, src);
         let (low, high) = (RegRef::accumulator(width), RegRef::accumulator_high(width));
         let a = self.old_part(low);
-        let (product_low, product_high, flags) = self.b.widening(signed, width, a, x);
+        let (product_low, product_high, flags) = self.b.widening(sign, width, a, x);
         self.flags.set(self.b, Flags::STATUS, flags);
         self.set_part(low, product_low);
         self.set_part(high, product_high);

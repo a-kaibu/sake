@@ -2,6 +2,7 @@
 //!
 //! 欄のビットから直に求める。答えが印を立てずに正規化数になる入力でなければ、命令の前で抜ける。
 
+use sake_isa::Sign;
 use sake_arm64::bits::ones;
 use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::Shift;
@@ -24,7 +25,7 @@ pub(super) const fn layout(size: Size) -> (u32, u64) {
 impl ArmExec<'_> {
     /// 欄の中の指数の欄の値 (符号のビットも上に残る)。
     fn upper(&mut self, form: Form, n: V128) -> V128 {
-        self.right(false, form.shape.lane, n, layout(form.size).0, false)
+        self.right(Sign::Unsigned, form.shape.lane, n, layout(form.size).0, false)
     }
 
     /// 欄の値が `from` から `to` まで (符号なし) でなければ抜ける。
@@ -33,7 +34,7 @@ impl ArmExec<'_> {
         let from_each = self.all(lane, from);
         let offset = self.both(VectorBin::Sub(width(lane)), value, from_each);
         let span = self.all(lane, to.wrapping_sub(from));
-        let over = self.over(false, lane, offset, span);
+        let over = self.over(Sign::Unsigned, lane, offset, span);
         let every = self.all(lane, ones(lane.bits()));
         let ok = self.both(VectorBin::Xor, over, every);
         self.require(form.size, form.extent, ok);
@@ -42,7 +43,7 @@ impl ArmExec<'_> {
     /// 仮数の欄の上位 `bits` ビット。
     fn leading(&mut self, form: Form, n: V128, bits: u32) -> V128 {
         let lane = form.shape.lane;
-        let shifted = self.right(false, lane, n, layout(form.size).0.wrapping_sub(bits), false);
+        let shifted = self.right(Sign::Unsigned, lane, n, layout(form.size).0.wrapping_sub(bits), false);
         let kept = self.all(lane, ones(bits));
         self.both(VectorBin::And, shifted, kept)
     }
@@ -90,7 +91,7 @@ impl ArmExec<'_> {
         let one = self.all(lane, 1);
         let parity = self.both(VectorBin::And, exponent, one);
         let zero = self.all(lane, 0);
-        let odd = self.over(false, lane, parity, zero);
+        let odd = self.over(Sign::Unsigned, lane, parity, zero);
         // 指数の欄が偶数なら 256 | 仮数の上位 8 ビット、奇数なら 128 | 上位 7 ビット。
         let [wide, narrow] = [(8, 256), (7, 128)].map(|(bits, high)| {
             let leading = self.leading(form, n, bits);
@@ -101,7 +102,7 @@ impl ArmExec<'_> {
         let digits = self.root_digits(scaled);
         let base = self.all(lane, bias.wrapping_mul(3).wrapping_sub(1));
         let answered = self.both(VectorBin::Sub(width(lane)), base, exponent);
-        let answered = self.right(false, lane, answered, 1, false);
+        let answered = self.right(Sign::Unsigned, lane, answered, 1, false);
         self.assembled(form, answered, digits)
     }
 
@@ -115,7 +116,7 @@ impl ArmExec<'_> {
         self.require_between(form, magnitude, [0, top.wrapping_shl(fraction)]);
         let shifted = self.upper(form, magnitude);
         let zero = self.all(lane, 0);
-        let normal = self.over(false, lane, shifted, zero);
+        let normal = self.over(Sign::Unsigned, lane, shifted, zero);
         let all = self.all(lane, top);
         let inverted = self.both(VectorBin::Xor, shifted, all);
         let largest = self.all(lane, top.wrapping_sub(1));

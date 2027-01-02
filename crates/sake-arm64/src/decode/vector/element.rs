@@ -1,5 +1,6 @@
 //! 二つ目のオペランドがレジスタの一つの要素である命令の解読。
 
+use sake_isa::Sign;
 use super::Fields;
 use crate::bits::{field, flag};
 use crate::fp::Precision;
@@ -52,7 +53,7 @@ pub(super) const fn decode(word: u32, fields: Fields) -> Option<Inst> {
     };
     if let Some(op) = same {
         return match fields.shape(lane) {
-            Some(shape) => Some(Inst::Vector(Vector::Lanes { op, signed: true, shape, rd, rn, rm })),
+            Some(shape) => Some(Inst::Vector(Vector::Lanes { op, sign: Sign::Signed, shape, rd, rn, rm })),
             None => None,
         };
     }
@@ -63,5 +64,5 @@ pub(super) const fn decode(word: u32, fields: Fields) -> Option<Inst> {
         (0b1010, _) if !scalar => LongOp::Mul,
         _ => return None,
     };
-    Some(Inst::Vector(Vector::Long { op, signed: !second, shape: fields.narrow(lane), high: fields.high(), rd, rn, rm }))
+    Some(Inst::Vector(Vector::Long { op, sign: Sign::from_unsigned_bit(second), shape: fields.narrow(lane), high: fields.high(), rd, rn, rm }))
 }
