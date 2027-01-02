@@ -5,7 +5,7 @@
 mod descriptor;
 pub use self::descriptor::{Opening, fdinfo};
 
-use crate::capability;
+use crate::capability::{self, Bearer};
 use std::ops::Range;
 use sake_num::{Absent, OrAbsent};
 
@@ -278,7 +278,7 @@ pub fn status(report: &Report<'_>) -> Vec<u8> {
     for (label, set) in ["SigPnd", "ShdPnd", "SigBlk", "SigIgn", "SigCgt"].into_iter().zip(report.signals) {
         out.extend_from_slice(format!("{label}:\t{set:016x}\n").as_bytes());
     }
-    let held = capability::holding(report.capable, user, report.named).sets();
+    let held = capability::holding(Bearer { capable: report.capable, user, named: report.named }).sets();
     for (label, set) in [("CapInh", held.inheritable), ("CapPrm", held.permitted), ("CapEff", held.effective), ("CapBnd", capability::EVERY), ("CapAmb", 0)] {
         out.extend_from_slice(format!("{label}:\t{set:016x}\n").as_bytes());
     }

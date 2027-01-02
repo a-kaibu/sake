@@ -3,7 +3,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::capability::{self, Change, PREFERRED, Version};
+use sake_linux_core::capability::{self, Bearer, Change, PREFERRED, Version};
 use sake_mem::guest::len64;
 
 use super::{Failure, Outcome, Service};
@@ -74,7 +74,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let user = self.identity().user.number();
         let named = self.disk.users.number(self.process.number()).is_some();
-        let held = capability::holding(self.disk.users.capable(self.process.number()), user, named);
+        let held = capability::holding(Bearer { capable: self.disk.users.capable(self.process.number()), user, named });
         match capability::change(held, capability::requested(&bytes)) {
             Change::Same => Ok(0),
             Change::Forbidden => Err(Errno::NotPermitted.into()),

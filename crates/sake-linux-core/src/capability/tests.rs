@@ -4,10 +4,9 @@ use super::*;
 
 #[test]
 fn only_the_privileged_hold_anything() {
-    assert_eq!(holding(true, 5, true), Holding::Every);
-    assert_eq!(holding(false, 0, false), Holding::Every);
-    assert_eq!(holding(false, 0, true), Holding::Nothing);
-    assert_eq!(holding(false, 5, false), Holding::Nothing);
+    for (capable, user, named, held) in [(true, 5, true, Holding::Every), (false, 0, false, Holding::Every), (false, 0, true, Holding::Nothing), (false, 5, false, Holding::Nothing)] {
+        assert_eq!(holding(Bearer { capable, user, named }), held);
+    }
     assert_eq!(Holding::Every.sets().effective.count_ones(), 41);
 }
 
@@ -28,7 +27,10 @@ proptest! {
         let low = |set: u64| set & 0xFFFF_FFFF;
         let first = Sets { effective: low(sets.effective), permitted: low(sets.permitted), inheritable: low(sets.inheritable) };
         prop_assert_eq!(requested(&reported(sets, Version::One)), first);
-        prop_assert_eq!(reported(sets, Version::One).len(), Version::One.length());
+        for version in [Version::One, Version::Two] {
+            prop_assert_eq!(reported(sets, version).len(), version.length());
+            prop_assert_eq!(version.length(), version.structures() * 12);
+        }
     }
 
     #[test]

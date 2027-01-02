@@ -16,12 +16,23 @@ pub enum Holding {
     Nothing,
 }
 
+/// 権限の判断に要る、プロセスの様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bearer {
+    /// 利用者の名前空間の権限を持つか。
+    pub capable: bool,
+    /// 利用者の番号。
+    pub user: u32,
+    /// 始めのものでない名前空間に居るか。
+    pub named: bool,
+}
+
 /// プロセスが持つ権限。名前空間の権限を持つか、始めの名前空間の利用者 0 なら全て。
 ///
 /// # 契約
 /// - 後: `capable` か、`user` が 0 で `named` でなければ全て @test(tests::only_the_privileged_hold_anything)
 #[must_use]
-pub const fn holding(capable: bool, user: u32, named: bool) -> Holding {
+pub const fn holding(Bearer { capable, user, named }: Bearer) -> Holding {
     if capable || user == 0 && !named { Holding::Every } else { Holding::Nothing }
 }
 
