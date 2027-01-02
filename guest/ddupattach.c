@@ -58,26 +58,24 @@ static void attached(SURFACE *surface, const char *name, DWORD caps) {
     }
 }
 
-static DWORD first_word(SURFACE *surface, DWORD *value) {
+/* ロックした画素の番地 (ロックできなければ 0)。写しの番地は読むと Windows が落ちるので、番地だけを比べる。 */
+static void *pointer(SURFACE *surface) {
     DDSURFACEDESC2 d;
     HRESULT hr;
     zero_bytes(&d, sizeof d);
     d.size = sizeof d;
     hr = surface->vtbl->lock(surface, NULL, &d, 1, NULL);
-    if (hr == 0) {
-        if (value != NULL) {
-            *(volatile WORD *)d.surface = (WORD)*value;
-        }
-        hr = (HRESULT)*(volatile WORD *)d.surface;
-        surface->vtbl->unlock(surface, NULL);
+    word("lock", (DWORD)hr);
+    if (hr != 0) {
+        return NULL;
     }
-    return (DWORD)hr;
+    surface->vtbl->unlock(surface, NULL);
+    return d.surface;
 }
 
 static void duplicated(DD *dd, const char *name, SURFACE *surface) {
     SURFACE *copy = NULL;
     HRESULT hr;
-    DWORD value = 0x1234;
     put(name);
     word("dup", (DWORD)(hr = dd->vtbl->duplicate_surface(dd, surface, &copy)));
     put("\r\n");
@@ -90,10 +88,12 @@ static void duplicated(DD *dd, const char *name, SURFACE *surface) {
     attached(copy, "copy z", 0x20000);
     attached(copy, "copy level", 0x400000);
     put("shared");
-    word("wrote", first_word(surface, &value));
-    word("source", first_word(surface, NULL));
-    put(" copy");
-    word("read", first_word(copy, NULL));
+    {
+        void *from = pointer(surface);
+        void *to = pointer(copy);
+        word("same", from == to);
+        word("null", to == NULL);
+    }
     put("\r\n");
     word("release", copy->vtbl->release(copy));
     shape("after", surface);
