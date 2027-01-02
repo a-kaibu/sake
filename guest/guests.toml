@@ -6511,6 +6511,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listedge"
+about = "縁を持つ SysListView32 のスクロールバーを問うゲスト (`guest/listedge.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listscroll"
 about = "画面に出した SysListView32 の入りきらない項目のスクロールバーと描き直しを問うゲスト (`guest/listscroll.c`、7-Zip File Manager)。"
 golden = true
