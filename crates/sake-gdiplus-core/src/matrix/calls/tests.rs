@@ -15,7 +15,7 @@ fn check(running: bool, calls: &[Call], filled: &[u8]) {
     let (mut memory, mut matrices, mut made) = (Mapped::new(filled), BTreeMap::new(), 0);
     let mut model = Model::new(running, memory.clone());
     for call in calls {
-        let state = State { running, made: &mut made, matrices: &mut matrices, guest: memory.guest() };
+        let state = State { running, made: &mut made, matrices: &mut matrices, guest: memory.guest(), arithmetic: Arithmetic::Nearest };
         let got = call.make(state, &model);
         let expected = model.apply(call);
         assert_eq!(got, expected, "{call:?}");

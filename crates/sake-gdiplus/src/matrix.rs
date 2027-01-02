@@ -12,14 +12,16 @@ use sake_gdiplus_core::matrix::calls;
 use crate::Gdiplus;
 
 pub(crate) use sake_gdiplus_rules::matrix::Matrix;
+use sake_gdiplus_rules::matrix::Arithmetic;
 
 /// 行列の関数が借りる状態。
 fn matrices<'a>(ctx: &'a mut Ctx<'_, '_, Gdiplus>) -> calls::State<'a> {
     let process = ctx.process();
+    let arithmetic = if ctx.view().is_wide() { Arithmetic::Lowered } else { Arithmetic::Nearest };
     let (gdiplus, _, _, env) = ctx.layers();
     let running = gdiplus.running != 0;
     let (made, matrices) = gdiplus.objects.matrix_shelf();
-    calls::State { running, made, matrices, guest: Guest::new(env, process) }
+    calls::State { running, made, matrices, guest: Guest::new(env, process), arithmetic }
 }
 
 /// 行列の関数。
@@ -27,22 +29,22 @@ pub static APIS: [Api; 21] = [
     api!(Gdiplus, "GdipCloneMatrix", pure(matrices) calls::clone_matrix),
     api!(Gdiplus, "GdipCreateMatrix", pure(matrices) calls::create_matrix),
     api!(Gdiplus, "GdipCreateMatrix2", pure(matrices) calls::create_matrix2),
-    api!(Gdiplus, "GdipCreateMatrix3", narrow pure(matrices) calls::create_matrix3),
-    api!(Gdiplus, "GdipCreateMatrix3I", narrow pure(matrices) calls::create_matrix3i),
+    api!(Gdiplus, "GdipCreateMatrix3", pure(matrices) calls::create_matrix3),
+    api!(Gdiplus, "GdipCreateMatrix3I", pure(matrices) calls::create_matrix3i),
     api!(Gdiplus, "GdipDeleteMatrix", pure(matrices) calls::delete_matrix),
     api!(Gdiplus, "GdipGetMatrixElements", pure(matrices) calls::get_matrix_elements),
-    api!(Gdiplus, "GdipInvertMatrix", narrow pure(matrices) calls::invert_matrix),
+    api!(Gdiplus, "GdipInvertMatrix", pure(matrices) calls::invert_matrix),
     api!(Gdiplus, "GdipIsMatrixEqual", pure(matrices) calls::is_matrix_equal),
     api!(Gdiplus, "GdipIsMatrixIdentity", pure(matrices) calls::is_matrix_identity),
-    api!(Gdiplus, "GdipIsMatrixInvertible", narrow pure(matrices) calls::is_matrix_invertible),
-    api!(Gdiplus, "GdipMultiplyMatrix", narrow pure(matrices) calls::multiply_matrix),
+    api!(Gdiplus, "GdipIsMatrixInvertible", pure(matrices) calls::is_matrix_invertible),
+    api!(Gdiplus, "GdipMultiplyMatrix", pure(matrices) calls::multiply_matrix),
     api!(Gdiplus, "GdipRotateMatrix", narrow pure(matrices) calls::rotate_matrix),
-    api!(Gdiplus, "GdipScaleMatrix", narrow pure(matrices) calls::scale_matrix),
+    api!(Gdiplus, "GdipScaleMatrix", pure(matrices) calls::scale_matrix),
     api!(Gdiplus, "GdipSetMatrixElements", pure(matrices) calls::set_matrix_elements),
-    api!(Gdiplus, "GdipShearMatrix", narrow pure(matrices) calls::shear_matrix),
-    api!(Gdiplus, "GdipTransformMatrixPoints", narrow pure(matrices) calls::transform_matrix_points),
-    api!(Gdiplus, "GdipTransformMatrixPointsI", narrow pure(matrices) calls::transform_matrix_points_i),
-    api!(Gdiplus, "GdipTranslateMatrix", narrow pure(matrices) calls::translate_matrix),
-    api!(Gdiplus, "GdipVectorTransformMatrixPoints", narrow pure(matrices) calls::vector_transform_matrix_points),
-    api!(Gdiplus, "GdipVectorTransformMatrixPointsI", narrow pure(matrices) calls::vector_transform_matrix_points_i),
+    api!(Gdiplus, "GdipShearMatrix", pure(matrices) calls::shear_matrix),
+    api!(Gdiplus, "GdipTransformMatrixPoints", pure(matrices) calls::transform_matrix_points),
+    api!(Gdiplus, "GdipTransformMatrixPointsI", pure(matrices) calls::transform_matrix_points_i),
+    api!(Gdiplus, "GdipTranslateMatrix", pure(matrices) calls::translate_matrix),
+    api!(Gdiplus, "GdipVectorTransformMatrixPoints", pure(matrices) calls::vector_transform_matrix_points),
+    api!(Gdiplus, "GdipVectorTransformMatrixPointsI", pure(matrices) calls::vector_transform_matrix_points_i),
 ];

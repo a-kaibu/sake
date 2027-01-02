@@ -3,11 +3,12 @@
 use super::*;
 
 /// ポインタ `handle` の行列を、順の番号 `order` で `change` した行列にする。
-fn change(state: State<'_>, handle: GpMatrix, order: EnumNumber, change: impl FnOnce(&Matrix, Order) -> Matrix) -> Result<Answer, Halt> {
+fn change(state: State<'_>, handle: GpMatrix, order: EnumNumber, change: impl FnOnce(&Matrix, Order) -> Option<Matrix>) -> Result<Answer, Halt> {
     match held_mut(state.matrices, handle.0)? {
         Ok(matrix) => {
             let Some(order) = Order::of(order.0) else { return Ok(answer(Status::InvalidParameter)) };
-            *matrix = change(matrix, order);
+            let Some(changed) = change(matrix, order) else { return Ok(answer(Status::InvalidParameter)) };
+            *matrix = changed;
             Ok(answer(Status::Ok))
         }
         Err(status) => Ok(answer(status)),
@@ -42,7 +43,8 @@ pub fn multiply_matrix(state: State<'_>, (matrix, by, order): (GpMatrix, GpMatri
     if matrix == by {
         return Ok(answer(Status::ObjectBusy));
     }
-    change(state, matrix, order, |matrix, order| matrix.multiplied(&factor, order))
+    let arithmetic = state.arithmetic;
+    change(state, matrix, order, |matrix, order| arithmetic.changed(matrix, Change::Multiply(factor, order)))
 }
 
 /// `GdipTranslateMatrix(行列, x, y, 順)`。
@@ -51,7 +53,8 @@ pub fn multiply_matrix(state: State<'_>, (matrix, by, order): (GpMatrix, GpMatri
 /// - 拒む: 表に無いポインタなら `UnknownObject`
 /// - 後: 行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で何も変えない。他は移動を掛けて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
 pub fn translate_matrix(state: State<'_>, (matrix, x, y, order): (GpMatrix, Real, Real, EnumNumber)) -> Result<Answer, Halt> {
-    change(state, matrix, order, |matrix, order| matrix.translated(x, y, order))
+    let arithmetic = state.arithmetic;
+    change(state, matrix, order, |matrix, order| arithmetic.changed(matrix, Change::Translate(x, y, order)))
 }
 
 /// `GdipScaleMatrix(行列, x, y, 順)`。
@@ -60,7 +63,8 @@ pub fn translate_matrix(state: State<'_>, (matrix, x, y, order): (GpMatrix, Real
 /// - 拒む: 表に無いポインタなら `UnknownObject`
 /// - 後: 行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で何も変えない。他は拡大を掛けて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
 pub fn scale_matrix(state: State<'_>, (matrix, x, y, order): (GpMatrix, Real, Real, EnumNumber)) -> Result<Answer, Halt> {
-    change(state, matrix, order, |matrix, order| matrix.scaled(x, y, order))
+    let arithmetic = state.arithmetic;
+    change(state, matrix, order, |matrix, order| arithmetic.changed(matrix, Change::Scale(x, y, order)))
 }
 
 /// `GdipShearMatrix(行列, x, y, 順)`。
@@ -69,7 +73,8 @@ pub fn scale_matrix(state: State<'_>, (matrix, x, y, order): (GpMatrix, Real, Re
 /// - 拒む: 表に無いポインタなら `UnknownObject`
 /// - 後: 行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で何も変えない。他はせん断を掛けて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
 pub fn shear_matrix(state: State<'_>, (matrix, x, y, order): (GpMatrix, Real, Real, EnumNumber)) -> Result<Answer, Halt> {
-    change(state, matrix, order, |matrix, order| matrix.sheared(x, y, order))
+    let arithmetic = state.arithmetic;
+    change(state, matrix, order, |matrix, order| arithmetic.changed(matrix, Change::Shear(x, y, order)))
 }
 
 /// `GdipRotateMatrix(行列, 度, 順)`。
@@ -78,7 +83,7 @@ pub fn shear_matrix(state: State<'_>, (matrix, x, y, order): (GpMatrix, Real, Re
 /// - 拒む: 表に無いポインタなら `UnknownObject`
 /// - 後: 行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で何も変えない。他は回転を掛けて Ok @test(sake::guests gdipmat::the_default_host_matches_windows)
 pub fn rotate_matrix(state: State<'_>, (matrix, degrees, order): (GpMatrix, Real, EnumNumber)) -> Result<Answer, Halt> {
-    change(state, matrix, order, |matrix, order| matrix.rotated(degrees, order))
+    change(state, matrix, order, |matrix, order| Some(matrix.rotated(degrees, order)))
 }
 
 /// `GdipInvertMatrix(行列)`。
@@ -89,7 +94,7 @@ pub fn rotate_matrix(state: State<'_>, (matrix, degrees, order): (GpMatrix, Real
 pub fn invert_matrix(state: State<'_>, (handle,): (GpMatrix,)) -> Result<Answer, Halt> {
     match held_mut(state.matrices, handle.0)? {
         Ok(matrix) => {
-            let Some(inverse) = matrix.inverted() else { return Ok(answer(Status::InvalidParameter)) };
+            let Some(inverse) = state.arithmetic.changed(matrix, Change::Invert) else { return Ok(answer(Status::InvalidParameter)) };
             *matrix = inverse;
             Ok(answer(Status::Ok))
         }
