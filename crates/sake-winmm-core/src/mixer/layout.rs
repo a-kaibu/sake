@@ -3,6 +3,7 @@
 
 use sake_winapi::portable::{MixerControlsAt, MixerDetailsAt};
 use sake_winapi::step::Halt;
+use sake_winapi::encoding::Encoding;
 use sake_winapi::word::Word;
 
 use super::{MixerCase, Mixing};
@@ -16,6 +17,19 @@ pub(super) struct Sizes {
     pub(super) controls: u32,
     /// MIXERCONTROLDETAILS。
     pub(super) details: u32,
+}
+
+impl Sizes {
+    /// 文字の形の MIXERLINE の大きさ。
+    ///
+    /// # 契約
+    /// - 後: W 版は名前の欄が 2 倍で、112 バイト大きい @test(prop_a_wide_line_shifts_past_the_user_value)
+    pub(super) const fn line_of(self, chars: Encoding) -> u32 {
+        match chars {
+            Encoding::Ansi => self.line,
+            Encoding::Wide => self.line.saturating_add(112),
+        }
+    }
 }
 
 /// 幅 `word` の大きさ。

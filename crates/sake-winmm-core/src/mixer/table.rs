@@ -1,5 +1,6 @@
 //! Windows 実機のミキサーの装置・線・コントロールの表と、ゲストへ書くバイト。
 
+use sake_winapi::encoding::Encoding;
 use sake_winapi::word::Word;
 
 use super::{LINE_SOURCE, layout};
@@ -65,13 +66,13 @@ pub(super) const MINIMUM_AT: usize = 0;
 pub(super) const MAXIMUM_AT: usize = 1;
 
 impl Line {
-    /// MIXERLINEA に書く部分 (位置とバイト)。名前の 0 の後ろは書かない。
+    /// MIXERLINE に書く部分 (位置とバイト)。A 版は名前の 0 の後ろを書かず、W 版は名前の欄を 0 で埋める。
     ///
     /// # 契約
-    /// - 後: 32 ビットでは数の欄 (0)、短い名前と 0 (40)、名前と 0 (56)、Target の 4 語 (120)、szPname と 0 (136)。x64 では dwUser が 8 バイトで後ろが 4 ずれ、cbStruct は 172 @test(prop_a_wide_line_shifts_past_the_user_value) @test(sake::guests mixer::the_default_host_matches_windows)
-    pub(super) fn parts(&self, width: Word) -> Vec<(u32, Vec<u8>)> {
+    /// - 後: 32 ビットの A 版は数の欄 (0)、短い名前と 0 (40)、名前と 0 (56)、Target の 4 語 (120)、szPname と 0 (136)。W 版は (40)・(72)・(200)・(216)。x64 では dwUser が 8 バイトで後ろが 4 ずれる @test(prop_a_wide_line_shifts_past_the_user_value) @test(sake::guests mixer::the_default_host_matches_windows) @test(sake::guests mixerw::the_default_host_matches_windows)
+    pub(super) fn parts(&self, width: Word, chars: Encoding) -> Vec<(u32, Vec<u8>)> {
         let [_, destination, source, id, flags, user, component, channels, connections, controls] = self.words;
-        let head = [layout::sizes(width).line, destination, source, id, flags, user];
+        let head = [layout::sizes(width).line_of(chars), destination, source, id, flags, user];
         let tail = [component, channels, connections, controls];
         let grown = match width {
             Word::Narrow => 0,
@@ -81,26 +82,65 @@ impl Line {
         numbers.resize(numbers.len().saturating_add(sake_num::host_len(grown)), 0);
         numbers.extend(bytes(&tail));
         let shifted = |at: u32| at.saturating_add(grown);
+        let [name, target, pname] = match chars {
+            Encoding::Ansi => [56, 120, 136],
+            Encoding::Wide => [72, 200, 216],
+        };
+        let text = |content: &[u8], len: usize| match chars {
+            Encoding::Ansi => named(content),
+            Encoding::Wide => {
+                let mut out = widened(content);
+                out.resize(len, 0);
+                out
+            }
+        };
         vec![
             (0, numbers),
-            (shifted(40), named(self.short)),
-            (shifted(56), named(self.name)),
-            (shifted(120), bytes(&self.target)),
-            (shifted(136), named(self.pname)),
+            (shifted(40), text(self.short, 32)),
+            (shifted(name), text(self.name, 128)),
+            (shifted(target), bytes(&self.target)),
+            (shifted(pname), text(self.pname, 64)),
         ]
     }
 }
 
 impl Control {
-    /// MIXERCONTROLA に書く部分 (位置とバイト)。名前の 0 の後ろは書かない。
+    /// MIXERCONTROL に書く部分 (位置とバイト)。名前の 0 の後ろは書かない。W 版は cbStruct と、Bounds の後ろの 4 語、
+    /// Metrics の後ろの 5 語も書かない。
     ///
     /// # 契約
-    /// - 後: 数の欄 (0)、短い名前と 0 (20)、名前と 0 (36)、Bounds と Metrics (100) @test(sake::guests mixer::the_default_host_matches_windows)
-    pub(super) fn parts(&self) -> Vec<(u32, Vec<u8>)> {
-        let mut tail = bytes(&self.bounds);
-        tail.extend(bytes(&self.metrics));
-        vec![(0, bytes(&self.words)), (20, named(self.short)), (36, named(self.name)), (100, tail)]
+    /// - 後: A 版は数の欄 (0)、短い名前と 0 (20)、名前と 0 (36)、Bounds と Metrics (100)。W 版は cbStruct を除く数の欄 (4)、短い名前と 0 (20)、名前と 0 (52)、Bounds の 2 語 (180)、Metrics の 1 語 (204) @test(sake::guests mixer::the_default_host_matches_windows) @test(sake::guests mixerw::the_default_host_matches_windows)
+    pub(super) fn parts(&self, chars: Encoding) -> Vec<(u32, Vec<u8>)> {
+        match chars {
+            Encoding::Ansi => {
+                let mut tail = bytes(&self.bounds);
+                tail.extend(bytes(&self.metrics));
+                vec![(0, bytes(&self.words)), (20, named(self.short)), (36, named(self.name)), (100, tail)]
+            }
+            Encoding::Wide => {
+                let [_, id, kind, flags, items] = self.words;
+                let [minimum, maximum, ..] = self.bounds;
+                let [steps, ..] = self.metrics;
+                let wide = |content: &[u8]| {
+                    let mut out = widened(content);
+                    out.extend([0, 0]);
+                    out
+                };
+                vec![
+                    (4, bytes(&[id, kind, flags, items])),
+                    (20, wide(self.short)),
+                    (52, wide(self.name)),
+                    (180, bytes(&[minimum, maximum])),
+                    (204, bytes(&[steps])),
+                ]
+            }
+        }
     }
+}
+
+/// ASCII の名前の UTF-16 のバイト (終わりの 0 は含まない)。
+fn widened(text: &[u8]) -> Vec<u8> {
+    text.iter().flat_map(|&byte| [byte, 0]).collect()
 }
 
 /// 語の並びの小さい端のバイト。
