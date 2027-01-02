@@ -38,6 +38,7 @@ IMPORT BOOL WINAPI SetLayeredWindowAttributes(HWND hwnd, DWORD key, BYTE alpha, 
 IMPORT BOOL WINAPI GetLayeredWindowAttributes(HWND hwnd, DWORD *key, BYTE *alpha, DWORD *flags);
 IMPORT BOOL WINAPI UpdateLayeredWindow(HWND hwnd, void *screen, const POINT *to, const EXTENT *size, void *source, const POINT *from, DWORD key, const BLEND *blend, DWORD flags);
 IMPORT HWND WINAPI GetDesktopWindow(void);
+IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int width, int height, BOOL repaint);
 IMPORT void *WINAPI CreateCompatibleDC(void *dc);
 IMPORT void *WINAPI CreateDIBSection(void *dc, const void *info, DWORD usage, void **bits, void *section, DWORD offset);
 IMPORT void *WINAPI SelectObject(void *dc, void *object);
@@ -105,10 +106,10 @@ static void ask(const char *name, HWND hwnd, const POINT *to, const EXTENT *size
 /* 点 (x, y) で当たるのは over (1) か他 (0) か。 */
 static void hits(void) {
 #ifndef _WIN64
-    static const int columns[4] = {105, 115, 125, 135};
+    static const int columns[6] = {105, 115, 125, 135, 145, 155};
     int i;
     pump();
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 6; i++) {
         POINT point = {0, 0};
         point.x = columns[i];
         point.y = 110;
@@ -140,9 +141,9 @@ static HWND made(DWORD ex, DWORD style, HWND parent, int x, int y) {
 void entry(void) {
     WNDCLASSA wc = {0};
     HWND plain, child, constant;
-    POINT to = {100, 100}, from = {0, 0}, moved = {100, 200};
-    EXTENT size = {40, 30}, small = {20, 15}, none = {0, 0}, negative = {-1, 30}, wide = {60, 30};
-    BLEND per = {0, 0, 255, 1}, flat = {0, 0, 128, 0}, zero = {0, 0, 0, 1}, odd = {1, 0, 255, 1}, format = {0, 0, 255, 2}, flagged = {0, 1, 255, 1};
+    POINT to = {100, 100}, from = {0, 0}, shifted = {10, 0}, moved = {100, 200};
+    EXTENT size = {40, 30}, narrow = {30, 30}, small = {20, 15}, none = {0, 0}, negative = {-1, 30}, wide = {60, 30};
+    BLEND faint = {0, 0, 1, 1}, per = {0, 0, 255, 1}, flat = {0, 0, 128, 0}, zero = {0, 0, 0, 1}, odd = {1, 0, 255, 1}, format = {0, 0, 255, 2}, flagged = {0, 1, 255, 1};
     GetSystemMetrics(0);
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("ulw: start\r\n");
@@ -161,28 +162,50 @@ void entry(void) {
     ask("desktop", GetDesktopWindow(), &to, &size, source, &from, 0, &per, 2);
     ask("nothing", over, NULL, NULL, NULL, NULL, 0, NULL, 0);
     ask("blend.only", over, NULL, NULL, NULL, NULL, 0, &flat, 2);
+    ShowWindow(over, 5);
+    put("empty.shown\r\n");
+    hits();
     ask("no.size", over, &to, NULL, source, &from, 0, &per, 2);
+    hits();
     ask("no.from", over, &to, &size, source, NULL, 0, &per, 2);
     ask("size.only", over, NULL, &size, NULL, NULL, 0, &per, 2);
     ask("from.only", over, NULL, NULL, NULL, &from, 0, &per, 2);
+    hits();
     ask("zero.size", over, &to, &none, source, &from, 0, &per, 2);
     ask("negative", over, &to, &negative, source, &from, 0, &per, 2);
     ask("wider", over, &to, &wide, source, &from, 0, &per, 2);
+    hits();
     ask("flags.zero", over, &to, &size, source, &from, 0, &per, 0);
+    hits();
     ask("flags.eight", over, &to, &size, source, &from, 0, &per, 8);
     ask("flags.high", over, &to, &size, source, &from, 0, &per, 0x12);
     ask("opaque.alpha", over, &to, &size, source, &from, 0, &per, 6);
+    hits();
     ask("key.alpha", over, &to, &size, source, &from, 0x0000FF00u, &per, 3);
+    hits();
     ask("no.blend", over, &to, &size, source, &from, 0, NULL, 2);
     ask("bad.op", over, &to, &size, source, &from, 0, &odd, 2);
+    hits();
     ask("bad.format", over, &to, &size, source, &from, 0, &format, 2);
+    hits();
     ask("bad.flags", over, &to, &size, source, &from, 0, &flagged, 2);
+    hits();
     ask("stock.dc", over, &to, &size, CreateCompatibleDC(NULL), &from, 0, &per, 2);
     ask("per", over, &to, &size, source, &from, 0, &per, 2);
     place(over);
     attributes(over);
-    ShowWindow(over, 5);
     put("per.shown\r\n");
+    hits();
+    ask("shifted", over, &to, &narrow, source, &shifted, 0, &per, 2);
+    hits();
+    ask("unshifted", over, &to, &narrow, source, NULL, 0, &per, 2);
+    hits();
+    ask("faint", over, &to, &size, source, &from, 0, &faint, 2);
+    hits();
+    ask("back", over, &to, &size, source, &from, 0, &per, 2);
+    MoveWindow(over, 100, 100, 60, 30, 0);
+    put("larger\r\n");
+    place(over);
     hits();
     put("watch\r\n");
     watching = 1;
