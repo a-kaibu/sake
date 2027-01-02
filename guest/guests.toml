@@ -19539,3 +19539,10 @@ about = "DirectWrite: 書体のファイルから作る実体と、書体から�
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "wicfilew"
+about = "書くだけに開いた WIC のファイルの流れと、そこへの BMP の書き出し"
+golden = true
+exit = 42
+codepage = 1252
