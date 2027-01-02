@@ -30,8 +30,8 @@ sake_core::cases! {
 }
 
 use crate::wm::WM_KEYDOWN;
-const WM_KEYUP: u32 = 0x0101;
-const WM_CHAR: u32 = 0x0102;
+use crate::wm::WM_KEYUP;
+use crate::wm::WM_CHAR;
 use crate::wm::WM_SYSKEYDOWN;
 use crate::wm::WM_SYSKEYUP;
 
