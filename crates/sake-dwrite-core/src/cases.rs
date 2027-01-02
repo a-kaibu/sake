@@ -10,6 +10,7 @@ sake_core::cases! {
         ColorFont = "色の表を持つ書体の字の並びを色の層に分ける TranslateColorGlyphRun",
         EmptyFamily = "書体の無い家族",
         GdiMetrics = "GDI に合わせたレイアウトの、書体の命令を実行しないと決まらない字と、測っていない変換・模倣・行の間",
+        CompatibleAdvance = "GetGdiCompatibleGlyphAdvances の、横向きの送り幅と軸に沿わない行列と、書体の命令で決まらない字",
         GuestCollection = "ゲストの IDWriteFontCollection を渡す CreateTextFormat",
         GuestFallback = "ゲストの IDWriteFontFallback を据える SetFontFallback",
         GuestTypography = "ゲストの活字の特徴 (IDWriteTypography) を据えること",

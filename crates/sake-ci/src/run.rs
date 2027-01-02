@@ -9,12 +9,14 @@ use sake_ci::{again::Again, broken, flux};
 use sake_ci::map::{ARTIFACT, Map, Test, latest};
 use sake_ci::pick::Choice;
 use sake_ci::proof::{self, CProof, Proof};
-use sake_ci::suite::{self, Batch, Picked};
+use sake_ci::suite::{self, Batch, Part, Picked};
 use sake_guestbuild::tool::{at, fresh, output, read, remove, write};
 use sake_guestbuild::{each, run};
 
 use crate::git;
 pub(crate) mod node;
+mod share;
+pub use share::Share;
 
 /// 毎朝の run が作る、試験の通る関数の表。
 pub const MAP: &str = "target/maps/tests.json";
@@ -42,26 +44,6 @@ pub fn fetch_map() -> Result<bool, String> {
     Ok(true)
 }
 
-/// 組: 全体を `count` 個に分けたうちの `at` 番目 (1 から)。
-#[derive(Clone, Copy)]
-pub struct Share {
-    at: usize,
-    count: usize,
-}
-
-impl Share {
-    /// `番目/数`。
-    pub fn read(text: &str) -> Result<Self, String> {
-        let parts = text.split_once('/').and_then(|(at, count)| Some(Self { at: at.parse().ok()?, count: count.parse().ok()? }));
-        parts.filter(|share| (1..=share.count).contains(&share.at)).ok_or_else(|| format!("組は `番目/数`: {text}"))
-    }
-
-    /// 並び `all` のうち、この組のもの。重いものは同じ部品に固まっているので、順に一つずつ配る。
-    fn of<T>(self, all: impl IntoIterator<Item = T>) -> Vec<T> {
-        all.into_iter().skip(self.at.saturating_sub(1)).step_by(self.count).collect()
-    }
-}
-
 /// 表。無ければ、全ての試験を走らせる。
 pub fn map() -> Result<Option<Map>, String> {
     let path = Path::new(MAP);
@@ -84,6 +66,37 @@ fn picks(chosen: &Choice<Picked>, binary: impl Fn(&str) -> bool) -> bool {
         Choice::All => true,
         Choice::Some(picked) => picked.known.iter().map(|Test { binary, .. }| binary).chain(picked.fresh.iter().map(|(name, _)| name)).any(|name| binary(name)),
     }
+}
+
+/// `chosen` の試験を作る cargo のコマンド。
+fn build(chosen: &Choice<Picked>, args: &[&str], batch: &[String]) -> Result<Command, String> {
+    // 変えた所の作り直しでは、LLVM が sake を最適化するのが一番長い。全ての試験を走らせるときだけ最適化する。
+    let level = if *chosen == Choice::All { "profile.test.package.sake.opt-level=2" } else { "profile.test.package.sake.opt-level=0" };
+    let mut command = cargo(args);
+    command.args(["--locked", "--config", level]).args(batch);
+    // build.rs の依存は、試験も使う同じ crate と別のものとして作る。分けないと、cargo は両方が使う run でだけ作り方を変え、ゲストを作る build.rs から
+    // sake の全てまでもう一度作る。コードの分け方の数は、分けるためだけに既定 (256) と違う値にする。
+    command.env("CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS", "255");
+    if *chosen != Choice::All {
+        // sake の単体試験は、ライブラリの中に作って一度にコンパイルする (crates/sake-unit)。
+        command.env("RUSTC_WRAPPER", std::env::current_exe().map_err(|error| error.to_string())?);
+    }
+    Ok(command)
+}
+
+/// PR の試験がほぼ必ず作るもの (sake の単体試験と、ゲストの試験) を、走らせずに作る。main build が合流のたびに作り、途中結果を残す: 毎時の run の
+/// 残すものは 1〜2 時間古く、PR の試験はほぼ全ての crate を作り直していた (変わったファイル 650 個、141 crate。2027-01-02)。
+pub fn warm() -> Result<bool, String> {
+    let fresh = ["sake", "sake::guests"].map(|binary| (binary.to_owned(), Part::Whole));
+    let chosen = Choice::Some(Picked { fresh: fresh.into(), ..Picked::default() });
+    crate::fonts::placed(false)?;
+    for batch in match &chosen {
+        Choice::All => Vec::new(),
+        Choice::Some(picked) => picked.batches(),
+    } {
+        run(&mut build(&chosen, &["nextest", "run", "--no-run"], &batch.build.into_iter().collect::<Vec<_>>())?)?;
+    }
+    Ok(true)
 }
 
 /// リンターを除く試験を走らせる。`base` があれば、そこからの変更に関わるものだけ。
@@ -113,20 +126,7 @@ pub fn tests(base: Option<&str>, share: Share) -> Result<bool, String> {
         run(Command::new("rustup").args(["target", "add", "i686-unknown-linux-musl", "x86_64-unknown-linux-musl"]))?;
     }
     let wasm = node::prepared(&chosen)?;
-    // 変えた所の作り直しでは、LLVM が sake を最適化するのが一番長い。全ての試験を走らせるときだけ最適化する。
-    let level = if chosen == Choice::All { "profile.test.package.sake.opt-level=2" } else { "profile.test.package.sake.opt-level=0" };
-    let built = |args: &[&str], batch: &[String]| {
-        let mut command = cargo(args);
-        command.args(["--locked", "--config", level]).args(batch);
-        // build.rs の依存は、試験も使う同じ crate と別のものとして作る。分けないと、cargo は両方が使う run でだけ作り方を変え、ゲストを作る build.rs から
-        // sake の全てまでもう一度作る。コードの分け方の数は、分けるためだけに既定 (256) と違う値にする。
-        command.env("CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS", "255");
-        if chosen != Choice::All {
-            // sake の単体試験は、ライブラリの中に作って一度にコンパイルする (crates/sake-unit)。
-            command.env("RUSTC_WRAPPER", std::env::current_exe().map_err(|error| error.to_string())?);
-        }
-        Ok::<_, String>(command)
-    };
+    let built = |args: &[&str], batch: &[String]| build(&chosen, args, batch);
     let listed = |batch: &Batch| batch.build.iter().cloned().collect::<Vec<_>>();
     for batch in &batches {
         run(&mut built(&["nextest", "run", "--no-run"], &listed(batch))?)?;
