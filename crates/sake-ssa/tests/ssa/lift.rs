@@ -12,6 +12,7 @@ use sake_ssa::ir::{Effect, State, Step};
 use sake_cpu::inst::Op;
 use super::harness::{CODE, Ram, case, compare, kind, length, sse_case, stack_case, x87_case};
 
+mod forwarding;
 mod operations;
 mod refused;
 

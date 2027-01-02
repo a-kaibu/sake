@@ -44,6 +44,9 @@ impl<M: Machine> Processes<M> {
         if !self.admits(parent) {
             return Ok(Err(crate::mman::Failure::Errno(crate::errno::Errno::Again)));
         }
+        if let Err(refused) = self.room_for(parent.thread, spawn.kind) {
+            return Ok(Err(crate::mman::Failure::Errno(refused)));
+        }
         let mut cpu = parent.placed.cpu.clone();
         M::answer(&mut cpu, 0);
         M::returned(&mut cpu);

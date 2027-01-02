@@ -6461,6 +6461,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "listscroll"
+about = "画面に出した SysListView32 の入りきらない項目のスクロールバーと描き直しを問うゲスト (`guest/listscroll.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "listredraw"
 about = "画面に出した SysListView32 の WM_SETREDRAW で描き直しを止めて戻す動きを問うゲスト (`guest/listredraw.c`、7-Zip File Manager)。"
 golden = true
@@ -7510,7 +7516,7 @@ golden = true
 
 [[guest]]
 name = "d3d9flip"
-about = "裏の面が二つと三つの装置の Present のゲスト (`guest/d3d9flip.c`)。"
+about = "DISCARD と FLIP の、裏の面が一つから三つの装置の Present のゲスト (`guest/d3d9flip.c`)。"
 golden = true
 
 [[guest]]
@@ -7831,6 +7837,28 @@ codepage = 1252
 name = "gdipcap"
 about = "GDI+ の線の端 (GpCustomLineCap・GpAdjustableArrowCap) の 23 個の関数を、道の形と値の格子に通すゲスト (`guest/gdipcap.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdipcap"
+about = "gdipcap.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "gdippathrg"
+about = "GDI+ の道を作る・写す・読む関数と領域を作る関数を測るゲスト (`guest/gdippathrg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64gdippathrg"
+about = "gdippathrg.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -16694,6 +16722,21 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "power"
+about = "電源の設定の知らせを読むゲスト (`guest/power.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64power"
+about = "power を x64 で動かすゲスト (`guest/x64power.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "appask"
 about = "実際のアプリが使う user32 の小さな関数の答えを読むゲスト (`guest/appask.c`)。"
 golden = true
@@ -20881,3 +20924,10 @@ codepage = 1252
 name = "d3d7halxf"
 about = "Direct3D 7 の HAL の装置の、変換する頂点の描画のゲスト (`guest/d3d7halxf.c`)。"
 golden = true
+
+[[guest]]
+name = "icmprof"
+about = "GetICMProfileA・W のゲスト (`guest/icmprof.c`)。"
+golden = true
+exit = 42
+codepage = 1252

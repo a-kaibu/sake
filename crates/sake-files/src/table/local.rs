@@ -1,5 +1,6 @@
 //! ローカルのソケットの名前と、組。
 
+use crate::terminal::Waking;
 use sake_net_core::local::{Arrival, Ends, Mail, Pairs, Peering, Shut, SocketLink};
 use sake_num::{Absent, OrAbsent as _};
 
@@ -131,6 +132,7 @@ impl Table {
         self.pairs.join(Ends { first: client, second: end }, shut);
         self.listeners.push(Arrival { server, end })?;
         self.stir(server, READABLE_NOW);
+        self.alert_socket(server, Waking::Input);
         self.touch();
         Ok(true)
     }

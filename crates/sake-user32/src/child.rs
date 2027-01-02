@@ -363,7 +363,7 @@ const fn placing(hwnd: Hwnd, message: u32, rect: [i32; 4], flags: u32) -> Step {
 ///
 /// # 契約
 /// - 後: `hwnd` へ WM_ERASEBKGND を送り、消去の求めを済ませる段 @test(sake::guests mcivideo::the_default_host_matches_windows)
-pub(super) const fn erase(hwnd: Hwnd) -> Step {
+pub(crate) const fn erase(hwnd: Hwnd) -> Step {
     Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) })
 }
 

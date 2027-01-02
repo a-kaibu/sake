@@ -13,7 +13,7 @@ use crate::input::Input;
 use crate::mman::{Failure, Waits};
 
 /// 知らせを待つ受け取りの待ち。
-const WAITING: Waits = Waits { case: Case::EndlessNotification, done: 0, until: None, input: false, opened: None, queued: 0 };
+const WAITING: Waits = Waits { case: Case::EndlessNotification, done: 0, until: None, input: false, opened: None, queued: 0, reading: None };
 
 /// 別のプロセスの記述子の表に置く記述子 (`SECCOMP_IOCTL_NOTIF_ADDFD`)。呼んだ側のプロセスの記述子は確かめてある。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

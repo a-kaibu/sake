@@ -30,7 +30,7 @@ pub(crate) fn listening(queue: &Queue) -> Listening {
 }
 
 /// 答えを待つ呼び出しの待ち。
-const WAITING: Waits = Waits { case: Case::EndlessNotification, done: 0, until: None, input: false, opened: None, queued: 0 };
+const WAITING: Waits = Waits { case: Case::EndlessNotification, done: 0, until: None, input: false, opened: None, queued: 0, reading: None };
 
 impl<M: Machine> Processes<M> {
     /// 呼び出し `request` の知らせを `listener` の列に置き、呼んだスレッドを待たせる。

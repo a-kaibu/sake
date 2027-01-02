@@ -10,6 +10,7 @@
 use sake_save::Save;
 
 pub mod act;
+pub mod bars;
 mod changes;
 pub mod column;
 pub mod column_query;

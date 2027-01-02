@@ -1,5 +1,6 @@
 //! 端の番号 (`LineCap`) と矢じりの値の替え方 (`Arrow::with`)、作ったときの値 (`Cap::plain`) の、全ての値についての性質。
 
+use crate::arithmetic::Arithmetic;
 use super::{Arrow, Cap, LineCap, Part, Shape};
 use sake_vector::real::Real;
 
@@ -48,5 +49,5 @@ fn gdiplus_cap_defaults() {
     assert!(cap.base.number() == if base > 3 { 0 } else { base });
     assert!(cap.inset.bits() == inset && cap.scale == Real::ONE && cap.join == 0);
     assert!(cap.start == LineCap::Flat && cap.end == LineCap::Flat && cap.shape == Shape::Paths);
-    assert!(cap.shape.kind() == 0 && cap.copied() == Some(cap));
+    assert!(cap.shape.kind() == 0 && cap.copied(Arithmetic::Nearest) == Some(cap));
 }

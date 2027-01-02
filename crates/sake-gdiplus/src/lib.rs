@@ -32,6 +32,12 @@ use sake_ordered::{BTreeMap, BTreeSet};
 use sake::win::leaf::{Reads, enter};
 use sake_shlwapi::Shlwapi;
 
+/// GDI+ の単精度の計算の丸めの向き。x64 の GDI+ は負の無限大の方向へ丸める。
+pub(crate) const fn arithmetic(ctx: &sake::win::ctx::Ctx<'_, '_, Gdiplus>) -> sake_gdiplus_rules::arithmetic::Arithmetic {
+    use sake_gdiplus_rules::arithmetic::Arithmetic;
+    if ctx.view().is_wide() { Arithmetic::Lowered } else { Arithmetic::Nearest }
+}
+
 /// gdiplus の状態 (プロセスごと。`sake_windows::leaves` が持つ)。
 #[derive(Debug, Default, Save)]
 pub struct Gdiplus {
