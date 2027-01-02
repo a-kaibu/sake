@@ -51,7 +51,7 @@ pub(crate) const fn class_of(key: &[u8]) -> Option<ItemClass> {
 /// - 拒む: 無い親、ゲストのクラスでない親、別のスレッドの親、見える親の押しボタンと文字の Static の他、クライアントに面積のある WS_CLIPCHILDREN の親の WS_VISIBLE の子、文字の Static・押しボタン・チェックボックス・一行の Edit の他の様式、枠のある様式なら `End`
 /// - 後: 子を作り、クラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY を送り、見える親の中の WS_VISIBLE の子は見せてからハンドルを返す (親のクライアントに面積が無い WS_CLIPCHILDREN の親は描き直さない) @test(sake::guests shownctl::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests showpopup::the_default_host_matches_windows)
 /// - 順序: 子を作る → 最後のエラー → WM_PARENTNOTIFY
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], &ItemClass) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, [u32; 12], &ItemClass) -> Result<Reply, End>)]
 pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], class: &ItemClass) -> Result<Reply, End> {
     let api = encoding.create_window();
     let [ex_style, _, title, style, x, y, cx, cy, parent, id, instance, _] = args;
