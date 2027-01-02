@@ -4,6 +4,7 @@ use crate::{Answer, Failure, Refusal};
 use crate::name::Name;
 
 use super::mounts::{Attached, MountId, Spot};
+use super::names::joined;
 use super::node::Body;
 use super::{NodeId, Tree};
 
@@ -83,13 +84,12 @@ impl Tree {
 
     /// `node` が、同じ置き場所の中で `top` かその下にあるか。
     fn lies_under(&self, node: NodeId, top: NodeId) -> Answer<bool> {
-        if node == top {
-            return Ok(true);
+        let mut at = node;
+        while at != top {
+            let Some((parent, _)) = self.holder(at)? else { return Ok(false) };
+            at = parent;
         }
-        match self.holder(node)? {
-            Some((parent, _)) => self.lies_under(parent, top),
-            None => Ok(false),
-        }
+        Ok(true)
     }
 
     /// `node` のあるディレクトリと、その中の名前。根と、名前の無いものは無い。
@@ -126,14 +126,6 @@ impl Tree {
             names.push(name.or(lost).ok_or(Failure::Refused(Refusal::NoEntry))?);
             at = parent;
         }
-        let mut path = Vec::new();
-        for name in names.iter().rev() {
-            path.push(b'/');
-            path.extend_from_slice(name.spelled());
-        }
-        if path.is_empty() {
-            path.push(b'/');
-        }
-        Ok(path)
+        Ok(joined(&names))
     }
 }

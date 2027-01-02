@@ -154,14 +154,7 @@ impl Tree {
             names.push(name.ok_or(Failure::Refused(Refusal::NoEntry))?);
             at = at.at(parent);
         }
-        let mut path = Vec::new();
-        for name in names.iter().rev() {
-            path.push(b'/');
-            path.extend_from_slice(name.spelled());
-        }
-        if path.is_empty() {
-            path.push(b'/');
-        }
+        let path = joined(&names);
         Ok(Way { path, inside: at == root })
     }
 
@@ -198,4 +191,17 @@ impl Tree {
             Origin::User | Origin::Shared | Origin::Devices | Origin::System | Origin::Temporary(_) => false,
         })
     }
+}
+
+/// 下から順に集めた名前を、`/` で始まる道にする。
+pub(super) fn joined(names: &[Name]) -> Vec<u8> {
+    let mut path = Vec::new();
+    for name in names.iter().rev() {
+        path.push(b'/');
+        path.extend_from_slice(name.spelled());
+    }
+    if path.is_empty() {
+        path.push(b'/');
+    }
+    path
 }
