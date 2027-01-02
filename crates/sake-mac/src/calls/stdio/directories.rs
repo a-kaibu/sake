@@ -23,7 +23,7 @@ const BATCH: usize = 8192;
 const DIRECTORY: u32 = 0x0110_0000;
 
 /// 開いた `DIR`。番地は、`readdir` が返す入れ物でもある。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Listing {
     block: u64,
     fd: i32,

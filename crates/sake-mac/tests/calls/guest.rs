@@ -144,7 +144,7 @@ impl Guest {
                     sake_mac::calls::Outcome::Wait => {
                         self.input.wait(None).unwrap();
                     }
-                    outcome @ (sake_mac::calls::Outcome::Continue | sake_mac::calls::Outcome::Exit(_) | sake_mac::calls::Outcome::Sigreturn | sake_mac::calls::Outcome::Spawn(_) | sake_mac::calls::Outcome::Blocked | sake_mac::calls::Outcome::Sleeping(_) | sake_mac::calls::Outcome::Over | sake_mac::calls::Outcome::Yield) => {
+                    outcome @ (sake_mac::calls::Outcome::Continue | sake_mac::calls::Outcome::Exit(_) | sake_mac::calls::Outcome::Sigreturn | sake_mac::calls::Outcome::Spawn(_) | sake_mac::calls::Outcome::Blocked | sake_mac::calls::Outcome::Sleeping(_) | sake_mac::calls::Outcome::Over | sake_mac::calls::Outcome::Yield | sake_mac::calls::Outcome::Launch | sake_mac::calls::Outcome::Fork) => {
                         assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
                         break;
                     }

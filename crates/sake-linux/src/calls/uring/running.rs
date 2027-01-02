@@ -4,7 +4,7 @@
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Completion, Direction, Manner, Operation, Poll, Sending, Then};
+use sake_linux_core::uring::{MORE, Completion, Direction, Manner, Operation, Poll, Sending, Then};
 
 use sake_num::{Absent, OrAbsent};
 use super::chain::Tag;
@@ -100,8 +100,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 持たない使い方は扱わない使い方。メモリやホストの障害はそのまま
     /// - 後: 同じシステムコールの答えと、送ったシグナルか、待つ要求 @test(uring::rings_move_bytes_like_linux) @test(uring::rings_talk_over_sockets_like_linux)
     pub(super) fn ring_attempt(&mut self, number: u64, operation: Operation, fd: i32, tag: Tag) -> Result<Performed, Failure> {
-        // (始めから待つ指定は、開いていることだけを確かめる)
-        if let Operation::Message { manner: Manner { poll_first: true, .. }, .. } = operation {
+        // (始めから待つ指定は、開いていることだけを確かめる。繰り返す受け付けは、受け付けた一括の後で始める)
+        if let Operation::Message { manner: Manner { poll_first: true, .. }, .. } | Operation::Accept { repeating: true, .. } = operation {
             return self.ring_arm(number, operation, (fd, 0), tag);
         }
         // (TCP の接続は、Linux ではすぐに成っても後で終わる。受け付けの側が先に起きる)
@@ -191,7 +191,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             if sensed.ok_or(Failure::Unsupported(Case::RingOperation(poll.opcode())))?.happened == 0 {
                 continue;
             }
-            let attempt = self.ring_borrowing(&poll, then)?;
+            let attempt = if matches!(then.operation, Operation::Accept { repeating: true, .. }) { self.ring_accepts(number, &poll, then)? } else { self.ring_borrowing(&poll, then)? };
             let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
             match attempt {
                 Attempt::Blocked(done) => {
@@ -211,6 +211,20 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         // (行い直した答えで進んだ鎖を続ける)
         let (advanced, signal) = self.ring_advance()?;
         Ok((moved || advanced, killed.or(signal)))
+    }
+
+    /// 繰り返す受け付けは、接続のある間、続きのある答えを置いて次を受け付ける。待つか、誤りか、答えの置き場が無くなれば返る。
+    fn ring_accepts(&mut self, number: u64, poll: &Poll, then: Then) -> Result<Attempt, Failure> {
+        loop {
+            let attempt = self.ring_borrowing(poll, then)?;
+            let Attempt::Done { result, flags, killed: None } = attempt else { return Ok(attempt) };
+            let instance = self.rings.get_mut(number).ok_or(state("輪が無い"))?;
+            let mut window = Window { space: &mut self.memory.space, number };
+            if result < 0 || instance.ring.room(&mut window)? == 0 {
+                return Ok(attempt);
+            }
+            instance.publish(&mut window, &[Completion { user_data: poll.user_data, result, flags: flags | MORE, chain: None, hidden: false }], &[])?;
+        }
     }
 
     /// 要求の持つ開いたものを指す記述子を借りて、行い直す。

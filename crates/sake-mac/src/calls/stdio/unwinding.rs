@@ -51,7 +51,7 @@ const PRIVATE_2: u64 = 24;
 const SAVED: u64 = 8;
 
 /// 途中の呼び出し。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Unwinding {
     kind: Kind,
     /// 呼んだ側のレジスタ (ここからたどる)。

@@ -1,0 +1,741 @@
+dsoundalg: start
+class=0x00000001
+version=0x00000007
+made=0x00000000
+level=0x00000000
+algorithm=0x00000000
+  flags=0x00000011
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000019 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000000
+  flags=0x00000001
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000009 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000000
+  flags=0x00040011
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040019 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000000
+  flags=0x00040001
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040009 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000000
+  flags=0x00000010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000000
+  flags=0x00000000
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000000
+  flags=0x00040010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000000
+  flags=0x00040000
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000001
+  flags=0x00000011
+  create=0x80070057,out0x00000000
+algorithm=0x00000001
+  flags=0x00000001
+  create=0x80070057,out0x00000000
+algorithm=0x00000001
+  flags=0x00040011
+  create=0x80070057,out0x00000000
+algorithm=0x00000001
+  flags=0x00040001
+  create=0x80070057,out0x00000000
+algorithm=0x00000001
+  flags=0x00000010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000001
+  flags=0x00000000
+  create=0x80070057,out0x00000000
+algorithm=0x00000001
+  flags=0x00040010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000001
+  flags=0x00040000
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00000011
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00000001
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00040011
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00040001
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00000010
+  create=0x0878000a,out0x00000001
+  caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000002
+  flags=0x00000000
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00040010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x0878000a
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x0878000a
+  stop=0x00000000
+  play-looping=0x0878000a
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x0878000a
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x0878000a
+  stop=0x00000000
+algorithm=0x00000002
+  flags=0x00040000
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00000011
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00000001
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00040011
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00040001
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00000010
+  create=0x0878000a,out0x00000001
+  caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000003
+  flags=0x00000000
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00040010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x0878000a
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x0878000a
+  stop=0x00000000
+  play-looping=0x0878000a
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x0878000a
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x0878000a
+  stop=0x00000000
+algorithm=0x00000003
+  flags=0x00040000
+  create=0x80070057,out0x00000000
+algorithm=0x00000004
+  flags=0x00000011
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000019 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000004
+  flags=0x00000001
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000009 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000004
+  flags=0x00040011
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040019 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000004
+  flags=0x00040001
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040009 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000004
+  flags=0x00000010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000004
+  flags=0x00000000
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000004
+  flags=0x00040010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000004
+  flags=0x00040000
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+version=0x00000008
+made=0x00000000
+level=0x00000000
+algorithm=0x00000000
+  flags=0x00000011
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000019 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000000
+  flags=0x00000001
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000009 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000000
+  flags=0x00040011
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040019 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000000
+  flags=0x00040001
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040009 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000000
+  flags=0x00000010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000000
+  flags=0x00000000
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000000
+  flags=0x00040010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000000
+  flags=0x00040000
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000001
+  flags=0x00000011
+  create=0x80070057,out0x00000000
+algorithm=0x00000001
+  flags=0x00000001
+  create=0x80070057,out0x00000000
+algorithm=0x00000001
+  flags=0x00040011
+  create=0x80070057,out0x00000000
+algorithm=0x00000001
+  flags=0x00040001
+  create=0x80070057,out0x00000000
+algorithm=0x00000001
+  flags=0x00000010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000001
+  flags=0x00000000
+  create=0x80070057,out0x00000000
+algorithm=0x00000001
+  flags=0x00040010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000001
+  flags=0x00040000
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00000011
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00000001
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00040011
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00040001
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00000010
+  create=0x0878000a,out0x00000001
+  caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000002
+  flags=0x00000000
+  create=0x80070057,out0x00000000
+algorithm=0x00000002
+  flags=0x00040010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x0878000a
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x0878000a
+  stop=0x00000000
+  play-looping=0x0878000a
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x0878000a
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x0878000a
+  stop=0x00000000
+algorithm=0x00000002
+  flags=0x00040000
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00000011
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00000001
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00040011
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00040001
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00000010
+  create=0x0878000a,out0x00000001
+  caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000003
+  flags=0x00000000
+  create=0x80070057,out0x00000000
+algorithm=0x00000003
+  flags=0x00040010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x0878000a
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x0878000a
+  stop=0x00000000
+  play-looping=0x0878000a
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x0878000a
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x0878000a
+  stop=0x00000000
+algorithm=0x00000003
+  flags=0x00040000
+  create=0x80070057,out0x00000000
+algorithm=0x00000004
+  flags=0x00000011
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000019 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000004
+  flags=0x00000001
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000009 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000004
+  flags=0x00040011
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040019 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000004
+  flags=0x00040001
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040009 bytes=0x00008000 unlock=0x00000000 cpu=0x00000000
+algorithm=0x00000004
+  flags=0x00000010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000018 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000004
+  flags=0x00000000
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00000008 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000004
+  flags=0x00040010
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040010 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+algorithm=0x00000004
+  flags=0x00040000
+  create=0x00000000,out0x00000001
+  caps=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  duplicate=0x00000000
+  play=0x00000000
+  stop=0x00000000
+  caps-after=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  play-again=0x00000000
+  stop=0x00000000
+  play-looping=0x00000000
+  play-while-playing=0x00000000
+  play-unlooped=0x00000000
+  stop=0x00000000
+  play-to-end=0x00000000
+  play-after-end=0x00000000
+  stop=0x00000000
+  copy-caps=0x00000000 flags=0x00040000 bytes=0x00002000 unlock=0x00000000 cpu=0x00000000
+  copy-play=0x00000000
+  stop=0x00000000
+dsoundalg: end

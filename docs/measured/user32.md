@@ -1794,3 +1794,9 @@ guest/windowrgn.c (x64 は guest/x64windowrgn.c) の記録。
 - 箱は、外側の上と左が COLOR_3DSHADOW、下と右が COLOR_3DHILIGHT。内側の左が COLOR_3DDKSHADOW、下が COLOR_3DLIGHT。内側の上の線は一辺 9 から、右の線は一辺 8 から。一辺 1 は一辺 2 の箱。FLAT と MONO は全ての線が COLOR_WINDOWFRAME。
 - 中は COLOR_WINDOW (PUSHED と INACTIVE は COLOR_3DFACE)。印は COLOR_WINDOWTEXT (INACTIVE と三状態は COLOR_3DSHADOW) で、形は一辺ごとに違う (1 から 19 を測った。20 からは箱の中に塗らない画素ができるので扱わない)。
 - 三状態の印のある中は、3DFACE と 3DHILIGHT の市松。色を替えて COLOR_3DHILIGHT が白でないときは市松でなく COLOR_3DHILIGHT の一色になる (sake は色を替えられないので市松だけ)。
+
+## DrawFrameControl のラジオボタン (guest/drawradio.golden、CI の Windows)
+
+- DFC_BUTTON の DFCS_BUTTONRADIO は、チェックボックスと同じ正方形に描く。TRUE を返し、最後のエラーは 0。
+- 丸い縁の色はチェックボックスの箱と同じ層 (3DSHADOW・3DDKSHADOW・3DLIGHT・3DHILIGHT、FLAT と MONO は全て WINDOWFRAME)。中は COLOR_WINDOW (PUSHED と INACTIVE は 3DFACE)、印は COLOR_WINDOWTEXT (INACTIVE は 3DSHADOW)。
+- 形は一辺ごとに違う (1 から 19 を測った)。小さい一辺では正方形の左上の一画素外にも塗る。

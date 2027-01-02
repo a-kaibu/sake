@@ -1,5 +1,6 @@
 //! 書体の家族と一覧と、オブジェクトを渡す頼みの運び方。
 
+use super::font::{Built, built};
 use super::held::factory_of;
 use super::font::faced;
 use core::fmt::Debug;
@@ -14,7 +15,7 @@ use sake_save::Save;
 use super::Dwrite;
 use super::api::created;
 use super::collection::{family_made, machine};
-use super::fonts::{FaceKey, FamilyRow, Look};
+use super::fonts::{FaceKey, FamilyRow, FontRow, Look};
 use super::held::{dropped, referenced};
 use super::object::{Face, Kind};
 use sake::win::args::ComObject;
@@ -50,6 +51,14 @@ impl Table for Dwrite {
             Kind::FontFace { face, .. } => Some(face.file),
             Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
+    }
+
+    fn holds_factory(&self, this: ComObject) -> bool {
+        sake_dwrite_core::factory::makers::Table::is_factory(self, this)
+    }
+
+    fn file_row(&self, this: ComObject) -> Option<&'static FontRow> {
+        sake_dwrite_core::file::calls::Table::file(self, this).map(|(_, row)| row)
     }
 
     fn holds_file(&self, this: ComObject) -> bool {
@@ -110,6 +119,7 @@ impl Carry<Dwrite> for Wanted {
                 let factory = factory_of(ctx, API, collection)?;
                 faced(ctx, API, factory, look)?
             }
+            Self::Made { factory, file, look, kind } => built(ctx, factory, Built { file, look, kind })?,
             Self::Loader => {
                 let loader = loader(ctx)?;
                 referenced(ctx, API, loader)?;

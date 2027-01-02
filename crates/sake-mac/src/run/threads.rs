@@ -61,9 +61,14 @@ pub(super) struct Turns {
 }
 
 impl Turns {
+    /// 今のスレッドの他にスレッドが居ないか。
+    pub(super) fn alone(&self) -> bool {
+        self.others.is_empty()
+    }
+
     /// `left` のうち、今のスレッドに続けて実行させる数。
-    pub(super) fn sliced(&mut self, left: u64) -> u64 {
-        if self.others.is_empty() {
+    pub(super) fn sliced(&mut self, left: u64, company: bool) -> u64 {
+        if self.others.is_empty() && !company {
             return left;
         }
         if self.left == 0 {
@@ -73,9 +78,9 @@ impl Turns {
     }
 
     /// 実行した `steps` を数え、順番を使い切ったか。
-    pub(super) fn used(&mut self, steps: u64) -> bool {
+    pub(super) fn used(&mut self, steps: u64, company: bool) -> bool {
         self.left = self.left.saturating_sub(steps);
-        !self.others.is_empty() && self.left == 0
+        (company || !self.others.is_empty()) && self.left == 0
     }
 
     /// 次に作るスレッドの番号。
@@ -122,7 +127,7 @@ impl Turns {
     }
 
     /// 時間まで待つスレッドの一番早い期限と、標準入力か外との通信を待つスレッドがあるか。
-    fn nearest(&self) -> Option<(u64, bool)> {
+    pub(super) fn nearest(&self) -> Option<(u64, bool)> {
         let mut earliest = self.until;
         let mut waits = self.waits;
         for thread in &self.others {
@@ -154,24 +159,33 @@ impl Parked {
 
 impl Process {
     /// システムコールの結果に合わせて、今のスレッドを戻すか、順番を回すか、終わらせる。`over` は順番を使い切ったか。
-    pub(super) fn called<R: Region, S: Store, H: Clock>(&mut self, spaces: &mut super::Spaces<R>, files: &mut Files<S>, host: &mut H, called: Called, over: bool) -> Result<Step, End> {
+    pub(super) fn called<R: Region, S: Store, H: Clock>(&mut self, spaces: &mut super::Spaces<R>, files: &mut Files<S>, host: &mut H, (called, over): (Called, bool), options: super::Options) -> Result<Step, End> {
         if !matches!(called, Called::Wait | Called::Blocked | Called::Sleeping(_)) {
-            self.turns.moved();
+            self.moved();
         }
         self.turns.until = match called {
             Called::Sleeping(until) => Some(until),
-            Called::Continue | Called::Sigreturn | Called::Exit(_) | Called::Wait | Called::Spawn(_) | Called::Blocked | Called::Over | Called::Yield => None,
+            Called::Wait => self.wait_until(),
+            Called::Continue | Called::Sigreturn | Called::Exit(_) | Called::Launch | Called::Fork | Called::Spawn(_) | Called::Blocked | Called::Over | Called::Yield => None,
         };
         let progress = match called {
             Called::Continue | Called::Sigreturn => {
                 self.resume(spaces)?;
                 if over {
                     self.rotate(spaces, files)?;
+                    self.yield_process(files)?;
                 }
                 Progress::Ran
             }
             Called::Spawn(spawned) => {
                 self.spawn(spaces, spawned)?;
+                self.resume(spaces)?
+            }
+            Called::Launch => {
+                if self.launch(spaces, files, options)? { Progress::Ran } else { self.resume(spaces)? }
+            }
+            Called::Fork => {
+                self.fork(spaces, files)?;
                 self.resume(spaces)?
             }
             Called::Yield => {
@@ -188,6 +202,12 @@ impl Process {
             Called::Exit(code) => return Ok(Step::End(End::Exited(code))),
         };
         Ok(Step::Progress(progress))
+    }
+
+    /// 進んだ。
+    pub(super) const fn moved(&mut self) {
+        self.turns.moved();
+        self.family.stalled = 0;
     }
 
     /// 作るスレッドを順番の最後に足す。
@@ -230,8 +250,17 @@ impl Process {
         self.turns.stalled = self.turns.stalled.saturating_add(1);
         if self.turns.stalled > self.turns.others.len() {
             self.turns.stalled = 0;
-            let nearest = self.turns.nearest();
+            // (他のプロセスに進めるものがあるかもしれない)
+            if self.family.stalled < self.family.others.len() {
+                self.family.stalled = self.family.stalled.saturating_add(1);
+                self.rotate(spaces, files)?;
+                self.yield_process(files)?;
+                return Ok(Progress::Ran);
+            }
+            self.family.stalled = 0;
+            let nearest = self.nearest();
             self.rotate(spaces, files)?;
+            self.yield_process(files)?;
             let Some((deadline, waits)) = nearest else { return Ok(Progress::Waiting) };
             let target = deadline.saturating_sub(BOOTED);
             // (入力を待つスレッドもあれば、届いたものを拾えるように短く区切って眠る)
