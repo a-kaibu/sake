@@ -1,6 +1,6 @@
 //! ゲストのメモリの範囲から、記述子へ書く。
 
-use sake_files::{SocketKind, Process, Told, Access, Device, Refusal, Room, Status};
+use sake_files::{SocketKind, Process, Told, Access, Device, Fixed, Refusal, Room, Status};
 use sake_linux_core::socket::Message;
 use sake_num::{Absent, OrAbsent as _};
 use sake_mem::guest::{host_len, len64};
@@ -101,6 +101,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                     Some(Told::Name(process)) => Ok(Sink::Name(process)),
                     Some(Told::IdMap(process, file)) => Ok(Sink::IdMap(process, file)),
                     Some(Told::TimeOffsets(process)) => Ok(Sink::TimeOffsets(process)),
+                    // (ログインした利用者の番号を決めると、読む内容が替わる)
+                    Some(Told::Fixed(Fixed::LoginUid)) => Err(Failure::Unsupported(Case::LoginUser)),
                     // (`mem` への書き込みは先に頼みにするので、ここに来るのは `sendfile` の写す先だけ)
                     Some(Told::AddressSpace(_)) => Err(Errno::Invalid.into()),
                     // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)

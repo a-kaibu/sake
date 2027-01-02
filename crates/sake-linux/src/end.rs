@@ -116,6 +116,8 @@ pub enum Case {
     OpenFlags,
     /// 記述子への、扱わない命令 (`fcntl`)。
     DescriptorControl,
+    /// `/proc/<番号>/loginuid` への書き込み。
+    LoginUser,
     /// 権限の一部だけを持つ形 (`capset`)。
     Capabilities,
     /// 利用者やグループの番号と違う、ファイルを扱う番号 (`setfsuid`・`setfsgid`)。
