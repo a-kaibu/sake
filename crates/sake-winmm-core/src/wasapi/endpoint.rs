@@ -105,7 +105,7 @@ impl Volume {
         let (old, leader) = (self.master(), usize::from(self.right_leads));
         for (channel, bits) in self.decibels.iter_mut().enumerate() {
             let value = f32::from_bits(*bits);
-            let moved = if channel == leader { decibels } else { (value + (decibels - old)).min(0.0).max(LOWEST) };
+            let moved = if channel == leader { decibels } else { settled(value + (decibels - old)).clamp(LOWEST, 0.0) };
             *bits = moved.to_bits();
         }
     }
