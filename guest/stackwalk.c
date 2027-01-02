@@ -165,21 +165,32 @@ static const char *framed(U64 value) {
     return "other";
 }
 
+/* 呼ばれた順に、種類と番地 (と大きさ) を書く。 */
+static void logged(const char *kind, U64 address, DWORD size) {
+    put("  call");
+    which(kind, address);
+    number("size", size);
+    put("\r\n");
+}
+
 static BOOL WINAPI reading(HANDLE process, U64 address, void *buffer, DWORD size, DWORD *read) {
     SIZE_T got = 0;
     BOOL r = ReadProcessMemory(process, (const void *)(SIZE_T)address, buffer, size, &got);
     reads++;
+    logged("read", address, size);
     if (read) *read = (DWORD)got;
     return r;
 }
 
 static void *WINAPI tabling(HANDLE process, U64 address) {
     tables++;
+    logged("table", address, 0);
     return SymFunctionTableAccess64(process, address);
 }
 
 static U64 WINAPI basing(HANDLE process, U64 address) {
     bases++;
+    logged("base", address, 0);
     return SymGetModuleBase64(process, address);
 }
 
@@ -224,6 +235,10 @@ static __declspec(noinline) void walk(const char *label, void *read, void *table
         put(framed(field(ADDR_FRAME)));
         params("params_frame", field(ADDR_FRAME) + 2 * sizeof(void *));
         params("params_stack", field(ADDR_STACK));
+        number("home", field(ADDR_FRAME) + 2 * sizeof(void *) == sps[step + 1]);
+        which("cip", *(SIZE_T *)(context + PC));
+        which("csp", *(SIZE_T *)(context + SP));
+        which("cfp", *(SIZE_T *)(context + FP));
         number("entry", *(SIZE_T *)(frame + TABLE_ENTRY) != 0);
         number("far", *(DWORD *)(frame + FAR_FLAG));
         number("virtual", *(DWORD *)(frame + VIRTUAL_FLAG));

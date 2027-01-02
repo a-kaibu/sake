@@ -14212,6 +14212,21 @@ machine = "x64"
 exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
 
 [[guest]]
+name = "stackframe"
+about = "StackWalk64 の作ったフレームの鎖のゲスト (`guest/stackframe.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64stackframe"
+about = "stackframe の x64 版 (`guest/x64stackframe.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "stackwalk"
 about = "dbghelp の StackWalk64 のゲスト (`guest/stackwalk.c`)。"
 golden = true
