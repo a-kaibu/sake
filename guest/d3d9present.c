@@ -61,7 +61,7 @@ static void stripes(const DWORD *pixels) {
     d3d_words("column", 0, column, 48);
 }
 
-static void window_pixels(const char *name) {
+static void window_pixels(const char *name, DWORD w) {
     static DWORD pixels[64 * 48];
     static const int AT[5][2] = {{0, 0}, {5, 5}, {33, 11}, {45, 35}, {63, 47}};
     HDC dc = GetDC(window);
@@ -83,6 +83,13 @@ static void window_pixels(const char *name) {
     if ((name[0] == 's' && name[7] == 'w') || name[0] == 'b') {
         stripes(pixels);
     }
+    /* 100×30 の裏の面の、両方の軸が縮んで切り落とす矩形は全ての行を書く。 */
+    if (w == 100 && name[0] == 's' && name[7] == 'w') {
+        int row;
+        for (row = 0; row < 48; row++) {
+            d3d_words("line", 0, pixels + row * 64, 64);
+        }
+    }
 }
 
 typedef struct {
@@ -102,7 +109,7 @@ static void present(const char *name, DWORD w, DWORD h, const RECT *source, cons
     hr = SLOT(CALL4, dev, DEVICE9_PRESENT)(dev, (DWORD)source, (DWORD)dest, 0, (DWORD)region);
     line("present", hr);
     line("error", GetLastError());
-    window_pixels(name);
+    window_pixels(name, w);
 }
 
 static void device(DWORD swap, DWORD w, DWORD h) {
