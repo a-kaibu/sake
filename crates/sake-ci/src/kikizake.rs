@@ -83,9 +83,9 @@ struct Sake {
 impl Sake {
     fn built() -> Result<Self, String> {
         let me = std::env::current_exe().map_err(|error| error.to_string())?;
-        run(Command::new("cargo").args(["build", "--release", "--locked", "-p", "sake-node", "--target", "wasm32-unknown-unknown"]).env("RUSTC_WRAPPER", &me))?;
+        run(Command::new("cargo").args(["build", "--profile", "collate", "--locked", "-p", "sake-node", "--target", "wasm32-unknown-unknown"]).env("RUSTC_WRAPPER", &me))?;
         let absolute = |path: &str| std::path::absolute(path).map_err(|error| format!("{path}: {error}"));
-        Ok(Self { wasm: absolute("target/wasm32-unknown-unknown/release/sake_node.wasm")?, host: absolute("node/run.mjs")? })
+        Ok(Self { wasm: absolute("target/wasm32-unknown-unknown/collate/sake_node.wasm")?, host: absolute("node/run.mjs")? })
     }
 }
 
