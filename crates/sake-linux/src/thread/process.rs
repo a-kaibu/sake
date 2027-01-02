@@ -144,11 +144,11 @@ impl ProcessState {
         }
     }
 
-    /// 親が先に終わったので、番号 1 のプロセスの子になる。
+    /// 親が先に終わったので、引き取り手 `reaper` (PID の名前空間の番号 1) の子になる。
     ///
     /// # 契約
-    /// - 後: 親の番号は 1 @test(processes_behave_like_linux)
-    pub(crate) const fn adopted(&mut self) {
-        self.parent = 1;
+    /// - 後: 親の番号は `reaper` @test(processes_behave_like_linux)
+    pub(crate) const fn adopted(&mut self, reaper: u32) {
+        self.parent = reaper;
     }
 }

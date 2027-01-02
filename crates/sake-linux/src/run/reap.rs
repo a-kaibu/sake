@@ -18,7 +18,7 @@ use crate::machine::Machine;
 use crate::errno::Errno;
 use crate::signals::{Cause, Queue, Sent};
 use super::options::Memories;
-use crate::run::table::{Run, Slot, Task, Waited, Zombie};
+use crate::run::table::{Run, Task, Waited, Zombie};
 use super::{SIGNAL_INFORMATION, Processes, hear, failure, broken};
 
 impl<M: Machine> Processes<M> {
@@ -92,9 +92,10 @@ impl<M: Machine> Processes<M> {
     /// 終わったプロセス `task` (番号 `pid`) の使っていたものを放し、子と親へ知らせる。
     ///
     /// # 契約
-    /// - 後: 子は番号 1 の子になり、親に SIGCHLD を送る。親が待つなら終わり方が残る @test(processes_behave_like_linux)
+    /// - 後: PID の名前空間の番号 1 なら、先に中のプロセスを終わらせる。子は名前空間の番号 1 の子になり、親に SIGCHLD を送る。親が待つなら終わり方が残る @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self, disk — 途中まで放して止まる (実行は終わる)
     pub(super) fn over<S: Store>(&mut self, memories: &mut Memories<'_, M::Region>, disk: &mut Disk<S>, pid: u32, mut task: Task<M::Cpu>, (end, now): (End, u64)) -> Result<(), End> {
+        self.close_namespace(memories, disk, pid, now)?;
         self.mourn_siblings(&task, &end)?;
         let leader = self.dismiss(memories, &mut task)?;
         disk.files.end_threads(sake_files::Process(pid)).map_err(broken)?;
@@ -257,36 +258,5 @@ impl<M: Machine> Processes<M> {
                 held.job.resume();
             }
         }
-    }
-
-    /// 終わるプロセス `pid` の子は番号 1 の子になる。受け取られていない終わり方は捨てる。
-    pub(super) fn orphan<S: Store>(&mut self, disk: &mut Disk<S>, pid: u32) -> Result<(), End> {
-        for child in self.tasks.processes() {
-            let ended = match self.tasks.get_mut(child) {
-                Some(Slot::Live(process)) => {
-                    if process.state.member().parent == pid {
-                        process.state.adopted();
-                    }
-                    None
-                }
-                Some(Slot::Zombie(zombie)) => {
-                    let parent = zombie.process.member().parent;
-                    // (追う側がまだ受け取っていなければ、残して番号 1 の子にする)
-                    if parent == pid && zombie.tracer.is_some() {
-                        zombie.process.adopted();
-                        None
-                    } else {
-                        Some(parent)
-                    }
-                }
-                Some(Slot::Lent(_)) | None => None,
-            };
-            if ended == Some(pid) {
-                self.tasks.remove(child);
-                self.pids.forget(child);
-                disk.forget(child).map_err(broken)?;
-            }
-        }
-        Ok(())
     }
 }
