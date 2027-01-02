@@ -5852,7 +5852,6 @@ about = "特権の名前と調整のゲスト (`guest/privilege.c`、7-Zip)。"
 golden = true
 codepage = 1252
 
-
 [[guest]]
 name = "imageview"
 about = "DLL を像として写像する CreateFileMappingW (SEC_IMAGE) と dbghelp の ImageNtHeader"
@@ -19773,6 +19772,41 @@ codepage = 1252
 [[guest]]
 name = "wicfilew"
 about = "書くだけに開いた WIC のファイルの流れと、そこへの BMP の書き出し"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "insideell"
+about = "太い PS_INSIDEFRAME の Ellipse のゲスト (`guest/insideell.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "insideround"
+about = "太い PS_INSIDEFRAME の RoundRect のゲスト (`guest/insideround.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "insidepie"
+about = "太い PS_INSIDEFRAME の Pie のゲスト (`guest/insidepie.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "insidechord"
+about = "太い PS_INSIDEFRAME の Chord のゲスト (`guest/insidechord.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "insidearc"
+about = "太い PS_INSIDEFRAME の Arc のゲスト (`guest/insidearc.c`)。"
 golden = true
 exit = 42
 codepage = 1252
