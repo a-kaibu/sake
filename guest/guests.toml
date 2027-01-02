@@ -16188,6 +16188,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "appask"
+about = "実際のアプリが使う user32 の小さな関数の答えを読むゲスト (`guest/appask.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64appask"
+about = "appask を x64 で動かすゲスト (`guest/x64appask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "touchask"
 about = "触れる装置の無い機械でのタッチ・ジェスチャー・ペン・回転の関数のゲスト (`guest/touchask.c`)。"
 golden = true
