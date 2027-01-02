@@ -65,11 +65,16 @@ pub(super) struct Asked {
 
 /// dwRop までの語 `words` から指定を読む。語の数が合わなければ `None`。
 pub(super) fn request(width: Word, words: &[u32]) -> Option<Asked> {
-    let (list, index, dc, rest) = match (width, words) {
-        (Word::Narrow, [_, list, index, dc, rest @ ..]) | (Word::Wide, [_, _, list, _, index, _, dc, _, rest @ ..]) => (*list, *index, *dc, rest),
-        _ => return None,
+    let [list, index, dc, x, y, cx, cy, left, top, back, fore, style, rop] = match width {
+        Word::Narrow => {
+            let [_, list, index, dc, x, y, cx, cy, left, top, back, fore, style, rop] = <[u32; 14]>::try_from(words).ok()?;
+            [list, index, dc, x, y, cx, cy, left, top, back, fore, style, rop]
+        }
+        Word::Wide => {
+            let [_, _, list, _, index, _, dc, _, x, y, cx, cy, left, top, back, fore, style, rop] = <[u32; 18]>::try_from(words).ok()?;
+            [list, index, dc, x, y, cx, cy, left, top, back, fore, style, rop]
+        }
     };
-    let [x, y, cx, cy, left, top, back, fore, style, rop] = <[u32; 10]>::try_from(rest).ok()?;
     // 負の幅は、左上からその幅だけ左の矩形。
     let (wide, across) = (cx.cast_signed().min(0), cx.cast_signed().unsigned_abs());
     let at = (x.cast_signed().saturating_add(wide), y.cast_signed());
