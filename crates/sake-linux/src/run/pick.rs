@@ -205,6 +205,10 @@ impl<M: Machine> Processes<M> {
         let threads = Renumbering { from: former, to: number };
         self.ipc.renumber(threads);
         disk.hosts.renumber(threads);
+        disk.times.renumber(threads);
+        // (`execve` したスレッドは、子の時刻の名前空間に移る)
+        disk.times.execute(number);
+        disk.settle_time(number).map_err(broken)?;
         disk.settle_host(number).map_err(broken)?;
         disk.settle_ipc(number, &self.ipc).map_err(broken)?;
         task.signals.defer(None);

@@ -51,9 +51,8 @@ impl Tree {
 
     /// `/proc/<番号>/ns` と、そのスレッドの `ns` の、`namespace` の種類のリンクの指すものを `namespace` にする。
     /// `/proc` に見せていないプロセスは何もしない。
-    pub(crate) fn move_namespace(&mut self, rules: &Rules, process: Process, namespace: Namespace) -> Answer<()> {
+    pub(crate) fn move_namespace(&mut self, rules: &Rules, process: Process, link: &[u8], namespace: Namespace) -> Answer<()> {
         let number = process.name();
-        let (link, _) = LINKS.iter().find(|(_, space)| *space == namespace.space).ok_or(Failure::Broken("名前空間の種類が無い"))?;
         let base = [b"/proc/".as_slice(), &number].concat();
         let mut directories = vec![base.clone()];
         directories.push([base.as_slice(), b"/task/", &number].concat());

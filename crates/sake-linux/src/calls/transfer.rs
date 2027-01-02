@@ -52,6 +52,8 @@ enum Sink {
     Name(Process),
     /// `/proc/<番号>/uid_map` などへ。
     IdMap(Process, sake_files::IdFile),
+    /// `/proc/<番号>/timens_offsets` へ。
+    TimeOffsets(Process),
 }
 
 /// 集めたゲストの内容。

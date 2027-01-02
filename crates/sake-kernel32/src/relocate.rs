@@ -35,31 +35,3 @@ pub(super) fn move_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, c
     let outcome = moving::move_file_ex(relocating(ctx), chars, args);
     step::concluded(ctx, api, outcome)
 }
-
-/// 道筋 `pair.from` を `pair.to` へ移す ([`moving::move_pair`])。
-///
-/// # Errors
-/// [`moving::move_pair`] の拒むもの。
-pub fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, replace: bool) -> Result<Reply, End> {
-    let outcome = moving::move_pair(relocating(ctx), pair, replace);
-    step::concluded(ctx, api, outcome)
-}
-
-/// 写しが衝突するのは元でなく先か ([`copy::target_held`])。
-pub fn target_held(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair) -> bool {
-    copy::target_held(relocating(ctx), pair)
-}
-
-/// 移す元のディレクトリの中のファイルを開いているか ([`copy::source_held_below`])。
-pub fn source_held_below(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair) -> bool {
-    copy::source_held_below(relocating(ctx), pair)
-}
-
-/// 道筋 `pair.from` のファイルの中身を `pair.to` へ写す ([`copy::copy_pair`])。
-///
-/// # Errors
-/// [`copy::copy_pair`] の拒むもの。
-pub fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result<Reply, End> {
-    let outcome = copy::copy_pair(relocating(ctx), pair, fail);
-    step::concluded(ctx, "CopyFileA", outcome)
-}

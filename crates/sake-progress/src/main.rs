@@ -57,8 +57,10 @@ fn answer(args: &[&str]) -> Result<bool, String> {
             let (root, out) = (PathBuf::from(root), PathBuf::from(out));
             let (samples, counted) = record(&root, &out, at, commit)?;
             let (functions, methods) = apis::windows(&root)?;
+            let (used, groups) = apis::apps(&root)?;
             let report = Report {
-                used: apis::apps(&root)?,
+                used,
+                groups,
                 functions,
                 methods,
                 linux: apis::linux(&root)?,

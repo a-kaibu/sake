@@ -234,9 +234,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// ExpandEnvironmentStringsA の扱わない文字。
     pub fn expand_environment(&self, units: &[u16]) -> Result<Vec<u16>, super::step::Halt> {
-        use super::step::Halt;
-        let expanded = super::kernel32::environ::expand::expanded_units(&self.win.own.kernel32.environment, units, self.win.core.code_page);
-        expanded.map_err(|what| Halt::Broken(sake_core::end::Broken::State(what)))?.map_err(|case| Halt::Refused(case.into()))
+        super::kernel32::environ::expand::expanded_units(&self.win.own.kernel32.environment, units, self.win.core.code_page)
     }
 
     /// 呼ぶと Windows が DLL を読み込む動作 `deed` をしたことにする。
