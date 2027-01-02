@@ -1,6 +1,7 @@
 //! DrawFrameControl のチェックボックス (DFC_BUTTON の DFCS_BUTTONCHECK と DFCS_BUTTON3STATE) が塗るもの (Windows 実機
 //! guest/drawcheck.golden)。短い辺を一辺にした正方形を矩形の中ほどに置く。
 
+use super::square::{Square, square};
 use super::{CHECKED, FACE, FLAT_STATE, Frame, HILIGHT, INACTIVE, MONO_STATE, PUSHED};
 
 /// COLOR_WINDOW。
@@ -63,21 +64,14 @@ fn mark(left: i32, top: i32, side: usize) -> Option<Vec<[i32; 4]>> {
 /// `rect` に描くチェックボックス。`third` は DFCS_BUTTON3STATE。矩形が空なら何も塗らず FALSE。一辺が測った 19 より長ければ
 /// `None`。
 pub(super) fn frame(flags: u32, third: bool, rect: [i32; 4]) -> Option<Frame> {
-    let [left, top, right, bottom] = rect;
-    let (width, height) = (right.saturating_sub(left), bottom.saturating_sub(top));
-    let side = width.min(height);
-    if side <= 0 {
-        return Some(Frame { fills: Vec::new(), checker: None, glyphs: Vec::new(), rect, done: false });
-    }
-    if side > MOST_SIDE {
-        return None;
-    }
+    let (x, y, side) = match square(rect, MOST_SIDE)? {
+        Square::Empty => return Some(Frame::nothing(rect)),
+        Square::At { x, y, side } => (x, y, side),
+    };
     let at = usize::try_from(side).ok()?;
     let checked = flags & CHECKED != 0;
     let inactive = flags & INACTIVE != 0;
     let flat = flags & (FLAT_STATE | MONO_STATE) != 0;
-    let x = left.saturating_add(width.saturating_sub(side) / 2);
-    let y = top.saturating_add(height.saturating_sub(side) / 2);
     // 一辺 1 の箱は一辺 2 の箱と同じ。
     let n = side.max(2);
     let dithered = third && checked && !inactive;

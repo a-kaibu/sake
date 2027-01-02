@@ -15,6 +15,7 @@ mod draw;
 mod grip;
 mod radio;
 mod radios;
+mod square;
 pub use self::draw::{DrawFrameControl, Picture};
 pub use self::grip::grip;
 
@@ -169,6 +170,13 @@ pub struct Frame {
     pub rect: [i32; 4],
     /// TRUE を返すか。
     pub done: bool,
+}
+
+impl Frame {
+    /// 矩形 `rect` が空で、何も塗らず FALSE。
+    const fn nothing(rect: [i32; 4]) -> Self {
+        Self { fills: Vec::new(), checker: None, glyphs: Vec::new(), rect, done: false }
+    }
 }
 
 /// `rect` (左・上・右・下) に描く `control`。矢印かつまみの短い辺が測った大きさでなければ `None`。

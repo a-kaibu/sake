@@ -2,7 +2,11 @@
 //! 短い辺を一辺にした正方形を矩形の中ほどに置き、一辺ごとの絵 ([`RADIOS`]) と印 ([`DOTS`]) を塗る。
 
 use super::radios::{DOTS, RADIOS};
+use super::square::{Square, square};
 use super::{CHECKED, FACE, FLAT_STATE, Frame, HILIGHT, INACTIVE, MONO_STATE, PUSHED};
+
+/// 測った一辺の一番大きいもの。
+const MOST_SIDE: i32 = 19;
 
 /// COLOR_WINDOW。
 const WINDOW: u8 = 5;
@@ -58,16 +62,14 @@ fn row(fills: &mut Vec<([i32; 4], u8)>, origin: [i32; 2], y: i32, letters: &str,
 
 /// `rect` に描くラジオボタン。矩形が空なら何も塗らず FALSE。一辺が測った 19 より長ければ `None`。
 pub(super) fn frame(flags: u32, rect: [i32; 4]) -> Option<Frame> {
-    let [left, top, right, bottom] = rect;
-    let (width, height) = (right.saturating_sub(left), bottom.saturating_sub(top));
-    let side = width.min(height);
-    if side <= 0 {
-        return Some(Frame { fills: Vec::new(), checker: None, glyphs: Vec::new(), rect, done: false });
-    }
+    let (x, y, side) = match square(rect, MOST_SIDE)? {
+        Square::Empty => return Some(Frame::nothing(rect)),
+        Square::At { x, y, side } => (x, y, side),
+    };
     let at = usize::try_from(side.saturating_sub(1)).ok()?;
     let (picture, dots) = (RADIOS.get(at)?, DOTS.get(at)?);
     // 絵と印は正方形の左上の一画素左上から (小さい一辺では正方形の外にも塗る)。
-    let origin = [left.saturating_add(width.saturating_sub(side) / 2).saturating_sub(1), top.saturating_add(height.saturating_sub(side) / 2).saturating_sub(1)];
+    let origin = [x.saturating_sub(1), y.saturating_sub(1)];
     let inactive = flags & INACTIVE != 0;
     let flat = flags & (FLAT_STATE | MONO_STATE) != 0;
     let face = if flags & (PUSHED | INACTIVE) != 0 { FACE } else { WINDOW };
