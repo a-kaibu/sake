@@ -6637,6 +6637,11 @@ about = "動的なテクスチャの Lock の旗を測る Direct3D 8 のゲス�
 golden = true
 
 [[guest]]
+name = "d3d8formless"
+about = "テクスチャを作る呼び出しの通す組を測る Direct3D 8 のゲスト (`guest/d3d8formless.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8ps14"
 about = "ps_1_4 の phase・texld・texcrd・bem を測る Direct3D 8 のゲスト (`guest/d3d8ps14.c`)。"
 golden = true
