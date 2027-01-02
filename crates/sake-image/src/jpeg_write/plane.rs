@@ -72,7 +72,8 @@ fn weigh(terms: [(i32, u8); 3], add: i32) -> u8 {
 
 /// 青・緑・赤の画素を Y・Cb・Cr にする (IJG と同じ丸め)。
 fn converted([blue, green, red]: [u8; 3]) -> [u8; 3] {
-    let chroma = (128 << 16) + (1 << 15) - 1;
+    // 色差の中心 128 と、丸めに足す半分より 1 小さい値。
+    let chroma = 0x0080_7fff;
     [
         weigh([(19595, red), (38470, green), (7471, blue)], 1 << 15),
         weigh([(-11059, red), (-21709, green), (32768, blue)], chroma),
