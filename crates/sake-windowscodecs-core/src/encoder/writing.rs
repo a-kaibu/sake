@@ -10,7 +10,7 @@ use crate::answering::{Stop, given, settled};
 use crate::refusal::Refusal;
 
 use super::{Chosen, Container, Draft, Pixel, Tap};
-use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched};
+use super::asking::{Next, State, Stepped, Supplied, Wanted, finished, mismatched};
 use super::bmp::{Layout, headed};
 
 #[cfg(test)]
@@ -46,13 +46,13 @@ struct Placing {
 ///
 /// # 契約
 /// - 拒む: 大きさか形式が無ければ NOTINITIALIZED、0 行は E_INVALIDARG、残りより多い行は CODECTOOMANYSCANLINES、索引の形式で
-///   パレットが無ければ PALETTEUNAVAILABLE (この順)
+///   絵の色もファイル全体の色 `shared` も無ければ PALETTEUNAVAILABLE (この順)
 /// - 後: 書いた後の行の数は高さ以下 @test(rows_are_placed_from_the_bottom)
-fn accepted(draft: &Draft, lines: Lines) -> Result<(Size, Chosen, u32), Refusal> {
+fn accepted(draft: &Draft, lines: Lines, shared: &[u32]) -> Result<(Size, Chosen, u32), Refusal> {
     let (Some(size), Some(pixel)) = (draft.size, draft.pixel) else { return Err(Refusal::NotInitialized) };
     given(lines.count)?;
     let after = draft.written.checked_add(lines.count).filter(|&after| after <= size.height).ok_or(Refusal::TooManyLines)?;
-    if pixel.indexed() && draft.colors.is_empty() {
+    if pixel.indexed() && draft.colors.is_empty() && shared.is_empty() {
         return Err(Refusal::PaletteUnavailable);
     }
     Ok((size, pixel, after))
@@ -82,7 +82,7 @@ fn fits(lines: Lines, row: u32) -> Result<(), Refusal> {
 /// - 拒む: [`accepted`]・[`headed`]・[`fits`] の拒むもの (この順)
 /// - 後: 取るバイト数は stride と pitch の小さいほうで、位置は下の行から数えた書く行の始まり @test(rows_are_placed_from_the_bottom)
 fn placing(draft: &Draft, lines: Lines) -> Result<Placing, Refusal> {
-    let (size, Chosen::Bmp(pixel), after) = accepted(draft, lines)? else { return Err(Refusal::NotInitialized) };
+    let (size, Chosen::Bmp(pixel), after) = accepted(draft, lines, &[])? else { return Err(Refusal::NotInitialized) };
     let (layout, head) = headed(size, pixel, (draft.density.absent(Absent::Unset, [0, 0]), draft.heading()), &draft.colors)?;
     fits(lines, layout.row)?;
     let below = u64::from(size.height.saturating_sub(after));
@@ -123,43 +123,43 @@ fn bitmap(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Step
     Ok(Step::Ask(Wanted::Emit { tap, header: head, at: placing.at, bytes: rows.concat() }, Next::Wrote { encoder, lines: lines.count }))
 }
 
-/// `draft` の PNG か JPEG に行 `lines` を足すときの、書き出し先と形式と、一行のバイト数。
+/// `draft` の PNG か JPEG か GIF に行 `lines` を足すときの、書き出し先と形式と、一行のバイト数。
 fn planned(state: &mut State<'_>, encoder: u32, lines: Lines) -> Result<Result<(Tap, Chosen, u32), Refusal>, Halt> {
     let encoding = state.encoding(encoder)?;
     Ok(encoding.sink().and_then(|tap| {
-        let draft = encoding.stage()?.draft()?;
+        let (draft, book) = encoding.feeding()?;
         if draft.failed {
             return Err(Refusal::StreamWrite);
         }
-        let (size, pixel, _) = accepted(draft, lines)?;
+        let (size, pixel, _) = accepted(draft, lines, book.global())?;
         let row = pixel.row(size.width).and_then(|row| u32::try_from(row).ok()).ok_or(Refusal::ValueOverflow)?;
         fits(lines, row)?;
         Ok((tap, pixel, row))
     }))
 }
 
-/// PNG の最初の行は、書き始めることを知らせてから足す。
+/// PNG と GIF の最初の行は、書き始めることを知らせてから足す。
 fn streamed_start(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Stepped {
     if let Err(refusal) = planned(state, encoder, lines)? {
         return settled(Err(Stop::Refused(refusal))).map(Step::Done);
     }
     let draft = state.encoding(encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
-    if draft.announces() {
+    if let Some(notice) = draft.announces() {
         let next = Next::Starting { encoder, count: lines.count, stride: lines.stride, size: lines.size, pixels };
-        return Ok(Step::Ask(Wanted::Notice(Notice::Rows), next));
+        return Ok(Step::Ask(Wanted::Notice(notice), next));
     }
     streamed_lines(state, encoder, lines, pixels)
 }
 
-/// PNG と JPEG の行は上から書き手に足し、書き出せる分ができたら書く。
+/// PNG と JPEG と GIF の行は上から書き手に足し、書き出せる分ができたら書く。
 fn streamed_lines(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Stepped {
     let (tap, pixel, row) = match planned(state, encoder, lines)? {
         Ok(planned) => planned,
         Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),
     };
     let rows = read(&mut state.guest, pixels, lines, row)?.concat();
-    let draft = state.encoding(encoder)?.stage().and_then(|stage| stage.draft()).map_err(|_| mismatched())?;
-    let bytes = match pixel.fed(draft, rows)? {
+    let (draft, book) = state.encoding(encoder)?.feeding().map_err(|_| mismatched())?;
+    let bytes = match pixel.fed(draft, book, rows)? {
         Ok(bytes) => bytes,
         Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),
     };
@@ -186,15 +186,18 @@ impl Operation for WritePixels {
     ///   pitch の小さいほうを読み、置き場の大きさを越えても読む。PNG と JPEG は行を書き手に足し、書き出せる分があれば書くことを頼む
     ///   @test(sake::guests wicencbmp::the_default_host_matches_windows) @test(sake::guests wicencpng::the_default_host_matches_windows) @test(sake_windowscodecs_core::encoder::writing::tests::rows_are_written_bottom_up)
     fn start(mut state: State<'_>, (this, count, stride, size, pixels): Self::Args) -> Stepped {
-        let (encoder, encoding) = state.owner(this.0)?;
-        let container = encoding.container;
+        let owned = state.owner(this.0)?;
+        let (encoder, container, stale) = (owned.encoder, owned.encoding.container, owned.stale());
         if pixels.get() == 0 {
             return settled(Err(Stop::Refused(Refusal::InvalidArgument))).map(Step::Done);
+        }
+        if stale {
+            return settled(Err(Stop::Refused(Refusal::WrongState))).map(Step::Done);
         }
         let lines = Lines { count: count.0, stride: stride.0, size: size.0 };
         match container {
             Container::Bmp => bitmap(&mut state, encoder, lines, pixels),
-            Container::Png | Container::Jpeg => streamed_start(&mut state, encoder, lines, pixels),
+            Container::Png | Container::Jpeg | Container::Gif => streamed_start(&mut state, encoder, lines, pixels),
         }
     }
 

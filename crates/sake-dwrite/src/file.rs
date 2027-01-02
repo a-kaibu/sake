@@ -34,7 +34,7 @@ impl Table for Dwrite {
     fn file(&self, this: ComObject) -> Option<(u32, &'static FontRow)> {
         match self.objects.kind_ref(this.0)? {
             Kind::File { key, row } => Some((*key, row)),
-            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_) => None,
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Sign(_) | Kind::Params(_) | Kind::Substitution(_) | Kind::Interop { .. } | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::Loader | Kind::Analyzer | Kind::Strings(_) => None,
         }
     }
 

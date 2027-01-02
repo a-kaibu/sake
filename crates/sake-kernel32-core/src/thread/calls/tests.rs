@@ -8,7 +8,7 @@ use sake_cpu::Cpu;
 use sake_winapi::alloc::SoleHeap;
 use sake_winapi::args::{AccessMask, Bool32, Handle, Number, Param, PriorityNumber, ProcessNumber, ThreadNumber};
 use sake_winapi::error::WinError;
-use sake_winapi::guest::Va;
+use sake_winapi::guest::{Guest, Va};
 use sake_winapi::portable::AffinityMask;
 use sake_winapi::step::{Answer, Halt};
 
@@ -77,6 +77,12 @@ impl Roster for State {
 
     fn set_inherited(&mut self, _: Handle, inherited: bool) {
         self.inherited = Some(inherited);
+    }
+}
+
+impl super::grouped::Grouped for State {
+    fn guest(&mut self) -> Guest<'_> {
+        Guest::sole(&mut self.memory)
     }
 }
 

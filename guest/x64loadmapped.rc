@@ -11,3 +11,5 @@ LANGUAGE 0, 0
 9 BITMAP "loadmapped/mono01.bmp"
 10 BITMAP "loadmapped/topdown8.bmp"
 11 BITMAP "loadmapped/few8.bmp"
+12 BITMAP "loadmapped/alpha32.bmp"
+13 BITMAP "loadmapped/rgb16.bmp"

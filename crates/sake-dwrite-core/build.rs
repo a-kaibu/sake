@@ -8,6 +8,8 @@ mod dwfall;
 mod dwfonts;
 #[path = "build/dwbidi.rs"]
 mod dwbidi;
+#[path = "build/dwnumbers.rs"]
+mod dwnumbers;
 #[path = "build/dwgdi.rs"]
 mod dwgdi;
 #[path = "build/dwscripts.rs"]
@@ -78,6 +80,8 @@ fn main() -> Done {
     dwgdi_table(&guest, &out)?;
     dwscript_table(&guest, &out)?;
     emit(&out, &guest.join("ucd/BidiClass.txt"), "bidi_class_table.rs", dwbidi::classes)?;
+    emit(&out, &guest.join("dwnuml.golden"), "number_locale_table.rs", dwnumbers::locales)?;
+    write(&out, "number_strong_table.rs", &dwnumbers::strong(&read(&guest.join("ucd/GeneralCategory.txt"))?, &read(&guest.join("ucd/Scripts.txt"))?)?)?;
     emit(&out, &guest.join("ucd/BidiBrackets.txt"), "bidi_bracket_table.rs", dwbidi::brackets)?;
     for (machine, extension) in [("WESTERN", "golden"), ("JAPANESE", "ja-golden")] {
         let golden = format!("dwjustset.{extension}");

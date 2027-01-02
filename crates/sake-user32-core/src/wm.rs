@@ -28,6 +28,8 @@ pub const WM_GETTEXTLENGTH: u32 = 0x000E;
 pub const WM_PAINT: u32 = 0x000F;
 /// WM_CLOSE。
 pub const WM_CLOSE: u32 = 0x0010;
+/// WM_QUIT。
+pub const WM_QUIT: u32 = 0x0012;
 /// WM_QUERYOPEN。
 pub const WM_QUERYOPEN: u32 = 0x0013;
 /// WM_ERASEBKGND。
@@ -116,6 +118,8 @@ pub const WM_CHAR: u32 = 0x0102;
 pub const WM_SYSKEYDOWN: u32 = 0x0104;
 /// WM_SYSKEYUP。
 pub const WM_SYSKEYUP: u32 = 0x0105;
+/// WM_SYSCHAR。
+pub const WM_SYSCHAR: u32 = 0x0106;
 /// WM_COMMAND。
 pub const WM_COMMAND: u32 = 0x0111;
 /// WM_SYSCOMMAND。

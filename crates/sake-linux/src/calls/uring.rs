@@ -4,6 +4,7 @@
 mod buffers;
 mod abandoning;
 mod chain;
+mod direct;
 mod draining;
 mod expect;
 mod guarding;

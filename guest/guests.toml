@@ -1317,6 +1317,12 @@ machine = "x64"
 codepage = 1252
 
 [[guest]]
+name = "gdipjpg"
+about = "GDI+ の絵の JPEG の保存 (GdipSaveImageToStream と GdipSaveImageToFile) で書かれるファイルと失敗を測るゲスト (`guest/gdipjpg.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -2442,6 +2448,11 @@ golden = true
 [[guest]]
 name = "gllist"
 about = "表示リストの名前・作り方・呼び方と、呼び出しを取っておく時と値を読む時を確かめるゲスト (`guest/gllist.c`)。"
+golden = true
+
+[[guest]]
+name = "glselect"
+about = "選択の描き方と名前の積み場と当たりの記録を確かめるゲスト (`guest/glselect.c`)。"
 golden = true
 
 [[guest]]
@@ -4288,6 +4299,12 @@ codepage = 1252
 [[guest]]
 name = "concalls"
 about = "コンソールの入力の関数と付け外しのゲスト (`guest/concalls.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "miscq"
+about = "小さな問い合わせの関数のゲスト (`guest/miscq.c`)。"
 golden = true
 codepage = 1252
 
@@ -14824,6 +14841,23 @@ machine = "x64"
 exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA", "/export:alias_one=marker_one", "/export:forwarded=KERNEL32.GetLastError"]
 
 [[guest]]
+name = "dbgsymaddr"
+about = "dbghelp の SymGetSymFromAddr64 と UnDecorateSymbolName のゲスト (`guest/dbgsymaddr.c`、Node.js)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA"]
+
+[[guest]]
+name = "x64dbgsymaddr"
+about = "dbgsymaddr の x64 版 (`guest/x64dbgsymaddr.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+exports = ["/export:marker_one", "/export:marker_two", "/export:zz_first", "/export:data_word,DATA"]
+machine = "x64"
+
+[[guest]]
 name = "stackframe"
 about = "StackWalk64 の作ったフレームの鎖のゲスト (`guest/stackframe.c`)。"
 golden = true
@@ -17054,6 +17088,13 @@ codepage = 1252
 machine = "x64"
 
 [[guest]]
+name = "cloak"
+about = "DWMWA_CLOAK で隠したウィンドウの当たりを読むゲスト (`guest/cloak.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "appask"
 about = "実際のアプリが使う user32 の小さな関数の答えを読むゲスト (`guest/appask.c`)。"
 golden = true
@@ -19228,6 +19269,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "x64glselect"
+about = "x64 の guest/glselect.c (`guest/x64glselect.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64glset"
 about = "x64 の guest/glset.c (`guest/x64glset.c`)。"
 golden = true
@@ -20348,6 +20395,11 @@ about = "画面の出力の無いアダプタの鎖の全画面の切り替え�
 golden = true
 
 [[guest]]
+name = "dxgiscreen"
+about = "画面の出力のあるアダプタの鎖の全画面の切り替えのゲスト (`guest/dxgiscreen.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -21324,6 +21376,20 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "dwnum"
+about = "DirectWrite の文字の分析の、数字の置き換え (IDWriteTextAnalyzer::AnalyzeNumberSubstitution)"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwnuml"
+about = "DirectWrite の数字の置き換えの、地域ごとの置き換え方"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "dwbdi"
 about = "DirectWrite の文字の分析の、双方向の階層 (IDWriteTextAnalyzer::AnalyzeBidi)"
 golden = true
@@ -21492,3 +21558,31 @@ codepage = 1252
 name = "ddupattach"
 about = "付いた面のある面の DuplicateSurface のゲスト (`guest/ddupattach.c`)。"
 golden = true
+
+[[guest]]
+name = "wicencgif"
+about = "WIC の GIF のエンコーダーの書くバイト"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgifc"
+about = "WIC の GIF のエンコーダーの呼び出しの順と色の表"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgifs"
+about = "WIC の GIF のエンコーダーの絵をまたぐ色の表と透過色と画面の大きさ"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencgift"
+about = "WIC の GIF のエンコーダーの色の表と透過色と上限"
+golden = true
+exit = 42
+codepage = 1252

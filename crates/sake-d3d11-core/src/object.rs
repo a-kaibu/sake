@@ -132,4 +132,6 @@ pub struct Chain {
     pub presents: u32,
     /// 出した画面が見える時刻。
     pub queued: chain::pacing::Queue,
+    /// 全画面にする前の窓の形 (全画面の間だけ)。
+    pub restore: Option<chain::fullscreen::Restore>,
 }

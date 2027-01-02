@@ -9,9 +9,9 @@ use sake_winapi::portable::{PtrDiff, SizeT};
 use sake_winapi::step::Answer;
 use sake_winapi::word::{FALSE, TRUE};
 
-use super::super::{CLOAK, Composition, E_INVALIDARG, Framed, NC_POLICY, S_OK, WS_CHILD};
+use super::super::{Composition, E_INVALIDARG, Framed, NC_POLICY, S_OK, WS_CHILD};
 use super::super::{def_window_proc, enable_blur, enable_composition, extend_frame, flush, invalidate_iconic};
-use super::{buttons, cloak, frame_bounds, get_window_attribute, is_composition_enabled, rendered};
+use super::{buttons, frame_bounds, get_window_attribute, is_composition_enabled, rendered};
 use crate::styles::{WS_CAPTION, WS_SYSMENU, WS_THICKFRAME};
 use crate::testing::{guest_of, memory_at, windows_of};
 use crate::window::{DESKTOP, Family};
@@ -47,10 +47,10 @@ proptest! {
     /// 合成は止められず、いつも有効。NULL は最初の一回だけ最後のエラーを 0 にする。
     #[test]
     fn composition_is_always_on(action: u32) {
-        let (windows, mut composition, mut memory) = (table(), Composition::default(), memory_at(AT, &[7]));
+        let (mut windows, mut composition, mut memory) = (table(), Composition::default(), memory_at(AT, &[7]));
         macro_rules! view {
             () => {
-                Framed { composition: &mut composition, windows: &windows, guest: guest_of(&mut memory) }
+                Framed { composition: &mut composition, windows: &mut windows, guest: guest_of(&mut memory) }
             };
         }
         prop_assert_eq!(enable_composition(view!(), (Number(action),)), Ok(Answer::new(S_OK)));
@@ -96,24 +96,27 @@ proptest! {
         prop_assert!(inside);
     }
 
-    /// 自分を隠すと 1、子は親の指定を受け継いで 5。
+    /// 最上位を隠すと自分は 1、子は 5。
     #[test]
-    fn a_cloak_is_inherited(own: bool, above: bool) {
-        let (windows, mut composition) = (table(), Composition::default());
-        composition.attributes.insert((TOP, CLOAK), u32::from(above));
-        composition.attributes.insert((CHILD, CLOAK), u32::from(own));
-        let want = u32::from(own || above) | if above { 4 } else { 0 };
-        prop_assert_eq!(cloak(&composition, &windows, CHILD).ok(), Some(want));
-        prop_assert_eq!(cloak(&composition, &windows, TOP).ok(), Some(u32::from(above)));
+    fn a_cloak_is_inherited(hidden: bool) {
+        let (mut windows, mut composition, mut memory) = (table(), Composition::default(), memory_at(AT, &[9]));
+        windows.set_cloaked(TOP, hidden);
+        for (hwnd, want) in [(TOP, u32::from(hidden)), (CHILD, if hidden { 5 } else { 0 })] {
+            let view = Framed { composition: &mut composition, windows: &mut windows, guest: guest_of(&mut memory) };
+            let answer = get_window_attribute(view, (hwnd, EnumNumber(14), Va::new(AT), DataLength(4)));
+            prop_assert_eq!(answer, Ok(Answer::new(S_OK)));
+            let read = guest_of(&mut memory).read(Va::new(AT)).map(u32::from_le_bytes);
+            prop_assert_eq!(read, Ok(want));
+        }
     }
 
     /// 枠の指定は最上位のウィンドウだけが受け、無いハンドルは ERROR_INVALID_WINDOW_HANDLE。
     #[test]
     fn only_top_windows_take_frame_settings(hwnd in prop::sample::select(vec![TOP, CHILD, Hwnd(16)]), flags in 0..20_u32) {
-        let (windows, mut composition, mut memory) = (table(), Composition::default(), memory_at(AT, &[flags, 0, 0, 0]));
+        let (mut windows, mut composition, mut memory) = (table(), Composition::default(), memory_at(AT, &[flags, 0, 0, 0]));
         macro_rules! view {
             () => {
-                Framed { composition: &mut composition, windows: &windows, guest: guest_of(&mut memory) }
+                Framed { composition: &mut composition, windows: &mut windows, guest: guest_of(&mut memory) }
             };
         }
         let missing = Answer::fail(WinError::INVALID_WINDOW_HANDLE, E_INVALIDARG);
@@ -139,8 +142,8 @@ proptest! {
     /// 0x400 より小さいメッセージは扱わず、上は断る。
     #[test]
     fn the_default_procedure_handles_nothing(message in 0..0x800_u32) {
-        let (windows, mut composition, mut memory) = (table(), Composition::default(), memory_at(AT, &[]));
-        let view = Framed { composition: &mut composition, windows: &windows, guest: guest_of(&mut memory) };
+        let (mut windows, mut composition, mut memory) = (table(), Composition::default(), memory_at(AT, &[]));
+        let view = Framed { composition: &mut composition, windows: &mut windows, guest: guest_of(&mut memory) };
         let answer = def_window_proc(view, (TOP, EnumNumber(message), SizeT(0), PtrDiff(0), Ptr::new(AT.into())));
         prop_assert_eq!(answer.ok(), (message < 0x400).then_some(Answer::new(FALSE)));
     }
@@ -148,10 +151,10 @@ proptest! {
     /// 受け取り先か大きさが足りなければ E_INVALIDARG。最上位のウィンドウの枠の番号は 16 バイトが要り、置いた枠の指定は読み返せる。
     #[test]
     fn a_read_needs_a_receiver_of_the_size(attribute in prop::sample::select(vec![1_u32, 5, 9, 14, 20, 33]), size in 0..24_u32, given: bool, value in 1..5_u32) {
-        let (windows, mut composition, mut memory) = (styled(WS_CAPTION | WS_SYSMENU, 300, 200), Composition::default(), memory_at(AT, &[0, 0, 0, 0]));
+        let (mut windows, mut composition, mut memory) = (styled(WS_CAPTION | WS_SYSMENU, 300, 200), Composition::default(), memory_at(AT, &[0, 0, 0, 0]));
         composition.attributes.insert((TOP, 20), value);
         composition.attributes.insert((TOP, 33), value);
-        let view = Framed { composition: &mut composition, windows: &windows, guest: guest_of(&mut memory) };
+        let view = Framed { composition: &mut composition, windows: &mut windows, guest: guest_of(&mut memory) };
         let answer = get_window_attribute(view, (TOP, EnumNumber(attribute), Va::new(if given { AT } else { 0 }), DataLength(size)));
         let short = matches!(attribute, 5 | 9) && size < 16;
         let want = if !given || size < 4 { E_INVALIDARG } else if short { 0x8007_007a } else { S_OK };

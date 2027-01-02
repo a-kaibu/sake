@@ -4,6 +4,7 @@ pub mod ids;
 #[cfg(test)]
 mod tests;
 
+use crate::analysis::numbers::rules::Digits;
 use sake_save::Save;
 use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
@@ -21,6 +22,8 @@ const S_OK: u32 = 0;
 pub trait Table {
     /// ポインタ `this` のオブジェクトの種類。
     fn class(&self, this: ComObject) -> Option<Class>;
+    /// ポインタ `this` の数字の置き換えの置き換え方。数字の置き換えでなければ `None`。
+    fn digits(&self, this: ComObject) -> Option<Digits>;
     /// 最後の参照を放すときに、オブジェクト `this` が持っている参照。
     fn grips(&self, this: ComObject) -> Vec<Grip>;
 }

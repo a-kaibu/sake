@@ -4,7 +4,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
 use sake_files::{Access, Whence};
 use sake_guestmem::region::Region;
-use sake_linux_core::uring::{Buffer, Completion, Direction, Offset, Operation, TransferFlags};
+use sake_linux_core::uring::{Closing, Buffer, Completion, Direction, Offset, Operation, TransferFlags};
 
 use super::polling::Awaiting;
 use super::chain::Tag;
@@ -68,9 +68,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let done = match operation {
             Operation::Transfer { descriptor, .. } | Operation::Message { descriptor, .. } | Operation::Accept { descriptor, .. } | Operation::Connect { descriptor, .. } | Operation::Shutdown { descriptor, .. } => return self.ring_attempt(number, operation, descriptor, tag),
             Operation::Buffers(change) => return self.ring_buffers(number, change),
-            Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) => return self.ring_with_fetched(operation, fetched),
+            Operation::Open { .. } | Operation::Stat { .. } | Operation::EpollControl { .. } | Operation::Names(_) => return self.ring_with_fetched(number, operation, fetched),
             Operation::Sync { descriptor, ranged } => self.ring_sync(descriptor, ranged),
-            Operation::Close { descriptor } => self.ring_close(descriptor),
+            Operation::Close { target } => self.ring_close(number, target),
             Operation::Poll { descriptor, events, repeating } => return self.ring_poll(number, Awaiting { descriptor, events, repeating }, tag),
             Operation::PollRemove { target, update } => return self.ring_poll_remove(number, target, update),
             Operation::Cancel(criteria) => return self.ring_cancel(number, criteria),
@@ -200,11 +200,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     }
 
     /// close。輪の記述子は閉じられない。
-    fn ring_close(&mut self, fd: i32) -> Result<u64, Failure> {
-        if self.disk.files.ring_of(fd).is_ok() {
-            return Err(Errno::BadDescriptor.into());
+    fn ring_close(&mut self, number: u64, target: Closing) -> Result<u64, Failure> {
+        match target {
+            Closing::Descriptor(fd) => {
+                if self.disk.files.ring_of(fd).is_ok() {
+                    return Err(Errno::BadDescriptor.into());
+                }
+                self.disk.files.close(fd).map_err(crate::calls::files::failure)?;
+            }
+            Closing::Slot(slot) => self.ring_empty_slot(number, slot)?,
         }
-        self.disk.files.close(fd).map_err(crate::calls::files::failure)?;
         Ok(0)
     }
 }
