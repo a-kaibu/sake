@@ -294,3 +294,13 @@ guest/dwgdilay.golden で測った。MS ゴシックと MS P ゴシック。
 - 大きさが負か非数か、比が正でないか、番号の並びが NULL なら、送り幅を 0 にして E_INVALIDARG。画素の数が 0 になる大きさは 0 を書いて S_OK。数が 0 なら何も書かずに S_OK。
 - IDWriteFontFace1::GetGdiCompatibleMetrics は、GetGdiCompatibleMetrics の 10 語に続けて、箱と添字の 12 語も画素の整数に合わせる。
 - 横向きの送り幅と、回転やせん断のある行列は、規則が分かっていないので呼び出しを止める。回転の行列は Verdana で回転の無いときと違う幅になる。横向きは、Segoe UI・Verdana では縦の送りを画素に丸めた値 (8 ppem だけ 1/64 画素) で、MS PGothic は大きさにより 1 画素広い。
+
+## 行の折り返しの分析 (guest/dwlbr)
+
+- IDWriteFactory::CreateTextAnalyzer は呼ぶたびに新しいオブジェクトを作り、工場の参照は増やさない。IUnknown は別のポインタで、IDWriteTextAnalyzer から IDWriteTextAnalyzer2 は同じポインタで答える。
+- AnalyzeLineBreakpoints は、渡し手か受け手が NULL なら (長さ 0 でも) E_INVALIDARG。長さ 0 は何も呼ばずに S_OK。
+- 位置が 0 でなければ初めに GetTextBeforePosition を一度呼ぶ。範囲の文章は MapCharacters と同じ読み方で読み、終わりの単位を一つだけの答えで読んでいればもう一度尋ねる。範囲が CR でない改行で終わらなければ、後の位置を GetTextAtPosition で尋ねる。
+- 渡し手と受け手の失敗の HRESULT はそのまま返す。受け手の S_FALSE は S_OK。
+- 範囲の中の折り返しは範囲の文章だけで決まる。初めの単位の前は、文章の初めなら折り返さず、前の文字が改行なら必ず (CR と LF の間を除く)、他は NEUTRAL。終わりの単位の後は、改行なら必ず、文章の終わりなら折り返せて、他は NEUTRAL。
+- 地域の印は幾つ並んでも折り返さない (UAX #14 の二つ組の規則は使わない)。
+- 空白の印は Unicode の White_Space、ハイフンの印は U+00AD だけ。

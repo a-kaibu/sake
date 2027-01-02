@@ -20150,3 +20150,10 @@ about = "DirectWrite: IDWriteFontFace1 の GDI に合わせた送り幅と書体
 golden = true
 exit = 42
 codepage = 1252
+
+[[guest]]
+name = "dwlbr"
+about = "DirectWrite の文字の分析の、行の折り返し位置 (IDWriteTextAnalyzer::AnalyzeLineBreakpoints)"
+golden = true
+exit = 42
+codepage = 1252

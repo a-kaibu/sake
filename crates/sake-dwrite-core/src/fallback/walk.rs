@@ -110,6 +110,21 @@ impl<'a> Walk<'a> {
         Ok(character(&[*unit, self.window.first().copied().absent_default(Absent::Empty)]))
     }
 
+    /// 範囲の終わりの単位を一つだけの答えで読んでいれば、そこをもう一度尋ねる (下位の代用は除く。guest/dwlbr.golden の chunk)。
+    ///
+    /// # 契約
+    /// - 拒む: 答えが足りなければ [`Halt::Text`]
+    /// - 後: 持っている単位が終わりの一つだけなら、次の答え @test(sake::guests dwlbr::the_default_host_matches_windows)
+    /// - 失敗: 変えうる self — 答えを取った後で止まる
+    pub fn settle(&mut self) -> Result<(), Halt> {
+        let last = self.length.saturating_sub(1);
+        let alone = self.from == last && self.window.len() == 1;
+        if !self.whole && alone && self.window.first().is_some_and(|unit| unit & 0xFC00 != 0xDC00) {
+            self.fetch(last)?;
+        }
+        Ok(())
+    }
+
     /// 位置 0 の文字 `first` の次の文字から、`keep` が前の文字と今の文字に真を答える間を辿り、止まった位置を返す。
     ///
     /// 文字の二つ目の単位の所でも読む (答えが足りなければ尋ねる)。

@@ -25,7 +25,7 @@ fn owners<'a>(table: &'a mut Held, memory: &'a mut BTreeMap<u32, u8>) -> Owners<
 }
 
 fn classes() -> impl Strategy<Value = Class> {
-    prop::sample::select(vec![Class::Factory, Class::Format, Class::Layout, Class::Sign, Class::Params, Class::Substitution, Class::Fallback, Class::Collection, Class::Family, Class::List, Class::Font, Class::FontFace, Class::File, Class::Loader, Class::Strings])
+    prop::sample::select(vec![Class::Factory, Class::Format, Class::Layout, Class::Sign, Class::Params, Class::Substitution, Class::Fallback, Class::Analyzer, Class::Collection, Class::Family, Class::List, Class::Font, Class::FontFace, Class::File, Class::Loader, Class::Strings])
 }
 
 proptest! {
