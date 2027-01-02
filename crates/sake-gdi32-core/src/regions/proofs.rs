@@ -1,6 +1,7 @@
 //! 領域の矩形と塗り方の証明。
 
 use sake_raster::geom::Point;
+use sake_geom::FillRule;
 
 /// GDI.RGN.RECT。端点の小さい方だけを含むという仕様を、方向別に書く。
 #[kani::proof]
