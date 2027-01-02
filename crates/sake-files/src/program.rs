@@ -153,6 +153,7 @@ impl<S: Store> Files<S> {
             (b"/proc/sys/kernel/ostype", Fixed::SystemName, TOLD_RIGHTS),
             (b"/proc/sys/kernel/osrelease", Fixed::Release, TOLD_RIGHTS),
             (b"/proc/sys/kernel/ngroups_max", Fixed::GroupLimit, TOLD_RIGHTS),
+            (b"/proc/sys/kernel/pid_max", Fixed::MostProcesses, TOLD_RIGHTS),
             (b"/proc/sys/kernel/hostname", Fixed::NodeName, SETTING_RIGHTS),
             (b"/proc/sys/kernel/domainname", Fixed::DomainName, SETTING_RIGHTS),
             (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction, SETTING_RIGHTS),
