@@ -16873,6 +16873,7 @@ machine = "x64"
 name = "crtmbstr"
 about = "msvcrt の多バイトの文字列 (_mbs*) のゲスト (`guest/crtmbstr.c`)。"
 golden = true
+safeseh = false
 
 [[guest]]
 name = "x64crtmbstr"

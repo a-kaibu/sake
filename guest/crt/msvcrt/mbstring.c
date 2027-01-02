@@ -148,7 +148,7 @@ mbchar *_mbsrchr(const mbchar *s, unsigned int c) {
     return (mbchar *)found;
 }
 
-/* 実機の msvcrt は NULL を調べず、読んで落ちる。 */
+/* 実機の msvcrt は、_mbsstr と _mbsspn の仲間では NULL を調べず、読んで落ちる。 */
 mbchar *_mbsstr(const mbchar *s, const mbchar *part) {
     size_t width;
     size_t length;
@@ -192,37 +192,21 @@ static size_t span(const mbchar *s, const mbchar *set, int inside) {
 }
 
 size_t _mbsspn(const mbchar *s, const mbchar *set) {
-    if (s == NULL || set == NULL) {
-        invalid_parameter();
-        return 0;
-    }
     return span(s, set, 1);
 }
 
 size_t _mbscspn(const mbchar *s, const mbchar *set) {
-    if (s == NULL || set == NULL) {
-        invalid_parameter();
-        return 0;
-    }
     return span(s, set, 0);
 }
 
 mbchar *_mbspbrk(const mbchar *s, const mbchar *set) {
     size_t at;
-    if (s == NULL || set == NULL) {
-        invalid_parameter();
-        return NULL;
-    }
     at = span(s, set, 0);
     return s[at] != 0 ? (mbchar *)s + at : NULL;
 }
 
 mbchar *_mbsspnp(const mbchar *s, const mbchar *set) {
     size_t at;
-    if (s == NULL || set == NULL) {
-        invalid_parameter();
-        return NULL;
-    }
     at = span(s, set, 1);
     return s[at] != 0 ? (mbchar *)s + at : NULL;
 }

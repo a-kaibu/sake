@@ -201,6 +201,15 @@ static void one(const u8 *s) {
     }
 }
 
+/* 引数を調べない関数は読んで落ちるので、__try で受けて例外の番号を書く。 */
+#define TRIED(name, expression)        \
+    __try {                            \
+        number(name, expression);      \
+    } __except (1) {                   \
+        value(name " fault", (DWORD)_exception_code()); \
+        flush();                       \
+    }
+
 void entry(void) {
     static const int pages[] = {932, 1252};
     u8 room[ROOM];
@@ -221,13 +230,16 @@ void entry(void) {
     }
     *_errno() = 0;
     flush();
-    number("chr", _mbschr(0, 'a') == 0);
-    number("rchr", _mbsrchr(0, 'a') == 0);
-    number("cmp", (DWORD)_mbscmp(0, samples[1]));
-    number("icmp", (DWORD)_mbsicmp(samples[1], 0));
-    number("spn", (DWORD)_mbsspn(0, samples[1]));
-    number("cspn", (DWORD)_mbscspn(samples[1], 0));
-    number("inc", _mbsinc(0) == 0);
-    number("dec", _mbsdec(0, fresh(room, samples[1])) == 0);
+    TRIED("chr", _mbschr(0, 'a') == 0);
+    TRIED("rchr", _mbsrchr(0, 'a') == 0);
+    TRIED("cmp", (DWORD)_mbscmp(0, samples[1]));
+    TRIED("icmp", (DWORD)_mbsicmp(samples[1], 0));
+    TRIED("str", _mbsstr(0, samples[1]) == 0);
+    TRIED("spn", (DWORD)_mbsspn(0, samples[1]));
+    TRIED("cspn", (DWORD)_mbscspn(samples[1], 0));
+    TRIED("pbrk", _mbspbrk(0, samples[1]) == 0);
+    TRIED("spnp", _mbsspnp(samples[1], 0) == 0);
+    TRIED("inc", _mbsinc(0) == 0);
+    TRIED("dec", _mbsdec(0, fresh(room, samples[1])) == 0);
     ExitProcess(42);
 }
