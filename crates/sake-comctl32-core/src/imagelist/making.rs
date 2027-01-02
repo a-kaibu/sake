@@ -29,7 +29,7 @@ mod next;
 #[cfg(test)]
 mod tests;
 
-pub use editing::{Remove, SetBkColor, SetIconSize};
+pub use editing::{Remove, Replace, SetBkColor, SetIconSize};
 pub use next::{Next, Noted, Stored};
 pub(crate) use next::resume;
 

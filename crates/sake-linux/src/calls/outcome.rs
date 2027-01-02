@@ -1,5 +1,7 @@
 //! システムコールの答えと、実行の側へ渡す頼み。
 
+use sake_linux_core::uring::Direction;
+
 use super::*;
 
 /// システムコールを処理した結果。
@@ -63,6 +65,8 @@ pub enum Outcome {
     Jobs(JobCall),
     /// 他のプロセスが進んでから、同じ呼び出しを続ける。
     Block(Waits),
+    /// `/proc/<番号>/mem` を読み書きする。
+    Remote(RemoteAccess),
     /// `/proc/<番号>` の、プロセスの様子を書いたファイルを読む。
     Told(ToldRead),
     /// 機械全体の様子 (sysinfo) を、番地に書く。全てのプロセスを知る側が答える。
@@ -199,4 +203,17 @@ pub struct Information {
     pub exited: bool,
     /// 知らせた子を残す。
     pub kept: bool,
+}
+
+/// `/proc/<番号>/mem` の読み書き。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteAccess {
+    /// 記述子。
+    pub fd: i32,
+    /// 呼んだプロセスの側の範囲。
+    pub pieces: Vec<Piece>,
+    /// 番地。無ければ記述子の今の位置で、読み書きした長さだけ進む。
+    pub at: Option<i64>,
+    /// 空間から読むか、空間へ書くか。
+    pub direction: Direction,
 }

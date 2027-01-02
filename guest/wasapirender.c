@@ -71,7 +71,7 @@ void entry(void) {
     answer("borrow.null", SLOT(BY_NUMBER, render, RENDER_GET_BUFFER)(render, 1, NULL));
     base = borrow("borrow.whole", whole);
     line("  blank", usable(base) && blank(base, whole * size));
-    line("  aligned", (DWORD)base & 7u);
+    line("  aligned", (DWORD)(__UINTPTR_TYPE__)base & 7u);
     data = borrow("borrow.twice", 1);
     data = borrow("borrow.twice.none", 0);
     turn("reset.borrowed", CLIENT_RESET);

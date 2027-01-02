@@ -74,7 +74,7 @@ impl Placed<u32> for Content {
 
     fn spans(&self) -> Spans {
         // 挟む呼び出し先は [`crate::abi::CALLEES_MOST`] 個まで。
-        self.block.callees.iter().fold(Spans::one(self.span()), |spans, callee| spans.with(*callee).absent(Absent::PastEnd, spans))
+        self.block.callees.iter().fold(Spans::one(self.span()), |spans, callee| spans.clone().with(*callee).absent(Absent::PastEnd, spans))
     }
 
     fn wasm(&self) -> &[u8] {

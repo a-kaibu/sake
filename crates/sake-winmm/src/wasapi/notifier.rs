@@ -38,7 +38,7 @@ pub(crate) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
             let invoke = delivery(&mut guest, notice).map_err(|halt| ended("IAudioEndpointVolumeCallback::OnNotify", halt))?;
             let args = invoke.args.into_iter().map(|argument| match argument {
                 Argument::Value(value) => Ok(Arg::Value(value)),
-                Argument::Block(bytes) => Ok(Arg::Block(bytes)),
+                Argument::Block(bytes) => Ok(Arg::Record(bytes)),
                 Argument::LongPtr(_) | Argument::Double(_) => Err(state("通知の引数は語と中身だけ")),
             }).collect::<Result<Vec<_>, _>>()?;
             return Ok(Reply::Call(Callback { target: invoke.target, args, then: Then::Service }));

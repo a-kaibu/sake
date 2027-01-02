@@ -2,6 +2,8 @@
 
 mod run;
 mod namespaces;
+mod memory;
+pub use self::memory::AddressSpace;
 mod reveal;
 
 #[cfg(flux)]
@@ -21,6 +23,8 @@ const TOLD_RIGHTS: u16 = 0o444;
 const SETTING_RIGHTS: u16 = 0o644;
 /// 持ち主だけが読むファイルの権限。
 const SECRET_RIGHTS: u16 = 0o400;
+/// `mem` の権限。
+const MEMORY_RIGHTS: u16 = 0o600;
 /// `/proc` のディレクトリの権限。
 const PROCESS_DIRECTORY: u16 = 0o555;
 /// `/dev` に置く、記述子を指すリンクと、その指す先。
