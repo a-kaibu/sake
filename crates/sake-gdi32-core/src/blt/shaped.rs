@@ -31,7 +31,7 @@ impl Masked {
     ///
     /// [`read_parts`] の誤りと、読み書きできない帯。
     pub fn draw(&self, canvas: &mut dyn Canvas, guest: &mut Guest<'_>, target: &Target, area: Area, source: Source<'_>, pat: &Pattern) -> Result<(), Halt> {
-        for (part, pixels) in read_parts(canvas, guest, target, area, source)? {
+        for (part, pixels) in read_parts(canvas, guest, target, area, source, &mut Vec::new())? {
             let mut next = pixels.into_iter();
             // マスクが無ければ、前景の ROP だけの転送と同じ読み方。
             let pat = pat.laid(part, if self.mask.is_some() { Reading::Mixed } else { Reading::of_rop3(self.fore) })?;

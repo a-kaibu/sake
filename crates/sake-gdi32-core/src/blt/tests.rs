@@ -126,7 +126,7 @@ proptest! {
         let want: Vec<u32> = (top..bottom).flat_map(|y| (left..right).map(move |x| at(x, y, seed))).collect();
         let read = run(&mut canvas, |canvas, guest| source_pixels(canvas, guest, &from.pixels, area, (&from.pixels, Mix::Same, Placing::Copied)));
         prop_assert_eq!(read, Ok(want.clone()));
-        let parts = run(&mut canvas, |canvas, guest| read_parts(canvas, guest, &from, area, Source { pixels: &from.pixels, mix: Mix::Same, shift: (0, 0) }));
+        let parts = run(&mut canvas, |canvas, guest| read_parts(canvas, guest, &from, area, Source { pixels: &from.pixels, mix: Mix::Same, shift: (0, 0) }, &mut vec![7; 3]));
         prop_assert_eq!(parts, Ok(core::iter::once((area, want)).collect()));
         prop_assert_eq!(mix_of(&canvas, &from, &from), Ok(Mix::Same));
     }
