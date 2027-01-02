@@ -27,6 +27,14 @@ impl<S: Store> Disk<S> {
         self.settle_host(child)
     }
 
+    /// 今のプロセス `process` の新しいスレッド `thread` を `/proc` に見せる。
+    ///
+    /// # 契約
+    /// - 後: `/proc/<番号>/task/<スレッド>` がある @test(thread_directories_match_linux)
+    pub(crate) fn add_thread(&mut self, process: u32, thread: u32) -> Answer<()> {
+        self.files.add_thread(Process(process), thread, SYSTEM)
+    }
+
     /// 終わったプロセス `process` を `/proc` と名前空間の表から除く。
     ///
     /// # 契約

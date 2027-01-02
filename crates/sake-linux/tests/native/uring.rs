@@ -80,3 +80,9 @@ fn rings_receive_everything_like_linux() {
 fn rings_answer_repeatedly_like_linux() {
     place(linux::PROCESS).unwrap().compare(&["ring_multi"], &[]).unwrap();
 }
+
+/// 何度も答える poll。
+#[test]
+fn rings_watch_repeatedly_like_linux() {
+    place(linux::PROCESS).unwrap().compare(&["ring_watch"], &[]).unwrap();
+}
