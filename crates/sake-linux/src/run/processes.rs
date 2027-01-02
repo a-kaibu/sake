@@ -66,7 +66,13 @@ impl<M: Machine> Processes<M> {
         }
         self.next = pid.checked_add(1).ok_or(state("プロセスの番号が尽きた"))?;
         self.spawned = self.spawned.saturating_add(1);
-        let number = pid.to_le_bytes();
+        // (番号は、書き込むメモリを写す前に振る)
+        let born = Fork { parent: parent.thread, child: pid };
+        match spawn.kind {
+            Kind::Thread => disk.pids.spawn_thread(born),
+            Kind::Process { .. } => disk.pids.fork(born),
+        }
+        let number = disk.pids.view(parent.thread).shown(pid).number().to_le_bytes();
         let waiter = parent.thread;
         let mut memory = memories.of(parent.placed.process)?;
         // (番号を書けない番地でも、Linux は子を作る)
@@ -92,7 +98,7 @@ impl<M: Machine> Processes<M> {
         let placed = Placed { cpu, process, thread };
         let mut own = parent.own.forked(spawn.cleared_at);
         if let Some(at) = spawn.child_id_at {
-            memories.of(process)?.copy_out(at, &number)?;
+            memories.of(process)?.copy_out(at, &disk.pids.view(pid).shown(pid).number().to_le_bytes())?;
         }
         match spawn.kind {
             Kind::Thread => {
@@ -103,6 +109,7 @@ impl<M: Machine> Processes<M> {
                 self.ipc.fork(Fork { parent: parent.thread, child: pid });
                 disk.hosts.fork(Fork { parent: parent.thread, child: pid });
                 disk.times.share(Fork { parent: parent.thread, child: pid });
+                disk.cgroups.fork(Fork { parent: parent.thread, child: pid });
                 let who = Who { process: parent.process.number(), thread: pid };
                 disk.add_thread(who.process, pid).map_err(broken)?;
                 self.enter_spawned(disk, who, &child, spawn.entering)?;
@@ -245,6 +252,8 @@ impl<M: Machine> Processes<M> {
         // (長の所属は、`/proc/<番号>/ns` を見せ続けるので、プロセスの終わりまで残す)
         if task.thread != pid {
             disk.times.forget(task.thread);
+            disk.cgroups.forget(task.thread);
+            disk.pids.forget(task.thread);
         }
         self.release(memories, task.leaving())?;
         self.tasks.rejoin(task.process);

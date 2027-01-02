@@ -5,7 +5,9 @@
 use sake_font::bytecode::Ppem;
 use sake_font::sysface::{Face, FontFile};
 
+mod letter;
 mod natural;
+pub use letter::{Faced, Sent, letter_pixels};
 pub use natural::{MeasuredFace, Natural, Proportion, unhinted, unhinted_natural};
 
 /// GDI に合わせて測る画素の格子。

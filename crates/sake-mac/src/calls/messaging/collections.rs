@@ -28,7 +28,7 @@ const fn receiver() -> Stop {
 fn items(messaging: &mut Messaging, at: u64) -> Result<&mut Vec<u64>, Stop> {
     match messaging.values.held.get_mut(&at) {
         Some(Held::Array(objects)) => Ok(objects),
-        Some(Held::Dictionary(_) | Held::Attributed { .. } | Held::Number(_)) | None => Err(receiver()),
+        Some(Held::Dictionary(_) | Held::Attributed { .. } | Held::Number(_) | Held::Set(_)) | None => Err(receiver()),
     }
 }
 
@@ -36,7 +36,7 @@ fn items(messaging: &mut Messaging, at: u64) -> Result<&mut Vec<u64>, Stop> {
 fn entries(messaging: &mut Messaging, at: u64) -> Result<&mut Vec<Entry>, Stop> {
     match messaging.values.held.get_mut(&at) {
         Some(Held::Dictionary(entries)) => Ok(entries),
-        Some(Held::Array(_) | Held::Attributed { .. } | Held::Number(_)) | None => Err(receiver()),
+        Some(Held::Array(_) | Held::Attributed { .. } | Held::Number(_) | Held::Set(_)) | None => Err(receiver()),
     }
 }
 
@@ -83,7 +83,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Collection::Count => match messaging.values.held.get(&this) {
                 Some(Held::Array(objects)) => len64(objects.len()),
                 Some(Held::Dictionary(entries)) => len64(entries.len()),
-                Some(Held::Attributed { .. } | Held::Number(_)) | None => return Err(receiver()),
+                Some(Held::Attributed { .. } | Held::Number(_) | Held::Set(_)) | None => return Err(receiver()),
             },
             Collection::ObjectAt => {
                 let objects = items(messaging, this)?;
@@ -127,6 +127,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     Some(Held::Array(objects)) => core::mem::take(objects),
                     Some(Held::Dictionary(entries)) => core::mem::take(entries).into_iter().flat_map(|entry| [entry.key, entry.value]).collect(),
                     // (`init` していないオブジェクトの解放)
+                    Some(Held::Set(members)) => core::mem::take(members).into_iter().map(|member| member.object).collect(),
                     Some(Held::Attributed { .. } | Held::Number(_)) | None => Vec::new(),
                 };
                 messaging.values.dropped.extend(dropped);

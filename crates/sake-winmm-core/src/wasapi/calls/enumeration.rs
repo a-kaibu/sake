@@ -127,8 +127,9 @@ fn activate(mut state: Endpoints<'_>, (this, iid, context, parameters, out): (Co
     let bytes = refuse_fault(state.guest.read::<16>(iid), AudioCase::UnreadableArgument)?;
     match Wanted::of(&bytes).ok_or(Halt::Refused(AudioCase::Interface.into()))? {
         Wanted::Client | Wanted::Client2 | Wanted::Client3 => {}
+        Wanted::Volume => return Ok(Step::Ask(Wanting::Make(Thing::Volume), Pending::Hand { thing: Thing::Volume, out: out.get(), activated: true })),
         Wanted::Unknown | Wanted::Render => return Ok(done(refused(&mut state.guest, out, E_NOINTERFACE)?)),
-        Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store | Wanted::Capture | Wanted::Clock | Wanted::Clock2 | Wanted::Simple | Wanted::Levels => {
+        Wanted::Enumerator | Wanted::Collection | Wanted::Device | Wanted::Endpoint | Wanted::Store | Wanted::Capture | Wanted::Clock | Wanted::Clock2 | Wanted::Simple | Wanted::Levels | Wanted::VolumeEx => {
             return Err(Halt::Refused(AudioCase::Interface.into()));
         }
     }

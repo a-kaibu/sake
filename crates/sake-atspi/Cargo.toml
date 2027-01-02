@@ -13,5 +13,8 @@ sake-num.workspace = true
 sake-ordered.workspace = true
 sake-scene.workspace = true
 
+[dev-dependencies]
+proptest.workspace = true
+
 [lints]
 workspace = true

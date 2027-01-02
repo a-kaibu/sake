@@ -6,7 +6,7 @@ use sake_winapi::step::{Operation, Step};
 
 use super::*;
 use crate::encoder::tests::{FRAME, answers, blank, lent, refuses, table, writing};
-use crate::encoder::{Pixel, Stage};
+use crate::encoder::{Stage};
 use crate::testing::bytes;
 
 const FORMAT: Va = Va::new(0x1000);
@@ -41,7 +41,7 @@ proptest! {
         let Ok(Step::Ask(Wanted::Notice(Notice::Format), next)) = SetPixelFormat::start(lent(&mut objects, &mut memory), args) else {
             return Err(TestCaseError::fail("notice"));
         };
-        let chosen: Pixel = negotiated(asked);
+        let chosen = Chosen::negotiated(Container::Bmp, asked);
         prop_assert_eq!(bytes(&memory, FORMAT.get(), 16), chosen.guid().to_vec());
         let done = matches!(SetPixelFormat::resume(lent(&mut objects, &mut memory), next, Supplied::Done), Ok(Step::Done(_)));
         prop_assert!(done);

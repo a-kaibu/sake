@@ -109,7 +109,8 @@ impl<M: Machine> Processes<M> {
                         Kind::Uts => made(namespace).and_then(|number| disk.hosts.owner_numbered(number)),
                         Kind::Ipc => made(namespace).and_then(|number| self.ipc.owner_numbered(number)),
                         Kind::Time => made(namespace).and_then(|number| disk.times.owner_numbered(number)),
-                        Kind::User | Kind::Mount | Kind::Network | Kind::Pid | Kind::Cgroup => None,
+                        Kind::Cgroup => made(namespace).and_then(|number| disk.cgroups.owner_numbered(number)),
+                        Kind::User | Kind::Mount | Kind::Network | Kind::Pid => None,
                     };
                     // (作っていない名前空間は、始めの利用者の名前空間のもの)
                     let owner = held.absent(Absent::NotFound, Place::INITIAL);
@@ -150,7 +151,8 @@ impl<M: Machine> Processes<M> {
             Space::Uts => disk.hosts.number(process),
             Space::Ipc => self.ipc.number(process),
             Space::Time => disk.times.number(process),
-            Space::Cgroup | Space::Mount | Space::Network | Space::Pid => None,
+            Space::Cgroup => disk.cgroups.number(process),
+            Space::Mount | Space::Network | Space::Pid => None,
         };
         match number {
             Some(number) => Namespace { space, number },
@@ -188,8 +190,14 @@ impl<M: Machine> Processes<M> {
                         disk.settle_time(pid).map_err(broken)?;
                     }
                 }
+                Kind::Cgroup => {
+                    disk.cgroups.join(thread, made(namespace));
+                    if thread == pid {
+                        disk.settle_cgroup(pid).map_err(broken)?;
+                    }
+                }
                 // (始めの名前空間だけがあり、入っても何も変わらない)
-                Kind::Mount | Kind::Network | Kind::Pid | Kind::Cgroup => {}
+                Kind::Mount | Kind::Network | Kind::Pid => {}
             }
         }
         Ok(())

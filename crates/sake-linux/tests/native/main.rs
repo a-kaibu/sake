@@ -24,6 +24,7 @@ mod memory;
 mod programs;
 mod ptrace;
 mod seccomp;
+mod comparing;
 mod watchpoint;
 mod segments;
 mod signals;
@@ -103,14 +104,6 @@ impl Placed {
     fn on<M: Machine>(&self, machine: M, identity: Identity, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
         let libraries: Vec<(&str, &[u8])> = self.libraries.iter().map(|(name, contents)| (name.as_str(), contents.as_slice())).collect();
         on(machine, &Start { path: &self.path, exe: &self.exe, arguments, environment: &ENVIRONMENT, identity, input, libraries: &libraries }, reading()?, STEPS)
-    }
-
-    /// 三つの結果が同じことを確かめ、その結果を返す。
-    fn compare(&self, arguments: &[&str], input: &[u8]) -> Tried<Seen> {
-        let (wanted, identity) = self.native(arguments, input)?;
-        assert_eq!(self.sake(Reference, identity, arguments, input)?, wanted, "参照実行器 {arguments:?}");
-        assert_eq!(self.sake(jit()?, identity, arguments, input)?, wanted, "翻訳した実行器 {arguments:?}");
-        Ok(wanted)
     }
 }
 

@@ -66,6 +66,7 @@ impl Server {
             background: found.background.absent(Absent::Omitted, Background::None),
             colormap,
             selected,
+            xinput: crate::server::xinput::Selections::default(),
             do_not_propagate: found.do_not_propagate.absent(Absent::Omitted, EventMask::default()),
             properties: Properties::default(),
             written: Vec::new(),

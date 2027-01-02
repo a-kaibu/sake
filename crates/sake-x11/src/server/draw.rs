@@ -1,5 +1,6 @@
 //! 文字の描画と、消すこと。画面は画素でなく、見えている文字の並びとして持つ。
 
+use super::xinput::events::POINTER;
 use sake_geom::{Point, Rect};
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_ordered::BTreeMap as Map;
@@ -232,6 +233,6 @@ impl Server {
             };
             self.expose(id, &exposed);
         }
-        self.retarget(Mode::Normal);
+        self.retarget(Mode::Normal, POINTER);
     }
 }

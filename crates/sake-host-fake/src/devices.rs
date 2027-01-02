@@ -61,7 +61,7 @@ impl Speaker for FakeHost {
                     ring.push(bytes);
                 }
             }
-            Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } => {}
+            Sound::Music { .. } | Sound::Speed { .. } | Sound::Close { .. } | Sound::Volume { .. } | Sound::Loudness { .. } => {}
         }
         self.outputs.push(Output::Sound(sound));
     }

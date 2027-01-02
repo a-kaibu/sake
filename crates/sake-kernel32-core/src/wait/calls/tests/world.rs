@@ -18,7 +18,7 @@ use crate::testing;
 use crate::ticks::Periods;
 use crate::wait::calls::many::Gatherer;
 use crate::wait::calls::single::Signaler;
-use crate::wait::calls::{Clock, Waiter};
+use crate::wait::calls::{Clock, Started, Waiter};
 use crate::wait::handles::{Ends, Lookup, Outside};
 use crate::wait::mutex::Mutex;
 
@@ -119,7 +119,7 @@ impl World {
     /// 呼ぶスレッドの借りる状態と、残りの kome とメモリ。
     fn parts(&mut self) -> (Waiter<'_>, &mut Kernel, Guest<'_>) {
         let lookup = Lookup { handles: &self.handles, outside: &Threads, ends: &NoEnds, process: self.process };
-        (Waiter { lookup, mutexes: &mut self.mutexes, clock: Clock { periods: &self.periods, now: self.now }, thread: thread(self.me) }, &mut self.kernel, Guest::new(&mut self.memory, self.process))
+        (Waiter { lookup, mutexes: &mut self.mutexes, clock: Clock { periods: &self.periods, now: Started(self.now) }, thread: thread(self.me) }, &mut self.kernel, Guest::new(&mut self.memory, self.process))
     }
 
     pub fn waiter(&mut self) -> Waiter<'_> {

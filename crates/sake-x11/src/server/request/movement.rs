@@ -1,5 +1,6 @@
 //! ポインタを動かす `WarpPointer` と、子の重なりを回す `CirculateWindow`。順と出来事は Xorg の `dix` に合わせる。
 
+use crate::server::input::Origin;
 use sake_geom::{Point, Rect};
 
 use crate::server::id::WindowId;
@@ -43,7 +44,7 @@ impl Server {
         }
         let limit = |value: i32, size: u16| value.clamp(0, i32::from(size).saturating_sub(1).max(0));
         let at = Point { x: limit(base.x.saturating_add(to.x), self.screen.width), y: limit(base.y.saturating_add(to.y), self.screen.height) };
-        self.move_pointer(at).map_err(Fail::Unsupported)
+        self.move_pointer(at, Origin::Warp).map_err(Fail::Unsupported)
     }
 
     /// `CirculateWindow`: 他の子に覆われている一番下の子を一番上へ、または他の子を覆う一番上の子を一番下へ移す。

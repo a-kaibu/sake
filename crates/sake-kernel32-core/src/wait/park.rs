@@ -50,7 +50,7 @@ pub trait Benches {
     fn guest(&mut self) -> Guest<'_>;
 
     /// 時計。
-    fn clock(&self) -> Clock<'_>;
+    fn clock(&mut self) -> Clock<'_>;
 }
 
 /// `ParkEnter(address, expected, desired, exclusive)`: 語が `expected` のままなら `desired` にして、呼んだスレッドを列に加える。

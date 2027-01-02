@@ -8,7 +8,7 @@ use crate::cases::DwriteCase;
 use crate::faces::calls::file_of;
 use crate::fonts::Look;
 use crate::matching::BOLD;
-use crate::gdi::{Cell, Design, Grid, Hinting, Letter, Proportion, advance, line, unhinted, unhinted_natural, whole};
+use crate::gdi::{Design, Faced, Grid, Sent, letter_pixels, line, whole};
 use crate::layout::state::Compatible;
 use crate::measure::stretched;
 use crate::place::Rise;
@@ -57,15 +57,8 @@ impl<'a> Fit<'a> {
     /// - 拒む: [`advance`] の決められない字なら 拒む理由
     /// - 後: [`advance`] の画素の数を単位の長さにした値 @test(sake::guests dwgdilay::the_default_host_matches_windows)
     pub(super) fn advance(&self, glyph: u16, units: u16) -> Result<f32, Halt> {
-        let average = u16::try_from(self.face.average_width).ok().filter(|_| self.face.fixed_pitch);
-        let hinting = Hinting::of(self.file, self.face, self.index, Cell { glyph, ppem: self.grid.ppem() }, self.natural);
-        let letter = Letter { units, upm: self.face.upm, fixed_average: average, hinting, strike: self.face.has_strike(u32::from(self.grid.ppem())) };
-        let off = if self.natural { unhinted(self.file, self.face, Cell { glyph, ppem: self.grid.ppem() }) } else { None };
-        let pixels = match off {
-            Some(off) => unhinted_natural(Proportion { units, upm: self.face.upm }, self.grid.ppem(), off),
-            None => advance(letter, self.grid, self.natural),
-        };
-        let pixels = pixels.ok_or_else(|| refused(DwriteCase::GdiMetrics))?;
+        let on = Faced { file: self.file, face: self.face, index: self.index };
+        let pixels = letter_pixels(on, self.grid, self.natural, Sent { glyph, units }).ok_or_else(|| refused(DwriteCase::GdiMetrics))?;
         Ok(self.grid.dips(pixels))
     }
 

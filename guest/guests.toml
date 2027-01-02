@@ -1200,6 +1200,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipthm"
+about = "GdipGetImageThumbnail"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiprd"
+about = "GdipAddPathRectangles, GdipCreateBitmapFromGdiDib"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipraw"
 about = "GDI+ の絵の元の形式と描く先の dpi"
 golden = true
@@ -3636,6 +3648,10 @@ name = "ddrawloop"
 about = "性能の契約の DirectDraw のゲスト (`guest/ddrawloop.c`): frames.txt の数だけ画面を描く。性能のゲートだけが使う。"
 
 [[guest]]
+name = "dsoundloop"
+about = "性能の契約の DirectSound のゲスト (`guest/dsoundloop.c`): frames.txt の数だけ Lock と Unlock をする。性能のゲートだけが使う。"
+
+[[guest]]
 name = "deadlines"
 about = "期限の処理の順序のゲスト (`guest/deadlines.c`。Windows 実機の golden は持たない)。"
 
@@ -4331,6 +4347,18 @@ name = "lcorder"
 about = "利用者の既定でない地域の CompareStringA・W と並べ方のキーのゲスト (`guest/lcorder.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "locex"
+about = "名前で地域を渡す比較・日付と時刻の文字列と EnumSystemLocalesW のゲスト (`guest/locex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64locex"
+about = "名前で地域を渡す関数を x64 で呼ぶゲスト (`guest/x64locex.c`)。"
+golden = true
+machine = "x64"
 
 [[guest]]
 name = "sortkey"
@@ -6457,6 +6485,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wasapivolume"
+about = "IAudioEndpointVolume のゲスト (`guest/wasapivolume.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wasapinotify"
+about = "IAudioEndpointVolume の変化の通知のゲスト (`guest/wasapinotify.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wasapiclient3"
 about = "IAudioClient2 と IAudioClient3 の照会・性質・共有の周期のゲスト (`guest/wasapiclient3.c`)。"
 golden = true
@@ -7141,6 +7181,11 @@ safeseh = false
 [[guest]]
 name = "d3d9stretch"
 about = "Direct3D 9 の StretchRect の大きさと形式を変える写しのゲスト (`guest/d3d9stretch.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d9held"
+about = "Lock か GetDC をしている面の写しと塗りの Direct3D 9 のゲスト (`guest/d3d9held.c`)。"
 golden = true
 
 [[guest]]
@@ -7985,6 +8030,12 @@ codepage = 1252
 [[guest]]
 name = "childowner"
 about = "子のウィンドウを持ち主にして作るウィンドウ (`guest/childowner.c`、Castle of the Winds)。"
+exit = 42
+golden = true
+
+[[guest]]
+name = "maxowner"
+about = "最大化した本体の子を持ち主にした窓を壊す (`guest/maxowner.c`、Castle of the Winds)。"
 exit = 42
 golden = true
 
@@ -10133,6 +10184,11 @@ about = "Direct3D 7 の HAL の装置の明るさとアルファだけのテク�
 golden = true
 
 [[guest]]
+name = "d3d7dpflags"
+about = "Direct3D 7 の描画の旗 (D3DDP_*) の答えを確かめるゲスト (`guest/d3d7dpflags.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d7halkey"
 about = "Direct3D 7 の HAL の装置のカラーキーを付けたテクスチャの描画を確かめるゲスト (`guest/d3d7halkey.c`)。"
 golden = true
@@ -11212,6 +11268,18 @@ exit = 42
 [[guest]]
 name = "d2dseed"
 about = "Direct2D の元の画素のある TARGET のビットマップのゲスト (`guest/d2dseed.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2doffrender"
+about = "Direct2D の TARGET のビットマップからの CopyFromRenderTarget のゲスト (`guest/d2doffrender.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dcompatbrush"
+about = "Direct2D の画面外の描画先で作るビットマップのブラシのゲスト (`guest/d2dcompatbrush.c`)。"
 golden = true
 exit = 42
 
@@ -14021,6 +14089,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dbgsym"
+about = "dbghelp の始めと終わり・番地のモジュール (`guest/dbgsym.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dbgsym"
+about = "dbgsym を x64 で (`guest/x64dbgsym.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "dbgstra"
 about = "デバッガの付いていないプロセスの OutputDebugStringAを確かめるゲスト (`guest/dbgstra.c`)。"
 golden = true
@@ -16116,6 +16199,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "touchask"
+about = "触れる装置の無い機械でのタッチ・ジェスチャー・ペン・回転の関数のゲスト (`guest/touchask.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64touchask"
+about = "touchask を x64 で動かすゲスト (`guest/x64touchask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "drawcaption"
 about = "DrawFrameControl のキャプションのボタンを描くゲスト (`guest/drawcaption.c`)。"
 golden = true
@@ -17307,6 +17403,17 @@ golden = true
 [[guest]]
 name = "x64crtcvt"
 about = "x64 の msvcrt の _ecvt・_fcvt・_gcvt のゲスト (`guest/x64crtcvt.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "crtrecase"
+about = "msvcrt の文字列の書き換え (_wcsrev・_strlwr_s など)、照合、字の判定、_wtof・_lfind_s のゲスト (`guest/crtrecase.c`)。"
+golden = true
+
+[[guest]]
+name = "x64crtrecase"
+about = "x64 の msvcrt の文字列の書き換えと照合のゲスト (`guest/x64crtrecase.c`)。"
 golden = true
 machine = "x64"
 
@@ -19182,6 +19289,11 @@ about = "Direct3D 11 の伸ばして出す Present"
 golden = true
 
 [[guest]]
+name = "d3d11depthbits"
+about = "Direct3D 11 の画素の段の SV_Position の z と w のビット"
+golden = true
+
+[[guest]]
 name = "d3d11cube"
 about = "Direct3D 11 のキューブテクスチャの標本を調べるゲスト (`guest/d3d11cube.c`)。"
 golden = true
@@ -19905,6 +20017,34 @@ codepage = 1252
 [[guest]]
 name = "dwhdcb"
 about = "DirectWrite: 太さと斜体を変えて DC に選んだ書体の CreateFontFaceFromHdc (`guest/dwhdcb.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpng"
+about = "IWICBitmapEncoder の PNG のゲスト (`guest/wicencpng.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpngsrc"
+about = "IWICBitmapFrameEncode::WriteSource の PNG のゲスト (`guest/wicencpngsrc.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "wicencpngbig"
+about = "IWICBitmapEncoder の PNG の大きい絵のゲスト (`guest/wicencpngbig.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "dwgca"
+about = "DirectWrite: IDWriteFontFace1 の GDI に合わせた送り幅と書体の寸法 (`guest/dwgca.c`)。"
 golden = true
 exit = 42
 codepage = 1252

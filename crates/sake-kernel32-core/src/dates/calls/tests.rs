@@ -117,3 +117,30 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    /// 名前が NULL の `GetDateFormatEx`・`GetTimeFormatEx` は、既定の地域の W 版と同じ答え。空の名前の暦は受け取らない。
+    #[test]
+    fn a_null_name_is_the_default_locale(year in 1601_u16..3000, month in 1_u16..13, day in 1_u16..29, japanese in any::<bool>()) {
+        let page = if japanese { CodePage::Japanese } else { CodePage::Western };
+        let answers = |named_form: bool, time: bool| {
+            let mut world = World::new(page);
+            world.moment([year, month, 0, day, 1, 2, 3, 0]);
+            let (locale, flags, when, format, out, size) = args(0, 0, 0, 64);
+            let answer = match (named_form, time) {
+                (true, false) => named::get_date_format_ex(&mut world, (Va::new(0), flags, when, format, out, size, Va::new(0))),
+                (true, true) => named::get_time_format_ex(&mut world, (Va::new(0), flags, when, format, out, size)),
+                (false, false) => get_date_format_w(&mut world, (locale, flags, when, format, out, size)),
+                (false, true) => get_time_format_w(&mut world, (locale, flags, when, format, out, size)),
+            };
+            (answer.unwrap(), world.memory.byte(OUT))
+        };
+        for time in [false, true] {
+            prop_assert_eq!(answers(true, time), answers(false, time));
+        }
+        let mut world = World::new(page);
+        world.memory.put(FORMAT, &[0, 0]);
+        let calendar = (Va::new(0), Flags(0), Va::new(WHEN), Va::new(0), Va::new(OUT), DataLength(64), Va::new(FORMAT));
+        prop_assert_eq!(named::get_date_format_ex(&mut world, calendar).unwrap(), Answer::fail(WinError::INVALID_PARAMETER, 0));
+    }
+}
