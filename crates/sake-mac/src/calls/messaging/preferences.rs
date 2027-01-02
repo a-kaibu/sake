@@ -133,7 +133,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             // (中身を持たないのは文字列。ほかは `units` が拒む)
             None => {
                 self.units(messaging, at)?;
-                Ok(at)
+                self.fixed(messaging, at)
             }
         }
     }

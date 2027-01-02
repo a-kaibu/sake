@@ -212,6 +212,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         if let Some(old) = found {
             messaging.values.dropped.push_back(old);
         } else {
+            // (鍵は写しを持つ)
+            let key = self.fixed(messaging, key)?;
             messaging.objects.retain(key);
             entries(messaging, at)?.push(Entry { key, units, value });
         }
