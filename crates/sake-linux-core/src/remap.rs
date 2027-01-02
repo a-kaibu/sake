@@ -19,11 +19,36 @@ const ASYNCHRONOUS: u32 = 1;
 pub const INVALIDATE: u32 = 2;
 const SYNCHRONOUS: u32 = 4;
 
+/// `madvise` が範囲に付ける指定。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hinted {
+    /// 読み方の指定を外す (`MADV_NORMAL`)。
+    Normal,
+    /// `MADV_RANDOM`。
+    Random,
+    /// `MADV_SEQUENTIAL`。
+    Sequential,
+    /// `MADV_MERGEABLE`。
+    Mergeable,
+    /// `MADV_UNMERGEABLE`。
+    Unmergeable,
+    /// `MADV_HUGEPAGE`。
+    HugeWanted,
+    /// `MADV_NOHUGEPAGE`。
+    HugeUnwanted,
+    /// `MADV_DONTDUMP`。
+    Undumped,
+    /// `MADV_DODUMP`。
+    Dumped,
+}
+
 /// madvise の番号がメモリにすること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Advice {
-    /// 使い方の予告。ゲストから見えるものは変わらない。
+    /// 使い方の予告。ゲストから見える内容は変わらない。
     Hint,
+    /// `/proc/<番号>/smaps` の `VmFlags` に出る指定。
+    Mark(Hinted),
     /// 内容を捨てる (`MADV_DONTNEED`)。
     Discard,
     /// 足りなくなったら捨ててよい (`MADV_FREE`)。無名の自分だけの所に限る。
@@ -42,7 +67,16 @@ pub enum Advice {
 pub const fn advice(number: u32) -> Result<Advice, Errno> {
     match number {
         // (DOFORK と KEEPONFORK は、sake が指定を受けないので、いつも効いている)
-        0..=3 | 11..=17 | 19..=21 => Ok(Advice::Hint),
+        0 => Ok(Advice::Mark(Hinted::Normal)),
+        1 => Ok(Advice::Mark(Hinted::Random)),
+        2 => Ok(Advice::Mark(Hinted::Sequential)),
+        12 => Ok(Advice::Mark(Hinted::Mergeable)),
+        13 => Ok(Advice::Mark(Hinted::Unmergeable)),
+        14 => Ok(Advice::Mark(Hinted::HugeWanted)),
+        15 => Ok(Advice::Mark(Hinted::HugeUnwanted)),
+        16 => Ok(Advice::Mark(Hinted::Undumped)),
+        17 => Ok(Advice::Mark(Hinted::Dumped)),
+        3 | 11 | 19..=21 => Ok(Advice::Hint),
         4 | 24 => Ok(Advice::Discard),
         8 => Ok(Advice::Lazy),
         100 | 101 => Ok(Advice::Privileged),
