@@ -202,6 +202,8 @@ pub(super) struct Plan {
     pub(super) ip: bool,
     /// 制御語を変えるか (FLDCW)。
     pub(super) control: bool,
+    /// メモリへ書いた値の転送に使う fwd の局所変数を置くか (倍精度の形の F64・整数のストアがあるか)。
+    pub(super) fwd: bool,
 }
 
 /// ブロック `block` の x87 の見通し (`loops` は周を繰り返しうるか、`mmx` は MMX の命令を持つブロックか)。
@@ -209,7 +211,7 @@ pub(super) struct Plan {
 /// # 契約
 /// - 後: 作用を順に Track::apply で追った入口の形の前提・書く欄・周の終わりの状態・局所変数の数。スタックの誤りか遅延した C1 の FNSTSW で必ず抜ける命令の後は見ない。周を繰り返せるのは、loops で、必ず抜けず、終わりの off が 0 のとき @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
 pub(super) fn plan(block: &Block, loops: bool, mmx: bool, form: Form) -> Plan {
-    let mut plan = Plan { form, any: false, needs: Needs::default(), loopable: true, end: Track::START, values: 0, rcs: 0, status: false, ip: false, control: false };
+    let mut plan = Plan { form, any: false, needs: Needs::default(), loopable: true, end: Track::START, values: 0, rcs: 0, status: false, ip: false, control: false, fwd: false };
     // C1 が丸めた命令に遅延しているか (周の入口では状態の記憶の番号で、FNSTSW は番号を見て抜ける)。
     let mut lazy_c1 = false;
     for effect in &block.effects {
@@ -220,6 +222,8 @@ pub(super) fn plan(block: &Block, loops: bool, mmx: bool, form: Form) -> Plan {
         };
         let Unit::X87(lifted) = step.op else { continue };
         plan.any = true;
+        // 倍精度の形の F64・整数のストアは、書いた値を転送に使う fwd の局所変数に置く (必ず抜ける命令の後でも、置く分には害が無い)。
+        plan.fwd |= !form.extended() && matches!(lifted.get(), X87::Store { dst: Operand::Real(_, Real::F64) | Operand::Int(..), .. });
         if plan.end.dead {
             continue;
         }

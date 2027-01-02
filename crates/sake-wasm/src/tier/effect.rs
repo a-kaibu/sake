@@ -55,14 +55,22 @@ impl Tier<'_> {
                 crate::fast::close(&mut self.code);
                 self.yielded(k);
             }
-            // 受け渡しの領域へ写す (欄の読み出しがすぐ後に続く: Block::well_formed)。
+            // 受け渡しの領域へ写す (欄の読み出しがすぐ後に続く: Block::well_formed)。直前に 8 バイト書いた番地と
+            // 同じなら、書いた値 (書き込みが成功した道ではメモリの内容そのもの) を写すだけにする: 書き込める頁は
+            // 読めるので読み出しは失敗せず、間に他の書き込みが無ければ内容は変わらない。
             Effect::LoadWide { addr, span } => {
-                self.open_fast(crate::fast::Access::LoadWide(span), addr);
-                self.op(Instruction::LocalGet(local(self.block, addr)));
-                self.konst(span.bytes());
-                self.op(Instruction::Call(Import::Load.index()));
-                self.exit_if(before, step, Code::Fault);
-                crate::fast::close(&mut self.code);
+                if span == sake_ssa::ir::Span::Eight && self.forwarded == Some(addr) {
+                    self.konst(0);
+                    self.op(Instruction::LocalGet(self.x87.locals.fwd));
+                    self.op(Instruction::I64Store(crate::fast::at_scratch(0)));
+                } else {
+                    self.open_fast(crate::fast::Access::LoadWide(span), addr);
+                    self.op(Instruction::LocalGet(local(self.block, addr)));
+                    self.konst(span.bytes());
+                    self.op(Instruction::Call(Import::Load.index()));
+                    self.exit_if(before, step, Code::Fault);
+                    crate::fast::close(&mut self.code);
+                }
             }
             // 受け渡しの領域から (組で直に読む XMM の書き込みだけが使うなら何も作らない)。
             Effect::LoadLane { of: _, lane } => {
@@ -74,6 +82,8 @@ impl Tier<'_> {
                 self.yielded(k);
             }
             Effect::StoreWide { addr, chunk } => {
+                // 見える書き込みは SSA の転送が読み出しを除くので、x87 の書き込みの転送は忘れるだけ。
+                self.forwarded = None;
                 let span = chunk.span();
                 // 値が XMM の半分の欄の組なら、半分の局所変数から 8 バイトずつ書く ([`super::xmm::Plan::store_halves`])。
                 let halves = self.xmm.store_halves.get(usize::clamped(k)).copied().flatten();
@@ -126,6 +136,7 @@ impl Tier<'_> {
                 }
             }
             Effect::Store { addr, value, width } => {
+                self.forwarded = None;
                 let len = width.bytes();
                 self.open_fast(crate::fast::Access::Store(width, local(self.block, value)), addr);
                 self.konst(0);
