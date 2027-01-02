@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use sake::run::{CodePage, Screen};
 
-use crate::report::Weight;
+use sake_report::report::Weight;
 mod flags;
 use flags::Flags;
 
@@ -33,8 +33,7 @@ pub const DEFAULT_ROWS: usize = 30;
 pub const DEFAULT_PROFILE: &str = "sake.sakeprof";
 /// 枠の種類の印。
 pub const KINDS: [&str; 6] = ["段", "API", "kome", "ゲスト", "入口", "参照実行"];
-/// triage の一覧ごとの既定の行数。
-pub const DEFAULT_TRIAGE_ROWS: usize = 8;
+pub use sake_report::triage::DEFAULT_ROWS as DEFAULT_TRIAGE_ROWS;
 /// 一つの API ごとに引数を記録する既定の回数。
 pub const DEFAULT_ARGS_LIMIT: u32 = 16;
 

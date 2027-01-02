@@ -1,0 +1,22 @@
+[package]
+name = "sake-mirror"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "VN Mirror Archive の体験版の目録と取得"
+
+# 依存は architecture.toml の表だけ。
+[dependencies]
+sake-kernel32-core.workspace = true
+sake-num.workspace = true
+sake-text.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+sake-harness.workspace = true
+
+[lints]
+workspace = true

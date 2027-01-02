@@ -881,6 +881,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-mirror]
+about = "VN Mirror Archive の体験版の目録と、取得・検証・展開"
+dependencies = ["sake-kernel32-core", "sake-num", "sake-text", "sha2"]
+unsafe = false
+host_io = ["src/fetch.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-mpeg1]
 about = "MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算"
 dependencies = ["sake-num", "flux-rs", "sake-save"]
@@ -1060,10 +1070,10 @@ thread_locals = []
 process_globals = []
 
 [component.sake-prof]
-about = "プロファイラー (`sake prof` のコマンド): 計測した実行と再生、記録の表・畳んだ連なり・フレームグラフ・レポート・要約・比較、体験版の取得。確保を数える大域のアロケータを持つ"
-dependencies = ["sake-drive", "sake-trace", "sake", "sake-host-native", "sake-jit", "sake-meter", "sake-num", "sake-wasm", "sake-wasmi", "sha2", "sake-windows"]
+about = "プロファイラー (`sake prof` のコマンド): 計測した実行と再生。記録の読み方は sake-report、体験版の取得は sake-mirror。確保を数える大域のアロケータを持つ"
+dependencies = ["sake-drive", "sake-trace", "sake", "sake-host-native", "sake-jit", "sake-meter", "sake-mirror", "sake-report", "sake-num", "sake-wasm", "sake-wasmi", "sake-windows"]
 unsafe = true
-host_io = ["src/alloc.rs", "src/args.rs", "src/command.rs", "src/fetch.rs"]
+host_io = ["src/alloc.rs", "src/args.rs", "src/command.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
@@ -1130,6 +1140,16 @@ process_globals = []
 about = "レジストリの木と、advapi32 の Reg の関数の処理。実行の文脈を知らない"
 dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-winapi"]
 optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-report]
+about = "計測の記録の読み方: 枠の名前ごとの表・畳んだ連なり・比較・フレームグラフ・HTML のレポート・要約"
+dependencies = ["sake-meter", "sake-num"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1331,7 +1351,7 @@ process_globals = []
 
 [component.sake-trials]
 about = "実ゲームの体験版で sake を確かめる開発の道具: 数の継続ベンチ、実行器どうしの比較、題名の画面に着くか、Windows の画面の記録、置き場との出し入れ"
-dependencies = ["ruzstd", "sake-guestbuild", "sake-raster", "serde_json", "sha2", "tar"]
+dependencies = ["ruzstd", "sake-guestbuild", "sake-meter", "sake-mirror", "sake-raster", "sake-report", "serde_json", "sha2", "tar"]
 unsafe = false
 host_io = ["src/main.rs", "src/record.rs", "src/record/player.rs", "src/runs.rs", "src/runs/library.rs", "src/runs/scenes.rs", "src/store.rs"]
 io_paths = []

@@ -22,12 +22,12 @@ use sake_meter::capture::Capture;
 use sake_meter::profile::Profile;
 use sake_meter::recorder::Recorder;
 use crate::alloc::Counting;
-use crate::fetch;
+use sake_mirror::fetch;
 use crate::cli::{Command, DEFAULT_TRIAGE_ROWS, Device, Engine, HELP, HostClock, Measure, parse};
-use crate::triage::triage;
-use crate::mirror::{Archive, find, line};
-use crate::report::{diff, folded, top};
-use crate::summary::{diff_measures, summary};
+use sake_report::triage::triage;
+use sake_mirror::{Archive, find, line};
+use sake_report::report::{diff, folded, top};
+use sake_report::summary::{diff_measures, summary};
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits, Translator};
 use sake_wasmi::Wasmi;
@@ -225,13 +225,13 @@ fn execute(command: Command) -> Result<u8, String> {
         }
         Command::Flame { profile, out, title } => {
             let title = title.unwrap_or_else(|| file_name(&profile));
-            write(&out, crate::flame::html(&read_profile(&profile)?, &title))?;
+            write(&out, sake_report::flame::html(&read_profile(&profile)?, &title))?;
             eprintln!("sake prof: フレームグラフを {} に書いた", out.display());
             Ok(0)
         }
         Command::Report { profile, out, title } => {
             let title = title.unwrap_or_else(|| file_name(&profile));
-            write(&out, crate::page::html(&read_profile(&profile)?, &title))?;
+            write(&out, sake_report::page::html(&read_profile(&profile)?, &title))?;
             eprintln!("sake prof: レポートを {} に書いた", out.display());
             Ok(0)
         }

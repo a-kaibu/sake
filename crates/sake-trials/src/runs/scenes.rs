@@ -1,6 +1,7 @@
 //! 題名の画面までの台本の実行と、段ごとの比べ方。
 
 use super::*;
+use sake_mirror::fetch;
 
 /// 体験版の場面。
 enum Scene {
@@ -88,14 +89,16 @@ pub fn store(trials: &[Trial]) -> Result<bool, String> {
             println!("ok        {} は置き場にある", trial.sha);
             continue;
         }
-        let fetched = output(Command::new(SAKE).args(["prof", "fetch", &trial.sha, "--cache", "target/mirror"]))?;
-        let fetched = String::from_utf8(fetched).map_err(|_| "展開した所の名前が UTF-8 でない")?;
-        // 一行目が展開したディレクトリ。続く行は実行ファイルの一覧。
-        let dir = Path::new(fetched.lines().next().ok_or("展開した所が分からない")?);
+        let cache = Path::new("target/mirror");
+        let entries = fetch::entries(cache, false)?;
+        let [entry] = sake_mirror::find(&entries, &trial.sha)[..] else {
+            return Err(format!("{}: 目録で一つに絞れない", trial.sha));
+        };
+        let dir = fetch::extract(cache, entry, &fetch::download(cache, entry)?)?;
         if !dir.join(&trial.exe).is_file() {
             return Err(format!("{}: 実行ファイル {} が {} に無い", trial.sha, trial.exe, dir.display()));
         }
-        let layer = store.push(&trial.sha, dir, scratch)?;
+        let layer = store.push(&trial.sha, &dir, scratch)?;
         println!("{} を置いた ({layer})", trial.sha);
         if trial.layer.as_ref() != Some(&layer) {
             pushed.push_str(&format!("{}\t{layer}\n", trial.sha));

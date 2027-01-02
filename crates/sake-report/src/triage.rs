@@ -237,6 +237,9 @@ fn experience(profile: &Profile) -> Json {
     ])
 }
 
+/// `sake prof triage` が行の数を指定されないときに並べる数。
+pub const DEFAULT_ROWS: usize = 8;
+
 /// 記録 `profile` の triage の JSON (`rows` は一覧ごとの上限)。
 ///
 /// # 契約

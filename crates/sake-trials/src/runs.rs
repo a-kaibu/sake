@@ -17,6 +17,8 @@ use sake_trials::table::{self, Trial};
 
 use sake_guestbuild::fonts::{FOLDER, MACHINE_FONTS};
 use sake_guestbuild::tool::{at, fresh, output, read, remove, tell, walk, write};
+use sake_meter::profile::Profile;
+use sake_report::{summary, triage};
 use sha2::{Digest as _, Sha256};
 use crate::store::Store;
 use crate::{BENCH, SCENES, TRIALS, baseline};
@@ -25,6 +27,8 @@ use library::{Fonts, Library};
 pub use library::install;
 mod scenes;
 pub use scenes::{stages, store};
+mod played;
+use played::{Engine, Run};
 
 /// 展開した体験版 (`<sha>/` と、取った層のダイジェスト `<sha>.layer`)。
 const GAMES: &str = "target/trials";
@@ -32,8 +36,8 @@ const GAMES: &str = "target/trials";
 const COPIES: &str = "target/trials-run";
 /// 記録と報告。
 const OUTPUTS: &str = "target/trials-out";
-const SAKE: &str = "target/release/sake";
 const WASM: &str = "target/wasm32-unknown-unknown/release/sake_node.wasm";
+const PROF: &str = "node/prof.mjs";
 /// 題名の画面に着くまでの実時間の上限 (秒)。題名の画面までは数十億命令ある。
 const STAGE_SECONDS: u32 = 600;
 const STAGES: &str = "docs/trial-stages.tsv";
@@ -61,25 +65,15 @@ fn each<T: Send>(trials: &[&Trial], work: impl Fn(&Trial) -> Result<T, String> +
     done.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner).into_values().collect()
 }
 
-/// 体験版の実行ファイル `exe` を、そのディレクトリで動かす `sake prof` のコマンド。
-fn sake(command: &str, exe: &Path, fonts: &Fonts) -> Result<Command, String> {
-    let mut sake = Command::new(absolute(SAKE)?);
-    sake.args(["prof", command]).arg(exe).arg("--fonts").arg(&fonts.0);
-    if let Some(dir) = exe.parent() {
-        sake.current_dir(dir);
-    }
-    Ok(sake)
-}
-
-/// 仮想の時計で動かす `sake prof run`。体験版へ届ける入力の台本 (docs/trial-input) があれば渡す。
-fn sake_run(trial: &Trial, exe: &Path, fonts: &Fonts, steps: u64) -> Result<Command, String> {
-    let mut sake = sake("run", exe, fonts)?;
-    sake.args(["--virtual-clock", "--codepage", &trial.codepage, "--screen", &trial.screen, "--steps", &steps.to_string()]);
+/// 体験版の実行ファイル `exe` を、そのディレクトリを C:\\ にして `run` の仕方で Node で動かし、計測の記録を `profile` に書くコマンド。
+fn played(trial: &Trial, run: Run<'_>, exe: &Path, fonts: &Fonts, profile: &Path) -> Result<Command, String> {
+    let dir = exe.parent().ok_or_else(|| format!("{} の置き場が無い", exe.display()))?;
     let input = Path::new("docs/trial-input").join(format!("{}.txt", trial.sha));
-    if input.is_file() {
-        sake.arg("--input").arg(absolute(input)?);
-    }
-    Ok(sake)
+    let input = if input.is_file() { Some(absolute(input)?) } else { None };
+    let mut node = Command::new("node");
+    node.arg(absolute(PROF)?).arg(absolute(WASM)?).arg(exe).arg(dir).arg("-o").arg(profile).arg("--fonts").arg(&fonts.0);
+    node.args(played::words(trial, run, input.as_deref())).current_dir(dir);
+    Ok(node)
 }
 
 /// `command` を、出力を `log` に書かせて動かす。終わればその成否。体験版は途中で扱わない使い方に当たって止まることがあり、それも測りのうち。
@@ -89,12 +83,14 @@ fn logged(command: &mut Command, log: &Path) -> Result<std::process::ExitStatus,
     command.stdin(Stdio::null()).stdout(file).stderr(other).status().map_err(|error| format!("{} を起こせない: {error}", command.get_program().display()))
 }
 
-/// `sake prof <command> <record>` の出力を `out` に置き、返す。
-fn told(command: &str, record: &Path, out: &Path) -> Result<String, String> {
-    let bytes = output(Command::new(SAKE).args(["prof", command]).arg(record))?;
-    let text = String::from_utf8(bytes).map_err(|_| format!("sake prof {command} の出力が UTF-8 でない"))?;
-    write(out, &text)?;
-    Ok(text)
+/// 計測の記録 `record` を読み、AI 向けの要約を `triage` に、機械で読む要約を `summary` に置いて、後者を返す。
+fn summarize(record: &Path, triage_out: &Path, summary_out: &Path) -> Result<String, String> {
+    let text = fs::read_to_string(record).map_err(at(record))?;
+    let profile = Profile::read(&text).map_err(|error| format!("{}: {error}", record.display()))?;
+    write(triage_out, &triage::triage(&profile, triage::DEFAULT_ROWS))?;
+    let told = summary::summary(&profile);
+    write(summary_out, &told)?;
+    Ok(told)
 }
 
 /// 出力の置き場を用意する。
@@ -112,10 +108,10 @@ pub fn bench(trials: &[&Trial], update: bool) -> Result<bool, String> {
         let file = |kind: &str| out.join(format!("{}.{kind}", trial.sha));
         let started = Instant::now();
         let record = file("sakeprof");
-        logged(sake_run(trial, &exe, &fonts, trial.steps.get())?.args(["--engine", "optimizing", "--every", "1000000", "-o"]).arg(&record), &file("log"))?;
+        remove_file(&record)?;
+        logged(&mut played(trial, Run::Measured, &exe, &fonts, &record)?, &file("log"))?;
         let seconds = started.elapsed().as_secs();
-        told("triage", &record, &file("triage.json"))?;
-        Ok((Numbers::of_summary(&told("summary", &record, &file("summary"))?), seconds))
+        Ok((Numbers::of_summary(&summarize(&record, &file("triage.json"), &file("summary"))?), seconds))
     })?;
     let (mut fine, mut rows) = (true, String::new());
     for (trial, (numbers, seconds)) in trials.iter().zip(measured) {
@@ -148,15 +144,16 @@ pub fn cross(trials: &[&Trial], part: NonZeroU64) -> Result<bool, String> {
         let trace = file("trace");
         remove_file(&trace)?;
         let exe = library.copy(trial, "record")?;
-        logged(sake_run(trial, &exe, &fonts, head)?.args(["--engine", "reference", "--no-guest", "-o"]).arg(file("reference.sakeprof")).arg("--record").arg(&trace), &file("reference.log"))?;
+        logged(&mut played(trial, Run::Recorded { steps: head, trace: &trace }, &exe, &fonts, &file("reference.sakeprof"))?, &file("reference.log"))?;
         let mut same = true;
-        for engine in ["baseline", "optimizing"] {
-            let (exe, log) = (library.copy(trial, engine)?, file(&format!("{engine}.cross.log")));
-            let replayed = logged(sake("replay", &exe, &fonts)?.arg(&trace).args(["--engine", engine, "--no-guest", "--cross", "-o"]).arg(file(&format!("{engine}.sakeprof"))), &log)?;
-            if replayed.success() {
-                println!("ok        {} {engine} は参照実行器と同じ (頭 {head} 命令)", trial.sha);
+        for engine in Engine::TRANSLATED {
+            let name = engine.name();
+            let (exe, log) = (library.copy(trial, name)?, file(&format!("{name}.cross.log")));
+            let matched = logged(&mut played(trial, Run::Replayed { engine, trace: &trace }, &exe, &fonts, &file(&format!("{name}.sakeprof")))?, &log)?;
+            if matched.success() {
+                println!("ok        {} {name} は参照実行器と同じ (頭 {head} 命令)", trial.sha);
             } else {
-                eprintln!("FAIL      {} {engine} が参照実行器と違う ({})", trial.sha, log.display());
+                eprintln!("FAIL      {} {name} が参照実行器と違う ({})", trial.sha, log.display());
                 same = false;
             }
         }

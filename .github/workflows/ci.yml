@@ -432,7 +432,7 @@ jobs:
           key: ${{ steps.bench-cache.outputs.cache-primary-key }}
 
   trials:
-    # sake (release) を一度だけ作り、Windows の記録 (kikizake) との照合と体験版の両方に使う。
+    # Windows の記録 (kikizake) との照合と体験版の両方に使う。
     # 実ゲームの体験版 (docs/trials.tsv) の継続ベンチ (仮想の時計で動かした数を docs/trial-bench と照らす) と
     # プロファイル (成果物 trials)、参照実行器と翻訳した実行 (baseline・最適化) の結果が同じこと。体験版は
     # GitHub Packages からだけ取る (crates/sake-trials)。PR は、基準か台本を変えた体験版だけを動かし、照合は固定した版か照らし方を変えたときだけ
@@ -450,7 +450,7 @@ jobs:
       contents: read
       packages: read
     env:
-      # crate の中の LTO をしない (crate sake の型の検査を並べるのと合わせて、手元の一からのビルドが 146 秒から 124 秒)。照らす数はどちらでも同じ。
+      # crate の中の LTO をしない (ビルドが速くなり、照らす数はどちらでも同じ)。
       CARGO_PROFILE_RELEASE_LTO: "off"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -478,9 +478,9 @@ jobs:
         with:
           has: /usr/i686-w64-mingw32/include/windows.h
           packages: mingw-w64-i686-dev
-      # 照合は sake_node.wasm を Node で動かすので、この機械の sake は体験版を動かす run だけが作る。
+      # 照合と体験版は sake_node.wasm を Node で動かす。この機械で動くのは、記録を読んで数える sake-trials だけ。
       - if: needs.scope.outputs.ready == 'true' && (needs.scope.outputs.trials == 'true' || needs.scope.outputs.stages == 'true')
-        run: RUSTC_WRAPPER=sake-ci cargo build --release --locked -p sake-cli -p sake-trials
+        run: RUSTC_WRAPPER=sake-ci cargo build --release --locked -p sake-trials
       - if: needs.scope.outputs.kikizake == 'true'
         run: rustup target add wasm32-unknown-unknown
       - name: 機械のフォント
@@ -490,6 +490,10 @@ jobs:
         env:
           SUITES: ${{ needs.scope.outputs.kikizake-suites }}
         run: sake-ci kikizake target/kikizake-src $SUITES
+      # 体験版は Node (V8) で動かす (継続ベンチ・実行器の比較・題名の画面)。
+      - name: 体験版を動かす wasm
+        if: "!cancelled() && needs.scope.outputs.ready == 'true' && (needs.scope.outputs.chosen-trials != '' || needs.scope.outputs.chosen-stages != '')"
+        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked -p sake-node --target wasm32-unknown-unknown
       - name: 継続ベンチ
         if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-trials != ''"
         env:
@@ -504,9 +508,6 @@ jobs:
           CHOSEN: ${{ needs.scope.outputs.chosen-trials }}
           HEAD: ${{ (github.event_name == 'pull_request' || github.event_name == 'push' || github.event.schedule == '7 * * * *') && 4 || 1 }}
         run: read -ra chosen <<< "$CHOSEN" && target/release/sake-trials cross --head "$HEAD" "${chosen[@]}"
-      - name: 題名の画面を動かす sake
-        if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-stages != ''"
-        run: rustup target add wasm32-unknown-unknown && cargo build --release --locked -p sake-node --target wasm32-unknown-unknown
       - name: 題名の画面
         # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
         if: "!cancelled() && needs.scope.outputs.ready == 'true' && needs.scope.outputs.chosen-stages != ''"

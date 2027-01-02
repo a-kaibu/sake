@@ -2840,6 +2840,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-mirror"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "sake-harness",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-text",
+ "sha2",
+]
+
+[[package]]
 name = "sake-mpeg1"
 version = "0.1.0"
 dependencies = [
@@ -3100,20 +3112,18 @@ dependencies = [
 name = "sake-prof"
 version = "0.1.0"
 dependencies = [
- "proptest",
  "sake",
  "sake-drive",
- "sake-harness",
  "sake-host-native",
  "sake-jit",
  "sake-meter",
+ "sake-mirror",
  "sake-num",
- "sake-testkit",
+ "sake-report",
  "sake-trace",
  "sake-wasm",
  "sake-wasmi",
  "sake-windows",
- "sha2",
 ]
 
 [[package]]
@@ -3208,6 +3218,15 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-winapi",
+]
+
+[[package]]
+name = "sake-report"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "sake-meter",
+ "sake-num",
 ]
 
 [[package]]
@@ -3474,7 +3493,10 @@ dependencies = [
  "ruzstd",
  "sake-guestbuild",
  "sake-harness",
+ "sake-meter",
+ "sake-mirror",
  "sake-raster",
+ "sake-report",
  "serde_json",
  "sha2",
  "tar",
