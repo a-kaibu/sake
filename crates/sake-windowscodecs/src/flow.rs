@@ -133,6 +133,12 @@ pub(super) fn loosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, ta
             }
             Ok(None)
         }
+        Some(Flow::Out(_)) => {
+            if let Some(file) = ctx.dll_mut().outputs.remove(&number) {
+                needs::release_output(ctx, file);
+            }
+            Ok(None)
+        }
         Some(Flow::New | Flow::Memory { .. }) | None => Ok(None),
     }
 }
@@ -169,5 +175,19 @@ pub(super) fn extent(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: T
             let held = ctx.dll().held.get(&number).ok_or(state("流れのファイルの中身が無い"))?;
             Ok((u64::try_from(held.bytes.len()).map_err(|_| Refusal::ValueOverflow)?, Some(held.key)))
         }
+        Flow::Out(_) => {
+            let file = output(ctx.dll(), number)?;
+            let core = ctx.core();
+            Ok((core.files.length(file).ok_or(state("書き出すファイルの長さが無い"))?, Some(file)))
+        }
     }
+}
+
+/// 書くだけのファイルの流れ `number` のファイル。
+///
+/// # 契約
+/// - 拒む: 表に無ければ `End` (内部の不変条件の違反)
+/// - 後: 開いたファイル @test(sake::guests wicfilew::the_default_host_matches_windows)
+pub(super) fn output(dll: &Windowscodecs, number: u32) -> Result<FileKey, End> {
+    dll.outputs.get(&number).copied().ok_or(state("書き出す流れのファイルが無い"))
 }
