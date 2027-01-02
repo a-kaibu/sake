@@ -1,18 +1,21 @@
 //! 行列の合成と、移動・拡大・傾き・回転・逆。
 
+use sake_vector::real::Single;
+
 use super::*;
 
-impl Matrix {
+impl<SingleNumber: Single> Matrix<SingleNumber> {
     /// 入れ物の外の変換 `base` (移動は画素) の中で、長さ 1 が `dots` 画素の単位のワールド変換 `self` が効く行列
     /// (移動はその単位)。外が恒等ならそのまま。
     ///
     /// # 契約
     /// - 後: `self` の後に、移動を `dots` で割った `base` を掛けた行列 @proptest(sake_gdiplus_rules::matrix::tests::opening_twice_composes_in_pixels)
     #[must_use]
-    pub fn under(&self, base: &Matrix, dots: Real) -> Matrix {
+    pub fn under(&self, base: &Matrix<SingleNumber>, dots: Real) -> Matrix<SingleNumber> {
         if base.is_identity() {
             return *self;
         }
+        let dots = SingleNumber::of(dots);
         self.then(&Matrix { dx: base.dx / dots, dy: base.dy / dots, ..*base })
     }
 
@@ -22,10 +25,13 @@ impl Matrix {
     /// # 契約
     /// - 後: 移動を `dots` 倍した `self` の後に `base` を掛けた行列 @proptest(sake_gdiplus_rules::matrix::tests::opening_twice_composes_in_pixels)
     #[must_use]
-    pub fn contained(&self, base: &Matrix, dots: Real) -> Matrix {
+    pub fn contained(&self, base: &Matrix<SingleNumber>, dots: Real) -> Matrix<SingleNumber> {
+        let dots = SingleNumber::of(dots);
         Matrix { dx: self.dx * dots, dy: self.dy * dots, ..*self }.then(base)
     }
+}
 
+impl Matrix {
     /// 長方形 `src` (一単位が `src_dots` 画素) を長方形 `dst` へ移す行列。`src` の幅か高さが 0 なら恒等、
     /// `dst` の幅か高さが 0 なら潰れるので `None`。長方形は (x, y, 幅, 高さ)。
     ///
