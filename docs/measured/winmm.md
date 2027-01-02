@@ -238,3 +238,11 @@
 - 名前の後ろのバイトは Windows では毎回違う (sake は 0)。
 - sake は音を合成せず、送られたメッセージを流れごとにホストへ渡す (`Sound::Midi`)。合成はホストの仕事で、音色は合成器の音源によるので
   Windows の合成器と同じにはならない。
+
+## 録音の関数 (waveIn・midiIn)、録音の装置の無い機械 (guest/recording.golden)
+
+- waveInGetNumDevs と midiInGetNumDevs は 0。
+- GetDevCaps は大きさ 0 なら (入れ物が NULL でも) 成功し、次に NULL を MMSYSERR_INVALPARAM にする。waveIn の WAVE_MAPPER だけは能力 ("Microsoft Sound Mapper") を答え、A 版は 96 バイトまで、W 版は 80 バイトまでを写す。他の番号と midiIn はどれも MMSYSERR_BADDEVICEID。能力の名前の後ろと wReserved1 は Windows の作業域の残りで毎回違う (sake は 0)。
+- waveInOpen は、無い窓、受けない指定 (0x7E00)、NULL の出力先 (問い合わせでないとき) か NULL の形式、WAVE_MAPPER と WAVE_MAPPED の順に拒み、残りは MMSYSERR_BADDEVICEID。midiInOpen は NULL の出力先、受けない指定、無い窓の順。
+- ヘッダの関数は、NULL か小さい大きさ (waveIn は 32、midiIn は 28 未満) と、受けない dwFlags (waveIn は 0x1F の外、midiIn は 0x2F の外) を、ハンドルより先に MMSYSERR_INVALPARAM にする。準備していないヘッダの PrepareHeader は、失敗しても dwFlags を 0 にする。列にある印は waveIn が 0x10、midiIn が 0x04。
+- 閉じる・始める・止める・戻す関数は MMSYSERR_INVALHANDLE、waveInMessage と midiInMessage は MMSYSERR_BADDEVICEID。

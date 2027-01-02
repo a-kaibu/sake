@@ -43,6 +43,7 @@ IMPORT MMRESULT WINAPI midiInAddBuffer(HIN handle, HEADER *header, UINT size);
 IMPORT MMRESULT WINAPI midiInStart(HIN handle);
 IMPORT MMRESULT WINAPI midiInStop(HIN handle);
 IMPORT MMRESULT WINAPI midiInReset(HIN handle);
+IMPORT MMRESULT WINAPI midiInGetID(HIN handle, UINT *device);
 IMPORT DWORD WINAPI midiInMessage(HIN handle, UINT message, DWORD_PTR first, DWORD_PTR second);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD error);
@@ -359,6 +360,47 @@ static void handles(void) {
     }
 }
 
+static void opened(const char *label, DWORD result_unused, HIN handle) {
+    (void)result_unused;
+    line(label, (DWORD)(DWORD_PTR)handle);
+}
+
+#define OPEN(label, call)                                                                                          \
+    do {                                                                                                             \
+        handle = (HIN)(DWORD_PTR)0x55;                                                                              \
+        CALL(label, call);                                                                                           \
+        opened("    handle", 0, handle);                                                                             \
+    } while (0)
+
+static void order(void) {
+    static const DWORD ids[] = {0, 0xFFFFFFFFu};
+    HIN handle;
+    UINT id = 9;
+    DWORD i, bit;
+    for (i = 0; i < 2; i++) {
+        line("order.id", ids[i]);
+        OPEN("  wave.flags.200", waveInOpen(&handle, ids[i], &format, 0, 0, 0x200u));
+        OPEN("  wave.window.flags", waveInOpen(&handle, ids[i], &format, 0x7777, 0, CALLBACK_WINDOW | 0x200u));
+        OPEN("  wave.flags.null-format", waveInOpen(&handle, ids[i], NULL, 0, 0, 0x200u));
+        OPEN("  wave.mapped.null-format", waveInOpen(&handle, ids[i], NULL, 0, 0, 4));
+        OPEN("  wave.null-format", waveInOpen(&handle, ids[i], NULL, 0, 0, 0));
+        OPEN("  midi.flags.200", midiInOpen(&handle, ids[i], 0, 0, 0x200u));
+        OPEN("  midi.window.flags", midiInOpen(&handle, ids[i], 0x7777, 0, CALLBACK_WINDOW | 0x200u));
+        OPEN("  midi.window", midiInOpen(&handle, ids[i], 0x7777, 0, CALLBACK_WINDOW));
+    }
+    for (bit = 0; bit < 32; bit++) {
+        if (bit >= 16 && bit <= 18) {
+            continue;
+        }
+        line("bit", bit);
+        OPEN("  wave", waveInOpen(&handle, 0, &format, 0, 0, 1u << bit));
+        OPEN("  midi", midiInOpen(&handle, 0, 0, 0, 1u << bit));
+    }
+    CALL("midi.id", midiInGetID((HIN)(DWORD_PTR)0x1234, &id));
+    CALL("midi.id.null", midiInGetID((HIN)(DWORD_PTR)0x1234, NULL));
+    line("  id", id);
+}
+
 void entry(void) {
     out = GetStdHandle((DWORD)-11);
     CALL("wave.count", waveInGetNumDevs());
@@ -371,5 +413,6 @@ void entry(void) {
     variants();
     bits();
     matrix();
+    order();
     ExitProcess(42);
 }

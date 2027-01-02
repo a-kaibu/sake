@@ -106,4 +106,5 @@ midiInAddBuffer@12
 midiInStart@4
 midiInStop@4
 midiInReset@4
+midiInGetID@8
 midiInMessage@16
