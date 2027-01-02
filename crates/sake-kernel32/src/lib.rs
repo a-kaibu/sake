@@ -34,6 +34,7 @@ pub mod manifest;
 pub mod mapping;
 pub mod marks;
 pub mod memcounters;
+pub mod moving;
 pub mod mutex;
 pub mod named_pipes;
 pub mod names;
