@@ -1,134 +1,22 @@
 //! `PlaySound` の処理: 何を順に確かめ、どの音を鳴らすか (guest/playsound.golden)。読むこと・登録を引くこと・鳴らすことは頼む。
 
-use kome::ObjectId;
-use sake_host::HostPath;
-use sake_save::Save;
+use core::marker::PhantomData;
+
 use sake_winapi::args::{Flags as Bits, Hinstance};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
-use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+use sake_winapi::portable::PortableArgs;
+use sake_winapi::step::{Answer, Halt, Operation, Step};
 use sake_winfiles::whole::{ReadWhole, Unread, Writers};
 
 use super::flags::{Flags, Source, alias_of};
 use crate::wave::clip::Clip;
 
+mod asks;
 #[cfg(test)]
 mod tests;
 
-/// 処理が外へ頼むこと。
-#[derive(Clone, Debug)]
-pub enum Wanting {
-    /// 鳴っている音を今まで進め、鳴っているかを答える。
-    Busy,
-    /// 番地の名前の文字列を読む。
-    Name {
-        /// 番地。
-        at: Va,
-        /// UTF-16 か。
-        wide: bool,
-    },
-    /// 番地の WAVE を読む。
-    Memory(Va),
-    /// モジュールの、名前の "WAVE" の資源を読む。
-    Resource {
-        /// モジュール (0 は実行ファイル)。
-        module: u32,
-        /// 名前か番号。
-        name: Va,
-        /// UTF-16 か。
-        wide: bool,
-    },
-    /// 登録の別名の音のファイルの名前を引く (`application` なら実行ファイルの登録を先に)。
-    Scheme {
-        /// 別名。
-        alias: String,
-        /// 実行ファイルの登録を先に引く。
-        application: bool,
-    },
-    /// ファイルの名前を、今のディレクトリから解く。
-    Resolve(String),
-    /// ファイル全体を読む。
-    Read(ReadWhole),
-    /// 鳴っている音を止める。
-    Stop,
-    /// 鳴っている音を止めて `clip` を鳴らす。`wait` なら鳴り終わるか止まるときに立つ資源を答える。
-    Play {
-        /// 音。
-        clip: Clip,
-        /// 繰り返すか。
-        looping: bool,
-        /// 呼んだ側が待つか。
-        wait: bool,
-    },
-    /// 資源が立つのを待つ。
-    Wait(ObjectId),
-}
-
-/// 頼みの答え。
-#[derive(Clone, Debug)]
-pub enum Told {
-    /// 鳴っているか。
-    Busy(bool),
-    /// 名前の文字列。
-    Name(String),
-    /// 解いた道筋。
-    Path(HostPath),
-    /// 読んだ中身。
-    Bytes(Result<Vec<u8>, Unread>),
-    /// 別名の音のファイルの名前 (登録が無ければ `None`、空なら音なし)。
-    Scheme(Option<String>),
-    /// 鳴らし始めた。待つなら、その資源。
-    Played(Option<ObjectId>),
-    /// 止めた、か待ちが解けた。
-    Done,
-}
-
-impl Ask for Wanting {
-    type Reply = Told;
-}
-
-/// 持ち越す呼び出し。
-#[derive(Clone, Copy, Debug, Save)]
-pub struct Call {
-    /// 指定。
-    flags: Flags,
-    /// 名前 (番地か番号)。
-    name: Va,
-    /// 資源のモジュール。
-    module: u32,
-}
-
-/// 鳴らす音を探している段。
-#[derive(Clone, Debug, Save)]
-pub enum Search {
-    /// 呼ばれた名前の音。
-    Named,
-    /// 既定の音。`missing` は名前の音が無かったか。
-    Default,
-}
-
-/// 続き。
-#[derive(Clone, Debug, Save)]
-pub enum Waiting {
-    /// 鳴っているかを聞いた後。
-    Busy(Call),
-    /// 名前を読んだ後。
-    Name(Call),
-    /// 別名を引いた後。`name` は呼ばれた名前。
-    Scheme(Call, Search, String),
-    /// 道筋を解いた後。
-    Resolved(Call, Search, String),
-    /// ファイルを読んだ後。
-    Read(Call, Search, String),
-    /// メモリか資源を読んだ後。
-    Held(Call),
-    /// 止めた後。
-    Stopped,
-    /// 鳴らし始めた後。
-    Played(Call),
-    /// 鳴り終わりを待った後。
-    Finished,
-}
+pub use asks::{Call, Search, Told, Waiting, Wanting};
 
 /// 成功の答え。待つ呼び出しは最後のエラーを 0 にする。
 const fn done(flags: Flags) -> Step<Wanting, Waiting> {
@@ -175,7 +63,7 @@ fn file(call: Call, search: Search, name: String) -> Step<Wanting, Waiting> {
 /// # 契約
 /// - 後: 最後の区切りより後に "." が無ければ付け足した名前 @test(a_name_without_extension_gets_wav)
 fn extended(name: &str) -> Option<String> {
-    let last = name.rsplit(['\\', '/']).next().unwrap_or(name);
+    let last = name.rsplit_once(['\\', '/']).map_or(name, |(_, last)| last);
     (!last.contains('.')).then(|| format!("{name}.wav"))
 }
 
@@ -280,41 +168,40 @@ pub type PlayArgs = (Va, Hinstance, Bits);
 /// `sndPlaySound` の引数の組。
 pub type SoundArgs = (Va, Bits);
 
-/// `PlaySoundA` (`WIDE` なら `PlaySoundW`) の `(名前, モジュール, 指定)`。
-///
-/// # 契約
-/// - 後: Windows 実機の記録の順に、知らない指定は何もせず FALSE、SND_NOSTOP は鳴っていれば FALSE、NULL の名前は止め、空の名前は何もせず、音を読めたら鳴らし、読めなければ既定の音か失敗 @test(a_missing_sound_falls_back) @test(sake::guests playsound::the_default_host_matches_windows)
-pub struct PlaySound<const WIDE: bool>;
+/// 呼び出しの名前・モジュール・指定を持つ引数の組。
+pub trait Spoken: PortableArgs {
+    /// 名前 (番地か番号)、資源のモジュール、指定。
+    fn parts(self) -> (Va, u32, u32);
+}
 
-impl<const WIDE: bool> Operation for PlaySound<WIDE> {
-    type Args = PlayArgs;
-    type State<'a> = ();
-    type Ask = Wanting;
-    type Next = Waiting;
-
-    fn start((): (), (name, module, bits): PlayArgs) -> Result<Step<Wanting, Waiting>, Halt> {
-        Ok(begin(name, module.0, bits.0))
-    }
-
-    fn resume((): (), next: Waiting, told: Told) -> Result<Step<Wanting, Waiting>, Halt> {
-        proceed::<WIDE>(next, told)
+impl Spoken for PlayArgs {
+    fn parts(self) -> (Va, u32, u32) {
+        (self.0, self.1.0, self.2.0)
     }
 }
 
-/// `sndPlaySoundA` (`WIDE` なら `sndPlaySoundW`) の `(名前, 指定)`: モジュールの無い `PlaySound`。
+impl Spoken for SoundArgs {
+    /// `sndPlaySound` はモジュールの無い `PlaySound`。
+    fn parts(self) -> (Va, u32, u32) {
+        (self.0, 0, self.1.0)
+    }
+}
+
+/// `PlaySoundA`・`sndPlaySoundA` (`WIDE` なら W 版)。
 ///
 /// # 契約
-/// - 後: [`PlaySound`] と同じ @test(sake::guests playsound::the_default_host_matches_windows)
-pub struct SndPlaySound<const WIDE: bool>;
+/// - 後: Windows 実機の記録の順に、知らない指定は何もせず FALSE、SND_NOSTOP は鳴っていれば FALSE、NULL の名前は止め、空の名前は何もせず、音を読めたら鳴らし、読めなければ既定の音か失敗 @test(a_missing_sound_falls_back) @test(sake::guests playsound::the_default_host_matches_windows)
+pub struct PlaySound<const WIDE: bool, A>(PhantomData<A>);
 
-impl<const WIDE: bool> Operation for SndPlaySound<WIDE> {
-    type Args = SoundArgs;
+impl<const WIDE: bool, A: Spoken> Operation for PlaySound<WIDE, A> {
+    type Args = A;
     type State<'a> = ();
     type Ask = Wanting;
     type Next = Waiting;
 
-    fn start((): (), (name, bits): SoundArgs) -> Result<Step<Wanting, Waiting>, Halt> {
-        Ok(begin(name, 0, bits.0))
+    fn start((): (), args: A) -> Result<Step<Wanting, Waiting>, Halt> {
+        let (name, module, bits) = args.parts();
+        Ok(begin(name, module, bits))
     }
 
     fn resume((): (), next: Waiting, told: Told) -> Result<Step<Wanting, Waiting>, Halt> {

@@ -5,13 +5,13 @@ use sake_winapi::args::{Flags as Bits, Hinstance};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Operation, Step};
 
-use super::{PlaySound, Told, Waiting, Wanting, extended};
+use super::{PlayArgs, PlaySound, Told, Waiting, Wanting, extended};
 use sake_host::HostPath;
 use sake_winfiles::whole::Unread;
 
 /// 名前 `found` の指定 `flags` の呼び出しを、何も鳴らず、どの登録も `scheme` で、どのファイルも読めないとして最後まで進める。
 fn run(flags: u32, name: &str, scheme: Option<&str>) -> Option<(Answer, u32)> {
-    let mut step = PlaySound::<false>::start((), (Va::new(4), Hinstance(0), Bits(flags))).ok()?;
+    let mut step = PlaySound::<false, PlayArgs>::start((), (Va::new(4), Hinstance(0), Bits(flags))).ok()?;
     let mut reads = 0;
     loop {
         let (ask, next): (Wanting, Waiting) = match step {
@@ -30,7 +30,7 @@ fn run(flags: u32, name: &str, scheme: Option<&str>) -> Option<(Answer, u32)> {
             Wanting::Stop | Wanting::Wait(_) => Told::Done,
             Wanting::Play { .. } => Told::Played(None),
         };
-        step = PlaySound::<false>::resume((), next, told).ok()?;
+        step = PlaySound::<false, PlayArgs>::resume((), next, told).ok()?;
     }
 }
 

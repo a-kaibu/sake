@@ -155,6 +155,13 @@ mod tests {
         }
     }
 
+    proptest! {
+        #[test]
+        fn a_number_names_one_alias(id: u32) {
+            prop_assert!(alias_of(id).is_none_or(|alias| alias.starts_with("System") && id & 0xFFFF == id));
+        }
+    }
+
     #[test]
     fn the_system_aliases_have_numbers() {
         assert_eq!(alias_of(0x2A53), Some("SystemAsterisk"));

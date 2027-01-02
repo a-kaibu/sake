@@ -20,7 +20,7 @@ use sake_save::Save;
 use sake_winapi::encoding::Encoding;
 use sake_winapi::wait::{Signals, Wait};
 use sake_winfiles::whole::Unread;
-use sake_winmm_core::chime::calls::{PlaySound, SndPlaySound, Told, Wanting};
+use sake_winmm_core::chime::calls::{PlayArgs, PlaySound, SoundArgs, Told, Wanting};
 use sake_winmm_core::chime::ring::Chime;
 use sake_winmm_core::effect::{Effect, Effects};
 use sake_winmm_core::wave::clip::Clip;
@@ -29,10 +29,10 @@ use super::{Winmm, mciwave, needs};
 
 /// 実装している winmm の関数。
 pub static APIS: [Api; 4] = [
-    api!(Winmm, "PlaySoundA", step(nothing) PlaySound<false>),
-    api!(Winmm, "PlaySoundW", step(nothing) PlaySound<true>),
-    api!(Winmm, "sndPlaySoundA", step(nothing) SndPlaySound<false>),
-    api!(Winmm, "sndPlaySoundW", step(nothing) SndPlaySound<true>),
+    api!(Winmm, "PlaySoundA", step(nothing) PlaySound<false, PlayArgs>),
+    api!(Winmm, "PlaySoundW", step(nothing) PlaySound<true, PlayArgs>),
+    api!(Winmm, "sndPlaySoundA", step(nothing) PlaySound<false, SoundArgs>),
+    api!(Winmm, "sndPlaySoundW", step(nothing) PlaySound<true, SoundArgs>),
 ];
 
 /// 処理の関数は状態を借りない。
