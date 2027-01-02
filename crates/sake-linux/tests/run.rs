@@ -21,7 +21,6 @@ mod pieces;
 #[path = "run/random.rs"]
 mod random;
 use self::pieces::Pieces;
-
 #[path = "run/clock.rs"]
 mod clock;
 #[path = "run/stops.rs"]
