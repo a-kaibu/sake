@@ -55,6 +55,7 @@ mod outside;
 mod pidfd;
 use self::outside::{outer, outsiders};
 mod scheduling;
+pub(crate) use self::scheduling::{IOPRIO_WHO_USER, PRIO_USER};
 mod pick;
 mod described;
 mod raised;
