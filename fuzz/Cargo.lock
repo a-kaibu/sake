@@ -1430,6 +1430,7 @@ dependencies = [
  "sake-host",
  "sake-kernel32-core",
  "sake-num",
+ "sake-ordered",
  "sake-pe",
  "sake-save",
  "sake-text",
