@@ -183,6 +183,22 @@ const LISTED: [Listed; 4] = [
 /// `mountinfo` の根の繋ぎの番号。続く所は一つずつ大きく、根の親は 1。
 const FIRST_MOUNT: usize = 21;
 
+/// `mount` の所の番号。`mountinfo` に出る四つの後に、出ないパイプ・ソケット・名前の無い節・名前空間の所が続く。
+#[must_use]
+pub const fn mount_number(mount: Mount) -> usize {
+    let after = match mount {
+        Mount::Root => 0,
+        Mount::Processes => 1,
+        Mount::Devices => 2,
+        Mount::Shared => 3,
+        Mount::Pipes => 4,
+        Mount::Sockets => 5,
+        Mount::Anonymous => 6,
+        Mount::Namespaces => 7,
+    };
+    FIRST_MOUNT.saturating_add(after)
+}
+
 /// ファイルシステムの側の設定。
 fn settings(listed: &Listed, Room { blocks, files }: Room) -> String {
     let kibibytes = blocks.saturating_mul(BLOCK / 1024);

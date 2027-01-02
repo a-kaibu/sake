@@ -14,5 +14,6 @@ pub mod digest;
 mod header;
 pub mod nt_header;
 mod opened;
+pub mod symbols;
 pub mod tree;
 pub mod undname;

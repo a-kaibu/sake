@@ -34,11 +34,11 @@ proptest! {
     fn texels_share_an_unchanged_copy(value in any::<u32>()) {
         let mut world = two_surfaces();
         world.put(INTO, &[value]);
-        let (_, first) = texels(world.lent(), Spot::Surface(TO), D3d9Case::CopyHeld).expect("読める面");
-        let (_, second) = texels(world.lent(), Spot::Surface(TO), D3d9Case::CopyHeld).expect("読める面");
+        let (_, first) = texels(world.lent(), Spot::Surface(TO), D3d9Case::HeldTexels).expect("読める面");
+        let (_, second) = texels(world.lent(), Spot::Surface(TO), D3d9Case::HeldTexels).expect("読める面");
         prop_assert!(Rc::ptr_eq(&first, &second));
         prop_assert_eq!(&first[..4], &value.to_le_bytes()[..]);
-        prop_assert_eq!(texels(world.lent(), Spot::Surface(FROM), D3d9Case::CopyHeld), Err(refused(D3d9Case::CopyHeld)));
+        prop_assert_eq!(texels(world.lent(), Spot::Surface(FROM), D3d9Case::HeldTexels), Err(refused(D3d9Case::HeldTexels)));
     }
 
     #[test]

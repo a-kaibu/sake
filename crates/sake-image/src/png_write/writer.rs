@@ -48,13 +48,13 @@ impl Writer {
         chunk(&mut out, *b"IHDR", &first)?;
         chunk(&mut out, *b"sRGB", &[0])?;
         chunk(&mut out, *b"gAMA", &45455_u32.to_be_bytes())?;
+        palette(&mut out, header.colors)?;
         if let Some([x, y]) = header.per_metre {
             let mut density = Vec::from(x.to_be_bytes());
             density.extend(y.to_be_bytes());
             density.push(1);
             chunk(&mut out, *b"pHYs", &density)?;
         }
-        palette(&mut out, header.colors)?;
         let filtered = row.checked_add(1)?.checked_mul(host_len(height))?;
         let deflate = Deflate::new(filtered, header.sample.effort());
         Some(Writer { sample: header.sample, left: height, above: vec![0; row], deflate, unsent: out, sent: 0 })
