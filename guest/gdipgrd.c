@@ -240,6 +240,12 @@ static void containers(void) {
     GdipTranslateWorldTransform(g, as_float(0x3eaaaaabu), as_float(0xc0000001u), 0);
     GdipSetPageUnit(g, 3);
     points("inner-moved");
+    GdipSetPixelOffsetMode(g, 4);
+    points("inner-shifted");
+    GdipSetPixelOffsetMode(g, 0);
+    GdipResetWorldTransform(g);
+    GdipTranslateWorldTransform(g, as_float(0x40800000u), as_float(0xc0000000u), 0);
+    GdipSetPageUnit(g, 2);
     status("begin-nested", GdipBeginContainer2(g, &inner));
     points("nested");
     status("end-nested", GdipEndContainer(g, inner));

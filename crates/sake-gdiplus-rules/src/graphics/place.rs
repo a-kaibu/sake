@@ -64,23 +64,33 @@ impl Graphics {
     fn between<N: Single>(&self, spaces: (Space, Space), arithmetic: Arithmetic) -> Option<Matrix> {
         let dots = self.page.dots_in(arithmetic);
         let identity = Matrix::IDENTITY.computed_in::<N>();
-        let placing = self.world.computed_in::<N>().under(&self.base.computed_in(), dots);
-        let drawing = || {
+        let base = self.base.computed_in::<N>();
+        // 装置の画素への変換。入れ物の中では、ワールド変換を長さの単位の画素にしてから外の変換を掛ける。
+        let device = |matrix: Matrix<N>| {
+            let scaled = matrix.scaled(dots, dots, Order::Append);
+            if base.is_identity() { scaled } else { scaled.multiplied(&base, Order::Append) }
+        };
+        let drawn = || {
+            let world = self.world.computed_in::<N>();
             if self.shifted() {
-                let back = arithmetic.quotient(Real::from_bits(0xbf00_0000), dots);
-                placing.translated(back, back, Order::Append)
+                let half = Real::from_bits(0xbf00_0000);
+                if base.is_identity() {
+                    let back = arithmetic.quotient(half, dots);
+                    device(world.translated(back, back, Order::Append))
+                } else {
+                    device(world).translated(half, half, Order::Append)
+                }
             } else {
-                placing
+                device(world)
             }
         };
-        let device = |matrix: Matrix<N>| matrix.scaled(dots, dots, Order::Append);
         let found = match spaces {
             (Space::World, Space::World) | (Space::Page, Space::Page) | (Space::Device, Space::Device) => Some(identity),
             (Space::World, Space::Page) => Some(self.world.computed_in()),
-            (Space::World, Space::Device) => Some(device(drawing())),
+            (Space::World, Space::Device) => Some(drawn()),
             (Space::Page, Space::World) => self.world.computed_in::<N>().inverted(),
-            (Space::Device, Space::World) => device(drawing()).inverted(),
-            (Space::Page, Space::Device) => Some(device(identity)),
+            (Space::Device, Space::World) => drawn().inverted(),
+            (Space::Page, Space::Device) => Some(identity.scaled(dots, dots, Order::Append)),
             (Space::Device, Space::Page) => {
                 let back = arithmetic.quotient(Real::ONE, dots);
                 Some(identity.scaled(back, back, Order::Append))
