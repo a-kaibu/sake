@@ -10,7 +10,7 @@ use sake_winapi::step::{Halt, Operation, Step};
 use crate::answering::{Stop, given, settled};
 use crate::refusal::Refusal;
 
-use super::{Chosen, Container, Draft, Tap, png};
+use super::{Chosen, Container, Draft, Pixel, Tap, png};
 use super::asking::{Next, Notice, State, Stepped, Supplied, Wanted, finished, mismatched};
 use super::png::Kind;
 use super::bmp::{Layout, headed};
@@ -32,6 +32,8 @@ struct Lines {
 /// 受け付けた行の、置く場所。
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Placing {
+    /// 書き出す画素の形式。
+    pixel: Pixel,
     /// ファイルの並び。
     layout: Layout,
     /// 画素の前のバイト。
@@ -87,7 +89,7 @@ fn placing(draft: &Draft, lines: Lines) -> Result<Placing, Refusal> {
     fits(lines, layout.row)?;
     let below = u64::from(size.height.saturating_sub(after));
     let at = below.saturating_mul(u64::from(layout.pitch)).saturating_add(u64::from(layout.offset));
-    Ok(Placing { layout, head, taken: lines.stride.min(layout.pitch), at })
+    Ok(Placing { pixel, layout, head, taken: lines.stride.min(layout.pitch), at })
 }
 
 /// 置き場 `from` から `lines` の行を `taken` バイトずつ読む。
@@ -108,16 +110,15 @@ fn bitmap(state: &mut State<'_>, encoder: u32, lines: Lines, pixels: Va) -> Step
         let draft = encoding.stage()?.draft()?;
         let placing = placing(draft, lines)?;
         let head = if draft.written == 0 { placing.head.clone() } else { Vec::new() };
-        let Some(Chosen::Bmp(pixel)) = draft.pixel else { return Err(Refusal::NotInitialized) };
-        Ok((tap, placing, head, pixel))
+        Ok((tap, placing, head))
     });
-    let (tap, placing, head, pixel) = match planned {
+    let (tap, placing, head) = match planned {
         Ok(planned) => planned,
         Err(refusal) => return settled(Err(Stop::Refused(refusal))).map(Step::Done),
     };
     let mut rows = read(&mut state.guest, pixels, lines, placing.taken)?;
     for row in &mut rows {
-        pixel.store(row);
+        placing.pixel.store(row);
         row.resize(sake_num::host_len(placing.layout.pitch), 0);
     }
     rows.reverse();

@@ -29,5 +29,9 @@ pub(in crate::encoder) fn fed(draft: &mut Draft, kind: Kind, mut rows: Vec<u8>) 
         let header = Header { width: size.width, height: size.height, sample: kind.sample(), per_metre: draft.density, colors: &colors };
         draft.writer = Some(Box::new(Writer::new(&header).ok_or_else(mismatched)?));
     }
-    draft.writer.as_mut().and_then(|writer| writer.rows(&rows)).ok_or_else(mismatched)
+    let Some(writer) = draft.writer.as_deref_mut() else { return Err(mismatched()) };
+    match writer.rows(&rows) {
+        Some(bytes) => Ok(bytes),
+        None => Err(mismatched()),
+    }
 }
