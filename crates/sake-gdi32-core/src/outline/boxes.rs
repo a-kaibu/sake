@@ -12,6 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 
 use super::arcs::reach;
 use super::sink::{Edges, Paper, Sink, sink};
+use super::world::{Worldly, covered, worldly};
 use super::{figure_lay, refused, Drawn, FALSE, Lay, TRUE, lay, on};
 use crate::brushing::{Inside, fill_shape};
 use crate::cases::Gdi32Case;
@@ -77,10 +78,13 @@ pub fn rectangle(mut lent: Drawing<'_>, (dc, left, top, right, bottom): (Hdc, Co
 fn draw_rectangle(lent: &mut Drawing<'_>, paper: &Paper, turn: Turn, corners: Corners) -> Result<(), Halt> {
     let target = paper.target();
     let pen = pen_draw(lent.table, paper.dc(), target)?;
-    let placed = lay(paper, lent.bits, Drawn::Frame(&pen))?;
     // 太い PS_INSIDEFRAME の箱は、GM_ADVANCED でも縁を入れない (guest/gmadv.golden の inside)。
     let inset = pen.style & 0xF == 6 && stroke::nib(target, &pen)?.is_some();
-    let Some(area) = boxed(placed, corners, if inset { Edges::Excluded } else { paper.edges() }) else { return Ok(()) };
+    let area = match worldly(lent.table, paper, lent.bits)? {
+        Some(world) => Some(covered(&world.plane, corners)),
+        None => boxed(lay(paper, lent.bits, Drawn::Frame(&pen))?, corners, if inset { Edges::Excluded } else { paper.edges() }),
+    };
+    let Some(area) = area else { return Ok(()) };
     let Some(figure) = Frame::of_pixels(area, Reach::Framed, turn).map(|frame| Figure::rectangle(&frame)) else { return Ok(()) };
     // 楕円の先の矩形の枠と、整数倍でない写像の太い PS_INSIDEFRAME の矩形は測っていない (guest/scaleshape.golden と合わない)。
     if matches!(pen.tip, Some(Tip::Oval(_))) || (pen.style & 0xF == 6 && pen.tip.is_some() && !pen.magnified) {
@@ -121,6 +125,13 @@ fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl Fn
         return Ok(Answer::new(FALSE));
     }
     let sink = sink(lent.table, lent.bits, dc)?;
+    if let Sink::Paper(paper) = &sink
+        && let Some(world) = worldly(lent.table, paper, lent.bits)?
+    {
+        let frame = world.plane.frame(corners, reach(lent.table, &sink), sink.turn());
+        draw_world_figure(&mut lent, paper, &world, frame.as_ref().and_then(&outline))?;
+        return Ok(Answer::new(TRUE));
+    }
     let Some(boxed_in) = sink.corner_plane()?.frame(corners, reach(lent.table, &sink), sink.turn()) else { return Ok(Answer::new(TRUE)) };
     let figure = outline(&boxed_in);
     match &sink {
@@ -151,6 +162,14 @@ fn draw_figure(mut lent: Drawing<'_>, dc: Hdc, corners: Corners, inside: impl Fn
         }
     }
     Ok(Answer::new(TRUE))
+}
+
+/// 世界の写し方の面へ図形 `figure` を描く: 同じ形のパスと同じく、中を塗って枠を引く。
+fn draw_world_figure(lent: &mut Drawing<'_>, paper: &Paper, world: &Worldly, figure: Option<Figure>) -> Result<(), Halt> {
+    let Some(figure) = figure else { return Ok(()) };
+    let frame = if world.pen.null() { None } else { pen_frame(lent.table, paper.dc(), paper.target())? };
+    let rows = inside_rows(paper.target(), &figure);
+    on(lent.table, &mut lent.guest, paper, |board| board.enclose(frame.as_ref(), Phase::Afresh, &[figure], &rows))
 }
 
 /// `Ellipse`: 楕円の中をブラシで塗り、枠をペンで引く。
