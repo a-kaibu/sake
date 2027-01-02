@@ -10,3 +10,8 @@ SymFromAddr@20
 SymGetLineFromAddr64@20
 SymFunctionTableAccess64@12
 StackWalk64@36
+SymInitializeW@12
+SymGetSearchPath@12
+SymGetSearchPathW@12
+SymSetSearchPath@8
+SymSetSearchPathW@8
