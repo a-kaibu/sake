@@ -487,6 +487,7 @@ static void extras(void) {
 static void twice(const char *name, int between) {
     const char white[4] = {-1, -1, -1, -1};
     int i;
+    float at[4];
     fresh();
     shape(4, 3);
     for (i = 0; i < 4; i++) {
@@ -501,6 +502,14 @@ static void twice(const char *name, int between) {
         case 8: glRasterPos2f(0.0f, 0.0f); break;
         case 9: glDrawPixels(1, 1, 0x1908u, 0x1401u, white); break;
         case 10: glRectf(-0.5f, -0.5f, 0.5f, 0.5f); break;
+        case 11: glGetFloatv(0xB00u, at); break;
+        case 12: (void)glGetError(); break;
+        case 13: glFlush(); break;
+        case 14: glNormal3f(0.0f, 0.0f, 1.0f); glTexCoord2f(0.0f, 0.0f); break;
+        case 15: glCallList(1); break;
+        case 16: (void)glIsEnabled(CULL_FACE); break;
+        case 17: glVertex2f(0.0f, 0.0f); break;
+        case 18: glPassThrough(1.0f); break;
         default: break;
         }
         shape(4, 3);
@@ -509,9 +518,10 @@ static void twice(const char *name, int between) {
 }
 
 static void twice_all(void) {
-    static const char *const names[11] = {"twice.none", "twice.mode", "twice.feedback", "twice.cull", "twice.shade", "twice.clear", "twice.matrix", "twice.light", "twice.raster", "twice.pixels", "twice.rect"};
+    static const char *const names[19] = {"twice.none", "twice.mode", "twice.feedback", "twice.cull", "twice.shade", "twice.clear", "twice.matrix", "twice.light", "twice.raster", "twice.pixels", "twice.rect",
+        "twice.get", "twice.error", "twice.flush", "twice.attribute", "twice.list", "twice.is", "twice.vertex", "twice.pass"};
     int between;
-    for (between = 0; between <= 10; between++) {
+    for (between = 0; between <= 18; between++) {
         twice(names[between], between);
     }
     fresh();
