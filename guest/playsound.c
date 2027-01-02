@@ -231,6 +231,13 @@ void entry(void) {
     playing("async-nostop-missing", SND_ASYNC, "none.wav", SND_FILENAME | SND_ASYNC | SND_NOSTOP | SND_NODEFAULT);
     playing("async-missing-nodefault", SND_ASYNC, "none.wav", SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
     playing("async-missing-nodefault-sync", SND_ASYNC, "none.wav", SND_FILENAME | SND_NODEFAULT);
+    playing("probe-sync-again", SND_ASYNC, "none.wav", SND_FILENAME | SND_NODEFAULT);
+    playing("probe-sync-noflag", SND_ASYNC, "none.wav", SND_NODEFAULT);
+    playing("probe-sync-default", SND_ASYNC, "none.wav", SND_FILENAME);
+    playing("probe-sync-directory", SND_ASYNC, "nodir\\none.wav", SND_FILENAME | SND_NODEFAULT);
+    CASE("probe-after-stop", PlaySoundA("none.wav", NULL, SND_FILENAME | SND_NODEFAULT));
+    CASE("probe-after-stop-noflag", PlaySoundA("none.wav", NULL, SND_NODEFAULT));
+    CASE("probe-after-stop-directory", PlaySoundA("nodir\\none.wav", NULL, SND_FILENAME | SND_NODEFAULT));
     playing("async-nodata", SND_ASYNC, "nodata.wav", SND_FILENAME | SND_NODEFAULT);
     playing("async-unknown-flag", SND_ASYNC, long_sound(), SND_MEMORY | 0x80000000u);
     playing("async-empty", SND_ASYNC, "", SND_NODEFAULT);
